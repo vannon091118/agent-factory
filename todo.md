@@ -9,7 +9,8 @@ enthalten und sind hier aus der aktuellen Anforderung ergänzt.
 
 - [x] Zum Wiederherstellungszeitpunkt gab es kein Git-Repo im Workspace (`git rev-parse`
   schlug fehl). Inzwischen ist `git init` erfolgt und der private Remote
-  `https://github.com/vannon-Art/agent-factory` eingerichtet. Das vorhandene Backup
+  `https://github.com/vannon091118/agent-factory` eingerichtet und der initiale Commit
+  `703b826` gepusht. Das vorhandene Backup
   `/c/Users/vanno/OneDrive/Desktop/Agent factory.zip` (Zeitstempel 2026-12-05 07:16, vor dem
   Löschen) enthält die versionierten Root-Dateien `package.json`, `README.md` und `todo.md`.
   Diese drei wurden exakt aus dem Archiv zurückgespielt; die SHA-256-Werte wurden gegen die
@@ -467,9 +468,9 @@ Diese Punkte sind bewusst **nicht** gefixt. Sie stehen hier, damit „grün“ n
 
 ### SPEC — nicht gefixt
 
-- [ ] Echter Push und echter Git-Remote: Das private Remote existiert, aber die Mission
-  hat keine Push-Freigabe und keinen Push-Nachweis. Die Mission endet korrekt `blocked`,
-  aber das ist keine Erfüllung der Push-Anforderung.
+- [ ] Echter Mission-Push und PR: Das private Remote existiert und der initiale Repo-Push
+  ist erfolgt, aber die Mission hat keine Push-Freigabe und keinen eigenen Push-/PR-Nachweis.
+  Die Mission endet korrekt `blocked`, aber das ist keine Erfüllung der Push-Anforderung.
 - [ ] Vollständiger Live-LLM-Lauf über alle sieben Stufen; der Missionstest setzt Jobs per
   SQL auf `complete`, er führt keine echten Worker/Modelle aus.
 - [ ] Externer A-Agent kann eine Session und Mission starten, aber den persistenten
@@ -530,7 +531,8 @@ Diese Punkte sind bewusst **nicht** gefixt. Sie stehen hier, damit „grün“ n
 - SQLite ist Einzelplatz, kein Mehrbenutzerbetrieb.
 - Die Pipeline bewertet einen absichtlich defekten Fixture-Repo; Exit 1 des Container-Tests ist
   das PASS-Kriterium.
-- Der private Remote ist eingerichtet; es gibt noch keinen Push-/PR-Nachweis für die Mission.
+- Der private Remote ist eingerichtet; der initiale Repo-Push ist erfolgt, aber es gibt noch
+  keinen Mission-Push-/PR-Nachweis.
 - Die autonome Mission ist als Stufenmaschine implementiert und ohne LLM getestet; ein
   vollständiger Live-Lauf mit echten Modellen und ein echter Push fehlen. Push ist ohne
   Repo/Freigabe absichtlich `blocked`.

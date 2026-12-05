@@ -6,6 +6,8 @@ Schwarmläufe leben in Sessions mit Projekt, gewichtetem Kontext und hartem Byte
 Alle Zustände liegen in **einer SQLite-Datei**; es gibt keine JSON-Sammlung mehr.
 Keine Abhängigkeiten außer Node ≥ 24.
 
+Privates Repository: <https://github.com/vannon091118/agent-factory>
+
 ```bash
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717
