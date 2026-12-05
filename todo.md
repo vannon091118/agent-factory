@@ -195,9 +195,9 @@ factory/test/e2e.mjs:360          version === '5'
 - [x] Keine Override-Dateien, Symlink-/`.tmp`-Fixtures, Stub-Prozesse oder Locks.
   Die vier UI-Screenshots des Laufs wurden nach der Prüfung entfernt; es bleibt
   kein `factory/test/.tmp` zurück.
-- [x] `git status --short` zeigt die W-Fixture ausschließlich gestaged:
-  `A  factory/workspaces/W/README.md` und
-  `A  factory/workspaces/W/WORKSPACE_MARKER.txt`; keine `M`-Zeile für W.
+- [x] Die W-Fixture ist versioniert und der Arbeitsbaum ist clean:
+  `factory/workspaces/W/README.md` und `factory/workspaces/W/WORKSPACE_MARKER.txt`
+  sind getrackt; `git status --short` zeigt keine W-Zeile mehr.
 - [x] Keine echten Provider-Schlüssel in Dateien hinzugefügt; die beiden
   Test-Token im Stub sind bewusst ungültige Fake-Werte. Der verifizierte Stand
   wird mit diesem Commit veröffentlicht; ein echter Provider-Key bleibt außen vor.
@@ -415,10 +415,9 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
   entfernt, aber alte Läufe werden nicht automatisch rotiert oder aufbewahrt.
   Nicht gefixt, weil Retention eine Aufbewahrungsrichtlinie und Cleanup-Logik
   braucht.
-- [ ] **W-Fixture-Bootstrap für frische Checkouts.** Die Dateien sind gestaged,
-  mit diesem Commit versioniert; `git status` zeigt `factory/workspaces/W/README.md`
-  und `WORKSPACE_MARKER.txt` beide als `A`. Ein frischer Checkout hat den
-  Default-Mount damit direkt.
+- [x] **W-Fixture-Bootstrap für frische Checkouts.** Die Dateien sind mit dem
+  veröffentlichten Stand versioniert; `git status` ist clean. Ein frischer
+  Checkout hat den Default-Mount damit direkt.
 - [ ] **Empty-Cleanup-Fehlerpfad nicht absichtlich rot ausgeführt.**
   `process.exitCode=1` ist bei fehlgeschlagenem `docker compose down -v`
   verdrahtet, aber kein Test simuliert einen Docker-Cleanup-Ausfall;
