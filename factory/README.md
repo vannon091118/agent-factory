@@ -10,7 +10,7 @@ node factory/server.mjs --ensure   # startet detached und wartet auf /api/health
 node factory/server.mjs            # im Vordergrund
 node factory/mcp.mjs               # MCP-Server über stdio
 node factory/test/e2e.mjs             # 78 Prüfungen gegen lokalen Stub
-npm run test:routing                 # Routing-Matrix, Score-Persistenz, Live-Spread
+npm run test:routing                 # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
 npm run test:sessions                # Budget, Gewichtung, HTTP-Session-API, Orchestrator
 npm run test:hierarchy               # Delegationskette und Ebenensprung-Ablehnung
 npm run pipeline:docker            # baut/startet Container, wartet auf Health, fährt Pipeline
@@ -315,11 +315,15 @@ das Default-Projekt `agentfactory`; der E2E-Runner erzeugt dagegen immer ein eig
 `npm run test:routing` fährt vier Schichten: die reine Policy (Hot-Peak, Fehlerdruck, alle
 Modelle als Kandidaten), die statische Matrix mit neun Szenarien
 (drei Pipeline-Reihenfolgen × Worker 1/3/6) samt Provider-Spread und 429-Risiko, einen
-DB-Test für Persistenz und EWMA der Score-Vektoren sowie einen echten Daemon mit Stub,
-der drei parallele Jobs über Agnes, NVIDIA und OpenRouter verteilt, Scores lernt, eine
-Freigabe in einen laufenden Job schiebt und das Schreibrecht des `editor` prüft. Ein
-injizierter 429 auf NVIDIA belegt den Fallback auf Agnes; der Score muss NVIDIA als
-fehlgeschlagen und Agnes als erfolgreich verbuchen, nicht umgekehrt.
+DB-Test für Persistenz und EWMA der Score-Vektoren sowie einen echten Daemon im
+**deterministischen Local-Stub-Modus** (`routing-e2e/local-stub`, keine echten
+Provider-Credentials). Drei parallele Jobs werden über mindestens zwei der
+konfigurierten Provider verteilt; der Test pinnt kein Modell, das seiner eigenen
+Spread-Behauptung widerspricht. Scores werden gelernt, eine Freigabe wird in einen
+laufenden Job geschoben, und nur der `editor` darf schreiben. Ein injizierter 429 auf
+NVIDIA belegt den Fallback auf Agnes; der Score muss NVIDIA als fehlgeschlagen und
+Agnes als erfolgreich verbuchen, nicht umgekehrt. Der Modus wird im Testlauf sichtbar
+ausgegeben; es gibt in diesem Lauf keine unausgeführte Live-Behauptung.
 
 `npm run test:sessions` prüft zusätzlich das harte Session-Budget, die Gewichtung der
 Notizen (wichtige überleben), den harten Prompt-Deckel und dass `orchestrator` als Rolle
@@ -331,7 +335,13 @@ Job-Zuordnung, geschlossene Sessions (400/409) und die Notiz nach dem Lauf per H
 Werte, Input-Ableitung, `unknown`/`null` statt Infinity, abgelaufene Profile,
 Provider-Metadaten-Merge, den persistenten Snapshot, den Runtime-Vorrang eines
 Metadata-Updates, dessen Überleben eines erneuten Syncs, den `/models`-Refresh
-und das Compression-Rebudget mit `modelCapability`.
+und das Compression-Rebudget mit `modelCapability`. Die Matrix wird aus
+`providers/index.json` erzeugt: **jeder** Provider und **jedes** konfigurierte
+Modell muss mit Context, Output-Reservierung, Trust/Quelle, Profilversion,
+Ablaufstatus und `unknownFields` exakt übereinstimmen — sowohl im persistenten
+Snapshot als auch über den Runtime-Pfad `providerModel()`. Die erwarteten
+`unknownFields` werden unabhängig aus den Profilfeldern abgeleitet; bloße
+Zeilenzahl oder `stored[0]` reichen nicht als Nachweis.
 
 `npm run test:hierarchy` prüft die Delegationskette und die harten Grenzen:
 Orchestrator → Abteilungsmanager → Teamlead, inklusive `parentId`, Session-Pflicht,

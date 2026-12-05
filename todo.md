@@ -48,12 +48,17 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   Snapshot inklusive Trust/Expiry/Unknown-Feldern; `/api/config` und
   `/api/providers` zeigen die aufgelöste Capability. Keine Qualitätsbehauptung
   aus Capability-Fakten.
-- [x] **A.8 Nachweise:** `npm run test:capabilities` grün (33 Prüfungen,
-  inklusive Metadata-Runtime/Vorrang/Sync und `/models`-Refresh);
+- [x] **A.8 Nachweise:** `npm run test:capabilities` grün (37 Prüfungen,
+  inklusive Metadata-Runtime/Vorrang/Sync und `/models`-Refresh, unabhängiger
+  `maxInput`-Rechnung und Mutationsbeweis: eine absichtlich falsche Row wird
+  rot und danach wiederhergestellt);
   `npm run test:sessions` Exit 0 inklusive `session.api.capabilities` und
   `session.api.capabilities_refresh` mit 21 persistierten Rows; Standardlauf
-  `npm test` Exit 0, `PASS=103 FAIL=0`.
-  Audits 1–3 fanden und schlossen: Metadata-Update war beim Start flüchtig,
+  `npm test` Exit 0, `PASS=103 FAIL=0`; `npm run test:routing` Exit 0 im
+  deterministischen `routing-e2e/local-stub`-Modus mit echtem Multi-Provider-
+  Spread (Agnes + NVIDIA), ohne Modell-Pin und ohne echte Provider-Credentials.
+  Die Implementierungs-Audits vor diesem Commit fanden und schlossen:
+  Metadata-Update war beim Start flüchtig,
   Runtime las die Tabelle nicht, Agnes-Output war zu breit, Session-Rebudget
   hatte keinen Produktionsaufrufer, Metadata-Vorrang war Zeit statt Version,
   dynamische Modelle fehlten, veraltete Rows wurden nicht aufgeräumt, und der
@@ -62,10 +67,12 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   per `/models` (nur dynamische/lokale Provider); echte Provider-Metadaten sind
   nicht für jedes Modell verfügbar, deshalb bleiben viele Felder absichtlich
   `unknown`; semantische Compression/Embedding/Rerank ist weiterhin nicht
-  implementiert und `model_scores` bleibt davon getrennt. `npm run test:routing`
-  hat weiterhin den vorbestehenden `live.spread`-Vertragskonflikt, weil
-  `FACTORY_MODEL` alle Läufe auf NVIDIA pinnt; der Standardlauf ist davon
-  unabhängig grün.
+  implementiert und `model_scores` bleibt davon getrennt. Der Routing-E2E ist
+  kein echter Live-Provider-Test; er läuft vollständig gegen den lokalen Stub
+  und weist diesen Modus sichtbar aus. Die expliziten Capability-Blöcke in
+  `providers/index.json` bleiben bewusst ausgeschrieben: die Agnes-Ausnahme ist
+  so direkt lesbar, und eine zusätzliche Vererbungsschicht würde die
+  aufgelösten Werte schwerer nachvollziehbar machen.
 
 ## Schwarm-Auswahl und persistenter Orchestrator
 

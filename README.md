@@ -22,7 +22,7 @@ npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Containe
 npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission
 npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
 npm run test:run-all:self # E2E rot -> Rotation startet -> Gesamt-Exit rot
-npm run test:routing      # Routing-Matrix, Score-Persistenz, Live-Spread mit Stub
+npm run test:routing      # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
 npm run test:sessions     # Capability-Registry, Budget, HTTP-Session-API, Orchestrator-Rolle
 npm run test:capabilities # Context/Output/Trust/Expiry und persistenter Registry-Snapshot
 npm run test:hierarchy    # Orchestrator -> Abteilungsmanager -> Teamlead -> Dev/QA

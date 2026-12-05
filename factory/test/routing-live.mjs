@@ -1,6 +1,7 @@
-// Live-Routing ohne echte Provider: Stub liefert Tool-Call + Contract. Prueft,
-// dass parallele Jobs auf mehrere freie APIs verteilt werden, Scores persistieren,
-// der Main-Release-Kanal funktioniert und nur der Editor schreiben darf.
+// Deterministischer Routing-E2E gegen den lokalen HTTP-Stub. Kein echter
+// Provider, keine echten Credentials: alle drei Provider-Basen zeigen auf den
+// Stub. Geprueft werden Spread, Contracts, Scores, Release-Kanal, 429-Fallback
+// und Schreibrecht. Der Modus wird vor dem Lauf sichtbar ausgewiesen.
 import http from 'node:http'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
@@ -21,7 +22,9 @@ const ok = (name, condition, detail = '') => {
 await rm(TMP, { recursive: true, force: true })
 await mkdir(TMP, { recursive: true })
 
+let stubRequests = 0
 const stub = http.createServer(async (req, res) => {
+  stubRequests += 1
   let raw = ''
   for await (const chunk of req) raw += chunk
   const parsed = (() => {
@@ -119,6 +122,7 @@ const waitRunning = async (id) => {
 
 await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve))
 const stubBase = `http://127.0.0.1:${stub.address().port}/v1`
+console.log(`MODE  routing-e2e/local-stub — ${stubBase} (keine echten Provider-Credentials)`)
 const env = {
   ...process.env,
   FACTORY_PORT: String(PORT),
@@ -127,7 +131,13 @@ const env = {
   FACTORY_DB: path.relative(ROOT, path.join(TMP, 'factory.db')),
   FACTORY_RUN_SOURCE: 'routing-live',
   FACTORY_PROVIDER: 'nvidia',
-  FACTORY_MODEL: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+  // Kein Modell-Pin: der Stub-Test behauptet Multi-Provider-Spread und muss
+  // diese Behauptung selbst erzeugen koennen. Explizit leer, damit auch ein
+  // geerbtes FACTORY_MODEL aus der Shell den Test nicht unbemerkt pinnen kann.
+  FACTORY_MODEL: '',
+  NVIDIA_MODEL: '',
+  AGNES_MODEL: '',
+  OPENROUTER_MODEL: '',
   FACTORY_FALLBACK_PROVIDERS: 'agnes,openrouter',
   FACTORY_WORKERS: '3',
   FACTORY_RPM_LIMIT: '100',
@@ -155,6 +165,11 @@ daemon.stderr.on('data', (data) => (daemonLog += data))
 
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-2000)}`)
+  ok(
+    'live.mode',
+    env.FACTORY_BASE_URL === stubBase && env.AGNES_BASE_URL === stubBase && env.OPENROUTER_BASE_URL === stubBase,
+    'local-stub; keine echten Provider-Endpunkte',
+  )
   const roles = ['thinker', 'code-researcher', 'crosscheck']
   const agents = []
   for (const role of roles) agents.push(await post(`${BASE}/api/agents`, { role, owner: 'routing-test' }))
@@ -169,6 +184,7 @@ try {
   ok('live.release', released.approvals.includes('test') && running.state === 'running' && released.state === 'running', `${running.state} -> ${released.state}`)
   const done = await Promise.all(jobs.map((job) => waitJob(job.id)))
   ok('live.jobs', done.every((job) => job.state === 'complete' && job.exit === 0), done.map((job) => `${job.role}:${job.state}/${job.exit}`).join(' · '))
+  ok('live.stub_hits', stubRequests > 0, `${stubRequests} Requests am lokalen Stub`)
   const providers = [...new Set(done.map((job) => job.provider))].filter(Boolean)
   ok('live.spread', providers.length >= 2, providers.join(', '))
 

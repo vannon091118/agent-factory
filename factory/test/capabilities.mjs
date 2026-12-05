@@ -1,9 +1,8 @@
 // Capability-Registry: Aufloesung, Expiry, Metadata-Update, konservative
 // Defaults, persistente Tabelle und Compression-Rebudget. Kein Netz, keine
 // Provider-Keys. Fehlende Werte muessen als unknown/Default sichtbar bleiben.
-import assert from 'node:assert/strict'
 import path from 'node:path'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -115,10 +114,119 @@ try {
   ok('capability.metadata_lookup', list?.id === 'metadata-model' && metadataForModel({ data: [] }, 'x') === null)
 
   const { syncCapabilityRegistry, capabilitySnapshot, updateCapabilityFromMetadata, refreshCapabilityMetadata } = await import('../lib/capability-store.mjs')
-  const rows = syncCapabilityRegistry({ now: new Date('2026-12-05T12:00:00.000Z') })
-  const stored = capabilitySnapshot({ provider: 'groq' })
-  ok('capability.persisted', rows.length >= 12 && stored.length >= 1 && stored[0].tpmLimit === 8000 && stored[0].freeTier.requestsPerDay === 1000, `${rows.length} Rows, ${stored.length} groq`)
-  ok('capability.persisted_all_providers', new Set(rows.map((row) => row.provider)).size === 12 && rows.every((row) => row.maxInputTokens > 0 && row.contextWindow > 0), `${new Set(rows.map((row) => row.provider)).size} Provider`)
+  const fixedNow = new Date('2026-12-05T12:00:00.000Z')
+  const registry = JSON.parse(await readFile(path.join(ROOT, 'factory', 'providers', 'index.json'), 'utf8'))
+  const configuredModels = registry.flatMap((provider) => {
+    const ids = [...new Set((provider.models || []).map((model) => model.id).filter(Boolean))]
+    return (ids.length ? ids : [provider.defaultModel || '__default__']).map((modelId) => ({ provider, modelId }))
+  })
+  const keyOf = (provider, model) => `${provider}\u0000${model}`
+  const rows = syncCapabilityRegistry({ now: fixedNow })
+  const byKey = new Map(rows.map((row) => [keyOf(row.provider, row.model), row]))
+  const expectedKeys = configuredModels.map(({ provider, modelId }) => keyOf(provider.id, modelId))
+  const missingRows = expectedKeys.filter((key) => !byKey.has(key))
+  ok('capability.persisted_config_rows', rows.length === expectedKeys.length && missingRows.length === 0, `${rows.length} Rows / ${expectedKeys.length} config models${missingRows.length ? ` · fehlt: ${missingRows.slice(0, 3).join(', ')}` : ''}`)
+  const positive = (value) => Number.isFinite(Number(value)) && Number(value) > 0
+  // Prueft eine persistierte Zeile gegen die Config. Wird auch fuer den
+  // Mutationsbeweis unten benutzt: dieselbe Funktion muss eine falsche Row rot
+  // machen, sonst ist die Matrix nur eine Selbstbestaetigung.
+  const capabilityMismatches = (provider, modelId, row) => {
+    const model = (provider.models || []).find((entry) => entry.id === modelId) || { id: modelId }
+    const profile = { ...(provider.capabilities || {}), ...(model.capabilities || {}) }
+    const expected = resolveCapability(provider, modelId, { now: fixedNow })
+    const declaredContext = profile.contextWindow ?? model.contextWindow ?? provider.contextWindow
+    const declaredOutput = profile.maxOutputTokens ?? model.maxTokens ?? provider.maxTokens
+    const expectedReservation = Math.max(1, Math.min(
+      Number(profile.outputReservation ?? declaredOutput ?? CONSERVATIVE_CAPABILITY.maxOutputTokens),
+      Math.floor(expected.contextWindow / 2),
+    ))
+    // Unabhaengig vom Resolver aus dem Profil ableiten: fehlende Felder
+    // muessen als unknown auftauchen, vorhandene Felder duerfen nicht
+    // versehentlich als unknown verschwinden.
+    const missingProfileFields = []
+    if (!positive(declaredContext)) missingProfileFields.push('contextWindow')
+    if (!positive(declaredOutput)) missingProfileFields.push('maxOutputTokens')
+    if (!positive(profile.outputReservation)) missingProfileFields.push('outputReservation')
+    if (!positive(profile.maxInputTokens)) missingProfileFields.push('maxInputTokens')
+    if (!positive(profile.bytesPerToken)) missingProfileFields.push('bytesPerToken')
+    for (const field of ['supportsThinking', 'embeddingDimensions', 'supportsRerank', 'maxBatchSize', 'rpmLimit', 'tpmLimit', 'inflightLimit']) {
+      if (profile[field] === null || profile[field] === undefined) missingProfileFields.push(field)
+    }
+    if (!profile.tokenizer || profile.tokenizer === 'unknown') missingProfileFields.push('tokenizer')
+    if (!profile.tokenCountMethod) missingProfileFields.push('tokenCountMethod')
+    const configuredExpiresAt = profile.expiresAt || null
+    const configuredExpired = Boolean(configuredExpiresAt && Date.parse(configuredExpiresAt) <= fixedNow.getTime())
+    if (configuredExpired) missingProfileFields.push('profileExpired')
+    const expectedUnknownFields = [...new Set(missingProfileFields)].sort()
+    // Das Input-Budget wird hier unabhaengig aus Config-Kontext und
+    // Reservierung nachgerechnet, nicht aus dem Resolver zurueckgelesen.
+    const inputBudget = Math.max(1, (positive(declaredContext) ? Number(declaredContext) : expected.contextWindow) - expectedReservation)
+    const expectedMaxInput = Math.max(1, Math.min(
+      positive(profile.maxInputTokens) ? Number(profile.maxInputTokens) : inputBudget,
+      inputBudget,
+    ))
+    const checks = {
+      contextWindow: row?.contextWindow === expected.contextWindow && (declaredContext === undefined || Number(declaredContext) === expected.contextWindow),
+      maxOutputTokens: row?.maxOutputTokens === expected.maxOutputTokens && (declaredOutput === undefined || Number(declaredOutput) === expected.maxOutputTokens),
+      outputReservation: row?.outputReservation === expected.outputReservation && expected.outputReservation === expectedReservation,
+      maxInputTokens: row?.maxInputTokens === expected.maxInputTokens && expected.maxInputTokens === expectedMaxInput,
+      trust: row?.trust === expected.trust && expected.trust === (typeof profile.trust === 'string' ? profile.trust : 'unknown'),
+      source: row?.source === expected.source && expected.source === (typeof profile.source === 'string' ? profile.source : 'unknown'),
+      profileVersion: row?.profileVersion === expected.profileVersion && expected.profileVersion === Number(profile.profileVersion || 0),
+      expiresAt: row?.expiresAt === expected.expiresAt && expected.expiresAt === configuredExpiresAt,
+      expired: row?.expired === expected.expired && expected.expired === configuredExpired,
+      stale: row?.stale === expected.stale && expected.stale === (!configuredExpiresAt || configuredExpired),
+      unknownFields: JSON.stringify([...(row?.unknownFields || [])].sort()) === JSON.stringify(expectedUnknownFields),
+    }
+    return Object.entries(checks).filter(([, passed]) => !passed).map(([field]) => field)
+  }
+  const configMismatches = []
+  const runtimeMismatches = []
+  for (const { provider, modelId } of configuredModels) {
+    const row = byKey.get(keyOf(provider.id, modelId))
+    const failedFields = capabilityMismatches(provider, modelId, row)
+    if (failedFields.length) configMismatches.push(`${provider.id}/${modelId}: ${failedFields.join(',')}`)
+
+    // Derselbe Vertrag muss auch ueber den Runtime-Pfad gelten, nicht nur in
+    // der Tabelle: providerModel() darf keine andere Zeile oder ein anderes
+    // Modell aufloesen.
+    const runtime = providerModel(getProvider(provider.id), modelId, {}, false).capability
+    const runtimeFields = ['contextWindow', 'maxInputTokens', 'maxOutputTokens', 'outputReservation', 'trust', 'source', 'profileVersion', 'expiresAt', 'expired', 'stale']
+    const runtimeFailed = runtimeFields.filter((field) => runtime?.[field] !== row?.[field])
+    if (JSON.stringify([...(runtime?.unknownFields || [])].sort()) !== JSON.stringify([...(row?.unknownFields || [])].sort())) {
+      runtimeFailed.push('unknownFields')
+    }
+    if (runtimeFailed.length) runtimeMismatches.push(`${provider.id}/${modelId}: ${runtimeFailed.join(',')}`)
+  }
+  ok('capability.persisted_config_values', configMismatches.length === 0, configMismatches.slice(0, 3).join(' · '))
+  ok('capability.runtime_config_values', runtimeMismatches.length === 0, runtimeMismatches.slice(0, 3).join(' · '))
+
+  // Mutationsbeweis: eine absichtlich falsche Zeile muss von derselben Matrix
+  // erkannt werden. Danach wird der urspruengliche Wert wiederhergestellt.
+  {
+    const sample = configuredModels[0]
+    const original = byKey.get(keyOf(sample.provider.id, sample.modelId))
+    const { run: mutateRow } = await import('../lib/db.mjs')
+    mutateRow(
+      'UPDATE model_capabilities SET context_window = ? WHERE provider = ? AND model = ?',
+      original.contextWindow + 1,
+      sample.provider.id,
+      sample.modelId,
+    )
+    const mutated = capabilitySnapshot({ provider: sample.provider.id, model: sample.modelId })[0]
+    const detected = capabilityMismatches(sample.provider, sample.modelId, mutated)
+    ok('capability.matrix_detects_mismatch', detected.includes('contextWindow'), `${sample.provider.id}/${sample.modelId}: ${detected.join(',')}`)
+    mutateRow(
+      'UPDATE model_capabilities SET context_window = ? WHERE provider = ? AND model = ?',
+      original.contextWindow,
+      sample.provider.id,
+      sample.modelId,
+    )
+    const restored = capabilitySnapshot({ provider: sample.provider.id, model: sample.modelId })[0]
+    ok('capability.matrix_restored', restored?.contextWindow === original.contextWindow, String(restored?.contextWindow))
+  }
+  const groqRow = byKey.get(keyOf('groq', 'openai/gpt-oss-20b'))
+  ok('capability.persisted', groqRow?.tpmLimit === 8000 && groqRow.freeTier.requestsPerDay === 1000 && groqRow.unknownFields.includes('supportsThinking'), `groq tpm=${groqRow?.tpmLimit}`)
   updateCapabilityFromMetadata('groq', 'openai/gpt-oss-20b', {
     context_window: 65536,
     max_completion_tokens: 4096,
@@ -155,7 +263,7 @@ try {
   ok('capability.metadata_discovered_local', discovered.updated.length === 1 && discoveredModel.capability.contextWindow === 16384 && discoveredModel.capability.outputReservation === 1024, JSON.stringify({ updated: discovered.updated.length, ctx: discoveredModel.capability.contextWindow, reserve: discoveredModel.capability.outputReservation }))
   syncCapabilityRegistry({ now: new Date('2026-12-05T12:00:00.000Z') })
   ok('capability.discovered_survives_sync', capabilitySnapshot({ provider: 'lmstudio', model: 'local-discovered' }).length === 1)
-  ok('capability.persisted_unknowns', JSON.stringify(stored[0].unknownFields).includes('supportsThinking') && stored[0].trust === 'declared')
+  ok('capability.persisted_unknowns', JSON.stringify(groqRow.unknownFields).includes('supportsThinking') && groqRow.trust === 'declared')
   const { run: updateRow } = await import('../lib/db.mjs')
   updateRow(
     "UPDATE model_capabilities SET expires_at = ?, trust = 'declared', expired = 0 WHERE provider = 'nvidia' AND model = 'nvidia/nemotron-3.5-super-vl-120b-a12b'",
