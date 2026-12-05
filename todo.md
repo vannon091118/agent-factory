@@ -465,4 +465,4 @@ Der veröffentlichte Commit enthält neben der sichtbaren Routing-Detailanzeige
 und dem Contract-v1-Anker auch Härtungen an Workspace-/Session-/Tool-Grenzen,
 Model-Router- und Server-Anpassungen, Docker-/Test-Harness, Archivbewertung und
 Dokumentation. Die vollständige Datei- und Diff-Liste steht im Commit `12acb69`;
-die drei Folgecommits ändern ausschließlich Doku.
+die nachfolgenden Doku-Commits ändern ausschließlich Doku.
