@@ -4,6 +4,42 @@ Stand: 2026-12-05. Dieses Dokument ist die aktuelle Wahrheit, kein Archiv. `[x]`
 nur für Punkte, die im unten beschriebenen **einen** Standardlauf belegt wurden.
 Alles andere ist ausdrücklich `[historisch]` und kein frischer Beweis.
 
+## Auftrag dieser Runde
+
+- [x] **Orchestrator-Batch per Tool statt nur über `/swarm`.** Managerrollen
+  haben `dispatch_jobs` als echtes Agenten-Tool; 1–12 Kindjobs werden in einem
+  Aufruf atomar eingereiht. `dispatch_job` bleibt als Einzelaufruf erhalten.
+  Nachweis: Feature-Commit `e1541ea`, `factory/lib/dispatch.mjs`,
+  `factory/test/hierarchy.mjs`, Docker-Fall
+  `docker-user-orchestrator-batch-tool`.
+- [x] **Modul-Redesign/Synergie, bewusst klein geschnitten.** Kein zweiter
+  Queue- oder Schwarm-Pfad: Hierarchie, Parent-/Session-/Rollenprüfung, Dedupe
+  und Max-12 liegen zentral in `factory/lib/dispatch.mjs`; Einzel- und Batch-Tool
+  nutzen denselben `enqueueBatch`-Guard und dieselbe `BEGIN IMMEDIATE`-
+  Transaktion wie der Nutzer-Schwarm. Das doppelte Tool-Schema wurde auf eine
+  gemeinsame Eingabe zusammengeführt; Rollen-Prompts, Missionstext und Skill
+  nennen beide Werkzeuge. Nachweis: `factory/lib/tools.mjs`,
+  `factory/lib/orchestrator.mjs`, `factory/roles/*.txt`,
+  `factory/server.mjs`, `factory/lib/mission.mjs`,
+  `skill/factory-daemon/SKILL.md`.
+- [x] **Drei Audit-Runden, jeweils allein und sequenziell.** Fixe daraus:
+  Planung/Dedupe/Cap in die Insert-Transaktion gezogen, Same-Batch-Metadaten
+  korrigiert, Parent-Rolle und Session-Status geprüft, interner
+  Transaktionshelfer gekapselt, Tool-Schema zusammengeführt, operative Prompts
+  und Skill nachgezogen. Nachweis: `batch_parallel_cap`, `batch_cap_exact`,
+  `batch_rollback`, `batch_duplicate_metadata`, `batch_parent_role`,
+  `batch_closed_dedupe`, `batch_prompt` in `factory/test/hierarchy.mjs`.
+- [x] **Verifikationsläufe.** `npm test` nach allen Fixes:
+  `/tmp/agent-factory-dispatch-standard-4.log`, Exit 0,
+  `e2e=78 rotation=9/9 docker=8/8`, `PASS=103 FAIL=0`; der Docker-Batch-Fall
+  lief als Fall 3/8 mit `session=45510c root=866f48 kinder=2`. Zusätzlich
+  `npm run test:hierarchy` aus dem cleanen Arbeitsbaum, Exit 0.
+- [ ] **Verbleibende Grenze, kein versteckter Erfolg.** Der Docker-Batch-Fall
+  setzt `STUB_BATCH_ROLE` und erzwingt damit den `dispatch_jobs`-Aufruf; belegt
+  sind Tool-Ausführung, Parent-/Session-Persistenz und Job-Erfolg, nicht die
+  autonome Modellentscheidung. Ein Live-Modelllauf, der den Batch aus Prompt und
+  Schema selbst wählt, fehlt weiterhin.
+
 ## Ein Standardlauf, ein Ergebnis
 
 Kommando: `npm test`
