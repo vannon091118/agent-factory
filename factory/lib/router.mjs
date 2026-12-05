@@ -6,6 +6,7 @@ import { nowIso } from './store.mjs'
 import { effectiveEnv, resolveEnv } from './env.mjs'
 import { activeProvider, activeProviderId, getProvider, providerKeys, providerModel } from './providers.mjs'
 import { firstKey } from './keys.mjs'
+import { contextFitsCapability } from './model-capabilities.mjs'
 
 const WINDOW_MS = 60000
 const pools = new Map()
@@ -124,7 +125,14 @@ export async function routingSnapshot(providerId = activeProviderId()) {
 
 export function rpmLimitFor(providerId = activeProviderId(), fallback = 40) {
   const provider = getProvider(providerId)
-  const configured = Number(provider?.rpmLimit || 0)
+  // Die aufgeloeste Capability kommt aus der Registry, nicht aus einem
+  // zufaellig am Roh-Provider haengenden Feld. So wirkt auch ein per
+  // /models aktualisiertes RPM-Limit im Routing.
+  const capability = provider ? providerModel(provider, provider.defaultModel || provider.models[0]?.id || '').capability : null
+  // Ein unbekanntes RPM ist kein Unlimited-Limit. Der explizite Fallback
+  // bleibt ein Sicherheitsdeckel, kein behaupteter Provider-Wert.
+  const capabilityLimit = Number(capability?.rpmLimit || 0)
+  const configured = capabilityLimit > 0 ? capabilityLimit : Number(provider?.rpmLimit || 0)
   return Math.max(1, Math.min(Number(fallback) || 40, configured > 0 ? configured : Number(fallback) || 40))
 }
 
@@ -133,15 +141,35 @@ export function rpmLimitFor(providerId = activeProviderId(), fallback = 40) {
 // bereits, bevor der HTTP-Call startet.
 export function providerCapacity(providerId = activeProviderId(), limit = 40) {
   const keys = poolFor(providerId)
-  if (!keys.length) return { provider: providerId, keyCount: 0, freeSlots: 0, inUse: 0, cooldown: 0, utilization: 1 }
+  const provider = getProvider(providerId)
+  const capability = provider ? providerModel(provider, provider.defaultModel || provider.models[0]?.id || '').capability : {}
+  const tpmLimit = Number(capability.tpmLimit) || 0
+  if (!keys.length) {
+    return {
+      provider: providerId,
+      keyCount: 0,
+      freeSlots: 0,
+      inUse: 0,
+      cooldown: 0,
+      utilization: 1,
+      tpmLimit,
+      tpmUsed: 0,
+      tpmSaturated: false,
+      inflightLimit: Number(capability.inflightLimit) || 0,
+    }
+  }
   const m = memory(limit, providerId)
   const now = Date.now()
+  const tokenCutoff = now - WINDOW_MS
   let freeSlots = 0
   let inUse = 0
   let cooldown = 0
+  let tpmUsed = 0
   for (let i = 0; i < keys.length; i++) {
     const s = m.keys[keyId(providerId, i)]
     prune(s)
+    s.tokens = (s.tokens || []).filter((token) => token.at > tokenCutoff)
+    tpmUsed += s.tokens.reduce((sum, token) => sum + token.n, 0)
     const cap = Math.max(1, Math.min(limit, s.learnedLimit || limit))
     const used = s.rpm.length + (s.inflight || 0)
     inUse += used
@@ -156,6 +184,10 @@ export function providerCapacity(providerId = activeProviderId(), limit = 40) {
     inUse,
     cooldown,
     utilization: total ? Math.min(1, inUse / total) : 1,
+    tpmLimit,
+    tpmUsed,
+    tpmSaturated: tpmLimit > 0 && tpmUsed >= tpmLimit,
+    inflightLimit: Number(capability.inflightLimit) || 0,
   }
 }
 
@@ -166,12 +198,29 @@ export async function pickKey(limit, providerId = activeProviderId()) {
   }
   const m = memory(limit, providerId)
   const now = Date.now()
+  const provider = getProvider(providerId)
+  const capability = provider ? providerModel(provider, provider.defaultModel || provider.models[0]?.id || '').capability : {}
+  const tpmLimit = Number(capability.tpmLimit) || 0
+  const inflightLimit = Number(capability.inflightLimit) || 0
+  const tokenCutoff = now - WINDOW_MS
+  const tpmUsed = keys.reduce((sum, _, index) => {
+    const state = m.keys[keyId(providerId, index)]
+    state.tokens = (state.tokens || []).filter((token) => token.at > tokenCutoff)
+    return sum + state.tokens.reduce((n, token) => n + token.n, 0)
+  }, 0)
+  // Ein bekanntes TPM-Limit ist eine echte Kapazitaetsgrenze, kein Dashboard-
+  // Wert. Sobald das beobachtete Fenster voll ist, wird kein weiterer Call
+  // gestartet; der naechste Versuch wartet auf das gleitende Minutenfenster.
+  if (tpmLimit > 0 && tpmUsed >= tpmLimit) {
+    throw Object.assign(new Error(`TPM-Limit erreicht (${tpmUsed}/${tpmLimit})`), { code: 'keys_busy', waitMs: WINDOW_MS })
+  }
   const candidates = []
   for (let i = 0; i < keys.length; i++) {
     const s = m.keys[keyId(providerId, i)]
     prune(s)
     const cap = Math.max(1, Math.min(limit, s.learnedLimit || limit))
     if (s.cooldownUntil > now) continue
+    if (inflightLimit > 0 && (s.inflight || 0) >= inflightLimit) continue
     // Inflight zaehlt mit: sonst greifen drei parallele Jobs alle auf denselben
     // letzten freien Slot und laufen in eine vermeidbare 429-Kaskade.
     if (s.rpm.length + (s.inflight || 0) >= cap) continue
@@ -185,7 +234,7 @@ export async function pickKey(limit, providerId = activeProviderId()) {
     const detail = keys.map((_, index) => {
       const state = m.keys[keyId(providerId, index)]
       return `${keyId(providerId, index)}=rpm:${state.rpm.length},inflight:${state.inflight || 0},cap:${Math.max(1, Math.min(limit, state.learnedLimit || limit))},cool:${Math.max(0, state.cooldownUntil - now)}`
-    }).join(' ')
+    }).join(' ') + (tpmLimit > 0 ? ` tpm:${tpmUsed}/${tpmLimit}` : '')
     throw Object.assign(new Error(`alle Schluessel gesperrt (${detail})`), { code: 'keys_busy', waitMs })
   }
   candidates.sort((a, b) => a.rpm - b.rpm || a.latency - b.latency)
@@ -232,5 +281,10 @@ export function modelConfig(wanted, providerId) {
 }
 
 export function contextFits(model, bytes) {
-  return bytes <= model.contextWindow * 4
+  // Die Registry liefert bereits das konservative Input-Budget (Context minus
+  // Output-Reservierung) und die Byte-pro-Token-Schaetzung. Alte Aufrufer mit
+  // einem nackten Modellobjekt bleiben auf dem bisherigen 4-Byte-Fallback.
+  const capability = model?.capability
+  if (capability) return contextFitsCapability(capability, bytes)
+  return Number(bytes) <= Number(model?.contextWindow || 0) * 4
 }

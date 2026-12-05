@@ -182,7 +182,12 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
           model: route.model.id,
           messages,
           ...(finalOnly || route.model.supportsTools === false ? {} : { tools: toolDefs, tool_choice: 'auto' }),
-          max_tokens: route.model.maxTokens || 8192,
+          // Die Registry reserviert Output innerhalb des Kontextfensters;
+          // maxOutputTokens allein kann bei kleinen lokalen Fenstern zu gross
+          // sein. max_tokens ist die tatsaechliche Reservierung.
+          max_tokens: Number(route.model.capability?.outputReservation) > 0
+            ? Math.trunc(Number(route.model.capability.outputReservation))
+            : route.model.maxTokens || 8192,
         }),
         signal: AbortSignal.timeout(Number(config.requestTimeoutMs || 120000)),
       })

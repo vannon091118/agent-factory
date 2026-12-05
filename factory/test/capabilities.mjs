@@ -1,0 +1,207 @@
+// Capability-Registry: Aufloesung, Expiry, Metadata-Update, konservative
+// Defaults, persistente Tabelle und Compression-Rebudget. Kein Netz, keine
+// Provider-Keys. Fehlende Werte muessen als unknown/Default sichtbar bleiben.
+import assert from 'node:assert/strict'
+import path from 'node:path'
+import { mkdir, rm } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const TMP = path.join(ROOT, 'factory', 'test', '.capabilities-test')
+await rm(TMP, { recursive: true, force: true })
+await mkdir(TMP, { recursive: true })
+process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
+process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
+process.env.GROQ_API_KEY = 'groq-capability-test-123456'
+
+let failed = 0
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else {
+    failed += 1
+    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
+const past = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+
+try {
+  const { getProvider, providerModel } = await import('../lib/providers.mjs')
+  const {
+    CONSERVATIVE_CAPABILITY,
+    capabilityInputBytes,
+    contextFitsCapability,
+    metadataForModel,
+    resolveCapability,
+  } = await import('../lib/model-capabilities.mjs')
+  const { preferCachedCapability } = await import('../lib/capability-cache.mjs')
+
+  const nvidia = getProvider('nvidia')
+  const capability = resolveCapability(nvidia, 'nvidia/nemotron-3.5-super-vl-120b-a12b', {
+    now: new Date('2026-12-05T12:00:00.000Z'),
+  })
+  ok('capability.known_context', capability.contextWindow === 131072, String(capability.contextWindow))
+  ok('capability.output_reserved', capability.maxOutputTokens === 8192 && capability.outputReservation === 8192, JSON.stringify({ maxOutput: capability.maxOutputTokens, reserve: capability.outputReservation }))
+  ok('capability.input_derived', capability.maxInputTokens === 122880, String(capability.maxInputTokens))
+  ok('capability.no_infinity', Number.isFinite(capability.maxInputTokens) && Number.isFinite(capability.maxOutputTokens) && Number.isFinite(capability.contextWindow))
+  ok('capability.source_trust', capability.source === 'factory/providers/index.json' && capability.trust === 'declared' && capability.profileVersion === 1, `${capability.source}/${capability.trust}/v${capability.profileVersion}`)
+  ok('capability.expiry_visible', capability.expiresAt === '2027-01-04T00:00:00.000Z' && capability.expired === false)
+  ok('capability.unknown_fields_visible', capability.supportsThinking === null && capability.unknownFields.includes('supportsThinking') && capability.tokenizer === 'unknown', capability.unknownFields.join(','))
+
+  const model = providerModel(nvidia, 'nvidia/nemotron-3.5-super-vl-120b-a12b', {}, false)
+  ok('capability.provider_model_wired', model.capability?.contextWindow === capability.contextWindow && model.maxInputTokens === capability.maxInputTokens && model.maxTokens === 8192, JSON.stringify({ maxTokens: model.maxTokens, maxInput: model.maxInputTokens }))
+
+  const agnes = getProvider('agnes')
+  const agnes25 = providerModel(agnes, 'agnes-2.5-flash', {}, false)
+  const agnes20 = providerModel(agnes, 'agnes-2.0-flash', {}, false)
+  ok('capability.agnes_model_specific', agnes25.capability.outputReservation === 65536 && agnes20.capability.outputReservation === 8192 && agnes20.capability.trust === 'unknown', JSON.stringify({ a25: agnes25.capability.outputReservation, a20: agnes20.capability.outputReservation, trust: agnes20.capability.trust }))
+  ok('capability.input_bytes', capabilityInputBytes(capability) === 122880 * 3, String(capabilityInputBytes(capability)))
+  ok('capability.context_fits', contextFitsCapability(capability, 122880 * 3) && !contextFitsCapability(capability, 122880 * 3 + 1))
+
+  const expired = resolveCapability({
+    id: 'expired-test',
+    contextWindow: 1_000_000,
+    maxTokens: 100_000,
+    capabilities: {
+      profileVersion: 7,
+      updatedAt: past,
+      expiresAt: past,
+      source: 'test-expired',
+      trust: 'declared',
+      maxOutputTokens: 100_000,
+      outputReservation: 100_000,
+      rpmLimit: 1000,
+    },
+  }, 'expired-model', { now: new Date('2026-12-05T12:00:00.000Z') })
+  ok('capability.expired_fallback', expired.expired && expired.trust === 'expired' && expired.contextWindow === CONSERVATIVE_CAPABILITY.contextWindow && expired.maxInputTokens === 24576, JSON.stringify({ ctx: expired.contextWindow, input: expired.maxInputTokens, trust: expired.trust }))
+  ok('capability.expired_no_infinity', Number.isFinite(expired.maxInputTokens) && expired.rpmLimit === 20, String(expired.rpmLimit))
+  ok('capability.expired_visible_field', expired.unknownFields.includes('profileExpired'))
+
+  const metadata = {
+    context_window: 65536,
+    max_completion_tokens: 16384,
+    rpm: 25,
+    source: '/v1/models',
+    updatedAt: '2026-12-05T00:00:00.000Z',
+    expiresAt: future,
+  }
+  const updated = resolveCapability({
+    id: 'metadata-test',
+    contextWindow: 32768,
+    maxTokens: 8192,
+    capabilities: {
+      profileVersion: 1,
+      updatedAt: '2026-12-01T00:00:00.000Z',
+      expiresAt: future,
+      source: 'old-profile',
+      trust: 'declared',
+      maxOutputTokens: 8192,
+      outputReservation: 8192,
+      rpmLimit: 10,
+    },
+  }, 'metadata-model', { metadata, now: new Date('2026-12-05T12:00:00.000Z') })
+  ok('capability.metadata_merge', updated.contextWindow === 65536 && updated.maxOutputTokens === 16384 && updated.outputReservation === 16384 && updated.rpmLimit === 25, JSON.stringify({ ctx: updated.contextWindow, out: updated.maxOutputTokens, rpm: updated.rpmLimit }))
+  ok('capability.metadata_trust', updated.trust === 'provider-metadata' && updated.source === '/v1/models' && updated.maxInputTokens === 49152, `${updated.trust}/${updated.source}/${updated.maxInputTokens}`)
+
+  const newerProfile = { trust: 'declared', profileVersion: 2, updatedAt: '2026-12-05T00:00:00.000Z', expiresAt: future }
+  const olderMetadata = { trust: 'provider-metadata', profileVersion: 1, updatedAt: '2026-12-05T12:00:00.000Z', expiresAt: future }
+  ok('capability.version_precedence', preferCachedCapability(olderMetadata, newerProfile) === newerProfile)
+
+  const unknown = resolveCapability({ id: 'unknown', contextWindow: 0, maxTokens: 0 }, 'unknown-model', { now: new Date('2026-12-05T12:00:00.000Z') })
+  ok('capability.unknown_default', unknown.contextWindow === 32768 && unknown.maxInputTokens === 24576 && unknown.trust === 'unknown' && unknown.tokenizer === 'unknown', JSON.stringify({ ctx: unknown.contextWindow, input: unknown.maxInputTokens }))
+  ok('capability.unknown_never_infinite', unknown.unknownFields.includes('contextWindow') && !JSON.stringify(unknown).includes('Infinity'))
+
+  const list = metadataForModel({ data: [{ id: 'metadata-model', context_length: 1 }] }, 'metadata-model')
+  ok('capability.metadata_lookup', list?.id === 'metadata-model' && metadataForModel({ data: [] }, 'x') === null)
+
+  const { syncCapabilityRegistry, capabilitySnapshot, updateCapabilityFromMetadata, refreshCapabilityMetadata } = await import('../lib/capability-store.mjs')
+  const rows = syncCapabilityRegistry({ now: new Date('2026-12-05T12:00:00.000Z') })
+  const stored = capabilitySnapshot({ provider: 'groq' })
+  ok('capability.persisted', rows.length >= 12 && stored.length >= 1 && stored[0].tpmLimit === 8000 && stored[0].freeTier.requestsPerDay === 1000, `${rows.length} Rows, ${stored.length} groq`)
+  ok('capability.persisted_all_providers', new Set(rows.map((row) => row.provider)).size === 12 && rows.every((row) => row.maxInputTokens > 0 && row.contextWindow > 0), `${new Set(rows.map((row) => row.provider)).size} Provider`)
+  updateCapabilityFromMetadata('groq', 'openai/gpt-oss-20b', {
+    context_window: 65536,
+    max_completion_tokens: 4096,
+    source: '/v1/models',
+    updatedAt: '2026-12-05T12:00:00.000Z',
+    expiresAt: future,
+  }, { now: new Date('2026-12-05T12:00:00.000Z') })
+  const metadataStored = capabilitySnapshot({ provider: 'groq', model: 'openai/gpt-oss-20b' })[0]
+  ok('capability.metadata_persisted', metadataStored?.contextWindow === 65536 && metadataStored?.outputReservation === 4096 && metadataStored?.trust === 'provider-metadata', JSON.stringify({ ctx: metadataStored?.contextWindow, reserve: metadataStored?.outputReservation, trust: metadataStored?.trust }))
+  const metadataRuntime = providerModel(getProvider('groq'), 'openai/gpt-oss-20b', {}, false)
+  ok('capability.metadata_runtime', metadataRuntime.capability?.contextWindow === 65536 && metadataRuntime.capability?.trust === 'provider-metadata', JSON.stringify({ ctx: metadataRuntime.capability?.contextWindow, trust: metadataRuntime.capability?.trust }))
+  syncCapabilityRegistry({ now: new Date('2026-12-05T12:00:00.000Z') })
+  const afterRestart = capabilitySnapshot({ provider: 'groq', model: 'openai/gpt-oss-20b' })[0]
+  ok('capability.metadata_survives_sync', afterRestart?.contextWindow === 65536 && afterRestart?.trust === 'provider-metadata', JSON.stringify({ ctx: afterRestart?.contextWindow, trust: afterRestart?.trust }))
+
+  const refreshed = await refreshCapabilityMetadata('ollama', {
+    now: new Date('2026-12-05T12:00:00.000Z'),
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ data: [{ id: 'gpt-oss:20b', context_length: 8192, max_completion_tokens: 2048 }] }),
+    }),
+  })
+  const localModel = providerModel(getProvider('ollama'), 'gpt-oss:20b', {}, false)
+  ok('capability.metadata_refresh', refreshed.updated.length === 1 && localModel.capability.contextWindow === 8192 && localModel.capability.outputReservation === 2048, JSON.stringify({ updated: refreshed.updated.length, ctx: localModel.capability.contextWindow, reserve: localModel.capability.outputReservation }))
+
+  const discovered = await refreshCapabilityMetadata('lmstudio', {
+    now: new Date('2026-12-05T12:00:00.000Z'),
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ data: [{ id: 'local-discovered', context_length: 16384, max_tokens: 1024 }] }),
+    }),
+  })
+  const discoveredModel = providerModel(getProvider('lmstudio'), 'local-discovered', {}, false)
+  ok('capability.metadata_discovered_local', discovered.updated.length === 1 && discoveredModel.capability.contextWindow === 16384 && discoveredModel.capability.outputReservation === 1024, JSON.stringify({ updated: discovered.updated.length, ctx: discoveredModel.capability.contextWindow, reserve: discoveredModel.capability.outputReservation }))
+  syncCapabilityRegistry({ now: new Date('2026-12-05T12:00:00.000Z') })
+  ok('capability.discovered_survives_sync', capabilitySnapshot({ provider: 'lmstudio', model: 'local-discovered' }).length === 1)
+  ok('capability.persisted_unknowns', JSON.stringify(stored[0].unknownFields).includes('supportsThinking') && stored[0].trust === 'declared')
+  const { run: updateRow } = await import('../lib/db.mjs')
+  updateRow(
+    "UPDATE model_capabilities SET expires_at = ?, trust = 'declared', expired = 0 WHERE provider = 'nvidia' AND model = 'nvidia/nemotron-3.5-super-vl-120b-a12b'",
+    past,
+  )
+  const expiredSnapshot = capabilitySnapshot({ provider: 'nvidia', model: 'nvidia/nemotron-3.5-super-vl-120b-a12b' })[0]
+  ok('capability.snapshot_expiry_runtime', expiredSnapshot?.expired === true && expiredSnapshot?.trust === 'expired' && expiredSnapshot?.unknownFields.includes('profileExpired'), JSON.stringify({ expired: expiredSnapshot?.expired, trust: expiredSnapshot?.trust }))
+  const { all } = await import('../lib/db.mjs')
+  const tables = all("SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('model_capabilities', 'model_scores')").map((row) => row.name)
+  ok('capability.score_tables_separate', tables.includes('model_capabilities') && tables.includes('model_scores') && all('SELECT COUNT(*) AS n FROM model_scores')[0].n === 0, tables.join(','))
+
+  const { observe, pickKey, keyCount, providerCapacity } = await import('../lib/router.mjs')
+  await observe('groq', 0, { status: 200, ms: 100, limit: 30, tokens: 8000 })
+  let tpmBlocked = false
+  let tpmDetail = ''
+  try {
+    await pickKey(30, 'groq')
+  } catch (error) {
+    tpmBlocked = error.code === 'keys_busy' && /TPM-Limit/.test(error.message)
+    tpmDetail = error.message
+  }
+  const capacity = providerCapacity('groq', 30)
+  ok('capability.tpm_enforced', tpmBlocked, tpmDetail || JSON.stringify({ keys: keyCount('groq'), capacity }))
+
+  const { createSession, rebudgetSession } = await import('../lib/session-repo.mjs')
+  const session = createSession({ name: 'Capability Compression', budgetBytes: 64000 })
+  const rebudgeted = rebudgetSession(session.id, {
+    modelCapability: { maxInputTokens: 1000, bytesPerToken: 3 },
+  })
+  ok('capability.compression_rebudget', rebudgeted.budget === 3000 && rebudgeted.maxInputBytes === 3000, `${rebudgeted.budget} B`)
+
+  const { closeDb } = await import('../lib/db.mjs')
+  closeDb()
+} catch (error) {
+  failed += 1
+  console.error(`FAIL  capability.lauf — ${error.stack || error.message}`)
+  try {
+    const { closeDb } = await import('../lib/db.mjs')
+    closeDb()
+  } catch {}
+} finally {
+  await rm(TMP, { recursive: true, force: true })
+}
+
+if (failed) {
+  console.error(`${failed} Capability-Pruefung(en) rot`)
+  process.exit(1)
+}
+console.log('Capability-Pruefungen gruen')

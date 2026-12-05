@@ -15,6 +15,7 @@ import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs
 import { chat } from './llm.mjs'
 import { modelConfig } from './router.mjs'
 import { activeProvider, activeProviderId } from './providers.mjs'
+import { capabilityInputBytes } from './model-capabilities.mjs'
 import { chooseRoute, recordModelOutcome, releaseRoute, modelScores } from './model-router.mjs'
 import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
@@ -376,12 +377,17 @@ async function runJob(job) {
     workspace: job.workspace || null,
   })
 
-  // Der harte Deckel ist nur ein Schutz gegen absurd grosse Tasks. Er darf
-  // ein 512K-Template nicht auf 120 KB zusammenstauchen.
+  // Der harte Deckel kommt aus derselben Capability-Registry wie Routing und
+  // max_tokens: Kontextfenster minus Output-Reservierung, umgerechnet mit der
+  // konservativen Byte-Schaetzung. Kein 24-KB-Mindestdeckel fuer kleine
+  // Modelle, der Prompt und Output zusammen ueber das echte Fenster schiebt.
   const configuredLimit = Number(config.contextMaxBytes || 0)
+  const inputBytes = model.capability
+    ? capabilityInputBytes(model.capability)
+    : Math.max(512, model.contextWindow * 3)
   const hardLimit = Math.min(
     configuredLimit > 0 ? configuredLimit : Number.MAX_SAFE_INTEGER,
-    Math.max(24000, model.contextWindow * 3),
+    Math.max(512, inputBytes),
   )
   const trim = trimContext(job, hardLimit)
   if (trim.trimmed) {
@@ -413,9 +419,17 @@ async function runJob(job) {
   const promptLimit = Math.max(512, hardLimit - systemBytes)
   const basePrompt = routeUserPrompt(job, '')
   const available = Math.max(0, promptLimit - Buffer.byteLength(basePrompt, 'utf8') - 64)
+  // Der Digest wird pro Turn gegen das Modell-Input-Budget gekappt, ohne das
+  // persistente Session-Budget zu zerkleinern. Ein kurzer Fallback auf ein
+  // kleines lokales Modell darf spaetere Notizen nicht dauerhaft loeschen; die
+  // Notizen bleiben in SQLite, nur dieser Prompt-Digest wird kleiner.
+  const capabilityDigestLimit = model.capability
+    ? Math.floor(capabilityInputBytes(model.capability) * 0.2)
+    : Number.MAX_SAFE_INTEGER
   const sessionLimit = Math.max(0, Math.min(
     Number(config.sessionContextBytes) || 16000,
     Math.floor(promptLimit * 0.2),
+    capabilityDigestLimit,
     available,
   ))
   const session = job.sessionId && sessionLimit >= 256

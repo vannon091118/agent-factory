@@ -22,6 +22,7 @@ import { startMission, missionsList, getMission } from './lib/mission.mjs'
 import { testKey } from './lib/keycheck.mjs'
 import { configView } from './lib/config-view.mjs'
 import { listWorkspaces } from './lib/workspaces.mjs'
+import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
 
 const PORT = Number(process.env.FACTORY_PORT || config.port || 7717)
 const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
@@ -172,6 +173,27 @@ async function handle(req, res) {
 
   if (route === '/api/model-scores' && req.method === 'GET') {
     return json(res, 200, { scores: modelScores(url.searchParams.get('scope') || null) })
+  }
+
+  if (route === '/api/capabilities/refresh' && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const providerId = String(body.provider || activeProviderId())
+    const result = await refreshCapabilityMetadata(providerId)
+    await trace('capabilities.refresh', { provider: providerId, updated: result.updated.length, skipped: result.skipped.length })
+    return json(res, 200, result)
+  }
+
+  if (route === '/api/capabilities' && req.method === 'GET') {
+    return json(res, 200, {
+      capabilities: capabilitySnapshot({
+        provider: url.searchParams.get('provider') || '',
+        model: url.searchParams.get('model') || '',
+      }),
+      // Facts and learned scores stay separate on purpose; this endpoint must
+      // never turn a capability into a quality claim.
+      scoresTable: 'model_scores',
+    })
   }
 
   if (route === '/api/sessions' && req.method === 'GET') {
@@ -543,6 +565,15 @@ if (process.argv.includes('--ensure')) {
 }
 
 await init()
+// Der persistente Capability-Snapshot wird beim Start aus den versionierten
+// Provider-Profilen aktualisiert. Fehler blockieren den Daemon nicht: die
+// Laufzeitaufloesung in providers.mjs hat ohnehin konservative Defaults.
+try {
+  const capabilities = syncCapabilityRegistry()
+  await trace('capabilities.sync', { rows: capabilities.length })
+} catch (error) {
+  await trace('capabilities.sync_error', { error: error.message })
+}
 const server = http.createServer((req, res) => {
   handle(req, res).catch((error) => {
     const code = { bad_request: 400, invalid_mission: 400, session_required: 400, session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, unknown_role: 404 }[error.code] || 500

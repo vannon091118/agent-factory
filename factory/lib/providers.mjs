@@ -5,10 +5,19 @@ import { existsSync, readFileSync } from 'node:fs'
 import { ROOT } from './store.mjs'
 import { effectiveEnv, resolveEnv, ENV_NAMES } from './env.mjs'
 import { keyParts } from './keys.mjs'
+import { resolveCapability } from './model-capabilities.mjs'
+import { cachedCapability } from './capability-cache.mjs'
 
 const FILE = path.join(ROOT, 'factory', 'providers', 'index.json')
 const AUTH_STYLES = new Set(['bearer', 'x-api-key', 'none'])
 let cache = null
+
+function capabilityFor(p, modelId) {
+  const profile = resolveCapability(p, modelId)
+  // Ein frischer Provider-Metadata-Snapshot gewinnt gegen das statische Profil;
+  // ohne Snapshot bleibt die Auflösung rein und testbar.
+  return cachedCapability(p.id, modelId, profile)
+}
 
 function cleanHeaders(value) {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return {}
@@ -36,7 +45,12 @@ function load() {
       name: p.name || p.id,
       baseUrl: p.baseUrl || '',
       defaultModel: p.defaultModel || '',
-      models: Array.isArray(p.models) ? p.models.filter((m) => m && m.id) : [],
+      models: Array.isArray(p.models)
+        ? p.models.filter((m) => m && m.id).map((m) => ({
+            ...m,
+            capabilities: m.capabilities && typeof m.capabilities === 'object' ? m.capabilities : {},
+          }))
+        : [],
       keyEnv: Array.isArray(p.keyEnv) ? p.keyEnv.filter(Boolean) : [],
       auth: AUTH_STYLES.has(p.auth) ? p.auth : 'bearer',
       supportsTools: p.supportsTools !== false,
@@ -44,6 +58,7 @@ function load() {
       maxTokens: Number(p.maxTokens) || 8192,
       contextWindow: Number(p.contextWindow) || 32768,
       rpmLimit: Number(p.rpmLimit) || 0,
+      capabilities: p.capabilities && typeof p.capabilities === 'object' ? p.capabilities : {},
       docs: p.docs || '',
       notes: p.notes || '',
       retired: Boolean(p.retired),
@@ -116,6 +131,7 @@ export function providerStatus() {
     const sources = [...new Set(present.map((k) => k.source).filter(Boolean))]
     if (fileKeys > 0) sources.push('file')
     const availability = p.retired ? 'retired' : p.auth === 'none' ? 'keyless' : pool.filter(Boolean).length ? 'key' : 'missing'
+    const defaultCapability = capabilityFor(p, p.defaultModel || p.models[0]?.id || '')
     return {
       id: p.id,
       name: p.name,
@@ -126,11 +142,17 @@ export function providerStatus() {
       notes: p.notes,
       baseUrl: normalizeBaseUrl(p.baseUrl),
       defaultModel: p.defaultModel,
-      models: p.models,
-      contextWindow: p.contextWindow,
-      rpmLimit: p.rpmLimit || 0,
+      models: p.models.map((model) => ({
+        ...model,
+        capability: capabilityFor(p, model.id),
+      })),
+      capability: defaultCapability,
+      // Legacy-Felder bleiben fuer bestehende UI-Aufrufer da, zeigen aber den
+      // aufgeloesten Default statt einen zweiten, widerspruechlichen Wert.
+      contextWindow: defaultCapability.contextWindow,
+      rpmLimit: defaultCapability.rpmLimit ?? (p.rpmLimit || 0),
       supportsTools: p.supportsTools,
-      maxTokens: p.maxTokens,
+      maxTokens: defaultCapability.maxOutputTokens,
       keyEnv: p.keyEnv,
       keys,
       available: !p.retired && (p.auth === 'none' || pool.filter(Boolean).length > 0),
@@ -158,7 +180,7 @@ export function providerModel(provider, wanted, env = effectiveEnv(), allowGloba
   const requested = String(wanted || env.FACTORY_MODEL || scopedModel || fallback || '')
   const valid = modelIsValid(p, requested)
   const id = valid ? requested : fallback
-  const chosen = models.find((m) => m.id === id)
+  const capability = capabilityFor(p, id)
   // Docker: lokale Provider brauchen host.docker.internal statt Container-Loopback.
   const scopedBase = env[`${p.id.toUpperCase().replace(/-/g, '_')}_BASE_URL`]
   const globalBase = allowGlobalBase ? env.FACTORY_BASE_URL : ''
@@ -169,11 +191,17 @@ export function providerModel(provider, wanted, env = effectiveEnv(), allowGloba
     provider: p.id,
     providerName: p.name,
     baseUrl: normalizeBaseUrl(globalBase || scopedBase || p.baseUrl),
-    contextWindow: chosen?.contextWindow || p.contextWindow,
-    rpmLimit: p.rpmLimit || 0,
+    // contextWindow/maxTokens bleiben als Legacy-Felder erhalten; die
+    // Registry-Werte sind die aufgeloeste, konservative Wahrheit.
+    contextWindow: capability.contextWindow,
+    maxInputTokens: capability.maxInputTokens,
+    maxOutputTokens: capability.maxOutputTokens,
+    outputReservation: capability.outputReservation,
+    rpmLimit: capability.rpmLimit ?? (p.rpmLimit || 0),
     auth: p.auth,
     supportsTools: p.supportsTools,
-    maxTokens: p.maxTokens,
+    maxTokens: capability.maxOutputTokens,
+    capability,
     free: p.free,
     retired: p.retired,
     docs: p.docs,

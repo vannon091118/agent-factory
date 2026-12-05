@@ -23,13 +23,15 @@ npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mi
 npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
 npm run test:run-all:self # E2E rot -> Rotation startet -> Gesamt-Exit rot
 npm run test:routing      # Routing-Matrix, Score-Persistenz, Live-Spread mit Stub
-npm run test:sessions     # Budget, Gewichtung, HTTP-Session-API, Orchestrator-Rolle
+npm run test:sessions     # Capability-Registry, Budget, HTTP-Session-API, Orchestrator-Rolle
+npm run test:capabilities # Context/Output/Trust/Expiry und persistenter Registry-Snapshot
 npm run test:hierarchy    # Orchestrator -> Abteilungsmanager -> Teamlead -> Dev/QA
 ```
 
 Datenbank: `factory/data/factory.db` (gitignored, WAL, transaktional). Nach einem Absturz
 werden Jobs, die beim Start noch liefen, als `failed / exit 99` geschlossen statt ewig zu hängen.
-Gelernte Modell-Scores liegen in `model_scores`, Freigaben am Job (`jobs.approvals`).
+Gelernte Modell-Scores liegen in `model_scores`, Capability-Fakten getrennt davon in
+`model_capabilities`; Freigaben stehen am Job (`jobs.approvals`).
 
 ## Docker
 
@@ -265,8 +267,8 @@ in einer Tabelle. Standardmäßig bleiben sie getrennt, damit nichts vermischt w
 
 - [factory/README.md](factory/README.md) — API, MCP, Persistenz, Grenzen, Sessions
 - [factory/ui/DESIGN.md](factory/ui/DESIGN.md) — Gestaltung des Leitstands
-- [todo.md](todo.md) — ehrlicher Stand inklusive offener Roadmap für Capability-Registry,
-  adaptive Kompression und das persistente Büro
+- [todo.md](todo.md) — ehrlicher Stand: Capability-Registry ist implementiert; offen
+  bleiben semantische adaptive Kompression, Embedding/Rerank und das persistente Büro
 - [skill/factory-daemon/SKILL.md](skill/factory-daemon/SKILL.md) — wie Agenten den Daemon benutzen
 
 Rollen und Verträge liegen in `factory/`, die Skills in `skill/`. Die alte Runtime ist entfernt.

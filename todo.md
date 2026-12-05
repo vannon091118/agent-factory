@@ -5,6 +5,68 @@ nur für Punkte, die im unten beschriebenen **einen** Standardlauf oder in einem
 explizit genannten gezielten Lauf belegt wurden. Alles andere ist ausdrücklich
 `[historisch]` und kein frischer Beweis.
 
+## A. Modell-Capability-Registry (dieser Auftrag)
+
+Die Registry ist keine zweite Routing- oder Compression-Insel. Sie ist die eine
+Capability-Schicht, aus der Provider-Auflösung, Modellwahl, Output-Reservierung
+und Session-/Compression-Budget ihre harten Grenzen lesen. Gelernte Qualität und
+Effizienz bleiben ausschließlich in `model_scores`; Capabilities sind Fakten mit
+Quelle, Profilversion, Ablaufdatum und Trust-Status.
+
+- [x] **A.1 Vertrag und sichere Defaults:** je Provider/Modell Context Window,
+  maximaler Input-/Output, Tokenizer/Tokenzählmethode, Thinking, Output-
+  Reservierung, Embedding-Dimensionen, Rerank, maximale Batchgröße, RPM/TPM/
+  Inflight sowie Free-Tier-/Tageskontingent. Fehlende Werte werden als `null`
+  plus `unknownFields` gespeichert und mit einem konservativen Default benutzt;
+  niemals `Infinity`, niemals „unbegrenzt“.
+- [x] **A.2 Versionierte Profile mit Ablauf:** `providers/index.json` trägt
+  Profilversion, `updatedAt`, `expiresAt`, Quelle und Trust. Ein abgelaufenes
+  Profil fällt sichtbar (`trust=expired`, `profileExpired`) auf sichere Werte
+  zurück, statt alte 1M-Limits weiterzubehaupten.
+- [x] **A.3 Provider-Metadaten-Update:** offizielle `/models`-Payloads können
+  Context-/Output-/RPM-Felder aktualisieren (`provider-metadata`, neue
+  Ablaufzeit); nicht genannte Felder bleiben unangetastet. Kein erfundener
+  Live-Abruf ohne Key oder Netz.
+- [x] **A.4 Persistenz:** neue additive Tabelle `model_capabilities` mit
+  Provider/Modell, allen Capability-Feldern, `unknownFields`, Quelle, Profil-
+  version, Trust, Ablauf und `checked_at`; beim Daemon-Start aus den Profilen
+  synchronisiert, idempotent per `CREATE TABLE IF NOT EXISTS`/Upsert.
+- [x] **A.5 Router-/Provider-Integration:** `providers.mjs` löst je Modell eine
+  Capability auf; `providerModel()` liefert `capability`, `maxInputTokens` und
+  `outputReservation`; `model-router.mjs` und `router.contextFits()` filtern
+  gegen das Input-Budget statt gegen eine zweite `contextWindow * 4`-Formel.
+  RPM/TPM/Inflight werden providerweit im Key-Pool berücksichtigt; ein
+  bekanntes TPM-Limit blockiert das Fenster tatsächlich, statt nur im
+  Dashboard zu stehen.
+- [x] **A.6 Output und Compression:** `llm.mjs` sendet die reservierte Output-
+  menge; der Orchestrator deckelt Prompt und Session-Digest pro Turn mit dem
+  Input-Budget aus der Registry. `rebudgetSession()` akzeptiert zusätzlich
+  `modelCapability` für einen expliziten, persistenten Rebudget; der normale
+  Jobpfad zerkleinert das Session-Budget bewusst nicht, damit ein kurzer
+  Fallback auf ein kleines Modell keine Notizen dauerhaft löscht.
+- [x] **A.7 API/Sichtbarkeit:** `GET /api/capabilities` liefert den persistenten
+  Snapshot inklusive Trust/Expiry/Unknown-Feldern; `/api/config` und
+  `/api/providers` zeigen die aufgelöste Capability. Keine Qualitätsbehauptung
+  aus Capability-Fakten.
+- [x] **A.8 Nachweise:** `npm run test:capabilities` grün (33 Prüfungen,
+  inklusive Metadata-Runtime/Vorrang/Sync und `/models`-Refresh);
+  `npm run test:sessions` Exit 0 inklusive `session.api.capabilities` und
+  `session.api.capabilities_refresh` mit 21 persistierten Rows; Standardlauf
+  `npm test` Exit 0, `PASS=103 FAIL=0`.
+  Audits 1–3 fanden und schlossen: Metadata-Update war beim Start flüchtig,
+  Runtime las die Tabelle nicht, Agnes-Output war zu breit, Session-Rebudget
+  hatte keinen Produktionsaufrufer, Metadata-Vorrang war Zeit statt Version,
+  dynamische Modelle fehlten, veraltete Rows wurden nicht aufgeräumt, und der
+  API-Snapshot zeigte nach Ablauf weiterhin `declared` statt `expired`.
+  Bewusste Grenzen: feste Provider-Allowlists entdecken keine neuen Modelle
+  per `/models` (nur dynamische/lokale Provider); echte Provider-Metadaten sind
+  nicht für jedes Modell verfügbar, deshalb bleiben viele Felder absichtlich
+  `unknown`; semantische Compression/Embedding/Rerank ist weiterhin nicht
+  implementiert und `model_scores` bleibt davon getrennt. `npm run test:routing`
+  hat weiterhin den vorbestehenden `live.spread`-Vertragskonflikt, weil
+  `FACTORY_MODEL` alle Läufe auf NVIDIA pinnt; der Standardlauf ist davon
+  unabhängig grün.
+
 ## Schwarm-Auswahl und persistenter Orchestrator
 
 - [x] **`/swarm` kann den Orchestrator explizit als Wurzel starten.**

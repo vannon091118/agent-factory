@@ -130,6 +130,39 @@ db.exec(`
     updated_at TEXT NOT NULL,
     PRIMARY KEY (scope, provider, model)
   );
+  -- Capability facts (context, tokenizer, output reserve, rate limits,
+  -- embedding/rerank, source/trust) are deliberately separate from learned
+  -- model_scores quality/efficiency vectors.
+  CREATE TABLE IF NOT EXISTS model_capabilities (
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    context_window INTEGER NOT NULL,
+    max_input_tokens INTEGER NOT NULL,
+    max_output_tokens INTEGER NOT NULL,
+    output_reservation INTEGER NOT NULL,
+    tokenizer TEXT NOT NULL DEFAULT 'unknown',
+    token_count_method TEXT NOT NULL DEFAULT 'utf8-bytes/3',
+    bytes_per_token REAL NOT NULL DEFAULT 3,
+    supports_thinking INTEGER,
+    embedding_dimensions INTEGER,
+    supports_rerank INTEGER,
+    max_batch_size INTEGER,
+    rpm_limit INTEGER,
+    tpm_limit INTEGER,
+    inflight_limit INTEGER,
+    free_tier TEXT NOT NULL DEFAULT '{}',
+    source TEXT NOT NULL DEFAULT 'unknown',
+    profile_updated_at TEXT,
+    expires_at TEXT,
+    trust TEXT NOT NULL DEFAULT 'unknown',
+    profile_version INTEGER NOT NULL DEFAULT 0,
+    expired INTEGER NOT NULL DEFAULT 0,
+    stale INTEGER NOT NULL DEFAULT 1,
+    unknown_fields TEXT NOT NULL DEFAULT '[]',
+    checked_at TEXT NOT NULL,
+    PRIMARY KEY (provider, model)
+  );
+  CREATE INDEX IF NOT EXISTS model_capabilities_trust ON model_capabilities(trust, expires_at);
   CREATE TABLE IF NOT EXISTS sessions (
     id TEXT PRIMARY KEY,
     name TEXT NOT NULL,

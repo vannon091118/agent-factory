@@ -4,6 +4,7 @@
 import { all, get, run, tx } from './db.mjs'
 import { config, newId, nowIso } from './store.mjs'
 import { getWorkspace } from './workspaces.mjs'
+import { capabilityInputBytes } from './model-capabilities.mjs'
 
 const DEFAULT_BUDGET = 64000
 const MAX_NOTE_BYTES = 1600
@@ -145,12 +146,17 @@ export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
 // wird auf das kleinere Modell-/Session-Limit gesetzt und die Notizen werden
 // sofort verdraengt. Damit kann ein Fallback auf ein kleineres Modell den
 // Digest nicht mit einem alten Riesenbudget weiterlaufen lassen.
-export function rebudgetSession(id, { budgetBytes = null, modelContextWindow = null } = {}) {
+export function rebudgetSession(id, { budgetBytes = null, modelContextWindow = null, modelCapability = null } = {}) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
   const requested = Number(budgetBytes ?? row.budget_bytes)
   let budget = normalizeBudget(requested)
-  if (modelContextWindow !== null && Number(modelContextWindow) > 0) {
+  // Der Registry-Pfad ist die regulaere Compression-Anbindung. Das alte
+  // modelContextWindow bleibt fuer bestehende Aufrufer und Tests erhalten.
+  const capabilityBytes = modelCapability ? capabilityInputBytes(modelCapability) : null
+  if (capabilityBytes !== null) {
+    budget = Math.min(budget, Math.max(512, capabilityBytes))
+  } else if (modelContextWindow !== null && Number(modelContextWindow) > 0) {
     // Drei Bytes pro Token sind konservativ; der Session-Digest ist Text, keine
     // echte Tokenisierung. Das Modelllimit darf das Sessionlimit nur senken.
     budget = Math.min(budget, Math.max(512, Math.floor(Number(modelContextWindow) * 3)))
@@ -167,6 +173,7 @@ export function rebudgetSession(id, { budgetBytes = null, modelContextWindow = n
     budget,
     requested,
     modelContextWindow: modelContextWindow === null ? null : Number(modelContextWindow),
+    maxInputBytes: capabilityBytes,
   }
 }
 

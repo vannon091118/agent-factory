@@ -5,6 +5,7 @@ import { nowIso } from './store.mjs'
 import { effectiveEnv } from './env.mjs'
 import { activeProviderId, getProvider, providerModel, providerStatus } from './providers.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
+import { capabilityInputBytes } from './model-capabilities.mjs'
 import {
   DEFAULT_VECTOR,
   VECTOR_DIMENSIONS,
@@ -128,6 +129,9 @@ export function chooseRoute({
       if (key === id || key.startsWith(`${id}:`)) reserved += Number(value) || 0
     }
     const freeSlots = Math.max(0, (Number(capacity.freeSlots) || 0) - reserved)
+    // Ein volles TPM-Fenster ist ein harter Filter; der aktive Primaerprovider
+    // bleibt sichtbar, damit sein Fehler/Trace nicht verschluckt wird.
+    if (!primary && capacity.tpmSaturated) continue
     // Alle konfigurierten Chat-Modelle eines Providers sind Kandidaten; im
     // pinned-Modus bleibt genau das gewuenschte Modell uebrig.
     const modelIds = primary && wantedModel
@@ -136,7 +140,14 @@ export function chooseRoute({
     for (const modelId of modelIds) {
       const selected = providerModel(provider, modelId, undefined, false)
       if (!selected.id) continue
-      if (!primary && contextBytes > Number(selected.contextWindow || 0) * 4) continue
+      // Capability-Registry statt einer zweiten Kontextformel: der Kandidat
+      // muss den Input nach Abzug der Output-Reservierung wirklich aufnehmen
+      // koennen. Ein unbekannter/abgelaufener Wert ist konservativ, nie Infinity.
+      const capability = selected.capability
+      const inputBytes = capability
+        ? capabilityInputBytes(capability)
+        : Number(selected.contextWindow || 0) * 4
+      if (!primary && contextBytes > inputBytes) continue
       const routeKey = `${id}:${selected.id}`
       assignedNow[routeKey] = Math.max(running[routeKey] || 0, agentLoad[routeKey] || 0) + (assigned.get(routeKey) || 0)
       candidates.push({

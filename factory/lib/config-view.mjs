@@ -27,6 +27,7 @@ export function configView() {
       baseUrl: model.baseUrl,
       models: p.models,
       contextWindow: model.contextWindow,
+      capability: model.capability || null,
       keyCount: p.keyCount,
       source: envSource('FACTORY_PROVIDER'),
     },

@@ -151,6 +151,12 @@ daemon.stderr.on('data', (data) => (daemonLog += data))
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-3000)}`)
 
+  const capabilityApi = await json(`${BASE}/api/capabilities`)
+  const nvidiaCapability = capabilityApi.capabilities?.find((entry) => entry.provider === 'nvidia')
+  ok('session.api.capabilities', capabilityApi.capabilities?.length >= 12 && nvidiaCapability?.trust === 'declared' && nvidiaCapability?.maxInputTokens > 0, `${capabilityApi.capabilities?.length} Rows · ${nvidiaCapability?.trust}`)
+  const capabilityRefresh = await post(`${BASE}/api/capabilities/refresh`, { provider: 'nvidia' })
+  ok('session.api.capabilities_refresh', capabilityRefresh.provider === 'nvidia' && Array.isArray(capabilityRefresh.updated) && Array.isArray(capabilityRefresh.skipped), `updated=${capabilityRefresh.updated?.length} skipped=${capabilityRefresh.skipped?.length}`)
+
   const session = await post(`${BASE}/api/sessions`, { name: 'API-Beweis', project: 'factory' })
   ok('session.api.create', session.id?.startsWith('session-') && session.project === 'factory', session.id)
   const missionList = await json(`${BASE}/api/missions`)

@@ -36,7 +36,9 @@ Die zentralen Schichten sind bewusst getrennt: `records.mjs` mappt DB-Zeilen,
 `agent-state.mjs` besitzt Agentenstatus, `agent-repo.mjs` Agenteninstanzen,
 `board-context.mjs` Board-Digest und Prompt, `board-repo.mjs` Board-Persistenz,
 `keys.mjs` die Key-Normalisierung, `routing-policy.mjs` Aufgabenklasse/Ranking,
-`model-router.mjs` Provider-Spread, Reservierungen und Score-Lernen,
+`model-capabilities.mjs` die aufgelösten Modell-Capabilities (Context, Input/Output,
+Tokenizer, Denken, Embedding/Rerank, RPM/TPM, Quelle/Trust), `capability-store.mjs`
+den persistenten Snapshot, `model-router.mjs` Provider-Spread, Reservierungen und Score-Lernen,
 `session-repo.mjs` Sessions und den budgetierten Kontext-Digest sowie
 `config-view.mjs` die Provider-/Key-Ansicht. Die UI liegt in `ui/index.html` (Layout),
 `ui/theme.css`, `ui/app.js` als Einstieg sowie `ui/core.js` und `ui/config.js` als ES-Module;
@@ -125,6 +127,19 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   ein 429 nicht, wechselt der Job auf `fallbackProviders` (Default Agnes → NVIDIA → OpenRouter
   → Groq) mit eigenem Key-Pool. Jeder Wechsel steht als `routing.fallback` im Trace; Provider
   und Modell des Ergebnisses werden am Job gespeichert.
+- **Capability-Registry**: Jedes Provider-/Modell-Profil in
+  `factory/providers/index.json` trägt Context, Output-Reservierung, Tokenizer-
+  Methode, Thinking-, Embedding-/Rerank-Fähigkeit, Batch-/RPM-/TPM-/Inflight-
+  Kapazität, Free-Tier und Quelle/Trust mit Ablaufdatum. Fehlende Felder sind
+  `null` und werden als `unknownFields` mit konservativem Default benutzt, nie
+  als Infinity oder „unlimited“. Abgelaufene Profile fallen sichtbar auf sichere
+  Werte zurück. Die aufgelöste Capability steuert Kandidatenfilter, `max_tokens`,
+  Prompt-Deckel und Session-Rebudget; die persistente Tabelle
+  `model_capabilities` ist der Snapshot, `model_scores` bleibt separat für
+  gelernte Qualität/Effizienz. Ein bekanntes TPM-Limit wird im gleitenden
+  Minutenfenster tatsächlich als Kapazitätsgrenze geprüft; RPM, Inflight und
+  TPM bleiben providerweit, damit mehrere Modelle denselben Key-Pool nicht
+  überziehen.
 - **Modell-Lernen**: Nach jedem Turn landet ein Vektor aus Qualität (gültiger Contract,
   Abschluss), Verfügbarkeit (429/Rotationen), Latenz und Tokenverbrauch in `model_scores`,
   gruppiert nach Aufgabenklasse, Provider und Modell. Der **Peak** je Turn wird zusätzlich
@@ -133,8 +148,11 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   sie sichtbar. Fehlerquote und Peak-Last senken den Score schon im Folge-Turn.
 - **Sessions**: Ein Schwarmlauf gehört zu einer Session mit Name, Projekt und Byte-Budget.
   Jeder Lauf schreibt eine gewichtete Notiz; der Prompt bekommt nur einen gekappten Digest.
-  `rebudgetSession()` senkt das Budget bei einem kleineren Modellfenster und verdraengt
-  gewichtete Notizen sofort; der Digest wird danach neu berechnet.
+  `rebudgetSession()` senkt bei einem expliziten Rebudget das Budget auf die
+  kleinere Modell-Capability (`maxInputTokens * bytesPerToken`) und verdrängt
+  gewichtete Notizen sofort. Der normale Jobpfad kappt nur den Digest pro Turn
+  gegen dieselbe Capability, damit ein kurzer kleiner Fallback die persistenten
+  Notizen nicht dauerhaft löscht.
   `config.batch` steuert die Aufteilung: viele kleine Kontextsammler, wenige Denker, kleine
   Editor-Slices und mehrere Reviewer. `POST /api/sessions/:id/swarm` legt diese Jobs an;
   mit `role:"orchestrator"`, `orchestrator:true` oder `hierarchical:true` wird stattdessen
@@ -183,6 +201,8 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `GET /api/jobs/:id` | Job samt Contract, Ergebnis und Fehler |
 | `POST /api/jobs/:id/release` | `{approvals|scope, note?}` — Freigabe in den laufenden Job |
 | `GET /api/model-scores?scope=` | gelernte Qualitäts-/Verfügbarkeitsvektoren je Provider/Modell |
+| `GET /api/capabilities?provider=&model=` | persistenter Capability-Snapshot mit Quelle, Trust, Ablauf und Unknown-Feldern |
+| `POST /api/capabilities/refresh` | `{provider}` — offizielle `/models`-Metadaten einlesen und nur gemeldete Felder persistieren |
 | `GET/POST /api/sessions` | Sessions mit Projekt, Budget, Notiz- und Jobzahl / neue Session |
 | `GET /api/sessions/:id` | Session plus aktueller, budgetierter Digest |
 | `POST /api/sessions/:id/close` | Session schließen (Notizen bleiben) |
@@ -245,6 +265,10 @@ auf NVIDIA zurück. Die Auswahl liegt im Overlay (`DATA_DIR/env`), nie in `confi
 | `lmstudio` | lokal, keylos | beim Aktivieren aus `/v1/models` | — |
 | `custom` | nein | eigene Modell-ID | `OPENAI_API_KEY` |
 
+Die Spalte „Free?“ ist ein Hinweis, kein Capability-Versprechen. Maßgeblich sind
+die versionierten `capabilities`-Profile mit `source`, `trust`, `expiresAt` und
+`unknownFields`; ein fehlender Tageswert bleibt `null`, statt als unbegrenzt zu gelten.
+
 ## Testmatrix
 
 `npm run test:docker` ist der echte Nutzer-E2E: Das Image wird gebaut, der Container
@@ -302,6 +326,12 @@ Notizen (wichtige überleben), den harten Prompt-Deckel und dass `orchestrator` 
 existiert sowie Pfad-/Dateinamen auf `orchestrator` kanonisiert werden. Danach startet
 `session-api.mjs` einen echten Daemon und prüft Session-CRUD, Digest, Batch-Start,
 Job-Zuordnung, geschlossene Sessions (400/409) und die Notiz nach dem Lauf per HTTP.
+
+`npm run test:capabilities` prüft die Registry separat: bekannte Context-/Output-
+Werte, Input-Ableitung, `unknown`/`null` statt Infinity, abgelaufene Profile,
+Provider-Metadaten-Merge, den persistenten Snapshot, den Runtime-Vorrang eines
+Metadata-Updates, dessen Überleben eines erneuten Syncs, den `/models`-Refresh
+und das Compression-Rebudget mit `modelCapability`.
 
 `npm run test:hierarchy` prüft die Delegationskette und die harten Grenzen:
 Orchestrator → Abteilungsmanager → Teamlead, inklusive `parentId`, Session-Pflicht,

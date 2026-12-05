@@ -22,6 +22,33 @@ Kontextfenster, Key-Namen und Auth. Der Router liest sie über
 | `docs` | Doku-URL des Providers |
 | `notes` | ehrlicher Hinweis zu Limits, Trial oder Retirement |
 
+## Capability-Profil (`capabilities`)
+
+Jeder Provider trägt ein versioniertes Capability-Profil. Die Laufzeit löst es
+über `factory/lib/model-capabilities.mjs` je Modell auf; `model_capabilities`
+ist der persistente Snapshot, nicht eine zweite Limitquelle.
+
+| Feld | Bedeutung |
+|---|---|
+| `profileVersion`, `updatedAt`, `expiresAt` | Version und Ablauf des Profils; nach Ablauf greift der konservative Fallback |
+| `source`, `trust` | Herkunft (`factory/providers/index.json`, `provider-metadata`, `local-policy`, …) und Vertrauensstatus (`declared`, `unknown`, `expired`) |
+| `maxOutputTokens`, `outputReservation` | deklariertes Output-Limit und tatsächlich reservierte Completion-Tokens; die Reservierung wird bei kleinen Fenstern auf höchstens die Hälfte des Context Window begrenzt |
+| `tokenizer`, `tokenCountMethod`, `bytesPerToken` | Tokenizer-Wahrheit; solange unbekannt, rechnet die Factory konservativ mit UTF-8-Bytes statt erfundenen Token-IDs |
+| `supportsThinking`, `embeddingDimensions`, `supportsRerank`, `maxBatchSize` | optionale Fähigkeiten; `null` heißt unbekannt und wird nie als „kann alles“ interpretiert |
+| `rpmLimit`, `tpmLimit`, `inflightLimit` | dokumentierte Kapazität; `null` heißt unbekannt, nicht unbegrenzt |
+| `freeTier` | `{requestsPerDay, tokensPerDay, note}`; nur belegte Zahlen, sonst `null` |
+
+Modell-Einträge dürfen ein eigenes `capabilities`-Objekt tragen; es überschreibt
+nur die genannten Provider-Felder. So gilt `agnes-2.5-flash` mit belegten 65.536
+Output-Tokens, während `agnes-2.0-flash`/`agnes-1.5-flash` den konservativen
+8.192-Fallback mit `trust: unknown` behalten.
+
+Das aufgelöste Objekt enthält zusätzlich `contextWindow`, `maxInputTokens`
+(Context minus Output-Reservierung), `expired`, `stale` und `unknownFields`.
+Fehlende Felder bleiben sichtbar; der sichere Default ist keine Provider-Wahrheit.
+`model_scores` bleibt ausschließlich gelernte Qualität/Effizienz und wird nie in
+ein Capability-Profil gemischt.
+
 Optionale Felder: `retired` (Provider ist abgeschaltet und nicht aktivierbar),
 `allowAnyModel` (lokale/custom Provider dürfen Modelle außerhalb der Liste nutzen),
 `headers` (zusätzliche Request-Header, z. B. OpenRouter `X-Title`).
@@ -53,3 +80,14 @@ Template-URL für genau diesen Provider; `FACTORY_BASE_URL` bleibt der globale O
 - `fallbackProviders` steht in `factory/config.json`, nicht pro Template: der Router
   nimmt bei leerem Pool/RPM-Klemmung den naechsten Provider mit eigenem Key-Pool und
   dessen Default-Modell. Ein Provider-Template darf kein fremdes Modell erben.
+- Capability-Profile werden beim Daemon-Start nach `model_capabilities`
+  synchronisiert (`syncCapabilityRegistry()`); `GET /api/capabilities` zeigt
+  Quelle, Trust, Ablauf und Unknown-Felder. Abgelaufene Profile werden nicht
+  stillschweigend weiterverwendet.
+- Ein offizieller `/models`-Payload wird serverseitig über
+  `updateCapabilityFromMetadata(provider, model, metadata)` eingespielt. Nur
+  gemeldete Felder werden ersetzt, Quelle/Trust wechseln auf
+  `provider-metadata`, die Ablaufzeit wird erneuert; alles andere bleibt Profil.
+  Ohne Key/Netz bleibt das versionierte Profil die Wahrheit. Der Server bietet
+dafür `POST /api/capabilities/refresh` mit `{provider}` an; der Abruf ist auf
+die Provider-Base beschränkt und gibt keine Keys aus.
