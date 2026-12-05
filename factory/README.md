@@ -25,10 +25,11 @@ Docker-Volume, die Auswertung geht nach stdout; lokal entsteht keine DB. API und
 Fixture-Test benutzen dasselbe Compose-Projekt. Der Runner prüft die Fixture im Container mit
 `node --test /project/factory/test/fixtures/pipeline-repo/test/*.test.mjs` und erwartet dort
 Exit 1. Der Runner zählt für `MAX_PARALLEL` nur Jobs dieses Laufs, verlangt für alle sechs Jobs
-einen Contract und behandelt einen `block`-Verdict des Abschluss-Crosschecks als Fehler. Der Test-Agent hat nur Lesewerkzeuge; die tatsächliche Ausführung liefert die Container-Prüfung,
-deren Exit 1 wegen des absichtlichen Fixture-Defekts das PASS-Kriterium ist. `editor` darf
-schreiben, im Container verhindert das read-only Projekt-Mount den Schreibvorgang; das Werkzeug
-meldet dann einen Fehler und keinen scheinbaren Erfolg.
+einen Contract und behandelt einen `block`-Verdict des Abschluss-Crosschecks als Fehler. Der Test-Agent hat Lesewerkzeuge und das freigabepflichtige `run_test`; die Pipeline-Prüfung selbst
+läuft weiterhin als externe Container-Prüfung, deren Exit 1 wegen des absichtlichen
+Fixture-Defekts das PASS-Kriterium ist. `editor` darf schreiben; Projekt und `W` sind im
+Container read-only, echte Änderungen brauchen `E`. Das Werkzeug meldet einen Fehler statt
+eines scheinbaren Erfolgs.
 
 Standard: `http://127.0.0.1:7717`, Datenbank `factory/data/factory.db`.
 
@@ -181,13 +182,14 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   prüft Contract, `scope`/`acceptance`, für Fachstufen `evidence` und die Kind-Contracts,
   bevor sie die nächste Stufe startet. Push ist ohne Repo/Freigabe `blocked`, niemals ein
   stiller Erfolg.
-- **Freigaben**: `POST /api/jobs/:id/release` hängt eine Freigabe an den laufenden Job an. Der
-  nächste Tool-Zyklus sieht sie im Prompt; ein einzelner Completion-Call ohne Folgeschritt
-  bleibt technisch ununterbrechbar. Die Freigabe ersetzt **kein** Ausführungswerkzeug:
-  Der Test-Agent hat weiterhin nur Lesewerkzeuge, die echte Fixture-Prüfung liefert der
-  Pipeline-Runner extern. Ein automatischer Reparatur-Loop für Test-Agent, read-only
-  Editor, Schwarm-Freigaben oder Contract-Exit-95 existiert nicht; die offenen
-  Architekturgrenzen stehen in `todo.md`.
+- **Freigaben und Selbstreparatur**: `POST /api/jobs/:id/release` hängt eine Freigabe an den
+  laufenden Job an. Manager können dasselbe für **direkte Kinder** mit `release_job` tun;
+  `test-exec` ist nur für `test-agent` erlaubt. Der Test-Agent bekommt damit `run_test`,
+  aber nur für `node-check` oder `node-test` mit relativer Datei. `node-test` läuft in einer
+  Kopie ohne `.env`, Secrets, Git-Historie, Datenbank und `node_modules` und mit
+  Node-Permission-Sandbox. Für fehlgeschlagene direkte Kinder legt `repair_job` einen neuen
+  Job mit `replaces_job_id` an; der alte Fehler bleibt sichtbar. Es gibt keinen allgemeinen
+  Shell-Zugriff und keinen stillen Retry. Die verbleibenden Grenzen stehen in `todo.md`.
 
 ## HTTP
 
@@ -201,7 +203,7 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/agents/:id/retire` | Instanz aus dem aktiven Schwarm nehmen |
 | `POST /api/jobs` | `{role, task, context?, model?, approvals?, sessionId?}` → 202 |
 | `GET /api/jobs/:id` | Job samt Contract, Ergebnis und Fehler |
-| `POST /api/jobs/:id/release` | `{approvals|scope, note?}` — Freigabe in den laufenden Job |
+| `POST /api/jobs/:id/release` | `{approvals|scope, note?}` — Freigabe in den laufenden Job; `test-exec` nur für `test-agent` |
 | `GET /api/model-scores?scope=` | gelernte Qualitäts-/Verfügbarkeitsvektoren je Provider/Modell |
 | `GET /api/capabilities?provider=&model=` | persistenter Capability-Snapshot mit Quelle, Trust, Ablauf und Unknown-Feldern |
 | `POST /api/capabilities/refresh` | `{provider}` — offizielle `/models`-Metadaten einlesen und nur gemeldete Felder persistieren |
@@ -219,7 +221,7 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `GET /api/trace?limit=` | letzte Ereignisse |
 | `GET /api/events` | SSE-Livestream |
 | `GET /api/routing` | RPM, gelerntes Limit, Cooldown, Latenz je Key |
-| `GET /api/workspaces` | erlaubte read-only Workspaces; nur Name/Label/Status, kein Host-Pfad |
+| `GET /api/workspaces` | erlaubte Workspaces (read-only oder explizit `|rw`); nur Name/Label/Status, kein Host-Pfad |
 | `GET /api/roles` | verfügbare Rollen, inklusive `atomizer` und `dynamic` |
 | `POST /api/roles` | `{role, prompt?, from?}` — Rolle einwechseln (409 wenn vorhanden) |
 | `DELETE /api/roles/:role` | dynamisch eingewechselte Rolle entfernen |
@@ -299,9 +301,11 @@ Standardlauf führt ihn trotzdem nach den acht Docker-Fällen separat aus.
 
 Workspaces sind serverseitig auf `FACTORY_WORKSPACES` (Name=Container-Pfad,
 newline/semicolon-getrennt) begrenzt. Jeder Eintrag muss ein existierendes Verzeichnis
-und ein nachweisbarer read-only Mount sein; die API akzeptiert nur den Namen, nie einen
-Pfad. Der Default `W` wird über `${FACTORY_WORKSPACE_W_DIR:-./workspaces/W}` read-only
-nach `/workspaces/W` gemountet.
+und einen nachweisbaren Modus haben; ohne Suffix gilt read-only, mit `|rw` ist der Mount
+explizit schreibbar. Die API akzeptiert nur den Namen, nie einen Pfad. Der Default `W`
+wird über `${FACTORY_WORKSPACE_W_DIR:-./workspaces/W}` read-only nach `/workspaces/W`
+gemountet; `E` über `${FACTORY_EDIT_WORKSPACE_DIR:-./workspaces/edit}` schreibbar nach
+`/workspaces/edit` und mit `|rw` registriert.
 `GET /api/workspaces` liefert bei leerer Konfiguration den festen, host-pfadfreien
 `reasonCode: "keine_konfiguration"`; nicht nutzbare Einzeleintraege tragen ihren
 eigenen festen Grund (`nicht_erreichbar`, `nicht_read_only` usw.).
@@ -466,6 +470,6 @@ von dort. Der Container schreibt ausschließlich nach `/data`, nie in den Projek
 
 - Nur Loopback, keine Authentifizierung. Nicht ins Netz stellen.
 - Ein Schreiber: der Daemon. Die UI redet nur HTTP. Der MCP-Server redet HTTP und startet im Hostbetrieb bei Bedarf den Daemon (`--ensure`); dessen Imports öffnen die DB. Im Container ist der Autostart per `FACTORY_NO_AUTOSTART=1` aus.
-- Werkzeuge sind standardmäßig read-only; nur `editor` darf mit `write_file`/`replace_in_file` schreiben. Im Container ist das Projekt read-only gemountet, dort scheitert ein Schreibversuch mit Fehler statt mit einem scheinbaren Erfolg.
+- Werkzeuge sind standardmäßig read-only; nur `editor` darf mit `write_file`/`replace_in_file` schreiben. Im Container sind Projekt und `W` read-only gemountet; echte Änderungen brauchen die explizite Session-Bindung an `E`. Ein Schreibversuch gegen einen read-only Pfad scheitert mit Fehler statt mit einem scheinbaren Erfolg.
 - Kein Streaming der Modellantwort — der Job ist asynchron, die UI liest den Trace.
 - SQLite reicht für einen Einzelplatz, nicht für Mehrbenutzerbetrieb.

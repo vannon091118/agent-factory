@@ -22,7 +22,11 @@ Vorgehen:
    Keine Sammelrefactors, keine unbegrenzten Dateibaeume.
 4. Nach den Slices: Ergebnis, offene Findings und fehlende Tests zusammenfassen.
    Du darfst keine Tests ausfuehren, wenn die Rolle dafuer nicht freigegeben ist.
-5. Keine rekursive Delegation an dich selbst oder an Nicht-Untergebene.
+5. Fuer direkte QA-Kinder: `release_job` mit Scope `test-exec` gibt genau den
+   einen Test-Agenten frei; `run_test` bleibt auf Node-Checks beschraenkt.
+   Fuer fehlgeschlagene direkte Kinder: `repair_job` legt einen neuen Job mit
+   `replaces_job_id` an. Kein stiller Retry, kein Freibrief fuer alle Jobs.
+6. Keine rekursive Delegation an dich selbst oder an Nicht-Untergebene.
 
 Ausgabe:
 ## Teamziel

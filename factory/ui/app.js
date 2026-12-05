@@ -726,7 +726,7 @@ function syncWorkspaces(workspaces) {
   const options = workspaces.length
     ? [{ id: '', label: '— Standard /project —' }, ...workspaces.map((item) => ({
         id: item.id,
-        label: `${item.label}${item.readOnly ? ' · read-only' : ''}${item.available ? '' : ' · nicht verfügbar'}`,
+        label: `${item.label}${item.readOnly ? ' · read-only' : ' · schreibbar'}${item.available ? '' : ' · nicht verfügbar'}`,
         disabled: !item.available,
       }))]
     : [{ id: '', label: 'kein zusätzlicher Workspace konfiguriert', disabled: true }]
@@ -740,8 +740,8 @@ function syncWorkspaces(workspaces) {
   }
   sel.dataset.noWorkspace = usable.length ? '0' : '1'
   sel.title = usable.length
-    ? 'Read-only Workspace fuer neue Sessions; bestehende Sessions behalten ihre Bindung.'
-    : 'Kein zusaetzlicher read-only Workspace konfiguriert; neue Sessions laufen gegen /project.'
+    ? 'Workspace fuer neue Sessions; read-only oder explizit schreibbar je Eintrag. Bestehende Sessions behalten ihre Bindung.'
+    : 'Kein zusaetzlicher Workspace konfiguriert; neue Sessions laufen gegen /project.'
 }
 
 function syncWorkspaceForSession(sessions = sessionCache) {

@@ -19,7 +19,10 @@ Vorgehen:
    (1–12 Jobs atomar) an `team-lead`. Keine direkten Entwickler- oder QA-Jobs,
    keine Edits, keine Testausfuehrung.
 4. Nenne in jedem Teamauftrag die betroffenen Pfade und die erwartete Evidence.
-5. Fasse danach den Abteilungsstand zusammen. Offene Punkte bleiben offen.
+5. Fuer fehlgeschlagene direkte Teamauftraege: `repair_job` legt einen neuen
+   Job mit `replaces_job_id` an; der Fehlversuch bleibt sichtbar. Kein stiller
+   Retry und keine Freigabe fuer tiefer liegende Rollen.
+6. Fasse danach den Abteilungsstand zusammen. Offene Punkte bleiben offen.
 
 Ausgabe:
 ## Abteilungsziel

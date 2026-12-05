@@ -17,15 +17,17 @@ Vorgehen:
    gezielte Aenderungen; `write_file` nur, wenn die Datei neu ist oder der
    Auftrag einen vollstaendigen Ersatz ausdruecklich verlangt.
 4. Lies die geaenderte Stelle danach erneut und pruefe sie mit den vorhandenen
-   Tests, sofern der Main-Agent sie freigegeben hat.
+   Tests, sofern der Main-Agent oder ein Manager sie freigegeben hat.
 5. Berichte jede Aenderung mit Pfad, Grund und dem Ergebnis der Nachpruefung.
 
 Regeln:
 - Schreibwerkzeuge sind nur fuer diese Rolle freigeschaltet.
 - Keine Aenderung an `.env`, Secrets, `factory/data`, `factory/test/.tmp`,
   Git-Historie oder Vertraegen ohne ausdruecklichen Auftrag.
-- Im Docker-Container ist `/project` read-only; ein Schreibversuch muss als
-  klarer Fehler gemeldet werden, nicht als Erfolg.
+- `/project` und der Workspace `W` sind im Container read-only. Fuer echte
+  Aenderungen muss die Session explizit an den schreibbaren Workspace `E`
+  gebunden sein; ein Schreibversuch gegen einen read-only Pfad muss als klarer
+  Fehler gemeldet werden, nicht als Erfolg. Kein stiller Wechsel des Workspace.
 - Kein Commit, kein Push, kein ganzer Datei-Dump als Antwort.
 - Wenn ohne Aenderung erfuellbar: sage das klar statt zu editieren.
 - Deutsch.

@@ -1,7 +1,7 @@
 // Hierarchie-Beweis: Der Orchestrator delegiert an Abteilungsmanager, diese an
 // Teamleads, Teamleads an Entwickler/QA. Keine Rolle darf Ebenen ueberspringen.
 import path from 'node:path'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -39,16 +39,28 @@ try {
   ok('hierarchy.tool_managers', ['department-manager', 'team-lead'].every((role) => { const names = toolDefsFor(role).map((t) => t.function.name); return names.includes('dispatch_job') && names.includes('dispatch_jobs') }))
   ok('hierarchy.tool_editor', !['dispatch_job', 'dispatch_jobs'].some((name) => toolDefsFor('editor').some((t) => t.function.name === name)))
   const testAgentTools = toolDefsFor('test-agent').map((tool) => tool.function.name)
-  ok('hierarchy.test_agent_readonly', JSON.stringify([...testAgentTools].sort()) === JSON.stringify(['list_dir', 'read_file', 'search_code']), JSON.stringify(testAgentTools))
+  ok('hierarchy.test_agent_readonly', JSON.stringify([...testAgentTools].sort()) === JSON.stringify(['list_dir', 'read_file', 'run_test', 'search_code']), JSON.stringify(testAgentTools))
   const { loadRole } = await import('../lib/roles.mjs')
   const testAgentPrompt = (await loadRole('test-agent')).text
   const normalizedPrompt = testAgentPrompt.replace(/\s+/g, ' ')
-  ok('hierarchy.test_agent_prompt', normalizedPrompt.includes('kein Ausfuehrungswerkzeug') && !normalizedPrompt.includes('## Ausgeführt') && !/Führe [^.]* aus/i.test(normalizedPrompt), 'zusammengesetzter Test-Agent-Prompt behauptet keine Ausfuehrung')
+  ok('hierarchy.test_agent_prompt', normalizedPrompt.includes('test-exec') && normalizedPrompt.includes('run_test') && !normalizedPrompt.includes('kein Ausfuehrungswerkzeug'), 'Test-Agent-Prompt nennt die freigabepflichtige Sandbox')
   await rejects('hierarchy.test_agent_write_rejected', () => execTool('write_file', { path: 'factory/test/.hierarchy-test/blocked.txt', content: 'x' }, { role: 'test-agent' }), 'Schreibwerkzeug nur fuer editor')
   const basherPrompt = (await loadRole('basher')).text.replace(/\s+/g, ' ')
   ok('hierarchy.basher_prompt', !basherPrompt.includes('run_command') && !basherPrompt.includes('## Ausgeführt'), 'Basher-Prompt behauptet keine Ausfuehrung')
   const prompts = await Promise.all(['orchestrator', 'department-manager', 'team-lead'].map((role) => readFile(path.join(ROOT, 'factory', 'roles', `${role}.txt`), 'utf8')))
   ok('hierarchy.batch_prompt', prompts.every((text) => text.includes('dispatch_jobs')), 'Rollen-Prompts nennen dispatch_jobs')
+  const managers = await Promise.all(['orchestrator', 'department-manager', 'team-lead'].map((role) => toolDefsFor(role).map((tool) => tool.function.name)))
+  ok('hierarchy.self_repair_tools', managers.every((names) => names.includes('release_job') && names.includes('repair_job')), JSON.stringify(managers))
+  const writableRoot = path.join(TMP, 'writable')
+  await mkdir(writableRoot, { recursive: true })
+  const previousWorkspaces = process.env.FACTORY_WORKSPACES
+  process.env.FACTORY_WORKSPACES = `Edit=${writableRoot}|rw`
+  const { getWorkspace } = await import('../lib/workspaces.mjs')
+  const writable = getWorkspace('Edit')
+  await execTool('write_file', { path: 'proof.txt', content: 'freigegeben' }, { role: 'editor', workspaceRoot: writable.root, workspaceReadOnly: writable.readOnly })
+  ok('hierarchy.editor_writable_workspace', writable.readOnly === false && (await readFile(path.join(writableRoot, 'proof.txt'), 'utf8')) === 'freigegeben', JSON.stringify(writable))
+  if (previousWorkspaces === undefined) delete process.env.FACTORY_WORKSPACES
+  else process.env.FACTORY_WORKSPACES = previousWorkspaces
 
   const session = createSession({ name: 'Hierarchie-Beweis', project: 'factory' })
   run(
@@ -65,6 +77,31 @@ try {
   ok('hierarchy.dispatch', child.role === 'department-manager' && child.parentId === 'job-parent', JSON.stringify(child))
   const row = get('SELECT role, parent_id, session_id FROM jobs WHERE id = ?', child.id)
   ok('hierarchy.persisted', row?.role === 'department-manager' && row?.parent_id === 'job-parent' && row?.session_id === session.id, JSON.stringify(row))
+  const testFile = path.join(TMP, 'approved.test.mjs')
+  await writeFile(testFile, "import { test } from 'node:test'; import assert from 'node:assert'; test('sandbox', () => assert.equal(1, 1));\n", 'utf8')
+  run(
+    `INSERT INTO jobs(id, role, task, state, created_at, session_id)
+     VALUES ('job-test-agent', 'test-agent', 'QA', 'running', ?, ?)`,
+    new Date().toISOString(),
+    session.id,
+  )
+  await rejects('hierarchy.run_test_requires_approval', () => execTool('run_test', { suite: 'node-check', path: 'factory/test/hierarchy.mjs' }, { role: 'test-agent', jobId: 'job-test-agent', workspaceRoot: ROOT }), 'Freigabe test-exec fehlt')
+  run('UPDATE jobs SET approvals = ? WHERE id = ?', JSON.stringify(['test-exec']), 'job-test-agent')
+  const checked = await execTool('run_test', { suite: 'node-check', path: 'factory/test/hierarchy.mjs' }, { role: 'test-agent', jobId: 'job-test-agent', workspaceRoot: ROOT })
+  ok('hierarchy.run_test_node_check', checked.exit === 0 && checked.sandbox === 'syntax-only', JSON.stringify({ exit: checked.exit, command: checked.command }))
+  const sandboxed = await execTool('run_test', { suite: 'node-test', path: 'factory/test/.hierarchy-test/approved.test.mjs' }, { role: 'test-agent', jobId: 'job-test-agent', workspaceRoot: ROOT })
+  ok('hierarchy.run_test_sandbox', sandboxed.exit === 0 && sandboxed.sandbox === 'node-permission' && String(sandboxed.stdout).includes('pass 1'), JSON.stringify({ exit: sandboxed.exit, stdout: String(sandboxed.stdout).slice(0, 120) }))
+  const secretPath = path.join(ROOT, '.env.self-repair-probe')
+  const secretProbe = path.join(TMP, 'secret-probe.test.mjs')
+  await writeFile(secretProbe, "import { test } from 'node:test'; import assert from 'node:assert'; import { readFile } from 'node:fs/promises'; test('secret copy excluded', async () => { await assert.rejects(readFile(new URL('../../../.env.self-repair-probe', import.meta.url)), /ENOENT/); });\n", 'utf8')
+  await writeFile(secretPath, 'SENTINEL-MUSS-DRAUSSEN-BLEIBEN', 'utf8')
+  try {
+    const isolated = await execTool('run_test', { suite: 'node-test', path: 'factory/test/.hierarchy-test/secret-probe.test.mjs' }, { role: 'test-agent', jobId: 'job-test-agent', workspaceRoot: ROOT })
+    ok('hierarchy.run_test_secret_isolated', isolated.exit === 0 && String(isolated.stdout).includes('pass 1'), JSON.stringify({ exit: isolated.exit, stdout: String(isolated.stdout).slice(0, 120) }))
+  } finally {
+    await rm(secretPath, { force: true })
+  }
+  await rejects('hierarchy.run_test_wrong_role', () => execTool('run_test', { suite: 'node-check', path: 'factory/test/hierarchy.mjs' }, { role: 'editor', jobId: 'job-test-agent', workspaceRoot: ROOT }), 'nur fuer test-agent')
   const duplicate = await execTool('dispatch_job', {
     role: 'department-manager',
     task: 'Abteilung Entwicklung: pruefe die Session-API.',
@@ -213,6 +250,27 @@ try {
     task: 'Team Edit: kleiner Slice.',
   }, { role: 'department-manager', jobId: child.id, sessionId: session.id })
   ok('hierarchy.second_level', team.parentId === child.id, team.id)
+
+  const qa = await execTool('dispatch_job', {
+    role: 'test-agent',
+    task: 'QA-Slice: pruefe die freigegebene Sandbox.',
+  }, { role: 'team-lead', jobId: team.id, sessionId: session.id })
+  await rejects('hierarchy.release_not_direct', () => execTool('release_job', { job_id: qa.id, scope: 'test-exec' }, { role: 'department-manager', jobId: child.id, sessionId: session.id }), 'nur direkte Kinder')
+  const released = await execTool('release_job', { job_id: qa.id, scope: 'test-exec', note: 'QA freigegeben' }, { role: 'team-lead', jobId: team.id, sessionId: session.id })
+  ok('hierarchy.release_child', released.approvals.includes('test-exec') && get('SELECT approvals FROM jobs WHERE id = ?', qa.id)?.approvals.includes('test-exec'), JSON.stringify(released))
+  const approvedRun = await execTool('run_test', { suite: 'node-check', path: 'factory/test/hierarchy.mjs' }, { role: 'test-agent', jobId: qa.id, workspaceRoot: ROOT })
+  ok('hierarchy.release_enables_test', approvedRun.exit === 0, JSON.stringify({ exit: approvedRun.exit, suite: approvedRun.suite }))
+
+  run(
+    `INSERT INTO jobs(id, role, task, state, created_at, session_id, parent_id, exit)
+     VALUES ('job-broken-qa', 'test-agent', 'kaputter QA-Lauf', 'failed', ?, ?, ?, 95)`,
+    new Date().toISOString(),
+    session.id,
+    team.id,
+  )
+  const repaired = await execTool('repair_job', { job_id: 'job-broken-qa', task: 'QA-Slice erneut, mit engerem Scope.' }, { role: 'team-lead', jobId: team.id, sessionId: session.id })
+  ok('hierarchy.repair_child', repaired.replacesJobId === 'job-broken-qa' && repaired.role === 'test-agent' && get('SELECT replaces_job_id FROM jobs WHERE id = ?', repaired.id)?.replaces_job_id === 'job-broken-qa', JSON.stringify(repaired))
+  await rejects('hierarchy.repair_not_failed', () => execTool('repair_job', { job_id: qa.id }, { role: 'team-lead', jobId: team.id, sessionId: session.id }), 'nicht fehlgeschlagen')
 
   await rejects('hierarchy.reject_skip', () => execTool('dispatch_job', {
     role: 'editor',

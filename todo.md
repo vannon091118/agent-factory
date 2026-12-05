@@ -60,10 +60,21 @@ Prozess blockiert.
 - [x] **Deckel und Missionsgate:** `config.maxDelegationRounds` (Default 10) beendet die
   Schleife sichtbar als `blocked`, nicht als Erfolg. `waiting` zählt im Missionsbaum als
   aktiv; die nächste Stufe startet erst nach dem finalen Manager-Contract.
+- [x] **Neustart-Recovery bewiesen:** Der Delegationstest startet zwei Blocker, einen
+  Root mit laufendem A und queued B, killt den Daemon mit `SIGKILL` und startet ihn auf
+  derselben SQLite-DB neu. `job_waits` liegt nach dem Prozessende in der DB, derselbe
+  Manager-Agent kommt zurück, B läuft nach dem Neustart weiter und weckt den Root per
+  Kind-Ende; der Root beendet mit gültigem Contract, die abgebrochenen Slice-Jobs werden
+  explizit per `replaces_job_id` repariert.
+- [x] **Delegationslimit bewiesen:** Ein echter Lauf fordert bei `maxDelegationRounds=2`
+  drei Runden an. Der Job endet `blocked`, Status `blocked`, Exit `96`, der Contract-Fehler
+  nennt das Delegationslimit; der Agentenstatus steht ebenfalls auf `blocked`, nicht auf
+  `done`/`invalid_contract`.
 - [x] **Gezielte Tests:** `npm run test:delegation` grün (Heartbeat-Wake ohne Worker,
   vierstufige Kette, Resume, `manager.wake`, fehlendes Kind wird korrigiert);
   zusätzlich Timeout, Board-Wake inklusive Pending, Resume-Inhalt, der Negativfall
-  „blockiertes Kind darf nicht complete werden“ und der Reparatur-Erfolg;
+  „blockiertes Kind darf nicht complete werden“, der Reparatur-Erfolg, der echte
+  Neustart-Recovery-Pfad und der ausgeschöpfte Delegationsdeckel (38 PASS);
   `npm run test:sessions` grün inklusive `session-api`; `test:missions` 19/19;
   `test:hierarchy` grün; `node --check` für alle geänderten Dateien.
 - [x] **Voller Standardlauf:** `npm test` Exit 0, `e2e=78 rotation=9/9 docker=8/8
@@ -208,56 +219,65 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   autonome Modellentscheidung. Ein Live-Modelllauf, der den Batch aus Prompt und
   Schema selbst wählt, fehlt weiterhin.
 
-## Self-Improvement bei Blockern (offen, kein erledigter Fix)
+## Self-Improvement bei Blockern (A-D umgesetzt, Grenzen dokumentiert)
 
-- [x] **Root Causes untersucht und gegen den Code geprüft.** Die Blocker sind
+- [x] **Root Causes untersucht und gegen den Code geprüft.** Die Blocker waren
   keine Prompt-Lücken, sondern fehlende Rechte bzw. bewusste Grenzen:
-  `test-agent` hat nur `read_file`/`list_dir`/`search_code`; `basher` verwies
+  `test-agent` hatte nur `read_file`/`list_dir`/`search_code`; `basher` verwies
   auf ein nicht existierendes `run_command` (gleichartiger Widerspruch, im
   selben Lauf korrigiert; nicht Teil der vier, aber dieselbe Fehlerklasse); der Editor darf schreiben, aber
   `/project` und `/workspaces/W` sind im Container `read_only`; `releaseJob`
   hängt nur `approvals` an und `freshApprovalNote` schiebt sie als Prompt-Notiz
   in den Loop; der Contract-Loop macht die konfigurierten zwei
-  Korrekturversuche und beendet danach mit `invalid_contract`/Exit 95. Es gibt keinen Requeue- oder
-  Repair-Job. Nachweis: `factory/lib/tools.mjs`,
+  Korrekturversuche und beendet danach mit `invalid_contract`/Exit 95. Es gibt keinen
+  automatischen Requeue; die Reparatur ist seit diesem Schnitt ein explizites
+  Manager-Werkzeug. Nachweis: `factory/lib/tools.mjs`,
   `factory/docker-compose.yml`, `factory/lib/orchestrator.mjs`,
   `factory/lib/board-context.mjs`, `factory/lib/mission.mjs`.
-- [ ] **Test-Agent:** `node --test` ist strukturell unmöglich, weil kein
-  Ausführungswerkzeug im Toolset ist. Eine Freigabe per `board.release` ändert
-  daran nichts. Ein Fix bräuchte ein kontrolliertes Test-/Exec-Tool mit
-  Allowlist, Sandbox und Freigabepolicy — eine Sicherheitsentscheidung, nicht
-  ein weiterer Prompt. Bis dahin bleibt `blocked`/`not_run` korrekt.
-- [ ] **Editor im Container:** Der erlaubte Schreibpfad scheitert am read-only
-  Mount von `/project` und `/workspaces/W`. Ein Fix bräuchte einen explizit
-  beschreibbaren Workspace oder eine Kopie mit Rückweg; ein stiller Fallback
-  wäre eine Sicherheitslücke. Bis dahin ist der Schreibfehler korrekt sichtbar.
-- [ ] **Freigabe im Schwarm:** `POST /api/jobs/:id/release` ist der einzige
-  Kanal; kein Manager-Tool darf eine Freigabe erteilen. Selbst wenn jemand sie
-  erteilt, fehlt dem Test-Agenten weiterhin das Ausführungswerkzeug. Ein Fix
-  bräuchte ein Manager-/Policy-Tool oder eine explizite Main-Agent-Entscheidung.
-- [ ] **Contract-Reparatur:** Fehlende Pflichtfelder (`scope`, `acceptance`)
-  können nach den Retries mit Exit 95 enden; es gibt keinen separaten
-  Repair-Job und keinen Requeue. Ein Fix wäre eine neue Missions-/Queue-Semantik
-  mit Idempotenz und Fehlerschutz, keine stille Wiederholung.
-- [x] **Kein automatischer Reparatur-Loop.** Das ist keine übersehene
-  Verkabelung: Die vier Fälle würden neue Ausführungs-, Schreib- oder
-  Freigaberechte oder eine neue Queue-/Retry-Semantik brauchen. Der Runner
-  kompensiert den Test-Agenten in der
-  Pipeline extern; der Agent selbst bleibt blockiert und meldet das ehrlich.
-- [x] **Doku-/Prompt-Widerspruch korrigiert, ohne neue Rechte zu vergeben.**
-  `factory/README.md` behauptet nicht mehr, `board.release` löse den
-  Test-Agenten; `test-agent.txt` und `basher.txt` sagen jetzt, dass sie keine
-  Ausführung haben und `not_run`/`blocked` melden. `hierarchy.test_agent_readonly`,
-  `hierarchy.test_agent_prompt`, `hierarchy.test_agent_write_rejected` und
-  `hierarchy.basher_prompt` sichern die Grenze; auch das injizierte
-  `skill/execution-evidence.md` fordert keinen Lauf mehr ohne Werkzeug. Der
-  Standardlauf blieb mit 103 PASS grün. Editor-/Release-Verhalten
-  wurde in diesem Diff nicht neu provoziert; der Standardlauf belegt nur den
-  bestehenden Docker-Stub, nicht einen echten Reparaturlauf.
-- [ ] **Entscheidung nötig.** Soll die Werkbank echte Selbstreparatur erhalten,
-  braucht es eine bewusste Freigabe für (A) sandboxed Test-Exec, (B) einen
-  beschreibbaren Editor-Workspace, (C) ein Manager-Freigabetool und/oder (D)
-  einen Contract-Repair-Job. Ohne diese Entscheidung bleibt die Grenze offen.
+- [x] **Test-Agent (A):** `run_test` ist ausschließlich für `test-agent` und
+  ausschließlich nach Job-Freigabe `test-exec` verfügbar. Erlaubt sind nur
+  `node-check` und `node-test` mit relativer Datei unter `test/` bzw.
+  `*.test.*`; kein Shell und keine freien Kommandos. `node-test` läuft in einer
+  Workspace-Kopie ohne `.env`, Secrets, Git-Historie, DB und `node_modules`,
+  mit Node-Permission-Sandbox und leerem Provider-Env. `hierarchy` belegt
+  Freigabe-Ablehnung, `node-check`, Sandbox-Lauf und Rollen-Ablehnung.
+- [x] **Editor im Container (B):** `E` ist ein separater, explizit mit `|rw`
+  registrierter Mount (`factory/workspaces/edit` → `/workspaces/edit`); `W` und
+  `/project` bleiben read-only. `workspaces.mjs` akzeptiert `|rw` nur bei
+  nachweislich nicht read-only Mount und bietet keinen stillen Fallback.
+  `hierarchy.editor_writable_workspace` schreibt real in den Workspace.
+- [x] **Freigabe im Schwarm (C):** Manager haben `release_job`; es akzeptiert
+  nur direkte Kinder derselben Session, nur aktive Jobs und `test-exec` nur für
+  `test-agent`. `POST /api/jobs/:id/release` bleibt der Main-Agent-Kanal.
+  `hierarchy.release_*` belegt Ablehnung fremder Kinder und erfolgreiche
+  Freigabe inklusive anschließendem `run_test`.
+- [x] **Contract-Reparatur (D):** `repair_job` legt für ein fehlgeschlagenes
+  direktes Kind einen neuen Job mit `replaces_job_id` an; der Fehlversuch
+  bleibt sichtbar. Es gibt weiterhin **keinen automatischen** Requeue und
+  keinen Contract-Repair ohne Manager-Entscheidung. `hierarchy.repair_*` belegt
+  Reparatur und Ablehnung eines nicht fehlgeschlagenen Jobs.
+- [x] **Kein automatischer Reparatur-Loop.** Die Reparatur bleibt explizit:
+  Manager entscheiden per `release_job`/`repair_job`; die Runtime retryt weder
+  Testläufe noch Contracts von selbst. Der Pipeline-Runner kompensiert den
+  Test-Agenten weiterhin extern, wo kein Manager-Tool beteiligt ist.
+- [x] **Doku und Prompts auf den neuen Rechte-Stand gezogen.** `test-agent.txt`
+  nennt `run_test` und `test-exec`; `editor.txt` nennt `E` statt eines falschen
+  Schreibversprechens gegen `W`; Manager-Prompts nennen `release_job` und
+  `repair_job`. README und `factory/README.md` beschreiben Scope, Sandbox und
+  die verbleibenden Grenzen. Der Docker-Stub selbst erteilt weiterhin keine
+  Freigabe und belegt damit keinen autonomen Reparaturlauf.
+- [x] **Entscheidung und Umsetzung.** Die Freigabe für (A) sandboxed Test-Exec,
+  (B) den beschreibbaren Editor-Workspace, (C) das Manager-Freigabetool und
+  (D) den Contract-Repair-Job wurde erteilt und in diesem Schnitt umgesetzt.
+  Die bewusste Grenze bleibt: keine allgemeine Shell, kein automatischer
+  Reparatur-Loop, keine Freigabe für tiefer liegende Rollen.
+- [x] **Verifikation des Schnitts.** `npm run test:hierarchy`: **48 PASS, 0 FAIL**,
+  darunter `run_test_requires_approval`, `run_test_sandbox`,
+  `run_test_secret_isolated`, `editor_writable_workspace`, `release_child`,
+  `release_enables_test`, `repair_child` und `repair_not_failed`.
+  `npm test`: **103 PASS, 0 FAIL**, `e2e=78 rotation=9/9 docker=8/8 empty=1`;
+  `docker compose config --quiet` Exit 0. Der Delegationstest bleibt separat
+  bei **38 PASS** (Restart/Idle-Wake/Limit).
 
 ## Ein Standardlauf, ein Ergebnis
 
@@ -656,9 +676,10 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
 - [ ] **Mission 3/4: adaptive Compression, Embedding/Rerank und persistente
   Office-/Projektionsschicht.** Nur Roadmap, keine Implementierung und keine
   Golden-/E2E-Nachweise. Nicht gefixt, weil das neue Domänenlogik wäre.
-- [ ] **`test-agent` endet in der Docker-Pipeline absichtlich `blocked/96`.**
-  Siehe Self-Improvement-Abschnitt: keine Ausführung, kein bestandener
-  End-to-End-Lauf und kein automatischer Repair-Loop.
+- [ ] **`test-agent` endet in der Docker-Pipeline weiterhin `blocked/96`.**
+  Die Fähigkeit `run_test` existiert jetzt, aber der Pipeline-Stub erteilt
+  keine `test-exec`-Freigabe und kein Manager ist an diesem Pfad beteiligt.
+  Der Docker-Fall belegt damit weiterhin keinen echten Reparaturlauf.
 - [ ] **Kein echter Provider/Key im Container-Standardlauf.** Routing,
   Persistenz und Fallback sind mit Stub deterministisch belegt, nicht die
   Qualität eines echten Modells. Nicht gefixt, weil echte Keys und Kosten nicht

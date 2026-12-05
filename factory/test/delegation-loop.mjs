@@ -7,10 +7,15 @@ import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const hold = (res, ms) => new Promise((resolve) => {
+  const timer = setTimeout(resolve, ms)
+  res.once('close', () => { clearTimeout(timer); resolve() })
+})
 let failed = 0
 const ok = (name, condition, detail = '') => {
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
@@ -172,6 +177,8 @@ const blockedContractFor = (role, summary) => JSON.stringify({
 const stubRequests = []
 let resumeSawChild = false
 let repairResumes = 0
+let restartResumes = 0
+let limitResumes = 0
 const stub = http.createServer(async (req, res) => {
   let raw = ''
   for await (const chunk of req) raw += chunk
@@ -187,6 +194,13 @@ const stub = http.createServer(async (req, res) => {
   const resumed = text.includes('DELEGATIONS-RUNDE')
   const corrected = text.includes('Delegiere jetzt per dispatch_job')
   const afterTool = messages.some((message) => message.role === 'tool')
+  // Ein echter Neustart-Test braucht einen laufenden Kind-Job, der den
+  // Prozessabbruch erlebt. Blocker und der erste Kind-Slice halten den
+  // HTTP-Aufruf offen; der Abbruch schliesst die Verbindung und beendet das
+  // Warten sofort, statt den Test 60 Sekunden haengen zu lassen.
+  if (text.includes('LOOP-BLOCKER') || (role === 'department-manager' && text.includes('LOOP-RESTART-A') && !afterTool)) {
+    await hold(res, 60000)
+  }
   // Genau der Fall, der frueher als invalid_contract endete: ein Manager
   // liefert erst einen Contract ohne Kind. Der Runtime-Fehler muss ihn im
   // selben Loop zur Delegation zwingen, nicht nach dem letzten Versuch.
@@ -195,11 +209,106 @@ const stub = http.createServer(async (req, res) => {
   const repairBad = role === 'department-manager' && text.includes('STUB-MODE=REPAIR-BAD') && !text.includes('STUB-MODE=REPAIR-GOOD') && !resumed && !afterTool
   const maskBad = role === 'department-manager' && text.includes('STUB-MODE=MASK-A') && !text.includes('STUB-MODE=MASK-B') && !resumed && !afterTool
   if (role === 'orchestrator' && resumed && text.includes('LOOP-REPAIR')) repairResumes += 1
+  if (role === 'orchestrator' && resumed && !afterTool && text.includes('LOOP-LIMIT')) limitResumes += 1
   if (role === 'orchestrator' && resumed) resumeSawChild ||= text.includes('LOOP-RESULT') || text.includes('LOOP-CHILD-BLOCKED')
   stubRequests.push({ role, resumed, corrected, afterTool })
 
   let message
-  if (role === 'orchestrator' && !resumed && !afterTool && text.includes('LOOP-MASK')) {
+  if (text.includes('LOOP-BLOCKER')) {
+    message = {
+      role: 'assistant',
+      content: `Blocker beendet.\n\nCONTRACT:\n\`\`\`json\n${contractFor('thinker', 'LOOP-BLOCKER-OK')}\n\`\`\``,
+    }
+  } else if (role === 'orchestrator' && !resumed && !afterTool && text.includes('LOOP-RESTART')) {
+    message = {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{
+        id: `loop-restart-${Date.now()}`,
+        type: 'function',
+        function: {
+          name: 'dispatch_jobs',
+          arguments: JSON.stringify({
+            jobs: [
+              { role: 'department-manager', task: 'LOOP-RESTART-A: laeuft ueber den Neustart.' },
+              { role: 'department-manager', task: 'LOOP-RESTART-B: bleibt beim Neustart queued.' },
+            ],
+            context: 'Neustart-Test: A laeuft, B wartet auf einen freien Worker.',
+          }),
+        },
+      }],
+    }
+  } else if (role === 'orchestrator' && resumed && !afterTool && text.includes('LOOP-RESTART')) {
+    restartResumes += 1
+    if (restartResumes === 1) {
+      const failedIds = [...text.matchAll(/\[department-manager\] (job-[a-z0-9-]+) · failed/g)].map((match) => match[1])
+      if (failedIds.length) {
+        message = {
+          role: 'assistant',
+          content: null,
+          tool_calls: [{
+            id: `loop-restart-repair-${Date.now()}`,
+            type: 'function',
+            function: {
+              name: 'dispatch_jobs',
+              arguments: JSON.stringify({
+                jobs: failedIds.map((id, index) => ({
+                  role: 'department-manager',
+                  task: `LOOP-RESTART-C${index + 1}: repariere den abgebrochenen Slice.`,
+                  context: 'Neustart-Test: den abgebrochenen Slice explizit ersetzen.',
+                  replaces_job_id: id,
+                })),
+              }),
+            },
+          }],
+        }
+      } else {
+        message = {
+          role: 'assistant',
+          content: `Neustart-Ergebnis.\n\nCONTRACT:\n\`\`\`json\n${contractFor(role, 'LOOP-RESTART-OK')}\n\`\`\``,
+        }
+      }
+    } else {
+      message = {
+        role: 'assistant',
+        content: `Neustart-Ergebnis.\n\nCONTRACT:\n\`\`\`json\n${contractFor(role, 'LOOP-RESTART-OK')}\n\`\`\``,
+      }
+    }
+  } else if (role === 'orchestrator' && !resumed && !afterTool && text.includes('LOOP-LIMIT')) {
+    message = {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{
+        id: `loop-limit-${Date.now()}`,
+        type: 'function',
+        function: {
+          name: 'dispatch_job',
+          arguments: JSON.stringify({ role: 'department-manager', task: 'LOOP-LIMIT-A: erste Runde.' }),
+        },
+      }],
+    }
+  } else if (role === 'orchestrator' && resumed && !afterTool && text.includes('LOOP-LIMIT')) {
+    if (limitResumes <= 2) {
+      const suffix = limitResumes === 1 ? 'B' : 'C'
+      message = {
+        role: 'assistant',
+        content: null,
+        tool_calls: [{
+          id: `loop-limit-${suffix}-${Date.now()}`,
+          type: 'function',
+          function: {
+            name: 'dispatch_job',
+            arguments: JSON.stringify({ role: 'department-manager', task: `LOOP-LIMIT-${suffix}: Runde ${limitResumes + 1}.` }),
+          },
+        }],
+      }
+    } else {
+      message = {
+        role: 'assistant',
+        content: `Limit-Test.\n\nCONTRACT:\n\`\`\`json\n${contractFor(role, 'LOOP-LIMIT-OK')}\n\`\`\``,
+      }
+    }
+  } else if (role === 'orchestrator' && !resumed && !afterTool && text.includes('LOOP-MASK')) {
     message = {
       role: 'assistant',
       content: null,
@@ -332,7 +441,9 @@ const env = {
   FACTORY_MODEL: 'nvidia/nemotron-3.5-lightning-30b-a3b',
   FACTORY_FALLBACK_PROVIDERS: '',
   FACTORY_ROUTE_ALL_PROVIDERS: '0',
-  FACTORY_WORKERS: '3',
+  FACTORY_WORKERS: '4',
+  FACTORY_HEARTBEAT_MS: '500',
+  FACTORY_MAX_DELEGATION_ROUNDS: '2',
   FACTORY_DELEGATION_WAIT_TIMEOUT_MS: '0',
   FACTORY_RPM_LIMIT: '100',
   FACTORY_BASE_URL: stubBase,
@@ -346,14 +457,26 @@ const env = {
   OPENROUTER_API_KEY: '',
   GROQ_API_KEY: '',
 }
-const daemon = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
-  cwd: ROOT,
-  env,
-  stdio: ['ignore', 'pipe', 'pipe'],
-})
+let daemon = null
 let daemonLog = ''
-daemon.stdout.on('data', (data) => (daemonLog += data))
-daemon.stderr.on('data', (data) => (daemonLog += data))
+function startDaemon() {
+  daemon = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
+    cwd: ROOT,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  daemon.stdout.on('data', (data) => (daemonLog += data))
+  daemon.stderr.on('data', (data) => (daemonLog += data))
+}
+async function stopDaemon() {
+  if (!daemon) return
+  const child = daemon
+  const exited = new Promise((resolve) => child.once('exit', resolve))
+  child.kill('SIGKILL')
+  await Promise.race([exited, sleep(3000)])
+  daemon = null
+}
+startDaemon()
 
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-3000)}`)
@@ -437,14 +560,83 @@ try {
   })
   const repairDone = await waitJob(repair.id)
   ok('loop.repair_complete', repairDone.state === 'complete' && repairDone.exit === 0 && String(repairDone.result || '').includes('LOOP-REPAIR-OK'), `${repairDone.state}/${repairDone.exit} ${repairDone.error || repairDone.contractError || repairDone.status}`)
+
+  // ── Echter Prozessneustart mit einem laufenden und einem queued Kind ────────
+  // Zwei Blocker halten zwei der vier Worker. Der Root belegt den dritten, A
+  // den vierten; B bleibt queued. Genau dieser Zustand wird hart abgebrochen.
+  const restartSession = await post(`${BASE}/api/sessions`, { name: 'Neustart-Recovery', project: 'factory' })
+  const blockers = await Promise.all([
+    post(`${BASE}/api/jobs`, { role: 'thinker', task: 'LOOP-BLOCKER-A: halte einen Worker.', sessionId: restartSession.id }),
+    post(`${BASE}/api/jobs`, { role: 'thinker', task: 'LOOP-BLOCKER-B: halte einen Worker.', sessionId: restartSession.id }),
+  ])
+  let blockersReady = false
+  for (let i = 0; i < 100; i++) {
+    const live = await json(`${BASE}/api/status`)
+    const rows = (live.jobs || []).filter((job) => job.task.includes('LOOP-BLOCKER-'))
+    if (rows.length === 2 && rows.every((job) => job.state === 'running')) { blockersReady = true; break }
+    await sleep(100)
+  }
+  ok('loop.restart_blockers_ready', blockersReady, blockers.map((job) => job.id).join(','))
+
+  const restart = await post(`${BASE}/api/jobs`, {
+    role: 'orchestrator',
+    task: 'LOOP-RESTART: Zwei Slices, ein harter Daemon-Neustart.',
+    sessionId: restartSession.id,
+  })
+  let beforeRestart = null
+  let restartA = null
+  let restartB = null
+  for (let i = 0; i < 150; i++) {
+    const live = await json(`${BASE}/api/status`)
+    beforeRestart = (live.jobs || []).find((job) => job.id === restart.id)
+    restartA = (live.jobs || []).find((job) => job.task.includes('LOOP-RESTART-A'))
+    restartB = (live.jobs || []).find((job) => job.task.includes('LOOP-RESTART-B'))
+    if (beforeRestart?.state === 'waiting' && restartA?.state === 'running' && restartB?.state === 'queued') break
+    await sleep(100)
+  }
+  const rootAgentId = beforeRestart?.agentId || null
+  ok('loop.restart_state_before_kill', beforeRestart?.state === 'waiting' && restartA?.state === 'running' && restartB?.state === 'queued' && Boolean(rootAgentId), JSON.stringify({ root: beforeRestart?.state, a: restartA?.state, b: restartB?.state, agent: rootAgentId }))
+
+  await stopDaemon()
+  // Der Prozess ist tot; die Wartebeziehung muss jetzt in SQLite stehen, nicht
+  // nur im Speicher des alten Daemons.
+  const stoppedDb = new DatabaseSync(path.join(E2E_DIR, 'factory.db'))
+  const persistedWait = stoppedDb.prepare('SELECT rounds, waiting_at FROM job_waits WHERE job_id = ?').get(restart.id)
+  stoppedDb.close()
+  ok('loop.restart_wait_persisted', Boolean(persistedWait?.waiting_at) && Number(persistedWait?.rounds) >= 1, JSON.stringify(persistedWait || null))
+  startDaemon()
+  if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nach Neustart nicht erreichbar:\n${daemonLog.slice(-3000)}`)
+  await sleep(300)
+  const afterRestart = await json(`${BASE}/api/jobs/${restart.id}`)
+  const afterAgents = await json(`${BASE}/api/agents`)
+  const afterAgent = (afterAgents.agents || []).find((agent) => agent.id === afterRestart.agentId)
+  ok('loop.restart_same_agent', ['waiting', 'queued', 'running', 'complete'].includes(afterRestart.state) && afterRestart.agentId === rootAgentId, JSON.stringify({ state: afterRestart.state, before: rootAgentId, after: afterRestart.agentId }))
+  ok('loop.restart_agent_idle', afterAgent?.status?.state === 'idle', JSON.stringify({ state: afterAgent?.status?.state || null, summary: afterAgent?.status?.summary || null }))
+
+  const restartDone = await waitJob(restart.id)
+  ok('loop.restart_complete', restartDone.state === 'complete' && restartDone.exit === 0 && String(restartDone.result || '').includes('LOOP-RESTART-OK'), `${restartDone.state}/${restartDone.exit} ${restartDone.error || restartDone.contractError || restartDone.status}`)
+  const restartTrace = await json(`${BASE}/api/trace?limit=1500`)
+  const restartWake = (restartTrace.events || []).filter((event) => event.type === 'manager.wake' && event.jobId === restart.id).at(-1)
+  ok('loop.restart_wake', restartWake && restartWake.agentId === rootAgentId && ['child_end', 'heartbeat'].includes(restartWake.quelle), JSON.stringify(restartWake || null))
+
+  // ── Delegationsdeckel: drei Runden anfordern, bei Limit 2 blockieren ───────
+  const limitSession = await post(`${BASE}/api/sessions`, { name: 'Delegationslimit', project: 'factory' })
+  const limit = await post(`${BASE}/api/jobs`, {
+    role: 'orchestrator',
+    task: 'LOOP-LIMIT: Fordere mehr Runden an, als der Deckel erlaubt.',
+    sessionId: limitSession.id,
+  })
+  const limitDone = await waitJob(limit.id)
+  ok('loop.delegation_limit_blocked', limitDone.state === 'blocked' && limitDone.status === 'blocked' && limitDone.exit === 96 && /Delegationslimit/.test(limitDone.contractError || ''), `${limitDone.state}/${limitDone.status}/${limitDone.exit} ${limitDone.contractError || ''}`)
+  const limitAgents = await json(`${BASE}/api/agents`)
+  const limitAgent = (limitAgents.agents || []).find((agent) => agent.id === limitDone.agentId)
+  ok('loop.delegation_limit_agent_blocked', limitAgent?.status?.state === 'blocked', JSON.stringify({ state: limitAgent?.status?.state || null, summary: limitAgent?.status?.summary || null }))
 } catch (error) {
   failed += 1
   console.error(`FAIL  loop.e2e — ${error.stack || error.message}`)
   if (daemonLog) console.error(daemonLog.slice(-4000))
 } finally {
-  const exited = new Promise((resolve) => daemon.once('exit', resolve))
-  daemon.kill('SIGKILL')
-  await Promise.race([exited, sleep(3000)])
+  await stopDaemon()
   await new Promise((resolve) => stub.close(resolve))
   for (let i = 0; i < 10; i++) {
     try { rmSync(E2E_DIR, { recursive: true, force: true }); break } catch { await sleep(150) }

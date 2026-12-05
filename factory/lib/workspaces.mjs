@@ -1,7 +1,8 @@
 // Erlaubte Workspaces kommen ausschliesslich aus der Prozessumgebung. Die API
 // nimmt nur einen Namen entgegen; ein Pfad aus einem Request wird nie verwendet.
-// Ein Workspace gilt nur dann als nutzbar, wenn sein Pfad existiert und als
-// read-only Mount nachweisbar ist. Damit ist die Auswahl kein Etikett.
+// Ein Workspace gilt nur dann als nutzbar, wenn sein Pfad existiert und der
+// konfigurierte Modus nachweisbar ist: standardmaessig read-only, per
+// Suffix `|rw` explizit schreibbar. Damit ist die Auswahl kein Etikett.
 import path from 'node:path'
 import { readFileSync, realpathSync, statSync } from 'node:fs'
 
@@ -45,7 +46,9 @@ function configuredEntries() {
     const at = line.indexOf('=')
     if (at <= 0) continue
     const name = line.slice(0, at).trim()
-    const configuredPath = line.slice(at + 1).trim()
+    const rawPath = line.slice(at + 1).trim()
+    const writable = /\|rw$/i.test(rawPath)
+    const configuredPath = rawPath.replace(/\|rw$/i, '').trim()
     if (!NAME.test(name) || !configuredPath || seen.has(name)) continue
     seen.add(name)
     // Der Operator konfiguriert den Mount; der Request darf niemals einen Pfad
@@ -59,7 +62,12 @@ function configuredEntries() {
       real = realpathSync(root)
       if (!statSync(real).isDirectory()) reasonCode = 'nicht_verzeichnis'
       else if (real === path.parse(real).root) reasonCode = 'dateisystemwurzel'
-      else {
+      else if (writable) {
+        // Der Operator hat diesen Eintrag ausdruecklich als schreibbar
+        // konfiguriert. Ein read-only Mount bleibt trotzdem ein Fehler.
+        mountReadOnly = readOnlyMount(real) === true
+        if (mountReadOnly) reasonCode = 'read_only'
+      } else {
         mountReadOnly = readOnlyMount(real) === true
         if (!mountReadOnly) reasonCode = 'nicht_read_only'
       }
@@ -72,7 +80,7 @@ function configuredEntries() {
       id: name,
       label: name,
       root: real || root,
-      readOnly: mountReadOnly,
+      readOnly: writable ? false : true,
       available: Boolean(real) && !reasonCode,
       reason: reasonCode,
     })

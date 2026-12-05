@@ -38,7 +38,9 @@ Gelernte Modell-Scores liegen in `model_scores`, Capability-Fakten getrennt davo
 
 Docker Desktop muss laufen. Das Projekt wird **read-only** nach `/project` gemountet, die
 Datenbank liegt im Named Volume `factory-data`, das Container-Rootfs ist read-only,
-`cap_drop: ALL`, `no-new-privileges`. Im Projektbaum landet dabei nichts.
+`cap_drop: ALL`, `no-new-privileges`. Fuer echte Editor-Aenderungen gibt es den
+separaten, explizit schreibbaren Workspace `E` (`factory/workspaces/edit`, im Container
+`/workspaces/edit`); `W` bleibt read-only. Im Projektbaum landet dabei nichts.
 
 Im Browser immer **`http://127.0.0.1:7717/`** öffnen. `0.0.0.0` ist nur die Bind-Adresse
 im Container und keine gültige Browseradresse; Chrome/Edge melden dort zu Recht
@@ -94,12 +96,22 @@ deaktivierte, ehrliche Option sowie die leere `/api/workspaces`-Antwort ohne Hos
 Der Workspace `W` ist ein eigener read-only Mount: Default
 `factory/workspaces/W` im Container unter `/workspaces/W`, konfigurierbar über
 `FACTORY_WORKSPACE_W_DIR` (Host-Pfad) und `FACTORY_WORKSPACES` (Name=Container-Pfad).
-Die UI liest die erlaubte Liste über `GET /api/workspaces`; ein Request kann nur den
-Namen wählen, nie einen Pfad. Ist kein nutzbarer, read-only Workspace konfiguriert,
-zeigt die Auswahl das ehrlich an und bietet keinen Fake-Eintrag.
+`E` wird separat über `FACTORY_EDIT_WORKSPACE_DIR` gemountet und mit dem Suffix `|rw`
+explizit als schreibbar konfiguriert; ohne diesen Eintrag bleibt jeder Workspace
+read-only. Die UI liest die erlaubte Liste über `GET /api/workspaces`; ein Request kann
+nur den Namen wählen, nie einen Pfad. Ist kein nutzbarer Workspace konfiguriert, zeigt
+die Auswahl das ehrlich an und bietet keinen Fake-Eintrag.
 `GET /api/workspaces` liefert bei leerer Konfiguration zusätzlich den festen,
 host-pfadfreien `reasonCode: "keine_konfiguration"`; nicht nutzbare Einträge tragen
 ihren eigenen festen Grund (`nicht_erreichbar`, `nicht_read_only` usw.).
+
+Selbstreparatur ist bewusst eng: `test-agent` bekommt nur nach einer expliziten
+Job-Freigabe `test-exec` die Werkzeuge `node-check` oder `node-test` ueber `run_test`.
+Der Testlauf sieht eine Kopie des Workspaces ohne `.env`, Secrets, Git-Historie,
+Datenbank und `node_modules`; `node-test` laeuft mit Node-Permission-Sandbox. Manager
+duerfen mit `release_job` nur direkte Kinder derselben Session freigeben und mit
+`repair_job` nur fehlgeschlagene direkte Kinder als neuen Job mit `replaces_job_id`
+anlegen. Es gibt keinen allgemeinen Shell-Zugriff und keinen stillen Retry.
 
 `npm run pipeline:docker` ist der vollständige Ein-Befehl-Pfad: Er baut das Image aus dem
 aktuellen Stand, startet den Stack mit dem Compose-Projekt `agentfactory` auf
@@ -107,11 +119,12 @@ aktuellen Stand, startet den Stack mit dem Compose-Projekt `agentfactory` auf
 Checkouts können sich mit `COMPOSE_PROJECT_NAME` und `FACTORY_HOST_PORT` getrennte
 Volume-/Port-Namen geben; ohne Override bleiben die festen Defaults. Ein
 gestoppter oder entfernter Stack ist kein Sonderfall; der Runner startet ihn selbst.
-API und der Fixture-Test laufen im selben Compose-Projekt. Der Test-Agent hat nur
-Lesewerkzeuge; die echte Fixture-Prüfung läuft deshalb im Container und muss mit Exit 1
-enden. Der Leitstand bleibt danach unter <http://127.0.0.1:7717> offen. Die Rolle `editor`
-darf zusätzlich schreiben, im Container scheitert das aber am read-only Mount und wird als
-Schreibfehler gemeldet, nicht als Erfolg ausgegeben.
+API und der Fixture-Test laufen im selben Compose-Projekt. Der Test-Agent hat
+Lesewerkzeuge und das freigabepflichtige `run_test`; die echte Fixture-Prüfung läuft im
+Container und muss mit Exit 1 enden. Der Leitstand bleibt danach unter
+<http://127.0.0.1:7717> offen. Die Rolle `editor` darf zusätzlich schreiben, im Container
+nur im explizit gebundenen Workspace `E`; gegen `W` wird der Fehler gemeldet, nicht als
+Erfolg ausgegeben.
 
 MCP separat, gegen den bereits laufenden Stack:
 
@@ -154,7 +167,8 @@ Probleme, geprüfte Rollen, Handoff). Der nächste Prompt liest den Status aller
 die offenen Threads; bei leerem Board steht das ausdrücklich im Prompt. Während eines
 mehrstufigen Tool-Laufs werden neue Board-Beiträge und Freigaben vor dem nächsten
 Modellschritt eingespielt, nicht erst im Folgejob; `POST /api/jobs/:id/release` schiebt
-eine Freigabe in den laufenden Job. Der Heartbeat läuft ohne zusätzlichen LLM-Call, hält
+eine Freigabe in den laufenden Job, `{scope:"test-exec"}` schaltet `run_test` für einen
+Test-Agenten frei. Der Heartbeat läuft ohne zusätzlichen LLM-Call, hält
 die persistente Rolle `orchestrator` aktiv und schiebt autonome Missionen weiter. Ein
 Manager, der auf seinen Kind-Baum wartet, belegt keinen Worker: sein Job steht auf
 `waiting`, sein Agent auf `idle`, und der Heartbeat weckt ihn bei Kind-Aktivität. Der
@@ -170,8 +184,13 @@ statt im Event-Cursor zu verschwinden. `config.delegationWaitTimeoutMs` ist stan
 `blocked / exit 96`, die Kinder laufen weiter und der Baum bleibt lesbar. Ein spaeterer
 erfolgreicher Job derselben Rolle unter demselben Parent gilt nur dann als Reparatur,
 wenn er den Fehlversuch per `replaces_job_id` ausdruecklich referenziert: der alte Fehler
-bleibt im Trace sichtbar, blockiert den finalen `complete`-Contract aber nicht mehr. Ohne
-explizites Job-Modell verteilt der Smart Router Arbeit über **alle** konfigurierten Modelle
+bleibt im Trace sichtbar, blockiert den finalen `complete`-Contract aber nicht mehr.
+Der Delegationstest killt den Daemon mit `SIGKILL`, startet ihn auf derselben SQLite-DB
+neu und beweist, dass `job_waits` und der Manager-Agent den Neustart ueberleben; ein
+queued Kind laeuft danach weiter und weckt den Root bis zum gueltigen Contract. Derselbe
+Testlauf fordert bei `maxDelegationRounds=2` drei Runden an und endet `blocked/96` mit
+Limit-Grund und passendem Agentenstatus. Ohne explizites Job-Modell verteilt der Smart
+Router Arbeit über **alle** konfigurierten Modelle
 der Key-Pools, bis RPM/Latenz oder ein 429 eine andere Route erzwingen (Agnes → NVIDIA →
 OpenRouter → Groq). Nach jedem Turn wird das Ergebnis als Score-Vektor pro Aufgabenklasse,
 Provider und Modell gespeichert und per EWMA geglättet; Fehlerquote und Token-Hot-Peak

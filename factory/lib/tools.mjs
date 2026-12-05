@@ -3,6 +3,7 @@ import path from 'node:path'
 import { readFile, readdir, stat, writeFile, mkdir, realpath } from 'node:fs/promises'
 import { ROOT } from './store.mjs'
 import { HIERARCHY, MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
+import { repairChild, releaseChild, runApprovedTest } from './self-repair.mjs'
 
 export { HIERARCHY } from './dispatch.mjs'
 
@@ -113,9 +114,60 @@ const WRITE_TOOL_DEFS = [
   },
 ]
 
+const TEST_TOOL_DEF = {
+  type: 'function',
+  function: {
+    name: 'run_test',
+    description: 'Fuehrt nach Freigabe test-exec genau eine erlaubte Node-Pruefung aus: node-check (Syntax) oder node-test (Sandbox, Datei unter test/). Kein Shell, keine beliebigen Kommandos.',
+    parameters: {
+      type: 'object',
+      properties: {
+        suite: { type: 'string', enum: ['node-check', 'node-test'], description: 'node-check oder node-test' },
+        path: { type: 'string', description: 'Relativer Pfad zur Testdatei im Workspace' },
+      },
+      required: ['suite', 'path'],
+    },
+  },
+}
+
+const RELEASE_TOOL_DEF = {
+  type: 'function',
+  function: {
+    name: 'release_job',
+    description: 'Gibt ein direktes Kind explizit frei (test-exec fuer test-agent oder test). Nur aktive Kinder derselben Session.',
+    parameters: {
+      type: 'object',
+      properties: {
+        job_id: { type: 'string', description: 'ID des direkten Kind-Jobs' },
+        scope: { type: 'string', enum: ['test-exec', 'test'], description: 'Freigabeumfang' },
+        note: { type: 'string', description: 'Kurzer Grund fuer das Trace' },
+      },
+      required: ['job_id'],
+    },
+  },
+}
+
+const REPAIR_TOOL_DEF = {
+  type: 'function',
+  function: {
+    name: 'repair_job',
+    description: 'Legt fuer ein fehlgeschlagenes direktes Kind einen neuen Job mit replaces_job_id an. Kein stiller Retry; der Fehlversuch bleibt sichtbar.',
+    parameters: {
+      type: 'object',
+      properties: {
+        job_id: { type: 'string', description: 'ID des fehlgeschlagenen direkten Kind-Jobs' },
+        task: { type: 'string', description: 'Optionaler praezisierter Reparaturauftrag' },
+        context: { type: 'string', description: 'Optionaler Fehler-/Evidenzkontext' },
+      },
+      required: ['job_id'],
+    },
+  },
+}
+
 export function toolDefsFor(role = '') {
   const roleName = String(role).toLowerCase()
   const defs = WRITE_ROLES.has(roleName) ? [...TOOL_DEFS, ...WRITE_TOOL_DEFS] : [...TOOL_DEFS]
+  if (roleName === 'test-agent') defs.push(TEST_TOOL_DEF)
   if (MANAGER_ROLES.has(roleName)) {
     defs.push({
       type: 'function',
@@ -145,6 +197,8 @@ export function toolDefsFor(role = '') {
         },
       },
     })
+    defs.push(RELEASE_TOOL_DEF)
+    defs.push(REPAIR_TOOL_DEF)
   }
   return defs
 }
@@ -210,6 +264,9 @@ async function resolveWritable(rel, root = ROOT) {
 
 export async function execTool(name, args = {}, context = {}) {
   if (name === 'dispatch_job' || name === 'dispatch_jobs') return dispatchJobs(context, args)
+  if (name === 'run_test') return runApprovedTest(args, context)
+  if (name === 'release_job') return releaseChild(args, context)
+  if (name === 'repair_job') return repairChild(args, context)
 
   if (name === 'read_file') {
     const { full, normalized } = await resolveSafe(args.path, context.workspaceRoot || ROOT)
