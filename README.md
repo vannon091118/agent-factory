@@ -8,6 +8,9 @@ Keine Abhängigkeiten außer Node ≥ 24.
 
 Privates Repository: <https://github.com/vannon091118/agent-factory>
 
+Windows-Checkout: `git config core.longpaths true` setzen; zwei UI-Assets unter
+`factory/ui/Target_version/` haben sehr lange Dateinamen.
+
 ```bash
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717

@@ -18,6 +18,11 @@ enthalten und sind hier aus der aktuellen Anforderung ergänzt.
 - [x] `RTK.md` ist **nicht** im Backup enthalten und war damit nicht als versionierte Datei
   belegt. Die aktuelle Datei ist aus den vom Nutzer gelieferten RTK-Regeln rekonstruiert;
   diese Abweichung ist hier bewusst dokumentiert.
+- [x] Beim ersten GitHub-Versuch wurde über die verbundene vannon-Art-Integration ein
+  leeres privates `vannon-Art/agent-factory` angelegt. Das aktive, authentifizierte Repo
+  ist `vannon091118/agent-factory`; das Duplikat wurde nicht gelöscht und wird hier als
+  bewusste offene Aufräum-Entscheidung dokumentiert, weil Löschen ein separater,
+  irreversibler Schritt ist.
 - [x] Zusätzlich fehlten fünf Dateien aus dem Archiv, die nicht unter die Root-Löschung
   fielen: `factory/.dockerignore`, `factory/hooks/freebuff-hooks.json`,
   `factory/hooks/freebuff-hooks.mjs`, `factory/hooks/README.md` und
