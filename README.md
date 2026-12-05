@@ -17,7 +17,7 @@ npm install               # einmalig: Playwright-Testabhaengigkeit
 npm run test:ui:install   # einmalig: Chromium fuer den UI-E2E
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717
-npm test                  # 102 PASS: 78 E2E + 9 Rotation + 7 Docker + Leer-Fall
+npm test                  # 102 PASS: 95 Produktpruefungen (78 E2E + 9 Rotation + 7 Docker + 1 Empty) + 7 Selbsttests
 npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
 npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission
 npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
