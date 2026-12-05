@@ -448,18 +448,21 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
   mit den fünf kuratierten Dateien sinnvoll.
 - [ ] **Live-Test hinterlässt aggregierte `model_scores`- und Agenten-Zähler.**
   Jobs, Session und Routing-Zustand sind entfernt, aber Score-Aggregate sowie
-  `agents.jobs/tokens` und der `agent_status`-Eintrag lassen sich ohne
-  Vorher-Snapshot nicht exakt zurückrechnen. Nicht gefixt, weil ein pauschales
-  Zurücksetzen echte Live-Historie überschreiben würde; künftig gehört der
-  Live-Flow auf ein temporäres DB-Volume.
+  `agents.jobs/tokens` (zuletzt `thinker`: 33 Jobs, 218679 Tokens) und der
+  `agent_status`-Eintrag mit der Testzusammenfassung
+  „Docker-E2E: thinker hat den Auftrag abgeschlossen“ und der Job-ID
+  `job-mxaa9pfs-592924` lassen sich ohne Vorher-Snapshot nicht exakt
+  zurückrechnen. Nicht gefixt, weil ein pauschales Zurücksetzen echte
+  Live-Historie überschreiben würde; künftig gehört der Live-Flow auf ein
+  temporäres DB-Volume.
 
 ## Nicht Teil dieses Auftrags
 
 Dieser Auftrag verlangt Commit und Push des verifizierten Stands; kein PR und
 keine echten Provider-Schlüssel in Dateien. Der Commit wird manuell erstellt,
 nicht vom Modell oder von einer Post-Commit-Rolle.
-Produktionscode-Eingriffe in diesem Turn sind die sichtbare
-Routing-Detailanzeige in `factory/ui/app.js` sowie der globale v1-Anker in
-`factory/lib/db.mjs`, `factory/contracts/output.json` und der explizite
-Job-Contract-Versionscheck in `factory/lib/orchestrator.mjs`; der Rest sind
-Tests, Testorchestrierung, Archivbewertung und Dokumentation.
+Der veröffentlichte Commit enthält neben der sichtbaren Routing-Detailanzeige
+und dem Contract-v1-Anker auch Härtungen an Workspace-/Session-/Tool-Grenzen,
+Model-Router- und Server-Anpassungen, Docker-/Test-Harness, Archivbewertung und
+Dokumentation. Die vollständige Datei- und Diff-Liste steht im Commit `12acb69`;
+die drei Folgecommits ändern ausschließlich Doku.
