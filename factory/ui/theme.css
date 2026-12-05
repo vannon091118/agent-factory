@@ -233,6 +233,36 @@
   .hist-row b { color: var(--paper); font-weight: 400; }
   pre { background: #08090b; border: 1px solid var(--hair); padding: 10px; overflow: auto; font-size: 11px; line-height: 1.5; max-height: 42vh; }
 
+  .release-overlay {
+    position: fixed; inset: 0; z-index: 40; display: flex; align-items: center; justify-content: center;
+    padding: 22px; background: rgba(4, 5, 7, .78); visibility: hidden; opacity: 0;
+    transition: opacity .18s ease, visibility 0s linear .2s;
+  }
+  .release-overlay.open { visibility: visible; opacity: 1; transition: opacity .18s ease; }
+  .release-window {
+    width: min(980px, 96vw); max-height: min(820px, 92vh); display: flex; flex-direction: column;
+    background: #0d0f12; border: 1px solid var(--hair); box-shadow: 0 30px 90px rgba(0,0,0,.65);
+  }
+  .release-window > header { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--hair); }
+  .release-window h2 { font-size: 12px; }
+  .release-body { overflow: auto; padding: 14px 18px 20px; display: grid; gap: 10px; }
+  .release-queue { display: flex; flex-wrap: wrap; gap: 6px; }
+  .release-queue:empty { display: none; }
+  .release-queue button { font-size: 10px; padding: 5px 8px; }
+  .release-queue button.active { border-color: var(--signal); color: var(--paper); }
+  .release-meta, .release-diffstat { color: var(--dim); font-size: 11px; }
+  .release-evidence { color: var(--paper); border-left: 2px solid var(--signal); padding: 7px 10px; background: #11140d; font-size: 12px; }
+  .release-controls { display: flex; gap: 18px; flex-wrap: wrap; align-items: end; }
+  .release-controls label { display: grid; gap: 4px; }
+  .release-controls select { min-width: 180px; }
+  .release-diff { max-height: 42vh; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .release-commit-label { color: var(--dim); font-size: 10px; letter-spacing: .12em; text-transform: uppercase; }
+  #release-commit { width: 100%; }
+  .release-actions { display: flex; gap: 8px; flex-wrap: wrap; border-top: 1px solid var(--hair); padding-top: 12px; }
+  .release-actions button { padding: 9px 13px; }
+  .release-status { color: var(--warn); font-size: 11px; min-height: 16px; }
+  .release-status.bad { color: var(--bad); }
+
   .toast {
     position: fixed; left: 50%; bottom: 74px; transform: translate(-50%, 12px);
     background: var(--paper); color: var(--ink); padding: 7px 14px; font-size: 12px;

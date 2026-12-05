@@ -5,6 +5,18 @@ Verträge aus `factory/contracts`; alles andere (AGENTS.md, Git, Checkpoints, Re
 ist nicht im Pfad. Keine Laufzeit-Abhängigkeiten außer Node ≥ 24 (`node:sqlite`);
 für den Browser-E2E einmalig `npm install` und `npm run test:ui:install`.
 
+Die Domänenlogik liegt nicht im HTTP-Server: `shared/domain.mjs` enthält die
+browser- und serverseitig genutzten Regeln (Job-Zustand, Event-Klassen,
+Schwarm-Policy), `lib/domain/contract.mjs` parst und validiert Contracts,
+`lib/swarm-service.mjs` startet den hierarchischen oder flachen Schwarm und
+bekommt die Queue als Port injiziert; `lib/provider-settings.mjs` kapselt
+Provider-/Key-Schreiben und -Test, `lib/domain/errors.mjs` die Fehlercodes.
+`server.mjs` bleibt Transport/HTTP, `ui/app.js` Komposition und Interaktion;
+die SVG-Netzansicht liegt in `ui/graph.js`, Formatierung in `ui/format.js`,
+die stabilen Job-/Board-/Routing-Panels in `ui/panels.js`. Das Release-Gate
+liegt als reine Regelschicht in `lib/domain/release.mjs` und als Runtime-Service
+in `lib/release-service.mjs`; das UI-Fenster in `ui/release.js`.
+
 ```bash
 node factory/server.mjs --ensure   # startet detached und wartet auf /api/health
 node factory/server.mjs            # im Vordergrund
@@ -13,6 +25,9 @@ node factory/test/e2e.mjs             # 78 Prüfungen gegen lokalen Stub
 npm run test:routing                 # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
 npm run test:sessions                # Budget, Gewichtung, HTTP-Session-API, Orchestrator
 npm run test:hierarchy               # Delegationskette und Ebenensprung-Ablehnung
+npm run test:domain                  # reine Domaenenregeln ohne HTTP/DB
+npm run test:release                 # Release-Gate mit temporaerem Git-Repo/Bare-Remote
+npm run test:release:api             # echter Daemon + Chromium: Modal oeffnen, Push-Klick, Assets
 npm run pipeline:docker            # baut/startet Container, wartet auf Health, fährt Pipeline
 node factory/test/demo.mjs            # Demo auf 7718 mit Stub (7810), DB in test/.tmp
 ```
@@ -180,8 +195,22 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   Plan-Review → Implementierung → Review → Härtung → Endabnahme → Push. Jede Stufe ist ein
   Orchestrator-Job; `advanceMissions()` im Heartbeat wartet auf den kompletten Job-Baum und
   prüft Contract, `scope`/`acceptance`, für Fachstufen `evidence` und die Kind-Contracts,
-  bevor sie die nächste Stufe startet. Push ist ohne Repo/Freigabe `blocked`, niemals ein
-  stiller Erfolg.
+  bevor sie die nächste Stufe startet. Die Push-Stufe erzeugt ein persistentes Release mit
+  Diff und Destill-Evidenz; die Mission steht `awaiting_release`, bis ein Mensch Commit/Push
+  (optional PR/Merge) freigibt. Ohne Repo/Remote oder bei geschützten Pfaden bleibt das
+  Release `blocked`, niemals ein stiller Erfolg. Nach menschlichem Push/PR laufen Destill,
+  gewichtetes Self-Improvement und Cleanup/Tree-Validierung parallel im Hintergrund; ohne
+  Tests. `manual` ist Default; `autonomous` pusht nur auf einem Arbeitsbranch und wartet
+  danach auf den PR-Button.
+
+  Der Release-Snapshot enthaelt HEAD, Branch/Remote und einen SHA-256-Hash ueber Status und
+  Diff. `approve` prueft ihn vor dem Commit erneut; ein zwischenzeitlich veraenderter
+  Arbeitsbaum wird blockiert statt ungesehen gepusht. Commits setzen die konfigurierte
+  Identitaet `VANNON091118`; PR-Bodies enthalten Evidenz, Scope, Schritte und Diffstat.
+  Der Header-Knopf `Freigaben` und die Queue im Modal holen offene Releases zurueck; ein
+  abgebrochener Git-Lauf wird beim Neustart sichtbar `blocked`, nicht ewig `running`.
+  Ein zweiter Schwarm in derselben Session bekommt nach einem abgeschlossenen Release ein
+  neues Gate; ein laufendes/awaiting Release bleibt gesperrt.
 - **Freigaben und Selbstreparatur**: `POST /api/jobs/:id/release` hängt eine Freigabe an den
   laufenden Job an. Manager können dasselbe für **direkte Kinder** mit `release_job` tun;
   `test-exec` ist nur für `test-agent` erlaubt. Der Test-Agent bekommt damit `run_test`,
@@ -212,7 +241,13 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/sessions/:id/close` | Session schließen (Notizen bleiben) |
 | `POST /api/sessions/:id/swarm` | Batch aus `{goal, collectors?, thinkers?, editors?, reviewers?}` oder `{goal, role:"orchestrator"}` / `{goal, orchestrator:true}` / `{goal, hierarchical:true}` für den persistenten Orchestrator-Pfad |
 | `GET/POST /api/missions` | autonome Missionen lesen / `{goal, sessionId}` starten |
-| `GET /api/missions/:id` | Stufen, Job-IDs und blockierter Push |
+| `GET /api/missions/:id` | Stufen, Job-IDs und Release-Gate (`awaiting_release`) |
+| `GET/POST /api/releases/config` | Release-Modus (`manual`/`autonomous`), Ton, Remote, Base, Cleanup |
+| `GET /api/releases?limit=&state=` | persistente Releases (Liste ohne Diff) |
+| `POST /api/releases/prepare` | `{scopeType, scopeId}` — Diff/Evidenz einfrieren (Session oder Mission) |
+| `GET /api/releases/:id` | Release samt Diff, Evidenz, Operationen und Hintergrundstatus |
+| `POST /api/releases/:id/approve` | `{actions:[commit,push,pr,merge], commitMessage?}` — explizite Git-Ausführung |
+| `POST /api/releases/:id/tone` | `{tone}` — Evidenz neu destillieren (`sachlich`/`knapp`/`sarkastisch`) |
 | `GET /api/board` / `POST /api/board` | Threads, Agenten-Status und Digest lesen / Beitrag mit `mentions` |
 | `POST /api/board/:id/comments` | Antwort als Kommentar (setzt Antwort-Beleg) |
 | `POST /api/board/:id/fetch` | `{role}` — Abruf festhalten (noch kein Lesen) |
@@ -354,7 +389,11 @@ Orchestrator → Abteilungsmanager → Teamlead, inklusive `parentId`, Session-P
 abgelehnter Ebenensprünge und fehlendem Delegationswerkzeug für Editoren.
 
 `npm run test:missions` prüft die autonome Stufenfolge ohne LLM: Planung bis Endabnahme,
-den blockierten Push ohne Git-Repo und dass kein `publish`-Job erfunden wird.
+das Release-Gate mit Diff/Evidenz und dass kein `publish`-Job erfunden wird.
+
+`npm run test:release` legt ein temporäres Repo mit Bare-Remote an und prüft Diff,
+Evidenz/Ton, expliziten Commit/Push, die parallele Hintergrundarbeit, Autonomie auf
+Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem Remote.
 
 `npm test` läuft über `verify.mjs`: `run-all.mjs` (E2E und Rotation), danach der
 State-/Runner-Selbsttest und die drei neuen Ketten zusätzlich gepinnt. Ein roter E2E-Lauf

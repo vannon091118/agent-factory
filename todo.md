@@ -5,6 +5,46 @@ nur für Punkte, die im unten beschriebenen **einen** Standardlauf oder in einem
 explizit genannten gezielten Lauf belegt wurden. Alles andere ist ausdrücklich
 `[historisch]` und kein frischer Beweis.
 
+## Release-Gate: Push-Freigabe, Hintergrundarbeit, UI (dieser Auftrag)
+
+Die Push-Stufe einer Mission ist jetzt eine Runtime-Mechanik, kein Modelljob. Ein fertiger
+Schwarm/Missionsbaum friert Diff, Diffstat, Branch/Remote, Jobzahl und eine einzeilige
+Destill-Evidenz als persistentes `release` ein. Das UI oeffnet dafuer ein Fenster mit Diff;
+ein Klick approved `commit`/`push` und optional `PR`/`Merge`. Git laeuft serverseitig mit
+`spawnSync('git', args, {shell:false})`, geschuetzte Pfade werden vor dem Commit abgelehnt.
+
+- [x] **Persistenz:** `releases`-Tabelle mit eindeutigem `(scope_type, scope_id)`, Betriebs-
+  spalten, `sessions.release_armed`; Missionen bleiben bis zur Freigabe `awaiting_release`.
+- [x] **Reine Regeln:** `lib/domain/release.mjs` fuer Toene (`sachlich`, `knapp`,
+  `sarkastisch`), Evidenzzeile, Aktionsnormalisierung, Pfad-/Commit-Guard und Labels;
+  dieselbe Datei wird als `/ui/release-domain.js` an den Browser ausgeliefert.
+- [x] **Runtime:** `lib/release-service.mjs` friert Snapshot/Diff ein, prueft Remote/Branch,
+  fuehrt Commit/Push/gh-PR/Merge nur nach Approve aus, markiert die Mission erst nach dem
+  Push/PR als `complete` und startet danach Destill-/Self-Improvement-Notiz sowie
+  `git worktree prune` plus Tree-Status **ohne Tests**. Der Status ist idempotent und nach
+  einem Neustart ueber `background.state='running'` wieder aufnehmbar.
+- [x] **Autonomie:** `manual` ist Default; `autonomous` pusht nur auf einem Arbeitsbranch
+  ungleich `main` automatisch und geht dann in `awaiting_pr`. Auf `main` bleibt es beim
+  menschlichen Button; PR/Merge werden nie vom Modell ausgeloest.
+- [x] **UI/API:** `GET/POST /api/releases/config`, `GET /api/releases`, `POST
+  /api/releases/prepare`, `POST /api/releases/:id/approve`, `POST /api/releases/:id/tone`,
+  `GET /api/releases/:id`; Modal in `ui/index.html`, Logik in `ui/release.js`, Einbindung
+  ueber `syncRelease(status.release)`. Blocked/failed Releases zeigen den Grund und einen
+  Retry-Button; `awaiting_pr` zeigt nur noch die letzte PR-/Merge-Freigabe.
+- [x] **Tests:** `npm run test:release` 18/18 (temporaeres Repo, Bare-Remote, Diff/Evidenz/
+  Ton, Commit/Push, Hintergrund, Loop-Advance, Snapshot-Stale-Block, Snapshot-Refresh,
+  Running-Recovery, zweiter Session-Zyklus, geschuetzte `.env` ohne Diff-Inhalt,
+  Identitaet `VANNON091118`, Branch-Bindung, PR-Retry ohne nachtraeglichen Commit,
+  `main`-Schutz, `autonomous -> awaiting_pr`, fehlendes Remote).
+  `npm run test:release:api` 9/9 (echter Daemon, Konfiguration, Status, Modal-/Queue-Markup,
+  `/ui/release.js`, `/ui/release-domain.js`, echtes Modal oeffnen/schliessen und Push-Klick
+  mit Request-Body). `test:missions` 20/20, `test:sessions` gruen,
+  `e2e` 78/78.
+- [x] **Voller Standardlauf nach den Audit-Fixes:** `npm test` Exit 0,
+  `SUMMARY domain=14 release=18 releaseApi=9 e2e=78 rotation=9/9 docker=8/8 empty=1`,
+  `PASS=144 FAIL=0` am 2026-12-05. Kein Commit/Push dieses WIP ohne ausdrueckliche
+  Freigabe.
+
 ## Sessions-Chat, Delegationsloop und Manager-Heartbeat (dieser Auftrag)
 
 Der Nutzer wollte Sessions und Schwarm-Turns wie eine Chat-Übersicht anwählbar machen,
@@ -275,7 +315,7 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   darunter `run_test_requires_approval`, `run_test_sandbox`,
   `run_test_secret_isolated`, `editor_writable_workspace`, `release_child`,
   `release_enables_test`, `repair_child` und `repair_not_failed`.
-  `npm test`: **103 PASS, 0 FAIL**, `e2e=78 rotation=9/9 docker=8/8 empty=1`;
+  `npm test`: **117 PASS, 0 FAIL**, `domain=14 e2e=78 rotation=9/9 docker=8/8 empty=1`;
   `docker compose config --quiet` Exit 0. Der Delegationstest bleibt separat
   bei **38 PASS** (Restart/Idle-Wake/Limit).
 
@@ -284,9 +324,12 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
 Kommando: `npm test`
 
 - [x] Exit-Code: **0**.
-- [x] Ausgeführte Prüfungen: **103 PASS, 0 FAIL** laut Abschlusszeile des Laufs;
-  davon **96 Produktfälle** (78 E2E + 9 Rotation + 8 Docker + 1 Empty) und
-  **7 Selbsttest-PASS** aus `rotation-state.mjs`/`run-all-self.mjs`.
+- [x] Ausgeführte Prüfungen: **117 PASS, 0 FAIL** laut Abschlusszeile des Laufs;
+  davon **96 Produktfälle** (78 E2E + 9 Rotation + 8 Docker + 1 Empty),
+  **7 Selbsttest-PASS** aus `rotation-state.mjs`/`run-all-self.mjs` und
+  **14 Domänen-PASS** aus `domain.mjs`.
+- [x] Domänenschicht: **14/14** Prüfungen grün, inklusive Contract-Validierung,
+  Schwarm-Policy/-Tasks und Event-/Session-Zustand.
 - [x] E2E: **78/78** Prüfungen grün, inklusive `tools.symlink_escape`,
   `workspace.reason_code` und `contract.v1_accept_v2_reject`.
 - [x] Rotation: **9/9** Fälle tatsächlich ausgeführt:
@@ -302,13 +345,13 @@ Kommando: `npm test`
   `docker-user-multiturn-routing-fallback`.
 - [x] Leer-Katalog: **1/1** echter Docker-/Playwright-Fall ausgeführt.
 - [x] Abschlusszeile des Logs:
-  `SUMMARY  e2e=78 rotation=9/9 docker=8/8 empty=1`
-  `SUMMARY  PASS=103 FAIL=0`
-- [x] Nach dem Dispatch-Umbau erneut ausgeführt:
+  `SUMMARY  domain=14 e2e=78 rotation=9/9 docker=8/8 empty=1`
+  `SUMMARY  PASS=117 FAIL=0`
+- [x] Historischer Lauf nach dem Dispatch-Umbau (vor dem Domänentest):
   `/tmp/agent-factory-dispatch-standard-4.log`, Exit 0, dieselbe
   Abschlusszeile `e2e=78 rotation=9/9 docker=8/8 empty=1` und
   `PASS=103 FAIL=0`.
-- [x] Nach der Blocker-/Prompt-Korrektur erneut ausgeführt:
+- [x] Historischer Lauf nach der Blocker-/Prompt-Korrektur (vor dem Domänentest):
   `/tmp/agent-factory-blocker-standard-4.log`, Exit 0, dieselbe Abschlusszeile
   `e2e=78 rotation=9/9 docker=8/8 empty=1` und `PASS=103 FAIL=0`.
 - [x] Gezielte Grenzprüfung: `/tmp/agent-factory-blocker-hierarchy-4.log`,
@@ -319,7 +362,7 @@ Kommando: `npm test`
   (Initiallauf plus zwei Korrekturen) und endet danach mit Exit 95. Damit ist
   die korrigierte README-Aussage verhaltensbasiert belegt, ohne einen neuen
   Testfall zu zählen.
-- Die 103 PASS-Zeilen sind 96 Produktfälle plus 7 Selbsttest-Zeilen. `run-all-self`
+- Die 117 PASS-Zeilen sind 96 Produktfälle, 7 Selbsttest- und 14 Domänenzeilen. `run-all-self`
   enthält zusätzlich einen absichtlich roten Kind-E2E-Lauf; das ist der erwartete
   Selbsttest, kein zusätzlicher Nutzerfall.
 - [x] Der Standardlauf pinnt die Fälle nur über die vorhandenen
@@ -692,10 +735,28 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
 
 ## Offene DESIGN-Punkte
 
-- [ ] **Monolithen:** `factory/server.mjs`, `factory/ui/app.js` und Teile des
-  Orchestrators tragen mehrere Domänen; eine gemeinsame Domänenschicht fehlt.
-  Nicht in diesem Turn refaktoriert, weil das ein eigener, testintensiver Umbau
-  ist.
+- [x] **Gemeinsame Domänenschicht:** `factory/shared/domain.mjs` bündelt
+  Job-Zustand, Event-Klassen und Schwarm-Policy für Server und UI;
+  `factory/lib/domain/contract.mjs` kapselt Contract-Parsing/-Validierung;
+  `factory/lib/swarm-service.mjs` startet den Schwarm ohne HTTP und bekommt
+  die Queue als Port injiziert. Der Server
+  verliert die Schwarm- und Clamp-Logik, der Orchestrator das Contract-Parsing.
+  `ui/app.js` besteht weiterhin aus Komposition und Interaktion; Netzansicht
+  (`ui/graph.js`), Formatierung (`ui/format.js`) und die stabilen Panels
+  (`ui/panels.js`) sind separat. Ein
+  `test:domain`-Lauf sichert die reine Schicht.
+- [x] **Domänen-Verifikation:** `npm run test:domain` Exit 0, 14 PASS
+  (Job-Zustand, Event-Klassen, Schwarm-Policy/-Tasks, Contract-Extraktion,
+  Normalisierung, Validierung, Exit-Mapping). `node factory/test/e2e.mjs`:
+  78/78; `npm test`: 117 PASS, 0 FAIL, Docker 8/8. `test:sessions` prüft
+  zusätzlich `session.api.closed_before_body` (kaputtes JSON auf geschlossener
+  Session → HTTP 409, kein Body-Parse davor). `server.mjs` 605 → 416
+  Zeilen, Orchestrator 1563 → 1436, UI-App 977 → 648; die UI lädt `/ui/domain.js` aus derselben
+  Quelle wie der Server, ohne Kopie.
+- [ ] **UI-App bleibt der größte Einzelbaustein.** Nach Graph-/Format-/Panel-Split
+  sind es noch rund 648 Zeilen Komposition, Sessions, Drawer und Formulare.
+  Eine weitere Slice-Extraktion braucht eigene UI-Regressionstests und ist
+  nicht in diesem Schnitt erfolgt.
 - [ ] **Doppelte Bindungsregel Server vs. UI:** `syncWorkspaceForSession()`
   bildet die serverseitige Session-/Workspace-Regel separat ab. Zwei Owner können
   auseinanderlaufen; nicht gefixt, weil zuerst ein gemeinsamer Vertrag/Test für

@@ -17,7 +17,7 @@ npm install               # einmalig: Playwright-Testabhaengigkeit
 npm run test:ui:install   # einmalig: Chromium fuer den UI-E2E
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717
-npm test                  # 103 PASS: 96 Produktpruefungen (78 E2E + 9 Rotation + 8 Docker + 1 Empty) + 7 Selbsttests
+npm test                  # 144 PASS: 123 Produktpruefungen (18 Release + 9 Release-API + 78 E2E + 9 Rotation + 8 Docker + 1 Empty) + 7 Selbsttests + 14 Domaenenpruefungen
 npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
 npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission
 npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
@@ -26,6 +26,9 @@ npm run test:routing      # Routing-Matrix, Score-Persistenz, deterministischer 
 npm run test:sessions     # Capability-Registry, Budget, HTTP-Session-API, Orchestrator-Rolle
 npm run test:capabilities # Context/Output/Trust/Expiry und persistenter Registry-Snapshot
 npm run test:hierarchy    # Orchestrator -> Abteilungsmanager -> Teamlead -> Dev/QA
+npm run test:domain       # reine Domänenschicht: Jobs, Events, Schwarm, Contract
+npm run test:release      # Release-Gate mit temporärem Repo: Diff, Evidenz, Commit/Push, Hintergrund, Autonomie
+npm run test:release:api  # echter Daemon + Chromium: Release-Routen, Modal oeffnen, Push-Klick, Assets
 npm run test:delegation   # Heartbeat-Wake und vierstufige Delegationskette
 ```
 
@@ -256,13 +259,33 @@ Retirement neu an und weckt wartende Manager aus `idle`, sobald Kind-Aktivität 
 `board.checked` akzeptiert die Rolle `orchestrator`; der Dateiname
 `orchestrator.mjs` wird als Alias darauf kanonisiert.
 
-Ohne Git-Repo oder ausdrückliche Freigabe endet die Push-Stufe als `blocked`; es gibt keinen
-stillen Scheinerfolg und keinen Push aus dem Modell. Ein externer A-Agent kann per MCP eine
-Session (`factory_session`) und danach eine Mission (`factory_mission`) starten; er ersetzt
-den persistenten Orchestrator nicht. Im UI ist unter Default B nur der Orchestrator wählbar,
-alle anderen Agenten entstehen als Kinder-Jobs.
+Die Push-Stufe ist kein Modelljob mehr. Sobald der komplette Missionsbaum terminal und
+fehlerfrei ist, friert die Runtime `diff`, Diffstat, Branch/Remote, Jobzahl und eine
+einzeilige Destill-Evidenz sowie einen Snapshot-Hash als persistentes **Release** ein.
+Die Mission steht dann auf `awaiting_release`; das UI öffnet das Release-Fenster mit Diff
+und Evidenz, der Header-Knopf `Freigaben` holt ältere offene Releases zurück. Ein Klick
+approved explizit `commit`/`push` und optional `PR`/`Merge`; die Git-Ausführung bleibt
+serverseitig, `gh` wird für PR/Merge vorausgesetzt. Vor dem Commit wird HEAD/Branch/Remote
+und der Arbeitsbaum erneut gegen den eingefrorenen Snapshot geprüft; ein zwischenzeitlicher
+Wechsel blockiert und verlangt `Stand neu einlesen`. Commits laufen mit der Identität
+`VANNON091118`; PR-Bodies enthalten Evidenz, Scope, Schritte und Diffstat. Ohne Repo, Remote
+oder bei geschützten Pfaden bleibt das Release ehrlich `blocked` und zeigt den Grund. Nach
+einem menschlichen Push oder PR laufen Destillationsnotiz, gewichtetes Self-Improvement und
+Cleanup/Tree-Validierung parallel im Hintergrund; der Cleanup startet keine Tests und
+entfernt die bekannten Test-/Release-Temp-Ordner (abschaltbar über `cleanupTmp`).
 
-API: `GET/POST /api/missions`, `GET /api/missions/:id` (Stufenstand und blockierter Push),
+Der Modus ist konfigurierbar: `manual` verlangt den Klick für den Push; `autonomous` darf
+auf einem Arbeitsbranch (nicht `main`) automatisch pushen, wartet danach aber auf den
+menschlichen PR-Button. Der globale Ton (`sachlich`, `knapp`, `sarkastisch`) steuert die
+Destill-Evidenz und ist pro Release änderbar.
+
+Ein externer A-Agent kann per MCP eine Session (`factory_session`) und danach eine Mission
+(`factory_mission`) starten; er ersetzt den persistenten Orchestrator nicht. Im UI ist
+unter Default B nur der Orchestrator wählbar, alle anderen Agenten entstehen als Kinder-Jobs.
+
+API: `GET/POST /api/missions`, `GET /api/missions/:id` (Stufenstand und Release-Gate),
+`GET/POST /api/releases/config`, `GET /api/releases`, `POST /api/releases/prepare`,
+`GET /api/releases/:id`, `POST /api/releases/:id/approve`, `POST /api/releases/:id/tone`,
 `GET/POST /api/sessions`, `GET /api/sessions/:id`, `POST /api/sessions/:id/close`,
 `POST /api/sessions/:id/swarm` mit `{goal, collectors?, thinkers?, editors?, reviewers?}`
 oder `{goal, role:"orchestrator"}` / `{goal, orchestrator:true}` für den persistenten

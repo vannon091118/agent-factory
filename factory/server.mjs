@@ -13,22 +13,31 @@ import {
   agentsList, spawnAgent, retireAgent, runsList, releaseJob, shutdown,
 } from './lib/orchestrator.mjs'
 import { stream, tail, trace } from './lib/trace.mjs'
-import { routingSnapshot, keyCount, keyValueFor, reloadKeys, keyValue, modelConfig } from './lib/router.mjs'
-import { envSource, effectiveEnv, writeEnvValue, removeEnvValue } from './lib/env.mjs'
-import { activeProvider, activeProviderId, getProvider, providerStatus, allKeyNames, modelIsValid } from './lib/providers.mjs'
+import { routingSnapshot } from './lib/router.mjs'
+import { envSource } from './lib/env.mjs'
+import { activeProvider, activeProviderId, providerStatus, modelIsValid } from './lib/providers.mjs'
 import { modelScores } from './lib/model-router.mjs'
 import { createSession, listSessions, getSession, closeSession, sessionDigest } from './lib/session-repo.mjs'
 import { startMission, missionsList, getMission } from './lib/mission.mjs'
-import { testKey } from './lib/keycheck.mjs'
 import { configView } from './lib/config-view.mjs'
 import { listWorkspaces } from './lib/workspaces.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
+import { startSwarm } from './lib/swarm-service.mjs'
+import { deleteKey, saveKey, setProvider, testProviderKey } from './lib/provider-settings.mjs'
+import { badRequest as bad } from './lib/domain/errors.mjs'
+import {
+  approveRelease, getRelease, listReleases, prepareMissionRelease, prepareSessionRelease,
+  releaseApiConfig, saveReleaseConfig, setReleaseTone,
+} from './lib/release-service.mjs'
+import { clampCount } from './shared/domain.mjs'
 
 const PORT = Number(process.env.FACTORY_PORT || config.port || 7717)
 const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
 const UI = new URL('./ui/index.html', import.meta.url)
 const UI_CSS = new URL('./ui/theme.css', import.meta.url)
 const UI_JS = new URL('./ui/app.js', import.meta.url)
+const RELEASE_DOMAIN_JS = new URL('./lib/domain/release.mjs', import.meta.url)
+const SHARED_DOMAIN_JS = new URL('./shared/domain.mjs', import.meta.url)
 
 const json = (res, code, data) => {
   const body = JSON.stringify(data)
@@ -52,34 +61,6 @@ async function bodyOf(req) {
   }
 }
 
-const bad = (message) => Object.assign(new Error(message), { code: 'bad_request' })
-const clampedCount = (value, fallback, min, max) => {
-  const n = Number(value ?? fallback)
-  return Number.isFinite(n) ? Math.max(min, Math.min(max, Math.trunc(n))) : fallback
-}
-
-// Lokale Provider haben kein universelles Default-Modell. Beim Aktivieren einmal
-// /models fragen, statt den Nutzer eine Modell-ID raten zu lassen.
-async function discoverLocalModel(provider) {
-  const base = modelConfig(undefined, provider.id).baseUrl
-  if (!base) throw bad(`${provider.name}: Base-URL fehlt`)
-  let response
-  try {
-    response = await fetch(`${base}/models`, { signal: AbortSignal.timeout(5000) })
-  } catch (error) {
-    throw bad(`${provider.name}: Modell-Erkennung fehlgeschlagen (${error.message})`)
-  }
-  if (!response.ok) throw bad(`${provider.name}: /models antwortet HTTP ${response.status}`)
-  let parsed = null
-  try {
-    parsed = await response.json()
-  } catch {}
-  const first = Array.isArray(parsed?.data) ? parsed.data[0] : null
-  const id = first?.id || first?.name
-  if (!id) throw bad(`${provider.name}: kein Modell geladen`)
-  return String(id)
-}
-
 // Die UI laeuft auf derselben Origin; ein fremder Browser-Tab soll keine Keys schreiben.
 function requireSameOrigin(req) {
   const origin = req.headers.origin
@@ -90,8 +71,6 @@ function requireSameOrigin(req) {
   } catch {}
   if (host !== req.headers.host) throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
 }
-
-let keyTestRunning = false
 
 async function handle(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`)
@@ -111,6 +90,17 @@ async function handle(req, res) {
   if (route === '/ui.js') {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
     return res.end(await readFile(UI_JS, 'utf8'))
+  }
+
+  // Dieselbe reine Domaenenschicht wie im Server, ohne Kopie im Browser.
+  if (route === '/ui/domain.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
+    return res.end(await readFile(SHARED_DOMAIN_JS, 'utf8'))
+  }
+
+  if (route === '/ui/release-domain.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
+    return res.end(await readFile(RELEASE_DOMAIN_JS, 'utf8'))
   }
 
   if (route.startsWith('/ui/') && route.endsWith('.js')) {
@@ -206,7 +196,7 @@ async function handle(req, res) {
   }
 
   if (route === '/api/missions' && req.method === 'GET') {
-    return json(res, 200, { missions: missionsList(clampedCount(url.searchParams.get('limit'), 30, 1, 100)) })
+    return json(res, 200, { missions: missionsList(clampCount(url.searchParams.get('limit'), 30, 1, 100)) })
   }
 
   if (route === '/api/missions' && req.method === 'POST') {
@@ -218,6 +208,54 @@ async function handle(req, res) {
   if (mission && req.method === 'GET') {
     const found = getMission(decodeURIComponent(mission[1]))
     if (!found) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
+    return json(res, 200, found)
+  }
+
+  if (route === '/api/releases/config' && req.method === 'GET') {
+    return json(res, 200, releaseApiConfig())
+  }
+
+  if (route === '/api/releases/config' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await saveReleaseConfig(await bodyOf(req)))
+  }
+
+  if (route === '/api/releases' && req.method === 'GET') {
+    return json(res, 200, { releases: listReleases(clampCount(url.searchParams.get('limit'), 20, 1, 100), url.searchParams.get('state') || '') })
+  }
+
+  if (route === '/api/releases/prepare' && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const scopeType = String(body.scopeType || 'session')
+    const scopeId = String(body.scopeId || body.sessionId || body.missionId || '').trim()
+    if (!scopeId) throw bad('scopeId fehlt')
+    if (scopeType === 'mission') {
+      const found = getMission(scopeId)
+      if (!found) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
+      return json(res, 200, await prepareMissionRelease(found))
+    }
+    if (scopeType !== 'session') throw bad('scopeType muss session oder mission sein')
+    return json(res, 200, await prepareSessionRelease(scopeId))
+  }
+
+  const releaseApprove = route.match(/^\/api\/releases\/([^/]+)\/approve$/)
+  if (releaseApprove && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await approveRelease(decodeURIComponent(releaseApprove[1]), await bodyOf(req)))
+  }
+
+  const releaseTone = route.match(/^\/api\/releases\/([^/]+)\/tone$/)
+  if (releaseTone && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    return json(res, 200, await setReleaseTone(decodeURIComponent(releaseTone[1]), body.tone))
+  }
+
+  const releaseDetail = route.match(/^\/api\/releases\/([^/]+)$/)
+  if (releaseDetail && req.method === 'GET') {
+    const found = getRelease(decodeURIComponent(releaseDetail[1]))
+    if (!found) throw Object.assign(new Error('Release unbekannt'), { code: 'not_found' })
     return json(res, 200, found)
   }
 
@@ -238,56 +276,7 @@ async function handle(req, res) {
   if (swarmRoute && req.method === 'POST') {
     requireSameOrigin(req)
     const session = getSession(decodeURIComponent(swarmRoute[1]))
-    if (!session) return json(res, 404, { error: 'Session unbekannt' })
-    if (session.state !== 'active') return json(res, 409, { error: 'Session ist geschlossen' })
-    const body = await bodyOf(req)
-    const goal = String(body.goal || '').trim().slice(0, 4000)
-    if (!goal) throw bad('goal ist Pflicht')
-    const project = String(body.project || session.project || '—').trim().slice(0, 240)
-    // Die Rollenauswahl kann den Orchestrator explizit mitschicken. Dann ist
-    // der Batch kein flacher Job-Dispenser, sondern startet den persistenten
-    // Orchestrator-Run als Wurzel des Schwarms. `hierarchical` bleibt als
-    // kompatibler Alias fuer bestehende Aufrufer erhalten.
-    const wantsOrchestrator = body.orchestrator === true || body.orchestrator === 'true' ||
-      String(body.role || '').toLowerCase() === 'orchestrator' || body.hierarchical === true || body.hierarchical === 'true'
-    const policy = {
-      collectors: clampedCount(body.collectors, config.batch?.collectors ?? 4, 1, 12),
-      thinkers: clampedCount(body.thinkers, config.batch?.thinkers ?? 1, 0, 2),
-      editors: clampedCount(body.editors, config.batch?.editors ?? 2, 0, 6),
-      reviewers: clampedCount(body.reviewers, config.batch?.reviewers ?? 3, 1, 8),
-    }
-    if (wantsOrchestrator) {
-      const manager = await enqueue({
-        role: 'orchestrator',
-        task: `Nutzerauftrag: ${goal}\n\nDu bist Projektmanager. Zerlege den Auftrag in Abteilungen und delegiere per dispatch_job (einzeln) oder dispatch_jobs (1–12 Jobs atomar) an department-manager. Jeder Auftrag braucht Ziel, Scope, Abnahme und Abbruchkriterium. Du implementierst nichts selbst.`,
-        context: `Projekt: ${project}\nSession: ${session.name}\nHierarchie: orchestrator -> department-manager -> team-lead -> code-researcher/editor/crosscheck/test-agent.`,
-        sessionId: session.id,
-      })
-      // Der alte Eventname bleibt fuer bestehende Trace-Konsumenten stabil; die
-      // Quelle macht den neuen Rollenpfad trotzdem eindeutig.
-      await trace('swarm.hierarchy', { sessionId: session.id, projekt: project, jobId: manager.id, goal: goal.slice(0, 300), quelle: String(body.role || '').toLowerCase() === 'orchestrator' ? 'role' : body.orchestrator ? 'orchestrator' : 'hierarchical' })
-      return json(res, 202, { session: getSession(session.id), policy: { ...policy, hierarchical: true, orchestrator: true }, jobs: [manager] })
-    }
-    const tasks = []
-    for (let i = 1; i <= policy.collectors; i++) {
-      tasks.push({ role: 'code-researcher', task: `Bereich ${i}/${policy.collectors} sammeln: ${goal}. Lies nur diesen Ausschnitt, belege Pfad:Zeile, kein Vollbaum.` })
-    }
-    for (let i = 1; i <= policy.thinkers; i++) {
-      tasks.push({ role: 'thinker', task: `Gesamtplan ${i}/${policy.thinkers}: ${goal}. Die Sammler laufen parallel; nutze den Session-Digest und markiere fehlende Befunde als offen. Scope und Abnahme knapp halten.` })
-    }
-    for (let i = 1; i <= policy.editors; i++) {
-      tasks.push({ role: 'editor', task: `Kleiner Edit ${i}/${policy.editors}: ${goal}. Nur den zugewiesenen Bereich aendern, keine Sammelrefactors. Fehlt ein belegter Plan, blockiere statt zu raten.` })
-    }
-    for (let i = 1; i <= policy.reviewers; i++) {
-      tasks.push({ role: 'crosscheck', task: `Review ${i}/${policy.reviewers}: ${goal}. Pruefe den aktuellen Stand adversarial, markiere offene Edits als findings.` })
-    }
-    const jobs = await enqueueBatch(tasks.map((task) => ({
-      ...task,
-      sessionId: session.id,
-      context: `Projekt: ${project}\nSession: ${session.name}`,
-    })))
-    await trace('swarm.plan', { sessionId: session.id, projekt: project, jobs: jobs.length, policy, goal: goal.slice(0, 300) })
-    return json(res, 202, { session: getSession(session.id), policy, jobs })
+    return json(res, 202, await startSwarm(() => bodyOf(req), session, { enqueue, enqueueBatch }))
   }
 
   if (route === '/api/roles' && req.method === 'GET') {
@@ -386,143 +375,23 @@ async function handle(req, res) {
 
   if (route === '/api/config/provider' && req.method === 'POST') {
     requireSameOrigin(req)
-    const body = await bodyOf(req)
-    const provider = getProvider(String(body.provider || ''))
-    if (!provider) throw bad('Provider unbekannt')
-    if (provider.retired) throw bad(`${provider.name} ist retired und nicht aktivierbar`)
-    let model = String(body.model || '').trim()
-    let baseUrl = String(body.baseUrl || '').trim().replace(/\/+$/, '')
-    // Custom-Ziel nicht beim Wechsel auf einen anderen Provider verlieren.
-    // Eigene Namespaces bleiben im Overlay, auch wenn FACTORY_BASE_URL entfernt wird.
-    if (provider.id === 'custom') {
-      const persisted = effectiveEnv()
-      if (!baseUrl) baseUrl = String(persisted.CUSTOM_BASE_URL || '').trim().replace(/\/+$/, '')
-      if (!model) model = String(persisted.CUSTOM_MODEL || '').trim()
-    }
-    if (provider.id === 'custom') {
-      if (!/^https?:\/\/[^\s]+$/.test(baseUrl)) throw bad('Custom-Provider braucht eine http(s)-Base-URL')
-      if (!model) throw bad('Custom-Provider braucht eine Modell-ID')
-    } else if (baseUrl) {
-      throw bad('Base-URL aendern nur beim Custom-Provider')
-    }
-    let chosen = model || provider.defaultModel
-    if (!chosen && (provider.id === 'lmstudio' || provider.id === 'ollama')) {
-      chosen = await discoverLocalModel(provider)
-    }
-    if (!chosen) throw bad('Modell fehlt')
-    if (!modelIsValid(provider, chosen)) throw bad(`Modell nicht im Template: ${provider.id}`)
-    writeEnvValue('FACTORY_PROVIDER', provider.id)
-    writeEnvValue('FACTORY_MODEL', chosen)
-    if (provider.id === 'custom') {
-      writeEnvValue('CUSTOM_BASE_URL', baseUrl)
-      writeEnvValue('CUSTOM_MODEL', chosen)
-      writeEnvValue('FACTORY_BASE_URL', baseUrl)
-    } else {
-      removeEnvValue('FACTORY_BASE_URL')
-    }
-    reloadKeys(provider.id)
-    await trace('config.provider_set', {
-      provider: provider.id,
-      model: chosen,
-      base: provider.id === 'custom' ? (() => { try { return new URL(baseUrl).host } catch { return null } })() : null,
-    })
-    const view = configView()
-    return json(res, 200, {
-      ...view,
-      saved: true,
-      providerId: provider.id,
-      active: activeProviderId(),
-      blocked: view.provider.source === 'process' && view.provider.id !== provider.id,
-    })
+    return json(res, 200, await setProvider(await bodyOf(req)))
   }
 
   if (route === '/api/config/key' && req.method === 'POST') {
     requireSameOrigin(req)
-    const body = await bodyOf(req)
-    const name = String(body.name || '')
-    const value = String(body.value || '').trim()
-    if (!allKeyNames().includes(name)) throw bad('Schluesselname nicht erlaubt')
-    if (!/^[A-Za-z0-9._:/+=,-]{8,4096}$/.test(value)) {
-      throw bad('Wert: 8-4096 Zeichen, keine Leerzeichen, keine Anfuehrungszeichen')
-    }
-    writeEnvValue(name, value)
-    reloadKeys()
-    await trace('config.key_set', { name, laenge: value.length })
-    return json(res, 200, { ...configView(), saved: true, name })
+    return json(res, 200, await saveKey(await bodyOf(req)))
   }
 
   const dropKey = route.match(/^\/api\/config\/key\/([^/]+)$/)
   if (dropKey && req.method === 'DELETE') {
     requireSameOrigin(req)
-    const name = decodeURIComponent(dropKey[1])
-    if (!allKeyNames().includes(name)) throw bad('Schluesselname nicht erlaubt')
-    const removed = removeEnvValue(name)
-    reloadKeys()
-    await trace('config.key_removed', { name, entfernt: removed.removed })
-    return json(res, 200, { ...configView(), ...removed })
+    return json(res, 200, await deleteKey(decodeURIComponent(dropKey[1])))
   }
 
   if (route === '/api/config/test' && req.method === 'POST') {
     requireSameOrigin(req)
-    // Sperre vor dem Body lesen, sonst koennen zwei Requests gleichzeitig starten.
-    if (keyTestRunning) throw Object.assign(new Error('Key-Test laeuft bereits'), { code: 'conflict' })
-    keyTestRunning = true
-    try {
-      const body = await bodyOf(req)
-      const providerId = String(body.provider || activeProviderId())
-      const provider = getProvider(providerId)
-      if (!provider) throw bad('Provider unbekannt')
-      if (provider.retired) throw bad(`${provider.name} ist retired`)
-      const wantedModel = String(body.model || '').trim()
-      const testModel = wantedModel || provider.defaultModel
-      if (!testModel) throw bad('Modell fehlt')
-      if (!modelIsValid(provider, testModel)) throw bad(`Modell nicht im Template: ${provider.id}`)
-      const requestedName = String(body.name || '')
-      if (requestedName && !allKeyNames().includes(requestedName)) throw bad('Schluesselname nicht erlaubt')
-      // Der Test darf nur einen Key des gewaehlten Providers verwenden; sonst
-      // wandert ein NVIDIA-Key an eine fremde Base-URL.
-      if (requestedName && !provider.keyEnv.includes(requestedName)) {
-        throw bad(`Schluessel ${requestedName} gehoert nicht zu ${provider.id}`)
-      }
-      // Ohne expliziten Namen den ersten gesetzten Key des Providers nehmen.
-      // Faellt der nur aus AGENT_KEYS_FILE, kommt der Wert aus dem Provider-Pool.
-      const envName = provider.keyEnv.find((keyName) => keyValue(keyName)) || ''
-      const name = requestedName || envName || provider.keyEnv[0] || ''
-      // Optionaler Wert wird direkt geprueft und NICHT gespeichert. So muss kein
-      // ungueltiger Key erst ins aktive Overlay geschrieben werden.
-      const typed = String(body.value || '').trim()
-      if (typed && !/^[A-Za-z0-9._:/+=,-]{8,4096}$/.test(typed)) {
-        throw bad('Wert: 8-4096 Zeichen, keine Leerzeichen, keine Anfuehrungszeichen')
-      }
-      // Listen sind erlaubt, der Test nimmt wie der gespeicherte Pfad den ersten Key.
-      const typedFirst = typed.split(',').map((part) => part.trim()).filter(Boolean)[0] || ''
-      const stored = requestedName
-        ? keyValue(requestedName)
-        : envName
-          ? keyValue(envName)
-          : provider.auth === 'none'
-            ? null
-            : keyValueFor(provider.id, 0) || null
-      const value = typedFirst || stored || (provider.auth === 'none' ? 'local' : null)
-      if (!value) throw bad(`Kein Wert gesetzt: ${name || provider.id}`)
-      const source = typed ? 'input' : provider.auth === 'none' ? 'provider' : envSource(name) || (keyCount(provider.id) ? 'file' : null)
-      const result = await testKey({
-        name: name || provider.id,
-        value,
-        providerId,
-        model: String(body.model || '') || undefined,
-      })
-      await trace('config.key_test', {
-        name: name || provider.id,
-        provider: provider.id,
-        source,
-        verdict: result.verdict,
-        checks: result.checks.map((c) => ({ check: c.check, status: c.status, ok: c.ok, ms: c.ms })),
-      })
-      return json(res, 200, { ...result, source })
-    } finally {
-      keyTestRunning = false
-    }
+    return json(res, 200, await testProviderKey(() => bodyOf(req)))
   }
 
   return json(res, 404, { error: 'Route unbekannt', route })
@@ -576,7 +445,7 @@ try {
 }
 const server = http.createServer((req, res) => {
   handle(req, res).catch((error) => {
-    const code = { bad_request: 400, invalid_mission: 400, session_required: 400, session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, unknown_role: 404 }[error.code] || 500
+    const code = { bad_request: 400, invalid_mission: 400, invalid_release: 400, session_required: 400, session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, release_blocked: 409, unknown_role: 404 }[error.code] || 500
     json(res, code, { error: error.message, code: error.code || null })
   })
 })

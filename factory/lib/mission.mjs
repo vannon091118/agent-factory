@@ -6,6 +6,7 @@ import { all, get, run, tx } from './db.mjs'
 import { nowIso, newId } from './store.mjs'
 import { getSession } from './session-repo.mjs'
 import { trace } from './trace.mjs'
+import { armSessionRelease } from './release-service.mjs'
 
 const SCOPE_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead', 'thinker', 'atomizer'])
 
@@ -153,6 +154,7 @@ export async function startMission({ goal, sessionId } = {}) {
   const session = getSession(String(sessionId || '').trim())
   if (!session) throw Object.assign(new Error('Mission braucht eine aktive Session'), { code: 'session_required' })
   if (session.state === 'closed') throw Object.assign(new Error('Session ist geschlossen'), { code: 'session_closed' })
+  armSessionRelease(session.id)
   const at = nowIso()
   const mission = {
     id: newId('mission'),
@@ -316,15 +318,14 @@ async function advanceMissionsInner() {
       continue
     }
     if (MISSION_STAGES[nextIndex].id === 'push') {
-      // Kein stiller Scheinerfolg: Push ist ohne Repo/Freigabe blockiert.
-      const error = `Push blockiert: kein Git-Repo/Remote oder keine Freigabe in diesem Workspace`
-      tx(() => {
-        run(`UPDATE mission_stages SET state = 'blocked', error = ?, updated_at = ? WHERE mission_id = ? AND stage = 'push'`,
-          error, at, mission.id)
-        run(`UPDATE missions SET state = 'blocked', stage = 'push', stage_index = ?, updated_at = ? WHERE id = ?`,
-          nextIndex, at, mission.id)
-      })
-      await trace('mission.push_blocked', { missionId: mission.id, reason: error })
+      // Die Push-Stufe ist kein Modelljob mehr: Sie wird ein persistentes
+      // Release-Gate. Ohne Repo/Remote bleibt der alte ehrliche Blocked-Pfad.
+      try {
+        const { prepareMissionRelease } = await import('./release-service.mjs')
+        await prepareMissionRelease(mission)
+      } catch (error) {
+        await blockMission(mission, 'push', `Release-Vorbereitung fehlgeschlagen: ${error.message}`, nextIndex)
+      }
       advanced.push(mission.id)
       continue
     }

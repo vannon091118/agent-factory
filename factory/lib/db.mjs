@@ -238,6 +238,42 @@ db.exec(`
     PRIMARY KEY (mission_id, stage)
   );
   CREATE INDEX IF NOT EXISTS missions_state ON missions(state, updated_at);
+  -- Ein Release ist die persistente Freigabe zwischen fertigem Loop und Git.
+  -- Diff/Evidenz werden beim Vorbereiten eingefroren; der Approve-Pfad ist
+  -- danach eine idempotente, explizit freigegebene Operation.
+  CREATE TABLE IF NOT EXISTS releases (
+    id TEXT PRIMARY KEY,
+    scope_type TEXT NOT NULL,
+    scope_id TEXT NOT NULL,
+    session_id TEXT,
+    mission_id TEXT,
+    state TEXT NOT NULL,
+    mode TEXT NOT NULL,
+    tone TEXT NOT NULL,
+    evidence TEXT NOT NULL DEFAULT '',
+    diff TEXT NOT NULL DEFAULT '',
+    diff_stat TEXT NOT NULL DEFAULT '',
+    job_count INTEGER NOT NULL DEFAULT 0,
+    file_count INTEGER NOT NULL DEFAULT 0,
+    branch TEXT,
+    remote TEXT,
+    base TEXT,
+    head_sha TEXT,
+    snapshot_hash TEXT,
+    diff_truncated INTEGER NOT NULL DEFAULT 0,
+    commit_message TEXT,
+    commit_sha TEXT,
+    pr_url TEXT,
+    operations TEXT NOT NULL DEFAULT '[]',
+    background TEXT NOT NULL DEFAULT '{}',
+    error TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    completed_at TEXT,
+    UNIQUE(scope_type, scope_id)
+  );
+  CREATE INDEX IF NOT EXISTS releases_state ON releases(state, updated_at);
+  CREATE INDEX IF NOT EXISTS releases_session ON releases(session_id, created_at);
 `)
 
 // Bestehende Dateien bekommen neue Spalten, statt beim Start an "no such column" zu sterben.
@@ -256,6 +292,10 @@ ensureColumn('jobs', 'parent_id TEXT')
 ensureColumn('jobs', 'workspace TEXT')
 ensureColumn('jobs', 'replaces_job_id TEXT')
 ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('sessions', 'release_armed INTEGER NOT NULL DEFAULT 0')
+ensureColumn('releases', 'head_sha TEXT')
+ensureColumn('releases', 'snapshot_hash TEXT')
+ensureColumn('releases', 'diff_truncated INTEGER NOT NULL DEFAULT 0')
 ensureColumn('agents', 'model TEXT')
 ensureColumn('agents', 'provider TEXT')
 ensureColumn('runs', 'outcome TEXT')

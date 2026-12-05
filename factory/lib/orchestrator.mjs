@@ -25,6 +25,9 @@ import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, thr
 import { boundWorkspace, sessionDigest, recordSessionNote, getSession } from './session-repo.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary } from './mission.mjs'
+import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
+import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
+export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 
 const CONTRACT_FILE = path.join(WAREHOUSE, 'contracts', 'output.json')
@@ -42,135 +45,6 @@ const state = {
 }
 
 const work = { active: 0 }
-
-function statusToExit(status) {
-  if (status === 'complete' || status === 'complete_with_warnings') return 0
-  return 96
-}
-
-export function extractContract(text) {
-  const idx = String(text || '').lastIndexOf('CONTRACT:')
-  if (idx < 0) {
-    // Manche Modelle lassen die Markerzeile weg, liefern aber einen sauberen
-    // JSON-Block. Nur Objekte mit role+status+board gelten als Contract.
-    const blocks = [...String(text || '').matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].reverse()
-    for (const block of blocks) {
-      try {
-        const parsed = JSON.parse(block[1].trim())
-        if (parsed && typeof parsed === 'object' && parsed.role && parsed.status && parsed.board) return parsed
-      } catch {}
-    }
-    return null
-  }
-  const tail = String(text).slice(idx + 'CONTRACT:'.length)
-  const fenced = tail.match(/```(?:json)?\s*([\s\S]*?)```/)
-  const candidates = [fenced?.[1], tail].filter(Boolean)
-  for (const candidate of candidates) {
-    try {
-      return JSON.parse(candidate.trim())
-    } catch {}
-    // Modelle liefern den Contract oft als blankes JSON ohne Codefence.
-    const start = candidate.indexOf('{')
-    if (start < 0) continue
-    let depth = 0
-    let inString = false
-    let escaped = false
-    for (let i = start; i < candidate.length; i++) {
-      const char = candidate[i]
-      if (inString) {
-        if (escaped) escaped = false
-        else if (char === '\\') escaped = true
-        else if (char === '"') inString = false
-        continue
-      }
-      if (char === '"') inString = true
-      else if (char === '{') depth += 1
-      else if (char === '}') {
-        depth -= 1
-        if (depth === 0) {
-          try {
-            return JSON.parse(candidate.slice(start, i + 1))
-          } catch {
-            break
-          }
-        }
-      }
-    }
-  }
-  return null
-}
-
-function validateContract(schema, role, contract) {
-  if (!contract || typeof contract !== 'object') return 'CONTRACT-Block fehlt oder ist kein JSON'
-  if (Number(schema?.version) !== 1) return `Contract-Schema-Version ${schema?.version ?? 'fehlt'}, erwartet 1`
-  const contractVersion = contract.version ?? schema?.version
-  if (Number(contractVersion) !== 1) return `Contract-Version ${contractVersion ?? 'fehlt'}, erwartet 1`
-  // Der Schema-Anker ist global v1; ein Job-Contract darf dieselbe Version
-  // explizit tragen. Fehlt das Feld, bleibt der bestehende v1-Vertrag gueltig.
-  if (contract.role !== role) return `role im Contract ist "${contract.role}", erwartet "${role}"`
-  if (!schema.allowedStatus?.includes(contract.status)) return 'status ungueltig'
-  if (!contract.summary) return 'summary fehlt'
-  if (!Array.isArray(contract.evidence)) return 'evidence fehlt'
-  if (schema.rolesWithFindings?.includes(role)) {
-    if (!schema.verdicts?.includes(contract.verdict)) return 'verdict fehlt'
-    if (!Array.isArray(contract.findings)) return 'findings fehlt'
-  }
-  const board = contract.board
-  if (!board || typeof board !== 'object' || Array.isArray(board)) return 'board fehlt'
-  if (!schema.boardStates?.includes(board.state)) return 'board.state ungueltig'
-  if (!board.summary || typeof board.summary !== 'string') return 'board.summary fehlt'
-  for (const key of ['openTasks', 'knownIssues', 'checked']) {
-    if (!Array.isArray(board[key])) return `board.${key} fehlt (Array)`
-  }
-  // Modelle schreiben gelegentlich den Dateinamen statt der Rolle. Der
-  // Orchestrator ist eine echte, persistierbare Rolle und wird kanonisiert.
-  board.checked = normalizeCheckedRoles(board.checked)
-  const statuses = agentStatuses()
-  const knownRoles = new Set(['orchestrator', ...statuses.map((s) => s.role)])
-  knownRoles.add(role)
-  const unknownCheck = board.checked.find((entry) => typeof entry !== 'string' || !knownRoles.has(entry))
-  if (unknownCheck !== undefined) return `board.checked nennt unbekannte Rolle: ${unknownCheck}`
-  const otherStatuses = statuses.filter((s) => s.role !== role)
-  if (otherStatuses.length && !board.checked.some((entry) => entry !== role)) {
-    return 'board.checked muss mindestens eine andere Rolle nennen, wenn Board-Status existieren'
-  }
-  if (typeof board.handoff !== 'string') return 'board.handoff fehlt'
-  const required = schema.requiredByRole?.[role] || {}
-  for (const key of Object.keys(required)) {
-    if (typeof contract[key] !== 'string' || !contract[key].trim()) return `${key} fehlt`
-  }
-  return null
-}
-
-// Modelle verwechseln gelegentlich Contract-Status mit dem Reviewer-Verdict
-// oder schreiben board.state=complete. Das ist ein Formatfehler, kein Inhalt:
-// eindeutige Synonyme werden vor der Validierung kanonisiert und getract.
-function normalizeContract(contract, schema) {
-  if (!contract || typeof contract !== 'object') return []
-  const changed = []
-  const statusMap = {
-    pass: 'complete',
-    passed: 'complete',
-    pass_with_notes: 'complete_with_warnings',
-    passed_with_notes: 'complete_with_warnings',
-    fail: 'blocked',
-    failed: 'blocked',
-    block: 'blocked',
-  }
-  if (!schema.allowedStatus?.includes(contract.status) && statusMap[String(contract.status)]) {
-    changed.push(`status:${contract.status}->${statusMap[String(contract.status)]}`)
-    contract.status = statusMap[String(contract.status)]
-  }
-  if (contract.board && contract.board.state === 'complete') {
-    changed.push('board.state:complete->done')
-    contract.board.state = 'done'
-  }
-  return changed
-}
-
-export function normalizeCheckedRoles(entries = []) {
-  return entries.map((entry) => String(entry).trim().replaceAll('\\', '/').split('/').pop().replace(/\.mjs$/i, ''))
-}
 
 function setJob(id, fields) {
   const keys = Object.keys(fields)
@@ -609,6 +483,10 @@ export async function init() {
 
   const lead = ensureAgent('orchestrator')
   await trace('orchestrator.persistent', { agentId: lead.id, role: lead.role, entry: 'B' })
+  const resumedReleases = await resumeReleaseBackground()
+  if (resumedReleases) await trace('release.background_resume', { releases: resumedReleases })
+  const interrupted = recoverInterruptedReleases()
+  if (interrupted) await trace('release.interrupted', { releases: interrupted })
 
   await trace('daemon.start', {
     pid: process.pid,
@@ -638,6 +516,7 @@ function heartbeat() {
   void managerHeartbeat(lead).catch((error) => trace('manager.heartbeat_error', { error: error.message }).catch(() => {}))
   // Der Heartbeat ist der Taktgeber der autonomen Mission, nicht nur ein Ping.
   void advanceMissions().catch((error) => trace('mission.advance_error', { error: error.message }).catch(() => {}))
+  void advanceReleases().catch((error) => trace('release.advance_error', { error: error.message }).catch(() => {}))
   tx(() => {
     run(
       `INSERT INTO meta(key, value) VALUES ('heartbeat', ?)
@@ -949,7 +828,7 @@ async function runJob(job) {
     if (normalized.length) {
       await trace('job.contract_normalized', { jobId: job.id, role: job.role, felder: normalized })
     }
-    contractError = validateContract(state.contractSchema, job.role, contract)
+    contractError = validateContract(state.contractSchema, job.role, contract, agentStatuses())
     // Ein Manager, der ohne jeden Kind-Job "complete" meldet, hat nicht
     // orchestriert. Das ist ein Contract-Fehler und wird im selben Loop
     // korrigiert, nicht erst nach dem letzten Versuch entdeckt.
@@ -1243,6 +1122,9 @@ async function pump() {
         await wakeParent(job.parentId, 'child_end')
       } finally {
         work.active -= 1
+        // Der letzte Job eines Sessions-Loops soll die Freigabe sofort
+        // vorbereiten, nicht erst beim naechsten 30s-Heartbeat.
+        void advanceReleases().catch((error) => trace('release.advance_error', { error: error.message }).catch(() => {}))
         if (!state.shuttingDown && get(`SELECT 1 AS x FROM jobs WHERE state = 'queued' LIMIT 1`)) setImmediate(pump)
       }
     })()
@@ -1486,6 +1368,7 @@ export function status() {
     entryMode: config.entryMode || 'orchestrator',
     orchestratorOnly: (config.entryMode || 'orchestrator') === 'orchestrator',
     missions: missionSummary(),
+    release: releaseSummary(),
     modell: model.id,
     provider: {
       id: activeProvider().id,

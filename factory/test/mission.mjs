@@ -11,6 +11,7 @@ const { init, shutdown } = await import('../lib/orchestrator.mjs')
 const { createSession, closeSession } = await import('../lib/session-repo.mjs')
 const { startMission, advanceMissions, getMission, MISSION_STAGES } = await import('../lib/mission.mjs')
 const { get, run } = await import('../lib/db.mjs')
+const { getRelease } = await import('../lib/release-service.mjs')
 
 const results = []
 const contractFor = (role = 'orchestrator') => JSON.stringify({
@@ -61,12 +62,15 @@ try {
     current = get('SELECT * FROM jobs WHERE id = ?', nextStage.jobId)
   }
 
-  // Letzte Fachstufe (final-gate) abschliessen; Push ist ohne Repo/Freigabe blockiert.
+  // Letzte Fachstufe (final-gate) abschliessen; die Push-Stufe wird jetzt ein
+  // persistentes Release-Gate mit Diff und Evidenz statt eines Modelljobs.
   run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), current.id)
   await advanceMissions()
-  const blocked = getMission(started.mission.id)
-  const push = blocked.stages.find((stage) => stage.stage === 'push')
-  ok('mission.push_blocked', blocked.state === 'blocked' && push?.state === 'blocked' && /Push blockiert/.test(push.error || ''), `${blocked.state}/${push?.state}`)
+  const awaiting = getMission(started.mission.id)
+  const push = awaiting.stages.find((stage) => stage.stage === 'push')
+  const release = get('SELECT * FROM releases WHERE mission_id = ? ORDER BY created_at DESC LIMIT 1', started.mission.id)
+  ok('mission.release_ready', awaiting.state === 'awaiting_release' && push?.state === 'awaiting_release' && release?.state === 'ready', `${awaiting.state}/${push?.state}/${release?.state}`)
+  ok('mission.release_evidence', String(release?.evidence || '').includes('Fertig:') && String(release?.diff || '').length > 0, String(release?.evidence || '').slice(0, 90))
   ok('mission.no_fake_push', !get(`SELECT id FROM jobs WHERE role = 'publish' AND created_at >= ?`, started.mission.createdAt), 'kein publish-Job')
 
   // Session waehrend einer laufenden Mission schliessen: die naechste Stufe darf

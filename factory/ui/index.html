@@ -24,6 +24,7 @@
   </div>
   <div class="metric model"><span class="k">Modell</span><span class="v sm" id="m-model">—</span></div>
   <div class="clock" id="clock">--:--:--</div>
+  <button class="ghost" id="release-open" type="button">Freigaben</button>
 </header>
 
 <main>
@@ -116,6 +117,44 @@
   <header><h2 id="drawer-title">Akte</h2><button class="ghost" id="drawer-close" style="margin-left:auto">esc</button></header>
   <div class="body" id="drawer-body"></div>
 </aside>
+
+<div class="release-overlay" id="release-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="release-title">
+  <div class="release-window">
+    <header>
+      <div>
+        <span class="label">Release-Gate</span>
+        <h2 id="release-title">Freigabe</h2>
+      </div>
+      <button class="ghost" type="button" id="release-close" style="margin-left:auto">später</button>
+    </header>
+    <div class="release-body">
+      <div class="release-queue" id="release-queue"></div>
+      <div class="release-meta" id="release-meta">—</div>
+      <div class="release-evidence" id="release-evidence">Destill-Evidenz wird geladen…</div>
+      <div class="release-controls">
+        <label class="label">Ton
+          <select id="release-tone" aria-label="Destill-Ton">
+            <option value="sachlich">sachlich</option>
+            <option value="knapp">knapp</option>
+            <option value="sarkastisch">sarkastisch</option>
+          </select>
+        </label>
+        <label class="label">Modus
+          <select id="release-mode" aria-label="Release-Modus">
+            <option value="manual">manuell</option>
+            <option value="autonomous">autonom (Push, PR bleibt Pflicht)</option>
+          </select>
+        </label>
+      </div>
+      <div class="release-diffstat" id="release-diffstat">—</div>
+      <pre class="release-diff" id="release-diff">Diff wird geladen…</pre>
+      <label class="release-commit-label" for="release-commit">Commit-Nachricht (nur bei ungepushtem Arbeitsstand)</label>
+      <input id="release-commit" maxlength="180" placeholder="Eine Zeile; der Body wird aus Evidenz und Diff erzeugt">
+      <div class="release-status" id="release-status" role="status"></div>
+      <div class="release-actions" id="release-actions"></div>
+    </div>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 

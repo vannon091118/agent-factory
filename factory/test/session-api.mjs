@@ -283,6 +283,12 @@ try {
     body: JSON.stringify({ goal: 'darf nicht als Orchestrator starten', role: 'orchestrator' }),
   })
   ok('session.api.closed_rejects_orchestrator', rejectedOrchestrator.status === 409, `HTTP ${rejectedOrchestrator.status}`)
+  const malformedSwarm = await fetch(`${BASE}/api/sessions/${session.id}/swarm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: '{',
+  })
+  ok('session.api.closed_before_body', malformedSwarm.status === 409, `HTTP ${malformedSwarm.status}`)
 } catch (error) {
   failed += 1
   console.error(`FAIL  session.api.lauf — ${error.message}`)

@@ -29,7 +29,7 @@ const DOCKER_CASES = [
   'docker-user-contract-v1-v2-routing',
   'docker-user-multiturn-routing-fallback',
 ]
-const counts = { e2e: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
+const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
 let failed = false
 
 function run(name, script, env = process.env, timeout = 300000) {
@@ -58,7 +58,34 @@ function run(name, script, env = process.env, timeout = 300000) {
   return { result, stdout, pass, fail }
 }
 
-// 1. Der vollständige lokale E2E-Lauf, inklusive Symlink-Schutz und
+// 1. Die reine Domänenschicht vor allen Prozess-/Docker-Fällen.
+const domain = run('domain', 'domain.mjs', process.env, 60000)
+if (domain.pass === 0 || domain.fail !== 0) {
+  console.error('Verifikation domain: keine grüne, ausgeführte Domänenprüfung')
+  failed = true
+} else {
+  counts.domain = domain.pass
+}
+
+// 2. Release-Gate mit temporaerem Repo/Bare-Remote: Diff, Evidenz, Commit,
+//    Push, Hintergrundarbeit, Autonomie und fehlendes Remote.
+const release = run('release', 'releases.mjs', process.env, 120000)
+if (release.pass !== 18 || release.fail !== 0) {
+  console.error('Verifikation release: Release-Gate nicht vollstaendig gruen')
+  failed = true
+} else {
+  counts.release = release.pass
+}
+
+const releaseApi = run('release-api', 'release-api.mjs', process.env, 60000)
+if (releaseApi.pass !== 9 || releaseApi.fail !== 0) {
+  console.error('Verifikation release-api: HTTP-/UI-Smoke nicht vollstaendig gruen')
+  failed = true
+} else {
+  counts.releaseApi = releaseApi.pass
+}
+
+// 3. Der vollständige lokale E2E-Lauf, inklusive Symlink-Schutz und
 //    Reason-Code gegen den echten lokalen Daemon.
 const e2e = run('e2e', 'e2e.mjs', process.env, 120000)
 const e2eSummary = e2e.stdout.match(/(\d+)\/(\d+) Prüfungen grün/)
@@ -68,7 +95,7 @@ if (!e2eSummary || e2eSummary[1] !== e2eSummary[2]) {
 }
 counts.e2e = e2eSummary ? Number(e2eSummary[1]) : 0
 
-// 2. Jeder Rotationsfall einmal, ohne den persistenten Rotationszeiger zu
+// 4. Jeder Rotationsfall einmal, ohne den persistenten Rotationszeiger zu
 //    verschieben. Der normale `test:rotation`-Befehl bleibt unverändert.
 for (const [index, caseId] of ROTATION_CASES.entries()) {
   const env = { ...process.env, FACTORY_TEST_CASE: String(index) }
@@ -82,12 +109,12 @@ for (const [index, caseId] of ROTATION_CASES.entries()) {
   }
 }
 
-// 3. State-/Runner-Selbsttest und der absichtlich rote run-all-Pfad.
+// 5. State-/Runner-Selbsttest und der absichtlich rote run-all-Pfad.
 for (const script of ['rotation-state.mjs', 'run-all-self.mjs']) {
   run(script, script, process.env, 300000)
 }
 
-// 4. Alle sieben echten Docker-Nutzerfälle, jeweils eigener Compose-Name/Port
+// 6. Alle acht echten Docker-Nutzerfälle, jeweils eigener Compose-Name/Port
 //    durch den vorhandenen Runner. Keine Änderung an den Projekten.
 if (process.env.FACTORY_DOCKER_E2E === '0') {
   console.log('SKIP  docker_e2e — FACTORY_DOCKER_E2E=0')
@@ -104,7 +131,7 @@ if (process.env.FACTORY_DOCKER_E2E === '0') {
     }
   }
 
-  // 5. Eigener Stack ohne Workspace-Konfiguration: echte leere API, fester
+  // 7. Eigener Stack ohne Workspace-Konfiguration: echte leere API, fester
   //    host-pfadfreier Grund und genau eine deaktivierte, ehrliche UI-Option.
   const empty = run('docker empty workspace', 'docker-empty-workspace-e2e.mjs', process.env, 600000)
   if (empty.pass !== 1 || empty.fail !== 0 || !/^PASS  docker_e2e\.docker-user-workspace-empty /m.test(empty.stdout)) {
@@ -119,13 +146,14 @@ if (counts.rotation !== ROTATION_CASES.length) failed = true
 if (process.env.FACTORY_DOCKER_E2E !== '0' && counts.docker !== DOCKER_CASES.length) failed = true
 // Der Standardlauf ist nur dann ein Beweis, wenn Zahl und Exit zusammenpassen.
 // Einzelne Selbsttests koennen sonst FAIL melden und trotzdem mit Exit 0 enden.
-const expected = { e2e: 78, rotation: 9, docker: 8, empty: 1, pass: 103, fail: 0 }
+const expected = { domain: 14, release: 18, releaseApi: 9, e2e: 78, rotation: 9, docker: 8, empty: 1, pass: 144, fail: 0 }
 if (counts.e2e !== expected.e2e || counts.rotation !== expected.rotation ||
     counts.docker !== expected.docker || counts.empty !== expected.empty ||
+    counts.domain !== expected.domain || counts.release !== expected.release || counts.releaseApi !== expected.releaseApi ||
     counts.pass !== expected.pass || counts.fail !== expected.fail) {
-  console.error(`Verifikation Summe: erwartet e2e=${expected.e2e} rotation=${expected.rotation} docker=${expected.docker} empty=${expected.empty} PASS=${expected.pass} FAIL=${expected.fail}`)
+  console.error(`Verifikation Summe: erwartet domain=${expected.domain} e2e=${expected.e2e} rotation=${expected.rotation} docker=${expected.docker} empty=${expected.empty} PASS=${expected.pass} FAIL=${expected.fail}`)
   failed = true
 }
-console.log(`SUMMARY  e2e=${counts.e2e} rotation=${counts.rotation}/${ROTATION_CASES.length} docker=${counts.docker}/${DOCKER_CASES.length} empty=${counts.empty}`)
+console.log(`SUMMARY  domain=${counts.domain} release=${counts.release} releaseApi=${counts.releaseApi} e2e=${counts.e2e} rotation=${counts.rotation}/${ROTATION_CASES.length} docker=${counts.docker}/${DOCKER_CASES.length} empty=${counts.empty}`)
 console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail}`)
 process.exitCode = failed ? 1 : 0
