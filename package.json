@@ -1,0 +1,25 @@
+{
+  "name": "agent-factory",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Lokaler Agenten-Daemon mit SQLite-Persistenz, MCP und read-only Containerbetrieb.",
+  "scripts": {
+    "start": "node factory/server.mjs --ensure",
+    "daemon": "node factory/server.mjs",
+    "mcp": "node factory/mcp.mjs",
+    "test": "node factory/test/verify.mjs",
+    "test:rotation": "node factory/test/rotation.mjs",
+    "test:rotation:self": "node factory/test/rotation-state.mjs",
+    "test:run-all:self": "node factory/test/run-all-self.mjs",
+    "test:routing": "node factory/test/routing-policy.mjs && node factory/test/routing-matrix.mjs && node factory/test/routing-db.mjs && node factory/test/routing-live.mjs",
+    "test:sessions": "node factory/test/sessions.mjs && node factory/test/session-api.mjs",
+    "test:hierarchy": "node factory/test/hierarchy.mjs",
+    "test:missions": "node factory/test/mission.mjs",
+    "pipeline:docker": "node factory/test/pipeline-docker.mjs",
+    "demo": "node factory/test/demo.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

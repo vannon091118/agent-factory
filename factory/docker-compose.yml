@@ -1,0 +1,102 @@
+# Build-Kontext ist die Projektwurzel, damit der Container Code, Rollen und Skills sieht.
+name: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME pro Checkout}
+services:
+  daemon:
+    build:
+      context: ..
+      dockerfile: factory/Dockerfile
+    image: agent-factory:local
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${FACTORY_HOST_PORT:-7717}:7717"
+    # Lokale Provider (Ollama/LM Studio) auf dem Host erreichen.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      FACTORY_PROJECT_DIR: /project
+      FACTORY_DATA_DIR: /data
+      FACTORY_RUN_SOURCE: docker
+      FACTORY_HOST: 0.0.0.0
+      FACTORY_PORT: "7717"
+      FACTORY_SECRETS_DIR: /run/secrets
+      # 127.0.0.1 im Container ist der Container. Explizit auf den Host zeigen.
+      OLLAMA_BASE_URL: http://host.docker.internal:11434/v1
+      LMSTUDIO_BASE_URL: http://host.docker.internal:1234/v1
+    env_file:
+      - path: .env.docker
+        required: false
+    volumes:
+      - type: bind
+        source: ${FACTORY_PROJECT_DIR:-..}
+        target: /project
+        read_only: true
+      - type: bind
+        source: ./secrets
+        target: /run/secrets
+        read_only: true
+        bind:
+          create_host_path: false
+      - factory-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:7717/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  # MCP ueber stdio, im Netzwerk-Namespace des Daemons:
+  # docker compose --profile mcp run --rm -T mcp
+  mcp:
+    image: agent-factory:local
+    build:
+      context: ..
+      dockerfile: factory/Dockerfile
+    profiles: ["mcp"]
+    network_mode: "service:daemon"
+    depends_on:
+      daemon:
+        condition: service_healthy
+    stdin_open: true
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      FACTORY_PROJECT_DIR: /project
+      FACTORY_DATA_DIR: /data
+      FACTORY_RUN_SOURCE: docker
+      FACTORY_NO_AUTOSTART: "1"
+      FACTORY_PORT: "7717"
+      FACTORY_SECRETS_DIR: /run/secrets
+    env_file:
+      - path: .env.docker
+        required: false
+    volumes:
+      - type: bind
+        source: ${FACTORY_PROJECT_DIR:-..}
+        target: /project
+        read_only: true
+      - type: bind
+        source: ./secrets
+        target: /run/secrets
+        read_only: true
+        bind:
+          create_host_path: false
+      - factory-data:/data
+    command: ["node", "factory/mcp.mjs"]
+
+volumes:
+  factory-data:

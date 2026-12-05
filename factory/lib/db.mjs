@@ -1,0 +1,279 @@
+// Persistenz: eine SQLite-Datei (node:sqlite), WAL, transaktional.
+// Ein Schreiber (der Daemon), kein JSON-Dateizoo, keine halben Zustände.
+import path from 'node:path'
+import { mkdirSync } from 'node:fs'
+import { DatabaseSync } from 'node:sqlite'
+import { ROOT, nowIso, newId } from './store.mjs'
+
+export const DATA_DIR = process.env.FACTORY_DATA_DIR
+  ? path.resolve(ROOT, process.env.FACTORY_DATA_DIR)
+  : path.join(ROOT, 'factory', 'data')
+
+export const DB_FILE = process.env.FACTORY_DB
+  ? path.resolve(ROOT, process.env.FACTORY_DB)
+  : path.join(DATA_DIR, 'factory.db')
+
+mkdirSync(path.dirname(DB_FILE), { recursive: true })
+
+const db = new DatabaseSync(DB_FILE)
+
+// FULL statt NORMAL: ein Commit ist erst durable, wenn er auf der Platte liegt.
+// WAL haelt Leser und Schreiber auseinander, busy_timeout verhindert harte Fehler.
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = FULL;
+  PRAGMA foreign_keys = ON;
+  PRAGMA busy_timeout = 5000;
+  PRAGMA wal_autocheckpoint = 512;
+`)
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS meta (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY,
+    source TEXT NOT NULL,
+    pid INTEGER,
+    started_at TEXT NOT NULL,
+    ended_at TEXT,
+    outcome TEXT
+  );
+  CREATE TABLE IF NOT EXISTS agents (
+    id TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    owner TEXT NOT NULL,
+    state TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    retired_at TEXT,
+    jobs INTEGER NOT NULL DEFAULT 0,
+    tokens INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE INDEX IF NOT EXISTS agents_role ON agents(role, state);
+  CREATE TABLE IF NOT EXISTS jobs (
+    id TEXT PRIMARY KEY,
+    run_id TEXT REFERENCES runs(id),
+    role TEXT NOT NULL,
+    task TEXT NOT NULL,
+    context TEXT NOT NULL DEFAULT '',
+    model TEXT,
+    provider TEXT,
+    thread_id TEXT,
+    state TEXT NOT NULL,
+    status TEXT,
+    exit INTEGER,
+    error TEXT,
+    agent_id TEXT,
+    key_id TEXT,
+    usage TEXT,
+    contract TEXT,
+    contract_error TEXT,
+    result TEXT,
+    result_preview TEXT,
+    trimmed INTEGER NOT NULL DEFAULT 0,
+    context_bytes INTEGER NOT NULL DEFAULT 0,
+    context_window INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    started_at TEXT,
+    finished_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS jobs_created ON jobs(created_at);
+  CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state);
+  CREATE TABLE IF NOT EXISTS threads (
+    id TEXT PRIMARY KEY,
+    title TEXT,
+    author TEXT NOT NULL,
+    role TEXT,
+    status TEXT NOT NULL DEFAULT 'open',
+    mentions TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL,
+    closed_at TEXT
+  );
+  CREATE TABLE IF NOT EXISTS comments (
+    id TEXT PRIMARY KEY,
+    thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+    author TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS comments_thread ON comments(thread_id, created_at);
+  CREATE TABLE IF NOT EXISTS receipts (
+    thread_id TEXT NOT NULL REFERENCES threads(id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    delivered_at TEXT,
+    fetched_at TEXT,
+    seen_at TEXT,
+    answered_at TEXT,
+    PRIMARY KEY (thread_id, role)
+  );
+  CREATE TABLE IF NOT EXISTS role_modes (
+    role TEXT PRIMARY KEY,
+    mode TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS role_extra (
+    role TEXT PRIMARY KEY,
+    prompt TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS model_scores (
+    scope TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    valid INTEGER NOT NULL DEFAULT 0,
+    failures INTEGER NOT NULL DEFAULT 0,
+    total_ms INTEGER NOT NULL DEFAULT 0,
+    total_tokens INTEGER NOT NULL DEFAULT 0,
+    peak_tokens INTEGER NOT NULL DEFAULT 0,
+    vector TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (scope, provider, model)
+  );
+  CREATE TABLE IF NOT EXISTS sessions (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    project TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT 'active',
+    budget_bytes INTEGER NOT NULL DEFAULT 64000,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS sessions_updated ON sessions(updated_at);
+  CREATE TABLE IF NOT EXISTS session_notes (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    job_id TEXT,
+    role TEXT NOT NULL,
+    body TEXT NOT NULL,
+    weight REAL NOT NULL DEFAULT 0.5,
+    bytes INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS session_notes_session ON session_notes(session_id, weight, created_at);
+  CREATE TABLE IF NOT EXISTS routing (
+    key_id TEXT PRIMARY KEY,
+    state TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS events (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    at TEXT NOT NULL,
+    type TEXT NOT NULL,
+    data TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS agent_status (
+    agent_id TEXT PRIMARY KEY REFERENCES agents(id) ON DELETE CASCADE,
+    role TEXT NOT NULL,
+    state TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    open_tasks TEXT NOT NULL DEFAULT '[]',
+    known_issues TEXT NOT NULL DEFAULT '[]',
+    checked_roles TEXT NOT NULL DEFAULT '[]',
+    handoff TEXT NOT NULL DEFAULT '',
+    job_id TEXT,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS agent_status_role ON agent_status(role, updated_at);
+  CREATE TABLE IF NOT EXISTS missions (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    goal TEXT NOT NULL,
+    state TEXT NOT NULL,
+    stage TEXT NOT NULL,
+    stage_index INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS mission_stages (
+    mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    stage TEXT NOT NULL,
+    state TEXT NOT NULL,
+    job_id TEXT,
+    error TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (mission_id, stage)
+  );
+  CREATE INDEX IF NOT EXISTS missions_state ON missions(state, updated_at);
+`)
+
+// Bestehende Dateien bekommen neue Spalten, statt beim Start an "no such column" zu sterben.
+function hasColumn(table, column) {
+  return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)
+}
+function ensureColumn(table, definition) {
+  const column = definition.split(' ')[0]
+  if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`)
+}
+ensureColumn('jobs', 'result_preview TEXT')
+ensureColumn('jobs', 'provider TEXT')
+ensureColumn('jobs', 'approvals TEXT NOT NULL DEFAULT \'[]\'')
+ensureColumn('jobs', 'session_id TEXT')
+ensureColumn('jobs', 'parent_id TEXT')
+ensureColumn('agents', 'model TEXT')
+ensureColumn('agents', 'provider TEXT')
+ensureColumn('runs', 'outcome TEXT')
+ensureColumn('model_scores', 'peak_tokens INTEGER NOT NULL DEFAULT 0')
+db.prepare(`INSERT INTO meta(key, value) VALUES ('schema', '5') ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run()
+
+let depth = 0
+
+// Alles oder nichts. Verschachtelte Aufrufe laufen in der aeusseren Transaktion.
+export function tx(fn) {
+  if (depth > 0) return fn()
+  db.exec('BEGIN IMMEDIATE')
+  depth = 1
+  try {
+    const out = fn()
+    db.exec('COMMIT')
+    return out
+  } catch (error) {
+    try {
+      db.exec('ROLLBACK')
+    } catch {}
+    throw error
+  } finally {
+    depth = 0
+  }
+}
+
+export const all = (sql, ...params) => db.prepare(sql).all(...params)
+export const get = (sql, ...params) => db.prepare(sql).get(...params) || null
+export const run = (sql, ...params) => db.prepare(sql).run(...params)
+
+export function integrity() {
+  const row = get('PRAGMA integrity_check')
+  const value = row?.integrity_check ?? 'unbekannt'
+  return value === 'ok' ? null : String(value)
+}
+
+export function startRun(source = 'host') {
+  const id = newId('run')
+  run(
+    'INSERT INTO runs(id, source, pid, started_at) VALUES (?, ?, ?, ?)',
+    id,
+    source,
+    process.pid,
+    nowIso(),
+  )
+  return id
+}
+
+export function endRun(id, outcome = 'ok') {
+  if (!id) return
+  run('UPDATE runs SET ended_at = ?, outcome = ? WHERE id = ?', nowIso(), outcome, id)
+}
+
+// WAL beim Herunterfahren in die Hauptdatei spuelen: danach ist es wieder genau eine Datei.
+export function closeDb() {
+  try {
+    db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+  } catch {}
+  try {
+    db.close()
+  } catch {}
+}
+
+export function dbInfo() {
+  return { file: DB_FILE }
+}

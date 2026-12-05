@@ -1,0 +1,7 @@
+{
+  "rolle": "red-team",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: red-team)",
+  "felder": {
+    "auftrag": ""
+  }
+}

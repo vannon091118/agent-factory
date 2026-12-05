@@ -1,0 +1,8 @@
+{
+  "rolle": "preflight",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: preflight)",
+  "felder": {
+    "befehl": "",
+    "hinweis": ""
+  }
+}

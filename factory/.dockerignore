@@ -1,0 +1,11 @@
+.git
+.gitignore
+.freebuff
+.agents
+.agents_factory
+factory/data
+factory/test
+factory/ui/*.png
+**/*.log
+.env.docker
+*.md

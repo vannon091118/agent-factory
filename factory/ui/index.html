@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>factory — Leitstand</title>
+<link rel="stylesheet" href="/ui.css">
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="dot" id="dot"></span>
+    <span class="word">FACTORY</span>
+    <span class="sub">Leitstand</span>
+  </div>
+  <div class="metric"><span class="k">Queue</span><span class="v" id="m-queue">0</span></div>
+  <div class="metric"><span class="k">Läuft</span><span class="v sm" id="m-running">—</span></div>
+  <div class="metric"><span class="k">Pings</span><span class="v" id="m-pings">0</span></div>
+  <div class="metric rpm">
+    <span class="k">Requests / Minute</span>
+    <div class="rpmrow"><div class="bars" id="m-bars"></div><span class="v sm" id="m-rpm">0</span>
+      <div class="spark"><svg id="spark" viewBox="0 0 128 28" preserveAspectRatio="none"><polyline points="" /></svg></div>
+    </div>
+  </div>
+  <div class="metric model"><span class="k">Modell</span><span class="v sm" id="m-model">—</span></div>
+  <div class="clock" id="clock">--:--:--</div>
+</header>
+
+<main>
+  <section class="panel net" id="p-net">
+    <div class="phead">
+      <h2>Schwarm</h2>
+      <button class="ghost" id="config">konfiguration</button>
+      <button class="ghost" id="hist">ruhestand</button>
+      <div class="legend">
+        <span><i class="open"></i>zugestellt <b id="lg-delivered">0</b></span>
+        <span><i class="fetched"></i>abgerufen <b id="lg-fetched">0</b></span>
+        <span><i class="seen"></i>gelesen <b id="lg-seen">0</b></span>
+        <span><i class="done"></i>geantwortet <b id="lg-done">0</b></span>
+      </div>
+      <span class="hint"><span id="net-hint">kein Verkehr</span></span>
+    </div>
+    <div class="netwrap">
+      <svg id="graph" viewBox="0 0 1200 320" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Netzwerk aus Agenten, Daemon und Provider"></svg>
+    </div>
+  </section>
+
+  <section class="panel ledger" id="p-ledger">
+    <div class="phead"><h2>Vorgänge</h2><span class="hint">Klick öffnet die Akte</span></div>
+    <div id="jobs" class="rows"></div>
+    <div class="hints"><b>1</b> Netz <b>2</b> Vorgänge <b>3</b> Board <b>4</b> Strom <b>5</b> Schlüssel · <b>/</b> Auftrag · <b>p</b> pausieren · <b>r</b> neu</div>
+  </section>
+
+  <section class="panel board" id="p-board">
+    <div class="phead"><h2>Forum</h2><span class="hint" id="board-count">—</span></div>
+    <div id="threads"></div>
+  </section>
+
+  <section class="panel trace" id="p-trace">
+    <div class="phead">
+      <h2>Strom</h2>
+      <div class="chips" id="filters">
+        <button class="chip on" data-f="all">alle</button>
+        <button class="chip" data-f="job">jobs</button>
+        <button class="chip" data-f="tool">tools</button>
+        <button class="chip" data-f="routing">routing</button>
+        <button class="chip" data-f="board">forum</button>
+      </div>
+      <button class="ghost" id="pause">pausieren</button>
+    </div>
+    <div class="ev head"><span class="t">Zeit</span><span class="type">Typ</span><span class="msg">Detail</span></div>
+    <div id="events" class="stream" aria-live="polite"></div>
+  </section>
+
+  <section class="panel routes" id="p-routes">
+    <div class="phead"><h2>Schlüssel</h2><span class="hint">rpm / gelerntes Limit</span></div>
+    <div id="keys"></div>
+  </section>
+</main>
+
+<div class="composer">
+  <form id="jobform">
+    <select id="role" aria-label="Rolle"></select>
+    <select id="session" aria-label="Session"></select>
+    <button class="ghost" type="button" id="new-session">session</button>
+    <button class="ghost" type="button" id="close-session">zu</button>
+    <button class="ghost" type="button" id="swarm">schwarm</button>
+    <button class="ghost" type="button" id="hierarchy">hierarchie</button>
+    <input id="task" placeholder="Auftrag — / fokussiert" autocomplete="off" required>
+    <input id="context" placeholder="Kontextrahmen (optional)" autocomplete="off">
+    <button class="primary" type="submit">einreihen</button>
+  </form>
+  <form id="boardform">
+    <input id="body" placeholder="Offener Punkt ins Forum" autocomplete="off" required>
+    <input id="mentions" placeholder="pings: crosscheck, editor" autocomplete="off">
+    <button type="submit">posten</button>
+  </form>
+</div>
+
+<aside class="drawer" id="drawer" aria-hidden="true">
+  <header><h2 id="drawer-title">Akte</h2><button class="ghost" id="drawer-close" style="margin-left:auto">esc</button></header>
+  <div class="body" id="drawer-body"></div>
+</aside>
+
+<div class="toast" id="toast"></div>
+
+<script type="module" src="/ui.js"></script>
+</body>
+</html>

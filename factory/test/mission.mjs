@@ -1,0 +1,131 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import path from 'node:path'
+import os from 'node:os'
+
+const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-mission-'))
+process.env.FACTORY_DB = path.join(dir, 'mission.db')
+process.env.FACTORY_WORKERS = '0'
+
+const { init, shutdown } = await import('../lib/orchestrator.mjs')
+const { createSession, closeSession } = await import('../lib/session-repo.mjs')
+const { startMission, advanceMissions, getMission, MISSION_STAGES } = await import('../lib/mission.mjs')
+const { get, run } = await import('../lib/db.mjs')
+
+const results = []
+const contractFor = (role = 'orchestrator') => JSON.stringify({
+  role,
+  status: 'complete',
+  summary: 'Missionstest-Abnahme',
+  evidence: ['factory/test/mission.mjs'],
+  scope: 'Nur der Missionstest.',
+  acceptance: 'Stufe ist mit Evidenz abgenommen.',
+})
+const ok = (name, condition, detail = '') => {
+  results.push({ name, ok: Boolean(condition) })
+  console.log(`${condition ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`)
+}
+
+try {
+  await init()
+  const session = createSession({ name: 'Missionstest', project: 'factory' })
+  const started = await startMission({ goal: 'Baue eine kleine, getestete Funktion.', sessionId: session.id })
+  ok('mission.start', started.mission.state === 'running' && started.mission.stage === 'plan', `${started.mission.stage}/${started.mission.stages.length}`)
+  ok('mission.prompt', started.job.task.includes('Lead Developer') && started.job.task.includes('STUFE 1/7') && started.job.task.includes('CEO-ZIEL'), started.job.task.slice(0, 80).replace(/\n/g, ' '))
+  ok('mission.stages', started.mission.stages.length === MISSION_STAGES.length, String(started.mission.stages.length))
+
+  let current = started.job
+  // Ein noch laufendes Kind darf die Stufe nicht weiterziehen.
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), current.id)
+  const childId = 'job-mission-active-child'
+  run(`INSERT INTO jobs(id, role, task, state, created_at, parent_id, session_id, contract)
+       SELECT ?, role, 'laufendes Kind', 'running', created_at, id, session_id, contract FROM jobs WHERE id = ?`, childId, current.id)
+  await advanceMissions()
+  const waiting = getMission(started.mission.id)
+  ok('mission.wait_for_child', waiting.stage === 'plan' && waiting.stages[0].state === 'running', waiting.stage)
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), childId)
+  run(`UPDATE jobs SET result_preview = ? WHERE id = ?`, 'PLAN-CHILD-OUTPUT', childId)
+  await advanceMissions()
+  const afterChild = getMission(started.mission.id)
+  ok('mission.child_done_advances', afterChild.stage === 'plan-review', afterChild.stage)
+  const handoffJob = get('SELECT task FROM jobs WHERE id = ?', afterChild.stages[1].jobId)
+  ok('mission.stage_handoff', String(handoffJob?.task || '').includes('PLAN-CHILD-OUTPUT'), (handoffJob?.task || '').includes('PLAN-CHILD-OUTPUT') ? 'Kind-Ergebnis im Prompt' : 'fehlt')
+
+  current = get('SELECT * FROM jobs WHERE id = ?', afterChild.stages[1].jobId)
+  for (let i = 1; i < MISSION_STAGES.length - 2; i++) {
+    run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), current.id)
+    await advanceMissions()
+    const mission = getMission(started.mission.id)
+    const nextStage = mission.stages[i + 1]
+    ok(`mission.advance_${i + 1}`, mission.stage === nextStage.stage && nextStage.state === 'running' && nextStage.jobId, `${mission.stage}/${nextStage.state}`)
+    current = get('SELECT * FROM jobs WHERE id = ?', nextStage.jobId)
+  }
+
+  // Letzte Fachstufe (final-gate) abschliessen; Push ist ohne Repo/Freigabe blockiert.
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), current.id)
+  await advanceMissions()
+  const blocked = getMission(started.mission.id)
+  const push = blocked.stages.find((stage) => stage.stage === 'push')
+  ok('mission.push_blocked', blocked.state === 'blocked' && push?.state === 'blocked' && /Push blockiert/.test(push.error || ''), `${blocked.state}/${push?.state}`)
+  ok('mission.no_fake_push', !get(`SELECT id FROM jobs WHERE role = 'publish' AND created_at >= ?`, started.mission.createdAt), 'kein publish-Job')
+
+  // Session waehrend einer laufenden Mission schliessen: die naechste Stufe darf
+  // nicht als unbehandelter Fehler haengen bleiben.
+  const secondSession = createSession({ name: 'Mission Session zu', project: 'factory' })
+  const second = await startMission({ goal: 'Zweite Mission.', sessionId: secondSession.id })
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), second.job.id)
+  await closeSession(secondSession.id)
+  await advanceMissions()
+  const closedMission = getMission(second.mission.id)
+  ok('mission.session_closed_blocks', closedMission.state === 'blocked', `${closedMission.state}/${closedMission.stages[1]?.state}`)
+
+  const thirdSession = createSession({ name: 'Mission Kindfehler', project: 'factory' })
+  const third = await startMission({ goal: 'Dritte Mission.', sessionId: thirdSession.id })
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), third.job.id)
+  run(`INSERT INTO jobs(id, role, task, state, exit, created_at, parent_id, session_id, finished_at)
+       SELECT ?, role, 'Kindfehler', 'complete', 95, created_at, id, session_id, created_at FROM jobs WHERE id = ?`, 'job-mission-failed-child', third.job.id)
+  await advanceMissions()
+  const failedMission = getMission(third.mission.id)
+  ok('mission.child_failure_blocks', failedMission.state === 'blocked' && /Baumfehler/.test(failedMission.stages[0].error || ''), `${failedMission.state}/${failedMission.stages[0].error}`)
+
+  const fourthSession = createSession({ name: 'Mission ohne Gate', project: 'factory' })
+  const fourth = await startMission({ goal: 'Vierte Mission.', sessionId: fourthSession.id })
+  run(`UPDATE jobs SET state = 'complete', exit = 0 WHERE id = ?`, fourth.job.id)
+  await advanceMissions()
+  const gateMission = getMission(fourth.mission.id)
+  ok('mission.contract_gate', gateMission.state === 'blocked' && /Contract fehlt/.test(gateMission.stages[0].error || ''), `${gateMission.state}/${gateMission.stages[0].error}`)
+
+  const wrongSession = createSession({ name: 'Mission falsche Rolle', project: 'factory' })
+  const wrong = await startMission({ goal: 'Fuenfte Mission.', sessionId: wrongSession.id })
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor('thinker'), new Date().toISOString(), wrong.job.id)
+  await advanceMissions()
+  const wrongMission = getMission(wrong.mission.id)
+  ok('mission.role_gate', wrongMission.state === 'blocked' && /Contract-Rolle/.test(wrongMission.stages[0].error || ''), `${wrongMission.state}/${wrongMission.stages[0].error}`)
+
+  const blockedSession = createSession({ name: 'Mission blockiertes Kind', project: 'factory' })
+  const sixth = await startMission({ goal: 'Sechste Mission.', sessionId: blockedSession.id })
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), sixth.job.id)
+  run(`INSERT INTO jobs(id, role, task, state, exit, created_at, parent_id, session_id)
+       VALUES ('job-mission-blocked-child', 'thinker', 'blockiertes Kind', 'blocked', NULL, ?, ?, ?)`, new Date().toISOString(), sixth.job.id, blockedSession.id)
+  await advanceMissions()
+  const blockedChildMission = getMission(sixth.mission.id)
+  ok('mission.blocked_child_blocks', blockedChildMission.state === 'blocked' && /Baumfehler/.test(blockedChildMission.stages[0].error || ''), `${blockedChildMission.state}/${blockedChildMission.stages[0].error}`)
+
+  // Ein normaler Entwickler-Contract braucht laut Schema kein scope/acceptance.
+  const devSession = createSession({ name: 'Mission Entwickler-Contract', project: 'factory' })
+  const seventh = await startMission({ goal: 'Siebte Mission.', sessionId: devSession.id })
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), seventh.job.id)
+  const devContract = JSON.stringify({ role: 'code-researcher', status: 'complete', summary: 'Datei gelesen.', evidence: [], board: { state: 'idle', summary: 'ok', openTasks: [], knownIssues: [], checked: ['orchestrator'], handoff: 'keine' } })
+  run(`INSERT INTO jobs(id, role, task, state, exit, contract, created_at, parent_id, session_id)
+       VALUES ('job-mission-dev-child', 'code-researcher', 'Entwickler', 'complete', 0, ?, ?, ?, ?)`, devContract, new Date().toISOString(), seventh.job.id, devSession.id)
+  await advanceMissions()
+  const devMission = getMission(seventh.mission.id)
+  ok('mission.child_role_gate', devMission.stage === 'plan-review', `${devMission.state}/${devMission.stage}/${devMission.stages[0].error}`)
+} finally {
+  await shutdown()
+  rmSync(dir, { recursive: true, force: true })
+}
+
+const failed = results.filter((r) => !r.ok).length
+console.log(`\n${results.length - failed}/${results.length} Missionspruefungen gruen`)
+process.exit(failed ? 1 : 0)

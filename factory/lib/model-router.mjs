@@ -1,0 +1,274 @@
+// Modell-Routing: verteilt Agenten auf Provider und lernt aus jedem Turn.
+// Die Entscheidung ist provider-neutral; Key-Werte bleiben in router.mjs.
+import { all, get, run, tx } from './db.mjs'
+import { nowIso } from './store.mjs'
+import { activeProviderId, getProvider, providerModel, providerStatus } from './providers.mjs'
+import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
+import {
+  DEFAULT_VECTOR,
+  VECTOR_DIMENSIONS,
+  classifyTask,
+  clamp01,
+  normalizeVector,
+  rankCandidates,
+  scoreKey,
+  vectorScore,
+} from './routing-policy.mjs'
+
+const assigned = new Map()
+
+function fallbackIds(config = {}) {
+  const configured = process.env.FACTORY_FALLBACK_PROVIDERS
+  const list = configured !== undefined
+    ? configured.split(',').map((id) => id.trim()).filter(Boolean)
+    : Array.isArray(config.fallbackProviders)
+      ? config.fallbackProviders
+      : ['agnes', 'nvidia', 'openrouter', 'groq']
+  return [...new Set(list)]
+}
+
+function runningByRoute() {
+  const counts = {}
+  for (const row of all(`SELECT provider, model, COUNT(*) AS n FROM jobs WHERE state = 'running' AND provider IS NOT NULL GROUP BY provider, model`)) {
+    if (row.provider) counts[`${row.provider}:${row.model || ''}`] = Number(row.n) || 0
+  }
+  return counts
+}
+
+function activeAgentByRoute() {
+  const counts = {}
+  for (const row of all(`SELECT a.provider, a.model, COUNT(*) AS n FROM agents a
+      JOIN agent_status s ON s.agent_id = a.id
+      WHERE a.state = 'active' AND s.state = 'working' AND a.provider IS NOT NULL
+      GROUP BY a.provider, a.model`)) {
+    if (row.provider) counts[`${row.provider}:${row.model || ''}`] = Number(row.n) || 0
+  }
+  return counts
+}
+
+export function loadScores(scope) {
+  const out = {}
+  for (const row of all('SELECT * FROM model_scores WHERE scope = ?', scope)) {
+    let vector = {}
+    try {
+      vector = JSON.parse(row.vector || '{}')
+    } catch {}
+    out[scoreKey(scope, row.provider, row.model)] = {
+      provider: row.provider,
+      model: row.model,
+      attempts: Number(row.attempts) || 0,
+      valid: Number(row.valid) || 0,
+      failures: Number(row.failures) || 0,
+      totalMs: Number(row.total_ms) || 0,
+      totalTokens: Number(row.total_tokens) || 0,
+      peakTokens: Number(row.peak_tokens) || 0,
+      vector: normalizeVector(vector),
+      updatedAt: row.updated_at,
+    }
+  }
+  return out
+}
+
+// Kandidaten sind nur Provider, die fuer diesen Job ueberhaupt in Frage kommen.
+// Ein explizites Modell oder eine leere Fallback-Liste bleibt bewusst pinned;
+// nur der Spread-Modus verteilt parallel auf mehrere freie APIs.
+export function chooseRoute({
+  role,
+  task = '',
+  model = '',
+  providerId = '',
+  config = {},
+  contextBytes = 0,
+  preferredModel = '',
+  preferredProvider = '',
+  reserve = false,
+  exclude = [],
+  now = Date.now(),
+} = {}) {
+  const active = providerId || activeProviderId()
+  const wantedModel = String(model || '').trim()
+  const explicitProvider = Boolean(providerId)
+  const strategy = String(process.env.FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread')
+  const fallbacks = fallbackIds(config)
+  const allProvidersEnabled = config.routeAllProviders !== false && process.env.FACTORY_ROUTE_ALL_PROVIDERS !== '0'
+  const configuredProviders = !wantedModel && strategy !== 'pinned' && allProvidersEnabled
+    ? providerStatus().filter((p) => p.available && !p.retired && p.auth !== 'none').map((p) => p.id)
+    : []
+  const spread = !wantedModel && !explicitProvider && strategy !== 'pinned' && (fallbacks.length > 0 || configuredProviders.length > 0)
+  const allConfigured = spread ? configuredProviders : []
+  const ids = [...new Set([active, ...(spread ? [...fallbacks, ...allConfigured] : [])])].filter((id) => id && !exclude.includes(id))
+  const scope = classifyTask(role, task)
+  const scores = loadScores(scope)
+  const running = runningByRoute()
+  const agentLoad = activeAgentByRoute()
+  const assignedNow = {}
+  const candidates = []
+
+  for (const id of ids) {
+    const provider = getProvider(id)
+    if (!provider || provider.retired) continue
+    const keys = keyCount(id)
+    const primary = id === active
+    // Ein Provider ohne Key ist nur als explizit aktives Fallback-Ziel erlaubt;
+    // dort erzeugt chat() den nachvollziehbaren no_key-/Fallback-Trace.
+    if (keys === 0 && !primary) continue
+    const limit = rpmLimitFor(id, Number(config.rpmLimit || 40))
+    const capacity = providerCapacity(id, limit)
+    // providerCapacity() rechnet laufende Jobs bereits providerweit. Nur die
+    // lokalen Reservierungen dieses Prozesses fehlen dort noch; sie werden
+    // providerweit abgezogen, damit mehrere Modelle den Pool nicht ueberziehen.
+    let reserved = 0
+    for (const [key, value] of assigned) {
+      if (key === id || key.startsWith(`${id}:`)) reserved += Number(value) || 0
+    }
+    const freeSlots = Math.max(0, (Number(capacity.freeSlots) || 0) - reserved)
+    // Alle konfigurierten Chat-Modelle eines Providers sind Kandidaten; im
+    // pinned-Modus bleibt genau das gewuenschte Modell uebrig.
+    const modelIds = primary && wantedModel
+      ? [wantedModel]
+      : [...new Set((provider.models || []).map((m) => m.id).filter(Boolean))]
+    for (const modelId of modelIds) {
+      const selected = providerModel(provider, modelId, undefined, false)
+      if (!selected.id) continue
+      if (!primary && contextBytes > Number(selected.contextWindow || 0) * 4) continue
+      const routeKey = `${id}:${selected.id}`
+      assignedNow[routeKey] = Math.max(running[routeKey] || 0, agentLoad[routeKey] || 0) + (assigned.get(routeKey) || 0)
+      candidates.push({
+        providerId: id,
+        providerName: provider.name,
+        model: selected,
+        limit,
+        keyCount: capacity.keyCount || keys,
+        freeSlots,
+        utilization: capacity.utilization,
+        contextBytes,
+        preferred: Boolean(preferredProvider === id && preferredModel && selected.id === preferredModel),
+      })
+    }
+  }
+
+  const ranked = rankCandidates(candidates, { scope, scores, assigned: assignedNow })
+  if (!ranked.length) return null
+  const winner = ranked[0]
+  let release = null
+  if (reserve) {
+    const routeKey = `${winner.providerId}:${winner.model.id}`
+    assigned.set(routeKey, (assigned.get(routeKey) || 0) + 1)
+    release = () => {
+      const next = Math.max(0, (assigned.get(routeKey) || 0) - 1)
+      if (next) assigned.set(routeKey, next)
+      else assigned.delete(routeKey)
+    }
+  }
+  return {
+    ...winner,
+    scope,
+    alternatives: ranked.slice(1, 5).map((candidate) => ({
+      providerId: candidate.providerId,
+      model: candidate.model.id,
+      score: candidate.score,
+    })),
+    release,
+    at: now,
+  }
+}
+
+export function releaseRoute(selection) {
+  try {
+    selection?.release?.()
+  } catch {}
+}
+
+// Ein Turn = ein Job-Durchlauf. Die Stichprobe wird exponentiell geglaettet,
+// damit ein einzelner Ausreisser die gelernte Eignung nicht sofort kippt.
+export function recordModelOutcome({
+  role,
+  task = '',
+  provider,
+  model,
+  valid = false,
+  status = '',
+  ms = 0,
+  tokens = 0,
+  rotations = 0,
+} = {}) {
+  if (!provider || !model) return null
+  const scope = classifyTask(role, task)
+  const key = scoreKey(scope, provider, model)
+  const previous = get('SELECT * FROM model_scores WHERE scope = ? AND provider = ? AND model = ?', scope, provider, model)
+  let oldVector = DEFAULT_VECTOR
+  try {
+    oldVector = normalizeVector(previous ? JSON.parse(previous.vector || '{}') : DEFAULT_VECTOR)
+  } catch {
+    oldVector = DEFAULT_VECTOR
+  }
+  const quality = valid
+    ? status === 'complete' ? 1 : status === 'complete_with_warnings' ? 0.8 : 0.55
+    : 0
+  const sample = {
+    quality,
+    reliability: valid ? 1 : 0,
+    speed: clamp01(1 - Math.max(0, Number(ms) || 0) / 60000),
+    efficiency: clamp01(1 - Math.max(0, Number(tokens) || 0) / 24000),
+    availability: rotations > 0 ? 0.25 : valid ? 1 : 0.35,
+  }
+  const alpha = previous ? 0.3 : 1
+  const next = Object.fromEntries(VECTOR_DIMENSIONS.map((dimension) => [
+    dimension,
+    Number((oldVector[dimension] * (1 - alpha) + sample[dimension] * alpha).toFixed(4)),
+  ]))
+  const at = nowIso()
+  tx(() => {
+    run(
+      `INSERT INTO model_scores(scope, provider, model, attempts, valid, failures, total_ms, total_tokens, peak_tokens, vector, updated_at)
+       VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(scope, provider, model) DO UPDATE SET
+         attempts = model_scores.attempts + 1,
+         valid = model_scores.valid + excluded.valid,
+         failures = model_scores.failures + excluded.failures,
+         total_ms = model_scores.total_ms + excluded.total_ms,
+         total_tokens = model_scores.total_tokens + excluded.total_tokens,
+         peak_tokens = MAX(model_scores.peak_tokens, excluded.peak_tokens),
+         vector = excluded.vector,
+         updated_at = excluded.updated_at`,
+      scope,
+      provider,
+      model,
+      valid ? 1 : 0,
+      valid ? 0 : 1,
+      Math.max(0, Number(ms) || 0),
+      Math.max(0, Number(tokens) || 0),
+      Math.max(0, Number(tokens) || 0),
+      JSON.stringify(next),
+      at,
+    )
+  })
+  return { scope, provider, model, vector: next, key }
+}
+
+export function modelScores(scope = null) {
+  const rows = scope
+    ? all('SELECT * FROM model_scores WHERE scope = ? ORDER BY updated_at DESC', scope)
+    : all('SELECT * FROM model_scores ORDER BY updated_at DESC LIMIT 200')
+  return rows.map((row) => {
+    let vector = DEFAULT_VECTOR
+    try {
+      vector = normalizeVector(JSON.parse(row.vector || '{}'))
+    } catch {}
+    return {
+      scope: row.scope,
+      provider: row.provider,
+      model: row.model,
+      attempts: Number(row.attempts) || 0,
+      valid: Number(row.valid) || 0,
+      failures: Number(row.failures) || 0,
+      totalTokens: Number(row.total_tokens) || 0,
+      peakTokens: Number(row.peak_tokens) || 0,
+      vector: normalizeVector(vector),
+      score: Number(vectorScore(vector).toFixed(6)),
+      updatedAt: row.updated_at,
+    }
+  })
+}
+
+export { classifyTask, scoreKey }

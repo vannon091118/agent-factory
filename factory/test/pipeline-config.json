@@ -1,0 +1,17 @@
+{
+  "composeProject": "agentfactory",
+  "composeFile": "factory/docker-compose.yml",
+  "service": "daemon",
+  "host": "127.0.0.1",
+  "hostPort": 7717,
+  "fixture": "factory/test/fixtures/pipeline-repo",
+  "fixtureInContainer": "/project/factory/test/fixtures/pipeline-repo",
+  "expectedTestExit": 1,
+  "expectedTests": 2,
+  "expectedFailures": 2,
+  "testMarkers": [
+    "addiert zwei positive Zahlen",
+    "addiert negative Zahlen"
+  ],
+  "boardRule": "\nCONTRACT-PFLICHT: board.state ist genau working, idle, blocked oder done (niemals complete). Nenne in board.checked mindestens eine andere Rolle aus dem Board (z. B. thinker, crosscheck, gate oder test-agent), nicht nur die eigene. Rollen thinker und atomizer MUESSEN zusaetzlich die Felder scope und acceptance als nichtleere Strings im Contract liefern."
+}

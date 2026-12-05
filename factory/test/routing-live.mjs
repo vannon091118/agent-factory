@@ -1,0 +1,229 @@
+// Live-Routing ohne echte Provider: Stub liefert Tool-Call + Contract. Prueft,
+// dass parallele Jobs auf mehrere freie APIs verteilt werden, Scores persistieren,
+// der Main-Release-Kanal funktioniert und nur der Editor schreiben darf.
+import http from 'node:http'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { mkdir, readFile, rm } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const TMP = path.join(ROOT, 'factory', 'test', '.routing-live')
+const PORT = 7804
+const BASE = `http://127.0.0.1:${PORT}`
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+let failed = 0
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
+}
+
+await rm(TMP, { recursive: true, force: true })
+await mkdir(TMP, { recursive: true })
+
+const stub = http.createServer(async (req, res) => {
+  let raw = ''
+  for await (const chunk of req) raw += chunk
+  const parsed = (() => {
+    try { return JSON.parse(raw) } catch { return {} }
+  })()
+  const messages = parsed.messages || []
+  const text = messages.map((message) => typeof message.content === 'string' ? message.content : '').join('\n')
+  const role = [...text.matchAll(/role="([a-z0-9-]+)"/g)].at(-1)?.[1] || 'thinker'
+  const hasTool = messages.some((message) => message.role === 'tool')
+  // Genug Zeit, damit der Release-Test den Job wirklich im Zustand running trifft.
+  await sleep(120)
+  if (String(parsed.model || '').startsWith('nvidia/') && text.includes('429-FALLBACK')) {
+    res.writeHead(429, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({ error: { message: 'rate limited by stub' } }))
+    return
+  }
+  if (!hasTool) {
+    res.writeHead(200, { 'Content-Type': 'application/json' })
+    res.end(JSON.stringify({
+      id: 'routing-live-tool',
+      choices: [{
+        index: 0,
+        message: {
+          role: 'assistant',
+          content: null,
+          tool_calls: [{ id: 'live-1', type: 'function', function: { name: 'read_file', arguments: JSON.stringify({ path: 'factory/config.json' }) } }],
+        },
+        finish_reason: 'tool_calls',
+      }],
+      usage: { prompt_tokens: 5, completion_tokens: 5 },
+    }))
+    return
+  }
+  const contract = {
+    role,
+    status: 'complete',
+    summary: 'Routing-Live-Stub hat die Konfiguration gelesen.',
+    evidence: ['factory/config.json:1'],
+    ...(role === 'thinker' ? { scope: 'Routing live pruefen.', acceptance: 'Drei Jobs, mehrere Provider, gueltige Contracts.' } : {}),
+    ...(role === 'crosscheck' ? { verdict: 'pass', findings: [] } : {}),
+    board: {
+      state: 'idle',
+      summary: 'Live-Routing abgeschlossen.',
+      openTasks: [],
+      knownIssues: [],
+      checked: ['thinker', 'crosscheck'],
+      handoff: 'Keine offenen Punkte.',
+    },
+  }
+  res.writeHead(200, { 'Content-Type': 'application/json' })
+  res.end(JSON.stringify({
+    id: 'routing-live-contract',
+    choices: [{ index: 0, message: { role: 'assistant', content: `Bericht.\n\nCONTRACT:\n\`\`\`json\n${JSON.stringify(contract, null, 2)}\n\`\`\`` }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 8, completion_tokens: 12 },
+  }))
+})
+
+const json = async (url, options) => {
+  const response = await fetch(url, options)
+  const data = await response.json().catch(() => ({}))
+  if (!response.ok) throw new Error(`${url} -> ${response.status} ${data.error || ''}`)
+  return data
+}
+const post = (url, body) => json(url, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(body),
+})
+const waitFor = async (url) => {
+  for (let i = 0; i < 80; i++) {
+    try { if ((await fetch(url)).ok) return true } catch {}
+    await sleep(150)
+  }
+  return false
+}
+const waitJob = async (id) => {
+  let last = null
+  for (let i = 0; i < 160; i++) {
+    last = await json(`${BASE}/api/jobs/${id}`)
+    if (last.state !== 'running' && last.state !== 'queued') return last
+    await sleep(100)
+  }
+  return last
+}
+const waitRunning = async (id) => {
+  let last = null
+  for (let i = 0; i < 200; i++) {
+    last = await json(`${BASE}/api/jobs/${id}`)
+    if (last.state === 'running') return last
+    if (last.state !== 'queued') return last
+    await sleep(20)
+  }
+  return last
+}
+
+await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve))
+const stubBase = `http://127.0.0.1:${stub.address().port}/v1`
+const env = {
+  ...process.env,
+  FACTORY_PORT: String(PORT),
+  FACTORY_HOST: '127.0.0.1',
+  FACTORY_DATA_DIR: path.relative(ROOT, TMP),
+  FACTORY_DB: path.relative(ROOT, path.join(TMP, 'factory.db')),
+  FACTORY_RUN_SOURCE: 'routing-live',
+  FACTORY_PROVIDER: 'nvidia',
+  FACTORY_MODEL: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+  FACTORY_FALLBACK_PROVIDERS: 'agnes,openrouter',
+  FACTORY_WORKERS: '3',
+  FACTORY_RPM_LIMIT: '100',
+  FACTORY_BASE_URL: stubBase,
+  AGNES_BASE_URL: stubBase,
+  OPENROUTER_BASE_URL: stubBase,
+  NVIDIA_API_KEY: 'nvapi-routing-live-123456',
+  AGNES_API_KEY: 'agnes-routing-live-123456',
+  OPENROUTER_API_KEY: 'or-routing-live-123456',
+  NVIDIA_NIM_API_KEY: '',
+  NVIDIA_API_KEYS: '',
+  FACTORY_API_KEY: '',
+  AGENT_KEYS: '',
+  AGENT_KEYS_FILE: '',
+  GROQ_API_KEY: '',
+}
+const daemon = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
+  cwd: ROOT,
+  env,
+  stdio: ['ignore', 'pipe', 'pipe'],
+})
+let daemonLog = ''
+daemon.stdout.on('data', (data) => (daemonLog += data))
+daemon.stderr.on('data', (data) => (daemonLog += data))
+
+try {
+  if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-2000)}`)
+  const roles = ['thinker', 'code-researcher', 'crosscheck']
+  const agents = []
+  for (const role of roles) agents.push(await post(`${BASE}/api/agents`, { role, owner: 'routing-test' }))
+  ok('live.spawn_model', agents.every((agent) => agent.model && agent.provider), agents.map((agent) => `${agent.provider}/${agent.model}`).join(' · '))
+
+  const jobs = await Promise.all(roles.map((role) => post(`${BASE}/api/jobs`, {
+    role,
+    task: `Routing-Live ${role}: lies die Konfiguration und liefere den Contract.`,
+  })))
+  const running = await waitRunning(jobs[0].id)
+  const released = await post(`${BASE}/api/jobs/${jobs[0].id}/release`, { approvals: ['test'], note: 'Main-Agent gibt den Testgrenzen-Kanal frei.' })
+  ok('live.release', released.approvals.includes('test') && running.state === 'running' && released.state === 'running', `${running.state} -> ${released.state}`)
+  const done = await Promise.all(jobs.map((job) => waitJob(job.id)))
+  ok('live.jobs', done.every((job) => job.state === 'complete' && job.exit === 0), done.map((job) => `${job.role}:${job.state}/${job.exit}`).join(' · '))
+  const providers = [...new Set(done.map((job) => job.provider))].filter(Boolean)
+  ok('live.spread', providers.length >= 2, providers.join(', '))
+
+  // Echter 429-Pfad: NVIDIAs einzelner Key wird abgelehnt, der Fallback auf
+  // Agnes muss erfolgreich sein und darf nicht Agnes' Score bestrafen.
+  const fallbackQueued = await post(`${BASE}/api/jobs`, {
+    role: 'thinker',
+    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    task: '429-FALLBACK: pruefe den Wechsel auf einen freien Provider.',
+  })
+  const fallbackDone = await waitJob(fallbackQueued.id)
+  ok('live.fallback', fallbackDone.state === 'complete' && fallbackDone.exit === 0 && fallbackDone.provider === 'agnes', `${fallbackDone.provider}/${fallbackDone.model}`)
+
+  const trace = await json(`${BASE}/api/trace?limit=500`)
+  const routes = trace.events.filter((event) => event.type === 'routing.model')
+  ok('live.trace_route', routes.length >= 4, `${routes.length} routing.model`)
+  const fallbackTrace = trace.events.find((event) => event.type === 'routing.fallback' && event.jobId === fallbackQueued.id)
+  ok('live.fallback_trace', fallbackTrace?.von === 'nvidia' && fallbackTrace?.nach === 'agnes' && fallbackTrace?.grund === 'rpm_limit', JSON.stringify(fallbackTrace || null))
+  const releaseTrace = trace.events.find((event) => event.type === 'job.release' && event.jobId === jobs[0].id)
+  const midturnTrace = trace.events.find((event) => event.type === 'board.midturn' && event.jobId === jobs[0].id)
+  ok('live.release_midturn', Boolean(releaseTrace && midturnTrace), `${releaseTrace ? 'release' : 'kein release'} · ${midturnTrace ? 'board.midturn' : 'kein midturn'}`)
+
+  const scores = await json(`${BASE}/api/model-scores`)
+  ok('live.scores', scores.scores.length >= 2 && scores.scores.every((score) => score.attempts >= 1), scores.scores.map((score) => `${score.provider}:${score.attempts}`).join(' · '))
+  const nvidiaScore = scores.scores.find((score) => score.provider === 'nvidia')
+  const agnesScore = scores.scores.find((score) => score.provider === 'agnes')
+  ok('live.fallback_scores', (nvidiaScore?.failures || 0) >= 1 && (agnesScore?.failures || 0) === 0, `nvidia fail=${nvidiaScore?.failures || 0} · agnes fail=${agnesScore?.failures || 0}`)
+
+  // Schreibrecht ist an die Rolle gebunden, nicht an das globale Toolset.
+  const { execTool } = await import('../lib/tools.mjs')
+  const probe = path.join('factory', 'test', '.routing-live', 'probe.txt')
+  let writerBlocked = false
+  try {
+    await execTool('write_file', { path: probe, content: 'blocked' }, { role: 'thinker' })
+  } catch {
+    writerBlocked = true
+  }
+  const written = await execTool('write_file', { path: probe, content: 'editor' }, { role: 'editor' })
+  const content = await readFile(path.join(ROOT, probe), 'utf8')
+  ok('live.editor_write', writerBlocked && written.written && content === 'editor', `${written.bytes} Bytes`)
+} catch (error) {
+  failed += 1
+  console.error(`FAIL  live.lauf — ${error.message}`)
+  if (daemonLog) console.error(daemonLog.slice(-2000))
+} finally {
+  const exited = new Promise((resolve) => daemon.once('exit', resolve))
+  daemon.kill('SIGKILL')
+  await exited
+  stub.close()
+  await sleep(100)
+  await rm(TMP, { recursive: true, force: true })
+}
+
+if (failed) {
+  console.error(`${failed} Live-Routing-Pruefung(en) rot`)
+  process.exit(1)
+}
+console.log('Live-Routing-Prüfungen grün')

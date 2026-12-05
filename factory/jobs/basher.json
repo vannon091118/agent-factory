@@ -1,0 +1,7 @@
+{
+  "rolle": "basher",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: basher)",
+  "felder": {
+    "befehl": ""
+  }
+}

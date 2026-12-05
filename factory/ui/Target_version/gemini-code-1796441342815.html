@@ -1,0 +1,3172 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FACTORY — Cozy Office Sim &amp; Leitstand</title>
+<style>
+  :root {
+    /* Warme Abend-Studio-Palette statt kaltem Cyberpunk */
+    --bg-void: #0d0f15;
+    --bg-stage: #12151e;
+    --bg-panel: #161a24;
+    --bg-card: #1d2230;
+    --bg-elevated: #252b3d;
+    --hair: rgba(246, 243, 236, 0.08);
+    --hair-strong: rgba(246, 243, 236, 0.16);
+
+    --paper: #f6f3ec;
+    --muted: #a3a7b8;
+    --dim: #6c7185;
+
+    --lime: #d7ff3f;
+    --mint: #74f2c8;
+    --lavender: #c7a4ff;
+    --peach: #ffb48a;
+    --sky: #82ceff;
+    --sakura: #ffa3c7;
+    --warn: #ffc266;
+    --bad: #ff6b78;
+
+    --mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+    --sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg-void);
+    color: var(--paper);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* =========================================================================
+     APP SHELL: KOPFZEILE + ~70 % BÜHNE / ~30 % FORUM-SATELLIT + COMPOSER
+     ========================================================================= */
+  .app-shell {
+    display: grid;
+    grid-template-rows: 52px 1fr 48px;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  header {
+    background: linear-gradient(180deg, #161923 0%, #10121a 100%);
+    border-bottom: 1px solid var(--hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 14px;
+    gap: 10px;
+    z-index: 30;
+    overflow-x: auto;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .brand-mark {
+    width: 28px;
+    height: 28px;
+    background: var(--lime);
+    color: var(--bg-void);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--mono);
+    font-weight: 800;
+    font-size: 13px;
+    box-shadow: 0 0 16px rgba(215, 255, 63, 0.24);
+  }
+
+  .status-beacon {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--dim);
+    transition: background 0.3s ease, box-shadow 0.3s ease;
+  }
+  .status-beacon.live {
+    background: var(--lime);
+    box-shadow: 0 0 10px var(--lime);
+    animation: gentleBeat 3s ease-in-out infinite;
+  }
+  .status-beacon.dead {
+    background: var(--bad);
+    box-shadow: 0 0 10px var(--bad);
+  }
+
+  @keyframes gentleBeat {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(0.84); opacity: 0.55; }
+  }
+
+  .brand-word {
+    font-family: var(--mono);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.2em;
+  }
+
+  /* Kompakte Telemetrie-Kapseln im Header */
+  .telemetry-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .tele-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-card);
+    border: 1px solid var(--hair);
+    border-radius: 9px;
+    padding: 4px 10px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+  }
+  .tele-pill:hover {
+    background: var(--bg-elevated);
+    border-color: var(--hair-strong);
+  }
+  .tele-pill b {
+    color: var(--paper);
+    font-weight: 600;
+  }
+  .tele-pill .rpm-mini-bars {
+    display: inline-flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 12px;
+  }
+  .tele-pill .rpm-mini-bars i {
+    width: 3px;
+    background: var(--lime);
+    border-radius: 1px;
+    display: block;
+    transition: height 0.25s ease;
+  }
+  .tele-pill .rpm-mini-bars i.warm { background: var(--warn); }
+  .tele-pill .rpm-mini-bars i.cool { background: var(--bad); }
+
+  .mode-switch {
+    display: inline-flex;
+    background: var(--bg-card);
+    border: 1px solid var(--hair-strong);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .mode-btn.active {
+    background: var(--bg-elevated);
+    color: var(--lime);
+  }
+
+  .nav-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .btn {
+    font-family: var(--mono);
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--hair-strong);
+    background: var(--bg-card);
+    color: var(--paper);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    background: var(--bg-elevated);
+    border-color: rgba(246, 243, 236, 0.28);
+  }
+  .btn.on {
+    border-color: var(--mint);
+    color: var(--mint);
+    background: rgba(116, 242, 200, 0.08);
+  }
+  .btn.primary {
+    background: var(--lime);
+    color: var(--bg-void);
+    border-color: var(--lime);
+    font-weight: 700;
+  }
+  .btn.primary:hover {
+    background: #e6ff75;
+    box-shadow: 0 0 14px rgba(215, 255, 63, 0.28);
+  }
+
+  /* =========================================================================
+     HAUPTBEREICH: ~70 % COZY BÜRO-GRAPH + ~30 % SOCIAL BOARD SATELLIT
+     ========================================================================= */
+  main {
+    display: grid;
+    grid-template-columns: 1fr minmax(350px, 30vw);
+    min-height: 0;
+    height: 100%;
+    position: relative;
+  }
+  main.board-hidden {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    /* Warme Lampen- und Abendlicht-Stimmung im Cozy-Büro */
+    background:
+      radial-gradient(circle at 50% 24%, rgba(255, 205, 145, 0.085) 0%, transparent 46%),
+      radial-gradient(circle at 22% 72%, rgba(199, 164, 255, 0.065) 0%, transparent 48%),
+      radial-gradient(circle at 80% 68%, rgba(116, 242, 200, 0.055) 0%, transparent 46%),
+      var(--bg-stage);
+  }
+
+  /* Sanfte Architektur-Silhouette eines ruhigen Abend-Studios (Fenster & Lichtkegel) */
+  .cozy-room-backdrop {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.55;
+    background-image:
+      radial-gradient(ellipse 52% 36% at 50% 18%, rgba(255, 214, 165, 0.06), transparent 70%),
+      linear-gradient(180deg, rgba(255, 244, 228, 0.02) 0%, transparent 35%, rgba(10, 12, 18, 0.35) 100%);
+  }
+
+  .stage-hud {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 15;
+    pointer-events: none;
+  }
+
+  .hud-cluster {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    pointer-events: auto;
+  }
+
+  .hud-badge {
+    background: rgba(22, 26, 36, 0.85);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    color: var(--muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+  .hud-badge strong {
+    color: var(--paper);
+    font-weight: 600;
+  }
+
+  /* Tracification-Bar: Dezente Sichtbarkeit von Daemon, Key-Pool & Provider im Raum */
+  .tracification-desk {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(22, 26, 36, 0.86);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--hair-strong);
+    border-radius: 999px;
+    padding: 4px 12px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    cursor: pointer;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+  }
+  .tracification-desk:hover {
+    border-color: var(--lime);
+  }
+  .desk-core-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 2px;
+    transform: rotate(45deg);
+    background: var(--dim);
+    transition: background 0.3s ease, box-shadow 0.3s ease;
+  }
+  .desk-core-dot.active {
+    background: var(--lime);
+    box-shadow: 0 0 8px var(--lime);
+  }
+  .key-hops-strip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .key-hop-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.6px solid var(--lime);
+    background: transparent;
+    transition: all 0.25s ease;
+  }
+  .key-hop-dot.inflight { background: var(--lime); }
+  .key-hop-dot.warm { border-color: var(--warn); }
+  .key-hop-dot.cool { border-color: var(--bad); background: rgba(255, 107, 120, 0.25); }
+
+  /* Receipt Legende dezent unten links auf der Bühne */
+  .receipt-legend {
+    position: absolute;
+    bottom: 14px;
+    left: 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(22, 26, 36, 0.82);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--hair);
+    border-radius: 999px;
+    padding: 5px 13px;
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    z-index: 14;
+  }
+  .receipt-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .receipt-legend i {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .r-open { background: var(--warn); }
+  .r-fetched { border: 1.5px solid var(--warn); background: transparent; }
+  .r-seen { background: var(--paper); }
+  .r-done { background: var(--lime); }
+
+  canvas#swarm-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+    display: block;
+  }
+
+  /* =========================================================================
+     DOM-EBENE: COZY-ANIME PORTRÄTS ALS KNOTEN (92–108 PX)
+     ========================================================================= */
+  .character-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  .agent-node {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    pointer-events: auto;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition:
+      left 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+      top 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.55s ease,
+      transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    user-select: none;
+  }
+
+  .agent-node.spawning {
+    opacity: 0;
+    transform: translate(-50%, -38%) scale(0.84);
+  }
+  .agent-node.retiring {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.78);
+    pointer-events: none;
+  }
+
+  .agent-node.highlighted .portrait-shell {
+    transform: scale(1.06);
+    box-shadow: 0 0 0 3px var(--lime), 0 18px 36px rgba(215, 255, 63, 0.24);
+  }
+
+  .agent-node.working .portrait-shell {
+    animation: cozyBob 2.5s ease-in-out infinite;
+  }
+
+  @keyframes cozyBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+  }
+
+  .portrait-shell {
+    position: relative;
+    width: var(--avatar-size, 98px);
+    height: var(--avatar-size, 98px);
+    border-radius: 30px;
+    background: var(--bg-card);
+    border: 2.5px solid var(--char-accent, var(--hair-strong));
+    box-shadow:
+      0 14px 30px rgba(8, 10, 16, 0.5),
+      0 0 22px var(--char-glow, rgba(255, 244, 228, 0.06));
+    transition: transform 0.25s ease, box-shadow 0.25s ease, width 0.4s ease, height 0.4s ease;
+  }
+
+  .agent-node:hover .portrait-shell {
+    transform: translateY(-2px) scale(1.03);
+  }
+
+  .portrait-shell svg {
+    width: 100%;
+    height: 100%;
+    border-radius: 27px;
+    display: block;
+  }
+
+  /* Dezentes Schlaf-Zzz */
+  .zzz-tag {
+    position: absolute;
+    top: -10px;
+    right: -4px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--sky);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .agent-node.sleeping .zzz-tag {
+    animation: zzzFloat 3.1s ease-in-out infinite;
+  }
+  @keyframes zzzFloat {
+    0% { opacity: 0; transform: translate(0, 4px) scale(0.85); }
+    45% { opacity: 0.9; }
+    100% { opacity: 0; transform: translate(7px, -11px) scale(1.06); }
+  }
+
+  /* Dezentes Häkchen bei Erfolg */
+  .done-badge {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--lime);
+    color: var(--bg-void);
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 800;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  }
+  .agent-node.done .done-badge {
+    display: flex;
+  }
+
+  /* Schlichte, warme Beschriftung unter dem Porträt */
+  .node-caption {
+    margin-top: 9px;
+    text-align: center;
+    padding: 4px 11px;
+    border-radius: 12px;
+    background: rgba(22, 26, 36, 0.86);
+    border: 1px solid var(--hair);
+    backdrop-filter: blur(8px);
+    max-width: 170px;
+  }
+
+  .node-name {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--paper);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .node-status-line {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+    line-height: 1.2;
+  }
+
+  .status-icon-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--muted);
+    flex-shrink: 0;
+  }
+  .status-icon-dot.working { background: var(--mint); box-shadow: 0 0 6px var(--mint); }
+  .status-icon-dot.active { background: var(--lime); }
+  .status-icon-dot.sleeping { background: var(--sky); }
+  .status-icon-dot.blocked { background: var(--warn); }
+  .status-icon-dot.done { background: var(--lime); }
+
+  /* =========================================================================
+     HELLE, CHARAKTERGEFÄRBTE MANGA-SPRECHBLASEN MIT KOLLISIONSVERSATZ
+     ========================================================================= */
+  .manga-dialog {
+    position: absolute;
+    min-width: 178px;
+    max-width: 248px;
+    background: var(--bubble-bg, #f7f3ff);
+    color: #181b26;
+    border: 2px solid var(--bubble-border, var(--lavender));
+    border-radius: 18px;
+    padding: 9px 13px;
+    box-shadow: 0 14px 32px rgba(8, 10, 16, 0.48);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 22;
+  }
+
+  .manga-dialog.pos-top {
+    bottom: calc(100% + 12px);
+    left: 50%;
+    transform: translateX(-50%) translateY(6px) scale(0.94);
+  }
+  .manga-dialog.pos-top.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+  .manga-dialog.pos-top::after {
+    content: "";
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 11px;
+    height: 11px;
+    background: var(--bubble-bg, #f7f3ff);
+    border-right: 2px solid var(--bubble-border, var(--lavender));
+    border-bottom: 2px solid var(--bubble-border, var(--lavender));
+  }
+
+  .manga-dialog.pos-right {
+    top: 10px;
+    left: calc(100% + 14px);
+    transform: translateX(-6px) scale(0.94);
+  }
+  .manga-dialog.pos-right.show {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  .manga-dialog.pos-right::after {
+    content: "";
+    position: absolute;
+    top: 22px;
+    left: -7px;
+    transform: rotate(45deg);
+    width: 11px;
+    height: 11px;
+    background: var(--bubble-bg, #f7f3ff);
+    border-left: 2px solid var(--bubble-border, var(--lavender));
+    border-bottom: 2px solid var(--bubble-border, var(--lavender));
+  }
+
+  .manga-dialog.pos-left {
+    top: 10px;
+    right: calc(100% + 14px);
+    transform: translateX(6px) scale(0.94);
+  }
+  .manga-dialog.pos-left.show {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  .manga-dialog.pos-left::after {
+    content: "";
+    position: absolute;
+    top: 22px;
+    right: -7px;
+    transform: rotate(45deg);
+    width: 11px;
+    height: 11px;
+    background: var(--bubble-bg, #f7f3ff);
+    border-right: 2px solid var(--bubble-border, var(--lavender));
+    border-top: 2px solid var(--bubble-border, var(--lavender));
+  }
+
+  .manga-speaker {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #4b526d;
+    margin-bottom: 2px;
+  }
+
+  .manga-line {
+    font-size: 12.5px;
+    line-height: 1.38;
+    font-weight: 500;
+    color: #151822;
+  }
+
+  /* =========================================================================
+     SOCIAL BOARD SATELLIT (SOZIALE ERINNERUNG DES TEAMS)
+     ========================================================================= */
+  .board-satellite {
+    background: var(--bg-panel);
+    border-left: 1px solid var(--hair);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+  }
+  .board-satellite.hidden {
+    display: none;
+  }
+
+  .satellite-head {
+    padding: 12px 15px;
+    border-bottom: 1px solid var(--hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .satellite-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  .satellite-meta {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--mint);
+  }
+
+  .agent-status-strip {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--hair);
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    background: rgba(13, 15, 21, 0.38);
+    max-height: 110px;
+    overflow-y: auto;
+  }
+
+  .status-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .status-item b {
+    color: var(--paper);
+    font-weight: 600;
+  }
+
+  .feed-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .feed-card {
+    background: var(--bg-card);
+    border: 1px solid var(--hair);
+    border-radius: 14px;
+    padding: 12px 13px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease;
+    animation: cardFadeIn 0.3s ease-out;
+  }
+  .feed-card:hover {
+    background: var(--bg-elevated);
+    border-color: var(--hair-strong);
+  }
+  .feed-card.fresh {
+    border-color: var(--lime);
+  }
+
+  @keyframes cardFadeIn {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .card-top {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 7px;
+  }
+
+  .mini-face {
+    width: 34px;
+    height: 34px;
+    border-radius: 11px;
+    overflow: hidden;
+    border: 1.5px solid var(--hair-strong);
+    flex-shrink: 0;
+  }
+  .mini-face svg { width: 100%; height: 100%; display: block; }
+
+  .card-author {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .card-author strong {
+    font-size: 12.5px;
+    color: var(--paper);
+  }
+  .card-author span {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: var(--muted);
+  }
+
+  .card-pill {
+    margin-left: auto;
+    font-family: var(--mono);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+  .card-pill.open {
+    color: var(--warn);
+    background: rgba(255, 194, 102, 0.14);
+    border: 1px solid rgba(255, 194, 102, 0.3);
+  }
+  .card-pill.closed {
+    color: var(--mint);
+    background: rgba(116, 242, 200, 0.14);
+    border: 1px solid rgba(116, 242, 200, 0.3);
+  }
+
+  .card-title {
+    font-family: var(--serif);
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 5px;
+    line-height: 1.3;
+  }
+
+  .card-body {
+    font-size: 12px;
+    line-height: 1.44;
+    color: var(--paper);
+    margin-bottom: 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .receipt-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin-bottom: 8px;
+  }
+  .rc-chip {
+    font-family: var(--mono);
+    font-size: 9.5px;
+    padding: 2px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--hair-strong);
+  }
+  .rc-chip.open { background: rgba(255, 194, 102, 0.16); color: var(--warn); border-color: rgba(255, 194, 102, 0.4); }
+  .rc-chip.fetched { color: var(--warn); border-color: rgba(255, 194, 102, 0.55); }
+  .rc-chip.seen { color: var(--paper); border-color: var(--paper); }
+  .rc-chip.done { color: var(--lime); border-color: rgba(215, 255, 63, 0.45); }
+
+  .card-replies {
+    border-left: 2px solid rgba(116, 242, 200, 0.32);
+    padding-left: 9px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .reply-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 11.5px;
+    color: var(--muted);
+    line-height: 1.36;
+  }
+  .reply-face {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .reply-face svg { width: 100%; height: 100%; display: block; }
+  .reply-row b { color: var(--paper); font-weight: 600; }
+
+  .card-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--mono);
+    font-size: 9.5px;
+    color: var(--dim);
+    border-top: 1px solid var(--hair);
+    padding-top: 7px;
+  }
+
+  .job-ref-btn {
+    color: var(--sky);
+    background: rgba(130, 206, 255, 0.1);
+    border: 1px solid rgba(130, 206, 255, 0.25);
+    border-radius: 5px;
+    padding: 1px 6px;
+    cursor: pointer;
+    font-family: var(--mono);
+    font-size: 9.5px;
+  }
+  .job-ref-btn:hover { background: rgba(130, 206, 255, 0.22); }
+
+  /* =========================================================================
+     SCHWEBENDE LEITSTAND-FENSTER (AKTEN, VORGÄNGE, STROM, KEYS, KONFIG)
+     ========================================================================= */
+  .floating-drawer {
+    position: absolute;
+    top: 56px;
+    left: 16px;
+    width: min(445px, calc(100% - 32px));
+    max-height: calc(100% - 110px);
+    background: rgba(22, 26, 36, 0.96);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--hair-strong);
+    border-radius: 16px;
+    padding: 15px;
+    z-index: 28;
+    box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .floating-drawer.open { display: flex; }
+
+  .drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--hair);
+  }
+  .drawer-head h3 {
+    font-family: var(--mono);
+    font-size: 11.5px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--lime);
+  }
+
+  .drawer-scroll {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    padding-right: 2px;
+  }
+
+  .kv-grid {
+    display: grid;
+    grid-template-columns: 115px 1fr;
+    gap: 5px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+  .kv-grid span:nth-child(odd) { color: var(--muted); }
+  .kv-grid span:nth-child(even) { color: var(--paper); overflow-wrap: anywhere; }
+
+  .sub-card {
+    background: var(--bg-card);
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    padding: 9px 11px;
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .badge-state {
+    font-size: 9.5px;
+    padding: 1px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--hair-strong);
+    color: var(--muted);
+  }
+  .badge-state.complete { color: var(--lime); border-color: rgba(215, 255, 63, 0.45); }
+  .badge-state.running { color: var(--mint); border-color: rgba(116, 242, 200, 0.45); }
+  .badge-state.blocked { color: var(--warn); border-color: rgba(255, 194, 102, 0.45); }
+  .badge-state.failed, .badge-state.invalid_contract, .badge-state.complete_with_errors {
+    color: var(--bad);
+    border-color: rgba(255, 107, 120, 0.45);
+  }
+
+  .chip-bar {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+  .filter-chip {
+    font-family: var(--mono);
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--hair-strong);
+    background: var(--bg-card);
+    color: var(--muted);
+    cursor: pointer;
+  }
+  .filter-chip.on {
+    background: var(--paper);
+    color: var(--bg-void);
+    border-color: var(--paper);
+    font-weight: 700;
+  }
+
+  .trace-line {
+    display: grid;
+    grid-template-columns: 56px 125px 1fr;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--hair);
+    color: var(--muted);
+  }
+  .trace-line .msg { color: var(--paper); overflow-wrap: anywhere; }
+
+  pre.code-box {
+    background: #0d0f15;
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    padding: 9px;
+    font-family: var(--mono);
+    font-size: 10.5px;
+    line-height: 1.45;
+    max-height: 180px;
+    overflow: auto;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .form-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .form-stack input, .form-stack select, .form-stack textarea {
+    background: var(--bg-card);
+    border: 1px solid var(--hair-strong);
+    color: var(--paper);
+    border-radius: 7px;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 7px 9px;
+    width: 100%;
+  }
+
+  /* =========================================================================
+     UNTERE COMPOSER-LEISTE: ECHTE JOBS EINREIHEN ODER FORUM-THREAD POSTEN
+     ========================================================================= */
+  .composer-bar {
+    background: #10121a;
+    border-top: 1px solid var(--hair);
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 25;
+  }
+
+  .composer-form {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex: 1;
+  }
+
+  .composer-form select, .composer-form input {
+    background: var(--bg-card);
+    border: 1px solid var(--hair-strong);
+    color: var(--paper);
+    border-radius: 7px;
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 5px 9px;
+    outline: none;
+  }
+  .composer-form input { flex: 1; min-width: 120px; }
+  .composer-form input:focus, .composer-form select:focus { border-color: var(--lime); }
+
+  .toast {
+    position: fixed;
+    left: 50%;
+    bottom: 62px;
+    transform: translate(-50%, 10px);
+    background: var(--paper);
+    color: var(--bg-void);
+    padding: 7px 14px;
+    border-radius: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 40;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .agent-node, .manga-dialog, .portrait-shell, .status-beacon {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+
+  @media (max-width: 980px) {
+    main {
+      grid-template-columns: 1fr;
+      grid-template-rows: 58vh 42vh;
+    }
+    .board-satellite {
+      border-left: none;
+      border-top: 1px solid var(--hair);
+    }
+    .telemetry-strip { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app-shell">
+  <!-- Kopfzeile mit Leitstand-Metriken & schwebenden Werkzeugen -->
+  <header>
+    <div class="brand">
+      <div class="brand-mark">F</div>
+      <span class="status-beacon" id="live-beacon" title="Verbindungsstatus"></span>
+      <span class="brand-word">FACTORY</span>
+    </div>
+
+    <div class="telemetry-strip">
+      <button class="tele-pill" data-open-widget="widget-jobs" title="Vorgänge & Queue öffnen">
+        <span>Queue</span><b id="hdr-queue">0</b><span>· Läuft</span><b id="hdr-running">—</b>
+      </button>
+      <button class="tele-pill" data-open-widget="widget-routing" title="Provider, Keys & RPM öffnen">
+        <span>RPM</span>
+        <span class="rpm-mini-bars" id="hdr-rpm-bars"></span>
+        <b id="hdr-rpm">0</b>
+        <span id="hdr-model" style="max-width:120px;overflow:hidden;text-overflow:ellipsis;">—</span>
+      </button>
+    </div>
+
+    <div class="mode-switch" role="group" aria-label="Betriebsmodus">
+      <button class="mode-btn active" id="btn-mode-live">Live-Runtime</button>
+      <button class="mode-btn" id="btn-mode-demo">Demo-Szene</button>
+    </div>
+
+    <div class="nav-tools">
+      <button class="btn on" id="btn-toggle-board">Forum</button>
+      <button class="btn" data-open-widget="widget-jobs">Vorgänge</button>
+      <button class="btn" data-open-widget="widget-trace">Chronik</button>
+      <button class="btn" data-open-widget="widget-routing">Schlüssel</button>
+      <button class="btn" data-open-widget="widget-retired">Ruhestand</button>
+      <button class="btn" id="btn-open-config">Konfiguration</button>
+      <button class="btn primary" id="btn-replay-demo" style="display:none;">▶ Szene</button>
+    </div>
+  </header>
+
+  <!-- Hauptbereich: ~70 % Cozy-Büro-Graph + ~30 % Forum-Satellit -->
+  <main id="main-layout">
+    <section class="stage-wrap" id="stage-wrap">
+      <div class="cozy-room-backdrop"></div>
+
+      <!-- Dezentes Studio-HUD + Tracification Desk (Daemon / Keys / Provider) -->
+      <div class="stage-hud">
+        <div class="hud-cluster">
+          <div class="hud-badge"><strong id="hud-mode-badge">LIVE</strong> · <span id="hud-status-text">Verbinde mit Daemon…</span></div>
+        </div>
+        <div class="hud-cluster">
+          <button class="tracification-desk" data-open-widget="widget-routing" title="Daemon, Key-Pool & Provider inspizieren">
+            <span class="desk-core-dot" id="desk-core-dot"></span>
+            <span id="desk-state-label">Daemon bereit</span>
+            <span>·</span>
+            <span class="key-hops-strip" id="desk-key-hops"></span>
+            <span id="desk-provider-label">Provider</span>
+          </button>
+          <div class="hud-badge" id="hud-swarm-summary">0 Agenten</div>
+        </div>
+      </div>
+
+      <!-- Canvas (Beziehungen & Chat-Pakete) + DOM (Cozy-Anime-Porträts & Manga-Blasen) -->
+      <canvas id="swarm-canvas"></canvas>
+      <div class="character-layer" id="character-layer"></div>
+
+      <!-- Legende der 4 Forum-Belege -->
+      <div class="receipt-legend" title="Status der Forum-Benachrichtigungen">
+        <span><i class="r-open"></i>zugestellt <b id="lg-open">0</b></span>
+        <span><i class="r-fetched"></i>abgerufen <b id="lg-fetched">0</b></span>
+        <span><i class="r-seen"></i>gelesen <b id="lg-seen">0</b></span>
+        <span><i class="r-done"></i>geantwortet <b id="lg-done">0</b></span>
+      </div>
+
+      <!-- Schwebendes Fenster 1: Vorgänge & Job-Akte -->
+      <aside class="floating-drawer" id="widget-jobs">
+        <div class="drawer-head">
+          <h3 id="widget-jobs-title">Vorgänge &amp; Akten</h3>
+          <button class="btn" data-close-widget style="padding:2px 8px;">esc</button>
+        </div>
+        <div class="drawer-scroll" id="widget-jobs-body"></div>
+      </aside>
+
+      <!-- Schwebendes Fenster 2: Agenten-Akte & Owner-History -->
+      <aside class="floating-drawer" id="widget-agent">
+        <div class="drawer-head">
+          <h3 id="widget-agent-title">Agenten-Akte</h3>
+          <button class="btn" data-close-widget style="padding:2px 8px;">esc</button>
+        </div>
+        <div class="drawer-scroll" id="widget-agent-body"></div>
+      </aside>
+
+      <!-- Schwebendes Fenster 3: Chronik (Trace mit Filtern & Pause) -->
+      <aside class="floating-drawer" id="widget-trace">
+        <div class="drawer-head">
+          <h3>Chronik &amp; Ereignisse</h3>
+          <div style="display:flex;gap:6px;">
+            <button class="btn" id="btn-trace-pause" style="padding:2px 8px;">pausieren</button>
+            <button class="btn" data-close-widget style="padding:2px 8px;">esc</button>
+          </div>
+        </div>
+        <div class="chip-bar" id="trace-filter-bar">
+          <button class="filter-chip on" data-filter="all">alle</button>
+          <button class="filter-chip" data-filter="job">jobs</button>
+          <button class="filter-chip" data-filter="tool">tools</button>
+          <button class="filter-chip" data-filter="routing">routing</button>
+          <button class="filter-chip" data-filter="board">forum</button>
+        </div>
+        <div class="drawer-scroll" id="widget-trace-body"></div>
+      </aside>
+
+      <!-- Schwebendes Fenster 4: Schlüssel, Routing & Provider-Telemetrie -->
+      <aside class="floating-drawer" id="widget-routing">
+        <div class="drawer-head">
+          <h3>Schlüssel &amp; Routing</h3>
+          <button class="btn" data-close-widget style="padding:2px 8px;">esc</button>
+        </div>
+        <div class="drawer-scroll" id="widget-routing-body"></div>
+      </aside>
+
+      <!-- Schwebendes Fenster 5: Ruhestand & Daemon-Läufe -->
+      <aside class="floating-drawer" id="widget-retired">
+        <div class="drawer-head">
+          <h3>Ruhestand &amp; Läufe</h3>
+          <button class="btn" data-close-widget style="padding:2px 8px;">esc</button>
+        </div>
+        <div class="drawer-scroll" id="widget-retired-body"></div>
+      </aside>
+
+      <!-- Schwebendes Fenster 6: Provider-, Key- & Backend-URL-Konfiguration -->
+      <aside class="floating-drawer" id="widget-config">
+        <div class="drawer-head">
+          <h3>Konfiguration</h3>
+          <button class="btn" data-close-widget style="padding:2px 8px;">esc</button>
+        </div>
+        <div class="drawer-scroll" id="widget-config-body"></div>
+      </aside>
+    </section>
+
+    <!-- Satellitenfenster rechts: Agent Social Board -->
+    <aside class="board-satellite" id="board-satellite">
+      <div class="satellite-head">
+        <span class="satellite-title">Team-Forum</span>
+        <span class="satellite-meta" id="board-summary">0 Beiträge</span>
+      </div>
+      <div class="agent-status-strip" id="board-status-strip"></div>
+      <div class="feed-scroll" id="board-feed"></div>
+    </aside>
+  </main>
+
+  <!-- Untere Composer-Leiste: Echter Job-Auftrag oder Forum-Beitrag -->
+  <div class="composer-bar">
+    <form class="composer-form" id="composer-form">
+      <select id="cmp-kind" aria-label="Aktion">
+        <option value="job">Auftrag einreihen</option>
+        <option value="board">Ins Forum posten</option>
+      </select>
+      <select id="cmp-role" aria-label="Rolle / Ziel"></select>
+      <input id="cmp-input" placeholder="Auftrag an Agenten oder offener Punkt ins Forum (/ fokussiert)…" autocomplete="off" required>
+      <input id="cmp-extra" placeholder="Kontext oder @pings (optional)" autocomplete="off" style="max-width:220px;">
+      <button class="btn primary" type="submit">Senden</button>
+    </form>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. SICHERHEITS-HELFER, BACKEND-URL & FORMATIERUNG (XSS-SCHUTZ)
+ * ============================================================================
+ */
+const $ = (id) => document.getElementById(id);
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;"
+}[c]));
+
+function toast(msg) {
+  const el = $("toast");
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+function getBackendBaseUrl() {
+  const stored = localStorage.getItem("factory_backend_url");
+  if (stored !== null) return stored;
+  const proto = window.location.protocol;
+  if (proto === "http:" || proto === "https:") return "";
+  return "http://127.0.0.1:7717";
+}
+
+function resolveApiUrl(path) {
+  if (/^https?:\/\//i.test(path)) return path;
+  const base = getBackendBaseUrl().replace(/\/$/, "");
+  return base ? base + path : path;
+}
+
+async function api(path, options) {
+  const url = resolveApiUrl(path);
+  const res = await fetch(url, options);
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || "HTTP " + res.status);
+  return data;
+}
+
+function fmtTime(iso) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+}
+
+function fmtNum(n) {
+  const val = Number(n || 0);
+  return val >= 1000 ? (val / 1000).toFixed(val >= 10000 ? 0 : 1) + "k" : String(val);
+}
+
+/**
+ * ============================================================================
+ * 2. VERSIONIERTE CHARAKTER-IDENTITÄTEN & COZY-ANIME PORTRAIT ENGINE
+ * - Eindeutige Agent-ID bestimmt die Identität (Rolle ist nur Beschriftung).
+ * - Geschlecht/Präsentation ist Teil der Figur und unabhängig von der Rolle.
+ * ============================================================================
+ */
+const IDENTITY_STORAGE_KEY = "factory_character_identities_v4";
+
+const PALETTE_THEMES = {
+  lime:     { name: "Limone",   accent: "#d7ff3f", glow: "rgba(215, 255, 63, 0.20)",  bgSoft: "rgba(215, 255, 63, 0.14)",  bubbleBg: "#f6ffe0" },
+  lavender: { name: "Lavendel", accent: "#c7a4ff", glow: "rgba(199, 164, 255, 0.22)", bgSoft: "rgba(199, 164, 255, 0.15)", bubbleBg: "#f5efff" },
+  mint:     { name: "Mint",     accent: "#74f2c8", glow: "rgba(116, 242, 200, 0.22)", bgSoft: "rgba(116, 242, 200, 0.15)", bubbleBg: "#e9fff7" },
+  sky:      { name: "Sky",      accent: "#82ceff", glow: "rgba(130, 206, 255, 0.22)", bgSoft: "rgba(130, 206, 255, 0.15)", bubbleBg: "#ecf8ff" },
+  peach:    { name: "Peach",    accent: "#ffb48a", glow: "rgba(255, 180, 138, 0.22)", bgSoft: "rgba(255, 180, 138, 0.15)", bubbleBg: "#fff3ec" },
+  sakura:   { name: "Sakura",   accent: "#ffa3c7", glow: "rgba(255, 163, 199, 0.22)", bgSoft: "rgba(255, 163, 199, 0.15)", bubbleBg: "#fff0f6" }
+};
+
+const CURATED_CHARACTERS = {
+  main:         { name: "Kuro",    presentation: "männlich", faceShape: "oval",   hairStyle: "messy-crop",    hairColor: "#283046", eyeColor: "#94c91e", accessory: "lime-pin",   theme: "lime" },
+  orchestrator: { name: "Kuro",    presentation: "männlich", faceShape: "oval",   hairStyle: "messy-crop",    hairColor: "#283046", eyeColor: "#94c91e", accessory: "lime-pin",   theme: "lime" },
+  mia:          { name: "Mia",     presentation: "weiblich", faceShape: "soft",   hairStyle: "soft-bob",      hairColor: "#7c65b8", eyeColor: "#463573", accessory: "hairclip",   theme: "lavender" },
+  thinker:      { name: "Mia",     presentation: "weiblich", faceShape: "soft",   hairStyle: "soft-bob",      hairColor: "#7c65b8", eyeColor: "#463573", accessory: "hairclip",   theme: "lavender" },
+  camilla:      { name: "Camilla", presentation: "weiblich", faceShape: "heart",  hairStyle: "side-ponytail", hairColor: "#398f7c", eyeColor: "#1d574a", accessory: "headphones", theme: "mint" },
+  editor:       { name: "Camilla", presentation: "weiblich", faceShape: "heart",  hairStyle: "side-ponytail", hairColor: "#398f7c", eyeColor: "#1d574a", accessory: "headphones", theme: "mint" },
+  ren:          { name: "Ren",     presentation: "männlich", faceShape: "oval",   hairStyle: "short-spiky",   hairColor: "#4975a6", eyeColor: "#244061", accessory: "freckles",   theme: "sky" },
+  crosscheck:   { name: "Ren",     presentation: "männlich", faceShape: "oval",   hairStyle: "short-spiky",   hairColor: "#4975a6", eyeColor: "#244061", accessory: "freckles",   theme: "sky" },
+  sora:         { name: "Sora",    presentation: "neutral",  faceShape: "round",  hairStyle: "twin-tucks",    hairColor: "#c47652", eyeColor: "#5e3624", accessory: "glasses",    theme: "peach" },
+  harvest:      { name: "Sora",    presentation: "neutral",  faceShape: "round",  hairStyle: "twin-tucks",    hairColor: "#c47652", eyeColor: "#5e3624", accessory: "glasses",    theme: "peach" }
+};
+
+function fnv1aHash(str) {
+  let h = 2166136261 >>> 0;
+  const s = String(str);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function resolveCharacterProfile(agentId, roleHint = "") {
+  const idKey = String(agentId || "").toLowerCase();
+  const roleKey = String(roleHint || "").toLowerCase();
+
+  const curated = CURATED_CHARACTERS[idKey] || CURATED_CHARACTERS[roleKey];
+  if (curated) {
+    return {
+      version: 4,
+      id: idKey,
+      ...curated,
+      palette: PALETTE_THEMES[curated.theme] || PALETTE_THEMES.mint
+    };
+  }
+
+  let cache = {};
+  try {
+    cache = JSON.parse(localStorage.getItem(IDENTITY_STORAGE_KEY) || "{}");
+  } catch (_) {
+    cache = {};
+  }
+  if (cache[idKey] && cache[idKey].version === 4) {
+    return {
+      ...cache[idKey],
+      palette: PALETTE_THEMES[cache[idKey].theme] || PALETTE_THEMES.sky
+    };
+  }
+
+  const seed = fnv1aHash(idKey);
+  const themes = Object.keys(PALETTE_THEMES);
+  const hairStyles = ["soft-bob", "short-spiky", "side-ponytail", "twin-tucks", "messy-crop"];
+  const hairColors = ["#5d6ec2", "#c76b98", "#489c84", "#c4844d", "#7b62b5", "#4a7eb0"];
+  const accessories = ["glasses", "headphones", "hairclip", "freckles", "lime-pin"];
+  const presentations = ["weiblich", "männlich", "neutral"];
+  const faceShapes = ["soft", "oval", "round", "heart"];
+
+  const theme = themes[seed % themes.length];
+  const rawName = (roleHint || idKey.replace(/^agent-/, "")).replace(/^\w/, (c) => c.toUpperCase());
+
+  const profile = {
+    version: 4,
+    id: idKey,
+    name: rawName,
+    presentation: presentations[(seed >>> 2) % presentations.length],
+    faceShape: faceShapes[(seed >>> 4) % faceShapes.length],
+    hairStyle: hairStyles[(seed >>> 6) % hairStyles.length],
+    hairColor: hairColors[(seed >>> 9) % hairColors.length],
+    eyeColor: "#283047",
+    accessory: accessories[(seed >>> 12) % accessories.length],
+    theme
+  };
+
+  cache[idKey] = profile;
+  try {
+    localStorage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(cache));
+  } catch (_) {}
+
+  return {
+    ...profile,
+    palette: PALETTE_THEMES[theme]
+  };
+}
+
+function buildAnimeSVG(profile, expression = "idle", isBlinking = false) {
+  const { palette, hairColor, hairStyle, accessory, presentation, eyeColor, faceShape } = profile;
+  const skin = "#ffe7d6";
+  const blush = "#ff9db6";
+  const iris = eyeColor || "#283047";
+
+  let facePath = `<rect x="21" y="23" width="38" height="35" rx="17" fill="${skin}"/>`;
+  if (faceShape === "round") {
+    facePath = `<rect x="20" y="24" width="40" height="34" rx="18.5" fill="${skin}"/>`;
+  } else if (faceShape === "heart") {
+    facePath = `<path d="M21 34 Q21 22 40 22 Q59 22 59 34 Q59 51 40 58 Q21 51 21 34 Z" fill="${skin}"/>`;
+  }
+
+  let eyes = "";
+  if (expression === "sleepy" || isBlinking) {
+    eyes = `
+      <path d="M25 42 Q29.5 45.5 34 42" stroke="#252a3d" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+      <path d="M46 42 Q50.5 45.5 55 42" stroke="#252a3d" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+    `;
+  } else if (expression === "happy" || expression === "relieved") {
+    eyes = `
+      <path d="M25 42 Q29.5 36.5 34 42" stroke="#252a3d" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M46 42 Q50.5 36.5 55 42" stroke="#252a3d" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M24 35.5 Q29.5 33.5 34 35.5" stroke="#252a3d" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+      <path d="M46 35.5 Q50.5 33.5 56 35.5" stroke="#252a3d" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+    `;
+  } else if (expression === "surprised" || expression === "curious") {
+    const r = expression === "surprised" ? 4.6 : 4.2;
+    eyes = `
+      <circle cx="29.5" cy="40.5" r="${r}" fill="${iris}"/>
+      <circle cx="28" cy="38.8" r="1.6" fill="#fff"/>
+      <circle cx="50.5" cy="40.5" r="${r}" fill="${iris}"/>
+      <circle cx="49" cy="38.8" r="1.6" fill="#fff"/>
+      <path d="M24.5 33.5 Q29.5 31 34 34" stroke="#252a3d" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+      <path d="M46 34 Q50.5 31 55.5 33.5" stroke="#252a3d" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    `;
+  } else if (expression === "thinking") {
+    eyes = `
+      <ellipse cx="31" cy="40" rx="3.7" ry="4.1" fill="${iris}"/>
+      <circle cx="30" cy="38.5" r="1.3" fill="#fff"/>
+      <ellipse cx="52" cy="40" rx="3.7" ry="4.1" fill="${iris}"/>
+      <circle cx="51" cy="38.5" r="1.3" fill="#fff"/>
+      <path d="M24 35 L33.5 36" stroke="#252a3d" stroke-width="1.6" stroke-linecap="round"/>
+      <path d="M46.5 34.5 Q51 32.5 56 35" stroke="#252a3d" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    `;
+  } else if (expression === "focused" || expression === "working" || expression === "confident") {
+    eyes = `
+      <ellipse cx="29.5" cy="41" rx="3.9" ry="3.8" fill="${iris}"/>
+      <circle cx="28.2" cy="39.6" r="1.35" fill="#fff"/>
+      <ellipse cx="50.5" cy="41" rx="3.9" ry="3.8" fill="${iris}"/>
+      <circle cx="49.2" cy="39.6" r="1.35" fill="#fff"/>
+      <path d="M24.5 36 L34 37.2" stroke="#252a3d" stroke-width="1.9" stroke-linecap="round"/>
+      <path d="M55.5 36 L46 37.2" stroke="#252a3d" stroke-width="1.9" stroke-linecap="round"/>
+    `;
+  } else if (expression === "concerned" || expression === "blocked") {
+    eyes = `
+      <ellipse cx="29.5" cy="41.5" rx="3.6" ry="4" fill="${iris}"/>
+      <circle cx="28.3" cy="40" r="1.2" fill="#fff"/>
+      <ellipse cx="50.5" cy="41.5" rx="3.6" ry="4" fill="${iris}"/>
+      <circle cx="49.3" cy="40" r="1.2" fill="#fff"/>
+      <path d="M24 36.5 L33.5 34.8" stroke="#252a3d" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M56 36.5 L46.5 34.8" stroke="#252a3d" stroke-width="1.8" stroke-linecap="round"/>
+    `;
+  } else {
+    eyes = `
+      <ellipse cx="29.5" cy="41" rx="4" ry="4.4" fill="${iris}"/>
+      <circle cx="28.1" cy="39.3" r="1.45" fill="#ffffff"/>
+      <circle cx="30.8" cy="42.4" r="0.7" fill="#ffffff" opacity="0.8"/>
+      <ellipse cx="50.5" cy="41" rx="4" ry="4.4" fill="${iris}"/>
+      <circle cx="49.1" cy="39.3" r="1.45" fill="#ffffff"/>
+      <circle cx="51.8" cy="42.4" r="0.7" fill="#ffffff" opacity="0.8"/>
+    `;
+  }
+
+  let mouth = `<path d="M36.5 51 Q40 54 43.5 51" stroke="#854f5c" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  if (expression === "happy") {
+    mouth = `<path d="M35.5 50 Q40 56.5 44.5 50 Z" fill="#ff8ea6" stroke="#854f5c" stroke-width="1.5"/>`;
+  } else if (expression === "confident") {
+    mouth = `<path d="M36 51.5 Q40.5 54 44.5 49.5" stroke="#854f5c" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  } else if (expression === "surprised" || expression === "sleepy") {
+    mouth = `<circle cx="40" cy="51.8" r="${expression === "surprised" ? 2.4 : 1.8}" fill="#ff9eb5" stroke="#854f5c" stroke-width="1.4"/>`;
+  } else if (expression === "concerned" || expression === "blocked") {
+    mouth = `<path d="M36.5 53 Q40 50.5 43.5 53" stroke="#854f5c" stroke-width="1.9" fill="none" stroke-linecap="round"/>`;
+  } else if (expression === "thinking") {
+    mouth = `<path d="M37.5 51.5 L42.5 51.5" stroke="#854f5c" stroke-width="1.9" stroke-linecap="round"/>`;
+  }
+
+  let backHair = `<path d="M19 33 Q19 14 40 14 Q61 14 61 33 Z" fill="${hairColor}"/>`;
+  if (hairStyle === "soft-bob") {
+    backHair = `<path d="M16 34 Q16 13 40 13 Q64 13 64 34 L65 57 Q40 61 15 57 Z" fill="${hairColor}"/>`;
+  } else if (hairStyle === "side-ponytail") {
+    backHair = `
+      <path d="M19 32 Q21 14 40 14 Q59 14 61 32 Z" fill="${hairColor}"/>
+      <path d="M57 23 Q74 26 71 49 Q62 46 56 35 Z" fill="${hairColor}"/>
+    `;
+  } else if (hairStyle === "twin-tucks") {
+    backHair = `
+      <circle cx="17" cy="24" r="8" fill="${hairColor}"/>
+      <circle cx="63" cy="24" r="8" fill="${hairColor}"/>
+      <path d="M19 33 Q19 14 40 14 Q61 14 61 33 Z" fill="${hairColor}"/>
+    `;
+  }
+
+  let frontHair = `<path d="M19 33 Q26 20 40 24 Q54 20 61 33 Q51 26 40 29 Q29 26 19 33 Z" fill="${hairColor}"/>`;
+  if (hairStyle === "short-spiky" || hairStyle === "messy-crop") {
+    frontHair = `<path d="M18 33 L24 17 L32 25 L40 14 L48 25 L56 17 L62 33 Q49 26 40 29 Q31 26 18 33 Z" fill="${hairColor}"/>`;
+  }
+
+  let acc = "";
+  if (accessory === "glasses") {
+    acc = `
+      <rect x="22.5" y="36.5" width="14" height="9.5" rx="3" fill="none" stroke="${palette.accent}" stroke-width="1.8"/>
+      <rect x="43.5" y="36.5" width="14" height="9.5" rx="3" fill="none" stroke="${palette.accent}" stroke-width="1.8"/>
+      <line x1="36.5" y1="41" x2="43.5" y2="41" stroke="${palette.accent}" stroke-width="1.8"/>
+    `;
+  } else if (accessory === "headphones") {
+    acc = `
+      <path d="M14 40 A26 26 0 0 1 66 40" fill="none" stroke="${palette.accent}" stroke-width="3.2" stroke-linecap="round"/>
+      <rect x="11" y="35" width="6.5" height="13" rx="3.2" fill="${palette.accent}"/>
+      <rect x="62.5" y="35" width="6.5" height="13" rx="3.2" fill="${palette.accent}"/>
+    `;
+  } else if (accessory === "hairclip") {
+    acc = `<rect x="48" y="20.5" width="10.5" height="4.4" rx="2.2" fill="${palette.accent}" transform="rotate(14 48 20.5)"/>`;
+  } else if (accessory === "lime-pin") {
+    acc = `<polygon points="24,21.5 28.5,19.5 27.5,25 22,25" fill="${palette.accent}"/>`;
+  } else if (accessory === "freckles") {
+    acc = `
+      <circle cx="25.5" cy="46.5" r="1" fill="#c97a63"/>
+      <circle cx="28.5" cy="47.5" r="1" fill="#c97a63"/>
+      <circle cx="51.5" cy="46.5" r="1" fill="#c97a63"/>
+      <circle cx="54.5" cy="47.5" r="1" fill="#c97a63"/>
+    `;
+  }
+
+  const outfitColor = presentation === "männlich" ? "#263047" : presentation === "weiblich" ? "#392947" : "#24373d";
+
+  return `
+    <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="80" height="80" fill="${palette.bgSoft}"/>
+      ${backHair}
+      <path d="M16 78 Q21 61 40 61 Q59 61 64 78 Z" fill="${outfitColor}" stroke="${palette.accent}" stroke-width="1.4"/>
+      <rect x="35" y="54" width="10" height="9" rx="4" fill="${skin}"/>
+      ${facePath}
+      <ellipse cx="26.5" cy="47.5" rx="4.2" ry="2.2" fill="${blush}" opacity="0.52"/>
+      <ellipse cx="53.5" cy="47.5" rx="4.2" ry="2.2" fill="${blush}" opacity="0.52"/>
+      ${eyes}
+      ${mouth}
+      ${frontHair}
+      ${acc}
+    </svg>
+  `;
+}
+
+/**
+ * ============================================================================
+ * 3. ZENTRALER ZUSTAND & HYBRIDE TOPOLOGIE-ENGINE
+ * ============================================================================
+ */
+const PREFERRED_ANCHORS = {
+  main:         { x: 0.50, y: 0.22 },
+  orchestrator: { x: 0.50, y: 0.22 },
+  mia:          { x: 0.23, y: 0.53 },
+  thinker:      { x: 0.23, y: 0.53 },
+  camilla:      { x: 0.77, y: 0.53 },
+  editor:       { x: 0.77, y: 0.53 },
+  ren:          { x: 0.50, y: 0.79 },
+  crosscheck:   { x: 0.50, y: 0.79 },
+  sora:         { x: 0.80, y: 0.24 },
+  harvest:      { x: 0.20, y: 0.24 }
+};
+
+const state = {
+  mode: "live",
+  agents: new Map(),
+  structuralEdges: [],
+  chatPackets: [],
+  activeEdgeHighlights: new Map(),
+  threads: [],
+  boardStatuses: [],
+  jobs: [],
+  routing: { keys: [] },
+  statusMeta: { queue: 0, running: null, runningJobs: [], modell: "—", board: {} },
+  retiredAgents: [],
+  runs: [],
+  traceEvents: [],
+  tracePaused: false,
+  traceFilter: "all",
+  highlightedIds: new Set(),
+  demoTimers: []
+};
+
+function edgeKey(a, b) {
+  return [String(a), String(b)].sort().join("|");
+}
+
+function computeAdaptiveAvatarSize() {
+  const count = Math.max(1, state.agents.size);
+  if (count <= 4) return 104;
+  if (count <= 6) return 96;
+  return 90;
+}
+
+function placeNewAgentTopologically(agentId, role, connectedPeerIds = []) {
+  const idKey = String(agentId).toLowerCase();
+  const roleKey = String(role || "").toLowerCase();
+
+  let startX = 0.5;
+  let startY = 0.5;
+
+  const existingPeers = connectedPeerIds
+    .map((pid) => state.agents.get(pid))
+    .filter(Boolean);
+
+  if (existingPeers.length > 0) {
+    const avgX = existingPeers.reduce((s, p) => s + p.x, 0) / existingPeers.length;
+    const avgY = existingPeers.reduce((s, p) => s + p.y, 0) / existingPeers.length;
+    const angle = (fnv1aHash(idKey) % 360) * (Math.PI / 180);
+    startX = avgX + Math.cos(angle) * 0.22;
+    startY = avgY + Math.sin(angle) * 0.20;
+  } else if (PREFERRED_ANCHORS[idKey]) {
+    startX = PREFERRED_ANCHORS[idKey].x;
+    startY = PREFERRED_ANCHORS[idKey].y;
+  } else if (PREFERRED_ANCHORS[roleKey] && ![...state.agents.values()].some((a) => a.role.toLowerCase() === roleKey)) {
+    startX = PREFERRED_ANCHORS[roleKey].x;
+    startY = PREFERRED_ANCHORS[roleKey].y;
+  } else {
+    const seed = fnv1aHash(idKey);
+    const angle = ((seed % 360) * Math.PI) / 180;
+    startX = 0.5 + Math.cos(angle) * 0.31;
+    startY = 0.5 + Math.sin(angle) * 0.27;
+  }
+
+  let x = Math.max(0.14, Math.min(0.86, startX));
+  let y = Math.max(0.18, Math.min(0.82, startY));
+  const minDist = 0.19;
+
+  for (let step = 0; step < 36; step++) {
+    let fx = 0;
+    let fy = 0;
+
+    for (const other of state.agents.values()) {
+      const dx = x - other.x;
+      const dy = y - other.y;
+      const dist = Math.hypot(dx, dy) || 0.001;
+      if (dist < minDist) {
+        const push = (minDist - dist) * 0.45;
+        fx += (dx / dist) * push;
+        fy += (dy / dist) * push;
+      }
+    }
+
+    for (const peer of existingPeers) {
+      const dx = peer.x - x;
+      const dy = peer.y - y;
+      const dist = Math.hypot(dx, dy) || 0.001;
+      if (dist > 0.28) {
+        fx += (dx / dist) * 0.02;
+        fy += (dy / dist) * 0.02;
+      }
+    }
+
+    x = Math.max(0.14, Math.min(0.86, x + fx));
+    y = Math.max(0.18, Math.min(0.82, y + fy));
+  }
+
+  return { x, y };
+}
+
+function humanStatusLabel(status, role) {
+  const map = {
+    working: "arbeitet",
+    active: "bereit",
+    idle: "bereit",
+    sleeping: "schläft",
+    blocked: "wartet",
+    done: "fertig",
+    reviewing: "prüft"
+  };
+  const verb = map[status] || status || "bereit";
+  return role ? `${role} · ${verb}` : verb;
+}
+
+function expressionForStatus(status, customExpr) {
+  if (customExpr) return customExpr;
+  switch (status) {
+    case "working": return "focused";
+    case "reviewing": return "curious";
+    case "sleeping": return "sleepy";
+    case "blocked": return "concerned";
+    case "done": return "relieved";
+    default: return "idle";
+  }
+}
+
+function upsertAgentNode(data, { animateSpawn = false, connectedPeers = [] } = {}) {
+  const id = String(data.id);
+  const profile = resolveCharacterProfile(id, data.role || data.name);
+  const existing = state.agents.get(id);
+
+  if (existing) {
+    existing.role = data.role || existing.role;
+    existing.owner = data.owner || existing.owner;
+    existing.status = data.status || existing.status;
+    existing.expression = expressionForStatus(existing.status, data.expression);
+    existing.jobs = data.jobs ?? existing.jobs;
+    existing.tokens = data.tokens ?? existing.tokens;
+    if (typeof data.x === "number") existing.x = data.x;
+    if (typeof data.y === "number") existing.y = data.y;
+    syncAgentElement(existing);
+    return existing;
+  }
+
+  const pos = (typeof data.x === "number" && typeof data.y === "number")
+    ? { x: data.x, y: data.y }
+    : placeNewAgentTopologically(id, data.role, connectedPeers);
+
+  const node = {
+    id,
+    profile,
+    displayName: data.name || profile.name,
+    role: data.role || id,
+    owner: data.owner || "main",
+    status: data.status || "idle",
+    expression: expressionForStatus(data.status || "idle", data.expression),
+    jobs: data.jobs || 0,
+    tokens: data.tokens || 0,
+    x: pos.x,
+    y: pos.y,
+    isBlinking: false,
+    nextBlinkAt: performance.now() + 1400 + (fnv1aHash(id) % 2600)
+  };
+
+  state.agents.set(id, node);
+  mountAgentElement(node, animateSpawn);
+  updateAllAvatarSizes();
+  return node;
+}
+
+function removeAgentNode(id) {
+  const el = document.getElementById("node-" + CSS.escape(id));
+  if (el) {
+    el.classList.add("retiring");
+    setTimeout(() => {
+      state.agents.delete(id);
+      el.remove();
+      updateAllAvatarSizes();
+    }, 520);
+  } else {
+    state.agents.delete(id);
+    updateAllAvatarSizes();
+  }
+}
+
+function updateAllAvatarSizes() {
+  const size = computeAdaptiveAvatarSize();
+  document.documentElement.style.setProperty("--avatar-size", size + "px");
+  $("hud-swarm-summary").textContent = `${state.agents.size} Agenten im Schwarm`;
+}
+
+function mountAgentElement(node, animateSpawn) {
+  const layer = $("character-layer");
+  const el = document.createElement("div");
+  el.id = "node-" + node.id;
+  el.className = `agent-node ${node.status}`;
+  el.style.left = `${node.x * 100}%`;
+  el.style.top = `${node.y * 100}%`;
+  el.style.setProperty("--char-accent", node.profile.palette.accent);
+  el.style.setProperty("--char-glow", node.profile.palette.glow);
+
+  const doppelt = [...state.agents.values()].filter((a) => a.role === node.role).length > 1;
+  const labelName = doppelt ? `${node.displayName} · ${node.id.slice(-3)}` : node.displayName;
+
+  el.innerHTML = `
+    <div class="manga-dialog pos-top" id="dialog-${esc(node.id)}"
+         style="--bubble-bg:${node.profile.palette.bubbleBg};--bubble-border:${node.profile.palette.accent};">
+      <div class="manga-speaker" id="dialog-who-${esc(node.id)}"></div>
+      <div class="manga-line" id="dialog-txt-${esc(node.id)}"></div>
+    </div>
+    <div class="portrait-shell">
+      <span class="zzz-tag">zZ</span>
+      <span class="done-badge">✓</span>
+      <div id="svg-host-${esc(node.id)}">${buildAnimeSVG(node.profile, node.expression, node.isBlinking)}</div>
+    </div>
+    <div class="node-caption">
+      <div class="node-name">${esc(labelName)}</div>
+      <div class="node-status-line">
+        <i class="status-icon-dot ${esc(node.status)}" id="dot-${esc(node.id)}"></i>
+        <span id="stat-${esc(node.id)}">${esc(humanStatusLabel(node.status, node.role))}</span>
+      </div>
+    </div>
+  `;
+
+  el.addEventListener("click", () => openAgentDrawer(node.id));
+  layer.appendChild(el);
+
+  if (animateSpawn) {
+    el.classList.add("spawning");
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.remove("spawning")));
+  }
+}
+
+function syncAgentElement(node) {
+  const el = document.getElementById("node-" + CSS.escape(node.id));
+  if (!el) return;
+
+  el.style.left = `${node.x * 100}%`;
+  el.style.top = `${node.y * 100}%`;
+  el.className = `agent-node ${node.status}${state.highlightedIds.has(node.id) ? " highlighted" : ""}`;
+
+  const svgHost = document.getElementById("svg-host-" + node.id);
+  if (svgHost) svgHost.innerHTML = buildAnimeSVG(node.profile, node.expression, node.isBlinking);
+
+  const dot = document.getElementById("dot-" + node.id);
+  if (dot) dot.className = `status-icon-dot ${node.status}`;
+
+  const stat = document.getElementById("stat-" + node.id);
+  if (stat) stat.textContent = humanStatusLabel(node.status, node.role);
+}
+
+const dialogTimers = new Map();
+
+function showMangaDialog(agentId, speakerLabel, text, durationMs = 4600) {
+  const node = state.agents.get(agentId);
+  const box = document.getElementById("dialog-" + agentId);
+  const whoEl = document.getElementById("dialog-who-" + agentId);
+  const txtEl = document.getElementById("dialog-txt-" + agentId);
+  if (!node || !box || !whoEl || !txtEl) return;
+
+  let placement = "pos-top";
+  const neighborAbove = [...state.agents.values()].some(
+    (other) => other.id !== node.id && Math.abs(other.x - node.x) < 0.16 && other.y < node.y && (node.y - other.y) < 0.24
+  );
+  if (node.y < 0.26 || neighborAbove) {
+    placement = node.x > 0.55 ? "pos-left" : "pos-right";
+  }
+
+  box.classList.remove("pos-top", "pos-left", "pos-right");
+  box.classList.add(placement);
+
+  whoEl.textContent = speakerLabel;
+  txtEl.textContent = text;
+  box.classList.add("show");
+
+  clearTimeout(dialogTimers.get(agentId));
+  if (durationMs > 0) {
+    dialogTimers.set(agentId, setTimeout(() => box.classList.remove("show"), durationMs));
+  }
+}
+
+function hideMangaDialog(agentId) {
+  const box = document.getElementById("dialog-" + agentId);
+  if (box) box.classList.remove("show");
+}
+
+/**
+ * ============================================================================
+ * 4. CANVAS-ENGINE: STRUKTURELLE VERBINDUNGEN & WANDERNDE CHAT-SYMBOLE
+ * ============================================================================
+ */
+let canvas, ctx;
+
+function resizeStageCanvas() {
+  if (!canvas) return;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+function curveControlPoint(ax, ay, bx, by) {
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  const dx = bx - ax;
+  const dy = by - ay;
+  return { cx: mx - dy * 0.11, cy: my + dx * 0.11 };
+}
+
+function quadBezierPoint(t, p0, p1, p2) {
+  const u = 1 - t;
+  return u * u * p0 + 2 * u * t * p1 + t * t * p2;
+}
+
+function sendChatPacket(fromId, toId, onArrivalCallback = null) {
+  const from = state.agents.get(fromId);
+  const to = state.agents.get(toId);
+  if (!from || !to) {
+    if (onArrivalCallback) onArrivalCallback();
+    return;
+  }
+
+  const color = from.profile.palette.accent;
+  const durationMs = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 250 : 1250;
+
+  state.activeEdgeHighlights.set(edgeKey(fromId, toId), {
+    color,
+    until: performance.now() + durationMs + 900
+  });
+
+  state.chatPackets.push({
+    fromId,
+    toId,
+    startTime: performance.now(),
+    durationMs,
+    color,
+    onArrive: onArrivalCallback
+  });
+}
+
+function renderStageLoop(now) {
+  if (!ctx || !canvas) return;
+  const rect = canvas.parentElement.getBoundingClientRect();
+  const w = rect.width;
+  const h = rect.height;
+
+  ctx.clearRect(0, 0, w, h);
+
+  for (const node of state.agents.values()) {
+    if (node.status === "sleeping") continue;
+    if (now >= node.nextBlinkAt) {
+      node.isBlinking = true;
+      syncAgentElement(node);
+      node.nextBlinkAt = now + 2600 + (fnv1aHash(node.id + Math.floor(now / 1000)) % 2800);
+      setTimeout(() => {
+        node.isBlinking = false;
+        syncAgentElement(node);
+      }, 145);
+    }
+  }
+
+  for (const edge of state.structuralEdges) {
+    const a = state.agents.get(edge.from);
+    const b = state.agents.get(edge.to);
+    if (!a || !b) continue;
+
+    const ax = a.x * w;
+    const ay = a.y * h;
+    const bx = b.x * w;
+    const by = b.y * h;
+    const { cx, cy } = curveControlPoint(ax, ay, bx, by);
+
+    const k = edgeKey(edge.from, edge.to);
+    const activeGlow = state.activeEdgeHighlights.get(k);
+    const isHighlighted = (state.highlightedIds.has(a.id) && state.highlightedIds.has(b.id)) ||
+                          (activeGlow && activeGlow.until > now);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo(cx, cy, bx, by);
+    if (isHighlighted) {
+      ctx.strokeStyle = activeGlow?.color || "#d7ff3f";
+      ctx.lineWidth = 2.6;
+      ctx.globalAlpha = 0.88;
+    } else {
+      ctx.strokeStyle = "rgba(246, 243, 236, 0.14)";
+      ctx.lineWidth = Math.min(2.4, 1.3 + (edge.weight || 1) * 0.25);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  for (let i = state.chatPackets.length - 1; i >= 0; i--) {
+    const pkt = state.chatPackets[i];
+    const a = state.agents.get(pkt.fromId);
+    const b = state.agents.get(pkt.toId);
+    if (!a || !b) {
+      state.chatPackets.splice(i, 1);
+      continue;
+    }
+
+    const elapsed = now - pkt.startTime;
+    const rawT = Math.min(1, Math.max(0, elapsed / pkt.durationMs));
+    const t = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+
+    const ax = a.x * w;
+    const ay = a.y * h;
+    const bx = b.x * w;
+    const by = b.y * h;
+    const { cx, cy } = curveControlPoint(ax, ay, bx, by);
+
+    if (!state.structuralEdges.some((e) => edgeKey(e.from, e.to) === edgeKey(pkt.fromId, pkt.toId))) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo(cx, cy, bx, by);
+      ctx.strokeStyle = pkt.color;
+      ctx.globalAlpha = 0.45;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    const px = quadBezierPoint(t, ax, cx, bx);
+    const py = quadBezierPoint(t, ay, cy, by);
+
+    ctx.save();
+    ctx.fillStyle = pkt.color;
+    ctx.shadowColor = pkt.color;
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.roundRect(px - 14, py - 10, 28, 20, 10);
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(px - 4, py + 9);
+    ctx.lineTo(px - 9, py + 13);
+    ctx.lineTo(px + 1, py + 9);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = "#10121a";
+    [-5, 0, 5].forEach((dx) => {
+      ctx.beginPath();
+      ctx.arc(px + dx, py, 1.6, 0, Math.PI * 2);
+      ctx.fill();
+    });
+    ctx.restore();
+
+    if (rawT >= 1) {
+      state.chatPackets.splice(i, 1);
+      if (typeof pkt.onArrive === "function") pkt.onArrive();
+    }
+  }
+
+  requestAnimationFrame(renderStageLoop);
+}
+
+/**
+ * ============================================================================
+ * 5. TEAM-FORUM (SOCIAL BOARD MIT 4-STUFIGEN RECEIPTS & VERKNÜPFUNGEN)
+ * ============================================================================
+ */
+function renderBoardSatellite() {
+  const statusStrip = $("board-status-strip");
+  const feedEl = $("board-feed");
+
+  const openThreads = state.threads.filter((t) => t.status === "open").length;
+  $("board-summary").textContent = `${state.threads.length} Threads · ${openThreads} offen`;
+
+  if (state.boardStatuses.length > 0) {
+    statusStrip.style.display = "flex";
+    statusStrip.innerHTML = state.boardStatuses.slice(0, 6).map((s) => {
+      const prof = resolveCharacterProfile(s.role, s.role);
+      const openInfo = s.openTasks?.length ? ` · offen: ${s.openTasks.join(", ")}` : "";
+      return `
+        <div class="status-item">
+          <span class="mini-face" style="width:20px;height:20px;border-radius:6px;">${buildAnimeSVG(prof, s.state === "working" ? "focused" : "idle", false)}</span>
+          <span><b>${esc(prof.name)}</b> (${esc(s.role)}) · ${esc(s.state)} · ${esc(s.summary || "")}${esc(openInfo)}</span>
+        </div>
+      `;
+    }).join("");
+  } else {
+    statusStrip.style.display = "none";
+  }
+
+  if (!state.threads.length) {
+    feedEl.innerHTML = `<div class="sub-card" style="color:var(--muted);">Forum ist aktuell leer. Offene Punkte und Fragen erscheinen hier.</div>`;
+    return;
+  }
+
+  feedEl.innerHTML = "";
+  const ordered = state.threads.slice().reverse();
+
+  ordered.forEach((t, idx) => {
+    const authorProf = resolveCharacterProfile(t.author, t.author);
+    const involvedRoles = new Set([
+      String(t.author || "").toLowerCase(),
+      ...(t.comments || []).map((c) => String(c.author || "").toLowerCase()),
+      ...(t.pings || []).map((p) => String(p.role || "").toLowerCase())
+    ]);
+
+    const card = document.createElement("article");
+    card.className = `feed-card ${idx === 0 ? "fresh" : ""}`;
+
+    const receiptsHTML = (t.pings || []).length
+      ? `<div class="receipt-row">${t.pings.map((p) => {
+          const r = (t.receipts || {})[p.role] || {};
+          const st = r.answeredAt ? "done" : r.seenAt ? "seen" : r.fetchedAt ? "fetched" : (p.state || "open");
+          const label = { open: "zugestellt", fetched: "abgerufen", seen: "gelesen", done: "geantwortet" }[st] || st;
+          return `<span class="rc-chip ${esc(st)}">@${esc(p.role)} · ${esc(label)}</span>`;
+        }).join("")}</div>`
+      : "";
+
+    const commentsHTML = (t.comments || []).length
+      ? `<div class="card-replies">${t.comments.slice(-3).map((c) => {
+          const cProf = resolveCharacterProfile(c.author, c.author);
+          return `
+            <div class="reply-row">
+              <span class="reply-face">${buildAnimeSVG(cProf, "happy", false)}</span>
+              <div><b>${esc(cProf.name)}:</b> ${esc(c.body)}</div>
+            </div>
+          `;
+        }).join("")}</div>`
+      : "";
+
+    const linkedJob = state.jobs.find((j) => j.threadId === t.id || j.id === t.jobId);
+    const jobBtn = linkedJob
+      ? `<button class="job-ref-btn" data-open-job="${esc(linkedJob.id)}">Akte #${esc(linkedJob.id.slice(-6))}</button>`
+      : "";
+
+    card.innerHTML = `
+      <div class="card-top">
+        <div class="mini-face" style="border-color:${authorProf.palette.accent}">
+          ${buildAnimeSVG(authorProf, t.status === "closed" ? "relieved" : "idle", false)}
+        </div>
+        <div class="card-author">
+          <strong>${esc(authorProf.name)}</strong>
+          <span>${esc(t.author)} · ${esc(fmtTime(t.createdAt))}</span>
+        </div>
+        <span class="card-pill ${t.status === "closed" ? "closed" : "open"}">${t.status === "closed" ? "gelöst" : "offen"}</span>
+      </div>
+      <div class="card-title">${esc(t.title)}</div>
+      ${t.body ? `<div class="card-body">${esc(t.body)}</div>` : ""}
+      ${receiptsHTML}
+      ${commentsHTML}
+      <div class="card-footer">
+        <span>${(t.comments || []).length} Antworten · Thread ${esc(String(t.id).slice(-6))}</span>
+        <div style="display:flex;gap:6px;align-items:center;">
+          ${jobBtn}
+          <span style="color:var(--mint);">Klick: Antworten</span>
+        </div>
+      </div>
+    `;
+
+    card.addEventListener("mouseenter", () => {
+      const ids = [];
+      for (const node of state.agents.values()) {
+        if (involvedRoles.has(node.id.toLowerCase()) || involvedRoles.has(node.role.toLowerCase())) {
+          ids.push(node.id);
+        }
+      }
+      state.highlightedIds = new Set(ids);
+      for (const n of state.agents.values()) syncAgentElement(n);
+    });
+
+    card.addEventListener("mouseleave", () => {
+      state.highlightedIds.clear();
+      for (const n of state.agents.values()) syncAgentElement(n);
+    });
+
+    const jBtn = card.querySelector("[data-open-job]");
+    if (jBtn) {
+      jBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openJobDetail(jBtn.dataset.openJob);
+      });
+    }
+
+    card.addEventListener("click", () => openThreadReplyDrawer(t));
+    feedEl.appendChild(card);
+  });
+}
+
+/**
+ * ============================================================================
+ * 6. SCHWEBENDE LEITSTAND-FENSTER (AKTEN, VORGÄNGE, CHRONIK, KEYS, CONFIG)
+ * ============================================================================
+ */
+function openDrawer(drawerId) {
+  document.querySelectorAll(".floating-drawer").forEach((d) => d.classList.remove("open"));
+  const el = $(drawerId);
+  if (el) el.classList.add("open");
+}
+
+function closeAllDrawers() {
+  document.querySelectorAll(".floating-drawer").forEach((d) => d.classList.remove("open"));
+}
+
+async function openAgentDrawer(agentId) {
+  const node = state.agents.get(agentId);
+  if (!node) return;
+  $("widget-agent-title").textContent = `${node.displayName} · ${node.role}`;
+
+  let allAgents = [...state.agents.values(), ...state.retiredAgents];
+  if (state.mode === "live") {
+    try {
+      const res = await api("/api/agents");
+      allAgents = res.agents || allAgents;
+    } catch (_) {}
+  }
+
+  const sameRoleHistory = allAgents.filter((a) => a.role === node.role);
+  const agentJobs = state.jobs.filter((j) => j.agentId === node.id || j.role === node.role).slice(0, 6);
+
+  $("widget-agent-body").innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;">
+      <div style="width:62px;height:62px;border-radius:18px;overflow:hidden;border:2px solid ${node.profile.palette.accent}">
+        ${buildAnimeSVG(node.profile, node.expression, false)}
+      </div>
+      <div>
+        <div style="font-size:15px;font-weight:700;">${esc(node.displayName)}</div>
+        <div style="font-family:var(--mono);font-size:11px;color:var(--muted);">${esc(node.role)} · Instanz ${esc(node.id.slice(-8))}</div>
+      </div>
+    </div>
+    <div class="kv-grid">
+      <span>Status</span><span>${esc(humanStatusLabel(node.status, ""))}</span>
+      <span>Owner</span><span>${esc(node.owner || "main")}</span>
+      <span>Aufträge</span><span>${esc(String(node.jobs || 0))}</span>
+      <span>Tokens</span><span>${esc(fmtNum(node.tokens || 0))}</span>
+      <span>Charakter</span><span>${esc(node.profile.presentation)} · ${esc(node.profile.hairStyle)} · ${esc(node.profile.accessory)}</span>
+    </div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;">Letzte Aufträge</div>
+    ${agentJobs.length ? agentJobs.map((j) => `
+      <div class="sub-card" style="cursor:pointer;" data-drawer-job="${esc(j.id)}">
+        <div style="display:flex;justify-content:space-between;margin-bottom:3px;">
+          <b>${esc(j.id.slice(-8))}</b>
+          <span class="badge-state ${esc(j.status || j.state)}">${esc(j.status || j.state)}</span>
+        </div>
+        <div style="color:var(--muted);">${esc((j.task || "").slice(0, 80) || "—")}</div>
+      </div>
+    `).join("") : `<div class="sub-card" style="color:var(--muted);">Noch keine Jobs für diese Instanz.</div>`}
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;">Owner-Historie (${esc(node.role)})</div>
+    ${sameRoleHistory.map((h) => `
+      <div class="sub-card">
+        <b>${esc(h.owner || "main")}</b> · ${esc(h.state || "active")} · ${esc(String(h.jobs || 0))} Jobs
+      </div>
+    `).join("")}
+  `;
+
+  $("widget-agent-body").querySelectorAll("[data-drawer-job]").forEach((card) => {
+    card.addEventListener("click", () => openJobDetail(card.dataset.drawerJob));
+  });
+
+  openDrawer("widget-agent");
+}
+
+function renderJobsListDrawer() {
+  $("widget-jobs-title").textContent = `Vorgänge (${state.jobs.length})`;
+  if (!state.jobs.length) {
+    $("widget-jobs-body").innerHTML = `<div class="sub-card" style="color:var(--muted);">Noch keine Vorgänge in der Queue.</div>`;
+    return;
+  }
+
+  $("widget-jobs-body").innerHTML = state.jobs.map((j) => {
+    const st = j.status || j.state || "queued";
+    const exitInfo = (j.exit !== null && j.exit !== undefined) ? ` · exit ${j.exit}` : "";
+    return `
+      <div class="sub-card" style="cursor:pointer;" data-job-card="${esc(j.id)}">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+          <b>${esc(j.role)} · ${esc(j.id.slice(-8))}</b>
+          <span class="badge-state ${esc(st)}">${esc(st + exitInfo)}</span>
+        </div>
+        <div style="color:var(--muted);font-size:10.5px;">${esc((j.task || "Auftrag").slice(0, 95))}</div>
+      </div>
+    `;
+  }).join("");
+
+  $("widget-jobs-body").querySelectorAll("[data-job-card]").forEach((el) => {
+    el.addEventListener("click", () => openJobDetail(el.dataset.jobCard));
+  });
+}
+
+async function openJobDetail(jobId) {
+  let job = state.jobs.find((j) => j.id === jobId);
+  if (state.mode === "live") {
+    try {
+      job = await api("/api/jobs/" + encodeURIComponent(jobId));
+    } catch (err) {
+      toast("Akte nicht lesbar: " + err.message);
+      return;
+    }
+  }
+  if (!job) return;
+
+  $("widget-jobs-title").textContent = `Akte · ${job.role} (${job.id.slice(-8)})`;
+  $("widget-jobs-body").innerHTML = `
+    <button class="btn" id="btn-back-jobs" style="align-self:flex-start;">← Alle Vorgänge</button>
+    <div class="kv-grid">
+      <span>Status</span><span>${esc((job.status || job.state) + (job.exit !== undefined && job.exit !== null ? " · exit " + job.exit : ""))}</span>
+      <span>Modell</span><span>${esc(job.model || "—")}</span>
+      <span>Agent</span><span>${esc(job.agentId || "—")}</span>
+      <span>Key</span><span>${esc(job.key || "—")}</span>
+      <span>Kontext</span><span>${esc(String(job.contextBytes || 0))} B / ${esc(String(job.contextWindow || 0))} tok</span>
+      <span>Contract</span><span>${esc(job.contractError ? "Ungültig: " + job.contractError : job.contract ? "OK" : "—")}</span>
+      <span>Erstellt</span><span>${esc(fmtTime(job.createdAt))}</span>
+      <span>Beendet</span><span>${esc(fmtTime(job.finishedAt))}</span>
+    </div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);">AUFTRAG</div>
+    <pre class="code-box">${esc(job.task || "—")}</pre>
+    ${job.context ? `<div style="font-family:var(--mono);font-size:10px;color:var(--muted);">KONTEXT</div><pre class="code-box">${esc(job.context.slice(0, 3000))}</pre>` : ""}
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);">ERGEBNIS</div>
+    <pre class="code-box">${esc(job.resultPreview || "(noch kein Ergebnis)")}</pre>
+  `;
+  $("btn-back-jobs").addEventListener("click", renderJobsListDrawer);
+  openDrawer("widget-jobs");
+}
+
+function openThreadReplyDrawer(thread) {
+  $("widget-agent-title").textContent = `Thread · ${String(thread.id).slice(-6)}`;
+  $("widget-agent-body").innerHTML = `
+    <div style="font-family:var(--serif);font-size:16px;font-weight:600;">${esc(thread.title)}</div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);">${esc(thread.author)} · ${esc(fmtTime(thread.createdAt))} · ${esc(thread.status)}</div>
+    ${(thread.comments || []).map((c) => `
+      <div class="sub-card">
+        <b>${esc(c.author)}:</b> ${esc(c.body)}
+      </div>
+    `).join("")}
+    <div class="form-stack">
+      <textarea id="drawer-reply-txt" rows="3" placeholder="Antwort als main schreiben…"></textarea>
+      <button class="btn primary" id="drawer-reply-send">Antwort absenden</button>
+    </div>
+  `;
+
+  $("drawer-reply-send").addEventListener("click", async () => {
+    const body = $("drawer-reply-txt").value.trim();
+    if (!body) return;
+
+    if (state.mode === "live") {
+      try {
+        await api("/api/board/" + encodeURIComponent(thread.id) + "/comments", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ author: "main", body })
+        });
+        toast("Antwort im Forum gespeichert");
+        closeAllDrawers();
+        await syncLiveBackend();
+      } catch (err) {
+        toast("Fehler: " + err.message);
+      }
+    } else {
+      thread.comments = thread.comments || [];
+      thread.comments.push({ author: "main", body });
+      renderBoardSatellite();
+      closeAllDrawers();
+      toast("Demo-Antwort hinzugefügt");
+    }
+  });
+
+  openDrawer("widget-agent");
+}
+
+function renderRoutingDrawer() {
+  const keys = state.routing.keys || [];
+  const provider = state.statusMeta.provider || {};
+  $("widget-routing-body").innerHTML = `
+    <div class="sub-card">
+      <div class="kv-grid">
+        <span>Provider</span><span>${esc(provider.name || provider.id || "—")}</span>
+        <span>Modell</span><span>${esc(state.statusMeta.modell || provider.model || "—")}</span>
+        <span>Fallback-Kette</span><span>Agnes → NVIDIA → OpenRouter → Groq</span>
+      </div>
+    </div>
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;">Key-Pools (RPM / gelerntes Limit)</div>
+    ${keys.length ? keys.map((k) => {
+      const ratio = Math.min(100, Math.round((k.rpm / Math.max(1, k.learnedLimit)) * 100));
+      const color = k.cooldownMs ? "var(--bad)" : ratio > 70 ? "var(--warn)" : "var(--lime)";
+      return `
+        <div class="sub-card">
+          <div style="display:flex;justify-content:space-between;margin-bottom:4px;">
+            <b>${esc(k.key)}</b>
+            <span>${k.rpm}/${k.learnedLimit} rpm · ${fmtNum(k.tpm || 0)} tpm</span>
+          </div>
+          <div style="height:4px;background:rgba(255,255,255,0.08);border-radius:2px;overflow:hidden;margin-bottom:5px;">
+            <div style="width:${ratio}%;height:100%;background:${color};"></div>
+          </div>
+          <div style="color:var(--muted);font-size:10px;">
+            Latenz ${k.latency || 0} ms · ok ${k.ok || 0} · err ${k.err || 0} · inflight ${k.inflight || 0}
+            ${k.cooldownMs ? ` · <span style="color:var(--bad);">Cooldown ${k.cooldownMs} ms</span>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("") : `<div class="sub-card" style="color:var(--warn);">Keine aktiven Keys — Jobs enden mit exit 3.</div>`}
+  `;
+}
+
+function kindOfTrace(type = "") {
+  if (type.startsWith("tool.")) return "tool";
+  if (type.startsWith("routing.")) return "routing";
+  if (type.startsWith("board.")) return "board";
+  if (type.startsWith("job.") || type.startsWith("llm.")) return "job";
+  return "system";
+}
+
+function renderTraceDrawer() {
+  const filtered = state.traceEvents.filter(
+    (ev) => state.traceFilter === "all" || kindOfTrace(ev.type) === state.traceFilter
+  );
+
+  $("widget-trace-body").innerHTML = filtered.length
+    ? filtered.slice(0, 120).map((ev) => {
+        const detail = ev.werkzeug || ev.art || ev.status || ev.role || ev.author || ev.hinweis || "";
+        const ref = ev.jobId || ev.threadId || "";
+        return `
+          <div class="trace-line">
+            <span>${esc(String(ev.t || "").slice(11, 19) || fmtTime(new Date()))}</span>
+            <span style="color:var(--mint);">${esc(ev.type || "event")}</span>
+            <span class="msg">${esc((ref ? ref.slice(-8) + " · " : "") + detail)}</span>
+          </div>
+        `;
+      }).join("")
+    : `<div class="sub-card" style="color:var(--muted);">Keine Ereignisse für diesen Filter.</div>`;
+}
+
+async function openRetiredAndRunsDrawer() {
+  let retired = state.retiredAgents;
+  let runs = state.runs;
+
+  if (state.mode === "live") {
+    try {
+      const [agRes, runRes] = await Promise.all([
+        api("/api/agents"),
+        api("/api/runs").catch(() => ({ runs: [] }))
+      ]);
+      retired = (agRes.agents || []).filter((a) => a.state !== "active");
+      runs = runRes.runs || [];
+    } catch (_) {}
+  }
+
+  $("widget-retired-body").innerHTML = `
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;">Agenten im Ruhestand (${retired.length})</div>
+    ${retired.length ? retired.map((a) => `
+      <div class="sub-card">
+        <b>${esc(a.role)}</b> · Owner ${esc(a.owner || "main")} · ${esc(String(a.jobs || 0))} Jobs · Ruhe seit ${esc(fmtTime(a.retiredAt))}
+      </div>
+    `).join("") : `<div class="sub-card" style="color:var(--muted);">Noch kein Agent im Ruhestand.</div>`}
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;margin-top:6px;">Daemon-Läufe (${runs.length})</div>
+    ${runs.length ? runs.slice(0, 8).map((r) => `
+      <div class="sub-card">
+        <b>${esc(r.source || "host")}</b> · PID ${esc(String(r.pid || "—"))} · ${esc(String(r.jobs || 0))} Jobs · Start ${esc(fmtTime(r.startedAt))}
+      </div>
+    `).join("") : `<div class="sub-card" style="color:var(--muted);">Keine Run-Historie verfügbar.</div>`}
+  `;
+  openDrawer("widget-retired");
+}
+
+async function openConfigDrawer(focusProviderId) {
+  let cfg = { providers: [], provider: {}, model: "", baseUrlHost: "—", envFile: "/data/env" };
+  let offlineNotice = "";
+  try {
+    cfg = await api("/api/config");
+  } catch (err) {
+    offlineNotice = `<div class="sub-card" style="color:var(--warn);">Daemon unter <b>${esc(getBackendBaseUrl() || window.location.origin)}</b> aktuell nicht erreichbar.</div>`;
+  }
+
+  const providers = cfg.providers || [];
+  const selected = providers.find((p) => p.id === (focusProviderId || cfg.provider?.id)) || providers[0] || {};
+  const models = selected.models || [];
+  const selectedModel = (cfg.provider?.id === selected.id ? cfg.model : selected.defaultModel) || models[0]?.id || "";
+  const keyNames = [...new Set(selected.keyEnv || [])];
+
+  $("widget-config-body").innerHTML = `
+    ${offlineNotice}
+    <div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;">Backend-Verbindung</div>
+    <div class="form-stack">
+      <input id="cfg-backend-url" value="${esc(getBackendBaseUrl())}" placeholder="Leer = gleicher Host, oder http://127.0.0.1:7717">
+      <button class="btn" id="cfg-backend-save">Backend-URL übernehmen</button>
+    </div>
+    ${providers.length ? `
+      <div class="kv-grid">
+        <span>Aktiv</span><span>${esc(selected.name || "—")}</span>
+        <span>Modell</span><span>${esc(selectedModel)}</span>
+        <span>Endpunkt</span><span>${esc(cfg.baseUrlHost || "—")}</span>
+        <span>Overlay</span><span>${esc(cfg.envFile || "/data/env")}</span>
+      </div>
+      <div class="form-stack">
+        <select id="cfg-prov">${providers.map((p) =>
+          `<option value="${esc(p.id)}" ${p.id === selected.id ? "selected" : ""} ${p.retired ? "disabled" : ""}>${esc(p.name)}</option>`
+        ).join("")}</select>
+        <input id="cfg-mod" value="${esc(selectedModel)}" placeholder="Modell-ID">
+        <input id="cfg-url" value="${esc(selected.baseUrl || "")}" placeholder="Base-URL" ${selected.id === "custom" ? "" : "readonly"}>
+        <button class="btn primary" id="cfg-prov-save">Provider aktivieren</button>
+      </div>
+      <div style="font-family:var(--mono);font-size:10px;color:var(--muted);text-transform:uppercase;margin-top:6px;">Schlüssel-Overlay</div>
+      <div class="form-stack">
+        <select id="cfg-key-name">${keyNames.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("") || `<option value="">Ohne Key (lokal)</option>`}</select>
+        <input id="cfg-key-val" type="password" placeholder="API-Key oder key1,key2">
+        <div style="display:flex;gap:6px;">
+          <button class="btn primary" id="cfg-key-save">Speichern</button>
+          <button class="btn" id="cfg-key-test">Testen (1 Token)</button>
+          <button class="btn" id="cfg-key-del">Entfernen</button>
+        </div>
+        <pre class="code-box" id="cfg-test-out">Bereit für authentifizierten Test.</pre>
+      </div>
+    ` : ""}
+  `;
+
+  $("cfg-backend-save").addEventListener("click", () => {
+    const val = $("cfg-backend-url").value.trim();
+    localStorage.setItem("factory_backend_url", val);
+    toast("Backend-URL gespeichert");
+    if (state.mode === "live") {
+      syncLiveBackend();
+      connectLiveSSE();
+    }
+    openConfigDrawer(focusProviderId);
+  });
+
+  if (providers.length) {
+    $("cfg-prov").addEventListener("change", () => openConfigDrawer($("cfg-prov").value));
+    $("cfg-prov-save").addEventListener("click", async () => {
+      try {
+        const res = await api("/api/config/provider", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            provider: $("cfg-prov").value,
+            model: $("cfg-mod").value.trim(),
+            baseUrl: $("cfg-prov").value === "custom" ? $("cfg-url").value.trim() : ""
+          })
+        });
+        toast("Provider aktiv: " + res.active);
+        syncLiveBackend();
+      } catch (err) {
+        toast("Fehler: " + err.message);
+      }
+    });
+
+    $("cfg-key-save").addEventListener("click", async () => {
+      const name = $("cfg-key-name").value;
+      const value = $("cfg-key-val").value.trim();
+      if (!name || !value) { toast("Key-Name oder Wert fehlt"); return; }
+      try {
+        await api("/api/config/key", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name, value })
+        });
+        $("cfg-key-val").value = "";
+        toast("Key gespeichert: " + name);
+        openConfigDrawer(selected.id);
+      } catch (err) {
+        toast("Fehler: " + err.message);
+      }
+    });
+
+    $("cfg-key-test").addEventListener("click", async () => {
+      const out = $("cfg-test-out");
+      out.textContent = "Teste Verbindung & 1 Completion-Token…";
+      try {
+        const payload = {
+          name: $("cfg-key-name").value,
+          provider: selected.id,
+          model: $("cfg-mod").value.trim()
+        };
+        if ($("cfg-key-val").value.trim()) payload.value = $("cfg-key-val").value.trim();
+        const res = await api("/api/config/test", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        out.textContent = `Verdikt: ${res.verdict}\n` + (res.checks || []).map((c) => `${c.check}: ${c.ok ? "OK" : "FEHLER"} (${c.ms}ms) ${c.detail || ""}`).join("\n");
+      } catch (err) {
+        out.textContent = "Test fehlgeschlagen: " + err.message;
+      }
+    });
+
+    $("cfg-key-del").addEventListener("click", async () => {
+      const name = $("cfg-key-name").value;
+      if (!name) return;
+      try {
+        await api("/api/config/key/" + encodeURIComponent(name), { method: "DELETE" });
+        toast("Key entfernt: " + name);
+        openConfigDrawer(selected.id);
+      } catch (err) {
+        toast("Fehler: " + err.message);
+      }
+    });
+  }
+
+  openDrawer("widget-config");
+}
+
+/**
+ * ============================================================================
+ * 7. ECHTE LIVE-RUNTIME-SYNCHRONISATION & TRACIFICATION DESK
+ * ============================================================================
+ */
+let eventSource = null;
+
+function updateTracificationDesk(isRunning, keys, providerName) {
+  const coreDot = $("desk-core-dot");
+  const stateLbl = $("desk-state-label");
+  const hopsEl = $("desk-key-hops");
+  const provEl = $("desk-provider-label");
+
+  coreDot.className = "desk-core-dot" + (isRunning ? " active" : "");
+  stateLbl.textContent = isRunning ? "Daemon arbeitet" : "Daemon bereit";
+  provEl.textContent = providerName || "Provider";
+
+  hopsEl.innerHTML = (keys || []).slice(0, 4).map((k) => {
+    const ratio = (k.rpm || 0) / Math.max(1, k.learnedLimit || 1);
+    const cls = k.cooldownMs ? "cool" : ratio > 0.65 ? "warm" : k.inflight ? "inflight" : "";
+    return `<i class="key-hop-dot ${cls}" title="${esc(k.key)}: ${k.rpm}/${k.learnedLimit} rpm"></i>`;
+  }).join("") || `<i class="key-hop-dot cool" title="Keine aktiven Keys"></i>`;
+}
+
+function rebuildBelegteStrukturkanten(activeAgents, threads, jobs) {
+  const edgeMap = new Map();
+  const idByRole = new Map();
+  for (const a of activeAgents) {
+    if (!idByRole.has(a.role)) idByRole.set(a.role, a.id);
+  }
+
+  const addEdge = (idA, idB, weight = 1) => {
+    if (!idA || !idB || idA === idB) return;
+    if (!state.agents.has(idA) || !state.agents.has(idB)) return;
+    const k = edgeKey(idA, idB);
+    const prev = edgeMap.get(k);
+    if (prev) prev.weight += weight;
+    else edgeMap.set(k, { from: idA, to: idB, weight });
+  };
+
+  for (const t of threads) {
+    const roles = new Set([
+      t.author,
+      ...(t.comments || []).map((c) => c.author),
+      ...(t.pings || []).map((p) => p.role)
+    ].filter(Boolean));
+    const arr = [...roles];
+    for (let i = 0; i < arr.length; i++) {
+      for (let j = i + 1; j < arr.length; j++) {
+        addEdge(idByRole.get(arr[i]), idByRole.get(arr[j]), 1);
+      }
+    }
+  }
+
+  for (const a of activeAgents) {
+    if (a.owner && a.owner !== a.id && idByRole.has(a.owner)) {
+      addEdge(idByRole.get(a.owner), a.id, 1);
+    }
+  }
+
+  for (const j of jobs.slice(0, 12)) {
+    if (j.agentId && j.owner && idByRole.has(j.owner)) {
+      addEdge(idByRole.get(j.owner), j.agentId, 1);
+    }
+  }
+
+  state.structuralEdges = [...edgeMap.values()];
+}
+
+async function syncLiveBackend() {
+  try {
+    const [status, routing, board, roleData] = await Promise.all([
+      api("/api/status"),
+      api("/api/routing"),
+      api("/api/board"),
+      api("/api/roles").catch(() => ({ roles: [] }))
+    ]);
+
+    state.statusMeta = status;
+    state.routing = routing;
+    state.jobs = status.jobs || [];
+    state.threads = board.threads || [];
+    state.boardStatuses = board.statuses || [];
+
+    $("live-beacon").className = "status-beacon live";
+    $("hdr-queue").textContent = status.queue || 0;
+    $("hdr-running").textContent = status.running ? status.running.slice(-6) : "—";
+    $("hdr-model").textContent = status.modell || "—";
+
+    const keys = routing.keys || [];
+    const totalRpm = keys.reduce((s, k) => s + (k.rpm || 0), 0);
+    $("hdr-rpm").textContent = totalRpm;
+    $("hdr-rpm-bars").innerHTML = keys.map((k) => {
+      const ratio = Math.min(1, (k.rpm || 0) / Math.max(1, k.learnedLimit || 1));
+      const h = Math.max(3, Math.round(ratio * 12));
+      const cls = k.cooldownMs ? "cool" : ratio > 0.7 ? "warm" : "";
+      return `<i class="${cls}" style="height:${h}px"></i>`;
+    }).join("");
+
+    updateTracificationDesk(
+      Boolean(status.running),
+      keys,
+      status.provider?.name || status.provider?.id || status.modell || "Provider"
+    );
+
+    $("lg-open").textContent = status.board?.delivered || 0;
+    $("lg-fetched").textContent = status.board?.fetched || 0;
+    $("lg-seen").textContent = status.board?.seen || 0;
+    $("lg-done").textContent = status.board?.done || 0;
+
+    const rawAgents = status.agents || [];
+    const activeAgents = rawAgents.filter((a) => a.state === "active");
+    state.retiredAgents = rawAgents.filter((a) => a.state !== "active");
+
+    const activeIds = new Set(activeAgents.map((a) => a.id));
+    for (const existingId of [...state.agents.keys()]) {
+      if (!activeIds.has(existingId)) removeAgentNode(existingId);
+    }
+
+    for (const a of activeAgents) {
+      const isWorking = (status.running && status.jobs?.find((j) => j.id === status.running)?.agentId === a.id) ||
+                        state.jobs.some((j) => j.status === "running" && j.agentId === a.id);
+      const boardSt = state.boardStatuses.find((bs) => bs.role === a.role);
+      const derivedStatus = isWorking ? "working" : (boardSt?.state === "blocked" ? "blocked" : "idle");
+
+      upsertAgentNode(
+        {
+          id: a.id,
+          role: a.role,
+          owner: a.owner,
+          status: derivedStatus,
+          jobs: a.jobs,
+          tokens: a.tokens
+        },
+        { animateSpawn: true }
+      );
+    }
+
+    rebuildBelegteStrukturkanten(activeAgents, state.threads, state.jobs);
+    renderBoardSatellite();
+    syncComposerRoles(roleData.roles || activeAgents.map((a) => a.role));
+
+    $("hud-status-text").textContent = status.running
+      ? `Aktiv · Vorgang ${status.running.slice(-8)}`
+      : `Bereit · ${totalRpm} RPM`;
+  } catch (err) {
+    $("live-beacon").className = "status-beacon dead";
+    $("hud-status-text").textContent = "Daemon offline (wechsle auf Demo-Szene zum Testen)";
+  }
+}
+
+function connectLiveSSE() {
+  if (eventSource) {
+    eventSource.close();
+    eventSource = null;
+  }
+
+  let sseUrl;
+  try {
+    sseUrl = resolveApiUrl("/api/events");
+    new URL(sseUrl, window.location.protocol.startsWith("http") ? window.location.origin : "http://127.0.0.1:7717");
+    eventSource = new EventSource(sseUrl);
+  } catch (err) {
+    $("live-beacon").className = "status-beacon dead";
+    return;
+  }
+
+  eventSource.onmessage = (msg) => {
+    try {
+      const ev = JSON.parse(msg.data);
+      if (!state.tracePaused) {
+        state.traceEvents.unshift(ev);
+        if (state.traceEvents.length > 250) state.traceEvents.pop();
+        if ($("widget-trace").classList.contains("open")) renderTraceDrawer();
+      }
+
+      if (ev.type?.startsWith("board.") && ev.author) {
+        const senderNode = [...state.agents.values()].find((n) => n.role === ev.author || n.id === ev.author);
+        if (senderNode) {
+          showMangaDialog(senderNode.id, `${senderNode.displayName} · Forum`, ev.hinweis || ev.art || "Neuer Beitrag im Forum");
+          const targets = Array.isArray(ev.mentions) ? ev.mentions : (ev.role ? [ev.role] : []);
+          for (const targetRole of targets) {
+            const targetNode = [...state.agents.values()].find((n) => n.role === targetRole || n.id === targetRole);
+            if (targetNode && targetNode.id !== senderNode.id) {
+              sendChatPacket(senderNode.id, targetNode.id, () => {
+                if (ev.type === "board.seen" || ev.type === "board.comment") {
+                  upsertAgentNode({ id: targetNode.id, expression: "curious" });
+                }
+              });
+            }
+          }
+        }
+      }
+
+      if (kindOfTrace(ev.type) !== "tool") {
+        syncLiveBackend();
+      }
+    } catch (_) {}
+  };
+
+  eventSource.onerror = () => {
+    $("live-beacon").className = "status-beacon dead";
+  };
+}
+
+function syncComposerRoles(roles) {
+  const unique = [...new Set(["thinker", "harvest", "crosscheck", "editor", ...roles])];
+  const sel = $("cmp-role");
+  const prev = sel.value;
+  sel.innerHTML = unique.map((r) => `<option value="${esc(r)}">${esc(r)}</option>`).join("");
+  if (unique.includes(prev)) sel.value = prev;
+}
+
+/**
+ * ============================================================================
+ * 8. REPRODUZIERBARE COZY-DEMO-SZENE (SAUBER GETRENNT VOM LIVE-MODUS)
+ * ============================================================================
+ */
+function clearDemoTimers() {
+  state.demoTimers.forEach((t) => clearTimeout(t));
+  state.demoTimers = [];
+}
+
+function startDemoScene() {
+  clearDemoTimers();
+  if (eventSource) { eventSource.close(); eventSource = null; }
+
+  $("character-layer").innerHTML = "";
+  state.agents.clear();
+  state.chatPackets = [];
+  state.activeEdgeHighlights.clear();
+  state.threads = [];
+  state.boardStatuses = [];
+  state.jobs = [];
+  state.traceEvents = [];
+
+  $("live-beacon").className = "status-beacon live";
+  $("hdr-model").textContent = "demo / cozy-office";
+  $("hdr-rpm").textContent = "14";
+  $("hdr-queue").textContent = "1";
+  $("hdr-running").textContent = "task-42";
+
+  updateTracificationDesk(
+    true,
+    [
+      { key: "key-1", rpm: 8, learnedLimit: 20, inflight: 1 },
+      { key: "key-2", rpm: 6, learnedLimit: 20, inflight: 0 }
+    ],
+    "Cozy Studio Router"
+  );
+
+  upsertAgentNode({ id: "main", role: "orchestrator", status: "active", x: 0.50, y: 0.22 });
+  upsertAgentNode({ id: "mia", role: "thinker", status: "idle", x: 0.23, y: 0.53 });
+  upsertAgentNode({ id: "camilla", role: "editor", status: "idle", x: 0.77, y: 0.53 });
+  upsertAgentNode({ id: "ren", role: "crosscheck", status: "sleeping", x: 0.50, y: 0.79 });
+
+  state.structuralEdges = [
+    { from: "main", to: "mia", weight: 2 },
+    { from: "main", to: "camilla", weight: 2 },
+    { from: "mia", to: "camilla", weight: 3 },
+    { from: "camilla", to: "ren", weight: 1 }
+  ];
+
+  const schedule = (ms, fn) => state.demoTimers.push(setTimeout(fn, ms));
+  const pushTrace = (type, role, hinweis) => {
+    state.traceEvents.unshift({ t: new Date().toISOString(), type, role, hinweis });
+    if ($("widget-trace").classList.contains("open")) renderTraceDrawer();
+  };
+
+  $("hud-status-text").textContent = "Demo 1/6 · Kuro gibt Mia einen neuen Auftrag";
+  upsertAgentNode({ id: "main", status: "working", expression: "confident" });
+  showMangaDialog("main", "Kuro · Auftrag", "Mia, bitte prüfe die Topologie-Abstände im neuen Büro-Workspace!");
+  state.jobs.unshift({
+    id: "job-demo-42",
+    role: "thinker",
+    agentId: "mia",
+    status: "running",
+    task: "Topologie-Abstände und sprechende Dialogblasen verifizieren",
+    model: "demo / cozy-office",
+    createdAt: new Date().toISOString()
+  });
+  pushTrace("job.started", "thinker", "Auftrag an Mia übergeben");
+
+  schedule(1350, () => {
+    sendChatPacket("main", "mia", () => {
+      $("hud-status-text").textContent = "Demo 2/6 · Mia eröffnet Diskussion im Team-Forum";
+      upsertAgentNode({ id: "mia", status: "working", expression: "thinking" });
+      showMangaDialog("mia", "Mia · @Camilla", "Soll sich beim Hinzufügen eines Agenten nur die direkte Nachbarschaft anpassen?");
+      state.threads.push({
+        id: "th-101",
+        author: "mia",
+        title: "Stabile Positionen bei wachsendem Agenten-Netzwerk",
+        body: "Bestehende Knoten sollten ruhig bleiben, während Neuzugänge sich an ihren realen Verbindungen orientieren.",
+        status: "open",
+        createdAt: new Date().toISOString(),
+        jobId: "job-demo-42",
+        pings: [{ role: "camilla", state: "open" }],
+        receipts: { camilla: { fetchedAt: new Date().toISOString() } },
+        comments: []
+      });
+      $("lg-fetched").textContent = "1";
+      renderBoardSatellite();
+      pushTrace("board.post", "mia", "Neuer Thread th-101");
+    });
+  });
+
+  schedule(3900, () => {
+    hideMangaDialog("main");
+    sendChatPacket("mia", "camilla", () => {
+      $("hud-status-text").textContent = "Demo 3/6 · Camilla antwortet im Forum";
+      upsertAgentNode({ id: "camilla", status: "working", expression: "happy" });
+      showMangaDialog("camilla", "Camilla · Antwort", "Genau! Bestehende Plätze bleiben fest, neue Knoten gleiten sanft in freie Nischen.");
+      const th = state.threads[0];
+      th.comments.push({
+        author: "camilla",
+        body: "Ich habe die hybride Relaxation eingebaut: Bestehende Knoten bleiben verankert, nur Neuzugänge justieren sich."
+      });
+      th.receipts.camilla.seenAt = new Date().toISOString();
+      th.receipts.camilla.answeredAt = new Date().toISOString();
+      $("lg-done").textContent = "1";
+      renderBoardSatellite();
+      pushTrace("board.comment", "camilla", "Antwort auf th-101");
+    });
+  });
+
+  schedule(6400, () => {
+    hideMangaDialog("mia");
+    $("hud-status-text").textContent = "Demo 4/6 · Ren wacht auf und prüft";
+    upsertAgentNode({ id: "ren", status: "reviewing", expression: "curious" });
+    showMangaDialog("ren", "Ren · Prüft", "Ich bin wach! Prüfe direkt die Kollisionsfreiheit der Sprechblasen.");
+    pushTrace("job.check", "crosscheck", "QA-Prüfung gestartet");
+  });
+
+  schedule(8800, () => {
+    hideMangaDialog("camilla");
+    hideMangaDialog("ren");
+    $("hud-status-text").textContent = "Demo 5/6 · Sora kommt über Camilla neu ins Team";
+    const soraNode = upsertAgentNode(
+      { id: "sora", role: "harvest", status: "working", expression: "happy" },
+      { animateSpawn: true, connectedPeers: ["camilla", "main"] }
+    );
+    state.structuralEdges.push(
+      { from: "camilla", to: soraNode.id, weight: 2 },
+      { from: "main", to: soraNode.id, weight: 1 }
+    );
+    showMangaDialog("sora", "Sora · Neu im Büro", "Hallo zusammen! Ich bringe frische Recherche-Daten für Camilla mit.");
+    pushTrace("agent.spawn", "harvest", "Sora dem Netzwerk beigetreten");
+  });
+
+  schedule(11500, () => {
+    hideMangaDialog("sora");
+    $("hud-status-text").textContent = "Demo 6/6 · Aufgabe abgeschlossen & im Forum gelöst";
+    upsertAgentNode({ id: "mia", status: "done", expression: "relieved" });
+    upsertAgentNode({ id: "camilla", status: "done", expression: "happy" });
+    upsertAgentNode({ id: "ren", status: "done", expression: "confident" });
+    upsertAgentNode({ id: "main", status: "active", expression: "happy" });
+
+    state.threads[0].status = "closed";
+    state.jobs[0].status = "complete";
+    state.jobs[0].exit = 0;
+    state.jobs[0].finishedAt = new Date().toISOString();
+    state.jobs[0].resultPreview = "Topologie, kollisionsfreie Sprechblasen und Forum-Receipts erfolgreich geprüft.";
+
+    updateTracificationDesk(
+      false,
+      [
+        { key: "key-1", rpm: 3, learnedLimit: 20, inflight: 0 },
+        { key: "key-2", rpm: 2, learnedLimit: 20, inflight: 0 }
+      ],
+      "Cozy Studio Router"
+    );
+
+    renderBoardSatellite();
+    showMangaDialog("camilla", "Camilla · Fertig ✓", "Alle Checks bestanden — Thread ist mit Akte #demo-42 verknüpft!");
+    pushTrace("job.complete", "editor", "job-demo-42 abgeschlossen (exit 0)");
+  });
+
+  schedule(14500, () => {
+    hideMangaDialog("camilla");
+    $("hud-status-text").textContent = "Demo-Sequenz bereit · Klicke auf Figuren oder Beiträge";
+    upsertAgentNode({ id: "ren", status: "sleeping", expression: "sleepy" });
+    upsertAgentNode({ id: "mia", status: "idle", expression: "idle" });
+    upsertAgentNode({ id: "camilla", status: "idle", expression: "idle" });
+    upsertAgentNode({ id: "sora", status: "idle", expression: "idle" });
+  });
+}
+
+/**
+ * ============================================================================
+ * 9. INITIALISIERUNG, TASTATUR-NAVIGATION & COMPOSER
+ * ============================================================================
+ */
+document.addEventListener("DOMContentLoaded", () => {
+  canvas = $("swarm-canvas");
+  ctx = canvas.getContext("2d");
+
+  resizeStageCanvas();
+  window.addEventListener("resize", resizeStageCanvas);
+  requestAnimationFrame(renderStageLoop);
+
+  syncComposerRoles([]);
+  syncLiveBackend()
+    .then(() => {
+      if ($("live-beacon").classList.contains("dead") && window.location.protocol === "blob:") {
+        $("btn-mode-demo").click();
+        toast("Vorschau-Sandbox erkannt — Demo-Szene gestartet");
+      } else {
+        connectLiveSSE();
+      }
+    })
+    .catch(() => {
+      if (window.location.protocol === "blob:") $("btn-mode-demo").click();
+    });
+
+  setInterval(() => {
+    if (state.mode === "live") syncLiveBackend();
+  }, 10000);
+
+  $("btn-mode-live").addEventListener("click", () => {
+    state.mode = "live";
+    clearDemoTimers();
+    $("btn-mode-live").classList.add("active");
+    $("btn-mode-demo").classList.remove("active");
+    $("hud-mode-badge").textContent = "LIVE";
+    $("btn-replay-demo").style.display = "none";
+    $("character-layer").innerHTML = "";
+    state.agents.clear();
+    syncLiveBackend();
+    connectLiveSSE();
+  });
+
+  $("btn-mode-demo").addEventListener("click", () => {
+    state.mode = "demo";
+    $("btn-mode-demo").classList.add("active");
+    $("btn-mode-live").classList.remove("active");
+    $("hud-mode-badge").textContent = "DEMO";
+    $("btn-replay-demo").style.display = "inline-flex";
+    startDemoScene();
+  });
+
+  $("btn-replay-demo").addEventListener("click", startDemoScene);
+
+  $("btn-toggle-board").addEventListener("click", (e) => {
+    const sat = $("board-satellite");
+    const layout = $("main-layout");
+    const hidden = sat.classList.toggle("hidden");
+    layout.classList.toggle("board-hidden", hidden);
+    e.currentTarget.classList.toggle("on", !hidden);
+    setTimeout(resizeStageCanvas, 50);
+  });
+
+  document.querySelectorAll("[data-open-widget]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.openWidget;
+      if (target === "widget-jobs") renderJobsListDrawer();
+      if (target === "widget-routing") renderRoutingDrawer();
+      if (target === "widget-trace") renderTraceDrawer();
+      if (target === "widget-retired") {
+        openRetiredAndRunsDrawer();
+        return;
+      }
+      openDrawer(target);
+    });
+  });
+
+  $("btn-open-config").addEventListener("click", () => openConfigDrawer());
+
+  document.querySelectorAll("[data-close-widget]").forEach((btn) => {
+    btn.addEventListener("click", closeAllDrawers);
+  });
+
+  $("trace-filter-bar").addEventListener("click", (e) => {
+    const chip = e.target.closest("[data-filter]");
+    if (!chip) return;
+    state.traceFilter = chip.dataset.filter;
+    document.querySelectorAll("#trace-filter-bar .filter-chip").forEach((c) => c.classList.toggle("on", c === chip));
+    renderTraceDrawer();
+  });
+
+  $("btn-trace-pause").addEventListener("click", (e) => {
+    state.tracePaused = !state.tracePaused;
+    e.currentTarget.textContent = state.tracePaused ? "fortsetzen" : "pausieren";
+    e.currentTarget.classList.toggle("on", state.tracePaused);
+  });
+
+  $("composer-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const kind = $("cmp-kind").value;
+    const role = $("cmp-role").value;
+    const text = $("cmp-input").value.trim();
+    const extra = $("cmp-extra").value.trim();
+    if (!text) return;
+
+    if (state.mode === "live") {
+      try {
+        if (kind === "job") {
+          const created = await api("/api/jobs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ role, task: text, context: extra })
+          });
+          toast("Auftrag eingereiht · " + String(created.id || "").slice(-8));
+        } else {
+          await api("/api/board", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              author: "main",
+              body: text,
+              mentions: extra ? extra.split(",").map((s) => s.trim()).filter(Boolean) : [role]
+            })
+          });
+          toast("Beitrag im Forum veröffentlicht");
+        }
+        $("cmp-input").value = "";
+        $("cmp-extra").value = "";
+        await syncLiveBackend();
+      } catch (err) {
+        toast("Fehler: " + err.message);
+      }
+    } else {
+      const targetNode = [...state.agents.values()].find((n) => n.role === role || n.id === role) || [...state.agents.values()][1];
+      if (targetNode) {
+        showMangaDialog("main", "Kuro → " + targetNode.displayName, text);
+        sendChatPacket("main", targetNode.id, () => {
+          upsertAgentNode({ id: targetNode.id, status: "working", expression: "happy" });
+          showMangaDialog(targetNode.id, targetNode.displayName, "Auftrag im Demo-Modus empfangen!");
+        });
+      }
+      state.threads.push({
+        id: "th-" + Date.now(),
+        author: "main",
+        title: text,
+        body: extra || "",
+        status: "open",
+        createdAt: new Date().toISOString(),
+        pings: [{ role, state: "open" }],
+        receipts: {},
+        comments: []
+      });
+      renderBoardSatellite();
+      $("cmp-input").value = "";
+      $("cmp-extra").value = "";
+    }
+  });
+
+  document.addEventListener("keydown", (e) => {
+    if (e.target.matches("input, textarea, select")) {
+      if (e.key === "Escape") e.target.blur();
+      return;
+    }
+    if (e.key === "/") {
+      e.preventDefault();
+      $("cmp-input").focus();
+    } else if (e.key === "Escape") {
+      closeAllDrawers();
+    } else if (e.key === "r" && state.mode === "live") {
+      syncLiveBackend();
+      toast("Aktualisiert");
+    }
+  });
+});
+</script>
+</body>
+</html>

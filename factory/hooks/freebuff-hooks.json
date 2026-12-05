@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Users/vanno/OneDrive/Desktop/where-we-are/factory-hook.cmd before all"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "C:/Users/vanno/OneDrive/Desktop/where-we-are/factory-hook.cmd after all"
+          }
+        ]
+      }
+    ]
+  }
+}

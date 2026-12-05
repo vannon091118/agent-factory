@@ -1,0 +1,2 @@
+- [Benutzerprofil](memory/user-profile.md) — Wer der Nutzer ist, Rolle, Arbeitsweise, Präferenzen (Sprache, Preflight, Commits, Paketgröße, Entscheidungen)
+- [Kompressionen](kompression/) — verdichteter Verlauf je Kontext-Kompression (Regel 12); vor dem Weiterarbeiten die letzte Datei lesen und gegen den Baum prüfen

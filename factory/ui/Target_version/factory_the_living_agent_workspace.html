@@ -1,0 +1,2128 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FACTORY — The Living Agent Workspace</title>
+<style>
+  :root {
+    /* Cozy Obsidian + Factory Lime + Charakter-Pastelle */
+    --bg-obsidian: #090a0f;
+    --bg-panel: #10131c;
+    --bg-card: #161b28;
+    --bg-card-elevated: #1e2436;
+    --border-hair: rgba(240, 242, 248, 0.08);
+    --border-strong: rgba(240, 242, 248, 0.16);
+
+    --text-main: #f3f5fa;
+    --text-muted: #98a0b8;
+    --text-dim: #5e667d;
+
+    --lime: #d7ff3f;
+    --mint: #6ef7c8;
+    --lavender: #c29bff;
+    --peach: #ffae82;
+    --sky: #78c8ff;
+    --sakura: #ff9ec4;
+    --warn: #ffbe55;
+    --danger: #ff6470;
+
+    --font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+    --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-serif: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg-obsidian);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* =========================================================================
+     WORKSPACE SHELL & MODULARES WIDGET-SYSTEM
+     ========================================================================= */
+  .workspace-shell {
+    display: grid;
+    grid-template-rows: 52px 1fr 48px;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  header {
+    background: linear-gradient(180deg, #0e1119 0%, #0a0c12 100%);
+    border-bottom: 1px solid var(--border-hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    gap: 12px;
+    z-index: 30;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-hex {
+    width: 28px;
+    height: 28px;
+    background: var(--lime);
+    color: var(--bg-obsidian);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 13px;
+    box-shadow: 0 0 16px rgba(215, 255, 63, 0.25);
+  }
+
+  .brand-title {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.2em;
+  }
+
+  .brand-pill {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(194, 155, 255, 0.12);
+    color: var(--lavender);
+    border: 1px solid rgba(194, 155, 255, 0.3);
+  }
+
+  .mode-switch {
+    display: inline-flex;
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .mode-btn {
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+
+  .mode-btn.active {
+    background: var(--bg-card-elevated);
+    color: var(--lime);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+  }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-card);
+    color: var(--text-main);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.18s ease;
+  }
+
+  .btn:hover {
+    background: var(--bg-card-elevated);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .btn.active-toggle {
+    border-color: var(--mint);
+    color: var(--mint);
+    background: rgba(110, 247, 200, 0.09);
+  }
+
+  .btn-demo {
+    background: var(--lime);
+    color: var(--bg-obsidian);
+    border-color: var(--lime);
+    font-weight: 700;
+  }
+
+  .btn-demo:hover {
+    background: #e5ff75;
+    box-shadow: 0 0 18px rgba(215, 255, 63, 0.35);
+  }
+
+  /* =========================================================================
+     HAUPTBEREICH: SCHWARM-BÜHNE + SOCIAL BOARD + OPTIONALE WIDGETS
+     ========================================================================= */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 405px;
+    min-height: 0;
+    height: 100%;
+    position: relative;
+  }
+
+  main.board-collapsed {
+    grid-template-columns: 1fr;
+  }
+
+  .stage-section {
+    position: relative;
+    background:
+      radial-gradient(circle at 48% 42%, rgba(120, 200, 255, 0.07) 0%, transparent 52%),
+      radial-gradient(circle at 22% 78%, rgba(194, 155, 255, 0.06) 0%, transparent 45%),
+      radial-gradient(circle at 80% 24%, rgba(215, 255, 63, 0.04) 0%, transparent 40%),
+      var(--bg-obsidian);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Dezente Studio-HUD oben */
+  .stage-hud {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    right: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 15;
+    pointer-events: none;
+  }
+
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    pointer-events: auto;
+  }
+
+  .hud-chip {
+    background: rgba(16, 19, 28, 0.82);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--border-hair);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .hud-chip strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+
+  .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 8px var(--lime);
+    animation: softPulse 2.6s ease-in-out infinite;
+  }
+
+  @keyframes softPulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.85); }
+  }
+
+  .stage-canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  canvas#swarm-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+  }
+
+  /* =========================================================================
+     ANIME CHARAKTERE & MANGA SPRECHBLASEN (DOM OVERLAY)
+     ========================================================================= */
+  .character-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .agent-unit {
+    position: absolute;
+    transform: translate(-50%, -50%) scale(1);
+    pointer-events: auto;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition:
+      left 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+      top 0.85s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.5s ease,
+      transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity: 1;
+    user-select: none;
+  }
+
+  .agent-unit.spawning {
+    opacity: 0;
+    transform: translate(-50%, -36%) scale(0.82);
+  }
+
+  .agent-unit.retiring {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.78);
+    pointer-events: none;
+  }
+
+  .agent-unit.highlighted .avatar-frame {
+    box-shadow: 0 0 0 3px var(--lime), 0 16px 34px rgba(215, 255, 63, 0.28);
+    transform: scale(1.06);
+  }
+
+  .agent-unit.working .avatar-frame {
+    animation: cozyWorkBob 2.1s ease-in-out infinite;
+  }
+
+  @keyframes cozyWorkBob {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3.5px); }
+  }
+
+  .avatar-frame {
+    position: relative;
+    width: 84px;
+    height: 84px;
+    border-radius: 26px;
+    background: var(--bg-card);
+    border: 2.2px solid var(--border-strong);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48);
+    transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+  }
+
+  .agent-unit:hover .avatar-frame {
+    transform: translateY(-2px) scale(1.03);
+  }
+
+  .avatar-frame svg {
+    width: 100%;
+    height: 100%;
+    border-radius: 23px;
+    display: block;
+  }
+
+  /* Schlaf-Zzz Animation */
+  .zzz-float {
+    position: absolute;
+    top: -10px;
+    right: -6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--sky);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .agent-unit.sleeping .zzz-float {
+    animation: zzzDrift 2.8s ease-in-out infinite;
+  }
+
+  @keyframes zzzDrift {
+    0% { opacity: 0; transform: translate(0, 4px) scale(0.85); }
+    45% { opacity: 0.95; }
+    100% { opacity: 0; transform: translate(7px, -11px) scale(1.1); }
+  }
+
+  /* Erledigt-Häkchen */
+  .done-star {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--lime);
+    color: var(--bg-obsidian);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+  }
+
+  .agent-unit.done .done-star {
+    display: flex;
+    animation: popIn 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes popIn {
+    from { transform: scale(0.4); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  /* Status-Pill am Porträt */
+  .state-pill {
+    position: absolute;
+    bottom: -7px;
+    right: -7px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: var(--bg-obsidian);
+    border: 1px solid var(--border-strong);
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+
+  .state-pill.active { color: var(--lime); border-color: rgba(215, 255, 63, 0.5); }
+  .state-pill.working { color: var(--mint); border-color: rgba(110, 247, 200, 0.5); }
+  .state-pill.sleeping { color: var(--sky); border-color: rgba(120, 200, 255, 0.45); }
+  .state-pill.blocked { color: var(--warn); border-color: rgba(255, 190, 85, 0.55); }
+  .state-pill.done { color: var(--lime); border-color: rgba(215, 255, 63, 0.55); }
+
+  .agent-nameplate {
+    margin-top: 10px;
+    padding: 4px 11px;
+    border-radius: 12px;
+    background: rgba(16, 19, 28, 0.88);
+    border: 1px solid var(--border-hair);
+    text-align: center;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3);
+  }
+
+  .agent-name-txt {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.15;
+  }
+
+  .agent-role-txt {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-muted);
+    line-height: 1.25;
+  }
+
+  /* =========================================================================
+     MANGA SPRECHBLASE (KLAR, COZY, MIT ECHTEN NACHRICHTENTEXTEN)
+     ========================================================================= */
+  .manga-bubble {
+    position: absolute;
+    bottom: 102px;
+    left: 50%;
+    transform: translateX(-50%) translateY(8px) scale(0.92);
+    min-width: 185px;
+    max-width: 265px;
+    background: rgba(26, 31, 46, 0.96);
+    color: var(--text-main);
+    border: 1.8px solid var(--mint);
+    border-radius: 16px;
+    padding: 10px 13px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.58);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 20;
+  }
+
+  .manga-bubble.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0px) scale(1);
+  }
+
+  .manga-bubble::after {
+    content: "";
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 11px;
+    height: 11px;
+    background: rgba(26, 31, 46, 0.96);
+    border-right: 1.8px solid var(--mint);
+    border-bottom: 1.8px solid var(--mint);
+  }
+
+  .bubble-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--mint);
+    margin-bottom: 4px;
+  }
+
+  .bubble-text {
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--text-main);
+  }
+
+  /* =========================================================================
+     AGENT SOCIAL MEDIA BOARD (RECHTES SATELLITENFENSTER)
+     ========================================================================= */
+  .social-sidebar {
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border-hair);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .social-sidebar.hidden {
+    display: none;
+  }
+
+  .sidebar-top {
+    padding: 12px 15px;
+    border-bottom: 1px solid var(--border-hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .sidebar-heading {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--text-main);
+  }
+
+  .sidebar-sub {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--mint);
+  }
+
+  .feed-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  .social-post {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hair);
+    border-radius: 14px;
+    padding: 12px 13px;
+    cursor: pointer;
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+    animation: postEnter 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .social-post:hover {
+    background: var(--bg-card-elevated);
+    border-color: var(--border-strong);
+  }
+
+  .social-post.fresh {
+    border-color: var(--lime);
+    box-shadow: 0 0 0 1px rgba(215, 255, 63, 0.25);
+  }
+
+  @keyframes postEnter {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .post-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+  }
+
+  .post-mini-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    overflow: hidden;
+    border: 1.5px solid var(--border-strong);
+    flex-shrink: 0;
+  }
+
+  .post-mini-avatar svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .post-author-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .post-author-name {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .post-author-meta {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-muted);
+  }
+
+  .post-tag {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: 999px;
+  }
+
+  .post-tag.question {
+    color: var(--warn);
+    background: rgba(255, 190, 85, 0.14);
+    border: 1px solid rgba(255, 190, 85, 0.32);
+  }
+
+  .post-tag.answer {
+    color: var(--mint);
+    background: rgba(110, 247, 200, 0.14);
+    border: 1px solid rgba(110, 247, 200, 0.32);
+  }
+
+  .post-tag.result {
+    color: var(--lime);
+    background: rgba(215, 255, 63, 0.14);
+    border: 1px solid rgba(215, 255, 63, 0.32);
+  }
+
+  .post-title {
+    font-family: var(--font-serif);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 5px;
+    line-height: 1.28;
+  }
+
+  .post-body {
+    font-size: 12px;
+    line-height: 1.45;
+    color: var(--text-main);
+    margin-bottom: 9px;
+  }
+
+  .mention-chip {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--lavender);
+    background: rgba(194, 155, 255, 0.14);
+    border: 1px solid rgba(194, 155, 255, 0.3);
+    border-radius: 6px;
+    padding: 0 6px;
+    margin-right: 4px;
+  }
+
+  .post-replies {
+    border-left: 2px solid rgba(110, 247, 200, 0.35);
+    padding-left: 10px;
+    margin-bottom: 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .reply-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 7px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    line-height: 1.38;
+  }
+
+  .reply-mini-face {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    overflow: hidden;
+    flex-shrink: 0;
+    margin-top: 1px;
+  }
+
+  .reply-mini-face svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .reply-item strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+
+  .post-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-dim);
+    border-top: 1px solid var(--border-hair);
+    padding-top: 7px;
+  }
+
+  .task-link-chip {
+    color: var(--sky);
+    background: rgba(120, 200, 255, 0.1);
+    border: 1px solid rgba(120, 200, 255, 0.25);
+    border-radius: 5px;
+    padding: 1px 6px;
+    cursor: pointer;
+  }
+
+  .task-link-chip:hover {
+    background: rgba(120, 200, 255, 0.2);
+  }
+
+  .state-badge-closed { color: var(--mint); }
+  .state-badge-open { color: var(--warn); }
+
+  /* =========================================================================
+     OPTIONALE SCHWEBENDE WIDGETS (AKTE / VORGÄNGE / TECHNIK-STREAM)
+     ========================================================================= */
+  .floating-widget {
+    position: absolute;
+    top: 56px;
+    left: 16px;
+    width: 340px;
+    max-width: calc(100% - 32px);
+    max-height: calc(100% - 76px);
+    background: rgba(16, 19, 28, 0.95);
+    backdrop-filter: blur(14px);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 14px;
+    z-index: 25;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.65);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .floating-widget.open {
+    display: flex;
+  }
+
+  .widget-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border-hair);
+  }
+
+  .widget-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    color: var(--lime);
+  }
+
+  .widget-body {
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 5px 0;
+    border-bottom: 1px solid var(--border-hair);
+  }
+
+  .kv-row span:first-child {
+    color: var(--text-muted);
+  }
+
+  .job-card-mini {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hair);
+    border-radius: 9px;
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+  }
+
+  .job-card-mini .top {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 3px;
+  }
+
+  /* =========================================================================
+     UNTERE COMPOSER-LEISTE (DIREKTER AUFTRAG ODER TEAM-NACHRICHT)
+     ========================================================================= */
+  .studio-composer {
+    background: #0c0e15;
+    border-top: 1px solid var(--border-hair);
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    z-index: 25;
+  }
+
+  .composer-form {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
+    max-width: 780px;
+  }
+
+  .composer-select, .composer-input {
+    background: var(--bg-card);
+    border: 1px solid var(--border-strong);
+    color: var(--text-main);
+    border-radius: 7px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 5px 9px;
+    outline: none;
+  }
+
+  .composer-input {
+    flex: 1;
+  }
+
+  .composer-input:focus, .composer-select:focus {
+    border-color: var(--lime);
+  }
+
+  .footer-note {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 960px) {
+    main {
+      grid-template-columns: 1fr;
+      grid-template-rows: 55vh 45vh;
+    }
+    .social-sidebar {
+      border-left: none;
+      border-top: 1px solid var(--border-hair);
+    }
+    .footer-note {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="workspace-shell">
+  <!-- Kopfzeile -->
+  <header>
+    <div class="brand">
+      <div class="brand-hex">F</div>
+      <span class="brand-title">FACTORY</span>
+      <span class="brand-pill">Cozy Studio</span>
+    </div>
+
+    <div class="mode-switch" role="group" aria-label="Datenquelle">
+      <button class="mode-btn active" id="mode-demo-btn">Demo-Studio</button>
+      <button class="mode-btn" id="mode-live-btn">Live-API</button>
+    </div>
+
+    <div class="header-controls">
+      <button class="btn active-toggle" id="toggle-board-btn">Social Board</button>
+      <button class="btn" id="toggle-jobs-btn">Vorgänge</button>
+      <button class="btn" id="toggle-stream-btn">Aktivitäts-Log</button>
+      <button class="btn btn-demo" id="replay-demo-btn">▶ Szene Abspielen</button>
+    </div>
+  </header>
+
+  <!-- Hauptbühne + Social Board -->
+  <main id="main-grid">
+    <section class="stage-section" id="stage-section">
+      <!-- Dezentes Studio-HUD -->
+      <div class="stage-hud">
+        <div class="hud-group">
+          <div class="hud-chip"><span class="live-dot"></span><strong>Swarm Stage</strong></div>
+          <div class="hud-chip" id="hud-scene-label">Bereit — Das Team wartet auf Impulse</div>
+        </div>
+        <div class="hud-group">
+          <div class="hud-chip" id="hud-team-stats">4 Teammitglieder aktiv</div>
+        </div>
+      </div>
+
+      <!-- Weicher Netzwerk-Canvas + Anime-Charaktere + Manga-Sprechblasen -->
+      <div class="stage-canvas-wrap">
+        <canvas id="swarm-canvas"></canvas>
+        <div class="character-layer" id="character-layer"></div>
+      </div>
+
+      <!-- Optionales Widget: Vorgänge / Aufgaben-Akte -->
+      <aside class="floating-widget" id="widget-jobs">
+        <div class="widget-header">
+          <span class="widget-title">Vorgänge &amp; Aufgaben</span>
+          <button class="btn" data-close-widget="widget-jobs" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div class="widget-body" id="widget-jobs-body"></div>
+      </aside>
+
+      <!-- Optionales Widget: Agenten-Akte (bei Klick auf Charakter) -->
+      <aside class="floating-widget" id="widget-agent">
+        <div class="widget-header">
+          <span class="widget-title" id="widget-agent-title">Charakter-Akte</span>
+          <button class="btn" data-close-widget="widget-agent" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div class="widget-body" id="widget-agent-body"></div>
+      </aside>
+
+      <!-- Optionales Widget: Aktivitäts-Log -->
+      <aside class="floating-widget" id="widget-stream">
+        <div class="widget-header">
+          <span class="widget-title">Studio-Chronik</span>
+          <button class="btn" data-close-widget="widget-stream" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div class="widget-body" id="widget-stream-body"></div>
+      </aside>
+    </section>
+
+    <!-- Satellitenfenster: Agent Social Media Board -->
+    <aside class="social-sidebar" id="social-sidebar">
+      <div class="sidebar-top">
+        <span class="sidebar-heading">Team Social Feed</span>
+        <span class="sidebar-sub" id="feed-summary">Gespräche &amp; Ergebnisse</span>
+      </div>
+      <div class="feed-list" id="feed-list"></div>
+    </aside>
+  </main>
+
+  <!-- Untere Leiste: Schneller Auftrag oder Frage ans Team -->
+  <div class="studio-composer">
+    <form class="composer-form" id="quick-message-form">
+      <select class="composer-select" id="composer-sender" aria-label="Absender">
+        <option value="orchestrator">Kuro (Lead)</option>
+        <option value="mia">Mia (Product)</option>
+        <option value="camilla">Camilla (UI)</option>
+        <option value="ren">Ren (QA)</option>
+      </select>
+      <select class="composer-select" id="composer-target" aria-label="Empfänger">
+        <option value="mia">→ an Mia</option>
+        <option value="camilla">→ an Camilla</option>
+        <option value="ren">→ an Ren</option>
+        <option value="orchestrator">→ an Kuro</option>
+      </select>
+      <input class="composer-input" id="composer-text" placeholder="Nachricht an das Team senden (erscheint als Sprechblase &amp; im Feed)..." autocomplete="off" required>
+      <button class="btn btn-demo" type="submit" style="padding: 5px 12px;">Senden</button>
+    </form>
+    <span class="footer-note" id="footer-status">Persistente Identitäten · Stabile Topologie</span>
+  </div>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * MODUL 1: CHARACTER-IDENTITÄT & COZY-ANIME PORTRAIT ENGINE
+ * - Jeder Agent besitzt eine feste, dauerhafte Identität (localStorage).
+ * - Geschlecht / Präsentation ist Teil der Charaktergestaltung, unabhängig
+ *   von der technischen Rolle.
+ * - Gesichtsausdrücke reagieren auf Runtime-Zustände:
+ *   idle, blink, happy, working, sleepy, concerned
+ * ============================================================================
+ */
+const IDENTITY_STORAGE_KEY = "factory_cozy_anime_roster_v2";
+
+const CHARACTER_PALETTES = {
+  lime:     { name: "Lime",     accent: "#d7ff3f", softBg: "rgba(215, 255, 63, 0.14)" },
+  lavender: { name: "Lavendel", accent: "#c29bff", softBg: "rgba(194, 155, 255, 0.15)" },
+  mint:     { name: "Mint",     accent: "#6ef7c8", softBg: "rgba(110, 247, 200, 0.15)" },
+  sky:      { name: "Sky",      accent: "#78c8ff", softBg: "rgba(120, 200, 255, 0.15)" },
+  peach:    { name: "Peach",    accent: "#ffae82", softBg: "rgba(255, 174, 130, 0.15)" },
+  sakura:   { name: "Sakura",   accent: "#ff9ec4", softBg: "rgba(255, 158, 196, 0.15)" }
+};
+
+const CURATED_ROSTER = {
+  orchestrator: {
+    displayName: "Kuro",
+    roleTitle: "Orchestrator",
+    presentation: "männlich",
+    hairStyle: "messy-dark",
+    hairColor: "#2a3147",
+    eyeColor: "#a8d828",
+    accessory: "lime-pin",
+    palette: CHARACTER_PALETTES.lime
+  },
+  main: {
+    displayName: "Kuro",
+    roleTitle: "Orchestrator",
+    presentation: "männlich",
+    hairStyle: "messy-dark",
+    hairColor: "#2a3147",
+    eyeColor: "#a8d828",
+    accessory: "lime-pin",
+    palette: CHARACTER_PALETTES.lime
+  },
+  mia: {
+    displayName: "Mia",
+    roleTitle: "Product & Concept",
+    presentation: "weiblich",
+    hairStyle: "soft-bob",
+    hairColor: "#7e68b8",
+    eyeColor: "#463573",
+    accessory: "hairclip",
+    palette: CHARACTER_PALETTES.lavender
+  },
+  camilla: {
+    displayName: "Camilla",
+    roleTitle: "UI Engineering",
+    presentation: "weiblich",
+    hairStyle: "side-ponytail",
+    hairColor: "#3f9682",
+    eyeColor: "#1f594c",
+    accessory: "headphones",
+    palette: CHARACTER_PALETTES.mint
+  },
+  ren: {
+    displayName: "Ren",
+    roleTitle: "QA & Verification",
+    presentation: "männlich",
+    hairStyle: "short-spiky",
+    hairColor: "#4c79a8",
+    eyeColor: "#264363",
+    accessory: "freckles",
+    palette: CHARACTER_PALETTES.sky
+  },
+  sora: {
+    displayName: "Sora",
+    roleTitle: "Topology Reviewer",
+    presentation: "neutral",
+    hairStyle: "twin-buns",
+    hairColor: "#c97b57",
+    eyeColor: "#5e3624",
+    accessory: "glasses",
+    palette: CHARACTER_PALETTES.peach
+  }
+};
+
+function hashSeed(input) {
+  let h = 2166136261 >>> 0;
+  const s = String(input);
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function getPersistentCharacter(agentId, roleHint = "") {
+  const key = String(agentId || roleHint || "agent").toLowerCase();
+  if (CURATED_ROSTER[key]) {
+    return { id: key, ...CURATED_ROSTER[key] };
+  }
+
+  let cache = {};
+  try {
+    cache = JSON.parse(localStorage.getItem(IDENTITY_STORAGE_KEY) || "{}");
+  } catch (_) {
+    cache = {};
+  }
+  if (cache[key]) return cache[key];
+
+  const seed = hashSeed(key);
+  const paletteKeys = Object.keys(CHARACTER_PALETTES);
+  const hairStyles = ["soft-bob", "short-spiky", "side-ponytail", "twin-buns", "messy-dark"];
+  const hairColors = ["#5d6ec2", "#c76b98", "#489c84", "#c4844d", "#7b62b5", "#4a7eb0"];
+  const accessories = ["glasses", "headphones", "hairclip", "freckles", "lime-pin"];
+  const presentations = ["weiblich", "männlich", "neutral"];
+
+  const generated = {
+    id: key,
+    displayName: (roleHint || key).replace(/^role-/, "").replace(/^\w/, c => c.toUpperCase()),
+    roleTitle: roleHint || "Specialist",
+    presentation: presentations[seed % presentations.length],
+    hairStyle: hairStyles[(seed >>> 3) % hairStyles.length],
+    hairColor: hairColors[(seed >>> 6) % hairColors.length],
+    eyeColor: "#2b324a",
+    accessory: accessories[(seed >>> 9) % accessories.length],
+    palette: CHARACTER_PALETTES[paletteKeys[(seed >>> 12) % paletteKeys.length]]
+  };
+
+  cache[key] = generated;
+  try {
+    localStorage.setItem(IDENTITY_STORAGE_KEY, JSON.stringify(cache));
+  } catch (_) {}
+  return generated;
+}
+
+function buildAnimePortraitSVG(character, expression = "idle", isBlinking = false) {
+  const { palette, hairColor, hairStyle, accessory, presentation, eyeColor } = character;
+  const skin = "#ffe7d6";
+  const blush = "#ff9db6";
+  const iris = eyeColor || "#293047";
+
+  // Augen nach Ausdruck & Blinzeln
+  let eyes = "";
+  if (expression === "sleepy" || isBlinking) {
+    eyes = `
+      <path d="M25 42 Q29.5 45.5 34 42" stroke="#262b3d" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+      <path d="M46 42 Q50.5 45.5 55 42" stroke="#262b3d" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+    `;
+  } else if (expression === "happy") {
+    eyes = `
+      <path d="M25 42 Q29.5 36.5 34 42" stroke="#262b3d" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      <path d="M46 42 Q50.5 36.5 55 42" stroke="#262b3d" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    `;
+  } else if (expression === "concerned") {
+    eyes = `
+      <ellipse cx="29.5" cy="41" rx="3.6" ry="4" fill="${iris}"/>
+      <circle cx="28.3" cy="39.5" r="1.2" fill="#fff"/>
+      <ellipse cx="50.5" cy="41" rx="3.6" ry="4" fill="${iris}"/>
+      <circle cx="49.3" cy="39.5" r="1.2" fill="#fff"/>
+      <path d="M24 35.5 L33.5 37.5" stroke="#262b3d" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M56 35.5 L46.5 37.5" stroke="#262b3d" stroke-width="1.8" stroke-linecap="round"/>
+    `;
+  } else {
+    // Cozy Anime Augen mit Glanzpunkt
+    eyes = `
+      <ellipse cx="29.5" cy="41" rx="4" ry="4.4" fill="${iris}"/>
+      <circle cx="28.1" cy="39.3" r="1.45" fill="#ffffff"/>
+      <circle cx="30.8" cy="42.4" r="0.7" fill="#ffffff" opacity="0.8"/>
+      <ellipse cx="50.5" cy="41" rx="4" ry="4.4" fill="${iris}"/>
+      <circle cx="49.1" cy="39.3" r="1.45" fill="#ffffff"/>
+      <circle cx="51.8" cy="42.4" r="0.7" fill="#ffffff" opacity="0.8"/>
+    `;
+  }
+
+  // Mund nach Ausdruck
+  let mouth = `<path d="M36.5 51 Q40 54 43.5 51" stroke="#854f5c" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  if (expression === "happy") {
+    mouth = `<path d="M35.5 50 Q40 56.5 44.5 50 Z" fill="#ff8ea6" stroke="#854f5c" stroke-width="1.5"/>`;
+  } else if (expression === "concerned") {
+    mouth = `<path d="M36.5 52.5 Q40 50 43.5 52.5" stroke="#854f5c" stroke-width="1.9" fill="none" stroke-linecap="round"/>`;
+  } else if (expression === "sleepy") {
+    mouth = `<circle cx="40" cy="52" r="1.9" fill="#854f5c"/>`;
+  }
+
+  // Hinteres Haar
+  let backHair = `<path d="M20 33 Q20 15 40 15 Q60 15 60 33 Z" fill="${hairColor}"/>`;
+  if (hairStyle === "soft-bob") {
+    backHair = `<path d="M17 34 Q17 14 40 14 Q63 14 63 34 L64 56 Q40 60 16 56 Z" fill="${hairColor}"/>`;
+  } else if (hairStyle === "side-ponytail") {
+    backHair = `
+      <path d="M20 32 Q21 15 40 15 Q59 15 60 32 Z" fill="${hairColor}"/>
+      <path d="M57 24 Q73 27 70 48 Q62 45 56 35 Z" fill="${hairColor}"/>
+    `;
+  } else if (hairStyle === "twin-buns") {
+    backHair = `
+      <circle cx="18" cy="24" r="7.5" fill="${hairColor}"/>
+      <circle cx="62" cy="24" r="7.5" fill="${hairColor}"/>
+      <path d="M20 33 Q20 15 40 15 Q60 15 60 33 Z" fill="${hairColor}"/>
+    `;
+  }
+
+  // Pony / Vorderes Haar
+  let frontHair = `<path d="M20 33 Q26 21 40 25 Q54 21 60 33 Q51 27 40 30 Q29 27 20 33 Z" fill="${hairColor}"/>`;
+  if (hairStyle === "short-spiky" || hairStyle === "messy-dark") {
+    frontHair = `<path d="M19 33 L24 18 L32 26 L40 15 L48 26 L56 18 L61 33 Q49 27 40 30 Q31 27 19 33 Z" fill="${hairColor}"/>`;
+  }
+
+  // Individuelles Charakter-Merkmal
+  let accessorySVG = "";
+  if (accessory === "glasses") {
+    accessorySVG = `
+      <rect x="22.5" y="36.5" width="14" height="9.5" rx="3" fill="none" stroke="${palette.accent}" stroke-width="1.8"/>
+      <rect x="43.5" y="36.5" width="14" height="9.5" rx="3" fill="none" stroke="${palette.accent}" stroke-width="1.8"/>
+      <line x1="36.5" y1="41" x2="43.5" y2="41" stroke="${palette.accent}" stroke-width="1.8"/>
+    `;
+  } else if (accessory === "headphones") {
+    accessorySVG = `
+      <path d="M15 40 A25 25 0 0 1 65 40" fill="none" stroke="${palette.accent}" stroke-width="3.2" stroke-linecap="round"/>
+      <rect x="12" y="35" width="6.5" height="13" rx="3.2" fill="${palette.accent}"/>
+      <rect x="61.5" y="35" width="6.5" height="13" rx="3.2" fill="${palette.accent}"/>
+    `;
+  } else if (accessory === "hairclip") {
+    accessorySVG = `
+      <rect x="48" y="21" width="10" height="4.2" rx="2.1" fill="${palette.accent}" transform="rotate(14 48 21)"/>
+    `;
+  } else if (accessory === "lime-pin") {
+    accessorySVG = `
+      <polygon points="24,22 28,20 27,25 22,25" fill="${palette.accent}"/>
+    `;
+  } else if (accessory === "freckles") {
+    accessorySVG = `
+      <circle cx="25.5" cy="46" r="0.95" fill="#c97a63"/>
+      <circle cx="28.5" cy="47.2" r="0.95" fill="#c97a63"/>
+      <circle cx="51.5" cy="46" r="0.95" fill="#c97a63"/>
+      <circle cx="54.5" cy="47.2" r="0.95" fill="#c97a63"/>
+    `;
+  }
+
+  const outfitColor = presentation === "männlich" ? "#263047" : presentation === "weiblich" ? "#392947" : "#24373d";
+
+  return `
+    <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="80" height="80" fill="${palette.softBg}"/>
+      ${backHair}
+      <path d="M17 77 Q22 61 40 61 Q58 61 63 77 Z" fill="${outfitColor}" stroke="${palette.accent}" stroke-width="1.3"/>
+      <rect x="35" y="54" width="10" height="9" rx="4" fill="${skin}"/>
+      <rect x="21.5" y="23" width="37" height="35" rx="17" fill="${skin}"/>
+      <ellipse cx="26.5" cy="47" rx="4.2" ry="2.2" fill="${blush}" opacity="0.55"/>
+      <ellipse cx="53.5" cy="47" rx="4.2" ry="2.2" fill="${blush}" opacity="0.55"/>
+      ${eyes}
+      ${mouth}
+      ${frontHair}
+      ${accessorySVG}
+    </svg>
+  `;
+}
+
+/**
+ * ============================================================================
+ * MODUL 2: STABILES TOPOLOGIE-LAYOUT & GRAPH-ENGINE
+ * - Bestehende Agenten behalten ihre vertrauten Plätze im Studio.
+ * - Neue Agenten erscheinen sanft an der passenden freien Position.
+ * - Strukturelle Verbindungen sind weiche Bezier-Kurven; echte Nachrichten
+ *   reisen als leuchtende Brief-Symbole entlang dieser Verbindungen.
+ * ============================================================================
+ */
+const STUDIO_ANCHORS = {
+  orchestrator: { x: 0.50, y: 0.22 },
+  main:         { x: 0.50, y: 0.22 },
+  mia:          { x: 0.23, y: 0.54 },
+  camilla:      { x: 0.77, y: 0.54 },
+  ren:          { x: 0.50, y: 0.80 },
+  sora:         { x: 0.81, y: 0.24 }
+};
+
+const FALLBACK_SLOTS = [
+  { x: 0.19, y: 0.24 },
+  { x: 0.81, y: 0.24 },
+  { x: 0.24, y: 0.80 },
+  { x: 0.76, y: 0.80 }
+];
+
+const state = {
+  mode: "demo", // "demo" | "live"
+  agents: new Map(), // id -> AgentNode
+  edges: [],         // [{ from, to, weight, active }]
+  packets: [],       // Laufende Nachrichten-Icons auf Verbindungen
+  posts: [],         // Social Board Beiträge
+  jobs: [],          // Vorgänge / Aufgaben
+  chronicle: [],     // Studio-Chronik
+  highlightedAgents: new Set()
+};
+
+let canvas, ctx;
+let bubbleTimers = {};
+let demoTimers = [];
+
+function computeStablePosition(agentId, existingMap) {
+  const key = String(agentId).toLowerCase();
+  if (STUDIO_ANCHORS[key]) return { ...STUDIO_ANCHORS[key] };
+
+  // Suche freien Ankerpunkt, ohne bestehende Agenten zu verschieben
+  for (const slot of FALLBACK_SLOTS) {
+    const occupied = [...existingMap.values()].some(
+      a => Math.hypot(a.x - slot.x, a.y - slot.y) < 0.12
+    );
+    if (!occupied) return { ...slot };
+  }
+  const seed = hashSeed(key);
+  return {
+    x: 0.25 + ((seed % 50) / 100),
+    y: 0.30 + (((seed >>> 8) % 45) / 100)
+  };
+}
+
+function upsertAgent(agentData, animateSpawn = false) {
+  const id = String(agentData.id).toLowerCase();
+  const character = getPersistentCharacter(id, agentData.role || agentData.displayName);
+  const existing = state.agents.get(id);
+
+  if (existing) {
+    existing.status = agentData.status ?? existing.status;
+    existing.expression = agentData.expression ?? existing.expression;
+    existing.role = agentData.role ?? existing.role;
+    if (typeof agentData.x === "number") existing.x = agentData.x;
+    if (typeof agentData.y === "number") existing.y = agentData.y;
+    syncAgentDOM(existing);
+    return existing;
+  }
+
+  const pos = (typeof agentData.x === "number" && typeof agentData.y === "number")
+    ? { x: agentData.x, y: agentData.y }
+    : computeStablePosition(id, state.agents);
+
+  const node = {
+    id,
+    character,
+    name: agentData.name || character.displayName,
+    role: agentData.role || character.roleTitle,
+    status: agentData.status || "idle",
+    expression: agentData.expression || "idle",
+    x: pos.x,
+    y: pos.y,
+    isBlinking: false
+  };
+
+  state.agents.set(id, node);
+  mountAgentDOM(node, animateSpawn);
+  updateHudSummary();
+  return node;
+}
+
+function removeAgentSmoothly(id) {
+  const unit = document.getElementById(`agent-unit-${id}`);
+  if (unit) {
+    unit.classList.add("retiring");
+    setTimeout(() => {
+      state.agents.delete(id);
+      unit.remove();
+      updateHudSummary();
+    }, 480);
+  } else {
+    state.agents.delete(id);
+    updateHudSummary();
+  }
+}
+
+function mountAgentDOM(node, animateSpawn) {
+  const layer = document.getElementById("character-layer");
+  const unit = document.createElement("div");
+  unit.id = `agent-unit-${node.id}`;
+  unit.className = `agent-unit ${node.status}`;
+  unit.style.left = `${node.x * 100}%`;
+  unit.style.top = `${node.y * 100}%`;
+
+  unit.innerHTML = `
+    <div class="manga-bubble" id="bubble-${node.id}">
+      <div class="bubble-header" id="bubble-head-${node.id}"></div>
+      <div class="bubble-text" id="bubble-body-${node.id}"></div>
+    </div>
+    <div class="avatar-frame" style="border-color:${node.character.palette.accent}">
+      <span class="zzz-float">zZ</span>
+      <span class="done-star">✓</span>
+      <div id="portrait-slot-${node.id}">
+        ${buildAnimePortraitSVG(node.character, node.expression, node.isBlinking)}
+      </div>
+      <span class="state-pill ${node.status}" id="pill-${node.id}">${translateStatus(node.status)}</span>
+    </div>
+    <div class="agent-nameplate">
+      <div class="agent-name-txt">${node.name}</div>
+      <div class="agent-role-txt">${node.role}</div>
+    </div>
+  `;
+
+  unit.addEventListener("click", () => openAgentFile(node.id));
+  layer.appendChild(unit);
+
+  if (animateSpawn) {
+    unit.classList.add("spawning");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => unit.classList.remove("spawning"));
+    });
+  }
+}
+
+function syncAgentDOM(node) {
+  const unit = document.getElementById(`agent-unit-${node.id}`);
+  if (!unit) return;
+
+  unit.style.left = `${node.x * 100}%`;
+  unit.style.top = `${node.y * 100}%`;
+  unit.className = `agent-unit ${node.status}${state.highlightedAgents.has(node.id) ? " highlighted" : ""}`;
+
+  const slot = document.getElementById(`portrait-slot-${node.id}`);
+  if (slot) {
+    slot.innerHTML = buildAnimePortraitSVG(node.character, node.expression, node.isBlinking);
+  }
+
+  const pill = document.getElementById(`pill-${node.id}`);
+  if (pill) {
+    pill.className = `state-pill ${node.status}`;
+    pill.textContent = translateStatus(node.status);
+  }
+}
+
+function translateStatus(st) {
+  const map = {
+    active: "bereit",
+    working: "arbeitet",
+    sleeping: "ruht",
+    blocked: "wartet",
+    done: "fertig",
+    idle: "online"
+  };
+  return map[st] || st;
+}
+
+function showSpeechBubble(agentId, headerText, messageText, durationMs = 4400) {
+  const id = String(agentId).toLowerCase();
+  const bubble = document.getElementById(`bubble-${id}`);
+  const head = document.getElementById(`bubble-head-${id}`);
+  const body = document.getElementById(`bubble-body-${id}`);
+  if (!bubble || !head || !body) return;
+
+  head.textContent = headerText;
+  body.textContent = messageText;
+  bubble.classList.add("show");
+
+  clearTimeout(bubbleTimers[id]);
+  if (durationMs > 0) {
+    bubbleTimers[id] = setTimeout(() => bubble.classList.remove("show"), durationMs);
+  }
+}
+
+function hideSpeechBubble(agentId) {
+  const bubble = document.getElementById(`bubble-${String(agentId).toLowerCase()}`);
+  if (bubble) bubble.classList.remove("show");
+}
+
+function dispatchMessagePacket(fromId, toId, onArrive) {
+  const from = state.agents.get(String(fromId).toLowerCase());
+  const to = state.agents.get(String(toId).toLowerCase());
+  if (!from || !to) {
+    if (onArrive) onArrive();
+    return;
+  }
+
+  state.packets.push({
+    fromId: from.id,
+    toId: to.id,
+    progress: 0,
+    speed: 0.016,
+    color: from.character.palette.accent,
+    onArrive
+  });
+}
+
+/* Natürliches Blinzeln für wache Charaktere */
+setInterval(() => {
+  for (const node of state.agents.values()) {
+    if (node.status === "sleeping") continue;
+    if (Math.random() < 0.34) {
+      node.isBlinking = true;
+      syncAgentDOM(node);
+      setTimeout(() => {
+        node.isBlinking = false;
+        syncAgentDOM(node);
+      }, 150);
+    }
+  }
+}, 2400);
+
+/* Weicher Canvas-Renderer für Verbindungen und reisende Nachrichten */
+function resizeSwarmCanvas() {
+  if (!canvas) return;
+  const wrap = canvas.parentElement;
+  canvas.width = wrap.clientWidth;
+  canvas.height = wrap.clientHeight;
+}
+
+function getCurveControlPoint(ax, ay, bx, by) {
+  const mx = (ax + bx) / 2;
+  const my = (ay + by) / 2;
+  const dx = bx - ax;
+  const dy = by - ay;
+  return {
+    cx: mx - dy * 0.12,
+    cy: my + dx * 0.12
+  };
+}
+
+function evalQuadraticBezier(t, p0, p1, p2) {
+  const u = 1 - t;
+  return u * u * p0 + 2 * u * t * p1 + t * t * p2;
+}
+
+function renderSwarmFrame() {
+  if (!ctx || !canvas) return;
+  const w = canvas.width;
+  const h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
+
+  // 1. Strukturelle Netzwerkverbindungen zeichnen
+  for (const edge of state.edges) {
+    const a = state.agents.get(edge.from);
+    const b = state.agents.get(edge.to);
+    if (!a || !b) continue;
+
+    const ax = a.x * w;
+    const ay = a.y * h;
+    const bx = b.x * w;
+    const by = b.y * h;
+    const { cx, cy } = getCurveControlPoint(ax, ay, bx, by);
+
+    const isHighlighted = state.highlightedAgents.has(a.id) && state.highlightedAgents.has(b.id);
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.quadraticCurveTo(cx, cy, bx, by);
+    ctx.strokeStyle = isHighlighted
+      ? "rgba(215, 255, 63, 0.55)"
+      : "rgba(243, 245, 250, 0.12)";
+    ctx.lineWidth = isHighlighted ? 2.4 : 1.5;
+    ctx.setLineDash([5, 6]);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // 2. Konkrete Nachrichten-Symbole entlang der Verbindungen animieren
+  for (let i = state.packets.length - 1; i >= 0; i--) {
+    const pkt = state.packets[i];
+    const a = state.agents.get(pkt.fromId);
+    const b = state.agents.get(pkt.toId);
+    if (!a || !b) {
+      state.packets.splice(i, 1);
+      continue;
+    }
+
+    pkt.progress += pkt.speed;
+    const t = Math.min(pkt.progress, 1);
+
+    const ax = a.x * w;
+    const ay = a.y * h;
+    const bx = b.x * w;
+    const by = b.y * h;
+    const { cx, cy } = getCurveControlPoint(ax, ay, bx, by);
+
+    const px = evalQuadraticBezier(t, ax, cx, bx);
+    const py = evalQuadraticBezier(t, ay, cy, by);
+
+    ctx.save();
+    ctx.fillStyle = pkt.color || "#d7ff3f";
+    ctx.shadowColor = pkt.color || "rgba(215, 255, 63, 0.7)";
+    ctx.shadowBlur = 14;
+    ctx.beginPath();
+    ctx.roundRect(px - 13, py - 9, 26, 18, 6);
+    ctx.fill();
+
+    ctx.fillStyle = "#090a0f";
+    ctx.font = "bold 10px ui-monospace, monospace";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("✉", px, py + 0.5);
+    ctx.restore();
+
+    if (pkt.progress >= 1) {
+      state.packets.splice(i, 1);
+      if (typeof pkt.onArrive === "function") pkt.onArrive();
+    }
+  }
+
+  requestAnimationFrame(renderSwarmFrame);
+}
+
+/**
+ * ============================================================================
+ * MODUL 3: AGENT SOCIAL MEDIA BOARD (SOZIALE ERINNERUNG DES TEAMS)
+ * - Verknüpft Beiträge direkt mit den Agenten im Graphen (Hover/Klick hebt
+ *   die beteiligten Charaktere hervor).
+ * - Zeigt Porträts, Rollen, Erwähnungen, Antworten, Diskussionsstatus und
+ *   verknüpfte Aufgaben.
+ * ============================================================================
+ */
+function addBoardPost(post) {
+  state.posts.unshift({
+    replies: [],
+    mentions: [],
+    status: "open",
+    timestamp: "gerade eben",
+    ...post
+  });
+  renderSocialBoard();
+}
+
+function addBoardReply(postId, authorId, text) {
+  const post = state.posts.find(p => p.id === postId);
+  if (!post) return;
+  post.replies.push({ authorId, text });
+  renderSocialBoard();
+}
+
+function closeBoardPost(postId, jobRef = null) {
+  const post = state.posts.find(p => p.id === postId);
+  if (!post) return;
+  post.status = "closed";
+  if (jobRef) post.jobRef = jobRef;
+  renderSocialBoard();
+}
+
+function renderSocialBoard() {
+  const listEl = document.getElementById("feed-list");
+  const summaryEl = document.getElementById("feed-summary");
+  listEl.innerHTML = "";
+
+  const openCount = state.posts.filter(p => p.status === "open").length;
+  summaryEl.textContent = `${state.posts.length} Beiträge · ${openCount} offen`;
+
+  state.posts.forEach((post, index) => {
+    const authorChar = getPersistentCharacter(post.authorId);
+    const involvedIds = [
+      String(post.authorId).toLowerCase(),
+      ...(post.mentions || []).map(m => m.toLowerCase()),
+      ...(post.replies || []).map(r => String(r.authorId).toLowerCase())
+    ];
+
+    const card = document.createElement("article");
+    card.className = `social-post ${index === 0 ? "fresh" : ""}`;
+
+    const mentionsHTML = (post.mentions || [])
+      .map(m => `<span class="mention-chip">@${m}</span>`)
+      .join("");
+
+    const repliesHTML = (post.replies || []).length
+      ? `<div class="post-replies">${post.replies.map(r => {
+          const rChar = getPersistentCharacter(r.authorId);
+          return `
+            <div class="reply-item">
+              <div class="reply-mini-face">${buildAnimePortraitSVG(rChar, "happy", false)}</div>
+              <div><strong>${rChar.displayName}:</strong> ${r.text}</div>
+            </div>
+          `;
+        }).join("")}</div>`
+      : "";
+
+    const taskChipHTML = post.jobRef
+      ? `<span class="task-link-chip" data-job-ref="${post.jobRef}">Aufgabe #${post.jobRef}</span>`
+      : "";
+
+    card.innerHTML = `
+      <div class="post-head">
+        <div class="post-mini-avatar" style="border-color:${authorChar.palette.accent}">
+          ${buildAnimePortraitSVG(authorChar, post.status === "closed" ? "happy" : "idle", false)}
+        </div>
+        <div class="post-author-wrap">
+          <span class="post-author-name">${authorChar.displayName}</span>
+          <span class="post-author-meta">${authorChar.roleTitle} · ${post.timestamp}</span>
+        </div>
+        <span class="post-tag ${post.kind || "question"}">${post.kindLabel || "Beitrag"}</span>
+      </div>
+      <div class="post-title">${post.title}</div>
+      <div class="post-body">${mentionsHTML}${post.body}</div>
+      ${repliesHTML}
+      <div class="post-foot">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span>${1 + (post.replies?.length || 0)} Nachrichten</span>
+          ${taskChipHTML}
+        </div>
+        <span class="${post.status === "closed" ? "state-badge-closed" : "state-badge-open"}">
+          ${post.status === "closed" ? "✓ Abgeschlossen" : "● Offene Frage"}
+        </span>
+      </div>
+    `;
+
+    // Interaktion: Hover hebt beteiligte Agenten im Graphen hervor
+    card.addEventListener("mouseenter", () => highlightAgentsInGraph(involvedIds));
+    card.addEventListener("mouseleave", () => highlightAgentsInGraph([]));
+
+    // Klick auf verknüpfte Aufgabe öffnet das Vorgänge-Widget
+    const jobBtn = card.querySelector("[data-job-ref]");
+    if (jobBtn) {
+      jobBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openWidget("widget-jobs");
+      });
+    }
+
+    listEl.appendChild(card);
+  });
+}
+
+function highlightAgentsInGraph(ids) {
+  state.highlightedAgents = new Set(ids.filter(id => state.agents.has(id)));
+  for (const node of state.agents.values()) {
+    syncAgentDOM(node);
+  }
+}
+
+/**
+ * ============================================================================
+ * MODUL 4: VORGÄNGE, CHRONIK & CHARAKTER-AKTE (OPTIONALE WIDGETS)
+ * ============================================================================
+ */
+function logChronicle(title, detail) {
+  state.chronicle.unshift({
+    time: new Date().toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+    title,
+    detail
+  });
+  if (state.chronicle.length > 40) state.chronicle.pop();
+  renderChronicleWidget();
+}
+
+function upsertJobRecord(job) {
+  const idx = state.jobs.findIndex(j => j.id === job.id);
+  if (idx >= 0) state.jobs[idx] = { ...state.jobs[idx], ...job };
+  else state.jobs.unshift(job);
+  renderJobsWidget();
+}
+
+function renderJobsWidget() {
+  const body = document.getElementById("widget-jobs-body");
+  if (!state.jobs.length) {
+    body.innerHTML = `<div class="kv-row"><span>Keine aktiven Aufgaben</span><span>—</span></div>`;
+    return;
+  }
+  body.innerHTML = state.jobs.map(j => {
+    const owner = getPersistentCharacter(j.agentId);
+    return `
+      <div class="job-card-mini">
+        <div class="top">
+          <strong style="color:${owner.palette.accent}">${owner.displayName} · #${j.id}</strong>
+          <span style="color:${j.status === "fertig" ? "var(--lime)" : "var(--mint)"}">${j.status}</span>
+        </div>
+        <div style="color:var(--text-main);margin-bottom:3px;">${j.title}</div>
+        <div style="color:var(--text-muted);font-size:10px;">Ergebnis: ${j.outcome || "in Bearbeitung"}</div>
+      </div>
+    `;
+  }).join("");
+}
+
+function renderChronicleWidget() {
+  const body = document.getElementById("widget-stream-body");
+  body.innerHTML = state.chronicle.map(item => `
+    <div class="kv-row">
+      <span>${item.time} · ${item.title}</span>
+      <span style="color:var(--text-main)">${item.detail}</span>
+    </div>
+  `).join("");
+}
+
+function openAgentFile(agentId) {
+  const node = state.agents.get(agentId);
+  if (!node) return;
+  const c = node.character;
+  document.getElementById("widget-agent-title").textContent = `Akte · ${node.name}`;
+  document.getElementById("widget-agent-body").innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:6px;">
+      <div style="width:54px;height:54px;border-radius:16px;overflow:hidden;border:2px solid ${c.palette.accent}">
+        ${buildAnimePortraitSVG(c, node.expression, false)}
+      </div>
+      <div>
+        <div style="font-weight:700;font-size:14px;">${node.name}</div>
+        <div style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted);">${node.role}</div>
+      </div>
+    </div>
+    <div class="kv-row"><span>Status</span><span style="color:var(--lime)">${translateStatus(node.status)}</span></div>
+    <div class="kv-row"><span>Charakter-Präsentation</span><span>${c.presentation}</span></div>
+    <div class="kv-row"><span>Frisur</span><span>${c.hairStyle}</span></div>
+    <div class="kv-row"><span>Merkmal</span><span>${c.accessory}</span></div>
+    <div class="kv-row"><span>Signalfarbe</span><span style="color:${c.palette.accent}">${c.palette.name}</span></div>
+  `;
+  openWidget("widget-agent");
+}
+
+function openWidget(widgetId) {
+  document.querySelectorAll(".floating-widget").forEach(w => w.classList.remove("open"));
+  const el = document.getElementById(widgetId);
+  if (el) el.classList.add("open");
+}
+
+function updateHudSummary() {
+  const count = state.agents.size;
+  const working = [...state.agents.values()].filter(a => a.status === "working").length;
+  document.getElementById("hud-team-stats").textContent = `${count} Teammitglieder · ${working} aktiv`;
+}
+
+/**
+ * ============================================================================
+ * MODUL 5: DEMO-SZENE & LIVE-API BRIDGE (/api/status, /api/board, /api/events)
+ * ============================================================================
+ */
+function setupBaseStudioTeam() {
+  document.getElementById("character-layer").innerHTML = "";
+  state.agents.clear();
+  state.packets = [];
+
+  upsertAgent({ id: "orchestrator", status: "active", expression: "idle" });
+  upsertAgent({ id: "mia", status: "idle", expression: "idle" });
+  upsertAgent({ id: "camilla", status: "idle", expression: "idle" });
+  upsertAgent({ id: "ren", status: "sleeping", expression: "sleepy" });
+
+  state.edges = [
+    { from: "orchestrator", to: "mia" },
+    { from: "orchestrator", to: "camilla" },
+    { from: "orchestrator", to: "ren" },
+    { from: "mia", to: "camilla" },
+    { from: "camilla", to: "ren" }
+  ];
+}
+
+function runStudioDemoScene() {
+  demoTimers.forEach(t => clearTimeout(t));
+  demoTimers = [];
+
+  state.posts = [];
+  state.jobs = [];
+  state.chronicle = [];
+  setupBaseStudioTeam();
+  renderSocialBoard();
+  renderJobsWidget();
+  renderChronicleWidget();
+
+  const hud = document.getElementById("hud-scene-label");
+  const at = (ms, fn) => demoTimers.push(setTimeout(fn, ms));
+
+  // Schritt 1: Kuro tritt kurz vor und erteilt einen Auftrag
+  hud.textContent = "Szene 1/6 · Kuro gibt eine neue Anweisung";
+  upsertAgent({ id: "orchestrator", status: "working", expression: "happy", x: 0.50, y: 0.25 });
+  showSpeechBubble("orchestrator", "Anweisung · An Mia", "Mia, lass uns die neue Studio-Übersicht für das Team abstimmen!");
+  upsertJobRecord({ id: "TASK-42", agentId: "mia", title: "Cozy Workspace Abstimmung", status: "läuft" });
+  logChronicle("Auftrag", "Kuro → Mia (TASK-42)");
+
+  // Schritt 2: Nachricht wandert zu Mia -> Mia postet im Social Board
+  at(1300, () => {
+    dispatchMessagePacket("orchestrator", "mia", () => {
+      hud.textContent = "Szene 2/6 · Mia stellt eine Frage an Camilla";
+      upsertAgent({ id: "mia", status: "working", expression: "concerned" });
+      showSpeechBubble("mia", "Frage · @Camilla", "Soll der Graph bei neuen Agenten ruhig bleiben, statt alles neu zu mischen?");
+      addBoardPost({
+        id: "thread-42",
+        authorId: "mia",
+        kind: "question",
+        kindLabel: "Frage",
+        title: "Stabile Plätze im Schwarm-Graphen bei Live-Updates",
+        body: "Wenn neue Agenten dazukommen, sollten bestehende Figuren an ihrem vertrauten Platz bleiben. Wie lösen wir das am saubersten?",
+        mentions: ["Camilla"],
+        jobRef: "TASK-42",
+        status: "open"
+      });
+      logChronicle("Social Board", "Mia eröffnet Diskussion");
+    });
+  });
+
+  // Schritt 3: Camilla antwortet im Graphen und im Feed
+  at(3700, () => {
+    hideSpeechBubble("orchestrator");
+    dispatchMessagePacket("mia", "camilla", () => {
+      hud.textContent = "Szene 3/6 · Camilla antwortet im Feed";
+      upsertAgent({ id: "camilla", status: "working", expression: "happy" });
+      showSpeechBubble("camilla", "Antwort · An Mia", "Genau! Feste Ankerplätze pro Identität und weiches Einfaden für Neuzugänge.");
+      addBoardReply(
+        "thread-42",
+        "camilla",
+        "Ich binde die Positionen an die dauerhafte Charakter-ID. Bestehende Figuren bleiben ruhig stehen, nur Neuzugänge gleiten sanft hinein."
+      );
+      logChronicle("Antwort", "Camilla antwortet Mia");
+    });
+  });
+
+  // Schritt 4: Ren wacht auf und übernimmt Prüfung
+  at(6100, () => {
+    hideSpeechBubble("mia");
+    hud.textContent = "Szene 4/6 · Ren wacht auf und prüft";
+    upsertAgent({ id: "ren", status: "working", expression: "idle" });
+    showSpeechBubble("ren", "QA Check", "Bin wach! Ich teste direkt das Verhalten beim Hinzufügen eines Agenten.");
+    logChronicle("Status", "Ren geweckt (QA)");
+  });
+
+  // Schritt 5: Sora kommt neu ins Studio hinzu
+  at(8300, () => {
+    hideSpeechBubble("camilla");
+    hideSpeechBubble("ren");
+    hud.textContent = "Szene 5/6 · Sora tritt dem Studio bei";
+    upsertAgent({ id: "sora", status: "working", expression: "happy" }, true);
+    state.edges.push({ from: "orchestrator", to: "sora" }, { from: "sora", to: "camilla" });
+    showSpeechBubble("sora", "Neu im Team", "Hallo zusammen! Ich schaue mir die neue Topologie direkt mit an.");
+    logChronicle("Beitritt", "Sora erscheint im Netzwerk");
+  });
+
+  // Schritt 6: Aufgabe abgeschlossen & im Board verknüpft
+  at(10800, () => {
+    hideSpeechBubble("sora");
+    hud.textContent = "Szene 6/6 · Aufgabe abgeschlossen & im Board verknüpft";
+    upsertAgent({ id: "mia", status: "done", expression: "happy" });
+    upsertAgent({ id: "camilla", status: "done", expression: "happy" });
+    upsertAgent({ id: "ren", status: "done", expression: "happy" });
+    upsertAgent({ id: "orchestrator", status: "active", expression: "happy", x: 0.50, y: 0.22 });
+
+    upsertJobRecord({
+      id: "TASK-42",
+      agentId: "camilla",
+      title: "Cozy Workspace Abstimmung",
+      status: "fertig",
+      outcome: "Stabile Positionen & Sprechblasen aktiv"
+    });
+    closeBoardPost("thread-42", "TASK-42");
+    addBoardPost({
+      id: "thread-43",
+      authorId: "camilla",
+      kind: "result",
+      kindLabel: "Ergebnis",
+      title: "Studio-Layout aktualisiert & verifiziert",
+      body: "Alle Charaktere behalten ihre feste Identität und Position. Die Diskussion ist mit der abgeschlossenen Aufgabe verknüpft.",
+      mentions: ["Mia", "Kuro", "Ren"],
+      jobRef: "TASK-42",
+      status: "closed"
+    });
+    showSpeechBubble("camilla", "Erledigt ✓", "Alles bereit und im Team-Feed dokumentiert!");
+    logChronicle("Abgeschlossen", "TASK-42 erfolgreich beendet");
+  });
+
+  // Ausklang: Ruhiger Studio-Betrieb
+  at(13800, () => {
+    hideSpeechBubble("camilla");
+    hud.textContent = "Studio aktiv · Klicke auf einen Charakter oder Beitrag für Details";
+    upsertAgent({ id: "ren", status: "sleeping", expression: "sleepy" });
+    upsertAgent({ id: "mia", status: "idle", expression: "idle" });
+    upsertAgent({ id: "camilla", status: "idle", expression: "idle" });
+    upsertAgent({ id: "sora", status: "idle", expression: "idle" });
+  });
+}
+
+/* Live-API Integration für bestehendes FACTORY Backend */
+let liveEventSource = null;
+
+async function connectLiveBackend() {
+  demoTimers.forEach(t => clearTimeout(t));
+  document.getElementById("hud-scene-label").textContent = "Live-API verbunden · Synchronisiere Schwarm";
+  document.getElementById("footer-status").textContent = "Verbunden mit /api/status · /api/board · /api/events";
+
+  try {
+    const [statusRes, boardRes] = await Promise.all([
+      fetch("/api/status").then(r => r.json()),
+      fetch("/api/board").then(r => r.json())
+    ]);
+
+    state.agents.clear();
+    document.getElementById("character-layer").innerHTML = "";
+
+    upsertAgent({
+      id: "orchestrator",
+      status: statusRes.running ? "working" : "active",
+      expression: statusRes.running ? "working" : "idle"
+    });
+
+    const activeNodes = (statusRes.agents || []).filter(a => a.state === "active");
+    state.edges = [];
+    for (const a of activeNodes) {
+      const nodeId = a.role || a.id;
+      const isRunning = (statusRes.jobs || []).some(j => j.status === "running" && (j.agentId === a.id || j.role === a.role));
+      upsertAgent({
+        id: nodeId,
+        role: a.role,
+        status: isRunning ? "working" : "idle",
+        expression: isRunning ? "working" : "idle"
+      });
+      state.edges.push({ from: "orchestrator", to: nodeId });
+    }
+
+    // Threads aus /api/board in das Social Board übertragen
+    state.posts = (boardRes.threads || []).slice().reverse().map(t => ({
+      id: t.id,
+      authorId: t.author || "orchestrator",
+      kind: t.status === "closed" ? "result" : "question",
+      kindLabel: t.status === "closed" ? "Ergebnis" : "Diskussion",
+      title: t.title || "Beitrag",
+      body: (t.comments && t.comments[0]?.body) || t.title || "",
+      mentions: (t.pings || []).map(p => p.role),
+      replies: (t.comments || []).slice(1).map(c => ({ authorId: c.author, text: c.body })),
+      status: t.status === "closed" ? "closed" : "open",
+      timestamp: (t.createdAt || "").slice(11, 16) || "live"
+    }));
+    renderSocialBoard();
+
+    if (liveEventSource) liveEventSource.close();
+    liveEventSource = new EventSource("/api/events");
+    liveEventSource.onmessage = (evt) => {
+      try {
+        const ev = JSON.parse(evt.data);
+        logChronicle(ev.type || "event", ev.role || ev.author || ev.jobId || "");
+        if (ev.type?.startsWith("board.") && ev.author) {
+          showSpeechBubble(ev.author, "Neuer Beitrag", ev.title || "Hat im Social Board gepostet.");
+        }
+      } catch (_) {}
+    };
+  } catch (err) {
+    document.getElementById("hud-scene-label").textContent = "Live-API nicht erreichbar (Demo-Modus verfügbar)";
+  }
+}
+
+/**
+ * ============================================================================
+ * INITIALISIERUNG & EVENT-HANDLER
+ * ============================================================================
+ */
+document.addEventListener("DOMContentLoaded", () => {
+  canvas = document.getElementById("swarm-canvas");
+  ctx = canvas.getContext("2d");
+
+  resizeSwarmCanvas();
+  window.addEventListener("resize", resizeSwarmCanvas);
+  requestAnimationFrame(renderSwarmFrame);
+
+  // Starte direkt mit der lebendigen Demo-Szene
+  runStudioDemoScene();
+
+  // Modus-Umschaltung: Demo vs. Live-API
+  document.getElementById("mode-demo-btn").addEventListener("click", (e) => {
+    state.mode = "demo";
+    e.currentTarget.classList.add("active");
+    document.getElementById("mode-live-btn").classList.remove("active");
+    if (liveEventSource) liveEventSource.close();
+    runStudioDemoScene();
+  });
+
+  document.getElementById("mode-live-btn").addEventListener("click", (e) => {
+    state.mode = "live";
+    e.currentTarget.classList.add("active");
+    document.getElementById("mode-demo-btn").classList.remove("active");
+    connectLiveBackend();
+  });
+
+  // Szene erneut abspielen
+  document.getElementById("replay-demo-btn").addEventListener("click", () => {
+    state.mode = "demo";
+    document.getElementById("mode-demo-btn").classList.add("active");
+    document.getElementById("mode-live-btn").classList.remove("active");
+    runStudioDemoScene();
+  });
+
+  // Social Board ein-/ausblenden (Graph bleibt immer zentral)
+  document.getElementById("toggle-board-btn").addEventListener("click", (e) => {
+    const sidebar = document.getElementById("social-sidebar");
+    const mainGrid = document.getElementById("main-grid");
+    const hidden = sidebar.classList.toggle("hidden");
+    mainGrid.classList.toggle("board-collapsed", hidden);
+    e.currentTarget.classList.toggle("active-toggle", !hidden);
+    setTimeout(resizeSwarmCanvas, 60);
+  });
+
+  // Optionale Widgets umschalten
+  document.getElementById("toggle-jobs-btn").addEventListener("click", () => {
+    const el = document.getElementById("widget-jobs");
+    const isOpen = el.classList.contains("open");
+    document.querySelectorAll(".floating-widget").forEach(w => w.classList.remove("open"));
+    if (!isOpen) el.classList.add("open");
+  });
+
+  document.getElementById("toggle-stream-btn").addEventListener("click", () => {
+    const el = document.getElementById("widget-stream");
+    const isOpen = el.classList.contains("open");
+    document.querySelectorAll(".floating-widget").forEach(w => w.classList.remove("open"));
+    if (!isOpen) el.classList.add("open");
+  });
+
+  document.querySelectorAll("[data-close-widget]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      document.getElementById(btn.dataset.closeWidget)?.classList.remove("open");
+    });
+  });
+
+  // Eigene Nachricht im Studio absenden (lässt Brief-Icon wandern + Sprechblase + Social Post)
+  document.getElementById("quick-message-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const senderId = document.getElementById("composer-sender").value;
+    const targetId = document.getElementById("composer-target").value;
+    const textInput = document.getElementById("composer-text");
+    const msg = textInput.value.trim();
+    if (!msg) return;
+
+    const senderChar = getPersistentCharacter(senderId);
+    const targetChar = getPersistentCharacter(targetId);
+
+    upsertAgent({ id: senderId, status: "working", expression: "happy" });
+    showSpeechBubble(senderId, `An ${targetChar.displayName}`, msg);
+    logChronicle("Nachricht", `${senderChar.displayName} → ${targetChar.displayName}`);
+
+    dispatchMessagePacket(senderId, targetId, () => {
+      upsertAgent({ id: targetId, status: "working", expression: "happy" });
+      showSpeechBubble(targetId, `Empfangen von ${senderChar.displayName}`, "Verstanden — ich kümmere mich darum!");
+      addBoardPost({
+        id: "user-post-" + Date.now(),
+        authorId: senderId,
+        kind: "question",
+        kindLabel: "Team-Nachricht",
+        title: `Abstimmung mit ${targetChar.displayName}`,
+        body: msg,
+        mentions: [targetChar.displayName],
+        status: "open"
+      });
+      setTimeout(() => {
+        upsertAgent({ id: senderId, status: "idle", expression: "idle" });
+        upsertAgent({ id: targetId, status: "idle", expression: "idle" });
+      }, 2400);
+    });
+
+    textInput.value = "";
+  });
+});
+</script>
+</body>
+</html>

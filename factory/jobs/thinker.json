@@ -1,0 +1,7 @@
+{
+  "rolle": "thinker",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: thinker)",
+  "felder": {
+    "frage": ""
+  }
+}

@@ -1,0 +1,27 @@
+.git
+.freebuff
+node_modules
+
+# Secrets: niemals ins Image
+factory/.env
+factory/.env.docker
+.env.docker
+.env
+
+# Laufzeitdaten
+factory/data
+factory/memory
+factory/kompression
+factory/test
+factory/ui/*.png
+**/*.log
+
+# Doku braucht der Container nicht
+README.md
+factory/README.md
+factory/README.txt
+factory/MEMORY.md
+skill/README.md
+
+# Docker-Secrets: nur gemountet, nie ins Image
+factory/secrets

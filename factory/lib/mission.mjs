@@ -1,0 +1,321 @@
+// Autonome Mission: Der Orchestrator ist Lead Developer, der Nutzer ist CEO.
+// Die Phasen sind deterministisch; jede Phase ist ein eigener Orchestrator-Job,
+// der wiederum nur delegiert. Der Heartbeat schiebt die Mission weiter, sobald
+// der komplette Job-Baum einer Phase terminal ist.
+import { all, get, run, tx } from './db.mjs'
+import { nowIso, newId } from './store.mjs'
+import { getSession } from './session-repo.mjs'
+import { trace } from './trace.mjs'
+
+const SCOPE_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead', 'thinker', 'atomizer'])
+
+export const MISSION_STAGES = [
+  {
+    id: 'plan',
+    title: 'Planung',
+    instruction: 'Zerlege das Ziel in prüfbare Arbeitspakete. Delegiere die Planung an einen Abteilungsmanager. Kein Code, kein Edit.',
+  },
+  {
+    id: 'plan-review',
+    title: 'Adversarialer Plan-Review',
+    instruction: 'Lass den Plan adversarial prüfen: Annahmen, Risiken, fehlende Abnahme. Delegiere an einen Abteilungsmanager; kein Code.',
+  },
+  {
+    id: 'implement',
+    title: 'Implementierung',
+    instruction: 'Lass die Arbeitspakete implementieren. Delegiere an einen Abteilungsmanager; Teamleads führen Entwickler/QA. Du editierst nicht selbst.',
+  },
+  {
+    id: 'adversarial-review',
+    title: 'Adversarialer Review',
+    instruction: 'Lass Implementierung und Tests adversarial prüfen. Delegiere an einen Abteilungsmanager; kein eigener Edit.',
+  },
+  {
+    id: 'harden',
+    title: 'Härtung',
+    instruction: 'Lass die gefundenen Schwachstellen und offenen Risiken härten und erneut prüfen. Delegiere an einen Abteilungsmanager.',
+  },
+  {
+    id: 'final-gate',
+    title: 'Endabnahme',
+    instruction: 'Lass die Endabnahme mit Evidenz, Tests und offenen Grenzen durchführen. Delegiere an einen Abteilungsmanager. Melde complete nur mit belegter Abnahme.',
+  },
+  {
+    id: 'push',
+    title: 'Push',
+    instruction: 'Veröffentliche nur nach ausdrücklicher Freigabe und nur mit konfiguriertem Git-Remote. In diesem Workspace ist kein Push freigegeben.',
+  },
+]
+
+function promptFor(mission, index, previous = []) {
+  const stage = MISSION_STAGES[index]
+  const history = previous.length
+    ? previous.map((p) => `- ${p.stage}: ${String(p.result || '').slice(0, 4000)}`).join('\n')
+    : '- keine Vorphase'
+  return [
+    `AUTONOME MISSION ${mission.id} · STUFE ${index + 1}/${MISSION_STAGES.length}: ${stage.title}`,
+    '',
+    `CEO-ZIEL: ${mission.goal}`,
+    '',
+    `AUFTRAG DIESER STUFE: ${stage.instruction}`,
+    '',
+    'Du bist der Lead Developer und Projektmanager. Du löst nichts selbst: du delegierst per dispatch_job an einen Abteilungsmanager; dieser delegiert an Teamleads; Teamleads an Entwickler/QA.',
+    `Pflicht: scope und acceptance im Contract. Die Stufe ist erst fertig, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist.`,
+    'Kein Push in dieser Stufe. Keine erfundenen Testergebnisse.',
+    '',
+    'BISHERIGE STUFEN:',
+    history,
+  ].join('\n')
+}
+
+function stageRows(missionId) {
+  return all('SELECT * FROM mission_stages WHERE mission_id = ? ORDER BY rowid ASC', missionId)
+}
+
+export function missionFromRows(row, stages = stageRows(row.id)) {
+  if (!row) return null
+  return {
+    id: row.id,
+    sessionId: row.session_id,
+    goal: row.goal,
+    state: row.state,
+    stage: row.stage,
+    stageIndex: Number(row.stage_index) || 0,
+    stages: stages.map((s) => ({ stage: s.stage, state: s.state, jobId: s.job_id, error: s.error, updatedAt: s.updated_at })),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export function missionsList(limit = 30) {
+  return all('SELECT * FROM missions ORDER BY created_at DESC LIMIT ?', Math.max(1, Math.min(100, Number(limit) || 30)))
+    .map((row) => missionFromRows(row))
+}
+
+export function getMission(id) {
+  return missionFromRows(get('SELECT * FROM missions WHERE id = ?', id))
+}
+
+async function enqueueStage(mission, index) {
+  const stage = MISSION_STAGES[index]
+  const previous = stageRows(mission.id)
+    .filter((s) => s.state === 'complete' && s.job_id)
+    .map((s) => ({ stage: s.stage, result: stageOutputs(s.job_id) }))
+  const at = nowIso()
+  tx(() => {
+    run(`UPDATE missions SET state = 'running', stage = ?, stage_index = ?, updated_at = ? WHERE id = ?`,
+      stage.id, index, at, mission.id)
+    run(`UPDATE mission_stages SET state = 'starting', job_id = NULL, error = NULL, updated_at = ? WHERE mission_id = ? AND stage = ?`,
+      at, mission.id, stage.id)
+  })
+  const { enqueue } = await import('./orchestrator.mjs')
+  const job = await enqueue({
+    role: 'orchestrator',
+    task: promptFor(mission, index, previous),
+    context: `Mission ${mission.id}; Stufe ${index + 1}/${MISSION_STAGES.length}.`,
+    sessionId: mission.session_id,
+  })
+  run(`UPDATE mission_stages SET state = 'running', job_id = ?, error = NULL, updated_at = ? WHERE mission_id = ? AND stage = ?`,
+    job.id, nowIso(), mission.id, stage.id)
+  await trace('mission.stage', { missionId: mission.id, stage: stage.id, index, jobId: job.id })
+  return { mission: getMission(mission.id), job }
+}
+
+function stageOutputs(jobId) {
+  const rows = all(
+    `WITH RECURSIVE tree(id) AS (
+       SELECT id FROM jobs WHERE id = ?
+       UNION ALL
+       SELECT j.id FROM jobs j JOIN tree t ON j.parent_id = t.id
+     )
+     SELECT role, result_preview FROM jobs WHERE id IN (SELECT id FROM tree) AND result_preview <> ''
+     ORDER BY rowid ASC`,
+    jobId,
+  )
+  let total = 0
+  const parts = []
+  for (const row of rows) {
+    const text = String(row.result_preview || '').slice(0, 1600)
+    if (!text) continue
+    const line = `[${row.role}] ${text}`
+    if (total + line.length > 8000) break
+    parts.push(line)
+    total += line.length
+  }
+  return parts.join('\n')
+}
+
+// Neue Mission: Planen, nicht selbst implementieren. Der erste Job gehört dem
+// persistenten Orchestrator; die weiteren Stufen startet der Heartbeat.
+export async function startMission({ goal, sessionId } = {}) {
+  const text = String(goal || '').trim()
+  if (!text) throw Object.assign(new Error('Ziel fehlt'), { code: 'invalid_mission' })
+  const session = getSession(String(sessionId || '').trim())
+  if (!session) throw Object.assign(new Error('Mission braucht eine aktive Session'), { code: 'session_required' })
+  if (session.state === 'closed') throw Object.assign(new Error('Session ist geschlossen'), { code: 'session_closed' })
+  const at = nowIso()
+  const mission = {
+    id: newId('mission'),
+    session_id: session.id,
+    goal: text.slice(0, 12000),
+    state: 'running',
+    stage: MISSION_STAGES[0].id,
+    stage_index: 0,
+    created_at: at,
+    updated_at: at,
+  }
+  tx(() => {
+    run(`INSERT INTO missions(id, session_id, goal, state, stage, stage_index, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      mission.id, mission.session_id, mission.goal, mission.state, mission.stage, mission.stage_index, mission.created_at, mission.updated_at)
+    for (const stage of MISSION_STAGES) {
+      run(`INSERT INTO mission_stages(mission_id, stage, state, updated_at) VALUES (?, ?, 'pending', ?)`,
+        mission.id, stage.id, at)
+    }
+  })
+  try {
+    return await enqueueStage(mission, 0)
+  } catch (error) {
+    await blockMission(mission, MISSION_STAGES[0].id, `Start fehlgeschlagen: ${error.message}`, 0)
+    throw error
+  }
+}
+
+function treeState(jobId) {
+  const rows = all(
+    `WITH RECURSIVE tree(id) AS (
+       SELECT id FROM jobs WHERE parent_id = ?
+       UNION ALL
+       SELECT j.id FROM jobs j JOIN tree t ON j.parent_id = t.id
+     )
+     SELECT role, state, exit, contract FROM jobs WHERE id IN (SELECT id FROM tree)`,
+    jobId,
+  )
+  const active = rows.filter((r) => r.state === 'queued' || r.state === 'running').length
+  const failed = rows.filter((r) => ['failed', 'blocked', 'retired', 'complete_with_errors'].includes(r.state) || (r.exit !== null && Number(r.exit) !== 0)).length
+  const gateFailed = rows.filter((r) => {
+    if (r.state !== 'complete' || (r.exit !== null && Number(r.exit) !== 0)) return false
+    let contract = null
+    try { contract = JSON.parse(r.contract || 'null') } catch {}
+    if (!contract || !['complete', 'complete_with_warnings'].includes(contract.status)) return true
+    if (contract.role !== r.role) return true
+    if (!SCOPE_ROLES.has(r.role)) return false
+    return !String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()
+  }).length
+  return { active, failed, gateFailed, total: rows.length }
+}
+
+function stageGate(job, stage) {
+  let contract = null
+  try { contract = JSON.parse(job.contract || 'null') } catch {}
+  if (!contract) return 'Contract fehlt'
+  if (!['complete', 'complete_with_warnings'].includes(contract.status)) return `Contract-Status ${contract.status} ist keine Abnahme`
+  if (contract.role !== job.role) return `Contract-Rolle ${contract.role} passt nicht zu ${job.role}`
+  if (['implement', 'adversarial-review', 'harden', 'final-gate'].includes(stage) && (!Array.isArray(contract.evidence) || !contract.evidence.length)) return 'Evidenz fehlt'
+  if (stage === 'final-gate' && contract.status === 'complete_with_warnings') return 'Endabnahme darf keine Warnungen als Pass verkaufen'
+  if (!String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()) return 'scope/acceptance fehlt'
+  return null
+}
+
+// Der Heartbeat ruft das auf. Eine Stufe wird nur weitergegeben, wenn ihr
+// kompletter Delegationsbaum terminal und fehlerfrei ist — kein "complete"
+// des Managers darf eine noch laufende Kinderkette überholen.
+let advancing = false
+
+async function blockMission(mission, stage, error, index = null) {
+  const at = nowIso()
+  tx(() => {
+    run(`UPDATE mission_stages SET state = 'blocked', error = ?, updated_at = ? WHERE mission_id = ? AND stage = ?`,
+      error, at, mission.id, stage)
+    if (index === null) run(`UPDATE missions SET state = 'blocked', updated_at = ? WHERE id = ?`, at, mission.id)
+    else run(`UPDATE missions SET state = 'blocked', stage = ?, stage_index = ?, updated_at = ? WHERE id = ?`, stage, index, at, mission.id)
+  })
+  await trace('mission.blocked', { missionId: mission.id, stage, error })
+}
+
+export async function advanceMissions() {
+  if (advancing) return []
+  advancing = true
+  try {
+    return await advanceMissionsInner()
+  } finally {
+    advancing = false
+  }
+}
+
+async function advanceMissionsInner() {
+  const missions = all(`SELECT * FROM missions WHERE state = 'running' ORDER BY created_at ASC`)
+  const advanced = []
+  for (const mission of missions) {
+    const stages = stageRows(mission.id)
+    const index = Number(mission.stage_index) || 0
+    const current = stages[index]
+    if (!current?.job_id) {
+      // Crash zwischen "starting" und Job-Insert: verwaisten Missionsjob einsammeln.
+      if (current?.state === 'starting') {
+        const orphan = get(
+          `SELECT id FROM jobs WHERE role = 'orchestrator' AND state IN ('queued', 'running') AND task LIKE ? ORDER BY created_at DESC LIMIT 1`,
+          `%AUTONOME MISSION ${mission.id}%`,
+        )
+        if (orphan) {
+          run(`UPDATE mission_stages SET job_id = ?, state = 'running', updated_at = ? WHERE mission_id = ? AND stage = ?`, orphan.id, nowIso(), mission.id, current.stage)
+          current.job_id = orphan.id
+          current.state = 'running'
+        } else {
+          await blockMission(mission, current.stage, 'Stufe wurde als starting markiert, aber kein Job gefunden', index)
+          continue
+        }
+      } else continue
+    }
+    const job = get('SELECT * FROM jobs WHERE id = ?', current.job_id)
+    if (!job || job.state === 'queued' || job.state === 'running') continue
+    const tree = treeState(job.id)
+    if (tree.active > 0) continue
+    const gate = stageGate(job, current.stage)
+    if (Number(job.exit) !== 0 || tree.failed > 0 || tree.gateFailed > 0 || gate) {
+      const error = `Stufe ${current.stage} fehlgeschlagen (Job exit ${job.exit}, Baumfehler ${tree.failed}, Gatefehler ${tree.gateFailed}, ${gate || 'ok'})`
+      await blockMission(mission, current.stage, error, index)
+      continue
+    }
+    const at = nowIso()
+    tx(() => {
+      run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
+        at, mission.id, current.stage)
+    })
+    const nextIndex = index + 1
+    if (nextIndex >= MISSION_STAGES.length) {
+      run(`UPDATE missions SET state = 'complete', updated_at = ? WHERE id = ?`, at, mission.id)
+      await trace('mission.complete', { missionId: mission.id })
+      advanced.push(mission.id)
+      continue
+    }
+    if (MISSION_STAGES[nextIndex].id === 'push') {
+      // Kein stiller Scheinerfolg: Push ist ohne Repo/Freigabe blockiert.
+      const error = `Push blockiert: kein Git-Repo/Remote oder keine Freigabe in diesem Workspace`
+      tx(() => {
+        run(`UPDATE mission_stages SET state = 'blocked', error = ?, updated_at = ? WHERE mission_id = ? AND stage = 'push'`,
+          error, at, mission.id)
+        run(`UPDATE missions SET state = 'blocked', stage = 'push', stage_index = ?, updated_at = ? WHERE id = ?`,
+          nextIndex, at, mission.id)
+      })
+      await trace('mission.push_blocked', { missionId: mission.id, reason: error })
+      advanced.push(mission.id)
+      continue
+    }
+    try {
+      await enqueueStage(mission, nextIndex)
+      advanced.push(mission.id)
+    } catch (error) {
+      await blockMission(mission, MISSION_STAGES[nextIndex].id, `Stufe ${nextIndex + 1} konnte nicht starten: ${error.message}`, nextIndex)
+    }
+  }
+  return advanced
+}
+
+export function missionSummary() {
+  const running = Number(get(`SELECT COUNT(*) AS n FROM missions WHERE state = 'running'`)?.n || 0)
+  const blocked = Number(get(`SELECT COUNT(*) AS n FROM missions WHERE state = 'blocked'`)?.n || 0)
+  const complete = Number(get(`SELECT COUNT(*) AS n FROM missions WHERE state = 'complete'`)?.n || 0)
+  const current = get(`SELECT * FROM missions ORDER BY updated_at DESC LIMIT 1`)
+  return { running, blocked, complete, current: current ? missionFromRows(current) : null }
+}

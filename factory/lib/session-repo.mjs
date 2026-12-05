@@ -1,0 +1,206 @@
+// Sessions sind der persistente Rahmen fuer einen Schwarmlauf: Projekt, Name,
+// gewichtete Notizen und ein hartes Byte-Budget. Der Prompt bekommt nur den
+// Digest innerhalb dieses Budgets; die Notizen selbst bleiben in SQLite.
+import { all, get, run, tx } from './db.mjs'
+import { config, newId, nowIso } from './store.mjs'
+
+const DEFAULT_BUDGET = 64000
+const MAX_NOTE_BYTES = 1600
+const MAX_DIGEST_BYTES = 32000
+
+const statusWeight = (status) => {
+  if (status === 'complete') return 1
+  if (status === 'complete_with_warnings') return 0.8
+  if (status === 'partial') return 0.55
+  if (status === 'blocked') return 0.4
+  return 0.2
+}
+
+function normalizeBudget(value) {
+  const requested = Number(value ?? config.sessionBudgetBytes ?? DEFAULT_BUDGET)
+  return Math.max(512, Math.min(256000, Number.isFinite(requested) ? requested : DEFAULT_BUDGET))
+}
+
+function sessionFromRow(row) {
+  if (!row) return null
+  const notes = get('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS bytes FROM session_notes WHERE session_id = ?', row.id)
+  const jobs = get('SELECT COUNT(*) AS n FROM jobs WHERE session_id = ?', row.id)
+  return {
+    id: row.id,
+    name: row.name,
+    project: row.project,
+    state: row.state,
+    budgetBytes: Number(row.budget_bytes),
+    bytes: Number(notes?.bytes || 0),
+    notes: Number(notes?.n || 0),
+    jobs: Number(jobs?.n || 0),
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+export function createSession({ name, project = '', budgetBytes = null } = {}) {
+  const cleanName = String(name || '').trim()
+  if (!cleanName || cleanName.length > 80) {
+    throw Object.assign(new Error('Session-Name: 1-80 Zeichen'), { code: 'bad_request' })
+  }
+  const cleanProject = String(project || '').trim().slice(0, 240)
+  const id = newId('session')
+  const at = nowIso()
+  run(
+    'INSERT INTO sessions(id, name, project, state, budget_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    id,
+    cleanName,
+    cleanProject,
+    'active',
+    normalizeBudget(budgetBytes),
+    at,
+    at,
+  )
+  return sessionFromRow(get('SELECT * FROM sessions WHERE id = ?', id))
+}
+
+export function listSessions() {
+  return all('SELECT * FROM sessions ORDER BY updated_at DESC, rowid DESC').map(sessionFromRow)
+}
+
+export function getSession(id) {
+  return sessionFromRow(get('SELECT * FROM sessions WHERE id = ?', id))
+}
+
+export function closeSession(id) {
+  const row = get('SELECT * FROM sessions WHERE id = ?', id)
+  if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
+  run('UPDATE sessions SET state = ?, updated_at = ? WHERE id = ?', 'closed', nowIso(), id)
+  return getSession(id)
+}
+
+// Ein Digest ist absichtlich kleiner als das Session-Budget: er wird bei jedem
+// Job in den Prompt gelegt, waehrend die Notizen persistent weiterwachsen.
+export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
+  const row = get('SELECT * FROM sessions WHERE id = ?', id)
+  if (!row) return { text: '', bytes: 0, budget: 0, dropped: 0, notes: 0, missing: true }
+  const limit = Math.max(256, Math.min(
+    Number(row.budget_bytes) || DEFAULT_BUDGET,
+    Number(limitBytes) || MAX_DIGEST_BYTES,
+    MAX_DIGEST_BYTES,
+  ))
+  let header = `SESSION ${row.name}${row.project ? ` · ${row.project}` : ''} · Budget ${limit} B`
+  if (Buffer.byteLength(header, 'utf8') > limit) {
+    header = Buffer.from(header, 'utf8')
+      .subarray(0, Math.max(0, limit - 12))
+      .toString('utf8')
+  }
+  const parts = [header]
+  let used = Buffer.byteLength(header, 'utf8')
+  let dropped = 0
+  let notes = 0
+  for (const note of all(
+    'SELECT role, body, weight FROM session_notes WHERE session_id = ? ORDER BY weight DESC, created_at DESC, rowid DESC',
+    id,
+  )) {
+    const line = `- [${note.role} w=${Number(note.weight).toFixed(2)}] ${note.body}`
+    const bytes = Buffer.byteLength(line, 'utf8') + 1
+    if (used + bytes > limit) {
+      dropped += 1
+      continue
+    }
+    parts.push(line)
+    used += bytes
+    notes += 1
+  }
+  return {
+    text: parts.join('\n'),
+    bytes: used,
+    budget: limit,
+    dropped,
+    notes,
+    missing: false,
+  }
+}
+
+// Rebudgetierung ist ein echter Pfad, kein Test-Helfer: das Session-Budget
+// wird auf das kleinere Modell-/Session-Limit gesetzt und die Notizen werden
+// sofort verdraengt. Damit kann ein Fallback auf ein kleineres Modell den
+// Digest nicht mit einem alten Riesenbudget weiterlaufen lassen.
+export function rebudgetSession(id, { budgetBytes = null, modelContextWindow = null } = {}) {
+  const row = get('SELECT * FROM sessions WHERE id = ?', id)
+  if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
+  const requested = Number(budgetBytes ?? row.budget_bytes)
+  let budget = normalizeBudget(requested)
+  if (modelContextWindow !== null && Number(modelContextWindow) > 0) {
+    // Drei Bytes pro Token sind konservativ; der Session-Digest ist Text, keine
+    // echte Tokenisierung. Das Modelllimit darf das Sessionlimit nur senken.
+    budget = Math.min(budget, Math.max(512, Math.floor(Number(modelContextWindow) * 3)))
+  }
+  // Budget and pruning are one unit: a crash between the UPDATE and the
+  // DELETE loop would otherwise leave a small budget with unpruned notes.
+  tx(() => {
+    run('UPDATE sessions SET budget_bytes = ?, updated_at = ? WHERE id = ?', budget, nowIso(), id)
+    pruneSession(id)
+  })
+  return {
+    session: getSession(id),
+    digest: sessionDigest(id, budget),
+    budget,
+    requested,
+    modelContextWindow: modelContextWindow === null ? null : Number(modelContextWindow),
+  }
+}
+
+function pruneSession(id) {
+  const row = get('SELECT budget_bytes FROM sessions WHERE id = ?', id)
+  if (!row) return
+  const budget = Number(row.budget_bytes) || DEFAULT_BUDGET
+  let total = Number(get('SELECT COALESCE(SUM(bytes), 0) AS bytes FROM session_notes WHERE session_id = ?', id)?.bytes || 0)
+  // The hard budget is the contract. Do not stop after an arbitrary number of
+  // notes; every victim has bytes, so each DELETE strictly reduces the total.
+  while (total > budget) {
+    const victim = get(
+      'SELECT id, bytes FROM session_notes WHERE session_id = ? ORDER BY weight ASC, created_at ASC, rowid ASC LIMIT 1',
+      id,
+    )
+    if (!victim) break
+    run('DELETE FROM session_notes WHERE id = ?', victim.id)
+    total -= Number(victim.bytes || 0)
+  }
+}
+
+export function recordSessionNote({ sessionId, jobId = null, role, contract = null, status = '', weight = null } = {}) {
+  if (!sessionId || !get('SELECT 1 AS x FROM sessions WHERE id = ?', sessionId)) return null
+  const evidence = Array.isArray(contract?.evidence)
+    ? contract.evidence.slice(0, 3).map((entry) => {
+        if (typeof entry === 'string') return entry
+        if (entry?.path) return `${entry.path}${entry.line ? `:${entry.line}` : ''}`
+        return ''
+      }).filter(Boolean).join(', ')
+    : ''
+  const summary = String(contract?.summary || status || 'Lauf ohne Contract').slice(0, 900)
+  const body = `${summary}${evidence ? ` | ${evidence}` : ''}`.slice(0, MAX_NOTE_BYTES)
+  const hasExplicitWeight = weight !== null && weight !== undefined && weight !== ''
+  const noteWeight = hasExplicitWeight && Number.isFinite(Number(weight))
+    ? Math.max(0, Math.min(1, Number(weight)))
+    : statusWeight(status)
+  const id = newId('note')
+  const at = nowIso()
+  tx(() => {
+    run(
+      'INSERT INTO session_notes(id, session_id, job_id, role, body, weight, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      id,
+      sessionId,
+      jobId,
+      String(role || 'agent'),
+      body,
+      noteWeight,
+      Buffer.byteLength(body, 'utf8'),
+      at,
+    )
+    pruneSession(sessionId)
+    run('UPDATE sessions SET updated_at = ? WHERE id = ?', at, sessionId)
+  })
+  return get('SELECT * FROM session_notes WHERE id = ?', id)
+}
+
+export function sessionCount() {
+  return Number(get('SELECT COUNT(*) AS n FROM sessions')?.n || 0)
+}

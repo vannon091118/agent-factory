@@ -1,0 +1,7 @@
+{
+  "rolle": "export-mapper",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: export-mapper)",
+  "felder": {
+    "auftrag": ""
+  }
+}

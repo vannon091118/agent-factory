@@ -1,0 +1,4 @@
+{"zeit":"2026-12-01T23:07:12.963Z","event":"PreToolUse","rolle":"git-sperre","art":"commit","blockiert":true,"grund":"Status.1 vorhanden: Modelllauf nicht quittiert"}
+{"zeit":"2026-12-01T23:07:13.147Z","event":"PreToolUse","rolle":"runtime-schutz","ziel":".agents_factory\\ci\\pipeline.mjs","blockiert":true}
+{"zeit":"2026-12-01T23:07:13.308Z","event":"PostToolUse","werkzeug":"Read","klasse":"lesen","ziel":"C:\\Users\\vanno\\OneDrive\\Desktop\\where-we-are\\AGENTS.md"}
+{"zeit":"2026-12-01T23:07:13.423Z","event":"unlesbar"}

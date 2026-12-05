@@ -1,0 +1,1592 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FACTORY — The Living Agent Workspace</title>
+<style>
+  :root {
+    /* Core Palette: Obsidian + Factory Lime + Cozy Anime Pastels */
+    --bg-obsidian: #090a0f;
+    --bg-panel: #10131c;
+    --bg-card: #161a26;
+    --bg-card-elevated: #1d2232;
+    --border-hair: rgba(240, 242, 248, 0.08);
+    --border-strong: rgba(240, 242, 248, 0.16);
+
+    --text-main: #f2f4f8;
+    --text-muted: #949bb0;
+    --text-dim: #5c6378;
+
+    --lime: #d7ff3f;
+    --mint: #6ef7c8;
+    --lavender: #c29bff;
+    --peach: #ffae82;
+    --sky: #78c8ff;
+    --warn: #ffbe55;
+    --danger: #ff6470;
+
+    --font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
+    --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+    background: var(--bg-obsidian);
+    color: var(--text-main);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Main App Shell */
+  .workspace-shell {
+    display: grid;
+    grid-template-rows: 50px 1fr 38px;
+    height: 100vh;
+    width: 100vw;
+  }
+
+  /* Header Bar */
+  header {
+    background: #0c0e15;
+    border-bottom: 1px solid var(--border-hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px;
+    gap: 12px;
+    z-index: 20;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .brand-hex {
+    width: 26px;
+    height: 26px;
+    background: var(--lime);
+    color: var(--bg-obsidian);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-weight: 800;
+    font-size: 12px;
+  }
+
+  .brand-title {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    font-size: 13px;
+    letter-spacing: 0.16em;
+  }
+
+  .brand-pill {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(194, 155, 255, 0.14);
+    color: var(--lavender);
+    border: 1px solid rgba(194, 155, 255, 0.32);
+  }
+
+  .header-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 6px 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border-strong);
+    background: var(--bg-card);
+    color: var(--text-main);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.18s ease;
+  }
+
+  .btn:hover {
+    background: var(--bg-card-elevated);
+    border-color: rgba(255, 255, 255, 0.3);
+  }
+
+  .btn.active-toggle {
+    border-color: var(--mint);
+    color: var(--mint);
+    background: rgba(110, 247, 200, 0.08);
+  }
+
+  .btn-demo {
+    background: var(--lime);
+    color: var(--bg-obsidian);
+    border-color: var(--lime);
+    font-weight: 700;
+  }
+
+  .btn-demo:hover {
+    background: #e3ff70;
+    box-shadow: 0 0 16px rgba(215, 255, 63, 0.35);
+  }
+
+  /* Main Split View: Stage + Social Feed */
+  main {
+    display: grid;
+    grid-template-columns: 1fr 390px;
+    min-height: 0;
+    height: 100%;
+    position: relative;
+  }
+
+  main.feed-hidden {
+    grid-template-columns: 1fr;
+  }
+
+  /* Central Graph Stage */
+  .stage-section {
+    position: relative;
+    background:
+      radial-gradient(circle at 50% 42%, rgba(120, 200, 255, 0.06) 0%, transparent 55%),
+      radial-gradient(circle at 20% 80%, rgba(194, 155, 255, 0.05) 0%, transparent 45%),
+      var(--bg-obsidian);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .stage-hud {
+    position: absolute;
+    top: 14px;
+    left: 14px;
+    right: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 12;
+    pointer-events: none;
+  }
+
+  .hud-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    pointer-events: auto;
+  }
+
+  .hud-chip {
+    background: rgba(16, 19, 28, 0.78);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--border-hair);
+    border-radius: 999px;
+    padding: 4px 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .hud-chip .live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 8px var(--lime);
+  }
+
+  .stage-canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  canvas#graph-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+  }
+
+  /* DOM Layer for Anime Avatars & Manga Speech Bubbles */
+  .character-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .agent-unit {
+    position: absolute;
+    transform: translate(-50%, -50%) scale(1);
+    pointer-events: auto;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition: left 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                top 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+                opacity 0.45s ease,
+                transform 0.35s ease;
+    opacity: 1;
+  }
+
+  .agent-unit.spawning {
+    opacity: 0;
+    transform: translate(-50%, -40%) scale(0.84);
+  }
+
+  .agent-unit.exiting {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.82);
+    pointer-events: none;
+  }
+
+  .agent-unit.working .avatar-frame {
+    animation: gentle-work 2.2s ease-in-out infinite;
+  }
+
+  .agent-unit.done-badge .avatar-frame::after {
+    content: "✓";
+    position: absolute;
+    top: -4px;
+    right: -4px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--lime);
+    color: var(--bg-obsidian);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.4);
+  }
+
+  @keyframes gentle-work {
+    0%, 100% { transform: translateY(0px); }
+    50% { transform: translateY(-3px); }
+  }
+
+  .avatar-frame {
+    position: relative;
+    width: 78px;
+    height: 78px;
+    border-radius: 22px;
+    background: var(--bg-card);
+    border: 2px solid var(--border-strong);
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.45);
+    overflow: visible;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .avatar-frame svg {
+    width: 100%;
+    height: 100%;
+    border-radius: 20px;
+    display: block;
+  }
+
+  .state-pill {
+    position: absolute;
+    bottom: -6px;
+    right: -6px;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 2px 6px;
+    border-radius: 999px;
+    background: var(--bg-obsidian);
+    border: 1px solid var(--border-strong);
+    color: var(--text-muted);
+    letter-spacing: 0.04em;
+  }
+
+  .state-pill.active { color: var(--lime); border-color: rgba(215, 255, 63, 0.45); }
+  .state-pill.working { color: var(--mint); border-color: rgba(110, 247, 200, 0.45); }
+  .state-pill.sleeping { color: var(--sky); border-color: rgba(120, 200, 255, 0.4); }
+  .state-pill.blocked { color: var(--warn); border-color: rgba(255, 190, 85, 0.5); }
+  .state-pill.done { color: var(--lime); border-color: rgba(215, 255, 63, 0.5); }
+
+  .agent-label-box {
+    margin-top: 9px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(16, 19, 28, 0.88);
+    border: 1px solid var(--border-hair);
+    text-align: center;
+    backdrop-filter: blur(6px);
+  }
+
+  .agent-name-txt {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+    line-height: 1.15;
+  }
+
+  .agent-role-txt {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-muted);
+    line-height: 1.2;
+  }
+
+  /* Manga Speech Bubble */
+  .manga-bubble {
+    position: absolute;
+    bottom: 92px;
+    left: 50%;
+    transform: translateX(-50%) translateY(6px) scale(0.94);
+    min-width: 170px;
+    max-width: 245px;
+    background: var(--bg-card-elevated);
+    color: var(--text-main);
+    border: 1.5px solid var(--mint);
+    border-radius: 14px;
+    padding: 9px 12px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 15;
+  }
+
+  .manga-bubble.show {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0px) scale(1);
+  }
+
+  .manga-bubble::after {
+    content: "";
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 11px;
+    height: 11px;
+    background: var(--bg-card-elevated);
+    border-right: 1.5px solid var(--mint);
+    border-bottom: 1.5px solid var(--mint);
+  }
+
+  .bubble-meta {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--mint);
+    margin-bottom: 3px;
+  }
+
+  .bubble-text {
+    font-size: 11.5px;
+    line-height: 1.38;
+    color: var(--text-main);
+  }
+
+  /* Agent Social Board Sidebar */
+  .social-sidebar {
+    background: var(--bg-panel);
+    border-left: 1px solid var(--border-hair);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    height: 100%;
+  }
+
+  .social-sidebar.hidden {
+    display: none;
+  }
+
+  .sidebar-top {
+    padding: 12px 14px;
+    border-bottom: 1px solid var(--border-hair);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .sidebar-heading {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--text-main);
+  }
+
+  .sidebar-sub {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--mint);
+  }
+
+  .feed-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .social-post {
+    background: var(--bg-card);
+    border: 1px solid var(--border-hair);
+    border-radius: 12px;
+    padding: 11px 12px;
+    transition: border-color 0.2s ease, transform 0.2s ease;
+    animation: postEnter 0.32s ease-out;
+  }
+
+  .social-post.fresh {
+    border-color: var(--lime);
+    box-shadow: 0 0 0 1px rgba(215, 255, 63, 0.25);
+  }
+
+  @keyframes postEnter {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .post-head {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    margin-bottom: 7px;
+  }
+
+  .post-mini-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--border-strong);
+    flex-shrink: 0;
+  }
+
+  .post-mini-avatar svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .post-author-wrap {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .post-author-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .post-author-meta {
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-muted);
+  }
+
+  .post-tag {
+    margin-left: auto;
+    font-family: var(--font-mono);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 999px;
+  }
+
+  .post-tag.question {
+    color: var(--warn);
+    background: rgba(255, 190, 85, 0.14);
+    border: 1px solid rgba(255, 190, 85, 0.3);
+  }
+
+  .post-tag.answer {
+    color: var(--mint);
+    background: rgba(110, 247, 200, 0.14);
+    border: 1px solid rgba(110, 247, 200, 0.3);
+  }
+
+  .post-tag.result {
+    color: var(--lime);
+    background: rgba(215, 255, 63, 0.14);
+    border: 1px solid rgba(215, 255, 63, 0.3);
+  }
+
+  .post-title {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: var(--text-main);
+    margin-bottom: 4px;
+  }
+
+  .post-body {
+    font-size: 11.5px;
+    line-height: 1.42;
+    color: var(--text-main);
+    margin-bottom: 8px;
+  }
+
+  .mention-chip {
+    display: inline-block;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--lavender);
+    background: rgba(194, 155, 255, 0.14);
+    border: 1px solid rgba(194, 155, 255, 0.28);
+    border-radius: 5px;
+    padding: 0 5px;
+    margin-right: 4px;
+  }
+
+  .post-replies {
+    border-left: 2px solid rgba(255, 255, 255, 0.1);
+    padding-left: 9px;
+    margin-bottom: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .reply-line {
+    font-size: 11px;
+    color: var(--text-muted);
+    line-height: 1.35;
+  }
+
+  .reply-line strong {
+    color: var(--text-main);
+    font-weight: 600;
+  }
+
+  .post-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 9.5px;
+    color: var(--text-dim);
+    border-top: 1px solid var(--border-hair);
+    padding-top: 6px;
+  }
+
+  .state-badge-closed {
+    color: var(--mint);
+  }
+
+  .state-badge-open {
+    color: var(--warn);
+  }
+
+  /* Optional Inspector Drawer */
+  .inspector-drawer {
+    position: fixed;
+    top: 50px;
+    left: 14px;
+    width: 310px;
+    max-width: calc(100vw - 28px);
+    background: rgba(16, 19, 28, 0.96);
+    backdrop-filter: blur(12px);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    padding: 14px;
+    z-index: 30;
+    box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65);
+    display: none;
+  }
+
+  .inspector-drawer.open {
+    display: block;
+  }
+
+  .inspector-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+  }
+
+  .inspector-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--lime);
+  }
+
+  .inspector-row {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    padding: 4px 0;
+    border-bottom: 1px solid var(--border-hair);
+  }
+
+  .inspector-row span:first-child {
+    color: var(--text-muted);
+  }
+
+  /* Footer Bar */
+  footer {
+    background: #0c0e15;
+    border-top: 1px solid var(--border-hair);
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  @media (max-width: 960px) {
+    main {
+      grid-template-columns: 1fr;
+      grid-template-rows: 56vh 44vh;
+    }
+    .social-sidebar {
+      border-left: none;
+      border-top: 1px solid var(--border-hair);
+    }
+  }
+</style>
+</head>
+<body>
+
+<div class="workspace-shell">
+  <!-- Top Header -->
+  <header>
+    <div class="brand">
+      <div class="brand-hex">F</div>
+      <span class="brand-title">FACTORY</span>
+      <span class="brand-pill">Cozy Anime Workspace</span>
+    </div>
+
+    <div class="header-controls">
+      <button class="btn active-toggle" id="toggle-feed-btn">Social Board</button>
+      <button class="btn" id="toggle-inspector-btn">Details / Jobs</button>
+      <button class="btn btn-demo" id="replay-demo-btn">▶ Demo Abspielen</button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main id="main-grid">
+    <!-- Central Stage: Graph + Character Layer -->
+    <section class="stage-section" id="stage-section">
+      <div class="stage-hud">
+        <div class="hud-group">
+          <div class="hud-chip"><span class="live-dot"></span><span>Swarm Stage</span></div>
+          <div class="hud-chip" id="hud-phase">Bereit für Demo</div>
+        </div>
+        <div class="hud-group">
+          <div class="hud-chip" id="hud-counts">4 Agenten · 0 Events</div>
+        </div>
+      </div>
+
+      <div class="stage-canvas-wrap">
+        <canvas id="graph-canvas"></canvas>
+        <div class="character-layer" id="character-layer"></div>
+      </div>
+
+      <!-- Optional Widget Drawer (Jobs / Technical Details) -->
+      <aside class="inspector-drawer" id="inspector-drawer">
+        <div class="inspector-header">
+          <span class="inspector-title">Jobs &amp; Ereignis-Details</span>
+          <button class="btn" id="close-inspector-btn" style="padding: 2px 8px;">✕</button>
+        </div>
+        <div id="inspector-content"></div>
+      </aside>
+    </section>
+
+    <!-- Right Sidebar: Agent Social Media Board -->
+    <aside class="social-sidebar" id="social-sidebar">
+      <div class="sidebar-top">
+        <span class="sidebar-heading">Agent Social Feed</span>
+        <span class="sidebar-sub" id="feed-summary">Live-Diskussionen</span>
+      </div>
+      <div class="feed-list" id="feed-list"></div>
+    </aside>
+  </main>
+
+  <!-- Footer -->
+  <footer>
+    <span id="footer-status">Identitäten persistent (localStorage) · Kein Zufalls-Chaos</span>
+    <span>FACTORY · Living Agent Workspace</span>
+  </footer>
+</div>
+
+<script>
+/**
+ * ============================================================================
+ * 1. PERSISTENT COZY-ANIME CHARACTER SYSTEM
+ * - Deterministic & persistent identity per agentId (stored in localStorage)
+ * - Gender/presentation is independent of role
+ * - Cozy anime facial expressions: idle, blink, happy, working, sleepy, concerned
+ * ============================================================================
+ */
+const STORAGE_KEY = "factory_cozy_anime_identities_v1";
+
+const PALETTES = [
+  { name: "Mint",     accent: "#6ef7c8", bgSoft: "rgba(110, 247, 200, 0.14)" },
+  { name: "Lavender", accent: "#c29bff", bgSoft: "rgba(194, 155, 255, 0.14)" },
+  { name: "Peach",    accent: "#ffae82", bgSoft: "rgba(255, 174, 130, 0.14)" },
+  { name: "Sky",      accent: "#78c8ff", bgSoft: "rgba(120, 200, 255, 0.14)" },
+  { name: "Lime",     accent: "#d7ff3f", bgSoft: "rgba(215, 255, 63, 0.14)" }
+];
+
+const HAIR_COLORS = [
+  "#5b6abf", // Cozy periwinkle
+  "#e07a9f", // Soft sakura
+  "#56b89c", // Matcha mint
+  "#d99b52", // Warm caramel
+  "#8b6fc4", // Twilight violet
+  "#4f86b8"  // Morning sky
+];
+
+const HAIR_STYLES = ["bob", "short-spiky", "side-ponytail", "twin-tucks", "soft-crop"];
+const ACCESSORIES = ["glasses", "headphones", "hairclip", "freckles", "none"];
+const PRESENTATIONS = ["feminine", "masculine", "neutral"];
+
+function hashString(str) {
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return h >>> 0;
+}
+
+function loadOrCreateIdentity(agentId, preset = {}) {
+  let store = {};
+  try {
+    store = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+  } catch (_) {
+    store = {};
+  }
+
+  if (store[agentId]) {
+    return store[agentId];
+  }
+
+  const seed = hashString(agentId);
+  const palette = preset.palette || PALETTES[seed % PALETTES.length];
+  const hairColor = preset.hairColor || HAIR_COLORS[(seed >>> 3) % HAIR_COLORS.length];
+  const hairStyle = preset.hairStyle || HAIR_STYLES[(seed >>> 6) % HAIR_STYLES.length];
+  const accessory = preset.accessory || ACCESSORIES[(seed >>> 9) % ACCESSORIES.length];
+  const presentation = preset.presentation || PRESENTATIONS[(seed >>> 12) % PRESENTATIONS.length];
+
+  const identity = {
+    agentId,
+    palette,
+    hairColor,
+    hairStyle,
+    accessory,
+    presentation
+  };
+
+  store[agentId] = identity;
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+  } catch (_) {
+    // Ignore storage quota errors in restricted frames
+  }
+  return identity;
+}
+
+function renderAnimeAvatarSVG(identity, expression = "idle", isBlinking = false) {
+  const { palette, hairColor, hairStyle, accessory, presentation } = identity;
+  const skinTone = "#ffe6d5";
+  const blushColor = "#ff9eb5";
+  const eyeColor = "#24293d";
+
+  // Eye rendering based on expression & blink
+  let eyesSVG = "";
+  if (expression === "sleepy" || isBlinking) {
+    eyesSVG = `
+      <path d="M25 41 Q29 44 33 41" stroke="${eyeColor}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+      <path d="M47 41 Q51 44 55 41" stroke="${eyeColor}" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    `;
+  } else if (expression === "happy") {
+    eyesSVG = `
+      <path d="M25 41 Q29 36 33 41" stroke="${eyeColor}" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+      <path d="M47 41 Q51 36 55 41" stroke="${eyeColor}" stroke-width="2.3" fill="none" stroke-linecap="round"/>
+    `;
+  } else if (expression === "concerned") {
+    eyesSVG = `
+      <circle cx="29" cy="40" r="3.4" fill="${eyeColor}"/>
+      <circle cx="51" cy="40" r="3.4" fill="${eyeColor}"/>
+      <path d="M24 35 L33 37" stroke="${eyeColor}" stroke-width="1.8" stroke-linecap="round"/>
+      <path d="M56 35 L47 37" stroke="${eyeColor}" stroke-width="1.8" stroke-linecap="round"/>
+    `;
+  } else {
+    // Cozy anime eyes with highlight
+    eyesSVG = `
+      <circle cx="29" cy="40" r="3.8" fill="${eyeColor}"/>
+      <circle cx="27.8" cy="38.6" r="1.3" fill="#ffffff"/>
+      <circle cx="51" cy="40" r="3.8" fill="${eyeColor}"/>
+      <circle cx="49.8" cy="38.6" r="1.3" fill="#ffffff"/>
+    `;
+  }
+
+  // Mouth rendering
+  let mouthSVG = `<path d="M36 50 Q40 53.5 44 50" stroke="#7c4d58" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  if (expression === "happy") {
+    mouthSVG = `<path d="M35 49.5 Q40 56 45 49.5 Z" fill="#ff8fa3" stroke="#7c4d58" stroke-width="1.6"/>`;
+  } else if (expression === "concerned") {
+    mouthSVG = `<path d="M36 52 Q40 49.5 44 52" stroke="#7c4d58" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+  } else if (expression === "sleepy") {
+    mouthSVG = `<circle cx="40" cy="51" r="1.8" fill="#7c4d58"/>`;
+  }
+
+  // Back hair layer
+  let backHairSVG = "";
+  if (hairStyle === "bob") {
+    backHairSVG = `<path d="M18 32 Q18 14 40 14 Q62 14 62 32 L63 54 Q40 58 17 54 Z" fill="${hairColor}"/>`;
+  } else if (hairStyle === "side-ponytail") {
+    backHairSVG = `
+      <path d="M20 30 Q22 14 42 14 Q60 15 60 32 Z" fill="${hairColor}"/>
+      <path d="M57 24 Q72 26 70 45 Q64 42 56 34 Z" fill="${hairColor}"/>
+    `;
+  } else if (hairStyle === "twin-tucks") {
+    backHairSVG = `
+      <path d="M21 30 Q22 15 40 15 Q58 15 59 30 Z" fill="${hairColor}"/>
+      <ellipse cx="17" cy="41" rx="5.5" ry="11" fill="${hairColor}"/>
+      <ellipse cx="63" cy="41" rx="5.5" ry="11" fill="${hairColor}"/>
+    `;
+  } else {
+    backHairSVG = `<path d="M20 32 Q20 15 40 15 Q60 15 60 32 Z" fill="${hairColor}"/>`;
+  }
+
+  // Front bangs / top hair
+  let frontHairSVG = `<path d="M21 32 Q25 21 40 24 Q55 21 59 32 Q51 27 40 29 Q29 27 21 32 Z" fill="${hairColor}"/>`;
+  if (hairStyle === "short-spiky") {
+    frontHairSVG = `<path d="M20 31 L25 18 L33 25 L40 15 L47 25 L55 18 L60 31 Q48 26 40 28 Q32 26 20 31 Z" fill="${hairColor}"/>`;
+  }
+
+  // Individual feature accessory
+  let accSVG = "";
+  if (accessory === "glasses") {
+    accSVG = `
+      <rect x="23" y="36" width="13" height="9" rx="2.5" fill="none" stroke="${palette.accent}" stroke-width="1.7"/>
+      <rect x="44" y="36" width="13" height="9" rx="2.5" fill="none" stroke="${palette.accent}" stroke-width="1.7"/>
+      <line x1="36" y1="40" x2="44" y2="40" stroke="${palette.accent}" stroke-width="1.7"/>
+    `;
+  } else if (accessory === "headphones") {
+    accSVG = `
+      <path d="M16 39 A24 24 0 0 1 64 39" fill="none" stroke="${palette.accent}" stroke-width="3" stroke-linecap="round"/>
+      <rect x="13" y="35" width="6" height="12" rx="3" fill="${palette.accent}"/>
+      <rect x="61" y="35" width="6" height="12" rx="3" fill="${palette.accent}"/>
+    `;
+  } else if (accessory === "hairclip") {
+    accSVG = `
+      <rect x="48" y="21" width="9" height="4" rx="2" fill="${palette.accent}" transform="rotate(14 48 21)"/>
+    `;
+  } else if (accessory === "freckles") {
+    accSVG = `
+      <circle cx="26" cy="45" r="0.9" fill="#c97a63"/>
+      <circle cx="29" cy="46" r="0.9" fill="#c97a63"/>
+      <circle cx="51" cy="45" r="0.9" fill="#c97a63"/>
+      <circle cx="54" cy="46" r="0.9" fill="#c97a63"/>
+    `;
+  }
+
+  // Subtle presentation collar detail
+  const collarFill = presentation === "masculine" ? "#2c354d" : presentation === "feminine" ? "#3b2c4a" : "#27383d";
+
+  return `
+    <svg viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <rect width="80" height="80" fill="${palette.bgSoft}"/>
+      ${backHairSVG}
+      <!-- Shoulders -->
+      <path d="M18 76 Q22 61 40 61 Q58 61 62 76 Z" fill="${collarFill}" stroke="${palette.accent}" stroke-width="1.2"/>
+      <!-- Neck & Face -->
+      <rect x="35" y="54" width="10" height="9" rx="4" fill="${skinTone}"/>
+      <rect x="22" y="23" width="36" height="34" rx="16" fill="${skinTone}"/>
+      <!-- Cheeks -->
+      <ellipse cx="27" cy="46" rx="4" ry="2.2" fill="${blushColor}" opacity="0.55"/>
+      <ellipse cx="53" cy="46" rx="4" ry="2.2" fill="${blushColor}" opacity="0.55"/>
+      ${eyesSVG}
+      ${mouthSVG}
+      ${frontHairSVG}
+      ${accSVG}
+    </svg>
+  `;
+}
+
+/**
+ * ============================================================================
+ * 2. SWARM GRAPH + MESSAGE TRAVEL + MANGA SPEECH BUBBLES
+ * ============================================================================
+ */
+const INITIAL_AGENTS = [
+  {
+    id: "orchestrator",
+    name: "Kuro",
+    role: "Orchestrator",
+    status: "active",
+    expression: "idle",
+    xRatio: 0.50,
+    yRatio: 0.24,
+    preset: { presentation: "neutral", hairStyle: "soft-crop", accessory: "glasses", palette: PALETTES[4] }
+  },
+  {
+    id: "mia",
+    name: "Mia",
+    role: "Product Direction",
+    status: "idle",
+    expression: "idle",
+    xRatio: 0.22,
+    yRatio: 0.56,
+    preset: { presentation: "feminine", hairStyle: "bob", accessory: "hairclip", palette: PALETTES[1] }
+  },
+  {
+    id: "camilla",
+    name: "Camilla",
+    role: "UI Engineering",
+    status: "idle",
+    expression: "idle",
+    xRatio: 0.78,
+    yRatio: 0.56,
+    preset: { presentation: "feminine", hairStyle: "side-ponytail", accessory: "headphones", palette: PALETTES[0] }
+  },
+  {
+    id: "ren",
+    name: "Ren",
+    role: "QA & Verification",
+    status: "sleeping",
+    expression: "sleepy",
+    xRatio: 0.50,
+    yRatio: 0.80,
+    preset: { presentation: "masculine", hairStyle: "short-spiky", accessory: "freckles", palette: PALETTES[3] }
+  }
+];
+
+const EDGES = [
+  ["orchestrator", "mia"],
+  ["orchestrator", "camilla"],
+  ["orchestrator", "ren"],
+  ["mia", "camilla"],
+  ["camilla", "ren"]
+];
+
+let agents = [];
+let travellingMessages = [];
+let eventLogCount = 0;
+let canvasEl, ctxEl;
+let bubbleTimers = {};
+
+function initAgents() {
+  agents = INITIAL_AGENTS.map(cfg => {
+    const identity = loadOrCreateIdentity(cfg.id, cfg.preset);
+    return {
+      ...cfg,
+      identity,
+      isBlinking: false,
+      visible: true
+    };
+  });
+  renderAllAgentDOM();
+}
+
+function getAgent(id) {
+  return agents.find(a => a.id === id);
+}
+
+function renderAllAgentDOM() {
+  const layer = document.getElementById("character-layer");
+  layer.innerHTML = "";
+
+  for (const ag of agents) {
+    if (!ag.visible) continue;
+    const unit = document.createElement("div");
+    unit.className = `agent-unit ${ag.status === "working" ? "working" : ""} ${ag.status === "done" ? "done-badge" : ""}`;
+    unit.id = `unit-${ag.id}`;
+    unit.style.left = `${ag.xRatio * 100}%`;
+    unit.style.top = `${ag.yRatio * 100}%`;
+
+    unit.innerHTML = `
+      <div class="manga-bubble" id="bubble-${ag.id}">
+        <div class="bubble-meta" id="bubble-meta-${ag.id}"></div>
+        <div class="bubble-text" id="bubble-text-${ag.id}"></div>
+      </div>
+      <div class="avatar-frame" style="border-color:${ag.identity.palette.accent}">
+        <div id="avatar-svg-${ag.id}">
+          ${renderAnimeAvatarSVG(ag.identity, ag.expression, ag.isBlinking)}
+        </div>
+        <div class="state-pill ${ag.status}" id="pill-${ag.id}">${ag.status}</div>
+      </div>
+      <div class="agent-label-box">
+        <div class="agent-name-txt">${ag.name}</div>
+        <div class="agent-role-txt">${ag.role}</div>
+      </div>
+    `;
+
+    unit.addEventListener("click", () => openAgentInspector(ag.id));
+    layer.appendChild(unit);
+  }
+  updateHudCounts();
+}
+
+function updateAgentVisual(id) {
+  const ag = getAgent(id);
+  if (!ag) return;
+
+  const svgHost = document.getElementById(`avatar-svg-${id}`);
+  const pill = document.getElementById(`pill-${id}`);
+  const unit = document.getElementById(`unit-${id}`);
+
+  if (svgHost) {
+    svgHost.innerHTML = renderAnimeAvatarSVG(ag.identity, ag.expression, ag.isBlinking);
+  }
+  if (pill) {
+    pill.className = `state-pill ${ag.status}`;
+    pill.textContent = ag.status;
+  }
+  if (unit) {
+    unit.classList.toggle("working", ag.status === "working");
+    unit.classList.toggle("done-badge", ag.status === "done");
+  }
+}
+
+function setAgentState(id, { status, expression, xRatio, yRatio }) {
+  const ag = getAgent(id);
+  if (!ag) return;
+  if (status) ag.status = status;
+  if (expression) ag.expression = expression;
+  if (typeof xRatio === "number") ag.xRatio = xRatio;
+  if (typeof yRatio === "number") ag.yRatio = yRatio;
+
+  const unit = document.getElementById(`unit-${id}`);
+  if (unit) {
+    unit.style.left = `${ag.xRatio * 100}%`;
+    unit.style.top = `${ag.yRatio * 100}%`;
+  }
+  updateAgentVisual(id);
+  updateHudCounts();
+}
+
+function spawnAgent(agentCfg, durationMs = 450) {
+  const existing = getAgent(agentCfg.id);
+  if (existing) {
+    existing.visible = true;
+    renderAllAgentDOM();
+    return;
+  }
+  const identity = loadOrCreateIdentity(agentCfg.id, agentCfg.preset || {});
+  const newAg = {
+    status: "active",
+    expression: "happy",
+    xRatio: 0.82,
+    yRatio: 0.28,
+    isBlinking: false,
+    visible: true,
+    ...agentCfg,
+    identity
+  };
+  agents.push(newAg);
+  renderAllAgentDOM();
+
+  const unit = document.getElementById(`unit-${newAg.id}`);
+  if (unit) {
+    unit.classList.add("spawning");
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        unit.classList.remove("spawning");
+      });
+    });
+  }
+  setTimeout(() => {
+    setAgentState(newAg.id, { expression: "idle" });
+  }, durationMs + 600);
+}
+
+function retireAgent(id) {
+  const unit = document.getElementById(`unit-${id}`);
+  if (unit) {
+    unit.classList.add("exiting");
+    setTimeout(() => {
+      agents = agents.filter(a => a.id !== id);
+      renderAllAgentDOM();
+    }, 450);
+  }
+}
+
+function showMangaBubble(agentId, metaLabel, text, autoHideMs = 4200) {
+  const bubble = document.getElementById(`bubble-${agentId}`);
+  const metaEl = document.getElementById(`bubble-meta-${agentId}`);
+  const textEl = document.getElementById(`bubble-text-${agentId}`);
+  if (!bubble || !metaEl || !textEl) return;
+
+  metaEl.textContent = metaLabel;
+  textEl.textContent = text;
+  bubble.classList.add("show");
+
+  clearTimeout(bubbleTimers[agentId]);
+  if (autoHideMs > 0) {
+    bubbleTimers[agentId] = setTimeout(() => {
+      bubble.classList.remove("show");
+    }, autoHideMs);
+  }
+}
+
+function hideMangaBubble(agentId) {
+  const bubble = document.getElementById(`bubble-${agentId}`);
+  if (bubble) bubble.classList.remove("show");
+}
+
+function sendMessageAlongEdge(fromId, toId, onArrive) {
+  const fromAg = getAgent(fromId);
+  const toAg = getAgent(toId);
+  if (!fromAg || !toAg) {
+    if (onArrive) onArrive();
+    return;
+  }
+
+  travellingMessages.push({
+    fromId,
+    toId,
+    progress: 0,
+    speed: 0.018,
+    onArrive
+  });
+}
+
+/* Periodic subtle blink for idle/working agents */
+setInterval(() => {
+  for (const ag of agents) {
+    if (!ag.visible || ag.status === "sleeping") continue;
+    if (Math.random() < 0.35) {
+      ag.isBlinking = true;
+      updateAgentVisual(ag.id);
+      setTimeout(() => {
+        ag.isBlinking = false;
+        updateAgentVisual(ag.id);
+      }, 150);
+    }
+  }
+}, 2400);
+
+/* Canvas Drawing Loop */
+function resizeCanvas() {
+  if (!canvasEl) return;
+  const parent = canvasEl.parentElement;
+  canvasEl.width = parent.clientWidth;
+  canvasEl.height = parent.clientHeight;
+}
+
+function drawGraphFrame() {
+  if (!ctxEl || !canvasEl) return;
+  const w = canvasEl.width;
+  const h = canvasEl.height;
+  ctxEl.clearRect(0, 0, w, h);
+
+  // Draw connection lines between visible agents
+  for (const [aId, bId] of EDGES) {
+    const a = getAgent(aId);
+    const b = getAgent(bId);
+    if (!a || !b || !a.visible || !b.visible) continue;
+
+    const ax = a.xRatio * w;
+    const ay = a.yRatio * h;
+    const bx = b.xRatio * w;
+    const by = b.yRatio * h;
+
+    ctxEl.save();
+    ctxEl.beginPath();
+    ctxEl.moveTo(ax, ay);
+    ctxEl.lineTo(bx, by);
+    ctxEl.strokeStyle = "rgba(242, 244, 248, 0.11)";
+    ctxEl.lineWidth = 1.6;
+    ctxEl.setLineDash([5, 6]);
+    ctxEl.stroke();
+    ctxEl.restore();
+  }
+
+  // Draw travelling message icons along connections
+  for (let i = travellingMessages.length - 1; i >= 0; i--) {
+    const msg = travellingMessages[i];
+    const a = getAgent(msg.fromId);
+    const b = getAgent(msg.toId);
+    if (!a || !b) {
+      travellingMessages.splice(i, 1);
+      continue;
+    }
+
+    msg.progress += msg.speed;
+    const t = Math.min(msg.progress, 1);
+
+    const x = a.xRatio * w + (b.xRatio * w - a.xRatio * w) * t;
+    const y = a.yRatio * h + (b.yRatio * h - a.yRatio * h) * t;
+
+    ctxEl.save();
+    ctxEl.fillStyle = "#d7ff3f";
+    ctxEl.shadowColor = "rgba(215, 255, 63, 0.7)";
+    ctxEl.shadowBlur = 12;
+    ctxEl.beginPath();
+    ctxEl.roundRect(x - 11, y - 8, 22, 16, 5);
+    ctxEl.fill();
+
+    ctxEl.fillStyle = "#090a0f";
+    ctxEl.font = "bold 9px ui-monospace, monospace";
+    ctxEl.textAlign = "center";
+    ctxEl.textBaseline = "middle";
+    ctxEl.fillText("✉", x, y + 0.5);
+    ctxEl.restore();
+
+    if (msg.progress >= 1) {
+      travellingMessages.splice(i, 1);
+      if (typeof msg.onArrive === "function") {
+        msg.onArrive();
+      }
+    }
+  }
+
+  requestAnimationFrame(drawGraphFrame);
+}
+
+/**
+ * ============================================================================
+ * 3. AGENT SOCIAL BOARD (NO FAKE LIKES OR FOLLOWERS)
+ * ============================================================================
+ */
+const socialPosts = [];
+
+function addSocialPost(post) {
+  socialPosts.unshift({
+    replies: [],
+    mentions: [],
+    state: "open",
+    timestamp: "gerade eben",
+    ...post
+  });
+  renderSocialFeed();
+}
+
+function appendReplyToPost(postId, authorId, text) {
+  const post = socialPosts.find(p => p.id === postId);
+  if (!post) return;
+  post.replies.push({ authorId, text });
+  renderSocialFeed();
+}
+
+function setPostState(postId, state) {
+  const post = socialPosts.find(p => p.id === postId);
+  if (!post) return;
+  post.state = state;
+  renderSocialFeed();
+}
+
+function renderSocialFeed() {
+  const list = document.getElementById("feed-list");
+  const summary = document.getElementById("feed-summary");
+  list.innerHTML = "";
+
+  const openCount = socialPosts.filter(p => p.state === "open").length;
+  summary.textContent = `${socialPosts.length} Beiträge · ${openCount} offen`;
+
+  for (let idx = 0; idx < socialPosts.length; idx++) {
+    const p = socialPosts[idx];
+    const author = getAgent(p.authorId) || {
+      name: p.authorId,
+      role: "Agent",
+      identity: loadOrCreateIdentity(p.authorId)
+    };
+
+    const card = document.createElement("article");
+    card.className = `social-post ${idx === 0 ? "fresh" : ""}`;
+
+    const mentionsHTML = (p.mentions || [])
+      .map(m => `<span class="mention-chip">@${m}</span>`)
+      .join("");
+
+    const repliesHTML = (p.replies || []).length
+      ? `<div class="post-replies">${
+          p.replies.map(r => {
+            const repAg = getAgent(r.authorId);
+            const rName = repAg ? repAg.name : r.authorId;
+            return `<div class="reply-line"><strong>${rName}:</strong> ${r.text}</div>`;
+          }).join("")
+        }</div>`
+      : "";
+
+    const msgCount = 1 + (p.replies ? p.replies.length : 0);
+    const mentionCount = (p.mentions || []).length;
+
+    card.innerHTML = `
+      <div class="post-head">
+        <div class="post-mini-avatar">
+          ${renderAnimeAvatarSVG(author.identity, "happy", false)}
+        </div>
+        <div class="post-author-wrap">
+          <span class="post-author-name">${author.name}</span>
+          <span class="post-author-meta">${author.role} · ${p.timestamp}</span>
+        </div>
+        <span class="post-tag ${p.kind || "question"}">${p.kindLabel || "Frage"}</span>
+      </div>
+      <div class="post-title">${p.title}</div>
+      <div class="post-body">${mentionsHTML}${p.body}</div>
+      ${repliesHTML}
+      <div class="post-foot">
+        <span>${msgCount} ${msgCount === 1 ? "Nachricht" : "Nachrichten"} · ${mentionCount} ${mentionCount === 1 ? "Erwähnung" : "Erwähnungen"}</span>
+        <span class="${p.state === "closed" ? "state-badge-closed" : "state-badge-open"}">
+          ${p.state === "closed" ? "Diskussion abgeschlossen" : "Offene Frage"}
+        </span>
+      </div>
+    `;
+
+    list.appendChild(card);
+  }
+}
+
+/**
+ * ============================================================================
+ * 4. REPRODUCIBLE DEMO EVENT STORYLINE
+ * ============================================================================
+ */
+let demoTimers = [];
+
+function clearDemoTimers() {
+  for (const t of demoTimers) clearTimeout(t);
+  demoTimers = [];
+}
+
+function recordEvent(label, detail) {
+  eventLogCount += 1;
+  updateHudCounts();
+  const inspector = document.getElementById("inspector-content");
+  if (inspector) {
+    const row = document.createElement("div");
+    row.className = "inspector-row";
+    row.innerHTML = `<span>#${eventLogCount} ${label}</span><span>${detail}</span>`;
+    inspector.prepend(row);
+  }
+}
+
+function updateHudCounts() {
+  const activeCount = agents.filter(a => a.visible).length;
+  document.getElementById("hud-counts").textContent = `${activeCount} Agenten · ${eventLogCount} Events`;
+}
+
+function runReproducibleDemo() {
+  clearDemoTimers();
+  eventLogCount = 0;
+  socialPosts.length = 0;
+  travellingMessages = [];
+  document.getElementById("inspector-content").innerHTML = "";
+
+  // Reset to clean initial state
+  agents = INITIAL_AGENTS.map(cfg => ({
+    ...cfg,
+    identity: loadOrCreateIdentity(cfg.id, cfg.preset),
+    isBlinking: false,
+    visible: true
+  }));
+  renderAllAgentDOM();
+
+  const phaseEl = document.getElementById("hud-phase");
+  const schedule = (ms, fn) => {
+    const id = setTimeout(fn, ms);
+    demoTimers.push(id);
+  };
+
+  phaseEl.textContent = "1/7 · Orchestrator erteilt Auftrag";
+  recordEvent("Auftrag", "Kuro -> Mia");
+  setAgentState("orchestrator", { status: "working", expression: "happy", xRatio: 0.50, yRatio: 0.22 });
+  showMangaBubble("orchestrator", "Anweisung · An Mia", "Mia, prüfe bitte ob die Knoten beim Refresh springen.");
+
+  schedule(1200, () => {
+    sendMessageAlongEdge("orchestrator", "mia", () => {
+      phaseEl.textContent = "2/7 · Mia stellt Frage im Board";
+      setAgentState("mia", { status: "working", expression: "concerned" });
+      showMangaBubble("mia", "Frage · An Camilla", "Positionen springen nach Refresh! Können wir sie stabil halten?");
+      addSocialPost({
+        id: "demo-thread-1",
+        authorId: "mia",
+        kind: "question",
+        kindLabel: "Frage",
+        title: "Stabile Agentenpositionen bei API-Refreshes",
+        body: "Beim aktuellen Graph-Layout springen die Positionen nach jedem Refresh. Wie halten wir sie verlässlich fest?",
+        mentions: ["Camilla"],
+        state: "open"
+      });
+      recordEvent("Forum", "Frage von Mia");
+    });
+  });
+
+  schedule(3400, () => {
+    hideMangaBubble("orchestrator");
+    phaseEl.textContent = "3/7 · Camilla antwortet";
+    sendMessageAlongEdge("mia", "camilla", () => {
+      setAgentState("camilla", { status: "working", expression: "happy" });
+      showMangaBubble("camilla", "Antwort · An Mia", "Stabile Agent-IDs nutzen und Positionen entkoppeln!");
+      appendReplyToPost(
+        "demo-thread-1",
+        "camilla",
+        "Ich verwende stabile Agent-IDs und halte Positionen unabhängig von Refreshes."
+      );
+      recordEvent("Antwort", "Camilla -> Mia");
+    });
+  });
+
+  schedule(5600, () => {
+    hideMangaBubble("mia");
+    phaseEl.textContent = "4/7 · Ren wacht auf & prüft";
+    setAgentState("ren", { status: "working", expression: "idle" });
+    showMangaBubble("ren", "Check · QA", "Alles klar, ich verifiziere den Ablauf!");
+    recordEvent("Status", "Ren aktiv");
+  });
+
+  schedule(7600, () => {
+    hideMangaBubble("camilla");
+    hideMangaBubble("ren");
+    phaseEl.textContent = "5/7 · Neuer Reviewer wird gestartet";
+    spawnAgent({
+      id: "sora",
+      name: "Sora",
+      role: "Layout Reviewer",
+      status: "working",
+      expression: "happy",
+      xRatio: 0.80,
+      yRatio: 0.25,
+      preset: { presentation: "neutral", hairStyle: "twin-tucks", accessory: "glasses", palette: PALETTES[2] }
+    });
+    showMangaBubble("sora", "Neu im Team", "Hi! Ich bin Sora und prüfe die Topologie.");
+    recordEvent("Spawn", "Sora gestartet");
+  });
+
+  schedule(9800, () => {
+    hideMangaBubble("sora");
+    phaseEl.textContent = "6/7 · Aufgabe erledigt & verknüpft";
+    setAgentState("mia", { status: "done", expression: "happy" });
+    setAgentState("camilla", { status: "done", expression: "happy" });
+    setAgentState("ren", { status: "done", expression: "happy" });
+    setAgentState("orchestrator", { status: "active", expression: "happy" });
+
+    setPostState("demo-thread-1", "closed");
+    addSocialPost({
+      id: "demo-thread-2",
+      authorId: "camilla",
+      kind: "result",
+      kindLabel: "Ergebnis",
+      title: "Fix verknüpft: Stabile Layout-Positionen",
+      body: "Positionen bleiben bei Refreshes erhalten; nur echte Topologie-Änderungen lösen weiche Übergänge aus.",
+      mentions: ["Mia", "Kuro"],
+      state: "closed"
+    });
+    showMangaBubble("camilla", "Ergebnis", "Fix ist aktiv und mit der Diskussion verknüpft ✓");
+    recordEvent("Erledigt", "Thread #1 abgeschlossen");
+  });
+
+  schedule(12200, () => {
+    hideMangaBubble("camilla");
+    phaseEl.textContent = "7/7 · Demo abgeschlossen";
+    setAgentState("ren", { status: "sleeping", expression: "sleepy" });
+    setAgentState("mia", { status: "idle", expression: "idle" });
+    setAgentState("camilla", { status: "idle", expression: "idle" });
+    setAgentState("orchestrator", { status: "active", expression: "idle", xRatio: 0.50, yRatio: 0.24 });
+    recordEvent("Fertig", "Sequenz beendet");
+  });
+}
+
+/**
+ * ============================================================================
+ * 5. INSPECTOR & TOGGLES
+ * ============================================================================
+ */
+function openAgentInspector(agentId) {
+  const ag = getAgent(agentId);
+  if (!ag) return;
+  const drawer = document.getElementById("inspector-drawer");
+  const content = document.getElementById("inspector-content");
+  drawer.classList.add("open");
+
+  content.innerHTML = `
+    <div class="inspector-row"><span>Name</span><span>${ag.name}</span></div>
+    <div class="inspector-row"><span>Rolle</span><span>${ag.role}</span></div>
+    <div class="inspector-row"><span>Status</span><span>${ag.status}</span></div>
+    <div class="inspector-row"><span>Präsentation</span><span>${ag.identity.presentation}</span></div>
+    <div class="inspector-row"><span>Frisur</span><span>${ag.identity.hairStyle}</span></div>
+    <div class="inspector-row"><span>Merkmal</span><span>${ag.identity.accessory}</span></div>
+    <div class="inspector-row"><span>Farbwelt</span><span>${ag.identity.palette.name}</span></div>
+  `;
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  canvasEl = document.getElementById("graph-canvas");
+  ctxEl = canvasEl.getContext("2d");
+
+  initAgents();
+  resizeCanvas();
+  window.addEventListener("resize", resizeCanvas);
+  requestAnimationFrame(drawGraphFrame);
+
+  // Seed initial social feed items so the board feels alive immediately
+  addSocialPost({
+    id: "seed-1",
+    authorId: "orchestrator",
+    kind: "result",
+    kindLabel: "Team-Info",
+    title: "Living Agent Workspace aktiv",
+    body: "Klicke auf „▶ Demo Abspielen“, um den reproduzierbaren Ablauf von Frage, Antwort und Ergebnis zu verfolgen.",
+    mentions: ["Mia", "Camilla", "Ren"],
+    state: "closed",
+    timestamp: "bereit"
+  });
+
+  document.getElementById("replay-demo-btn").addEventListener("click", runReproducibleDemo);
+
+  document.getElementById("toggle-feed-btn").addEventListener("click", (e) => {
+    const sidebar = document.getElementById("social-sidebar");
+    const mainGrid = document.getElementById("main-grid");
+    const hidden = sidebar.classList.toggle("hidden");
+    mainGrid.classList.toggle("feed-hidden", hidden);
+    e.currentTarget.classList.toggle("active-toggle", !hidden);
+    setTimeout(resizeCanvas, 50);
+  });
+
+  document.getElementById("toggle-inspector-btn").addEventListener("click", () => {
+    document.getElementById("inspector-drawer").classList.toggle("open");
+  });
+
+  document.getElementById("close-inspector-btn").addEventListener("click", () => {
+    document.getElementById("inspector-drawer").classList.remove("open");
+  });
+});
+</script>
+</body>
+</html>

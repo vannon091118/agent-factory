@@ -1,0 +1,8 @@
+{
+  "rolle": "gate",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: gate)",
+  "felder": {
+    "gate": "",
+    "befehl": ""
+  }
+}

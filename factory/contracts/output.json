@@ -1,0 +1,67 @@
+{
+  "version": 2,
+  "format": "markdown+fenced-json",
+  "marker": "CONTRACT",
+  "roleField": "role",
+  "allowedStatus": [
+    "complete",
+    "complete_with_warnings",
+    "partial",
+    "blocked",
+    "invalid_input",
+    "invalid_output"
+  ],
+  "rolesWithFindings": [
+    "red-team",
+    "crosscheck"
+  ],
+  "verdicts": [
+    "pass",
+    "pass_with_notes",
+    "block"
+  ],
+  "findingFields": [
+    "id",
+    "severity",
+    "problem",
+    "required_correction"
+  ],
+  "boardStates": [
+    "working",
+    "idle",
+    "blocked",
+    "done"
+  ],
+  "required": {
+    "role": { "type": "string", "minLength": 1 },
+    "status": { "type": "string", "enumFrom": "allowedStatus" },
+    "summary": { "type": "string", "minLength": 1 },
+    "evidence": { "type": "array", "minItems": 0 },
+    "board": {
+      "type": "object",
+      "required": ["state", "summary", "openTasks", "knownIssues", "checked", "handoff"]
+    }
+  },
+  "requiredByRole": {
+    "orchestrator": {
+      "scope": { "type": "string", "minLength": 1 },
+      "acceptance": { "type": "string", "minLength": 1 }
+    },
+    "department-manager": {
+      "scope": { "type": "string", "minLength": 1 },
+      "acceptance": { "type": "string", "minLength": 1 }
+    },
+    "team-lead": {
+      "scope": { "type": "string", "minLength": 1 },
+      "acceptance": { "type": "string", "minLength": 1 }
+    },
+    "thinker": {
+      "scope": { "type": "string", "minLength": 1 },
+      "acceptance": { "type": "string", "minLength": 1 }
+    },
+    "atomizer": {
+      "scope": { "type": "string", "minLength": 1 },
+      "acceptance": { "type": "string", "minLength": 1 }
+    }
+  }
+}

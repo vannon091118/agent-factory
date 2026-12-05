@@ -1,0 +1,236 @@
+// Smart-Routing: Schluessel mit RPM-Gedaechtnis, Cooldown und gelernter Grenze.
+// Kein Key-Wert verlaesst diesen Prozess: nach aussen geht nur provider#key#n.
+// Jeder Provider hat seinen eigenen Pool; ein laufender Job bleibt auf seinem Pool.
+import { all, run, tx } from './db.mjs'
+import { nowIso } from './store.mjs'
+import { effectiveEnv, resolveEnv } from './env.mjs'
+import { activeProvider, activeProviderId, getProvider, providerKeys, providerModel } from './providers.mjs'
+import { firstKey } from './keys.mjs'
+
+const WINDOW_MS = 60000
+const pools = new Map()
+
+export function loadKeys(env = effectiveEnv(), providerId = activeProviderId()) {
+  const provider = getProvider(providerId) || activeProvider()
+  // Kein Provider-Pool-Mix: ein Groq-Job darf keinen NVIDIA-Key sehen.
+  return providerKeys(provider, env)
+}
+
+function poolFor(providerId = activeProviderId()) {
+  if (!pools.has(providerId)) pools.set(providerId, loadKeys(effectiveEnv(), providerId))
+  return pools.get(providerId)
+}
+
+export const keyId = (providerId, index) => `${providerId}#key#${index}`
+
+export function keyCount(providerId = activeProviderId()) {
+  return poolFor(providerId).length
+}
+
+export function keyValueFor(providerId, index) {
+  return poolFor(providerId)[index] || ''
+}
+
+// Die UI schreibt ins Overlay; danach muessen alle Pools neu gelesen werden.
+// Die Arrays werden nicht ersetzt, damit laufende Aufrufer keinen alten Stand halten.
+export function reloadKeys(providerId) {
+  if (providerId) pools.delete(providerId)
+  else pools.clear()
+  return keyCount(activeProviderId())
+}
+
+// Nur serverseitig fuer den Key-Test. Wird nie in einer Antwort ausgegeben.
+export function keyValue(name) {
+  const resolved = resolveEnv(name)
+  if (!resolved.set) return null
+  return firstKey(resolved.value)
+}
+
+const fresh = (limit) => ({
+  rpm: [],
+  tokens: [],
+  inflight: 0,
+  cooldownUntil: 0,
+  latency: 900,
+  ok: 0,
+  err: 0,
+  learnedLimit: limit,
+})
+
+let cache = null
+
+function memory(limit, providerId) {
+  if (!cache) {
+    cache = { keys: {} }
+    for (const row of all('SELECT key_id, state FROM routing')) {
+      try {
+        cache.keys[row.key_id] = JSON.parse(row.state)
+      } catch {}
+    }
+    // Inflight ist prozessgebunden: nach einem Neustart ist nichts mehr unterwegs.
+    for (const entry of Object.values(cache.keys)) entry.inflight = 0
+  }
+  const keys = poolFor(providerId)
+  for (let i = 0; i < keys.length; i++) {
+    const id = keyId(providerId, i)
+    if (!cache.keys[id]) cache.keys[id] = fresh(limit)
+    const entry = cache.keys[id]
+    if (!Array.isArray(entry.tokens)) entry.tokens = []
+    if (!Number.isFinite(entry.inflight)) entry.inflight = 0
+    if (!Number.isFinite(entry.learnedLimit) || entry.learnedLimit <= 0) entry.learnedLimit = limit
+  }
+  return cache
+}
+
+function persist(id, entry) {
+  tx(() => {
+    run(
+      `INSERT INTO routing(key_id, state, updated_at) VALUES (?, ?, ?)
+       ON CONFLICT(key_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
+      id,
+      JSON.stringify(entry),
+      nowIso(),
+    )
+  })
+}
+
+function prune(entry) {
+  const cutoff = Date.now() - WINDOW_MS
+  entry.rpm = entry.rpm.filter((t) => t > cutoff)
+}
+
+export async function routingSnapshot(providerId = activeProviderId()) {
+  const m = memory(Number(effectiveEnv().FACTORY_RPM_LIMIT || 40), providerId)
+  const keys = poolFor(providerId).map((_, i) => {
+    const s = m.keys[keyId(providerId, i)] || fresh(40)
+    prune(s)
+    const cutoff = Date.now() - WINDOW_MS
+    s.tokens = (s.tokens || []).filter((t) => t.at > cutoff)
+    return {
+      key: keyId(providerId, i),
+      provider: providerId,
+      rpm: s.rpm.length,
+      tpm: s.tokens.reduce((n, t) => n + t.n, 0),
+      inflight: s.inflight || 0,
+      learnedLimit: s.learnedLimit,
+      cooldownMs: Math.max(0, s.cooldownUntil - Date.now()),
+      latency: Math.round(s.latency),
+      ok: s.ok,
+      err: s.err,
+    }
+  })
+  return { provider: providerId, keys }
+}
+
+export function rpmLimitFor(providerId = activeProviderId(), fallback = 40) {
+  const provider = getProvider(providerId)
+  const configured = Number(provider?.rpmLimit || 0)
+  return Math.max(1, Math.min(Number(fallback) || 40, configured > 0 ? configured : Number(fallback) || 40))
+}
+
+// Freie Slots je Provider. Die Route waehlt nicht nur nach Key-Anzahl, sondern
+// nach tatsaechlich freiem RPM-Fenster; laufende Aufrufe blockieren ihren Slot
+// bereits, bevor der HTTP-Call startet.
+export function providerCapacity(providerId = activeProviderId(), limit = 40) {
+  const keys = poolFor(providerId)
+  if (!keys.length) return { provider: providerId, keyCount: 0, freeSlots: 0, inUse: 0, cooldown: 0, utilization: 1 }
+  const m = memory(limit, providerId)
+  const now = Date.now()
+  let freeSlots = 0
+  let inUse = 0
+  let cooldown = 0
+  for (let i = 0; i < keys.length; i++) {
+    const s = m.keys[keyId(providerId, i)]
+    prune(s)
+    const cap = Math.max(1, Math.min(limit, s.learnedLimit || limit))
+    const used = s.rpm.length + (s.inflight || 0)
+    inUse += used
+    freeSlots += Math.max(0, cap - used)
+    if (s.cooldownUntil > now) cooldown += 1
+  }
+  const total = keys.length * Math.max(1, limit)
+  return {
+    provider: providerId,
+    keyCount: keys.length,
+    freeSlots,
+    inUse,
+    cooldown,
+    utilization: total ? Math.min(1, inUse / total) : 1,
+  }
+}
+
+export async function pickKey(limit, providerId = activeProviderId()) {
+  const keys = poolFor(providerId)
+  if (!keys.length) {
+    throw Object.assign(new Error('keine Schluessel konfiguriert'), { code: 'no_key' })
+  }
+  const m = memory(limit, providerId)
+  const now = Date.now()
+  const candidates = []
+  for (let i = 0; i < keys.length; i++) {
+    const s = m.keys[keyId(providerId, i)]
+    prune(s)
+    const cap = Math.max(1, Math.min(limit, s.learnedLimit || limit))
+    if (s.cooldownUntil > now) continue
+    // Inflight zaehlt mit: sonst greifen drei parallele Jobs alle auf denselben
+    // letzten freien Slot und laufen in eine vermeidbare 429-Kaskade.
+    if (s.rpm.length + (s.inflight || 0) >= cap) continue
+    candidates.push({ index: i, rpm: s.rpm.length, latency: s.latency })
+  }
+  if (!candidates.length) {
+    const waits = Object.values(m.keys)
+      .map((s) => s.cooldownUntil - now)
+      .filter((w) => w > 0)
+    const waitMs = waits.length ? Math.min(...waits) : 1000
+    const detail = keys.map((_, index) => {
+      const state = m.keys[keyId(providerId, index)]
+      return `${keyId(providerId, index)}=rpm:${state.rpm.length},inflight:${state.inflight || 0},cap:${Math.max(1, Math.min(limit, state.learnedLimit || limit))},cool:${Math.max(0, state.cooldownUntil - now)}`
+    }).join(' ')
+    throw Object.assign(new Error(`alle Schluessel gesperrt (${detail})`), { code: 'keys_busy', waitMs })
+  }
+  candidates.sort((a, b) => a.rpm - b.rpm || a.latency - b.latency)
+  const chosen = candidates[0].index
+  m.keys[keyId(providerId, chosen)].inflight = (m.keys[keyId(providerId, chosen)].inflight || 0) + 1
+  return chosen
+}
+
+export async function observe(providerId, index, { status, ms, limit, tokens }) {
+  const m = memory(limit, providerId)
+  const s = m.keys[keyId(providerId, index)]
+  if (!s) return
+  const now = Date.now()
+  s.rpm.push(now)
+  s.inflight = Math.max(0, (s.inflight || 0) - 1)
+  if (tokens > 0) {
+    s.tokens = [...(s.tokens || []).filter((t) => t.at > now - WINDOW_MS), { at: now, n: tokens }]
+  }
+  prune(s)
+  if (status === 429) {
+    s.err += 1
+    // Gelernte Grenze: bei 429 liegt das echte Limit niedriger als angenommen.
+    s.learnedLimit = Math.max(1, Math.min(s.learnedLimit, s.rpm.length))
+    s.cooldownUntil = now + 3000
+  } else if (status >= 200 && status < 300) {
+    s.ok += 1
+    s.latency = s.latency * 0.7 + Math.max(50, ms) * 0.3
+    // Probe nach oben: wenn es bei der bisherigen Grenze noch erfolgreich war, eine Stufe mehr.
+    if (s.rpm.length >= s.learnedLimit) s.learnedLimit += 1
+  } else {
+    s.err += 1
+    s.cooldownUntil = now + 1500
+  }
+  persist(keyId(providerId, index), s)
+}
+
+export function modelConfig(wanted, providerId) {
+  const provider = getProvider(providerId) || activeProvider()
+  // Der globale FACTORY_BASE_URL-Override gilt nur fuer den aktiven Provider.
+  // Sonst koennte ein Custom-Ziel den Key eines per Spread gewaehlten Providers
+  // an die falsche Base-URL schicken.
+  const allowGlobalBase = String(providerId || activeProviderId()) === String(activeProviderId())
+  return providerModel(provider, wanted || undefined, undefined, allowGlobalBase)
+}
+
+export function contextFits(model, bytes) {
+  return bytes <= model.contextWindow * 4
+}

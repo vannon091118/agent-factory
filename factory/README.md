@@ -1,0 +1,372 @@
+# factory — lokaler Daemon
+
+Ein Prozess, ein Worker-Pool (Default 3, bis 8) und eine SQLite-Datei. Rollen aus `factory/roles`, Skills aus `skill/`,
+Verträge aus `factory/contracts`; alles andere (AGENTS.md, Git, Checkpoints, Review-Queue)
+ist nicht im Pfad. Keine Abhängigkeiten außer Node ≥ 24 (`node:sqlite`).
+
+```bash
+node factory/server.mjs --ensure   # startet detached und wartet auf /api/health
+node factory/server.mjs            # im Vordergrund
+node factory/mcp.mjs               # MCP-Server über stdio
+node factory/test/e2e.mjs             # 75 Prüfungen gegen lokalen Stub
+npm run test:routing                 # Routing-Matrix, Score-Persistenz, Live-Spread
+npm run test:sessions                # Budget, Gewichtung, HTTP-Session-API, Orchestrator
+npm run test:hierarchy               # Delegationskette und Ebenensprung-Ablehnung
+npm run pipeline:docker            # baut/startet Container, wartet auf Health, fährt Pipeline
+node factory/test/demo.mjs            # Demo auf 7718 mit Stub (7810), DB in test/.tmp
+```
+
+`pipeline-docker.mjs` startet den Compose-Stack selbst per `up -d --build daemon` mit dem
+Default-Projektnamen `agentfactory` und Port `127.0.0.1:7717`; `COMPOSE_PROJECT_NAME` und
+`FACTORY_HOST_PORT` trennen zwei Checkouts. Ein gestoppter oder entfernter Stack wird ohne
+vorgelagerten Compose-Befehl wieder aufgebaut. Jobs und Board bleiben im
+Docker-Volume, die Auswertung geht nach stdout; lokal entsteht keine DB. API und interner
+Fixture-Test benutzen dasselbe Compose-Projekt. Der Runner prüft die Fixture im Container mit
+`node --test /project/factory/test/fixtures/pipeline-repo/test/*.test.mjs` und erwartet dort
+Exit 1. Der Runner zählt für `MAX_PARALLEL` nur Jobs dieses Laufs, verlangt für alle sechs Jobs
+einen Contract und behandelt einen `block`-Verdict des Abschluss-Crosschecks als Fehler. Der Test-Agent hat nur Lesewerkzeuge; die tatsächliche Ausführung liefert die Container-Prüfung,
+deren Exit 1 wegen des absichtlichen Fixture-Defekts das PASS-Kriterium ist. `editor` darf
+schreiben, im Container verhindert das read-only Projekt-Mount den Schreibvorgang; das Werkzeug
+meldet dann einen Fehler und keinen scheinbaren Erfolg.
+
+Standard: `http://127.0.0.1:7717`, Datenbank `factory/data/factory.db`.
+
+Die zentralen Schichten sind bewusst getrennt: `records.mjs` mappt DB-Zeilen,
+`agent-state.mjs` besitzt Agentenstatus, `agent-repo.mjs` Agenteninstanzen,
+`board-context.mjs` Board-Digest und Prompt, `board-repo.mjs` Board-Persistenz,
+`keys.mjs` die Key-Normalisierung, `routing-policy.mjs` Aufgabenklasse/Ranking,
+`model-router.mjs` Provider-Spread, Reservierungen und Score-Lernen,
+`session-repo.mjs` Sessions und den budgetierten Kontext-Digest sowie
+`config-view.mjs` die Provider-/Key-Ansicht. Die UI liegt in `ui/index.html` (Layout),
+`ui/theme.css`, `ui/app.js` als Einstieg sowie `ui/core.js` und `ui/config.js` als ES-Module;
+der Server liefert sie unter `/ui.css`, `/ui.js` und `/ui/*.js`. Der Leitstand aktualisiert
+Status und Trace per Polling (1 s); `/api/events` bleibt als SSE-Endpunkt für externe
+Clients verfügbar, die UI öffnet aber keinen EventSource mehr.
+
+## Persistenz
+
+Eine Datei, ein Schreiber, keine halben Zustände:
+
+| Punkt | Umsetzung |
+|---|---|
+| Format | SQLite über `node:sqlite`, WAL, `synchronous=FULL` |
+| Schreiben | alle Mehrzeilen-Änderungen in `BEGIN IMMEDIATE … COMMIT`, Rollback bei Fehler |
+| Absturz | beim Start wird der halb gelaufene Job als `failed / exit 99` geschlossen, wartende Jobs laufen weiter; der offene Lauf bekommt `outcome=crash` |
+| Integrität | `PRAGMA integrity_check` beim Start; kaputte DB verweigert den Dienst statt zu raten |
+| Ende | `SIGINT`/`SIGTERM` schreiben `daemon.stop`, schließen den Run und checkpointen WAL |
+| Volumen | Trace-Events werden auf 50.000 Einträge begrenzt |
+| Pfade | `FACTORY_DB` (Datei) oder `FACTORY_DATA_DIR` (Verzeichnis), Default `factory/data` |
+
+Tabellen: `jobs`, `agents`, `threads`, `comments`, `receipts`, `role_modes`, `role_extra`,
+`routing`, `events`, `runs`, `meta`, `agent_status`, `model_scores`, `sessions`,
+`session_notes`. Freigaben stehen als `jobs.approvals`, der Sessionbezug als
+`jobs.session_id`; die Agenten tragen ihr Spawn-Modell in `agents.model/provider`.
+Das Schema wird additiv erweitert (`CREATE TABLE IF NOT EXISTS`, `ensureColumn`); eine
+versionierte Migrationskette gibt es noch nicht. Belege sind **eine** Wahrheit (`receipts`); die Pings in
+der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` unterscheidet
+`host` und `docker`.
+
+## Was es tut
+
+- **Queue/Worker**: `config.workers` (1–8) startet Jobs parallel; jede Zeile wird atomar
+  als `running` geclaimt, damit zwei Laeufe denselben Job nicht doppelt ausfuehren.
+  `config.workerRoles` ist eine optionale Whitelist (leer = alle Rollen). Default ist 3,
+  also bis zu drei gleichzeitige Jobs; parallele Jobs brauchen getrennte Agenten und Provider-Leases. Ein
+  Queue-Job mit Rolle ausserhalb der Whitelist wird sichtbar als `blocked/98` beendet,
+  statt still fuer immer zu warten.
+- **Kontextrahmen aus dem Modell**: jeder Job trägt `role`, `task`, `context`; der Deckel
+  folgt dem Kontextfenster des gepinnten Modells (Agnes 512K, NVIDIA bis 1M), nicht mehr
+  einem pauschalen 120-KB-Limit. Nur bei absurder Größe wird gekürzt und `trimmed` gesetzt.
+- **Werkzeugspur**: `read_file`, `list_dir`, `search_code` — nur lesend, Pfade außerhalb des
+  Projekts und Secret-/DB-Pfade gesperrt. Nur `editor` erhält zusätzlich `write_file` und
+  `replace_in_file`; beide prüfen Root, Symlinks und Secret-/DB-Pfade. Jeder Aufruf landet als
+  `tool.call` im Trace, ein Schreibfehler als Fehler statt als Erfolg.
+- **Vertragsprüfung**: `CONTRACT:`-Block gegen `factory/contracts/output.json`.
+  Der Block darf als Codefence oder als blankes JSON folgen. Ungültig → genau ein
+  Korrekturversuch, danach `exit 95`.
+- **Budget-Finalisierung**: nach `maxSteps` Tool-Runden folgt ein letzter Aufruf ohne
+  Werkzeuge. Das Modell muss aus den bereits gelesenen Belegen den Report samt Contract
+  schließen; sonst endet eine lange Recherche mit leerem Content und `exit 95`.
+- **Rollen-Anpassung**: zwei ungültige Contracts in Folge → `strict`; drei gültige → `normal`;
+  fünf gültige → `loose`. Mechanisch, ohne den Lauf zu unterbrechen.
+- **Board**: Threads mit Kommentaren. `mentions` erzeugt Belege je Rolle. Zustellung, Abruf,
+  Lesen und Antwort sind getrennt: `POST …/fetch` und `…/read` verlangen eine Zustellung.
+  Jeder Job schreibt vor dem Start `agent_status=working` und am Ende den
+  `CONTRACT.board`-Status (Summary, offene Aufgaben, bekannte Probleme, geprüfte Rollen,
+  Handoff). Der nächste Prompt enthält diesen Status aller Agenten und die offenen Threads;
+  ist das Board leer, steht das ausdrücklich im Prompt. Ohne `board` gibt es keinen
+  gültigen Contract, nach einem Retry `exit 95`. Existieren fremde Statuszeilen, muss
+  `board.checked` mindestens eine fremde, auf dem Board bekannte Rolle nennen; „nur mich
+  selbst“ und erfundene Rollen werden abgelehnt.
+  Während eines Tool-Loops werden neue Board-Kommentare vor dem nächsten Modellschritt
+  eingespielt. Maßgeblich ist ein Thread mit der Rolle oder eine Mention der Rolle; fremde
+  Threads werden nicht in den Lauf gezogen. Ein einzelner Completion-Call ohne Folgeschritt
+  ist nicht unterbrechbar.
+- **Schwarm**: Agenten sind Instanzen mit Owner und Historie, nicht Rollen. `parallel:true`
+  hält die bisherige Instanz aktiv; ein Wechsel pensioniert alle aktiven Instanzen der Rolle.
+  Der Heartbeat läuft (Default 30 s, `heartbeatMs`) ohne zusätzlichen LLM-Call: er schreibt
+  `meta.heartbeat`, prüft die Queue, hält die persistente Rolle `orchestrator` aktiv und
+  schiebt autonome Missionen weiter. Denker und Atomizer bleiben optionale Rollen mit
+  eigenem Modell. Unter Default B ist der Orchestrator der einzige UI-Einstieg.
+- **Routing**: Key-Leases mit RPM-Fenster, Cooldown und gelernter Grenze (429 senkt sie,
+  Erfolg an der Grenze hebt sie vorsichtig). Nach außen nur `provider#key#n`. Beim Spawn wählt
+  der Smart Router ein Modell aus **allen** konfigurierten Modellen und verteilt parallele
+  Agenten auf getrennte Provider-/Modell-Routen;
+  RPM/TPM bleiben providerweit gemeinsam, damit mehrere Modelle desselben Keys den Pool
+  nicht gemeinsam überreizen. `routeAllProviders` (Default true) nimmt jeden Provider mit
+  eigenem Key als Kandidaten, nicht nur die explizite Fallback-Liste;
+  `FACTORY_ROUTE_ALL_PROVIDERS=0` schaltet das für deterministische Tests ab.
+  ein explizites Job-Modell und `routeStrategy=pinned` bleiben gepinnt. Reicht RPM, Latenz oder
+  ein 429 nicht, wechselt der Job auf `fallbackProviders` (Default Agnes → NVIDIA → OpenRouter
+  → Groq) mit eigenem Key-Pool. Jeder Wechsel steht als `routing.fallback` im Trace; Provider
+  und Modell des Ergebnisses werden am Job gespeichert.
+- **Modell-Lernen**: Nach jedem Turn landet ein Vektor aus Qualität (gültiger Contract,
+  Abschluss), Verfügbarkeit (429/Rotationen), Latenz und Tokenverbrauch in `model_scores`,
+  gruppiert nach Aufgabenklasse, Provider und Modell. Der **Peak** je Turn wird zusätzlich
+  als `peak_tokens` gespeichert, nicht nur der Durchschnitt. Die Werte werden per EWMA
+  geglättet und beim nächsten Routing als Ranking verwendet; `GET /api/model-scores` macht
+  sie sichtbar. Fehlerquote und Peak-Last senken den Score schon im Folge-Turn.
+- **Sessions**: Ein Schwarmlauf gehört zu einer Session mit Name, Projekt und Byte-Budget.
+  Jeder Lauf schreibt eine gewichtete Notiz; der Prompt bekommt nur einen gekappten Digest.
+  `rebudgetSession()` senkt das Budget bei einem kleineren Modellfenster und verdraengt
+  gewichtete Notizen sofort; der Digest wird danach neu berechnet.
+  `config.batch` steuert die Aufteilung: viele kleine Kontextsammler, wenige Denker, kleine
+  Editor-Slices und mehrere Reviewer. `POST /api/sessions/:id/swarm` legt diese Jobs an;
+  sie laufen als unabhängige parallele Slices, nicht als verkettete Pipeline. Ein Job auf
+  eine geschlossene Session wird abgewiesen, ein Schwarm liefert HTTP 409.
+  Die Rolle `orchestrator` ist wählbar und wird als **eine** persistente Instanz geführt;
+  `board.checked` akzeptiert sie, `orchestrator.mjs` wird als Alias kanonisiert.
+- **Hierarchie**: `{goal, hierarchical:true}` startet einen Orchestrator-Job statt eines
+  flachen Batches. Der Orchestrator delegiert nur an `department-manager`, diese nur an
+  `team-lead`, Teamleads an `code-researcher`, `editor`, `crosscheck` oder `test-agent`.
+  Das Werkzeug `dispatch_job` ist ausschließlich für diese drei Managerrollen sichtbar;
+  Kind-Jobs tragen `parentId` und bleiben in derselben Session. Keine Rolle überspringt
+  eine Ebene, keine Managerrolle schreibt selbst Code.
+- **Autonome Mission**: `POST /api/missions` startet die feste Stufenfolge Planung →
+  Plan-Review → Implementierung → Review → Härtung → Endabnahme → Push. Jede Stufe ist ein
+  Orchestrator-Job; `advanceMissions()` im Heartbeat wartet auf den kompletten Job-Baum und
+  prüft Contract, `scope`/`acceptance`, für Fachstufen `evidence` und die Kind-Contracts,
+  bevor sie die nächste Stufe startet. Push ist ohne Repo/Freigabe `blocked`, niemals ein
+  stiller Erfolg.
+- **Freigaben**: `POST /api/jobs/:id/release` hängt eine Freigabe an den laufenden Job an. Der
+  nächste Tool-Zyklus sieht sie im Prompt; ein einzelner Completion-Call ohne Folgeschritt
+  bleibt technisch ununterbrechbar. Damit ist die strukturelle Lücke des Test-Agenten gelöst:
+  früher fehlten Ausführungskanal und Freigabe, der absichtliche Fixture-Defekt bleibt dagegen
+  bestehen und liefert weiterhin Exit 1.
+
+## HTTP
+
+| Route | Zweck |
+|---|---|
+| `GET /api/health` | Lebt der Daemon? Pfad der DB, Laufquelle |
+| `GET /api/status` | Queue, Jobs, Agenten, Beleg-Zähler, Provider |
+| `GET /api/runs` | Daemonläufe (`host`/`docker`) mit Start, Ende, Ergebnis (`ok`/`crash`), Jobzahl |
+| `GET /api/agents` | Agenteninstanzen mit Owner, Status und Historie |
+| `POST /api/agents` | `{role, owner?, parallel?}` — neue Instanz |
+| `POST /api/agents/:id/retire` | Instanz aus dem aktiven Schwarm nehmen |
+| `POST /api/jobs` | `{role, task, context?, model?, approvals?, sessionId?}` → 202 |
+| `GET /api/jobs/:id` | Job samt Contract, Ergebnis und Fehler |
+| `POST /api/jobs/:id/release` | `{approvals|scope, note?}` — Freigabe in den laufenden Job |
+| `GET /api/model-scores?scope=` | gelernte Qualitäts-/Verfügbarkeitsvektoren je Provider/Modell |
+| `GET/POST /api/sessions` | Sessions mit Projekt, Budget, Notiz- und Jobzahl / neue Session |
+| `GET /api/sessions/:id` | Session plus aktueller, budgetierter Digest |
+| `POST /api/sessions/:id/close` | Session schließen (Notizen bleiben) |
+| `POST /api/sessions/:id/swarm` | Batch aus `{goal, collectors?, thinkers?, editors?, reviewers?}` oder `{goal, hierarchical:true}` für den Orchestrator-Pfad |
+| `GET/POST /api/missions` | autonome Missionen lesen / `{goal, sessionId}` starten |
+| `GET /api/missions/:id` | Stufen, Job-IDs und blockierter Push |
+| `GET /api/board` / `POST /api/board` | Threads, Agenten-Status und Digest lesen / Beitrag mit `mentions` |
+| `POST /api/board/:id/comments` | Antwort als Kommentar (setzt Antwort-Beleg) |
+| `POST /api/board/:id/fetch` | `{role}` — Abruf festhalten (noch kein Lesen) |
+| `POST /api/board/:id/read` | `{role}` — Lesebestätigung festhalten |
+| `POST /api/board/:id/close` | Thread schließen |
+| `GET /api/trace?limit=` | letzte Ereignisse |
+| `GET /api/events` | SSE-Livestream |
+| `GET /api/routing` | RPM, gelerntes Limit, Cooldown, Latenz je Key |
+| `GET /api/roles` | verfügbare Rollen, inklusive `atomizer` und `dynamic` |
+| `POST /api/roles` | `{role, prompt?, from?}` — Rolle einwechseln (409 wenn vorhanden) |
+| `DELETE /api/roles/:role` | dynamisch eingewechselte Rolle entfernen |
+| `POST /api/roles/:role/mode` | `{mode: normal\|strict\|loose}` |
+| `GET /api/config` | Provider, Key-Status (Quelle `process`/`data`/`project`/`secret`), aktive Modell- und Providerliste, Overlay-Pfad |
+| `GET /api/providers` | Provider-Templates mit Verfügbarkeit, Key-Anzahl und Quelle |
+| `POST /api/config/provider` | `{provider, model?, baseUrl?}` — Provider aktivieren; `baseUrl` nur bei `custom` |
+| `POST /api/config/key` | `{name, value}` — schreibt nur ins Overlay, nie in `factory/.env` |
+| `DELETE /api/config/key/:name` | Overlay-Eintrag entfernen |
+| `POST /api/config/test` | `{provider?, name?, value?, model?}` — echter Test gegen genau diesen Provider: Modelle + 1 Completion-Token; `value` wird nicht gespeichert |
+| `GET /api/status` | enthält `heartbeatAt`, `heartbeatAgeMs` und `statuses` |
+
+## MCP
+
+```json
+{ "mcpServers": { "factory": { "command": "node", "args": ["<projekt>/factory/mcp.mjs"] } } }
+```
+
+17 Tools: `factory_status`, `factory_enqueue`, `factory_mission`, `factory_missions`, `factory_session`, `factory_job`, `factory_board_read` (Abruf),
+`factory_board_ack` (Lesebestätigung), `factory_board_post`, `factory_board_comment`,
+`factory_agents`, `factory_agent_spawn`, `factory_agent_retire`, `factory_role_swap`,
+`factory_trace`, `factory_route`, `factory_runs`. Ist der Daemon nicht erreichbar, startet
+der MCP-Server ihn über `server.mjs --ensure` selbst.
+
+## Provider-Templates
+
+`factory/providers/index.json` ist die einzige Quelle für Provider-Auswahl, Base-URL,
+Default-Modell, Modell-Allowlist, Kontextfenster, Key-Namen und Auth. Das Schema steht in
+`factory/providers/README.md`. `factory/lib/providers.mjs` liest die Registry;
+`FACTORY_PROVIDER` wählt den aktiven Eintrag (Default `nvidia`). Ein unbekannter Wert fällt
+auf NVIDIA zurück. Die Auswahl liegt im Overlay (`DATA_DIR/env`), nie in `config.json`.
+
+| ID | Free? | Default-Modell | Key-Variablen |
+|---|---|---|---|
+| `nvidia` | ja, ~40 RPM | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `NVIDIA_API_KEY`, `NVIDIA_API_KEYS`, `NVIDIA_NIM_API_KEY`, `FACTORY_API_KEY`, `AGENT_KEYS` |
+| `agnes` | ja, dynamisch ~20-30 RPM | `agnes-2.5-flash` (512K) | `AGNES_API_KEY`, `AGNES_API_KEY_2` |
+| `openrouter` | ja, nur `:free` | `nvidia/nemotron-3.5-lightning:free` | `OPENROUTER_API_KEY` |
+| `groq` | ja | `openai/gpt-oss-20b` | `GROQ_API_KEY` |
+| `mistral` | nein | `mistral-large-latest` | `MISTRAL_API_KEY` |
+| `gemini` | ja, projektabhängig | `gemini-3.5-flash-lite` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
+| `cerebras` | nein, 30-Tage-Trial | `qwen-3.8-27b` | `CEREBRAS_API_KEY` |
+| `github` | retired, nicht aktivierbar | `openai/gpt-4o` | `GITHUB_TOKEN`, `GH_TOKEN` |
+| `together` | nein | `MiniMaxAI/MiniMax-M3.1-Flash` | `TOGETHER_API_KEY` |
+| `ollama` | lokal, keylos | `gpt-oss:20b` | — |
+| `lmstudio` | lokal, keylos | beim Aktivieren aus `/v1/models` | — |
+| `custom` | nein | eigene Modell-ID | `OPENAI_API_KEY` |
+
+## Testmatrix
+
+`npm run test:routing` fährt vier Schichten: die reine Policy (Hot-Peak, Fehlerdruck, alle
+Modelle als Kandidaten), die statische Matrix mit neun Szenarien
+(drei Pipeline-Reihenfolgen × Worker 1/3/6) samt Provider-Spread und 429-Risiko, einen
+DB-Test für Persistenz und EWMA der Score-Vektoren sowie einen echten Daemon mit Stub,
+der drei parallele Jobs über Agnes, NVIDIA und OpenRouter verteilt, Scores lernt, eine
+Freigabe in einen laufenden Job schiebt und das Schreibrecht des `editor` prüft. Ein
+injizierter 429 auf NVIDIA belegt den Fallback auf Agnes; der Score muss NVIDIA als
+fehlgeschlagen und Agnes als erfolgreich verbuchen, nicht umgekehrt.
+
+`npm run test:sessions` prüft zusätzlich das harte Session-Budget, die Gewichtung der
+Notizen (wichtige überleben), den harten Prompt-Deckel und dass `orchestrator` als Rolle
+existiert sowie Pfad-/Dateinamen auf `orchestrator` kanonisiert werden. Danach startet
+`session-api.mjs` einen echten Daemon und prüft Session-CRUD, Digest, Batch-Start,
+Job-Zuordnung, geschlossene Sessions (400/409) und die Notiz nach dem Lauf per HTTP.
+
+`npm run test:hierarchy` prüft die Delegationskette und die harten Grenzen:
+Orchestrator → Abteilungsmanager → Teamlead, inklusive `parentId`, Session-Pflicht,
+abgelehnter Ebenensprünge und fehlendem Delegationswerkzeug für Editoren.
+
+`npm run test:missions` prüft die autonome Stufenfolge ohne LLM: Planung bis Endabnahme,
+den blockierten Push ohne Git-Repo und dass kein `publish`-Job erfunden wird.
+
+`npm test` läuft über `verify.mjs`: `run-all.mjs` (E2E und Rotation), danach der
+State-/Runner-Selbsttest und die drei neuen Ketten zusätzlich gepinnt. Ein roter E2E-Lauf
+verhindert den Rotationsfall nicht. Die Rotation zieht bei jedem Lauf einen von neun
+integrierten Fällen: Hot-Peak plus Provider-Pin,
+Provider-Pin mit zweitem Modell plus Job-Persistenz, Hierarchie-Dedupe über zwei Ebenen,
+Missions-Handoff mit Contract-Gate (inklusive Negativfall), ein echter Daemon mit
+HTTP-Session/Mission, Session-Budget/Rebudget, Compression/Rebudget mit Modellfenster,
+ein echter 429-Fallback über Stub und Daemon sowie ein blockiertes Kind. Kein Fall ist eine
+isolierte Einzelassertion; jeder berührt mindestens zwei Schichten, und Router-Entscheidungen
+landen im Job. Der Zustand liegt außerhalb des Testverzeichnisses in einer kleinen SQLite-Datei,
+damit das Aufräumen von `factory/test/.tmp` ihn nicht zurücksetzt; Checkout-Hash trennt
+Arbeitsbäume, `BEGIN IMMEDIATE` serialisiert parallele Läufe. Der Zähler rückt erst nach
+einem grünen Fall weiter, `FACTORY_TEST_CASE=0..8` erzwingt einen bestimmten Fall für die
+Reproduktion; `FACTORY_TEST_CASE_ID` pinnt ihn ohne Indexkopplung. `test:rotation:self` prüft Zählerfortschritt, Override, absichtlichen roten
+Fall, kaputten State und den Fehler-Hook. `test:run-all:self` prüft den Fehlerpfad des
+Gesamtläufers: E2E rot, Rotation startet trotzdem, Gesamt-Exit ungleich null.
+
+Das Template ist kein Versprechen über Kontingente: OpenRouter begrenzt `:free` auf
+20 RPM und 50 Requests/Tag ohne Guthaben (1000/Tag ab 10 Credits), Groq auf 30 RPM,
+1000 Requests/Tag und 8000 TPM. Cerebras hat kein dauerhaftes Free-Tier. Mistral verlangt
+Abrechnung und Prepaid; Together hat keinen Free-Trial (einzelne Modelle sind kostenlos).
+GitHub Models ist seit 30.07.2026 vollständig retired und bleibt mit `retired: true`
+gesperrt. Werte stehen in `providers/index.json` und in der UI, nicht hartcodiert im Router.
+
+Ein Providerwechsel setzt `FACTORY_PROVIDER` und `FACTORY_MODEL` im Overlay und lädt die
+Key-Pools neu. `loadKeys()` geht über `providerKeys()` und liest die `keyEnv` des aktiven
+Providers; NVIDIAs `AGENT_KEYS_FILE` wird nur für NVIDIA addiert. Jeder Provider hat einen eigenen
+Pool im Router; der beim Jobstart gewählte Provider bleibt die Präferenz, damit ein UI-Wechsel
+während des Laufs weder Key-Pool noch Modell verschiebt. Nur der Smart Router darf bei leerem
+Pool oder RPM-Klemmung auf einen expliziten Fallback wechseln; ein globales `FACTORY_BASE_URL`
+gilt ausschließlich für den gepinnten Provider, nie für Fallback-Routen. Nach außen heißt ein Key
+`provider#key#n`, nicht nur `key#n`. `ollama` und `lmstudio` bekommen einen leeren
+Dummy-Slot, damit Routing und Job-Code keine zwei Sonderpfade brauchen; `auth: none`
+sendet keinen `Authorization`-Header. Auth ist `bearer`, `x-api-key` oder `none`.
+`max_tokens`, Tool-Support und Kontextfenster kommen aus dem Template; optionale Header
+(z. B. OpenRouter `X-Title`) stehen im Template. Feste Provider validieren die Modell-ID
+gegen ihre Allowlist; `allowAnyModel` gilt nur für lokale/custom Ziele. `OLLAMA_BASE_URL`
+und `LMSTUDIO_BASE_URL` überschreiben die Template-URL gezielt; im Container zeigt
+`host.docker.internal` auf den Host (Compose setzt `extra_hosts` und die beiden Default-URLs;
+`OLLAMA_BASE_URL`/`LMSTUDIO_BASE_URL` in `.env.docker` ueberschreiben sie). Ein aktives Custom-Ziel
+schreibt `CUSTOM_BASE_URL`/`CUSTOM_MODEL` ins Overlay; beim Wechsel auf einen anderen
+Provider bleiben diese Werte erhalten und werden beim naechsten Aktivieren wiederverwendet.
+Base-URLs werden
+vor dem Aufruf von Trailing-Slashes befreit. `lmstudio` (und ein leeres `ollama`) fragen
+beim Aktivieren einmal `${baseUrl}/models` ab, weil es dort kein universelles Default-Modell
+gibt; ohne erreichbaren lokalen Server gibt es einen klaren 400er statt eines Jobs mit
+leerer Modell-ID. Datei-Keys aus `AGENT_KEYS_FILE` zählen in `keyCount` und `effective`
+gleich, damit UI und Router dieselbe Zahl zeigen.
+
+Agnes ist der Kontext-Fallback: 512K Fenster, `max_tokens` 65.536, beide Slots werden als
+eigener Pool genutzt. `fallbackProviders` in `config.json` enthält Agnes zuerst; die
+Reihenfolge lässt sich per `FACTORY_FALLBACK_PROVIDERS` (kommagetrennt) überschreiben. Bei
+429 oder leerem Primärpool wechselt der Router erst dann, wenn der aktuelle Provider keinen
+freien Key mehr hat. Der Fallback erbt nicht das Primärmodell, sondern nimmt das Default-Modell
+seines Templates; das verhindert, dass eine Agnes-Modell-ID an NVIDIA geht.
+
+Während eines laufenden Tool-Loops liest der Router vor jedem weiteren Modellschritt neue
+Board-Kommentare, die den Job betreffen, und haengt sie als User-Nachtrag an. Ein reiner
+Completion-Aufruf ohne weiteren Schritt kann nicht unterbrochen werden; Mid-Turn-Korrekturen
+brauchen also mindestens einen Tool-Zyklus.
+
+## Schlüssel
+
+Quellen in dieser Reihenfolge: `process` → `data` (Overlay `DATA_DIR/env`) → `project`
+(`factory/.env`) → `secret` (`/run/secrets/<ENV_NAME>`). Ein gesetzter Prozesswert gewinnt,
+auch als leerer Wert — die UI markiert das als `blockiert`. `FACTORY_SECRETS_DIR` ändert
+den Secret-Pfad; Dateiname ist exakt der Variablenname. Werte werden nie zurückgegeben
+oder getract; nach außen sichtbar sind nur Name, Quelle, Anzahl und `provider#key#n`.
+
+Mehrere Schlüssel gehören kommagetrennt in die jeweilige Variable (`NVIDIA_API_KEYS`,
+`NVIDIA_API_KEY_2` allein wird nicht gelesen). `AGENT_KEYS_FILE` ist NVIDIA-Altbestand:
+eine Datei mit einem `nvapi-`/`sk-`-Key pro Zeile, relativ zur Projektwurzel. Der Key-Test
+ruft `GET /models` und `POST /chat/completions` mit `max_tokens: 1` gegen den gewählten
+Provider auf; das begrenzt nur die Completion, Prompt-Tokens zählen mit. Bei NVIDIA ist
+`/models` öffentlich — `200` dort beweist nichts; `401/403` im Chat ergibt `invalid`,
+`200` im Chat `valid`, `429` gilt als erreichbar. Bei einer kommagetrennten Liste wird
+der erste Key getestet. Der Test mit `value` schreibt nichts ins Overlay. Ein Test darf
+nur einen Key-Namen aus dem `keyEnv` des gewählten Providers verwenden; fremde Namen
+werden mit 400 abgewiesen, bevor ein NVIDIA-Key an eine Groq-URL geht.
+
+## Docker
+
+| Punkt | Umsetzung |
+|---|---|
+| Image | `node:24-alpine`, Code unter `/app`, Nutzer `node`; Build-Kontext ist die Projektwurzel |
+| Projekt | Bind-Mount `${FACTORY_PROJECT_DIR:-..}:/project:ro`; der Pipeline-Runner setzt fest `COMPOSE_PROJECT_NAME=agentfactory` und Host-Port `7717` |
+| Daten | Named Volume `factory-data:/data` (`FACTORY_DATA_DIR=/data`) |
+| Härtung | `read_only: true`, `tmpfs /tmp`, `cap_drop: ALL`, `no-new-privileges` |
+| Netz | Daemon nur `127.0.0.1:${FACTORY_HOST_PORT:-7717}`; MCP teilt den Namespace des Daemons |
+| Keys | `factory/.env.docker` (optional), `factory/.env` aus dem Mount oder Docker-Secrets unter `/run/secrets`; Compose mountet `factory/secrets` read-only |
+
+```bash
+npm run pipeline:docker
+COMPOSE_PROJECT_NAME=agentfactory docker compose -f factory/docker-compose.yml --profile mcp run --rm -T mcp
+```
+
+Im Container zeigt `FACTORY_PROJECT_DIR` auf `/project`; Rollen, Verträge und Werkzeuge lesen
+von dort. Der Container schreibt ausschließlich nach `/data`, nie in den Projektbaum.
+
+## Exit-Codes
+
+| Code | Bedeutung |
+|---|---|
+| 0 | Contract gültig, Status `complete` oder `complete_with_warnings` |
+| 95 | Contract fehlt oder ungültig (nach einem Korrekturversuch) |
+| 96 | Contract gültig, aber Status `blocked` / `partial` / `invalid_*` |
+| 97 | Rolle unbekannt |
+| 99 | Laufzeitfehler im Job oder Daemon beim Start abgebrochen |
+| 3 | keine Schlüssel im Primär- und keinem Fallback-Pool (Job endet als Fehler, `error` nennt den Grund) |
+
+## Grenzen
+
+- Nur Loopback, keine Authentifizierung. Nicht ins Netz stellen.
+- Ein Schreiber: der Daemon. Die UI redet nur HTTP. Der MCP-Server redet HTTP und startet im Hostbetrieb bei Bedarf den Daemon (`--ensure`); dessen Imports öffnen die DB. Im Container ist der Autostart per `FACTORY_NO_AUTOSTART=1` aus.
+- Werkzeuge sind standardmäßig read-only; nur `editor` darf mit `write_file`/`replace_in_file` schreiben. Im Container ist das Projekt read-only gemountet, dort scheitert ein Schreibversuch mit Fehler statt mit einem scheinbaren Erfolg.
+- Kein Streaming der Modellantwort — der Job ist asynchron, die UI liest den Trace.
+- SQLite reicht für einen Einzelplatz, nicht für Mehrbenutzerbetrieb.

@@ -1,0 +1,17 @@
+# Laufzeitdaten des Daemons: eine SQLite-Datei, kein JSON-Friedhof.
+factory/data/
+factory/test/.tmp/
+
+# Container
+.env.docker
+
+# Schluessel
+factory/.env
+factory/.env.docker
+.agents_factory/.env
+.agents_factory/_legacy/
+
+# Docker-Secrets
+factory/secrets/*
+!factory/secrets/.gitkeep
+!factory/secrets/.gitignore

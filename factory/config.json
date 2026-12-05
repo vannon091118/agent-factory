@@ -1,0 +1,24 @@
+{
+  "port": 7717,
+  "host": "127.0.0.1",
+  "entryMode": "orchestrator",
+  "workers": 3,
+  "workerRoles": [],
+  "maxSteps": 6,
+  "contextMaxBytes": 4000000,
+  "fallbackProviders": ["agnes", "nvidia", "openrouter", "groq"],
+  "routeAllProviders": true,
+  "batch": {
+    "collectors": 4,
+    "thinkers": 1,
+    "editors": 2,
+    "reviewers": 3
+  },
+  "sessionBudgetBytes": 64000,
+  "sessionContextBytes": 16000,
+  "heartbeatMs": 30000,
+  "contractRetries": 2,
+  "rpmLimit": 40,
+  "boardAutoReply": false,
+  "requestTimeoutMs": 120000
+}

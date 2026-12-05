@@ -1,0 +1,7 @@
+{
+  "rolle": "crosscheck",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: crosscheck)",
+  "felder": {
+    "auftrag": ""
+  }
+}

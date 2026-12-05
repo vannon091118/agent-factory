@@ -1,0 +1,7 @@
+{
+  "rolle": "file-picker",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: file-picker)",
+  "felder": {
+    "aufgabe": ""
+  }
+}

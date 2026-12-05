@@ -1,0 +1,7 @@
+{
+  "rolle": "static-analyst",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: static-analyst)",
+  "felder": {
+    "auftrag": ""
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "rolle": "editor",
+  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: editor)",
+  "felder": {
+    "auftrag": ""
+  }
+}
