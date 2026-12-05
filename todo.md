@@ -248,7 +248,10 @@ neu gebaut (Exit 0) und danach geprüft:
 - [x] Die Test-Statuszeile für `thinker` mit
   `job-mxaa9pfs-592924`/„Docker-E2E: thinker hat den Auftrag abgeschlossen“
   wurde entfernt. `/api/agents` liefert für `thinker` jetzt `status:null`;
-  keine Tabelle enthält mehr die Testjob-IDs oder die Test-Session.
+  keine Tabelle enthält mehr die Testjob-IDs oder die Test-Session. Ein vor
+  dem Test überschriebener Status ist im Backup nicht enthalten und nicht
+  rekonstruierbar; die Zeile war vollständig testgeneriert. Die UI liest
+  `agent.state`, nicht `status`, und bleibt mit `null` lauffähig.
 - [x] `thinker` wurde von 33 Jobs/218679 Tokens auf 31/218639 zurückgeführt.
   Beleg: 31 vorhandene Jobs dieses Agenten ergeben exakt 218639 Tokens; die
   Differenz sind die zwei gelöschten Testjobs mit 40 Tokens. Die echte
@@ -470,6 +473,11 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
 - [ ] **Doku-Check ist nicht automatisiert.** READMEs und dieses Todo sind
   aktuell, können aber bei der nächsten Änderung wieder auseinanderlaufen. Nicht
   gefixt, weil ein Doku-/Zahlen-Gate zur CI-Stufe gehört.
+- [ ] **Live-DB-Bereinigung ist nicht als Skript kodifiziert.** Der Eingriff
+  wurde einmalig mit Assertions und Backup ausgeführt; ein getestetes
+  Dry-Run-/Cleanup-Werkzeug für künftige Läufe fehlt. Nicht gefixt, weil ein
+  solches Werkzeug selbst getestet werden müsste und der nächste Live-Flow
+  zuerst auf ein temporäres DB-Volume gehört.
 - [ ] **Kompressionsarchiv physisch nicht getrennt.** Die 134 Dateien liegen
   weiter unter `factory/kompression`; ein Verschieben/Löschen ohne Sicherung der
   WWA-Originale wäre riskant. Nicht gefixt, weil zuerst das externe WWA-Archiv
