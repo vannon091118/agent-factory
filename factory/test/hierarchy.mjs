@@ -38,6 +38,15 @@ try {
   ok('hierarchy.tool_batch', toolDefsFor('orchestrator').some((t) => t.function.name === 'dispatch_jobs'))
   ok('hierarchy.tool_managers', ['department-manager', 'team-lead'].every((role) => { const names = toolDefsFor(role).map((t) => t.function.name); return names.includes('dispatch_job') && names.includes('dispatch_jobs') }))
   ok('hierarchy.tool_editor', !['dispatch_job', 'dispatch_jobs'].some((name) => toolDefsFor('editor').some((t) => t.function.name === name)))
+  const testAgentTools = toolDefsFor('test-agent').map((tool) => tool.function.name)
+  ok('hierarchy.test_agent_readonly', JSON.stringify([...testAgentTools].sort()) === JSON.stringify(['list_dir', 'read_file', 'search_code']), JSON.stringify(testAgentTools))
+  const { loadRole } = await import('../lib/roles.mjs')
+  const testAgentPrompt = (await loadRole('test-agent')).text
+  const normalizedPrompt = testAgentPrompt.replace(/\s+/g, ' ')
+  ok('hierarchy.test_agent_prompt', normalizedPrompt.includes('kein Ausfuehrungswerkzeug') && !normalizedPrompt.includes('## Ausgeführt') && !/Führe [^.]* aus/i.test(normalizedPrompt), 'zusammengesetzter Test-Agent-Prompt behauptet keine Ausfuehrung')
+  await rejects('hierarchy.test_agent_write_rejected', () => execTool('write_file', { path: 'factory/test/.hierarchy-test/blocked.txt', content: 'x' }, { role: 'test-agent' }), 'Schreibwerkzeug nur fuer editor')
+  const basherPrompt = (await loadRole('basher')).text.replace(/\s+/g, ' ')
+  ok('hierarchy.basher_prompt', !basherPrompt.includes('run_command') && !basherPrompt.includes('## Ausgeführt'), 'Basher-Prompt behauptet keine Ausfuehrung')
   const prompts = await Promise.all(['orchestrator', 'department-manager', 'team-lead'].map((role) => readFile(path.join(ROOT, 'factory', 'roles', `${role}.txt`), 'utf8')))
   ok('hierarchy.batch_prompt', prompts.every((text) => text.includes('dispatch_jobs')), 'Rollen-Prompts nennen dispatch_jobs')
 

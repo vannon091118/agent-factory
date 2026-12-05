@@ -40,6 +40,57 @@ Alles andere ist ausdrücklich `[historisch]` und kein frischer Beweis.
   autonome Modellentscheidung. Ein Live-Modelllauf, der den Batch aus Prompt und
   Schema selbst wählt, fehlt weiterhin.
 
+## Self-Improvement bei Blockern (offen, kein erledigter Fix)
+
+- [x] **Root Causes untersucht und gegen den Code geprüft.** Die Blocker sind
+  keine Prompt-Lücken, sondern fehlende Rechte bzw. bewusste Grenzen:
+  `test-agent` hat nur `read_file`/`list_dir`/`search_code`; `basher` verwies
+  auf ein nicht existierendes `run_command` (gleichartiger Widerspruch, im
+  selben Lauf korrigiert; nicht Teil der vier, aber dieselbe Fehlerklasse); der Editor darf schreiben, aber
+  `/project` und `/workspaces/W` sind im Container `read_only`; `releaseJob`
+  hängt nur `approvals` an und `freshApprovalNote` schiebt sie als Prompt-Notiz
+  in den Loop; der Contract-Loop macht die konfigurierten zwei
+  Korrekturversuche und beendet danach mit `invalid_contract`/Exit 95. Es gibt keinen Requeue- oder
+  Repair-Job. Nachweis: `factory/lib/tools.mjs`,
+  `factory/docker-compose.yml`, `factory/lib/orchestrator.mjs`,
+  `factory/lib/board-context.mjs`, `factory/lib/mission.mjs`.
+- [ ] **Test-Agent:** `node --test` ist strukturell unmöglich, weil kein
+  Ausführungswerkzeug im Toolset ist. Eine Freigabe per `board.release` ändert
+  daran nichts. Ein Fix bräuchte ein kontrolliertes Test-/Exec-Tool mit
+  Allowlist, Sandbox und Freigabepolicy — eine Sicherheitsentscheidung, nicht
+  ein weiterer Prompt. Bis dahin bleibt `blocked`/`not_run` korrekt.
+- [ ] **Editor im Container:** Der erlaubte Schreibpfad scheitert am read-only
+  Mount von `/project` und `/workspaces/W`. Ein Fix bräuchte einen explizit
+  beschreibbaren Workspace oder eine Kopie mit Rückweg; ein stiller Fallback
+  wäre eine Sicherheitslücke. Bis dahin ist der Schreibfehler korrekt sichtbar.
+- [ ] **Freigabe im Schwarm:** `POST /api/jobs/:id/release` ist der einzige
+  Kanal; kein Manager-Tool darf eine Freigabe erteilen. Selbst wenn jemand sie
+  erteilt, fehlt dem Test-Agenten weiterhin das Ausführungswerkzeug. Ein Fix
+  bräuchte ein Manager-/Policy-Tool oder eine explizite Main-Agent-Entscheidung.
+- [ ] **Contract-Reparatur:** Fehlende Pflichtfelder (`scope`, `acceptance`)
+  können nach den Retries mit Exit 95 enden; es gibt keinen separaten
+  Repair-Job und keinen Requeue. Ein Fix wäre eine neue Missions-/Queue-Semantik
+  mit Idempotenz und Fehlerschutz, keine stille Wiederholung.
+- [x] **Kein automatischer Reparatur-Loop.** Das ist keine übersehene
+  Verkabelung: Die vier Fälle würden neue Ausführungs-, Schreib- oder
+  Freigaberechte oder eine neue Queue-/Retry-Semantik brauchen. Der Runner
+  kompensiert den Test-Agenten in der
+  Pipeline extern; der Agent selbst bleibt blockiert und meldet das ehrlich.
+- [x] **Doku-/Prompt-Widerspruch korrigiert, ohne neue Rechte zu vergeben.**
+  `factory/README.md` behauptet nicht mehr, `board.release` löse den
+  Test-Agenten; `test-agent.txt` und `basher.txt` sagen jetzt, dass sie keine
+  Ausführung haben und `not_run`/`blocked` melden. `hierarchy.test_agent_readonly`,
+  `hierarchy.test_agent_prompt`, `hierarchy.test_agent_write_rejected` und
+  `hierarchy.basher_prompt` sichern die Grenze; auch das injizierte
+  `skill/execution-evidence.md` fordert keinen Lauf mehr ohne Werkzeug. Der
+  Standardlauf blieb mit 103 PASS grün. Editor-/Release-Verhalten
+  wurde in diesem Diff nicht neu provoziert; der Standardlauf belegt nur den
+  bestehenden Docker-Stub, nicht einen echten Reparaturlauf.
+- [ ] **Entscheidung nötig.** Soll die Werkbank echte Selbstreparatur erhalten,
+  braucht es eine bewusste Freigabe für (A) sandboxed Test-Exec, (B) einen
+  beschreibbaren Editor-Workspace, (C) ein Manager-Freigabetool und/oder (D)
+  einen Contract-Repair-Job. Ohne diese Entscheidung bleibt die Grenze offen.
+
 ## Ein Standardlauf, ein Ergebnis
 
 Kommando: `npm test`
@@ -69,6 +120,17 @@ Kommando: `npm test`
   `/tmp/agent-factory-dispatch-standard-4.log`, Exit 0, dieselbe
   Abschlusszeile `e2e=78 rotation=9/9 docker=8/8 empty=1` und
   `PASS=103 FAIL=0`.
+- [x] Nach der Blocker-/Prompt-Korrektur erneut ausgeführt:
+  `/tmp/agent-factory-blocker-standard-4.log`, Exit 0, dieselbe Abschlusszeile
+  `e2e=78 rotation=9/9 docker=8/8 empty=1` und `PASS=103 FAIL=0`.
+- [x] Gezielte Grenzprüfung: `/tmp/agent-factory-blocker-hierarchy-4.log`,
+  `Hierarchie-Pruefungen grün`; `test_agent_readonly`, `test_agent_prompt`,
+  `test_agent_write_rejected` und `basher_prompt` bestehen.
+- [x] Retry-Semantik im bestehenden E2E-Fall `contract.v1_accept_v2_reject`
+  zusätzlich geprüft: `contract-v2` erzeugt drei `job.contract`-Events
+  (Initiallauf plus zwei Korrekturen) und endet danach mit Exit 95. Damit ist
+  die korrigierte README-Aussage verhaltensbasiert belegt, ohne einen neuen
+  Testfall zu zählen.
 - Die 103 PASS-Zeilen sind 96 Produktfälle plus 7 Selbsttest-Zeilen. `run-all-self`
   enthält zusätzlich einen absichtlich roten Kind-E2E-Lauf; das ist der erwartete
   Selbsttest, kein zusätzlicher Nutzerfall.
@@ -101,7 +163,8 @@ Kommando: `npm test`
   `batch_parent_session`, `batch_parent_unknown`, `batch_parent_role`,
   `batch_duplicate_metadata`, `batch_parallel_cap`, `batch_cap_exact`,
   `batch_cap_reject`, `batch_rollback`, `batch_closed_session`,
-  `batch_closed_dedupe`, `batch_terminal_parent`). Der Parallel-Test startet zwei
+  `batch_closed_dedupe`, `batch_terminal_parent`, `test_agent_readonly`,
+  `test_agent_prompt`, `test_agent_write_rejected`, `basher_prompt`). Der Parallel-Test startet zwei
   7er-Batches auf denselben Parent: genau einer gewinnt, der andere wird abgewiesen,
   es bleiben 7 Kinder. Der Rollback-Test lässt den zweiten Insert per DB-Trigger
   scheitern und beweist, dass der erste Insert zurückgerollt wird; 12 Kinder sind
@@ -426,9 +489,8 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
   Office-/Projektionsschicht.** Nur Roadmap, keine Implementierung und keine
   Golden-/E2E-Nachweise. Nicht gefixt, weil das neue Domänenlogik wäre.
 - [ ] **`test-agent` endet in der Docker-Pipeline absichtlich `blocked/96`.**
-  Die Fixture hat kein Ausführungswerkzeug; das ist eine Testgrenze, kein
-  bestandener End-to-End-Lauf. Nicht gefixt, weil ein echtes Werkzeug die
-  isolierte Fixture verändern würde.
+  Siehe Self-Improvement-Abschnitt: keine Ausführung, kein bestandener
+  End-to-End-Lauf und kein automatischer Repair-Loop.
 - [ ] **Kein echter Provider/Key im Container-Standardlauf.** Routing,
   Persistenz und Fallback sind mit Stub deterministisch belegt, nicht die
   Qualität eines echten Modells. Nicht gefixt, weil echte Keys und Kosten nicht

@@ -1,16 +1,17 @@
 # Skill: Execution Evidence
 
 ## Zweck
-Führe ausdrücklich beauftragte oder eindeutig notwendige Prüf-Befehle aus und dokumentiere exakt, was tatsächlich passiert ist. Du bist Nachweisführer, nicht Reparateur.
+Dokumentiere exakt, was tatsächlich passiert ist, und unterscheide eigene Ausführung von extern belegter Ausführung. Du bist Nachweisführer, nicht Reparateur.
 
 ## Vorgehen
-1. Prüfe nur die minimal notwendigen Voraussetzungen.
-2. Führe den ausdrücklich beauftragten Befehl aus. Wenn kein Befehl genannt wurde, wähle nur den kleinsten gezielten Check, der die konkrete Aussage prüft.
-3. Erfasse Exit-Code und entscheidende Originalausgaben.
-4. Kennzeichne abgebrochene, nicht gestartete oder unvollständige Läufe.
+1. Prüfe zuerst, welches Ausführungswerkzeug dir tatsächlich zur Verfügung steht. Kein Werkzeug bedeutet: kein Lauf, keine erfundene Ausgabe.
+2. Liegt ein ausdrücklich beauftragter Befehl und ein freigegebenes Werkzeug vor, wird nur dieser eine Befehl ausgeführt. Wenn kein Befehl genannt wurde, wird nur der kleinste gezielte Check gewählt, der die konkrete Aussage prüft.
+3. Liegt stattdessen ein externes Protokoll vor, werden dessen Kommando, Exit-Code und entscheidende Originalausgabe übernommen. Die Quelle wird als extern markiert.
+4. Erfasse Exit-Code und entscheidende Originalausgaben. Kennzeichne abgebrochene, nicht gestartete oder unvollständige Läufe.
 5. Verweise bei gekürzter Ausgabe auf das vollständige Protokoll.
 
 ## Harte Constraints
+- Kein Ausführungswerkzeug, keine Freigabe ersetzt eines. Ohne Werkzeug bleibt der Lauf `not_run`/`blocked`.
 - Kein nicht beauftragter Schreib-, Lösch-, Commit-, Push-, Reset- oder Installationsbefehl.
 - Fehlgeschlagene Befehle nicht stillschweigend durch andere ersetzen.
 - Keine Testresultate, Exit-Codes oder Ausgaben erfinden.
@@ -26,10 +27,10 @@ Führe ausdrücklich beauftragte oder eindeutig notwendige Prüf-Befehle aus und
 ## Status
 `complete` | `partial` | `blocked`
 
-## Ausgeführt
-| Befehl | Exit-Code | Status |
-|---|---:|---|
-| `command` | 0 | completed |
+## Geprüft
+| Quelle | Kommando | Exit-Code | Status |
+|---|---|---:|---|
+| extern oder eigener Lauf | `command` | 0 | completed |
 
 ## Beleg
 - Entscheidende Originalausgabe:

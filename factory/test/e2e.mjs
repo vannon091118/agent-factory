@@ -443,11 +443,13 @@ async function main() {
       done,
       route: versionTrace.events.find((event) => event.type === 'routing.model' && event.jobId === queued.id),
       pick: versionTrace.events.find((event) => event.type === 'routing.pick' && event.jobId === queued.id),
+      contracts: versionTrace.events.filter((event) => event.type === 'job.contract' && event.jobId === queued.id),
     }))
     if (accepted.done?.state === 'complete' && accepted.done?.exit === 0 &&
         accepted.done?.contract?.version === 1 &&
         rejected.done?.state === 'complete_with_errors' && rejected.done?.status === 'invalid_contract' &&
         rejected.done?.exit === 95 && rejected.done?.contract?.version === 2 &&
+        versionChecks[1].contracts.length === 3 &&
         /Contract-Version 2, erwartet 1/.test(rejected.done?.contractError || '') &&
         legacy.done?.state === 'complete' && legacy.done?.exit === 0 &&
         legacy.done?.contract && !Object.prototype.hasOwnProperty.call(legacy.done.contract, 'version') &&
@@ -460,6 +462,7 @@ async function main() {
         v2: { state: rejected.done?.state, status: rejected.done?.status, exit: rejected.done?.exit, version: rejected.done?.contract?.version, error: rejected.done?.contractError },
         legacy: { state: legacy.done?.state, exit: legacy.done?.exit, hasVersion: Object.prototype.hasOwnProperty.call(legacy.done?.contract || {}, 'version') },
         routes: versionChecks.map((entry) => Boolean(entry.route)),
+        contractAttempts: versionChecks.map((entry) => entry.contracts.length),
       }).slice(0, 500))
     }
 

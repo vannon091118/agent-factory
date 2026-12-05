@@ -87,8 +87,8 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   der Validator weist eine explizite andere Contract-Version ab. Fehlt das
   optionale Feld `version` im Job-Contract, bleibt der bestehende v1-Vertrag
   rückwärtskompatibel; ein explizites `version: 2` endet mit `exit 95`.
-  Der Block darf als Codefence oder als blankes JSON folgen. Ungültig → genau ein
-  Korrekturversuch, danach `exit 95`.
+  Der Block darf als Codefence oder als blankes JSON folgen. Ungültig → bis zu zwei
+  Korrekturversuche, danach `exit 95`.
 - **Budget-Finalisierung**: nach `maxSteps` Tool-Runden folgt ein letzter Aufruf ohne
   Werkzeuge. Das Modell muss aus den bereits gelesenen Belegen den Report samt Contract
   schließen; sonst endet eine lange Recherche mit leerem Content und `exit 95`.
@@ -100,7 +100,7 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   `CONTRACT.board`-Status (Summary, offene Aufgaben, bekannte Probleme, geprüfte Rollen,
   Handoff). Der nächste Prompt enthält diesen Status aller Agenten und die offenen Threads;
   ist das Board leer, steht das ausdrücklich im Prompt. Ohne `board` gibt es keinen
-  gültigen Contract, nach einem Retry `exit 95`. Existieren fremde Statuszeilen, muss
+  gültigen Contract, nach zwei Retries `exit 95`. Existieren fremde Statuszeilen, muss
   `board.checked` mindestens eine fremde, auf dem Board bekannte Rolle nennen; „nur mich
   selbst“ und erfundene Rollen werden abgelehnt.
   Während eines Tool-Loops werden neue Board-Kommentare vor dem nächsten Modellschritt
@@ -160,9 +160,11 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   stiller Erfolg.
 - **Freigaben**: `POST /api/jobs/:id/release` hängt eine Freigabe an den laufenden Job an. Der
   nächste Tool-Zyklus sieht sie im Prompt; ein einzelner Completion-Call ohne Folgeschritt
-  bleibt technisch ununterbrechbar. Damit ist die strukturelle Lücke des Test-Agenten gelöst:
-  früher fehlten Ausführungskanal und Freigabe, der absichtliche Fixture-Defekt bleibt dagegen
-  bestehen und liefert weiterhin Exit 1.
+  bleibt technisch ununterbrechbar. Die Freigabe ersetzt **kein** Ausführungswerkzeug:
+  Der Test-Agent hat weiterhin nur Lesewerkzeuge, die echte Fixture-Prüfung liefert der
+  Pipeline-Runner extern. Ein automatischer Reparatur-Loop für Test-Agent, read-only
+  Editor, Schwarm-Freigaben oder Contract-Exit-95 existiert nicht; die offenen
+  Architekturgrenzen stehen in `todo.md`.
 
 ## HTTP
 
@@ -409,7 +411,7 @@ von dort. Der Container schreibt ausschließlich nach `/data`, nie in den Projek
 | Code | Bedeutung |
 |---|---|
 | 0 | Contract gültig, Status `complete` oder `complete_with_warnings` |
-| 95 | Contract fehlt oder ungültig (nach einem Korrekturversuch) |
+| 95 | Contract fehlt oder ungültig (nach zwei Korrekturversuchen) |
 | 96 | Contract gültig, aber Status `blocked` / `partial` / `invalid_*` |
 | 97 | Rolle unbekannt |
 | 99 | Laufzeitfehler im Job oder Daemon beim Start abgebrochen |
