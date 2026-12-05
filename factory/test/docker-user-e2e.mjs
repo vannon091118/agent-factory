@@ -171,6 +171,9 @@ const CASES = [
         // Session wird bei fehlender Auswahl automatisch aus dem Projektfeld
         // angelegt. Genau hier hing der Nutzer vorher fest.
         assert.equal(await page.locator('#role').inputValue(), 'orchestrator', 'UI-Einstieg ist nicht orchestrator')
+        assert.equal(await page.locator('#swarm').isVisible(), true, 'Schwarm-Knopf ist nicht sichtbar')
+        const selectableRoles = await page.locator('#role option').evaluateAll((options) => options.map((option) => option.value))
+        assert.ok(selectableRoles.includes('orchestrator'), `Schwarm-Auswahl ohne Orchestrator: ${selectableRoles.join(',')}`)
         await page.fill('#project', 'factory')
         await page.fill('#task', 'UI-E2E: pruefe Modellwahl und Routing im sichtbaren Leitstand.')
         const posted = page.waitForResponse((response) => response.url().includes('/api/missions') && response.request().method() === 'POST', { timeout: 15000 })
@@ -211,6 +214,28 @@ const CASES = [
         assert.match(stream, /routing\.model/, 'Routing-Event fehlt im Strom')
         assert.ok(responses.some((r) => r.url.endsWith('/api/missions') && r.method === 'POST' && r.status === 201), 'Kein sichtbarer Mission-POST im Netzwerk')
         assert.ok(responses.some((r) => r.url.includes('/api/trace') && r.status === 200), 'Kein /api/trace-Netzwerkverkehr')
+
+        // Der Schwarm-Knopf muss die gewaehlte Orchestrator-Rolle wirklich
+        // mitschicken. Sichtbarkeit allein wuerde einen kaputten Handler nicht
+        // erkennen; deshalb echter Klick, echter Dialog, echte API-Antwort.
+        const swarmSession = await page.locator('#session').inputValue()
+        assert.ok(swarmSession, 'Schwarm-Klick ohne ausgewaehlte Session')
+        // Den Race vor dem ersten Rollen-Refresh nachstellen: Der Handler muss
+        // trotz leerem Select unter Default B den Orchestrator waehlen.
+        await page.evaluate(() => { document.querySelector('#role').value = '' })
+        assert.equal(await page.locator('#role').inputValue(), '', 'Rollen-Select liess sich nicht leeren')
+        page.once('dialog', (dialog) => dialog.accept('UI-E2E: persistenter Orchestrator-Schwarm'))
+        const swarmPosted = page.waitForResponse((response) => response.url().includes('/swarm') && response.request().method() === 'POST', { timeout: 15000 })
+        await page.locator('#swarm').click()
+        const swarmResponse = await swarmPosted
+        assert.equal(swarmResponse.status(), 202, `Schwarm-POST HTTP ${swarmResponse.status()}`)
+        const swarmStarted = await swarmResponse.json()
+        assert.equal(swarmStarted.jobs?.length, 1, `Schwarm-Jobs ${swarmStarted.jobs?.length}`)
+        assert.equal(swarmStarted.jobs[0]?.role, 'orchestrator', `Schwarm-Rolle ${swarmStarted.jobs[0]?.role}`)
+        assert.equal(swarmStarted.policy?.orchestrator, true, 'Schwarm-Policy ohne Orchestrator')
+        const swarmDone = await ctx.waitJob(swarmStarted.jobs[0].id)
+        assert.equal(swarmDone.state, 'complete', `Schwarm-Orchestrator ${swarmDone.state}/${swarmDone.exit}`)
+        assert.ok(swarmDone.agentId, 'Schwarm-Orchestrator ohne persistente agentId')
         assert.deepEqual(consoleErrors, [], `Browser-Konsole: ${consoleErrors.join(' | ')}`)
         mkdirSync(TMP, { recursive: true })
         await page.screenshot({ path: SCREENSHOT, fullPage: true })

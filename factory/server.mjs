@@ -222,21 +222,29 @@ async function handle(req, res) {
     const goal = String(body.goal || '').trim().slice(0, 4000)
     if (!goal) throw bad('goal ist Pflicht')
     const project = String(body.project || session.project || '—').trim().slice(0, 240)
+    // Die Rollenauswahl kann den Orchestrator explizit mitschicken. Dann ist
+    // der Batch kein flacher Job-Dispenser, sondern startet den persistenten
+    // Orchestrator-Run als Wurzel des Schwarms. `hierarchical` bleibt als
+    // kompatibler Alias fuer bestehende Aufrufer erhalten.
+    const wantsOrchestrator = body.orchestrator === true || body.orchestrator === 'true' ||
+      String(body.role || '').toLowerCase() === 'orchestrator' || body.hierarchical === true || body.hierarchical === 'true'
     const policy = {
       collectors: clampedCount(body.collectors, config.batch?.collectors ?? 4, 1, 12),
       thinkers: clampedCount(body.thinkers, config.batch?.thinkers ?? 1, 0, 2),
       editors: clampedCount(body.editors, config.batch?.editors ?? 2, 0, 6),
       reviewers: clampedCount(body.reviewers, config.batch?.reviewers ?? 3, 1, 8),
     }
-    if (body.hierarchical) {
+    if (wantsOrchestrator) {
       const manager = await enqueue({
         role: 'orchestrator',
         task: `Nutzerauftrag: ${goal}\n\nDu bist Projektmanager. Zerlege den Auftrag in Abteilungen und delegiere per dispatch_job (einzeln) oder dispatch_jobs (1–12 Jobs atomar) an department-manager. Jeder Auftrag braucht Ziel, Scope, Abnahme und Abbruchkriterium. Du implementierst nichts selbst.`,
         context: `Projekt: ${project}\nSession: ${session.name}\nHierarchie: orchestrator -> department-manager -> team-lead -> code-researcher/editor/crosscheck/test-agent.`,
         sessionId: session.id,
       })
-      await trace('swarm.hierarchy', { sessionId: session.id, projekt: project, jobId: manager.id, goal: goal.slice(0, 300) })
-      return json(res, 202, { session: getSession(session.id), policy: { ...policy, hierarchical: true }, jobs: [manager] })
+      // Der alte Eventname bleibt fuer bestehende Trace-Konsumenten stabil; die
+      // Quelle macht den neuen Rollenpfad trotzdem eindeutig.
+      await trace('swarm.hierarchy', { sessionId: session.id, projekt: project, jobId: manager.id, goal: goal.slice(0, 300), quelle: String(body.role || '').toLowerCase() === 'orchestrator' ? 'role' : body.orchestrator ? 'orchestrator' : 'hierarchical' })
+      return json(res, 202, { session: getSession(session.id), policy: { ...policy, hierarchical: true, orchestrator: true }, jobs: [manager] })
     }
     const tasks = []
     for (let i = 1; i <= policy.collectors; i++) {

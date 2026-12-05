@@ -218,6 +218,34 @@ try {
     }
   }
 
+  // Die Rollenauswahl schickt `role:"orchestrator"`; der Batch-Endpunkt muss
+  // daraus einen expliziten, persistierten Orchestrator-Run machen, nicht nur
+  // eine Session-ID an die flachen Jobs haengen.
+  const picked = await post(`${BASE}/api/sessions/${session.id}/swarm`, {
+    goal: 'Orchestrator aus der Rollenauswahl starten.',
+    role: 'orchestrator',
+  })
+  ok('session.api.swarm_orchestrator_job', picked.jobs?.length === 1 && picked.jobs[0]?.role === 'orchestrator' && picked.policy?.orchestrator === true, JSON.stringify({ jobs: picked.jobs?.map((entry) => entry.role), policy: picked.policy }))
+  const pickedDone = await waitJob(picked.jobs[0].id)
+  const pickedAgents = await json(`${BASE}/api/agents`)
+  const pickedAgent = (pickedAgents.agents || []).find((agent) => agent.id === pickedDone.agentId)
+  ok('session.api.swarm_orchestrator_agent', pickedDone.state === 'complete' && pickedDone.exit === 0 && pickedAgent?.role === 'orchestrator' && pickedAgent.state === 'active', JSON.stringify({ state: pickedDone.state, exit: pickedDone.exit, agentId: pickedDone.agentId, agent: pickedAgent?.role || null, agentState: pickedAgent?.state || null }))
+  const pickedTrace = await json(`${BASE}/api/trace?limit=700`)
+  const pickedRun = pickedTrace.events.find((event) => event.type === 'agent.run' && event.jobId === picked.jobs[0].id && event.agentId === pickedDone.agentId)
+  ok('session.api.swarm_orchestrator_run', Boolean(pickedRun) && pickedDone.sessionId === session.id, JSON.stringify(pickedRun || null))
+  const pickedChild = pickedTrace.events.find((event) => event.type === 'job.queued' && event.parentId === picked.jobs[0].id)
+  ok('session.api.swarm_orchestrator_child', pickedChild?.role === 'department-manager', JSON.stringify(pickedChild || null))
+
+  // Der boolesche Alias muss denselben Wurzel-Run erzeugen wie die
+  // Rollenauswahl. Ein reiner Rollen-Test wuerde einen spaeteren Refactor des
+  // Alias still durchlassen.
+  const pickedBool = await post(`${BASE}/api/sessions/${session.id}/swarm`, {
+    goal: 'Orchestrator per booleschem Alias starten.',
+    orchestrator: true,
+  })
+  const boolDone = await waitJob(pickedBool.jobs[0].id)
+  ok('session.api.swarm_orchestrator_bool', pickedBool.jobs?.length === 1 && pickedBool.jobs[0]?.role === 'orchestrator' && pickedBool.policy?.orchestrator === true && boolDone.state === 'complete' && boolDone.exit === 0, JSON.stringify({ jobs: pickedBool.jobs?.map((entry) => entry.role), state: boolDone.state, exit: boolDone.exit }))
+
   const after = await json(`${BASE}/api/sessions/${session.id}`)
   ok('session.api.jobs_counted', after.session?.jobs >= 4, String(after.session?.jobs))
 
@@ -235,6 +263,12 @@ try {
     body: JSON.stringify({ goal: 'darf nicht starten', collectors: 1, thinkers: 0, editors: 0, reviewers: 1 }),
   })
   ok('session.api.closed_rejects_swarm', rejectedSwarm.status === 409, `HTTP ${rejectedSwarm.status}`)
+  const rejectedOrchestrator = await fetch(`${BASE}/api/sessions/${session.id}/swarm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ goal: 'darf nicht als Orchestrator starten', role: 'orchestrator' }),
+  })
+  ok('session.api.closed_rejects_orchestrator', rejectedOrchestrator.status === 409, `HTTP ${rejectedOrchestrator.status}`)
 } catch (error) {
   failed += 1
   console.error(`FAIL  session.api.lauf — ${error.message}`)

@@ -692,9 +692,19 @@ function syncRoles(roles) {
     else if (selectable.includes('orchestrator')) sel.value = 'orchestrator'
   }
   const swarm = $('swarm')
-  if (swarm) swarm.hidden = entryMode === 'orchestrator'
+  // Der Schwarm-Knopf bleibt sichtbar: Unter Default B ist der Orchestrator
+  // die gewaehlte Rolle und wird als persistenter Wurzel-Run gestartet; im
+  // externen Modus kann die Auswahl auch einen flachen Batch starten.
+  if (swarm) swarm.hidden = false
   const hierarchy = $('hierarchy')
   if (hierarchy) hierarchy.textContent = entryMode === 'orchestrator' ? 'orchestrator' : 'mission'
+}
+
+function selectedSwarmRole() {
+  // Vor dem ersten /api/roles-Refresh kann das Select leer sein. Unter Default B
+  // ist der Orchestrator der sichere Wurzelpfad; im externen Modus bleibt die
+  // leere Rolle ein flacher Batch.
+  return $('role').value || (entryMode === 'orchestrator' ? 'orchestrator' : '')
 }
 
 function syncProjects(sessions) {
@@ -797,12 +807,13 @@ $('swarm').addEventListener('click', async () => {
   const goal = prompt('Schwarm-Ziel')
   if (!goal) return
   try {
+    const role = selectedSwarmRole()
     const started = await api('/api/sessions/' + encodeURIComponent(sessionId) + '/swarm', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ goal }),
+      body: JSON.stringify({ goal, role }),
     })
-    toast('Schwarm gestartet · ' + started.jobs.length + ' Jobs')
+    toast((started.policy?.orchestrator ? 'Orchestrator-Run gestartet · ' : 'Schwarm gestartet · ') + started.jobs.length + ' Jobs')
     refresh()
   } catch (error) { toast('Fehler: ' + error.message) }
 })
@@ -839,10 +850,9 @@ $('hierarchy').addEventListener('click', async () => {
 
 api('/api/roles').then((d) => syncRoles(d.roles || [])).catch(() => {})
 
-// Default B: nur der persistente Orchestrator ist der Einstieg. Der flache
-// Schwarm bleibt als API fuer einen externen A-Agenten erreichbar, nicht als
-// konkurrierender UI-Knopf.
-$('swarm').hidden = true
+// Default B: der persistente Orchestrator ist der Einstieg. Der Schwarm-Knopf
+// schickt die gewaehlte Rolle mit; `orchestrator` startet den Wurzel-Run, alle
+// anderen Rollen bleiben der flache API-Batch fuer externe A-Agenten.
 $('hierarchy').textContent = 'orchestrator'
 $('hierarchy').title = 'Projektauftrag an den persistenten Orchestrator'
 

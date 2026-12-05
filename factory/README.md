@@ -137,11 +137,14 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   gewichtete Notizen sofort; der Digest wird danach neu berechnet.
   `config.batch` steuert die Aufteilung: viele kleine Kontextsammler, wenige Denker, kleine
   Editor-Slices und mehrere Reviewer. `POST /api/sessions/:id/swarm` legt diese Jobs an;
-  sie laufen als unabhängige parallele Slices, nicht als verkettete Pipeline. Ein Job auf
+  mit `role:"orchestrator"`, `orchestrator:true` oder `hierarchical:true` wird stattdessen
+  ein expliziter persistenter Orchestrator-Run als Wurzel angelegt. Ohne diesen Marker
+  laufen die Jobs als unabhängige parallele Slices, nicht als verkettete Pipeline. Ein Job auf
   eine geschlossene Session wird abgewiesen, ein Schwarm liefert HTTP 409.
   Die Rolle `orchestrator` ist wählbar und wird als **eine** persistente Instanz geführt;
   `board.checked` akzeptiert sie, `orchestrator.mjs` wird als Alias kanonisiert.
-- **Hierarchie**: `{goal, hierarchical:true}` startet einen Orchestrator-Job statt eines
+- **Hierarchie**: `{goal, role:"orchestrator"}` (Alias `orchestrator:true` oder
+  `hierarchical:true`) startet einen Orchestrator-Job statt eines
   flachen Batches. Der Orchestrator delegiert nur an `department-manager`, diese nur an
   `team-lead`, Teamleads an `code-researcher`, `editor`, `crosscheck` oder `test-agent`.
   Die Werkzeuge `dispatch_job` (einzeln) und `dispatch_jobs` (1–12 Jobs atomar) sind
@@ -183,7 +186,7 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `GET/POST /api/sessions` | Sessions mit Projekt, Budget, Notiz- und Jobzahl / neue Session |
 | `GET /api/sessions/:id` | Session plus aktueller, budgetierter Digest |
 | `POST /api/sessions/:id/close` | Session schließen (Notizen bleiben) |
-| `POST /api/sessions/:id/swarm` | Batch aus `{goal, collectors?, thinkers?, editors?, reviewers?}` oder `{goal, hierarchical:true}` für den Orchestrator-Pfad |
+| `POST /api/sessions/:id/swarm` | Batch aus `{goal, collectors?, thinkers?, editors?, reviewers?}` oder `{goal, role:"orchestrator"}` / `{goal, orchestrator:true}` / `{goal, hierarchical:true}` für den persistenten Orchestrator-Pfad |
 | `GET/POST /api/missions` | autonome Missionen lesen / `{goal, sessionId}` starten |
 | `GET /api/missions/:id` | Stufen, Job-IDs und blockierter Push |
 | `GET /api/board` / `POST /api/board` | Threads, Agenten-Status und Digest lesen / Beitrag mit `mentions` |

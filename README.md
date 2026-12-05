@@ -168,8 +168,8 @@ Byte-Budget. Im Composer trägst du das Projektlabel direkt in das Feld
 eine benannte Session an. Fehlt eine Session, legt `einreihen` sie beim Start der Mission
 automatisch aus diesem Projektfeld an, statt den Nutzer mit einem Pflichtdialog zu
 blockieren. Das Projekt ist ein Session-Label; der tatsächliche Workspace ist der im
-Composer gewählte read-only Mount oder ohne Auswahl `/project`. `orchestrator` startet daraus eine autonome Mission. Der flache Batch bleibt als API für
-einen externen A-Agenten (`/swarm`), ist aber unter Default B kein UI-Einstieg. Der Batch folgt `config.batch`: viele kleine
+Composer gewählte read-only Mount oder ohne Auswahl `/project`. `orchestrator` startet daraus eine autonome Mission. Der
+Schwarm-Knopf schickt die gewählte Rolle mit: `orchestrator` startet den persistenten Wurzel-Run, die flache Batch-Variante bleibt als API für einen externen A-Agenten erreichbar. Der Batch folgt `config.batch`: viele kleine
 `code-researcher` als Kontextsammler, ein `thinker` für die Gesamtentscheidung, kleine
 `editor`-Slices und mehrere `crosscheck`-Reviewer. Jeder Job wird über den Smart Router
 einem Provider zugeteilt; die Session ist der gemeinsame Rahmen, nicht ein einzelner
@@ -219,7 +219,8 @@ alle anderen Agenten entstehen als Kinder-Jobs.
 API: `GET/POST /api/missions`, `GET /api/missions/:id` (Stufenstand und blockierter Push),
 `GET/POST /api/sessions`, `GET /api/sessions/:id`, `POST /api/sessions/:id/close`,
 `POST /api/sessions/:id/swarm` mit `{goal, collectors?, thinkers?, editors?, reviewers?}`
-oder `{goal, hierarchical:true}` für den Orchestrator-Pfad.
+oder `{goal, role:"orchestrator"}` / `{goal, orchestrator:true}` für den persistenten
+Orchestrator-Run; `hierarchical:true` bleibt als Alias erhalten.
 Jobs nehmen optional `sessionId`; unbekannt oder geschlossen wird mit HTTP 400 abgewiesen.
 Ein Schwarm auf eine geschlossene Session liefert HTTP 409.
 

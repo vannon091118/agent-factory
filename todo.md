@@ -1,8 +1,39 @@
 # Agent Factory — aktueller Stand
 
 Stand: 2026-12-05. Dieses Dokument ist die aktuelle Wahrheit, kein Archiv. `[x]` gilt
-nur für Punkte, die im unten beschriebenen **einen** Standardlauf belegt wurden.
-Alles andere ist ausdrücklich `[historisch]` und kein frischer Beweis.
+nur für Punkte, die im unten beschriebenen **einen** Standardlauf oder in einem
+explizit genannten gezielten Lauf belegt wurden. Alles andere ist ausdrücklich
+`[historisch]` und kein frischer Beweis.
+
+## Schwarm-Auswahl und persistenter Orchestrator
+
+- [x] **`/swarm` kann den Orchestrator explizit als Wurzel starten.**
+  `role:"orchestrator"`, `orchestrator:true` und der bestehende Alias
+  `hierarchical:true` legen einen echten Orchestrator-Job in der Session an;
+  die flache Batch-Variante bleibt ohne diesen Marker unverändert. Der Job
+  durchläuft `ensureAgent()`/`runJob()` und hinterlässt eine persistente
+  `agentId`, keinen bloßen Prompt-Kontext.
+- [x] **UI-Auswahl enthält den Orchestrator und schickt ihn mit.** Der
+  Schwarm-Knopf ist im Default-Einstieg sichtbar; die Rollenauswahl zeigt
+  `orchestrator`, und der Handler sendet `{goal, role}` an `/swarm`. Im
+  externen Modus bleiben die flachen Rollen als API-Pfad erreichbar.
+- [x] **HTTP-/Persistenznachweis:** `npm run test:sessions`,
+  `session.api.swarm_orchestrator_job` und
+  `session.api.swarm_orchestrator_agent` grün; der Root-Job ist `complete/0`,
+  seine `agentId` gehört zu einer aktiven Orchestrator-Instanz. Log:
+  `/tmp/agent-factory-swarm-sessions-4.log`; zusätzlich prüfen
+  `swarm_orchestrator_run` den `agent.run`-Trace,
+  `swarm_orchestrator_child` den delegierten `department-manager` und
+  `swarm_orchestrator_bool` den booleschen Alias sowie
+  `closed_rejects_orchestrator` den geschlossenen Session-Fall.
+- [x] **UI-Klickpfad im Docker-Fall:** `docker-user-ui-router` prüft Sichtbarkeit,
+  Rollenoption, einen geleerten Rollen-Select und einen echten Klick mit Dialog:
+  die API-Antwort enthält genau einen Orchestrator-Job,
+  `policy.orchestrator=true` und eine persistente `agentId`. Standardlauf
+  `/tmp/agent-factory-swarm-standard-3.log`, Exit 0, `PASS=103 FAIL=0`.
+- [ ] **Grenze:** Der Nachweis läuft mit dem lokalen Stub, nicht mit einem
+  echten Modell; die autonome Delegationsentscheidung des Orchestrators ist
+  damit nicht neu bewiesen. Kein Live-Key im Testlauf.
 
 ## Auftrag dieser Runde
 
