@@ -28,6 +28,10 @@ Kommando: `npm test`
 - [x] Abschlusszeile des Logs:
   `SUMMARY  e2e=78 rotation=9/9 docker=7/7 empty=1`
   `SUMMARY  PASS=102 FAIL=0`
+- [x] Nach der Live-DB-Bereinigung erneut ausgeführt:
+  `/tmp/agent-factory-post-live-clean-standard.log`, Exit 0, dieselbe
+  Abschlusszeile `e2e=78 rotation=9/9 docker=7/7 empty=1` und
+  `PASS=102 FAIL=0`.
 - Die 102 PASS-Zeilen sind 95 Produktfälle plus 7 Selbsttest-Zeilen. `run-all-self`
   enthält zusätzlich einen absichtlich roten Kind-E2E-Lauf; das ist der erwartete
   Selbsttest, kein zusätzlicher Nutzerfall.
@@ -55,8 +59,9 @@ Kommando: `npm test`
   Turn 2 derselben Session läuft ebenfalls auf Agnes; dort ist der Grund
   `keys_busy` (Key-Cooldown nach dem 429), ebenfalls eine echte Router-Entscheidung.
   Beide Jobs enden `complete` mit Exit 0.
-- [x] PASS-Zeile aus dem finalen Standardlauf:
-  `PASS  docker_e2e.docker-user-multiturn-routing-fallback — session=e6572e turns=2 providers=nvidia->agnes reasons=rpm_limit+keys_busy jobs=262dd1+31f599 screenshot=factory/test/.tmp/ui-e2e-multiturn-5db481c8.png`
+- [x] PASS-Zeile aus dem erneuten Standardlauf nach der DB-Bereinigung:
+  `PASS  docker_e2e.docker-user-multiturn-routing-fallback — session=db13a0 turns=2 providers=nvidia->agnes reasons=rpm_limit+keys_busy jobs=c35e17+9016fd`
+  (Screenshot im Lauf erzeugt; `factory/test/.tmp` danach entfernt).
 - [x] API-Beleg pro Turn aus `/api/trace`: `routing.model` mit Provider NVIDIA,
   `routing.fallback` von `nvidia` nach `agnes` mit `grund:"rpm_limit"` (Turn 1)
   bzw. `grund:"keys_busy"` (Turn 2), `routing.pick` für Agnes und
@@ -100,14 +105,14 @@ Kommando: `npm test`
   in `/tmp/contract-v2-red.log`; der finale Grün-Lauf nach dem Drawer-Race-Fix
   steht in `/tmp/contract-v2-green3.log` und im Standardlauf
   `/tmp/agent-factory-contract-v2-standard3.log`.
-- [x] PASS im vollen Standardlauf:
-  `PASS  docker_e2e.docker-user-contract-v1-v2-routing — session=237edb v1=9b8a9c v2=e722ec providers=nvidia->agnes reasons=rpm_limit+keys_busy exit=95 screenshot=factory/test/.tmp/ui-e2e-contract-a8056f6c.png`
+- [x] PASS im erneuten vollen Standardlauf:
+  `PASS  docker_e2e.docker-user-contract-v1-v2-routing — session=d652bc v1=eb8700 v2=717ede providers=nvidia->agnes reasons=rpm_limit+keys_busy exit=95`
   Der Fall steht als `Fall 6/7` im selben `npm test` wie alle bestehenden Fälle.
 - [x] Zusätzlicher lokaler E2E-Check derselben Grenze gegen einen echten lokalen
   Daemon (kein Unit-Test): v1 explizit, ein Legacy-Job **ohne** Versionsfeld
   und v2 explizit. Letzterer endet `exit=95`; der Legacy-Job bleibt als v1
-  akzeptiert. `PASS  contract.v1_accept_v2_reject — v1=1b31df legacy=495909
-  v2=52b4eb exit=95`; `78/78 Prüfungen grün`.
+  akzeptiert. `PASS  contract.v1_accept_v2_reject — v1=8de2e8 legacy=0a6905
+  v2=6295ad exit=95`; `78/78 Prüfungen grün`.
 - [x] Live nach Rebuild und temporärem Stub-Provider real durchlaufen:
   `v1=job-mxaa9p98-109454 complete/0/version1`, v2
   `job-mxaa9pfs-592924 complete_with_errors/invalid_contract/95/version2`,
@@ -233,6 +238,30 @@ neu gebaut (Exit 0) und danach geprüft:
   (`learnedLimit:40`, `err:0`) zurückgesetzt. Der aggregierte
   `model_scores`-Zähler bleibt als nicht sauber rückrechenbarer Testrest offen;
   die Job-/Trace-Belege stehen in den Logs und in diesem Todo.
+
+### Live-DB-Backup und bereinigter Testrest
+
+- [x] Vor jedem Eingriff wurde ein konsistentes SQLite-Backup außerhalb des
+  Repos angelegt: `/tmp/agent-factory-live-20261205-121643.db`,
+  SHA-256 `f339e956d60881d12c6d3a213f9ab57cfaffd32cef6ddfe4a840b3fb1847f4d6`,
+  `PRAGMA integrity_check=ok`.
+- [x] Die Test-Statuszeile für `thinker` mit
+  `job-mxaa9pfs-592924`/„Docker-E2E: thinker hat den Auftrag abgeschlossen“
+  wurde entfernt. `/api/agents` liefert für `thinker` jetzt `status:null`;
+  keine Tabelle enthält mehr die Testjob-IDs oder die Test-Session.
+- [x] `thinker` wurde von 33 Jobs/218679 Tokens auf 31/218639 zurückgeführt.
+  Beleg: 31 vorhandene Jobs dieses Agenten ergeben exakt 218639 Tokens; die
+  Differenz sind die zwei gelöschten Testjobs mit 40 Tokens. Die echte
+  Agentenzeile und alle übrigen echten Agenten blieben unangetastet.
+- [x] Der alte UI-Test-Screenshot `screenshot.png` (09:13, vor dem Live-Lauf)
+  wurde entfernt; `factory/test/.tmp` existiert nicht.
+- [ ] **`model_scores`-Planungszeilen bleiben bewusst stehen.**
+  `planning/nvidia` (11/5/6, 64622 Tokens) und `planning/agnes`
+  (6/2/4, 6670 Tokens) wurden exakt zur Testzeit aktualisiert, enthalten aber
+  auch ältere echte Historie. Ihre Vektoren sind ohne Vorher-Snapshot nicht
+  sauber um die Testdeltas rückrechenbar; ein pauschales Löschen würde echte
+  Historie vernichten. Künftige Live-Flows laufen auf einem temporären
+  DB-Volume.
 
 ## In diesem Lauf geändert
 
@@ -446,15 +475,13 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
   WWA-Originale wäre riskant. Nicht gefixt, weil zuerst das externe WWA-Archiv
   bzw. die Rückführung geklärt werden muss; danach ist ein kurzer `rollup.md`
   mit den fünf kuratierten Dateien sinnvoll.
-- [ ] **Live-Test hinterlässt aggregierte `model_scores`- und Agenten-Zähler.**
-  Jobs, Session und Routing-Zustand sind entfernt, aber Score-Aggregate sowie
-  `agents.jobs/tokens` (zuletzt `thinker`: 33 Jobs, 218679 Tokens) und der
-  `agent_status`-Eintrag mit der Testzusammenfassung
-  „Docker-E2E: thinker hat den Auftrag abgeschlossen“ und der Job-ID
-  `job-mxaa9pfs-592924` lassen sich ohne Vorher-Snapshot nicht exakt
-  zurückrechnen. Nicht gefixt, weil ein pauschales Zurücksetzen echte
-  Live-Historie überschreiben würde; künftig gehört der Live-Flow auf ein
-  temporäres DB-Volume.
+- [ ] **Live-Test hinterlässt zwei aggregierte `model_scores`-Zeilen.**
+  Die Testjob-/Session-/Status-Spuren und die Agentenzähler sind bereinigt
+  (Backup und Belege oben), aber `planning/nvidia` und `planning/agnes`
+  enthalten Testdeltas in derselben Zeile wie ältere echte Historie; die
+  Vektoren sind ohne Vorher-Snapshot nicht exakt separierbar. Nicht gelöscht,
+  weil das echte Historie überschreiben würde; künftig gehört der Live-Flow
+  auf ein temporäres DB-Volume.
 
 ## Nicht Teil dieses Auftrags
 
