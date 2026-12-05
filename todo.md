@@ -200,7 +200,7 @@ factory/test/e2e.mjs:360          version === '5'
   sind getrackt; `git status --short` zeigt keine W-Zeile mehr.
 - [x] Keine echten Provider-Schlüssel in Dateien hinzugefügt; die beiden
   Test-Token im Stub sind bewusst ungültige Fake-Werte. Der verifizierte Stand
-  wird mit diesem Commit veröffentlicht; ein echter Provider-Key bleibt außen vor.
+  ist veröffentlicht; ein echter Provider-Key bleibt außen vor.
 
 ## Live-Instanz
 
