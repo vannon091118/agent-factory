@@ -39,7 +39,7 @@ function routeOptions(pinnedProvider, wantedModel, config, allowGlobalBase = fal
   return routes
 }
 
-export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, maxSteps, limitRpm, role, jobId, sessionId = null, stepHook }) {
+export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
   const steps = Number(maxSteps || config.maxSteps || 6)
   const toolDefs = toolDefsFor(role)
   const routes = routeOptions(pinnedProvider, wantedModel, config, allowGlobalBase)
@@ -319,7 +319,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       }
       let result
       try {
-        result = await execTool(name, args, { role, jobId, sessionId })
+        result = await execTool(name, args, { role, jobId, sessionId, workspaceRoot, workspaceName, workspaceReadOnly })
         await trace('tool.call', {
           jobId,
           role,

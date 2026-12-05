@@ -3,8 +3,10 @@
 import http from 'node:http'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { rm, mkdir, writeFile } from 'node:fs/promises'
+import { rm, mkdir, writeFile, symlink, readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import { authHeaders, getProvider, providerModel } from '../lib/providers.mjs'
+import { execTool } from '../lib/tools.mjs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -14,6 +16,89 @@ const results = []
 
 const ok = (name, detail = '') => { results.push({ name, ok: true }); console.log(`PASS  ${name}${detail ? '  — ' + detail : ''}`) }
 const fail = (name, detail = '') => { results.push({ name, ok: false }); console.log(`FAIL  ${name}${detail ? '  — ' + detail : ''}`) }
+
+// Echter Tool-Pfad, kein Mock: Ein Symlink im Root zeigt nach draussen. Ein
+// neuer Leaf darunter darf weder als Verzeichnis noch als Datei entstehen.
+// Der zweite Durchlauf nutzt denselben Editor-Pfad mit W-Read-only-Kontext.
+async function symlinkEscapeCheck() {
+  const base = path.join(ROOT, TMP, 'symlink-escape')
+  const writableRoot = path.join(base, 'writable-root')
+  const readonlyRoot = path.join(base, 'readonly-root')
+  const outside = path.join(base, 'outside')
+  const writableNew = path.join(outside, 'new-deep')
+  const readonlyNew = path.join(outside, 'readonly-deep')
+  const wRoot = path.join(ROOT, 'factory', 'workspaces', 'W')
+  const wProbeName = `.write-e2e-${process.pid}.txt`
+  const wProbe = path.join(wRoot, wProbeName)
+  try {
+    await rm(base, { recursive: true, force: true })
+    await rm(wProbe, { force: true })
+    await mkdir(writableRoot, { recursive: true })
+    await mkdir(readonlyRoot, { recursive: true })
+    await mkdir(outside, { recursive: true })
+    const linkType = process.platform === 'win32' ? 'junction' : 'dir'
+    await symlink(outside, path.join(writableRoot, 'escape'), linkType)
+    await symlink(outside, path.join(readonlyRoot, 'escape'), linkType)
+    if (!existsSync(wRoot)) throw new Error(`W-Root fehlt: ${wRoot}`)
+    let writableError = ''
+    let readonlyError = ''
+    let readonlyResolverError = ''
+    let wError = ''
+    try {
+      await execTool('write_file', { path: 'escape/new-deep/file.txt', content: 'must not land' }, {
+        role: 'editor', workspaceRoot: writableRoot, workspaceReadOnly: false,
+      })
+    } catch (error) {
+      writableError = error.message
+    }
+    try {
+      await execTool('write_file', { path: 'escape/readonly-deep/file.txt', content: 'must not land' }, {
+        role: 'editor', workspaceRoot: readonlyRoot, workspaceReadOnly: true,
+      })
+    } catch (error) {
+      readonlyError = error.message
+    }
+    // Zusaetzlich den Resolver selbst unter dem W-Root pruefen: auch ein
+    // Aufrufer mit falschem Read-only-Flag darf den Symlink nicht ausnutzen.
+    try {
+      await execTool('write_file', { path: 'escape/readonly-deep/file.txt', content: 'must not land' }, {
+        role: 'editor', workspaceRoot: readonlyRoot, workspaceReadOnly: false,
+      })
+    } catch (error) {
+      readonlyResolverError = error.message
+    }
+    // Der echte W-Root, ohne Symlink-Spielerei: Der Read-only-Kontext muss
+    // auch dort greifen; eine Testdatei darf nicht entstehen.
+    try {
+      await execTool('write_file', { path: wProbeName, content: 'must not land' }, {
+        role: 'editor', workspaceRoot: wRoot, workspaceReadOnly: true,
+      })
+    } catch (error) {
+      wError = error.message
+    }
+    const outsideCreated = [writableNew, readonlyNew, wProbe].some((candidate) => existsSync(candidate))
+    return {
+      writableRejected: /ausserhalb|Symlink/i.test(writableError),
+      readonlyRejected: /read-only|gesperrt/i.test(readonlyError),
+      readonlyResolverRejected: /ausserhalb|Symlink/i.test(readonlyResolverError),
+      wRejected: /read-only|gesperrt/i.test(wError),
+      outsideCreated,
+      writableError,
+      readonlyError,
+      readonlyResolverError,
+      wError,
+    }
+  } finally {
+    // Beide Aufraeumpfade laufen unabhaengig; ein fehlgeschlagenes rm darf den
+    // zweiten Pfad nicht ueberspringen. Bleibt etwas liegen, wird der Test rot.
+    const cleanup = await Promise.allSettled([
+      rm(wProbe, { force: true }),
+      rm(base, { recursive: true, force: true }),
+    ])
+    const cleanupError = cleanup.find((entry) => entry.status === 'rejected')
+    if (cleanupError) throw new Error(`Symlink-Test-Cleanup: ${cleanupError.reason?.message || cleanupError.reason}`)
+  }
+}
 
 let calls = 0
 let midturnCalls = 0
@@ -124,7 +209,8 @@ const stub = http.createServer(async (req, res) => {
           '',
           'CONTRACT:',
           '```json',
-            JSON.stringify({
+          JSON.stringify({
+            ...(alle.includes('contract-legacy') ? {} : { version: alle.includes('contract-v2') ? 2 : 1 }),
             role,
             status: 'complete',
             summary: 'Stub hat factory/config.json gelesen.',
@@ -178,8 +264,9 @@ async function json(url, options) {
 async function main() {
   await rm(path.join(ROOT, TMP), { recursive: true, force: true })
   await mkdir(path.join(ROOT, TMP), { recursive: true })
-  // Absichtlich alte DB ohne jobs.provider und ohne agent_status: der Start muss
-  // migrieren, statt spaeter mit "no such column" zu sterben.
+  // Absichtlich unvollstaendige DB ohne jobs.provider und ohne agent_status:
+  // der Start muss fehlende Spalten/Tabellen additiv ergaenzen, ohne eine
+  // versionierte Migrationskette zu behaupten.
   {
     const { DatabaseSync } = await import('node:sqlite')
     const legacy = new DatabaseSync(path.join(ROOT, TMP, 'factory.db'))
@@ -220,6 +307,9 @@ async function main() {
     FACTORY_FALLBACK_PROVIDERS: '',
     FACTORY_ROUTE_ALL_PROVIDERS: '0',
     FACTORY_WORKERS: '1',
+    // Nicht existierender, aber explizit konfigurierter Workspace: Die API
+    // muss einen festen Reason-Code liefern, keinen Host-Pfad und kein W.
+    FACTORY_WORKSPACES: 'Missing=/definitely/not/a/workspace',
     LMSTUDIO_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
     AGENT_KEYS: '',
     AGENT_KEYS_FILE: path.relative(ROOT, keysFile),
@@ -247,6 +337,21 @@ async function main() {
     if (!(await waitFor(`${base}/api/health`))) throw new Error('Daemon startet nicht:\n' + log)
     ok('daemon.health', `port ${PORT}`)
 
+    const symlink = await symlinkEscapeCheck()
+    if (symlink.writableRejected && symlink.readonlyRejected && symlink.readonlyResolverRejected && symlink.wRejected && !symlink.outsideCreated) {
+      ok('tools.symlink_escape', 'writable + W-readonly + W-Resolver + echter W-Root abgelehnt, ausserhalb nichts angelegt')
+    } else {
+      fail('tools.symlink_escape', JSON.stringify(symlink).slice(0, 500))
+    }
+
+    const workspaceList = await json(`${base}/api/workspaces`)
+    const missing = (workspaceList.workspaces || []).find((item) => item.id === 'Missing')
+    if (workspaceList.configured === true && missing?.available === false && missing?.reason === 'nicht_erreichbar' && !JSON.stringify(workspaceList).includes('/definitely')) {
+      ok('workspace.reason_code', 'nicht_erreichbar ohne Host-Pfad')
+    } else {
+      fail('workspace.reason_code', JSON.stringify(workspaceList).slice(0, 300))
+    }
+
     {
       const { DatabaseSync } = await import('node:sqlite')
       const migrated = new DatabaseSync(path.join(ROOT, TMP, 'factory.db'))
@@ -254,9 +359,10 @@ async function main() {
       const version = migrated.prepare("SELECT value FROM meta WHERE key = 'schema'").get()?.value
       const statusTable = migrated.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_status'").get()
       migrated.close()
-      if (columns.includes('provider') && version === '5' && statusTable?.name === 'agent_status') {
-        ok('db.legacy_migration', 'provider + agent_status nachgezogen')
-      } else fail('db.legacy_migration', JSON.stringify({ version, provider: columns.includes('provider'), statusTable: statusTable?.name }).slice(0, 200))
+      const contractVersion = JSON.parse(await readFile(path.join(ROOT, 'factory', 'contracts', 'output.json'), 'utf8')).version
+      if (columns.includes('provider') && version === '1' && contractVersion === 1 && statusTable?.name === 'agent_status') {
+        ok('db.schema_v1_bootstrap', `schema 1 · contract ${contractVersion} · provider + agent_status nachgezogen`)
+      } else fail('db.schema_v1_bootstrap', JSON.stringify({ version, contractVersion, provider: columns.includes('provider'), statusTable: statusTable?.name }).slice(0, 200))
     }
 
     const roles = await json(`${base}/api/roles`)
@@ -311,6 +417,51 @@ async function main() {
     }
     if (job?.exit === 0 && job?.contract?.role === 'thinker') ok('job.contract', 'exit 0')
     else fail('job.contract', `exit ${job?.exit} / ${job?.contractError || job?.error || 'kein Contract'}`)
+
+    // Dieselbe echte Daemon-/Job-Pipeline wie oben, aber mit zwei expliziten
+    // Contract-Versionen: v1 muss durchlaufen, v2 muss am Gate scheitern.
+    const versioned = async (task) => {
+      const queued = await json(`${base}/api/jobs`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'thinker', task, sessionId: session.id }),
+      })
+      let done = null
+      for (let i = 0; i < 100; i++) {
+        done = await json(`${base}/api/jobs/${queued.id}`)
+        if (done.state !== 'running' && done.state !== 'queued') return { queued, done }
+        await sleep(120)
+      }
+      throw new Error(`Versionsjob ${queued.id} haengt: ${done?.state}`)
+    }
+    const accepted = await versioned('contract-v1: pruefe die gueltige Vertragsversion.')
+    const rejected = await versioned('contract-v2: pruefe die absichtlich falsche Vertragsversion.')
+    const legacy = await versioned('contract-legacy: pruefe den bestehenden v1-Vertrag ohne Versionsfeld.')
+    const versionTrace = await json(`${base}/api/trace?limit=400`)
+    const versionChecks = [accepted, rejected].map(({ queued, done }) => ({
+      id: queued.id,
+      done,
+      route: versionTrace.events.find((event) => event.type === 'routing.model' && event.jobId === queued.id),
+      pick: versionTrace.events.find((event) => event.type === 'routing.pick' && event.jobId === queued.id),
+    }))
+    if (accepted.done?.state === 'complete' && accepted.done?.exit === 0 &&
+        accepted.done?.contract?.version === 1 &&
+        rejected.done?.state === 'complete_with_errors' && rejected.done?.status === 'invalid_contract' &&
+        rejected.done?.exit === 95 && rejected.done?.contract?.version === 2 &&
+        /Contract-Version 2, erwartet 1/.test(rejected.done?.contractError || '') &&
+        legacy.done?.state === 'complete' && legacy.done?.exit === 0 &&
+        legacy.done?.contract && !Object.prototype.hasOwnProperty.call(legacy.done.contract, 'version') &&
+        accepted.done?.sessionId === session.id && rejected.done?.sessionId === session.id && legacy.done?.sessionId === session.id &&
+        versionChecks.every((entry) => entry.route && entry.pick && entry.route.provider === accepted.done?.provider)) {
+      ok('contract.v1_accept_v2_reject', `v1=${accepted.done.id.slice(-6)} legacy=${legacy.done.id.slice(-6)} v2=${rejected.done.id.slice(-6)} exit=95`)
+    } else {
+      fail('contract.v1_accept_v2_reject', JSON.stringify({
+        v1: { state: accepted.done?.state, exit: accepted.done?.exit, version: accepted.done?.contract?.version },
+        v2: { state: rejected.done?.state, status: rejected.done?.status, exit: rejected.done?.exit, version: rejected.done?.contract?.version, error: rejected.done?.contractError },
+        legacy: { state: legacy.done?.state, exit: legacy.done?.exit, hasVersion: Object.prototype.hasOwnProperty.call(legacy.done?.contract || {}, 'version') },
+        routes: versionChecks.map((entry) => Boolean(entry.route)),
+      }).slice(0, 500))
+    }
 
     const limited = await json(`${base}/api/jobs`, {
       method: 'POST',
@@ -870,6 +1021,13 @@ async function main() {
       pinSeen = await json(`${base}/api/jobs/${pinJob.id}`)
       if (pinSeen.state === 'running') break
       await sleep(100)
+    }
+    // Erst wechseln, wenn der Job seinen Provider wirklich gepinnt hat. Sonst
+    // testet der Fall nur, wer zuerst im Event-Loop war, nicht die Bindung.
+    for (let i = 0; i < 50; i++) {
+      const trace = await json(`${base}/api/trace?limit=300`)
+      if (trace.events.some((e) => e.type === 'routing.pick' && e.jobId === pinJob.id)) break
+      await sleep(50)
     }
     const during = await json(`${base}/api/config/provider`, {
       method: 'POST',

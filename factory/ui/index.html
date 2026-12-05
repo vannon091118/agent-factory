@@ -82,6 +82,9 @@
   <form id="jobform">
     <select id="role" aria-label="Rolle"></select>
     <select id="session" aria-label="Session"></select>
+    <select id="workspace" aria-label="Workspace"><option value="">Workspace wird geladen…</option></select>
+    <input id="project" list="project-list" placeholder="Projekt / Session-Label" autocomplete="off" title="Projektlabel fuer die Session; der Workspace wird oben ausgewaehlt (ohne Auswahl /project).">
+    <datalist id="project-list"></datalist>
     <button class="ghost" type="button" id="new-session">session</button>
     <button class="ghost" type="button" id="close-session">zu</button>
     <button class="ghost" type="button" id="swarm">schwarm</button>

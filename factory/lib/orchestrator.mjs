@@ -21,7 +21,8 @@ import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } 
 import { boardDigest, routeUserPrompt, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
 import { ensureAgent, agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from './agent-repo.mjs'
 import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
-import { sessionDigest, recordSessionNote, getSession } from './session-repo.mjs'
+import { boundWorkspace, sessionDigest, recordSessionNote, getSession } from './session-repo.mjs'
+import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary } from './mission.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 
@@ -100,6 +101,11 @@ export function extractContract(text) {
 
 function validateContract(schema, role, contract) {
   if (!contract || typeof contract !== 'object') return 'CONTRACT-Block fehlt oder ist kein JSON'
+  if (Number(schema?.version) !== 1) return `Contract-Schema-Version ${schema?.version ?? 'fehlt'}, erwartet 1`
+  const contractVersion = contract.version ?? schema?.version
+  if (Number(contractVersion) !== 1) return `Contract-Version ${contractVersion ?? 'fehlt'}, erwartet 1`
+  // Der Schema-Anker ist global v1; ein Job-Contract darf dieselbe Version
+  // explizit tragen. Fehlt das Feld, bleibt der bestehende v1-Vertrag gueltig.
   if (contract.role !== role) return `role im Contract ist "${contract.role}", erwartet "${role}"`
   if (!schema.allowedStatus?.includes(contract.status)) return 'status ungueltig'
   if (!contract.summary) return 'summary fehlt'
@@ -289,7 +295,13 @@ async function runJob(job) {
   const mode = state.roleModes[job.role] || 'normal'
   let roleDef
   let agent = null
+  let workspace = null
   try {
+    // Die Session-Bindung wurde beim Enqueue validiert; hier wird sie erneut
+    // aufgeloest, damit ein entfernter Mount nicht still auf /project faellt.
+    workspace = job.workspace ? getWorkspace(job.workspace) : null
+    job.workspaceRoot = workspace?.root || ROOT
+    job.workspaceReadOnly = workspace?.readOnly === true
     roleDef = await loadRole(job.role, mode, state.dynamicRoles)
     agent = ensureAgent(job.role, 'main', true)
     job.agentId = agent.id
@@ -348,12 +360,20 @@ async function runJob(job) {
     freeSlots: selection?.freeSlots ?? null,
     alternatives: selection?.alternatives || [],
   })
+  await trace('job.workspace', {
+    jobId: job.id,
+    role: job.role,
+    workspace: job.workspace || null,
+    root: job.workspaceRoot,
+    readOnly: job.workspaceReadOnly === true,
+  })
   await trace('job.start', {
     jobId: job.id,
     role: job.role,
     provider: providerId,
     model: model.id,
     mode,
+    workspace: job.workspace || null,
   })
 
   // Der harte Deckel ist nur ein Schutz gegen absurd grosse Tasks. Er darf
@@ -375,7 +395,20 @@ async function runJob(job) {
     })
   }
 
-  const systemContent = `${roleDef.text}\n${contractReminder(job.role)}`
+  // Rollen-Templates enthalten Platzhalter wie {{frage}} oder {{auftrag}}.
+  // Ohne Ersetzung sieht ein echtes Modell nur den Platzhalter und erklaert den
+  // Auftrag fuer unvollstaendig; der Stub hat das jahrelang kaschiert.
+  const taskText = [job.task, job.context].filter(Boolean).join('\n\n')
+  const roleText = roleDef.text
+    .replaceAll('{{frage}}', taskText)
+    .replaceAll('{{auftrag}}', taskText)
+    .replaceAll('{{aufgabe}}', taskText)
+    .replaceAll('{{befehl}}', taskText)
+    .replaceAll('{{muster}}', taskText)
+    .replaceAll('{{gate}}', taskText)
+    .replaceAll('{{verzeichnis}}', job.workspaceRoot || '.')
+    .replaceAll('{{hinweis}}', job.workspace ? `Workspace ${job.workspace} ist read-only; Pfade relativ zu ${job.workspaceRoot}.` : '')
+  const systemContent = `${roleText}\n${contractReminder(job.role)}`
   const systemBytes = Buffer.byteLength(systemContent, 'utf8')
   const promptLimit = Math.max(512, hardLimit - systemBytes)
   const basePrompt = routeUserPrompt(job, '')
@@ -441,6 +474,9 @@ async function runJob(job) {
       role: job.role,
       jobId: job.id,
       sessionId: job.sessionId || null,
+      workspaceRoot: job.workspaceRoot || ROOT,
+      workspaceName: job.workspace || null,
+      workspaceReadOnly: job.workspaceReadOnly === true,
       stepHook: async () => {
         const note = [freshBoardNotes(job, seenNotes), freshApprovalNote(job, seenApprovals)].filter(Boolean).join('\n') || null
         // Auch in die aeussere Retry-Historie, nicht nur in die Kopie dieses Chats.
@@ -726,14 +762,21 @@ async function pump() {
   }
 }
 
-function queuedJob({ role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null }) {
+function queuedJob({ role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '' }) {
   if (!role || !task) throw Object.assign(new Error('role und task sind Pflicht'), { code: 'bad_request' })
+  let cleanWorkspace = ''
   if (sessionId) {
     const session = getSession(sessionId)
     if (!session) throw Object.assign(new Error('Session unbekannt'), { code: 'bad_request' })
     if (session.state !== 'active') {
       throw Object.assign(new Error('Session ist geschlossen'), { code: 'bad_request' })
     }
+    // Eine Session ist die Bindung. Ein Job darf sie nicht nachtraeglich auf
+    // einen anderen Workspace umbiegen; auch ein leerer Session-Workspace ist
+    // /project und kein Freibrief fuer einen stillen Fallback.
+    cleanWorkspace = boundWorkspace(session, workspace)
+  } else if (workspace) {
+    cleanWorkspace = getWorkspace(workspace).id
   }
   const freigaben = [...new Set((Array.isArray(approvals) ? approvals : [approvals]).map((item) => String(item || '').trim()).filter(Boolean))]
   const job = {
@@ -744,6 +787,7 @@ function queuedJob({ role, task, context = '', model, threadId = null, approvals
     model: model || null,
     approvals: freigaben,
     sessionId: sessionId || null,
+    workspace: cleanWorkspace || null,
     parentId: parentId || null,
     threadId,
     state: 'queued',
@@ -762,8 +806,8 @@ export async function enqueueBatch(inputs = []) {
   tx(() => {
     for (const job of jobs) {
       run(
-        `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?)`,
+        `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)`,
         job.id,
         state.runId,
         job.role,
@@ -775,10 +819,11 @@ export async function enqueueBatch(inputs = []) {
         JSON.stringify(job.approvals),
         job.sessionId,
         job.parentId,
+        job.workspace,
       )
     }
   })
-  for (const job of jobs) await trace('job.queued', { jobId: job.id, role: job.role, threadId: job.threadId, parentId: job.parentId })
+  for (const job of jobs) await trace('job.queued', { jobId: job.id, role: job.role, threadId: job.threadId, parentId: job.parentId, workspace: job.workspace || null })
   pump()
   return jobs
 }
@@ -953,6 +998,7 @@ export function status() {
     jobs: jobs.map((j) => ({
       id: j.id,
       role: j.role,
+      workspace: j.workspace || null,
       state: j.state,
       status: j.status || null,
       exit: j.exit ?? null,

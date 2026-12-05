@@ -2,6 +2,7 @@
 // Die Entscheidung ist provider-neutral; Key-Werte bleiben in router.mjs.
 import { all, get, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
+import { effectiveEnv } from './env.mjs'
 import { activeProviderId, getProvider, providerModel, providerStatus } from './providers.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
 import {
@@ -86,7 +87,12 @@ export function chooseRoute({
   now = Date.now(),
 } = {}) {
   const active = providerId || activeProviderId()
-  const wantedModel = String(model || '').trim()
+  // Ein explizit konfiguriertes Modell ist ein Pin, kein Vorschlag. Ohne
+  // FACTORY_MODEL bleibt der Router im Spread-Modus und darf Provider-Modelle
+  // ranken; mit gesetztem Modell darf er nicht heimlich das Default-Modell
+  // des Providers nehmen (genau das passierte im Live-Docker-Lauf).
+  const envModel = String(effectiveEnv().FACTORY_MODEL || '').trim()
+  const wantedModel = String(model || envModel || '').trim()
   const explicitProvider = Boolean(providerId)
   const strategy = String(process.env.FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread')
   const fallbacks = fallbackIds(config)

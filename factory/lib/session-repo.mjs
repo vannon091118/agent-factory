@@ -3,6 +3,7 @@
 // Digest innerhalb dieses Budgets; die Notizen selbst bleiben in SQLite.
 import { all, get, run, tx } from './db.mjs'
 import { config, newId, nowIso } from './store.mjs'
+import { getWorkspace } from './workspaces.mjs'
 
 const DEFAULT_BUDGET = 64000
 const MAX_NOTE_BYTES = 1600
@@ -29,6 +30,7 @@ function sessionFromRow(row) {
     id: row.id,
     name: row.name,
     project: row.project,
+    workspace: row.workspace || '',
     state: row.state,
     budgetBytes: Number(row.budget_bytes),
     bytes: Number(notes?.bytes || 0),
@@ -39,19 +41,39 @@ function sessionFromRow(row) {
   }
 }
 
-export function createSession({ name, project = '', budgetBytes = null } = {}) {
+// Eine Session ist die einzige Bindung. Job-API und Orchestrator benutzen
+// dieselbe Regel; ein leerer Session-Workspace ist /project und darf nicht
+// nachtraeglich per Job-Request auf einen anderen Workspace zeigen.
+export function boundWorkspace(session, requested = '') {
+  const bound = session?.workspace || ''
+  const wanted = String(requested || '').trim()
+  if (wanted && wanted !== bound) {
+    throw Object.assign(
+      new Error(`Workspace ${wanted} widerspricht der Session-Bindung ${bound || '/project'}`),
+      { code: 'bad_request' },
+    )
+  }
+  return bound
+}
+
+export function createSession({ name, project = '', workspace = '', budgetBytes = null } = {}) {
   const cleanName = String(name || '').trim()
   if (!cleanName || cleanName.length > 80) {
     throw Object.assign(new Error('Session-Name: 1-80 Zeichen'), { code: 'bad_request' })
   }
   const cleanProject = String(project || '').trim().slice(0, 240)
+  // Der Request liefert nur einen Namen. Der Pfad kommt aus der Registry,
+  // nicht aus dem Body; damit ist ein Pfad-Escape hier strukturell unmoeglich.
+  const bound = workspace ? getWorkspace(workspace) : null
+  const cleanWorkspace = bound?.id || ''
   const id = newId('session')
   const at = nowIso()
   run(
-    'INSERT INTO sessions(id, name, project, state, budget_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO sessions(id, name, project, workspace, state, budget_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     id,
     cleanName,
     cleanProject,
+    cleanWorkspace,
     'active',
     normalizeBudget(budgetBytes),
     at,
@@ -85,7 +107,7 @@ export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
     Number(limitBytes) || MAX_DIGEST_BYTES,
     MAX_DIGEST_BYTES,
   ))
-  let header = `SESSION ${row.name}${row.project ? ` · ${row.project}` : ''} · Budget ${limit} B`
+  let header = `SESSION ${row.name}${row.project ? ` · ${row.project}` : ''}${row.workspace ? ` · WORKSPACE ${row.workspace}` : ''} · Budget ${limit} B`
   if (Buffer.byteLength(header, 'utf8') > limit) {
     header = Buffer.from(header, 'utf8')
       .subarray(0, Math.max(0, limit - 12))

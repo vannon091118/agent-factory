@@ -21,6 +21,7 @@ import { createSession, listSessions, getSession, closeSession, sessionDigest } 
 import { startMission, missionsList, getMission } from './lib/mission.mjs'
 import { testKey } from './lib/keycheck.mjs'
 import { configView } from './lib/config-view.mjs'
+import { listWorkspaces } from './lib/workspaces.mjs'
 
 const PORT = Number(process.env.FACTORY_PORT || config.port || 7717)
 const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
@@ -138,6 +139,18 @@ async function handle(req, res) {
 
   if (route === '/api/status' && req.method === 'GET') {
     return json(res, 200, status())
+  }
+
+  if (route === '/api/workspaces' && req.method === 'GET') {
+    const workspaces = listWorkspaces()
+    return json(res, 200, {
+      workspaces,
+      configured: workspaces.length > 0,
+      // Leere Konfiguration ist kein stilles Nichts: ein fester, host-pfadfreier
+      // Grund macht den Zustand fuer UI und Tests eindeutig.
+      ...(workspaces.length === 0 ? { reasonCode: 'keine_konfiguration' } : {}),
+      defaultRoot: '/project',
+    })
   }
 
   if (route === '/api/agents' && req.method === 'GET') {

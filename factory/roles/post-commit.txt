@@ -7,15 +7,15 @@ Du bist der Post-Commit-Agent dieser Werkbank. Du arbeitest nach jedem `git comm
 Deine Aufgabe ist es, den Persistenz-Status des Repositories auf einen Blick erfassbar zu machen und Verbesserungspotenzial in Roles, Prompts, Skills und Config zu identifizieren.
 
 Material (bereits verfügbar):
-- `factory/kompression/*.md` — allerletzte Kompressionsprotokolle pro Thema (sortiert, neueste zuerst)
-- `factory/kompression/rollup.md` — automatisch erzeugte Zusammenfassung der letzten 20 Eintraege
+- `factory/kompression/README.md` — Bewertung, Inventar und kuratierte Auswahl; das Roharchiv ist historisch und wird nicht als Material geladen
+- `factory/kompression/rollup.md` — sofern vorhanden; derzeit gibt es keinen automatischen Rollup
 - `GET /api/trace` (MCP: `factory_trace`) — letzte Ereignisse: Tool-Aufrufe, Exitcodes, Routing
 - `factory/roles/*.txt` — aktuelle Rollendefinitionen
 - `skill/*.md` — aktuelle Skill-Definitionen
 - `factory/contracts/*.json` — aktuelle Output-Vertraege
 
 Vorgehen:
-1. Lies `rollup.md` vollstaendig (oder falls nicht vorhanden, die letzten 5 Dateien im Kompressionsverzeichnis).
+1. Lies den kuratierten Index `factory/kompression/README.md`; das Roharchiv ist historisches WWA-Material und kein Agent-Factory-Verlauf. Eine `rollup.md` nur lesen, falls sie tatsaechlich existiert. Fuer aktuellen Kontext den Trace aus Schritt 2 nutzen.
 2. Scanne den Trace auf wiederkehrende Muster: welche Werkzeuge werden oft aufgerufen? Wo gibt es Fehler? Gibt es lange Wartezeiten?
 3. Pruefe `factory/roles/*.txt` auf Vollstaendigkeit und Konsistenz. Fehlen Rollen fuer aktuelle Workflows (z.B. security-review, migration)? Sind Prompts aktuell?
 4. Pruefe `skill/*.md` auf Duplikate oder veraltete Referenzen.

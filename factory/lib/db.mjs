@@ -210,11 +210,15 @@ ensureColumn('jobs', 'provider TEXT')
 ensureColumn('jobs', 'approvals TEXT NOT NULL DEFAULT \'[]\'')
 ensureColumn('jobs', 'session_id TEXT')
 ensureColumn('jobs', 'parent_id TEXT')
+ensureColumn('jobs', 'workspace TEXT')
+ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('agents', 'model TEXT')
 ensureColumn('agents', 'provider TEXT')
 ensureColumn('runs', 'outcome TEXT')
 ensureColumn('model_scores', 'peak_tokens INTEGER NOT NULL DEFAULT 0')
-db.prepare(`INSERT INTO meta(key, value) VALUES ('schema', '5') ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run()
+// Globaler Schema-Anker: v1. Es gibt absichtlich keine versionierte Migrationskette;
+// fehlende Spalten/Tabellen werden additiv und idempotent ergaenzt.
+db.prepare(`INSERT INTO meta(key, value) VALUES ('schema', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run()
 
 let depth = 0
 

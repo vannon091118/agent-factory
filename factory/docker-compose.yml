@@ -1,5 +1,5 @@
 # Build-Kontext ist die Projektwurzel, damit der Container Code, Rollen und Skills sieht.
-name: ${COMPOSE_PROJECT_NAME:?Set COMPOSE_PROJECT_NAME pro Checkout}
+name: ${COMPOSE_PROJECT_NAME:-agentfactory}
 services:
   daemon:
     build:
@@ -20,6 +20,7 @@ services:
       FACTORY_HOST: 0.0.0.0
       FACTORY_PORT: "7717"
       FACTORY_SECRETS_DIR: /run/secrets
+      FACTORY_WORKSPACES: ${FACTORY_WORKSPACES:-W=/workspaces/W}
       # 127.0.0.1 im Container ist der Container. Explizit auf den Host zeigen.
       OLLAMA_BASE_URL: http://host.docker.internal:11434/v1
       LMSTUDIO_BASE_URL: http://host.docker.internal:1234/v1
@@ -31,6 +32,12 @@ services:
         source: ${FACTORY_PROJECT_DIR:-..}
         target: /project
         read_only: true
+      - type: bind
+        source: ${FACTORY_WORKSPACE_W_DIR:-./workspaces/W}
+        target: /workspaces/W
+        read_only: true
+        bind:
+          create_host_path: false
       - type: bind
         source: ./secrets
         target: /run/secrets

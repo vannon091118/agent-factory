@@ -2,13 +2,14 @@
 
 Ein Prozess, ein Worker-Pool (Default 3, bis 8) und eine SQLite-Datei. Rollen aus `factory/roles`, Skills aus `skill/`,
 Verträge aus `factory/contracts`; alles andere (AGENTS.md, Git, Checkpoints, Review-Queue)
-ist nicht im Pfad. Keine Abhängigkeiten außer Node ≥ 24 (`node:sqlite`).
+ist nicht im Pfad. Keine Laufzeit-Abhängigkeiten außer Node ≥ 24 (`node:sqlite`);
+für den Browser-E2E einmalig `npm install` und `npm run test:ui:install`.
 
 ```bash
 node factory/server.mjs --ensure   # startet detached und wartet auf /api/health
 node factory/server.mjs            # im Vordergrund
 node factory/mcp.mjs               # MCP-Server über stdio
-node factory/test/e2e.mjs             # 75 Prüfungen gegen lokalen Stub
+node factory/test/e2e.mjs             # 78 Prüfungen gegen lokalen Stub
 npm run test:routing                 # Routing-Matrix, Score-Persistenz, Live-Spread
 npm run test:sessions                # Budget, Gewichtung, HTTP-Session-API, Orchestrator
 npm run test:hierarchy               # Delegationskette und Ebenensprung-Ablehnung
@@ -61,8 +62,9 @@ Tabellen: `jobs`, `agents`, `threads`, `comments`, `receipts`, `role_modes`, `ro
 `routing`, `events`, `runs`, `meta`, `agent_status`, `model_scores`, `sessions`,
 `session_notes`. Freigaben stehen als `jobs.approvals`, der Sessionbezug als
 `jobs.session_id`; die Agenten tragen ihr Spawn-Modell in `agents.model/provider`.
-Das Schema wird additiv erweitert (`CREATE TABLE IF NOT EXISTS`, `ensureColumn`); eine
-versionierte Migrationskette gibt es noch nicht. Belege sind **eine** Wahrheit (`receipts`); die Pings in
+Schema und Output-Contract sind global **v1**. Das Schema wird additiv erweitert
+(`CREATE TABLE IF NOT EXISTS`, `ensureColumn`); eine versionierte Migrationskette gibt es
+bewusst nicht. Belege sind **eine** Wahrheit (`receipts`); die Pings in
 der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` unterscheidet
 `host` und `docker`.
 
@@ -81,7 +83,10 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   Projekts und Secret-/DB-Pfade gesperrt. Nur `editor` erhält zusätzlich `write_file` und
   `replace_in_file`; beide prüfen Root, Symlinks und Secret-/DB-Pfade. Jeder Aufruf landet als
   `tool.call` im Trace, ein Schreibfehler als Fehler statt als Erfolg.
-- **Vertragsprüfung**: `CONTRACT:`-Block gegen `factory/contracts/output.json`.
+- **Vertragsprüfung**: `CONTRACT:`-Block gegen `factory/contracts/output.json` (v1);
+  der Validator weist eine explizite andere Contract-Version ab. Fehlt das
+  optionale Feld `version` im Job-Contract, bleibt der bestehende v1-Vertrag
+  rückwärtskompatibel; ein explizites `version: 2` endet mit `exit 95`.
   Der Block darf als Codefence oder als blankes JSON folgen. Ungültig → genau ein
   Korrekturversuch, danach `exit 95`.
 - **Budget-Finalisierung**: nach `maxSteps` Tool-Runden folgt ein letzter Aufruf ohne
@@ -182,6 +187,7 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `GET /api/trace?limit=` | letzte Ereignisse |
 | `GET /api/events` | SSE-Livestream |
 | `GET /api/routing` | RPM, gelerntes Limit, Cooldown, Latenz je Key |
+| `GET /api/workspaces` | erlaubte read-only Workspaces; nur Name/Label/Status, kein Host-Pfad |
 | `GET /api/roles` | verfügbare Rollen, inklusive `atomizer` und `dynamic` |
 | `POST /api/roles` | `{role, prompt?, from?}` — Rolle einwechseln (409 wenn vorhanden) |
 | `DELETE /api/roles/:role` | dynamisch eingewechselte Rolle entfernen |
@@ -230,6 +236,46 @@ auf NVIDIA zurück. Die Auswahl liegt im Overlay (`DATA_DIR/env`), nie in `confi
 | `custom` | nein | eigene Modell-ID | `OPENAI_API_KEY` |
 
 ## Testmatrix
+
+`npm run test:docker` ist der echte Nutzer-E2E: Das Image wird gebaut, der Container
+startet mit `FACTORY_WORKERS=1`, der Host-Stub wird über `host.docker.internal` erreicht,
+und pro Lauf läuft genau einer von fünf rotierenden Fällen: Session+Job+Routing/Modell,
+Schwarm-Batch, Mission mit Kindjob, den Playwright-UI-Pfad mit Projektfeld oder den
+Workspace-Pfad mit echter W-Auswahl, Session-Bindung und Routing-Strom. Der sechste
+Fall (Mehrturn-Fallback mit injiziertem Provider-429) und der neue siebte Fall
+(Contract v1/v2 mit echtem Router-Fallback) sind bewusst nicht Teil der ungepinnten
+Fünf-Fall-Rotation; der Standardlauf pinnt beide, direkt per ID sind sie ebenfalls
+startbar. Der Lauf prüft
+Health, UI/Module, Session-, Job-, Board-, Trace- und Model-Score-Persistenz; im
+Stub-Modus sind echte Provider-Keys im Compose-Override leer. Der test-eigene Stack wird
+im `finally` mit `down -v` entfernt; ein detached Watchdog raeumt auch nach einem harten
+Prozessende auf. Ein gesetztes `COMPOSE_PROJECT_NAME` wird nicht uebernommen. `npm test`
+fuehrt alle **neun** Rotationsfaelle, alle **sieben** Docker-Faelle und danach den echten
+Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..6`
+oder eine Fall-ID moeglich. `FACTORY_DOCKER_E2E=0` ist kein gruener Skip mehr, sondern
+macht den Standardlauf rot. Der Rotationszähler liegt in `os.tmpdir()`.
+
+`npm run test:docker:empty` ist bewusst **nicht** Teil dieser Rotation: eigener
+`agentfactory-e2e-empty-*`-Stack, `FACTORY_WORKSPACES=""`, echte leere API und
+deaktivierte UI-Option im Browser. So bleibt die Fünf-Fall-Rotation unverändert; der
+Standardlauf führt ihn trotzdem nach den sieben Docker-Fällen separat aus.
+
+Workspaces sind serverseitig auf `FACTORY_WORKSPACES` (Name=Container-Pfad,
+newline/semicolon-getrennt) begrenzt. Jeder Eintrag muss ein existierendes Verzeichnis
+und ein nachweisbarer read-only Mount sein; die API akzeptiert nur den Namen, nie einen
+Pfad. Der Default `W` wird über `${FACTORY_WORKSPACE_W_DIR:-./workspaces/W}` read-only
+nach `/workspaces/W` gemountet.
+`GET /api/workspaces` liefert bei leerer Konfiguration den festen, host-pfadfreien
+`reasonCode: "keine_konfiguration"`; nicht nutzbare Einzeleintraege tragen ihren
+eigenen festen Grund (`nicht_erreichbar`, `nicht_read_only` usw.).
+`FACTORY_DOCKER_E2E_LIVE=1` nutzt NVIDIA aus `factory/.env`; der Key geht nur über die
+Compose-Prozessumgebung, nicht in die Override-Datei. Akzeptiert wird im Live-Modus ein
+formal gültiger `partial`-Contract; der UI-Fall braucht
+`@playwright/test` und einmalig `npm run test:ui:install` (Chromium).
+
+Ein frisches `docker compose -f factory/docker-compose.yml up -d --build daemon` nutzt
+das Default-Projekt `agentfactory`; der E2E-Runner erzeugt dagegen immer ein eigenes
+`agentfactory-e2e-*`-Projekt und ruft nur dort `down -v` auf.
 
 `npm run test:routing` fährt vier Schichten: die reine Policy (Hot-Peak, Fehlerdruck, alle
 Modelle als Kandidaten), die statische Matrix mit neun Szenarien

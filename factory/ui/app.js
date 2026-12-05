@@ -12,6 +12,7 @@ const fmtNum = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
 const statusCache = { jobs: [], status: null, routing: null, board: null }
 let entryMode = 'orchestrator'
+let sessionCache = []
 
 function kindOf(type) {
   if (type.startsWith('tool.')) return 'tool'
@@ -337,12 +338,16 @@ function renderRouting(routing) {
 let refreshFailures = 0
 async function refresh() {
   try {
-    const [status, routing, board, roleData, sessionData] = await Promise.all([
-      api('/api/status'), api('/api/routing'), api('/api/board'), api('/api/roles'), api('/api/sessions'),
+    const [status, routing, board, roleData, sessionData, workspaceData] = await Promise.all([
+      api('/api/status'), api('/api/routing'), api('/api/board'), api('/api/roles'), api('/api/sessions'), api('/api/workspaces'),
     ])
     entryMode = status.entryMode || 'orchestrator'
     syncRoles(roleData.roles || [])
+    sessionCache = sessionData.sessions || []
     syncSessions(sessionData.sessions || [])
+    syncProjects(sessionData.sessions || [])
+    syncWorkspaces(workspaceData.workspaces || [])
+    syncWorkspaceForSession(sessionData.sessions || [])
     $('dot').className = 'dot ' + (status.running ? 'live' : '')
     $('m-queue').textContent = status.queue
     const runningJobs = status.runningJobs || (status.running ? [{ id: status.running }] : [])
@@ -381,7 +386,16 @@ function addEvent(ev, fresh) {
   const line = document.createElement('div')
   line.className = 'ev' + (fresh ? ' fresh' : '')
   line.dataset.kind = kindOf(ev.type)
-  const detail = ev.werkzeug || ev.art || ev.status || ev.role || ev.author || ev.hinweis || ''
+  // Routing-Entscheidungen sollen nicht nur als nackter Event-Name erscheinen:
+  // Providerwechsel und Grund (z. B. rpm_limit) sind fuer den Nutzer sichtbar.
+  const routingDetail = ev.type.startsWith('routing.')
+    ? [ev.von && ev.nach ? `${ev.von}->${ev.nach}` : ev.provider, ev.modell, ev.grund].filter(Boolean).join(' · ')
+    : ''
+  // Status und Routing-Kontext kombinieren: `routing.done` soll nicht nur
+  // "200" zeigen, sondern auch den Provider, bei dem der Turn gelandet ist.
+  const detail = ev.werkzeug || ev.art ||
+    (routingDetail ? [routingDetail, ev.status].filter(Boolean).join(' · ') : ev.status) ||
+    ev.role || ev.author || ev.hinweis || ''
   const who = ev.jobId || ev.threadId || ''
   line.innerHTML = '<span class="t">' + esc(String(ev.t || '').slice(11, 19)) + '</span>' +
     '<span class="type">' + esc(ev.type) + '</span>' +
@@ -402,6 +416,7 @@ async function openJob(id) {
       ['Contract', job.contractError ? 'ungültig: ' + job.contractError : job.contract ? 'ok' : '—'],
       ['Agent', job.agentId || '—'],
       ['Session', job.sessionId || '—'],
+      ['Workspace', job.workspace || '— (Standard /project)'],
       ['Key', job.key || '—'],
       ['Kontext', (job.contextBytes || 0) + ' B von ' + (job.contextWindow || 0) + ' tok'],
       ['Thread', job.threadId || '—'],
@@ -550,7 +565,21 @@ $('jobform').addEventListener('submit', async (e) => {
   e.preventDefault()
   try {
     const role = $('role').value
-    const sessionId = $('session').value || null
+    const workspace = $('workspace').value || ''
+    let sessionId = $('session').value || null
+    // Der Orchestrator braucht eine Session. Statt den Nutzer mit einem
+    // Pflichtdialog zu blockieren, legen wir sie aus dem Projektfeld an.
+    if (!sessionId && role === 'orchestrator' && entryMode === 'orchestrator') {
+      const project = $('project').value.trim()
+      const created = await api('/api/sessions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: `Schnellstart ${new Date().toLocaleTimeString('de-DE')}`, project: project || workspace, workspace }),
+      })
+      await refresh()
+      $('session').value = created.id
+      sessionId = created.id
+    }
     if (role === 'orchestrator' && entryMode === 'orchestrator' && !sessionId) {
       toast('Erst eine Session anlegen oder auswaehlen');
       return
@@ -568,7 +597,7 @@ $('jobform').addEventListener('submit', async (e) => {
       : await api('/api/jobs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role, task: $('task').value, context: $('context').value, sessionId }),
+          body: JSON.stringify({ role, task: $('task').value, context: $('context').value, sessionId, workspace }),
         })
     $('task').value = ''
     $('context').value = ''
@@ -668,12 +697,71 @@ function syncRoles(roles) {
   if (hierarchy) hierarchy.textContent = entryMode === 'orchestrator' ? 'orchestrator' : 'mission'
 }
 
+function syncProjects(sessions) {
+  const list = $('project-list')
+  if (!list) return
+  const values = [...new Set(sessions.map((s) => String(s.project || '').trim()).filter(Boolean))]
+  const signature = values.join('|')
+  if (list.dataset.signature !== signature) {
+    list.dataset.signature = signature
+    list.innerHTML = values.map((value) => '<option value="' + esc(value) + '"></option>').join('')
+  }
+  const input = $('project')
+  if (input && !input.value && values.length) input.value = values[0]
+}
+
+function syncWorkspaces(workspaces) {
+  const sel = $('workspace')
+  if (!sel) return
+  const usable = workspaces.filter((item) => item.available)
+  const options = workspaces.length
+    ? [{ id: '', label: '— Standard /project —' }, ...workspaces.map((item) => ({
+        id: item.id,
+        label: `${item.label}${item.readOnly ? ' · read-only' : ''}${item.available ? '' : ' · nicht verfügbar'}`,
+        disabled: !item.available,
+      }))]
+    : [{ id: '', label: 'kein zusätzlicher Workspace konfiguriert', disabled: true }]
+  const signature = options.map((o) => `${o.id}|${o.label}|${o.disabled ? 1 : 0}`).join('~')
+  if (sel.dataset.signature !== signature) {
+    sel.dataset.signature = signature
+    const current = sel.value
+    sel.innerHTML = options.map((o) => '<option value="' + esc(o.id) + '"' + (o.disabled ? ' disabled' : '') + '>' + esc(o.label) + '</option>').join('')
+    if (options.some((o) => o.id === current && !o.disabled)) sel.value = current
+    else sel.value = ''
+  }
+  sel.dataset.noWorkspace = usable.length ? '0' : '1'
+  sel.title = usable.length
+    ? 'Read-only Workspace fuer neue Sessions; bestehende Sessions behalten ihre Bindung.'
+    : 'Kein zusaetzlicher read-only Workspace konfiguriert; neue Sessions laufen gegen /project.'
+}
+
+function syncWorkspaceForSession(sessions = sessionCache) {
+  const sessionId = $('session').value
+  const session = sessions.find((item) => item.id === sessionId)
+  const sel = $('workspace')
+  if (!sel) return
+  if (session) {
+    // Eine bestehende Session ist bereits gebunden. Die Auswahl darf nicht
+    // suggerieren, dass ein Wechsel den laufenden Vertrag umbiegt.
+    sel.value = session.workspace || ''
+    sel.disabled = true
+    sel.title = session.workspace
+      ? `Session ist an Workspace ${session.workspace} gebunden.`
+      : 'Session hat keinen zusaetzlichen Workspace; Bindung bleibt /project.'
+  } else {
+    sel.disabled = false
+    sel.title = sel.dataset.noWorkspace === '1'
+      ? 'Kein zusaetzlicher read-only Workspace konfiguriert; neue Sessions laufen gegen /project.'
+      : 'Read-only Workspace fuer neue Sessions; bestehende Sessions behalten ihre Bindung.'
+  }
+}
+
 function syncSessions(sessions) {
   const sel = $('session')
   const current = sel.value
   const options = [{ id: '', label: 'ohne Session' }, ...sessions.map((s) => ({
     id: s.id,
-    label: `${s.name}${s.project ? ' · ' + s.project : ''} (${s.bytes}/${s.budgetBytes} B)${s.state === 'closed' ? ' · geschlossen' : ''}`,
+    label: `${s.name}${s.project ? ' · ' + s.project : ''}${s.workspace ? ' · ' + s.workspace : ''} (${s.bytes}/${s.budgetBytes} B)${s.state === 'closed' ? ' · geschlossen' : ''}`,
   }))]
   const signature = options.map((o) => o.id + o.label).join('|')
   if (sel.dataset.signature === signature) return
@@ -682,15 +770,17 @@ function syncSessions(sessions) {
   if (options.some((o) => o.id === current)) sel.value = current
 }
 
+$('session').addEventListener('change', () => syncWorkspaceForSession())
+
 $('new-session').addEventListener('click', async () => {
   const name = prompt('Session-Name')
   if (!name) return
-  const project = prompt('Projekt (Pfad oder Name)', '') || ''
+  const project = $('project').value.trim()
   try {
     const created = await api('/api/sessions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, project }),
+      body: JSON.stringify({ name, project, workspace: $('workspace').value || '' }),
     })
     await refresh()
     $('session').value = created.id

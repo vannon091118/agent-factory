@@ -12,6 +12,9 @@
     "test:rotation": "node factory/test/rotation.mjs",
     "test:rotation:self": "node factory/test/rotation-state.mjs",
     "test:run-all:self": "node factory/test/run-all-self.mjs",
+    "test:docker": "node factory/test/docker-user-e2e.mjs",
+    "test:docker:empty": "node factory/test/docker-empty-workspace-e2e.mjs",
+    "test:ui:install": "playwright install chromium",
     "test:routing": "node factory/test/routing-policy.mjs && node factory/test/routing-matrix.mjs && node factory/test/routing-db.mjs && node factory/test/routing-live.mjs",
     "test:sessions": "node factory/test/sessions.mjs && node factory/test/session-api.mjs",
     "test:hierarchy": "node factory/test/hierarchy.mjs",
@@ -21,5 +24,8 @@
   },
   "engines": {
     "node": ">=24"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.64.1"
   }
 }

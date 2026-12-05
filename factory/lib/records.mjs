@@ -24,6 +24,7 @@ export const jobFromRow = (row) =>
         provider: row.provider,
         approvals: parse(row.approvals, []),
         sessionId: row.session_id || null,
+        workspace: row.workspace || '',
         parentId: row.parent_id || null,
         threadId: row.thread_id,
         state: row.state,

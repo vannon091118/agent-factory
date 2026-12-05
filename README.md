@@ -4,7 +4,8 @@ Lokaler Daemon für Agentenjobs: HTTP-API, MCP über stdio, Web-Leitstand, Worke
 (Default 3, bis 8 parallel) und ein Smart Router über getrennte Provider-Key-Pools.
 Schwarmläufe leben in Sessions mit Projekt, gewichtetem Kontext und hartem Byte-Budget.
 Alle Zustände liegen in **einer SQLite-Datei**; es gibt keine JSON-Sammlung mehr.
-Keine Abhängigkeiten außer Node ≥ 24.
+Keine Laufzeit-Abhängigkeiten außer Node ≥ 24; der Browser-E2E nutzt `@playwright/test`
+und Chromium als Dev-Werkzeuge.
 
 Privates Repository: <https://github.com/vannon091118/agent-factory>
 
@@ -12,9 +13,12 @@ Windows-Checkout: `git config core.longpaths true` setzen; zwei UI-Assets unter
 `factory/ui/Target_version/` haben sehr lange Dateinamen.
 
 ```bash
+npm install               # einmalig: Playwright-Testabhaengigkeit
+npm run test:ui:install   # einmalig: Chromium fuer den UI-E2E
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717
-npm test                  # 75 E2E + Rotation + State/Runner + neue Ketten gepinnt
+npm test                  # 102 PASS: 78 E2E + 9 Rotation + 7 Docker + Leer-Fall
+npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
 npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission
 npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
 npm run test:run-all:self # E2E rot -> Rotation startet -> Gesamt-Exit rot
@@ -33,10 +37,65 @@ Docker Desktop muss laufen. Das Projekt wird **read-only** nach `/project` gemou
 Datenbank liegt im Named Volume `factory-data`, das Container-Rootfs ist read-only,
 `cap_drop: ALL`, `no-new-privileges`. Im Projektbaum landet dabei nichts.
 
+Im Browser immer **`http://127.0.0.1:7717/`** öffnen. `0.0.0.0` ist nur die Bind-Adresse
+im Container und keine gültige Browseradresse; Chrome/Edge melden dort zu Recht
+`ERR_ADDRESS_INVALID`.
+
 ```bash
 cp factory/.env.docker.example factory/.env.docker   # optional: Keys eintragen
+npm run test:ui:install                             # einmalig: Chromium fuer den UI-E2E
 npm run pipeline:docker
 ```
+
+Ein frisches `docker compose -f factory/docker-compose.yml up -d --build daemon` startet
+ohne zusaetzliche Variablen unter dem Default-Projekt `agentfactory`; fuer getrennte
+Checkouts weiterhin `COMPOSE_PROJECT_NAME` und `FACTORY_HOST_PORT` setzen.
+
+`npm run test:docker` ist der Einzelfall-Nutzerpfad, nicht die Pipeline: Es baut den Container aus
+dem aktuellen Stand, wartet auf `/api/health` mit `source=docker`, prüft UI und Module und
+spielt **einen** von fünf rotierenden Fällen durch: Session+Job+Routing, Schwarm-Batch,
+Mission mit Kindjob, einen sichtbaren UI-/Playwright-Pfad mit Projektfeld oder den
+Workspace-Fall mit echter W-Auswahl, Session-Bindung und Job-Drawer inklusive
+Routing-Strom. Der sechste Fall (Mehrturn-Fallback mit echtem Provider-429) und der
+neue siebte Fall (Contract v1/v2 mit Routing-Fallback) sind aus der ungepinnten
+Fünf-Fall-Rotation ausgeschlossen; der Standardlauf pinnt beide, direkt per ID sind
+sie ebenfalls startbar. Der Host-Stub läuft auf
+`0.0.0.0`, der Container erreicht ihn über `host.docker.internal`; echte Provider-Keys
+werden im Override geleert, `FACTORY_WORKERS=1`. Das Compose-Projekt wird pro Lauf
+neu generiert und im `finally` mit `down -v` entfernt; ein detached Watchdog räumt
+zusätzlich auf, wenn der Node-Prozess hart beendet wird. Der Live-Key geht nur über die
+Compose-Prozessumgebung und steht nicht in der Override-Datei. `FACTORY_DOCKER_E2E=0` ist
+kein grüner Skip mehr: Der Standardlauf markiert den fehlenden Docker-Beweis als rot.
+`FACTORY_DOCKER_E2E_CASE=0..6`
+oder eine Fall-ID pinnt einen Fall. Der Zähler liegt in einer SQLite-Datei unter
+`os.tmpdir()`, nicht im Repo.
+
+`npm test` führt dagegen alle neun Rotationsfälle und alle sieben Docker-Fälle plus den
+echten Leer-Katalog-Fall in einem Durchgang aus. Die Fälle werden dafür nur gepinnt;
+Fall-IDs, Compose-Projekte und Ports bleiben die bestehenden; der neue Contract-Fall
+hat eine eigene ID und ein eigenes pro Lauf erzeugtes Compose-Projekt.
+
+`FACTORY_DOCKER_E2E_LIVE=1` nutzt den NVIDIA-Key aus `factory/.env` bzw. der Umgebung
+und fährt denselben Session-/Job-Pfad gegen `integrate.api.nvidia.com`; der Key wird nur
+als Prozessumgebung an Compose übergeben, nicht in die Override-Datei geschrieben. Der Live-Fall
+akzeptiert einen formal gültigen Contract mit `partial`, weil das Modell den Prüfauftrag
+auch ehrlich als unvollständig bewerten darf. Für den sichtbaren UI-Fall wird
+`@playwright/test` als Dev-Abhängigkeit genutzt; der Browser wird einmalig mit
+`npm run test:ui:install` installiert, weil `npm install` ihn nicht mitbringt.
+
+`npm run test:docker:empty` startet einen eigenen, nicht rotierenden Stack mit leerer
+Workspace-Registry (`FACTORY_WORKSPACES=""`) und prüft im echten Browser die eine
+deaktivierte, ehrliche Option sowie die leere `/api/workspaces`-Antwort ohne Host-Pfade.
+
+Der Workspace `W` ist ein eigener read-only Mount: Default
+`factory/workspaces/W` im Container unter `/workspaces/W`, konfigurierbar über
+`FACTORY_WORKSPACE_W_DIR` (Host-Pfad) und `FACTORY_WORKSPACES` (Name=Container-Pfad).
+Die UI liest die erlaubte Liste über `GET /api/workspaces`; ein Request kann nur den
+Namen wählen, nie einen Pfad. Ist kein nutzbarer, read-only Workspace konfiguriert,
+zeigt die Auswahl das ehrlich an und bietet keinen Fake-Eintrag.
+`GET /api/workspaces` liefert bei leerer Konfiguration zusätzlich den festen,
+host-pfadfreien `reasonCode: "keine_konfiguration"`; nicht nutzbare Einträge tragen
+ihren eigenen festen Grund (`nicht_erreichbar`, `nicht_read_only` usw.).
 
 `npm run pipeline:docker` ist der vollständige Ein-Befehl-Pfad: Er baut das Image aus dem
 aktuellen Stand, startet den Stack mit dem Compose-Projekt `agentfactory` auf
@@ -103,8 +162,12 @@ zeigt den gelernten Stand.
 ## Sessions und Schwarm
 
 Eine Session bündelt einen Projekt-Schwarmlauf: Name, Projekt, Status und ein hartes
-Byte-Budget. In der Oberfläche wählst du sie im Composer; `session` legt eine neue an,
-`orchestrator` startet daraus eine autonome Mission. Der flache Batch bleibt als API für
+Byte-Budget. Im Composer trägst du das Projektlabel direkt in das Feld
+`Projekt / Session-Label` ein (Vorschläge kommen aus vorhandenen Sessions); `session` legt
+eine benannte Session an. Fehlt eine Session, legt `einreihen` sie beim Start der Mission
+automatisch aus diesem Projektfeld an, statt den Nutzer mit einem Pflichtdialog zu
+blockieren. Das Projekt ist ein Session-Label; der tatsächliche Workspace ist der im
+Composer gewählte read-only Mount oder ohne Auswahl `/project`. `orchestrator` startet daraus eine autonome Mission. Der flache Batch bleibt als API für
 einen externen A-Agenten (`/swarm`), ist aber unter Default B kein UI-Einstieg. Der Batch folgt `config.batch`: viele kleine
 `code-researcher` als Kontextsammler, ein `thinker` für die Gesamtentscheidung, kleine
 `editor`-Slices und mehrere `crosscheck`-Reviewer. Jeder Job wird über den Smart Router
@@ -155,9 +218,11 @@ Ein Schwarm auf eine geschlossene Session liefert HTTP 409.
 
 ## Testrotation
 
-`npm test` läuft über `verify.mjs`: E2E plus Rotationsfall, danach der State-/Runner-
-Selbsttest und die drei neuen Ketten zusätzlich gepinnt (Session-Budget, Compression,
-429-Fallback). Die Rotation zieht pro Lauf einen von neun Fällen:
+`npm test` läuft über `verify.mjs`: E2E plus **alle neun** Rotationsfälle, danach der
+State-/Runner-Selbsttest, danach **alle sieben** Docker-Fälle und der echte Leer-Katalog
+in einem Durchgang. `FACTORY_DOCKER_E2E=0` ist kein grüner Skip mehr, sondern macht den
+Standardlauf rot. `npm run test:docker` bleibt der direkte Einzelfall-Lauf und zieht pro
+Aufruf einen von neun Fällen:
 
 - Hot-Peak plus Provider-Pin plus Job-Persistenz.
 - Provider-Pin mit zweitem Modell und Job-Session.

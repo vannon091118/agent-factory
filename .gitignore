@@ -15,3 +15,9 @@ factory/.env.docker
 factory/secrets/*
 !factory/secrets/.gitkeep
 !factory/secrets/.gitignore
+
+# installierte Testabhaengigkeiten
+node_modules/
+
+# lokale Nachweis-Screenshots
+screenshot.png

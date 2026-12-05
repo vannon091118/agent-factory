@@ -134,35 +134,59 @@ export function toolDefsFor(role = '') {
   return defs
 }
 
-function resolveSafe(rel) {
-  const full = path.resolve(ROOT, rel || '.')
-  if (!full.startsWith(ROOT)) throw new Error('Pfad ausserhalb des Projekts')
-  const normalized = path.relative(ROOT, full).split(path.sep).join('/')
-  if (DENY.some((d) => normalized === d || normalized.startsWith(`${d}/`))) {
+function inside(root, full) {
+  const rel = path.relative(root, full)
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+}
+
+async function resolveSafe(rel, root = ROOT) {
+  const rootPath = path.resolve(root)
+  const lexical = path.resolve(rootPath, rel || '.')
+  if (!inside(rootPath, lexical)) throw new Error('Pfad ausserhalb des Workspaces')
+  const rootReal = await realpath(rootPath).catch(() => rootPath)
+  const normalized = path.relative(rootPath, lexical).split(path.sep).join('/')
+  let real = await realpath(lexical).catch((error) => {
+    if (error.code === 'ENOENT') return null
+    throw error
+  })
+  const realNormalized = real ? path.relative(rootReal, real).split(path.sep).join('/') : normalized
+  const denied = (candidate) => DENY.some((d) => candidate === d || candidate.startsWith(`${d}/`))
+  if (denied(normalized) || denied(realNormalized)) {
     throw new Error('Pfad ist gesperrt')
   }
-  return { full, normalized }
+  if (real && !inside(rootReal, real)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
+  return { full: real || lexical, normalized, rootReal }
 }
 
 function clip(text, max = 20000) {
   return text.length > max ? `${text.slice(0, max)}\n[... gekuerzt, ${text.length} Zeichen]` : text
 }
 
-async function resolveWritable(rel) {
-  const { full, normalized } = resolveSafe(rel)
+async function resolveWritable(rel, root = ROOT) {
+  const { full, normalized, rootReal } = await resolveSafe(rel, root)
   const parent = path.dirname(full)
-  await mkdir(parent, { recursive: true })
-  // Symlink-Ausbruch verhindern: der echte Elternpfad muss im echten Root liegen.
-  const [rootReal, parentReal] = await Promise.all([realpath(ROOT).catch(() => ROOT), realpath(parent)])
-  if (parentReal !== rootReal && !parentReal.startsWith(`${rootReal}${path.sep}`)) {
-    throw new Error('Pfad ausserhalb des Projekts')
+  // Vor mkdir den naechsten existierenden Vorfahren durch realpath pruefen.
+  // Sonst koennte ein neuer Leaf unter einem Symlink ausserhalb des Roots
+  // angelegt werden, bevor der Parent-Check greift.
+  let existing = parent
+  while (true) {
+    try {
+      const existingReal = await realpath(existing)
+      if (!inside(rootReal, existingReal)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
+      break
+    } catch (error) {
+      if (error.code !== 'ENOENT') throw error
+      const next = path.dirname(existing)
+      if (next === existing) throw new Error('Pfad ausserhalb des Workspaces')
+      existing = next
+    }
   }
-  // Auch eine bestehende Datei kann ein Symlink nach draussen sein.
+  await mkdir(parent, { recursive: true })
+  const parentReal = await realpath(parent)
+  if (!inside(rootReal, parentReal)) throw new Error('Pfad ausserhalb des Workspaces')
   try {
     const fileReal = await realpath(full)
-    if (fileReal !== rootReal && !fileReal.startsWith(`${rootReal}${path.sep}`)) {
-      throw new Error('Pfad ausserhalb des Projekts')
-    }
+    if (!inside(rootReal, fileReal)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
   } catch (error) {
     if (error.code !== 'ENOENT') throw error
   }
@@ -202,7 +226,7 @@ export async function execTool(name, args = {}, context = {}) {
   }
 
   if (name === 'read_file') {
-    const { full, normalized } = resolveSafe(args.path)
+    const { full, normalized } = await resolveSafe(args.path, context.workspaceRoot || ROOT)
     const info = await stat(full)
     if (info.size > 2_000_000) throw new Error('Datei zu gross (max 2 MB)')
     const text = await readFile(full, 'utf8')
@@ -214,7 +238,7 @@ export async function execTool(name, args = {}, context = {}) {
   }
 
   if (name === 'list_dir') {
-    const { full, normalized } = resolveSafe(args.path)
+    const { full, normalized } = await resolveSafe(args.path, context.workspaceRoot || ROOT)
     const entries = await readdir(full, { withFileTypes: true })
     return {
       path: normalized,
@@ -234,6 +258,7 @@ export async function execTool(name, args = {}, context = {}) {
     } catch {
       re = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
     }
+    const root = path.resolve(context.workspaceRoot || ROOT)
     const hits = []
     let scanned = 0
     const walk = async (dir) => {
@@ -241,7 +266,8 @@ export async function execTool(name, args = {}, context = {}) {
       const entries = await readdir(dir, { withFileTypes: true }).catch(() => [])
       for (const e of entries) {
         if (hits.length >= 80 || scanned > 4000) return
-        const rel = path.relative(ROOT, path.join(dir, e.name)).split(path.sep).join('/')
+        if (e.isSymbolicLink()) continue
+        const rel = path.relative(root, path.join(dir, e.name)).split(path.sep).join('/')
         if (SKIP.has(rel) || SKIP.has(e.name)) continue
         if (DENY.some((d) => rel === d || rel.startsWith(`${d}/`))) continue
         if (e.isDirectory()) {
@@ -262,7 +288,7 @@ export async function execTool(name, args = {}, context = {}) {
         }
       }
     }
-    await walk(ROOT)
+    await walk(root)
     return { pattern, scanned, hits }
   }
 
@@ -270,7 +296,8 @@ export async function execTool(name, args = {}, context = {}) {
     if (!WRITE_ROLES.has(String(context.role || '').toLowerCase())) {
       throw new Error(`Schreibwerkzeug nur fuer editor, nicht fuer ${context.role || 'unbekannt'}`)
     }
-    const { full, normalized } = await resolveWritable(args.path)
+    if (context.workspaceReadOnly) throw new Error('Workspace ist read-only; Schreiben ist gesperrt')
+    const { full, normalized } = await resolveWritable(args.path, context.workspaceRoot || ROOT)
     if (name === 'write_file') {
       const content = String(args.content ?? '')
       if (Buffer.byteLength(content, 'utf8') > 1_000_000) throw new Error('Datei zu gross (max 1 MB)')

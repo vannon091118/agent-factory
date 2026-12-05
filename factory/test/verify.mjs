@@ -1,41 +1,127 @@
-// Standard-Verifikation: E2E + Rotation, Rotations-State/Fehler-Hook und der
-// run-all-Fehlerpfad laufen immer mit. Ein Teil darf den naechsten nicht
-// verschlucken; der Exit ist rot, sobald ein Teil rot ist.
+// Standard-Verifikation: E2E, alle Rotationsfälle, Rotations-State/Fehler-Hook,
+// der run-all-Fehlerpfad und alle Docker-Nutzerfälle laufen in einem Durchgang.
+// Ein Teil darf den nächsten nicht verschlucken; der Exit ist rot, sobald ein
+// Teil rot ist. Die bestehenden Fall-IDs, Compose-Projekte und Ports werden nur
+// gepinnt, nicht umdefiniert.
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
-const parts = ['run-all.mjs', 'rotation-state.mjs', 'run-all-self.mjs']
+const ROTATION_CASES = [
+  'routing-hot-peak-pinned',
+  'routing-provider-model-candidates',
+  'hierarchy-dedupe-second-level',
+  'mission-stage-handoff-and-gate',
+  'daemon-http-session-mission',
+  'session-budget-rebudget',
+  'compression-rebudget',
+  '429-fallback-persisted',
+  'mission-blocked-child',
+]
+const DOCKER_CASES = [
+  'docker-user-session-job-routing',
+  'docker-user-swarm-batch',
+  'docker-user-ui-router',
+  'docker-user-workspace-selection',
+  'docker-user-mission-start',
+  'docker-user-contract-v1-v2-routing',
+  'docker-user-multiturn-routing-fallback',
+]
+const counts = { e2e: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
 let failed = false
-for (const part of parts) {
-  const result = spawnSync(process.execPath, [path.join(here, part)], {
-    stdio: 'inherit',
-    env: process.env,
-    timeout: 300000,
+
+function run(name, script, env = process.env, timeout = 300000) {
+  const result = spawnSync(process.execPath, [path.join(here, script)], {
+    encoding: 'utf8',
+    env,
+    timeout,
   })
+  const stdout = result.stdout || ''
+  const stderr = result.stderr || ''
+  if (stdout) process.stdout.write(stdout)
+  if (stderr) process.stderr.write(stderr)
+  const pass = (stdout.match(/^PASS  /gm) || []).length
+  const fail = (stdout.match(/^FAIL  /gm) || []).length
+  counts.pass += pass
+  counts.fail += fail
   if (result.error) {
-    console.error(`Verifikation ${part} konnte nicht starten: ${result.error.message}`)
+    console.error(`Verifikation ${name} konnte nicht starten: ${result.error.message}`)
     failed = true
   } else if (result.status !== 0) {
     failed = true
+  }
+  return { result, stdout, pass, fail }
+}
+
+// 1. Der vollständige lokale E2E-Lauf, inklusive Symlink-Schutz und
+//    Reason-Code gegen den echten lokalen Daemon.
+const e2e = run('e2e', 'e2e.mjs', process.env, 120000)
+const e2eSummary = e2e.stdout.match(/(\d+)\/(\d+) Prüfungen grün/)
+if (!e2eSummary || e2eSummary[1] !== e2eSummary[2]) {
+  console.error('Verifikation e2e: keine vollständige Prüfsumme im Log')
+  failed = true
+}
+counts.e2e = e2eSummary ? Number(e2eSummary[1]) : 0
+
+// 2. Jeder Rotationsfall einmal, ohne den persistenten Rotationszeiger zu
+//    verschieben. Der normale `test:rotation`-Befehl bleibt unverändert.
+for (const [index, caseId] of ROTATION_CASES.entries()) {
+  const env = { ...process.env, FACTORY_TEST_CASE: String(index) }
+  delete env.FACTORY_TEST_CASE_ID
+  const result = run(`rotation ${caseId}`, 'rotation.mjs', env, 180000)
+  if (result.pass !== 1 || result.fail !== 0 || !new RegExp(`^PASS  rotation\\.${caseId} `, 'm').test(result.stdout)) {
+    console.error(`Verifikation rotation ${caseId}: kein grüner, ausgeführter Fall`)
+    failed = true
+  } else {
+    counts.rotation += 1
   }
 }
 
-// Die drei neuen Ketten werden im Standardlauf zusaetzlich gepinnt, damit ein
-// zufaelliger Rotationszeiger sie nicht monatelang verdeckt. Sie laufen durch
-// denselben Runner und dieselben realen Pfade wie im Rotationsbetrieb.
-for (const caseId of ['session-budget-rebudget', 'compression-rebudget', '429-fallback-persisted']) {
-  const result = spawnSync(process.execPath, [path.join(here, 'rotation.mjs')], {
-    stdio: 'inherit',
-    env: { ...process.env, FACTORY_TEST_CASE_ID: caseId },
-    timeout: 120000,
-  })
-  if (result.error) {
-    console.error(`Neuer Rotationsfall ${caseId} konnte nicht starten: ${result.error.message}`)
+// 3. State-/Runner-Selbsttest und der absichtlich rote run-all-Pfad.
+for (const script of ['rotation-state.mjs', 'run-all-self.mjs']) {
+  run(script, script, process.env, 300000)
+}
+
+// 4. Alle sieben echten Docker-Nutzerfälle, jeweils eigener Compose-Name/Port
+//    durch den vorhandenen Runner. Keine Änderung an den Projekten.
+if (process.env.FACTORY_DOCKER_E2E === '0') {
+  console.log('SKIP  docker_e2e — FACTORY_DOCKER_E2E=0')
+  failed = true
+} else {
+  for (const caseId of DOCKER_CASES) {
+    const env = { ...process.env, FACTORY_DOCKER_E2E_CASE: caseId }
+    const result = run(`docker ${caseId}`, 'docker-user-e2e.mjs', env, 600000)
+    if (result.pass !== 1 || result.fail !== 0 || !new RegExp(`^PASS  docker_e2e\\.${caseId} `, 'm').test(result.stdout)) {
+      console.error(`Verifikation docker ${caseId}: kein grüner, ausgeführter Fall`)
+      failed = true
+    } else {
+      counts.docker += 1
+    }
+  }
+
+  // 5. Eigener Stack ohne Workspace-Konfiguration: echte leere API, fester
+  //    host-pfadfreier Grund und genau eine deaktivierte, ehrliche UI-Option.
+  const empty = run('docker empty workspace', 'docker-empty-workspace-e2e.mjs', process.env, 600000)
+  if (empty.pass !== 1 || empty.fail !== 0 || !/^PASS  docker_e2e\.docker-user-workspace-empty /m.test(empty.stdout)) {
+    console.error('Verifikation docker empty: Leer-Katalog nicht grün')
     failed = true
-  } else if (result.status !== 0) {
-    failed = true
+  } else {
+    counts.empty = 1
   }
 }
+
+if (counts.rotation !== ROTATION_CASES.length) failed = true
+if (process.env.FACTORY_DOCKER_E2E !== '0' && counts.docker !== DOCKER_CASES.length) failed = true
+// Der Standardlauf ist nur dann ein Beweis, wenn Zahl und Exit zusammenpassen.
+// Einzelne Selbsttests koennen sonst FAIL melden und trotzdem mit Exit 0 enden.
+const expected = { e2e: 78, rotation: 9, docker: 7, empty: 1, pass: 102, fail: 0 }
+if (counts.e2e !== expected.e2e || counts.rotation !== expected.rotation ||
+    counts.docker !== expected.docker || counts.empty !== expected.empty ||
+    counts.pass !== expected.pass || counts.fail !== expected.fail) {
+  console.error(`Verifikation Summe: erwartet e2e=${expected.e2e} rotation=${expected.rotation} docker=${expected.docker} empty=${expected.empty} PASS=${expected.pass} FAIL=${expected.fail}`)
+  failed = true
+}
+console.log(`SUMMARY  e2e=${counts.e2e} rotation=${counts.rotation}/${ROTATION_CASES.length} docker=${counts.docker}/${DOCKER_CASES.length} empty=${counts.empty}`)
+console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail}`)
 process.exitCode = failed ? 1 : 0

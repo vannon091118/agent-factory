@@ -42,6 +42,9 @@ export function boardDigest(role = null) {
 export function routeUserPrompt(job, sessionText = '') {
   const parts = [`AUFTRAG:\n${job.task}`]
   if (job.context) parts.push(`KONTEXT:\n${job.context}`)
+  if (job.workspace) {
+    parts.push(`WORKSPACE (read-only): ${job.workspace} · Wurzel ${job.workspaceRoot || '(nicht aufgeloest)'}. Alle relativen Werkzeugpfade gelten gegen diesen Workspace.`)
+  }
   if (sessionText) parts.push(`SESSION-KONTEXT (persistiert, gewichtet, budgetiert):\n${sessionText}`)
   if (job.approvals?.length) parts.push(`FREIGABEN (Main-Agent):\n${job.approvals.join(', ')}`)
   parts.push(boardDigest(job.role))
