@@ -35,6 +35,10 @@ export async function readJson(file, fallback) {
 
 export const config = await readJson(path.join(FACTORY_DIR, 'config.json'), {})
 if (process.env.FACTORY_WORKERS) config.workers = Number(process.env.FACTORY_WORKERS)
+if (process.env.FACTORY_RPM_LIMIT) config.rpmLimit = Number(process.env.FACTORY_RPM_LIMIT)
+if (process.env.FACTORY_HEARTBEAT_MS) config.heartbeatMs = Number(process.env.FACTORY_HEARTBEAT_MS)
+if (process.env.FACTORY_MAX_DELEGATION_ROUNDS) config.maxDelegationRounds = Number(process.env.FACTORY_MAX_DELEGATION_ROUNDS)
+if (process.env.FACTORY_DELEGATION_WAIT_TIMEOUT_MS) config.delegationWaitTimeoutMs = Number(process.env.FACTORY_DELEGATION_WAIT_TIMEOUT_MS)
 if (process.env.FACTORY_WORKER_ROLES !== undefined) {
   config.workerRoles = String(process.env.FACTORY_WORKER_ROLES).split(',').map((r) => r.trim()).filter(Boolean)
 }

@@ -18,6 +18,8 @@
   "sessionContextBytes": 16000,
   "heartbeatMs": 30000,
   "contractRetries": 2,
+  "maxDelegationRounds": 10,
+  "delegationWaitTimeoutMs": 0,
   "rpmLimit": 40,
   "boardAutoReply": false,
   "requestTimeoutMs": 120000

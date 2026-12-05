@@ -29,7 +29,13 @@ const stub = http.createServer(async (req, res) => {
   const text = messages.map((message) => typeof message.content === 'string' ? message.content : '').join('\n')
   const role = [...text.matchAll(/role="([a-z0-9-]+)"/g)].at(-1)?.[1] || 'thinker'
   const hasTool = messages.some((message) => message.role === 'tool')
-  if (!hasTool) {
+  // Ein resumed Manager hat die Kind-Ergebnisse bereits im Prompt. Er darf
+  // nicht erneut delegieren, sondern antwortet direkt mit dem finalen Contract.
+  const resumed = text.includes('DELEGATIONS-RUNDE')
+  // Der code-researcher ist in dieser Kette der Leaf. Er antwortet direkt mit
+  // dem Contract; das Werkzeug-Loop wird am ersten thinker-Job geprueft. So
+  // bleibt die RPM-Budgetierung des echten Providers im Testfenster.
+  if (!hasTool && !resumed && role !== 'code-researcher') {
     const nextRole = { orchestrator: 'department-manager', 'department-manager': 'team-lead', 'team-lead': 'code-researcher' }[role]
     const delegation = Boolean(nextRole)
     res.writeHead(200, { 'Content-Type': 'application/json' })
@@ -57,7 +63,9 @@ const stub = http.createServer(async (req, res) => {
   const contract = {
     role,
     status: 'complete',
-    summary: `Session-API-Stub für ${role} hat die Konfiguration gelesen.`,
+    summary: role === 'code-researcher'
+      ? 'Session-API-Stub: Delegationskette geprueft.'
+      : `Session-API-Stub für ${role} hat die Konfiguration gelesen.`,
     evidence: [{ path: 'factory/config.json', line: 1, note: 'Session-API-Test' }],
     scope: 'Session-Manager und ein kleiner Batch.',
     acceptance: 'Session, Job, Digest und Batch sind per HTTP belegt.',
@@ -109,7 +117,7 @@ const waitJob = async (id) => {
   let last = null
   for (let i = 0; i < 160; i++) {
     last = await json(`${BASE}/api/jobs/${id}`)
-    if (last.state !== 'running' && last.state !== 'queued') return last
+    if (!['running', 'queued', 'waiting'].includes(last.state)) return last
     await sleep(100)
   }
   return last
@@ -250,7 +258,7 @@ try {
     orchestrator: true,
   })
   const boolDone = await waitJob(pickedBool.jobs[0].id)
-  ok('session.api.swarm_orchestrator_bool', pickedBool.jobs?.length === 1 && pickedBool.jobs[0]?.role === 'orchestrator' && pickedBool.policy?.orchestrator === true && boolDone.state === 'complete' && boolDone.exit === 0, JSON.stringify({ jobs: pickedBool.jobs?.map((entry) => entry.role), state: boolDone.state, exit: boolDone.exit }))
+  ok('session.api.swarm_orchestrator_bool', pickedBool.jobs?.length === 1 && pickedBool.jobs[0]?.role === 'orchestrator' && pickedBool.policy?.orchestrator === true && boolDone.state === 'complete' && boolDone.exit === 0, JSON.stringify({ jobs: pickedBool.jobs?.map((entry) => entry.role), state: boolDone.state, exit: boolDone.exit, error: boolDone.error || null, contractError: boolDone.contractError || null }))
 
   const after = await json(`${BASE}/api/sessions/${session.id}`)
   ok('session.api.jobs_counted', after.session?.jobs >= 4, String(after.session?.jobs))

@@ -26,6 +26,7 @@ npm run test:routing      # Routing-Matrix, Score-Persistenz, deterministischer 
 npm run test:sessions     # Capability-Registry, Budget, HTTP-Session-API, Orchestrator-Rolle
 npm run test:capabilities # Context/Output/Trust/Expiry und persistenter Registry-Snapshot
 npm run test:hierarchy    # Orchestrator -> Abteilungsmanager -> Teamlead -> Dev/QA
+npm run test:delegation   # Heartbeat-Wake und vierstufige Delegationskette
 ```
 
 Datenbank: `factory/data/factory.db` (gitignored, WAL, transaktional). Nach einem Absturz
@@ -154,7 +155,22 @@ die offenen Threads; bei leerem Board steht das ausdrücklich im Prompt. Währen
 mehrstufigen Tool-Laufs werden neue Board-Beiträge und Freigaben vor dem nächsten
 Modellschritt eingespielt, nicht erst im Folgejob; `POST /api/jobs/:id/release` schiebt
 eine Freigabe in den laufenden Job. Der Heartbeat läuft ohne zusätzlichen LLM-Call, hält
-aber die persistente Rolle `orchestrator` aktiv und schiebt autonome Missionen weiter. Ohne
+die persistente Rolle `orchestrator` aktiv und schiebt autonome Missionen weiter. Ein
+Manager, der auf seinen Kind-Baum wartet, belegt keinen Worker: sein Job steht auf
+`waiting`, sein Agent auf `idle`, und der Heartbeat weckt ihn bei Kind-Aktivität. Der
+schnelle Pfad weckt direkt nach dem letzten Kind-Ende; der Beat ist Keepalive,
+Sicherheitsnetz und Zustandsanzeige. `GET /api/status` zeigt dafür `waitingJobs` und
+`managerHeartbeat` (Orchestrator, letzte Aktivität, geweckte Manager). Ohne
+aktive Manager-Kette weckt ein an den Orchestrator adressierter Board-Ping einen
+expliziten Wake-Job, sofern eine aktive Session existiert; ohne Session wird der Skip
+getract statt einen Manager ohne Delegationsziel zu starten. Kommt der Ping waehrend einer
+aktiven Kette, bleibt er als Pending liegen und wird nach deren Ende erneut versucht,
+statt im Event-Cursor zu verschwinden. `config.delegationWaitTimeoutMs` ist standardmaessig
+`0` (kein Abbruch); ein Wert > 0 beendet einen haengenden Manager nach dieser Zeit sichtbar
+`blocked / exit 96`, die Kinder laufen weiter und der Baum bleibt lesbar. Ein spaeterer
+erfolgreicher Job derselben Rolle unter demselben Parent gilt nur dann als Reparatur,
+wenn er den Fehlversuch per `replaces_job_id` ausdruecklich referenziert: der alte Fehler
+bleibt im Trace sichtbar, blockiert den finalen `complete`-Contract aber nicht mehr. Ohne
 explizites Job-Modell verteilt der Smart Router Arbeit über **alle** konfigurierten Modelle
 der Key-Pools, bis RPM/Latenz oder ein 429 eine andere Route erzwingen (Agnes → NVIDIA →
 OpenRouter → Groq). Nach jedem Turn wird das Ergebnis als Score-Vektor pro Aufgabenklasse,
@@ -180,7 +196,8 @@ Riesenprompt.
 Für echte Projektarbeit startet `orchestrator` (Default B) eine **autonome Mission**:
 Planung → adversarialer Plan-Review → Implementierung → adversarialer Review → Härtung →
 Endabnahme → Push. Jede Stufe ist ein Orchestrator-Job; der Heartbeat startet die nächste
-erst, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist. Der Orchestrator
+erst, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist. Ein wartender
+Manager zählt dabei als aktiv, nicht als terminal. Der Orchestrator
 implementiert nichts selbst, sondern delegiert per
 `dispatch_job` an `department-manager`, diese an `team-lead`, Teamleads an
 `code-researcher`, `editor`, `crosscheck` oder `test-agent`. Die Hierarchie ist hart
@@ -192,8 +209,15 @@ Transaktion atomar geschrieben; auch parallele Batches können den 12er-Deckel
 nicht gemeinsam überschreiten. Ist ein
 Eintrag ungültig, wird kein einziger Job des Batches angelegt. Jeder Kind-Job trägt
 `parentId` und bleibt in derselben Session.
-Ein Manager, der `complete` meldet, ohne einen Kind-Job zu haben, gilt als ungültig;
-identische Delegationen werden dedupliziert, pro Parent sind höchstens 12 Kinder erlaubt.
+Ein Manager, der `complete` meldet, ohne einen Kind-Job zu haben, wird im selben
+Modell-Loop zur Delegation gezwungen; erst danach wird sein Contract akzeptiert. Ein
+Manager mit laufenden Kindern gibt seinen Worker frei und wird nach dem letzten
+Kind-Ende mit den Ergebnissen erneut aufgenommen. Die Delegationsschleife ist auf
+`config.maxDelegationRounds` (Default 10) begrenzt; danach endet sie sichtbar als
+`blocked`, nicht als stiller Erfolg. Ein fehlgeschlagenes Kind lässt sich nur durch einen
+Reparaturjob mit explizitem `replaces_job_id` ersetzen; ein beliebiger späterer Job
+derselben Rolle verdeckt den Fehler nicht. Identische Delegationen werden dedupliziert,
+pro Parent sind höchstens 12 Kinder erlaubt.
 Als Abnahme zählt nicht nur `exit 0`: jede Stufe braucht einen Contract mit `complete`,
 `scope`/`acceptance` und für Implementierung/Review/Härtung/Endabnahme `evidence`; auch die
 Kind-Jobs brauchen passende Contracts. Fehlt das, bleibt die Mission mit Grund stehen.
@@ -209,7 +233,8 @@ Test prüft, dass Digest und Prompt ihr Budget nie überschreiten und die wichti
 
 `orchestrator` ist eine echte, wählbare Rolle und wird als persistenter Agent geführt:
 Eine aktive Instanz, nicht ein neuer Chat pro Batch; der Heartbeat legt sie nach einem
-Retirement neu an. `board.checked` akzeptiert die Rolle `orchestrator`; der Dateiname
+Retirement neu an und weckt wartende Manager aus `idle`, sobald Kind-Aktivität vorliegt.
+`board.checked` akzeptiert die Rolle `orchestrator`; der Dateiname
 `orchestrator.mjs` wird als Alias darauf kanonisiert.
 
 Ohne Git-Repo oder ausdrückliche Freigabe endet die Push-Stufe als `blocked`; es gibt keinen
@@ -225,6 +250,14 @@ oder `{goal, role:"orchestrator"}` / `{goal, orchestrator:true}` für den persis
 Orchestrator-Run; `hierarchical:true` bleibt als Alias erhalten.
 Jobs nehmen optional `sessionId`; unbekannt oder geschlossen wird mit HTTP 400 abgewiesen.
 Ein Schwarm auf eine geschlossene Session liefert HTTP 409.
+
+`npm run test:delegation` prüft den Heartbeat-Wake ohne Worker: ein wartender Manager
+bleibt bei laufendem Kind `idle`, wird nach `job.end` vom Beat geweckt und wechselt auf
+`working`; der Wait-Kontext bleibt bis zum finalen Contract. Danach läuft eine echte
+vierstufige Kette Orchestrator → Abteilungsmanager → Teamlead → Editor über die HTTP-API
+gegen einen Stub, inklusive Resume-Contract, `job.waiting`/`manager.wake`-Spuren und dem
+Fall „Manager liefert `complete` ohne Kind“: Der Contract wird im selben Loop abgelehnt
+und der Manager muss delegieren. Der Test läuft bewusst ohne echte Provider-Keys.
 
 ## Testrotation
 

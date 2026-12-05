@@ -13,6 +13,8 @@ const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpar
 const statusCache = { jobs: [], status: null, routing: null, board: null }
 let entryMode = 'orchestrator'
 let sessionCache = []
+let sessionTouched = false
+let initialSessionPicked = false
 
 function kindOf(type) {
   if (type.startsWith('tool.')) return 'tool'
@@ -348,15 +350,20 @@ async function refresh() {
     syncProjects(sessionData.sessions || [])
     syncWorkspaces(workspaceData.workspaces || [])
     syncWorkspaceForSession(sessionData.sessions || [])
-    $('dot').className = 'dot ' + (status.running ? 'live' : '')
     $('m-queue').textContent = status.queue
     const runningJobs = status.runningJobs || (status.running ? [{ id: status.running }] : [])
-    $('m-running').textContent = runningJobs.length
-      ? runningJobs.map((j) => (j.role || 'job') + ' · ' + j.id.slice(-6)).join(' · ')
+    const waitingJobs = status.waitingJobs || []
+    $('dot').className = 'dot ' + ((status.running || runningJobs.length || waitingJobs.length) ? 'live' : '')
+    // Wartende Manager belegen keinen Worker, leben aber. Ohne diesen Zusatz
+    // wirkt der Heartbeat wie ein toter Prozess.
+    const activeJobs = [...runningJobs, ...waitingJobs.map((j) => ({ ...j, role: (j.role || 'job') + ' (wartet)' }))]
+    $('m-running').textContent = activeJobs.length
+      ? activeJobs.map((j) => j.role + ' · ' + j.id.slice(-6)).join(' · ')
       : '—'
     $('m-pings').textContent = status.board.pings
     $('m-model').textContent = status.modell || '—'
     statusCache.jobs = status.jobs || []
+    renderChats(sessionData.sessions || [])
     statusCache.status = status
     statusCache.routing = routing
     statusCache.board = board
@@ -566,38 +573,30 @@ $('jobform').addEventListener('submit', async (e) => {
   try {
     const role = $('role').value
     const workspace = $('workspace').value || ''
-    let sessionId = $('session').value || null
-    // Der Orchestrator braucht eine Session. Statt den Nutzer mit einem
-    // Pflichtdialog zu blockieren, legen wir sie aus dem Projektfeld an.
-    if (!sessionId && role === 'orchestrator' && entryMode === 'orchestrator') {
-      const project = $('project').value.trim()
-      const created = await api('/api/sessions', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: `Schnellstart ${new Date().toLocaleTimeString('de-DE')}`, project: project || workspace, workspace }),
-      })
-      await refresh()
-      $('session').value = created.id
-      sessionId = created.id
-    }
-    if (role === 'orchestrator' && entryMode === 'orchestrator' && !sessionId) {
-      toast('Erst eine Session anlegen oder auswaehlen');
+    const task = $('task').value.trim()
+    if (!task) { toast('Auftrag fehlt'); $('task').focus(); return }
+    // Jeder Turn gehoert zu einer Session. Fehlt die Auswahl, entsteht sie aus
+    // dem Auftrag — kein Pflichtdialog, kein "erst Session anlegen".
+    let sessionId
+    try {
+      sessionId = await ensureSession({ task })
+    } catch (error) {
+      toast(error.message)
       return
     }
     // Default B: Der Composer ist kein Job-Dispenser. Mit Session startet der
-    // Orchestrator eine Mission; nur ohne Session (oder im externen Modus) geht
-    // ein direkter Job raus.
-    const mission = role === 'orchestrator' && sessionId && entryMode === 'orchestrator'
+    // Orchestrator eine Mission; im externen Modus geht ein direkter Job raus.
+    const mission = role === 'orchestrator' && entryMode === 'orchestrator'
     const created = mission
       ? await api('/api/missions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ goal: [$('task').value, $('context').value].filter(Boolean).join('\n\n'), sessionId }),
+          body: JSON.stringify({ goal: [task, $('context').value].filter(Boolean).join('\n\n'), sessionId }),
         })
       : await api('/api/jobs', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role, task: $('task').value, context: $('context').value, sessionId, workspace }),
+          body: JSON.stringify({ role, task, context: $('context').value, sessionId, workspace }),
         })
     $('task').value = ''
     $('context').value = ''
@@ -774,38 +773,141 @@ function syncSessions(sessions) {
     label: `${s.name}${s.project ? ' · ' + s.project : ''}${s.workspace ? ' · ' + s.workspace : ''} (${s.bytes}/${s.budgetBytes} B)${s.state === 'closed' ? ' · geschlossen' : ''}`,
   }))]
   const signature = options.map((o) => o.id + o.label).join('|')
-  if (sel.dataset.signature === signature) return
-  sel.dataset.signature = signature
-  sel.innerHTML = options.map((o) => '<option value="' + esc(o.id) + '">' + esc(o.label) + '</option>').join('')
-  if (options.some((o) => o.id === current)) sel.value = current
+  if (sel.dataset.signature !== signature) {
+    sel.dataset.signature = signature
+    sel.innerHTML = options.map((o) => '<option value="' + esc(o.id) + '">' + esc(o.label) + '</option>').join('')
+    if (options.some((o) => o.id === current)) sel.value = current
+  }
+  // Chat-Einstieg: ohne explizite Auswahl die letzte aktive Session oeffnen,
+  // damit ein Turn nicht in einer neuen Wegwerf-Session landet.
+  if (!sessionTouched && !initialSessionPicked && !sel.value && sessions.length) {
+    const active = sessions.find((s) => s.state === 'active')
+    if (active) sel.value = active.id
+    initialSessionPicked = true
+  }
 }
 
-$('session').addEventListener('change', () => syncWorkspaceForSession())
+function turnState(job) {
+  return job.status || job.state || 'queued'
+}
 
-$('new-session').addEventListener('click', async () => {
-  const name = prompt('Session-Name')
-  if (!name) return
-  const project = $('project').value.trim()
+function selectSession(id) {
+  const sel = $('session')
+  if (sel.value !== id) sel.value = id
+  sessionTouched = true
+  syncWorkspaceForSession()
+  renderChats()
+}
+
+async function ensureSession({ task = '' } = {}) {
+  const current = $('session').value
+  if (current) {
+    const selected = sessionCache.find((s) => s.id === current)
+    if (selected?.state === 'closed') throw new Error('Session ist geschlossen')
+    return current
+  }
+  const cleaned = String(task || '').replace(/\s+/g, ' ').trim()
+  const name = cleaned.slice(0, 60) || `Chat ${new Date().toLocaleTimeString('de-DE')}`
+  const created = await api('/api/sessions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, project: $('project').value.trim(), workspace: $('workspace').value || '' }),
+  })
+  await refresh()
+  selectSession(created.id)
+  toast('Session angelegt · ' + created.name)
+  return created.id
+}
+
+function renderChats(sessions = sessionCache) {
+  const box = $('chats')
+  if (!box) return
+  const selected = $('session').value
+  const turnsOf = (id) => (statusCache.jobs || []).filter((job) => job.sessionId === id).slice(0, 4)
+  const signature = JSON.stringify([
+    selected,
+    sessions.map((s) => [s.id, s.name, s.project, s.state, s.jobs, s.bytes, s.budgetBytes, s.updatedAt,
+      turnsOf(s.id).map((j) => [j.id, turnState(j), j.exit, j.task])]),
+  ])
+  if (box.dataset.signature === signature) return
+  box.dataset.signature = signature
+  $('chat-count').textContent = sessions.length + ' · ' + sessions.filter((s) => s.state === 'active').length + ' aktiv'
+  if (!sessions.length) {
+    box.innerHTML = '<div class="chat-empty">Noch keine Session. Unten eine anlegen oder einfach einen Auftrag senden — die Session entsteht automatisch.</div>'
+    return
+  }
+  box.innerHTML = sessions.map((s) => {
+    const turns = turnsOf(s.id)
+    const hidden = Math.max(0, Number(s.jobs || 0) - turns.length)
+    return '<div class="chat' + (s.id === selected ? ' on' : '') + '" data-session="' + esc(s.id) + '" role="button" tabindex="0">' +
+      '<div class="chat-top"><span class="chat-name">' + esc(s.name) + '</span><span class="chat-meta">' + esc(s.state === 'closed' ? 'zu' : 'aktiv') + '</span></div>' +
+      '<div class="chat-meta">' + esc(s.project || 'ohne Projekt') + ' · ' + Number(s.jobs || 0) + ' Turns · ' + fmtTime(s.updatedAt) + '</div>' +
+      (turns.length
+        ? '<div class="chat-turns">' + turns.map((job) => '<div class="chat-turn" data-turn="' + esc(job.id) + '" role="button" tabindex="0">' +
+            '<span class="role">' + esc(job.role) + '</span>' +
+            '<span class="task">' + esc(String(job.task || '').replace(/\s+/g, ' ').slice(0, 64) || '—') + '</span>' +
+            '<span class="state">' + esc(turnState(job) + (job.exit === null || job.exit === undefined ? '' : ' ' + job.exit)) + '</span></div>').join('') + '</div>'
+        : '') +
+      (hidden ? '<div class="chat-meta">+' + hidden + ' ältere Turns</div>' : '') +
+      '</div>'
+  }).join('')
+}
+
+$('chats').addEventListener('click', (e) => {
+  const turn = e.target.closest('[data-turn]')
+  if (turn) { e.stopPropagation(); openJob(turn.dataset.turn); return }
+  const card = e.target.closest('[data-session]')
+  if (card) selectSession(card.dataset.session)
+})
+
+$('chats').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return
+  const turn = e.target.closest('[data-turn]')
+  if (turn) { e.preventDefault(); openJob(turn.dataset.turn); return }
+  const card = e.target.closest('[data-session]')
+  if (card) { e.preventDefault(); selectSession(card.dataset.session) }
+})
+
+$('chat-new').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const name = $('chat-name').value.trim()
+  if (!name) { $('chat-name').focus(); return }
   try {
     const created = await api('/api/sessions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, project, workspace: $('workspace').value || '' }),
+      body: JSON.stringify({ name, project: $('project').value.trim(), workspace: $('workspace').value || '' }),
     })
+    $('chat-name').value = ''
     await refresh()
-    $('session').value = created.id
+    selectSession(created.id)
     toast('Session angelegt · ' + created.name)
   } catch (error) { toast('Fehler: ' + error.message) }
 })
 
+$('session').addEventListener('change', () => {
+  sessionTouched = true
+  syncWorkspaceForSession()
+  renderChats()
+})
+
+$('new-session').addEventListener('click', () => {
+  $('chat-name').focus()
+  $('chat-name').scrollIntoView({ block: 'nearest' })
+})
+
 $('swarm').addEventListener('click', async () => {
-  const sessionId = $('session').value
-  if (!sessionId) { toast('Erst eine Session anlegen oder auswaehlen'); return }
-  if ($('session').selectedOptions[0]?.textContent.includes('geschlossen')) {
-    toast('Session ist geschlossen'); return
+  const goal = $('task').value.trim()
+  if (!goal) { toast('Ziel in das Auftragsfeld schreiben'); $('task').focus(); return }
+  let sessionId
+  try {
+    sessionId = await ensureSession({ task: goal })
+  } catch (error) {
+    toast(error.message)
+    return
   }
-  const goal = prompt('Schwarm-Ziel')
-  if (!goal) return
+  const selected = sessionCache.find((s) => s.id === sessionId)
+  if (selected?.state === 'closed') { toast('Session ist geschlossen'); return }
   try {
     const role = selectedSwarmRole()
     const started = await api('/api/sessions/' + encodeURIComponent(sessionId) + '/swarm', {
@@ -813,6 +915,7 @@ $('swarm').addEventListener('click', async () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ goal, role }),
     })
+    $('task').value = ''
     toast((started.policy?.orchestrator ? 'Orchestrator-Run gestartet · ' : 'Schwarm gestartet · ') + started.jobs.length + ' Jobs')
     refresh()
   } catch (error) { toast('Fehler: ' + error.message) }
@@ -830,19 +933,24 @@ $('close-session').addEventListener('click', async () => {
 })
 
 $('hierarchy').addEventListener('click', async () => {
-  const sessionId = $('session').value
-  if (!sessionId) { toast('Erst eine Session anlegen oder auswaehlen'); return }
-  if ($('session').selectedOptions[0]?.textContent.includes('geschlossen')) {
-    toast('Session ist geschlossen'); return
+  const goal = $('task').value.trim()
+  if (!goal) { toast('Projektauftrag in das Auftragsfeld schreiben'); $('task').focus(); return }
+  let sessionId
+  try {
+    sessionId = await ensureSession({ task: goal })
+  } catch (error) {
+    toast(error.message)
+    return
   }
-  const goal = prompt('Projektauftrag fuer den Orchestrator')
-  if (!goal) return
+  const selected = sessionCache.find((s) => s.id === sessionId)
+  if (selected?.state === 'closed') { toast('Session ist geschlossen'); return }
   try {
     const started = await api('/api/missions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ goal, sessionId }),
     })
+    $('task').value = ''
     toast('Mission gestartet · ' + started.job.id)
     refresh()
   } catch (error) { toast('Fehler: ' + error.message) }

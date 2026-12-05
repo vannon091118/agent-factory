@@ -46,6 +46,9 @@ function run(name, script, env = process.env, timeout = 300000) {
   const fail = (stdout.match(/^FAIL  /gm) || []).length
   counts.pass += pass
   counts.fail += fail
+  // Ein rotes Kind schreibt seinen FAIL oft nach stderr. Ein Exit-Code ohne
+  // PASS/FAIL-Zeile ist trotzdem ein Fehler, keine stille Null.
+  if (result.status !== 0 && fail === 0) counts.fail += 1
   if (result.error) {
     console.error(`Verifikation ${name} konnte nicht starten: ${result.error.message}`)
     failed = true

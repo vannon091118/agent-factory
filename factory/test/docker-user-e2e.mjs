@@ -164,6 +164,7 @@ const CASES = [
         else assert.equal(warmDone.state, 'complete', `UI-Warmup ${warmDone.state}/${warmDone.exit}`)
         await page.goto(ctx.base, { waitUntil: 'domcontentloaded', timeout: 20000 })
         await page.waitForSelector('#jobform', { timeout: 10000 })
+        assert.equal(await page.locator('#chats').isVisible(), true, 'Session-Chat-Übersicht ist nicht sichtbar')
         const title = await page.title()
         assert.match(title, /factory/i, `UI-Titel ${title}`)
 
@@ -185,6 +186,14 @@ const CASES = [
         assert.ok(mission.mission.sessionId, 'Mission ohne automatisch angelegte Session')
         const session = await ctx.json(`/api/sessions/${encodeURIComponent(mission.mission.sessionId)}`)
         assert.equal(session.session.project, 'factory', `Session-Projekt ${session.session.project}`)
+        // Die automatisch angelegte Session muss als ausgewaehlte Chat-Karte
+        // sichtbar sein, nicht nur im Dropdown existieren.
+        await page.waitForFunction((sid) => Boolean(document.querySelector(`#chats [data-session="${sid}"]`)), mission.mission.sessionId, { timeout: 15000 })
+        assert.equal(
+          await page.locator(`#chats [data-session="${mission.mission.sessionId}"]`).evaluate((el) => el.classList.contains('on')),
+          true,
+          'Session-Karte der Mission ist nicht ausgewaehlt',
+        )
         const done = await ctx.waitJob(job.id)
         if (ctx.live) {
           assert.ok(done.contract, `UI-Live-Job ohne Contract: ${done.state}/${done.exit}`)
@@ -215,21 +224,22 @@ const CASES = [
         assert.ok(responses.some((r) => r.url.endsWith('/api/missions') && r.method === 'POST' && r.status === 201), 'Kein sichtbarer Mission-POST im Netzwerk')
         assert.ok(responses.some((r) => r.url.includes('/api/trace') && r.status === 200), 'Kein /api/trace-Netzwerkverkehr')
 
-        // Der Schwarm-Knopf muss die gewaehlte Orchestrator-Rolle wirklich
-        // mitschicken. Sichtbarkeit allein wuerde einen kaputten Handler nicht
-        // erkennen; deshalb echter Klick, echter Dialog, echte API-Antwort.
+        // Der Schwarm-Knopf nimmt das Ziel aus dem sichtbaren Auftragsfeld,
+        // nicht aus einem Browser-Dialog. Geprueft wird der echte Klickpfad
+        // samt gesendetem Goal-Text in der API-Antwort.
         const swarmSession = await page.locator('#session').inputValue()
         assert.ok(swarmSession, 'Schwarm-Klick ohne ausgewaehlte Session')
         // Den Race vor dem ersten Rollen-Refresh nachstellen: Der Handler muss
         // trotz leerem Select unter Default B den Orchestrator waehlen.
         await page.evaluate(() => { document.querySelector('#role').value = '' })
         assert.equal(await page.locator('#role').inputValue(), '', 'Rollen-Select liess sich nicht leeren')
-        page.once('dialog', (dialog) => dialog.accept('UI-E2E: persistenter Orchestrator-Schwarm'))
+        await page.fill('#task', 'UI-E2E: persistenter Orchestrator-Schwarm')
         const swarmPosted = page.waitForResponse((response) => response.url().includes('/swarm') && response.request().method() === 'POST', { timeout: 15000 })
         await page.locator('#swarm').click()
         const swarmResponse = await swarmPosted
         assert.equal(swarmResponse.status(), 202, `Schwarm-POST HTTP ${swarmResponse.status()}`)
         const swarmStarted = await swarmResponse.json()
+        assert.equal(swarmResponse.request().postDataJSON()?.goal, 'UI-E2E: persistenter Orchestrator-Schwarm', 'Schwarm-Ziel nicht aus dem Auftragsfeld')
         assert.equal(swarmStarted.jobs?.length, 1, `Schwarm-Jobs ${swarmStarted.jobs?.length}`)
         assert.equal(swarmStarted.jobs[0]?.role, 'orchestrator', `Schwarm-Rolle ${swarmStarted.jobs[0]?.role}`)
         assert.equal(swarmStarted.policy?.orchestrator, true, 'Schwarm-Policy ohne Orchestrator')
@@ -969,7 +979,7 @@ ${providerBlock}
         let last = null
         for (let attempt = 0; attempt < (LIVE ? 1800 : 300); attempt += 1) {
           last = await this.json(`/api/jobs/${encodeURIComponent(id)}`)
-          if (last.state !== 'running' && last.state !== 'queued') return last
+          if (!['running', 'queued', 'waiting'].includes(last.state)) return last
           await sleep(LIVE ? 250 : 100)
         }
         throw new Error(`Docker-Job ${id} haengt: ${last?.state}`)

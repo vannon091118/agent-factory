@@ -26,6 +26,7 @@ export const jobFromRow = (row) =>
         sessionId: row.session_id || null,
         workspace: row.workspace || '',
         parentId: row.parent_id || null,
+        replacesJobId: row.replaces_job_id || null,
         threadId: row.thread_id,
         state: row.state,
         status: row.status,

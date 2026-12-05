@@ -111,6 +111,22 @@ try {
   const blockedChildMission = getMission(sixth.mission.id)
   ok('mission.blocked_child_blocks', blockedChildMission.state === 'blocked' && /Baumfehler/.test(blockedChildMission.stages[0].error || ''), `${blockedChildMission.state}/${blockedChildMission.stages[0].error}`)
 
+  // Ein reparierter Fehlversuch: derselbe Parent, dieselbe Rolle, spaeterer
+  // erfolgreicher Job. Der alte Fehler bleibt sichtbar, blockiert die Mission
+  // aber nicht mehr.
+  const repairSession = createSession({ name: 'Mission Reparatur', project: 'factory' })
+  const repaired = await startMission({ goal: 'Siebte Mission mit Reparatur.', sessionId: repairSession.id })
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), repaired.job.id)
+  run(`INSERT INTO jobs(id, role, task, state, exit, created_at, parent_id, session_id)
+       VALUES ('job-mission-repair-old', 'department-manager', 'alter Fehlversuch', 'blocked', NULL, ?, ?, ?)`, new Date().toISOString(), repaired.job.id, repairSession.id)
+  run(`INSERT INTO jobs(id, role, task, state, exit, created_at, parent_id, session_id)
+       VALUES ('job-mission-repair-old-child', 'team-lead', 'Kind des Fehlversuchs', 'failed', 1, ?, 'job-mission-repair-old', ?)`, new Date().toISOString(), repairSession.id)
+  run(`INSERT INTO jobs(id, role, task, state, exit, contract, replaces_job_id, created_at, parent_id, session_id)
+       VALUES ('job-mission-repair-new', 'department-manager', 'Reparatur', 'complete', 0, ?, 'job-mission-repair-old', ?, ?, ?)`, contractFor('department-manager'), new Date().toISOString(), repaired.job.id, repairSession.id)
+  await advanceMissions()
+  const repairedMission = getMission(repaired.mission.id)
+  ok('mission.repair_advances', repairedMission.stage === 'plan-review' && repairedMission.state !== 'blocked', `${repairedMission.state}/${repairedMission.stage}`)
+
   // Ein normaler Entwickler-Contract braucht laut Schema kein scope/acceptance.
   const devSession = createSession({ name: 'Mission Entwickler-Contract', project: 'factory' })
   const seventh = await startMission({ goal: 'Siebte Mission.', sessionId: devSession.id })

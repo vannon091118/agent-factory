@@ -26,12 +26,17 @@ function contractFor(role, messages = []) {
   const allText = messages.map((message) => (typeof message.content === 'string' ? message.content : '')).join('\n')
   const toolText = messages.filter((message) => message.role === 'tool').map((message) => String(message.content || '')).join('\n')
   const marker = /FACTORY_WORKSPACE=([A-Za-z0-9_-]+)/.exec(toolText)
+  // Das Board nennt die tatsaechlichen Rollen. Der Stub waehlt eine fremde
+  // Statusrolle, statt sich selbst zu pruefen; sonst scheitert der Contract
+  // genau dann, wenn ein anderer Agent bereits auf dem Board steht.
+  const statusRoles = [...allText.matchAll(/^- ([a-z0-9-]+) \((active|idle|working|blocked|done|waiting|retired)\)/gm)].map((match) => match[1])
+  const checkedRole = (role === 'orchestrator' && process.env.STUB_ORCHESTRATOR_CHECK) || statusRoles.find((entry) => entry !== role) || statusRoles[0] || role
   const board = {
     state: 'idle',
     summary: `Docker-E2E: ${role} hat den Auftrag abgeschlossen.`,
     openTasks: [],
     knownIssues: [],
-    checked: [role === 'orchestrator' && process.env.STUB_ORCHESTRATOR_CHECK ? process.env.STUB_ORCHESTRATOR_CHECK : 'orchestrator'],
+    checked: [checkedRole],
     handoff: 'Keine offenen Punkte.',
   }
   const contract = {

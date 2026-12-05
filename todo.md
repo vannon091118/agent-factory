@@ -5,7 +5,75 @@ nur für Punkte, die im unten beschriebenen **einen** Standardlauf oder in einem
 explizit genannten gezielten Lauf belegt wurden. Alles andere ist ausdrücklich
 `[historisch]` und kein frischer Beweis.
 
-## A. Modell-Capability-Registry (dieser Auftrag)
+## Sessions-Chat, Delegationsloop und Manager-Heartbeat (dieser Auftrag)
+
+Der Nutzer wollte Sessions und Schwarm-Turns wie eine Chat-Übersicht anwählbar machen,
+danach den letzten `invalid_contract`-Job untersuchen und den Orchestrator-Auftrag bis zur
+Erfüllung laufen lassen. Die letzte Korrektur war ausdrücklich: Der Manager wird mit einem
+Heartbeat am Leben gehalten und bei Aktivität aus `idle` geweckt, nicht als wartender
+Prozess blockiert.
+
+- [x] **Chat-Übersicht im UI:** persistentes Sessions-Panel mit Karten, Turn-Liste,
+  Inline-Anlage und Auswahl; ein Klick auf die Karte schaltet die Session wirklich um,
+  ein Klick auf den Turn öffnet die Akte. Ohne Auswahl legt `einreihen`/`schwarm` eine
+  Session aus dem Auftrag an, statt einen Pflichtdialog zu öffnen. Die Statusprojektion
+  liefert `sessionId`; ohne das Feld konnten Turns keiner Karte zugeordnet werden.
+- [x] **UI-Beweis:** echter Browser auf `127.0.0.1:7722` mit temporärer DB und lokalem
+  Stub. Inline-Session „Chat UI Test“ angelegt, Karte ausgewählt (`#chat-count` = 1 · 1
+  aktiv), Turn erzeugt und im Drawer geöffnet; ohne Session gestartet und automatisch
+  „UI-Test: Schwarm ohne Session legt automatisch an“ erhalten. Kartenklick wechselte
+  die Auswahl nachweislich auf `session-mxau7gfv-f6083c`. Das Layout wurde im Screenshot
+  geprüft; die Test-DB ist keine Repo-Datei und wird vor dem Commit entfernt.
+- [x] **Letzter Job diagnostiziert:** Der Testjob endete mit `invalid_contract` (exit 95),
+  weil der Stub keinen Kind-Job delegierte. Auf der Live-Instanz war der letzte Job
+  `crosscheck complete`; der Fehler ist also kein genereller Serverausfall, sondern die
+  fehlende Delegationsschleife. Genau die ist jetzt behoben.
+- [x] **Manager ohne Kind wird korrigiert:** `complete`/`complete_with_warnings` ohne
+  Kind-Job setzt den Contract-Fehler schon im Versuchslauf; der Retry fordert explizit
+  `dispatch_job`/`dispatch_jobs` und akzeptiert erst danach einen Contract. Kein stiller
+  `invalid_contract` mehr nach dem letzten Versuch.
+- [x] **Wartender Manager blockiert keinen Worker:** Manager-Jobs gehen nach dem
+  Delegieren auf `state='waiting'`, der Agent auf `idle`; der Worker-Slot wird frei.
+  `job_waits` speichert Runde und Wartezeit. Nach dem letzten direkten Kind-Ende wird
+  derselbe Agent (nicht irgendein Idle-Agent der Rolle) mit den Kind-Ergebnissen
+  resumed. Ein `job.end`-Event oder der Heartbeat weckt ihn; der direkte Pfad spart nur
+  die Beat-Latenz.
+- [x] **Heartbeat als Keepalive und Wake:** Der Beat hält den persistenten Orchestrator
+  aktiv, pflegt `manager_heartbeat` (Orchestrator, letzte Aktivität, wartende und
+  geweckte Manager), setzt wartende Manager auf `idle` und weckt sie bei Aktivität bzw.
+  terminalem Kind-Baum. Der Cursor verhindert, dass ein bereits konsumiertes Event den
+  Manager für immer schlafen lässt. Restart-Recovery queue't wartende Manager, deren
+  Kinder nicht mehr laufen.
+- [x] **Idle-Wake über Board-Aktivität:** Ein an den Orchestrator adressierter
+  Board-Ping weckt bei fehlender Manager-Kette einen expliziten Orchestrator-Job,
+  sofern eine aktive Session existiert; ohne Session wird der Skip getract. Der
+  Queue-Job selbst weckt keinen zweiten Manager.
+- [x] **Kein unendliches Warten, kein falsches Aufgeben:** `delegationWaitTimeoutMs`
+  ist standardmäßig `0` (kein Abbruch) und beendet bei einem expliziten Wert > 0 einen
+  wartenden Manager sichtbar `blocked / exit 96`. `complete` über einem direkten
+  `failed`/`blocked`-Kind wird als `invalid_contract` abgelehnt; das Delegationslimit
+  endet als `blocked / exit 96`.
+- [x] **Reparatur statt Sackgasse:** Ein späterer erfolgreicher Job derselben Rolle
+  unter demselben Parent ersetzt den Fehlversuch nur mit explizitem
+  `replaces_job_id`; der alte Fehler bleibt im Trace sichtbar. Missions-Gate und
+  finaler Contract nutzen dieselbe Regel.
+- [x] **Deckel und Missionsgate:** `config.maxDelegationRounds` (Default 10) beendet die
+  Schleife sichtbar als `blocked`, nicht als Erfolg. `waiting` zählt im Missionsbaum als
+  aktiv; die nächste Stufe startet erst nach dem finalen Manager-Contract.
+- [x] **Gezielte Tests:** `npm run test:delegation` grün (Heartbeat-Wake ohne Worker,
+  vierstufige Kette, Resume, `manager.wake`, fehlendes Kind wird korrigiert);
+  zusätzlich Timeout, Board-Wake inklusive Pending, Resume-Inhalt, der Negativfall
+  „blockiertes Kind darf nicht complete werden“ und der Reparatur-Erfolg;
+  `npm run test:sessions` grün inklusive `session-api`; `test:missions` 19/19;
+  `test:hierarchy` grün; `node --check` für alle geänderten Dateien.
+- [x] **Voller Standardlauf:** `npm test` Exit 0, `e2e=78 rotation=9/9 docker=8/8
+  empty=1`, `PASS=103 FAIL=0`; alle acht Docker-Fälle inklusive UI und Batch-Tool
+  grün. Die Reparatur Negativ-/Positivpfade laufen im Delegationstest mit.
+- [x] **Live-Instanz:** `agentfactory-daemon-1` auf `127.0.0.1:7717` mit dem neuen
+  Image neu gebaut; Health `source=docker`, Heartbeat frisch, `managerHeartbeat` mit
+  `boardPending`/`timedOut` sichtbar, Queue leer.
+
+## A. Modell-Capability-Registry (vorheriger Auftrag)
 
 Die Registry ist keine zweite Routing- oder Compression-Insel. Sie ist die eine
 Capability-Schicht, aus der Provider-Auflösung, Modellwahl, Output-Reservierung

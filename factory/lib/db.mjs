@@ -74,12 +74,22 @@ db.exec(`
     trimmed INTEGER NOT NULL DEFAULT 0,
     context_bytes INTEGER NOT NULL DEFAULT 0,
     context_window INTEGER NOT NULL DEFAULT 0,
+    replaces_job_id TEXT,
     created_at TEXT NOT NULL,
     started_at TEXT,
     finished_at TEXT
   );
   CREATE INDEX IF NOT EXISTS jobs_created ON jobs(created_at);
   CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state);
+  -- Ein Manager, der auf seinen kompletten Kind-Baum wartet, gibt seinen
+  -- Worker frei. Die Runde und der Wartezeitpunkt bleiben in SQLite, damit
+  -- ein Neustart die Delegationsschleife fortsetzen kann statt sie zu verlieren.
+  CREATE TABLE IF NOT EXISTS job_waits (
+    job_id TEXT PRIMARY KEY,
+    rounds INTEGER NOT NULL DEFAULT 0,
+    waiting_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
   CREATE TABLE IF NOT EXISTS threads (
     id TEXT PRIMARY KEY,
     title TEXT,
@@ -244,6 +254,7 @@ ensureColumn('jobs', 'approvals TEXT NOT NULL DEFAULT \'[]\'')
 ensureColumn('jobs', 'session_id TEXT')
 ensureColumn('jobs', 'parent_id TEXT')
 ensureColumn('jobs', 'workspace TEXT')
+ensureColumn('jobs', 'replaces_job_id TEXT')
 ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('agents', 'model TEXT')
 ensureColumn('agents', 'provider TEXT')

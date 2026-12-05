@@ -104,7 +104,7 @@ const waitJob = async (id) => {
   let last = null
   for (let i = 0; i < 160; i++) {
     last = await json(`${BASE}/api/jobs/${id}`)
-    if (last.state !== 'running' && last.state !== 'queued') return last
+    if (!['running', 'queued', 'waiting'].includes(last.state)) return last
     await sleep(100)
   }
   return last

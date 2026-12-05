@@ -188,12 +188,38 @@ function treeState(jobId) {
        UNION ALL
        SELECT j.id FROM jobs j JOIN tree t ON j.parent_id = t.id
      )
-     SELECT role, state, exit, contract FROM jobs WHERE id IN (SELECT id FROM tree)`,
+     SELECT rowid, id, parent_id, role, state, exit, contract, replaces_job_id FROM jobs WHERE id IN (SELECT id FROM tree)`,
     jobId,
   )
-  const active = rows.filter((r) => r.state === 'queued' || r.state === 'running').length
-  const failed = rows.filter((r) => ['failed', 'blocked', 'retired', 'complete_with_errors'].includes(r.state) || (r.exit !== null && Number(r.exit) !== 0)).length
+  // waiting ist kein terminaler Zustand: der Manager lebt, hat aber seinen
+  // Worker freigegeben. Die Stufe darf erst weiterziehen, wenn er nach dem
+  // Kind-Ende wieder aufgenommen und final abgenommen wurde.
+  const active = rows.filter((r) => r.state === 'queued' || r.state === 'running' || r.state === 'waiting').length
+  const failedRows = rows.filter((r) => ['failed', 'blocked', 'retired', 'complete_with_errors'].includes(r.state) || (r.exit !== null && Number(r.exit) !== 0))
+  // Ein spaeterer erfolgreicher Job derselben Rolle unter demselben Parent ist
+  // die Reparatur des Fehlversuchs. Der alte Job bleibt sichtbar, blockiert
+  // die Mission aber nicht mehr. Sonst waere "bis erfuellt" nach einem Fehler
+  // unerreichbar.
+  const superseded = new Set(failedRows.filter((row) => rows.some((later) =>
+    later.parent_id === row.parent_id &&
+    Number(later.rowid) > Number(row.rowid) &&
+    later.role === row.role &&
+    later.replaces_job_id === row.id &&
+    later.state === 'complete' &&
+    (later.exit === null || Number(later.exit) === 0),
+  )).map((row) => row.id))
+  const rowById = new Map(rows.map((row) => [row.id, row]))
+  const supersededBranch = (row) => {
+    let current = row
+    while (current) {
+      if (superseded.has(current.id)) return true
+      current = rowById.get(current.parent_id)
+    }
+    return false
+  }
+  const failed = failedRows.filter((row) => !supersededBranch(row)).length
   const gateFailed = rows.filter((r) => {
+    if (supersededBranch(r)) return false
     if (r.state !== 'complete' || (r.exit !== null && Number(r.exit) !== 0)) return false
     let contract = null
     try { contract = JSON.parse(r.contract || 'null') } catch {}
@@ -268,7 +294,7 @@ async function advanceMissionsInner() {
       } else continue
     }
     const job = get('SELECT * FROM jobs WHERE id = ?', current.job_id)
-    if (!job || job.state === 'queued' || job.state === 'running') continue
+    if (!job || job.state === 'queued' || job.state === 'running' || job.state === 'waiting') continue
     const tree = treeState(job.id)
     if (tree.active > 0) continue
     const gate = stageGate(job, current.stage)

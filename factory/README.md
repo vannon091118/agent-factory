@@ -169,6 +169,8 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   ausschließlich für diese drei Managerrollen sichtbar; Kind-Jobs tragen `parentId` und
   bleiben in derselben Session. `dispatch_jobs` validiert alle Einträge vor dem ersten
   Insert und schreibt den Batch über denselben `enqueueBatch`-Pfad wie der Nutzer-Schwarm.
+  Ein fehlgeschlagenes direktes Kind wird nur durch einen Reparaturjob mit
+  `replaces_job_id` ersetzt; gleiche Rolle allein reicht ausdrücklich nicht.
   Dedupe, Max-12 und Inserts laufen in einer `BEGIN IMMEDIATE`-Transaktion; auch zwei
   parallele Batches können den Deckel nicht gemeinsam überschreiten. Ein ungültiger
   Eintrag weist den ganzen Batch ab. Keine Rolle überspringt

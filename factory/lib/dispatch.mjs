@@ -18,7 +18,7 @@ const MAX_CONTEXT = 20000
 function entriesFrom(args = {}) {
   const raw = Array.isArray(args.jobs)
     ? args.jobs
-    : [{ role: args.role, task: args.task, context: args.context }]
+    : [{ role: args.role, task: args.task, context: args.context, replaces_job_id: args.replaces_job_id }]
   if (!raw.length) throw new Error('dispatch_jobs braucht mindestens einen Job')
   if (raw.length > MAX_CHILDREN) throw new Error(`dispatch: maximal ${MAX_CHILDREN} Kinder pro Job`)
   return raw.map((entry, index) => {
@@ -32,6 +32,7 @@ function entriesFrom(args = {}) {
       role,
       task: task.slice(0, MAX_TASK),
       context: String(entry.context ?? args.context ?? '').slice(0, MAX_CONTEXT),
+      replacesJobId: String(entry.replaces_job_id ?? '').trim() || null,
     }
   })
 }
@@ -41,6 +42,27 @@ function validateEntries(managerRole, entries) {
     if (!entry.role) throw new Error('dispatch_jobs: role fehlt')
     if (!HIERARCHY[managerRole].includes(entry.role)) {
       throw new Error(`Rolle ${managerRole} darf nicht an ${entry.role} delegieren`)
+    }
+  }
+}
+
+function isFailed(job) {
+  return ['failed', 'blocked', 'retired', 'complete_with_errors'].includes(job.state) ||
+    (job.exit !== null && Number(job.exit) !== 0)
+}
+
+function validateReplacements(context, entries) {
+  for (const entry of entries) {
+    if (!entry.replacesJobId) continue
+    const old = get('SELECT id, role, parent_id, state, exit FROM jobs WHERE id = ?', entry.replacesJobId)
+    if (!old || old.parent_id !== context.jobId) {
+      throw new Error(`dispatch: replaces_job_id ${entry.replacesJobId} ist kein direktes Kind dieses Jobs`)
+    }
+    if (old.role !== entry.role) {
+      throw new Error(`dispatch: replaces_job_id ${old.id} hat Rolle ${old.role}, der Reparaturjob ${entry.role}`)
+    }
+    if (!isFailed(old)) {
+      throw new Error(`dispatch: replaces_job_id ${old.id} ist nicht fehlgeschlagen (${old.state}/${old.exit ?? '-'})`)
     }
   }
 }
@@ -80,17 +102,19 @@ function planEntries(context, entries) {
   const pending = []
   const byKey = new Map()
   for (const entry of entries) {
-    const key = `${entry.role}\u0000${entry.task}`
+    const key = `${entry.role}\u0000${entry.task}\u0000${entry.replacesJobId || ''}`
     if (byKey.has(key)) {
       const duplicate = byKey.get(key)
       resolved.push({ slot: duplicate.slot, deduped: true })
       continue
     }
     const existing = get(
-      'SELECT id, role, state, parent_id FROM jobs WHERE parent_id = ? AND role = ? AND task = ? LIMIT 1',
+      `SELECT id, role, state, parent_id FROM jobs WHERE parent_id = ? AND role = ? AND task = ?
+         AND COALESCE(replaces_job_id, '') = ? LIMIT 1`,
       context.jobId,
       entry.role,
       entry.task,
+      entry.replacesJobId || '',
     )
     if (existing) {
       const planned = { slot: resultFor(existing, context.sessionId), deduped: true }
@@ -121,6 +145,7 @@ export async function dispatchJobs(context = {}, args = {}) {
     guard: () => {
       // Parent, Dedupe, Max-12 und Inserts laufen in derselben Transaktion.
       checkParent(context)
+      validateReplacements(context, entries)
       planned = planEntries(context, entries)
       const childCount = Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', context.jobId)?.n || 0)
       if (childCount + planned.pending.length > MAX_CHILDREN) {

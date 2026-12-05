@@ -47,7 +47,7 @@ async function waitJob(id) {
   let last = null
   for (let i = 0; i < 600; i++) {
     last = await json(`${BASE}/api/jobs/${id}`)
-    if (last.state !== 'running' && last.state !== 'queued') return last
+    if (!['running', 'queued', 'waiting'].includes(last.state)) return last
     await sleep(200)
   }
   throw new Error(`Job ${id} haengt: ${last?.state}`)

@@ -429,7 +429,7 @@ async function main() {
       let done = null
       for (let i = 0; i < 100; i++) {
         done = await json(`${base}/api/jobs/${queued.id}`)
-        if (done.state !== 'running' && done.state !== 'queued') return { queued, done }
+        if (!['running', 'queued', 'waiting'].includes(done.state)) return { queued, done }
         await sleep(120)
       }
       throw new Error(`Versionsjob ${queued.id} haengt: ${done?.state}`)
@@ -1160,7 +1160,7 @@ async function fallbackCheck(stubPort) {
     let done = null
     for (let i = 0; i < 100; i++) {
       done = await json(`${base}/api/jobs/${created.id}`)
-      if (done.state !== 'running' && done.state !== 'queued') break
+      if (!['running', 'queued', 'waiting'].includes(done.state)) break
       await sleep(150)
     }
     const trace = await json(`${base}/api/trace?limit=80`)

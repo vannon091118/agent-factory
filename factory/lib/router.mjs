@@ -124,6 +124,10 @@ export async function routingSnapshot(providerId = activeProviderId()) {
 }
 
 export function rpmLimitFor(providerId = activeProviderId(), fallback = 40) {
+  // Ein expliziter Betreiber-/Test-Deckel schlaegt die Capability. Sonst waere
+  // FACTORY_RPM_LIMIT nur ein Vorschlag, den eine gecachte 40er-Grenze ignoriert.
+  const override = Number(process.env.FACTORY_RPM_LIMIT || 0)
+  if (override > 0) return override
   const provider = getProvider(providerId)
   // Die aufgeloeste Capability kommt aus der Registry, nicht aus einem
   // zufaellig am Roh-Provider haengenden Feld. So wirkt auch ein per

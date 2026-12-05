@@ -27,6 +27,7 @@ const JOB_INPUT_SCHEMA = {
     role: { type: 'string', description: 'Direkt untergeordnete Rolle' },
     task: { type: 'string', description: 'Konkreter Auftrag mit Scope und Abnahme' },
     context: { type: 'string', description: 'Optionaler, knapper Eingangskontext' },
+    replaces_job_id: { type: 'string', description: 'Optional: ID eines frueheren fehlgeschlagenen direkten Kind-Jobs, den dieser Job repariert' },
   },
   required: ['role', 'task'],
 }

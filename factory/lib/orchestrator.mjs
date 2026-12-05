@@ -178,6 +178,376 @@ function setJob(id, fields) {
   run(`UPDATE jobs SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...keys.map((k) => fields[k]), id)
 }
 
+const MANAGER_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead'])
+const ACTIVE_CHILD_STATES = `('queued', 'running', 'waiting')`
+
+function waitRowFor(jobId) {
+  return get('SELECT * FROM job_waits WHERE job_id = ?', jobId) || null
+}
+
+function directChildren(jobId) {
+  return all(
+    `SELECT rowid, id, role, state, status, exit, contract, result_preview, replaces_job_id
+       FROM jobs WHERE parent_id = ? ORDER BY rowid ASC`,
+    jobId,
+  )
+}
+
+function activeChildren(jobId) {
+  return all(
+    `SELECT id, role, state FROM jobs WHERE parent_id = ? AND state IN ${ACTIVE_CHILD_STATES} ORDER BY rowid ASC`,
+    jobId,
+  )
+}
+
+function hasAnyChild(jobId) {
+  return Boolean(get('SELECT 1 AS x FROM jobs WHERE parent_id = ? LIMIT 1', jobId))
+}
+
+// Nur terminale Kinder duerfen in den Resume-Prompt. Ein laufendes Kind ist
+// kein Ergebnis; der Manager bleibt dann weiter im Wartezustand.
+function delegationReport(jobId) {
+  const rows = directChildren(jobId).filter((row) => !['queued', 'running', 'waiting'].includes(row.state))
+  if (!rows.length) return '- keine terminalen Kind-Jobs'
+  const parts = []
+  let total = 0
+  for (const row of rows) {
+    let contract = null
+    try { contract = JSON.parse(row.contract || 'null') } catch {}
+    const summary = String(contract?.summary || '').trim()
+    const body = String(row.result_preview || summary || '(kein Ergebnis)').trim()
+    const text = `[${row.role}] ${row.id} · ${row.state}/${row.status || '-'} · exit ${row.exit ?? '-'}\n${body.slice(0, 1600)}`
+    if (total + text.length > 8000) break
+    parts.push(text)
+    total += text.length
+  }
+  return parts.join('\n\n')
+}
+
+function resumeNote(round, report) {
+  return [
+    `DELEGATIONS-RUNDE ${round}: Deine direkt delegierten Jobs sind terminal.`,
+    'Ergebnisse:',
+    report,
+    '',
+    'Pruefe den urspruenglichen Auftrag gegen diese Ergebnisse. Ist er noch nicht erfuellt, delegiere gezielte Reparaturen per dispatch_job/dispatch_jobs. Ist er erfuellt, liefere den finalen Contract.',
+    'Erfinde keine Ergebnisse. Offene oder fehlgeschlagene Punkte bleiben offen und gehoeren in den Contract.',
+  ].join('\n')
+}
+
+// Ein wartender Manager belegt keinen Worker. Sobald kein direktes Kind mehr
+// aktiv ist, wird er wieder queued und im selben Prozess vom Pump aufgenommen.
+async function wakeParent(parentId, source = 'child_end') {
+  if (!parentId) return false
+  const parent = get('SELECT id, role, state, agent_id FROM jobs WHERE id = ?', parentId)
+  if (!parent || parent.state !== 'waiting') return false
+  if (activeChildren(parentId).length) return false
+  const claimed = run(
+    `UPDATE jobs SET state = 'queued', status = NULL, error = NULL WHERE id = ? AND state = 'waiting'`,
+    parentId,
+  )
+  if (!claimed.changes) return false
+  const agent = parent.agent_id ? get('SELECT * FROM agents WHERE id = ?', parent.agent_id) : null
+  if (agent) {
+    saveAgentStatus(agent, {
+      state: 'working',
+      summary: `Manager aus idle geweckt (${source}); Delegationsergebnisse werden geprueft.`,
+      openTasks: '[]',
+      knownIssues: '[]',
+      checked: '[]',
+      handoff: 'Kinder sind terminal; Resume laeuft.',
+    }, parentId)
+  }
+  await trace('manager.wake', {
+    jobId: parentId,
+    role: parent.role,
+    agentId: parent.agent_id || null,
+    quelle: source,
+    kinder: directChildren(parentId).length,
+    runde: Number(waitRowFor(parentId)?.rounds) || 0,
+  })
+  setImmediate(pump)
+  return true
+}
+
+function maxDelegationRounds() {
+  return Math.max(0, Math.min(10, Number(config.maxDelegationRounds ?? 3)))
+}
+
+function delegationWaitTimeoutMs() {
+  // 0 ist die bewusste Default-Einstellung: "bis erfuellt" heisst nicht
+  // "nach 30 Minuten aufgeben". Ein konfigurierter Wert > 0 setzt eine
+  // ausdrueckliche Obergrenze fuer haengende Kind-Baeume.
+  const value = Number(config.delegationWaitTimeoutMs ?? 0)
+  return value > 0 ? Math.max(1000, value) : 0
+}
+
+function markManagerIdle(agent, jobId, round, active = activeChildren(jobId)) {
+  if (!agent || agent.state !== 'active') return
+  saveAgentStatus(agent, {
+    state: 'idle',
+    summary: `Wartet auf Aktivitaet der Kind-Jobs (Runde ${Number(round) || 0}).`,
+    openTasks: JSON.stringify(active.map((child) => `${child.role}:${child.id}`)),
+    knownIssues: '[]',
+    checked: '[]',
+    handoff: 'Heartbeat haelt den Manager am Leben; Kind-Ende weckt ihn.',
+  }, jobId)
+}
+
+function clearWait(jobId) {
+  run('DELETE FROM job_waits WHERE job_id = ?', jobId)
+}
+
+function isFailedJob(row) {
+  return ['failed', 'blocked', 'retired', 'complete_with_errors'].includes(row.state) ||
+    (row.exit !== null && Number(row.exit) !== 0)
+}
+
+// Eine Reparatur ist ein spaeterer erfolgreicher Job derselben Rolle unter
+// demselben Parent. Der alte Fehlversuch bleibt im Trace sichtbar, zaehlt aber
+// nicht mehr als aktueller Abnahmegrund. Ohne diesen Schritt koennte ein
+// Manager nach einem fehlgeschlagenen Kind nie wieder "complete" erreichen.
+function effectiveFailures(rows) {
+  const failed = rows.filter(isFailedJob)
+  return failed.filter((row) => !rows.some((later) =>
+    Number(later.rowid) > Number(row.rowid) &&
+    later.role === row.role &&
+    later.replaces_job_id === row.id &&
+    later.state === 'complete' &&
+    (later.exit === null || Number(later.exit) === 0),
+  ))
+}
+
+function childFailureReason(jobId) {
+  const rows = directChildren(jobId)
+  const failed = effectiveFailures(rows)
+  if (!failed.length) return null
+  return `${failed.length} Kind-Job(s) nicht erfolgreich: ${failed.map((row) => `${row.role}:${row.id}/${row.state || row.exit}`).join(', ')}`
+}
+
+// Der Heartbeat ist der Keepalive des Managers, kein zweiter LLM-Loop. Er
+// haelt den persistenten Orchestrator aktiv, setzt wartende Manager auf idle
+// und weckt sie, sobald seit dem letzten Beat eine relevante Aktivitaet
+// stattgefunden hat. Der schnelle Pfad ruft wakeParent direkt nach dem letzten
+// Kind-Ende; dieser Beat ist das Sicherheitsnetz und die Zustandsanzeige.
+const MANAGER_ACTIVITY_TYPES = [
+  'job.queued', 'job.end', 'job.waiting', 'manager.wake',
+  'mission.stage', 'mission.complete', 'mission.blocked',
+  'board.post', 'board.comment', 'board.delivered', 'board.answered',
+]
+
+function recentManagerActivity() {
+  const cursor = Number(get(`SELECT value FROM meta WHERE key = 'manager_activity_cursor'`)?.value) || 0
+  const rows = all(
+    `SELECT seq, at, type, data FROM events WHERE seq > ? AND type IN (${MANAGER_ACTIVITY_TYPES.map(() => '?').join(',')}) ORDER BY seq ASC LIMIT 80`,
+    cursor,
+    ...MANAGER_ACTIVITY_TYPES,
+  )
+  return { cursor, rows, newest: rows.at(-1)?.seq || cursor }
+}
+
+const PENDING_BOARD_KEY = 'manager_pending_board_wake'
+
+function pendingBoardWake() {
+  try {
+    const pending = JSON.parse(get(`SELECT value FROM meta WHERE key = '${PENDING_BOARD_KEY}'`)?.value || 'null')
+    if (!pending?.at) return null
+    // Ein uralter Ping ist keine Aktivitaet mehr, sondern Ballast.
+    if (Date.now() - new Date(pending.at).getTime() > 7 * 24 * 60 * 60 * 1000) {
+      run(`DELETE FROM meta WHERE key = '${PENDING_BOARD_KEY}'`)
+      return null
+    }
+    return pending
+  } catch { return null }
+}
+
+function setPendingBoardWake(value) {
+  if (!value) {
+    run(`DELETE FROM meta WHERE key = '${PENDING_BOARD_KEY}'`)
+    return
+  }
+  run(
+    `INSERT INTO meta(key, value) VALUES ('${PENDING_BOARD_KEY}', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    JSON.stringify(value),
+  )
+}
+
+async function managerHeartbeat(lead) {
+  const activity = recentManagerActivity()
+  const previousPending = pendingBoardWake()
+  const waiting = all(
+    `SELECT j.id, j.role, j.agent_id, j.parent_id, w.rounds, w.waiting_at FROM jobs j
+       JOIN job_waits w ON w.job_id = j.id
+      WHERE j.state = 'waiting' ORDER BY j.created_at ASC`,
+  )
+  let woken = 0
+  let timedOut = 0
+  for (const job of waiting) {
+    const active = activeChildren(job.id)
+    const waitAge = job.waiting_at ? Date.now() - new Date(job.waiting_at).getTime() : 0
+    const waitTimeout = delegationWaitTimeoutMs()
+    if (active.length && waitTimeout > 0 && waitAge > waitTimeout) {
+      const at = nowIso()
+      const reason = `Delegations-Wartezeit von ${Math.round(waitTimeout / 1000)}s ueberschritten; ${active.length} Kind-Job(s) noch aktiv`
+      setJob(job.id, {
+        state: 'blocked', status: 'blocked', exit: 96, error: reason,
+        contract_error: reason, finished_at: at,
+      })
+      clearWait(job.id)
+      const agent = job.agent_id ? get('SELECT * FROM agents WHERE id = ?', job.agent_id) : null
+      if (agent && agent.state === 'active') {
+        saveAgentStatus(agent, {
+          state: 'blocked',
+          summary: reason,
+          openTasks: JSON.stringify(active.map((child) => `${child.role}:${child.id}`)),
+          knownIssues: JSON.stringify([reason]),
+          checked: '[]',
+          handoff: 'Manager wurde nach Warte-Timeout blockiert; Kinder laufen weiter, der Baum bleibt sichtbar.',
+        }, job.id)
+      }
+      await trace('manager.wait_timeout', { jobId: job.id, role: job.role, aktiv: active.map((child) => child.id), waitAgeMs: waitAge })
+      await wakeParent(job.parent_id, 'timeout')
+      timedOut += 1
+      continue
+    }
+    const agent = job.agent_id ? get('SELECT * FROM agents WHERE id = ?', job.agent_id) : null
+    const status = job.agent_id ? get('SELECT state, summary FROM agent_status WHERE agent_id = ?', job.agent_id) : null
+    if (agent && agent.state === 'active' && (status?.state !== 'idle' || !/wartet/i.test(status?.summary || ''))) {
+      // Zwischen Snapshot und Write kann der Job bereits geweckt worden sein.
+      if (get('SELECT state FROM jobs WHERE id = ?', job.id)?.state === 'waiting') {
+        markManagerIdle(agent, job.id, job.rounds)
+      }
+    }
+    // Der Wake haengt nicht am Event-Cursor: ein bereits konsumiertes
+    // job.end darf einen terminalen Kind-Baum nicht fuer immer schlafen
+    // lassen. Der Cursor dient der Anzeige, nicht der Korrektheit.
+    if (await wakeParent(job.id, 'heartbeat')) woken += 1
+  }
+  // Ein komplett idle Orchestrator wird nicht durch jeden Queue-Job geweckt:
+  // die Worker erledigen ihn. Wohl aber durch einen Board-Ping, der an ihn
+  // adressiert ist. Genau dafuer gibt es einen expliziten Wake-Job; ohne
+  // Session koennte dieser Manager nicht delegieren und wird nur getract.
+  let boardWake = activity.rows.find((row) => {
+    // Kommentare und Antworten sind ebenfalls Board-Aktivitaet; der Manager
+    // soll nicht nur auf neue Posts reagieren.
+    if (['board.comment', 'board.answered'].includes(row.type)) return true
+    if (!['board.post', 'board.delivered'].includes(row.type)) return false
+    try {
+      const data = JSON.parse(row.data || '{}')
+      if (row.type === 'board.delivered') return data.role === 'orchestrator'
+      const mentions = Array.isArray(data.mentions) ? data.mentions : String(data.mentions || '').split(',')
+      return mentions.map((entry) => String(entry).trim()).includes('orchestrator')
+    } catch { return false }
+  })
+  // Ein Ping, der waehrend einer aktiven Manager-Kette ankam, wird nicht durch
+  // den Cursor verschluckt: er bleibt als Pending liegen und wird nach dem
+  // Ende der Kette erneut versucht.
+  if (!boardWake && previousPending) {
+    boardWake = { type: previousPending.type, data: previousPending.data, seq: previousPending.seq }
+  }
+  let activityWake = null
+  if (boardWake) {
+    let payload = {}
+    try { payload = JSON.parse(boardWake.data || '{}') } catch {}
+    const activeLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state IN ('queued', 'running', 'waiting') LIMIT 1`)
+    const session = get(`SELECT id FROM sessions WHERE state = 'active' ORDER BY updated_at DESC LIMIT 1`)
+    if (!activeLead && session) {
+      try {
+        activityWake = await enqueue({
+          role: 'orchestrator',
+          sessionId: session.id,
+          task: `HEARTBEAT-WAKE: Board-Aktivitaet (${boardWake.type}). Pruefe Thread ${payload.threadId || 'unbekannt'} und den offenen Punkt. Delegiere die Arbeit oder melde blocked mit Grund; kein blosser Statusbericht.`,
+          context: 'Heartbeat hat eine an den Orchestrator adressierte Board-Aktivitaet erkannt und keine aktive Manager-Kette gefunden.',
+        })
+        setPendingBoardWake(null)
+        if (lead) saveAgentStatus(lead, {
+          state: 'working',
+          summary: `Heartbeat-Wake aus Board-Aktivitaet (${boardWake.type}).`,
+          openTasks: JSON.stringify([`board:${payload.threadId || 'unbekannt'}`]),
+          knownIssues: '[]',
+          checked: '[]',
+          handoff: 'Wake-Job wurde aus dem Heartbeat enqueued.',
+        }, activityWake.id)
+        await trace('manager.activity_wake', { jobId: activityWake.id, quelle: boardWake.type, threadId: payload.threadId || null, sessionId: session.id, eventSeq: boardWake.seq })
+      } catch (error) {
+        await trace('manager.activity_wake_error', { type: boardWake.type, fehler: error.message })
+      }
+    } else {
+      setPendingBoardWake({
+        type: boardWake.type,
+        data: JSON.stringify(payload),
+        seq: boardWake.seq,
+        at: previousPending?.seq === boardWake.seq ? previousPending.at : nowIso(),
+      })
+      if (!previousPending || previousPending.seq !== boardWake.seq) {
+        await trace('manager.activity_pending', {
+          type: boardWake.type,
+          grund: activeLead ? 'aktive Manager-Kette' : 'keine aktive Session',
+          eventSeq: boardWake.seq,
+        })
+      }
+    }
+  }
+  const activeManagers = Number(get(
+    `SELECT COUNT(*) AS n FROM jobs WHERE role IN ('orchestrator', 'department-manager', 'team-lead') AND state IN ('queued', 'running')`,
+  )?.n || 0)
+  const info = {
+    at: state.heartbeatAt,
+    orchestrator: lead?.id || null,
+    orchestratorState: lead?.state || null,
+    activity: activity.rows.length,
+    lastActivityAt: activity.rows.at(-1)?.at || null,
+    waiting: waiting.length,
+    woken,
+    timedOut,
+    activityWake: activityWake?.id || null,
+    boardPending: pendingBoardWake()?.seq || null,
+    activeManagers,
+  }
+  run(
+    `INSERT INTO meta(key, value) VALUES ('manager_heartbeat', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    JSON.stringify(info),
+  )
+  run(`INSERT INTO meta(key, value) VALUES ('manager_activity_cursor', ?)
+       ON CONFLICT(key) DO UPDATE SET value = excluded.value`, String(activity.newest))
+  if (woken || activity.rows.length) {
+    await trace('manager.heartbeat', info)
+  }
+  return info
+}
+
+// Ein Versuch = ein Score. Ein 429 auf Provider A und ein Erfolg auf B duerfen
+// nicht als ein einziger Turn fuer B verbucht werden. Der Aufrufer entscheidet,
+// ob der Versuch als waiting, complete oder route_failed zaehlt.
+function recordScores({ job, attemptOutcomes, contractError, status, result, providerId, model, tokens, startedMs }) {
+  const outcomes = attemptOutcomes.length
+    ? attemptOutcomes
+    : [{
+        provider: result?.provider || providerId,
+        model: result?.model || model.id,
+        ok: !contractError,
+        ms: Date.now() - startedMs,
+        tokens,
+        rotations: result?.rotations || 0,
+      }]
+  for (const outcome of outcomes) {
+    recordModelOutcome({
+      role: job.role,
+      task: job.task,
+      provider: outcome.provider,
+      model: outcome.model,
+      valid: Boolean(outcome.ok) && !contractError,
+      status: outcome.ok ? status : 'route_failed',
+      ms: outcome.ms || 0,
+      tokens: outcome.tokens || 0,
+      rotations: outcome.rotations || 0,
+    })
+  }
+}
+
+
 export async function init() {
   const broken = integrity()
   if (broken) throw new Error(`Datenbank beschaedigt (${DB_FILE}): ${broken}`)
@@ -223,6 +593,20 @@ export async function init() {
     }
   })
 
+  // Wartende Manager aus einem harten Abbruch wieder aufnehmen. Der Worker
+  // hat sie nie terminal gemacht; laufen ihre Kinder nicht mehr, muessen sie
+  // erneut in die Queue, sonst haengt die Delegationskette fuer immer.
+  for (const wait of all('SELECT * FROM job_waits')) {
+    const parent = get('SELECT id, state FROM jobs WHERE id = ?', wait.job_id)
+    if (!parent || parent.state !== 'waiting') {
+      clearWait(wait.job_id)
+      continue
+    }
+    if (!activeChildren(wait.job_id).length) {
+      await wakeParent(wait.job_id, 'restart')
+    }
+  }
+
   const lead = ensureAgent('orchestrator')
   await trace('orchestrator.persistent', { agentId: lead.id, role: lead.role, entry: 'B' })
 
@@ -249,6 +633,9 @@ function heartbeat() {
   const running = get(`SELECT id FROM jobs WHERE state = 'running' LIMIT 1`)?.id || null
   // Management, nicht nur Monitoring: ein haengender/leerer Worker wird angestossen.
   if (queued && work.active === 0) pump()
+  // Keepalive + Wake: der persistente Manager bleibt aktiv, wartende Manager
+  // stehen idle und werden bei Aktivitaet aus idle geholt.
+  void managerHeartbeat(lead).catch((error) => trace('manager.heartbeat_error', { error: error.message }).catch(() => {}))
   // Der Heartbeat ist der Taktgeber der autonomen Mission, nicht nur ein Ping.
   void advanceMissions().catch((error) => trace('mission.advance_error', { error: error.message }).catch(() => {}))
   tx(() => {
@@ -266,6 +653,15 @@ function startHeartbeat() {
   const every = Math.max(5000, Number(config.heartbeatMs || 30000))
   state.heartbeatTimer = setInterval(heartbeat, every)
   state.heartbeatTimer.unref?.()
+}
+
+// Testbarer Einzelbeat ohne Timer. Der Heartbeat selbst bleibt bewusst ein
+// duenner Taktgeber; diese Funktion macht nur den Keepalive/Wake-Schritt
+// wiederholbar und ohne auf 30 Sekunden zu warten.
+export async function heartbeatNow() {
+  state.heartbeatAt = nowIso()
+  const lead = ensureAgent('orchestrator')
+  return managerHeartbeat(lead)
 }
 
 function trimContext(job, limitBytes) {
@@ -292,6 +688,8 @@ export function fitPromptText(text, limitBytes) {
 
 async function runJob(job) {
   const startedMs = Date.now()
+  const previousWait = waitRowFor(job.id)
+  const resumed = Boolean(previousWait)
   job.startedAt = nowIso()
   const mode = state.roleModes[job.role] || 'normal'
   let roleDef
@@ -304,10 +702,17 @@ async function runJob(job) {
     job.workspaceRoot = workspace?.root || ROOT
     job.workspaceReadOnly = workspace?.readOnly === true
     roleDef = await loadRole(job.role, mode, state.dynamicRoles)
-    agent = ensureAgent(job.role, 'main', true)
+    // Ein Resume gehoert zu derselben Manager-Instanz. Nicht irgendeinen
+    // anderen idle Agenten der Rolle greifen, sonst wechselt der Manager
+    // mitten in der Delegationskette und der Heartbeat pflegt die falsche Row.
+    const previousAgent = resumed && job.agentId
+      ? get(`SELECT * FROM agents WHERE id = ? AND state = 'active'`, job.agentId)
+      : null
+    agent = previousAgent ? agentFromRow(previousAgent) : ensureAgent(job.role, 'main', true)
     job.agentId = agent.id
     run('UPDATE jobs SET agent_id = ? WHERE id = ?', agent.id, job.id)
-    run('UPDATE agents SET jobs = jobs + 1 WHERE id = ?', agent.id)
+    // Ein Resume ist derselbe Job, kein zweiter Auftrag.
+    if (!resumed) run('UPDATE agents SET jobs = jobs + 1 WHERE id = ?', agent.id)
     saveAgentStatus(agent, {
       state: 'working',
       summary: `Job ${job.id} gestartet`,
@@ -320,7 +725,9 @@ async function runJob(job) {
   } catch (error) {
     const finished = nowIso()
     setJob(job.id, { state: 'failed', exit: 97, error: error.message, finished_at: finished })
+    clearWait(job.id)
     await trace('job.end', { jobId: job.id, role: job.role, status: 'failed', exit: 97, fehler: error.message })
+    await wakeParent(job.parentId, 'child_end')
     job.state = 'failed'
     job.exit = 97
     job.error = error.message
@@ -466,6 +873,18 @@ async function runJob(job) {
     { role: 'system', content: systemContent },
     { role: 'user', content: prompt.text },
   ]
+  if (previousWait) {
+    const report = delegationReport(job.id)
+    const note = resumeNote(Number(previousWait.rounds) || 0, report)
+    messages.push({ role: 'user', content: note })
+    await trace('job.resume_context', {
+      jobId: job.id,
+      role: job.role,
+      runde: Number(previousWait.rounds) || 0,
+      kinder: directChildren(job.id).length,
+      zeichen: note.length,
+    })
+  }
   const seenNotes = new Set()
   const seenApprovals = new Set(job.approvals || [])
 
@@ -531,6 +950,12 @@ async function runJob(job) {
       await trace('job.contract_normalized', { jobId: job.id, role: job.role, felder: normalized })
     }
     contractError = validateContract(state.contractSchema, job.role, contract)
+    // Ein Manager, der ohne jeden Kind-Job "complete" meldet, hat nicht
+    // orchestriert. Das ist ein Contract-Fehler und wird im selben Loop
+    // korrigiert, nicht erst nach dem letzten Versuch entdeckt.
+    if (!contractError && MANAGER_ROLES.has(job.role) && ['complete', 'complete_with_warnings'].includes(contract?.status) && !hasAnyChild(job.id)) {
+      contractError = `${job.role} hat keinen Kind-Job delegiert`
+    }
     for (const outcome of response.outcomes || []) {
       attemptOutcomes.push({ ...outcome, ok: Boolean(outcome.ok) && !contractError })
     }
@@ -546,7 +971,9 @@ async function runJob(job) {
       messages.push({ role: 'assistant', content: response.content || '' })
       messages.push({
         role: 'user',
-        content: `Dein CONTRACT-Block ist ungueltig: ${contractError}. Liefere denselben Report erneut, nur mit korrigiertem CONTRACT-Block.`,
+        content: /keinen Kind-Job/.test(contractError)
+          ? `Dein CONTRACT ist ungueltig: ${contractError}. Delegiere jetzt per dispatch_job oder dispatch_jobs mindestens einen Kind-Job und liefere erst danach einen Contract. Ein Report ohne Delegation zaehlt nicht.`
+          : `Dein CONTRACT-Block ist ungueltig: ${contractError}. Liefere denselben Report erneut, nur mit korrigiertem CONTRACT-Block.`,
       })
     }
   }
@@ -555,24 +982,86 @@ async function runJob(job) {
   // naechste Job den freien Platz sofort bekommen.
   releaseRoute(selection)
 
-  // Ein Manager, der "complete" meldet, ohne einen einzigen Job delegiert zu
-  // haben, hat nicht orchestriert. Blockierte Manager duerfen ohne Kind enden.
-  const managerRoles = ['orchestrator', 'department-manager', 'team-lead']
-  if (!contractError && managerRoles.includes(job.role) && ['complete', 'complete_with_warnings'].includes(contract?.status)) {
-    const child = get('SELECT 1 AS x FROM jobs WHERE parent_id = ? LIMIT 1', job.id)
-    if (!child) contractError = `${job.role} hat keinen Kind-Job delegiert`
+  // Ein Manager ist erst fertig, wenn sein direkter Kind-Baum terminal ist.
+  // Er gibt den Worker frei, geht auf idle und wird vom Heartbeat (oder direkt
+  // nach dem letzten Kind-Ende) mit den Ergebnissen wieder geweckt.
+  const active = MANAGER_ROLES.has(job.role) ? activeChildren(job.id) : []
+  if (active.length) {
+    const round = Number(previousWait?.rounds) || 0
+    const limit = maxDelegationRounds()
+    if (round >= limit) {
+      contractError = `${job.role} hat das Delegationslimit von ${limit} Runden erreicht; ${active.length} Kind-Job(s) sind noch aktiv`
+      await trace('manager.delegation_limit', { jobId: job.id, role: job.role, runde: round, limit, aktiv: active.map((child) => child.id) })
+    } else {
+      const nextRound = round + 1
+      const at = nowIso()
+      const waitUsage = result?.usage || null
+      const waitTokens = (waitUsage?.prompt_tokens || 0) + (waitUsage?.completion_tokens || 0)
+      run(
+        `INSERT INTO job_waits(job_id, rounds, waiting_at, updated_at) VALUES (?, ?, ?, ?)
+         ON CONFLICT(job_id) DO UPDATE SET rounds = excluded.rounds, updated_at = excluded.updated_at`,
+        job.id, nextRound, at, at,
+      )
+      setJob(job.id, {
+        state: 'waiting',
+        status: 'waiting',
+        exit: null,
+        error: null,
+        finished_at: null,
+        contract: contract ? JSON.stringify(contract) : null,
+        contract_error: contractError,
+        result: result?.content || '',
+        result_preview: (result?.content || '').slice(0, 4000),
+        model: result?.model || model.id,
+        provider: result?.provider || providerId,
+        usage: waitUsage ? JSON.stringify(waitUsage) : null,
+        key_id: result?.key || null,
+      })
+      if (agent) {
+        run('UPDATE agents SET tokens = tokens + ? WHERE id = ?', waitTokens, agent.id)
+        markManagerIdle(agent, job.id, nextRound, active)
+      }
+      try {
+        recordScores({ job, attemptOutcomes, contractError, status: 'waiting', result, providerId, model, tokens: waitTokens, startedMs })
+      } catch (error) {
+        await trace('routing.score_error', { jobId: job.id, role: job.role, fehler: error.message })
+      }
+      await trace('job.waiting', {
+        jobId: job.id,
+        role: job.role,
+        agentId: agent?.id || null,
+        runde: nextRound,
+        limit,
+        kinder: active.map((child) => `${child.role}:${child.id}`),
+      })
+      // Race: Das letzte Kind kann zwischen Contract und Wartezustand fertig
+      // geworden sein. Dann sofort wecken statt auf den Heartbeat zu warten.
+      await wakeParent(job.id, 'child_end')
+      return { ...job, state: 'waiting', status: 'waiting', contract, contractError, usage: waitUsage, finishedAt: null }
+    }
+  }
+
+  // "Complete" ueber einem fehlgeschlagenen direkten Kind ist keine Abnahme.
+  // Der Manager hatte im Resume die Ergebnisse; wenn er sie ignoriert, wird
+  // der Contract abgelehnt. Blockierte/teilweise Manager duerfen das melden.
+  if (!contractError && MANAGER_ROLES.has(job.role) && ['complete', 'complete_with_warnings'].includes(contract?.status)) {
+    const failure = childFailureReason(job.id)
+    if (failure) contractError = failure
   }
 
   const finishedAt = nowIso()
-  const status = contractError ? 'invalid_contract' : contract?.status || 'blocked'
-  const exit = contractError ? 95 : statusToExit(contract?.status)
+  const limitReached = /Delegationslimit/.test(contractError || '')
+  const status = limitReached ? 'blocked' : contractError ? 'invalid_contract' : contract?.status || 'blocked'
+  const exit = limitReached ? 96 : contractError ? 95 : statusToExit(contract?.status)
   const jobState = exit === 0 ? 'complete' : status === 'blocked' ? 'blocked' : 'complete_with_errors'
   const usage = result?.usage || null
   const tokens = (usage?.prompt_tokens || 0) + (usage?.completion_tokens || 0)
 
   if (agent) {
     saveAgentStatus(agent, statusForContract(
-      contract,
+      // Bei einem Contract-Fehler darf board.state nicht den Fehler uebermalen.
+      // Sonst steht der Agent auf "done", waehrend der Job invalid ist.
+      contractError ? null : contract,
       contractError ? 'blocked' : jobState === 'complete' ? 'idle' : 'blocked',
       contractError || contract?.summary || status,
     ), job.id)
@@ -594,6 +1083,7 @@ async function runJob(job) {
     context_bytes: Buffer.byteLength(job.context || '', 'utf8'),
     context_window: modelConfig(result?.model || job.model, result?.provider || providerId).contextWindow,
   })
+  clearWait(job.id)
 
   if (agent) {
     run('UPDATE agents SET tokens = tokens + ? WHERE id = ?', tokens, agent.id)
@@ -608,31 +1098,7 @@ async function runJob(job) {
   })
 
   try {
-    const outcomes = attemptOutcomes.length
-      ? attemptOutcomes
-      : [{
-          provider: result?.provider || providerId,
-          model: result?.model || model.id,
-          ok: !contractError,
-          ms: Date.now() - startedMs,
-          tokens,
-          rotations: result?.rotations || 0,
-        }]
-    // Ein Versuch = ein Score. Ein 429 auf Provider A und ein Erfolg auf B
-    // duerfen nicht als ein einziger Turn fuer B verbucht werden.
-    for (const outcome of outcomes) {
-      recordModelOutcome({
-        role: job.role,
-        task: job.task,
-        provider: outcome.provider,
-        model: outcome.model,
-        valid: Boolean(outcome.ok) && !contractError,
-        status: outcome.ok ? status : 'route_failed',
-        ms: outcome.ms || 0,
-        tokens: outcome.tokens || 0,
-        rotations: outcome.rotations || 0,
-      })
-    }
+    recordScores({ job, attemptOutcomes, contractError, status, result, providerId, model, tokens, startedMs })
   } catch (error) {
     await trace('routing.score_error', { jobId: job.id, role: job.role, fehler: error.message })
   }
@@ -656,6 +1122,10 @@ async function runJob(job) {
   if (job.threadId) {
     await commentOnThread(job.threadId, job.role, (result?.content || '').slice(0, 4000) || '(leer)')
   }
+
+  // Der Eltern-Manager wartet ohne Worker. Erst jetzt ist sein direktes Kind
+  // terminal; der Heartbeat ist der Fallback, wenn dieser Event verloren geht.
+  await wakeParent(job.parentId, 'child_end')
 
   return {
     ...job,
@@ -722,12 +1192,13 @@ async function pump() {
     if (!row) {
       if (whitelist) {
         const blocked = all(
-          `SELECT id, role FROM jobs WHERE state = 'queued' AND role NOT IN (${whitelist.map(() => '?').join(',')})`,
+          `SELECT id, role, parent_id FROM jobs WHERE state = 'queued' AND role NOT IN (${whitelist.map(() => '?').join(',')})`,
           ...whitelist,
         )
         for (const job of blocked) {
           setJob(job.id, { state: 'blocked', exit: 98, error: `Rolle ${job.role} ist nicht in config.workerRoles`, finished_at: nowIso() })
           trace('queue.whitelist_blocked', { jobId: job.id, role: job.role })
+          void wakeParent(job.parent_id, 'child_end')
         }
       }
       break
@@ -749,6 +1220,7 @@ async function pump() {
         const finished = nowIso()
         const exit = error.code === 'no_key' ? 3 : 99
         setJob(job.id, { state: 'failed', exit, error: error.message, finished_at: finished })
+        clearWait(job.id)
         statusForJobError(job, error)
         try {
           recordModelOutcome({
@@ -768,6 +1240,7 @@ async function pump() {
           exit,
           fehler: error.message,
         })
+        await wakeParent(job.parentId, 'child_end')
       } finally {
         work.active -= 1
         if (!state.shuttingDown && get(`SELECT 1 AS x FROM jobs WHERE state = 'queued' LIMIT 1`)) setImmediate(pump)
@@ -776,7 +1249,7 @@ async function pump() {
   }
 }
 
-function queuedJob({ role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '' }) {
+function queuedJob({ role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null }) {
   if (!role || !task) throw Object.assign(new Error('role und task sind Pflicht'), { code: 'bad_request' })
   let cleanWorkspace = ''
   if (sessionId) {
@@ -803,6 +1276,7 @@ function queuedJob({ role, task, context = '', model, threadId = null, approvals
     sessionId: sessionId || null,
     workspace: cleanWorkspace || null,
     parentId: parentId || null,
+    replacesJobId: replacesJobId || null,
     threadId,
     state: 'queued',
     createdAt: nowIso(),
@@ -834,8 +1308,8 @@ function enqueueBatchInTx(inputs = []) {
   const jobs = list.map((input) => queuedJob(input || {}))
   for (const job of jobs) {
     run(
-      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)`,
+      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?)`,
       job.id,
       state.runId,
       job.role,
@@ -848,6 +1322,7 @@ function enqueueBatchInTx(inputs = []) {
       job.sessionId,
       job.parentId,
       job.workspace,
+      job.replacesJobId,
     )
   }
   return jobs
@@ -996,6 +1471,10 @@ export function status() {
   const agents = all('SELECT * FROM agents ORDER BY created_at ASC, rowid ASC').map(agentFromRow)
   const runningJobs = all(`SELECT id, role, started_at FROM jobs WHERE state = 'running' ORDER BY started_at ASC`)
     .map((row) => ({ id: row.id, role: row.role, startedAt: row.started_at }))
+  const waitingJobs = all(`SELECT id, role, started_at FROM jobs WHERE state = 'waiting' ORDER BY started_at ASC`)
+    .map((row) => ({ id: row.id, role: row.role, startedAt: row.started_at }))
+  let managerHeartbeatInfo = null
+  try { managerHeartbeatInfo = JSON.parse(get(`SELECT value FROM meta WHERE key = 'manager_heartbeat'`)?.value || 'null') } catch {}
 
   return {
     ok: true,
@@ -1019,10 +1498,13 @@ export function status() {
     },
     running: runningJobs[0]?.id || null,
     runningJobs,
+    waitingJobs,
+    managerHeartbeat: managerHeartbeatInfo,
     queue: get(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'queued'`).n,
     jobs: jobs.map((j) => ({
       id: j.id,
       role: j.role,
+      sessionId: j.sessionId || null,
       workspace: j.workspace || null,
       state: j.state,
       status: j.status || null,

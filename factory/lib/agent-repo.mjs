@@ -23,7 +23,7 @@ export function ensureAgent(role, owner = 'main', exclusive = false) {
     : exclusive
     ? get(
         `SELECT * FROM agents a WHERE a.role = ? AND a.state = 'active'
-         AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.agent_id = a.id AND j.state = 'running')
+         AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.agent_id = a.id AND j.state IN ('running', 'waiting'))
          ORDER BY a.jobs ASC, a.created_at ASC LIMIT 1`,
         role,
       )
