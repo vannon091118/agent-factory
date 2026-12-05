@@ -22,6 +22,7 @@ const ROTATION_CASES = [
 const DOCKER_CASES = [
   'docker-user-session-job-routing',
   'docker-user-swarm-batch',
+  'docker-user-orchestrator-batch-tool',
   'docker-user-ui-router',
   'docker-user-workspace-selection',
   'docker-user-mission-start',
@@ -115,7 +116,7 @@ if (counts.rotation !== ROTATION_CASES.length) failed = true
 if (process.env.FACTORY_DOCKER_E2E !== '0' && counts.docker !== DOCKER_CASES.length) failed = true
 // Der Standardlauf ist nur dann ein Beweis, wenn Zahl und Exit zusammenpassen.
 // Einzelne Selbsttests koennen sonst FAIL melden und trotzdem mit Exit 0 enden.
-const expected = { e2e: 78, rotation: 9, docker: 7, empty: 1, pass: 102, fail: 0 }
+const expected = { e2e: 78, rotation: 9, docker: 8, empty: 1, pass: 103, fail: 0 }
 if (counts.e2e !== expected.e2e || counts.rotation !== expected.rotation ||
     counts.docker !== expected.docker || counts.empty !== expected.empty ||
     counts.pass !== expected.pass || counts.fail !== expected.fail) {

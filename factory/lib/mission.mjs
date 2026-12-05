@@ -59,7 +59,7 @@ function promptFor(mission, index, previous = []) {
     '',
     `AUFTRAG DIESER STUFE: ${stage.instruction}`,
     '',
-    'Du bist der Lead Developer und Projektmanager. Du löst nichts selbst: du delegierst per dispatch_job an einen Abteilungsmanager; dieser delegiert an Teamleads; Teamleads an Entwickler/QA.',
+    'Du bist der Lead Developer und Projektmanager. Du löst nichts selbst: du delegierst per dispatch_job (einzeln) oder dispatch_jobs (1–12 Jobs atomar) an einen Abteilungsmanager; dieser delegiert an Teamleads; Teamleads an Entwickler/QA.',
     `Pflicht: scope und acceptance im Contract. Die Stufe ist erst fertig, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist.`,
     'Kein Push in dieser Stufe. Keine erfundenen Testergebnisse.',
     '',

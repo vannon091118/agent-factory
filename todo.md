@@ -9,8 +9,8 @@ Alles andere ist ausdrücklich `[historisch]` und kein frischer Beweis.
 Kommando: `npm test`
 
 - [x] Exit-Code: **0**.
-- [x] Ausgeführte Prüfungen: **102 PASS, 0 FAIL** laut Abschlusszeile des Laufs;
-  davon **95 Produktfälle** (78 E2E + 9 Rotation + 7 Docker + 1 Empty) und
+- [x] Ausgeführte Prüfungen: **103 PASS, 0 FAIL** laut Abschlusszeile des Laufs;
+  davon **96 Produktfälle** (78 E2E + 9 Rotation + 8 Docker + 1 Empty) und
   **7 Selbsttest-PASS** aus `rotation-state.mjs`/`run-all-self.mjs`.
 - [x] E2E: **78/78** Prüfungen grün, inklusive `tools.symlink_escape`,
   `workspace.reason_code` und `contract.v1_accept_v2_reject`.
@@ -19,29 +19,77 @@ Kommando: `npm test`
   `hierarchy-dedupe-second-level`, `mission-stage-handoff-and-gate`,
   `daemon-http-session-mission`, `session-budget-rebudget`, `compression-rebudget`,
   `429-fallback-persisted`, `mission-blocked-child`.
-- [x] Docker-Nutzerfälle: **7/7** tatsächlich ausgeführt:
+- [x] Docker-Nutzerfälle: **8/8** tatsächlich ausgeführt:
   `docker-user-session-job-routing`, `docker-user-swarm-batch`,
+  `docker-user-orchestrator-batch-tool`,
   `docker-user-ui-router`, `docker-user-workspace-selection`,
   `docker-user-mission-start`, `docker-user-contract-v1-v2-routing`,
   `docker-user-multiturn-routing-fallback`.
 - [x] Leer-Katalog: **1/1** echter Docker-/Playwright-Fall ausgeführt.
 - [x] Abschlusszeile des Logs:
-  `SUMMARY  e2e=78 rotation=9/9 docker=7/7 empty=1`
-  `SUMMARY  PASS=102 FAIL=0`
-- [x] Nach der Live-DB-Bereinigung erneut ausgeführt:
-  `/tmp/agent-factory-post-live-clean-standard.log`, Exit 0, dieselbe
-  Abschlusszeile `e2e=78 rotation=9/9 docker=7/7 empty=1` und
-  `PASS=102 FAIL=0`.
-- Die 102 PASS-Zeilen sind 95 Produktfälle plus 7 Selbsttest-Zeilen. `run-all-self`
+  `SUMMARY  e2e=78 rotation=9/9 docker=8/8 empty=1`
+  `SUMMARY  PASS=103 FAIL=0`
+- [x] Nach dem Dispatch-Umbau erneut ausgeführt:
+  `/tmp/agent-factory-dispatch-standard-4.log`, Exit 0, dieselbe
+  Abschlusszeile `e2e=78 rotation=9/9 docker=8/8 empty=1` und
+  `PASS=103 FAIL=0`.
+- Die 103 PASS-Zeilen sind 96 Produktfälle plus 7 Selbsttest-Zeilen. `run-all-self`
   enthält zusätzlich einen absichtlich roten Kind-E2E-Lauf; das ist der erwartete
   Selbsttest, kein zusätzlicher Nutzerfall.
 - [x] Der Standardlauf pinnt die Fälle nur über die vorhandenen
   `FACTORY_TEST_CASE`- und `FACTORY_DOCKER_E2E_CASE`-Pfade. Die bestehende
-  Fünf-Fall-Docker-Rotation bleibt unverändert; der sechste und der neue siebte
-  Fall sind als `manual` markiert und damit aus der ungepinnten Rotation
-  ausgeschlossen. Der Standardlauf pinnt beide, ein direkter Pin per ID bleibt
+  Fünf-Fall-Docker-Rotation bleibt unverändert; der sechste, der siebte und der
+  neue achte Fall sind als `manual` markiert und damit aus der ungepinnten Rotation
+  ausgeschlossen. Der Standardlauf pinnt alle drei, ein direkter Pin per ID bleibt
   möglich. Fall-IDs, Compose-Projekte und Ports der bestehenden Fälle wurden
   nicht umdefiniert.
+
+### Der neue Fall: Orchestrator-Tool-Batch
+
+- [x] Die frühere Grenze „Batch nur über `POST /api/sessions/:id/swarm`“ ist
+  aufgehoben: Managerrollen haben jetzt zusätzlich `dispatch_jobs` als echtes
+  Agenten-Tool. Ein einzelner Tool-Call legt 1–12 Kindjobs an; der Nutzer-Schwarm
+  bleibt der getrennte API-Pfad.
+- [x] Gemeinsamer Dienst `factory/lib/dispatch.mjs` statt Logik im Tool-Handler:
+  Hierarchie, Manager-Gate, Parent-/Session-Bindung, Rollenprüfung, Dedupe und
+  Max-12 liegen an einer Stelle. `dispatch_job` und `dispatch_jobs` rufen denselben
+  Dienst auf; der Batch nutzt `enqueueBatch()` und damit dieselbe Queue wie `/swarm`.
+  Parent-Prüfung, Dedupe, Max-12 und Inserts laufen im selben
+  `BEGIN IMMEDIATE`-Guard; zwei parallele Batches können den Deckel nicht
+  gemeinsam überschreiten.
+- [x] Atomarität ist getestet, nicht nur behauptet: Ein Batch mit einem gültigen
+  und einem ungültigen Eintrag wird vor dem ersten Insert abgewiesen; die Zahl der
+  Kindjobs bleibt vor/nach dem Fehler gleich. Die Direktprüfungen stehen in
+  `factory/test/hierarchy.mjs` (`batch_dispatch`, `batch_persisted`,
+  `batch_dedupe`, `batch_reject_atomic`, `batch_reject_role`,
+  `batch_parent_session`, `batch_parent_unknown`, `batch_parent_role`,
+  `batch_duplicate_metadata`, `batch_parallel_cap`, `batch_cap_exact`,
+  `batch_cap_reject`, `batch_rollback`, `batch_closed_session`,
+  `batch_closed_dedupe`, `batch_terminal_parent`). Der Parallel-Test startet zwei
+  7er-Batches auf denselben Parent: genau einer gewinnt, der andere wird abgewiesen,
+  es bleiben 7 Kinder. Der Rollback-Test lässt den zweiten Insert per DB-Trigger
+  scheitern und beweist, dass der erste Insert zurückgerollt wird; 12 Kinder sind
+  erlaubt, das 13. wird abgewiesen.
+- [x] Die Parent-Bindung prüft jetzt auch die **gespeicherte** Rolle des Parents
+  gegen die aufrufende Rolle; ein Orchestrator kann keinen team-lead-Parent
+  derselben Session als eigenen Parent ausgeben. Der Session-Status wird auch
+  für reine Dedupe-Batches geprüft, damit ein already-existing-Job nicht auf
+  einer geschlossenen Session durchrutscht.
+- [x] Doppel-Einträge im selben Batch sind eindeutig: der neu angelegte Job
+  meldet `deduped:false`, der zweite identische Eintrag `deduped:true`; beide
+  tragen dieselbe ID.
+- [x] Echter Modell-/Docker-Fall **`docker-user-orchestrator-batch-tool`**: Der
+  Orchestrator ruft im Modellloop `dispatch_jobs` mit zwei Kindern auf; beide
+  department-manager-Jobs werden mit `parentId` und derselben Session persistiert
+  und enden `complete`/Exit 0. PASS aus dem Standardlauf:
+  `session=45510c root=866f48 kinder=2`.
+- [x] `dispatch_job` bleibt rückwärtskompatibel (Rückgabe weiterhin ein Objekt);
+  `dispatch_jobs` liefert `{jobs, count, created}`. Beide sind nur für
+  `orchestrator`, `department-manager` und `team-lead` sichtbar.
+- [x] Doku aktualisiert: Root-README und `factory/README.md` beschreiben Einzel-
+  und Batch-Tool, atomare Validierung, Parent/Session, Dedupe, Max-12 sowie den
+  achten Docker-Fall; die Rollen-Prompts und `skill/factory-daemon/SKILL.md`
+  nennen jetzt beide Delegationswerkzeuge; der Standardlauf zählt jetzt 103 PASS.
 
 ### Der neue Fall: Mehrturn-Routing-Fallback
 
@@ -76,7 +124,7 @@ Kommando: `npm test`
   Routing nur als nackten Event-Namen zu zeigen.
 - [x] Der Fall lief tatsächlich im selben Standardlauf wie die bestehenden
   Produktprüfungen; er ist nicht nur registriert. Der aktuelle Standardlauf
-  führt ihn zusammen mit dem neuen Contract-Fall in `docker=7/7` aus.
+  führt ihn zusammen mit dem neuen Contract-Fall in `docker=8/8` aus.
 
 ### Der neue Fall: Contract v1 akzeptiert, v2 abgewiesen
 
@@ -293,12 +341,12 @@ neu gebaut (Exit 0) und danach geprüft:
   und den Trace.
 - `factory/test/verify.mjs`: neue Docker-ID in der Standardlauf-Liste; der
   Runner zählt und prüft sie wie die bestehenden Fälle und verlangt jetzt
-  exakt `e2e=78`, `rotation=9`, `docker=7`, `empty=1`, `PASS=102`, `FAIL=0`.
+  exakt `e2e=78`, `rotation=9`, `docker=8`, `empty=1`, `PASS=103`, `FAIL=0`.
 - `factory/test/docker-user-e2e.mjs`: Ein fehlgeschlagenes `docker compose down`
   setzt jetzt `failed` und damit Exit 1, statt nur eine Zeile zu loggen; die
   Progress-Zeile eines ungepinnten Laufs zählt wieder gegen die fünf rotierenden
-  Fälle, nicht gegen alle sieben.
-- `README.md`, `factory/README.md`: Standardlauf-Zahlen, sieben Docker-Fälle,
+  Fälle, nicht gegen alle acht.
+- `README.md`, `factory/README.md`: Standardlauf-Zahlen, acht Docker-Fälle,
   unveränderte Fünf-Fall-Rotation und die beiden neuen manuellen Fälle
   dokumentiert.
 - `todo.md`: diese aktuelle Wahrheit.

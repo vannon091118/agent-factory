@@ -796,35 +796,46 @@ function queuedJob({ role, task, context = '', model, threadId = null, approvals
   return job
 }
 
-export async function enqueueBatch(inputs = []) {
+export async function enqueueBatch(inputs = [], options = {}) {
   const list = Array.isArray(inputs) ? inputs : [inputs]
-  if (!list.length) return []
-  // Erst alle Eingaben validieren, dann in einer Transaktion einfuegen. Eine
-  // Session, die waehrend des Batches geschlossen wird, hinterlaesst so keinen
-  // halben Schwarm; entweder alle Jobs oder keiner.
-  const jobs = list.map((input) => queuedJob(input || {}))
-  tx(() => {
-    for (const job of jobs) {
-      run(
-        `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)`,
-        job.id,
-        state.runId,
-        job.role,
-        job.task,
-        job.context,
-        job.model,
-        job.threadId,
-        job.createdAt,
-        JSON.stringify(job.approvals),
-        job.sessionId,
-        job.parentId,
-        job.workspace,
-      )
-    }
+  if (!list.length && !options.guard) return []
+  // Der optionale guard laeuft INNERHALB derselben BEGIN-IMMEDIATE-Transaktion
+  // wie die Inserts. So bleiben Dedupe, Max-12-Pruefung und Schreiben atomar,
+  // auch wenn zwei Manager-Tool-Calls gleichzeitig planen. Der guard validiert
+  // und liefert die tatsaechlich einzufuegenden Eingaben; ein Fehler rollt
+  // alles zurueck, auch bereits geplante Jobs.
+  const jobs = tx(() => {
+    const finalInputs = options.guard ? options.guard() : list
+    return enqueueBatchInTx(finalInputs)
   })
   for (const job of jobs) await trace('job.queued', { jobId: job.id, role: job.role, threadId: job.threadId, parentId: job.parentId, workspace: job.workspace || null })
   pump()
+  return jobs
+}
+
+// Nur fuer Aufrufer, die ihre eigene Transaktion bereits halten. Diese Funktion
+// validiert und schreibt synchron; sie darf nicht ausserhalb von tx() laufen.
+function enqueueBatchInTx(inputs = []) {
+  const list = Array.isArray(inputs) ? inputs : [inputs]
+  const jobs = list.map((input) => queuedJob(input || {}))
+  for (const job of jobs) {
+    run(
+      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?)`,
+      job.id,
+      state.runId,
+      job.role,
+      job.task,
+      job.context,
+      job.model,
+      job.threadId,
+      job.createdAt,
+      JSON.stringify(job.approvals),
+      job.sessionId,
+      job.parentId,
+      job.workspace,
+    )
+  }
   return jobs
 }
 

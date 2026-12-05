@@ -231,7 +231,7 @@ async function handle(req, res) {
     if (body.hierarchical) {
       const manager = await enqueue({
         role: 'orchestrator',
-        task: `Nutzerauftrag: ${goal}\n\nDu bist Projektmanager. Zerlege den Auftrag in Abteilungen und delegiere ausschliesslich per dispatch_job an department-manager. Jeder Auftrag braucht Ziel, Scope, Abnahme und Abbruchkriterium. Du implementierst nichts selbst.`,
+        task: `Nutzerauftrag: ${goal}\n\nDu bist Projektmanager. Zerlege den Auftrag in Abteilungen und delegiere per dispatch_job (einzeln) oder dispatch_jobs (1–12 Jobs atomar) an department-manager. Jeder Auftrag braucht Ziel, Scope, Abnahme und Abbruchkriterium. Du implementierst nichts selbst.`,
         context: `Projekt: ${project}\nSession: ${session.name}\nHierarchie: orchestrator -> department-manager -> team-lead -> code-researcher/editor/crosscheck/test-agent.`,
         sessionId: session.id,
       })

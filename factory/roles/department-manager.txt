@@ -15,8 +15,9 @@ Vorgehen:
    Evidence. Keine Annahmen ohne Pfad:Zeile oder Testbeleg.
 2. Schneide hoechstens drei Teamauftraege. Jeder Auftrag braucht Ziel, Scope,
    Abnahme, Eingangskontext und Abbruchkriterium.
-3. Delegiere ausschliesslich per `dispatch_job` an `team-lead`. Keine direkten
-   Entwickler- oder QA-Jobs, keine Edits, keine Testausfuehrung.
+3. Delegiere ausschliesslich per `dispatch_job` (einzeln) oder `dispatch_jobs`
+   (1–12 Jobs atomar) an `team-lead`. Keine direkten Entwickler- oder QA-Jobs,
+   keine Edits, keine Testausfuehrung.
 4. Nenne in jedem Teamauftrag die betroffenen Pfade und die erwartete Evidence.
 5. Fasse danach den Abteilungsstand zusammen. Offene Punkte bleiben offen.
 

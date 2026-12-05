@@ -2,7 +2,9 @@
 import path from 'node:path'
 import { readFile, readdir, stat, writeFile, mkdir, realpath } from 'node:fs/promises'
 import { ROOT } from './store.mjs'
-import { get } from './db.mjs'
+import { HIERARCHY, MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
+
+export { HIERARCHY } from './dispatch.mjs'
 
 const DENY = [
   'factory/.env',
@@ -19,16 +21,15 @@ const SKIP = new Set(['node_modules', '.git', 'factory/data', 'factory/test/.tmp
 // beiden mutierenden Werkzeuge; alle anderen Rollen sehen sie nicht einmal.
 const WRITE_ROLES = new Set(['editor'])
 
-// Die Hierarchie ist bewusst klein und explizit: Der Projektmanager delegiert
-// nur an Abteilungsmanager, diese nur an Teamleads, Teamleads an Entwickler/QA.
-// Keine Rolle darf quer über Ebenen springen; das verhindert, dass der
-// Orchestrator selbst zum Coder wird oder ein Junior QA-Aufgaben einreiht.
-export const HIERARCHY = {
-  orchestrator: ['department-manager'],
-  'department-manager': ['team-lead'],
-  'team-lead': ['code-researcher', 'editor', 'crosscheck', 'test-agent'],
+const JOB_INPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    role: { type: 'string', description: 'Direkt untergeordnete Rolle' },
+    task: { type: 'string', description: 'Konkreter Auftrag mit Scope und Abnahme' },
+    context: { type: 'string', description: 'Optionaler, knapper Eingangskontext' },
+  },
+  required: ['role', 'task'],
 }
-const MANAGER_ROLES = new Set(Object.keys(HIERARCHY))
 
 export const TOOL_DEFS = [
   {
@@ -112,21 +113,34 @@ const WRITE_TOOL_DEFS = [
 ]
 
 export function toolDefsFor(role = '') {
-  const defs = WRITE_ROLES.has(String(role).toLowerCase()) ? [...TOOL_DEFS, ...WRITE_TOOL_DEFS] : [...TOOL_DEFS]
-  if (MANAGER_ROLES.has(String(role))) {
+  const roleName = String(role).toLowerCase()
+  const defs = WRITE_ROLES.has(roleName) ? [...TOOL_DEFS, ...WRITE_TOOL_DEFS] : [...TOOL_DEFS]
+  if (MANAGER_ROLES.has(roleName)) {
     defs.push({
       type: 'function',
       function: {
         name: 'dispatch_job',
-        description: `Legt einen untergeordneten Job in derselben Session an. Erlaubte direkte Rollen: ${HIERARCHY[role].join(', ')}. Nur delegieren, nicht selbst implementieren.`,
+        description: `Legt einen untergeordneten Job in derselben Session an. Erlaubte direkte Rollen: ${HIERARCHY[roleName].join(', ')}. Nur delegieren, nicht selbst implementieren.`,
+        parameters: JOB_INPUT_SCHEMA,
+      },
+    })
+    defs.push({
+      type: 'function',
+      function: {
+        name: 'dispatch_jobs',
+        description: `Legt 1-12 untergeordnete Jobs atomar in derselben Session an. Erlaubte direkte Rollen: ${HIERARCHY[roleName].join(', ')}. Ein ungueltiger Eintrag weist den ganzen Batch ab; nur delegieren, nicht selbst implementieren.`,
         parameters: {
           type: 'object',
           properties: {
-            role: { type: 'string', description: 'Direkt untergeordnete Rolle' },
-            task: { type: 'string', description: 'Konkreter Auftrag mit Scope und Abnahme' },
-            context: { type: 'string', description: 'Optionaler, knapper Eingangskontext' },
+            jobs: {
+              type: 'array',
+              minItems: 1,
+              maxItems: 12,
+              items: JOB_INPUT_SCHEMA,
+            },
+            context: { type: 'string', description: 'Optionaler gemeinsamer Eingangskontext' },
           },
-          required: ['role', 'task'],
+          required: ['jobs'],
         },
       },
     })
@@ -194,36 +208,7 @@ async function resolveWritable(rel, root = ROOT) {
 }
 
 export async function execTool(name, args = {}, context = {}) {
-  if (name === 'dispatch_job') {
-    const role = String(context.role || '')
-    if (!MANAGER_ROLES.has(role)) throw new Error('dispatch_job ist nur fuer Managerrollen erlaubt')
-    const childRole = String(args.role || '')
-    if (!HIERARCHY[role].includes(childRole)) {
-      throw new Error(`Rolle ${role} darf nicht an ${childRole || '(leer)'} delegieren`)
-    }
-    if (!context.jobId) throw new Error('dispatch_job braucht einen Parent-Job')
-    if (!context.sessionId) throw new Error('dispatch_job braucht eine Session')
-    const task = String(args.task || '').trim()
-    if (!task) throw new Error('task fehlt')
-    const existing = get(
-      'SELECT id, role, state, parent_id FROM jobs WHERE parent_id = ? AND role = ? AND task = ? LIMIT 1',
-      context.jobId,
-      childRole,
-      task.slice(0, 8000),
-    )
-    if (existing) return { id: existing.id, role: existing.role, state: existing.state, sessionId: context.sessionId, parentId: existing.parent_id, deduped: true }
-    const count = Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', context.jobId)?.n || 0)
-    if (count >= 12) throw new Error('dispatch_job: maximal 12 Kinder pro Job')
-    const { enqueue } = await import('./orchestrator.mjs')
-    const job = await enqueue({
-      role: childRole,
-      task: task.slice(0, 8000),
-      context: String(args.context || '').slice(0, 20000),
-      sessionId: context.sessionId,
-      parentId: context.jobId,
-    })
-    return { id: job.id, role: job.role, state: job.state, sessionId: job.sessionId, parentId: job.parentId }
-  }
+  if (name === 'dispatch_job' || name === 'dispatch_jobs') return dispatchJobs(context, args)
 
   if (name === 'read_file') {
     const { full, normalized } = await resolveSafe(args.path, context.workspaceRoot || ROOT)

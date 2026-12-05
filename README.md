@@ -17,7 +17,7 @@ npm install               # einmalig: Playwright-Testabhaengigkeit
 npm run test:ui:install   # einmalig: Chromium fuer den UI-E2E
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717
-npm test                  # 102 PASS: 95 Produktpruefungen (78 E2E + 9 Rotation + 7 Docker + 1 Empty) + 7 Selbsttests
+npm test                  # 103 PASS: 96 Produktpruefungen (78 E2E + 9 Rotation + 8 Docker + 1 Empty) + 7 Selbsttests
 npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
 npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission
 npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
@@ -57,8 +57,9 @@ spielt **einen** von fünf rotierenden Fällen durch: Session+Job+Routing, Schwa
 Mission mit Kindjob, einen sichtbaren UI-/Playwright-Pfad mit Projektfeld oder den
 Workspace-Fall mit echter W-Auswahl, Session-Bindung und Job-Drawer inklusive
 Routing-Strom. Der sechste Fall (Mehrturn-Fallback mit echtem Provider-429) und der
-neue siebte Fall (Contract v1/v2 mit Routing-Fallback) sind aus der ungepinnten
-Fünf-Fall-Rotation ausgeschlossen; der Standardlauf pinnt beide, direkt per ID sind
+neue siebte Fall (Contract v1/v2 mit Routing-Fallback) sowie der achte Fall
+(Orchestrator-Tool-Batch mit zwei Kindern) sind aus der ungepinnten
+Fünf-Fall-Rotation ausgeschlossen; der Standardlauf pinnt alle drei, direkt per ID sind
 sie ebenfalls startbar. Der Host-Stub läuft auf
 `0.0.0.0`, der Container erreicht ihn über `host.docker.internal`; echte Provider-Keys
 werden im Override geleert, `FACTORY_WORKERS=1`. Das Compose-Projekt wird pro Lauf
@@ -66,14 +67,14 @@ neu generiert und im `finally` mit `down -v` entfernt; ein detached Watchdog rä
 zusätzlich auf, wenn der Node-Prozess hart beendet wird. Der Live-Key geht nur über die
 Compose-Prozessumgebung und steht nicht in der Override-Datei. `FACTORY_DOCKER_E2E=0` ist
 kein grüner Skip mehr: Der Standardlauf markiert den fehlenden Docker-Beweis als rot.
-`FACTORY_DOCKER_E2E_CASE=0..6`
+`FACTORY_DOCKER_E2E_CASE=0..7`
 oder eine Fall-ID pinnt einen Fall. Der Zähler liegt in einer SQLite-Datei unter
 `os.tmpdir()`, nicht im Repo.
 
-`npm test` führt dagegen alle neun Rotationsfälle und alle sieben Docker-Fälle plus den
+`npm test` führt dagegen alle neun Rotationsfälle und alle acht Docker-Fälle plus den
 echten Leer-Katalog-Fall in einem Durchgang aus. Die Fälle werden dafür nur gepinnt;
 Fall-IDs, Compose-Projekte und Ports bleiben die bestehenden; der neue Contract-Fall
-hat eine eigene ID und ein eigenes pro Lauf erzeugtes Compose-Projekt.
+und der Batch-Tool-Fall haben eigene IDs und je ein pro Lauf erzeugtes Compose-Projekt.
 
 `FACTORY_DOCKER_E2E_LIVE=1` nutzt den NVIDIA-Key aus `factory/.env` bzw. der Umgebung
 und fährt denselben Session-/Job-Pfad gegen `integrate.api.nvidia.com`; der Key wird nur
@@ -182,7 +183,13 @@ implementiert nichts selbst, sondern delegiert per
 `dispatch_job` an `department-manager`, diese an `team-lead`, Teamleads an
 `code-researcher`, `editor`, `crosscheck` oder `test-agent`. Die Hierarchie ist hart
 beschränkt: keine Rolle darf Ebenen überspringen, und nur Managerrollen sehen das
-Delegationswerkzeug. Jeder Kind-Job trägt `parentId` und bleibt in derselben Session.
+Delegationswerkzeug. Neben dem Einzelaufruf kann eine Managerrolle mit
+`dispatch_jobs` 1–12 Kindjobs in **einem** Tool-Call anlegen; der Batch wird vor
+dem ersten Insert vollständig validiert und danach in einer `BEGIN IMMEDIATE`-
+Transaktion atomar geschrieben; auch parallele Batches können den 12er-Deckel
+nicht gemeinsam überschreiten. Ist ein
+Eintrag ungültig, wird kein einziger Job des Batches angelegt. Jeder Kind-Job trägt
+`parentId` und bleibt in derselben Session.
 Ein Manager, der `complete` meldet, ohne einen Kind-Job zu haben, gilt als ungültig;
 identische Delegationen werden dedupliziert, pro Parent sind höchstens 12 Kinder erlaubt.
 Als Abnahme zählt nicht nur `exit 0`: jede Stufe braucht einen Contract mit `complete`,
@@ -219,7 +226,7 @@ Ein Schwarm auf eine geschlossene Session liefert HTTP 409.
 ## Testrotation
 
 `npm test` läuft über `verify.mjs`: E2E plus **alle neun** Rotationsfälle, danach der
-State-/Runner-Selbsttest, danach **alle sieben** Docker-Fälle und der echte Leer-Katalog
+State-/Runner-Selbsttest, danach **alle acht** Docker-Fälle und der echte Leer-Katalog
 in einem Durchgang. `FACTORY_DOCKER_E2E=0` ist kein grüner Skip mehr, sondern macht den
 Standardlauf rot. `npm run test:docker` bleibt der direkte Einzelfall-Lauf und zieht pro
 Aufruf einen von neun Fällen:

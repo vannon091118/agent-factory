@@ -43,7 +43,8 @@ Verfügbar: `factory_status`, `factory_enqueue`, `factory_mission`, `factory_mis
 `GET /api/model-scores`, `GET /api/runs`, `GET/POST /api/missions`, `GET /api/missions/:id`, `GET/POST /api/sessions`,
 `GET /api/sessions/:id`, `POST /api/sessions/:id/close`, `POST /api/sessions/:id/swarm`.
 `swarm` akzeptiert `{hierarchical:true}`: dann startet ein Orchestrator-Job, der per
-`dispatch_job` an `department-manager` → `team-lead` → Entwickler/QA delegiert.
+`dispatch_job` (einzeln) oder `dispatch_jobs` (1–12 Jobs atomar) an
+`department-manager` → `team-lead` → Entwickler/QA delegiert.
 `POST /api/missions` startet die autonome Stufenfolge; der Heartbeat schiebt sie weiter und
 blockiert Push ohne Repo/Freigabe. Default B: im UI nur `orchestrator` wählbar.
 Ein Job auf eine geschlossene Session wird mit HTTP 400 abgewiesen, ein Schwarm mit 409.
@@ -61,9 +62,9 @@ entscheidet ueber `valid`/`invalid`; `/models` allein beweist nichts. Werte nie 
    Key-Pools; nach jedem Turn lernt `model_scores` Qualitaet und Verfuegbarkeit je
    Aufgabenklasse, Provider und Modell. `GET /api/model-scores` zeigt den Stand.
    `orchestrator` ist eine waehlbare Rolle und laeuft als **eine** persistente Instanz.
-   `dispatch_job` sehen nur `orchestrator`, `department-manager` und `team-lead`;
-   Kind-Jobs tragen `parentId`, bleiben in derselben Session und dürfen keine Ebene
-   überspringen. Der Orchestrator implementiert nicht selbst.
+   `dispatch_job` und `dispatch_jobs` sehen nur `orchestrator`, `department-manager`
+   und `team-lead`; Kind-Jobs tragen `parentId`, bleiben in derselben Session und
+   dürfen keine Ebene überspringen. Der Orchestrator implementiert nicht selbst.
    Sessions (`/api/sessions`) buendeln Projekt, Batch und gewichteten Kontext. Der
    fertige Prompt wird hart auf `contextMaxBytes` gekappt (`context.prompt`); in den
    Prompt kommt nur ein Digest innerhalb des Byte-Budgets, nicht das Roharchiv.

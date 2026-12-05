@@ -144,8 +144,13 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 - **Hierarchie**: `{goal, hierarchical:true}` startet einen Orchestrator-Job statt eines
   flachen Batches. Der Orchestrator delegiert nur an `department-manager`, diese nur an
   `team-lead`, Teamleads an `code-researcher`, `editor`, `crosscheck` oder `test-agent`.
-  Das Werkzeug `dispatch_job` ist ausschließlich für diese drei Managerrollen sichtbar;
-  Kind-Jobs tragen `parentId` und bleiben in derselben Session. Keine Rolle überspringt
+  Die Werkzeuge `dispatch_job` (einzeln) und `dispatch_jobs` (1–12 Jobs atomar) sind
+  ausschließlich für diese drei Managerrollen sichtbar; Kind-Jobs tragen `parentId` und
+  bleiben in derselben Session. `dispatch_jobs` validiert alle Einträge vor dem ersten
+  Insert und schreibt den Batch über denselben `enqueueBatch`-Pfad wie der Nutzer-Schwarm.
+  Dedupe, Max-12 und Inserts laufen in einer `BEGIN IMMEDIATE`-Transaktion; auch zwei
+  parallele Batches können den Deckel nicht gemeinsam überschreiten. Ein ungültiger
+  Eintrag weist den ganzen Batch ab. Keine Rolle überspringt
   eine Ebene, keine Managerrolle schreibt selbst Code.
 - **Autonome Mission**: `POST /api/missions` startet die feste Stufenfolge Planung →
   Plan-Review → Implementierung → Review → Härtung → Endabnahme → Push. Jede Stufe ist ein
@@ -242,23 +247,24 @@ startet mit `FACTORY_WORKERS=1`, der Host-Stub wird über `host.docker.internal`
 und pro Lauf läuft genau einer von fünf rotierenden Fällen: Session+Job+Routing/Modell,
 Schwarm-Batch, Mission mit Kindjob, den Playwright-UI-Pfad mit Projektfeld oder den
 Workspace-Pfad mit echter W-Auswahl, Session-Bindung und Routing-Strom. Der sechste
-Fall (Mehrturn-Fallback mit injiziertem Provider-429) und der neue siebte Fall
-(Contract v1/v2 mit echtem Router-Fallback) sind bewusst nicht Teil der ungepinnten
-Fünf-Fall-Rotation; der Standardlauf pinnt beide, direkt per ID sind sie ebenfalls
+Fall (Mehrturn-Fallback mit injiziertem Provider-429), der siebte Fall
+(Contract v1/v2 mit echtem Router-Fallback) und der neue achte Fall
+(Orchestrator-Tool-Batch mit zwei Kindern) sind bewusst nicht Teil der ungepinnten
+Fünf-Fall-Rotation; der Standardlauf pinnt alle drei, direkt per ID sind sie ebenfalls
 startbar. Der Lauf prüft
 Health, UI/Module, Session-, Job-, Board-, Trace- und Model-Score-Persistenz; im
 Stub-Modus sind echte Provider-Keys im Compose-Override leer. Der test-eigene Stack wird
 im `finally` mit `down -v` entfernt; ein detached Watchdog raeumt auch nach einem harten
 Prozessende auf. Ein gesetztes `COMPOSE_PROJECT_NAME` wird nicht uebernommen. `npm test`
-fuehrt alle **neun** Rotationsfaelle, alle **sieben** Docker-Faelle und danach den echten
-Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..6`
+fuehrt alle **neun** Rotationsfaelle, alle **acht** Docker-Faelle und danach den echten
+Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..7`
 oder eine Fall-ID moeglich. `FACTORY_DOCKER_E2E=0` ist kein gruener Skip mehr, sondern
 macht den Standardlauf rot. Der Rotationszähler liegt in `os.tmpdir()`.
 
 `npm run test:docker:empty` ist bewusst **nicht** Teil dieser Rotation: eigener
 `agentfactory-e2e-empty-*`-Stack, `FACTORY_WORKSPACES=""`, echte leere API und
 deaktivierte UI-Option im Browser. So bleibt die Fünf-Fall-Rotation unverändert; der
-Standardlauf führt ihn trotzdem nach den sieben Docker-Fällen separat aus.
+Standardlauf führt ihn trotzdem nach den acht Docker-Fällen separat aus.
 
 Workspaces sind serverseitig auf `FACTORY_WORKSPACES` (Name=Container-Pfad,
 newline/semicolon-getrennt) begrenzt. Jeder Eintrag muss ein existierendes Verzeichnis

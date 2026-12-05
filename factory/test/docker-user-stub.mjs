@@ -88,7 +88,28 @@ const server = http.createServer(async (req, res) => {
   const hasRead = messages.some((m) => m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.some((call) => call.function?.name === 'read_file'))
   const hasWrite = messages.some((m) => m.role === 'assistant' && Array.isArray(m.tool_calls) && m.tool_calls.some((call) => call.function?.name === 'write_file'))
   let message
-  if (!afterTool && HIERARCHY[role]) {
+  if (!afterTool && process.env.STUB_BATCH_ROLE === role) {
+    // Eigener Fall fuer den atomaren Tool-Batch: zwei gleichrangige Kinder in
+    // einem einzigen Modell-Tool-Call, nicht zwei getrennte dispatch_job-Calls.
+    message = {
+      role: 'assistant',
+      content: null,
+      tool_calls: [{
+        id: `docker-batch-${role}-${Date.now()}`,
+        type: 'function',
+        function: {
+          name: 'dispatch_jobs',
+          arguments: JSON.stringify({
+            jobs: [
+              { role: 'department-manager', task: 'BATCH-TOOL-CHILD-A: pruefe Session und Routing.' },
+              { role: 'department-manager', task: 'BATCH-TOOL-CHILD-B: pruefe Board und Contract.' },
+            ],
+            context: `Elternrolle ${role}; atomarer Docker-Batch.`,
+          }),
+        },
+      }],
+    }
+  } else if (!afterTool && HIERARCHY[role]) {
     const child = HIERARCHY[role]
     message = {
       role: 'assistant',

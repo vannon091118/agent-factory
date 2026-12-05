@@ -113,6 +113,34 @@ const CASES = [
     },
   },
   {
+    id: 'docker-user-orchestrator-batch-tool',
+    label: 'Orchestrator reiht zwei Kindjobs atomar per dispatch_jobs ein',
+    manual: true,
+    async run(ctx) {
+      const session = await ctx.json('/api/sessions', { method: 'POST', body: { name: 'Docker E2E Tool-Batch', project: 'factory' } })
+      const started = await ctx.json(`/api/sessions/${encodeURIComponent(session.id)}/swarm`, {
+        method: 'POST',
+        body: { goal: 'DOCKER-BATCH-TOOL: Delegiere zwei Slices atomar.', hierarchical: true },
+      })
+      assert.equal(started.jobs.length, 1, `Hierarchie-Jobs ${started.jobs.length}`)
+      const root = started.jobs[0]
+      assert.equal(root.role, 'orchestrator', `Root-Rolle ${root.role}`)
+      const done = await ctx.waitJob(root.id)
+      assert.equal(done.state, 'complete', `Orchestrator nicht complete: ${done.state}/${done.exit}`)
+
+      // Der Status kuerzt task, aber die eindeutigen Marker bleiben lesbar.
+      const status = await ctx.json('/api/status')
+      const summaries = status.jobs.filter((job) => job.task.includes('BATCH-TOOL-CHILD-'))
+      assert.equal(summaries.length, 2, `Batch-Kinder ${summaries.length}`)
+      const kids = []
+      for (const summary of summaries) kids.push(await ctx.waitJob(summary.id))
+      assert.ok(kids.every((job) => job.parentId === root.id), `Parent falsch: ${kids.map((j) => j.parentId).join(',')}`)
+      assert.ok(kids.every((job) => job.sessionId === session.id), 'Batch-Kind ohne Session')
+      assert.ok(kids.every((job) => job.role === 'department-manager' && job.state === 'complete' && job.exit === 0), `Batch-Kinder nicht complete: ${kids.map((j) => `${j.role}:${j.state}/${j.exit}`).join(', ')}`)
+      return `session=${session.id.slice(-6)} root=${root.id.slice(-6)} kinder=${kids.length}`
+    },
+  },
+  {
     id: 'docker-user-ui-router',
     label: 'Neuer Nutzerfall: Session und Job über die sichtbare UI, Routing/Modell im Drawer und Strom',
     async run(ctx) {
@@ -707,6 +735,7 @@ function startStub(caseId) {
       STUB_WRITE_PATH: caseId === 'docker-user-workspace-selection' ? 'WRITE_DENIED.txt' : '',
       STUB_FAIL_AUTH: ['docker-user-multiturn-routing-fallback', 'docker-user-contract-v1-v2-routing'].includes(caseId) ? 'nvapi-multiturn-fail' : '',
       STUB_FAIL_STATUS: '429',
+      STUB_BATCH_ROLE: caseId === 'docker-user-orchestrator-batch-tool' ? 'orchestrator' : '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })

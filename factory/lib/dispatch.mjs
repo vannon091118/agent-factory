@@ -1,0 +1,144 @@
+// Gemeinsamer Delegationspfad fuer Managerrollen. Die HTTP-/Swarm-Schicht
+// erzeugt Nutzerjobs direkt; dieser Dienst ist die einzige Stelle, an der ein
+// Manager Kindjobs per Tool anlegt. Ein Batch wird vor dem ersten Insert
+// vollstaendig validiert und danach atomar ueber enqueueBatch geschrieben.
+import { get } from './db.mjs'
+
+export const HIERARCHY = {
+  orchestrator: ['department-manager'],
+  'department-manager': ['team-lead'],
+  'team-lead': ['code-researcher', 'editor', 'crosscheck', 'test-agent'],
+}
+
+export const MANAGER_ROLES = new Set(Object.keys(HIERARCHY))
+const MAX_CHILDREN = 12
+const MAX_TASK = 8000
+const MAX_CONTEXT = 20000
+
+function entriesFrom(args = {}) {
+  const raw = Array.isArray(args.jobs)
+    ? args.jobs
+    : [{ role: args.role, task: args.task, context: args.context }]
+  if (!raw.length) throw new Error('dispatch_jobs braucht mindestens einen Job')
+  if (raw.length > MAX_CHILDREN) throw new Error(`dispatch: maximal ${MAX_CHILDREN} Kinder pro Job`)
+  return raw.map((entry, index) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
+      throw new Error(`dispatch_jobs: Eintrag ${index + 1} ist kein Objekt`)
+    }
+    const role = String(entry.role || '').trim()
+    const task = String(entry.task || '').trim()
+    if (!task) throw new Error(`dispatch_jobs: task fehlt bei Eintrag ${index + 1}`)
+    return {
+      role,
+      task: task.slice(0, MAX_TASK),
+      context: String(entry.context ?? args.context ?? '').slice(0, MAX_CONTEXT),
+    }
+  })
+}
+
+function validateEntries(managerRole, entries) {
+  for (const entry of entries) {
+    if (!entry.role) throw new Error('dispatch_jobs: role fehlt')
+    if (!HIERARCHY[managerRole].includes(entry.role)) {
+      throw new Error(`Rolle ${managerRole} darf nicht an ${entry.role} delegieren`)
+    }
+  }
+}
+
+function checkParent(context) {
+  if (!context.jobId) throw new Error('dispatch braucht einen Parent-Job')
+  if (!context.sessionId) throw new Error('dispatch braucht eine Session')
+  const parent = get('SELECT id, role, session_id, state FROM jobs WHERE id = ?', context.jobId)
+  if (!parent) throw new Error(`dispatch: Parent-Job ${context.jobId} unbekannt`)
+  if (String(parent.role || '').toLowerCase() !== String(context.role || '').toLowerCase()) {
+    throw new Error('dispatch: Parent-Rolle passt nicht zur aufrufenden Rolle')
+  }
+  if (String(parent.session_id || '') !== String(context.sessionId)) {
+    throw new Error('dispatch: Parent-Job gehoert nicht zu dieser Session')
+  }
+  if (!['queued', 'running'].includes(parent.state)) {
+    throw new Error(`dispatch: Parent-Job ist nicht aktiv (${parent.state})`)
+  }
+  const session = get('SELECT state FROM sessions WHERE id = ?', context.sessionId)
+  if (!session) throw new Error('dispatch: Session unbekannt')
+  if (session.state !== 'active') throw new Error('dispatch: Session ist geschlossen')
+  return parent
+}
+
+function resultFor(existing, sessionId) {
+  return {
+    id: existing.id,
+    role: existing.role,
+    state: existing.state,
+    sessionId,
+    parentId: existing.parent_id,
+  }
+}
+
+function planEntries(context, entries) {
+  const resolved = []
+  const pending = []
+  const byKey = new Map()
+  for (const entry of entries) {
+    const key = `${entry.role}\u0000${entry.task}`
+    if (byKey.has(key)) {
+      const duplicate = byKey.get(key)
+      resolved.push({ slot: duplicate.slot, deduped: true })
+      continue
+    }
+    const existing = get(
+      'SELECT id, role, state, parent_id FROM jobs WHERE parent_id = ? AND role = ? AND task = ? LIMIT 1',
+      context.jobId,
+      entry.role,
+      entry.task,
+    )
+    if (existing) {
+      const planned = { slot: resultFor(existing, context.sessionId), deduped: true }
+      byKey.set(key, planned)
+      resolved.push(planned)
+      continue
+    }
+    const slot = { id: null, role: entry.role, state: 'queued', sessionId: context.sessionId, parentId: context.jobId }
+    const planned = { slot, deduped: false }
+    byKey.set(key, planned)
+    resolved.push(planned)
+    pending.push({ input: { ...entry, sessionId: context.sessionId, parentId: context.jobId }, slot })
+  }
+  return { resolved, pending }
+}
+
+export async function dispatchJobs(context = {}, args = {}) {
+  const managerRole = String(context.role || '').toLowerCase()
+  if (!MANAGER_ROLES.has(managerRole)) {
+    throw new Error('dispatch ist nur fuer Managerrollen erlaubt')
+  }
+  const entries = entriesFrom(args)
+  validateEntries(managerRole, entries)
+
+  const { enqueueBatch } = await import('./orchestrator.mjs')
+  let planned = null
+  const created = await enqueueBatch([], {
+    guard: () => {
+      // Parent, Dedupe, Max-12 und Inserts laufen in derselben Transaktion.
+      checkParent(context)
+      planned = planEntries(context, entries)
+      const childCount = Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', context.jobId)?.n || 0)
+      if (childCount + planned.pending.length > MAX_CHILDREN) {
+        throw new Error(`dispatch: maximal ${MAX_CHILDREN} Kinder pro Job`)
+      }
+      return planned.pending.map(({ input }) => input)
+    },
+  })
+  for (const [index, job] of created.entries()) {
+    const slot = planned.pending[index].slot
+    slot.id = job.id
+    slot.role = job.role
+    slot.state = job.state
+    slot.sessionId = job.sessionId
+    slot.parentId = job.parentId
+  }
+
+  const jobs = planned.resolved.map(({ slot, deduped }) => ({ ...slot, deduped }))
+  if (!Array.isArray(args.jobs)) return jobs[0]
+  return { jobs, count: jobs.length, created: planned.pending.length }
+}
