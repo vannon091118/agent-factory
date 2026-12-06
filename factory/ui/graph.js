@@ -1,7 +1,9 @@
 // Graph-/Netzansicht: isolierte SVG-Domaene der UI. Der Aufrufer reicht
 // Status, Routing, Board und den fokussierten View-Zustand hinein.
+import { identity } from '/ui/characters.js'
 import { $, esc } from '/ui/core.js'
 import { fmtNum, hue } from '/ui/format.js'
+import { glyphFor } from '/ui/characters.js'
 
 function providerLabel(provider) {
   // Registry-Name, nicht Host-Raten. Den Klammerzusatz nur fuer die enge
@@ -40,7 +42,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const live = jobs.some((j) => j.status === 'running' || (j.finishedAt && now - new Date(j.finishedAt).getTime() < 8000))
 
   // Schwarm: Agenten aus Jobs, Forum und dynamisch eingewechselten Rollen.
-  const rank = { open: 3, seen: 2, done: 1 }
+  const rank = { open: 4, fetched: 3, seen: 2, done: 1 }
   const boardRoles = new Set()
   const pairs = new Map()
   const pingState = new Map()
@@ -52,7 +54,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     parts.delete(undefined)
     for (const r of parts) boardRoles.add(r)
     for (const p of t.pings || []) {
-      const st = p.state === 'open' ? 'open' : p.state === 'seen' ? 'seen' : 'done'
+      const st = rank[p.state] ? p.state : 'done'
       if ((rank[st] || 0) > (rank[pingState.get(p.role)] || 0)) pingState.set(p.role, st)
     }
     const arr = [...parts]
@@ -63,7 +65,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
         edge.count += 1
         for (const p of t.pings || []) {
           if (p.role !== arr[i] && p.role !== arr[k]) continue
-          const st = p.state === 'open' ? 'open' : p.state === 'seen' ? 'seen' : 'done'
+          const st = rank[p.state] ? p.state : 'done'
           if (rank[st] > rank[edge.state]) edge.state = st
         }
         pairs.set(key, edge)
@@ -79,6 +81,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const color = loadState(ratio, cooling)
   const sig = JSON.stringify([
     view.focusAgent, view.focusKey,
+    jobs.map((j) => [j.id, j.parentId || null, j.provider || null, j.state]),
     nodes.map((a) => [a.id, a.role, a.owner, a.jobs, a.tokens, pingState.get(a.role) || null]),
     [...pairs].map(([k, v]) => [k, v.count, v.state]),
     live, totalRpm, limit, cooling, upTok, downTok, status.provider, status.running, status.dynamic,
@@ -124,14 +127,38 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     if (edge.state === 'done' && edge.count < 3) continue
     const y1 = yOf.get(idA)
     const y2 = yOf.get(idB)
-    const col = edge.state === 'open' ? 'var(--warn)' : edge.state === 'seen' ? 'var(--paper)' : 'var(--signal)'
+    const col = edge.state === 'open' ? 'var(--warn)' : edge.state === 'fetched' ? '#9fd4ff' : edge.state === 'seen' ? 'var(--paper)' : 'var(--signal)'
     const w = 1 + Math.min(3, edge.count * 0.5)
     const arc = 'M 330 ' + y1 + ' C 462 ' + y1 + ', 462 ' + y2 + ', 330 ' + y2
     parts.push('<path class="edge ' + (edge.state === 'open' ? 'flow live' : edge.state === 'done' ? '' : 'flow') + '" style="--dur:2.4s;color:' + col + ';opacity:' + (edge.state === 'done' ? '.2' : '.85') + '" stroke-width="' + w.toFixed(2) + '" d="' + arc + '"><title>' + esc(a + ' ↔ ' + b + ' · ' + edge.count + '× · ' + edge.state) + '</title></path>')
   }
 
+  // Delegation ist keine Forum-Kante: eigener Strich, eigene Farbe, direkt
+  // aus parentId. Ein Parent ausserhalb der 50er-Statusliste fehlt ehrlich,
+  // statt als erfundene Kante zu erscheinen.
+  const roleOfJob = new Map(jobs.map((j) => [j.id, j.role]))
+  const seenDeleg = new Set()
+  for (const job of jobs) {
+    if (!job.parentId) continue
+    const parentRole = roleOfJob.get(job.parentId)
+    if (!parentRole) continue
+    const idA = nodeOfRole.get(parentRole)
+    const idB = nodeOfRole.get(job.role)
+    if (!idA || !idB || idA === idB) continue
+    const dkey = parentRole + '>' + job.role
+    if (seenDeleg.has(dkey)) continue
+    seenDeleg.add(dkey)
+    const y1 = yOf.get(idA)
+    const y2 = yOf.get(idB)
+    if (y1 === undefined || y2 === undefined) continue
+    parts.push('<path class="edge flow" stroke-dasharray="5 4" style="--dur:1.8s;color:#c9b8ff;opacity:.9" stroke-width="1.35" d="M 326 ' + y1 + ' C 390 ' + y1 + ', 390 ' + y2 + ', 326 ' + y2 + '"><title>' + esc('Delegation ' + parentRole + ' → ' + job.role) + '</title></path>')
+  }
+
   nodes.forEach((agent) => {
     const role = agent.role
+    // Kuro/Aoi sind Namen, keine zweite Knotenfarbe: der Tooltip nennt sie,
+    // das sichtbare Label bleibt die Rolle. Zwei Instanzen teilen den Namen.
+    const person = identity(role)
     const y = yOf.get(agent.id)
     const x = 300
     const doppelt = nodes.filter((n) => n.role === role).length > 1
@@ -151,11 +178,11 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const trunk = 'M ' + (x + 26) + ' ' + y + ' C ' + (x + 120) + ' ' + y + ', ' + (dx - 190) + ' ' + dy + ', ' + (dx - 34) + ' ' + dy
     parts.push('<path class="edge ' + (active ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (active ? stroke : 'var(--paper)') + '" stroke-width="' + w.toFixed(2) + '" d="' + trunk + '"/>')
     parts.push('<g class="agent' + (active ? ' active' : '') + (agent.id === view.focusAgent ? ' focus' : '') + '" data-agent="' + esc(agent.id) + '" style="cursor:pointer">' +
-      '<title>' + esc(agent.role + ' · ' + agent.owner + ' · ' + (agent.jobs || 0) + ' jobs · ' + fmtNum(agent.tokens || 0) + ' tok') + '</title>' +
+      '<title>' + esc(agent.role + (person.name !== agent.role ? ' · ' + person.name : '') + ' · ' + agent.owner + ' · ' + (agent.jobs || 0) + ' jobs · ' + fmtNum(agent.tokens || 0) + ' tok') + '</title>' +
       handoff +
       '<circle cx="' + x + '" cy="' + y + '" r="17" fill="hsl(' + hue(role) + ' 55% 13%)" stroke="hsl(' + hue(role) + ' 55% 38%)" stroke-width="1"/>' +
       '<circle class="ring" cx="' + x + '" cy="' + y + '" r="23" stroke="hsl(' + hue(role) + ' 70% 60%)"/>' +
-      '<text class="glyph" x="' + x + '" y="' + (y + 3) + '" text-anchor="middle" fill="hsl(' + hue(role) + ' 62% 78%)">' + esc(role.slice(0, 2).toUpperCase()) + '</text>' +
+      '<text class="glyph" x="' + x + '" y="' + (y + 3) + '" text-anchor="middle" fill="hsl(' + hue(role) + ' 62% 78%)">' + esc(glyphFor(role)) + '</text>' +
       '<text class="node-label' + (active ? ' on' : '') + '" x="' + x + '" y="' + (y + 28) + '" text-anchor="middle">' + esc((doppelt ? role + ' · ' + agent.id.slice(-3) : role) + (agent.owner && agent.owner !== 'main' ? ' · ' + agent.owner : '')) + '</text>' +
       (st === 'open' ? '<circle cx="' + (x + 14) + '" cy="' + (y - 14) + '" r="4" fill="var(--warn)"/>' : '') +
       (st === 'done' ? '<circle cx="' + (x + 14) + '" cy="' + (y - 14) + '" r="3.2" fill="var(--signal)" opacity=".75"/>' : '') +

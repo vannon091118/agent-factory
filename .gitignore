@@ -33,5 +33,11 @@ factory/secrets/*
 # installierte Testabhaengigkeiten
 node_modules/
 
+# Patch-Journale: Rollback-Evidenz ist Laufzeit, kein Quellstand.
+.factory-patch/
+
 # lokale Nachweis-Screenshots
 screenshot.png
+
+# Fremde Workspace-Exporte sind kein Quellstand.
+patches/*.zip

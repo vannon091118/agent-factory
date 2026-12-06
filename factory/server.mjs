@@ -1,6 +1,7 @@
 // Daemon: HTTP-API, Live-Stream und Web-Oberflaeche auf 127.0.0.1.
 import http from 'node:http'
 import path from 'node:path'
+import { existsSync } from 'node:fs'
 import { readFile, writeFile, unlink } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -33,6 +34,9 @@ import {
   releaseApiConfig, saveReleaseConfig, setReleaseTone,
 } from './lib/release-service.mjs'
 import { clampCount } from './shared/domain.mjs'
+import {
+  applyBundle, configuredPatchRoot, listJournals, loadBundles, planBundle,
+} from './lib/patcher.mjs'
 
 const PORT = Number(process.env.FACTORY_PORT || config.port || 7717)
 const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
@@ -86,6 +90,45 @@ function requireSameOrigin(req) {
   if (!host || !SAME_ORIGIN_HOSTS.has(host)) {
     throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
   }
+}
+
+// Patch-Schnittstelle: der Root kommt ausschliesslich aus der Prozessumgebung.
+// Ein Pfad im Request waere eine Einladung, fremde Checkouts zu beschreiben.
+function patchRoot() {
+  const info = configuredPatchRoot()
+  if (!info.configured || info.reasonCode) {
+    throw Object.assign(
+      new Error(`Patch-Root nicht nutzbar: ${info.reasonCode || 'keine_konfiguration'}`),
+      { code: 'patch_disabled' },
+    )
+  }
+  return info.root
+}
+
+function patchBundleDir(root) {
+  return path.join(root || ROOT, 'factory', 'patches')
+}
+
+function patchCatalogue(root) {
+  const dir = patchBundleDir(root)
+  // Ein fehlendes Bundle-Verzeichnis ist ein leerer Katalog, kein Daemon-Tod.
+  // Ein kaputtes Bundle ist dagegen ein Fehler: als "nichts da" verkauft,
+  // versteckt der Endpunkt den defekten Stand.
+  if (!existsSync(dir)) return []
+  return loadBundles(dir).map((bundle) => ({
+    id: bundle.id,
+    title: bundle.title,
+    reason: bundle.reason,
+    files: bundle.files.map((file) => file.path),
+  }))
+}
+
+function findPatchBundle(root, id) {
+  const wanted = String(id || '').trim()
+  if (!wanted) throw bad('id fehlt')
+  const bundle = loadBundles(patchBundleDir(root)).find((entry) => entry.id === wanted)
+  if (!bundle) throw Object.assign(new Error(`Patch unbekannt: ${wanted}`), { code: 'not_found' })
+  return bundle
 }
 
 async function handle(req, res) {
@@ -176,6 +219,71 @@ async function handle(req, res) {
   const retire = route.match(/^\/api\/agents\/([^/]+)\/retire$/)
   if (retire && req.method === 'POST') {
     return json(res, 200, await retireAgent(decodeURIComponent(retire[1])))
+  }
+
+  // Atomare Patch-Schnittstelle. Ein Patch ist JSON, kein Skript: die API
+  // fuehrt keinen Code aus, sie validiert Daten und schreibt Dateien mit
+  // Backup, Journal und Rollback. Anwenden nur mit dem Fingerabdruck eines
+  // vorher gelesenen Plans — kein Blind-Apply auf einen gepinnten Anker.
+  if (route === '/api/patches' && req.method === 'GET') {
+    const info = configuredPatchRoot()
+    const usable = info.configured && !info.reasonCode
+    const bundles = patchCatalogue(usable ? info.root : ROOT)
+    const journals = usable
+      ? listJournals(info.root).map(({ id, state, at }) => ({ id, state, at }))
+      : []
+    return json(res, 200, {
+      configured: usable,
+      ...(usable ? {} : { reasonCode: info.configured ? info.reasonCode : 'keine_konfiguration' }),
+      bundles,
+      journals,
+    })
+  }
+
+  if (route === '/api/patches/plan' && req.method === 'POST') {
+    requireSameOrigin(req)
+    const root = patchRoot()
+    const body = await bodyOf(req)
+    const bundle = findPatchBundle(root, body.id)
+    const plan = planBundle(root, bundle)
+    await trace('patch.plan', { id: bundle.id, status: plan.status, files: plan.files.length })
+    return json(res, 200, plan)
+  }
+
+  if (route === '/api/patches/apply' && req.method === 'POST') {
+    requireSameOrigin(req)
+    const root = patchRoot()
+    const body = await bodyOf(req)
+    const fingerprint = String(body.plan || '').trim()
+    if (!fingerprint) {
+      throw bad('plan fehlt: erst /api/patches/plan lesen, dann mit Fingerabdruck anwenden')
+    }
+    const bundle = findPatchBundle(root, body.id)
+    try {
+      const result = await applyBundle(root, bundle, { expectFingerprint: fingerprint })
+      const journalId = result.journal ? path.basename(path.dirname(result.journal)) : null
+      await trace('patch.apply', {
+        id: result.id,
+        status: result.status,
+        written: result.written.length,
+      })
+      return json(res, 200, {
+        id: result.id,
+        status: result.status,
+        fingerprint: result.fingerprint,
+        written: result.written,
+        journalId,
+        files: result.files,
+      })
+    } catch (error) {
+      await trace('patch.refused', { id: bundle.id, code: error.code || 'error' })
+      // Ein read-only Mount ist kein Serverfehler: der Operator hat ihn so
+      // konfiguriert. Ehrlich als verweigerte Nutzung melden, nicht als 500.
+      if (['EACCES', 'EPERM', 'EROFS', 'ENOSPC'].includes(error.code)) {
+        throw Object.assign(new Error(`Patch-Root nicht beschreibbar: ${error.code}`), { code: 'patch_disabled' })
+      }
+      throw error
+    }
   }
 
   if (route === '/api/routing' && req.method === 'GET') {
@@ -511,7 +619,15 @@ try {
 }
 const server = http.createServer((req, res) => {
   handle(req, res).catch((error) => {
-    const code = { bad_request: 400, invalid_mission: 400, invalid_release: 400, session_required: 400, session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, release_blocked: 409, unknown_role: 404, job_terminal: 409, cancelled: 409 }[error.code] || 500
+    const code = {
+      bad_request: 400, invalid_mission: 400, invalid_release: 400, session_required: 400,
+      session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, release_blocked: 409,
+      unknown_role: 404, job_terminal: 409, cancelled: 409,
+      // Patches: Nutzung verweigert (409), Konflikt/Lock/veralteter Plan (409),
+      // kaputter Pfad oder Bundle (400).
+      patch_disabled: 409, patch_conflict: 409, stale_plan: 409, patch_locked: 409,
+      patch_failed: 409, path_blocked: 400, patch_invalid: 400,
+    }[error.code] || 500
     json(res, code, { error: error.message, code: error.code || null })
   })
 })

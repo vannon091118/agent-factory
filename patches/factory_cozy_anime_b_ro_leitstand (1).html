@@ -1,0 +1,3287 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FACTORY — Cozy Anime Büro Leitstand</title>
+<style>
+  /* =========================================================================
+     WARMES ESPRESSO-/WALNUSS-/PAPIER-ATELIER
+     Cozy Anime Büro-Atmosphäre mit warmem Sonnenlicht, Charakter-Silhouetten
+     und gezieltem FACTORY-Live-Signal (#d7ff3f).
+     ========================================================================= */
+  :root {
+    --studio-void: #110d0a;
+    --studio-wall: #18120e;
+    --studio-wood: #221913;
+    --studio-panel: rgba(27, 20, 15, 0.94);
+    --studio-panel-solid: #1e1611;
+    --studio-card: rgba(38, 28, 21, 0.90);
+    --studio-card-hover: rgba(49, 36, 27, 0.96);
+
+    --paper: #efe9de;
+    --paper-muted: #bfb4a4;
+    --paper-dim: #8a7f71;
+
+    --hair: rgba(239, 233, 222, 0.11);
+    --hair-strong: rgba(239, 233, 222, 0.22);
+    --rim-warm: inset 0 1px 0 rgba(255, 238, 214, 0.08);
+
+    --signal: #d7ff3f;
+    --signal-soft: rgba(215, 255, 63, 0.13);
+    --warn: #ffb84d;
+    --bad: #ff6259;
+
+    --radius-sm: 12px;
+    --radius-md: 16px;
+    --radius-lg: 20px;
+
+    --shadow-1: 0 12px 30px rgba(6, 4, 2, 0.48);
+    --shadow-2: 0 24px 60px rgba(4, 3, 2, 0.68);
+
+    --font-sans: "Inter", "Plus Jakarta Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+    --font-serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+    --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Consolas, monospace;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--studio-void);
+    color: var(--paper);
+    font: 13.5px/1.5 var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* =========================================================================
+     BÜHNE & COZY ANIME BÜRO AMBIENTE
+     ========================================================================= */
+  .studio-stage {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    background:
+      radial-gradient(circle at 36% 44%, rgba(255, 198, 138, 0.13) 0%, transparent 54%),
+      radial-gradient(circle at 14% 78%, rgba(215, 145, 92, 0.09) 0%, transparent 46%),
+      radial-gradient(circle at 86% 22%, rgba(255, 224, 178, 0.08) 0%, transparent 45%),
+      repeating-linear-gradient(
+        90deg,
+        rgba(255, 214, 170, 0.014) 0px,
+        rgba(255, 214, 170, 0.014) 1px,
+        transparent 1px,
+        transparent 68px
+      ),
+      linear-gradient(165deg, #1b140f 0%, var(--studio-wall) 52%, var(--studio-void) 100%);
+  }
+
+  .studio-stage::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image: radial-gradient(rgba(239, 233, 222, 0.075) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.65), transparent 86%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .cozy-sunbeam {
+    position: absolute;
+    top: -12%;
+    left: 8%;
+    width: 60%;
+    height: 88%;
+    background: linear-gradient(
+      118deg,
+      rgba(255, 214, 156, 0.085) 0%,
+      rgba(255, 184, 118, 0.04) 48%,
+      transparent 78%
+    );
+    transform: skewX(-16deg);
+    pointer-events: none;
+    z-index: 1;
+    animation: sunDrift 14s ease-in-out infinite alternate;
+  }
+
+  @keyframes sunDrift {
+    0% { transform: skewX(-16deg) translateX(0px); opacity: 0.78; }
+    100% { transform: skewX(-13deg) translateX(24px); opacity: 1; }
+  }
+
+  .cozy-desk-props {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .cozy-prop {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    opacity: 0.78;
+  }
+
+  .cozy-prop-label {
+    font: 500 9px/1 var(--font-mono);
+    letter-spacing: 0.08em;
+    color: var(--paper-dim);
+    background: rgba(24, 18, 14, 0.76);
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid var(--hair);
+  }
+
+  .steam-puff {
+    animation: steamRise 3.2s ease-in-out infinite;
+    transform-origin: center;
+  }
+
+  @keyframes steamRise {
+    0% { transform: translateY(2px) scaleX(0.95); opacity: 0.15; }
+    50% { transform: translateY(-4px) scaleX(1.06); opacity: 0.68; }
+    100% { transform: translateY(-9px) scaleX(0.94); opacity: 0; }
+  }
+
+  .plant-sway {
+    animation: leafSway 5.5s ease-in-out infinite;
+    transform-origin: 50% 90%;
+  }
+
+  @keyframes leafSway {
+    0%, 100% { transform: rotate(-1.5deg); }
+    50% { transform: rotate(2deg); }
+  }
+
+  canvas#swarm-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    z-index: 3;
+  }
+
+  .mail-flight-layer {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 18;
+    overflow: hidden;
+  }
+
+  .character-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 6;
+    pointer-events: none;
+  }
+
+  /* =========================================================================
+     KOPFLEISTE & VERBINDUNGSZUSTAND
+     ========================================================================= */
+  .top-bar {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 35;
+    pointer-events: none;
+    flex-wrap: wrap;
+  }
+
+  .glass-pill {
+    background: var(--studio-panel);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid var(--hair-strong);
+    border-radius: 14px;
+    padding: 5px 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    box-shadow: var(--shadow-1), var(--rim-warm);
+    pointer-events: auto;
+    flex-wrap: wrap;
+  }
+
+  .brand-mark {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-right: 4px;
+  }
+
+  .brand-hex {
+    width: 24px;
+    height: 24px;
+    background: var(--signal);
+    color: var(--studio-void);
+    clip-path: polygon(50% 0%, 100% 25%, 100% 75%, 50% 100%, 0% 75%, 0% 25%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 800 11px/1 var(--font-mono);
+  }
+
+  .brand-word {
+    font: 700 12px/1 var(--font-mono);
+    letter-spacing: 0.22em;
+  }
+
+  .conn-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 7px;
+    border-radius: 999px;
+    font: 600 9.5px/1 var(--font-mono);
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--hair);
+    color: var(--paper-muted);
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--paper-dim);
+  }
+
+  .status-dot.live {
+    background: var(--signal);
+    box-shadow: 0 0 8px rgba(215, 255, 63, 0.65);
+    animation: pulseBeat 2.4s ease-out infinite;
+  }
+
+  .status-dot.stale { background: var(--warn); }
+  .status-dot.dead { background: var(--bad); }
+
+  @keyframes pulseBeat {
+    0% { box-shadow: 0 0 0 0 rgba(215, 255, 63, 0.45); }
+    65% { box-shadow: 0 0 0 7px rgba(215, 255, 63, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(215, 255, 63, 0); }
+  }
+
+  .hud-metric {
+    display: flex;
+    flex-direction: column;
+    padding: 0 8px;
+    border-left: 1px solid var(--hair);
+  }
+
+  .hud-k {
+    font: 600 9px/1.2 var(--font-mono);
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+  }
+
+  .hud-v {
+    font: 600 17px/1.08 var(--font-serif);
+    color: var(--paper);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hud-v.mono-sm {
+    font: 500 10.5px/1.35 var(--font-mono);
+    max-width: 150px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mini-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 2.5px;
+    height: 18px;
+  }
+
+  .mini-bar {
+    width: 4px;
+    min-height: 3px;
+    border-radius: 1px;
+    background: var(--signal);
+  }
+
+  .mini-bar.warm { background: var(--warn); }
+  .mini-bar.cool { background: var(--bad); }
+
+  .spark-svg { width: 64px; height: 18px; }
+  .spark-svg polyline { fill: none; stroke: var(--signal); stroke-width: 1.5; }
+
+  .tool-btn {
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.035);
+    color: var(--paper-muted);
+    font: 600 10.5px/1 var(--font-mono);
+    padding: 7px 10px;
+    min-height: 32px;
+    border-radius: 9px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    transition: background 0.16s ease, color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .tool-btn:hover {
+    color: var(--paper);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .tool-btn.active {
+    color: var(--signal);
+    background: var(--signal-soft);
+    border-color: rgba(215, 255, 63, 0.38);
+  }
+
+  .tool-btn.accent {
+    background: var(--signal);
+    color: var(--studio-void);
+    font-weight: 700;
+  }
+
+  .tool-btn.accent:hover { background: #e5ff70; }
+
+  .pill-badge {
+    font-size: 9px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--paper);
+  }
+
+  button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--signal);
+    outline-offset: 2px;
+  }
+
+  /* =========================================================================
+     LEGENDE (BELEG-ZUSTÄNDE & KANTENTYPEN)
+     ========================================================================= */
+  .receipt-legend {
+    position: absolute;
+    left: 14px;
+    bottom: 72px;
+    z-index: 10;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding: 6px 11px;
+    border-radius: 11px;
+    background: rgba(27, 20, 15, 0.86);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--hair);
+    font: 500 10px/1.2 var(--font-mono);
+    color: var(--paper-muted);
+  }
+
+  .leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .leg-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .leg-dot.delivered { background: var(--warn); }
+  .leg-dot.fetched { background: transparent; border: 1.8px solid var(--warn); }
+  .leg-dot.seen { background: var(--paper); }
+  .leg-dot.answered { background: var(--signal); }
+
+  /* =========================================================================
+     GRAPH-KNOTEN: GRÖSSERE ANIME-FIGUREN (68PX / 72PX) + ANIMIERTE ROLLEN-ICONS
+     ========================================================================= */
+  .agent-node {
+    position: absolute;
+    transform: translate(-50%, -50%) scale(1);
+    pointer-events: auto;
+    cursor: grab;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    transition:
+      left 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+      top 0.65s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.4s ease,
+      transform 0.25s ease;
+    z-index: 6;
+  }
+
+  .agent-node.dragging {
+    transition: none;
+    cursor: grabbing;
+    z-index: 26;
+  }
+
+  .agent-node.entering {
+    animation: spawnPopIn 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .agent-node.leaving {
+    animation: departFadeOut 0.58s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  @keyframes spawnPopIn {
+    0% { opacity: 0; transform: translate(-50%, -20%) scale(0.45) rotate(-8deg); }
+    65% { opacity: 1; transform: translate(-50%, -56%) scale(1.08) rotate(2deg); }
+    100% { opacity: 1; transform: translate(-50%, -50%) scale(1) rotate(0deg); }
+  }
+
+  @keyframes departFadeOut {
+    0% { opacity: 1; transform: translate(-50%, -50%) scale(1); filter: blur(0px); }
+    100% { opacity: 0; transform: translate(-50%, -74%) scale(0.55); filter: blur(3px); }
+  }
+
+  .agent-node.focused .chibi-medallion,
+  .agent-node.highlighted .chibi-medallion {
+    transform: scale(1.08);
+    box-shadow:
+      0 0 0 3px var(--signal),
+      0 0 24px rgba(215, 255, 63, 0.36),
+      0 14px 28px rgba(0, 0, 0, 0.58);
+  }
+
+  .agent-node.working .chibi-medallion {
+    animation: gentleBob 2.2s ease-in-out infinite;
+  }
+
+  @keyframes gentleBob {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+
+  .chibi-medallion {
+    position: relative;
+    width: var(--node-size, 68px);
+    height: var(--node-size, 68px);
+    border-radius: 50%;
+    border: 2.2px solid var(--char-accent, var(--hair-strong));
+    box-shadow: 0 0 0 3.5px var(--char-glow, rgba(255, 255, 255, 0.08)), 0 12px 26px rgba(0, 0, 0, 0.55);
+    background: var(--studio-panel-solid);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .chibi-medallion svg { width: 100%; height: 100%; border-radius: 50%; display: block; }
+
+  .role-badge-icon {
+    position: absolute;
+    top: -6px;
+    right: -6px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--studio-panel-solid);
+    border: 1.8px solid var(--char-accent, var(--signal));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.52);
+    animation: roleFloat 2.8s ease-in-out infinite;
+    z-index: 3;
+  }
+
+  .role-badge-icon svg {
+    width: 14px;
+    height: 14px;
+    border-radius: 0;
+  }
+
+  @keyframes roleFloat {
+    0%, 100% { transform: translateY(0px) rotate(-5deg) scale(1); }
+    50% { transform: translateY(-3px) rotate(6deg) scale(1.06); }
+  }
+
+  .status-pip {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    border: 2px solid var(--studio-void);
+    background: var(--paper-dim);
+  }
+
+  .status-pip.working, .status-pip.running { background: var(--signal); }
+  .status-pip.waiting, .status-pip.sleeping { background: #78c8ff; }
+  .status-pip.done, .status-pip.complete { background: #6ef7c8; }
+  .status-pip.blocked { background: var(--warn); }
+  .status-pip.failed { background: var(--bad); }
+
+  .receipt-pip {
+    position: absolute;
+    left: -2px;
+    top: -2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--studio-void);
+  }
+
+  .receipt-pip.delivered { background: var(--warn); box-shadow: 0 0 7px var(--warn); }
+  .receipt-pip.fetched { background: var(--studio-void); border: 2px solid var(--warn); }
+  .receipt-pip.seen { background: var(--paper); }
+  .receipt-pip.answered { background: var(--signal); }
+
+  .node-caption {
+    margin-top: 6px;
+    padding: 4px 10px;
+    border-radius: 10px;
+    background: rgba(24, 18, 14, 0.90);
+    backdrop-filter: blur(8px);
+    border: 1px solid var(--hair);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .node-name-line {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--paper);
+    line-height: 1.2;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .node-name-line span { font-weight: 500; font-size: 10.5px; color: var(--paper-muted); }
+  .node-meta-line { font: 500 9.5px/1.2 var(--font-mono); color: var(--paper-dim); }
+
+  /* =========================================================================
+     FLIEGENDE BRIEFE (EIN- UND AUSGANGSANIMATION) & MANGA-SPRECHBLASEN
+     ========================================================================= */
+  .flying-letter {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 11px;
+    background: #fff8eb;
+    color: #3a231b;
+    border: 2px solid var(--letter-accent, var(--signal));
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5);
+    font: 700 10px/1 var(--font-mono);
+    pointer-events: auto;
+    cursor: pointer;
+    transition: transform 0.16s ease;
+  }
+
+  .flying-letter:hover {
+    transform: translate(-50%, -50%) scale(1.12);
+  }
+
+  .flying-letter.incoming {
+    background: #eefaf3;
+    border-color: #6ef7c8;
+  }
+
+  .manga-bubble {
+    position: absolute;
+    min-width: 190px;
+    max-width: 265px;
+    background: var(--b-bg, #f5efe4);
+    color: #241914;
+    border: 2px solid var(--b-border, #d7ff3f);
+    border-radius: 16px;
+    padding: 8px 12px;
+    box-shadow: 0 14px 32px rgba(0, 0, 0, 0.5);
+    opacity: 0;
+    pointer-events: none;
+    cursor: pointer;
+    transition: opacity 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    z-index: 22;
+  }
+
+  .manga-bubble.show { opacity: 1; pointer-events: auto; }
+
+  .manga-bubble.pos-top {
+    bottom: calc(100% + 12px);
+    left: 50%;
+    transform: translateX(-50%) translateY(6px) scale(0.95);
+  }
+
+  .manga-bubble.pos-top.show { transform: translateX(-50%) translateY(0) scale(1); }
+
+  .manga-bubble.pos-top::after {
+    content: "";
+    position: absolute;
+    bottom: -7px;
+    left: 50%;
+    transform: translateX(-50%) rotate(45deg);
+    width: 11px;
+    height: 11px;
+    background: var(--b-bg, #f5efe4);
+    border-right: 2px solid var(--b-border, #d7ff3f);
+    border-bottom: 2px solid var(--b-border, #d7ff3f);
+  }
+
+  .bubble-who {
+    font-size: 10.5px;
+    font-weight: 800;
+    color: var(--b-text, #4a312c);
+    margin-bottom: 2px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .bubble-msg { font-size: 12px; font-weight: 500; line-height: 1.4; color: #241914; }
+  .bubble-more { margin-top: 4px; font: 600 9.5px/1.2 var(--font-mono); color: #5c443b; }
+
+  /* =========================================================================
+     AKTIVE CHAT-OBERFLÄCHE IM ATELIER-STIL
+     ========================================================================= */
+  .chat-drawer {
+    position: absolute;
+    left: 14px;
+    bottom: 114px;
+    width: 396px;
+    max-width: calc(100vw - 28px);
+    height: 365px;
+    max-height: calc(100vh - 205px);
+    background: var(--studio-panel);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--hair-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-2), var(--rim-warm);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 34;
+  }
+
+  .chat-drawer.open {
+    display: flex;
+    animation: chatSlideUp 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  @keyframes chatSlideUp {
+    from { opacity: 0; transform: translateY(10px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  .chat-head {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--hair);
+    background: rgba(255, 245, 232, 0.03);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .chat-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font: 700 11px/1.2 var(--font-mono);
+    letter-spacing: 0.08em;
+    color: var(--paper);
+  }
+
+  .chat-messages {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .chat-msg {
+    display: flex;
+    gap: 8px;
+    align-items: flex-start;
+    animation: msgAppear 0.2s ease;
+  }
+
+  @keyframes msgAppear {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .chat-msg.self {
+    flex-direction: row-reverse;
+  }
+
+  .chat-bubble {
+    max-width: 78%;
+    padding: 7px 10px;
+    border-radius: 12px;
+    background: var(--studio-card);
+    border: 1px solid var(--hair);
+    font-size: 12px;
+    line-height: 1.42;
+    color: var(--paper);
+  }
+
+  .chat-msg.self .chat-bubble {
+    background: rgba(215, 255, 63, 0.12);
+    border-color: rgba(215, 255, 63, 0.32);
+  }
+
+  .chat-meta {
+    font: 600 9.5px/1.2 var(--font-mono);
+    color: var(--paper-dim);
+    margin-bottom: 2px;
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .chat-typing {
+    padding: 4px 12px;
+    font: 500 10px/1.2 var(--font-mono);
+    color: var(--signal);
+    min-height: 18px;
+  }
+
+  .chat-form {
+    padding: 8px 10px;
+    border-top: 1px solid var(--hair);
+    background: rgba(14, 10, 7, 0.72);
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+
+  /* =========================================================================
+     VERSCHIEBBARES 560PX ATELIER- & MASCHINENRAUM-WIDGET
+     ========================================================================= */
+  .board-widget {
+    position: absolute;
+    top: 64px;
+    right: 14px;
+    width: 560px;
+    max-width: 94vw;
+    height: calc(100vh - 146px);
+    background: var(--studio-panel);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid var(--hair-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-2), var(--rim-warm);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 28;
+  }
+
+  .board-widget.open { display: flex; }
+  .board-widget.topmost { z-index: 32; border-color: rgba(215, 255, 63, 0.34); }
+
+  .widget-head {
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--hair);
+    background: rgba(255, 245, 232, 0.025);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    cursor: move;
+  }
+
+  .tab-strip { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+
+  .tab-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--paper-muted);
+    font: 600 10px/1 var(--font-mono);
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .tab-btn:hover { color: var(--paper); background: rgba(255, 255, 255, 0.05); }
+  .tab-btn.active { color: var(--signal); background: var(--signal-soft); border-color: rgba(215, 255, 63, 0.36); }
+
+  .close-btn {
+    border: none;
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--paper-muted);
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    flex: none;
+  }
+
+  .close-btn:hover { background: rgba(255, 98, 89, 0.25); color: var(--bad); }
+
+  .widget-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 14px 15px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 11px;
+  }
+
+  /* =========================================================================
+     INHALTS-KARTEN, BRIEFE, MISSIONEN & MASCHINENRAUM
+     ========================================================================= */
+  .status-line {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 8px 11px;
+    border-radius: 12px;
+    background: rgba(255, 246, 234, 0.035);
+    border: 1px solid var(--hair);
+    font-size: 12px;
+    color: var(--paper-muted);
+  }
+
+  .status-line strong { color: var(--paper); }
+
+  .letter-card {
+    background: var(--studio-card);
+    border: 1px solid var(--hair);
+    border-radius: 13px;
+    padding: 11px 13px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
+  }
+
+  .letter-card:hover {
+    background: var(--studio-card-hover);
+    border-color: var(--hair-strong);
+    transform: translateY(-1px);
+  }
+
+  .letter-card.fresh { border-left: 3.5px solid var(--signal); }
+  .letter-card.incoming { border-left: 3.5px solid #6ef7c8; }
+
+  .post-card {
+    background: var(--studio-card);
+    border: 1px solid var(--hair);
+    border-left: 3.5px solid var(--kind-col, var(--signal));
+    border-radius: 14px;
+    padding: 14px 15px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    transition: background 0.16s ease, border-color 0.16s ease;
+  }
+
+  .post-card:hover {
+    background: var(--studio-card-hover);
+    border-color: var(--hair-strong);
+  }
+
+  .post-card.highlighted { box-shadow: 0 0 0 1.5px rgba(215, 255, 63, 0.58); }
+
+  .post-head {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr) auto;
+    gap: 11px;
+    align-items: center;
+  }
+
+  .avatar-round {
+    width: var(--av, 52px);
+    height: var(--av, 52px);
+    border-radius: 50%;
+    border: 2px solid var(--char-accent, var(--hair-strong));
+    box-shadow: 0 0 0 3px var(--char-glow, rgba(255, 255, 255, 0.06));
+    overflow: hidden;
+    flex: none;
+  }
+
+  .avatar-round svg { width: 100%; height: 100%; display: block; }
+
+  .post-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .post-name-row { display: flex; align-items: baseline; gap: 7px; flex-wrap: wrap; }
+  .post-name { font-weight: 700; font-size: 14px; color: var(--paper); }
+  .post-role { font: 500 10.5px/1 var(--font-mono); color: var(--char-accent, var(--paper-muted)); }
+  .post-meta { font: 500 11px/1.2 var(--font-mono); color: var(--paper-dim); }
+
+  .kind-tag {
+    font: 600 10px/1 var(--font-mono);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--signal);
+    padding: 5px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(239, 233, 222, 0.16);
+    background: rgba(17, 13, 10, 0.55);
+    white-space: nowrap;
+  }
+
+  .post-title { font: 600 16px/1.3 var(--font-serif); color: var(--paper); }
+  .post-body { font-size: 13.5px; line-height: 1.56; color: #ebe3d6; }
+
+  .mention {
+    font-weight: 700;
+    color: var(--mention-col, var(--signal));
+    text-decoration: underline;
+    text-decoration-color: rgba(239, 233, 222, 0.28);
+    text-underline-offset: 2px;
+  }
+
+  .post-meta-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .job-chip {
+    border: 1px solid var(--hair-strong);
+    background: rgba(17, 13, 10, 0.65);
+    color: var(--paper);
+    font: 500 10.5px/1 var(--font-mono);
+    padding: 5px 9px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .job-chip:hover { border-color: var(--signal); color: var(--signal); }
+
+  .receipt-list {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font: 500 10.5px/1.2 var(--font-mono);
+    color: var(--paper-muted);
+  }
+
+  .receipt-entry { display: inline-flex; align-items: center; gap: 5px; }
+
+  .replies-list {
+    margin-left: 18px;
+    padding-left: 14px;
+    border-left: 2px solid var(--hair);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .reply-card {
+    background: rgba(17, 13, 10, 0.58);
+    border: 1px solid var(--hair);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .reply-form { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding-top: 2px; }
+
+  .reply-input {
+    flex: 1;
+    min-width: 180px;
+    background: rgba(14, 10, 7, 0.85);
+    border: 1px solid var(--hair-strong);
+    border-radius: 8px;
+    color: var(--paper);
+    font: 12px/1.4 var(--font-sans);
+    padding: 6px 9px;
+  }
+
+  .stage-timeline {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  .stage-pill {
+    font: 600 9.5px/1.2 var(--font-mono);
+    padding: 4px 7px;
+    border-radius: 6px;
+    border: 1px solid var(--hair);
+    background: rgba(17, 13, 10, 0.65);
+    color: var(--paper-dim);
+  }
+
+  .stage-pill.complete { color: #6ef7c8; border-color: rgba(110, 247, 200, 0.35); }
+  .stage-pill.active { color: var(--signal); border-color: rgba(215, 255, 63, 0.5); background: var(--signal-soft); }
+  .stage-pill.blocked, .stage-pill.failed { color: var(--bad); border-color: rgba(255, 98, 89, 0.45); }
+
+  /* =========================================================================
+     LISTEN & DOSSIERS
+     ========================================================================= */
+  .list-row {
+    display: grid;
+    grid-template-columns: 84px 1fr auto auto;
+    gap: 8px;
+    align-items: center;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--studio-card);
+    border: 1px solid var(--hair);
+    font: 500 11px/1.3 var(--font-mono);
+    cursor: pointer;
+  }
+
+  .list-row:hover { background: var(--studio-card-hover); border-color: var(--hair-strong); }
+
+  .state-tag {
+    font-size: 9.5px;
+    padding: 2px 6px;
+    border-radius: 5px;
+    border: 1px solid var(--hair);
+    color: var(--paper-muted);
+  }
+
+  .state-tag.complete, .state-tag.active { color: var(--signal); border-color: rgba(215, 255, 63, 0.42); }
+  .state-tag.running { color: var(--paper); border-color: var(--paper); }
+  .state-tag.blocked, .state-tag.pending_approval { color: var(--warn); border-color: rgba(255, 184, 77, 0.45); }
+  .state-tag.failed { color: var(--bad); border-color: rgba(255, 98, 89, 0.45); }
+
+  .error-banner {
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 98, 89, 0.48);
+    background: rgba(255, 98, 89, 0.12);
+    color: #ffd7d4;
+    font: 500 11.5px/1.45 var(--font-mono);
+  }
+
+  .dossier-panel {
+    position: absolute;
+    top: 64px;
+    left: 14px;
+    width: 410px;
+    max-width: 92vw;
+    max-height: calc(100vh - 148px);
+    background: var(--studio-panel);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--hair-strong);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-2), var(--rim-warm);
+    display: none;
+    flex-direction: column;
+    overflow: hidden;
+    z-index: 33;
+  }
+
+  .dossier-panel.open { display: flex; }
+
+  .kv-grid {
+    display: grid;
+    grid-template-columns: 106px 1fr;
+    gap: 5px 10px;
+    font: 500 11px/1.4 var(--font-mono);
+  }
+
+  .kv-grid span:first-child { color: var(--paper-dim); text-transform: uppercase; font-size: 9.5px; }
+
+  .code-box {
+    background: rgba(10, 8, 6, 0.85);
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    padding: 9px 10px;
+    font: 500 10.5px/1.5 var(--font-mono);
+    white-space: pre-wrap;
+    word-break: break-word;
+    color: var(--paper);
+  }
+
+  /* =========================================================================
+     UNTERER COMPOSER (JOB / MISSION / SWARM & SOCIAL BOARD)
+     ========================================================================= */
+  .bottom-composer {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(1140px, calc(100vw - 24px));
+    background: var(--studio-panel);
+    backdrop-filter: blur(16px);
+    border: 1px solid var(--hair-strong);
+    border-radius: 14px;
+    padding: 6px 8px;
+    display: grid;
+    grid-template-columns: 1.35fr 1fr;
+    gap: 8px;
+    box-shadow: var(--shadow-1), var(--rim-warm);
+    z-index: 35;
+  }
+
+  .comp-group { display: flex; gap: 6px; align-items: center; min-width: 0; }
+
+  .comp-select, .comp-input {
+    background: rgba(14, 10, 7, 0.84);
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    color: var(--paper);
+    font: 500 11px/1.2 var(--font-mono);
+    padding: 7px 8px;
+    min-width: 0;
+  }
+
+  .comp-select { max-width: 132px; }
+  .comp-input { flex: 1; }
+  .comp-input:focus, .comp-select:focus { border-color: var(--signal); }
+
+  .comp-btn {
+    border: 1px solid var(--hair-strong);
+    background: rgba(255, 255, 255, 0.06);
+    color: var(--paper);
+    font: 600 10.5px/1 var(--font-mono);
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .comp-btn:hover { background: rgba(255, 255, 255, 0.12); }
+  .comp-btn.go { background: var(--signal); color: var(--studio-void); border-color: var(--signal); font-weight: 700; }
+
+  .toast-banner {
+    position: fixed;
+    left: 50%;
+    bottom: 68px;
+    transform: translate(-50%, 10px);
+    background: var(--paper);
+    color: var(--studio-void);
+    font: 600 11px/1.2 var(--font-mono);
+    padding: 7px 14px;
+    border-radius: 999px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+    z-index: 50;
+  }
+
+  .toast-banner.show { opacity: 1; transform: translate(-50%, 0); }
+
+  @media (max-width: 1024px) {
+    .bottom-composer { grid-template-columns: 1fr; }
+    .receipt-legend { display: none; }
+  }
+</style>
+</head>
+<body>
+<div class="studio-stage">
+  <div class="cozy-sunbeam" aria-hidden="true"></div>
+  <div class="cozy-desk-props" aria-hidden="true">
+    <div class="cozy-prop" style="left: 5.5%; top: 18%;">
+      <svg width="36" height="38" viewBox="0 0 34 36">
+        <path class="steam-puff" d="M12 10 Q10 6 13 3" fill="none" stroke="#efe9de" stroke-width="1.6" stroke-linecap="round"/>
+        <path class="steam-puff" style="animation-delay:1.1s" d="M20 11 Q22 6 19 2" fill="none" stroke="#efe9de" stroke-width="1.6" stroke-linecap="round"/>
+        <rect x="7" y="13" width="16" height="14" rx="4" fill="#5b3a29" stroke="#ffdfb8" stroke-width="1.4"/>
+        <path d="M23 16 Q28 16 28 20 Q28 24 23 24" fill="none" stroke="#ffdfb8" stroke-width="1.4"/>
+        <ellipse cx="15" cy="14" rx="6.5" ry="2" fill="#3a2014"/>
+      </svg>
+      <span class="cozy-prop-label">Matcha &amp; Kaffee</span>
+    </div>
+    <div class="cozy-prop" style="left: 46%; top: 74%;">
+      <svg width="40" height="42" viewBox="0 0 38 40">
+        <g class="plant-sway">
+          <path d="M19 24 Q10 14 14 6 Q20 11 19 24 Z" fill="#68b684" stroke="#1e1611" stroke-width="1.3"/>
+          <path d="M19 24 Q28 13 25 5 Q19 11 19 24 Z" fill="#82cc9d" stroke="#1e1611" stroke-width="1.3"/>
+          <path d="M19 24 Q8 22 6 15 Q14 16 19 24 Z" fill="#529e6e" stroke="#1e1611" stroke-width="1.3"/>
+        </g>
+        <path d="M11 24 L27 24 L25 35 L13 35 Z" fill="#b86b43" stroke="#1e1611" stroke-width="1.4" stroke-linejoin="round"/>
+      </svg>
+      <span class="cozy-prop-label">Fensterblatt</span>
+    </div>
+  </div>
+
+  <canvas id="swarm-canvas"></canvas>
+  <div class="mail-flight-layer" id="mail-flight-layer"></div>
+  <div class="character-layer" id="character-layer"></div>
+
+  <header class="top-bar">
+    <div class="glass-pill">
+      <div class="brand-mark">
+        <div class="brand-hex">F</div>
+        <span class="brand-word">FACTORY</span>
+        <span class="conn-badge" id="conn-badge">
+          <span class="status-dot live" id="top-dot"></span>
+          <span id="conn-label">Demo</span>
+        </span>
+      </div>
+      <div class="hud-metric"><span class="hud-k">Queue</span><span class="hud-v" id="m-queue">0</span></div>
+      <div class="hud-metric"><span class="hud-k">Läuft</span><span class="hud-v mono-sm" id="m-running">—</span></div>
+      <div class="hud-metric"><span class="hud-k">Missionen</span><span class="hud-v" id="m-missions">0</span></div>
+      <div class="hud-metric"><span class="hud-k">Pings</span><span class="hud-v" id="m-pings">0</span></div>
+      <div class="hud-metric">
+        <span class="hud-k">RPM</span>
+        <div style="display:flex;align-items:flex-end;gap:6px;">
+          <span class="hud-v mono-sm" id="m-rpm">0/0</span>
+          <div class="mini-bars" id="m-bars"></div>
+          <svg class="spark-svg" id="m-spark" viewBox="0 0 64 18"><polyline points=""/></svg>
+        </div>
+      </div>
+      <div class="hud-metric"><span class="hud-k">Uhr</span><span class="hud-v mono-sm" id="m-clock">09:14:00</span></div>
+    </div>
+
+    <div class="glass-pill" role="toolbar" aria-label="Steuerung">
+      <button type="button" class="tool-btn" id="btn-step">Schritt</button>
+      <button type="button" class="tool-btn accent" id="btn-play">Play</button>
+      <button type="button" class="tool-btn" id="btn-reset">Reset</button>
+      <button type="button" class="tool-btn" id="btn-mode">Live-API</button>
+      <button type="button" class="tool-btn" id="btn-chat-toggle" aria-expanded="true">
+        Atelier-Chat <span class="pill-badge" id="badge-chat">0</span>
+      </button>
+      <button type="button" class="tool-btn" id="btn-board-toggle" aria-expanded="false">
+        Atelier &amp; Maschinenraum <span class="pill-badge" id="badge-board">0</span>
+      </button>
+    </div>
+  </header>
+
+  <div class="receipt-legend" aria-label="Beleg-Zustände">
+    <span class="leg-item"><i class="leg-dot delivered"></i>zugestellt <b id="lg-delivered">0</b></span>
+    <span class="leg-item"><i class="leg-dot fetched"></i>abgerufen <b id="lg-fetched">0</b></span>
+    <span class="leg-item"><i class="leg-dot seen"></i>gelesen <b id="lg-seen">0</b></span>
+    <span class="leg-item"><i class="leg-dot answered"></i>geantwortet <b id="lg-answered">0</b></span>
+  </div>
+
+  <!-- LEITSTAND- & MASCHINENRAUM-WIDGET (VERSCHIEBBAR) -->
+  <aside class="board-widget" id="board-widget" aria-label="Atelier Leitstand" aria-hidden="true">
+    <div class="widget-head" id="widget-drag-handle">
+      <div class="tab-strip" role="tablist">
+        <button type="button" class="tab-btn active" role="tab" data-tab="board">Social Board</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="jobs">Vorgänge</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="missions">Missionen</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="sessions">Sessions</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="trace">Briefe</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="keys">Provider &amp; Pool</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="roles">Rollen &amp; Rechte</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="release">Release-Gate</button>
+        <button type="button" class="tab-btn" role="tab" data-tab="retired">Ruhestand</button>
+      </div>
+      <button type="button" class="close-btn" id="btn-close-widget" aria-label="Schließen">✕</button>
+    </div>
+    <div class="widget-body" id="widget-body"></div>
+  </aside>
+
+  <!-- AKTIVE CHAT-OBERFLÄCHE IM COZY-ATELIER -->
+  <section class="chat-drawer open" id="chat-drawer" aria-label="Aktiver Atelier-Chat" aria-hidden="false">
+    <div class="chat-head">
+      <div class="chat-title-wrap">
+        <span class="status-dot live"></span>
+        <span>ATELIER-CHAT · LIVE-RUNDE</span>
+      </div>
+      <div style="display:flex;gap:5px;align-items:center;">
+        <select class="comp-select" id="chat-speaker" aria-label="Chat-Absender" style="padding:4px 6px;font-size:10px;">
+          <option value="kuro">Kuro</option>
+          <option value="mia">Mia</option>
+          <option value="camilla">Camilla</option>
+          <option value="ren">Ren</option>
+          <option value="sora">Sora</option>
+        </select>
+        <button type="button" class="close-btn" id="btn-close-chat" aria-label="Chat schließen">✕</button>
+      </div>
+    </div>
+    <div class="chat-messages" id="chat-messages"></div>
+    <div class="chat-typing" id="chat-typing"></div>
+    <form class="chat-form" id="chat-form">
+      <input class="comp-input" id="chat-input" placeholder="Nachricht ins Team senden (@mia, @camilla)…" required autocomplete="off">
+      <button type="submit" class="comp-btn go">senden</button>
+    </form>
+  </section>
+
+  <!-- AKTE (AGENT, VORGANG, MISSION ODER RELEASE) -->
+  <aside class="dossier-panel" id="dossier-panel" aria-label="Akte" aria-hidden="true">
+    <div class="widget-head">
+      <strong id="dossier-title" style="font:700 11px/1 var(--font-mono);letter-spacing:.12em;text-transform:uppercase;">Akte</strong>
+      <button type="button" class="close-btn" id="btn-close-dossier" aria-label="Akte schließen">✕</button>
+    </div>
+    <div class="widget-body" id="dossier-body"></div>
+  </aside>
+
+  <footer class="bottom-composer">
+    <form class="comp-group" id="job-composer">
+      <select class="comp-select" id="job-dispatch-mode" aria-label="Ausführungsweg" style="max-width:104px;">
+        <option value="job">Auftrag</option>
+        <option value="mission">Mission</option>
+        <option value="swarm">Schwarm</option>
+      </select>
+      <select class="comp-select" id="job-role" aria-label="Rolle">
+        <option value="orchestrator">orchestrator</option>
+        <option value="department-manager">department-manager</option>
+        <option value="mia">mia</option>
+        <option value="camilla">camilla</option>
+        <option value="ren">ren</option>
+        <option value="sora">sora</option>
+      </select>
+      <input class="comp-input" id="job-task" placeholder="Auftrag oder Missionsziel (/ fokussiert)…" required autocomplete="off">
+      <input class="comp-input" id="job-ctx" placeholder="Session / Parent ID" autocomplete="off" style="max-width:136px;">
+      <button class="comp-btn go" type="submit">starten</button>
+    </form>
+
+    <form class="comp-group" id="board-composer">
+      <input class="comp-input" id="board-text" placeholder="Brief ins Social Board senden…" required autocomplete="off">
+      <input class="comp-input" id="board-pings" placeholder="@camilla, @ren" autocomplete="off" style="max-width:128px;">
+      <button class="comp-btn" type="submit">posten</button>
+    </form>
+  </footer>
+</div>
+
+<div class="toast-banner" id="toast" role="status"></div>
+
+<script>
+(() => {
+  'use strict'
+
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;',
+  }[c]))
+
+  function fnv1a(str) {
+    let h = 2166136261 >>> 0
+    for (let i = 0; i < str.length; i += 1) {
+      h ^= str.charCodeAt(i)
+      h = Math.imul(h, 16777619)
+    }
+    return h >>> 0
+  }
+
+  function formatClockSec(sec) {
+    const total = Math.max(0, Math.floor(sec))
+    const h = String(Math.floor(total / 3600) % 24).padStart(2, '0')
+    const m = String(Math.floor((total % 3600) / 60)).padStart(2, '0')
+    const s = String(total % 60).padStart(2, '0')
+    return `${h}:${m}:${s}`
+  }
+
+  /* =========================================================================
+     1. CharacterLibrary
+     Individuelle Anime-Silhouetten (Frisuren, Kragen, Accessoires, Ausdruck)
+     und animierte Rollen-Icons als knackige Inline-SVGs.
+     ========================================================================= */
+  const CharacterLibrary = (() => {
+    const PALETTES = {
+      lime:     { accent: '#d7ff3f', glow: 'rgba(215,255,63,0.26)', medallion: '#eef5d3', bBg: '#f6ffdb', bBorder: '#b7e61e', bText: '#3b4a08' },
+      lavender: { accent: '#c29bff', glow: 'rgba(194,155,255,0.28)', medallion: '#efe3fb', bBg: '#f6efff', bBorder: '#b486ff', bText: '#442578' },
+      mint:     { accent: '#6ef7c8', glow: 'rgba(110,247,200,0.26)', medallion: '#daf3e6', bBg: '#eafff7', bBorder: '#3fd9a5', bText: '#12523c' },
+      sky:      { accent: '#78c8ff', glow: 'rgba(120,200,255,0.26)', medallion: '#dfeef9', bBg: '#ecf7ff', bBorder: '#56b2f5', bText: '#17476d' },
+      peach:    { accent: '#ffae82', glow: 'rgba(255,174,130,0.28)', medallion: '#fae6d2', bBg: '#fff3eb', bBorder: '#f29463', bText: '#6a3115' },
+      sakura:   { accent: '#ff9ec4', glow: 'rgba(255,158,196,0.26)', medallion: '#f9e0ea', bBg: '#fff0f6', bBorder: '#eb7aa6', bText: '#6b203f' },
+    }
+
+    const CURATED = {
+      kuro:                 { id: 'kuro', role: 'orchestrator', name: 'Kuro', roleTitle: 'Orchestrator', hair: '#3b4059', hairHi: '#69729c', iris: '#87a828', hairStyle: 'sweep', acc: 'lime-pin', collar: 'ribbon', pal: 'lime' },
+      orchestrator:         { id: 'kuro', role: 'orchestrator', name: 'Kuro', roleTitle: 'Orchestrator', hair: '#3b4059', hairHi: '#69729c', iris: '#87a828', hairStyle: 'sweep', acc: 'lime-pin', collar: 'ribbon', pal: 'lime' },
+      main:                 { id: 'kuro', role: 'orchestrator', name: 'Kuro', roleTitle: 'Orchestrator', hair: '#3b4059', hairHi: '#69729c', iris: '#87a828', hairStyle: 'sweep', acc: 'lime-pin', collar: 'ribbon', pal: 'lime' },
+      'department-manager': { id: 'dept-mgr', role: 'department-manager', name: 'Aoi', roleTitle: 'Department Manager', hair: '#4a4358', hairHi: '#7b728a', iris: '#8e7ad1', hairStyle: 'sweep', acc: 'glasses', collar: 'cardigan', pal: 'lavender' },
+      mia:                  { id: 'mia', role: 'mia', name: 'Mia', roleTitle: 'Product & Konzept', hair: '#9e89d8', hairHi: '#cbbaf5', iris: '#6b53a6', hairStyle: 'bob', acc: 'flower-clip', collar: 'sailor', pal: 'lavender' },
+      camilla:              { id: 'camilla', role: 'camilla', name: 'Camilla', roleTitle: 'UI Engineering', hair: '#c5ccd8', hairHi: '#eef2f7', iris: '#4691b8', hairStyle: 'cat-bob', acc: 'cat-ears', collar: 'hoodie', pal: 'mint' },
+      ren:                  { id: 'ren', role: 'ren', name: 'Ren', roleTitle: 'QA & Prüfung', hair: '#6d5044', hairHi: '#9b7767', iris: '#4e6f9e', hairStyle: 'tuft', acc: 'freckles', collar: 'cardigan', pal: 'sky' },
+      sora:                 { id: 'sora', role: 'sora', name: 'Sora', roleTitle: 'Architektur', hair: '#e8b85c', hairHi: '#fae09e', iris: '#b86832', hairStyle: 'twintail', acc: 'glasses', collar: 'frill', pal: 'peach' },
+    }
+
+    const cache = new Map()
+
+    function resolve(rawId, roleHint = '') {
+      const clean = String(rawId || roleHint || 'agent').toLowerCase().replace(/^@/, '')
+      if (CURATED[clean]) {
+        const c = CURATED[clean]
+        return { ...c, palette: PALETTES[c.pal] }
+      }
+      const roleKey = String(roleHint || '').toLowerCase()
+      if (CURATED[roleKey]) {
+        const c = CURATED[roleKey]
+        return { ...c, id: clean, palette: PALETTES[c.pal] }
+      }
+      if (cache.has(clean)) return cache.get(clean)
+
+      const seed = fnv1a(clean)
+      const palKeys = Object.keys(PALETTES)
+      const hairStyles = ['bob', 'cat-bob', 'sweep', 'tuft', 'twintail']
+      const accs = ['flower-clip', 'glasses', 'cat-ears', 'freckles', 'lime-pin']
+      const collars = ['sailor', 'hoodie', 'cardigan', 'frill', 'ribbon']
+      const hairSet = [
+        ['#7a5446', '#ad806f'],
+        ['#d96c6c', '#f39f9f'],
+        ['#f0df95', '#fff2c2'],
+        ['#8e7ad1', '#bfb0f2'],
+        ['#5b9485', '#8ac4b5'],
+      ]
+      const pair = hairSet[(seed >>> 3) % hairSet.length]
+      const palKey = palKeys[(seed >>> 7) % palKeys.length]
+      const generated = {
+        id: clean,
+        role: roleHint || clean,
+        name: clean.replace(/^agent-/, '').replace(/^\w/, (ch) => ch.toUpperCase()),
+        roleTitle: roleHint || 'Spezialist',
+        hair: pair[0],
+        hairHi: pair[1],
+        iris: '#52658f',
+        hairStyle: hairStyles[(seed >>> 5) % hairStyles.length],
+        acc: accs[(seed >>> 9) % accs.length],
+        collar: collars[(seed >>> 11) % collars.length],
+        palette: PALETTES[palKey],
+      }
+      cache.set(clean, generated)
+      return generated
+    }
+
+    function roleIconSvg(roleOrId, color = '#d7ff3f') {
+      const key = String(roleOrId || '').toLowerCase()
+      if (key.includes('orchestrator') || key === 'kuro' || key === 'main') {
+        // Dirigenten-Taktstock & Stern
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"><path d="M4 20L17 7"/><path d="M18 3v4M16 5h4"/></svg>`
+      }
+      if (key.includes('manager') || key === 'dept-mgr' || key === 'aoi') {
+        // Klemmbrett / Koordination
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"><rect x="6" y="4" width="12" height="16" rx="2"/><path d="M9 9h6M9 13h6M9 17h4"/></svg>`
+      }
+      if (key === 'mia') {
+        // Funkelnder Ideen-Kristall / Konzept
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"><path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4L12 3z"/></svg>`
+      }
+      if (key === 'camilla') {
+        // Zeichenstift / Pinsel für UI Engineering
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"><path d="M14 4l6 6-10 10H4v-6L14 4z"/></svg>`
+      }
+      if (key === 'ren') {
+        // Lupe / QA-Prüfsiegel
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.2-4.2"/></svg>`
+      }
+      if (key === 'sora') {
+        // Zirkel / Architektur-Winkel
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"><path d="M12 4L5 20M12 4l7 16M7 15h10"/></svg>`
+      }
+      // Standard-Briefumschlag / Spezialist
+      return `<svg viewBox="0 0 24 24" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round"><rect x="3" y="6" width="18" height="12" rx="2"/><path d="M3 8l9 6 9-6"/></svg>`
+    }
+
+    function renderAvatar(id, size = 68, expr = 'idle', blinking = false, roleHint = '') {
+      const c = resolve(id, roleHint)
+      const ink = '#4a312c'
+      const skin = '#ffede2'
+      const blush = '#f59ab0'
+
+      let hairBack = `<path d="M16 40 Q16 14 40 14 Q64 14 64 40 L63 59 Q40 63 17 59 Z" fill="${c.hair}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>`
+      if (c.hairStyle === 'twintail') {
+        hairBack = `
+          <path d="M18 42 Q9 56 15 69 Q24 67 24 52 Z" fill="${c.hair}" stroke="${ink}" stroke-width="2"/>
+          <path d="M62 42 Q71 56 65 69 Q56 67 56 52 Z" fill="${c.hair}" stroke="${ink}" stroke-width="2"/>
+          <path d="M17 38 Q17 14 40 14 Q63 14 63 38 Z" fill="${c.hair}" stroke="${ink}" stroke-width="2.1"/>
+        `
+      } else if (c.hairStyle === 'cat-bob') {
+        hairBack = `
+          <path d="M19 26 L18 13 L30 19 Z" fill="${c.hair}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M61 26 L62 13 L50 19 Z" fill="${c.hair}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M15 41 Q15 15 40 15 Q65 15 65 41 L66 60 Q40 64 14 60 Z" fill="${c.hair}" stroke="${ink}" stroke-width="2.1"/>
+        `
+      }
+
+      let collarSvg = `<path d="M18 78 Q22 61 40 61 Q58 61 62 78 Z" fill="#fffaf4" stroke="${ink}" stroke-width="2"/>`
+      if (c.collar === 'sailor') {
+        collarSvg = `
+          <path d="M17 78 Q22 61 40 61 Q58 61 63 78 Z" fill="#dcd6ec" stroke="${ink}" stroke-width="2"/>
+          <path d="M25 62 L40 73 L55 62" fill="#fffaf4" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+          <path d="M37 70 L43 70 L41.5 77 L38.5 77 Z" fill="#cf6c85" stroke="${ink}" stroke-width="1.3"/>
+        `
+      } else if (c.collar === 'hoodie') {
+        collarSvg = `
+          <path d="M16 78 Q22 60 40 60 Q58 60 64 78 Z" fill="#e5f2fb" stroke="${ink}" stroke-width="2"/>
+          <line x1="35" y1="67" x2="35" y2="75" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>
+          <line x1="45" y1="67" x2="45" y2="75" stroke="${ink}" stroke-width="1.6" stroke-linecap="round"/>
+        `
+      } else if (c.collar === 'cardigan') {
+        collarSvg = `
+          <path d="M17 78 Q22 61 40 61 Q58 61 63 78 Z" fill="#c7bbd9" stroke="${ink}" stroke-width="2"/>
+          <path d="M31 62 L40 74 L49 62" fill="#fffaf4" stroke="${ink}" stroke-width="1.7"/>
+        `
+      } else if (c.collar === 'ribbon') {
+        collarSvg = `
+          <path d="M17 78 Q22 61 40 61 Q58 61 63 78 Z" fill="#49455c" stroke="${ink}" stroke-width="2"/>
+          <polygon points="40,66 33,63 33,69" fill="${c.palette.accent}" stroke="${ink}" stroke-width="1.3"/>
+          <polygon points="40,66 47,63 47,69" fill="${c.palette.accent}" stroke="${ink}" stroke-width="1.3"/>
+        `
+      }
+
+      let eyesSvg = `
+        <ellipse cx="30" cy="42" rx="4.7" ry="5.1" fill="${c.iris}" stroke="${ink}" stroke-width="1.7"/>
+        <ellipse cx="50" cy="42" rx="4.7" ry="5.1" fill="${c.iris}" stroke="${ink}" stroke-width="1.7"/>
+        <circle cx="30" cy="43.3" r="2.2" fill="${ink}"/>
+        <circle cx="50" cy="43.3" r="2.2" fill="${ink}"/>
+        <circle cx="28.3" cy="39.8" r="1.7" fill="#ffffff"/>
+        <circle cx="48.3" cy="39.8" r="1.7" fill="#ffffff"/>
+        <circle cx="31.8" cy="44.8" r="0.95" fill="#ffffff"/>
+        <circle cx="51.8" cy="44.8" r="0.95" fill="#ffffff"/>
+      `
+      if (blinking || expr === 'sleeping') {
+        eyesSvg = `
+          <path d="M25 42.5 Q30 46 35 42.5" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M45 42.5 Q50 46 55 42.5" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+        `
+      } else if (expr === 'happy' || expr === 'working') {
+        eyesSvg = `
+          <path d="M25 43 Q30 37.5 35 43" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+          <path d="M45 43 Q50 37.5 55 43" fill="none" stroke="${ink}" stroke-width="2.2" stroke-linecap="round"/>
+        `
+      }
+
+      let mouthSvg = `<path d="M37 51.8 Q40 54.4 43 51.8" fill="none" stroke="${ink}" stroke-width="1.9" stroke-linecap="round"/>`
+      if (expr === 'happy' || expr === 'working') {
+        mouthSvg = `<path d="M36 50.8 Q40 56.4 44 50.8 Z" fill="#f28c9f" stroke="${ink}" stroke-width="1.6"/>`
+      } else if (expr === 'curious' || expr === 'waiting') {
+        mouthSvg = `<circle cx="40" cy="52.4" r="1.9" fill="#f28c9f" stroke="${ink}" stroke-width="1.5"/>`
+      }
+
+      let hairFront = `
+        <path d="M18 36 Q26 19 40 24 Q54 19 62 36 Q52 29 40 33 Q28 29 18 36 Z" fill="${c.hair}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M26 24 Q40 20 54 24" fill="none" stroke="${c.hairHi}" stroke-width="2.4" stroke-linecap="round" opacity="0.72"/>
+      `
+      if (c.hairStyle === 'sweep' || c.hairStyle === 'tuft') {
+        hairFront = `
+          <path d="M18 36 L24 19 L33 27 L40 16 L48 27 L56 19 L62 36 Q50 29 40 33 Q30 29 18 36 Z" fill="${c.hair}" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M28 24 Q40 21 52 24" fill="none" stroke="${c.hairHi}" stroke-width="2.2" stroke-linecap="round" opacity="0.7"/>
+        `
+      }
+
+      let accSvg = ''
+      if (c.acc === 'flower-clip') {
+        accSvg = `<circle cx="24" cy="24" r="3.4" fill="#ff9ec4" stroke="${ink}" stroke-width="1.3"/><circle cx="24" cy="24" r="1.2" fill="#ffe885"/>`
+      } else if (c.acc === 'lime-pin') {
+        accSvg = `<rect x="52" y="23" width="9" height="4" rx="2" transform="rotate(18 56.5 25)" fill="${c.palette.accent}" stroke="${ink}" stroke-width="1.3"/>`
+      } else if (c.acc === 'glasses') {
+        accSvg = `
+          <circle cx="30" cy="42" r="7.1" fill="none" stroke="${ink}" stroke-width="1.7"/>
+          <circle cx="50" cy="42" r="7.1" fill="none" stroke="${ink}" stroke-width="1.7"/>
+          <line x1="37.1" y1="42" x2="42.9" y2="42" stroke="${ink}" stroke-width="1.7"/>
+        `
+      } else if (c.acc === 'freckles') {
+        accSvg = `
+          <circle cx="25.5" cy="47.5" r="0.95" fill="#b56c58"/>
+          <circle cx="28" cy="48.6" r="0.95" fill="#b56c58"/>
+          <circle cx="52" cy="48.6" r="0.95" fill="#b56c58"/>
+          <circle cx="54.5" cy="47.5" r="0.95" fill="#b56c58"/>
+        `
+      }
+
+      const clipId = `med-${fnv1a(`${c.id}-${size}`)}`
+      return `
+        <svg width="${size}" height="${size}" viewBox="0 0 80 80" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs><clipPath id="${clipId}"><circle cx="40" cy="40" r="39"/></clipPath></defs>
+          <g clip-path="url(#${clipId})">
+            <circle cx="40" cy="40" r="40" fill="${c.palette.medallion}"/>
+            ${hairBack}
+            ${collarSvg}
+            <path d="M21 36 Q21 22 40 22 Q59 22 59 36 Q58 55 40 59 Q22 55 21 36 Z" fill="${skin}" stroke="${ink}" stroke-width="2.1"/>
+            <ellipse cx="25.8" cy="47.8" rx="4.6" ry="2.3" fill="${blush}" opacity="0.58"/>
+            <ellipse cx="54.2" cy="47.8" rx="4.6" ry="2.3" fill="${blush}" opacity="0.58"/>
+            ${eyesSvg}
+            ${mouthSvg}
+            ${hairFront}
+            ${accSvg}
+          </g>
+        </svg>
+      `
+    }
+
+    return { resolve, roleIconSvg, renderAvatar }
+  })()
+
+  /* =========================================================================
+     2. ProductionAdapter
+     Vollständige Normalisierung aller Factory-Endpunkte & echten Mutationen.
+     ========================================================================= */
+  const ProductionAdapter = {
+    async fetchSnapshot(fetcher = window.fetch) {
+      const urls = [
+        '/api/status',
+        '/api/agents',
+        '/api/board',
+        '/api/routing',
+        '/api/sessions',
+        '/api/missions',
+        '/api/releases',
+        '/api/trace?limit=80',
+        '/api/roles'
+      ]
+      const responses = await Promise.all(
+        urls.map((u) => fetcher(u).catch((err) => ({ ok: false, statusText: err.message })))
+      )
+
+      for (let i = 0; i < responses.length; i += 1) {
+        if (!responses[i].ok) {
+          throw new Error(`${urls[i]} nicht erreichbar (${responses[i].statusText || responses[i].status})`)
+        }
+      }
+
+      const [status, agents, board, routing, sessions, missions, releases, trace, roles] = await Promise.all(
+        responses.map((r) => r.json())
+      )
+      return { status, agents, board, routing, sessions, missions, releases, trace, roles }
+    },
+
+    async fetchReleaseDetails(releaseId, fetcher = window.fetch) {
+      const res = await fetcher(`/api/releases/${encodeURIComponent(releaseId)}`)
+      if (!res.ok) throw new Error(`Release-Details konnten nicht geladen werden (HTTP ${res.status})`)
+      return res.json()
+    },
+
+    async postThread(title, body, mentions, fetcher = window.fetch) {
+      const res = await fetcher('/api/board', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, body, mentions }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status} beim Erstellen des Board-Beitrags`)
+      return res.json()
+    },
+
+    async postComment(threadId, author, body, fetcher = window.fetch) {
+      const res = await fetcher(`/api/board/${encodeURIComponent(threadId)}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ author, body }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status} beim Speichern der Antwort`)
+      return res.json()
+    },
+
+    async postJob(role, task, parentId, sessionId, fetcher = window.fetch) {
+      const res = await fetcher('/api/jobs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role, task, parentId, sessionId }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status} beim Erstellen des Jobs`)
+      return res.json()
+    },
+
+    async postMission(goal, scope, fetcher = window.fetch) {
+      const res = await fetcher('/api/missions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ goal, scope }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status} beim Starten der Mission`)
+      return res.json()
+    },
+
+    async postSwarm(sessionId, task, fetcher = window.fetch) {
+      const sid = sessionId || 'default'
+      const res = await fetcher(`/api/sessions/${encodeURIComponent(sid)}/swarm`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task }),
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status} beim Starten des Schwarms`)
+      return res.json()
+    },
+
+    async retireAgent(agentId, fetcher = window.fetch) {
+      const res = await fetcher(`/api/agents/${encodeURIComponent(agentId)}/retire`, {
+        method: 'POST',
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status} beim Verabschieden der Agenteninstanz`)
+      return res.json()
+    },
+
+    async approveRelease(releaseId, action = 'approve', fetcher = window.fetch) {
+      const res = await fetcher(`/api/releases/${encodeURIComponent(releaseId)}/${encodeURIComponent(action)}`, {
+        method: 'POST',
+      })
+      if (!res.ok) throw new Error(`HTTP ${res.status} bei Release-Aktion ${action}`)
+      return res.json()
+    }
+  }
+
+  /* =========================================================================
+     3. DemoDataAdapter
+     Realitätsgetreue Datenstruktur passend zum Factory-Vertrag.
+     ========================================================================= */
+  function createDemoDataAdapter() {
+    const BASE_SEC = 9 * 3600 + 14 * 60
+
+    const steps = [
+      {
+        id: 'ev-1',
+        offsetSec: 12,
+        from: 'kuro',
+        to: 'mia',
+        bubbleText: '@mia bitte prüfe, ob unsere Belege direkt im Thread-Vertrag hängen.',
+        thread: {
+          id: 'th-101',
+          author: 'kuro',
+          target: 'an @mia',
+          title: 'Belege direkt aus dem Board-Vertrag lesen',
+          body: '@mia keine zweite Statuslogik im Graph. Zugestellt, abgerufen, gelesen und beantwortet folgen exakt den Thread-Belegen.',
+          jobId: 'job-701',
+          status: 'open',
+          pings: [{ role: 'mia', state: 'delivered' }],
+          receipts: { mia: { deliveredAt: formatClockSec(BASE_SEC + 12) } },
+          comments: [],
+        },
+      },
+      {
+        id: 'ev-2',
+        offsetSec: 34,
+        from: 'mia',
+        to: 'camilla',
+        bubbleText: '@camilla ich habe den Punkt abgerufen — passt das für die Briefpost?',
+        threadId: 'th-101',
+        receiptRole: 'mia',
+        receiptPatch: { fetchedAt: formatClockSec(BASE_SEC + 26), seenAt: formatClockSec(BASE_SEC + 34) },
+        pingUpdate: { role: 'mia', state: 'seen' },
+        extraPing: { role: 'camilla', state: 'fetched' },
+        extraReceipt: { role: 'camilla', patch: { deliveredAt: formatClockSec(BASE_SEC + 30), fetchedAt: formatClockSec(BASE_SEC + 34) } },
+        comment: {
+          id: 'c-1',
+          author: 'mia',
+          time: formatClockSec(BASE_SEC + 34),
+          body: 'Gelesen. @camilla die Briefpost kann direkt an den jüngsten Beleg binden.',
+        },
+      },
+      {
+        id: 'ev-3',
+        offsetSec: 62,
+        from: 'camilla',
+        to: 'mia',
+        bubbleText: 'Passt — Briefe, Sprechblasen und Social Board lesen jetzt dieselbe Quelle.',
+        threadId: 'th-101',
+        receiptRole: 'camilla',
+        receiptPatch: { seenAt: formatClockSec(BASE_SEC + 52), answeredAt: formatClockSec(BASE_SEC + 62) },
+        pingUpdate: { role: 'camilla', state: 'answered' },
+        comment: {
+          id: 'c-2',
+          author: 'camilla',
+          time: formatClockSec(BASE_SEC + 62),
+          body: 'Umgesetzt. Ein- und Ausgangsbriefe, Porträt-Punkt und Social Board teilen sich jetzt denselben Zustand.',
+        },
+      },
+      {
+        id: 'ev-4',
+        offsetSec: 94,
+        from: 'sora',
+        to: 'ren',
+        spawnAgent: { id: 'sora', role: 'sora', owner: 'department-manager', lifecycleState: 'active', status: 'working', summary: 'Prüft Architektur', jobsCount: 2, tokens: 3800 },
+        bubbleText: '@ren prüfst du die getrennten Bahnen für Delegation, Kommunikation und Provider?',
+        thread: {
+          id: 'th-102',
+          author: 'sora',
+          target: 'an @ren',
+          title: 'Getrennte Graph-Kanten und Release-Gate prüfen',
+          body: '@ren wir trennen jetzt strikt Delegationskanten (parentId), Kommunikationskanten (Threads) und Provider-Kanten.',
+          jobId: 'job-703',
+          status: 'open',
+          pings: [{ role: 'ren', state: 'delivered' }],
+          receipts: { ren: { deliveredAt: formatClockSec(BASE_SEC + 94) } },
+          comments: [],
+        },
+      }
+    ]
+
+    function build(stepCount, extraEvents = []) {
+      const n = Math.max(0, Math.min(steps.length, stepCount))
+      const agents = [
+        { id: 'kuro', role: 'orchestrator', owner: 'main', lifecycleState: 'active', status: 'working', summary: 'Koordiniert Atelier-Schwarm', jobsCount: 5, tokens: 12800 },
+        { id: 'dept-mgr', role: 'department-manager', owner: 'orchestrator', lifecycleState: 'active', status: 'working', summary: 'Steuert Fachabteilungen', jobsCount: 3, tokens: 6400 },
+        { id: 'mia', role: 'mia', owner: 'department-manager', lifecycleState: 'active', status: 'working', summary: 'Beleg-Zustände abgleichen', jobsCount: 4, tokens: 7400 },
+        { id: 'camilla', role: 'camilla', owner: 'department-manager', lifecycleState: 'active', status: 'idle', summary: 'Bereit für UI-Tasks', jobsCount: 4, tokens: 8900 },
+        { id: 'ren', role: 'ren', owner: 'department-manager', lifecycleState: 'active', status: 'sleeping', summary: 'Wartet auf Review', jobsCount: 2, tokens: 4100 },
+      ]
+
+      const jobs = [
+        { id: 'job-701', parentId: null, role: 'orchestrator', agentId: 'kuro', provider: 'NVIDIA NIM', status: 'complete', duration: '3s', key: 'pool-a#1', task: 'Atelier-Leitstand und Briefpost synchronisieren', result: 'Delegiert an Fachabteilung.' },
+        { id: 'job-702', parentId: 'job-701', role: 'mia', agentId: 'mia', provider: 'NVIDIA NIM', status: 'running', duration: '5s', key: 'pool-a#1', task: 'Thread-Belege mit Social Board koppeln', result: 'In Arbeit.' },
+        { id: 'job-703', parentId: 'job-701', role: 'camilla', agentId: 'camilla', provider: 'NVIDIA NIM', status: 'waiting', duration: '2s', key: 'pool-a#2', task: 'Animierte Rollen-Icons und Brief-Flugbahn prüfen', result: 'Wartet.' },
+      ]
+
+      const missions = [
+        {
+          id: 'm-1',
+          goal: 'Cozy Anime Büro & Runtime-Normalisierung',
+          state: 'active',
+          stageIndex: 2,
+          revision: 2,
+          stages: [
+            { stage: 'Planung', state: 'complete' },
+            { stage: 'Adversarialer Plan-Review', state: 'complete' },
+            { stage: 'Implementierung', state: 'active' },
+            { stage: 'Adversarialer Review', state: 'pending' },
+            { stage: 'Härtung', state: 'pending' },
+            { stage: 'Endabnahme', state: 'pending' },
+            { stage: 'Push', state: 'pending' }
+          ]
+        }
+      ]
+
+      const sessions = [
+        { id: 'sess-001', workspace: '/workspace/factory-ui', project: 'FACTORY Atelier', state: 'active', budgetBytes: 131072, bytes: 46080, notes: 14, jobs: 8 }
+      ]
+
+      const releases = [
+        { id: 'rel-901', version: 'v2.5.0', state: 'pending_approval', diffStat: '+540 / -112 lines', branch: 'feat/cozy-office', remote: 'origin', commitSha: 'c4e91a2', jobCount: 6, fileCount: 4, prUrl: 'https://github.com/factory/core/pull/48', evidence: 'Alle Unit-Tests und Contract-Checks erfolgreich.' }
+      ]
+
+      const keys = [
+        { key: 'pool-a#1', provider: 'NVIDIA NIM', rpm: 11 + n, learnedLimit: 40, latency: 148, ok: 44 + n, err: 0, cooldownMs: 0, inflight: 1 },
+        { key: 'pool-a#2', provider: 'NVIDIA NIM', rpm: 6, learnedLimit: 40, latency: 175, ok: 28, err: 0, cooldownMs: 0, inflight: 0 },
+      ]
+
+      const threads = []
+      const commEdges = []
+      const incomingLetters = []
+      let currentOffset = 0
+
+      const apply = (ev) => {
+        currentOffset = Math.max(currentOffset, ev.offsetSec || 0)
+        if (ev.spawnAgent && !agents.some((a) => a.id === ev.spawnAgent.id)) {
+          agents.push({ ...ev.spawnAgent })
+        }
+        if (ev.thread) {
+          threads.unshift({
+            ...ev.thread,
+            createdAt: formatClockSec(BASE_SEC + ev.offsetSec),
+            pings: (ev.thread.pings || []).map((p) => ({ ...p })),
+            receipts: JSON.parse(JSON.stringify(ev.thread.receipts || {})),
+            comments: (ev.thread.comments || []).map((c) => ({ ...c })),
+          })
+          commEdges.push({ from: ev.from, to: ev.to, state: 'delivered', label: ev.thread.title })
+        } else if (ev.comment) {
+          const target = threads.find((t) => t.id === ev.threadId)
+          if (target) {
+            target.comments.push({ ...ev.comment })
+            if (ev.receiptRole && ev.receiptPatch) {
+              target.receipts[ev.receiptRole] = { ...(target.receipts[ev.receiptRole] || {}), ...ev.receiptPatch }
+            }
+            if (ev.pingUpdate) {
+              const ping = target.pings.find((p) => p.role === ev.pingUpdate.role)
+              if (ping) ping.state = ev.pingUpdate.state
+            }
+            if (ev.extraPing) target.pings.push({ ...ev.extraPing })
+            if (ev.extraReceipt) {
+              target.receipts[ev.extraReceipt.role] = { ...(target.receipts[ev.extraReceipt.role] || {}), ...ev.extraReceipt.patch }
+            }
+            incomingLetters.unshift({
+              id: `in-${ev.comment.id}`,
+              direction: 'incoming',
+              from: ev.comment.author,
+              to: target.author,
+              subject: `Antwort: ${target.title}`,
+              body: ev.comment.body,
+              time: ev.comment.time,
+              threadId: target.id,
+            })
+          }
+          commEdges.push({ from: ev.from, to: ev.to, state: 'answered', label: ev.bubbleText })
+        }
+      }
+
+      for (let i = 0; i < n; i += 1) apply(steps[i])
+      for (const extra of extraEvents) apply(extra)
+
+      const receiptCounts = { delivered: 0, fetched: 0, seen: 0, answered: 0 }
+      for (const thread of threads) {
+        for (const r of Object.values(thread.receipts || {})) {
+          if (r.answeredAt) receiptCounts.answered += 1
+          else if (r.seenAt) receiptCounts.seen += 1
+          else if (r.fetchedAt) receiptCounts.fetched += 1
+          else if (r.deliveredAt) receiptCounts.delivered += 1
+        }
+      }
+
+      for (const agent of agents) {
+        let state = null
+        for (const thread of threads) {
+          const r = thread.receipts?.[agent.role] || thread.receipts?.[agent.id]
+          if (!r) continue
+          if (r.answeredAt) state = 'answered'
+          else if (r.seenAt && state !== 'answered') state = 'seen'
+          else if (r.fetchedAt && !['answered', 'seen'].includes(state)) state = 'fetched'
+          else if (r.deliveredAt && !state) state = 'delivered'
+        }
+        agent.receiptState = state
+      }
+
+      return {
+        clock: formatClockSec(BASE_SEC + currentOffset),
+        agents,
+        jobs,
+        missions,
+        sessions,
+        releases,
+        keys,
+        roles: [
+          { name: 'orchestrator', mode: 'normal', tools: ['board', 'jobs', 'missions'] },
+          { name: 'department-manager', mode: 'strict', tools: ['board', 'jobs'] },
+          { name: 'mia', mode: 'normal', tools: ['board', 'docs'] },
+          { name: 'camilla', mode: 'normal', tools: ['board', 'workspace'] },
+          { name: 'ren', mode: 'strict', tools: ['board', 'tests'] },
+          { name: 'sora', mode: 'normal', tools: ['board', 'architecture'] },
+        ],
+        threads,
+        incomingLetters,
+        commEdges,
+        receiptCounts,
+        provider: { name: 'NVIDIA NIM', model: 'nvidia/nemotron-3.5-super' },
+        runningJobId: 'job-702',
+        queueCount: 1,
+      }
+    }
+
+    return { build, totalSteps: steps.length }
+  }
+
+  /* =========================================================================
+     4. NetworkGraphView
+     Getrennte Kantentypen:
+     - Delegationskanten (gestrichelt, violett)
+     - Kommunikationskanten (durchgezogen, Belegfarbe)
+     - Provider-Kanten (feine Verbindung zur FACTORY-Raute & Schlüssel-Hops)
+     ========================================================================= */
+  const NetworkGraphView = (() => {
+    const DEFAULT_POS = {
+      kuro:         { x: 0.13, y: 0.48 },
+      orchestrator: { x: 0.13, y: 0.48 },
+      'dept-mgr':   { x: 0.23, y: 0.30 },
+      mia:          { x: 0.33, y: 0.22 },
+      camilla:      { x: 0.36, y: 0.50 },
+      ren:          { x: 0.31, y: 0.76 },
+      sora:         { x: 0.46, y: 0.33 },
+    }
+
+    function positionOf(id, positions) {
+      if (positions[id]) return positions[id]
+      if (DEFAULT_POS[id]) {
+        positions[id] = { ...DEFAULT_POS[id] }
+        return positions[id]
+      }
+      const seed = fnv1a(id)
+      positions[id] = {
+        x: 0.24 + ((seed % 22) / 100),
+        y: 0.24 + (((seed >>> 6) % 50) / 100),
+      }
+      return positions[id]
+    }
+
+    function receiptColor(state) {
+      if (state === 'answered') return '#d7ff3f'
+      if (state === 'seen') return '#efe9de'
+      return '#ffb84d'
+    }
+
+    function drawCanvas(ctx, w, h, snap, ui) {
+      ctx.clearRect(0, 0, w, h)
+
+      const daemonX = w * 0.63
+      const daemonY = h * 0.49
+      const provX = w * 0.89
+      const provY = h * 0.49
+
+      const totalRpm = snap.keys.reduce((s, k) => s + (k.rpm || 0), 0)
+      const totalLimit = Math.max(1, snap.keys.reduce((s, k) => s + (k.learnedLimit || 40), 0))
+      const ratio = totalRpm / totalLimit
+      const loadCol = ratio > 0.85 ? '#ff6259' : ratio > 0.6 ? '#ffb84d' : '#d7ff3f'
+      const live = Boolean(snap.runningJobId)
+
+      // 1. Delegationskanten (parentId -> child Job)
+      for (const job of snap.jobs) {
+        if (!job.parentId) continue
+        const parentJob = snap.jobs.find((j) => j.id === job.parentId)
+        if (!parentJob) continue
+
+        const p1 = positionOf(parentJob.agentId || parentJob.role, ui.positions)
+        const p2 = positionOf(job.agentId || job.role, ui.positions)
+        const ax = p1.x * w, ay = p1.y * h
+        const bx = p2.x * w, by = p2.y * h
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.setLineDash([5, 5])
+        ctx.moveTo(ax, ay)
+        ctx.lineTo(bx, by)
+        ctx.strokeStyle = 'rgba(194, 155, 255, 0.55)'
+        ctx.lineWidth = 1.8
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      // 2. Kommunikationskanten (Threads, Kommentare & Mentions)
+      for (const edge of snap.commEdges || []) {
+        const p1 = positionOf(edge.from, ui.positions)
+        const p2 = positionOf(edge.to, ui.positions)
+        const ax = p1.x * w, ay = p1.y * h
+        const bx = p2.x * w, by = p2.y * h
+        const cx = (ax + bx) / 2 + 36
+        const cy = (ay + by) / 2 - 14
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.moveTo(ax, ay)
+        ctx.quadraticCurveTo(cx, cy, bx, by)
+        ctx.strokeStyle = receiptColor(edge.state)
+        ctx.lineWidth = 2.1
+        ctx.globalAlpha = 0.72
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      // 3. Provider- & Job-Ausführungskanten zur FACTORY-Raute
+      for (const job of snap.jobs) {
+        const agent = snap.agents.find((a) => a.id === job.agentId || a.role === job.role)
+        if (!agent) continue
+        const p = positionOf(agent.id, ui.positions)
+        const ax = p.x * w, ay = p.y * h
+        const cx = (ax + daemonX) / 2
+        const cy = (ay + daemonY) / 2 - 12
+        const isRun = job.id === snap.runningJobId
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.moveTo(ax, ay)
+        ctx.quadraticCurveTo(cx, cy, daemonX - 38, daemonY)
+        ctx.strokeStyle = isRun ? loadCol : 'rgba(239, 233, 222, 0.16)'
+        ctx.lineWidth = isRun ? 2.6 : 1.3
+        ctx.stroke()
+        ctx.restore()
+      }
+
+      // Anfrage- & Antwort-Bahnen zum Provider
+      const upCx = (daemonX + provX) / 2
+      const upCy = daemonY - 84
+      const dnCx = (daemonX + provX) / 2
+      const dnCy = daemonY + 84
+
+      ctx.save()
+      ctx.beginPath()
+      ctx.moveTo(daemonX + 38, daemonY - 12)
+      ctx.quadraticCurveTo(upCx, upCy, provX - 58, provY - 12)
+      ctx.strokeStyle = live ? loadCol : 'rgba(239, 233, 222, 0.18)'
+      ctx.lineWidth = live ? 2.8 : 1.5
+      ctx.stroke()
+
+      ctx.beginPath()
+      ctx.moveTo(provX - 58, provY + 12)
+      ctx.quadraticCurveTo(dnCx, dnCy, daemonX + 38, daemonY + 12)
+      ctx.strokeStyle = live ? '#6ef7c8' : 'rgba(239, 233, 222, 0.16)'
+      ctx.lineWidth = live ? 2.4 : 1.4
+      ctx.stroke()
+
+      ctx.fillStyle = '#bfb4a4'
+      ctx.font = '10px "JetBrains Mono", monospace'
+      ctx.textAlign = 'center'
+      ctx.fillText('anfrage →', upCx, upCy + 14)
+      ctx.fillText('← antwort', dnCx, dnCy - 8)
+      ctx.restore()
+
+      // Schlüssel-Hops
+      const hops = snap.keys.slice(0, 4)
+      hops.forEach((k, idx) => {
+        const kr = (k.rpm || 0) / Math.max(1, k.learnedLimit || 40)
+        const kc = k.cooldownMs ? '#ff6259' : kr > 0.7 ? '#ffb84d' : '#d7ff3f'
+        const kx = (daemonX + provX) / 2 - 22
+        const ky = daemonY + (idx - (hops.length - 1) / 2) * 28
+        const hot = (k.inflight || 0) > 0
+
+        ctx.save()
+        ctx.beginPath()
+        ctx.arc(kx, ky, hot ? 6.5 : 5, 0, Math.PI * 2)
+        ctx.fillStyle = hot ? kc : '#18120e'
+        ctx.strokeStyle = kc
+        ctx.lineWidth = 1.8
+        ctx.fill()
+        ctx.stroke()
+
+        ctx.fillStyle = '#efe9de'
+        ctx.font = '9.5px "JetBrains Mono", monospace'
+        ctx.textAlign = 'left'
+        ctx.fillText(`${k.key} · ${k.rpm}/${k.learnedLimit}`, kx + 10, ky + 3)
+        ctx.restore()
+      })
+
+      // FACTORY-Daemon-Raute
+      ctx.save()
+      ctx.beginPath()
+      ctx.moveTo(daemonX, daemonY - 38)
+      ctx.lineTo(daemonX + 42, daemonY)
+      ctx.lineTo(daemonX, daemonY + 38)
+      ctx.lineTo(daemonX - 42, daemonY)
+      ctx.closePath()
+      ctx.fillStyle = '#221812'
+      ctx.strokeStyle = live ? '#d7ff3f' : '#efe9de'
+      ctx.lineWidth = live ? 2.2 : 1.5
+      ctx.fill()
+      ctx.stroke()
+
+      ctx.fillStyle = '#efe9de'
+      ctx.font = '700 9.5px "JetBrains Mono", monospace'
+      ctx.textAlign = 'center'
+      ctx.fillText('FACTORY', daemonX, daemonY + 3)
+      ctx.fillStyle = '#bfb4a4'
+      ctx.font = '9px "JetBrains Mono", monospace'
+      ctx.fillText(live ? 'arbeitet' : 'bereit', daemonX, daemonY + 52)
+      ctx.restore()
+
+      // Provider-Karte
+      ctx.save()
+      ctx.beginPath()
+      ctx.roundRect(provX - 58, provY - 30, 116, 60, 12)
+      ctx.fillStyle = '#221812'
+      ctx.strokeStyle = live ? loadCol : 'rgba(239, 233, 222, 0.28)'
+      ctx.lineWidth = 1.6
+      ctx.fill()
+      ctx.stroke()
+
+      ctx.fillStyle = '#efe9de'
+      ctx.font = '700 10.5px "JetBrains Mono", monospace'
+      ctx.textAlign = 'center'
+      ctx.fillText(snap.provider.name || 'NVIDIA NIM', provX, provY - 6)
+      ctx.fillStyle = '#bfb4a4'
+      ctx.font = '9px "JetBrains Mono", monospace'
+      ctx.fillText(`${totalRpm}/${totalLimit} rpm`, provX, provY + 11)
+      ctx.restore()
+    }
+
+    function renderNodes(snap, ui) {
+      const layer = document.getElementById('character-layer')
+      layer.innerHTML = ''
+
+      for (const agent of snap.agents) {
+        const id = String(agent.id).toLowerCase()
+        if (ui.retiredIds.has(id)) continue
+        const pos = positionOf(id, ui.positions)
+        const ch = CharacterLibrary.resolve(id, agent.role)
+        const isOwner = ch.id === 'kuro' || agent.role === 'orchestrator'
+        const size = isOwner ? 72 : 68
+
+        const node = document.createElement('div')
+        const animClass = ui.enteringIds?.has(id) ? ' entering' : ui.leavingIds?.has(id) ? ' leaving' : ''
+        node.className = `agent-node ${agent.status || 'idle'}${isOwner ? ' is-owner' : ''}${ui.focusAgentId === id ? ' focused' : ''}${animClass}`
+        node.style.left = `${(pos.x * 100).toFixed(2)}%`
+        node.style.top = `${(pos.y * 100).toFixed(2)}%`
+        node.style.setProperty('--char-accent', ch.palette.accent)
+        node.style.setProperty('--char-glow', ch.palette.glow)
+        node.setAttribute('data-agent-id', id)
+
+        node.innerHTML = `
+          <div class="chibi-medallion" style="--node-size:${size}px">
+            ${CharacterLibrary.renderAvatar(id, size, agent.status || 'idle', false, agent.role)}
+            <span class="role-badge-icon" title="Rolle: ${esc(ch.roleTitle)}">
+              ${CharacterLibrary.roleIconSvg(agent.role || id, ch.palette.accent)}
+            </span>
+            ${agent.receiptState ? `<span class="receipt-pip ${esc(agent.receiptState)}" title="Beleg: ${esc(agent.receiptState)}"></span>` : ''}
+            <span class="status-pip ${esc(agent.status || 'idle')}"></span>
+          </div>
+          <div class="node-caption">
+            <div class="node-name-line">${esc(ch.name)} <span>· ${esc(agent.status || 'idle')}</span></div>
+            <div class="node-meta-line">${esc(ch.role)}</div>
+          </div>
+        `
+
+        layer.appendChild(node)
+      }
+    }
+
+    return { drawCanvas, renderNodes }
+  })()
+
+  /* =========================================================================
+     5. SocialBoardWidget & Maschinenraum Rendering
+     ========================================================================= */
+  const SocialBoardWidget = (() => {
+    function renderBoard(snap) {
+      if (!snap.threads || !snap.threads.length) {
+        return '<div class="status-line">Keine Beiträge im Social Board vorhanden.</div>'
+      }
+
+      return snap.threads.map((t) => {
+        const author = CharacterLibrary.resolve(t.author)
+        const comments = t.comments || []
+
+        return `
+          <article class="post-card" data-thread-card="${esc(t.id)}">
+            <div class="post-head">
+              <div class="avatar-round" style="--av:52px;--char-accent:${esc(author.palette.accent)}">
+                ${CharacterLibrary.renderAvatar(author.id, 52, 'idle', false, t.author)}
+              </div>
+              <div class="post-who">
+                <div class="post-name-row">
+                  <span class="post-name">${esc(author.name)}</span>
+                  <span class="post-role">${esc(author.roleTitle)}</span>
+                </div>
+                <div class="post-meta">${esc(t.createdAt || '')} · ${esc(t.target || 'an Team')}</div>
+              </div>
+              <span class="kind-tag">${esc(t.status || 'offen')}</span>
+            </div>
+
+            <h3 class="post-title">${esc(t.title)}</h3>
+            <p class="post-body">${esc(t.body)}</p>
+
+            ${comments.length ? `
+              <div class="replies-list">
+                ${comments.map((c) => `
+                  <div class="reply-card">
+                    <div style="font-weight:700;font-size:11px;color:var(--signal);">@${esc(c.author)} <span style="color:var(--paper-dim);font-weight:400;">· ${esc(c.time || '')}</span></div>
+                    <div style="font-size:12.5px;">${esc(c.body)}</div>
+                  </div>
+                `).join('')}
+              </div>
+            ` : ''}
+
+            <form class="reply-form" data-reply-thread="${esc(t.id)}">
+              <input class="reply-input" name="body" placeholder="Antwortbrief schreiben…" required autocomplete="off">
+              <button type="submit" class="comp-btn go">antworten</button>
+            </form>
+          </article>
+        `
+      }).join('')
+    }
+
+    function renderLetters(snap) {
+      const outLetters = (snap.threads || []).map((t) => ({
+        id: `out-${t.id}`,
+        direction: 'outgoing',
+        from: t.author || 'kuro',
+        to: t.target || 'an Team',
+        subject: t.title || 'Ausgangsbrief',
+        body: t.body || '',
+        time: t.createdAt || '',
+        threadId: t.id,
+      }))
+      const inLetters = snap.incomingLetters || []
+      const all = [...inLetters, ...outLetters]
+
+      if (!all.length) {
+        return '<div class="status-line">Keine ein- oder ausgehenden Briefe vorhanden.</div>'
+      }
+
+      return all.map((ltr) => {
+        const sender = CharacterLibrary.resolve(ltr.from)
+        const isIn = ltr.direction === 'incoming'
+        return `
+          <div class="letter-card ${isIn ? 'incoming' : 'fresh'}" data-open-thread="${esc(ltr.threadId || '')}">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <span class="kind-tag" style="color:${isIn ? '#6ef7c8' : 'var(--signal)'}">
+                ${isIn ? '✉️ Eingangsbrief' : '🕊️ Ausgangsbrief'}
+              </span>
+              <span class="post-meta">${esc(ltr.time)} · ${esc(sender.name)} → ${esc(ltr.to)}</span>
+            </div>
+            <div class="post-title" style="font-size:14.5px;">${esc(ltr.subject)}</div>
+            <div class="post-body" style="font-size:12.5px;">${esc(ltr.body)}</div>
+          </div>
+        `
+      }).join('')
+    }
+
+    function renderJobs(snap) {
+      if (!snap.jobs || !snap.jobs.length) return '<div class="status-line">Keine Vorgänge in der Warteschlange.</div>'
+      return snap.jobs.map((j) => `
+        <div class="list-row" data-open-job="${esc(j.id)}">
+          <strong>${esc(j.role || j.agentId || 'job')}</strong>
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--paper-muted)">${esc(j.task || j.id)}</span>
+          <span style="color:var(--paper-dim)">${j.parentId ? `↳ ${esc(j.parentId)}` : 'Root'}</span>
+          <span class="state-tag ${esc(j.status || j.state)}">${esc(j.status || j.state)}</span>
+        </div>
+      `).join('')
+    }
+
+    function renderMissions(snap) {
+      if (!snap.missions || !snap.missions.length) return '<div class="status-line">Keine autonomen Missionen geladen.</div>'
+      return snap.missions.map((m) => {
+        const stages = m.stages || []
+        const completed = stages.filter((s) => s.state === 'complete').length
+        const progress = stages.length ? Math.round((completed / stages.length) * 100) : 0
+        const currentStage = stages[m.stageIndex]?.stage || m.stage || m.state || 'Planung'
+
+        return `
+          <div class="status-line" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <div style="display:flex;justify-content:space-between;font-weight:700;">
+              <span>${esc(m.goal || m.title || m.id)} <small style="color:var(--paper-dim)">(Rev. ${esc(m.revision || 1)})</small></span>
+              <span class="state-tag complete">${esc(currentStage)} · ${progress}%</span>
+            </div>
+            <div style="height:5px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden;">
+              <div style="width:${progress}%;height:100%;background:var(--signal);"></div>
+            </div>
+            <div class="stage-timeline">
+              ${stages.map((st) => `<span class="stage-pill ${esc(st.state)}">${esc(st.stage)}</span>`).join('')}
+            </div>
+          </div>
+        `
+      }).join('')
+    }
+
+    function renderSessions(snap) {
+      if (!snap.sessions || !snap.sessions.length) return '<div class="status-line">Keine persistenten Sessions aktiv.</div>'
+      return snap.sessions.map((s) => {
+        const used = s.bytes || 0
+        const budget = s.budgetBytes || 131072
+        const free = Math.max(0, budget - used)
+        return `
+          <div class="status-line" style="flex-direction:column;align-items:stretch;gap:5px;">
+            <div style="display:flex;justify-content:space-between;">
+              <strong>${esc(s.project || s.id)} <small style="color:var(--paper-dim)">(${esc(s.workspace || 'default')})</small></strong>
+              <span class="state-tag complete">${esc(s.state || 'active')}</span>
+            </div>
+            <div style="font:500 10.5px/1.3 var(--font-mono);color:var(--paper-muted);display:flex;gap:12px;flex-wrap:wrap;">
+              <span>Aufträge: ${esc(s.jobs || 0)}</span>
+              <span>Notizen: ${esc(s.notes || 0)}</span>
+              <span>Verbraucht: ${Math.round(used / 1024)} KB</span>
+              <span>Frei: ${Math.round(free / 1024)} KB</span>
+            </div>
+          </div>
+        `
+      }).join('')
+    }
+
+    function renderKeys(snap) {
+      if (!snap.keys || !snap.keys.length) return '<div class="status-line">Keine Provider-Keys konfiguriert.</div>'
+      return snap.keys.map((k) => {
+        const pct = Math.min(100, Math.round(((k.rpm || 0) / Math.max(1, k.learnedLimit || 40)) * 100))
+        return `
+          <div class="status-line" style="flex-direction:column;align-items:stretch;gap:6px;">
+            <div style="display:flex;justify-content:space-between;font-family:var(--font-mono);font-size:11px;">
+              <strong>${esc(k.key)} · ${esc(k.provider || 'Provider')}</strong>
+              <span style="color:var(--signal)">${k.rpm}/${k.learnedLimit} rpm</span>
+            </div>
+            <div style="height:4px;background:rgba(255,255,255,0.08);border-radius:999px;overflow:hidden;">
+              <div style="width:${pct}%;height:100%;background:var(--signal)"></div>
+            </div>
+            <div style="font-family:var(--font-mono);font-size:10px;color:var(--paper-dim);">
+              Latenz: ${k.latency || 140} ms · OK: ${k.ok || 0} · Fehler: ${k.err || 0}
+            </div>
+          </div>
+        `
+      }).join('')
+    }
+
+    function renderRoles(snap) {
+      const roles = snap.roles || []
+      if (!roles.length) return '<div class="status-line">Keine Rollen-Registry geladen.</div>'
+      return roles.map((r) => `
+        <div class="list-row">
+          <strong>${esc(r.name)}</strong>
+          <span>Tools: ${(r.tools || []).join(', ') || 'Standard'}</span>
+          <span>Policy</span>
+          <span class="state-tag complete">${esc(r.mode || 'normal')}</span>
+        </div>
+      `).join('')
+    }
+
+    function renderReleases(snap) {
+      if (!snap.releases || !snap.releases.length) return '<div class="status-line">Release-Gate ist frei.</div>'
+      return snap.releases.map((r) => `
+        <div class="status-line" style="flex-direction:column;align-items:stretch;gap:6px;cursor:pointer;" data-open-release="${esc(r.id)}">
+          <div style="display:flex;justify-content:space-between;">
+            <strong>${esc(r.version || r.id)} · Branch: ${esc(r.branch || 'main')}</strong>
+            <span class="state-tag pending_approval">${esc(r.state || 'pending')}</span>
+          </div>
+          <div style="font-family:var(--font-mono);font-size:10.5px;color:var(--paper-muted);">
+            Diff: ${esc(r.diffStat || '—')} · Commit: ${esc(r.commitSha || '—')} · Jobs: ${esc(r.jobCount || 0)}
+          </div>
+          <div style="font-size:10px;color:var(--signal);">Klicken zum Nachladen von Diff &amp; Freigabe-Gate →</div>
+        </div>
+      `).join('')
+    }
+
+    function renderRetired(ui) {
+      if (!ui.retiredList.length) {
+        return '<div class="status-line">Keine Agenteninstanz im Ruhestand.</div>'
+      }
+      return ui.retiredList.map((r) => `
+        <div class="list-row">
+          <strong>${esc(r.name)}</strong>
+          <span>${esc(r.role)}</span>
+          <span>${esc(r.retiredAt)}</span>
+          <span class="state-tag">ruhestand</span>
+        </div>
+      `).join('')
+    }
+
+    function render(snap, ui, handlers) {
+      const widget = document.getElementById('board-widget')
+      const body = document.getElementById('widget-body')
+      const toggle = document.getElementById('btn-board-toggle')
+
+      widget.classList.toggle('open', ui.widgetOpen)
+      widget.setAttribute('aria-hidden', String(!ui.widgetOpen))
+      toggle.classList.toggle('active', ui.widgetOpen)
+      toggle.setAttribute('aria-expanded', String(ui.widgetOpen))
+
+      widget.querySelectorAll('[data-tab]').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-tab') === ui.activeTab)
+      })
+
+      const errHtml = ui.apiError ? `<div class="error-banner">Live-API Hinweis: ${esc(ui.apiError)}</div>` : ''
+      let html = ''
+      if (ui.activeTab === 'board') html = renderBoard(snap)
+      else if (ui.activeTab === 'jobs') html = renderJobs(snap)
+      else if (ui.activeTab === 'missions') html = renderMissions(snap)
+      else if (ui.activeTab === 'sessions') html = renderSessions(snap)
+      else if (ui.activeTab === 'trace') html = renderLetters(snap)
+      else if (ui.activeTab === 'keys') html = renderKeys(snap)
+      else if (ui.activeTab === 'roles') html = renderRoles(snap)
+      else if (ui.activeTab === 'release') html = renderReleases(snap)
+      else html = renderRetired(ui)
+
+      body.innerHTML = errHtml + html
+
+      body.querySelectorAll('[data-reply-thread]').forEach((form) => {
+        form.addEventListener('submit', (ev) => {
+          ev.preventDefault()
+          const bodyText = form.querySelector('input[name="body"]').value.trim()
+          handlers.onReply(form.getAttribute('data-reply-thread'), 'camilla', bodyText)
+        })
+      })
+
+      body.querySelectorAll('[data-open-release]').forEach((el) => {
+        el.addEventListener('click', () => handlers.onOpenRelease(el.getAttribute('data-open-release')))
+      })
+
+      body.querySelectorAll('[data-open-thread]').forEach((el) => {
+        el.addEventListener('click', () => handlers.onOpenThread(el.getAttribute('data-open-thread')))
+      })
+    }
+
+    return { render }
+  })()
+
+  /* =========================================================================
+     6. MAIN LEITSTAND ENGINE + FLIEGENDE BRIEFE + AKTIVER CHAT + SSE
+     ========================================================================= */
+  const demo = createDemoDataAdapter()
+  const ui = {
+    mode: 'demo',
+    apiError: '',
+    liveSnapshot: null,
+    step: 2,
+    playing: false,
+    playTimer: null,
+    widgetOpen: false,
+    chatOpen: true,
+    activeTab: 'board',
+    focusAgentId: null,
+    positions: {},
+    retiredIds: new Set(),
+    retiredList: [],
+    enteringIds: new Set(),
+    leavingIds: new Set(),
+    extraEvents: [],
+    sseConnected: false,
+    heartbeatAgeMs: 0,
+    rpmHistory: [9, 13, 16, 21],
+    chatMessages: [
+      { id: 'm1', author: 'kuro', text: 'Willkommen im Cozy-Atelier! Alle Rollen-Icons und Briefpost-Bahnen sind bereit.', time: '09:14:05', self: false },
+      { id: 'm2', author: 'mia', text: 'Ein- und Ausgangsbriefe sind direkt mit dem Social Board gekoppelt ✨', time: '09:14:22', self: false },
+    ],
+  }
+
+  let canvas = null
+  let ctx = null
+  let dpr = 1
+  let sseSource = null
+  let pollInterval = null
+
+  function toast(msg) {
+    const el = document.getElementById('toast')
+    el.textContent = msg
+    el.classList.add('show')
+    clearTimeout(toast.t)
+    toast.t = setTimeout(() => el.classList.remove('show'), 2400)
+  }
+
+  function currentSnapshot() {
+    if (ui.mode === 'live' && ui.liveSnapshot) return ui.liveSnapshot
+    return demo.build(ui.step, ui.extraEvents)
+  }
+
+  function closeDossier() {
+    const panel = document.getElementById('dossier-panel')
+    panel.classList.remove('open')
+    panel.setAttribute('aria-hidden', 'true')
+    ui.focusAgentId = null
+  }
+
+  function spawnFlyingLetter(fromId, toId, direction = 'outgoing', label = 'Brief', threadId = '') {
+    const layer = document.getElementById('mail-flight-layer')
+    if (!layer) return
+
+    const p1 = ui.positions[fromId] || { x: 0.13, y: 0.48 }
+    const p2 = ui.positions[toId] || { x: 0.36, y: 0.50 }
+
+    const startX = (direction === 'incoming' ? p2.x : p1.x) * window.innerWidth
+    const startY = (direction === 'incoming' ? p2.y : p1.y) * window.innerHeight
+    const endX = (direction === 'incoming' ? p1.x : p2.x) * window.innerWidth
+    const endY = (direction === 'incoming' ? p1.y : p2.y) * window.innerHeight
+
+    const sender = CharacterLibrary.resolve(fromId)
+    const el = document.createElement('div')
+    el.className = `flying-letter ${direction}`
+    el.style.left = `${startX}px`
+    el.style.top = `${startY}px`
+    el.style.setProperty('--letter-accent', sender.palette.accent)
+    el.innerHTML = `<span>${direction === 'incoming' ? '✉️' : '🕊️'}</span><span>${esc(label.slice(0, 20))}</span>`
+
+    if (threadId) {
+      el.addEventListener('click', () => {
+        ui.widgetOpen = true
+        ui.activeTab = 'trace'
+        renderAll()
+      })
+    }
+
+    layer.appendChild(el)
+
+    const startTime = performance.now()
+    const duration = 1400
+
+    function stepFlight(now) {
+      const t = Math.min(1, (now - startTime) / duration)
+      const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+      const arcLift = Math.sin(t * Math.PI) * -46
+      const curX = startX + (endX - startX) * ease
+      const curY = startY + (endY - startY) * ease + arcLift
+
+      el.style.left = `${curX}px`
+      el.style.top = `${curY}px`
+      el.style.opacity = t > 0.85 ? String(Math.max(0, (1 - t) / 0.15)) : '1'
+
+      if (t < 1) {
+        requestAnimationFrame(stepFlight)
+      } else {
+        el.remove()
+      }
+    }
+
+    requestAnimationFrame(stepFlight)
+  }
+
+  function renderChat() {
+    const drawer = document.getElementById('chat-drawer')
+    const list = document.getElementById('chat-messages')
+    const badge = document.getElementById('badge-chat')
+    const toggle = document.getElementById('btn-chat-toggle')
+
+    drawer.classList.toggle('open', ui.chatOpen)
+    drawer.setAttribute('aria-hidden', String(!ui.chatOpen))
+    toggle.classList.toggle('active', ui.chatOpen)
+    toggle.setAttribute('aria-expanded', String(ui.chatOpen))
+    badge.textContent = String(ui.chatMessages.length)
+
+    list.innerHTML = ui.chatMessages.map((m) => {
+      const ch = CharacterLibrary.resolve(m.author)
+      return `
+        <div class="chat-msg${m.self ? ' self' : ''}">
+          <div class="avatar-round" style="--av:34px;--char-accent:${esc(ch.palette.accent)}">
+            ${CharacterLibrary.renderAvatar(ch.id, 34, 'happy', false, m.author)}
+          </div>
+          <div class="chat-bubble">
+            <div class="chat-meta">
+              <span style="display:inline-flex;align-items:center;gap:4px;">
+                <span style="width:12px;height:12px;display:inline-flex;">${CharacterLibrary.roleIconSvg(m.author, ch.palette.accent)}</span>
+                ${esc(ch.name)}
+              </span>
+              <span>${esc(m.time)}</span>
+            </div>
+            <div>${esc(m.text)}</div>
+          </div>
+        </div>
+      `
+    }).join('')
+
+    list.scrollTop = list.scrollHeight
+  }
+
+  const handlers = {
+    onOpenAgent(id) {
+      const snap = currentSnapshot()
+      const agent = snap.agents.find((a) => a.id === id)
+      if (!agent) return
+      const ch = CharacterLibrary.resolve(id, agent.role)
+      ui.focusAgentId = id
+
+      document.getElementById('dossier-title').textContent = `Akte · ${ch.name}`
+      document.getElementById('dossier-body').innerHTML = `
+        <div style="display:flex;gap:12px;align-items:center;">
+          <div class="avatar-round" style="--av:68px;--char-accent:${esc(ch.palette.accent)}">
+            ${CharacterLibrary.renderAvatar(id, 68, agent.status || 'idle', false, agent.role)}
+          </div>
+          <div>
+            <div style="font-weight:700;font-size:15px;">${esc(ch.name)}</div>
+            <div style="font:500 11px/1.3 var(--font-mono);color:var(--paper-muted)">${esc(ch.roleTitle)}</div>
+          </div>
+        </div>
+        <div class="kv-grid" style="margin-top:10px;">
+          <span>ID</span><span>${esc(agent.id)}</span>
+          <span>Lifecycle</span><span>${esc(agent.lifecycleState || 'active')}</span>
+          <span>Arbeit</span><span>${esc(agent.status || 'idle')}</span>
+          <span>Owner</span><span>${esc(agent.owner || 'main')}</span>
+          <span>Aufträge</span><span>${esc(agent.jobsCount || 0)}</span>
+        </div>
+        ${agent.summary ? `<div class="code-box" style="margin-top:8px;">${esc(agent.summary)}</div>` : ''}
+        ${ch.id !== 'kuro' ? '<button type="button" class="comp-btn" id="btn-retire-agent" style="margin-top:10px;color:var(--bad)">Ruhestand einleiten</button>' : ''}
+      `
+
+      const retireBtn = document.getElementById('btn-retire-agent')
+      if (retireBtn) {
+        retireBtn.addEventListener('click', async () => {
+          if (ui.mode === 'live') {
+            try {
+              await ProductionAdapter.retireAgent(id)
+              await loadLive()
+              closeDossier()
+              toast(`${ch.name} im Live-Betrieb verabschiedet`)
+            } catch (err) {
+              toast(`Fehler: ${err.message}`)
+            }
+          } else {
+            ui.retiredIds.add(id)
+            ui.leavingIds.add(id)
+            ui.retiredList.unshift({ name: ch.name, role: ch.role, retiredAt: snap.clock })
+            closeDossier()
+            renderAll()
+            setTimeout(() => {
+              ui.leavingIds.delete(id)
+              renderAll()
+            }, 600)
+            toast(`${ch.name} verabschiedet`)
+          }
+        })
+      }
+
+      const panel = document.getElementById('dossier-panel')
+      panel.classList.add('open')
+      panel.setAttribute('aria-hidden', 'false')
+      renderAll()
+    },
+
+    onOpenThread(threadId) {
+      ui.widgetOpen = true
+      ui.activeTab = 'board'
+      renderAll()
+      const card = document.querySelector(`[data-thread-card="${threadId}"]`)
+      if (card) card.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    },
+
+    async onOpenRelease(releaseId) {
+      const snap = currentSnapshot()
+      const baseRel = (snap.releases || []).find((r) => r.id === releaseId) || { id: releaseId }
+      document.getElementById('dossier-title').textContent = `Release-Gate · ${baseRel.version || releaseId}`
+      document.getElementById('dossier-body').innerHTML = `<div class="status-line">Lade Diff &amp; Evidenz…</div>`
+      const panel = document.getElementById('dossier-panel')
+      panel.classList.add('open')
+      panel.setAttribute('aria-hidden', 'false')
+
+      let details = baseRel
+      if (ui.mode === 'live') {
+        try {
+          details = await ProductionAdapter.fetchReleaseDetails(releaseId)
+        } catch (err) {
+          document.getElementById('dossier-body').innerHTML = `<div class="error-banner">${esc(err.message)}</div>`
+          return
+        }
+      }
+
+      document.getElementById('dossier-body').innerHTML = `
+        <div class="kv-grid">
+          <span>Version</span><span>${esc(details.version || details.id)}</span>
+          <span>Zustand</span><span>${esc(details.state || 'pending')}</span>
+          <span>Branch</span><span>${esc(details.branch || 'main')}</span>
+          <span>Commit</span><span>${esc(details.commitSha || '—')}</span>
+          <span>Dateien</span><span>${esc(details.fileCount || 0)}</span>
+        </div>
+        <div class="hud-k" style="margin-top:8px;">Evidenz &amp; Diff</div>
+        <div class="code-box">${esc(details.evidence || details.diffStat || 'Keine Evidenz hinterlegt.')}</div>
+        <div style="display:flex;gap:8px;margin-top:10px;">
+          <button type="button" class="comp-btn go" id="btn-rel-approve">Freigeben &amp; Merge</button>
+          <button type="button" class="comp-btn" id="btn-rel-reject" style="color:var(--bad)">Blockieren</button>
+        </div>
+      `
+
+      document.getElementById('btn-rel-approve').addEventListener('click', async () => {
+        if (ui.mode === 'live') {
+          try {
+            await ProductionAdapter.approveRelease(releaseId, 'approve')
+            await loadLive()
+            toast('Release freigegeben')
+          } catch (err) {
+            toast(`Fehler: ${err.message}`)
+          }
+        } else {
+          baseRel.state = 'approved'
+          renderAll()
+          closeDossier()
+          toast('Release im Demo-Gate freigegeben')
+        }
+      })
+
+      document.getElementById('btn-rel-reject').addEventListener('click', () => {
+        baseRel.state = 'blocked'
+        renderAll()
+        closeDossier()
+        toast('Release blockiert')
+      })
+    },
+
+    async onReply(threadId, author, body) {
+      if (!body) return
+      if (ui.mode === 'live') {
+        try {
+          await ProductionAdapter.postComment(threadId, author, body)
+          spawnFlyingLetter(author, 'kuro', 'incoming', body, threadId)
+          await loadLive()
+          toast('Antwort in Factory gespeichert')
+        } catch (err) {
+          toast(`Fehler: ${err.message}`)
+        }
+      } else {
+        const snap = currentSnapshot()
+        const thread = (snap.threads || []).find((t) => t.id === threadId)
+        ui.extraEvents.push({
+          id: `rep-${Date.now()}`,
+          offsetSec: 140 + ui.extraEvents.length * 12,
+          from: author,
+          to: thread?.author || 'kuro',
+          bubbleText: body,
+          threadId,
+          comment: { id: `c-${Date.now()}`, author, body, time: snap.clock },
+        })
+        spawnFlyingLetter(author, thread?.author || 'kuro', 'incoming', body, threadId)
+        renderAll()
+        toast('Antwortbrief & Eingang zugestellt')
+      }
+    }
+  }
+
+  function renderAll() {
+    const snap = currentSnapshot()
+
+    const dot = document.getElementById('top-dot')
+    const connLabel = document.getElementById('conn-label')
+    if (ui.mode === 'demo') {
+      dot.className = 'status-dot live'
+      connLabel.textContent = 'Demo'
+    } else if (ui.apiError) {
+      dot.className = 'status-dot dead'
+      connLabel.textContent = 'Getrennt'
+    } else if (!ui.sseConnected || ui.heartbeatAgeMs > 12000) {
+      dot.className = 'status-dot stale'
+      connLabel.textContent = 'Verzögert'
+    } else {
+      dot.className = 'status-dot live'
+      connLabel.textContent = 'Verbunden'
+    }
+
+    document.getElementById('m-queue').textContent = String(snap.queueCount || 0)
+    document.getElementById('m-running').textContent = snap.runningJobId ? String(snap.runningJobId) : '—'
+    document.getElementById('m-missions').textContent = String(snap.missions ? snap.missions.length : 0)
+    document.getElementById('m-pings').textContent = String((snap.threads || []).reduce((n, t) => n + (t.pings?.length || 0), 0))
+    document.getElementById('m-clock').textContent = snap.clock || '00:00:00'
+    document.getElementById('badge-board').textContent = String((snap.threads || []).length)
+
+    const counts = snap.receiptCounts || {}
+    document.getElementById('lg-delivered').textContent = String(counts.delivered || 0)
+    document.getElementById('lg-fetched').textContent = String(counts.fetched || 0)
+    document.getElementById('lg-seen').textContent = String(counts.seen || 0)
+    document.getElementById('lg-answered').textContent = String(counts.answered || 0)
+
+    const totalRpm = (snap.keys || []).reduce((s, k) => s + (k.rpm || 0), 0)
+    const totalLimit = Math.max(1, (snap.keys || []).reduce((s, k) => s + (k.learnedLimit || 40), 0))
+    document.getElementById('m-rpm').textContent = `${totalRpm}/${totalLimit}`
+
+    document.getElementById('m-bars').innerHTML = (snap.keys || []).map((k) => {
+      const r = Math.min(1, (k.rpm || 0) / Math.max(1, k.learnedLimit || 40))
+      const cls = k.cooldownMs ? 'cool' : r > 0.7 ? 'warm' : ''
+      return `<span class="mini-bar ${cls}" style="height:${Math.max(3, Math.round(r * 18))}px"></span>`
+    }).join('')
+
+    const maxSp = Math.max(1, ...ui.rpmHistory)
+    const pts = ui.rpmHistory.map((v, i) => `${(i * (64 / Math.max(1, ui.rpmHistory.length - 1))).toFixed(1)},${(16 - (v / maxSp) * 14).toFixed(1)}`).join(' ')
+    document.querySelector('#m-spark polyline').setAttribute('points', pts)
+
+    // Rollen-Dropdown im Composer dynamisch befüllen
+    if (snap.roles && snap.roles.length) {
+      const roleSelect = document.getElementById('job-role')
+      const prevVal = roleSelect.value
+      roleSelect.innerHTML = snap.roles.map((r) => `<option value="${esc(r.name)}">${esc(r.name)}</option>`).join('')
+      if ([...roleSelect.options].some((o) => o.value === prevVal)) roleSelect.value = prevVal
+    }
+
+    NetworkGraphView.renderNodes(snap, ui)
+    SocialBoardWidget.render(snap, ui, handlers)
+    renderChat()
+  }
+
+  async function loadLive() {
+    try {
+      const raw = await ProductionAdapter.fetchSnapshot()
+      ui.apiError = ''
+      ui.heartbeatAgeMs = raw.status?.heartbeatAgeMs || 0
+
+      // 1. Agenten-Normalisierung (lifecycleState vs. status.state)
+      const rawAgents = raw.agents?.agents || raw.status?.agents || []
+      const activeAgents = rawAgents
+        .filter((a) => a.state === 'active' || !a.state)
+        .map((a) => ({
+          id: a.id,
+          role: a.role,
+          owner: a.owner || 'department-manager',
+          lifecycleState: a.state || 'active',
+          status: a.status?.state || (typeof a.status === 'string' ? a.status : 'idle'),
+          summary: a.status?.summary || '',
+          currentJobId: a.status?.jobId || null,
+          jobsCount: a.jobs || 0,
+          tokens: a.tokens || 0,
+          model: a.model || null,
+          provider: a.provider || null
+        }))
+
+      ui.retiredList = rawAgents
+        .filter((a) => a.state === 'retired')
+        .map((a) => ({ name: a.role, role: a.role, retiredAt: 'Ruhestand' }))
+
+      // 2. Social Board Normalisierung (comments[0] als ursprünglicher Post)
+      const incomingLetters = []
+      const commEdges = []
+      const threads = (raw.board?.threads || []).map((t) => {
+        const comments = t.comments || []
+        const originalPost = comments[0]
+        const replies = comments.slice(1).map((c) => ({
+          author: c.author,
+          body: c.body,
+          time: String(c.createdAt || '').slice(11, 19)
+        }))
+
+        if (replies.length) {
+          const lastC = replies[replies.length - 1]
+          incomingLetters.push({
+            id: `in-${t.id}-${lastC.time}`,
+            direction: 'incoming',
+            from: lastC.author,
+            to: t.author || 'kuro',
+            subject: `Antwort: ${t.title || 'Thread'}`,
+            body: lastC.body,
+            time: lastC.time,
+            threadId: t.id,
+          })
+          commEdges.push({ from: lastC.author, to: t.author || 'kuro', state: 'answered' })
+        }
+        for (const mRole of (t.mentions || [])) {
+          commEdges.push({ from: t.author || 'kuro', to: mRole, state: 'delivered' })
+        }
+
+        return {
+          id: t.id,
+          author: t.author || 'kuro',
+          title: t.title || 'Beitrag',
+          body: originalPost?.body || t.body || '',
+          target: (t.mentions || []).length ? 'an ' + t.mentions.map((r) => '@' + r).join(', ') : 'an Team',
+          status: t.status || 'open',
+          createdAt: String(t.createdAt || '').slice(11, 19),
+          pings: t.pings || [],
+          receipts: t.receipts || {},
+          comments: replies
+        }
+      })
+
+      // 3. Belegzähler aus raw.status.board
+      const counts = raw.status?.board || {}
+
+      ui.liveSnapshot = {
+        clock: formatClockSec((Date.now() / 1000) % 86400),
+        agents: activeAgents,
+        jobs: raw.status?.jobs || [],
+        missions: raw.missions?.missions || [],
+        sessions: raw.sessions?.sessions || [],
+        releases: raw.releases?.releases || [],
+        keys: raw.routing?.keys || [],
+        roles: raw.roles?.roles || [],
+        threads,
+        incomingLetters,
+        commEdges,
+        receiptCounts: {
+          delivered: counts.delivered || 0,
+          fetched: counts.fetched || 0,
+          seen: counts.seen || 0,
+          answered: counts.done || 0
+        },
+        provider: { name: raw.status?.provider?.name || 'NVIDIA NIM' },
+        runningJobId: raw.status?.running || null,
+        queueCount: raw.status?.queue || 0
+      }
+
+      ui.mode = 'live'
+    } catch (err) {
+      ui.apiError = err.message
+    }
+    renderAll()
+  }
+
+  function startLiveEvents() {
+    if (sseSource) sseSource.close()
+    sseSource = new EventSource('/api/events')
+
+    sseSource.onopen = () => { ui.sseConnected = true; renderAll() }
+    sseSource.onerror = () => { ui.sseConnected = false; renderAll() }
+    sseSource.onmessage = () => { void loadLive() }
+
+    clearInterval(pollInterval)
+    pollInterval = setInterval(() => { void loadLive() }, 5000)
+  }
+
+  /* =========================================================================
+     ZENTRALER POINTER-HANDLER FÜR ALLE AGENTENKNOTEN (KEINE VERWAISTEN LISTENER)
+     ========================================================================= */
+  function initDelegatedNodePointer() {
+    const layer = document.getElementById('character-layer')
+    let activeId = null
+    let activeEl = null
+    let startX = 0
+    let startY = 0
+    let moved = false
+
+    const handleDown = (clientX, clientY, target) => {
+      const node = target.closest('[data-agent-id]')
+      if (!node) return
+      activeId = node.getAttribute('data-agent-id')
+      activeEl = node
+      startX = clientX
+      startY = clientY
+      moved = false
+      activeEl.classList.add('dragging')
+    }
+
+    const handleMove = (clientX, clientY) => {
+      if (!activeId || !activeEl) return
+      if (Math.hypot(clientX - startX, clientY - startY) > 5) moved = true
+      const pos = ui.positions[activeId] || { x: 0.25, y: 0.45 }
+      pos.x = Math.min(0.54, Math.max(0.07, clientX / window.innerWidth))
+      pos.y = Math.min(0.84, Math.max(0.14, clientY / window.innerHeight))
+      ui.positions[activeId] = pos
+      activeEl.style.left = `${(pos.x * 100).toFixed(2)}%`
+      activeEl.style.top = `${(pos.y * 100).toFixed(2)}%`
+    }
+
+    const handleUp = () => {
+      if (!activeId) return
+      if (activeEl) activeEl.classList.remove('dragging')
+      const clickedId = activeId
+      activeId = null
+      activeEl = null
+      if (!moved) handlers.onOpenAgent(clickedId)
+    }
+
+    layer.addEventListener('mousedown', (ev) => {
+      ev.stopPropagation()
+      handleDown(ev.clientX, ev.clientY, ev.target)
+    })
+    window.addEventListener('mousemove', (ev) => handleMove(ev.clientX, ev.clientY))
+    window.addEventListener('mouseup', handleUp)
+
+    layer.addEventListener('touchstart', (ev) => {
+      if (ev.touches[0]) handleDown(ev.touches[0].clientX, ev.touches[0].clientY, ev.target)
+    }, { passive: true })
+    window.addEventListener('touchmove', (ev) => {
+      if (activeId && ev.touches[0]) handleMove(ev.touches[0].clientX, ev.touches[0].clientY)
+    }, { passive: true })
+    window.addEventListener('touchend', handleUp)
+  }
+
+  function initWidgetDrag() {
+    const widget = document.getElementById('board-widget')
+    const handle = document.getElementById('widget-drag-handle')
+    let dragging = false, ox = 0, oy = 0
+
+    handle.addEventListener('mousedown', (ev) => {
+      if (ev.target.closest('button')) return
+      dragging = true
+      const rect = widget.getBoundingClientRect()
+      ox = ev.clientX - rect.left
+      oy = ev.clientY - rect.top
+      widget.style.right = 'auto'
+      widget.classList.add('topmost')
+    })
+
+    window.addEventListener('mousemove', (ev) => {
+      if (!dragging) return
+      widget.style.left = `${Math.min(window.innerWidth - 160, Math.max(8, ev.clientX - ox))}px`
+      widget.style.top = `${Math.min(window.innerHeight - 110, Math.max(58, ev.clientY - oy))}px`
+    })
+
+    window.addEventListener('mouseup', () => { dragging = false })
+  }
+
+  function resizeCanvas() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2)
+    canvas.width = Math.floor(window.innerWidth * dpr)
+    canvas.height = Math.floor(window.innerHeight * dpr)
+    canvas.style.width = `${window.innerWidth}px`
+    canvas.style.height = `${window.innerHeight}px`
+  }
+
+  function animate() {
+    ctx.save()
+    ctx.scale(dpr, dpr)
+    NetworkGraphView.drawCanvas(ctx, window.innerWidth, window.innerHeight, currentSnapshot(), ui)
+    ctx.restore()
+    requestAnimationFrame(animate)
+  }
+
+  function stepForward() {
+    if (ui.step < demo.totalSteps) {
+      ui.step += 1
+      if (ui.step === 4) ui.enteringIds.add('sora')
+      const snap = currentSnapshot()
+      const latest = snap.threads[0]
+      if (latest) {
+        spawnFlyingLetter(latest.author || 'kuro', 'mia', 'outgoing', latest.title || 'Brief', latest.id)
+      }
+      renderAll()
+      setTimeout(() => { ui.enteringIds.clear() }, 700)
+      toast(`Schritt ${ui.step}/${demo.totalSteps} · Briefpost gesendet`)
+    } else {
+      ui.playing = false
+      clearInterval(ui.playTimer)
+      document.getElementById('btn-play').textContent = 'Play'
+      toast('Alle Demo-Schritte erreicht')
+    }
+  }
+
+  window.onload = () => {
+    canvas = document.getElementById('swarm-canvas')
+    ctx = canvas.getContext('2d')
+    resizeCanvas()
+    window.addEventListener('resize', resizeCanvas)
+
+    initDelegatedNodePointer()
+    initWidgetDrag()
+    renderAll()
+    requestAnimationFrame(animate)
+
+    document.getElementById('btn-step').addEventListener('click', stepForward)
+
+    document.getElementById('btn-play').addEventListener('click', () => {
+      if (ui.playing) {
+        ui.playing = false
+        clearInterval(ui.playTimer)
+        document.getElementById('btn-play').textContent = 'Play'
+        return
+      }
+      if (ui.step >= demo.totalSteps) ui.step = 0
+      ui.playing = true
+      document.getElementById('btn-play').textContent = 'Pause'
+      ui.playTimer = setInterval(stepForward, 2200)
+    })
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      ui.playing = false
+      clearInterval(ui.playTimer)
+      document.getElementById('btn-play').textContent = 'Play'
+      ui.mode = 'demo'
+      ui.step = 1
+      ui.extraEvents = []
+      ui.retiredIds.clear()
+      ui.retiredList = []
+      renderAll()
+      toast('Atelier zurückgesetzt')
+    })
+
+    document.getElementById('btn-mode').addEventListener('click', () => {
+      if (ui.mode === 'live') {
+        ui.mode = 'demo'
+        if (sseSource) sseSource.close()
+        clearInterval(pollInterval)
+        renderAll()
+        toast('Demo-Modus aktiv')
+      } else {
+        void loadLive()
+        startLiveEvents()
+        toast('Live-API & EventStream gestartet')
+      }
+    })
+
+    document.getElementById('btn-board-toggle').addEventListener('click', () => {
+      ui.widgetOpen = !ui.widgetOpen
+      renderAll()
+    })
+
+    document.getElementById('btn-close-widget').addEventListener('click', () => {
+      ui.widgetOpen = false
+      renderAll()
+    })
+
+    document.getElementById('btn-chat-toggle').addEventListener('click', () => {
+      ui.chatOpen = !ui.chatOpen
+      renderChat()
+    })
+
+    document.getElementById('btn-close-chat').addEventListener('click', () => {
+      ui.chatOpen = false
+      renderChat()
+    })
+
+    document.getElementById('btn-close-dossier').addEventListener('click', () => closeDossier())
+
+    document.querySelectorAll('[data-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        ui.activeTab = btn.getAttribute('data-tab')
+        renderAll()
+      })
+    })
+
+    document.getElementById('chat-form').addEventListener('submit', async (ev) => {
+      ev.preventDefault()
+      const input = document.getElementById('chat-input')
+      const speaker = document.getElementById('chat-speaker').value
+      const text = input.value.trim()
+      if (!text) return
+
+      const nowTime = formatClockSec((Date.now() / 1000) % 86400)
+      ui.chatMessages.push({
+        id: `msg-${Date.now()}`,
+        author: speaker,
+        text,
+        time: nowTime,
+        self: speaker === 'kuro',
+      })
+      input.value = ''
+
+      const mentionMatch = text.match(/@([a-z0-9_-]+)/i)
+      const targetRole = mentionMatch ? mentionMatch[1].toLowerCase() : (speaker === 'kuro' ? 'mia' : 'kuro')
+      spawnFlyingLetter(speaker, targetRole, 'outgoing', text)
+      renderChat()
+
+      if (ui.mode === 'live') {
+        try {
+          await ProductionAdapter.postThread(`Chat von ${speaker}`, text, [targetRole])
+          await loadLive()
+        } catch (err) {
+          toast(`Chat-Sync Fehler: ${err.message}`)
+        }
+        return
+      }
+
+      const typingEl = document.getElementById('chat-typing')
+      const responder = CharacterLibrary.resolve(targetRole)
+      typingEl.textContent = `${responder.name} schreibt eine Antwort…`
+
+      setTimeout(() => {
+        typingEl.textContent = ''
+        const replyTime = formatClockSec((Date.now() / 1000) % 86400)
+        const replyText = `Verstanden, @${speaker}! Brief ist eingegangen, ich übernehme.`
+        ui.chatMessages.push({
+          id: `msg-rep-${Date.now()}`,
+          author: targetRole,
+          text: replyText,
+          time: replyTime,
+          self: false,
+        })
+        spawnFlyingLetter(targetRole, speaker, 'incoming', replyText)
+        renderChat()
+      }, 950)
+    })
+
+    document.getElementById('job-composer').addEventListener('submit', async (ev) => {
+      ev.preventDefault()
+      const dispatchMode = document.getElementById('job-dispatch-mode').value
+      const role = document.getElementById('job-role').value
+      const task = document.getElementById('job-task').value.trim()
+      const ctxRef = document.getElementById('job-ctx').value.trim() || null
+      if (!task) return
+
+      if (ui.mode === 'live') {
+        try {
+          if (dispatchMode === 'mission') {
+            await ProductionAdapter.postMission(task, ctxRef || 'default')
+            toast('Autonome Mission gestartet')
+          } else if (dispatchMode === 'swarm') {
+            await ProductionAdapter.postSwarm(ctxRef, task)
+            toast('Session-Schwarm gestartet')
+          } else {
+            await ProductionAdapter.postJob(role, task, ctxRef, ctxRef)
+            toast('Auftrag in Queue eingereiht')
+          }
+          await loadLive()
+        } catch (err) {
+          toast(`Fehler: ${err.message}`)
+        }
+      } else {
+        spawnFlyingLetter('kuro', role, 'outgoing', task)
+        toast(`${dispatchMode.toUpperCase()} an ${role} gesendet`)
+      }
+      document.getElementById('job-task').value = ''
+    })
+
+    document.getElementById('board-composer').addEventListener('submit', async (ev) => {
+      ev.preventDefault()
+      const body = document.getElementById('board-text').value.trim()
+      const pings = document.getElementById('board-pings').value.trim()
+      if (!body) return
+
+      const mentions = pings ? pings.split(',').map((s) => s.trim().replace(/^@/, '')).filter(Boolean) : ['mia']
+
+      if (ui.mode === 'live') {
+        try {
+          await ProductionAdapter.postThread(body.slice(0, 48), body, mentions)
+          spawnFlyingLetter('kuro', mentions[0], 'outgoing', body)
+          await loadLive()
+          toast('Beitrag im Social Board gespeichert')
+        } catch (err) {
+          toast(`Fehler: ${err.message}`)
+        }
+      } else {
+        const snap = currentSnapshot()
+        const tid = `th-local-${Date.now()}`
+        ui.extraEvents.push({
+          id: `ev-local-${Date.now()}`,
+          offsetSec: 150 + ui.extraEvents.length * 10,
+          from: 'kuro',
+          to: mentions[0],
+          thread: {
+            id: tid,
+            author: 'kuro',
+            target: 'an ' + mentions.map((m) => '@' + m).join(', '),
+            title: body.slice(0, 48),
+            body,
+            status: 'open',
+            pings: mentions.map((r) => ({ role: r, state: 'delivered' })),
+            receipts: { [mentions[0]]: { deliveredAt: snap.clock } },
+            comments: [],
+          },
+        })
+        spawnFlyingLetter('kuro', mentions[0], 'outgoing', body, tid)
+        renderAll()
+        toast('Ausgangsbrief ins Social Board gesendet')
+      }
+      document.getElementById('board-text').value = ''
+      document.getElementById('board-pings').value = ''
+    })
+
+    document.addEventListener('keydown', (ev) => {
+      if (ev.target.matches('input, textarea, select')) {
+        if (ev.key === 'Escape') ev.target.blur()
+        return
+      }
+      if (ev.key === '/') {
+        ev.preventDefault()
+        document.getElementById('job-task').focus()
+      } else if (ev.key === 'Escape') {
+        closeDossier()
+        renderAll()
+      }
+    })
+  }
+})()
+</script>
+</body>
+</html>

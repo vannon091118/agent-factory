@@ -8,6 +8,42 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
+## Dieser Auftrag: Patch-Bundles, atomare Patch-Schnittstelle
+
+- [x] **Die drei Patch-Skripte sind geprueft und als Daten neu geschnitten:**
+  `factory/patches/001-cozy-runtime.json`, `002-routing-gewichte.json` und
+  `003-routing-hotpath.json`. Anker gegen den Arbeitsbaum geprueft, Vor-Hashes im
+  Bundle. Abweichungen stehen in `deviations`: leeres `meta.routing_weights`
+  statt eingefrorener Code-Defaults, gebuendelte Persistenz mit `flushRouting`
+  und `unref`, Resume-Bindung per `providerId` plus genau einem ungebundenen
+  Fallback statt des toten `agent.model`-Zweigs.
+- [x] **Angewendet und am Dateistand gegengeprueft:** drei Journale unter
+  `.factory-patch/`, `node factory/patch.mjs verify --all` Exit 0, `plan --all`
+  meldet alle drei `already`. Das ist ein Datei-/Anker-Beleg; die
+  Verhaltensbeweise stehen im Standardlauf unten.
+- [x] **Atomare Engine:** Vorpruefung aller Dateien vor dem ersten
+  Schreibzugriff, Temp-Datei plus Rename, Backup und Rollback je Datei, Lock,
+  Pfad- und Secret-Guards, CRLF-neutral. CLI: `list`, `plan`, `apply`,
+  `verify`, `journals`, `rollback`.
+- [x] **Engine-, Graph- und API-Tests im Pflichtlauf:** `patches` 67 PASS,
+  `graph` 15 PASS, `patch-api` 22 PASS; alle im Standardlauf unten enthalten.
+  Die API lief gegen einen echten Daemon mit Temp-DB und einem zweiten
+  Temp-Checkout (Plan, stale-Plan, Apply, Idempotenz, fremder Origin).
+- [x] **Reproduzierbarkeit der Bundles:** Vor-Hashes werden LF-normalisiert
+  verglichen; `apply --all` auf `116d437` trifft denselben Stand auf einem LF-
+  und einem CRLF-Checkout. `plan --all` simuliert die Reihe sequenziell, statt
+  Bundle 2 gegen die unveraenderte Platte zu pruefen. Tests: `sha.eol_lf`,
+  `sha.eol_crlf`, `series.plan_naive_conflict`, `series.plan_sequential`.
+- [x] **Schnittstelle enger gezogen:** `GET /api/patches` verkauft ein kaputtes
+  Bundle nicht mehr als leeren Katalog; MCP-`apply` verlangt zusaetzlich
+  `FACTORY_PATCH_MCP_APPLY=1`; das Journal setzt `wrote` vor dem Rename, damit
+  der Rollback ein abgebrochenes Schreiben erfasst.
+- [ ] **Nicht geprueft:** ein Rollback nach echtem Prozess-Kill mitten im
+  Rename (die Journal-Reihenfolge deckt den Fall ab, ein SIGKILL-Test fehlt),
+  ein Parallel-Apply aus zwei Prozessen auf demselben Root (getestet ist nur,
+  dass das Lock den zweiten Lauf ablehnt) und ein Apply im read-only Container
+  gegen `E`.
+
 ## Dieser Auftrag: Idle-Kanal, Scope-Umsteuerung, Delegationsgraph
 
 - [x] **Orchestrator redet im Idle:** `job_inbox` plus `POST /api/jobs/:id/message`
@@ -520,18 +556,18 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
 
 ## Ein Standardlauf, ein Ergebnis
 
-Kommando: `npm test`
+Kommando: `npm test` (06.12.2026, am Stück, Exit 0)
 
-- [x] Die separat gefahrenen nativen Teile enden mit Exit 0. Der Gesamt-Verify-Lauf wurde in dieser Umgebung nicht am Stück ausgeführt; jede Teilung wurde einzeln geprüft.
-- [x] Grüne Teile: Hooks, Domäne, Release, E2E, Rotation und die Selbsttests. Die Release-API konnte hier nicht starten (fehlende Chromium-Systemlibs, kein root/sudo); sie ist Teil von `npm test` und damit des Pre-Push-Gates, bleibt hier aber als lokale Grenze markiert.
+- [x] **395 PASS / 0 FAIL.** Teile: Hooks 49, Domäne 14, Release 20, Release-API 15, E2E 80, Modell-Pool 62, Modell-Pool-UI 35, Patch-Engine 67, Graph 15, Patch-API 22, Rotation 9/9, Selbsttests 7. Der Pre-Push-Hook fährt genau diesen Lauf.
+- [x] **Vor dem Lauf reparierte Fixtures, nicht Runtime:** `origin/main` war an dieser Stelle rot (6 FAIL). Die Rotation legte Mistral-Modelle nicht in den neuen expliziten Modell-Pool und lud den Provider-Cache nach dem Seed nicht neu; der 429-Fall baute seinen Pool nicht über die API auf. Beides ist jetzt Fixture-Arbeit und im Lauf unten belegt, nicht durch einen Runtime-Sonderweg übertüncht.
 - [x] Domänenschicht grün: Contract-Validierung, Schwarm-Policy/-Tasks und Event-/Session-Zustand.
 - [x] E2E grün, inklusive `tools.symlink_escape`, `workspace.reason_code` und `contract.v1_accept_v2_reject`.
 - [x] Rotation: alle Fälle tatsächlich ausgeführt (`routing-hot-peak-pinned`, `routing-provider-model-candidates`, `hierarchy-dedupe-second-level`, `mission-stage-handoff-and-gate`, `daemon-http-session-mission`, `session-budget-rebudget`, `compression-rebudget`, `429-fallback-persisted`, `mission-blocked-child`).
-- [x] Docker-Nutzerfälle und der Leer-Katalog-Fall sind im separaten Containerlauf vorgesehen (`npm run test:docker:all`, lokal und freiwillig); in dieser Umgebung sind sie nicht gelaufen.
+- [x] Docker-Nutzerfälle und der Leer-Katalog-Fall sind im separaten Containerlauf vorgesehen (`npm run test:docker:all`, lokal und freiwillig); in diesem Lauf standen sie ehrlich als `SKIP docker_e2e`, nicht als grün.
 - [x] Gezielte Grenzprüfung: `/tmp/agent-factory-blocker-hierarchy-4.log`, `Hierarchie-Pruefungen grün`; `test_agent_readonly`, `test_agent_prompt`, `test_agent_write_rejected` und `basher_prompt` bestehen.
 - [x] Retry-Semantik im bestehenden E2E-Fall `contract.v1_accept_v2_reject` zusätzlich geprüft: `contract-v2` erzeugt mehrere `job.contract`-Events (Initiallauf plus konfigurierte Korrekturen) und endet danach mit Exit 95. Damit ist die korrigierte README-Aussage verhaltensbasiert belegt, ohne einen neuen Testfall zu zählen.
 - [x] Der Standardlauf pinnt die Fälle nur über die vorhandenen `FACTORY_TEST_CASE`- und `FACTORY_DOCKER_E2E_CASE`-Pfade. Die bestehende Docker-Rotation bleibt unverändert; die manuellen Fälle sind aus der ungepinnten Rotation ausgeschlossen. Fall-IDs, Compose-Projekte und Ports der bestehenden Fälle wurden nicht umdefiniert.
-- [ ] Offene Testgrenzen (nicht Teil von `npm test`/Pre-Push): `test:missions` liest den Diff des echten Repos und ist nach einem cleanen Commit ohne eigenes Fixture rot; `test:delegation` kann unter erschöpften Provider-Kontingenten im Limit-Fall mit Exit 99 enden. Beides ist kein Hook-/Rechtefehler, aber vor einem Gate-Einbau zu isolieren.
+- [ ] Offene Testgrenzen (nicht Teil von `npm test`/Pre-Push): `test:missions` liest den Diff des echten Repos und ist nach einem cleanen Commit ohne eigenes Fixture rot; `test:delegation` ist am Basisstand ebenfalls rot (Pool-Fixierung, `FACTORY_MODEL` ist Präferenz statt Pin) und `factory/test/mission.mjs` bricht auf Windows an `new URL(...).pathname` (`/C:/` plus `%20`). Beides ist patchunabhängig und vor einem Gate-Einbau zu isolieren.
 
 ### Der neue Fall: Orchestrator-Tool-Batch
 
@@ -966,6 +1002,12 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
 - [ ] **`test:routing` kann unter Parallelast mit `live.lauf — fetch failed`
   flaken.** Es gibt keinen Retry-/Isolationsbeweis. Nicht gefixt, weil ein Retry
   die Fehlerursache verdecken könnte.
+- [ ] **Der Pre-Push-Hook hat einen legitimen Push einmal blockiert
+  (`rotation=8/9`, `PASS=142 FAIL=1`), danach lief er sechs Laeufe lang gruen
+  (vier `test:rotation`, zwei volle `npm test`, ein Push).** Der Fehlschlag ist
+  beobachtet, aber nicht reproduziert; ohne Reproduktion gibt es keine Ursache
+  und keinen Fix. Der Hook bleibt scharf statt auf Retry gestellt — ein Retry
+  wuerde genau den Flake verstecken, den man sehen will.
 - [ ] **Lokaler `e2e.mjs` hat keinen Hard-Kill-Watchdog.** `finally` räumt normale
   Fehler, aber bei `SIGKILL` können Temp-Symlink-Root und lokaler Daemon liegen
   bleiben; der Docker-Pfad hat `cleanup-watch.mjs`, der lokale nicht. Nicht
