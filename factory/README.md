@@ -334,7 +334,9 @@ Rotationszähler liegt in `os.tmpdir()`.
 `npm run test:docker:empty` ist bewusst **nicht** Teil dieser Rotation: eigener
 `agentfactory-e2e-empty-*`-Stack, `FACTORY_WORKSPACES=""`, echte leere API und
 deaktivierte UI-Option im Browser. So bleibt die Fünf-Fall-Rotation unverändert; der
-`npm run test:docker:all` führt ihn nach den acht Docker-Fällen separat aus.
+`npm run test:docker:all` führt ihn nach den acht Docker-Fällen separat aus;
+`npm run test:docker:only` fährt nur die Containerfälle, ohne den nativen Block zu
+wiederholen.
 
 Workspaces sind serverseitig auf `FACTORY_WORKSPACES` (Name=Container-Pfad,
 newline/semicolon-getrennt) begrenzt. Jeder Eintrag muss ein existierendes Verzeichnis
@@ -399,7 +401,7 @@ Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem R
 
 `npm test` läuft über `verify.mjs`: `e2e.mjs`, danach alle neun Rotationsfälle einzeln,
 danach State-/Runner-Selbsttest; die Docker-Fälle laufen nur mit `--docker` bzw.
-`FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, im CI Pflicht). Ein roter E2E-Lauf
+`FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, wenn Docker da ist). Ein roter E2E-Lauf
 verhindert den Rotationsfall nicht. Die Rotation zieht bei jedem Lauf einen von neun
 integrierten Fällen: Hot-Peak plus Provider-Pin,
 Provider-Pin mit zweitem Modell plus Job-Persistenz, Hierarchie-Dedupe über zwei Ebenen,
