@@ -7,7 +7,7 @@ Stand: 2026-12-06. Branch `testkette/parallel-runner`, Zielrepo
 
 - Der Branch war auf `ef9e6f3` basiert; `main` ist inzwischen bis `bb93235`
   weitergelaufen (15 Commits). Der Branch wurde vor dem Merge als `56cfeab`
-  gepusht.
+  gepusht. Merge-Commit: `760b87c`.
 - `main` wurde lokal in den Branch gemerged. Die Konflikte sind aufgelöst:
   `verify.mjs` behält die `suites.mjs`-Architektur und bekommt `responsive`
   aus `main`; `package.json` behält `pretest:native` und
@@ -52,7 +52,7 @@ npm run test:docs
 
 ## PR-URL
 
-Wird nach dem Anlegen hier eingetragen.
+https://github.com/vannon091118/agent-factory/pull/46
 
 ## PR-Body
 
