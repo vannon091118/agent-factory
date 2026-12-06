@@ -984,6 +984,10 @@ async function runJob(job) {
   let contract = null
   let contractError = null
   let result = null
+  // Jeder gescheiterte Modellaufruf landet hier: Route, Grund, Fehlercode.
+  // Der Abort-Trace braucht diese Historie, sonst ersetzt der ReferenceError
+  // die eigentliche Fehlerbehandlung und der Job meldet Exit 99 statt Kapazitaet.
+  const attemptHistory = []
 
   for (let attempt = 0; attempt <= Number(config.contractRetries || 1); attempt++) {
     let response
@@ -1030,12 +1034,21 @@ async function runJob(job) {
       })
     } catch (error) {
       releaseRoute(selection)
+      attemptHistory.push({
+        versuch: attempt + 1,
+        provider: providerId,
+        modell: model?.id || null,
+        code: error.code || null,
+        fehler: error.message,
+      })
       await trace('routing.retry_abort', {
         jobId: job.id,
         role: job.role,
         versuch: attempt + 1,
+        code: error.code || null,
         fehler: error.message,
-        outcomes: attemptOutcomes.length,
+        outcomes: attemptHistory,
+        anzahl: attemptHistory.length,
       })
       throw error
     }
@@ -1138,11 +1151,6 @@ async function runJob(job) {
       if (agent) {
         run('UPDATE agents SET tokens = tokens + ? WHERE id = ?', waitTokens, agent.id)
         markManagerIdle(agent, job.id, nextRound, active)
-      }
-      try {
-        recordScores({ job, attemptOutcomes, contractError, status: 'waiting', result, providerId, model, tokens: waitTokens, startedMs })
-      } catch (error) {
-        await trace('routing.score_error', { jobId: job.id, role: job.role, fehler: error.message })
       }
       await trace('job.waiting', {
         jobId: job.id,
@@ -1342,7 +1350,9 @@ async function pump() {
         await runJob(job)
       } catch (error) {
         const finished = nowIso()
-        const exit = error.code === 'no_key' ? 3 : 99
+        // Kapazitaet ist kein Codefehler: keine Schluessel oder alle gesperrt
+        // enden als Exit 3, damit der Aufrufer den Grund unterscheiden kann.
+        const exit = ['no_key', 'keys_busy'].includes(error.code) ? 3 : 99
         setJob(job.id, { state: 'failed', exit, error: error.message, finished_at: finished })
         clearWait(job.id)
         statusForJobError(job, error)

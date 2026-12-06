@@ -1,28 +1,34 @@
 PASS  session.api.capabilities — 21 Rows · declared
 PASS  session.api.capabilities_refresh — updated=2 skipped=0
-PASS  session.api.create — session-mxblyldg-596181
+PASS  session.api.create — session-mxbmh6ka-5778b2
 PASS  session.api.missions_list — 0
 PASS  session.api.mission_bad_input — HTTP 400
-PASS  session.api.job_session — job-mxblyle7-07332d
-FAIL  session.api.job_complete — failed/99 
-FAIL  session.api.note — {"notes":0,"bytes":0}
-PASS  session.api.digest_budget — 47/16000 B
-FAIL  session.api.digest_content — SESSION API-Beweis · factory · Budget 16000 B
+PASS  session.api.job_session — job-mxbmh6l1-eee1cc
+PASS  session.api.job_complete — complete/0 
+PASS  session.api.note — {"notes":1,"bytes":84}
+PASS  session.api.digest_budget — 151/16000 B
+PASS  session.api.digest_content — SESSION API-Beweis · factory · Budget 16000 B
+- [thinker w=1.00] Session-API-Stub für thinker hat die Konfiguration gelesen. | factory/config.json:1
 PASS  session.api.swarm_count — {"collectors":1,"thinkers":1,"editors":0,"reviewers":1}
-PASS  session.api.swarm_session — session-mxblyldg-596181, session-mxblyldg-596181, session-mxblyldg-596181
-FAIL  session.api.swarm_complete — code-researcher:failed/99 · thinker:failed/99 · crosscheck:failed/99
+PASS  session.api.swarm_session — session-mxbmh6ka-5778b2, session-mxbmh6ka-5778b2, session-mxbmh6ka-5778b2
+PASS  session.api.swarm_complete — code-researcher:complete/0 · thinker:complete/0 · crosscheck:complete/0
 PASS  session.api.hierarchy_job — ["orchestrator"]
-FAIL  session.api.hierarchy_complete — failed/99 
-FAIL  session.api.hierarchy_dispatch — null
+PASS  session.api.hierarchy_complete — complete/0 
+PASS  session.api.hierarchy_dispatch — {"id":68,"t":"2026-12-06T09:11:51.289Z","type":"job.queued","jobId":"job-mxbmh8t9-70d6a1","role":"department-manager","threadId":null,"parentId":"job-mxbmh8gr-2cf227","workspace":null}
+PASS  session.api.hierarchy_child — department-manager:complete/0
+PASS  session.api.hierarchy_team — {"id":81,"t":"2026-12-06T09:11:51.868Z","type":"job.queued","jobId":"job-mxbmh99j-d1c0ce","role":"team-lead","threadId":null,"parentId":"job-mxbmh8t9-70d6a1","workspace":null}
+PASS  session.api.hierarchy_team_done — team-lead:complete/0
+PASS  session.api.hierarchy_dev — {"id":94,"t":"2026-12-06T09:11:52.393Z","type":"job.queued","jobId":"job-mxbmh9o5-740586","role":"code-researcher","threadId":null,"parentId":"job-mxbmh99j-d1c0ce","workspace":null}
+PASS  session.api.hierarchy_dev_done — code-researcher:complete/0
 PASS  session.api.swarm_orchestrator_job — {"jobs":["orchestrator"],"policy":{"collectors":4,"thinkers":1,"editors":2,"reviewers":3,"hierarchical":true,"orchestrator":true}}
-FAIL  session.api.swarm_orchestrator_agent — {"state":"failed","exit":99,"agentId":"agent-mxblyl27-ba505d","agent":"orchestrator","agentState":"active"}
-PASS  session.api.swarm_orchestrator_run — {"id":26,"t":"2026-12-06T08:57:22.483Z","type":"agent.run","agentId":"agent-mxblyl27-ba505d","role":"orchestrator","jobId":"job-mxblymcg-23b0c6"}
-FAIL  session.api.swarm_orchestrator_child — null
-FAIL  session.api.swarm_orchestrator_bool — {"jobs":["orchestrator"],"state":"failed","exit":99,"error":"kein routbares Pool-Modell: Pool-Auswahl, Gewicht, stale, Kontext oder Kapazitaet pruefen","contractError":null}
-PASS  session.api.jobs_counted — 7
+PASS  session.api.swarm_orchestrator_agent — {"state":"complete","exit":0,"agentId":"agent-mxbmh66z-6f56e7","agent":"orchestrator","agentState":"active"}
+PASS  session.api.swarm_orchestrator_run — {"id":143,"t":"2026-12-06T09:11:54.380Z","type":"agent.run","agentId":"agent-mxbmh66z-6f56e7","role":"orchestrator","jobId":"job-mxbmhb41-ae1086"}
+PASS  session.api.swarm_orchestrator_child — {"id":151,"t":"2026-12-06T09:11:54.599Z","type":"job.queued","jobId":"job-mxbmhbdg-1403c8","role":"department-manager","threadId":null,"parentId":"job-mxbmhb41-ae1086","workspace":null}
+PASS  session.api.swarm_orchestrator_bool — {"jobs":["orchestrator"],"state":"complete","exit":0,"error":null,"contractError":null}
+PASS  session.api.jobs_counted — 16
 PASS  session.api.close — closed
 PASS  session.api.closed_rejects_job — HTTP 400
 PASS  session.api.closed_rejects_swarm — HTTP 409
 PASS  session.api.closed_rejects_orchestrator — HTTP 409
 PASS  session.api.closed_before_body — HTTP 409
-9 Session-API-Pruefung(en) rot
+Session-API-Pruefungen grün

@@ -478,6 +478,16 @@ startDaemon()
 
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-3000)}`)
+
+  // FACTORY_MODEL ist seit S1 Praeferenz, kein Pool-Eintrag. Ohne diesen Seed
+  // routet kein Job und die Kette stirbt vor dem ersten Delegationsschritt
+  // (Exit 99). Der Eintrag liegt in der DB und ueberlebt Daemon-Neustarts.
+  const seeded = await post(`${BASE}/api/config/models`, {
+    provider: 'nvidia',
+    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    pool: true,
+  })
+  if (!seeded.saved) throw new Error(`Pool-Auswahl fehlgeschlagen: ${JSON.stringify(seeded).slice(0, 300)}`)
   const session = await post(`${BASE}/api/sessions`, { name: 'Delegationsloop', project: 'factory' })
   const started = await post(`${BASE}/api/sessions/${session.id}/swarm`, {
     goal: 'LOOP-ROOT: Delegiere die Kette bis zum Editor und pruefe das Ergebnis.',

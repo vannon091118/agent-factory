@@ -8,6 +8,7 @@ keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
 | Datei | Kommando | Ergebnis | Beweis |
 | --- | --- | --- | --- |
 | `job-ledger.log` | `npm run test:ledger` | 9/9 | `attempts` = Anzahl Jobs (nicht Route-Versuche); `quality` aus dem Job-Ergebnis; `contractRejectRate` 0.3333 und `vector.contractValidity` 0.6667 aus 2 sauberen + 1 Reject; gescheiterter Job → `quality 0`, aber `contractValidity 1`; Rebuild idempotent, entfernt Zeilen ohne Ledger-Basis; inkrementell nach neuem Job; Rangfolge bestraft Rejects bei gleicher Leistung |
+| `routing-exhausted.log` | `npm run test:exhausted` | 8/8 | Erschöpfte Kette endet `failed`/3 mit echtem Grund, `routing.retry_abort` vorhanden, kein `attemptOutcomes`- oder `recordScores`-Referenzfehler |
 | `contract-advance.log` | `npm run test:contract-advance` | 8/8 | Der erste Kandidat liefert Prosa ohne CONTRACT, der zweite einen gültigen: Job `complete/0` auf dem zweiten Modell, `routing.contract_advance` mit von/nach, Stub-Zähler 1:1 |
 | `routing-fallback.log` | `npm run test:fallback` | 6/6 | S1-Rangfolge unverändert (Gewicht 10 verliert, Route 1 mit 500 → Route 2) |
 | `routing-keyless.log` | `npm run test:keyless` | 7/7 | S2 unverändert: keylos im Scan und in der Ausführung |

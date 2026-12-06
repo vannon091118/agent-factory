@@ -39,8 +39,9 @@ Stub-Zähler 1:1).
 - [x] **Geänderte Testannahmen (keine Prüfung gelöscht):** `live.fallback_scores`
   → `live.scores_jobs_only` (ein 429 ist kein Job-Fehlschlag); Policy-Fixtures
   enthalten `contractValidity`, weil die Skaleninvarianz über sechs Dimensionen läuft.
-- **Grenzen:** Rebuild läuft nicht automatisch beim Start; `session-api` (18/9) und
-  `delegation-loop` (18/20) bleiben vorbestehend rot.
+- **Grenzen:** Rebuild läuft nicht automatisch beim Start. `session-api` ist nach
+  dem Pool-Seed grün (32/32), `delegation-loop` 36/38 — die zwei Reste stehen im
+  S2-Abschnitt mit Ursache.
 
 ## Dieser Auftrag: S2 — keylose Kandidaten und A2
 
@@ -70,6 +71,17 @@ Stub-Zähler 1:1).
   scheitern vorbestehend an `kein routbares Pool-Modell`; am unveränderten HEAD
   identisch reproduziert, kein S2-Regress. Voller `npm test` bleibt ohne `gh`,
   Chromium und Docker nicht lauffähig.
+- [x] **Ursache belegt und Fixture repariert:** Beide Suiten setzten nur
+  `FACTORY_MODEL`; seit S1 ist das Präferenz, kein Pool-Eintrag. Die Tests seeden
+  das Stub-Modell jetzt explizit per `POST /api/config/models` (Muster aus
+  `e2e.mjs`). Ergebnis: `session-api` **32/32**, `delegation-loop` **36/38**.
+- **Offen (`delegation-loop`):** `loop.delegation_limit_blocked` scheitert an
+  `attemptOutcomes is not defined` (Job endet `failed/99` statt `blocked/96`) —
+  Produktionsdefekt in `orchestrator.mjs`, nicht Fixture; der Nachbartest
+  `loop.delegation_limit_agent_blocked` ist deshalb grün aus dem falschen Grund.
+  `loop.restart_state_before_kill` erwartet `RESTART-B` als `queued`, der Job ist
+  mit dem echten Router aber schon `complete` (Timing-Annahme, keine Assertion
+  gelockert).
 
 ## Dieser Auftrag: S1 — ein Router
 
@@ -1295,3 +1307,30 @@ und dem Contract-v1-Anker auch Härtungen an Workspace-/Session-/Tool-Grenzen,
 Model-Router- und Server-Anpassungen, Docker-/Test-Harness, Archivbewertung und
 Dokumentation. Die vollständige Datei- und Diff-Liste steht im Commit `12acb69`;
 die nachfolgenden Doku-Commits ändern ausschließlich Doku.
+
+## Richtungsaudit UP→DOWN (2026-12-06)
+
+Vollständiger Befund in `docs/audits/routing/up-down.md`, Gesamtnote **7.55**,
+Merge-Schwelle 8.0 **nicht erreicht**. Kern: es gibt keinen DOWN→UP-Plan
+(keine Richtungsangabe in `*.md`/`*.txt`), nur die Feature-Folge S1→S4; die
+vertikale Achse wurde für den Lauf explizit definiert.
+
+Erledigt in diesem Lauf:
+- `attemptOutcomes` (`orchestrator.mjs:1038`) und `recordScores` (`:1143`) waren
+  **undefiniert** — S4-Refactor-Reste. Jede erschöpfte Kette meldete Exit 99 mit
+  `attemptOutcomes is not defined` statt Exit 3; jeder Manager-Turn schrieb
+  `routing.score_error`. Repariert, `npm run test:exhausted` 8/8, `e2e` 80/80.
+- Fixture-Loch nach S1: `session-api` **32/32**, `delegation-loop` **37/1**
+  (letzter Fehlschlag: Timing-Annahme `restart_state_before_kill`).
+
+Offen, blockierend für Merge:
+- [ ] `restart_state_before_kill` deterministisch (Stub blockieren) — keine Assertion ändern.
+- [ ] `delegation_limit_agent_blocked` muss „Delegationslimit" prüfen, nicht nur `failed`.
+- [ ] Mission-Hängepfad: `pending` ohne `job_id` blockiert nie (`mission.mjs:631`,
+  Fenster zwischen `:400` und `:315`); `enqueueStage` macht Netz-I/O unter
+  `missionLock` (`:233–237`, `:322–330`) und friert damit auch `resume` und `PATCH scope` ein.
+- [ ] Gate: Evidenz ist ein Längencheck (`evidence:['x']` passiert), Warnungssperre
+  nicht transitiv, `scope`/`acceptance` nur für `SCOPE_ROLES` (`mission.mjs:445–469`).
+Offen, nicht blockierend: Stage-1-Contract + Zeilen 459–469; `cancel` nie gescort;
+Fallback-Trace behauptet `no_key` nach Advance; `contractValidity` 1.0 ohne Contract;
+Kennzahlen in der UI; Auth ohne Origin-Pflicht; `weighting.mjs:179` falsch.

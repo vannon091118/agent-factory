@@ -157,6 +157,16 @@ daemon.stderr.on('data', (data) => (daemonLog += data))
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-3000)}`)
 
+  // Seit S1 ist FACTORY_MODEL nur noch Praeferenz; ohne Pool-Eintrag gibt es
+  // keinen routbaren Kandidaten und jeder Job stirbt mit Exit 99. Das Modell
+  // wird deshalb wie im e2e explizit in den Pool gelegt.
+  const seeded = await post(`${BASE}/api/config/models`, {
+    provider: 'nvidia',
+    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    pool: true,
+  })
+  if (!seeded.saved) throw new Error(`Pool-Auswahl fehlgeschlagen: ${JSON.stringify(seeded).slice(0, 300)}`)
+
   const capabilityApi = await json(`${BASE}/api/capabilities`)
   const nvidiaCapability = capabilityApi.capabilities?.find((entry) => entry.provider === 'nvidia')
   ok('session.api.capabilities', capabilityApi.capabilities?.length >= 12 && nvidiaCapability?.trust === 'declared' && nvidiaCapability?.maxInputTokens > 0, `${capabilityApi.capabilities?.length} Rows · ${nvidiaCapability?.trust}`)
