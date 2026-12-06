@@ -41,14 +41,10 @@ function loadMetrics() {
   } catch (error) {
     throw new Error(`${METRICS}: kein gueltiges JSON (${error.message})`)
   }
-  for (const key of ['measuredAt', 'gate', 'rotation', 'sourceLog', 'sourceTime']) {
-    if (typeof m[key] !== 'string' || !m[key]) throw new Error(`${METRICS}: ${key} fehlt`)
-  }
-  for (const key of ['wallMs', 'nativeExpected', 'pass', 'fail', 'notRun', 'baselineMs']) {
-    if (!Number.isFinite(m[key])) throw new Error(`${METRICS}: ${key} ist keine Zahl`)
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.measuredAt) || !/^\d+\/\d+$/.test(m.rotation)) throw new Error(`${METRICS}: Datum/Rotation ungueltig`)
-  if (m.wallMs <= 0 || m.baselineMs <= 0) throw new Error(`${METRICS}: wallMs/baselineMs muss positiv sein`)
+  for (const key of ['measuredAt', 'gate', 'rotation', 'sourceLog', 'sourceTime']) if (typeof m[key] !== 'string' || !m[key]) throw new Error(`${METRICS}: ${key} fehlt`)
+  for (const key of ['wallMs', 'nativeExpected', 'pass', 'fail', 'notRun', 'baselineMs']) if (!Number.isFinite(m[key])) throw new Error(`${METRICS}: ${key} ist keine Zahl`)
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.measuredAt) || !/^\d+\/\d+$/.test(m.rotation) || m.wallMs <= 0 || m.baselineMs <= 0) throw new Error(`${METRICS}: Datum/Rotation/Groesse ungueltig`)
+  if (m.pass + m.fail + m.notRun !== m.nativeExpected) throw new Error(`${METRICS}: PASS+FAIL+not_run != native_expected`)
   return m
 }
 
@@ -108,21 +104,25 @@ function driftFaults(m) {
   return { faults, files }
 }
 
-function freshnessFaults(m) {
+function freshnessFaults(m, allowEmptyLog) {
   const faults = []
   for (const rel of [m.sourceLog, m.sourceTime]) {
     if (!exists(rel)) {
       faults.push(`${rel} fehlt`)
       continue
     }
+    const source = stat(rel)
     // `node verify.mjs > runner-final.log` leert die Datei vor dem Lauf.
-    if (rel === m.sourceLog && stat(rel).size === 0) continue
-    if (stat(rel).mtimeMs > stat(METRICS).mtimeMs) faults.push(`${rel} ist neuer als ${METRICS}; npm run docs:metrics`)
+    if (rel === m.sourceLog && source.size === 0) {
+      if (!allowEmptyLog) faults.push(`${rel} ist leer; npm run docs:metrics`)
+      continue
+    }
+    if (source.mtimeMs > stat(METRICS).mtimeMs) faults.push(`${rel} ist neuer als ${METRICS}; npm run docs:metrics`)
   }
   return faults
 }
 
-function checkMode() {
+function checkMode(allowEmptyLog) {
   let m
   try {
     m = loadMetrics()
@@ -134,7 +134,7 @@ function checkMode() {
   report('metrics.source', [], `${nf.format(m.wallMs)} ms, PASS=${m.pass} FAIL=${m.fail} not_run=${m.notRun}, rotation=${m.rotation}`)
   const doc = read(MESSUNG)
   report('metrics.block', readBlock(doc) === render(m) ? [] : [`${MESSUNG}: Messblock ist veraltet; npm run docs:metrics`])
-  report('metrics.freshness', freshnessFaults(m))
+  report('metrics.freshness', freshnessFaults(m, allowEmptyLog))
   const { faults, files } = driftFaults(m)
   report('metrics.no_drift', faults, `${files} Markdown-Dateien ohne die geprueften aktuellen Messzahlen`)
   process.exitCode = failed ? 1 : 0
@@ -180,6 +180,8 @@ function fromLogMode() {
     if (!time.wallMs || !time.measuredAt) throw new Error(`${sourceTime}: wall_ms/Datum fehlt`)
     if (log.pass === null || log.fail === null || log.notRun === null || !log.nativeExpected) throw new Error(`${sourceLog}: SUMMARY unlesbar`)
     if (!log.gate || !log.rotation) throw new Error(`${sourceLog}: GATE/rotation fehlt`)
+    const failLines = (read(sourceLog).match(/^FAIL  /gm) || []).length
+    if (failLines !== log.fail) throw new Error(`${sourceLog}: SUMMARY FAIL=${log.fail}, aber ${failLines} FAIL-Zeilen`)
     const m = {
       measuredAt: time.measuredAt,
       wallMs: time.wallMs,
@@ -205,9 +207,10 @@ function fromLogMode() {
 }
 
 const arg = process.argv[2]
+const allowEmptyLog = process.argv.includes('--allow-empty-log')
 if (arg === '--from-log') fromLogMode()
-else if (!arg || arg === '--check') checkMode()
+else if (!arg || arg === '--check') checkMode(allowEmptyLog)
 else {
-  console.error('Aufruf: node factory/test/docs-metrics.mjs [--from-log|--check]')
+  console.error('Aufruf: node factory/test/docs-metrics.mjs [--from-log|--check [--allow-empty-log]]')
   process.exit(1)
 }

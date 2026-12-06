@@ -33,8 +33,10 @@ const argv = process.argv.slice(2)
 
 // Der direkte Node-Pfad umgeht den npm-Lifecycle. Die npm-Skripte setzen
 // `--docs-checked`, nachdem `pretest` den vollen Doku-Check gefahren hat.
-if (!argv.includes('--docs-checked')) {
-  for (const [script, args] of [['docs-architektur.mjs', []], ['docs-metrics.mjs', ['--check']]]) {
+// Ausserhalb des Lifecycle und bei `--ignore-scripts` laeuft der Check trotzdem.
+const docsChecked = argv.includes('--docs-checked') && process.env.npm_lifecycle_event && process.env.npm_config_ignore_scripts !== 'true'
+if (!docsChecked) {
+  for (const [script, args] of [['docs-architektur.mjs', []], ['docs-metrics.mjs', ['--check', '--allow-empty-log']]]) {
     const result = spawnSync(process.execPath, [path.join(here, script), ...args], { stdio: 'inherit' })
     if (result.status !== 0) {
       console.error(`Doku-Check ${script} rot — Lauf abgebrochen.`)
