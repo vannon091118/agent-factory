@@ -40,15 +40,17 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
   `syncRelease` automatisch öffnet — sonst reißt das Overlay die laufende Eingabe
   im Composer ab. Escape schließt auch aus dem Commit-Feld, und beim Schließen
   kehrt der Fokus an den Auslöser zurück (`release.js`, `boot.js`). Neue
-  Browserprüfung `release.api.escape_closes_and_returns_focus`; `releaseApi`
-  steht damit auf 17.
-- [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=17/17`
+  Browserprüfungen `release.api.auto_open_keeps_focus`,
+  `release.api.escape_closes_and_returns_focus` und
+  `release.api.queue_open_returns_focus`; `releaseApi` steht damit auf 18.
+- [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=18/18`
   (inklusive der beiden neuen Fokusprüfungen), `graph=22/22`, `e2e=80/80`, `domain=14/14`,
   `auth=17/17`. Der volle `npm test` meldet **714 PASS / 11 FAIL-Zeilen / 39 not_run**:
   `routing-exhausted` 4, `rpm-window` 6, `rotation.429-fallback-persisted` 1. Dazu
-  brechen `release-lock` (`git init --bare` EPERM), `release-approve` und
-  `mission` (Workspace nicht nutzbar) vor der ersten Prüfung ab; `verify.mjs`
-  zählt jeden Abbruch als +1, daher die 15 in der Summe. `exhausted` und `rpm`
+  enden vier Suiten ohne FAIL-Zeile mit Exit ≠ 0: `contract-gate` (EPERM beim
+  Temp-Cleanup), `release-lock` und `release-approve` (`git init --bare` EPERM)
+  sowie `mission` (Workspace nicht erreichbar). `verify.mjs` zählt jede davon als
+  +1: 11 + 4 = 15. `exhausted` und `rpm`
   reproduzieren am unveränderten `ac305c7` identisch (4 + 6); `rotation.429`
   wurde dort nicht gefahren und ist deshalb nicht behauptet. Keine Prüfung
   gelockert, keine Assertion entfernt. `node --check` für `app.js`, `boot.js`,

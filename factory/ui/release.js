@@ -67,13 +67,18 @@ function render() {
 
 let returnFocus = null
 
-function open({ moveFocus = false } = {}) {
+function open({ moveFocus = false, returnTo = null } = {}) {
+  const modal = $('release-modal')
+  const wasOpen = !!(modal && modal.classList && modal.classList.contains('open'))
   dismissed = null
-  // Wer das Fenster schliesst, landet wieder dort, wo er herkam.
-  const active = document.activeElement
-  returnFocus = active && typeof active.focus === 'function' ? active : null
-  $('release-modal').classList.add('open')
-  $('release-modal').setAttribute('aria-hidden', 'false')
+  // Der Rueckweg wird nur beim Uebergang zu -> auf festgehalten, nicht bei
+  // jedem Statuswechsel: sonst zeigt er spaeter mitten in das offene Fenster.
+  if (!wasOpen) {
+    const trigger = returnTo || document.activeElement
+    returnFocus = trigger && trigger !== document.body && typeof trigger.focus === 'function' ? trigger : null
+  }
+  modal.classList.add('open')
+  modal.setAttribute('aria-hidden', 'false')
   // Nur ein bewusst geoeffnetes Fenster darf den Fokus ziehen. Eine automatisch
   // erscheinende Freigabe reisst sonst die laufende Eingabe im Composer ab.
   if (moveFocus) {
@@ -88,13 +93,16 @@ function close() {
   const modal = $('release-modal')
   if (!modal || !modal.classList || !modal.classList.contains('open')) return false
   modal.classList.remove('open')
-  modal.setAttribute('aria-hidden', 'true')
   dismissed = current ? { id: current.id, state: current.state } : null
-  const back = returnFocus && (typeof document.contains !== 'function' || document.contains(returnFocus))
-    ? returnFocus
-    : $('release-open')
+  // Fokus zurueck, bevor das Fenster aria-hidden wird: sonst steht er in einem
+  // versteckten Dialog und die Tastatur laeuft ins Leere.
+  const reachable = returnFocus && returnFocus !== document.body &&
+    (typeof document.contains !== 'function' || document.contains(returnFocus))
+  const back = reachable ? returnFocus : $('release-open')
   returnFocus = null
   if (back && typeof back.focus === 'function') back.focus()
+  else if (document.activeElement && typeof document.activeElement.blur === 'function') document.activeElement.blur()
+  modal.setAttribute('aria-hidden', 'true')
   return true
 }
 
@@ -120,13 +128,15 @@ async function loadConfig() {
   return config
 }
 
-async function openRelease(id, { moveFocus = false } = {}) {
+async function openRelease(id, { moveFocus = false, returnTo = null } = {}) {
+  // Vor dem ersten await festhalten: Queue-Rendern ersetzt den geklickten Knopf.
+  const trigger = returnTo || document.activeElement
   try {
     current = await api('/api/releases/' + encodeURIComponent(id))
     await loadConfig()
     await renderQueue()
     render()
-    open({ moveFocus })
+    open({ moveFocus, returnTo: trigger })
   } catch (error) {
     toast('Release nicht lesbar: ' + error.message)
   }
@@ -156,7 +166,7 @@ async function openLatestRelease() {
     const data = await api('/api/releases?limit=20')
     const row = (data.releases || []).find((entry) => ['ready', 'awaiting_pr', 'blocked', 'failed'].includes(entry.state))
     if (!row) { toast('Keine offene Freigabe.'); return }
-    await openRelease(row.id, { moveFocus: true })
+    await openRelease(row.id, { moveFocus: true, returnTo: $('release-open') })
   } catch (error) { toast('Freigaben nicht lesbar: ' + error.message) }
 }
 
@@ -194,7 +204,7 @@ $('release-close').addEventListener('click', close)
 $('release-open').addEventListener('click', openLatestRelease)
 $('release-queue').addEventListener('click', (event) => {
   const button = event.target.closest('[data-release-id]')
-  if (button) void openRelease(button.dataset.releaseId, { moveFocus: true })
+  if (button) void openRelease(button.dataset.releaseId, { moveFocus: true, returnTo: button })
 })
 $('release-modal').addEventListener('click', (event) => {
   if (event.target === $('release-modal')) close()
