@@ -21,6 +21,7 @@ node --version            # >= 24: db.mjs prueft vor dem Import und meldet eine 
 npm test                  # nativ gruen: 20 Release + 15 Release-API + 78 E2E + 9 Rotation + 14 Domaene + Selbsttests (143 PASS); Docker-Faelle ehrlich SKIP
 npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
 npm run test:docker:all   # alle acht Docker-Faelle + Leer-Katalog; im CI Pflicht
+npm run test:docker:only  # nur die Containerfaelle, ohne den nativen Block zu wiederholen
 npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission
 npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
 npm run test:run-all:self # E2E rot -> Rotation startet -> Gesamt-Exit rot

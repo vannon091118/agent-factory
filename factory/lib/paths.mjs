@@ -6,11 +6,8 @@
 // Immer gesperrt: nie lesen, nie schreiben, nie kopieren. Pfade relativ zum
 // Repo-Root, ohne fuehrenden Slash.
 export const PROTECTED_PATHS = Object.freeze([
-  'factory/.env',
-  'factory/.env.docker',
-  '.env',
-  '.env.docker',
-  '.agents_factory/.env',
+  // `.env`-Varianten deckt isEnvFile() ab; hier stehen nur die Pfade, die
+  // kein Dateiname allein ausdrueckt.
   '.agents/.cloud-attachments',
   'factory/data',
   'factory/test/.tmp',
@@ -19,6 +16,12 @@ export const PROTECTED_PATHS = Object.freeze([
   // bewusst schreibbar; gesperrt wird nur der read-only Zweig.
   'factory/workspaces/W',
 ])
+
+// Reine Walk-Pfade (Suche/Verzeichnislauf): dasselbe Wissen wie
+// COPY_ONLY_SKIPS, deshalb eine Funktion statt einer zweiten Liste in tools.mjs.
+export function isWalkSkipped(value) {
+  return isCopySkipped(value)
+}
 
 // Zusaetzlich nur fuer die Test-Kopie: Historie, Abhaengigkeiten und
 // Werkzeugzustaende gehoeren nicht in eine Sandbox-Kopie.

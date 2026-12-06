@@ -45,6 +45,8 @@ const EXPECTED = {
 const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
 let failed = false
 const wantsDocker = process.argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
+// Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
+const dockerOnly = process.argv.includes('--docker-only')
 
 function run(name, script, env = process.env, timeout = 300000) {
   const result = spawnSync(process.execPath, [path.join(here, script)], {
@@ -72,6 +74,7 @@ function run(name, script, env = process.env, timeout = 300000) {
   return { result, stdout, pass, fail }
 }
 
+if (!dockerOnly) {
 // 1. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
 const domain = run('domain', 'domain.mjs', process.env, 60000)
 if (domain.pass !== EXPECTED.domain || domain.fail !== 0) {
@@ -131,10 +134,12 @@ for (const [name, expected] of Object.entries(SELF_EXPECTED)) {
   }
 }
 
+}
+
 // 6. Docker-Nutzerfaelle: nur auf ausdruecklichen Wunsch (`--docker` bzw.
 //    FACTORY_DOCKER_E2E=1), im CI verpflichtend. Ohne Docker ist der native
 //    Lauf gruen und sagt ehrlich, dass die Containerabnahme nicht lief.
-if (!wantsDocker) {
+if (!wantsDocker && !dockerOnly) {
   console.log('SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (im CI Pflicht)')
 } else {
   for (const caseId of DOCKER_CASES) {
