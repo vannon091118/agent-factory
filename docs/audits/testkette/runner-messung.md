@@ -67,7 +67,9 @@ der Zeit.
 
 ## 2b. Gate-Härtung (nach Audit 1)
 
-`factory/test/runner-gate.mjs` besitzt die Grün/Rot-Entscheidung. Ein Exit ≠ 0,
+`factory/test/runner-gate.mjs` besitzt die Grün/Rot-Entscheidung und die
+einzige Gap-Tabelle `GAPS`; `verify.mjs` fragt `gapReason`,
+`isExcusedGapFail`, `excusedGapExit` und `gapPassFloor` ab. Ein Exit ≠ 0,
 ein Timeout oder ein Spawn-Fehler gilt als hart, außer der Key hat einen
 belegten Umgebungs-Gap (`release`, `releaseApi`, `responsive`). `hooks` liegt jetzt in
 `counts`, ein PASS-Defizit ist damit ein Shortfall. Der Downgrade zu

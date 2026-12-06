@@ -2,7 +2,7 @@
 // alte Fehler: Exit != 0, alle PASS-Zahlen stimmen, keine FAIL-Zeile, keine
 // Umgebungsluecke — das darf niemals "pass" werden.
 import assert from 'node:assert/strict'
-import { decideGate, excusedGapExit, gapPassFloor } from '../../../../factory/test/runner-gate.mjs'
+import { GAPS, decideGate, excusedGapExit, gapPassFloor, gapReason, isExcusedGapFail } from '../../../../factory/test/runner-gate.mjs'
 
 let failed = false
 function check(name, fn) {
@@ -161,6 +161,40 @@ check('gap_pass_floor_short', () => {
   })
   assert.equal(result.failed, true)
   assert.equal(result.line, 'GATE    fail: release')
+})
+
+// q) Eine Tabelle ist die einzige Wahrheit; Keys und FAIL-Namen sind eindeutig.
+check('gap_table_single_source', () => {
+  assert.deepEqual(GAPS.map((entry) => entry.key), ['release', 'releaseApi', 'responsive'])
+  assert.equal(new Set(GAPS.map((entry) => entry.failName)).size, GAPS.length)
+  assert.equal(Object.isFrozen(GAPS), true)
+  assert.ok(GAPS.every((entry) => typeof entry.missing === 'function' && entry.reason))
+})
+
+// r) Die Tabelle liefert den Grund nur, wenn die Voraussetzung wirklich fehlt.
+check('gap_reason_table', () => {
+  assert.equal(gapReason('release', { gh: false, chromium: true }), 'gh fehlt')
+  assert.equal(gapReason('releaseApi', { gh: true, chromium: false }), 'Chromium/Playwright fehlt')
+  assert.equal(gapReason('responsive', { gh: true, chromium: false }), 'Chromium/Playwright fehlt')
+  assert.equal(gapReason('releaseApi', { gh: true, chromium: true }), null)
+  assert.equal(gapReason('unknown', { gh: false, chromium: false }), null)
+})
+
+// s) FAIL-Namen werden nur bei fehlender Voraussetzung entschuldigt.
+check('gap_fail_table', () => {
+  assert.equal(isExcusedGapFail('release.branch_binding', { gh: false, chromium: true }), true)
+  assert.equal(isExcusedGapFail('release.branch_binding', { gh: true, chromium: true }), false)
+  assert.equal(isExcusedGapFail('release.api.lauf', { gh: true, chromium: false }), true)
+  assert.equal(isExcusedGapFail('responsive.chromium', { gh: true, chromium: false }), true)
+  assert.equal(isExcusedGapFail('responsive.chromium', { gh: true, chromium: true }), false)
+  assert.equal(isExcusedGapFail('release.other', { gh: false, chromium: false }), false)
+})
+
+// t) Responsive hat denselben exakten FAIL-Vertrag wie die anderen Gaps.
+check('gap_responsive_exact', () => {
+  assert.equal(excusedGapExit('responsive', ['responsive.chromium'], { chromium: false }), true)
+  assert.equal(excusedGapExit('responsive', ['responsive.chromium', 'responsive.other'], { chromium: false }), false)
+  assert.equal(gapPassFloor('releaseApi', 3, { chromium: false }), null)
 })
 
 process.exitCode = failed ? 1 : 0
