@@ -29,27 +29,37 @@ inklusive `contracts.md` im Repo.
   S1-Router), Feature-Branch `feat/s1-single-router` geprüft: 11 Commits und
   50 Dateien (S4-Belege) sind **nicht** in `main` — bewusst nicht angefasst,
   das ist fremder WIP. `feat/atomic-patch-interface` bleibt lokal liegen.
-- [x] **Tests auf dem neuen Stand:** `npm test` → 448 PASS, 4 FAIL,
-  `graph=20/20`, `patches=67/67`, `e2e=79/80`, `fallback=6/6`,
-  `keyless=7/7`. `verify.mjs` erwartet jetzt 20 Graph-Prüfungen: Auswahl nach
+- [x] **Tests auf dem neuen Stand:** `npm test` → 450 PASS, 4 FAIL,
+  `graph=22/22`, `patches=67/67`, `e2e=79/80`, `fallback=6/6`,
+  `keyless=7/7`. `verify.mjs` erwartet jetzt 22 Graph-Prüfungen: Auswahl nach
   Arbeit, Sprechblase kollisionsfrei in allen sechs Slots (Schwanz außerhalb
-  der Blase), keine Blase für den Eigentümer, `live` aus `state` statt aus
-  dem Contract-Ausgang, synthetischer Knoten für eine laufende Rolle ohne
-  Instanz. Keine bestehende Prüfung wurde gelockert.
+  der Blase), keine Blase für den Eigentümer, `live` und Statuswort aus
+  `state` statt aus dem Contract-Ausgang („arbeitet“ nur für den laufenden
+  Job, „gescheitert“ bei exit ≠ 0), synthetischer Knoten für eine laufende
+  Rolle ohne Instanz. Keine bestehende Prüfung wurde gelockert.
 - [x] **Zweiter Audit-Nachlauf:** `live` las `j.status` (Contract-Ausgang) und
   meldete deshalb „kein Verkehr“, während oben „LÄUFT“ stand; jetzt entscheidet
   `state`/`status.running`. Die Sprechblase wird gegen belegte Rechtecke
   (Platten, Daemon, Provider, Schlüsselspur) platziert statt gegen zwei
   x-Grenzen — damit sind Slot 1 (Nachbarplatte) und Slot 5 (Daemon-Raute)
   sauber. Eine laufende Rolle ohne aktive Instanz bekommt einen
-  synthetischen Knoten statt spurlos zu verschwinden. Die vier roten Fälle (`role.swap_job`, `cooldown.*`) sind
-  **Baseline**, kein Regress: mit derselben `factory/.env` scheitern sie im
-  unveränderten Worktree auf `edcfecb` identisch; ohne `.env` laufen die
+  synthetischen Knoten statt spurlos zu verschwinden.
+- [x] **Dritter Audit-Nachlauf:** „Wer läuft“ hatte vier Eigentümer
+  (`runningJob`, `liveJob`, `runningIds`, `runningHere`) und drei Textstellen
+  lasen weiter `status.running`; damit zeigte die Bühne „bereit“, während der
+  Kopf „arbeitet“ sagte. Jetzt gibt es einen Eigentümer (`currentJob`); Platte,
+  Daemon, Handoff, Kante und Hinweis lesen ihn. Das Statuswort kommt aus
+  demselben Job: `arbeitet` nur für den Laufenden, `fertig` bei exit 0,
+  `gescheitert` sonst, `wartet` bei offenem Ping, `bereit` ohne Beleg. Zwei
+  neue Prüfungen sichern beides ab.
+- [x] **Baseline, kein Regress:** Die vier roten Fälle (`role.swap_job`,
+  `cooldown.*`) scheitern mit derselben `factory/.env` im unveränderten
+  Worktree auf `edcfecb` identisch; ohne `.env` laufen die
   Cooldown-Prüfungen 4/4 grün. Ursache ist die lokale Provider-Konfiguration,
   nicht der Code dieses Schnitts.
 - [ ] **Offen (Umgebung):** `role.swap_job` und `cooldown.*` brauchen eine
   Provider-Kette mit zwei routbaren Zielen in der lokalen `.env`; solange nur
-  ein Ziel routbar ist, bleibt der Lauf bei 443/447.
+  ein Ziel routbar ist, bleibt der Lauf bei 450/454.
 
 ## Dieser Auftrag: S2 — keylose Kandidaten und A2
 

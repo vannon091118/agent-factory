@@ -188,6 +188,17 @@ ok('graph.live_from_state', !hint().startsWith('kein Verkehr'), hint())
 renderGraph({ running: 'j9', jobs: [job('j9', 'ghost-role', { agentId: 'ghost' })], agents: [agent('a1', 'orchestrator')] }, routing, emptyBoard, {})
 ok('graph.running_without_instance', svg().includes('data-agent="role-ghost-role"'), 'synthetischer Knoten fuer die laufende Rolle')
 
+// (o) Auch ohne status.running zeigt die Buehne die laufende Arbeit: ein
+// Eigentuemer fuer Platte, Daemon, Handoff und Hinweis.
+renderGraph({ jobs: [{ ...job('j1', 'orchestrator'), state: 'running' }], agents: [agent('a1', 'orchestrator')] }, routing, emptyBoard, {})
+const arbeitet = (svg().match(/>arbeitet<\/text>/g) || []).length
+ok('graph.word_from_state', arbeitet >= 2 && hint().startsWith('arbeitet'), 'arbeitet=' + arbeitet + ', hint=' + hint())
+
+// (p) Ein gescheiterter Job ist Arbeit, aber keine laufende: exit 3 heisst
+// gescheitert, nicht arbeitet.
+renderGraph({ jobs: [{ ...job('j1', 'editor'), state: 'complete', exit: 3, finishedAt: new Date().toISOString() }], agents: [agent('a1', 'editor')] }, routing, emptyBoard, {})
+ok('graph.failed_not_working', svg().includes('>gescheitert</text>') && !svg().includes('>arbeitet</text>'), 'exit 3 zeigt gescheitert, nicht arbeitet')
+
 if (failed) {
   console.log(`Graph-Pruefungen rot: ${failed} FAIL`)
   process.exitCode = 1
