@@ -43,6 +43,9 @@ function compose(args, { hostPort = 1, timeout = 300000 } = {}) {
       FACTORY_HOST_PORT: String(hostPort),
       FACTORY_PROJECT_DIR: ROOT,
       COMPOSE_PROJECT_NAME: PROJECT,
+      // Compose interpoliert den Bind auf dem Host; die Container-Umgebung
+      // allein verschiebt den Mount nicht.
+      FACTORY_EDIT_WORKSPACE_DIR: EDIT_DIR,
     },
     timeout,
   })
@@ -87,7 +90,6 @@ function writeOverride() {
       FACTORY_ROUTE_ALL_PROVIDERS: "0"
       FACTORY_FALLBACK_PROVIDERS: ""
       FACTORY_WORKSPACES: ""
-      FACTORY_EDIT_WORKSPACE_DIR: "${EDIT_DIR}"
       NVIDIA_API_KEY: ""
       NVIDIA_API_KEYS: ""
       NVIDIA_NIM_API_KEY: ""

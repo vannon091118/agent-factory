@@ -756,8 +756,12 @@ function compose(args, options = {}) {
       COMPOSE_PROJECT_NAME: PROJECT,
       FACTORY_HOST_PORT: String(options.hostPort || 0),
       FACTORY_PROJECT_DIR: ROOT,
-      FACTORY_WORKSPACE_W_DIR: options.workspaceDir || path.join(ROOT, 'factory', 'workspaces', 'W'),
+      // Compose interpoliert den Bind auf dem Host; die Container-Umgebung
+      // allein verschiebt den Mount nicht.
       FACTORY_EDIT_WORKSPACE_DIR: options.editDir || EDIT_WORKSPACE_DIR,
+      // Compose interpoliert den Bind auf dem Host; die Container-Umgebung
+      // allein verschiebt den Mount nicht.
+      FACTORY_WORKSPACE_W_DIR: options.workspaceDir || path.join(ROOT, 'factory', 'workspaces', 'W'),
       NVIDIA_API_KEY: options.liveKey || '',
     },
     timeout: options.timeout,
