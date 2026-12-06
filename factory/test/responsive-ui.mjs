@@ -65,6 +65,23 @@ const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')
   stdio: 'ignore',
 })
 
+const stopServer = async () => {
+  server.kill()
+  await new Promise((resolve) => {
+    server.once('exit', resolve)
+    setTimeout(resolve, 2000)
+  })
+  if (server.exitCode === null) {
+    try { server.kill('SIGKILL') } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+  const cleaned = await clearTmp()
+  if (!cleaned) {
+    console.log(`FAIL  responsive.tmp_clean — ${TMP} bleibt nach dem Kill gesperrt`)
+    failed += 1
+  }
+}
+
 let up = false
 for (let i = 0; i < 80 && !up; i += 1) {
   try { up = (await fetch(BASE + '/')).ok } catch {}
@@ -72,7 +89,7 @@ for (let i = 0; i < 80 && !up; i += 1) {
 }
 if (!up) {
   console.log('FAIL  responsive.server — Daemon nicht erreichbar')
-  server.kill()
+  await stopServer()
   process.exit(1)
 }
 
@@ -153,23 +170,7 @@ try {
   }
 } finally {
   if (browser) { try { await browser.close() } catch {} }
-  server.kill()
-  // Windows gibt die SQLite-Dateien erst nach dem Prozessende frei; ein
-  // einzelnes rm direkt nach kill scheitert mit EBUSY. Ein haengender Daemon
-  // bekommt nach dem Warten ein SIGKILL, aber nur dieses eigene Kind.
-  await new Promise((resolve) => {
-    server.once('exit', resolve)
-    setTimeout(resolve, 2000)
-  })
-  if (server.exitCode === null) {
-    try { server.kill('SIGKILL') } catch {}
-    await new Promise((resolve) => setTimeout(resolve, 500))
-  }
-  const cleaned = await clearTmp()
-  if (!cleaned) {
-    console.log(`FAIL  responsive.tmp_clean — ${TMP} bleibt nach dem Kill gesperrt`)
-    failed += 1
-  }
+  await stopServer()
 }
 
 if (failed) {
