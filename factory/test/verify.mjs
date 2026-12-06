@@ -53,7 +53,7 @@ const EXPECTED = {
   keyless: 7,
   cooldown: 4,
   patches: 67,
-  graph: 15,
+  graph: 18,
   patchesApi: 22,
   rotation: ROTATION_CASES.length,
   docker: DOCKER_CASES.length,

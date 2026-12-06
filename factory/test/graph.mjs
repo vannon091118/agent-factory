@@ -128,6 +128,35 @@ renderGraph({
 }, routing, emptyBoard, {})
 ok('graph.role_escaped', svg().includes('&lt;script&gt;') && !svg().includes('<script>'), 'kein rohes SVG')
 
+// (k) Die Buehne zeigt zuerst, wer arbeitet — nicht, wer in der Registry
+// zufaellig vorn steht.
+renderGraph({
+  running: 'j9',
+  jobs: [job('j9', 'test-agent', { agentId: 'a9' }), job('j1', 'orchestrator')],
+  agents: [agent('a1', 'orchestrator'), agent('a2', 'editor'), agent('a9', 'test-agent')],
+}, routing, emptyBoard, {})
+const order = [...svg().matchAll(/data-agent="([^"]+)"/g)].map((m) => m[1])
+ok('graph.running_first', order[0] === 'a9', order.join(','))
+
+// (l) Sprechblase haengt an der Figur: Schwanz zeigt nach oben zum Gesicht,
+// und die Blase bleibt vor der Daemon-Spur (rechte Kante <= 740).
+const bubbleOf = (html) => {
+  const group = String(html).match(/<g class="bubble">([\s\S]*?)<\/g>/)
+  if (!group) return null
+  const rect = group[1].match(/<rect x="([-\d.]+)" y="([-\d.]+)" width="([-\d.]+)" height="([-\d.]+)"/)
+  const path = group[1].match(/<path d="([^"]+)"/)
+  if (!rect) return null
+  const nums = path ? path[1].match(/-?\d+(?:\.\d+)?/g).map(Number) : []
+  return { x: Number(rect[1]), y: Number(rect[2]), w: Number(rect[3]), edgeY: nums[1], apexY: nums[5] }
+}
+const bubbleBoard = { threads: [{ id: 't-bubble', author: 'editor', title: 'Kurze Frage zur Buehne', status: 'open', comments: [], pings: [] }] }
+renderGraph({ jobs: [job('j1', 'orchestrator'), job('j2', 'editor')], agents: [agent('a1', 'orchestrator'), agent('a2', 'editor')] }, routing, bubbleBoard, {})
+const bub = bubbleOf(svg())
+ok('graph.bubble_anchored', !!bub && bub.apexY < bub.y && bub.x + bub.w <= 740, bub ? `apex ${bub.apexY} < ${bub.y}, rechts ${bub.x + bub.w}` : 'keine Blase')
+renderGraph({ jobs: [job('j1', 'orchestrator')], agents: [agent('a1', 'orchestrator')] }, routing,
+  { threads: [{ id: 't-main', author: 'main', title: 'Ich schreibe selbst', status: 'open', comments: [], pings: [] }] }, {})
+ok('graph.bubble_not_for_main', !svg().includes('class="bubble"'), 'keine Blase fuer den Eigentuemer')
+
 if (failed) {
   console.log(`Graph-Pruefungen rot: ${failed} FAIL`)
   process.exitCode = 1
