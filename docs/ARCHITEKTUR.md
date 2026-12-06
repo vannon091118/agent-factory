@@ -180,8 +180,8 @@ Umbau mit eigener Baseline, kein Refactor.
    Begleitmaterial.
 7. Dieses Dokument wird gemessen, nicht geglaubt. `npm run test:docs`
    (`factory/test/docs-architektur.mjs`) prüft Modulzahl, UI-Module, Zahl der
-   Einstiege, Zyklusfreiheit, Größenangaben (inklusive der Release-Zeile) und
-   jeden Zeilenanker gegen den Baum. Rot heißt: das Dokument
+   Einstiege, Zyklusfreiheit, jede `N Zeilen`-Angabe (Einstiegstabelle,
+   Prosa, Release-Zeile) und jeden Zeilenanker gegen den Baum. Rot heißt: das Dokument
    ist veraltet, nicht: der Code ist kaputt. Der Check hängt bewusst nicht im
    Gate — `factory/test/verify.mjs` und seine `EXPECTED`-Zahlen bleiben
    unangetastet.
