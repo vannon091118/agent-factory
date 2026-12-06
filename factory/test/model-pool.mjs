@@ -11,12 +11,15 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const TMP = path.join(ROOT, 'factory', 'test', '.model-pool-test')
 const API_TMP = path.join(ROOT, 'factory', 'test', '.model-pool-api-test')
 const MIG = path.join(ROOT, 'factory', 'test', '.model-pool-migration-test')
+const OLD = path.join(ROOT, 'factory', 'test', '.model-pool-old-main-test')
 await rm(TMP, { recursive: true, force: true })
 await rm(API_TMP, { recursive: true, force: true })
 await rm(MIG, { recursive: true, force: true })
+await rm(OLD, { recursive: true, force: true })
 await mkdir(TMP, { recursive: true })
 await mkdir(API_TMP, { recursive: true })
 await mkdir(MIG, { recursive: true })
+await mkdir(OLD, { recursive: true })
 process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
 process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
 process.env.AGNES_API_KEY = 'agnes-model-pool-test-1234'
@@ -73,6 +76,56 @@ const ok = (name, condition, detail = '') => {
   ok('pool.migration_template_start', code === 0 && payload.templatePool === true && payload.templateEnabled === true,
     JSON.stringify({ code, templatePool: payload.templatePool, templateEnabled: payload.templateEnabled }))
   await rm(MIG, { recursive: true, force: true })
+}
+
+// Ein Alt-Main-Stand hat nur jobs/meta, aber keine provider_models-Tabelle.
+// Auch er muss die einmalige Template-Startauswahl bekommen — und sie nach
+// einem Remove ueber einen Neustart hinweg behalten.
+{
+  const seedScript = path.join(OLD, 'seed.mjs')
+  const reloadScript = path.join(OLD, 'reload.mjs')
+  await writeFile(seedScript, [
+    "import { DatabaseSync } from 'node:sqlite'",
+    "const db = new DatabaseSync(process.env.FACTORY_DB)",
+    "db.exec(\"CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE jobs (id TEXT PRIMARY KEY, role TEXT NOT NULL, task TEXT NOT NULL, state TEXT NOT NULL, created_at TEXT NOT NULL)\")",
+    "db.exec(\"INSERT INTO meta VALUES ('schema','1')\")",
+    'db.close()',
+    "const { closeDb } = await import('../../lib/db.mjs')",
+    "const { getProvider } = await import('../../lib/providers.mjs')",
+    "const { upsertCatalogModel } = await import('../../lib/model-catalog.mjs')",
+    "const before = getProvider('agnes').models.find((m) => m.id === 'agnes-2.5-flash')",
+    "upsertCatalogModel('agnes', { model: 'agnes-2.5-flash', pool: false })",
+    "console.log(JSON.stringify({ before: before?.pool, enabled: before?.enabled }))",
+    'closeDb()',
+  ].join('\n'))
+  await writeFile(reloadScript, [
+    "const { closeDb } = await import('../../lib/db.mjs')",
+    "const { getProvider } = await import('../../lib/providers.mjs')",
+    "const after = getProvider('agnes').models.find((m) => m.id === 'agnes-2.5-flash')",
+    "console.log(JSON.stringify({ after: after?.pool, enabled: after?.enabled }))",
+    'closeDb()',
+  ].join('\n'))
+  const runScript = async (script) => {
+    const child = spawn(process.execPath, [script], {
+      cwd: ROOT,
+      env: { ...process.env, FACTORY_DATA_DIR: OLD, FACTORY_DB: path.join(OLD, 'old.db') },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    let stdout = ''
+    let stderr = ''
+    child.stdout.on('data', (chunk) => { stdout += chunk })
+    child.stderr.on('data', (chunk) => { stderr += chunk })
+    const code = await new Promise((resolve) => child.once('exit', resolve))
+    return { code, stdout, stderr }
+  }
+  const seeded = await runScript(seedScript)
+  const reloaded = await runScript(reloadScript)
+  const before = JSON.parse(seeded.stdout.trim().split('\n').pop() || '{}')
+  const after = JSON.parse(reloaded.stdout.trim().split('\n').pop() || '{}')
+  ok('pool.migration_old_main_removable', seeded.code === 0 && reloaded.code === 0 &&
+    before.before === true && before.enabled === true && after.after === false && after.enabled === false,
+  JSON.stringify({ seeded: seeded.code, reloaded: reloaded.code, before, after, stderr: (seeded.stderr + reloaded.stderr).slice(-300) }))
+  await rm(OLD, { recursive: true, force: true })
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -311,6 +364,14 @@ try {
     ok('pool.http_fetch_price', httpPaid?.priceIn === 0.5 && httpPaid?.priceOut === 1.5 && httpPaid?.contextWindow === 65536, JSON.stringify(httpPaid))
     const templatePool = fetched.data.provider.models.filter((model) => model.pool === true).length
     ok('pool.http_fetch_candidates', httpFree?.pool === false && httpFree?.enabled === false && httpPaid?.pool === false && templatePool === 0 && fetched.data.fetched?.pool === 0, JSON.stringify({ free: httpFree?.pool, paid: httpPaid?.pool, templatePool, fetched: fetched.data.fetched }))
+    const pinnedOutside = await post('/api/jobs', { role: 'thinker', task: 'Pin ohne Poolauswahl darf nicht routen', model: 'pool/paid-chat' })
+    let pinnedOutsideDone = null
+    for (let i = 0; i < 80; i += 1) {
+      pinnedOutsideDone = await json(`/api/jobs/${pinnedOutside.data.id}`)
+      if (!['running', 'queued', 'waiting'].includes(pinnedOutsideDone.data?.state)) break
+      await sleep(150)
+    }
+    ok('pool.http_pin_requires_pool', pinnedOutside.status === 202 && pinnedOutsideDone.data?.state === 'failed' && /Pool-Modell/.test(pinnedOutsideDone.data?.error || ''), JSON.stringify({ state: pinnedOutsideDone.data?.state, error: pinnedOutsideDone.data?.error }))
     const templateCandidate = find(fetched.data, TEMPLATE_MODEL)
     ok('pool.http_fetch_template_candidate', templateCandidate?.pool === false && templateCandidate?.enabled === false && templateCandidate?.free === false, JSON.stringify({ pool: templateCandidate?.pool, enabled: templateCandidate?.enabled }))
     ok('pool.http_route_strategy', fetched.data.routeStrategy === 'spread', String(fetched.data.routeStrategy))

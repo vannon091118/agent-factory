@@ -1,7 +1,7 @@
 // Persistenz: eine SQLite-Datei (node:sqlite), WAL, transaktional.
 // Ein Schreiber (der Daemon), kein JSON-Dateizoo, keine halben Zustände.
 import path from 'node:path'
-import { mkdirSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { ROOT, nowIso, newId } from './store.mjs'
 
 // Node 24 bringt node:sqlite. Die Pruefung steht vor dem Import, nicht danach:
@@ -26,10 +26,10 @@ export const DB_FILE = process.env.FACTORY_DB
 
 mkdirSync(path.dirname(DB_FILE), { recursive: true })
 
-const db = new DatabaseSync(DB_FILE)
-// Vor dem Schema festhalten, ob das eine bestehende Installation ist. Nur sie
+// Vor dem Oeffnen festhalten, ob die Datei schon existierte. Jede Bestands-DB
 // bekommt die einmalige Template-Startauswahl; eine frische DB startet frei.
-const hadProviderModels = Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'provider_models'").get())
+const dbExisted = existsSync(DB_FILE)
+const db = new DatabaseSync(DB_FILE)
 
 // FULL statt NORMAL: ein Commit ist erst durable, wenn er auf der Platte liegt.
 // WAL haelt Leser und Schreiber auseinander, busy_timeout verhindert harte Fehler.
@@ -401,7 +401,7 @@ if (!hasColumn('provider_models', 'pool')) {
 // geroutet. Damit sie nach dem Upgrade nicht ohne Auswahl dastehen, bekommen
 // sie einmalig eine Startauswahl; frische DBs bleiben bewusst leer.
 if (!db.prepare("SELECT value FROM meta WHERE key = 'template_pool_seed'").get()) {
-  db.prepare("INSERT INTO meta(key, value) VALUES ('template_pool_seed', ?)").run(hadProviderModels ? 'pending' : 'done')
+  db.prepare("INSERT INTO meta(key, value) VALUES ('template_pool_seed', ?)").run(dbExisted ? 'pending' : 'done')
 }
 
 // Globaler Schema-Anker: v1. Es gibt absichtlich keine versionierte Migrationskette;

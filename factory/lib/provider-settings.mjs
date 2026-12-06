@@ -191,12 +191,14 @@ export async function removeProviderModel(body = {}) {
   if (!model) throw bad('Modell-ID fehlt')
   const template = isTemplateModel(provider.id, model)
   const removed = removeFromPool(provider.id, model)
-  // Ein Template ohne Katalogzeile ist bereits Kandidat, kein Fehlerfall.
-  if (!removed.row && template) {
-    return { ...configView(), removed: false, model, template: true }
+  // Remove ist idempotent: ein bereits nicht gewaehltes Modell ist kein
+  // Fehler, solange es als Kandidat existiert (Template ohne Katalogzeile
+  // oder Katalogzeile mit pool=0).
+  if (!removed.row) {
+    if (template) return { ...configView(), removed: false, model, template: true }
+    throw bad('Modell nicht im Katalog')
   }
-  if (!removed.row) throw bad('Modell nicht im Katalog')
-  if (!removed.removed) throw bad('Modell ist nicht im Pool')
+  if (!removed.removed) return { ...configView(), removed: false, model, template }
   reloadProviders()
   await trace('config.model_removed', { provider: provider.id, model, template })
   return { ...configView(), removed: true, model, template }
