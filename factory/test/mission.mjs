@@ -1,9 +1,13 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-mission-'))
+// Das Release-Gate liest den echten Arbeitsbaum. Auf einem sauberen Checkout
+// ist der Diff leer — der Test war nur gruen, solange uncommittete Aenderungen
+// herumlagen. Er erzeugt seine Evidenz jetzt selbst.
+const evidenceFile = path.join(path.dirname(new URL(import.meta.url).pathname), `.release-evidence-${process.pid}.txt`)
 process.env.FACTORY_DB = path.join(dir, 'mission.db')
 process.env.FACTORY_WORKERS = '0'
 
@@ -64,6 +68,7 @@ try {
 
   // Letzte Fachstufe (final-gate) abschliessen; die Push-Stufe wird jetzt ein
   // persistentes Release-Gate mit Diff und Evidenz statt eines Modelljobs.
+  writeFileSync(evidenceFile, 'Release-Evidenz fuer den Missionstest.\n')
   run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), current.id)
   await advanceMissions()
   const awaiting = getMission(started.mission.id)
@@ -71,6 +76,7 @@ try {
   const release = get('SELECT * FROM releases WHERE mission_id = ? ORDER BY created_at DESC LIMIT 1', started.mission.id)
   ok('mission.release_ready', awaiting.state === 'awaiting_release' && push?.state === 'awaiting_release' && release?.state === 'ready', `${awaiting.state}/${push?.state}/${release?.state}`)
   ok('mission.release_evidence', String(release?.evidence || '').includes('Fertig:') && String(release?.diff || '').length > 0, String(release?.evidence || '').slice(0, 90))
+  rmSync(evidenceFile, { force: true })
   ok('mission.no_fake_push', !get(`SELECT id FROM jobs WHERE role = 'publish' AND created_at >= ?`, started.mission.createdAt), 'kein publish-Job')
 
   // Session waehrend einer laufenden Mission schliessen: die naechste Stufe darf
@@ -143,6 +149,7 @@ try {
   ok('mission.child_role_gate', devMission.stage === 'plan-review', `${devMission.state}/${devMission.stage}/${devMission.stages[0].error}`)
 } finally {
   await shutdown()
+  rmSync(evidenceFile, { force: true })
   rmSync(dir, { recursive: true, force: true })
 }
 

@@ -101,6 +101,18 @@ db.exec(`
     waiting_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+  -- Der Nutzerkanal in einen Job hinein. Ein wartender Manager hat keinen
+  -- LLM-Loop; ohne persistente Inbox erreicht ihn weder Korrektur noch
+  -- Zwischenfrage. Eintraege bleiben liegen, bis ein Resume sie zustellt.
+  CREATE TABLE IF NOT EXISTS job_inbox (
+    id TEXT PRIMARY KEY,
+    job_id TEXT NOT NULL,
+    source TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    consumed_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS job_inbox_pending ON job_inbox(job_id, consumed_at);
   CREATE TABLE IF NOT EXISTS threads (
     id TEXT PRIMARY KEY,
     title TEXT,
@@ -249,6 +261,18 @@ db.exec(`
     PRIMARY KEY (mission_id, stage)
   );
   CREATE INDEX IF NOT EXISTS missions_state ON missions(state, updated_at);
+  -- Zwischenberichte sind ein eigener Strom, keine Contract-Beigabe. Sie
+  -- bleiben abrufbar, auch wenn die Stage laengst terminal ist.
+  CREATE TABLE IF NOT EXISTS mission_reports (
+    id TEXT PRIMARY KEY,
+    mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    stage TEXT NOT NULL,
+    job_id TEXT,
+    source TEXT NOT NULL,
+    body TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS mission_reports_mission ON mission_reports(mission_id, created_at);
   -- Ein Release ist die persistente Freigabe zwischen fertigem Loop und Git.
   -- Diff/Evidenz werden beim Vorbereiten eingefroren; der Approve-Pfad ist
   -- danach eine idempotente, explizit freigegebene Operation.
@@ -302,6 +326,20 @@ ensureColumn('jobs', 'session_id TEXT')
 ensureColumn('jobs', 'parent_id TEXT')
 ensureColumn('jobs', 'workspace TEXT')
 ensureColumn('jobs', 'replaces_job_id TEXT')
+// Ein Abbruch eines laufenden Jobs ist ein Wunsch, kein Prozesssignal: der
+// Schritt-Hook liest das Flag und der Job endet als cancelled.
+ensureColumn('jobs', 'cancel_requested INTEGER NOT NULL DEFAULT 0')
+// Scope ist ein Objekt mit Revision, nicht ein eingefrorener Satz im Prompt.
+ensureColumn('missions', 'scope TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('missions', 'acceptance TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('missions', 'revision INTEGER NOT NULL DEFAULT 1')
+ensureColumn('missions', 'stall_at TEXT')
+// Eine Scope-Aenderung verwirft die Arbeit unter der alten Revision. Das Flag
+// haelt fest, dass die Neuplanung noch aussteht, damit sie nicht verloren geht,
+// wenn der abgebrochene Stufenjob erst am naechsten Schritt endet.
+ensureColumn('missions', 'replan_pending INTEGER NOT NULL DEFAULT 0')
+ensureColumn('mission_stages', 'report TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('mission_stages', 'started_at TEXT')
 ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('sessions', 'release_armed INTEGER NOT NULL DEFAULT 0')
 ensureColumn('releases', 'head_sha TEXT')

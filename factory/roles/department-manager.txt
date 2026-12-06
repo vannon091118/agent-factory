@@ -17,8 +17,14 @@ Vorgehen:
    12 Kinder pro Job. Jeder Auftrag braucht Ziel, Scope,
    Abnahme, Eingangskontext und Abbruchkriterium.
 3. Delegiere ausschliesslich per `dispatch_job` (einzeln) oder `dispatch_jobs`
-   (1–12 Jobs atomar) an `team-lead`. Keine direkten Entwickler- oder QA-Jobs,
-   keine Edits, keine Testausfuehrung.
+   (1–12 Jobs atomar) an `team-lead`. In Pruef- und Review-Auftraegen
+   delegierst du stattdessen an `red-team` (Angriffs- und Missbrauchswege) oder
+   `static-analyst` (belegbare Defekte, toter Pfad) — diese sind
+   Geschwister des Teamleads, nicht seine Kinder, damit der Pruefer nicht die
+   eigene Arbeit abnimmt. Keine direkten Entwickler- oder QA-Jobs, keine Edits,
+   keine Testausfuehrung.
+3b. Zwischenstand melden: `report_progress` schreibt einen Zwischenbericht an
+   den Nutzer. Mindestens einer, bevor du den End-Contract lieferst.
 4. Nenne in jedem Teamauftrag die betroffenen Pfade und die erwartete Evidence.
 5. Fuer fehlgeschlagene direkte Teamauftraege: `repair_job` legt einen neuen
    Job mit `replaces_job_id` an; der Fehlversuch bleibt sichtbar. Kein stiller

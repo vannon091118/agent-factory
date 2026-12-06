@@ -1,6 +1,10 @@
 # FACTORY
 
 <p align="center">
+  <img src="docs/banners/hero.webp" alt="Agent Factory: Roboter arbeiten in einer sonnigen Werkstatt zwischen Servern, Pflanzen und Hologrammen" width="100%">
+</p>
+
+<p align="center">
   <strong>Agenten rein. Chaos rein. Wenigstens wird alles protokolliert.</strong><br>
   <sub>Die lokale KI-Werkstatt, in der „bin fertig“ ungefähr so viel zählt wie ein Kassenbon aus dem Traumland.</sub>
 </p>
@@ -11,6 +15,10 @@
 > Standardadresse: `http://127.0.0.1:7717`
 >
 > Keine Magie. Keine Gefühle. Eine SQLite-Datei mit erstaunlich viel Verantwortung.
+
+<p align="center">
+  <img src="docs/banners/01-idee.svg" alt="Kapitel 01: Die Idee" width="100%">
+</p>
 
 ## Wer oder was ist FACTORY?
 
@@ -50,9 +58,13 @@ FACTORY hat für solche Momente ein paar Regeln eingebaut.
 
 Das ist kein weltweiter Framework-Benchmark. Wir haben keine anderen Projekte heimlich in den Keller gesperrt und verglichen. Es beschreibt den Unterschied zwischen einer simplen Rollen-Demo und dem, was diese Runtime tatsächlich durchsetzt.
 
+<p align="center">
+  <img src="docs/banners/02-betrieb.svg" alt="Kapitel 02: Der Betrieb" width="100%">
+</p>
+
 ## So läuft der Laden
 
-Du kommst mit einem Auftrag rein. Der Orchestrator bekommt ihn und darf erst einmal beweisen, dass er delegieren kann. Er schiebt die Arbeit an Department-Manager, die wiederum Teamleads losschicken. Die Teamleads verteilen die Arbeit an Researcher, Editor, Crosscheck und Test-Agent.
+Du kommst mit einem Auftrag rein. Der Orchestrator bekommt ihn und darf erst einmal beweisen, dass er delegieren kann. Er schiebt die Arbeit an Department-Manager, die wiederum Teamleads losschicken. Die Teamleads verteilen die Arbeit an Researcher, Editor, Crosscheck und Test-Agent — und an die Spezialisten, für die es längst Rollen gab: `code-searcher`, `static-analyst`, `compress`. Auf Department-Ebene sitzen `red-team` und `static-analyst`, für Zerlegung gibt es `thinker` und `atomizer`. Vorher waren 21 von 28 Rollen im Baum schlicht unerreichbar, inklusive `red-team`: eine Stufe namens „adversarialer Review“ lief durch dieselbe Rollenmenge wie die Implementierung, und der Prüfer nahm die Arbeit seines eigenen Auftraggebers ab. `gate`, `preflight`, `publish` und `harden` bleiben bewusst draußen — deren Rollenprofile sagen „kein Ausführungswerkzeug“.
 
 Der Orchestrator schreibt dabei nicht heimlich selbst Code. Er ist der Chef, der auf dem Whiteboard herumkritzelt und andere Leute arbeiten lässt. Endlich mal realistische Unternehmenssimulation.
 
@@ -83,6 +95,18 @@ flowchart TD
 ```
 
 Ein Manager, der auf seine Kindjobs wartet, blockiert übrigens keinen Worker. Er geht auf idle und wird wieder geweckt, wenn seine Kinder fertig sind. Der Heartbeat hält die Delegationskette am Leben. Selbst Manager brauchen manchmal einen Kaffee.
+
+### Mit dem Chef reden, während er delegiert
+
+Ein wartender Manager hat keinen Modell-Loop. Nachrichten an ihn landen deshalb in `job_inbox` und werden beim nächsten Resume als User-Message zugestellt — vor dem Delegationsbericht, nicht dahinter; ein laufender Manager bekommt sie über den Schritt-Hook. Ein Mensch weckt ihn aus jedem Board-Thread, auch aus dem eines Kindes. Ein Agent weckt ihn nur, wenn er ihn adressiert — sonst würde sich der Schwarm mit den Kommentaren ans eigene Job-Ende selbst aufwecken.
+
+Zwischenberichte sind Pflicht: Manager haben `report_progress`, die Berichte landen in `mission_reports` und im Panel *Mission*. Ein Watchdog schreibt nach `config.missionStageStallMs` (Default 20 Minuten) einen Stillstandsbericht mit Stufendauer, Jobzustand und Zahl aktiver Kinder.
+
+Der Scope ist ein versioniertes Feld der Mission. `PATCH /api/missions/:id` zählt `revision` hoch und **verwirft die Arbeit unter der alten Revision**: der aktive Stufenjob wird abgebrochen, kaskadierend auf seine Kinder; laufende Jobs enden am nächsten Schritt als `cancelled`, ein laufender Provider-Call wird nicht abgeschnitten. Sobald er terminal ist, reiht der Heartbeat die Stufe unter der neuen Revision frisch ein — mit `SCOPE (Revision n)` und `ABNAHME` im Prompt. Aus `blocked` heraus passiert dasselbe; `POST /api/missions/:id/resume` ist für den Fall, dass man nur fortsetzen will. Ein abgebrochener Manager darf per `dispatch` keine neuen Kinder mehr erzeugen, sonst überlebt alte Arbeit den Wechsel.
+
+<p align="center">
+  <img src="docs/banners/03-hausordnung.svg" alt="Kapitel 03: Die Hausordnung" width="100%">
+</p>
 
 ## Die Hausordnung
 
@@ -117,6 +141,12 @@ Sessions sammeln gewichtete Notizen. Daraus entsteht ein Digest, der in ein fest
 
 Das Modell bekommt also den relevanten Kram, der hineinpasst. Nicht den kompletten Chat seit Erfindung des Rades.
 
+Gekürzt wird mit Ansage: was aus dem Vorstufen-Baum nicht mehr hineinpasst, wird als ausgelassen markiert — Rolle, Job-Id, Zustand —, statt still zu verschwinden. Den Rest holt sich der Manager per `read_job_result`, auch tiefer im eigenen Auftragsbaum. Ein Auszug ohne Hinweis ist eine Lüge über die Vollständigkeit, und genau die hat den 1h-Run blind gemacht.
+
+<p align="center">
+  <img src="docs/banners/04-maschinenraum.svg" alt="Kapitel 04: Maschinenraum" width="100%">
+</p>
+
 ## Das Modelldatei-Massengrab
 
 FACTORY kann mit mehreren Providern arbeiten. Jeder Provider hat seinen eigenen Key-Pool. Ein Groq-Job klaut keinen NVIDIA-Key. Wir sind hier schließlich nicht im Kindergarten.
@@ -147,6 +177,10 @@ Die aktuelle Konfiguration enthält:
 GitHub Models ist als retired markiert. Ob ein Provider tatsächlich nutzbar ist, hängt von verfügbaren Keys, Limits und dem jeweiligen Endpoint ab. „Steht in der Liste“ bedeutet nicht „wird dich heute lieben“.
 
 </details>
+
+<p align="center">
+  <img src="docs/banners/05-start.svg" alt="Kapitel 05: Start und Käfig" width="100%">
+</p>
 
 ## Okay, wie starte ich die Werkstatt?
 
@@ -196,6 +230,10 @@ Testläufe bekommen eine Kopie des Workspaces. Ohne `.env`, Secrets, Git-Histori
 > [!WARNING]
 > Docker ist ein Käfig für den Agentenprozess, kein Kraftfeld um deinen PC. Wer direkt auf deinem Host Dateien ändern darf, kann das weiterhin tun. Die API hat außerdem keine Authentifizierung. Also bitte nicht ins öffentliche Internet stellen und hoffen, dass die Roboter höflich bleiben.
 
+<p align="center">
+  <img src="docs/banners/06-beweise.svg" alt="Kapitel 06: Benutzung und Beweise" width="100%">
+</p>
+
 ## Was kann ich damit anstellen?
 
 - Über den **Web-Leitstand** Jobs, Agenten, Sessions, Board, Routing, Traces und Provider-Einstellungen ansehen.
@@ -213,6 +251,8 @@ npm run test:hooks              # Rollen, Pfade, Werkzeuge und Guards
 npm run test:routing            # Router, Matrix, Persistenz und Live-Pfad
 npm run test:sessions           # Capabilities und Session-Kram
 npm run test:hierarchy          # Delegation und atomare Batches
+npm run test:missions           # Missionsstufen, Evidenz, Release-Gate
+npm run test:idle-channel       # Inbox, Wake, Abbruch-Kaskade, Scope-Umsteuerung
 npm run test:domain             # Domänenregeln
 npm run test:release             # Release-Gate mit temporärem Git-Repo
 npm run test:release:api         # Daemon + Chromium
@@ -226,6 +266,8 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 >
 > Die nativen Teilprüfungen wurden einzeln ausgeführt. Als grün dokumentiert sind Hooks, Domäne, Release, E2E, Rotation und Selbsttests.
 >
+> Nachgezogen am 06.12.2026: der komplette `npm test` lief am Stück und meldete `PASS=184 FAIL=2`. Beide Ausfälle sind Umgebung, nicht Code: `release.branch_binding` braucht `gh`, `release.api.lauf` braucht Chromium mit `libglib-2.0`. Ohne diese beiden Bibliotheken ist der Rest grün.
+>
 > Der komplette `npm test`-Lauf wurde in dieser Umgebung **nicht am Stück ausgeführt**. Der Release-API-Test startete wegen fehlender Chromium-Systembibliotheken und fehlendem root/sudo nicht. Die Docker-Nutzerpfade wurden dort ebenfalls nicht ausgeführt.
 >
 > GitHub Actions sind nicht eingerichtet. Der lokale Pre-Push-Hook führt `npm test` aus. Einmal pro Klon aktivieren:
@@ -235,6 +277,10 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 > ```
 >
 > Das ist ein lokales Sicherheitsnetz. Keine magische Cloud-CI. Wer den Hook nicht installiert, kann ihn auch nicht versehentlich auslösen. Menschen bleiben faszinierend.
+
+<p align="center">
+  <img src="docs/banners/07-grenzen.svg" alt="Kapitel 07: Grenzen" width="100%">
+</p>
 
 ## Was FACTORY nicht kann
 

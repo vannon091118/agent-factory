@@ -58,6 +58,31 @@
     </form>
   </section>
 
+  <section class="panel mission" id="p-mission">
+    <div class="phead">
+      <h2>Mission</h2>
+      <span class="hint" id="mission-meta">—</span>
+    </div>
+    <div class="mission-body">
+      <div class="mission-goal" id="mission-goal">—</div>
+      <div class="mission-grid">
+        <div class="mission-col">
+          <div class="label">Stufen</div>
+          <div class="mission-stages" id="mission-stages"></div>
+        </div>
+        <div class="mission-col">
+          <div class="label">Zwischenberichte</div>
+          <div class="mission-reports" id="mission-reports"></div>
+        </div>
+      </div>
+    </div>
+    <form class="mission-control" id="mission-control">
+      <input id="mission-message" placeholder="Nachricht an den Orchestrator — Scope ändern, nachfragen" autocomplete="off" maxlength="4000">
+      <button class="primary" type="submit" id="mission-send">senden</button>
+      <button class="ghost" type="button" id="mission-cancel">abbrechen</button>
+    </form>
+  </section>
+
   <section class="panel ledger" id="p-ledger">
     <div class="phead"><h2>Vorgänge</h2><span class="hint">Klick öffnet die Akte</span></div>
     <div id="jobs" class="rows"></div>
@@ -75,6 +100,7 @@
       <div class="chips" id="filters">
         <button class="chip on" data-f="all">alle</button>
         <button class="chip" data-f="job">jobs</button>
+        <button class="chip" data-f="mission">mission</button>
         <button class="chip" data-f="tool">tools</button>
         <button class="chip" data-f="routing">routing</button>
         <button class="chip" data-f="board">forum</button>
