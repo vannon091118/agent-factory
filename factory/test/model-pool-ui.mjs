@@ -460,13 +460,13 @@ try {
   await waitFor('free im Pool', () => poolStateOf('pool/free-chat') === '1')
   const afterAdd = await configData()
   const selectedFree = poolModel(afterAdd, 'pool/free-chat')
-  ok('ui.add_to_pool', selectedFree?.pool === true && selectedFree?.enabled === true && statusOf('pool/free-chat') === '1×', JSON.stringify({ pool: selectedFree?.pool, enabled: selectedFree?.enabled, status: statusOf('pool/free-chat') }))
+  ok('ui.add_to_pool', selectedFree?.pool === true && selectedFree?.enabled === true && statusOf('pool/free-chat') === '1 · neutral', JSON.stringify({ pool: selectedFree?.pool, enabled: selectedFree?.enabled, status: statusOf('pool/free-chat') }))
   ok('ui.pool_groups', Boolean(groupOf('pool', 'free')) && !groupOf('available', 'free'), 'free ist im Pool eine eigene Gruppe')
 
   // Gewicht ueber das echte Input setzen (change-Handler).
   rowOf('pool/free-chat').querySelectorAll('input')[0].value = '10'
   rowOf('pool/free-chat').querySelectorAll('input')[0].dispatch('change')
-  await waitFor('Gewicht 10', () => statusOf('pool/free-chat') === '10×')
+  await waitFor('Gewicht 10', () => statusOf('pool/free-chat') === '10 · +0.27')
   const afterWeight = await configData()
   const savedWeight = poolModel(afterWeight, 'pool/free-chat')
   ok('ui.weight_saved', savedWeight?.weight === 10 && savedWeight?.enabled === true && savedWeight?.pool === true, JSON.stringify({ weight: savedWeight?.weight, enabled: savedWeight?.enabled }))
@@ -477,7 +477,7 @@ try {
   await waitFor('leeres Gewicht abgefangen', () => documentRef.getElementById('toast').textContent.includes('unverändert'))
   const afterEmptyWeight = await configData()
   const stillWeighted = poolModel(afterEmptyWeight, 'pool/free-chat')
-  ok('ui.weight_empty_keeps', stillWeighted?.weight === 10 && statusOf('pool/free-chat') === '10×' && rowOf('pool/free-chat').querySelectorAll('input')[0].value === '10', JSON.stringify({ weight: stillWeighted?.weight, status: statusOf('pool/free-chat'), field: rowOf('pool/free-chat').querySelectorAll('input')[0].value }))
+  ok('ui.weight_empty_keeps', stillWeighted?.weight === 10 && statusOf('pool/free-chat') === '10 · +0.27' && rowOf('pool/free-chat').querySelectorAll('input')[0].value === '10', JSON.stringify({ weight: stillWeighted?.weight, status: statusOf('pool/free-chat'), field: rowOf('pool/free-chat').querySelectorAll('input')[0].value }))
 
   // Beweis, dass der echte Router das UI-Modell tatsaechlich waehlt. Der
   // Testprozess hat einen eigenen Provider-Cache; nach der Aenderung im
@@ -497,7 +497,7 @@ try {
   documentRef.getElementById('cfg-new-ctx').value = '65536'
   documentRef.getElementById('cfg-model-add').dispatch('click')
   await waitFor('manuelles Modell', () => Boolean(rowOf('ui/weighted-chat')))
-  ok('ui.manual_add', poolStateOf('ui/weighted-chat') === '1' && statusOf('ui/weighted-chat') === '1×', JSON.stringify({ pool: poolStateOf('ui/weighted-chat'), status: statusOf('ui/weighted-chat') }))
+  ok('ui.manual_add', poolStateOf('ui/weighted-chat') === '1' && statusOf('ui/weighted-chat') === '1 · neutral', JSON.stringify({ pool: poolStateOf('ui/weighted-chat'), status: statusOf('ui/weighted-chat') }))
 
   // Entfernen nimmt aus dem Pool, nicht aus dem Katalog.
   rowOf('ui/weighted-chat').querySelectorAll('button.pool-remove')[0].dispatch('click')
@@ -520,7 +520,7 @@ try {
   await waitFor('free wieder im Pool', () => poolStateOf('pool/free-chat') === '1')
   const afterReadd = await configData()
   const readded = poolModel(afterReadd, 'pool/free-chat')
-  ok('ui.readd_routable', readded?.pool === true && readded?.weight === 1 && statusOf('pool/free-chat') === '1×', JSON.stringify({ pool: readded?.pool, weight: readded?.weight, status: statusOf('pool/free-chat') }))
+  ok('ui.readd_routable', readded?.pool === true && readded?.weight === 1 && statusOf('pool/free-chat') === '1 · neutral', JSON.stringify({ pool: readded?.pool, weight: readded?.weight, status: statusOf('pool/free-chat') }))
 
   // Paid in den Pool, dann vom Stub entfernen: stale, sichtbar, nicht geloescht.
   rowOf('pool/paid-chat').querySelectorAll('button.pool-add')[0].dispatch('click')
@@ -564,7 +564,7 @@ try {
   // Re-Enable per Gewicht: stale -> 5x, Server stale=false.
   rowOf('pool/paid-chat').querySelectorAll('input')[0].value = '5'
   rowOf('pool/paid-chat').querySelectorAll('input')[0].dispatch('change')
-  await waitFor('paid reaktiviert', () => statusOf('pool/paid-chat') === '5×')
+  await waitFor('paid reaktiviert', () => statusOf('pool/paid-chat') === '5 · +0.12')
   const afterRevive = await configData()
   const revived = poolModel(afterRevive, 'pool/paid-chat')
   ok('ui.stale_revive', revived?.enabled === true && revived?.stale === false && revived?.weight === 5 && revived?.pool === true, JSON.stringify({ enabled: revived?.enabled, stale: revived?.stale, weight: revived?.weight }))

@@ -1,5 +1,6 @@
 // Provider-/Key-Konfiguration: eigener UI-Baustein.
 import { $, esc, api, toast } from './core.js'
+import { preferenceLabel } from '/ui/weights.js'
 
 function money(value) {
   const number = Number(value)
@@ -48,7 +49,8 @@ export async function openConfig(focusProvider) {
       const weight = weightOf(model)
       const stale = model.stale === true
       const off = stale || weight <= 0
-      const stateLabel = !inPool ? '—' : stale ? 'stale' : weight <= 0 ? 'aus' : weight + '×'
+      const label = preferenceLabel(weight)
+      const stateLabel = !inPool ? '—' : stale ? 'stale' : label.off ? 'aus' : label.label
       const context = model.contextWindow ? model.contextWindow + ' ctx' : 'ctx n/a'
       return '<div class="pool-row' + (inPool && off ? ' is-off' : '') + '" data-id="' + esc(model.id) + '" data-pool="' + (inPool ? '1' : '0') + '">' +
         '<span class="pool-main"><b class="pool-id" title="' + esc(model.id) + '">' + esc(model.id) + '</b>' +
@@ -184,7 +186,7 @@ export async function openConfig(focusProvider) {
       '<div class="cfgbox">' +
         '<div class="cfgrow"><button class="primary" id="cfg-models-fetch"' + (selected.retired ? ' disabled' : '') + '>Modelle laden (live)</button>' +
         '<span class="meta" id="cfg-pool-count">' + esc(String(models.length)) + ' im Katalog</span></div>' +
-        '<p class="meta">Fetch fragt die echte <code>/models</code>-API ab und füllt nur „verfügbar“. In den Pool kommt ein Modell erst über <b>+ Pool</b>. Gewicht 0 pausiert, 1 ist neutral, 10 stark bevorzugt; geroutet wird nur, was im Pool liegt und Gewicht &gt; 0 hat. Preise erscheinen, wenn der Provider sie liefert; free ist eine eigene Kategorie.</p>' +
+        '<p class="meta">Fetch fragt die echte <code>/models</code>-API ab und füllt nur „verfügbar“. In den Pool kommt ein Modell erst über <b>+ Pool</b>. Gewicht 0 pausiert, 1 ist neutral, 10 ist maximal <b>+0.27</b> Score — kein Faktor 10. Geroutet wird nur, was im Pool liegt und Gewicht &gt; 0 hat. Preise erscheinen, wenn der Provider sie liefert; free ist eine eigene Kategorie.</p>' +
         '<p class="meta">Router: ' + esc(cfg.routeStrategy || 'spread') + ' · das Modell oben ist Präferenz; ein Job-Modell pinnt weiterhin</p>' +
         '<div class="cfg-add">' +
           '<div class="pool-group-label">Modell manuell hinzufügen</div>' +

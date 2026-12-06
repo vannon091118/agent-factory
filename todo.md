@@ -8,6 +8,113 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
+## Dieser Auftrag: Preview-Zugriff und Live-E2E
+
+- [x] **Explizite Preview-Origins:** `FACTORY_EXTRA_ORIGINS` (Host:Port,
+  kommagetrennt) erweitert den Origin-Guard; der Host-Header bleibt unbenutzt.
+  Default leer, nur Loopback. Dokumentiert in `factory/.env.example`.
+- [x] **Guard bewiesen:** POST mit Preview-Origin → 400 (Guard passiert, Body
+  leer), POST mit fremdem Origin → 403. Die API bleibt ohne Authentifizierung;
+  das ist eine bewusste Grenze, kein Versehen.
+- [x] **Live-Provider, kein Stub:** `/api/config/test` mit dem echten Key →
+  `models` 200 (32 Modelle), `chat` 200 (18 Tokens), Quelle `data`.
+- [x] **Live-Job:** Session `session-mxbgk4tb-e33b71`, Job
+  `job-mxbgk4u3-9ce1e7` → `complete`, Exit 0, Provider `nvidia`, Modell
+  `nvidia/nemotron-3.5-super-vl-120b-a12b`, 3408 Tokens, gültiger Contract mit
+  Board, eine Session-Notiz; die UI zeigt den Job als `complete 0`.
+- [x] **Key-Ablage:** `factory/data/env`, Modus `600`, gitignored; Key nie im
+  Chat, nie in der History, nie in einer Kommandozeile. Der Daemon wurde nach
+  dem Test gestoppt; die Preview-URL war öffentlich.
+
+## Dieser Auftrag: Gewichts-Benchmark und Kalibrierung
+
+Ziel war kein weiterer Theorie-Report, sondern ein echter Lauf: Gewichte
+ändern, Router beobachten, Vorher/Nachher belegen. Zwei Modelle im Pool
+(`nemotron-3.5-super-vl-120b-a12b` und `nemotron-3.5-lightning-30b-a3b`),
+echter NVIDIA-Key, serielle Jobs.
+
+- [x] **Reproduzierbares CLI:** `npm run benchmark:weights -- --yes`
+  (`factory/benchmark-weights.mjs`). Drei Proben à zwei Jobs, seriell,
+  60-s-Cap mit Abbruch, damit weder Last noch ein hängender Provider das
+  Ergebnis verfälschen. Ohne `--yes` startet nichts.
+- [x] **Erster Lauf verworfen, nicht geschönt:** parallele Jobs mit drei
+  Workern haben den Router über die Kapazitätsstrafe auf das zweite Modell
+  geschoben. Dieser Lauf zählt nicht als Beweis; der Benchmark enqueued
+  seitdem seriell.
+- [x] **Job-Evidenz statt Retry-Ledger:** Die Entscheidung nutzt die
+  `jobs`-Tabelle (Status + Contract), nicht `model_scores` — dort zählt jeder
+  Provider-Versuch, inklusive Contract-Retries.
+- [x] **Zahlen:** kumulativ 17 Jobs `super` (15/17, 88.2 %, 3788.8 Tokens,
+  18768 ms) gegen 7 Jobs `lightning` (4/7, 57.1 %, 5707.1 Tokens, 49385 ms).
+  Neutral (1/1) wählte `lightning` 2/2: 1/2 Erfolg, 6063 Tokens, 42 s/Job.
+  Kalibriert (`super` 10, `lightning` 1) wählte `super` 2/2: 2/2 Erfolg,
+  3175 Tokens, 20 s/Job. Fehlkalibriert (`lightning` 10) wählte wieder
+  `lightning` 2/2: 1/2 Erfolg, 6108 Tokens, 44 s/Job.
+- [x] **Delta:** neutral → kalibriert +50 Prozentpunkte Erfolg, −2888 Tokens
+  (−47.6 %), −22138 ms (−52.6 %). Gewicht 10 kippt die Wahl also wirklich;
+  `+0.27` ist kein Placebo.
+- [x] **Kalibrierung angewandt:** `super` steht auf 10, `lightning` auf 1; die
+  Änderungen stehen in `weight_history`. Der Benchmark hinterlässt diesen
+  Stand, nicht die Fehlkalibrierung.
+- [x] **Nachweis:** `docs/benchmarks/weights-benchmark.md` und `.json`;
+  `docs/weights.md` verlinkt Lauf, Zahlen und Befund.
+- [x] **Befund, nicht als erledigt verkauft:** neutral routet falsch, obwohl
+  die Job-Evidenz klar für `super` spricht. Der gelernte Vektor bewertet
+  Provider-Versuche und Geschwindigkeit, nicht Job-Erfolg. Ein Job-Ledger wäre
+  die Korrektur; er ist bewusst offen, weil er die Rangfolge und bestehende
+  Routing-Tests ändert.
+- [ ] **Grenze:** zwei Jobs pro Phase, ein Provider, ein Aufgabentyp. Das ist
+  eine Routing-Probe, keine Modellstudie; Aussagen über andere Rollen oder
+  Lastprofile sind damit nicht belegt.
+
+## Dieser Auftrag: ein Gewichtssystem statt fünf Zahlenzoos
+
+Ziel war nicht „mehr Gewichte“, sondern **eine** Definition, sichtbare Wirkung
+und benannte Lücken. Sechs parallele Research-Agenten haben Routing, Kontext,
+Skills/Prompts, Typografie/UI, Vektor-Retrieval und Eskalation geprüft; die
+Berichte liegen unter `docs/audits/weights/`.
+
+- [x] **Eine Registry:** `factory/lib/weighting.mjs` definiert die fünf Skalen
+  (Vektor, Pool, Notiz, Prompt-Tier, Typografie) mit Einheit, Bereich,
+  Neutralwert, Besitzer und Verbraucher. `routing-policy.mjs` importiert die
+  Pool-Präferenz von dort statt sie ein zweites Mal zu rechnen.
+- [x] **Ehrliche UI:** `preferenceLabel()` liefert `5 · +0.12`, `1 · neutral`,
+  `0.5 · −0.01`, `0 · aus`. Das vorherige `10×` behauptete einen Faktor, den
+  die Formel nie hatte. `/ui/weights.js` liefert dieselbe Definition in den
+  Browser; keine Kopie im UI-Code.
+- [x] **Kontext gewichtet statt etikettiert:** `sessionDigest()` rankt nach
+  `noteScore` (Gewicht 0.75, Rezenz 0.15, Evidenz 0.10) und meldet
+  `droppedHigh` für verworfene Notizen ab Gewicht 0.8.
+- [x] **Wirkung messbar:** `factory/lib/metrics.mjs` (Regret, Reject-Rate,
+  Kontextverlust, Tokens je Job, Vorher/Nachher) und
+  `factory/report-weights.mjs` (`npm run weights:report`, `--json`). Neue
+  Tabelle `weight_history` protokolliert jede echte Präferenzänderung.
+- [x] **Eskalation:** 5xx wechselt sofort die Route (`server_error`) statt
+  Schritte auf einem kaputten Provider zu verbrennen. Schwellen stehen in
+  `ESCALATION` und werden vom Report gelesen.
+- [x] **Token-Spotcheck:** Rollen und Skills werden in Bytes und Tokens
+  (Bytes/4) gemessen; `promptPlan()` zeigt, was ein 8000-Token-Budget kürzen
+  würde. Kein Prompt-Budget ist behauptet, das nicht existiert.
+- [x] **Prompt-Verträge korrigiert:** Atomizer injizierte den Platzhalter
+  literal (escaped), `output-contract.md` forderte kein `board` und führte
+  damit in Exit 95, `unified-diff.md` verbot dem Editor das Schreiben,
+  die Retry-Zahl war falsch.
+- [x] **Typografie-Tokens:** `--fw-1..3`, einheitliche `<b>`-Regeln und
+  Kontrast von `#5f615c`/`#6d6f68` auf `--dim`.
+- [x] **Doku:** `docs/weights.md` mit P0/P1/P2, `README.md` verlinkt Report
+  und Test.
+- [x] **Belegt:** `npm run test:weights` und die gezielten Läufe siehe
+  „Ein Standardlauf, ein Ergebnis“. Der volle `npm test` wurde nach diesem
+  Schnitt nicht am Stück gefahren.
+- [ ] **Offen und absichtlich nicht behauptet:** kein Circuit-Breaker je
+  Modell, keine Lese-API für verworfene Notizen, `promptPlan` noch nicht im
+  Rollenaufbau verdrahtet, keine Embeddings/Vektorsuche, keine gealterten
+  Routing-Strafen, kein visueller Typografie-Nachweis (kein Chromium hier).
+- [ ] **Voller Lauf nicht grün, aber ehrlich eingeordnet:** `npm test` meldet
+  `PASS=300 FAIL=8`. `release.branch_binding` fehlt `gh`, `release-api` fehlt
+  Chromium; die vier roten Rotation-Fälle wurden in einem separaten Worktree
+  am unveränderten HEAD identisch reproduziert und sind damit Altlast der
+  Umgebung (leerer Pool im Fixture), kein Regress dieses Schnitts.
 ## Dieser Auftrag: Patch-Bundles, atomare Patch-Schnittstelle
 
 - [x] **Die drei Patch-Skripte sind geprueft und als Daten neu geschnitten:**

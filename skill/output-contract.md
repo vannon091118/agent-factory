@@ -17,7 +17,15 @@ CONTRACT:
   "summary": "Ein Satz, was belegt geliefert wurde.",
   "evidence": [
     { "path": "relativer/pfad", "line": 1, "note": "was der Beleg zeigt" }
-  ]
+  ],
+  "board": {
+    "state": "done",
+    "summary": "Was auf dem Board jetzt anders ist.",
+    "openTasks": [],
+    "knownIssues": [],
+    "checked": ["andere-rolle"],
+    "handoff": "Was die naechste Rolle wissen muss."
+  }
 }
 ```
 ```
@@ -31,10 +39,15 @@ Regeln:
   `line` und `note`. Fuer reine Denkrollen darf die Liste leer sein, dann
   bleibt `summary` entsprechend vorsichtig.
 - Nur ein solcher Block, als letzter JSON-Block. Kein JSON in Fliesstext.
+- `board` ist Pflicht, nicht Dekoration: `state`, `summary`, die drei Arrays
+  `openTasks`, `knownIssues`, `checked` und `handoff`. Die Runtime prueft das
+  gegen `factory/contracts/output.json`; ein fehlendes Board ist Exit 95.
+- `checked` nennt mindestens eine andere Rolle, sobald Board-Status existieren.
 - `blocked` ist ein gueltiger Vertrag, aber kein Erfolg: die Runtime wertet ihn
   als Fehler und startet keine Folgejobs.
-- Bei einem Formatfehler korrigiert die Runtime genau einmal nur das Format;
-  die Analyse wird nicht wiederholt.
+- Bei einem Formatfehler korrigiert die Runtime nur das Format, bis zu
+  `contractRetries` Mal (Default 2, also drei Versuche); die Analyse wird nicht
+  wiederholt.
 
 Der Vertrag ist hersteller- und modellneutral. Er beschreibt die Ausgabe, nicht
 den Weg dorthin.

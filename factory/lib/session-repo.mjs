@@ -5,6 +5,7 @@ import { all, get, run, tx } from './db.mjs'
 import { config, newId, nowIso } from './store.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
+import { noteScore } from './weighting.mjs'
 
 const DEFAULT_BUDGET = 64000
 const MAX_NOTE_BYTES = 1600
@@ -117,15 +118,33 @@ export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
   const parts = [header]
   let used = Buffer.byteLength(header, 'utf8')
   let dropped = 0
+  let droppedHigh = 0
   let notes = 0
-  for (const note of all(
-    'SELECT role, body, weight FROM session_notes WHERE session_id = ? ORDER BY weight DESC, created_at DESC, rowid DESC',
+  // Der Status allein reicht nicht: eine alte, tragende Entscheidung darf
+  // nicht gegen eine neue Notiz mit gleichem Gewicht verlieren, und ein
+  // belegter Befund schlaegt eine unbelegte Behauptung. noteScore() ist die
+  // eine Definition fuer diesen Rang (weighting.mjs).
+  const now = Date.now()
+  const ranked = all(
+    'SELECT role, body, weight, created_at FROM session_notes WHERE session_id = ?',
     id,
-  )) {
+  ).map((note) => {
+    const created = Date.parse(note.created_at)
+    return {
+      ...note,
+      score: noteScore({
+        weight: note.weight,
+        ageMs: Number.isFinite(created) ? now - created : 0,
+        hasEvidence: / \| \S/.test(String(note.body || '')),
+      }),
+    }
+  }).sort((a, b) => b.score - a.score || Number(b.weight) - Number(a.weight) || String(a.created_at).localeCompare(String(b.created_at)))
+  for (const note of ranked) {
     const line = `- [${note.role} w=${Number(note.weight).toFixed(2)}] ${note.body}`
     const bytes = Buffer.byteLength(line, 'utf8') + 1
     if (used + bytes > limit) {
       dropped += 1
+      if (Number(note.weight) >= 0.8) droppedHigh += 1
       continue
     }
     parts.push(line)
@@ -137,6 +156,7 @@ export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
     bytes: used,
     budget: limit,
     dropped,
+    droppedHigh,
     notes,
     missing: false,
   }

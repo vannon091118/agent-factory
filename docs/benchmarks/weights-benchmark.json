@@ -1,0 +1,223 @@
+{
+  "generatedAt": "2026-12-06T06:43:18.737Z",
+  "base": "http://127.0.0.1:7717",
+  "provider": "nvidia",
+  "count": 2,
+  "maxJobMs": 60000,
+  "serial": true,
+  "models": {
+    "a": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+    "b": "nvidia/nemotron-3.5-lightning-30b-a3b"
+  },
+  "phases": {
+    "neutral": {
+      "n": 2,
+      "ok": 1,
+      "successRate": 0.5,
+      "avgTokens": 6063,
+      "avgMs": 42068,
+      "choices": {
+        "nvidia/nemotron-3.5-lightning-30b-a3b": 2
+      },
+      "rows": [
+        {
+          "id": "job-mxbh0ter-346ff6",
+          "phase": "neutral",
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "provider": "nvidia",
+          "status": "timeout",
+          "exit": null,
+          "ok": false,
+          "tokens": 0,
+          "ms": null,
+          "error": "Vom Nutzer abgebrochen",
+          "timeout": true
+        },
+        {
+          "id": "job-mxbh25fz-1eb6d5",
+          "phase": "neutral",
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "provider": "nvidia",
+          "status": "complete",
+          "exit": 0,
+          "ok": true,
+          "tokens": 6063,
+          "ms": 42068,
+          "error": null,
+          "timeout": false
+        }
+      ]
+    },
+    "calibrated": {
+      "n": 2,
+      "ok": 2,
+      "successRate": 1,
+      "avgTokens": 3175,
+      "avgMs": 19930,
+      "choices": {
+        "nvidia/nemotron-3.5-super-vl-120b-a12b": 2
+      },
+      "rows": [
+        {
+          "id": "job-mxbh32aa-d12b34",
+          "phase": "calibrated",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "provider": "nvidia",
+          "status": "complete",
+          "exit": 0,
+          "ok": true,
+          "tokens": 3132,
+          "ms": 9535,
+          "error": null,
+          "timeout": false
+        },
+        {
+          "id": "job-mxbh3a30-02b498",
+          "phase": "calibrated",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "provider": "nvidia",
+          "status": "complete",
+          "exit": 0,
+          "ok": true,
+          "tokens": 3218,
+          "ms": 30325,
+          "error": null,
+          "timeout": false
+        }
+      ]
+    },
+    "misfit": {
+      "n": 2,
+      "ok": 1,
+      "successRate": 0.5,
+      "avgTokens": 3054,
+      "avgMs": 43772,
+      "choices": {
+        "nvidia/nemotron-3.5-lightning-30b-a3b": 2
+      },
+      "rows": [
+        {
+          "id": "job-mxbh3y6v-3edc89",
+          "phase": "misfit",
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "provider": "nvidia",
+          "status": "timeout",
+          "exit": null,
+          "ok": false,
+          "tokens": 0,
+          "ms": null,
+          "error": "Vom Nutzer abgebrochen",
+          "timeout": true
+        },
+        {
+          "id": "job-mxbh59se-b28cbb",
+          "phase": "misfit",
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "provider": "nvidia",
+          "status": "complete",
+          "exit": 0,
+          "ok": true,
+          "tokens": 6108,
+          "ms": 43772,
+          "error": null,
+          "timeout": false
+        }
+      ]
+    }
+  },
+  "evidenceBefore": {
+    "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "jobs": 17,
+      "ok": 15,
+      "successRate": 0.8824,
+      "avgTokens": 3788.8,
+      "avgMs": 18768
+    },
+    "nvidia/nemotron-3.5-lightning-30b-a3b": {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "jobs": 7,
+      "ok": 4,
+      "successRate": 0.5714,
+      "avgTokens": 5707.1,
+      "avgMs": 49385
+    }
+  },
+  "evidenceAfter": {
+    "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "jobs": 19,
+      "ok": 17,
+      "successRate": 0.8947,
+      "avgTokens": 3724.2,
+      "avgMs": 18891
+    },
+    "nvidia/nemotron-3.5-lightning-30b-a3b": {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "jobs": 11,
+      "ok": 6,
+      "successRate": 0.5455,
+      "avgTokens": 5816,
+      "avgMs": 51632
+    }
+  },
+  "weightHistory": [
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "weight": 10,
+      "source": "manual",
+      "created_at": "2026-12-06T06:40:51.414Z"
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "weight": 10,
+      "source": "manual",
+      "created_at": "2026-12-06T06:41:32.740Z"
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "weight": 1,
+      "source": "manual",
+      "created_at": "2026-12-06T06:41:32.809Z"
+    }
+  ],
+  "verdict": {
+    "better": "nemotron-3.5-super-vl-120b-a12b",
+    "worse": "nemotron-3.5-lightning-30b-a3b",
+    "neutralPickedBetter": false,
+    "calibratedPickedBetter": true,
+    "misfitPickedWorse": true,
+    "evidence": {
+      "nvidia/nemotron-3.5-super-vl-120b-a12b": {
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "jobs": 17,
+        "ok": 15,
+        "successRate": 0.8824,
+        "avgTokens": 3788.8,
+        "avgMs": 18768
+      },
+      "nvidia/nemotron-3.5-lightning-30b-a3b": {
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "jobs": 7,
+        "ok": 4,
+        "successRate": 0.5714,
+        "avgTokens": 5707.1,
+        "avgMs": 49385
+      }
+    }
+  },
+  "appliedWeights": {
+    "better": {
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "weight": 10
+    },
+    "worse": {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "weight": 1
+    },
+    "at": "2026-12-06T06:44:28.132Z"
+  }
+}

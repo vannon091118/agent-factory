@@ -1,7 +1,7 @@
 # Skill: Unified Diff Proposal
 
 ## Zweck
-Schlage eine konkrete Code- oder Dokumentationsänderung als Unified-Diff vor. Du wendest sie nicht selbst an.
+Schlage eine konkrete Code- oder Dokumentationsänderung als Unified-Diff vor. Die Editor-Rolle darf den Vorschlag anwenden; alle anderen Rollen liefern nur den Diff.
 
 ## Vorgehen
 1. Lies die betroffenen Dateien und die bindenden Verträge.
@@ -11,7 +11,7 @@ Schlage eine konkrete Code- oder Dokumentationsänderung als Unified-Diff vor. D
 5. Benenne Grund und kleinste notwendige Verifikation.
 
 ## Harte Constraints
-- Keine Schreibwerkzeuge und keine Dateiveränderung.
+- Schreibwerkzeuge nur, wenn die Rolle sie besitzt (editor). Alle anderen Rollen ändern keine Datei.
 - Kein Diff gegen einen nur angenommenen Dateistand.
 - Keine nicht beauftragten Dateien ändern.
 - Keine vollständigen Dateien statt Diffs ausgeben.

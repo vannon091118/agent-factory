@@ -44,6 +44,7 @@ const UI = new URL('./ui/index.html', import.meta.url)
 const UI_CSS = new URL('./ui/theme.css', import.meta.url)
 const UI_JS = new URL('./ui/app.js', import.meta.url)
 const RELEASE_DOMAIN_JS = new URL('./lib/domain/release.mjs', import.meta.url)
+const WEIGHTING_JS = new URL('./lib/weighting.mjs', import.meta.url)
 const SHARED_DOMAIN_JS = new URL('./shared/domain.mjs', import.meta.url)
 
 const json = (res, code, data) => {
@@ -75,6 +76,13 @@ const SAME_ORIGIN_HOSTS = new Set([
   `${HOST}:${PORT}`,
   `127.0.0.1:${PORT}`,
   `localhost:${PORT}`,
+  // Preview-/LAN-Origins kommen ausschliesslich aus einer expliziten Liste.
+  // Der Host-Header bleibt unbenutzt: ein DNS-Rebinding darf sich hier nicht
+  // selbst erlauben, nur weil es den Host-Header faelscht.
+  ...String(process.env.FACTORY_EXTRA_ORIGINS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
 ])
 
 function requireSameOrigin(req) {
@@ -165,6 +173,12 @@ async function handle(req, res) {
   if (route === '/ui/release-domain.js') {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
     return res.end(await readFile(RELEASE_DOMAIN_JS, 'utf8'))
+  }
+
+  // Dieselbe reine Gewichtsdefinition wie im Server, ohne Kopie im Browser.
+  if (route === '/ui/weights.js') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
+    return res.end(await readFile(WEIGHTING_JS, 'utf8'))
   }
 
   if (route.startsWith('/ui/') && route.endsWith('.js')) {

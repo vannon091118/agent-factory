@@ -189,6 +189,18 @@ db.exec(`
     fetched_at TEXT NOT NULL,
     PRIMARY KEY (provider, model)
   );
+  -- Gewichts-Historie: jede echte Praeferenzaenderung mit Zeitpunkt. Ohne
+  -- diese Zeitreihe gibt es kein Vorher/Nachher und damit keinen Beleg, ob
+  -- ein Gewicht geholfen hat. Append-only, keine Updates.
+  CREATE TABLE IF NOT EXISTS weight_history (
+    id TEXT PRIMARY KEY,
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    weight REAL NOT NULL,
+    source TEXT NOT NULL DEFAULT 'api',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS weight_history_model ON weight_history(provider, model, created_at);
   -- Capability facts (context, tokenizer, output reserve, rate limits,
   -- embedding/rerank, source/trust) are deliberately separate from learned
   -- model_scores quality/efficiency vectors.
