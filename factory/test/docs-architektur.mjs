@@ -232,6 +232,35 @@ report('docs.orchestrator_size',
     : [],
   `${lineCount('factory/lib/orchestrator.mjs')} Zeilen orchestrator.mjs`)
 
+// (e) Blocktabelle: "init() | 77–152" ist eine Behauptung ueber Code, kein
+// Gedaechtnisprotokoll. Geprueft wird die Startzeile (Deklaration), die
+// Endzeile (schliessende Klammer) und die Zeilenzahl der Blocktabelle gegen die
+// Anzahl, die der Satz darueber nennt.
+const blockFaults = []
+let blocksChecked = 0
+for (const row of doc.split('\n')) {
+  const match = /^\|\s*`([A-Za-z]+)\([^)]*\)`\s*\|\s*(\d+)[–-](\d+)\s*\|/.exec(row)
+  if (!match) continue
+  const [, name, startRaw, endRaw] = match
+  const start = Number(startRaw)
+  const end = Number(endRaw)
+  const rel = 'factory/lib/orchestrator.mjs'
+  const startLine = lineAt(rel, start)
+  const endLine = lineAt(rel, end)
+  if (!new RegExp(`function ${name}\\s*\\(`).test(startLine)) {
+    blockFaults.push(`${rel}:${start}: erwartet Deklaration von ${name}(), dort steht "${startLine.slice(0, 50)}"`)
+  }
+  if (endLine !== '}') {
+    blockFaults.push(`${rel}:${end}: Blockende erwartet "}", dort steht "${endLine.slice(0, 50)}"`)
+  }
+  blocksChecked += 1
+}
+const blockCountClaim = claim(/(\d+)\s+Blöcke/)
+if (!blockCountClaim || Number(blockCountClaim[0]) !== blocksChecked) {
+  blockFaults.push(`Dokument ${blockCountClaim ? blockCountClaim[0] : 'ohne Angabe'} Bloecke, Tabelle hat ${blocksChecked}`)
+}
+report('docs.orchestrator_blocks', blocksChecked >= 4 ? blockFaults : [...blockFaults, 'Blocktabelle nicht gefunden'], `${blocksChecked} Bloecke mit Start, Ende und Anzahl`)
+
 // --- 4. Anker mit Sollinhalt --------------------------------------------
 // Die tragenden Anker des Dokuments. Der Sollinhalt ist die halbe Miete: eine
 // Zeile, die es noch gibt, aber inzwischen etwas anderes enthaelt, ist keine
@@ -280,7 +309,7 @@ const ANKER = [
   [ORCH, 204, 'async function runJob(job)'],
   [ORCH, 209, 'state.roleModes'],
   [ORCH, 219, 'state.dynamicRoles'],
-  [ORCH, 827, '}'],
+  [ORCH, 828, '}'],
   [ORCH, 830, 'async function pump()'],
   [ORCH, 901, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
   [ORCH, 903, 'export function status()'],
@@ -339,14 +368,14 @@ report('docs.anchor_sweep', swept >= 20 ? sweepFaults : [...sweepFaults, 'zu wen
 // --- 6. Trace-Dichte im runJob-Block ------------------------------------
 // Die Zahl haengt an den Grenzen 204–827. Aendert sich der Block, faellt hier
 // auf, dass das Dokument die alte Grenze behauptet.
-const runJob = source(ORCH).split('\n').slice(203, 827)
+const runJob = source(ORCH).split('\n').slice(203, 828)
 const traceCalls = runJob.filter((line) => /await trace\(/.test(line)).length
 const traceClaim = claim(/(\d+)\s+`await trace/)
 report('docs.runjob_traces',
   !traceClaim || Number(traceClaim[0]) !== traceCalls
     ? [`Dokument ${traceClaim ? traceClaim[0] : 'ohne Angabe'}, runJob 204–827 ${traceCalls}`]
     : [],
-  `${traceCalls} Trace-Aufrufe in runJob 204–827`)
+  `${traceCalls} Trace-Aufrufe in runJob 204–828`)
 
 if (failed) {
   console.error(`Doku-Anker rot: ${failed} Pruefung(en). ${DOC} passt nicht mehr zum Baum.`)
