@@ -309,7 +309,8 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   gewichtet mit `(Gewicht − 1) × 0.03`; free bleibt Bonus. `FACTORY_MODEL` ist
   seit A.9 eine Präferenz (Bonus), kein stiller Pin mehr: eine
   Provider-Aktivierung hebelt den Pool nicht mehr aus; `routeStrategy=pinned`
-  stellt den harten Pin wieder her, ein Job-Modell pinnt immer. Ein Fetch ohne
+  stellt den harten Pin wieder her, ein Job-Modell pinnte damals immer (A.11:
+  nur noch im Pool). Ein Fetch ohne
   Key ist erlaubt, solange `/models` öffentlich antwortet (kein leerer
   Bearer-Header); nur 401/403 wird als Key-Problem gemeldet. Nicht mehr
   gemeldete Katalog-Kandidaten verschwinden; Pool-Modelle werden `stale`
@@ -354,8 +355,8 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   `+ Pool`/`×` je Zeile, Gewichtsfeld nur im Pool, manuelles Hinzufügen sichtbar
   über der Liste, Filter rendert statt Zeilen zu verstecken; keine Inline-Styles
   mehr für die Pool-Zeilen. Kein stiller Default-Fallback: der Orchestrator
-  bricht ohne Pool-Treffer mit `kein routbares Pool-Modell` ab, sofern kein
-  explizites `job.model` pinnt; der Provider-Fallback nimmt nur routbare
+  bricht ohne Pool-Treffer mit `kein routbares Pool-Modell` ab; ein explizites
+  `job.model` pinnte damals (A.11: nur noch im Pool); der Provider-Fallback nimmt nur routbare
   Pool-Modelle. Eine Provider-Aktivierung mit Katalog-ID legt das Modell in den
   Pool; ein pausiertes Pool-Modell meldet `routable:false`. Die Pool-Zahl im
   Fetch-Toast zählt wie die UI nur echte Pool-Modelle.
@@ -377,9 +378,14 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   Provider-Aktivierung legen sie wieder in den Pool. `isRoutableModel()`
   verlangt explizit `pool === true`; der Router routet nur noch tatsächlich
   ausgewählte Pool-Modelle. Bestehende Katalogzeilen und Gewichte bleiben
-  erhalten; unbewählte Templates bleiben als Kandidaten sichtbar.
-  Nachweis: `test:models` 54/54 (Template add/remove/readd über die echte
-  Settings-API, Fetch liefert 0 Pool-Modelle), `test:models:ui` 35/35
+  erhalten; unbewählte Templates bleiben als Kandidaten sichtbar. Eine frische
+  DB startet leer; eine Bestands-DB bekommt die früher impliziten Templates
+  einmalig über `template_pool_seed` als normale, danach abwählbare
+  Katalogzeilen materialisiert.
+  Nachweis: `test:models` 56/56 (Template add/remove/readd über die echte
+  Settings-API inklusive direktem `pool:false`, Fetch liefert 0 Pool-Modelle,
+  Bestands-Migration setzt die Template-Startauswahl, ein Pin außerhalb des
+  Pools liefert keine Route), `test:models:ui` 35/35
   (Template +Pool/Remove im Drawer), `test:routing` 32/32,
   `test:capabilities` 37/37, `test:hooks` 49/49, `e2e` 80/80,
   `test:idle-channel` 44/44, `test:missions` 20/20; E2E-/Routing-Fixtures

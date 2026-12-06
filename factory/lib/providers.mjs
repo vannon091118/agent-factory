@@ -7,7 +7,8 @@ import { effectiveEnv, resolveEnv, ENV_NAMES } from './env.mjs'
 import { keyParts } from './keys.mjs'
 import { resolveCapability } from './model-capabilities.mjs'
 import { cachedCapability } from './capability-cache.mjs'
-import { catalogRows, isFreeModelId } from './model-catalog.mjs'
+import { all, run, tx } from './db.mjs'
+import { catalogRows, isFreeModelId, upsertCatalogModel } from './model-catalog.mjs'
 
 const FILE = path.join(ROOT, 'factory', 'providers', 'index.json')
 const AUTH_STYLES = new Set(['bearer', 'x-api-key', 'none'])
@@ -128,6 +129,24 @@ function cleanHeaders(value) {
   return out
 }
 
+// Einmalige Migration fuer Bestandsinstallationen: Die frueher implizite
+// Template-Auswahl wird als normale Katalogzeile mit pool=1 materialisiert.
+// Danach ist sie abwaehlbar; frische DBs haben den Marker bereits auf 'done'.
+function seedLegacyTemplates(templates) {
+  const state = all("SELECT value FROM meta WHERE key = 'template_pool_seed'")[0]?.value
+  if (state !== 'pending') return
+  tx(() => {
+    for (const provider of templates) {
+      if (provider.retired || !provider.models.length) continue
+      const known = new Set(catalogRows(provider.id).map((row) => row.model))
+      for (const model of provider.models) {
+        if (!known.has(model.id)) upsertCatalogModel(provider.id, { model: model.id, pool: true })
+      }
+    }
+    run("UPDATE meta SET value = 'done' WHERE key = 'template_pool_seed'")
+  })
+}
+
 function load() {
   if (cache) return cache
   let raw = []
@@ -167,6 +186,7 @@ function load() {
   // bleiben als Template-Modelle erkennbar (Free-Kategorie, Stale-Schutz);
   // Pool und Entfernen laufen fuer alle ueber denselben Katalog.
   templateIds = new Map(cache.map((p) => [p.id, new Set(p.models.map((m) => m.id))]))
+  seedLegacyTemplates(cache)
   cache = cache.map(applyCatalog)
   return cache
 }

@@ -169,6 +169,7 @@ try {
   // Template-Modelle sind Kandidaten, keine stille Routing-Auswahl.
   for (const [provider, model] of [
     ['nvidia', 'nvidia/nemotron-3.5-super-vl-120b-a12b'],
+    ['nvidia', 'nvidia/nemotron-3.5-lightning-30b-a3b'],
     ['agnes', 'agnes-2.5-flash'],
     ['openrouter', 'nvidia/nemotron-3.5-lightning:free'],
   ]) {

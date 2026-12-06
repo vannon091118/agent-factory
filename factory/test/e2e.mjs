@@ -1178,6 +1178,14 @@ async function fallbackCheck(stubPort) {
       body: JSON.stringify({ provider: 'agnes', model: 'agnes-2.5-flash', pool: true }),
     })
     if (!fallbackPool.saved) throw new Error('Fallback-Pool-Auswahl fehlgeschlagen: ' + JSON.stringify(fallbackPool).slice(0, 300))
+    // Auch der explizite Mistral-Pin muss im Pool liegen; ohne Key faellt der
+    // Job dann auf das ausgewaehlte Agnes-Modell zurueck.
+    const fallbackPin = await json(`${base}/api/config/models`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'mistral', model: 'mistral-large-latest', pool: true }),
+    })
+    if (!fallbackPin.saved) throw new Error('Fallback-Pin-Auswahl fehlgeschlagen: ' + JSON.stringify(fallbackPin).slice(0, 300))
     const created = await json(`${base}/api/jobs`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },

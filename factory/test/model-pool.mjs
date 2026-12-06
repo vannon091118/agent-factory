@@ -46,7 +46,9 @@ const ok = (name, condition, detail = '') => {
     `db.exec("INSERT INTO provider_models VALUES ('legacy','legacy/fetched','fetch',NULL,NULL,NULL,NULL,0,1,1,0,'2025-01-01T00:00:00.000Z'),('legacy','legacy/manual','manual',NULL,NULL,NULL,NULL,0,2,1,0,'2025-01-01T00:00:00.000Z'),('legacy','legacy/manual-paused','manual',NULL,NULL,NULL,NULL,0,0,0,0,'2025-01-01T00:00:00.000Z'),('legacy','legacy/weighted','fetch',NULL,NULL,NULL,NULL,0,4,1,0,'2025-01-01T00:00:00.000Z')")`,
     'db.close()',
     "const { all, closeDb } = await import('../../lib/db.mjs')",
-    "console.log(JSON.stringify(all('SELECT model, pool, enabled FROM provider_models ORDER BY model')))",
+    "const { getProvider } = await import('../../lib/providers.mjs')",
+    "const template = getProvider('agnes').models.find((m) => m.id === 'agnes-2.5-flash')",
+    "console.log(JSON.stringify({ rows: all('SELECT model, pool, enabled FROM provider_models ORDER BY model'), templatePool: template?.pool, templateEnabled: template?.enabled }))",
     'closeDb()',
   ].join('\n'))
   const child = spawn(process.execPath, [script], {
@@ -59,7 +61,8 @@ const ok = (name, condition, detail = '') => {
   child.stdout.on('data', (chunk) => { stdout += chunk })
   child.stderr.on('data', (chunk) => { stderr += chunk })
   const code = await new Promise((resolve) => child.once('exit', resolve))
-  const rows = JSON.parse(stdout.trim().split('\n').pop() || '[]')
+  const payload = JSON.parse(stdout.trim().split('\n').pop() || '{}')
+  const rows = Array.isArray(payload) ? payload : payload.rows || []
   const byModel = Object.fromEntries(rows.map((row) => [row.model, row]))
   ok('pool.migration_legacy', code === 0 &&
     byModel['legacy/fetched']?.pool === 0 && byModel['legacy/fetched']?.enabled === 0 &&
@@ -67,6 +70,8 @@ const ok = (name, condition, detail = '') => {
     byModel['legacy/manual-paused']?.pool === 1 && byModel['legacy/manual-paused']?.enabled === 0 &&
     byModel['legacy/weighted']?.pool === 1 && byModel['legacy/weighted']?.enabled === 1,
   JSON.stringify({ code, rows, stderr: stderr.slice(-200) }))
+  ok('pool.migration_template_start', code === 0 && payload.templatePool === true && payload.templateEnabled === true,
+    JSON.stringify({ code, templatePool: payload.templatePool, templateEnabled: payload.templateEnabled }))
   await rm(MIG, { recursive: true, force: true })
 }
 
@@ -169,6 +174,8 @@ try {
   const winner = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
   ok('pool.router_weight_wins', winner?.model?.id === 'acme/free-chat', winner?.model?.id || 'kein Sieger')
   ok('pool.router_candidates_excluded', !winner?.alternatives?.some((entry) => entry.model === 'acme/paid-chat') && winner?.model?.id !== 'acme/paid-chat', 'Katalog-Kandidat ohne Pool liegt nicht im Ranking')
+  const pinnedCandidate = chooseRoute({ role: 'editor', providerId: 'agnes', model: 'acme/paid-chat', contextBytes: 0, config: {} })
+  ok('pool.pin_requires_pool', pinnedCandidate === null, JSON.stringify({ winner: pinnedCandidate?.model?.id || null }))
 
   process.env.FACTORY_MODEL = 'agnes-2.5-flash'
   const preferred = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
@@ -374,14 +381,20 @@ try {
     // wieder hinzufuegen. Kein Gewicht-0-Ersatz, keine Sonderbehandlung.
     const templateAdd = await post('/api/config/models', { provider: 'nvidia', model: TEMPLATE_MODEL, pool: true })
     const templateIn = find(templateAdd.data, TEMPLATE_MODEL)
+    const templateDeselect = await post('/api/config/models', { provider: 'nvidia', model: TEMPLATE_MODEL, pool: false })
+    const templateOff = find(templateDeselect.data, TEMPLATE_MODEL)
+    const templateSelect = await post('/api/config/models', { provider: 'nvidia', model: TEMPLATE_MODEL, pool: true })
+    const templateOn = find(templateSelect.data, TEMPLATE_MODEL)
     const templateRemove = await post('/api/config/models/remove', { provider: 'nvidia', model: TEMPLATE_MODEL })
     const templateOut = find(templateRemove.data, TEMPLATE_MODEL)
     const templateReadd = await post('/api/config/models', { provider: 'nvidia', model: TEMPLATE_MODEL, pool: true })
     const templateAgain = find(templateReadd.data, TEMPLATE_MODEL)
     ok('pool.http_template_add_remove_readd', templateAdd.status === 200 && templateIn?.pool === true && templateIn?.enabled === true &&
+      templateDeselect.status === 200 && templateDeselect.data.saved === true && templateOff?.pool === false && templateOff?.enabled === false &&
+      templateSelect.status === 200 && templateOn?.pool === true && templateOn?.enabled === true &&
       templateRemove.status === 200 && templateRemove.data.removed === true && templateOut?.pool === false && templateOut?.enabled === false && templateOut?.weight === 1 &&
       templateReadd.status === 200 && templateAgain?.pool === true && templateAgain?.enabled === true && templateAgain?.weight === 1,
-    JSON.stringify({ add: { status: templateAdd.status, pool: templateIn?.pool, enabled: templateIn?.enabled }, remove: { status: templateRemove.status, removed: templateRemove.data.removed, pool: templateOut?.pool, enabled: templateOut?.enabled, weight: templateOut?.weight }, readd: { status: templateReadd.status, pool: templateAgain?.pool, enabled: templateAgain?.enabled, weight: templateAgain?.weight } }))
+    JSON.stringify({ add: { status: templateAdd.status, pool: templateIn?.pool, enabled: templateIn?.enabled }, deselect: { status: templateDeselect.status, pool: templateOff?.pool, enabled: templateOff?.enabled }, select: { status: templateSelect.status, pool: templateOn?.pool }, remove: { status: templateRemove.status, removed: templateRemove.data.removed, pool: templateOut?.pool, enabled: templateOut?.enabled, weight: templateOut?.weight }, readd: { status: templateReadd.status, pool: templateAgain?.pool, enabled: templateAgain?.enabled, weight: templateAgain?.weight } }))
 
     // Leerer Pool blockiert den Job, statt still das Default-Modell zu rufen.
     const current = (await json('/api/config')).data

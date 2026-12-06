@@ -61,7 +61,7 @@ SQLite (`provider_models`) einen Pool je Provider:
 | `context_window`, `max_output_tokens` | nur gemeldete Werte; fehlende bleiben `null` und fallen auf das Capability-Profil zurueck |
 | `price_in`, `price_out` | USD je 1M Tokens, umgerechnet aus der Provider-Angabe (OpenRouter: `pricing.prompt/completion` pro Token); `null` heisst unbekannt, nicht gratis |
 | `free` | eigene Kategorie: `:free`-Suffix oder gemeldeter Nullpreis; bei neu gemeldeten Preisen wird zurueckgestuft |
-| `pool` | Nutzerauswahl 0/1: nur `1` wird geroutet. Fetch setzt `0` (Kandidat), `+ Pool`/manuelles Modell setzt `1`; auch Template-Modelle ohne Katalogzeile starten als Kandidat (`0`) |
+| `pool` | Nutzerauswahl 0/1: nur `1` wird geroutet. Fetch setzt `0` (Kandidat), `+ Pool`/manuelles Modell setzt `1`; auch Template-Modelle ohne Katalogzeile starten als Kandidat (`0`); Bestands-DBs bekommen die frueher impliziten Templates einmalig als Startauswahl (`1`), abwaehlbar |
 | `weight` | 0–10, Default 1; 0 pausiert ein Pool-Modell, nimmt es aber nicht aus dem Pool |
 | `enabled` | abgeleitet: `pool && !stale && weight > 0`; keine zweite Wahrheit |
 | `stale` | Provider meldet ein Pool-Modell nicht mehr; der Fetch setzt `stale: 1`/`enabled: 0`, Template-Modelle sind ausgenommen. Gewicht > 0 oder `pool: true` reaktiviert und adoptiert als `manual` |
@@ -78,12 +78,13 @@ Preis/Kontext bleibt fuer ein Re-Add. Das gilt auch fuer Template-Modelle: sie w
 nicht mehr auf `pool = 1` gezwungen und lassen sich normal entfernen und wieder
 auswaehlen. `modelIsValid()` akzeptiert Template plus Katalog (auch
 Kandidaten), damit eine ID aktivierbar bleibt; geroutet wird nur `pool: 1` mit
-Gewicht > 0 und ohne `stale`, ein explizites `job.model` bleibt ein Pin. Ein
+Gewicht > 0 und ohne `stale`; auch ein explizites `job.model` pinnt nur ein
+ausgewaehltes Pool-Modell. Ein
 `/models`-Abruf braucht keinen Key, wenn der Endpunkt oeffentlich antwortet; erst ein
 401/403 wird als Key-Problem gemeldet. Ein Kandidat, den der Provider nicht mehr
 meldet, verschwindet; ein Pool-Modell wird `stale` und bleibt sichtbar. Der aktive
-`FACTORY_MODEL` ist Praeferenz, kein Pin; `routeStrategy=pinned` stellt den Pin wieder
-her.
+`FACTORY_MODEL` ist Praeferenz, kein Pin; `routeStrategy=pinned` pinnt es nur, wenn
+es im Pool liegt.
 
 Optionale Felder: `retired` (Provider ist abgeschaltet und nicht aktivierbar),
 `allowAnyModel` (lokale/custom Provider dürfen Modelle außerhalb der Liste nutzen),

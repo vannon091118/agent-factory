@@ -32,9 +32,10 @@ export function routeOptions(pinnedProvider, wantedModel, config, allowGlobalBas
     if (provider.auth !== 'none' && keyCount(id) === 0) continue
     let model
     if (id === pinnedProvider) {
-      // Der Primaerpfad ist der Pin des Jobs; ein explizites Modell bleibt
-      // explizit, auch wenn es ausserhalb des Pools liegt.
+      // Auch der Primaerpfad bleibt am Pool: ein explizites Modell muss
+      // ausgewaehlt sein, sonst gibt es keinen stillen Pin am Router vorbei.
       model = providerModel(provider, wantedModel || undefined, undefined, allowGlobalBase)
+      if (wantedModel && !isRoutableModel(model)) model = null
     } else {
       // Ein Fallback-Provider darf nur mit einem routbaren Pool-Modell
       // einspringen. Sonst wuerde ein pausiertes oder nie ausgewaehltes

@@ -3,7 +3,7 @@
 import { all, get, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
 import { effectiveEnv } from './env.mjs'
-import { activeProviderId, getProvider, providerModel, providerStatus, routableModels } from './providers.mjs'
+import { activeProviderId, getProvider, isRoutableModel, providerModel, providerStatus, routableModels } from './providers.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
 import {
@@ -88,7 +88,7 @@ export function chooseRoute({
   now = Date.now(),
 } = {}) {
   const active = providerId || activeProviderId()
-  // Ein Job-Modell ist ein harter Pin. FACTORY_MODEL ist die Praeferenz des
+  // Ein Job-Modell ist ein harter Pin, sofern es im Pool liegt. FACTORY_MODEL ist die Praeferenz des
   // aktiven Providers, kein stiller Pin: sonst wuerde jede Provider-Aktivierung
   // den Modell-Pool aushebeln. Nur routeStrategy=pinned stellt das alte
   // Verhalten wieder her; ein Job-Modell pinnt immer.
@@ -140,9 +140,13 @@ export function chooseRoute({
     // genau das gewuenschte Modell uebrig. Nur die vom Nutzer ausgewaehlten
     // Modelle (pool=true, auch Templates nur nach Auswahl) mit Gewicht > 0
     // und ohne stale werden geroutet. Ein per /models gefundener Kandidat ist noch
-    // keine Routing-Entscheidung. Ein explizit gepinntes Modell bleibt ein Pin.
+    // keine Routing-Entscheidung. Ein explizit gepinntes Modell bleibt ein Pin,
+    // muss aber ebenfalls im Pool liegen.
+    // Auch ein expliziter Pin muss im Pool liegen. Sonst waere "pool ist die
+    // Routing-Wahrheit" nur eine Behauptung fuer den Spread-Modus.
+    const pinnedModel = primary && wantedModel ? providerModel(provider, wantedModel, undefined, false) : null
     const modelIds = primary && wantedModel
-      ? [wantedModel]
+      ? (isRoutableModel(pinnedModel) ? [pinnedModel.id] : [])
       : [...new Set(routableModels(provider).filter((m) => m && m.id).map((m) => m.id))]
     for (const modelId of modelIds) {
       const selected = providerModel(provider, modelId, undefined, false)

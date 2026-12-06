@@ -143,7 +143,7 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   nicht gemeinsam überreizen. `routeAllProviders` (Default true) nimmt jeden Provider mit
   eigenem Key als Kandidaten, nicht nur die explizite Fallback-Liste;
   `FACTORY_ROUTE_ALL_PROVIDERS=0` schaltet das für deterministische Tests ab.
-  ein explizites Job-Modell und `routeStrategy=pinned` bleiben gepinnt. Reicht RPM, Latenz oder
+  ein explizites Job-Modell und `routeStrategy=pinned` bleiben gepinnt, solange das Modell im Pool liegt. Reicht RPM, Latenz oder
   ein 429 nicht, wechselt der Job auf `fallbackProviders` (Default Agnes → NVIDIA → OpenRouter
   → Groq) mit eigenem Key-Pool. Jeder Wechsel steht als `routing.fallback` im Trace; Provider
   und Modell des Ergebnisses werden am Job gespeichert.
@@ -471,7 +471,9 @@ keine Zeile), Kontext, Output-Limit, Preis in USD je 1M Tokens (nur wenn der Pro
 meldet), Free-Status und `stale`. Die Auswahl ist `pool` (0/1): nur `pool = 1` mit
 Gewicht > 0 und ohne `stale` wird geroutet; Template-Modelle ohne Katalogzeile sind
 Kandidaten mit `pool = 0` und werden wie Fetch-Modelle per `+ Pool` oder positivem
-Gewicht ausgewaehlt. `enabled` ist daraus abgeleitet (`pool && !stale &&
+Gewicht ausgewaehlt. Eine frische DB startet leer; eine bestehende Installation
+bekommt die frueher impliziten Template-Modelle einmalig ueber den Meta-Marker
+`template_pool_seed` als normale, danach abwaehlbare Katalogzeilen materialisiert. `enabled` ist daraus abgeleitet (`pool && !stale &&
 weight > 0`) und keine zweite Wahrheit. Free wird bei neu gemeldeten Preisen
 zurueckgestuft und nie dauerhaft konserviert; Template-Modelle mit `:free`-ID sind auch
 ohne Pool-Zeile free.
@@ -487,16 +489,17 @@ per ID aktiviert werden kann; geroutet wird trotzdem nur der Pool. Eine
 Provider-Aktivierung legt das gewaehlte Modell in den Pool, auch ein Template-Modell;
 sonst waere "aktiv" eine Anzeige ohne Routing. Ein pausiertes Pool-Modell meldet die
 Antwort als `routable: false`. Der Orchestrator faellt ohne Pool-Treffer nicht mehr still auf
-das Default-Modell zurueck: ohne `job.model` endet der Job mit `kein routbares
-Pool-Modell`, mit `job.model` bleibt der explizite Pin. Auch der Provider-Fallback
+das Default-Modell zurueck: ohne Pool-Treffer endet der Job mit `kein routbares
+Pool-Modell`; ein `job.model` pinnt nur ein ausgewaehltes Pool-Modell, sonst gilt
+derselbe Fehler. Auch der Provider-Fallback
 (`llm.routeOptions`) nimmt nur ein routbares Pool-Modell und ueberspringt sonst den
 Provider. Die `fetched.pool`-Zahl zaehlt dieselbe Sicht wie die UI, also nur
 tatsaechlich ausgewaehlte Pool-Modelle.
 Der Smart Router rankt alle aktiven Pool-Modelle des Providers; das Gewicht geht als
 `weightBonus = (Gewicht − 1) × 0.03` in den Score ein, Free-Modelle behalten ihren
 Bonus. `FACTORY_MODEL` ist die Praeferenz des aktiven Providers (Bonus), kein harter
-Pin; nur `FACTORY_ROUTE_STRATEGY=pinned` pinnt es wieder, ein explizites `job.model`
-pinnt immer. Ein Fetch markiert frueher entdeckte, nicht mehr gemeldete Modelle als
+Pin; `FACTORY_ROUTE_STRATEGY=pinned` pinnt es nur, wenn es im Pool liegt, und ein
+explizites `job.model` pinnt ebenfalls nur ein ausgewaehltes Pool-Modell. Ein Fetch markiert frueher entdeckte, nicht mehr gemeldete Modelle als
 deaktiviert (`stale`), statt sie weiter zu routen. Preise sind Anzeige und
 Entscheidungshilfe, keine erfundene Kostenrechnung.
 Base-URLs werden

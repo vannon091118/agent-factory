@@ -27,6 +27,9 @@ export const DB_FILE = process.env.FACTORY_DB
 mkdirSync(path.dirname(DB_FILE), { recursive: true })
 
 const db = new DatabaseSync(DB_FILE)
+// Vor dem Schema festhalten, ob das eine bestehende Installation ist. Nur sie
+// bekommt die einmalige Template-Startauswahl; eine frische DB startet frei.
+const hadProviderModels = Boolean(db.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'provider_models'").get())
 
 // FULL statt NORMAL: ein Commit ist erst durable, wenn er auf der Platte liegt.
 // WAL haelt Leser und Schreiber auseinander, busy_timeout verhindert harte Fehler.
@@ -394,6 +397,13 @@ if (!hasColumn('provider_models', 'pool')) {
     throw error
   }
 }
+// Bestehende Installationen haben bisher implizit ueber Template-Modelle
+// geroutet. Damit sie nach dem Upgrade nicht ohne Auswahl dastehen, bekommen
+// sie einmalig eine Startauswahl; frische DBs bleiben bewusst leer.
+if (!db.prepare("SELECT value FROM meta WHERE key = 'template_pool_seed'").get()) {
+  db.prepare("INSERT INTO meta(key, value) VALUES ('template_pool_seed', ?)").run(hadProviderModels ? 'pending' : 'done')
+}
+
 // Globaler Schema-Anker: v1. Es gibt absichtlich keine versionierte Migrationskette;
 // fehlende Spalten/Tabellen werden additiv und idempotent ergaenzt.
 db.prepare(`INSERT INTO meta(key, value) VALUES ('schema', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run()
