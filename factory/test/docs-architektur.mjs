@@ -1,8 +1,9 @@
 // Anker-Check fuer docs/ARCHITEKTUR.md. Das Dokument ist eine Landkarte mit
-// Zeilenankern; jede Umsortierung im Code macht sie still falsch, und niemand
-// liest 183 Zeilen gegen den Baum. Dieser Lauf misst beides: die Behauptungen
-// im Dokument (Modulzahl, Zyklen, Groessen, Zeilenanker) gegen den echten
-// Baum. Rot heisst: Doku und Code widersprechen sich — nicht: Code kaputt.
+// Zeilenankern und Zahlen; jede Umsortierung im Code macht sie still falsch,
+// und niemand liest 190 Zeilen gegen den Baum. Dieser Lauf misst beides: die
+// Behauptungen im Dokument (Modulzahl, UI-Module, Einstiege, Zyklen, Groessen,
+// Zeilenanker, Trace-Dichte) gegen den echten Baum. Rot heisst: Doku und Code
+// widersprechen sich — nicht: Code kaputt.
 //
 // Bewusst NICHT im Gate (factory/test/verify.mjs): dort haengen die
 // Erwartungszahlen EXPECTED/SELF_EXPECTED an einer festen Summe, und ein
@@ -17,12 +18,16 @@ const root = path.resolve(here, '../..')
 const DOC = 'docs/ARCHITEKTUR.md'
 
 let failed = 0
-const ok = (name, condition, detail = '') => {
-  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
-  else {
-    failed += 1
-    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
+// Eine Pruefung, zwei Ausgaenge. Bei Rot werden ALLE Verletzungen gelistet:
+// eine abgeschnittene Liste zwingt zum Blindflug beim Reparieren.
+const report = (name, faults, passDetail) => {
+  if (!faults.length) {
+    console.log(`PASS  ${name}${passDetail ? ` — ${passDetail}` : ''}`)
+    return
   }
+  failed += 1
+  console.log(`FAIL  ${name} — ${faults.length} Verletzung(en)`)
+  for (const fault of faults) console.log(`        · ${fault}`)
 }
 
 const abs = (rel) => path.join(root, rel)
@@ -35,6 +40,10 @@ const lineCount = (rel) => {
   return text.endsWith('\n') ? parts - 1 : parts
 }
 const lineAt = (rel, line) => (source(rel).split('\n')[line - 1] ?? '').trim()
+const claim = (pattern) => {
+  const match = doc.match(pattern)
+  return match ? match.slice(1) : null
+}
 
 if (!fs.existsSync(abs(DOC))) {
   console.error(`FAIL  docs.exists — ${DOC} fehlt`)
@@ -42,7 +51,24 @@ if (!fs.existsSync(abs(DOC))) {
 }
 const doc = source(DOC)
 
-// --- 1. Modulzahl ---------------------------------------------------------
+// Pfade im Dokument sind relativ: mal ab Repo-Wurzel, mal ab `factory/`, mal
+// ab `factory/lib/`. Diese Auflösung ist die einzige Stelle, die das rät — und
+// sie rät nur gegen existierende Dateien, nie gegen Wunschdenken.
+const CANDIDATES = [
+  '', 'factory', 'factory/lib', 'factory/ui', 'factory/test',
+  'factory/lib/patcher', 'factory/lib/orchestrator', 'factory/lib/db',
+  'factory/lib/routing', 'factory/lib/tools', 'factory/lib/scoring',
+  'factory/lib/mission', 'factory/lib/release',
+]
+const resolveRef = (ref) => {
+  for (const dir of CANDIDATES) {
+    const rel = dir ? `${dir}/${ref}` : ref
+    if (fs.existsSync(abs(rel)) && fs.statSync(abs(rel)).isFile()) return rel
+  }
+  return null
+}
+
+// --- 1. Modulzahl, UI-Module, Einstiege -----------------------------------
 const modules = []
 const walk = (dir) => {
   for (const entry of fs.readdirSync(abs(dir), { withFileTypes: true })) {
@@ -52,26 +78,66 @@ const walk = (dir) => {
   }
 }
 walk('factory/lib')
-const claimModules = doc.match(/(\d+)\s+Module unter `factory\/lib\/\*\*`/)
-ok('docs.module_count',
-  Boolean(claimModules) && Number(claimModules[1]) === modules.length,
-  `Dokument ${claimModules ? claimModules[1] : 'ohne Angabe'}, Baum ${modules.length}`)
 
-// --- 2. Importgraph: tote Kanten und Zyklen -------------------------------
+const uiModules = fs.readdirSync(abs('factory/ui'), { withFileTypes: true })
+  .filter((entry) => entry.isFile() && entry.name.endsWith('.js'))
+  .map((entry) => `factory/ui/${entry.name}`)
+  .sort()
+
+const entries = fs.readdirSync(abs('factory'), { withFileTypes: true })
+  .filter((entry) => entry.isFile() && entry.name.endsWith('.mjs'))
+  .map((entry) => `factory/${entry.name}`)
+  .sort()
+
+const moduleClaim = claim(/(\d+)\s+Module unter `factory\/lib\/\*\*`/)
+report('docs.module_count',
+  !moduleClaim || Number(moduleClaim[0]) !== modules.length
+    ? [`Dokument ${moduleClaim ? moduleClaim[0] : 'ohne Angabe'}, Baum ${modules.length} Module`]
+    : [],
+  `${modules.length} Module`)
+
+const uiClaim = claim(/(\d+)\s+UI-Module unter `factory\/ui\/\*\.js`/)
+report('docs.ui_modules',
+  !uiClaim || Number(uiClaim[0]) !== uiModules.length
+    ? [`Dokument ${uiClaim ? uiClaim[0] : 'ohne Angabe'}, Baum ${uiModules.length} UI-Module`]
+    : [],
+  `${uiModules.length} UI-Module`)
+
+const entryClaim = claim(/(\d+)\s+ausf(?:ü|ue)hrbare\s+Einstiege unter `factory\/\*\.mjs`/)
+report('docs.entries',
+  !entryClaim || Number(entryClaim[0]) !== entries.length
+    ? [`Dokument ${entryClaim ? entryClaim[0] : 'ohne Angabe'}, Baum ${entries.length} Einstiege (${entries.join(', ')})`]
+    : [],
+  `${entries.length} Einstiege: ${entries.map((rel) => path.basename(rel)).join(', ')}`)
+
+// --- 2. Importgraph: tote Kanten, Zyklen, Lazy-Kanten --------------------
+// Zwei Sorten Kante, zwei Sorten Aussage. STATISCH wird beim Laden gezogen:
+// `from './…'` (auch `export … from`), `import './…'`. DYNAMISCH ist
+// `import('./…')` im Funktionsrumpf — der bewusste Lazy-Bruch gegen den
+// statischen Zyklus. Der erste Anlauf las nur `from '…'` und war damit blind
+// für die Nebenwirkungs-Importe, mit denen man einen Zyklus am unauffälligsten
+// baut.
+const isComment = (text, index) => /^(\/\/|\*|\/\*)/.test(text.slice(0, index).split('\n').pop().trim())
 const edges = new Map()
 const dangling = []
+const dynamicEdges = []
 for (const rel of modules) {
+  const text = source(rel)
   const targets = []
-  for (const match of source(rel).matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)) {
-    if (!match[1].startsWith('.')) continue
-    const target = path.resolve(path.dirname(abs(rel)), match[1])
+  for (const match of text.matchAll(/\bfrom\s*['"]([^'"]+)['"]|\bimport\s*['"]([^'"]+)['"]/g)) {
+    const spec = match[1] || match[2]
+    if (!spec.startsWith('.') || isComment(text, match.index)) continue
+    const target = path.resolve(path.dirname(abs(rel)), spec)
     if (fs.existsSync(target)) targets.push(target)
-    else dangling.push(`${rel} → ${match[1]}`)
+    else dangling.push(`${rel} → ${spec}`)
   }
   edges.set(abs(rel), targets)
+  for (const match of text.matchAll(/\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    if (!match[1].startsWith('.')) continue
+    dynamicEdges.push(`${rel} → ${match[1]}`)
+  }
 }
-ok('docs.imports_resolve', dangling.length === 0,
-  dangling.slice(0, 3).join(' | ') || `${modules.length} Module, keine toten Importe`)
+report('docs.imports_resolve', dangling, `${modules.length} Module, keine toten Importe`)
 
 const colour = new Map()
 const cycles = []
@@ -86,23 +152,58 @@ const visit = (node, trail) => {
   colour.set(node, 2)
 }
 for (const node of edges.keys()) if (!colour.get(node)) visit(node, [])
-const claimCycles = doc.match(/(\d+)\s+\*{0,2}Zyklen\*{0,2}\s+über\s+(\d+)\s+Knoten/)
-ok('docs.import_cycles',
-  cycles.length === 0 && Boolean(claimCycles) && Number(claimCycles[1]) === 0 && Number(claimCycles[2]) === modules.length,
-  cycles.length
-    ? cycles.slice(0, 2).join(' | ')
-    : `${modules.length} Knoten, Dokument ${claimCycles ? `${claimCycles[1]} Zyklen / ${claimCycles[2]} Knoten` : 'ohne Angabe'}`)
+const cycleClaim = claim(/(\d+)\s+\*{0,2}Zyklen\*{0,2}\s+über\s+(\d+)\s+Knoten/)
+const cycleFaults = [...cycles]
+if (!cycleClaim) cycleFaults.push('Dokument nennt keine Zykluszahl ("N Zyklen über M Knoten")')
+else if (Number(cycleClaim[0]) !== cycles.length || Number(cycleClaim[1]) !== modules.length) {
+  cycleFaults.push(`Dokument ${cycleClaim[0]} Zyklen / ${cycleClaim[1]} Knoten, Baum ${cycles.length} Zyklen / ${modules.length} Knoten`)
+}
+report('docs.import_cycles', cycleFaults, `${modules.length} Knoten, 0 statische Zyklen`)
 
-// --- 3. Groessenangaben der Einstiegstabelle ------------------------------
-// Nur die Tabelle aus Abschnitt 1 hat die Form | `pfad` | zahl | ... und ist
-// damit eindeutig lesbar. Andere Groessenangaben stehen als Prosa daneben.
+// Lazy-Kanten werden gezaehlt, nicht weggeredet. Waechst ihre Zahl, muss das
+// Dokument nachziehen — sonst behauptet es wieder eine rein statische Welt.
+const dynamicClaim = claim(/(\d+)\s+dynamische\s+`import/)
+report('docs.dynamic_imports',
+  !dynamicClaim || Number(dynamicClaim[0]) !== dynamicEdges.length
+    ? [`Dokument ${dynamicClaim ? dynamicClaim[0] : 'ohne Angabe'}, Baum ${dynamicEdges.length} dynamische Kanten`, ...dynamicEdges]
+    : [],
+  `${dynamicEdges.length} dynamische Lazy-Kanten`)
+
+// --- 3. Groessenangaben ---------------------------------------------------
+// (a) Einstiegstabelle: die einzige Tabellenform | `pfad` | zahl | ...
 const sizeClaims = [...doc.matchAll(/^\|\s*`([^`|]+\.(?:mjs|js))`\s*\|\s*(\d+)\s*\|/gm)]
   .map((match) => ({ rel: match[1], want: Number(match[2]) }))
 const sizeFaults = sizeClaims
-  .filter((claim) => !fs.existsSync(abs(claim.rel)) || lineCount(claim.rel) !== claim.want)
-  .map((claim) => `${claim.rel}: Dokument ${claim.want}, Baum ${fs.existsSync(abs(claim.rel)) ? lineCount(claim.rel) : 'Datei fehlt'}`)
-ok('docs.sizes', sizeClaims.length >= 3 && sizeFaults.length === 0,
-  sizeFaults.slice(0, 4).join(' | ') || `${sizeClaims.length} Groessenangaben stimmen`)
+  .filter((entry) => !fs.existsSync(abs(entry.rel)) || lineCount(entry.rel) !== entry.want)
+  .map((entry) => `${entry.rel}: Dokument ${entry.want}, Baum ${fs.existsSync(abs(entry.rel)) ? lineCount(entry.rel) : 'Datei fehlt'}`)
+report('docs.sizes', sizeClaims.length >= 3 ? sizeFaults : ['Einstiegstabelle nicht gefunden'], `${sizeClaims.length} Groessenangaben`)
+
+// (b) Release-Zeile: `pfad` + `pfad/{a,b,c}.mjs` + "345 + 296/173/90/101 Zeilen".
+// Die Zahlen haengen an der Reihenfolge des Dokumenttexts; wer sie umsortiert,
+// bekommt hier Rot, nicht eine still falsche Landkarte.
+const releaseFaults = []
+const releaseRow = doc.split('\n').find((row) => /\d+\s*\+\s*[\d/]+\s+Zeilen/.test(row) && /\{/.test(row))
+if (!releaseRow) {
+  releaseFaults.push('Release-Zeile mit "N + a/b/c Zeilen" fehlt im Dokument')
+} else {
+  const plain = [...releaseRow.matchAll(/`([^`{}]+\.mjs)`/g)].map((match) => match[1])
+  const braced = /`([^`{]+)\{([^}]+)\}\.mjs`/.exec(releaseRow)
+  const counts = /(\d+)\s*\+\s*([\d/]+)\s+Zeilen/.exec(releaseRow)
+  const names = braced ? braced[2].split(',').map((name) => `${braced[1]}${name.trim()}.mjs`) : []
+  const paths = [...plain.slice(0, plain.length ? 1 : 0), ...names]
+  const nums = counts ? [Number(counts[1]), ...counts[2].split('/').map(Number)] : []
+  if (paths.length !== nums.length) {
+    releaseFaults.push(`Dokument nennt ${paths.length} Pfade (${paths.join(', ')}) zu ${nums.length} Zahlen`)
+  } else {
+    for (let i = 0; i < paths.length; i += 1) {
+      const rel = resolveRef(paths[i])
+      if (!rel) { releaseFaults.push(`${paths[i]}: Datei fehlt`); continue }
+      const actual = lineCount(rel)
+      if (actual !== nums[i]) releaseFaults.push(`${paths[i]}: Dokument ${nums[i]}, Baum ${actual}`)
+    }
+  }
+}
+report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (345 + 296/173/90/101)')
 
 // --- 4. Anker mit Sollinhalt --------------------------------------------
 // Die tragenden Anker des Dokuments. Der Sollinhalt ist die halbe Miete: eine
@@ -177,26 +278,12 @@ for (const [rel, line, needle] of ANKER) {
   if (!text) { anchorFaults.push(`${ref}: leer oder ausserhalb (${lineCount(rel)} Zeilen)`); continue }
   if (!text.includes(needle)) anchorFaults.push(`${ref}: erwartet "${needle}", dort steht "${text.slice(0, 60)}"`)
 }
-ok('docs.anchors', ANKER.length >= 30 && anchorFaults.length === 0,
-  anchorFaults.slice(0, 4).join(' | ') || `${ANKER.length} Anker mit Sollinhalt`)
+report('docs.anchors', ANKER.length >= 30 ? anchorFaults : ['Ankertabelle zu klein'], `${ANKER.length} Anker mit Sollinhalt`)
 
 // --- 5. Jeder Anker im Dokument loest auf --------------------------------
 // Zweiter Durchgang ohne Tabelle: jeder `pfad:zeile`-Anker im Text muss auf
 // eine existierende Datei und eine existierende Zeile zeigen. Kurzformen
 // (`:292`, `:80/:86/:87`) erben die Datei aus derselben Zeile.
-const CANDIDATES = [
-  '', 'factory', 'factory/lib', 'factory/ui', 'factory/test',
-  'factory/lib/patcher', 'factory/lib/orchestrator', 'factory/lib/db',
-  'factory/lib/routing', 'factory/lib/tools', 'factory/lib/scoring',
-  'factory/lib/mission', 'factory/lib/release',
-]
-const resolveRef = (ref) => {
-  for (const dir of CANDIDATES) {
-    const rel = dir ? `${dir}/${ref}` : ref
-    if (fs.existsSync(abs(rel)) && fs.statSync(abs(rel)).isFile()) return rel
-  }
-  return null
-}
 const sweepFaults = []
 let swept = 0
 for (const row of doc.split('\n')) {
@@ -220,20 +307,22 @@ for (const row of doc.split('\n')) {
     swept += 1
   }
 }
-ok('docs.anchor_sweep', swept >= 20 && sweepFaults.length === 0,
-  sweepFaults.slice(0, 4).join(' | ') || `${swept} Anker im Text loesen auf`)
+report('docs.anchor_sweep', swept >= 20 ? sweepFaults : [...sweepFaults, 'zu wenige Anker gefunden'], `${swept} Anker im Text loesen auf`)
 
 // --- 6. Trace-Dichte im runJob-Block ------------------------------------
-// Die Zahl 25 haengt an den Grenzen 204–827. Aendert sich der Block, faellt
-// hier auf, dass das Dokument die alte Grenze behauptet.
+// Die Zahl haengt an den Grenzen 204–827. Aendert sich der Block, faellt hier
+// auf, dass das Dokument die alte Grenze behauptet.
 const runJob = source(ORCH).split('\n').slice(203, 827)
 const traceCalls = runJob.filter((line) => /await trace\(/.test(line)).length
-const claimTraces = doc.match(/(\d+)\s+`await trace/)
-ok('docs.runjob_traces', Boolean(claimTraces) && Number(claimTraces[1]) === traceCalls,
-  `Dokument ${claimTraces ? claimTraces[1] : 'ohne Angabe'}, runJob 204–827 ${traceCalls}`)
+const traceClaim = claim(/(\d+)\s+`await trace/)
+report('docs.runjob_traces',
+  !traceClaim || Number(traceClaim[0]) !== traceCalls
+    ? [`Dokument ${traceClaim ? traceClaim[0] : 'ohne Angabe'}, runJob 204–827 ${traceCalls}`]
+    : [],
+  `${traceCalls} Trace-Aufrufe in runJob 204–827`)
 
 if (failed) {
   console.error(`Doku-Anker rot: ${failed} Pruefung(en). ${DOC} passt nicht mehr zum Baum.`)
   process.exit(1)
 }
-console.log(`Doku-Anker gruen: ${DOC} passt zum Baum (${modules.length} Module).`)
+console.log(`Doku-Anker gruen: ${DOC} passt zum Baum (${modules.length} Module, ${uiModules.length} UI-Module, ${entries.length} Einstiege).`)
