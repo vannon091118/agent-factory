@@ -28,8 +28,8 @@ Geprueft wird:
   `release-service.mjs`, `domain/hierarchy.mjs`, `domain/contract.mjs`,
   `server.mjs`, `mcp.mjs`, `factory/hooks`, `factory/ui`, `factory/roles`,
   `factory/jobs`, `factory/contracts`, `factory/providers`, `skill`,
-  `factory/config.json`, `package.json`, `package-lock.json` und `.github`.
-  Der Mensch im optionalen
+  `factory/config.json`, `package.json`, `package-lock.json`, `.github` und
+  `.githooks`. Der Mensch im optionalen
   IDE-Adapter meldet sich als Rolle `host` **mit** `hostAdapter: true` und
   bleibt vom Runtime-Schutz ausgenommen; eine Daemon-Rolle `host` ist
   reserviert und kann nicht schreiben.
@@ -67,7 +67,8 @@ installiert.
 npm run test:hooks
 ```
 
-Der Test laeuft in `npm test` und damit im CI. Er deckt Rollenmatrix,
+Der Test laeuft in `npm test` und damit im Pre-Push-Gate (`.githooks/pre-push`,
+aktiviert mit `npm run hooks:install`). Er deckt Rollenmatrix,
 Pfadgrenzen (inkl. `./`, absolute Pfade, Blatt- und dangling Symlinks),
 Runtime-/UI-Schutz, `search_code`, Freigabe-Scopes, die Einreichbarkeit aller
 Job-Templates, die Werkzeugmatrix und den Adapter-Exitcode ab.

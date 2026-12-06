@@ -4,7 +4,7 @@ import { readFile, readdir, stat, lstat, writeFile, mkdir, realpath } from 'node
 import { ROOT } from './store.mjs'
 import { HIERARCHY, MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
 import { repairChild, releaseChild, runApprovedTest } from './self-repair.mjs'
-import { isProtectedPath, isWriteProtectedPath } from './paths.mjs'
+import { isProtectedPath, isWriteProtectedPath, isWalkSkipped } from './paths.mjs'
 import { WRITE_ROLES } from './domain/hierarchy.mjs'
 import { preToolUse, postToolUse } from './hooks.mjs'
 import { trace } from './trace.mjs'
@@ -14,7 +14,7 @@ export { HIERARCHY } from './dispatch.mjs'
 // Die Sperrliste lebt in ./paths.mjs und wird mit der Test-Kopie geteilt.
 // Eine eigene Kopie hier war der Grund, warum `factory/secrets` in der
 // Sandbox fehlte und im Alltagspfad offen blieb.
-const SKIP = new Set(['node_modules', '.git', 'factory/data', 'factory/test/.tmp', '.freebuff'])
+
 
 // Schreiben ist keine allgemeine Modellfaehigkeit. Nur der Editor bekommt die
 // beiden mutierenden Werkzeuge; alle anderen Rollen sehen sie nicht einmal.
@@ -332,7 +332,7 @@ async function runTool(name, args = {}, context = {}) {
         if (hits.length >= 80 || scanned > 4000) return
         if (e.isSymbolicLink()) continue
         const rel = path.relative(root, path.join(dir, e.name)).split(path.sep).join('/')
-        if (SKIP.has(rel) || SKIP.has(e.name)) continue
+        if (isWalkSkipped(rel) || isWalkSkipped(e.name)) continue
         if (isProtectedPath(rel)) continue
         if (e.isDirectory()) {
           await walk(path.join(dir, e.name))

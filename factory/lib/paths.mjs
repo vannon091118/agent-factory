@@ -6,18 +6,15 @@
 // Immer gesperrt: nie lesen, nie schreiben, nie kopieren. Pfade relativ zum
 // Repo-Root, ohne fuehrenden Slash.
 export const PROTECTED_PATHS = Object.freeze([
-  'factory/.env',
-  'factory/.env.docker',
-  '.env',
-  '.env.docker',
+  // `.env`-Varianten deckt isEnvFile() ab; hier stehen nur die Pfade, die
+  // kein Dateiname allein ausdrueckt.
   '.agents/.cloud-attachments',
+  // Historie und Guard-Evidenz sind kein Modell-Eingang.
+  '.git',
+  'factory/state',
   'factory/data',
   'factory/test/.tmp',
   'factory/secrets',
-  // Die Guard-Evidenz der internen Hooks ist kein Modell-Eingang.
-  'factory/state',
-  // Historie und Hooks duerfen nicht ueber das Modell gelesen oder umgebaut werden.
-  '.git',
   // W ist der read-only Workspace. E (`factory/workspaces/edit`) bleibt
   // bewusst schreibbar; gesperrt wird nur der read-only Zweig.
   'factory/workspaces/W',
@@ -28,6 +25,7 @@ export const PROTECTED_PATHS = Object.freeze([
 // IDE-Adapter (Rolle `host`) bleibt davon ausgenommen.
 export const WRITE_PROTECTED_PATHS = Object.freeze([
   '.github',
+  '.githooks',
   'package.json',
   'package-lock.json',
   'factory/config.json',
@@ -52,6 +50,12 @@ export const WRITE_PROTECTED_PATHS = Object.freeze([
   'factory/server.mjs',
   'skill',
 ])
+
+// Reine Walk-Pfade (Suche/Verzeichnislauf): dasselbe Wissen wie
+// COPY_ONLY_SKIPS, deshalb eine Funktion statt einer zweiten Liste in tools.mjs.
+export function isWalkSkipped(value) {
+  return isCopySkipped(value)
+}
 
 // Zusaetzlich nur fuer die Test-Kopie: Historie, Abhaengigkeiten und
 // Werkzeugzustaende gehoeren nicht in eine Sandbox-Kopie.

@@ -1,13 +1,21 @@
 // Standard-Verifikation (nativ): E2E, alle Rotationsfaelle, Rotations-State und
 // der run-all-Fehlerpfad. Jeder Teil hat seine eigene Erwartung; eine globale
 // Summe besitzt die Teile nicht mehr. Die Docker-Nutzerfaelle laufen ueber den
-// eigenen Befehl (`npm run test:docker:all`, hier `--docker`) und sind im CI
-// Pflicht. Ohne Docker ist der native Lauf gruen und sagt ehrlich, was fehlt.
+// eigenen Befehl (`npm run test:docker:all`, hier `--docker`; `--docker-only`
+// faehrt nur die Containerfaelle). GitHub Actions laufen auf diesem Account
+// nicht; das Pflichtgate ist der Pre-Push-Hook (`.githooks/pre-push`, aktiviert
+// mit `npm run hooks:install`). Ohne Docker ist der native Lauf gruen.
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
+// Das Gate haengt an einer Pro-Klon-Konfiguration. Ein Hinweis ist billiger
+// als ein stiller Ausfall: wer den Hook nicht installiert, erfaehrt es hier.
+const hookPath = spawnSync('git', ['config', 'core.hooksPath'], { encoding: 'utf8' }).stdout.trim()
+if (hookPath !== '.githooks') {
+  console.error('Hinweis: Pre-Push-Gate nicht aktiv — `npm run hooks:install` setzt es.')
+}
 const ROTATION_CASES = [
   'routing-hot-peak-pinned',
   'routing-provider-model-candidates',
@@ -46,6 +54,11 @@ const EXPECTED = {
 const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
 let failed = false
 const wantsDocker = process.argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
+// Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
+const dockerOnly = process.argv.includes('--docker-only')
+// Fuer die Zusammenfassung zaehlt jeder Docker-Modus, auch der reine.
+const ranDocker = wantsDocker || dockerOnly
+const part = (value, expected) => (dockerOnly ? 'skip' : `${value}/${expected}`)
 
 function run(name, script, env = process.env, timeout = 300000) {
   const result = spawnSync(process.execPath, [path.join(here, script)], {
@@ -73,6 +86,7 @@ function run(name, script, env = process.env, timeout = 300000) {
   return { result, stdout, pass, fail }
 }
 
+if (!dockerOnly) {
 // 1. Interne Guards und Rollenrechte: keine Datei-, Job- oder Git-Aktion
 //    kommt an dieser Schicht vorbei.
 const hooks = run('hooks', 'hooks.mjs', process.env, 60000)
@@ -140,11 +154,13 @@ for (const [name, expected] of Object.entries(SELF_EXPECTED)) {
   }
 }
 
+}
+
 // 6. Docker-Nutzerfaelle: nur auf ausdruecklichen Wunsch (`--docker` bzw.
-//    FACTORY_DOCKER_E2E=1), im CI verpflichtend. Ohne Docker ist der native
-//    Lauf gruen und sagt ehrlich, dass die Containerabnahme nicht lief.
-if (!wantsDocker) {
-  console.log('SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (im CI Pflicht)')
+//    FACTORY_DOCKER_E2E=1). Ohne Docker ist der native Lauf gruen und sagt
+//    ehrlich, dass die Containerabnahme nicht lief.
+if (!wantsDocker && !dockerOnly) {
+  console.log('SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)')
 } else {
   for (const caseId of DOCKER_CASES) {
     const env = { ...process.env, FACTORY_DOCKER_E2E_CASE: caseId }
@@ -169,7 +185,7 @@ if (!wantsDocker) {
   if (counts.docker !== EXPECTED.docker) failed = true
 }
 
-console.log(`SUMMARY  domain=${counts.domain}/${EXPECTED.domain} release=${counts.release}/${EXPECTED.release} releaseApi=${counts.releaseApi}/${EXPECTED.releaseApi} e2e=${counts.e2e}/${EXPECTED.e2e} rotation=${counts.rotation}/${EXPECTED.rotation}`)
-console.log(`SUMMARY  docker=${wantsDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${wantsDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${wantsDocker ? 'gelaufen' : 'nicht gelaufen (CI führt sie aus)'}`)
+console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
+console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
 console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail}`)
 process.exitCode = failed ? 1 : 0

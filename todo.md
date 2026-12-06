@@ -35,18 +35,21 @@ damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 
 `npm test` ist der **native** Lauf ohne Docker: er soll Exit 0 liefern, jeden Teil grün und eine ehrliche Zeile
 `SKIP docker_e2e` statt eines roten „fehlenden Beweises“. In dieser Umgebung wurde er nicht am Stück gefahren; die Teile wurden einzeln geprüft (siehe „Ein Standardlauf, ein Ergebnis“). Die Containerfälle laufen nur
-noch über `npm run test:docker:all` (bzw. `--docker`, `FACTORY_DOCKER_E2E=1`) und sind in
-`.github/workflows/verify.yml` verpflichtend; der CI-Job `native` fährt `npm test`, der Job
-`docker` fährt `npm run test:docker:all`. Jeder Teil hat seine eigene Erwartung
+über `npm run test:docker:all` (bzw. `--docker`, `FACTORY_DOCKER_E2E=1`, `--docker-only`), lokal und freiwillig. **GitHub
+Actions laufen auf diesem Account nicht** — es gibt keinen Workflow. Das Pflichtgate ist
+`npm test` plus der Pre-Push-Hook (`.githooks/pre-push`, aktiviert mit
+`npm run hooks:install`). Jeder Teil hat seine eigene Erwartung
 (`EXPECTED` in `verify.mjs`), eine globale Summe gibt es nicht mehr — ein Teil kann nicht
 mehr stillschweigend für einen anderen einspringen.
 
 - [x] **Eine gemeinsame Pfadliste:** `factory/lib/paths.mjs` mit `PROTECTED_PATHS`
-  (`factory/.env`, `.env`, `factory/secrets`, `factory/workspaces/W`, `factory/data`, …),
-  `isProtectedPath()` und `isCopySkipped()`. `tools.mjs` (Alltagspfad) und
-  `self-repair.mjs` (Test-Kopie) konsumieren dieselbe Quelle; `factory/secrets` fehlt
-  jetzt in keinem der beiden Pfade. `factory/workspaces/edit` bleibt bewusst schreibbar,
-  gesperrt ist nur der read-only Zweig `factory/workspaces/W`.
+  (`factory/secrets`, `factory/state`, `.git`, `factory/workspaces/W`, `factory/data`, …),
+  `WRITE_PROTECTED_PATHS` für den Werkzeug-/UI-Kern, `isProtectedPath()`,
+  `isWriteProtectedPath()`, `isWalkSkipped()` und `isCopySkipped()`. `tools.mjs`
+  (Alltagspfad), `hooks.mjs` und `self-repair.mjs` (Test-Kopie) konsumieren dieselbe
+  Quelle; `factory/secrets` fehlt jetzt in keinem der beiden Pfade.
+  `factory/workspaces/edit` bleibt bewusst schreibbar, gesperrt ist nur der read-only
+  Zweig `factory/workspaces/W`.
 - [x] **E im Test auf Temp:** `docker-user-e2e.mjs`, `docker-empty-workspace-e2e.mjs` und
   `pipeline-docker.mjs` setzen `FACTORY_EDIT_WORKSPACE_DIR` auf ein Temp-Verzeichnis.
   Ein Testlauf schreibt nicht in `factory/workspaces` (nicht ignoriert).
@@ -56,10 +59,15 @@ mehr stillschweigend für einen anderen einspringen.
   (`#jobs [data-job]` → `#drawer.open`).
 - [x] **Audit-Nacharbeiten:** der Empty-Fall schrieb ungültiges YAML in den Override
   (`//`-Kommentar, `path.join` als Literaltext) und hätte nie gestartet — jetzt echtes
-  `${EDIT_DIR}` plus `mkdirSync` vor dem `up`; der CI-Job `native` installiert
-  Chromium (`npm run test:ui:install`), sonst wäre er vor der ersten Prüfung rot;
+  `${EDIT_DIR}` plus `mkdirSync` vor dem `up`; wer die UI-Fälle fährt, installiert
+  Chromium (`npm run test:ui:install`), sonst ist er vor der ersten Prüfung rot;
   die Selbsttests haben eigene Erwartungen; `.env.example`/`.env.sample`
   bleiben lesbar; der Workspace-Copy-Skip ist zurückgebaut.
+- [x] **Ehrliche Korrektur, keine CI-Lüge:** GitHub Actions laufen auf diesem Account
+  nicht (jeder Workflow endet als `startup_failure`). Die Behauptung „im CI Pflicht" ist
+  raus; der Workflow ist gelöscht. Das Pflichtgate ist jetzt `npm test` plus
+  `.githooks/pre-push` (`npm run hooks:install`), der vor jedem Push den nativen Lauf
+  fährt. Docker bleibt lokal und freiwillig, weil es hier keinen Runner gibt.
 - [x] **Zwei echte Fehler dabei gefunden:** `git()` trimmt stdout, der Status-Parser
   schnitt deshalb das erste Zeichen ab (` M app.txt` → `pp.txt`) und verweigerte den
   Commit; das geschlossene Release-Gate riss sich jede Sekunde wieder auf, weil eine
@@ -388,15 +396,15 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
 Kommando: `npm test`
 
 - [x] Die separat gefahrenen nativen Teile enden mit Exit 0. Der Gesamt-Verify-Lauf wurde in dieser Umgebung nicht am Stück ausgeführt; jede Teilung wurde einzeln geprüft.
-- [x] Grüne Teile: Hooks, Domäne, Release, E2E, Rotation und die Selbsttests. Die Release-API konnte hier nicht starten (fehlende Chromium-Systemlibs, kein root/sudo); sie ist im CI-Gate `native` Pflicht und bleibt als lokale Grenze markiert.
+- [x] Grüne Teile: Hooks, Domäne, Release, E2E, Rotation und die Selbsttests. Die Release-API konnte hier nicht starten (fehlende Chromium-Systemlibs, kein root/sudo); sie ist Teil von `npm test` und damit des Pre-Push-Gates, bleibt hier aber als lokale Grenze markiert.
 - [x] Domänenschicht grün: Contract-Validierung, Schwarm-Policy/-Tasks und Event-/Session-Zustand.
 - [x] E2E grün, inklusive `tools.symlink_escape`, `workspace.reason_code` und `contract.v1_accept_v2_reject`.
 - [x] Rotation: alle Fälle tatsächlich ausgeführt (`routing-hot-peak-pinned`, `routing-provider-model-candidates`, `hierarchy-dedupe-second-level`, `mission-stage-handoff-and-gate`, `daemon-http-session-mission`, `session-budget-rebudget`, `compression-rebudget`, `429-fallback-persisted`, `mission-blocked-child`).
-- [x] Docker-Nutzerfälle und der Leer-Katalog-Fall sind im separaten Containerlauf vorgesehen (`npm run test:docker:all`, im CI Pflicht); in dieser Umgebung sind sie nicht gelaufen.
+- [x] Docker-Nutzerfälle und der Leer-Katalog-Fall sind im separaten Containerlauf vorgesehen (`npm run test:docker:all`, lokal und freiwillig); in dieser Umgebung sind sie nicht gelaufen.
 - [x] Gezielte Grenzprüfung: `/tmp/agent-factory-blocker-hierarchy-4.log`, `Hierarchie-Pruefungen grün`; `test_agent_readonly`, `test_agent_prompt`, `test_agent_write_rejected` und `basher_prompt` bestehen.
 - [x] Retry-Semantik im bestehenden E2E-Fall `contract.v1_accept_v2_reject` zusätzlich geprüft: `contract-v2` erzeugt mehrere `job.contract`-Events (Initiallauf plus konfigurierte Korrekturen) und endet danach mit Exit 95. Damit ist die korrigierte README-Aussage verhaltensbasiert belegt, ohne einen neuen Testfall zu zählen.
 - [x] Der Standardlauf pinnt die Fälle nur über die vorhandenen `FACTORY_TEST_CASE`- und `FACTORY_DOCKER_E2E_CASE`-Pfade. Die bestehende Docker-Rotation bleibt unverändert; die manuellen Fälle sind aus der ungepinnten Rotation ausgeschlossen. Fall-IDs, Compose-Projekte und Ports der bestehenden Fälle wurden nicht umdefiniert.
-- [ ] Offene Testgrenzen (nicht Teil des CI-Gates): `test:missions` liest den Diff des echten Repos und ist nach einem cleanen Commit ohne eigenes Fixture rot; `test:delegation` kann unter erschöpften Provider-Kontingenten im Limit-Fall mit Exit 99 enden. Beides ist kein Hook-/Rechtefehler, aber vor einem Gate-Einbau zu isolieren.
+- [ ] Offene Testgrenzen (nicht Teil von `npm test`/Pre-Push): `test:missions` liest den Diff des echten Repos und ist nach einem cleanen Commit ohne eigenes Fixture rot; `test:delegation` kann unter erschöpften Provider-Kontingenten im Limit-Fall mit Exit 99 enden. Beides ist kein Hook-/Rechtefehler, aber vor einem Gate-Einbau zu isolieren.
 
 ### Der neue Fall: Orchestrator-Tool-Batch
 
