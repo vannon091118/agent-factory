@@ -1,0 +1,143 @@
+// Drawer-Ansichten: Akte eines Jobs, Akte eines Agenten, Thread und das
+// Schliessen. Der geteilte Zustand (view, statusCache) kommt als Objekt herein;
+// dieses Modul importiert app.js nicht und haelt keinen eigenen Zustand.
+import { $, esc, toast, api } from '/ui/core.js'
+import { avatar, fmtNum, fmtTime } from '/ui/format.js'
+import { nameFor } from '/ui/cast.js'
+
+export function createDrawer({ view, statusCache, renderGraph, refresh }) {
+  // Akte und Vorgang tragen denselben Kopf: Gesicht, Name, Rolle, Owner, Status.
+  // Zwei Stellen, eine Funktion — sonst laufen die zwei Ansichten auseinander.
+  function agentHead(role, owner, state) {
+    return '<div class="dossier">' + avatar(role, 46) +
+      '<div><span class="dossier-name">' + esc(nameFor(role)) + '</span>' +
+      '<span class="dossier-role">' + esc(role) +
+      (owner ? ' · ' + esc(owner) : '') + (state ? ' · ' + esc(state) : '') + '</span></div></div>'
+  }
+
+  async function openJob(id) {
+    try {
+      const job = await api('/api/jobs/' + encodeURIComponent(id))
+      $('drawer-title').textContent = job.role + ' · ' + job.id.slice(-10)
+      const rows = [
+        ['Status', (job.status || job.state) + (job.exit === undefined ? '' : ' · exit ' + job.exit)],
+        ['Modell', job.model || '—'],
+        ['Erstellt', fmtTime(job.createdAt)],
+        ['Beendet', fmtTime(job.finishedAt)],
+        // Ohne diese Zeile steht in der Akte "blocked · exit 96" und der Grund
+        // (Timeout, Contract-Fehler, Abbruch) ist nirgends lesbar.
+        ...(job.error ? [['Fehler', job.error]] : []),
+        ['Contract', job.contractError ? 'ungültig: ' + job.contractError : job.contract ? 'ok' : '—'],
+        ['Agent', job.agentId || '—'],
+        ['Session', job.sessionId || '—'],
+        ['Workspace', job.workspace || '— (Standard /project)'],
+        ['Key', job.key || '—'],
+        ['Kontext', (job.contextBytes || 0) + ' B von ' + (job.contextWindow || 0) + ' tok'],
+        ['Thread', job.threadId || '—'],
+      ]
+      $('drawer-body').innerHTML =
+        agentHead(job.role, '', (job.status || job.state) + '') +
+        '<div class="kv">' + rows.map((r) => '<span>' + esc(r[0]) + '</span><span' + (r[0] === 'Fehler' ? ' class="bad"' : '') + '>' + esc(r[1]) + '</span>').join('') + '</div>' +
+        '<h2>Auftrag</h2><pre>' + esc(job.task || '') + '</pre>' +
+        (job.context ? '<h2>Kontext</h2><pre>' + esc(job.context.slice(0, 4000)) + '</pre>' : '') +
+        '<h2>Contract</h2><pre>' + esc(JSON.stringify(job.contract, null, 2) || 'null') + '</pre>' +
+        '<h2>Ergebnis</h2><pre>' + esc(job.resultPreview || '(kein Ergebnis)') + '</pre>'
+      view.focusAgent = job.agentId || null
+      view.focusKey = job.key || null
+      if (statusCache.status) renderGraph(statusCache.status, statusCache.routing, statusCache.board, view)
+      $('drawer').classList.add('open')
+      $('drawer').setAttribute('aria-hidden', 'false')
+    } catch (error) {
+      toast('Akte nicht lesbar: ' + error.message)
+    }
+  }
+
+  async function openAgent(id) {
+    try {
+      const data = await api('/api/agents')
+      const agent = (data.agents || []).find((a) => a.id === id)
+      if (!agent) { toast('Agent unbekannt'); return }
+      const history = (data.agents || []).filter((a) => a.role === agent.role)
+        .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+      const rows = [
+        ['Rolle', agent.role],
+        ['Owner', agent.owner],
+        ['Status', agent.state],
+        ['Instanz', agent.id],
+        ['Seit', fmtTime(agent.createdAt)],
+        ['Ruhe seit', fmtTime(agent.retiredAt)],
+        ['Aufträge', String(agent.jobs || 0)],
+        ['Tokens', fmtNum(agent.tokens || 0)],
+      ]
+      $('drawer-title').textContent = agent.role + ' · ' + agent.id.slice(-6)
+      $('drawer-body').innerHTML =
+        agentHead(agent.role, agent.owner, agent.state) +
+        '<div class="kv">' + rows.map((r) => '<span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span>').join('') + '</div>' +
+        '<h2>Übergaben</h2><div class="meta" style="margin-bottom:4px">main → ' + esc(agent.role) + ' · letzte Aufträge</div>' +
+        '<div class="hist">' + (statusCache.jobs || []).filter((j) => j.agentId === agent.id).slice(0, 6).map((j) =>
+          '<div class="hist-row"><b title="' + esc(j.task || '') + '">' + esc((j.task || '').slice(0, 22) || '—') + '</b><span>' + esc((j.status || j.state) + '') + '</span><span>' +
+          fmtNum(j.tokens || 0) + ' tok</span><span>' + Math.round((j.contextWindow || 0) / 1024) + 'k · ' +
+          Math.round((j.contextBytes || 0) / 1024) + 'k ctx</span></div>').join('') + '</div>' +
+        '<h2>Owner-History</h2>' +
+        '<div class="hist">' + history.map((h) =>
+          '<div class="hist-row"><b>' + esc(h.owner) + '</b><span>' + fmtTime(h.createdAt) + '</span><span>' +
+          (h.retiredAt ? 'bis ' + fmtTime(h.retiredAt) : 'aktiv') + '</span><span>' + (h.jobs || 0) + ' jobs</span></div>').join('') + '</div>' +
+        '<h2>Instanz</h2><pre>' + esc(agent.id) + '</pre>'
+      $('drawer').classList.add('open')
+      $('drawer').setAttribute('aria-hidden', 'false')
+    } catch (error) {
+      toast('Agent nicht lesbar: ' + error.message)
+    }
+  }
+
+  function closeDrawer() {
+    // Fokus vor dem Verstecken loesen; sonst blockiert der Browser aria-hidden.
+    if (document.activeElement && $('drawer').contains(document.activeElement)) document.activeElement.blur()
+    $('drawer').classList.remove('open')
+    $('drawer').setAttribute('aria-hidden', 'true')
+    view.focusAgent = null
+    view.focusKey = null
+    if (statusCache.status) renderGraph(statusCache.status, statusCache.routing, statusCache.board, view)
+  }
+
+  async function openThread(id) {
+    try {
+      const board = await api('/api/board')
+      const thread = (board.threads || []).find((t) => t.id === id)
+      if (!thread) { toast('Thread unbekannt'); return }
+      $('drawer-title').textContent = 'Thread · ' + id.slice(-6)
+      $('drawer-body').innerHTML =
+        '<h2>' + esc(thread.title) + '</h2>' +
+        '<div class="meta" style="margin-bottom:10px">' + esc(thread.author) + ' · ' + fmtTime(thread.createdAt) + ' · ' + esc(thread.status) + '</div>' +
+        thread.comments.map((c) => '<div class="comment">' + avatar(c.author, 18) +
+          '<span class="txt"><b>' + esc(c.author) + '</b>' + esc(c.body) + '</span></div>').join('') +
+        '<h2 style="margin-top:14px">Belege</h2>' +
+        '<div class="hist">' + Object.entries(thread.receipts || {}).map(([role, r]) =>
+          '<div class="hist-row"><b>' + esc(role) + '</b><span>' + (r.fetchedAt ? 'abgerufen' : 'zugestellt') +
+          '</span><span>' + (r.seenAt ? 'gelesen' : '—') + '</span><span>' + (r.answeredAt ? 'geantwortet' : '—') + '</span></div>').join('') + '</div>' +
+        '<h2>Antwort als main</h2><textarea id="reply" rows="4" placeholder="Antwort schreiben" style="width:100%"></textarea>' +
+        '<div style="margin-top:8px"><button class="primary" id="reply-send">senden</button></div>'
+      $('drawer').classList.add('open')
+      $('drawer').setAttribute('aria-hidden', 'false')
+      const send = async () => {
+        const body = $('reply').value.trim()
+        if (!body) return
+        try {
+          await api('/api/board/' + encodeURIComponent(id) + '/comments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ author: 'main', body }),
+          })
+          toast('Antwort geschrieben')
+          closeDrawer()
+          refresh()
+        } catch (error) { toast('Fehler: ' + error.message) }
+      }
+      $('reply-send').addEventListener('click', send)
+    } catch (error) {
+      toast('Thread nicht lesbar: ' + error.message)
+    }
+  }
+
+  return { openJob, openAgent, openThread, closeDrawer, agentHead }
+}

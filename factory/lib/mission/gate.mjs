@@ -1,0 +1,106 @@
+// Die Abnahme-Regeln einer Mission: Baumzustand, Stufen-Gate und der
+// Arbeitsbaum, gegen den Evidenz geprueft wird. Reine Leser, kein Lock.
+import { all } from '../db.mjs'
+import { getSession } from '../session-repo.mjs'
+import { getWorkspace } from '../workspaces.mjs'
+import { evidenceProblem } from '../domain/contract.mjs'
+
+const SCOPE_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead', 'thinker', 'atomizer'])
+// Ab diesen Stufen ist eine Kind-Warnung keine Abnahme mehr: sie schlaegt nach
+// oben durch, statt eine Ebene tiefer zu verschwinden.
+const WARNING_STRICT_STAGES = new Set(['harden', 'final-gate'])
+const EVIDENCE_STAGES = new Set(['implement', 'adversarial-review', 'harden', 'final-gate'])
+
+// Belege werden gegen den Arbeitsbaum der Session geprueft. Ohne gebundenen
+// Workspace gibt es keinen Root; evidenceProblem lehnt dann ab, statt zu winken.
+export function evidenceRoot(mission) {
+  try {
+    const session = mission?.session_id ? getSession(mission.session_id) : null
+    const workspace = session?.workspace ? getWorkspace(session.workspace) : null
+    return workspace?.root || null
+  } catch {
+    return null
+  }
+}
+
+export function treeState(jobId, stage = null, root = null) {
+  const rows = all(
+    `WITH RECURSIVE tree(id) AS (
+       SELECT id FROM jobs WHERE parent_id = ?
+       UNION ALL
+       SELECT j.id FROM jobs j JOIN tree t ON j.parent_id = t.id
+     )
+     SELECT rowid, id, parent_id, role, state, exit, contract, replaces_job_id FROM jobs WHERE id IN (SELECT id FROM tree)`,
+    jobId,
+  )
+  // waiting ist kein terminaler Zustand: der Manager lebt, hat aber seinen
+  // Worker freigegeben. Die Stufe darf erst weiterziehen, wenn er nach dem
+  // Kind-Ende wieder aufgenommen und final abgenommen wurde.
+  const active = rows.filter((r) => r.state === 'queued' || r.state === 'running' || r.state === 'waiting').length
+  const failedRows = rows.filter((r) => ['failed', 'blocked', 'retired', 'complete_with_errors', 'cancelled'].includes(r.state) || (r.exit !== null && Number(r.exit) !== 0))
+  // Ein spaeterer erfolgreicher Job derselben Rolle unter demselben Parent ist
+  // die Reparatur des Fehlversuchs. Der alte Job bleibt sichtbar, blockiert
+  // die Mission aber nicht mehr. Sonst waere "bis erfuellt" nach einem Fehler
+  // unerreichbar.
+  const superseded = new Set(failedRows.filter((row) => rows.some((later) =>
+    later.parent_id === row.parent_id &&
+    Number(later.rowid) > Number(row.rowid) &&
+    later.role === row.role &&
+    later.replaces_job_id === row.id &&
+    later.state === 'complete' &&
+    (later.exit === null || Number(later.exit) === 0),
+  )).map((row) => row.id))
+  const rowById = new Map(rows.map((row) => [row.id, row]))
+  const supersededBranch = (row) => {
+    let current = row
+    while (current) {
+      if (superseded.has(current.id)) return true
+      current = rowById.get(current.parent_id)
+    }
+    return false
+  }
+  const failed = failedRows.filter((row) => !supersededBranch(row)).length
+  // Wer delegiert, muss Scope und Abnahme definieren — nicht nur die
+  // SCOPE_ROLES. Ein Blatt (developer, qa) braucht beides laut Schema nicht;
+  // das ist Absicht und in mission.child_role_gate festgehalten.
+  const delegating = new Set(rows.map((row) => row.parent_id))
+  const gateFailed = rows.filter((r) => {
+    if (supersededBranch(r)) return false
+    if (r.state !== 'complete' || (r.exit !== null && Number(r.exit) !== 0)) return false
+    let contract = null
+    try { contract = JSON.parse(r.contract || 'null') } catch {}
+    if (!contract || !['complete', 'complete_with_warnings'].includes(contract.status)) return true
+    if (contract.role !== r.role) return true
+    if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') return true
+    // Kinder belegen ihre Arbeit genauso: eine Phantasie-Evidenz im Kind ist
+    // kein gruener Baum. Ab denselben Stufen wie beim Stufenjob.
+    if (EVIDENCE_STAGES.has(stage)) {
+      const problem = evidenceProblem(contract, root)
+      if (problem) return true
+    }
+    if (!SCOPE_ROLES.has(r.role) && !delegating.has(r.id)) return false
+    return !String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()
+  }).length
+  return { active, failed, gateFailed, total: rows.length }
+}
+
+export function stageGate(job, stage, root = null) {
+  let contract = null
+  try { contract = JSON.parse(job.contract || 'null') } catch {}
+  if (!contract) return 'Contract fehlt'
+  if (!['complete', 'complete_with_warnings'].includes(contract.status)) return `Contract-Status ${contract.status} ist keine Abnahme`
+  if (contract.role !== job.role) return `Contract-Rolle ${contract.role} passt nicht zu ${job.role}`
+  if (EVIDENCE_STAGES.has(stage)) {
+    const problem = evidenceProblem(contract, root)
+    if (problem) return problem
+  }
+  // Dieselbe Warnungssperre wie im Baum (`treeState`): ab `harden` ist eine
+  // Warnung keine Abnahme mehr, egal ob Stufenjob oder Kind.
+  if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') {
+    return stage === 'final-gate'
+      ? 'Endabnahme darf keine Warnungen als Pass verkaufen'
+      : `Warnungen sind ab ${stage} keine Abnahme`
+  }
+  if (!String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()) return 'scope/acceptance fehlt'
+  return null
+}
