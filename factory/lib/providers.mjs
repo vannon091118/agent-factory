@@ -7,18 +7,19 @@ import { effectiveEnv, resolveEnv, ENV_NAMES } from './env.mjs'
 import { keyParts } from './keys.mjs'
 import { resolveCapability } from './model-capabilities.mjs'
 import { cachedCapability } from './capability-cache.mjs'
-import { catalogRows, isFreeModelId } from './model-catalog.mjs'
+import { all, run, tx } from './db.mjs'
+import { catalogRows, isFreeModelId, upsertCatalogModel } from './model-catalog.mjs'
 
 const FILE = path.join(ROOT, 'factory', 'providers', 'index.json')
 const AUTH_STYLES = new Set(['bearer', 'x-api-key', 'none'])
 let cache = null
 let templateIds = new Map()
 
-// Die eine Routing-Wahrheit: nur ein vom Nutzer ausgewaehltes, nicht stale
-// Modell mit Gewicht > 0 ist routbar. `pool` fehlt nur bei Template-Basiszeilen
-// ohne Katalogzeile; die sind implizit ausgewaehlt.
+// Die eine Routing-Wahrheit: nur ein vom Nutzer explizit ausgewaehltes,
+// nicht stale Modell mit Gewicht > 0 ist routbar. Template-Modelle sind
+// Kandidaten wie jedes Fetch-Modell; ohne Katalogzeile sind sie nicht im Pool.
 export function isRoutableModel(model) {
-  return Boolean(model) && model.pool !== false && model.stale !== true && Number(model.weight ?? 1) > 0
+  return Boolean(model) && model.pool === true && model.stale !== true && Number(model.weight ?? 1) > 0
 }
 
 export function routableModels(provider) {
@@ -89,12 +90,18 @@ function applyCatalog(provider) {
     seen.add(model.id)
     const row = byModel.get(model.id)
     // Auch Template-Modelle ohne Pool-Zeile brauchen die Free-Kategorie:
-    // OpenRouters Default ist z. B. ein :free-Modell. Template-Modelle sind
-    // immer Teil des Pools (Gewicht 0 pausiert sie), damit sie nicht durch
-    // einen Fetch-Eintrag zu blossen Kandidaten degradieren.
-    const base = { ...model, free: Boolean(model.free) || isFreeModelId(model.id) }
+    // OpenRouters Default ist z. B. ein :free-Modell. Ohne Katalogzeile ist
+    // ein Template-Modell ein Kandidat, keine stille Routing-Auswahl; erst
+    // + Pool oder eine positive Gewichtsangabe erzeugt die Katalogzeile.
+    const base = {
+      ...model,
+      free: Boolean(model.free) || isFreeModelId(model.id),
+      pool: false,
+      enabled: false,
+      stale: false,
+      weight: 1,
+    }
     const merged = row ? { ...base, ...catalogFields(row) } : base
-    merged.pool = true
     merged.enabled = isRoutableModel(merged)
     return merged
   })
@@ -120,6 +127,24 @@ function cleanHeaders(value) {
     }
   }
   return out
+}
+
+// Einmalige Migration fuer Bestandsinstallationen: Die frueher implizite
+// Template-Auswahl wird als normale Katalogzeile mit pool=1 materialisiert.
+// Danach ist sie abwaehlbar; frische DBs haben den Marker bereits auf 'done'.
+function seedLegacyTemplates(templates) {
+  const state = all("SELECT value FROM meta WHERE key = 'template_pool_seed'")[0]?.value
+  if (state !== 'pending') return
+  tx(() => {
+    for (const provider of templates) {
+      if (provider.retired || !provider.models.length) continue
+      const known = new Set(catalogRows(provider.id).map((row) => row.model))
+      for (const model of provider.models) {
+        if (!known.has(model.id)) upsertCatalogModel(provider.id, { model: model.id, pool: true })
+      }
+    }
+    run("UPDATE meta SET value = 'done' WHERE key = 'template_pool_seed'")
+  })
 }
 
 function load() {
@@ -157,9 +182,11 @@ function load() {
       allowAnyModel: Boolean(p.allowAnyModel),
       headers: cleanHeaders(p.headers),
     }))
-  // Vor dem Overlay festhalten, was wirklich im Template steht: nur diese
-  // Modelle sind ohne Pool-Eintrag schuetzbar/deaktivierbar, nicht loeschbar.
+  // Vor dem Overlay festhalten, was wirklich im Template steht: diese IDs
+  // bleiben als Template-Modelle erkennbar (Free-Kategorie, Stale-Schutz);
+  // Pool und Entfernen laufen fuer alle ueber denselben Katalog.
   templateIds = new Map(cache.map((p) => [p.id, new Set(p.models.map((m) => m.id))]))
+  seedLegacyTemplates(cache)
   cache = cache.map(applyCatalog)
   return cache
 }
@@ -322,9 +349,9 @@ export function providerModel(provider, wanted, env = effectiveEnv(), allowGloba
     priceIn: record?.priceIn ?? null,
     priceOut: record?.priceOut ?? null,
     weight: Number(record?.weight ?? 1),
-    pool: record ? record.pool === true : true,
+    pool: record ? record.pool === true : false,
     stale: record?.stale === true,
-    enabled: record ? isRoutableModel(record) : true,
+    enabled: record ? isRoutableModel(record) : false,
     catalogSource: record?.catalogSource || 'template',
     retired: p.retired,
     docs: p.docs,

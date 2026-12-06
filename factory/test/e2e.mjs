@@ -337,6 +337,15 @@ async function main() {
     if (!(await waitFor(`${base}/api/health`))) throw new Error('Daemon startet nicht:\n' + log)
     ok('daemon.health', `port ${PORT}`)
 
+    // Der Pool ist die Routing-Wahrheit: Das frueher implizite Template-Modell
+    // wird fuer diesen Stub-Lauf explizit ausgewaehlt.
+    const seededModel = await json(`${base}/api/config/models`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'nvidia', model: 'nvidia/nemotron-3.5-super-vl-120b-a12b', pool: true }),
+    })
+    if (!seededModel.saved) throw new Error('E2E-Pool-Auswahl fehlgeschlagen: ' + JSON.stringify(seededModel).slice(0, 300))
+
     const symlink = await symlinkEscapeCheck()
     if (symlink.writableRejected && symlink.readonlyRejected && symlink.readonlyResolverRejected && symlink.wRejected && !symlink.outsideCreated) {
       ok('tools.symlink_escape', 'writable + W-readonly + W-Resolver + echter W-Root abgelehnt, ausserhalb nichts angelegt')
@@ -1161,6 +1170,22 @@ async function fallbackCheck(stubPort) {
   const base = `http://127.0.0.1:${port}`
   try {
     if (!(await waitFor(`${base}/api/health`))) throw new Error('Fallback-Daemon nicht erreichbar:\n' + out.slice(-1500))
+    // Der Fallback-Provider braucht ein explizit ausgewaehltes Pool-Modell;
+    // Template-Modelle sind seit dem freien Pool nur noch Kandidaten.
+    const fallbackPool = await json(`${base}/api/config/models`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'agnes', model: 'agnes-2.5-flash', pool: true }),
+    })
+    if (!fallbackPool.saved) throw new Error('Fallback-Pool-Auswahl fehlgeschlagen: ' + JSON.stringify(fallbackPool).slice(0, 300))
+    // Auch der explizite Mistral-Pin muss im Pool liegen; ohne Key faellt der
+    // Job dann auf das ausgewaehlte Agnes-Modell zurueck.
+    const fallbackPin = await json(`${base}/api/config/models`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ provider: 'mistral', model: 'mistral-large-latest', pool: true }),
+    })
+    if (!fallbackPin.saved) throw new Error('Fallback-Pin-Auswahl fehlgeschlagen: ' + JSON.stringify(fallbackPin).slice(0, 300))
     const created = await json(`${base}/api/jobs`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -1219,6 +1244,12 @@ async function parallelCheck(stubPort) {
   const base = `http://127.0.0.1:${port}`
   try {
     if (!(await waitFor(`${base}/api/health`))) throw new Error('Parallel-Daemon nicht erreichbar:\n' + out.slice(-1200))
+    const parallelPool = await json(`${base}/api/config/models`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'nvidia', model: 'nvidia/nemotron-3.5-super-vl-120b-a12b', pool: true }),
+    })
+    if (!parallelPool.saved) throw new Error('Parallel-Pool-Auswahl fehlgeschlagen: ' + JSON.stringify(parallelPool).slice(0, 300))
     const jobs = []
     for (const suffix of ['a', 'b']) {
       jobs.push(await json(`${base}/api/jobs`, {

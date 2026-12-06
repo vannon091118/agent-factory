@@ -412,20 +412,31 @@ try {
   await waitFor('Drawer offen', () => documentRef.getElementById('drawer').classList.contains('open') && Boolean(documentRef.getElementById('cfg-models-fetch')))
   ok('ui.drawer_opens', true, 'echter Klick auf #config, Drawer offen')
   ok('ui.pool_sections', Boolean(sectionOf('pool')) && Boolean(sectionOf('available')) && Boolean(documentRef.getElementById('cfg-pool-list')), 'getrennte Zonen statt einer Sammelliste')
-  ok('ui.template_im_pool', poolStateOf('gpt-oss:20b') === '1', `Template gpt-oss:20b data-pool=${poolStateOf('gpt-oss:20b')}`)
+  // Template-Modelle sind normale Kandidaten: der echte +Pool- und der
+  // Remove-Button muessen beide funktionieren, ohne Gewicht-0-Ersatz.
+  ok('ui.template_candidate', poolStateOf('gpt-oss:20b') === '0', `Template gpt-oss:20b data-pool=${poolStateOf('gpt-oss:20b')}`)
+  rowOf('gpt-oss:20b').querySelectorAll('button.pool-add')[0].dispatch('click')
+  await waitFor('Template im Pool', () => poolStateOf('gpt-oss:20b') === '1')
+  const templateAdded = poolModel(await configData(), 'gpt-oss:20b')
+  rowOf('gpt-oss:20b').querySelectorAll('button.pool-remove')[0].dispatch('click')
+  await waitFor('Template wieder raus', () => poolStateOf('gpt-oss:20b') === '0')
+  const templateRemoved = poolModel(await configData(), 'gpt-oss:20b')
+  ok('ui.template_add_remove', templateAdded?.pool === true && templateAdded?.enabled === true &&
+    templateRemoved?.pool === false && templateRemoved?.enabled === false && templateRemoved?.weight === 1,
+  JSON.stringify({ added: templateAdded?.pool, removed: templateRemoved?.pool, weight: templateRemoved?.weight }))
 
   // Fetch-Button: echte Handler-Funktion, echter Server, Stub-/models.
   documentRef.getElementById('cfg-models-fetch').dispatch('click')
   await waitFor('Kandidaten nach Fetch', () => poolStateOf('pool/free-chat') === '0' && poolStateOf('pool/paid-chat') === '0')
   ok('ui.fetch_candidates_only', poolStateOf('pool/free-chat') === '0' && poolStateOf('pool/paid-chat') === '0' && poolStateOf('pool/partial-price') === '0', JSON.stringify({ free: poolStateOf('pool/free-chat'), paid: poolStateOf('pool/paid-chat') }))
-  ok('ui.pool_count_after_fetch', /1 im Pool · 3 verfügbar/.test(countText()), countText() + ' (1 Template + 3 Kandidaten)')
+  ok('ui.pool_count_after_fetch', /0 im Pool · 4 verfügbar/.test(countText()), countText() + ' (Template + 3 Kandidaten, nichts vorausgewaehlt)')
   const freeGroup = groupOf('available', 'free')
   const paidGroup = groupOf('available', 'bezahlt / Preis unbekannt')
   ok('ui.fetch_free_group', Boolean(freeGroup) && freeGroup.textContent.includes('pool/free-chat') && metaOf('pool/free-chat').startsWith('free'), metaOf('pool/free-chat'))
   ok('ui.fetch_paid_group', Boolean(paidGroup) && paidGroup.textContent.includes('pool/paid-chat') && metaOf('pool/paid-chat').includes('$0.50 / $1.50 · 1M'), paidGroup?.textContent.slice(0, 160))
   ok('ui.partial_price', metaOf('pool/partial-price').startsWith('Preis n/a'), metaOf('pool/partial-price'))
   const fetchToast = documentRef.getElementById('toast').textContent
-  ok('ui.fetch_toast_count', /· 1 im Pool$/.test(fetchToast) && /^1 im Pool/.test(countText()), JSON.stringify({ toast: fetchToast, count: countText() }))
+  ok('ui.fetch_toast_count', /· 0 im Pool$/.test(fetchToast) && /^0 im Pool/.test(countText()), JSON.stringify({ toast: fetchToast, count: countText() }))
   ok('ui.manual_form_visible', Boolean(documentRef.getElementById('cfg-new-model')?.closest('.cfg-add')) && !documentRef.getElementById('cfg-new-model')?.closest('details'), 'manuelles Hinzufuegen steht nicht mehr hinter details')
   ok('ui.groups_separate', !paidGroup.textContent.includes('pool/free-chat') && !freeGroup.textContent.includes('pool/paid-chat'), 'free und bezahlt sind disjunkt')
   const fetchedConfig = await configData()

@@ -759,10 +759,10 @@ async function runJob(job) {
   })
   const providerId = selection?.providerId || agent?.provider || activeProviderId()
   // Kein stiller Rueckfall auf das Default-Modell: der Pool ist die
-  // Routing-Entscheidung. Ein explizites Job-Modell bleibt ein Pin, ohne
-  // Auswahl und ohne routbares Pool-Modell endet der Job mit einem klaren
-  // Fehler statt mit einem ungefragten Provider-Call.
-  const model = selection?.model || (job.model ? modelConfig(job.model, providerId) : null)
+  // Routing-Entscheidung, auch fuer einen expliziten Pin. Ohne Auswahl und
+  // ohne routbares Pool-Modell endet der Job mit einem klaren Fehler statt
+  // mit einem ungefragten Provider-Call.
+  const model = selection?.model || null
   if (!model) {
     const error = new Error('kein routbares Pool-Modell: Pool-Auswahl, Gewicht, stale, Kontext oder Kapazitaet pruefen')
     error.code = 'no_pool_model'
