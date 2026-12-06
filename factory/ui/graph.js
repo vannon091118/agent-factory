@@ -1,9 +1,16 @@
 // Graph-/Netzansicht: Komposition der SVG-Domaene der UI. Die Geometrie liegt
 // in graph-geometry.js, die Szene (Platten, Kanten, Blase, Spuren) in
-// graph-scene.js. Der Aufrufer reicht Status, Routing, Board und den
-// fokussierten View-Zustand hinein; hier wird nur entschieden, WAS gezeichnet
-// wird, und zwar aus denselben Daten wie vorher.
+// graph-scene.js, die Rechnung (welche Agenten, welche Pings, welche Paare)
+// in scene.js. Der Aufrufer reicht Status, Routing, Board und den fokussierten
+// View-Zustand hinein; hier wird nur entschieden, WAS gezeichnet wird, und
+// zwar aus denselben Daten wie vorher.
+//
+// Die SVG hat drei Ebenen: #bg-layer (Werkstatt), #graph-layer (dieser
+// Inhalt), #fx-layer (das Leben). Nur die mittlere wird hier geschrieben —
+// die anderen bleiben stehen, damit ihre Animationen nicht jedes Mal neu
+// beginnen.
 import { $ } from '/ui/core.js'
+import { swarmScene } from '/ui/scene.js'
 import { W, H, SLOTS, DAEMON, PROVIDER, edgeWidth, loadState } from '/ui/graph-geometry.js'
 import {
   agentNodes,
@@ -20,21 +27,21 @@ import {
 export function renderGraph(status, routing, board = { threads: [] }, view = {}) {
   const host = status.baseUrlHost || status.provider?.host || ''
   const svg = $('graph')
-  const jobs = status.jobs || []
   const keys = routing.keys || []
   const totalRpm = keys.reduce((s, k) => s + k.rpm, 0)
   const limit = Math.max(1, keys.reduce((s, k) => s + k.learnedLimit, 0))
   const ratio = totalRpm / limit
   const cooling = keys.some((k) => k.cooldownMs)
-  const now = Date.now()
-  // Ein Praedikat fuer "laeuft": der Lifecycle (`state`) entscheidet, die
-  // laufende ID aus dem Status ist nur der zweite Beleg fuer Altantworten ohne
-  // `state`. `status` selbst ist der Contract-Ausgang (complete,
-  // invalid_contract) und taugt dafuer nicht. Platte, Daemon, Handoff, Kante
-  // und Buehne lesen denselben Begriff, statt jeweils neu zu raten.
-  const isRunningJob = (j) => !!j && (j.state === 'running' || (!!status.running && j.id === status.running))
-  const currentJob = jobs.find((j) => isRunningJob(j) && j.id === status.running) || jobs.find(isRunningJob) || null
-  const recentJob = jobs.find((j) => j.finishedAt && now - new Date(j.finishedAt).getTime() < 8000)
+
+  // Die Schwarm-Rechnung steht in scene.js: Buehne und Effektebene lesen
+  // dieselben Knoten, dieselben Pings und dieselben Paare. Vorher stand die
+  // Rechnung hier, und die lebende Ebene haette sie ein zweites Mal gebraucht.
+  const scene = swarmScene(status, board)
+  const { jobs, threads, nodes, pingState, pairs, currentJob, recentJob } = scene
+  const activeCount = scene.activeCount
+  // Die Szene bleibt fuer die lebende Ebene liegen: sie rechnet dieselbe
+  // Wahrheit, ohne sie ein zweites Mal zu bauen.
+  view.scene = scene
   const live = !!currentJob || !!recentJob
   const last = jobs.find((j) => j.tokens > 0) || jobs[0]
   // Laufende Anfrage: Schaetzung aus der Prompt-Groesse, sichtbar als "~" markiert.
@@ -42,78 +49,11 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const upEst = currentJob ? '~' : ''
   const downTok = last?.completion || 0
 
-  // Schwarm: Agenten aus Jobs, Forum und dynamisch eingewechselten Rollen.
-  const rank = { open: 4, fetched: 3, seen: 2, done: 1 }
-  const boardRoles = new Set()
-  const pairs = new Map()
-  const pingState = new Map()
-  const threads = board.threads || []
-  for (const t of threads) {
-    const parts = new Set([t.author, ...(t.comments || []).map((c) => c.author), ...(t.pings || []).map((p) => p.role)])
-    parts.delete('main')
-    parts.delete(null)
-    parts.delete(undefined)
-    for (const r of parts) boardRoles.add(r)
-    for (const p of t.pings || []) {
-      const st = rank[p.state] ? p.state : 'done'
-      if ((rank[st] || 0) > (rank[pingState.get(p.role)] || 0)) pingState.set(p.role, st)
-    }
-    const arr = [...parts]
-    for (let i = 0; i < arr.length; i++) {
-      for (let k = i + 1; k < arr.length; k++) {
-        const key = [arr[i], arr[k]].sort().join('|')
-        const edge = pairs.get(key) || { count: 0, state: 'done' }
-        edge.count += 1
-        for (const p of t.pings || []) {
-          if (p.role !== arr[i] && p.role !== arr[k]) continue
-          const st = rank[p.state] ? p.state : 'done'
-          if (rank[st] > rank[edge.state]) edge.state = st
-        }
-        pairs.set(key, edge)
-      }
-    }
-  }
-  const roles = [...new Set([...jobs.slice(0, 12).map((j) => j.role), ...boardRoles, ...(status.dynamic || [])])].slice(0, 6)
-  // Knoten sind Agenteninstanzen, nicht Rollen: mehrere Agenten duerfen dieselbe Rolle tragen.
-  const activeAgents = (status.agents || []).filter((a) => a.state === 'active')
-  // Die Buehne zeigt zuerst, wer arbeitet. Vorher standen dort sechs Instanzen
-  // in Registry-Reihenfolge, waehrend der laufende Job einer ganz anderen
-  // Rolle gehoerte — die Anzeige log ueber den eigenen Kopf. Rang: laufender
-  // Agent, laufende Rolle, offener Ping, letzte Jobs, Token; Gleichstand
-  // entscheidet die id, damit die Buehne nicht bei jedem Poll umsortiert.
-  const runningIds = new Set()
-  const runningRoles = new Set()
-  for (const j of jobs) {
-    if (!isRunningJob(j)) continue
-    if (j.agentId) runningIds.add(j.agentId)
-    if (j.role) runningRoles.add(j.role)
-  }
-  const workOf = (a) => runningIds.has(a.id) ? 4
-    : runningRoles.has(a.role) ? 3
-    : pingState.get(a.role) === 'open' ? 2
-    : (a.jobs || 0) > 0 ? 1 : 0
-  const nodes = activeAgents.slice()
-    .sort((a, b) => workOf(b) - workOf(a) || (b.jobs || 0) - (a.jobs || 0) || (b.tokens || 0) - (a.tokens || 0) || String(a.id).localeCompare(String(b.id)))
-    .slice(0, 6)
-  // Ein laufender Job ohne aktive Instanz darf nicht von der Buehne fallen:
-  // die Rolle bekommt einen synthetischen Knoten, ehrlich als role-<name>.
-  const covered = new Set(nodes.map((a) => a.role))
-  for (const role of runningRoles) {
-    if (covered.has(role)) continue
-    nodes.unshift({ id: 'role-' + role, role, owner: 'main', jobs: 0, tokens: 0, state: 'active' })
-    covered.add(role)
-  }
-  if (nodes.length > 6) nodes.length = 6
-  if (!nodes.length) {
-    // Eine Rolle ohne Agent ist deklariert, nicht aktiv: sie sieht aus wie ein
-    // Knoten, verrichtet aber keine Arbeit. Der Zustand sagt das jetzt auch.
-    for (const role of roles) nodes.push({ id: 'role-' + role, role, owner: 'main', jobs: 0, tokens: 0, state: 'declared' })
-  }
   const color = loadState(ratio, cooling)
   const sig = JSON.stringify([
     view.focusAgent, view.focusKey,
     jobs.map((j) => [j.id, j.parentId || null, j.provider || null, j.state, j.finishedAt || null]),
-    activeAgents.length,
+    activeCount,
     nodes.map((a) => [a.id, a.role, a.owner, a.jobs, a.tokens, pingState.get(a.role) || null]),
     [...pairs].map(([k, v]) => [k, v.count, v.state]),
     live, totalRpm, limit, cooling, upTok, downTok, status.provider, status.running, status.dynamic,
@@ -149,19 +89,25 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   parts.push(...forumEdges({ pairs, nodeOfRole, posOf }))
   const roleOfJob = new Map(jobs.map((j) => [j.id, j.role]))
   parts.push(...delegationEdges({ jobs, roleOfJob, nodeOfRole, posOf }))
-  parts.push(...agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy }))
+  parts.push(...agentNodes({ nodes, posOf, view, currentJob, jobs, now: Date.now(), runningRoles: scene.runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy }))
   const bubble = speechBubble({ threads, nodeOfRole, posOf, nodes, dx, dy, px, py })
   if (bubble) parts.push(bubble)
   parts.push(daemonNode({ dx, dy, live, currentJob, recentJob }))
   parts.push(providerNode({ px, py, live, stroke, status }))
   parts.push(...lanes({ dx, dy, px, py, stroke, live, dur, upW, downW, upEst, upTok, downTok, keys, totalRpm, limit, cooling, host }))
   parts.push(...keyTrack({ keys, dy, currentJob, view }))
-  if (activeAgents.length > nodes.length) {
-    parts.push('<text class="edge-tag" x="16" y="' + (H - 14) + '">+' + (activeAgents.length - nodes.length) + ' weitere in der Akte</text>')
+  if (activeCount > nodes.length) {
+    parts.push('<text class="edge-tag" x="16" y="' + (H - 14) + '">+' + (activeCount - nodes.length) + ' weitere in der Akte</text>')
   }
   parts.push('<text class="edge-tag" x="' + (W / 2 + 140) + '" y="' + (H - 14) + '" text-anchor="middle">dicke = payload · farbe = auslastung · richtung = fluss</text>')
 
-  svg.innerHTML = parts.join('')
+  // Nur die mittlere Ebene wird geschrieben. Im Test-Shim (Mini-DOM ohne
+  // querySelector) gibt es keine Ebenen — dann wandert alles in die SVG
+  // selbst, damit die Abnahme denselben Inhalt sieht.
+  const layer = svg && svg.querySelector ? svg.querySelector('#graph-layer') : null
+  if (layer) layer.innerHTML = parts.join('')
+  else svg.innerHTML = parts.join('')
+
   $('net-hint').textContent = currentJob
     ? 'arbeitet · ' + String(currentJob.id).slice(-10) + ' · ' + totalRpm + ' rpm'
     : recentJob ? 'nachlauf · ' + totalRpm + ' rpm'

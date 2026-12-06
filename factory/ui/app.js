@@ -9,6 +9,10 @@ import { createChats, setSessions, getSessions } from '/ui/chats.js'
 import { createDrawer } from '/ui/drawer.js'
 import { createJobForm } from '/ui/jobform.js'
 import { createBoot } from '/ui/boot.js'
+import { createStudio } from '/ui/studio.js'
+import { createAmbient } from '/ui/ambient.js'
+import { swarmScene } from '/ui/scene.js'
+import { teamView, teamHeadline, teamGrowth, teamRow, teamDetail } from '/ui/team.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
 const statusCache = { jobs: [], status: null, routing: null, board: null }
@@ -44,6 +48,18 @@ const jobform = createJobForm({
   getSessions,
   isOrchestratorEntry: () => entryMode === 'orchestrator',
 })
+// Die Werkstatt: eine Ebene ueber dem Graphen, die nicht bei jeder
+// Aenderung neu gezeichnet wird. Sie traegt Aura, Wartepfeil, Paketlauf und
+// das Fluestern — alles, was atmen soll, waehrend der Graph statisch bleibt.
+const studio = createStudio()
+// Die Ueberbrung: echte Wartemeldungen, sonst — klar markiert — Atmosphaere.
+const ambient = createAmbient()
+// Signaturen: der Strom der UI laeuft im Sekundentakt. Nur neu zeichnen, was
+// sich geaendert hat, sonst flackern Bilder und Text.
+let ambientSig = ''
+let teamSig = ''
+let teamOpen = false
+
 const boot = createBoot({
   view, refresh, refreshTrace, addEvent,
   openJob: openJobDelegated, openThread: openThreadDelegated, closeDrawer: closeDrawerDelegated,
@@ -81,7 +97,14 @@ async function refresh() {
     $('lg-seen').textContent = status.board.seen || 0
     $('lg-done').textContent = status.board.done || 0
     renderGraph(status, routing, board, view)
-    renderJobs(status)
+    // Die lebende Ebene liest dieselbe Szene, die der Graph gerade gezeichnet
+    // hat — nicht die gerenderte SVG, sondern die Rechnung dahinter.
+    const scene = view.scene || swarmScene(status, board)
+    ambient.update({ status, routing, board })
+    studio.render(scene, ambient.whisper())
+    paintAmbient()
+    paintTeam(status, board)
+    renderJobs(status, routing)
     renderMission(status.missions, status)
     renderBoard(board)
     renderRouting(routing, view)
@@ -164,8 +187,73 @@ $('threads').addEventListener('click', (e) => {
   if (card) openThreadDelegated(card.dataset.thread)
 })
 
+// Die Ueberbrungs-Leiste. Echte Meldung und Atmosphaere stehen in
+// unterschiedlichen Farben und tragen unterschiedliche Schilder — eine
+// erfundene Handlung darf nie wie ein Betriebsereignis aussehen.
+function paintAmbient() {
+  const led = $('ambient-led')
+  const text = $('ambient-text')
+  const tag = $('ambient-tag')
+  if (!led || !text || !tag) return
+  const notices = ambient.notices
+  const air = ambient.air
+  const sig = notices.length ? 'r:' + notices[0].text + ':' + notices.length : (air ? 'a:' + air.text : 'i')
+  if (sig === ambientSig) return
+  ambientSig = sig
+  if (notices.length) {
+    const notice = notices[0]
+    led.className = 'amb-led ' + notice.kind
+    text.textContent = notice.text
+    tag.textContent = notices.length > 1
+      ? notices.length + ' Meldungen'
+      : notice.kind === 'bad' ? 'blockiert' : notice.kind === 'warn' ? 'wartet' : 'laeuft'
+    tag.className = 'amb-tag real ' + notice.kind
+  } else if (air) {
+    led.className = 'amb-led air'
+    text.textContent = air.text
+    tag.textContent = 'Atmosphaere'
+    tag.className = 'amb-tag air'
+  } else {
+    led.className = 'amb-led idle'
+    text.textContent = 'Werkstatt bereit'
+    tag.textContent = ''
+    tag.className = 'amb-tag'
+  }
+}
+
+// Das Team: neun Arbeitsplaetze. Der Kopf traegt die Zahlen, die Leiste die
+// Besetzung, die Tiefe den Wachstumsstreifen.
+function paintTeam(status, board) {
+  const nums = $('team-nums')
+  const growth = $('team-growth')
+  const row = $('team-row')
+  const detail = $('team-detail')
+  if (!nums || !row) return
+  const view = teamView(status, board)
+  const sig = view.members.map((m) => m.role + m.tone + m.jobs + m.tokens).join('|') + '#' + view.joined.length + '#' + view.total + '#' + view.active
+  if (sig === teamSig) return
+  teamSig = sig
+  nums.textContent = teamHeadline(view)
+  growth.textContent = teamGrowth(view)
+  row.innerHTML = teamRow(view)
+  if (detail && !detail.hidden) detail.innerHTML = teamDetail(view)
+}
+
+// Die Teamleiste klappt auf: eine Zeile im Normalfall, die ganze Besetzung
+// mit Wachstumsstreifen auf Wunsch.
+$('team-toggle').addEventListener('click', () => {
+  teamOpen = !teamOpen
+  const detail = $('team-detail')
+  const toggle = $('team-toggle')
+  if (detail) detail.hidden = !teamOpen
+  if (toggle) toggle.setAttribute('aria-expanded', teamOpen ? 'true' : 'false')
+  const caret = $('team-caret')
+  if (caret) caret.textContent = teamOpen ? '▴' : '▾'
+})
+
 chats.wire()
 jobform.wire()
+studio.mount()
 
 api('/api/roles').then((d) => jobform.syncRoles(d.roles || [])).catch((error) => toast('Rollen nicht geladen: ' + error.message))
 

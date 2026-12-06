@@ -278,7 +278,7 @@ main {
      Daneben ein schmaler Rail fuer Sessions, Mission und Forum; unten eine
      Leiste fuer Vorgaenge, Strom und Schluessel. */
   grid-template-columns: minmax(0, 1fr) minmax(280px, 320px) minmax(150px, 190px);
-  grid-template-rows: minmax(130px, 0.9fr) minmax(180px, 1.3fr) minmax(130px, 0.9fr) 132px;
+  grid-template-rows: minmax(130px, 0.9fr) minmax(180px, 1.3fr) minmax(130px, 0.9fr) 172px;
   overflow: hidden;
   grid-template-areas:
     "net      chats    chats"
@@ -356,8 +356,12 @@ main {
 }
 .phead .hint { margin-left: auto; display: flex; gap: 10px; align-items: center; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pact { display: flex; gap: 6px; }
-.chips { display: flex; gap: 5px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
-.chip { border: 1px solid var(--hair); background: none; color: var(--dim); padding: 3px 9px; border-radius: var(--r-pill); }
+/* Die Filter laufen in einer Zeile. Sie brachen vorher auf drei Zeilen um
+   und liessen dem Strom — dem Ort, an dem alle Vorgaenge sichtbar werden —
+   nichts uebrig. */
+.chips { display: flex; gap: 4px; margin-left: auto; flex-wrap: nowrap; justify-content: flex-end; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.chips::-webkit-scrollbar { display: none; }
+.chip { border: 1px solid var(--hair); background: none; color: var(--dim); padding: 3px 8px; border-radius: var(--r-pill); white-space: nowrap; flex: none; font-size: var(--fs-label); letter-spacing: .06em; text-transform: uppercase; }
 .chip:hover { color: var(--paper); border-color: var(--hair-strong); }
 .chip.on { color: var(--void); background: var(--paper); border-color: var(--paper); }
 
@@ -1051,3 +1055,306 @@ pre {
 #metrics .metric .lvl.warn { color: var(--warn); }
 #metrics .metric .lvl.escalate { color: var(--warn); }
 #metrics .metric .lvl.fail { color: var(--bad); }
+
+/* ==========================================================================
+   DIE WERKSTATT — lebende Schicht ueber der Buehne
+   ==========================================================================
+   Der Graph wird bei jeder Aenderung neu geschrieben. Alles, was darin steht,
+   beginnt von vorn: jede Animation setzt aus, jede Transition startet neu.
+   Wer sich bewegen soll, muss deshalb ausserhalb des Graphen wohnen.
+   Diese Ebene traegt die drei Schichten, die atmen duerfen:
+     #bg-layer    Werkstatt, Licht, Staub  (einmal geschrieben)
+     #fx-layer    Aura, Wartepfeil, Paket, Fluestern
+   und die zwei Leisten darunter:
+     .ambient     die Ueberbrung: Wartemeldung oder Atmosphaere
+     .teamstrip   das wachsende Team
+   ========================================================================== */
+
+#bg-layer, #fx-layer { pointer-events: none; }
+#fx-layer { mix-blend-mode: screen; }
+
+/* --- Die Werkstatt ------------------------------------------------------ */
+.studio-wash { transform-box: fill-box; transform-origin: center; }
+.studio-wash.window { animation: studio-breathe 11s ease-in-out infinite; }
+.studio-wash.lamp { animation: studio-breathe 7.5s ease-in-out infinite reverse; }
+.studio-wash.machine { animation: studio-breathe 13s ease-in-out infinite; }
+.lantern-bulb.halo { animation: lantern-breathe 5.5s ease-in-out infinite; }
+.lantern-bulb { animation: lantern-flicker 4.3s ease-in-out infinite; }
+.mote { fill: #ffe6bb; animation: mote-drift 13s linear infinite; }
+
+@keyframes studio-breathe {
+  0%, 100% { opacity: .82; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.045); }
+}
+@keyframes lantern-flicker {
+  0%, 100% { opacity: .48; }
+  38% { opacity: .62; }
+  62% { opacity: .42; }
+}
+@keyframes lantern-breathe {
+  0%, 100% { opacity: .10; transform: scale(.92); }
+  50% { opacity: .2; transform: scale(1.1); }
+}
+@keyframes mote-drift {
+  0% { opacity: 0; transform: translate(0, 0); }
+  18% { opacity: .5; }
+  80% { opacity: .28; }
+  100% { opacity: 0; transform: translate(14px, -34px); }
+}
+
+/* --- Die Figuren: Aura, Wartepfeil, Abschluss ---------------------------- */
+.fx-actor .fx-halo { fill: var(--accent, var(--signal)); opacity: 0; transition: opacity .5s ease; }
+.fx-actor.work .fx-halo { opacity: .13; }
+.fx-actor .fx-aura {
+  fill: none;
+  stroke: var(--accent, var(--signal));
+  stroke-width: 1.2;
+  opacity: 0;
+}
+.fx-actor.work .fx-aura { opacity: .5; animation: fx-breathe 2.6s ease-in-out infinite; }
+.fx-actor.done .fx-aura { opacity: .45; stroke: var(--signal); }
+.fx-actor .fx-queue {
+  fill: none;
+  stroke: var(--warn);
+  stroke-width: 1;
+  stroke-dasharray: 3 7;
+  opacity: 0;
+  transform-origin: center;
+}
+.fx-actor.wait .fx-queue { opacity: .55; animation: fx-queue-spin 7s linear infinite; }
+
+@keyframes fx-breathe {
+  0%, 100% { opacity: .22; transform: scale(.97); }
+  50% { opacity: .58; transform: scale(1.05); }
+}
+@keyframes fx-queue-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* Das Paket auf der Strasse zwischen Daemon und Figur. */
+.fx-parcel .fx-parcel-dot { fill: #ffe6bb; }
+.fx-parcel .fx-parcel-trail { fill: #ffb057; opacity: .16; }
+.fx-parcel.back .fx-parcel-dot { fill: var(--signal); }
+.fx-parcel.back .fx-parcel-trail { fill: var(--signal); opacity: .1; }
+
+/* Das Fluestern: Papier wie die Sprechblase, aber leiser. */
+.fx-whisper .whisper-paper { fill: rgba(239, 233, 222, 0.93); }
+.fx-whisper .whisper-tail { fill: rgba(239, 233, 222, 0.93); }
+.fx-whisper .whisper-who {
+  font: var(--fw-3) var(--fs-micro) var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  fill: #7a6a55;
+}
+.fx-whisper .whisper-text { font: var(--fs-data) var(--sans); fill: #241a12; }
+.fx-whisper { animation: whisper-in .45s ease both; }
+@keyframes whisper-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* --- Die Ueberbrung ------------------------------------------------------ */
+.ambient {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 15px;
+  border-top: 1px solid var(--hair);
+  font: var(--fs-data) var(--sans);
+  color: var(--muted);
+  min-height: 34px;
+  flex: none;
+}
+.ambient .amb-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.amb-led {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--dim);
+  flex: none;
+}
+.amb-led.live { background: var(--signal); animation: led-pulse 2.2s ease-in-out infinite; }
+.amb-led.warn { background: var(--warn); animation: led-pulse 3.4s ease-in-out infinite; }
+.amb-led.bad { background: var(--bad); animation: led-pulse 1.4s ease-in-out infinite; }
+.amb-led.air { background: rgba(255, 184, 77, 0.55); }
+.amb-led.idle { background: var(--hair-strong); }
+.amb-tag {
+  margin-left: auto;
+  flex: none;
+  font: var(--fw-3) var(--fs-label) var(--mono);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.amb-tag.real { color: var(--signal); }
+.amb-tag.real.warn { color: var(--warn); }
+.amb-tag.real.bad { color: var(--bad); }
+/* Die Atmosphaere ist als solche markiert. Eine erfundene Handlung darf nie
+   wie ein Betriebsereignis aussehen. */
+.amb-tag.air { color: rgba(255, 184, 77, 0.8); border: 1px dashed rgba(255, 184, 77, 0.35); border-radius: 5px; padding: 1px 6px; }
+.ambient .amb-text:has(+ .amb-tag.air) { color: var(--paper-dim, #cbbfae); font-style: italic; }
+
+@keyframes led-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(239, 233, 222, 0.18); }
+  50% { box-shadow: 0 0 0 4px rgba(239, 233, 222, 0); }
+}
+
+/* --- Das wachsende Team -------------------------------------------------- */
+.teamstrip {
+  flex: none;
+  border-top: 1px solid var(--hair);
+  background: linear-gradient(180deg, rgba(30, 21, 15, 0.5), rgba(18, 13, 9, 0.65));
+}
+.team-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 15px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+.team-head:hover { background: rgba(58, 43, 32, 0.35); }
+.team-label {
+  font: var(--fw-3) var(--fs-label) var(--mono);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.team-nums { font: var(--fs-data) var(--mono); color: var(--paper); font-variant-numeric: var(--num-tabular); }
+.team-growth { font: var(--fs-data) var(--sans); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.team-caret { margin-left: auto; color: var(--dim); font-size: var(--fs-data); }
+
+.team-row {
+  display: flex;
+  gap: 4px;
+  padding: 0 12px 9px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.team-row::-webkit-scrollbar { display: none; }
+.member {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 3px;
+  white-space: nowrap;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  flex: none;
+  opacity: .48;
+  transition: opacity .4s ease, border-color .4s ease, background .4s ease;
+}
+.member .member-face {
+  border-radius: 50%;
+  display: block;
+  filter: saturate(.72) brightness(.82);
+  transition: filter .4s ease;
+}
+.member-name { font: var(--fw-3) var(--fs-data) var(--sans); color: var(--muted); }
+.member-word { font: var(--fs-label) var(--mono); color: var(--dim); letter-spacing: .06em; }
+/* Die Lampe ueber dem Platz: sie geht an, wenn dort jemand arbeitet. */
+.member-lamp {
+  position: absolute;
+  top: -2px; right: -2px;
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--hair-strong);
+  transition: background .4s ease, box-shadow .4s ease;
+}
+.member.sleep { opacity: .34; }
+.member.idle { opacity: .62; }
+.member.idle .member-lamp { background: rgba(239, 233, 222, 0.28); }
+.member.idle .member-face { filter: saturate(.8) brightness(.9); }
+.member.work { opacity: 1; border-color: rgba(215, 255, 63, 0.28); background: rgba(215, 255, 63, 0.06); }
+.member.work .member-face { filter: saturate(1) brightness(1.04); }
+.member.work .member-name { color: var(--paper); }
+.member.work .member-word { color: var(--signal); }
+.member.work .member-lamp { background: var(--signal); animation: lamp-breathe 2.2s ease-in-out infinite; }
+.member.wait { opacity: .9; }
+.member.wait .member-lamp { background: var(--warn); }
+.member.wait .member-word { color: var(--warn); }
+.member.done .member-lamp { background: var(--signal); }
+.member.done .member-word { color: var(--signal); }
+.member.bad .member-lamp { background: var(--bad); }
+.member.bad .member-word { color: var(--bad); }
+
+@keyframes lamp-breathe {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(215, 255, 63, 0.5); }
+  50% { box-shadow: 0 0 0 5px rgba(215, 255, 63, 0); }
+}
+
+.team-detail { padding: 4px 15px 12px; border-top: 1px solid var(--hair2); max-height: 220px; overflow: auto; }
+.team-detail .thead {
+  font: var(--fw-3) var(--fs-label) var(--mono);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  color: var(--dim);
+  margin: 9px 0 5px;
+}
+.trow {
+  display: grid;
+  grid-template-columns: 78px minmax(90px, 140px) 80px minmax(0, 1fr) 70px 56px;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--hair2);
+  font: var(--fs-data) var(--mono);
+  color: var(--muted);
+}
+.tname { color: var(--paper); font-family: var(--sans); font-weight: var(--fw-3); }
+.tstate.work { color: var(--signal); }
+.tstate.wait { color: var(--warn); }
+.tstate.done { color: var(--signal); }
+.tstate.bad { color: var(--bad); }
+.tstate.sleep { color: var(--dim); }
+.growtrack { display: flex; flex-wrap: wrap; gap: 6px; }
+.grow {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: var(--fs-data) var(--sans);
+  color: var(--muted);
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  padding: 2px 9px 2px 6px;
+}
+.grow i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+.grow b { color: var(--dim); font-weight: var(--fw-1); font-family: var(--mono); }
+.grow.empty { border-style: dashed; color: var(--dim); }
+
+/* --- Die Spur eines Vorgangs -------------------------------------------- */
+.phases { display: inline-flex; gap: 2px; align-items: center; }
+.phases .ph {
+  width: 9px; height: 3px;
+  border-radius: 2px;
+  background: rgba(239, 233, 222, 0.13);
+  display: block;
+}
+.phases .ph.done { background: rgba(215, 255, 63, 0.55); }
+.phases .ph.active { background: var(--signal); animation: phase-shimmer 1.9s ease-in-out infinite; }
+.phases .ph.bad { background: var(--bad); }
+@keyframes phase-shimmer {
+  0%, 100% { opacity: .45; }
+  50% { opacity: 1; }
+}
+/* Die Zeile traegt jetzt sechs Spalten: wer, Spur, Kennung, Grund,
+   Dauer, Zustand. Der Grund bekommt den flexiblen Platz, damit eine lange
+   Fehlermeldung die Kennung nicht zerdrueckt. */
+#jobs .row { grid-template-columns: minmax(96px, auto) 58px minmax(80px, auto) minmax(0, 1fr) auto auto; padding: 5px 10px; }
+#jobs .row .id { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+#jobs .row .id b { font-weight: var(--fw-2); overflow: hidden; text-overflow: ellipsis; }
+#jobs .row .id em { font-style: normal; font-size: var(--fs-label); letter-spacing: .04em; white-space: nowrap; color: var(--faint); }
+#jobs .row .why {
+  font-size: var(--fs-label);
+  letter-spacing: .03em;
+  color: var(--warn);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+#jobs .row .why.none { color: var(--faint); opacity: .5; }

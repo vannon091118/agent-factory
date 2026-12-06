@@ -67,9 +67,37 @@
       <span class="hint"><span id="net-hint">kein Verkehr</span></span>
     </div>
     <div class="netwrap">
-      <!-- Fallback fuer den ersten Frame: graph.js setzt den viewBox aus W/H. -->
-      <svg id="graph" viewBox="0 0 1060 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Netzwerk aus Agenten, Daemon und Provider"></svg>
+      <!-- Drei Ebenen, ein Koordinatenraum. #bg-layer ist die Werkstatt und
+           wird einmal geschrieben; #graph-layer der Schwarm (graph.js);
+           #fx-layer das Leben darueber (studio.js). Getrennt, damit die
+           lebenden Teile beim Neuzeichnen des Graphen nicht mit sterben. -->
+      <svg id="graph" viewBox="0 0 1060 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Netzwerk aus Agenten, Daemon und Provider">
+        <g id="bg-layer"></g>
+        <g id="graph-layer"></g>
+        <g id="fx-layer"><g id="fx-actors"></g><g id="fx-parcels"></g><g id="fx-whispers"></g></g>
+      </svg>
     </div>
+
+    <!-- Die Ueberbrung: was gerade wartet, oder — wenn wirklich nichts laeuft —
+         was die Werkstatt gerade tut. Beide Sorten sind markiert. -->
+    <div class="ambient" id="ambient">
+      <span class="amb-led" id="ambient-led" aria-hidden="true"></span>
+      <span class="amb-text" id="ambient-text">Werkstatt bereit</span>
+      <span class="amb-tag" id="ambient-tag"></span>
+    </div>
+
+    <!-- Das wachsende Team: neun Arbeitsplaetze, von denen jeder leuchtet,
+         sobald dort jemand gearbeitet hat. -->
+    <section class="teamstrip" id="teamstrip" aria-label="Das Team">
+      <button class="team-head" id="team-toggle" type="button" aria-expanded="false" aria-controls="team-detail">
+        <span class="team-label">Team</span>
+        <span class="team-nums" id="team-nums">—</span>
+        <span class="team-growth" id="team-growth">—</span>
+        <span class="team-caret" id="team-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="team-row" id="team-row"></div>
+      <div class="team-detail" id="team-detail" hidden></div>
+    </section>
   </section>
 
   <section class="panel chats" id="p-chats">

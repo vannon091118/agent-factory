@@ -2,6 +2,7 @@
 // Zustand, kein DOM — die Komposition in graph.js entscheidet, was gezeichnet
 // wird, und reicht Daten hinein. Markup, Klassen und Texte sind unveraendert.
 import { glyphFor, identity } from '/ui/characters.js'
+import { nodeStatus } from '/ui/scene.js'
 import { esc } from '/ui/core.js'
 import { fmtNum } from '/ui/format.js'
 import { W, H, SLOTS, bubbleLines, edgeWidth, providerLabel } from '/ui/graph-geometry.js'
@@ -75,42 +76,21 @@ export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningR
     const person = identity(role)
     const p = posOf.get(agent.id)
     const x = p.x, y = p.y
-    const doppelt = nodes.filter((n) => n.role === role).length > 1
-    const onDuty = !!currentJob && (
-      (!!currentJob.agentId && currentJob.agentId === agent.id) ||
-      (!currentJob.agentId && currentJob.role === role) ||
-      agent.id === 'role-' + role
-    )
+    // Der Zustand kommt aus scene.js: Buehne, Effektebene und Teamleiste
+    // muessen dasselbe ueber diese Figur sagen. Vorher stand die Rechnung
+    // hier im Zeichner — und die lebende Ebene haette sie ein zweites Mal
+    // gebraucht.
+    const state = nodeStatus(agent, { nodes, currentJob, jobs, now, runningRoles, pingState })
+    const { onDuty, runningHere, active, justDone, done, tokens, st, jobCount, doppelt } = state
     const handoff = currentJob && onDuty
       ? '<text class="edge-tag" x="' + x + '" y="' + (y - 46) + '" text-anchor="middle">' + upEst + fmtNum(upTok) + ' tok · ' +
         Math.max(1, Math.round((currentJob.contextBytes || 0) / 1024)) + 'k ctx</text>'
       : ''
-    const runningHere = !!onDuty
-    // Ein gerade beendeter Job ist Arbeit, aber keine laufende: exit 0 heisst
-    // fertig, alles andere gescheitert. "arbeitet" bleibt dem Laufenden.
-    const done = jobs.filter((j) => j.role === role && j.finishedAt && now - new Date(j.finishedAt).getTime() < 4000)
-      .sort((a, b) => new Date(b.finishedAt) - new Date(a.finishedAt))[0]
-    // `active` heisst: in dieser Rolle laeuft JETZT Arbeit. Ein vor <4 s
-    // beendeter Job ist Arbeit, aber keine laufende — er bekommt `just-done`
-    // und ein Statuswort, nicht die Lauf-Klasse. Vorher konnte ein nur
-    // deklarierter Knoten `agent active` tragen, weil `done` mitzaehlte.
-    const active = runningHere || runningRoles.has(role)
-    const justDone = !active && !!done
-    const tokens = jobs.find((j) => j.role === role)?.tokens || 0
     const w = edgeWidth(tokens)
-    const st = pingState.get(role)
-    const jobCount = jobs.filter((j) => j.role === role).length
     const mainCol = st === 'open' ? 'var(--warn)' : st === 'seen' ? 'var(--paper)' : 'var(--signal)'
     const mainW = (1 + Math.min(4, jobCount * 0.55)).toFixed(2)
     // Statuswort wie im Zielbild: eine Zeile, die den Zustand erzaehlt.
-    const word = st === 'open' ? 'wartet'
-      : active ? 'arbeitet'
-      : done ? (done.exit === 0 ? 'fertig' : 'gescheitert')
-      : 'bereit'
-    const wordCol = st === 'open' ? 'var(--warn)'
-      : active ? 'var(--signal)'
-      : done ? (done.exit === 0 ? 'var(--signal)' : 'var(--bad)')
-      : 'var(--dim)'
+    const { word, wordCol } = state
     // Kanten sind Naehte, keine Leuchtraehen: nur die gerade laufende
     // Verbindung traegt Farbe und Licht, der Rest bleibt Haarstrich.
     parts.push('<path class="edge ' + (runningHere ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (runningHere ? mainCol : 'var(--paper)') + ';opacity:' + (runningHere ? '.8' : '.45') + '" stroke-width="' + (runningHere ? mainW : '1.1') + '" d="M 120 ' + dy + ' C ' + (150 + (x - 86) * 0.3) + ' ' + dy + ', ' + (x - 120) + ' ' + y + ', ' + (x - 34) + ' ' + y + '"/>')

@@ -3,21 +3,45 @@
 import { $, esc } from '/ui/core.js'
 import { avatar, duration } from '/ui/format.js'
 import { jobState } from '/ui/domain.js'
+import { phaseTrack, waitingReason } from '/ui/phases.js'
 
 function badge(job) {
   const state = jobState(job)
   return '<span class="badge ' + esc(state) + '">' + esc(state) + (job.exit === null || job.exit === undefined ? '' : ' ' + job.exit) + '</span>'
 }
 
-export function renderJobs(status) {
+// Die Ledger-Zeile zeigt den ganzen Weg eines Vorgangs: von der Annahme bis
+// zum Ergebnis. Vorher stand dort ein Statuswort — "running" sagt, dass
+// etwas laeuft, aber nicht, wie weit der Weg ist. Die Spur macht den
+// Fortschritt sichtbar, und der Warteschluessel sagt, woran es haengt.
+export function renderJobs(status, routing) {
   const rows = status.jobs || []
-  $('jobs').innerHTML = rows.length ? rows.map((j) =>
-    '<div class="row" role="button" tabindex="0" data-job="' + esc(j.id) + '">' +
+  const roleOf = new Map(rows.map((j) => [j.id, j.role]))
+  $('jobs').innerHTML = rows.length ? rows.map((j) => {
+    const reason = waitingReason(j, { status, routing })
+    // Die Delegation wird als Kette sichtbar: wer hat diesen Vorgang
+    // weitergegeben? Das ist der Teil, der im Graphen nur als Linie lesbar
+    // war — hier steht er als Wort.
+    const from = j.parentId && roleOf.has(j.parentId) ? roleOf.get(j.parentId) : null
+    const detail = '<span class="id"><b>' + esc(j.id) + '</b>' +
+      (from ? '<em class="from"> von ' + esc(from) + '</em>' : '') +
+      '</span>'
+    // Der Grund steht in eigener Spalte. In der Zeile laeuft er kurz; der
+    // volle Text steht im Tooltip — eine Zeile, die sich nicht lesen laesst,
+    // ist schlechter als keine.
+    const why = reason
+      ? '<span class="why" title="' + esc(reason) + '">' + esc(reason.length > 42 ? reason.slice(0, 41) + '…' : reason) + '</span>'
+      : '<span class="why none">—</span>'
+    return '<div class="row job-row" role="button" tabindex="0" data-job="' + esc(j.id) + '" title="' +
+        esc(j.role + ' · ' + j.id + (j.error ? ' · ' + j.error : '')) + '">' +
       '<span class="who">' + avatar(j.role, 20) + '<span class="role">' + esc(j.role) + '</span></span>' +
-      '<span class="id">' + esc(j.id) + '</span>' +
+      phaseTrack(j) +
+      detail +
+      why +
       '<span class="time">' + esc(duration(j)) + '</span>' +
       badge(j) +
-    '</div>').join('') : '<div class="row"><span class="id">noch keine Vorgänge</span></div>'
+    '</div>'
+  }).join('') : '<div class="row"><span class="id">noch keine Vorgaenge</span></div>'
 }
 
 export function renderBoard(board) {
