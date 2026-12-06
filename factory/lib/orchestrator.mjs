@@ -758,7 +758,16 @@ async function runJob(job) {
     contextBytes: Buffer.byteLength(`${job.task || ''}${job.context || ''}`, 'utf8'),
   })
   const providerId = selection?.providerId || agent?.provider || activeProviderId()
-  const model = selection?.model || modelConfig(job.model, providerId)
+  // Kein stiller Rueckfall auf das Default-Modell: der Pool ist die
+  // Routing-Entscheidung. Ein explizites Job-Modell bleibt ein Pin, ohne
+  // Auswahl und ohne routbares Pool-Modell endet der Job mit einem klaren
+  // Fehler statt mit einem ungefragten Provider-Call.
+  const model = selection?.model || (job.model ? modelConfig(job.model, providerId) : null)
+  if (!model) {
+    const error = new Error('kein routbares Pool-Modell: Pool-Auswahl, Gewicht, stale, Kontext oder Kapazitaet pruefen')
+    error.code = 'no_pool_model'
+    throw error
+  }
   const allowGlobalBase = providerId === activeProviderId()
   if (!job.model && agent && !agent.model) {
     run('UPDATE agents SET model = ?, provider = ? WHERE id = ?', model.id, providerId, agent.id)

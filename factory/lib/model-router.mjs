@@ -3,7 +3,7 @@
 import { all, get, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
 import { effectiveEnv } from './env.mjs'
-import { activeProviderId, getProvider, providerModel, providerStatus } from './providers.mjs'
+import { activeProviderId, getProvider, providerModel, providerStatus, routableModels } from './providers.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
 import {
@@ -88,20 +88,24 @@ export function chooseRoute({
   now = Date.now(),
 } = {}) {
   const active = providerId || activeProviderId()
-  // Ein explizit konfiguriertes Modell ist ein Pin, kein Vorschlag. Ohne
-  // FACTORY_MODEL bleibt der Router im Spread-Modus und darf Provider-Modelle
-  // ranken; mit gesetztem Modell darf er nicht heimlich das Default-Modell
-  // des Providers nehmen (genau das passierte im Live-Docker-Lauf).
+  // Ein Job-Modell ist ein harter Pin. FACTORY_MODEL ist die Praeferenz des
+  // aktiven Providers, kein stiller Pin: sonst wuerde jede Provider-Aktivierung
+  // den Modell-Pool aushebeln. Nur routeStrategy=pinned stellt das alte
+  // Verhalten wieder her; ein Job-Modell pinnt immer.
   const envModel = String(effectiveEnv().FACTORY_MODEL || '').trim()
-  const wantedModel = String(model || envModel || '').trim()
-  const explicitProvider = Boolean(providerId)
+  const jobModel = String(model || '').trim()
   const strategy = String(process.env.FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread')
+  const pinnedStrategy = strategy === 'pinned'
+  const wantedModel = jobModel || (pinnedStrategy ? envModel : '')
+  const preferredModelEnv = wantedModel ? '' : envModel
+  const preferredProviderEnv = preferredModelEnv ? activeProviderId() : ''
+  const explicitProvider = Boolean(providerId)
   const fallbacks = fallbackIds(config)
   const allProvidersEnabled = config.routeAllProviders !== false && process.env.FACTORY_ROUTE_ALL_PROVIDERS !== '0'
-  const configuredProviders = !wantedModel && strategy !== 'pinned' && allProvidersEnabled
+  const configuredProviders = !wantedModel && !pinnedStrategy && allProvidersEnabled
     ? providerStatus().filter((p) => p.available && !p.retired && p.auth !== 'none').map((p) => p.id)
     : []
-  const spread = !wantedModel && !explicitProvider && strategy !== 'pinned' && (fallbacks.length > 0 || configuredProviders.length > 0)
+  const spread = !wantedModel && !explicitProvider && !pinnedStrategy && (fallbacks.length > 0 || configuredProviders.length > 0)
   const allConfigured = spread ? configuredProviders : []
   const ids = [...new Set([active, ...(spread ? [...fallbacks, ...allConfigured] : [])])].filter((id) => id && !exclude.includes(id))
   const scope = classifyTask(role, task)
@@ -132,11 +136,14 @@ export function chooseRoute({
     // Ein volles TPM-Fenster ist ein harter Filter; der aktive Primaerprovider
     // bleibt sichtbar, damit sein Fehler/Trace nicht verschluckt wird.
     if (!primary && capacity.tpmSaturated) continue
-    // Alle konfigurierten Chat-Modelle eines Providers sind Kandidaten; im
-    // pinned-Modus bleibt genau das gewuenschte Modell uebrig.
+    // Alle Pool-Modelle eines Providers sind Kandidaten; im pinned-Modus bleibt
+    // genau das gewuenschte Modell uebrig. Nur die vom Nutzer ausgewaehlten
+    // Modelle (pool=true; Templates sind implizit drin) mit Gewicht > 0 und
+    // ohne stale werden geroutet. Ein per /models gefundener Kandidat ist noch
+    // keine Routing-Entscheidung. Ein explizit gepinntes Modell bleibt ein Pin.
     const modelIds = primary && wantedModel
       ? [wantedModel]
-      : [...new Set((provider.models || []).map((m) => m.id).filter(Boolean))]
+      : [...new Set(routableModels(provider).filter((m) => m && m.id).map((m) => m.id))]
     for (const modelId of modelIds) {
       const selected = providerModel(provider, modelId, undefined, false)
       if (!selected.id) continue
@@ -159,7 +166,11 @@ export function chooseRoute({
         freeSlots,
         utilization: capacity.utilization,
         contextBytes,
-        preferred: Boolean(preferredProvider === id && preferredModel && selected.id === preferredModel),
+        preferred: Boolean(
+          (preferredProvider || preferredProviderEnv) === id &&
+          (preferredModel || preferredModelEnv) &&
+          selected.id === (preferredModel || preferredModelEnv),
+        ),
       })
     }
   }

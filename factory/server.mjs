@@ -24,7 +24,9 @@ import { configView } from './lib/config-view.mjs'
 import { listWorkspaces } from './lib/workspaces.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
 import { startSwarm } from './lib/swarm-service.mjs'
-import { deleteKey, saveKey, setProvider, testProviderKey } from './lib/provider-settings.mjs'
+import {
+  deleteKey, fetchProviderModels, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
+} from './lib/provider-settings.mjs'
 import { badRequest as bad } from './lib/domain/errors.mjs'
 import {
   approveRelease, getRelease, listReleases, prepareMissionRelease, prepareSessionRelease,
@@ -439,6 +441,23 @@ async function handle(req, res) {
   if (route === '/api/config/test' && req.method === 'POST') {
     requireSameOrigin(req)
     return json(res, 200, await testProviderKey(() => bodyOf(req)))
+  }
+
+  // Der Modell-Pool: echte /models-Abfrage plus manuelle Pflege. Die statische
+  // Registry bleibt Default, diese Routen schreiben ausschliesslich das Overlay.
+  if (route === '/api/config/models/fetch' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await fetchProviderModels(await bodyOf(req)))
+  }
+
+  if (route === '/api/config/models' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await saveProviderModel(await bodyOf(req)))
+  }
+
+  if (route === '/api/config/models/remove' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await removeProviderModel(await bodyOf(req)))
   }
 
   return json(res, 404, { error: 'Route unbekannt', route })

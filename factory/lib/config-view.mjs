@@ -2,6 +2,7 @@
 import { activeProvider, providerStatus, allKeyNames } from './providers.mjs'
 import { envSource, envStatus, envFileLabel } from './env.mjs'
 import { modelConfig } from './router.mjs'
+import { config } from './store.mjs'
 
 export function configView() {
   const provider = activeProvider()
@@ -34,6 +35,7 @@ export function configView() {
     model: model.id,
     modelValid: model.valid,
     modelRequested: model.requested,
+    routeStrategy: String(process.env.FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread'),
     baseUrlHost: host,
     envFile: envFileLabel(),
     keys: envStatus(allKeyNames()),

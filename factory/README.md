@@ -24,6 +24,9 @@ node factory/mcp.mjs               # MCP-Server über stdio
 node factory/test/e2e.mjs             # Prüfungen gegen lokalen Stub
 npm run test:hooks                   # interne Guards, Rollenrechte, Job-Templates, IDE-Adapter
 npm run test:routing                 # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
+npm run test:models                  # Modell-Pool: /models-Parsing, Overlay, Allowlist, Gewichtsrouting, HTTP
+npm run test:models:ui               # echter Entry-Path index.html/app.js/config.js per DOM-Shim gegen Daemon + /models-Stub
+# `npm test` faehrt die Modell-Pruefungen mit; die Release-Teile brauchen zusaetzlich `gh` und Chromium-Systemlibs.
 npm run test:sessions                # Budget, Gewichtung, HTTP-Session-API, Orchestrator
 npm run test:hierarchy               # Delegationskette und Ebenensprung-Ablehnung
 npm run test:domain                  # reine Domaenenregeln ohne HTTP/DB
@@ -78,8 +81,8 @@ Eine Datei, ein Schreiber, keine halben Zustände:
 | Pfade | `FACTORY_DB` (Datei) oder `FACTORY_DATA_DIR` (Verzeichnis), Default `factory/data` |
 
 Tabellen: `jobs`, `agents`, `threads`, `comments`, `receipts`, `role_modes`, `role_extra`,
-`routing`, `events`, `runs`, `meta`, `agent_status`, `model_scores`, `sessions`,
-`session_notes`. Freigaben stehen als `jobs.approvals`, der Sessionbezug als
+`routing`, `events`, `runs`, `meta`, `agent_status`, `model_scores`, `model_capabilities`,
+`provider_models`, `sessions`, `session_notes`. Freigaben stehen als `jobs.approvals`, der Sessionbezug als
 `jobs.session_id`; die Agenten tragen ihr Spawn-Modell in `agents.model/provider`.
 Schema und Output-Contract sind global **v1**. Das Schema wird additiv erweitert
 (`CREATE TABLE IF NOT EXISTS`, `ensureColumn`); eine versionierte Migrationskette gibt es
@@ -280,6 +283,9 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/config/key` | `{name, value}` — schreibt nur ins Overlay, nie in `factory/.env` |
 | `DELETE /api/config/key/:name` | Overlay-Eintrag entfernen |
 | `POST /api/config/test` | `{provider?, name?, value?, model?}` — echter Test gegen genau diesen Provider: Modelle + 1 Completion-Token; `value` wird nicht gespeichert |
+| `POST /api/config/models/fetch` | `{provider?}` — echte `${base}/models`-Abfrage; der erste Key wird gesendet, falls vorhanden, öffentliche Endpunkte brauchen keinen. Füllt den **Katalog** (Preis USD/1M und Free-Status, falls geliefert); nichts wird automatisch in den Pool gewählt |
+| `POST /api/config/models` | `{provider?, model, contextWindow?, maxOutputTokens?, priceIn?, priceOut?, free?, weight?, pool?}` — Modell manuell anlegen, per `pool: true` in den Pool legen oder Gewicht aendern. Gewicht > 0 auf einem Kandidaten wählt ihn aus; Gewicht 0 pausiert ein Pool-Modell |
+| `POST /api/config/models/remove` | `{provider?, model}` — nimmt aus dem Pool, der Katalog-Eintrag mit Preis/Kontext bleibt; ein Template-Modell bleibt im Pool und wird per Gewicht 0 pausiert |
 | `GET /api/status` | enthält `heartbeatAt`, `heartbeatAgeMs` und `statuses` |
 
 ## MCP
@@ -296,8 +302,9 @@ der MCP-Server ihn über `server.mjs --ensure` selbst.
 
 ## Provider-Templates
 
-`factory/providers/index.json` ist die einzige Quelle für Provider-Auswahl, Base-URL,
-Default-Modell, Modell-Allowlist, Kontextfenster, Key-Namen und Auth. Das Schema steht in
+`factory/providers/index.json` ist die Default-Quelle für Provider-Auswahl, Base-URL,
+Default-Modell, Kontextfenster, Key-Namen und Auth; die Modell-Allowlist ist ein Overlay
+aus Template plus `provider_models` (siehe Modell-Pool). Das Schema steht in
 `factory/providers/README.md`. `factory/lib/providers.mjs` liest die Registry;
 `FACTORY_PROVIDER` wählt den aktiven Eintrag (Default `nvidia`). Ein unbekannter Wert fällt
 auf NVIDIA zurück. Die Auswahl liegt im Overlay (`DATA_DIR/env`), nie in `config.json`.
@@ -448,13 +455,49 @@ gilt ausschließlich für den gepinnten Provider, nie für Fallback-Routen. Nach
 Dummy-Slot, damit Routing und Job-Code keine zwei Sonderpfade brauchen; `auth: none`
 sendet keinen `Authorization`-Header. Auth ist `bearer`, `x-api-key` oder `none`.
 `max_tokens`, Tool-Support und Kontextfenster kommen aus dem Template; optionale Header
-(z. B. OpenRouter `X-Title`) stehen im Template. Feste Provider validieren die Modell-ID
-gegen ihre Allowlist; `allowAnyModel` gilt nur für lokale/custom Ziele. `OLLAMA_BASE_URL`
+(z. B. OpenRouter `X-Title`) stehen im Template. Die Modell-Allowlist ist ein Overlay:
+`factory/providers/index.json` liefert die Default-Modelle, `provider_models` in SQLite
+ergaenzt live per `POST /api/config/models/fetch` entdeckte und manuell gepflegte Modelle.
+`modelIsValid()` akzeptiert beide Quellen; ein Modell, das in keiner steht, bleibt
+abgelehnt. `allowAnyModel` gilt weiterhin nur für lokale/custom Ziele. `OLLAMA_BASE_URL`
 und `LMSTUDIO_BASE_URL` überschreiben die Template-URL gezielt; im Container zeigt
 `host.docker.internal` auf den Host (Compose setzt `extra_hosts` und die beiden Default-URLs;
 `OLLAMA_BASE_URL`/`LMSTUDIO_BASE_URL` in `.env.docker` ueberschreiben sie). Ein aktives Custom-Ziel
 schreibt `CUSTOM_BASE_URL`/`CUSTOM_MODEL` ins Overlay; beim Wechsel auf einen anderen
 Provider bleiben diese Werte erhalten und werden beim naechsten Aktivieren wiederverwendet.
+Der Modell-Pool trennt **Katalog** und **Nutzerauswahl**. Der Katalog (`provider_models`)
+enthaelt pro Eintrag Quelle (`fetch`/`manual`; ein Template-Modell ohne Overlay-Zeile hat
+keine Zeile), Kontext, Output-Limit, Preis in USD je 1M Tokens (nur wenn der Provider ihn
+meldet), Free-Status und `stale`. Die Auswahl ist `pool` (0/1): nur `pool = 1` mit
+Gewicht > 0 und ohne `stale` wird geroutet; Template-Modelle sind implizit im Pool und
+werden per Gewicht 0 pausiert. `enabled` ist daraus abgeleitet (`pool && !stale &&
+weight > 0`) und keine zweite Wahrheit. Free wird bei neu gemeldeten Preisen
+zurueckgestuft und nie dauerhaft konserviert; Template-Modelle mit `:free`-ID sind auch
+ohne Pool-Zeile free.
+Ein Fetch fuellt ausschliesslich den Katalog: neue Modelle starten als Kandidat mit
+`pool = 0`, Gewicht 1 und `enabled = 0`. Er ueberschreibt weder Pool-Auswahl noch
+Gewicht; gemeldete Preise/Kontexte werden aktualisiert, fehlende bleiben stehen. Ein
+Kandidat, den der Provider nicht mehr meldet, verschwindet aus dem Katalog; ein
+Pool-Modell wird `stale` (`enabled = 0`), aber nie ein Template-Modell und nie bei
+paginierten Antworten. Gewicht > 0 oder `pool: true` reaktiviert und adoptiert ein
+stale Modell als `manual`, damit der naechste Fetch es nicht sofort wieder abschaltet.
+`modelIsValid()` akzeptiert Template plus Katalog (auch Kandidaten), damit ein Modell
+per ID aktiviert werden kann; geroutet wird trotzdem nur der Pool. Eine
+Provider-Aktivierung mit einer Katalog-ID legt dieses Modell in den Pool, sonst waere
+"aktiv" eine Anzeige ohne Routing; ein pausiertes Template-Modell meldet die Antwort
+als `routable: false`. Der Orchestrator faellt ohne Pool-Treffer nicht mehr still auf
+das Default-Modell zurueck: ohne `job.model` endet der Job mit `kein routbares
+Pool-Modell`, mit `job.model` bleibt der explizite Pin. Auch der Provider-Fallback
+(`llm.routeOptions`) nimmt nur ein routbares Pool-Modell und ueberspringt sonst den
+Provider. Die `fetched.pool`-Zahl zaehlt dieselbe Sicht wie die UI, inklusive
+impliziter Template-Modelle.
+Der Smart Router rankt alle aktiven Pool-Modelle des Providers; das Gewicht geht als
+`weightBonus = (Gewicht − 1) × 0.03` in den Score ein, Free-Modelle behalten ihren
+Bonus. `FACTORY_MODEL` ist die Praeferenz des aktiven Providers (Bonus), kein harter
+Pin; nur `FACTORY_ROUTE_STRATEGY=pinned` pinnt es wieder, ein explizites `job.model`
+pinnt immer. Ein Fetch markiert frueher entdeckte, nicht mehr gemeldete Modelle als
+deaktiviert (`stale`), statt sie weiter zu routen. Preise sind Anzeige und
+Entscheidungshilfe, keine erfundene Kostenrechnung.
 Base-URLs werden
 vor dem Aufruf von Trailing-Slashes befreit. `lmstudio` (und ein leeres `ollama`) fragen
 beim Aktivieren einmal `${baseUrl}/models` ab, weil es dort kein universelles Default-Modell

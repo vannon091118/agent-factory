@@ -80,8 +80,29 @@
   .ghost.on { color: var(--signal); border-color: var(--signal); }
   .cfgbox { display: grid; gap: 8px; }
   .cfgbox select, .cfgbox input { background: var(--ink2); border: 1px solid var(--hair); color: var(--paper); font: 11px var(--mono); padding: 7px 8px; }
-  .cfgrow { display: flex; gap: 8px; }
+  .cfgrow { display: flex; gap: 8px; align-items: center; }
   .cfgbox pre { margin: 4px 0 0; white-space: pre-wrap; }
+  /* Modell-Pool: Katalog und Auswahl sind getrennte Zonen. */
+  .pool-list { display: grid; gap: 12px; border-top: 1px solid var(--hair2); padding-top: 10px; }
+  .pool-section { display: grid; gap: 4px; }
+  .pool-title { margin: 0; font: 10px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--paper); }
+  .pool-title span { color: var(--dim); margin-left: 6px; }
+  .pool-group-label { padding: 6px 0 2px; color: var(--dim); font: 10px var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+  .pool-row { display: grid; grid-template-columns: minmax(0,1fr) 44px 128px; gap: 8px; align-items: center; padding: 5px 0; border-bottom: 1px solid var(--hair2); font: 11px var(--mono); color: var(--dim); }
+  .pool-row:last-child { border-bottom: 0; }
+  .pool-main { display: grid; gap: 1px; min-width: 0; }
+  .pool-row b.pool-id { color: var(--paper); font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pool-row.is-off .pool-id, .pool-row.is-off .pool-meta { color: #6d6f68; }
+  .pool-meta { color: #6d6f68; font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .pool-state { letter-spacing: .08em; text-transform: uppercase; }
+  .pool-state.is-stale { color: var(--warn); }
+  .pool-state.is-off { color: #6d6f68; }
+  .pool-act { display: flex; justify-content: flex-end; gap: 6px; align-items: center; }
+  .pool-weight { width: 54px; background: var(--ink2); border: 1px solid var(--hair); color: var(--paper); font: 11px var(--mono); padding: 3px 4px; }
+  .pool-add, .pool-remove { padding: 2px 7px; }
+  .cfg-add { border-top: 1px solid var(--hair2); padding-top: 6px; display: grid; gap: 6px; }
+  .cfg-add .pool-group-label { padding: 0; }
+  .cfg-add .cfgrow { margin-top: 0; }
 
   .net { grid-column: 1; }
   .chats { grid-column: 2; }

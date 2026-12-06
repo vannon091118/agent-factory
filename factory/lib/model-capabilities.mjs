@@ -87,20 +87,35 @@ function pickMetadata(metadata = {}) {
   return picked
 }
 
-function mergeProfiles(provider = {}, model = {}, metadata = null, now = new Date()) {
+function mergeProfiles(provider = {}, model = {}, metadata = null, now = new Date(), { providerFacts = true } = {}) {
   const providerProfile = provider.capabilities && typeof provider.capabilities === 'object'
-    ? provider.capabilities
+    ? { ...provider.capabilities }
     : {}
   const modelProfile = model.capabilities && typeof model.capabilities === 'object'
-    ? model.capabilities
+    ? { ...model.capabilities }
     : {}
+  // Ein nur per /models entdecktes Modell erbt nicht das Context-/Output-
+  // Profil des Provider-Defaults. Rate-Limits bleiben providerweit gueltig;
+  // Context, Output, Quelle und Trust muessen vom Modell selbst kommen, sonst
+  // bleibt der konservative Default mit sichtbarem unknown-Feld.
+  if (!providerFacts) {
+    for (const field of [
+      'contextWindow', 'maxOutputTokens', 'outputReservation', 'source', 'trust',
+      'updatedAt', 'expiresAt', 'profileVersion', 'unknownFields',
+    ]) delete providerProfile[field]
+  }
   const merged = { ...providerProfile, ...modelProfile }
 
   // Legacy-Felder bleiben als deklarierte Quelle nutzbar; sie werden nicht
   // erfunden, sondern nur dann verwendet, wenn das Profil sie nicht explizit
   // ueberschreibt.
-  if (merged.contextWindow === undefined) merged.contextWindow = model.contextWindow ?? provider.contextWindow
-  if (merged.maxOutputTokens === undefined) merged.maxOutputTokens = model.maxTokens ?? provider.maxTokens
+  if (providerFacts) {
+    if (merged.contextWindow === undefined) merged.contextWindow = model.contextWindow ?? provider.contextWindow
+    if (merged.maxOutputTokens === undefined) merged.maxOutputTokens = model.maxTokens ?? provider.maxTokens
+  } else {
+    if (merged.contextWindow === undefined) merged.contextWindow = model.contextWindow
+    if (merged.maxOutputTokens === undefined) merged.maxOutputTokens = model.maxTokens
+  }
   if (merged.rpmLimit === undefined) merged.rpmLimit = provider.rpmLimit
 
   const fromMetadata = pickMetadata(metadata)
@@ -129,20 +144,23 @@ function mergeProfiles(provider = {}, model = {}, metadata = null, now = new Dat
  */
 export function resolveCapability(provider = {}, modelId = '', { metadata = null, now = new Date() } = {}) {
   const models = Array.isArray(provider.models) ? provider.models : []
-  const model = models.find((entry) => entry && entry.id === modelId) ||
+    const model = models.find((entry) => entry && entry.id === modelId) ||
     models.find((entry) => entry && entry.id === provider.defaultModel) ||
     { id: modelId || provider.defaultModel || '' }
-  const raw = mergeProfiles(provider, model, metadata, now)
+  const providerFacts = !model.catalogOnly
+  const raw = mergeProfiles(provider, model, metadata, now, { providerFacts })
   const unknownFields = []
 
-  const contextWindow = POSITIVE_INT(raw.contextWindow) || POSITIVE_INT(provider.contextWindow) || CONSERVATIVE_CAPABILITY.contextWindow
+  const contextWindow = POSITIVE_INT(raw.contextWindow) ||
+    (providerFacts ? POSITIVE_INT(provider.contextWindow) : 0) ||
+    CONSERVATIVE_CAPABILITY.contextWindow
   if (!POSITIVE_INT(raw.contextWindow)) unknownFields.push('contextWindow')
 
   const sourceMaxOutput = POSITIVE_INT(raw.maxOutputTokens) ||
     POSITIVE_INT(model.maxTokens) ||
-    POSITIVE_INT(provider.maxTokens) ||
+    (providerFacts ? POSITIVE_INT(provider.maxTokens) : 0) ||
     CONSERVATIVE_CAPABILITY.maxOutputTokens
-  if (!POSITIVE_INT(raw.maxOutputTokens) && !POSITIVE_INT(model.maxTokens) && !POSITIVE_INT(provider.maxTokens)) {
+  if (!POSITIVE_INT(raw.maxOutputTokens) && !POSITIVE_INT(model.maxTokens) && !(providerFacts && POSITIVE_INT(provider.maxTokens))) {
     unknownFields.push('maxOutputTokens')
   }
 

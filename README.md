@@ -151,6 +151,16 @@ Gekürzt wird mit Ansage: was aus dem Vorstufen-Baum nicht mehr hineinpasst, wir
 
 FACTORY kann mit mehreren Providern arbeiten. Jeder Provider hat seinen eigenen Key-Pool. Ein Groq-Job klaut keinen NVIDIA-Key. Wir sind hier schließlich nicht im Kindergarten.
 
+Bei per Fetch entdeckten Modellen entscheidet der Pool, welche der Router nimmt — eine fest verdrahtete Allowlist gibt es dort nicht. Der **Fetch** im Konfigurations-Drawer fragt die echte `/models`-API ab (Key optional, wenn der Endpunkt öffentlich antwortet) und füllt den **Katalog** unter „verfügbar“ — mit Preis in USD/1M, sofern der Provider ihn liefert, und free als eigener Kategorie. Per **+ Pool** oder manuelle Modell-ID wird daraus eine Routing-Auswahl.
+
+Die Template-Modelle des Providers sind dagegen vorausgewählt; Gewicht 0 pausiert sie, ein positives Gewicht aktiviert sie wieder, aus dem Pool entfernen lassen sie sich nicht.
+
+Gewicht 1 ist neutral, 10 stark bevorzugt. Ein Fetch überschreibt weder Auswahl noch Gewicht. Ein nicht mehr gemeldetes Fetch-Pool-Modell wird `stale` — nur bei vollständiger Liste und nie für Template-Modelle; ein Fetch-Kandidat ohne Auswahl verschwindet ebenfalls nur bei vollständiger Liste. Im Spread-Modus startet ohne Pool-Treffer kein Job auf einem stillen Default-Modell; ein explizites Job-Modell bleibt ein Pin, und `FACTORY_ROUTE_STRATEGY=pinned` routet `FACTORY_MODEL` bewusst auch am Pool vorbei.
+
+Die Key-Variablen nehmen kommagetrennte Listen (bis 32 Keys pro Provider). Bei mehreren Keys wählt der Router pro Aufruf den Key mit den wenigsten Calls im gleitenden 60-Sekunden-Fenster, bei Gleichstand den mit der niedrigeren Latenz. Beispiel: Key A hat drei Calls, Key B einen — B kommt dran; antwortet B mit 429, ist A wieder der nächste. Keys am RPM-/Inflight-Limit oder im Cooldown fallen raus; einzelne laufende Calls sind kein Ausschluss.
+
+Ein 429 senkt die gelernte RPM-Grenze und legt den Key drei Sekunden auf Eis; ein Erfolg hebt die Grenze erst wieder an, wenn das Fenster die gelernte Grenze erreicht. 401/403 rotieren ebenfalls. Gibt es nur einen Key, kann der Router auf einen konfigurierten Fallback-Provider wechseln, sofern dort ein routbares Pool-Modell liegt. RPM, TPM, Latenz, Cooldown und gelernte Grenze liegen in SQLite und überleben den Neustart. Key-Werte erscheinen nicht in der Konfigurationsansicht oder in API-Antworten; Routing-Traces nennen nur Key-IDs. Als Authorization-/x-api-key-Header gehen sie an den Provider, und ein gekürzter Provider-Fehlertext wird so protokolliert, wie der Provider ihn zurückgibt.
+
 Der Router schaut auf Aufgabenklasse, Modellfähigkeiten, Kontextgröße, Auslastung und gespeicherte Ergebnisse. Er führt pro Aufgabenklasse, Provider und Modell einen Score für Qualität, Zuverlässigkeit, Geschwindigkeit, Effizienz und Verfügbarkeit. Neue Ergebnisse verändern diesen Score schrittweise.
 
 Wenn NVIDIA 429 sagt, kann der Router beispielsweise bei Agnes weitermachen. Wenn auch Agnes keine Lust mehr hat, wird weiter geprüft, was noch verfügbar ist. Der Trace zeigt, was passiert ist.
@@ -249,6 +259,8 @@ Die Oberfläche fragt Status und Trace per Polling ab. Modellantworten streamen 
 npm test                       # native Verifikation und lokaler E2E-Lauf
 npm run test:hooks              # Rollen, Pfade, Werkzeuge und Guards
 npm run test:routing            # Router, Matrix, Persistenz und Live-Pfad
+npm run test:models             # Modell-Pool: /models, Katalog/Auswahl, Gewicht, HTTP/Neustart
+npm run test:models:ui          # Drawer-Code im DOM-Shim gegen Daemon + /models-Stub
 npm run test:sessions           # Capabilities und Session-Kram
 npm run test:hierarchy          # Delegation und atomare Batches
 npm run test:missions           # Missionsstufen, Evidenz, Release-Gate

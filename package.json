@@ -21,6 +21,8 @@
     "test:ui:install": "playwright install chromium",
     "test:routing": "node factory/test/routing-policy.mjs && node factory/test/routing-matrix.mjs && node factory/test/routing-db.mjs && node factory/test/routing-live.mjs",
     "test:capabilities": "node factory/test/capabilities.mjs",
+    "test:models": "node factory/test/model-pool.mjs",
+    "test:models:ui": "node factory/test/model-pool-ui.mjs",
     "test:hooks": "node factory/test/hooks.mjs",
     "test:sessions": "node factory/test/capabilities.mjs && node factory/test/sessions.mjs && node factory/test/session-api.mjs",
     "test:hierarchy": "node factory/test/hierarchy.mjs",

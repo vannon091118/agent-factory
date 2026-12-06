@@ -283,8 +283,8 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   hatte keinen Produktionsaufrufer, Metadata-Vorrang war Zeit statt Version,
   dynamische Modelle fehlten, veraltete Rows wurden nicht aufgeräumt, und der
   API-Snapshot zeigte nach Ablauf weiterhin `declared` statt `expired`.
-  Bewusste Grenzen: feste Provider-Allowlists entdecken keine neuen Modelle
-  per `/models` (nur dynamische/lokale Provider); echte Provider-Metadaten sind
+  Bewusste Grenzen: der Capability-Refresh allein erweitert keine Allowlist;
+  neue Modelle kommen seit A.9 über den expliziten Modell-Pool-Fetch. Echte Provider-Metadaten sind
   nicht für jedes Modell verfügbar, deshalb bleiben viele Felder absichtlich
   `unknown`; semantische Compression/Embedding/Rerank ist weiterhin nicht
   implementiert und `model_scores` bleibt davon getrennt. Der Routing-E2E ist
@@ -293,6 +293,80 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   `providers/index.json` bleiben bewusst ausgeschrieben: die Agnes-Ausnahme ist
   so direkt lesbar, und eine zusätzliche Vererbungsschicht würde die
   aufgelösten Werte schwerer nachvollziehbar machen.
+
+- [x] **A.9 Modell-Pool statt starrer Allowlist:** `provider_models` (SQLite)
+  ist das Overlay über `providers/index.json`. `POST /api/config/models/fetch`
+  ruft die echte `${base}/models`-API ab (Key optional bei öffentlichen Endpunkten),
+  normalisiert paginierungsbewusst
+  `data`/`models`/Listen und persistiert alle gemeldeten Modelle als
+  Katalog-Kandidaten inklusive Kontext, Preis (USD je 1M, nur wenn gemeldet)
+  und Free-Status (`:free` oder Nullpreis). `POST /api/config/models` legt
+  manuelle IDs an, wählt per `pool:true` aus oder ändert Gewicht 0–10;
+  `POST /api/config/models/remove` nimmt aus dem Pool, Template-Modelle
+  bleiben und werden nur pausiert. Ein erneuter Fetch überschreibt weder
+  Auswahl noch Gewicht. `modelIsValid()` akzeptiert Template plus Katalog,
+  der Router filtert `pool`, `stale` und Gewicht 0 und
+  gewichtet mit `(Gewicht − 1) × 0.03`; free bleibt Bonus. `FACTORY_MODEL` ist
+  seit A.9 eine Präferenz (Bonus), kein stiller Pin mehr: eine
+  Provider-Aktivierung hebelt den Pool nicht mehr aus; `routeStrategy=pinned`
+  stellt den harten Pin wieder her, ein Job-Modell pinnt immer. Ein Fetch ohne
+  Key ist erlaubt, solange `/models` öffentlich antwortet (kein leerer
+  Bearer-Header); nur 401/403 wird als Key-Problem gemeldet. Nicht mehr
+  gemeldete Katalog-Kandidaten verschwinden; Pool-Modelle werden `stale`
+  statt weiter geroutet. Entdeckte Modelle erben kein
+  Provider-Kontextfenster als Fakt: Kontext/Output kommen nur aus dem Modell
+  selbst, sonst gilt der konservative Default mit `unknownFields` und
+  Quelle `models:<provider>`/`catalog:manual`. UI: Fetch-Knopf, Preis/free als
+  getrennte Kategorie, Gewichtsfeld, `+ Pool`/Entfernen, sichtbare
+  Route-Strategie. Doku in `factory/README.md`, `factory/providers/README.md`
+  und Root-`README.md` aktualisiert. Nachweis: `npm run test:models` (Payload,
+  Overlay, Allowlist, gewichteter Sieger, Präferenz statt Pin, Gewicht 0
+  ausgeschlossen, Entfernen aus dem Pool, echter Daemon mit öffentlichem Fetch, Preis/free,
+  Aktivierung eines Pool-Modells, Neustart-Persistenz, `stale`-Deaktivierung).
+  UI-Nachweis: `npm run test:models:ui` importiert die ausgelieferte
+  `factory/ui/index.html` und `factory/ui/app.js` (inkl. `#config`-Binding)
+  sowie `config.js` in einen DOM-Shim und fährt den echten Drawer gegen
+  einen Daemon mit `/models`-Stub: Fetch füllt free- und bezahlt-Gruppe mit
+  Preisen, manuelles Hinzufügen erzeugt `1×`, Gewicht 10 gewinnt in
+  `chooseRoute`, Entfernen nimmt aus dem Pool, Gewicht 0 zeigt `aus`, ein
+  nicht mehr gemeldetes Modell `stale`, Gewicht 5 reaktiviert es
+  (`enabled:true`, `stale:false`). Chromium ist in dieser Umgebung wegen
+  fehlender Systemlibs/`no_new_privs` nicht startfähig; der Test braucht
+  deshalb keinen Browser und ist überall mit Node lauffähig.
+
+- [x] **A.10 Pool ist Nutzerauswahl, nicht Fetch-Ergebnis (Korrektur zu A.9):**
+  A.9 hat jedes per `/models` gefundene Modell mit `enabled=1` in den Router
+  gelegt; damit war „gefunden" gleich „ausgewählt". Jetzt trennt
+  `provider_models.pool` Katalog und Auswahl: der Fetch legt Kandidaten mit
+  `pool=0`, `enabled=0` an, erst `+ Pool`/`pool:true` (oder ein manuelles
+  Modell) macht sie routbar. Gewicht 0 pausiert ein Pool-Modell, entfernt es
+  aber nicht; Entfernen setzt `pool=0` und behält Preis/Kontext für ein
+  Re-Add; ein Re-Add startet mit Gewicht 1. Template-Modelle sind implizit im
+  Pool und werden nur per Gewicht 0 pausiert. `enabled` ist abgeleitet
+  (`pool && !stale && weight > 0`), der Router filtert `pool`, `stale` und
+  Gewicht statt eines zweiten Schalters. Die Migration übernimmt alle
+  manuellen Einträge (auch pausierte) und per Fetch gefundene Modelle mit
+  einem vom Default abweichenden Gewicht in den Pool — das war die einzige
+  Auswahl des alten UI; unveränderte Fetch-Massenware beginnt als Kandidat.
+  Ein geleertes Gewichtsfeld sendet keine 0, sondern stellt den Wert wieder
+  her und meldet das.
+  UI: getrennte Zonen „im Pool" und „verfügbar", Free jeweils eigene Gruppe,
+  `+ Pool`/`×` je Zeile, Gewichtsfeld nur im Pool, manuelles Hinzufügen sichtbar
+  über der Liste, Filter rendert statt Zeilen zu verstecken; keine Inline-Styles
+  mehr für die Pool-Zeilen. Kein stiller Default-Fallback: der Orchestrator
+  bricht ohne Pool-Treffer mit `kein routbares Pool-Modell` ab, sofern kein
+  explizites `job.model` pinnt; der Provider-Fallback nimmt nur routbare
+  Pool-Modelle. Eine Provider-Aktivierung mit Katalog-ID legt das Modell in den
+  Pool; ein pausiertes Template meldet `routable:false`. Die Pool-Zahl im
+  Fetch-Toast zählt wie die UI auch implizite Template-Modelle.
+  Nachweis: `npm run test:models` (54 Checks, u. a. Migration aus dem alten
+  Schema, Kandidat nicht geroutet, leerer Pool ohne Route, Fallback überspringt
+  pausierte Provider, Auswahl per Gewicht, Re-Add, Entfernen behält
+  Katalogpreis, stale, blockierter Job bei leerem Pool) und
+  `npm run test:models:ui` (33 Checks, u. a. Fetch füllt nur „verfügbar",
+  `+ Pool` wählt aus, Router ignoriert Kandidaten, Entfernen/Pausieren/Re-Add,
+  Stale, Filter, sichtbares manuelles Formular, leeres Gewichtsfeld und
+  übereinstimmender Zähler).
 
 ## Schwarm-Auswahl und persistenter Orchestrator
 

@@ -1,0 +1,402 @@
+// Modell-Pool: Live-Payload-Normalisierung, Katalog vs. Nutzerauswahl,
+// Gewicht im Router und die echte HTTP-Oberflaeche. Kein Netz, keine echten
+// Provider-Keys; der HTTP-Teil laeuft gegen einen lokalen Stub.
+import http from 'node:http'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const TMP = path.join(ROOT, 'factory', 'test', '.model-pool-test')
+const API_TMP = path.join(ROOT, 'factory', 'test', '.model-pool-api-test')
+const MIG = path.join(ROOT, 'factory', 'test', '.model-pool-migration-test')
+await rm(TMP, { recursive: true, force: true })
+await rm(API_TMP, { recursive: true, force: true })
+await rm(MIG, { recursive: true, force: true })
+await mkdir(TMP, { recursive: true })
+await mkdir(API_TMP, { recursive: true })
+await mkdir(MIG, { recursive: true })
+process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
+process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
+process.env.AGNES_API_KEY = 'agnes-model-pool-test-1234'
+delete process.env.FACTORY_MODEL
+delete process.env.FACTORY_FALLBACK_PROVIDERS
+
+let failed = 0
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else {
+    failed += 1
+    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+// --- Migration aus dem alten Schema (ohne pool-Spalte) --------------------
+// Der Nutzer hat eine bestehende DB; dort darf alte Fetch-Massenware nicht
+// still weiterrouten, eine bewusste manuelle Auswahl aber auch nicht verloren
+// gehen. Der Fall laeuft in einem eigenen Prozess, weil db.mjs sein Schema
+// beim Import einmalig anwendet.
+{
+  const script = path.join(MIG, 'migrate.mjs')
+  await writeFile(script, [
+    "import { DatabaseSync } from 'node:sqlite'",
+    "const db = new DatabaseSync(process.env.FACTORY_DB)",
+    `db.exec("CREATE TABLE provider_models (provider TEXT NOT NULL, model TEXT NOT NULL, source TEXT NOT NULL DEFAULT 'manual', context_window INTEGER, max_output_tokens INTEGER, price_in REAL, price_out REAL, free INTEGER NOT NULL DEFAULT 0, weight REAL NOT NULL DEFAULT 1, enabled INTEGER NOT NULL DEFAULT 1, stale INTEGER NOT NULL DEFAULT 0, fetched_at TEXT NOT NULL, PRIMARY KEY (provider, model))")`,
+    `db.exec("INSERT INTO provider_models VALUES ('legacy','legacy/fetched','fetch',NULL,NULL,NULL,NULL,0,1,1,0,'2025-01-01T00:00:00.000Z'),('legacy','legacy/manual','manual',NULL,NULL,NULL,NULL,0,2,1,0,'2025-01-01T00:00:00.000Z'),('legacy','legacy/manual-paused','manual',NULL,NULL,NULL,NULL,0,0,0,0,'2025-01-01T00:00:00.000Z'),('legacy','legacy/weighted','fetch',NULL,NULL,NULL,NULL,0,4,1,0,'2025-01-01T00:00:00.000Z')")`,
+    'db.close()',
+    "const { all, closeDb } = await import('../../lib/db.mjs')",
+    "console.log(JSON.stringify(all('SELECT model, pool, enabled FROM provider_models ORDER BY model')))",
+    'closeDb()',
+  ].join('\n'))
+  const child = spawn(process.execPath, [script], {
+    cwd: ROOT,
+    env: { ...process.env, FACTORY_DATA_DIR: MIG, FACTORY_DB: path.join(MIG, 'legacy.db') },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let stdout = ''
+  let stderr = ''
+  child.stdout.on('data', (chunk) => { stdout += chunk })
+  child.stderr.on('data', (chunk) => { stderr += chunk })
+  const code = await new Promise((resolve) => child.once('exit', resolve))
+  const rows = JSON.parse(stdout.trim().split('\n').pop() || '[]')
+  const byModel = Object.fromEntries(rows.map((row) => [row.model, row]))
+  ok('pool.migration_legacy', code === 0 &&
+    byModel['legacy/fetched']?.pool === 0 && byModel['legacy/fetched']?.enabled === 0 &&
+    byModel['legacy/manual']?.pool === 1 && byModel['legacy/manual']?.enabled === 1 &&
+    byModel['legacy/manual-paused']?.pool === 1 && byModel['legacy/manual-paused']?.enabled === 0 &&
+    byModel['legacy/weighted']?.pool === 1 && byModel['legacy/weighted']?.enabled === 1,
+  JSON.stringify({ code, rows, stderr: stderr.slice(-200) }))
+  await rm(MIG, { recursive: true, force: true })
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function waitFor(url, timeout = 20000) {
+  const start = Date.now()
+  while (Date.now() - start < timeout) {
+    try {
+      const response = await fetch(url)
+      if (response.ok) return true
+    } catch {}
+    await sleep(150)
+  }
+  return false
+}
+
+async function stop(child) {
+  if (!child || child.exitCode !== null) return
+  const exited = new Promise((resolve) => child.once('exit', resolve))
+  child.kill('SIGKILL')
+  await exited
+  await sleep(200)
+}
+
+try {
+  const {
+    catalogModel, mergeFetchedModels, parseModelPayload, payloadLooksComplete, removeFromPool, upsertCatalogModel,
+  } = await import('../lib/model-catalog.mjs')
+  const { getProvider, modelIsValid, providerModel, reloadProviders } = await import('../lib/providers.mjs')
+  const { reloadKeys } = await import('../lib/router.mjs')
+  const { chooseRoute } = await import('../lib/model-router.mjs')
+
+  const parsed = parseModelPayload({
+    data: [
+      { id: 'acme/free-chat', context_length: 131072, pricing: { prompt: '0', completion: '0' } },
+      { id: 'acme/paid-chat', context_length: 65536, pricing: { prompt: '0.0000005', completion: '0.0000015' } },
+      { id: 'acme/plain-chat' },
+      { id: 'invalid id with spaces' },
+    ],
+  })
+  const freeModel = parsed.find((entry) => entry.model === 'acme/free-chat')
+  const paidModel = parsed.find((entry) => entry.model === 'acme/paid-chat')
+  ok('pool.payload_count', parsed.length === 3, String(parsed.length))
+  ok('pool.parse_free', freeModel?.free === true && freeModel.priceIn === 0 && freeModel.priceOut === 0 && freeModel.contextWindow === 131072, JSON.stringify(freeModel))
+  ok('pool.parse_price_per_million', paidModel?.priceIn === 0.5 && paidModel.priceOut === 1.5 && paidModel.free === false, JSON.stringify(paidModel))
+  ok('pool.parse_unknown_price', parsed.find((entry) => entry.model === 'acme/plain-chat')?.priceIn === null)
+  ok('pool.payload_complete', payloadLooksComplete({ data: [] }) === true && payloadLooksComplete({ data: [], has_more: true }) === false && payloadLooksComplete({ next_page_token: 'x' }) === false)
+
+  // Template-Modelle ohne Katalogzeile behalten ihre Free-Kategorie (:free).
+  const openrouter = getProvider('openrouter')
+  const templateFree = openrouter.models.find((model) => model.id.endsWith(':free'))
+  ok('pool.template_free', Boolean(templateFree) && templateFree.free === true, templateFree?.id || 'kein :free-Modell')
+
+  // Der Kern: ein Fetch fuellt den Katalog, er waehlt nichts aus.
+  mergeFetchedModels('agnes', parsed)
+  const fetchedFree = catalogModel('agnes', 'acme/free-chat')
+  ok('pool.fetch_is_candidate', fetchedFree?.pool === 0 && fetchedFree?.enabled === 0 && fetchedFree.weight === 1, JSON.stringify({ pool: fetchedFree?.pool, enabled: fetchedFree?.enabled, weight: fetchedFree?.weight }))
+  reloadProviders()
+  const catalogFree = getProvider('agnes').models.find((model) => model.id === 'acme/free-chat')
+  ok('pool.candidate_not_in_pool', catalogFree?.pool === false && catalogFree?.enabled === false && catalogFree?.free === true, JSON.stringify({ pool: catalogFree?.pool, enabled: catalogFree?.enabled }))
+  ok('pool.candidate_allowlisted', modelIsValid(getProvider('agnes'), 'acme/free-chat'), 'bekannt, aber nicht automatisch geroutet')
+  ok('pool.unknown_still_rejected', !modelIsValid(getProvider('agnes'), 'not/in-the-pool'))
+
+  // Free ist keine Einbahnstrasse: gemeldete Preise stufen zurueck.
+  mergeFetchedModels('agnes', parseModelPayload({ data: [{ id: 'acme/price-change', pricing: { prompt: '0', completion: '0' } }] }))
+  const freeRow = catalogModel('agnes', 'acme/price-change')
+  mergeFetchedModels('agnes', parseModelPayload({ data: [{ id: 'acme/price-change', pricing: { prompt: '0.0000005', completion: '0.000001' } }] }))
+  const paidRow = catalogModel('agnes', 'acme/price-change')
+  ok('pool.free_downgrade', freeRow?.free === 1 && paidRow?.free === 0 && paidRow.price_in === 0.5, JSON.stringify({ before: freeRow?.free, after: paidRow?.free, priceIn: paidRow?.price_in }))
+
+  // Eine paginierte Antwort darf nichts als stale abschalten. Erst der Fetch
+  // legt den Katalog-Eintrag an, danach die Nutzerauswahl.
+  mergeFetchedModels('agnes', parseModelPayload({ data: [{ id: 'acme/page-chat' }] }))
+  upsertCatalogModel('agnes', { model: 'acme/page-chat', pool: true })
+  mergeFetchedModels('agnes', parseModelPayload({ data: [{ id: 'acme/page-chat' }] }))
+  mergeFetchedModels('agnes', [], { markStale: false })
+  const pageRow = catalogModel('agnes', 'acme/page-chat')
+  mergeFetchedModels('agnes', [], { markStale: true })
+  const pageStale = catalogModel('agnes', 'acme/page-chat')
+  ok('pool.pagination_no_stale', pageRow?.stale === 0 && pageRow.enabled === 1 && pageRow.pool === 1)
+  ok('pool.mark_stale', pageStale?.stale === 1 && pageStale.enabled === 0 && pageStale.pool === 1, JSON.stringify({ stale: pageStale?.stale, enabled: pageStale?.enabled, pool: pageStale?.pool }))
+
+  // Auswahl per Gewicht, Allowlist und Capability-Provenienz.
+  upsertCatalogModel('agnes', { model: 'acme/free-chat', contextWindow: 262144, weight: 10, free: true, priceIn: 0, priceOut: 0 })
+  upsertCatalogModel('agnes', { model: 'acme/disabled-chat', weight: 0 })
+  reloadProviders()
+  const agnes = getProvider('agnes')
+  ok('pool.weight_selects', agnes.models.some((model) => model.id === 'acme/free-chat' && model.weight === 10 && model.pool === true), String(agnes.models.length))
+  ok('pool.weight_zero_not_pooled', !agnes.models.some((model) => model.id === 'acme/disabled-chat' && model.pool === true), 'Gewicht 0 allein waehlt nichts aus')
+  const configured = providerModel(agnes, 'acme/free-chat', {}, false)
+  ok('pool.model_fields', configured.id === 'acme/free-chat' && configured.weight === 10 && configured.modelFree === true && configured.contextWindow === 262144, JSON.stringify({ weight: configured.weight, free: configured.modelFree, ctx: configured.contextWindow }))
+  ok('pool.catalog_capability_provenance', configured.capability.source === 'catalog:manual' && configured.capability.trust === 'local-policy', `${configured.capability.source}/${configured.capability.trust}`)
+  const unknownCatalog = upsertCatalogModel('agnes', { model: 'acme/unknown-ctx' })
+  reloadProviders()
+  const unknownCfg = providerModel(getProvider('agnes'), unknownCatalog.model, {}, false)
+  ok('pool.catalog_no_provider_context_inheritance', unknownCfg.capability.contextWindow === 32768 && unknownCfg.capability.unknownFields.includes('contextWindow') && unknownCfg.capability.trust === 'local-policy', JSON.stringify({ ctx: unknownCfg.capability.contextWindow, trust: unknownCfg.capability.trust }))
+
+  reloadKeys('agnes')
+  const winner = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  ok('pool.router_weight_wins', winner?.model?.id === 'acme/free-chat', winner?.model?.id || 'kein Sieger')
+  ok('pool.router_candidates_excluded', !winner?.alternatives?.some((entry) => entry.model === 'acme/paid-chat') && winner?.model?.id !== 'acme/paid-chat', 'Katalog-Kandidat ohne Pool liegt nicht im Ranking')
+
+  process.env.FACTORY_MODEL = 'agnes-2.5-flash'
+  const preferred = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  delete process.env.FACTORY_MODEL
+  ok('pool.env_model_is_preference', preferred?.model?.id === 'acme/free-chat', preferred?.model?.id || 'kein Sieger')
+
+  upsertCatalogModel('agnes', { model: 'acme/free-chat', weight: 0 })
+  reloadProviders()
+  const zero = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  const paused = catalogModel('agnes', 'acme/free-chat')
+  ok('pool.weight_zero_pauses', zero?.model?.id !== 'acme/free-chat' && paused?.pool === 1 && paused.enabled === 0, JSON.stringify({ winner: zero?.model?.id, pool: paused?.pool, enabled: paused?.enabled }))
+
+  // Re-Add eines pausierten Modells startet wieder mit Gewicht 1.
+  const readded = upsertCatalogModel('agnes', { model: 'acme/free-chat', pool: true })
+  ok('pool.readd_resets_pause', readded.pool === 1 && readded.enabled === 1 && readded.weight === 1, JSON.stringify({ pool: readded.pool, enabled: readded.enabled, weight: readded.weight }))
+
+  // Entfernen nimmt aus dem Pool, nicht aus dem Katalog.
+  const removed = removeFromPool('agnes', 'acme/free-chat')
+  reloadProviders()
+  const afterRemove = getProvider('agnes').models.find((model) => model.id === 'acme/free-chat')
+  ok('pool.remove_from_pool', removed.removed === true && removed.row.pool === 0 && removed.row.enabled === 0, JSON.stringify({ pool: removed.row?.pool, enabled: removed.row?.enabled }))
+  ok('pool.removed_stays_catalog', Boolean(afterRemove) && afterRemove.pool === false && afterRemove.priceIn === 0 && afterRemove.contextWindow === 262144, JSON.stringify({ pool: afterRemove?.pool, priceIn: afterRemove?.priceIn }))
+  const afterRemoveRoute = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  ok('pool.removed_not_routed', afterRemoveRoute?.model?.id !== 'acme/free-chat', afterRemoveRoute?.model?.id || 'kein Sieger')
+
+  // Ohne Pool-Auswahl gibt es keine Route, auch nicht ueber ein Default-Modell.
+  mergeFetchedModels('lmstudio', parseModelPayload({ data: [{ id: 'local/candidate-chat', context_length: 32768 }] }))
+  reloadProviders()
+  const emptyPool = chooseRoute({ role: 'editor', providerId: 'lmstudio', contextBytes: 0, config: {} })
+  ok('pool.empty_pool_no_route', emptyPool === null, JSON.stringify({ winner: emptyPool?.model?.id || null }))
+  upsertCatalogModel('lmstudio', { model: 'local/candidate-chat', pool: true })
+  reloadProviders()
+  const selectedPool = chooseRoute({ role: 'editor', providerId: 'lmstudio', contextBytes: 0, config: {} })
+  ok('pool.empty_pool_after_selection', selectedPool?.model?.id === 'local/candidate-chat', selectedPool?.model?.id || 'kein Sieger')
+
+  // Ein Fallback-Provider mit ausschliesslich pausierten Modellen darf nicht
+  // einspringen, nur weil sein Default-Modell noch existiert.
+  for (const model of getProvider('agnes').models) upsertCatalogModel('agnes', { model: model.id, weight: 0 })
+  reloadProviders()
+  const { routeOptions } = await import('../lib/llm.mjs')
+  const fallbackRoutes = routeOptions('ollama', '', { fallbackProviders: ['agnes'] }, false)
+  ok('pool.fallback_skips_paused', fallbackRoutes.length === 1 && fallbackRoutes[0].providerId === 'ollama', JSON.stringify(fallbackRoutes.map((route) => `${route.providerId}/${route.model.id}`)))
+
+  const { closeDb } = await import('../lib/db.mjs')
+  closeDb()
+  await rm(TMP, { recursive: true, force: true })
+
+  // --- echte HTTP-Oberflaeche gegen Daemon + /models-Stub -------------------
+  const TEMPLATE_MODEL = 'nvidia/nemotron-3.5-super-vl-120b-a12b'
+  const stubModels = [
+    { id: 'pool/free-chat', context_length: 131072, pricing: { prompt: '0', completion: '0' } },
+    { id: 'pool/paid-chat', context_length: 65536, pricing: { prompt: '0.0000005', completion: '0.0000015' } },
+    // Ein Template-Modell in der Live-Liste darf vom Stale-Lauf nie abgeschaltet werden.
+    { id: TEMPLATE_MODEL, context_length: 131072 },
+  ]
+  const stub = http.createServer(async (req, res) => {
+    if (req.method === 'GET' && req.url.startsWith('/v1/models')) {
+      res.writeHead(200, { 'Content-Type': 'application/json' })
+      res.end(JSON.stringify({ data: stubModels }))
+      return
+    }
+    res.writeHead(404)
+    res.end()
+  })
+  await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve))
+  const stubPort = stub.address().port
+
+  const portProbe = http.createServer()
+  await new Promise((resolve) => portProbe.listen(0, '127.0.0.1', resolve))
+  const daemonPort = portProbe.address().port
+  await new Promise((resolve) => portProbe.close(resolve))
+  const apiBase = `http://127.0.0.1:${daemonPort}`
+
+  const daemonEnv = {
+    ...process.env,
+    FACTORY_PORT: String(daemonPort),
+    FACTORY_HOST: '127.0.0.1',
+    FACTORY_DATA_DIR: path.relative(ROOT, API_TMP),
+    FACTORY_DB: path.relative(ROOT, path.join(API_TMP, 'factory.db')),
+    FACTORY_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
+    // Provider-Aktivierung entfernt den globalen Override; der scoped Name
+    // haelt den Stub auch nach "aktivieren" und ueber den Neustart stabil.
+    NVIDIA_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
+    FACTORY_PROVIDER: 'nvidia',
+    FACTORY_ROUTE_STRATEGY: 'spread',
+    FACTORY_ROUTE_ALL_PROVIDERS: '0',
+    FACTORY_FALLBACK_PROVIDERS: '',
+    FACTORY_RPM_LIMIT: '100',
+    FACTORY_WORKERS: '1',
+    FACTORY_API_KEY: '',
+    AGENT_KEYS: '',
+    AGENT_KEYS_FILE: '',
+    NVIDIA_API_KEY: '',
+    NVIDIA_API_KEYS: '',
+    NVIDIA_NIM_API_KEY: '',
+  }
+  // Ein gesetztes (auch leeres) FACTORY_MODEL in der Prozessumgebung blockiert
+  // das Overlay. Der Test will die UI-Semantik pruefen, also muss die Variable
+  // wirklich fehlen, nicht leer sein.
+  delete daemonEnv.FACTORY_MODEL
+  const startDaemon = () => {
+    const child = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
+      cwd: ROOT,
+      env: daemonEnv,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    child.stdout.on('data', () => {})
+    child.stderr.on('data', () => {})
+    return child
+  }
+  let daemon = startDaemon()
+  const json = async (url, options) => {
+    const response = await fetch(apiBase + url, options)
+    const data = await response.json().catch(() => ({}))
+    return { status: response.status, data }
+  }
+  const post = (url, body) => json(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const find = (cfg, id) => cfg.provider?.models?.find((model) => model.id === id)
+
+  try {
+    ok('pool.http_daemon', await waitFor(`${apiBase}/api/health`), String(daemonPort))
+
+    // Oeffentliche /models ohne Key: der leere Key darf keinen Bearer-Header erzwingen.
+    const fetched = await post('/api/config/models/fetch', { provider: 'nvidia' })
+    ok('pool.http_fetch', fetched.status === 200 && fetched.data.fetched?.total === 3 && fetched.data.fetched?.added === 3, JSON.stringify(fetched.data.fetched || fetched.data))
+    const httpFree = find(fetched.data, 'pool/free-chat')
+    const httpPaid = find(fetched.data, 'pool/paid-chat')
+    ok('pool.http_fetch_free', httpFree?.free === true && httpFree.priceIn === 0 && httpFree.weight === 1, JSON.stringify(httpFree))
+    ok('pool.http_fetch_price', httpPaid?.priceIn === 0.5 && httpPaid?.priceOut === 1.5 && httpPaid?.contextWindow === 65536, JSON.stringify(httpPaid))
+    const templatePool = fetched.data.provider.models.filter((model) => model.pool === true).length
+    ok('pool.http_fetch_candidates', httpFree?.pool === false && httpFree?.enabled === false && httpPaid?.pool === false && templatePool > 0 && fetched.data.fetched?.pool === templatePool, JSON.stringify({ free: httpFree?.pool, paid: httpPaid?.pool, templatePool, fetched: fetched.data.fetched }))
+    ok('pool.http_fetch_template_stays_pool', find(fetched.data, TEMPLATE_MODEL)?.pool === true, 'Template ist implizit im Pool')
+    ok('pool.http_route_strategy', fetched.data.routeStrategy === 'spread', String(fetched.data.routeStrategy))
+
+    // Die Nutzerauswahl: erst "+ Pool" macht das Modell routbar.
+    const pooled = await post('/api/config/models', { provider: 'nvidia', model: 'pool/free-chat', pool: true })
+    const pooledFree = find(pooled.data, 'pool/free-chat')
+    ok('pool.http_pool_add', pooled.status === 200 && pooled.data.saved === true && pooled.data.pool === true && pooledFree?.pool === true && pooledFree?.enabled === true && pooledFree?.weight === 1, JSON.stringify({ saved: pooled.data.saved, pool: pooled.data.pool, model: pooledFree?.pool, enabled: pooledFree?.enabled }))
+
+    const weighted = await post('/api/config/models', { provider: 'nvidia', model: 'pool/free-chat', weight: 4 })
+    ok('pool.http_weight_saved', weighted.status === 200 && find(weighted.data, 'pool/free-chat')?.weight === 4)
+
+    const refetched = await post('/api/config/models/fetch', { provider: 'nvidia' })
+    const keptFree = find(refetched.data, 'pool/free-chat')
+    ok('pool.http_fetch_keeps_selection', keptFree?.weight === 4 && keptFree?.pool === true && find(refetched.data, 'pool/paid-chat')?.pool === false, JSON.stringify({ weight: keptFree?.weight, pool: keptFree?.pool, paidPool: find(refetched.data, 'pool/paid-chat')?.pool }))
+
+    const activatedCandidate = await post('/api/config/provider', { provider: 'nvidia', model: 'pool/paid-chat' })
+    const paidActivated = find(activatedCandidate.data, 'pool/paid-chat')
+    ok('pool.http_activate_selects', activatedCandidate.status === 200 && activatedCandidate.data.routable === true && paidActivated?.pool === true && paidActivated?.enabled === true, JSON.stringify({ routable: activatedCandidate.data.routable, pool: paidActivated?.pool, enabled: paidActivated?.enabled }))
+    const unselected = await post('/api/config/models/remove', { provider: 'nvidia', model: 'pool/paid-chat' })
+    ok('pool.http_activation_undo', unselected.status === 200 && unselected.data.removed === true && find(unselected.data, 'pool/paid-chat')?.pool === false, JSON.stringify({ removed: unselected.data.removed, pool: find(unselected.data, 'pool/paid-chat')?.pool }))
+
+    const manual = await post('/api/config/models', { provider: 'nvidia', model: 'pool/manual-chat', contextWindow: 32768, weight: 7 })
+    const manualRow = find(manual.data, 'pool/manual-chat')
+    ok('pool.http_manual_add', manual.status === 200 && manualRow?.weight === 7 && manualRow?.pool === true && manualRow?.enabled === true, JSON.stringify({ weight: manualRow?.weight, pool: manualRow?.pool }))
+
+    const activated = await post('/api/config/provider', { provider: 'nvidia', model: 'pool/free-chat' })
+    ok('pool.http_activate', activated.status === 200 && activated.data.model === 'pool/free-chat' && activated.data.modelValid !== false)
+
+    const removedManual = await post('/api/config/models/remove', { provider: 'nvidia', model: 'pool/manual-chat' })
+    const removedManualRow = find(removedManual.data, 'pool/manual-chat')
+    ok('pool.http_remove', removedManual.status === 200 && removedManual.data.removed === true && removedManualRow?.pool === false && removedManualRow?.enabled === false, JSON.stringify({ removed: removedManual.data.removed, pool: removedManualRow?.pool }))
+
+    // Neustart: Pool-Auswahl, Preis und Gewicht muessen aus SQLite zurueckkommen.
+    await stop(daemon)
+    daemon = startDaemon()
+    ok('pool.http_restart', await waitFor(`${apiBase}/api/health`), String(daemonPort))
+    const restarted = await json('/api/config')
+    const persisted = find({ provider: restarted.data.provider }, 'pool/free-chat')
+    ok('pool.http_persists', persisted?.weight === 4 && persisted?.free === true && persisted?.pool === true && restarted.data.model === 'pool/free-chat', JSON.stringify({ weight: persisted?.weight, free: persisted?.free, pool: persisted?.pool, model: restarted.data.model }))
+
+    // Paid bewusst in den Pool, dann vom Provider entfernen: stale, nicht weg.
+    await post('/api/config/models', { provider: 'nvidia', model: 'pool/paid-chat', pool: true })
+    stubModels.splice(stubModels.findIndex((model) => model.id === 'pool/paid-chat'), 1)
+    stubModels.splice(stubModels.findIndex((model) => model.id === TEMPLATE_MODEL), 1)
+    const staleFetch = await post('/api/config/models/fetch', { provider: 'nvidia' })
+    const stalePaid = find(staleFetch.data, 'pool/paid-chat')
+    const templateAfter = find(staleFetch.data, TEMPLATE_MODEL)
+    ok('pool.http_stale_disabled', staleFetch.data.fetched?.stale === 1 && staleFetch.data.fetched?.total === 1 && stalePaid?.enabled === false && stalePaid?.stale === true && stalePaid?.pool === true, JSON.stringify({ fetched: staleFetch.data.fetched, enabled: stalePaid?.enabled, stale: stalePaid?.stale, pool: stalePaid?.pool }))
+    ok('pool.http_stale_template_protected', Boolean(templateAfter) && templateAfter.enabled !== false && templateAfter.stale !== true, JSON.stringify({ found: Boolean(templateAfter), enabled: templateAfter?.enabled, stale: templateAfter?.stale }))
+
+    // Gewicht > 0 ist der bewusste Re-Enable und adoptiert das Modell als manual;
+    // ein weiterer Fetch ohne das Modell schaltet es nicht wieder ab.
+    const revived = await post('/api/config/models', { provider: 'nvidia', model: 'pool/paid-chat', weight: 5 })
+    const revivedPaid = find(revived.data, 'pool/paid-chat')
+    const afterRevive = await post('/api/config/models/fetch', { provider: 'nvidia' })
+    const stillPaid = find(afterRevive.data, 'pool/paid-chat')
+    ok('pool.http_stale_revive', revivedPaid?.enabled === true && revivedPaid?.stale === false && stillPaid?.enabled === true && stillPaid?.stale === false && stillPaid?.weight === 5, JSON.stringify({ revived: { enabled: revivedPaid?.enabled, stale: revivedPaid?.stale }, after: { enabled: stillPaid?.enabled, stale: stillPaid?.stale, weight: stillPaid?.weight } }))
+
+    // Gemeldete Preise stufen ein zuvor freies Modell zurueck.
+    const freeEntry = stubModels.find((model) => model.id === 'pool/free-chat')
+    freeEntry.pricing = { prompt: '0.0000005', completion: '0.000001' }
+    const downgraded = await post('/api/config/models/fetch', { provider: 'nvidia' })
+    const nowPaid = find(downgraded.data, 'pool/free-chat')
+    ok('pool.http_free_downgrade', nowPaid?.free === false && nowPaid?.priceIn === 0.5 && nowPaid?.priceOut === 1, JSON.stringify({ free: nowPaid?.free, priceIn: nowPaid?.priceIn, priceOut: nowPaid?.priceOut }))
+
+    // Ein Template-Modell laesst sich nicht aus dem Pool entfernen, nur pausieren.
+    const templateRemove = await post('/api/config/models/remove', { provider: 'nvidia', model: TEMPLATE_MODEL })
+    const templatePaused = find(templateRemove.data, TEMPLATE_MODEL)
+    ok('pool.http_template_protected', templateRemove.status === 200 && templateRemove.data.template === true && templateRemove.data.disabled === true && templatePaused?.weight === 0 && templatePaused?.enabled === false && templatePaused?.pool === true, JSON.stringify({ status: templateRemove.status, template: templateRemove.data.template, disabled: templateRemove.data.disabled, weight: templatePaused?.weight, enabled: templatePaused?.enabled, pool: templatePaused?.pool }))
+
+    // Leerer Pool blockiert den Job, statt still das Default-Modell zu rufen.
+    const current = (await json('/api/config')).data
+    for (const model of current.provider.models) {
+      await post('/api/config/models', { provider: 'nvidia', model: model.id, weight: 0 })
+    }
+    const emptyConfig = (await json('/api/config')).data
+    ok('pool.http_empty_pool_state', emptyConfig.provider.models.every((model) => model.enabled === false), JSON.stringify(emptyConfig.provider.models.map((model) => ({ id: model.id, pool: model.pool, weight: model.weight, enabled: model.enabled })).slice(0, 4)))
+    const queued = await post('/api/jobs', { role: 'thinker', task: 'leerer Pool darf nicht auf ein Default-Modell ausweichen' })
+    let failedJob = null
+    for (let i = 0; i < 80; i += 1) {
+      failedJob = await json(`/api/jobs/${queued.data.id}`)
+      if (!['running', 'queued', 'waiting'].includes(failedJob.data?.state)) break
+      await sleep(150)
+    }
+    ok('pool.http_empty_pool_blocks_job', queued.status === 202 && failedJob.data?.state === 'failed' && /Pool-Modell/.test(failedJob.data?.error || ''), JSON.stringify({ status: failedJob.data?.state, exit: failedJob.data?.exit, error: failedJob.data?.error }))
+  } finally {
+    await stop(daemon)
+    stub.close()
+    await rm(API_TMP, { recursive: true, force: true })
+  }
+} catch (error) {
+  failed += 1
+  console.error('FAIL  pool.exception — ' + (error.stack || error.message))
+}
+
+process.exit(failed ? 1 : 0)

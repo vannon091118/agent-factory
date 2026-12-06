@@ -1,5 +1,5 @@
-// Standard-Verifikation (nativ): E2E, alle Rotationsfaelle, Rotations-State und
-// der run-all-Fehlerpfad. Jeder Teil hat seine eigene Erwartung; eine globale
+// Standard-Verifikation (nativ): E2E, Modell-Pool inkl. Drawer-Code, alle
+// Rotationsfaelle, Rotations-State und der run-all-Fehlerpfad. Jeder Teil hat seine eigene Erwartung; eine globale
 // Summe besitzt die Teile nicht mehr. Die Docker-Nutzerfaelle laufen ueber den
 // eigenen Befehl (`npm run test:docker:all`, hier `--docker`; `--docker-only`
 // faehrt nur die Containerfaelle). GitHub Actions laufen auf diesem Account
@@ -46,12 +46,14 @@ const EXPECTED = {
   release: 20,
   releaseApi: 15,
   e2e: 80,
+  models: 54,
+  modelsUi: 34,
   rotation: ROTATION_CASES.length,
   docker: DOCKER_CASES.length,
   empty: 1,
 }
 
-const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
+const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
 let failed = false
 const wantsDocker = process.argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
 // Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
@@ -130,6 +132,24 @@ if (!e2eSummary || e2eSummary[1] !== String(EXPECTED.e2e) || e2eSummary[1] !== e
 }
 counts.e2e = e2eSummary ? Number(e2eSummary[1]) : 0
 
+// 3b. Modell-Pool: Server/Domaene und der echte Drawer-Code (DOM-Shim)
+//     laufen im Pflichtgate, damit ein gebrochener Selektor nicht nur in einem
+//     optionalen Script rot wird.
+const models = run('models', 'model-pool.mjs', process.env, 120000)
+if (models.pass !== EXPECTED.models || models.fail !== 0) {
+  console.error(`Verifikation models: erwartet ${EXPECTED.models} PASS, war ${models.pass} PASS/${models.fail} FAIL`)
+  failed = true
+} else {
+  counts.models = models.pass
+}
+const modelsUi = run('models-ui', 'model-pool-ui.mjs', process.env, 120000)
+if (modelsUi.pass !== EXPECTED.modelsUi || modelsUi.fail !== 0) {
+  console.error(`Verifikation models-ui: erwartet ${EXPECTED.modelsUi} PASS, war ${modelsUi.pass} PASS/${modelsUi.fail} FAIL`)
+  failed = true
+} else {
+  counts.modelsUi = modelsUi.pass
+}
+
 // 4. Jeder Rotationsfall einmal, ohne den persistenten Zeiger zu verschieben.
 for (const [index, caseId] of ROTATION_CASES.entries()) {
   const env = { ...process.env, FACTORY_TEST_CASE: String(index) }
@@ -185,7 +205,7 @@ if (!wantsDocker && !dockerOnly) {
   if (counts.docker !== EXPECTED.docker) failed = true
 }
 
-console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
+console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
 console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
 console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail}`)
 process.exitCode = failed ? 1 : 0
