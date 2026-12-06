@@ -306,9 +306,6 @@ main {
   pointer-events: none;
 }
 .net .phead { position: relative; z-index: 2; }
-/* Die Besetzung ist jetzt die Buehne selbst; die Mini-Leiste war nur eine
-   zweite, kleinere Ausgabe derselben Gesichter. */
-.net .cast { display: none; }
 .net .netwrap { position: relative; z-index: 1; }
 .chats { grid-area: chats; }
 .mission { grid-area: mission; }
@@ -388,23 +385,6 @@ main {
 .core.on { stroke: var(--signal); filter: drop-shadow(0 0 8px rgba(215, 255, 63, 0.45)); }
 .keydot { fill: var(--void); stroke: var(--hair); stroke-width: 1; }
 .keydot.hot { stroke: var(--signal); }
-
-.cast {
-  display: flex; align-items: center; gap: 6px;
-  padding: 7px 15px 9px;
-  border-top: 1px solid var(--hair2);
-  flex: none;
-  overflow: hidden;
-}
-.cast .k { margin-right: 2px; }
-.castface {
-  width: 24px; height: 24px; border-radius: 50%;
-  border: 1px solid rgba(239, 233, 222, 0.18);
-  object-fit: cover; flex: none;
-  box-shadow: 0 3px 9px -4px rgba(0, 0, 0, 0.8);
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.castface:hover { transform: translateY(-2px); }
 
 /* ---------- Sessions ---------- */
 
@@ -614,7 +594,6 @@ main {
 #keys .row { grid-template-columns: minmax(0, 1fr); gap: 2px; cursor: default; }
 #keys .row .id { font-size: 10.5px; letter-spacing: 0; }
 #keys .row > span:first-child { display: grid; gap: 5px; min-width: 0; }
-#keys .row .id { font-size: 10px; }
 .meter { height: 3px; background: var(--hair); border-radius: 2px; position: relative; overflow: hidden; }
 .meter i { position: absolute; inset: 0 auto 0 0; background: var(--signal); border-radius: 2px; }
 .meter i.warm { background: var(--warn); }
@@ -910,7 +889,9 @@ pre {
      20 Pixel geschrumpft, sondern in nativer Groesse gepannt. */
   .net { min-height: 512px; }
   .netwrap { overflow: auto; }
-  #graph { min-width: 900px; height: 595px; }
+  /* 900 px breit, 560/1060 hoch: gleiches Seitenverhaeltnis wie der
+     Desktop-viewBox, sonst legt `meet` oben und unten Leerband an. */
+  #graph { min-width: 900px; height: auto; aspect-ratio: 1060 / 560; }
   .node-label { font-size: 14px; }
   .edge-tag { font-size: 11px; }
   .glyph { font-size: 13px; }
@@ -934,7 +915,6 @@ pre {
   .ev .type { grid-area: type; }
   .ev .msg { grid-area: msg; white-space: normal; overflow-wrap: anywhere; }
   .ev.head { display: none; }
-  .cast { padding: 7px 12px 9px; }
 
   .dock {
     position: sticky; bottom: 0;

@@ -18,7 +18,9 @@ inklusive `contracts.md` im Repo.
 - [x] **Bühne statt Diagramm:** Der Schwarm läuft über drei Rasterzeilen,
   Gesichter 60 Einheiten (rund 50 px) mit Namensschild aus Name, Rolle und
   Statuswort; der neueste Forenbeitrag hängt als Sprechblase an seiner Figur.
-  Die Kanten tragen Farbe nur noch auf dem gerade laufenden Pfad.
+  Die Kanten tragen Farbe nur noch auf dem gerade laufenden Pfad. Wer auf die
+  Bühne darf, entscheidet die Arbeit (laufender Agent, laufende Rolle, offener
+  Ping, Jobs, Token), nicht die Registry-Reihenfolge.
 - [x] **Forum:** abgeleitete Etiketten FRAGE / ANTWORT / ERGEBNIS plus Fußzeile
   mit Antwortzahl, Adressaten und Offen-Status — kein neuer Zustand.
 - [x] **Leiste:** Schlüsselzeilen untereinander, `rpm / limit` im Kopf; der
@@ -27,9 +29,11 @@ inklusive `contracts.md` im Repo.
   S1-Router), Feature-Branch `feat/s1-single-router` geprüft: 11 Commits und
   50 Dateien (S4-Belege) sind **nicht** in `main` — bewusst nicht angefasst,
   das ist fremder WIP. `feat/atomic-patch-interface` bleibt lokal liegen.
-- [x] **Tests auf dem neuen Stand:** `npm test` → 443 PASS, 4 FAIL,
-  `graph=15/15`, `patches=67/67`, `e2e=79/80`, `fallback=6/6`,
-  `keyless=7/7`. Die vier roten Fälle (`role.swap_job`, `cooldown.*`) sind
+- [x] **Tests auf dem neuen Stand:** `npm test` → 446 PASS, 4 FAIL,
+  `graph=18/18`, `patches=67/67`, `e2e=79/80`, `fallback=6/6`,
+  `keyless=7/7`. `verify.mjs` erwartet jetzt 18 Graph-Prüfungen: drei neue
+  sichern Auswahl nach Arbeit, Sprechblasen-Schwanz und die Ausnahme für den
+  Eigentümer ab; keine bestehende Prüfung wurde gelockert. Die vier roten Fälle (`role.swap_job`, `cooldown.*`) sind
   **Baseline**, kein Regress: mit derselben `factory/.env` scheitern sie im
   unveränderten Worktree auf `edcfecb` identisch; ohne `.env` laufen die
   Cooldown-Prüfungen 4/4 grün. Ursache ist die lokale Provider-Konfiguration,

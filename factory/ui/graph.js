@@ -96,14 +96,33 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const roles = [...new Set([...jobs.slice(0, 12).map((j) => j.role), ...boardRoles, ...(status.dynamic || [])])].slice(0, 6)
   // Knoten sind Agenteninstanzen, nicht Rollen: mehrere Agenten duerfen dieselbe Rolle tragen.
   const activeAgents = (status.agents || []).filter((a) => a.state === 'active')
-  const nodes = activeAgents.slice(0, 6)
+  // Die Buehne zeigt zuerst, wer arbeitet. Vorher standen dort sechs Instanzen
+  // in Registry-Reihenfolge, waehrend der laufende Job einer ganz anderen
+  // Rolle gehoerte — die Anzeige log ueber den eigenen Kopf. Rang: laufender
+  // Agent, laufende Rolle, offener Ping, letzte Jobs, Token; Gleichstand
+  // entscheidet die id, damit die Buehne nicht bei jedem Poll umsortiert.
+  const runningIds = new Set()
+  const runningRoles = new Set()
+  for (const j of jobs) {
+    if (j.status !== 'running' && j.id !== status.running) continue
+    if (j.agentId) runningIds.add(j.agentId)
+    if (j.role) runningRoles.add(j.role)
+  }
+  const workOf = (a) => runningIds.has(a.id) ? 4
+    : runningRoles.has(a.role) ? 3
+    : pingState.get(a.role) === 'open' ? 2
+    : (a.jobs || 0) > 0 ? 1 : 0
+  const nodes = activeAgents.slice()
+    .sort((a, b) => workOf(b) - workOf(a) || (b.jobs || 0) - (a.jobs || 0) || (b.tokens || 0) - (a.tokens || 0) || String(a.id).localeCompare(String(b.id)))
+    .slice(0, 6)
   if (!nodes.length) {
     for (const role of roles) nodes.push({ id: 'role-' + role, role, owner: 'main', jobs: 0, tokens: 0, state: 'active' })
   }
   const color = loadState(ratio, cooling)
   const sig = JSON.stringify([
     view.focusAgent, view.focusKey,
-    jobs.map((j) => [j.id, j.parentId || null, j.provider || null, j.state]),
+    jobs.map((j) => [j.id, j.parentId || null, j.provider || null, j.state, j.finishedAt || null]),
+    activeAgents.length,
     nodes.map((a) => [a.id, a.role, a.owner, a.jobs, a.tokens, pingState.get(a.role) || null]),
     [...pairs].map(([k, v]) => [k, v.count, v.state]),
     live, totalRpm, limit, cooling, upTok, downTok, status.provider, status.running, status.dynamic,
@@ -113,7 +132,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   if (sig === view.graphSig) return
   view.graphSig = sig
 
-  // 1060x700: die Buehne ist drei Rasterzeilen hoch, also darf der Schwarm
+  // 1060x560: die Buehne ist drei Rasterzeilen hoch, also darf der Schwarm
   // stehen statt zu kleben. Sechs Gesichter bekommen hier 60 Einheiten
   // Durchmesser, rund 47 Pixel im Desktop-Raster.
   const W = 1060, H = 560
@@ -252,12 +271,16 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const lines = bubbleLines(newest.title, 30)
     const bw = 264
     const bh = 30 + lines.length * 18
-    const bx = Math.max(10, Math.min(W - bw - 10, sp.x - bw / 2))
-    const by = sp.y < 280 ? sp.y + 112 : sp.y - bh - 42
-    const tailY = sp.y < 280 ? by : by + bh
-    const tail = sp.y < 280
-      ? '<path d="M ' + (sp.x - 8) + ' ' + tailY + ' L ' + (sp.x + 8) + ' ' + tailY + ' L ' + sp.x + ' ' + (tailY + 10) + ' Z"/>'
-      : '<path d="M ' + (sp.x - 8) + ' ' + tailY + ' L ' + (sp.x + 8) + ' ' + tailY + ' L ' + sp.x + ' ' + (tailY - 10) + ' Z"/>'
+    // Unter der oberen Reihe, ueber der unteren; in der oberen Haelfte bleibt
+    // die Daemon-Spur (ab x 756) frei, sonst schneidet die Raute die Blase an.
+    const maxX = sp.y < 300 ? 740 : 880
+    const bx = Math.max(10, Math.min(maxX - bw, sp.x - bw / 2))
+    const by = sp.y < 300 ? sp.y + 104 : sp.y - bh - 46
+    // Der Schwanz zeigt zum Gesicht: obere Reihe nach oben, untere nach unten.
+    const tailX = Math.max(bx + 18, Math.min(bx + bw - 18, sp.x))
+    const tail = sp.y < 300
+      ? '<path d="M ' + (tailX - 9) + ' ' + by + ' L ' + (tailX + 9) + ' ' + by + ' L ' + tailX + ' ' + (by - 11) + ' Z"/>'
+      : '<path d="M ' + (tailX - 9) + ' ' + (by + bh) + ' L ' + (tailX + 9) + ' ' + (by + bh) + ' L ' + tailX + ' ' + (by + bh + 11) + ' Z"/>'
     parts.push('<g class="bubble">' +
       '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="12"/>' + tail +
       '<text class="bubble-who" x="' + (bx + 14) + '" y="' + (by + 18) + '">' + esc((identity(newest.author).name || newest.author) + ' · ' + String(newest.status || 'offen')) + '</text>' +
