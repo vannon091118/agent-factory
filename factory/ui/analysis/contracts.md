@@ -107,7 +107,7 @@ Alle übrigen bindet `factory/ui/app.js`; ein fehlendes ID ist ein stiller No-Op
 ## 7. Typografie- und Token-Regeln (Audit, nicht test-erzwungen)
 
 - Genau drei Gewichte: 400, 500, 600. Kein 700/800 (04-typography-ui.md:13).
-- Tokens im `:root`: `--fw-1..3`, `--fs-micro/label/data/body/lead/display`,
+- Tokens im `:root`: `--fw-1..3`, `--fs-micro/label/data/body/lead/title/display`,
   `--lh-tight/snug/body/loose`, `--track-data/label/brand`, `--num-tabular`
   (04-typography-ui.md:102–120).
 - Vier Ebenen: L0 Display (Serif), L1 Lead (Serif 500), L2 Body/Data (Mono 400, stark 500),
@@ -171,8 +171,11 @@ rotation 9, self 5 + 2
 
 ## 10. Bekannte Lücken
 
-- Keine Layout-Zusicherung unter 900 px: der einzige Browser-Test mit Viewport nutzt
-  1440×1000 und läuft nur im Docker-Modus (docker-user-e2e.mjs:160; nativ `skip`).
-- `release-api.mjs` braucht Chromium; ohne installierte Playwright-Browser ist der native
-  Lauf nicht vollständig.
+- Unter 901 px sichert `responsive-ui.mjs` nur die Kopfleiste: Signatur sichtbar
+  (390 px), kein horizontaler Überlauf, ab 901 px inline und Kopfhöhe 61. Panels und
+  Inhalte darunter haben weiter keine Viewport-Prüfung; der einzige Docker-E2E mit
+  1440×1000 läuft nativ nicht (docker-user-e2e.mjs:160).
+- `release-api.mjs` und `responsive-ui.mjs` brauchen Chromium; ohne installierte
+  Playwright-Browser ist der native Lauf nicht vollständig (beide gelten dann als
+  Umgebungslücke, nicht als grün).
 - `Target_version` ist von keiner Prüfung abgedeckt und ausdrücklich nicht Teil der Auslieferung.
