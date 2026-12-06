@@ -14,9 +14,9 @@ drei Einstiegspunkte.
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 787 | HTTP-Daemon, statische UI, `/api/*` |
-| `factory/mcp.mjs` | 372 | MCP-Werkzeuge über stdio |
-| `factory/patch.mjs` | 153 | CLI für die Patch-Bundles |
+| `factory/server.mjs` | 786 | HTTP-Daemon, statische UI, `/api/*` |
+| `factory/mcp.mjs` | 371 | MCP-Werkzeuge über stdio |
+| `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
 nur flache Dateinamen — `factory/server.mjs:259`:
@@ -164,6 +164,12 @@ Umbau mit eigener Baseline, kein Refactor.
    wachsen.
 6. Doku im selben PR wie der Code. Dieses Dokument ist Teil des Baums, nicht
    Begleitmaterial.
+7. Dieses Dokument wird gemessen, nicht geglaubt. `npm run test:docs`
+   (`factory/test/docs-architektur.mjs`) prüft Modulzahl, Zyklusfreiheit,
+   Größenangaben und jeden Zeilenanker gegen den Baum. Rot heißt: das Dokument
+   ist veraltet, nicht: der Code ist kaputt. Der Check hängt bewusst nicht im
+   Gate — `factory/test/verify.mjs` und seine `EXPECTED`-Zahlen bleiben
+   unangetastet.
 
 ## 8. Nicht belegt
 
