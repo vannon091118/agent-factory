@@ -31,7 +31,9 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
   bei 227,5 px Markenbreite, `scrollWidth` 390 = `innerWidth`, `overflow 0`,
   `clipped false`, Kontrast 8,05:1 auf `#20170f`. Bei 1024/1440 unverändert inline
   (12,5 px, gleiche Zeile wie `FACTORY`, Kopfhöhe 61 px); 900 px bleibt der letzte
-  Telefon-Pixel, ab 901 px gilt der Desktop-Stand.
+  Telefon-Pixel, ab 901 px gilt der Desktop-Stand. Neue Suite `responsive-ui.mjs`
+  (`npm run test:ui:responsive`, vier Prüfungen) hält genau das fest: 390 px
+  sichtbar und ohne Überlauf, 901 px inline und Kopfhöhe 61.
 - [x] **Cascade-Bug behoben:** `.sub` stand sowohl als Serif-Untertitel als auch in der
   Mikro-Label-Gruppe; die spätere Regel überschrieb „Leitstand“ auf 9,5 px Versalien.
   Die Label-Gruppe enthält `.sub` nicht mehr.
@@ -54,9 +56,9 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
   `release.api.queue_open_returns_focus`; `releaseApi` steht damit auf 18.
 - [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=18/18`
   (inklusive der beiden neuen Fokusprüfungen), `graph=22/22`, `e2e=80/80`, `domain=14/14`,
-  `auth=17/17`. Der volle `npm test` auf dem Auftrags-Head meldet **718 PASS /
-  10 FAIL-Zeilen / 39 not_run** (`native_expected=771`): `routing-exhausted` 4,
-  `rpm-window` 6. Dazu enden vier Suiten ohne FAIL-Zeile mit Exit ≠ 0:
+  `auth=17/17`, `responsive=4/4`. Der volle `npm test` auf dem Auftrags-Head
+  meldet **722 PASS / 10 FAIL-Zeilen / 39 not_run** (`native_expected=775`):
+  `routing-exhausted` 4, `rpm-window` 6. Dazu enden vier Suiten ohne FAIL-Zeile mit Exit ≠ 0:
   `contract-gate` (EPERM beim Temp-Cleanup), `release-lock` und `release-approve`
   (`git init --bare` EPERM) sowie `mission` (Workspace nicht erreichbar);
   `verify.mjs` zählt jede als +1: 10 + 4 = 14. `rotation.429-fallback-persisted`

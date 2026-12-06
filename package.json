@@ -55,6 +55,7 @@
     "test:domain": "node factory/test/domain.mjs",
     "test:release": "node factory/test/releases.mjs",
     "test:release:api": "node factory/test/release-api.mjs",
+    "test:ui:responsive": "node factory/test/responsive-ui.mjs",
     "test:missions": "node factory/test/mission.mjs",
     "test:idle-channel": "node factory/test/idle-channel.mjs",
     "test:delegation": "node factory/test/delegation-loop.mjs",
