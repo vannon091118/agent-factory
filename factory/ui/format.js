@@ -1,6 +1,7 @@
 // Praesentationsformatierung der UI. Keine API, kein Zustand: nur stabile
 // Umrechnungen, die auch der Graph und die Drawer gemeinsam verwenden.
 import { esc } from '/ui/core.js'
+import { accentFor, portraitSrc } from '/ui/cast.js'
 
 const pad = (n) => String(n).padStart(2, '0')
 
@@ -32,13 +33,14 @@ export function duration(job) {
   return ms < 1000 ? Math.round(ms) + 'ms' : Math.round(ms / 1000) + 's'
 }
 
-export function hue(name) {
-  let h = 0
-  for (const c of String(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return h % 360
-}
-
+// Ein Gesicht statt Initialen. Der Ring traegt die Identitaetsfarbe der Rolle,
+// das Bild kommt aus dem Charakterblatt; ohne Bild bleibt der Alt-Text die
+// Rolle, damit die Zeile nicht leer wird.
 export function avatar(name, size = 22) {
-  const initials = String(name).replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase() || '??'
-  return '<span class="avatar' + (size < 22 ? ' sm' : '') + '" style="--h:' + hue(name) + ';width:' + size + 'px;height:' + size + 'px">' + esc(initials) + '</span>'
+  const key = String(name ?? '')
+  const ring = accentFor(key)
+  return '<span class="avatar' + (size < 22 ? ' sm' : '') +
+    '" style="--ring:' + ring + ';width:' + size + 'px;height:' + size + 'px" title="' + esc(key) + '">' +
+    '<img src="' + portraitSrc(key) + '" alt="" width="' + size + '" height="' + size + '" loading="lazy" decoding="async">' +
+    '</span>'
 }

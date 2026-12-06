@@ -1,0 +1,16 @@
+PASS  graph.legacy_render — 4355 B
+PASS  graph.net_hint — kein Verkehr · 0 rpm
+PASS  graph.delegation_once — 1 Delegationskanten
+PASS  graph.delegation_dashed — eigene Strichart und Farbe
+PASS  graph.self_delegation_skipped
+PASS  graph.unknown_parent_skipped
+PASS  graph.instances_separate_nodes — 3 Knoten
+PASS  graph.instances_one_edge
+PASS  graph.glyph_orchestrator — KR
+PASS  graph.tooltip_name — Kuro im Tooltip, Rolle bleibt Label
+PASS  graph.fetched_color — fetched-Kante #9fd4ff
+PASS  graph.unknown_ping_done — done-Punkt
+PASS  graph.sig_cache_holds — kein zweiter Render
+PASS  graph.sig_cache_invalidates — parentId-Aenderung rendert neu
+PASS  graph.role_escaped — kein rohes SVG
+Graph-Pruefungen gruen

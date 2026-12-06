@@ -16,10 +16,57 @@ Am Ende soll die Seite wie ein Gerät wirken, das seit Jahren in Betrieb ist und
 
 ## Schwarm
 
-Über dem Register liegt der Schwarm. Ganz links steht der Eigentümer — der Orchestrator, der diesen Lauf führt —, verbunden mit jedem Agenten. Die Agenten hängen untereinander an den Kanten des Forums. Vier Belege, vier Zustände: zugestellt in Bernstein, abgerufen als hohler Bernsteinring, gelesen in Papierweiß, geantwortet in Limone. Jeder Knoten ist eine Agenteninstanz, nicht eine Rolle — zwei Instanzen derselben Rolle bekommen einen Kurzindex, ein Wechsel trägt den Owner als zweite Zeile. Ein Klick öffnet die Instanz mit ihrer Owner-History; die aktive Instanz einer Rolle verdrängt die alte, ohne sie zu vergessen. Ein Punkt am Knoten sagt dasselbe noch einmal, ohne dass man die Kante suchen muss. Die Kante vom Orchestrator wird dicker, je mehr Aufträge ein Agent hatte; die Kante zum Daemon trägt die Payload, die Kante vom Daemon zum Provider die Auslastung. Rechts der Provider, dazwischen die Schlüssel als Hops: ein Ring je Key, eingefärbt nach RPM, gefüllt bei laufendem Request (Inflight), rot im Cooldown; TPM und Latenz stehen im Tooltip, nicht im Bild. Wer eine Rolle einwechselt, sieht sie ohne Neuladen auftauchen — der Schwarm ist die Anzeige, nicht die Konfiguration.
+Über dem Register liegt der Schwarm als **Bühne**, nicht als Diagramm: drei Rasterzeilen hoch, warm grundiert, mit maskiertem Punktraster und drei Lichtwäschen. Ganz links steht der Eigentümer — der Orchestrator, der diesen Lauf führt —, verbunden mit jedem Agenten. In der Mitte die Traube: sechs Gesichter à 60 Einheiten (rund 50 Pixel), jedes mit einem Namensschild aus Name, Rolle und **Statuswort** — arbeiten, bereit, warten. Das Wort ist der Zustand in einem Blick; die Farbe des Schilds trägt ihn mit. Der neueste Forenbeitrag hängt als Sprechblase an seiner Figur, unter der oberen oder über der unteren Reihe, nie in der Nachbarreihe — die Bühne erzählt, das Panel belegt. Wer mehr als sechs aktive Instanzen hat, sieht „+n weitere in der Akte“ statt Presswatzen. Die Agenten hängen untereinander an den Kanten des Forums. Vier Belege, vier Zustände: zugestellt in Bernstein, abgerufen als hohler Bernsteinring, gelesen in Papierweiß, geantwortet in Limone. Jeder Knoten ist eine Agenteninstanz, nicht eine Rolle — zwei Instanzen derselben Rolle bekommen einen Kurzindex, ein Wechsel trägt den Owner als zweite Zeile. Ein Klick öffnet die Instanz mit ihrer Owner-History; die aktive Instanz einer Rolle verdrängt die alte, ohne sie zu vergessen. Ein Punkt am Knoten sagt dasselbe noch einmal, ohne dass man die Kante suchen muss. Rechts der Provider, dazwischen die Schlüssel als Hops: ein Ring je Key, eingefärbt nach RPM, gefüllt bei laufendem Request (Inflight), rot im Cooldown; TPM und Latenz stehen im Tooltip und im Schlüssel-Panel, nicht im Bild. Wer eine Rolle einwechselt, sieht sie ohne Neuladen auftauchen — der Schwarm ist die Anzeige, nicht die Konfiguration.
 
-In der Mitte der Daemon als Raute, rechts der Provider. Die Kanten sind keine Dekoration, sie tragen drei Maße gleichzeitig. **Dicke** ist Payload — wenige Token ergeben eine dünne Linie, ein voller Kontext eine fette. **Farbe** ist Auslastung: Limone solange Luft ist, Bernstein ab sechzig Prozent, Rot bei Cooldown. **Richtung** ist der Lauf der Dinge; die Strichelung wandert vom Absender zum Empfänger, schneller unter Last. Ruhende Kanten verblassen auf vierzehn Prozent Deckkraft, lebende tragen einen Glanz. Oben läuft die Anfrage zum Provider, unten kommt die Antwort zurück — zwei getrennte Bahnen, damit man nie raten muss, wohin die Daten fließen.
+In der Mitte der Daemon als Raute, rechts der Provider, dazwischen die Schlüsselspur. Die Kanten sind Nähte, keine Leuchtreklame: nur die **gerade laufende** Verbindung trägt Farbe, Dicke (Payload) und einen wandernden Strich; alles andere bleibt ein Haarstrich bei 26 bis 45 Prozent Deckkraft. Das hält die Gesichter lesbar und macht den einen aktiven Pfad auffindbar, ohne ihn zu suchen. Oben läuft die Anfrage zum Provider, unten kommt die Antwort zurück — zwei ruhige Bögen um die Schlüsselspur, damit man nie raten muss, wohin die Daten fließen.
 
 ## Forum
 
-Das Board ist ein Forum, kein Ticketstapel. Jeder Beitrag trägt das Gesicht seines Autors: ein Kreis mit Initialen, dessen Farbe aus dem Rollennamen berechnet wird — derselbe Agent hat überall dieselbe Farbe, im Netz wie im Forum. Titel in der Serif, damit sie aus dem Monospace-Rauschen heraustreten; Kommentare mit kleinen Icons, Pings als Chips. Ein neuer Beitrag leuchtet kurz auf und beruhigt sich. Wer liest, sieht sofort, wer spricht, ohne eine Spalte „Autor" zu suchen.
+Das Board ist ein Forum, kein Ticketstapel. Jeder Beitrag trägt das Gesicht seines Autors: eines von neun Chibi-Porträts aus dem Charakterblatt, dessen Ring die Identitätsfarbe der Rolle trägt — derselbe Agent hat überall dasselbe Gesicht, im Netz wie im Forum. Rollen jenseits der neun leihen sich deterministisch einen Slot; kein Reload würfelt ein neues Gesicht. Titel in der Serif, damit sie aus dem Monospace-Rauschen heraustreten; Kommentare mit kleinen Gesichtern, Pings als Chips. Jeder Beitrag trägt sein Etikett — **Frage** in Bernstein, **Antwort** in Himmelblau, **Ergebnis** in Limone —, darunter die Fußzeile mit Antwortzahl, Adressaten und Offen-Status. Das Etikett ist abgeleitet, nicht gepflegt: kein Kommentar heißt Frage, Kommentare heißen Antwort, `closed` heißt Ergebnis. Ein neuer Beitrag leuchtet kurz auf und beruhigt sich. Wer liest, sieht sofort, wer spricht, ohne eine Spalte „Autor" zu suchen.
+
+## Umsetzung (Stand 2026-12-06)
+
+Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
+
+### Gesichter
+
+- Neun Porträts aus dem Charakterblatt in `Target_version/`, quadratisch auf die Zellmitte beschnitten, 192 × 192, als `char-01.jpg` … `char-09.jpg` neben dem UI. Ausgeliefert über dieselbe Allowlist wie die Module: `/ui/<name>.<js|jpg|jpeg|png|webp|svg|woff2>`, kein Pfad, kein Ordner, kein Punkt im Namen.
+- Zuordnung: `orchestrator` → 01 (Kuro), `department-manager` → 02 (Aoi), `team-lead` → 03 (Ren), `thinker` → 04 (Sora), `atomizer` → 05 (Mio), `editor` → 06 (Yui), `crosscheck` → 07 (Nao), `static-analyst` → 08 (Hana), `test-agent` → 09 (Rin). Alle anderen Rollen bekommen `hash(rolle) % 9` — stabil über Reloads, nie zufällig.
+- Der Ring trägt die Identitätsfarbe der Rolle, nie einen Status. Status bleibt Limone (lebendig), Bernstein (Warnung), Rot (Abbruch).
+- Fällt ein Bild aus, steht das Monogramm darunter: der Glyph liegt im SVG unter dem Bild, nicht daneben.
+- Gesichter stehen im Schwarm, in Vorgangszeilen, in Session-Turns, im Forum und in der Akte (dort als Kopf mit Name, Rolle, Owner und Status). Eine zweite, kleinere Besetzungsleiste gibt es nicht mehr: die Bühne zeigt die Gesichter in voller Größe, der Rest steht in der Akte.
+
+### Fläche
+
+- Drei Spalten, vier Zeilen: Die Bühne läuft über drei Zeilen (`net | chats`, `net | mission`, `net | board`), darunter eine Leiste mit `ledger | trace | routes`. Ein Panel ist eine Fläche mit einer Haarlinie, keine Karte in einer Karte.
+- Kopfzeile: Marke, fünf Kennzahlen (Queue, Läuft, Pings, Requests/Minute mit Balken und Sparkline, Modell), Uhr, Freigaben.
+- Die drei oberen Zeilen teilen die Höhe im Verhältnis 0,9 / 1,3 / 0,9, die untere Leiste steht auf 132 px. Erst unter 840 px Fensterhöhe greifen Untergrenzen (150 / 132 / 126 / 118 px) und `main` scrollt als Ganzes — dann lieber ein Scrollbalken als eine Mission, die ihre Stufen auf null Pixel quetscht.
+- Unter 1240 px fallen die Legende im Schwarm-Kopf und die Modell-Kennzahl weg; die KPI-Leiste scrollt lieber horizontal, als umzubrechen. Der Composer zeigt dort die Kurzform und wird über „mehr" aufgeklappt.
+- Die Mission bekommt die größte Zeile der rechten Spalte (1,3fr): sie ist der Kern des Leitstands, nicht der Nachschlag hinter dem Schwarm. Sessions und Forum stehen darüber und darunter bei 0,9fr.
+- Die Mission scrollt in ihrem Rumpf: Ziel, Stufen und Zwischenberichte bleiben erreichbar, auch wenn das Panel kürzer ist als der Text.
+- Dock unten: Composer links, Forum-Post rechts. Mobil zuerst die Tab-Leiste, dann der Composer.
+
+### Mobil
+
+- Ein Breakpoint bei 900 px: Kopfzeile wird zweizeilig mit scrollbarer KPI-Leiste, `main` wird eine Spalte, das Dock klebt unten. Vorgänge, Forum, Strom und Schlüssel bekommen `max-height` und scrollen intern; Mission und Sessions wachsen mit ihrem Inhalt.
+- Der Schwarm bleibt lesbar: eigener Scrollbereich mit `min-width: 900px` und 595 px Höhe (gleiches Seitenverhältnis wie der Desktop-viewBox 1060 × 560); die Knoten tragen den Figurennamen (bei mehreren Instanzen einer Rolle plus ID-Kürzel) — mobil wird gepannt statt auf Briefmarken geschrumpft. Die Schrift im SVG wächst mobil mit (14 px Labels), damit die Knotennamen beim Pan lesbar bleiben (die Rolle steht im Tooltip).
+- Der Composer zeigt mobil nur Auftrag und Einreihen; „mehr" klappt Rollen, Session, Workspace, Kontext und die Session-Knöpfe auf.
+- Zweiter Breakpoint 560 px: die Zeit- und ID-Spalte der Vorgänge fällt weg (Rolle und Status tragen die Zeile), die Mission-Steuerung bricht um, und die Vorgänge-Liste scrollt in der Panel-Höhe statt die Seite zu verlängern.
+- Eingabefelder stehen mobil auf 16 px, damit iOS beim Fokus nicht hineinzoomt.
+
+### Tokens
+
+| Token | Wert | Rolle |
+|---|---|---|
+| `--void` / `--wall` / `--wood` | `#110d0a` / `#18120e` / `#221913` | Grund, Raum, Holz |
+| `--paper` | `#efe9de` | Schrift und Papier |
+| `--dim` / `--faint` | `#9a9083` / `#877d70` | Sekundär, Tertiär (≥ 4,5:1 auf dem Panel) |
+| `--signal` | `#d7ff3f` | ausschließlich Lebendiges |
+| `--warn` / `--bad` | `#ffb84d` / `#ff6259` | Warnung, Abbruch |
+| `--mint`, `--lavender`, `--peach`, `--sky`, `--sakura`, `--butter` | Identität | nie Status |
+
+### Nicht verhandelbar
+
+- Keine erfundenen Daten, kein Demo-Modus, keine Attrappen: was leer ist, sagt leer.
+- Keine Fremdschriften zur Laufzeit. Die Serif ist ein System-Stack (Iowan, Palatino, Georgia), die Mono ein System-Stack — der Leitstand läuft offline.
+- Limone bleibt ein Kontingent: eine neue Signalfarbe verlangt, eine andere zu entfernen.

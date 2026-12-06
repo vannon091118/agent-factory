@@ -1,39 +1,39 @@
 PASS  loop.heartbeat_wait — woken=0
 PASS  loop.idle_kept_alive — Wartet auf Aktivitaet der Kind-Jobs (Runde 1).
 PASS  loop.heartbeat_wake — state=queued woken=1
-PASS  loop.wake_reason — {"jobId":"job-heartbeat-parent","role":"department-manager","agentId":"agent-mxbo0y3h-30881e","quelle":"heartbeat","kinder":1,"runde":1}
+PASS  loop.wake_reason — {"jobId":"job-heartbeat-parent","role":"department-manager","agentId":"agent-mxbocxab-6ba9e6","quelle":"heartbeat","kinder":1,"runde":1}
 PASS  loop.agent_awake — Manager aus idle geweckt (heartbeat); Delegationsergebnisse werden geprueft.
 PASS  loop.wait_row_kept — Resume-Kontext bleibt bis zum finalen Contract
 PASS  loop.wait_timeout — {"state":"blocked","status":"blocked","exit":96,"contract_error":"Delegations-Wartezeit von 1s ueberschritten; 1 Kind-Job(s) noch aktiv"}
 PASS  loop.wait_timeout_cleanup — Wait-Row weg, Timeout-Spur da
-PASS  loop.board_ping_not_lost — {"pending":"{\"type\":\"board.delivered\",\"data\":\"{\\\"threadId\\\":\\\"thread-heartbeat\\\",\\\"role\\\":\\\"orchestrator\\\",\\\"von\\\":\\\"nutzer\\\"}\",\"seq\":12,\"at\":\"2026-12-06T09:55:10.766Z\"}","beat":12}
-PASS  loop.board_activity_wake — {"job":{"id":"job-mxbo0ypq-00cd8a","state":"queued","role":"orchestrator","session_id":"session-mxbo0yjh-3e1d20"},"beat":"job-mxbo0ypq-00cd8a"}
+PASS  loop.board_ping_not_lost — {"pending":"{\"type\":\"board.delivered\",\"data\":\"{\\\"threadId\\\":\\\"thread-heartbeat\\\",\\\"role\\\":\\\"orchestrator\\\",\\\"von\\\":\\\"nutzer\\\"}\",\"seq\":12,\"at\":\"2026-12-06T10:04:29.584Z\"}","beat":12}
+PASS  loop.board_activity_wake — {"job":{"id":"job-mxbocxwi-3c4189","state":"queued","role":"orchestrator","session_id":"session-mxbocxqb-cf454f"},"beat":"job-mxbocxwi-3c4189"}
 PASS  loop.board_pending_cleared — Pending nach dem Wake entfernt
 PASS  loop.board_agent_awake — Heartbeat-Wake aus Board-Aktivitaet (board.delivered).
 PASS  loop.api_start — ["orchestrator"]
 PASS  loop.root_terminal — complete/0 
 PASS  loop.root_resumed — K orchestrator","openTasks":[],"knownIssues":[],"checked":["department-manager"],"handoff":"Keine offenen Punkte."}} ```
 PASS  loop.root_waited_idle — waiting=1 resume=1
-PASS  loop.root_woken — {"id":105,"t":"2026-12-06T09:55:16.556Z","type":"manager.wake","jobId":"job-mxbo105y-b3bf01","role":"orchestrator","agentId":"agent-mxbo0zx2-a7deb8","quelle":"child_end","kinder":1,"runde":1}
+PASS  loop.root_woken — {"id":100,"t":"2026-12-06T10:04:35.134Z","type":"manager.wake","jobId":"job-mxboczfn-8d2813","role":"orchestrator","agentId":"agent-mxbocz6y-bb789b","quelle":"child_end","kinder":1,"runde":1}
 PASS  loop.chain_roles — ["department-manager","team-lead","editor"]
 PASS  loop.chain_complete — department-manager:complete/0 · team-lead:complete/0 · editor:complete/0
 PASS  loop.no_waiting_left — 0
-PASS  loop.manager_heartbeat — {"at":"2026-12-06T09:55:12.545Z","orchestrator":"agent-mxbo0zx2-a7deb8","orchestratorState":"active","activity":0,"lastActivityAt":null,"waiting":0,"woken":0,"timedOut":0,"activityWake":null,"boardPending":null,"activeManagers":0}
+PASS  loop.manager_heartbeat — {"at":"2026-12-06T10:04:31.488Z","orchestrator":"agent-mxbocz6y-bb789b","orchestratorState":"active","activity":0,"lastActivityAt":null,"waiting":0,"woken":0,"timedOut":0,"activityWake":null,"boardPending":null,"activeManagers":0}
 PASS  loop.no_invalid_contract — kein invalid_contract in der Kette
 PASS  loop.resume_content — Kind-Ergebnis stand im Resume-Prompt
 PASS  loop.manager_corrects_missing_child — complete/0 rejected=true dispatched=true
-PASS  loop.stub_used — 27 Modellaufrufe
-PASS  loop.failed_child_rejected — complete_with_errors/invalid_contract/95 1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxbo16q1-0d9ea6/blocked
-PASS  loop.failed_child_agent_blocked — {"state":"blocked","summary":"1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxbo16q1-0d9ea6/blocked"}
-PASS  loop.no_silent_supersede — complete_with_errors/invalid_contract/95 1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxbo17v3-615b75/blocked
+PASS  loop.stub_used — 28 Modellaufrufe
+PASS  loop.failed_child_rejected — complete_with_errors/invalid_contract/95 1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxbod5gj-53e096/blocked
+PASS  loop.failed_child_agent_blocked — {"state":"blocked","summary":"1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxbod5gj-53e096/blocked"}
+PASS  loop.no_silent_supersede — complete_with_errors/invalid_contract/95 1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxbod6kb-1b1b2e/blocked
 PASS  loop.repair_complete — complete/0 complete
-PASS  loop.restart_blockers_ready — job-mxbo1g56-c4d6dd,job-mxbo1g6y-f301e2,job-mxbo1g8q-abec67
-PASS  loop.restart_state_before_kill — {"root":"waiting","a":"running","b":"queued","agent":"agent-mxbo0zx2-a7deb8"}
-PASS  loop.restart_wait_persisted — {"rounds":1,"waiting_at":"2026-12-06T09:55:34.997Z"}
-PASS  loop.restart_same_agent — {"state":"waiting","before":"agent-mxbo0zx2-a7deb8","after":"agent-mxbo0zx2-a7deb8"}
+PASS  loop.restart_blockers_ready — job-mxbodeal-3078eb,job-mxbodec0-8d42da,job-mxbodedr-988564
+PASS  loop.restart_state_before_kill — {"root":"waiting","a":"running","b":"queued","agent":"agent-mxbocz6y-bb789b"}
+PASS  loop.restart_wait_persisted — {"rounds":1,"waiting_at":"2026-12-06T10:04:52.380Z"}
+PASS  loop.restart_same_agent — {"state":"waiting","before":"agent-mxbocz6y-bb789b","after":"agent-mxbocz6y-bb789b"}
 PASS  loop.restart_agent_idle — {"state":"idle","summary":"Wartet (Runde 1) · aktiv: department-manager, department-manager"}
 PASS  loop.restart_complete — complete/0 complete
-PASS  loop.restart_wake — {"id":725,"t":"2026-12-06T09:55:40.914Z","type":"manager.wake","jobId":"job-mxbo1gx7-88941c","role":"orchestrator","agentId":"agent-mxbo0zx2-a7deb8","quelle":"child_end","kinder":3,"runde":2}
+PASS  loop.restart_wake — {"id":720,"t":"2026-12-06T10:04:58.238Z","type":"manager.wake","jobId":"job-mxbodefm-d76e6f","role":"orchestrator","agentId":"agent-mxbocz6y-bb789b","quelle":"child_end","kinder":3,"runde":2}
 PASS  loop.restart_blockers_released — Blocker terminal, Worker frei vor dem Deckel-Test
 PASS  loop.delegation_limit_blocked — blocked/blocked/96 orchestrator hat das Delegationslimit von 2 Runden erreicht; 1 Kind-Job(s) sind noch aktiv
 PASS  loop.delegation_limit_agent_blocked — {"state":"blocked","summary":"orchestrator hat das Delegationslimit von 2 Runden erreicht; 1 Kind-Job(s) sind noch aktiv"}

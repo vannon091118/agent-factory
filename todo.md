@@ -1356,3 +1356,37 @@ Offen, blockierend für Merge:
 
 Offen, nicht blockierend: Kennzahlen in der UI; Auth ohne Origin-Pflicht;
 `/api/board/:id/close` ohne Test; Release-Pfad unter Lock; RPM-Fenster.
+
+
+## Leitstand-Bühne (aus main, PR #11 — unverändert übernommen)
+
+## Dieser Auftrag: Leitstand-Bühne nach den Zielbildern
+
+Die sechs Varianten in `factory/ui/Target_version` waren die Vorlage; keine
+wurde verändert. Jede wurde einzeln in der Preview bei 1440×900 angesehen
+(cozy-feed zusätzlich 390×844), die Beobachtungen liegen als `ui/analysis/*.md`
+inklusive `contracts.md` im Repo.
+
+- [x] **Bühne statt Diagramm:** Der Schwarm läuft über drei Rasterzeilen,
+  Gesichter 60 Einheiten (rund 50 px) mit Namensschild aus Name, Rolle und
+  Statuswort; der neueste Forenbeitrag hängt als Sprechblase an seiner Figur.
+  Die Kanten tragen Farbe nur noch auf dem gerade laufenden Pfad.
+- [x] **Forum:** abgeleitete Etiketten FRAGE / ANTWORT / ERGEBNIS plus Fußzeile
+  mit Antwortzahl, Adressaten und Offen-Status — kein neuer Zustand.
+- [x] **Leiste:** Schlüsselzeilen untereinander, `rpm / limit` im Kopf; der
+  Zähler läuft nicht mehr rechts aus dem Panel.
+- [x] **Baseline nachgezogen:** `main` auf `origin/main` `edcfecb` (PR #10,
+  S1-Router), Feature-Branch `feat/s1-single-router` geprüft: 11 Commits und
+  50 Dateien (S4-Belege) sind **nicht** in `main` — bewusst nicht angefasst,
+  das ist fremder WIP. `feat/atomic-patch-interface` bleibt lokal liegen.
+- [x] **Tests auf dem neuen Stand:** `npm test` → 443 PASS, 4 FAIL,
+  `graph=15/15`, `patches=67/67`, `e2e=79/80`, `fallback=6/6`,
+  `keyless=7/7`. Die vier roten Fälle (`role.swap_job`, `cooldown.*`) sind
+  **Baseline**, kein Regress: mit derselben `factory/.env` scheitern sie im
+  unveränderten Worktree auf `edcfecb` identisch; ohne `.env` laufen die
+  Cooldown-Prüfungen 4/4 grün. Ursache ist die lokale Provider-Konfiguration,
+  nicht der Code dieses Schnitts.
+- [ ] **Offen (Umgebung):** `role.swap_job` und `cooldown.*` brauchen eine
+  Provider-Kette mit zwei routbaren Zielen in der lokalen `.env`; solange nur
+  ein Ziel routbar ist, bleibt der Lauf bei 443/447.
+

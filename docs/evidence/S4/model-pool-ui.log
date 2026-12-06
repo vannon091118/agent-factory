@@ -1,4 +1,4 @@
-PASS  ui.daemon — port 43447
+PASS  ui.daemon — port 44405
 PASS  ui.index_html — echte index.html-IDs
 PASS  ui.app_binding — app.js #config -> openConfig
 PASS  ui.app_shell_boot — gpt-oss:20b
