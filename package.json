@@ -8,6 +8,7 @@
     "start": "node factory/server.mjs --ensure",
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",
+    "pretest": "npm run test:docs",
     "test": "node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/verify.mjs",
     "test:docs": "node factory/test/docs-architektur.mjs && node factory/test/docs-metrics.mjs --check",
     "docs:metrics": "node factory/test/docs-metrics.mjs --write",

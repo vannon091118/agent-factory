@@ -28,14 +28,15 @@ const START = '<!-- testmetrics:start -->'
 const END = '<!-- testmetrics:end -->'
 const BASELINE_DEFAULT_MS = 214000
 
-// Alle aktuellen Markdown-Dateien ausser der Evidenz und dem historischen
-// Archiv. Neue Dokumente sind damit ohne Listeneintrag erfasst.
+// Alle aktuellen Markdown-Dateien ausser der Evidenz (`docs/audits/**`,
+// `docs/evidence/**`) und dem historischen Archiv (`MILESTONES.md`). Neue
+// Dokumente sind damit ohne Listeneintrag erfasst.
 function markdownFiles(dir = root, rel = '') {
   const out = []
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const next = rel ? `${rel}/${entry.name}` : entry.name
     if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') || entry.name === 'node_modules' || next === 'docs/audits') continue
+      if (entry.name.startsWith('.') || entry.name === 'node_modules' || next === 'docs/audits' || next === 'docs/evidence') continue
       out.push(...markdownFiles(path.join(dir, entry.name), next))
     } else if (entry.name.endsWith('.md') && next !== 'MILESTONES.md') {
       out.push(next)
@@ -44,6 +45,21 @@ function markdownFiles(dir = root, rel = '') {
   return out
 }
 const FORBIDDEN = markdownFiles().sort()
+
+function configuredSources() {
+  let sourceLog = LOG
+  let sourceTime = TIME
+  if (exists(METRICS)) {
+    try {
+      const stored = JSON.parse(read(METRICS))
+      if (typeof stored.sourceLog === 'string' && stored.sourceLog) sourceLog = stored.sourceLog
+      if (typeof stored.sourceTime === 'string' && stored.sourceTime) sourceTime = stored.sourceTime
+    } catch {
+      // Fallback auf die bisherigen Pfade; der Check meldet das kaputte JSON.
+    }
+  }
+  return { sourceLog, sourceTime }
+}
 
 function storedBaseline() {
   if (!exists(METRICS)) return BASELINE_DEFAULT_MS
@@ -90,19 +106,20 @@ function parseLog(text) {
 }
 
 function currentMetrics() {
-  if (!exists(TIME)) throw new Error(`${TIME} fehlt`)
-  if (!exists(LOG)) throw new Error(`${LOG} fehlt`)
-  const time = parseTime(read(TIME))
-  const log = parseLog(read(LOG))
-  if (!time.wallMs) throw new Error(`${TIME}: wall_ms fehlt`)
-  if (!time.measuredAt) throw new Error(`${TIME}: Datum fehlt`)
+  const { sourceLog, sourceTime } = configuredSources()
+  if (!exists(sourceTime)) throw new Error(`${sourceTime} fehlt`)
+  if (!exists(sourceLog)) throw new Error(`${sourceLog} fehlt`)
+  const time = parseTime(read(sourceTime))
+  const log = parseLog(read(sourceLog))
+  if (!time.wallMs) throw new Error(`${sourceTime}: wall_ms fehlt`)
+  if (!time.measuredAt) throw new Error(`${sourceTime}: Datum fehlt`)
   if (!log.nativeExpected || log.pass === null || log.fail === null || log.notRun === null) {
-    throw new Error(`${LOG}: SUMMARY-Zeile fehlt oder ist unlesbar`)
+    throw new Error(`${sourceLog}: SUMMARY-Zeile fehlt oder ist unlesbar`)
   }
-  if (!log.gate) throw new Error(`${LOG}: GATE-Zeile fehlt`)
-  if (!log.rotation) throw new Error(`${LOG}: rotation=… fehlt`)
+  if (!log.gate) throw new Error(`${sourceLog}: GATE-Zeile fehlt`)
+  if (!log.rotation) throw new Error(`${sourceLog}: rotation=… fehlt`)
   if (log.fail !== log.failLines) {
-    throw new Error(`${LOG}: SUMMARY FAIL=${log.fail}, aber ${log.failLines} FAIL-Zeilen`)
+    throw new Error(`${sourceLog}: SUMMARY FAIL=${log.fail}, aber ${log.failLines} FAIL-Zeilen`)
   }
   const probeChecks = (read(PROBE).match(/^check\('/gm) || []).length
   if (!probeChecks) throw new Error(`${PROBE}: keine check('-Faelle gefunden`)
@@ -117,8 +134,8 @@ function currentMetrics() {
     rotation: log.rotation,
     probeChecks,
     baselineMs: storedBaseline(),
-    sourceLog: LOG,
-    sourceTime: TIME,
+    sourceLog,
+    sourceTime,
   }
 }
 
@@ -197,6 +214,8 @@ function checkMode() {
     `${metrics.pass} PASS`,
     oneDecimal,
     `${speedup}×`,
+    `rotation=${metrics.rotation}`,
+    `${metrics.rotation}`,
   ]
   const forbiddenFaults = []
   for (const rel of FORBIDDEN) {
@@ -209,7 +228,7 @@ function checkMode() {
       }
     })
   }
-  report('metrics.no_drift', forbiddenFaults, `${FORBIDDEN.length} Markdown-Dateien ohne hardcodierte aktuelle Zahlen`)
+  report('metrics.no_drift', forbiddenFaults, `${FORBIDDEN.length} Markdown-Dateien ohne die geprueften aktuellen Messzahlen`)
 
   process.exitCode = failed ? 1 : 0
 }
