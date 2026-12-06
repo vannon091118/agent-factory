@@ -304,6 +304,7 @@ Kurz gesagt: FACTORY kann Arbeit organisieren, Grenzen durchsetzen und Ergebniss
 - [Der Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten. Ja, auch Roboter brauchen Handbücher.
 - [Der Acceptance-Contract](skill/acceptance-contract.md) — was ein Job abliefern muss, bevor er sich auf die Couch legt.
 - [Der aktuelle Entwicklungsstand](todo.md) — erledigte Arbeit, Belege und offene Baustellen. Der Teil, den Marketingabteilungen gern vergessen.
+- [Die Kapitel-Banner](docs/banners/build.mjs) — eine Tabelle, ein Template, alle Trenner. Die SVGs sind Generat-Ausgaben; nicht von Hand editieren. `node docs/banners/build.mjs --check` schlägt an, wenn README und Kapiteltabelle auseinanderlaufen.
 
 ---
 
