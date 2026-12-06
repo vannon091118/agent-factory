@@ -83,16 +83,66 @@ function memory(limit, providerId) {
   return cache
 }
 
-function persist(id, entry) {
+const persistPending = new Map()
+const persistWritten = new Map()
+const PERSIST_DELAY_MS = 400
+
+function persistedState(entry) {
+  // Inflight ist Prozesszustand: eine persistierte Zahl wuerde nach einem
+  // Neustart Slots blockieren, die niemand mehr haelt.
+  return JSON.stringify({ ...entry, inflight: 0, rpm: entry.rpm, tokens: entry.tokens })
+}
+
+function writeState(id, json) {
   tx(() => {
     run(
       `INSERT INTO routing(key_id, state, updated_at) VALUES (?, ?, ?)
        ON CONFLICT(key_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
       id,
-      JSON.stringify(entry),
+      json,
       nowIso(),
     )
   })
+}
+
+// Vor dem DB-Close aufrufen: ein offener 400ms-Timer soll keinen Zustand
+// verlieren, den niemand mehr nachschreiben kann.
+export function flushRouting() {
+  for (const id of [...persistPending.keys()]) flushPersist(id)
+}
+
+function flushPersist(id) {
+  const pending = persistPending.get(id)
+  if (!pending) return
+  persistPending.delete(id)
+  if (pending.timer) clearTimeout(pending.timer)
+  const json = persistedState(pending.entry)
+  if (persistWritten.get(id) === json) return
+  try {
+    writeState(id, json)
+    persistWritten.set(id, json)
+  } catch {
+    // Ein fehlgeschlagener Zwischenstand darf den Turn nicht toeten; der
+    // naechste Observe-Versuch schreibt denselben Key erneut.
+    persistPending.set(id, { entry: pending.entry, timer: null })
+  }
+}
+
+function persist(id, entry, immediate = false) {
+  const json = persistedState(entry)
+  if (persistWritten.get(id) === json && !persistPending.has(id)) return
+  const pending = persistPending.get(id) || { entry, timer: null }
+  pending.entry = entry
+  persistPending.set(id, pending)
+  if (immediate) {
+    flushPersist(id)
+    return
+  }
+  if (!pending.timer) {
+    pending.timer = setTimeout(() => flushPersist(id), PERSIST_DELAY_MS)
+    // Ein offener Timer ist kein Grund, den Prozess am Leben zu halten.
+    pending.timer.unref?.()
+  }
 }
 
 function prune(entry) {
@@ -272,7 +322,7 @@ export async function observe(providerId, index, { status, ms, limit, tokens }) 
     s.err += 1
     s.cooldownUntil = now + 1500
   }
-  persist(keyId(providerId, index), s)
+  persist(keyId(providerId, index), s, status === 429)
 }
 
 export function modelConfig(wanted, providerId) {

@@ -105,6 +105,20 @@ export async function run429Fallback({ root, dataDir, breakFallback = false }) {
     await daemon.ready()
 
     const headers = { 'content-type': 'application/json', origin: base }
+    // Der Daemon startet mit frischer DB: ohne Pool-Eintrag ist weder das
+    // gepinnte NVIDIA-Modell noch der Agnes-Fallback routbar. Der Test baut
+    // den Pool ueber dieselbe API auf, die auch der Betreiber benutzt.
+    for (const entry of [
+      { provider: 'nvidia', model: 'nvidia/nemotron-3.5-lightning-30b-a3b', pool: true },
+      { provider: 'agnes', model: 'agnes-2.5-flash', pool: true },
+    ]) {
+      const seeded = await fetch(`${base}/api/config/models`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(entry),
+      })
+      if (!seeded.ok) throw new Error(`Pool-Seed HTTP ${seeded.status}: ${(await seeded.text()).slice(0, 200)}`)
+    }
     const queuedResponse = await fetch(`${base}/api/jobs`, {
       method: 'POST',
       headers,

@@ -22,6 +22,38 @@ export const DEFAULT_WEIGHTS = Object.freeze({
   availability: 0.18,
 })
 
+// Gewichtung je Aufgabenklasse. Die Summe bleibt 1, damit vectorScore
+// zwischen Scopes vergleichbar bleibt. Persistierte Overrides (meta
+// routing_weights) schlagen diese Defaults, nicht umgekehrt.
+export const SCOPE_WEIGHTS = Object.freeze({
+  orchestration: { quality: 0.28, reliability: 0.24, speed: 0.26, efficiency: 0.1, availability: 0.12 },
+  coding: { quality: 0.32, reliability: 0.18, speed: 0.24, efficiency: 0.14, availability: 0.12 },
+  research: { quality: 0.46, reliability: 0.2, speed: 0.1, efficiency: 0.08, availability: 0.16 },
+  review: { quality: 0.44, reliability: 0.26, speed: 0.08, efficiency: 0.06, availability: 0.16 },
+  test: { quality: 0.28, reliability: 0.3, speed: 0.18, efficiency: 0.08, availability: 0.16 },
+  planning: { quality: 0.42, reliability: 0.24, speed: 0.12, efficiency: 0.06, availability: 0.16 },
+  general: { quality: 0.4, reliability: 0.22, speed: 0.12, efficiency: 0.08, availability: 0.18 },
+  publish: { quality: 0.36, reliability: 0.28, speed: 0.12, efficiency: 0.08, availability: 0.16 },
+})
+
+// Persistierte Overrides sind ein Zusatz, keine Kopie des Codes: fehlt ein
+// Scope in der Zeile, gilt der Code-Default und bleibt damit aenderbar.
+export function resolveWeights(scope, stored = null) {
+  const weights = { ...DEFAULT_WEIGHTS, ...(SCOPE_WEIGHTS[scope] || {}) }
+  const apply = (source) => {
+    if (!source || typeof source !== 'object' || Array.isArray(source)) return
+    for (const key of VECTOR_DIMENSIONS) {
+      const n = Number(source[key])
+      if (Number.isFinite(n)) weights[key] = Math.max(0, Math.min(1, n))
+    }
+  }
+  if (stored && typeof stored === 'object') {
+    apply(stored.base)
+    apply(stored.scopes?.[scope])
+  }
+  return weights
+}
+
 const ROLE_CLASSES = {
   thinker: 'planning',
   atomizer: 'planning',
@@ -48,6 +80,11 @@ const ROLE_CLASSES = {
   'evil-twin': 'review',
   publish: 'publish',
   'post-commit': 'publish',
+  // Manager sind kein Nebenprodukt der Research-Klasse: ihr kritischer Pfad
+  // ist Geschwindigkeit plus Verlaesslichkeit, nicht Quellenbreite.
+  orchestrator: 'orchestration',
+  'department-manager': 'orchestration',
+  'team-lead': 'orchestration',
 }
 
 const KEYWORDS = [
@@ -80,8 +117,17 @@ export function normalizeVector(value) {
 export function vectorScore(vector, weights = DEFAULT_WEIGHTS) {
   const v = normalizeVector(vector)
   let total = 0
-  for (const key of VECTOR_DIMENSIONS) total += v[key] * Number(weights[key] || 0)
-  return total
+  let mass = 0
+  for (const key of VECTOR_DIMENSIONS) {
+    const weight = Number(weights[key] || 0)
+    total += v[key] * weight
+    mass += weight
+  }
+  // Persistierte Overrides sind nicht auf Summe 1 verpflichtet. Ohne diese
+  // Normierung waere derselbe Vektor mit "Summe 2" doppelt so wertvoll und
+  // Rangfolgen kippten allein durch Skalierung. Geteilt wird durch die
+  // tatsaechliche Gewichtsmasse, nicht durch eine angenommene 1.
+  return mass > 0 ? total / mass : 0
 }
 
 export function scoreKey(scope, providerId, modelId) {

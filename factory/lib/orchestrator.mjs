@@ -14,7 +14,7 @@ import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from
 import { trace } from './trace.mjs'
 import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
 import { chat } from './llm.mjs'
-import { modelConfig } from './router.mjs'
+import { flushRouting, modelConfig } from './router.mjs'
 import { activeProvider, activeProviderId } from './providers.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
 import { chooseRoute, recordModelOutcome, releaseRoute, modelScores } from './model-router.mjs'
@@ -748,7 +748,12 @@ async function runJob(job) {
 
   // Der Agent traegt sein beim Spawn gewaehltes Modell. Ein explizites Job-
   // Modell bleibt hart; sonst darf der Router unter den freien APIs verteilen.
-  const selection = chooseRoute({
+  // Ein Resume bleibt in der Delegationskette: Provider und Modell stehen
+  // bereits in der Job-Zeile, nicht im Agenten-Gedaechtnis. Der Provider wird
+  // mitgegeben, sonst loest ein gepinntes Modell gegen den falschen Pool auf.
+  const boundProvider = resumed ? (job.provider || '') : ''
+  const boundModel = resumed ? (job.model || '') : ''
+  const routeInput = {
     role: job.role,
     task: job.task,
     model: job.model || '',
@@ -756,7 +761,26 @@ async function runJob(job) {
     preferredProvider: agent?.provider || '',
     config,
     contextBytes: Buffer.byteLength(`${job.task || ''}${job.context || ''}`, 'utf8'),
-  })
+    ...(boundProvider ? { providerId: boundProvider } : {}),
+  }
+  let selection = chooseRoute(routeInput)
+  // Ein retiretes Modell oder ein entfernter Key darf die Kette nicht hart
+  // abbrechen. Genau einmal ungebunden neu routen und den Bruch sichtbar tracen.
+  if (!selection && boundProvider) {
+    await trace('routing.bound_fallback', {
+      jobId: job.id,
+      role: job.role,
+      provider: boundProvider,
+      model: boundModel || null,
+    })
+    selection = chooseRoute({
+      ...routeInput,
+      model: '',
+      providerId: '',
+      preferredModel: boundModel || agent?.model || '',
+      preferredProvider: boundProvider,
+    })
+  }
   const providerId = selection?.providerId || agent?.provider || activeProviderId()
   // Kein stiller Rueckfall auf das Default-Modell: der Pool ist die
   // Routing-Entscheidung, auch fuer einen expliziten Pin. Ohne Auswahl und
@@ -1686,10 +1710,12 @@ export function status() {
      FROM receipts`,
   )
   const agents = all('SELECT * FROM agents ORDER BY created_at ASC, rowid ASC').map(agentFromRow)
-  const runningJobs = all(`SELECT id, role, started_at FROM jobs WHERE state = 'running' ORDER BY started_at ASC`)
-    .map((row) => ({ id: row.id, role: row.role, startedAt: row.started_at }))
-  const waitingJobs = all(`SELECT id, role, started_at FROM jobs WHERE state = 'waiting' ORDER BY started_at ASC`)
-    .map((row) => ({ id: row.id, role: row.role, startedAt: row.started_at }))
+  // parentId wird fuer den Delegationsgraphen gebraucht: laufende und wartende
+  // Manager sind sonst als Kante unsichtbar, obwohl der Baum sie kennt.
+  const runningJobs = all(`SELECT id, role, parent_id, started_at FROM jobs WHERE state = 'running' ORDER BY started_at ASC`)
+    .map((row) => ({ id: row.id, role: row.role, parentId: row.parent_id || null, startedAt: row.started_at }))
+  const waitingJobs = all(`SELECT id, role, parent_id, started_at FROM jobs WHERE state = 'waiting' ORDER BY started_at ASC`)
+    .map((row) => ({ id: row.id, role: row.role, parentId: row.parent_id || null, startedAt: row.started_at }))
   let managerHeartbeatInfo = null
   try { managerHeartbeatInfo = JSON.parse(get(`SELECT value FROM meta WHERE key = 'manager_heartbeat'`)?.value || 'null') } catch {}
 
@@ -1722,6 +1748,9 @@ export function status() {
     jobs: jobs.map((j) => ({
       id: j.id,
       role: j.role,
+      parentId: j.parentId || null,
+      provider: j.provider || null,
+      replacesJobId: j.replacesJobId || null,
       sessionId: j.sessionId || null,
       workspace: j.workspace || null,
       state: j.state,
@@ -1781,5 +1810,7 @@ export async function shutdown() {
   }
   await trace('daemon.stop', { run: state.runId })
   endRun(state.runId, 'ok')
+  // Gebuendelte Routing-Zustaende vor dem Close schreiben; danach ist die DB weg.
+  flushRouting()
   closeDb()
 }

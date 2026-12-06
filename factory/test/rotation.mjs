@@ -18,6 +18,21 @@ const TEST_STATE = process.env.FACTORY_TEST_STATE || path.join(os.tmpdir(), `age
 const requested = process.env.FACTORY_TEST_CASE
 const requestedId = process.env.FACTORY_TEST_CASE_ID
 
+// Seit dem Modell-Pool ist ein Template-Modell nicht automatisch routbar:
+// nur pool=true ist eine Routing-Entscheidung. Die Rotation muss ihren Pool
+// deshalb explizit aufbauen, sonst prueft sie einen leeren Katalog und wird
+// aus dem falschen Grund rot.
+async function seedMistralPool() {
+  const { upsertCatalogModel } = await import('../lib/model-catalog.mjs')
+  const { reloadProviders } = await import('../lib/providers.mjs')
+  upsertCatalogModel('mistral', { model: 'mistral-large-latest', pool: true })
+  upsertCatalogModel('mistral', { model: 'mistral-small-latest', pool: true })
+  // upsertCatalogModel schreibt nur die DB. Ohne Reload sieht der bereits
+  // geladene Provider-Cache die Pool-Zeilen nicht — genau dieser Cache war
+  // die Ursache fuer den leeren Katalog.
+  reloadProviders()
+}
+
 const CASES = [
   {
     id: 'routing-hot-peak-pinned',
@@ -27,6 +42,7 @@ const CASES = [
       const { enqueue } = await import('../lib/orchestrator.mjs')
       const { createSession } = await import('../lib/session-repo.mjs')
       const { run } = await import('../lib/db.mjs')
+      await seedMistralPool()
       // Beide Kandidaten haben identische Tokens/Qualität; nur der Peak
       // unterscheidet sie. Sonst gewinnt das große Modell allein über die
       // Effizienz und der Test wäre grün, obwohl die Peak-Logik kaputt ist.
@@ -56,6 +72,7 @@ const CASES = [
       const { chooseRoute } = await import('../lib/model-router.mjs')
       const { enqueue } = await import('../lib/orchestrator.mjs')
       const { createSession } = await import('../lib/session-repo.mjs')
+      await seedMistralPool()
       const route = chooseRoute({ role: 'test-agent', task: 'test', providerId: 'mistral', config: { fallbackProviders: ['agnes'], routeStrategy: 'spread' } })
       assert.equal(route?.providerId, 'mistral', 'expliziter Provider wurde nicht gepinnt')
       assert.ok(route.alternatives.some((candidate) => candidate.providerId === 'mistral' && candidate.model === 'mistral-small-latest'), 'zweites Mistral-Modell fehlt')
@@ -177,6 +194,7 @@ const CASES = [
       assert.ok(rebudgeted.digest.text.includes('WICHTIG'), 'Rebudget hat die wichtige Notiz verloren')
       const trimmed = fitPromptText('ä'.repeat(2000), 512)
       assert.ok(trimmed.trimmed && Buffer.byteLength(trimmed.text, 'utf8') <= 512, 'Prompt-Kompression ueber Budget')
+      await seedMistralPool()
       const route = chooseRoute({ role: 'thinker', task: 'Rotation Budget', providerId: 'mistral', config: { routeStrategy: 'pinned', fallbackProviders: [] }, contextBytes: rebudgeted.digest.bytes })
       assert.ok(route?.model?.id, 'Router fand keine Route fuer den Budget-Job')
       const job = await enqueue({ role: 'thinker', task: 'Rotation Budget', model: route.model.id, sessionId: session.id })
@@ -217,6 +235,7 @@ const CASES = [
       assert.ok(tight.digest.text.includes('KERN'), 'Kern-Entscheidung fehlt im engen Digest')
       const fitted = fitPromptText('z'.repeat(4000), 1024)
       assert.ok(fitted.trimmed && Buffer.byteLength(fitted.text, 'utf8') <= 1024, 'Prompt-Compression verletzt')
+      await seedMistralPool()
       const route = chooseRoute({ role: 'compress', task: 'Rotation Compression', providerId: 'mistral', config: { routeStrategy: 'pinned', fallbackProviders: [] }, contextBytes: tight.digest.bytes })
       assert.ok(route?.model?.id, 'Router fand keine Route fuer den Compression-Job')
       const job = await enqueue({ role: 'compress', task: 'Rotation Compression', model: route.model.id, sessionId: session.id })
