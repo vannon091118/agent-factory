@@ -98,7 +98,6 @@ assert('matrix.learning', learnedRank[0].providerId === baseProviders[1].provide
 assert('matrix.vector', vectorScore(learnedRank[0].reasons.vector) > 0.8, String(learnedRank[0].quality))
 
 assert('matrix.config.workers', Number(config.workers) === 3, String(config.workers))
-assert('matrix.config.fallbacks', (config.fallbackProviders || []).length >= 3, String((config.fallbackProviders || []).length))
 assert('matrix.config.providers', baseProviders.every((p) => p.model.id && p.rpm > 0), baseProviders.map((p) => p.providerId).join(','))
 
 console.log('\n## Konfigurationsvergleich (statisch)')

@@ -49,6 +49,7 @@ const EXPECTED = {
   models: 62,
   modelsUi: 35,
   weights: 35,
+  fallback: 6,
   patches: 67,
   graph: 15,
   patchesApi: 22,
@@ -57,7 +58,7 @@ const EXPECTED = {
   empty: 1,
 }
 
-const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
+const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0, fallback: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
 let failed = false
 const wantsDocker = process.argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
 // Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
@@ -194,6 +195,16 @@ if (weights.pass !== EXPECTED.weights || weights.fail !== 0) {
   counts.weights = weights.pass
 }
 
+// 3d. S1: Eine Rangfolge. Der Fallback ist der zweitgerankte Kandidat, nicht
+//     das hoechste Rohgewicht und nicht die naechste statische Providerliste.
+const fallback = run('fallback', 'routing-fallback.mjs', process.env, 60000)
+if (fallback.pass !== EXPECTED.fallback || fallback.fail !== 0) {
+  console.error(`Verifikation fallback: erwartet ${EXPECTED.fallback} PASS, war ${fallback.pass} PASS/${fallback.fail} FAIL`)
+  failed = true
+} else {
+  counts.fallback = fallback.pass
+}
+
 // 4. Jeder Rotationsfall einmal, ohne den persistenten Zeiger zu verschieben.
 for (const [index, caseId] of ROTATION_CASES.entries()) {
   const env = { ...process.env, FACTORY_TEST_CASE: String(index) }
@@ -249,7 +260,7 @@ if (!wantsDocker && !dockerOnly) {
   if (counts.docker !== EXPECTED.docker) failed = true
 }
 
-console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} weights=${part(counts.weights, EXPECTED.weights)} patches=${part(counts.patches, EXPECTED.patches)} graph=${part(counts.graph, EXPECTED.graph)} patchesApi=${part(counts.patchesApi, EXPECTED.patchesApi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
+console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} weights=${part(counts.weights, EXPECTED.weights)} fallback=${part(counts.fallback, EXPECTED.fallback)} patches=${part(counts.patches, EXPECTED.patches)} graph=${part(counts.graph, EXPECTED.graph)} patchesApi=${part(counts.patchesApi, EXPECTED.patchesApi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
 console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
 console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail}`)
 process.exitCode = failed ? 1 : 0

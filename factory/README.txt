@@ -40,9 +40,10 @@ laufenden Job nicht auf einen fremden Key-Pool. `lmstudio` holt beim Aktivieren 
 Modell aus `/models`, weil es kein universelles Default-Modell gibt. Im Docker-Betrieb
 setzt Compose `host.docker.internal`; `OLLAMA_BASE_URL`/`LMSTUDIO_BASE_URL` zeigen dorthin,
 weil 127.0.0.1 im Container der Container selbst ist.
-Wenn der Primaerpool leer ist oder das RPM-Fenster klemmt, weicht der Router auf
-fallbackProviders (Default agnes, nvidia, openrouter, groq) mit eigenem Pool und
-Default-Modell aus; jeder Wechsel steht als routing.fallback im Trace.
+Wenn der Primaerpool leer ist oder das RPM-Fenster klemmt, weicht der Router auf den
+naechsten gerankten Kandidaten seiner Rangfolge aus (alle Provider mit eigenem Key-Pool);
+jeder Wechsel steht als routing.fallback im Trace. Eine statische Fallback-Liste gibt es
+nicht mehr.
 Das Board ist Pflicht: jeder Job schreibt vor dem Start agent_status=working und am Ende
 den CONTRACT.board-Status; der naechste Prompt liest Status, offene Aufgaben und Threads.
 Der Orchestrator haelt einen Heartbeat (Default 30 s), ist die persistente Default-Instanz

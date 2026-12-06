@@ -1,6 +1,6 @@
 // Modellaufruf mit Werkzeugschleife, Key-Rotation, Provider-Fallback und harter Schrittgrenze.
 import { pickKey, observe, contextFits, keyValueFor, keyId, keyCount, rpmLimitFor } from './router.mjs'
-import { authHeaders, getProvider, isRoutableModel, providerModel, routableModels } from './providers.mjs'
+import { authHeaders, getProvider, isRoutableModel, providerModel } from './providers.mjs'
 import { toolDefsFor, execTool } from './tools.mjs'
 import { trace } from './trace.mjs'
 
@@ -13,51 +13,32 @@ const FINAL_PROMPT = [
   'Fehlende Belege werden als offen markiert, nicht geraten.',
 ].join(' ')
 
-// Ein Job pinnt seinen Primaerprovider. Nur wenn dort kein Key frei ist oder
-// das RPM-Fenster klemmt, darf der Router auf einen konfigurierten Fallback
-// mit eigenem Key-Pool wechseln. Modell und Provider bleiben im Trace sichtbar.
-export function routeOptions(pinnedProvider, wantedModel, config, allowGlobalBase = false) {
-  const configured = process.env.FACTORY_FALLBACK_PROVIDERS
-  const fallbacks = configured !== undefined
-    ? configured.split(',').map((id) => id.trim()).filter(Boolean)
-    : Array.isArray(config.fallbackProviders)
-      ? config.fallbackProviders
-      : ['agnes', 'nvidia', 'openrouter', 'groq']
-  const order = [...new Set([pinnedProvider, ...fallbacks])].filter(Boolean)
-  const routes = []
-  for (const id of order) {
-    const provider = getProvider(id)
-    if (!provider || provider.retired) continue
-    // Ein Provider ohne Key im Pool ist kein sinnvolles Fallback-Ziel.
-    if (provider.auth !== 'none' && keyCount(id) === 0) continue
-    let model
-    if (id === pinnedProvider) {
-      // Auch der Primaerpfad bleibt am Pool: ein explizites Modell muss
-      // ausgewaehlt sein, sonst gibt es keinen stillen Pin am Router vorbei.
-      model = providerModel(provider, wantedModel || undefined, undefined, allowGlobalBase)
-      // Ein unbekanntes Pin-Modell darf nicht still auf das Default-Modell
-      // zurueckfallen, nur weil dieses im Pool liegt.
-      if (wantedModel && (!model.valid || !isRoutableModel(model))) model = null
-    } else {
-      // Ein Fallback-Provider darf nur mit einem routbaren Pool-Modell
-      // einspringen. Sonst wuerde ein pausiertes oder nie ausgewaehltes
-      // Modell den Vertrag "nur der Pool wird geroutet" umgehen.
-      const pool = routableModels(provider).slice()
-        .sort((a, b) => Number(b.weight ?? 1) - Number(a.weight ?? 1))
-      if (!pool.length) continue
-      model = providerModel(provider, pool[0].id, undefined, false)
-    }
-    if (!model?.id) continue
-    if (id !== pinnedProvider && !isRoutableModel(model)) continue
-    routes.push({ providerId: id, model })
-  }
-  return routes
+// S1: Der Executor waehlt nicht. Er bekommt die Rangfolge vom Router
+// (`chooseRoute().routes`) und arbeitet sie der Reihe nach ab. Diese Funktion
+// loest nur den Einzelfall ohne Router-Liste auf: ein gepinntes Modell, kein
+// Fallback-Provider, keine zweite Sortierung nach Rohgewicht.
+function pinnedRoute(providerId, wantedModel, allowGlobalBase = false) {
+  const provider = getProvider(providerId)
+  if (!provider || provider.retired) return []
+  // Ein Provider ohne Key im Pool ist kein ausfuehrbares Ziel; keyless
+  // Provider brauchen keinen Key (S2 regelt ihren Anteil am Scan).
+  if (provider.auth !== 'none' && keyCount(providerId) === 0) return []
+  let model = providerModel(provider, wantedModel || undefined, undefined, allowGlobalBase)
+  // Ein unbekanntes Pin-Modell darf nicht still auf das Default-Modell
+  // zurueckfallen, nur weil dieses im Pool liegt.
+  if (wantedModel && (!model.valid || !isRoutableModel(model))) model = null
+  if (!model?.id || !isRoutableModel(model)) return []
+  return [{ providerId, model }]
 }
 
-export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
+export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
   const steps = Number(maxSteps || config.maxSteps || 6)
   const toolDefs = toolDefsFor(role)
-  const routes = routeOptions(pinnedProvider, wantedModel, config, allowGlobalBase)
+  // Die Router-Rangfolge ist die Wahrheit. Nur ein direkter Aufruf ohne Liste
+  // bekommt den gepinnten Einzelfall.
+  const routes = Array.isArray(routed) && routed.length
+    ? routed
+    : pinnedRoute(pinnedProvider, wantedModel, allowGlobalBase)
   if (!routes.length) {
     const error = new Error('keine Schluessel konfiguriert')
     error.code = 'no_key'
@@ -158,7 +139,9 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     }
     const route = routes[routeIndex]
     // Kleine Fallback-Kontexte duerfen den laufenden Job nicht zerschneiden.
-    if (route.providerId !== pinnedProvider && !contextFits(route.model, promptBytes)) {
+    // Das gilt fuer jede Route nach der ersten, auch innerhalb desselben
+    // Providers: die Rangfolge kennt kein Provider-Vorrecht.
+    if (routeIndex > 0 && !contextFits(route.model, promptBytes)) {
       if (!(await advance(route, 'context_too_small'))) break
       continue
     }

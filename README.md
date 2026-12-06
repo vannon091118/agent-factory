@@ -284,7 +284,7 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 > [!NOTE]
 > **Was ist tatsächlich geprüft? Stand: 06.12.2026, dieser Arbeitsbaum.**
 >
-> Ein Standardlauf: `npm test` am Stück, Exit 0, **395 PASS / 0 FAIL**. Enthalten sind Hooks 49, Domäne 14, Release 20, Release-API 15 (Chromium), E2E 80, Modell-Pool 62, Modell-Pool-UI 35, Patch-Engine 67, Graph 15, Patch-API 22, alle neun Rotationsfälle und die beiden Selbsttests.
+> Ein Standardlauf: `npm test` am Stück, Exit 0, **395 PASS / 0 FAIL** (letzter vollständiger Lauf, Stand vor S1). Enthalten sind Hooks 49, Domäne 14, Release 20, Release-API 15 (Chromium), E2E 80, Modell-Pool 62, Modell-Pool-UI 35, Patch-Engine 67, Graph 15, Patch-API 22, alle neun Rotationsfälle und die beiden Selbsttests. Seit S1 kommt `npm run test:fallback` mit 6 Prüfungen dazu; sie liefen einzeln grün (6/6), der vollständige Lauf mit `gh` und Chromium steht in dieser Umgebung noch aus.
 >
 > Ehrliche Grenze: Die Docker-Nutzerfälle liefen nicht (`SKIP docker_e2e`); sie brauchen Docker Desktop und einen eigenen Lauf (`npm run test:docker:all`). Der frühere Befund „184 PASS / 2 FAIL, `gh` und Chromium fehlen" ist damit überholt — beide waren in diesem Lauf vorhanden.
 >

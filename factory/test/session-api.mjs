@@ -132,8 +132,6 @@ const env = {
   FACTORY_RUN_SOURCE: 'session-api',
   FACTORY_PROVIDER: 'nvidia',
   FACTORY_MODEL: 'nvidia/nemotron-3.5-lightning-30b-a3b',
-  FACTORY_FALLBACK_PROVIDERS: '',
-  FACTORY_ROUTE_ALL_PROVIDERS: '0',
   FACTORY_WORKERS: '3',
   FACTORY_RPM_LIMIT: '100',
   FACTORY_BASE_URL: stubBase,

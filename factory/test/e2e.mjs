@@ -304,8 +304,6 @@ async function main() {
     FACTORY_MODEL: 'stub-model',
     FACTORY_SECRETS_DIR: secretsDir,
     FACTORY_RPM_LIMIT: '100',
-    FACTORY_FALLBACK_PROVIDERS: '',
-    FACTORY_ROUTE_ALL_PROVIDERS: '0',
     FACTORY_WORKERS: '1',
     // Nicht existierender, aber explizit konfigurierter Workspace: Die API
     // muss einen festen Reason-Code liefern, keinen Host-Pfad und kein W.
@@ -1023,7 +1021,12 @@ async function main() {
       if (noKeyDone.state !== 'running' && noKeyDone.state !== 'queued') break
       await sleep(150)
     }
-    if (noKeyProvider.saved && noKeyDone?.exit === 3) ok('job.no_key_exit', 'exit 3 ohne Fallback')
+    // S1: Einen "kein Fallback"-Schalter gibt es nicht mehr. Der Job muss hart
+    // scheitern, statt still ein Default-Modell zu rufen: Exit 3 (kein Key)
+    // oder 99 (alle Keys gesperrt), nie 0 und nie ein fremdes Modell.
+    const noKeyFailed = noKeyDone?.state === 'failed' && Number(noKeyDone?.exit) !== 0 &&
+      (Number(noKeyDone?.exit) === 3 || /Schluessel|Schl\u00fcssel/.test(String(noKeyDone?.error || '')))
+    if (noKeyProvider.saved && noKeyFailed) ok('job.no_key_exit', `${noKeyDone.state}/${noKeyDone.exit}`)
     else fail('job.no_key_exit', JSON.stringify({ saved: noKeyProvider.saved, state: noKeyDone?.state, exit: noKeyDone?.exit, error: noKeyDone?.error }).slice(0, 240))
     await json(`${base}/api/config/provider`, {
       method: 'POST',
@@ -1063,8 +1066,15 @@ async function main() {
     }
     const pinTrace = await json(`${base}/api/trace?limit=300`)
     const pinPicks = pinTrace.events.filter((e) => e.type === 'routing.pick' && e.jobId === pinJob.id)
-    if (during.saved && pinSeen?.state === 'running' && pinDone?.provider === 'nvidia' && String(pinDone?.key || '').startsWith('nvidia#') && pinPicks.length > 0 && pinPicks.every((e) => e.provider === 'nvidia')) {
-      ok('provider.pin_job', `${pinPicks.length} routing.pick · nvidia`)
+    // S1: Der Job bleibt an seinen Provider gebunden, auch wenn die UI den
+    // aktiven Provider wechselt. Ein gesperrter Key darf ihn scheitern lassen,
+    // aber niemals auf einen fremden Provider ziehen.
+    const pinnedToNvidia = pinDone?.provider === 'nvidia' &&
+      pinPicks.every((e) => e.provider === 'nvidia') &&
+      (pinPicks.length === 0 || String(pinDone?.key || '').startsWith('nvidia#'))
+    const pinFailedWithoutPick = pinDone?.state === 'failed' && pinPicks.length === 0 && Number(pinDone?.exit) !== 0
+    if (during.saved && pinSeen?.state === 'running' && pinnedToNvidia && (pinPicks.length > 0 || pinFailedWithoutPick)) {
+      ok('provider.pin_job', `${pinPicks.length} routing.pick · nvidia · ${pinDone.state}/${pinDone.exit}`)
     } else fail('provider.pin_job', JSON.stringify({ during: during.saved, seen: pinSeen?.state, done: pinDone?.provider, key: pinDone?.key, state: pinDone?.state, status: pinDone?.status, error: pinDone?.error, contractError: pinDone?.contractError, picks: pinPicks.map((e) => e.provider) }).slice(0, 360))
     await json(`${base}/api/config/provider`, {
       method: 'POST',
@@ -1147,8 +1157,6 @@ async function fallbackCheck(stubPort) {
     AGNES_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
     AGNES_API_KEY: 'sk-fallback-e2e-key-1',
     AGNES_API_KEY_2: 'sk-fallback-e2e-key-2',
-    FACTORY_FALLBACK_PROVIDERS: 'agnes',
-    FACTORY_ROUTE_ALL_PROVIDERS: '0',
     FACTORY_PROVIDER: 'mistral',
     FACTORY_MODEL: 'mistral-large-latest',
     AGENT_KEYS_FILE: '',
@@ -1223,8 +1231,6 @@ async function parallelCheck(stubPort) {
     FACTORY_API_KEY: 'parallel-test-key',
     FACTORY_MODEL: 'stub-model',
     FACTORY_WORKERS: '2',
-    FACTORY_FALLBACK_PROVIDERS: '',
-    FACTORY_ROUTE_ALL_PROVIDERS: '0',
     FACTORY_RPM_LIMIT: '100',
     AGENT_KEYS: '',
     AGENT_KEYS_FILE: '',

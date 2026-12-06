@@ -1,0 +1,201 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/trace?limit=200",
+    "body": null
+  },
+  "status": 200,
+  "at": "2026-12-06T08:00:28.343Z",
+  "response": {
+    "events": [
+      {
+        "id": 1,
+        "t": "2026-12-06T08:00:27.447Z",
+        "type": "orchestrator.persistent",
+        "agentId": "agent-mxbjxfd6-cad386",
+        "role": "orchestrator",
+        "entry": "B"
+      },
+      {
+        "id": 2,
+        "t": "2026-12-06T08:00:27.469Z",
+        "type": "daemon.start",
+        "pid": 24137,
+        "root": "/workspace/chats/c8d34f2db26444a2097a3358",
+        "db": "factory/test/.evidence-s1/factory.db",
+        "run": "run-mxbjxfbo-5fb50d"
+      },
+      {
+        "id": 3,
+        "t": "2026-12-06T08:00:27.583Z",
+        "type": "capabilities.sync",
+        "rows": 21
+      },
+      {
+        "id": 4,
+        "t": "2026-12-06T08:00:27.610Z",
+        "type": "http.listen",
+        "host": "127.0.0.1",
+        "port": 46259,
+        "db": "factory/test/.evidence-s1/factory.db"
+      },
+      {
+        "id": 5,
+        "t": "2026-12-06T08:00:27.690Z",
+        "type": "config.model_saved",
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "weight": 1,
+        "enabled": true,
+        "source": "manual"
+      },
+      {
+        "id": 6,
+        "t": "2026-12-06T08:00:27.743Z",
+        "type": "config.model_saved",
+        "provider": "agnes",
+        "model": "agnes-2.5-flash",
+        "weight": 1,
+        "enabled": true,
+        "source": "manual"
+      },
+      {
+        "id": 7,
+        "t": "2026-12-06T08:00:27.791Z",
+        "type": "job.queued",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "threadId": null,
+        "parentId": null,
+        "workspace": null
+      },
+      {
+        "id": 8,
+        "t": "2026-12-06T08:00:27.930Z",
+        "type": "agent.run",
+        "agentId": "agent-mxbjxfpm-d304e3",
+        "role": "thinker",
+        "jobId": "job-mxbjxfnh-fe4000"
+      },
+      {
+        "id": 9,
+        "t": "2026-12-06T08:00:27.979Z",
+        "type": "routing.model",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "scope": "planning",
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "score": 0.798218,
+        "keys": 1,
+        "freeSlots": 100,
+        "alternatives": []
+      },
+      {
+        "id": 10,
+        "t": "2026-12-06T08:00:28.001Z",
+        "type": "job.workspace",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "workspace": null,
+        "root": "/workspace/chats/c8d34f2db26444a2097a3358",
+        "readOnly": false
+      },
+      {
+        "id": 11,
+        "t": "2026-12-06T08:00:28.024Z",
+        "type": "job.start",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "mode": "normal",
+        "workspace": null
+      },
+      {
+        "id": 12,
+        "t": "2026-12-06T08:00:28.047Z",
+        "type": "context.prompt",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "sessionId": null,
+        "bytes": 568,
+        "systemBytes": 5813,
+        "totalBytes": 6381,
+        "limit": 3121152,
+        "trimmed": false,
+        "overflow": false,
+        "sessionBytes": 0,
+        "resumeBytes": 0,
+        "inboxBytes": 0
+      },
+      {
+        "id": 13,
+        "t": "2026-12-06T08:00:28.070Z",
+        "type": "routing.pick",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "key": "nvidia#key#0",
+        "modell": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "provider": "nvidia",
+        "schritt": 1
+      },
+      {
+        "id": 14,
+        "t": "2026-12-06T08:00:28.108Z",
+        "type": "llm.fehler",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "key": "nvidia#key#0",
+        "provider": "nvidia",
+        "status": 500,
+        "body": "provider kaputt"
+      },
+      {
+        "id": 15,
+        "t": "2026-12-06T08:00:28.133Z",
+        "type": "routing.fallback",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "von": "nvidia",
+        "nach": "agnes",
+        "vonModell": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "nachModell": "agnes-2.5-flash",
+        "grund": "server_error"
+      },
+      {
+        "id": 16,
+        "t": "2026-12-06T08:00:28.157Z",
+        "type": "routing.pick",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "key": "agnes#key#0",
+        "modell": "agnes-2.5-flash",
+        "provider": "agnes",
+        "schritt": 1
+      },
+      {
+        "id": 17,
+        "t": "2026-12-06T08:00:28.182Z",
+        "type": "routing.done",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "key": "agnes#key#0",
+        "provider": "agnes",
+        "modell": "agnes-2.5-flash",
+        "status": 200,
+        "ms": 25,
+        "tokens": 30
+      },
+      {
+        "id": 18,
+        "t": "2026-12-06T08:00:28.269Z",
+        "type": "job.end",
+        "jobId": "job-mxbjxfnh-fe4000",
+        "role": "thinker",
+        "status": "complete",
+        "exit": 0,
+        "contractOk": true
+      }
+    ]
+  }
+}

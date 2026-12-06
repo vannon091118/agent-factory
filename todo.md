@@ -8,6 +8,32 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
+## Dieser Auftrag: S1 — ein Router
+
+- [x] **Eine Rangfolge:** `chooseRoute()` liefert `routes[]`; `llm.chat()` arbeitet sie
+  der Reihe nach ab und sortiert nicht nach. Der Fallback ist der zweitgerankte
+  Kandidat, nicht das Modell mit dem höchsten Rohgewicht. Nachweis:
+  `npm run test:fallback` (6 Prüfungen, Exit 0), zentral `fallback.raw_weight_loses`
+  (Gewicht 10 verliert gegen gelernte Qualität) und `fallback.executes_second_ranked`
+  (Route 1 antwortet 500, ausgeführt wird Route 2).
+- [x] **Hardcoding entfernt:** `fallbackProviders` (`config.json`), die doppelte
+  Default-Liste in `model-router.mjs`/`llm.mjs`, `FACTORY_FALLBACK_PROVIDERS`,
+  `routeAllProviders`/`FACTORY_ROUTE_ALL_PROVIDERS`, `routeOptions()` und
+  `matrix.config.fallbacks`. Ein gebundener Job bekommt die ungebundene
+  Router-Rangfolge als Fallback-Kette (`orchestrator.mjs`).
+- [x] **Gewichtungssemantik unverändert:** `preferenceBonus()` und `rankCandidates()`
+  sind nicht angefasst; S1 ändert nur, wer die Rangfolge konsumiert.
+- [x] **Belege über die echte API:** `npm run evidence:s1` startet Daemon + lokalen
+  Stub, pinnt NVIDIA, bekommt 500, führt auf Agnes aus; `docs/evidence/S1/` enthält die
+  unveränderten Antworten (`api/06-job-final.json` `complete/0 agnes`, `routing.fallback`
+  mit Grund `server_error`, Stub-Reihenfolge), dazu `e2e` 80/80, `test:fallback` 6/6,
+  `routing-live` 13/13 und `checksums.sha256`.
+- [ ] **Offen (S2):** `auth: 'none'`. Der automatische Scan filtert keylose Provider
+  weiterhin aus (`model-router.mjs`); keylos ist keine Unbrauchbarkeit.
+- [ ] **Offen (S3):** benannte Pools mit eigenem Gewicht je (Pool, Modell).
+- [ ] **Offen (S4):** `model_scores` zählt Provider-Versuche statt Job-Erfolge;
+  erst danach Pool-UI und Kalibrierung.
+
 ## Dieser Auftrag: Preview-Zugriff und Live-E2E
 
 - [x] **Explizite Preview-Origins:** `FACTORY_EXTRA_ORIGINS` (Host:Port,

@@ -1,0 +1,28 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/api/jobs",
+    "body": {
+      "role": "thinker",
+      "task": "S1-Beleg: gepinnter Provider faellt auf die naechste Route der Router-Kette.",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b"
+    }
+  },
+  "status": 202,
+  "at": "2026-12-06T08:00:27.838Z",
+  "response": {
+    "id": "job-mxbjxfnh-fe4000",
+    "role": "thinker",
+    "task": "S1-Beleg: gepinnter Provider faellt auf die naechste Route der Router-Kette.",
+    "context": "",
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "approvals": [],
+    "sessionId": null,
+    "workspace": null,
+    "parentId": null,
+    "replacesJobId": null,
+    "threadId": null,
+    "state": "queued",
+    "createdAt": "2026-12-06T08:00:27.773Z"
+  }
+}

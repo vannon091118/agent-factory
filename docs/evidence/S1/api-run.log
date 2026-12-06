@@ -1,0 +1,11 @@
+PASS  api.health — http://127.0.0.1:46259
+PASS  api.no_fallback_list — provider,model,modelValid,modelRequested,routeStrategy,baseUrlHost,envFile,keys,providers,effective
+PASS  api.pool_empty_at_start — frische DB = leerer Pool
+PASS  api.pool_selected — nvidia/nemotron-3.5-lightning-30b-a3b + agnes-2.5-flash
+PASS  api.job_accepted — {"id":"job-mxbjxfnh-fe4000","role":"thinker","task":"S1-Beleg: gepinnter Provider faellt auf die naechste Route der Rout
+PASS  api.job_complete_on_second_route — complete/0 · agnes/agnes-2.5-flash
+PASS  api.route_decided_by_router — {"provider":"nvidia","model":"nvidia/nemotron-3.5-lightning-30b-a3b","score":0.798218}
+PASS  api.fallback_is_next_route — {"id":15,"t":"2026-12-06T08:00:28.133Z","type":"routing.fallback","jobId":"job-mxbjxfnh-fe4000","role":"thinker","von":"nvidia","nach":"agnes","vonModell":"nvidia/nemotron-3.5-lightning-30b-a3b","nachModell":"agnes-2.5-flash","grund":"server_error"}
+PASS  api.provider_order_observed — 500 /nvidia/v1/chat/completions -> 200 /agnes/v1/chat/completions
+PASS  api.picks_recorded — nvidia/nvidia/nemotron-3.5-lightning-30b-a3b · agnes/agnes-2.5-flash
+S1-API-Beleg gruen: 10 Pruefungen, Belege in docs/evidence/S1/api

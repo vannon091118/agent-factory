@@ -1,0 +1,17 @@
+{
+  "note": "Reihenfolge der Provider-Aufrufe am lokalen Stub (Authorization nicht protokolliert)",
+  "requests": [
+    {
+      "at": "2026-12-06T08:00:28.103Z",
+      "method": "POST",
+      "url": "/nvidia/v1/chat/completions",
+      "status": 500
+    },
+    {
+      "at": "2026-12-06T08:00:28.181Z",
+      "method": "POST",
+      "url": "/agnes/v1/chat/completions",
+      "status": 200
+    }
+  ]
+}

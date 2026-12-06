@@ -25,6 +25,8 @@ node factory/test/e2e.mjs             # Prüfungen gegen lokalen Stub
 npm run test:hooks                   # interne Guards, Rollenrechte, Job-Templates, IDE-Adapter
 npm run test:routing                 # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
 npm run test:models                  # Modell-Pool: /models-Parsing, Overlay, Allowlist, Gewichtsrouting, HTTP
+npm run test:fallback                # S1: eine Rangfolge, Fallback = zweitgerankter Kandidat
+npm run evidence:s1                  # S1-Beleg über echte HTTP-API, schreibt docs/evidence/S1/api
 npm run test:models:ui               # echter Entry-Path index.html/app.js/config.js per DOM-Shim gegen Daemon + /models-Stub
 # `npm test` faehrt die Modell-Pruefungen mit; die Release-Teile brauchen zusaetzlich `gh` und Chromium-Systemlibs.
 npm run test:sessions                # Budget, Gewichtung, HTTP-Session-API, Orchestrator
@@ -140,13 +142,15 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   der Smart Router ein Modell aus **allen** konfigurierten Modellen und verteilt parallele
   Agenten auf getrennte Provider-/Modell-Routen;
   RPM/TPM bleiben providerweit gemeinsam, damit mehrere Modelle desselben Keys den Pool
-  nicht gemeinsam überreizen. `routeAllProviders` (Default true) nimmt jeden Provider mit
-  eigenem Key als Kandidaten, nicht nur die explizite Fallback-Liste;
-  `FACTORY_ROUTE_ALL_PROVIDERS=0` schaltet das für deterministische Tests ab.
-  ein explizites Job-Modell und `routeStrategy=pinned` bleiben gepinnt, solange das Modell im Pool liegt. Reicht RPM, Latenz oder
-  ein 429 nicht, wechselt der Job auf `fallbackProviders` (Default Agnes → NVIDIA → OpenRouter
-  → Groq) mit eigenem Key-Pool. Jeder Wechsel steht als `routing.fallback` im Trace; Provider
-  und Modell des Ergebnisses werden am Job gespeichert.
+  nicht gemeinsam überreizen. Es gibt genau **eine** Rangfolge: `chooseRoute()` gibt sie als
+  `routes[]` zurück, `llm.mjs` arbeitet sie der Reihe nach ab und sortiert nicht nach. Eine
+  zweite Auswahl mit eigener Providerliste existiert nicht mehr; `fallbackProviders`,
+  `routeAllProviders` und `FACTORY_ROUTE_ALL_PROVIDERS` sind entfallen.
+  Ein explizites Job-Modell und `routeStrategy=pinned` bleiben gepinnt, solange das Modell im Pool liegt.
+  Reicht RPM, Latenz oder ein 429 nicht, wechselt der Job auf den **nächsten gerankten**
+  Kandidaten; ein gebundener Job bekommt die ungebundene Router-Rangfolge als Kette.
+  Jeder Wechsel steht als `routing.fallback` im Trace; Provider und Modell des Ergebnisses
+  werden am Job gespeichert.
 - **Capability-Registry**: Jedes Provider-/Modell-Profil in
   `factory/providers/index.json` trägt Context, Output-Reservierung, Tokenizer-
   Methode, Thinking-, Embedding-/Rerank-Fähigkeit, Batch-/RPM-/TPM-/Inflight-
@@ -564,9 +568,8 @@ sonst waere "aktiv" eine Anzeige ohne Routing. Ein pausiertes Pool-Modell meldet
 Antwort als `routable: false`. Der Orchestrator faellt ohne Pool-Treffer nicht mehr still auf
 das Default-Modell zurueck: ohne Pool-Treffer endet der Job mit `kein routbares
 Pool-Modell`; ein `job.model` pinnt nur ein ausgewaehltes Pool-Modell, sonst gilt
-derselbe Fehler. Auch der Provider-Fallback
-(`llm.routeOptions`) nimmt nur ein routbares Pool-Modell und ueberspringt sonst den
-Provider. Die `fetched.pool`-Zahl zaehlt dieselbe Sicht wie die UI, also nur
+derselbe Fehler. Auch der Fallback nimmt nur einen gerankten, routbaren Pool-Kandidaten aus
+der Router-Kette; ein Provider ohne Key ist gar nicht erst Kandidat. Die `fetched.pool`-Zahl zaehlt dieselbe Sicht wie die UI, also nur
 tatsaechlich ausgewaehlte Pool-Modelle.
 Der Smart Router rankt alle aktiven Pool-Modelle des Providers; das Gewicht geht als
 `weightBonus = (Gewicht − 1) × 0.03` in den Score ein, Free-Modelle behalten ihren
@@ -583,11 +586,10 @@ leerer Modell-ID. Datei-Keys aus `AGENT_KEYS_FILE` zählen in `keyCount` und `ef
 gleich, damit UI und Router dieselbe Zahl zeigen.
 
 Agnes ist der Kontext-Fallback: 512K Fenster, `max_tokens` 65.536, beide Slots werden als
-eigener Pool genutzt. `fallbackProviders` in `config.json` enthält Agnes zuerst; die
-Reihenfolge lässt sich per `FACTORY_FALLBACK_PROVIDERS` (kommagetrennt) überschreiben. Bei
-429 oder leerem Primärpool wechselt der Router erst dann, wenn der aktuelle Provider keinen
-freien Key mehr hat. Der Fallback erbt nicht das Primärmodell, sondern nimmt das Default-Modell
-seines Templates; das verhindert, dass eine Agnes-Modell-ID an NVIDIA geht.
+eigener Pool genutzt. Eine bevorzugte Provider-Reihenfolge gibt es nicht: der Router rankt
+alle Pool-Modelle aller Provider mit eigenem Key und nimmt bei 429 oder leerem Primärpool den
+nächsten Kandidaten dieser Rangfolge. Ein Fallback erbt nie das Primärmodell; jedes
+Pool-Modell läuft mit seiner eigenen ID, Base-URL und Auth-Art zu seinem Provider.
 
 Während eines laufenden Tool-Loops liest der Router vor jedem weiteren Modellschritt neue
 Board-Kommentare, die den Job betreffen, und haengt sie als User-Nachtrag an. Ein reiner

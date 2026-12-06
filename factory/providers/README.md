@@ -116,9 +116,10 @@ Template-URL für genau diesen Provider; `FACTORY_BASE_URL` bleibt der globale O
   persistiert. Ein erfundener Default wäre schlimmer als das explizite Leerfeld.
 - Key-Zählung und Pool teilen sich `providerKeys()`; NVIDIA-`AGENT_KEYS_FILE` zählt
   deshalb in `keyCount` genauso wie in `effective`.
-- `fallbackProviders` steht in `factory/config.json`, nicht pro Template: der Router
-  nimmt bei leerem Pool/RPM-Klemmung den naechsten Provider mit eigenem Key-Pool und
-  dessen Default-Modell. Ein Provider-Template darf kein fremdes Modell erben.
+- Eine statische `fallbackProviders`-Liste gibt es nicht mehr: der Router nimmt bei
+  leerem Pool/RPM-Klemmung den naechsten **gerankten** Kandidaten aus dem Pool aller
+  verfuegbaren Provider. Ein Provider-Template darf kein fremdes Modell erben, und der
+  Executor waehlt nicht nach.
 - Capability-Profile werden beim Daemon-Start nach `model_capabilities`
   synchronisiert (`syncCapabilityRegistry()`); `GET /api/capabilities` zeigt
   Quelle, Trust, Ablauf und Unknown-Felder. Abgelaufene Profile werden nicht

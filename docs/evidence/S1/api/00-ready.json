@@ -1,0 +1,60 @@
+{
+  "generatedAt": "2026-12-06T08:00:28.345Z",
+  "node": "v24.22.1",
+  "commit": "0e84c94",
+  "base": "http://127.0.0.1:46259",
+  "assertions": [
+    {
+      "name": "api.health",
+      "ok": true,
+      "detail": "http://127.0.0.1:46259"
+    },
+    {
+      "name": "api.no_fallback_list",
+      "ok": true,
+      "detail": "provider,model,modelValid,modelRequested,routeStrategy,baseUrlHost,envFile,keys,providers,effective"
+    },
+    {
+      "name": "api.pool_empty_at_start",
+      "ok": true,
+      "detail": "frische DB = leerer Pool"
+    },
+    {
+      "name": "api.pool_selected",
+      "ok": true,
+      "detail": "nvidia/nemotron-3.5-lightning-30b-a3b + agnes-2.5-flash"
+    },
+    {
+      "name": "api.job_accepted",
+      "ok": true,
+      "detail": "{\"id\":\"job-mxbjxfnh-fe4000\",\"role\":\"thinker\",\"task\":\"S1-Beleg: gepinnter Provider faellt auf die naechste Route der Rout"
+    },
+    {
+      "name": "api.job_complete_on_second_route",
+      "ok": true,
+      "detail": "complete/0 · agnes/agnes-2.5-flash"
+    },
+    {
+      "name": "api.route_decided_by_router",
+      "ok": true,
+      "detail": "{\"provider\":\"nvidia\",\"model\":\"nvidia/nemotron-3.5-lightning-30b-a3b\",\"score\":0.798218}"
+    },
+    {
+      "name": "api.fallback_is_next_route",
+      "ok": true,
+      "detail": "{\"id\":15,\"t\":\"2026-12-06T08:00:28.133Z\",\"type\":\"routing.fallback\",\"jobId\":\"job-mxbjxfnh-fe4000\",\"role\":\"thinker\",\"von\":\"nvidia\",\"nach\":\"agnes\",\"vonModell\":\"nvidia/nemotron-3.5-lightning-30b-a3b\",\"nachModell\":\"agnes-2.5-flash\",\"grund\":\"server_error\"}"
+    },
+    {
+      "name": "api.provider_order_observed",
+      "ok": true,
+      "detail": "500 /nvidia/v1/chat/completions -> 200 /agnes/v1/chat/completions"
+    },
+    {
+      "name": "api.picks_recorded",
+      "ok": true,
+      "detail": "nvidia/nvidia/nemotron-3.5-lightning-30b-a3b · agnes/agnes-2.5-flash"
+    }
+  ],
+  "passed": 10,
+  "failed": 0
+}

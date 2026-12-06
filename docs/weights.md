@@ -46,8 +46,10 @@ den Report nicht.
   also −0.03 bis +0.27. „10×“ war eine Lüge der Oberfläche und steht dort
   nicht mehr.
 - Die UI zeigt `5 · +0.12`, `1 · neutral`, `0.5 · −0.01`, `0 · aus`.
-- 5xx eskaliert auf die nächste Route (`llm.mjs`, `server_error`). 401/403/429
-  rotieren wie bisher über den Key-Pool.
+- 5xx eskaliert auf den nächsten Kandidaten der Router-Rangfolge
+  (`routing.fallback`, Grund `server_error`). 401/403/429 rotieren wie bisher über den
+  Key-Pool. `model-router.mjs` entscheidet, `llm.mjs` führt nur aus: eine zweite
+  Providerliste oder eine zweite Sortierung nach Rohgewicht gibt es nicht.
 
 ### Kontext
 

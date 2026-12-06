@@ -21,16 +21,6 @@ import {
 
 const assigned = new Map()
 
-function fallbackIds(config = {}) {
-  const configured = process.env.FACTORY_FALLBACK_PROVIDERS
-  const list = configured !== undefined
-    ? configured.split(',').map((id) => id.trim()).filter(Boolean)
-    : Array.isArray(config.fallbackProviders)
-      ? config.fallbackProviders
-      : ['agnes', 'nvidia', 'openrouter', 'groq']
-  return [...new Set(list)]
-}
-
 function runningByRoute() {
   const counts = {}
   for (const row of all(`SELECT provider, model, COUNT(*) AS n FROM jobs WHERE state = 'running' AND provider IS NOT NULL GROUP BY provider, model`)) {
@@ -137,6 +127,9 @@ export function chooseRoute({
   now = Date.now(),
 } = {}) {
   const active = providerId || activeProviderId()
+  // FACTORY_BASE_URL ist ein Override fuer den AKTIVEN Provider, nicht fuer
+  // jeden Fallback. Diese Entscheidung gehoert hierher, nicht in den Executor.
+  const envActive = activeProviderId()
   // Ein Job-Modell ist ein harter Pin, sofern es im Pool liegt. FACTORY_MODEL ist die Praeferenz des
   // aktiven Providers, kein stiller Pin: sonst wuerde jede Provider-Aktivierung
   // den Modell-Pool aushebeln. Nur routeStrategy=pinned stellt das alte
@@ -149,16 +142,15 @@ export function chooseRoute({
   const preferredModelEnv = wantedModel ? '' : envModel
   const preferredProviderEnv = preferredModelEnv ? activeProviderId() : ''
   const explicitProvider = Boolean(providerId)
-  const fallbacks = fallbackIds(config)
-  const allProvidersEnabled = config.routeAllProviders !== false && process.env.FACTORY_ROUTE_ALL_PROVIDERS !== '0'
-  // Ein explizit gebundener Provider macht den Scan aller Provider zu
-  // bezahlter Arbeit ohne Entscheidung: spread ist in dem Fall ohnehin aus.
-  const configuredProviders = !wantedModel && !explicitProvider && !pinnedStrategy && allProvidersEnabled
+  // S1: Der Kandidatenvorrat ist der Pool verfuegbarer Provider, sonst nichts.
+  // Es gibt keine statische Fallback-Liste und keinen zweiten Schalter mehr:
+  // wer einen Key hat, dessen Pool-Modelle konkurrieren. Ein explizit
+  // gebundener Provider oder ein Pin schliesst den Scan aus.
+  const configuredProviders = !wantedModel && !explicitProvider && !pinnedStrategy
     ? providerStatus().filter((p) => p.available && !p.retired && p.auth !== 'none').map((p) => p.id)
     : []
-  const spread = !wantedModel && !explicitProvider && !pinnedStrategy && (fallbacks.length > 0 || configuredProviders.length > 0)
-  const allConfigured = spread ? configuredProviders : []
-  const ids = [...new Set([active, ...(spread ? [...fallbacks, ...allConfigured] : [])])].filter((id) => id && !exclude.includes(id))
+  const spread = !wantedModel && !explicitProvider && !pinnedStrategy && configuredProviders.length > 0
+  const ids = [...new Set([active, ...(spread ? configuredProviders : [])])].filter((id) => id && !exclude.includes(id))
   const scope = classifyTask(role, task)
   const scores = loadScoresCached(scope)
   const running = runningByRoute()
@@ -195,12 +187,12 @@ export function chooseRoute({
     // muss aber ebenfalls im Pool liegen.
     // Auch ein expliziter Pin muss im Pool liegen. Sonst waere "pool ist die
     // Routing-Wahrheit" nur eine Behauptung fuer den Spread-Modus.
-    const pinnedModel = primary && wantedModel ? providerModel(provider, wantedModel, undefined, false) : null
+    const pinnedModel = primary && wantedModel ? providerModel(provider, wantedModel, undefined, id === envActive) : null
     const modelIds = primary && wantedModel
       ? (pinnedModel?.valid === true && isRoutableModel(pinnedModel) ? [pinnedModel.id] : [])
       : [...new Set(routableModels(provider).filter((m) => m && m.id).map((m) => m.id))]
     for (const modelId of modelIds) {
-      const selected = providerModel(provider, modelId, undefined, false)
+      const selected = providerModel(provider, modelId, undefined, id === envActive)
       if (!selected.id) continue
       // Capability-Registry statt einer zweiten Kontextformel: der Kandidat
       // muss den Input nach Abzug der Output-Reservierung wirklich aufnehmen
@@ -246,6 +238,13 @@ export function chooseRoute({
   return {
     ...winner,
     scope,
+    // S1: Die vollstaendige Rangfolge ist das Ergebnis, nicht nur der Sieger.
+    // Der Executor konsumiert genau diese Liste und sortiert nicht nach.
+    routes: ranked.map((candidate) => ({
+      providerId: candidate.providerId,
+      model: candidate.model,
+      score: candidate.score,
+    })),
     alternatives: ranked.slice(1, 5).map((candidate) => ({
       providerId: candidate.providerId,
       model: candidate.model.id,

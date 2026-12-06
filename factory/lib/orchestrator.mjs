@@ -793,6 +793,22 @@ async function runJob(job) {
     throw error
   }
   const allowGlobalBase = providerId === activeProviderId()
+  // S1: Der Executor bekommt die Rangfolge vom Router, nicht eine Providerliste.
+  // Ein gebundener Job behaelt seinen Provider als ersten Kandidaten; scheitert
+  // er, gilt die ungebundene Router-Rangfolge. Beides kommt aus derselben
+  // Bewertung, es gibt keine zweite Sortierung nach Rohgewicht.
+  const routeQueue = (() => {
+    const queue = selection?.routes || []
+    if (!boundProvider && !job.model) return queue
+    const unbound = chooseRoute({ ...routeInput, model: '', providerId: '' })
+    const seen = new Set()
+    return [...queue, ...(unbound?.routes || [])].filter((route) => {
+      const key = `${route.providerId}:${route.model.id}`
+      if (seen.has(key)) return false
+      seen.add(key)
+      return true
+    })
+  })()
   if (!job.model && agent && !agent.model) {
     run('UPDATE agents SET model = ?, provider = ? WHERE id = ?', model.id, providerId, agent.id)
     agent.model = model.id
@@ -999,6 +1015,7 @@ async function runJob(job) {
       model: job.model,
       providerId,
       allowGlobalBase,
+      routes: routeQueue,
       maxSteps: config.maxSteps,
       limitRpm: Number(config.rpmLimit || 40),
       role: job.role,

@@ -138,7 +138,6 @@ const env = {
   NVIDIA_MODEL: '',
   AGNES_MODEL: '',
   OPENROUTER_MODEL: '',
-  FACTORY_FALLBACK_PROVIDERS: 'agnes,openrouter',
   FACTORY_WORKERS: '3',
   FACTORY_RPM_LIMIT: '100',
   FACTORY_BASE_URL: stubBase,
@@ -212,7 +211,10 @@ try {
   const routes = trace.events.filter((event) => event.type === 'routing.model')
   ok('live.trace_route', routes.length >= 4, `${routes.length} routing.model`)
   const fallbackTrace = trace.events.find((event) => event.type === 'routing.fallback' && event.jobId === fallbackQueued.id)
-  ok('live.fallback_trace', fallbackTrace?.von === 'nvidia' && fallbackTrace?.nach === 'agnes' && fallbackTrace?.grund === 'rpm_limit', JSON.stringify(fallbackTrace || null))
+  // S1: Der Fallback ist der naechste gerankte Kandidat, kein fester Name.
+  // Der Trace muss den Wechsel weg von NVIDIA mit Grund belegen; welcher
+  // Provider als naechster gerankt war, entscheidet der Router, nicht der Test.
+  ok('live.fallback_trace', fallbackTrace?.von === 'nvidia' && Boolean(fallbackTrace?.nach) && fallbackTrace.nach !== 'nvidia' && fallbackTrace?.grund === 'rpm_limit', JSON.stringify(fallbackTrace || null))
   const releaseTrace = trace.events.find((event) => event.type === 'job.release' && event.jobId === jobs[0].id)
   const midturnTrace = trace.events.find((event) => event.type === 'board.midturn' && event.jobId === jobs[0].id)
   ok('live.release_midturn', Boolean(releaseTrace && midturnTrace), `${releaseTrace ? 'release' : 'kein release'} · ${midturnTrace ? 'board.midturn' : 'kein midturn'}`)

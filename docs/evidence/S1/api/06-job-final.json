@@ -1,0 +1,64 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/jobs/job-mxbjxfnh-fe4000"
+  },
+  "status": 200,
+  "at": "2026-12-06T08:00:28.341Z",
+  "response": {
+    "id": "job-mxbjxfnh-fe4000",
+    "runId": "run-mxbjxfbo-5fb50d",
+    "role": "thinker",
+    "task": "S1-Beleg: gepinnter Provider faellt auf die naechste Route der Router-Kette.",
+    "context": "",
+    "model": "agnes-2.5-flash",
+    "provider": "agnes",
+    "approvals": [],
+    "sessionId": null,
+    "workspace": "",
+    "parentId": null,
+    "replacesJobId": null,
+    "threadId": null,
+    "state": "complete",
+    "status": "complete",
+    "exit": 0,
+    "error": null,
+    "agentId": "agent-mxbjxfpm-d304e3",
+    "key": "agnes#key#0",
+    "usage": {
+      "prompt_tokens": 10,
+      "completion_tokens": 20
+    },
+    "contract": {
+      "version": 1,
+      "role": "thinker",
+      "status": "complete",
+      "summary": "S1-Beleg: der Stub hat den gerankten Fallback-Pfad beantwortet.",
+      "evidence": [
+        "factory/lib/model-router.mjs:1",
+        "factory/lib/llm.mjs:1"
+      ],
+      "scope": "Nur der Routing-Beleg; keine Repository-Aenderung durch den Job.",
+      "acceptance": "Der Job beendet auf der zweiten Route der Router-Kette.",
+      "board": {
+        "state": "idle",
+        "summary": "S1-Fallback belegt.",
+        "openTasks": [],
+        "knownIssues": [],
+        "checked": [
+          "orchestrator"
+        ],
+        "handoff": "Keine offenen Punkte."
+      }
+    },
+    "contractError": null,
+    "result": "S1-Stub.\n\nCONTRACT:\n```json\n{\n  \"version\": 1,\n  \"role\": \"thinker\",\n  \"status\": \"complete\",\n  \"summary\": \"S1-Beleg: der Stub hat den gerankten Fallback-Pfad beantwortet.\",\n  \"evidence\": [\n    \"factory/lib/model-router.mjs:1\",\n    \"factory/lib/llm.mjs:1\"\n  ],\n  \"scope\": \"Nur der Routing-Beleg; keine Repository-Aenderung durch den Job.\",\n  \"acceptance\": \"Der Job beendet auf der zweiten Route der Router-Kette.\",\n  \"board\": {\n    \"state\": \"idle\",\n    \"summary\": \"S1-Fallback belegt.\",\n    \"openTasks\": [],\n    \"knownIssues\": [],\n    \"checked\": [\n      \"orchestrator\"\n    ],\n    \"handoff\": \"Keine offenen Punkte.\"\n  }\n}\n```",
+    "resultPreview": "S1-Stub.\n\nCONTRACT:\n```json\n{\n  \"version\": 1,\n  \"role\": \"thinker\",\n  \"status\": \"complete\",\n  \"summary\": \"S1-Beleg: der Stub hat den gerankten Fallback-Pfad beantwortet.\",\n  \"evidence\": [\n    \"factory/lib/model-router.mjs:1\",\n    \"factory/lib/llm.mjs:1\"\n  ],\n  \"scope\": \"Nur der Routing-Beleg; keine Repository-Aenderung durch den Job.\",\n  \"acceptance\": \"Der Job beendet auf der zweiten Route der Router-Kette.\",\n  \"board\": {\n    \"state\": \"idle\",\n    \"summary\": \"S1-Fallback belegt.\",\n    \"openTasks\": [],\n    \"knownIssues\": [],\n    \"checked\": [\n      \"orchestrator\"\n    ],\n    \"handoff\": \"Keine offenen Punkte.\"\n  }\n}\n```",
+    "trimmed": false,
+    "contextBytes": 0,
+    "contextWindow": 524288,
+    "createdAt": "2026-12-06T08:00:27.773Z",
+    "startedAt": "2026-12-06T08:00:27.836Z",
+    "finishedAt": "2026-12-06T08:00:28.205Z"
+  }
+}
