@@ -1,6 +1,7 @@
 import { $, esc, toast, api } from '/ui/core.js'
 import { openConfig } from '/ui/config.js'
 import { avatar, clock, fmtNum, fmtTime } from '/ui/format.js'
+import { nameFor } from '/ui/cast.js'
 import { renderGraph } from '/ui/graph.js'
 import { renderBoard, renderJobs, renderMission, renderRouting } from '/ui/panels.js'
 import { eventKind, sessionTurnState } from '/ui/domain.js'
@@ -54,6 +55,9 @@ async function refresh() {
     renderBoard(board)
     renderRouting(routing, view)
     refreshFailures = 0
+    // Nach dem ersten echten Render steht die Dock-Hoehe fest; der Cache in
+    // syncDockHeight() macht den Aufruf danach kostenlos.
+    syncDockHeight()
   } catch {
     $('dot').className = 'dot dead'
     $('m-running').textContent = 'offline'
@@ -99,6 +103,15 @@ function addEvent(ev, fresh) {
   while (box.children.length > 260) box.lastChild.remove()
 }
 
+// Akte und Vorgang tragen denselben Kopf: Gesicht, Name, Rolle, Owner, Status.
+// Zwei Stellen, eine Funktion — sonst laufen die zwei Ansichten auseinander.
+function agentHead(role, owner, state) {
+  return '<div class="dossier">' + avatar(role, 46) +
+    '<div><span class="dossier-name">' + esc(nameFor(role)) + '</span>' +
+    '<span class="dossier-role">' + esc(role) +
+    (owner ? ' · ' + esc(owner) : '') + (state ? ' · ' + esc(state) : '') + '</span></div></div>'
+}
+
 async function openJob(id) {
   try {
     const job = await api('/api/jobs/' + encodeURIComponent(id))
@@ -120,6 +133,7 @@ async function openJob(id) {
       ['Thread', job.threadId || '—'],
     ]
     $('drawer-body').innerHTML =
+      agentHead(job.role, '', (job.status || job.state) + '') +
       '<div class="kv">' + rows.map((r) => '<span>' + esc(r[0]) + '</span><span' + (r[0] === 'Fehler' ? ' class="bad"' : '') + '>' + esc(r[1]) + '</span>').join('') + '</div>' +
       '<h2>Auftrag</h2><pre>' + esc(job.task || '') + '</pre>' +
       (job.context ? '<h2>Kontext</h2><pre>' + esc(job.context.slice(0, 4000)) + '</pre>' : '') +
@@ -154,6 +168,7 @@ async function openAgent(id) {
     ]
     $('drawer-title').textContent = agent.role + ' · ' + agent.id.slice(-6)
     $('drawer-body').innerHTML =
+      agentHead(agent.role, agent.owner, agent.state) +
       '<div class="kv">' + rows.map((r) => '<span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span>').join('') + '</div>' +
       '<h2>Übergaben</h2><div class="meta" style="margin-bottom:4px">main → ' + esc(agent.role) + ' · letzte Aufträge</div>' +
       '<div class="hist">' + (statusCache.jobs || []).filter((j) => j.agentId === agent.id).slice(0, 6).map((j) =>
@@ -687,6 +702,39 @@ api('/api/roles').then((d) => syncRoles(d.roles || [])).catch(() => {})
 // anderen Rollen bleiben der flache API-Batch fuer externe A-Agenten.
 $('hierarchy').textContent = 'orchestrator'
 $('hierarchy').title = 'Projektauftrag an den persistenten Orchestrator'
+
+// Die Dock-Hoehe ist nicht konstant: sie haengt an der Breite (der Composer
+// bricht um) und am aufgeklappten „mehr". Toast und Drawer-Padding lesen
+// --dock-h, also wird sie gemessen statt geraten.
+let dockHeightSeen = 0
+function syncDockHeight() {
+  const dock = document.querySelector('.dock')
+  const root = document.documentElement
+  if (!dock || !root || !root.style || !root.style.setProperty) return
+  const rect = dock.getBoundingClientRect ? dock.getBoundingClientRect() : null
+  const h = Math.round(Number(dock.offsetHeight) || (rect ? Number(rect.height) : 0) || 0)
+  if (!h || h === dockHeightSeen) return
+  dockHeightSeen = h
+  root.style.setProperty('--dock-h', h + 'px')
+}
+syncDockHeight()
+// Der DOM-Shim der UI-Tests kennt weder window noch ResizeObserver; im Browser
+// melden beide, wenn der Composer die Dock-Hoehe veraendert.
+if (typeof addEventListener === 'function') addEventListener('resize', syncDockHeight)
+if (typeof ResizeObserver === 'function') {
+  const dockBox = document.querySelector('.dock')
+  if (dockBox) new ResizeObserver(syncDockHeight).observe(dockBox)
+}
+
+// Mobil zeigt der Composer zuerst nur Auftrag und Einreihen. Der Rest klappt
+// auf Wunsch auf; auf Desktop ist der Schalter unsichtbar und der Block offen.
+$('composer-more').addEventListener('click', () => {
+  const open = $('jobform').classList.toggle('expanded')
+  document.querySelector('.composer').classList.toggle('expanded')
+  $('composer-more').setAttribute('aria-expanded', open ? 'true' : 'false')
+  $('composer-more').textContent = open ? 'weniger' : 'mehr'
+  syncDockHeight()
+})
 
 api('/api/trace?limit=120').then((d) => {
   const events = d.events || []
