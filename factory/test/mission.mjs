@@ -2,18 +2,19 @@ import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import { fileURLToPath } from 'node:url'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-mission-'))
 // Das Release-Gate liest den echten Arbeitsbaum. Auf einem sauberen Checkout
 // ist der Diff leer — der Test war nur gruen, solange uncommittete Aenderungen
 // herumlagen. Er erzeugt seine Evidenz jetzt selbst.
-const evidenceFile = path.join(path.dirname(new URL(import.meta.url).pathname), `.release-evidence-${process.pid}.txt`)
+const evidenceFile = path.join(path.dirname(fileURLToPath(import.meta.url)), `.release-evidence-${process.pid}.txt`)
 process.env.FACTORY_DB = path.join(dir, 'mission.db')
 process.env.FACTORY_WORKERS = '0'
 // Das Gate prueft Evidenz gegen den Arbeitsbaum der Session. Ohne Workspace
 // gibt es keinen Root und damit keine Abnahme; der Test bindet deshalb einen
 // echten, schreibbaren Workspace auf das Repo statt die Regel zu umgehen.
-const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..')
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 process.env.FACTORY_WORKSPACES = `missiontest=${repoRoot}|rw`
 
 const { init, shutdown } = await import('../lib/orchestrator.mjs')
