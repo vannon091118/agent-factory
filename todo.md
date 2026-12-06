@@ -58,7 +58,7 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
 - [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=18/18`
   (inklusive der beiden neuen Fokusprüfungen), `graph=22/22`, `e2e=80/80`, `domain=14/14`,
     `auth=17/17`, `responsive=6/6`. Der volle `npm test` auf dem Branch-Commit
-  `88b623d` (Breakpoint-Korrektur, gemergt als Squash) meldet **725 PASS /
+  `88b623d` (Breakpoint-Korrektur, gemergt als `1b6a418`) meldet **725 PASS /
   9 FAIL-Zeilen / 39 not_run** (`native_expected=777`): `routing-exhausted` 4,
   `rpm-window` 5. Dazu enden vier
   Suiten ohne FAIL-Zeile mit Exit ≠ 0: `contract-gate` (EPERM beim Temp-Cleanup),
