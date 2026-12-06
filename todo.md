@@ -11,11 +11,11 @@ Erwartungen, Fälle, Timeouts und Sperren; `factory/test/verify.mjs` fährt sie
 mit begrenztem Worker-Pool; `factory/test/runner-gate.mjs` besitzt die
 Grün/Rot-Entscheidung. Gemessen: 214 s → aktueller Stand im
 [Messblock](docs/audits/testkette/runner-messung.md) (maschinenlesbar:
-[`metrics.json`](docs/audits/testkette/metrics.json)). `npm test` endet weiterhin
-mit Exit 1: `mission` blockt am Release-Gate ohne Git-Remote
+[`metrics.json`](docs/audits/testkette/metrics.json)). `npm test` bleibt rot:
+`mission` blockt am Release-Gate ohne Git-Remote
 (`release-service.mjs:99-107`, beide FAILs); ein Lauf mit echtem Remote ist
 nicht belegt. `release`/`release-api` sind Umgebungslücken (`gh`/Chromium fehlen).
-`npm run test:docs` Exit 0.
+`npm run test:docs` prüft den Messblock und die Drift-Regel.
 
 Offen bleiben: neun Suiten außerhalb des Gates, 37 eigene `ok()`-Helfer,
 20 eigene Daemon-Spawns, `pipeline-run.mjs` ohne Aufrufer, die Docker-Fälle

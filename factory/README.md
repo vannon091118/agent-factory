@@ -441,7 +441,7 @@ fuehrt alle **neun** Rotationsfaelle, alle **acht** Docker-Faelle und danach den
 Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..7`
 oder eine Fall-ID moeglich. `npm test` laeuft nativ: ohne Docker druckt der Lauf
 `SKIP docker_e2e`; gruen ist er nur ohne offenen echten Fehlschlag (aktuell rot:
-`mission` 18/20, weil das Release-Gate ohne Git-Remote blockt
+`mission`, weil das Release-Gate ohne Git-Remote blockt
 (`release-service.mjs:99-107`; ein Lauf mit echtem Remote ist nicht belegt), plus
 die geprobten `gh`-/Chromium-Luecken). `FACTORY_DOCKER_E2E=0` laesst die Docker-Abnahme aus
 (sie laeuft nur mit `--docker` bzw. `FACTORY_DOCKER_E2E=1`), und nichts erzwingt sie. Der
@@ -523,9 +523,9 @@ Kein Netz, keine Provider-Keys.
 Evidenz/Ton, expliziten Commit/Push, die parallele Hintergrundarbeit, Autonomie auf
 Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem Remote.
 
-`npm test` läuft über `verify.mjs` und die Tabelle `factory/test/suites.mjs`: 43
-Einheiten (32 Suiten, neun Rotationsfälle, zwei Selbsttests) in einem begrenzten
-Worker-Pool, Default 4 (`--jobs N`, `--jobs 1` = historische Reihenfolge, Env
+`npm test` läuft über `verify.mjs` und die Tabelle `factory/test/suites.mjs`.
+Die Tabelle definiert Einheiten, Suiten und Rotation; `verify.mjs` fährt sie in
+einem begrenzten Worker-Pool, Default 4 (`--jobs N`, `--jobs 1` = historische Reihenfolge, Env
 `FACTORY_TEST_JOBS`). Sperren verhindern Kollisionen: `e2e`+`patch-api` teilen eine
 Temp-Wurzel, `delegation-loop`+`release-api` beide Port 7814. Die neun
 Rotationsfälle laufen im Gate isoliert ohne Sperre, weil jeder Fall per

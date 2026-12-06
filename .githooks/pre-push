@@ -1,6 +1,7 @@
 #!/bin/sh
 # Lokales Pflichtgate. GitHub Actions laufen auf diesem Account nicht, also
 # gibt es keinen CI-Job, der den nativen Lauf fährt. Der Pre-Push-Hook ist der
-# Ersatz: kein Push ohne grünen `npm test`. Aktivieren mit
+# Ersatz: kein Push ohne grünen `test:docs` und `npm test`. Aktivieren mit
 # `npm run hooks:install` (einmalig pro Klon).
+npm run test:docs || exit 1
 exec npm test

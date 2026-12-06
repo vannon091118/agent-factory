@@ -4,10 +4,12 @@ Stand: 06.12.2026, Node v24.22.1, `npm ci` aus diesem Lockfile, dieser Arbeitsba
 (`ef9e6f3` plus Arbeitsstand). Dateistand nach Rotation-Fix: `verify.mjs` **392**,
 `suites.mjs` **188**, `runner-gate.mjs` **53** Zeilen. Alle Zeiten sind Wanduhr,
 alle Totals aus den `SUMMARY`-Zeilen der angegebenen Logs. Es wurde nichts
-geschätzt und nichts gerundet außer der Anzeige in Sekunden.
+geschätzt und nichts gerundet außer der Anzeige in Sekunden. `runner-final.log`
+ist der unveränderliche Beleg des 80.647-ms-Laufs; ein künftiger Lauf bekommt
+eine neue Logdatei, damit die Tabellenzeile nicht auf einen anderen Lauf zeigt.
 
 <!-- testmetrics:start -->
-**Aktueller Messstand (2026-12-06):** 80.647 ms · native_expected=771 PASS=756 FAIL=4 not_run=11 · rotation=9/9 · Gate-Probe 16/16 · GATE fail: mission, mission.release_ready, mission.release_evidence · 214.000 ms → 80.647 ms (2,65×).
+**Aktueller Messstand (2026-12-06):** 80.647 ms · native_expected=771 PASS=756 FAIL=4 not_run=11 · rotation=9/9 · Gate-Probe 16 Fälle · GATE fail: mission, mission.release_ready, mission.release_evidence · 214.000 ms → 80.647 ms (2,65×).
 <!-- testmetrics:end -->
 
 ## 1. Ergebnis

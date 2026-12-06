@@ -24,16 +24,36 @@ const TIME = 'docs/audits/testkette/runner-final.time'
 const LOG = 'docs/audits/testkette/runner-final.log'
 const PROBE = 'docs/audits/testkette/experimente/gate-probe.mjs'
 const MESSUNG = 'docs/audits/testkette/runner-messung.md'
-const FORBIDDEN = [
-  'README.md',
-  'todo.md',
-  'docs/audits/testkette/handover-push.md',
-  'docs/weights.md',
-  'factory/README.md',
-]
 const START = '<!-- testmetrics:start -->'
 const END = '<!-- testmetrics:end -->'
-const BASELINE_MS = 214000
+const BASELINE_DEFAULT_MS = 214000
+
+// Alle aktuellen Markdown-Dateien ausser der Evidenz und dem historischen
+// Archiv. Neue Dokumente sind damit ohne Listeneintrag erfasst.
+function markdownFiles(dir = root, rel = '') {
+  const out = []
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const next = rel ? `${rel}/${entry.name}` : entry.name
+    if (entry.isDirectory()) {
+      if (entry.name.startsWith('.') || entry.name === 'node_modules' || next === 'docs/audits') continue
+      out.push(...markdownFiles(path.join(dir, entry.name), next))
+    } else if (entry.name.endsWith('.md') && next !== 'MILESTONES.md') {
+      out.push(next)
+    }
+  }
+  return out
+}
+const FORBIDDEN = markdownFiles().sort()
+
+function storedBaseline() {
+  if (!exists(METRICS)) return BASELINE_DEFAULT_MS
+  try {
+    const stored = JSON.parse(read(METRICS))
+    return Number.isFinite(stored.baselineMs) ? stored.baselineMs : BASELINE_DEFAULT_MS
+  } catch {
+    return BASELINE_DEFAULT_MS
+  }
+}
 
 const nf = new Intl.NumberFormat('de-DE')
 let failed = 0
@@ -96,16 +116,17 @@ function currentMetrics() {
     gate: log.gate,
     rotation: log.rotation,
     probeChecks,
+    baselineMs: storedBaseline(),
     sourceLog: LOG,
     sourceTime: TIME,
   }
 }
 
 function render(metrics) {
-  const speedup = (BASELINE_MS / metrics.wallMs).toFixed(2).replace('.', ',')
+  const speedup = (metrics.baselineMs / metrics.wallMs).toFixed(2).replace('.', ',')
   return [
     START,
-    `**Aktueller Messstand (${metrics.measuredAt}):** ${nf.format(metrics.wallMs)} ms · native_expected=${metrics.nativeExpected} PASS=${metrics.pass} FAIL=${metrics.fail} not_run=${metrics.notRun} · rotation=${metrics.rotation} · Gate-Probe ${metrics.probeChecks}/${metrics.probeChecks} · GATE ${metrics.gate} · ${nf.format(BASELINE_MS)} ms → ${nf.format(metrics.wallMs)} ms (${speedup}×).`,
+    `**Aktueller Messstand (${metrics.measuredAt}):** ${nf.format(metrics.wallMs)} ms · native_expected=${metrics.nativeExpected} PASS=${metrics.pass} FAIL=${metrics.fail} not_run=${metrics.notRun} · rotation=${metrics.rotation} · Gate-Probe ${metrics.probeChecks} Fälle · GATE ${metrics.gate} · ${nf.format(metrics.baselineMs)} ms → ${nf.format(metrics.wallMs)} ms (${speedup}×).`,
     END,
   ].join('\n')
 }
@@ -147,11 +168,11 @@ function checkMode() {
       report('metrics.source', [`${METRICS}: kein gueltiges JSON (${error.message})`])
     }
     if (stored) {
-      const keys = ['measuredAt', 'wallMs', 'nativeExpected', 'pass', 'fail', 'notRun', 'gate', 'rotation', 'probeChecks', 'sourceLog', 'sourceTime']
+      const keys = ['measuredAt', 'wallMs', 'nativeExpected', 'pass', 'fail', 'notRun', 'gate', 'rotation', 'probeChecks', 'baselineMs', 'sourceLog', 'sourceTime']
       const faults = keys
         .filter((key) => stored[key] !== metrics[key])
         .map((key) => `${METRICS}: ${key}=${JSON.stringify(stored[key])}, Log=${JSON.stringify(metrics[key])}`)
-      report('metrics.source', faults, `${nf.format(metrics.wallMs)} ms, PASS=${metrics.pass} FAIL=${metrics.fail} not_run=${metrics.notRun}, rotation=${metrics.rotation}, Gate-Probe ${metrics.probeChecks}/${metrics.probeChecks}`)
+      report('metrics.source', faults, `${nf.format(metrics.wallMs)} ms, PASS=${metrics.pass} FAIL=${metrics.fail} not_run=${metrics.notRun}, rotation=${metrics.rotation}, Gate-Probe ${metrics.probeChecks} Fälle`)
     }
   }
 
@@ -166,7 +187,7 @@ function checkMode() {
   }
 
   const oneDecimal = (metrics.wallMs / 1000).toFixed(1).replace('.', ',')
-  const speedup = (BASELINE_MS / metrics.wallMs).toFixed(2).replace('.', ',')
+  const speedup = (metrics.baselineMs / metrics.wallMs).toFixed(2).replace('.', ',')
   const needles = [
     String(metrics.wallMs),
     nf.format(metrics.wallMs),
@@ -188,7 +209,7 @@ function checkMode() {
       }
     })
   }
-  report('metrics.no_drift', forbiddenFaults, `${FORBIDDEN.join(', ')} ohne hardcodierte aktuelle Zahlen`)
+  report('metrics.no_drift', forbiddenFaults, `${FORBIDDEN.length} Markdown-Dateien ohne hardcodierte aktuelle Zahlen`)
 
   process.exitCode = failed ? 1 : 0
 }
