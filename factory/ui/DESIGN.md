@@ -83,7 +83,7 @@ Drei Stimmen, eine Skala. Die Serif trägt Titel, Kennzahlen und den Satz, der a
 | `--fs-title` | 17 px | Panel- und Thread-Titel |
 | `--fs-display` | 26 px | Kennzahlen, Aktenkopf, Freigabe |
 
-Dazu `--lh-tight/snug/body/loose` (1 / 1,25 / 1,5 / 1,7), `--track-data/label/brand` (0,04 / 0,14 / 0,24 em) und `--num-tabular`. In HTML steht keine Information unter 10 px; `--fs-micro` bleibt der SVG-Beschriftung vorbehalten, weil dort der viewBox skaliert. Die einzige Ausnahme ist die 16-px-Regel für Eingabefelder unter 900 px — sie verhindert den iOS-Zoom.
+Dazu `--lh-tight/snug/body/loose` (1 / 1,25 / 1,5 / 1,7), `--track-data/label/brand` (0,04 / 0,14 / 0,24 em) und `--num-tabular`. In HTML steht keine Information unter 10 px; `--fs-micro` bleibt der SVG-Beschriftung vorbehalten, weil dort der viewBox skaliert. Im SVG rendert die Rollenzeile der Platten je nach Panelbreite kleiner als 10 CSS-Pixel; sie ist Beschriftung, keine Information. Die einzige Ausnahme von der Skala ist die 16-px-Regel für Eingabefelder unter 900 px — sie verhindert den iOS-Zoom. Die drei `--track-*` tragen die wiederkehrenden Laufweiten; engere Bauteilwerte bleiben lokal, sonst bläht sich die Skala auf.
 
 Spielerisch ist die Typografie an drei Stellen, nicht überall: die Serif-Kursive trägt den Untertitel „Leitstand“ und die Leerzustände, jeder Panel-Titel bekommt eine feine Limonenspur als Unterstrich statt eines Kastens, und die Marke läuft weiter gesperrt als der Rest. Alles andere bleibt ruhig — ein Leitstand, der dauernd zwinkert, ist ein Spielzeug.
 
