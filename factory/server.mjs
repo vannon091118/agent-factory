@@ -30,6 +30,8 @@ import {
 } from './lib/provider-settings.mjs'
 import { badRequest as bad } from './lib/domain/errors.mjs'
 import { jobShapeProblem } from './lib/domain/job-input.mjs'
+// Transport (JSON-Antwort, Body-Deckel, Status-Map) liegt in lib/http.mjs.
+import { json, bodyOf, statusFor } from './lib/http.mjs'
 import { timingSafeEqual } from 'node:crypto'
 import {
   approveRelease, getRelease, listReleases, prepareMissionRelease, prepareSessionRelease,
@@ -69,55 +71,6 @@ const UI_JS = new URL('./ui/app.js', import.meta.url)
 const RELEASE_DOMAIN_JS = new URL('./lib/domain/release.mjs', import.meta.url)
 const WEIGHTING_JS = new URL('./lib/weighting.mjs', import.meta.url)
 const SHARED_DOMAIN_JS = new URL('./shared/domain.mjs', import.meta.url)
-
-const json = (res, code, data) => {
-  const body = JSON.stringify(data)
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
-  res.end(body)
-}
-
-const BODY_MAX = 1_000_000
-// Ein abgerissener Upload hinterlaesst eine tote Keep-Alive-Verbindung: der
-// Client bekommt seinen 413, die naechste Anfrage auf demselben Socket aber
-// ECONNRESET. Deshalb wird der Rest verworfen statt den Stream zu killen —
-// aber nicht unbegrenzt, sonst waere der Drain selbst ein Angriff.
-const BODY_DRAIN_MAX = 16_000_000
-
-function bodyOf(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = []
-    let size = 0
-    let settled = false
-    const fail = (error) => {
-      if (settled) return
-      settled = true
-      reject(error)
-    }
-    req.on('data', (chunk) => {
-      size += chunk.length
-      if (settled) {
-        if (size > BODY_DRAIN_MAX) req.destroy()
-        return
-      }
-      if (size > BODY_MAX) {
-        fail(Object.assign(new Error('Body zu gross'), { code: 'too_large' }))
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on('end', () => {
-      if (settled) return
-      settled = true
-      if (!chunks.length) return resolve({})
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')))
-      } catch {
-        reject(Object.assign(new Error('JSON ungueltig'), { code: 'bad_request' }))
-      }
-    })
-    req.on('error', (error) => fail(Object.assign(new Error('Body nicht lesbar: ' + error.message), { code: 'bad_request' })))
-  })
-}
 
 // Job-Eingaben werden geprueft, bevor sie in die Queue gehen. Ohne diese
 // Pruefung landet ein 5-MB-Task oder ein Array als context erst in der
@@ -786,18 +739,7 @@ try {
 }
 const server = http.createServer((req, res) => {
   handle(req, res).catch((error) => {
-    const code = {
-      bad_request: 400, invalid_mission: 400, invalid_release: 400, session_required: 400,
-      // Zu grosser Body ist kein Serverfehler. Ohne diesen Eintrag meldete der
-      // Daemon 500, obwohl der Client die Grenze gerissen hat.
-      too_large: 413,
-      session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, release_blocked: 409,
-      unknown_role: 404, job_terminal: 409, cancelled: 409,
-      // Patches: Nutzung verweigert (409), Konflikt/Lock/veralteter Plan (409),
-      // kaputter Pfad oder Bundle (400).
-      patch_disabled: 409, patch_conflict: 409, stale_plan: 409, patch_locked: 409,
-      patch_failed: 409, path_blocked: 400, patch_invalid: 400,
-    }[error.code] || 500
+    const code = statusFor(error)
     // `feld` nennt das abgelehnte Eingabefeld, damit ein Client nicht raten muss,
     // welcher Teil seines Bodys falsch war. Fehlt es, bleibt das Format wie vorher.
     const payload = { error: error.message, code: error.code || null }

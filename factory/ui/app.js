@@ -6,6 +6,7 @@ import { renderGraph } from '/ui/graph.js'
 import { renderBoard, renderJobs, renderMission, renderRouting } from '/ui/panels.js'
 import { eventKind, sessionTurnState } from '/ui/domain.js'
 import { syncRelease } from '/ui/release.js'
+import { openHistory } from '/ui/history.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
 const statusCache = { jobs: [], status: null, routing: null, board: null }
@@ -207,31 +208,10 @@ function closeDrawer() {
   if (statusCache.status) renderGraph(statusCache.status, statusCache.routing, statusCache.board, view)
 }
 
-async function openHistory() {
-  try {
-    const data = await api('/api/agents')
-    // Nur wirklich pensionierte Instanzen. `idle` ist ein lebender Agent ohne
-    // Job, kein Ruhestaendler — sonst behauptet der Drawer einen Austritt,
-    // den es nie gab (retiredAt ist dann leer).
-    const retired = (data.agents || []).filter((a) => a.state === 'retired')
-    $('drawer-title').textContent = 'Ruhestand · ' + retired.length
-    $('drawer-body').innerHTML = retired.length
-      ? '<div class="hist">' + retired.map((a) =>
-          '<div class="hist-row" data-retired="' + esc(a.id) + '" style="cursor:pointer"><b>' + esc(a.role) + '</b><span>' + esc(a.owner) + '</span><span>' +
-          fmtTime(a.createdAt) + ' – ' + fmtTime(a.retiredAt) + '</span><span>' + (a.jobs || 0) + ' jobs</span></div>').join('') + '</div>'
-      : '<div class="meta">Noch kein Agent im Ruhestand.</div>'
-    $('drawer').classList.add('open')
-    $('drawer').setAttribute('aria-hidden', 'false')
-    $('drawer-body').querySelectorAll('[data-retired]').forEach((row) => {
-      row.addEventListener('click', () => openAgent(row.dataset.retired))
-    })
-  } catch (error) {
-    toast('Historie nicht lesbar: ' + error.message)
-  }
-}
-
 $('config').addEventListener('click', () => openConfig())
-$('hist').addEventListener('click', openHistory)
+// Der Drawer-Inhalt liegt in history.js; die Navigation bleibt hier, weil nur
+// app.js den Graph und den Drawer gemeinsam kennt.
+$('hist').addEventListener('click', () => openHistory({ openAgent }))
 
 $('jobs').addEventListener('click', (e) => {
   const row = e.target.closest('[data-job]')
