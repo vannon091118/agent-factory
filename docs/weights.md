@@ -142,14 +142,16 @@ npm run weights:report    # echter Report auf der lokalen DB
 npm run benchmark:weights -- --yes   # drei serielle Proben, echter Provider
 ```
 
-Der volle `npm test` meldet am 06.12.2026 mit dem parallelen Runner (4 Worker)
-**756 PASS / 4 FAIL / 11 not_run, Exit 1, 84,6 s** (seriell: 214 s) bei
-`native_expected=771` (`SUMMARY` in `factory/test/verify.mjs`). Rot sind `mission`
-(18/20: `mission.release_ready`, `mission.release_evidence`; das Release-Gate blockt
+Der volle `npm test` läuft am 06.12.2026 mit dem parallelen Runner (4 Worker).
+Den aktuellen Stand (Wandzeit, Totals, Gate, Rotation) nennt der
+[Messblock](audits/testkette/runner-messung.md), maschinenlesbar in
+[`metrics.json`](audits/testkette/metrics.json). Die 214 s des seriellen Laufs
+sind die historische Baseline. Rot sind `mission` (`mission.release_ready`, `mission.release_evidence`; das
+Release-Gate blockt
 ohne Git-Remote, `release-service.mjs:99-107` — ein Lauf mit echtem Remote ist nicht
 belegt), `release.branch_binding` (kein `gh`) und `release-api` (kein Chromium); die
-letzten zwei sind geprobte Umgebungslücken. Die Rotation selbst ist `9/9` grün, der
-frühere 429-Verdacht war eine veraltete Testannahme (siehe `MILESTONES.md`). Der frühere Stand
+letzten zwei sind geprobte Umgebungslücken. Der frühere 429-Verdacht war eine
+veraltete Testannahme (siehe `MILESTONES.md`). Der frühere Stand
 `PASS=300 FAIL=8` ist überholt; der Gewichtsteil meldet `weights=40/40`.
 Messung und Logs: `docs/audits/testkette/runner-messung.md`.
 

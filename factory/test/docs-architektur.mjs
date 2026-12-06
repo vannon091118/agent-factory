@@ -337,7 +337,7 @@ const ANKER = [
   ['factory/test/suites.mjs', 14, 'const EXPECTED = {'],
   ['factory/test/suites.mjs', 48, 'docker:'],
   ['factory/test/suites.mjs', 54, 'const SELF_EXPECTED'],
-  ['factory/test/suites.mjs', 116, "'e2e'"],
+  ['factory/test/suites.mjs', 118, "'e2e'"],
 ]
 const anchorFaults = []
 for (const [rel, line, needle] of ANKER) {

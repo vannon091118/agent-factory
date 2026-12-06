@@ -6,6 +6,10 @@ Stand: 06.12.2026, Node v24.22.1, `npm ci` aus diesem Lockfile, dieser Arbeitsba
 alle Totals aus den `SUMMARY`-Zeilen der angegebenen Logs. Es wurde nichts
 geschätzt und nichts gerundet außer der Anzeige in Sekunden.
 
+<!-- testmetrics:start -->
+**Aktueller Messstand (2026-12-06):** 80.647 ms · native_expected=771 PASS=756 FAIL=4 not_run=11 · rotation=9/9 · Gate-Probe 16/16 · GATE fail: mission, mission.release_ready, mission.release_evidence · 214.000 ms → 80.647 ms (2,65×).
+<!-- testmetrics:end -->
+
 ## 1. Ergebnis
 
 | Lauf | Kommando | Wandzeit | `SUMMARY` | Exit | Log |
@@ -27,11 +31,9 @@ dieser Tabelle mit ihren Totals belegt; ihre Rohdateien waren redundant und wurd
 verworfen. Das senkt den Belegbestand von 98 Dateien/1,1 MB auf die tatsächlich
 zitierten Läufe.
 
-**Speedup: 214 s → 80,6–84,6 s in den aufbewahrten Logs = 2,53–2,65×**
-(80,6 s nach Rotation-Fix, 82,9 s nach Audit-3-Fix, 83,4 s nach Härtung, 83,7 s
-nach Audit-2-Fix, 84,2 s nach Gate-Fix, 84,6 s im ersten 4-Worker-Lauf). Unabhängige Audits maßen
-zusätzlich 79.991 ms und 82.147 ms; die ehrliche Spanne ist **rund 80–85 s
-(2,5–2,7×)**. Die `GATE`-Zeile ist in allen Läufen
+**Speedup:** Die aktuelle Spanne und der aktuelle Lauf stehen im Messblock oben;
+die Tabelle nennt die einzelnen Läufe. Unabhängige Audits maßen zusätzlich
+79.991 ms und 82.147 ms. Die `GATE`-Zeile ist in allen Läufen
 `GATE    fail: mission, mission.release_ready, mission.release_evidence`.
 
 Die Suite-Zeiten im sequenziellen Lauf sind die Summe der `### <suite> <ms>ms`-
@@ -41,15 +43,15 @@ der Zeit.
 
 ## 2. Warum die Totals als gleich gelten
 
-- Die Totals (SUMMARY-Zeile 4), `GATE` und Exit-Code sind in allen neun Läufen
-  identisch (Baseline, 1× sequenziell, 6× vier Worker, 1× sechs Worker). Die
+- Die Totals (SUMMARY-Zeile 4), `GATE` und Exit-Code sind in allen zehn Läufen
+  identisch (Baseline, 1× sequenziell, 7× vier Worker, 1× sechs Worker). Die
   Suite-Zeilen 1–3 nennen seit Audit 3 echte PASS-Zahlen (release 19/20,
   releaseApi 6/18, mission 18/20) statt Nullen.
-- Sieben **volle** Parallel-Läufe (6× vier Worker, 1× sechs Worker) und ein voller
+- Acht **volle** Parallel-Läufe (7× vier Worker, 1× sechs Worker) und ein voller
   sequenzieller Lauf, jeweils 43 Einheiten, kein abgebrochener Lauf.
-- `PASS=756`, `FAIL=4`, `not_run=11` sind die absoluten Zähler aus den
-  Kindprozess-Ausgaben, nicht die Suite-Erwartungen. Ein verschluckter Output
-  würde `not_run` erhöhen; das ist in keinem Lauf passiert.
+- Die absoluten Zähler (PASS/FAIL/not_run) stehen im Messblock oben; sie kommen
+  aus den Kindprozess-Ausgaben, nicht aus den Suite-Erwartungen. Ein verschluckter
+  Output würde `not_run` erhöhen; das ist in keinem Lauf passiert.
 - Die bekannten Fehlschläge sind vorbestehend: `mission.release_ready` und
   `mission.release_evidence` stehen schon in der Baseline und in jedem
   Parallel-Lauf; `release.branch_binding` (`gh` fehlt) und `release-api`
@@ -64,7 +66,7 @@ belegten Umgebungs-Gap (`release`, `releaseApi`). `hooks` liegt jetzt in
 `pass_with_environment_gaps` greift nur noch bei tatsächlich vorhandenen
 `envGaps`.
 
-Probe `experimente/gate-probe.mjs`: **16/16 PASS**, Exit 0 — inklusive
+Probe `experimente/gate-probe.mjs`: **PASS**, Exit 0 — inklusive
 „Exit 1 ohne FAIL-Zeile, keine Gap → fail“, „Docker nie downgraden“,
 „Self-Suite 4/5 + Umgebungs-Gap → fail“ (`expectedMisses`) und drei Fällen für
 die Gap-Entschuldigung (nur der belegte FAIL, kein zusätzlicher, kein Abbruch).

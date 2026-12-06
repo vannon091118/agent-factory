@@ -7,8 +7,9 @@ Stand: 2026-12-06. Die lokalen Commits liegen auf `testkette/parallel-runner`.
   Parent von `ef9e6f3` fehlt lokal).
 - Es gibt kein `git remote`; das verbundene GitHub-Konto `vannon-Art` hat
   `public_repos=0`, `owned_private_repos=0` und keine Organisationen.
-- Es gibt keine Git-Credentials (`GITHUB_*`/`GH_*` leer, kein `credential.helper`,
-  kein `gh`).
+- Das Secret `Vannon091118` ist vorhanden, GitHub `/user` antwortet aber mit
+  **401** (Bearer und token, roh und gestrippt); ein gültiges Credential fehlt.
+  `GITHUB_*`/`GH_*` sind leer, kein `credential.helper`, kein `gh`.
 
 Ein Repo-Neubau, `git remote add` (das Git-Dir ist mit anderen Chats geteilt) oder
 eine erfundene PR wären falsch. Deshalb endet dieser Schritt hier.
@@ -58,8 +59,10 @@ anwenden. Alle tragen ihre Commit-Bodies und die Identität
 - Die Testkette aus `factory/test/verify.mjs` in eine Wahrheit
   (`factory/test/suites.mjs`) und einen Worker-Pool zerlegt: 32 kopierte
   `run()`-Blöcke ersetzt, `--jobs N` (Default 4), `--jobs 1` sequenziell.
-- Drei Sperren gegen gemeinsamen Zustand: `tmp-root` (`e2e`/`patch-api`),
-  `port-7814` (`delegation-loop`/`release-api`), `rotation` (neun Fälle).
+- Zwei Sperren gegen gemeinsamen Zustand: `tmp-root` (`e2e`/`patch-api`) und
+  `port-7814` (`delegation-loop`/`release-api`). Die neun Rotationsfälle laufen
+  im Gate ohne Sperre, weil jeder Fall per `FACTORY_TEST_CASE` eigenen State,
+  eigene DB und einen freien Port bekommt.
 - Grün/Rot-Entscheidung in `factory/test/runner-gate.mjs`; drei Falschgrün-Pfade
   geschlossen (`hooks` ohne `counts`-Key, Self-Suiten ohne Shortfall-Key,
   pauschale Gap-Entschuldigung einer ganzen Suite).
@@ -71,20 +74,19 @@ anwenden. Alle tragen ihre Commit-Bodies und die Identität
 
 ## Messung
 
-- Alt: **214.000 ms**, `native_expected=771 PASS=756 FAIL=4 not_run=11`, Exit 1.
-- Neu: **rund 80–85 s** (2,5–2,7×; kuratierte Logs 80.647–84.585 ms), identische
-  Totals und identisches `GATE`. Sieben volle Parallel-Läufe plus ein
-  sequenzieller Lauf mit denselben Totals.
-- `npm run test:docs` Exit 0; Gate-Probe 16/16 PASS (läuft vor jedem `npm test`);
-  Kill-Tree-Probe PASS.
-- Der Stand vor dem letzten Commit wurde durch einen unabhängigen A-Audit geprüft
-  (Bericht in der Konversation, kein zusätzlicher Vollauf); der danach ergänzte
-  Gap-Fix ist über die 16/16-Gate-Probe belegt.
+- Alt: **214.000 ms** (historische Baseline).
+- Aktuell: [Messblock](runner-messung.md) / [metrics.json](metrics.json).
+- `npm run test:docs` Exit 0 (inkl. `docs-metrics --check`); die Gate-Probe läuft
+  vor jedem `npm test`; Kill-Tree-Probe PASS.
+- Der finale Stand wird im Review-Gate-Bericht `review-gate.md` geprüft. Die
+  früheren Audits deckten den Stand `dfc87ce`, nicht die späteren Commits
+  `13f24fd` (Gap-Untergrenze) und `d63ad75` (Rotation); für diese gilt der
+  Review-Gate-Loop, nicht eine alte Freigabe.
 - Belege: `docs/audits/testkette/` (Baseline, Messung, Review, Gate-Härtung).
 
 ## Bekannt rot (nicht durch diesen PR verursacht)
 
-- `mission` 18/20: Das Release-Gate blockt ohne Git-Remote
+- `mission`: Das Release-Gate blockt ohne Git-Remote
   (`release-service.mjs:99-107`); ein Lauf mit echtem Remote ist nicht belegt.
 - `release`/`release-api`: `gh` und Chromium fehlen (geprobte Umgebungslücken).
 - Docker-Fälle nicht gelaufen (`npm run test:docker:all`).

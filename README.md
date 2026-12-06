@@ -285,25 +285,20 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 > **Was ist tatsächlich geprüft? Stand: 06.12.2026, dieser Arbeitsbaum.**
 >
 > Ein Standardlauf mit dem parallelen Runner: `npm test` (Default 4 Worker) braucht
-> **rund 80–85 s** statt der **214 s** des alten seriellen Laufs (**2,5–2,7×**) und
-> meldet **756 PASS / 4 FAIL / 11 not_run** bei `native_expected=771`; Exit 1.
-> Die Totals und die `GATE`-Zeile sind mit dem alten Lauf identisch, sieben volle
-> Parallel-Läufe lieferten dieselben Zahlen; die Suite-Zeilen nennen bei roten
-> Suiten seit Audit 3 die echten PASS-Zahlen statt Nullen. `--jobs 1` fährt wieder strikt
-> sequenziell; die Grün/Rot-Entscheidung liegt in `factory/test/runner-gate.mjs`
-> und ist mit `docs/audits/testkette/experimente/gate-probe.mjs` (16/16) belegt;
-> die Probe läuft seit diesem Stand vor jedem `npm test`.
-> Messung und Logs: `docs/audits/testkette/runner-messung.md`.
-> Die SUMMARY nennt bei roten Suiten die tatsächlichen PASS-Zahlen
-> (`release=19/20`, `releaseApi=6/18`, `mission=18/20`), keine Nullen.
+> deutlich weniger als die **214 s** des alten seriellen Laufs. Die aktuelle
+> Wandzeit, die Totals, die Gate-Probe und das `GATE` stehen im
+> [Messblock](docs/audits/testkette/runner-messung.md); maschinenlesbar in
+> [`metrics.json`](docs/audits/testkette/metrics.json). `--jobs 1` fährt wieder
+> strikt sequenziell; die Grün/Rot-Entscheidung liegt in
+> `factory/test/runner-gate.mjs` und ist mit
+> `docs/audits/testkette/experimente/gate-probe.mjs` belegt; die Probe läuft vor
+> jedem `npm test`.
 > Die vier Fehlschläge sind benannt und **nicht** vom Runner verursacht: `mission`
-> (18/20: `mission.release_ready`, `mission.release_evidence`) blockt, weil das
-> Release-Gate ohne Git-Remote abbricht (`release-service.mjs:99-107`); ein Lauf
-> mit echtem Remote ist nicht belegt. `release.branch_binding` (`gh` fehlt) und
-> `release-api` (Chromium fehlt, `npm run test:ui:install`) sind geprobte
-> Umgebungslücken.
-> Die Rotation selbst ist `9/9` grün. Der frühere Stand „731 PASS / 3 FAIL, 222 s“,
-> „742“ und „395 PASS / 0 FAIL“ ist überholt.
+> blockt, weil das Release-Gate ohne Git-Remote abbricht
+> (`release-service.mjs:99-107`); ein Lauf mit echtem Remote ist nicht belegt.
+> `release.branch_binding` (`gh` fehlt) und `release-api` (Chromium fehlt,
+> `npm run test:ui:install`) sind geprobte Umgebungslücken. Der frühere Stand
+> „731 PASS / 3 FAIL, 222 s“, „742“ und „395 PASS / 0 FAIL“ ist überholt.
 >
 > Ehrliche Grenze: Die Docker-Nutzerfälle liefen nicht (`SKIP docker_e2e`); sie brauchen Docker Desktop und einen eigenen Lauf (`npm run test:docker:all`). `gh` und Chromium fehlen in dieser Umgebung, deshalb sind Release und Release-API rot — auf einer Maschine mit beiden ist das kein Codefehler.
 >

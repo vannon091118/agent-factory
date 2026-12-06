@@ -527,9 +527,12 @@ Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem R
 Einheiten (32 Suiten, neun Rotationsfälle, zwei Selbsttests) in einem begrenzten
 Worker-Pool, Default 4 (`--jobs N`, `--jobs 1` = historische Reihenfolge, Env
 `FACTORY_TEST_JOBS`). Sperren verhindern Kollisionen: `e2e`+`patch-api` teilen eine
-Temp-Wurzel, `delegation-loop`+`release-api` beide Port 7814, die neun Rotationsfälle
-einen SQLite-Zähler. Gemessen: 214 s seriell, 84,6 s mit vier Workern, identische
-Totals (`docs/audits/testkette/runner-messung.md`). Die Docker-Fälle laufen nur mit
+Temp-Wurzel, `delegation-loop`+`release-api` beide Port 7814. Die neun
+Rotationsfälle laufen im Gate isoliert ohne Sperre, weil jeder Fall per
+`FACTORY_TEST_CASE` eigenen State, eigene DB und einen freien Port bekommt.
+Gemessen: 214 s seriell (historische Baseline); der aktuelle Stand steht im
+[Messblock](../docs/audits/testkette/runner-messung.md) bzw. in
+[`metrics.json`](../docs/audits/testkette/metrics.json). Die Docker-Fälle laufen nur mit
 `--docker` bzw. `FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, wenn Docker da ist)
 als serieller Block. Ein roter E2E-Lauf
 verhindert den Rotationsfall nicht. Die Rotation zieht bei jedem Lauf einen von neun

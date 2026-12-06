@@ -1,7 +1,11 @@
 # TODO-Split — Beleg
 
-Stand: 2026-12-06. Werkzeug: Einmal-Skript, nicht im Baum. Quelle: `todo.md`
-vor dem Split (1673 Zeilen, 38 Abschnitte).
+Stand: 2026-12-06. Werkzeug: Einmal-Skript, nicht im Baum. Quelle:
+`a33a7c7:todo.md` (1673 Zeilen, 38 Abschnitte, 240 Checkbox-`[x]`, 55 `[ ]`;
+242 Zeilen enthalten `[x]`, zwei davon in Prosa). Der Branch-Elternstand
+`1fd591f:todo.md` ist **nicht** die Quelle: Er hat 1620 Zeilen/37 Abschnitte/
+234 Checkbox-`[x]`/53 `[ ]` (236 Zeilen mit `[x]` inkl. Prosa), weil der
+Testkette-Abschnitt im Arbeitsbaum lag und erst mit dem Split in die Historie kam.
 
 ## Invarianten
 
@@ -20,6 +24,14 @@ vor dem Split (1673 Zeilen, 38 Abschnitte).
 
 Ergebnis: **PASS** — kein Textverlust, alle Hashes identisch.
 
+Hash-Normalisierung: Abschnittstext von der `## `-Überschrift bis vor die
+nächste `## `-Zeile, am Ende gestrippt, plus genau ein `\n`. Mit dieser
+Normalisierung sind alle 34 bewegten und alle vier behaltenen Abschnitte
+reproduzierbar; die vier Keep-Hashes in der Tabelle wurden damit nachgerechnet.
+Vier bewegte Tabellenwerte waren mit einer abweichenden Normalisierung erzeugt
+und wurden am 06.12.2026 auf die reproduzierten Werte korrigiert; die Inhalte
+in `MILESTONES.md` sind textgleich zum Original.
+
 Nachtrag: Der kopierte Punkt „Voller Lauf, ehrlich eingeordnet“ wurde nach dem
 Split mit einem Historisch-Hinweis versehen, weil seine 736/2-Zahlen sonst als
 aktueller Stand lesbar wären. Kein Punkt entfällt; die 34 Abschnitts-Hashes und
@@ -36,7 +48,7 @@ die vier behaltenen Abschnitte sind unverändert.
 | Dieser Auftrag: S1 — ein Router | 6 | 2 | `1cc025802344` | MILESTONES.md |
 | Dieser Auftrag: Preview-Zugriff und Live-E2E | 5 | 0 | `cb9c3889f8ab` | MILESTONES.md |
 | Dieser Auftrag: Gewichts-Benchmark und Kalibrierung | 8 | 1 | `125e04fbc387` | MILESTONES.md |
-| Dieser Auftrag: ein Gewichtssystem statt fünf Zahlenzoos | 10 | 2 | `5e464f652525` | MILESTONES.md |
+| Dieser Auftrag: ein Gewichtssystem statt fünf Zahlenzoos | 10 | 2 | `ccfba85ea677` | MILESTONES.md |
 | Dieser Auftrag: Patch-Bundles, atomare Patch-Schnittstelle | 6 | 1 | `7161d49f5c19` | MILESTONES.md |
 | Dieser Auftrag: Idle-Kanal, Scope-Umsteuerung, Delegationsgraph | 6 | 1 | `93a28041edb1` | MILESTONES.md |
 | Dieser Auftrag: interne Hooks, Rollenrechte, Zahlen | 5 | 0 | `0b1fb54d1a7e` | MILESTONES.md |
@@ -60,10 +72,10 @@ die vier behaltenen Abschnitte sind unverändert.
 | Offene CORRECTNESS-Punkte | 0 | 11 | `39bd6415bfc0` | todo.md |
 | Offene QUALITY-Punkte | 1 | 11 | `e5d893935025` | todo.md |
 | Nicht Teil dieses Auftrags | 0 | 0 | `94dc1b090dcd` | MILESTONES.md |
-| Richtungsaudit UP→DOWN (2026-12-06) | 9 | 3 | `bbf9fc1b7b54` | MILESTONES.md |
+| Richtungsaudit UP→DOWN (2026-12-06) | 9 | 3 | `3fc37340406e` | MILESTONES.md |
 | Leitstand-Bühne (aus main, PR #11 — unverändert übernommen) | 0 | 0 | `79a4ff74c503` | MILESTONES.md |
-| Dieser Auftrag: Leitstand-Bühne nach den Zielbildern | 5 | 1 | `11ff821024ba` | MILESTONES.md |
+| Dieser Auftrag: Leitstand-Bühne nach den Zielbildern | 5 | 1 | `fd408135ff8d` | MILESTONES.md |
 | Batch P2 (2026-12-06) | 5 | 1 | `783bd5053176` | MILESTONES.md |
 | Batch P3 (2026-12-06) | 2 | 0 | `6d039c5b3aaf` | MILESTONES.md |
 | Batch P4 (2026-12-06) | 4 | 1 | `dde0f7320812` | MILESTONES.md |
-| main nachziehen, zweite Runde (2026-12-06) | 3 | 0 | `5f4aad512c65` | MILESTONES.md |
+| main nachziehen, zweite Runde (2026-12-06) | 3 | 0 | `a575708cb050` | MILESTONES.md |
