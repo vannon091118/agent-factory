@@ -23,7 +23,12 @@ export const MANAGER_ROLES = new Set(Object.keys(HIERARCHY))
 export const WRITE_ROLES = new Set(['editor'])
 
 // Freigabe-Scopes sind eine Sicherheitsgrenze, keine UI-Auswahl.
-export const RELEASE_SCOPES = new Set(['test', 'test-exec'])
+// 'edit' ist die Schreibfreigabe fuer den Editor-Job: sie wird explizit
+// erteilt, im Trace protokolliert und im Board-Kontext zugestellt. Sie
+// ersetzt keine Rollenpruefung — Schreiben haengt weiter an Rolle und
+// workspaceReadOnly (`hooks.mjs`), 'edit' macht die Freigabe nur erteilbar
+// und damit pruefbar.
+export const RELEASE_SCOPES = new Set(['test', 'test-exec', 'edit'])
 
 // Ein abgebrochener Job ist kein Ergebnis. Er blockiert die Stufe wie ein
 // Fehlschlag, statt als "irgendwie terminal" durchgewinkt zu werden.

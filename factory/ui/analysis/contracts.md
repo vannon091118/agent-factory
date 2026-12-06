@@ -107,7 +107,7 @@ Alle übrigen bindet `factory/ui/app.js`; ein fehlendes ID ist ein stiller No-Op
 ## 7. Typografie- und Token-Regeln (Audit, nicht test-erzwungen)
 
 - Genau drei Gewichte: 400, 500, 600. Kein 700/800 (04-typography-ui.md:13).
-- Tokens im `:root`: `--fw-1..3`, `--fs-micro/label/data/body/lead/display`,
+- Tokens im `:root`: `--fw-1..3`, `--fs-micro/label/data/body/lead/title/display`,
   `--lh-tight/snug/body/loose`, `--track-data/label/brand`, `--num-tabular`
   (04-typography-ui.md:102–120).
 - Vier Ebenen: L0 Display (Serif), L1 Lead (Serif 500), L2 Body/Data (Mono 400, stark 500),
@@ -132,19 +132,33 @@ liegt dort bewusst unter 10 CSS-Pixeln, weil sie Beschriftung ist, keine Informa
 Die drei `--track-*` decken die wiederkehrenden Laufweiten; engere Bauteilwerte
 (0,005–0,2 em) bleiben lokal, weil sie sonst die Skala aufblähen.
 
+Unter 900 px stand `.sub` bis #32 auf `display:none`; seither sitzt die Serif-Kursive
+als zweite Zeile im Markenblock (`flex-basis: 100%`, `--fs-data`, `--muted`). Gemessen
+bei 390×844 gegen den echten Daemon (ohne klassischen Scrollbalken): `display:block`,
+`font-style:italic`, 11 px, Serif-Stack, Box 14–213,5 px bei 227,5 px Markenbreite,
+`scrollWidth` 390 = `innerWidth`, kein Clipping, Kontrast 8,05:1 auf `#20170f`.
+899 px ist der letzte Telefon-Pixel (`max-width: 899px`); ab 900 px ist der
+Desktop-Stand unverändert (in derselben Zeile wie `FACTORY`, 12,5 px, Kopfhöhe
+61 px), gemessen bei 900, 901 und 1440. `responsive-ui.mjs` prüft 390, 899, 900
+und 1440 (acht Prüfungen, Chromium nötig); mit injiziertem `display:none` wird
+sie nachweislich rot. Der Volllauf mit den Belegzahlen lief auf `88b623d`, der gemergte
+Stand hat denselben Code (danach nur Doku).
+
 ## 8. Abnahme
 
 | Kommando | Erwartung | Beleg |
 |---|---|---|
-| `npm test` | PASS=430, FAIL=0 (nativ, ohne Docker) | verify.mjs:43–57, 212 |
+| `npm test` | `native_expected=779`; FAIL nur aus `exhausted`/`rpm` und den vier EPERM-/Umgebungsabbrüchen | verify.mjs:43–57, 212 |
 | `npm run test:models:ui` | 35 PASS | verify.mjs:43–57 |
-| `npm run test:graph` | 15 PASS | verify.mjs:43–57 |
-| `npm run test:release:api` | 15 PASS (Playwright/Chromium nötig) | verify.mjs:43–57 |
+| `npm run test:graph` | 22 PASS | verify.mjs:43–57 |
+| `npm run test:release:api` | 18 PASS (Playwright/Chromium nötig) | verify.mjs:43–57 |
+| `npm run test:ui:responsive` | 8 PASS (Playwright/Chromium nötig) | verify.mjs:43–57 |
 | `npm run test:docker:all` | 8 Docker-Fälle + 1 Empty-Fall, nativ `skip` | verify.mjs:29–38, 56–57 |
 | `npm run test:ui:install` | installiert Chromium für die Browser-Fälle | package.json |
 
-Soll-Zahlen je Teil: hooks 49, domain 14, release 20, releaseApi 18, e2e 80, models 62,
-modelsUi 35, weights 35, patches 67, graph 22, patchesApi 22, rotation 9, self 5 + 2
+Soll-Zahlen je Teil: hooks 49, domain 14, release 20, releaseApi 18, responsive 8,
+e2e 80, models 62, modelsUi 35, weights 40, patches 67, graph 22, patchesApi 22,
+rotation 9, self 5 + 2
 (verify.mjs:43–57, 212). Pre-Push-Hook ist das Gate, nicht GitHub Actions (verify.mjs:1–7).
 
 ## 9. Verboten
@@ -160,8 +174,12 @@ modelsUi 35, weights 35, patches 67, graph 22, patchesApi 22, rotation 9, self 5
 
 ## 10. Bekannte Lücken
 
-- Keine Layout-Zusicherung unter 900 px: der einzige Browser-Test mit Viewport nutzt
-  1440×1000 und läuft nur im Docker-Modus (docker-user-e2e.mjs:160; nativ `skip`).
-- `release-api.mjs` braucht Chromium; ohne installierte Playwright-Browser ist der native
-  Lauf nicht vollständig.
+- Bis 899 px sichert `responsive-ui.mjs` nur die Kopfleiste: Signatur sichtbar
+  (390, 899 px), kein horizontaler Überlauf; ab 900 px in einer Zeile, 12,5 px,
+  Kopfhöhe 61. Panels und
+  Inhalte darunter haben weiter keine Viewport-Prüfung; der einzige Docker-E2E mit
+  1440×1000 läuft nativ nicht (docker-user-e2e.mjs:160).
+- `release-api.mjs` und `responsive-ui.mjs` brauchen Chromium; ohne installierte
+  Playwright-Browser ist der native Lauf nicht vollständig (beide gelten dann als
+  Umgebungslücke, nicht als grün).
 - `Target_version` ist von keiner Prüfung abgedeckt und ausdrücklich nicht Teil der Auslieferung.

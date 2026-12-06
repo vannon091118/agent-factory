@@ -137,6 +137,19 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
 - [x] **Spielerische Signatur, drei Stellen:** die Serif-Kursive trägt „Leitstand“ und
   die Leerzustände; jeder Panel-Titel bekommt eine feine Limonenspur als Unterstrich;
   die Marke bleibt gesperrt. Kein Fremdfont, kein Gewicht über 600, keine neue Farbe.
+- [x] **Signatur auf dem Telefon:** unter 900 px blendete `theme.css` `.sub` aus,
+  auf 390 px fehlte damit die kursive Serif. Jetzt rückt „Leitstand“ als eigene
+  Zeile unter die Marke (`flex-basis: 100%`, `--fs-data`, `--muted`), die Kopfleiste
+  bleibt Grid-Zeile plus KPI-Streifen. Messung 390×844 im echten Chromium gegen den
+  Daemon: `display:block`, `font-style:italic`, 11 px, Serif-Stack, Box 14,0–213,5 px
+  bei 227,5 px Markenbreite, `scrollWidth` 390 = `innerWidth`, `overflow 0`,
+  `clipped false`, Kontrast 8,05:1 auf `#20170f`. Bei 900/1440 steht sie
+  unverändert in derselben Zeile wie `FACTORY` (12,5 px, Kopfhöhe 61 px); 899 px
+  ist der letzte Telefon-Pixel (`max-width: 899px`), ab 900 px gilt der
+  Desktop-Stand. Neue Suite `responsive-ui.mjs` (`npm run test:ui:responsive`,
+  acht Prüfungen) hält beide Seiten fest: 390 und 899 px sichtbar ohne Überlauf,
+  900 und 1440 px in einer Zeile und Kopfhöhe 61. Mutation mit injiziertem
+  `display:none` macht vier Prüfungen rot (Exit 1).
 - [x] **Cascade-Bug behoben:** `.sub` stand sowohl als Serif-Untertitel als auch in der
   Mikro-Label-Gruppe; die spätere Regel überschrieb „Leitstand“ auf 9,5 px Versalien.
   Die Label-Gruppe enthält `.sub` nicht mehr.
@@ -159,15 +172,20 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
   `release.api.queue_open_returns_focus`; `releaseApi` steht damit auf 18.
 - [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=18/18`
   (inklusive der beiden neuen Fokusprüfungen), `graph=22/22`, `e2e=80/80`, `domain=14/14`,
-  `auth=17/17`. Der volle `npm test` meldet **714 PASS / 11 FAIL-Zeilen / 39 not_run**:
-  `routing-exhausted` 4, `rpm-window` 6, `rotation.429-fallback-persisted` 1. Dazu
-  enden vier Suiten ohne FAIL-Zeile mit Exit ≠ 0: `contract-gate` (EPERM beim
-  Temp-Cleanup), `release-lock` und `release-approve` (`git init --bare` EPERM)
-  sowie `mission` (Workspace nicht erreichbar). `verify.mjs` zählt jede davon als
-  +1: 11 + 4 = 15. `exhausted` und `rpm`
-  reproduzieren am unveränderten `ac305c7` identisch (4 + 6); `rotation.429`
-  wurde dort nicht gefahren und ist deshalb nicht behauptet. Keine Prüfung
-  gelockert, keine Assertion entfernt. `node --check` für `app.js`, `boot.js`,
+    `auth=17/17`, `responsive=8/8`. Der volle `npm test` auf dem Branch-Commit
+  `858f2eb` meldet **726 PASS / 10 FAIL-Zeilen / 39 not_run**
+  (`native_expected=779`): `routing-exhausted` 4, `rpm-window` 6. Dazu enden vier
+  Suiten ohne FAIL-Zeile mit Exit ≠ 0: `contract-gate` (EPERM beim Temp-Cleanup),
+  `release-lock` und `release-approve` (`git init --bare` EPERM) sowie `mission`
+  (Workspace nicht erreichbar); `verify.mjs` zählt jede als +1: 9 + 4 = 13.
+  Die Läufe davor meldeten 725/9/39 (`88b623d`), 723/9/39 (`3456b69`) und
+  722/10/39 (`ff57930`) —
+  `rpm.waited_for_window` kippt zeitabhängig, deshalb 9 oder 10 Zeilen. Auch
+  `rotation.429-fallback-persisted` war im Vorlauf rot und lief in beiden Läufen
+  9/9 grün (`nvidia=unbewertet`, `agnes=agnes-2.5-flash`). An beiden Suiten wurde
+  nichts geändert; beides ist Suite-Timing, weder als „gefixt“ noch als Regress
+  dieses PRs behauptet. `exhausted` und `rpm` reproduzieren am unveränderten
+  `ac305c7` identisch (4 + 6). Keine Prüfung gelockert, keine Assertion entfernt. `node --check` für `app.js`, `boot.js`,
   `history.js` und `release.js`; Screenshots 1440×900 und 390×844 ohne
   Konsolenfehler und ohne horizontalen Überlauf (Titel 17 px, Kennzahl 26 px,
   Statuswort 10 px, Unterstrich aktiv). Der kursive Leerzustand war im ersten

@@ -28,9 +28,9 @@ wenn keine externe Voraussetzung fehlte.
   unverändert (`GATE    pass_with_environment_gaps: …` / `GATE    fail: …`).
 - **`hardExit`:** Timeout, Spawn-Fehler und Exit ≠ 0 werden pro Teil in einem
   Set geführt. Eine Suite mit belegtem `gapFor` (`release` ohne `gh`,
-  `releaseApi` ohne Chromium) ist nur entschuldigt, wenn **jeder** ihrer FAILs
-  zum Namen der Lücke gehört (`excusedGapExit`: `release.branch_binding` bzw.
-  `release.api.lauf`). Ein zusätzlicher FAIL oder ein Abbruch ohne FAIL-Zeile
+  `releaseApi`/`responsive` ohne Chromium) ist nur entschuldigt, wenn **jeder**
+  ihrer FAILs zum Namen der Lücke gehört (`excusedGapExit`:
+  `release.branch_binding`, `release.api.lauf` bzw. `responsive.chromium`). Ein zusätzlicher FAIL oder ein Abbruch ohne FAIL-Zeile
   bleibt hart; FAIL-Zeilen werden auf stdout und stderr gelesen.
 - **Downgrade nur mit echter Lücke:** `!ranDocker && hardShortfalls leer &&
   unexcused leer && hardExit leer && envGaps.length > 0`. Ohne Umgebungslücke
@@ -70,7 +70,7 @@ Audit 2 hat denselben Falschgrün-Typ an einer zweiten Stelle reproduziert:
 `EXPECTED`- und keinen `counts`-Key. Schreibt eine davon 4/5 bzw. 1/2 PASS und
 endet mit Exit 0, setzt `account()` zwar `failed = true`, aber `shortfalls`
 überspringt sie und `hardExit` bleibt leer. In dieser Umgebung ist `envGaps`
-durch `release`/`releaseApi` immer nicht-leer — das Gate hätte den Lauf
+durch `release`/`releaseApi`/`responsive` immer nicht-leer — das Gate hätte den Lauf
 erneut als `pass_with_environment_gaps` ausgegeben.
 
 **Fix:** `decideGate` kennt jetzt `expectedMisses`; `verify.mjs` sammelt jede
@@ -109,3 +109,16 @@ Exit 1. `npm run test:docs`: Exit 0.
 - `mission` bleibt mit 18/20 rot (`mission.release_ready`,
   `mission.release_evidence`). Das ist vorbestehend und nicht Teil dieses
   Fixes; der Runner meldet es weiterhin ehrlich als Gate-Fehler.
+
+## Nachtrag Merge (2026-12-06)
+
+- `responsive-ui.mjs` aus `main` ist als `responsive` in `suites.mjs`
+  eingetragen. Ohne Chromium meldet die Suite `FAIL  responsive.chromium`;
+  `gapFor` und `GAP_FAILS` behandeln genau diesen Namen als belegte
+  Umgebungslücke. Ein Abbruch ohne FAIL-Zeile bleibt hart.
+- Voller Lauf nach dem Merge: `node factory/test/verify.mjs --jobs 4`,
+  **75.534 ms**, `native_expected=779 PASS=756 FAIL=5 not_run=18`,
+  `rotation=9/9`, `GATE fail: mission, mission.release_ready,
+  mission.release_evidence`. `release` (gh), `release_api` und `responsive`
+  (Chromium) sind Umgebungslücken; Docker nicht gelaufen.
+- `npm run test:docs` Exit 0; `node --check` für die geänderten Dateien.

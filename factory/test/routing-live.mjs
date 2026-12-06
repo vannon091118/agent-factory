@@ -238,7 +238,7 @@ try {
   } catch {
     writerBlocked = true
   }
-  const written = await execTool('write_file', { path: probe, content: 'editor' }, { role: 'editor' })
+  const written = await execTool('write_file', { path: probe, content: 'editor' }, { role: 'editor', approvals: ['edit'] })
   const content = await readFile(path.join(ROOT, probe), 'utf8')
   ok('live.editor_write', writerBlocked && written.written && content === 'editor', `${written.bytes} Bytes`)
 } catch (error) {

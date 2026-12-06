@@ -18,6 +18,7 @@
 const GAP_FAILS = {
   release: (name, { gh }) => name === 'release.branch_binding' && !gh,
   releaseApi: (name, { chromium }) => name === 'release.api.lauf' && !chromium,
+  responsive: (name, { chromium }) => name === 'responsive.chromium' && !chromium,
 }
 
 export function excusedGapExit(key, failNames = [], external = {}) {

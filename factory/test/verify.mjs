@@ -84,7 +84,7 @@ const part = (value, expected) => (dockerOnly ? 'skip' : `${value}/${expected}`)
 // Key: ohne ihn wuerde ein PASS-Defizit in `shortfalls` uebersprungen und ein
 // Exit != 0 koennte als Umgebungsluecke durchgehen.
 const counts = {
-  hooks: 0, domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0,
+  hooks: 0, domain: 0, release: 0, releaseApi: 0, responsive: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0,
   fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0,
   exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0,
   auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0,
@@ -104,7 +104,7 @@ const external = {
 // Nur diese Teile duerfen bei nachweislich fehlender Voraussetzung als
 // Umgebungsluecke durchgehen. Alles andere ist ein echter Fehlschlag.
 const gapFor = (key) => (key === 'release' && !external.gh) ? 'gh fehlt'
-  : (key === 'releaseApi' && !external.chromium) ? 'Chromium/Playwright fehlt' : null
+  : ((key === 'releaseApi' || key === 'responsive') && !external.chromium) ? 'Chromium/Playwright fehlt' : null
 const failNames = new Set()
 // Ausfuehrungsfehler ohne belegte Umgebungsluecke. Getrennt von `failed`, weil
 // nur diese Menge darueber entscheidet, ob heruntergestuft werden darf.
@@ -397,6 +397,7 @@ const hardShortfalls = shortfalls.filter((key) => !gapFor(key))
 const unexcused = [...failNames].filter((name) => {
   if (name === 'release.branch_binding' && !external.gh) return false
   if (name === 'release.api.lauf' && !external.chromium) return false
+  if (name === 'responsive.chromium' && !external.chromium) return false
   return true
 })
 const decision = decideGate({

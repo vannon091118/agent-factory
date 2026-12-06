@@ -57,6 +57,8 @@ const work = { active: 0 }
 
 import { setJob, waitRowFor, clearWait, directChildren, activeChildren, hasAnyChild, trimContext, fitPromptText } from './orchestrator/prompt.mjs'
 import { planSystemPrompt } from './weighting.mjs'
+import { JOB_EXIT, exitForError } from './job-exit.mjs'
+import { planContextRecovery } from './context-recovery.mjs'
 import {
   delegationReport, resumeNote, wakeParent, maxDelegationRounds, markManagerIdle,
   inboxRows, inboxNote, inboxTextFrom, consumeInbox, childFailureReason,
@@ -97,6 +99,9 @@ export async function init() {
   // und werden vom Worker wieder aufgenommen — nur der halb gelaufene Job ist verloren.
   tx(() => {
     // Ein Lauf, der nie beendet wurde, ist beim naechsten Start kein laufender mehr.
+    // Der Exit-Code 99 ist hier Absicht und bleibt: er ist derselbe wie bei einem
+    // unbehandelten Fehler (`lib/job-exit.mjs`), damit "abgebrochen" nicht als
+    // stiller Erfolg durchgeht.
     run(`UPDATE runs SET ended_at = ?, outcome = 'crash' WHERE ended_at IS NULL`, nowIso())
     const stale = run(
       `UPDATE jobs SET state = 'failed', exit = 99, error = ?, finished_at = ?
@@ -240,12 +245,12 @@ async function runJob(job) {
     await trace('agent.run', { agentId: agent.id, role: job.role, jobId: job.id })
   } catch (error) {
     const finished = nowIso()
-    setJob(job.id, { state: 'failed', exit: 97, error: error.message, finished_at: finished })
+    setJob(job.id, { state: 'failed', exit: JOB_EXIT.jobError, error: error.message, finished_at: finished })
     clearWait(job.id)
-    await trace('job.end', { jobId: job.id, role: job.role, status: 'failed', exit: 97, fehler: error.message })
+    await trace('job.end', { jobId: job.id, role: job.role, status: 'failed', exit: JOB_EXIT.jobError, fehler: error.message })
     await wakeParent(job.parentId, 'child_end')
     job.state = 'failed'
-    job.exit = 97
+    job.exit = JOB_EXIT.jobError
     job.error = error.message
     job.finishedAt = finished
     return job
@@ -873,10 +878,28 @@ async function pump() {
       try {
         await runJob(job)
       } catch (error) {
+        // Exit 93 ist keine Sackgasse: der Kontext wird einmal halbiert und der
+        // Job erneut eingereiht. Erst wenn kein Budget mehr zu holen ist, endet
+        // er als failed/93 (`lib/context-recovery.mjs`).
+        if (error.code === 'context_overflow') {
+          const recovery = planContextRecovery(job.id, job.context || '')
+          if (recovery) {
+            setJob(job.id, { state: 'queued', context: recovery.context })
+            await trace('context.recovery', {
+              jobId: job.id,
+              role: job.role,
+              vonBytes: recovery.fromBytes,
+              nachBytes: recovery.toBytes,
+              budgetBytes: recovery.budgetBytes,
+            })
+            job.state = 'queued'
+            return
+          }
+        }
         const finished = nowIso()
-        // Kapazitaet ist kein Codefehler: keine Schluessel oder alle gesperrt
-        // enden als Exit 3, damit der Aufrufer den Grund unterscheiden kann.
-        const exit = ['no_key', 'keys_busy'].includes(error.code) ? 3 : 99
+        // Die Zuordnung Fehler->Exit liegt in `lib/job-exit.mjs`: Kapazitaet 3,
+        // Kontextbudget 93, Route erschoepft 94, alles Unbehandelte 99.
+        const exit = exitForError(error)
         setJob(job.id, { state: 'failed', exit, error: error.message, finished_at: finished })
         clearWait(job.id)
         statusForJobError(job, error)

@@ -13,6 +13,7 @@ import { listRoles } from './roles.mjs'
 import { getSession, boundWorkspace } from './session-repo.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { jobShapeProblem } from './domain/job-input.mjs'
+import { WRITE_ROLES } from './domain/hierarchy.mjs'
 
 const runtime = {
   pump: () => {},
@@ -46,8 +47,13 @@ function queuedJob({ role, task, context = '', model, threadId = null, approvals
   // Freigaben sind kein Freitext: nur die zwei bekannten Scopes, und
   // test-exec ausschliesslich fuer test-agent. Ein Client kann sich damit
   // keine Testausfuehrung selbst genehmigen.
+  // 'edit' gilt nur fuer die Schreibrolle, test-exec nur fuer den test-agent:
+  // ein Client kann sich weder Testausfuehrung noch Schreibfreigabe selbst
+  // genehmigen, indem er sie beim Anlegen mitgibt.
   const freigaben = [...new Set((Array.isArray(approvals) ? approvals : [approvals]).map((item) => String(item || '').trim()).filter(Boolean))]
-    .filter((scope) => scope === 'test' || (scope === 'test-exec' && String(role).toLowerCase() === 'test-agent'))
+    .filter((scope) => scope === 'test'
+      || (scope === 'test-exec' && String(role).toLowerCase() === 'test-agent')
+      || (scope === 'edit' && WRITE_ROLES.has(String(role).toLowerCase())))
   const job = {
     id: newId('job'),
     role,

@@ -16,6 +16,7 @@ export const EXPECTED = {
   domain: 14,
   release: 20,
   releaseApi: 18,
+  responsive: 8,
   e2e: 80,
   models: 62,
   modelsUi: 35,
@@ -114,6 +115,9 @@ export const NATIVE_SUITES = [
   // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
   { key: 'release', script: 'releases.mjs', expected: EXPECTED.release, timeoutMs: 120000, estMs: 3029 },
   { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
+  // 2b. Kopfleiste im echten Browser: Telefon- und Desktop-Breakpoint.
+  //     Keine gemessene estMs: der Startwert 0 ist neutral, keine Behauptung.
+  { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 60000, estMs: 0 },
   // 3. Der vollstaendige lokale E2E-Lauf gegen den echten lokalen Daemon.
   { key: 'e2e', script: 'e2e.mjs', expected: EXPECTED.e2e, timeoutMs: 120000, estMs: 23032, lock: 'tmp-root', summary: /(\d+)\/(\d+) Prüfungen grün/ },
   // 3b. Modell-Pool: Server/Domaene und der echte Drawer-Code (DOM-Shim).

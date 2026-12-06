@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os'
 import { get } from './db.mjs'
 import { MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
 import { isCopySkipped } from './paths.mjs'
-import { RELEASE_SCOPES, isFailedJob } from './domain/hierarchy.mjs'
+import { RELEASE_SCOPES, WRITE_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 
 const MAX_OUTPUT = 16000
 const TIMEOUT_MS = 120000
@@ -199,6 +199,9 @@ export async function releaseChild(args = {}, context = {}) {
   if (!RELEASE_SCOPES.has(scope)) throw new Error(`release_job: Scope ${scope} nicht erlaubt`)
   if (scope === 'test-exec' && String(target.role || '').toLowerCase() !== 'test-agent') {
     throw new Error('release_job: test-exec nur fuer test-agent')
+  }
+  if (scope === 'edit' && !WRITE_ROLES.has(String(target.role || '').toLowerCase())) {
+    throw new Error('release_job: edit nur fuer die Schreibrolle')
   }
   const { releaseJob } = await import('./orchestrator.mjs')
   const job = await releaseJob(id, { scope, note: String(args.note || `Manager ${context.jobId}`).slice(0, 300) })

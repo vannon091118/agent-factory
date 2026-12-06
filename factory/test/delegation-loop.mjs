@@ -624,12 +624,39 @@ try {
   ok('loop.restart_wait_persisted', Boolean(persistedWait?.waiting_at) && Number(persistedWait?.rounds) >= 1, JSON.stringify(persistedWait || null))
   startDaemon()
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nach Neustart nicht erreichbar:\n${daemonLog.slice(-3000)}`)
-  await sleep(300)
-  const afterRestart = await json(`${BASE}/api/jobs/${restart.id}`)
-  const afterAgents = await json(`${BASE}/api/agents`)
-  const afterAgent = (afterAgents.agents || []).find((agent) => agent.id === afterRestart.agentId)
+  // Auf den Zustandsuebergang warten statt 300 ms zu schlafen. Der Stub wird
+  // unterschiedlich schnell fertig: je nach Lauf war der Agent nach dem
+  // Neustart noch "working" (Kind gerade beendet), "idle" (wartet wieder) oder
+  // schon "done" (Job fertig). Ein festes Zeitfenster misst Zufall, nicht
+  // Recovery. Gueltig ist beides: idle oder done. Haengen ("working",
+  // "waiting", "blocked" oder Agent weg) bleibt rot.
+  const settleStart = Date.now()
+  const settleDeadline = settleStart + 15000
+  let afterRestart = await json(`${BASE}/api/jobs/${restart.id}`)
+  let afterAgent = null
+  let restState = null
+  while (Date.now() < settleDeadline) {
+    afterRestart = await json(`${BASE}/api/jobs/${restart.id}`)
+    const afterAgents = await json(`${BASE}/api/agents`)
+    afterAgent = (afterAgents.agents || []).find((agent) => agent.id === afterRestart.agentId) || null
+    restState = afterAgent?.status?.state || null
+    if (restState === 'idle' || restState === 'done') break
+    await sleep(100)
+  }
   ok('loop.restart_same_agent', ['waiting', 'queued', 'running', 'complete'].includes(afterRestart.state) && afterRestart.agentId === rootAgentId, JSON.stringify({ state: afterRestart.state, before: rootAgentId, after: afterRestart.agentId }))
-  ok('loop.restart_agent_idle', afterAgent?.status?.state === 'idle', JSON.stringify({ state: afterAgent?.status?.state || null, summary: afterAgent?.status?.summary || null }))
+  // Die Meldung nennt die tatsaechlich gewartete Zeit, nicht die Konstante:
+  // eine verkuerzte Deadline darf nicht als 15000 ms im Log stehen, und ein
+  // fehlender Agent ist etwas anderes als ein Agent in einem Nicht-Endzustand.
+  ok('loop.restart_agent_idle', restState === 'idle' || restState === 'done',
+    JSON.stringify({
+      agent: afterRestart.agentId || null,
+      state: restState,
+      job: afterRestart.state,
+      waitedMs: Date.now() - settleStart,
+      deadlineMs: settleDeadline - settleStart,
+      summary: afterAgent?.status?.summary || null,
+      hinweis: afterAgent ? null : 'Agent nicht in /api/agents',
+    }))
 
   const restartDone = await waitJob(restart.id)
   ok('loop.restart_complete', restartDone.state === 'complete' && restartDone.exit === 0 && String(restartDone.result || '').includes('LOOP-RESTART-OK'), `${restartDone.state}/${restartDone.exit} ${restartDone.error || restartDone.contractError || restartDone.status}`)

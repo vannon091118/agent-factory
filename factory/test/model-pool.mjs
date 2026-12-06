@@ -498,7 +498,7 @@ try {
       if (!['running', 'queued', 'waiting'].includes(failedJob.data?.state)) break
       await sleep(150)
     }
-    ok('pool.http_empty_pool_blocks_job', queued.status === 202 && failedJob.data?.state === 'failed' && /Pool-Modell/.test(failedJob.data?.error || ''), JSON.stringify({ status: failedJob.data?.state, exit: failedJob.data?.exit, error: failedJob.data?.error }))
+    ok('pool.http_empty_pool_blocks_job', queued.status === 202 && failedJob.data?.state === 'failed' && failedJob.data?.exit === 94 && /Pool-Modell/.test(failedJob.data?.error || ''), JSON.stringify({ status: failedJob.data?.state, exit: failedJob.data?.exit, error: failedJob.data?.error }))
   } finally {
     await stop(daemon)
     stub.close()

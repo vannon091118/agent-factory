@@ -1,55 +1,58 @@
-# Handover: Push und PR (blockiert)
+# Handover: Push, PR und Merge
 
-Stand: 2026-12-06. Die lokalen Commits liegen auf `testkette/parallel-runner`.
-**Der Agent hat nicht gepusht und keinen PR geöffnet.** Belegte Gründe:
+Stand: 2026-12-06. Branch `testkette/parallel-runner`, Zielrepo
+`vannon091118/agent-factory` (privat), Basis `main`.
 
-- Der Checkout ist shallow (`git rev-parse --is-shallow-repository` = `true`; der
-  Parent von `ef9e6f3` fehlt lokal).
-- Es gibt kein `git remote`; das verbundene GitHub-Konto `vannon-Art` hat
-  `public_repos=0`, `owned_private_repos=0` und keine Organisationen.
-- Das Secret `Vannon091118` ist vorhanden, GitHub `/user` antwortet aber mit
-  **401** (Bearer und token, roh und gestrippt); ein gültiges Credential fehlt.
-  `GITHUB_*`/`GH_*` sind leer, kein `credential.helper`, kein `gh`.
+## Ausgangslage
 
-Ein Repo-Neubau, `git remote add` (das Git-Dir ist mit anderen Chats geteilt) oder
-eine erfundene PR wären falsch. Deshalb endet dieser Schritt hier.
+- Der Branch war auf `ef9e6f3` basiert; `main` ist inzwischen bis `bb93235`
+  weitergelaufen (15 Commits). Der Branch wurde vor dem Merge als `56cfeab`
+  gepusht.
+- `main` wurde lokal in den Branch gemerged. Die Konflikte sind aufgelöst:
+  `verify.mjs` behält die `suites.mjs`-Architektur und bekommt `responsive`
+  aus `main`; `package.json` behält `pretest:native` und
+  `test:native --docs-checked`, übernimmt aber die neuen Skripte;
+  `todo.md` bleibt die offene Liste, die neuere Typografie-Evidenz aus `main`
+  steht in `MILESTONES.md`; die Doku-Anker zeigen auf die neuen Zeilen in
+  `suites.mjs`.
+- `responsive` lief ohne Chromium in einen Stacktrace. Das ist jetzt ein
+  benannter `FAIL responsive.chromium`; `gapFor` und `runner-gate.mjs`
+  behandeln ihn als belegte Umgebungslücke, nicht als stillen Abbruch.
 
-## Was der Betreiber liefern muss
+## Belegter Lauf nach dem Merge
 
-- Repo-URL des echten Projekts und den Ziel-Base-Branch.
-- Ein Push-Credential (PAT/SSH) **oder** die Ausführung der Befehle auf der
-  Maschine, auf der das Repo liegt.
+- `node factory/test/verify.mjs --jobs 4`: **75.534 ms**,
+  `native_expected=779 PASS=756 FAIL=5 not_run=18`, `rotation=9/9`.
+- `GATE fail: mission, mission.release_ready, mission.release_evidence`.
+  `release` (gh fehlt), `releaseApi` (Chromium fehlt) und `responsive`
+  (Chromium fehlt) sind belegte Umgebungslücken.
+- `npm run test:docs`: Exit 0 (Doku-Anker und Messblock).
+- Docker-Fälle nicht gelaufen (`npm run test:docker:all` fehlt).
 
-## Weg A: aus diesem Arbeitsbaum in das echte Repo
+## Weg: aus diesem Arbeitsbaum in das echte Repo
 
 ```bash
-git fetch <REPO_URL> <BASE_BRANCH> --unshallow
+git fetch https://github.com/vannon091118/agent-factory.git main --unshallow
 git merge-base --is-ancestor ef9e6f3 FETCH_HEAD || { echo "Basis fehlt"; exit 1; }
-git push <REPO_URL> HEAD:refs/heads/testkette/parallel-runner
+git push https://github.com/vannon091118/agent-factory.git HEAD:refs/heads/testkette/parallel-runner
 ```
 
-Dann PR gegen `<BASE_BRANCH>` mit Titel und Body unten. Merge-Methode `merge`
+Danach PR gegen `main` mit Titel und Body unten. Merge-Methode `merge`
 (die Historie nutzt Merge-Commits wie `(#30)`). Nach dem Merge:
 
 ```bash
-git fetch <REPO_URL> <BASE_BRANCH>
+git fetch https://github.com/vannon091118/agent-factory.git main
 git log --oneline -3
 npm run test:docs
 ```
 
-## Weg B: Patches ohne Shared-Repo
-
-```bash
-git format-patch ef9e6f3..HEAD -o handover/
-```
-
-`git format-patch` erzeugt einen Patch je Commit; mit `git am` im echten Repo
-anwenden. Alle tragen ihre Commit-Bodies und die Identität
-`VANNON091118 <vannon.fs1993@gmail.com>`.
-
 ## PR-Titel
 
 `Testkette zerlegt und parallelisiert: Tabelle, Worker-Pool, Gate-Härtung`
+
+## PR-URL
+
+Wird nach dem Anlegen hier eingetragen.
 
 ## PR-Body
 
@@ -72,23 +75,44 @@ anwenden. Alle tragen ihre Commit-Bodies und die Identität
 - Doku und Belege aktualisiert. `todo.md` führt nur noch offene Arbeit;
   `MILESTONES.md` ist das Archiv der abgeschlossenen Aufträge.
 
+## Merge mit main
+
+- Basierend auf `ef9e6f3`; `main` stand vor dem Merge auf `bb93235`.
+- `factory/test/verify.mjs`: die `suites.mjs`-Architektur bleibt; die neue
+  `responsive-ui.mjs` aus `main` ist als `responsive` in `suites.mjs`
+  eingetragen.
+- `factory/test/responsive-ui.mjs` meldet ohne installierten Browser
+  `FAIL responsive.chromium`; `gapFor` und `runner-gate.mjs` behandeln das als
+  belegte Umgebungslücke. Ein Abbruch ohne FAIL-Zeile bleibt hart.
+- `package.json`: `pretest:native` und `test:native --docs-checked` bleiben;
+  die neuen Skripte aus `main` (`test:exit-codes`, `test:edit-approval`,
+  `test:edit-required`, `test:context-recovery`) sind übernommen.
+- `todo.md`: offene Liste bleibt; die neuere Typografie-Evidenz aus `main`
+  steht in `MILESTONES.md`.
+- `docs/ARCHITEKTUR.md` und `factory/test/docs-architektur.mjs`: Anker auf
+  `suites.mjs` (u. a. `e2e` auf Zeile 122) nachgezogen.
+
 ## Messung
 
 - Alt: **214.000 ms** (historische Baseline).
-- Aktuell: [Messblock](runner-messung.md) / [metrics.json](metrics.json).
+- Vor dem Merge: [Messblock](https://github.com/vannon091118/agent-factory/blob/testkette/parallel-runner/docs/audits/testkette/runner-messung.md)
+  / [metrics.json](https://github.com/vannon091118/agent-factory/blob/testkette/parallel-runner/docs/audits/testkette/metrics.json).
+- Nach dem Merge: **75.534 ms**, `native_expected=779 PASS=756 FAIL=5
+  not_run=18`, `rotation=9/9`.
 - `npm run test:docs` Exit 0 (inkl. `docs-metrics --check`); die Gate-Probe läuft
   vor jedem `npm test`; Kill-Tree-Probe PASS.
-- Der finale Stand wird im Review-Gate-Bericht `review-gate.md` geprüft. Die
-  früheren Audits deckten den Stand `dfc87ce`, nicht die späteren Commits
-  `13f24fd` (Gap-Untergrenze) und `d63ad75` (Rotation); für diese gilt der
-  Review-Gate-Loop, nicht eine alte Freigabe.
+- Der finale Stand wird im Review-Gate-Bericht `review-gate.md` geprüft. A hat
+  die Korrekturen bestätigt; die B-Bestätigung steht noch aus. Der PR ist
+  deshalb nicht als freigegeben markiert.
 - Belege: `docs/audits/testkette/` (Baseline, Messung, Review, Gate-Härtung).
 
 ## Bekannt rot (nicht durch diesen PR verursacht)
 
 - `mission`: Das Release-Gate blockt ohne Git-Remote
   (`release-service.mjs:99-107`); ein Lauf mit echtem Remote ist nicht belegt.
-- `release`/`release-api`: `gh` und Chromium fehlen (geprobte Umgebungslücken).
+- `release`: `gh` fehlt; `release-api`: Chromium fehlt.
+- `responsive`: Chromium/Playwright fehlt; der Lauf ist als benannte
+  Umgebungslücke ausgewiesen.
 - Docker-Fälle nicht gelaufen (`npm run test:docker:all`).
 
 ## Nicht behauptet
