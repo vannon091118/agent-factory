@@ -1,6 +1,8 @@
 // Contract-Domaene: Parsen, Kanonisieren und Validieren des Modellvertrags.
 // Reine Funktionen; die bekannten Agentenstatus werden vom Orchestrator
 // hereingereicht, damit dieses Modul ohne DB und ohne Seiteneffekte testbar ist.
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 
 export function statusToExit(status) {
   if (status === 'complete' || status === 'complete_with_warnings') return 0
@@ -89,6 +91,28 @@ export function validateContract(schema, role, contract, statuses = []) {
   const required = schema.requiredByRole?.[role] || {}
   for (const key of Object.keys(required)) {
     if (typeof contract[key] !== 'string' || !contract[key].trim()) return `${key} fehlt`
+  }
+  return null
+}
+
+// Evidenz ist ein Beleg, kein Platzhalter. Jeder Eintrag muss "datei" oder
+// "datei:zeile" sein (auch als { path, line }), und wenn ein Arbeitsbaum bekannt
+// ist, muss die Datei dort liegen. "x" ist kein Beleg, es ist ein Wort.
+export function evidenceProblem(contract, root = null) {
+  const entries = contract?.evidence
+  if (!Array.isArray(entries) || !entries.length) return 'Evidenz fehlt'
+  const base = root ? path.resolve(String(root)) : null
+  for (const entry of entries) {
+    const raw = entry && typeof entry === 'object' ? entry.path : entry
+    if (typeof raw !== 'string') return 'Evidenz-Eintrag ist kein Pfad'
+    const value = raw.trim()
+    if (!/^[^\s:]+(?::\d+(?:-\d+)?)?$/.test(value)) return `Evidenz-Eintrag ist kein datei:zeile: ${value.slice(0, 60)}`
+    if (!base) continue
+    const file = value.replace(/:\d+(?:-\d+)?$/, '')
+    if (path.isAbsolute(file)) return `Evidenz-Pfad ist absolut: ${file}`
+    const resolved = path.resolve(base, file)
+    if (resolved !== base && !resolved.startsWith(base + path.sep)) return `Evidenz-Pfad verlaesst den Arbeitsbaum: ${file}`
+    if (!existsSync(resolved)) return `Evidenz-Datei fehlt: ${file}`
   }
   return null
 }

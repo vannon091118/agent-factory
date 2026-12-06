@@ -74,24 +74,37 @@ Ebene aus fragen, ob sie **ihren Vertrag** erfüllt, nicht ob der Baustein funkt
    zehn `spawnSync('git', …)` auf (`release-service.mjs:162–191`), im `autonomous`-Modus
    zusätzlich `runGitPush` (`:539–544`). `spawnSync` blockiert den **Event-Loop** — auch den
    HTTP-Server — bis zu mehrere 30-s-Timeouts pro Mission.
-4. **Gate-Asymmetrie und nicht-transitive Warnungssperre.** Wurzelgate verlangt
-   Evidenz für `implement|adversarial-review|harden|final-gate` und verbietet
-   `complete_with_warnings` bei `final-gate` (`:459–469`); das Baumgate verlangt keine
-   Evidenz, erlaubt Kind-Warnungen (`:445–457`) und prüft `scope`/`acceptance` nur für
-   `SCOPE_ROLES` (`:12`, `:453`) — für `developer`, `qa`, `basher` bleibt nur
-   Status+Rolle. Evidenzprüfung selbst ist ein Längencheck: `evidence: ['x']` passiert.
+4. **Gate-Asymmetrie und Evidenz als Längencheck — gehärtet (Batch P1).** Vorher:
+   Wurzel verlangte Evidenz, Baum nicht; `evidence: ['x']` passierte jedes Gate;
+   `complete_with_warnings` war bei Kindern erlaubt. Jetzt: `evidenceProblem()`
+   (`domain/contract.mjs:101`) verlangt `datei`/`datei:zeile`, verbietet absolute Pfade
+   und `../`-Ausbrüche und prüft die Existenz im Arbeitsbaum; `stageGate`
+   (`mission.mjs:481–493`) und `treeState` (`:426`) nutzen dieselbe Regel für Wurzel
+   **und** Kinder; Warnungen schlagen ab `harden`/`final-gate` nach oben durch
+   (`WARNING_STRICT_STAGES`). `scope`/`acceptance` gelten für alle Rollen, **die
+   delegieren** — Blätter nicht, weil `factory/contracts/output.json:requiredByRole` sie
+   dort nicht fordert und `mission.child_role_gate` das ausdrücklich festschreibt.
+   Belegt durch `contract-gate` **20/20**.
 5. **`cancel` ist ein von außen setzbarer Endzustand, der Missionen blockiert, aber
    nie gescort wird.** `cancelJob` setzt `cancelled/98` (`orchestrator.mjs:1541–1566`),
    `mission.mjs:423` zählt das als `failedRows` → Mission `blocked`. `recordJobOutcome`
    hat nur zwei Aufrufstellen (`:1225`, `:1351`), `cancelJob` ist keine davon.
-6. **Provenienz lügt nach einem Advance.** Der Fallback-Trace nach `contract_advance`
-   schreibt `grund: 'no_key'` (`llm.mjs:46–55`), obwohl der Grund der Contract war.
-   Bleibt nur eine Route, unterbleibt der Advance **ohne** Trace (`:1072–1076`).
-7. **`contractValidity` misst nicht, was der Name sagt.** `job-ledger.mjs:100`:
-   `1 - rejected/attempts`, `:25` zählt nur `invalid_contract`/Exit 95. Ein Modell, das
-   jedes Mal per Timeout oder Exit 99 scheitert, hat `contractValidity 1.0`.
-8. **Keine der drei P0-Kennzahlen ist in der UI sichtbar** (`grep` in `factory/ui`: 0
-   Treffer); `/api/routing` liefert nur `{provider, keys}` (`router.mjs:153–174`).
+6. **Provenienz — behoben (Batch P1).** `routing.fallback` trägt den Grund vom Aufrufer
+   (`routeReason`, `no_key` nur als Default); der Ein-Route-Fall schreibt
+   `routing.contract_retry` mit `wechsel:false` und Grund statt gar nichts.
+   Belegt: `route-provenance` **8/8**.
+7. **`contractValidity` — Nenner korrigiert (Batch P1).** Jetzt `1 - rejected/contractsSeen`
+   mit `0.5` bei null angekommenen Contracts; `contractRejectRate` bleibt
+   `rejected/attempts` und wird aus den Zählern gelesen, nicht zurückgerechnet. Ein Modell
+   ohne jeden Contract liegt damit bei 0.5 (neutral) und wird über
+   `reliability`/`availability` bestraft. `cancelled` zählt nicht als Modellurteil.
+   Belegt: `cancel-ledger` **8/8**, `job-ledger` **9/9**.
+8. **Kennzahlen: Pipeline gebaut, Anzeige fehlt (Batch P1, teilweise).** `session.digest`
+   wird jetzt je Job geschrieben (`orchestrator.mjs:889`), der Report rechnet
+   `contextLossRate` daraus (0.4 bei 4/10 gedroppten Notizen, `n/a` ohne Events),
+   `escalationLevel` hat Verbraucher, `weightCoverage` ist nicht mehr stale. **Offen:**
+   keine der drei Zahlen in der UI (`grep` in `factory/ui`: 0 Treffer), `/api/routing`
+   liefert nur `{provider, keys}` (`router.mjs:153–174`).
 
 ## 4. Neu durch DOWN→UP (Bausteinfrage von unten)
 
@@ -173,17 +186,17 @@ kein Bausteintest die Vertragsfrage stellt. Die Reihenfolge unten folgt daraus.
 | # | Kategorie | Note | Begründung |
 | --- | --- | --- | --- |
 | 1 | Vision-Treue (P0-Zahlen-Doktrin) | 6.50 | Anspruch wörtlich, Durchsetzung null; keine Kennzahl in der UI. |
-| 2 | Vertrag/Gate-Korrektheit | 7.00 | Gate existiert und blockt, aber Evidenz = Längencheck, Warnungssperre nicht transitiv, Kinder-Regel rollenabhängig. |
+| 2 | Vertrag/Gate-Korrektheit | 8.70 | Evidenz auflösbar (Form + Existenz), Warnungen transitiv, Kinder und Wurzel gleich streng; Blätter bewusst ohne scope-Pflicht. |
 | 3 | Lebenszyklus/Zustandssicherheit | 7.20 | Hängepfad geschlossen und getestet; zwei `blocked`-Auswege; `cancel` ohne Score; offen: `spawnSync`-git unter dem Lock. |
 | 4 | Routing/Scores | 8.50 | Deterministisch, idempotent, Advance konsistent; `contractValidity` semantisch zu eng. |
 | 5 | Provider/Keys/Kapazität | 8.00 | Keylos-Logik korrekt, Kapazität nur weich; Exit-Codes waren falsch (behoben). |
-| 6 | Testwahrheit | 7.50 | 28 rote Prüfungen auf Fixture zurückgeführt und genesen; zwei grüne Prüfungen aus falschem Grund; Docker unbelegt. |
-| 7 | Beobachtbarkeit/Provenienz | 6.50 | Trace lügt bei Fallback-Grund und verschweigt Ein-Route-Retry; `contextLossRate` ohne Daten. |
+| 6 | Testwahrheit | 8.00 | 28 rote Prüfungen genesen; +33 neue Checks (Gate 20, Cancel 8, Provenienz 8, Weights +5); Docker weiter unbelegt. |
+| 7 | Beobachtbarkeit/Provenienz | 7.70 | Fallback-Grund ehrlich, Ein-Route-Retry im Trace, `contextLossRate` mit Daten und Verbrauchern; UI-Anzeige fehlt. |
 | 8 | API/Auth/Validierung | 6.00 | Keine Auth, Origin-Ausstieg, `POST /api/jobs` validiert zwei Dinge, `cancel` umgeht das Gate. |
 | 9 | UI/Pool-Bedienung | 8.50 | Pool-Pflege vollständig, `weight 0` doppelt gesichert, keylos korrekt; Kennzahlen fehlen. |
-| 10 | Doku-Wahrheit/Drift | 6.50 | Halber Zeilenfix, Stage-1-Contract fehlt, `weighting.mjs:179` falsch, stale Coverage-Zeile. |
+| 10 | Doku-Wahrheit/Drift | 7.50 | Stage-1-Contract angelegt, Zeilen nachgezogen, `llm`-Behauptung korrigiert, Coverage aktuell; Release-Pfad und RPM-Fenster undokumentiert offen. |
 
-**Gesamt: 7.62 / 10.00** (nach Härtungsbatch, Abschnitt 8). Merge-Schwelle 8.0 **nicht erreicht**. Das vorherige
+**Gesamt: 7.66 / 10.00** (nach Batch P1, Abschnitt 9). Merge-Schwelle 8.0 **nicht erreicht**. Das vorherige
 S4-Audit (8.58) war zu großzügig in „Fehlerpfade": kein Test ließ `chat()` werfen,
 deshalb blieben zwei Referenzfehler unsichtbar. Die zwei P0-Reparaturen heben die Note
 nicht über die Schwelle, weil Auftrag 3–5 offen sind.
@@ -227,3 +240,44 @@ Merge erst nach A+B+C, dann ist die Schwelle mit 8.2+ realistisch.
 
 Laufende Zahlen nach dem Batch: `delegation-loop` 39/39, `session-api` 32/32,
 `mission-orphan-stage` 7/7, `routing-exhausted` 8/8, `contract-advance` 8/8, `e2e` 80/80.
+
+## 9. Batch P1 (Gate, Zustand, Provenienz, Observability)
+
+**Scope-Disziplin:** drei parallele Agenten, disjunkte Dateien; ein vierter nur für die
+Verdrahtung (`package.json`, `verify.mjs`, `orchestrator.mjs`-Digest, Testzähler). Kein
+Doppel-Schreibrecht, kein Konflikt.
+
+- **Gate:** `evidenceProblem()` in `domain/contract.mjs:101`, `stageGate` auf
+  `mission.mjs:481–493`, `treeState` `:426` mit derselben Regel, Warnungssperre über
+  `WARNING_STRICT_STAGES`. Blätter behalten ihre Rollenfreiheit, weil
+  `output.json:requiredByRole` sie nicht fordert — der Agent hat das gegen die
+  Schema-Quelle begründet, statt meine Vorgabe blind umzusetzen.
+- **Contracts:** `stage-1-plan.contract.md` neu, fünf bestehende auf 481–493 und
+  `"line": 481` gezogen.
+- **Zustand:** `cancelJob` schreibt Ledger-Zeile und Score, `cancelled` zählt nicht als
+  Contract-Reject; `llm.mjs` nimmt den Fallback-Grund vom Aufrufer; Ein-Route-Retry
+  schreibt `routing.contract_retry`; `contractValidity` mit `contractsSeen`, 
+  `contractRejectRate` aus den gespeicherten Zählern.
+- **Observability:** `digestTracePayload`/`parseDigestEvents` in `session-repo.mjs`,
+  `session.digest`-Trace je Job (`orchestrator.mjs:889`), `contextLossRate` aus den
+  Events, `escalationLevel`-Verbraucher deklariert, `weightCoverage` nicht mehr stale,
+  `weighting.mjs`-Lüge über `llm.mjs` entfernt und per Test gesichert.
+
+**Neue Beweise:** `contract-gate` 20/20, `cancel-ledger` 8/8, `route-provenance` 8/8,
+`weights` 40/40. Regression: `e2e` 80/80, `delegation-loop` 39/39, `session-api` 32/32,
+`mission-orphan-stage` 7/7, `contract-advance` 8/8, `routing-exhausted` 8/8,
+`job-ledger` 9/9, `routing-live` 13/13, `model-pool` 62/62, `model-pool-ui` 35/35.
+
+**Bewusste Lücke im Test:** der `provenance.digest_trace`-Check läuft mit `dropped: 0`
+weil dieser Job keine Session-Notizen schreibt; der echte `dropped > 0`-Fall ist nur
+über den Temp-DB-Lauf des Observability-Agenten belegt, nicht über eine Assertion.
+
+**Weiter blockierend für den Merge (in dieser Reihenfolge):**
+1. `prepareMissionRelease` → `spawnSync('git', …)` im Heartbeat unter `missionLock`
+   (`release-service.mjs:162–191`, Aufruf `mission.mjs:661–667`): Event-Loop-Stillstand
+   bis zu mehrere 30-s-Timeouts, im `autonomous`-Modus plus `git push`.
+2. Auth: `requireSameOrigin` steigt ohne `Origin`-Header aus (`server.mjs:90`);
+   mutierende Routen inkl. `config/key` sind mit `curl` unbewacht.
+3. Docker: 8 Fälle ohne Lauf, keine Belege in `docs/evidence`.
+4. RPM-Fenster: Welle >100 Aufrufe/Minute stirbt nach 5 s Wartezeit mit Exit 3,
+   obwohl das Fenster 60 s lang ist.

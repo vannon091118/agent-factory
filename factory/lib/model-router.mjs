@@ -448,10 +448,12 @@ export function modelScores(scope = null) {
       totalTokens: Number(row.total_tokens) || 0,
       peakTokens: Number(row.peak_tokens) || 0,
       vector: normalizeVector(vector),
-      // Die Rate ist abgeleitet, nicht gespeichert: eine zweite Wahrheit waere
-      // nach dem naechsten Rebuild falsch.
+      // Beide Werte sind aus den gezaehlten Job-Ergebnissen abgeleitet, nicht
+      // gespeichert: eine zweite Wahrheit waere nach dem naechsten Rebuild
+      // falsch. Die Rate darf NICHT aus `contractValidity` zurueckgerechnet
+      // werden - die hat einen anderen Nenner (nur angekommene Contracts).
       contractRejects: Number(row.contract_rejects) || 0,
-      contractRejectRate: Number((1 - normalizeVector(vector).contractValidity).toFixed(4)),
+      contractRejectRate: Number(((Number(row.contract_rejects) || 0) / Math.max(1, Number(row.attempts) || 0)).toFixed(4)),
       score: Number(vectorScore(vector).toFixed(6)),
       updatedAt: row.updated_at,
     }

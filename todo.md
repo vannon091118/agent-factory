@@ -1342,6 +1342,17 @@ Offen, blockierend für Merge:
   Kein Test prüft das als eigenen Fall.
 - [ ] Gate: Evidenz ist ein Längencheck (`evidence:['x']` passiert), Warnungssperre
   nicht transitiv, `scope`/`acceptance` nur für `SCOPE_ROLES` (`mission.mjs:445–469`).
-Offen, nicht blockierend: Stage-1-Contract + Zeilen 459–469; `cancel` nie gescort;
-Fallback-Trace behauptet `no_key` nach Advance; `contractValidity` 1.0 ohne Contract;
-Kennzahlen in der UI; Auth ohne Origin-Pflicht; `weighting.mjs:179` falsch.
+- [x] Gate-Härtung: Evidenz als `datei:zeile` mit Existenzprüfung, Warnungen transitiv,
+  `scope`/`acceptance` für delegierende Rollen (`mission.mjs:481–493`, `domain/contract.mjs:101`);
+  `contract-gate` **20/20**.
+- [x] Stage-1-Contract angelegt, Zeilen in allen Contracts auf 481–493 gezogen.
+- [x] `cancel` schreibt `ledger.cancel` + `recordJobOutcome`; `cancel-ledger` **8/8**.
+- [x] Provenienz: Fallback trägt echten Grund, Ein-Route-Retry schreibt
+  `routing.contract_retry`; `route-provenance` **8/8**.
+- [x] `contractValidity` mit `contractsSeen` als Nenner, `contractRejectRate` aus Zählern;
+  `job-ledger` 9/9.
+- [x] `session.digest` je Job (`orchestrator.mjs:889`), Report rechnet `contextLossRate`
+  daraus; `weights` 40/40.
+
+Offen, nicht blockierend: Kennzahlen in der UI; Auth ohne Origin-Pflicht;
+`/api/board/:id/close` ohne Test; Release-Pfad unter Lock; RPM-Fenster.

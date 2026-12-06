@@ -5,11 +5,29 @@
 import { all, get, run, tx } from './db.mjs'
 import { config, nowIso, newId } from './store.mjs'
 import { getSession } from './session-repo.mjs'
+import { getWorkspace } from './workspaces.mjs'
+import { evidenceProblem } from './domain/contract.mjs'
 import { trace } from './trace.mjs'
 import { armSessionRelease } from './release-service.mjs'
 import { isTerminalState } from './domain/hierarchy.mjs'
 
 const SCOPE_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead', 'thinker', 'atomizer'])
+// Ab diesen Stufen ist eine Kind-Warnung keine Abnahme mehr: sie schlaegt nach
+// oben durch, statt eine Ebene tiefer zu verschwinden.
+const WARNING_STRICT_STAGES = new Set(['harden', 'final-gate'])
+const EVIDENCE_STAGES = new Set(['implement', 'adversarial-review', 'harden', 'final-gate'])
+
+// Belege werden gegen den Arbeitsbaum der Session geprueft. Ohne gebundenen
+// Workspace gibt es keinen Root — dann bleibt es beim Formatcheck.
+function evidenceRoot(mission) {
+  try {
+    const session = mission?.session_id ? getSession(mission.session_id) : null
+    const workspace = session?.workspace ? getWorkspace(session.workspace) : null
+    return workspace?.root || null
+  } catch {
+    return null
+  }
+}
 
 export const MISSION_STAGES = [
   {
@@ -406,7 +424,7 @@ export async function startMission({ goal, sessionId } = {}) {
   }
 }
 
-function treeState(jobId) {
+export function treeState(jobId, stage = null, root = null) {
   const rows = all(
     `WITH RECURSIVE tree(id) AS (
        SELECT id FROM jobs WHERE parent_id = ?
@@ -443,6 +461,10 @@ function treeState(jobId) {
     return false
   }
   const failed = failedRows.filter((row) => !supersededBranch(row)).length
+  // Wer delegiert, muss Scope und Abnahme definieren — nicht nur die
+  // SCOPE_ROLES. Ein Blatt (developer, qa) braucht beides laut Schema nicht;
+  // das ist Absicht und in mission.child_role_gate festgehalten.
+  const delegating = new Set(rows.map((row) => row.parent_id))
   const gateFailed = rows.filter((r) => {
     if (supersededBranch(r)) return false
     if (r.state !== 'complete' || (r.exit !== null && Number(r.exit) !== 0)) return false
@@ -450,19 +472,29 @@ function treeState(jobId) {
     try { contract = JSON.parse(r.contract || 'null') } catch {}
     if (!contract || !['complete', 'complete_with_warnings'].includes(contract.status)) return true
     if (contract.role !== r.role) return true
-    if (!SCOPE_ROLES.has(r.role)) return false
+    if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') return true
+    // Kinder belegen ihre Arbeit genauso: eine Phantasie-Evidenz im Kind ist
+    // kein gruener Baum. Ab denselben Stufen wie beim Stufenjob.
+    if (EVIDENCE_STAGES.has(stage)) {
+      const problem = evidenceProblem(contract, root)
+      if (problem) return true
+    }
+    if (!SCOPE_ROLES.has(r.role) && !delegating.has(r.id)) return false
     return !String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()
   }).length
   return { active, failed, gateFailed, total: rows.length }
 }
 
-function stageGate(job, stage) {
+export function stageGate(job, stage, root = null) {
   let contract = null
   try { contract = JSON.parse(job.contract || 'null') } catch {}
   if (!contract) return 'Contract fehlt'
   if (!['complete', 'complete_with_warnings'].includes(contract.status)) return `Contract-Status ${contract.status} ist keine Abnahme`
   if (contract.role !== job.role) return `Contract-Rolle ${contract.role} passt nicht zu ${job.role}`
-  if (['implement', 'adversarial-review', 'harden', 'final-gate'].includes(stage) && (!Array.isArray(contract.evidence) || !contract.evidence.length)) return 'Evidenz fehlt'
+  if (EVIDENCE_STAGES.has(stage)) {
+    const problem = evidenceProblem(contract, root)
+    if (problem) return problem
+  }
   if (stage === 'final-gate' && contract.status === 'complete_with_warnings') return 'Endabnahme darf keine Warnungen als Pass verkaufen'
   if (!String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()) return 'scope/acceptance fehlt'
   return null
@@ -644,9 +676,9 @@ async function advanceMissionsInner() {
     // missionStageStallMs laeuft, schreibt einen Bericht mit dem, was sie weiss.
     await reportStall(mission, current, job)
     if (!job || job.state === 'queued' || job.state === 'running' || job.state === 'waiting') continue
-    const tree = treeState(job.id)
+    const tree = treeState(job.id, current.stage, evidenceRoot(mission))
     if (tree.active > 0) continue
-    const gate = stageGate(job, current.stage)
+    const gate = stageGate(job, current.stage, evidenceRoot(mission))
     if (Number(job.exit) !== 0 || tree.failed > 0 || tree.gateFailed > 0 || gate) {
       const error = `Stufe ${current.stage} fehlgeschlagen (Job exit ${job.exit}, Baumfehler ${tree.failed}, Gatefehler ${tree.gateFailed}, ${gate || 'ok'})`
       await blockMission(mission, current.stage, error, index)

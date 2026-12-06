@@ -1,0 +1,9 @@
+PASS  cancel.daemon_health — port 34699
+PASS  cancel.pool — {"provider":{"id":"agnes","name":"Agnes AI","free":true,"retired":false,"auth":"bearer","docs":"https://wiki.agnes-ai.co
+PASS  cancel.pre_state — queued/null
+PASS  cancel.terminal — cancelled/98
+PASS  cancel.trace — {"id":14,"t":"2026-12-06T09:54:38.455Z","type":"job.cancel","jobId":"job-mxbo09gz-a12331","role":"thinker","reason":"Test: Abbruch im Zustand queued","vorher":"
+PASS  cancel.ledger_hook — {"id":15,"t":"2026-12-06T09:54:38.472Z","type":"ledger.cancel","jobId":"job-mxbo09gz-a12331","role":"thinker","wurzel":"job-mxbo09gz-a12331","grund":"Test: Abbr
+PASS  cancel.no_contract_reject — []
+PASS  cancel.not_a_model_judgement — kein Modellwert allein aus Abbruch
+Cancel-Ledger-Pruefungen gruen (terminal, Trace, Ledger-Hook, kein Modellurteil)

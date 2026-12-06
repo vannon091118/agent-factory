@@ -29,7 +29,7 @@ function pinnedRoute(providerId, wantedModel, allowGlobalBase = false) {
   return [{ providerId, model }]
 }
 
-export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
+export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
   const steps = Number(maxSteps || config.maxSteps || 6)
   const toolDefs = toolDefsFor(role)
   // Die Router-Rangfolge ist die Wahrheit. Nur ein direkter Aufruf ohne Liste
@@ -44,12 +44,16 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   }
 
   if (routes[0].providerId !== pinnedProvider) {
+    // Der Grund kommt vom Aufrufer: nach einem Contract-Advance ist die Route
+    // gewechselt, weil das Modell keinen gueltigen Contract geliefert hat, und
+    // nicht, weil ein Schluessel fehlt. Hartkodiertes 'no_key' war eine Luege
+    // im Trace, kein Detail.
     await trace('routing.fallback', {
       jobId,
       role,
       von: pinnedProvider,
       nach: routes[0].providerId,
-      grund: 'no_key',
+      grund: fallbackReason || 'no_key',
     })
   }
 

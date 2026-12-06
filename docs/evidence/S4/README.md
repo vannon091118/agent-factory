@@ -48,3 +48,12 @@ keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
 | `delegation-loop.log` | `node factory/test/delegation-loop.mjs` | 39/39 — drei Blocker, Root gibt Worker beim Warten frei, neuer Check `loop.restart_blockers_released` |
 | `session-api.log` | `node factory/test/session-api.mjs` | 32/32 nach Pool-Seed |
 | `routing-exhausted.log` | `npm run test:exhausted` | 8/8 — erschoepfte Kette Exit 3 mit echtem Grund |
+
+## Stand nach Batch P1 (2026-12-06)
+
+| Log | Kommando | Ergebnis |
+| --- | --- | --- |
+| `contract-gate.log` | `npm run test:gate` | 20/20 — Evidenz auflösbar, Warnungen transitiv, Kind-Regel = Wurzel-Regel |
+| `cancel-ledger.log` | `npm run test:cancel-ledger` | 8/8 — Cancel schreibt Ledger-Zeile, kein Contract-Reject |
+| `route-provenance.log` | `npm run test:route-provenance` | 8/8 — Fallback-Grund ehrlich, Ein-Route-Retry mit Trace, `session.digest` je Job |
+| `weights.log` | `node factory/test/weights.mjs` | 40/40 — `contextLossRate` aus Events, Escalation-Verbraucher deklariert |

@@ -23,7 +23,7 @@ import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } 
 import { boardDigest, routeUserPrompt, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
 import { ensureAgent, agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from './agent-repo.mjs'
 import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
-import { boundWorkspace, sessionDigest, recordSessionNote, getSession } from './session-repo.mjs'
+import { boundWorkspace, sessionDigest, digestTracePayload, recordSessionNote, getSession } from './session-repo.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
@@ -894,6 +894,10 @@ async function runJob(job) {
       notes: session.notes,
       dropped: session.dropped,
     })
+    // Derselbe Digest, ein eigener Event: contextLossRate braucht die Zahl
+    // `dropped/droppedHigh`, nicht nur die Bytes. Genau einmal pro Versuch,
+    // aus dem bereits berechneten Digest — kein zweiter DB-Roundtrip.
+    await trace('session.digest', digestTracePayload(session, { sessionId: job.sessionId, jobId: job.id }))
   }
   const prompt = fitPromptText(routeUserPrompt(job, session?.text || ''), promptLimit)
   // Resume-Bericht und Nutzernachrichten liegen im selben Budget. Frueher lief
@@ -988,6 +992,10 @@ async function runJob(job) {
   // Der Abort-Trace braucht diese Historie, sonst ersetzt der ReferenceError
   // die eigentliche Fehlerbehandlung und der Job meldet Exit 99 statt Kapazitaet.
   const attemptHistory = []
+  // Warum die naechste Runde auf einer anderen Route laeuft. Der Trace darf
+  // nicht behaupten, ein Schluessel habe gefehlt, wenn in Wahrheit der
+  // Contract kaputt war.
+  let routeReason = 'no_key'
 
   for (let attempt = 0; attempt <= Number(config.contractRetries || 1); attempt++) {
     let response
@@ -999,6 +1007,7 @@ async function runJob(job) {
       providerId,
       allowGlobalBase,
       routes: activeRoutes,
+      fallbackReason: routeReason,
       maxSteps: config.maxSteps,
       limitRpm: Number(config.rpmLimit || 40),
       role: job.role,
@@ -1087,6 +1096,7 @@ async function runJob(job) {
       const remaining = activeRoutes.filter((route) => !(route.providerId === failedProvider && route.model.id === failedModel))
       if (remaining.length && remaining.length < before) {
         activeRoutes = remaining
+        routeReason = 'contract_advance'
         await trace('routing.contract_advance', {
           jobId: job.id,
           role: job.role,
@@ -1097,6 +1107,18 @@ async function runJob(job) {
           nachModell: activeRoutes[0].model.id,
           grund: String(contractError || '').slice(0, 200),
           rest: activeRoutes.length,
+        })
+      } else {
+        // Letzte Route: der Format-Retry bleibt hier, und das muss sichtbar
+        // sein. Vorher lief er ohne Trace und sah wie ein normaler Retry aus.
+        await trace('routing.contract_retry', {
+          jobId: job.id,
+          role: job.role,
+          versuch: attempt + 1,
+          route: `${failedProvider}/${failedModel}`,
+          grund: String(contractError || '').slice(0, 200),
+          rest: activeRoutes.length,
+          wechsel: false,
         })
       }
       messages.push({ role: 'assistant', content: response.content || '' })
@@ -1558,6 +1580,10 @@ export async function cancelJob(id, input = {}) {
   // verbrannte Tokens und blockierte die Stufe danach als Baumfehler.
   const queue = [id]
   const seen = new Set()
+  // Jobs, die hier terminal werden, muessen ins Ledger. Ein laufender Job endet
+  // spaeter im Pump und wird dort gescort; ein queued/waiting Job hat keinen
+  // anderen Schreiber und war vorher fuer die Scores unsichtbar.
+  const ledgerIds = []
   while (queue.length && seen.size < 200) {
     const currentId = queue.shift()
     if (seen.has(currentId)) continue
@@ -1576,6 +1602,7 @@ export async function cancelJob(id, input = {}) {
         reason, at, current.id,
       )
       clearWait(current.id)
+      ledgerIds.push(current.id)
     }
     await trace(current.id === id ? 'job.cancel' : 'job.cancel_child', {
       jobId: current.id,
@@ -1584,6 +1611,18 @@ export async function cancelJob(id, input = {}) {
       vorher: current.state,
       wurzel: id,
     })
+  }
+  // Ein Abbruch ist ein Fakt, kein Modellurteil: der Ledger bekommt die Zeile
+  // (sichtbar, zaehlbar), `aggregateOutcomes` laesst sie aus den Modellwerten
+  // heraus, weil der Nutzer abgebrochen hat und nicht das Modell versagt.
+  for (const ledgerId of ledgerIds) {
+    const role = get('SELECT role FROM jobs WHERE id = ?', ledgerId)?.role || row.role
+    try {
+      recordJobOutcome(ledgerId)
+      await trace('ledger.cancel', { jobId: ledgerId, role, wurzel: id, grund: reason.slice(0, 200) })
+    } catch (error) {
+      await trace('routing.score_error', { jobId: ledgerId, role, fehler: error.message })
+    }
   }
   await wakeParent(row.parent_id, 'child_end')
   return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))

@@ -69,13 +69,19 @@ export function jobOutcomes({ provider = '', model = '', scope = '' } = {}) {
 // gelieferte Jobs; ein nie gelieferter Contract senkt `contractValidity`, nicht
 // die Qualitaet eines Jobs, der nie stattfand.
 export function aggregateOutcomes(outcomes = []) {
-  const list = (outcomes || []).filter(Boolean)
+  // Ein Abbruch ist kein Urteil ueber das Modell: der Job wurde von aussen
+  // beendet, nicht schlecht geliefert. Er bleibt im Ledger sichtbar (eigene
+  // Zeile, Trace), zaehlt aber nicht in den Modell-Durchschnitten.
+  const list = (outcomes || []).filter((outcome) => outcome && !outcome.cancelled)
   if (!list.length) return null
   const attempts = list.length
   const rejected = list.filter((outcome) => outcome.contractRejected).length
   const failed = list.filter((outcome) => outcome.failed).length
   const valid = list.filter((outcome) => outcome.valid).length
   const delivered = list.filter((outcome) => !outcome.failed && !outcome.contractRejected)
+  // Versuche ohne jeden Contract (Timeout, Exit 99, kein CONTRACT-Block) sind
+  // keine ungueltigen Contracts - sie sind gar keine.
+  const recordsSeen = attempts - list.filter((outcome) => outcome.failed && !outcome.contractRejected).length
   const qualitySum = delivered.reduce((sum, outcome) => sum + (outcome.status === 'complete_with_warnings' ? 0.8 : 1), 0)
   const timed = delivered.filter((outcome) => Number(outcome.ms) > 0)
   const avgMs = timed.length ? timed.reduce((sum, outcome) => sum + outcome.ms, 0) / timed.length : 0
@@ -88,14 +94,19 @@ export function aggregateOutcomes(outcomes = []) {
     valid,
     failures: failed,
     contractRejects: rejected,
+    // Zwei verschiedene Fragen, zwei Zahlen: `contractRejectRate` fragt, wie oft
+    // ein Versuch verworfen wurde; `contractValidity` fragt, wie sauber die
+    // Contracts waren, die tatsaechlich ankamen. Ein Timeout hat keinen
+    // Contract geliefert und darf die Gueltigkeit nicht auf 1.0 heben.
     contractRejectRate: round(rejected / attempts),
+    contractsSeen: recordsSeen,
     quality: round(delivered.length ? qualitySum / delivered.length : 0),
     reliability: round(valid / attempts),
     // Ohne gelieferten Job gibt es keine belastbare Dauer: neutral, nicht bestraft.
     speed: timed.length ? round(clamp01(1 - avgMs / 60000)) : 0.5,
     efficiency: delivered.length ? round(clamp01(1 - avgTokens / 24000)) : 0.5,
     availability: round(clamp01((attempts - failed) / attempts)),
-    contractValidity: round(clamp01(1 - rejected / attempts)),
+    contractValidity: recordsSeen ? round(clamp01(1 - rejected / recordsSeen)) : 0.5,
     totalMs: timed.reduce((sum, outcome) => sum + outcome.ms, 0),
     totalTokens: delivered.reduce((sum, outcome) => sum + (Number(outcome.tokens) || 0), 0),
     peakTokens,

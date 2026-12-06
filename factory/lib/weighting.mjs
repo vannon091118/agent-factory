@@ -175,16 +175,18 @@ export function promptPlan(items = [], { budgetTokens = 0 } = {}) {
 
 // ---------------- Eskalation ---------------------------------------------
 
-// Eine Schwelle ohne Verbraucher ist Doku. Deshalb liest der Report diese
-// Tabelle, und der 5xx-Pfad in llm.mjs eskaliert nach derselben Regel.
+// Eine Schwelle ohne Verbraucher ist Doku. Deshalb traegt jeder Eintrag seinen
+// echten Verbraucher — oder ausdruecklich `null`. Der 5xx-Pfad in llm.mjs
+// eskaliert NICHT nach dieser Regel: er schaltet bei jedem 5xx weiter, ohne
+// Schwelle. Wer hier `null` liest, hat eine offene Zahl, keine stille.
 export const ESCALATION = Object.freeze({
-  contractRejectRate: { warn: 0.05, escalate: 0.15, fail: 0.3, meaning: 'Anteil Jobs ohne gueltigen Contract' },
-  routeRegret: { warn: 0.05, escalate: 0.15, fail: 0.3, meaning: '1 - gewaehlter Score / bester Score' },
-  contextLossRate: { warn: 0.2, escalate: 0.4, fail: 0.6, meaning: 'Verworfene Notizen / alle Notizen im Digest' },
-  noteDropHigh: { warn: 1, escalate: 3, fail: 10, meaning: 'Verworfene Notizen mit Gewicht >= 0.8' },
-  errorPressure: { warn: 0.35, escalate: 0.6, fail: 0.8, meaning: 'Fehlversuche / Versuche eines Modells' },
-  contractRetries: { warn: 1, escalate: 2, fail: 3, meaning: 'Format-Korrekturversuche pro Job' },
-  promptBudgetUse: { warn: 0.8, escalate: 0.95, fail: 1.01, meaning: 'Benutzte Tokens / Budget' },
+  contractRejectRate: { warn: 0.05, escalate: 0.15, fail: 0.3, consumer: 'report-weights + job-ledger (contractValidity)', meaning: 'Anteil Jobs ohne gueltigen Contract' },
+  routeRegret: { warn: 0.05, escalate: 0.15, fail: 0.3, consumer: 'report-weights', meaning: '1 - gewaehlter Score / bester Score' },
+  contextLossRate: { warn: 0.2, escalate: 0.4, fail: 0.6, consumer: 'report-weights (session.digest)', meaning: 'Verworfene Notizen / alle Notizen im Digest' },
+  noteDropHigh: { warn: 1, escalate: 3, fail: 10, consumer: 'report-weights', meaning: 'Verworfene Notizen mit Gewicht >= 0.8' },
+  errorPressure: { warn: 0.35, escalate: 0.6, fail: 0.8, consumer: null, meaning: 'Fehlversuche / Versuche eines Modells' },
+  contractRetries: { warn: 1, escalate: 2, fail: 3, consumer: null, meaning: 'Format-Korrekturversuche pro Job' },
+  promptBudgetUse: { warn: 0.8, escalate: 0.95, fail: 1.01, consumer: 'report-weights', meaning: 'Benutzte Tokens / Budget' },
 })
 
 export function escalationLevel(metric, value) {
@@ -205,7 +207,7 @@ export function escalationLevel(metric, value) {
 export function weightCoverage() {
   return [
     { id: 'routing.vector', area: 'routing', state: 'connected', proof: 'model_scores + routing-policy Tests' },
-    { id: 'routing.pool', area: 'routing', state: 'partial', gap: 'Bonus ist korrekt, aber Historie je Aenderung fehlte bis jetzt' },
+    { id: 'routing.pool', area: 'routing', state: 'connected', proof: 'Bonus korrekt; weight_history schreibt jede Aenderung (model-catalog) und der Report liest sie' },
     { id: 'routing.escalation', area: 'routing', state: 'partial', gap: '5xx eskaliert; kein Circuit-Breaker je Modell' },
     { id: 'context.note', area: 'context', state: 'partial', gap: 'Rezenz/Evidenz im Digest, kein Decay in der Tabelle' },
     { id: 'context.readback', area: 'context', state: 'missing', gap: 'verworfene Notizen haben keine Lese-API' },

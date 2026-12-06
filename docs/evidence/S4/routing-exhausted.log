@@ -1,9 +1,9 @@
-PASS  exhausted.daemon_health — port 38761
+PASS  exhausted.daemon_health — port 42909
 PASS  exhausted.pool — {"provider":{"id":"agnes","name":"Agnes AI","free":true,"retired":false,"auth":"bearer","docs":"https://wiki.agnes-ai.co
-PASS  exhausted.job_created — job-mxbn143r-885e1a
+PASS  exhausted.job_created — job-mxbo2btn-4d933b
 PASS  exhausted.terminal — failed/3 · keine Schluessel konfiguriert
 PASS  exhausted.exit_3 — exit=3 · keine Schluessel konfiguriert
 PASS  exhausted.real_reason — keine Schluessel konfiguriert
-PASS  exhausted.retry_abort_trace — {"id":12,"t":"2026-12-06T09:27:18.523Z","type":"routing.retry_abort","jobId":"job-mxbn143r-885e1a","role":"thinker","versuch":1,"code":"no_key","fehler":"keine Schluessel konfiguriert","outcomes":[{"v
+PASS  exhausted.retry_abort_trace — {"id":12,"t":"2026-12-06T09:56:14.799Z","type":"routing.retry_abort","jobId":"job-mxbo2btn-4d933b","role":"thinker","versuch":1,"code":"no_key","fehler":"keine Schluessel konfiguriert","outcomes":[{"v
 PASS  exhausted.no_score_error — kein recordScores-ReferenceError im Trace
 Exhausted-Pruefungen gruen (kein Schluessel -> Exit 3, Abort-Trace mit Historie)

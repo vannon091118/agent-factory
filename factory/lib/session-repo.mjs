@@ -162,6 +162,36 @@ export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
   }
 }
 
+// Der Digest entsteht bei jedem Job, aber sein Verlust wurde nie
+// protokolliert — contextLossRate hatte deshalb keine Datenquelle. Diese zwei
+// Funktionen sind die eine Definition des Payloads, damit Aufrufer und Report
+// nicht auseinanderlaufen.
+export function digestTracePayload(digest = {}, { sessionId = null, jobId = null } = {}) {
+  return {
+    sessionId: sessionId || null,
+    jobId: jobId || null,
+    notes: Math.max(0, Number(digest.notes) || 0),
+    dropped: Math.max(0, Number(digest.dropped) || 0),
+    droppedHigh: Math.max(0, Number(digest.droppedHigh) || 0),
+    bytes: Math.max(0, Number(digest.bytes) || 0),
+    budget: Math.max(0, Number(digest.budget) || 0),
+    missing: digest.missing === true,
+  }
+}
+
+// Liest `events`-Zeilen (type = 'session.digest') und liefert nur die
+// brauchbaren Digests. Kaputtes JSON oder fremde Payloads fliegen raus, statt
+// die Kennzahl still zu verfaelschen.
+export function parseDigestEvents(rows = []) {
+  return (rows || []).map((row) => {
+    const data = typeof row === 'string' ? row : row?.data
+    if (typeof data !== 'string') return null
+    try { return JSON.parse(data) } catch { return null }
+  }).filter((entry) => entry
+    && Number.isFinite(Number(entry.notes))
+    && Number.isFinite(Number(entry.dropped)))
+}
+
 // Rebudgetierung ist ein echter Pfad, kein Test-Helfer: das Session-Budget
 // wird auf das kleinere Modell-/Session-Limit gesetzt und die Notizen werden
 // sofort verdraengt. Damit kann ein Fallback auf ein kleineres Modell den

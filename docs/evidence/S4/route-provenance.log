@@ -1,0 +1,9 @@
+PASS  provenance.fallback_trace — {"jobId":"job-provenance-contract","role":"thinker","von":"nvidia","nach":"agnes","grund":"contract_advance"}
+PASS  provenance.advance_reason — contract_advance
+PASS  provenance.default_reason — no_key
+PASS  provenance.single_route_terminal — complete_with_errors/invalid_contract/95
+PASS  provenance.retry_trace — 2 contract_retry
+PASS  provenance.retry_reason — {"id":17,"t":"2026-12-06T09:54:45.915Z","type":"routing.contract_retry","jobId":"job-mxbo0f4o-576d65","role":"thinker","versuch":1,"route":"agnes/agnes-2.5-flash","grund":"CONTRACT
+PASS  provenance.no_fake_advance — 0 contract_advance
+PASS  provenance.digest_trace — {"digests":1,"event":{"jobId":"job-mxbo0f4o-576d65","sessionId":"session-mxbo0f40-fb1746","notes":0,"dropped":0,"droppedHigh":0,"bytes":41,"budget":512},"context":{"notes":0,"dropped":0,"bytes":41}}
+Provenienz-Pruefungen gruen (Grund im Trace, Retry ohne Wechsel sichtbar)
