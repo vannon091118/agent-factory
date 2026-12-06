@@ -29,6 +29,12 @@ export const RELEASE_SCOPES = new Set(['test', 'test-exec'])
 // Fehlschlag, statt als "irgendwie terminal" durchgewinkt zu werden.
 const FAILED_STATES = new Set(['failed', 'blocked', 'retired', 'complete_with_errors', 'cancelled'])
 
+// Ein Fakt, eine Stelle. Vorher stand diese Liste in vier Dateien, jeweils
+// leicht anders — genau daraus entstehen dann Zustaende, die niemand mehr
+// als terminal erkennt.
+export const TERMINAL_STATES = new Set(['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired'])
+export const isTerminalState = (state) => TERMINAL_STATES.has(String(state || ''))
+
 export function isFailedJob(row = {}) {
   return FAILED_STATES.has(row.state) ||
     (row.exit !== null && row.exit !== undefined && Number(row.exit) !== 0)

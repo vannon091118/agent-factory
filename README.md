@@ -287,10 +287,13 @@ zum Missionsende nichts.
 
 Der Scope ist ein versioniertes Feld der Mission, kein eingefrorener Satz:
 `PATCH /api/missions/:id` mit `{scope, acceptance, note}` erhöht `revision`, schreibt
-einen Zwischenbericht und schickt die Änderung an den laufenden Manager. Jede Stufe sieht
-`SCOPE (Revision n)` und `ABNAHME` im Prompt. Eine blockierte Mission lässt sich
-umschreiben und mit `POST /api/missions/:id/resume` unter dem neuen Scope erneut
-einreihen — der Zustand, in dem man festsitzt, war vorher der einzige ohne Ausweg.
+einen Zwischenbericht und **verwirft die Arbeit unter der alten Revision**: der aktive
+Stufenjob wird abgebrochen (kaskadierend auf seine Kinder), und sobald er terminal ist,
+reiht der Heartbeat die Stufe unter der neuen Revision frisch ein. Aus `blocked` heraus
+passiert das sofort; ein noch lebender Stufenjob wird auch dort verworfen, statt auf
+einen Schritt zu warten. Die Neuplanung hängt damit nicht mehr daran, ob das Modell von
+selbst neu delegiert. Jede Stufe sieht `SCOPE (Revision n)` und `ABNAHME` im Prompt.
+`POST /api/missions/:id/resume` bleibt für den Fall, dass man nur fortsetzen will.
 
 Zwischenberichte sind Pflicht, nicht Kür: Manager haben `report_progress` und sollen es
 mindestens einmal pro Stufe nutzen — sobald ein Kind terminal ist oder ein Blocker

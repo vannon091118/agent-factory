@@ -32,7 +32,7 @@ try {
   const { init, shutdown, messageJob, cancelJob, wakesManager, inboxRows, inboxNote } = await import('../lib/orchestrator.mjs')
   await init()
   const { createSession } = await import('../lib/session-repo.mjs')
-  const { startMission, updateMissionScope, resumeMission, reportProgress } = await import('../lib/mission.mjs')
+  const { startMission, updateMissionScope, resumeMission, reportProgress, advanceMissions, getMission } = await import('../lib/mission.mjs')
   const { all, get, run } = await import('../lib/db.mjs')
 
   const session = createSession({ name: 'Idle-Kanal', project: 'factory' })
@@ -131,9 +131,12 @@ try {
     revised.reports.some((report) => String(report.body).includes('enger schneiden')),
     String(revised.reports.length),
   )
+  // Eine Nachricht waere keine Umsteuerung: die Stufe unter der alten Revision
+  // wird abgebrochen und neu eingeordnet.
   ok(
-    'scope.inbox',
-    Number(get(`SELECT COUNT(*) AS n FROM job_inbox WHERE job_id = ? AND source = 'scope'`, started.job.id).n) === 1,
+    'scope.umgesteuert',
+    get('SELECT state FROM jobs WHERE id = ?', started.job.id).state === 'cancelled' && revised.replanPending === true,
+    `${get('SELECT state FROM jobs WHERE id = ?', started.job.id).state}/pending=${revised.replanPending}`,
   )
 
   // 6. Bericht ohne Mission: ein Thread pro Rolle, nicht pro Bericht.
@@ -146,14 +149,80 @@ try {
     : 0
   ok('report.thread_reuse', threads.length === 1 && comments === 2, `${threads.length} Thread(s)/${comments} Kommentar(e)`)
 
-  // 8. Blockierte Mission: Scope aenderbar und unter neuem Scope fortsetzbar.
-  run(`UPDATE missions SET state = 'blocked' WHERE id = ?`, missionId)
-  const afterBlocked = await updateMissionScope(missionId, { note: 'blockiert, aber korrigierbar' })
-  ok('scope.blocked_editable', afterBlocked.revision === 3, `rev=${afterBlocked.revision}`)
-  // Der alte Stufenjob laeuft noch (hier: queued). Resume muss ihn ablehnen.
-  await rejects('resume.refuses_live_stage', () => resumeMission(missionId, { note: 'zu frueh' }), 'erst abbrechen')
-  run(`UPDATE jobs SET state = 'blocked' WHERE id = ?`, started.job.id)
-  const resumed = await resumeMission(missionId, { note: 'weiter mit dem neuen Scope' })
+  // 8. Scope-Aenderung steuert um: alte Arbeit wird verworfen, die Stufe unter
+  //    der neuen Revision neu eingeordnet — nicht nur eine Nachricht.
+  const replanRun = await startMission({ goal: 'Scope-Replan', sessionId: session.id })
+  const replanId = replanRun.mission.id
+  const oldStageJob = replanRun.job.id
+  insertJob('scope-child-running', 'team-lead', 'running', oldStageJob)
+  insertJob('scope-child-waiting', 'team-lead', 'waiting', oldStageJob)
+  const revisedRun = await updateMissionScope(replanId, { scope: 'Nur noch der Kanal', note: 'alter Plan ist hinfaellig' })
+  ok('replan.revision', revisedRun.revision === 2, `rev=${revisedRun.revision}`)
+  ok('replan.pending', revisedRun.replanPending === true && revisedRun.state === 'running', `${revisedRun.state}/pending=${revisedRun.replanPending}`)
+  ok('replan.stage_cancelled', get('SELECT state FROM jobs WHERE id = ?', oldStageJob).state === 'cancelled')
+  const oldRunningChild = get('SELECT state, cancel_requested FROM jobs WHERE id = ?', 'scope-child-running')
+  ok('replan.running_child_flagged', Number(oldRunningChild.cancel_requested) === 1, JSON.stringify(oldRunningChild))
+  ok('replan.waiting_child_cancelled', get('SELECT state FROM jobs WHERE id = ?', 'scope-child-waiting').state === 'cancelled')
+  // Die Neuplanung greift, sobald der alte Stufenjob terminal ist.
+  await advanceMissions()
+  const planned = getMission(replanId)
+  ok(
+    'replan.enqueued',
+    planned.replanPending === false && planned.stages[0].jobId && planned.stages[0].jobId !== oldStageJob,
+    `${planned.stages[0].jobId}/${oldStageJob}`,
+  )
+  ok(
+    'replan.prompt_new_revision',
+    String(get('SELECT task FROM jobs WHERE id = ?', planned.stages[0].jobId)?.task || '').includes('SCOPE (Revision 2)'),
+    'Revision 2 steht im Prompt der neuen Stufe',
+  )
+
+  // 9. Dieselbe Umsteuerung aus einem blockierten Zustand: sofort, ohne Warten.
+  const blockedRun = await startMission({ goal: 'Blockiert', sessionId: session.id })
+  const blockedId = blockedRun.mission.id
+  run(`UPDATE jobs SET state = 'blocked', exit = 3 WHERE id = ?`, blockedRun.job.id)
+  run(`UPDATE missions SET state = 'blocked' WHERE id = ?`, blockedId)
+  const revived = await updateMissionScope(blockedId, { scope: 'enger', note: 'aus blocked heraus' })
+  ok(
+    'replan.from_blocked',
+    revived.state === 'running' && revived.replanPending === false && revived.revision === 2,
+    `${revived.state}/rev=${revived.revision}`,
+  )
+  ok(
+    'replan.from_blocked_job',
+    Boolean(revived.stages[0].jobId) && revived.stages[0].jobId !== blockedRun.job.id,
+    String(revived.stages[0].jobId),
+  )
+
+  // 10. Aus blocked mit noch lebendem Stufenjob: derselbe Weg, kein Sonderfall.
+  const blockedLive = await startMission({ goal: 'Blockiert mit lebendem Job', sessionId: session.id })
+  const blockedLiveId = blockedLive.mission.id
+  run(`UPDATE missions SET state = 'blocked' WHERE id = ?`, blockedLiveId)
+  const revivedLive = await updateMissionScope(blockedLiveId, { note: 'aus blocked, Job lebt noch' })
+  ok(
+    'replan.blocked_live_state',
+    revivedLive.state === 'running' && revivedLive.replanPending === true,
+    `${revivedLive.state}/pending=${revivedLive.replanPending}`,
+  )
+  ok(
+    'replan.blocked_live_cancelled',
+    get('SELECT state FROM jobs WHERE id = ?', blockedLive.job.id).state === 'cancelled',
+  )
+  await advanceMissions()
+  const revivedLiveDone = getMission(blockedLiveId)
+  ok(
+    'replan.blocked_live_enqueued',
+    revivedLiveDone.replanPending === false && revivedLiveDone.stages[0].jobId !== blockedLive.job.id,
+    String(revivedLiveDone.stages[0].jobId),
+  )
+
+  // 11. Resume verlangt einen terminalen Stufenjob.
+  const resumeRun = await startMission({ goal: 'Resume-Guard', sessionId: session.id })
+  const resumeId = resumeRun.mission.id
+  run(`UPDATE missions SET state = 'blocked' WHERE id = ?`, resumeId)
+  await rejects('resume.refuses_live_stage', () => resumeMission(resumeId, { note: 'zu frueh' }), 'erst abbrechen')
+  run(`UPDATE jobs SET state = 'blocked', exit = 3 WHERE id = ?`, resumeRun.job.id)
+  const resumed = await resumeMission(resumeId, { note: 'weiter mit dem neuen Scope' })
   ok(
     'resume.running',
     resumed.mission.state === 'running' && resumed.mission.stage === 'plan',

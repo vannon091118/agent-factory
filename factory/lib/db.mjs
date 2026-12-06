@@ -334,6 +334,10 @@ ensureColumn('missions', 'scope TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('missions', 'acceptance TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('missions', 'revision INTEGER NOT NULL DEFAULT 1')
 ensureColumn('missions', 'stall_at TEXT')
+// Eine Scope-Aenderung verwirft die Arbeit unter der alten Revision. Das Flag
+// haelt fest, dass die Neuplanung noch aussteht, damit sie nicht verloren geht,
+// wenn der abgebrochene Stufenjob erst am naechsten Schritt endet.
+ensureColumn('missions', 'replan_pending INTEGER NOT NULL DEFAULT 0')
 ensureColumn('mission_stages', 'report TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('mission_stages', 'started_at TEXT')
 ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')

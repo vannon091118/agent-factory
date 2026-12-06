@@ -7,6 +7,7 @@ import { config, nowIso, newId } from './store.mjs'
 import { getSession } from './session-repo.mjs'
 import { trace } from './trace.mjs'
 import { armSessionRelease } from './release-service.mjs'
+import { isTerminalState } from './domain/hierarchy.mjs'
 
 const SCOPE_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead', 'thinker', 'atomizer'])
 
@@ -116,6 +117,7 @@ export function missionFromRows(row, stages = stageRows(row.id)) {
     scope: row.scope || '',
     acceptance: row.acceptance || '',
     revision: Number(row.revision) || 1,
+    replanPending: Number(row.replan_pending) === 1,
     state: row.state,
     stage: row.stage,
     stageIndex: Number(row.stage_index) || 0,
@@ -240,33 +242,35 @@ export async function updateMissionScope(id, input = {}) {
   const stages = stageRows(id)
   const index = Number(get('SELECT stage_index FROM missions WHERE id = ?', id)?.stage_index) || 0
   const current = stages[index]
-  let delivered = null
-  // Eine blockierte Mission hat keinen aktiven Job; dort wirkt die Revision
-  // erst beim resume, aber sie muss erfassbar sein — sonst ist genau der
-  // Zustand, in dem der Nutzer feststeckt, nicht korrigierbar.
-  if (current?.job_id && mission.state === 'running') {
-    const { messageJob } = await import('./orchestrator.mjs')
-    try {
-      delivered = await messageJob(current.job_id, {
-        body: [
-          note || 'Der Nutzer hat den Scope neu ausgerichtet.',
-          `SCOPE (Revision ${revision}): ${scope}`,
-          acceptance ? `ABNAHME: ${acceptance}` : '',
-        ].filter(Boolean).join('\n'),
-        source: 'scope',
-      })
-    } catch (error) {
-      await trace('mission.revise_error', { missionId: id, fehler: error.message })
-    }
-  }
+  const raw = get('SELECT * FROM missions WHERE id = ?', id)
+  const activeJob = current?.job_id ? get('SELECT id, state FROM jobs WHERE id = ?', current.job_id) : null
   await reportStage(id, current?.stage || mission.stage, note || `Scope auf Revision ${revision} gesetzt.`, 'user', current?.job_id || null)
+  // Umsteuern heisst nicht "Nachricht schicken". Die Arbeit unter der alten
+  // Revision wird verworfen, die Stufe danach unter der neuen Revision frisch
+  // eingeordnet. Laeuft noch ein Job, wartet die Neuplanung auf dessen Ende;
+  // ein zweiter Orchestrator-Job parallel waere genau der Fehler, den
+  // resumeMission schon verhindert.
+  let replan = 'enqueued'
+  if (activeJob && !isTerminalState(activeJob.state)) {
+    const { cancelJob } = await import('./orchestrator.mjs')
+    await cancelJob(activeJob.id, { reason: `Scope-Revision ${revision}: Arbeit unter alter Revision verworfen` })
+    // Auch aus blocked: der Abbruch laeuft asynchron, die Neuplanung muss aber
+    // von advanceMissions eingesammelt werden — und das liest nur running.
+    run(`UPDATE missions SET replan_pending = 1, state = 'running', updated_at = ? WHERE id = ?`, at, id)
+    replan = 'pending'
+  } else {
+    // Kein aktiver Job (blockiert, terminal oder noch gar nicht gestartet):
+    // sofort neu einordnen, kein Warten auf einen Heartbeat.
+    run('UPDATE missions SET replan_pending = 0, updated_at = ? WHERE id = ?', at, id)
+    await enqueueStage(raw, index)
+  }
   await trace('mission.revised', {
     missionId: id,
     revision,
     scopeBytes: scope.length,
     acceptanceBytes: acceptance.length,
-    zugestellt: Boolean(delivered?.inboxId),
-    geweckt: Boolean(delivered?.woken),
+    replan,
+    verworfen: activeJob?.id || null,
   })
   return getMission(id)
 }
@@ -503,7 +507,7 @@ export async function resumeMission(id, input = {}) {
   const stageRow = get('SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = ?', row.id, stage.id)
   if (stageRow?.job_id) {
     const previousJob = get('SELECT state FROM jobs WHERE id = ?', stageRow.job_id)
-    if (previousJob && !['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired'].includes(previousJob.state)) {
+    if (previousJob && !isTerminalState(previousJob.state)) {
       throw Object.assign(
         new Error(`Stufenjob ${stageRow.job_id} ist ${previousJob.state}; erst abbrechen, dann resume`),
         { code: 'job_terminal' },
@@ -539,6 +543,35 @@ async function advanceMissionsInner() {
   const missions = all(`SELECT * FROM missions WHERE state = 'running' ORDER BY created_at ASC`)
   const advanced = []
   for (const mission of missions) {
+    // Eine Scope-Aenderung hat die alte Arbeit verworfen; sobald der
+    // abgebrochene Stufenjob terminal ist, wird die Stufe unter der aktuellen
+    // Revision neu eingeordnet. Das ist die deterministische Haelfte: der
+    // Nutzer muss nicht hoffen, dass das Modell von selbst neu delegiert.
+    if (Number(mission.replan_pending) === 1) {
+      const replanIndex = Number(mission.stage_index) || 0
+      const replanCurrent = stageRows(mission.id)[replanIndex]
+      const previous = replanCurrent?.job_id ? get('SELECT state FROM jobs WHERE id = ?', replanCurrent.job_id) : null
+      if (previous && !isTerminalState(previous.state)) continue
+      run('UPDATE missions SET replan_pending = 0, updated_at = ? WHERE id = ?', nowIso(), mission.id)
+      try {
+        const { job } = await enqueueStage(mission, replanIndex)
+        await trace('mission.replanned', {
+          missionId: mission.id,
+          revision: Number(mission.revision) || 1,
+          stage: MISSION_STAGES[replanIndex].id,
+          jobId: job.id,
+        })
+        advanced.push(mission.id)
+      } catch (error) {
+        await blockMission(
+          mission,
+          MISSION_STAGES[replanIndex].id,
+          `Neuordnung nach Scope-Aenderung fehlgeschlagen: ${error.message}`,
+          replanIndex,
+        )
+      }
+      continue
+    }
     const stages = stageRows(mission.id)
     const index = Number(mission.stage_index) || 0
     const current = stages[index]

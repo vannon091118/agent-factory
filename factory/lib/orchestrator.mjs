@@ -28,7 +28,7 @@ import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
 import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
-import { HIERARCHY, MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
+import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
 export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 
@@ -1513,9 +1513,7 @@ export async function cancelJob(id, input = {}) {
   const row = get('SELECT * FROM jobs WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Job unbekannt'), { code: 'not_found' })
   const reason = String(input.reason || 'Vom Nutzer abgebrochen').slice(0, 400)
-  if (['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired'].includes(row.state)) {
-    return jobFromRow(row)
-  }
+  if (isTerminalState(row.state)) return jobFromRow(row)
   const at = nowIso()
   // Ein Abbruch muss kaskadieren. Vorher blieb ein laufendes Kind am Leben,
   // verbrannte Tokens und blockierte die Stufe danach als Baumfehler.
@@ -1530,7 +1528,7 @@ export async function cancelJob(id, input = {}) {
     for (const child of all(`SELECT id FROM jobs WHERE parent_id = ? AND state IN ('queued','running','waiting')`, currentId)) {
       queue.push(child.id)
     }
-    if (['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired'].includes(current.state)) continue
+    if (isTerminalState(current.state)) continue
     if (current.state === 'running') {
       run('UPDATE jobs SET cancel_requested = 1, error = ? WHERE id = ?', reason, current.id)
     } else {
