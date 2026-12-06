@@ -17,6 +17,13 @@ process.env.FACTORY_PROVIDER = 'agnes'
 process.env.FACTORY_RPM_LIMIT = '100'
 process.env.AGNES_API_KEY = 'agnes-cooldown-fixture'
 process.env.OPENROUTER_API_KEY = 'openrouter-cooldown-fixture'
+// Ein zweiter Key aus einer Entwickler-.env wuerde die Cooldown-Annahme
+// aushebeln: der Router nimmt dann den freien Zwilling statt Route zwei.
+// Explizit leer gewinnt gegen die Projektdatei (Shell-Semantik in env.mjs).
+process.env.AGNES_API_KEY_2 = ''
+process.env.OPENROUTER_API_KEY_2 = ''
+process.env.AGENT_KEYS = ''
+process.env.AGENT_KEYS_FILE = ''
 delete process.env.FACTORY_MODEL
 delete process.env.FACTORY_BASE_URL
 delete process.env.FACTORY_ROUTE_STRATEGY
