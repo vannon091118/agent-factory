@@ -146,7 +146,7 @@ export function chooseRoute({
     // Routing-Wahrheit" nur eine Behauptung fuer den Spread-Modus.
     const pinnedModel = primary && wantedModel ? providerModel(provider, wantedModel, undefined, false) : null
     const modelIds = primary && wantedModel
-      ? (isRoutableModel(pinnedModel) ? [pinnedModel.id] : [])
+      ? (pinnedModel?.valid === true && isRoutableModel(pinnedModel) ? [pinnedModel.id] : [])
       : [...new Set(routableModels(provider).filter((m) => m && m.id).map((m) => m.id))]
     for (const modelId of modelIds) {
       const selected = providerModel(provider, modelId, undefined, false)

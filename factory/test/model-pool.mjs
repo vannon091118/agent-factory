@@ -229,6 +229,14 @@ try {
   ok('pool.router_candidates_excluded', !winner?.alternatives?.some((entry) => entry.model === 'acme/paid-chat') && winner?.model?.id !== 'acme/paid-chat', 'Katalog-Kandidat ohne Pool liegt nicht im Ranking')
   const pinnedCandidate = chooseRoute({ role: 'editor', providerId: 'agnes', model: 'acme/paid-chat', contextBytes: 0, config: {} })
   ok('pool.pin_requires_pool', pinnedCandidate === null, JSON.stringify({ winner: pinnedCandidate?.model?.id || null }))
+  const invalidPinnedCandidate = chooseRoute({ role: 'editor', providerId: 'agnes', model: 'acme/does-not-exist', contextBytes: 0, config: {} })
+  ok('pool.invalid_pin_requires_pool', invalidPinnedCandidate === null, JSON.stringify({ winner: invalidPinnedCandidate?.model?.id || null }))
+  process.env.FACTORY_ROUTE_STRATEGY = 'pinned'
+  process.env.FACTORY_MODEL = 'acme/paid-chat'
+  const envPinnedCandidate = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  delete process.env.FACTORY_ROUTE_STRATEGY
+  delete process.env.FACTORY_MODEL
+  ok('pool.env_pin_requires_pool', envPinnedCandidate === null, JSON.stringify({ winner: envPinnedCandidate?.model?.id || null }))
 
   process.env.FACTORY_MODEL = 'agnes-2.5-flash'
   const preferred = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
@@ -400,6 +408,19 @@ try {
 
     const activated = await post('/api/config/provider', { provider: 'nvidia', model: 'pool/free-chat' })
     ok('pool.http_activate', activated.status === 200 && activated.data.model === 'pool/free-chat' && activated.data.modelValid !== false)
+    const invalidPin = await post('/api/jobs', { role: 'thinker', task: 'Unbekanntes Pin-Modell darf nicht auf das Default ausweichen', model: 'pool/does-not-exist' })
+    let invalidPinDone = null
+    if (invalidPin.status === 202 && invalidPin.data?.id) {
+      for (let i = 0; i < 80; i += 1) {
+        invalidPinDone = await json(`/api/jobs/${invalidPin.data.id}`)
+        if (!['running', 'queued', 'waiting'].includes(invalidPinDone.data?.state)) break
+        await sleep(150)
+      }
+    }
+    const invalidPinBlocked = invalidPin.status === 400
+      ? /Modell/.test(String(invalidPin.data?.error || ''))
+      : invalidPin.status === 202 && invalidPinDone?.data?.state === 'failed' && /Pool-Modell/.test(invalidPinDone.data?.error || '')
+    ok('pool.http_invalid_pin_requires_pool', invalidPinBlocked, JSON.stringify({ status: invalidPin.status, error: invalidPin.data?.error, state: invalidPinDone?.data?.state }))
 
     const removedManual = await post('/api/config/models/remove', { provider: 'nvidia', model: 'pool/manual-chat' })
     const removedManualRow = find(removedManual.data, 'pool/manual-chat')
@@ -448,6 +469,13 @@ try {
     const templateOn = find(templateSelect.data, TEMPLATE_MODEL)
     const templateRemove = await post('/api/config/models/remove', { provider: 'nvidia', model: TEMPLATE_MODEL })
     const templateOut = find(templateRemove.data, TEMPLATE_MODEL)
+    // Remove muss auch ueber einen Daemon-Neustart hinweg halten.
+    await stop(daemon)
+    daemon = startDaemon()
+    const templateRestartUp = await waitFor(`${apiBase}/api/health`)
+    const templateRestartCfg = await json('/api/config')
+    const templateAfterRestart = find({ provider: templateRestartCfg.data.provider }, TEMPLATE_MODEL)
+    ok('pool.http_template_remove_restart', templateRestartUp && templateAfterRestart?.pool === false && templateAfterRestart?.enabled === false, JSON.stringify({ up: templateRestartUp, pool: templateAfterRestart?.pool, enabled: templateAfterRestart?.enabled }))
     const templateReadd = await post('/api/config/models', { provider: 'nvidia', model: TEMPLATE_MODEL, pool: true })
     const templateAgain = find(templateReadd.data, TEMPLATE_MODEL)
     ok('pool.http_template_add_remove_readd', templateAdd.status === 200 && templateIn?.pool === true && templateIn?.enabled === true &&

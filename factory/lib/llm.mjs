@@ -35,7 +35,9 @@ export function routeOptions(pinnedProvider, wantedModel, config, allowGlobalBas
       // Auch der Primaerpfad bleibt am Pool: ein explizites Modell muss
       // ausgewaehlt sein, sonst gibt es keinen stillen Pin am Router vorbei.
       model = providerModel(provider, wantedModel || undefined, undefined, allowGlobalBase)
-      if (wantedModel && !isRoutableModel(model)) model = null
+      // Ein unbekanntes Pin-Modell darf nicht still auf das Default-Modell
+      // zurueckfallen, nur weil dieses im Pool liegt.
+      if (wantedModel && (!model.valid || !isRoutableModel(model))) model = null
     } else {
       // Ein Fallback-Provider darf nur mit einem routbaren Pool-Modell
       // einspringen. Sonst wuerde ein pausiertes oder nie ausgewaehltes

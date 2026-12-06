@@ -382,11 +382,11 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   DB startet leer; eine Bestands-DB bekommt die früher impliziten Templates
   einmalig über `template_pool_seed` als normale, danach abwählbare
   Katalogzeilen materialisiert.
-  Nachweis: `test:models` 58/58 (Template add/remove/readd über die echte
+  Nachweis: `test:models` 62/62 (Template add/remove/readd über die echte
   Settings-API inklusive direktem `pool:false`, idempotentem Remove, Fetch
   liefert 0 Pool-Modelle, Bestands-Migration setzt die Template-Startauswahl
   und ein Old-Main-Remove überlebt den Neustart, ein Pin außerhalb des Pools
-  liefert keine Route), `test:models:ui` 35/35
+  und ein unbekanntes Pin-Modell liefern keine Route), `test:models:ui` 35/35
   (Template +Pool/Remove im Drawer), `test:routing` 32/32,
   `test:capabilities` 37/37, `test:hooks` 49/49, `e2e` 80/80,
   `test:idle-channel` 44/44, `test:missions` 20/20; E2E-/Routing-Fixtures
