@@ -29,4 +29,5 @@ jobs:
           node-version: '24'
       - run: npm ci
       - run: npm run test:ui:install
-      - run: npm run test:docker:all
+      # Nur die Containerfaelle: der native Block laeuft im Job `native` schon.
+      - run: npm run test:docker:only
