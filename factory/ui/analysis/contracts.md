@@ -132,27 +132,30 @@ liegt dort bewusst unter 10 CSS-Pixeln, weil sie Beschriftung ist, keine Informa
 Die drei `--track-*` decken die wiederkehrenden Laufweiten; engere Bauteilwerte
 (0,005–0,2 em) bleiben lokal, weil sie sonst die Skala aufblähen.
 
-Unter 900 px stand `.sub` bis #30 auf `display:none`; seither sitzt die Serif-Kursive
+Unter 900 px stand `.sub` bis #32 auf `display:none`; seither sitzt die Serif-Kursive
 als zweite Zeile im Markenblock (`flex-basis: 100%`, `--fs-data`, `--muted`). Gemessen
-bei 390×844 gegen den echten Daemon: `display:block`, `font-style:italic`, 11 px,
-Serif-Stack, Box 14–213,5 px bei 227,5 px Markenbreite, `scrollWidth` 390 =
-`innerWidth`, kein Clipping, Kontrast 8,05:1 auf `#20170f`. 900 px bleibt der letzte
-Telefon-Pixel (`max-width: 900px`); ab 901 px ist der Desktop-Stand unverändert
-(inline, 12,5 px, gleiche Zeile wie `FACTORY`, Kopfhöhe 61 px).
+bei 390×844 gegen den echten Daemon (ohne klassischen Scrollbalken): `display:block`,
+`font-style:italic`, 11 px, Serif-Stack, Box 14–213,5 px bei 227,5 px Markenbreite,
+`scrollWidth` 390 = `innerWidth`, kein Clipping, Kontrast 8,05:1 auf `#20170f`.
+900 px bleibt der letzte Telefon-Pixel (`max-width: 900px`); ab 901 px ist der
+Desktop-Stand unverändert (inline, 12,5 px, gleiche Zeile wie `FACTORY`, Kopfhöhe
+61 px). `responsive-ui.mjs` hält beides fest (vier Prüfungen, Chromium nötig).
 
 ## 8. Abnahme
 
 | Kommando | Erwartung | Beleg |
 |---|---|---|
-| `npm test` | PASS=430, FAIL=0 (nativ, ohne Docker) | verify.mjs:43–57, 212 |
+| `npm test` | `native_expected=775`; FAIL nur aus `exhausted`/`rpm` und den vier EPERM-/Umgebungsabbrüchen | verify.mjs:43–57, 212 |
 | `npm run test:models:ui` | 35 PASS | verify.mjs:43–57 |
-| `npm run test:graph` | 15 PASS | verify.mjs:43–57 |
-| `npm run test:release:api` | 15 PASS (Playwright/Chromium nötig) | verify.mjs:43–57 |
+| `npm run test:graph` | 22 PASS | verify.mjs:43–57 |
+| `npm run test:release:api` | 18 PASS (Playwright/Chromium nötig) | verify.mjs:43–57 |
+| `npm run test:ui:responsive` | 4 PASS (Playwright/Chromium nötig) | verify.mjs:43–57 |
 | `npm run test:docker:all` | 8 Docker-Fälle + 1 Empty-Fall, nativ `skip` | verify.mjs:29–38, 56–57 |
 | `npm run test:ui:install` | installiert Chromium für die Browser-Fälle | package.json |
 
-Soll-Zahlen je Teil: hooks 49, domain 14, release 20, releaseApi 18, e2e 80, models 62,
-modelsUi 35, weights 35, patches 67, graph 22, patchesApi 22, rotation 9, self 5 + 2
+Soll-Zahlen je Teil: hooks 49, domain 14, release 20, releaseApi 18, responsive 4,
+e2e 80, models 62, modelsUi 35, weights 40, patches 67, graph 22, patchesApi 22,
+rotation 9, self 5 + 2
 (verify.mjs:43–57, 212). Pre-Push-Hook ist das Gate, nicht GitHub Actions (verify.mjs:1–7).
 
 ## 9. Verboten

@@ -1,0 +1,121 @@
+// Kopfleiste im echten Chromium: Die Serif-Signatur muss auf dem Telefon
+// sichtbar sein, ohne die Seite zu verbreitern, und ab dem Desktop-Breakpoint
+// wieder in derselben Zeile wie die Marke stehen.
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { mkdir, rm } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium } from '@playwright/test'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const TMP = path.join(ROOT, 'factory', 'test', '.responsive-ui')
+const PORT = 7819
+const BASE = `http://127.0.0.1:${PORT}`
+let failed = 0
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
+}
+
+await rm(TMP, { recursive: true, force: true })
+await mkdir(TMP, { recursive: true })
+const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
+  cwd: ROOT,
+  env: {
+    ...process.env,
+    FACTORY_PORT: String(PORT),
+    FACTORY_DATA_DIR: TMP,
+    FACTORY_DB: path.join(TMP, 'factory.db'),
+    FACTORY_WORKERS: '0',
+  },
+  stdio: 'ignore',
+})
+
+let up = false
+for (let i = 0; i < 80 && !up; i += 1) {
+  try { up = (await fetch(BASE + '/')).ok } catch {}
+  if (!up) await new Promise((resolve) => setTimeout(resolve, 250))
+}
+if (!up) {
+  console.log('FAIL  responsive.server — Daemon nicht erreichbar')
+  server.kill()
+  process.exit(1)
+}
+
+const browser = await chromium.launch()
+const probe = async (width, height) => {
+  const page = await browser.newPage({ viewport: { width, height } })
+  await page.goto(BASE, { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('.sub', { state: 'attached' })
+  await page.waitForTimeout(300)
+  const metrics = await page.evaluate(() => {
+    const sub = document.querySelector('.sub')
+    const word = document.querySelector('.brand .word')
+    const head = document.querySelector('header.top')
+    const style = getComputedStyle(sub)
+    const box = (el) => {
+      const rect = el.getBoundingClientRect()
+      return { left: +rect.left.toFixed(1), right: +rect.right.toFixed(1), top: +rect.top.toFixed(1), width: +rect.width.toFixed(1), height: +rect.height.toFixed(1) }
+    }
+    return {
+      display: style.display,
+      fontFamily: style.fontFamily,
+      fontStyle: style.fontStyle,
+      fontSize: style.fontSize,
+      sub: box(sub),
+      word: box(word),
+      head: box(head),
+      viewport: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      clipped: sub.scrollWidth > sub.clientWidth + 1,
+    }
+  })
+  await page.close()
+  return metrics
+}
+
+try {
+  const mobile = await probe(390, 844)
+  ok('responsive.mobile_signature',
+    mobile.display !== 'none' &&
+    mobile.fontStyle === 'italic' &&
+    mobile.fontSize === '11px' &&
+    /serif/i.test(mobile.fontFamily) &&
+    mobile.sub.width > 0 && mobile.sub.height > 0 &&
+    mobile.sub.left >= 0 && mobile.sub.right <= mobile.viewport + 0.5 &&
+    !mobile.clipped,
+    `${mobile.display}/${mobile.fontSize}/${mobile.sub.left}–${mobile.sub.right} von ${mobile.viewport}`)
+  ok('responsive.mobile_no_overflow',
+    mobile.scrollWidth <= mobile.clientWidth && mobile.clientWidth === mobile.viewport,
+    `scrollWidth=${mobile.scrollWidth} clientWidth=${mobile.clientWidth}`)
+
+  const desktop = await probe(901, 844)
+  ok('responsive.desktop_inline',
+    Math.abs(desktop.sub.top - desktop.word.top) <= 2 &&
+    desktop.fontSize === '12.5px' &&
+    desktop.display !== 'none' &&
+    Math.abs(desktop.head.height - 61) <= 1,
+    `top ${desktop.sub.top}/${desktop.word.top}, ${desktop.fontSize}, Kopf ${desktop.head.height}`)
+  ok('responsive.desktop_no_overflow',
+    desktop.scrollWidth <= desktop.clientWidth,
+    `scrollWidth=${desktop.scrollWidth} clientWidth=${desktop.clientWidth}`)
+} finally {
+  await browser.close()
+  server.kill()
+  // Windows gibt die SQLite-Dateien erst nach dem Prozessende frei; ein
+  // einzelnes rm direkt nach kill scheitert mit EBUSY.
+  await new Promise((resolve) => {
+    server.once('exit', resolve)
+    setTimeout(resolve, 2000)
+  })
+  for (let i = 0; i < 10; i += 1) {
+    try { await rm(TMP, { recursive: true, force: true }); break } catch { await new Promise((r) => setTimeout(r, 200)) }
+  }
+}
+
+if (failed) {
+  console.log(`Responsive-Pruefungen rot (${failed})`)
+  process.exit(1)
+}
+console.log('Responsive-Pruefungen gruen')
