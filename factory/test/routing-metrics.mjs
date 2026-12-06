@@ -85,8 +85,9 @@ const waitFor = async (url, ms = 20000) => {
 }
 
 try {
-  if (!(await waitFor(`${base}/api/health`))) throw new Error(`Daemon startet nicht:\n${log.slice(-1200)}`)
-  ok('metrics.daemon_health', true, `port ${PORT}`)
+  const healthy = await waitFor(`${base}/api/health`)
+  ok('metrics.daemon_health', healthy, `port ${PORT}`)
+  if (!healthy) throw new Error(`Daemon startet nicht:\n${log.slice(-1200)}`)
 
   const empty = await json(`${base}/api/routing`)
   const emptyMetrics = empty.metrics || {}

@@ -1,0 +1,29 @@
+// Die Gate-Entscheidung des Runners als reine Funktion. Sie kennt keine
+// Prozesse und keine Uhr: nur das Ergebnis der Einzelpruefungen. Damit ist der
+// gefaehrlichste Fall des Runners pruefbar — ein Lauf, der ohne echte
+// Umgebungsluecke als "pass" durchgeht.
+//
+// `hardExit` sind Ausfuehrungsfehler (Timeout, Spawn-Fehler, Exit != 0) von
+// Teilen, fuer die keine Umgebungsluecke belegt ist. Sie duerfen nie
+// heruntergestuft werden, auch wenn die PASS-Zahlen zufaellig stimmen.
+//
+// `expectedMisses` sind Teile, deren PASS/FAIL-Zahl nicht der Erwartung
+// entspricht und fuer die keine Umgebungsluecke belegt ist. Auch sie sind ein
+// harter Grund: eine Suite, die weniger Pruefungen schreibt, aber sauber mit 0
+// endet, darf nicht als Umgebungsfall durchgehen.
+export function decideGate({ failed, ranDocker, hardShortfalls = [], unexcused = [], hardExit = [], expectedMisses = [], envGaps = [] }) {
+  if (!failed) return { failed: false, line: null }
+
+  const excusable = !ranDocker
+    && hardShortfalls.length === 0
+    && unexcused.length === 0
+    && hardExit.length === 0
+    && expectedMisses.length === 0
+    && envGaps.length > 0
+  if (excusable) {
+    return { failed: false, line: `GATE    pass_with_environment_gaps: ${envGaps.join(', ')}` }
+  }
+
+  const names = [...new Set([...hardShortfalls, ...hardExit, ...expectedMisses, ...unexcused])]
+  return { failed: true, line: `GATE    fail: ${names.join(', ') || 'siehe FAIL-Zeilen oben'}` }
+}

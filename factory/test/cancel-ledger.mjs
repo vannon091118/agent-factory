@@ -118,8 +118,9 @@ daemon.stdout.on('data', (chunk) => (log += chunk))
 daemon.stderr.on('data', (chunk) => (log += chunk))
 
 try {
-  if (!(await waitFor(`${base}/api/health`))) throw new Error(`Daemon startet nicht:\n${log.slice(-1200)}`)
-  ok('cancel.daemon_health', true, `port ${PORT}`)
+  const healthy = await waitFor(`${base}/api/health`)
+  ok('cancel.daemon_health', healthy, `port ${PORT}`)
+  if (!healthy) throw new Error(`Daemon startet nicht:\n${log.slice(-1200)}`)
 
   const seeded = await post(`${base}/api/config/models`, { provider: 'agnes', model: 'agnes-2.5-flash', pool: true })
   ok('cancel.pool', Boolean(seeded.saved), JSON.stringify(seeded).slice(0, 120))

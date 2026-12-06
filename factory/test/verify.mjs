@@ -1,94 +1,81 @@
-// Standard-Verifikation (nativ): E2E, Modell-Pool inkl. Drawer-Code, alle
-// Rotationsfaelle, Rotations-State und der run-all-Fehlerpfad. Jeder Teil hat seine eigene Erwartung; eine globale
-// Summe besitzt die Teile nicht mehr. Die Docker-Nutzerfaelle laufen ueber den
-// eigenen Befehl (`npm run test:docker:all`, hier `--docker`; `--docker-only`
-// faehrt nur die Containerfaelle). GitHub Actions laufen auf diesem Account
-// nicht; das Pflichtgate ist der Pre-Push-Hook (`.githooks/pre-push`, aktiviert
-// mit `npm run hooks:install`). Ohne Docker ist der native Lauf gruen.
-import { spawnSync } from 'node:child_process'
+// Standard-Verifikation (nativ): die Kette steht in `suites.mjs`, dieser Treiber
+// faehrt sie mit einem begrenzten Worker-Pool. Jeder Teil behaelt seine eigene
+// Erwartung; eine globale Summe besitzt die Teile nicht.
+//
+// Die Docker-Nutzerfaelle laufen ueber den eigenen Befehl
+// (`npm run test:docker:all`, hier `--docker`; `--docker-only` faehrt nur die
+// Containerfaelle). GitHub Actions laufen auf diesem Account nicht; das
+// Pflichtgate ist der Pre-Push-Hook (`.githooks/pre-push`, aktiviert mit
+// `npm run hooks:install`).
+//
+// Parallelitaet ist kein Selbstzweck: Suiten mit gemeinsamem Zustand tragen in
+// `suites.mjs` eine Sperre und laufen nie gleichzeitig. `--jobs 1` faehrt exakt
+// die alte Reihenfolge; `--jobs N` startet lange Teile zuerst.
+import { spawn, spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { decideGate } from './runner-gate.mjs'
+import {
+  EXPECTED,
+  SELF_EXPECTED,
+  ROTATION_CASES,
+  ROTATION_EST_MS,
+  ROTATION_SUITE,
+  DOCKER_CASES,
+  DOCKER_SUITE,
+  DOCKER_EMPTY_SUITE,
+  NATIVE_SUITES,
+  SELF_SUITES,
+} from './suites.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
+const argv = process.argv.slice(2)
+
+function argValue(name, fallback) {
+  const inline = argv.find((arg) => arg.startsWith(`${name}=`))
+  if (inline) return inline.slice(name.length + 1)
+  const at = argv.indexOf(name)
+  if (at !== -1 && argv[at + 1] && !argv[at + 1].startsWith('--')) return argv[at + 1]
+  return fallback
+}
+
+function intInRange(value, fallback, min, max) {
+  const parsed = Number.parseInt(value, 10)
+  if (!Number.isFinite(parsed) || parsed < min) return fallback
+  return Math.min(max, parsed)
+}
+
+// 4 ist der gemessene Kompromiss: die Daemon-Gruppe war mit 4 Startern 2,27x
+// schneller und in drei von drei Laeufen identisch gruen
+// (`docs/audits/testkette/parallelsicherheit.md`).
+const jobs = intInRange(argValue('--jobs', process.env.FACTORY_TEST_JOBS || '4'), 4, 1, 16)
+
 // Das Gate haengt an einer Pro-Klon-Konfiguration. Ein Hinweis ist billiger
 // als ein stiller Ausfall: wer den Hook nicht installiert, erfaehrt es hier.
 const hookPath = spawnSync('git', ['config', 'core.hooksPath'], { encoding: 'utf8' }).stdout.trim()
 if (hookPath !== '.githooks') {
   console.error('Hinweis: Pre-Push-Gate nicht aktiv — `npm run hooks:install` setzt es.')
 }
-const ROTATION_CASES = [
-  'routing-hot-peak-pinned',
-  'routing-provider-model-candidates',
-  'hierarchy-dedupe-second-level',
-  'mission-stage-handoff-and-gate',
-  'daemon-http-session-mission',
-  'session-budget-rebudget',
-  'compression-rebudget',
-  '429-fallback-persisted',
-  'mission-blocked-child',
-]
-const DOCKER_CASES = [
-  'docker-user-session-job-routing',
-  'docker-user-swarm-batch',
-  'docker-user-orchestrator-batch-tool',
-  'docker-user-ui-router',
-  'docker-user-workspace-selection',
-  'docker-user-mission-start',
-  'docker-user-contract-v1-v2-routing',
-  'docker-user-multiturn-routing-fallback',
-]
 
-// Erwartungen pro Teil. Kein gemeinsamer Deckel: ein Teil darf nicht rot
-// werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
-const EXPECTED = {
-  hooks: 49,
-  domain: 14,
-  release: 20,
-  releaseApi: 18,
-  e2e: 80,
-  models: 62,
-  modelsUi: 35,
-  weights: 40,
-  fallback: 6,
-  keyless: 7,
-  cooldown: 4,
-  ledger: 11,
-  contractAdvance: 8,
-  gate: 26,
-  exhausted: 8,
-  missionOrphan: 7,
-  cancelLedger: 8,
-  routeProvenance: 8,
-  releaseLock: 10,
-  auth: 17,
-  routingMetrics: 12,
-  rpmWindow: 12,
-  missionMarkers: 16,
-  jobInput: 18,
-  releaseApprove: 13,
-  sessionApi: 32,
-  idleChannel: 44,
-  mission: 20,
-  delegation: 39,
-  patches: 67,
-  graph: 22,
-  patchesApi: 22,
-  rotation: ROTATION_CASES.length,
-  docker: DOCKER_CASES.length,
-  empty: 1,
-}
-
-const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0, fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0, exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0, auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0, releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, delegation: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
-// Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
-// Gesamtsumme an einer Stelle berechnet wird und nicht in Prosa vier Zahlen hat.
-const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 let failed = false
-const wantsDocker = process.argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
+const wantsDocker = argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
 // Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
-const dockerOnly = process.argv.includes('--docker-only')
+const dockerOnly = argv.includes('--docker-only')
 // Fuer die Zusammenfassung zaehlt jeder Docker-Modus, auch der reine.
 const ranDocker = wantsDocker || dockerOnly
 const part = (value, expected) => (dockerOnly ? 'skip' : `${value}/${expected}`)
+
+// Zaehler je Teil. `hooks` hat keine Summary-Spalte, braucht aber trotzdem einen
+// Key: ohne ihn wuerde ein PASS-Defizit in `shortfalls` uebersprungen und ein
+// Exit != 0 koennte als Umgebungsluecke durchgehen.
+const counts = {
+  hooks: 0, domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0,
+  fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0,
+  exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0,
+  auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0,
+  releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, delegation: 0,
+  patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0,
+}
 
 // Umgebungsluecken sind keine Testfehler und Testfehler keine Umgebungsluecke.
 // Beides wird beim Namen genannt, statt die Zahl schoen zu rechnen: `gh` und
@@ -104,348 +91,233 @@ const external = {
 const gapFor = (key) => (key === 'release' && !external.gh) ? 'gh fehlt'
   : (key === 'releaseApi' && !external.chromium) ? 'Chromium/Playwright fehlt' : null
 const failNames = new Set()
+// Ausfuehrungsfehler ohne belegte Umgebungsluecke. Getrennt von `failed`, weil
+// nur diese Menge darueber entscheidet, ob heruntergestuft werden darf.
+const hardExit = new Set()
+// Erwartungsverstoss ohne belegte Umgebungsluecke (z. B. eine Self-Suite, die
+// 4/5 PASS schreibt und sauber mit 0 endet). Ebenfalls ein harter Grund.
+const expectedMisses = new Set()
 
-function run(name, script, env = process.env, timeout = 300000) {
-  const result = spawnSync(process.execPath, [path.join(here, script)], {
-    encoding: 'utf8',
-    env,
-    timeout,
+// Laufende Kinder fuer einen sauberen SIGINT-Abbruch. Ohne das bleiben
+// Daemon-Stubs und Testserver nach Strg+C als Zombies stehen.
+//
+// Suiten starten eigene Daemons und Stubs; ein `SIGKILL` nur an das direkte
+// Kind laesst die Enkel weiterlaufen und im Parallelmodus einen Lock
+// (Port 7814, gemeinsame Temp-Wurzel) besetzen. Auf POSIX laeuft deshalb jede
+// Suite als Leiter einer eigenen Prozessgruppe (`detached`), die als Ganzes
+// beendet wird. Windows kennt keine negativen PIDs und bleibt beim Einzelkill.
+const POSIX = process.platform !== 'win32'
+const children = new Set()
+function killTree(child) {
+  if (!child.pid) return
+  if (POSIX) {
+    try {
+      process.kill(-child.pid, 'SIGKILL')
+      return
+    } catch {}
+  }
+  child.kill('SIGKILL')
+}
+for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
+  process.on(signal, () => {
+    for (const child of children) killTree(child)
+    process.exit(code)
   })
-  const stdout = result.stdout || ''
-  const stderr = result.stderr || ''
-  if (stdout) process.stdout.write(stdout)
-  if (stderr) process.stderr.write(stderr)
-  const pass = (stdout.match(/^PASS  /gm) || []).length
-  const fail = (stdout.match(/^FAIL  /gm) || []).length
-  for (const match of stdout.matchAll(/^FAIL {2}(\S+)/gm)) failNames.add(match[1])
+}
+
+function runOne(unit) {
+  return new Promise((resolve) => {
+    const started = performance.now()
+    const child = spawn(process.execPath, [path.join(here, unit.script)], {
+      env: unit.env || process.env,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      detached: POSIX,
+    })
+    children.add(child)
+    let stdout = ''
+    let stderr = ''
+    let error = null
+    let timedOut = false
+    child.stdout.setEncoding('utf8')
+    child.stderr.setEncoding('utf8')
+    child.stdout.on('data', (chunk) => { stdout += chunk })
+    child.stderr.on('data', (chunk) => { stderr += chunk })
+    const timer = setTimeout(() => {
+      timedOut = true
+      killTree(child)
+    }, unit.timeoutMs)
+    child.on('error', (err) => { error = err })
+    child.on('close', (status, signal) => {
+      clearTimeout(timer)
+      children.delete(child)
+      resolve({ status, signal, stdout, stderr, error, timedOut, ms: performance.now() - started })
+    })
+  })
+}
+
+// Ausgabe je Kind wird gepuffert und als Block gedruckt: sonst schreiben vier
+// Prozesse gleichzeitig mitten in eine PASS-Zeile und das Gate parst Muell.
+function emit(unit, result) {
+  const exit = result.timedOut ? 'timeout' : String(result.status)
+  process.stdout.write(`\n### ${unit.label} ${Math.round(result.ms)}ms exit=${exit}\n`)
+  if (result.stdout) process.stdout.write(result.stdout)
+  if (result.stderr) process.stderr.write(result.stderr)
+}
+
+// Ein Erwartungsvergleich pro Teil, exakt die Semantik des alten Runners.
+function account(unit, result) {
+  const pass = (result.stdout.match(/^PASS  /gm) || []).length
+  const fail = (result.stdout.match(/^FAIL  /gm) || []).length
+  for (const match of result.stdout.matchAll(/^FAIL {2}(\S+)/gm)) failNames.add(match[1])
   counts.pass += pass
   counts.fail += fail
   // Ein rotes Kind schreibt seinen FAIL oft nach stderr. Ein Exit-Code ohne
   // PASS/FAIL-Zeile ist trotzdem ein Fehler, keine stille Null.
   if (result.status !== 0 && fail === 0) counts.fail += 1
   if (result.error) {
-    console.error(`Verifikation ${name} konnte nicht starten: ${result.error.message}`)
+    console.error(`Verifikation ${unit.label} konnte nicht starten: ${result.error.message}`)
     failed = true
   } else if (result.status !== 0) {
     failed = true
   }
-  return { result, stdout, pass, fail }
+  if (result.timedOut) {
+    console.error(`Verifikation ${unit.label}: Zeitlimit ${unit.timeoutMs} ms ueberschritten`)
+  }
+  // Ein Exit != 0 ist nur dann eine Umgebungsluecke, wenn `gapFor` sie fuer
+  // genau diesen Key belegt. Alles andere ist ein harter Fehler — auch wenn
+  // alle PASS-Zeilen zufaellig geschrieben wurden.
+  if ((result.error || result.timedOut || result.status !== 0) && !gapFor(unit.key)) {
+    hardExit.add(unit.label)
+  }
+
+  if (unit.kind === 'rotation') {
+    const seen = new RegExp(`^PASS  rotation\\.${unit.caseId} `, 'm').test(result.stdout)
+    if (pass !== 1 || fail !== 0 || !seen) {
+      console.error(`Verifikation rotation ${unit.caseId}: kein gruener, ausgeführter Fall`)
+      failed = true
+      expectedMisses.add(unit.key)
+    } else {
+      counts.rotation += 1
+    }
+    return
+  }
+
+  if (unit.kind === 'self') {
+    if (pass !== unit.expected || fail !== 0) {
+      console.error(`Verifikation ${unit.label}: erwartet ${unit.expected} PASS, war ${pass} PASS/${fail} FAIL`)
+      failed = true
+      if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+    }
+    return
+  }
+
+  if (unit.kind === 'docker') {
+    const seen = new RegExp(`^PASS  docker_e2e\\.${unit.caseId} `, 'm').test(result.stdout)
+    if (pass !== 1 || fail !== 0 || !seen) {
+      console.error(`Verifikation docker ${unit.caseId}: kein gruener, ausgeführter Fall`)
+      failed = true
+      if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+    } else {
+      counts.docker += 1
+    }
+    return
+  }
+
+  if (unit.kind === 'docker-empty') {
+    if (pass !== unit.expected || fail !== 0 || !unit.passLine.test(result.stdout)) {
+      console.error('Verifikation docker empty: Leer-Katalog nicht grün')
+      failed = true
+      if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+    } else {
+      counts.empty = 1
+    }
+    return
+  }
+
+  // e2e schreibt seine Summe als `80/80 Prüfungen grün`, nicht als PASS-Zeilen-
+  // Deckel. Der Wert zaehlt fuer die Summary, die Einzelpruefung bleibt daneben.
+  if (unit.summary) {
+    const summary = result.stdout.match(unit.summary)
+    if (fail !== 0 || !summary || summary[1] !== String(unit.expected) || summary[1] !== summary[2]) {
+      console.error(`Verifikation ${unit.label}: erwartet ${unit.expected}/${unit.expected}, war ${summary ? `${summary[1]}/${summary[2]}` : 'keine Summe'}${fail ? `, ${fail} FAIL` : ''}`)
+      failed = true
+      if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+    }
+    counts[unit.key] = summary ? Number(summary[1]) : 0
+    return
+  }
+
+  if (pass !== unit.expected || fail !== 0) {
+    console.error(`Verifikation ${unit.key}: erwartet ${unit.expected} PASS, war ${pass} PASS/${fail} FAIL`)
+    failed = true
+    if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+  } else {
+    counts[unit.key] = pass
+  }
+}
+
+// Begrenzter Pool. Eine benannte Sperre ist ein Mutex mit Kapazitaet 1: die
+// Suite wartet, ohne einen Worker zu blockieren.
+function runPool(units, limit) {
+  const queue = [...units]
+  const locks = new Set()
+  let activeCount = 0
+  let finish
+  const finished = new Promise((resolve) => { finish = resolve })
+
+  const pump = () => {
+    if (queue.length === 0 && activeCount === 0) return finish()
+    for (let i = 0; i < queue.length && activeCount < limit; i += 1) {
+      const unit = queue[i]
+      if (unit.lock && locks.has(unit.lock)) continue
+      queue.splice(i, 1)
+      i -= 1
+      if (unit.lock) locks.add(unit.lock)
+      activeCount += 1
+      runOne(unit).then((result) => {
+        activeCount -= 1
+        if (unit.lock) locks.delete(unit.lock)
+        emit(unit, result)
+        account(unit, result)
+        pump()
+      })
+    }
+  }
+  pump()
+  return finished
+}
+
+// Lange Teile zuerst: sonst startet `delegation` (37 s) als letztes und der
+// Pool steht die halbe Zeit vor einem einzigen Kind. `--jobs 1` behaelt die
+// historische Reihenfolge, damit ein Vergleich mit dem alten Lauf moeglich ist.
+function schedule(units, limit) {
+  if (limit === 1) return units
+  return [...units].sort((a, b) => (b.estMs || 0) - (a.estMs || 0) || a.index - b.index)
+}
+
+function nativeUnits() {
+  const suites = NATIVE_SUITES.map((suite, index) => ({
+    ...suite, kind: 'suite', index, label: suite.key,
+  }))
+  const rotation = ROTATION_CASES.map((caseId, index) => {
+    const env = { ...process.env, FACTORY_TEST_CASE: String(index) }
+    delete env.FACTORY_TEST_CASE_ID
+    return {
+      key: 'rotation', kind: 'rotation', caseId, label: `rotation ${caseId}`,
+      script: ROTATION_SUITE.script, expected: ROTATION_SUITE.expected,
+      timeoutMs: ROTATION_SUITE.timeoutMs, lock: ROTATION_SUITE.lock,
+      estMs: ROTATION_EST_MS[caseId] || 5000, env,
+      index: suites.length + index,
+    }
+  })
+  const self = SELF_SUITES.map((suite, index) => ({
+    ...suite, kind: 'self', label: suite.key, index: suites.length + rotation.length + index,
+  }))
+  return [...suites, ...rotation, ...self]
 }
 
 if (!dockerOnly) {
-// 1. Interne Guards und Rollenrechte: keine Datei-, Job- oder Git-Aktion
-//    kommt an dieser Schicht vorbei.
-const hooks = run('hooks', 'hooks.mjs', process.env, 60000)
-if (hooks.pass !== EXPECTED.hooks || hooks.fail !== 0) {
-  console.error(`Verifikation hooks: erwartet ${EXPECTED.hooks} PASS, war ${hooks.pass} PASS/${hooks.fail} FAIL`)
-  failed = true
-}
-
-// 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen. Reine
-//     Dateisystemarbeit in Temp-Roots, kein Netz, kein Docker.
-const patches = run('patches', 'patches.mjs', process.env, 120000)
-if (patches.pass !== EXPECTED.patches || patches.fail !== 0) {
-  console.error(`Verifikation patches: erwartet ${EXPECTED.patches} PASS, war ${patches.pass} PASS/${patches.fail} FAIL`)
-  failed = true
-} else {
-  counts.patches = patches.pass
-}
-
-// 1bb. Der Graph laeuft gegen den echten UI-Quelltext (DOM-Shim, kein Browser):
-//      Delegationskanten, Rollen-Identitaet, fetched-Zustand und escaping.
-const graph = run('graph', 'graph.mjs', process.env, 120000)
-if (graph.pass !== EXPECTED.graph || graph.fail !== 0) {
-  console.error(`Verifikation graph: erwartet ${EXPECTED.graph} PASS, war ${graph.pass} PASS/${graph.fail} FAIL`)
-  failed = true
-} else {
-  counts.graph = graph.pass
-}
-
-// 1c. Dieselbe Schnittstelle durch den echten Daemon: Plan-Fingerabdruck,
-//     stale-Plan, Apply, Idempotenz und fremder Origin.
-const patchesApi = run('patch-api', 'patch-api.mjs', process.env, 120000)
-if (patchesApi.pass !== EXPECTED.patchesApi || patchesApi.fail !== 0) {
-  console.error(`Verifikation patch-api: erwartet ${EXPECTED.patchesApi} PASS, war ${patchesApi.pass} PASS/${patchesApi.fail} FAIL`)
-  failed = true
-} else {
-  counts.patchesApi = patchesApi.pass
-}
-
-// 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
-const domain = run('domain', 'domain.mjs', process.env, 60000)
-if (domain.pass !== EXPECTED.domain || domain.fail !== 0) {
-  console.error(`Verifikation domain: erwartet ${EXPECTED.domain} PASS, war ${domain.pass} PASS/${domain.fail} FAIL`)
-  failed = true
-} else {
-  counts.domain = domain.pass
-}
-
-// 2. Release-Gate mit temporaerem Repo/Bare-Remote.
-const release = run('release', 'releases.mjs', process.env, 120000)
-if (release.pass !== EXPECTED.release || release.fail !== 0) {
-  console.error(`Verifikation release: erwartet ${EXPECTED.release} PASS, war ${release.pass} PASS/${release.fail} FAIL`)
-  failed = true
-} else {
-  counts.release = release.pass
-}
-
-const releaseApi = run('release-api', 'release-api.mjs', process.env, 60000)
-if (releaseApi.pass !== EXPECTED.releaseApi || releaseApi.fail !== 0) {
-  console.error(`Verifikation release-api: erwartet ${EXPECTED.releaseApi} PASS, war ${releaseApi.pass} PASS/${releaseApi.fail} FAIL`)
-  failed = true
-} else {
-  counts.releaseApi = releaseApi.pass
-}
-
-// 3. Der vollstaendige lokale E2E-Lauf gegen den echten lokalen Daemon.
-const e2e = run('e2e', 'e2e.mjs', process.env, 120000)
-const e2eSummary = e2e.stdout.match(/(\d+)\/(\d+) Prüfungen grün/)
-if (!e2eSummary || e2eSummary[1] !== String(EXPECTED.e2e) || e2eSummary[1] !== e2eSummary[2]) {
-  console.error(`Verifikation e2e: erwartet ${EXPECTED.e2e}/${EXPECTED.e2e}, war ${e2eSummary ? `${e2eSummary[1]}/${e2eSummary[2]}` : 'keine Summe'}`)
-  failed = true
-}
-counts.e2e = e2eSummary ? Number(e2eSummary[1]) : 0
-
-// 3b. Modell-Pool: Server/Domaene und der echte Drawer-Code (DOM-Shim)
-//     laufen im Pflichtgate, damit ein gebrochener Selektor nicht nur in einem
-//     optionalen Script rot wird.
-const models = run('models', 'model-pool.mjs', process.env, 120000)
-if (models.pass !== EXPECTED.models || models.fail !== 0) {
-  console.error(`Verifikation models: erwartet ${EXPECTED.models} PASS, war ${models.pass} PASS/${models.fail} FAIL`)
-  failed = true
-} else {
-  counts.models = models.pass
-}
-const modelsUi = run('models-ui', 'model-pool-ui.mjs', process.env, 120000)
-if (modelsUi.pass !== EXPECTED.modelsUi || modelsUi.fail !== 0) {
-  console.error(`Verifikation models-ui: erwartet ${EXPECTED.modelsUi} PASS, war ${modelsUi.pass} PASS/${modelsUi.fail} FAIL`)
-  failed = true
-} else {
-  counts.modelsUi = modelsUi.pass
-}
-
-// 3c. Gewichtsskalen, Prompt-Budget, Eskalation und Kennzahlen: rein und
-//     deterministisch, damit die Abnahme nicht von einem Provider abhaengt.
-const weights = run('weights', 'weights.mjs', process.env, 60000)
-if (weights.pass !== EXPECTED.weights || weights.fail !== 0) {
-  console.error(`Verifikation weights: erwartet ${EXPECTED.weights} PASS, war ${weights.pass} PASS/${weights.fail} FAIL`)
-  failed = true
-} else {
-  counts.weights = weights.pass
-}
-
-// 3d. S1: Eine Rangfolge. Der Fallback ist der zweitgerankte Kandidat, nicht
-//     das hoechste Rohgewicht und nicht die naechste statische Providerliste.
-const fallback = run('fallback', 'routing-fallback.mjs', process.env, 60000)
-if (fallback.pass !== EXPECTED.fallback || fallback.fail !== 0) {
-  console.error(`Verifikation fallback: erwartet ${EXPECTED.fallback} PASS, war ${fallback.pass} PASS/${fallback.fail} FAIL`)
-  failed = true
-} else {
-  counts.fallback = fallback.pass
-}
-
-// 3e. S2: keylose Provider sind Kandidaten; A2: ein Cooldown beendet den
-//     Versuch nicht, sondern fuehrt zur naechsten Route oder zu einem Warten.
-const keyless = run('keyless', 'routing-keyless.mjs', process.env, 60000)
-if (keyless.pass !== EXPECTED.keyless || keyless.fail !== 0) {
-  console.error(`Verifikation keyless: erwartet ${EXPECTED.keyless} PASS, war ${keyless.pass} PASS/${keyless.fail} FAIL`)
-  failed = true
-} else {
-  counts.keyless = keyless.pass
-}
-const cooldown = run('cooldown', 'routing-cooldown.mjs', process.env, 90000)
-if (cooldown.pass !== EXPECTED.cooldown || cooldown.fail !== 0) {
-  console.error(`Verifikation cooldown: erwartet ${EXPECTED.cooldown} PASS, war ${cooldown.pass} PASS/${cooldown.fail} FAIL`)
-  failed = true
-} else {
-  counts.cooldown = cooldown.pass
-}
-
-// 3f. S4: Scores kommen aus dem Job-Ledger, contractRejectRate ist eine Dimension.
-const ledger = run('ledger', 'job-ledger.mjs', process.env, 60000)
-if (ledger.pass !== EXPECTED.ledger || ledger.fail !== 0) {
-  console.error(`Verifikation ledger: erwartet ${EXPECTED.ledger} PASS, war ${ledger.pass} PASS/${ledger.fail} FAIL`)
-  failed = true
-} else {
-  counts.ledger = ledger.pass
-}
-
-// 3g. Contract-Advance: die erste ungueltige Route verlaesst die Kette.
-const contractAdvance = run('contractAdvance', 'contract-advance.mjs', process.env, 180000)
-if (contractAdvance.pass !== EXPECTED.contractAdvance || contractAdvance.fail !== 0) {
-  console.error(`Verifikation contractAdvance: erwartet ${EXPECTED.contractAdvance} PASS, war ${contractAdvance.pass} PASS/${contractAdvance.fail} FAIL`)
-  failed = true
-} else {
-  counts.contractAdvance = contractAdvance.pass
-}
-
-// 3g2. Gate: Evidenz ist auflösbar, Warnungen schlagen durch, Blatt-Regel bleibt.
-const gate = run('gate', 'contract-gate.mjs', process.env, 120000)
-if (gate.pass !== EXPECTED.gate || gate.fail !== 0) {
-  console.error(`Verifikation gate: erwartet ${EXPECTED.gate} PASS, war ${gate.pass} PASS/${gate.fail} FAIL`)
-  failed = true
-} else {
-  counts.gate = gate.pass
-}
-
-// 3h. Erschoepfte Route: kein Schluessel ist Exit 3, kein Codefehler.
-const exhausted = run('exhausted', 'routing-exhausted.mjs', process.env, 180000)
-if (exhausted.pass !== EXPECTED.exhausted || exhausted.fail !== 0) {
-  console.error(`Verifikation exhausted: erwartet ${EXPECTED.exhausted} PASS, war ${exhausted.pass} PASS/${exhausted.fail} FAIL`)
-  failed = true
-} else {
-  counts.exhausted = exhausted.pass
-}
-
-// 3i. Verwaiste Stufe: Mission+Stufen geschrieben, Einordnung nie passiert.
-const missionOrphan = run('missionOrphan', 'mission-orphan-stage.mjs', process.env, 180000)
-if (missionOrphan.pass !== EXPECTED.missionOrphan || missionOrphan.fail !== 0) {
-  console.error(`Verifikation missionOrphan: erwartet ${EXPECTED.missionOrphan} PASS, war ${missionOrphan.pass} PASS/${missionOrphan.fail} FAIL`)
-  failed = true
-} else {
-  counts.missionOrphan = missionOrphan.pass
-}
-
-// 3j. Cancel landet im Ledger: terminal heisst sichtbar, aber kein Contract-Urteil.
-const cancelLedger = run('cancelLedger', 'cancel-ledger.mjs', process.env, 180000)
-if (cancelLedger.pass !== EXPECTED.cancelLedger || cancelLedger.fail !== 0) {
-  console.error(`Verifikation cancelLedger: erwartet ${EXPECTED.cancelLedger} PASS, war ${cancelLedger.pass} PASS/${cancelLedger.fail} FAIL`)
-  failed = true
-} else {
-  counts.cancelLedger = cancelLedger.pass
-}
-
-// 3k. Provenienz: der Trace nennt den echten Grund, auch wenn nicht gewechselt wird.
-const routeProvenance = run('routeProvenance', 'route-provenance.mjs', process.env, 180000)
-if (routeProvenance.pass !== EXPECTED.routeProvenance || routeProvenance.fail !== 0) {
-  console.error(`Verifikation routeProvenance: erwartet ${EXPECTED.routeProvenance} PASS, war ${routeProvenance.pass} PASS/${routeProvenance.fail} FAIL`)
-  failed = true
-} else {
-  counts.routeProvenance = routeProvenance.pass
-}
-
-// 3l. Release-Snapshot ohne spawnSync: Health antwortet, Budget bricht mit Grund ab.
-const releaseLock = run('releaseLock', 'release-lock.mjs', process.env, 240000)
-if (releaseLock.pass !== EXPECTED.releaseLock || releaseLock.fail !== 0) {
-  console.error(`Verifikation releaseLock: erwartet ${EXPECTED.releaseLock} PASS, war ${releaseLock.pass} PASS/${releaseLock.fail} FAIL`)
-  failed = true
-} else {
-  counts.releaseLock = releaseLock.pass
-}
-
-// 3m. Auth-Pflicht: exponierte Bindung ohne Token startet nicht, mit Token 403/201.
-const auth = run('auth', 'auth-routes.mjs', process.env, 180000)
-if (auth.pass !== EXPECTED.auth || auth.fail !== 0) {
-  console.error(`Verifikation auth: erwartet ${EXPECTED.auth} PASS, war ${auth.pass} PASS/${auth.fail} FAIL`)
-  failed = true
-} else {
-  counts.auth = auth.pass
-}
-
-// 3n. Kennzahlen in /api/routing: null ohne Daten, echte Werte mit Daten.
-const routingMetrics = run('routingMetrics', 'routing-metrics.mjs', process.env, 180000)
-if (routingMetrics.pass !== EXPECTED.routingMetrics || routingMetrics.fail !== 0) {
-  console.error(`Verifikation routingMetrics: erwartet ${EXPECTED.routingMetrics} PASS, war ${routingMetrics.pass} PASS/${routingMetrics.fail} FAIL`)
-  failed = true
-} else {
-  counts.routingMetrics = routingMetrics.pass
-}
-
-// 3o. RPM-Fenster: die Wartezeit kommt aus dem gleitenden Fenster, nicht aus 5 s.
-const rpmWindow = run('rpmWindow', 'rpm-window.mjs', process.env, 240000)
-if (rpmWindow.pass !== EXPECTED.rpmWindow || rpmWindow.fail !== 0) {
-  console.error(`Verifikation rpmWindow: erwartet ${EXPECTED.rpmWindow} PASS, war ${rpmWindow.pass} PASS/${rpmWindow.fail} FAIL`)
-  failed = true
-} else {
-  counts.rpmWindow = rpmWindow.pass
-}
-
-// 3p. Missions-Marker: bedingtes Schreiben statt Zustand ueberschreiben.
-const missionMarkers = run('missionMarkers', 'mission-markers.mjs', process.env, 180000)
-if (missionMarkers.pass !== EXPECTED.missionMarkers || missionMarkers.fail !== 0) {
-  console.error(`Verifikation missionMarkers: erwartet ${EXPECTED.missionMarkers} PASS, war ${missionMarkers.pass} PASS/${missionMarkers.fail} FAIL`)
-  failed = true
-} else {
-  counts.missionMarkers = missionMarkers.pass
-}
-
-// 3q. Job-Eingabe: die Tuer validiert, statt spaeter im Router zu sterben.
-const jobInput = run('jobInput', 'job-input.mjs', process.env, 180000)
-if (jobInput.pass !== EXPECTED.jobInput || jobInput.fail !== 0) {
-  console.error(`Verifikation jobInput: erwartet ${EXPECTED.jobInput} PASS, war ${jobInput.pass} PASS/${jobInput.fail} FAIL`)
-  failed = true
-} else {
-  counts.jobInput = jobInput.pass
-}
-
-// 3q2. Release-Freigabe: der Handler selbst, ueber echtes HTTP (nicht gemockt).
-const releaseApprove = run('releaseApprove', 'release-approve.mjs', process.env, 180000)
-if (releaseApprove.pass !== EXPECTED.releaseApprove || releaseApprove.fail !== 0) {
-  console.error(`Verifikation releaseApprove: erwartet ${EXPECTED.releaseApprove} PASS, war ${releaseApprove.pass} PASS/${releaseApprove.fail} FAIL`)
-  failed = true
-} else {
-  counts.releaseApprove = releaseApprove.pass
-}
-
-// 3r. Session-API: Budget, Gewichtung und HTTP-Grenzen der Session.
-const sessionApi = run('sessionApi', 'session-api.mjs', process.env, 180000)
-if (sessionApi.pass !== EXPECTED.sessionApi || sessionApi.fail !== 0) {
-  console.error(`Verifikation sessionApi: erwartet ${EXPECTED.sessionApi} PASS, war ${sessionApi.pass} PASS/${sessionApi.fail} FAIL`)
-  failed = true
-} else {
-  counts.sessionApi = sessionApi.pass
-}
-
-// 3s. Idle-Kanal: Wecken, Replan, Resume und der geschlossene Kanal.
-const idleChannel = run('idleChannel', 'idle-channel.mjs', process.env, 120000)
-if (idleChannel.pass !== EXPECTED.idleChannel || idleChannel.fail !== 0) {
-  console.error(`Verifikation idleChannel: erwartet ${EXPECTED.idleChannel} PASS, war ${idleChannel.pass} PASS/${idleChannel.fail} FAIL`)
-  failed = true
-} else {
-  counts.idleChannel = idleChannel.pass
-}
-
-// 3t. Missionsstufen: Evidenz, Rollen-Gate und Abbruch.
-const mission = run('mission', 'mission.mjs', process.env, 120000)
-if (mission.pass !== EXPECTED.mission || mission.fail !== 0) {
-  console.error(`Verifikation mission: erwartet ${EXPECTED.mission} PASS, war ${mission.pass} PASS/${mission.fail} FAIL`)
-  failed = true
-} else {
-  counts.mission = mission.pass
-}
-
-// 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
-const delegation = run('delegation', 'delegation-loop.mjs', process.env, 300000)
-if (delegation.pass !== EXPECTED.delegation || delegation.fail !== 0) {
-  console.error(`Verifikation delegation: erwartet ${EXPECTED.delegation} PASS, war ${delegation.pass} PASS/${delegation.fail} FAIL`)
-  failed = true
-} else {
-  counts.delegation = delegation.pass
-}
-
-// 4. Jeder Rotationsfall einmal, ohne den persistenten Zeiger zu verschieben.
-for (const [index, caseId] of ROTATION_CASES.entries()) {
-  const env = { ...process.env, FACTORY_TEST_CASE: String(index) }
-  delete env.FACTORY_TEST_CASE_ID
-  const result = run(`rotation ${caseId}`, 'rotation.mjs', env, 180000)
-  if (result.pass !== 1 || result.fail !== 0 || !new RegExp(`^PASS  rotation\\.${caseId} `, 'm').test(result.stdout)) {
-    console.error(`Verifikation rotation ${caseId}: kein gruener, ausgeführter Fall`)
-    failed = true
-  } else {
-    counts.rotation += 1
-  }
-}
-
-// 5. State-/Runner-Selbsttest und der absichtlich rote run-all-Pfad —
-// auch dieser Teil hat seine eigene Erwartung, keine globale Summe.
-for (const [name, expected] of Object.entries(SELF_EXPECTED)) {
-  const result = run(name, `${name}.mjs`, process.env, 300000)
-  if (result.pass !== expected || result.fail !== 0) {
-    console.error(`Verifikation ${name}: erwartet ${expected} PASS, war ${result.pass} PASS/${result.fail} FAIL`)
-    failed = true
-  }
-}
-
+  await runPool(schedule(nativeUnits(), jobs), jobs)
 }
 
 // 6. Docker-Nutzerfaelle: nur auf ausdruecklichen Wunsch (`--docker` bzw.
@@ -454,25 +326,21 @@ for (const [name, expected] of Object.entries(SELF_EXPECTED)) {
 if (!wantsDocker && !dockerOnly) {
   console.log('SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)')
 } else {
-  for (const caseId of DOCKER_CASES) {
-    const env = { ...process.env, FACTORY_DOCKER_E2E_CASE: caseId }
-    const result = run(`docker ${caseId}`, 'docker-user-e2e.mjs', env, 600000)
-    if (result.pass !== 1 || result.fail !== 0 || !new RegExp(`^PASS  docker_e2e\\.${caseId} `, 'm').test(result.stdout)) {
-      console.error(`Verifikation docker ${caseId}: kein gruener, ausgeführter Fall`)
-      failed = true
-    } else {
-      counts.docker += 1
-    }
-  }
-
-  // 7. Eigener Stack ohne Workspace-Konfiguration.
-  const empty = run('docker empty workspace', 'docker-empty-workspace-e2e.mjs', process.env, 600000)
-  if (empty.pass !== EXPECTED.empty || empty.fail !== 0 || !/^PASS  docker_e2e\.docker-user-workspace-empty /m.test(empty.stdout)) {
-    console.error('Verifikation docker empty: Leer-Katalog nicht grün')
-    failed = true
-  } else {
-    counts.empty = 1
-  }
+  const units = DOCKER_CASES.map((caseId, index) => ({
+    key: 'docker', kind: 'docker', caseId, label: `docker ${caseId}`,
+    script: DOCKER_SUITE.script, expected: DOCKER_SUITE.expected,
+    timeoutMs: DOCKER_SUITE.timeoutMs, estMs: 0, index,
+    env: { ...process.env, FACTORY_DOCKER_E2E_CASE: caseId },
+  }))
+  units.push({
+    key: 'empty', kind: 'docker-empty', label: 'docker empty workspace',
+    script: DOCKER_EMPTY_SUITE.script, expected: DOCKER_EMPTY_SUITE.expected,
+    timeoutMs: DOCKER_EMPTY_SUITE.timeoutMs, passLine: DOCKER_EMPTY_SUITE.passLine,
+    estMs: 0, index: units.length,
+  })
+  // Container sind der teuerste Teil und teilen sich Docker-Ressourcen: strikt
+  // nacheinander, wie im alten Runner.
+  await runPool(units, 1)
 
   if (counts.docker !== EXPECTED.docker) failed = true
 }
@@ -500,10 +368,9 @@ const unexcused = [...failNames].filter((name) => {
   if (name.startsWith('release.api.') && !external.chromium) return false
   return true
 })
-if (failed && !ranDocker && hardShortfalls.length === 0 && unexcused.length === 0) {
-  failed = false
-  console.log(`GATE    pass_with_environment_gaps: ${envGaps.join(', ') || 'nur externe Voraussetzungen fehlen'}`)
-} else if (failed) {
-  console.log(`GATE    fail: ${[...hardShortfalls, ...unexcused].join(', ') || 'siehe FAIL-Zeilen oben'}`)
-}
-process.exitCode = failed ? 1 : 0
+const decision = decideGate({
+  failed, ranDocker, hardShortfalls, unexcused,
+  hardExit: [...hardExit], expectedMisses: [...expectedMisses], envGaps,
+})
+if (decision.line) console.log(decision.line)
+process.exitCode = decision.failed ? 1 : 0

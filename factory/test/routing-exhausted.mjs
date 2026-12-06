@@ -83,8 +83,9 @@ const waitFor = async (url, ms = 20000) => {
 }
 
 try {
-  if (!(await waitFor(`${base}/api/health`))) throw new Error(`Daemon startet nicht:\n${log.slice(-1200)}`)
-  ok('exhausted.daemon_health', true, `port ${PORT}`)
+  const healthy = await waitFor(`${base}/api/health`)
+  ok('exhausted.daemon_health', healthy, `port ${PORT}`)
+  if (!healthy) throw new Error(`Daemon startet nicht:\n${log.slice(-1200)}`)
 
   // Der Pool ist die Routing-Wahrheit: ohne Eintrag gibt es keinen Kandidaten.
   const seeded = await json(`${base}/api/config/models`, {
