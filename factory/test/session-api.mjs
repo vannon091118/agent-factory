@@ -158,7 +158,7 @@ try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-3000)}`)
 
   // Seit S1 ist FACTORY_MODEL nur noch Praeferenz; ohne Pool-Eintrag gibt es
-  // keinen routbaren Kandidaten und jeder Job stirbt mit Exit 99. Das Modell
+  // keinen routbaren Kandidaten und jeder Job stirbt mit Exit 94 (Route erschoepft). Das Modell
   // wird deshalb wie im e2e explizit in den Pool gelegt.
   const seeded = await post(`${BASE}/api/config/models`, {
     provider: 'nvidia',

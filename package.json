@@ -11,6 +11,7 @@
     "test": "node factory/test/verify.mjs",
     "test:docs": "node factory/test/docs-architektur.mjs",
     "test:prompt-plan": "node factory/test/prompt-plan.mjs",
+    "test:exit-codes": "node factory/test/exit-codes.mjs",
     "test:native": "node factory/test/verify.mjs",
     "test:docker:all": "node factory/test/verify.mjs --docker",
     "test:docker:only": "node factory/test/verify.mjs --docker-only",
