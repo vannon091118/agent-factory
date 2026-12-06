@@ -118,6 +118,15 @@ Alle übrigen bindet `factory/ui/app.js`; ein fehlendes ID ist ein stiller No-Op
 - `Target_version/*` sind Archiv-Mockups, nicht ausgeliefert; keine Änderung dort (04:6; 04:149).
 - Keine externen Fonts, keine neuen Farben ohne Ersatz (DESIGN.md „Nicht verhandelbar“).
 
+### 7a. Umsetzung der Skala (Stand 2026-12-06)
+
+Gebaut, aber siebenstufig statt sechsstufig: `--fs-micro` 9,5 (nur SVG), `--fs-label` 10,
+`--fs-data` 11, `--fs-body` 12,5, `--fs-lead` 15, `--fs-title` 17, `--fs-display` 26; dazu
+`--lh-tight/snug/body/loose`, `--track-data/label/brand` und `--num-tabular`. Jede
+Schriftgröße in `theme.css` kommt aus diesen Tokens; die einzige Ausnahme ist die
+16-px-Regel für Eingabefelder unter 900 px (iOS-Zoom). `--faint` steht auf `#928879`
+(4,54:1 auf dem hellsten Panelkopf `#2c2018`, vorher 3,92:1 mit `#877d70`).
+
 ## 8. Abnahme
 
 | Kommando | Erwartung | Beleg |

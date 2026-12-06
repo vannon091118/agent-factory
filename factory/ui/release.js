@@ -69,6 +69,9 @@ function open() {
   dismissed = null
   $('release-modal').classList.add('open')
   $('release-modal').setAttribute('aria-hidden', 'false')
+  // Fokus in das Fenster legen: sonst tippt die Tastatur weiter in den Leitstand.
+  const closer = $('release-close')
+  if (closer && typeof closer.focus === 'function') closer.focus()
 }
 
 function close() {
@@ -76,6 +79,9 @@ function close() {
   $('release-modal').setAttribute('aria-hidden', 'true')
   dismissed = current ? { id: current.id, state: current.state } : null
 }
+
+// Escape schliesst auch die Freigabe, nicht nur die Akte.
+export function closeRelease() { close() }
 
 async function loadConfig() {
   if (config) return config

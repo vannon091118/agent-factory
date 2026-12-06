@@ -3,6 +3,7 @@
 // wird als Getter/Setter hereingereicht.
 import { $, esc, api } from '/ui/core.js'
 import { clock } from '/ui/format.js'
+import { closeRelease } from '/ui/release.js'
 
 export function createBoot({
   view, refresh, refreshTrace, addEvent, openJob, openThread, closeDrawer, setLastEventId,
@@ -57,7 +58,7 @@ export function createBoot({
         return
       }
       if (e.key === '/') { e.preventDefault(); $('task').focus() }
-      if (e.key === 'Escape') closeDrawer()
+      if (e.key === 'Escape') { closeDrawer(); closeRelease() }
       if (e.key === 'r') refresh()
       if (e.key === 'p') $('pause').click()
       if (e.key === '1') $('p-net').scrollIntoView({ block: 'start' })
