@@ -349,6 +349,20 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS releases_session ON releases(session_id, created_at);
 `)
 
+// Ein Release ist pro Scope eindeutig. Neue Datenbanken haben das UNIQUE schon in
+// der Tabelle; Bestands-DBs von vorher bekommen es hier als Index. Gibt es dort
+// bereits Duplikate, darf der Start nicht sterben: dann wird der Index nicht
+// angelegt und laut gemeldet, damit jemand die Zeilen bereinigt. Der Konfliktpfad
+// im Release-Service liest in dem Fall den vorhandenen Datensatz statt zu werfen.
+try {
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS releases_scope_unique ON releases(scope_type, scope_id)')
+} catch (error) {
+  console.error(
+    `releases: eindeutiger Index (scope_type, scope_id) nicht anlegbar: ${error?.message || error}. ` +
+    'Bitte Duplikate je Scope entfernen, sonst koennen zwei Laeufe denselben Scope beanspruchen.',
+  )
+}
+
 // Bestehende Dateien bekommen neue Spalten, statt beim Start an "no such column" zu sterben.
 function hasColumn(table, column) {
   return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)

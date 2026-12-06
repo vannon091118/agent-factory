@@ -56,8 +56,39 @@ export function renderBoard(board) {
   $('threads').innerHTML = statusHtml + threadsHtml
 }
 
+// Die drei P0-Kennzahlen standen bisher nur im CLI-Report. Hier stehen sie da,
+// wo die Routing-Entscheidung passiert: Zahl, Level, Stichprobe. Ohne
+// Stichprobe steht `n/a`, nicht 0 — eine Messung ohne Daten ist keine Null.
+const METRIC_LABELS = [
+  { key: 'routeRegret', label: 'Regret', hint: '1 − gewählter Score / bester Score' },
+  { key: 'contractRejectRate', label: 'Contract-Rejects', hint: 'Anteil Jobs ohne gültigen Contract' },
+  { key: 'contextLossRate', label: 'Kontextverlust', hint: 'verworfene / alle Notizen im Digest' },
+]
+
+function pct(value) {
+  return value === null || value === undefined ? 'n/a' : (Number(value) * 100).toFixed(1) + ' %'
+}
+
+export function renderMetrics(metrics) {
+  const box = $('metrics')
+  if (!box) return
+  if (!metrics) {
+    box.innerHTML = '<div class="row"><span class="id">Kennzahlen nicht geliefert</span></div>'
+    return
+  }
+  box.innerHTML = METRIC_LABELS.map(({ key, label, hint }) => {
+    const metric = metrics[key] || {}
+    const samples = Number(metric.samples || 0)
+    const level = metric.level || 'unknown'
+    return '<div class="row metric" title="' + esc(hint) + '">' +
+      '<span>' + esc(label) + '<span class="lvl ' + esc(level) + '">' + esc(level) + '</span></span>' +
+      '<span class="id">' + pct(metric.value) + ' · ' + (samples ? 'n ' + samples : 'keine Daten') + '</span></div>'
+  }).join('')
+}
+
 export function renderRouting(routing, view) {
   const keys = routing.keys || []
+  renderMetrics(routing.metrics)
   const total = keys.reduce((sum, k) => sum + k.rpm, 0)
   $('m-rpm').textContent = total
   $('m-bars').innerHTML = keys.length ? keys.map((k) => {

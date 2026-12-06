@@ -1,29 +1,29 @@
 PASS  session.api.capabilities — 21 Rows · declared
 PASS  session.api.capabilities_refresh — updated=2 skipped=0
-PASS  session.api.create — session-mxbocj30-1fdc8b
+PASS  session.api.create — session-mxbox9k6-9dd6e6
 PASS  session.api.missions_list — 0
 PASS  session.api.mission_bad_input — HTTP 400
-PASS  session.api.job_session — job-mxbocj3t-45ec0e
+PASS  session.api.job_session — job-mxbox9l2-9cd819
 PASS  session.api.job_complete — complete/0 
 PASS  session.api.note — {"notes":1,"bytes":84}
 PASS  session.api.digest_budget — 151/16000 B
 PASS  session.api.digest_content — SESSION API-Beweis · factory · Budget 16000 B
 - [thinker w=1.00] Session-API-Stub für thinker hat die Konfiguration gelesen. | factory/config.json:1
 PASS  session.api.swarm_count — {"collectors":1,"thinkers":1,"editors":0,"reviewers":1}
-PASS  session.api.swarm_session — session-mxbocj30-1fdc8b, session-mxbocj30-1fdc8b, session-mxbocj30-1fdc8b
+PASS  session.api.swarm_session — session-mxbox9k6-9dd6e6, session-mxbox9k6-9dd6e6, session-mxbox9k6-9dd6e6
 PASS  session.api.swarm_complete — code-researcher:complete/0 · thinker:complete/0 · crosscheck:complete/0
 PASS  session.api.hierarchy_job — ["orchestrator"]
 PASS  session.api.hierarchy_complete — complete/0 
-PASS  session.api.hierarchy_dispatch — {"id":73,"t":"2026-12-06T10:04:13.384Z","type":"job.queued","jobId":"job-mxbocl9u-2a50c6","role":"department-manager","threadId":null,"parentId":"job-mxbockwp-7346ad","workspace":null}
+PASS  session.api.hierarchy_dispatch — {"id":72,"t":"2026-12-06T10:20:20.044Z","type":"job.queued","jobId":"job-mxboxb5q-9fa1cd","role":"department-manager","threadId":null,"parentId":"job-mxboxax6-6dc7ee","workspace":null}
 PASS  session.api.hierarchy_child — department-manager:complete/0
-PASS  session.api.hierarchy_team — {"id":87,"t":"2026-12-06T10:04:13.944Z","type":"job.queued","jobId":"job-mxboclpg-dce3e0","role":"team-lead","threadId":null,"parentId":"job-mxbocl9u-2a50c6","workspace":null}
+PASS  session.api.hierarchy_team — {"id":86,"t":"2026-12-06T10:20:20.535Z","type":"job.queued","jobId":"job-mxboxbjd-421e6e","role":"team-lead","threadId":null,"parentId":"job-mxboxb5q-9fa1cd","workspace":null}
 PASS  session.api.hierarchy_team_done — team-lead:complete/0
-PASS  session.api.hierarchy_dev — {"id":101,"t":"2026-12-06T10:04:14.494Z","type":"job.queued","jobId":"job-mxbocm4r-703fa0","role":"code-researcher","threadId":null,"parentId":"job-mxboclpg-dce3e0","workspace":null}
+PASS  session.api.hierarchy_dev — {"id":100,"t":"2026-12-06T10:20:21.017Z","type":"job.queued","jobId":"job-mxboxbwm-ed68e2","role":"code-researcher","threadId":null,"parentId":"job-mxboxbjd-421e6e","workspace":null}
 PASS  session.api.hierarchy_dev_done — code-researcher:complete/0
 PASS  session.api.swarm_orchestrator_job — {"jobs":["orchestrator"],"policy":{"collectors":4,"thinkers":1,"editors":2,"reviewers":3,"hierarchical":true,"orchestrator":true}}
-PASS  session.api.swarm_orchestrator_agent — {"state":"complete","exit":0,"agentId":"agent-mxbocis4-0f6851","agent":"orchestrator","agentState":"active"}
-PASS  session.api.swarm_orchestrator_run — {"id":154,"t":"2026-12-06T10:04:16.898Z","type":"agent.run","agentId":"agent-mxbocis4-0f6851","role":"orchestrator","jobId":"job-mxbocnw2-51a4e4"}
-PASS  session.api.swarm_orchestrator_child — {"id":163,"t":"2026-12-06T10:04:17.156Z","type":"job.queued","jobId":"job-mxboco6m-356657","role":"department-manager","threadId":null,"parentId":"job-mxbocnw2-51a4e4","workspace":null}
+PASS  session.api.swarm_orchestrator_agent — {"state":"complete","exit":0,"agentId":"agent-mxbox9b8-1c35dc","agent":"orchestrator","agentState":"active"}
+PASS  session.api.swarm_orchestrator_run — {"id":154,"t":"2026-12-06T10:20:23.067Z","type":"agent.run","agentId":"agent-mxbox9b8-1c35dc","role":"orchestrator","jobId":"job-mxboxdev-51fd18"}
+PASS  session.api.swarm_orchestrator_child — {"id":163,"t":"2026-12-06T10:20:23.272Z","type":"job.queued","jobId":"job-mxboxdnd-9f7029","role":"department-manager","threadId":null,"parentId":"job-mxboxdev-51fd18","workspace":null}
 PASS  session.api.swarm_orchestrator_bool — {"jobs":["orchestrator"],"state":"complete","exit":0,"error":null,"contractError":null}
 PASS  session.api.jobs_counted — 16
 PASS  session.api.close — closed

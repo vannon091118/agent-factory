@@ -214,3 +214,23 @@ Der letzte Audit (Research-Phase, sechs Bereiche) vergab 5.35–8.55 von 10.
 Schwächste Kategorie war durchgehend **Messbarkeit** (2.5–3.5). Genau die
 adressiert dieser Schnitt; die Bewertung selbst bleibt Aufgabe des nächsten
 Audits, nicht dieses Dokuments.
+
+## Verbraucher der Kennzahlen (Stand P2)
+
+Alle drei Zahlen stehen jetzt dort, wo man sie sieht: `GET /api/routing` liefert
+`routeRegret`, `contractRejectRate` und `contextLossRate` als `{value, level, samples}`,
+die UI zeigt sie im Key-Panel mit Level und Stichprobe, `n/a` bei fehlender Datenbasis
+(nicht `0 %`). Die Werte werden aus `lib/metrics.mjs` berechnet, nicht neu erfunden; der
+Report (`npm run weights:report`) rechnet mit derselben Quelle.
+
+Zwei Eigenschaften, die man kennen muss:
+
+- **Nur terminale Jobs** zählen in `contractRejectRate`. `queued`/`running` haben nichts
+  entschieden und würden die Rate künstlich drücken.
+- **Cache 3 s.** Ein frisch geschriebener Job erscheint bis zu drei Sekunden später.
+  Wer sofort nach einem Write liest, sieht den alten Wert — bewusst, damit die UI nicht
+  bei jedem Refresh drei Tabellen scannt.
+
+Die Reject-Quote beschreibt, wie sauber die Contracts sind, die **ankamen**; ein Modell
+ohne jeden Contract liegt bei `contractValidity 0.5` und wird über `reliability` und
+`availability` bestraft, nicht über diese Dimension.

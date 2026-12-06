@@ -669,3 +669,13 @@ von dort. Der Container schreibt ausschließlich nach `/data`, nie in den Projek
 - Die Patch-Schnittstelle ist ein Operator-Pfad, kein Modellwerkzeug und kein Shell-Ersatz: Ziel-Root nur per `FACTORY_PATCH_ROOT`, JSON-Daten statt Skripten, Rollback-Journal statt stillem Halbzustand. Gegen Stromausfall mitten im Rename ist sie nicht atomar.
 - Kein Streaming der Modellantwort — der Job ist asynchron, die UI liest den Trace.
 - SQLite reicht für einen Einzelplatz, nicht für Mehrbenutzerbetrieb.
+
+**Sicherheit und Release-Budget (P2):** Auf einer exponierten Bindung (`FACTORY_HOST`
+nicht Loopback) startet der Daemon nur mit `FACTORY_TOKEN`; alle mutierenden `/api/`-Routen
+verlangen dann `Authorization: Bearer <token>` oder `x-factory-token`, zeitkonstant
+verglichen. Wildcard-Origins (`0.0.0.0`, `::`, leer) werden immer abgewiesen. Auf Loopback
+gilt der Token nicht automatisch, weil die UI keinen sendet — `FACTORY_TOKEN_REQUIRED=1`
+schaltet ihn lokal scharf, `FACTORY_ALLOW_INSECURE_BIND=1` ist ausdrücklich nur für
+Wegwerf-Teststacks. `prepareMissionRelease` läuft nach der Lock-Freigabe mit einem
+Gesamtbudget (`FACTORY_RELEASE_SNAPSHOT_MS`, Default 20000) statt 30 s pro git-Aufruf;
+ein Budgetriss blockt die Mission mit Grund, statt den Event-Loop stillzulegen.

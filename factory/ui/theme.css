@@ -1013,3 +1013,11 @@ pre {
     transition-duration: 0.001ms !important;
   }
 }
+
+/* Kennzahlen im Key-Panel: Zahl, Level, Stichprobe. Ohne n kein Wert. */
+#metrics { margin-bottom: 10px; }
+#metrics .metric .lvl { margin-left: 6px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+#metrics .metric .lvl.ok { color: var(--signal); }
+#metrics .metric .lvl.warn { color: var(--warn); }
+#metrics .metric .lvl.escalate { color: var(--warn); }
+#metrics .metric .lvl.fail { color: var(--bad); }

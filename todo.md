@@ -1390,3 +1390,18 @@ inklusive `contracts.md` im Repo.
   Provider-Kette mit zwei routbaren Zielen in der lokalen `.env`; solange nur
   ein Ziel routbar ist, bleibt der Lauf bei 443/447.
 
+
+## Batch P2 (2026-12-06)
+
+- [x] Release-Pfad ohne `spawnSync`: `execFile` + Gesamtbudget, `prepareMissionRelease`
+  nach der Lock-Freigabe; `release-lock` **10/10** (Health-Proben max 57 ms während
+  eines 1,9-s-Snapshots).
+- [x] Release-Idempotenz atomar: `UNIQUE(scope_type, scope_id)`, `claimRelease()` mit
+  Konfliktpfad, `release.conflict` im Trace; Parallelfall belegt.
+- [x] Auth fail-closed auf exponierter Bindung (`FACTORY_TOKEN`), Wildcard-Origins 403,
+  abgewiesene Writes persistieren nicht; `auth-routes` **14/14**.
+- [x] Kennzahlen in `/api/routing` und UI (`{value, level, samples}`, `n/a` ohne Daten),
+  Nenner nur terminale Jobs; `routing-metrics` **12/12**.
+- [x] Docker-E2E seedet den Pool je Fall — **Lauf steht aus** (kein Docker hier).
+- [ ] Offen: acht Docker-Fälle einmal echt laufen; RPM-Fenster (5 s Wartezeit vs. 60 s);
+  `markMissionBlocked/Waiting` lock-frei; `POST /api/jobs` validiert weiter wenig.

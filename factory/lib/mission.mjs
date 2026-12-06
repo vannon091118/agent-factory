@@ -588,19 +588,44 @@ async function resumeMissionInner(id, input = {}) {
 
 export function advanceMissions() {
   return withMissionLock(async () => {
-    if (advancing) return []
+    if (advancing) return { advanced: [], releases: [] }
     advancing = true
     try {
       return await advanceMissionsInner()
     } finally {
       advancing = false
     }
+  }).then(async (result) => {
+    // Release-Vorbereitung laeuft NACH der Lock-Freigabe. Der Snapshot macht
+    // git-Aufrufe; unter dem Lock blockierte er Heartbeat, HTTP, resume und
+    // jeden zweiten Advance. Vor dem Schreiben wird der Zustand erneut gelesen,
+    // damit ein zwischenzeitlicher Advance kein zweites Release baut.
+    for (const intent of result.releases) await runPendingRelease(intent)
+    return result.advanced
   })
+}
+
+// Ein Intent ist eine Mission, die die Push-Stufe erreicht hat. Der Aufruf ist
+// idempotent: prepareMissionRelease findet ein bestehendes Release und gibt es
+// zurueck, statt ein zweites anzulegen.
+async function runPendingRelease({ missionId, index }) {
+  const current = get('SELECT * FROM missions WHERE id = ?', missionId)
+  // Nur der Zustand entscheidet: die Push-Stufe ist kein Modelljob, also bleibt
+  // stage_index auf der final-gate-Stufe stehen. Doppelte Vorbereitung faengt
+  // prepareMissionRelease selbst ab (bestehendes Release wird zurueckgegeben).
+  if (!current || current.state !== 'running') return
+  try {
+    const { prepareMissionRelease } = await import('./release-service.mjs')
+    await prepareMissionRelease(current)
+  } catch (error) {
+    await blockMission(current, 'push', `Release-Vorbereitung fehlgeschlagen: ${error.message}`, index)
+  }
 }
 
 async function advanceMissionsInner() {
   const missions = all(`SELECT * FROM missions WHERE state = 'running' ORDER BY created_at ASC`)
   const advanced = []
+  const releases = []
   for (const mission of missions) {
     // Eine Scope-Aenderung hat die alte Arbeit verworfen; sobald der
     // abgebrochene Stufenjob terminal ist, wird die Stufe unter der aktuellen
@@ -699,13 +724,9 @@ async function advanceMissionsInner() {
     }
     if (MISSION_STAGES[nextIndex].id === 'push') {
       // Die Push-Stufe ist kein Modelljob mehr: Sie wird ein persistentes
-      // Release-Gate. Ohne Repo/Remote bleibt der alte ehrliche Blocked-Pfad.
-      try {
-        const { prepareMissionRelease } = await import('./release-service.mjs')
-        await prepareMissionRelease(mission)
-      } catch (error) {
-        await blockMission(mission, 'push', `Release-Vorbereitung fehlgeschlagen: ${error.message}`, nextIndex)
-      }
+      // Release-Gate. Ohne Repo/Remote bleibt der ehrliche Blocked-Pfad.
+      // Der Snapshot selbst laeuft ausserhalb des Locks (runPendingRelease).
+      releases.push({ missionId: mission.id, index: nextIndex })
       advanced.push(mission.id)
       continue
     }
@@ -716,7 +737,7 @@ async function advanceMissionsInner() {
       await blockMission(mission, MISSION_STAGES[nextIndex].id, `Stufe ${nextIndex + 1} konnte nicht starten: ${error.message}`, nextIndex)
     }
   }
-  return advanced
+  return { advanced, releases }
 }
 
 export function missionSummary() {

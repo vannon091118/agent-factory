@@ -57,3 +57,11 @@ keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
 | `cancel-ledger.log` | `npm run test:cancel-ledger` | 8/8 — Cancel schreibt Ledger-Zeile, kein Contract-Reject |
 | `route-provenance.log` | `npm run test:route-provenance` | 8/8 — Fallback-Grund ehrlich, Ein-Route-Retry mit Trace, `session.digest` je Job |
 | `weights.log` | `node factory/test/weights.mjs` | 40/40 — `contextLossRate` aus Events, Escalation-Verbraucher deklariert |
+
+## Stand nach Batch P2 (2026-12-06)
+
+| Log | Kommando | Ergebnis |
+| --- | --- | --- |
+| `release-lock.log` | `npm run test:release-lock` | 10/10 — kein Event-Loop-Block, ein Release bei parallelen Prepares, Budgetriss mit Grund |
+| `auth-routes.log` | `npm run test:auth` | 14/14 — Token fail-closed, Wildcard-Origin 403, keine Persistenz abgewiesener Writes |
+| `routing-metrics.log` | `npm run test:routing-metrics` | 12/12 — drei Kennzahlen, `null`+`samples:0` ohne Daten, nur terminale Jobs |

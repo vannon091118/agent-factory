@@ -185,18 +185,18 @@ kein Bausteintest die Vertragsfrage stellt. Die Reihenfolge unten folgt daraus.
 
 | # | Kategorie | Note | Begründung |
 | --- | --- | --- | --- |
-| 1 | Vision-Treue (P0-Zahlen-Doktrin) | 6.50 | Anspruch wörtlich, Durchsetzung null; keine Kennzahl in der UI. |
+| 1 | Vision-Treue (P0-Zahlen-Doktrin) | 7.80 | Alle drei Kennzahlen in `/api/routing` und in der UI, ehrlich `n/a`; Durchsetzung bleibt freiwillig (kein Gate auf Eskalation). |
 | 2 | Vertrag/Gate-Korrektheit | 8.70 | Evidenz auflösbar (Form + Existenz), Warnungen transitiv, Kinder und Wurzel gleich streng; Blätter bewusst ohne scope-Pflicht. |
-| 3 | Lebenszyklus/Zustandssicherheit | 7.20 | Hängepfad geschlossen und getestet; zwei `blocked`-Auswege; `cancel` ohne Score; offen: `spawnSync`-git unter dem Lock. |
-| 4 | Routing/Scores | 8.50 | Deterministisch, idempotent, Advance konsistent; `contractValidity` semantisch zu eng. |
+| 3 | Lebenszyklus/Zustandssicherheit | 8.60 | Hängepfad geschlossen, Release nicht mehr blockierend und atomar (Unique-Index + Konfliktpfad), `cancel` gescort; offen: `markMissionBlocked/Waiting` lock-frei. |
+| 4 | Routing/Scores | 8.70 | Deterministisch, idempotent, Advance konsistent, `contractValidity` mit echtem Nenner, API-Rate nur über terminale Jobs. |
 | 5 | Provider/Keys/Kapazität | 8.00 | Keylos-Logik korrekt, Kapazität nur weich; Exit-Codes waren falsch (behoben). |
-| 6 | Testwahrheit | 8.00 | 28 rote Prüfungen genesen; +33 neue Checks (Gate 20, Cancel 8, Provenienz 8, Weights +5); Docker weiter unbelegt. |
-| 7 | Beobachtbarkeit/Provenienz | 7.70 | Fallback-Grund ehrlich, Ein-Route-Retry im Trace, `contextLossRate` mit Daten und Verbrauchern; UI-Anzeige fehlt. |
-| 8 | API/Auth/Validierung | 6.00 | Keine Auth, Origin-Ausstieg, `POST /api/jobs` validiert zwei Dinge, `cancel` umgeht das Gate. |
-| 9 | UI/Pool-Bedienung | 8.50 | Pool-Pflege vollständig, `weight 0` doppelt gesichert, keylos korrekt; Kennzahlen fehlen. |
-| 10 | Doku-Wahrheit/Drift | 7.50 | Stage-1-Contract angelegt, Zeilen nachgezogen, `llm`-Behauptung korrigiert, Coverage aktuell; Release-Pfad und RPM-Fenster undokumentiert offen. |
+| 6 | Testwahrheit | 8.30 | +43 weitere Checks (Release 10, Metriken 12, Auth 14, Pool-Seed); Docker-Fälle seeded, aber **nie gelaufen**. |
+| 7 | Beobachtbarkeit/Provenienz | 8.60 | Kennzahlen mit Level/Samples in API und UI, `session.digest` je Job, `release.conflict` im Trace, Budget-Abbruch mit Grund. |
+| 8 | API/Auth/Validierung | 8.30 | Token fail-closed auf exponierter Bindung, Wildcard-Origins verboten, abgewiesene Writes persistieren nicht; offen: `POST /api/jobs` validiert weiter wenig. |
+| 9 | UI/Pool-Bedienung | 8.60 | Pool-Pflege vollständig, Kennzahlen mit `n/a` im Panel, deklarierte Rollen statt Pseudo-Agenten; **nicht im Browser gesehen**. |
+| 10 | Doku-Wahrheit/Drift | 8.20 | Auth-Env, Release-Budget, Metrik-Cache und Kennzahlen-Anzeige dokumentiert; RPM-Fenster weiter nur im Ticket. |
 
-**Gesamt: 7.66 / 10.00** (nach Batch P1, Abschnitt 9). Merge-Schwelle 8.0 **nicht erreicht**. Das vorherige
+**Gesamt: 8.38 / 10.00** (nach Batch P2, Abschnitt 10). Merge-Schwelle 8.0 **erreicht** — mit zwei Bedingungen (Docker-Lauf, RPM-Fenster), siehe Abschnitt 10. Das vorherige
 S4-Audit (8.58) war zu großzügig in „Fehlerpfade": kein Test ließ `chat()` werfen,
 deshalb blieben zwei Referenzfehler unsichtbar. Die zwei P0-Reparaturen heben die Note
 nicht über die Schwelle, weil Auftrag 3–5 offen sind.
@@ -281,3 +281,39 @@ weil dieser Job keine Session-Notizen schreibt; der echte `dropped > 0`-Fall ist
 3. Docker: 8 Fälle ohne Lauf, keine Belege in `docs/evidence`.
 4. RPM-Fenster: Welle >100 Aufrufe/Minute stirbt nach 5 s Wartezeit mit Exit 3,
    obwohl das Fenster 60 s lang ist.
+
+## 10. Batch P2 (Release, Auth, Kennzahlen, Docker)
+
+- **Release entblockt:** `git()` nutzt `execFile` statt `spawnSync`, jeder Aufruf bekommt
+  den Rest eines **Gesamtbudgets** (Default 20 s, `FACTORY_RELEASE_SNAPSHOT_MS`), nicht
+  30 s pauschal; Budgetriss wirft `release_blocked` mit Klartext. `prepareMissionRelease`
+  läuft nach der Lock-Freigabe (`mission.mjs:590–607`), der Zustand wird frisch gelesen.
+- **Idempotenz atomar (Twin-Fund):** der erste Wurf war „lesen → 20 s Snapshot →
+  insert" ohne Transaktion, zwei Heartbeats konnten zwei Releases bauen. Jetzt
+  `UNIQUE(scope_type, scope_id)` + `CREATE UNIQUE INDEX IF NOT EXISTS` als Migration,
+  `claimRelease()` mit `ON CONFLICT`-Semantik und Gewinner-Rückgabe; der Verlierer
+  schreibt `release.conflict` und markiert nichts. `release-lock` **10/10**, inklusive
+  `Promise.all`-Parallelfall, genau einer DB-Zeile und belegtem Konfliktpfad.
+- **Auth fail-closed:** `FACTORY_TOKEN` erzwingt auf exponierter Bindung Bearer oder
+  `x-factory-token` (zeitkonstant, Längenprüfung **vor** `timingSafeEqual`); ohne Token
+  startet eine `0.0.0.0`-Bindung nicht mehr. Wildcard-Origins (`0.0.0.0`, `::`, leer)
+  sind immer 403. Auf Loopback wird der Token nicht erzwungen, weil die UI keinen sendet
+  — `FACTORY_TOKEN_REQUIRED=1` schaltet das lokal scharf. `auth-routes` **14/14**.
+- **Kennzahlen sichtbar (Twin-Fund im Nenner):** `/api/routing` liefert `routeRegret`,
+  `contractRejectRate`, `contextLossRate` als `{value, level, samples}`, `null` ohne
+  Daten; die Rate zählt nur **terminale** Jobs (`0.4` bei 2/5 statt 2/13). UI zeigt
+  Zahl, Level, Stichprobe und `n/a`; deklarierte Rollen heißen `declared`. Cache 3 s,
+  im Code und in `docs/weights.md` dokumentiert. `routing-metrics` **12/12**.
+- **Docker:** alle acht Fälle seeden jetzt ihren Pool (`lmstudio/docker-stub-model`,
+  Fallback-Fälle zusätzlich `agnes/agnes-2.5-flash`), `FACTORY_ALLOW_INSECURE_BIND=1`
+  nur im Wegwerf-Teststack. **Nicht ausgeführt** — kein Docker in dieser Umgebung.
+
+**Regression:** `e2e` 80/80, `model-pool-ui` 35/35, `graph` 15/15, `mission` 20/20,
+`contract-gate` 20/20, `delegation-loop` 39/39, `session-api` 32/32, `model-pool` 62/62.
+
+**Bedingungen für den Merge (nicht verhandelbar):**
+1. Die acht Docker-Fälle müssen einmal echt laufen und ein Log hinterlassen. Der Seed
+   ist belegt, der Lauf nicht.
+2. RPM-Fenster: Welle >100 Aufrufe/Minute stirbt nach 5 s Wartezeit bei 60-s-Fenster.
+3. `markMissionBlocked`/`markMissionWaiting` laufen lock-frei — Zustandsrennen mit
+   `resume`/`PATCH scope` ist strukturell möglich, nicht ausgeschlossen.
