@@ -335,9 +335,9 @@ const ANKER = [
   ['factory/lib/orchestrator/api.mjs', 21, 'export function configureApi('],
   ['factory/lib/patcher/apply.mjs', 157, 'export function verifyBundle('],
   ['factory/test/verify.mjs', 43, 'const EXPECTED = {'],
-  ['factory/test/verify.mjs', 77, 'docker:'],
-  ['factory/test/verify.mjs', 84, 'const SELF_EXPECTED'],
-  ['factory/test/verify.mjs', 201, "'e2e'"],
+  ['factory/test/verify.mjs', 78, 'docker:'],
+  ['factory/test/verify.mjs', 85, 'const SELF_EXPECTED'],
+  ['factory/test/verify.mjs', 212, "run('e2e', 'e2e.mjs'"],
 ]
 const anchorFaults = []
 for (const [rel, line, needle] of ANKER) {

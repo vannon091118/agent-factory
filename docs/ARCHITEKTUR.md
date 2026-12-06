@@ -93,7 +93,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background}.mjs` | 345 + 296/173/90/101 Zeilen |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle`/`verifyBundle` in `patcher/apply.mjs:157` |
 | LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 312 Zeilen |
-| Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe Abschnitt 6.6 |
+| Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |
 | UI-Zustand | `factory/ui/app.js` | 178 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik |
 
@@ -193,7 +193,7 @@ sobald Behauptung und Code auseinanderlaufen.
 8. **`runJob` bleibt 209–838.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
    Auftrag mit eigener Baseline.
 
-## 6.6 Job-Exit-Codes — eine Zahl, eine Bedeutung
+### 6.1 Job-Exit-Codes — eine Zahl, eine Bedeutung
 
 Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Erschöpfung, Kontextbudget, jeder unbehandelte Fehler. Eine Zahl mit vier Bedeutungen kann keine Stelle gezielt behandeln. Die Belegung steht in genau einer Datei, `factory/lib/job-exit.mjs`:
 
