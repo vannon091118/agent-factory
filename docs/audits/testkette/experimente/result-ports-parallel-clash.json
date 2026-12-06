@@ -1,0 +1,24 @@
+{
+  "group": "ports",
+  "mode": "parallel",
+  "tag": "clash",
+  "wall": 40141,
+  "results": [
+    {
+      "suite": "delegation-loop.mjs",
+      "ms": 40141,
+      "code": 0,
+      "signal": null,
+      "pass": 39,
+      "fail": 0
+    },
+    {
+      "suite": "release-api.mjs",
+      "ms": 4107,
+      "code": 1,
+      "signal": null,
+      "pass": 6,
+      "fail": 0
+    }
+  ]
+}

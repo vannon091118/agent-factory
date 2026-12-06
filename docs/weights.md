@@ -142,14 +142,16 @@ npm run weights:report    # echter Report auf der lokalen DB
 npm run benchmark:weights -- --yes   # drei serielle Proben, echter Provider
 ```
 
-Der volle `npm test` meldet am 06.12.2026 **731 PASS / 3 FAIL (Exit 1, 222 s)**, bei
-erwarteten 742 nativen Prüfungen (`SUMMARY native_expected` in `factory/test/verify.mjs`):
-`release.branch_binding` (kein `gh`), `release-api` (kein Chromium) und
-`rotation.429-fallback-persisted` (Regressionsverdacht: `replaces_job_id`-Filter in
-`factory/lib/job-ledger.mjs:57–73` nimmt den NVIDIA-Fehlversuch aus dem Ledger).
-Der frühere Stand `PASS=300 FAIL=8` ist überholt. Der Gewichtsteil selbst meldet inzwischen
-`weights=40/40`; die vier damals roten Rotationsfälle waren Fixture-Arbeit und sind
-grün — die verbleibende rote Rotation hat eine andere Ursache (siehe oben).
+Der volle `npm test` meldet am 06.12.2026 mit dem parallelen Runner (4 Worker)
+**756 PASS / 4 FAIL / 11 not_run, Exit 1, 84,6 s** (seriell: 214 s) bei
+`native_expected=771` (`SUMMARY` in `factory/test/verify.mjs`). Rot sind `mission`
+(18/20: `mission.release_ready`, `mission.release_evidence`; das Release-Gate blockt
+ohne Git-Remote, `release-service.mjs:99-107` — ein Lauf mit echtem Remote ist nicht
+belegt), `release.branch_binding` (kein `gh`) und `release-api` (kein Chromium); die
+letzten zwei sind geprobte Umgebungslücken. Die Rotation selbst ist `9/9` grün, der
+frühere 429-Verdacht war eine veraltete Testannahme (siehe `MILESTONES.md`). Der frühere Stand
+`PASS=300 FAIL=8` ist überholt; der Gewichtsteil meldet `weights=40/40`.
+Messung und Logs: `docs/audits/testkette/runner-messung.md`.
 
 ### Benchmark (echter Lauf, 2026-12-06)
 

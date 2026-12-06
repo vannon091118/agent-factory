@@ -3,6 +3,10 @@
 Read-only Recherche, Stand 2026-12-06. Keine Datei außer diesem Bericht geändert, kein Testlauf gestartet.
 Alle Aussagen mit Pfad:Zeile; wo nur Prosa gilt, steht das ausdrücklich dabei.
 
+> Split-Hinweis (2026-12-06): Die `todo.md:NNN`-Angaben unten beziehen sich auf den
+> Stand **vor** dem TODO-Split. Die zitierten Abschnitte stehen jetzt in
+> `MILESTONES.md` (Archiv); verbindlich für offene Arbeit ist `todo.md`.
+
 ## 1. Was heute tatsächlich bewertet
 
 | Stufe | Mechanik | Was durchgesetzt wird | Was nur Prosa ist |

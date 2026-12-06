@@ -1,0 +1,40 @@
+{
+  "group": "daemon",
+  "mode": "parallel",
+  "tag": "p1",
+  "wall": 12005,
+  "results": [
+    {
+      "suite": "routing-metrics.mjs",
+      "ms": 10593,
+      "code": 0,
+      "signal": null,
+      "pass": 12,
+      "fail": 0
+    },
+    {
+      "suite": "rpm-window.mjs",
+      "ms": 12001,
+      "code": 0,
+      "signal": null,
+      "pass": 12,
+      "fail": 0
+    },
+    {
+      "suite": "job-input.mjs",
+      "ms": 4112,
+      "code": 0,
+      "signal": null,
+      "pass": 18,
+      "fail": 0
+    },
+    {
+      "suite": "auth-routes.mjs",
+      "ms": 10263,
+      "code": 0,
+      "signal": null,
+      "pass": 17,
+      "fail": 0
+    }
+  ]
+}

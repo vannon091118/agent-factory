@@ -1,0 +1,56 @@
+{
+  "group": "isolated",
+  "mode": "parallel",
+  "tag": "p2",
+  "wall": 3641,
+  "results": [
+    {
+      "suite": "hooks.mjs",
+      "ms": 3641,
+      "code": 0,
+      "signal": null,
+      "pass": 49,
+      "fail": 0
+    },
+    {
+      "suite": "domain.mjs",
+      "ms": 169,
+      "code": 0,
+      "signal": null,
+      "pass": 14,
+      "fail": 0
+    },
+    {
+      "suite": "weights.mjs",
+      "ms": 155,
+      "code": 0,
+      "signal": null,
+      "pass": 40,
+      "fail": 0
+    },
+    {
+      "suite": "job-ledger.mjs",
+      "ms": 1550,
+      "code": 0,
+      "signal": null,
+      "pass": 11,
+      "fail": 0
+    },
+    {
+      "suite": "contract-gate.mjs",
+      "ms": 2569,
+      "code": 0,
+      "signal": null,
+      "pass": 26,
+      "fail": 0
+    },
+    {
+      "suite": "patches.mjs",
+      "ms": 350,
+      "code": 0,
+      "signal": null,
+      "pass": 67,
+      "fail": 0
+    }
+  ]
+}
