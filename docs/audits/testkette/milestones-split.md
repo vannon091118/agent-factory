@@ -14,10 +14,16 @@ vor dem Split (1673 Zeilen, 38 Abschnitte).
 | `[x]` in todo.md | 3 | 3 |
 | `[ ]` in MILESTONES (Archiv) | 19 | 19 |
 | `[ ]` in todo.md (handelbar) | 55 | 55 |
-| offene Punkte byte-gleich | 55 | 55 |
+| offene Punkte vorhanden | 55 | 55 |
+| davon byte-gleich | 55 | 54 (einer nach dem Split als historisch markiert) |
 | Abschnitts-Hashes | 34 | 34 |
 
 Ergebnis: **PASS** — kein Textverlust, alle Hashes identisch.
+
+Nachtrag: Der kopierte Punkt „Voller Lauf, ehrlich eingeordnet“ wurde nach dem
+Split mit einem Historisch-Hinweis versehen, weil seine 736/2-Zahlen sonst als
+aktueller Stand lesbar wären. Kein Punkt entfällt; die 34 Abschnitts-Hashes und
+die vier behaltenen Abschnitte sind unverändert.
 
 ## Abschnitte
 
@@ -61,4 +67,3 @@ Ergebnis: **PASS** — kein Textverlust, alle Hashes identisch.
 | Batch P3 (2026-12-06) | 2 | 0 | `6d039c5b3aaf` | MILESTONES.md |
 | Batch P4 (2026-12-06) | 4 | 1 | `dde0f7320812` | MILESTONES.md |
 | main nachziehen, zweite Runde (2026-12-06) | 3 | 0 | `5f4aad512c65` | MILESTONES.md |
-

@@ -22,8 +22,8 @@ eine erfundene PR wären falsch. Deshalb endet dieser Schritt hier.
 ## Weg A: aus diesem Arbeitsbaum in das echte Repo
 
 ```bash
-git fetch <REPO_URL> --unshallow
-git merge-base --is-ancestor ef9e6f3 <BASE_BRANCH> || { echo "Basis fehlt"; exit 1; }
+git fetch <REPO_URL> <BASE_BRANCH> --unshallow
+git merge-base --is-ancestor ef9e6f3 FETCH_HEAD || { echo "Basis fehlt"; exit 1; }
 git push <REPO_URL> HEAD:refs/heads/testkette/parallel-runner
 ```
 
@@ -59,8 +59,9 @@ Commit-Bodies und die Identität `VANNON091118 <vannon.fs1993@gmail.com>`.
   `run()`-Blöcke ersetzt, `--jobs N` (Default 4), `--jobs 1` sequenziell.
 - Drei Sperren gegen gemeinsamen Zustand: `tmp-root` (`e2e`/`patch-api`),
   `port-7814` (`delegation-loop`/`release-api`), `rotation` (neun Fälle).
-- Grün/Rot-Entscheidung in `factory/test/runner-gate.mjs`; zwei Falschgrün-Pfade
-  geschlossen (`hooks` ohne `counts`-Key, Self-Suiten ohne Shortfall-Key).
+- Grün/Rot-Entscheidung in `factory/test/runner-gate.mjs`; drei Falschgrün-Pfade
+  geschlossen (`hooks` ohne `counts`-Key, Self-Suiten ohne Shortfall-Key,
+  pauschale Gap-Entschuldigung einer ganzen Suite).
   Timeout, Spawn-Fehler und `SIGINT`/`SIGTERM` killen die Prozessgruppe.
 - Sechs `daemon_health`-Prüfungen prüfen das echte `waitFor`-Ergebnis statt
   Literal `true`.
@@ -70,9 +71,9 @@ Commit-Bodies und die Identität `VANNON091118 <vannon.fs1993@gmail.com>`.
 ## Messung
 
 - Alt: **214.000 ms**, `native_expected=771 PASS=756 FAIL=4 not_run=11`, Exit 1.
-- Neu: **83.402–84.585 ms** (2,5–2,6×), identische `SUMMARY`/`GATE`. Sieben volle
-  Parallel-Läufe plus ein sequenzieller Lauf mit denselben Totals.
-- `npm run test:docs` Exit 0; Gate-Probe 9/9 PASS; Kill-Tree-Probe PASS.
+- Neu: **83.305–84.585 ms** (2,5–2,6×), identische Totals und identisches `GATE`.
+  Sieben volle Parallel-Läufe plus ein sequenzieller Lauf mit denselben Totals.
+- `npm run test:docs` Exit 0; Gate-Probe 14/14 PASS; Kill-Tree-Probe PASS.
 - Belege: `docs/audits/testkette/` (Baseline, Messung, Review, Gate-Härtung).
 
 ## Bekannt rot (nicht durch diesen PR verursacht)

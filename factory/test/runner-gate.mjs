@@ -11,6 +11,21 @@
 // entspricht und fuer die keine Umgebungsluecke belegt ist. Auch sie sind ein
 // harter Grund: eine Suite, die weniger Pruefungen schreibt, aber sauber mit 0
 // endet, darf nicht als Umgebungsfall durchgehen.
+// Eine Suite mit belegter Umgebungsluecke ist nur dann entschuldigt, wenn
+// JEDER ihrer FAILs zu genau dieser Luecke gehoert. Ein zusaetzlicher
+// Fehlschlag oder ein Abbruch ohne FAIL-Zeile bleibt ein harter Fehler; die
+// pauschale Suite-Freigabe war das dritte Falschgruen-Loch.
+const GAP_FAILS = {
+  release: (name, { gh }) => name === 'release.branch_binding' && !gh,
+  releaseApi: (name, { chromium }) => name === 'release.api.lauf' && !chromium,
+}
+
+export function excusedGapExit(key, failNames = [], external = {}) {
+  const isGapFail = GAP_FAILS[key]
+  if (!isGapFail || failNames.length === 0) return false
+  return failNames.every((name) => isGapFail(name, external))
+}
+
 export function decideGate({ failed, ranDocker, hardShortfalls = [], unexcused = [], hardExit = [], expectedMisses = [], envGaps = [] }) {
   if (!failed) return { failed: false, line: null }
 

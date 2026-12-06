@@ -1,8 +1,8 @@
 # Testkette: Baseline vs. neuer Runner
 
 Stand: 06.12.2026, Node v24.22.1, `npm ci` aus diesem Lockfile, dieser Arbeitsbaum
-(`ef9e6f3` plus Arbeitsstand). Dateistand nach Audit-2-Fix: `verify.mjs` **376**,
-`suites.mjs` **187**, `runner-gate.mjs` **29** Zeilen. Alle Zeiten sind Wanduhr,
+(`ef9e6f3` plus Arbeitsstand). Dateistand nach Audit-3-Fix: `verify.mjs` **383**,
+`suites.mjs` **187**, `runner-gate.mjs` **44** Zeilen. Alle Zeiten sind Wanduhr,
 alle Totals aus den `SUMMARY`-Zeilen der angegebenen Logs. Es wurde nichts
 geschätzt und nichts gerundet außer der Anzeige in Sekunden.
 
@@ -17,6 +17,7 @@ geschätzt und nichts gerundet außer der Anzeige in Sekunden.
 | Neuer Treiber, 4 Worker, nach Härtung | dito | **83.402 ms** | identisch | 1 | `runner-hardened-parallel.log` |
 | Neuer Treiber, 4 Worker, nach Gate-Fix | dito | **84.185 ms** | identisch | 1 | `runner-gate-parallel.log` |
 | Neuer Treiber, 4 Worker, nach Audit-2-Fix (`expectedMisses`) | dito | **83.697 ms** | identisch | 1 | `runner-gate2-parallel.log` |
+| Neuer Treiber, 4 Worker, nach Audit-3-Fix (echte Zahlen, Gap-Bindung) | dito | **83.305 ms** | identisch | 1 | `runner-final.log` |
 | Neuer Treiber, 6 Worker | `node factory/test/verify.mjs --jobs 6` | nicht gestoppt | identisch | 1 | — |
 
 Rohlogs sind kuratiert: aufbewahrt werden Baseline, sequenzieller Lauf, Härtung,
@@ -25,8 +26,9 @@ dieser Tabelle mit ihren Totals belegt; ihre Rohdateien waren redundant und wurd
 verworfen. Das senkt den Belegbestand von 98 Dateien/1,1 MB auf die tatsächlich
 zitierten Läufe.
 
-**Speedup: 214 s → 83,4–84,6 s = 2,54–2,57×** (83,4 s nach Härtung, 83,7 s nach
-Audit-2-Fix, 84,2 s nach Gate-Fix, 84,6 s im ersten 4-Worker-Lauf). Die `GATE`-Zeile ist in allen Läufen
+**Speedup: 214 s → 83,3–84,6 s = 2,54–2,57×** (83,3 s nach Audit-3-Fix, 83,4 s
+nach Härtung, 83,7 s nach Audit-2-Fix, 84,2 s nach Gate-Fix, 84,6 s im ersten
+4-Worker-Lauf). Die `GATE`-Zeile ist in allen Läufen
 `GATE    fail: mission, mission.release_ready, mission.release_evidence`.
 
 Die Suite-Zeiten im sequenziellen Lauf sind die Summe der `### <suite> <ms>ms`-
@@ -57,9 +59,10 @@ belegten Umgebungs-Gap (`release`, `releaseApi`). `hooks` liegt jetzt in
 `pass_with_environment_gaps` greift nur noch bei tatsächlich vorhandenen
 `envGaps`.
 
-Probe `experimente/gate-probe.mjs`: **9/9 PASS**, Exit 0 — inklusive
-„Exit 1 ohne FAIL-Zeile, keine Gap → fail“, „Docker nie downgraden“ und
-„Self-Suite 4/5 + Umgebungs-Gap → fail“ (`expectedMisses`).
+Probe `experimente/gate-probe.mjs`: **14/14 PASS**, Exit 0 — inklusive
+„Exit 1 ohne FAIL-Zeile, keine Gap → fail“, „Docker nie downgraden“,
+„Self-Suite 4/5 + Umgebungs-Gap → fail“ (`expectedMisses`) und drei Fällen für
+die Gap-Entschuldigung (nur der belegte FAIL, kein zusätzlicher, kein Abbruch).
 
 ## 3. Sperren
 

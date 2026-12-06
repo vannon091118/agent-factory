@@ -6,7 +6,8 @@ Zeilen), `factory/test/suites.mjs` (187 Zeilen) gegen
 `git show HEAD:factory/test/verify.mjs` (509 Zeilen). Alle
 Suiten-Dateien sind unverändert (`git status` nennt nur `verify.mjs` und die neue
 `suites.mjs`). Beweise: `baseline-verify.log`, `runner-sequential.log`,
-`runner-parallel*.log`, `runner-messung.md`.
+`runner-hardened-parallel.log`, `runner-gate-parallel.log`,
+`runner-gate2-parallel.log`, `runner-final.log`, `runner-messung.md`.
 
 ## Urteil
 

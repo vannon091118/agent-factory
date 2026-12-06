@@ -27,8 +27,11 @@ wenn keine externe Voraussetzung fehlte.
   als reine Funktion. `verify.mjs` importiert sie; die Ausgabetexte bleiben
   unverändert (`GATE    pass_with_environment_gaps: …` / `GATE    fail: …`).
 - **`hardExit`:** Timeout, Spawn-Fehler und Exit ≠ 0 werden pro Teil in einem
-  Set geführt — ausgenommen sind nur Keys mit belegtem `gapFor` (`release` ohne
-  `gh`, `releaseApi` ohne Chromium).
+  Set geführt. Eine Suite mit belegtem `gapFor` (`release` ohne `gh`,
+  `releaseApi` ohne Chromium) ist nur entschuldigt, wenn **jeder** ihrer FAILs
+  zum Namen der Lücke gehört (`excusedGapExit`: `release.branch_binding` bzw.
+  `release.api.lauf`). Ein zusätzlicher FAIL oder ein Abbruch ohne FAIL-Zeile
+  bleibt hart; FAIL-Zeilen werden auf stdout und stderr gelesen.
 - **Downgrade nur mit echter Lücke:** `!ranDocker && hardShortfalls leer &&
   unexcused leer && hardExit leer && envGaps.length > 0`. Ohne Umgebungslücke
   bleibt `failed` rot, auch wenn alle PASS-Zahlen stimmen.
@@ -45,7 +48,7 @@ wenn keine externe Voraussetzung fehlte.
 ## Beweise
 
 - `docs/audits/testkette/experimente/gate-probe.mjs`: 6/6 PASS, Exit 0 (Stand
-  Audit 1; nach Audit 2 auf 9/9 erweitert).
+  Audit 1; nach Audit 2 auf 9/9, nach Audit 3 auf 14/14 erweitert).
   Geprüft werden: `hooks` 48/49 + Exit 1 → fail; Exit 1 ohne FAIL-Zeile bei
   korrekten Zahlen → fail; nur `release`-Gap → `pass_with_environment_gaps`;
   sauberer Lauf → kein Gate-Text; `failed` ohne Ursachenliste und ohne Gap →
@@ -78,7 +81,10 @@ zählt außerdem `fail !== 0` jetzt als Fehler, nicht nur eine falsche Summary.
 
 **Probe:** `gate-probe.mjs` deckt den reproduzierten Fall ab
 (`self_shortfall_with_gap` → fail, `self_clean` → kein Gate,
-`expected_miss_with_gap` → fail) und läuft mit **9/9 PASS**, Exit 0.
+`expected_miss_with_gap` → fail), drei Fälle für die Gap-Entschuldigung
+  (genauer FAIL → entschuldigt, zusätzlicher FAIL → hart, Abbruch ohne FAIL →
+  hart) und ein hartes Exit in einer Gap-Suite → fail. Läuft mit **14/14 PASS**,
+  Exit 0.
 
 **Lauf:** `docs/audits/testkette/runner-gate2-parallel.log`, **83.697 ms**,
 43 Einheiten, `SUMMARY native_expected=771 PASS=756 FAIL=4 not_run=11`,

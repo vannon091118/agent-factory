@@ -14,7 +14,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decideGate } from './runner-gate.mjs'
+import { decideGate, excusedGapExit } from './runner-gate.mjs'
 import {
   EXPECTED,
   SELF_EXPECTED,
@@ -184,9 +184,15 @@ function account(unit, result) {
     console.error(`Verifikation ${unit.label}: Zeitlimit ${unit.timeoutMs} ms ueberschritten`)
   }
   // Ein Exit != 0 ist nur dann eine Umgebungsluecke, wenn `gapFor` sie fuer
-  // genau diesen Key belegt. Alles andere ist ein harter Fehler — auch wenn
-  // alle PASS-Zeilen zufaellig geschrieben wurden.
-  if ((result.error || result.timedOut || result.status !== 0) && !gapFor(unit.key)) {
+  // genau diesen Key belegt UND jeder FAIL zu dieser Luecke gehoert. Ein
+  // Abbruch ohne FAIL-Zeile oder ein zusaetzlicher Fehlschlag ist hart — auch
+  // wenn alle PASS-Zahlen zufaellig stimmen.
+  // FAIL Zeilen stehen je nach Suite auf stdout oder stderr; fuer die
+  // Gap-Entschuldigung zaehlen beide, sonst wird der belegte Chromium-Fehler
+  // als harter Abbruch missdeutet.
+  const unitFails = [...`${result.stdout}\n${result.stderr}`.matchAll(/^FAIL {2}(\S+)/gm)].map((match) => match[1])
+  const excused = excusedGapExit(unit.key, unitFails, external)
+  if (result.error || result.timedOut || (!excused && (unitFails.length > 0 || result.status !== 0))) {
     hardExit.add(unit.label)
   }
 
@@ -251,9 +257,10 @@ function account(unit, result) {
     console.error(`Verifikation ${unit.key}: erwartet ${unit.expected} PASS, war ${pass} PASS/${fail} FAIL`)
     failed = true
     if (!gapFor(unit.key)) expectedMisses.add(unit.key)
-  } else {
-    counts[unit.key] = pass
   }
+  // Auch rot bleibt die tatsaechliche Zahl sichtbar: 18/20 ist eine Aussage,
+  // 0/20 waere eine Luege ueber den Lauf.
+  counts[unit.key] = pass
 }
 
 // Begrenzter Pool. Eine benannte Sperre ist ein Mutex mit Kapazitaet 1: die
@@ -365,7 +372,7 @@ const envGaps = shortfalls.filter((key) => gapFor(key)).map((key) => `${key} (${
 const hardShortfalls = shortfalls.filter((key) => !gapFor(key))
 const unexcused = [...failNames].filter((name) => {
   if (name === 'release.branch_binding' && !external.gh) return false
-  if (name.startsWith('release.api.') && !external.chromium) return false
+  if (name === 'release.api.lauf' && !external.chromium) return false
   return true
 })
 const decision = decideGate({

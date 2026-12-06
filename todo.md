@@ -14,7 +14,7 @@ Grün/Rot-Entscheidung. Gemessen: **214 s → 83–85 s** bei identischer
 endet weiterhin mit Exit 1: `mission` 18/20, weil das Release-Gate ohne Git-Remote
 blockt (`release-service.mjs:99-107`, beide FAILs); ein Lauf mit echtem Remote ist
 nicht belegt. `release`/`release-api` sind Umgebungslücken (`gh`/Chromium fehlen).
-`npm run test:docs` Exit 0, Gate-Probe 9/9.
+`npm run test:docs` Exit 0, Gate-Probe 14/14.
 
 Offen bleiben: neun Suiten außerhalb des Gates, 37 eigene `ok()`-Helfer,
 20 eigene Daemon-Spawns, `pipeline-run.mjs` ohne Aufrufer, die Docker-Fälle
@@ -55,9 +55,10 @@ Liste. Herkunft jeweils über dem Block.
   Modell, keine Lese-API für verworfene Notizen, `promptPlan` noch nicht im
   Rollenaufbau verdrahtet, keine Embeddings/Vektorsuche, keine gealterten
   Routing-Strafen, kein visueller Typografie-Nachweis (kein Chromium hier).
-- [ ] **Voller Lauf, ehrlich eingeordnet:** `npm test` meldet am 06.12.2026 nach dem
-  UI-/Gate-/Ledger-Batch **Exit 0, 736 PASS / 2 FAIL** (native Erwartung 746,
-  `not_run=8`; Details im Abschnitt „Standardlauf nach UI-/Gate-Batch“). Die zwei FAILs
+- [ ] **Historisch (Stand jenes Batches, nicht der aktuelle Lauf):** `npm test`
+  meldete nach dem UI-/Gate-/Ledger-Batch **Exit 0, 736 PASS / 2 FAIL** (native
+  Erwartung 746, `not_run=8`; Details in `MILESTONES.md`, Abschnitt „Standardlauf
+  nach UI-/Gate-Batch“). Die zwei FAILs
   sind **geprobte** Umgebungslücken (`gh` fehlt, Chromium/Playwright fehlt) und werden als
   `GATE pass_with_environment_gaps` ausgewiesen; ein Fehlschlag ohne gedeckte Ursache
   liefert weiterhin Exit 1 (`GATE fail: <Teile>`). Der frühere „Regressionsverdacht“ im

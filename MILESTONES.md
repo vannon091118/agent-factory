@@ -11,6 +11,11 @@ Ein `[x]` belegt den damaligen Lauf seines Auftrags, nicht den heutigen Stand.
 Offene Punkte in den Abschnitten sind historischer Stand; verbindlich ist die
 Liste in `todo.md`.
 
+> Ursache der zwei `mission`-FAILs, Stand 2026-12-06: Das Release-Gate blockt
+> ohne Git-Remote (`release-service.mjs:99-107`); ein Lauf mit echtem Remote ist
+> nicht belegt. Ältere Abschnitte nennen „vorbestehend“ — das ist der damalige
+> Stand, keine heutige Ursachenangabe.
+
 ## Inhalt
 
 - Dieser Auftrag: Testkette zerlegt und parallelisiert (2026-12-06)

@@ -2,7 +2,7 @@
 // alte Fehler: Exit != 0, alle PASS-Zahlen stimmen, keine FAIL-Zeile, keine
 // Umgebungsluecke — das darf niemals "pass" werden.
 import assert from 'node:assert/strict'
-import { decideGate } from '../../../../factory/test/runner-gate.mjs'
+import { decideGate, excusedGapExit } from '../../../../factory/test/runner-gate.mjs'
 
 let failed = false
 function check(name, fn) {
@@ -112,6 +112,38 @@ check('expected_miss_with_gap', () => {
   })
   assert.equal(result.failed, true)
   assert.equal(result.line, 'GATE    fail: hooks')
+})
+
+// j) Genau der belegte Gap-Fail (`gh` fehlt, branch_binding) ist entschuldigt.
+check('gap_fail_exact', () => {
+  assert.equal(excusedGapExit('release', ['release.branch_binding'], { gh: false, chromium: true }), true)
+})
+
+// k) Ein zusaetzlicher FAIL in derselben Suite ist NICHT entschuldigt.
+check('gap_fail_extra', () => {
+  assert.equal(excusedGapExit('release', ['release.branch_binding', 'release.other'], { gh: false, chromium: true }), false)
+})
+
+// l) Ein Abbruch ohne FAIL-Zeile ist NICHT entschuldigt.
+check('gap_no_fail', () => {
+  assert.equal(excusedGapExit('release', [], { gh: false, chromium: true }), false)
+})
+
+// m) Chromium-Fail der Release-API ist entschuldigt, ein fremder nicht.
+check('gap_api_exact', () => {
+  assert.equal(excusedGapExit('releaseApi', ['release.api.lauf'], { gh: true, chromium: false }), true)
+  assert.equal(excusedGapExit('releaseApi', ['release.api.lauf', 'release.api.other'], { gh: true, chromium: false }), false)
+})
+
+// n) Ein harter Exit in einer Gap-Suite blockt den Downgrade.
+check('gap_suite_hard_exit', () => {
+  const result = decideGate({
+    failed: true, ranDocker: false,
+    hardShortfalls: [], unexcused: [], hardExit: ['release'],
+    expectedMisses: [], envGaps: ['release (gh fehlt)'],
+  })
+  assert.equal(result.failed, true)
+  assert.match(result.line, /^GATE {4}fail: release$/)
 })
 
 process.exitCode = failed ? 1 : 0
