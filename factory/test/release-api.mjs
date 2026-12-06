@@ -75,7 +75,7 @@ try {
   ok('release.api.modal_opens', evidence.includes('Evidenz') && evidence.includes('app.txt:1'), evidence || 'leer')
   // Automatisch geöffnet darf das Fenster den Fokus nicht aus dem Composer ziehen.
   const autoFocus = await page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || '')
-  ok('release.api.auto_open_keeps_focus', autoFocus !== 'release-close', autoFocus)
+  ok('release.api.auto_open_keeps_focus', autoFocus === 'BODY', autoFocus)
   let approveBody = null
   await page.route('**/api/releases/**/approve', async (route) => {
     approveBody = JSON.parse(route.request().postData() || '{}')
@@ -110,6 +110,19 @@ try {
     id: document.activeElement?.id || document.activeElement?.tagName || '',
   }))
   ok('release.api.escape_closes_and_returns_focus', afterEscape.closed && focusIn === 'release-close' && afterEscape.id === 'release-open', `${focusIn}/${afterEscape.id}`)
+
+  // Queue-Weg: der geklickte Eintrag wird beim Neu-Rendern ersetzt. Der Fokus
+  // darf trotzdem nicht im versteckten Fenster landen.
+  await page.click('#release-open')
+  await page.waitForSelector('#release-modal.open', { timeout: 5000 })
+  await page.click('#release-queue button[data-release-id]')
+  await page.waitForTimeout(250)
+  await page.keyboard.press('Escape')
+  const queueFocus = await page.evaluate(() => ({
+    closed: !document.getElementById('release-modal').classList.contains('open'),
+    id: document.activeElement?.id || document.activeElement?.tagName || '',
+  }))
+  ok('release.api.queue_open_returns_focus', queueFocus.closed && queueFocus.id === 'release-open', queueFocus.id)
 
   // Host-UI: Composer, Session, Job-Drawer. Kein Container, kein
   // Provider-Key: der Composer kommt aus /api/roles, die Session legt sich
