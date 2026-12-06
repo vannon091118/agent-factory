@@ -93,7 +93,8 @@ zählt außerdem `fail !== 0` jetzt als Fehler, nicht nur eine falsche Summary.
   (genauer FAIL → entschuldigt, zusätzlicher FAIL → hart, Abbruch ohne FAIL →
   hart), zwei Fälle für die PASS-Untergrenze (19/20 mit belegtem Gap-FAIL →
   entschuldigt, 18/20 → hart) und ein hartes Exit in einer Gap-Suite → fail.
-  Läuft mit **16/16 PASS**, Exit 0.
+  Läuft mit **16/16 PASS**, Exit 0 (Stand Audit 2; nach der Gap-Tabelle
+  20/20, siehe Nachtrag unten).
 
 **Lauf:** `docs/audits/testkette/runner-gate2-parallel.log`, **83.697 ms**,
 43 Einheiten, `SUMMARY native_expected=771 PASS=756 FAIL=4 not_run=11`,
