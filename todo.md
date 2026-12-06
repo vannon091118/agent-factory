@@ -8,6 +8,36 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
+## Dieser Auftrag: Leitstand-Bühne nach den Zielbildern
+
+Die sechs Varianten in `factory/ui/Target_version` waren die Vorlage; keine
+wurde verändert. Jede wurde einzeln in der Preview bei 1440×900 angesehen
+(cozy-feed zusätzlich 390×844), die Beobachtungen liegen als `ui/analysis/*.md`
+inklusive `contracts.md` im Repo.
+
+- [x] **Bühne statt Diagramm:** Der Schwarm läuft über drei Rasterzeilen,
+  Gesichter 60 Einheiten (rund 50 px) mit Namensschild aus Name, Rolle und
+  Statuswort; der neueste Forenbeitrag hängt als Sprechblase an seiner Figur.
+  Die Kanten tragen Farbe nur noch auf dem gerade laufenden Pfad.
+- [x] **Forum:** abgeleitete Etiketten FRAGE / ANTWORT / ERGEBNIS plus Fußzeile
+  mit Antwortzahl, Adressaten und Offen-Status — kein neuer Zustand.
+- [x] **Leiste:** Schlüsselzeilen untereinander, `rpm / limit` im Kopf; der
+  Zähler läuft nicht mehr rechts aus dem Panel.
+- [x] **Baseline nachgezogen:** `main` auf `origin/main` `edcfecb` (PR #10,
+  S1-Router), Feature-Branch `feat/s1-single-router` geprüft: 11 Commits und
+  50 Dateien (S4-Belege) sind **nicht** in `main` — bewusst nicht angefasst,
+  das ist fremder WIP. `feat/atomic-patch-interface` bleibt lokal liegen.
+- [x] **Tests auf dem neuen Stand:** `npm test` → 443 PASS, 4 FAIL,
+  `graph=15/15`, `patches=67/67`, `e2e=79/80`, `fallback=6/6`,
+  `keyless=7/7`. Die vier roten Fälle (`role.swap_job`, `cooldown.*`) sind
+  **Baseline**, kein Regress: mit derselben `factory/.env` scheitern sie im
+  unveränderten Worktree auf `edcfecb` identisch; ohne `.env` laufen die
+  Cooldown-Prüfungen 4/4 grün. Ursache ist die lokale Provider-Konfiguration,
+  nicht der Code dieses Schnitts.
+- [ ] **Offen (Umgebung):** `role.swap_job` und `cooldown.*` brauchen eine
+  Provider-Kette mit zwei routbaren Zielen in der lokalen `.env`; solange nur
+  ein Ziel routbar ist, bleibt der Lauf bei 443/447.
+
 ## Dieser Auftrag: S2 — keylose Kandidaten und A2
 
 - [x] **Eine Regel für Discovery und Ausführung:** `routableProvider()` in
@@ -65,6 +95,26 @@ damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 - [ ] **Offen (S3):** benannte Pools mit eigenem Gewicht je (Pool, Modell).
 - [ ] **Offen (S4):** `model_scores` zählt Provider-Versuche statt Job-Erfolge;
   erst danach Pool-UI und Kalibrierung.
+
+## Dieser Auftrag: main nachziehen, WIP einordnen
+
+`main` stand elf Commits hinter `origin/main`, und auf dem Branch
+`feat/atomic-patch-interface` hing ein abgebrochener Merge: `MERGE_HEAD` zeigte
+auf `origin/main`, die Konflikte in `factory/test/verify.mjs` und `todo.md` waren
+bereits aufgelöst, nur der Abschluss fehlte. Der Merge-Stand war byte-identisch
+mit dem Tree von `origin/main`; der Branch-Tip ist damit upstream vollständig
+enthalten.
+
+- [x] **`main` nachgezogen:** `624f5bb..cd8196e`, Fast-Forward ohne eigenen
+  Commit, danach `0 0` gegen `origin/main`.
+- [x] **Abgebrochener Merge verworfen, nicht dupliziert:** `git merge --quit`
+  statt Merge-Commit. Ein Commit hätte auf einem bei GitHub bereits gelöschten
+  Branch einen zweiten, inhaltsgleichen Merge erzeugt. Der Branch bleibt lokal
+  auf `cdc99a7` stehen; nichts ist unerreichbar.
+- [x] **Nachweis auf dem neuen Stand:** `npm run test:weights` und
+  `npm run test:patches` grün (Node v26.13.1). Der volle `npm test` lief nicht,
+  weil dieser Auftrag nichts pusht und der Lauf laut Commit `cd8196e` an `gh`,
+  Chromium und vier Rotation-Fixtures der Umgebung rot bleibt.
 
 ## Dieser Auftrag: Preview-Zugriff und Live-E2E
 
@@ -1192,6 +1242,20 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
   Akzeptanz. Eine strenge Pflichtfeld-Policy (fehlende Version = Fehler) gibt es
   nicht. Nicht gefixt, weil das eine Contract-Schema-/Migrationsentscheidung für
   alle bestehenden Jobs wäre.
+- [ ] **`stash@{0}` („audit2 ledger wip“) ist kaputt und nicht landbar.** Der
+  Stash ändert `factory/lib/patcher.mjs` (+64/−30: LF-neutraler Hash, Nachweis
+  über Serie/Ledger/`afterSha256`, Größen-Cap für `create`), ruft aber
+  `ledgerProof(...)` auf, ohne die Funktion mitzubringen. Belegt in einem
+  Wegwerf-Worktree: `node factory/test/patches.mjs` bricht mit `ReferenceError:
+  ledgerProof is not defined` ab. Textuell passt er sauber auf `main`; es fehlt
+  die Implementierung, nicht der Kontext. Entscheidung offen: fertigstellen oder
+  verwerfen — nicht stillschweigend anwenden.
+- [ ] **`patches/cozy_anime_b_ro_leitstand.html` ist lokal gelöscht, nicht
+  committet.** Die Datei ist ein Difffragment (beginnt mit
+  `<!-- ... existing code ... -->`, kein `<!doctype`, ausser diesem Eintrag keine
+  Referenz); die echte Seite ist die Variante mit ` (1)` im Dateinamen. Die
+  Löschung bleibt im Arbeitsbaum, weil ein Commit `main` wieder vor
+  `origin/main` setzen würde.
 
 ## Offene QUALITY-Punkte
 

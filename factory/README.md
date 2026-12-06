@@ -63,8 +63,13 @@ Tokenizer, Denken, Embedding/Rerank, RPM/TPM, Quelle/Trust), `capability-store.m
 den persistenten Snapshot, `model-router.mjs` Provider-Spread, Reservierungen und Score-Lernen,
 `session-repo.mjs` Sessions und den budgetierten Kontext-Digest sowie
 `config-view.mjs` die Provider-/Key-Ansicht. Die UI liegt in `ui/index.html` (Layout),
-`ui/theme.css`, `ui/app.js` als Einstieg sowie `ui/core.js` und `ui/config.js` als ES-Module;
-der Server liefert sie unter `/ui.css`, `/ui.js` und `/ui/*.js`. Der Leitstand aktualisiert
+`ui/theme.css` (Fläche und Mobile), `ui/app.js` als Einstieg sowie den ES-Modulen
+`ui/core.js`, `ui/config.js`, `ui/format.js`, `ui/cast.js`, `ui/characters.js`,
+`ui/domain.js`, `ui/graph.js`, `ui/panels.js`, `ui/release.js` und
+`ui/release-domain.js`; der Server liefert sie unter `/ui.css`, `/ui.js` und
+`/ui/<name>.js`. Die neun Chibi-Gesichter liegen als `ui/char-01.jpg` … `ui/char-09.jpg`
+daneben und gehen über dieselbe Allowlist (`/ui/<name>.<js|jpg|png|webp|svg|woff2>`,
+kein Pfad, kein Ordner); Bilder werden eine Stunde gecacht, Module nicht. Der Leitstand aktualisiert
 Status und Trace per Polling (1 s); `/api/events` bleibt als SSE-Endpunkt für externe
 Clients verfügbar, die UI öffnet aber keinen EventSource mehr.
 

@@ -1,9 +1,8 @@
 // Graph-/Netzansicht: isolierte SVG-Domaene der UI. Der Aufrufer reicht
 // Status, Routing, Board und den fokussierten View-Zustand hinein.
-import { identity } from '/ui/characters.js'
+import { glyphFor, identity } from '/ui/characters.js'
 import { $, esc } from '/ui/core.js'
-import { fmtNum, hue } from '/ui/format.js'
-import { glyphFor } from '/ui/characters.js'
+import { fmtNum } from '/ui/format.js'
 
 function providerLabel(provider) {
   // Registry-Name, nicht Host-Raten. Den Klammerzusatz nur fuer die enge
@@ -21,6 +20,28 @@ function loadState(ratio, cooling) {
 
 function edgeWidth(tokens) {
   return 1.4 + Math.min(6, Math.max(0, Math.log10((tokens || 0) + 10) - 0.6))
+}
+
+// Zwei Zeilen Sprechblase ohne Textmetrics: an Wortgrenzen, mit Ellipse.
+function bubbleLines(text, max = 30) {
+  const words = String(text || '').trim().split(/\s+/).filter(Boolean)
+  const lines = []
+  let line = ''
+  for (let i = 0; i < words.length; i++) {
+    const w = words[i]
+    if (!line) line = w
+    else if ((line + ' ' + w).length <= max) line += ' ' + w
+    else {
+      lines.push(line)
+      line = w
+      if (lines.length === 2) break
+    }
+  }
+  if (line && lines.length < 2) lines.push(line)
+  if (lines.length === 2 && words.join(' ').length > lines.join(' ').length) {
+    lines[1] = lines[1].slice(0, max - 1).trimEnd() + '…'
+  }
+  return lines.length ? lines : ['—']
 }
 
 export function renderGraph(status, routing, board = { threads: [] }, view = {}) {
@@ -72,9 +93,10 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
       }
     }
   }
-  const roles = [...new Set([...jobs.slice(0, 12).map((j) => j.role), ...boardRoles, ...(status.dynamic || [])])].slice(0, 5)
+  const roles = [...new Set([...jobs.slice(0, 12).map((j) => j.role), ...boardRoles, ...(status.dynamic || [])])].slice(0, 6)
   // Knoten sind Agenteninstanzen, nicht Rollen: mehrere Agenten duerfen dieselbe Rolle tragen.
-  const nodes = (status.agents || []).filter((a) => a.state === 'active').slice(0, 7)
+  const activeAgents = (status.agents || []).filter((a) => a.state === 'active')
+  const nodes = activeAgents.slice(0, 6)
   if (!nodes.length) {
     for (const role of roles) nodes.push({ id: 'role-' + role, role, owner: 'main', jobs: 0, tokens: 0, state: 'active' })
   }
@@ -86,13 +108,18 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     [...pairs].map(([k, v]) => [k, v.count, v.state]),
     live, totalRpm, limit, cooling, upTok, downTok, status.provider, status.running, status.dynamic,
     keys.map((k) => [k.key, k.rpm, k.learnedLimit, k.cooldownMs, k.tpm, k.inflight]),
+    threads.length ? [threads[threads.length - 1].id, threads[threads.length - 1].title] : null,
   ])
   if (sig === view.graphSig) return
   view.graphSig = sig
 
-  const W = 1200, H = 320
-  const dx = 610, dy = 160
-  const px = 1080, py = 160
+  // 1060x700: die Buehne ist drei Rasterzeilen hoch, also darf der Schwarm
+  // stehen statt zu kleben. Sechs Gesichter bekommen hier 60 Einheiten
+  // Durchmesser, rund 47 Pixel im Desktop-Raster.
+  const W = 1060, H = 560
+  if (typeof svg.setAttribute === 'function') svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H)
+  const dx = 800, dy = 280
+  const px = 975, py = 280
   const stroke = color === 'bad' ? 'var(--bad)' : color === 'warm' ? 'var(--warn)' : 'var(--signal)'
   const upW = edgeWidth(upTok)
   const downW = edgeWidth(downTok)
@@ -100,22 +127,29 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const parts = []
 
   parts.push('<defs><radialGradient id="aura"><stop offset="0%" stop-color="' + (color === 'signal' ? '#d7ff3f' : color === 'warm' ? '#ffb84d' : '#ff5d5d') + '" stop-opacity=".35"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient></defs>')
-  parts.push('<ellipse cx="' + dx + '" cy="' + dy + '" rx="190" ry="140" fill="url(#aura)" opacity="' + (live ? 0.5 : 0.16) + '"/>')
+  parts.push('<ellipse cx="' + dx + '" cy="' + dy + '" rx="250" ry="200" fill="url(#aura)" opacity="' + (live ? 0.5 : 0.16) + '"/>')
 
-  // Positionen: Orchestrator links, Agenten in der Spalte, Router rechts.
-  const yOf = new Map(nodes.map((a, i) => [a.id, nodes.length === 1 ? dy : 44 + i * ((H - 96) / (nodes.length - 1))]))
+  // Feste Anker: der Besitzer links, der Schwarm als Traube, Router rechts.
+  // Die Zwoelf-Uhr-Position bleibt frei fuer die Sprechblase.
+  const slots = [
+    { x: 300, y: 130 }, { x: 470, y: 120 }, { x: 640, y: 168 },
+    { x: 330, y: 390 }, { x: 500, y: 420 }, { x: 660, y: 380 },
+  ]
+  const posOf = new Map(nodes.map((a, i) => [a.id, slots[i % slots.length]]))
   const nodeOfRole = new Map()
   for (const a of nodes) if (!nodeOfRole.has(a.role)) nodeOfRole.set(a.role, a.id)
   const mainPosts = threads.filter((t) => t.author === 'main').length +
     threads.reduce((n, t) => n + (t.comments || []).filter((c) => c.author === 'main').length, 0)
 
-  // Der Eigentümer steht als Erstes — mit einer Kante zu jedem Agenten.
+  // Der Eigentuemer steht als Erstes — mit einer Kante zu jedem Agenten.
   parts.push('<g>' +
-    '<circle cx="92" cy="' + dy + '" r="31" fill="hsl(74 55% 12%)" stroke="hsl(74 70% 42%)" stroke-width="1.2"/>' +
-    '<circle class="ring" cx="92" cy="' + dy + '" r="40" stroke="hsl(74 70% 55%)"/>' +
-    '<text class="glyph" x="92" y="' + (dy + 3) + '" text-anchor="middle" fill="hsl(74 70% 80%)">OWN</text>' +
-    '<text class="node-label on" x="92" y="' + (dy + 52) + '" text-anchor="middle">orchestrator</text>' +
-    '<text class="edge-tag" x="92" y="' + (dy + 66) + '" text-anchor="middle">main · ' + mainPosts + ' beiträge</text>' +
+    '<circle cx="86" cy="' + dy + '" r="34" fill="hsl(74 55% 12%)" stroke="hsl(74 70% 42%)" stroke-width="1.2"/>' +
+    '<circle class="ring" cx="86" cy="' + dy + '" r="44" stroke="hsl(74 70% 55%)"/>' +
+    '<text class="glyph" x="86" y="' + (dy + 4) + '" text-anchor="middle" fill="hsl(74 70% 80%)">OWN</text>' +
+    '<rect class="plate" x="10" y="' + (dy + 44) + '" width="152" height="52" rx="10"/>' +
+    '<text class="plate-name" x="86" y="' + (dy + 62) + '" text-anchor="middle">orchestrator</text>' +
+    '<text class="plate-role" x="86" y="' + (dy + 76) + '" text-anchor="middle">main · ' + mainPosts + ' beiträge</text>' +
+    '<text class="plate-status" x="86" y="' + (dy + 89) + '" text-anchor="middle" fill="var(--dim)">' + (status.running ? 'arbeitet' : 'bereit') + '</text>' +
     '</g>')
 
   // Agenten sind untereinander über das Forum verbunden: offen, gelesen, geantwortet.
@@ -125,12 +159,15 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const idB = nodeOfRole.get(b)
     if (!idA || !idB) continue
     if (edge.state === 'done' && edge.count < 3) continue
-    const y1 = yOf.get(idA)
-    const y2 = yOf.get(idB)
+    const p1 = posOf.get(idA)
+    const p2 = posOf.get(idB)
+    if (!p1 || !p2) continue
     const col = edge.state === 'open' ? 'var(--warn)' : edge.state === 'fetched' ? '#9fd4ff' : edge.state === 'seen' ? 'var(--paper)' : 'var(--signal)'
-    const w = 1 + Math.min(3, edge.count * 0.5)
-    const arc = 'M 330 ' + y1 + ' C 462 ' + y1 + ', 462 ' + y2 + ', 330 ' + y2
-    parts.push('<path class="edge ' + (edge.state === 'open' ? 'flow live' : edge.state === 'done' ? '' : 'flow') + '" style="--dur:2.4s;color:' + col + ';opacity:' + (edge.state === 'done' ? '.2' : '.85') + '" stroke-width="' + w.toFixed(2) + '" d="' + arc + '"><title>' + esc(a + ' ↔ ' + b + ' · ' + edge.count + '× · ' + edge.state) + '</title></path>')
+    const w = 0.9 + Math.min(1.2, edge.count * 0.25)
+    const mx = (p1.x + p2.x) / 2 + 70
+    const my = (p1.y + p2.y) / 2
+    const arc = 'M ' + p1.x + ' ' + p1.y + ' Q ' + mx + ' ' + my + ' ' + p2.x + ' ' + p2.y
+    parts.push('<path class="edge ' + (edge.state === 'open' ? 'flow live' : edge.state === 'done' ? '' : 'flow') + '" style="--dur:2.4s;color:' + col + ';opacity:' + (edge.state === 'done' ? '.16' : '.55') + '" stroke-width="' + w.toFixed(2) + '" d="' + arc + '"><title>' + esc(a + ' ↔ ' + b + ' · ' + edge.count + '× · ' + edge.state) + '</title></path>')
   }
 
   // Delegation ist keine Forum-Kante: eigener Strich, eigene Farbe, direkt
@@ -148,10 +185,12 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const dkey = parentRole + '>' + job.role
     if (seenDeleg.has(dkey)) continue
     seenDeleg.add(dkey)
-    const y1 = yOf.get(idA)
-    const y2 = yOf.get(idB)
-    if (y1 === undefined || y2 === undefined) continue
-    parts.push('<path class="edge flow" stroke-dasharray="5 4" style="--dur:1.8s;color:#c9b8ff;opacity:.9" stroke-width="1.35" d="M 326 ' + y1 + ' C 390 ' + y1 + ', 390 ' + y2 + ', 326 ' + y2 + '"><title>' + esc('Delegation ' + parentRole + ' → ' + job.role) + '</title></path>')
+    const p1 = posOf.get(idA)
+    const p2 = posOf.get(idB)
+    if (!p1 || !p2) continue
+    const mx = (p1.x + p2.x) / 2 - 50
+    const my = (p1.y + p2.y) / 2
+    parts.push('<path class="edge flow" stroke-dasharray="5 4" style="--dur:1.8s;color:#c9b8ff;opacity:.5" stroke-width="1" d="M ' + p1.x + ' ' + p1.y + ' Q ' + mx + ' ' + my + ' ' + p2.x + ' ' + p2.y + '"><title>' + esc('Delegation ' + parentRole + ' → ' + job.role) + '</title></path>')
   }
 
   nodes.forEach((agent) => {
@@ -159,11 +198,11 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     // Kuro/Aoi sind Namen, keine zweite Knotenfarbe: der Tooltip nennt sie,
     // das sichtbare Label bleibt die Rolle. Zwei Instanzen teilen den Namen.
     const person = identity(role)
-    const y = yOf.get(agent.id)
-    const x = 300
+    const p = posOf.get(agent.id)
+    const x = p.x, y = p.y
     const doppelt = nodes.filter((n) => n.role === role).length > 1
     const handoff = runningJob && runningJob.agentId === agent.id
-      ? '<text class="edge-tag" x="' + (x - 78) + '" y="' + (y - 12) + '">' + upEst + fmtNum(upTok) + ' tok · ' +
+      ? '<text class="edge-tag" x="' + x + '" y="' + (y - 46) + '" text-anchor="middle">' + upEst + fmtNum(upTok) + ' tok · ' +
         Math.max(1, Math.round((runningJob.contextBytes || 0) / 1024)) + 'k ctx</text>'
       : ''
     const runningHere = status.running && jobs.find((j) => j.id === status.running)?.role === role
@@ -174,64 +213,109 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const jobCount = jobs.filter((j) => j.role === role).length
     const mainCol = st === 'open' ? 'var(--warn)' : st === 'seen' ? 'var(--paper)' : 'var(--signal)'
     const mainW = (1 + Math.min(4, jobCount * 0.55)).toFixed(2)
-    parts.push('<path class="edge ' + (active || st === 'open' ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (jobCount || st ? mainCol : 'var(--paper)') + '" stroke-width="' + mainW + '" d="M 124 ' + dy + ' C 186 ' + dy + ', 226 ' + y + ', 272 ' + y + '"/>')
-    const trunk = 'M ' + (x + 26) + ' ' + y + ' C ' + (x + 120) + ' ' + y + ', ' + (dx - 190) + ' ' + dy + ', ' + (dx - 34) + ' ' + dy
-    parts.push('<path class="edge ' + (active ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (active ? stroke : 'var(--paper)') + '" stroke-width="' + w.toFixed(2) + '" d="' + trunk + '"/>')
+    // Statuswort wie im Zielbild: eine Zeile, die den Zustand erzaehlt.
+    const word = st === 'open' ? 'wartet' : active ? 'arbeitet' : 'bereit'
+    const wordCol = st === 'open' ? 'var(--warn)' : active ? 'var(--signal)' : 'var(--dim)'
+    // Kanten sind Naehte, keine Leuchtraehen: nur die gerade laufende
+    // Verbindung traegt Farbe und Licht, der Rest bleibt Haarstrich.
+    parts.push('<path class="edge ' + (runningHere ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (runningHere ? mainCol : 'var(--paper)') + ';opacity:' + (runningHere ? '.8' : '.45') + '" stroke-width="' + (runningHere ? mainW : '1.1') + '" d="M 120 ' + dy + ' C ' + (150 + (x - 86) * 0.3) + ' ' + dy + ', ' + (x - 120) + ' ' + y + ', ' + (x - 34) + ' ' + y + '"/>')
+    const trunk = 'M ' + (x + 34) + ' ' + y + ' C ' + (x + 140) + ' ' + y + ', ' + (dx - 170) + ' ' + dy + ', ' + (dx - 44) + ' ' + dy
+    parts.push('<path class="edge ' + (runningHere ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (runningHere ? stroke : 'var(--paper)') + ';opacity:' + (runningHere ? '.85' : '.26') + '" stroke-width="' + (runningHere ? Math.min(2.6, w).toFixed(2) : '0.9') + '" d="' + trunk + '"/>')
+    // Das Gesicht ist die Figur, der Ring ihre Identitaetsfarbe. Der Glyph
+    // bleibt darunter liegen: faellt das Bild aus, steht der Monogramm-Rest da
+    // statt eines leeren Kreises.
+    const ring = person.accent
+    const clip = 'clip-' + String(agent.id).replace(/[^a-z0-9-]/gi, '')
     parts.push('<g class="agent' + (active ? ' active' : '') + (agent.id === view.focusAgent ? ' focus' : '') + '" data-agent="' + esc(agent.id) + '" style="cursor:pointer">' +
       '<title>' + esc(agent.role + (person.name !== agent.role ? ' · ' + person.name : '') + ' · ' + agent.owner + ' · ' + (agent.jobs || 0) + ' jobs · ' + fmtNum(agent.tokens || 0) + ' tok') + '</title>' +
       handoff +
-      '<circle cx="' + x + '" cy="' + y + '" r="17" fill="hsl(' + hue(role) + ' 55% 13%)" stroke="hsl(' + hue(role) + ' 55% 38%)" stroke-width="1"/>' +
-      '<circle class="ring" cx="' + x + '" cy="' + y + '" r="23" stroke="hsl(' + hue(role) + ' 70% 60%)"/>' +
-      '<text class="glyph" x="' + x + '" y="' + (y + 3) + '" text-anchor="middle" fill="hsl(' + hue(role) + ' 62% 78%)">' + esc(glyphFor(role)) + '</text>' +
-      '<text class="node-label' + (active ? ' on' : '') + '" x="' + x + '" y="' + (y + 28) + '" text-anchor="middle">' + esc((doppelt ? role + ' · ' + agent.id.slice(-3) : role) + (agent.owner && agent.owner !== 'main' ? ' · ' + agent.owner : '')) + '</text>' +
-      (st === 'open' ? '<circle cx="' + (x + 14) + '" cy="' + (y - 14) + '" r="4" fill="var(--warn)"/>' : '') +
-      (st === 'done' ? '<circle cx="' + (x + 14) + '" cy="' + (y - 14) + '" r="3.2" fill="var(--signal)" opacity=".75"/>' : '') +
+      '<defs><clipPath id="' + clip + '"><circle cx="' + x + '" cy="' + y + '" r="30"/></clipPath></defs>' +
+      '<circle cx="' + x + '" cy="' + y + '" r="30" fill="#171009" stroke="' + ring + '" stroke-opacity=".5" stroke-width="1"/>' +
+      '<text class="glyph" aria-hidden="true" x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" fill="' + ring + '">' + esc(glyphFor(role)) + '</text>' +
+      '<image class="portrait" href="' + person.portrait + '" x="' + (x - 30) + '" y="' + (y - 30) + '" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + clip + ')"/>' +
+      '<circle class="ring" cx="' + x + '" cy="' + y + '" r="38" stroke="' + ring + '"/>' +
+      '<rect class="plate" x="' + (x - 76) + '" y="' + (y + 44) + '" width="152" height="52" rx="10"/>' +
+      '<text class="plate-name" x="' + x + '" y="' + (y + 62) + '" text-anchor="middle">' + esc(doppelt ? person.name + ' · ' + agent.id.slice(-3) : person.name) + '</text>' +
+      '<text class="plate-role" x="' + x + '" y="' + (y + 76) + '" text-anchor="middle">' + esc(role + (agent.owner && agent.owner !== 'main' ? ' · ' + agent.owner : '')) + '</text>' +
+      '<text class="plate-status" x="' + x + '" y="' + (y + 89) + '" text-anchor="middle" fill="' + wordCol + '">' + word + '</text>' +
+      (st === 'open' ? '<circle cx="' + (x + 24) + '" cy="' + (y - 24) + '" r="5" fill="var(--warn)"/>' : '') +
+      (st === 'done' ? '<circle cx="' + (x + 24) + '" cy="' + (y - 24) + '" r="3.2" fill="var(--signal)" opacity=".75"/>' : '') +
       '</g>')
   })
 
+  // Neue Forumspost als Sprechblase an der Figur, die sie geschrieben hat.
+  // Unter der oberen Reihe, ueber der unteren — nie in die Nachbarreihe.
+  const newest = threads.length ? threads[threads.length - 1] : null
+  const speaker = newest && newest.author && newest.author !== 'main' ? nodeOfRole.get(newest.author) : null
+  const sp = speaker ? posOf.get(speaker) : null
+  if (sp && newest) {
+    const lines = bubbleLines(newest.title, 30)
+    const bw = 264
+    const bh = 30 + lines.length * 18
+    const bx = Math.max(10, Math.min(W - bw - 10, sp.x - bw / 2))
+    const by = sp.y < 280 ? sp.y + 112 : sp.y - bh - 42
+    const tailY = sp.y < 280 ? by : by + bh
+    const tail = sp.y < 280
+      ? '<path d="M ' + (sp.x - 8) + ' ' + tailY + ' L ' + (sp.x + 8) + ' ' + tailY + ' L ' + sp.x + ' ' + (tailY + 10) + ' Z"/>'
+      : '<path d="M ' + (sp.x - 8) + ' ' + tailY + ' L ' + (sp.x + 8) + ' ' + tailY + ' L ' + sp.x + ' ' + (tailY - 10) + ' Z"/>'
+    parts.push('<g class="bubble">' +
+      '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="12"/>' + tail +
+      '<text class="bubble-who" x="' + (bx + 14) + '" y="' + (by + 18) + '">' + esc((identity(newest.author).name || newest.author) + ' · ' + String(newest.status || 'offen')) + '</text>' +
+      lines.map((l, i) => '<text class="bubble-title" x="' + (bx + 14) + '" y="' + (by + 38 + i * 18) + '">' + esc(l) + '</text>').join('') +
+      '</g>')
+  }
+
   // Daemon
   parts.push('<g>' +
-    '<polygon class="core' + (live ? ' on' : '') + '" points="' + dx + ',' + (dy - 34) + ' ' + (dx + 40) + ',' + dy + ' ' + dx + ',' + (dy + 34) + ' ' + (dx - 40) + ',' + dy + '"/>' +
+    '<polygon class="core' + (live ? ' on' : '') + '" points="' + dx + ',' + (dy - 44) + ' ' + (dx + 44) + ',' + dy + ' ' + dx + ',' + (dy + 44) + ' ' + (dx - 44) + ',' + dy + '"/>' +
     '<text class="node-label on" x="' + dx + '" y="' + (dy + 3) + '" text-anchor="middle">FACTORY</text>' +
-    '<text class="node-label" x="' + dx + '" y="' + (dy + 52) + '" text-anchor="middle">' + (status.running ? 'arbeitet' : 'bereit') + '</text>' +
+    '<text class="node-label" x="' + dx + '" y="' + (dy + 62) + '" text-anchor="middle">' + (status.running ? 'arbeitet' : 'bereit') + '</text>' +
     '</g>')
 
   // Provider rechts
   const name = providerLabel(status.provider)
   parts.push('<g>' +
-    '<rect x="' + (px - 58) + '" y="' + (py - 26) + '" width="116" height="52" rx="4" fill="#0f1115" stroke="' + (live ? stroke : 'var(--hair)') + '"/>' +
-    '<text class="node-label on" x="' + px + '" y="' + (py - 2) + '" text-anchor="middle">' + esc(name) + '</text>' +
-    '<text class="edge-tag" x="' + px + '" y="' + (py + 13) + '" text-anchor="middle">' + esc((status.provider?.model || '').split('/').pop().slice(0, 13) + '…') + '</text>' +
+    '<rect x="' + (px - 60) + '" y="' + (py - 31) + '" width="120" height="62" rx="6" fill="#0f1115" stroke="' + (live ? stroke : 'var(--hair)') + '"/>' +
+    '<text class="node-label on" x="' + px + '" y="' + (py - 4) + '" text-anchor="middle">' + esc(name) + '</text>' +
+    '<text class="edge-tag" x="' + px + '" y="' + (py + 12) + '" text-anchor="middle">' + esc((status.provider?.model || '').split('/').pop().slice(0, 13) + '…') + '</text>' +
     '</g>')
 
   // Upstream / Downstream
-  const upPath = 'M ' + (dx + 40) + ' ' + (dy - 10) + ' C ' + (dx + 170) + ' ' + (dy - 95) + ', ' + (px - 170) + ' ' + (py - 95) + ', ' + (px - 60) + ' ' + (py - 12)
-  const downPath = 'M ' + (px - 60) + ' ' + (py + 12) + ' C ' + (px - 170) + ' ' + (py + 95) + ', ' + (dx + 170) + ' ' + (dy + 95) + ', ' + (dx + 40) + ' ' + (dy + 10)
+  // Die Daemon-Provider-Schleife bleibt eine Linse, kein Halo: zwei ruhige
+  // Boegen ueber und unter der Schluesselspur.
+  const upPath = 'M ' + (dx + 24) + ' ' + (dy - 30) + ' C ' + (dx + 50) + ' ' + (dy - 96) + ', ' + (px - 96) + ' ' + (py - 96) + ', ' + (px - 78) + ' ' + (py - 31)
+  const downPath = 'M ' + (px - 78) + ' ' + (py + 31) + ' C ' + (px - 96) + ' ' + (py + 96) + ', ' + (dx + 50) + ' ' + (dy + 96) + ', ' + (dx + 24) + ' ' + (dy + 30)
   const active = live ? 'flow live' : 'faint'
   parts.push('<path class="edge ' + active + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + upW.toFixed(2) + '" d="' + upPath + '"/>')
   parts.push('<path class="edge ' + active + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + downW.toFixed(2) + '" d="' + downPath + '"/>')
-  parts.push('<text class="edge-tag" x="' + (dx + 190) + '" y="' + (dy - 84) + '">anfrage <tspan fill="#e8e4dc">' + upEst + fmtNum(upTok) + '</tspan> tok</text>')
-  parts.push('<text class="edge-tag" x="' + (px - 240) + '" y="' + (py + 84) + '">zuletzt <tspan fill="#e8e4dc">' + fmtNum(downTok) + '</tspan> tok</text>')
-  parts.push('<text class="edge-tag" x="' + px + '" y="' + (py + 62) + '" text-anchor="middle">' +
+  parts.push('<text class="edge-tag" x="' + (dx + 90) + '" y="' + (dy - 128) + '">anfrage <tspan fill="#e8e4dc">' + upEst + fmtNum(upTok) + '</tspan> tok</text>')
+  parts.push('<text class="edge-tag" x="' + (dx + 90) + '" y="' + (dy + 136) + '">zuletzt <tspan fill="#e8e4dc">' + fmtNum(downTok) + '</tspan> tok</text>')
+  parts.push('<text class="edge-tag" x="' + px + '" y="' + (py + 68) + '" text-anchor="middle">' +
     (keys.length ? totalRpm + '/' + limit + ' rpm' + (cooling ? ' · cooldown' : '') : 'keine schlüssel') + '</text>')
   if (/^(127\.|localhost|0\.0\.0\.0|::1)/.test(host)) {
-    parts.push('<text class="edge-tag" x="' + px + '" y="' + (py + 100) + '" text-anchor="middle">über lokalen stub</text>')
+    parts.push('<text class="edge-tag" x="' + px + '" y="' + (py + 104) + '" text-anchor="middle">über lokalen stub</text>')
   }
 
-  // Schlüssel als Routing-Hops zwischen Daemon und Provider
+  // Schlüssel als Routing-Hops zwischen Daemon und Provider. Die Details
+  // stehen im Tooltip und im Schlüssel-Panel; hier zaehlt nur der Weg.
   const hopN = Math.min(keys.length, 4)
   keys.slice(0, 4).forEach((k, i) => {
-    const ratio = k.rpm / Math.max(1, k.learnedLimit)
-    const col = k.cooldownMs || ratio > 0.9 ? 'var(--bad)' : ratio > 0.6 ? 'var(--warn)' : 'var(--signal)'
-    const kx = 830
-    const ky = dy + (i - (hopN - 1) / 2) * 30
+    const kr = k.rpm / Math.max(1, k.learnedLimit)
+    const col = k.cooldownMs || kr > 0.9 ? 'var(--bad)' : kr > 0.6 ? 'var(--warn)' : 'var(--signal)'
+    const kx = 878
+    const ky = dy + (i - (hopN - 1) / 2) * 32
     const gerade = (runningJob && runningJob.key === k.key) || view.focusKey === k.key
-    parts.push('<circle class="keydot' + (k.inflight || gerade ? ' hot' : '') + '" cx="' + kx + '" cy="' + ky + '" r="' + (gerade ? 7.5 : 5.5) + '" stroke="' + col + '" stroke-width="' + (gerade ? 2.2 : 1.5) + '"><title>' +
+    parts.push('<circle class="keydot' + (k.inflight || gerade ? ' hot' : '') + '" cx="' + kx + '" cy="' + ky + '" r="' + (gerade ? 8 : 5.8) + '" stroke="' + col + '" stroke-width="' + (gerade ? 2.2 : 1.5) + '"><title>' +
       esc(k.key + ' · ' + k.rpm + '/' + k.learnedLimit + ' rpm · ' + fmtNum(k.tpm || 0) + ' tpm · ' + k.latency + ' ms · ' + (k.inflight || 0) + ' live') + '</title></circle>')
-    parts.push('<text class="edge-tag" x="' + (kx + 12) + '" y="' + (ky + 3) + '">' + esc(k.key) + ' · ' + k.rpm + '/' + k.learnedLimit + ' rpm' +
-      (k.inflight ? ' · ' + k.inflight + ' live' : '') + '</text>')
   })
-  parts.push('<text class="edge-tag" x="' + (W / 2) + '" y="' + (H - 6) + '" text-anchor="middle">dicke = payload · farbe = auslastung · richtung = fluss</text>')
+  if (keys.length) {
+    parts.push('<text class="edge-tag" x="878" y="' + (dy + 98) + '" text-anchor="middle">' +
+      keys.length + ' schlüssel · ' + keys.filter((k) => k.inflight).length + ' live</text>')
+  }
+  if (activeAgents.length > nodes.length) {
+    parts.push('<text class="edge-tag" x="16" y="' + (H - 14) + '">+' + (activeAgents.length - nodes.length) + ' weitere in der Akte</text>')
+  }
+  parts.push('<text class="edge-tag" x="' + (W / 2 + 140) + '" y="' + (H - 14) + '" text-anchor="middle">dicke = payload · farbe = auslastung · richtung = fluss</text>')
 
   svg.innerHTML = parts.join('')
   $('net-hint').textContent = live

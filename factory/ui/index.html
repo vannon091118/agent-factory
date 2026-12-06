@@ -2,47 +2,85 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#110d0a">
 <title>factory — Leitstand</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%23110d0a'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23d7ff3f'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/ui.css">
 </head>
 <body>
-<header>
+<a class="skip" href="#p-net">zum Schwarm springen</a>
+
+<header class="top">
   <div class="brand">
-    <span class="dot" id="dot"></span>
+    <span class="dot" id="dot" aria-hidden="true"></span>
     <span class="word">FACTORY</span>
     <span class="sub">Leitstand</span>
   </div>
-  <div class="metric"><span class="k">Queue</span><span class="v" id="m-queue">0</span></div>
-  <div class="metric"><span class="k">Läuft</span><span class="v sm" id="m-running">—</span></div>
-  <div class="metric"><span class="k">Pings</span><span class="v" id="m-pings">0</span></div>
-  <div class="metric rpm">
-    <span class="k">Requests / Minute</span>
-    <div class="rpmrow"><div class="bars" id="m-bars"></div><span class="v sm" id="m-rpm">0</span>
-      <div class="spark"><svg id="spark" viewBox="0 0 128 28" preserveAspectRatio="none"><polyline points="" /></svg></div>
+
+  <div class="kpistrip">
+    <div class="metric">
+      <span class="k">Queue</span>
+      <span class="v" id="m-queue">0</span>
+    </div>
+    <div class="metric wide">
+      <span class="k">Läuft</span>
+      <span class="v sm" id="m-running">—</span>
+    </div>
+    <div class="metric">
+      <span class="k">Pings</span>
+      <span class="v" id="m-pings">0</span>
+    </div>
+    <div class="metric rpm">
+      <span class="k">Requests / Minute</span>
+      <div class="rpmrow">
+        <div class="bars" id="m-bars"></div>
+        <span class="v sm num" id="m-rpm">0</span>
+        <div class="spark"><svg id="spark" viewBox="0 0 128 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="" /></svg></div>
+      </div>
+    </div>
+    <div class="metric model">
+      <span class="k">Modell</span>
+      <span class="v sm" id="m-model">—</span>
     </div>
   </div>
-  <div class="metric model"><span class="k">Modell</span><span class="v sm" id="m-model">—</span></div>
+
   <div class="clock" id="clock">--:--:--</div>
-  <button class="ghost" id="release-open" type="button">Freigaben</button>
+  <button class="ghost rel" id="release-open" type="button">Freigaben</button>
 </header>
 
 <main>
   <section class="panel net" id="p-net">
     <div class="phead">
       <h2>Schwarm</h2>
-      <button class="ghost" id="config">konfiguration</button>
-      <button class="ghost" id="hist">ruhestand</button>
-      <div class="legend">
+      <div class="legend" aria-label="Zustände der Zustellung">
         <span><i class="open"></i>zugestellt <b id="lg-delivered">0</b></span>
         <span><i class="fetched"></i>abgerufen <b id="lg-fetched">0</b></span>
         <span><i class="seen"></i>gelesen <b id="lg-seen">0</b></span>
         <span><i class="done"></i>geantwortet <b id="lg-done">0</b></span>
       </div>
+      <div class="pact">
+        <button class="ghost" id="config" type="button">konfiguration</button>
+        <button class="ghost" id="hist" type="button">ruhestand</button>
+      </div>
       <span class="hint"><span id="net-hint">kein Verkehr</span></span>
     </div>
     <div class="netwrap">
-      <svg id="graph" viewBox="0 0 1200 320" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Netzwerk aus Agenten, Daemon und Provider"></svg>
+      <!-- Fallback fuer den ersten Frame: graph.js setzt den viewBox aus W/H. -->
+      <svg id="graph" viewBox="0 0 1060 700" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Netzwerk aus Agenten, Daemon und Provider"></svg>
+    </div>
+    <div class="cast" aria-label="Besetzung">
+      <span class="k">Besetzung</span>
+      <img class="castface" src="/ui/char-01.jpg" alt="" width="26" height="26" loading="lazy" decoding="async" title="orchestrator · Kuro">
+      <img class="castface" src="/ui/char-02.jpg" alt="" width="26" height="26" loading="lazy" decoding="async" title="department-manager · Aoi">
+      <img class="castface" src="/ui/char-03.jpg" alt="" width="26" height="26" loading="lazy" decoding="async" title="team-lead · Ren">
+      <img class="castface" src="/ui/char-04.jpg" alt="" width="26" height="26" loading="lazy" decoding="async" title="thinker · Sora">
+      <img class="castface" src="/ui/char-05.jpg" alt="" width="26" height="26" loading="lazy" decoding="async" title="atomizer · Mio">
+      <img class="castface" src="/ui/char-06.jpg" alt="" width="26" height="26" loading="lazy" decoding="async" title="editor · Yui">
+      <img class="castface" src="/ui/char-07.jpg" alt="" width="26" height="26" loading="lazy" decoding="async" title="crosscheck · Nao">
+      <img class="castface" src="/ui/char-08.jpg" alt="" width="26" height="26" loading="lazy" decoding="async" title="static-analyst · Hana">
+      <img class="castface" src="/ui/char-09.jpg" alt="" width="26" height="26" loading="lazy" decoding="async" title="test-agent · Rin">
     </div>
   </section>
 
@@ -84,13 +122,19 @@
   </section>
 
   <section class="panel ledger" id="p-ledger">
-    <div class="phead"><h2>Vorgänge</h2><span class="hint">Klick öffnet die Akte</span></div>
+    <div class="phead">
+      <h2>Vorgänge</h2>
+      <span class="hint">Klick öffnet die Akte</span>
+    </div>
     <div id="jobs" class="rows"></div>
-    <div class="hints"><b>1</b> Netz <b>2</b> Vorgänge <b>3</b> Board <b>4</b> Strom <b>5</b> Schlüssel · <b>/</b> Auftrag · <b>p</b> pausieren · <b>r</b> neu</div>
+    <div class="hints"><b>1</b> Netz <b>2</b> Vorgänge <b>3</b> Forum <b>4</b> Strom <b>5</b> Schlüssel · <b>/</b> Auftrag · <b>p</b> pausieren · <b>r</b> neu</div>
   </section>
 
   <section class="panel board" id="p-board">
-    <div class="phead"><h2>Forum</h2><span class="hint" id="board-count">—</span></div>
+    <div class="phead">
+      <h2>Forum</h2>
+      <span class="hint" id="board-count">—</span>
+    </div>
     <div id="threads"></div>
   </section>
 
@@ -98,49 +142,70 @@
     <div class="phead">
       <h2>Strom</h2>
       <div class="chips" id="filters">
-        <button class="chip on" data-f="all">alle</button>
-        <button class="chip" data-f="job">jobs</button>
-        <button class="chip" data-f="mission">mission</button>
-        <button class="chip" data-f="tool">tools</button>
-        <button class="chip" data-f="routing">routing</button>
-        <button class="chip" data-f="board">forum</button>
+        <button class="chip on" data-f="all" type="button">alle</button>
+        <button class="chip" data-f="job" type="button">jobs</button>
+        <button class="chip" data-f="mission" type="button">mission</button>
+        <button class="chip" data-f="tool" type="button">tools</button>
+        <button class="chip" data-f="routing" type="button">routing</button>
+        <button class="chip" data-f="board" type="button">forum</button>
       </div>
-      <button class="ghost" id="pause">pausieren</button>
+      <button class="ghost" id="pause" type="button">pausieren</button>
     </div>
-    <div class="ev head"><span class="t">Zeit</span><span class="type">Typ</span><span class="msg">Detail</span></div>
+    <div class="ev head" aria-hidden="true"><span class="t">Zeit</span><span class="type">Typ</span><span class="msg">Detail</span></div>
     <div id="events" class="stream" aria-live="polite"></div>
   </section>
 
   <section class="panel routes" id="p-routes">
-    <div class="phead"><h2>Schlüssel</h2><span class="hint">rpm / gelerntes Limit</span></div>
+    <div class="phead">
+      <h2>Schlüssel</h2>
+      <span class="hint">rpm / limit</span>
+    </div>
     <div id="keys"></div>
   </section>
 </main>
 
-<div class="composer">
-  <form id="jobform">
-    <select id="role" aria-label="Rolle"></select>
-    <select id="session" aria-label="Session"></select>
-    <select id="workspace" aria-label="Workspace"><option value="">Workspace wird geladen…</option></select>
-    <input id="project" list="project-list" placeholder="Projekt / Session-Label" autocomplete="off" title="Projektlabel fuer die Session; der Workspace wird oben ausgewaehlt (ohne Auswahl /project).">
-    <datalist id="project-list"></datalist>
-    <button class="ghost" type="button" id="new-session">session</button>
-    <button class="ghost" type="button" id="close-session">zu</button>
-    <button class="ghost" type="button" id="swarm">schwarm</button>
-    <button class="ghost" type="button" id="hierarchy">hierarchie</button>
-    <input id="task" placeholder="Auftrag — / fokussiert" autocomplete="off" required>
-    <input id="context" placeholder="Kontextrahmen (optional)" autocomplete="off">
-    <button class="primary" type="submit">einreihen</button>
-  </form>
-  <form id="boardform">
-    <input id="body" placeholder="Offener Punkt ins Forum" autocomplete="off" required>
-    <input id="mentions" placeholder="pings: crosscheck, editor" autocomplete="off">
-    <button type="submit">posten</button>
-  </form>
+<div class="dock">
+  <nav class="tabs" aria-label="Bereiche">
+    <a href="#p-net">Schwarm</a>
+    <a href="#p-ledger">Vorgänge</a>
+    <a href="#p-board">Forum</a>
+    <a href="#p-trace">Strom</a>
+    <a href="#p-routes">Keys</a>
+  </nav>
+
+  <div class="composer">
+    <form id="jobform">
+      <div class="crow">
+        <input id="task" placeholder="Auftrag — / fokussiert" autocomplete="off" required>
+        <button class="primary" type="submit">einreihen</button>
+        <button class="ghost more" type="button" id="composer-more" aria-expanded="false" aria-controls="jobform">mehr</button>
+      </div>
+      <div class="cadv">
+        <select id="role" aria-label="Rolle"></select>
+        <select id="session" aria-label="Session"></select>
+        <select id="workspace" aria-label="Workspace"><option value="">Workspace wird geladen…</option></select>
+        <input id="project" list="project-list" placeholder="Projekt / Label" autocomplete="off" title="Projektlabel fuer die Session; der Workspace wird oben ausgewaehlt (ohne Auswahl /project).">
+        <datalist id="project-list"></datalist>
+        <input id="context" placeholder="Kontextrahmen (optional)" autocomplete="off">
+        <button class="ghost" type="button" id="new-session">session</button>
+        <button class="ghost" type="button" id="close-session">zu</button>
+        <button class="ghost" type="button" id="swarm">schwarm</button>
+        <button class="ghost" type="button" id="hierarchy">hierarchie</button>
+      </div>
+    </form>
+    <form id="boardform">
+      <input id="body" placeholder="Offener Punkt ins Forum" autocomplete="off" required>
+      <input id="mentions" placeholder="pings: crosscheck, editor" autocomplete="off">
+      <button type="submit">posten</button>
+    </form>
+  </div>
 </div>
 
-<aside class="drawer" id="drawer" aria-hidden="true">
-  <header><h2 id="drawer-title">Akte</h2><button class="ghost" id="drawer-close" style="margin-left:auto">esc</button></header>
+<aside class="drawer" id="drawer" aria-hidden="true" aria-label="Akte">
+  <header>
+    <h2 id="drawer-title">Akte</h2>
+    <button class="ghost" id="drawer-close" type="button">esc</button>
+  </header>
   <div class="body" id="drawer-body"></div>
 </aside>
 
@@ -151,7 +216,7 @@
         <span class="label">Release-Gate</span>
         <h2 id="release-title">Freigabe</h2>
       </div>
-      <button class="ghost" type="button" id="release-close" style="margin-left:auto">später</button>
+      <button class="ghost" type="button" id="release-close">später</button>
     </header>
     <div class="release-body">
       <div class="release-queue" id="release-queue"></div>
@@ -182,7 +247,7 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script type="module" src="/ui.js"></script>
 </body>

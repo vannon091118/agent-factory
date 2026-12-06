@@ -181,12 +181,29 @@ async function handle(req, res) {
     return res.end(await readFile(WEIGHTING_JS, 'utf8'))
   }
 
-  if (route.startsWith('/ui/') && route.endsWith('.js')) {
+  // UI-Assets derselben Domaene: Module, Gesichter und spaeter Schriften.
+  // Dieselbe Allowlist wie zuvor, jetzt auch fuer Bilder — kein Pfad, kein
+  // Punkt im Namen, kein Ordner, also kein Ausbruch aus ./ui/.
+  if (route.startsWith('/ui/')) {
     const name = route.slice('/ui/'.length)
-    if (/^[a-z0-9-]+\.js$/.test(name)) {
+    const asset = /^([a-z0-9-]+)\.(js|jpg|jpeg|png|webp|svg|woff2)$/.exec(name)
+    if (asset) {
+      const type = {
+        js: 'text/javascript; charset=utf-8',
+        jpg: 'image/jpeg',
+        jpeg: 'image/jpeg',
+        png: 'image/png',
+        webp: 'image/webp',
+        svg: 'image/svg+xml',
+        woff2: 'font/woff2',
+      }[asset[2]]
       try {
-        const source = await readFile(new URL(`./ui/${name}`, import.meta.url), 'utf8')
-        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
+        const source = asset[2] === 'js'
+          ? await readFile(new URL(`./ui/${name}`, import.meta.url), 'utf8')
+          : await readFile(new URL(`./ui/${name}`, import.meta.url))
+        // Bilder sind unveraenderlich und teuer; Module bleiben no-store, damit
+        // ein UI-Fix nicht am Browser-Cache haengt.
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': asset[2] === 'js' ? 'no-store' : 'public, max-age=3600' })
         return res.end(source)
       } catch {}
     }
