@@ -542,7 +542,11 @@ die Quelle, `model_scores` die Ableitung (`factory/lib/job-ledger.mjs`,
 `recordJobOutcome()`, `rebuildModelScores()`). `quality` kommt aus dem
 Job-Ergebnis, `contractValidity` (1 − Anteil Jobs ohne gültigen Contract) ist die
 sechste Vektor-Dimension; `contractRejectRate` wird daraus abgeleitet und nicht
-gespeichert.
+gespeichert. Ein ungültiger Contract ist auch eine Aussage über die Route: nach dem
+ersten Fehlschlag verlässt sie die Kette (`routing.contract_advance` im Trace), der
+nächste Versuch geht auf den nächsten Kandidaten. Bleibt nur eine Route übrig, läuft
+der Format-Retry auf ihr — ein kaputter JSON-Block ist dort reparierbar, ein
+strukturell unfähiges Modell nicht.
 `max_tokens`, Tool-Support und Kontextfenster kommen aus dem Template; optionale Header
 (z. B. OpenRouter `X-Title`) stehen im Template. Die Modell-Allowlist ist ein Overlay:
 `factory/providers/index.json` liefert die Default-Modelle, `provider_models` in SQLite

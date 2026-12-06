@@ -25,7 +25,13 @@ damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 - [x] **Keine Pool-UI:** S4 fasst `factory/ui` nicht an; `model-pool-ui` bleibt
   35/35. S3/Pool-UI bleibt gesperrt, bis die offenen S2-Aufträge (Keyless-Health,
   rote Suiten) geklärt sind.
-- [x] **Belege:** `npm run test:ledger` 9/9, `e2e` 80/80, `routing-live` 13/13,
+- [x] **Contract-Advance:** Nach dem ersten `invalid_contract` verlässt die
+gescheiterte Route die Kette (`routing.contract_advance` im Trace), der zweite
+Versuch läuft auf dem nächsten Kandidaten. Bleibt nur eine Route, bleibt der
+Format-Retry auf ihr. Beweis: `npm run test:contract-advance` 8/8 über die echte
+API (kaputter Contract → Prosa, zweiter Kandidat → gültig, Status `complete/0`,
+Stub-Zähler 1:1).
+- [x] **Belege:** `npm run test:ledger` 9/9, `test:contract-advance` 8/8, `e2e` 80/80, `routing-live` 13/13,
   `test:fallback` 6/6, `test:keyless` 7/7, `test:cooldown` 4/4, `test:models`
   62/62, `test:models:ui` 35/35, `test:weights` 35/35, `test:routing` 8/8,
   `routing-matrix` 7/7, `routing-db` 7/7. Rohlogs: `docs/evidence/S4/`,

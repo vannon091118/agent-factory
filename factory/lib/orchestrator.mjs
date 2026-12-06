@@ -783,6 +783,12 @@ async function runJob(job) {
       return true
     })
   })()
+  // Contract-Advance: Die Kette ist veraenderlich. Ein Contract-Fehler ist eine
+  // Aussage ueber die Route, nicht nur ueber den Text; eine gescheiterte Route
+  // verlaesst die Kette, damit der naechste Versuch einen anderen Kandidaten
+  // bekommt, statt dasselbe Modell dreimal dasselbe falsche Format liefern zu
+  // lassen.
+  let activeRoutes = [...routeQueue]
   if (!job.model && agent && !agent.model) {
     run('UPDATE agents SET model = ?, provider = ? WHERE id = ?', model.id, providerId, agent.id)
     agent.model = model.id
@@ -988,7 +994,7 @@ async function runJob(job) {
       model: job.model,
       providerId,
       allowGlobalBase,
-      routes: routeQueue,
+      routes: activeRoutes,
       maxSteps: config.maxSteps,
       limitRpm: Number(config.rpmLimit || 40),
       role: job.role,
@@ -1058,6 +1064,28 @@ async function runJob(job) {
       grund: contractError,
     })
     if (attempt < Number(config.contractRetries || 1)) {
+      // Contract-Advance: die ausgefuehrte Route fliegt raus, der naechste
+      // Versuch geht auf den naechsten Kandidaten. Gibt es keinen, bleibt der
+      // Format-Retry auf derselben Route - ein kaputter JSON-Block ist dort
+      // reparierbar, ein strukturell unfaehiges Modell nicht.
+      const failedProvider = response.provider || providerId
+      const failedModel = response.model || model.id
+      const before = activeRoutes.length
+      const remaining = activeRoutes.filter((route) => !(route.providerId === failedProvider && route.model.id === failedModel))
+      if (remaining.length && remaining.length < before) {
+        activeRoutes = remaining
+        await trace('routing.contract_advance', {
+          jobId: job.id,
+          role: job.role,
+          versuch: attempt + 1,
+          von: failedProvider,
+          vonModell: failedModel,
+          nach: activeRoutes[0].providerId,
+          nachModell: activeRoutes[0].model.id,
+          grund: String(contractError || '').slice(0, 200),
+          rest: activeRoutes.length,
+        })
+      }
       messages.push({ role: 'assistant', content: response.content || '' })
       messages.push({
         role: 'user',

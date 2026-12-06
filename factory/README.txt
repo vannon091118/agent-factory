@@ -50,7 +50,10 @@ begrenzter Warteversuch (config.keyWaitMs, Default 5000 ms), danach der Fehler.
 Gelernt wird aus dem Job-Ledger: jobs ist die Quelle, model_scores die Ableitung
 (job-ledger.mjs, recordJobOutcome, rebuildModelScores). quality kommt aus dem
 Job-Ergebnis; contractValidity ist die sechste Vektor-Dimension,
-contractRejectRate wird daraus abgeleitet.
+contractRejectRate wird daraus abgeleitet. Ein ungueltiger Contract ist eine
+Aussage ueber die Route: nach dem ersten Fehlschlag verlaesst sie die Kette
+(routing.contract_advance), der naechste Versuch geht auf den naechsten
+Kandidaten; bei nur einer Route bleibt der Format-Retry auf ihr.
 Das Board ist Pflicht: jeder Job schreibt vor dem Start agent_status=working und am Ende
 den CONTRACT.board-Status; der naechste Prompt liest Status, offene Aufgaben und Threads.
 Der Orchestrator haelt einen Heartbeat (Default 30 s), ist die persistente Default-Instanz
