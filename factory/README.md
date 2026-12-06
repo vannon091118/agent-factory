@@ -68,6 +68,15 @@ der Server liefert sie unter `/ui.css`, `/ui.js` und `/ui/*.js`. Der Leitstand a
 Status und Trace per Polling (1 s); `/api/events` bleibt als SSE-Endpunkt für externe
 Clients verfügbar, die UI öffnet aber keinen EventSource mehr.
 
+## Architektur
+
+Die belastbare Landkarte des Ist-Zustands — wer welche Wahrheit besitzt, wer wen
+importiert, wo die Nahtstellen liegen und welche Vertraege ein Umbau nicht
+brechen darf — steht in [`docs/ARCHITEKTUR.md`](../docs/ARCHITEKTUR.md). Jede
+Aussage dort traegt eine Datei-/Zeilenreferenz, unbelegte Bereiche sind
+explizit als solche markiert. Die Modulliste oben ist die Kurzfassung, nicht die
+Wahrheit.
+
 ## Persistenz
 
 Eine Datei, ein Schreiber, keine halben Zustände:

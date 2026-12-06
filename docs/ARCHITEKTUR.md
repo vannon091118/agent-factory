@@ -1,0 +1,183 @@
+# Architektur — Ist-Zustand
+
+Stand: `main` nach den Modularisierungs-PRs (#18, #19, #20). Dieses Dokument
+beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
+trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
+nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
+„nicht belegt".
+
+Zählbasis: 81 Module unter `factory/lib/**` (DFS über alle relativen
+`from './…'`-Kanten, maschinell gezogen), 16 UI-Dateien unter `factory/ui/`,
+drei Einstiegspunkte.
+
+## 1. Einstiegspunkte
+
+| Datei | Zeilen | Rolle |
+|---|---|---|
+| `factory/server.mjs` | 787 | HTTP-Daemon, statische UI, `/api/*` |
+| `factory/mcp.mjs` | 372 | MCP-Werkzeuge über stdio |
+| `factory/patch.mjs` | 153 | CLI für die Patch-Bundles |
+
+`server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
+nur flache Dateinamen — `factory/server.mjs:259`:
+`/^([a-z0-9-]+)\.(js|jpg|jpeg|png|webp|svg|woff2)$/`. **Deshalb liegen alle
+UI-Module flach in `factory/ui/`** (`graph-scene.js`, `jobform.js`, …). Ein
+Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
+
+Route-Tabelle: `/api/health` `server.mjs:282`, `/api/runs` `:292`,
+`/api/status` `:296`, `/api/workspaces` `:300`, `/api/agents` `:312`/`:316`,
+`/api/patches` `:329`, `/api/routing` `:390`, `/api/model-scores` `:394`,
+`/api/capabilities` `:407`, `/api/sessions` `:419`. Geschützte Lese-Routen:
+`server.mjs:218`.
+
+`mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
+Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.
+
+## 2. Schichten
+
+```
+Einstieg      server.mjs · mcp.mjs · patch.mjs
+                 │
+Orchestrierung  lib/orchestrator.mjs  ── orchestration/{api,manager,heartbeat,prompt,role-mode,status}
+                 │
+Dienste         lib/{mission,release-service,patcher,llm,swarm-service,self-repair}.mjs
+                 │
+Domäne          lib/{router,model-router,tools,job-queue,job-ledger,routing-policy,weighting,
+                    model-catalog,model-capabilities,providers,provider-settings,capability-*,
+                    session-repo,workspaces,agent-repo,board-repo,board-context,agent-state,
+                    env,config-view,keycheck,metrics,hooks,dispatch,records,roles}
+                 │
+Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.mjs · lib/trace.mjs
+```
+
+Kanten laufen nur nach unten; ein Modul importiert nie seinen Aufrufer.
+Belegt maschinell: **0 Zyklen** über 81 Knoten.
+
+Kantenzahl der schwersten Knoten (aus den `from`-Zeilen gezogen):
+`orchestrator.mjs` → 27 Ziele, `server.mjs` → 21, `mission.mjs` → 7 eigene
+Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
+
+## 3. Wer besitzt welche Wahrheit
+
+| Wahrheit | Datei | Beleg |
+|---|---|---|
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 327 Zeilen |
+| Migration/Backfill | `lib/db/migrate.mjs` | 77 Zeilen, `hasColumn`/`ensureColumn` |
+| Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
+| DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
+| Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
+| P0-Metriken | `lib/routing/metrics.mjs` | `routingMetrics`, 72 Zeilen |
+| Key-Wahl + 429/Cooldown | `lib/router.mjs` | `rpmLimitFor:107`, `providerCapacity:127`, `pickKey:179`, `observe:236` |
+| Gewichte (Vektor) | `lib/routing-policy.mjs` | `DEFAULT_WEIGHTS`, `SCOPE_WEIGHTS`, `resolveWeights`, `rankCandidates` |
+| Gewichts-Override aus `meta` | `lib/scoring/weights.mjs` | `weightsFor` einziger Export |
+| Modell-Scores (EWMA) | `lib/scoring/ledger.mjs` | `recordModelOutcome`, `loadScores`, `modelScores` |
+| Routenwahl | `lib/model-router.mjs` | `chooseRoute`, 192 Zeilen |
+| Tool-Schemata | `lib/tools/defs.mjs` | `TOOL_DEFS`, `toolDefsFor` |
+| Tool-Ausführung + Pfad-Guards | `lib/tools.mjs` | `execTool`, `assertWritableReal` |
+| Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY`, `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
+| Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:23` |
+| Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
+| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background}.mjs` | 345 + 296/173/90/101 Zeilen |
+| Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle`/`verifyBundle` in `patcher/apply.mjs:157` |
+| LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 312 Zeilen |
+| Trace | `lib/trace.mjs` | `trace:13` |
+| UI-Zustand | `factory/ui/app.js` | 178 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik |
+
+## 4. Nahtstellen: Hooks statt Rückimporte
+
+Der Orchestrator schiebt sich in seine Untermodule hinein, statt dass diese ihn
+importieren — sonst entstünde ein Zyklus:
+
+| Hook | definiert | gesetzt |
+|---|---|---|
+| `configureJobQueue` | `lib/job-queue.mjs:23` | `lib/orchestrator.mjs:40` |
+| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:71` |
+| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:74` |
+| `configureApi` | `lib/orchestrator/api.mjs:21` | `lib/orchestrator.mjs:75` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:903` |
+
+Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
+verschiebt Verhalten, nicht Struktur.
+
+## 5. Der verbleibende Monolith: `orchestrator.mjs`
+
+920 Zeilen, aufgeteilt in vier Blöcke:
+
+| Block | Zeilen | Umfang |
+|---|---|---|
+| `init()` | 77–156 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 157–199 | Manager-Heartbeat, Missions-/Release-Advance |
+| `runJob(job)` | 204–827 | 624 Zeilen Job-Lebenszyklus |
+| `pump()` | 830–899 | Worker-Pool |
+| `status()` | 903–905 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 907 | |
+
+**Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
+teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
+`state.dynamicRoles` (`orchestrator.mjs:44–48`, gesetzt `:80/:86/:87`, gelesen
+`:209/:219`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
+`releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
+`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 204–827. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
+Umbau mit eigener Baseline, kein Refactor.
+
+## 6. Verträge, die ein Umbau nicht brechen darf
+
+1. **Trace-Reihenfolge.** `lib/trace.mjs:13`; 25 Aufrufe in
+   `orchestrator.mjs:204–827`. Der Trace ist der einzige Zeuge für
+   Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
+   (`factory/test/verify.mjs:201` bindet `e2e.mjs` ein). Umsortieren ist eine
+   Verhaltensänderung.
+2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:44–48`. Ein Modul darf
+   ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.
+3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
+   Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
+   `server.mjs:296` und der UI.
+4. **Gate-Erwartungen.** `factory/test/verify.mjs:43–77` (`EXPECTED`) und
+   `:84` (`SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
+   senkt, um grün zu werden, hat nichts repariert.
+5. **Flache UI-Dateinamen.** `server.mjs:259`; jede neue UI-Datei muss dem
+   Muster `^[a-z0-9-]+\.js$` folgen.
+6. **429-/P2-Doktrin.** `router.mjs:24/40/51/65/80/107/127/179/236`:
+   Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,
+   `providerCapacity`, `pickKey`, `observe`. `failures === 0` plus
+   Fallback-Trace, Modell-Limit, inflight pro Key und RPM-Override sind
+   Nutzerentscheidungen — nicht Refactor-Material.
+7. **Patch-Bundles sind Zustandsbelege.** `factory/patches/*.json`, geprüft von
+   `verifyBundle` (`lib/patcher/apply.mjs:157`, prüft `edit.replace` im heutigen
+   Inhalt von `edit.path`). 24 von 28 Vor-Ankern existieren nach der
+   Modularisierung nicht mehr; `verify --all` prüft Anwesenheit, nicht
+   Replaybarkeit. Details im README-Abschnitt „Atomare Patch-Schnittstelle".
+8. **`runJob` bleibt 204–827.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
+   Auftrag mit eigener Baseline.
+
+## 7. Änderungsregeln für den nächsten Umbau
+
+1. Eine Wahrheit, eine Datei. Wird eine Tabelle, ein Gewicht oder eine
+   Statusmenge an zwei Stellen gepflegt, ist das ein Fehler, kein Feature.
+2. Kein Rückimport. Geteilter Zustand kommt als Hook oder Parameter herein.
+   Nachweis vor dem PR: DFS über alle `from './…'`-Kanten, 0 Zyklen.
+3. Neue UI-Dateien flach und kleingeschrieben (Abschnitt 6.5).
+4. Reine Extraktion ändert keine Signatur, keinen Payload und keine
+   Trace-Reihenfolge — und keine Assertion in `factory/test/**`.
+5. Gate-Zahlen werden reproduziert, nicht angepasst. `not_run` darf nicht
+   wachsen.
+6. Doku im selben PR wie der Code. Dieses Dokument ist Teil des Baums, nicht
+   Begleitmaterial.
+
+## 8. Nicht belegt
+
+Diese Bereiche sind in diesem Baum **nicht** nachgewiesen und werden hier
+ausdrücklich nicht als Fakt geführt:
+
+- **UI-Rendering.** Kein Browser in der Umgebung. Die UI-Suiten laden die
+  Module über DOM-Shims (`modelsUi`, `graph`); wie es im echten Browser
+  aussieht, ist [VERMUTUNG].
+- **Container-Betrieb.** Docker-Fälle laufen nicht: `docker=skip`,
+  `empty=skip`, acht Fälle ohne Artefakt.
+- **Release gegen GitHub und Browser-Lauf.** `release 0/20` und
+  `releaseApi 0/15` sind **ausgefallen**, nicht bestanden: `gh` fehlt,
+  Chromium fehlt (`factory/test/verify.mjs` markiert beide als
+  Umgebungslücken, Gate endet auf `pass_with_environment_gaps`).
+- **GitHub-Checks.** Auf dem gemergten Stand existieren keine Check-Runs
+  (`total_count = 0`). Ein grüner Haken ist damit nicht belegt.
