@@ -10,6 +10,12 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
+// Das Gate haengt an einer Pro-Klon-Konfiguration. Ein Hinweis ist billiger
+// als ein stiller Ausfall: wer den Hook nicht installiert, erfaehrt es hier.
+const hookPath = spawnSync('git', ['config', 'core.hooksPath'], { encoding: 'utf8' }).stdout.trim()
+if (hookPath !== '.githooks') {
+  console.error('Hinweis: Pre-Push-Gate nicht aktiv — `npm run hooks:install` setzt es.')
+}
 const ROTATION_CASES = [
   'routing-hot-peak-pinned',
   'routing-provider-model-candidates',
@@ -145,7 +151,7 @@ for (const [name, expected] of Object.entries(SELF_EXPECTED)) {
 //    FACTORY_DOCKER_E2E=1). Ohne Docker ist der native Lauf gruen und sagt
 //    ehrlich, dass die Containerabnahme nicht lief.
 if (!wantsDocker && !dockerOnly) {
-  console.log('SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (Pflicht, wenn Docker laeuft)')
+  console.log('SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)')
 } else {
   for (const caseId of DOCKER_CASES) {
     const env = { ...process.env, FACTORY_DOCKER_E2E_CASE: caseId }

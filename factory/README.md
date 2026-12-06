@@ -327,8 +327,8 @@ Prozessende auf. Ein gesetztes `COMPOSE_PROJECT_NAME` wird nicht uebernommen. `n
 fuehrt alle **neun** Rotationsfaelle, alle **acht** Docker-Faelle und danach den echten
 Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..7`
 oder eine Fall-ID moeglich. `npm test` laeuft nativ: ohne Docker ist der Lauf gruen und
-druckt `SKIP docker_e2e`; `FACTORY_DOCKER_E2E=0` ist kein Skip mehr, sondern laesst die
-Docker-Abnahme aus (sie laeuft nur mit `--docker` bzw. `FACTORY_DOCKER_E2E=1`). Der
+druckt `SKIP docker_e2e`; `FACTORY_DOCKER_E2E=0` laesst die Docker-Abnahme aus
+(sie laeuft nur mit `--docker` bzw. `FACTORY_DOCKER_E2E=1`), und nichts erzwingt sie. Der
 Rotationszähler liegt in `os.tmpdir()`.
 
 `npm run test:docker:empty` ist bewusst **nicht** Teil dieser Rotation: eigener
