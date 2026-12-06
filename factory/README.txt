@@ -47,6 +47,10 @@ Provider (ollama, lmstudio) sind seit S2 gleichberechtigte Kandidaten: eine Rege
 (routableProvider) fuer Scan und Ausfuehrung, kein Authorization-Header. Ein gesperrter
 Key beendet den Versuch nicht: erst die naechste Route, bei erschoepfter Kette ein
 begrenzter Warteversuch (config.keyWaitMs, Default 5000 ms), danach der Fehler.
+Gelernt wird aus dem Job-Ledger: jobs ist die Quelle, model_scores die Ableitung
+(job-ledger.mjs, recordJobOutcome, rebuildModelScores). quality kommt aus dem
+Job-Ergebnis; contractValidity ist die sechste Vektor-Dimension,
+contractRejectRate wird daraus abgeleitet.
 Das Board ist Pflicht: jeder Job schreibt vor dem Start agent_status=working und am Ende
 den CONTRACT.board-Status; der naechste Prompt liest Status, offene Aufgaben und Threads.
 Der Orchestrator haelt einen Heartbeat (Default 30 s), ist die persistente Default-Instanz

@@ -1,0 +1,39 @@
+# Belege S4 — Job-Ledger als Score-Wahrheit
+
+Stand: 2026-12-06. Alle Läufe auf dem Arbeitsstand dieses Branches, lokale Stubs,
+keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
+
+## Was bewiesen wird
+
+| Datei | Kommando | Ergebnis | Beweis |
+| --- | --- | --- | --- |
+| `job-ledger.log` | `npm run test:ledger` | 9/9 | `attempts` = Anzahl Jobs (nicht Route-Versuche); `quality` aus dem Job-Ergebnis; `contractRejectRate` 0.3333 und `vector.contractValidity` 0.6667 aus 2 sauberen + 1 Reject; gescheiterter Job → `quality 0`, aber `contractValidity 1`; Rebuild idempotent, entfernt Zeilen ohne Ledger-Basis; inkrementell nach neuem Job; Rangfolge bestraft Rejects bei gleicher Leistung |
+| `routing-fallback.log` | `npm run test:fallback` | 6/6 | S1-Rangfolge unverändert (Gewicht 10 verliert, Route 1 mit 500 → Route 2) |
+| `routing-keyless.log` | `npm run test:keyless` | 7/7 | S2 unverändert: keylos im Scan und in der Ausführung |
+| `routing-cooldown.log` | `npm run test:cooldown` | 4/4 | A2 unverändert: Cooldown führt zur nächsten Route oder zu einem Warteversuch |
+| `routing-policy.log` | `node factory/test/routing-policy.mjs` | 8/8 | 6 Dimensionen, Scope-Gewichtssumme 1, Skaleninvarianz |
+| `routing-db.log` | `node factory/test/routing-db.mjs` | 7/7 | Sample-Schreiber (Benchmark/Tests) unverändert funktionsfähig |
+| `routing-matrix.log` | `node factory/test/routing-matrix.mjs` | 7/7 | Matrix-Annahmen unverändert |
+| `weights.log` | `npm run test:weights` | 35/35 | Skalen, Eskalationsschwellen, `contractRejectRate`-Metrik unverändert |
+| `model-pool.log` | `npm run test:models` | 62/62 | Pool/Katalog/Vertrag unverändert |
+| `model-pool-ui.log` | `npm run test:models:ui` | 35/35 | **keine UI-Änderung** in S4; die Suite bleibt grün |
+| `e2e.log` | `node factory/test/e2e.mjs` | 80/80 | Daemon-Pfad: Job-Scores, no_key, Pin-Konstanz, Resume, Fallback |
+| `routing-live.log` | `node factory/test/routing-live.mjs` | 13/13 | 429 erzeugt einen Trace-Wechsel, aber **keinen** Job-Fehlschlag im Score |
+| `session-api.log` | `node factory/test/session-api.mjs` | 18 PASS / 9 FAIL | **vorbestehend**: `kein routbares Pool-Modell`, am unveränderten HEAD identisch |
+| `delegation-loop.log` | `node factory/test/delegation-loop.mjs` | 18 PASS / 20 FAIL | **vorbestehend**: derselbe Grund, Kaskade der Delegationskette |
+
+## Grenzen
+
+- Kein echter Provider-Call: alle Läufe nutzen `127.0.0.1`-Stubs. Live-Verhalten
+  (echte 429, Latenz, Tageslimits) ist nicht belegt.
+- `session-api` und `delegation-loop` bleiben rot; Grund älter als S1/S2/S4.
+- Der Rebuild (`rebuildModelScores()`) wird nicht beim Daemon-Start aufgerufen: er ist
+  Reparatur- und Beweispfad. Der Laufzeitpfad ist `recordJobOutcome(job.id)` nach dem
+  terminalen Job; beide schreiben absolute Ledger-Werte.
+- `recordModelOutcome()` bleibt als Sample-Schreiber für Benchmark und Tests. Er ist
+  **nicht** der Produktionspfad; Produktion leitet aus `jobs` ab.
+- Keine Pool-UI angefasst: S3/Pool-UI bleibt gesperrt, bis S4 abgenommen ist.
+
+## Prüfsummen
+
+`sha256sum *.log > checksums.sha256` nach dem letzten Lauf.

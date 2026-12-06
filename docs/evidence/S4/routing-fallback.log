@@ -1,0 +1,7 @@
+PASS  fallback.router_queue — ["agnes/agnes-2.5-flash","openrouter/nvidia/nemotron-3.5-lightning:free"]
+PASS  fallback.ranked_first — {"provider":"agnes","model":"agnes-2.5-flash","weight":1}
+PASS  fallback.raw_weight_loses — {"provider":"openrouter","model":"nvidia/nemotron-3.5-lightning:free","weight":10}
+PASS  fallback.executes_second_ranked — {"provider":"openrouter","model":"nvidia/nemotron-3.5-lightning:free","fallbacks":1}
+PASS  fallback.single_selector — llm.mjs exportiert keine zweite Auswahl
+PASS  fallback.order_observed — ["/agnes/v1/chat/completions","/openrouter/v1/chat/completions"]
+Routing-Fallback-Pruefungen gruen (S1: eine Rangfolge)

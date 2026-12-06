@@ -73,7 +73,7 @@ console.log(`PASS  routing.scope_weights_sum — ${Object.keys(SCOPE_WEIGHTS).le
 
 // Skalierung ist keine Aussage: doppelte Gewichte muessen denselben Score
 // ergeben, sonst kippt ein Override die Rangfolge ohne inhaltlichen Grund.
-const sample = { quality: 0.9, reliability: 0.8, speed: 0.4, efficiency: 0.6, availability: 0.3 }
+const sample = { quality: 0.9, reliability: 0.8, speed: 0.4, efficiency: 0.6, availability: 0.3, contractValidity: 0.3 }
 const doubled = Object.fromEntries(VECTOR_DIMENSIONS.map((key) => [key, DEFAULT_WEIGHTS[key] * 2]))
 const scaleDefault = vectorScore(sample, DEFAULT_WEIGHTS)
 const scaleDoubled = vectorScore(sample, doubled)
@@ -82,7 +82,7 @@ console.log(`PASS  routing.weight_scale_invariant — ${scaleDefault.toFixed(6)}
 
 // base {alle 1} ist kein Default-Ersatz, sondern ein uniformes Mittel: nach
 // Normierung wiegt jede Dimension 1/5. Der Score bleibt damit im Bereich [0,1].
-const uniform = resolveWeights('planning', { base: { quality: 1, reliability: 1, speed: 1, efficiency: 1, availability: 1 } })
+const uniform = resolveWeights('planning', { base: { quality: 1, reliability: 1, speed: 1, efficiency: 1, availability: 1, contractValidity: 1 } })
 const mean = VECTOR_DIMENSIONS.reduce((n, key) => n + sample[key], 0) / VECTOR_DIMENSIONS.length
 const uniformScore = vectorScore(sample, uniform)
 assert.ok(Math.abs(uniformScore - mean) < 1e-12, `${uniformScore} != ${mean}`)
@@ -93,11 +93,11 @@ console.log(`PASS  routing.base_uniform_mean — ${uniformScore.toFixed(6)}`)
 const twoScores = {
   'planning|nvidia|model-a': {
     provider: 'nvidia', model: 'model-a', attempts: 5, failures: 0,
-    vector: { quality: 0.9, reliability: 0.8, speed: 0.4, efficiency: 0.6, availability: 0.3 },
+    vector: { quality: 0.9, reliability: 0.8, speed: 0.4, efficiency: 0.6, availability: 0.3, contractValidity: 0.3 },
   },
   'planning|nvidia|model-b': {
     provider: 'nvidia', model: 'model-b', attempts: 5, failures: 0,
-    vector: { quality: 0.2, reliability: 0.9, speed: 0.9, efficiency: 0.9, availability: 0.9 },
+    vector: { quality: 0.2, reliability: 0.9, speed: 0.9, efficiency: 0.9, availability: 0.9, contractValidity: 0.9 },
   },
 }
 const candidates = [

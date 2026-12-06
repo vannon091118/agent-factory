@@ -40,8 +40,24 @@ den Report nicht.
 
 ### Routing
 
-- Der gelernte Vektor bewertet Qualität, Zuverlässigkeit, Geschwindigkeit,
-  Effizienz und Verfügbarkeit (Gewichte 0.40/0.22/0.12/0.08/0.18).
+- Der gelernte Vektor hat seit S4 **sechs** Dimensionen: Qualität,
+  Zuverlässigkeit, Geschwindigkeit, Effizienz, Verfügbarkeit und
+  **Contract-Gültigkeit** (Defaults 0.36/0.198/0.108/0.072/0.162/0.10).
+- Quelle der Scores ist das **Job-Ledger** (`jobs`), nicht der Provider-Versuch:
+  ein 429 auf Route A ist kein Ergebnis für Modell A, ein fertiger Job auf Route B
+  genau eines für B. `factory/lib/job-ledger.mjs` aggregiert, `recordJobOutcome()`
+  schreibt den absoluten Stand, `rebuildModelScores()` baut alle Zeilen neu auf.
+- `contractValidity` = 1 − Anteil Jobs ohne gültigen Contract. Die Rate selbst
+  (`contractRejectRate`) steht in `modelScores()` und im API-Payload; sie als
+  eigene Vektor-Dimension zu speichern wäre falsch, weil jede Dimension dieses
+  Vektors „höher ist besser“ bedeutet.
+- Beim Einbau wurde jede Scope-Gewichtung um den Contract-Anteil gleichmäßig
+  skaliert (Summe bleibt 1): `orchestration` 0.14, `review` 0.12, `coding` 0.10,
+  `test`/`planning`/`general`/`publish` 0.08, `research` 0.06. Kein Scope wurde
+  still umpriorisiert; die Reihenfolge der übrigen Dimensionen bleibt erhalten.
+- Eine Zeile ohne Ledger-Basis ist keine gelernte Wahrheit: der Rebuild entfernt
+  sie. Der inkrementelle Pfad (`recordJobOutcome`) und der Rebuild schreiben
+  denselben absoluten Wert.
 - Das Pool-Gewicht ist eine **Präferenz**, kein Faktor: `(w − 1) × 0.03`,
   also −0.03 bis +0.27. „10×“ war eine Lüge der Oberfläche und steht dort
   nicht mehr.

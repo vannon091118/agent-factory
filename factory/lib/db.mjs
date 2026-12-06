@@ -387,6 +387,9 @@ ensureColumn('agents', 'model TEXT')
 ensureColumn('agents', 'provider TEXT')
 ensureColumn('runs', 'outcome TEXT')
 ensureColumn('model_scores', 'peak_tokens INTEGER NOT NULL DEFAULT 0')
+// S4: Anzahl Jobs ohne gueltigen Contract je (Scope, Provider, Modell). Die
+// Rate selbst wird abgeleitet, der Zaehler ist die Rohwahrheit aus dem Ledger.
+ensureColumn('model_scores', 'contract_rejects INTEGER NOT NULL DEFAULT 0')
 ensureColumn('provider_models', 'stale INTEGER NOT NULL DEFAULT 0')
 // Vor dieser Spalte war das Gewicht die einzige Auswahl des Nutzers. Deshalb
 // bleiben alle manuellen Eintraege (auch pausierte) und alle per Fetch

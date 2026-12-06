@@ -1,0 +1,106 @@
+// S4: model_scores ist abgeleitet, nicht fortgeschrieben. Ein Job = ein
+// Ergebnis; ein 429 ohne Job ist kein Lernergebnis. quality kommt aus dem
+// Job-Ergebnis, contractRejectRate ist eine eigene Dimension.
+import path from 'node:path'
+import { rm, mkdir } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const TMP = path.join(ROOT, 'factory', 'test', '.job-ledger')
+await rm(TMP, { recursive: true, force: true })
+await mkdir(TMP, { recursive: true })
+process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
+process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
+process.env.FACTORY_PROVIDER = 'agnes'
+delete process.env.FACTORY_MODEL
+delete process.env.FACTORY_BASE_URL
+
+let failed = 0
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else {
+    failed += 1
+    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+try {
+  const { run, closeDb, get } = await import('../lib/db.mjs')
+  const { rebuildModelScores, recordJobOutcome, modelScores } = await import('../lib/model-router.mjs')
+  const { rankCandidates, SCOPE_WEIGHTS } = await import('../lib/routing-policy.mjs')
+
+  const at = (seconds) => new Date(Date.UTC(2026, 11, 6, 9, 0, seconds)).toISOString()
+  const job = (id, { role = 'orchestrator', provider = 'agnes', model = 'agnes-2.5-flash', state = 'complete', status = 'complete', exit = 0, ms = 2000, tokens = 1000, task = 'Stage planen und delegieren' } = {}) => {
+    run(
+      `INSERT INTO jobs(id, role, task, context, model, provider, state, status, exit, created_at, started_at, finished_at, usage)
+       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id,
+      role,
+      task,
+      model,
+      provider,
+      state,
+      status,
+      exit,
+      at(0),
+      at(0),
+      new Date(Date.parse(at(0)) + ms).toISOString(),
+      JSON.stringify({ prompt_tokens: tokens / 2, completion_tokens: tokens / 2 }),
+    )
+  }
+
+  // Zwei saubere Jobs, ein Contract-Reject: drei Jobs, nicht fuenf Route-Versuche.
+  job('job-a1')
+  job('job-a2')
+  job('job-a3', { state: 'complete_with_errors', status: 'invalid_contract', exit: 95, ms: 4000, tokens: 3000 })
+  // Ein hart gescheiterter Job: quality 0, aber kein Contract-Reject.
+  job('job-b1', { provider: 'nvidia', model: 'nvidia/test-model', state: 'failed', status: 'failed', exit: 99, ms: 5000, tokens: 500 })
+  // Ein manuell gesetzter Score ohne Job: keine gelernte Wahrheit.
+  run(
+    `INSERT INTO model_scores(scope, provider, model, attempts, valid, failures, total_ms, total_tokens, peak_tokens, vector, updated_at)
+     VALUES ('orchestration', 'fake', 'fake-model', 9, 9, 0, 1, 1, 1, '{"quality":1}', ?)`,
+    at(10),
+  )
+
+  const written = rebuildModelScores()
+  const agnes = modelScores('orchestration').find((row) => row.provider === 'agnes')
+  const nvidia = modelScores('orchestration').find((row) => row.provider === 'nvidia')
+
+  ok('ledger.attempts_is_jobs', agnes?.attempts === 3, JSON.stringify({ attempts: agnes?.attempts }))
+  ok('ledger.contract_reject_rate', agnes?.contractRejects === 1 && agnes?.contractRejectRate === 0.3333, JSON.stringify({ rejects: agnes?.contractRejects, rate: agnes?.contractRejectRate }))
+  ok('ledger.contract_dimension', agnes?.vector?.contractValidity === 0.6667, JSON.stringify(agnes?.vector))
+  ok('ledger.quality_from_jobs', agnes?.vector?.quality === 1 && agnes?.vector?.reliability === 0.6667, JSON.stringify({ quality: agnes?.vector?.quality, reliability: agnes?.vector?.reliability }))
+  ok('ledger.failed_job_quality_zero', nvidia?.vector?.quality === 0 && nvidia?.vector?.availability === 0 && nvidia?.contractRejectRate === 0, JSON.stringify(nvidia?.vector))
+  ok('ledger.no_orphan_rows', !written.some((row) => row.provider === 'fake') && !get(`SELECT 1 AS x FROM model_scores WHERE provider = 'fake'`), `${written.length} Zeilen aus dem Ledger`)
+
+  const derived = () => JSON.stringify(modelScores('orchestration').map((row) => ({ provider: row.provider, attempts: row.attempts, vector: row.vector, rejects: row.contractRejects })))
+  const before = derived()
+  rebuildModelScores()
+  ok('ledger.rebuild_idempotent', before === derived())
+
+  // Inkrementell: ein neuer Job aktualisiert genau seine Zeile, ohne Rebuild.
+  job('job-a4', { ms: 2000, tokens: 1000 })
+  recordJobOutcome('job-a4')
+  const grown = modelScores('orchestration').find((row) => row.provider === 'agnes')
+  ok('ledger.incremental_from_ledger', grown?.attempts === 4 && grown?.vector?.contractValidity === 0.75, JSON.stringify({ attempts: grown?.attempts, contractValidity: grown?.vector?.contractValidity }))
+
+  // Rangfolge: der Reject-Kandidat verliert gegen den sauberen bei gleicher Leistung.
+  const clean = { vector: { quality: 1, reliability: 1, speed: 0.9, efficiency: 0.9, availability: 1, contractValidity: 1 }, attempts: 10, failures: 0, totalTokens: 1000, peakTokens: 1000 }
+  const rejecting = { vector: { quality: 1, reliability: 1, speed: 0.9, efficiency: 0.9, availability: 1, contractValidity: 0 }, attempts: 10, failures: 0, totalTokens: 1000, peakTokens: 1000 }
+  const ranked = rankCandidates([
+    { providerId: 'a', model: { id: 'rejects', weight: 1 }, keyCount: 1, freeSlots: 10 },
+    { providerId: 'b', model: { id: 'clean', weight: 1 }, keyCount: 1, freeSlots: 10 },
+  ], {
+    scope: 'orchestration',
+    weights: SCOPE_WEIGHTS.orchestration,
+    scores: { 'orchestration|a|rejects': rejecting, 'orchestration|b|clean': clean },
+  })
+  ok('ledger.rank_penalizes_rejects', ranked[0]?.model?.id === 'clean' && ranked[0].quality > ranked[1].quality, JSON.stringify(ranked.map((entry) => `${entry.model.id}:${entry.quality}`)))
+} finally {
+  const { closeDb } = await import('../lib/db.mjs')
+  closeDb()
+  await rm(TMP, { recursive: true, force: true })
+}
+
+if (failed) process.exit(1)
+console.log('Ledger-Pruefungen gruen (S4: Job-Ergebnisse sind die Score-Wahrheit)')

@@ -537,6 +537,12 @@ Provider konkurriert mit seiner Capability statt mit einer Key-Anzahl. Ein
 gesperrter Key beendet den Versuch nicht (A2): erst die nächste Route der
 Rangfolge, bei erschöpfter Kette ein begrenzter Warteversuch (`config.keyWaitMs`,
 Default 5000 ms), danach der Fehler. Auth ist `bearer`, `x-api-key` oder `none`.
+Gelernt wird seit S4 aus dem Job-Ledger, nicht aus Provider-Versuchen: `jobs` ist
+die Quelle, `model_scores` die Ableitung (`factory/lib/job-ledger.mjs`,
+`recordJobOutcome()`, `rebuildModelScores()`). `quality` kommt aus dem
+Job-Ergebnis, `contractValidity` (1 − Anteil Jobs ohne gültigen Contract) ist die
+sechste Vektor-Dimension; `contractRejectRate` wird daraus abgeleitet und nicht
+gespeichert.
 `max_tokens`, Tool-Support und Kontextfenster kommen aus dem Template; optionale Header
 (z. B. OpenRouter `X-Title`) stehen im Template. Die Modell-Allowlist ist ein Overlay:
 `factory/providers/index.json` liefert die Default-Modelle, `provider_models` in SQLite

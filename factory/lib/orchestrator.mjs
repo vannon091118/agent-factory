@@ -17,7 +17,7 @@ import { chat } from './llm.mjs'
 import { flushRouting, modelConfig } from './router.mjs'
 import { activeProvider, activeProviderId } from './providers.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
-import { chooseRoute, recordModelOutcome, releaseRoute, modelScores } from './model-router.mjs'
+import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './model-router.mjs'
 import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
 import { boardDigest, routeUserPrompt, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
@@ -515,34 +515,6 @@ async function managerHeartbeat(lead) {
   return info
 }
 
-// Ein Versuch = ein Score. Ein 429 auf Provider A und ein Erfolg auf B duerfen
-// nicht als ein einziger Turn fuer B verbucht werden. Der Aufrufer entscheidet,
-// ob der Versuch als waiting, complete oder route_failed zaehlt.
-function recordScores({ job, attemptOutcomes, contractError, status, result, providerId, model, tokens, startedMs }) {
-  const outcomes = attemptOutcomes.length
-    ? attemptOutcomes
-    : [{
-        provider: result?.provider || providerId,
-        model: result?.model || model.id,
-        ok: !contractError,
-        ms: Date.now() - startedMs,
-        tokens,
-        rotations: result?.rotations || 0,
-      }]
-  for (const outcome of outcomes) {
-    recordModelOutcome({
-      role: job.role,
-      task: job.task,
-      provider: outcome.provider,
-      model: outcome.model,
-      valid: Boolean(outcome.ok) && !contractError,
-      status: outcome.ok ? status : 'route_failed',
-      ms: outcome.ms || 0,
-      tokens: outcome.tokens || 0,
-      rotations: outcome.rotations || 0,
-    })
-  }
-}
 
 
 export async function init() {
@@ -1006,7 +978,6 @@ async function runJob(job) {
   let contract = null
   let contractError = null
   let result = null
-  const attemptOutcomes = []
 
   for (let attempt = 0; attempt <= Number(config.contractRetries || 1); attempt++) {
     let response
@@ -1053,21 +1024,6 @@ async function runJob(job) {
       })
     } catch (error) {
       releaseRoute(selection)
-      // Bereits abgeschlossene, aber contract-invalide Versuche duerfen nicht
-      // verschwinden, nur weil ein spaeterer Retry hart scheitert.
-      for (const outcome of attemptOutcomes) {
-        recordModelOutcome({
-          role: job.role,
-          task: job.task,
-          provider: outcome.provider,
-          model: outcome.model,
-          valid: false,
-          status: 'route_failed',
-          ms: outcome.ms || 0,
-          tokens: outcome.tokens || 0,
-          rotations: outcome.rotations || 0,
-        })
-      }
       await trace('routing.retry_abort', {
         jobId: job.id,
         role: job.role,
@@ -1092,9 +1048,6 @@ async function runJob(job) {
     // korrigiert, nicht erst nach dem letzten Versuch entdeckt.
     if (!contractError && MANAGER_ROLES.has(job.role) && ['complete', 'complete_with_warnings'].includes(contract?.status) && !hasAnyChild(job.id)) {
       contractError = `${job.role} hat keinen Kind-Job delegiert`
-    }
-    for (const outcome of response.outcomes || []) {
-      attemptOutcomes.push({ ...outcome, ok: Boolean(outcome.ok) && !contractError })
     }
     if (!contractError) break
     await trace('job.contract', {
@@ -1237,8 +1190,11 @@ async function runJob(job) {
     contractOk: !contractError,
   })
 
+  // S4: Ein Score pro Job aus dem Ledger. Route-Versuche (429, Fallback) sind
+  // Trace, nicht Lernergebnis; nur der fertige Job zaehlt fuer das Modell, das
+  // ihn geliefert hat.
   try {
-    recordScores({ job, attemptOutcomes, contractError, status, result, providerId, model, tokens, startedMs })
+    recordJobOutcome(job.id)
   } catch (error) {
     await trace('routing.score_error', { jobId: job.id, role: job.role, fehler: error.message })
   }
@@ -1363,15 +1319,8 @@ async function pump() {
         clearWait(job.id)
         statusForJobError(job, error)
         try {
-          recordModelOutcome({
-            role: job.role,
-            task: job.task,
-            provider: job.provider,
-            model: job.model,
-            valid: false,
-            status: 'failed',
-            ms: job.startedAt ? Date.now() - new Date(job.startedAt).getTime() : 0,
-          })
+          // Auch ein harter Laufzeitfehler ist ein Job-Ergebnis im Ledger.
+          recordJobOutcome(job.id)
         } catch {}
         await trace('job.end', {
           jobId: job.id,

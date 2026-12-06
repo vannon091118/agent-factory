@@ -1,0 +1,9 @@
+PASS  routing.peak_hot — 1
+PASS  routing.hot_peak — 1
+PASS  routing.error_pressure — 0.9
+PASS  routing.all_models — model-b,model-a
+PASS  routing.scope_weights_sum — 8 Scopes
+PASS  routing.weight_scale_invariant — 0.647400
+PASS  routing.base_uniform_mean — 0.550000
+PASS  routing.rank_scale_stable — model-a,model-b
+Routing-Policy-Pruefungen gruen

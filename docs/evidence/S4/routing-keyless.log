@@ -1,0 +1,8 @@
+PASS  keyless.routable_gate — {"ollama":true,"mistral":false}
+PASS  keyless.in_scan — ["agnes/agnes-2.5-flash","ollama/gpt-oss:20b"]
+PASS  keyless.executes — {"provider":"ollama","model":"gpt-oss:20b"}
+PASS  keyless.no_auth_header — {"url":"/ollama/v1/chat/completions","auth":null}
+PASS  keyless.pinned_route — {"provider":"ollama","model":"gpt-oss:20b"}
+PASS  keyless.no_key_is_loud — {"code":"no_key","message":"keine Schluessel konfiguriert"}
+PASS  keyless.pool_still_decides — ["agnes/agnes-2.5-flash"]
+Keyless-Pruefungen gruen (S2: keylos ist gleichberechtigt)

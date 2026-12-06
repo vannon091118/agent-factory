@@ -8,6 +8,34 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
+## Dieser Auftrag: S4 — Job-Ledger als Score-Wahrheit
+
+- [x] **Ableitung statt Fortschreibung:** `factory/lib/job-ledger.mjs` liest
+  terminale `jobs` und aggregiert je (Scope, Provider, Modell).
+  `recordJobOutcome(job.id)` schreibt den absoluten Stand, `rebuildModelScores()`
+  baut alle Zeilen neu und entfernt Zeilen ohne Ledger-Basis. Ein Job = ein
+  Ergebnis; ein 429 auf Route A ist kein Ergebnis für Modell A.
+- [x] **`quality` nur aus Job-Ergebnissen:** geliefert = Job ohne Fehler und ohne
+  Contract-Reject; `complete` 1.0, `complete_with_warnings` 0.8, nicht geliefert 0.
+  Route-Versuche schreiben keinen Score mehr.
+- [x] **`contractRejectRate` als Score-Dimension:** sechste Dimension
+  `contractValidity` = 1 − Rate (Vektor-Dimensionen sind „höher ist besser“), alle
+  Scope-Gewichte dafür gleichmäßig skaliert (Summe bleibt 1); die Rate steht
+  abgeleitet in `modelScores()` und im API-Payload.
+- [x] **Keine Pool-UI:** S4 fasst `factory/ui` nicht an; `model-pool-ui` bleibt
+  35/35. S3/Pool-UI bleibt gesperrt, bis die offenen S2-Aufträge (Keyless-Health,
+  rote Suiten) geklärt sind.
+- [x] **Belege:** `npm run test:ledger` 9/9, `e2e` 80/80, `routing-live` 13/13,
+  `test:fallback` 6/6, `test:keyless` 7/7, `test:cooldown` 4/4, `test:models`
+  62/62, `test:models:ui` 35/35, `test:weights` 35/35, `test:routing` 8/8,
+  `routing-matrix` 7/7, `routing-db` 7/7. Rohlogs: `docs/evidence/S4/`,
+  Audit: `docs/audits/routing/S4.md` (8.58, mergebar).
+- [x] **Geänderte Testannahmen (keine Prüfung gelöscht):** `live.fallback_scores`
+  → `live.scores_jobs_only` (ein 429 ist kein Job-Fehlschlag); Policy-Fixtures
+  enthalten `contractValidity`, weil die Skaleninvarianz über sechs Dimensionen läuft.
+- **Grenzen:** Rebuild läuft nicht automatisch beim Start; `session-api` (18/9) und
+  `delegation-loop` (18/20) bleiben vorbestehend rot.
+
 ## Dieser Auftrag: S2 — keylose Kandidaten und A2
 
 - [x] **Eine Regel für Discovery und Ausführung:** `routableProvider()` in

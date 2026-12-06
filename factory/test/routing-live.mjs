@@ -223,9 +223,11 @@ try {
 
   const scores = await json(`${BASE}/api/model-scores`)
   ok('live.scores', scores.scores.length >= 2 && scores.scores.every((score) => score.attempts >= 1), scores.scores.map((score) => `${score.provider}:${score.attempts}`).join(' · '))
-  const nvidiaScore = scores.scores.find((score) => score.provider === 'nvidia')
-  const agnesScore = scores.scores.find((score) => score.provider === 'agnes')
-  ok('live.fallback_scores', (nvidiaScore?.failures || 0) >= 1 && (agnesScore?.failures || 0) === 0, `nvidia fail=${nvidiaScore?.failures || 0} · agnes fail=${agnesScore?.failures || 0}`)
+  // S4: Ein 429 auf einer Route ist kein Job. Der Score zaehlt Job-Ergebnisse,
+  // deshalb bleibt die Fehlerquote bei 0, obwohl der Stub abgelehnt hat; der
+  // Wechsel steht im Trace (live.fallback_trace), nicht im Modell-Score.
+  const jobRows = scores.scores.filter((score) => score.attempts > 0)
+  ok('live.scores_jobs_only', jobRows.length >= 2 && jobRows.every((score) => score.failures === 0 && score.contractRejectRate === 0), jobRows.map((score) => `${score.provider}:${score.attempts}/${score.valid}/${score.failures}`).join(' · '))
 
   // Schreibrecht ist an die Rolle gebunden, nicht an das globale Toolset.
   const { execTool } = await import('../lib/tools.mjs')

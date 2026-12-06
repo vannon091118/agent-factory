@@ -1,0 +1,35 @@
+PASS  ui.daemon — port 38497
+PASS  ui.index_html — echte index.html-IDs
+PASS  ui.app_binding — app.js #config -> openConfig
+PASS  ui.app_shell_boot — gpt-oss:20b
+PASS  ui.drawer_opens — echter Klick auf #config, Drawer offen
+PASS  ui.pool_sections — getrennte Zonen statt einer Sammelliste
+PASS  ui.template_candidate — Template gpt-oss:20b data-pool=0
+PASS  ui.template_add_remove — {"added":true,"removed":false,"weight":1}
+PASS  ui.fetch_candidates_only — {"free":"0","paid":"0"}
+PASS  ui.pool_count_after_fetch — 0 im Pool · 4 verfügbar · 1 free (Template + 3 Kandidaten, nichts vorausgewaehlt)
+PASS  ui.fetch_free_group — free · 131072 ctx
+PASS  ui.fetch_paid_group — bezahlt / Preis unbekannt · 3gpt-oss:20bPreis n/a · 4096 ctx—+ Poolpool/paid-chat$0.50 / $1.50 · 1M · 65536 ctx—+ Poolpool/partial-pricePreis n/a · 32768 ctx—+ 
+PASS  ui.partial_price — Preis n/a · 32768 ctx
+PASS  ui.fetch_toast_count — {"toast":"Live: 3 gemeldet (3 neu, 0 aktualisiert) · 0 im Pool","count":"0 im Pool · 4 verfügbar · 1 free"}
+PASS  ui.manual_form_visible — manuelles Hinzufuegen steht nicht mehr hinter details
+PASS  ui.groups_separate — free und bezahlt sind disjunkt
+PASS  ui.fetch_not_routed — {"pool":false,"enabled":false}
+PASS  ui.candidate_not_routed — kein Sieger
+PASS  ui.add_to_pool — {"pool":true,"enabled":true,"status":"1 · neutral"}
+PASS  ui.pool_groups — free ist im Pool eine eigene Gruppe
+PASS  ui.weight_saved — {"weight":10,"enabled":true}
+PASS  ui.weight_empty_keeps — {"weight":10,"status":"10 · +0.27","field":"10"}
+PASS  ui.route_uses_model — {"winner":"pool/free-chat","alternatives":[]}
+PASS  ui.manual_add — {"pool":"1","status":"1 · neutral"}
+PASS  ui.remove_from_pool — {"pool":false,"enabled":false}
+PASS  ui.remove_keeps_catalog — ui/weighted-chatPreis n/a · 65536 ctx—+ Pool
+PASS  ui.weight_zero_pauses — {"pool":"1","status":"aus"}
+PASS  ui.readd_routable — {"pool":true,"weight":1,"status":"1 · neutral"}
+PASS  ui.stale_vs_off — {"paid":"stale","free":"1 · neutral","toast":"Live: 2 gemeldet (0 neu, 2 aktualisiert, 1 stale) · 2 im Pool"}
+PASS  ui.stale_toast — Live: 2 gemeldet (0 neu, 2 aktualisiert, 1 stale) · 2 im Pool
+PASS  ui.origin_guard — HTTP 403
+PASS  ui.filter — ["pool/paid-chat"]
+PASS  ui.filter_clear — alle Zeilen wieder sichtbar
+PASS  ui.stale_revive — {"enabled":true,"stale":false,"weight":5}
+PASS  ui.no_page_errors
