@@ -292,6 +292,10 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 
 Kurz gesagt: FACTORY kann Arbeit organisieren, Grenzen durchsetzen und Ergebnisse nachvollziehbar machen. Sie kann keine dumme Antwort in eine gute verwandeln, nur weil sie in einer hübschen JSON-Hülle steckt.
 
+<p align="center">
+  <img src="docs/banners/08-orientierung.svg" alt="Kapitel 08: Orientierung" width="100%">
+</p>
+
 ## Wo liegt was?
 
 - [Das Runtime-Handbuch](factory/README.md) — API, MCP, Datenbank, Provider, Docker und die etwas längere Gebrauchsanweisung.
