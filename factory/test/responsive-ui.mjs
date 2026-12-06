@@ -90,6 +90,18 @@ try {
     mobile.scrollWidth <= mobile.clientWidth && mobile.clientWidth === mobile.viewport,
     `scrollWidth=${mobile.scrollWidth} clientWidth=${mobile.clientWidth}`)
 
+  // 899 px ist der letzte Telefon-Pixel: eigene Zeile, 11 px, zweizeiliger Kopf.
+  const phone = await probe(899, 844)
+  ok('responsive.phone_899_signature',
+    phone.display === 'block' &&
+    phone.fontSize === '11px' &&
+    phone.sub.top > phone.word.top + 5 &&
+    Math.abs(phone.head.height - 104.1) <= 1,
+    `${phone.display}/${phone.fontSize}, top ${phone.sub.top}/${phone.word.top}, Kopf ${phone.head.height}`)
+  ok('responsive.phone_899_no_overflow',
+    phone.scrollWidth <= phone.clientWidth,
+    `scrollWidth=${phone.scrollWidth} clientWidth=${phone.clientWidth}`)
+
   // 900 px ist die vertragliche Grenze: ab hier muss der Desktop-Stand stehen,
   // nicht das Telefon-Layout mit zweizeiligem Kopf.
   for (const width of [900, 1440]) {
@@ -97,7 +109,7 @@ try {
     ok(`responsive.desktop_${width}_inline`,
       Math.abs(desktop.sub.top - desktop.word.top) <= 2 &&
       desktop.fontSize === '12.5px' &&
-      desktop.display !== 'none' &&
+      desktop.display === 'block' &&
       Math.abs(desktop.head.height - 61) <= 1,
       `top ${desktop.sub.top}/${desktop.word.top}, ${desktop.fontSize}, Kopf ${desktop.head.height}`)
     ok(`responsive.desktop_${width}_no_overflow`,

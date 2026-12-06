@@ -45,3 +45,7 @@ patches/*.zip
 
 # Testlauf-Artefakte auf Repo-Ebene (kein Quellstand).
 /.final.log
+
+# Laufzeit-Workspace der Edit-Suite (nur .gitkeep bleibt getrackt).
+factory/workspaces/edit/*
+!factory/workspaces/edit/.gitkeep
