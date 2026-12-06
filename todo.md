@@ -29,11 +29,20 @@ inklusive `contracts.md` im Repo.
   S1-Router), Feature-Branch `feat/s1-single-router` geprüft: 11 Commits und
   50 Dateien (S4-Belege) sind **nicht** in `main` — bewusst nicht angefasst,
   das ist fremder WIP. `feat/atomic-patch-interface` bleibt lokal liegen.
-- [x] **Tests auf dem neuen Stand:** `npm test` → 446 PASS, 4 FAIL,
-  `graph=18/18`, `patches=67/67`, `e2e=79/80`, `fallback=6/6`,
-  `keyless=7/7`. `verify.mjs` erwartet jetzt 18 Graph-Prüfungen: drei neue
-  sichern Auswahl nach Arbeit, Sprechblasen-Schwanz und die Ausnahme für den
-  Eigentümer ab; keine bestehende Prüfung wurde gelockert. Die vier roten Fälle (`role.swap_job`, `cooldown.*`) sind
+- [x] **Tests auf dem neuen Stand:** `npm test` → 448 PASS, 4 FAIL,
+  `graph=20/20`, `patches=67/67`, `e2e=79/80`, `fallback=6/6`,
+  `keyless=7/7`. `verify.mjs` erwartet jetzt 20 Graph-Prüfungen: Auswahl nach
+  Arbeit, Sprechblase kollisionsfrei in allen sechs Slots (Schwanz außerhalb
+  der Blase), keine Blase für den Eigentümer, `live` aus `state` statt aus
+  dem Contract-Ausgang, synthetischer Knoten für eine laufende Rolle ohne
+  Instanz. Keine bestehende Prüfung wurde gelockert.
+- [x] **Zweiter Audit-Nachlauf:** `live` las `j.status` (Contract-Ausgang) und
+  meldete deshalb „kein Verkehr“, während oben „LÄUFT“ stand; jetzt entscheidet
+  `state`/`status.running`. Die Sprechblase wird gegen belegte Rechtecke
+  (Platten, Daemon, Provider, Schlüsselspur) platziert statt gegen zwei
+  x-Grenzen — damit sind Slot 1 (Nachbarplatte) und Slot 5 (Daemon-Raute)
+  sauber. Eine laufende Rolle ohne aktive Instanz bekommt einen
+  synthetischen Knoten statt spurlos zu verschwinden. Die vier roten Fälle (`role.swap_job`, `cooldown.*`) sind
   **Baseline**, kein Regress: mit derselben `factory/.env` scheitern sie im
   unveränderten Worktree auf `edcfecb` identisch; ohne `.env` laufen die
   Cooldown-Prüfungen 4/4 grün. Ursache ist die lokale Provider-Konfiguration,

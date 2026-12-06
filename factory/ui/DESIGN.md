@@ -28,6 +28,10 @@ Das Board ist ein Forum, kein Ticketstapel. Jeder Beitrag trägt das Gesicht sei
 
 Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 
+**Übernommen aus den Zielbildern:** Bühne mit Punktraster und Lichtwäschen, große Gesichter mit Namensschild und Statuswort, Sprechblase am neuesten Forenbeitrag, abgeleitete Foren-Etiketten, Beleg-Zustände, Schlüssel-Hops.
+
+**Bewusst nicht übernommen:** 96-px-Porträts (diese Bühne hat 50 px und ein Raster daneben), `gentleBob` auf arbeitenden Figuren, Status-Pille auf dem Rahmen statt dritter Plattenzeile, frei schwebende Panels. Das ist ein Leitstand, keine 1:1-Kopie der Studio-Szene — die Zielbilder geben Atmosphäre und Signatur, nicht das Raster.
+
 ### Gesichter
 
 - Neun Porträts aus dem Charakterblatt in `Target_version/`, quadratisch auf die Zellmitte beschnitten, 192 × 192, als `char-01.jpg` … `char-09.jpg` neben dem UI. Ausgeliefert über dieselbe Allowlist wie die Module: `/ui/<name>.<js|jpg|jpeg|png|webp|svg|woff2>`, kein Pfad, kein Ordner, kein Punkt im Namen.

@@ -60,7 +60,13 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const upEst = runningJob ? '~' : ''
   const downTok = last?.completion || 0
   const now = Date.now()
-  const live = jobs.some((j) => j.status === 'running' || (j.finishedAt && now - new Date(j.finishedAt).getTime() < 8000))
+  // `status` ist der Contract-Ausgang (complete, invalid_contract), `state` der
+  // Lifecycle. Ein Live-Zustand darf nur aus `state` bzw. der laufenden ID
+  // kommen — sonst sagt der Kopf "kein Verkehr", waehrend oben "LAEUFT" steht.
+  const liveJob = runningJob ||
+    jobs.find((j) => j.state === 'running') ||
+    jobs.find((j) => j.finishedAt && now - new Date(j.finishedAt).getTime() < 8000)
+  const live = !!liveJob
 
   // Schwarm: Agenten aus Jobs, Forum und dynamisch eingewechselten Rollen.
   const rank = { open: 4, fetched: 3, seen: 2, done: 1 }
@@ -104,7 +110,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const runningIds = new Set()
   const runningRoles = new Set()
   for (const j of jobs) {
-    if (j.status !== 'running' && j.id !== status.running) continue
+    if (j.state !== 'running' && j.id !== status.running) continue
     if (j.agentId) runningIds.add(j.agentId)
     if (j.role) runningRoles.add(j.role)
   }
@@ -115,6 +121,15 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const nodes = activeAgents.slice()
     .sort((a, b) => workOf(b) - workOf(a) || (b.jobs || 0) - (a.jobs || 0) || (b.tokens || 0) - (a.tokens || 0) || String(a.id).localeCompare(String(b.id)))
     .slice(0, 6)
+  // Ein laufender Job ohne aktive Instanz darf nicht von der Buehne fallen:
+  // die Rolle bekommt einen synthetischen Knoten, ehrlich als role-<name>.
+  const covered = new Set(nodes.map((a) => a.role))
+  for (const role of runningRoles) {
+    if (covered.has(role)) continue
+    nodes.unshift({ id: 'role-' + role, role, owner: 'main', jobs: 0, tokens: 0, state: 'active' })
+    covered.add(role)
+  }
+  if (nodes.length > 6) nodes.length = 6
   if (!nodes.length) {
     for (const role of roles) nodes.push({ id: 'role-' + role, role, owner: 'main', jobs: 0, tokens: 0, state: 'active' })
   }
@@ -271,16 +286,46 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const lines = bubbleLines(newest.title, 30)
     const bw = 264
     const bh = 30 + lines.length * 18
-    // Unter der oberen Reihe, ueber der unteren; in der oberen Haelfte bleibt
-    // die Daemon-Spur (ab x 756) frei, sonst schneidet die Raute die Blase an.
-    const maxX = sp.y < 300 ? 740 : 880
-    const bx = Math.max(10, Math.min(maxX - bw, sp.x - bw / 2))
-    const by = sp.y < 300 ? sp.y + 104 : sp.y - bh - 46
-    // Der Schwanz zeigt zum Gesicht: obere Reihe nach oben, untere nach unten.
-    const tailX = Math.max(bx + 18, Math.min(bx + bw - 18, sp.x))
-    const tail = sp.y < 300
-      ? '<path d="M ' + (tailX - 9) + ' ' + by + ' L ' + (tailX + 9) + ' ' + by + ' L ' + tailX + ' ' + (by - 11) + ' Z"/>'
-      : '<path d="M ' + (tailX - 9) + ' ' + (by + bh) + ' L ' + (tailX + 9) + ' ' + (by + bh) + ' L ' + tailX + ' ' + (by + bh + 11) + ' Z"/>'
+    // Die Blase wird gegen belegte Rechtecke platziert, nicht gegen zwei
+    // x-Grenzen: sonst schneidet sie in Slot 3 die Daemon-Raute und in Slot 2
+    // die Nachbarplatte. Reihenfolge: unten, oben, rechts, links.
+    const overlaps = (a, b) => a.x < b.x + b.w + 8 && a.x + a.w + 8 > b.x && a.y < b.y + b.h + 8 && a.y + a.h + 8 > b.y
+    const blockers = nodes.map((a) => {
+      const p = posOf.get(a.id)
+      return { x: p.x - 76, y: p.y + 44, w: 152, h: 52 }
+    })
+    blockers.push(
+      { x: 10, y: dy + 44, w: 152, h: 52 },
+      { x: dx - 44, y: dy - 44, w: 88, h: 88 },
+      { x: px - 60, y: py - 31, w: 120, h: 62 },
+      // Schluesselspur samt Zaehlerzeile: dort steht Text, keine Blase.
+      { x: 790, y: dy + 50, w: 200, h: 70 },
+    )
+    const clampSpot = (r) => ({
+      x: Math.max(10, Math.min(W - bw - 10, r.x)),
+      y: Math.max(10, Math.min(H - 14 - bh, r.y)),
+      w: bw,
+      h: bh,
+    })
+    const spots = [
+      { x: sp.x - bw / 2, y: sp.y + 96 + 12 },
+      { x: sp.x - bw / 2, y: sp.y - 30 - 12 - bh },
+      { x: sp.x + 46, y: sp.y - bh / 2 },
+      { x: sp.x - 46 - bw, y: sp.y - bh / 2 },
+    ].map(clampSpot)
+    const spot = spots.find((r) => !blockers.some((b) => overlaps(r, b))) || spots[0]
+    const bx = spot.x
+    const by = spot.y
+    // Der Schwanz zeigt zum Gesicht: unten -> nach oben, oben -> nach unten,
+    // seitlich -> zur Seite. Er sitzt immer auf der Kante zur Figur.
+    const tail = (() => {
+      const tx = Math.max(bx + 18, Math.min(bx + bw - 18, sp.x))
+      const ty = Math.max(by + 14, Math.min(by + bh - 14, sp.y))
+      if (by + bh <= sp.y) return '<path d="M ' + (tx - 9) + ' ' + (by + bh) + ' L ' + (tx + 9) + ' ' + (by + bh) + ' L ' + tx + ' ' + (by + bh + 11) + ' Z"/>'
+      if (by >= sp.y) return '<path d="M ' + (tx - 9) + ' ' + by + ' L ' + (tx + 9) + ' ' + by + ' L ' + tx + ' ' + (by - 11) + ' Z"/>'
+      if (bx >= sp.x) return '<path d="M ' + bx + ' ' + (ty - 9) + ' L ' + bx + ' ' + (ty + 9) + ' L ' + (bx - 11) + ' ' + ty + ' Z"/>'
+      return '<path d="M ' + (bx + bw) + ' ' + (ty - 9) + ' L ' + (bx + bw) + ' ' + (ty + 9) + ' L ' + (bx + bw + 11) + ' ' + ty + ' Z"/>'
+    })()
     parts.push('<g class="bubble">' +
       '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="12"/>' + tail +
       '<text class="bubble-who" x="' + (bx + 14) + '" y="' + (by + 18) + '">' + esc((identity(newest.author).name || newest.author) + ' · ' + String(newest.status || 'offen')) + '</text>' +
@@ -298,7 +343,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   // Provider rechts
   const name = providerLabel(status.provider)
   parts.push('<g>' +
-    '<rect x="' + (px - 60) + '" y="' + (py - 31) + '" width="120" height="62" rx="6" fill="#0f1115" stroke="' + (live ? stroke : 'var(--hair)') + '"/>' +
+    '<rect class="provider" x="' + (px - 60) + '" y="' + (py - 31) + '" width="120" height="62" rx="6" fill="#0f1115" stroke="' + (live ? stroke : 'var(--hair)') + '"/>' +
     '<text class="node-label on" x="' + px + '" y="' + (py - 4) + '" text-anchor="middle">' + esc(name) + '</text>' +
     '<text class="edge-tag" x="' + px + '" y="' + (py + 12) + '" text-anchor="middle">' + esc((status.provider?.model || '').split('/').pop().slice(0, 13) + '…') + '</text>' +
     '</g>')
@@ -308,9 +353,9 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   // Boegen ueber und unter der Schluesselspur.
   const upPath = 'M ' + (dx + 24) + ' ' + (dy - 30) + ' C ' + (dx + 50) + ' ' + (dy - 96) + ', ' + (px - 96) + ' ' + (py - 96) + ', ' + (px - 78) + ' ' + (py - 31)
   const downPath = 'M ' + (px - 78) + ' ' + (py + 31) + ' C ' + (px - 96) + ' ' + (py + 96) + ', ' + (dx + 50) + ' ' + (dy + 96) + ', ' + (dx + 24) + ' ' + (dy + 30)
-  const active = live ? 'flow live' : 'faint'
-  parts.push('<path class="edge ' + active + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + upW.toFixed(2) + '" d="' + upPath + '"/>')
-  parts.push('<path class="edge ' + active + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + downW.toFixed(2) + '" d="' + downPath + '"/>')
+  const laneLive = live ? 'flow live' : 'faint'
+  parts.push('<path class="edge ' + laneLive + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + upW.toFixed(2) + '" d="' + upPath + '"/>')
+  parts.push('<path class="edge ' + laneLive + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + downW.toFixed(2) + '" d="' + downPath + '"/>')
   parts.push('<text class="edge-tag" x="' + (dx + 90) + '" y="' + (dy - 128) + '">anfrage <tspan fill="#e8e4dc">' + upEst + fmtNum(upTok) + '</tspan> tok</text>')
   parts.push('<text class="edge-tag" x="' + (dx + 90) + '" y="' + (dy + 136) + '">zuletzt <tspan fill="#e8e4dc">' + fmtNum(downTok) + '</tspan> tok</text>')
   parts.push('<text class="edge-tag" x="' + px + '" y="' + (py + 68) + '" text-anchor="middle">' +
