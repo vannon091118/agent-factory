@@ -134,6 +134,8 @@ Exit 1. `npm run test:docs`: Exit 0.
 
 ## Nachtrag Gap-Tabelle (2026-12-06)
 
+- Geliefert als PR #48 (`https://github.com/vannon091118/agent-factory/pull/48`),
+  gemerged als `89b03a3`; Branch `refactor/gap-table` bei `e13ef96`.
 - `factory/test/runner-gate.mjs` exportiert `GAPS` als einzige Gap-Tabelle:
   `release` (`gh` fehlt, `release.branch_binding`, Untergrenze `expected - 1`),
   `releaseApi` (`release.api.lauf`) und `responsive`
