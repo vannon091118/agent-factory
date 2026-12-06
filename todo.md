@@ -1405,3 +1405,11 @@ inklusive `contracts.md` im Repo.
 - [x] Docker-E2E seedet den Pool je Fall — **Lauf steht aus** (kein Docker hier).
 - [ ] Offen: acht Docker-Fälle einmal echt laufen; RPM-Fenster (5 s Wartezeit vs. 60 s);
   `markMissionBlocked/Waiting` lock-frei; `POST /api/jobs` validiert weiter wenig.
+
+## Batch P3 (2026-12-06)
+
+- [x] RPM-Wartezeit am echten Fenster: `keyFreeAt()`/`tpmFreeAt()` liefern die Restzeit,
+  `keyWaitMs` ist Obergrenze (Default 60000), Trace `routing.key_wait` mit
+  `waitMs`/`retryAfterMs`/`capMs`; `rpm-window` **10/10** (2108 ms Wartezeit aus
+  2500-ms-Fenster, danach `complete/0`; Deckel 250 ms → Exit 3 mit „freiIn: 4627").
+- [x] Audit auf **8.45** nachgezogen; einzige offene Merge-Bedingung: Docker-Lauf.

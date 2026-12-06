@@ -11,7 +11,10 @@ import { activeProvider, activeProviderId, getProvider, providerKeys, providerMo
 import { firstKey } from './keys.mjs'
 import { contextFitsCapability } from './model-capabilities.mjs'
 
-const WINDOW_MS = 60000
+// Das RPM-Fenster ist eine gleitende Minute. Der Wert ist fuer Tests
+// uebersteuerbar, weil ein Beweis sonst 60 s dauern muesste; im Betrieb bleibt
+// er bei 60000. Eine Wartezeit, die nicht aus diesem Fenster kommt, ist geraten.
+const WINDOW_MS = Math.max(1000, Number(process.env.FACTORY_RPM_WINDOW_MS) || 60000)
 const pools = new Map()
 
 export function loadKeys(env = effectiveEnv(), providerId = activeProviderId()) {
@@ -151,6 +154,42 @@ function persist(id, entry, immediate = false) {
 function prune(entry) {
   const cutoff = Date.now() - WINDOW_MS
   entry.rpm = entry.rpm.filter((t) => t > cutoff)
+}
+
+// Wann ist dieser Schluessel wieder frei? `busy: true` allein hilft dem Aufrufer
+// nicht: nach 5 s ist derselbe Slot in einem 60-s-Fenster immer noch belegt, und
+// der Job stirbt mit Exit 3, obwohl der Key nach 12 s freigegeben wird.
+function keyFreeAt(state, cap, now) {
+  if ((state.inflight || 0) > 0 && state.rpm.length < cap) {
+    // Laufender Aufruf belegt den Slot; er endet oder laeuft in den Timeout.
+    return now + 1000
+  }
+  if (state.rpm.length < cap) return now
+  const sorted = state.rpm.slice().sort((a, b) => a - b)
+  const overflow = Math.max(1, state.rpm.length - cap + 1)
+  const oldest = sorted[Math.min(overflow, sorted.length) - 1]
+  return (oldest || now) + WINDOW_MS
+}
+
+// Bei vollgelaufenem TPM-Limit zaehlt nicht der aelteste Call, sondern der
+// aelteste Token-Block, nach dessen Ablauf wieder Platz ist.
+function tpmFreeAt(states, tpmLimit, now) {
+  const tokens = states
+    .flatMap((state) => state.tokens || [])
+    .sort((a, b) => a.at - b.at)
+  let used = tokens.reduce((sum, token) => sum + token.n, 0)
+  for (const token of tokens) {
+    if (used < tpmLimit) return now
+    used -= token.n
+    if (used < tpmLimit) return token.at + WINDOW_MS
+  }
+  return now + WINDOW_MS
+}
+
+// Keine Wartezeit ohne Grenze: mindestens ein kurzer Versatz (kein Busy-Loop),
+// hoechstens ein volles Fenster (laenger kann kein Slot frei werden).
+function waitFrom(freeAt, now) {
+  return Math.max(250, Math.min(WINDOW_MS, freeAt - now))
 }
 
 // Die drei P0-Kennzahlen gehoeren in die Routing-Antwort, nicht nur in einen
@@ -336,7 +375,9 @@ export async function pickKey(limit, providerId = activeProviderId()) {
   // Wert. Sobald das beobachtete Fenster voll ist, wird kein weiterer Call
   // gestartet; der naechste Versuch wartet auf das gleitende Minutenfenster.
   if (tpmLimit > 0 && tpmUsed >= tpmLimit) {
-    throw Object.assign(new Error(`TPM-Limit erreicht (${tpmUsed}/${tpmLimit})`), { code: 'keys_busy', waitMs: WINDOW_MS })
+    const stateList = keys.map((_, index) => m.keys[keyId(providerId, index)])
+    const waitMs = waitFrom(tpmFreeAt(stateList, tpmLimit, now), now)
+    throw Object.assign(new Error(`TPM-Limit erreicht (${tpmUsed}/${tpmLimit})`), { code: 'keys_busy', waitMs })
   }
   const candidates = []
   for (let i = 0; i < keys.length; i++) {
@@ -351,14 +392,17 @@ export async function pickKey(limit, providerId = activeProviderId()) {
     candidates.push({ index: i, rpm: s.rpm.length, latency: s.latency })
   }
   if (!candidates.length) {
-    const waits = Object.values(m.keys)
-      .map((s) => s.cooldownUntil - now)
-      .filter((w) => w > 0)
-    const waitMs = waits.length ? Math.min(...waits) : 1000
+    const capFor = (state) => Math.max(1, Math.min(limit, state.learnedLimit || limit))
+    const freeAt = keys.reduce((earliest, _, index) => {
+      const state = m.keys[keyId(providerId, index)]
+      const cooldownAt = state.cooldownUntil > now ? state.cooldownUntil : keyFreeAt(state, capFor(state), now)
+      return Math.min(earliest, cooldownAt)
+    }, Number.POSITIVE_INFINITY)
+    const waitMs = waitFrom(freeAt, now)
     const detail = keys.map((_, index) => {
       const state = m.keys[keyId(providerId, index)]
-      return `${keyId(providerId, index)}=rpm:${state.rpm.length},inflight:${state.inflight || 0},cap:${Math.max(1, Math.min(limit, state.learnedLimit || limit))},cool:${Math.max(0, state.cooldownUntil - now)}`
-    }).join(' ') + (tpmLimit > 0 ? ` tpm:${tpmUsed}/${tpmLimit}` : '')
+      return `${keyId(providerId, index)}=rpm:${state.rpm.length},inflight:${state.inflight || 0},cap:${capFor(state)},cool:${Math.max(0, state.cooldownUntil - now)}`
+    }).join(' ') + (tpmLimit > 0 ? ` tpm:${tpmUsed}/${tpmLimit}` : '') + ` freiIn:${waitMs}`
     throw Object.assign(new Error(`alle Schluessel gesperrt (${detail})`), { code: 'keys_busy', waitMs })
   }
   candidates.sort((a, b) => a.rpm - b.rpm || a.latency - b.latency)

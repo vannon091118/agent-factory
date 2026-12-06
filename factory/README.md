@@ -679,3 +679,10 @@ schaltet ihn lokal scharf, `FACTORY_ALLOW_INSECURE_BIND=1` ist ausdrücklich nur
 Wegwerf-Teststacks. `prepareMissionRelease` läuft nach der Lock-Freigabe mit einem
 Gesamtbudget (`FACTORY_RELEASE_SNAPSHOT_MS`, Default 20000) statt 30 s pro git-Aufruf;
 ein Budgetriss blockt die Mission mit Grund, statt den Event-Loop stillzulegen.
+
+**RPM-Wartezeit (P3):** Ein gesperrter Schlüssel sagt jetzt, **wann** er wieder frei ist
+(`retryAfterMs` aus dem gleitenden Fenster, inklusive inflight). Der Wartepfad nimmt
+`min(retryAfterMs, keyWaitMs)` — `keyWaitMs` ist eine Obergrenze (Default 60000,
+`FACTORY_KEY_WAIT_MS`), keine fixe 5 s mehr. Danach geht es zur nächsten Route, erst
+danach Exit 3 mit Grund. Das Fenster ist `FACTORY_RPM_WINDOW_MS` (Default 60000) und
+existiert nur, damit Tests ein kurzes Fenster fahren können — im Betrieb nicht setzen.

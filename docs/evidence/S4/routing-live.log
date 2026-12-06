@@ -1,4 +1,4 @@
-MODE  routing-e2e/local-stub — http://127.0.0.1:44433/v1 (keine echten Provider-Credentials)
+MODE  routing-e2e/local-stub — http://127.0.0.1:43715/v1 (keine echten Provider-Credentials)
 PASS  live.mode — local-stub; keine echten Provider-Endpunkte
 PASS  live.spawn_model — agnes/agnes-2.5-flash · agnes/agnes-2.5-flash · agnes/agnes-2.5-flash
 PASS  live.release — running -> running
@@ -7,7 +7,7 @@ PASS  live.stub_hits — 6 Requests am lokalen Stub
 PASS  live.spread — openrouter, nvidia
 PASS  live.fallback — agnes/agnes-2.5-flash
 PASS  live.trace_route — 4 routing.model
-PASS  live.fallback_trace — {"id":59,"t":"2026-12-06T09:56:23.629Z","type":"routing.fallback","jobId":"job-mxbo2igx-f9724e","role":"thinker","von":"nvidia","nach":"openrouter","vonModell":"nvidia/nemotron-3.5-lightning-30b-a3b","nachModell":"nvidia/nemotron-3.5-lightning:free","grund":"rpm_limit"}
+PASS  live.fallback_trace — {"id":59,"t":"2026-12-06T10:39:16.228Z","type":"routing.fallback","jobId":"job-mxbplnip-b94dc1","role":"thinker","von":"nvidia","nach":"openrouter","vonModell":"nvidia/nemotron-3.5-lightning-30b-a3b","nachModell":"nvidia/nemotron-3.5-lightning:free","grund":"rpm_limit"}
 PASS  live.release_midturn — release · board.midturn
 PASS  live.scores — agnes:1 · nvidia:1 · nvidia:1 · openrouter:1
 PASS  live.scores_jobs_only — agnes:1/1/0 · nvidia:1/1/0 · nvidia:1/1/0 · openrouter:1/1/0

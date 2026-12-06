@@ -65,3 +65,9 @@ keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
 | `release-lock.log` | `npm run test:release-lock` | 10/10 — kein Event-Loop-Block, ein Release bei parallelen Prepares, Budgetriss mit Grund |
 | `auth-routes.log` | `npm run test:auth` | 14/14 — Token fail-closed, Wildcard-Origin 403, keine Persistenz abgewiesener Writes |
 | `routing-metrics.log` | `npm run test:routing-metrics` | 12/12 — drei Kennzahlen, `null`+`samples:0` ohne Daten, nur terminale Jobs |
+
+## Stand nach Batch P3 (2026-12-06)
+
+| Log | Kommando | Ergebnis |
+| --- | --- | --- |
+| `rpm-window.log` | `npm run test:rpm-window` | 10/10 — Wartezeit 2108 ms aus 2500-ms-Fenster statt Exit 3, Stub-Zähler 2, Deckel greift bei 250 ms |

@@ -189,14 +189,14 @@ kein Bausteintest die Vertragsfrage stellt. Die Reihenfolge unten folgt daraus.
 | 2 | Vertrag/Gate-Korrektheit | 8.70 | Evidenz auflösbar (Form + Existenz), Warnungen transitiv, Kinder und Wurzel gleich streng; Blätter bewusst ohne scope-Pflicht. |
 | 3 | Lebenszyklus/Zustandssicherheit | 8.60 | Hängepfad geschlossen, Release nicht mehr blockierend und atomar (Unique-Index + Konfliktpfad), `cancel` gescort; offen: `markMissionBlocked/Waiting` lock-frei. |
 | 4 | Routing/Scores | 8.70 | Deterministisch, idempotent, Advance konsistent, `contractValidity` mit echtem Nenner, API-Rate nur über terminale Jobs. |
-| 5 | Provider/Keys/Kapazität | 8.00 | Keylos-Logik korrekt, Kapazität nur weich; Exit-Codes waren falsch (behoben). |
-| 6 | Testwahrheit | 8.30 | +43 weitere Checks (Release 10, Metriken 12, Auth 14, Pool-Seed); Docker-Fälle seeded, aber **nie gelaufen**. |
+| 5 | Provider/Keys/Kapazität | 8.60 | Wartezeit kommt aus dem gleitenden 60-s-Fenster (`retryAfterMs`), Deckel 60 s statt fixer 5 s, kein Busy-Loop; Kapazität bleibt weicher Bonus. |
+| 6 | Testwahrheit | 8.40 | +10 RPM-Checks (Fenster, Deckel, kein Busy-Loop); Docker-Fälle seeded, aber **nie gelaufen**. |
 | 7 | Beobachtbarkeit/Provenienz | 8.60 | Kennzahlen mit Level/Samples in API und UI, `session.digest` je Job, `release.conflict` im Trace, Budget-Abbruch mit Grund. |
 | 8 | API/Auth/Validierung | 8.30 | Token fail-closed auf exponierter Bindung, Wildcard-Origins verboten, abgewiesene Writes persistieren nicht; offen: `POST /api/jobs` validiert weiter wenig. |
 | 9 | UI/Pool-Bedienung | 8.60 | Pool-Pflege vollständig, Kennzahlen mit `n/a` im Panel, deklarierte Rollen statt Pseudo-Agenten; **nicht im Browser gesehen**. |
 | 10 | Doku-Wahrheit/Drift | 8.20 | Auth-Env, Release-Budget, Metrik-Cache und Kennzahlen-Anzeige dokumentiert; RPM-Fenster weiter nur im Ticket. |
 
-**Gesamt: 8.38 / 10.00** (nach Batch P2, Abschnitt 10). Merge-Schwelle 8.0 **erreicht** — mit zwei Bedingungen (Docker-Lauf, RPM-Fenster), siehe Abschnitt 10. Das vorherige
+**Gesamt: 8.45 / 10.00** (nach Batch P3, Abschnitt 11). Merge-Schwelle 8.0 **erreicht** — eine Bedingung bleibt (Docker-Lauf), siehe Abschnitt 11. Das vorherige
 S4-Audit (8.58) war zu großzügig in „Fehlerpfade": kein Test ließ `chat()` werfen,
 deshalb blieben zwei Referenzfehler unsichtbar. Die zwei P0-Reparaturen heben die Note
 nicht über die Schwelle, weil Auftrag 3–5 offen sind.
@@ -317,3 +317,36 @@ weil dieser Job keine Session-Notizen schreibt; der echte `dropped > 0`-Fall ist
 2. RPM-Fenster: Welle >100 Aufrufe/Minute stirbt nach 5 s Wartezeit bei 60-s-Fenster.
 3. `markMissionBlocked`/`markMissionWaiting` laufen lock-frei — Zustandsrennen mit
    `resume`/`PATCH scope` ist strukturell möglich, nicht ausgeschlossen.
+
+## 11. Batch P3 (RPM-Fenster)
+
+**Defekt:** `keys_busy` führte zu genau einem Warteversuch mit `config.keyWaitMs`
+(Default **5000**) und danach zu Exit 3 — bei einem Deckel, der über ein **60-s-Fenster**
+gilt. Eine legitime Welle >100 Aufrufe/Minute starb nach 5 s, obwohl der Schlüssel nach
+wenigen Sekunden wieder frei war. `delegation-loop` musste dafür `FACTORY_RPM_LIMIT=1000`
+fahren — ein Test, der die Produktion entschärft, statt sie zu prüfen.
+
+**Fix:** `keyFreeAt()`/`tpmFreeAt()` in `router.mjs` rechnen aus den Call-Zeitstempeln,
+**wann** der Slot im gleitenden Fenster frei wird (inklusive inflight), `pickKey` liefert
+`waitMs` statt einer geratenen 1000/60000, `waitFrom()` klemmt auf 250 ms bis ein Fenster.
+`llm.mjs`: `keyWaitMs` ist jetzt eine **Obergrenze** (Default 60000, `FACTORY_KEY_WAIT_MS`),
+Wartezeit = `min(retryAfterMs, cap)`; Trace `routing.key_wait` trägt `waitMs`,
+`retryAfterMs`, `capMs`. Abweichung vom Auftrag: der Limiter liegt in `router.mjs`, nicht
+`providers.mjs` — dort importiert `llm.mjs` `pickKey`.
+
+**Beleg (`rpm-window` 10/10):** Welle über dem Deckel wartet **2108 ms** aus einem
+2500-ms-Fenster und endet `complete/0` statt Exit 3, Stub-Zähler genau 2 (kein Busy-Loop);
+mit Deckel 250 ms endet derselbe Fall `failed/3` mit „freiIn: 4627" und `waitMs: 250` —
+der Deckel greift, der Grund steht im Text.
+
+**Regression:** `routing-keyless` 7/7, `routing-cooldown` 4/4, `routing-exhausted` 8/8,
+`routing-live` 13/13, `routing-policy` 8/8, `routing-matrix` 7/7, `routing-db` 7/7,
+`e2e` 80/80, `delegation-loop` 39/39, `release-lock` 10/10, `auth-routes` 14/14.
+
+**Bedingung für den Merge (offen):** die acht Docker-Fälle müssen einmal echt laufen und
+ein Log hinterlassen. Alles andere aus den Abschnitten 8–10 ist erledigt oder bewusst
+dokumentiert (`markMissionBlocked/Waiting` lock-frei, `POST /api/jobs` validiert wenig).
+
+**Restrisiko:** `FACTORY_RPM_WINDOW_MS` ist ein Testschalter; falsch gesetzt verkürzt er
+im Betrieb das echte Fenster. Ein Guard dagegen fehlt (bewusst, um Tests nicht zu gängeln —
+aber es steht hier, nicht im Kopf von jemandem).

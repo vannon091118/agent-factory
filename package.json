@@ -33,6 +33,7 @@
     "test:release-lock": "node factory/test/release-lock.mjs",
     "test:auth": "node factory/test/auth-routes.mjs",
     "test:routing-metrics": "node factory/test/routing-metrics.mjs",
+    "test:rpm-window": "node factory/test/rpm-window.mjs",
     "evidence:s1": "node factory/test/evidence-s1.mjs",
     "test:patches": "node factory/test/patches.mjs && node factory/test/graph.mjs && node factory/test/patch-api.mjs",
     "test:graph": "node factory/test/graph.mjs",

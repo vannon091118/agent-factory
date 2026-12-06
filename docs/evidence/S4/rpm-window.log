@@ -1,0 +1,11 @@
+PASS  rpm.first_job_kind
+PASS  rpm.first_job_complete — complete/0
+PASS  rpm.second_job_complete — complete/0 · 
+PASS  rpm.waited_for_window — 2489 ms
+PASS  rpm.wait_from_window — {"id":21,"t":"2026-12-06T10:38:59.897Z","type":"routing.key_wait","jobId":"job-mxbplb2s-a328d5","role":"thinker","provider":"agnes","waitMs":2108,"retryAfterMs":2108,"capMs":60000,"grund":"alle Schluessel gesperrt (agnes
+PASS  rpm.retry_after_reported — retryAfter=2108 cap=60000
+PASS  rpm.no_busy_loop — Stub-Aufrufe=2 (2 Jobs = 2 Aufrufe)
+PASS  rpm.cap_exit_3 — failed/3 · alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4354)
+PASS  rpm.cap_reason — alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4354)
+PASS  rpm.cap_binds — {"id":21,"t":"2026-12-06T10:39:04.605Z","type":"routing.key_wait","jobId":"job-mxbplep5-489315","role":"thinker","provider":"agnes","waitMs":250,"retryAfterMs":4627,"capMs":250,"grund":"alle Schluessel gesperrt (agnes#ke
+RPM-Window-Pruefungen gruen (Wartezeit aus dem Fenster, Deckel endet mit Grund)
