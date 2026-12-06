@@ -1,6 +1,7 @@
 // Kopfleiste im echten Chromium: Die Serif-Signatur muss auf dem Telefon
 // sichtbar sein, ohne die Seite zu verbreitern, und ab dem Desktop-Breakpoint
 // wieder in derselben Zeile wie die Marke stehen.
+import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { mkdir, rm } from 'node:fs/promises'
@@ -11,6 +12,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const TMP = path.join(ROOT, 'factory', 'test', '.responsive-ui')
 const PORT = 7819
 const BASE = `http://127.0.0.1:${PORT}`
+// Ohne installierten Browser ist das eine belegte Umgebungsluecke, kein
+// Testfehler. Der Name steht in `runner-gate.mjs`; ein Abbruch ohne FAIL-Zeile
+// waere dagegen ein hartes Gate.
+if (!fs.existsSync(chromium.executablePath())) {
+  console.log('FAIL  responsive.chromium — Chromium/Playwright fehlt')
+  process.exit(1)
+}
 let failed = 0
 const ok = (name, condition, detail = '') => {
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)

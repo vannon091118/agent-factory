@@ -1,0 +1,13 @@
+{
+  "measuredAt": "2026-12-06",
+  "wallMs": 80647,
+  "nativeExpected": 771,
+  "pass": 756,
+  "fail": 4,
+  "notRun": 11,
+  "gate": "fail: mission, mission.release_ready, mission.release_evidence",
+  "rotation": "9/9",
+  "baselineMs": 214000,
+  "sourceLog": "docs/audits/testkette/runner-final.log",
+  "sourceTime": "docs/audits/testkette/runner-final.time"
+}

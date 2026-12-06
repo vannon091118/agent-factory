@@ -1,0 +1,118 @@
+# Testkette: Baseline vs. neuer Runner
+
+Stand: 06.12.2026, Node v24.22.1, `npm ci` aus diesem Lockfile, dieser Arbeitsbaum
+(`ef9e6f3` plus Arbeitsstand). Dateistand nach Rotation-Fix: `verify.mjs` **392**,
+`suites.mjs` **188**, `runner-gate.mjs` **53** Zeilen. Alle Zeiten sind Wanduhr,
+alle Totals aus den `SUMMARY`-Zeilen der angegebenen Logs. Es wurde nichts
+geschätzt und nichts gerundet außer der Anzeige in Sekunden. `runner-final.log`
+ist der unveränderliche Beleg des 80.647-ms-Laufs; ein künftiger Lauf bekommt
+eine neue Logdatei, damit die Tabellenzeile nicht auf einen anderen Lauf zeigt.
+Für einen neuen Lauf zuerst `sourceLog`/`sourceTime` in `metrics.json` auf die
+neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
+
+<!-- testmetrics:start -->
+**Aktueller Messstand (2026-12-06):** 80.647 ms · native_expected=771 PASS=756 FAIL=4 not_run=11 · rotation=9/9 · GATE fail: mission, mission.release_ready, mission.release_evidence · 214.000 ms → 80.647 ms (2,65×).
+<!-- testmetrics:end -->
+
+## 1. Ergebnis
+
+| Lauf | Kommando | Wandzeit | `SUMMARY` | Exit | Log |
+|---|---|---:|---|---:|---|
+| Baseline, alter Treiber (509 Zeilen) | `node factory/test/verify.mjs` | **214.000 ms** | `native_expected=771 PASS=756 FAIL=4 not_run=11` | 1 | `baseline-verify.log` |
+| Neuer Treiber, sequenziell | `node factory/test/verify.mjs --jobs 1` | nicht separat gestoppt; Summe der 43 Suite-Kopfzeiten **212.278 ms** | identisch | 1 | `runner-sequential.log` |
+| Neuer Treiber, 4 Worker | `node factory/test/verify.mjs --jobs 4` | **84.584 ms** | identisch | 1 | — (Rohlog verworfen, Totals hier) |
+| Neuer Treiber, 4 Worker (Wiederholung) | dito | nicht gestoppt | identisch | 1 | — |
+| Neuer Treiber, 4 Worker, nach Härtung | dito | **83.402 ms** | identisch | 1 | `runner-hardened-parallel.log` |
+| Neuer Treiber, 4 Worker, nach Gate-Fix | dito | **84.185 ms** | identisch | 1 | `runner-gate-parallel.log` |
+| Neuer Treiber, 4 Worker, nach Audit-2-Fix (`expectedMisses`) | dito | **83.697 ms** | identisch | 1 | `runner-gate2-parallel.log` |
+| Neuer Treiber, 4 Worker, nach Audit-3-Fix (echte Zahlen, Gap-Bindung) | dito | **82.867 ms** | identisch | 1 | — (durch Rotation-Lauf ersetzt) |
+| Neuer Treiber, 4 Worker, Rotation-Sperre entfernt (9 Fälle parallel) | dito | **80.647 ms** | identisch | 1 | `runner-final.log` |
+| Neuer Treiber, 6 Worker | `node factory/test/verify.mjs --jobs 6` | nicht gestoppt | identisch | 1 | — |
+
+Rohlogs sind kuratiert: aufbewahrt werden Baseline, sequenzieller Lauf, Härtung,
+Gate-Fix, Audit-2-Fix, der finale Lauf und der `test:docs`-Lauf. Die übrigen Wiederholungen sind in
+dieser Tabelle mit ihren Totals belegt; ihre Rohdateien waren redundant und wurden
+verworfen. Das senkt den Belegbestand von 98 Dateien/1,1 MB auf die tatsächlich
+zitierten Läufe.
+
+**Speedup:** Die aktuelle Spanne und der aktuelle Lauf stehen im Messblock oben;
+die Tabelle nennt die einzelnen Läufe. Unabhängige Audits maßen zusätzlich
+79.991 ms und 82.147 ms. Die `GATE`-Zeile ist in allen Läufen
+`GATE    fail: mission, mission.release_ready, mission.release_evidence`.
+
+Die Suite-Zeiten im sequenziellen Lauf sind die Summe der `### <suite> <ms>ms`-
+Kopfzeilen; sie ist mit 212,3 s praktisch deckungsgleich mit den 214 s der alten
+Kette. Der neue Treiber kostet also seriell nichts und spart parallel die Hälfte
+der Zeit.
+
+## 2. Warum die Totals als gleich gelten
+
+- Die Totals (SUMMARY-Zeile 4), `GATE` und Exit-Code sind in allen zehn Läufen
+  identisch (Baseline, 1× sequenziell, 7× vier Worker, 1× sechs Worker). Die
+  Suite-Zeilen 1–3 nennen seit Audit 3 echte PASS-Zahlen (release 19/20,
+  releaseApi 6/18, mission 18/20) statt Nullen.
+- Acht **volle** Parallel-Läufe (7× vier Worker, 1× sechs Worker) und ein voller
+  sequenzieller Lauf, jeweils 43 Einheiten, kein abgebrochener Lauf.
+- Die absoluten Zähler (PASS/FAIL/not_run) stehen im Messblock oben; sie kommen
+  aus den Kindprozess-Ausgaben, nicht aus den Suite-Erwartungen. Ein verschluckter
+  Output würde `not_run` erhöhen; das ist in keinem Lauf passiert.
+- Die bekannten Fehlschläge sind vorbestehend: `mission.release_ready` und
+  `mission.release_evidence` stehen schon in der Baseline und in jedem
+  Parallel-Lauf; `release.branch_binding` (`gh` fehlt) und `release-api`
+  (Chromium fehlt) sind geprobte Umgebungslücken.
+
+## 2b. Gate-Härtung (nach Audit 1)
+
+`factory/test/runner-gate.mjs` besitzt die Grün/Rot-Entscheidung. Ein Exit ≠ 0,
+ein Timeout oder ein Spawn-Fehler gilt als hart, außer der Key hat einen
+belegten Umgebungs-Gap (`release`, `releaseApi`). `hooks` liegt jetzt in
+`counts`, ein PASS-Defizit ist damit ein Shortfall. Der Downgrade zu
+`pass_with_environment_gaps` greift nur noch bei tatsächlich vorhandenen
+`envGaps`.
+
+Probe `experimente/gate-probe.mjs`: **PASS**, Exit 0 — inklusive
+„Exit 1 ohne FAIL-Zeile, keine Gap → fail“, „Docker nie downgraden“,
+„Self-Suite 4/5 + Umgebungs-Gap → fail“ (`expectedMisses`) und drei Fällen für
+die Gap-Entschuldigung (nur der belegte FAIL, kein zusätzlicher, kein Abbruch).
+
+## 3. Sperren
+
+| Sperre | Suiten | Grund / Beleg |
+|---|---|---|
+| `tmp-root` | `e2e`, `patch-api` | gemeinsame Temp-Wurzel bzw. Aufräumen; `parallelsicherheit.md` |
+| `port-7814` | `delegation-loop`, `release-api` | beide binden fest 7814 (`delegation-loop.mjs:138`, `release-api.mjs:10`) |
+| `rotation` | neun `rotation.mjs`-Fälle | gemeinsamer SQLite-Zähler; laufen als serieller Block |
+
+Der Pool sortiert lange Suiten zuerst (`estMs` aus `timing.json`), `--jobs 1`
+behält die historische Reihenfolge. Eine Sperre blockiert keinen Worker: die
+Suite wartet in der Queue, ein fertiges Kind stößt den nächsten Start an.
+
+## 4. Nebenwirkung: Einzelsuiten werden unter Last langsamer
+
+Die Wanduhr sinkt, die Einzelzeit steigt durch CPU-/I/O-Konkurrenz. Beispiele aus
+dem 4-Worker-Lauf gegen die Einzelmessung (`timing.md`):
+
+| Suite | einzeln | 4 Worker |
+|---|---:|---:|
+| `delegation` | 36.958 ms | 49.734 ms |
+| `e2e` | 23.032 ms | 31.080 ms |
+| `sessionApi` | 15.103 ms | 22.116 ms |
+| `rotation-state` | 11.721 ms | 21.801 ms |
+
+Das ist erwartbar und kein Fehler: vier Prozesse teilen sich dieselben Kerne.
+Entscheidend ist die Gesamtzeit, und die halbiert sich.
+
+## 5. Grenzen dieser Messung
+
+- `--jobs 1` wurde nicht mit eigener Wanduhr gestoppt; belegt ist die Summe der
+  Kindzeiten (212,3 s) plus identische Totals.
+- Die Docker-Fälle liefen nicht (`SKIP docker_e2e`); sie bleiben ein serieller
+  Block und sind von der Parallelisierung nicht betroffen.
+- `gh` und Chromium fehlen in dieser Umgebung; `release`/`release-api` sind
+  deshalb rot und als Umgebungslücke eingeordnet, nicht als Runner-Regress.
+- Der 6-Worker-Lauf ist eine einzelne Probe, kein Default. Der Default bleibt 4,
+  weil die Daemon-Gruppe damit in drei von drei Läufen identisch grün war.
+- Timeout und SIGTERM wurden im Vollauf nicht ausgelöst; belegt sind die
+  Gate-Probe und die Kill-Tree-Probe (`experimente/kill-tree-probe.mjs`).
+- Nicht geprüft: Windows/macOS, ein Rechner mit deutlich weniger Kernen, ein
+  gleichzeitiger zweiter `npm test`-Lauf.

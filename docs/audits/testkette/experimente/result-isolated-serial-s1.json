@@ -1,0 +1,56 @@
+{
+  "group": "isolated",
+  "mode": "serial",
+  "tag": "s1",
+  "wall": 5329,
+  "results": [
+    {
+      "suite": "hooks.mjs",
+      "ms": 2295,
+      "code": 0,
+      "signal": null,
+      "pass": 49,
+      "fail": 0
+    },
+    {
+      "suite": "domain.mjs",
+      "ms": 36,
+      "code": 0,
+      "signal": null,
+      "pass": 14,
+      "fail": 0
+    },
+    {
+      "suite": "weights.mjs",
+      "ms": 38,
+      "code": 0,
+      "signal": null,
+      "pass": 40,
+      "fail": 0
+    },
+    {
+      "suite": "job-ledger.mjs",
+      "ms": 1483,
+      "code": 0,
+      "signal": null,
+      "pass": 11,
+      "fail": 0
+    },
+    {
+      "suite": "contract-gate.mjs",
+      "ms": 1377,
+      "code": 0,
+      "signal": null,
+      "pass": 26,
+      "fail": 0
+    },
+    {
+      "suite": "patches.mjs",
+      "ms": 97,
+      "code": 0,
+      "signal": null,
+      "pass": 67,
+      "fail": 0
+    }
+  ]
+}

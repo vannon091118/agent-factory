@@ -4,6 +4,10 @@ Stand: 2026-12-06. Read-only Recherche am Baum `/workspace/chats/c8d34f2db26444a
 Alle Aussagen unten sind am Code geprüft; nicht vorhandene Dinge sind ausdrücklich als
 „existiert nicht" markiert.
 
+> Split-Hinweis (2026-12-06): Die `todo.md:NNN`-Angaben unten beziehen sich auf den
+> Stand **vor** dem TODO-Split; die zitierten Abschnitte stehen jetzt in
+> `MILESTONES.md`.
+
 ## 1. Was existiert wirklich?
 
 ### 1.1 Der „Vektor" im Routing ist **kein** Embedding
