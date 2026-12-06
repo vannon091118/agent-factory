@@ -7,8 +7,12 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 Zählbasis: 81 Module unter `factory/lib/**` (DFS über alle relativen
-`from './…'`-Kanten, maschinell gezogen), 16 UI-Dateien unter `factory/ui/`,
-drei Einstiegspunkte.
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 16 UI-Module unter `factory/ui/*.js`
+(dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
+Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
+(`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
+`report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
+`npm run test:docs` gegen den Baum.
 
 ## 1. Einstiegspunkte
 
@@ -50,10 +54,19 @@ Domäne          lib/{router,model-router,tools,job-queue,job-ledger,routing-pol
 Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.mjs · lib/trace.mjs
 ```
 
-Kanten laufen nur nach unten; ein Modul importiert nie seinen Aufrufer.
-Belegt maschinell: **0 Zyklen** über 81 Knoten.
+Statische Kanten laufen nur nach unten; kein Modul importiert statisch seinen
+Aufrufer. Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
+`import './…'`, `export … from './…'`): **0 Zyklen** über 81 Knoten.
 
-Kantenzahl der schwersten Knoten (aus den `from`-Zeilen gezogen):
+Nach oben geht es ausschließlich zur Laufzeit: **8 dynamische
+`import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
+`mission.mjs`, `self-repair.mjs` und `mission/schedule.mjs` holen den
+Orchestrator, `tools.mjs` und `release/markers.mjs` die Mission,
+`mission/advance.mjs` den Release-Dienst, `mission/report.mjs` das Board-Repo.
+Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: `npm run
+test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
+
+Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
 `orchestrator.mjs` → 27 Ziele, `server.mjs` → 21, `mission.mjs` → 7 eigene
 Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
@@ -156,7 +169,8 @@ Umbau mit eigener Baseline, kein Refactor.
 1. Eine Wahrheit, eine Datei. Wird eine Tabelle, ein Gewicht oder eine
    Statusmenge an zwei Stellen gepflegt, ist das ein Fehler, kein Feature.
 2. Kein Rückimport. Geteilter Zustand kommt als Hook oder Parameter herein.
-   Nachweis vor dem PR: DFS über alle `from './…'`-Kanten, 0 Zyklen.
+   Nachweis vor dem PR: DFS über alle relativen Import-Kanten (`from './…'`
+   und `import './…'`), 0 Zyklen.
 3. Neue UI-Dateien flach und kleingeschrieben (Abschnitt 6.5).
 4. Reine Extraktion ändert keine Signatur, keinen Payload und keine
    Trace-Reihenfolge — und keine Assertion in `factory/test/**`.
@@ -165,8 +179,9 @@ Umbau mit eigener Baseline, kein Refactor.
 6. Doku im selben PR wie der Code. Dieses Dokument ist Teil des Baums, nicht
    Begleitmaterial.
 7. Dieses Dokument wird gemessen, nicht geglaubt. `npm run test:docs`
-   (`factory/test/docs-architektur.mjs`) prüft Modulzahl, Zyklusfreiheit,
-   Größenangaben und jeden Zeilenanker gegen den Baum. Rot heißt: das Dokument
+   (`factory/test/docs-architektur.mjs`) prüft Modulzahl, UI-Module, Zahl der
+   Einstiege, Zyklusfreiheit, Größenangaben (inklusive der Release-Zeile) und
+   jeden Zeilenanker gegen den Baum. Rot heißt: das Dokument
    ist veraltet, nicht: der Code ist kaputt. Der Check hängt bewusst nicht im
    Gate — `factory/test/verify.mjs` und seine `EXPECTED`-Zahlen bleiben
    unangetastet.
