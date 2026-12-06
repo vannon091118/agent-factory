@@ -1,8 +1,9 @@
 # Provider-Templates
 
-`index.json` ist die einzige Quelle für Provider-Auswahl, Base-URL, Modelle,
+`index.json` ist die Default-Quelle für Provider-Auswahl, Base-URL, Default-Modell,
 Kontextfenster, Key-Namen und Auth. Der Router liest sie über
-`factory/lib/providers.mjs`; die UI zeigt ausschließlich diese Metadaten.
+`factory/lib/providers.mjs`; der Modell-Pool (`provider_models`) ergaenzt Live- und
+manuelle Modelle als Overlay, die UI zeigt beide Quellen.
 
 ## Pflichtfelder pro Eintrag
 
@@ -12,7 +13,7 @@ Kontextfenster, Key-Namen und Auth. Der Router liest sie über
 | `name` | Anzeigename in der UI |
 | `baseUrl` | OpenAI-kompatible Base-URL inklusive Versionspfad; Trailing-Slashes werden zur Laufzeit entfernt |
 | `defaultModel` | Modell, wenn keins gewählt ist; bei `lmstudio` leer, Aktivieren fragt `/models` |
-| `models` | `[{ id, contextWindow }]` — die Allowlist für feste Provider |
+| `models` | `[{ id, contextWindow }]` — Default-Modelle; der Pool ergaenzt sie, `modelIsValid()` akzeptiert Template plus Pool |
 | `contextWindow` | Fallback-Kontext, wenn das Modell nicht in `models` steht |
 | `keyEnv` | erlaubte Umgebungsnamen; Werte werden nie ausgegeben |
 | `auth` | `bearer`, `x-api-key` oder `none` |
@@ -49,6 +50,36 @@ Fehlende Felder bleiben sichtbar; der sichere Default ist keine Provider-Wahrhei
 `model_scores` bleibt ausschließlich gelernte Qualität/Effizienz und wird nie in
 ein Capability-Profil gemischt.
 
+## Modell-Pool (Overlay)
+
+`models` im Template ist der Default, nicht die einzige Wahrheit. Der Daemon haelt in
+SQLite (`provider_models`) einen Pool je Provider:
+
+| Feld | Bedeutung |
+|---|---|
+| `source` | `fetch` (aus `/models`) oder `manual` (UI/API); ein Template-Modell ohne Overlay-Zeile hat keine Zeile |
+| `context_window`, `max_output_tokens` | nur gemeldete Werte; fehlende bleiben `null` und fallen auf das Capability-Profil zurueck |
+| `price_in`, `price_out` | USD je 1M Tokens, umgerechnet aus der Provider-Angabe (OpenRouter: `pricing.prompt/completion` pro Token); `null` heisst unbekannt, nicht gratis |
+| `free` | eigene Kategorie: `:free`-Suffix oder gemeldeter Nullpreis; bei neu gemeldeten Preisen wird zurueckgestuft |
+| `weight` | 0–10, Default 1; 0 nimmt das Modell aus dem Routing |
+| `enabled` | harter Schalter zusaetzlich zum Gewicht |
+| `stale` | Provider meldet das Modell nicht mehr; der Fetch setzt `enabled: 0`, Template-Modelle sind ausgenommen. Gewicht > 0 reaktiviert und adoptiert als `manual` |
+
+`POST /api/config/models/fetch` ruft die echte `${baseUrl}/models`-API ab; der erste
+Key wird gesendet, falls vorhanden, ein oeffentlicher Endpunkt braucht keinen (kein
+leerer Bearer-Header). Normalisiert werden `data`/`models`/Listen; paginierte Antworten
+werden nicht stale-markiert. Der Fetch ueberschreibt keine Gewichte und keinen
+Enabled-Status; neue Modelle starten mit Gewicht 1 und aktiv. `POST /api/config/models`
+legt manuelle Modelle an oder aendert Gewicht/Status, `POST /api/config/models/remove`
+loescht Pool-Eintraege. Template-Modelle lassen sich nicht loeschen, nur mit Gewicht 0
+deaktivieren; `modelIsValid()` akzeptiert Template plus Pool, alles andere bleibt
+abgelehnt. Der Router liest nur aktive Modelle mit Gewicht > 0. Ein `/models`-Abruf
+braucht keinen Key, wenn der Endpunkt oeffentlich antwortet; erst ein 401/403 wird als
+Key-Problem gemeldet. Frueher entdeckte Modelle, die der Provider nicht mehr meldet,
+bleiben sichtbar und werden deaktiviert (`stale`), nicht geloescht. Der aktive
+`FACTORY_MODEL` ist Praeferenz, kein Pin; `routeStrategy=pinned` stellt den Pin wieder
+her.
+
 Optionale Felder: `retired` (Provider ist abgeschaltet und nicht aktivierbar),
 `allowAnyModel` (lokale/custom Provider dürfen Modelle außerhalb der Liste nutzen),
 `headers` (zusätzliche Request-Header, z. B. OpenRouter `X-Title`).
@@ -62,7 +93,9 @@ Template-URL für genau diesen Provider; `FACTORY_BASE_URL` bleibt der globale O
 - `retired` ist keine Verlegenheitslösung: GitHub Models ist seit 30.07.2026
   retired und bleibt entsprechend gesperrt.
 - Änderungen an `models` sind Modellvalidierung: feste Provider weisen unbekannte
-  IDs ab, `allowAnyModel` umgeht das nur für lokale/custom Ziele.
+  IDs ab, solange sie weder im Template noch im Pool stehen; `allowAnyModel` umgeht das
+  nur für lokale/custom Ziele. Live-Fetch und manuelle Eintraege gehoeren in den Pool,
+  nicht in diese Datei.
 - `lmstudio` hat kein universelles Default-Modell: Der Server holt beim Aktivieren
   `${baseUrl}/models` und nimmt das erste geladene Modell. `ollama` macht das nur, wenn
   `defaultModel` bewusst leer bleibt.

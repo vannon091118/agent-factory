@@ -254,8 +254,8 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   hatte keinen Produktionsaufrufer, Metadata-Vorrang war Zeit statt Version,
   dynamische Modelle fehlten, veraltete Rows wurden nicht aufgeräumt, und der
   API-Snapshot zeigte nach Ablauf weiterhin `declared` statt `expired`.
-  Bewusste Grenzen: feste Provider-Allowlists entdecken keine neuen Modelle
-  per `/models` (nur dynamische/lokale Provider); echte Provider-Metadaten sind
+  Bewusste Grenzen: der Capability-Refresh allein erweitert keine Allowlist;
+  neue Modelle kommen seit A.9 über den expliziten Modell-Pool-Fetch. Echte Provider-Metadaten sind
   nicht für jedes Modell verfügbar, deshalb bleiben viele Felder absichtlich
   `unknown`; semantische Compression/Embedding/Rerank ist weiterhin nicht
   implementiert und `model_scores` bleibt davon getrennt. Der Routing-E2E ist
@@ -264,6 +264,45 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   `providers/index.json` bleiben bewusst ausgeschrieben: die Agnes-Ausnahme ist
   so direkt lesbar, und eine zusätzliche Vererbungsschicht würde die
   aufgelösten Werte schwerer nachvollziehbar machen.
+
+- [x] **A.9 Modell-Pool statt starrer Allowlist:** `provider_models` (SQLite)
+  ist das Overlay über `providers/index.json`. `POST /api/config/models/fetch`
+  ruft die echte `${base}/models`-API ab (Key optional bei öffentlichen Endpunkten),
+  normalisiert paginierungsbewusst
+  `data`/`models`/Listen und persistiert alle Modelle inklusive Kontext,
+  Preis (USD je 1M, nur wenn gemeldet) und Free-Status (`:free` oder
+  Nullpreis). `POST /api/config/models` legt manuelle IDs an oder ändert
+  Gewicht 0–10 und `enabled`; `POST /api/config/models/remove` löscht
+  Pool-Einträge, Template-Modelle bleiben und werden nur deaktiviert. Ein
+  erneuter Fetch überschreibt kein Gewicht. `modelIsValid()` akzeptiert
+  Template plus Pool, der Router filtert Gewicht 0/`enabled:false` und
+  gewichtet mit `(Gewicht − 1) × 0.03`; free bleibt Bonus. `FACTORY_MODEL` ist
+  seit A.9 eine Präferenz (Bonus), kein stiller Pin mehr: eine
+  Provider-Aktivierung hebelt den Pool nicht mehr aus; `routeStrategy=pinned`
+  stellt den harten Pin wieder her, ein Job-Modell pinnt immer. Ein Fetch ohne
+  Key ist erlaubt, solange `/models` öffentlich antwortet (kein leerer
+  Bearer-Header); nur 401/403 wird als Key-Problem gemeldet. Nicht mehr
+  gemeldete Fetch-Modelle bleiben sichtbar, werden aber `enabled=0` markiert
+  (`stale`) statt weiter geroutet. Entdeckte Modelle erben kein
+  Provider-Kontextfenster als Fakt: Kontext/Output kommen nur aus dem Modell
+  selbst, sonst gilt der konservative Default mit `unknownFields` und
+  Quelle `models:<provider>`/`catalog:manual`. UI: Fetch-Knopf, Preis/free als
+  getrennte Kategorie, Gewichtsfeld, Hinzufügen/Entfernen, sichtbare
+  Route-Strategie. Doku in `factory/README.md`, `factory/providers/README.md`
+  und Root-`README.md` aktualisiert. Nachweis: `npm run test:models` (Payload,
+  Overlay, Allowlist, gewichteter Sieger, Präferenz statt Pin, Gewicht 0
+  ausgeschlossen, Entfernen, echter Daemon mit öffentlichem Fetch, Preis/free,
+  Aktivierung eines Pool-Modells, Neustart-Persistenz, `stale`-Deaktivierung).
+  UI-Nachweis: `npm run test:models:ui` importiert die ausgelieferte
+  `factory/ui/index.html` und `factory/ui/app.js` (inkl. `#config`-Binding)
+  sowie `config.js` in einen DOM-Shim und fährt den echten Drawer gegen
+  einen Daemon mit `/models`-Stub: Fetch füllt free- und bezahlt-Gruppe mit
+  Preisen, manuelles Hinzufügen erzeugt `1×`, Gewicht 10 gewinnt in
+  `chooseRoute`, Entfernen löscht den Eintrag, Gewicht 0 zeigt `aus`, ein
+  nicht mehr gemeldetes Modell `stale`, Gewicht 5 reaktiviert es
+  (`enabled:true`, `stale:false`). Chromium ist in dieser Umgebung wegen
+  fehlender Systemlibs/`no_new_privs` nicht startfähig; der Test braucht
+  deshalb keinen Browser und ist überall mit Node lauffähig.
 
 ## Schwarm-Auswahl und persistenter Orchestrator
 

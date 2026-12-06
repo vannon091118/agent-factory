@@ -18,7 +18,8 @@ npm run test:ui:install   # einmalig: Chromium fuer den UI-E2E
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717
 node --version            # >= 24: db.mjs prueft vor dem Import und meldet eine fehlende Version klar
-npm test                  # nativ gruen: Hooks, Domaene, Release, Release-API, E2E, Rotation und Selbsttests; Docker-Faelle ehrlich SKIP
+npm test                  # nativ gruen: Hooks, Domaene, Release, Release-API, E2E, Modell-Pool inkl. Drawer-Code, Rotation und Selbsttests; Docker-Faelle ehrlich SKIP
+# Release-Teile brauchen `gh` + Chromium-Systemlibs; ohne sie sind genau diese Checks rot, der Modell-Pool-Teil bleibt gruen.
 npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
 npm run test:docker:all   # alle acht Docker-Faelle + Leer-Katalog; lokal, nichts erzwingt sie
 npm run test:docker:only  # nur die Containerfaelle, ohne den nativen Block zu wiederholen
@@ -26,6 +27,8 @@ npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mi
 npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
 npm run test:run-all:self # E2E rot -> Rotation startet -> Gesamt-Exit rot
 npm run test:routing      # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
+npm run test:models       # Modell-Pool: /models-Parsing, Overlay, Allowlist, Gewicht, HTTP/Neustart
+npm run test:models:ui    # echter Entry-Path (index.html + app.js + config.js) per DOM-Shim gegen Daemon + /models-Stub, ohne Browser
 npm run test:sessions     # Capability-Registry, Budget, HTTP-Session-API, Orchestrator-Rolle
 npm run test:capabilities # Context/Output/Trust/Expiry und persistenter Registry-Snapshot
 npm run test:hooks        # interne Guards, Rollenrechte, Job-Templates, IDE-Adapter
@@ -160,8 +163,14 @@ COMPOSE_PROJECT_NAME=agentfactory docker compose -f factory/docker-compose.yml -
   OpenRouter/Groq/Gemini sind die
   echten Free-Tier-Optionen, Cerebras ist nur ein 30-Tage-Trial, Mistral/Together sind
   kostenpflichtig, GitHub Models ist retired, Ollama/LM Studio laufen keylos. Der aktive
-Provider wird über `FACTORY_PROVIDER` im Overlay gesetzt; Modell und Base-URL kommen aus
-  dem Template. Jeder Provider hat einen eigenen Key-Pool; ein Groq-Job sieht keinen
+Provider wird über `FACTORY_PROVIDER` im Overlay gesetzt; Default-Modell und Base-URL
+  kommen aus dem Template, ein Pool-Modell kann das Default-Modell ersetzen. Der
+  Modell-Pool im Konfigurations-Drawer fragt per Knopf die echte `/models`-API ab (Key
+  optional, wenn der Endpunkt öffentlich antwortet), zeigt Preis in USD/1M sofern
+  geliefert und free als eigene Kategorie, nimmt manuelle Modell-IDs mit Kontext/Free
+  auf und laesst den Smart Router alle aktiven Modelle nach Gewicht routen (0 = aus).
+  Ein Provider, der ein Modell nicht mehr meldet, markiert es `stale`; Gewicht > 0
+  reaktiviert es bewusst. Jeder Provider hat einen eigenen Key-Pool; ein Groq-Job sieht keinen
   NVIDIA-Key. Die Oberfläche schreibt nur ins Overlay (`/data/env`), nie in `factory/.env`;
   ein Test holt die Modellliste und setzt genau ein Completion-Token gegen das gewählte
   Provider-Template ab (Prompt-Tokens zählen mit). Das Urteil hängt am authentifizierten

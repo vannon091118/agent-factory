@@ -151,6 +151,24 @@ db.exec(`
     updated_at TEXT NOT NULL,
     PRIMARY KEY (scope, provider, model)
   );
+  -- Modell-Pool: per /models entdeckte und manuell gepflegte Modelle je
+  -- Provider. Die statische Registry bleibt Default; diese Tabelle ist das
+  -- Overlay fuer Allowlist, Preis, Free-Status und Routing-Gewicht.
+  CREATE TABLE IF NOT EXISTS provider_models (
+    provider TEXT NOT NULL,
+    model TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'manual',
+    context_window INTEGER,
+    max_output_tokens INTEGER,
+    price_in REAL,
+    price_out REAL,
+    free INTEGER NOT NULL DEFAULT 0,
+    weight REAL NOT NULL DEFAULT 1,
+    enabled INTEGER NOT NULL DEFAULT 1,
+    stale INTEGER NOT NULL DEFAULT 0,
+    fetched_at TEXT NOT NULL,
+    PRIMARY KEY (provider, model)
+  );
   -- Capability facts (context, tokenizer, output reserve, rate limits,
   -- embedding/rerank, source/trust) are deliberately separate from learned
   -- model_scores quality/efficiency vectors.
@@ -311,6 +329,7 @@ ensureColumn('agents', 'model TEXT')
 ensureColumn('agents', 'provider TEXT')
 ensureColumn('runs', 'outcome TEXT')
 ensureColumn('model_scores', 'peak_tokens INTEGER NOT NULL DEFAULT 0')
+ensureColumn('provider_models', 'stale INTEGER NOT NULL DEFAULT 0')
 // Globaler Schema-Anker: v1. Es gibt absichtlich keine versionierte Migrationskette;
 // fehlende Spalten/Tabellen werden additiv und idempotent ergaenzt.
 db.prepare(`INSERT INTO meta(key, value) VALUES ('schema', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run()

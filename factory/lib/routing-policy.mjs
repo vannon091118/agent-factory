@@ -104,7 +104,12 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
     const load = Math.max(0, Number(assigned[routeKey]) || Number(assigned[candidate.providerId]) || 0)
     const loadPenalty = (load / keyCount) * 0.18
     const contextBonus = Math.min(1, (Number(candidate.model.contextWindow) || 0) / 262144) * 0.04
-    const freeBonus = candidate.model.free ? 0.02 : 0
+    const freeBonus = candidate.model.free || candidate.model.modelFree ? 0.02 : 0
+    // Gewicht ist die direkte Nutzer-Praeferenz: 1 = neutral, 10 = +0.27,
+    // 0 = nicht routbar (der Aufrufer filtert solche Modelle bereits aus).
+    const rawWeight = Number(candidate.model.weight)
+    const weight = Number.isFinite(rawWeight) ? Math.max(0, Math.min(10, rawWeight)) : 1
+    const weightBonus = Number(((weight - 1) * 0.03).toFixed(4))
     const exploration = attempts === 0 ? 0.06 : 0
     const preferredBonus = candidate.preferred ? 0.04 : 0
     // Token-Hot-Peak und Fehlerdruck wirken auf den NAECHSTEN Turn, nicht erst
@@ -115,7 +120,7 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
     const errorPressure = attempts ? clamp01((Number(learned?.failures) || 0) / attempts) : 0
     const hotPenalty = hotPeak * 0.08
     const errorPenalty = errorPressure * 0.10
-    const score = quality + capacity * 0.18 - loadPenalty - hotPenalty - errorPenalty + contextBonus + freeBonus + exploration + preferredBonus
+    const score = quality + capacity * 0.18 - loadPenalty - hotPenalty - errorPenalty + contextBonus + freeBonus + weightBonus + exploration + preferredBonus
     out.push({
       ...candidate,
       score: Number(score.toFixed(6)),
@@ -132,6 +137,8 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
         errorPenalty: Number(errorPenalty.toFixed(4)),
         contextBonus: Number(contextBonus.toFixed(4)),
         freeBonus,
+        weight,
+        weightBonus,
         exploration,
         preferredBonus,
       },

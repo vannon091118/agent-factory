@@ -2,8 +2,14 @@
 // Key-Test. HTTP-Origin und Response-Format bleiben in server.mjs; hier gibt
 // es nur die fachlichen Uebergaenge und ihre Fehlercodes.
 import { envSource, effectiveEnv, writeEnvValue, removeEnvValue } from './env.mjs'
-import { activeProviderId, getProvider, allKeyNames, modelIsValid } from './providers.mjs'
+import {
+  activeProviderId, getProvider, allKeyNames, modelIsValid, authHeaders, isTemplateModel, reloadProviders,
+  templateModelIds,
+} from './providers.mjs'
 import { keyCount, keyValueFor, keyValue, reloadKeys, modelConfig } from './router.mjs'
+import {
+  mergeFetchedModels, parseModelPayload, payloadLooksComplete, removeCatalogModel, upsertCatalogModel,
+} from './model-catalog.mjs'
 import { testKey } from './keycheck.mjs'
 import { configView } from './config-view.mjs'
 import { trace } from './trace.mjs'
@@ -74,6 +80,112 @@ export async function setProvider(body = {}) {
     active: activeProviderId(),
     blocked: view.provider.source === 'process' && view.provider.id !== provider.id,
   }
+}
+
+export async function fetchProviderModels(body = {}) {
+  const provider = getProvider(String(body.provider || activeProviderId()))
+  if (!provider) throw bad('Provider unbekannt')
+  if (provider.retired) throw bad(`${provider.name} ist retired`)
+  const model = modelConfig(undefined, provider.id)
+  const base = String(model.baseUrl || '').replace(/\/+$/, '')
+  if (!base) throw bad(`${provider.name}: Base-URL fehlt`)
+  // Einige Provider liefern /models oeffentlich (OpenRouter, NVIDIA). Ohne Key
+  // darf die Liste trotzdem abgerufen werden; erst ein 401/403 daraus ist ein
+  // Key-Problem. Der Key bleibt optional und wird nie protokolliert.
+  const key = provider.auth === 'none' ? '' : keyValueFor(provider.id, 0)
+  // Ohne Key keinen leeren Bearer-Header senden: manche Gateways lehnen das ab,
+  // obwohl die Liste oeffentlich waere.
+  const headers = key ? authHeaders(provider.auth, key, model.headers) : { ...model.headers }
+  let response
+  try {
+    response = await fetch(`${base}/models`, {
+      headers,
+      signal: AbortSignal.timeout(12000),
+    })
+  } catch (error) {
+    throw bad(`${provider.name}: /models nicht erreichbar (${error.message})`)
+  }
+  if (!response.ok) {
+    if (!key && (response.status === 401 || response.status === 403)) {
+      throw bad(`${provider.name}: /models verlangt einen Key (HTTP ${response.status})`)
+    }
+    throw bad(`${provider.name}: /models antwortet HTTP ${response.status}`)
+  }
+  let payload = null
+  try { payload = await response.json() } catch {}
+  const discovered = parseModelPayload(payload)
+  if (!discovered.length) throw bad(`${provider.name}: /models liefert keine Modelle`)
+  // Paginierte Antworten duerfen nicht die nicht gelieferten Seiten als stale
+  // abschalten; Template-Modelle sind ohnehin nicht stale-faehig.
+  const merged = mergeFetchedModels(provider.id, discovered, {
+    templateModels: templateModelIds(provider.id),
+    markStale: payloadLooksComplete(payload),
+  })
+  reloadProviders()
+  await trace('config.models_fetched', {
+    provider: provider.id,
+    total: merged.total,
+    added: merged.added,
+    updated: merged.updated,
+    stale: merged.stale,
+  })
+  return {
+    ...configView(),
+    fetched: {
+      provider: provider.id, total: merged.total, added: merged.added, updated: merged.updated,
+      stale: merged.stale, at: merged.at,
+    },
+  }
+}
+
+export async function saveProviderModel(body = {}) {
+  const provider = getProvider(String(body.provider || activeProviderId()))
+  if (!provider) throw bad('Provider unbekannt')
+  if (provider.retired) throw bad(`${provider.name} ist retired`)
+  const model = String(body.model || body.id || '').trim()
+  if (!model) throw bad('Modell-ID fehlt')
+  const row = upsertCatalogModel(provider.id, {
+    model,
+    contextWindow: body.contextWindow,
+    maxOutputTokens: body.maxOutputTokens,
+    priceIn: body.priceIn,
+    priceOut: body.priceOut,
+    free: typeof body.free === 'boolean' ? body.free : undefined,
+    weight: body.weight,
+    enabled: typeof body.enabled === 'boolean' ? body.enabled : undefined,
+  })
+  reloadProviders()
+  await trace('config.model_saved', {
+    provider: provider.id,
+    model: row.model,
+    weight: row.weight,
+    enabled: row.enabled !== 0,
+    source: row.source,
+  })
+  return {
+    ...configView(),
+    saved: true,
+    model: row.model,
+    weight: row.weight,
+    template: isTemplateModel(provider.id, row.model),
+  }
+}
+
+export async function removeProviderModel(body = {}) {
+  const provider = getProvider(String(body.provider || activeProviderId()))
+  if (!provider) throw bad('Provider unbekannt')
+  if (provider.retired) throw bad(`${provider.name} ist retired`)
+  const model = String(body.model || '').trim()
+  if (!model) throw bad('Modell-ID fehlt')
+  const template = isTemplateModel(provider.id, model)
+  const removed = removeCatalogModel(provider.id, model)
+  if (!removed.removed) {
+    if (template) throw bad('Template-Modell: Gewicht 0 deaktiviert es, entfernen geht nur fuer Pool-Eintraege')
+    throw bad('Modell nicht im Pool')
+  }
+  reloadProviders()
+  await trace('config.model_removed', { provider: provider.id, model, template })
+  return { ...configView(), removed: true, model, template }
 }
 
 export async function saveKey(body = {}) {

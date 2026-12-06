@@ -24,6 +24,9 @@ node factory/mcp.mjs               # MCP-Server über stdio
 node factory/test/e2e.mjs             # Prüfungen gegen lokalen Stub
 npm run test:hooks                   # interne Guards, Rollenrechte, Job-Templates, IDE-Adapter
 npm run test:routing                 # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
+npm run test:models                  # Modell-Pool: /models-Parsing, Overlay, Allowlist, Gewichtsrouting, HTTP
+npm run test:models:ui               # echter Entry-Path index.html/app.js/config.js per DOM-Shim gegen Daemon + /models-Stub
+# `npm test` faehrt die Modell-Pruefungen mit; die Release-Teile brauchen zusaetzlich `gh` und Chromium-Systemlibs.
 npm run test:sessions                # Budget, Gewichtung, HTTP-Session-API, Orchestrator
 npm run test:hierarchy               # Delegationskette und Ebenensprung-Ablehnung
 npm run test:domain                  # reine Domaenenregeln ohne HTTP/DB
@@ -78,8 +81,8 @@ Eine Datei, ein Schreiber, keine halben Zustände:
 | Pfade | `FACTORY_DB` (Datei) oder `FACTORY_DATA_DIR` (Verzeichnis), Default `factory/data` |
 
 Tabellen: `jobs`, `agents`, `threads`, `comments`, `receipts`, `role_modes`, `role_extra`,
-`routing`, `events`, `runs`, `meta`, `agent_status`, `model_scores`, `sessions`,
-`session_notes`. Freigaben stehen als `jobs.approvals`, der Sessionbezug als
+`routing`, `events`, `runs`, `meta`, `agent_status`, `model_scores`, `model_capabilities`,
+`provider_models`, `sessions`, `session_notes`. Freigaben stehen als `jobs.approvals`, der Sessionbezug als
 `jobs.session_id`; die Agenten tragen ihr Spawn-Modell in `agents.model/provider`.
 Schema und Output-Contract sind global **v1**. Das Schema wird additiv erweitert
 (`CREATE TABLE IF NOT EXISTS`, `ensureColumn`); eine versionierte Migrationskette gibt es
@@ -268,6 +271,9 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/config/key` | `{name, value}` — schreibt nur ins Overlay, nie in `factory/.env` |
 | `DELETE /api/config/key/:name` | Overlay-Eintrag entfernen |
 | `POST /api/config/test` | `{provider?, name?, value?, model?}` — echter Test gegen genau diesen Provider: Modelle + 1 Completion-Token; `value` wird nicht gespeichert |
+| `POST /api/config/models/fetch` | `{provider?}` — echte `${base}/models`-Abfrage; der erste Key wird gesendet, falls vorhanden, öffentliche Endpunkte brauchen keinen. Alle gemeldeten Modelle landen im Pool, inklusive Preis (USD/1M, falls geliefert) und Free-Status |
+| `POST /api/config/models` | `{provider?, model, contextWindow?, maxOutputTokens?, priceIn?, priceOut?, free?, weight?, enabled?}` — Modell manuell in den Pool legen oder Gewicht/Status aendern |
+| `POST /api/config/models/remove` | `{provider?, model}` — Pool-Eintrag entfernen; ein Template-Modell bleibt und wird nur per Gewicht 0 deaktiviert |
 | `GET /api/status` | enthält `heartbeatAt`, `heartbeatAgeMs` und `statuses` |
 
 ## MCP
@@ -284,8 +290,9 @@ der MCP-Server ihn über `server.mjs --ensure` selbst.
 
 ## Provider-Templates
 
-`factory/providers/index.json` ist die einzige Quelle für Provider-Auswahl, Base-URL,
-Default-Modell, Modell-Allowlist, Kontextfenster, Key-Namen und Auth. Das Schema steht in
+`factory/providers/index.json` ist die Default-Quelle für Provider-Auswahl, Base-URL,
+Default-Modell, Kontextfenster, Key-Namen und Auth; die Modell-Allowlist ist ein Overlay
+aus Template plus `provider_models` (siehe Modell-Pool). Das Schema steht in
 `factory/providers/README.md`. `factory/lib/providers.mjs` liest die Registry;
 `FACTORY_PROVIDER` wählt den aktiven Eintrag (Default `nvidia`). Ein unbekannter Wert fällt
 auf NVIDIA zurück. Die Auswahl liegt im Overlay (`DATA_DIR/env`), nie in `config.json`.
@@ -436,13 +443,35 @@ gilt ausschließlich für den gepinnten Provider, nie für Fallback-Routen. Nach
 Dummy-Slot, damit Routing und Job-Code keine zwei Sonderpfade brauchen; `auth: none`
 sendet keinen `Authorization`-Header. Auth ist `bearer`, `x-api-key` oder `none`.
 `max_tokens`, Tool-Support und Kontextfenster kommen aus dem Template; optionale Header
-(z. B. OpenRouter `X-Title`) stehen im Template. Feste Provider validieren die Modell-ID
-gegen ihre Allowlist; `allowAnyModel` gilt nur für lokale/custom Ziele. `OLLAMA_BASE_URL`
+(z. B. OpenRouter `X-Title`) stehen im Template. Die Modell-Allowlist ist ein Overlay:
+`factory/providers/index.json` liefert die Default-Modelle, `provider_models` in SQLite
+ergaenzt live per `POST /api/config/models/fetch` entdeckte und manuell gepflegte Modelle.
+`modelIsValid()` akzeptiert beide Quellen; ein Modell, das in keiner steht, bleibt
+abgelehnt. `allowAnyModel` gilt weiterhin nur für lokale/custom Ziele. `OLLAMA_BASE_URL`
 und `LMSTUDIO_BASE_URL` überschreiben die Template-URL gezielt; im Container zeigt
 `host.docker.internal` auf den Host (Compose setzt `extra_hosts` und die beiden Default-URLs;
 `OLLAMA_BASE_URL`/`LMSTUDIO_BASE_URL` in `.env.docker` ueberschreiben sie). Ein aktives Custom-Ziel
 schreibt `CUSTOM_BASE_URL`/`CUSTOM_MODEL` ins Overlay; beim Wechsel auf einen anderen
 Provider bleiben diese Werte erhalten und werden beim naechsten Aktivieren wiederverwendet.
+Der Modell-Pool speichert pro Eintrag Quelle (`fetch`/`manual`; ein Template-Modell ohne
+Overlay-Zeile hat keine Zeile), Kontext, Output-Limit, Preis in USD je 1M Tokens (nur
+wenn der Provider ihn meldet), Free-Status, Gewicht (0–10), `enabled` und `stale`. Free
+wird bei neu gemeldeten Preisen zurueckgestuft und nie dauerhaft konserviert; Template-
+Modelle mit `:free`-ID sind auch ohne Pool-Zeile free.
+Ein erneuter Fetch ueberschreibt weder Gewicht noch eine bewusste Deaktivierung;
+gemeldete Preise/Kontexte werden aktualisiert, fehlende bleiben stehen. Gewicht 0 oder
+`enabled: false` nimmt ein Modell aus dem Routing, ohne es zu loeschen. `stale` heisst
+"vom Provider nicht mehr gemeldet": der Fetch setzt dann `enabled: 0`, aber nie fuer
+Template-Modelle und nie bei paginierten Antworten; Gewicht > 0 reaktiviert und
+adoptiert das Modell als `manual`, damit der naechste Fetch es nicht sofort wieder
+abschaltet.
+Der Smart Router rankt alle aktiven Pool-Modelle des Providers; das Gewicht geht als
+`weightBonus = (Gewicht − 1) × 0.03` in den Score ein, Free-Modelle behalten ihren
+Bonus. `FACTORY_MODEL` ist die Praeferenz des aktiven Providers (Bonus), kein harter
+Pin; nur `FACTORY_ROUTE_STRATEGY=pinned` pinnt es wieder, ein explizites `job.model`
+pinnt immer. Ein Fetch markiert frueher entdeckte, nicht mehr gemeldete Modelle als
+deaktiviert (`stale`), statt sie weiter zu routen. Preise sind Anzeige und
+Entscheidungshilfe, keine erfundene Kostenrechnung.
 Base-URLs werden
 vor dem Aufruf von Trailing-Slashes befreit. `lmstudio` (und ein leeres `ollama`) fragen
 beim Aktivieren einmal `${baseUrl}/models` ab, weil es dort kein universelles Default-Modell

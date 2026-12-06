@@ -7,10 +7,81 @@ import { effectiveEnv, resolveEnv, ENV_NAMES } from './env.mjs'
 import { keyParts } from './keys.mjs'
 import { resolveCapability } from './model-capabilities.mjs'
 import { cachedCapability } from './capability-cache.mjs'
+import { catalogRows, isFreeModelId } from './model-catalog.mjs'
 
 const FILE = path.join(ROOT, 'factory', 'providers', 'index.json')
 const AUTH_STYLES = new Set(['bearer', 'x-api-key', 'none'])
 let cache = null
+let templateIds = new Map()
+
+// Ein Pool-Eintrag aus der DB traegt Preis, Free-Status und Routing-Gewicht.
+// Nur fuer Modelle, die nicht im Template stehen, werden Context/Output zu
+// Capability-Fakten; ein Template-Modell behaelt sein deklariertes Profil.
+function catalogFields(row) {
+  return {
+    priceIn: row.price_in ?? null,
+    priceOut: row.price_out ?? null,
+    free: Boolean(row.free) || isFreeModelId(row.model),
+    weight: Number(row.weight ?? 1),
+    enabled: row.enabled !== 0,
+    stale: row.stale === 1,
+    catalogSource: row.source,
+    fetchedAt: row.fetched_at,
+  }
+}
+
+function expiresFrom(fetchedAt, now = Date.now()) {
+  const at = Date.parse(fetchedAt || '')
+  const start = Number.isFinite(at) ? at : now
+  return new Date(start + 30 * 24 * 60 * 60 * 1000).toISOString()
+}
+
+function catalogModel(row) {
+  const capabilities = {}
+  if (row.context_window) capabilities.contextWindow = row.context_window
+  if (row.max_output_tokens) {
+    capabilities.maxOutputTokens = row.max_output_tokens
+    capabilities.outputReservation = row.max_output_tokens
+  }
+  if (row.source === 'fetch') {
+    capabilities.source = `models:${row.provider}`
+    capabilities.trust = 'provider-metadata'
+    capabilities.updatedAt = row.fetched_at
+    capabilities.expiresAt = expiresFrom(row.fetched_at)
+    capabilities.profileVersion = 1
+  } else {
+    capabilities.source = 'catalog:manual'
+    capabilities.trust = 'local-policy'
+    capabilities.updatedAt = row.fetched_at
+    capabilities.profileVersion = 1
+  }
+  return {
+    id: row.model,
+    ...(row.context_window ? { contextWindow: row.context_window } : {}),
+    ...(row.max_output_tokens ? { maxTokens: row.max_output_tokens } : {}),
+    capabilities,
+    catalogOnly: true,
+    ...catalogFields(row),
+  }
+}
+
+function applyCatalog(provider) {
+  const rows = catalogRows(provider.id)
+  const byModel = new Map(rows.map((row) => [row.model, row]))
+  const seen = new Set()
+  const models = provider.models.map((model) => {
+    seen.add(model.id)
+    const row = byModel.get(model.id)
+    // Auch Template-Modelle ohne Pool-Zeile brauchen die Free-Kategorie:
+    // OpenRouters Default ist z. B. ein :free-Modell.
+    const base = { ...model, free: Boolean(model.free) || isFreeModelId(model.id) }
+    return row ? { ...base, ...catalogFields(row) } : base
+  })
+  for (const row of rows) {
+    if (!seen.has(row.model)) models.push(catalogModel(row))
+  }
+  return { ...provider, models }
+}
 
 function capabilityFor(p, modelId) {
   const profile = resolveCapability(p, modelId)
@@ -65,7 +136,27 @@ function load() {
       allowAnyModel: Boolean(p.allowAnyModel),
       headers: cleanHeaders(p.headers),
     }))
+  // Vor dem Overlay festhalten, was wirklich im Template steht: nur diese
+  // Modelle sind ohne Pool-Eintrag schuetzbar/deaktivierbar, nicht loeschbar.
+  templateIds = new Map(cache.map((p) => [p.id, new Set(p.models.map((m) => m.id))]))
+  cache = cache.map(applyCatalog)
   return cache
+}
+
+// Die UI schreibt den Pool; danach muss die Allowlist neu gelesen werden.
+export function reloadProviders() {
+  cache = null
+  return providers()
+}
+
+export function isTemplateModel(providerId, modelId) {
+  load()
+  return Boolean(templateIds.get(providerId)?.has(modelId))
+}
+
+export function templateModelIds(providerId) {
+  load()
+  return [...(templateIds.get(providerId) || [])]
 }
 
 export const providers = () => load()
@@ -180,6 +271,7 @@ export function providerModel(provider, wanted, env = effectiveEnv(), allowGloba
   const requested = String(wanted || env.FACTORY_MODEL || scopedModel || fallback || '')
   const valid = modelIsValid(p, requested)
   const id = valid ? requested : fallback
+  const record = models.find((model) => model.id === id) || null
   const capability = capabilityFor(p, id)
   // Docker: lokale Provider brauchen host.docker.internal statt Container-Loopback.
   const scopedBase = env[`${p.id.toUpperCase().replace(/-/g, '_')}_BASE_URL`]
@@ -203,6 +295,13 @@ export function providerModel(provider, wanted, env = effectiveEnv(), allowGloba
     maxTokens: capability.maxOutputTokens,
     capability,
     free: p.free,
+    // Modell-Ebene, nicht Provider-Tier: nur so kann der Router ein :free-Modell
+    // in einem kostenpflichtigen Provider bevorzugen.
+    modelFree: Boolean(record?.free),
+    priceIn: record?.priceIn ?? null,
+    priceOut: record?.priceOut ?? null,
+    weight: Number(record?.weight ?? 1),
+    catalogSource: record?.catalogSource || 'template',
     retired: p.retired,
     docs: p.docs,
     headers: { ...p.headers },
