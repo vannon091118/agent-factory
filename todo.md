@@ -8,6 +8,35 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
+## Dieser Auftrag: Idle-Kanal, Scope-Umsteuerung, Delegationsgraph
+
+- [x] **Orchestrator redet im Idle:** `job_inbox` plus `POST /api/jobs/:id/message`
+  stellen Nutzernachrichten zu, auch wenn der Manager auf Kinder wartet (beim Resume,
+  vor dem Delegationsbericht) oder bereits laeuft (Schritt-Hook). Der Wake-Filter
+  trennt Mensch (weckt aus jedem Board-Thread) von Agent (nur bei Adressierung an
+  `orchestrator`); ohne die Trennung weckt sich der Schwarm selbst.
+- [x] **Zwischenberichte:** `report_progress`, `mission_reports`, ein Board-Thread pro
+  Rolle statt pro Bericht, Stall-Watchdog nach `config.missionStageStallMs`;
+  `job.error` steht in der Akte statt nur im Log.
+- [x] **Scope versioniert und umgesteuert:** `PATCH /api/missions/:id` zaehlt die
+  Revision in der DB hoch und verwirft die Arbeit unter der alten Revision
+  (kaskadierender Abbruch); `missions.replan_pending` laesst den Heartbeat die Stufe
+  unter der neuen Revision seriell neu einordnen, aus `blocked` heraus sofort.
+  `dispatch` verweigert abgebrochenen Parents neue Kinder. `POST /api/missions/:id/resume`
+  bleibt fuer reines Fortsetzen.
+- [x] **Delegationsgraph benutzt die vorhandenen Rollen:** `red-team`,
+  `static-analyst`, `code-searcher`, `compress`, `thinker`, `atomizer` sind erreichbar;
+  `gate`/`preflight`/`publish`/`harden` bleiben draussen (kein Ausfuehrungswerkzeug).
+- [x] **Kompression ohne stille Verluste:** Marker statt `break`, Kopf und Ende beim
+  Trim, Originalkontext bleibt in der DB, `read_job_result` reicht tiefer als direkte
+  Kinder.
+- [x] **Belegt ohne Provider:** `npm run test:idle-channel` (Inbox, Wake,
+  Einmalzustellung, Abbruch-Kaskade, Scope-Replan, Resume-Guard), `test:missions`
+  20/20 auf sauberem Arbeitsbaum, `domain` 14/14, `e2e` 80/80, `verify` 184 PASS /
+  2 FAIL (nur `gh` und Chromium fehlen in dieser Umgebung).
+- [ ] **Nicht geprueft:** echter Provider-Lauf mit Scope-Korrektur mitten in einer
+  Mission; UI-Panel *Mission* visuell (Chromium startet hier ohne `libglib` nicht).
+
 ## Dieser Auftrag: interne Hooks, Rollenrechte, Zahlen
 
 - [x] **Read-only-Prüfungen** über Kern, Routing, Delegation, Hooks,

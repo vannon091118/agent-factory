@@ -11,6 +11,7 @@ import {
   boardState,
   readThread, fetchThread, rolesList, registerRole, removeRole,
   agentsList, spawnAgent, retireAgent, runsList, releaseJob, shutdown,
+  messageJob, cancelJob,
 } from './lib/orchestrator.mjs'
 import { stream, tail, trace } from './lib/trace.mjs'
 import { routingSnapshot } from './lib/router.mjs'
@@ -18,7 +19,7 @@ import { envSource } from './lib/env.mjs'
 import { activeProvider, activeProviderId, providerStatus, modelIsValid } from './lib/providers.mjs'
 import { modelScores } from './lib/model-router.mjs'
 import { createSession, listSessions, getSession, closeSession, sessionDigest } from './lib/session-repo.mjs'
-import { startMission, missionsList, getMission } from './lib/mission.mjs'
+import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from './lib/mission.mjs'
 import { configView } from './lib/config-view.mjs'
 import { listWorkspaces } from './lib/workspaces.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
@@ -231,6 +232,21 @@ async function handle(req, res) {
     return json(res, 200, found)
   }
 
+  // Scope-Neuausrichtung einer laufenden Mission. Der Manager bekommt sie als
+  // Nachricht; die Revision bleibt historisch nachvollziehbar.
+  if (mission && req.method === 'PATCH') {
+    requireSameOrigin(req)
+    return json(res, 200, await updateMissionScope(decodeURIComponent(mission[1]), await bodyOf(req)))
+  }
+
+  // Ein blockierter Lauf ist kein Endzustand: dieselbe Stufe wird mit dem
+  // aktuell gueltigen Scope erneut eingereiht.
+  const missionResume = route.match(/^\/api\/missions\/([^/]+)\/resume$/)
+  if (missionResume && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 202, await resumeMission(decodeURIComponent(missionResume[1]), await bodyOf(req)))
+  }
+
   if (route === '/api/releases/config' && req.method === 'GET') {
     return json(res, 200, releaseApiConfig())
   }
@@ -340,6 +356,19 @@ async function handle(req, res) {
   if (release && req.method === 'POST') {
     requireSameOrigin(req)
     return json(res, 200, await releaseJob(decodeURIComponent(release[1]), await bodyOf(req)))
+  }
+
+  // Der Nutzerkanal in einen laufenden oder wartenden Manager.
+  const jobMessage = route.match(/^\/api\/jobs\/([^/]+)\/message$/)
+  if (jobMessage && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 202, await messageJob(decodeURIComponent(jobMessage[1]), await bodyOf(req)))
+  }
+
+  const jobCancel = route.match(/^\/api\/jobs\/([^/]+)\/cancel$/)
+  if (jobCancel && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await cancelJob(decodeURIComponent(jobCancel[1]), await bodyOf(req)))
   }
 
   if (route === '/api/board' && req.method === 'GET') {
@@ -482,7 +511,7 @@ try {
 }
 const server = http.createServer((req, res) => {
   handle(req, res).catch((error) => {
-    const code = { bad_request: 400, invalid_mission: 400, invalid_release: 400, session_required: 400, session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, release_blocked: 409, unknown_role: 404 }[error.code] || 500
+    const code = { bad_request: 400, invalid_mission: 400, invalid_release: 400, session_required: 400, session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, release_blocked: 409, unknown_role: 404, job_terminal: 409, cancelled: 409 }[error.code] || 500
     json(res, code, { error: error.message, code: error.code || null })
   })
 })
