@@ -52,8 +52,9 @@ Ein Job auf eine geschlossene Session wird mit HTTP 400 abgewiesen, ein Schwarm 
 
 **Patches** (Betreiberpfad, kein Modellrecht): `factory_patches` mit
 `{action: "list"|"plan"|"apply", id?, plan?}`. `plan` liefert einen Fingerabdruck,
-`apply` verlangt genau diesen; ohne `FACTORY_PATCH_ROOT` verweigert der Daemon den Lauf.
-Die CLI kann zusaetzlich `verify`, `journals` und `rollback`.
+`apply` per MCP verlangt genau diesen **und** `FACTORY_PATCH_MCP_APPLY=1`; ohne
+`FACTORY_PATCH_ROOT` verweigert der Daemon den Lauf ohnehin. Die CLI kann
+zusaetzlich `verify`, `journals` und `rollback`.
 
 **Keys**: `GET /api/config` zeigt Quellen, `POST /api/config/key` schreibt ins Overlay,
 `POST /api/config/test` macht einen echten Call (Modelle + 1 Completion-Token). Der Chat-Call

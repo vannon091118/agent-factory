@@ -7,7 +7,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  applyBundle, listJournals, loadBundles, planBundle, rollbackJournal,
+  applyBundle, listJournals, loadBundles, planBundle, planSeries, rollbackJournal,
   safeRelativePath, sha256, validateBundle, verifyBundle,
 } from '../lib/patcher.mjs'
 
@@ -312,6 +312,37 @@ try {
     ok('eol.mixed_refused', codeOf(() => planBundle(mixedRoot, mixed)) === 'patch_conflict')
     ok('eol.mixed_no_write',
       Buffer.compare(beforeMixed, readFileSync(path.join(mixedRoot, 'mixed.txt'))) === 0 && !hasJournalDir(mixedRoot))
+  }
+
+  // EOL-neutraler Vor-Hash: derselbe Bundle-Hash passt auf LF und CRLF.
+  {
+    const canonical = sha256(Buffer.from('a\nb\n', 'utf8'))
+    for (const [name, text] of [['lf', 'a\nb\n'], ['crlf', 'a\r\nb\r\n']]) {
+      const root = tempRoot()
+      writeText(root, 'eol.txt', text)
+      const bundle = bundleOf(`test-sha-${name}`, [editOf('eol.txt', 'b\n', 'B\n', { sha256: canonical })])
+      const plan = planBundle(root, bundle)
+      const applied = plan.status === 'clean' ? applyBundle(root, bundle) : null
+      const result = readText(root, 'eol.txt')
+      ok(`sha.eol_${name}`,
+        plan.status === 'clean' && applied?.status === 'applied' && result.includes('B') &&
+          (name !== 'crlf' || result.includes('\r\n')),
+        `${plan.status}/${plan.files[0]?.reason || applied?.status || ''}`)
+    }
+  }
+
+  // Sequenz-Planung: B baut auf dem Stand nach A auf. Gegen die Platte allein
+  // ist das ein Konflikt; in der Reihe ist es der naechste Schritt.
+  {
+    const root = tempRoot()
+    writeText(root, 's.txt', 'S0\n')
+    const a = bundleOf('series-a', [editOf('s.txt', 'S0', 'S1')])
+    const b = bundleOf('series-b', [editOf('s.txt', 'S1', 'S2', { sha256: sha256(Buffer.from('S1\n', 'utf8')) })])
+    ok('series.plan_naive_conflict', planBundle(root, b).status === 'conflict')
+    const series = planSeries(root, [a, b])
+    ok('series.plan_sequential',
+      series.plans.every((plan) => plan.status === 'clean'),
+      series.plans.map((plan) => plan.status).join(','))
   }
 
   // 39-41: Verify erkennt einen Rueckbau, ein veralteter Fingerabdruck blockt.

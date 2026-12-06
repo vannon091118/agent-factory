@@ -25,11 +25,21 @@ damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
   Schreibzugriff, Temp-Datei plus Rename, Backup und Rollback je Datei, Lock,
   Pfad- und Secret-Guards, CRLF-neutral. CLI: `list`, `plan`, `apply`,
   `verify`, `journals`, `rollback`.
-- [x] **Engine-, Graph- und API-Tests im Pflichtlauf:** `patches` 63 PASS,
+- [x] **Engine-, Graph- und API-Tests im Pflichtlauf:** `patches` 67 PASS,
   `graph` 15 PASS, `patch-api` 22 PASS; alle im Standardlauf unten enthalten.
   Die API lief gegen einen echten Daemon mit Temp-DB und einem zweiten
   Temp-Checkout (Plan, stale-Plan, Apply, Idempotenz, fremder Origin).
-- [ ] **Nicht geprueft:** ein Rollback nach Prozess-Crash mitten im Rename,
+- [x] **Reproduzierbarkeit der Bundles:** Vor-Hashes werden LF-normalisiert
+  verglichen; `apply --all` auf `116d437` trifft denselben Stand auf einem LF-
+  und einem CRLF-Checkout. `plan --all` simuliert die Reihe sequenziell, statt
+  Bundle 2 gegen die unveraenderte Platte zu pruefen. Tests: `sha.eol_lf`,
+  `sha.eol_crlf`, `series.plan_naive_conflict`, `series.plan_sequential`.
+- [x] **Schnittstelle enger gezogen:** `GET /api/patches` verkauft ein kaputtes
+  Bundle nicht mehr als leeren Katalog; MCP-`apply` verlangt zusaetzlich
+  `FACTORY_PATCH_MCP_APPLY=1`; das Journal setzt `wrote` vor dem Rename, damit
+  der Rollback ein abgebrochenes Schreiben erfasst.
+- [ ] **Nicht geprueft:** ein Rollback nach echtem Prozess-Kill mitten im
+  Rename (die Journal-Reihenfolge deckt den Fall ab, ein SIGKILL-Test fehlt),
   ein Parallel-Apply aus zwei Prozessen auf demselben Root (getestet ist nur,
   dass das Lock den zweiten Lauf ablehnt) und ein Apply im read-only Container
   gegen `E`.
@@ -548,7 +558,7 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
 
 Kommando: `npm test` (06.12.2026, am Stück, Exit 0)
 
-- [x] **391 PASS / 0 FAIL.** Teile: Hooks 49, Domäne 14, Release 20, Release-API 15, E2E 80, Modell-Pool 62, Modell-Pool-UI 35, Patch-Engine 63, Graph 15, Patch-API 22, Rotation 9/9, Selbsttests 7. Der Pre-Push-Hook fährt genau diesen Lauf.
+- [x] **395 PASS / 0 FAIL.** Teile: Hooks 49, Domäne 14, Release 20, Release-API 15, E2E 80, Modell-Pool 62, Modell-Pool-UI 35, Patch-Engine 67, Graph 15, Patch-API 22, Rotation 9/9, Selbsttests 7. Der Pre-Push-Hook fährt genau diesen Lauf.
 - [x] **Vor dem Lauf reparierte Fixtures, nicht Runtime:** `origin/main` war an dieser Stelle rot (6 FAIL). Die Rotation legte Mistral-Modelle nicht in den neuen expliziten Modell-Pool und lud den Provider-Cache nach dem Seed nicht neu; der 429-Fall baute seinen Pool nicht über die API auf. Beides ist jetzt Fixture-Arbeit und im Lauf unten belegt, nicht durch einen Runtime-Sonderweg übertüncht.
 - [x] Domänenschicht grün: Contract-Validierung, Schwarm-Policy/-Tasks und Event-/Session-Zustand.
 - [x] E2E grün, inklusive `tools.symlink_escape`, `workspace.reason_code` und `contract.v1_accept_v2_reject`.

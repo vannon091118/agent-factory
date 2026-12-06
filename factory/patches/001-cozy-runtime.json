@@ -5,12 +5,13 @@
   "deviations": [
     "characters.js nutzt hue() aus format.js statt einer zweiten Hashfunktion; eine Farbwahrheit, kein Doppelstandard.",
     "Die Delegationskante liegt relativ zur Agentenspalte (x 326..390) statt mit kopierten Absolutwerten.",
-    "Parent ausserhalb der 50er-Statusliste bleibt unsichtbar statt erfunden."
+    "Parent ausserhalb der 50er-Statusliste bleibt unsichtbar statt erfunden.",
+    "Review-Nachbesserung eingefaltet: identity() nennt Kuro/Aoi im Graph-Tooltip; die Rolle bleibt das sichtbare Label."
   ],
   "files": [
     {
       "path": "factory/lib/orchestrator.mjs",
-      "sha256": "73964a2c1e7f8c62bd7025b85584aaefdf5208f91e1f423717d833b007a3d7d5",
+      "sha256": "ffff94c46ad4bac55b6ff67ecb11145aba6229cab0dd1b56b5a6f156a5fa6a5c",
       "edits": [
         {
           "find": "  const runningJobs = all(`SELECT id, role, started_at FROM jobs WHERE state = 'running' ORDER BY started_at ASC`)\n    .map((row) => ({ id: row.id, role: row.role, startedAt: row.started_at }))\n  const waitingJobs = all(`SELECT id, role, started_at FROM jobs WHERE state = 'waiting' ORDER BY started_at ASC`)\n    .map((row) => ({ id: row.id, role: row.role, startedAt: row.started_at }))",
@@ -57,6 +58,21 @@
         {
           "find": "esc(role.slice(0, 2).toUpperCase())",
           "replace": "esc(glyphFor(role))"
+        },
+        {
+          "find": "import { $, esc } from '/ui/core.js'",
+          "replace": "import { identity } from '/ui/characters.js'\nimport { $, esc } from '/ui/core.js'",
+          "count": 1
+        },
+        {
+          "find": "    const role = agent.role\n    const y = yOf.get(agent.id)",
+          "replace": "    const role = agent.role\n    // Kuro/Aoi sind Namen, keine zweite Knotenfarbe: der Tooltip nennt sie,\n    // das sichtbare Label bleibt die Rolle. Zwei Instanzen teilen den Namen.\n    const person = identity(role)\n    const y = yOf.get(agent.id)",
+          "count": 1
+        },
+        {
+          "find": "      '<title>' + esc(agent.role + ' · ' + agent.owner + ' · ' + (agent.jobs || 0) + ' jobs · ' + fmtNum(agent.tokens || 0) + ' tok') + '</title>' +",
+          "replace": "      '<title>' + esc(agent.role + (person.name !== agent.role ? ' · ' + person.name : '') + ' · ' + agent.owner + ' · ' + (agent.jobs || 0) + ' jobs · ' + fmtNum(agent.tokens || 0) + ' tok') + '</title>' +",
+          "count": 1
         }
       ]
     },

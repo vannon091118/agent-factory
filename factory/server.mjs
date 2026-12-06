@@ -1,6 +1,7 @@
 // Daemon: HTTP-API, Live-Stream und Web-Oberflaeche auf 127.0.0.1.
 import http from 'node:http'
 import path from 'node:path'
+import { existsSync } from 'node:fs'
 import { readFile, writeFile, unlink } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -109,18 +110,17 @@ function patchBundleDir(root) {
 }
 
 function patchCatalogue(root) {
-  try {
-    return loadBundles(patchBundleDir(root)).map((bundle) => ({
-      id: bundle.id,
-      title: bundle.title,
-      reason: bundle.reason,
-      files: bundle.files.map((file) => file.path),
-    }))
-  } catch (error) {
-    // Ein fehlendes Bundle-Verzeichnis ist ein leerer Katalog, kein Daemon-Tod.
-    if (error.code === 'patch_invalid') return []
-    throw error
-  }
+  const dir = patchBundleDir(root)
+  // Ein fehlendes Bundle-Verzeichnis ist ein leerer Katalog, kein Daemon-Tod.
+  // Ein kaputtes Bundle ist dagegen ein Fehler: als "nichts da" verkauft,
+  // versteckt der Endpunkt den defekten Stand.
+  if (!existsSync(dir)) return []
+  return loadBundles(dir).map((bundle) => ({
+    id: bundle.id,
+    title: bundle.title,
+    reason: bundle.reason,
+    files: bundle.files.map((file) => file.path),
+  }))
 }
 
 function findPatchBundle(root, id) {

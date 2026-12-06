@@ -176,7 +176,7 @@ const TOOLS = [
   },
   {
     name: 'factory_patches',
-    description: 'Atomare Patch-Schnittstelle (Operator): Patches listen, planen oder anwenden. Der Ziel-Root kommt aus FACTORY_PATCH_ROOT, nie aus diesem Aufruf. apply verlangt den Fingerabdruck eines vorher gelesenen Plans; ohne Plan kein Schreibzugriff.',
+    description: 'Atomare Patch-Schnittstelle (Operator): Patches listen, planen oder anwenden. Der Ziel-Root kommt aus FACTORY_PATCH_ROOT, nie aus diesem Aufruf. apply verlangt den Fingerabdruck eines vorher gelesenen Plans UND FACTORY_PATCH_MCP_APPLY=1; ohne beides kein Schreibzugriff per MCP.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -277,6 +277,11 @@ async function callTool(name, args) {
         return api('/api/patches/plan', { method: 'POST', body: JSON.stringify({ id: args.id }) })
       }
       if (args.action === 'apply') {
+        // MCP ist ein Modellpfad. Schreiben bleibt eine ausdrueckliche
+        // Betreiberentscheidung, nicht die Folge eines vorhandenen Roots.
+        if (process.env.FACTORY_PATCH_MCP_APPLY !== '1') {
+          throw new Error('apply per MCP ist gesperrt: FACTORY_PATCH_MCP_APPLY=1 setzen (Betreiber) oder die HTTP-API mit Plan-Fingerabdruck nutzen')
+        }
         return api('/api/patches/apply', {
           method: 'POST',
           body: JSON.stringify({ id: args.id, plan: args.plan }),

@@ -48,7 +48,7 @@ const EXPECTED = {
   e2e: 80,
   models: 62,
   modelsUi: 35,
-  patches: 63,
+  patches: 67,
   graph: 15,
   patchesApi: 22,
   rotation: ROTATION_CASES.length,

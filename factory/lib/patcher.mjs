@@ -247,7 +247,7 @@ export function loadBundles(dir) {
     })
 }
 
-function planCreate(base, spec) {
+function planCreate(base, spec, overlay = null) {
   const abs = resolveInside(base, spec.path)
   const out = {
     path: spec.path,
@@ -257,6 +257,19 @@ function planCreate(base, spec) {
     afterSha256: sha256(spec.create),
     bytesBefore: 0,
     bytesAfter: Buffer.byteLength(spec.create, 'utf8'),
+  }
+  const overlaid = overlay?.get(spec.path)
+  if (overlaid !== undefined) {
+    const existing = Buffer.from(overlaid, 'utf8')
+    out.beforeSha256 = sha256(existing)
+    out.bytesBefore = existing.length
+    if (overlaid === spec.create) {
+      out.state = 'already'
+      out.afterSha256 = out.beforeSha256
+      return out
+    }
+    out.reason = 'datei_existiert_abweichend'
+    return out
   }
   if (!existsSync(abs)) {
     out.state = 'apply'
@@ -289,7 +302,7 @@ function planCreate(base, spec) {
   return out
 }
 
-function planEdits(base, spec) {
+function planEdits(base, spec, overlay = null) {
   const abs = resolveInside(base, spec.path)
   const out = {
     path: spec.path,
@@ -300,26 +313,33 @@ function planEdits(base, spec) {
     bytesBefore: 0,
     bytesAfter: 0,
   }
-  if (!existsSync(abs)) {
-    out.reason = 'datei_fehlt'
-    return out
+  const overlaid = overlay?.get(spec.path)
+  let buffer = null
+  if (overlaid !== undefined) {
+    // Sequenz-Planung: der simulierte Stand ersetzt die Datei auf der Platte.
+    buffer = Buffer.from(overlaid, 'utf8')
+  } else {
+    if (!existsSync(abs)) {
+      out.reason = 'datei_fehlt'
+      return out
+    }
+    let stat
+    try {
+      stat = statSync(abs)
+    } catch {
+      out.reason = 'nicht_lesbar'
+      return out
+    }
+    if (!stat.isFile()) {
+      out.reason = 'kein_datei'
+      return out
+    }
+    if (stat.size > MAX_FILE_BYTES) {
+      out.reason = 'zu_gross'
+      return out
+    }
+    buffer = readFileSync(abs)
   }
-  let stat
-  try {
-    stat = statSync(abs)
-  } catch {
-    out.reason = 'nicht_lesbar'
-    return out
-  }
-  if (!stat.isFile()) {
-    out.reason = 'kein_datei'
-    return out
-  }
-  if (stat.size > MAX_FILE_BYTES) {
-    out.reason = 'zu_gross'
-    return out
-  }
-  const buffer = readFileSync(abs)
   out.beforeSha256 = sha256(buffer)
   out.bytesBefore = buffer.length
   const text = buffer.toString('utf8')
@@ -366,7 +386,11 @@ function planEdits(base, spec) {
     out.bytesAfter = out.bytesBefore
     return out
   }
-  if (spec.sha256 && spec.sha256 !== out.beforeSha256) {
+  // Der Vor-Hash ist zeilenenden-neutral: Anker werden LF-notiert verglichen,
+  // also muss auch die Vorbedingung den LF-Stand hashen. Sonst kann ein Bundle
+  // je nach Checkout (CRLF/LF) nie auf beiden Seiten zugleich passen.
+  const canonicalBefore = sha256(Buffer.from(normalizeEol(text, eol), 'utf8'))
+  if (spec.sha256 && spec.sha256 !== canonicalBefore) {
     out.reason = 'stand_abweichend'
     return out
   }
@@ -381,11 +405,12 @@ function planEdits(base, spec) {
   return out
 }
 
-export function planBundle(root, bundleInput) {
+export function planBundle(root, bundleInput, options = {}) {
   const bundle = validateBundle(bundleInput)
   const base = canonicalRoot(root)
+  const overlay = options.overlay instanceof Map ? options.overlay : null
   const files = bundle.files.map((spec) =>
-    spec.create !== undefined ? planCreate(base, spec) : planEdits(base, spec))
+    spec.create !== undefined ? planCreate(base, spec, overlay) : planEdits(base, spec, overlay))
   const blocked = files.filter((file) => file.state === 'blocked')
   const status = blocked.length
     ? 'conflict'
@@ -402,6 +427,37 @@ export function planBundle(root, bundleInput) {
     files,
     blocked: blocked.map(({ path: blockedPath, reason }) => ({ path: blockedPath, reason })),
   }
+}
+
+// Plan fuer eine Patch-Reihe: Bundle N+1 wird gegen den in Erinnerung
+// simulierten Stand nach N geprueft. Ohne das meldet `plan --all` bei
+// aufeinander aufbauenden Vor-Hashes faelschlich Konflikte.
+export function planSeries(root, bundles) {
+  const base = canonicalRoot(root)
+  const overlay = new Map()
+  const plans = []
+  for (const input of bundles) {
+    // Validieren, bevor simuliert wird: die Rohform hat noch kein normiertes
+    // `count`, und applyEditsToText wuerde daran scheitern.
+    const bundle = validateBundle(input)
+    const plan = planBundle(base, bundle, { overlay })
+    plans.push(plan)
+    if (plan.status !== 'clean') continue
+    for (const file of plan.files) {
+      if (file.state !== 'apply') continue
+      const spec = bundle.files.find((entry) => entry.path === file.path)
+      if (!spec) continue
+      if (spec.create !== undefined) {
+        overlay.set(file.path, spec.create)
+        continue
+      }
+      const previous = overlay.has(file.path)
+        ? overlay.get(file.path)
+        : readFileSync(resolveInside(base, file.path), 'utf8')
+      overlay.set(file.path, applyEditsToText(previous, spec))
+    }
+  }
+  return { sequential: true, plans }
 }
 
 function applyEditsToText(text, spec) {
@@ -563,8 +619,13 @@ export function applyBundle(root, bundleInput, opts = {}) {
       } else if (existsSync(entry.abs)) {
         throw fail('patch_conflict', `${entry.file.path}: Datei ist waehrend des Apply entstanden`)
       }
-      write(entry.abs, entry.content)
+      // Vor dem Rename im Journal vermerken: ein SIGKILL dazwischen darf
+      // nicht als "nicht geschrieben" gelten. Die Wiederherstellung aus dem
+      // Backup ist idempotent, auch wenn das Rename nie stattfand.
       journal.files[index].wrote = true
+      journal.files[index].writingAt = new Date().toISOString()
+      writeFileSync(journalFile, JSON.stringify(journal, null, 2))
+      write(entry.abs, entry.content)
       journal.files[index].writtenAt = new Date().toISOString()
       writeFileSync(journalFile, JSON.stringify(journal, null, 2))
       written.push(entry.file.path)
@@ -583,6 +644,12 @@ export function applyBundle(root, bundleInput, opts = {}) {
     journal.state = 'applied'
     journal.finishedAt = new Date().toISOString()
     writeFileSync(journalFile, JSON.stringify(journal, null, 2))
+    // Der zurueckgegebene Plan beschreibt den Zustand NACH dem Apply. Sonst
+    // liest ein Client `state: apply` aus einer erfolgreichen Antwort.
+    for (const entry of staged) {
+      const file = plan.files.find((candidate) => candidate.path === entry.file.path)
+      if (file) file.state = 'applied'
+    }
     return { ...plan, status: 'applied', written, journal: journalFile }
   } catch (error) {
     const rollback = runDir ? rollbackFromRun(base, runDir, journal) : { restored: [], errors: [] }

@@ -14,7 +14,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  applyBundle, configuredPatchRoot, listJournals, loadBundles, planBundle,
+  applyBundle, configuredPatchRoot, listJournals, loadBundles, planBundle, planSeries,
   rollbackJournal, verifyBundle, PATCH_DIR,
 } from './lib/patcher.mjs'
 
@@ -83,6 +83,8 @@ try {
     const results = []
     for (const bundle of selected) {
       if (command === 'plan') {
+        // Bei --all sammelt planSeries weiter unten die sequenzielle Sicht.
+        if (options.all && selected.length > 1) continue
         const plan = planBundle(options.root, bundle)
         results.push(plan)
         if (!json) console.log(humanPlan(plan))
@@ -106,6 +108,14 @@ try {
           console.log(`${result.id}  ${result.status}${result.written?.length ? `  ${result.written.length} Datei(en)` : ''}`)
           if (result.journal) console.log(`  journal ${result.journal}`)
         }
+      }
+    }
+    if (command === 'plan' && options.all && selected.length > 1) {
+      const series = planSeries(options.root, selected)
+      results.push(...series.plans)
+      if (!json) {
+        console.log('Sequenzieller Plan: Bundle N+1 wird gegen den simulierten Stand nach N geprueft.')
+        for (const plan of series.plans) console.log(humanPlan(plan))
       }
     }
     print(results, json)

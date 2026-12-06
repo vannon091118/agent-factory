@@ -5,12 +5,13 @@
   "deviations": [
     "meta.routing_weights startet leer ({scopes:{}}) statt mit einer Kopie der Code-Defaults. Sonst waere jedes spaetere Tuning im Code dauerhaft eingefroren.",
     "Der 400ms-Timer ist unref()t und flushRouting() wird beim Shutdown aufgerufen; ein offener Timer haelt den Prozess nicht mehr am Leben und ein DB-Close kann ihn nicht mehr werfen.",
-    "Ein fehlgeschlagener Zwischenstand wird erneut versucht statt den Turn zu toeten."
+    "Ein fehlgeschlagener Zwischenstand wird erneut versucht statt den Turn zu toeten.",
+    "Review-Nachbesserung eingefaltet: vectorScore normiert ueber die tatsaechliche Gewichtsmasse statt einer angenommenen Summe 1."
   ],
   "files": [
     {
       "path": "factory/lib/routing-policy.mjs",
-      "sha256": "f7eb2ea7fa3b6222e44bdeb0cbe0c2e28fd788e913d8153cd068c192523aedfa",
+      "sha256": "b59ca97492bea8607793726ae9af24368f07a1eac91940d4ef08d74c9e6e1a2a",
       "edits": [
         {
           "find": "  publish: 'publish',\n  'post-commit': 'publish',\n}",
@@ -19,12 +20,17 @@
         {
           "find": "export const DEFAULT_WEIGHTS = Object.freeze({\n  quality: 0.4,\n  reliability: 0.22,\n  speed: 0.12,\n  efficiency: 0.08,\n  availability: 0.18,\n})",
           "replace": "export const DEFAULT_WEIGHTS = Object.freeze({\n  quality: 0.4,\n  reliability: 0.22,\n  speed: 0.12,\n  efficiency: 0.08,\n  availability: 0.18,\n})\n\n// Gewichtung je Aufgabenklasse. Die Summe bleibt 1, damit vectorScore\n// zwischen Scopes vergleichbar bleibt. Persistierte Overrides (meta\n// routing_weights) schlagen diese Defaults, nicht umgekehrt.\nexport const SCOPE_WEIGHTS = Object.freeze({\n  orchestration: { quality: 0.28, reliability: 0.24, speed: 0.26, efficiency: 0.1, availability: 0.12 },\n  coding: { quality: 0.32, reliability: 0.18, speed: 0.24, efficiency: 0.14, availability: 0.12 },\n  research: { quality: 0.46, reliability: 0.2, speed: 0.1, efficiency: 0.08, availability: 0.16 },\n  review: { quality: 0.44, reliability: 0.26, speed: 0.08, efficiency: 0.06, availability: 0.16 },\n  test: { quality: 0.28, reliability: 0.3, speed: 0.18, efficiency: 0.08, availability: 0.16 },\n  planning: { quality: 0.42, reliability: 0.24, speed: 0.12, efficiency: 0.06, availability: 0.16 },\n  general: { quality: 0.4, reliability: 0.22, speed: 0.12, efficiency: 0.08, availability: 0.18 },\n  publish: { quality: 0.36, reliability: 0.28, speed: 0.12, efficiency: 0.08, availability: 0.16 },\n})\n\n// Persistierte Overrides sind ein Zusatz, keine Kopie des Codes: fehlt ein\n// Scope in der Zeile, gilt der Code-Default und bleibt damit aenderbar.\nexport function resolveWeights(scope, stored = null) {\n  const weights = { ...DEFAULT_WEIGHTS, ...(SCOPE_WEIGHTS[scope] || {}) }\n  const apply = (source) => {\n    if (!source || typeof source !== 'object' || Array.isArray(source)) return\n    for (const key of VECTOR_DIMENSIONS) {\n      const n = Number(source[key])\n      if (Number.isFinite(n)) weights[key] = Math.max(0, Math.min(1, n))\n    }\n  }\n  if (stored && typeof stored === 'object') {\n    apply(stored.base)\n    apply(stored.scopes?.[scope])\n  }\n  return weights\n}"
+        },
+        {
+          "find": "  let total = 0\n  for (const key of VECTOR_DIMENSIONS) total += v[key] * Number(weights[key] || 0)\n  return total",
+          "replace": "  let total = 0\n  let mass = 0\n  for (const key of VECTOR_DIMENSIONS) {\n    const weight = Number(weights[key] || 0)\n    total += v[key] * weight\n    mass += weight\n  }\n  // Persistierte Overrides sind nicht auf Summe 1 verpflichtet. Ohne diese\n  // Normierung waere derselbe Vektor mit \"Summe 2\" doppelt so wertvoll und\n  // Rangfolgen kippten allein durch Skalierung. Geteilt wird durch die\n  // tatsaechliche Gewichtsmasse, nicht durch eine angenommene 1.\n  return mass > 0 ? total / mass : 0",
+          "count": 1
         }
       ]
     },
     {
       "path": "factory/lib/model-router.mjs",
-      "sha256": "3448b2b097a6c5ec65b6b443c899062fd3139ded120b43c9e4c28099bca906e9",
+      "sha256": "46c750d576df88cc228a8e098604fab3fa43d05c7a076deb1d3ee60af9016077",
       "edits": [
         {
           "find": "  rankCandidates,\n  scoreKey,\n  vectorScore,\n} from './routing-policy.mjs'",
@@ -64,7 +70,7 @@
     },
     {
       "path": "factory/lib/orchestrator.mjs",
-      "sha256": "fa85877a240f5b3168dd61b0fca7009ac304fd2bb971c7ba0be64397b6a291c5",
+      "sha256": "c3d9758c7cbd23dbec3f494aceb3e20f44e1ac54de3fa2cd6958b4acbb1ef6d9",
       "edits": [
         {
           "find": "import { modelConfig } from './router.mjs'",

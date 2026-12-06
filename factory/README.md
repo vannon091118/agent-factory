@@ -302,7 +302,7 @@ drumherum.
 
 ```bash
 node factory/patch.mjs list              # Bundles und Zieldateien
-node factory/patch.mjs plan --all        # Zielzustand rechnen, nichts schreiben
+node factory/patch.mjs plan --all        # Zielzustand rechnen (sequenziell), nichts schreiben
 node factory/patch.mjs apply --all       # anwenden, sequenziell in ID-Reihenfolge
 node factory/patch.mjs verify --all      # steht der Baum auf dem Post-Stand?
 node factory/patch.mjs journals          # angewendet / rolled_back
@@ -310,7 +310,10 @@ node factory/patch.mjs rollback --last   # letztes Journal zurueckrollen
 ```
 
 Ablauf: `plan` liest alle Dateien und rechnet den vollstaendigen Zielzustand,
-schreibt aber nichts. `apply` prueft zusaetzlich den Vor-Hash, sichert jede
+schreibt aber nichts. Bei `plan --all` ist die Sicht sequenziell: Bundle N+1
+wird gegen den simulierten Stand nach N geprueft, nicht gegen die unveraenderte
+Platte. Sonst meldet ein Trockenlauf bei aufeinander aufbauenden Vor-Hashes
+Konflikte, die es beim echten `apply --all` nie gibt. `apply` prueft zusaetzlich den Vor-Hash, sichert jede
 Datei unter `.factory-patch/<bundle>-<zeit>/files/`, schreibt per Temp-Datei +
 Rename und prueft danach jeden Nach-Hash. Ein Fehler beim zweiten
 Schreibvorgang rollt den ersten zurueck. Das Journal haelt Vor-/Nach-Hash und
@@ -329,14 +332,26 @@ Durchgesetzt: relative Pfade ohne `..` oder Laufwerksbuchstaben; gesperrt sind
 `.git`, `node_modules`, alle `.env*`, `factory/data`, `factory/secrets`,
 `factory/state` und `.factory-patch`; UTF-8-Pflicht, maximal 4 MiB pro Datei,
 50 Dateien und 60 Edits pro Bundle; gemischte Zeilenenden werden abgelehnt,
-CRLF-Checkouts bleiben CRLF. Nicht garantiert ist Atomaritaet gegen einen
-Stromausfall mitten im Rename — nur gegen Prozessfehler, Anker- und
-Hash-Konflikte.
+CRLF-Checkouts bleiben CRLF. Vor-Hashes werden LF-normalisiert verglichen:
+derselbe Bundle-Hash trifft einen LF- und einen CRLF-Checkout, sonst waere die
+Schnittstelle an die Zeilenenden genau dieses Arbeitsbaums gebunden. Das
+Journal vermerkt `wrote` vor dem Rename, damit ein Abbruch zwischen Rename und
+zweitem Journal-Schreiben beim Rollback nicht als "nicht geschrieben"
+durchfaellt. Nicht garantiert ist Atomaritaet gegen einen Stromausfall mitten
+im Rename — nur gegen Prozessfehler, Anker- und Hash-Konflikte.
 
 Die drei ausgelieferten Bundles `001-cozy-runtime`, `002-routing-gewichte` und
 `003-routing-hotpath` sind angewendet; `plan --all` und `verify --all` melden sie
-im heutigen Baum als `already` / `ok`. Sie sind damit auch die Vorlage fuer neue
-Bundles: ID, Grund, Abweichungen und Vor-Hashes stehen in der Datei selbst.
+im heutigen Baum als `already` / `ok`. Auf dem Basis-Commit `116d437` ergibt
+`apply --all` exakt den heutigen Stand — geprueft auf einem LF- und einem
+CRLF-Checkout, inklusive der eingefalteten Review-Nachbesserungen. Sie sind
+damit auch die Vorlage fuer neue Bundles: ID, Grund, Abweichungen und
+Vor-Hashes stehen in der Datei selbst.
+
+Der MCP-Pfad ist bewusst enger als die CLI: `factory_patches` darf `list` und
+`plan`, aber `apply` nur mit `FACTORY_PATCH_MCP_APPLY=1`. Ein gesetzter
+`FACTORY_PATCH_ROOT` allein macht aus einem Modellwerkzeug keinen Schreiber.
+Die HTTP-API bleibt der Betreiberpfad mit Plan-Fingerabdruck.
 
 ## MCP
 
