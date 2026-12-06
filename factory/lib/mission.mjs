@@ -222,9 +222,24 @@ export async function reportProgress(context = {}, args = {}) {
   return { missionId: null, stage: null, threadId: thread?.id || null, recorded: true }
 }
 
-// Scope-Neuausrichtung. Die Revision ist die Wahrheit; der laufende Manager
-// bekommt die Aenderung als Nachricht, nicht erst die naechste Stufe.
-export async function updateMissionScope(id, input = {}) {
+// Eine Mission ist ein Zustandsobjekt, kein Nebenlaeufigkeitswunder. Jede
+// Mutation, die eine Stufe einordnet oder verwirft, laeuft durch diese Kette;
+// sonst koennen PATCH und Heartbeat gleichzeitig zwei Stufenjobs einreihen.
+let missionLock = Promise.resolve()
+function withMissionLock(fn) {
+  const next = missionLock.then(fn, fn)
+  missionLock = next.then(() => {}, () => {})
+  return next
+}
+
+// Scope-Neuausrichtung: Revision erhoehen, Arbeit unter der alten Revision
+// verwerfen, Stufe unter der neuen Revision neu einordnen. Eine Nachricht an
+// den Manager waere keine Umsteuerung.
+export function updateMissionScope(id, input = {}) {
+  return withMissionLock(() => updateMissionScopeInner(id, input))
+}
+
+async function updateMissionScopeInner(id, input = {}) {
   const mission = getMission(id)
   if (!mission) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
   if (!['running', 'blocked'].includes(mission.state)) {
@@ -233,35 +248,32 @@ export async function updateMissionScope(id, input = {}) {
   const scope = input.scope === undefined ? mission.scope : String(input.scope || '').trim().slice(0, 8000)
   const acceptance = input.acceptance === undefined ? mission.acceptance : String(input.acceptance || '').trim().slice(0, 8000)
   const note = String(input.note || '').trim()
-  const revision = (Number(mission.revision) || 1) + 1
   const at = nowIso()
+  // Revision in der Datenbank zaehlen, nicht im Speicher: zwei PATCHes duerfen
+  // nicht dieselbe Revision schreiben.
   run(
-    'UPDATE missions SET scope = ?, acceptance = ?, revision = ?, updated_at = ? WHERE id = ?',
-    scope, acceptance, revision, at, id,
+    'UPDATE missions SET scope = ?, acceptance = ?, revision = revision + 1, updated_at = ? WHERE id = ?',
+    scope, acceptance, at, id,
   )
+  const revision = Number(get('SELECT revision FROM missions WHERE id = ?', id)?.revision) || 1
   const stages = stageRows(id)
   const index = Number(get('SELECT stage_index FROM missions WHERE id = ?', id)?.stage_index) || 0
   const current = stages[index]
   const raw = get('SELECT * FROM missions WHERE id = ?', id)
   const activeJob = current?.job_id ? get('SELECT id, state FROM jobs WHERE id = ?', current.job_id) : null
   await reportStage(id, current?.stage || mission.stage, note || `Scope auf Revision ${revision} gesetzt.`, 'user', current?.job_id || null)
-  // Umsteuern heisst nicht "Nachricht schicken". Die Arbeit unter der alten
-  // Revision wird verworfen, die Stufe danach unter der neuen Revision frisch
-  // eingeordnet. Laeuft noch ein Job, wartet die Neuplanung auf dessen Ende;
-  // ein zweiter Orchestrator-Job parallel waere genau der Fehler, den
-  // resumeMission schon verhindert.
   let replan = 'enqueued'
   if (activeJob && !isTerminalState(activeJob.state)) {
     const { cancelJob } = await import('./orchestrator.mjs')
     await cancelJob(activeJob.id, { reason: `Scope-Revision ${revision}: Arbeit unter alter Revision verworfen` })
-    // Auch aus blocked: der Abbruch laeuft asynchron, die Neuplanung muss aber
-    // von advanceMissions eingesammelt werden — und das liest nur running.
+    // Auch aus blocked: der Abbruch laeuft asynchron (ein laufender
+    // Provider-Call wird nicht abgeschnitten), die Neuplanung muss aber von
+    // advanceMissions eingesammelt werden — und das liest nur running.
     run(`UPDATE missions SET replan_pending = 1, state = 'running', updated_at = ? WHERE id = ?`, at, id)
     replan = 'pending'
   } else {
     // Kein aktiver Job (blockiert, terminal oder noch gar nicht gestartet):
-    // sofort neu einordnen, kein Warten auf einen Heartbeat.
-    run('UPDATE missions SET replan_pending = 0, updated_at = ? WHERE id = ?', at, id)
+    // sofort neu einordnen. enqueueStage loescht replan_pending mit.
     await enqueueStage(raw, index)
   }
   await trace('mission.revised', {
@@ -291,7 +303,10 @@ async function enqueueStage(mission, index) {
     .map((s) => ({ stage: s.stage, result: stageOutputs(s.job_id) }))
   const at = nowIso()
   tx(() => {
-    run(`UPDATE missions SET state = 'running', stage = ?, stage_index = ?, updated_at = ? WHERE id = ?`,
+    // Ein Besitzer fuer replan_pending: wer eine Stufe einordnet, loescht das
+    // Flag in derselben Transaktion. Sonst bleibt es nach resume stehen und
+    // der naechste Advance plant doppelt.
+    run(`UPDATE missions SET state = 'running', stage = ?, stage_index = ?, replan_pending = 0, updated_at = ? WHERE id = ?`,
       stage.id, index, at, mission.id)
     run(`UPDATE mission_stages SET state = 'starting', job_id = NULL, error = NULL, report = '', started_at = ?, updated_at = ? WHERE mission_id = ? AND stage = ?`,
       at, at, mission.id, stage.id)
@@ -494,7 +509,11 @@ async function reportStall(mission, stage, job) {
 
 // Ein blockierter Lauf ist kein Endzustand. Resume reiht dieselbe Stufe mit
 // dem aktuell gueltigen Scope erneut ein, statt eine neue Mission zu verlangen.
-export async function resumeMission(id, input = {}) {
+export function resumeMission(id, input = {}) {
+  return withMissionLock(() => resumeMissionInner(id, input))
+}
+
+async function resumeMissionInner(id, input = {}) {
   const row = get('SELECT * FROM missions WHERE id = ?', String(id || ''))
   if (!row) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
   if (row.state !== 'blocked') {
@@ -529,14 +548,16 @@ export async function resumeMission(id, input = {}) {
   return { mission, job }
 }
 
-export async function advanceMissions() {
-  if (advancing) return []
-  advancing = true
-  try {
-    return await advanceMissionsInner()
-  } finally {
-    advancing = false
-  }
+export function advanceMissions() {
+  return withMissionLock(async () => {
+    if (advancing) return []
+    advancing = true
+    try {
+      return await advanceMissionsInner()
+    } finally {
+      advancing = false
+    }
+  })
 }
 
 async function advanceMissionsInner() {
@@ -549,23 +570,34 @@ async function advanceMissionsInner() {
     // Nutzer muss nicht hoffen, dass das Modell von selbst neu delegiert.
     if (Number(mission.replan_pending) === 1) {
       const replanIndex = Number(mission.stage_index) || 0
+      const replanStage = MISSION_STAGES[replanIndex]
+      if (!replanStage) {
+        await blockMission(mission, String(replanIndex), 'Stufenindex ausserhalb des Plans', replanIndex)
+        continue
+      }
       const replanCurrent = stageRows(mission.id)[replanIndex]
-      const previous = replanCurrent?.job_id ? get('SELECT state FROM jobs WHERE id = ?', replanCurrent.job_id) : null
-      if (previous && !isTerminalState(previous.state)) continue
-      run('UPDATE missions SET replan_pending = 0, updated_at = ? WHERE id = ?', nowIso(), mission.id)
+      const previous = replanCurrent?.job_id
+        ? get('SELECT id, state FROM jobs WHERE id = ?', replanCurrent.job_id)
+        : null
+      if (previous && !isTerminalState(previous.state)) {
+        // Ein Nutzer, der gerade eingegriffen hat, darf nicht wieder ins
+        // Schweigen laufen: derselbe Watchdog wie fuer laufende Stufen.
+        await reportStall(mission, replanCurrent, previous)
+        continue
+      }
       try {
         const { job } = await enqueueStage(mission, replanIndex)
         await trace('mission.replanned', {
           missionId: mission.id,
           revision: Number(mission.revision) || 1,
-          stage: MISSION_STAGES[replanIndex].id,
+          stage: replanStage.id,
           jobId: job.id,
         })
         advanced.push(mission.id)
       } catch (error) {
         await blockMission(
           mission,
-          MISSION_STAGES[replanIndex].id,
+          replanStage.id,
           `Neuordnung nach Scope-Aenderung fehlgeschlagen: ${error.message}`,
           replanIndex,
         )

@@ -177,6 +177,44 @@ try {
     'Revision 2 steht im Prompt der neuen Stufe',
   )
 
+  // 8b. Laufender Stufenjob: die Neuplanung wartet auf sein Ende, statt einen
+  //     zweiten Orchestrator-Job parallel zu starten.
+  const waitRun = await startMission({ goal: 'Wartepfad', sessionId: session.id })
+  const waitId = waitRun.mission.id
+  run(`UPDATE jobs SET state = 'running' WHERE id = ?`, waitRun.job.id)
+  const waitRevised = await updateMissionScope(waitId, { note: 'warte auf Abbruch' })
+  ok(
+    'replan.waits_for_running_stage',
+    waitRevised.replanPending === true &&
+      Number(get('SELECT cancel_requested FROM jobs WHERE id = ?', waitRun.job.id).cancel_requested) === 1,
+    `pending=${waitRevised.replanPending}`,
+  )
+  await advanceMissions()
+  const stillWaiting = getMission(waitId)
+  ok(
+    'replan.no_parallel_stage',
+    stillWaiting.replanPending === true && stillWaiting.stages[0].jobId === waitRun.job.id,
+    `${stillWaiting.stages[0].jobId}`,
+  )
+  run(`UPDATE jobs SET state = 'cancelled', exit = 98 WHERE id = ?`, waitRun.job.id)
+  await advanceMissions()
+  const waitDone = getMission(waitId)
+  ok(
+    'replan.after_stage_end',
+    waitDone.replanPending === false && waitDone.stages[0].jobId !== waitRun.job.id,
+    `${waitDone.stages[0].jobId}`,
+  )
+
+  // 8c. Zweiter PATCH waehrend die Neuplanung aussteht: Revision zaehlt weiter,
+  //     es bleibt bei genau einer ausstehenden Neuplanung.
+  const twiceRun = await startMission({ goal: 'Zweimal', sessionId: session.id })
+  const twiceId = twiceRun.mission.id
+  run(`UPDATE jobs SET state = 'running' WHERE id = ?`, twiceRun.job.id)
+  await updateMissionScope(twiceId, { note: 'erstes' })
+  const secondPatch = await updateMissionScope(twiceId, { note: 'zweites' })
+  ok('replan.double_patch_revision', secondPatch.revision === 3, `rev=${secondPatch.revision}`)
+  ok('replan.double_patch_single_pending', secondPatch.replanPending === true)
+
   // 9. Dieselbe Umsteuerung aus einem blockierten Zustand: sofort, ohne Warten.
   const blockedRun = await startMission({ goal: 'Blockiert', sessionId: session.id })
   const blockedId = blockedRun.mission.id
@@ -229,6 +267,8 @@ try {
     `${resumed.mission.state}/${resumed.mission.stage}`,
   )
   ok('resume.job', resumed.job.role === 'orchestrator' && resumed.mission.stages[0].jobId === resumed.job.id)
+  // Ein Besitzer fuer das Flag: wer die Stufe einordnet, loescht es.
+  ok('resume.clears_replan', resumed.mission.replanPending === false)
 
   await shutdown()
 } catch (error) {
