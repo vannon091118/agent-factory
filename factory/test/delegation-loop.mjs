@@ -630,7 +630,8 @@ try {
   // schon "done" (Job fertig). Ein festes Zeitfenster misst Zufall, nicht
   // Recovery. Gueltig ist beides: idle oder done. Haengen ("working",
   // "waiting", "blocked" oder Agent weg) bleibt rot.
-  const settleDeadline = Date.now() + 15000
+  const settleStart = Date.now()
+  const settleDeadline = settleStart + 15000
   let afterRestart = await json(`${BASE}/api/jobs/${restart.id}`)
   let afterAgent = null
   let restState = null
@@ -643,10 +644,19 @@ try {
     await sleep(100)
   }
   ok('loop.restart_same_agent', ['waiting', 'queued', 'running', 'complete'].includes(afterRestart.state) && afterRestart.agentId === rootAgentId, JSON.stringify({ state: afterRestart.state, before: rootAgentId, after: afterRestart.agentId }))
+  // Die Meldung nennt die tatsaechlich gewartete Zeit, nicht die Konstante:
+  // eine verkuerzte Deadline darf nicht als 15000 ms im Log stehen, und ein
+  // fehlender Agent ist etwas anderes als ein Agent in einem Nicht-Endzustand.
   ok('loop.restart_agent_idle', restState === 'idle' || restState === 'done',
-    restState === null
-      ? `Agent ${afterRestart.agentId} nach 15000 ms nicht auffindbar (Job ${afterRestart.state})`
-      : JSON.stringify({ state: restState, deadlineMs: 15000, job: afterRestart.state, summary: afterAgent?.status?.summary || null }))
+    JSON.stringify({
+      agent: afterRestart.agentId || null,
+      state: restState,
+      job: afterRestart.state,
+      waitedMs: Date.now() - settleStart,
+      deadlineMs: settleDeadline - settleStart,
+      summary: afterAgent?.status?.summary || null,
+      hinweis: afterAgent ? null : 'Agent nicht in /api/agents',
+    }))
 
   const restartDone = await waitJob(restart.id)
   ok('loop.restart_complete', restartDone.state === 'complete' && restartDone.exit === 0 && String(restartDone.result || '').includes('LOOP-RESTART-OK'), `${restartDone.state}/${restartDone.exit} ${restartDone.error || restartDone.contractError || restartDone.status}`)
