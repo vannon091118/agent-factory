@@ -27,11 +27,17 @@ wenn keine externe Voraussetzung fehlte.
   als reine Funktion. `verify.mjs` importiert sie; die Ausgabetexte bleiben
   unverändert (`GATE    pass_with_environment_gaps: …` / `GATE    fail: …`).
 - **`hardExit`:** Timeout, Spawn-Fehler und Exit ≠ 0 werden pro Teil in einem
-  Set geführt. Eine Suite mit belegtem `gapFor` (`release` ohne `gh`,
-  `releaseApi`/`responsive` ohne Chromium) ist nur entschuldigt, wenn **jeder**
-  ihrer FAILs zum Namen der Lücke gehört (`excusedGapExit`:
-  `release.branch_binding`, `release.api.lauf` bzw. `responsive.chromium`). Ein zusätzlicher FAIL oder ein Abbruch ohne FAIL-Zeile
-  bleibt hart; FAIL-Zeilen werden auf stdout und stderr gelesen.
+  Set geführt. Eine Suite mit belegtem Gap (`GAPS` in `runner-gate.mjs`:
+  `release` ohne `gh`, `releaseApi`/`responsive` ohne Chromium) ist nur
+  entschuldigt, wenn **jeder** ihrer FAILs zum Namen der Lücke gehört
+  (`isExcusedGapFail`/`excusedGapExit`: `release.branch_binding`,
+  `release.api.lauf` bzw. `responsive.chromium`). Ein zusätzlicher FAIL oder
+  ein Abbruch ohne FAIL-Zeile bleibt hart; FAIL-Zeilen werden auf stdout und
+  stderr gelesen.
+- **Eine Gap-Tabelle:** `GAPS` hält Key, Grund, `missing`-Probe, FAIL-Namen und
+  optionale PASS-Untergrenze. `gapReason`, `isExcusedGapFail`,
+  `excusedGapExit` und `gapPassFloor` lesen nur diese Tabelle; `verify.mjs`
+  führt keine eigene Key-/FAIL-Liste mehr.
 - **Downgrade nur mit echter Lücke:** `!ranDocker && hardShortfalls leer &&
   unexcused leer && hardExit leer && envGaps.length > 0`. Ohne Umgebungslücke
   bleibt `failed` rot, auch wenn alle PASS-Zahlen stimmen.
@@ -48,11 +54,13 @@ wenn keine externe Voraussetzung fehlte.
 ## Beweise
 
 - `docs/audits/testkette/experimente/gate-probe.mjs`: 6/6 PASS, Exit 0 (Stand
-  Audit 1; nach Audit 2 auf 9/9, nach Audit 3 auf 16/16 erweitert).
+  Audit 1; nach Audit 2 auf 9/9, nach Audit 3 auf 16/16, nach der Gap-Tabelle
+  auf 20/20 erweitert).
   Geprüft werden: `hooks` 48/49 + Exit 1 → fail; Exit 1 ohne FAIL-Zeile bei
   korrekten Zahlen → fail; nur `release`-Gap → `pass_with_environment_gaps`;
   sauberer Lauf → kein Gate-Text; `failed` ohne Ursachenliste und ohne Gap →
-  fail (der alte Bug); Docker-Lauf → nie heruntergestuft.
+  fail (der alte Bug); Docker-Lauf → nie heruntergestuft; `GAPS`-Form und
+  Eindeutigkeit, `gapReason`, `isExcusedGapFail` und der responsive-Vertrag.
 - Voller Lauf `node factory/test/verify.mjs --jobs 4`:
   `docs/audits/testkette/runner-gate-parallel.log`, **84.185 ms**, 43
   Einheiten, `SUMMARY native_expected=771 PASS=756 FAIL=4 not_run=11`,
@@ -85,7 +93,8 @@ zählt außerdem `fail !== 0` jetzt als Fehler, nicht nur eine falsche Summary.
   (genauer FAIL → entschuldigt, zusätzlicher FAIL → hart, Abbruch ohne FAIL →
   hart), zwei Fälle für die PASS-Untergrenze (19/20 mit belegtem Gap-FAIL →
   entschuldigt, 18/20 → hart) und ein hartes Exit in einer Gap-Suite → fail.
-  Läuft mit **16/16 PASS**, Exit 0.
+  Läuft mit **16/16 PASS**, Exit 0 (Stand Audit 2; nach der Gap-Tabelle
+  20/20, siehe Nachtrag unten).
 
 **Lauf:** `docs/audits/testkette/runner-gate2-parallel.log`, **83.697 ms**,
 43 Einheiten, `SUMMARY native_expected=771 PASS=756 FAIL=4 not_run=11`,
@@ -98,8 +107,8 @@ Exit 1. `npm run test:docs`: Exit 0.
   ausgelöst. Belegt ist die Gate-Entscheidung über die Probe und die
   Kill-Mechanik über `docs/audits/testkette/experimente/kill-tree-probe.mjs`;
   der Signal-Handler selbst ist nur gelesen, nicht gefahren.
-- `gapFor` entschuldigt weiterhin den ganzen Key, nicht den konkreten Fehler:
-  Ein echter `release`-Defekt auf einer Maschine ohne `gh` bleibt eine
+- `GAPS`/`gapFor` entschuldigt weiterhin den ganzen Key, nicht den konkreten
+  Fehler: Ein echter `release`-Defekt auf einer Maschine ohne `gh` bleibt eine
   Umgebungslücke. Das ist die bestehende, dokumentierte Grenze.
 - Die vier Doku-Anker in `docs-architektur.mjs` zeigen auf Zeilennummern in
   `suites.mjs` (14/48/54/116). Die Zeilengeometrie wurde nach der
@@ -114,7 +123,7 @@ Exit 1. `npm run test:docs`: Exit 0.
 
 - `responsive-ui.mjs` aus `main` ist als `responsive` in `suites.mjs`
   eingetragen. Ohne Chromium meldet die Suite `FAIL  responsive.chromium`;
-  `gapFor` und `GAP_FAILS` behandeln genau diesen Namen als belegte
+  `gapFor` und `GAP_FAILS` behandelten damals genau diesen Namen als belegte
   Umgebungslücke. Ein Abbruch ohne FAIL-Zeile bleibt hart.
 - Voller Lauf nach dem Merge: `node factory/test/verify.mjs --jobs 4`,
   **75.534 ms**, `native_expected=779 PASS=756 FAIL=5 not_run=18`,
@@ -122,3 +131,19 @@ Exit 1. `npm run test:docs`: Exit 0.
   mission.release_evidence`. `release` (gh), `release_api` und `responsive`
   (Chromium) sind Umgebungslücken; Docker nicht gelaufen.
 - `npm run test:docs` Exit 0; `node --check` für die geänderten Dateien.
+
+## Nachtrag Gap-Tabelle (2026-12-06)
+
+- `factory/test/runner-gate.mjs` exportiert `GAPS` als einzige Gap-Tabelle:
+  `release` (`gh` fehlt, `release.branch_binding`, Untergrenze `expected - 1`),
+  `releaseApi` (`release.api.lauf`) und `responsive`
+  (`responsive.chromium`, beide Chromium). Grund, Probe und FAIL-Name stehen
+  im selben Eintrag.
+- `gapReason`, `isExcusedGapFail`, `excusedGapExit` und `gapPassFloor` lesen
+  nur diese Tabelle. `verify.mjs` hat die lokale `gapFor`-Liste und die
+  `unexcused`-Sonderfälle verloren; `gapFor` ist nur noch ein Aufruf von
+  `gapReason`.
+- `docs/audits/testkette/experimente/gate-probe.mjs` prüft Tabellenform,
+  Reason, FAIL-Zuordnung und den responsive-Vertrag: **20/20 PASS**, Exit 0.
+- Gap-Namen, Gate-Texte und Laufverhalten bleiben unverändert; der Refactor
+  verschiebt nur die Wahrheit an eine Stelle.

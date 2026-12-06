@@ -15,25 +15,45 @@
 // JEDER ihrer FAILs zu genau dieser Luecke gehoert. Ein zusaetzlicher
 // Fehlschlag oder ein Abbruch ohne FAIL-Zeile bleibt ein harter Fehler; die
 // pauschale Suite-Freigabe war das dritte Falschgruen-Loch.
-const GAP_FAILS = {
-  release: (name, { gh }) => name === 'release.branch_binding' && !gh,
-  releaseApi: (name, { chromium }) => name === 'release.api.lauf' && !chromium,
-  responsive: (name, { chromium }) => name === 'responsive.chromium' && !chromium,
+//
+// `GAPS` ist die einzige Gap-Wahrheit: Key, Grund, Probe, FAIL-Name und
+// optionale PASS-Untergrenze. `verify.mjs` fragt nur ueber die Helfer ab und
+// fuehrt keine eigene Key-/FAIL-Liste mehr.
+const gap = (key, reason, missing, failName, floor = null) =>
+  Object.freeze({ key, reason, missing, failName, floor })
+
+export const GAPS = Object.freeze([
+  gap('release', 'gh fehlt', ({ gh }) => !gh, 'release.branch_binding', (expected) => expected - 1),
+  gap('releaseApi', 'Chromium/Playwright fehlt', ({ chromium }) => !chromium, 'release.api.lauf'),
+  gap('responsive', 'Chromium/Playwright fehlt', ({ chromium }) => !chromium, 'responsive.chromium'),
+])
+
+const gapForKey = (key) => GAPS.find((entry) => entry.key === key)
+
+export function gapReason(key, external = {}) {
+  const entry = gapForKey(key)
+  return entry && entry.missing(external) ? entry.reason : null
+}
+
+export function isExcusedGapFail(name, external = {}) {
+  return GAPS.some((entry) => entry.failName === name && entry.missing(external))
 }
 
 export function excusedGapExit(key, failNames = [], external = {}) {
-  const isGapFail = GAP_FAILS[key]
-  if (!isGapFail || failNames.length === 0) return false
-  return failNames.every((name) => isGapFail(name, external))
+  const entry = gapForKey(key)
+  if (!entry || !entry.missing(external) || failNames.length === 0) return false
+  return failNames.every((name) => name === entry.failName)
 }
 
 // Erwartete PASS-Untergrenze einer Gap-Suite. `release` darf genau den belegten
 // `branch_binding`-FAIL verlieren; fehlt zusaetzlich eine Pruefung, ist das
-// keine Umgebungsluecke mehr. `releaseApi` bleibt bewusst aussen vor, weil dort
-// die fehlenden Browser-Checks selbst die Umgebungsluecke sind.
+// keine Umgebungsluecke mehr. `releaseApi` und `responsive` bleiben bewusst
+// aussen vor, weil dort die fehlenden Browser-Checks selbst die
+// Umgebungsluecke sind.
 export function gapPassFloor(key, expected, external = {}) {
-  if (key === 'release' && !external.gh) return expected - 1
-  return null
+  const entry = gapForKey(key)
+  if (!entry || !entry.missing(external) || typeof entry.floor !== 'function') return null
+  return entry.floor(expected)
 }
 
 export function decideGate({ failed, ranDocker, hardShortfalls = [], unexcused = [], hardExit = [], expectedMisses = [], envGaps = [] }) {

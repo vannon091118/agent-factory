@@ -14,7 +14,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decideGate, excusedGapExit, gapPassFloor } from './runner-gate.mjs'
+import { decideGate, excusedGapExit, gapPassFloor, gapReason, isExcusedGapFail } from './runner-gate.mjs'
 import {
   EXPECTED,
   SELF_EXPECTED,
@@ -101,10 +101,9 @@ const external = {
     "import { chromium } from '@playwright/test';import fs from 'node:fs';process.exit(fs.existsSync(chromium.executablePath()) ? 0 : 1)"],
   { encoding: 'utf8', timeout: 30000 }).status === 0,
 }
-// Nur diese Teile duerfen bei nachweislich fehlender Voraussetzung als
-// Umgebungsluecke durchgehen. Alles andere ist ein echter Fehlschlag.
-const gapFor = (key) => (key === 'release' && !external.gh) ? 'gh fehlt'
-  : ((key === 'releaseApi' || key === 'responsive') && !external.chromium) ? 'Chromium/Playwright fehlt' : null
+// Die Gap-Wahrheit steht in `runner-gate.mjs` (`GAPS`); hier wird nur
+// abgefragt. Neue Luecken brauchen genau einen Tabelleneintrag.
+const gapFor = (key) => gapReason(key, external)
 const failNames = new Set()
 // Ausfuehrungsfehler ohne belegte Umgebungsluecke. Getrennt von `failed`, weil
 // nur diese Menge darueber entscheidet, ob heruntergestuft werden darf.
@@ -203,8 +202,8 @@ function account(unit, result) {
   if (result.timedOut) {
     console.error(`Verifikation ${unit.label}: Zeitlimit ${unit.timeoutMs} ms ueberschritten`)
   }
-  // Ein Exit != 0 ist nur dann eine Umgebungsluecke, wenn `gapFor` sie fuer
-  // genau diesen Key belegt UND jeder FAIL zu dieser Luecke gehoert. Ein
+  // Ein Exit != 0 ist nur dann eine Umgebungsluecke, wenn die Gap-Tabelle sie
+  // fuer genau diesen Key belegt UND jeder FAIL zu dieser Luecke gehoert. Ein
   // Abbruch ohne FAIL-Zeile oder ein zusaetzlicher Fehlschlag ist hart — auch
   // wenn alle PASS-Zahlen zufaellig stimmen.
   const excused = excusedGapExit(unit.key, unitFails, external)
@@ -394,12 +393,7 @@ const shortfalls = Object.keys(EXPECTED).filter((key) => key !== 'docker' && key
   Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
 const envGaps = shortfalls.filter((key) => gapFor(key)).map((key) => `${key} (${gapFor(key)})`)
 const hardShortfalls = shortfalls.filter((key) => !gapFor(key))
-const unexcused = [...failNames].filter((name) => {
-  if (name === 'release.branch_binding' && !external.gh) return false
-  if (name === 'release.api.lauf' && !external.chromium) return false
-  if (name === 'responsive.chromium' && !external.chromium) return false
-  return true
-})
+const unexcused = [...failNames].filter((name) => !isExcusedGapFail(name, external))
 const decision = decideGate({
   failed, ranDocker, hardShortfalls, unexcused,
   hardExit: [...hardExit], expectedMisses: [...expectedMisses], envGaps,

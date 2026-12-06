@@ -16,8 +16,8 @@ Stand: 2026-12-06. Branch `testkette/parallel-runner`, Zielrepo
   steht in `MILESTONES.md`; die Doku-Anker zeigen auf die neuen Zeilen in
   `suites.mjs`.
 - `responsive` lief ohne Chromium in einen Stacktrace. Das ist jetzt ein
-  benannter `FAIL responsive.chromium`; `gapFor` und `runner-gate.mjs`
-  behandeln ihn als belegte Umgebungslücke, nicht als stillen Abbruch.
+  benannter `FAIL responsive.chromium`; `GAPS` in `runner-gate.mjs` behandelt
+  ihn als belegte Umgebungslücke, nicht als stillen Abbruch.
 
 ## Belegter Lauf nach dem Merge
 
@@ -98,7 +98,7 @@ https://github.com/vannon091118/agent-factory/pull/46
   `responsive-ui.mjs` aus `main` ist als `responsive` in `suites.mjs`
   eingetragen.
 - `factory/test/responsive-ui.mjs` meldet ohne installierten Browser
-  `FAIL responsive.chromium`; `gapFor` und `runner-gate.mjs` behandeln das als
+  `FAIL responsive.chromium`; `GAPS` in `runner-gate.mjs` behandelt das als
   belegte Umgebungslücke. Ein Abbruch ohne FAIL-Zeile bleibt hart.
 - `package.json`: `pretest:native` und `test:native --docs-checked` bleiben;
   die neuen Skripte aus `main` (`test:exit-codes`, `test:edit-approval`,
