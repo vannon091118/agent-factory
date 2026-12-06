@@ -7,7 +7,6 @@
   "notRun": 11,
   "gate": "fail: mission, mission.release_ready, mission.release_evidence",
   "rotation": "9/9",
-  "probeChecks": 16,
   "baselineMs": 214000,
   "sourceLog": "docs/audits/testkette/runner-final.log",
   "sourceTime": "docs/audits/testkette/runner-final.time"

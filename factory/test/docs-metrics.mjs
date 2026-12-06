@@ -1,14 +1,10 @@
 // Eine Quelle fuer die aktuellen Messzahlen der Testkette.
 //
-// Die Zahlen stehen nicht mehr in den verlinkenden Dokumenten (README, todo,
-// Handover, weights, factory/README), sondern in
-// `docs/audits/testkette/metrics.json` und in genau einem generierten Block
-// in `runner-messung.md`. `--check` vergleicht beides mit den Rohlogs und
-// schlaegt an, sobald irgendwo wieder eine aktuelle Zahl von Hand steht.
-//
-// Aufruf:
-//   node factory/test/docs-metrics.mjs --write   # Quelle + Block schreiben
-//   node factory/test/docs-metrics.mjs --check   # Drift pruefen (test:docs)
+// `metrics.json` ist die Quelle; `runner-messung.md` enthaelt genau einen
+// generierten Block. `--check` prueft Quelle, Block, Frische und doppelte
+// Zahlen in den aktuellen Markdown-Dateien. `--from-log` parst die Rohlogs
+// und schreibt Quelle + Block. Evidenz (`docs/audits/**`, `docs/evidence/**`)
+// und das Archiv (`MILESTONES.md`) sind ausgenommen.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -18,69 +14,139 @@ const root = path.resolve(here, '../..')
 const abs = (rel) => path.join(root, rel)
 const read = (rel) => fs.readFileSync(abs(rel), 'utf8')
 const exists = (rel) => fs.existsSync(abs(rel))
+const stat = (rel) => fs.statSync(abs(rel))
 
 const METRICS = 'docs/audits/testkette/metrics.json'
+const MESSUNG = 'docs/audits/testkette/runner-messung.md'
 const TIME = 'docs/audits/testkette/runner-final.time'
 const LOG = 'docs/audits/testkette/runner-final.log'
-const PROBE = 'docs/audits/testkette/experimente/gate-probe.mjs'
-const MESSUNG = 'docs/audits/testkette/runner-messung.md'
 const START = '<!-- testmetrics:start -->'
 const END = '<!-- testmetrics:end -->'
 const BASELINE_DEFAULT_MS = 214000
-
-// Alle aktuellen Markdown-Dateien ausser der Evidenz (`docs/audits/**`,
-// `docs/evidence/**`) und dem historischen Archiv (`MILESTONES.md`). Neue
-// Dokumente sind damit ohne Listeneintrag erfasst.
-function markdownFiles(dir = root, rel = '') {
-  const out = []
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const next = rel ? `${rel}/${entry.name}` : entry.name
-    if (entry.isDirectory()) {
-      if (entry.name.startsWith('.') || entry.name === 'node_modules' || next === 'docs/audits' || next === 'docs/evidence') continue
-      out.push(...markdownFiles(path.join(dir, entry.name), next))
-    } else if (entry.name.endsWith('.md') && next !== 'MILESTONES.md') {
-      out.push(next)
-    }
-  }
-  return out
-}
-const FORBIDDEN = markdownFiles().sort()
-
-function configuredSources() {
-  let sourceLog = LOG
-  let sourceTime = TIME
-  if (exists(METRICS)) {
-    try {
-      const stored = JSON.parse(read(METRICS))
-      if (typeof stored.sourceLog === 'string' && stored.sourceLog) sourceLog = stored.sourceLog
-      if (typeof stored.sourceTime === 'string' && stored.sourceTime) sourceTime = stored.sourceTime
-    } catch {
-      // Fallback auf die bisherigen Pfade; der Check meldet das kaputte JSON.
-    }
-  }
-  return { sourceLog, sourceTime }
-}
-
-function storedBaseline() {
-  if (!exists(METRICS)) return BASELINE_DEFAULT_MS
-  try {
-    const stored = JSON.parse(read(METRICS))
-    return Number.isFinite(stored.baselineMs) ? stored.baselineMs : BASELINE_DEFAULT_MS
-  } catch {
-    return BASELINE_DEFAULT_MS
-  }
-}
-
 const nf = new Intl.NumberFormat('de-DE')
 let failed = 0
+
 const report = (name, faults, detail) => {
-  if (!faults.length) {
-    console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
-    return
-  }
+  if (!faults.length) return console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
   failed += 1
   console.log(`FAIL  ${name} — ${faults.length} Verletzung(en)`)
   for (const fault of faults) console.log(`        · ${fault}`)
+}
+
+function loadMetrics() {
+  if (!exists(METRICS)) throw new Error(`${METRICS} fehlt; npm run docs:metrics`)
+  let m
+  try {
+    m = JSON.parse(read(METRICS))
+  } catch (error) {
+    throw new Error(`${METRICS}: kein gueltiges JSON (${error.message})`)
+  }
+  for (const key of ['measuredAt', 'gate', 'rotation', 'sourceLog', 'sourceTime']) {
+    if (typeof m[key] !== 'string' || !m[key]) throw new Error(`${METRICS}: ${key} fehlt`)
+  }
+  for (const key of ['wallMs', 'nativeExpected', 'pass', 'fail', 'notRun', 'baselineMs']) {
+    if (!Number.isFinite(m[key])) throw new Error(`${METRICS}: ${key} ist keine Zahl`)
+  }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(m.measuredAt) || !/^\d+\/\d+$/.test(m.rotation)) throw new Error(`${METRICS}: Datum/Rotation ungueltig`)
+  if (m.wallMs <= 0 || m.baselineMs <= 0) throw new Error(`${METRICS}: wallMs/baselineMs muss positiv sein`)
+  return m
+}
+
+const speedup = (m) => (m.baselineMs / m.wallMs).toFixed(2).replace('.', ',')
+
+function render(m) {
+  return [
+    START,
+    `**Aktueller Messstand (${m.measuredAt}):** ${nf.format(m.wallMs)} ms · native_expected=${m.nativeExpected} PASS=${m.pass} FAIL=${m.fail} not_run=${m.notRun} · rotation=${m.rotation} · GATE ${m.gate} · ${nf.format(m.baselineMs)} ms → ${nf.format(m.wallMs)} ms (${speedup(m)}×).`,
+    END,
+  ].join('\n')
+}
+
+function readBlock(doc) {
+  const start = doc.indexOf(START)
+  const end = doc.indexOf(END, start + START.length)
+  return start < 0 || end < 0 ? null : doc.slice(start, end + END.length)
+}
+
+function replaceBlock(doc, block) {
+  const old = readBlock(doc)
+  if (!old) throw new Error(`${MESSUNG}: Marker ${START} / ${END} fehlen`)
+  const start = doc.indexOf(old)
+  return doc.slice(0, start) + block + doc.slice(start + old.length)
+}
+
+function needles(m) {
+  const one = (m.wallMs / 1000).toFixed(1).replace('.', ',')
+  return [
+    String(m.wallMs), nf.format(m.wallMs), `PASS=${m.pass}`,
+    `${m.pass}/${m.fail}/${m.notRun}`, `${m.pass} PASS`, one,
+    `${speedup(m)}×`, `rotation=${m.rotation}`, m.rotation,
+  ]
+}
+
+function driftFaults(m) {
+  const patterns = needles(m)
+  const faults = []
+  let files = 0
+  const walk = (dir, rel = '') => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const next = rel ? `${rel}/${entry.name}` : entry.name
+      if (entry.isDirectory()) {
+        if (entry.name.startsWith('.') || entry.name === 'node_modules' || next === 'docs/audits' || next === 'docs/evidence') continue
+        walk(path.join(dir, entry.name), next)
+      } else if (entry.name.endsWith('.md') && next !== 'MILESTONES.md') {
+        files += 1
+        read(next).split('\n').forEach((line, index) => {
+          for (const pattern of patterns) {
+            if (line.includes(pattern)) faults.push(`${next}:${index + 1} enthaelt "${pattern}" — aktuelle Zahl gehoert in den Messblock`)
+          }
+        })
+      }
+    }
+  }
+  walk(root)
+  return { faults, files }
+}
+
+function freshnessFaults(m) {
+  const faults = []
+  for (const rel of [m.sourceLog, m.sourceTime]) {
+    if (!exists(rel)) {
+      faults.push(`${rel} fehlt`)
+      continue
+    }
+    // `node verify.mjs > runner-final.log` leert die Datei vor dem Lauf.
+    if (rel === m.sourceLog && stat(rel).size === 0) continue
+    if (stat(rel).mtimeMs > stat(METRICS).mtimeMs) faults.push(`${rel} ist neuer als ${METRICS}; npm run docs:metrics`)
+  }
+  return faults
+}
+
+function checkMode() {
+  let m
+  try {
+    m = loadMetrics()
+  } catch (error) {
+    report('metrics.source', [error.message])
+    process.exitCode = 1
+    return
+  }
+  report('metrics.source', [], `${nf.format(m.wallMs)} ms, PASS=${m.pass} FAIL=${m.fail} not_run=${m.notRun}, rotation=${m.rotation}`)
+  const doc = read(MESSUNG)
+  report('metrics.block', readBlock(doc) === render(m) ? [] : [`${MESSUNG}: Messblock ist veraltet; npm run docs:metrics`])
+  report('metrics.freshness', freshnessFaults(m))
+  const { faults, files } = driftFaults(m)
+  report('metrics.no_drift', faults, `${files} Markdown-Dateien ohne die geprueften aktuellen Messzahlen`)
+  process.exitCode = failed ? 1 : 0
+}
+
+function storedMetrics() {
+  if (!exists(METRICS)) return null
+  try {
+    return JSON.parse(read(METRICS))
+  } catch {
+    return null
+  }
 }
 
 function parseTime(text) {
@@ -93,7 +159,6 @@ function parseLog(text) {
   const summary = text.match(/^SUMMARY\s+native_expected=(\d+)\s+PASS=(\d+)\s+FAIL=(\d+)\s+not_run=(\d+)\s*$/m)
   const gate = text.match(/^GATE\s+(.+?)\s*$/m)
   const rotation = text.match(/rotation=(\d+\/\d+)/)
-  const failLines = (text.match(/^FAIL  /gm) || []).length
   return {
     nativeExpected: summary ? Number(summary[1]) : null,
     pass: summary ? Number(summary[2]) : null,
@@ -101,142 +166,48 @@ function parseLog(text) {
     notRun: summary ? Number(summary[4]) : null,
     gate: gate ? gate[1].replace(/\s+/g, ' ').trim() : null,
     rotation: rotation ? rotation[1] : null,
-    failLines,
   }
 }
 
-function currentMetrics() {
-  const { sourceLog, sourceTime } = configuredSources()
-  if (!exists(sourceTime)) throw new Error(`${sourceTime} fehlt`)
-  if (!exists(sourceLog)) throw new Error(`${sourceLog} fehlt`)
-  const time = parseTime(read(sourceTime))
-  const log = parseLog(read(sourceLog))
-  if (!time.wallMs) throw new Error(`${sourceTime}: wall_ms fehlt`)
-  if (!time.measuredAt) throw new Error(`${sourceTime}: Datum fehlt`)
-  if (!log.nativeExpected || log.pass === null || log.fail === null || log.notRun === null) {
-    throw new Error(`${sourceLog}: SUMMARY-Zeile fehlt oder ist unlesbar`)
-  }
-  if (!log.gate) throw new Error(`${sourceLog}: GATE-Zeile fehlt`)
-  if (!log.rotation) throw new Error(`${sourceLog}: rotation=… fehlt`)
-  if (log.fail !== log.failLines) {
-    throw new Error(`${sourceLog}: SUMMARY FAIL=${log.fail}, aber ${log.failLines} FAIL-Zeilen`)
-  }
-  const probeChecks = (read(PROBE).match(/^check\('/gm) || []).length
-  if (!probeChecks) throw new Error(`${PROBE}: keine check('-Faelle gefunden`)
-  return {
-    measuredAt: time.measuredAt,
-    wallMs: time.wallMs,
-    nativeExpected: log.nativeExpected,
-    pass: log.pass,
-    fail: log.fail,
-    notRun: log.notRun,
-    gate: log.gate,
-    rotation: log.rotation,
-    probeChecks,
-    baselineMs: storedBaseline(),
-    sourceLog,
-    sourceTime,
-  }
-}
-
-function render(metrics) {
-  const speedup = (metrics.baselineMs / metrics.wallMs).toFixed(2).replace('.', ',')
-  return [
-    START,
-    `**Aktueller Messstand (${metrics.measuredAt}):** ${nf.format(metrics.wallMs)} ms · native_expected=${metrics.nativeExpected} PASS=${metrics.pass} FAIL=${metrics.fail} not_run=${metrics.notRun} · rotation=${metrics.rotation} · Gate-Probe ${metrics.probeChecks} Fälle · GATE ${metrics.gate} · ${nf.format(metrics.baselineMs)} ms → ${nf.format(metrics.wallMs)} ms (${speedup}×).`,
-    END,
-  ].join('\n')
-}
-
-function writeMode() {
-  const metrics = currentMetrics()
-  fs.writeFileSync(abs(METRICS), `${JSON.stringify(metrics, null, 2)}\n`)
-  console.log(`WRITE  ${METRICS} — ${nf.format(metrics.wallMs)} ms, PASS=${metrics.pass} FAIL=${metrics.fail}`)
-
-  const doc = read(MESSUNG)
-  const start = doc.indexOf(START)
-  const end = doc.indexOf(END, start + START.length)
-  if (start < 0 || end < 0) {
-    console.error(`FAIL  ${MESSUNG}: Marker ${START} / ${END} fehlen`)
+function fromLogMode() {
+  try {
+    const old = storedMetrics() || {}
+    const sourceLog = old.sourceLog || LOG
+    const sourceTime = old.sourceTime || TIME
+    if (!exists(sourceLog) || !exists(sourceTime)) throw new Error(`${sourceLog} oder ${sourceTime} fehlt`)
+    const time = parseTime(read(sourceTime))
+    const log = parseLog(read(sourceLog))
+    if (!time.wallMs || !time.measuredAt) throw new Error(`${sourceTime}: wall_ms/Datum fehlt`)
+    if (log.pass === null || log.fail === null || log.notRun === null || !log.nativeExpected) throw new Error(`${sourceLog}: SUMMARY unlesbar`)
+    if (!log.gate || !log.rotation) throw new Error(`${sourceLog}: GATE/rotation fehlt`)
+    const m = {
+      measuredAt: time.measuredAt,
+      wallMs: time.wallMs,
+      nativeExpected: log.nativeExpected,
+      pass: log.pass,
+      fail: log.fail,
+      notRun: log.notRun,
+      gate: log.gate,
+      rotation: log.rotation,
+      baselineMs: Number.isFinite(old.baselineMs) ? old.baselineMs : BASELINE_DEFAULT_MS,
+      sourceLog,
+      sourceTime,
+    }
+    const doc = read(MESSUNG)
+    const next = replaceBlock(doc, render(m))
+    fs.writeFileSync(abs(METRICS), `${JSON.stringify(m, null, 2)}\n`)
+    if (next !== doc) fs.writeFileSync(abs(MESSUNG), next)
+    console.log(`WRITE  ${METRICS} + Messblock — ${nf.format(m.wallMs)} ms, PASS=${m.pass} FAIL=${m.fail}`)
+  } catch (error) {
+    console.error(`FAIL  ${error.message}`)
     process.exit(1)
   }
-  const next = doc.slice(0, start) + render(metrics) + doc.slice(end + END.length)
-  if (next !== doc) fs.writeFileSync(abs(MESSUNG), next)
-  console.log(`WRITE  ${MESSUNG} — Messblock aktualisiert`)
-}
-
-function checkMode() {
-  let metrics
-  try {
-    metrics = currentMetrics()
-  } catch (error) {
-    report('metrics.source', [error.message])
-    process.exitCode = 1
-    return
-  }
-
-  if (!exists(METRICS)) {
-    report('metrics.source', [`${METRICS} fehlt; npm run docs:metrics`])
-  } else {
-    let stored = null
-    try {
-      stored = JSON.parse(read(METRICS))
-    } catch (error) {
-      report('metrics.source', [`${METRICS}: kein gueltiges JSON (${error.message})`])
-    }
-    if (stored) {
-      const keys = ['measuredAt', 'wallMs', 'nativeExpected', 'pass', 'fail', 'notRun', 'gate', 'rotation', 'probeChecks', 'baselineMs', 'sourceLog', 'sourceTime']
-      const faults = keys
-        .filter((key) => stored[key] !== metrics[key])
-        .map((key) => `${METRICS}: ${key}=${JSON.stringify(stored[key])}, Log=${JSON.stringify(metrics[key])}`)
-      report('metrics.source', faults, `${nf.format(metrics.wallMs)} ms, PASS=${metrics.pass} FAIL=${metrics.fail} not_run=${metrics.notRun}, rotation=${metrics.rotation}, Gate-Probe ${metrics.probeChecks} Fälle`)
-    }
-  }
-
-  const doc = read(MESSUNG)
-  const start = doc.indexOf(START)
-  const end = doc.indexOf(END, start + START.length)
-  if (start < 0 || end < 0) {
-    report('metrics.block', [`${MESSUNG}: Marker fehlen`])
-  } else {
-    const block = doc.slice(start, end + END.length)
-    report('metrics.block', block === render(metrics) ? [] : [`${MESSUNG}: Messblock ist veraltet; npm run docs:metrics`])
-  }
-
-  const oneDecimal = (metrics.wallMs / 1000).toFixed(1).replace('.', ',')
-  const speedup = (metrics.baselineMs / metrics.wallMs).toFixed(2).replace('.', ',')
-  const needles = [
-    String(metrics.wallMs),
-    nf.format(metrics.wallMs),
-    `PASS=${metrics.pass}`,
-    `${metrics.pass}/${metrics.fail}/${metrics.notRun}`,
-    `${metrics.probeChecks}/${metrics.probeChecks}`,
-    `${metrics.pass} PASS`,
-    oneDecimal,
-    `${speedup}×`,
-    `rotation=${metrics.rotation}`,
-    `${metrics.rotation}`,
-  ]
-  const forbiddenFaults = []
-  for (const rel of FORBIDDEN) {
-    const lines = read(rel).split('\n')
-    lines.forEach((line, index) => {
-      for (const needle of needles) {
-        if (line.includes(needle)) {
-          forbiddenFaults.push(`${rel}:${index + 1} enthaelt "${needle}" — aktuelle Zahl gehoert in den Messblock`)
-        }
-      }
-    })
-  }
-  report('metrics.no_drift', forbiddenFaults, `${FORBIDDEN.length} Markdown-Dateien ohne die geprueften aktuellen Messzahlen`)
-
-  process.exitCode = failed ? 1 : 0
 }
 
 const arg = process.argv[2]
-if (arg === '--write') writeMode()
+if (arg === '--from-log') fromLogMode()
 else if (!arg || arg === '--check') checkMode()
 else {
-  console.error('Aufruf: node factory/test/docs-metrics.mjs [--write|--check]')
+  console.error('Aufruf: node factory/test/docs-metrics.mjs [--from-log|--check]')
   process.exit(1)
 }

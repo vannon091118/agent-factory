@@ -31,6 +31,18 @@ import {
 const here = path.dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
 
+// Der direkte Node-Pfad umgeht den npm-Lifecycle. Die npm-Skripte setzen
+// `--docs-checked`, nachdem `pretest` den vollen Doku-Check gefahren hat.
+if (!argv.includes('--docs-checked')) {
+  for (const [script, args] of [['docs-architektur.mjs', []], ['docs-metrics.mjs', ['--check']]]) {
+    const result = spawnSync(process.execPath, [path.join(here, script), ...args], { stdio: 'inherit' })
+    if (result.status !== 0) {
+      console.error(`Doku-Check ${script} rot — Lauf abgebrochen.`)
+      process.exit(result.status ?? 1)
+    }
+  }
+}
+
 function argValue(name, fallback) {
   const inline = argv.find((arg) => arg.startsWith(`${name}=`))
   if (inline) return inline.slice(name.length + 1)
