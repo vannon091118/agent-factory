@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 82 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 83 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 16 UI-Module unter `factory/ui/*.js`
 (dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -56,7 +56,7 @@ Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.m
 
 Statische Kanten laufen nur nach unten; kein Modul importiert statisch seinen
 Aufrufer. Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 82 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 83 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **8 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -105,33 +105,33 @@ importieren — sonst entstünde ein Zyklus:
 | Hook | definiert | gesetzt |
 |---|---|---|
 | `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:40` |
-| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:71` |
-| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:74` |
-| `configureApi` | `lib/orchestrator/api.mjs:21` | `lib/orchestrator.mjs:75` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:903` |
+| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:74` |
+| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:77` |
+| `configureApi` | `lib/orchestrator/api.mjs:21` | `lib/orchestrator.mjs:78` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:932` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-930 Zeilen, aufgeteilt in 6 Blöcke:
+949 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
-| `init()` | 79–157 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 162–184 | Manager-Heartbeat, Missions-/Release-Advance |
-| `runJob(job)` | 209–838 | 630 Zeilen Job-Lebenszyklus |
-| `pump()` | 840–908 | Worker-Pool |
-| `status()` | 913–915 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 917–930 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `init()` | 80–158 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 163–185 | Manager-Heartbeat, Missions-/Release-Advance |
+| `runJob(job)` | 210–839 | 630 Zeilen Job-Lebenszyklus |
+| `pump()` | 841–927 | Worker-Pool |
+| `status()` | 932–934 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 936–949 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
-`state.dynamicRoles` (`orchestrator.mjs:44–48`, gesetzt `:80/:86/:87`, gelesen
-`:209/:219`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
+`state.dynamicRoles` (`orchestrator.mjs:44–48`, gesetzt `:81/:87/:88`, gelesen
+`:210/:215`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 209–838. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 210–839. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
@@ -166,7 +166,7 @@ sobald Behauptung und Code auseinanderlaufen.
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
 1. **Trace-Reihenfolge.** `lib/trace.mjs:13`; 25 Aufrufe in
-   `orchestrator.mjs:209–838`. Der Trace ist der einzige Zeuge für
+   `orchestrator.mjs:210–839`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/verify.mjs:201` bindet `e2e.mjs` ein). Umsortieren ist eine
    Verhaltensänderung.
@@ -190,7 +190,7 @@ sobald Behauptung und Code auseinanderlaufen.
    Inhalt von `edit.path`). 24 von 28 Vor-Ankern existieren nach der
    Modularisierung nicht mehr; `verify --all` prüft Anwesenheit, nicht
    Replaybarkeit. Details im README-Abschnitt „Atomare Patch-Schnittstelle".
-8. **`runJob` bleibt 209–838.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
+8. **`runJob` bleibt 210–839.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
    Auftrag mit eigener Baseline.
 
 ### 6.1 Job-Exit-Codes — eine Zahl, eine Bedeutung
@@ -222,7 +222,11 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 
 Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE_SCOPES`, Rollenpruefung pro Scope, `UPDATE jobs SET approvals`, Trace `job.release`. Beim Einreihen filtert `job-queue.mjs` dieselben Scopes — ein Client kann sich Schreib- oder Testfreigabe nicht selbst mitgeben.
 
-**`edit` ist eine Freigabe, keine neue Schranke.** Schreiben haengt weiter an Rolle und `workspaceReadOnly` (`hooks.mjs`, Pfad-Guards); der Scope macht die Erteilung explizit, protokolliert sie und stellt sie dem Job zu. Wer `edit` zur Pflicht fuer Schreibwerkzeuge machen will, baut die Guards um — eigener Schritt, eigener Nachweis.
+**`edit` ist Pflicht, nicht Kuer.** `write_file` und `replace_in_file` verlangen den Scope `edit` im Job-Datensatz; der Guard `schreibfreigabe` (`lib/hooks.mjs`) liest ihn aus `jobs.approvals` ueber `lib/llm/tool-calls.mjs` — ein Modellaufruf kann sich seine Freigabe nicht selbst mitbringen. Rolle (`WRITE_ROLES`) und `workspaceReadOnly` bleiben vorgelagert: `edit` hebt keine der beiden Grenzen auf. Ausgenommen ist allein der IDE-Host (`role: 'host'` mit `hostAdapter: true`), der keinen Job-Kontext hat. Nachweis ausserhalb des Gates: `npm run test:edit-required` (11 Pruefungen).
+
+### 6.3 Kontext-Recovery vor Exit 93
+
+Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis ausserhalb des Gates: `npm run test:context-recovery` (8 Pruefungen).
 
 ## 7. Änderungsregeln für den nächsten Umbau
 

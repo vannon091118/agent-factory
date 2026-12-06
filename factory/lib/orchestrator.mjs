@@ -58,6 +58,7 @@ const work = { active: 0 }
 import { setJob, waitRowFor, clearWait, directChildren, activeChildren, hasAnyChild, trimContext, fitPromptText } from './orchestrator/prompt.mjs'
 import { planSystemPrompt } from './weighting.mjs'
 import { JOB_EXIT, exitForError } from './job-exit.mjs'
+import { planContextRecovery } from './context-recovery.mjs'
 import {
   delegationReport, resumeNote, wakeParent, maxDelegationRounds, markManagerIdle,
   inboxRows, inboxNote, inboxTextFrom, consumeInbox, childFailureReason,
@@ -877,6 +878,24 @@ async function pump() {
       try {
         await runJob(job)
       } catch (error) {
+        // Exit 93 ist keine Sackgasse: der Kontext wird einmal halbiert und der
+        // Job erneut eingereiht. Erst wenn kein Budget mehr zu holen ist, endet
+        // er als failed/93 (`lib/context-recovery.mjs`).
+        if (error.code === 'context_overflow') {
+          const recovery = planContextRecovery(job.id, job.context || '')
+          if (recovery) {
+            setJob(job.id, { state: 'queued', context: recovery.context })
+            await trace('context.recovery', {
+              jobId: job.id,
+              role: job.role,
+              vonBytes: recovery.fromBytes,
+              nachBytes: recovery.toBytes,
+              budgetBytes: recovery.budgetBytes,
+            })
+            job.state = 'queued'
+            return
+          }
+        }
         const finished = nowIso()
         // Die Zuordnung Fehler->Exit liegt in `lib/job-exit.mjs`: Kapazitaet 3,
         // Kontextbudget 93, Route erschoepft 94, alles Unbehandelte 99.
