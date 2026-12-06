@@ -17,7 +17,18 @@ const ok = (name, condition, detail = '') => {
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-await rm(TMP, { recursive: true, force: true })
+// Windows gibt SQLite-Dateien erst nach Prozessende frei; ein einzelnes rm kann
+// an einem fremden Daemon mit EBUSY scheitern. Dann laut scheitern, nicht stumm.
+const clearTmp = async () => {
+  for (let i = 0; i < 10; i += 1) {
+    try { await rm(TMP, { recursive: true, force: true }); return true } catch { await new Promise((resolve) => setTimeout(resolve, 200)) }
+  }
+  return false
+}
+if (!(await clearTmp())) {
+  console.log(`FAIL  responsive.tmp_clean — ${TMP} ist gesperrt (EBUSY), fremder Daemon?`)
+  process.exit(1)
+}
 await mkdir(TMP, { recursive: true })
 const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
   cwd: ROOT,
@@ -125,9 +136,7 @@ try {
     server.once('exit', resolve)
     setTimeout(resolve, 2000)
   })
-  for (let i = 0; i < 10; i += 1) {
-    try { await rm(TMP, { recursive: true, force: true }); break } catch { await new Promise((r) => setTimeout(r, 200)) }
-  }
+  await clearTmp()
 }
 
 if (failed) {

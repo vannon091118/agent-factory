@@ -29,7 +29,7 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
   bleibt Grid-Zeile plus KPI-Streifen. Messung 390×844 im echten Chromium gegen den
   Daemon: `display:block`, `font-style:italic`, 11 px, Serif-Stack, Box 14,0–213,5 px
   bei 227,5 px Markenbreite, `scrollWidth` 390 = `innerWidth`, `overflow 0`,
-  `clipped false`, Kontrast 8,05:1 auf `#20170f`. Bei 1024/1440 steht sie
+  `clipped false`, Kontrast 8,05:1 auf `#20170f`. Bei 900/1440 steht sie
   unverändert in derselben Zeile wie `FACTORY` (12,5 px, Kopfhöhe 61 px); 899 px
   ist der letzte Telefon-Pixel (`max-width: 899px`), ab 900 px gilt der
   Desktop-Stand. Neue Suite `responsive-ui.mjs` (`npm run test:ui:responsive`,
