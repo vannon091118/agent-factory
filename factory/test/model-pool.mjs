@@ -303,8 +303,9 @@ try {
     ok('pool.http_fetch_free', httpFree?.free === true && httpFree.priceIn === 0 && httpFree.weight === 1, JSON.stringify(httpFree))
     ok('pool.http_fetch_price', httpPaid?.priceIn === 0.5 && httpPaid?.priceOut === 1.5 && httpPaid?.contextWindow === 65536, JSON.stringify(httpPaid))
     const templatePool = fetched.data.provider.models.filter((model) => model.pool === true).length
-    ok('pool.http_fetch_candidates', httpFree?.pool === false && httpFree?.enabled === false && httpPaid?.pool === false && templatePool > 0 && fetched.data.fetched?.pool === templatePool, JSON.stringify({ free: httpFree?.pool, paid: httpPaid?.pool, templatePool, fetched: fetched.data.fetched }))
-    ok('pool.http_fetch_template_stays_pool', find(fetched.data, TEMPLATE_MODEL)?.pool === true, 'Template ist implizit im Pool')
+    ok('pool.http_fetch_candidates', httpFree?.pool === false && httpFree?.enabled === false && httpPaid?.pool === false && templatePool === 0 && fetched.data.fetched?.pool === 0, JSON.stringify({ free: httpFree?.pool, paid: httpPaid?.pool, templatePool, fetched: fetched.data.fetched }))
+    const templateCandidate = find(fetched.data, TEMPLATE_MODEL)
+    ok('pool.http_fetch_template_candidate', templateCandidate?.pool === false && templateCandidate?.enabled === false && templateCandidate?.free === false, JSON.stringify({ pool: templateCandidate?.pool, enabled: templateCandidate?.enabled }))
     ok('pool.http_route_strategy', fetched.data.routeStrategy === 'spread', String(fetched.data.routeStrategy))
 
     // Die Nutzerauswahl: erst "+ Pool" macht das Modell routbar.
@@ -352,7 +353,7 @@ try {
     const stalePaid = find(staleFetch.data, 'pool/paid-chat')
     const templateAfter = find(staleFetch.data, TEMPLATE_MODEL)
     ok('pool.http_stale_disabled', staleFetch.data.fetched?.stale === 1 && staleFetch.data.fetched?.total === 1 && stalePaid?.enabled === false && stalePaid?.stale === true && stalePaid?.pool === true, JSON.stringify({ fetched: staleFetch.data.fetched, enabled: stalePaid?.enabled, stale: stalePaid?.stale, pool: stalePaid?.pool }))
-    ok('pool.http_stale_template_protected', Boolean(templateAfter) && templateAfter.enabled !== false && templateAfter.stale !== true, JSON.stringify({ found: Boolean(templateAfter), enabled: templateAfter?.enabled, stale: templateAfter?.stale }))
+    ok('pool.http_stale_template_protected', Boolean(templateAfter) && templateAfter.pool === false && templateAfter.enabled === false && templateAfter.stale !== true, JSON.stringify({ found: Boolean(templateAfter), pool: templateAfter?.pool, enabled: templateAfter?.enabled, stale: templateAfter?.stale }))
 
     // Gewicht > 0 ist der bewusste Re-Enable und adoptiert das Modell als manual;
     // ein weiterer Fetch ohne das Modell schaltet es nicht wieder ab.
@@ -369,10 +370,18 @@ try {
     const nowPaid = find(downgraded.data, 'pool/free-chat')
     ok('pool.http_free_downgrade', nowPaid?.free === false && nowPaid?.priceIn === 0.5 && nowPaid?.priceOut === 1, JSON.stringify({ free: nowPaid?.free, priceIn: nowPaid?.priceIn, priceOut: nowPaid?.priceOut }))
 
-    // Ein Template-Modell laesst sich nicht aus dem Pool entfernen, nur pausieren.
+    // Ein Template-Modell ist ein normaler Kandidat: hinzufuegen, entfernen,
+    // wieder hinzufuegen. Kein Gewicht-0-Ersatz, keine Sonderbehandlung.
+    const templateAdd = await post('/api/config/models', { provider: 'nvidia', model: TEMPLATE_MODEL, pool: true })
+    const templateIn = find(templateAdd.data, TEMPLATE_MODEL)
     const templateRemove = await post('/api/config/models/remove', { provider: 'nvidia', model: TEMPLATE_MODEL })
-    const templatePaused = find(templateRemove.data, TEMPLATE_MODEL)
-    ok('pool.http_template_protected', templateRemove.status === 200 && templateRemove.data.template === true && templateRemove.data.disabled === true && templatePaused?.weight === 0 && templatePaused?.enabled === false && templatePaused?.pool === true, JSON.stringify({ status: templateRemove.status, template: templateRemove.data.template, disabled: templateRemove.data.disabled, weight: templatePaused?.weight, enabled: templatePaused?.enabled, pool: templatePaused?.pool }))
+    const templateOut = find(templateRemove.data, TEMPLATE_MODEL)
+    const templateReadd = await post('/api/config/models', { provider: 'nvidia', model: TEMPLATE_MODEL, pool: true })
+    const templateAgain = find(templateReadd.data, TEMPLATE_MODEL)
+    ok('pool.http_template_add_remove_readd', templateAdd.status === 200 && templateIn?.pool === true && templateIn?.enabled === true &&
+      templateRemove.status === 200 && templateRemove.data.removed === true && templateOut?.pool === false && templateOut?.enabled === false && templateOut?.weight === 1 &&
+      templateReadd.status === 200 && templateAgain?.pool === true && templateAgain?.enabled === true && templateAgain?.weight === 1,
+    JSON.stringify({ add: { status: templateAdd.status, pool: templateIn?.pool, enabled: templateIn?.enabled }, remove: { status: templateRemove.status, removed: templateRemove.data.removed, pool: templateOut?.pool, enabled: templateOut?.enabled, weight: templateOut?.weight }, readd: { status: templateReadd.status, pool: templateAgain?.pool, enabled: templateAgain?.enabled, weight: templateAgain?.weight } }))
 
     // Leerer Pool blockiert den Job, statt still das Default-Modell zu rufen.
     const current = (await json('/api/config')).data

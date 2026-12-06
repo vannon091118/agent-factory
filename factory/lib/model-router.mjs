@@ -138,8 +138,8 @@ export function chooseRoute({
     if (!primary && capacity.tpmSaturated) continue
     // Alle Pool-Modelle eines Providers sind Kandidaten; im pinned-Modus bleibt
     // genau das gewuenschte Modell uebrig. Nur die vom Nutzer ausgewaehlten
-    // Modelle (pool=true; Templates sind implizit drin) mit Gewicht > 0 und
-    // ohne stale werden geroutet. Ein per /models gefundener Kandidat ist noch
+    // Modelle (pool=true, auch Templates nur nach Auswahl) mit Gewicht > 0
+    // und ohne stale werden geroutet. Ein per /models gefundener Kandidat ist noch
     // keine Routing-Entscheidung. Ein explizit gepinntes Modell bleibt ein Pin.
     const modelIds = primary && wantedModel
       ? [wantedModel]

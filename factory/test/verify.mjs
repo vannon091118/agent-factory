@@ -47,7 +47,7 @@ const EXPECTED = {
   releaseApi: 15,
   e2e: 80,
   models: 54,
-  modelsUi: 34,
+  modelsUi: 35,
   rotation: ROTATION_CASES.length,
   docker: DOCKER_CASES.length,
   empty: 1,

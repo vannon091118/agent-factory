@@ -206,8 +206,8 @@ export function upsertCatalogModel(providerId, input = {}) {
 /**
  * Nimmt ein Modell aus dem Pool, ohne den Katalog-Eintrag zu verlieren: Preis,
  * Free-Status und Kontext bleiben sichtbar, damit ein Re-Add ohne neuen Fetch
- * moeglich ist. Template-Modelle werden nicht hier, sondern ueber Gewicht 0 in
- * provider-settings.mjs deaktiviert.
+ * moeglich ist. Auch Template-Modelle laufen durch diesen Pfad; ihre Katalogzeile
+ * bleibt fuer ein Re-Add erhalten.
  */
 export function removeFromPool(providerId, modelId) {
   const existing = catalogModel(providerId, modelId)

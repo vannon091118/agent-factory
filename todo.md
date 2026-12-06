@@ -302,8 +302,8 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   Katalog-Kandidaten inklusive Kontext, Preis (USD je 1M, nur wenn gemeldet)
   und Free-Status (`:free` oder Nullpreis). `POST /api/config/models` legt
   manuelle IDs an, wählt per `pool:true` aus oder ändert Gewicht 0–10;
-  `POST /api/config/models/remove` nimmt aus dem Pool, Template-Modelle
-  bleiben und werden nur pausiert. Ein erneuter Fetch überschreibt weder
+  `POST /api/config/models/remove` nimmt aus dem Pool; Template-Modelle
+  blieben damals im Pool und wurden nur pausiert (A.11 korrigiert das). Ein erneuter Fetch überschreibt weder
   Auswahl noch Gewicht. `modelIsValid()` akzeptiert Template plus Katalog,
   der Router filtert `pool`, `stale` und Gewicht 0 und
   gewichtet mit `(Gewicht − 1) × 0.03`; free bleibt Bonus. `FACTORY_MODEL` ist
@@ -341,8 +341,8 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   `pool=0`, `enabled=0` an, erst `+ Pool`/`pool:true` (oder ein manuelles
   Modell) macht sie routbar. Gewicht 0 pausiert ein Pool-Modell, entfernt es
   aber nicht; Entfernen setzt `pool=0` und behält Preis/Kontext für ein
-  Re-Add; ein Re-Add startet mit Gewicht 1. Template-Modelle sind implizit im
-  Pool und werden nur per Gewicht 0 pausiert. `enabled` ist abgeleitet
+  Re-Add; ein Re-Add startet mit Gewicht 1. Template-Modelle waren zu A.10
+  noch implizit im Pool; A.11 entfernt diese Sonderbehandlung. `enabled` ist abgeleitet
   (`pool && !stale && weight > 0`), der Router filtert `pool`, `stale` und
   Gewicht statt eines zweiten Schalters. Die Migration übernimmt alle
   manuellen Einträge (auch pausierte) und per Fetch gefundene Modelle mit
@@ -357,8 +357,8 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   bricht ohne Pool-Treffer mit `kein routbares Pool-Modell` ab, sofern kein
   explizites `job.model` pinnt; der Provider-Fallback nimmt nur routbare
   Pool-Modelle. Eine Provider-Aktivierung mit Katalog-ID legt das Modell in den
-  Pool; ein pausiertes Template meldet `routable:false`. Die Pool-Zahl im
-  Fetch-Toast zählt wie die UI auch implizite Template-Modelle.
+  Pool; ein pausiertes Pool-Modell meldet `routable:false`. Die Pool-Zahl im
+  Fetch-Toast zählt wie die UI nur echte Pool-Modelle.
   Nachweis: `npm run test:models` (54 Checks, u. a. Migration aus dem alten
   Schema, Kandidat nicht geroutet, leerer Pool ohne Route, Fallback überspringt
   pausierte Provider, Auswahl per Gewicht, Re-Add, Entfernen behält
@@ -367,6 +367,23 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   `+ Pool` wählt aus, Router ignoriert Kandidaten, Entfernen/Pausieren/Re-Add,
   Stale, Filter, sichtbares manuelles Formular, leeres Gewichtsfeld und
   übereinstimmender Zähler).
+
+- [x] **A.11 Template-Modelle sind normale Kandidaten (Korrektur zu A.10):**
+  `applyCatalog` zwingt kein Template-Modell mehr auf `pool = true`; ohne
+  Katalogzeile startet es als Kandidat mit `pool = false`/`enabled = false`.
+  `POST /api/config/models` akzeptiert `pool: false` auch für Templates,
+  `POST /api/config/models/remove` nimmt sie über den normalen Pool-Pfad
+  heraus (kein Gewicht-0-Ersatz), und `pool: true` sowie die
+  Provider-Aktivierung legen sie wieder in den Pool. `isRoutableModel()`
+  verlangt explizit `pool === true`; der Router routet nur noch tatsächlich
+  ausgewählte Pool-Modelle. Bestehende Katalogzeilen und Gewichte bleiben
+  erhalten; unbewählte Templates bleiben als Kandidaten sichtbar.
+  Nachweis: `test:models` 54/54 (Template add/remove/readd über die echte
+  Settings-API, Fetch liefert 0 Pool-Modelle), `test:models:ui` 35/35
+  (Template +Pool/Remove im Drawer), `test:routing` 32/32,
+  `test:capabilities` 37/37, `test:hooks` 49/49, `e2e` 80/80,
+  `test:idle-channel` 44/44, `test:missions` 20/20; E2E-/Routing-Fixtures
+  wählen ihre Stub-Modelle jetzt explizit in den Pool.
 
 ## Schwarm-Auswahl und persistenter Orchestrator
 

@@ -131,7 +131,7 @@ export async function openConfig(focusProvider) {
             const result = await request('/api/config/models/remove', { model })
             state.models = providerModels(result)
             paintPool()
-            toast(result.template ? 'pausiert, Gewicht 0: ' + model : 'aus dem Pool: ' + model)
+            toast('aus dem Pool: ' + model)
           } catch (error) {
             toast('Entfernen: ' + error.message)
           }

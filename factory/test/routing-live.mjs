@@ -165,6 +165,15 @@ daemon.stderr.on('data', (data) => (daemonLog += data))
 
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-2000)}`)
+  // Der Spread-Test waehlt seine drei Provider-Modelle explizit in den Pool;
+  // Template-Modelle sind Kandidaten, keine stille Routing-Auswahl.
+  for (const [provider, model] of [
+    ['nvidia', 'nvidia/nemotron-3.5-super-vl-120b-a12b'],
+    ['agnes', 'agnes-2.5-flash'],
+    ['openrouter', 'nvidia/nemotron-3.5-lightning:free'],
+  ]) {
+    await post(`${BASE}/api/config/models`, { provider, model, pool: true })
+  }
   ok(
     'live.mode',
     env.FACTORY_BASE_URL === stubBase && env.AGNES_BASE_URL === stubBase && env.OPENROUTER_BASE_URL === stubBase,

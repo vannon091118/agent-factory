@@ -35,6 +35,11 @@ try {
   // Ein Provider ohne Key bleibt als explizit aktives Ziel sichtbar, damit der
   // Fallback-Trace nicht verschluckt wird; ein fremder Provider ohne Key nicht.
   process.env.FACTORY_FALLBACK_PROVIDERS = ''
+  // Ohne explizite Pool-Auswahl gibt es keine Route mehr; die Fixture waehlt
+  // die beiden Mistral-Modelle bewusst aus, statt Template-Routing anzunehmen.
+  const { upsertCatalogModel } = await import('../lib/model-catalog.mjs')
+  upsertCatalogModel('mistral', { model: 'mistral-large-latest', pool: true })
+  upsertCatalogModel('mistral', { model: 'mistral-small-latest', pool: true })
   const route = chooseRoute({ role: 'test-agent', task: 'test', providerId: 'mistral', config: { fallbackProviders: ['agnes'], routeStrategy: 'spread' } })
   ok('route.pinned_no_key', route?.providerId === 'mistral', route?.providerId || 'keine Route')
   const multi = chooseRoute({ role: 'test-agent', task: 'test', providerId: 'mistral', config: { fallbackProviders: [], routeStrategy: 'spread' } })

@@ -14,11 +14,11 @@ const AUTH_STYLES = new Set(['bearer', 'x-api-key', 'none'])
 let cache = null
 let templateIds = new Map()
 
-// Die eine Routing-Wahrheit: nur ein vom Nutzer ausgewaehltes, nicht stale
-// Modell mit Gewicht > 0 ist routbar. `pool` fehlt nur bei Template-Basiszeilen
-// ohne Katalogzeile; die sind implizit ausgewaehlt.
+// Die eine Routing-Wahrheit: nur ein vom Nutzer explizit ausgewaehltes,
+// nicht stale Modell mit Gewicht > 0 ist routbar. Template-Modelle sind
+// Kandidaten wie jedes Fetch-Modell; ohne Katalogzeile sind sie nicht im Pool.
 export function isRoutableModel(model) {
-  return Boolean(model) && model.pool !== false && model.stale !== true && Number(model.weight ?? 1) > 0
+  return Boolean(model) && model.pool === true && model.stale !== true && Number(model.weight ?? 1) > 0
 }
 
 export function routableModels(provider) {
@@ -89,12 +89,18 @@ function applyCatalog(provider) {
     seen.add(model.id)
     const row = byModel.get(model.id)
     // Auch Template-Modelle ohne Pool-Zeile brauchen die Free-Kategorie:
-    // OpenRouters Default ist z. B. ein :free-Modell. Template-Modelle sind
-    // immer Teil des Pools (Gewicht 0 pausiert sie), damit sie nicht durch
-    // einen Fetch-Eintrag zu blossen Kandidaten degradieren.
-    const base = { ...model, free: Boolean(model.free) || isFreeModelId(model.id) }
+    // OpenRouters Default ist z. B. ein :free-Modell. Ohne Katalogzeile ist
+    // ein Template-Modell ein Kandidat, keine stille Routing-Auswahl; erst
+    // + Pool oder eine positive Gewichtsangabe erzeugt die Katalogzeile.
+    const base = {
+      ...model,
+      free: Boolean(model.free) || isFreeModelId(model.id),
+      pool: false,
+      enabled: false,
+      stale: false,
+      weight: 1,
+    }
     const merged = row ? { ...base, ...catalogFields(row) } : base
-    merged.pool = true
     merged.enabled = isRoutableModel(merged)
     return merged
   })
@@ -157,8 +163,9 @@ function load() {
       allowAnyModel: Boolean(p.allowAnyModel),
       headers: cleanHeaders(p.headers),
     }))
-  // Vor dem Overlay festhalten, was wirklich im Template steht: nur diese
-  // Modelle sind ohne Pool-Eintrag schuetzbar/deaktivierbar, nicht loeschbar.
+  // Vor dem Overlay festhalten, was wirklich im Template steht: diese IDs
+  // bleiben als Template-Modelle erkennbar (Free-Kategorie, Stale-Schutz);
+  // Pool und Entfernen laufen fuer alle ueber denselben Katalog.
   templateIds = new Map(cache.map((p) => [p.id, new Set(p.models.map((m) => m.id))]))
   cache = cache.map(applyCatalog)
   return cache
@@ -322,9 +329,9 @@ export function providerModel(provider, wanted, env = effectiveEnv(), allowGloba
     priceIn: record?.priceIn ?? null,
     priceOut: record?.priceOut ?? null,
     weight: Number(record?.weight ?? 1),
-    pool: record ? record.pool === true : true,
+    pool: record ? record.pool === true : false,
     stale: record?.stale === true,
-    enabled: record ? isRoutableModel(record) : true,
+    enabled: record ? isRoutableModel(record) : false,
     catalogSource: record?.catalogSource || 'template',
     retired: p.retired,
     docs: p.docs,

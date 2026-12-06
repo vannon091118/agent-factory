@@ -57,12 +57,9 @@ export async function setProvider(body = {}) {
   if (!chosen && (provider.id === 'lmstudio' || provider.id === 'ollama')) chosen = await discoverLocalModel(provider)
   if (!chosen) throw bad('Modell fehlt')
   if (!modelIsValid(provider, chosen)) throw bad(`Modell nicht im Template: ${provider.id}`)
-  // Aktivieren ist eine Auswahl: ein Katalogmodell kommt dabei in den Pool,
-  // sonst waere "aktiv" eine Anzeige ohne Routing. Template-Modelle sind
-  // implizit drin und bleiben eine bewusste Pause, wenn Gewicht 0 gesetzt ist.
-  if (!isTemplateModel(provider.id, chosen)) {
-    upsertCatalogModel(provider.id, { model: chosen, pool: true })
-  }
+  // Aktivieren ist eine Auswahl: auch ein Template-Modell kommt dabei in den
+  // Pool, sonst waere "aktiv" eine Anzeige ohne Routing.
+  upsertCatalogModel(provider.id, { model: chosen, pool: true })
   writeEnvValue('FACTORY_PROVIDER', provider.id)
   writeEnvValue('FACTORY_MODEL', chosen)
   if (provider.id === 'custom') {
@@ -132,8 +129,8 @@ export async function fetchProviderModels(body = {}) {
     markStale: payloadLooksComplete(payload),
   })
   reloadProviders()
-  // Die Pool-Zahl kommt aus derselben Sicht wie die UI: Template-Modelle sind
-  // implizit im Pool und wuerden in einer reinen SQL-Zaehlung fehlen.
+  // Die Pool-Zahl kommt aus derselben Sicht wie die UI: ausgewaehlte
+  // Template-Modelle haben eine Katalogzeile und zaehlen normal mit.
   const inPool = getProvider(provider.id)?.models.filter((model) => model.pool === true).length || 0
   await trace('config.models_fetched', {
     provider: provider.id,
@@ -158,12 +155,6 @@ export async function saveProviderModel(body = {}) {
   if (provider.retired) throw bad(`${provider.name} ist retired`)
   const model = String(body.model || body.id || '').trim()
   if (!model) throw bad('Modell-ID fehlt')
-  // Ein Template-Modell ist immer im Pool; "pool: false" waere eine stille
-  // API-Luege, weil applyCatalog es sofort wieder auf true zwingt. Pausieren
-  // geht ueber Gewicht 0 oder den Remove-Pfad.
-  if (isTemplateModel(provider.id, model) && body.pool === false) {
-    throw bad('Template-Modell: Gewicht 0 pausiert es; aus dem Pool entfernen gibt es dort nicht')
-  }
   const row = upsertCatalogModel(provider.id, {
     model,
     contextWindow: body.contextWindow,
@@ -199,19 +190,16 @@ export async function removeProviderModel(body = {}) {
   const model = String(body.model || '').trim()
   if (!model) throw bad('Modell-ID fehlt')
   const template = isTemplateModel(provider.id, model)
-  // Ein Template-Modell ist immer im Pool; "entfernen" heisst dort Gewicht 0.
-  if (template) {
-    const row = upsertCatalogModel(provider.id, { model, weight: 0 })
-    reloadProviders()
-    await trace('config.model_disabled', { provider: provider.id, model, template: true, weight: row.weight })
-    return { ...configView(), removed: false, disabled: true, model, template: true }
-  }
   const removed = removeFromPool(provider.id, model)
+  // Ein Template ohne Katalogzeile ist bereits Kandidat, kein Fehlerfall.
+  if (!removed.row && template) {
+    return { ...configView(), removed: false, model, template: true }
+  }
   if (!removed.row) throw bad('Modell nicht im Katalog')
   if (!removed.removed) throw bad('Modell ist nicht im Pool')
   reloadProviders()
-  await trace('config.model_removed', { provider: provider.id, model, template: false })
-  return { ...configView(), removed: true, model, template: false }
+  await trace('config.model_removed', { provider: provider.id, model, template })
+  return { ...configView(), removed: true, model, template }
 }
 
 export async function saveKey(body = {}) {

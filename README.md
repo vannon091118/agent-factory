@@ -151,9 +151,9 @@ Gekürzt wird mit Ansage: was aus dem Vorstufen-Baum nicht mehr hineinpasst, wir
 
 FACTORY kann mit mehreren Providern arbeiten. Jeder Provider hat seinen eigenen Key-Pool. Ein Groq-Job klaut keinen NVIDIA-Key. Wir sind hier schließlich nicht im Kindergarten.
 
-Bei per Fetch entdeckten Modellen entscheidet der Pool, welche der Router nimmt — eine fest verdrahtete Allowlist gibt es dort nicht. Der **Fetch** im Konfigurations-Drawer fragt die echte `/models`-API ab (Key optional, wenn der Endpunkt öffentlich antwortet) und füllt den **Katalog** unter „verfügbar“ — mit Preis in USD/1M, sofern der Provider ihn liefert, und free als eigener Kategorie. Per **+ Pool** oder manuelle Modell-ID wird daraus eine Routing-Auswahl.
+Welche Modelle der Router nimmt, entscheidet ausschließlich der Pool — auch die Template-Modelle des Providers sind nur Kandidaten, keine stille Vorauswahl. Der **Fetch** im Konfigurations-Drawer fragt die echte `/models`-API ab (Key optional, wenn der Endpunkt öffentlich antwortet) und füllt den **Katalog** unter „verfügbar“ — mit Preis in USD/1M, sofern der Provider ihn liefert, und free als eigener Kategorie. Per **+ Pool** oder manuelle Modell-ID wird daraus eine Routing-Auswahl.
 
-Die Template-Modelle des Providers sind dagegen vorausgewählt; Gewicht 0 pausiert sie, ein positives Gewicht aktiviert sie wieder, aus dem Pool entfernen lassen sie sich nicht.
+Template-Modelle ohne Katalogzeile erscheinen als Kandidaten; `+ Pool` oder ein positives Gewicht legt sie in den Pool, Entfernen setzt sie wieder auf `pool: 0`. Preis, Free-Status und Kontext bleiben dabei im Katalog.
 
 Gewicht 1 ist neutral, 10 stark bevorzugt. Ein Fetch überschreibt weder Auswahl noch Gewicht. Ein nicht mehr gemeldetes Fetch-Pool-Modell wird `stale` — nur bei vollständiger Liste und nie für Template-Modelle; ein Fetch-Kandidat ohne Auswahl verschwindet ebenfalls nur bei vollständiger Liste. Im Spread-Modus startet ohne Pool-Treffer kein Job auf einem stillen Default-Modell; ein explizites Job-Modell bleibt ein Pin, und `FACTORY_ROUTE_STRATEGY=pinned` routet `FACTORY_MODEL` bewusst auch am Pool vorbei.
 
