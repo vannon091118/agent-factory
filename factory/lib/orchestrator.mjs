@@ -30,6 +30,7 @@ import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeRele
 import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
 import { enqueueBatch, enqueue, configureJobQueue } from './job-queue.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
+import { statusFor } from './orchestrator/status.mjs'
 export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 export { enqueueBatch, enqueue } from './job-queue.mjs'
@@ -897,107 +898,10 @@ async function pump() {
 }
 
 
+// Die Lese-Fassade liegt in orchestrator/status.mjs; hier bleibt nur der
+// Einstiegspunkt, damit der Export-Name und die Aufrufstelle unveraendert sind.
 export function status() {
-  const model = modelConfig()
-  let host = ''
-  try {
-    host = new URL(model.baseUrl).host
-  } catch {
-    host = model.baseUrl
-  }
-  const jobs = all('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 50').map(jobFromRow)
-  const threads = get('SELECT COUNT(*) AS n FROM threads').n
-  const open = get(`SELECT COUNT(*) AS n FROM threads WHERE status = 'open'`).n
-  const receipts = get(
-    `SELECT
-       SUM(CASE WHEN delivered_at IS NOT NULL THEN 1 ELSE 0 END) AS delivered,
-       SUM(CASE WHEN fetched_at IS NOT NULL THEN 1 ELSE 0 END) AS fetched,
-       SUM(CASE WHEN seen_at IS NOT NULL THEN 1 ELSE 0 END) AS seen,
-       SUM(CASE WHEN answered_at IS NOT NULL THEN 1 ELSE 0 END) AS done,
-       SUM(CASE WHEN delivered_at IS NOT NULL AND fetched_at IS NULL THEN 1 ELSE 0 END) AS pings
-     FROM receipts`,
-  )
-  const agents = all('SELECT * FROM agents ORDER BY created_at ASC, rowid ASC').map(agentFromRow)
-  // parentId wird fuer den Delegationsgraphen gebraucht: laufende und wartende
-  // Manager sind sonst als Kante unsichtbar, obwohl der Baum sie kennt.
-  const runningJobs = all(`SELECT id, role, parent_id, started_at FROM jobs WHERE state = 'running' ORDER BY started_at ASC`)
-    .map((row) => ({ id: row.id, role: row.role, parentId: row.parent_id || null, startedAt: row.started_at }))
-  const waitingJobs = all(`SELECT id, role, parent_id, started_at FROM jobs WHERE state = 'waiting' ORDER BY started_at ASC`)
-    .map((row) => ({ id: row.id, role: row.role, parentId: row.parent_id || null, startedAt: row.started_at }))
-  let managerHeartbeatInfo = null
-  try { managerHeartbeatInfo = JSON.parse(get(`SELECT value FROM meta WHERE key = 'manager_heartbeat'`)?.value || 'null') } catch {}
-
-  return {
-    ok: true,
-    heartbeatAt: state.heartbeatAt,
-    heartbeatAgeMs: state.heartbeatAt ? Date.now() - new Date(state.heartbeatAt).getTime() : null,
-    gestartet: state.startedAt,
-    run: state.runId,
-    runSource: process.env.FACTORY_RUN_SOURCE || 'host',
-    entryMode: config.entryMode || 'orchestrator',
-    orchestratorOnly: (config.entryMode || 'orchestrator') === 'orchestrator',
-    missions: missionSummary(),
-    release: releaseSummary(),
-    modell: model.id,
-    provider: {
-      id: activeProvider().id,
-      name: activeProvider().name,
-      free: activeProvider().free,
-      retired: activeProvider().retired,
-      auth: activeProvider().auth,
-      model: model.id,
-      host,
-    },
-    running: runningJobs[0]?.id || null,
-    runningJobs,
-    waitingJobs,
-    managerHeartbeat: managerHeartbeatInfo,
-    queue: get(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'queued'`).n,
-    jobs: jobs.map((j) => ({
-      id: j.id,
-      role: j.role,
-      parentId: j.parentId || null,
-      provider: j.provider || null,
-      replacesJobId: j.replacesJobId || null,
-      sessionId: j.sessionId || null,
-      workspace: j.workspace || null,
-      state: j.state,
-      status: j.status || null,
-      exit: j.exit ?? null,
-      // Ohne error im Status-Payload kann die UI einen blockierten Job nicht
-      // erklaeren; sie zeigte nur "blocked · exit 96" ohne Grund.
-      error: j.error || null,
-      cancelRequested: Boolean(j.cancelRequested),
-      createdAt: j.createdAt,
-      finishedAt: j.finishedAt || null,
-      threadId: j.threadId || null,
-      agentId: j.agentId || null,
-      key: j.key || null,
-      tokens: j.usage?.prompt_tokens || 0,
-      completion: j.usage?.completion_tokens || 0,
-      promptChars: (j.task || '').length + (j.context || '').length,
-      contextBytes: j.contextBytes || 0,
-      model: j.model || model.id,
-      task: (j.task || '').slice(0, 90),
-      contextWindow: modelConfig(j.model, j.provider).contextWindow,
-      startedAt: j.startedAt || null,
-    })),
-    board: {
-      threads,
-      open,
-      pings: receipts.pings || 0,
-      delivered: receipts.delivered || 0,
-      fetched: receipts.fetched || 0,
-      seen: receipts.seen || 0,
-      done: receipts.done || 0,
-    },
-    roles: state.roleModes,
-    dynamic: Object.keys(state.dynamicRoles),
-    models: modelScores().slice(0, 12),
-    agents: agents.filter((a) => a.state === 'active'),
-    statuses: agentStatuses(),
-    agentTotal: agents.length,
-  }
+  return statusFor(state)
 }
 
 export async function shutdown() {

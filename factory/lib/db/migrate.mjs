@@ -1,0 +1,77 @@
+// Additive Migration: Bestandsdateien bekommen fehlende Spalten, statt beim
+// Start an "no such column" zu sterben. Idempotent, keine Versionskette.
+
+export function migrate(db, dbExisted) {
+function hasColumn(table, column) {
+  return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)
+}
+function ensureColumn(table, definition) {
+  const column = definition.split(' ')[0]
+  if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`)
+}
+ensureColumn('jobs', 'result_preview TEXT')
+ensureColumn('jobs', 'provider TEXT')
+ensureColumn('jobs', 'approvals TEXT NOT NULL DEFAULT \'[]\'')
+ensureColumn('jobs', 'session_id TEXT')
+ensureColumn('jobs', 'parent_id TEXT')
+ensureColumn('jobs', 'workspace TEXT')
+ensureColumn('jobs', 'replaces_job_id TEXT')
+// Ein Abbruch eines laufenden Jobs ist ein Wunsch, kein Prozesssignal: der
+// Schritt-Hook liest das Flag und der Job endet als cancelled.
+ensureColumn('jobs', 'cancel_requested INTEGER NOT NULL DEFAULT 0')
+// Scope ist ein Objekt mit Revision, nicht ein eingefrorener Satz im Prompt.
+ensureColumn('missions', 'scope TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('missions', 'acceptance TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('missions', 'revision INTEGER NOT NULL DEFAULT 1')
+ensureColumn('missions', 'stall_at TEXT')
+// Eine Scope-Aenderung verwirft die Arbeit unter der alten Revision. Das Flag
+// haelt fest, dass die Neuplanung noch aussteht, damit sie nicht verloren geht,
+// wenn der abgebrochene Stufenjob erst am naechsten Schritt endet.
+ensureColumn('missions', 'replan_pending INTEGER NOT NULL DEFAULT 0')
+ensureColumn('mission_stages', 'report TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('mission_stages', 'started_at TEXT')
+ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('sessions', 'release_armed INTEGER NOT NULL DEFAULT 0')
+ensureColumn('releases', 'head_sha TEXT')
+ensureColumn('releases', 'snapshot_hash TEXT')
+ensureColumn('releases', 'diff_truncated INTEGER NOT NULL DEFAULT 0')
+ensureColumn('agents', 'model TEXT')
+ensureColumn('agents', 'provider TEXT')
+ensureColumn('runs', 'outcome TEXT')
+ensureColumn('model_scores', 'peak_tokens INTEGER NOT NULL DEFAULT 0')
+// S4: Anzahl Jobs ohne gueltigen Contract je (Scope, Provider, Modell). Die
+// Rate selbst wird abgeleitet, der Zaehler ist die Rohwahrheit aus dem Ledger.
+ensureColumn('model_scores', 'contract_rejects INTEGER NOT NULL DEFAULT 0')
+ensureColumn('provider_models', 'stale INTEGER NOT NULL DEFAULT 0')
+// Vor dieser Spalte war das Gewicht die einzige Auswahl des Nutzers. Deshalb
+// bleiben alle manuellen Eintraege (auch pausierte) und alle per Fetch
+// gefundenen Modelle mit einem vom Default abweichenden Gewicht im Pool;
+// unveraenderte Fetch-Massenware beginnt als Kandidat statt still
+// weiterzurouten. stale/manual bleibt stale, aber die Mitgliedschaft geht
+// nicht verloren.
+if (!hasColumn('provider_models', 'pool')) {
+  // Spalte und Backfill in einer Transaktion: ein Abbruch dazwischen darf
+  // nicht eine pool-Spalte mit lauter Nullen hinterlassen, die beim naechsten
+  // Start als bereits migriert gilt.
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.exec('ALTER TABLE provider_models ADD COLUMN pool INTEGER NOT NULL DEFAULT 0')
+    db.exec("UPDATE provider_models SET pool = 1 WHERE source = 'manual' OR (source = 'fetch' AND weight <> 1)")
+    db.exec('UPDATE provider_models SET enabled = CASE WHEN pool = 1 AND stale = 0 AND weight > 0 THEN 1 ELSE 0 END')
+    db.exec('COMMIT')
+  } catch (error) {
+    try { db.exec('ROLLBACK') } catch {}
+    throw error
+  }
+}
+// Bestehende Installationen haben bisher implizit ueber Template-Modelle
+// geroutet. Damit sie nach dem Upgrade nicht ohne Auswahl dastehen, bekommen
+// sie einmalig eine Startauswahl; frische DBs bleiben bewusst leer.
+if (!db.prepare("SELECT value FROM meta WHERE key = 'template_pool_seed'").get()) {
+  db.prepare("INSERT INTO meta(key, value) VALUES ('template_pool_seed', ?)").run(dbExisted ? 'pending' : 'done')
+}
+
+// Globaler Schema-Anker: v1. Es gibt absichtlich keine versionierte Migrationskette;
+// fehlende Spalten/Tabellen werden additiv und idempotent ergaenzt.
+db.prepare(`INSERT INTO meta(key, value) VALUES ('schema', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run()
+}
