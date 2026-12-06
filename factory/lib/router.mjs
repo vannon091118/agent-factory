@@ -1,16 +1,16 @@
 // Smart-Routing: Schluessel mit RPM-Gedaechtnis, Cooldown und gelernter Grenze.
 // Kein Key-Wert verlaesst diesen Prozess: nach aussen geht nur provider#key#n.
 // Jeder Provider hat seinen eigenen Pool; ein laufender Job bleibt auf seinem Pool.
-import { all, run, tx } from './db.mjs'
-import { nowIso } from './store.mjs'
-import { routeRegret, contractRejectRate, contextLossRate } from './metrics.mjs'
-import { parseDigestEvents } from './session-repo.mjs'
-import { TERMINAL_STATES } from './job-ledger.mjs'
-import { escalationLevel } from './weighting.mjs'
-import { effectiveEnv, resolveEnv } from './env.mjs'
-import { activeProvider, activeProviderId, getProvider, providerKeys, providerModel } from './providers.mjs'
-import { firstKey } from './keys.mjs'
+import { effectiveEnv } from './env.mjs'
+import { activeProvider, activeProviderId, getProvider, providerModel } from './providers.mjs'
 import { contextFitsCapability } from './model-capabilities.mjs'
+import { fresh, keyId, memory, persist, poolFor } from './routing/keystore.mjs'
+import { routingMetrics } from './routing/metrics.mjs'
+
+// Pool-Zustand, Key-Lesen und die P0-Metriken liegen in eigenen Modulen.
+// Diese Re-Exporte halten die oeffentliche Flaeche des Routers unveraendert.
+export { flushRouting, keyCount, keyId, keyValue, keyValueFor, loadKeys, reloadKeys } from './routing/keystore.mjs'
+export { routingMetrics } from './routing/metrics.mjs'
 
 // Das RPM-Fenster ist eine gleitende Minute. Der Wert ist fuer Tests
 // uebersteuerbar, weil ein Beweis sonst 60 s dauern muesste; im Betrieb bleibt
@@ -40,142 +40,6 @@ export function resolveWindowMs(env = process.env) {
 const WINDOW_MS = resolveWindowMs()
 
 export const rpmWindowMs = () => WINDOW_MS
-const pools = new Map()
-
-export function loadKeys(env = effectiveEnv(), providerId = activeProviderId()) {
-  const provider = getProvider(providerId) || activeProvider()
-  // Kein Provider-Pool-Mix: ein Groq-Job darf keinen NVIDIA-Key sehen.
-  return providerKeys(provider, env)
-}
-
-function poolFor(providerId = activeProviderId()) {
-  if (!pools.has(providerId)) pools.set(providerId, loadKeys(effectiveEnv(), providerId))
-  return pools.get(providerId)
-}
-
-export const keyId = (providerId, index) => `${providerId}#key#${index}`
-
-export function keyCount(providerId = activeProviderId()) {
-  return poolFor(providerId).length
-}
-
-export function keyValueFor(providerId, index) {
-  return poolFor(providerId)[index] || ''
-}
-
-// Die UI schreibt ins Overlay; danach muessen alle Pools neu gelesen werden.
-// Die Arrays werden nicht ersetzt, damit laufende Aufrufer keinen alten Stand halten.
-export function reloadKeys(providerId) {
-  if (providerId) pools.delete(providerId)
-  else pools.clear()
-  return keyCount(activeProviderId())
-}
-
-// Nur serverseitig fuer den Key-Test. Wird nie in einer Antwort ausgegeben.
-export function keyValue(name) {
-  const resolved = resolveEnv(name)
-  if (!resolved.set) return null
-  return firstKey(resolved.value)
-}
-
-const fresh = (limit) => ({
-  rpm: [],
-  tokens: [],
-  inflight: 0,
-  cooldownUntil: 0,
-  latency: 900,
-  ok: 0,
-  err: 0,
-  learnedLimit: limit,
-})
-
-let cache = null
-
-function memory(limit, providerId) {
-  if (!cache) {
-    cache = { keys: {} }
-    for (const row of all('SELECT key_id, state FROM routing')) {
-      try {
-        cache.keys[row.key_id] = JSON.parse(row.state)
-      } catch {}
-    }
-    // Inflight ist prozessgebunden: nach einem Neustart ist nichts mehr unterwegs.
-    for (const entry of Object.values(cache.keys)) entry.inflight = 0
-  }
-  const keys = poolFor(providerId)
-  for (let i = 0; i < keys.length; i++) {
-    const id = keyId(providerId, i)
-    if (!cache.keys[id]) cache.keys[id] = fresh(limit)
-    const entry = cache.keys[id]
-    if (!Array.isArray(entry.tokens)) entry.tokens = []
-    if (!Number.isFinite(entry.inflight)) entry.inflight = 0
-    if (!Number.isFinite(entry.learnedLimit) || entry.learnedLimit <= 0) entry.learnedLimit = limit
-  }
-  return cache
-}
-
-const persistPending = new Map()
-const persistWritten = new Map()
-const PERSIST_DELAY_MS = 400
-
-function persistedState(entry) {
-  // Inflight ist Prozesszustand: eine persistierte Zahl wuerde nach einem
-  // Neustart Slots blockieren, die niemand mehr haelt.
-  return JSON.stringify({ ...entry, inflight: 0, rpm: entry.rpm, tokens: entry.tokens })
-}
-
-function writeState(id, json) {
-  tx(() => {
-    run(
-      `INSERT INTO routing(key_id, state, updated_at) VALUES (?, ?, ?)
-       ON CONFLICT(key_id) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at`,
-      id,
-      json,
-      nowIso(),
-    )
-  })
-}
-
-// Vor dem DB-Close aufrufen: ein offener 400ms-Timer soll keinen Zustand
-// verlieren, den niemand mehr nachschreiben kann.
-export function flushRouting() {
-  for (const id of [...persistPending.keys()]) flushPersist(id)
-}
-
-function flushPersist(id) {
-  const pending = persistPending.get(id)
-  if (!pending) return
-  persistPending.delete(id)
-  if (pending.timer) clearTimeout(pending.timer)
-  const json = persistedState(pending.entry)
-  if (persistWritten.get(id) === json) return
-  try {
-    writeState(id, json)
-    persistWritten.set(id, json)
-  } catch {
-    // Ein fehlgeschlagener Zwischenstand darf den Turn nicht toeten; der
-    // naechste Observe-Versuch schreibt denselben Key erneut.
-    persistPending.set(id, { entry: pending.entry, timer: null })
-  }
-}
-
-function persist(id, entry, immediate = false) {
-  const json = persistedState(entry)
-  if (persistWritten.get(id) === json && !persistPending.has(id)) return
-  const pending = persistPending.get(id) || { entry, timer: null }
-  pending.entry = entry
-  persistPending.set(id, pending)
-  if (immediate) {
-    flushPersist(id)
-    return
-  }
-  if (!pending.timer) {
-    pending.timer = setTimeout(() => flushPersist(id), PERSIST_DELAY_MS)
-    // Ein offener Timer ist kein Grund, den Prozess am Leben zu halten.
-    pending.timer.unref?.()
-  }
-}
-
 function prune(entry) {
   const cutoff = Date.now() - WINDOW_MS
   entry.rpm = entry.rpm.filter((t) => t > cutoff)
@@ -215,73 +79,6 @@ function tpmFreeAt(states, tpmLimit, now) {
 // hoechstens ein volles Fenster (laenger kann kein Slot frei werden).
 function waitFrom(freeAt, now) {
   return Math.max(250, Math.min(WINDOW_MS, freeAt - now))
-}
-
-// Die drei P0-Kennzahlen gehoeren in die Routing-Antwort, nicht nur in einen
-// CLI-Report, den niemand startet. Gerechnet wird mit denselben Funktionen wie
-// `report-weights`, nur ueber ein kleineres Fenster und gecacht: die UI fragt
-// alle paar Sekunden, drei Tabellen-Scans pro Refresh waeren Verschwendung.
-const METRIC_WINDOW = 200
-const METRIC_CACHE_MS = 3000
-let metricCache = { at: 0, value: null }
-
-function metricBox(metric, value, samples) {
-  // `Number(null)` ist 0 — und 0 liegt unter jeder Schwelle, also kaeme ohne
-  // diesen Zweig Level `ok` fuer eine Messung, die nie stattfand. Kein Wert,
-  // kein Urteil: `unknown`.
-  const number = value === null || value === undefined ? NaN : Number(value)
-  const valid = Number.isFinite(number)
-  return {
-    value: valid ? number : null,
-    level: valid ? escalationLevel(metric, number) : 'unknown',
-    samples,
-  }
-}
-
-function computeRoutingMetrics() {
-  const regretRows = all("SELECT data FROM events WHERE type = 'routing.model' ORDER BY seq DESC LIMIT ?", METRIC_WINDOW)
-  const regrets = regretRows
-    .map((row) => { try { return JSON.parse(row.data) } catch { return null } })
-    .filter(Boolean)
-    .map((event) => routeRegret({
-      chosen: event.score ?? event.chosen,
-      alternatives: Array.isArray(event.alternatives)
-        ? event.alternatives.map((entry) => (typeof entry === 'number' ? entry : entry?.score))
-        : [],
-    }))
-    .filter((value) => value !== null)
-  const regretAvg = regrets.length
-    ? Number((regrets.reduce((sum, value) => sum + value, 0) / regrets.length).toFixed(4))
-    : null
-
-  // Der Nenner sind entschiedene Jobs. `queued`/`running` haben nichts
-  // geliefert und wuerden die Ablehnungsquote kuenstlich druecken; `job-ledger`
-  // und `report-weights` zaehlen dieselbe terminale Menge, damit UI und Report
-  // nicht zwei verschiedene Zahlen fuer dieselbe Frage zeigen.
-  // Eine Quelle: dieselbe terminale Menge wie Ledger und Report.
-  const terminalMarks = TERMINAL_STATES.map(() => '?').join(', ')
-  const jobs = all(
-    `SELECT status, exit, error FROM jobs WHERE state IN (${terminalMarks}) ORDER BY created_at DESC LIMIT ?`,
-    ...TERMINAL_STATES,
-    METRIC_WINDOW,
-  )
-  const digests = parseDigestEvents(all("SELECT data FROM events WHERE type = 'session.digest' ORDER BY seq DESC LIMIT ?", METRIC_WINDOW))
-
-  return {
-    window: { limit: METRIC_WINDOW, jobs: jobs.length, routingEvents: regrets.length, digests: digests.length },
-    routeRegret: metricBox('routeRegret', regretAvg, regrets.length),
-    contractRejectRate: metricBox('contractRejectRate', contractRejectRate(jobs), jobs.length),
-    contextLossRate: metricBox('contextLossRate', contextLossRate(digests), digests.length),
-  }
-}
-
-// Kein Wert ohne Stichprobe: ohne Datenbasis bleibt `value` null und `level`
-// `unknown`. 0.0 waere hier eine Luege ueber eine Messung, die nie stattfand.
-export function routingMetrics() {
-  if (metricCache.value && Date.now() - metricCache.at < METRIC_CACHE_MS) return metricCache.value
-  const value = computeRoutingMetrics()
-  metricCache = { at: Date.now(), value }
-  return value
 }
 
 export async function routingSnapshot(providerId = activeProviderId()) {
