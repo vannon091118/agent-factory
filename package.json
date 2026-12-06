@@ -12,6 +12,7 @@
     "test:native": "node factory/test/verify.mjs",
     "test:docker:all": "node factory/test/verify.mjs --docker",
     "test:docker:only": "node factory/test/verify.mjs --docker-only",
+    "hooks:install": "git config core.hooksPath .githooks",
     "test:rotation": "node factory/test/rotation.mjs",
     "test:rotation:self": "node factory/test/rotation-state.mjs",
     "test:run-all:self": "node factory/test/run-all-self.mjs",

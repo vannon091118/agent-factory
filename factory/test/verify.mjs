@@ -2,7 +2,9 @@
 // der run-all-Fehlerpfad. Jeder Teil hat seine eigene Erwartung; eine globale
 // Summe besitzt die Teile nicht mehr. Die Docker-Nutzerfaelle laufen ueber den
 // eigenen Befehl (`npm run test:docker:all`, hier `--docker`; `--docker-only`
-// faehrt nur die Containerfaelle) und sind im CI Pflicht. Ohne Docker ist der native Lauf gruen und sagt ehrlich, was fehlt.
+// faehrt nur die Containerfaelle). GitHub Actions laufen auf diesem Account
+// nicht; das Pflichtgate ist der Pre-Push-Hook (`.githooks/pre-push`, aktiviert
+// mit `npm run hooks:install`). Ohne Docker ist der native Lauf gruen.
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -140,10 +142,10 @@ for (const [name, expected] of Object.entries(SELF_EXPECTED)) {
 }
 
 // 6. Docker-Nutzerfaelle: nur auf ausdruecklichen Wunsch (`--docker` bzw.
-//    FACTORY_DOCKER_E2E=1), im CI verpflichtend. Ohne Docker ist der native
-//    Lauf gruen und sagt ehrlich, dass die Containerabnahme nicht lief.
+//    FACTORY_DOCKER_E2E=1). Ohne Docker ist der native Lauf gruen und sagt
+//    ehrlich, dass die Containerabnahme nicht lief.
 if (!wantsDocker && !dockerOnly) {
-  console.log('SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (im CI Pflicht)')
+  console.log('SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (Pflicht, wenn Docker laeuft)')
 } else {
   for (const caseId of DOCKER_CASES) {
     const env = { ...process.env, FACTORY_DOCKER_E2E_CASE: caseId }
@@ -169,6 +171,6 @@ if (!wantsDocker && !dockerOnly) {
 }
 
 console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
-console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen (CI führt sie aus)'}`)
+console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
 console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail}`)
 process.exitCode = failed ? 1 : 0
