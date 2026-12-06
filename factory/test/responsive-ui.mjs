@@ -4,7 +4,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 
@@ -12,13 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const TMP = path.join(ROOT, 'factory', 'test', '.responsive-ui')
 const PORT = 7819
 const BASE = `http://127.0.0.1:${PORT}`
-// Ohne installierten Browser ist das eine belegte Umgebungsluecke, kein
-// Testfehler. Der Name steht in `runner-gate.mjs`; ein Abbruch ohne FAIL-Zeile
-// waere dagegen ein hartes Gate.
-if (!fs.existsSync(chromium.executablePath())) {
-  console.log('FAIL  responsive.chromium — Chromium/Playwright fehlt')
-  process.exit(1)
-}
+const PID_FILE = path.join(TMP, 'pid.json')
 let failed = 0
 const ok = (name, condition, detail = '') => {
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
@@ -33,8 +27,24 @@ const clearTmp = async () => {
   }
   return false
 }
+// Ein abgebrochener Lauf kann seinen Daemon hinterlassen. Nur der eigene
+// pid.json-Eintrag mit Port 7819 wird beendet; fremde Prozesse bleiben unberuehrt.
+const stopStaleServer = async () => {
+  try {
+    const info = JSON.parse(await readFile(PID_FILE, 'utf8'))
+    if (info.port !== PORT || !Number.isInteger(info.pid) || info.pid <= 0) return
+    try { process.kill(info.pid, 'SIGTERM') } catch { return }
+    await new Promise((resolve) => setTimeout(resolve, 500))
+    try { process.kill(info.pid, 0); process.kill(info.pid, 'SIGKILL') } catch {}
+  } catch {}
+}
+await stopStaleServer()
 if (!(await clearTmp())) {
   console.log(`FAIL  responsive.tmp_clean — ${TMP} ist gesperrt (EBUSY), fremder Daemon?`)
+  process.exit(1)
+}
+if (!fs.existsSync(chromium.executablePath())) {
+  console.log('FAIL  responsive.chromium — Chromium/Playwright fehlt')
   process.exit(1)
 }
 await mkdir(TMP, { recursive: true })
@@ -61,7 +71,7 @@ if (!up) {
   process.exit(1)
 }
 
-const browser = await chromium.launch()
+let browser
 const probe = async (width, height) => {
   const page = await browser.newPage({ viewport: { width, height } })
   await page.goto(BASE, { waitUntil: 'domcontentloaded' })
@@ -95,6 +105,7 @@ const probe = async (width, height) => {
 }
 
 try {
+  browser = await chromium.launch()
   const mobile = await probe(390, 844)
   ok('responsive.mobile_signature',
     mobile.display !== 'none' &&
@@ -136,7 +147,7 @@ try {
       `scrollWidth=${desktop.scrollWidth} clientWidth=${desktop.clientWidth}`)
   }
 } finally {
-  await browser.close()
+  if (browser) { try { await browser.close() } catch {} }
   server.kill()
   // Windows gibt die SQLite-Dateien erst nach dem Prozessende frei; ein
   // einzelnes rm direkt nach kill scheitert mit EBUSY.
