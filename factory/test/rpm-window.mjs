@@ -6,9 +6,9 @@
 import http from 'node:http'
 import path from 'node:path'
 import net from 'node:net'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { rm, mkdir } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.rpm-window')
@@ -120,6 +120,9 @@ async function phase({ name, windowMs, capMs, jobs, checks }) {
     AGNES_BASE_URL: stubUrl,
     FACTORY_WORKERS: '1',
     FACTORY_RPM_LIMIT: '1',
+    // Testmodus: nur dann darf der Fenster-Schalter das echte 60-s-Fenster
+    // verkuerzen. Ohne ihn bleibt der Limiter bei 60000 ms (siehe rpm.window_guard).
+    FACTORY_TEST_MODE: '1',
     FACTORY_RPM_WINDOW_MS: String(windowMs),
     FACTORY_HEARTBEAT_MS: '5000',
   }
@@ -151,8 +154,42 @@ async function phase({ name, windowMs, capMs, jobs, checks }) {
   }
 }
 
+// Probe ohne Daemon: das aufgeloeste Fenster im Kindprozess. So laesst sich der
+// Guard pruefen, ohne 60 s zu warten — und ohne Testmodus-Umgehung.
+const ROUTER_URL = pathToFileURL(path.join(ROOT, 'factory', 'lib', 'router.mjs')).href
+const probeDir = path.join(TMP, 'probe')
+
+const windowProbe = (extra) => {
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', `import { rpmWindowMs } from ${JSON.stringify(ROUTER_URL)}; console.log(rpmWindowMs())`], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      ...extra,
+      FACTORY_DATA_DIR: probeDir,
+      FACTORY_DB: path.join(probeDir, 'probe.db'),
+    },
+  })
+  const lines = String(result.stdout || '').trim().split('\n').filter(Boolean)
+  return { ms: Number(lines[lines.length - 1]), output: `${result.stdout || ''}${result.stderr || ''}` }
+}
+
 try {
   await rm(TMP, { recursive: true, force: true })
+  await mkdir(probeDir, { recursive: true })
+
+  // Ohne Testmodus ist der Schalter wirkungslos: eine falsch gesetzte Env darf
+  // die Provider-Limits nicht real verletzen. Warnung muss sichtbar sein.
+  const guarded = windowProbe({ FACTORY_RPM_WINDOW_MS: '2500', FACTORY_TEST_MODE: '', NODE_ENV: 'production' })
+  ok(
+    'rpm.window_guard',
+    guarded.ms === 60000 && /ignoriert/.test(guarded.output),
+    `Fenster=${guarded.ms} ms, Warnung=${/ignoriert/.test(guarded.output)}`,
+  )
+
+  // Im Testmodus bleibt der Schalter scharf, sonst waere kein Lauf in 2,5 s moeglich.
+  const allowed = windowProbe({ FACTORY_RPM_WINDOW_MS: '2500', FACTORY_TEST_MODE: '1' })
+  ok('rpm.window_test_override', allowed.ms === 2500, `Fenster=${allowed.ms} ms`)
 
   // Phase 1: Der Slot ist belegt, wird aber innerhalb des Fensters frei. Der
   // Job muss warten und liefern, nicht mit Exit 3 sterben.

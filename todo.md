@@ -1413,3 +1413,16 @@ inklusive `contracts.md` im Repo.
   `waitMs`/`retryAfterMs`/`capMs`; `rpm-window` **10/10** (2108 ms Wartezeit aus
   2500-ms-Fenster, danach `complete/0`; Deckel 250 ms → Exit 3 mit „freiIn: 4627").
 - [x] Audit auf **8.45** nachgezogen; einzige offene Merge-Bedingung: Docker-Lauf.
+
+## Batch P4 (2026-12-06)
+
+- [x] `blockMission`/`completeMission` mit CAS (`state` + `updated_at`), Skip-Trace statt
+  Überschreiben; ohne Zeitstempel wird nicht geschrieben. `mission-markers` **13/13**.
+- [x] `POST /api/jobs` validiert Task (≤100k), Rolle (mit `feld`), Session-Existenz,
+  `context`-Form; Ablehnungen schreiben keine Job-Zeile. `job-input` **15/15**.
+- [x] RPM-Fenster-Guard: Override nur im Testmodus, sonst Warnung + 60000.
+  `rpm-window` **12/12**.
+- [x] **Korrektur in der Doku:** `markMissionBlocked`/`markMissionWaiting` existieren
+  nicht — Phantom aus dem Richtungsaudit, dort als Korrektur markiert.
+- [ ] Offen: Docker-Lauf (einzige Merge-Bedingung); ms-genaue CAS-Kollision;
+  `enqueue` aus Mission/Manager/Swarm umgeht die Caps; `self-repair` mit `NODE_ENV=test`.

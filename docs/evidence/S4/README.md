@@ -71,3 +71,10 @@ keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
 | Log | Kommando | Ergebnis |
 | --- | --- | --- |
 | `rpm-window.log` | `npm run test:rpm-window` | 10/10 — Wartezeit 2108 ms aus 2500-ms-Fenster statt Exit 3, Stub-Zähler 2, Deckel greift bei 250 ms |
+
+## Stand nach Batch P4 (2026-12-06)
+
+| Log | Kommando | Ergebnis |
+| --- | --- | --- |
+| `mission-markers.log` | `npm run test:mission-markers` | 13/13 — CAS auf `state`+`updated_at`, Skip-Trace, Abschluss nur bei frischem Stand |
+| `job-input.log` | `npm run test:job-input` | 15/15 — Task-Länge, Rolle mit `feld`, Session, `context`; keine Zeile bei Ablehnung |

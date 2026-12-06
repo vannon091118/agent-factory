@@ -187,16 +187,16 @@ kein Bausteintest die Vertragsfrage stellt. Die Reihenfolge unten folgt daraus.
 | --- | --- | --- | --- |
 | 1 | Vision-Treue (P0-Zahlen-Doktrin) | 7.80 | Alle drei Kennzahlen in `/api/routing` und in der UI, ehrlich `n/a`; Durchsetzung bleibt freiwillig (kein Gate auf Eskalation). |
 | 2 | Vertrag/Gate-Korrektheit | 8.70 | Evidenz auflösbar (Form + Existenz), Warnungen transitiv, Kinder und Wurzel gleich streng; Blätter bewusst ohne scope-Pflicht. |
-| 3 | Lebenszyklus/Zustandssicherheit | 8.60 | Hängepfad geschlossen, Release nicht mehr blockierend und atomar (Unique-Index + Konfliktpfad), `cancel` gescort; offen: `markMissionBlocked/Waiting` lock-frei. |
+| 3 | Lebenszyklus/Zustandssicherheit | 8.80 | Hängepfad geschlossen, Release atomar, `cancel` gescort, `blockMission` und `completeMission` mit CAS (Skip-Trace statt Überschreiben); offen: ms-genaue Zeitstempel. |
 | 4 | Routing/Scores | 8.70 | Deterministisch, idempotent, Advance konsistent, `contractValidity` mit echtem Nenner, API-Rate nur über terminale Jobs. |
-| 5 | Provider/Keys/Kapazität | 8.60 | Wartezeit kommt aus dem gleitenden 60-s-Fenster (`retryAfterMs`), Deckel 60 s statt fixer 5 s, kein Busy-Loop; Kapazität bleibt weicher Bonus. |
-| 6 | Testwahrheit | 8.40 | +10 RPM-Checks (Fenster, Deckel, kein Busy-Loop); Docker-Fälle seeded, aber **nie gelaufen**. |
+| 5 | Provider/Keys/Kapazität | 8.70 | Wartezeit aus dem gleitenden 60-s-Fenster, Deckel 60 s, kein Busy-Loop, Fenster-Override nur im Testmodus (Warnung + 60 s sonst); Kapazität bleibt weicher Bonus. |
+| 6 | Testwahrheit | 8.50 | +18 Checks in P4 (Marker-CAS 13, Job-Input 15, RPM 12); Docker-Fälle seeded, aber **nie gelaufen**. |
 | 7 | Beobachtbarkeit/Provenienz | 8.60 | Kennzahlen mit Level/Samples in API und UI, `session.digest` je Job, `release.conflict` im Trace, Budget-Abbruch mit Grund. |
-| 8 | API/Auth/Validierung | 8.30 | Token fail-closed auf exponierter Bindung, Wildcard-Origins verboten, abgewiesene Writes persistieren nicht; offen: `POST /api/jobs` validiert weiter wenig. |
+| 8 | API/Auth/Validierung | 8.70 | `POST /api/jobs` prüft Task-Länge, Rolle (mit `feld`), Session-Existenz, `context`-Form; Token fail-closed, Wildcard-Origins 403; offen: interne `enqueue`-Aufrufer umgehen die Caps. |
 | 9 | UI/Pool-Bedienung | 8.60 | Pool-Pflege vollständig, Kennzahlen mit `n/a` im Panel, deklarierte Rollen statt Pseudo-Agenten; **nicht im Browser gesehen**. |
-| 10 | Doku-Wahrheit/Drift | 8.20 | Auth-Env, Release-Budget, Metrik-Cache und Kennzahlen-Anzeige dokumentiert; RPM-Fenster weiter nur im Ticket. |
+| 10 | Doku-Wahrheit/Drift | 8.30 | Auth, Release-Budget, Metrik-Cache, RPM-Guard dokumentiert; Phantom-Funktionen im Audit korrigiert statt stehen gelassen. |
 
-**Gesamt: 8.45 / 10.00** (nach Batch P3, Abschnitt 11). Merge-Schwelle 8.0 **erreicht** — eine Bedingung bleibt (Docker-Lauf), siehe Abschnitt 11. Das vorherige
+**Gesamt: 8.54 / 10.00** (nach Batch P4, Abschnitt 12). Merge-Schwelle 8.0 **erreicht** — eine Bedingung bleibt (Docker-Lauf), siehe Abschnitt 12. Das vorherige
 S4-Audit (8.58) war zu großzügig in „Fehlerpfade": kein Test ließ `chat()` werfen,
 deshalb blieben zwei Referenzfehler unsichtbar. Die zwei P0-Reparaturen heben die Note
 nicht über die Schwelle, weil Auftrag 3–5 offen sind.
@@ -315,8 +315,10 @@ weil dieser Job keine Session-Notizen schreibt; der echte `dropped > 0`-Fall ist
 1. Die acht Docker-Fälle müssen einmal echt laufen und ein Log hinterlassen. Der Seed
    ist belegt, der Lauf nicht.
 2. RPM-Fenster: Welle >100 Aufrufe/Minute stirbt nach 5 s Wartezeit bei 60-s-Fenster.
-3. `markMissionBlocked`/`markMissionWaiting` laufen lock-frei — Zustandsrennen mit
-   `resume`/`PATCH scope` ist strukturell möglich, nicht ausgeschlossen.
+3. ~~`markMissionBlocked`/`markMissionWaiting` laufen lock-frei~~ — **Korrektur:** beide
+   Funktionen existieren **nicht** (Phantom aus einer Twin-Formulierung, ungeprüft in
+   diese Doku übernommen). Echt und gehärtet ist `blockMission` (CAS auf
+   `state='running' AND updated_at`), siehe Abschnitt 12.
 
 ## 11. Batch P3 (RPM-Fenster)
 
@@ -350,3 +352,45 @@ dokumentiert (`markMissionBlocked/Waiting` lock-frei, `POST /api/jobs` validiert
 **Restrisiko:** `FACTORY_RPM_WINDOW_MS` ist ein Testschalter; falsch gesetzt verkürzt er
 im Betrieb das echte Fenster. Ein Guard dagegen fehlt (bewusst, um Tests nicht zu gängeln —
 aber es steht hier, nicht im Kopf von jemandem).
+
+## 12. Batch P4 (Mission-Marker, Job-Validierung, RPM-Guard)
+
+**Korrektur zuerst:** Abschnitt 10 nannte `markMissionBlocked`/`markMissionWaiting` als
+lock-frei. **Beide Funktionen existieren nicht.** Die Namen kamen aus einer
+Twin-Formulierung und wurden ungeprüft in die Doku übernommen — genau die Sorte Fehler,
+die diese Doku anderen vorwirft. Echt ist `blockMission` (`mission.mjs:508`), und
+Missionen kennen keinen Zustand `waiting`.
+
+**Mission-Marker (CAS):** `blockMission` schreibt bedingt auf
+`state='running' AND updated_at=<gelesen>`; greift es nicht, bleibt die Stufe unangetastet
+und es gibt `mission.marker_skipped` mit erwartet/gefunden. Ohne verwertbaren Zeitstempel
+wird **gar nicht** geschrieben (`grund: 'kein_zeitstempel'`) — der stille Fallback auf
+`state` allein ist raus. Neu: `completeMission()` mit CAS **in einer Transaktion** für
+Mission und Stufe, `mission.complete_skipped` statt blindem Überschreiben; `advanced`
+wächst nur bei Erfolg, damit kein Release auf einer offenen Mission startet.
+`mission-markers` **13/13**, darunter der Fall „Scope-Revision dazwischen".
+
+**Job-Validierung:** `jobInputProblem()` prüft `task` (Pflicht, getrimmt, ≤100 000
+Zeichen), `role` (bekannt, mit `feld:'role'`), `sessionId`/`session_id` (muss existieren
+und aktiv sein → 404), `context` (String oder Objekt, Array/Zahl → 400, ≤20 000 Zeichen),
+`model` wie bisher. Ablehnungen schreiben **keine** Job-Zeile. `job-input` **15/15**.
+
+**RPM-Guard:** `resolveWindowMs()` verwirft Overrides <60 000 ohne `FACTORY_TEST_MODE=1`
+oder `NODE_ENV=test` mit lauter Warnung (Wert + Restfenster) und nutzt 60 000. Alle
+Fensterverwendungen laufen über diese eine Konstante (`router.mjs:23–41`), kein zweiter
+Pfad. `rpm-window` **12/12**. `FACTORY_KEY_WAIT_MS` bleibt bewusst ungeblockt: eine
+kleine Obergrenze ist eine Betreiberentscheidung und kann keine Provider-Limits verletzen.
+
+**Regression:** `mission` 20/20, `mission-orphan-stage` 7/7, `release-lock` 10/10,
+`e2e` 80/80, `delegation-loop` 39/39, `session-api` 32/32, `auth-routes` 14/14.
+
+**Bleibt offen (dokumentiert, nicht behoben):**
+1. **Docker-Lauf:** acht Fälle seeded, nie ausgeführt — die einzige Merge-Bedingung.
+2. `updated_at` ist ms-genau; zwei Zustandswechsel in derselben Millisekunde passieren den
+   CAS. Ein `state_version`-Zähler wäre exakt, braucht `db.mjs`.
+3. `enqueue()` aus Mission/Manager/Swarm umgeht die Längen-Caps von `job-input`; die Tür
+   ist bewacht, das Haus nicht.
+4. `self-repair` startet Sandbox-Kinder mit `NODE_ENV=test`; die Env-Whitelist reicht
+   `FACTORY_RPM_WINDOW_MS` heute nicht durch, aber wer sie ergänzt, öffnet den Guard still.
+5. Nur **kleinere** Fenster werden abgefangen; ein größerer Override geht ohne Warnung
+   durch (semantisch falsch, praktisch ungefährlich).

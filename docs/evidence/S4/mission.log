@@ -1,5 +1,5 @@
 PASS  mission.start — plan/7
-PASS  mission.prompt — AUTONOME MISSION mission-mxbp7h1p-11615d · STUFE 1/7: Planung  CEO-ZIEL: Baue ei
+PASS  mission.prompt — AUTONOME MISSION mission-mxbqd978-b011d3 · STUFE 1/7: Planung  CEO-ZIEL: Baue ei
 PASS  mission.stages — 7
 PASS  mission.wait_for_child — plan
 PASS  mission.child_done_advances — plan-review
@@ -9,7 +9,7 @@ PASS  mission.advance_3 — adversarial-review/running
 PASS  mission.advance_4 — harden/running
 PASS  mission.advance_5 — final-gate/running
 PASS  mission.release_ready — awaiting_release/awaiting_release/ready
-PASS  mission.release_evidence — Fertig: 7 Schritte · 28 Dateien · Evidenz: factory/test/mission.mjs, factory/test/mission.
+PASS  mission.release_evidence — Fertig: 7 Schritte · 19 Dateien · Evidenz: factory/test/mission.mjs, factory/test/mission.
 PASS  mission.no_fake_push — kein publish-Job
 PASS  mission.session_closed_blocks — blocked/blocked
 PASS  mission.child_failure_blocks — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 1, Gatefehler 0, ok)

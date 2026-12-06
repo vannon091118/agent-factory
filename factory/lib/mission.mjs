@@ -419,7 +419,11 @@ export async function startMission({ goal, sessionId } = {}) {
   try {
     return await enqueueStage(mission, 0)
   } catch (error) {
-    await blockMission(mission, MISSION_STAGES[0].id, `Start fehlgeschlagen: ${error.message}`, 0)
+    // enqueueStage bumpt den Stand, bevor es einreiht. Der Marker braucht den
+    // aktuellen Stand, sonst greift sein CAS nicht und die Mission bleibt
+    // 'starting' ohne Job bis zum naechsten Heartbeat.
+    const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
+    await blockMission(fresh, MISSION_STAGES[0].id, `Start fehlgeschlagen: ${error.message}`, 0)
     throw error
   }
 }
@@ -505,17 +509,102 @@ export function stageGate(job, stage, root = null) {
 // des Managers darf eine noch laufende Kinderkette überholen.
 let advancing = false
 
-async function blockMission(mission, stage, error, index = null) {
+// Abschluss ist ein Marker, kein Fakt. Ein Job, der spaet fertig wird, darf eine
+// Mission nicht abschliessen, die inzwischen resumed oder blockiert wurde —
+// sonst steht `complete` ueber einem Lauf, den ein Mensch gerade weiterfuehrt.
+// Deshalb derselbe Compare-and-Set wie beim Blockieren, in einer Transaktion mit
+// der Stufe: entweder beides oder nichts.
+export async function completeMission(mission, stage) {
   const at = nowIso()
+  const expectedAt = mission.updated_at || null
+  let applied = false
+  if (expectedAt) {
+    tx(() => {
+      const cas = run(
+        `UPDATE missions SET state = 'complete', stall_at = NULL, updated_at = ? WHERE id = ? AND state = ? AND updated_at = ?`,
+        at, mission.id, 'running', expectedAt,
+      )
+      if (Number(cas.changes) !== 1) return
+      run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
+        at, mission.id, stage)
+      applied = true
+    })
+  }
+  if (!applied) {
+    const current = get('SELECT state, updated_at FROM missions WHERE id = ?', mission.id)
+    await trace('mission.complete_skipped', {
+      missionId: mission.id,
+      stage,
+      grund: expectedAt ? 'Zustand oder Stand hat sich seit der Entscheidung geaendert' : 'kein_zeitstempel',
+      erwartet: { state: 'running', updatedAt: expectedAt },
+      gefunden: current ? { state: current.state, updatedAt: current.updated_at } : null,
+    })
+    return false
+  }
+  await trace('mission.complete', { missionId: mission.id })
+  return true
+}
+
+// Ein Marker ist eine Entscheidung ueber einen Zustand, den der Aufrufer
+// gelesen hat. Bis er schreibt, kann ein Mensch resumed oder den Scope
+// umgesteuert haben — dann ist der Marker veraltet und darf `running` nicht
+// mit `blocked` ueberschreiben. Deshalb Compare-and-Set auf (state, updated_at)
+// des gelesenen Stands statt eines blinden UPDATE.
+// Exportiert, weil der Release-Pfad ausserhalb des Locks blockt und weil der
+// CAS ohne direkten Aufruf nicht pruefbar waere (siehe mission-markers.mjs).
+export async function blockMission(mission, stage, error, index = null) {
+  const at = nowIso()
+  // Nur ein laufender Lauf kann blockieren. `state = 'running'` ist die
+  // Bedingung, nicht der gelesene Zustand: sonst wuerde ein zweiter Marker auf
+  // einer bereits blockierten Mission sie erneut "blockieren" und ein zweites
+  // Event schreiben.
+  const expectedState = 'running'
+  const expectedAt = mission.updated_at || null
+  // Ohne Zeitstempel gibt es keinen Stand, gegen den man schreiben koennte.
+  // Ein Fallback auf `state` allein wuerde den CAS still aushebeln: eine frisch
+  // resumed Mission ist auch 'running' und wuerde den alten Marker schlucken.
+  if (!expectedAt) {
+    await trace('mission.marker_skipped', {
+      missionId: mission.id,
+      stage,
+      grund: 'kein_zeitstempel',
+      erwartet: { state: expectedState, updatedAt: null },
+      gefunden: (() => {
+        const current = get('SELECT state, updated_at FROM missions WHERE id = ?', mission.id)
+        return current ? { state: current.state, updatedAt: current.updated_at } : null
+      })(),
+      error: String(error || '').slice(0, 200),
+    })
+    return false
+  }
+  let applied = false
   tx(() => {
+    const cas = `state = ? AND updated_at = ?`
+    const casArgs = [expectedState, expectedAt]
+    const base = index === null
+      ? run(`UPDATE missions SET state = 'blocked', replan_pending = 0, updated_at = ? WHERE id = ? AND ${cas}`, at, mission.id, ...casArgs)
+      : run(`UPDATE missions SET state = 'blocked', replan_pending = 0, stage = ?, stage_index = ?, updated_at = ? WHERE id = ? AND ${cas}`, stage, index, at, mission.id, ...casArgs)
+    if (Number(base.changes) !== 1) return
     run(`UPDATE mission_stages SET state = 'blocked', error = ?, updated_at = ? WHERE mission_id = ? AND stage = ?`,
       error, at, mission.id, stage)
     // Ein blockierter Lauf plant nichts. Das Flag muss mit weg, sonst liegt die
     // Mission mit "Neuplanung ausstehend" und "blockiert" gleichzeitig da.
-    if (index === null) run(`UPDATE missions SET state = 'blocked', replan_pending = 0, updated_at = ? WHERE id = ?`, at, mission.id)
-    else run(`UPDATE missions SET state = 'blocked', replan_pending = 0, stage = ?, stage_index = ?, updated_at = ? WHERE id = ?`, stage, index, at, mission.id)
+    applied = true
   })
+  if (!applied) {
+    const current = get('SELECT state, updated_at FROM missions WHERE id = ?', mission.id)
+    await trace('mission.marker_skipped', {
+      missionId: mission.id,
+      stage,
+      grund: 'Zustand oder Stand hat sich seit der Entscheidung geaendert',
+      erwartet: { state: expectedState, updatedAt: expectedAt },
+      gefunden: current ? { state: current.state, updatedAt: current.updated_at } : null,
+      error: String(error || '').slice(0, 200),
+    })
+    return false
+  }
   await trace('mission.blocked', { missionId: mission.id, stage, error })
+  return true
 }
 
 // Ein haengender Baum ohne Zwischenstand ist der Grund, warum ein 1h-Run
@@ -658,8 +747,11 @@ async function advanceMissionsInner() {
         })
         advanced.push(mission.id)
       } catch (error) {
+        // enqueueStage hat den Stand bereits gebumpt, bevor es scheiterte:
+        // der CAS-Marker braucht den aktuellen Stand, nicht den vom Loop-Start.
+        const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
         await blockMission(
-          mission,
+          fresh,
           replanStage.id,
           `Neuordnung nach Scope-Aenderung fehlgeschlagen: ${error.message}`,
           replanIndex,
@@ -709,19 +801,19 @@ async function advanceMissionsInner() {
       await blockMission(mission, current.stage, error, index)
       continue
     }
-    const at = nowIso()
-    tx(() => {
-      run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
-        at, mission.id, current.stage)
-      run('UPDATE missions SET stall_at = NULL WHERE id = ?', mission.id)
-    })
     const nextIndex = index + 1
     if (nextIndex >= MISSION_STAGES.length) {
-      run(`UPDATE missions SET state = 'complete', updated_at = ? WHERE id = ?`, at, mission.id)
-      await trace('mission.complete', { missionId: mission.id })
-      advanced.push(mission.id)
+      // Abschluss ist ein Marker wie jeder andere. Ohne CAS wuerde ein spaet
+      // fertig werdender Job eine zwischenzeitlich resumed Mission abschliessen.
+      const finished = await completeMission(mission, current.stage)
+      if (finished) advanced.push(mission.id)
       continue
     }
+    tx(() => {
+      run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
+        nowIso(), mission.id, current.stage)
+      run('UPDATE missions SET stall_at = NULL WHERE id = ?', mission.id)
+    })
     if (MISSION_STAGES[nextIndex].id === 'push') {
       // Die Push-Stufe ist kein Modelljob mehr: Sie wird ein persistentes
       // Release-Gate. Ohne Repo/Remote bleibt der ehrliche Blocked-Pfad.
@@ -734,7 +826,8 @@ async function advanceMissionsInner() {
       await enqueueStage(mission, nextIndex)
       advanced.push(mission.id)
     } catch (error) {
-      await blockMission(mission, MISSION_STAGES[nextIndex].id, `Stufe ${nextIndex + 1} konnte nicht starten: ${error.message}`, nextIndex)
+      const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
+      await blockMission(fresh, MISSION_STAGES[nextIndex].id, `Stufe ${nextIndex + 1} konnte nicht starten: ${error.message}`, nextIndex)
     }
   }
   return { advanced, releases }

@@ -686,3 +686,8 @@ ein Budgetriss blockt die Mission mit Grund, statt den Event-Loop stillzulegen.
 `FACTORY_KEY_WAIT_MS`), keine fixe 5 s mehr. Danach geht es zur nächsten Route, erst
 danach Exit 3 mit Grund. Das Fenster ist `FACTORY_RPM_WINDOW_MS` (Default 60000) und
 existiert nur, damit Tests ein kurzes Fenster fahren können — im Betrieb nicht setzen.
+
+**Fenster-Override (P4):** `FACTORY_RPM_WINDOW_MS` wirkt nur mit `FACTORY_TEST_MODE=1`
+oder `NODE_ENV=test`; sonst wird der Wert verworfen, eine Warnung mit Wert und Restfenster
+geloggt und mit 60000 gerechnet. `FACTORY_KEY_WAIT_MS` bleibt frei einstellbar — eine
+kleine Obergrenze ist eine Betreiberentscheidung, sie führt nur früher zu Exit 3.

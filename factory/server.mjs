@@ -91,6 +91,50 @@ async function bodyOf(req) {
   }
 }
 
+// Job-Eingaben werden geprueft, bevor sie in die Queue gehen. Ohne diese
+// Pruefung landet ein 5-MB-Task oder ein Array als context erst in der
+// Job-Zeile und stirbt spaeter am INSERT oder im Router. Grenzen bewusst
+// grosszuegig: 100k Zeichen Task und 20k Zeichen context reichen fuer jeden
+// echten Auftrag und halten die DB-Zeile im Rahmen.
+const JOB_TASK_MAX = 100_000
+const JOB_CONTEXT_MAX = 20_000
+
+function jobInputProblem(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { feld: 'body', text: 'Job-Body muss ein Objekt sein' }
+  }
+  const task = body.task
+  if (typeof task !== 'string' || !task.trim()) return { feld: 'task', text: 'task fehlt oder ist leer' }
+  if (task.length > JOB_TASK_MAX) return { feld: 'task', text: `task zu lang (${task.length} > ${JOB_TASK_MAX} Zeichen)` }
+  const role = body.role
+  if (typeof role !== 'string' || !role.trim()) return { feld: 'role', text: 'role fehlt' }
+  const sessionId = body.sessionId ?? body.session_id ?? null
+  if (sessionId !== null) {
+    if (typeof sessionId !== 'string' || !sessionId.trim()) {
+      return { feld: 'sessionId', text: 'sessionId ist leer' }
+    }
+    const session = getSession(sessionId)
+    if (!session) return { feld: 'sessionId', text: 'Session unbekannt', code: 'not_found' }
+    // Geschlossene Session war schon vorher ein 400 (der Job-Pfad in
+    // `queuedJob` wirft `bad_request`); die Tuer bleibt bei diesem Code und
+    // ergaenzt nur das Feld, statt still auf 409 umzustellen.
+    if (session.state !== 'active') {
+      return { feld: 'sessionId', text: 'Session ist geschlossen' }
+    }
+  }
+  if (body.context !== undefined && body.context !== null) {
+    // Bestands-Clients schicken einen String; Objekte sind erlaubt und werden
+    // serialisiert. Alles andere (Array, Zahl, Boolean) ist kein Kontext.
+    const isObject = typeof body.context === 'object' && !Array.isArray(body.context)
+    if (typeof body.context !== 'string' && !isObject) {
+      return { feld: 'context', text: 'context muss String oder Objekt sein' }
+    }
+    const size = typeof body.context === 'string' ? body.context.length : JSON.stringify(body.context).length
+    if (size > JOB_CONTEXT_MAX) return { feld: 'context', text: `context zu gross (${size} > ${JOB_CONTEXT_MAX} Zeichen)` }
+  }
+  return null
+}
+
 // Die UI laeuft auf derselben Origin; ein fremder Browser-Tab soll keine Jobs,
 // Freigaben oder Keys schreiben. Verglichen wird gegen die gebundene Adresse,
 // nicht gegen den angreifbaren Host-Header (DNS-Rebinding).
@@ -534,9 +578,28 @@ async function handle(req, res) {
 
   if (route === '/api/jobs' && req.method === 'POST') {
     const body = await bodyOf(req)
+    const problem = jobInputProblem(body)
+    if (problem) {
+      throw Object.assign(new Error(problem.text), { code: problem.code || 'bad_request', feld: problem.feld })
+    }
+    // Rollen-Vorpruefung an der Tuer: `ensureKnownRoles` wirft im Orchestrator mit
+    // `bad_request`, aber ohne Feldnamen — der Client muesste raten. Dieselbe
+    // Liste und derselbe Wortlaut wie dort, damit Status und Text unveraendert
+    // bleiben und nur `feld` dazukommt.
+    if (typeof body.role === 'string') {
+      const known = await rolesList()
+      const role = body.role.trim()
+      if (role && !(known.roles || []).includes(role)) {
+        throw Object.assign(new Error(`Rolle unbekannt: ${role}`), { code: 'bad_request', feld: 'role' })
+      }
+    }
+    if (body.sessionId === undefined && body.session_id !== undefined) body.sessionId = body.session_id
+    if (body.context && typeof body.context === 'object') body.context = JSON.stringify(body.context)
     if (body.model) {
       const provider = activeProvider()
-      if (!modelIsValid(provider, String(body.model))) throw bad(`Modell nicht im Template: ${provider.id}`)
+      if (!modelIsValid(provider, String(body.model))) {
+        throw Object.assign(new Error(`Modell nicht im Template: ${provider.id}`), { code: 'bad_request', feld: 'model' })
+      }
     }
     const created = await enqueue(body)
     return json(res, 202, created)
@@ -715,7 +778,11 @@ const server = http.createServer((req, res) => {
       patch_disabled: 409, patch_conflict: 409, stale_plan: 409, patch_locked: 409,
       patch_failed: 409, path_blocked: 400, patch_invalid: 400,
     }[error.code] || 500
-    json(res, code, { error: error.message, code: error.code || null })
+    // `feld` nennt das abgelehnte Eingabefeld, damit ein Client nicht raten muss,
+    // welcher Teil seines Bodys falsch war. Fehlt es, bleibt das Format wie vorher.
+    const payload = { error: error.message, code: error.code || null }
+    if (error.feld) payload.feld = error.feld
+    json(res, code, payload)
   })
 })
 

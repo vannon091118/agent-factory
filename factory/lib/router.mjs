@@ -14,7 +14,31 @@ import { contextFitsCapability } from './model-capabilities.mjs'
 // Das RPM-Fenster ist eine gleitende Minute. Der Wert ist fuer Tests
 // uebersteuerbar, weil ein Beweis sonst 60 s dauern muesste; im Betrieb bleibt
 // er bei 60000. Eine Wartezeit, die nicht aus diesem Fenster kommt, ist geraten.
-const WINDOW_MS = Math.max(1000, Number(process.env.FACTORY_RPM_WINDOW_MS) || 60000)
+//
+// Der Schalter darf das Fenster nur verkuerzen, wenn der Prozess als Test laeuft:
+// eine falsch gesetzte Env im Betrieb wuerde die Provider-Limits real verletzen
+// (zu viele Aufrufe -> 429). Deshalb keine stille Uebernahme, sondern 60 s plus
+// laute Warnung. Kein Throw: ein laufender Daemon darf nicht an einem Tippfehler
+// in der Env sterben.
+const DEFAULT_WINDOW_MS = 60000
+
+function testMode(env = process.env) {
+  return env.FACTORY_TEST_MODE === '1' || env.NODE_ENV === 'test'
+}
+
+export function resolveWindowMs(env = process.env) {
+  const raw = Number(env.FACTORY_RPM_WINDOW_MS)
+  if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_WINDOW_MS
+  if (!testMode(env) && raw < DEFAULT_WINDOW_MS) {
+    console.error(`[routing] FACTORY_RPM_WINDOW_MS=${raw} ignoriert: Testmodus fehlt (FACTORY_TEST_MODE=1), RPM-Fenster bleibt ${DEFAULT_WINDOW_MS} ms`)
+    return DEFAULT_WINDOW_MS
+  }
+  return Math.max(1000, raw)
+}
+
+const WINDOW_MS = resolveWindowMs()
+
+export const rpmWindowMs = () => WINDOW_MS
 const pools = new Map()
 
 export function loadKeys(env = effectiveEnv(), providerId = activeProviderId()) {
