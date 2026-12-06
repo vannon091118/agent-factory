@@ -1,8 +1,11 @@
 // Modellaufruf mit Werkzeugschleife, Key-Rotation, Provider-Fallback und harter Schrittgrenze.
-import { pickKey, observe, contextFits, keyValueFor, keyId, keyCount, rpmLimitFor } from './router.mjs'
-import { authHeaders, getProvider, isRoutableModel, providerModel, routableProvider } from './providers.mjs'
-import { toolDefsFor, execTool } from './tools.mjs'
+import { pickKey, observe, contextFits, keyId, keyCount, rpmLimitFor } from './router.mjs'
+import { toolDefsFor } from './tools.mjs'
 import { trace } from './trace.mjs'
+import { createAdvance, keyWaitCapMs, resolveRoutes } from './llm/keys.mjs'
+import { buildRequest, errorBody, usageTokens } from './llm/request.mjs'
+import { runToolCalls } from './llm/tool-calls.mjs'
+import { chatResult } from './llm/result.mjs'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -13,30 +16,12 @@ const FINAL_PROMPT = [
   'Fehlende Belege werden als offen markiert, nicht geraten.',
 ].join(' ')
 
-// S1: Der Executor waehlt nicht. Er bekommt die Rangfolge vom Router
-// (`chooseRoute().routes`) und arbeitet sie der Reihe nach ab. Diese Funktion
-// loest nur den Einzelfall ohne Router-Liste auf: ein gepinntes Modell, kein
-// Fallback-Provider, keine zweite Sortierung nach Rohgewicht.
-function pinnedRoute(providerId, wantedModel, allowGlobalBase = false) {
-  const provider = getProvider(providerId)
-  // Dieselbe Regel wie der Scan: keylos ist ausfuehrbar, keylos ohne Pool nicht.
-  if (!routableProvider(provider)) return []
-  let model = providerModel(provider, wantedModel || undefined, undefined, allowGlobalBase)
-  // Ein unbekanntes Pin-Modell darf nicht still auf das Default-Modell
-  // zurueckfallen, nur weil dieses im Pool liegt.
-  if (wantedModel && (!model.valid || !isRoutableModel(model))) model = null
-  if (!model?.id || !isRoutableModel(model)) return []
-  return [{ providerId, model }]
-}
-
 export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
   const steps = Number(maxSteps || config.maxSteps || 6)
   const toolDefs = toolDefsFor(role)
   // Die Router-Rangfolge ist die Wahrheit. Nur ein direkter Aufruf ohne Liste
   // bekommt den gepinnten Einzelfall.
-  const routes = Array.isArray(routed) && routed.length
-    ? routed
-    : pinnedRoute(pinnedProvider, wantedModel, allowGlobalBase)
+  const routes = resolveRoutes(routed, pinnedProvider, wantedModel, allowGlobalBase)
   if (!routes.length) {
     const error = new Error('keine Schluessel konfiguriert')
     error.code = 'no_key'
@@ -58,12 +43,11 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   }
 
   const promptBytes = Buffer.byteLength(JSON.stringify(messages), 'utf8')
-  let routeIndex = 0
+  const state = { routeIndex: 0, fallbacks: 0 }
   let content = ''
   let usage = null
   let usedKey = null
   let rotations = 0
-  let fallbacks = 0
   let lastProvider = routes[0].providerId
   let lastModel = routes[0].model
   let lastSuccess = null
@@ -72,11 +56,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   // A2: Ein Cooldown ist endlich. Genau ein Warteversuch, danach entscheidet
   // der Fehler; mehr waere ein haengender Job, kein geduldiger.
   let keyWaitUsed = false
-  // Der Deckel ist eine Obergrenze, nicht die Wartezeit. Die konkrete Dauer
-  // kommt aus dem RPM-Fenster (`error.waitMs`); eine feste 5000ms-Zahl ist keine
-  // Aussage ueber ein 60-s-Fenster und laesst legitime Wellen mit Exit 3 sterben.
-  // `FACTORY_KEY_WAIT_MS` ist der Betriebs-/Test-Schalter fuer die Obergrenze.
-  const keyWaitMaxMs = Math.max(50, Number(process.env.FACTORY_KEY_WAIT_MS || config.keyWaitMs || 60000))
+  const keyWaitMaxMs = keyWaitCapMs(config)
   const routeKey = (route) => `${route.providerId}/${route.model.id}`
 
   const failedAttempt = (route, status, started) => {
@@ -108,29 +88,14 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       : []),
   ]
 
-  const advance = async (from, reason) => {
-    routeIndex += 1
-    const next = routes[routeIndex]
-    if (!next) return false
-    fallbacks += 1
-    await trace('routing.fallback', {
-      jobId,
-      role,
-      von: from.providerId,
-      nach: next.providerId,
-      vonModell: from.model.id,
-      nachModell: next.model.id,
-      grund: reason,
-    })
-    return true
-  }
+  const advance = createAdvance({ routes, state, jobId, role })
 
   let step = 1
   let finalAsked = false
   // Nach dem letzten Tool-Schritt bekommt das Modell genau eine Chance ohne
   // Tools. Sonst endet ein langer Rechercheauftrag mit leerem Content und
   // ohne CONTRACT, obwohl die Belege bereits im Kontext liegen.
-  while (step <= steps + 1 && routeIndex < routes.length) {
+  while (step <= steps + 1 && state.routeIndex < routes.length) {
     const finalOnly = step > steps
     if (finalOnly && !finalAsked) {
       messages.push({ role: 'user', content: FINAL_PROMPT })
@@ -147,11 +112,11 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         await trace('board.midturn', { jobId, role, zeichen: note.length, schritt: step })
       }
     }
-    const route = routes[routeIndex]
+    const route = routes[state.routeIndex]
     // Kleine Fallback-Kontexte duerfen den laufenden Job nicht zerschneiden.
     // Das gilt fuer jede Route nach der ersten, auch innerhalb desselben
     // Providers: die Rangfolge kennt kein Provider-Vorrecht.
-    if (routeIndex > 0 && !contextFits(route.model, promptBytes)) {
+    if (state.routeIndex > 0 && !contextFits(route.model, promptBytes)) {
       if (!(await advance(route, 'context_too_small'))) break
       continue
     }
@@ -179,7 +144,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
           grund: error.message,
         })
         await sleep(waitMs)
-        routeIndex = 0
+        state.routeIndex = 0
         continue
       }
       throw error
@@ -201,25 +166,8 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     let response
     let status = 0
     try {
-      response = await fetch(`${route.model.baseUrl}/chat/completions`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...authHeaders(route.model.auth, keyValueFor(route.providerId, keyIndex), route.model.headers),
-        },
-        body: JSON.stringify({
-          model: route.model.id,
-          messages,
-          ...(finalOnly || route.model.supportsTools === false ? {} : { tools: toolDefs, tool_choice: 'auto' }),
-          // Die Registry reserviert Output innerhalb des Kontextfensters;
-          // maxOutputTokens allein kann bei kleinen lokalen Fenstern zu gross
-          // sein. max_tokens ist die tatsaechliche Reservierung.
-          max_tokens: Number(route.model.capability?.outputReservation) > 0
-            ? Math.trunc(Number(route.model.capability.outputReservation))
-            : route.model.maxTokens || 8192,
-        }),
-        signal: AbortSignal.timeout(Number(config.requestTimeoutMs || 120000)),
-      })
+      const request = buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, config })
+      response = await fetch(request.url, request.init)
       status = response.status
     } catch (error) {
       await observe(route.providerId, keyIndex, { status: 0, ms: Date.now() - started, limit: limitRpm })
@@ -260,14 +208,14 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     if (!response.ok) {
       await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm })
       failedAttempt(route, status, started)
-      const body = await response.text().catch(() => '')
+      const body = await errorBody(response)
       await trace('llm.fehler', {
         jobId,
         role,
         key: usedKey,
         provider: route.providerId,
         status,
-        body: body.slice(0, 300),
+        body,
       })
       // Ein 5xx ist kein Modellfehler, sondern ein kaputter Provider. Er
       // eskaliert sofort auf die naechste Route, statt Schritte auf derselben
@@ -297,7 +245,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       continue
     }
     usage = data.usage || usage
-    const used = (usage?.prompt_tokens || 0) + (usage?.completion_tokens || 0)
+    const used = usageTokens(usage)
     lastSuccess = { route, ms: Date.now() - started, tokens: used }
     await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, tokens: used })
     await trace('routing.done', {
@@ -315,87 +263,50 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     const calls = message.tool_calls || []
 
     if (!calls.length) {
-      return {
+      return chatResult({
         content,
         usage,
-        model: route.model.id,
-        provider: route.providerId,
+        route,
         steps: step,
         key: usedKey,
         rotations,
-        fallbacks,
+        fallbacks: state.fallbacks,
         outcomes: outcomesFor(route, true),
-      }
+      })
     }
 
     // Ein Provider darf trotz fehlender Tools Tool-Calls liefern. Dann nicht
     // ausfuehren: das Budget ist vorbei, der Contract bleibt ehrlich ungueltig.
     if (finalOnly) {
-      return {
+      return chatResult({
         content,
         usage,
-        model: route.model.id,
-        provider: route.providerId,
+        route,
         steps: step,
         key: usedKey,
         abgeschnitten: true,
         rotations,
-        fallbacks,
+        fallbacks: state.fallbacks,
         outcomes: outcomesFor(route, true),
-      }
+      })
     }
 
     messages.push({ role: 'assistant', content: message.content || '', tool_calls: calls })
 
-    for (const call of calls) {
-      const name = call.function?.name
-      let args = {}
-      try {
-        args = JSON.parse(call.function?.arguments || '{}')
-      } catch {
-        args = {}
-      }
-      let result
-      try {
-        result = await execTool(name, args, { role, jobId, sessionId, workspaceRoot, workspaceName, workspaceReadOnly })
-        await trace('tool.call', {
-          jobId,
-          role,
-          werkzeug: name,
-          ziel: args.path || args.pattern || '',
-          ok: true,
-        })
-      } catch (error) {
-        result = { fehler: error.message }
-        await trace('tool.call', {
-          jobId,
-          role,
-          werkzeug: name,
-          ziel: args.path || args.pattern || '',
-          ok: false,
-          fehler: error.message,
-        })
-      }
-      messages.push({
-        role: 'tool',
-        tool_call_id: call.id,
-        content: JSON.stringify(result).slice(0, 30000),
-      })
-    }
+    await runToolCalls(calls, { messages, role, jobId, sessionId, workspaceRoot, workspaceName, workspaceReadOnly })
     step += 1
   }
 
-  return {
+  return chatResult({
     content,
     usage,
-    model: lastModel.id,
-    provider: lastProvider,
+    route: { providerId: lastProvider, model: lastModel },
     steps,
     key: usedKey,
     abgeschnitten: true,
     rotations,
-    fallbacks,
+    fallbacks: state.fallbacks,
     outcomes: outcomesFor({ providerId: lastProvider, model: lastModel }, false),
     contextFits: contextFits(lastModel, content.length),
-  }
+  })
 }
