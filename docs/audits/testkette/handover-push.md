@@ -72,7 +72,7 @@ anwenden. Alle tragen ihre Commit-Bodies und die Identität
 ## Messung
 
 - Alt: **214.000 ms**, `native_expected=771 PASS=756 FAIL=4 not_run=11`, Exit 1.
-- Neu: **rund 80–85 s** (2,5–2,7×; kuratierte Logs 82.867–84.585 ms), identische
+- Neu: **rund 80–85 s** (2,5–2,7×; kuratierte Logs 80.647–84.585 ms), identische
   Totals und identisches `GATE`. Sieben volle Parallel-Läufe plus ein
   sequenzieller Lauf mit denselben Totals.
 - `npm run test:docs` Exit 0; Gate-Probe 16/16 PASS (läuft vor jedem `npm test`);

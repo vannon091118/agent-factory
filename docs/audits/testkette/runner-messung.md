@@ -1,8 +1,8 @@
 # Testkette: Baseline vs. neuer Runner
 
 Stand: 06.12.2026, Node v24.22.1, `npm ci` aus diesem Lockfile, dieser Arbeitsbaum
-(`ef9e6f3` plus Arbeitsstand). Dateistand nach Audit-3-Fix: `verify.mjs` **392**,
-`suites.mjs` **187**, `runner-gate.mjs` **53** Zeilen. Alle Zeiten sind Wanduhr,
+(`ef9e6f3` plus Arbeitsstand). Dateistand nach Rotation-Fix: `verify.mjs` **392**,
+`suites.mjs` **188**, `runner-gate.mjs` **53** Zeilen. Alle Zeiten sind Wanduhr,
 alle Totals aus den `SUMMARY`-Zeilen der angegebenen Logs. Es wurde nichts
 geschätzt und nichts gerundet außer der Anzeige in Sekunden.
 
@@ -17,18 +17,19 @@ geschätzt und nichts gerundet außer der Anzeige in Sekunden.
 | Neuer Treiber, 4 Worker, nach Härtung | dito | **83.402 ms** | identisch | 1 | `runner-hardened-parallel.log` |
 | Neuer Treiber, 4 Worker, nach Gate-Fix | dito | **84.185 ms** | identisch | 1 | `runner-gate-parallel.log` |
 | Neuer Treiber, 4 Worker, nach Audit-2-Fix (`expectedMisses`) | dito | **83.697 ms** | identisch | 1 | `runner-gate2-parallel.log` |
-| Neuer Treiber, 4 Worker, nach Audit-3-Fix (echte Zahlen, Gap-Bindung) | dito | **82.867 ms** | identisch | 1 | `runner-final.log` |
+| Neuer Treiber, 4 Worker, nach Audit-3-Fix (echte Zahlen, Gap-Bindung) | dito | **82.867 ms** | identisch | 1 | — (durch Rotation-Lauf ersetzt) |
+| Neuer Treiber, 4 Worker, Rotation-Sperre entfernt (9 Fälle parallel) | dito | **80.647 ms** | identisch | 1 | `runner-final.log` |
 | Neuer Treiber, 6 Worker | `node factory/test/verify.mjs --jobs 6` | nicht gestoppt | identisch | 1 | — |
 
 Rohlogs sind kuratiert: aufbewahrt werden Baseline, sequenzieller Lauf, Härtung,
-Gate-Fix, Audit-2-Fix und der `test:docs`-Lauf. Die übrigen Wiederholungen sind in
+Gate-Fix, Audit-2-Fix, der finale Lauf und der `test:docs`-Lauf. Die übrigen Wiederholungen sind in
 dieser Tabelle mit ihren Totals belegt; ihre Rohdateien waren redundant und wurden
 verworfen. Das senkt den Belegbestand von 98 Dateien/1,1 MB auf die tatsächlich
 zitierten Läufe.
 
-**Speedup: 214 s → 82,9–84,6 s in den aufbewahrten Logs = 2,53–2,58×**
-(82,9 s nach dem finalen Stand, 83,4 s nach Härtung, 83,7 s nach Audit-2-Fix, 84,2 s
-nach Gate-Fix, 84,6 s im ersten 4-Worker-Lauf). Unabhängige Audits maßen
+**Speedup: 214 s → 80,6–84,6 s in den aufbewahrten Logs = 2,53–2,65×**
+(80,6 s nach Rotation-Fix, 82,9 s nach Audit-3-Fix, 83,4 s nach Härtung, 83,7 s
+nach Audit-2-Fix, 84,2 s nach Gate-Fix, 84,6 s im ersten 4-Worker-Lauf). Unabhängige Audits maßen
 zusätzlich 79.991 ms und 82.147 ms; die ehrliche Spanne ist **rund 80–85 s
 (2,5–2,7×)**. Die `GATE`-Zeile ist in allen Läufen
 `GATE    fail: mission, mission.release_ready, mission.release_evidence`.

@@ -93,8 +93,10 @@ export const ROTATION_EST_MS = {
 // - `tmp-root`: e2e und patch-api teilen eine Temp-Wurzel bzw. raeumen sie auf.
 // - `port-7814`: delegation-loop und release-api binden denselben festen Port
 //   (`delegation-loop.mjs:138`, `release-api.mjs:10`).
-// - `rotation`: die neun Faelle teilen einen SQLite-Zaehler und laufen als
-//   serieller Block.
+// - `rotation`: keine Sperre im Runner. `verify.mjs` pinnt jeden Fall per
+//   `FACTORY_TEST_CASE`; `rotation.mjs` legt dann eigenen Temp-Root/DB an und
+//   oeffnet den gemeinsamen SQLite-Zaehler nur im Standalone-Modus. Der
+//   Counter-Eigentest laeuft separat als `rotation-state`.
 // Keine Suite traegt derzeit eine Sonderrolle: der Pool faehrt alle Teile
 // gleichberechtigt, Sperren regeln nur den gemeinsamen Zustand. Wer eine
 // latenzkritische Pruefung allein fahren will, braucht dafuer erst einen Beleg.
@@ -168,11 +170,10 @@ export const SELF_SUITES = [
   { key: 'run-all-self', script: 'run-all-self.mjs', expected: SELF_EXPECTED['run-all-self'], timeoutMs: 300000, estMs: 151, kind: 'self' },
 ]
 
-// Ein Rotationsfall = ein eigener Prozess, eigener Env-Slot, gemeinsame Sperre.
+// Ein Rotationsfall = ein eigener Prozess, eigener Env-Slot, eigener State.
 export const ROTATION_SUITE = {
   script: 'rotation.mjs',
   timeoutMs: 180000,
-  lock: 'rotation',
   expected: 1,
   kind: 'rotation',
 }
