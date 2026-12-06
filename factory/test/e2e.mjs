@@ -313,6 +313,13 @@ async function main() {
     AGENT_KEYS_FILE: path.relative(ROOT, keysFile),
     NVIDIA_API_KEY: '',
     NVIDIA_API_KEYS: '',
+    // Nur der Stub darf erreichbar sein: ein echter Key aus der Umgebung des
+    // Entwicklers macht fremde Provider routbar, und der Job landet dann
+    // nicht auf dem Stub, sondern im Netz. Explizit leer gewinnt.
+    AGNES_API_KEY: '',
+    AGNES_API_KEY_2: '',
+    OPENROUTER_API_KEY: '',
+    OPENROUTER_API_KEY_2: '',
   }
   delete env.NVIDIA_NIM_API_KEY
   delete env.GROQ_API_KEY

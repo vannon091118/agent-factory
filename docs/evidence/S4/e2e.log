@@ -8,14 +8,14 @@ PASS  session.api  — true
 PASS  session.reject_unknown
 PASS  ui.script  — 750 Zeilen
 PASS  ui.modules  — core + config als ES-Module
-PASS  job.enqueue  — job-mxbqdmur-0b6aae
+PASS  job.enqueue  — job-mxbqh2ln-63b0eb
 PASS  job.contract  — exit 0
-PASS  contract.v1_accept_v2_reject  — v1=c379ff legacy=534c66 v2=fb0288 exit=95
+PASS  contract.v1_accept_v2_reject  — v1=a44513 legacy=b056b2 v2=e3e3e6 exit=95
 PASS  contract.finalize  — Budget erschoepft, finaler Contract ohne Tools
 PASS  trace.tool_call  — factory/config.json
 PASS  board.status  — thinker idle · Status im Digest
-PASS  orchestrator.heartbeat  — 3370 ms
-PASS  orchestrator.persistent  — agent-mxbqdml2-da36e4 · entry=orchestrator
+PASS  orchestrator.heartbeat  — 3771 ms
+PASS  orchestrator.persistent  — agent-mxbqh28b-7df371 · entry=orchestrator
 PASS  job.unknown_role_rejected  — HTTP 400
 PASS  job.unknown_role_no_slot  — kein Job, kein Worker-Slot verbraucht
 PASS  api.origin_blocked  — HTTP 403
@@ -28,7 +28,7 @@ PASS  role.mode  — strict
 PASS  role.swap_add  — dynamisch: probe-swap
 PASS  board.read  — gelesen markiert
 PASS  role.swap_job  — exit 0
-PASS  job.agent  — agent-mxbqds3x-29da18
+PASS  job.agent  — agent-mxbqh87b-3c3be3
 PASS  agent.swap  — owner reviewer · 1 in Historie
 PASS  agent.parallel  — 2 Instanzen · a/b
 PASS  board.pings  — offen 0 → 1 → 0 → 0

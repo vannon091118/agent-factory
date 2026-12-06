@@ -1,11 +1,11 @@
 PASS  release.daemon_health — Port 7826
 PASS  release.job_terminal — complete/0
-PASS  release.snapshot_slow — 1870 ms fuer den Snapshot (Shim 250 ms je git-Aufruf)
+PASS  release.snapshot_slow — 1948 ms fuer den Snapshot (Shim 250 ms je git-Aufruf)
 PASS  release.prepared — 200 "ready"
-PASS  release.health_responsive — 23 Proben, max 5 ms waehrend 1870 ms Snapshot
+PASS  release.health_responsive — 23 Proben, max 58 ms waehrend 1948 ms Snapshot
 PASS  release.no_duplicate — 1 Release(s) fuer die Session
-PASS  release.parallel_single_id — 200/200 ids release-mxbqdjge-39bfd0 / release-mxbqdjge-39bfd0
-PASS  release.parallel_single_row — 1 Zeile(n) fuer den Scope, dritter Aufruf release-mxbqdjge-39bfd0 ready
+PASS  release.parallel_single_id — 200/200 ids release-mxbqia80-1533e9 / release-mxbqia80-1533e9
+PASS  release.parallel_single_row — 1 Zeile(n) fuer den Scope, dritter Aufruf release-mxbqia80-1533e9 ready
 PASS  release.conflict_traced — 1 release.conflict fuer den parallelen Scope
-PASS  release.budget_abort — 409 nach 12 ms: git rev-parse --show-toplevel: Zeitbudget ueberschritten (5 ms)
+PASS  release.budget_abort — 409 nach 13 ms: git rev-parse --show-toplevel: Zeitbudget ueberschritten (5 ms)
 Release-Lock-Pruefungen gruen (Snapshot blockiert den Event-Loop nicht)

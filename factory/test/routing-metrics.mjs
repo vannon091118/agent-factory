@@ -157,8 +157,14 @@ try {
   ok('metrics.ui_container', /id="metrics"/.test(html))
   ok('metrics.ui_labels', ['Regret', 'Contract-Rejects', 'Kontextverlust'].every((label) => panels.includes(label)) && panels.includes("'n/a'"),
     'Labels + n/a im Routing-Panel')
-  ok('metrics.ui_no_fake_active', !/state: 'active'/.test(await readFile(path.join(ROOT, 'factory', 'ui', 'graph.js'), 'utf8')),
-    'deklarierte Rollen tragen nicht mehr state:active')
+  // Zwei synthetische Pfade, zwei Aussagen: ein laufender Job ohne Instanz darf
+  // 'active' tragen (die Rolle arbeitet), eine deklarierte Rolle ohne Agent nicht.
+  // Geprueft wird der roles-Zweig, nicht die ganze Datei.
+  const graphSrc = await readFile(path.join(ROOT, 'factory', 'ui', 'graph.js'), 'utf8')
+  const declaredBranch = /for \(const role of roles\) nodes\.push\(\{[^}]*\}\)/.exec(graphSrc)
+  ok('metrics.ui_no_fake_active',
+    Boolean(declaredBranch) && /state: 'declared'/.test(declaredBranch[0]) && !/state: 'active'/.test(declaredBranch[0]),
+    declaredBranch ? declaredBranch[0].slice(0, 120) : 'roles-Zweig nicht gefunden')
 } finally {
   daemon.kill('SIGTERM')
   await sleep(300)

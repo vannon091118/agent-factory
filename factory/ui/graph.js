@@ -53,14 +53,20 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const limit = Math.max(1, keys.reduce((s, k) => s + k.learnedLimit, 0))
   const ratio = totalRpm / limit
   const cooling = keys.some((k) => k.cooldownMs)
+  const now = Date.now()
   const runningJob = jobs.find((j) => j.id === status.running)
+  // Ein Eigentuemer fuer "laeuft": erst die laufende ID, dann der Lifecycle.
+  // `status` ist der Contract-Ausgang (complete, invalid_contract), `state` der
+  // Lifecycle. Alle Anzeigen (Platte, Daemon, Kante, Handoff, Hinweis) lesen
+  // denselben Job, statt jeweils neu zu raten.
+  const currentJob = runningJob || jobs.find((j) => j.state === 'running') || null
+  const recentJob = jobs.find((j) => j.finishedAt && now - new Date(j.finishedAt).getTime() < 8000)
+  const live = !!currentJob || !!recentJob
   const last = jobs.find((j) => j.tokens > 0) || jobs[0]
   // Laufende Anfrage: Schaetzung aus der Prompt-Groesse, sichtbar als "~" markiert.
-  const upTok = runningJob ? Math.round((runningJob.promptChars || 0) / 4) : last?.tokens || 0
-  const upEst = runningJob ? '~' : ''
+  const upTok = currentJob ? Math.round((currentJob.promptChars || 0) / 4) : last?.tokens || 0
+  const upEst = currentJob ? '~' : ''
   const downTok = last?.completion || 0
-  const now = Date.now()
-  const live = jobs.some((j) => j.status === 'running' || (j.finishedAt && now - new Date(j.finishedAt).getTime() < 8000))
 
   // Schwarm: Agenten aus Jobs, Forum und dynamisch eingewechselten Rollen.
   const rank = { open: 4, fetched: 3, seen: 2, done: 1 }
@@ -96,7 +102,34 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const roles = [...new Set([...jobs.slice(0, 12).map((j) => j.role), ...boardRoles, ...(status.dynamic || [])])].slice(0, 6)
   // Knoten sind Agenteninstanzen, nicht Rollen: mehrere Agenten duerfen dieselbe Rolle tragen.
   const activeAgents = (status.agents || []).filter((a) => a.state === 'active')
-  const nodes = activeAgents.slice(0, 6)
+  // Die Buehne zeigt zuerst, wer arbeitet. Vorher standen dort sechs Instanzen
+  // in Registry-Reihenfolge, waehrend der laufende Job einer ganz anderen
+  // Rolle gehoerte — die Anzeige log ueber den eigenen Kopf. Rang: laufender
+  // Agent, laufende Rolle, offener Ping, letzte Jobs, Token; Gleichstand
+  // entscheidet die id, damit die Buehne nicht bei jedem Poll umsortiert.
+  const runningIds = new Set()
+  const runningRoles = new Set()
+  for (const j of jobs) {
+    if (j.state !== 'running' && j.id !== status.running) continue
+    if (j.agentId) runningIds.add(j.agentId)
+    if (j.role) runningRoles.add(j.role)
+  }
+  const workOf = (a) => runningIds.has(a.id) ? 4
+    : runningRoles.has(a.role) ? 3
+    : pingState.get(a.role) === 'open' ? 2
+    : (a.jobs || 0) > 0 ? 1 : 0
+  const nodes = activeAgents.slice()
+    .sort((a, b) => workOf(b) - workOf(a) || (b.jobs || 0) - (a.jobs || 0) || (b.tokens || 0) - (a.tokens || 0) || String(a.id).localeCompare(String(b.id)))
+    .slice(0, 6)
+  // Ein laufender Job ohne aktive Instanz darf nicht von der Buehne fallen:
+  // die Rolle bekommt einen synthetischen Knoten, ehrlich als role-<name>.
+  const covered = new Set(nodes.map((a) => a.role))
+  for (const role of runningRoles) {
+    if (covered.has(role)) continue
+    nodes.unshift({ id: 'role-' + role, role, owner: 'main', jobs: 0, tokens: 0, state: 'active' })
+    covered.add(role)
+  }
+  if (nodes.length > 6) nodes.length = 6
   if (!nodes.length) {
     // Eine Rolle ohne Agent ist deklariert, nicht aktiv: sie sieht aus wie ein
     // Knoten, verrichtet aber keine Arbeit. Der Zustand sagt das jetzt auch.
@@ -105,7 +138,8 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const color = loadState(ratio, cooling)
   const sig = JSON.stringify([
     view.focusAgent, view.focusKey,
-    jobs.map((j) => [j.id, j.parentId || null, j.provider || null, j.state]),
+    jobs.map((j) => [j.id, j.parentId || null, j.provider || null, j.state, j.finishedAt || null]),
+    activeAgents.length,
     nodes.map((a) => [a.id, a.role, a.owner, a.jobs, a.tokens, pingState.get(a.role) || null]),
     [...pairs].map(([k, v]) => [k, v.count, v.state]),
     live, totalRpm, limit, cooling, upTok, downTok, status.provider, status.running, status.dynamic,
@@ -115,9 +149,9 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   if (sig === view.graphSig) return
   view.graphSig = sig
 
-  // 1060x700: die Buehne ist drei Rasterzeilen hoch, also darf der Schwarm
+  // 1060x560: die Buehne ist drei Rasterzeilen hoch, also darf der Schwarm
   // stehen statt zu kleben. Sechs Gesichter bekommen hier 60 Einheiten
-  // Durchmesser, rund 47 Pixel im Desktop-Raster.
+  // Durchmesser, rund 50 Pixel im Desktop-Raster.
   const W = 1060, H = 560
   if (typeof svg.setAttribute === 'function') svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H)
   const dx = 800, dy = 280
@@ -151,7 +185,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     '<rect class="plate" x="10" y="' + (dy + 44) + '" width="152" height="52" rx="10"/>' +
     '<text class="plate-name" x="86" y="' + (dy + 62) + '" text-anchor="middle">orchestrator</text>' +
     '<text class="plate-role" x="86" y="' + (dy + 76) + '" text-anchor="middle">main · ' + mainPosts + ' beiträge</text>' +
-    '<text class="plate-status" x="86" y="' + (dy + 89) + '" text-anchor="middle" fill="var(--dim)">' + (status.running ? 'arbeitet' : 'bereit') + '</text>' +
+    '<text class="plate-status" x="86" y="' + (dy + 89) + '" text-anchor="middle" fill="var(--dim)">' + (currentJob ? 'arbeitet' : 'bereit') + '</text>' +
     '</g>')
 
   // Agenten sind untereinander über das Forum verbunden: offen, gelesen, geantwortet.
@@ -203,12 +237,21 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const p = posOf.get(agent.id)
     const x = p.x, y = p.y
     const doppelt = nodes.filter((n) => n.role === role).length > 1
-    const handoff = runningJob && runningJob.agentId === agent.id
+    const onDuty = !!currentJob && (
+      (!!currentJob.agentId && currentJob.agentId === agent.id) ||
+      (!currentJob.agentId && currentJob.role === role) ||
+      agent.id === 'role-' + role
+    )
+    const handoff = currentJob && onDuty
       ? '<text class="edge-tag" x="' + x + '" y="' + (y - 46) + '" text-anchor="middle">' + upEst + fmtNum(upTok) + ' tok · ' +
-        Math.max(1, Math.round((runningJob.contextBytes || 0) / 1024)) + 'k ctx</text>'
+        Math.max(1, Math.round((currentJob.contextBytes || 0) / 1024)) + 'k ctx</text>'
       : ''
-    const runningHere = status.running && jobs.find((j) => j.id === status.running)?.role === role
-    const active = runningHere || jobs.some((j) => j.role === role && j.finishedAt && now - new Date(j.finishedAt).getTime() < 4000)
+    const runningHere = !!onDuty
+    // Ein gerade beendeter Job ist Arbeit, aber keine laufende: exit 0 heisst
+    // fertig, alles andere gescheitert. "arbeitet" bleibt dem Laufenden.
+    const done = jobs.filter((j) => j.role === role && j.finishedAt && now - new Date(j.finishedAt).getTime() < 4000)
+      .sort((a, b) => new Date(b.finishedAt) - new Date(a.finishedAt))[0]
+    const active = runningHere || !!done
     const tokens = jobs.find((j) => j.role === role)?.tokens || 0
     const w = edgeWidth(tokens)
     const st = pingState.get(role)
@@ -216,8 +259,14 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const mainCol = st === 'open' ? 'var(--warn)' : st === 'seen' ? 'var(--paper)' : 'var(--signal)'
     const mainW = (1 + Math.min(4, jobCount * 0.55)).toFixed(2)
     // Statuswort wie im Zielbild: eine Zeile, die den Zustand erzaehlt.
-    const word = st === 'open' ? 'wartet' : active ? 'arbeitet' : 'bereit'
-    const wordCol = st === 'open' ? 'var(--warn)' : active ? 'var(--signal)' : 'var(--dim)'
+    const word = st === 'open' ? 'wartet'
+      : runningHere ? 'arbeitet'
+      : done ? (done.exit === 0 ? 'fertig' : 'gescheitert')
+      : 'bereit'
+    const wordCol = st === 'open' ? 'var(--warn)'
+      : runningHere ? 'var(--signal)'
+      : done ? (done.exit === 0 ? 'var(--signal)' : 'var(--bad)')
+      : 'var(--dim)'
     // Kanten sind Naehte, keine Leuchtraehen: nur die gerade laufende
     // Verbindung traegt Farbe und Licht, der Rest bleibt Haarstrich.
     parts.push('<path class="edge ' + (runningHere ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (runningHere ? mainCol : 'var(--paper)') + ';opacity:' + (runningHere ? '.8' : '.45') + '" stroke-width="' + (runningHere ? mainW : '1.1') + '" d="M 120 ' + dy + ' C ' + (150 + (x - 86) * 0.3) + ' ' + dy + ', ' + (x - 120) + ' ' + y + ', ' + (x - 34) + ' ' + y + '"/>')
@@ -254,12 +303,46 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const lines = bubbleLines(newest.title, 30)
     const bw = 264
     const bh = 30 + lines.length * 18
-    const bx = Math.max(10, Math.min(W - bw - 10, sp.x - bw / 2))
-    const by = sp.y < 280 ? sp.y + 112 : sp.y - bh - 42
-    const tailY = sp.y < 280 ? by : by + bh
-    const tail = sp.y < 280
-      ? '<path d="M ' + (sp.x - 8) + ' ' + tailY + ' L ' + (sp.x + 8) + ' ' + tailY + ' L ' + sp.x + ' ' + (tailY + 10) + ' Z"/>'
-      : '<path d="M ' + (sp.x - 8) + ' ' + tailY + ' L ' + (sp.x + 8) + ' ' + tailY + ' L ' + sp.x + ' ' + (tailY - 10) + ' Z"/>'
+    // Die Blase wird gegen belegte Rechtecke platziert, nicht gegen zwei
+    // x-Grenzen: sonst schneidet sie in Slot 3 die Daemon-Raute und in Slot 2
+    // die Nachbarplatte. Reihenfolge: unten, oben, rechts, links.
+    const overlaps = (a, b) => a.x < b.x + b.w + 8 && a.x + a.w + 8 > b.x && a.y < b.y + b.h + 8 && a.y + a.h + 8 > b.y
+    const blockers = nodes.map((a) => {
+      const p = posOf.get(a.id)
+      return { x: p.x - 76, y: p.y + 44, w: 152, h: 52 }
+    })
+    blockers.push(
+      { x: 10, y: dy + 44, w: 152, h: 52 },
+      { x: dx - 44, y: dy - 44, w: 88, h: 88 },
+      { x: px - 60, y: py - 31, w: 120, h: 62 },
+      // Schluesselspur samt Zaehlerzeile: dort steht Text, keine Blase.
+      { x: 790, y: dy + 50, w: 200, h: 70 },
+    )
+    const clampSpot = (r) => ({
+      x: Math.max(10, Math.min(W - bw - 10, r.x)),
+      y: Math.max(10, Math.min(H - 14 - bh, r.y)),
+      w: bw,
+      h: bh,
+    })
+    const spots = [
+      { x: sp.x - bw / 2, y: sp.y + 96 + 12 },
+      { x: sp.x - bw / 2, y: sp.y - 30 - 12 - bh },
+      { x: sp.x + 46, y: sp.y - bh / 2 },
+      { x: sp.x - 46 - bw, y: sp.y - bh / 2 },
+    ].map(clampSpot)
+    const spot = spots.find((r) => !blockers.some((b) => overlaps(r, b))) || spots[0]
+    const bx = spot.x
+    const by = spot.y
+    // Der Schwanz zeigt zum Gesicht: unten -> nach oben, oben -> nach unten,
+    // seitlich -> zur Seite. Er sitzt immer auf der Kante zur Figur.
+    const tail = (() => {
+      const tx = Math.max(bx + 18, Math.min(bx + bw - 18, sp.x))
+      const ty = Math.max(by + 14, Math.min(by + bh - 14, sp.y))
+      if (by + bh <= sp.y) return '<path d="M ' + (tx - 9) + ' ' + (by + bh) + ' L ' + (tx + 9) + ' ' + (by + bh) + ' L ' + tx + ' ' + (by + bh + 11) + ' Z"/>'
+      if (by >= sp.y) return '<path d="M ' + (tx - 9) + ' ' + by + ' L ' + (tx + 9) + ' ' + by + ' L ' + tx + ' ' + (by - 11) + ' Z"/>'
+      if (bx >= sp.x) return '<path d="M ' + bx + ' ' + (ty - 9) + ' L ' + bx + ' ' + (ty + 9) + ' L ' + (bx - 11) + ' ' + ty + ' Z"/>'
+      return '<path d="M ' + (bx + bw) + ' ' + (ty - 9) + ' L ' + (bx + bw) + ' ' + (ty + 9) + ' L ' + (bx + bw + 11) + ' ' + ty + ' Z"/>'
+    })()
     parts.push('<g class="bubble">' +
       '<rect x="' + bx + '" y="' + by + '" width="' + bw + '" height="' + bh + '" rx="12"/>' + tail +
       '<text class="bubble-who" x="' + (bx + 14) + '" y="' + (by + 18) + '">' + esc((identity(newest.author).name || newest.author) + ' · ' + String(newest.status || 'offen')) + '</text>' +
@@ -271,13 +354,13 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   parts.push('<g>' +
     '<polygon class="core' + (live ? ' on' : '') + '" points="' + dx + ',' + (dy - 44) + ' ' + (dx + 44) + ',' + dy + ' ' + dx + ',' + (dy + 44) + ' ' + (dx - 44) + ',' + dy + '"/>' +
     '<text class="node-label on" x="' + dx + '" y="' + (dy + 3) + '" text-anchor="middle">FACTORY</text>' +
-    '<text class="node-label" x="' + dx + '" y="' + (dy + 62) + '" text-anchor="middle">' + (status.running ? 'arbeitet' : 'bereit') + '</text>' +
+    '<text class="node-label" x="' + dx + '" y="' + (dy + 62) + '" text-anchor="middle">' + (currentJob ? 'arbeitet' : recentJob ? 'nachlauf' : 'bereit') + '</text>' +
     '</g>')
 
   // Provider rechts
   const name = providerLabel(status.provider)
   parts.push('<g>' +
-    '<rect x="' + (px - 60) + '" y="' + (py - 31) + '" width="120" height="62" rx="6" fill="#0f1115" stroke="' + (live ? stroke : 'var(--hair)') + '"/>' +
+    '<rect class="provider" x="' + (px - 60) + '" y="' + (py - 31) + '" width="120" height="62" rx="6" fill="#0f1115" stroke="' + (live ? stroke : 'var(--hair)') + '"/>' +
     '<text class="node-label on" x="' + px + '" y="' + (py - 4) + '" text-anchor="middle">' + esc(name) + '</text>' +
     '<text class="edge-tag" x="' + px + '" y="' + (py + 12) + '" text-anchor="middle">' + esc((status.provider?.model || '').split('/').pop().slice(0, 13) + '…') + '</text>' +
     '</g>')
@@ -287,9 +370,9 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   // Boegen ueber und unter der Schluesselspur.
   const upPath = 'M ' + (dx + 24) + ' ' + (dy - 30) + ' C ' + (dx + 50) + ' ' + (dy - 96) + ', ' + (px - 96) + ' ' + (py - 96) + ', ' + (px - 78) + ' ' + (py - 31)
   const downPath = 'M ' + (px - 78) + ' ' + (py + 31) + ' C ' + (px - 96) + ' ' + (py + 96) + ', ' + (dx + 50) + ' ' + (dy + 96) + ', ' + (dx + 24) + ' ' + (dy + 30)
-  const active = live ? 'flow live' : 'faint'
-  parts.push('<path class="edge ' + active + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + upW.toFixed(2) + '" d="' + upPath + '"/>')
-  parts.push('<path class="edge ' + active + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + downW.toFixed(2) + '" d="' + downPath + '"/>')
+  const laneLive = live ? 'flow live' : 'faint'
+  parts.push('<path class="edge ' + laneLive + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + upW.toFixed(2) + '" d="' + upPath + '"/>')
+  parts.push('<path class="edge ' + laneLive + '" style="--dur:' + dur + ';color:' + stroke + '" stroke-width="' + downW.toFixed(2) + '" d="' + downPath + '"/>')
   parts.push('<text class="edge-tag" x="' + (dx + 90) + '" y="' + (dy - 128) + '">anfrage <tspan fill="#e8e4dc">' + upEst + fmtNum(upTok) + '</tspan> tok</text>')
   parts.push('<text class="edge-tag" x="' + (dx + 90) + '" y="' + (dy + 136) + '">zuletzt <tspan fill="#e8e4dc">' + fmtNum(downTok) + '</tspan> tok</text>')
   parts.push('<text class="edge-tag" x="' + px + '" y="' + (py + 68) + '" text-anchor="middle">' +
@@ -320,7 +403,8 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   parts.push('<text class="edge-tag" x="' + (W / 2 + 140) + '" y="' + (H - 14) + '" text-anchor="middle">dicke = payload · farbe = auslastung · richtung = fluss</text>')
 
   svg.innerHTML = parts.join('')
-  $('net-hint').textContent = live
-    ? (status.running ? 'arbeitet · ' + status.running.slice(-10) : 'nachlauf') + ' · ' + totalRpm + ' rpm'
+  $('net-hint').textContent = currentJob
+    ? 'arbeitet · ' + String(currentJob.id).slice(-10) + ' · ' + totalRpm + ' rpm'
+    : recentJob ? 'nachlauf · ' + totalRpm + ' rpm'
     : 'kein Verkehr · ' + totalRpm + ' rpm'
 }

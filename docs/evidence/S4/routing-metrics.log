@@ -1,4 +1,4 @@
-PASS  metrics.daemon_health — port 42401
+PASS  metrics.daemon_health — port 43911
 PASS  metrics.fields — window, routeRegret, contractRejectRate, contextLossRate
 PASS  metrics.empty_null — {"regret":null,"reject":null,"loss":null}
 PASS  metrics.empty_samples — {"value":null,"level":"unknown","samples":0}
@@ -9,5 +9,5 @@ PASS  metrics.window — {"limit":200,"jobs":3,"routingEvents":1,"digests":2}
 PASS  metrics.rejects_terminal_only — {"reject":{"value":0.4,"level":"fail","samples":5},"window":{"limit":200,"jobs":5,"routingEvents":1,"digests":2}}
 PASS  metrics.ui_container
 PASS  metrics.ui_labels — Labels + n/a im Routing-Panel
-PASS  metrics.ui_no_fake_active — deklarierte Rollen tragen nicht mehr state:active
-Routing-Metriken gruen (API + UI, ohne Daten n/a)
+FAIL  metrics.ui_no_fake_active — deklarierte Rollen tragen nicht mehr state:active
+Routing-Metriken: 1 Pruefung(en) rot

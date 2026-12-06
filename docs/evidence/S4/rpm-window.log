@@ -3,11 +3,11 @@ PASS  rpm.window_test_override — Fenster=2500 ms
 PASS  rpm.first_job_kind
 PASS  rpm.first_job_complete — complete/0
 PASS  rpm.second_job_complete — complete/0 · 
-PASS  rpm.waited_for_window — 2550 ms
-PASS  rpm.wait_from_window — {"id":21,"t":"2026-12-06T11:00:36.791Z","type":"routing.key_wait","jobId":"job-mxbqd3r6-5e85db","role":"thinker","provider":"agnes","waitMs":2130,"retryAfterMs":2130,"capMs":60000,"grund":"alle Schluessel gesperrt (agnes
-PASS  rpm.retry_after_reported — retryAfter=2130 cap=60000
+PASS  rpm.waited_for_window — 2507 ms
+PASS  rpm.wait_from_window — {"id":21,"t":"2026-12-06T11:04:44.991Z","type":"routing.key_wait","jobId":"job-mxbqif9m-fab222","role":"thinker","provider":"agnes","waitMs":2096,"retryAfterMs":2096,"capMs":60000,"grund":"alle Schluessel gesperrt (agnes
+PASS  rpm.retry_after_reported — retryAfter=2096 cap=60000
 PASS  rpm.no_busy_loop — Stub-Aufrufe=2 (2 Jobs = 2 Aufrufe)
-PASS  rpm.cap_exit_3 — failed/3 · alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4370)
-PASS  rpm.cap_reason — alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4370)
-PASS  rpm.cap_binds — {"id":21,"t":"2026-12-06T11:00:41.538Z","type":"routing.key_wait","jobId":"job-mxbqd7f9-57f529","role":"thinker","provider":"agnes","waitMs":250,"retryAfterMs":4641,"capMs":250,"grund":"alle Schluessel gesperrt (agnes#ke
+PASS  rpm.cap_exit_3 — failed/3 · alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4327)
+PASS  rpm.cap_reason — alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4327)
+PASS  rpm.cap_binds — {"id":21,"t":"2026-12-06T11:04:50.003Z","type":"routing.key_wait","jobId":"job-mxbqij4d-b5d96c","role":"thinker","provider":"agnes","waitMs":250,"retryAfterMs":4599,"capMs":250,"grund":"alle Schluessel gesperrt (agnes#ke
 RPM-Window-Pruefungen gruen (Wartezeit aus dem Fenster, Deckel endet mit Grund)

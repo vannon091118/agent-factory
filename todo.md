@@ -43,6 +43,63 @@ Stub-Zähler 1:1).
   dem Pool-Seed grün (32/32), `delegation-loop` 36/38 — die zwei Reste stehen im
   S2-Abschnitt mit Ursache.
 
+Die sechs Varianten in `factory/ui/Target_version` waren die Vorlage; keine
+wurde verändert. Jede wurde einzeln in der Preview bei 1440×900 angesehen
+(cozy-feed zusätzlich 390×844), die Beobachtungen liegen als `ui/analysis/*.md`
+inklusive `contracts.md` im Repo.
+
+- [x] **Bühne statt Diagramm:** Der Schwarm läuft über drei Rasterzeilen,
+  Gesichter 60 Einheiten (rund 50 px) mit Namensschild aus Name, Rolle und
+  Statuswort; der neueste Forenbeitrag hängt als Sprechblase an seiner Figur.
+  Die Kanten tragen Farbe nur noch auf dem gerade laufenden Pfad. Wer auf die
+  Bühne darf, entscheidet die Arbeit (laufender Agent, laufende Rolle, offener
+  Ping, Jobs, Token), nicht die Registry-Reihenfolge.
+- [x] **Forum:** abgeleitete Etiketten FRAGE / ANTWORT / ERGEBNIS plus Fußzeile
+  mit Antwortzahl, Adressaten und Offen-Status — kein neuer Zustand.
+- [x] **Leiste:** Schlüsselzeilen untereinander, `rpm / limit` im Kopf; der
+  Zähler läuft nicht mehr rechts aus dem Panel.
+- [x] **Baseline nachgezogen:** `main` auf `origin/main` `edcfecb` (PR #10,
+  S1-Router), Feature-Branch `feat/s1-single-router` geprüft: 11 Commits und
+  50 Dateien (S4-Belege) sind **nicht** in `main` — bewusst nicht angefasst,
+  das ist fremder WIP. `feat/atomic-patch-interface` bleibt lokal liegen.
+- [x] **Tests auf dem neuen Stand:** `npm test` → **454 PASS, 0 FAIL**,
+  `graph=22/22`, `e2e=80/80`, `patches=67/67`, `cooldown=4/4`,
+  `fallback=6/6`, `keyless=7/7`. `verify.mjs` erwartet 22 Graph-Prüfungen:
+  Auswahl nach Arbeit, Sprechblase kollisionsfrei in allen sechs Slots
+  (Schwanz außerhalb der Blase), keine Blase für den Eigentümer, `live` und
+  Statuswort aus `state` statt aus dem Contract-Ausgang („arbeitet“ nur für
+  den laufenden Job, „gescheitert“ bei exit ≠ 0), synthetischer Knoten für
+  eine laufende Rolle ohne Instanz. Keine bestehende Prüfung wurde gelockert.
+- [x] **Zweiter Audit-Nachlauf:** `live` las `j.status` (Contract-Ausgang) und
+  meldete deshalb „kein Verkehr“, während oben „LÄUFT“ stand; jetzt entscheidet
+  `state`/`status.running`. Die Sprechblase wird gegen belegte Rechtecke
+  (Platten, Daemon, Provider, Schlüsselspur) platziert statt gegen zwei
+  x-Grenzen — damit sind Slot 1 (Nachbarplatte) und Slot 5 (Daemon-Raute)
+  sauber. Eine laufende Rolle ohne aktive Instanz bekommt einen
+  synthetischen Knoten statt spurlos zu verschwinden.
+- [x] **Dritter Audit-Nachlauf:** „Wer läuft“ hatte vier Eigentümer
+  (`runningJob`, `liveJob`, `runningIds`, `runningHere`) und drei Textstellen
+  lasen weiter `status.running`; damit zeigte die Bühne „bereit“, während der
+  Kopf „arbeitet“ sagte. Jetzt gibt es einen Eigentümer (`currentJob`); Platte,
+  Daemon, Handoff, Kante und Hinweis lesen ihn. Das Statuswort kommt aus
+  demselben Job: `arbeitet` nur für den Laufenden, `fertig` bei exit 0,
+  `gescheitert` sonst, `wartet` bei offenem Ping, `bereit` ohne Beleg. Zwei
+  neue Prüfungen sichern beides ab.
+- [x] **Die vier roten Baseline-Fälle sind grün — Ursache war Test-Isolation:**
+  `role.swap_job` und `cooldown.*` lasen die echte `.env` des Entwicklers.
+  `AGNES_API_KEY_2`/`OPENROUTER_API_KEY_2` machten Agnes mit zwei Schlüsseln
+  routbar; der Cooldown kühlte Schlüssel 0, der Router nahm den freien
+  Zwilling und rief Agnes erneut statt Route zwei. Im e2e erbte der Daemon
+  einen echten Agnes-Key aus der Prozessumgebung, wodurch der fremde Provider
+  routbar wurde: der Swap-Job lief statt auf dem lokalen Stub gegen das echte
+  Agnes-Endpoint (`agnes-2.5-flash`, beim Timeout noch `running`), was außer
+  dem roten Test auch ungewollten Netzverkehr und Key-Nutzung bedeutete.
+  Beide Tests pinnen ihre Key-Slots jetzt explizit leer — ein leerer
+  Prozesswert gewinnt gegen die Projektdatei. Keine Prüfung gelockert, keine
+  Assertion entfernt, keine Fehlerbehandlung aufgeweicht; die Suite ist
+  damit unabhängig von der lokalen `.env` und von Entwickler-Secrets in der
+  Umgebung.
+
 ## Dieser Auftrag: S2 — keylose Kandidaten und A2
 
 - [x] **Eine Regel für Discovery und Ausführung:** `routableProvider()` in
@@ -1426,3 +1483,9 @@ inklusive `contracts.md` im Repo.
   nicht — Phantom aus dem Richtungsaudit, dort als Korrektur markiert.
 - [ ] Offen: Docker-Lauf (einzige Merge-Bedingung); ms-genaue CAS-Kollision;
   `enqueue` aus Mission/Manager/Swarm umgeht die Caps; `self-repair` mit `NODE_ENV=test`.
+
+## main nachziehen, zweite Runde (2026-12-06)
+
+- [x] `origin/main` ist auf `b821e9b` weitergelaufen (Audit-Runden, Test-Key-Slot-Isolation, UI-Bühne). Merge durchgeführt; einziger Konflikt war `todo.md`, dort stehen jetzt beide Fassungen (S4-Protokoll und Leitstand-Beschreibung).
+- [x] `graph.js` hat nach dem Merge **zwei** synthetische Pfade: laufender Job ohne Instanz (`state:'active'`, korrekt) und deklarierte Rolle ohne Agent (`state:'declared'`). Die Prüfung `metrics.ui_no_fake_active` zielte vorher auf die ganze Datei und war damit zu grob — sie prüft jetzt den `roles`-Zweig. Produktionscode unverändert, `routing-metrics` 12/12.
+- [x] Regression nach dem Merge: `e2e` 80/80, `graph` 22/22, `model-pool-ui` 35/35, `routing-cooldown` 4/4, `mission-markers` 13/13, `job-input` 15/15, `release-lock` 10/10, `rpm-window` 12/12.

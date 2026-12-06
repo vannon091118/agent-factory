@@ -66,7 +66,7 @@ const EXPECTED = {
   missionMarkers: 13,
   jobInput: 15,
   patches: 67,
-  graph: 15,
+  graph: 22,
   patchesApi: 22,
   rotation: ROTATION_CASES.length,
   docker: DOCKER_CASES.length,
