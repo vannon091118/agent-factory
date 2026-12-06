@@ -86,6 +86,19 @@ const PRE_GUARDS = [
     },
   },
   {
+    name: 'schreibfreigabe',
+    check({ tool, context = {} }) {
+      if (!WRITE_TOOLS.has(tool)) return allow()
+      // Der Host-Adapter ist keine Daemon-Rolle und hat keinen Job-Kontext.
+      const role = String(context.role || '').toLowerCase()
+      if (role === 'host' && context.hostAdapter === true) return allow()
+      if (!WRITE_ROLES.has(role)) return allow() // Rolle selbst sperrt bereits
+      const approvals = Array.isArray(context.approvals) ? context.approvals : []
+      if (approvals.includes('edit')) return allow()
+      return deny('Schreibfreigabe edit fehlt: erst release_job mit scope "edit" (nur editor), dann schreiben')
+    },
+  },
+  {
     name: 'freigabe-scope',
     check({ tool, args = {} }) {
       if (tool !== 'release_job') return allow()

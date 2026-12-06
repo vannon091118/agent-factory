@@ -57,7 +57,7 @@ try {
   process.env.FACTORY_WORKSPACES = `Edit=${writableRoot}|rw`
   const { getWorkspace } = await import('../lib/workspaces.mjs')
   const writable = getWorkspace('Edit')
-  await execTool('write_file', { path: 'proof.txt', content: 'freigegeben' }, { role: 'editor', workspaceRoot: writable.root, workspaceReadOnly: writable.readOnly })
+  await execTool('write_file', { path: 'proof.txt', content: 'freigegeben' }, { role: 'editor', workspaceRoot: writable.root, workspaceReadOnly: writable.readOnly, approvals: ['edit'] })
   ok('hierarchy.editor_writable_workspace', writable.readOnly === false && (await readFile(path.join(writableRoot, 'proof.txt'), 'utf8')) === 'freigegeben', JSON.stringify(writable))
   if (previousWorkspaces === undefined) delete process.env.FACTORY_WORKSPACES
   else process.env.FACTORY_WORKSPACES = previousWorkspaces
