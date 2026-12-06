@@ -28,6 +28,7 @@
     "test:release": "node factory/test/releases.mjs",
     "test:release:api": "node factory/test/release-api.mjs",
     "test:missions": "node factory/test/mission.mjs",
+    "test:idle-channel": "node factory/test/idle-channel.mjs",
     "test:delegation": "node factory/test/delegation-loop.mjs",
     "pipeline:docker": "node factory/test/pipeline-docker.mjs",
     "demo": "node factory/test/demo.mjs"

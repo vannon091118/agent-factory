@@ -215,14 +215,19 @@ function consumeInbox(rows) {
   })
 }
 
-function inboxNote(jobId) {
-  const rows = inboxRows(jobId)
-  if (!rows.length) return null
-  consumeInbox(rows)
+function inboxTextFrom(rows) {
   const text = rows
     .map((row) => `[${row.source} · ${row.created_at}] ${String(row.body || '').slice(0, 4000)}`)
     .join('\n\n')
   return `NACHRICHT VOM NUTZER (waehrend der Delegation eingegangen):\n${text}\n\nBehandle das als verbindliche Scope-Korrektur. Wenn der Auftrag dadurch anders ist, delegiere neu statt den alten Auftrag zu wiederholen.`
+}
+
+// Konsumiert sofort: gedacht fuer den Schritt-Hook, wo der Lauf bereits laeuft.
+function inboxNote(jobId) {
+  const rows = inboxRows(jobId)
+  if (!rows.length) return null
+  consumeInbox(rows)
+  return inboxTextFrom(rows)
 }
 
 function boardWakeText(event, payload = {}) {
@@ -358,18 +363,29 @@ async function managerHeartbeat(lead) {
   // die Worker erledigen ihn. Wohl aber durch einen Board-Ping, der an ihn
   // adressiert ist. Genau dafuer gibt es einen expliziten Wake-Job; ohne
   // Session koennte dieser Manager nicht delegieren und wird nur getract.
-  let boardWake = activity.rows.find((row) => {
-    // Kommentare und Antworten sind ebenfalls Board-Aktivitaet; der Manager
-    // soll nicht nur auf neue Posts reagieren.
-    if (['board.comment', 'board.answered'].includes(row.type)) return true
-    if (!['board.post', 'board.delivered'].includes(row.type)) return false
-    try {
-      const data = JSON.parse(row.data || '{}')
-      if (row.type === 'board.delivered') return data.role === 'orchestrator'
-      const mentions = Array.isArray(data.mentions) ? data.mentions : String(data.mentions || '').split(',')
-      return mentions.map((entry) => String(entry).trim()).includes('orchestrator')
-    } catch { return false }
-  })
+  // Nur adressierte Aktivitaet weckt den Manager. Vorher genuegte irgendein
+  // board.comment — also auch der Kommentar, den ein Job beim eigenen Ende
+  // schreibt. Das war eine Selbstweck-Schleife, sobald der Kanal wirklich
+  // zustellte.
+  const addressesOrchestrator = (row) => {
+    let data = {}
+    try { data = JSON.parse(row.data || '{}') } catch { return false }
+    if (row.type === 'board.delivered') return data.role === 'orchestrator'
+    if (data.threadId) {
+      const thread = get('SELECT role, mentions FROM threads WHERE id = ?', data.threadId)
+      if (thread) {
+        if (String(thread.role || '') === 'orchestrator') return true
+        try {
+          if (JSON.parse(thread.mentions || '[]').includes('orchestrator')) return true
+        } catch {}
+      }
+    }
+    const mentions = Array.isArray(data.mentions) ? data.mentions : String(data.mentions || '').split(',')
+    return mentions.map((entry) => String(entry).trim()).includes('orchestrator')
+  }
+  let boardWake = activity.rows.find((row) =>
+    ['board.post', 'board.comment', 'board.answered', 'board.delivered'].includes(row.type) && addressesOrchestrator(row),
+  )
   // Ein Ping, der waehrend einer aktiven Manager-Kette ankam, wird nicht durch
   // den Cursor verschluckt: er bleibt als Pending liegen und wird nach dem
   // Ende der Kette erneut versucht.
@@ -827,7 +843,11 @@ async function runJob(job) {
   // die Overflow-Pruefung davor und der Bericht kam ungeprueft obendrauf.
   const remaining = Math.max(0, hardLimit - systemBytes - prompt.bytes)
   const missionCtx = missionContextForJob(job.id)
-  const inboxText = remaining > 400 ? inboxNote(job.id) : null
+  // Noch nicht konsumieren: erst wenn ein Modellaufruf wirklich stattgefunden
+  // hat, gilt die Nachricht als zugestellt. Sonst ist sie bei context_overflow
+  // oder route_failed weg, ohne je gelesen worden zu sein.
+  const inboxPendingRows = remaining > 400 ? inboxRows(job.id) : []
+  const inboxText = inboxPendingRows.length ? inboxTextFrom(inboxPendingRows) : null
   const inboxFitted = inboxText
     ? fitPromptText(inboxText, Math.max(200, Math.floor(remaining * 0.6)))
     : null
@@ -972,6 +992,9 @@ async function runJob(job) {
       throw error
     }
     result = response
+    // Erst jetzt ist die Nachricht wirklich zugestellt: ein Modellaufruf hat
+    // stattgefunden und der Prompt enthielt sie.
+    if (inboxPendingRows.length) consumeInbox(inboxPendingRows)
     contract = extractContract(response.content)
     const normalized = normalizeContract(contract, state.contractSchema)
     if (normalized.length) {
@@ -1446,7 +1469,7 @@ export async function messageJob(id, input = {}) {
     inboxId,
     state: get('SELECT state FROM jobs WHERE id = ?', id)?.state || row.state,
     woken,
-    delivered: false,
+    pending: true,
   }
 }
 
@@ -1460,17 +1483,37 @@ export async function cancelJob(id, input = {}) {
     return jobFromRow(row)
   }
   const at = nowIso()
-  if (row.state === 'running') {
-    run('UPDATE jobs SET cancel_requested = 1, error = ? WHERE id = ?', reason, id)
-    await trace('job.cancel_requested', { jobId: id, role: row.role, reason })
-    return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))
+  // Ein Abbruch muss kaskadieren. Vorher blieb ein laufendes Kind am Leben,
+  // verbrannte Tokens und blockierte die Stufe danach als Baumfehler.
+  const queue = [id]
+  const seen = new Set()
+  while (queue.length && seen.size < 200) {
+    const currentId = queue.shift()
+    if (seen.has(currentId)) continue
+    seen.add(currentId)
+    const current = get('SELECT id, role, state FROM jobs WHERE id = ?', currentId)
+    if (!current) continue
+    for (const child of all(`SELECT id FROM jobs WHERE parent_id = ? AND state IN ('queued','running','waiting')`, currentId)) {
+      queue.push(child.id)
+    }
+    if (['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired'].includes(current.state)) continue
+    if (current.state === 'running') {
+      run('UPDATE jobs SET cancel_requested = 1, error = ? WHERE id = ?', reason, current.id)
+    } else {
+      run(
+        `UPDATE jobs SET state = 'cancelled', status = 'cancelled', exit = 98, error = ?, finished_at = ? WHERE id = ?`,
+        reason, at, current.id,
+      )
+      clearWait(current.id)
+    }
+    await trace(current.id === id ? 'job.cancel' : 'job.cancel_child', {
+      jobId: current.id,
+      role: current.role,
+      reason,
+      vorher: current.state,
+      wurzel: id,
+    })
   }
-  run(
-    `UPDATE jobs SET state = 'cancelled', status = 'cancelled', exit = 98, error = ?, finished_at = ? WHERE id = ?`,
-    reason, at, id,
-  )
-  clearWait(id)
-  await trace('job.cancel', { jobId: id, role: row.role, reason, vorher: row.state })
   await wakeParent(row.parent_id, 'child_end')
   return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))
 }

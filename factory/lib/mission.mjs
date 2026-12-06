@@ -61,11 +61,18 @@ const STAGE_ROLES = {
   push: [],
 }
 
+// Jede Kuerzung traegt ihren Grund und ihre Groesse. Ein Auszug ohne Marker
+// ist eine Luege ueber die Vollstaendigkeit.
+function cutMarked(text, limit) {
+  if (text.length <= limit) return text
+  return `${text.slice(0, limit)}\n[… ${text.length - limit} Zeichen gekuerzt; vollstaendig in jobs.result]`
+}
+
 function promptFor(mission, index, previous = []) {
   const stage = MISSION_STAGES[index]
   const roles = STAGE_ROLES[stage.id] || []
   const history = previous.length
-    ? previous.map((p) => `- ${p.stage}: ${String(p.result || '').slice(0, 4000)}`).join('\n')
+    ? previous.map((p) => `- ${p.stage}: ${cutMarked(String(p.result || ''), 4000)}`).join('\n')
     : '- keine Vorphase'
   return [
     `AUTONOME MISSION ${mission.id} · STUFE ${index + 1}/${MISSION_STAGES.length}: ${stage.title}`,
@@ -201,12 +208,14 @@ export async function reportProgress(context = {}, args = {}) {
   }
   const { boardPostIn } = await import('./board-repo.mjs')
   const role = String(context.role || 'agent')
+  // mentions:[role] laesst boardPostIn den offenen Thread dieser Rolle
+  // wiederverwenden. Mit [] entstand pro Bericht ein neuer Thread.
   const thread = await boardPostIn({
     author: role,
     role,
     title: `Zwischenbericht ${role}`,
     body,
-    mentions: [],
+    mentions: [role],
   }, async () => { null })
   return { missionId: null, stage: null, threadId: thread?.id || null, recorded: true }
 }
@@ -216,8 +225,8 @@ export async function reportProgress(context = {}, args = {}) {
 export async function updateMissionScope(id, input = {}) {
   const mission = getMission(id)
   if (!mission) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
-  if (mission.state !== 'running') {
-    throw Object.assign(new Error(`Mission ist ${mission.state}; Scope nur waehrend running aenderbar`), { code: 'bad_request' })
+  if (!['running', 'blocked'].includes(mission.state)) {
+    throw Object.assign(new Error(`Mission ist ${mission.state}; Scope nur waehrend running oder blocked aenderbar`), { code: 'bad_request' })
   }
   const scope = input.scope === undefined ? mission.scope : String(input.scope || '').trim().slice(0, 8000)
   const acceptance = input.acceptance === undefined ? mission.acceptance : String(input.acceptance || '').trim().slice(0, 8000)
@@ -232,7 +241,10 @@ export async function updateMissionScope(id, input = {}) {
   const index = Number(get('SELECT stage_index FROM missions WHERE id = ?', id)?.stage_index) || 0
   const current = stages[index]
   let delivered = null
-  if (current?.job_id) {
+  // Eine blockierte Mission hat keinen aktiven Job; dort wirkt die Revision
+  // erst beim resume, aber sie muss erfassbar sein — sonst ist genau der
+  // Zustand, in dem der Nutzer feststeckt, nicht korrigierbar.
+  if (current?.job_id && mission.state === 'running') {
     const { messageJob } = await import('./orchestrator.mjs')
     try {
       delivered = await messageJob(current.job_id, {
@@ -300,19 +312,30 @@ function stageOutputs(jobId) {
        UNION ALL
        SELECT j.id FROM jobs j JOIN tree t ON j.parent_id = t.id
      )
-     SELECT role, result_preview FROM jobs WHERE id IN (SELECT id FROM tree) AND result_preview <> ''
+     SELECT id, role, state, result_preview FROM jobs WHERE id IN (SELECT id FROM tree) AND result_preview <> ''
      ORDER BY rowid ASC`,
     jobId,
   )
+  const budget = 8000
+  const markerReserve = 700
   let total = 0
   const parts = []
+  const omitted = []
   for (const row of rows) {
     const text = String(row.result_preview || '').slice(0, 1600)
     if (!text) continue
     const line = `[${row.role}] ${text}`
-    if (total + line.length > 8000) break
+    // Frueher: break. Ab dem sechsten Ergebnis fiel der Rest still raus, und
+    // die naechste Stufe hielt den Auszug fuer den ganzen Baum.
+    if (total + line.length > budget - markerReserve) {
+      omitted.push(`${row.role}:${row.id}/${row.state}`)
+      continue
+    }
     parts.push(line)
     total += line.length
+  }
+  if (omitted.length) {
+    parts.push(`[${omitted.length} ERGEBNISSE AUSGELASSEN: ${omitted.join(', ')} — vollstaendig in jobs.result des jeweiligen Jobs. Als offen behandeln, nicht als erledigt.]`)
   }
   return parts.join('\n')
 }
@@ -463,6 +486,32 @@ async function reportStall(mission, stage, job) {
     jobState: job?.state || null,
     aktive,
   })
+}
+
+// Ein blockierter Lauf ist kein Endzustand. Resume reiht dieselbe Stufe mit
+// dem aktuell gueltigen Scope erneut ein, statt eine neue Mission zu verlangen.
+export async function resumeMission(id, input = {}) {
+  const row = get('SELECT * FROM missions WHERE id = ?', String(id || ''))
+  if (!row) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
+  if (row.state !== 'blocked') {
+    throw Object.assign(new Error(`Mission ist ${row.state}; resume nur aus blocked`), { code: 'bad_request' })
+  }
+  const index = Number(row.stage_index) || 0
+  const stage = MISSION_STAGES[index]
+  if (!stage) throw Object.assign(new Error('Stufe unbekannt'), { code: 'bad_request' })
+  const at = nowIso()
+  tx(() => {
+    run(
+      `UPDATE mission_stages SET state = 'pending', job_id = NULL, error = NULL, report = '', started_at = NULL, updated_at = ? WHERE mission_id = ? AND stage = ?`,
+      at, row.id, stage.id,
+    )
+    run(`UPDATE missions SET state = 'running', stall_at = NULL, updated_at = ? WHERE id = ?`, at, row.id)
+  })
+  const note = String(input.note || '').trim()
+  if (note) await reportStage(row.id, stage.id, note, 'user', null)
+  const { mission, job } = await enqueueStage(row, index)
+  await trace('mission.resumed', { missionId: row.id, stage: stage.id, jobId: job.id, note: note ? note.slice(0, 200) : null })
+  return { mission, job }
 }
 
 export async function advanceMissions() {

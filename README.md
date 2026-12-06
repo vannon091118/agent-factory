@@ -284,7 +284,9 @@ zum Missionsende nichts.
 Der Scope ist ein versioniertes Feld der Mission, kein eingefrorener Satz:
 `PATCH /api/missions/:id` mit `{scope, acceptance, note}` erhöht `revision`, schreibt
 einen Zwischenbericht und schickt die Änderung an den laufenden Manager. Jede Stufe sieht
-`SCOPE (Revision n)` und `ABNAHME` im Prompt.
+`SCOPE (Revision n)` und `ABNAHME` im Prompt. Eine blockierte Mission lässt sich
+umschreiben und mit `POST /api/missions/:id/resume` unter dem neuen Scope erneut
+einreihen — der Zustand, in dem man festsitzt, war vorher der einzige ohne Ausweg.
 
 Zwischenberichte sind Pflicht, nicht Kür: Manager haben `report_progress` und sollen es
 mindestens einmal pro Stufe nutzen — sobald ein Kind terminal ist oder ein Blocker
@@ -327,7 +329,7 @@ unter Default B nur der Orchestrator wählbar, alle anderen Agenten entstehen al
 
 API: `GET/POST /api/missions`, `GET /api/missions/:id` (Stufenstand, Scope-Revision,
 Zwischenberichte und Release-Gate), `PATCH /api/missions/:id` (Scope/Acceptance),
-`POST /api/jobs/:id/message`, `POST /api/jobs/:id/cancel`,
+`POST /api/missions/:id/resume`, `POST /api/jobs/:id/message`, `POST /api/jobs/:id/cancel`,
 `GET/POST /api/releases/config`, `GET /api/releases`, `POST /api/releases/prepare`,
 `GET /api/releases/:id`, `POST /api/releases/:id/approve`, `POST /api/releases/:id/tone`,
 `GET/POST /api/sessions`, `GET /api/sessions/:id`, `POST /api/sessions/:id/close`,

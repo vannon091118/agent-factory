@@ -19,7 +19,7 @@ import { envSource } from './lib/env.mjs'
 import { activeProvider, activeProviderId, providerStatus, modelIsValid } from './lib/providers.mjs'
 import { modelScores } from './lib/model-router.mjs'
 import { createSession, listSessions, getSession, closeSession, sessionDigest } from './lib/session-repo.mjs'
-import { startMission, missionsList, getMission, updateMissionScope } from './lib/mission.mjs'
+import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from './lib/mission.mjs'
 import { configView } from './lib/config-view.mjs'
 import { listWorkspaces } from './lib/workspaces.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
@@ -235,6 +235,14 @@ async function handle(req, res) {
   if (mission && req.method === 'PATCH') {
     requireSameOrigin(req)
     return json(res, 200, await updateMissionScope(decodeURIComponent(mission[1]), await bodyOf(req)))
+  }
+
+  // Ein blockierter Lauf ist kein Endzustand: dieselbe Stufe wird mit dem
+  // aktuell gueltigen Scope erneut eingereiht.
+  const missionResume = route.match(/^\/api\/missions\/([^/]+)\/resume$/)
+  if (missionResume && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 202, await resumeMission(decodeURIComponent(missionResume[1]), await bodyOf(req)))
   }
 
   if (route === '/api/releases/config' && req.method === 'GET') {
