@@ -130,7 +130,7 @@ Alle übrigen bindet `factory/ui/app.js`; ein fehlendes ID ist ein stiller No-Op
 | `npm run test:ui:install` | installiert Chromium für die Browser-Fälle | package.json |
 
 Soll-Zahlen je Teil: hooks 49, domain 14, release 20, releaseApi 15, e2e 80, models 62,
-modelsUi 35, weights 35, patches 67, graph 18, patchesApi 22, rotation 9, self 5 + 2
+modelsUi 35, weights 35, patches 67, graph 20, patchesApi 22, rotation 9, self 5 + 2
 (verify.mjs:43–57, 212). Pre-Push-Hook ist das Gate, nicht GitHub Actions (verify.mjs:1–7).
 
 ## 9. Verboten
