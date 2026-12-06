@@ -198,8 +198,11 @@ const stub = http.createServer(async (req, res) => {
   // Prozessabbruch erlebt. Blocker und der erste Kind-Slice halten den
   // HTTP-Aufruf offen; der Abbruch schliesst die Verbindung und beendet das
   // Warten sofort, statt den Test 60 Sekunden haengen zu lassen.
+  // Blocker halten einen Worker, bis der Test den Daemon abgeschossen hat.
+  // 10 s reichen dafuer und lassen die Worker danach wieder frei, damit der
+  // Delegationsdeckel-Test nicht an fehlender Kapazitaet scheitert.
   if (text.includes('LOOP-BLOCKER') || (role === 'department-manager' && text.includes('LOOP-RESTART-A') && !afterTool)) {
-    await hold(res, 60000)
+    await hold(res, 10000)
   }
   // Genau der Fall, der frueher als invalid_contract endete: ein Manager
   // liefert erst einen Contract ohne Kind. Der Runtime-Fehler muss ihn im
@@ -443,7 +446,10 @@ const env = {
   FACTORY_HEARTBEAT_MS: '500',
   FACTORY_MAX_DELEGATION_ROUNDS: '2',
   FACTORY_DELEGATION_WAIT_TIMEOUT_MS: '0',
-  FACTORY_RPM_LIMIT: '100',
+  // Diese Suite misst die Delegationsschleife, nicht den RPM-Deckel: die Kette
+  // macht legitim mehr als 100 Modellaufrufe pro Minute. Bei 100 endete der
+  // Deckel-Test mit "alle Schluessel gesperrt" statt mit "Delegationslimit".
+  FACTORY_RPM_LIMIT: '1000',
   FACTORY_BASE_URL: stubBase,
   NVIDIA_API_KEY: 'nvapi-delegation-loop-123456',
   NVIDIA_NIM_API_KEY: '',
@@ -478,6 +484,16 @@ startDaemon()
 
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-3000)}`)
+
+  // FACTORY_MODEL ist seit S1 Praeferenz, kein Pool-Eintrag. Ohne diesen Seed
+  // routet kein Job und die Kette stirbt vor dem ersten Delegationsschritt
+  // (Exit 99). Der Eintrag liegt in der DB und ueberlebt Daemon-Neustarts.
+  const seeded = await post(`${BASE}/api/config/models`, {
+    provider: 'nvidia',
+    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    pool: true,
+  })
+  if (!seeded.saved) throw new Error(`Pool-Auswahl fehlgeschlagen: ${JSON.stringify(seeded).slice(0, 300)}`)
   const session = await post(`${BASE}/api/sessions`, { name: 'Delegationsloop', project: 'factory' })
   const started = await post(`${BASE}/api/sessions/${session.id}/swarm`, {
     goal: 'LOOP-ROOT: Delegiere die Kette bis zum Editor und pruefe das Ergebnis.',
@@ -560,18 +576,22 @@ try {
   ok('loop.repair_complete', repairDone.state === 'complete' && repairDone.exit === 0 && String(repairDone.result || '').includes('LOOP-REPAIR-OK'), `${repairDone.state}/${repairDone.exit} ${repairDone.error || repairDone.contractError || repairDone.status}`)
 
   // ── Echter Prozessneustart mit einem laufenden und einem queued Kind ────────
-  // Zwei Blocker halten zwei der vier Worker. Der Root belegt den dritten, A
-  // den vierten; B bleibt queued. Genau dieser Zustand wird hart abgebrochen.
+  // Drei Blocker halten drei der vier Worker. Der Root belegt beim Start den
+  // vierten, gibt ihn aber frei, sobald er auf seine Kinder wartet: dann startet
+  // A und B bleibt deterministisch queued. Zwei Blocker reichten nicht — der
+  // Root-Wartezustand gibt seinen Worker zurueck, B bekam den Slot und lief in
+  // der Stichprobe schon durch.
   const restartSession = await post(`${BASE}/api/sessions`, { name: 'Neustart-Recovery', project: 'factory' })
   const blockers = await Promise.all([
     post(`${BASE}/api/jobs`, { role: 'thinker', task: 'LOOP-BLOCKER-A: halte einen Worker.', sessionId: restartSession.id }),
     post(`${BASE}/api/jobs`, { role: 'thinker', task: 'LOOP-BLOCKER-B: halte einen Worker.', sessionId: restartSession.id }),
+    post(`${BASE}/api/jobs`, { role: 'thinker', task: 'LOOP-BLOCKER-C: halte einen Worker.', sessionId: restartSession.id }),
   ])
   let blockersReady = false
   for (let i = 0; i < 100; i++) {
     const live = await json(`${BASE}/api/status`)
     const rows = (live.jobs || []).filter((job) => job.task.includes('LOOP-BLOCKER-'))
-    if (rows.length === 2 && rows.every((job) => job.state === 'running')) { blockersReady = true; break }
+    if (rows.length === 3 && rows.every((job) => job.state === 'running')) { blockersReady = true; break }
     await sleep(100)
   }
   ok('loop.restart_blockers_ready', blockersReady, blockers.map((job) => job.id).join(','))
@@ -617,6 +637,18 @@ try {
   const restartWake = (restartTrace.events || []).filter((event) => event.type === 'manager.wake' && event.jobId === restart.id).at(-1)
   ok('loop.restart_wake', restartWake && restartWake.agentId === rootAgentId && ['child_end', 'heartbeat'].includes(restartWake.quelle), JSON.stringify(restartWake || null))
 
+  // Nach dem Neustart laufen die Blocker erneut und halten wieder Worker. Erst
+  // wenn sie terminal sind, hat der Deckel-Test die volle Kapazitaet; sonst
+  // misst er Worker-Mangel statt Delegationsrunden.
+  let blockersGone = false
+  for (let i = 0; i < 200; i++) {
+    const live = await json(`${BASE}/api/status`)
+    const rows = (live.jobs || []).filter((job) => job.task.includes('LOOP-BLOCKER-'))
+    if (rows.every((job) => !['running', 'queued', 'waiting'].includes(job.state))) { blockersGone = true; break }
+    await sleep(100)
+  }
+  ok('loop.restart_blockers_released', blockersGone, 'Blocker terminal, Worker frei vor dem Deckel-Test')
+
   // ── Delegationsdeckel: drei Runden anfordern, bei Limit 2 blockieren ───────
   const limitSession = await post(`${BASE}/api/sessions`, { name: 'Delegationslimit', project: 'factory' })
   const limit = await post(`${BASE}/api/jobs`, {
@@ -625,10 +657,13 @@ try {
     sessionId: limitSession.id,
   })
   const limitDone = await waitJob(limit.id)
-  ok('loop.delegation_limit_blocked', limitDone.state === 'blocked' && limitDone.status === 'blocked' && limitDone.exit === 96 && /Delegationslimit/.test(limitDone.contractError || ''), `${limitDone.state}/${limitDone.status}/${limitDone.exit} ${limitDone.contractError || ''}`)
+  ok('loop.delegation_limit_blocked', limitDone.state === 'blocked' && limitDone.status === 'blocked' && limitDone.exit === 96 && /Delegationslimit/.test(limitDone.contractError || ''), `${limitDone.state}/${limitDone.status}/${limitDone.exit} ${limitDone.contractError || limitDone.error || ''}`)
   const limitAgents = await json(`${BASE}/api/agents`)
   const limitAgent = (limitAgents.agents || []).find((agent) => agent.id === limitDone.agentId)
-  ok('loop.delegation_limit_agent_blocked', limitAgent?.status?.state === 'blocked', JSON.stringify({ state: limitAgent?.status?.state || null, summary: limitAgent?.status?.summary || null }))
+  // Der Agent darf nicht irgendein "blocked" melden: der Grund muss der Deckel
+  // sein. Vorher war diese Pruefung gruen, weil die Zusammenfassung einen
+  // Referenzfehler ("attemptOutcomes is not defined") enthielt.
+  ok('loop.delegation_limit_agent_blocked', limitAgent?.status?.state === 'blocked' && /Delegationslimit/.test(limitAgent?.status?.summary || ''), JSON.stringify({ state: limitAgent?.status?.state || null, summary: limitAgent?.status?.summary || null }))
 } catch (error) {
   failed += 1
   console.error(`FAIL  loop.e2e — ${error.stack || error.message}`)

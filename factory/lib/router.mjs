@@ -3,12 +3,42 @@
 // Jeder Provider hat seinen eigenen Pool; ein laufender Job bleibt auf seinem Pool.
 import { all, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
+import { routeRegret, contractRejectRate, contextLossRate } from './metrics.mjs'
+import { parseDigestEvents } from './session-repo.mjs'
+import { escalationLevel } from './weighting.mjs'
 import { effectiveEnv, resolveEnv } from './env.mjs'
 import { activeProvider, activeProviderId, getProvider, providerKeys, providerModel } from './providers.mjs'
 import { firstKey } from './keys.mjs'
 import { contextFitsCapability } from './model-capabilities.mjs'
 
-const WINDOW_MS = 60000
+// Das RPM-Fenster ist eine gleitende Minute. Der Wert ist fuer Tests
+// uebersteuerbar, weil ein Beweis sonst 60 s dauern muesste; im Betrieb bleibt
+// er bei 60000. Eine Wartezeit, die nicht aus diesem Fenster kommt, ist geraten.
+//
+// Der Schalter darf das Fenster nur verkuerzen, wenn der Prozess als Test laeuft:
+// eine falsch gesetzte Env im Betrieb wuerde die Provider-Limits real verletzen
+// (zu viele Aufrufe -> 429). Deshalb keine stille Uebernahme, sondern 60 s plus
+// laute Warnung. Kein Throw: ein laufender Daemon darf nicht an einem Tippfehler
+// in der Env sterben.
+const DEFAULT_WINDOW_MS = 60000
+
+function testMode(env = process.env) {
+  return env.FACTORY_TEST_MODE === '1' || env.NODE_ENV === 'test'
+}
+
+export function resolveWindowMs(env = process.env) {
+  const raw = Number(env.FACTORY_RPM_WINDOW_MS)
+  if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_WINDOW_MS
+  if (!testMode(env) && raw < DEFAULT_WINDOW_MS) {
+    console.error(`[routing] FACTORY_RPM_WINDOW_MS=${raw} ignoriert: Testmodus fehlt (FACTORY_TEST_MODE=1), RPM-Fenster bleibt ${DEFAULT_WINDOW_MS} ms`)
+    return DEFAULT_WINDOW_MS
+  }
+  return Math.max(1000, raw)
+}
+
+const WINDOW_MS = resolveWindowMs()
+
+export const rpmWindowMs = () => WINDOW_MS
 const pools = new Map()
 
 export function loadKeys(env = effectiveEnv(), providerId = activeProviderId()) {
@@ -150,6 +180,109 @@ function prune(entry) {
   entry.rpm = entry.rpm.filter((t) => t > cutoff)
 }
 
+// Wann ist dieser Schluessel wieder frei? `busy: true` allein hilft dem Aufrufer
+// nicht: nach 5 s ist derselbe Slot in einem 60-s-Fenster immer noch belegt, und
+// der Job stirbt mit Exit 3, obwohl der Key nach 12 s freigegeben wird.
+function keyFreeAt(state, cap, now) {
+  if ((state.inflight || 0) > 0 && state.rpm.length < cap) {
+    // Laufender Aufruf belegt den Slot; er endet oder laeuft in den Timeout.
+    return now + 1000
+  }
+  if (state.rpm.length < cap) return now
+  const sorted = state.rpm.slice().sort((a, b) => a - b)
+  const overflow = Math.max(1, state.rpm.length - cap + 1)
+  const oldest = sorted[Math.min(overflow, sorted.length) - 1]
+  return (oldest || now) + WINDOW_MS
+}
+
+// Bei vollgelaufenem TPM-Limit zaehlt nicht der aelteste Call, sondern der
+// aelteste Token-Block, nach dessen Ablauf wieder Platz ist.
+function tpmFreeAt(states, tpmLimit, now) {
+  const tokens = states
+    .flatMap((state) => state.tokens || [])
+    .sort((a, b) => a.at - b.at)
+  let used = tokens.reduce((sum, token) => sum + token.n, 0)
+  for (const token of tokens) {
+    if (used < tpmLimit) return now
+    used -= token.n
+    if (used < tpmLimit) return token.at + WINDOW_MS
+  }
+  return now + WINDOW_MS
+}
+
+// Keine Wartezeit ohne Grenze: mindestens ein kurzer Versatz (kein Busy-Loop),
+// hoechstens ein volles Fenster (laenger kann kein Slot frei werden).
+function waitFrom(freeAt, now) {
+  return Math.max(250, Math.min(WINDOW_MS, freeAt - now))
+}
+
+// Die drei P0-Kennzahlen gehoeren in die Routing-Antwort, nicht nur in einen
+// CLI-Report, den niemand startet. Gerechnet wird mit denselben Funktionen wie
+// `report-weights`, nur ueber ein kleineres Fenster und gecacht: die UI fragt
+// alle paar Sekunden, drei Tabellen-Scans pro Refresh waeren Verschwendung.
+const METRIC_WINDOW = 200
+const METRIC_CACHE_MS = 3000
+let metricCache = { at: 0, value: null }
+
+function metricBox(metric, value, samples) {
+  // `Number(null)` ist 0 — und 0 liegt unter jeder Schwelle, also kaeme ohne
+  // diesen Zweig Level `ok` fuer eine Messung, die nie stattfand. Kein Wert,
+  // kein Urteil: `unknown`.
+  const number = value === null || value === undefined ? NaN : Number(value)
+  const valid = Number.isFinite(number)
+  return {
+    value: valid ? number : null,
+    level: valid ? escalationLevel(metric, number) : 'unknown',
+    samples,
+  }
+}
+
+function computeRoutingMetrics() {
+  const regretRows = all("SELECT data FROM events WHERE type = 'routing.model' ORDER BY seq DESC LIMIT ?", METRIC_WINDOW)
+  const regrets = regretRows
+    .map((row) => { try { return JSON.parse(row.data) } catch { return null } })
+    .filter(Boolean)
+    .map((event) => routeRegret({
+      chosen: event.score ?? event.chosen,
+      alternatives: Array.isArray(event.alternatives)
+        ? event.alternatives.map((entry) => (typeof entry === 'number' ? entry : entry?.score))
+        : [],
+    }))
+    .filter((value) => value !== null)
+  const regretAvg = regrets.length
+    ? Number((regrets.reduce((sum, value) => sum + value, 0) / regrets.length).toFixed(4))
+    : null
+
+  // Der Nenner sind entschiedene Jobs. `queued`/`running` haben nichts
+  // geliefert und wuerden die Ablehnungsquote kuenstlich druecken; `job-ledger`
+  // und `report-weights` zaehlen dieselbe terminale Menge, damit UI und Report
+  // nicht zwei verschiedene Zahlen fuer dieselbe Frage zeigen.
+  const TERMINAL_JOB_STATES = ['complete', 'complete_with_errors', 'blocked', 'failed', 'cancelled', 'invalid_contract', 'retired']
+  const terminalMarks = TERMINAL_JOB_STATES.map(() => '?').join(', ')
+  const jobs = all(
+    `SELECT status, exit, error FROM jobs WHERE state IN (${terminalMarks}) ORDER BY created_at DESC LIMIT ?`,
+    ...TERMINAL_JOB_STATES,
+    METRIC_WINDOW,
+  )
+  const digests = parseDigestEvents(all("SELECT data FROM events WHERE type = 'session.digest' ORDER BY seq DESC LIMIT ?", METRIC_WINDOW))
+
+  return {
+    window: { limit: METRIC_WINDOW, jobs: jobs.length, routingEvents: regrets.length, digests: digests.length },
+    routeRegret: metricBox('routeRegret', regretAvg, regrets.length),
+    contractRejectRate: metricBox('contractRejectRate', contractRejectRate(jobs), jobs.length),
+    contextLossRate: metricBox('contextLossRate', contextLossRate(digests), digests.length),
+  }
+}
+
+// Kein Wert ohne Stichprobe: ohne Datenbasis bleibt `value` null und `level`
+// `unknown`. 0.0 waere hier eine Luege ueber eine Messung, die nie stattfand.
+export function routingMetrics() {
+  if (metricCache.value && Date.now() - metricCache.at < METRIC_CACHE_MS) return metricCache.value
+  const value = computeRoutingMetrics()
+  metricCache = { at: Date.now(), value }
+  return value
+}
+
 export async function routingSnapshot(providerId = activeProviderId()) {
   const m = memory(Number(effectiveEnv().FACTORY_RPM_LIMIT || 40), providerId)
   const keys = poolFor(providerId).map((_, i) => {
@@ -170,7 +303,7 @@ export async function routingSnapshot(providerId = activeProviderId()) {
       err: s.err,
     }
   })
-  return { provider: providerId, keys }
+  return { provider: providerId, keys, metrics: routingMetrics() }
 }
 
 export function rpmLimitFor(providerId = activeProviderId(), fallback = 40) {
@@ -266,7 +399,9 @@ export async function pickKey(limit, providerId = activeProviderId()) {
   // Wert. Sobald das beobachtete Fenster voll ist, wird kein weiterer Call
   // gestartet; der naechste Versuch wartet auf das gleitende Minutenfenster.
   if (tpmLimit > 0 && tpmUsed >= tpmLimit) {
-    throw Object.assign(new Error(`TPM-Limit erreicht (${tpmUsed}/${tpmLimit})`), { code: 'keys_busy', waitMs: WINDOW_MS })
+    const stateList = keys.map((_, index) => m.keys[keyId(providerId, index)])
+    const waitMs = waitFrom(tpmFreeAt(stateList, tpmLimit, now), now)
+    throw Object.assign(new Error(`TPM-Limit erreicht (${tpmUsed}/${tpmLimit})`), { code: 'keys_busy', waitMs })
   }
   const candidates = []
   for (let i = 0; i < keys.length; i++) {
@@ -281,14 +416,17 @@ export async function pickKey(limit, providerId = activeProviderId()) {
     candidates.push({ index: i, rpm: s.rpm.length, latency: s.latency })
   }
   if (!candidates.length) {
-    const waits = Object.values(m.keys)
-      .map((s) => s.cooldownUntil - now)
-      .filter((w) => w > 0)
-    const waitMs = waits.length ? Math.min(...waits) : 1000
+    const capFor = (state) => Math.max(1, Math.min(limit, state.learnedLimit || limit))
+    const freeAt = keys.reduce((earliest, _, index) => {
+      const state = m.keys[keyId(providerId, index)]
+      const cooldownAt = state.cooldownUntil > now ? state.cooldownUntil : keyFreeAt(state, capFor(state), now)
+      return Math.min(earliest, cooldownAt)
+    }, Number.POSITIVE_INFINITY)
+    const waitMs = waitFrom(freeAt, now)
     const detail = keys.map((_, index) => {
       const state = m.keys[keyId(providerId, index)]
-      return `${keyId(providerId, index)}=rpm:${state.rpm.length},inflight:${state.inflight || 0},cap:${Math.max(1, Math.min(limit, state.learnedLimit || limit))},cool:${Math.max(0, state.cooldownUntil - now)}`
-    }).join(' ') + (tpmLimit > 0 ? ` tpm:${tpmUsed}/${tpmLimit}` : '')
+      return `${keyId(providerId, index)}=rpm:${state.rpm.length},inflight:${state.inflight || 0},cap:${capFor(state)},cool:${Math.max(0, state.cooldownUntil - now)}`
+    }).join(' ') + (tpmLimit > 0 ? ` tpm:${tpmUsed}/${tpmLimit}` : '') + ` freiIn:${waitMs}`
     throw Object.assign(new Error(`alle Schluessel gesperrt (${detail})`), { code: 'keys_busy', waitMs })
   }
   candidates.sort((a, b) => a.rpm - b.rpm || a.latency - b.latency)

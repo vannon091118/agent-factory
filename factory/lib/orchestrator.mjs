@@ -17,13 +17,13 @@ import { chat } from './llm.mjs'
 import { flushRouting, modelConfig } from './router.mjs'
 import { activeProvider, activeProviderId } from './providers.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
-import { chooseRoute, recordModelOutcome, releaseRoute, modelScores } from './model-router.mjs'
+import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './model-router.mjs'
 import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
 import { boardDigest, routeUserPrompt, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
 import { ensureAgent, agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from './agent-repo.mjs'
 import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
-import { boundWorkspace, sessionDigest, recordSessionNote, getSession } from './session-repo.mjs'
+import { boundWorkspace, sessionDigest, digestTracePayload, recordSessionNote, getSession } from './session-repo.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
@@ -515,34 +515,6 @@ async function managerHeartbeat(lead) {
   return info
 }
 
-// Ein Versuch = ein Score. Ein 429 auf Provider A und ein Erfolg auf B duerfen
-// nicht als ein einziger Turn fuer B verbucht werden. Der Aufrufer entscheidet,
-// ob der Versuch als waiting, complete oder route_failed zaehlt.
-function recordScores({ job, attemptOutcomes, contractError, status, result, providerId, model, tokens, startedMs }) {
-  const outcomes = attemptOutcomes.length
-    ? attemptOutcomes
-    : [{
-        provider: result?.provider || providerId,
-        model: result?.model || model.id,
-        ok: !contractError,
-        ms: Date.now() - startedMs,
-        tokens,
-        rotations: result?.rotations || 0,
-      }]
-  for (const outcome of outcomes) {
-    recordModelOutcome({
-      role: job.role,
-      task: job.task,
-      provider: outcome.provider,
-      model: outcome.model,
-      valid: Boolean(outcome.ok) && !contractError,
-      status: outcome.ok ? status : 'route_failed',
-      ms: outcome.ms || 0,
-      tokens: outcome.tokens || 0,
-      rotations: outcome.rotations || 0,
-    })
-  }
-}
 
 
 export async function init() {
@@ -811,6 +783,12 @@ async function runJob(job) {
       return true
     })
   })()
+  // Contract-Advance: Die Kette ist veraenderlich. Ein Contract-Fehler ist eine
+  // Aussage ueber die Route, nicht nur ueber den Text; eine gescheiterte Route
+  // verlaesst die Kette, damit der naechste Versuch einen anderen Kandidaten
+  // bekommt, statt dasselbe Modell dreimal dasselbe falsche Format liefern zu
+  // lassen.
+  let activeRoutes = [...routeQueue]
   if (!job.model && agent && !agent.model) {
     run('UPDATE agents SET model = ?, provider = ? WHERE id = ?', model.id, providerId, agent.id)
     agent.model = model.id
@@ -916,6 +894,10 @@ async function runJob(job) {
       notes: session.notes,
       dropped: session.dropped,
     })
+    // Derselbe Digest, ein eigener Event: contextLossRate braucht die Zahl
+    // `dropped/droppedHigh`, nicht nur die Bytes. Genau einmal pro Versuch,
+    // aus dem bereits berechneten Digest — kein zweiter DB-Roundtrip.
+    await trace('session.digest', digestTracePayload(session, { sessionId: job.sessionId, jobId: job.id }))
   }
   const prompt = fitPromptText(routeUserPrompt(job, session?.text || ''), promptLimit)
   // Resume-Bericht und Nutzernachrichten liegen im selben Budget. Frueher lief
@@ -1006,7 +988,14 @@ async function runJob(job) {
   let contract = null
   let contractError = null
   let result = null
-  const attemptOutcomes = []
+  // Jeder gescheiterte Modellaufruf landet hier: Route, Grund, Fehlercode.
+  // Der Abort-Trace braucht diese Historie, sonst ersetzt der ReferenceError
+  // die eigentliche Fehlerbehandlung und der Job meldet Exit 99 statt Kapazitaet.
+  const attemptHistory = []
+  // Warum die naechste Runde auf einer anderen Route laeuft. Der Trace darf
+  // nicht behaupten, ein Schluessel habe gefehlt, wenn in Wahrheit der
+  // Contract kaputt war.
+  let routeReason = 'no_key'
 
   for (let attempt = 0; attempt <= Number(config.contractRetries || 1); attempt++) {
     let response
@@ -1017,7 +1006,8 @@ async function runJob(job) {
       model: job.model,
       providerId,
       allowGlobalBase,
-      routes: routeQueue,
+      routes: activeRoutes,
+      fallbackReason: routeReason,
       maxSteps: config.maxSteps,
       limitRpm: Number(config.rpmLimit || 40),
       role: job.role,
@@ -1053,27 +1043,21 @@ async function runJob(job) {
       })
     } catch (error) {
       releaseRoute(selection)
-      // Bereits abgeschlossene, aber contract-invalide Versuche duerfen nicht
-      // verschwinden, nur weil ein spaeterer Retry hart scheitert.
-      for (const outcome of attemptOutcomes) {
-        recordModelOutcome({
-          role: job.role,
-          task: job.task,
-          provider: outcome.provider,
-          model: outcome.model,
-          valid: false,
-          status: 'route_failed',
-          ms: outcome.ms || 0,
-          tokens: outcome.tokens || 0,
-          rotations: outcome.rotations || 0,
-        })
-      }
+      attemptHistory.push({
+        versuch: attempt + 1,
+        provider: providerId,
+        modell: model?.id || null,
+        code: error.code || null,
+        fehler: error.message,
+      })
       await trace('routing.retry_abort', {
         jobId: job.id,
         role: job.role,
         versuch: attempt + 1,
+        code: error.code || null,
         fehler: error.message,
-        outcomes: attemptOutcomes.length,
+        outcomes: attemptHistory,
+        anzahl: attemptHistory.length,
       })
       throw error
     }
@@ -1093,9 +1077,6 @@ async function runJob(job) {
     if (!contractError && MANAGER_ROLES.has(job.role) && ['complete', 'complete_with_warnings'].includes(contract?.status) && !hasAnyChild(job.id)) {
       contractError = `${job.role} hat keinen Kind-Job delegiert`
     }
-    for (const outcome of response.outcomes || []) {
-      attemptOutcomes.push({ ...outcome, ok: Boolean(outcome.ok) && !contractError })
-    }
     if (!contractError) break
     await trace('job.contract', {
       jobId: job.id,
@@ -1105,6 +1086,41 @@ async function runJob(job) {
       grund: contractError,
     })
     if (attempt < Number(config.contractRetries || 1)) {
+      // Contract-Advance: die ausgefuehrte Route fliegt raus, der naechste
+      // Versuch geht auf den naechsten Kandidaten. Gibt es keinen, bleibt der
+      // Format-Retry auf derselben Route - ein kaputter JSON-Block ist dort
+      // reparierbar, ein strukturell unfaehiges Modell nicht.
+      const failedProvider = response.provider || providerId
+      const failedModel = response.model || model.id
+      const before = activeRoutes.length
+      const remaining = activeRoutes.filter((route) => !(route.providerId === failedProvider && route.model.id === failedModel))
+      if (remaining.length && remaining.length < before) {
+        activeRoutes = remaining
+        routeReason = 'contract_advance'
+        await trace('routing.contract_advance', {
+          jobId: job.id,
+          role: job.role,
+          versuch: attempt + 1,
+          von: failedProvider,
+          vonModell: failedModel,
+          nach: activeRoutes[0].providerId,
+          nachModell: activeRoutes[0].model.id,
+          grund: String(contractError || '').slice(0, 200),
+          rest: activeRoutes.length,
+        })
+      } else {
+        // Letzte Route: der Format-Retry bleibt hier, und das muss sichtbar
+        // sein. Vorher lief er ohne Trace und sah wie ein normaler Retry aus.
+        await trace('routing.contract_retry', {
+          jobId: job.id,
+          role: job.role,
+          versuch: attempt + 1,
+          route: `${failedProvider}/${failedModel}`,
+          grund: String(contractError || '').slice(0, 200),
+          rest: activeRoutes.length,
+          wechsel: false,
+        })
+      }
       messages.push({ role: 'assistant', content: response.content || '' })
       messages.push({
         role: 'user',
@@ -1157,11 +1173,6 @@ async function runJob(job) {
       if (agent) {
         run('UPDATE agents SET tokens = tokens + ? WHERE id = ?', waitTokens, agent.id)
         markManagerIdle(agent, job.id, nextRound, active)
-      }
-      try {
-        recordScores({ job, attemptOutcomes, contractError, status: 'waiting', result, providerId, model, tokens: waitTokens, startedMs })
-      } catch (error) {
-        await trace('routing.score_error', { jobId: job.id, role: job.role, fehler: error.message })
       }
       await trace('job.waiting', {
         jobId: job.id,
@@ -1237,8 +1248,11 @@ async function runJob(job) {
     contractOk: !contractError,
   })
 
+  // S4: Ein Score pro Job aus dem Ledger. Route-Versuche (429, Fallback) sind
+  // Trace, nicht Lernergebnis; nur der fertige Job zaehlt fuer das Modell, das
+  // ihn geliefert hat.
   try {
-    recordScores({ job, attemptOutcomes, contractError, status, result, providerId, model, tokens, startedMs })
+    recordJobOutcome(job.id)
   } catch (error) {
     await trace('routing.score_error', { jobId: job.id, role: job.role, fehler: error.message })
   }
@@ -1358,20 +1372,15 @@ async function pump() {
         await runJob(job)
       } catch (error) {
         const finished = nowIso()
-        const exit = error.code === 'no_key' ? 3 : 99
+        // Kapazitaet ist kein Codefehler: keine Schluessel oder alle gesperrt
+        // enden als Exit 3, damit der Aufrufer den Grund unterscheiden kann.
+        const exit = ['no_key', 'keys_busy'].includes(error.code) ? 3 : 99
         setJob(job.id, { state: 'failed', exit, error: error.message, finished_at: finished })
         clearWait(job.id)
         statusForJobError(job, error)
         try {
-          recordModelOutcome({
-            role: job.role,
-            task: job.task,
-            provider: job.provider,
-            model: job.model,
-            valid: false,
-            status: 'failed',
-            ms: job.startedAt ? Date.now() - new Date(job.startedAt).getTime() : 0,
-          })
+          // Auch ein harter Laufzeitfehler ist ein Job-Ergebnis im Ledger.
+          recordJobOutcome(job.id)
         } catch {}
         await trace('job.end', {
           jobId: job.id,
@@ -1571,6 +1580,10 @@ export async function cancelJob(id, input = {}) {
   // verbrannte Tokens und blockierte die Stufe danach als Baumfehler.
   const queue = [id]
   const seen = new Set()
+  // Jobs, die hier terminal werden, muessen ins Ledger. Ein laufender Job endet
+  // spaeter im Pump und wird dort gescort; ein queued/waiting Job hat keinen
+  // anderen Schreiber und war vorher fuer die Scores unsichtbar.
+  const ledgerIds = []
   while (queue.length && seen.size < 200) {
     const currentId = queue.shift()
     if (seen.has(currentId)) continue
@@ -1589,6 +1602,7 @@ export async function cancelJob(id, input = {}) {
         reason, at, current.id,
       )
       clearWait(current.id)
+      ledgerIds.push(current.id)
     }
     await trace(current.id === id ? 'job.cancel' : 'job.cancel_child', {
       jobId: current.id,
@@ -1597,6 +1611,18 @@ export async function cancelJob(id, input = {}) {
       vorher: current.state,
       wurzel: id,
     })
+  }
+  // Ein Abbruch ist ein Fakt, kein Modellurteil: der Ledger bekommt die Zeile
+  // (sichtbar, zaehlbar), `aggregateOutcomes` laesst sie aus den Modellwerten
+  // heraus, weil der Nutzer abgebrochen hat und nicht das Modell versagt.
+  for (const ledgerId of ledgerIds) {
+    const role = get('SELECT role FROM jobs WHERE id = ?', ledgerId)?.role || row.role
+    try {
+      recordJobOutcome(ledgerId)
+      await trace('ledger.cancel', { jobId: ledgerId, role, wurzel: id, grund: reason.slice(0, 200) })
+    } catch (error) {
+      await trace('routing.score_error', { jobId: ledgerId, role, fehler: error.message })
+    }
   }
   await wakeParent(row.parent_id, 'child_end')
   return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))

@@ -459,12 +459,16 @@ async function main() {
       pick: versionTrace.events.find((event) => event.type === 'routing.pick' && event.jobId === queued.id),
       contracts: versionTrace.events.filter((event) => event.type === 'job.contract' && event.jobId === queued.id),
     }))
+    // Contract-Advance: Nach dem ersten ungueltigen Contract verlaesst die Route
+    // die Kette, der naechste Versuch geht auf den naechsten Kandidaten. Der
+    // letzte Versuch muss deshalb nicht derselbe Stub-Text sein; bewiesen wird
+    // die Ablehnung (Status/Exit) plus ein Trace-Eintrag mit dem Versionsgrund.
+    const versionRejected = versionChecks[1].contracts.some((event) => /Contract-Version 2, erwartet 1/.test(String(event.grund || '')))
     if (accepted.done?.state === 'complete' && accepted.done?.exit === 0 &&
         accepted.done?.contract?.version === 1 &&
         rejected.done?.state === 'complete_with_errors' && rejected.done?.status === 'invalid_contract' &&
-        rejected.done?.exit === 95 && rejected.done?.contract?.version === 2 &&
-        versionChecks[1].contracts.length === 3 &&
-        /Contract-Version 2, erwartet 1/.test(rejected.done?.contractError || '') &&
+        rejected.done?.exit === 95 &&
+        versionChecks[1].contracts.length === 3 && versionRejected &&
         legacy.done?.state === 'complete' && legacy.done?.exit === 0 &&
         legacy.done?.contract && !Object.prototype.hasOwnProperty.call(legacy.done.contract, 'version') &&
         accepted.done?.sessionId === session.id && rejected.done?.sessionId === session.id && legacy.done?.sessionId === session.id &&

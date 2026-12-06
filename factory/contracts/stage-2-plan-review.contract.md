@@ -9,7 +9,7 @@ Der Plan-Review ist abgeschlossen, wenn der komplette delegierte Job-Baum termin
 ## evidence
 - factory/lib/mission.mjs:15–18 — Stage-Definition `plan-review` mit Instruction für adversarialen Prüfung ohne Code
 - factory/lib/domain/contract.mjs:1 — Contract-Domaene für Parsen, Kanonisieren und Validieren des Modellvertrags
-- factory/lib/mission.mjs:145–158 — `stageGate` prüft Contract-Status, Rolle und scope/acceptance vor Weitergabe
+- factory/lib/mission.mjs:481–493 — `stageGate` prüft Contract-Status, Rolle, Evidenzauflösung und scope/acceptance vor Weitergabe
 - README.md:265–270 — Release-Gate Kontext: Mission steht nach erfolgreichem Baum auf `awaiting_release` (Push-Stufe)
 - todo.md:59–69 — Release-Gate: Push-Freigabe als persistente Runtime-Mechanik, kein Modelljob
 
@@ -32,7 +32,7 @@ CONTRACT:
   "evidence": [
     { "path": "factory/lib/mission.mjs", "line": 15, "note": "Stage-Definition plan-review" },
     { "path": "factory/lib/domain/contract.mjs", "line": 1, "note": "Contract-Domaene" },
-    { "path": "factory/lib/mission.mjs", "line": 145, "note": "stageGate Vertragsvalidierung" },
+    { "path": "factory/lib/mission.mjs", "line": 481, "note": "stageGate Vertragsvalidierung" },
     { "path": "README.md", "line": 265, "note": "Release-Gate Kontext" },
     { "path": "todo.md", "line": 59, "note": "Release-Gate Push-Freigabe" }
   ],

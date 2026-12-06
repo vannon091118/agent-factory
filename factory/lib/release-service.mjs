@@ -6,7 +6,8 @@ import path from 'node:path'
 import { createHash } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { spawnSync } from 'node:child_process'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
 import { all, get, run, tx } from './db.mjs'
 import { config, ROOT, newId, nowIso } from './store.mjs'
 import { trace } from './trace.mjs'
@@ -18,6 +19,11 @@ import {
 
 const CONFIG_KEY = 'release_config'
 const DIFF_LIMIT = 120000
+// Obergrenze fuer den kompletten Snapshot (alle git-Aufrufe zusammen). Einzelne
+// Timeouts pro Aufruf waren der Fehler: acht Aufrufe à 30 s blockieren den
+// Event-Loop bis zu vier Minuten. Das Budget gilt fuer den ganzen Vorgang.
+const SNAPSHOT_BUDGET_MS = 20000
+const execFileAsync = promisify(execFile)
 const TERMINAL = new Set(['complete', 'failed', 'blocked', 'retired', 'complete_with_errors'])
 
 const bad = (message) => Object.assign(new Error(message), { code: 'bad_request' })
@@ -84,7 +90,30 @@ export function releaseConfig() {
     identityName: String(merged.identityName || DEFAULT_RELEASE_CONFIG.identityName),
     identityEmail: String(merged.identityEmail || DEFAULT_RELEASE_CONFIG.identityEmail),
     cleanupTmp: Boolean(merged.cleanupTmp),
+    snapshotMs: Number(merged.snapshotMs) > 0 ? Number(merged.snapshotMs) : SNAPSHOT_BUDGET_MS,
   }
+}
+
+// Ein Budget statt eines Timeouts pro Aufruf: `left()` sagt, wie viel Zeit fuer
+// den gesamten Snapshot noch da ist, `timeout()` bricht mit Grund ab, sobald
+// nichts mehr uebrig ist. Kein stiller Kurz-Timeout, keine stumme Kuerzung.
+function snapshotBudget(ms = snapshotBudgetMs()) {
+  const deadline = Date.now() + ms
+  return {
+    ms,
+    left: () => Math.max(0, deadline - Date.now()),
+    timeout: (fallback = 30000) => {
+      const left = Math.max(0, deadline - Date.now())
+      if (left <= 0) throw blocked(`Release-Snapshot ueberschreitet das Budget von ${ms} ms`)
+      return Math.max(1, Math.min(left, fallback))
+    },
+  }
+}
+
+function snapshotBudgetMs() {
+  const fromEnv = Number(process.env.FACTORY_RELEASE_SNAPSHOT_MS)
+  if (Number.isFinite(fromEnv) && fromEnv > 0) return Math.min(fromEnv, 120000)
+  return releaseConfig().snapshotMs || SNAPSHOT_BUDGET_MS
 }
 
 export async function saveReleaseConfig(input = {}) {
@@ -111,29 +140,46 @@ function repositoryRoot() {
   return path.resolve(process.env.FACTORY_RELEASE_ROOT || ROOT)
 }
 
-function git(args, { allowFailure = false } = {}) {
+// `git` ist absichtlich asynchron: `spawnSync` blockierte den Event-Loop, und
+// damit HTTP, UI und Heartbeat, solange ein Snapshot lief. `execFile` gibt die
+// Kontrolle zwischen den Aufrufen zurueck; das Zeitbudget kommt von aussen.
+async function git(args, { allowFailure = false, timeoutMs = 30000 } = {}) {
   const root = repositoryRoot()
   if (!existsSync(root)) throw blocked(`Release-Repo existiert nicht: ${root}`)
   const env = { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' }
-  const result = spawnSync('git', args, {
-    cwd: root,
-    env,
-    encoding: 'utf8',
-    shell: false,
-    timeout: 30000,
-    windowsHide: true,
-  })
-  const output = {
-    ok: !result.error && result.status === 0,
-    status: result.status,
-    stdout: String(result.stdout || '').trim(),
-    stderr: String(result.stderr || '').trim(),
-    signal: result.signal || null,
+  try {
+    const { stdout, stderr } = await execFileAsync('git', args, {
+      cwd: root,
+      env,
+      encoding: 'utf8',
+      timeout: Math.max(1, timeoutMs),
+      windowsHide: true,
+      maxBuffer: 32 * 1024 * 1024,
+    })
+    return {
+      ok: true,
+      status: 0,
+      stdout: String(stdout || '').trim(),
+      stderr: String(stderr || '').trim(),
+      signal: null,
+      timedOut: false,
+    }
+  } catch (error) {
+    const timedOut = Boolean(error.killed) || error.code === 'ETIMEDOUT'
+    const output = {
+      ok: false,
+      status: typeof error.code === 'number' ? error.code : null,
+      stdout: String(error.stdout || '').trim(),
+      stderr: String(error.stderr || '').trim(),
+      signal: error.signal || null,
+      timedOut,
+    }
+    if (timedOut) throw blocked(`git ${args.join(' ')}: Zeitbudget ueberschritten (${timeoutMs} ms)`)
+    if (!output.ok && !allowFailure) {
+      throw blocked(`git ${args.join(' ')}: ${output.stderr || output.stdout || error.message || 'Fehler'}`)
+    }
+    return output
   }
-  if (!output.ok && !allowFailure) {
-    throw blocked(`git ${args.join(' ')}: ${output.stderr || output.stdout || result.error?.message || 'Fehler'}`)
-  }
-  return output
 }
 
 function parseStatus(text) {
@@ -159,35 +205,38 @@ function parseStatus(text) {
     .filter(Boolean)
 }
 
-function snapshot() {
-  const root = git(['rev-parse', '--show-toplevel'], { allowFailure: true })
+async function snapshot(budget = snapshotBudget()) {
+  const root = await git(['rev-parse', '--show-toplevel'], { allowFailure: true, timeoutMs: budget.timeout() })
   if (!root.ok) return { repo: false, error: 'Kein Git-Repository' }
-  const branchResult = git(['rev-parse', '--abbrev-ref', 'HEAD'], { allowFailure: true })
+  const branchResult = await git(['rev-parse', '--abbrev-ref', 'HEAD'], { allowFailure: true, timeoutMs: budget.timeout() })
   const branch = branchResult.stdout || 'HEAD'
   const remote = releaseConfig().remote
-  const remoteResult = git(['remote', 'get-url', remote], { allowFailure: true })
+  const remoteResult = await git(['remote', 'get-url', remote], { allowFailure: true, timeoutMs: budget.timeout() })
   if (!remoteResult.ok || !remoteResult.stdout) {
     return { repo: true, branch, remote, remoteUrl: null, error: `Remote ${remote} fehlt` }
   }
-  const statusText = git(['status', '--porcelain=v1', '-uall'], { allowFailure: true }).stdout
+  const statusText = (await git(['status', '--porcelain=v1', '-uall'], { allowFailure: true, timeoutMs: budget.timeout() })).stdout
   const files = parseStatus(statusText)
   const unsafe = files.filter((entry) => isForbiddenReleasePath(entry.file))
   const untracked = files.filter((entry) => entry.code.includes('??'))
-  const diff = git(['diff', '--no-color', '--unified=3', 'HEAD'], { allowFailure: true }).stdout
-  const stat = git(['diff', '--stat', 'HEAD'], { allowFailure: true }).stdout
+  const diff = (await git(['diff', '--no-color', '--unified=3', 'HEAD'], { allowFailure: true, timeoutMs: budget.timeout() })).stdout
+  const stat = (await git(['diff', '--stat', 'HEAD'], { allowFailure: true, timeoutMs: budget.timeout() })).stdout
   // Neue Dateien sind oft der eigentliche Agentenbeitrag. Ihr Inhalt wird
   // begrenzt in den Diff aufgenommen, statt nur den Dateinamen zu zeigen.
-  const untrackedDiffs = untracked.filter((entry) => !isForbiddenReleasePath(entry.file)).slice(0, 20).map((entry) => {
-    const shown = git(['diff', '--no-color', '--no-index', '--', '/dev/null', entry.file], { allowFailure: true })
-    return shown.stdout || `?? ${entry.file}`
-  })
+  // Sequenziell statt Promise.all: das Budget soll den ganzen Vorgang deckeln,
+  // nicht 20 parallele git-Prozesse auf einmal starten.
+  const untrackedDiffs = []
+  for (const entry of untracked.filter((item) => !isForbiddenReleasePath(item.file)).slice(0, 20)) {
+    const shown = await git(['diff', '--no-color', '--no-index', '--', '/dev/null', entry.file], { allowFailure: true, timeoutMs: budget.timeout() })
+    untrackedDiffs.push(shown.stdout || `?? ${entry.file}`)
+  }
   const untrackedText = untrackedDiffs.length ? `\n\n${untrackedDiffs.join('\n')}` : ''
   const moreUntracked = untracked.length > 20
     ? `\n\nWeitere nicht angezeigte untracked Dateien (${untracked.length - 20}): ${untracked.slice(20).map((entry) => entry.file).join(', ')}`
     : ''
   // Geschuetzte Dateien (z. B. .env) duerfen nie im Freigabefenster landen.
   const fullDiff = unsafe.length ? '' : `${diff}${untrackedText}`.trim()
-  const head = git(['rev-parse', 'HEAD'], { allowFailure: true }).stdout || ''
+  const head = (await git(['rev-parse', 'HEAD'], { allowFailure: true, timeoutMs: budget.timeout() })).stdout || ''
   const clipped = fullDiff.length > DIFF_LIMIT
     ? `${fullDiff.slice(0, DIFF_LIMIT)}\n\n[... Diff gekuerzt, ${fullDiff.length} Zeichen]${moreUntracked}`
     : `${fullDiff}${moreUntracked}`
@@ -270,14 +319,30 @@ function releasePayload({ scopeType, scopeId, sessionId, missionId, snap, tone, 
 }
 
 function insertRelease(payload) {
-  run(
-    `INSERT INTO releases(id, scope_type, scope_id, session_id, mission_id, state, mode, tone, evidence, diff, diff_stat,
-       job_count, file_count, branch, remote, base, head_sha, snapshot_hash, diff_truncated, operations, background, error, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    payload.id, payload.scope_type, payload.scope_id, payload.session_id, payload.mission_id, payload.state, payload.mode,
-    payload.tone, payload.evidence, payload.diff, payload.diff_stat, payload.job_count, payload.file_count, payload.branch,
-    payload.remote, payload.base, payload.head_sha, payload.snapshot_hash, payload.diff_truncated, payload.operations, payload.background, payload.error, payload.created_at, payload.updated_at,
-  )
+  try {
+    const result = run(
+      `INSERT INTO releases(id, scope_type, scope_id, session_id, mission_id, state, mode, tone, evidence, diff, diff_stat,
+         job_count, file_count, branch, remote, base, head_sha, snapshot_hash, diff_truncated, operations, background, error, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      payload.id, payload.scope_type, payload.scope_id, payload.session_id, payload.mission_id, payload.state, payload.mode,
+      payload.tone, payload.evidence, payload.diff, payload.diff_stat, payload.job_count, payload.file_count, payload.branch,
+      payload.remote, payload.base, payload.head_sha, payload.snapshot_hash, payload.diff_truncated, payload.operations, payload.background, payload.error, payload.created_at, payload.updated_at,
+    )
+    return Number(result?.changes || 0) > 0
+  } catch (error) {
+    // Der Snapshot laeuft ausserhalb der Transaktion und dauert Sekunden. Zwei
+    // Heartbeats koennen deshalb beide "kein Release" gesehen haben; nur einer
+    // gewinnt den Insert (UNIQUE(scope_type, scope_id)). Der Verlierer wirft
+    // nicht, er liest den Gewinner.
+    if (/UNIQUE constraint failed/i.test(String(error?.message || ''))) return false
+    throw error
+  }
+}
+
+function claimRelease(payload) {
+  const inserted = insertRelease(payload)
+  const release = inserted ? getRelease(payload.id) : releaseForScope(payload.scope_type, payload.scope_id)
+  return { inserted, release }
 }
 
 function refreshRelease(existing, payload) {
@@ -363,7 +428,9 @@ export async function prepareMissionRelease(mission) {
   if (!mission?.id) throw bad('Mission fehlt')
   const existing = releaseForScope('mission', mission.id)
   const session = getSession(mission.session_id)
-  const snap = snapshot()
+  // Snapshot ausserhalb des Lock-Aufrufers: er darf hier Sekunden kosten,
+  // ohne Heartbeat, HTTP oder einen zweiten Advance zu blockieren.
+  const snap = await snapshot()
   const cfg = releaseConfig()
   const jobs = session ? all('SELECT * FROM jobs WHERE session_id = ? ORDER BY rowid ASC', session.id) : []
   const blockedReason = !snap.repo || !snap.remoteUrl || snap.error ? (snap.error || 'Kein Git-Repo/Remote') : ''
@@ -383,12 +450,19 @@ export async function prepareMissionRelease(mission) {
   }
   if (blockedReason) {
     payload.state = 'blocked'
-    insertRelease(payload)
+    const claim = claimRelease(payload)
+    if (!claim.inserted) return claim.release
     markMissionBlocked(mission.id, `Push blockiert: ${blockedReason}`)
     await trace('release.blocked', { releaseId: payload.id, missionId: mission.id, reason: payload.error })
-    return getRelease(payload.id)
+    return claim.release
   }
-  insertRelease(payload)
+  const claim = claimRelease(payload)
+  // Ein paralleler Heartbeat war schneller: der Gewinner fuehrt, der Verlierer
+  // meldet nur den Konflikt. Kein zweiter Stufenwechsel, kein zweites Release.
+  if (!claim.inserted) {
+    await trace('release.conflict', { releaseId: claim.release?.id, missionId: mission.id, state: claim.release?.state })
+    return claim.release
+  }
   markMissionWaiting(mission.id, payload.id)
   await trace('release.ready', { releaseId: payload.id, missionId: mission.id, sessionId: session?.id, mode: cfg.mode, tone: cfg.tone, files: payload.file_count })
   // Nie autonom direkt auf den Basisbranch pushen: der PR-Button soll die
@@ -396,7 +470,7 @@ export async function prepareMissionRelease(mission) {
   if (cfg.mode === 'autonomous' && !snap.dirty && snap.branch !== snap.base) {
     return runRelease(getRelease(payload.id), ['push'], { trigger: 'auto' })
   }
-  return getRelease(payload.id)
+  return claim.release
 }
 
 export async function prepareSessionRelease(sessionId) {
@@ -410,7 +484,7 @@ export async function prepareSessionRelease(sessionId) {
   if (!jobs.length) throw blocked('Keine Jobs in dieser Session')
   const active = jobs.filter((job) => !TERMINAL.has(job.state))
   if (active.length) throw blocked(`Session noch nicht fertig: ${active.length} aktive Jobs`)
-  const snap = snapshot()
+  const snap = await snapshot()
   const cfg = releaseConfig()
   const blockedReason = !snap.repo || !snap.remoteUrl || snap.error ? (snap.error || 'Kein Git-Repo/Remote') : ''
   const payload = releasePayload({
@@ -435,15 +509,20 @@ export async function prepareSessionRelease(sessionId) {
   }
   if (blockedReason) {
     payload.state = 'blocked'
-    insertRelease(payload)
+    const claim = claimRelease(payload)
+    if (!claim.inserted) return claim.release
     await trace('release.blocked', { releaseId: payload.id, sessionId: id, reason: payload.error })
-    return getRelease(payload.id)
+    return claim.release
   }
-  insertRelease(payload)
+  const claim = claimRelease(payload)
+  if (!claim.inserted) {
+    await trace('release.conflict', { releaseId: claim.release?.id, sessionId: id, state: claim.release?.state })
+    return claim.release
+  }
   run('UPDATE sessions SET release_armed = 1, updated_at = ? WHERE id = ?', nowIso(), id)
   await trace('release.ready', { releaseId: payload.id, sessionId: id, mode: cfg.mode, tone: cfg.tone, files: payload.file_count })
   if (cfg.mode === 'autonomous' && !snap.dirty && snap.branch !== snap.base) return runRelease(getRelease(payload.id), ['push'], { trigger: 'auto' })
-  return getRelease(payload.id)
+  return claim.release
 }
 
 export async function advanceReleases() {
@@ -495,21 +574,22 @@ function operationEntry(action, status, detail = {}) {
   return { action, status, at: nowIso(), ...detail }
 }
 
-function runGitCommit(release, message, snap = snapshot()) {
+async function runGitCommit(release, message, snapshotOverride = null) {
+  const snap = snapshotOverride || await snapshot()
   if (!snap.repo) throw blocked('Kein Git-Repository')
   if (snap.unsafe.length) throw blocked(`Commit verweigert: geschuetzte Pfade im Baum (${snap.unsafe.map((entry) => entry.file).join(', ')})`)
   if (snap.diffTruncated) throw blocked('Diff ist gekuerzt; ungesehene Aenderungen werden nicht committed. Bitte Aenderungen aufteilen.')
   const subject = commitMessageGuard(String(message || release.evidence || `Release ${release.id}`).slice(0, 180))
   if (!snap.dirty) return { commitSha: null, skipped: true }
-  git(['add', '-A'])
+  await git(['add', '-A'])
   // Zwischen Snapshot und add kann eine Datei entstehen. Nur Pfade stagen,
   // die im eingefrorenen Diff standen; alles andere wird zurueckgerollt.
   const allowed = new Set((snap.paths || []).map((entry) => String(entry)))
   if (!allowed.size) throw blocked('Snapshot ohne Dateiliste; bitte Release neu vorbereiten')
-  const staged = git(['diff', '--cached', '--name-only', '-z']).stdout.split('\0').filter(Boolean)
+  const staged = (await git(['diff', '--cached', '--name-only', '-z'])).stdout.split('\0').filter(Boolean)
   const unexpected = staged.filter((entry) => !allowed.has(entry) || isForbiddenReleasePath(entry))
   if (unexpected.length) {
-    git(['reset', '--', ...unexpected], { allowFailure: true })
+    await git(['reset', '--', ...unexpected], { allowFailure: true })
     throw blocked(`Commit verweigert: Dateien ausserhalb des freigegebenen Snapshots (${unexpected.join(', ')})`)
   }
   const body = [
@@ -521,37 +601,39 @@ function runGitCommit(release, message, snap = snapshot()) {
   ].join('\n')
   assertCleanAttribution(body, 'Commit-Body')
   const identity = releaseConfig()
-  const committed = git([
+  const committed = await git([
     '-c', `user.name=${identity.identityName}`,
     '-c', `user.email=${identity.identityEmail}`,
     'commit', '-m', subject, '-m', body,
   ])
-  const sha = git(['rev-parse', 'HEAD']).stdout
+  const sha = (await git(['rev-parse', 'HEAD'])).stdout
   return { commitSha: sha, skipped: false, output: committed.stdout }
 }
 
-function runGitPush(release) {
-  const snap = snapshot()
+async function runGitPush(release) {
+  const snap = await snapshot()
   if (!snap.repo || !snap.remoteUrl) throw blocked('Kein Git-Remote konfiguriert')
   if (snap.branch === 'HEAD') throw blocked('Detached HEAD: kein Push ohne Branch')
   if (!release.branch || snap.branch !== release.branch) throw blocked(`Branch hat sich seit der Freigabe geaendert (${release.branch || '?'} -> ${snap.branch}); bitte neu vorbereiten`)
   if (release.remote && snap.remote !== release.remote) throw blocked('Remote hat sich seit der Freigabe geaendert; bitte neu vorbereiten')
-  const upstream = git(['rev-parse', '--abbrev-ref', '@{u}'], { allowFailure: true })
+  const upstream = await git(['rev-parse', '--abbrev-ref', '@{u}'], { allowFailure: true })
   const args = upstream.ok
     ? ['push', '--porcelain', snap.remote, release.branch]
     : ['push', '--porcelain', '--set-upstream', snap.remote, release.branch]
-  const pushed = git(args)
+  const pushed = await git(args)
   return { branch: release.branch, remote: snap.remote, output: pushed.stdout, upstream: upstream.ok }
 }
 
-function ghAvailable() {
-  const result = spawnSync('gh', ['--version'], { encoding: 'utf8', shell: false, timeout: 10000, windowsHide: true })
-  return !result.error && result.status === 0
+async function ghAvailable() {
+  try {
+    await execFileAsync('gh', ['--version'], { encoding: 'utf8', timeout: 10000, windowsHide: true })
+    return true
+  } catch { return false }
 }
 
-function runGhPr(release) {
-  if (!ghAvailable()) throw blocked('GitHub CLI (gh) ist nicht installiert; PR nicht ausgefuehrt')
-  const snap = snapshot()
+async function runGhPr(release) {
+  if (!await ghAvailable()) throw blocked('GitHub CLI (gh) ist nicht installiert; PR nicht ausgefuehrt')
+  const snap = await snapshot()
   if (!snap.repo || !snap.remoteUrl) throw blocked('Kein Git-Remote fuer PR')
   if (!release.branch || snap.branch !== release.branch) throw blocked(`Branch hat sich seit der Freigabe geaendert (${release.branch || '?'} -> ${snap.branch}); bitte neu vorbereiten`)
   if (release.remote && snap.remote !== release.remote) throw blocked('Remote hat sich seit der Freigabe geaendert; bitte neu vorbereiten')
@@ -578,28 +660,38 @@ function runGhPr(release) {
   ].join('\n')
   assertCleanAttribution(body, 'PR-Body')
   assertCleanAttribution(title, 'PR-Titel')
-  const result = git(['--version'], { allowFailure: true })
+  const result = await git(['--version'], { allowFailure: true })
   if (!result.ok) throw blocked('git nicht verfuegbar')
-  const created = spawnSync('gh', ['pr', 'create', '--base', release.base, '--head', release.branch, '--title', title, '--body', body], {
-    cwd: repositoryRoot(), encoding: 'utf8', shell: false, timeout: 30000, windowsHide: true,
-    env: { ...process.env, GH_PROMPT_DISABLED: '1' },
-  })
-  const text = `${created.stdout || ''}\n${created.stderr || ''}`.trim()
-  if (created.error || created.status !== 0) throw blocked(`gh pr create: ${text || created.error?.message || 'Fehler'}`)
+  let text = ''
+  try {
+    const created = await execFileAsync('gh', ['pr', 'create', '--base', release.base, '--head', release.branch, '--title', title, '--body', body], {
+      cwd: repositoryRoot(), encoding: 'utf8', timeout: 60000, windowsHide: true,
+      env: { ...process.env, GH_PROMPT_DISABLED: '1' },
+    })
+    text = `${created.stdout || ''}\n${created.stderr || ''}`.trim()
+  } catch (error) {
+    text = `${error.stdout || ''}\n${error.stderr || ''}`.trim()
+    throw blocked(`gh pr create: ${text || error.message || 'Fehler'}`)
+  }
   const url = text.match(/https:\/\/github\.com\/\S+\/pull\/\d+/)?.[0] || text.split(/\s+/).find((part) => /^https?:\/\//.test(part)) || null
   if (!url) throw blocked(`gh pr create lieferte keine PR-URL: ${text.slice(0, 500)}`)
   return { prUrl: url, output: text }
 }
 
-function runGhMerge(release) {
-  if (!ghAvailable()) throw blocked('GitHub CLI (gh) ist nicht installiert; Merge nicht ausgefuehrt')
+async function runGhMerge(release) {
+  if (!await ghAvailable()) throw blocked('GitHub CLI (gh) ist nicht installiert; Merge nicht ausgefuehrt')
   if (!release.pr_url) throw blocked('Merge braucht einen PR')
-  const result = spawnSync('gh', ['pr', 'merge', release.pr_url, '--merge'], {
-    cwd: repositoryRoot(), encoding: 'utf8', shell: false, timeout: 30000, windowsHide: true,
-    env: { ...process.env, GH_PROMPT_DISABLED: '1' },
-  })
-  const text = `${result.stdout || ''}\n${result.stderr || ''}`.trim()
-  if (result.error || result.status !== 0) throw blocked(`gh pr merge: ${text || result.error?.message || 'Fehler'}`)
+  let text = ''
+  try {
+    const merged = await execFileAsync('gh', ['pr', 'merge', release.pr_url, '--merge'], {
+      cwd: repositoryRoot(), encoding: 'utf8', timeout: 60000, windowsHide: true,
+      env: { ...process.env, GH_PROMPT_DISABLED: '1' },
+    })
+    text = `${merged.stdout || ''}\n${merged.stderr || ''}`.trim()
+  } catch (error) {
+    text = `${error.stdout || ''}\n${error.stderr || ''}`.trim()
+    throw blocked(`gh pr merge: ${text || error.message || 'Fehler'}`)
+  }
   return { output: text }
 }
 
@@ -621,9 +713,9 @@ function hasSuccessfulPush(release) {
 // zwischenzeitlicher HEAD-/Arbeitsbaum-Wechsel blockiert die Freigabe, statt
 // unbemerkt fremde Aenderungen mitzupushen. Nach einem Push ist der Snapshot
 // bewusst nicht mehr massgeblich (Retry fuer PR/Merge).
-function verifyReleaseSnapshot(release) {
+async function verifyReleaseSnapshot(release) {
   if (release.state === 'awaiting_pr' || hasSuccessfulPush(release)) return null
-  const snap = snapshot()
+  const snap = await snapshot()
   if (!snap.repo || !snap.remoteUrl || snap.error) throw blocked(snap.error || 'Git-Repo/Remote nicht bereit')
   if (!release.headSha || !release.snapshotHash) throw blocked('Release hat keinen eingefrorenen Snapshot; bitte neu vorbereiten')
   if (snap.head !== release.headSha) throw blocked('HEAD hat sich seit der Freigabe geaendert; bitte Release neu vorbereiten')
@@ -648,22 +740,22 @@ async function runRelease(release, requestedActions, { trigger = 'human', commit
   )
   if (!claim.changes) throw Object.assign(new Error('Release ist bereits in Bearbeitung oder abgeschlossen'), { code: 'conflict' })
   try {
-    const verified = verifyReleaseSnapshot(current)
+    const verified = await verifyReleaseSnapshot(current)
     if (actions.includes('commit')) {
-      const result = runGitCommit(current, commitMessage || current.evidence, verified || undefined)
+      const result = await runGitCommit(current, commitMessage || current.evidence, verified || null)
       ops.push(operationEntry('commit', 'ok', result))
       if (result.commitSha) current = { ...current, commitSha: result.commitSha }
-      const after = snapshot()
+      const after = await snapshot()
       current = { ...current, headSha: after.head || current.headSha, snapshotHash: after.snapshotHash || current.snapshotHash }
       setRelease(current.id, {
         commit_sha: result.commitSha, commit_message: commitMessage || current.evidence,
         head_sha: current.headSha, snapshot_hash: current.snapshotHash, operations: JSON.stringify(ops),
       })
-    } else if (actions.includes('push') && snapshot().dirty) {
+    } else if (actions.includes('push') && (await snapshot()).dirty) {
       throw blocked('Arbeitsbaum ist nicht sauber; Commit-Aktion oder sauberer Stand noetig')
     }
     if (actions.includes('push')) {
-      const result = runGitPush(current)
+      const result = await runGitPush(current)
       ops.push(operationEntry('push', 'ok', result))
       current = { ...current, branch: result.branch, remote: result.remote }
       setRelease(current.id, { branch: result.branch, remote: result.remote, operations: JSON.stringify(ops) })
@@ -671,13 +763,13 @@ async function runRelease(release, requestedActions, { trigger = 'human', commit
     // Bei einem Retry nach fehlgeschlagenem Merge existiert der PR schon;
     // nicht ein zweites Mal anlegen, sondern direkt weiterarbeiten.
     if (actions.includes('pr') && !current.prUrl) {
-      const result = runGhPr(current)
+      const result = await runGhPr(current)
       ops.push(operationEntry('pr', 'ok', result))
       current = { ...current, prUrl: result.prUrl }
       setRelease(current.id, { pr_url: result.prUrl, operations: JSON.stringify(ops) })
     }
     if (actions.includes('merge')) {
-      const result = runGhMerge(current)
+      const result = await runGhMerge(current)
       ops.push(operationEntry('merge', 'ok', result))
       setRelease(current.id, { operations: JSON.stringify(ops) })
     }
@@ -760,9 +852,9 @@ async function backgroundSelfImprovement(release) {
 async function backgroundCleanup(release) {
   const result = { worktreePruned: false, treeStatus: '', clean: false, removed: [], testsRun: false }
   try {
-    const prune = git(['worktree', 'prune'], { allowFailure: true })
+    const prune = await git(['worktree', 'prune'], { allowFailure: true })
     result.worktreePruned = prune.ok
-    const snap = snapshot()
+    const snap = await snapshot()
     result.treeStatus = snap.statusText || ''
     result.clean = Boolean(snap.repo && !snap.dirty)
     if (snap.unsafe?.length) result.removed.push('protected-paths-not-removed')

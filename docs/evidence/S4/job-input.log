@@ -1,0 +1,16 @@
+PASS  input.daemon_health — port 39441
+PASS  input.empty_task — 400 {"error":"task fehlt oder ist leer","code":"bad_request","feld":"task"}
+PASS  input.long_task — 400 {"error":"task zu lang (100001 > 100000 Zeichen)","code":"bad_request","feld":"task"}
+PASS  input.unknown_role — 400 {"error":"Rolle unbekannt: gibtsnicht","code":"bad_request","feld":"role"}
+PASS  input.unknown_role_feld — 400 {"error":"Rolle unbekannt: gibtsnicht","code":"bad_request","feld":"role"}
+PASS  input.unknown_session — 404 {"error":"Session unbekannt","code":"not_found","feld":"sessionId"}
+PASS  input.context_array — 400 {"error":"context muss String oder Objekt sein","code":"bad_request","feld":"context"}
+PASS  input.context_too_large — 400 {"error":"context zu gross (20001 > 20000 Zeichen)","code":"bad_request","feld":"context"}
+PASS  input.missing_role — 400 {"error":"role fehlt","code":"bad_request","feld":"role"}
+PASS  input.rejects_not_persisted — 0 -> 0 Zeilen
+PASS  input.valid_job — 202 {"id":"job-mxbqi371-2b395b","role":"thinker","task":"Gueltiger Job: Eingabe ist sauber.","context":"nur factory/ betrach
+PASS  input.valid_job_no_feld — {"id":"job-mxbqi371-2b395b","role":"thinker","task":"Gueltiger Job: Eingabe ist sauber.","context":"nur factory/ betrach
+PASS  input.valid_job_listed — 200 {"id":"job-mxbqi371-2b395b","runId":"run-mxbqi2ws-b0764c","role":"thinker","task":"Gueltiger Job: Eingabe ist sauber.","
+PASS  input.context_object_serialized — 202 "{\"hinweis\":\"ok\"}"
+PASS  input.only_valid_persisted — 0 -> 2 (erwartet +2)
+Job-Input-Pruefungen gruen (Ablehnung an der Tuer, keine toten Zeilen)

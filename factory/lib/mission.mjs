@@ -5,11 +5,29 @@
 import { all, get, run, tx } from './db.mjs'
 import { config, nowIso, newId } from './store.mjs'
 import { getSession } from './session-repo.mjs'
+import { getWorkspace } from './workspaces.mjs'
+import { evidenceProblem } from './domain/contract.mjs'
 import { trace } from './trace.mjs'
 import { armSessionRelease } from './release-service.mjs'
 import { isTerminalState } from './domain/hierarchy.mjs'
 
 const SCOPE_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead', 'thinker', 'atomizer'])
+// Ab diesen Stufen ist eine Kind-Warnung keine Abnahme mehr: sie schlaegt nach
+// oben durch, statt eine Ebene tiefer zu verschwinden.
+const WARNING_STRICT_STAGES = new Set(['harden', 'final-gate'])
+const EVIDENCE_STAGES = new Set(['implement', 'adversarial-review', 'harden', 'final-gate'])
+
+// Belege werden gegen den Arbeitsbaum der Session geprueft. Ohne gebundenen
+// Workspace gibt es keinen Root — dann bleibt es beim Formatcheck.
+function evidenceRoot(mission) {
+  try {
+    const session = mission?.session_id ? getSession(mission.session_id) : null
+    const workspace = session?.workspace ? getWorkspace(session.workspace) : null
+    return workspace?.root || null
+  } catch {
+    return null
+  }
+}
 
 export const MISSION_STAGES = [
   {
@@ -401,12 +419,16 @@ export async function startMission({ goal, sessionId } = {}) {
   try {
     return await enqueueStage(mission, 0)
   } catch (error) {
-    await blockMission(mission, MISSION_STAGES[0].id, `Start fehlgeschlagen: ${error.message}`, 0)
+    // enqueueStage bumpt den Stand, bevor es einreiht. Der Marker braucht den
+    // aktuellen Stand, sonst greift sein CAS nicht und die Mission bleibt
+    // 'starting' ohne Job bis zum naechsten Heartbeat.
+    const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
+    await blockMission(fresh, MISSION_STAGES[0].id, `Start fehlgeschlagen: ${error.message}`, 0)
     throw error
   }
 }
 
-function treeState(jobId) {
+export function treeState(jobId, stage = null, root = null) {
   const rows = all(
     `WITH RECURSIVE tree(id) AS (
        SELECT id FROM jobs WHERE parent_id = ?
@@ -443,6 +465,10 @@ function treeState(jobId) {
     return false
   }
   const failed = failedRows.filter((row) => !supersededBranch(row)).length
+  // Wer delegiert, muss Scope und Abnahme definieren — nicht nur die
+  // SCOPE_ROLES. Ein Blatt (developer, qa) braucht beides laut Schema nicht;
+  // das ist Absicht und in mission.child_role_gate festgehalten.
+  const delegating = new Set(rows.map((row) => row.parent_id))
   const gateFailed = rows.filter((r) => {
     if (supersededBranch(r)) return false
     if (r.state !== 'complete' || (r.exit !== null && Number(r.exit) !== 0)) return false
@@ -450,19 +476,29 @@ function treeState(jobId) {
     try { contract = JSON.parse(r.contract || 'null') } catch {}
     if (!contract || !['complete', 'complete_with_warnings'].includes(contract.status)) return true
     if (contract.role !== r.role) return true
-    if (!SCOPE_ROLES.has(r.role)) return false
+    if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') return true
+    // Kinder belegen ihre Arbeit genauso: eine Phantasie-Evidenz im Kind ist
+    // kein gruener Baum. Ab denselben Stufen wie beim Stufenjob.
+    if (EVIDENCE_STAGES.has(stage)) {
+      const problem = evidenceProblem(contract, root)
+      if (problem) return true
+    }
+    if (!SCOPE_ROLES.has(r.role) && !delegating.has(r.id)) return false
     return !String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()
   }).length
   return { active, failed, gateFailed, total: rows.length }
 }
 
-function stageGate(job, stage) {
+export function stageGate(job, stage, root = null) {
   let contract = null
   try { contract = JSON.parse(job.contract || 'null') } catch {}
   if (!contract) return 'Contract fehlt'
   if (!['complete', 'complete_with_warnings'].includes(contract.status)) return `Contract-Status ${contract.status} ist keine Abnahme`
   if (contract.role !== job.role) return `Contract-Rolle ${contract.role} passt nicht zu ${job.role}`
-  if (['implement', 'adversarial-review', 'harden', 'final-gate'].includes(stage) && (!Array.isArray(contract.evidence) || !contract.evidence.length)) return 'Evidenz fehlt'
+  if (EVIDENCE_STAGES.has(stage)) {
+    const problem = evidenceProblem(contract, root)
+    if (problem) return problem
+  }
   if (stage === 'final-gate' && contract.status === 'complete_with_warnings') return 'Endabnahme darf keine Warnungen als Pass verkaufen'
   if (!String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()) return 'scope/acceptance fehlt'
   return null
@@ -473,17 +509,102 @@ function stageGate(job, stage) {
 // des Managers darf eine noch laufende Kinderkette überholen.
 let advancing = false
 
-async function blockMission(mission, stage, error, index = null) {
+// Abschluss ist ein Marker, kein Fakt. Ein Job, der spaet fertig wird, darf eine
+// Mission nicht abschliessen, die inzwischen resumed oder blockiert wurde —
+// sonst steht `complete` ueber einem Lauf, den ein Mensch gerade weiterfuehrt.
+// Deshalb derselbe Compare-and-Set wie beim Blockieren, in einer Transaktion mit
+// der Stufe: entweder beides oder nichts.
+export async function completeMission(mission, stage) {
   const at = nowIso()
+  const expectedAt = mission.updated_at || null
+  let applied = false
+  if (expectedAt) {
+    tx(() => {
+      const cas = run(
+        `UPDATE missions SET state = 'complete', stall_at = NULL, updated_at = ? WHERE id = ? AND state = ? AND updated_at = ?`,
+        at, mission.id, 'running', expectedAt,
+      )
+      if (Number(cas.changes) !== 1) return
+      run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
+        at, mission.id, stage)
+      applied = true
+    })
+  }
+  if (!applied) {
+    const current = get('SELECT state, updated_at FROM missions WHERE id = ?', mission.id)
+    await trace('mission.complete_skipped', {
+      missionId: mission.id,
+      stage,
+      grund: expectedAt ? 'Zustand oder Stand hat sich seit der Entscheidung geaendert' : 'kein_zeitstempel',
+      erwartet: { state: 'running', updatedAt: expectedAt },
+      gefunden: current ? { state: current.state, updatedAt: current.updated_at } : null,
+    })
+    return false
+  }
+  await trace('mission.complete', { missionId: mission.id })
+  return true
+}
+
+// Ein Marker ist eine Entscheidung ueber einen Zustand, den der Aufrufer
+// gelesen hat. Bis er schreibt, kann ein Mensch resumed oder den Scope
+// umgesteuert haben — dann ist der Marker veraltet und darf `running` nicht
+// mit `blocked` ueberschreiben. Deshalb Compare-and-Set auf (state, updated_at)
+// des gelesenen Stands statt eines blinden UPDATE.
+// Exportiert, weil der Release-Pfad ausserhalb des Locks blockt und weil der
+// CAS ohne direkten Aufruf nicht pruefbar waere (siehe mission-markers.mjs).
+export async function blockMission(mission, stage, error, index = null) {
+  const at = nowIso()
+  // Nur ein laufender Lauf kann blockieren. `state = 'running'` ist die
+  // Bedingung, nicht der gelesene Zustand: sonst wuerde ein zweiter Marker auf
+  // einer bereits blockierten Mission sie erneut "blockieren" und ein zweites
+  // Event schreiben.
+  const expectedState = 'running'
+  const expectedAt = mission.updated_at || null
+  // Ohne Zeitstempel gibt es keinen Stand, gegen den man schreiben koennte.
+  // Ein Fallback auf `state` allein wuerde den CAS still aushebeln: eine frisch
+  // resumed Mission ist auch 'running' und wuerde den alten Marker schlucken.
+  if (!expectedAt) {
+    await trace('mission.marker_skipped', {
+      missionId: mission.id,
+      stage,
+      grund: 'kein_zeitstempel',
+      erwartet: { state: expectedState, updatedAt: null },
+      gefunden: (() => {
+        const current = get('SELECT state, updated_at FROM missions WHERE id = ?', mission.id)
+        return current ? { state: current.state, updatedAt: current.updated_at } : null
+      })(),
+      error: String(error || '').slice(0, 200),
+    })
+    return false
+  }
+  let applied = false
   tx(() => {
+    const cas = `state = ? AND updated_at = ?`
+    const casArgs = [expectedState, expectedAt]
+    const base = index === null
+      ? run(`UPDATE missions SET state = 'blocked', replan_pending = 0, updated_at = ? WHERE id = ? AND ${cas}`, at, mission.id, ...casArgs)
+      : run(`UPDATE missions SET state = 'blocked', replan_pending = 0, stage = ?, stage_index = ?, updated_at = ? WHERE id = ? AND ${cas}`, stage, index, at, mission.id, ...casArgs)
+    if (Number(base.changes) !== 1) return
     run(`UPDATE mission_stages SET state = 'blocked', error = ?, updated_at = ? WHERE mission_id = ? AND stage = ?`,
       error, at, mission.id, stage)
     // Ein blockierter Lauf plant nichts. Das Flag muss mit weg, sonst liegt die
     // Mission mit "Neuplanung ausstehend" und "blockiert" gleichzeitig da.
-    if (index === null) run(`UPDATE missions SET state = 'blocked', replan_pending = 0, updated_at = ? WHERE id = ?`, at, mission.id)
-    else run(`UPDATE missions SET state = 'blocked', replan_pending = 0, stage = ?, stage_index = ?, updated_at = ? WHERE id = ?`, stage, index, at, mission.id)
+    applied = true
   })
+  if (!applied) {
+    const current = get('SELECT state, updated_at FROM missions WHERE id = ?', mission.id)
+    await trace('mission.marker_skipped', {
+      missionId: mission.id,
+      stage,
+      grund: 'Zustand oder Stand hat sich seit der Entscheidung geaendert',
+      erwartet: { state: expectedState, updatedAt: expectedAt },
+      gefunden: current ? { state: current.state, updatedAt: current.updated_at } : null,
+      error: String(error || '').slice(0, 200),
+    })
+    return false
+  }
   await trace('mission.blocked', { missionId: mission.id, stage, error })
+  return true
 }
 
 // Ein haengender Baum ohne Zwischenstand ist der Grund, warum ein 1h-Run
@@ -556,19 +677,44 @@ async function resumeMissionInner(id, input = {}) {
 
 export function advanceMissions() {
   return withMissionLock(async () => {
-    if (advancing) return []
+    if (advancing) return { advanced: [], releases: [] }
     advancing = true
     try {
       return await advanceMissionsInner()
     } finally {
       advancing = false
     }
+  }).then(async (result) => {
+    // Release-Vorbereitung laeuft NACH der Lock-Freigabe. Der Snapshot macht
+    // git-Aufrufe; unter dem Lock blockierte er Heartbeat, HTTP, resume und
+    // jeden zweiten Advance. Vor dem Schreiben wird der Zustand erneut gelesen,
+    // damit ein zwischenzeitlicher Advance kein zweites Release baut.
+    for (const intent of result.releases) await runPendingRelease(intent)
+    return result.advanced
   })
+}
+
+// Ein Intent ist eine Mission, die die Push-Stufe erreicht hat. Der Aufruf ist
+// idempotent: prepareMissionRelease findet ein bestehendes Release und gibt es
+// zurueck, statt ein zweites anzulegen.
+async function runPendingRelease({ missionId, index }) {
+  const current = get('SELECT * FROM missions WHERE id = ?', missionId)
+  // Nur der Zustand entscheidet: die Push-Stufe ist kein Modelljob, also bleibt
+  // stage_index auf der final-gate-Stufe stehen. Doppelte Vorbereitung faengt
+  // prepareMissionRelease selbst ab (bestehendes Release wird zurueckgegeben).
+  if (!current || current.state !== 'running') return
+  try {
+    const { prepareMissionRelease } = await import('./release-service.mjs')
+    await prepareMissionRelease(current)
+  } catch (error) {
+    await blockMission(current, 'push', `Release-Vorbereitung fehlgeschlagen: ${error.message}`, index)
+  }
 }
 
 async function advanceMissionsInner() {
   const missions = all(`SELECT * FROM missions WHERE state = 'running' ORDER BY created_at ASC`)
   const advanced = []
+  const releases = []
   for (const mission of missions) {
     // Eine Scope-Aenderung hat die alte Arbeit verworfen; sobald der
     // abgebrochene Stufenjob terminal ist, wird die Stufe unter der aktuellen
@@ -601,8 +747,11 @@ async function advanceMissionsInner() {
         })
         advanced.push(mission.id)
       } catch (error) {
+        // enqueueStage hat den Stand bereits gebumpt, bevor es scheiterte:
+        // der CAS-Marker braucht den aktuellen Stand, nicht den vom Loop-Start.
+        const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
         await blockMission(
-          mission,
+          fresh,
           replanStage.id,
           `Neuordnung nach Scope-Aenderung fehlgeschlagen: ${error.message}`,
           replanIndex,
@@ -628,6 +777,15 @@ async function advanceMissionsInner() {
           await blockMission(mission, current.stage, 'Stufe wurde als starting markiert, aber kein Job gefunden', index)
           continue
         }
+      } else if (current?.state === 'pending') {
+        // Stufe wurde nie eingeordnet: Mission und Stufen entstehen in einer
+        // Transaktion, und enqueueStage setzt 'starting' noch im selben Tick
+        // (kein await davor). Ein 'pending' auf der aktuellen Stufe heisst
+        // also: der Prozess ist zwischen INSERT und Einordnung gestorben.
+        // Ohne diesen Zweig liefe die Mission fuer immer — der Stall-Report
+        // steigt ohne started_at aus, das Gate hat ohne Job nichts zu pruefen.
+        await blockMission(mission, current.stage, 'Stufe wurde nie eingeordnet (kein Job, kein Startzeitpunkt)', index)
+        continue
       } else continue
     }
     const job = get('SELECT * FROM jobs WHERE id = ?', current.job_id)
@@ -635,36 +793,32 @@ async function advanceMissionsInner() {
     // missionStageStallMs laeuft, schreibt einen Bericht mit dem, was sie weiss.
     await reportStall(mission, current, job)
     if (!job || job.state === 'queued' || job.state === 'running' || job.state === 'waiting') continue
-    const tree = treeState(job.id)
+    const tree = treeState(job.id, current.stage, evidenceRoot(mission))
     if (tree.active > 0) continue
-    const gate = stageGate(job, current.stage)
+    const gate = stageGate(job, current.stage, evidenceRoot(mission))
     if (Number(job.exit) !== 0 || tree.failed > 0 || tree.gateFailed > 0 || gate) {
       const error = `Stufe ${current.stage} fehlgeschlagen (Job exit ${job.exit}, Baumfehler ${tree.failed}, Gatefehler ${tree.gateFailed}, ${gate || 'ok'})`
       await blockMission(mission, current.stage, error, index)
       continue
     }
-    const at = nowIso()
-    tx(() => {
-      run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
-        at, mission.id, current.stage)
-      run('UPDATE missions SET stall_at = NULL WHERE id = ?', mission.id)
-    })
     const nextIndex = index + 1
     if (nextIndex >= MISSION_STAGES.length) {
-      run(`UPDATE missions SET state = 'complete', updated_at = ? WHERE id = ?`, at, mission.id)
-      await trace('mission.complete', { missionId: mission.id })
-      advanced.push(mission.id)
+      // Abschluss ist ein Marker wie jeder andere. Ohne CAS wuerde ein spaet
+      // fertig werdender Job eine zwischenzeitlich resumed Mission abschliessen.
+      const finished = await completeMission(mission, current.stage)
+      if (finished) advanced.push(mission.id)
       continue
     }
+    tx(() => {
+      run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
+        nowIso(), mission.id, current.stage)
+      run('UPDATE missions SET stall_at = NULL WHERE id = ?', mission.id)
+    })
     if (MISSION_STAGES[nextIndex].id === 'push') {
       // Die Push-Stufe ist kein Modelljob mehr: Sie wird ein persistentes
-      // Release-Gate. Ohne Repo/Remote bleibt der alte ehrliche Blocked-Pfad.
-      try {
-        const { prepareMissionRelease } = await import('./release-service.mjs')
-        await prepareMissionRelease(mission)
-      } catch (error) {
-        await blockMission(mission, 'push', `Release-Vorbereitung fehlgeschlagen: ${error.message}`, nextIndex)
-      }
+      // Release-Gate. Ohne Repo/Remote bleibt der ehrliche Blocked-Pfad.
+      // Der Snapshot selbst laeuft ausserhalb des Locks (runPendingRelease).
+      releases.push({ missionId: mission.id, index: nextIndex })
       advanced.push(mission.id)
       continue
     }
@@ -672,10 +826,11 @@ async function advanceMissionsInner() {
       await enqueueStage(mission, nextIndex)
       advanced.push(mission.id)
     } catch (error) {
-      await blockMission(mission, MISSION_STAGES[nextIndex].id, `Stufe ${nextIndex + 1} konnte nicht starten: ${error.message}`, nextIndex)
+      const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
+      await blockMission(fresh, MISSION_STAGES[nextIndex].id, `Stufe ${nextIndex + 1} konnte nicht starten: ${error.message}`, nextIndex)
     }
   }
-  return advanced
+  return { advanced, releases }
 }
 
 export function missionSummary() {

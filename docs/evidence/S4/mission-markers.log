@@ -1,0 +1,14 @@
+PASS  marker.setup — {"state":"running","stage":"running"}
+PASS  marker.scope_bumped — {"alt":"2026-12-06T11:04:26.228Z","neu":"2026-12-06T11:04:26.345Z","replan":1}
+PASS  marker.cas_rejects_stale — return false
+PASS  marker.state_survives — {"mission":"running","stage":"running"}
+PASS  marker.no_block_event — 0 mission.blocked
+PASS  marker.skip_traced — {"missionId":"mission-mxbqi0yo-e50fb5","stage":"plan","grund":"Zustand oder Stand hat sich seit der Entscheidung geaendert","erwartet":{"state":"running","updatedAt":"2026-12-06T11:04:26.228Z"},"gefun
+PASS  marker.applies_fresh — {"return":true,"mission":"blocked","stage":"blocked","events":1}
+PASS  marker.no_double_block — {"return":false,"blocked":1,"skipped":2}
+PASS  marker.resume_holds — {"resume":"running","marker":false,"final":"running","job":"ja"}
+PASS  marker.skip_reason — {"missionId":"mission-mxbqi0yo-e50fb5","stage":"plan","grund":"Zustand oder Stand hat sich seit der Entscheidung geaendert","erwartet":{"state":"running","updatedAt":"2026-12-06T11:04:26.531Z"},"gefun
+PASS  marker.no_timestamp_rejected — {"return":false,"state":"running","grund":"kein_zeitstempel"}
+PASS  complete.cas_rejects_stale — {"return":false,"mission":"running","stage":"running","skipped":1}
+PASS  complete.applies_fresh — {"return":true,"mission":"complete","stage":"complete","traced":1}
+Marker-Pruefungen gruen (veralteter Block ueberschreibt keinen resume)

@@ -8,6 +8,7 @@ import {
 import {
   routeRegret, contractRejectRate, contextLossRate, tokensPerJob, weightImpact,
 } from '../lib/metrics.mjs'
+import { readFileSync } from 'node:fs'
 
 let failed = 0
 const ok = (name, condition, detail = '') => {
@@ -68,6 +69,38 @@ ok('weights.regret_zero', routeRegret({ chosen: 1, alternatives: [0.8] }) === 0)
 ok('weights.regret_half', routeRegret({ chosen: 0.5, alternatives: [1] }) === 0.5, String(routeRegret({ chosen: 0.5, alternatives: [1] })))
 ok('weights.reject_rate', contractRejectRate([{ status: 'complete' }, { status: 'invalid_contract' }, {}, {}]) === 0.25)
 ok('weights.context_loss', contextLossRate([{ notes: 3, dropped: 1 }, { notes: 1, dropped: 1 }]) === 0.3333, String(contextLossRate([{ notes: 3, dropped: 1 }, { notes: 1, dropped: 1 }])))
+// Die Kennzahl hat seit dem Report-Umbau eine echte Quelle
+// (`session.digest`-Events). Ohne Events bleibt sie null, nicht 0 — eine
+// fehlende Messung ist keine perfekte Messung.
+ok('weights.context_loss_no_events', contextLossRate([]) === null && contextLossRate([{ notes: 0, dropped: 0 }]) === null)
+ok('weights.context_loss_event_shape', contextLossRate([
+  { notes: 5, dropped: 5 },
+  { notes: 5, dropped: 5 },
+  { notes: 0, dropped: 0, missing: true },
+]) === 0.5, String(contextLossRate([{ notes: 5, dropped: 5 }, { notes: 5, dropped: 5 }])))
+
+// Jede Schwelle traegt ihren Verbraucher oder ausdruecklich null. Die zwei
+// ohne Verbraucher stehen nicht mehr als stille Zahl in der Tabelle.
+const escalationIds = Object.keys(ESCALATION)
+ok('weights.escalation_consumers',
+  escalationIds.every((id) => Object.prototype.hasOwnProperty.call(ESCALATION[id], 'consumer'))
+  && ESCALATION.errorPressure.consumer === null
+  && ESCALATION.contractRetries.consumer === null
+  && escalationIds.filter((id) => ESCALATION[id].consumer).length >= 4,
+  escalationIds.map((id) => `${id}:${ESCALATION[id].consumer || 'null'}`).join(' '))
+
+// Die Coverage-Zeile behauptete eine Luecke, die es nicht mehr gibt:
+// weight_history wird geschrieben und gelesen.
+const poolSpot = weightCoverage().find((spot) => spot.id === 'routing.pool')
+ok('weights.coverage_pool_history',
+  Boolean(poolSpot) && poolSpot.state === 'connected' && /weight_history/.test(poolSpot.proof || '') && !/fehlte/.test(poolSpot.proof || ''),
+  poolSpot?.proof || 'fehlt')
+
+// Doku-Wahrheit als Test: weighting.mjs behauptete, llm.mjs eskaliere nach
+// derselben Regel. Es importiert ESCALATION nicht einmal.
+const weightingSource = readFileSync(new URL('../lib/weighting.mjs', import.meta.url), 'utf8')
+ok('weights.no_false_llm_claim',
+  !/llm\.mjs eskaliert nach derselben Regel/.test(weightingSource) && /eskaliert NICHT/.test(weightingSource))
 ok('weights.tokens_per_job', tokensPerJob([{ status: 'complete', usage: '{"total_tokens":100}' }, { status: 'complete', tokens: 300 }]) === 200)
 ok('weights.impact_insufficient', weightImpact({ before: [{ ok: true }], after: [{ ok: true }] }).verdict === 'insufficient_samples')
 const impact = weightImpact({

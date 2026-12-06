@@ -1,0 +1,10 @@
+PASS  ledger.attempts_is_jobs — {"attempts":3}
+PASS  ledger.contract_reject_rate — {"rejects":1,"rate":0.3333}
+PASS  ledger.contract_dimension — {"quality":1,"reliability":0.6667,"speed":0.9667,"efficiency":0.9583,"availability":1,"contractValidity":0.6667}
+PASS  ledger.quality_from_jobs — {"quality":1,"reliability":0.6667}
+PASS  ledger.failed_job_quality_zero — {"quality":0,"reliability":0,"speed":0.5,"efficiency":0.5,"availability":0,"contractValidity":0.5}
+PASS  ledger.no_orphan_rows — 2 Zeilen aus dem Ledger
+PASS  ledger.rebuild_idempotent
+PASS  ledger.incremental_from_ledger — {"attempts":4,"contractValidity":0.75}
+PASS  ledger.rank_penalizes_rejects — ["clean:0.96904","rejects:0.82904"]
+Ledger-Pruefungen gruen (S4: Job-Ergebnisse sind die Score-Wahrheit)

@@ -19,6 +19,9 @@ services:
       FACTORY_RUN_SOURCE: docker
       FACTORY_HOST: 0.0.0.0
       FACTORY_PORT: "7717"
+      # Pflicht, sobald der Daemon nicht auf Loopback lauscht: ohne Token
+      # verweigert er den Start. Wert kommt aus der Umgebung, nie aus dem Repo.
+      FACTORY_TOKEN: "${FACTORY_TOKEN:?FACTORY_TOKEN muss gesetzt sein: der Daemon lauscht auf 0.0.0.0}"
       FACTORY_SECRETS_DIR: /run/secrets
       # E ist explizit schreibbar und nur ueber den separaten Mount erreichbar.
       # W bleibt read-only; kein stiller Wechsel zwischen beiden.

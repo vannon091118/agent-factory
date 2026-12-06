@@ -63,13 +63,8 @@ Tokenizer, Denken, Embedding/Rerank, RPM/TPM, Quelle/Trust), `capability-store.m
 den persistenten Snapshot, `model-router.mjs` Provider-Spread, Reservierungen und Score-Lernen,
 `session-repo.mjs` Sessions und den budgetierten Kontext-Digest sowie
 `config-view.mjs` die Provider-/Key-Ansicht. Die UI liegt in `ui/index.html` (Layout),
-`ui/theme.css` (Fläche und Mobile), `ui/app.js` als Einstieg sowie den ES-Modulen
-`ui/core.js`, `ui/config.js`, `ui/format.js`, `ui/cast.js`, `ui/characters.js`,
-`ui/domain.js`, `ui/graph.js`, `ui/panels.js`, `ui/release.js` und
-`ui/release-domain.js`; der Server liefert sie unter `/ui.css`, `/ui.js` und
-`/ui/<name>.js`. Die neun Chibi-Gesichter liegen als `ui/char-01.jpg` … `ui/char-09.jpg`
-daneben und gehen über dieselbe Allowlist (`/ui/<name>.<js|jpg|png|webp|svg|woff2>`,
-kein Pfad, kein Ordner); Bilder werden eine Stunde gecacht, Module nicht. Der Leitstand aktualisiert
+`ui/theme.css`, `ui/app.js` als Einstieg sowie `ui/core.js` und `ui/config.js` als ES-Module;
+der Server liefert sie unter `/ui.css`, `/ui.js` und `/ui/*.js`. Der Leitstand aktualisiert
 Status und Trace per Polling (1 s); `/api/events` bleibt als SSE-Endpunkt für externe
 Clients verfügbar, die UI öffnet aber keinen EventSource mehr.
 
@@ -542,6 +537,16 @@ Provider konkurriert mit seiner Capability statt mit einer Key-Anzahl. Ein
 gesperrter Key beendet den Versuch nicht (A2): erst die nächste Route der
 Rangfolge, bei erschöpfter Kette ein begrenzter Warteversuch (`config.keyWaitMs`,
 Default 5000 ms), danach der Fehler. Auth ist `bearer`, `x-api-key` oder `none`.
+Gelernt wird seit S4 aus dem Job-Ledger, nicht aus Provider-Versuchen: `jobs` ist
+die Quelle, `model_scores` die Ableitung (`factory/lib/job-ledger.mjs`,
+`recordJobOutcome()`, `rebuildModelScores()`). `quality` kommt aus dem
+Job-Ergebnis, `contractValidity` (1 − Anteil Jobs ohne gültigen Contract) ist die
+sechste Vektor-Dimension; `contractRejectRate` wird daraus abgeleitet und nicht
+gespeichert. Ein ungültiger Contract ist auch eine Aussage über die Route: nach dem
+ersten Fehlschlag verlässt sie die Kette (`routing.contract_advance` im Trace), der
+nächste Versuch geht auf den nächsten Kandidaten. Bleibt nur eine Route übrig, läuft
+der Format-Retry auf ihr — ein kaputter JSON-Block ist dort reparierbar, ein
+strukturell unfähiges Modell nicht.
 `max_tokens`, Tool-Support und Kontextfenster kommen aus dem Template; optionale Header
 (z. B. OpenRouter `X-Title`) stehen im Template. Die Modell-Allowlist ist ein Overlay:
 `factory/providers/index.json` liefert die Default-Modelle, `provider_models` in SQLite
@@ -664,3 +669,25 @@ von dort. Der Container schreibt ausschließlich nach `/data`, nie in den Projek
 - Die Patch-Schnittstelle ist ein Operator-Pfad, kein Modellwerkzeug und kein Shell-Ersatz: Ziel-Root nur per `FACTORY_PATCH_ROOT`, JSON-Daten statt Skripten, Rollback-Journal statt stillem Halbzustand. Gegen Stromausfall mitten im Rename ist sie nicht atomar.
 - Kein Streaming der Modellantwort — der Job ist asynchron, die UI liest den Trace.
 - SQLite reicht für einen Einzelplatz, nicht für Mehrbenutzerbetrieb.
+
+**Sicherheit und Release-Budget (P2):** Auf einer exponierten Bindung (`FACTORY_HOST`
+nicht Loopback) startet der Daemon nur mit `FACTORY_TOKEN`; alle mutierenden `/api/`-Routen
+verlangen dann `Authorization: Bearer <token>` oder `x-factory-token`, zeitkonstant
+verglichen. Wildcard-Origins (`0.0.0.0`, `::`, leer) werden immer abgewiesen. Auf Loopback
+gilt der Token nicht automatisch, weil die UI keinen sendet — `FACTORY_TOKEN_REQUIRED=1`
+schaltet ihn lokal scharf, `FACTORY_ALLOW_INSECURE_BIND=1` ist ausdrücklich nur für
+Wegwerf-Teststacks. `prepareMissionRelease` läuft nach der Lock-Freigabe mit einem
+Gesamtbudget (`FACTORY_RELEASE_SNAPSHOT_MS`, Default 20000) statt 30 s pro git-Aufruf;
+ein Budgetriss blockt die Mission mit Grund, statt den Event-Loop stillzulegen.
+
+**RPM-Wartezeit (P3):** Ein gesperrter Schlüssel sagt jetzt, **wann** er wieder frei ist
+(`retryAfterMs` aus dem gleitenden Fenster, inklusive inflight). Der Wartepfad nimmt
+`min(retryAfterMs, keyWaitMs)` — `keyWaitMs` ist eine Obergrenze (Default 60000,
+`FACTORY_KEY_WAIT_MS`), keine fixe 5 s mehr. Danach geht es zur nächsten Route, erst
+danach Exit 3 mit Grund. Das Fenster ist `FACTORY_RPM_WINDOW_MS` (Default 60000) und
+existiert nur, damit Tests ein kurzes Fenster fahren können — im Betrieb nicht setzen.
+
+**Fenster-Override (P4):** `FACTORY_RPM_WINDOW_MS` wirkt nur mit `FACTORY_TEST_MODE=1`
+oder `NODE_ENV=test`; sonst wird der Wert verworfen, eine Warnung mit Wert und Restfenster
+geloggt und mit 60000 gerechnet. `FACTORY_KEY_WAIT_MS` bleibt frei einstellbar — eine
+kleine Obergrenze ist eine Betreiberentscheidung, sie führt nur früher zu Exit 3.

@@ -4,7 +4,10 @@
 // Die Pool-Praeferenz kommt aus weighting.mjs: eine Definition, keine Kopie.
 import { preferenceBonus } from './weighting.mjs'
 
-export const VECTOR_DIMENSIONS = ['quality', 'reliability', 'speed', 'efficiency', 'availability']
+// `contractValidity` ist die S4-Dimension: 1 - Anteil Jobs ohne gueltigen
+// Contract. Sie heisst bewusst nicht `contractRejectRate`, weil jede Dimension
+// dieses Vektors "hoeher ist besser" bedeutet; die Rate steht in modelScores().
+export const VECTOR_DIMENSIONS = ['quality', 'reliability', 'speed', 'efficiency', 'availability', 'contractValidity']
 
 export const DEFAULT_VECTOR = Object.freeze({
   quality: 0.5,
@@ -12,28 +15,33 @@ export const DEFAULT_VECTOR = Object.freeze({
   speed: 0.5,
   efficiency: 0.5,
   availability: 0.5,
+  contractValidity: 0.5,
 })
 
 export const DEFAULT_WEIGHTS = Object.freeze({
-  quality: 0.4,
-  reliability: 0.22,
-  speed: 0.12,
-  efficiency: 0.08,
-  availability: 0.18,
+  quality: 0.36,
+  reliability: 0.198,
+  speed: 0.108,
+  efficiency: 0.072,
+  availability: 0.162,
+  contractValidity: 0.1,
 })
 
 // Gewichtung je Aufgabenklasse. Die Summe bleibt 1, damit vectorScore
 // zwischen Scopes vergleichbar bleibt. Persistierte Overrides (meta
 // routing_weights) schlagen diese Defaults, nicht umgekehrt.
+// S4: `contractValidity` bekommt in jedem Scope Gewicht; die bisherigen
+// Dimensionen werden dafuer gleichmaessig auf die verbleibende Masse skaliert,
+// damit die Summe 1 bleibt und kein Scope still umpriorisiert wird.
 export const SCOPE_WEIGHTS = Object.freeze({
-  orchestration: { quality: 0.28, reliability: 0.24, speed: 0.26, efficiency: 0.1, availability: 0.12 },
-  coding: { quality: 0.32, reliability: 0.18, speed: 0.24, efficiency: 0.14, availability: 0.12 },
-  research: { quality: 0.46, reliability: 0.2, speed: 0.1, efficiency: 0.08, availability: 0.16 },
-  review: { quality: 0.44, reliability: 0.26, speed: 0.08, efficiency: 0.06, availability: 0.16 },
-  test: { quality: 0.28, reliability: 0.3, speed: 0.18, efficiency: 0.08, availability: 0.16 },
-  planning: { quality: 0.42, reliability: 0.24, speed: 0.12, efficiency: 0.06, availability: 0.16 },
-  general: { quality: 0.4, reliability: 0.22, speed: 0.12, efficiency: 0.08, availability: 0.18 },
-  publish: { quality: 0.36, reliability: 0.28, speed: 0.12, efficiency: 0.08, availability: 0.16 },
+  orchestration: { quality: 0.2408, reliability: 0.2064, speed: 0.2236, efficiency: 0.086, availability: 0.1032, contractValidity: 0.14 },
+  coding: { quality: 0.288, reliability: 0.162, speed: 0.216, efficiency: 0.126, availability: 0.108, contractValidity: 0.1 },
+  research: { quality: 0.4324, reliability: 0.188, speed: 0.094, efficiency: 0.0752, availability: 0.1504, contractValidity: 0.06 },
+  review: { quality: 0.3872, reliability: 0.2288, speed: 0.0704, efficiency: 0.0528, availability: 0.1408, contractValidity: 0.12 },
+  test: { quality: 0.2576, reliability: 0.276, speed: 0.1656, efficiency: 0.0736, availability: 0.1472, contractValidity: 0.08 },
+  planning: { quality: 0.3864, reliability: 0.2208, speed: 0.1104, efficiency: 0.0552, availability: 0.1472, contractValidity: 0.08 },
+  general: { quality: 0.368, reliability: 0.2024, speed: 0.1104, efficiency: 0.0736, availability: 0.1656, contractValidity: 0.08 },
+  publish: { quality: 0.3312, reliability: 0.2576, speed: 0.1104, efficiency: 0.0736, availability: 0.1472, contractValidity: 0.08 },
 })
 
 // Persistierte Overrides sind ein Zusatz, keine Kopie des Codes: fehlt ein

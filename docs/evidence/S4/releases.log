@@ -1,0 +1,24 @@
+PASS  release.prepare — ready/2/main
+PASS  release.diff — diff --git a/app.txt b/app.txt
+index 5626abf..814f4a4 100644
+--- a/app.txt
++++ b
+PASS  release.evidence — Fertig: 1 Schritte · 2 Dateien · Evidenz: app.txt:2
+PASS  release.loop_advance — ready/manual
+PASS  release.mission_complete_no_second_gate — kein Doppel-Gate
+PASS  release.flat_after_mission_gate — neues Gate fuer neuen Lauf
+PASS  release.stale_snapshot_blocked — Arbeitsbaum hat sich seit der Freigabe geaendert; bitte Diff neu pruefen
+PASS  release.snapshot_refresh — release-mxbp4jnq-0728ff/ready
+PASS  release.running_recovery — 1
+PASS  release.tone — 1 Schritte, 2 Dateien, kein Wunder: · Evidenz: app.txt:2
+PASS  release.commit_push — complete/15bc21fe/15bc21fe
+PASS  release.identity — VANNON091118 <vannon.fs1993@gmail.com>
+PASS  release.background — {"state":"complete","trigger":"human","startedAt":"2026-12-06T10:25:58.226Z","finishedAt":"2026-12-06T10:25:58.313Z","distill":{"skipped":false,"noteId":"note-mxbp4k4j-876ad8","weight":1},"selfImprovement":{"skipped":fal
+PASS  release.second_cycle — ready/126
+PASS  release.autonomous_holds_main — ready/autonomous
+PASS  release.autonomous_awaiting_pr — awaiting_pr/autonomous
+PASS  release.pr_retry_no_commit — release_blocked/true
+FAIL  release.branch_binding — GitHub CLI (gh) ist nicht installiert; PR nicht ausgefuehrt
+PASS  release.missing_remote_blocked — blocked/Remote missing-remote fehlt
+PASS  release.secret_not_rendered — blocked/0
+Release-Pruefungen: 1 FAIL

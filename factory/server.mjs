@@ -29,6 +29,7 @@ import {
   deleteKey, fetchProviderModels, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
 } from './lib/provider-settings.mjs'
 import { badRequest as bad } from './lib/domain/errors.mjs'
+import { timingSafeEqual } from 'node:crypto'
 import {
   approveRelease, getRelease, listReleases, prepareMissionRelease, prepareSessionRelease,
   releaseApiConfig, saveReleaseConfig, setReleaseTone,
@@ -40,6 +41,27 @@ import {
 
 const PORT = Number(process.env.FACTORY_PORT || config.port || 7717)
 const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
+// Auth fuer mutierende Routen. Bisher schuetzte nur der Same-Origin-Guard, und
+// der steigt ohne Origin-Header sofort aus: `curl` auf denselben Host schrieb
+// Keys, Jobs und Releases ohne jede Pruefung. Ein Token schliesst genau diese
+// Luecke; auf Loopback bleibt es optional, weil dort nur die eigene Maschine
+// zugreift.
+const TOKEN = String(process.env.FACTORY_TOKEN || '').trim()
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost'])
+// Platzhalter-Bindungen sind keine Adresse: sie taugen weder als Origin noch
+// als Vergleichswert. `0.0.0.0` in einer Origin ist immer falsch, auch wenn
+// der Prozess genau darauf lauscht.
+const WILDCARD_HOSTS = new Set(['0.0.0.0', '::', '[::]', ''])
+const EXPOSED_BIND = !LOOPBACK_HOSTS.has(String(HOST))
+// Der Token wird erzwungen, wo er etwas schuetzt: auf einer exponierten
+// Bindung. Auf Loopback bleibt er freiwillig, weil die UI keinen Token
+// mitsendet und ein erzwungener Token dort nur die eigene Oberflaeche
+// aussperrt. Wer ihn auch lokal will, setzt FACTORY_TOKEN_REQUIRED=1.
+const TOKEN_REQUIRED = String(process.env.FACTORY_TOKEN_REQUIRED || '') === '1'
+const TOKEN_ENFORCED = Boolean(TOKEN) && (EXPOSED_BIND || TOKEN_REQUIRED)
+// Test-Ausnahme, absichtlich laut und nicht still: nur fuer Suiten, die einen
+// exponierten Bind brauchen, ohne Auth zu testen.
+const ALLOW_INSECURE_BIND = String(process.env.FACTORY_ALLOW_INSECURE_BIND || '') === '1'
 const UI = new URL('./ui/index.html', import.meta.url)
 const UI_CSS = new URL('./ui/theme.css', import.meta.url)
 const UI_JS = new URL('./ui/app.js', import.meta.url)
@@ -69,13 +91,60 @@ async function bodyOf(req) {
   }
 }
 
+// Job-Eingaben werden geprueft, bevor sie in die Queue gehen. Ohne diese
+// Pruefung landet ein 5-MB-Task oder ein Array als context erst in der
+// Job-Zeile und stirbt spaeter am INSERT oder im Router. Grenzen bewusst
+// grosszuegig: 100k Zeichen Task und 20k Zeichen context reichen fuer jeden
+// echten Auftrag und halten die DB-Zeile im Rahmen.
+const JOB_TASK_MAX = 100_000
+const JOB_CONTEXT_MAX = 20_000
+
+function jobInputProblem(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { feld: 'body', text: 'Job-Body muss ein Objekt sein' }
+  }
+  const task = body.task
+  if (typeof task !== 'string' || !task.trim()) return { feld: 'task', text: 'task fehlt oder ist leer' }
+  if (task.length > JOB_TASK_MAX) return { feld: 'task', text: `task zu lang (${task.length} > ${JOB_TASK_MAX} Zeichen)` }
+  const role = body.role
+  if (typeof role !== 'string' || !role.trim()) return { feld: 'role', text: 'role fehlt' }
+  const sessionId = body.sessionId ?? body.session_id ?? null
+  if (sessionId !== null) {
+    if (typeof sessionId !== 'string' || !sessionId.trim()) {
+      return { feld: 'sessionId', text: 'sessionId ist leer' }
+    }
+    const session = getSession(sessionId)
+    if (!session) return { feld: 'sessionId', text: 'Session unbekannt', code: 'not_found' }
+    // Geschlossene Session war schon vorher ein 400 (der Job-Pfad in
+    // `queuedJob` wirft `bad_request`); die Tuer bleibt bei diesem Code und
+    // ergaenzt nur das Feld, statt still auf 409 umzustellen.
+    if (session.state !== 'active') {
+      return { feld: 'sessionId', text: 'Session ist geschlossen' }
+    }
+  }
+  if (body.context !== undefined && body.context !== null) {
+    // Bestands-Clients schicken einen String; Objekte sind erlaubt und werden
+    // serialisiert. Alles andere (Array, Zahl, Boolean) ist kein Kontext.
+    const isObject = typeof body.context === 'object' && !Array.isArray(body.context)
+    if (typeof body.context !== 'string' && !isObject) {
+      return { feld: 'context', text: 'context muss String oder Objekt sein' }
+    }
+    const size = typeof body.context === 'string' ? body.context.length : JSON.stringify(body.context).length
+    if (size > JOB_CONTEXT_MAX) return { feld: 'context', text: `context zu gross (${size} > ${JOB_CONTEXT_MAX} Zeichen)` }
+  }
+  return null
+}
+
 // Die UI laeuft auf derselben Origin; ein fremder Browser-Tab soll keine Jobs,
 // Freigaben oder Keys schreiben. Verglichen wird gegen die gebundene Adresse,
 // nicht gegen den angreifbaren Host-Header (DNS-Rebinding).
 const SAME_ORIGIN_HOSTS = new Set([
-  `${HOST}:${PORT}`,
+  // Nur eine echte Bindungsadresse ist eine Origin. Wildcards fliegen raus.
+  ...(WILDCARD_HOSTS.has(String(HOST)) ? [] : [`${HOST}:${PORT}`]),
   `127.0.0.1:${PORT}`,
   `localhost:${PORT}`,
+  `[::1]:${PORT}`,
+  `::1:${PORT}`,
   // Preview-/LAN-Origins kommen ausschliesslich aus einer expliziten Liste.
   // Der Host-Header bleibt unbenutzt: ein DNS-Rebinding darf sich hier nicht
   // selbst erlauben, nur weil es den Host-Header faelscht.
@@ -85,6 +154,25 @@ const SAME_ORIGIN_HOSTS = new Set([
     .filter(Boolean),
 ])
 
+// Zeitkonstanter Vergleich: ein Token darf nicht ueber Antwortzeiten ratbar
+// werden. Laengen ungleich ist sofort falsch, das ist kein Geheimnis.
+function sameSecret(given, expected) {
+  const a = Buffer.from(String(given || ''))
+  const b = Buffer.from(String(expected || ''))
+  return a.length === b.length && a.length > 0 && timingSafeEqual(a, b)
+}
+
+function requireToken(req) {
+  if (!TOKEN_ENFORCED) return
+  const header = String(req.headers.authorization || '')
+  const bearer = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
+  const direct = String(req.headers['x-factory-token'] || '').trim()
+  const given = bearer || direct
+  if (!given || !sameSecret(given, TOKEN)) {
+    throw Object.assign(new Error('Token fehlt oder ungueltig'), { code: 'forbidden' })
+  }
+}
+
 function requireSameOrigin(req) {
   const origin = req.headers.origin
   if (!origin) return
@@ -92,9 +180,16 @@ function requireSameOrigin(req) {
     throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
   }
   let host = null
+  let hostname = null
   try {
-    host = new URL(origin).host
+    const parsed = new URL(origin)
+    host = parsed.host
+    hostname = parsed.hostname
   } catch {}
+  // Eine Wildcard ist keine Origin, egal was in der Allowlist steht.
+  if (WILDCARD_HOSTS.has(String(hostname)) || WILDCARD_HOSTS.has(String(host))) {
+    throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
+  }
   if (!host || !SAME_ORIGIN_HOSTS.has(host)) {
     throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
   }
@@ -146,7 +241,12 @@ async function handle(req, res) {
   // Eine Stelle fuer alle mutierenden API-Routen. Ein einzelner vergessener
   // Handler ist damit kein offenes Fenster mehr.
   const mutating = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS'
-  if (mutating && route.startsWith('/api/')) requireSameOrigin(req)
+  if (mutating && route.startsWith('/api/')) {
+    // Token zuerst: ohne gueltiges Token wird nichts gelesen, nichts geparst,
+    // nichts geschrieben. Der Origin-Guard bleibt als zweite Wand bestehen.
+    requireToken(req)
+    requireSameOrigin(req)
+  }
 
   if (route === '/' || route === '/index.html') {
     const html = await readFile(UI, 'utf8')
@@ -478,9 +578,28 @@ async function handle(req, res) {
 
   if (route === '/api/jobs' && req.method === 'POST') {
     const body = await bodyOf(req)
+    const problem = jobInputProblem(body)
+    if (problem) {
+      throw Object.assign(new Error(problem.text), { code: problem.code || 'bad_request', feld: problem.feld })
+    }
+    // Rollen-Vorpruefung an der Tuer: `ensureKnownRoles` wirft im Orchestrator mit
+    // `bad_request`, aber ohne Feldnamen — der Client muesste raten. Dieselbe
+    // Liste und derselbe Wortlaut wie dort, damit Status und Text unveraendert
+    // bleiben und nur `feld` dazukommt.
+    if (typeof body.role === 'string') {
+      const known = await rolesList()
+      const role = body.role.trim()
+      if (role && !(known.roles || []).includes(role)) {
+        throw Object.assign(new Error(`Rolle unbekannt: ${role}`), { code: 'bad_request', feld: 'role' })
+      }
+    }
+    if (body.sessionId === undefined && body.session_id !== undefined) body.sessionId = body.session_id
+    if (body.context && typeof body.context === 'object') body.context = JSON.stringify(body.context)
     if (body.model) {
       const provider = activeProvider()
-      if (!modelIsValid(provider, String(body.model))) throw bad(`Modell nicht im Template: ${provider.id}`)
+      if (!modelIsValid(provider, String(body.model))) {
+        throw Object.assign(new Error(`Modell nicht im Template: ${provider.id}`), { code: 'bad_request', feld: 'model' })
+      }
     }
     const created = await enqueue(body)
     return json(res, 202, created)
@@ -659,7 +778,11 @@ const server = http.createServer((req, res) => {
       patch_disabled: 409, patch_conflict: 409, stale_plan: 409, patch_locked: 409,
       patch_failed: 409, path_blocked: 400, patch_invalid: 400,
     }[error.code] || 500
-    json(res, code, { error: error.message, code: error.code || null })
+    // `feld` nennt das abgelehnte Eingabefeld, damit ein Client nicht raten muss,
+    // welcher Teil seines Bodys falsch war. Fehlt es, bleibt das Format wie vorher.
+    const payload = { error: error.message, code: error.code || null }
+    if (error.feld) payload.feld = error.feld
+    json(res, code, payload)
   })
 })
 
@@ -667,6 +790,20 @@ const PID_FILE = path.join(path.dirname(dbInfo().file), 'pid.json')
 const dbLabel = () => {
   const rel = path.relative(ROOT, dbInfo().file)
   return rel.startsWith('..') ? dbInfo().file : rel
+}
+
+// Fail-closed: ein exponierter Bind ohne Token ist ein offenes Schreibrecht
+// fuer jeden im Netz. Lieber kein Start als ein stiller. Die Test-Ausnahme
+// muss explizit gesetzt und im Log sichtbar sein.
+if (EXPOSED_BIND && !TOKEN && !ALLOW_INSECURE_BIND) {
+  console.error(
+    `factory: Bindung ${HOST}:${PORT} ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. `
+    + 'Setze FACTORY_TOKEN (Bearer/x-factory-token) oder, ausschliesslich fuer Tests, FACTORY_ALLOW_INSECURE_BIND=1.',
+  )
+  process.exit(1)
+}
+if (EXPOSED_BIND && !TOKEN && ALLOW_INSECURE_BIND) {
+  console.warn(`factory: WARNUNG ${HOST}:${PORT} ohne Token (FACTORY_ALLOW_INSECURE_BIND=1) — nur fuer Tests.`)
 }
 
 server.listen(PORT, HOST, async () => {

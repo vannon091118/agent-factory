@@ -926,10 +926,16 @@ async function main() {
       AGENT_KEYS: ""
       AGENT_KEYS_FILE: ""`
     mkdirSync(TMP, { recursive: true })
+    // Der Container bindet auf 0.0.0.0 (docker-compose.yml). Seit der Auth-Pflicht
+    // bricht der Daemon dort ohne FACTORY_TOKEN beim Start ab. Ein Token waere hier
+    // ein Umbau aller Request-Helfer in einem Lauf, der ohne Docker nicht pruefbar
+    // ist; deshalb der ausdrueckliche Test-Schalter. Der Port ist nur an
+    // 127.0.0.1:hostPort gemappt, der Stack ist wegwerfbar — NIE Produktion.
     writeFileSync(OVERRIDE, `services:
   daemon:
     environment:
 ${providerBlock}
+      FACTORY_ALLOW_INSECURE_BIND: "1"
       FACTORY_WORKERS: "1"
       FACTORY_WORKSPACES: "W=/workspaces/W"
 `, { mode: 0o600 })
@@ -956,6 +962,33 @@ ${providerBlock}
     if (mapped.status !== 0 || !mapping.includes(`127.0.0.1:${hostPort}`)) throw new Error(`Portmapping fehlt: ${mapping || 'leer'}`)
     base = `http://127.0.0.1:${hostPort}`
     await waitHealth(base)
+    // Der Pool ist die Routing-Wahrheit: eine frische DB seedet nicht
+    // (`db.mjs:418–419`), und das Env-Modell ist seit S1 nur Praeferenz
+    // (`model-router.mjs:139–143`). Ohne Eintrag bleibt `routableModels` leer,
+    // `selection.model` null und `orchestrator.mjs:763` wirft "kein routbares
+    // Pool-Modell" — alle acht Faelle starben daran, nicht am Docker-Setup.
+    const seededModels = LIVE
+      ? [{ provider: 'nvidia', model: LIVE_MODEL }]
+      : fallbackCase
+        // Beide Fallback-Faelle routen nvidia (429/keys_busy) nach agnes; ohne
+        // den Agnes-Eintrag gaebe es kein Ziel fuer den echten Fallback.
+        ? [
+            { provider: 'nvidia', model: 'nvidia/nemotron-3.5-lightning-30b-a3b' },
+            { provider: 'agnes', model: 'agnes-2.5-flash' },
+          ]
+        : [{ provider: 'lmstudio', model: 'docker-stub-model' }]
+    for (const entry of seededModels) {
+      const seeded = await fetch(`${base}/api/config/models`, {
+        method: 'POST',
+        headers: { Origin: base, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...entry, pool: true }),
+        signal: AbortSignal.timeout(30000),
+      })
+      const saved = await seeded.json().catch(() => ({}))
+      if (!seeded.ok || !saved.saved) {
+        throw new Error(`Pool-Seed ${entry.provider}/${entry.model} fehlgeschlagen: HTTP ${seeded.status} ${JSON.stringify(saved).slice(0, 200)}`)
+      }
+    }
     if (process.env.FACTORY_DOCKER_E2E_SELF_SIGNAL) {
       const signal = process.env.FACTORY_DOCKER_E2E_SELF_SIGNAL === 'kill' ? 'SIGKILL' : 'SIGINT'
       process.kill(process.pid, signal)

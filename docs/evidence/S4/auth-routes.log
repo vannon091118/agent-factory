@@ -1,0 +1,15 @@
+PASS  auth.bind_without_token_refused — exit=1 · factory: Bindung 0.0.0.0:35193 ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. Setze FACTORY_TOKEN (Bearer/x-factory-token) oder, ausschliesslich fuer Tests, FACTORY_ALLOW_INSECURE_BIND=1.
+PASS  auth.refusal_names_token — factory: Bindung 0.0.0.0:35193 ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. Setze FACTORY_TOKEN (Bearer/x-factory-token) oder, ausschliesslich fuer Tests, FACTORY_ALLOW_INSECURE_BIND=1.
+PASS  auth.health_without_token — GET bleibt frei
+PASS  auth.write_without_token_403 — status=403 · Token fehlt oder ungueltig
+PASS  auth.wrong_token_403 — status=403
+PASS  auth.bearer_accepted — status=201 · id=ae29c6
+PASS  auth.header_token_accepted — status=201 · id=f18b38
+PASS  auth.denied_writes_not_persisted — sessions=2 (2 erwartet: Bearer + Header)
+PASS  auth.token_not_logged — Token steht nicht im Log
+PASS  auth.wildcard_origin_rejected — status=403 · Origin nicht erlaubt
+PASS  auth.loopback_origin_accepted — status=201
+PASS  auth.loopback_without_token_ok — status=201
+PASS  auth.loopback_token_does_not_lock_ui — status=201
+PASS  auth.token_required_switch — anon=403 authed=201
+Auth-Pruefungen gruen (Token greift, Loopback bleibt offen)

@@ -48,10 +48,23 @@ const EXPECTED = {
   e2e: 80,
   models: 62,
   modelsUi: 35,
-  weights: 35,
+  weights: 40,
   fallback: 6,
   keyless: 7,
   cooldown: 4,
+  ledger: 9,
+  contractAdvance: 8,
+  gate: 20,
+  exhausted: 8,
+  missionOrphan: 7,
+  cancelLedger: 8,
+  routeProvenance: 8,
+  releaseLock: 10,
+  auth: 14,
+  routingMetrics: 12,
+  rpmWindow: 12,
+  missionMarkers: 13,
+  jobInput: 15,
   patches: 67,
   graph: 22,
   patchesApi: 22,
@@ -60,7 +73,7 @@ const EXPECTED = {
   empty: 1,
 }
 
-const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0, fallback: 0, keyless: 0, cooldown: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
+const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0, fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0, exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0, auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
 let failed = false
 const wantsDocker = process.argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
 // Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
@@ -224,6 +237,123 @@ if (cooldown.pass !== EXPECTED.cooldown || cooldown.fail !== 0) {
   counts.cooldown = cooldown.pass
 }
 
+// 3f. S4: Scores kommen aus dem Job-Ledger, contractRejectRate ist eine Dimension.
+const ledger = run('ledger', 'job-ledger.mjs', process.env, 60000)
+if (ledger.pass !== EXPECTED.ledger || ledger.fail !== 0) {
+  console.error(`Verifikation ledger: erwartet ${EXPECTED.ledger} PASS, war ${ledger.pass} PASS/${ledger.fail} FAIL`)
+  failed = true
+} else {
+  counts.ledger = ledger.pass
+}
+
+// 3g. Contract-Advance: die erste ungueltige Route verlaesst die Kette.
+const contractAdvance = run('contractAdvance', 'contract-advance.mjs', process.env, 180000)
+if (contractAdvance.pass !== EXPECTED.contractAdvance || contractAdvance.fail !== 0) {
+  console.error(`Verifikation contractAdvance: erwartet ${EXPECTED.contractAdvance} PASS, war ${contractAdvance.pass} PASS/${contractAdvance.fail} FAIL`)
+  failed = true
+} else {
+  counts.contractAdvance = contractAdvance.pass
+}
+
+// 3g2. Gate: Evidenz ist auflösbar, Warnungen schlagen durch, Blatt-Regel bleibt.
+const gate = run('gate', 'contract-gate.mjs', process.env, 120000)
+if (gate.pass !== EXPECTED.gate || gate.fail !== 0) {
+  console.error(`Verifikation gate: erwartet ${EXPECTED.gate} PASS, war ${gate.pass} PASS/${gate.fail} FAIL`)
+  failed = true
+} else {
+  counts.gate = gate.pass
+}
+
+// 3h. Erschoepfte Route: kein Schluessel ist Exit 3, kein Codefehler.
+const exhausted = run('exhausted', 'routing-exhausted.mjs', process.env, 180000)
+if (exhausted.pass !== EXPECTED.exhausted || exhausted.fail !== 0) {
+  console.error(`Verifikation exhausted: erwartet ${EXPECTED.exhausted} PASS, war ${exhausted.pass} PASS/${exhausted.fail} FAIL`)
+  failed = true
+} else {
+  counts.exhausted = exhausted.pass
+}
+
+// 3i. Verwaiste Stufe: Mission+Stufen geschrieben, Einordnung nie passiert.
+const missionOrphan = run('missionOrphan', 'mission-orphan-stage.mjs', process.env, 180000)
+if (missionOrphan.pass !== EXPECTED.missionOrphan || missionOrphan.fail !== 0) {
+  console.error(`Verifikation missionOrphan: erwartet ${EXPECTED.missionOrphan} PASS, war ${missionOrphan.pass} PASS/${missionOrphan.fail} FAIL`)
+  failed = true
+} else {
+  counts.missionOrphan = missionOrphan.pass
+}
+
+// 3j. Cancel landet im Ledger: terminal heisst sichtbar, aber kein Contract-Urteil.
+const cancelLedger = run('cancelLedger', 'cancel-ledger.mjs', process.env, 180000)
+if (cancelLedger.pass !== EXPECTED.cancelLedger || cancelLedger.fail !== 0) {
+  console.error(`Verifikation cancelLedger: erwartet ${EXPECTED.cancelLedger} PASS, war ${cancelLedger.pass} PASS/${cancelLedger.fail} FAIL`)
+  failed = true
+} else {
+  counts.cancelLedger = cancelLedger.pass
+}
+
+// 3k. Provenienz: der Trace nennt den echten Grund, auch wenn nicht gewechselt wird.
+const routeProvenance = run('routeProvenance', 'route-provenance.mjs', process.env, 180000)
+if (routeProvenance.pass !== EXPECTED.routeProvenance || routeProvenance.fail !== 0) {
+  console.error(`Verifikation routeProvenance: erwartet ${EXPECTED.routeProvenance} PASS, war ${routeProvenance.pass} PASS/${routeProvenance.fail} FAIL`)
+  failed = true
+} else {
+  counts.routeProvenance = routeProvenance.pass
+}
+
+// 3l. Release-Snapshot ohne spawnSync: Health antwortet, Budget bricht mit Grund ab.
+const releaseLock = run('releaseLock', 'release-lock.mjs', process.env, 240000)
+if (releaseLock.pass !== EXPECTED.releaseLock || releaseLock.fail !== 0) {
+  console.error(`Verifikation releaseLock: erwartet ${EXPECTED.releaseLock} PASS, war ${releaseLock.pass} PASS/${releaseLock.fail} FAIL`)
+  failed = true
+} else {
+  counts.releaseLock = releaseLock.pass
+}
+
+// 3m. Auth-Pflicht: exponierte Bindung ohne Token startet nicht, mit Token 403/201.
+const auth = run('auth', 'auth-routes.mjs', process.env, 180000)
+if (auth.pass !== EXPECTED.auth || auth.fail !== 0) {
+  console.error(`Verifikation auth: erwartet ${EXPECTED.auth} PASS, war ${auth.pass} PASS/${auth.fail} FAIL`)
+  failed = true
+} else {
+  counts.auth = auth.pass
+}
+
+// 3n. Kennzahlen in /api/routing: null ohne Daten, echte Werte mit Daten.
+const routingMetrics = run('routingMetrics', 'routing-metrics.mjs', process.env, 180000)
+if (routingMetrics.pass !== EXPECTED.routingMetrics || routingMetrics.fail !== 0) {
+  console.error(`Verifikation routingMetrics: erwartet ${EXPECTED.routingMetrics} PASS, war ${routingMetrics.pass} PASS/${routingMetrics.fail} FAIL`)
+  failed = true
+} else {
+  counts.routingMetrics = routingMetrics.pass
+}
+
+// 3o. RPM-Fenster: die Wartezeit kommt aus dem gleitenden Fenster, nicht aus 5 s.
+const rpmWindow = run('rpmWindow', 'rpm-window.mjs', process.env, 240000)
+if (rpmWindow.pass !== EXPECTED.rpmWindow || rpmWindow.fail !== 0) {
+  console.error(`Verifikation rpmWindow: erwartet ${EXPECTED.rpmWindow} PASS, war ${rpmWindow.pass} PASS/${rpmWindow.fail} FAIL`)
+  failed = true
+} else {
+  counts.rpmWindow = rpmWindow.pass
+}
+
+// 3p. Missions-Marker: bedingtes Schreiben statt Zustand ueberschreiben.
+const missionMarkers = run('missionMarkers', 'mission-markers.mjs', process.env, 180000)
+if (missionMarkers.pass !== EXPECTED.missionMarkers || missionMarkers.fail !== 0) {
+  console.error(`Verifikation missionMarkers: erwartet ${EXPECTED.missionMarkers} PASS, war ${missionMarkers.pass} PASS/${missionMarkers.fail} FAIL`)
+  failed = true
+} else {
+  counts.missionMarkers = missionMarkers.pass
+}
+
+// 3q. Job-Eingabe: die Tuer validiert, statt spaeter im Router zu sterben.
+const jobInput = run('jobInput', 'job-input.mjs', process.env, 180000)
+if (jobInput.pass !== EXPECTED.jobInput || jobInput.fail !== 0) {
+  console.error(`Verifikation jobInput: erwartet ${EXPECTED.jobInput} PASS, war ${jobInput.pass} PASS/${jobInput.fail} FAIL`)
+  failed = true
+} else {
+  counts.jobInput = jobInput.pass
+}
+
 // 4. Jeder Rotationsfall einmal, ohne den persistenten Zeiger zu verschieben.
 for (const [index, caseId] of ROTATION_CASES.entries()) {
   const env = { ...process.env, FACTORY_TEST_CASE: String(index) }
@@ -279,7 +409,7 @@ if (!wantsDocker && !dockerOnly) {
   if (counts.docker !== EXPECTED.docker) failed = true
 }
 
-console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} weights=${part(counts.weights, EXPECTED.weights)} fallback=${part(counts.fallback, EXPECTED.fallback)} keyless=${part(counts.keyless, EXPECTED.keyless)} cooldown=${part(counts.cooldown, EXPECTED.cooldown)} patches=${part(counts.patches, EXPECTED.patches)} graph=${part(counts.graph, EXPECTED.graph)} patchesApi=${part(counts.patchesApi, EXPECTED.patchesApi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
+console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} weights=${part(counts.weights, EXPECTED.weights)} fallback=${part(counts.fallback, EXPECTED.fallback)} keyless=${part(counts.keyless, EXPECTED.keyless)} cooldown=${part(counts.cooldown, EXPECTED.cooldown)} ledger=${part(counts.ledger, EXPECTED.ledger)} advance=${part(counts.contractAdvance, EXPECTED.contractAdvance)} gate=${part(counts.gate, EXPECTED.gate)} exhausted=${part(counts.exhausted, EXPECTED.exhausted)} orphan=${part(counts.missionOrphan, EXPECTED.missionOrphan)} cancel=${part(counts.cancelLedger, EXPECTED.cancelLedger)} provenance=${part(counts.routeProvenance, EXPECTED.routeProvenance)} releaseLock=${part(counts.releaseLock, EXPECTED.releaseLock)} auth=${part(counts.auth, EXPECTED.auth)} metrics=${part(counts.routingMetrics, EXPECTED.routingMetrics)} rpm=${part(counts.rpmWindow, EXPECTED.rpmWindow)} markers=${part(counts.missionMarkers, EXPECTED.missionMarkers)} jobInput=${part(counts.jobInput, EXPECTED.jobInput)} patches=${part(counts.patches, EXPECTED.patches)} graph=${part(counts.graph, EXPECTED.graph)} patchesApi=${part(counts.patchesApi, EXPECTED.patchesApi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
 console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
 console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail}`)
 process.exitCode = failed ? 1 : 0

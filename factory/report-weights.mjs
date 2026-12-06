@@ -6,6 +6,7 @@ import path from 'node:path'
 import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { all } from './lib/db.mjs'
+import { parseDigestEvents } from './lib/session-repo.mjs'
 import {
   WEIGHT_SCALES, PROMPT_TIERS, promptPlan, estimateTokens, preferenceLabel,
   ESCALATION, escalationLevel, weightCoverage,
@@ -51,6 +52,13 @@ const routingEvents = all("SELECT data FROM events WHERE type = 'routing.model' 
   .map((row) => { try { return JSON.parse(row.data) } catch { return null } })
   .filter(Boolean)
 
+// contextLossRate hatte keine Datenquelle, weil niemand den Digest-Lauf
+// protokollierte. Der Report liest jetzt die `session.digest`-Events; fehlen
+// sie, bleibt die Kennzahl ehrlich n/a statt 0.
+const digestEvents = parseDigestEvents(
+  all("SELECT data FROM events WHERE type = 'session.digest' ORDER BY seq DESC LIMIT 500"),
+)
+
 const regrets = routingEvents.map((event) => routeRegret({
   chosen: event.score ?? event.chosen,
   alternatives: Array.isArray(event.alternatives)
@@ -68,6 +76,7 @@ for (const row of noteRows) {
 }
 
 const rejects = contractRejectRate(jobs)
+const contextLoss = contextLossRate(digestEvents)
 const tokenAvg = tokensPerJob(jobs)
 const regretAvg = avg(regrets)
 const trimmed = jobs.filter((job) => Number(job.trimmed) === 1).length
@@ -123,13 +132,14 @@ const payload = {
     routingSamples: regrets.length,
     tokensPerJob: tokenAvg,
     trimmedRate,
-    contextLossRate: null,
+    contextLossRate: contextLoss,
+    digests: digestEvents.length,
     noteBuckets: buckets,
   },
   levels: {
     contractRejectRate: escalationLevel('contractRejectRate', rejects),
     routeRegret: escalationLevel('routeRegret', regretAvg),
-    contextLossRate: escalationLevel('contextLossRate', null),
+    contextLossRate: escalationLevel('contextLossRate', contextLoss),
     noteDropHigh: escalationLevel('noteDropHigh', null),
     promptBudgetUse: escalationLevel('promptBudgetUse', prompt.used / Math.max(1, prompt.budget)),
   },
@@ -182,6 +192,7 @@ console.log(`| Contract-Ablehnungen | ${pct(rejects)} | warn ${pct(ESCALATION.co
 console.log(`| Routing-Regret | ${regretAvg === null ? 'n/a' : regretAvg.toFixed(3)} (${regrets.length} Samples) | warn ${ESCALATION.routeRegret.warn} · eskalieren ${ESCALATION.routeRegret.escalate} |`)
 console.log(`| Tokens je erfolgreichem Job | ${tokenAvg === null ? 'n/a' : tokenAvg} | — |`)
 console.log(`| Kontext gekürzt | ${pct(trimmedRate)} | — |`)
+console.log(`| Kontextverlust im Digest | ${pct(contextLoss)} (${digestEvents.length} Digests) | warn ${pct(ESCALATION.contextLossRate.warn)} · eskalieren ${pct(ESCALATION.contextLossRate.escalate)} |`)
 console.log(`| Notizen niedrig/mittel/hoch | ${buckets.niedrig}/${buckets.mittel}/${buckets.hoch} | — |`)
 console.log('')
 console.log('## 4. Gewichtsänderungen und Wirkung')
@@ -229,6 +240,6 @@ if (!models.length) {
 console.log('')
 console.log('## 7. Nicht gemessen')
 console.log('')
-console.log('- Kontextverlust je Digest wird nicht gespeichert; `contextLossRate` bleibt deshalb n/a, bis der Digest-Lauf protokolliert wird.')
+console.log('- Kontextverlust wird nur dort gemessen, wo ein `session.digest`-Event geschrieben wird. Fehlt der Aufruf, bleibt die Kennzahl n/a — dann fehlt der Messpunkt, nicht die Zahl.')
 console.log('- Embedding-/Vektorähnlichkeit existiert nicht. `embeddingDimensions` ist nur eine deklarierte Capability.')
 console.log('- Ein Urteil über Typografie ist hier nicht möglich: das ist eine visuelle Prüfung, kein SQL-Query.')

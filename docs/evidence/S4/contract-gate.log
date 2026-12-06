@@ -1,0 +1,22 @@
+PASS  evidence.word_rejected — Evidenz-Datei fehlt: x
+PASS  evidence.line_accepted
+PASS  evidence.missing_file_rejected — Evidenz-Datei fehlt: fehlt.txt
+PASS  evidence.object_accepted
+PASS  evidence.escape_rejected — Evidenz-Pfad verlaesst den Arbeitsbaum: ../aussen.txt
+PASS  evidence.format_only_without_root
+PASS  stage.evidence_placeholder_rejected — Evidenz-Datei fehlt: x
+PASS  stage.evidence_valid_accepted
+PASS  stage.final_gate_warning_rejected
+PASS  stage.plan_needs_no_evidence
+PASS  tree.warning_blocks_final_gate — gateFailed=1
+PASS  tree.child_evidence_valid_accepted — gateFailed=0
+PASS  tree.warning_ignored_before_acceptance — gateFailed=0
+PASS  tree.leaf_without_scope_allowed — Blatt braucht laut Schema kein scope/acceptance
+PASS  tree.leaf_with_evidence_no_scope_accepted — Blatt mit Beleg, ohne scope/acceptance
+PASS  tree.leaf_without_evidence_rejected — Evidence-Pflicht gilt auch für Blätter
+PASS  tree.delegating_role_needs_scope — gateFailed=1
+PASS  tree.child_fake_evidence_rejected — gateFailed=1
+PASS  tree.child_fake_evidence_open_at_plan — plan verlangt keine Evidenz
+PASS  tree.repair_still_counts_as_done — replaces_job_id bleibt Reparatur
+
+Contract-Gate-Pruefungen: 20/20 gruen

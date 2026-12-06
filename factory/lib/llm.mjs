@@ -29,7 +29,7 @@ function pinnedRoute(providerId, wantedModel, allowGlobalBase = false) {
   return [{ providerId, model }]
 }
 
-export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
+export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
   const steps = Number(maxSteps || config.maxSteps || 6)
   const toolDefs = toolDefsFor(role)
   // Die Router-Rangfolge ist die Wahrheit. Nur ein direkter Aufruf ohne Liste
@@ -44,12 +44,16 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   }
 
   if (routes[0].providerId !== pinnedProvider) {
+    // Der Grund kommt vom Aufrufer: nach einem Contract-Advance ist die Route
+    // gewechselt, weil das Modell keinen gueltigen Contract geliefert hat, und
+    // nicht, weil ein Schluessel fehlt. Hartkodiertes 'no_key' war eine Luege
+    // im Trace, kein Detail.
     await trace('routing.fallback', {
       jobId,
       role,
       von: pinnedProvider,
       nach: routes[0].providerId,
-      grund: 'no_key',
+      grund: fallbackReason || 'no_key',
     })
   }
 
@@ -68,7 +72,11 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   // A2: Ein Cooldown ist endlich. Genau ein Warteversuch, danach entscheidet
   // der Fehler; mehr waere ein haengender Job, kein geduldiger.
   let keyWaitUsed = false
-  const keyWaitMaxMs = Math.max(50, Number(config.keyWaitMs || 5000))
+  // Der Deckel ist eine Obergrenze, nicht die Wartezeit. Die konkrete Dauer
+  // kommt aus dem RPM-Fenster (`error.waitMs`); eine feste 5000ms-Zahl ist keine
+  // Aussage ueber ein 60-s-Fenster und laesst legitime Wellen mit Exit 3 sterben.
+  // `FACTORY_KEY_WAIT_MS` ist der Betriebs-/Test-Schalter fuer die Obergrenze.
+  const keyWaitMaxMs = Math.max(50, Number(process.env.FACTORY_KEY_WAIT_MS || config.keyWaitMs || 60000))
   const routeKey = (route) => `${route.providerId}/${route.model.id}`
 
   const failedAttempt = (route, status, started) => {
@@ -159,12 +167,15 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       if (await advance(route, error.code || 'no_key')) continue
       if (error.code === 'keys_busy' && !keyWaitUsed) {
         keyWaitUsed = true
-        const waitMs = Math.max(50, Math.min(Number(error.waitMs) || 1000, keyWaitMaxMs))
+        const retryAfterMs = Math.max(50, Number(error.waitMs) || 1000)
+        const waitMs = Math.min(retryAfterMs, keyWaitMaxMs)
         await trace('routing.key_wait', {
           jobId,
           role,
           provider: route.providerId,
           waitMs,
+          retryAfterMs,
+          capMs: keyWaitMaxMs,
           grund: error.message,
         })
         await sleep(waitMs)

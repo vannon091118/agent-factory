@@ -8,7 +8,40 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
-## Dieser Auftrag: Leitstand-Bühne nach den Zielbildern
+## Dieser Auftrag: S4 — Job-Ledger als Score-Wahrheit
+
+- [x] **Ableitung statt Fortschreibung:** `factory/lib/job-ledger.mjs` liest
+  terminale `jobs` und aggregiert je (Scope, Provider, Modell).
+  `recordJobOutcome(job.id)` schreibt den absoluten Stand, `rebuildModelScores()`
+  baut alle Zeilen neu und entfernt Zeilen ohne Ledger-Basis. Ein Job = ein
+  Ergebnis; ein 429 auf Route A ist kein Ergebnis für Modell A.
+- [x] **`quality` nur aus Job-Ergebnissen:** geliefert = Job ohne Fehler und ohne
+  Contract-Reject; `complete` 1.0, `complete_with_warnings` 0.8, nicht geliefert 0.
+  Route-Versuche schreiben keinen Score mehr.
+- [x] **`contractRejectRate` als Score-Dimension:** sechste Dimension
+  `contractValidity` = 1 − Rate (Vektor-Dimensionen sind „höher ist besser“), alle
+  Scope-Gewichte dafür gleichmäßig skaliert (Summe bleibt 1); die Rate steht
+  abgeleitet in `modelScores()` und im API-Payload.
+- [x] **Keine Pool-UI:** S4 fasst `factory/ui` nicht an; `model-pool-ui` bleibt
+  35/35. S3/Pool-UI bleibt gesperrt, bis die offenen S2-Aufträge (Keyless-Health,
+  rote Suiten) geklärt sind.
+- [x] **Contract-Advance:** Nach dem ersten `invalid_contract` verlässt die
+gescheiterte Route die Kette (`routing.contract_advance` im Trace), der zweite
+Versuch läuft auf dem nächsten Kandidaten. Bleibt nur eine Route, bleibt der
+Format-Retry auf ihr. Beweis: `npm run test:contract-advance` 8/8 über die echte
+API (kaputter Contract → Prosa, zweiter Kandidat → gültig, Status `complete/0`,
+Stub-Zähler 1:1).
+- [x] **Belege:** `npm run test:ledger` 9/9, `test:contract-advance` 8/8, `e2e` 80/80, `routing-live` 13/13,
+  `test:fallback` 6/6, `test:keyless` 7/7, `test:cooldown` 4/4, `test:models`
+  62/62, `test:models:ui` 35/35, `test:weights` 35/35, `test:routing` 8/8,
+  `routing-matrix` 7/7, `routing-db` 7/7. Rohlogs: `docs/evidence/S4/`,
+  Audit: `docs/audits/routing/S4.md` (8.58, mergebar).
+- [x] **Geänderte Testannahmen (keine Prüfung gelöscht):** `live.fallback_scores`
+  → `live.scores_jobs_only` (ein 429 ist kein Job-Fehlschlag); Policy-Fixtures
+  enthalten `contractValidity`, weil die Skaleninvarianz über sechs Dimensionen läuft.
+- **Grenzen:** Rebuild läuft nicht automatisch beim Start. `session-api` ist nach
+  dem Pool-Seed grün (32/32), `delegation-loop` 36/38 — die zwei Reste stehen im
+  S2-Abschnitt mit Ursache.
 
 Die sechs Varianten in `factory/ui/Target_version` waren die Vorlage; keine
 wurde verändert. Jede wurde einzeln in der Preview bei 1440×900 angesehen
@@ -95,6 +128,17 @@ inklusive `contracts.md` im Repo.
   scheitern vorbestehend an `kein routbares Pool-Modell`; am unveränderten HEAD
   identisch reproduziert, kein S2-Regress. Voller `npm test` bleibt ohne `gh`,
   Chromium und Docker nicht lauffähig.
+- [x] **Ursache belegt und Fixture repariert:** Beide Suiten setzten nur
+  `FACTORY_MODEL`; seit S1 ist das Präferenz, kein Pool-Eintrag. Die Tests seeden
+  das Stub-Modell jetzt explizit per `POST /api/config/models` (Muster aus
+  `e2e.mjs`). Ergebnis: `session-api` **32/32**, `delegation-loop` **36/38**.
+- **Offen (`delegation-loop`):** `loop.delegation_limit_blocked` scheitert an
+  `attemptOutcomes is not defined` (Job endet `failed/99` statt `blocked/96`) —
+  Produktionsdefekt in `orchestrator.mjs`, nicht Fixture; der Nachbartest
+  `loop.delegation_limit_agent_blocked` ist deshalb grün aus dem falschen Grund.
+  `loop.restart_state_before_kill` erwartet `RESTART-B` als `queued`, der Job ist
+  mit dem echten Router aber schon `complete` (Timing-Annahme, keine Assertion
+  gelockert).
 
 ## Dieser Auftrag: S1 — ein Router
 
@@ -124,26 +168,6 @@ inklusive `contracts.md` im Repo.
 - [ ] **Offen (S3):** benannte Pools mit eigenem Gewicht je (Pool, Modell).
 - [ ] **Offen (S4):** `model_scores` zählt Provider-Versuche statt Job-Erfolge;
   erst danach Pool-UI und Kalibrierung.
-
-## Dieser Auftrag: main nachziehen, WIP einordnen
-
-`main` stand elf Commits hinter `origin/main`, und auf dem Branch
-`feat/atomic-patch-interface` hing ein abgebrochener Merge: `MERGE_HEAD` zeigte
-auf `origin/main`, die Konflikte in `factory/test/verify.mjs` und `todo.md` waren
-bereits aufgelöst, nur der Abschluss fehlte. Der Merge-Stand war byte-identisch
-mit dem Tree von `origin/main`; der Branch-Tip ist damit upstream vollständig
-enthalten.
-
-- [x] **`main` nachgezogen:** `624f5bb..cd8196e`, Fast-Forward ohne eigenen
-  Commit, danach `0 0` gegen `origin/main`.
-- [x] **Abgebrochener Merge verworfen, nicht dupliziert:** `git merge --quit`
-  statt Merge-Commit. Ein Commit hätte auf einem bei GitHub bereits gelöschten
-  Branch einen zweiten, inhaltsgleichen Merge erzeugt. Der Branch bleibt lokal
-  auf `cdc99a7` stehen; nichts ist unerreichbar.
-- [x] **Nachweis auf dem neuen Stand:** `npm run test:weights` und
-  `npm run test:patches` grün (Node v26.13.1). Der volle `npm test` lief nicht,
-  weil dieser Auftrag nichts pusht und der Lauf laut Commit `cd8196e` an `gh`,
-  Chromium und vier Rotation-Fixtures der Umgebung rot bleibt.
 
 ## Dieser Auftrag: Preview-Zugriff und Live-E2E
 
@@ -1271,20 +1295,6 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
   Akzeptanz. Eine strenge Pflichtfeld-Policy (fehlende Version = Fehler) gibt es
   nicht. Nicht gefixt, weil das eine Contract-Schema-/Migrationsentscheidung für
   alle bestehenden Jobs wäre.
-- [ ] **`stash@{0}` („audit2 ledger wip“) ist kaputt und nicht landbar.** Der
-  Stash ändert `factory/lib/patcher.mjs` (+64/−30: LF-neutraler Hash, Nachweis
-  über Serie/Ledger/`afterSha256`, Größen-Cap für `create`), ruft aber
-  `ledgerProof(...)` auf, ohne die Funktion mitzubringen. Belegt in einem
-  Wegwerf-Worktree: `node factory/test/patches.mjs` bricht mit `ReferenceError:
-  ledgerProof is not defined` ab. Textuell passt er sauber auf `main`; es fehlt
-  die Implementierung, nicht der Kontext. Entscheidung offen: fertigstellen oder
-  verwerfen — nicht stillschweigend anwenden.
-- [ ] **`patches/cozy_anime_b_ro_leitstand.html` ist lokal gelöscht, nicht
-  committet.** Die Datei ist ein Difffragment (beginnt mit
-  `<!-- ... existing code ... -->`, kein `<!doctype`, ausser diesem Eintrag keine
-  Referenz); die echte Seite ist die Variante mit ` (1)` im Dateinamen. Die
-  Löschung bleibt im Arbeitsbaum, weil ein Commit `main` wieder vor
-  `origin/main` setzen würde.
 
 ## Offene QUALITY-Punkte
 
@@ -1354,3 +1364,128 @@ und dem Contract-v1-Anker auch Härtungen an Workspace-/Session-/Tool-Grenzen,
 Model-Router- und Server-Anpassungen, Docker-/Test-Harness, Archivbewertung und
 Dokumentation. Die vollständige Datei- und Diff-Liste steht im Commit `12acb69`;
 die nachfolgenden Doku-Commits ändern ausschließlich Doku.
+
+## Richtungsaudit UP→DOWN (2026-12-06)
+
+Vollständiger Befund in `docs/audits/routing/up-down.md`, Gesamtnote **7.55**,
+Merge-Schwelle 8.0 **nicht erreicht**. Kern: es gibt keinen DOWN→UP-Plan
+(keine Richtungsangabe in `*.md`/`*.txt`), nur die Feature-Folge S1→S4; die
+vertikale Achse wurde für den Lauf explizit definiert.
+
+Erledigt in diesem Lauf:
+- `attemptOutcomes` (`orchestrator.mjs:1038`) und `recordScores` (`:1143`) waren
+  **undefiniert** — S4-Refactor-Reste. Jede erschöpfte Kette meldete Exit 99 mit
+  `attemptOutcomes is not defined` statt Exit 3; jeder Manager-Turn schrieb
+  `routing.score_error`. Repariert, `npm run test:exhausted` 8/8, `e2e` 80/80.
+- Fixture-Loch nach S1: `session-api` **32/32**, `delegation-loop` **37/1**
+  (letzter Fehlschlag: Timing-Annahme `restart_state_before_kill`).
+
+Offen, blockierend für Merge:
+- [x] `restart_state_before_kill` deterministisch: drei Blocker statt zwei (Root gibt
+  seinen Worker beim Warten frei), Erwartung unverändert. `delegation-loop` **39/39**
+  (neuer Check `loop.restart_blockers_released`), `e2e` 80/80.
+- [x] `delegation_limit_agent_blocked` prüft jetzt `blocked` **und** `/Delegationslimit/`.
+  Ursache des früheren 99ers war der RPM-Deckel (`keys_busy` nach 5-s-Wartezeit bei
+  60-s-Fenster); Test fährt `FACTORY_RPM_LIMIT=1000`, mit Begründung im Code.
+- [x] Mission-Hängepfad geschlossen: `pending` ohne `job_id` blockt mit
+  `stage_without_job` + Trace (`mission.mjs:625–636`); `mission-orphan-stage` **7/7**.
+  Beweis, dass der Test trägt: mit zurückgerolltem Patch 4 Prüfungen rot.
+- [ ] **Neu, offen:** `prepareMissionRelease` läuft unter `missionLock` und macht dort
+  `spawnSync('git', …)` (`release-service.mjs:162–191`, Aufruf `mission.mjs:661–667`).
+  Blockiert den Event-Loop bis zu mehrere 30-s-Timeouts, im `autonomous`-Modus plus
+  `git push`. Gehört aus dem Lock (oder `spawn` statt `spawnSync` mit Gesamtbudget).
+- [ ] **Neu, offen:** RPM-Fenster. Eine legitime Delegationswelle >100 Aufrufe/Minute
+  endet nach einem 5-s-Warteversuch mit Exit 3, obwohl das Fenster 60 s lang ist.
+  Kein Test prüft das als eigenen Fall.
+- [ ] Gate: Evidenz ist ein Längencheck (`evidence:['x']` passiert), Warnungssperre
+  nicht transitiv, `scope`/`acceptance` nur für `SCOPE_ROLES` (`mission.mjs:445–469`).
+- [x] Gate-Härtung: Evidenz als `datei:zeile` mit Existenzprüfung, Warnungen transitiv,
+  `scope`/`acceptance` für delegierende Rollen (`mission.mjs:481–493`, `domain/contract.mjs:101`);
+  `contract-gate` **20/20**.
+- [x] Stage-1-Contract angelegt, Zeilen in allen Contracts auf 481–493 gezogen.
+- [x] `cancel` schreibt `ledger.cancel` + `recordJobOutcome`; `cancel-ledger` **8/8**.
+- [x] Provenienz: Fallback trägt echten Grund, Ein-Route-Retry schreibt
+  `routing.contract_retry`; `route-provenance` **8/8**.
+- [x] `contractValidity` mit `contractsSeen` als Nenner, `contractRejectRate` aus Zählern;
+  `job-ledger` 9/9.
+- [x] `session.digest` je Job (`orchestrator.mjs:889`), Report rechnet `contextLossRate`
+  daraus; `weights` 40/40.
+
+Offen, nicht blockierend: Kennzahlen in der UI; Auth ohne Origin-Pflicht;
+`/api/board/:id/close` ohne Test; Release-Pfad unter Lock; RPM-Fenster.
+
+
+## Leitstand-Bühne (aus main, PR #11 — unverändert übernommen)
+
+## Dieser Auftrag: Leitstand-Bühne nach den Zielbildern
+
+Die sechs Varianten in `factory/ui/Target_version` waren die Vorlage; keine
+wurde verändert. Jede wurde einzeln in der Preview bei 1440×900 angesehen
+(cozy-feed zusätzlich 390×844), die Beobachtungen liegen als `ui/analysis/*.md`
+inklusive `contracts.md` im Repo.
+
+- [x] **Bühne statt Diagramm:** Der Schwarm läuft über drei Rasterzeilen,
+  Gesichter 60 Einheiten (rund 50 px) mit Namensschild aus Name, Rolle und
+  Statuswort; der neueste Forenbeitrag hängt als Sprechblase an seiner Figur.
+  Die Kanten tragen Farbe nur noch auf dem gerade laufenden Pfad.
+- [x] **Forum:** abgeleitete Etiketten FRAGE / ANTWORT / ERGEBNIS plus Fußzeile
+  mit Antwortzahl, Adressaten und Offen-Status — kein neuer Zustand.
+- [x] **Leiste:** Schlüsselzeilen untereinander, `rpm / limit` im Kopf; der
+  Zähler läuft nicht mehr rechts aus dem Panel.
+- [x] **Baseline nachgezogen:** `main` auf `origin/main` `edcfecb` (PR #10,
+  S1-Router), Feature-Branch `feat/s1-single-router` geprüft: 11 Commits und
+  50 Dateien (S4-Belege) sind **nicht** in `main` — bewusst nicht angefasst,
+  das ist fremder WIP. `feat/atomic-patch-interface` bleibt lokal liegen.
+- [x] **Tests auf dem neuen Stand:** `npm test` → 443 PASS, 4 FAIL,
+  `graph=15/15`, `patches=67/67`, `e2e=79/80`, `fallback=6/6`,
+  `keyless=7/7`. Die vier roten Fälle (`role.swap_job`, `cooldown.*`) sind
+  **Baseline**, kein Regress: mit derselben `factory/.env` scheitern sie im
+  unveränderten Worktree auf `edcfecb` identisch; ohne `.env` laufen die
+  Cooldown-Prüfungen 4/4 grün. Ursache ist die lokale Provider-Konfiguration,
+  nicht der Code dieses Schnitts.
+- [ ] **Offen (Umgebung):** `role.swap_job` und `cooldown.*` brauchen eine
+  Provider-Kette mit zwei routbaren Zielen in der lokalen `.env`; solange nur
+  ein Ziel routbar ist, bleibt der Lauf bei 443/447.
+
+
+## Batch P2 (2026-12-06)
+
+- [x] Release-Pfad ohne `spawnSync`: `execFile` + Gesamtbudget, `prepareMissionRelease`
+  nach der Lock-Freigabe; `release-lock` **10/10** (Health-Proben max 57 ms während
+  eines 1,9-s-Snapshots).
+- [x] Release-Idempotenz atomar: `UNIQUE(scope_type, scope_id)`, `claimRelease()` mit
+  Konfliktpfad, `release.conflict` im Trace; Parallelfall belegt.
+- [x] Auth fail-closed auf exponierter Bindung (`FACTORY_TOKEN`), Wildcard-Origins 403,
+  abgewiesene Writes persistieren nicht; `auth-routes` **14/14**.
+- [x] Kennzahlen in `/api/routing` und UI (`{value, level, samples}`, `n/a` ohne Daten),
+  Nenner nur terminale Jobs; `routing-metrics` **12/12**.
+- [x] Docker-E2E seedet den Pool je Fall — **Lauf steht aus** (kein Docker hier).
+- [ ] Offen: acht Docker-Fälle einmal echt laufen; RPM-Fenster (5 s Wartezeit vs. 60 s);
+  `markMissionBlocked/Waiting` lock-frei; `POST /api/jobs` validiert weiter wenig.
+
+## Batch P3 (2026-12-06)
+
+- [x] RPM-Wartezeit am echten Fenster: `keyFreeAt()`/`tpmFreeAt()` liefern die Restzeit,
+  `keyWaitMs` ist Obergrenze (Default 60000), Trace `routing.key_wait` mit
+  `waitMs`/`retryAfterMs`/`capMs`; `rpm-window` **10/10** (2108 ms Wartezeit aus
+  2500-ms-Fenster, danach `complete/0`; Deckel 250 ms → Exit 3 mit „freiIn: 4627").
+- [x] Audit auf **8.45** nachgezogen; einzige offene Merge-Bedingung: Docker-Lauf.
+
+## Batch P4 (2026-12-06)
+
+- [x] `blockMission`/`completeMission` mit CAS (`state` + `updated_at`), Skip-Trace statt
+  Überschreiben; ohne Zeitstempel wird nicht geschrieben. `mission-markers` **13/13**.
+- [x] `POST /api/jobs` validiert Task (≤100k), Rolle (mit `feld`), Session-Existenz,
+  `context`-Form; Ablehnungen schreiben keine Job-Zeile. `job-input` **15/15**.
+- [x] RPM-Fenster-Guard: Override nur im Testmodus, sonst Warnung + 60000.
+  `rpm-window` **12/12**.
+- [x] **Korrektur in der Doku:** `markMissionBlocked`/`markMissionWaiting` existieren
+  nicht — Phantom aus dem Richtungsaudit, dort als Korrektur markiert.
+- [ ] Offen: Docker-Lauf (einzige Merge-Bedingung); ms-genaue CAS-Kollision;
+  `enqueue` aus Mission/Manager/Swarm umgeht die Caps; `self-repair` mit `NODE_ENV=test`.
+
+## main nachziehen, zweite Runde (2026-12-06)
+
+- [x] `origin/main` ist auf `b821e9b` weitergelaufen (Audit-Runden, Test-Key-Slot-Isolation, UI-Bühne). Merge durchgeführt; einziger Konflikt war `todo.md`, dort stehen jetzt beide Fassungen (S4-Protokoll und Leitstand-Beschreibung).
+- [x] `graph.js` hat nach dem Merge **zwei** synthetische Pfade: laufender Job ohne Instanz (`state:'active'`, korrekt) und deklarierte Rolle ohne Agent (`state:'declared'`). Die Prüfung `metrics.ui_no_fake_active` zielte vorher auf die ganze Datei und war damit zu grob — sie prüft jetzt den `roles`-Zweig. Produktionscode unverändert, `routing-metrics` 12/12.
+- [x] Regression nach dem Merge: `e2e` 80/80, `graph` 22/22, `model-pool-ui` 35/35, `routing-cooldown` 4/4, `mission-markers` 13/13, `job-input` 15/15, `release-lock` 10/10, `rpm-window` 12/12.
