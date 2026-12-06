@@ -1,7 +1,7 @@
 # Contract-Entwurf: Mission Stufe 7 — Push
 
 ## scope
-Diese Stude deckt die Veröffentlichung ab. Die Push-Stufe ist ein manueller Freigabeschritt: kein Modelljob, kein automatischer Push auf main. Stufe 1 (Planung) ist von Push ausgenommen. Die Veröffentlichung erfolgt nur nach ausdrücklicher menschlicher Freigabe und nur mit konfiguriertem Git-Remote.
+Diese Stufe deckt die Veröffentlichung ab. Die Push-Stufe ist ein manueller Freigabeschritt: kein Modelljob, kein automatischer Push auf main. Stufe 1 (Planung) ist von Push ausgenommen. Die Veröffentlichung erfolgt nur nach ausdrücklicher menschlicher Freigabe und nur mit konfiguriertem Git-Remote.
 
 ## acceptance
 Der Push ist abgeschlossen, wenn eine ausdrückliche menschliche Freigabe vorliegt, ein konfiguriertes Git-Remote existiert und kein automatischer Push auf main erfolgt. Ohne Repo, Remote oder bei geschützten Pfaden bleibt das Release ehrlich `blocked`.

@@ -9,7 +9,7 @@ Der adversarial Review ist abgeschlossen, wenn der komplette delegierte Job-Baum
 ## evidence
 - factory/lib/mission.mjs:23–26 — Stage-Definition `adversarial-review` mit Instruction für adversarialen Prüfung ohne eigenen Edit
 - factory/lib/domain/contract.mjs:1 — Contract-Domaene für Validierung von scope, acceptance und evidence
-- factory/lib/mission.mjs:145–158 — `stageGate` verlangt für `adversarial-review` ein non-empty Evidence-Array
+- factory/lib/mission.mjs:459–467 — `stageGate` verlangt für `adversarial-review` ein non-empty Evidence-Array
 - README.md:265–270 — Release-Gate Kontext: Mission steht nach erfolgreichem Baum auf `awaiting_release`
 - todo.md:59–69 — Release-Gate: Push-Freigabe als persistente Runtime-Mechanik, kein Modelljob
 
@@ -32,7 +32,7 @@ CONTRACT:
   "evidence": [
     { "path": "factory/lib/mission.mjs", "line": 23, "note": "Stage-Definition adversarial-review" },
     { "path": "factory/lib/domain/contract.mjs", "line": 1, "note": "Contract-Domaene" },
-    { "path": "factory/lib/mission.mjs", "line": 145, "note": "stageGate verlangt Evidence für adversarial-review" },
+    { "path": "factory/lib/mission.mjs", "line": 459, "note": "stageGate verlangt Evidence für adversarial-review" },
     { "path": "README.md", "line": 265, "note": "Release-Gate Kontext" },
     { "path": "todo.md", "line": 59, "note": "Release-Gate Push-Freigabe" }
   ],
