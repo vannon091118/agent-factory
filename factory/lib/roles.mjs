@@ -85,18 +85,44 @@ export async function loadRole(role, mode = 'normal', extra = {}) {
     lines.shift()
   }
 
-  let text = lines.join('\n')
+  const body = lines.join('\n')
   const injected = await skillBlock(skills)
-  if (text.includes('{{"Skillinhalt"}}')) {
-    text = text.replaceAll('{{"Skillinhalt"}}', injected)
-  } else if (injected) {
-    text = `${injected}\n\n${text}`
+  const suffix = MODE_SUFFIX[mode] || ''
+  const finish = (value) => {
+    const trimmed = value.trim()
+    return suffix ? `${trimmed}\n\n${suffix}` : trimmed
+  }
+  // Zwei Wege zum selben Text: mit und ohne Skillblock. Der Weg ohne Skills
+  // existiert nur fuer das Prompt-Budget (Tier P2); ohne Budget ist er
+  // unerreichbar und das Ergebnis Zeichen fuer Zeichen das alte.
+  const build = (withSkills) => {
+    if (body.includes('{{"Skillinhalt"}}')) {
+      const filled = withSkills
+        ? body.replaceAll('{{"Skillinhalt"}}', injected)
+        : body.replaceAll('{{"Skillinhalt"}}', '').replace(/\n{3,}/g, '\n\n')
+      return finish(filled)
+    }
+    if (withSkills && injected) return finish(`${injected}\n\n${body}`)
+    return finish(body)
   }
 
-  const suffix = MODE_SUFFIX[mode] || ''
-  if (suffix) text = `${text.trim()}\n\n${suffix}`
-
-  return { role, skills, text: text.trim() }
+  return {
+    role,
+    skills,
+    text: build(true),
+    skillText: injected,
+    // Platzhalter-Ersetzung und Skill-Selektion an einer Stelle: der
+    // Orchestrator ruft render(), statt denselben Ersetzungsblock zu pflegen.
+    render: ({ taskText = '', workspaceRoot = '.', workspace = '', includeSkills = true } = {}) => build(includeSkills)
+      .replaceAll('{{frage}}', taskText)
+      .replaceAll('{{auftrag}}', taskText)
+      .replaceAll('{{aufgabe}}', taskText)
+      .replaceAll('{{befehl}}', taskText)
+      .replaceAll('{{muster}}', taskText)
+      .replaceAll('{{gate}}', taskText)
+      .replaceAll('{{verzeichnis}}', workspaceRoot)
+      .replaceAll('{{hinweis}}', workspace ? `Workspace ${workspace} ist read-only; Pfade relativ zu ${workspaceRoot}.` : ''),
+  }
 }
 
 export function contractReminder(role) {

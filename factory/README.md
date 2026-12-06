@@ -85,6 +85,12 @@ rot. Der Check ist
 eigenständig und hängt bewusst nicht im Gate: die `EXPECTED`-Zahlen in
 `test/verify.mjs` bleiben unverändert.
 
+Der Prompt-Umbau hat einen eigenen Nachweis: `npm run test:prompt-plan`
+(`factory/test/prompt-plan.mjs`) prüft, dass der Systemprompt ohne gesetztes
+Budget byte-gleich zur Baseline bleibt (sha256 über alle Rollen) und dass ein
+Budget über `FACTORY_PROMPT_BUDGET_TOKENS` zuerst P3, dann P2 (Skills)
+verwirft, während P0 (Contract) stehen bleibt.
+
 ## Persistenz
 
 Eine Datei, ein Schreiber, keine halben Zustände:

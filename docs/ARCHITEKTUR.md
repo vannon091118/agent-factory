@@ -114,30 +114,52 @@ verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-920 Zeilen, aufgeteilt in 6 Blöcke:
+926 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
-| `init()` | 77–152 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 157–196 | Manager-Heartbeat, Missions-/Release-Advance |
-| `runJob(job)` | 204–828 | 625 Zeilen Job-Lebenszyklus |
-| `pump()` | 830–898 | Worker-Pool |
-| `status()` | 903–905 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 907–920 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `init()` | 78–153 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 158–180 | Manager-Heartbeat, Missions-/Release-Advance |
+| `runJob(job)` | 205–834 | 630 Zeilen Job-Lebenszyklus |
+| `pump()` | 836–904 | Worker-Pool |
+| `status()` | 909–911 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 913–926 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
 `state.dynamicRoles` (`orchestrator.mjs:44–48`, gesetzt `:80/:86/:87`, gelesen
 `:209/:219`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 204–828. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 205–834. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
+
+### Baseline vor dem Prompt-Umbau (gemessen, nicht behauptet)
+
+Der Systemprompt entstand bis PR #26 als `roleText + "\n" + contractReminder(role)`.
+Gemessen am 2026-12-06 gegen **alle 28 Rollen** aus `factory/roles/*.txt`
+(Modus `normal`, fester Auftragstext `BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.`,
+`workspaceRoot=/tmp/ws`):
+
+- Summe der Systemprompt-Bytes: **168922**
+- `sha256` über `rolle\0bytes\0sha256(prompt)`: **8799a543704de4e2e388426e1c47017f6b18684963a3687523b5448ac3fe8a95**
+
+Derselbe Hash steht als `BASELINE_SHA256` in `factory/test/prompt-plan.mjs` und
+wird bei jedem Lauf geprüft. Ohne gesetztes Budget muss er unverändert bleiben;
+ein gesetztes Budget darf ihn ändern, weil dann Auswahl greift.
+
+Der Rollenaufbau läuft seit PR #26 über `planSystemPrompt()`
+(`lib/weighting.mjs`): **P0 Contract, P1 Rollenauftrag, P2 Skills**, Auswahl und
+Reihenfolge über `promptPlan()`. Budget über `config.promptBudgetTokens`
+(`FACTORY_PROMPT_BUDGET_TOKENS`); ungesetzt heißt unbegrenzt, dann verwirft der
+Plan nichts. **P3** (Board, Kontext, Historie) bleibt im User-Prompt: seine
+Größe hängt am Restbudget, das wiederum an den Systemprompt-Bytes hängt — eine
+Budgetierung dort wäre ein Zirkel, keine Verbesserung.
 
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
 1. **Trace-Reihenfolge.** `lib/trace.mjs:13`; 25 Aufrufe in
-   `orchestrator.mjs:204–828`. Der Trace ist der einzige Zeuge für
+   `orchestrator.mjs:205–834`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/verify.mjs:201` bindet `e2e.mjs` ein). Umsortieren ist eine
    Verhaltensänderung.
@@ -161,7 +183,7 @@ Umbau mit eigener Baseline, kein Refactor.
    Inhalt von `edit.path`). 24 von 28 Vor-Ankern existieren nach der
    Modularisierung nicht mehr; `verify --all` prüft Anwesenheit, nicht
    Replaybarkeit. Details im README-Abschnitt „Atomare Patch-Schnittstelle".
-8. **`runJob` bleibt 204–828.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
+8. **`runJob` bleibt 205–834.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
    Auftrag mit eigener Baseline.
 
 ## 7. Änderungsregeln für den nächsten Umbau
