@@ -29,7 +29,7 @@ const rejects = async (name, fn, needle) => {
 }
 
 try {
-  const { init, shutdown, messageJob, cancelJob } = await import('../lib/orchestrator.mjs')
+  const { init, shutdown, messageJob, cancelJob, wakesManager } = await import('../lib/orchestrator.mjs')
   await init()
   const { createSession } = await import('../lib/session-repo.mjs')
   const { startMission, updateMissionScope, resumeMission, reportProgress } = await import('../lib/mission.mjs')
@@ -77,6 +77,33 @@ try {
 
   // 4. Terminaler Job nimmt keine Nachricht mehr an.
   await rejects('channel.terminal_rejected', () => messageJob('job-wait2', { body: 'zu spaet' }), 'terminal')
+
+  // 4b. Adressierung: Mensch weckt, Agent nur wenn adressiert.
+  const { boardPostIn } = await import('../lib/board-repo.mjs')
+  const childThread = await boardPostIn(
+    { author: 'team-lead', role: 'team-lead', title: 'Kind-Thread', body: 'Arbeit laeuft', mentions: [] },
+    async () => null,
+  )
+  ok(
+    'wake.human_in_child_thread',
+    wakesManager({ type: 'board.comment', data: JSON.stringify({ threadId: childThread.id, author: 'agent' }) }) === true,
+  )
+  ok(
+    'wake.agent_self_talk_ignored',
+    wakesManager({ type: 'board.comment', data: JSON.stringify({ threadId: childThread.id, author: 'team-lead', automatisch: true }) }) === false,
+  )
+  const addressedThread = await boardPostIn(
+    { author: 'team-lead', role: 'team-lead', title: 'Adressiert', body: 'brauche Entscheidung', mentions: ['orchestrator'] },
+    async () => null,
+  )
+  ok(
+    'wake.agent_when_addressed',
+    wakesManager({ type: 'board.comment', data: JSON.stringify({ threadId: addressedThread.id, author: 'team-lead' }) }) === true,
+  )
+  ok(
+    'wake.delivered_role',
+    wakesManager({ type: 'board.delivered', data: JSON.stringify({ role: 'orchestrator' }) }) === true,
+  )
 
   // 5. Scope-Revision einer laufenden Mission: Revision, Bericht, Inbox.
   const started = await startMission({ goal: 'Scope-Revision pruefen', sessionId: session.id })

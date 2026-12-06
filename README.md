@@ -274,9 +274,12 @@ nie überschreiten und die wichtigste Notiz überlebt.
 Ein Manager, der auf Kinder wartet, hat keinen Modell-Loop. Nachrichten an ihn werden
 deshalb in `job_inbox` persistiert und beim nächsten Resume als eigene User-Message
 zugestellt — vor dem Delegationsbericht, nicht danach. Ein laufender Manager bekommt sie
-über den Schritt-Hook mitten in den Lauf. Der Heartbeat weckt einen wartenden Manager für
-eine an ihn adressierte Board-Aktivität, statt den Ping zu parken; solange noch Kinder
-laufen, bleibt die Nachricht liegen und wird mit deren Ergebnis zusammen zugestellt
+über den Schritt-Hook mitten in den Lauf. Der Heartbeat weckt einen wartenden Manager, sobald ein Mensch in irgendeinem
+Board-Thread antwortet — auch im Thread eines Kindes, denn dort antwortet er — oder ein
+Agent ihn adressiert (Thread-Rolle `orchestrator` oder Mention). Ein Agent-Kommentar ohne
+Adressierung weckt nicht: jeder Job kommentiert beim eigenen Ende in seinen eigenen
+Thread, das wäre eine Selbstweck-Schleife. Solange noch Kinder laufen, bleibt die
+Nachricht liegen und wird mit deren Ergebnis zusammen zugestellt
 (`POST /api/jobs/:id/message`). Vorher zählte `waiting` als aktive Manager-Kette: der Ping
 wurde geparkt, der Resume-Prompt enthielt nur Kind-Ergebnisse, und der Nutzer hörte bis
 zum Missionsende nichts.

@@ -322,7 +322,7 @@ function stageOutputs(jobId) {
   const parts = []
   const omitted = []
   for (const row of rows) {
-    const text = String(row.result_preview || '').slice(0, 1600)
+    const text = cutMarked(String(row.result_preview || ''), 1600)
     if (!text) continue
     const line = `[${row.role}] ${text}`
     // Frueher: break. Ab dem sechsten Ergebnis fiel der Rest still raus, und

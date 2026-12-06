@@ -27,7 +27,7 @@ import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
 import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
-import { MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
+import { HIERARCHY, MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 
@@ -265,6 +265,38 @@ function childFailureReason(jobId) {
 // und weckt sie, sobald seit dem letzten Beat eine relevante Aktivitaet
 // stattgefunden hat. Der schnelle Pfad ruft wakeParent direkt nach dem letzten
 // Kind-Ende; dieser Beat ist das Sicherheitsnetz und die Zustandsanzeige.
+const AGENT_AUTHORS = new Set([
+  ...MANAGER_ROLES,
+  ...Object.values(HIERARCHY).flat(),
+  'gate', 'preflight', 'publish', 'harden',
+])
+const WAKE_TYPES = new Set(['board.post', 'board.comment', 'board.answered', 'board.delivered'])
+
+// Wer darf einen wartenden Manager wecken? Ein Mensch in irgendeinem Thread —
+// auch im Thread eines Kindes, denn genau dort antwortet er. Ein Agent nur,
+// wenn er den Manager adressiert: jeder Job kommentiert beim eigenen Ende in
+// seinen eigenen Thread, und ohne diese Trennung weckt sich der Schwarm selbst.
+export function wakesManager(row) {
+  let data = {}
+  try { data = JSON.parse(row.data || '{}') } catch { return false }
+  if (row.type === 'board.delivered') return data.role === 'orchestrator'
+  if (row.type === 'board.comment') {
+    const author = String(data.author || '')
+    if (author && !AGENT_AUTHORS.has(author)) return true
+  }
+  if (data.threadId) {
+    const thread = get('SELECT role, mentions FROM threads WHERE id = ?', data.threadId)
+    if (thread) {
+      if (String(thread.role || '') === 'orchestrator') return true
+      try {
+        if (JSON.parse(thread.mentions || '[]').includes('orchestrator')) return true
+      } catch {}
+    }
+  }
+  const mentions = Array.isArray(data.mentions) ? data.mentions : String(data.mentions || '').split(',')
+  return mentions.map((entry) => String(entry).trim()).includes('orchestrator')
+}
+
 const MANAGER_ACTIVITY_TYPES = [
   'job.queued', 'job.end', 'job.waiting', 'manager.wake',
   'mission.stage', 'mission.complete', 'mission.blocked',
@@ -363,29 +395,7 @@ async function managerHeartbeat(lead) {
   // die Worker erledigen ihn. Wohl aber durch einen Board-Ping, der an ihn
   // adressiert ist. Genau dafuer gibt es einen expliziten Wake-Job; ohne
   // Session koennte dieser Manager nicht delegieren und wird nur getract.
-  // Nur adressierte Aktivitaet weckt den Manager. Vorher genuegte irgendein
-  // board.comment — also auch der Kommentar, den ein Job beim eigenen Ende
-  // schreibt. Das war eine Selbstweck-Schleife, sobald der Kanal wirklich
-  // zustellte.
-  const addressesOrchestrator = (row) => {
-    let data = {}
-    try { data = JSON.parse(row.data || '{}') } catch { return false }
-    if (row.type === 'board.delivered') return data.role === 'orchestrator'
-    if (data.threadId) {
-      const thread = get('SELECT role, mentions FROM threads WHERE id = ?', data.threadId)
-      if (thread) {
-        if (String(thread.role || '') === 'orchestrator') return true
-        try {
-          if (JSON.parse(thread.mentions || '[]').includes('orchestrator')) return true
-        } catch {}
-      }
-    }
-    const mentions = Array.isArray(data.mentions) ? data.mentions : String(data.mentions || '').split(',')
-    return mentions.map((entry) => String(entry).trim()).includes('orchestrator')
-  }
-  let boardWake = activity.rows.find((row) =>
-    ['board.post', 'board.comment', 'board.answered', 'board.delivered'].includes(row.type) && addressesOrchestrator(row),
-  )
+  let boardWake = activity.rows.find((row) => WAKE_TYPES.has(row.type) && wakesManager(row))
   // Ein Ping, der waehrend einer aktiven Manager-Kette ankam, wird nicht durch
   // den Cursor verschluckt: er bleibt als Pending liegen und wird nach dem
   // Ende der Kette erneut versucht.
