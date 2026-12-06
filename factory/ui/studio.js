@@ -18,6 +18,7 @@
 import { slotOf, nodeStatus } from '/ui/scene.js'
 import { DAEMON, PROVIDER, W, H } from '/ui/graph-geometry.js'
 import { accentFor, nameFor } from '/ui/cast.js'
+import { BRIDGE_ROW, BRIDGE_STRIP } from '/ui/bridges.js'
 
 const SVGNS = 'http://www.w3.org/2000/svg'
 
@@ -87,6 +88,7 @@ export function createStudio() {
   const actors = fx && fx.querySelector ? fx.querySelector('#fx-actors') : null
   const parcels = fx && fx.querySelector ? fx.querySelector('#fx-parcels') : null
   const whispers = fx && fx.querySelector ? fx.querySelector('#fx-whispers') : null
+  const bridgeLayer = svg && svg.querySelector ? svg.querySelector('#bridge-layer') : null
   const ready = !!(actors && parcels && whispers)
 
   // Der Fluester sucht sich einen Platz, der weder eine Figur noch deren
@@ -337,6 +339,8 @@ export function createStudio() {
     taken.push({ x: 8, y: DAEMON.dy + 40, w: 158, h: 58 })
     taken.push({ x: PROVIDER.px - 64, y: PROVIDER.py - 34, w: 128, h: 68 })
     taken.push({ x: 786, y: DAEMON.dy + 44, w: 208, h: 80 })
+    // Die Kartenreihe oben rechts: dort darf keine Blase landen.
+    taken.push({ x: BRIDGE_STRIP.x, y: BRIDGE_STRIP.y, w: BRIDGE_STRIP.w, h: BRIDGE_STRIP.h })
     // Die Sprechblase des Graphen ist auch Text auf der Buehne: sie zaehlt
     // mit, sonst legt sich das Fluestern ueber sie.
     const drawn = svg && svg.querySelector ? svg.querySelector('#graph-layer .bubble rect') : null
@@ -382,6 +386,49 @@ export function createStudio() {
     })
   }
 
+  // Die Ereigniskarten. Sie stehen in einer Reihe oben rechts und werden
+  // gepflegt, nicht neu geschrieben: eine Karte, die bleibt, behaelt ihren
+  // Eintritt und ihre Lage.
+  function paintBridges(cards) {
+    if (!bridgeLayer) return
+    const list = cards || []
+    const items = list.map((card, index) => ({
+      id: card.id,
+      x: BRIDGE_ROW.right - BRIDGE_ROW.w - index * (BRIDGE_ROW.w + BRIDGE_ROW.gap),
+      y: BRIDGE_ROW.y,
+      tone: card.tone,
+      phase: card.phase,
+      icon: card.icon,
+      title: card.title,
+      detail: card.detail,
+    }))
+    syncChildren(bridgeLayer, items, 'bridge', () => {
+      const anchor = el('g', { class: 'bridge-anchor' })
+      const inner = el('g', { class: 'bridge' })
+      inner.appendChild(el('rect', { class: 'bridge-paper', x: 0, y: 0, rx: 10, width: BRIDGE_ROW.w, height: BRIDGE_ROW.h }))
+      inner.appendChild(el('rect', { class: 'bridge-edge', x: 0, y: 0, rx: 2, width: 3, height: BRIDGE_ROW.h }))
+      inner.appendChild(el('text', { class: 'bridge-icon', x: 15, y: 26 }))
+      inner.appendChild(el('text', { class: 'bridge-title', x: 36, y: 22 }))
+      inner.appendChild(el('text', { class: 'bridge-detail', x: 36, y: 39 }))
+      anchor.appendChild(inner)
+      return anchor
+    }, (node, item) => {
+      // Die Lage ueber CSS, damit ein neuer Eintrag die Reihe verschiebt,
+      // statt zu springen.
+      node.style.transform = 'translate(' + item.x + 'px,' + item.y + 'px)'
+      const inner = node.firstChild
+      if (!inner) return
+      const cls = 'bridge tone-' + item.tone + (item.phase === 'out' ? ' out' : '')
+      if (inner.getAttribute('class') !== cls) inner.setAttribute('class', cls)
+      const icon = inner.querySelector('.bridge-icon')
+      if (icon.textContent !== item.icon) icon.textContent = item.icon
+      const title = inner.querySelector('.bridge-title')
+      if (title.textContent !== item.title) title.textContent = item.title
+      const detail = inner.querySelector('.bridge-detail')
+      if (detail.textContent !== item.detail) detail.textContent = item.detail
+    })
+  }
+
   return {
     // Einmal beim Start: die Werkstatt steht, danach raeumt CSS auf.
     mount() {
@@ -389,11 +436,12 @@ export function createStudio() {
       paintBackground()
     },
     // Bei jeder Abfrage: die lebenden Teile nachfuehren, nicht neu bauen.
-    render(scene, whisper) {
+    render(scene, whisper, bridges) {
       if (!ready) return
       paintActors(scene)
       paintParcels(scene)
       paintWhisper(whisper, scene)
+      paintBridges(bridges)
     },
     ready,
   }

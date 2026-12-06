@@ -75,6 +75,10 @@
         <g id="bg-layer"></g>
         <g id="graph-layer"></g>
         <g id="fx-layer"><g id="fx-actors"></g><g id="fx-parcels"></g><g id="fx-whispers"></g></g>
+        <!-- Die Ueberbrung als schwebende Ereigniskarten: eine eigene
+             Ebene ueber allem, weil die Karten eine eigene Lebensdauer
+             haben und nicht bei jedem Neuzeichnen sterben duerfen. -->
+        <g id="bridge-layer"></g>
       </svg>
     </div>
 

@@ -1206,6 +1206,50 @@ pre {
   to { opacity: 1; }
 }
 
+/* --- Die Ueberbrung als schwebende Ereigniskarten ------------------------ */
+/* Die Karten stehen oben rechts ueber der Buehne. Sie sind kein Toast:
+   sie tragen den Beleg eines Ereignisses und bleiben stehen, solange der
+   Beleg gilt (die Wartung). Eine Atmosphaere steht in der Ueberbrungs-
+   leiste und ist dort markiert. */
+#bridge-layer { pointer-events: none; }
+.bridge-anchor { transition: transform .45s cubic-bezier(.22, 1, .36, 1); }
+.bridge .bridge-paper {
+  fill: rgba(28, 20, 14, 0.94);
+  stroke: rgba(239, 233, 222, 0.14);
+  stroke-width: 1;
+}
+.bridge .bridge-edge { fill: var(--signal); }
+.bridge.tone-warn .bridge-edge { fill: var(--warn); }
+.bridge.tone-bad .bridge-edge { fill: var(--bad); }
+.bridge.tone-paper .bridge-edge { fill: rgba(239, 233, 222, 0.34); }
+.bridge .bridge-icon { font: 15px var(--sans); fill: var(--signal); }
+.bridge.tone-warn .bridge-icon { fill: var(--warn); }
+.bridge.tone-bad .bridge-icon { fill: var(--bad); }
+.bridge.tone-paper .bridge-icon { fill: var(--paper); }
+.bridge .bridge-title { font: var(--fw-3) 14px var(--sans); fill: var(--paper); }
+.bridge .bridge-detail { font: 11px var(--mono); fill: var(--dim); }
+.bridge {
+  animation: bridge-in .42s cubic-bezier(.22, 1, .36, 1) both;
+  transform-box: fill-box;
+  transform-origin: left center;
+}
+.bridge.out { animation: bridge-out 1.2s ease both; }
+/* Die lebende Kante atmet: eine Karte mit Beleg ist nie tot. */
+.bridge.tone-live .bridge-edge { animation: bridge-edge 2.6s ease-in-out infinite; }
+.bridge.tone-warn .bridge-edge { animation: bridge-edge 4.2s ease-in-out infinite; }
+
+@keyframes bridge-in {
+  from { opacity: 0; transform: translateY(-8px) scale(.96); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes bridge-out {
+  from { opacity: 1; }
+  to { opacity: 0; transform: translateX(14px); }
+}
+@keyframes bridge-edge {
+  0%, 100% { opacity: .7; }
+  50% { opacity: 1; }
+}
 /* --- Die Ueberbrung ------------------------------------------------------ */
 .ambient {
   display: flex;

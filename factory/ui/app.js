@@ -12,6 +12,7 @@ import { createBoot } from '/ui/boot.js'
 import { createStudio } from '/ui/studio.js'
 import { createAmbient } from '/ui/ambient.js'
 import { swarmScene } from '/ui/scene.js'
+import { createBridgeFeed } from '/ui/bridges.js'
 import { teamView, teamHeadline, teamGrowth, teamRow, teamDetail } from '/ui/team.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
@@ -54,6 +55,9 @@ const jobform = createJobForm({
 const studio = createStudio()
 // Die Ueberbrung: echte Wartemeldungen, sonst — klar markiert — Atmosphaere.
 const ambient = createAmbient()
+// Die Ereigniskarten: dieselben Belegstuecke, aber schwebend ueber der
+// Buehne. Der Feed haelt, welche Karte schon stand.
+const bridges = createBridgeFeed()
 // Signaturen: der Strom der UI laeuft im Sekundentakt. Nur neu zeichnen, was
 // sich geaendert hat, sonst flackern Bilder und Text.
 let ambientSig = ''
@@ -101,7 +105,11 @@ async function refresh() {
     // hat — nicht die gerenderte SVG, sondern die Rechnung dahinter.
     const scene = view.scene || swarmScene(status, board)
     ambient.update({ status, routing, board })
-    studio.render(scene, ambient.whisper())
+    // Die Karten kommen aus derselben Rechnung wie die Buehne: der Feed
+    // sieht denselben Status und leitet daraus ab, was sich geaendert
+    // hat. Erfunden wird hier nichts.
+    const bridgeCards = bridges.update(status, routing, board)
+    studio.render(scene, ambient.whisper(), bridgeCards)
     paintAmbient()
     paintTeam(status, board)
     renderJobs(status, routing)

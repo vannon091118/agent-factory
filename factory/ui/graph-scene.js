@@ -6,6 +6,7 @@ import { nodeStatus } from '/ui/scene.js'
 import { esc } from '/ui/core.js'
 import { fmtNum } from '/ui/format.js'
 import { W, H, SLOTS, bubbleLines, edgeWidth, providerLabel } from '/ui/graph-geometry.js'
+import { BRIDGE_STRIP } from '/ui/bridges.js'
 
 export function ownerPlate({ dy, mainPosts, currentJob }) {
   return '<g>' +
@@ -144,6 +145,8 @@ export function speechBubble({ threads, nodeOfRole, posOf, nodes, dx, dy, px, py
     { x: px - 60, y: py - 31, w: 120, h: 62 },
     // Schluesselspur samt Zaehlerzeile: dort steht Text, keine Blase.
     { x: 790, y: dy + 50, w: 200, h: 70 },
+    // Die Kartenreihe oben rechts: dort stehen die Ereigniskarten.
+    { x: BRIDGE_STRIP.x, y: BRIDGE_STRIP.y, w: BRIDGE_STRIP.w, h: BRIDGE_STRIP.h },
   )
   const clampSpot = (r) => ({
     x: Math.max(10, Math.min(W - bw - 10, r.x)),
