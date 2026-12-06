@@ -1,6 +1,10 @@
 # FACTORY
 
 <p align="center">
+  <img src="docs/banners/hero.webp" alt="Agent Factory: Roboter arbeiten in einer sonnigen Werkstatt zwischen Servern, Pflanzen und Hologrammen" width="100%">
+</p>
+
+<p align="center">
   <strong>Agenten rein. Chaos rein. Wenigstens wird alles protokolliert.</strong><br>
   <sub>Die lokale KI-Werkstatt, in der „bin fertig“ ungefähr so viel zählt wie ein Kassenbon aus dem Traumland.</sub>
 </p>
@@ -11,6 +15,10 @@
 > Standardadresse: `http://127.0.0.1:7717`
 >
 > Keine Magie. Keine Gefühle. Eine SQLite-Datei mit erstaunlich viel Verantwortung.
+
+<p align="center">
+  <img src="docs/banners/01-idee.svg" alt="Kapitel 01: Die Idee" width="100%">
+</p>
 
 ## Wer oder was ist FACTORY?
 
@@ -49,6 +57,10 @@ FACTORY hat für solche Momente ein paar Regeln eingebaut.
 | Wenn ein Provider hustet, hustet alles. | Der Router kann auf einen anderen Provider ausweichen. |
 
 Das ist kein weltweiter Framework-Benchmark. Wir haben keine anderen Projekte heimlich in den Keller gesperrt und verglichen. Es beschreibt den Unterschied zwischen einer simplen Rollen-Demo und dem, was diese Runtime tatsächlich durchsetzt.
+
+<p align="center">
+  <img src="docs/banners/02-betrieb.svg" alt="Kapitel 02: Der Betrieb" width="100%">
+</p>
 
 ## So läuft der Laden
 
@@ -92,6 +104,10 @@ Zwischenberichte sind Pflicht: Manager haben `report_progress`, die Berichte lan
 
 Der Scope ist ein versioniertes Feld der Mission. `PATCH /api/missions/:id` zählt `revision` hoch und **verwirft die Arbeit unter der alten Revision**: der aktive Stufenjob wird abgebrochen, kaskadierend auf seine Kinder; laufende Jobs enden am nächsten Schritt als `cancelled`, ein laufender Provider-Call wird nicht abgeschnitten. Sobald er terminal ist, reiht der Heartbeat die Stufe unter der neuen Revision frisch ein — mit `SCOPE (Revision n)` und `ABNAHME` im Prompt. Aus `blocked` heraus passiert dasselbe; `POST /api/missions/:id/resume` ist für den Fall, dass man nur fortsetzen will. Ein abgebrochener Manager darf per `dispatch` keine neuen Kinder mehr erzeugen, sonst überlebt alte Arbeit den Wechsel.
 
+<p align="center">
+  <img src="docs/banners/03-hausordnung.svg" alt="Kapitel 03: Die Hausordnung" width="100%">
+</p>
+
 ## Die Hausordnung
 
 ### 1. Jeder darf lesen. Schreiben ist eine andere Geschichte.
@@ -127,6 +143,10 @@ Das Modell bekommt also den relevanten Kram, der hineinpasst. Nicht den komplett
 
 Gekürzt wird mit Ansage: was aus dem Vorstufen-Baum nicht mehr hineinpasst, wird als ausgelassen markiert — Rolle, Job-Id, Zustand —, statt still zu verschwinden. Den Rest holt sich der Manager per `read_job_result`, auch tiefer im eigenen Auftragsbaum. Ein Auszug ohne Hinweis ist eine Lüge über die Vollständigkeit, und genau die hat den 1h-Run blind gemacht.
 
+<p align="center">
+  <img src="docs/banners/04-maschinenraum.svg" alt="Kapitel 04: Maschinenraum" width="100%">
+</p>
+
 ## Das Modelldatei-Massengrab
 
 FACTORY kann mit mehreren Providern arbeiten. Jeder Provider hat seinen eigenen Key-Pool. Ein Groq-Job klaut keinen NVIDIA-Key. Wir sind hier schließlich nicht im Kindergarten.
@@ -157,6 +177,10 @@ Die aktuelle Konfiguration enthält:
 GitHub Models ist als retired markiert. Ob ein Provider tatsächlich nutzbar ist, hängt von verfügbaren Keys, Limits und dem jeweiligen Endpoint ab. „Steht in der Liste“ bedeutet nicht „wird dich heute lieben“.
 
 </details>
+
+<p align="center">
+  <img src="docs/banners/05-start.svg" alt="Kapitel 05: Start und Käfig" width="100%">
+</p>
 
 ## Okay, wie starte ich die Werkstatt?
 
@@ -206,6 +230,10 @@ Testläufe bekommen eine Kopie des Workspaces. Ohne `.env`, Secrets, Git-Histori
 > [!WARNING]
 > Docker ist ein Käfig für den Agentenprozess, kein Kraftfeld um deinen PC. Wer direkt auf deinem Host Dateien ändern darf, kann das weiterhin tun. Die API hat außerdem keine Authentifizierung. Also bitte nicht ins öffentliche Internet stellen und hoffen, dass die Roboter höflich bleiben.
 
+<p align="center">
+  <img src="docs/banners/06-beweise.svg" alt="Kapitel 06: Benutzung und Beweise" width="100%">
+</p>
+
 ## Was kann ich damit anstellen?
 
 - Über den **Web-Leitstand** Jobs, Agenten, Sessions, Board, Routing, Traces und Provider-Einstellungen ansehen.
@@ -249,6 +277,10 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 > ```
 >
 > Das ist ein lokales Sicherheitsnetz. Keine magische Cloud-CI. Wer den Hook nicht installiert, kann ihn auch nicht versehentlich auslösen. Menschen bleiben faszinierend.
+
+<p align="center">
+  <img src="docs/banners/07-grenzen.svg" alt="Kapitel 07: Grenzen" width="100%">
+</p>
 
 ## Was FACTORY nicht kann
 

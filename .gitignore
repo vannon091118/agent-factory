@@ -1,3 +1,12 @@
+# Datenbanken sind Laufzeit, nie Quelle. Ein Clone startet ohne Historie,
+# ohne Testdaten und ohne halbfertige Migration.
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
 # Laufzeitdaten des Daemons: eine SQLite-Datei, kein JSON-Friedhof.
 factory/data/
 factory/test/.tmp/
