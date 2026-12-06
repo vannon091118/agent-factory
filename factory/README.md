@@ -346,11 +346,12 @@ im Rename — nur gegen Prozessfehler, Anker- und Hash-Konflikte.
 
 Die drei ausgelieferten Bundles `001-cozy-runtime`, `002-routing-gewichte` und
 `003-routing-hotpath` sind angewendet; `plan --all` und `verify --all` melden sie
-im heutigen Baum als `already` / `ok`. Auf dem Basis-Commit `116d437` ergibt
-`apply --all` exakt den heutigen Stand — geprueft auf einem LF- und einem
-CRLF-Checkout, inklusive der eingefalteten Review-Nachbesserungen. Sie sind
-damit auch die Vorlage fuer neue Bundles: ID, Grund, Abweichungen und
-Vor-Hashes stehen in der Datei selbst.
+im heutigen Baum als `already` / `ok`. Sie sind Zustandsbelege, keine
+replaybaren Patches: nach der Modularisierung existieren 24 von 28
+`find`-Ankern im heutigen Baum nicht mehr (001 11/13, 002 12/13, 003 1/2), ein
+`apply` auf einem zurueckgerollten Baum wuerde deshalb `anker_fehlt` oder
+`stand_abweichend` melden. Sie bleiben die Vorlage fuer neue Bundles: ID, Grund,
+Abweichungen und Vor-Hashes stehen in der Datei selbst.
 
 Der MCP-Pfad ist bewusst enger als die CLI: `factory_patches` darf `list` und
 `plan`, aber `apply` nur mit `FACTORY_PATCH_MCP_APPLY=1`. Ein gesetzter

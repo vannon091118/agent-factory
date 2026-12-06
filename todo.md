@@ -288,9 +288,10 @@ Berichte liegen unter `docs/audits/weights/`.
   statt eingefrorener Code-Defaults, gebuendelte Persistenz mit `flushRouting`
   und `unref`, Resume-Bindung per `providerId` plus genau einem ungebundenen
   Fallback statt des toten `agent.model`-Zweigs.
-- [x] **Angewendet und am Dateistand gegengeprueft:** drei Journale unter
-  `.factory-patch/`, `node factory/patch.mjs verify --all` Exit 0, `plan --all`
-  meldet alle drei `already`. Das ist ein Datei-/Anker-Beleg; die
+- [x] **Angewendet und am Dateistand gegengeprueft:** `node factory/patch.mjs
+  verify --all` Exit 0 mit 14/14 Zielpfaden `ok`, `plan --all` meldet alle drei
+  `already`. Journale liegen keine im Baum (`journals` meldet "keine Journale"),
+  der Nachweis ist deshalb der Dateistand, nicht ein Journal. Die
   Verhaltensbeweise stehen im Standardlauf unten.
 - [x] **Atomare Engine:** Vorpruefung aller Dateien vor dem ersten
   Schreibzugriff, Temp-Datei plus Rename, Backup und Rollback je Datei, Lock,
