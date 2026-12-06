@@ -29,12 +29,13 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
   bleibt Grid-Zeile plus KPI-Streifen. Messung 390×844 im echten Chromium gegen den
   Daemon: `display:block`, `font-style:italic`, 11 px, Serif-Stack, Box 14,0–213,5 px
   bei 227,5 px Markenbreite, `scrollWidth` 390 = `innerWidth`, `overflow 0`,
-  `clipped false`, Kontrast 8,05:1 auf `#20170f`. Bei 1024/1440 unverändert inline
-  (12,5 px, gleiche Zeile wie `FACTORY`, Kopfhöhe 61 px); 900 px bleibt der letzte
-  Telefon-Pixel (`max-width: 899px`), ab 900 px gilt der Desktop-Stand. Neue Suite
-  `responsive-ui.mjs` (`npm run test:ui:responsive`, sechs Prüfungen) hält genau
-  das fest: 390 px sichtbar ohne Überlauf, 900 und 1440 px inline und Kopfhöhe 61.
-  Mutation mit injiziertem `display:none` macht drei Prüfungen rot (Exit 1).
+  `clipped false`, Kontrast 8,05:1 auf `#20170f`. Bei 1024/1440 steht sie
+  unverändert in derselben Zeile wie `FACTORY` (12,5 px, Kopfhöhe 61 px); 899 px
+  ist der letzte Telefon-Pixel (`max-width: 899px`), ab 900 px gilt der
+  Desktop-Stand. Neue Suite `responsive-ui.mjs` (`npm run test:ui:responsive`,
+  acht Prüfungen) hält beide Seiten fest: 390 und 899 px sichtbar ohne Überlauf,
+  900 und 1440 px in einer Zeile und Kopfhöhe 61. Mutation mit injiziertem
+  `display:none` macht vier Prüfungen rot (Exit 1).
 - [x] **Cascade-Bug behoben:** `.sub` stand sowohl als Serif-Untertitel als auch in der
   Mikro-Label-Gruppe; die spätere Regel überschrieb „Leitstand“ auf 9,5 px Versalien.
   Die Label-Gruppe enthält `.sub` nicht mehr.
@@ -57,14 +58,14 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
   `release.api.queue_open_returns_focus`; `releaseApi` steht damit auf 18.
 - [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=18/18`
   (inklusive der beiden neuen Fokusprüfungen), `graph=22/22`, `e2e=80/80`, `domain=14/14`,
-    `auth=17/17`, `responsive=6/6`. Der volle `npm test` auf dem Branch-Commit
-  `88b623d` (Breakpoint-Korrektur, gemergt als `1b6a418`) meldet **725 PASS /
-  9 FAIL-Zeilen / 39 not_run** (`native_expected=777`): `routing-exhausted` 4,
-  `rpm-window` 5. Dazu enden vier
+    `auth=17/17`, `responsive=8/8`. Der volle `npm test` auf dem Branch-Commit
+  `858f2eb` meldet **726 PASS / 10 FAIL-Zeilen / 39 not_run**
+  (`native_expected=779`): `routing-exhausted` 4, `rpm-window` 6. Dazu enden vier
   Suiten ohne FAIL-Zeile mit Exit ≠ 0: `contract-gate` (EPERM beim Temp-Cleanup),
   `release-lock` und `release-approve` (`git init --bare` EPERM) sowie `mission`
   (Workspace nicht erreichbar); `verify.mjs` zählt jede als +1: 9 + 4 = 13.
-  Die Läufe davor meldeten 723/9/39 (`3456b69`) und 722/10/39 (`ff57930`) —
+  Die Läufe davor meldeten 725/9/39 (`88b623d`), 723/9/39 (`3456b69`) und
+  722/10/39 (`ff57930`) —
   `rpm.waited_for_window` kippt zeitabhängig, deshalb 9 oder 10 Zeilen. Auch
   `rotation.429-fallback-persisted` war im Vorlauf rot und lief in beiden Läufen
   9/9 grün (`nvidia=unbewertet`, `agnes=agnes-2.5-flash`). An beiden Suiten wurde
