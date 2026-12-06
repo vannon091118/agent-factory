@@ -255,7 +255,7 @@ export function weightCoverage() {
     { id: 'routing.escalation', area: 'routing', state: 'partial', gap: '5xx eskaliert; kein Circuit-Breaker je Modell' },
     { id: 'context.note', area: 'context', state: 'partial', gap: 'Rezenz/Evidenz im Digest, kein Decay in der Tabelle' },
     { id: 'context.readback', area: 'context', state: 'missing', gap: 'verworfene Notizen haben keine Lese-API' },
-    { id: 'prompt.budget', area: 'prompt', state: 'connected', proof: 'planSystemPrompt ruft promptPlan im Rollenaufbau (orchestrator.mjs); Budget ueber config.promptBudgetTokens, Test test/prompt-plan.mjs' },
+    { id: 'prompt.budget', area: 'prompt', state: 'partial', gap: 'P0/P1/P2 laufen ueber promptPlan (orchestrator.mjs ruft planSystemPrompt); P3 (Board/Kontext/Historie) bleibt im User-Prompt, weil seine Groesse am Restbudget des Systemprompts haengt' },
     { id: 'prompt.tokens', area: 'prompt', state: 'connected', proof: 'report-weights zaehlt Bytes/4 je Rolle und Skill' },
     { id: 'ui.typography', area: 'ui', state: 'partial', gap: 'Tokens gesetzt, kein visueller Nachweis in dieser Umgebung' },
     { id: 'measurement.impact', area: 'measurement', state: 'connected', proof: 'metrics + report-weights + weight_history' },
