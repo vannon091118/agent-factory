@@ -1,7 +1,5 @@
 {
-  "rolle": "static-analyst",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: static-analyst)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "static-analyst",
+  "task": "Finde belegbare Defekte und toten Pfad im Scope, mit Pfad:Zeile. Nur lesen.",
+  "context": "Scope: <Dateien/Module>"
 }

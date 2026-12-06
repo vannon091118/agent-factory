@@ -1,7 +1,5 @@
 {
-  "rolle": "red-team",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: red-team)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "red-team",
+  "task": "Suche Angriffs- und Missbrauchswege im Scope, mit Pfad:Zeile, verdict und findings. Nur lesen.",
+  "context": "Scope: <Code/Vertrag/Betrieb>"
 }

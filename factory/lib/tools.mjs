@@ -1,10 +1,13 @@
 // Read-only Werkzeuge fuer Modelljobs. Kein Schreiben, kein Secret-Pfad.
 import path from 'node:path'
-import { readFile, readdir, stat, writeFile, mkdir, realpath } from 'node:fs/promises'
+import { readFile, readdir, stat, lstat, writeFile, mkdir, realpath } from 'node:fs/promises'
 import { ROOT } from './store.mjs'
 import { HIERARCHY, MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
 import { repairChild, releaseChild, runApprovedTest } from './self-repair.mjs'
-import { isProtectedPath } from './paths.mjs'
+import { isProtectedPath, isWriteProtectedPath } from './paths.mjs'
+import { WRITE_ROLES } from './domain/hierarchy.mjs'
+import { preToolUse, postToolUse } from './hooks.mjs'
+import { trace } from './trace.mjs'
 
 export { HIERARCHY } from './dispatch.mjs'
 
@@ -15,7 +18,8 @@ const SKIP = new Set(['node_modules', '.git', 'factory/data', 'factory/test/.tmp
 
 // Schreiben ist keine allgemeine Modellfaehigkeit. Nur der Editor bekommt die
 // beiden mutierenden Werkzeuge; alle anderen Rollen sehen sie nicht einmal.
-const WRITE_ROLES = new Set(['editor'])
+// Die Menge liegt in domain/hierarchy.mjs, damit Guard und Tool-Definition
+// dieselbe Wahrheit lesen.
 
 const JOB_INPUT_SCHEMA = {
   type: 'object',
@@ -203,6 +207,15 @@ function inside(root, full) {
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
 }
 
+// Ein realer Pfad (auch ein aufgeloester Verzeichnis-Symlink) muss innerhalb
+// des Roots und ausserhalb der geschuetzten Baeume liegen. Das gilt fuer das
+// Ziel, seinen Parent und jeden existierenden Vorfahren.
+function assertWritableReal(realPath, rootReal) {
+  if (!inside(rootReal, realPath)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
+  const rel = path.relative(rootReal, realPath).split(path.sep).join('/')
+  if (isProtectedPath(rel) || isWriteProtectedPath(rel)) throw new Error('Pfad ist gesperrt')
+}
+
 async function resolveSafe(rel, root = ROOT) {
   const rootPath = path.resolve(root)
   const lexical = path.resolve(rootPath, rel || '.')
@@ -218,7 +231,7 @@ async function resolveSafe(rel, root = ROOT) {
     throw new Error('Pfad ist gesperrt')
   }
   if (real && !inside(rootReal, real)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
-  return { full: real || lexical, normalized, rootReal }
+  return { full: real || lexical, lexical, normalized, realNormalized, rootReal }
 }
 
 function clip(text, max = 20000) {
@@ -226,7 +239,12 @@ function clip(text, max = 20000) {
 }
 
 async function resolveWritable(rel, root = ROOT) {
-  const { full, normalized, rootReal } = await resolveSafe(rel, root)
+  const { full, lexical, normalized, realNormalized, rootReal } = await resolveSafe(rel, root)
+  // Defense in depth: auch ein aufgeloester Pfad darf den Werkzeugkern nicht
+  // umschreiben, selbst wenn der Guard davor manipuliert wuerde.
+  if (isWriteProtectedPath(normalized) || isWriteProtectedPath(realNormalized)) {
+    throw new Error('Runtime-Datei ist schreibgeschuetzt')
+  }
   const parent = path.dirname(full)
   // Vor mkdir den naechsten existierenden Vorfahren durch realpath pruefen.
   // Sonst koennte ein neuer Leaf unter einem Symlink ausserhalb des Roots
@@ -235,7 +253,7 @@ async function resolveWritable(rel, root = ROOT) {
   while (true) {
     try {
       const existingReal = await realpath(existing)
-      if (!inside(rootReal, existingReal)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
+      assertWritableReal(existingReal, rootReal)
       break
     } catch (error) {
       if (error.code !== 'ENOENT') throw error
@@ -246,17 +264,26 @@ async function resolveWritable(rel, root = ROOT) {
   }
   await mkdir(parent, { recursive: true })
   const parentReal = await realpath(parent)
-  if (!inside(rootReal, parentReal)) throw new Error('Pfad ausserhalb des Workspaces')
+  assertWritableReal(parentReal, rootReal)
+  // Das Blatt selbst pruefen: ein existierender Symlink (auch auf ein Ziel
+  // innerhalb des Roots) und ein dangling Symlink sind keine Schreibziele.
+  let leaf = null
   try {
-    const fileReal = await realpath(full)
-    if (!inside(rootReal, fileReal)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
+    leaf = await lstat(lexical)
   } catch (error) {
     if (error.code !== 'ENOENT') throw error
+  }
+  if (leaf?.isSymbolicLink()) throw new Error('Schreibziel ist ein Symlink')
+  if (leaf) {
+    const fileReal = await realpath(full)
+    assertWritableReal(fileReal, rootReal)
   }
   return { full, normalized }
 }
 
-export async function execTool(name, args = {}, context = {}) {
+// Der eigentliche Werkzeugkoerper. Oeffentlich ist nur execTool(), das die
+// internen Guards (PreToolUse/PostToolUse) fail-closed erzwingt.
+async function runTool(name, args = {}, context = {}) {
   if (name === 'dispatch_job' || name === 'dispatch_jobs') return dispatchJobs(context, args)
   if (name === 'run_test') return runApprovedTest(args, context)
   if (name === 'release_job') return releaseChild(args, context)
@@ -354,4 +381,35 @@ export async function execTool(name, args = {}, context = {}) {
   }
 
   throw new Error(`Unbekanntes Werkzeug: ${name}`)
+}
+
+export async function execTool(name, args = {}, context = {}) {
+  const pre = await preToolUse({ tool: name, args, context })
+  if (!pre.allow) {
+    await trace('hook.deny', {
+      guard: pre.guard,
+      werkzeug: name,
+      role: context.role || null,
+      jobId: context.jobId || null,
+      ziel: args?.path || args?.job_id || '',
+      grund: pre.reason,
+    })
+    throw Object.assign(new Error(`Werkzeug ${name} blockiert (${pre.guard}): ${pre.reason}`), { code: 'hook_denied' })
+  }
+  try {
+    const result = await runTool(name, args, context)
+    const post = await postToolUse({ tool: name, args, context, ok: true })
+    if (post.violations.length) {
+      await trace('hook.violation', {
+        werkzeug: name,
+        role: context.role || null,
+        jobId: context.jobId || null,
+        grund: post.violations.map((item) => item.reason).join('; '),
+      })
+    }
+    return result
+  } catch (error) {
+    await postToolUse({ tool: name, args, context, ok: false, error })
+    throw error
+  }
 }

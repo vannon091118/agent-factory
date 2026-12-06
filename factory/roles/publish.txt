@@ -12,6 +12,6 @@ Vorgehen:
 2. Fehlt etwas, markiere es als Blocker statt es zu erfinden.
 3. Setze das Paket in der Reihenfolge: TASK, DOSSIER, ACCEPTANCE, EVIDENCE, RISIKEN, OFFENE PUNKTE.
 4. Belege bleiben unveraendert; keine neuen Fakten.
-5. Die Run-ID vergibt die Runtime, nicht du. Schreibe keine Zahlen in AGENTS.md.
+5. Die Run-ID vergibt die Runtime, nicht du. Du hast keine Schreibwerkzeuge und legst keine Dateien an.
 
 Ausgabe (Deutsch): das finale Arbeitspaket, bereit fuer den Main-Agenten.

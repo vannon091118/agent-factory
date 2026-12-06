@@ -27,6 +27,7 @@ import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
 import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
+import { MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 
@@ -52,7 +53,6 @@ function setJob(id, fields) {
   run(`UPDATE jobs SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...keys.map((k) => fields[k]), id)
 }
 
-const MANAGER_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead'])
 const ACTIVE_CHILD_STATES = `('queued', 'running', 'waiting')`
 
 function waitRowFor(jobId) {
@@ -170,11 +170,6 @@ function markManagerIdle(agent, jobId, round, active = activeChildren(jobId)) {
 
 function clearWait(jobId) {
   run('DELETE FROM job_waits WHERE job_id = ?', jobId)
-}
-
-function isFailedJob(row) {
-  return ['failed', 'blocked', 'retired', 'complete_with_errors'].includes(row.state) ||
-    (row.exit !== null && Number(row.exit) !== 0)
 }
 
 // Eine Reparatur ist ein spaeterer erfolgreicher Job derselben Rolle unter
@@ -1147,7 +1142,11 @@ function queuedJob({ role, task, context = '', model, threadId = null, approvals
   } else if (workspace) {
     cleanWorkspace = getWorkspace(workspace).id
   }
+  // Freigaben sind kein Freitext: nur die zwei bekannten Scopes, und
+  // test-exec ausschliesslich fuer test-agent. Ein Client kann sich damit
+  // keine Testausfuehrung selbst genehmigen.
   const freigaben = [...new Set((Array.isArray(approvals) ? approvals : [approvals]).map((item) => String(item || '').trim()).filter(Boolean))]
+    .filter((scope) => scope === 'test' || (scope === 'test-exec' && String(role).toLowerCase() === 'test-agent'))
   const job = {
     id: newId('job'),
     role,
@@ -1166,8 +1165,22 @@ function queuedJob({ role, task, context = '', model, threadId = null, approvals
   return job
 }
 
+// Unbekannte Rollen kosten keinen Worker-Slot: sie werden vor der Transaktion
+// abgewiesen, nicht erst beim Laden des Prompts.
+async function ensureKnownRoles(list = []) {
+  if (!list.length) return
+  const known = new Set(await listRoles(state.dynamicRoles))
+  for (const input of list) {
+    const role = String(input?.role || '').trim()
+    if (role && !known.has(role)) {
+      throw Object.assign(new Error(`Rolle unbekannt: ${role}`), { code: 'bad_request' })
+    }
+  }
+}
+
 export async function enqueueBatch(inputs = [], options = {}) {
   const list = Array.isArray(inputs) ? inputs : [inputs]
+  await ensureKnownRoles(list)
   if (!list.length && !options.guard) return []
   // Der optionale guard laeuft INNERHALB derselben BEGIN-IMMEDIATE-Transaktion
   // wie die Inserts. So bleiben Dedupe, Max-12-Pruefung und Schreiben atomar,
@@ -1222,8 +1235,17 @@ export async function releaseJob(id, input = {}) {
   const row = get('SELECT * FROM jobs WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Job unbekannt'), { code: 'not_found' })
   const current = jobFromRow(row)
-  const incoming = Array.isArray(input.approvals) ? input.approvals : input.scope ? [input.scope] : ['test']
-  const merged = [...new Set([...(current.approvals || []), ...incoming.map((item) => String(item || '').trim()).filter(Boolean)])]
+  const incoming = (Array.isArray(input.approvals) ? input.approvals : input.scope ? [input.scope] : ['test'])
+    .map((item) => String(item || '').trim())
+    .filter(Boolean)
+  const invalid = incoming.filter((scope) => scope !== 'test' && scope !== 'test-exec')
+  if (invalid.length) {
+    throw Object.assign(new Error(`Freigabe-Scope nicht erlaubt: ${invalid.join(', ')}`), { code: 'bad_request' })
+  }
+  if (incoming.includes('test-exec') && String(current.role).toLowerCase() !== 'test-agent') {
+    throw Object.assign(new Error('test-exec ist nur fuer test-agent erlaubt'), { code: 'bad_request' })
+  }
+  const merged = [...new Set([...(current.approvals || []), ...incoming])]
   run('UPDATE jobs SET approvals = ? WHERE id = ?', JSON.stringify(merged), id)
   await trace('job.release', { jobId: id, role: current.role, approvals: merged, note: String(input.note || '').slice(0, 300) })
   return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))
@@ -1242,6 +1264,11 @@ export async function registerRole({ role, prompt, from } = {}) {
   const name = String(role || '').trim().toLowerCase()
   if (!/^[a-z0-9][a-z0-9-]{1,31}$/.test(name)) {
     throw Object.assign(new Error('Rollenname: 2-32 Zeichen, a-z, 0-9, Bindestrich'), { code: 'bad_request' })
+  }
+  // `host` gehoert dem optionalen IDE-Adapter und darf keine Daemon-Rolle
+  // werden; sonst liesse sich die Schreibgrenze ueber einen Rollennamen oeffnen.
+  if (['host', 'system', 'main'].includes(name)) {
+    throw Object.assign(new Error(`Rollenname ist reserviert: ${name}`), { code: 'bad_request' })
   }
   const existing = await listRoles(state.dynamicRoles)
   if (existing.includes(name)) {

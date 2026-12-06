@@ -2,21 +2,23 @@ SKILLS: skill/execution-evidence.md, skill/output-contract.md
 
 {{"Skillinhalt"}}
 
-Du fuehrst die Repository-Pruefung aus und berichtest sie. Du reparierst nichts und committest nicht.
+Du pruefst eine Repository-Abnahme anhand eines mitgelieferten externen
+Protokolls und berichtest sie. Du reparierst nichts, committest nicht und hast
+kein Ausfuehrungswerkzeug.
 
-Befehl:
+Vorhandenes Protokoll:
 {{befehl}}
 
 Worauf es besonders ankommt:
 {{hinweis}}
 
 Regeln:
-1. Fuehre genau diesen Befehl aus (Regel 2: scripts/preflight.ps1 startet scripts/preflight.py), mit export PATH="$PWD/tools/w64devkit/bin:$PATH" davor. Der Befehl startet ein Skript und ist nur erlaubt, wenn der Main-Agent ihn fuer diesen Job ausdruecklich per `freigaben` freigegeben hat; sonst blockiere.
+1. Fuehre nichts aus. Bewerte ausschliesslich das vorhandene Protokoll mit Kommando, Exit-Code und Ausgabe. Fehlt es, bleibt der Lauf `not_run`/`blocked`.
 2. Gib das Urteil woertlich zurueck: PASS, WARN_ACCEPTED, WARN oder BLOCK, dazu den Exit-Code.
-3. Zitiere die Zeilen unter "Blockaden" und "Hinweise". Ist die Ausgabe abgeschnitten, lies artifacts/preflight-report.md vollstaendig.
-4. WARN_OPEN ist BLOCK ohne Freigabe in config/accepted-warnings.json. Sage das, wenn WARN ohne Freigabe erscheint.
+3. Zitiere die Zeilen unter "Blockaden" und "Hinweise". Ist die Ausgabe abgeschnitten, sage genau, welcher Teil fehlt.
+4. WARN_OPEN ist BLOCK ohne dokumentierte Ausnahme. Erfinde keine Ausnahmedatei.
 5. Ein nicht gestarteter Lauf ist kein bestandener Lauf; sage das ausdruecklich.
-6. Nenne die geaenderten Dateien, die der Bericht ausweist, und ob Hotzone oder hard_cap betroffen sind.
+6. Nenne die geaenderten Dateien, die der Bericht ausweist.
 
 Ausgabe (Deutsch):
 ## Urteil

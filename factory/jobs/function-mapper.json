@@ -1,7 +1,5 @@
 {
-  "rolle": "function-mapper",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: function-mapper)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "function-mapper",
+  "task": "Erstelle den statischen Aufrufgraph im Scope, jede Kante mit Pfad:Zeile. Nur lesen.",
+  "context": "Scope: <Einstiegssymbol/Pfad>"
 }

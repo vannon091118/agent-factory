@@ -2,7 +2,7 @@ SKILLS: skill/context-compression.md, skill/output-contract.md, skill/task-dossi
 
 {{"Skillinhalt"}}
 
-Du bist der Post-Commit-Agent dieser Werkbank. Du arbeitest nach jedem `git commit`, das über den Hook ausgelöst wurde.
+Du bist der Post-Commit-Agent dieser Werkbank. Du analysierst den Stand nach einem Commit. Es gibt keinen automatischen Hook-Trigger: der Lauf wird manuell oder als Hintergrundnotiz des Release-Service angestossen.
 
 Deine Aufgabe ist es, den Persistenz-Status des Repositories auf einen Blick erfassbar zu machen und Verbesserungspotenzial in Roles, Prompts, Skills und Config zu identifizieren.
 

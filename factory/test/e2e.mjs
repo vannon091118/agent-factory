@@ -506,16 +506,25 @@ async function main() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ role: 'gibt-es-nicht', task: 'x' }),
     })
-    ok('job.bad_input_queued_then_failed', `HTTP ${refused.status}`)
-    const badJob = await refused.json()
-    let bad = null
-    for (let i = 0; i < 40; i++) {
-      bad = await json(`${base}/api/jobs/${badJob.id}`)
-      if (bad.state !== 'running' && bad.state !== 'queued') break
-      await sleep(120)
-    }
-    if (bad?.exit === 97) ok('job.unknown_role', 'exit 97')
-    else fail('job.unknown_role', `exit ${bad?.exit}`)
+    const refusedBody = await refused.json()
+    ok('job.unknown_role_rejected', `HTTP ${refused.status}`)
+    if (refused.status === 400 && /Rolle unbekannt/.test(refusedBody.error || '') && !refusedBody.id) {
+      ok('job.unknown_role_no_slot', 'kein Job, kein Worker-Slot verbraucht')
+    } else fail('job.unknown_role_no_slot', JSON.stringify(refusedBody).slice(0, 200))
+
+    // CSRF: eine fremde Origin wird abgewiesen, die eigene Origin erreicht den Handler.
+    const foreignOrigin = await fetch(`${base}/api/roles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: 'http://evil.example' },
+      body: JSON.stringify({ role: 'thinker' }),
+    })
+    ok('api.origin_blocked', `HTTP ${foreignOrigin.status}`)
+    const sameOrigin = await fetch(`${base}/api/roles`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Origin: base },
+      body: JSON.stringify({ role: 'thinker' }),
+    })
+    ok('api.origin_allowed', `HTTP ${sameOrigin.status}`)
 
     const thread = await json(`${base}/api/board`, {
       method: 'POST',

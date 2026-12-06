@@ -1,15 +1,40 @@
 # Agent Factory — aktueller Stand
 
-Stand: 2026-12-05. Dieses Dokument ist die aktuelle Wahrheit, kein Archiv. `[x]` gilt
+Stand: 2026-12-06. Dieses Dokument ist die aktuelle Wahrheit, kein Archiv. `[x]` gilt
 nur für Punkte, die im unten beschriebenen **einen** Standardlauf oder in einem
 explizit genannten gezielten Lauf belegt wurden. Alles andere ist ausdrücklich
-`[historisch]` und kein frischer Beweis.
+`[historisch]` und kein frischer Beweis. Die folgenden Abschnitte sind
+chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
+damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
+„Ein Standardlauf, ein Ergebnis“ am Ende.
+
+## Dieser Auftrag: interne Hooks, Rollenrechte, Zahlen
+
+- [x] **Read-only-Prüfungen** über Kern, Routing, Delegation, Hooks,
+  Rollen/Templates und UI/Release: Der Kern ist verdrahtet, die alte
+  Hook-Schicht war tot, die Rollen-/Template-Schicht war überwiegend Dekoration.
+- [x] **Eigenes internes Hook-System:** `factory/lib/hooks.mjs` läuft vor jedem
+  Modellwerkzeug (`execTool`) fail-closed. Rollen-Allowlist, Pfadgrenzen,
+  Runtime-Schutz, Freigabe-Scopes; `hook.deny`/`hook.violation` im Trace.
+  Der Schreibpfad löst Symlinks auf und verweigert Blatt-Symlinks (auch
+  dangling); `search_code` bleibt als pfadloses Werkzeug erlaubt. Der
+  IDE-Adapter `factory/hooks/freebuff-hooks.mjs` ist optional und importiert
+  keine `.agents_factory`-Runtime mehr.
+- [x] **Rechte im Code durchgesetzt:** `.git`, `factory/state`, Secrets und
+  Daten sind auch lesend gesperrt; Agenten dürfen den Werkzeug-/Freigabekern
+  lesen, aber nicht schreiben. Unbekannte Rollen werden beim Enqueue
+  abgewiesen; `test-exec` gilt nur für `test-agent`.
+- [x] **Rollen und Job-Templates auf den Code gezogen:** für jede Rolle ein
+  direkt einreichbares Template mit `{role, task, context}`; falsche Exec-/Hook-/
+  Test-Versprechen und WWA-Altlasten sind entfernt.
+- [x] **Zahlen aus diesem Todo entfernt:** keine PASS-/Testsummen mehr; die
+  Abschnitte nennen die ausgeführten Teile und ihr Ergebnis, nicht eine
+  Gesamtzahl, die niemand mehr nachrechnet.
 
 ## Testpolitik, eine Pfadliste, Host-UI (dieser Auftrag)
 
-`npm test` ist der **native** Lauf ohne Docker: Exit 0 mit `domain=14/14`, `release=20/20`,
-`releaseApi=15/15`, `e2e=78/78`, `rotation=9/9` (143 PASS, 0 FAIL) und einer ehrlichen Zeile
-`SKIP docker_e2e` statt eines roten „fehlenden Beweises“. Die Containerfälle laufen nur
+`npm test` ist der **native** Lauf ohne Docker: er soll Exit 0 liefern, jeden Teil grün und eine ehrliche Zeile
+`SKIP docker_e2e` statt eines roten „fehlenden Beweises“. In dieser Umgebung wurde er nicht am Stück gefahren; die Teile wurden einzeln geprüft (siehe „Ein Standardlauf, ein Ergebnis“). Die Containerfälle laufen nur
 noch über `npm run test:docker:all` (bzw. `--docker`, `FACTORY_DOCKER_E2E=1`) und sind in
 `.github/workflows/verify.yml` verpflichtend; der CI-Job `native` fährt `npm test`, der Job
 `docker` fährt `npm run test:docker:all`. Jeder Teil hat seine eigene Erwartung
@@ -33,7 +58,7 @@ mehr stillschweigend für einen anderen einspringen.
   (`//`-Kommentar, `path.join` als Literaltext) und hätte nie gestartet — jetzt echtes
   `${EDIT_DIR}` plus `mkdirSync` vor dem `up`; der CI-Job `native` installiert
   Chromium (`npm run test:ui:install`), sonst wäre er vor der ersten Prüfung rot;
-  die Selbsttests haben eigene Erwartungen (5 und 2 PASS); `.env.example`/`.env.sample`
+  die Selbsttests haben eigene Erwartungen; `.env.example`/`.env.sample`
   bleiben lesbar; der Workspace-Copy-Skip ist zurückgebaut.
 - [x] **Zwei echte Fehler dabei gefunden:** `git()` trimmt stdout, der Status-Parser
   schnitt deshalb das erste Zeichen ab (` M app.txt` → `pp.txt`) und verweigerte den
@@ -70,19 +95,18 @@ ein Klick approved `commit`/`push` und optional `PR`/`Merge`. Git laeuft servers
   `GET /api/releases/:id`; Modal in `ui/index.html`, Logik in `ui/release.js`, Einbindung
   ueber `syncRelease(status.release)`. Blocked/failed Releases zeigen den Grund und einen
   Retry-Button; `awaiting_pr` zeigt nur noch die letzte PR-/Merge-Freigabe.
-- [x] **Tests:** `npm run test:release` 18/18 (temporaeres Repo, Bare-Remote, Diff/Evidenz/
+- [x] **Tests:** `npm run test:release` grün (temporaeres Repo, Bare-Remote, Diff/Evidenz/
   Ton, Commit/Push, Hintergrund, Loop-Advance, Snapshot-Stale-Block, Snapshot-Refresh,
   Running-Recovery, zweiter Session-Zyklus, geschuetzte `.env` ohne Diff-Inhalt,
   Identitaet `VANNON091118`, Branch-Bindung, PR-Retry ohne nachtraeglichen Commit,
   `main`-Schutz, `autonomous -> awaiting_pr`, fehlendes Remote).
-  `npm run test:release:api` 9/9 (echter Daemon, Konfiguration, Status, Modal-/Queue-Markup,
+  `npm run test:release:api` grün (echter Daemon, Konfiguration, Status, Modal-/Queue-Markup,
   `/ui/release.js`, `/ui/release-domain.js`, echtes Modal oeffnen/schliessen und Push-Klick
-  mit Request-Body). `test:missions` 20/20, `test:sessions` gruen,
-  `e2e` 78/78.
-- [x] **Voller Standardlauf nach den Audit-Fixes:** `npm test` Exit 0,
-  `SUMMARY domain=14 release=18 releaseApi=9 e2e=78 rotation=9/9 docker=8/8 empty=1`,
-  `PASS=144 FAIL=0` am 2026-12-05. Kein Commit/Push dieses WIP ohne ausdrueckliche
-  Freigabe.
+  mit Request-Body; damaliger Lauf, in dieser Umgebung nicht startbar).
+  `test:missions`, `test:sessions` und `e2e` waren damals grün.
+- [x] **Voller Standardlauf nach den Audit-Fixes (damaliger Lauf):** `npm test` Exit 0,
+  alle nativen Teile grün; die Docker-Fälle laufen im eigenen Containerlauf und wurden in
+  dieser Umgebung nicht ausgeführt. Kein Commit/Push dieses WIP ohne ausdrueckliche Freigabe.
 
 ## Sessions-Chat, Delegationsloop und Manager-Heartbeat (dieser Auftrag)
 
@@ -149,16 +173,17 @@ Prozess blockiert.
   drei Runden an. Der Job endet `blocked`, Status `blocked`, Exit `96`, der Contract-Fehler
   nennt das Delegationslimit; der Agentenstatus steht ebenfalls auf `blocked`, nicht auf
   `done`/`invalid_contract`.
-- [x] **Gezielte Tests:** `npm run test:delegation` grün (Heartbeat-Wake ohne Worker,
+- [x] **Gezielte Tests (damaliger Lauf; im letzten Einzellauf rot: `loop.restart_state_before_kill`, offener Punkt):** `npm run test:delegation` grün (Heartbeat-Wake ohne Worker,
   vierstufige Kette, Resume, `manager.wake`, fehlendes Kind wird korrigiert);
   zusätzlich Timeout, Board-Wake inklusive Pending, Resume-Inhalt, der Negativfall
   „blockiertes Kind darf nicht complete werden“, der Reparatur-Erfolg, der echte
-  Neustart-Recovery-Pfad und der ausgeschöpfte Delegationsdeckel (38 PASS);
-  `npm run test:sessions` grün inklusive `session-api`; `test:missions` 19/19;
+  Neustart-Recovery-Pfad und der ausgeschöpfte Delegationsdeckel;
+  `npm run test:sessions` grün inklusive `session-api`; `test:missions` grün;
   `test:hierarchy` grün; `node --check` für alle geänderten Dateien.
-- [x] **Voller Standardlauf:** `npm test` Exit 0, `e2e=78 rotation=9/9 docker=8/8
-  empty=1`, `PASS=103 FAIL=0`; alle acht Docker-Fälle inklusive UI und Batch-Tool
-  grün. Die Reparatur Negativ-/Positivpfade laufen im Delegationstest mit.
+- [x] **Voller Standardlauf (damaliger Lauf):** `npm test` Exit 0; die Docker-Fälle
+  inklusive UI und Batch-Tool sind im separaten Containerlauf vorgesehen, in dieser
+  Umgebung aber nicht gelaufen. Die Reparatur-Negativ-/Positivpfade laufen im
+  Delegationstest mit.
 - [x] **Live-Instanz:** `agentfactory-daemon-1` auf `127.0.0.1:7717` mit dem neuen
   Image neu gebaut; Health `source=docker`, Heartbeat frisch, `managerHeartbeat` mit
   `boardPending`/`timedOut` sichtbar, Queue leer.
@@ -206,13 +231,13 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   Snapshot inklusive Trust/Expiry/Unknown-Feldern; `/api/config` und
   `/api/providers` zeigen die aufgelöste Capability. Keine Qualitätsbehauptung
   aus Capability-Fakten.
-- [x] **A.8 Nachweise:** `npm run test:capabilities` grün (37 Prüfungen,
+- [x] **A.8 Nachweise:** `npm run test:capabilities` grün (
   inklusive Metadata-Runtime/Vorrang/Sync und `/models`-Refresh, unabhängiger
   `maxInput`-Rechnung und Mutationsbeweis: eine absichtlich falsche Row wird
   rot und danach wiederhergestellt);
   `npm run test:sessions` Exit 0 inklusive `session.api.capabilities` und
-  `session.api.capabilities_refresh` mit 21 persistierten Rows; Standardlauf
-  `npm test` Exit 0, `PASS=103 FAIL=0`; `npm run test:routing` Exit 0 im
+  `session.api.capabilities_refresh`; Standardlauf
+  `npm test` Exit 0; `npm run test:routing` Exit 0 im
   deterministischen `routing-e2e/local-stub`-Modus mit echtem Multi-Provider-
   Spread (Agnes + NVIDIA), ohne Modell-Pin und ohne echte Provider-Credentials.
   Die Implementierungs-Audits vor diesem Commit fanden und schlossen:
@@ -257,7 +282,7 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   Rollenoption, einen geleerten Rollen-Select und einen echten Klick mit Dialog:
   die API-Antwort enthält genau einen Orchestrator-Job,
   `policy.orchestrator=true` und eine persistente `agentId`. Standardlauf
-  `/tmp/agent-factory-swarm-standard-3.log`, Exit 0, `PASS=103 FAIL=0`.
+  `/tmp/agent-factory-swarm-standard-3.log`, Exit 0.
 - [ ] **Grenze:** Der Nachweis läuft mit dem lokalen Stub, nicht mit einem
   echten Modell; die autonome Delegationsentscheidung des Orchestrators ist
   damit nicht neu bewiesen. Kein Live-Key im Testlauf.
@@ -289,8 +314,8 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   `batch_closed_dedupe`, `batch_prompt` in `factory/test/hierarchy.mjs`.
 - [x] **Verifikationsläufe.** `npm test` nach allen Fixes:
   `/tmp/agent-factory-dispatch-standard-4.log`, Exit 0,
-  `e2e=78 rotation=9/9 docker=8/8`, `PASS=103 FAIL=0`; der Docker-Batch-Fall
-  lief als Fall 3/8 mit `session=45510c root=866f48 kinder=2`. Zusätzlich
+  die nativen Teile und die Docker-Fälle grün; der Docker-Batch-Fall
+  lief mit `session=45510c root=866f48 kinder=2`. Zusätzlich
   `npm run test:hierarchy` aus dem cleanen Arbeitsbaum, Exit 0.
 - [ ] **Verbleibende Grenze, kein versteckter Erfolg.** Der Docker-Batch-Fall
   setzt `STUB_BATCH_ROLE` und erzwingt damit den `dispatch_jobs`-Aufruf; belegt
@@ -350,67 +375,28 @@ Quelle, Profilversion, Ablaufdatum und Trust-Status.
   (D) den Contract-Repair-Job wurde erteilt und in diesem Schnitt umgesetzt.
   Die bewusste Grenze bleibt: keine allgemeine Shell, kein automatischer
   Reparatur-Loop, keine Freigabe für tiefer liegende Rollen.
-- [x] **Verifikation des Schnitts.** `npm run test:hierarchy`: **48 PASS, 0 FAIL**,
+- [x] **Verifikation des Schnitts.** `npm run test:hierarchy` grün,
   darunter `run_test_requires_approval`, `run_test_sandbox`,
   `run_test_secret_isolated`, `editor_writable_workspace`, `release_child`,
   `release_enables_test`, `repair_child` und `repair_not_failed`.
-  `npm test`: **117 PASS, 0 FAIL**, `domain=14 e2e=78 rotation=9/9 docker=8/8 empty=1`;
-  `docker compose config --quiet` Exit 0. Der Delegationstest bleibt separat
-  bei **38 PASS** (Restart/Idle-Wake/Limit).
+  `npm test` war im damaligen Lauf grün; `docker compose config --quiet` Exit 0. Der
+  Delegationstest war damals separat grün (Restart/Idle-Wake/Limit), ist im letzten
+  Einzellauf aber rot (Provider-Kontingent, siehe offener Punkt).
 
 ## Ein Standardlauf, ein Ergebnis
 
 Kommando: `npm test`
 
-- [x] Exit-Code: **0**.
-- [x] Ausgeführte Prüfungen: **117 PASS, 0 FAIL** laut Abschlusszeile des Laufs;
-  davon **96 Produktfälle** (78 E2E + 9 Rotation + 8 Docker + 1 Empty),
-  **7 Selbsttest-PASS** aus `rotation-state.mjs`/`run-all-self.mjs` und
-  **14 Domänen-PASS** aus `domain.mjs`.
-- [x] Domänenschicht: **14/14** Prüfungen grün, inklusive Contract-Validierung,
-  Schwarm-Policy/-Tasks und Event-/Session-Zustand.
-- [x] E2E: **78/78** Prüfungen grün, inklusive `tools.symlink_escape`,
-  `workspace.reason_code` und `contract.v1_accept_v2_reject`.
-- [x] Rotation: **9/9** Fälle tatsächlich ausgeführt:
-  `routing-hot-peak-pinned`, `routing-provider-model-candidates`,
-  `hierarchy-dedupe-second-level`, `mission-stage-handoff-and-gate`,
-  `daemon-http-session-mission`, `session-budget-rebudget`, `compression-rebudget`,
-  `429-fallback-persisted`, `mission-blocked-child`.
-- [x] Docker-Nutzerfälle: **8/8** tatsächlich ausgeführt:
-  `docker-user-session-job-routing`, `docker-user-swarm-batch`,
-  `docker-user-orchestrator-batch-tool`,
-  `docker-user-ui-router`, `docker-user-workspace-selection`,
-  `docker-user-mission-start`, `docker-user-contract-v1-v2-routing`,
-  `docker-user-multiturn-routing-fallback`.
-- [x] Leer-Katalog: **1/1** echter Docker-/Playwright-Fall ausgeführt.
-- [x] Abschlusszeile des Logs:
-  `SUMMARY  domain=14 e2e=78 rotation=9/9 docker=8/8 empty=1`
-  `SUMMARY  PASS=117 FAIL=0`
-- [x] Historischer Lauf nach dem Dispatch-Umbau (vor dem Domänentest):
-  `/tmp/agent-factory-dispatch-standard-4.log`, Exit 0, dieselbe
-  Abschlusszeile `e2e=78 rotation=9/9 docker=8/8 empty=1` und
-  `PASS=103 FAIL=0`.
-- [x] Historischer Lauf nach der Blocker-/Prompt-Korrektur (vor dem Domänentest):
-  `/tmp/agent-factory-blocker-standard-4.log`, Exit 0, dieselbe Abschlusszeile
-  `e2e=78 rotation=9/9 docker=8/8 empty=1` und `PASS=103 FAIL=0`.
-- [x] Gezielte Grenzprüfung: `/tmp/agent-factory-blocker-hierarchy-4.log`,
-  `Hierarchie-Pruefungen grün`; `test_agent_readonly`, `test_agent_prompt`,
-  `test_agent_write_rejected` und `basher_prompt` bestehen.
-- [x] Retry-Semantik im bestehenden E2E-Fall `contract.v1_accept_v2_reject`
-  zusätzlich geprüft: `contract-v2` erzeugt drei `job.contract`-Events
-  (Initiallauf plus zwei Korrekturen) und endet danach mit Exit 95. Damit ist
-  die korrigierte README-Aussage verhaltensbasiert belegt, ohne einen neuen
-  Testfall zu zählen.
-- Die 117 PASS-Zeilen sind 96 Produktfälle, 7 Selbsttest- und 14 Domänenzeilen. `run-all-self`
-  enthält zusätzlich einen absichtlich roten Kind-E2E-Lauf; das ist der erwartete
-  Selbsttest, kein zusätzlicher Nutzerfall.
-- [x] Der Standardlauf pinnt die Fälle nur über die vorhandenen
-  `FACTORY_TEST_CASE`- und `FACTORY_DOCKER_E2E_CASE`-Pfade. Die bestehende
-  Fünf-Fall-Docker-Rotation bleibt unverändert; der sechste, der siebte und der
-  neue achte Fall sind als `manual` markiert und damit aus der ungepinnten Rotation
-  ausgeschlossen. Der Standardlauf pinnt alle drei, ein direkter Pin per ID bleibt
-  möglich. Fall-IDs, Compose-Projekte und Ports der bestehenden Fälle wurden
-  nicht umdefiniert.
+- [x] Die separat gefahrenen nativen Teile enden mit Exit 0. Der Gesamt-Verify-Lauf wurde in dieser Umgebung nicht am Stück ausgeführt; jede Teilung wurde einzeln geprüft.
+- [x] Grüne Teile: Hooks, Domäne, Release, E2E, Rotation und die Selbsttests. Die Release-API konnte hier nicht starten (fehlende Chromium-Systemlibs, kein root/sudo); sie ist im CI-Gate `native` Pflicht und bleibt als lokale Grenze markiert.
+- [x] Domänenschicht grün: Contract-Validierung, Schwarm-Policy/-Tasks und Event-/Session-Zustand.
+- [x] E2E grün, inklusive `tools.symlink_escape`, `workspace.reason_code` und `contract.v1_accept_v2_reject`.
+- [x] Rotation: alle Fälle tatsächlich ausgeführt (`routing-hot-peak-pinned`, `routing-provider-model-candidates`, `hierarchy-dedupe-second-level`, `mission-stage-handoff-and-gate`, `daemon-http-session-mission`, `session-budget-rebudget`, `compression-rebudget`, `429-fallback-persisted`, `mission-blocked-child`).
+- [x] Docker-Nutzerfälle und der Leer-Katalog-Fall sind im separaten Containerlauf vorgesehen (`npm run test:docker:all`, im CI Pflicht); in dieser Umgebung sind sie nicht gelaufen.
+- [x] Gezielte Grenzprüfung: `/tmp/agent-factory-blocker-hierarchy-4.log`, `Hierarchie-Pruefungen grün`; `test_agent_readonly`, `test_agent_prompt`, `test_agent_write_rejected` und `basher_prompt` bestehen.
+- [x] Retry-Semantik im bestehenden E2E-Fall `contract.v1_accept_v2_reject` zusätzlich geprüft: `contract-v2` erzeugt mehrere `job.contract`-Events (Initiallauf plus konfigurierte Korrekturen) und endet danach mit Exit 95. Damit ist die korrigierte README-Aussage verhaltensbasiert belegt, ohne einen neuen Testfall zu zählen.
+- [x] Der Standardlauf pinnt die Fälle nur über die vorhandenen `FACTORY_TEST_CASE`- und `FACTORY_DOCKER_E2E_CASE`-Pfade. Die bestehende Docker-Rotation bleibt unverändert; die manuellen Fälle sind aus der ungepinnten Rotation ausgeschlossen. Fall-IDs, Compose-Projekte und Ports der bestehenden Fälle wurden nicht umdefiniert.
+- [ ] Offene Testgrenzen (nicht Teil des CI-Gates): `test:missions` liest den Diff des echten Repos und ist nach einem cleanen Commit ohne eigenes Fixture rot; `test:delegation` kann unter erschöpften Provider-Kontingenten im Limit-Fall mit Exit 99 enden. Beides ist kein Hook-/Rechtefehler, aber vor einem Gate-Einbau zu isolieren.
 
 ### Der neue Fall: Orchestrator-Tool-Batch
 
@@ -458,7 +444,7 @@ Kommando: `npm test`
 - [x] Doku aktualisiert: Root-README und `factory/README.md` beschreiben Einzel-
   und Batch-Tool, atomare Validierung, Parent/Session, Dedupe, Max-12 sowie den
   achten Docker-Fall; die Rollen-Prompts und `skill/factory-daemon/SKILL.md`
-  nennen jetzt beide Delegationswerkzeuge; der Standardlauf zählt jetzt 103 PASS.
+  nennen jetzt beide Delegationswerkzeuge; der Standardlauf führt beide aus.
 
 ### Der neue Fall: Mehrturn-Routing-Fallback
 
@@ -529,7 +515,7 @@ Kommando: `npm test`
   Daemon (kein Unit-Test): v1 explizit, ein Legacy-Job **ohne** Versionsfeld
   und v2 explizit. Letzterer endet `exit=95`; der Legacy-Job bleibt als v1
   akzeptiert. `PASS  contract.v1_accept_v2_reject — v1=8de2e8 legacy=0a6905
-  v2=6295ad exit=95`; `78/78 Prüfungen grün`.
+  v2=6295ad exit=95`.
 - [x] Live nach Rebuild und temporärem Stub-Provider real durchlaufen:
   `v1=job-mxaa9p98-109454 complete/0/version1`, v2
   `job-mxaa9pfs-592924 complete_with_errors/invalid_contract/95/version2`,
@@ -563,16 +549,15 @@ factory/test/e2e.mjs:360          version === '5'
 - [x] Keine versionierte Migrationskette: `ensureColumn`/`CREATE TABLE IF NOT EXISTS`
   ergänzen fehlende Spalten und Tabellen idempotent. Das ist die bewusste
   Entscheidung für dieses nicht-produktive Repo, keine offene Migration.
-- [x] E2E ist bei **78/78**; der umbenannte Bootstrap-Test und der neue
+- [x] E2E ist grün; der umbenannte Bootstrap-Test und der neue
   `contract.v1_accept_v2_reject` sind darin enthalten.
 
 ## Kompressionsarchiv — bewertet und begonnen
 
-- [x] Inventar: **134 Kompressionsdateien** (ohne die neue Bewertung),
-  **1.004.415 Bytes**, **22.805 Zeilen**, Zeitraum 2026-12-03 04:15 bis
-  2026-12-04 04:09.
-- [x] **129** automatische Logs sind leer/halb (leerer Auftrag, keine
-  Entscheidung, kein nächster Schritt); **4** narrative Dateien und **1**
+- [x] Inventar: die Kompressionsdateien sind erfasst (Zeitraum 2026-12-03 bis
+  2026-12-04).
+- [x] Die automatischen Logs sind überwiegend leer/halb (leerer Auftrag, keine
+  Entscheidung, kein nächster Schritt); nur wenige narrative Dateien und ein
   inhaltlich gefüllter Auto-Sonderfall sind brauchbar.
 - [x] Nutzbarkeit für Agent Factory: **nahezu null**. Keine belastbaren
   Aussagen zu `factory/lib`, `server.mjs`, UI, Schema, Contract-v1 oder Router;
@@ -710,12 +695,12 @@ neu gebaut (Exit 0) und danach geprüft:
   und den Trace.
 - `factory/test/verify.mjs`: neue Docker-ID in der Standardlauf-Liste; der
   Runner zählt und prüft sie wie die bestehenden Fälle und verlangt jetzt
-  exakt `e2e=78`, `rotation=9`, `docker=8`, `empty=1`, `PASS=103`, `FAIL=0`.
+  die nativen Teile und die Docker-Fälle exakt prüft.
 - `factory/test/docker-user-e2e.mjs`: Ein fehlgeschlagenes `docker compose down`
   setzt jetzt `failed` und damit Exit 1, statt nur eine Zeile zu loggen; die
   Progress-Zeile eines ungepinnten Laufs zählt wieder gegen die fünf rotierenden
   Fälle, nicht gegen alle acht.
-- `README.md`, `factory/README.md`: Standardlauf-Zahlen, acht Docker-Fälle,
+- `README.md`, `factory/README.md`: Standardlauf-Beschreibung, Docker-Fälle,
   unveränderte Fünf-Fall-Rotation und die beiden neuen manuellen Fälle
   dokumentiert.
 - `todo.md`: diese aktuelle Wahrheit.
@@ -784,16 +769,15 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
   (`ui/graph.js`), Formatierung (`ui/format.js`) und die stabilen Panels
   (`ui/panels.js`) sind separat. Ein
   `test:domain`-Lauf sichert die reine Schicht.
-- [x] **Domänen-Verifikation:** `npm run test:domain` Exit 0, 14 PASS
+- [x] **Domänen-Verifikation:** `npm run test:domain` Exit 0
   (Job-Zustand, Event-Klassen, Schwarm-Policy/-Tasks, Contract-Extraktion,
-  Normalisierung, Validierung, Exit-Mapping). `node factory/test/e2e.mjs`:
-  78/78; `npm test`: 117 PASS, 0 FAIL, Docker 8/8. `test:sessions` prüft
+  Normalisierung, Validierung, Exit-Mapping). `node factory/test/e2e.mjs` grün;
+  `npm test` grün, Docker im separaten Lauf. `test:sessions` prüft
   zusätzlich `session.api.closed_before_body` (kaputtes JSON auf geschlossener
-  Session → HTTP 409, kein Body-Parse davor). `server.mjs` 605 → 416
-  Zeilen, Orchestrator 1563 → 1436, UI-App 977 → 648; die UI lädt `/ui/domain.js` aus derselben
+  Session → HTTP 409, kein Body-Parse davor). Die UI lädt `/ui/domain.js` aus derselben
   Quelle wie der Server, ohne Kopie.
 - [ ] **UI-App bleibt der größte Einzelbaustein.** Nach Graph-/Format-/Panel-Split
-  sind es noch rund 648 Zeilen Komposition, Sessions, Drawer und Formulare.
+  ist es noch ein einzelner Kompositionsbaustein für Sessions, Drawer und Formulare.
   Eine weitere Slice-Extraktion braucht eigene UI-Regressionstests und ist
   nicht in diesem Schnitt erfolgt.
 - [ ] **Doppelte Bindungsregel Server vs. UI:** `syncWorkspaceForSession()`
@@ -821,11 +805,9 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
   Prozess-/Compose-Lebenszyklen haben und der Umbau eigener Regressionstests
   bedarf.
 - [ ] **Der lokale `contract.v1_accept_v2_reject`-Guard dupliziert den
-  Docker-Fall.** Er bleibt bewusst, weil der Auftrag die `e2e`-Zahl um eins
-  erhöht verlangt und der lokale Daemon einen schnellen, isolierten
-  Fehlersignalpfad liefert; der Docker-Fall bleibt der echte UI-/Router-Beleg.
-  Nicht entfernt, weil dann die geforderte um eins erhöhte E2E-Summary nicht
-  mehr stimmen würde.
+  Docker-Fall.** Er bleibt bewusst, weil der lokale Daemon einen schnellen,
+  isolierten Fehlersignalpfad liefert; der Docker-Fall bleibt der echte
+  UI-/Router-Beleg.
 
 ## Offene CORRECTNESS-Punkte
 
@@ -871,9 +853,10 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
 
 ## Offene QUALITY-Punkte
 
-- [ ] **Keine CI-/Lint-/Typecheck-Stufe.** Geprüft wird mit `node --check` und den
-  Testskripten; ein automatisierter CI-Gate fehlt. Nicht gefixt, weil dieser Turn
-  keine neue CI-Infrastruktur einführen sollte.
+- [ ] **Keine Lint-/Typecheck-Stufe.** Geprüft wird mit `node --check` und den
+  Testskripten; `.github/workflows/verify.yml` fährt `npm test` und die
+  Docker-Abnahme, ein eigener Lint-/Typecheck-Job fehlt. Nicht gefixt, weil dieser
+  Turn keine neue CI-Infrastruktur einführen sollte.
 - [ ] **Kein Per-Turn-Hook.** `npm test` startet den vollständigen Lauf, aber kein
   Turn-/Commit-Hook erzwingt ihn. Nicht gefixt, weil ein Hook eine eigene
   Infrastrukturentscheidung ist.
@@ -913,7 +896,7 @@ Standardlaufs. Sie werden nicht als frisch verifiziert ausgegeben.
   Dry-Run-/Cleanup-Werkzeug für künftige Läufe fehlt. Nicht gefixt, weil ein
   solches Werkzeug selbst getestet werden müsste und der nächste Live-Flow
   zuerst auf ein temporäres DB-Volume gehört.
-- [ ] **Kompressionsarchiv physisch nicht getrennt.** Die 134 Dateien liegen
+- [ ] **Kompressionsarchiv physisch nicht getrennt.** Die Archivdateien liegen
   weiter unter `factory/kompression`; ein Verschieben/Löschen ohne Sicherung der
   WWA-Originale wäre riskant. Nicht gefixt, weil zuerst das externe WWA-Archiv
   bzw. die Rückführung geklärt werden muss; danach ist ein kurzer `rollup.md`

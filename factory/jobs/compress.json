@@ -1,7 +1,5 @@
 {
-  "rolle": "compress",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: compress)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "compress",
+  "task": "Verdichte das Material ohne Aussage- oder Zahlenverlust; Belege bleiben unveraendert.",
+  "context": "Material: <Text>"
 }

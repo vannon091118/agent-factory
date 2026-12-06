@@ -10,14 +10,47 @@ export const PROTECTED_PATHS = Object.freeze([
   'factory/.env.docker',
   '.env',
   '.env.docker',
-  '.agents_factory/.env',
   '.agents/.cloud-attachments',
   'factory/data',
   'factory/test/.tmp',
   'factory/secrets',
+  // Die Guard-Evidenz der internen Hooks ist kein Modell-Eingang.
+  'factory/state',
+  // Historie und Hooks duerfen nicht ueber das Modell gelesen oder umgebaut werden.
+  '.git',
   // W ist der read-only Workspace. E (`factory/workspaces/edit`) bleibt
   // bewusst schreibbar; gesperrt wird nur der read-only Zweig.
   'factory/workspaces/W',
+])
+
+// Nur schreibgeschuetzt, nicht lesegeschuetzt: Agenten duerfen den eigenen
+// Werkzeug-/Freigabekern lesen, aber nicht umschreiben. Der Mensch im optionalen
+// IDE-Adapter (Rolle `host`) bleibt davon ausgenommen.
+export const WRITE_PROTECTED_PATHS = Object.freeze([
+  '.github',
+  'package.json',
+  'package-lock.json',
+  'factory/config.json',
+  'factory/contracts',
+  'factory/hooks',
+  'factory/jobs',
+  'factory/mcp.mjs',
+  'factory/providers',
+  'factory/ui',
+  'factory/lib/db.mjs',
+  'factory/lib/dispatch.mjs',
+  'factory/lib/domain/contract.mjs',
+  'factory/lib/domain/hierarchy.mjs',
+  'factory/lib/hooks.mjs',
+  'factory/lib/llm.mjs',
+  'factory/lib/orchestrator.mjs',
+  'factory/lib/paths.mjs',
+  'factory/lib/release-service.mjs',
+  'factory/lib/self-repair.mjs',
+  'factory/lib/tools.mjs',
+  'factory/roles',
+  'factory/server.mjs',
+  'skill',
 ])
 
 // Zusaetzlich nur fuer die Test-Kopie: Historie, Abhaengigkeiten und
@@ -50,6 +83,12 @@ export function isProtectedPath(value) {
   if (!rel) return false
   if (isEnvFile(rel)) return true
   return PROTECTED_PATHS.some((prefix) => matches(rel, prefix))
+}
+
+export function isWriteProtectedPath(value) {
+  const rel = normalizeRelative(value)
+  if (!rel) return false
+  return WRITE_PROTECTED_PATHS.some((prefix) => matches(rel, prefix))
 }
 
 export function isCopySkipped(value) {

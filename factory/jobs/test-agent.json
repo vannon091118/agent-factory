@@ -1,7 +1,5 @@
 {
-  "rolle": "test-agent",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: test-agent)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "test-agent",
+  "task": "Pruefe die Behauptung mit node-check oder node-test. Nur nach Freigabe test-exec; ohne Freigabe not_run/blocked.",
+  "context": "Pruefung: <Datei> · Erwartung: <Exit/Ausgabe>"
 }

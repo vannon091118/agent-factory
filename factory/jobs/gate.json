@@ -1,8 +1,5 @@
 {
-  "rolle": "gate",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: gate)",
-  "felder": {
-    "gate": "",
-    "befehl": ""
-  }
+  "role": "gate",
+  "task": "Pruefe die benannte Abnahme anhand des mitgelieferten externen Protokolls (Kommando, Exit, PASS/FAIL). Ohne Protokoll: blocked. Du hast kein Ausfuehrungswerkzeug.",
+  "context": "Abnahme: <Name> · Externes Protokoll: <Pfad/Exit/Ausgabe>"
 }

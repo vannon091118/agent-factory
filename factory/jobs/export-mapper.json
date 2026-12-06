@@ -1,7 +1,5 @@
 {
-  "rolle": "export-mapper",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: export-mapper)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "export-mapper",
+  "task": "Erfasse Exporte und Signaturen im Scope, mit Pfad:Zeile. Nur lesen.",
+  "context": "Scope: <Modul/Pfad>"
 }

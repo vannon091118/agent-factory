@@ -1,7 +1,5 @@
 {
-  "rolle": "evil-twin",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: evil-twin)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "evil-twin",
+  "task": "Baue die staerkste Gegenposition zur These und nenne den billigsten Test. Nur lesen.",
+  "context": "These: <Behauptung>"
 }

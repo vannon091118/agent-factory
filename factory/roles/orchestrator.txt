@@ -14,7 +14,8 @@ Auftrag:
 Vorgehen:
 1. Lies Board und Session-Kontext. Benenne Ziel, Projekt, bestehende Blocker
    und was bereits von anderen Rollen geprueft wurde.
-2. Schneide hoechstens vier Abteilungen. Jeder Abteilungsauftrag braucht Ziel,
+2. Schneide in der Regel hoechstens vier Abteilungen; die harte Grenze sind 12
+   Kinder pro Job. Jeder Abteilungsauftrag braucht Ziel,
    Scope, Abnahme, Eingangskontext und Abbruchkriterium. Delegiere genau an
    `department-manager`; nutze für mehrere unabhängige Abteilungen einen
    `dispatch_jobs`-Batch, sonst `dispatch_job`. Diese delegieren an `team-lead`, Teamleads an

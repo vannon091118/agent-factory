@@ -61,20 +61,38 @@ async function bodyOf(req) {
   }
 }
 
-// Die UI laeuft auf derselben Origin; ein fremder Browser-Tab soll keine Keys schreiben.
+// Die UI laeuft auf derselben Origin; ein fremder Browser-Tab soll keine Jobs,
+// Freigaben oder Keys schreiben. Verglichen wird gegen die gebundene Adresse,
+// nicht gegen den angreifbaren Host-Header (DNS-Rebinding).
+const SAME_ORIGIN_HOSTS = new Set([
+  `${HOST}:${PORT}`,
+  `127.0.0.1:${PORT}`,
+  `localhost:${PORT}`,
+])
+
 function requireSameOrigin(req) {
   const origin = req.headers.origin
   if (!origin) return
+  if (String(req.headers['sec-fetch-site'] || '').toLowerCase() === 'cross-site') {
+    throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
+  }
   let host = null
   try {
     host = new URL(origin).host
   } catch {}
-  if (host !== req.headers.host) throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
+  if (!host || !SAME_ORIGIN_HOSTS.has(host)) {
+    throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
+  }
 }
 
 async function handle(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`)
   const route = url.pathname
+
+  // Eine Stelle fuer alle mutierenden API-Routen. Ein einzelner vergessener
+  // Handler ist damit kein offenes Fenster mehr.
+  const mutating = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS'
+  if (mutating && route.startsWith('/api/')) requireSameOrigin(req)
 
   if (route === '/' || route === '/index.html') {
     const html = await readFile(UI, 'utf8')

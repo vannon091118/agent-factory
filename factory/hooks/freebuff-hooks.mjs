@@ -1,19 +1,56 @@
-// Freebuff-Hooks fuer diese Werkbank.
-// Claude-kompatibel: liest den Hook-Payload als JSON von stdin, Exit 2 blockiert.
-// Die Hooks sind eine mechanische Bremse, keine Sicherheitsgrenze: wer das Skript
-// umgeht, umgeht sie. Verbindlich bleibt der Git-Hook aus .agents_factory.
-import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
+#!/usr/bin/env node
+// Optionaler IDE-Adapter. Die Grenze ist factory/lib/hooks.mjs und laeuft im
+// Daemon vor jedem Modellwerkzeug; dieser Adapter spiegelt sie fuer Werkzeuge,
+// die nicht durch execTool laufen (Host-Editor, Host-Terminal).
+// Fail-closed: unlesbarer Payload, Guard-Fehler oder Deny => Exit 2.
+import { appendFileSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { pruefeFreigabe } from '../../.agents_factory/ci/checkpoint.mjs'
+import { gitPublishVerb, preToolUse } from '../lib/hooks.mjs'
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
-const SPUR = path.join(ROOT, '.agents', 'state', 'hooks.jsonl')
-const LOCK = path.join(ROOT, '.agents_factory', 'runtime.lock', 'pid.json')
+const ROOT = process.env.FACTORY_PROJECT_DIR ||
+  process.env.CLAUDE_PROJECT_DIR ||
+  path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
+const LOG = process.env.FACTORY_HOOK_LOG || path.join(ROOT, 'factory', 'state', 'hooks.jsonl')
 
-const still = (text) => process.stderr.write(String(text).replace(/\s*$/, '') + '\n')
+// Freebuff- und Claude-Namen auf die internen Werkzeugklassen abbilden.
+const TOOL_NAMES = {
+  bash: 'terminal',
+  run_terminal_command: 'terminal',
+  terminal: 'terminal',
+  write: 'write_file',
+  write_file: 'write_file',
+  edit: 'write_file',
+  multiedit: 'write_file',
+  str_replace: 'write_file',
+  notebookedit: 'write_file',
+  read: 'read_file',
+  read_files: 'read_file',
+  list_dir: 'read_file',
+  search_code: 'read_file',
+  code_search: 'read_file',
+}
 
-function liesEingabe() {
+function log(entry) {
+  try {
+    mkdirSync(path.dirname(LOG), { recursive: true })
+    appendFileSync(LOG, `${JSON.stringify({ zeit: new Date().toISOString(), ...entry })}\n`, 'utf8')
+  } catch {
+    // Ein Protokollfehler darf die Entscheidung nicht veraendern.
+  }
+}
+
+function deny(message) {
+  process.stderr.write(`HOOK: ${message}\n`)
+  log({ event: 'hook.deny', grund: message })
+  process.exit(2)
+}
+
+function normalizeTool(name) {
+  return TOOL_NAMES[String(name || '').toLowerCase()] || 'other'
+}
+
+function readPayload() {
   try {
     return JSON.parse(readFileSync(0, 'utf8') || '{}')
   } catch {
@@ -21,98 +58,50 @@ function liesEingabe() {
   }
 }
 
-function protokolliere(eintrag) {
-  try {
-    mkdirSync(path.dirname(SPUR), { recursive: true })
-    appendFileSync(SPUR, `${JSON.stringify({ zeit: new Date().toISOString(), ...eintrag })}\n`, 'utf8')
-  } catch {
-    // Ein Protokollfehler darf den Agenten nicht blockieren.
-  }
-}
+try {
+  const payload = readPayload()
+  if (!payload) deny('Hook-Payload unlesbar')
 
-function laufAktiv() {
-  try {
-    const { pid } = JSON.parse(readFileSync(LOCK, 'utf8'))
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
+  const event = payload.hook_event_name ||
+    payload.hook_event ||
+    (process.argv[2] === 'after' ? 'PostToolUse' : 'PreToolUse')
+  if (event !== 'PreToolUse' && event !== 'PostToolUse') process.exit(0)
 
-// Ein Terminalbefehl, der Git veroeffentlicht, braucht eine gueltige Freigabe.
-function gitBefehl(command) {
-  const text = String(command ?? '')
-  if (/\bgit\s+(-[^\s]+\s+)*commit\b/.test(text)) return 'commit'
-  if (/\bgit\s+(-[^\s]+\s+)*push\b/.test(text)) return 'push'
-  if (/\bgit\s+(-[^\s]+\s+)*merge\b/.test(text)) return 'merge'
-  return ''
-}
+  const tool = normalizeTool(payload.tool_name)
+  const input = payload.tool_input || {}
 
-function zielPfad(toolInput) {
-  const roh = toolInput?.file_path ?? toolInput?.path ?? toolInput?.notebook_path ?? ''
-  if (!roh) return ''
-  return path.isAbsolute(roh) ? path.resolve(roh) : path.resolve(ROOT, roh)
-}
-
-function preToolUse(payload) {
-  const werkzeug = payload.tool_name ?? ''
-  const eingabe = payload.tool_input ?? {}
-
-  if (werkzeug === 'Bash') {
-    const art = gitBefehl(eingabe.command)
-    if (!art) return 0
-    const freigabe = pruefeFreigabe()
-    if (freigabe.ok) return 0
-    still(`HOOK: git ${art} blockiert - ${freigabe.grund}.`)
-    still('HOOK: Erst den Distill-Report quittieren; Details: node .agents_factory/ci/pipeline.mjs --status')
-    protokolliere({ event: 'PreToolUse', rolle: 'git-sperre', art, blockiert: true, grund: freigabe.grund })
-    return 2
-  }
-
-  if (['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(werkzeug)) {
-    const ziel = zielPfad(eingabe)
-    const relativ = ziel ? path.relative(ROOT, ziel) : ''
-    if (!relativ || relativ.startsWith('..')) return 0
-    if (relativ.split(path.sep)[0] === '.agents_factory' && laufAktiv()) {
-      still(`HOOK: Schreibzugriff auf ${relativ} blockiert - ein Pipeline-Lauf ist aktiv.`)
-      still('HOOK: Waehrend eines Laufs bleibt .agents_factory unveraendert (AGENTS.md P0).')
-      protokolliere({ event: 'PreToolUse', rolle: 'runtime-schutz', ziel: relativ, blockiert: true })
-      return 2
+  if (tool === 'terminal') {
+    if (event === 'PreToolUse') {
+      const verb = gitPublishVerb(input.command)
+      if (verb && process.env.FACTORY_RELEASE_APPROVED !== '1') {
+        deny(`git/gh ${verb} ohne Release-Freigabe blockiert; Freigabe laeuft ueber den Release-Service`)
+      }
     }
-    return 0
+    log({ event, werkzeug: 'terminal', klasse: 'terminal' })
+    process.exit(0)
   }
 
-  return 0
-}
+  // Lesen wird im Daemon geprueft; der Host-Adapter kann mehrere Pfade
+  // (read_files) nicht sinnvoll auf einen einzelnen Pfad reduzieren.
+  if (tool === 'read_file' || tool === 'other') {
+    log({ event, werkzeug: payload.tool_name || 'other', klasse: tool === 'other' ? 'andere' : 'lesen' })
+    process.exit(0)
+  }
 
-function postToolUse(payload) {
-  const werkzeug = String(payload.tool_name ?? '')
-  const klasse =
-    werkzeug === 'Bash'
-      ? 'terminal'
-      : ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'].includes(werkzeug)
-        ? 'datei'
-        : werkzeug === 'Read'
-          ? 'lesen'
-          : 'andere'
-  protokolliere({
-    event: 'PostToolUse',
-    werkzeug,
-    klasse,
-    ziel: zielPfad(payload.tool_input ?? {}) || undefined,
+  if (event === 'PostToolUse') {
+    log({ event, werkzeug: tool, klasse: 'datei' })
+    process.exit(0)
+  }
+
+  const verdict = await preToolUse({
+    tool,
+    args: { path: input.file_path || input.path || input.notebook_path || '' },
+    context: { role: 'host', workspaceRoot: ROOT, hostAdapter: true },
   })
-  return 0
-}
-
-const payload = liesEingabe()
-if (!payload) {
-  protokolliere({ event: 'unlesbar' })
+  if (!verdict.allow) deny(`${verdict.guard}: ${verdict.reason}`)
+  log({ event, werkzeug: tool, klasse: 'datei' })
   process.exit(0)
+} catch (error) {
+  // Kein stilles Durchrutschen bei einem Adapterfehler.
+  deny(`Adapter-Fehler: ${error.message}`)
 }
-
-const event = payload.hook_event_name ?? payload.hook_event ?? ''
-if (event === 'PreToolUse') process.exit(preToolUse(payload))
-if (event === 'PostToolUse') process.exit(postToolUse(payload))
-if (event === 'Stop') process.exit(0)
-process.exit(0)

@@ -1,7 +1,5 @@
 {
-  "rolle": "harvest",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: harvest)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "harvest",
+  "task": "Sammle Kontext, Vertraege und offene Fragen aus dem genannten Scope, mit Pfad:Zeile. Nur lesen.",
+  "context": "Auftrag: <Scope>"
 }

@@ -1,7 +1,5 @@
 {
-  "rolle": "reason",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: reason)",
-  "felder": {
-    "frage": ""
-  }
+  "role": "reason",
+  "task": "Plane die Entscheidung mit Optionen, Risiken und billigster Gegenprobe. Keine Umsetzung.",
+  "context": "Frage: <Entscheidung>"
 }

@@ -18,7 +18,7 @@ npm run test:ui:install   # einmalig: Chromium fuer den UI-E2E
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717
 node --version            # >= 24: db.mjs prueft vor dem Import und meldet eine fehlende Version klar
-npm test                  # nativ gruen: 20 Release + 15 Release-API + 78 E2E + 9 Rotation + 14 Domaene + Selbsttests (143 PASS); Docker-Faelle ehrlich SKIP
+npm test                  # nativ gruen: Hooks, Domaene, Release, Release-API, E2E, Rotation und Selbsttests; Docker-Faelle ehrlich SKIP
 npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
 npm run test:docker:all   # alle acht Docker-Faelle + Leer-Katalog; im CI Pflicht
 npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission
@@ -27,6 +27,7 @@ npm run test:run-all:self # E2E rot -> Rotation startet -> Gesamt-Exit rot
 npm run test:routing      # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
 npm run test:sessions     # Capability-Registry, Budget, HTTP-Session-API, Orchestrator-Rolle
 npm run test:capabilities # Context/Output/Trust/Expiry und persistenter Registry-Snapshot
+npm run test:hooks        # interne Guards, Rollenrechte, Job-Templates, IDE-Adapter
 npm run test:hierarchy    # Orchestrator -> Abteilungsmanager -> Teamlead -> Dev/QA
 npm run test:domain       # reine Domänenschicht: Jobs, Events, Schwarm, Contract
 npm run test:release      # Release-Gate mit temporärem Repo: Diff, Evidenz, Commit/Push, Hintergrund, Autonomie
@@ -343,6 +344,7 @@ in einer Tabelle. Standardmäßig bleiben sie getrennt, damit nichts vermischt w
 ## Dokumentation
 
 - [factory/README.md](factory/README.md) — API, MCP, Persistenz, Grenzen, Sessions
+- [factory/hooks/README.md](factory/hooks/README.md) — interne Guards und optionaler IDE-Adapter
 - [factory/ui/DESIGN.md](factory/ui/DESIGN.md) — Gestaltung des Leitstands
 - [todo.md](todo.md) — ehrlicher Stand: Capability-Registry ist implementiert; offen
   bleiben semantische adaptive Kompression, Embedding/Rerank und das persistente Büro

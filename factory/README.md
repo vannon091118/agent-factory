@@ -21,7 +21,8 @@ in `lib/release-service.mjs`; das UI-Fenster in `ui/release.js`.
 node factory/server.mjs --ensure   # startet detached und wartet auf /api/health
 node factory/server.mjs            # im Vordergrund
 node factory/mcp.mjs               # MCP-Server über stdio
-node factory/test/e2e.mjs             # 78 Prüfungen gegen lokalen Stub
+node factory/test/e2e.mjs             # Prüfungen gegen lokalen Stub
+npm run test:hooks                   # interne Guards, Rollenrechte, Job-Templates, IDE-Adapter
 npm run test:routing                 # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
 npm run test:sessions                # Budget, Gewichtung, HTTP-Session-API, Orchestrator
 npm run test:hierarchy               # Delegationskette und Ebenensprung-Ablehnung
