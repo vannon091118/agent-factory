@@ -14,7 +14,8 @@ Grün/Rot-Entscheidung. Gemessen: 214 s → aktueller Stand im
 [`metrics.json`](docs/audits/testkette/metrics.json)). `npm test` bleibt rot:
 `mission` blockt am Release-Gate ohne Git-Remote
 (`release-service.mjs:99-107`, beide FAILs); ein Lauf mit echtem Remote ist
-nicht belegt. `release`/`release-api` sind Umgebungslücken (`gh`/Chromium fehlen).
+nicht belegt. `release`/`release-api`/`responsive` sind Umgebungslücken (`gh`/Chromium
+fehlen).
 `npm run test:docs` prüft den Messblock und die Drift-Regel.
 
 Offen bleiben: neun Suiten außerhalb des Gates, 37 eigene `ok()`-Helfer,

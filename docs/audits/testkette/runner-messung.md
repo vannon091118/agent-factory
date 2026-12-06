@@ -11,7 +11,7 @@ Für einen neuen Lauf zuerst `sourceLog`/`sourceTime` in `metrics.json` auf die
 neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
 
 <!-- testmetrics:start -->
-**Aktueller Messstand (2026-12-06):** 80.647 ms · native_expected=771 PASS=756 FAIL=4 not_run=11 · rotation=9/9 · GATE fail: mission, mission.release_ready, mission.release_evidence · 214.000 ms → 80.647 ms (2,65×).
+**Aktueller Messstand (2026-12-06):** 75.534 ms · native_expected=779 PASS=756 FAIL=5 not_run=18 · rotation=9/9 · GATE fail: mission, mission.release_ready, mission.release_evidence · 214.000 ms → 75.534 ms (2,83×).
 <!-- testmetrics:end -->
 
 ## 1. Ergebnis
@@ -28,6 +28,7 @@ neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
 | Neuer Treiber, 4 Worker, nach Audit-3-Fix (echte Zahlen, Gap-Bindung) | dito | **82.867 ms** | identisch | 1 | — (durch Rotation-Lauf ersetzt) |
 | Neuer Treiber, 4 Worker, Rotation-Sperre entfernt (9 Fälle parallel) | dito | **80.647 ms** | identisch | 1 | `runner-final.log` |
 | Neuer Treiber, 6 Worker | `node factory/test/verify.mjs --jobs 6` | nicht gestoppt | identisch | 1 | — |
+| Nach main-Merge (`bb93235`), responsive-Suite | `node factory/test/verify.mjs --jobs 4` | **75.534 ms** | `native_expected=779 PASS=756 FAIL=5 not_run=18` | 1 | `merge-verify.log` |
 
 Rohlogs sind kuratiert: aufbewahrt werden Baseline, sequenzieller Lauf, Härtung,
 Gate-Fix, Audit-2-Fix, der finale Lauf und der `test:docs`-Lauf. Die übrigen Wiederholungen sind in
@@ -47,12 +48,15 @@ der Zeit.
 
 ## 2. Warum die Totals als gleich gelten
 
-- Die Totals (SUMMARY-Zeile 4), `GATE` und Exit-Code sind in allen zehn Läufen
-  identisch (Baseline, 1× sequenziell, 7× vier Worker, 1× sechs Worker). Die
+- Die Totals (SUMMARY-Zeile 4), `GATE` und Exit-Code sind in den zehn Läufen
+  davor identisch (Baseline, 1× sequenziell, 7× vier Worker, 1× sechs Worker).
+  Der Merge-Lauf hat durch `responsive` 779 erwartete Prüfungen und 5 FAIL/18
+  not_run; das ist die zusätzliche Chromium-Umgebungslücke, kein Regress. Die
   Suite-Zeilen 1–3 nennen seit Audit 3 echte PASS-Zahlen (release 19/20,
   releaseApi 6/18, mission 18/20) statt Nullen.
 - Acht **volle** Parallel-Läufe (7× vier Worker, 1× sechs Worker) und ein voller
-  sequenzieller Lauf, jeweils 43 Einheiten, kein abgebrochener Lauf.
+  sequenzieller Lauf, jeweils 43 Einheiten, kein abgebrochener Lauf. Der
+  Merge-Lauf hat 44 Einheiten (responsive).
 - Die absoluten Zähler (PASS/FAIL/not_run) stehen im Messblock oben; sie kommen
   aus den Kindprozess-Ausgaben, nicht aus den Suite-Erwartungen. Ein verschluckter
   Output würde `not_run` erhöhen; das ist in keinem Lauf passiert.
