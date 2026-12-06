@@ -114,30 +114,30 @@ verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-920 Zeilen, aufgeteilt in vier Blöcke:
+920 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
-| `init()` | 77–156 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 157–199 | Manager-Heartbeat, Missions-/Release-Advance |
-| `runJob(job)` | 204–827 | 624 Zeilen Job-Lebenszyklus |
-| `pump()` | 830–899 | Worker-Pool |
+| `init()` | 77–152 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 157–196 | Manager-Heartbeat, Missions-/Release-Advance |
+| `runJob(job)` | 204–828 | 625 Zeilen Job-Lebenszyklus |
+| `pump()` | 830–898 | Worker-Pool |
 | `status()` | 903–905 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 907 | |
+| `shutdown()` | 907–920 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
 `state.dynamicRoles` (`orchestrator.mjs:44–48`, gesetzt `:80/:86/:87`, gelesen
 `:209/:219`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 204–827. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 204–828. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
 1. **Trace-Reihenfolge.** `lib/trace.mjs:13`; 25 Aufrufe in
-   `orchestrator.mjs:204–827`. Der Trace ist der einzige Zeuge für
+   `orchestrator.mjs:204–828`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/verify.mjs:201` bindet `e2e.mjs` ein). Umsortieren ist eine
    Verhaltensänderung.
@@ -161,7 +161,7 @@ Umbau mit eigener Baseline, kein Refactor.
    Inhalt von `edit.path`). 24 von 28 Vor-Ankern existieren nach der
    Modularisierung nicht mehr; `verify --all` prüft Anwesenheit, nicht
    Replaybarkeit. Details im README-Abschnitt „Atomare Patch-Schnittstelle".
-8. **`runJob` bleibt 204–827.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
+8. **`runJob` bleibt 204–828.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
    Auftrag mit eigener Baseline.
 
 ## 7. Änderungsregeln für den nächsten Umbau
@@ -181,7 +181,8 @@ Umbau mit eigener Baseline, kein Refactor.
 7. Dieses Dokument wird gemessen, nicht geglaubt. `npm run test:docs`
    (`factory/test/docs-architektur.mjs`) prüft Modulzahl, UI-Module, Zahl der
    Einstiege, Zyklusfreiheit, jede `N Zeilen`-Angabe (Einstiegstabelle,
-   Prosa, Release-Zeile) und jeden Zeilenanker gegen den Baum. Rot heißt: das Dokument
+   Prosa, Release-Zeile), die Blocktabelle des Monolithen (Startzeile,
+   Endzeile, Anzahl) und jeden Zeilenanker gegen den Baum. Rot heißt: das Dokument
    ist veraltet, nicht: der Code ist kaputt. Der Check hängt bewusst nicht im
    Gate — `factory/test/verify.mjs` und seine `EXPECTED`-Zahlen bleiben
    unangetastet.
