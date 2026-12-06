@@ -874,7 +874,9 @@ pre {
 
 /* ---------- Tablet / Mobile ---------- */
 
-@media (max-width: 900px) {
+/* 899 px ist der letzte Telefon-Pixel: bei exakt 900 px gilt der Desktop-Stand,
+   wie zugesagt. Die 16-px-Eingaberegel und das Telefon-Layout greifen darunter. */
+@media (max-width: 899px) {
   html { scroll-behavior: smooth; }
   body {
     display: block;

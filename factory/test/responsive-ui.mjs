@@ -90,16 +90,20 @@ try {
     mobile.scrollWidth <= mobile.clientWidth && mobile.clientWidth === mobile.viewport,
     `scrollWidth=${mobile.scrollWidth} clientWidth=${mobile.clientWidth}`)
 
-  const desktop = await probe(901, 844)
-  ok('responsive.desktop_inline',
-    Math.abs(desktop.sub.top - desktop.word.top) <= 2 &&
-    desktop.fontSize === '12.5px' &&
-    desktop.display !== 'none' &&
-    Math.abs(desktop.head.height - 61) <= 1,
-    `top ${desktop.sub.top}/${desktop.word.top}, ${desktop.fontSize}, Kopf ${desktop.head.height}`)
-  ok('responsive.desktop_no_overflow',
-    desktop.scrollWidth <= desktop.clientWidth,
-    `scrollWidth=${desktop.scrollWidth} clientWidth=${desktop.clientWidth}`)
+  // 900 px ist die vertragliche Grenze: ab hier muss der Desktop-Stand stehen,
+  // nicht das Telefon-Layout mit zweizeiligem Kopf.
+  for (const width of [900, 1440]) {
+    const desktop = await probe(width, 844)
+    ok(`responsive.desktop_${width}_inline`,
+      Math.abs(desktop.sub.top - desktop.word.top) <= 2 &&
+      desktop.fontSize === '12.5px' &&
+      desktop.display !== 'none' &&
+      Math.abs(desktop.head.height - 61) <= 1,
+      `top ${desktop.sub.top}/${desktop.word.top}, ${desktop.fontSize}, Kopf ${desktop.head.height}`)
+    ok(`responsive.desktop_${width}_no_overflow`,
+      desktop.scrollWidth <= desktop.clientWidth,
+      `scrollWidth=${desktop.scrollWidth} clientWidth=${desktop.clientWidth}`)
+  }
 } finally {
   await browser.close()
   server.kill()
