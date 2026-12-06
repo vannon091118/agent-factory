@@ -3,14 +3,12 @@
 // Manager Kindjobs per Tool anlegt. Ein Batch wird vor dem ersten Insert
 // vollstaendig validiert und danach atomar ueber enqueueBatch geschrieben.
 import { get } from './db.mjs'
+import { HIERARCHY, MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 
-export const HIERARCHY = {
-  orchestrator: ['department-manager'],
-  'department-manager': ['team-lead'],
-  'team-lead': ['code-researcher', 'editor', 'crosscheck', 'test-agent'],
-}
+// Eine Quelle fuer HIERARCHY/MANAGER_ROLES: dispatch.mjs, der Orchestrator und
+// die internen Hooks importieren dieselbe reine Tabelle.
+export { HIERARCHY, MANAGER_ROLES } from './domain/hierarchy.mjs'
 
-export const MANAGER_ROLES = new Set(Object.keys(HIERARCHY))
 const MAX_CHILDREN = 12
 const MAX_TASK = 8000
 const MAX_CONTEXT = 20000
@@ -46,11 +44,6 @@ function validateEntries(managerRole, entries) {
   }
 }
 
-function isFailed(job) {
-  return ['failed', 'blocked', 'retired', 'complete_with_errors'].includes(job.state) ||
-    (job.exit !== null && Number(job.exit) !== 0)
-}
-
 function validateReplacements(context, entries) {
   for (const entry of entries) {
     if (!entry.replacesJobId) continue
@@ -61,7 +54,7 @@ function validateReplacements(context, entries) {
     if (old.role !== entry.role) {
       throw new Error(`dispatch: replaces_job_id ${old.id} hat Rolle ${old.role}, der Reparaturjob ${entry.role}`)
     }
-    if (!isFailed(old)) {
+    if (!isFailedJob(old)) {
       throw new Error(`dispatch: replaces_job_id ${old.id} ist nicht fehlgeschlagen (${old.state}/${old.exit ?? '-'})`)
     }
   }

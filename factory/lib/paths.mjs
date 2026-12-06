@@ -9,12 +9,46 @@ export const PROTECTED_PATHS = Object.freeze([
   // `.env`-Varianten deckt isEnvFile() ab; hier stehen nur die Pfade, die
   // kein Dateiname allein ausdrueckt.
   '.agents/.cloud-attachments',
+  // Historie und Guard-Evidenz sind kein Modell-Eingang.
+  '.git',
+  'factory/state',
   'factory/data',
   'factory/test/.tmp',
   'factory/secrets',
   // W ist der read-only Workspace. E (`factory/workspaces/edit`) bleibt
   // bewusst schreibbar; gesperrt wird nur der read-only Zweig.
   'factory/workspaces/W',
+])
+
+// Nur schreibgeschuetzt, nicht lesegeschuetzt: Agenten duerfen den eigenen
+// Werkzeug-/Freigabekern lesen, aber nicht umschreiben. Der Mensch im optionalen
+// IDE-Adapter (Rolle `host`) bleibt davon ausgenommen.
+export const WRITE_PROTECTED_PATHS = Object.freeze([
+  '.github',
+  '.githooks',
+  'package.json',
+  'package-lock.json',
+  'factory/config.json',
+  'factory/contracts',
+  'factory/hooks',
+  'factory/jobs',
+  'factory/mcp.mjs',
+  'factory/providers',
+  'factory/ui',
+  'factory/lib/db.mjs',
+  'factory/lib/dispatch.mjs',
+  'factory/lib/domain/contract.mjs',
+  'factory/lib/domain/hierarchy.mjs',
+  'factory/lib/hooks.mjs',
+  'factory/lib/llm.mjs',
+  'factory/lib/orchestrator.mjs',
+  'factory/lib/paths.mjs',
+  'factory/lib/release-service.mjs',
+  'factory/lib/self-repair.mjs',
+  'factory/lib/tools.mjs',
+  'factory/roles',
+  'factory/server.mjs',
+  'skill',
 ])
 
 // Reine Walk-Pfade (Suche/Verzeichnislauf): dasselbe Wissen wie
@@ -53,6 +87,12 @@ export function isProtectedPath(value) {
   if (!rel) return false
   if (isEnvFile(rel)) return true
   return PROTECTED_PATHS.some((prefix) => matches(rel, prefix))
+}
+
+export function isWriteProtectedPath(value) {
+  const rel = normalizeRelative(value)
+  if (!rel) return false
+  return WRITE_PROTECTED_PATHS.some((prefix) => matches(rel, prefix))
 }
 
 export function isCopySkipped(value) {

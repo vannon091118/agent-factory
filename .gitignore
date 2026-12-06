@@ -1,6 +1,8 @@
 # Laufzeitdaten des Daemons: eine SQLite-Datei, kein JSON-Friedhof.
 factory/data/
 factory/test/.tmp/
+# Evidenz der internen Hooks: Laufzeitdaten, keine Quelle.
+factory/state/
 
 # Container
 .env.docker
@@ -8,8 +10,6 @@ factory/test/.tmp/
 # Schluessel
 factory/.env
 factory/.env.docker
-.agents_factory/.env
-.agents_factory/_legacy/
 
 # Docker-Secrets
 factory/secrets/*

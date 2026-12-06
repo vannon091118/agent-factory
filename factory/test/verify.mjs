@@ -41,10 +41,11 @@ const DOCKER_CASES = [
 // Erwartungen pro Teil. Kein gemeinsamer Deckel: ein Teil darf nicht rot
 // werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
 const EXPECTED = {
+  hooks: 49,
   domain: 14,
   release: 20,
   releaseApi: 15,
-  e2e: 78,
+  e2e: 80,
   rotation: ROTATION_CASES.length,
   docker: DOCKER_CASES.length,
   empty: 1,
@@ -86,7 +87,15 @@ function run(name, script, env = process.env, timeout = 300000) {
 }
 
 if (!dockerOnly) {
-// 1. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
+// 1. Interne Guards und Rollenrechte: keine Datei-, Job- oder Git-Aktion
+//    kommt an dieser Schicht vorbei.
+const hooks = run('hooks', 'hooks.mjs', process.env, 60000)
+if (hooks.pass !== EXPECTED.hooks || hooks.fail !== 0) {
+  console.error(`Verifikation hooks: erwartet ${EXPECTED.hooks} PASS, war ${hooks.pass} PASS/${hooks.fail} FAIL`)
+  failed = true
+}
+
+// 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
 const domain = run('domain', 'domain.mjs', process.env, 60000)
 if (domain.pass !== EXPECTED.domain || domain.fail !== 0) {
   console.error(`Verifikation domain: erwartet ${EXPECTED.domain} PASS, war ${domain.pass} PASS/${domain.fail} FAIL`)

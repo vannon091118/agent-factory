@@ -1,7 +1,5 @@
 {
-  "rolle": "publish",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: publish)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "publish",
+  "task": "Stelle TASK, DOSSIER, ACCEPTANCE und EVIDENCE als finales Arbeitspaket zusammen. Keine neuen Fakten, kein Schreiben.",
+  "context": "Material: <Dossier>"
 }

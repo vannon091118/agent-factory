@@ -1,7 +1,5 @@
 {
-  "rolle": "code-researcher",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: code-researcher)",
-  "felder": {
-    "frage": ""
-  }
+  "role": "code-researcher",
+  "task": "Beantworte die Frage am Baum, mit Pfad:Zeile. Nur lesen, keine Aenderung.",
+  "context": "Frage: <Frage>"
 }

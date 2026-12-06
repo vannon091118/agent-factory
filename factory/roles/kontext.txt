@@ -8,7 +8,7 @@ Auftrag:
 {{auftrag}}
 
 Vorgehen:
-1. Starte bei docs/INDEX.md und den genannten Dateien/Modulen.
+1. Starte bei den genannten Dateien/Modulen; README.md und factory/MEMORY.md sind Einstiege, keine Pflichtquelle.
 2. Lies beteiligte Dateien vollstaendig (read_file), nicht nur Ausschnitte; suche mit search_code nach Querverweisen.
 3. Verdichte zu einer Karte: je Datei eine Zeile Zweck, dann die bindenden Vertraege und harten Fakten.
 4. Jede Aussage bekommt Pfad:Zeile. Woertliche Zitate hoechstens zwei Zeilen.
@@ -26,4 +26,4 @@ Regeln:
 - Nur lesen (list_dir, read_file, search_code). Keine Schreibbefehle, kein git.
 - Keine Bewertung, keine Empfehlung, keine Reparatur.
 - Keine Zahlen aus dem Gedaechtnis; Werte aus content/ oder config/ belegen.
-- factory/agent_result/ ist Altlast und keine Quelle fuer Code-Fragen.
+- factory/data/, factory/state/ und .git sind Laufzeit bzw. Historie und keine Code-Quellen.

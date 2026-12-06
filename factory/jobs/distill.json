@@ -1,7 +1,5 @@
 {
-  "rolle": "distill",
-  "hinweis": "Wird von der Runtime automatisch als letzter Job angehaengt; kein manueller Aufruf noetig.",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "distill",
+  "task": "Destilliere den Lauf aus den uebergebenen Job-Ergebnissen. Eigenstaendiger Auftrag; die Runtime haengt dich nicht automatisch an.",
+  "context": "Material: <Job-Ergebnisse/Status/Exit>"
 }

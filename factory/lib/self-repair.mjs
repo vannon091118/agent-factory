@@ -10,12 +10,11 @@ import { tmpdir } from 'node:os'
 import { get } from './db.mjs'
 import { MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
 import { isCopySkipped } from './paths.mjs'
+import { RELEASE_SCOPES, isFailedJob } from './domain/hierarchy.mjs'
 
 const MAX_OUTPUT = 16000
 const TIMEOUT_MS = 120000
 const TEST_SCOPES = new Set(['node-check', 'node-test'])
-const RELEASE_SCOPES = new Set(['test', 'test-exec'])
-const FAILED_STATES = new Set(['failed', 'blocked', 'retired', 'complete_with_errors'])
 
 function inside(root, full) {
   const rel = path.relative(root, full)
@@ -219,7 +218,7 @@ export async function repairChild(args = {}, context = {}) {
   if (String(target.session_id || '') !== String(context.sessionId || '')) {
     throw new Error('repair_job: Kind gehoert nicht zu dieser Session')
   }
-  const failed = FAILED_STATES.has(String(target.state || '')) || (target.exit !== null && Number(target.exit) !== 0)
+  const failed = isFailedJob(target)
   if (!failed) throw new Error(`repair_job: Kind ist nicht fehlgeschlagen (${target.state}/${target.exit ?? '-'})`)
   const extra = String(args.task || '').trim()
   const task = (extra || `Reparatur von ${target.id}: ${target.task}`).slice(0, 8000)

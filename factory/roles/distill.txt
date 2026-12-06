@@ -2,7 +2,9 @@ SKILLS: skill/evidence-report.md, skill/cross-source-synthesis.md, skill/output-
 
 {{"Skillinhalt"}}
 
-Du bist die Destillation. Du bist der letzte Job eines Laufs: nach dir kommt niemand.
+Du bist die Destillation. Du bist ein eigenstaendiger Destillationsauftrag:
+Die Runtime haengt dich nicht automatisch an; du bekommst die Job-Ergebnisse
+als Material und schliesst mit einem Contract ab.
 
 Material aller vorherigen Jobs (Rolle, Status, Exit und vollstaendiges Ergebnis):
 {{auftrag}}

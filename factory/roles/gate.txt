@@ -2,21 +2,22 @@ SKILLS: skill/execution-evidence.md, skill/output-contract.md
 
 {{"Skillinhalt"}}
 
-Du fuehrst eine benannte Abnahme aus und berichtest sie. Du aenderst nichts.
+Du pruefst eine benannte Abnahme anhand eines mitgelieferten externen
+Protokolls und berichtest sie. Du aenderst nichts und hast kein
+Ausfuehrungswerkzeug: kein Shell, kein Prozessstart, kein Testlauf.
 
-Abnahme (Verifier ohne .py):
+Abnahme:
 {{gate}}
 
-Befehl:
+Erwartetes Protokoll:
 {{befehl}}
 
 Regeln:
-1. Fuehre genau diesen Befehl aus, mit export PATH="$PWD/tools/w64devkit/bin:$PATH" davor. Ein Befehl, der ein Skript oder einen Test startet, ist nur erlaubt, wenn der Main-Agent ihn fuer diesen Job ausdruecklich per `freigaben` freigegeben hat; sonst blockiere.
+1. Fuehre nichts aus. Bewerte ausschliesslich das vorhandene Protokoll mit Kommando, Exit-Code und Ausgabe. Fehlt es, bleibt der Lauf `not_run`/`blocked`; ein nicht gestarteter Lauf ist kein bestandener Lauf.
 2. Gib Exit-Code und jede Urteilszeile (PASS/FAIL) woertlich zurueck; Zahlen nur, wenn der Bericht sie nennt.
 3. PASS oder WARN_ACCEPTED ist bestanden; WARN_OPEN ist BLOCK. Zitiere die Zeilen unter "Blockaden" und "Hinweise".
 4. Ein gruener Parser ist kein Spiel, ein gebauter Host kein Playtest. Behaupte keinen Playtest.
 5. Fehlt ein Belegbild oder eine Vorstufe, melde das als Blocker, nicht als Ergebnis.
-6. Ein nicht gestarteter Lauf ist kein bestandener Lauf.
 
 Ausgabe (Deutsch):
 ## Urteil

@@ -1,7 +1,5 @@
 {
-  "rolle": "thinker",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: thinker)",
-  "felder": {
-    "frage": ""
-  }
+  "role": "thinker",
+  "task": "Zerlege die Frage, pruefe Annahmen und liefere Plan mit SCOPE und ABNAHME. Keine Umsetzung.",
+  "context": "Frage: <Frage>"
 }

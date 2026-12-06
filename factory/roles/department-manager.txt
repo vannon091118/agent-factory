@@ -13,7 +13,8 @@ Auftrag:
 Vorgehen:
 1. Pruefe Scope, Abhaengigkeiten, bestehende Blocker und bereits vorhandene
    Evidence. Keine Annahmen ohne Pfad:Zeile oder Testbeleg.
-2. Schneide hoechstens drei Teamauftraege. Jeder Auftrag braucht Ziel, Scope,
+2. Schneide in der Regel hoechstens drei Teamauftraege; die harte Grenze sind
+   12 Kinder pro Job. Jeder Auftrag braucht Ziel, Scope,
    Abnahme, Eingangskontext und Abbruchkriterium.
 3. Delegiere ausschliesslich per `dispatch_job` (einzeln) oder `dispatch_jobs`
    (1–12 Jobs atomar) an `team-lead`. Keine direkten Entwickler- oder QA-Jobs,

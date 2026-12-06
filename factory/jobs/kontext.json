@@ -1,7 +1,5 @@
 {
-  "rolle": "kontext",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: kontext)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "kontext",
+  "task": "Erstelle eine verdichtete Karte des genannten Scopes mit Vertraegen und Pfad:Zeile. Nur lesen.",
+  "context": "Auftrag: <Scope>"
 }

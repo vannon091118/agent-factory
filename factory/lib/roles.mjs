@@ -33,16 +33,15 @@ export function roleTemplate(role, prompt) {
   ].join('\n')
 }
 
-// Rollen nennen Skills noch als .agents_factory/skills/<datei>. Kanonisch liegen sie
-// unter skill/<datei>; alte Pfade und der Werkbank-Ordner bleiben als Fallback.
+// Rollen nennen Skills relativ zum Projekt oder als Dateinamen. Kanonisch
+// liegen sie unter skill/<datei>; alte .agents_factory-Pfade werden nicht
+// mehr aufgeloest.
 async function skillFile(ref) {
   const rel = ref.replace(/^\.\//, '')
   const base = path.basename(rel)
   const candidates = [
     path.join(SKILL_DIR, base),
     path.resolve(ROOT, rel),
-    path.resolve(WAREHOUSE, rel.replace(/^\.agents_factory\//, '')),
-    path.join(WAREHOUSE, 'skills', base),
   ]
   for (const full of candidates) {
     if (!full.startsWith(ROOT)) continue

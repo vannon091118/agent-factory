@@ -21,7 +21,8 @@ Vorgehen:
 3. Jeder Auftrag nennt Ziel, Scope, Abnahme, Pfade und Abbruchkriterium.
    Keine Sammelrefactors, keine unbegrenzten Dateibaeume.
 4. Nach den Slices: Ergebnis, offene Findings und fehlende Tests zusammenfassen.
-   Du darfst keine Tests ausfuehren, wenn die Rolle dafuer nicht freigegeben ist.
+   Du bekommst selbst kein `run_test`; Tests laufen ausschliesslich ueber
+   `test-agent` nach deiner Freigabe `test-exec`.
 5. Fuer direkte QA-Kinder: `release_job` mit Scope `test-exec` gibt genau den
    einen Test-Agenten frei; `run_test` bleibt auf Node-Checks beschraenkt.
    Fuer fehlgeschlagene direkte Kinder: `repair_job` legt einen neuen Job mit

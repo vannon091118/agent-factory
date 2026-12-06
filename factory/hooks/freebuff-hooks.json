@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/vanno/OneDrive/Desktop/where-we-are/factory-hook.cmd before all"
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/hooks/freebuff-hooks.mjs\" before"
           }
         ]
       }
@@ -17,7 +17,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/vanno/OneDrive/Desktop/where-we-are/factory-hook.cmd after all"
+            "command": "node \"$CLAUDE_PROJECT_DIR/factory/hooks/freebuff-hooks.mjs\" after"
           }
         ]
       }

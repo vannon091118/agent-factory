@@ -9,7 +9,7 @@ Hier liegen die Bausteine, die der Daemon liest:
   .env         Schluessel (gitignored), wird nur serverseitig gelesen
 
 Die Skills liegen kanonisch eine Ebene hoeher in `skill/`; die Rollen nennen
-`skill/<datei>`. Alte `.agents_factory/skills/<datei>`-Pfade bleiben nur als Fallback lesbar.
+`skill/<datei>`. Alte `.agents_factory/skills/<datei>`-Pfade werden nicht mehr aufgeloest.
 
 Format der .env
 ---------------

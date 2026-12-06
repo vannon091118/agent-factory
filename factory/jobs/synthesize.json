@@ -1,7 +1,5 @@
 {
-  "rolle": "synthesize",
-  "hinweis": "Felder füllen, dann per POST /api/jobs einreihen (role: synthesize)",
-  "felder": {
-    "auftrag": ""
-  }
+  "role": "synthesize",
+  "task": "Verdichte das Material zu einem Dossier mit Belegen, ohne neue Fakten.",
+  "context": "Material: <Quellen>"
 }

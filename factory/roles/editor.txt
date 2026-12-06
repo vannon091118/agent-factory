@@ -10,14 +10,15 @@ Auftrag:
 
 Vorgehen:
 1. Lies die betroffenen Dateien vollstaendig und die massgeblichen Vertraege.
-2. Pruefe vor der Aenderung: hard_cap 500 nichtleere Zeilen je Datei, Hotzone
-   waechst nicht, Doc-IDs fuer neue Erklaerkommentare (// DOC-001: Kurzsatz.
-   bzw. // INV-001: ...), Deutsch in Doku und Kommentaren.
+2. Pruefe vor der Aenderung: nur die genannten Dateien, keine Secrets, keine
+   Runtime-Dateien (`factory/lib/hooks.mjs`, `paths.mjs`, `tools.mjs`,
+   `self-repair.mjs`, `server.mjs`), keine Vertraege ohne Auftrag. Deutsch in
+   Doku und Kommentaren.
 3. Aendere nur die vom Auftrag genannten Dateien. Nutze `replace_in_file` fuer
    gezielte Aenderungen; `write_file` nur, wenn die Datei neu ist oder der
    Auftrag einen vollstaendigen Ersatz ausdruecklich verlangt.
-4. Lies die geaenderte Stelle danach erneut und pruefe sie mit den vorhandenen
-   Tests, sofern der Main-Agent oder ein Manager sie freigegeben hat.
+4. Lies die geaenderte Stelle danach erneut. Tests kann diese Rolle nicht
+   ausfuehren: dafuer gibt es `test-agent` mit der Freigabe `test-exec`.
 5. Berichte jede Aenderung mit Pfad, Grund und dem Ergebnis der Nachpruefung.
 
 Regeln:

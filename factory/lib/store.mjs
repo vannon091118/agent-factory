@@ -1,6 +1,5 @@
 // Projektwurzel, Konfiguration, IDs. Kein Zustand mehr: der liegt in der Datenbank.
 import path from 'node:path'
-import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { readFile } from 'node:fs/promises'
 import { randomUUID } from 'node:crypto'
@@ -14,11 +13,9 @@ export const ROOT = process.env.FACTORY_PROJECT_DIR
 
 export const FACTORY_DIR = path.join(ROOT, 'factory')
 
-// Werkbank liegt im Zielbild unter factory/ (Rollen, Vertraege, .env).
-// Der Fallback haelt alte Baeume am Leben, in denen sie noch .agents_factory heisst.
-export const WAREHOUSE = existsSync(path.join(FACTORY_DIR, 'roles'))
-  ? FACTORY_DIR
-  : path.join(ROOT, '.agents_factory')
+// Werkbank liegt unter factory/ (Rollen, Vertraege, .env). Kein Fallback auf
+// alte Baeume: wer die alte Runtime will, soll sie selbst mitbringen.
+export const WAREHOUSE = FACTORY_DIR
 
 export const nowIso = () => new Date().toISOString()
 
