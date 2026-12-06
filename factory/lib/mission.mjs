@@ -163,10 +163,14 @@ export async function reportStage(missionId, stage, body, source = 'runtime', jo
       'INSERT INTO mission_reports(id, mission_id, stage, job_id, source, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       id, missionId, stage, jobId, String(source).slice(0, 40), capped, at,
     )
-    run(
-      'UPDATE mission_stages SET report = ?, updated_at = ? WHERE mission_id = ? AND stage = ?',
-      capped, at, missionId, stage,
-    )
+    // Der Watchdog ergaenzt den Bericht, er ersetzt ihn nicht: sonst
+    // ueberschreibt ein Stillstandshinweis die Nutzerkorrektur im Stufenpanel.
+    if (String(source) !== 'watchdog') {
+      run(
+        'UPDATE mission_stages SET report = ?, updated_at = ? WHERE mission_id = ? AND stage = ?',
+        capped, at, missionId, stage,
+      )
+    }
   })
   await trace('mission.report', { missionId, stage, source, jobId, zeichen: text.length })
   return id
@@ -474,8 +478,10 @@ async function blockMission(mission, stage, error, index = null) {
   tx(() => {
     run(`UPDATE mission_stages SET state = 'blocked', error = ?, updated_at = ? WHERE mission_id = ? AND stage = ?`,
       error, at, mission.id, stage)
-    if (index === null) run(`UPDATE missions SET state = 'blocked', updated_at = ? WHERE id = ?`, at, mission.id)
-    else run(`UPDATE missions SET state = 'blocked', stage = ?, stage_index = ?, updated_at = ? WHERE id = ?`, stage, index, at, mission.id)
+    // Ein blockierter Lauf plant nichts. Das Flag muss mit weg, sonst liegt die
+    // Mission mit "Neuplanung ausstehend" und "blockiert" gleichzeitig da.
+    if (index === null) run(`UPDATE missions SET state = 'blocked', replan_pending = 0, updated_at = ? WHERE id = ?`, at, mission.id)
+    else run(`UPDATE missions SET state = 'blocked', replan_pending = 0, stage = ?, stage_index = ?, updated_at = ? WHERE id = ?`, stage, index, at, mission.id)
   })
   await trace('mission.blocked', { missionId: mission.id, stage, error })
 }

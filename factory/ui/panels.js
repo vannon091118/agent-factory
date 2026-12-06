@@ -138,7 +138,7 @@ export function renderMission(missions, status) {
   const stages = current.stages || []
   const total = stages.length
   const index = Math.min(Math.max(0, Number(current.stageIndex) || 0), Math.max(0, total - 1))
-  if (meta) meta.textContent = (current.state || '—') + ' · Revision ' + (current.revision || 1) + ' · Stufe ' + (index + 1) + '/' + total
+  if (meta) meta.textContent = (current.state || '—') + ' · Revision ' + (current.revision || 1) + ' · Stufe ' + (index + 1) + '/' + total + (current.replanPending ? ' · Neuplanung läuft' : '')
   if (goal) {
     const target = String(current.goal || '').replace(/\s+/g, ' ').trim()
     goal.textContent = current.scope ? current.scope + ' — ' + target : target

@@ -1,6 +1,11 @@
 # Laufzeitdaten des Daemons: eine SQLite-Datei, kein JSON-Friedhof.
 factory/data/
 factory/test/.tmp/
+factory/test/.idle-channel-test/
+factory/test/.hierarchy-test/
+# Die Testdateien raeumen selbst auf; das hier ist der Schutz gegen einen
+# abgebrochenen Lauf, nicht die Loesung.
+
 # Evidenz der internen Hooks: Laufzeitdaten, keine Quelle.
 factory/state/
 

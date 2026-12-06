@@ -215,6 +215,17 @@ try {
   ok('replan.double_patch_revision', secondPatch.revision === 3, `rev=${secondPatch.revision}`)
   ok('replan.double_patch_single_pending', secondPatch.replanPending === true)
 
+  // 8d. Unbrauchbarer Stufenindex: blockieren statt werfen, und das Flag muss
+  //     mit dem Block verschwinden (kein Widerspruch "blockiert + Neuplanung").
+  run(`UPDATE missions SET replan_pending = 1, stage_index = 99 WHERE id = ?`, twiceId)
+  await advanceMissions()
+  const invalidIndex = getMission(twiceId)
+  ok(
+    'replan.invalid_index_blocks',
+    invalidIndex.state === 'blocked' && invalidIndex.replanPending === false,
+    `${invalidIndex.state}/pending=${invalidIndex.replanPending}`,
+  )
+
   // 9. Dieselbe Umsteuerung aus einem blockierten Zustand: sofort, ohne Warten.
   const blockedRun = await startMission({ goal: 'Blockiert', sessionId: session.id })
   const blockedId = blockedRun.mission.id
@@ -277,5 +288,6 @@ try {
   console.error(error.stack?.split('\n').slice(0, 6).join('\n'))
 }
 
+await rm(TMP, { recursive: true, force: true })
 console.log(failed === 0 ? '\nIdle-Kanal-Pruefungen gruen' : `\n${failed} Idle-Kanal-Pruefung(en) rot`)
 process.exitCode = failed ? 1 : 0
