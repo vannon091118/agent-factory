@@ -132,6 +132,14 @@ liegt dort bewusst unter 10 CSS-Pixeln, weil sie Beschriftung ist, keine Informa
 Die drei `--track-*` decken die wiederkehrenden Laufweiten; engere Bauteilwerte
 (0,005–0,2 em) bleiben lokal, weil sie sonst die Skala aufblähen.
 
+Unter 900 px stand `.sub` bis #30 auf `display:none`; seither sitzt die Serif-Kursive
+als zweite Zeile im Markenblock (`flex-basis: 100%`, `--fs-data`, `--muted`). Gemessen
+bei 390×844 gegen den echten Daemon: `display:block`, `font-style:italic`, 11 px,
+Serif-Stack, Box 14–213,5 px bei 227,5 px Markenbreite, `scrollWidth` 390 =
+`innerWidth`, kein Clipping, Kontrast 8,05:1 auf `#20170f`. 900 px bleibt der letzte
+Telefon-Pixel (`max-width: 900px`); ab 901 px ist der Desktop-Stand unverändert
+(inline, 12,5 px, gleiche Zeile wie `FACTORY`, Kopfhöhe 61 px).
+
 ## 8. Abnahme
 
 | Kommando | Erwartung | Beleg |
