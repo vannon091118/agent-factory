@@ -1324,11 +1324,22 @@ Erledigt in diesem Lauf:
   (letzter Fehlschlag: Timing-Annahme `restart_state_before_kill`).
 
 Offen, blockierend für Merge:
-- [ ] `restart_state_before_kill` deterministisch (Stub blockieren) — keine Assertion ändern.
-- [ ] `delegation_limit_agent_blocked` muss „Delegationslimit" prüfen, nicht nur `failed`.
-- [ ] Mission-Hängepfad: `pending` ohne `job_id` blockiert nie (`mission.mjs:631`,
-  Fenster zwischen `:400` und `:315`); `enqueueStage` macht Netz-I/O unter
-  `missionLock` (`:233–237`, `:322–330`) und friert damit auch `resume` und `PATCH scope` ein.
+- [x] `restart_state_before_kill` deterministisch: drei Blocker statt zwei (Root gibt
+  seinen Worker beim Warten frei), Erwartung unverändert. `delegation-loop` **39/39**
+  (neuer Check `loop.restart_blockers_released`), `e2e` 80/80.
+- [x] `delegation_limit_agent_blocked` prüft jetzt `blocked` **und** `/Delegationslimit/`.
+  Ursache des früheren 99ers war der RPM-Deckel (`keys_busy` nach 5-s-Wartezeit bei
+  60-s-Fenster); Test fährt `FACTORY_RPM_LIMIT=1000`, mit Begründung im Code.
+- [x] Mission-Hängepfad geschlossen: `pending` ohne `job_id` blockt mit
+  `stage_without_job` + Trace (`mission.mjs:625–636`); `mission-orphan-stage` **7/7**.
+  Beweis, dass der Test trägt: mit zurückgerolltem Patch 4 Prüfungen rot.
+- [ ] **Neu, offen:** `prepareMissionRelease` läuft unter `missionLock` und macht dort
+  `spawnSync('git', …)` (`release-service.mjs:162–191`, Aufruf `mission.mjs:661–667`).
+  Blockiert den Event-Loop bis zu mehrere 30-s-Timeouts, im `autonomous`-Modus plus
+  `git push`. Gehört aus dem Lock (oder `spawn` statt `spawnSync` mit Gesamtbudget).
+- [ ] **Neu, offen:** RPM-Fenster. Eine legitime Delegationswelle >100 Aufrufe/Minute
+  endet nach einem 5-s-Warteversuch mit Exit 3, obwohl das Fenster 60 s lang ist.
+  Kein Test prüft das als eigenen Fall.
 - [ ] Gate: Evidenz ist ein Längencheck (`evidence:['x']` passiert), Warnungssperre
   nicht transitiv, `scope`/`acceptance` nur für `SCOPE_ROLES` (`mission.mjs:445–469`).
 Offen, nicht blockierend: Stage-1-Contract + Zeilen 459–469; `cancel` nie gescort;

@@ -1,0 +1,22 @@
+PASS  mission.start — plan/7
+PASS  mission.prompt — AUTONOME MISSION mission-mxbmyfgs-b26258 · STUFE 1/7: Planung  CEO-ZIEL: Baue ei
+PASS  mission.stages — 7
+PASS  mission.wait_for_child — plan
+PASS  mission.child_done_advances — plan-review
+PASS  mission.stage_handoff — Kind-Ergebnis im Prompt
+PASS  mission.advance_2 — implement/running
+PASS  mission.advance_3 — adversarial-review/running
+PASS  mission.advance_4 — harden/running
+PASS  mission.advance_5 — final-gate/running
+PASS  mission.release_ready — awaiting_release/awaiting_release/ready
+PASS  mission.release_evidence — Fertig: 7 Schritte · 12 Dateien · Evidenz: factory/test/mission.mjs, factory/test/mission.
+PASS  mission.no_fake_push — kein publish-Job
+PASS  mission.session_closed_blocks — blocked/blocked
+PASS  mission.child_failure_blocks — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 1, Gatefehler 0, ok)
+PASS  mission.contract_gate — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 0, Gatefehler 0, Contract fehlt)
+PASS  mission.role_gate — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 0, Gatefehler 0, Contract-Rolle thinker passt nicht zu orchestrator)
+PASS  mission.blocked_child_blocks — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 1, Gatefehler 0, ok)
+PASS  mission.repair_advances — running/plan-review
+PASS  mission.child_role_gate — running/plan-review/null
+
+20/20 Missionspruefungen gruen

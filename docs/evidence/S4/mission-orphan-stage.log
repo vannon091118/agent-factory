@@ -1,0 +1,8 @@
+PASS  orphan.setup — {"state":"running","job":"769404"}
+PASS  orphan.corrupt — {"state":"pending","job":null,"started":null}
+PASS  orphan.blocked — {"mission":"blocked","stage":"blocked"}
+PASS  orphan.reason — Stufe wurde nie eingeordnet (kein Job, kein Startzeitpunkt)
+PASS  orphan.trace — 1 mission.blocked fuer 5f2f3c
+PASS  orphan.no_double_block — 1 Events
+PASS  orphan.healthy_untouched — {"mission":"running","stage":"running"}
+Mission-Orphan-Pruefungen gruen (verwaiste Stufe blockt)

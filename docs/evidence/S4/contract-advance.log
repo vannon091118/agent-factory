@@ -1,9 +1,9 @@
 PASS  advance.daemon_health — port 7821
 PASS  advance.pool — agnes-2.5-flash w10 · agnes-2.0-flash w1
-PASS  advance.job_created — {"id":"job-mxblwl0u-f5b3d6","role":"thinker","task":"contract-advance: erster Contract kaputt, zweiter muss liefern.","c
+PASS  advance.job_created — {"id":"job-mxbn12c4-3348a4","role":"thinker","task":"contract-advance: erster Contract kaputt, zweiter muss liefern.","c
 PASS  advance.job_complete — complete/0 · 
 PASS  advance.second_candidate — agnes/agnes-2.0-flash
-PASS  advance.trace — {"id":16,"t":"2026-12-06T08:55:47.670Z","type":"routing.contract_advance","jobId":"job-mxblwl0u-f5b3d6","role":"thinker","versuch":1,"von":"agnes","vonModell":"agnes-2.5-flash","nach":"agnes","nachModell":"agnes-2.0-flash","grund":"CONTRACT-Block fehlt oder ist kein JSON","rest":1}
+PASS  advance.trace — {"id":16,"t":"2026-12-06T09:27:16.329Z","type":"routing.contract_advance","jobId":"job-mxbn12c4-3348a4","role":"thinker","versuch":1,"von":"agnes","vonModell":"agnes-2.5-flash","nach":"agnes","nachModell":"agnes-2.0-flash","grund":"CONTRACT-Block fehlt oder ist kein JSON","rest":1}
 PASS  advance.picks — agnes → agnes
 PASS  advance.single_attempt — ["agnes-2.5-flash","agnes-2.0-flash"]
 Contract-Advance-Pruefungen gruen (erste Route faellt, zweite liefert)

@@ -67,10 +67,13 @@ Ebene aus fragen, ob sie **ihren Vertrag** erfüllt, nicht ob der Baustein funkt
    bleibt die Stufe `pending` ohne `job_id`; der Advance-Loop steigt mit
    `} else continue` aus (`:631`), `reportStall` steigt bei fehlendem `started_at`
    sofort aus (`:493`). Kein Block, kein Trace, keine Notiz — unsichtbar.
-3. **Der Notausgang hängt am selben Lock wie der Fehler.** `missionLock` ist eine
-   Promise-Kette ohne Timeout (`:233–237`); `enqueueStage` awaitet Netz-I/O **innerhalb**
-   (`:322–330`). Ein hängender Provider-Call friert Advance, `resumeMission` und
-   `PATCH scope` aller Missionen ein — also beide Auswege aus `blocked`.
+3. **Lock über blockierender git-I/O — korrigiert.** (Erstfassung behauptete Netz-I/O in
+   `enqueueStage`; das ist in der Härtung widerlegt, siehe Abschnitt 8.) `advanceMissions`
+   hält `missionLock` über den ganzen Loop (`:557`) und ruft beim Übergang in die
+   `push`-Stufe `prepareMissionRelease` (`:661–667`); das ruft `snapshot()` mit sechs bis
+   zehn `spawnSync('git', …)` auf (`release-service.mjs:162–191`), im `autonomous`-Modus
+   zusätzlich `runGitPush` (`:539–544`). `spawnSync` blockiert den **Event-Loop** — auch den
+   HTTP-Server — bis zu mehrere 30-s-Timeouts pro Mission.
 4. **Gate-Asymmetrie und nicht-transitive Warnungssperre.** Wurzelgate verlangt
    Evidenz für `implement|adversarial-review|harden|final-gate` und verbietet
    `complete_with_warnings` bei `final-gate` (`:459–469`); das Baumgate verlangt keine
@@ -141,13 +144,14 @@ kein Bausteintest die Vertragsfrage stellt. Die Reihenfolge unten folgt daraus.
 1. **P0 — erledigt:** `attemptOutcomes`/`recordScores` reparieren, `test:exhausted` (8/8),
    `e2e` 80/80.
 2. **P0 — erledigt:** Pool-Seed in `session-api`/`delegation-loop`; 32/32 bzw. 37/1.
-3. **P0 — offen:** `loop.restart_state_before_kill` deterministisch machen (Stub bis zum
-   Snapshot blockieren). Keine Assertion ändern.
-4. **P0 — offen:** `loop.delegation_limit_agent_blocked` auf „Delegationslimit" statt
-   auf beliebiges `failed` prüfen.
-5. **P0 — offen:** Mission-Hängepfad schließen: `pending` ohne `job_id` blockieren, mit
-   Grund und Trace; `enqueueStage` aus dem `missionLock` herausziehen (Intent schreiben,
-   nach Lock-Freigabe einreihen).
+3. **P0 — erledigt:** `loop.restart_state_before_kill` deterministisch (drei Blocker;
+   Root gibt seinen Worker beim Warten frei), Erwartung unverändert.
+4. **P0 — erledigt:** `loop.delegation_limit_agent_blocked` prüft `blocked` **und**
+   `/Delegationslimit/`; Ursache des 99ers war der RPM-Deckel, nicht die Delegation.
+5. **P0 — erledigt (Hängepfad), offen (Lock):** `pending` ohne `job_id` blockt mit
+   `stage_without_job` + Trace. Der Lock-Umbau entfällt: `enqueueStage` macht keine
+   Netz-I/O (Abschnitt 8). Stattdessen neu: `prepareMissionRelease`/`spawnSync` aus dem
+   Lock holen.
 6. **P1 — offen:** Gate härten: Evidenz muss als `datei:zeile` auflösbar sein;
    `complete_with_warnings` transitiv sperren; `scope`/`acceptance` für alle Rollen.
 7. **P1 — offen:** `stage-1`-Contract anlegen; `459–467` → `459–469` in allen fünf
@@ -170,7 +174,7 @@ kein Bausteintest die Vertragsfrage stellt. Die Reihenfolge unten folgt daraus.
 | --- | --- | --- | --- |
 | 1 | Vision-Treue (P0-Zahlen-Doktrin) | 6.50 | Anspruch wörtlich, Durchsetzung null; keine Kennzahl in der UI. |
 | 2 | Vertrag/Gate-Korrektheit | 7.00 | Gate existiert und blockt, aber Evidenz = Längencheck, Warnungssperre nicht transitiv, Kinder-Regel rollenabhängig. |
-| 3 | Lebenszyklus/Zustandssicherheit | 6.50 | Unsichtbarer Hängepfad, Lock über Netz-I/O, zwei `blocked`-Auswege, `cancel` ohne Score. |
+| 3 | Lebenszyklus/Zustandssicherheit | 7.20 | Hängepfad geschlossen und getestet; zwei `blocked`-Auswege; `cancel` ohne Score; offen: `spawnSync`-git unter dem Lock. |
 | 4 | Routing/Scores | 8.50 | Deterministisch, idempotent, Advance konsistent; `contractValidity` semantisch zu eng. |
 | 5 | Provider/Keys/Kapazität | 8.00 | Keylos-Logik korrekt, Kapazität nur weich; Exit-Codes waren falsch (behoben). |
 | 6 | Testwahrheit | 7.50 | 28 rote Prüfungen auf Fixture zurückgeführt und genesen; zwei grüne Prüfungen aus falschem Grund; Docker unbelegt. |
@@ -179,7 +183,7 @@ kein Bausteintest die Vertragsfrage stellt. Die Reihenfolge unten folgt daraus.
 | 9 | UI/Pool-Bedienung | 8.50 | Pool-Pflege vollständig, `weight 0` doppelt gesichert, keylos korrekt; Kennzahlen fehlen. |
 | 10 | Doku-Wahrheit/Drift | 6.50 | Halber Zeilenfix, Stage-1-Contract fehlt, `weighting.mjs:179` falsch, stale Coverage-Zeile. |
 
-**Gesamt: 7.55 / 10.00.** Merge-Schwelle 8.0 **nicht erreicht**. Das vorherige
+**Gesamt: 7.62 / 10.00** (nach Härtungsbatch, Abschnitt 8). Merge-Schwelle 8.0 **nicht erreicht**. Das vorherige
 S4-Audit (8.58) war zu großzügig in „Fehlerpfade": kein Test ließ `chat()` werfen,
 deshalb blieben zwei Referenzfehler unsichtbar. Die zwei P0-Reparaturen heben die Note
 nicht über die Schwelle, weil Auftrag 3–5 offen sind.
@@ -198,3 +202,28 @@ nicht über die Schwelle, weil Auftrag 3–5 offen sind.
 - **E (P2):** Kennzahlen-Anzeige + `session.digest`; Auth-Pflicht; Doku-Drift.
 
 Merge erst nach A+B+C, dann ist die Schwelle mit 8.2+ realistisch.
+
+## 8. Härtungsbatch P0 — was der Twin umgeworfen hat
+
+- **Widerlegt:** „`enqueueStage` macht Netz-I/O unter `missionLock`". `enqueueBatch`
+  awaitet nur `ensureKnownRoles` (Rollenverzeichnis + DB) und `tx`-INSERTs; `pump()` läuft
+  ohne `await` (`orchestrator.mjs:1448`), die Modellaufrufe starten danach
+  (`:1312`). `trace()` ist `async`, schreibt aber synchron per better-sqlite3
+  (`trace.mjs:13–25`). `PRAGMA busy_timeout = 5000` ist gesetzt (`db.mjs:40`), der Lock
+  kann also nicht an einem DB-Schreiber beliebig hängen.
+- **Stattdessen belegt (schlimmer):** `prepareMissionRelease` läuft im Heartbeat unter dem
+  Lock und macht dort `spawnSync('git', …)` für `snapshot()` (`release-service.mjs:162–191`),
+  im `autonomous`-Modus plus `runGitPush` (`:539–544`). `spawnSync` blockiert den
+  **Event-Loop**, nicht nur Missionen: HTTP, UI und Heartbeat stehen still, bis zu
+  mehrere 30-s-Timeouts pro Mission. Neues Ticket, nicht der alte Befund.
+- **Hängepfad:** `mission.mjs:625–636` blockt `pending`-Stufen ohne `job_id` mit
+  `stage_without_job` und Trace. `mission-orphan-stage` **7/7**; mit zurückgerolltem
+  Patch 4 Prüfungen rot — der Test trägt.
+- **Delegation:** `FACTORY_RPM_LIMIT=1000` im Test (Suite misst Delegation, nicht den
+  Limiter), drei Blocker statt zwei, neuer Check `loop.restart_blockers_released`:
+  **39/39**, `e2e` 80/80.
+- **Neues Risiko aus dieser Runde:** eine legitime Welle >100 Aufrufe/Minute stirbt nach
+  einem 5-s-Warteversuch mit Exit 3, obwohl das RPM-Fenster 60 s lang ist. Offen.
+
+Laufende Zahlen nach dem Batch: `delegation-loop` 39/39, `session-api` 32/32,
+`mission-orphan-stage` 7/7, `routing-exhausted` 8/8, `contract-advance` 8/8, `e2e` 80/80.

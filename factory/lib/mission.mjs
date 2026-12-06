@@ -628,6 +628,15 @@ async function advanceMissionsInner() {
           await blockMission(mission, current.stage, 'Stufe wurde als starting markiert, aber kein Job gefunden', index)
           continue
         }
+      } else if (current?.state === 'pending') {
+        // Stufe wurde nie eingeordnet: Mission und Stufen entstehen in einer
+        // Transaktion, und enqueueStage setzt 'starting' noch im selben Tick
+        // (kein await davor). Ein 'pending' auf der aktuellen Stufe heisst
+        // also: der Prozess ist zwischen INSERT und Einordnung gestorben.
+        // Ohne diesen Zweig liefe die Mission fuer immer — der Stall-Report
+        // steigt ohne started_at aus, das Gate hat ohne Job nichts zu pruefen.
+        await blockMission(mission, current.stage, 'Stufe wurde nie eingeordnet (kein Job, kein Startzeitpunkt)', index)
+        continue
       } else continue
     }
     const job = get('SELECT * FROM jobs WHERE id = ?', current.job_id)

@@ -39,3 +39,12 @@ keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
 ## Prüfsummen
 
 `sha256sum *.log > checksums.sha256` nach dem letzten Lauf.
+
+## Stand nach Härtungsbatch P0 (2026-12-06)
+
+| Log | Kommando | Ergebnis |
+| --- | --- | --- |
+| `mission-orphan-stage.log` | `npm run test:mission-orphan` | 7/7 — Stufe `pending` ohne `job_id` blockt mit `stage_without_job`, genau ein Trace-Event, kein Doppelblock |
+| `delegation-loop.log` | `node factory/test/delegation-loop.mjs` | 39/39 — drei Blocker, Root gibt Worker beim Warten frei, neuer Check `loop.restart_blockers_released` |
+| `session-api.log` | `node factory/test/session-api.mjs` | 32/32 nach Pool-Seed |
+| `routing-exhausted.log` | `npm run test:exhausted` | 8/8 — erschoepfte Kette Exit 3 mit echtem Grund |
