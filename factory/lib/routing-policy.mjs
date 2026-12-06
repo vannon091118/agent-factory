@@ -1,6 +1,8 @@
 // Reine Routing-Politik: Klassifikation und Rangfolge ohne DB, Netz oder Secrets.
 // Die ausfuehrende Schicht (model-router.mjs) liefert Kandidaten, Kapazitaet und
 // gelernte Vektoren; hier bleibt die Entscheidung deterministisch und testbar.
+// Die Pool-Praeferenz kommt aus weighting.mjs: eine Definition, keine Kopie.
+import { preferenceBonus } from './weighting.mjs'
 
 export const VECTOR_DIMENSIONS = ['quality', 'reliability', 'speed', 'efficiency', 'availability']
 
@@ -109,7 +111,7 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
     // 0 = nicht routbar (der Aufrufer filtert solche Modelle bereits aus).
     const rawWeight = Number(candidate.model.weight)
     const weight = Number.isFinite(rawWeight) ? Math.max(0, Math.min(10, rawWeight)) : 1
-    const weightBonus = Number(((weight - 1) * 0.03).toFixed(4))
+    const weightBonus = preferenceBonus(weight)
     const exploration = attempts === 0 ? 0.06 : 0
     const preferredBonus = candidate.preferred ? 0.04 : 0
     // Token-Hot-Peak und Fehlerdruck wirken auf den NAECHSTEN Turn, nicht erst

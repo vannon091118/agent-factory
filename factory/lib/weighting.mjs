@@ -1,0 +1,218 @@
+// Die eine Gewichtsdefinition dieser Runtime. Vorher lagen fuenf Skalen
+// unabhaengig voneinander im Code: Routing-Vektor, Pool-Gewicht 0-10,
+// Session-Notizgewicht, Byte-Budget und Contract-Retries. Niemand konnte
+// sagen, ob 0.5 dasselbe bedeutet wie 5. Dieses Modul ist die Antwort:
+// jede Skala hat Einheit, Bereich, Neutralwert, Besitzer und Verbraucher.
+// Reine Funktionen, keine DB, kein Netz, kein Secret und keine Importkante
+// zur Routing-Politik (die importiert naemlich dieses Modul).
+
+export const WEIGHT_SCALES = Object.freeze([
+  {
+    id: 'vector',
+    area: 'routing',
+    owner: 'model_scores.vector',
+    unit: 'rating',
+    min: 0,
+    max: 1,
+    neutral: 0.5,
+    consumer: 'vectorScore()',
+    meaning: 'Gelernter Qualitaetsvektor je Aufgabe, Provider und Modell; 0.5 ist Unwissen, nicht Mittelmaß.',
+  },
+  {
+    id: 'pool',
+    area: 'routing',
+    owner: 'provider_models.weight',
+    unit: 'preference',
+    min: 0,
+    max: 10,
+    neutral: 1,
+    consumer: 'preferenceBonus()',
+    meaning: 'Nutzer-Praeferenz. 0 pausiert, 1 ist neutral, 10 ist maximal +0.27 auf einen Score von 0..~1.3.',
+  },
+  {
+    id: 'note',
+    area: 'context',
+    owner: 'session_notes.weight',
+    unit: 'trust',
+    min: 0,
+    max: 1,
+    neutral: 0.5,
+    consumer: 'noteScore()',
+    meaning: 'Persistente Notiz. Der Digest rankt nach Gewicht, Rezenz und Evidenz statt nur nach Status.',
+  },
+  {
+    id: 'promptTier',
+    area: 'prompt',
+    owner: 'promptPlan()',
+    unit: 'share',
+    min: 0,
+    max: 1,
+    neutral: 0,
+    consumer: 'promptPlan()',
+    meaning: 'Budgetanteil je Prompt-Ebene: P0 Mission, P1 Rolle, P2 Skill, P3 Board/Kontext.',
+  },
+  {
+    id: 'typography',
+    area: 'ui',
+    owner: 'theme.css',
+    unit: 'step',
+    min: 400,
+    max: 600,
+    neutral: 400,
+    consumer: '--fw-1..3',
+    meaning: 'Schriftschnitt-Stufe. 400 traegt Daten, 500 traegt Labels, 600 traegt Titel; keine Ad-hoc-Werte.',
+  },
+])
+
+export function clamp(value, min, max, fallback = min) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return fallback
+  return Math.max(min, Math.min(max, number))
+}
+
+export function clamp01(value) {
+  const number = Number(value)
+  if (!Number.isFinite(number)) return 0
+  return Math.max(0, Math.min(1, number))
+}
+
+// Einheitliche Pool-Praeferenz. Gleiche Formel wie bisher in routing-policy,
+// hier aber die einzige Definition. Maximal +0.27, minimal -0.03: ein
+// "10x" gibt es nicht, und die UI darf es auch nicht behaupten.
+export function preferenceBonus(weight) {
+  const normalized = clamp(weight, 0, 10, 1)
+  return Number(((normalized - 1) * 0.03).toFixed(4))
+}
+
+function formatWeight(weight) {
+  return Number.isInteger(weight) ? String(weight) : String(Number(weight.toFixed(2)))
+}
+
+export function preferenceLabel(weight) {
+  const normalized = clamp(weight, 0, 10, 1)
+  const bonus = preferenceBonus(normalized)
+  if (normalized <= 0) return { weight: normalized, bonus, label: 'aus', neutral: false, off: true }
+  const sign = bonus > 0 ? `+${bonus.toFixed(2)}` : bonus < 0 ? `−${Math.abs(bonus).toFixed(2)}` : 'neutral'
+  return {
+    weight: normalized,
+    bonus,
+    label: `${formatWeight(normalized)} · ${sign}`,
+    neutral: bonus === 0,
+    off: false,
+  }
+}
+
+// ---------------- Session-Notizen -----------------------------------------
+
+export const NOTE_WEIGHTS = Object.freeze({ outcome: 0.75, recency: 0.15, evidence: 0.1 })
+export const NOTE_HALF_LIFE_MS = 7 * 24 * 60 * 60 * 1000
+
+// Eine Notiz ist nicht nur ihr Status. Ohne Rezenz verliert eine alte
+// tragende Entscheidung gegen eine neue Notiz mit gleichem Gewicht; ohne
+// Evidenz gewinnt eine schwache Behauptung gegen einen belegten Befund.
+export function noteScore({ weight = 0.5, ageMs = 0, hasEvidence = false, halfLifeMs = NOTE_HALF_LIFE_MS } = {}) {
+  const outcome = clamp01(weight)
+  const age = Math.max(0, Number(ageMs) || 0)
+  const halfLife = Math.max(1, Number(halfLifeMs) || NOTE_HALF_LIFE_MS)
+  const recency = Math.pow(0.5, age / halfLife)
+  const evidence = hasEvidence ? 1 : 0
+  return Number((
+    outcome * NOTE_WEIGHTS.outcome +
+    recency * NOTE_WEIGHTS.recency +
+    evidence * NOTE_WEIGHTS.evidence
+  ).toFixed(4))
+}
+
+// ---------------- Prompt-Budget ------------------------------------------
+
+export const PROMPT_TIERS = Object.freeze([
+  { id: 'P0', share: 0.3, meaning: 'Mission, Scope, Abnahme, Contract' },
+  { id: 'P1', share: 0.3, meaning: 'Rollenauftrag' },
+  { id: 'P2', share: 0.25, meaning: 'Skills' },
+  { id: 'P3', share: 0.15, meaning: 'Board, Kontext, Historie' },
+])
+
+// Bytes/4 ist eine Schaetzung, kein Tokenizer. Sie ist absichtlich an einer
+// Stelle definiert, damit Report und Budget dieselbe Zahl benutzen.
+export function estimateTokens(bytes) {
+  const number = Number(bytes)
+  if (!Number.isFinite(number) || number <= 0) return 0
+  return Math.ceil(number / 4)
+}
+
+// Deterministische Auswahl: erst Tier, dann Prioritaet, dann Reihenfolge.
+// Jede Tier hat einen Anteil am Gesamtbudget; ein P0-Block, der nicht in
+// seinen Anteil passt, wird gemeldet, nicht still abgeschnitten.
+export function promptPlan(items = [], { budgetTokens = 0 } = {}) {
+  const budget = Math.max(0, Number(budgetTokens) || 0)
+  const order = PROMPT_TIERS.map((tier) => tier.id)
+  const shares = Object.fromEntries(PROMPT_TIERS.map((tier) => [tier.id, tier.share]))
+  const sorted = [...(items || [])]
+    .map((item, index) => ({
+      id: String(item?.id || `item-${index}`),
+      tier: order.includes(item?.tier) ? item.tier : 'P3',
+      tokens: Math.max(0, Number(item?.tokens) || 0),
+      priority: Number(item?.priority) || 0,
+      index,
+    }))
+    .sort((a, b) => order.indexOf(a.tier) - order.indexOf(b.tier) || b.priority - a.priority || a.index - b.index)
+  const included = []
+  const dropped = []
+  const tierUsed = Object.fromEntries(order.map((id) => [id, 0]))
+  let used = 0
+  for (const item of sorted) {
+    const cap = Math.floor(budget * shares[item.tier])
+    if (used + item.tokens <= budget && tierUsed[item.tier] + item.tokens <= cap) {
+      included.push(item)
+      used += item.tokens
+      tierUsed[item.tier] += item.tokens
+    } else {
+      dropped.push({ ...item, reason: 'budget' })
+    }
+  }
+  return { budget, used, included, dropped, tierUsed }
+}
+
+// ---------------- Eskalation ---------------------------------------------
+
+// Eine Schwelle ohne Verbraucher ist Doku. Deshalb liest der Report diese
+// Tabelle, und der 5xx-Pfad in llm.mjs eskaliert nach derselben Regel.
+export const ESCALATION = Object.freeze({
+  contractRejectRate: { warn: 0.05, escalate: 0.15, fail: 0.3, meaning: 'Anteil Jobs ohne gueltigen Contract' },
+  routeRegret: { warn: 0.05, escalate: 0.15, fail: 0.3, meaning: '1 - gewaehlter Score / bester Score' },
+  contextLossRate: { warn: 0.2, escalate: 0.4, fail: 0.6, meaning: 'Verworfene Notizen / alle Notizen im Digest' },
+  noteDropHigh: { warn: 1, escalate: 3, fail: 10, meaning: 'Verworfene Notizen mit Gewicht >= 0.8' },
+  errorPressure: { warn: 0.35, escalate: 0.6, fail: 0.8, meaning: 'Fehlversuche / Versuche eines Modells' },
+  contractRetries: { warn: 1, escalate: 2, fail: 3, meaning: 'Format-Korrekturversuche pro Job' },
+  promptBudgetUse: { warn: 0.8, escalate: 0.95, fail: 1.01, meaning: 'Benutzte Tokens / Budget' },
+})
+
+export function escalationLevel(metric, value) {
+  const spec = ESCALATION[metric]
+  if (!spec) return 'unknown'
+  const number = Number(value)
+  if (!Number.isFinite(number)) return 'unknown'
+  if (number >= spec.fail) return 'fail'
+  if (number >= spec.escalate) return 'escalate'
+  if (number >= spec.warn) return 'warn'
+  return 'ok'
+}
+
+// ---------------- Abdeckung ----------------------------------------------
+
+// Wo das System tatsaechlich gewichtet und wo es nur so aussieht. Der Report
+// druckt diese Liste; damit ist "was wird uebersehen" keine Meinung.
+export function weightCoverage() {
+  return [
+    { id: 'routing.vector', area: 'routing', state: 'connected', proof: 'model_scores + routing-policy Tests' },
+    { id: 'routing.pool', area: 'routing', state: 'partial', gap: 'Bonus ist korrekt, aber Historie je Aenderung fehlte bis jetzt' },
+    { id: 'routing.escalation', area: 'routing', state: 'partial', gap: '5xx eskaliert; kein Circuit-Breaker je Modell' },
+    { id: 'context.note', area: 'context', state: 'partial', gap: 'Rezenz/Evidenz im Digest, kein Decay in der Tabelle' },
+    { id: 'context.readback', area: 'context', state: 'missing', gap: 'verworfene Notizen haben keine Lese-API' },
+    { id: 'prompt.budget', area: 'prompt', state: 'partial', gap: 'promptPlan existiert, Rollenaufbau nutzt es noch nicht' },
+    { id: 'prompt.tokens', area: 'prompt', state: 'connected', proof: 'report-weights zaehlt Bytes/4 je Rolle und Skill' },
+    { id: 'ui.typography', area: 'ui', state: 'partial', gap: 'Tokens gesetzt, kein visueller Nachweis in dieser Umgebung' },
+    { id: 'measurement.impact', area: 'measurement', state: 'connected', proof: 'metrics + report-weights + weight_history' },
+    { id: 'vector.embeddings', area: 'retrieval', state: 'missing', gap: 'Embeddings nur deklariert, keine Vektorsuche' },
+  ]
+}

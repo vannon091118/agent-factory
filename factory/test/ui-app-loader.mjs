@@ -15,6 +15,11 @@ export async function resolve(specifier, context, nextResolve) {
   if (specifier === '/ui/release-domain.js') {
     return { url: pathToFileURL(RELEASE_DOMAIN).href, shortCircuit: true }
   }
+  // Die Gewichtsdefinition liegt im Server-Lib, nicht unter ui/; der Server
+  // liefert sie als /ui/weights.js aus. Der Loader bildet denselben Pfad ab.
+  if (specifier === '/ui/weights.js') {
+    return { url: pathToFileURL(path.join(UI, '..', 'lib', 'weighting.mjs')).href, shortCircuit: true }
+  }
   if (specifier.startsWith('/ui/') && /^[a-z0-9-]+\.js$/.test(specifier.slice('/ui/'.length))) {
     return { url: pathToFileURL(path.join(UI, specifier.slice('/ui/'.length))).href, shortCircuit: true }
   }

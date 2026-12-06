@@ -1,0 +1,84 @@
+// Gewichtsabnahme ohne Provider, DB oder Netz: Skalen, Normalisierung,
+// Notiz-Rang, Prompt-Budget, Eskalationsschwellen und Kennzahlen rechnen
+// deterministisch. Ein Fehler hier ist ein Fehler im System, nicht im Modell.
+import {
+  WEIGHT_SCALES, preferenceBonus, preferenceLabel, noteScore,
+  PROMPT_TIERS, promptPlan, estimateTokens, ESCALATION, escalationLevel, weightCoverage,
+} from '../lib/weighting.mjs'
+import {
+  routeRegret, contractRejectRate, contextLossRate, tokensPerJob, weightImpact,
+} from '../lib/metrics.mjs'
+
+let failed = 0
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
+}
+
+const ids = WEIGHT_SCALES.map((scale) => scale.id)
+ok('weights.scales_present', ids.length === 5, ids.join(','))
+ok('weights.scales_unique', new Set(ids).size === ids.length, ids.join(','))
+ok('weights.scales_ranges', WEIGHT_SCALES.every((scale) => Number.isFinite(scale.min) && Number.isFinite(scale.max) && scale.min < scale.max))
+
+ok('weights.preference_neutral', preferenceBonus(1) === 0, String(preferenceBonus(1)))
+ok('weights.preference_max', preferenceBonus(10) === 0.27, String(preferenceBonus(10)))
+ok('weights.preference_negative', preferenceBonus(0.5) === -0.015, String(preferenceBonus(0.5)))
+ok('weights.preference_clamped', preferenceBonus(99) === 0.27, String(preferenceBonus(99)))
+
+ok('weights.label_neutral', preferenceLabel(1).label === '1 · neutral', preferenceLabel(1).label)
+ok('weights.label_positive', preferenceLabel(5).label === '5 · +0.12', preferenceLabel(5).label)
+ok('weights.label_negative', preferenceLabel(0.5).label === '0.5 · −0.01', preferenceLabel(0.5).label)
+ok('weights.label_off', preferenceLabel(0).off === true && preferenceLabel(0).label === 'aus', preferenceLabel(0).label)
+
+const old = noteScore({ weight: 0.8, ageMs: 30 * 24 * 60 * 60 * 1000, hasEvidence: false })
+const freshWeak = noteScore({ weight: 0.8, ageMs: 0, hasEvidence: false })
+ok('weights.note_weight_dominates', noteScore({ weight: 1, ageMs: 0, hasEvidence: true }) > noteScore({ weight: 0.1, ageMs: 0, hasEvidence: true }))
+ok('weights.note_recency', freshWeak > old, `${freshWeak} > ${old}`)
+ok('weights.note_evidence', noteScore({ weight: 0.5, ageMs: 0, hasEvidence: true }) > noteScore({ weight: 0.5, ageMs: 0, hasEvidence: false }))
+ok('weights.note_bounded', [0, 0.5, 1].every((weight) => {
+  const score = noteScore({ weight, ageMs: 0, hasEvidence: true })
+  return score >= 0 && score <= 1
+}))
+
+ok('weights.tiers_sum', PROMPT_TIERS.reduce((sum, tier) => sum + tier.share, 0) === 1, PROMPT_TIERS.map((tier) => tier.share).join('+'))
+const items = [
+  { id: 'p3', tier: 'P3', tokens: 10 },
+  { id: 'p0', tier: 'P0', tokens: 10 },
+  { id: 'p1', tier: 'P1', tokens: 10 },
+  { id: 'p2', tier: 'P2', tokens: 10 },
+]
+const plan = promptPlan(items, { budgetTokens: 200 })
+ok('weights.plan_includes', plan.included.length === 4 && plan.dropped.length === 0, JSON.stringify(plan.tierUsed))
+ok('weights.plan_order', plan.included[0].id === 'p0', plan.included.map((item) => item.id).join(','))
+const tight = promptPlan([{ id: 'p3', tier: 'P3', tokens: 10 }], { budgetTokens: 40 })
+ok('weights.plan_p3_budget', tight.dropped.length === 1 && tight.dropped[0].reason === 'budget', JSON.stringify(tight.dropped))
+ok('weights.plan_used_bound', plan.used <= plan.budget && tight.used <= tight.budget, `${plan.used}/${plan.budget}`)
+ok('weights.tokens_estimate', estimateTokens(400) === 100 && estimateTokens(401) === 101 && estimateTokens(-5) === 0, `${estimateTokens(401)}`)
+
+ok('weights.escalation_ok', escalationLevel('routeRegret', 0.01) === 'ok')
+ok('weights.escalation_warn', escalationLevel('routeRegret', 0.06) === 'warn')
+ok('weights.escalation_escalate', escalationLevel('routeRegret', 0.2) === 'escalate')
+ok('weights.escalation_fail', escalationLevel('routeRegret', 0.5) === 'fail')
+ok('weights.escalation_unknown', escalationLevel('gibtsnicht', 1) === 'unknown' && Object.keys(ESCALATION).length >= 6)
+
+const coverage = weightCoverage()
+ok('weights.coverage_ids', coverage.length >= 9 && coverage.some((spot) => spot.area === 'measurement') && coverage.every((spot) => spot.state), `${coverage.length} Punkte`)
+
+ok('weights.regret_zero', routeRegret({ chosen: 1, alternatives: [0.8] }) === 0)
+ok('weights.regret_half', routeRegret({ chosen: 0.5, alternatives: [1] }) === 0.5, String(routeRegret({ chosen: 0.5, alternatives: [1] })))
+ok('weights.reject_rate', contractRejectRate([{ status: 'complete' }, { status: 'invalid_contract' }, {}, {}]) === 0.25)
+ok('weights.context_loss', contextLossRate([{ notes: 3, dropped: 1 }, { notes: 1, dropped: 1 }]) === 0.3333, String(contextLossRate([{ notes: 3, dropped: 1 }, { notes: 1, dropped: 1 }])))
+ok('weights.tokens_per_job', tokensPerJob([{ status: 'complete', usage: '{"total_tokens":100}' }, { status: 'complete', tokens: 300 }]) === 200)
+ok('weights.impact_insufficient', weightImpact({ before: [{ ok: true }], after: [{ ok: true }] }).verdict === 'insufficient_samples')
+const impact = weightImpact({
+  before: [{ ok: true, tokens: 100 }, { ok: false, tokens: 100 }],
+  after: [{ ok: true, tokens: 90 }, { ok: true, tokens: 110 }],
+}, { minSamples: 2 })
+ok('weights.impact_delta', impact.minSamplesMet === true && impact.delta.successRate === 0.5 && impact.verdict === 'improved', JSON.stringify(impact.delta))
+ok('weights.impact_tokens', impact.delta.tokensPct === 0, String(impact.delta.tokensPct))
+
+if (failed) {
+  console.error(`${failed} Gewichts-Pruefung(en) rot`)
+  process.exit(1)
+}
+console.log('Gewichts-Pruefungen gruen')

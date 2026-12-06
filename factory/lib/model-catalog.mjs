@@ -3,7 +3,7 @@
 // diese Tabelle ist das Overlay fuer Allowlist, Preis, Free-Status und
 // Routing-Gewicht. Kein Netz, keine Provider-Keys in diesem Modul.
 import { all, get, run, tx } from './db.mjs'
-import { nowIso } from './store.mjs'
+import { newId, nowIso } from './store.mjs'
 
 export const DEFAULT_WEIGHT = 1
 export const MAX_WEIGHT = 10
@@ -171,6 +171,7 @@ export function upsertCatalogModel(providerId, input = {}) {
     if (existing?.stale === 1) source = 'manual'
   }
   const enabled = pool && stale === 0 && weight > 0 ? 1 : 0
+  const weightChanged = Boolean(existing) && Number(existing.weight) !== Number(weight)
   run(
     `INSERT INTO provider_models(provider, model, source, context_window, max_output_tokens, price_in, price_out, free, weight, pool, enabled, stale, fetched_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -200,6 +201,19 @@ export function upsertCatalogModel(providerId, input = {}) {
     stale,
     at,
   )
+  // Nur echte Praeferenzaenderungen protokollieren. Ein Katalog-Fetch, der
+  // hundert Modelle mit Gewicht 1 anlegt, ist keine Entscheidung.
+  if (weightChanged) {
+    run(
+      'INSERT INTO weight_history(id, provider, model, weight, source, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+      newId('wh'),
+      providerId,
+      model,
+      weight,
+      source,
+      at,
+    )
+  }
   return catalogModel(providerId, model)
 }
 

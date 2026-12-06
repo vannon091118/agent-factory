@@ -255,6 +255,10 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         status,
         body: body.slice(0, 300),
       })
+      // Ein 5xx ist kein Modellfehler, sondern ein kaputter Provider. Er
+      // eskaliert sofort auf die naechste Route, statt Schritte auf derselben
+      // kaputten Route zu verbrennen. Ohne Alternative bleibt es beim Retry.
+      if (Number(status) >= 500 && await advance(route, 'server_error')) continue
       await sleep(250)
       step += 1
       continue

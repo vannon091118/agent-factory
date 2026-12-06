@@ -261,6 +261,9 @@ npm run test:hooks              # Rollen, Pfade, Werkzeuge und Guards
 npm run test:routing            # Router, Matrix, Persistenz und Live-Pfad
 npm run test:models             # Modell-Pool: /models, Katalog/Auswahl, Gewicht, HTTP/Neustart
 npm run test:models:ui          # Drawer-Code im DOM-Shim gegen Daemon + /models-Stub
+npm run test:weights            # Skalen, Prompt-Budget, Eskalation und Kennzahlen (rein)
+npm run weights:report          # read-only Report: Regret, Reject-Rate, Gewichtswirkung, Tokenkosten
+npm run benchmark:weights -- --yes   # echte Probe: neutral, kalibriert, fehlkalibriert
 npm run test:sessions           # Capabilities und Session-Kram
 npm run test:hierarchy          # Delegation und atomare Batches
 npm run test:missions           # Missionsstufen, Evidenz, Release-Gate
@@ -315,6 +318,8 @@ Kurz gesagt: FACTORY kann Arbeit organisieren, Grenzen durchsetzen und Ergebniss
 - [Das Leitstand-Design](factory/ui/DESIGN.md) — wie die Oberfläche gedacht ist.
 - [Der Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten. Ja, auch Roboter brauchen Handbücher.
 - [Der Acceptance-Contract](skill/acceptance-contract.md) — was ein Job abliefern muss, bevor er sich auf die Couch legt.
+- [Das Gewichtssystem](docs/weights.md) — welche Zahl was bedeutet, wie man Wirkung sieht und was ausdrücklich nicht gewichtet ist.
+- [Der Gewichts-Benchmark](docs/benchmarks/weights-benchmark.md) — drei serielle Proben mit echten Jobs: was sich durch Kalibrierung geändert hat und was nicht.
 - [Der aktuelle Entwicklungsstand](todo.md) — erledigte Arbeit, Belege und offene Baustellen. Der Teil, den Marketingabteilungen gern vergessen.
 - [Die Kapitel-Banner](docs/banners/build.mjs) — eine Tabelle, ein Template, alle Trenner. Die SVGs sind Generat-Ausgaben; nicht von Hand editieren. `node docs/banners/build.mjs --check` schlägt an, wenn README und Kapiteltabelle auseinanderlaufen.
 
