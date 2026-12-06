@@ -10,6 +10,7 @@ import { agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from '../agen
 import { boardPostIn, threads } from '../board-repo.mjs'
 import { boardDigest } from '../board-context.mjs'
 import { loadRole, listRoles, roleTemplate } from '../roles.mjs'
+import { RELEASE_SCOPES, WRITE_ROLES } from '../domain/hierarchy.mjs'
 import { isTerminalState } from '../domain/hierarchy.mjs'
 import { recordJobOutcome } from '../model-router.mjs'
 import { enqueue } from '../job-queue.mjs'
@@ -31,12 +32,16 @@ export async function releaseJob(id, input = {}) {
   const incoming = (Array.isArray(input.approvals) ? input.approvals : input.scope ? [input.scope] : ['test'])
     .map((item) => String(item || '').trim())
     .filter(Boolean)
-  const invalid = incoming.filter((scope) => scope !== 'test' && scope !== 'test-exec')
+  const invalid = incoming.filter((scope) => !RELEASE_SCOPES.has(scope))
   if (invalid.length) {
     throw Object.assign(new Error(`Freigabe-Scope nicht erlaubt: ${invalid.join(', ')}`), { code: 'bad_request' })
   }
   if (incoming.includes('test-exec') && String(current.role).toLowerCase() !== 'test-agent') {
     throw Object.assign(new Error('test-exec ist nur fuer test-agent erlaubt'), { code: 'bad_request' })
+  }
+  // 'edit' ist an die Schreibrolle gebunden, wie test-exec an den test-agent.
+  if (incoming.includes('edit') && !WRITE_ROLES.has(String(current.role).toLowerCase())) {
+    throw Object.assign(new Error('edit ist nur fuer die Schreibrolle erlaubt'), { code: 'bad_request' })
   }
   const merged = [...new Set([...(current.approvals || []), ...incoming])]
   run('UPDATE jobs SET approvals = ? WHERE id = ?', JSON.stringify(merged), id)
