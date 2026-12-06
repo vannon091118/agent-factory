@@ -1,0 +1,82 @@
+PASS  daemon.health  — port 7799
+PASS  tools.symlink_escape  — writable + W-readonly + W-Resolver + echter W-Root abgelehnt, ausserhalb nichts angelegt
+PASS  workspace.reason_code  — nicht_erreichbar ohne Host-Pfad
+PASS  db.schema_v1_bootstrap  — schema 1 · contract 1 · provider + agent_status nachgezogen
+PASS  api.roles  — 28 Rollen
+PASS  api.orchestrator_role  — true
+PASS  session.api  — true
+PASS  session.reject_unknown  — true
+PASS  ui.script  — 702 Zeilen
+PASS  ui.modules  — core + config als ES-Module
+PASS  job.enqueue  — job-mxbl309v-e9d2ad
+PASS  job.contract  — exit 0
+PASS  contract.v1_accept_v2_reject  — v1=317929 legacy=328360 v2=086bea exit=95
+PASS  contract.finalize  — Budget erschoepft, finaler Contract ohne Tools
+PASS  trace.tool_call  — factory/config.json
+PASS  board.status  — thinker idle · Status im Digest
+PASS  orchestrator.heartbeat  — 3742 ms
+PASS  orchestrator.persistent  — agent-mxbl2ztf-24c6e6 · entry=orchestrator
+PASS  job.unknown_role_rejected  — HTTP 400
+PASS  job.unknown_role_no_slot  — kein Job, kein Worker-Slot verbraucht
+PASS  api.origin_blocked  — HTTP 403
+PASS  api.origin_allowed  — HTTP 409
+PASS  board.ping  — crosscheck offen
+PASS  board.answered  — Ping geschlossen
+PASS  board.midturn  — Nachtrag im laufenden Tool-Loop gelesen
+PASS  board.checked_required  — Contract ohne fremde Rolle abgelehnt
+PASS  role.mode  — strict
+PASS  role.swap_add  — dynamisch: probe-swap
+PASS  board.read  — gelesen markiert
+PASS  role.swap_job  — exit 0
+PASS  job.agent  — agent-mxbl35n4-cee49c
+PASS  agent.swap  — owner reviewer · 1 in Historie
+PASS  agent.parallel  — 2 Instanzen · a/b
+PASS  board.pings  — offen 0 → 1 → 0 → 0
+PASS  board.receipts  — zugestellt → abgerufen → gelesen → geantwortet
+PASS  role.swap_remove  — entfernt
+PASS  routing.memory  — 10/100 rpm
+PASS  routing.tpm  — 300 Tokens/min
+PASS  config.view  — 17 Namen · 2 aktiv
+PASS  config.key_write  — Quelle data · 3 aktiv
+PASS  config.key_test  — models 200 · chat 200
+PASS  config.key_test_unsaved  — input geprueft, Overlay unveraendert
+PASS  config.key_test_shape  — 200 HTML → unknown
+PASS  config.reject_origin  — HTTP 403
+PASS  config.key_test_invalid  — models 200 · chat 401 → invalid
+PASS  config.reject_name  — GITHUB_PAT abgewiesen
+PASS  config.reject_value  — Zeilenumbruch abgewiesen
+PASS  config.blocked_process  — Overlay geschrieben, leere Prozessvariable blockiert
+PASS  config.key_remove  — Overlay entfernt
+PASS  provider.templates  — 12 Templates · nvidia,agnes,openrouter,groq,mistral,gemini,cerebras,github,together,ollama,lmstudio,custom
+PASS  provider.agnes  — 2 Key-Slots · 512K · agnes-2.5-flash
+PASS  provider.view  — 12 Templates · nvidia 2 Keys · groq secret
+PASS  provider.file_keys  — 2 Keys inkl. Datei
+PASS  provider.auth_headers  — bearer / x-api-key / none
+PASS  provider.base_normalization  — Gemini ohne doppelten Slash
+PASS  provider.custom_persisted  — CUSTOM_BASE_URL/CUSTOM_MODEL
+PASS  provider.fallback_base_isolation  — globaler Custom-Override erreicht Fallback nicht
+PASS  provider.docker_local_base  — OLLAMA_BASE_URL
+PASS  provider.model_reject  — unbekanntes Modell abgewiesen
+PASS  provider.retired  — GitHub Models gesperrt
+PASS  provider.test_default  — Key automatisch · nvidia-Modell
+PASS  provider.test_list_first  — nur erster Key im Authorization-Header
+PASS  provider.switch  — aktiv: groq · openai/gpt-oss-20b
+PASS  provider.key_pool  — groq#key#0 · nur groq
+PASS  provider.reject_foreign_key  — NVIDIA-Key nicht an Groq
+PASS  provider.persist  — groq im Overlay · nach Neustart aktiv
+PASS  provider.reject  — unbekannter Provider abgewiesen
+PASS  provider.local_discovery  — /models → stub-model
+PASS  provider.custom_roundtrip  — Base-URL ohne Trailing-Slash
+PASS  provider.restore  — 2 Keys wieder aktiv
+PASS  job.no_key_not_executed  — complete/0 · lmstudio/stub-model
+PASS  provider.pin_job  — 1 routing.pick · lmstudio · complete/0
+PASS  db.crash_recovery  — running → failed 99
+PASS  db.queue_resume  — queued lief nach dem Neustart zu exit 0 · lmstudio/stub-model
+PASS  db.persist  — 3 Laeufe · 2 crash · 1 offen
+PASS  provider.fallback_route  — mistral ohne Key → agnes#key#0 mit no_key-Trace
+PASS  worker.parallel  — max 2 gleichzeitig · beide complete/0
+PASS  mcp.initialize  — factory-daemon
+PASS  mcp.tools_list  — 18 Tools
+PASS  mcp.tools_call  — factory_status
+
+80/80 Prüfungen grün

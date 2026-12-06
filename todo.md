@@ -8,6 +8,64 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
+## Dieser Auftrag: S2 — keylose Kandidaten und A2
+
+- [x] **Eine Regel für Discovery und Ausführung:** `routableProvider()` in
+  `factory/lib/providers.mjs` (nicht retired und `auth: 'none'` oder mindestens ein
+  Key). Scan (`model-router.mjs`) und `pinnedRoute()` (`llm.mjs`) nutzen sie; der
+  Sonderfilter `auth !== 'none'` im Scan ist weg. Keylos ist eine Auth-Art, keine
+  Unbrauchbarkeit.
+- [x] **Kapazität keyloser Provider:** `providerKeys()` liefert für `auth: 'none'`
+  einen synthetischen Slot (`['']`), also `keyCount = 1`; `providerCapacity()` und
+  `rankCandidates()` behandeln ihn wie einen Key-Slot ohne `Authorization`-Header.
+- [x] **A2 — ein gesperrter Key beendet den Versuch nicht:** `pickKey` mit
+  `keys_busy` → `advance()` auf die nächste Route; ist die Kette erschöpft, genau
+  ein begrenzter Warteversuch (`config.keyWaitMs`, Default 5000 ms) und die Kette
+  erneut; danach der Fehler. `no_key` ist dauerhaft und wartet nicht.
+- [x] **Belege:** `npm run test:keyless` 7/7, `npm run test:cooldown` 4/4,
+  `test:fallback` 6/6, `e2e` 80/80, `routing-live` 13/13, `test:models` 62/62,
+  `test:models:ui` 35/35, `test:weights` 35/35, `test:routing` 8/8,
+  `routing-matrix` 7/7, `routing-db` 7/7. Rohlogs: `docs/evidence/S2/`.
+- [x] **Geänderte Testannahmen (keine Prüfung gelöscht):** `job.no_key_exit` →
+  `job.no_key_not_executed` (der keylose konfigurierte Provider wird nie
+  ausgeführt; Exit 3 gilt für gebundene Jobs und steht in `routing-keyless`);
+  `provider.pin_job` prüft Route-Konstanz statt des Namens `nvidia`;
+  `db.queue_resume` prüft den Resume statt des Provider-Namens;
+  `live.fallback_trace` prüft den belegten Grund statt „nach ≠ nvidia".
+- **Grenzen:** `session-api` (18 PASS/9 FAIL) und `delegation-loop` (18 PASS/20 FAIL)
+  scheitern vorbestehend an `kein routbares Pool-Modell`; am unveränderten HEAD
+  identisch reproduziert, kein S2-Regress. Voller `npm test` bleibt ohne `gh`,
+  Chromium und Docker nicht lauffähig.
+
+## Dieser Auftrag: S1 — ein Router
+
+- [x] **Eine Rangfolge:** `chooseRoute()` liefert `routes[]`; `llm.chat()` arbeitet sie
+  der Reihe nach ab und sortiert nicht nach. Der Fallback ist der zweitgerankte
+  Kandidat, nicht das Modell mit dem höchsten Rohgewicht. Nachweis:
+  `npm run test:fallback` (6 Prüfungen, Exit 0), zentral `fallback.raw_weight_loses`
+  (Gewicht 10 verliert gegen gelernte Qualität) und `fallback.executes_second_ranked`
+  (Route 1 antwortet 500, ausgeführt wird Route 2).
+- [x] **Hardcoding entfernt:** `fallbackProviders` (`config.json`), die doppelte
+  Default-Liste in `model-router.mjs`/`llm.mjs`, `FACTORY_FALLBACK_PROVIDERS`,
+  `routeAllProviders`/`FACTORY_ROUTE_ALL_PROVIDERS`, `routeOptions()` und
+  `matrix.config.fallbacks`. Ein gebundener Job bekommt die ungebundene
+  Router-Rangfolge als Fallback-Kette (`orchestrator.mjs`).
+- [x] **Gewichtungssemantik unverändert:** `preferenceBonus()` und `rankCandidates()`
+  sind nicht angefasst; S1 ändert nur, wer die Rangfolge konsumiert.
+- [x] **Belege über die echte API:** `npm run evidence:s1` startet Daemon + lokalen
+  Stub, pinnt NVIDIA, bekommt 500, führt auf Agnes aus; `docs/evidence/S1/` enthält die
+  unveränderten Antworten (`api/06-job-final.json` `complete/0 agnes`, `routing.fallback`
+  mit Grund `server_error`, Stub-Reihenfolge), dazu `e2e` 80/80, `test:fallback` 6/6,
+  `routing-live` 13/13 und `checksums.sha256`.
+- [x] **Commit-Identität:** Commits dieses Schnitts laufen unter
+  `vannon.fs1993@gmail.com`; GitHub ordnet das dem Account `vannon-Art` zu. Laut
+  Inhaber ist das der Veröffentlichungs-Stream, kein Fehler — bewusst so belassen und
+  nicht umschreiben.
+- [x] **S2 erledigt:** `auth: 'none'` ist Kandidat (siehe Abschnitt S2 oben).
+- [ ] **Offen (S3):** benannte Pools mit eigenem Gewicht je (Pool, Modell).
+- [ ] **Offen (S4):** `model_scores` zählt Provider-Versuche statt Job-Erfolge;
+  erst danach Pool-UI und Kalibrierung.
+
 ## Dieser Auftrag: Preview-Zugriff und Live-E2E
 
 - [x] **Explizite Preview-Origins:** `FACTORY_EXTRA_ORIGINS` (Host:Port,

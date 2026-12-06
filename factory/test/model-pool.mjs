@@ -24,7 +24,6 @@ process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
 process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
 process.env.AGNES_API_KEY = 'agnes-model-pool-test-1234'
 delete process.env.FACTORY_MODEL
-delete process.env.FACTORY_FALLBACK_PROVIDERS
 
 let failed = 0
 const ok = (name, condition, detail = '') => {
@@ -272,13 +271,12 @@ try {
   const selectedPool = chooseRoute({ role: 'editor', providerId: 'lmstudio', contextBytes: 0, config: {} })
   ok('pool.empty_pool_after_selection', selectedPool?.model?.id === 'local/candidate-chat', selectedPool?.model?.id || 'kein Sieger')
 
-  // Ein Fallback-Provider mit ausschliesslich pausierten Modellen darf nicht
-  // einspringen, nur weil sein Default-Modell noch existiert.
+  // S1: Ein Provider mit ausschliesslich pausierten Modellen liefert keine
+  // Route. Es gibt keinen zweiten Auswahlpfad mehr, der ihn doch einsetzt.
   for (const model of getProvider('agnes').models) upsertCatalogModel('agnes', { model: model.id, weight: 0 })
   reloadProviders()
-  const { routeOptions } = await import('../lib/llm.mjs')
-  const fallbackRoutes = routeOptions('ollama', '', { fallbackProviders: ['agnes'] }, false)
-  ok('pool.fallback_skips_paused', fallbackRoutes.length === 1 && fallbackRoutes[0].providerId === 'ollama', JSON.stringify(fallbackRoutes.map((route) => `${route.providerId}/${route.model.id}`)))
+  const pausedPool = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  ok('pool.paused_pool_no_route', pausedPool === null, JSON.stringify({ winner: pausedPool?.model?.id || null }))
 
   const { closeDb } = await import('../lib/db.mjs')
   closeDb()
@@ -322,8 +320,9 @@ try {
     NVIDIA_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
     FACTORY_PROVIDER: 'nvidia',
     FACTORY_ROUTE_STRATEGY: 'spread',
-    FACTORY_ROUTE_ALL_PROVIDERS: '0',
-    FACTORY_FALLBACK_PROVIDERS: '',
+    // Der Scan nimmt jeden Provider mit Key; ohne Agnes-Key bleibt der Stub
+    // allein, statt dass ein Schalter die Isolation erledigt.
+    AGNES_API_KEY: '',
     FACTORY_RPM_LIMIT: '100',
     FACTORY_WORKERS: '1',
     FACTORY_API_KEY: '',

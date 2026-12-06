@@ -6,8 +6,6 @@
   "workerRoles": [],
   "maxSteps": 6,
   "contextMaxBytes": 4000000,
-  "fallbackProviders": ["agnes", "nvidia", "openrouter", "groq"],
-  "routeAllProviders": true,
   "batch": {
     "collectors": 4,
     "thinkers": 1,

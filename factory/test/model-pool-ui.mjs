@@ -278,8 +278,6 @@ process.env.FACTORY_DB = path.join(TMP, 'factory.db')
 process.env.FACTORY_PROVIDER = 'ollama'
 process.env.OLLAMA_BASE_URL = '' // wird nach Portwahl gesetzt
 delete process.env.FACTORY_MODEL
-delete process.env.FACTORY_FALLBACK_PROVIDERS
-delete process.env.FACTORY_ROUTE_ALL_PROVIDERS
 
 const stubModels = [
   { id: 'pool/free-chat', context_length: 131072, pricing: { prompt: '0', completion: '0' } },
@@ -315,8 +313,6 @@ const daemonEnv = {
   FACTORY_DB: path.join(TMP, 'factory.db'),
   FACTORY_PROVIDER: 'ollama',
   OLLAMA_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
-  FACTORY_FALLBACK_PROVIDERS: '',
-  FACTORY_ROUTE_ALL_PROVIDERS: '0',
   FACTORY_RPM_LIMIT: '100',
   FACTORY_WORKERS: '0',
   FACTORY_API_KEY: '',
@@ -451,7 +447,7 @@ try {
     task: 'candidate must not route',
     providerId: 'ollama',
     contextBytes: 0,
-    config: { fallbackProviders: [], routeStrategy: 'spread' },
+    config: { routeStrategy: 'spread' },
   })
   ok('ui.candidate_not_routed', beforeSelect?.model?.id !== 'pool/free-chat', beforeSelect?.model?.id || 'kein Sieger')
 
@@ -488,7 +484,7 @@ try {
     task: 'UI model pool proof',
     providerId: 'ollama',
     contextBytes: 0,
-    config: { fallbackProviders: [], routeStrategy: 'spread' },
+    config: { routeStrategy: 'spread' },
   })
   ok('ui.route_uses_model', route?.model?.id === 'pool/free-chat', JSON.stringify({ winner: route?.model?.id, alternatives: route?.alternatives?.slice(0, 3) }))
 

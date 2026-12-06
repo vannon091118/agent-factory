@@ -96,5 +96,6 @@ entscheidet ueber `valid`/`invalid`; `/models` allein beweist nichts. Werte nie 
 ## Ergebnis lesen
 
 `exit 0` (Contract gültig), `95` (Contract ungültig), `96` (blocked/partial), `97` (Rolle
-unbekannt), `99` (Laufzeitfehler), `3` (kein Key in Primär- oder Fallback-Pool). Details: `GET /api/jobs/<id>` → `contract`,
+unbekannt), `99` (Laufzeitfehler), `3` (kein nutzbarer Key in der Router-Kette; ein
+Provider ohne Key ist kein Kandidat). Details: `GET /api/jobs/<id>` → `contract`,
 `resultPreview`, `exit`, `error`.

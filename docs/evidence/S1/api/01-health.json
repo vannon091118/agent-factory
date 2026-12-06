@@ -1,0 +1,16 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/api/health",
+    "body": null
+  },
+  "status": 200,
+  "at": "2026-12-06T08:00:27.657Z",
+  "response": {
+    "ok": true,
+    "pid": 24137,
+    "port": 46259,
+    "db": "factory/test/.evidence-s1/factory.db",
+    "source": "host"
+  }
+}

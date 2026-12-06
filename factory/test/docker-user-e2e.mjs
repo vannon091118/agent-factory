@@ -931,8 +931,6 @@ async function main() {
     environment:
 ${providerBlock}
       FACTORY_WORKERS: "1"
-      FACTORY_ROUTE_ALL_PROVIDERS: "0"
-      FACTORY_FALLBACK_PROVIDERS: "${fallbackCase ? 'agnes' : ''}"
       FACTORY_WORKSPACES: "W=/workspaces/W"
 `, { mode: 0o600 })
     if (LIVE) assert.ok(!readFileSync(OVERRIDE, 'utf8').includes(live), 'Live-Key darf nicht in der Override-Datei stehen')

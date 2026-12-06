@@ -1,0 +1,62 @@
+PASS  pool.migration_legacy — {"code":0,"rows":[{"model":"MiniMaxAI/MiniMax-M3.1-Flash","pool":1,"enabled":1},{"model":"Qwen/Qwen3.5-9B","pool":1,"enabled":1},{"model":"agnes-1.5-flash","pool":1,"enabled":1},{"model":"agnes-2.0-flash","pool":1,"enabled":1},{"model":"agnes-2.5-flash","pool":1,"enabled":1},{"model":"gemini-3.5-flash-lite","pool":1,"enabled":1},{"model":"gemini-3.8-flash","pool":1,"enabled":1},{"model":"gpt-oss-120b","pool":1,"enabled":1},{"model":"gpt-oss:20b","pool":1,"enabled":1},{"model":"legacy/fetched","pool":0,"enabled":0},{"model":"legacy/manual","pool":1,"enabled":1},{"model":"legacy/manual-paused","pool":1,"enabled":0},{"model":"legacy/weighted","pool":1,"enabled":1},{"model":"llama-3.3-70b-versatile","pool":1,"enabled":1},{"model":"mistral-large-latest","pool":1,"enabled":1},{"model":"mistral-small-latest","pool":1,"enabled":1},{"model":"nvidia/nemotron-3.5-lightning-30b-a3b","pool":1,"enabled":1},{"model":"nvidia/nemotron-3.5-lightning:free","pool":1,"enabled":1},{"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","pool":1,"enabled":1},{"model":"openai/gpt-oss-120b","pool":1,"enabled":1},{"model":"openai/gpt-oss-20b","pool":1,"enabled":1},{"model":"qwen-3.8-27b","pool":1,"enabled":1}],"stderr":""}
+PASS  pool.migration_template_start — {"code":0,"templatePool":true,"templateEnabled":true}
+PASS  pool.migration_old_main_removable — {"seeded":0,"reloaded":0,"before":{"before":true,"enabled":true},"after":{"after":false,"enabled":false},"stderr":""}
+PASS  pool.payload_count — 3
+PASS  pool.parse_free — {"model":"acme/free-chat","contextWindow":131072,"maxOutputTokens":null,"priceIn":0,"priceOut":0,"free":true}
+PASS  pool.parse_price_per_million — {"model":"acme/paid-chat","contextWindow":65536,"maxOutputTokens":null,"priceIn":0.5,"priceOut":1.5,"free":false}
+PASS  pool.parse_unknown_price
+PASS  pool.payload_complete
+PASS  pool.template_free — nvidia/nemotron-3.5-lightning:free
+PASS  pool.fetch_is_candidate — {"pool":0,"enabled":0,"weight":1}
+PASS  pool.candidate_not_in_pool — {"pool":false,"enabled":false}
+PASS  pool.candidate_allowlisted — bekannt, aber nicht automatisch geroutet
+PASS  pool.unknown_still_rejected
+PASS  pool.free_downgrade — {"before":1,"after":0,"priceIn":0.5}
+PASS  pool.pagination_no_stale
+PASS  pool.mark_stale — {"stale":1,"enabled":0,"pool":1}
+PASS  pool.weight_selects — 6
+PASS  pool.weight_zero_not_pooled — Gewicht 0 allein waehlt nichts aus
+PASS  pool.model_fields — {"weight":10,"free":true,"ctx":262144}
+PASS  pool.catalog_capability_provenance — catalog:manual/local-policy
+PASS  pool.catalog_no_provider_context_inheritance — {"ctx":32768,"trust":"local-policy"}
+PASS  pool.router_weight_wins — acme/free-chat
+PASS  pool.router_candidates_excluded — Katalog-Kandidat ohne Pool liegt nicht im Ranking
+PASS  pool.pin_requires_pool — {"winner":null}
+PASS  pool.invalid_pin_requires_pool — {"winner":null}
+PASS  pool.env_pin_requires_pool — {"winner":null}
+PASS  pool.env_model_is_preference — acme/free-chat
+PASS  pool.weight_zero_pauses — {"winner":"acme/unknown-ctx","pool":1,"enabled":0}
+PASS  pool.readd_resets_pause — {"pool":1,"enabled":1,"weight":1}
+PASS  pool.remove_from_pool — {"pool":0,"enabled":0}
+PASS  pool.removed_stays_catalog — {"pool":false,"priceIn":0}
+PASS  pool.removed_not_routed — acme/unknown-ctx
+PASS  pool.empty_pool_no_route — {"winner":null}
+PASS  pool.empty_pool_after_selection — local/candidate-chat
+PASS  pool.paused_pool_no_route — {"winner":null}
+PASS  pool.http_daemon — 32971
+PASS  pool.http_fetch — {"provider":"nvidia","total":3,"added":3,"updated":0,"stale":0,"pool":0,"at":"2026-12-06T08:33:31.940Z"}
+PASS  pool.http_fetch_free — {"id":"pool/free-chat","contextWindow":131072,"capabilities":{"contextWindow":131072,"source":"models:nvidia","trust":"provider-metadata","updatedAt":"2026-12-06T08:33:31.940Z","expiresAt":"2027-01-05T08:33:31.940Z","profileVersion":1},"catalogOnly":true,"priceIn":0,"priceOut":0,"free":true,"weight":1,"pool":false,"enabled":false,"stale":false,"catalogSource":"fetch","fetchedAt":"2026-12-06T08:33:31.940Z","capability":{"provider":"nvidia","model":"pool/free-chat","contextWindow":131072,"maxInputTokens":122880,"maxOutputTokens":8192,"outputReservation":8192,"tokenizer":"unknown","tokenCountMethod":"utf8-bytes/3","bytesPerToken":3,"supportsThinking":null,"embeddingDimensions":null,"supportsRerank":null,"maxBatchSize":null,"rpmLimit":40,"tpmLimit":null,"inflightLimit":null,"freeTier":{"requestsPerDay":null,"tokensPerDay":null,"note":"Free endpoint; ~40 RPM dokumentiert, kein dokumentiertes Tages-Tokenkontingent."},"source":"models:nvidia","updatedAt":"2026-12-06T08:33:31.940Z","expiresAt":"2027-01-05T08:33:31.940Z","trust":"provider-metadata","profileVersion":1,"expired":false,"stale":false,"unknownFields":["maxOutputTokens","outputReservation","maxInputTokens","supportsThinking","embeddingDimensions","supportsRerank","maxBatchSize","tpmLimit","inflightLimit","tokenizer"]}}
+PASS  pool.http_fetch_price — {"id":"pool/paid-chat","contextWindow":65536,"capabilities":{"contextWindow":65536,"source":"models:nvidia","trust":"provider-metadata","updatedAt":"2026-12-06T08:33:31.940Z","expiresAt":"2027-01-05T08:33:31.940Z","profileVersion":1},"catalogOnly":true,"priceIn":0.5,"priceOut":1.5,"free":false,"weight":1,"pool":false,"enabled":false,"stale":false,"catalogSource":"fetch","fetchedAt":"2026-12-06T08:33:31.940Z","capability":{"provider":"nvidia","model":"pool/paid-chat","contextWindow":65536,"maxInputTokens":57344,"maxOutputTokens":8192,"outputReservation":8192,"tokenizer":"unknown","tokenCountMethod":"utf8-bytes/3","bytesPerToken":3,"supportsThinking":null,"embeddingDimensions":null,"supportsRerank":null,"maxBatchSize":null,"rpmLimit":40,"tpmLimit":null,"inflightLimit":null,"freeTier":{"requestsPerDay":null,"tokensPerDay":null,"note":"Free endpoint; ~40 RPM dokumentiert, kein dokumentiertes Tages-Tokenkontingent."},"source":"models:nvidia","updatedAt":"2026-12-06T08:33:31.940Z","expiresAt":"2027-01-05T08:33:31.940Z","trust":"provider-metadata","profileVersion":1,"expired":false,"stale":false,"unknownFields":["maxOutputTokens","outputReservation","maxInputTokens","supportsThinking","embeddingDimensions","supportsRerank","maxBatchSize","tpmLimit","inflightLimit","tokenizer"]}}
+PASS  pool.http_fetch_candidates — {"free":false,"paid":false,"templatePool":0,"fetched":{"provider":"nvidia","total":3,"added":3,"updated":0,"stale":0,"pool":0,"at":"2026-12-06T08:33:31.940Z"}}
+PASS  pool.http_pin_requires_pool — {"state":"failed","error":"kein routbares Pool-Modell: Pool-Auswahl, Gewicht, stale, Kontext oder Kapazitaet pruefen"}
+PASS  pool.http_fetch_template_candidate — {"pool":false,"enabled":false}
+PASS  pool.http_route_strategy — spread
+PASS  pool.http_pool_add — {"saved":true,"pool":true,"model":true,"enabled":true}
+PASS  pool.http_weight_saved
+PASS  pool.http_fetch_keeps_selection — {"weight":4,"pool":true,"paidPool":false}
+PASS  pool.http_activate_selects — {"routable":true,"pool":true,"enabled":true}
+PASS  pool.http_activation_undo — {"removed":true,"pool":false}
+PASS  pool.http_manual_add — {"weight":7,"pool":true}
+PASS  pool.http_activate
+PASS  pool.http_invalid_pin_requires_pool — {"status":400,"error":"Modell nicht im Template: nvidia"}
+PASS  pool.http_remove — {"removed":true,"pool":false}
+PASS  pool.http_restart — 32971
+PASS  pool.http_persists — {"weight":4,"free":true,"pool":true,"model":"pool/free-chat"}
+PASS  pool.http_stale_disabled — {"fetched":{"provider":"nvidia","total":1,"added":0,"updated":1,"stale":1,"pool":2,"at":"2026-12-06T08:33:33.209Z"},"enabled":false,"stale":true,"pool":true}
+PASS  pool.http_stale_template_protected — {"found":true,"pool":false,"enabled":false,"stale":false}
+PASS  pool.http_stale_revive — {"revived":{"enabled":true,"stale":false},"after":{"enabled":true,"stale":false,"weight":5}}
+PASS  pool.http_free_downgrade — {"free":false,"priceIn":0.5,"priceOut":1}
+PASS  pool.http_template_remove_restart — {"up":true,"pool":false,"enabled":false}
+PASS  pool.http_template_add_remove_readd — {"add":{"status":200,"pool":true,"enabled":true},"deselect":{"status":200,"pool":false,"enabled":false},"select":{"status":200,"pool":true},"remove":{"status":200,"removed":true,"pool":false,"enabled":false,"weight":1},"readd":{"status":200,"pool":true,"enabled":true,"weight":1}}
+PASS  pool.http_empty_pool_state — [{"id":"nvidia/nemotron-3.5-super-vl-120b-a12b","pool":true,"weight":0,"enabled":false},{"id":"nvidia/nemotron-3.5-lightning-30b-a3b","pool":false,"weight":0,"enabled":false},{"id":"pool/free-chat","pool":true,"weight":0,"enabled":false},{"id":"pool/manual-chat","pool":false,"weight":0,"enabled":false}]
+PASS  pool.http_empty_pool_blocks_job — {"status":"failed","exit":99,"error":"kein routbares Pool-Modell: Pool-Auswahl, Gewicht, stale, Kontext oder Kapazitaet pruefen"}

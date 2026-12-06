@@ -51,7 +51,7 @@ const CASES = [
       run(`UPDATE model_scores SET peak_tokens = 24000 WHERE provider = 'mistral' AND model = 'mistral-large-latest'`)
       const hot = modelScores('planning').find((entry) => entry.model === 'mistral-large-latest')
       assert.ok(hot && hot.peakTokens >= 24000, `Peak fehlt: ${hot?.peakTokens}`)
-      const route = chooseRoute({ role: 'thinker', task: 'Plan', providerId: 'mistral', config: { fallbackProviders: [], routeStrategy: 'spread' } })
+      const route = chooseRoute({ role: 'thinker', task: 'Plan', providerId: 'mistral', config: { routeStrategy: 'spread' } })
       assert.equal(route?.providerId, 'mistral', `Provider-Pin verloren: ${route?.providerId}`)
       assert.ok(route.reasons?.hotPenalty > 0, `Hot-Penalty fehlt: ${route.reasons?.hotPenalty}`)
       assert.equal(route.model.id, 'mistral-small-latest', `Hot-Peak wurde nicht abgewertet: ${route.model.id}`)
@@ -73,7 +73,7 @@ const CASES = [
       const { enqueue } = await import('../lib/orchestrator.mjs')
       const { createSession } = await import('../lib/session-repo.mjs')
       await seedMistralPool()
-      const route = chooseRoute({ role: 'test-agent', task: 'test', providerId: 'mistral', config: { fallbackProviders: ['agnes'], routeStrategy: 'spread' } })
+      const route = chooseRoute({ role: 'test-agent', task: 'test', providerId: 'mistral', config: { routeStrategy: 'spread' } })
       assert.equal(route?.providerId, 'mistral', 'expliziter Provider wurde nicht gepinnt')
       assert.ok(route.alternatives.some((candidate) => candidate.providerId === 'mistral' && candidate.model === 'mistral-small-latest'), 'zweites Mistral-Modell fehlt')
       const session = createSession({ name: 'Rotation All Models', project: 'factory' })
@@ -140,7 +140,7 @@ const CASES = [
     layers: 'echter Daemon + HTTP-Session/Mission + Job-Persistenz',
     async run() {
       const { startDaemon } = await import('./daemon-fixture.mjs')
-      const daemon = await startDaemon({ root: ROOT, dataDir: process.env.FACTORY_DATA_DIR, name: 'daemon', env: { FACTORY_WORKERS: '0', FACTORY_ROUTE_ALL_PROVIDERS: '0' }, attempts: 60 })
+      const daemon = await startDaemon({ root: ROOT, dataDir: process.env.FACTORY_DATA_DIR, name: 'daemon', env: { FACTORY_WORKERS: '0' }, attempts: 60 })
       const { port, base } = daemon
       try {
         await daemon.ready()
@@ -195,7 +195,7 @@ const CASES = [
       const trimmed = fitPromptText('ä'.repeat(2000), 512)
       assert.ok(trimmed.trimmed && Buffer.byteLength(trimmed.text, 'utf8') <= 512, 'Prompt-Kompression ueber Budget')
       await seedMistralPool()
-      const route = chooseRoute({ role: 'thinker', task: 'Rotation Budget', providerId: 'mistral', config: { routeStrategy: 'pinned', fallbackProviders: [] }, contextBytes: rebudgeted.digest.bytes })
+      const route = chooseRoute({ role: 'thinker', task: 'Rotation Budget', providerId: 'mistral', config: { routeStrategy: 'pinned' }, contextBytes: rebudgeted.digest.bytes })
       assert.ok(route?.model?.id, 'Router fand keine Route fuer den Budget-Job')
       const job = await enqueue({ role: 'thinker', task: 'Rotation Budget', model: route.model.id, sessionId: session.id })
       assert.equal(job.sessionId, session.id, 'Budget-Job haengt nicht an der Session')
@@ -236,7 +236,7 @@ const CASES = [
       const fitted = fitPromptText('z'.repeat(4000), 1024)
       assert.ok(fitted.trimmed && Buffer.byteLength(fitted.text, 'utf8') <= 1024, 'Prompt-Compression verletzt')
       await seedMistralPool()
-      const route = chooseRoute({ role: 'compress', task: 'Rotation Compression', providerId: 'mistral', config: { routeStrategy: 'pinned', fallbackProviders: [] }, contextBytes: tight.digest.bytes })
+      const route = chooseRoute({ role: 'compress', task: 'Rotation Compression', providerId: 'mistral', config: { routeStrategy: 'pinned' }, contextBytes: tight.digest.bytes })
       assert.ok(route?.model?.id, 'Router fand keine Route fuer den Compression-Job')
       const job = await enqueue({ role: 'compress', task: 'Rotation Compression', model: route.model.id, sessionId: session.id })
       assert.equal(job.sessionId, session.id, 'Compression-Job haengt nicht an der Session')
@@ -344,7 +344,6 @@ const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-rotation-'))
 process.env.FACTORY_DB = path.join(dir, 'rotation.db')
 process.env.FACTORY_DATA_DIR = dir
 process.env.FACTORY_WORKERS = '0'
-process.env.FACTORY_ROUTE_ALL_PROVIDERS = '0'
 
 let failed = false
 try {

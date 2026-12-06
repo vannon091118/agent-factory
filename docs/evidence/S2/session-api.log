@@ -1,0 +1,28 @@
+PASS  session.api.capabilities — 21 Rows · declared
+PASS  session.api.capabilities_refresh — updated=2 skipped=0
+PASS  session.api.create — session-mxbl45o8-01adb1
+PASS  session.api.missions_list — 0
+PASS  session.api.mission_bad_input — HTTP 400
+PASS  session.api.job_session — job-mxbl45oy-2191d3
+FAIL  session.api.job_complete — failed/99 
+FAIL  session.api.note — {"notes":0,"bytes":0}
+PASS  session.api.digest_budget — 47/16000 B
+FAIL  session.api.digest_content — SESSION API-Beweis · factory · Budget 16000 B
+PASS  session.api.swarm_count — {"collectors":1,"thinkers":1,"editors":0,"reviewers":1}
+PASS  session.api.swarm_session — session-mxbl45o8-01adb1, session-mxbl45o8-01adb1, session-mxbl45o8-01adb1
+FAIL  session.api.swarm_complete — code-researcher:failed/99 · thinker:failed/99 · crosscheck:failed/99
+PASS  session.api.hierarchy_job — ["orchestrator"]
+FAIL  session.api.hierarchy_complete — failed/99 
+FAIL  session.api.hierarchy_dispatch — null
+PASS  session.api.swarm_orchestrator_job — {"jobs":["orchestrator"],"policy":{"collectors":4,"thinkers":1,"editors":2,"reviewers":3,"hierarchical":true,"orchestrator":true}}
+FAIL  session.api.swarm_orchestrator_agent — {"state":"failed","exit":99,"agentId":"agent-mxbl45d8-6358f9","agent":"orchestrator","agentState":"active"}
+PASS  session.api.swarm_orchestrator_run — {"id":26,"t":"2026-12-06T08:33:42.477Z","type":"agent.run","agentId":"agent-mxbl45d8-6358f9","role":"orchestrator","jobId":"job-mxbl46o3-b5f5eb"}
+FAIL  session.api.swarm_orchestrator_child — null
+FAIL  session.api.swarm_orchestrator_bool — {"jobs":["orchestrator"],"state":"failed","exit":99,"error":"kein routbares Pool-Modell: Pool-Auswahl, Gewicht, stale, Kontext oder Kapazitaet pruefen","contractError":null}
+PASS  session.api.jobs_counted — 7
+PASS  session.api.close — closed
+PASS  session.api.closed_rejects_job — HTTP 400
+PASS  session.api.closed_rejects_swarm — HTTP 409
+PASS  session.api.closed_rejects_orchestrator — HTTP 409
+PASS  session.api.closed_before_body — HTTP 409
+9 Session-API-Pruefung(en) rot

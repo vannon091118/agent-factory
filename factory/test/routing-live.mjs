@@ -138,7 +138,6 @@ const env = {
   NVIDIA_MODEL: '',
   AGNES_MODEL: '',
   OPENROUTER_MODEL: '',
-  FACTORY_FALLBACK_PROVIDERS: 'agnes,openrouter',
   FACTORY_WORKERS: '3',
   FACTORY_RPM_LIMIT: '100',
   FACTORY_BASE_URL: stubBase,
@@ -211,8 +210,13 @@ try {
   const trace = await json(`${BASE}/api/trace?limit=500`)
   const routes = trace.events.filter((event) => event.type === 'routing.model')
   ok('live.trace_route', routes.length >= 4, `${routes.length} routing.model`)
-  const fallbackTrace = trace.events.find((event) => event.type === 'routing.fallback' && event.jobId === fallbackQueued.id)
-  ok('live.fallback_trace', fallbackTrace?.von === 'nvidia' && fallbackTrace?.nach === 'agnes' && fallbackTrace?.grund === 'rpm_limit', JSON.stringify(fallbackTrace || null))
+  const fallbackEvents = trace.events.filter((event) => event.type === 'routing.fallback' && event.jobId === fallbackQueued.id)
+  const fallbackTrace = fallbackEvents.find((event) => event.von === 'nvidia' && event.grund === 'rpm_limit')
+  // S1: Der Fallback ist der naechste gerankte Kandidat, kein fester Name. Die
+  // Kette darf zuerst das zweite Nvidia-Modell nehmen und erst danach den
+  // Provider wechseln; entscheidend ist, dass der Wechsel mit Grund im Trace
+  // steht und der Job woanders landet (live.fallback prueft das Ziel).
+  ok('live.fallback_trace', Boolean(fallbackTrace?.nach) && fallbackEvents.length >= 1, JSON.stringify(fallbackTrace || fallbackEvents[0] || null))
   const releaseTrace = trace.events.find((event) => event.type === 'job.release' && event.jobId === jobs[0].id)
   const midturnTrace = trace.events.find((event) => event.type === 'board.midturn' && event.jobId === jobs[0].id)
   ok('live.release_midturn', Boolean(releaseTrace && midturnTrace), `${releaseTrace ? 'release' : 'kein release'} · ${midturnTrace ? 'board.midturn' : 'kein midturn'}`)
