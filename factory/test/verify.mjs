@@ -166,9 +166,14 @@ function emit(unit, result) {
 
 // Ein Erwartungsvergleich pro Teil, exakt die Semantik des alten Runners.
 function account(unit, result) {
+  // FAIL Zeilen stehen je nach Suite auf stdout oder stderr. Beide zaehlen —
+  // sonst meldet eine Suite "0 FAIL", obwohl direkt darueber einer steht, und
+  // ein FAIL nur auf stderr bliebe sogar ganz unsichtbar.
+  const output = `${result.stdout}\n${result.stderr}`
   const pass = (result.stdout.match(/^PASS  /gm) || []).length
-  const fail = (result.stdout.match(/^FAIL  /gm) || []).length
-  for (const match of result.stdout.matchAll(/^FAIL {2}(\S+)/gm)) failNames.add(match[1])
+  const fail = (output.match(/^FAIL  /gm) || []).length
+  const unitFails = [...output.matchAll(/^FAIL {2}(\S+)/gm)].map((match) => match[1])
+  for (const name of unitFails) failNames.add(name)
   counts.pass += pass
   counts.fail += fail
   // Ein rotes Kind schreibt seinen FAIL oft nach stderr. Ein Exit-Code ohne
@@ -187,13 +192,12 @@ function account(unit, result) {
   // genau diesen Key belegt UND jeder FAIL zu dieser Luecke gehoert. Ein
   // Abbruch ohne FAIL-Zeile oder ein zusaetzlicher Fehlschlag ist hart — auch
   // wenn alle PASS-Zahlen zufaellig stimmen.
-  // FAIL Zeilen stehen je nach Suite auf stdout oder stderr; fuer die
-  // Gap-Entschuldigung zaehlen beide, sonst wird der belegte Chromium-Fehler
-  // als harter Abbruch missdeutet.
-  const unitFails = [...`${result.stdout}\n${result.stderr}`.matchAll(/^FAIL {2}(\S+)/gm)].map((match) => match[1])
   const excused = excusedGapExit(unit.key, unitFails, external)
   if (result.error || result.timedOut || (!excused && (unitFails.length > 0 || result.status !== 0))) {
     hardExit.add(unit.label)
+    // `decideGate` kehrt bei `failed=false` sofort zurueck. Ein harter Exit
+    // muss deshalb auch dann `failed` setzen, wenn die Suite mit 0 endet.
+    failed = true
   }
 
   if (unit.kind === 'rotation') {
@@ -256,7 +260,9 @@ function account(unit, result) {
   if (pass !== unit.expected || fail !== 0) {
     console.error(`Verifikation ${unit.key}: erwartet ${unit.expected} PASS, war ${pass} PASS/${fail} FAIL`)
     failed = true
-    if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+    // Eine Gap-Suite ohne jede FAIL-Zeile ist nicht entschuldigt: dann fehlt
+    // eine Pruefung still, statt an der belegten Umgebungsluecke zu scheitern.
+    if (!gapFor(unit.key) || fail === 0) expectedMisses.add(unit.key)
   }
   // Auch rot bleibt die tatsaechliche Zahl sichtbar: 18/20 ist eine Aussage,
   // 0/20 waere eine Luege ueber den Lauf.

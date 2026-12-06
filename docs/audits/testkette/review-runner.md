@@ -42,9 +42,12 @@ Keine Assertion gelockert, keine Suite gelöscht, kein Timeout gesenkt.
   `runner-hardened-parallel`, `runner-gate-parallel` und `runner-gate2-parallel`.
   Je Suite sind **PASS, FAIL und Exit-Code identisch** zum sequenziellen Lauf;
   Abweichungen: **keine** (maschineller Segment-Vergleich).
-- `SUMMARY` und `GATE` sind **byte-identisch** zur Baseline:
+- Die Totals und `GATE` sind **byte-identisch** zur Baseline:
   `native_expected=771 PASS=756 FAIL=4 not_run=11`, `GATE fail: mission,
-  mission.release_ready, mission.release_evidence`, Exit 1.
+  mission.release_ready, mission.release_evidence`, Exit 1. Die Suite-Zeilen
+  nennen seit Audit 3 echte PASS-Zahlen roter Suiten (release 19/20,
+  releaseApi 6/18, mission 18/20); die fünf Läufe dieser Review schrieben dort
+  noch Nullen.
 - Zeit: Baseline **214,0 s**; `--jobs 1` Summe der 43 Kopfzeiten **212,3 s**
   (Wanduhr nicht separat gestoppt); `--jobs 4` **84,584 s** = **2,53×**.
 - `mission` ist **18 PASS / 2 FAIL** (Exit 1) in allen Läufen, vorbestehend:

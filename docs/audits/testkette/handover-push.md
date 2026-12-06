@@ -1,6 +1,6 @@
 # Handover: Push und PR (blockiert)
 
-Stand: 2026-12-06. Drei lokale Commits liegen auf `testkette/parallel-runner`.
+Stand: 2026-12-06. Die lokalen Commits liegen auf `testkette/parallel-runner`.
 **Der Agent hat nicht gepusht und keinen PR geöffnet.** Belegte Gründe:
 
 - Der Checkout ist shallow (`git rev-parse --is-shallow-repository` = `true`; der
@@ -42,8 +42,9 @@ npm run test:docs
 git format-patch ef9e6f3..HEAD -o handover/
 ```
 
-Die drei Patches mit `git am` im echten Repo anwenden; sie tragen die
-Commit-Bodies und die Identität `VANNON091118 <vannon.fs1993@gmail.com>`.
+`git format-patch` erzeugt einen Patch je Commit; mit `git am` im echten Repo
+anwenden. Alle tragen ihre Commit-Bodies und die Identität
+`VANNON091118 <vannon.fs1993@gmail.com>`.
 
 ## PR-Titel
 
@@ -71,9 +72,11 @@ Commit-Bodies und die Identität `VANNON091118 <vannon.fs1993@gmail.com>`.
 ## Messung
 
 - Alt: **214.000 ms**, `native_expected=771 PASS=756 FAIL=4 not_run=11`, Exit 1.
-- Neu: **83.305–84.585 ms** (2,5–2,6×), identische Totals und identisches `GATE`.
-  Sieben volle Parallel-Läufe plus ein sequenzieller Lauf mit denselben Totals.
-- `npm run test:docs` Exit 0; Gate-Probe 14/14 PASS; Kill-Tree-Probe PASS.
+- Neu: **rund 80–85 s** (2,5–2,7×; kuratierte Logs 82.867–84.585 ms), identische
+  Totals und identisches `GATE`. Sieben volle Parallel-Läufe plus ein
+  sequenzieller Lauf mit denselben Totals.
+- `npm run test:docs` Exit 0; Gate-Probe 14/14 PASS (läuft vor jedem `npm test`);
+  Kill-Tree-Probe PASS.
 - Belege: `docs/audits/testkette/` (Baseline, Messung, Review, Gate-Härtung).
 
 ## Bekannt rot (nicht durch diesen PR verursacht)

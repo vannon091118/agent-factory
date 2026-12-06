@@ -9,8 +9,8 @@ Stand. Abgeschlossene Aufträge, Belege und die Chronologie stehen in
 Die Testkette ist zerlegt und parallelisiert: `factory/test/suites.mjs` trägt
 Erwartungen, Fälle, Timeouts und Sperren; `factory/test/verify.mjs` fährt sie
 mit begrenztem Worker-Pool; `factory/test/runner-gate.mjs` besitzt die
-Grün/Rot-Entscheidung. Gemessen: **214 s → 83–85 s** bei identischer
-`SUMMARY` (`native_expected=771 PASS=756 FAIL=4 not_run=11`). `npm test`
+Grün/Rot-Entscheidung. Gemessen: **214 s → 80–85 s** bei identischen Totals
+(`native_expected=771 PASS=756 FAIL=4 not_run=11`). `npm test`
 endet weiterhin mit Exit 1: `mission` 18/20, weil das Release-Gate ohne Git-Remote
 blockt (`release-service.mjs:99-107`, beide FAILs); ein Lauf mit echtem Remote ist
 nicht belegt. `release`/`release-api` sind Umgebungslücken (`gh`/Chromium fehlen).

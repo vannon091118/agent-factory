@@ -285,12 +285,14 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 > **Was ist tatsächlich geprüft? Stand: 06.12.2026, dieser Arbeitsbaum.**
 >
 > Ein Standardlauf mit dem parallelen Runner: `npm test` (Default 4 Worker) braucht
-> **83,3–84,6 s** statt der **214 s** des alten seriellen Laufs (**2,5–2,6×**) und
+> **rund 80–85 s** statt der **214 s** des alten seriellen Laufs (**2,5–2,7×**) und
 > meldet **756 PASS / 4 FAIL / 11 not_run** bei `native_expected=771`; Exit 1.
-> `SUMMARY`- und `GATE`-Zeile sind mit dem alten Lauf identisch, sieben volle
-> Parallel-Läufe lieferten dieselben Zahlen. `--jobs 1` fährt wieder strikt
+> Die Totals und die `GATE`-Zeile sind mit dem alten Lauf identisch, sieben volle
+> Parallel-Läufe lieferten dieselben Zahlen; die Suite-Zeilen nennen bei roten
+> Suiten seit Audit 3 die echten PASS-Zahlen statt Nullen. `--jobs 1` fährt wieder strikt
 > sequenziell; die Grün/Rot-Entscheidung liegt in `factory/test/runner-gate.mjs`
-> und ist mit `docs/audits/testkette/experimente/gate-probe.mjs` (14/14) belegt.
+> und ist mit `docs/audits/testkette/experimente/gate-probe.mjs` (14/14) belegt;
+> die Probe läuft seit diesem Stand vor jedem `npm test`.
 > Messung und Logs: `docs/audits/testkette/runner-messung.md`.
 > Die SUMMARY nennt bei roten Suiten die tatsächlichen PASS-Zahlen
 > (`release=19/20`, `releaseApi=6/18`, `mission=18/20`), keine Nullen.

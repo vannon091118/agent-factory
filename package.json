@@ -8,7 +8,7 @@
     "start": "node factory/server.mjs --ensure",
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",
-    "test": "node factory/test/verify.mjs",
+    "test": "node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/verify.mjs",
     "test:docs": "node factory/test/docs-architektur.mjs",
     "test:prompt-plan": "node factory/test/prompt-plan.mjs",
     "test:native": "node factory/test/verify.mjs",
