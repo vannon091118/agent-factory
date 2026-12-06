@@ -117,6 +117,11 @@ export function createStudio() {
 
   // Die Werkstatt-Szene. Sie wird einmal geschrieben und danach von CSS
   // bewegt: Lampe atmet, Staub zieht, Licht pulst.
+  //
+  // Der Raum ist abstrakt und bleibt hinter dem Graphen: Fensterlicht, eine
+  // Lampe, ein Boden, ein Teppich, eine schlafende Katze. Er muss sagen:
+  // hier arbeitet jemand, und es ist warm — ohne die Figuren zu ueberstimmen.
+  // Kein Diorama. Der Graph bleibt das Subjekt, der Raum ist der Rahmen.
   function paintBackground() {
     const bg = svg && svg.querySelector ? svg.querySelector('#bg-layer') : null
     if (!bg) return
@@ -124,60 +129,102 @@ export function createStudio() {
     // Feste Staubpunkte: der Zufall waere bei jedem Render eine andere
     // Werkstatt. Ein Muster, das sich wiederholt, ist ein Muster.
     const seeds = [
-      [186, 96, 1.6, 0], [232, 168, 1.1, 2.4], [148, 244, 1.9, 1.1], [268, 62, 1.3, 3.6],
-      [352, 128, 1.5, 5.2], [398, 232, 1.2, 2.9], [318, 286, 1.7, 4.4], [446, 84, 1.4, 6.1],
-      [520, 196, 1.1, 3.2], [566, 118, 1.6, 7.4], [614, 268, 1.3, 1.8], [488, 330, 1.2, 5.6],
-      [252, 356, 1.5, 8.2], [124, 398, 1.8, 2.1], [356, 452, 1.1, 6.8], [604, 420, 1.4, 4.9],
-      [700, 148, 1.2, 9.3], [742, 356, 1.6, 3.8], [880, 152, 1.3, 7.9], [916, 402, 1.5, 5.1],
+      [186, 96, 1.7, 0], [232, 168, 1.2, 2.4], [148, 244, 2.0, 1.1], [268, 62, 1.4, 3.6],
+      [352, 128, 1.6, 5.2], [398, 232, 1.3, 2.9], [318, 286, 1.8, 4.4], [446, 84, 1.5, 6.1],
+      [520, 196, 1.2, 3.2], [566, 118, 1.7, 7.4], [614, 268, 1.4, 1.8], [488, 330, 1.3, 5.6],
+      [252, 356, 1.6, 8.2], [124, 398, 1.9, 2.1], [356, 452, 1.2, 6.8], [604, 420, 1.5, 4.9],
+      [700, 148, 1.3, 9.3], [742, 356, 1.7, 3.8], [880, 152, 1.4, 7.9], [916, 402, 1.6, 5.1],
+      [206, 452, 1.5, 6.2], [290, 486, 1.2, 2.6], [392, 502, 1.4, 7.1], [498, 478, 1.2, 4.2],
+      [600, 512, 1.5, 8.8], [812, 466, 1.3, 3.5], [962, 486, 1.6, 6.6], [104, 300, 1.2, 9.8],
     ]
     for (const [x, y, r, delay] of seeds) {
       motes.push('<circle class="mote" cx="' + x + '" cy="' + y + '" r="' + r + '" style="animation-delay:' + delay + 's"/>')
     }
     bg.innerHTML =
       '<defs>' +
-        '<radialGradient id="studio-window" cx="50%" cy="45%" r="60%">' +
-          '<stop offset="0%" stop-color="#ffcf8f" stop-opacity=".30"/>' +
-          '<stop offset="60%" stop-color="#ffb057" stop-opacity=".10"/>' +
+        '<radialGradient id="studio-window" cx="50%" cy="45%" r="62%">' +
+          '<stop offset="0%" stop-color="#ffe0b0" stop-opacity=".50"/>' +
+          '<stop offset="55%" stop-color="#ffb057" stop-opacity=".17"/>' +
           '<stop offset="100%" stop-color="#ffb057" stop-opacity="0"/>' +
         '</radialGradient>' +
         '<radialGradient id="studio-lamp" cx="50%" cy="50%" r="55%">' +
-          '<stop offset="0%" stop-color="#ffd79a" stop-opacity=".34"/>' +
-          '<stop offset="55%" stop-color="#ffb057" stop-opacity=".12"/>' +
+          '<stop offset="0%" stop-color="#ffd79a" stop-opacity=".38"/>' +
+          '<stop offset="55%" stop-color="#ffb057" stop-opacity=".13"/>' +
           '<stop offset="100%" stop-color="#ffb057" stop-opacity="0"/>' +
         '</radialGradient>' +
         '<radialGradient id="studio-machine" cx="50%" cy="50%" r="55%">' +
-          '<stop offset="0%" stop-color="#9ad7ff" stop-opacity=".16"/>' +
+          '<stop offset="0%" stop-color="#9ad7ff" stop-opacity=".17"/>' +
           '<stop offset="100%" stop-color="#9ad7ff" stop-opacity="0"/>' +
         '</radialGradient>' +
         '<linearGradient id="studio-floor" x1="0" y1="0" x2="0" y2="1">' +
-          '<stop offset="0%" stop-color="#3a281c" stop-opacity="0"/>' +
-          '<stop offset="100%" stop-color="#4a3122" stop-opacity=".55"/>' +
+          '<stop offset="0%" stop-color="#5a3c27" stop-opacity="0"/>' +
+          '<stop offset="40%" stop-color="#4a3122" stop-opacity=".34"/>' +
+          '<stop offset="100%" stop-color="#2c1d13" stop-opacity=".60"/>' +
+        '</linearGradient>' +
+        // Der Lichtkeil aus dem Fenster: warm, weich, ohne Kante.
+        '<linearGradient id="studio-shaft" x1="0" y1="0" x2="0.4" y2="1">' +
+          '<stop offset="0%" stop-color="#ffcf8f" stop-opacity=".30"/>' +
+          '<stop offset="100%" stop-color="#ffcf8f" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        // Die Vignette: die Mitte bleibt warm, die Raender sinken ins Dunkel.
+        '<radialGradient id="studio-vignette" cx="54%" cy="44%" r="80%">' +
+          '<stop offset="52%" stop-color="#0b0705" stop-opacity="0"/>' +
+          '<stop offset="100%" stop-color="#0b0705" stop-opacity=".44"/>' +
+        '</radialGradient>' +
+        '<linearGradient id="studio-cone-grad" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="#ffd79a" stop-opacity=".22"/>' +
+          '<stop offset="100%" stop-color="#ffd79a" stop-opacity="0"/>' +
+        '</linearGradient>' +
+        '<linearGradient id="studio-glass" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0%" stop-color="#ffe7bd" stop-opacity=".58"/>' +
+          '<stop offset="100%" stop-color="#ff9e3d" stop-opacity=".26"/>' +
         '</linearGradient>' +
       '</defs>' +
       // Fensterlicht von links oben, Lampenschein ueber der Traube, kaltes
-      // Maschinenlicht rechts. Drei Washes, kein Bild.
+      // Maschinenlicht rechts. Drei Waesche, kein Bild.
       '<ellipse class="studio-wash window" cx="150" cy="120" rx="330" ry="260" fill="url(#studio-window)"/>' +
       '<ellipse class="studio-wash lamp" cx="470" cy="170" rx="300" ry="250" fill="url(#studio-lamp)"/>' +
       '<ellipse class="studio-wash machine" cx="960" cy="280" rx="190" ry="200" fill="url(#studio-machine)"/>' +
+      // Der Boden: der Raum hat eine Kante, nicht nur eine Flaeche.
+      '<rect class="studio-floor" x="0" y="470" width="1060" height="90" fill="url(#studio-floor)"/>' +
+      '<path class="studio-floor-line" d="M 0 470 H 1060" stroke="#8a5c37" stroke-opacity=".18"/>' +
       // Der Teppich unter der Traube: der Raum hat einen Boden, nicht nur
       // eine Flaeche.
-      '<ellipse class="studio-rug" cx="470" cy="300" rx="285" ry="165" fill="url(#studio-floor)"/>' +
-      // Fenster mit Sprossen.
-      '<g class="studio-window">' +
-        '<rect x="34" y="34" width="150" height="176" rx="6" fill="#ffcf8f" opacity=".10"/>' +
-        '<rect x="34" y="34" width="150" height="176" rx="6" fill="none" stroke="#ffb057" stroke-opacity=".22"/>' +
-        '<path d="M 109 34 V 210 M 34 122 H 184" stroke="#ffb057" stroke-opacity=".16"/>' +
+      '<ellipse class="studio-rug" cx="470" cy="330" rx="300" ry="140" fill="url(#studio-floor)"/>' +
+      // Das Fenster: Rahmen, Glas, Sprossen.
+      '<g class="studio-window-frame">' +
+        '<rect x="34" y="30" width="176" height="196" rx="8" fill="url(#studio-glass)"/>' +
+        '<rect x="34" y="30" width="176" height="196" rx="8" fill="none" stroke="#ffb057" stroke-opacity=".26"/>' +
+        '<path d="M 122 30 V 226 M 34 128 H 210" stroke="#ffb057" stroke-opacity=".17"/>' +
+        '<rect x="26" y="22" width="192" height="212" rx="10" fill="none" stroke="#ffb057" stroke-opacity=".13"/>' +
       '</g>' +
-      // Die Lampe ueber der Traube.
+      // Und der Keil, der auf den Boden faellt.
+      '<polygon class="studio-shaft" points="42,226 202,226 322,560 118,560" fill="url(#studio-shaft)"/>' +
+      // Die Lampe ueber der Traube, mit ihrem Kegel.
       '<g class="studio-lantern">' +
         '<path d="M 470 0 V 46" stroke="#ffb057" stroke-opacity=".35"/>' +
-        '<path d="M 444 70 L 470 44 L 496 70 Z" fill="#ffd79a" opacity=".22"/>' +
-        '<circle class="lantern-bulb" cx="470" cy="70" r="7" fill="#ffe6bb" opacity=".55"/>' +
-        '<circle class="lantern-bulb halo" cx="470" cy="70" r="26" fill="#ffd79a" opacity=".14"/>' +
+        '<path d="M 444 70 L 470 44 L 496 70 Z" fill="#ffd79a" opacity=".24"/>' +
+        '<circle class="lantern-bulb" cx="470" cy="70" r="7" fill="#ffe6bb" opacity=".62"/>' +
+        '<circle class="lantern-bulb halo" cx="470" cy="70" r="26" fill="#ffd79a" opacity=".16"/>' +
+        '<polygon class="studio-cone" points="452,72 488,72 578,306 362,306" fill="url(#studio-cone-grad)"/>' +
       '</g>' +
+      // Die schlafende Katze in der Ecke: der ruhigste Beweis, dass hier
+      // jemand arbeitet. Sie atmet, und ihre drei Z steigen.
+      '<g transform="translate(146 516)"><g class="studio-cat">' +
+        '<ellipse class="cat-body" cx="0" cy="0" rx="41" ry="22"/>' +
+        '<circle class="cat-head" cx="-33" cy="-13" r="15"/>' +
+        '<path class="cat-ear" d="M -43 -21 L -39 -35 L -30 -24 Z"/>' +
+        '<path class="cat-ear" d="M -30 -24 L -25 -35 L -18 -22 Z"/>' +
+        '<path class="cat-tail" d="M 34 6 C 53 6 60 -9 53 -19"/>' +
+        '<path class="cat-rim" d="M -38 -8 A 40 24 0 0 1 30 -15"/>' +
+        '<text class="cat-z" x="-50" y="-32">z</text>' +
+        '<text class="cat-z b" x="-61" y="-45">z</text>' +
+        '<text class="cat-z c" x="-74" y="-58">z</text>' +
+      '</g></g>' +
+      // Die Vignette liegt ueber allem Raum, aber unter dem Schwarm.
+      '<rect class="studio-vignette" x="0" y="0" width="1060" height="560" fill="url(#studio-vignette)"/>' +
       motes.join('')
   }
-
   // Die lebenden Teile: Aura, Wartepfeil, Paketlauf.
   function paintActors(scene) {
     if (!ready) return
