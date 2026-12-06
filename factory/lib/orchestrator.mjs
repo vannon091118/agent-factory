@@ -795,8 +795,10 @@ async function runJob(job) {
   const allowGlobalBase = providerId === activeProviderId()
   // S1: Der Executor bekommt die Rangfolge vom Router, nicht eine Providerliste.
   // Ein gebundener Job behaelt seinen Provider als ersten Kandidaten; scheitert
-  // er, gilt die ungebundene Router-Rangfolge. Beides kommt aus derselben
-  // Bewertung, es gibt keine zweite Sortierung nach Rohgewicht.
+  // er (Key fehlt, Cooldown, 5xx), gilt die ungebundene Router-Rangfolge.
+  // Beides kommt aus derselben Bewertung, es gibt keine zweite Sortierung nach
+  // Rohgewicht. Ein Modellwunsch ist eine Praeferenz, keine Provider-Bindung:
+  // deshalb darf ein Job auf einen anderen Pool-Provider fallen (S2/Fallback).
   const routeQueue = (() => {
     const queue = selection?.routes || []
     if (!boundProvider && !job.model) return queue

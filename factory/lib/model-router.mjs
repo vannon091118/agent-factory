@@ -3,7 +3,7 @@
 import { all, get, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
 import { effectiveEnv } from './env.mjs'
-import { activeProviderId, getProvider, isRoutableModel, providerModel, providerStatus, routableModels } from './providers.mjs'
+import { activeProviderId, getProvider, isRoutableModel, providerModel, providers, routableModels, routableProvider } from './providers.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
 import {
@@ -143,11 +143,11 @@ export function chooseRoute({
   const preferredProviderEnv = preferredModelEnv ? activeProviderId() : ''
   const explicitProvider = Boolean(providerId)
   // S1: Der Kandidatenvorrat ist der Pool verfuegbarer Provider, sonst nichts.
-  // Es gibt keine statische Fallback-Liste und keinen zweiten Schalter mehr:
-  // wer einen Key hat, dessen Pool-Modelle konkurrieren. Ein explizit
-  // gebundener Provider oder ein Pin schliesst den Scan aus.
+  // S2: Keylos ist kein Ausschlusskriterium; `routableProvider()` entscheidet
+  // fuer Scan und Ausfuehrung gleich. Ein explizit gebundener Provider oder ein
+  // Pin schliesst den Scan aus.
   const configuredProviders = !wantedModel && !explicitProvider && !pinnedStrategy
-    ? providerStatus().filter((p) => p.available && !p.retired && p.auth !== 'none').map((p) => p.id)
+    ? providers().filter(routableProvider).map((p) => p.id)
     : []
   const spread = !wantedModel && !explicitProvider && !pinnedStrategy && configuredProviders.length > 0
   const ids = [...new Set([active, ...(spread ? configuredProviders : [])])].filter((id) => id && !exclude.includes(id))
@@ -161,6 +161,9 @@ export function chooseRoute({
   for (const id of ids) {
     const provider = getProvider(id)
     if (!provider || provider.retired) continue
+    // Keylose Provider haben genau einen synthetischen Slot; `keyCount` liefert
+    // fuer sie 1 (providerKeys: ['']). Der Filter unten trifft deshalb nur
+    // Provider, denen ein echter Key fehlt.
     const keys = keyCount(id)
     const primary = id === active
     // Ein Provider ohne Key ist nur als explizit aktives Fallback-Ziel erlaubt;

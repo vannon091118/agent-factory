@@ -530,7 +530,13 @@ Pool oder RPM-Klemmung auf einen expliziten Fallback wechseln; ein globales `FAC
 gilt ausschließlich für den gepinnten Provider, nie für Fallback-Routen. Nach außen heißt ein Key
 `provider#key#n`, nicht nur `key#n`. `ollama` und `lmstudio` bekommen einen leeren
 Dummy-Slot, damit Routing und Job-Code keine zwei Sonderpfade brauchen; `auth: none`
-sendet keinen `Authorization`-Header. Auth ist `bearer`, `x-api-key` oder `none`.
+sendet keinen `Authorization`-Header. Seit S2 sind keylose Provider
+**gleichberechtigte Kandidaten**: `routableProvider()` entscheidet für Scan und
+Ausführung gleich (nicht retired und `auth: none` oder Key vorhanden), der keylose
+Provider konkurriert mit seiner Capability statt mit einer Key-Anzahl. Ein
+gesperrter Key beendet den Versuch nicht (A2): erst die nächste Route der
+Rangfolge, bei erschöpfter Kette ein begrenzter Warteversuch (`config.keyWaitMs`,
+Default 5000 ms), danach der Fehler. Auth ist `bearer`, `x-api-key` oder `none`.
 `max_tokens`, Tool-Support und Kontextfenster kommen aus dem Template; optionale Header
 (z. B. OpenRouter `X-Title`) stehen im Template. Die Modell-Allowlist ist ein Overlay:
 `factory/providers/index.json` liefert die Default-Modelle, `provider_models` in SQLite

@@ -1,0 +1,5 @@
+PASS  cooldown.advances_to_route_two — {"provider":"openrouter","hits":["/openrouter/v1/chat/completions"]}
+PASS  cooldown.waits_and_retries — {"provider":"agnes"}
+PASS  cooldown.trace — {"id":4,"t":"2026-12-06T08:33:18.693Z","type":"routing.key_wait","jobId":"job-cooldown-wait","role":"editor","provider":"agnes","waitMs":1500,"grund":"alle Schluessel gesperrt (agnes#key#0=rpm:2,inflight:0,cap:100,cool:1500)"}
+PASS  cooldown.bounded — {"code":"keys_busy","message":"alle Schluessel gesperrt (agnes#key#0=rpm:4,inflight:0,cap:100,cool:1379)"}
+Cooldown-Pruefungen gruen (A2: gesperrter Key beendet den Versuch nicht)

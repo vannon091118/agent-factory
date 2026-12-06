@@ -1,6 +1,6 @@
 // Modellaufruf mit Werkzeugschleife, Key-Rotation, Provider-Fallback und harter Schrittgrenze.
 import { pickKey, observe, contextFits, keyValueFor, keyId, keyCount, rpmLimitFor } from './router.mjs'
-import { authHeaders, getProvider, isRoutableModel, providerModel } from './providers.mjs'
+import { authHeaders, getProvider, isRoutableModel, providerModel, routableProvider } from './providers.mjs'
 import { toolDefsFor, execTool } from './tools.mjs'
 import { trace } from './trace.mjs'
 
@@ -19,10 +19,8 @@ const FINAL_PROMPT = [
 // Fallback-Provider, keine zweite Sortierung nach Rohgewicht.
 function pinnedRoute(providerId, wantedModel, allowGlobalBase = false) {
   const provider = getProvider(providerId)
-  if (!provider || provider.retired) return []
-  // Ein Provider ohne Key im Pool ist kein ausfuehrbares Ziel; keyless
-  // Provider brauchen keinen Key (S2 regelt ihren Anteil am Scan).
-  if (provider.auth !== 'none' && keyCount(providerId) === 0) return []
+  // Dieselbe Regel wie der Scan: keylos ist ausfuehrbar, keylos ohne Pool nicht.
+  if (!routableProvider(provider)) return []
   let model = providerModel(provider, wantedModel || undefined, undefined, allowGlobalBase)
   // Ein unbekanntes Pin-Modell darf nicht still auf das Default-Modell
   // zurueckfallen, nur weil dieses im Pool liegt.
@@ -67,6 +65,10 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   let lastSuccess = null
   const routeFailures = []
   const routeRotations = new Map()
+  // A2: Ein Cooldown ist endlich. Genau ein Warteversuch, danach entscheidet
+  // der Fehler; mehr waere ein haengender Job, kein geduldiger.
+  let keyWaitUsed = false
+  const keyWaitMaxMs = Math.max(50, Number(config.keyWaitMs || 5000))
   const routeKey = (route) => `${route.providerId}/${route.model.id}`
 
   const failedAttempt = (route, status, started) => {
@@ -150,7 +152,25 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     try {
       keyIndex = await pickKey(rpmLimitFor(route.providerId, limitRpm), route.providerId)
     } catch (error) {
+      // A2: Ein gesperrter Key ist kein Urteil ueber das Modell. Erst die
+      // naechste Route der Rangfolge; ist die Kette erschoepft, einmal auf das
+      // Ende des Cooldowns warten und die Kette erneut versuchen. `no_key` ist
+      // dauerhaft und wartet nicht.
       if (await advance(route, error.code || 'no_key')) continue
+      if (error.code === 'keys_busy' && !keyWaitUsed) {
+        keyWaitUsed = true
+        const waitMs = Math.max(50, Math.min(Number(error.waitMs) || 1000, keyWaitMaxMs))
+        await trace('routing.key_wait', {
+          jobId,
+          role,
+          provider: route.providerId,
+          waitMs,
+          grund: error.message,
+        })
+        await sleep(waitMs)
+        routeIndex = 0
+        continue
+      }
       throw error
     }
 

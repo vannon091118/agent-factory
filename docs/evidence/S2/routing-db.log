@@ -1,0 +1,8 @@
+PASS  scores.persist — {"attempts":3}
+PASS  scores.valid — {"valid":2,"failures":1}
+PASS  scores.vector — {"quality":0.51,"reliability":0.51,"speed":0.9876,"efficiency":0.9767,"availability":0.6815}
+PASS  scores.ewma — {"quality":0.51,"reliability":0.51,"speed":0.9876,"efficiency":0.9767,"availability":0.6815}
+PASS  scores.scope — planning
+PASS  route.pinned_no_key — mistral
+PASS  route.all_models — [{"providerId":"mistral","model":"mistral-small-latest","score":0.6}]
+Routing-DB-Prüfungen grün

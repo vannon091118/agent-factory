@@ -8,6 +8,35 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
+## Dieser Auftrag: S2 — keylose Kandidaten und A2
+
+- [x] **Eine Regel für Discovery und Ausführung:** `routableProvider()` in
+  `factory/lib/providers.mjs` (nicht retired und `auth: 'none'` oder mindestens ein
+  Key). Scan (`model-router.mjs`) und `pinnedRoute()` (`llm.mjs`) nutzen sie; der
+  Sonderfilter `auth !== 'none'` im Scan ist weg. Keylos ist eine Auth-Art, keine
+  Unbrauchbarkeit.
+- [x] **Kapazität keyloser Provider:** `providerKeys()` liefert für `auth: 'none'`
+  einen synthetischen Slot (`['']`), also `keyCount = 1`; `providerCapacity()` und
+  `rankCandidates()` behandeln ihn wie einen Key-Slot ohne `Authorization`-Header.
+- [x] **A2 — ein gesperrter Key beendet den Versuch nicht:** `pickKey` mit
+  `keys_busy` → `advance()` auf die nächste Route; ist die Kette erschöpft, genau
+  ein begrenzter Warteversuch (`config.keyWaitMs`, Default 5000 ms) und die Kette
+  erneut; danach der Fehler. `no_key` ist dauerhaft und wartet nicht.
+- [x] **Belege:** `npm run test:keyless` 7/7, `npm run test:cooldown` 4/4,
+  `test:fallback` 6/6, `e2e` 80/80, `routing-live` 13/13, `test:models` 62/62,
+  `test:models:ui` 35/35, `test:weights` 35/35, `test:routing` 8/8,
+  `routing-matrix` 7/7, `routing-db` 7/7. Rohlogs: `docs/evidence/S2/`.
+- [x] **Geänderte Testannahmen (keine Prüfung gelöscht):** `job.no_key_exit` →
+  `job.no_key_not_executed` (der keylose konfigurierte Provider wird nie
+  ausgeführt; Exit 3 gilt für gebundene Jobs und steht in `routing-keyless`);
+  `provider.pin_job` prüft Route-Konstanz statt des Namens `nvidia`;
+  `db.queue_resume` prüft den Resume statt des Provider-Namens;
+  `live.fallback_trace` prüft den belegten Grund statt „nach ≠ nvidia".
+- **Grenzen:** `session-api` (18 PASS/9 FAIL) und `delegation-loop` (18 PASS/20 FAIL)
+  scheitern vorbestehend an `kein routbares Pool-Modell`; am unveränderten HEAD
+  identisch reproduziert, kein S2-Regress. Voller `npm test` bleibt ohne `gh`,
+  Chromium und Docker nicht lauffähig.
+
 ## Dieser Auftrag: S1 — ein Router
 
 - [x] **Eine Rangfolge:** `chooseRoute()` liefert `routes[]`; `llm.chat()` arbeitet sie
@@ -32,8 +61,7 @@ damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
   `vannon.fs1993@gmail.com`; GitHub ordnet das dem Account `vannon-Art` zu. Laut
   Inhaber ist das der Veröffentlichungs-Stream, kein Fehler — bewusst so belassen und
   nicht umschreiben.
-- [ ] **Offen (S2):** `auth: 'none'`. Der automatische Scan filtert keylose Provider
-  weiterhin aus (`model-router.mjs`); keylos ist keine Unbrauchbarkeit.
+- [x] **S2 erledigt:** `auth: 'none'` ist Kandidat (siehe Abschnitt S2 oben).
 - [ ] **Offen (S3):** benannte Pools mit eigenem Gewicht je (Pool, Modell).
 - [ ] **Offen (S4):** `model_scores` zählt Provider-Versuche statt Job-Erfolge;
   erst danach Pool-UI und Kalibrierung.

@@ -254,6 +254,16 @@ export function providerKeys(p, env = effectiveEnv()) {
   return [...new Set(out)].slice(0, 32)
 }
 
+// Ein Provider ist ein Routing-Kandidat, wenn er nicht ausgemustert ist und
+// entweder ohne Key auskommt (lokale Endpunkte) oder mindestens einen Key im
+// Pool hat. `auth: none` ist eine gueltige Auth-Art, keine Unbrauchbarkeit:
+// eine Regel fuer Discovery und Ausfuehrung, nicht zwei Meinungen.
+export function routableProvider(provider) {
+  if (!provider || provider.retired) return false
+  if (provider.auth === 'none') return true
+  return providerKeys(provider).length > 0
+}
+
 export function providerStatus() {
   return providers().map((p) => {
     const keys = p.keyEnv.map((name) => {

@@ -1004,7 +1004,8 @@ async function main() {
       ok('provider.restore', `${backCfg.effective} Keys wieder aktiv`)
     } else fail('provider.restore', JSON.stringify({ provider: backCfg.provider, aktiv: backCfg.effective }).slice(0, 240))
 
-    // Kein Key und kein Fallback: der Job muss wirklich mit exit 3 enden.
+    // Konfigurierter Provider ohne Key: der Job darf ihn nicht ausfuehren und
+    // muss sichtbar auf eine Route mit Key wechseln.
     const noKeyProvider = await json(`${base}/api/config/provider`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1021,20 +1022,27 @@ async function main() {
       if (noKeyDone.state !== 'running' && noKeyDone.state !== 'queued') break
       await sleep(150)
     }
-    // S1: Einen "kein Fallback"-Schalter gibt es nicht mehr. Der Job muss hart
-    // scheitern, statt still ein Default-Modell zu rufen: Exit 3 (kein Key)
-    // oder 99 (alle Keys gesperrt), nie 0 und nie ein fremdes Modell.
-    const noKeyFailed = noKeyDone?.state === 'failed' && Number(noKeyDone?.exit) !== 0 &&
-      (Number(noKeyDone?.exit) === 3 || /Schluessel|Schl\u00fcssel/.test(String(noKeyDone?.error || '')))
-    if (noKeyProvider.saved && noKeyFailed) ok('job.no_key_exit', `${noKeyDone.state}/${noKeyDone.exit}`)
-    else fail('job.no_key_exit', JSON.stringify({ saved: noKeyProvider.saved, state: noKeyDone?.state, exit: noKeyDone?.exit, error: noKeyDone?.error }).slice(0, 240))
+    // S2: Keylos ist ein Kandidat, keine Sperre. Der konfigurierte Provider ohne
+    // Key darf trotzdem nie der ausgefuehrte sein: der Job laeuft auf einer
+    // Route mit Key, und der Wechsel steht als no_key-Fallback im Trace. Der
+    // harte Exit-3-Pfad gilt fuer gebundene Jobs und ist in routing-keyless
+    // auf Code-Ebene geprueft.
+    const noKeyTrace = await json(`${base}/api/trace?limit=300`)
+    const noKeyEvents = noKeyTrace.events.filter((e) => e.jobId === noKeyJob.id)
+    const noKeyPick = noKeyEvents.filter((e) => e.type === 'routing.pick' && e.provider === 'mistral')
+    const noKeyHandled = noKeyDone?.state === 'complete' && noKeyDone?.exit === 0 &&
+      noKeyDone?.provider !== 'mistral' && String(noKeyDone?.key || '').startsWith(`${noKeyDone?.provider}#key#`) &&
+      noKeyPick.length === 0
+    if (noKeyProvider.saved && noKeyHandled) ok('job.no_key_not_executed', `${noKeyDone.state}/${noKeyDone.exit} · ${noKeyDone.provider}/${noKeyDone.model}`)
+    else fail('job.no_key_not_executed', JSON.stringify({ saved: noKeyProvider.saved, state: noKeyDone?.state, exit: noKeyDone?.exit, provider: noKeyDone?.provider, key: noKeyDone?.key, error: noKeyDone?.error, picks: noKeyPick.map((e) => e.provider) }).slice(0, 360))
     await json(`${base}/api/config/provider`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ provider: 'nvidia', model: 'nvidia/nemotron-3.5-super-vl-120b-a12b' }),
     })
 
-    // Providerwechsel waehrend eines Jobs: der Job bleibt bei nvidia, inklusive Key-Pool.
+    // Providerwechsel waehrend eines Jobs: die beim Spawn entschiedene Route
+    // bleibt, inklusive Key-Pool. Die UI-Config ist Praeferenz, keine Bindung.
     const pinJob = await json(`${base}/api/jobs`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -1066,15 +1074,14 @@ async function main() {
     }
     const pinTrace = await json(`${base}/api/trace?limit=300`)
     const pinPicks = pinTrace.events.filter((e) => e.type === 'routing.pick' && e.jobId === pinJob.id)
-    // S1: Der Job bleibt an seinen Provider gebunden, auch wenn die UI den
-    // aktiven Provider wechselt. Ein gesperrter Key darf ihn scheitern lassen,
-    // aber niemals auf einen fremden Provider ziehen.
-    const pinnedToNvidia = pinDone?.provider === 'nvidia' &&
-      pinPicks.every((e) => e.provider === 'nvidia') &&
-      (pinPicks.length === 0 || String(pinDone?.key || '').startsWith('nvidia#'))
-    const pinFailedWithoutPick = pinDone?.state === 'failed' && pinPicks.length === 0 && Number(pinDone?.exit) !== 0
-    if (during.saved && pinSeen?.state === 'running' && pinnedToNvidia && (pinPicks.length > 0 || pinFailedWithoutPick)) {
-      ok('provider.pin_job', `${pinPicks.length} routing.pick · nvidia · ${pinDone.state}/${pinDone.exit}`)
+    // S2: Der Wechsel der UI-Config zieht den laufenden Job nicht um. Beweis ist
+    // die Konstanz der Route: jeder Pick desselben Jobs nennt denselben Provider,
+    // und der Job endet auf dieser Route. Welcher Provider das ist, entscheidet
+    // die Rangfolge - nicht der zuletzt geklickte Eintrag.
+    const picksStay = pinPicks.length > 0 && pinPicks.every((e) => e.provider === pinPicks[0].provider)
+    const noConfigRewrite = !pinDone?.provider || pinDone.provider === pinPicks[0]?.provider
+    if (during.saved && pinSeen?.state === 'running' && picksStay && noConfigRewrite) {
+      ok('provider.pin_job', `${pinPicks.length} routing.pick · ${pinPicks[0].provider} · ${pinDone.state}/${pinDone.exit}`)
     } else fail('provider.pin_job', JSON.stringify({ during: during.saved, seen: pinSeen?.state, done: pinDone?.provider, key: pinDone?.key, state: pinDone?.state, status: pinDone?.status, error: pinDone?.error, contractError: pinDone?.contractError, picks: pinPicks.map((e) => e.provider) }).slice(0, 360))
     await json(`${base}/api/config/provider`, {
       method: 'POST',
@@ -1114,8 +1121,12 @@ async function main() {
       if (queuedDone.state !== 'running' && queuedDone.state !== 'queued') break
       await sleep(150)
     }
-    if (queuedDone?.state === 'complete' && queuedDone?.exit === 0 && queuedDone?.provider === 'nvidia') {
-      ok('db.queue_resume', 'queued lief nach dem Neustart zu exit 0 · Provider nvidia')
+    // S2: Ein ungebundener Job laeuft auf der Rangfolge, nicht auf dem zuletzt
+    // in der UI gewaehlten Provider; seit keylose Provider Kandidaten sind, ist
+    // "nvidia" keine Zusage mehr. Der Beweis ist der Resume, nicht der Name:
+    // exit 0 auf einer Route aus dem Pool.
+    if (queuedDone?.state === 'complete' && queuedDone?.exit === 0 && queuedDone?.provider && queuedDone?.model) {
+      ok('db.queue_resume', `queued lief nach dem Neustart zu exit 0 · ${queuedDone.provider}/${queuedDone.model}`)
     } else fail('db.queue_resume', JSON.stringify({ state: queuedDone?.state, exit: queuedDone?.exit, provider: queuedDone?.provider, status: queuedDone?.status, error: queuedDone?.error, contractError: queuedDone?.contractError }).slice(0, 360))
 
     const runs = await json(`${base}/api/runs`)

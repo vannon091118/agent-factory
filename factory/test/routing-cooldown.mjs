@@ -1,0 +1,130 @@
+// A2: Ein gesperrter Key beendet den Versuch nicht. Erst die naechste Route,
+// bei erschoepfter Kette genau ein begrenzter Warteversuch, danach der Fehler.
+// Der Stub liefert Antworten; der Cooldown kommt aus dem echten Key-Gedaechtnis
+// von `observe()`.
+import http from 'node:http'
+import path from 'node:path'
+import { rm, mkdir } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const TMP = path.join(ROOT, 'factory', 'test', '.routing-cooldown')
+await rm(TMP, { recursive: true, force: true })
+await mkdir(TMP, { recursive: true })
+process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
+process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
+process.env.FACTORY_PROVIDER = 'agnes'
+process.env.FACTORY_RPM_LIMIT = '100'
+process.env.AGNES_API_KEY = 'agnes-cooldown-fixture'
+process.env.OPENROUTER_API_KEY = 'openrouter-cooldown-fixture'
+delete process.env.FACTORY_MODEL
+delete process.env.FACTORY_BASE_URL
+delete process.env.FACTORY_ROUTE_STRATEGY
+
+let failed = 0
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else {
+    failed += 1
+    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+const hits = []
+const server = http.createServer((req, res) => {
+  const url = String(req.url || '')
+  hits.push(url)
+  res.writeHead(200, { 'Content-Type': 'application/json' })
+  res.end(JSON.stringify({
+    choices: [{ message: { role: 'assistant', content: `antwort ${url.split('/')[1]}` } }],
+    usage: { prompt_tokens: 5, completion_tokens: 5 },
+  }))
+})
+await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+const port = server.address().port
+process.env.AGNES_BASE_URL = `http://127.0.0.1:${port}/agnes/v1`
+process.env.OPENROUTER_BASE_URL = `http://127.0.0.1:${port}/openrouter/v1`
+
+try {
+  const { upsertCatalogModel } = await import('../lib/model-catalog.mjs')
+  const { getProvider, providerModel, reloadProviders } = await import('../lib/providers.mjs')
+  const { observe, reloadKeys } = await import('../lib/router.mjs')
+  const { chat } = await import('../lib/llm.mjs')
+  const { tail } = await import('../lib/trace.mjs')
+
+  const hosted = 'agnes-2.5-flash'
+  const second = getProvider('openrouter').models[0].id
+  upsertCatalogModel('agnes', { model: hosted, pool: true, weight: 1 })
+  upsertCatalogModel('openrouter', { model: second, pool: true, weight: 1 })
+  reloadProviders()
+  reloadKeys('agnes')
+  reloadKeys('openrouter')
+
+  const agnesRoute = { providerId: 'agnes', model: providerModel(getProvider('agnes'), hosted, undefined, false) }
+  const secondRoute = { providerId: 'openrouter', model: providerModel(getProvider('openrouter'), second, undefined, false) }
+  const cooldown = async (provider) => {
+    await observe(provider, 0, { status: 500, ms: 20, limit: 100 })
+  }
+
+  // 1. Zwei Routen, die erste im Cooldown: der Versuch geht weiter, statt zu sterben.
+  await cooldown('agnes')
+  const before = hits.length
+  const advanced = await chat({
+    config: { requestTimeoutMs: 5000, keyWaitMs: 200 },
+    messages: [{ role: 'user', content: 'ping' }],
+    providerId: 'agnes',
+    model: hosted,
+    routes: [agnesRoute, secondRoute],
+    maxSteps: 1,
+    limitRpm: 100,
+    role: 'editor',
+    jobId: 'job-cooldown-advance',
+  })
+  const advancedHits = hits.slice(before)
+  ok('cooldown.advances_to_route_two', advanced.provider === 'openrouter' && advanced.model === second && !advancedHits.some((url) => url.startsWith('/agnes/')), JSON.stringify({ provider: advanced.provider, hits: advancedHits }))
+
+  // 2. Nur eine Route im Cooldown: einmal warten und erneut versuchen.
+  await cooldown('agnes')
+  const waited = await chat({
+    config: { requestTimeoutMs: 5000, keyWaitMs: 3000 },
+    messages: [{ role: 'user', content: 'ping' }],
+    providerId: 'agnes',
+    model: hosted,
+    routes: [agnesRoute],
+    maxSteps: 1,
+    limitRpm: 100,
+    role: 'editor',
+    jobId: 'job-cooldown-wait',
+  })
+  ok('cooldown.waits_and_retries', waited.provider === 'agnes' && waited.model === hosted, JSON.stringify({ provider: waited.provider }))
+  const waitEvent = (await tail(200)).find((event) => event.type === 'routing.key_wait' && event.jobId === 'job-cooldown-wait')
+  ok('cooldown.trace', Boolean(waitEvent) && Number(waitEvent.waitMs) > 0, JSON.stringify(waitEvent || null))
+
+  // 3. Der Warteversuch ist begrenzt: danach entscheidet der Fehler.
+  await cooldown('agnes')
+  let bounded = null
+  try {
+    await chat({
+      config: { requestTimeoutMs: 5000, keyWaitMs: 100 },
+      messages: [{ role: 'user', content: 'ping' }],
+      providerId: 'agnes',
+      model: hosted,
+      routes: [agnesRoute],
+      maxSteps: 1,
+      limitRpm: 100,
+      role: 'editor',
+      jobId: 'job-cooldown-bounded',
+    })
+  } catch (error) {
+    bounded = error
+  }
+  ok('cooldown.bounded', bounded?.code === 'keys_busy' && /gesperrt/.test(String(bounded?.message || '')), JSON.stringify({ code: bounded?.code || null, message: String(bounded?.message || '').slice(0, 80) }))
+} finally {
+  const { closeDb } = await import('../lib/db.mjs')
+  closeDb()
+  await new Promise((resolve) => server.close(resolve))
+  await rm(TMP, { recursive: true, force: true })
+}
+
+if (failed) process.exit(1)
+console.log('Cooldown-Pruefungen gruen (A2: gesperrter Key beendet den Versuch nicht)')

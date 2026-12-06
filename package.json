@@ -21,6 +21,8 @@
     "test:ui:install": "playwright install chromium",
     "test:routing": "node factory/test/routing-policy.mjs && node factory/test/routing-matrix.mjs && node factory/test/routing-db.mjs && node factory/test/routing-live.mjs",
     "test:fallback": "node factory/test/routing-fallback.mjs",
+    "test:keyless": "node factory/test/routing-keyless.mjs",
+    "test:cooldown": "node factory/test/routing-cooldown.mjs",
     "evidence:s1": "node factory/test/evidence-s1.mjs",
     "test:patches": "node factory/test/patches.mjs && node factory/test/graph.mjs && node factory/test/patch-api.mjs",
     "test:graph": "node factory/test/graph.mjs",

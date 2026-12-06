@@ -120,6 +120,11 @@ Template-URL für genau diesen Provider; `FACTORY_BASE_URL` bleibt der globale O
   leerem Pool/RPM-Klemmung den naechsten **gerankten** Kandidaten aus dem Pool aller
   verfuegbaren Provider. Ein Provider-Template darf kein fremdes Modell erben, und der
   Executor waehlt nicht nach.
+- `routableProvider(provider)` ist die eine Kandidatenregel für Scan und Ausführung:
+  nicht retired und (`auth: 'none'` oder mindestens ein Key). `availability: keyless`
+  heißt damit auch routbar; der synthetische Slot (`providerKeys()` → `['']`) trägt
+  Kapazität und Ranking, nicht ein fehlender Key. `availability: missing` bleibt
+  draußen.
 - Capability-Profile werden beim Daemon-Start nach `model_capabilities`
   synchronisiert (`syncCapabilityRegistry()`); `GET /api/capabilities` zeigt
   Quelle, Trust, Ablauf und Unknown-Felder. Abgelaufene Profile werden nicht

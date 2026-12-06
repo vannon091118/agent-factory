@@ -1,0 +1,24 @@
+PASS  matrix.spread — 3 Provider bei 3 Workern
+PASS  matrix.no_429 — 0 blockierte Jobs
+PASS  matrix.parallel — max 3 aktiv
+PASS  matrix.learning — agnes
+PASS  matrix.vector — 0.931
+PASS  matrix.config.workers — 3
+PASS  matrix.config.providers — nvidia,agnes,openrouter
+
+## Konfigurationsvergleich (statisch)
+┌─────────┬─────────┬──────────────────┬───────────┬───────────┬─────────┐
+│ (index) │ workers │ order            │ maxActive │ providers │ blocked │
+├─────────┼─────────┼──────────────────┼───────────┼───────────┼─────────┤
+│ 0       │ 1       │ 'plan-first'     │ 1         │ 3         │ 0       │
+│ 1       │ 1       │ 'research-first' │ 1         │ 3         │ 0       │
+│ 2       │ 1       │ 'test-first'     │ 1         │ 3         │ 0       │
+│ 3       │ 3       │ 'plan-first'     │ 3         │ 3         │ 0       │
+│ 4       │ 3       │ 'research-first' │ 3         │ 3         │ 0       │
+│ 5       │ 3       │ 'test-first'     │ 3         │ 3         │ 0       │
+│ 6       │ 6       │ 'plan-first'     │ 6         │ 3         │ 0       │
+│ 7       │ 6       │ 'research-first' │ 6         │ 3         │ 0       │
+│ 8       │ 6       │ 'test-first'     │ 6         │ 3         │ 0       │
+└─────────┴─────────┴──────────────────┴───────────┴───────────┴─────────┘
+
+9 Szenarien · 0 Fehler · getestete Worker: 1/3/6
