@@ -29,6 +29,21 @@ Stand: 2026-12-06. Branch `testkette/parallel-runner`, Zielrepo
 - `npm run test:docs`: Exit 0 (Doku-Anker und Messblock).
 - Docker-Fälle nicht gelaufen (`npm run test:docker:all` fehlt).
 
+## Nachtrag Folge-Merge (2026-12-06)
+
+- `075a8f8` hat `fix/responsive-cleanup` mit korrekter Identität
+  `VANNON091118 <vannon.fs1993@gmail.com>` nach `main` gemerged. Der
+  responsive-Test killt keine fremden PIDs mehr; ein lebender Eintrag auf
+  Port 7819 ist ein lauter `FAIL responsive.stale` mit PID. Metriken,
+  Messblock und `todo.md` sind auf dem Merge-Lauf.
+- **Offene Identitätslast:** Der GitHub-Merge von PR #46 (`c2743d4`) wurde
+  als `Vannon <Schneider.felix1993@gmail.com>` mit Committer `GitHub`
+  erzeugt; 12 bereits vorher in `main` liegende Commits tragen
+  `Co-authored-by: VANNON091118 <vannon.fs1993@gmail.com>`. Beides verletzt
+  die Vorgabe `VANNON091118 <vannon.fs1993@gmail.com>` und ist nur durch
+  einen History-Rewrite mit Backup zu ändern. Es wurde kein Force-Push
+  ausgeführt.
+
 ## Weg: aus diesem Arbeitsbaum in das echte Repo
 
 ```bash

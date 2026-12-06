@@ -27,18 +27,23 @@ const clearTmp = async () => {
   }
   return false
 }
-// Ein abgebrochener Lauf kann seinen Daemon hinterlassen. Nur der eigene
-// pid.json-Eintrag mit Port 7819 wird beendet; fremde Prozesse bleiben unberuehrt.
-const stopStaleServer = async () => {
+// Ein abgebrochener Lauf kann seinen Daemon hinterlassen. Wir beenden ihn
+// nicht blind: die PID kann nach einem Neustart wiederverwendet worden sein.
+// Ein lebender Eintrag auf Port 7819 ist ein lauter Fehler mit PID; Aufraeumen
+// bleibt eine bewusste Entscheidung.
+const staleServer = async () => {
   try {
     const info = JSON.parse(await readFile(PID_FILE, 'utf8'))
-    if (info.port !== PORT || !Number.isInteger(info.pid) || info.pid <= 0) return
-    try { process.kill(info.pid, 'SIGTERM') } catch { return }
-    await new Promise((resolve) => setTimeout(resolve, 500))
-    try { process.kill(info.pid, 0); process.kill(info.pid, 'SIGKILL') } catch {}
-  } catch {}
+    if (info.port !== PORT || !Number.isInteger(info.pid) || info.pid <= 0) return null
+    try { process.kill(info.pid, 0) } catch { return null }
+    return info
+  } catch { return null }
 }
-await stopStaleServer()
+const stale = await staleServer()
+if (stale) {
+  console.log(`FAIL  responsive.stale — Daemon PID ${stale.pid} auf Port ${PORT} laeuft noch; bitte beenden`)
+  process.exit(1)
+}
 if (!(await clearTmp())) {
   console.log(`FAIL  responsive.tmp_clean — ${TMP} ist gesperrt (EBUSY), fremder Daemon?`)
   process.exit(1)
@@ -150,12 +155,21 @@ try {
   if (browser) { try { await browser.close() } catch {} }
   server.kill()
   // Windows gibt die SQLite-Dateien erst nach dem Prozessende frei; ein
-  // einzelnes rm direkt nach kill scheitert mit EBUSY.
+  // einzelnes rm direkt nach kill scheitert mit EBUSY. Ein haengender Daemon
+  // bekommt nach dem Warten ein SIGKILL, aber nur dieses eigene Kind.
   await new Promise((resolve) => {
     server.once('exit', resolve)
     setTimeout(resolve, 2000)
   })
-  await clearTmp()
+  if (server.exitCode === null) {
+    try { server.kill('SIGKILL') } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+  const cleaned = await clearTmp()
+  if (!cleaned) {
+    console.log(`FAIL  responsive.tmp_clean — ${TMP} bleibt nach dem Kill gesperrt`)
+    failed += 1
+  }
 }
 
 if (failed) {
