@@ -156,6 +156,12 @@ Plan nichts. **P3** (Board, Kontext, Historie) bleibt im User-Prompt: seine
 Größe hängt am Restbudget, das wiederum an den Systemprompt-Bytes hängt — eine
 Budgetierung dort wäre ein Zirkel, keine Verbesserung.
 
+Deshalb führt `weightCoverage()` `prompt.budget` als **`partial`**, nicht als
+`connected`: P0/P1/P2 sind verdrahtet, P3 nicht. `factory/test/prompt-plan.mjs`
+leitet den erwarteten Status aus dem Quelltext ab (`planSystemPrompt({` im
+Orchestrator vorhanden, `tier: 'P3'` in `planSystemPrompt` nicht) und wird rot,
+sobald Behauptung und Code auseinanderlaufen.
+
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
 1. **Trace-Reihenfolge.** `lib/trace.mjs:13`; 25 Aufrufe in

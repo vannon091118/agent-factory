@@ -2,8 +2,9 @@
 // derselbe Byte-Stand wie vor dem Umbau (Baseline-Hash), mit Budget faellt P3
 // zuerst, P2 als naechstes, P0 nie.
 import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { listRoles, loadRole, contractReminder } from '../lib/roles.mjs'
-import { planSystemPrompt, selectPromptParts } from '../lib/weighting.mjs'
+import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weighting.mjs'
 
 // Vor dem Umbau gemessen (orchestrator.mjs, `roleText + '\n' + contractReminder`),
 // ueber alle 28 Rollen mit festem Auftragstext. Aendert sich diese Zahl, hat
@@ -100,6 +101,20 @@ ok('prompt.skills_drop_first', Boolean(dropped), dropped ? `Budget ${dropped.bud
 ok('prompt.budget_keeps_role_and_contract', dropped
   ? dropped.planned.text === `${bare}\n${contractText}`
   : false, dropped ? `${Buffer.byteLength(dropped.planned.text, 'utf8')} B ohne Skills` : '—')
+
+// Die Coverage-Aussage zu prompt.budget muss aus dem Code folgen, nicht aus
+// dem Wunsch: verdrahtet ist der Plan, wenn der Orchestrator ihn aufruft;
+// vollstaendig erst, wenn planSystemPrompt auch einen P3-Kontext uebergibt.
+const orchestratorSource = readFileSync(new URL('../lib/orchestrator.mjs', import.meta.url), 'utf8')
+const weightingSource = readFileSync(new URL('../lib/weighting.mjs', import.meta.url), 'utf8')
+const planningBody = weightingSource.slice(weightingSource.indexOf('export function planSystemPrompt'))
+const budgetSpot = weightCoverage().find((spot) => spot.id === 'prompt.budget')
+const plannerWired = /planSystemPrompt\(\{/.test(orchestratorSource)
+const contextWired = /tier:\s*'P3'/.test(planningBody)
+const expectedState = plannerWired ? (contextWired ? 'connected' : 'partial') : 'missing'
+ok('prompt.coverage_claim',
+  budgetSpot.state === expectedState && (expectedState === 'connected' || /P3/.test(budgetSpot.gap || '')),
+  `${budgetSpot.state} (Code sagt ${expectedState}: plan=${plannerWired}, P3=${contextWired})`)
 
 console.log(failed === 0 ? `\nPASS  prompt-plan (${checks} Pruefungen, 0 Fehler)` : `\nFAIL  prompt-plan (${failed} Fehler)`)
 process.exit(failed === 0 ? 0 : 1)
