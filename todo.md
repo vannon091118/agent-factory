@@ -56,17 +56,19 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
   `release.api.queue_open_returns_focus`; `releaseApi` steht damit auf 18.
 - [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=18/18`
   (inklusive der beiden neuen Fokusprüfungen), `graph=22/22`, `e2e=80/80`, `domain=14/14`,
-  `auth=17/17`, `responsive=4/4`. Der volle `npm test` auf dem Auftrags-Head
-  meldet **722 PASS / 10 FAIL-Zeilen / 39 not_run** (`native_expected=775`):
-  `routing-exhausted` 4, `rpm-window` 6. Dazu enden vier Suiten ohne FAIL-Zeile mit Exit ≠ 0:
-  `contract-gate` (EPERM beim Temp-Cleanup), `release-lock` und `release-approve`
-  (`git init --bare` EPERM) sowie `mission` (Workspace nicht erreichbar);
-  `verify.mjs` zählt jede als +1: 10 + 4 = 14. `rotation.429-fallback-persisted`
-  war im Vorlauf rot und lief hier 9/9 grün (`nvidia=unbewertet`,
-  `agnes=agnes-2.5-flash`); an dieser Suite wurde nichts geändert, sie ist also
-  umgebungsabhängig — weder als „gefixt“ noch als Regress behauptet. `exhausted`
-  und `rpm` reproduzieren am unveränderten `ac305c7` identisch (4 + 6). Keine
-  Prüfung gelockert, keine Assertion entfernt. `node --check` für `app.js`, `boot.js`,
+    `auth=17/17`, `responsive=4/4`. Der volle `npm test` auf dem Endstand
+  (`3456b69`) meldet **723 PASS / 9 FAIL-Zeilen / 39 not_run**
+  (`native_expected=775`): `routing-exhausted` 4, `rpm-window` 5. Dazu enden vier
+  Suiten ohne FAIL-Zeile mit Exit ≠ 0: `contract-gate` (EPERM beim Temp-Cleanup),
+  `release-lock` und `release-approve` (`git init --bare` EPERM) sowie `mission`
+  (Workspace nicht erreichbar); `verify.mjs` zählt jede als +1: 9 + 4 = 13.
+  Der Lauf davor (gleicher Code, andere Doku) meldete 722/10/39 —
+  `rpm.waited_for_window` kippt zeitabhängig, deshalb 9 oder 10 Zeilen. Auch
+  `rotation.429-fallback-persisted` war im Vorlauf rot und lief in beiden Läufen
+  9/9 grün (`nvidia=unbewertet`, `agnes=agnes-2.5-flash`). An beiden Suiten wurde
+  nichts geändert; beides ist Suite-Timing, weder als „gefixt“ noch als Regress
+  dieses PRs behauptet. `exhausted` und `rpm` reproduzieren am unveränderten
+  `ac305c7` identisch (4 + 6). Keine Prüfung gelockert, keine Assertion entfernt. `node --check` für `app.js`, `boot.js`,
   `history.js` und `release.js`; Screenshots 1440×900 und 390×844 ohne
   Konsolenfehler und ohne horizontalen Überlauf (Titel 17 px, Kennzahl 26 px,
   Statuswort 10 px, Unterstrich aktiv). Der kursive Leerzustand war im ersten
