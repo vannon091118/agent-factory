@@ -87,6 +87,20 @@ try {
   ok('inbox.later_delivery', Boolean(laterDelivery) && laterDelivery.includes('genau einmal'))
   ok('inbox.consumed', inboxRows('job-dup').length === 0)
 
+  // 4b. Ein abgebrochener Manager darf keine neuen Kinder mehr erzeugen: sonst
+  //     ueberlebt alte Arbeit den Scope-Wechsel.
+  insertJob('job-cancelled-parent', 'team-lead', 'running')
+  run(`UPDATE jobs SET cancel_requested = 1 WHERE id = 'job-cancelled-parent'`)
+  const { dispatchJobs } = await import('../lib/dispatch.mjs')
+  await rejects('cancel.no_dispatch_after_cancel', () => dispatchJobs(
+    { jobId: 'job-cancelled-parent', sessionId: session.id, role: 'team-lead' },
+    { jobs: [{ role: 'editor', task: 'darf nicht entstehen' }] },
+  ), 'abgebrochen')
+  ok(
+    'cancel.no_orphan_child',
+    Number(get(`SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-cancelled-parent'`).n) === 0,
+  )
+
   // 5. Terminaler Job nimmt keine Nachricht mehr an.
   await rejects('channel.terminal_rejected', () => messageJob('job-wait2', { body: 'zu spaet' }), 'terminal')
 
@@ -156,7 +170,11 @@ try {
   const oldStageJob = replanRun.job.id
   insertJob('scope-child-running', 'team-lead', 'running', oldStageJob)
   insertJob('scope-child-waiting', 'team-lead', 'waiting', oldStageJob)
-  const revisedRun = await updateMissionScope(replanId, { scope: 'Nur noch der Kanal', note: 'alter Plan ist hinfaellig' })
+  const revisedRun = await updateMissionScope(replanId, {
+    scope: 'Nur noch der Kanal',
+    acceptance: 'Nachricht erreicht den wartenden Job',
+    note: 'alter Plan ist hinfaellig',
+  })
   ok('replan.revision', revisedRun.revision === 2, `rev=${revisedRun.revision}`)
   ok('replan.pending', revisedRun.replanPending === true && revisedRun.state === 'running', `${revisedRun.state}/pending=${revisedRun.replanPending}`)
   ok('replan.stage_cancelled', get('SELECT state FROM jobs WHERE id = ?', oldStageJob).state === 'cancelled')
@@ -171,10 +189,12 @@ try {
     planned.replanPending === false && planned.stages[0].jobId && planned.stages[0].jobId !== oldStageJob,
     `${planned.stages[0].jobId}/${oldStageJob}`,
   )
+  const newStageTask = String(get('SELECT task FROM jobs WHERE id = ?', planned.stages[0].jobId)?.task || '')
+  ok('replan.prompt_new_revision', newStageTask.includes('SCOPE (Revision 2)'), 'Revision 2 im Prompt')
   ok(
-    'replan.prompt_new_revision',
-    String(get('SELECT task FROM jobs WHERE id = ?', planned.stages[0].jobId)?.task || '').includes('SCOPE (Revision 2)'),
-    'Revision 2 steht im Prompt der neuen Stufe',
+    'replan.prompt_new_scope',
+    newStageTask.includes('Nur noch der Kanal') && newStageTask.includes('Nachricht erreicht den wartenden Job'),
+    'neuer Scope und Abnahme stehen im Prompt',
   )
 
   // 8b. Laufender Stufenjob: die Neuplanung wartet auf sein Ende, statt einen

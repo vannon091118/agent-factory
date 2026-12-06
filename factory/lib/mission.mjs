@@ -273,7 +273,7 @@ async function updateMissionScopeInner(id, input = {}) {
     // Auch aus blocked: der Abbruch laeuft asynchron (ein laufender
     // Provider-Call wird nicht abgeschnitten), die Neuplanung muss aber von
     // advanceMissions eingesammelt werden — und das liest nur running.
-    run(`UPDATE missions SET replan_pending = 1, state = 'running', updated_at = ? WHERE id = ?`, at, id)
+    run(`UPDATE missions SET replan_pending = 1, state = 'running', stall_at = NULL, updated_at = ? WHERE id = ?`, at, id)
     replan = 'pending'
   } else {
     // Kein aktiver Job (blockiert, terminal oder noch gar nicht gestartet):

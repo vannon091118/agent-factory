@@ -63,7 +63,7 @@ function validateReplacements(context, entries) {
 function checkParent(context) {
   if (!context.jobId) throw new Error('dispatch braucht einen Parent-Job')
   if (!context.sessionId) throw new Error('dispatch braucht eine Session')
-  const parent = get('SELECT id, role, session_id, state FROM jobs WHERE id = ?', context.jobId)
+  const parent = get('SELECT id, role, session_id, state, cancel_requested FROM jobs WHERE id = ?', context.jobId)
   if (!parent) throw new Error(`dispatch: Parent-Job ${context.jobId} unbekannt`)
   if (String(parent.role || '').toLowerCase() !== String(context.role || '').toLowerCase()) {
     throw new Error('dispatch: Parent-Rolle passt nicht zur aufrufenden Rolle')
@@ -73,6 +73,12 @@ function checkParent(context) {
   }
   if (!['queued', 'running'].includes(parent.state)) {
     throw new Error(`dispatch: Parent-Job ist nicht aktiv (${parent.state})`)
+  }
+  // Ein abgebrochener Manager darf in seinem letzten Schritt keine neuen
+  // Kinder mehr erzeugen. Sonst ueberlebt alte Arbeit den Scope-Wechsel und
+  // laeuft unter der verworfenen Revision weiter.
+  if (Number(parent.cancel_requested) === 1) {
+    throw new Error('dispatch: Parent-Job ist abgebrochen; keine neuen Kinder')
   }
   const session = get('SELECT state FROM sessions WHERE id = ?', context.sessionId)
   if (!session) throw new Error('dispatch: Session unbekannt')
