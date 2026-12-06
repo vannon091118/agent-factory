@@ -180,7 +180,7 @@ export function promptPlan(items = [], { budgetTokens = 0 } = {}) {
 // eskaliert NICHT nach dieser Regel: er schaltet bei jedem 5xx weiter, ohne
 // Schwelle. Wer hier `null` liest, hat eine offene Zahl, keine stille.
 export const ESCALATION = Object.freeze({
-  contractRejectRate: { warn: 0.05, escalate: 0.15, fail: 0.3, consumer: 'report-weights + job-ledger (contractValidity)', meaning: 'Anteil Jobs ohne gueltigen Contract' },
+  contractRejectRate: { warn: 0.05, escalate: 0.15, fail: 0.3, consumer: 'report-weights + job-ledger (contractValidity)', meaning: 'Anteil Versuche ohne gueltigen Contract (rejected / attempts)' },
   routeRegret: { warn: 0.05, escalate: 0.15, fail: 0.3, consumer: 'report-weights', meaning: '1 - gewaehlter Score / bester Score' },
   contextLossRate: { warn: 0.2, escalate: 0.4, fail: 0.6, consumer: 'report-weights (session.digest)', meaning: 'Verworfene Notizen / alle Notizen im Digest' },
   noteDropHigh: { warn: 1, escalate: 3, fail: 10, consumer: 'report-weights', meaning: 'Verworfene Notizen mit Gewicht >= 0.8' },

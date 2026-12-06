@@ -5,7 +5,10 @@
 import { all } from './db.mjs'
 import { classifyTask, clamp01 } from './routing-policy.mjs'
 
-const TERMINAL = ['complete', 'complete_with_errors', 'blocked', 'failed', 'cancelled', 'invalid_contract', 'retired']
+// Eine Quelle fuer "entschieden": Report, API-Rate und Ledger muessen dieselbe
+// Menge zaehlen, sonst zeigt die UI eine andere Zahl als der Report.
+export const TERMINAL_STATES = Object.freeze(['complete', 'complete_with_errors', 'blocked', 'failed', 'cancelled', 'invalid_contract', 'retired'])
+const TERMINAL = TERMINAL_STATES
 
 const round = (value) => Number(Number(value).toFixed(4))
 
@@ -51,13 +54,33 @@ export function jobOutcomeFromRow(row = {}) {
 export function jobOutcomes({ provider = '', model = '', scope = '' } = {}) {
   const marks = TERMINAL.map(() => '?').join(', ')
   const rows = all(
-    `SELECT id, role, task, provider, model, state, status, exit, started_at, finished_at, usage
+    `SELECT id, role, task, provider, model, state, status, exit, started_at, finished_at, usage, replaces_job_id
        FROM jobs
       WHERE state IN (${marks}) AND provider IS NOT NULL AND provider <> '' AND model IS NOT NULL AND model <> ''
       ORDER BY finished_at ASC, id ASC`,
     ...TERMINAL,
   )
+  // Eine Reparatur ersetzt ihren Vorgaenger: derselbe Vorgang ist EIN Ergebnis,
+  // nicht zwei Versuche und ein Fehlschlag. Nur ein erfolgreicher Nachfolger
+  // (complete, Exit 0) darf den alten Fehlversuch aus dem Score nehmen; ein
+  // selbst gescheiterter Reparaturjob laesst den Fehlschlag stehen. Und nur
+  // DESSELBE Modell: ein Fallback auf eine andere Route (429, Ausfall) ist ein
+  // Provider-Signal fuer die alte Route und bleibt als eigener Versuch stehen.
+  const byId = new Map(rows.map((row) => [row.id, row]))
+  const superseded = new Set(
+    rows
+      .filter((row) => {
+        if (!row.replaces_job_id) return false
+        if (row.state !== 'complete' || (row.exit !== null && Number(row.exit) !== 0)) return false
+        const previous = byId.get(row.replaces_job_id)
+        if (!previous) return false
+        return String(previous.provider || '') === String(row.provider || '') &&
+          String(previous.model || '') === String(row.model || '')
+      })
+      .map((row) => row.replaces_job_id),
+  )
   return rows
+    .filter((row) => !superseded.has(row.id))
     .map(jobOutcomeFromRow)
     .filter((outcome) => (!provider || outcome.provider === provider) &&
       (!model || outcome.model === model) &&

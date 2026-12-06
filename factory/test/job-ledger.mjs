@@ -30,10 +30,10 @@ try {
   const { rankCandidates, SCOPE_WEIGHTS } = await import('../lib/routing-policy.mjs')
 
   const at = (seconds) => new Date(Date.UTC(2026, 11, 6, 9, 0, seconds)).toISOString()
-  const job = (id, { role = 'orchestrator', provider = 'agnes', model = 'agnes-2.5-flash', state = 'complete', status = 'complete', exit = 0, ms = 2000, tokens = 1000, task = 'Stage planen und delegieren' } = {}) => {
+  const job = (id, { role = 'orchestrator', provider = 'agnes', model = 'agnes-2.5-flash', state = 'complete', status = 'complete', exit = 0, ms = 2000, tokens = 1000, task = 'Stage planen und delegieren', replaces = null } = {}) => {
     run(
-      `INSERT INTO jobs(id, role, task, context, model, provider, state, status, exit, created_at, started_at, finished_at, usage)
-       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO jobs(id, role, task, context, model, provider, state, status, exit, created_at, started_at, finished_at, usage, replaces_job_id)
+       VALUES (?, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       role,
       task,
@@ -46,6 +46,7 @@ try {
       at(0),
       new Date(Date.parse(at(0)) + ms).toISOString(),
       JSON.stringify({ prompt_tokens: tokens / 2, completion_tokens: tokens / 2 }),
+      replaces,
     )
   }
 
@@ -83,6 +84,23 @@ try {
   recordJobOutcome('job-a4')
   const grown = modelScores('orchestration').find((row) => row.provider === 'agnes')
   ok('ledger.incremental_from_ledger', grown?.attempts === 4 && grown?.vector?.contractValidity === 0.75, JSON.stringify({ attempts: grown?.attempts, contractValidity: grown?.vector?.contractValidity }))
+
+  // Eine Reparatur ist EIN Vorgang: der ersetzte Fehlversuch faellt aus den
+  // Modell-Durchschnitten, der erfolgreiche Nachfolger zaehlt. Vorher standen
+  // fuer einen Vorgang 2 Attempts und 1 Failure.
+  job('job-r1', { provider: 'repairco', model: 'repair-model', state: 'failed', status: 'failed', exit: 99 })
+  job('job-r2', { provider: 'repairco', model: 'repair-model', state: 'complete', status: 'complete', exit: 0, replaces: 'job-r1' })
+  rebuildModelScores()
+  const repaired = modelScores('orchestration').find((row) => row.provider === 'repairco')
+  ok('ledger.repair_replaces_failure', repaired?.attempts === 1 && repaired?.failures === 0 && repaired?.vector?.quality === 1, JSON.stringify({ attempts: repaired?.attempts, failures: repaired?.failures, quality: repaired?.vector?.quality }))
+
+  // Ein Fallback auf eine andere Route ist keine Reparatur: der Fehlversuch
+  // der alten Route bleibt als Provider-Signal (Rate-Limit/Ausfall) stehen.
+  job('job-f1', { provider: 'fallbackco', model: 'fallback-model', state: 'failed', status: 'failed', exit: 99 })
+  job('job-f2', { provider: 'repairco', model: 'repair-model', state: 'complete', status: 'complete', exit: 0, replaces: 'job-f1' })
+  rebuildModelScores()
+  const fallbackOld = modelScores('orchestration').find((row) => row.provider === 'fallbackco')
+  ok('ledger.fallback_keeps_failure', fallbackOld?.attempts === 1 && fallbackOld?.failures === 1, JSON.stringify({ attempts: fallbackOld?.attempts, failures: fallbackOld?.failures }))
 
   // Rangfolge: der Reject-Kandidat verliert gegen den sauberen bei gleicher Leistung.
   const clean = { vector: { quality: 1, reliability: 1, speed: 0.9, efficiency: 0.9, availability: 1, contractValidity: 1 }, attempts: 10, failures: 0, totalTokens: 1000, peakTokens: 1000 }

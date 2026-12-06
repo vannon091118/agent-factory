@@ -360,6 +360,11 @@ main {
 .agent .portrait { transition: filter 0.4s ease; }
 .agent.active .ring { opacity: 1; animation: halo 1.8s ease-out infinite; }
 .agent.active .portrait { filter: saturate(1.08) brightness(1.06); }
+/* Gerade fertig (<4 s): sichtbar, aber ohne Puls und ohne Live-Farbe. Ein
+   beendeter Job ist Arbeit, keine laufende — die Optik darf das nicht einebnen. */
+.agent.just-done .ring { opacity: 0.78; stroke-width: 1.4; }
+.agent.just-done .portrait { filter: saturate(0.92) brightness(0.98); }
+.agent.just-done .plate-status { opacity: 0.9; }
 .agent.focus .ring { opacity: 1; stroke-width: 2.6; }
 .agent.focus .node-label { fill: var(--signal); }
 @keyframes halo {

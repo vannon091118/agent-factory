@@ -15,6 +15,20 @@ let sessionTouched = false
 let initialSessionPicked = false
 
 let refreshFailures = 0
+
+// Eine Definition dafuer, was gerade laeuft und was wartet. Kopf-Dot und
+// m-running lesen dieselbe Liste; zwei getrennte Ableitungen im selben File
+// waren genau die Sorte zweite Wahrheit, die die Buehne hinter sich hat.
+// Wartende Manager belegen keinen Worker, leben aber — ohne sie wirkt der
+// Heartbeat wie ein toter Prozess.
+function activeJobsFrom(status = {}) {
+  const running = (status.runningJobs || (status.running ? [{ id: status.running, role: status.runningRole }] : []))
+    .map((job) => ({ ...job, role: job.role || 'job', waiting: false }))
+  const waiting = (status.waitingJobs || [])
+    .map((job) => ({ ...job, role: (job.role || 'job') + ' (wartet)', waiting: true }))
+  return { running, waiting, all: [...running, ...waiting] }
+}
+
 async function refresh() {
   try {
     const [status, routing, board, roleData, sessionData, workspaceData] = await Promise.all([
@@ -28,14 +42,10 @@ async function refresh() {
     syncWorkspaces(workspaceData.workspaces || [])
     syncWorkspaceForSession(sessionData.sessions || [])
     $('m-queue').textContent = status.queue
-    const runningJobs = status.runningJobs || (status.running ? [{ id: status.running }] : [])
-    const waitingJobs = status.waitingJobs || []
-    $('dot').className = 'dot ' + ((status.running || runningJobs.length || waitingJobs.length) ? 'live' : '')
-    // Wartende Manager belegen keinen Worker, leben aber. Ohne diesen Zusatz
-    // wirkt der Heartbeat wie ein toter Prozess.
-    const activeJobs = [...runningJobs, ...waitingJobs.map((j) => ({ ...j, role: (j.role || 'job') + ' (wartet)' }))]
-    $('m-running').textContent = activeJobs.length
-      ? activeJobs.map((j) => j.role + ' · ' + j.id.slice(-6)).join(' · ')
+    const liveJobs = activeJobsFrom(status)
+    $('dot').className = 'dot ' + (liveJobs.all.length ? 'live' : '')
+    $('m-running').textContent = liveJobs.all.length
+      ? liveJobs.all.map((j) => j.role + ' · ' + String(j.id || '—').slice(-6)).join(' · ')
       : '—'
     $('m-pings').textContent = status.board.pings
     $('m-model').textContent = status.modell || '—'
@@ -200,7 +210,10 @@ function closeDrawer() {
 async function openHistory() {
   try {
     const data = await api('/api/agents')
-    const retired = (data.agents || []).filter((a) => a.state !== 'active')
+    // Nur wirklich pensionierte Instanzen. `idle` ist ein lebender Agent ohne
+    // Job, kein Ruhestaendler — sonst behauptet der Drawer einen Austritt,
+    // den es nie gab (retiredAt ist dann leer).
+    const retired = (data.agents || []).filter((a) => a.state === 'retired')
     $('drawer-title').textContent = 'Ruhestand · ' + retired.length
     $('drawer-body').innerHTML = retired.length
       ? '<div class="hist">' + retired.map((a) =>
@@ -373,7 +386,11 @@ $('filters').addEventListener('click', (e) => {
   view.filter = chip.dataset.f
   document.querySelectorAll('#filters .chip').forEach((c) => c.classList.toggle('on', c === chip))
   $('events').innerHTML = ''
-  api('/api/trace?limit=120').then((d) => d.events.forEach((ev) => addEvent(ev, false))).catch(() => {})
+  api('/api/trace?limit=120').then((d) => d.events.forEach((ev) => addEvent(ev, false))).catch((error) => {
+    // Ein leerer Strom ist nicht dasselbe wie ein nicht gelesener. Ohne diese
+    // Zeile sieht ein 403/500 im Trace wie "nichts passiert" aus.
+    $('events').innerHTML = '<div class="row"><span class="meta">Trace nicht lesbar: ' + esc(error.message) + '</span></div>'
+  })
 })
 
 $('pause').addEventListener('click', () => {
@@ -695,7 +712,7 @@ $('hierarchy').addEventListener('click', async () => {
   } catch (error) { toast('Fehler: ' + error.message) }
 })
 
-api('/api/roles').then((d) => syncRoles(d.roles || [])).catch(() => {})
+api('/api/roles').then((d) => syncRoles(d.roles || [])).catch((error) => toast('Rollen nicht geladen: ' + error.message))
 
 // Default B: der persistente Orchestrator ist der Einstieg. Der Schwarm-Knopf
 // schickt die gewaehlte Rolle mit; `orchestrator` startet den Wurzel-Run, alle

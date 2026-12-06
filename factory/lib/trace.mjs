@@ -8,10 +8,23 @@ bus.setMaxListeners(0)
 
 const KEEP = 50000
 let written = 0
+let writeFailed = false
 
 export async function trace(type, data = {}) {
   const at = nowIso()
-  const info = run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', at, type, JSON.stringify(data))
+  // Der Trace ist ein Log, kein Zustand. Ein Schreibfehler darf keinen Job und
+  // keinen Daemon reissen: mehrere Aufrufer awaiten nicht einmal. Einmal laut
+  // auf stderr, danach still weiter — sonst spammt ein kaputter DB-Pfad das Log.
+  let info
+  try {
+    info = run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', at, type, JSON.stringify(data))
+  } catch (error) {
+    if (!writeFailed) {
+      writeFailed = true
+      console.error(`factory: Trace nicht schreibbar (${error.message}) — Events gehen verloren, der Betrieb laeuft weiter`)
+    }
+    return null
+  }
   const id = Number(info.lastInsertRowid)
   const ev = { id, t: at, type, ...data }
   written += 1

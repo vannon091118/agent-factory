@@ -28,6 +28,7 @@ import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
 import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
+import { jobShapeProblem } from './domain/job-input.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
 export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
@@ -1464,6 +1465,14 @@ export async function enqueueBatch(inputs = [], options = {}) {
   // alles zurueck, auch bereits geplante Jobs.
   const jobs = tx(() => {
     const finalInputs = options.guard ? options.guard() : list
+    // Dieselben Caps wie an der HTTP-Tuer (domain/job-input.mjs). Mission,
+    // Manager und Schwarm rufen hier vorbei an server.mjs — ohne diese Pruefung
+    // ist nur die Tuer bewacht, nicht das Haus. Die Session-Existenz bleibt
+    // Sache der Tuer: intern gibt es Mission-Sessions.
+    for (const input of (Array.isArray(finalInputs) ? finalInputs : [finalInputs])) {
+      const problem = jobShapeProblem(input)
+      if (problem) throw Object.assign(new Error(problem.text), { code: 'bad_request', feld: problem.feld })
+    }
     return enqueueBatchInTx(finalInputs)
   })
   for (const job of jobs) await trace('job.queued', { jobId: job.id, role: job.role, threadId: job.threadId, parentId: job.parentId, workspace: job.workspace || null })

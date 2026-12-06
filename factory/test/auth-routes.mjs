@@ -144,6 +144,26 @@ ok('auth.denied_writes_not_persisted', created === 2, `sessions=${created} (2 er
 
 ok('auth.token_not_logged', !exposed.log.includes(TOKEN), 'Token steht nicht im Log')
 
+// 2c. Lesen ist nicht automatisch harmlos: /api/trace traegt Provider-Fehler-
+// texte, /api/config die Key-Namen. Auf exponierter Bindung sind beide zu.
+const traceAnon = await call(`${base}/api/trace?limit=5`)
+const traceAuthed = await call(`${base}/api/trace?limit=5`, { headers: { Authorization: `Bearer ${TOKEN}` } })
+ok('auth.trace_read_requires_token', traceAnon.status === 403 && traceAuthed.status === 200,
+  `anon=${traceAnon.status} authed=${traceAuthed.status}`)
+
+const configAnon = await call(`${base}/api/config`)
+const configAuthed = await call(`${base}/api/config`, { headers: { Authorization: `Bearer ${TOKEN}` } })
+ok('auth.config_read_requires_token', configAnon.status === 403 && configAuthed.status === 200,
+  `anon=${configAnon.status} authed=${configAuthed.status}`)
+
+// 2d. Ein zu grosser Body ist ein Clientfehler (413), kein Serverfehler (500).
+const huge = await call(`${base}/api/jobs`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${TOKEN}` },
+  body: JSON.stringify({ task: 'x'.repeat(1_100_000), role: 'editor' }),
+})
+ok('auth.body_too_large_413', huge.status === 413, `status=${huge.status} · ${huge.body.error || ''}`)
+
 // 2b. Wildcard ist keine Origin. Mit gueltigem Token, damit der 403 aus dem
 // Origin-Guard kommt und nicht aus der Token-Pruefung.
 const wildcardOrigin = await sessions(base, {

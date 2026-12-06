@@ -14,8 +14,10 @@ export function routeRegret({ chosen, alternatives = [] } = {}) {
   return Number(clamp01(1 - picked / best).toFixed(4))
 }
 
+// Nur strukturelle Merkmale zaehlen. Ein gruener Job, dessen Fehlertext das
+// Wort "contract" enthaelt, ist kein Contract-Reject.
 function isRejected(job = {}) {
-  return job?.status === 'invalid_contract' || Number(job?.exit) === 95 || /contract/i.test(String(job?.error || ''))
+  return job?.status === 'invalid_contract' || Number(job?.exit) === 95
 }
 
 export function contractRejectRate(jobs = []) {

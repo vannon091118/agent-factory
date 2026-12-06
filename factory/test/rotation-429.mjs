@@ -149,13 +149,23 @@ export async function run429Fallback({ root, dataDir, breakFallback = false }) {
     if (!fallback || fallback.von !== 'nvidia' || fallback.nach !== 'agnes' || fallback.grund !== 'rpm_limit') {
       throw new Error(`Fallback-Trace falsch: ${JSON.stringify(fallback || null)}`)
     }
+    // S4: Scores kommen aus terminalen JOBS, nicht aus Route-Versuchen. Der 429
+    // ist ein Fallback INNERHALB desselben Jobs (der Job endet als agnes), also
+    // gibt es fuer nvidia gar kein Job-Ergebnis. Ein 429 ist kein Qualitaets-
+    // urteil und darf NVIDIA weder als Fehlschlag noch als Lieferung anrechnen.
+    // Dass der 429 passiert ist, beweist der Trace oben (routing.fallback,
+    // von nvidia nach agnes, grund rpm_limit) — nicht eine Score-Zeile.
+    // Die fruehere Forderung `nvidia.failures >= 1` war die alte
+    // Versuch-Zaehlung und widersprach `live.scores_jobs_only` (routing-live).
     const scoresResponse = await fetch(`${base}/api/model-scores`, { signal: AbortSignal.timeout(2000) })
     const scores = await scoresResponse.json()
     const nvidia = scores.scores.find((entry) => entry.provider === 'nvidia')
     const agnes = scores.scores.find((entry) => entry.provider === 'agnes')
-    if (!nvidia || nvidia.failures < 1) throw new Error(`NVIDIA-Fehler nicht gescort: ${JSON.stringify(nvidia || null)}`)
+    if (nvidia && (nvidia.failures !== 0 || nvidia.contractRejectRate !== 0)) {
+      throw new Error(`429 als Modellurteil gescort: ${JSON.stringify(nvidia)}`)
+    }
     if (!agnes || agnes.failures !== 0) throw new Error(`Agnes unerwartet bestraft: ${JSON.stringify(agnes || null)}`)
-    return `nvidia=fail ${nvidia.failures} agnes=${job.model} job=${job.id.slice(-6)}`
+    return `nvidia=unbewertet agnes=${job.model} job=${job.id.slice(-6)}`
   } finally {
     await daemon.stop().catch(() => {})
     await new Promise((resolve) => stub.close(resolve))

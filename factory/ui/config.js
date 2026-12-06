@@ -109,7 +109,10 @@ export async function openConfig(focusProvider) {
         input.addEventListener('change', async () => {
           const model = input.getAttribute('data-model')
           const raw = input.value.trim()
-          const weight = raw === '' ? NaN : Number(raw)
+          // Nur echte Dezimalzahlen: Number() frisst sonst '0x5' als 5 und
+          // '1e1' als 10, und das Feld zeigt danach eine Zahl, die niemand
+          // eingegeben hat.
+          const weight = /^\d+(\.\d+)?$/.test(raw) ? Number(raw) : NaN
           // Ein geleertes Feld ist keine 0. Sonst pausiert ein versehentlicher
           // Blur das Modell und der Toast behauptet noch Erfolg.
           if (!Number.isFinite(weight) || weight < 0 || weight > 10) {
@@ -117,7 +120,10 @@ export async function openConfig(focusProvider) {
             toast('Gewicht unverändert (0–10): ' + model)
             return
           }
-          await saveModels({ model, weight }, 'Gewicht gespeichert: ' + model)
+          const saved = await saveModels({ model, weight }, 'Gewicht gespeichert: ' + model)
+          // Ein Fehlschlag darf keine Zahl im Feld lassen, die der Server nie
+          // hatte. state.models ist nach dem Fehler unveraendert.
+          if (!saved) input.value = String(weightOf(state.models.find((entry) => entry.id === model)))
         })
       })
       document.querySelectorAll('.pool-add').forEach((button) => {

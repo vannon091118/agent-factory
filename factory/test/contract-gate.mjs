@@ -1,7 +1,7 @@
 // Gate-Haertung: Evidenz ist ein Beleg, keine Laengenpruefung; Warnungen
 // schlagen ab den Abnahme-Stufen nach oben durch; wer delegiert, muss Scope
 // und Abnahme definieren. Reine Funktionen plus ein Temp-DB-Baum, kein Daemon.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 
@@ -23,6 +23,9 @@ const workspace = path.join(dir, 'ws')
 mkdirSync(workspace, { recursive: true })
 writeFileSync(path.join(workspace, 'beleg.txt'), 'eins\nzwei\ndrei\n')
 writeFileSync(path.join(dir, 'aussen.txt'), 'ausserhalb\n')
+// Ein Beleg im Baum, ein Ausbruch per Symlink, ein Verzeichnis statt Datei.
+symlinkSync(path.join(dir, 'aussen.txt'), path.join(workspace, 'link.txt'))
+mkdirSync(path.join(workspace, 'ordner'), { recursive: true })
 
 const board = { state: 'idle', summary: 'ok', openTasks: [], knownIssues: [], checked: ['orchestrator'], handoff: 'keine' }
 const contract = (extra = {}) => ({
@@ -42,12 +45,21 @@ try {
   ok('evidence.line_accepted', evidenceProblem({ evidence: ['beleg.txt:3'] }, workspace) === null)
   ok('evidence.missing_file_rejected', /Evidenz-Datei fehlt/.test(String(evidenceProblem({ evidence: ['fehlt.txt:1'] }, workspace))), String(evidenceProblem({ evidence: ['fehlt.txt:1'] }, workspace)))
   ok('evidence.object_accepted', evidenceProblem({ evidence: [{ path: 'beleg.txt', line: 2, note: 'Zeile' }] }, workspace) === null)
-  ok('evidence.escape_rejected', /verlaesst den Arbeitsbaum/.test(String(evidenceProblem({ evidence: ['../aussen.txt'] }, workspace))), String(evidenceProblem({ evidence: ['../aussen.txt'] }, workspace)))
-  ok('evidence.format_only_without_root', evidenceProblem({ evidence: ['beleg.txt:3'] }, null) === null)
+  // Mit Zeile, damit hier wirklich der Ausbruch geprueft wird und nicht die Form.
+  ok('evidence.escape_rejected', /verlaesst den Arbeitsbaum/.test(String(evidenceProblem({ evidence: ['../aussen.txt:1'] }, workspace))), String(evidenceProblem({ evidence: ['../aussen.txt:1'] }, workspace)))
+  // Ohne Arbeitsbaum ist eine Datei nicht pruefbar. Frueher passierte hier die
+  // reine Form — genau der Weg, auf dem "x" als Beleg durchkam.
+  ok('evidence.no_root_rejected', /kein Arbeitsbaum/.test(String(evidenceProblem({ evidence: ['beleg.txt:3'] }, null))), String(evidenceProblem({ evidence: ['beleg.txt:3'] }, null)))
+  ok('evidence.line_required', /kein datei:zeile/.test(String(evidenceProblem({ evidence: ['beleg.txt'] }, workspace))), String(evidenceProblem({ evidence: ['beleg.txt'] }, workspace)))
+  ok('evidence.object_line_required', /ohne Zeile/.test(String(evidenceProblem({ evidence: [{ path: 'beleg.txt' }] }, workspace))), String(evidenceProblem({ evidence: [{ path: 'beleg.txt' }] }, workspace)))
+  ok('evidence.symlink_escape_rejected', /verlaesst den Arbeitsbaum/.test(String(evidenceProblem({ evidence: ['link.txt:1'] }, workspace))), String(evidenceProblem({ evidence: ['link.txt:1'] }, workspace)))
+  ok('evidence.directory_rejected', /keine Datei/.test(String(evidenceProblem({ evidence: ['ordner:1'] }, workspace))), String(evidenceProblem({ evidence: ['ordner:1'] }, workspace)))
 
   ok('stage.evidence_placeholder_rejected', String(stageGate(job({ evidence: ['x'] }), 'implement', workspace)).includes('Evidenz'), String(stageGate(job({ evidence: ['x'] }), 'implement', workspace)))
   ok('stage.evidence_valid_accepted', stageGate(job(), 'implement', workspace) === null)
   ok('stage.final_gate_warning_rejected', stageGate(job({ status: 'complete_with_warnings' }), 'final-gate', workspace) === 'Endabnahme darf keine Warnungen als Pass verkaufen')
+  ok('stage.harden_warning_rejected', /keine Abnahme/.test(String(stageGate(job({ status: 'complete_with_warnings' }), 'harden', workspace))), String(stageGate(job({ status: 'complete_with_warnings' }), 'harden', workspace)))
+  ok('stage.no_root_blocks_evidence', /kein Arbeitsbaum/.test(String(stageGate(job(), 'implement', null))), String(stageGate(job(), 'implement', null)))
   ok('stage.plan_needs_no_evidence', stageGate(job({ evidence: [] }), 'plan', workspace) === null)
 
   const at = new Date().toISOString()
@@ -62,7 +74,7 @@ try {
     parent: 'gate-root',
     contract: JSON.stringify(contract({ role: 'department-manager', status: 'complete_with_warnings' })),
   })
-  const strict = treeState('gate-root', 'final-gate')
+  const strict = treeState('gate-root', 'final-gate', workspace)
   const loose = treeState('gate-root', 'plan')
   ok('tree.warning_blocks_final_gate', strict.gateFailed === 1, `gateFailed=${strict.gateFailed}`)
   insert('gate-ok-root', 'orchestrator', 'running', null)
@@ -95,13 +107,13 @@ try {
   insert('gate-delegating-root', 'orchestrator', 'running', null)
   insert('gate-manager', 'department-manager', 'complete', 0, {
     parent: 'gate-delegating-root',
-    contract: JSON.stringify({ role: 'department-manager', status: 'complete', summary: 'delegiert', evidence: [], board }),
+    contract: JSON.stringify({ role: 'department-manager', status: 'complete', summary: 'delegiert', evidence: ['beleg.txt:1'], board }),
   })
   insert('gate-manager-child', 'team-lead', 'complete', 0, {
     parent: 'gate-manager',
     contract: JSON.stringify(contract({ role: 'team-lead' })),
   })
-  ok('tree.delegating_role_needs_scope', treeState('gate-delegating-root', 'final-gate').gateFailed === 1, `gateFailed=${treeState('gate-delegating-root', 'final-gate').gateFailed}`)
+  ok('tree.delegating_role_needs_scope', treeState('gate-delegating-root', 'final-gate', workspace).gateFailed === 1, `gateFailed=${treeState('gate-delegating-root', 'final-gate', workspace).gateFailed}`)
 
   insert('gate-fake-evidence-root', 'orchestrator', 'running', null)
   insert('gate-fake-evidence-child', 'department-manager', 'complete', 0, {
