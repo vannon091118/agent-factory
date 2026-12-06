@@ -12,6 +12,7 @@ factory/data/
 factory/test/.tmp/
 factory/test/.idle-channel-test/
 factory/test/.hierarchy-test/
+factory/test/.responsive-ui/
 # Die Testdateien raeumen selbst auf; das hier ist der Schutz gegen einen
 # abgebrochenen Lauf, nicht die Loesung.
 
