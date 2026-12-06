@@ -1,8 +1,8 @@
 # Testkette: Baseline vs. neuer Runner
 
 Stand: 06.12.2026, Node v24.22.1, `npm ci` aus diesem Lockfile, dieser Arbeitsbaum
-(`ef9e6f3` plus Arbeitsstand). Dateistand nach Rotation-Fix: `verify.mjs` **392**,
-`suites.mjs` **188**, `runner-gate.mjs` **53** Zeilen. Alle Zeiten sind Wanduhr,
+(`ef9e6f3` plus Arbeitsstand). Dateistand des 80.647-ms-Laufs (historisch):
+`verify.mjs` **392**, `suites.mjs` **188**, `runner-gate.mjs` **53** Zeilen. Alle Zeiten sind Wanduhr,
 alle Totals aus den `SUMMARY`-Zeilen der angegebenen Logs. Es wurde nichts
 geschätzt und nichts gerundet außer der Anzeige in Sekunden. `runner-final.log`
 ist der unveränderliche Beleg des 80.647-ms-Laufs; ein künftiger Lauf bekommt
@@ -28,7 +28,7 @@ neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
 | Neuer Treiber, 4 Worker, nach Audit-3-Fix (echte Zahlen, Gap-Bindung) | dito | **82.867 ms** | identisch | 1 | — (durch Rotation-Lauf ersetzt) |
 | Neuer Treiber, 4 Worker, Rotation-Sperre entfernt (9 Fälle parallel) | dito | **80.647 ms** | identisch | 1 | `runner-final.log` |
 | Neuer Treiber, 6 Worker | `node factory/test/verify.mjs --jobs 6` | nicht gestoppt | identisch | 1 | — |
-| Nach main-Merge (`bb93235`), responsive-Suite | `node factory/test/verify.mjs --jobs 4` | **75.534 ms** | `native_expected=779 PASS=756 FAIL=5 not_run=18` | 1 | `merge-verify.log` |
+| Nach Merge von main (`bb93235`), vor PR #46 | `node factory/test/verify.mjs --jobs 4` | **75.534 ms** | `native_expected=779 PASS=756 FAIL=5 not_run=18` | 1 | `merge-verify.log` |
 
 Rohlogs sind kuratiert: aufbewahrt werden Baseline, sequenzieller Lauf, Härtung,
 Gate-Fix, Audit-2-Fix, der finale Lauf und der `test:docs`-Lauf. Die übrigen Wiederholungen sind in
@@ -69,7 +69,7 @@ der Zeit.
 
 `factory/test/runner-gate.mjs` besitzt die Grün/Rot-Entscheidung. Ein Exit ≠ 0,
 ein Timeout oder ein Spawn-Fehler gilt als hart, außer der Key hat einen
-belegten Umgebungs-Gap (`release`, `releaseApi`). `hooks` liegt jetzt in
+belegten Umgebungs-Gap (`release`, `releaseApi`, `responsive`). `hooks` liegt jetzt in
 `counts`, ein PASS-Defizit ist damit ein Shortfall. Der Downgrade zu
 `pass_with_environment_gaps` greift nur noch bei tatsächlich vorhandenen
 `envGaps`.
@@ -112,8 +112,9 @@ Entscheidend ist die Gesamtzeit, und die halbiert sich.
   Kindzeiten (212,3 s) plus identische Totals.
 - Die Docker-Fälle liefen nicht (`SKIP docker_e2e`); sie bleiben ein serieller
   Block und sind von der Parallelisierung nicht betroffen.
-- `gh` und Chromium fehlen in dieser Umgebung; `release`/`release-api` sind
-  deshalb rot und als Umgebungslücke eingeordnet, nicht als Runner-Regress.
+- `gh` und Chromium fehlen in dieser Umgebung; `release`/`release-api` und
+  `responsive` sind deshalb rot und als Umgebungslücke eingeordnet, nicht als
+  Runner-Regress.
 - Der 6-Worker-Lauf ist eine einzelne Probe, kein Default. Der Default bleibt 4,
   weil die Daemon-Gruppe damit in drei von drei Läufen identisch grün war.
 - Timeout und SIGTERM wurden im Vollauf nicht ausgelöst; belegt sind die
