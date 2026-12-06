@@ -1,119 +1,136 @@
 # FACTORY
 
 <p align="center">
-  <strong>Arbeit bekommt einen Trace. Das Universum bleibt unbeeindruckt.</strong><br>
-  <sub>Eine lokale Agenten-Runtime für Menschen, die Belege lieber sehen als Selbstbewusstsein.</sub>
-</p>
-
-<p align="center">
-  <img src="https://img.shields.io/badge/Node.js-%3E%3D24-339933?logo=node.js&logoColor=white" alt="Node.js 24 oder neuer">
-  <img src="https://img.shields.io/badge/state-SQLite%20%2B%20WAL-003B57?logo=sqlite&logoColor=white" alt="SQLite mit WAL">
-  <img src="https://img.shields.io/badge/interfaces-HTTP%20%2B%20MCP-6f42c1" alt="HTTP und MCP">
-  <img src="https://img.shields.io/badge/runtime-local--first-24292f" alt="Local first Runtime">
-  <img src="https://img.shields.io/badge/version-0.2.0-blue" alt="Version 0.2.0">
+  <strong>Agenten rein. Chaos rein. Wenigstens wird alles protokolliert.</strong><br>
+  <sub>Die lokale KI-Werkstatt, in der „bin fertig“ ungefähr so viel zählt wie ein Kassenbon aus dem Traumland.</sub>
 </p>
 
 > [!IMPORTANT]
-> **FACTORY ist eine lokale Agenten-Kommandozentrale.** Sie betreibt einen persistenten Daemon, eine Job-Queue, ein Rollensystem, Provider-Routing, Sessions, Traces und einen Web-Leitstand. Standardadresse: `127.0.0.1:7717`.
+> **FACTORY ist deine lokale Agenten-Werkstatt.** Du wirfst eine Aufgabe rein. Der Orchestrator zerlegt sie, Manager verteilen sie, Spezialisten arbeiten, andere Agenten meckern darüber und am Ende muss jemand Beweise vorlegen.
 >
-> FACTORY besitzt kein Bewusstsein, keine Karriereambitionen und keinen Generator für Motivationssprüche. Job-IDs kann sie sich merken.
+> Standardadresse: `http://127.0.0.1:7717`
+>
+> Keine Magie. Keine Gefühle. Eine SQLite-Datei mit erstaunlich viel Verantwortung.
 
-## Die Persönlichkeit
+## Wer oder was ist FACTORY?
 
-FACTORY ist der Schichtleiter, der jede denkbare Variante von „fertig“ erlebt hat und erst glaubt, wenn der Contract die Prüfung überlebt.
+FACTORY ist dieser eine Vorarbeiter, der schon zu viele Agenten „Das sollte funktionieren“ sagen gehört hat.
 
-Ein Agent kann brillant, verwirrt, rate-limited oder selbstbewusst falsch liegen. Die Runtime protokolliert den Ablauf, begrenzt die Werkzeuge jeder Rolle, hält Fehlversuche sichtbar und gibt dem nächsten Lauf den Kontext, der tatsächlich ins Budget passt.
+Er glaubt dir nicht. Er glaubt dem Researcher nicht. Dem Editor glaubt er erst recht nicht. Und dem Test-Agenten gibt er den Schlüssel zum Testlabor auch nur, wenn jemand ausdrücklich unterschrieben hat.
 
-**Der Nutzer besitzt Ziel, Workspace, Provider-Keys und Freigaben. FACTORY verwaltet Queue und Belege.**
+Das ist keine schlechte Laune. Das ist Betriebsklima.
 
-Das Betriebsprinzip:
+**Du gibst das Ziel vor. FACTORY kümmert sich darum, dass die Agenten nicht alle gleichzeitig in dieselbe Wand laufen.**
 
-> **Ein Ergebnis ohne Scope, Abnahme und Evidenz ist eine Geschichte. Geschichten sind billig.**
+> „Fertig“ ist kein Beweis.
+>
+> „Getestet“ ohne Testergebnis ist Fanfiction.
+>
+> „Ich habe nichts geändert“ ist immerhin ein Anfang.
 
-## Warum noch ein Agentensystem?
+## Was macht das Ding anders?
 
-Eine typische Multi-Agent-Demo sieht ungefähr so aus:
+Viele Multi-Agent-Demos funktionieren ungefähr so:
 
-`Prompt → Coordinator → Rollen mit Namen → Tool-Aufrufe → „Erledigt.“`
+`Du bist Researcher. Du bist Coder. Du bist Reviewer. Viel Glück, ihr Süßen.`
 
-Das kann für kleine Aufgaben völlig ausreichen. Sobald die Arbeit größer wird, tauchen ein paar unangenehme Fragen auf: Wem gehört der Jobstatus? Welche Rolle darf schreiben? Was passiert, wenn ein Kindjob scheitert? Verschwindet der erste Versuch beim Retry? Wer entscheidet, ob die Arbeit wirklich abgeschlossen ist?
+Dann reden drei Modelle miteinander, einer schreibt „Done“ und alle klatschen. Ende der Vorstellung. Der Bug ist inzwischen ausgezogen und hat eine eigene Wohnung.
 
-FACTORY beantwortet diese Fragen mit Runtime-Regeln.
+FACTORY hat für solche Momente ein paar Regeln eingebaut.
 
-### Der Architekturvergleich
+| Übliche Agenten-Show | FACTORY |
+|---|---|
+| Rollen stehen im Prompt. | Rollen haben echte Werkzeugrechte. |
+| Der Chat erinnert sich irgendwie. | Jobs, Sessions und Ergebnisse landen in SQLite. |
+| Der Manager sagt „Ich kümmere mich“. | Der Manager muss echte Kindjobs anlegen. |
+| Ein Retry macht den Fehler unsichtbar. | Der Fehlversuch bleibt im Trace. Reparaturen verweisen auf ihn. |
+| „Fertig“ ist eine Textausgabe. | Ein Contract muss durch die Prüfung. |
+| Alle dürfen alles ausprobieren. | Schreiben darf der Editor. Punkt. |
+| Wenn ein Provider hustet, hustet alles. | Der Router kann auf einen anderen Provider ausweichen. |
 
-- **Jobs überleben den Chat.** Der Daemon speichert Jobs, Parent-Beziehungen, Status, Ergebnisse, Contracts, Usage und Events in SQLite. Nach einem Neustart hängt der Zustand nicht am Gedächtnis eines Chatverlaufs.
-- **Delegation hat eine echte Hierarchie.** `orchestrator → department-manager → team-lead → Spezialisten`. Ein Manager kann 1 bis 12 direkte Kindjobs in einem atomaren Batch anlegen. Ein ungültiger Batch wird abgewiesen, bevor ein Kindjob geschrieben wird.
-- **Werkzeuge folgen der Rolle.** Lese-Werkzeuge stehen den Arbeitsrollen zur Verfügung. Nur `editor` erhält Schreibwerkzeuge. `test-agent` allein erhält das begrenzte Testwerkzeug; jede Ausführung verlangt zusätzlich eine ausdrückliche Freigabe mit `test-exec`.
-- **Abschluss hat ein Format.** Contracts verwenden Schema-Version 1. Der Daemon prüft Rolle, Status, Summary, Evidence und Board-Felder. Missionsstufen verlangen zusätzlich Scope und Acceptance. Ein Manager kann keinen Erfolg melden, solange sein Kindbaum noch läuft oder ein nicht reparierter Kindfehler offen ist.
-- **Retries hinterlassen Spuren.** Ein Reparaturjob muss den fehlgeschlagenen Kindjob über `replaces_job_id` referenzieren. Der ursprüngliche Fehler bleibt im Trace. Ein zufällig späterer Erfolg überschreibt die Historie nicht.
-- **Kontext hat ein Budget.** Session-Notizen werden gewichtet und zu einem Digest komprimiert. Der Prompt bekommt eine harte Byte-Grenze. Das Modell erhält den brauchbaren Kontext, der hineinpasst, kein Archiv mit Größenwahn.
-- **Modelle konkurrieren um echte Aufgaben.** Der Router berücksichtigt Provider-Kapazität, Keys, Kontextfähigkeiten und gespeicherte Scores pro Aufgabenklasse. Bei Limits und Routing-Fehlern kann er den Provider wechseln.
+Das ist kein weltweiter Framework-Benchmark. Wir haben keine anderen Projekte heimlich in den Keller gesperrt und verglichen. Es beschreibt den Unterschied zwischen einer simplen Rollen-Demo und dem, was diese Runtime tatsächlich durchsetzt.
 
-Das ist ein **Architekturvergleich**, kein Benchmark und keine Behauptung über jedes existierende Framework. Eine erfundene Rangliste mit hübschen Logos wäre schließlich auch nur ein weiterer Agenten-Output ohne Evidenz.
+## So läuft der Laden
 
-## Ein Auftrag von Anfang bis Ende
+Du kommst mit einem Auftrag rein. Der Orchestrator bekommt ihn und darf erst einmal beweisen, dass er delegieren kann. Er schiebt die Arbeit an Department-Manager, die wiederum Teamleads losschicken. Die Teamleads verteilen die Arbeit an Researcher, Editor, Crosscheck und Test-Agent.
 
-Eine Projektmission durchläuft klar definierte Stufen:
+Der Orchestrator schreibt dabei nicht heimlich selbst Code. Er ist der Chef, der auf dem Whiteboard herumkritzelt und andere Leute arbeiten lässt. Endlich mal realistische Unternehmenssimulation.
 
-1. **Planung**: Scope und Abnahmekriterien festlegen.
-2. **Adversarialer Plan-Review**: Annahmen und fehlende Arbeit angreifen.
-3. **Implementierung**: konkrete Arbeitspakete delegieren.
-4. **Adversarialer Review**: Ergebnis und Tests prüfen.
-5. **Härtung**: Findings beheben und erneut prüfen.
-6. **Endabnahme**: nur mit Contracts und Evidenz abschließen.
-7. **Release / Push**: nur nach ausdrücklicher Freigabe und mit konfiguriertem Remote.
+Eine Mission hat diese Stationen:
 
-Der Orchestrator koordiniert. Er schnappt sich nicht heimlich die Werkzeuge des Editors und beginnt selbst mit Änderungen. Department-Manager delegieren an Teamleads; Teamleads verteilen Spezialaufgaben. Ein Manager, der auf seine Kinder wartet, gibt seinen Worker-Slot frei. Die Kindaktivität weckt ihn wieder. Der Heartbeat hält die Kette am Leben und macht sie nach Neustarts wiederaufnehmbar.
+1. **Planung:** Erst überlegen, dann hektisch werden.
+2. **Plan-Review:** Ein anderer Agent sucht die Löcher im Plan. Es gibt immer Löcher.
+3. **Implementierung:** Der Editor darf ran. Die anderen dürfen Vorschläge machen.
+4. **Review:** Jemand schaut nach, was kaputtgegangen ist.
+5. **Härtung:** Findings beheben und noch einmal prüfen.
+6. **Endabnahme:** Contracts, Tests und Evidenz auf den Tisch.
+7. **Release / Push:** Erst nach deiner ausdrücklichen Freigabe. Die Factory hat schließlich keinen eigenen GitHub-Fetisch.
 
 ```mermaid
 flowchart TD
-    U["Nutzer: Ziel, Scope, Abnahme"] --> I["Leitstand / HTTP API / MCP"]
-    I --> D["Lokaler Daemon"]
-    D <--> DB[("SQLite · WAL")]
-    D --> O["Persistenter Orchestrator"]
+    U["Du: Auftrag und Abnahme"] --> D["FACTORY-Daemon"]
+    D <--> DB[("SQLite: das Gedächtnis")]
+    D --> O["Orchestrator: delegier endlich"]
     O --> M["Department Manager"]
     M --> T["Team Lead"]
-    T --> A["Researcher · Editor · Crosscheck · Test Agent"]
-    A --> R["Smart Model Router"]
-    R --> P["Provider mit getrennten Key-Pools"]
-    A --> C["Validierter Contract v1 + Evidenz"]
+    T --> A["Researcher · Editor · Crosscheck · Test-Agent"]
+    A --> R["Model Router: wer ist heute brauchbar?"]
+    R --> P["Provider und getrennte Key-Pools"]
+    A --> C["Contract + Evidenz"]
     C --> DB
-    D --> G["Rollen-, Pfad- und Freigabe-Guards"]
-    G -. "nur erlaubte Werkzeuge" .-> A
+    D --> G["Guards: bis hierhin und nicht weiter"]
+    G -. "Werkzeugrechte prüfen" .-> A
 ```
 
-## Die Regeln liegen in der Runtime
+Ein Manager, der auf seine Kindjobs wartet, blockiert übrigens keinen Worker. Er geht auf idle und wird wieder geweckt, wenn seine Kinder fertig sind. Der Heartbeat hält die Delegationskette am Leben. Selbst Manager brauchen manchmal einen Kaffee.
 
-### Rollen und Werkzeuge
+## Die Hausordnung
 
-Der Daemon stellt die Werkzeugdefinitionen passend zur aktiven Rolle bereit und prüft jeden Aufruf zusätzlich in der internen Hook-Schicht. Ein Modell erweitert seine Rechte nicht durch freundliches Bitten oder ein selbst erfundenes Tool-Schema.
+### 1. Jeder darf lesen. Schreiben ist eine andere Geschichte.
 
-- **Recherche und Review:** `read_file`, `list_dir`, `search_code`.
-- **Editor:** die Lesewerkzeuge sowie `write_file` und `replace_in_file`.
-- **Test-Agent:** `run_test`, begrenzt auf `node-check` oder `node-test`; die Ausführung braucht eine explizite Freigabe.
-- **Managerrollen:** `dispatch_job`, `dispatch_jobs`, Freigabe eigener Kindjobs und explizite Reparatur.
+Die Standard-Werkzeuge sind:
 
-Für Modelljobs gibt es keinen allgemeinen Shell-Zugriff. Git-Operationen laufen über den getrennten Release-Service und dessen Freigabepfad. Der Pfad-Guard schützt Secrets, Datenbank- und State-Verzeichnisse, Git-Metadaten und die Runtime selbst. Vor einem Schreibzugriff löst er Pfade und Symlinks auf.
+- Researcher und Reviewer: `read_file`, `list_dir`, `search_code`.
+- Editor: zusätzlich `write_file` und `replace_in_file`.
+- Test-Agent: `run_test`, aber nur für `node-check` und `node-test`. Jede Ausführung braucht eine ausdrückliche `test-exec`-Freigabe.
+- Manager: `dispatch_job`, `dispatch_jobs`, Kindjobs freigeben oder gezielt reparieren.
 
-### Zustand und Wiederherstellung
+Es gibt keine allgemeine Shell für Modelljobs. Der Basher darf also nicht einfach mit einer Kettensäge durch den Projektbaum laufen. Git-Operationen gehen über den separaten Release-Service.
 
-Der Daemon nutzt eine SQLite-Datenbank mit WAL, Foreign Keys und dauerhaften Commits. Darin liegen Jobs, Agenten, Sessions, Events, Threads, Freigaben, Routing-Zustand und Modell-Scores. Der Daemon ist der einzelne Schreiber.
+Die internen Hooks kontrollieren Rollen, Pfade, Symlinks und Freigaben. Geschützt sind unter anderem Secrets, Datenbank, State, Git-Metadaten und die Runtime selbst. Ein Modell kann sich keine Rechte dazuerfinden, indem es besonders überzeugend darum bittet.
 
-Beim Neustart wird ein Job, der gerade aktiv lief, mit einem sichtbaren Fehlerstatus geschlossen. Jobs, die auf ihren Kindbaum warten, können wieder aufgenommen werden. Der alte Versuch bleibt im Ledger. Die Realität darf unbequem sein.
+### 2. Der Fehler bleibt. Auch wenn er peinlich ist.
 
-### Provider-Routing
+Wenn ein Kindjob scheitert, bleibt das sichtbar. Ein Manager kann einen Reparaturjob starten, muss dabei aber den alten Job über `replaces_job_id` referenzieren.
 
-Die Provider-Definitionen liegen in `factory/providers/index.json`. Jeder Provider hat seinen eigenen Key-Pool. Ein Groq-Job leiht sich keinen NVIDIA-Key. Key-Werte bleiben serverseitig; API und Trace zeigen nur Metadaten wie Provider, Quelle und Anzahl.
+Der alte Fehler verschwindet nicht. Er bekommt höchstens einen jüngeren Kollegen, der es hoffentlich besser macht.
 
-Der Router klassifiziert Aufgaben und führt einen Score-Vektor pro Aufgabenklasse, Provider und Modell: **Qualität, Zuverlässigkeit, Geschwindigkeit, Effizienz und Verfügbarkeit**. Neue Beobachtungen fließen über einen exponentiell gewichteten Mittelwert ein. Vor der Auswahl prüft der Router außerdem Kapazität, Rate-Limits und Modell-Kontextfähigkeiten.
+### 3. „Complete“ ist ein Antrag, kein Adelstitel.
 
-Das ist adaptives Routing. Es ist kein Modelltraining, kein Fine-Tuning und kein Versprechen, dass das Modell mit dem höchsten Score plötzlich Weisheit entwickelt.
+Jeder Job muss einen Contract liefern. Die Runtime prüft unter anderem Rolle, Status, Summary, Evidence und Board-Felder. Das Schema steht aktuell auf Version 1.
+
+Ein Manager darf auch nicht „alles erledigt“ rufen, während seine Kinder noch arbeiten oder ein Fehler offen ist. Wir nennen das Arbeitsverweigerung mit Ansage.
+
+### 4. Kontext ist endlich. Überraschend, ich weiß.
+
+Sessions sammeln gewichtete Notizen. Daraus entsteht ein Digest, der in ein festes Byte-Budget passen muss. Der Prompt wird ebenfalls begrenzt.
+
+Das Modell bekommt also den relevanten Kram, der hineinpasst. Nicht den kompletten Chat seit Erfindung des Rades.
+
+## Das Modelldatei-Massengrab
+
+FACTORY kann mit mehreren Providern arbeiten. Jeder Provider hat seinen eigenen Key-Pool. Ein Groq-Job klaut keinen NVIDIA-Key. Wir sind hier schließlich nicht im Kindergarten.
+
+Der Router schaut auf Aufgabenklasse, Modellfähigkeiten, Kontextgröße, Auslastung und gespeicherte Ergebnisse. Er führt pro Aufgabenklasse, Provider und Modell einen Score für Qualität, Zuverlässigkeit, Geschwindigkeit, Effizienz und Verfügbarkeit. Neue Ergebnisse verändern diesen Score schrittweise.
+
+Wenn NVIDIA 429 sagt, kann der Router beispielsweise bei Agnes weitermachen. Wenn auch Agnes keine Lust mehr hat, wird weiter geprüft, was noch verfügbar ist. Der Trace zeigt, was passiert ist.
+
+Das ist adaptives Routing. Kein Modelltraining. Keine Zauberei. Nur Statistik mit einem gesunden Misstrauen gegenüber Rate-Limits.
 
 <details>
-<summary>Provider-Katalog öffnen</summary>
+<summary>Welche Provider kennt FACTORY?</summary>
 
-Die aktuelle Konfiguration enthält Profile für:
+Die aktuelle Konfiguration enthält:
 
 - NVIDIA NIM
 - Agnes AI
@@ -125,15 +142,15 @@ Die aktuelle Konfiguration enthält Profile für:
 - Together AI
 - Ollama
 - LM Studio
-- einen eigenen OpenAI-kompatiblen Endpoint
+- Eigener OpenAI-kompatibler Endpoint
 
-GitHub Models ist im Katalog als retired markiert. Tatsächliche Nutzung hängt von Verfügbarkeit, konfigurierten Keys, Provider-Limits und lokalen Endpoints ab. Der Katalog ist die Quelle der Runtime, keine Garantie für fremde Uptime oder kostenlose Kontingente.
+GitHub Models ist als retired markiert. Ob ein Provider tatsächlich nutzbar ist, hängt von verfügbaren Keys, Limits und dem jeweiligen Endpoint ab. „Steht in der Liste“ bedeutet nicht „wird dich heute lieben“.
 
 </details>
 
-## Lokal starten
+## Okay, wie starte ich die Werkstatt?
 
-**Voraussetzung:** Node.js 24 oder neuer. Die Runtime nutzt die eingebaute SQLite-Unterstützung von Node und hat keine Runtime-Paketabhängigkeiten. Playwright und Chromium dienen als Entwicklungswerkzeuge für Browser-Tests.
+Du brauchst **Node.js 24 oder neuer**. Ja, 24. Die eingebaute SQLite-Unterstützung ist der Grund. Node 22 darf draußen warten.
 
 ```bash
 node --version
@@ -141,97 +158,106 @@ npm install
 npm start
 ```
 
-Danach den Leitstand öffnen: <http://127.0.0.1:7717>.
+Dann im Browser aufmachen:
 
-Für Browser-E2E-Tests Chromium einmalig installieren:
+**http://127.0.0.1:7717**
+
+Für die Browser-Tests Chromium einmalig installieren:
 
 ```bash
 npm run test:ui:install
 ```
 
-Unter Windows lange Pfade vor dem Checkout aktivieren, falls Git über die Dateinamen unter `factory/ui/Target_version/` stolpert:
+Unter Windows kann Git wegen der langen Dateinamen unter `factory/ui/Target_version/` beleidigt sein. Dann vorher:
 
 ```bash
 git config core.longpaths true
 ```
 
-Provider-Keys können über die unterstützten lokalen Konfigurationswege eingetragen werden. Sie gehören nicht ins Repository. Für Docker die optionale Vorlage kopieren und lokal ausfüllen:
+Provider-Keys gehören in deine lokale Konfiguration und nicht in Git. Wir müssen nicht auch noch fremden Leuten den Schlüssel zum Haus schenken.
+
+Für Docker:
 
 ```bash
 cp factory/.env.docker.example factory/.env.docker
 npm run pipeline:docker
 ```
 
-Der Leitstand bleibt unter <http://127.0.0.1:7717> erreichbar. Der Container veröffentlicht den Dienst nur auf Loopback.
+Der Leitstand bleibt unter <http://127.0.0.1:7717> erreichbar.
 
-## Docker-Grenzen
+## Docker: Der Käfig hat Regeln
 
-Das Standard-Compose-Setup bindet das Projekt read-only unter `/project` ein. Workspace `W` bleibt read-only. Der separat gebundene Workspace `E` ist ausdrücklich schreibbar. Die Datenbank liegt im Volume `factory-data`. Das Container-Root-Dateisystem ist read-only, Linux-Capabilities werden entfernt, `no-new-privileges` ist aktiv und temporäre Dateien liegen in tmpfs.
+Das Projekt wird im Container read-only nach `/project` gemountet. Workspace `W` bleibt ebenfalls read-only. Für echte Änderungen gibt es den ausdrücklich schreibbaren Workspace `E`. Die Datenbank liegt in einem eigenen Volume.
 
-Freigegebene Agententests laufen auf einer Workspace-Kopie ohne `.env`, Secrets, Git-Historie, Datenbankdateien oder `node_modules`. Die erlaubten Node-Prüfungen erhalten eine eingeschränkte Prozessumgebung und keine Provider-Keys.
+Das Container-Root-Dateisystem ist read-only, Linux-Capabilities werden entfernt, `no-new-privileges` ist aktiv und temporäre Dateien landen in tmpfs.
+
+Testläufe bekommen eine Kopie des Workspaces. Ohne `.env`, Secrets, Git-Historie, Datenbank oder `node_modules`. Provider-Keys werden nicht an den Testprozess vererbt.
 
 > [!WARNING]
-> Diese Kontrollen begrenzen den Modell-Werkzeugpfad des Daemons. Sie bilden keinen magischen Schutzschild um den Host. Wer Dateisystemzugriff auf dem Rechner hat, kann das Projekt weiterhin direkt ändern. Den Daemon auf Loopback lassen und Hostzugriff wie Hostzugriff behandeln.
+> Docker ist ein Käfig für den Agentenprozess, kein Kraftfeld um deinen PC. Wer direkt auf deinem Host Dateien ändern darf, kann das weiterhin tun. Die API hat außerdem keine Authentifizierung. Also bitte nicht ins öffentliche Internet stellen und hoffen, dass die Roboter höflich bleiben.
 
-## Schnittstellen
+## Was kann ich damit anstellen?
 
-- **Web-Leitstand:** Jobs, Agenten, Sessions, Board, Routing, Traces, Provider-Einstellungen und Release-Steuerung.
-- **HTTP API:** lokale Daemon-API für Health, Jobs, Sessions, Status, Traces und Events.
-- **MCP über stdio:** `factory/mcp.mjs` für MCP-kompatible Clients. Unter Docker wird das Compose-Profil `mcp` verwendet.
-- **Optionale IDE-Hooks:** `factory/hooks/freebuff-hooks.mjs` übersetzt Freebuff-/Claude-artige Tool-Aufrufe in dieselben Guard-Regeln. Die interne Hook-Schicht des Daemons bleibt die maßgebliche Grenze.
+- Über den **Web-Leitstand** Jobs, Agenten, Sessions, Board, Routing, Traces und Provider-Einstellungen ansehen.
+- Über die **HTTP API** Jobs und Sessions steuern sowie Status und Events abfragen.
+- Über **MCP / stdio** die Factory an MCP-kompatible Clients hängen.
+- Über die **optionalen IDE-Hooks** Freebuff-/Claude-artige Tool-Aufrufe auf dieselben Guard-Regeln abbilden.
 
-Die Oberfläche fragt Status und Trace per Polling ab. Modellantworten werden nicht Token für Token gestreamt.
+Die Oberfläche fragt Status und Trace per Polling ab. Modellantworten streamen nicht Token für Token. Der Job läuft asynchron, du kannst ihm beim Arbeiten zusehen. Wie einem Drucker. Nur mit mehr Meinungen.
 
-## Prüfungen ausführen
+## Bevor du die Roboter losschickst: Tests
 
 ```bash
 npm test                       # native Verifikation und lokaler E2E-Lauf
-npm run test:hooks              # Rollen-, Pfad-, Werkzeug- und Hook-Guards
-npm run test:routing            # Routing-Policy, Matrix, Persistenz und Live-Pfad
-npm run test:sessions           # Capabilities, Session-Budget und Session-API
-npm run test:hierarchy          # Delegationshierarchie und atomare Batches
-npm run test:domain             # reine Domänenregeln
-npm run test:release             # Release-Gate gegen ein temporäres Git-Repository
-npm run test:release:api         # Daemon + Chromium: Release-Oberflächenpfad
-npm run test:docker              # ein rotierender Docker-Nutzerpfad
-npm run test:docker:all          # alle Docker-Fälle und der leere Workspace-Katalog
-npm run pipeline:docker          # Container bauen, starten und Pipeline ausführen
+npm run test:hooks              # Rollen, Pfade, Werkzeuge und Guards
+npm run test:routing            # Router, Matrix, Persistenz und Live-Pfad
+npm run test:sessions           # Capabilities und Session-Kram
+npm run test:hierarchy          # Delegation und atomare Batches
+npm run test:domain             # Domänenregeln
+npm run test:release             # Release-Gate mit temporärem Git-Repo
+npm run test:release:api         # Daemon + Chromium
+npm run test:docker              # ein rotierender Docker-Fall
+npm run test:docker:all          # alle Docker-Fälle plus leerer Workspace
+npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 ```
 
 > [!NOTE]
-> **Belegstand laut Repository-Bericht vom 06.12.2026:** Die nativen Teilprüfungen wurden separat ausgeführt. Als grün dokumentiert sind Hooks, Domäne, Release, E2E, Rotation und Selbsttests. Der vollständige `npm test`-Verify-Lauf wurde in dieser Umgebung **nicht am Stück ausgeführt**. Der Release-API-Test konnte wegen fehlender Chromium-Systembibliotheken und fehlendem root/sudo nicht starten. Die Docker-Nutzerpfade wurden dort ebenfalls nicht ausgeführt.
+> **Was ist tatsächlich geprüft? Stand des Repository-Berichts: 06.12.2026.**
 >
-> GitHub Actions sind in diesem Repository aktuell nicht eingerichtet. Der lokale Pre-Push-Hook führt `npm test` aus. Einmal pro Klon aktivieren:
+> Die nativen Teilprüfungen wurden einzeln ausgeführt. Als grün dokumentiert sind Hooks, Domäne, Release, E2E, Rotation und Selbsttests.
+>
+> Der komplette `npm test`-Lauf wurde in dieser Umgebung **nicht am Stück ausgeführt**. Der Release-API-Test startete wegen fehlender Chromium-Systembibliotheken und fehlendem root/sudo nicht. Die Docker-Nutzerpfade wurden dort ebenfalls nicht ausgeführt.
+>
+> GitHub Actions sind nicht eingerichtet. Der lokale Pre-Push-Hook führt `npm test` aus. Einmal pro Klon aktivieren:
 >
 > ```bash
 > npm run hooks:install
 > ```
 >
-> Ein lokaler Hook ist nützlich. Er ist keine gehostete CI und kann auf einem Rechner, der ihn nie installiert hat, auch nichts blockieren.
+> Das ist ein lokales Sicherheitsnetz. Keine magische Cloud-CI. Wer den Hook nicht installiert, kann ihn auch nicht versehentlich auslösen. Menschen bleiben faszinierend.
 
-## Ehrliche Grenzen
+## Was FACTORY nicht kann
 
-- **Lokale Einzelplatz-Architektur.** SQLite und der Daemon sind für einen lokalen Betreiber ausgelegt, nicht für konkurrierenden Mehrbenutzerbetrieb.
-- **Keine Authentifizierung.** Die API bindet standardmäßig an Loopback. Den Dienst in diesem Zustand nicht im LAN oder öffentlichen Internet erreichbar machen.
-- **Contracts prüfen Struktur und geforderte Evidenzfelder.** Sie beweisen nicht, dass die Erklärung eines Modells wahr ist. Trace lesen und echten Diff prüfen.
-- **Routing-Scores sind Heuristiken.** Sie spiegeln beobachtete Aufgabenergebnisse, Latenz, Tokenverbrauch und Verfügbarkeit wider. Intelligenz messen sie nicht in einem universellen Sinn.
-- **Provider können ausfallen.** Keys laufen ab, Quoten ändern sich, APIs liefern 429 und lokale Modelle laufen mit der Geschwindigkeit deiner Hardware.
-- **Docker ersetzt keine Host-Sicherheit.** Der schreibbare Workspace bleibt bewusst eine explizite Grenze.
+- **Mehrbenutzerbetrieb:** SQLite und der Daemon sind für einen lokalen Betreiber gedacht. Kein großer Firmenserver mit 400 Leuten und einem gemeinsamen Mauszeiger.
+- **Authentifizierung:** Die API bindet standardmäßig an Loopback, hat aber keine Authentifizierung. Nicht öffentlich freigeben.
+- **Wahrheit erkennen:** Ein valider Contract beweist, dass die Pflichtfelder da sind. Er beweist nicht, dass der Agent keinen Quatsch erzählt. Diff und Trace prüfen.
+- **Wunder-Routing:** Die Scores sind Heuristiken. Ein Modell mit gutem Score kann morgen trotzdem einen schlechten Tag haben.
+- **Provider kontrollieren:** Keys laufen ab, Quoten ändern sich, APIs liefern 429. Lokale Modelle sind so schnell wie deine Hardware. Die Factory kann sie anfeuern, aber nicht anschieben.
 
-FACTORY meldet, wenn ein Job blockiert, ein Contract ungültig ist oder ein Test nicht starten konnte. Sie kann ein Modell nicht davon abhalten, selbstbewusst Unsinn zu erzählen. Diese Branche hat schließlich auch Traditionen.
+Kurz gesagt: FACTORY kann Arbeit organisieren, Grenzen durchsetzen und Ergebnisse nachvollziehbar machen. Sie kann keine dumme Antwort in eine gute verwandeln, nur weil sie in einer hübschen JSON-Hülle steckt.
 
-## Dokumentation
+## Wo liegt was?
 
-- [Factory-Runtime-Handbuch](factory/README.md) — HTTP API, MCP, Persistenz, Provider-Setup, Docker, Exit-Codes und Grenzen.
-- [Interne Hooks und Guard-Regeln](factory/hooks/README.md) — Rollenrechte, Pfadschutz, Freigaben und optionaler IDE-Adapter.
-- [Leitstand-Design](factory/ui/DESIGN.md) — UI-Aufbau und Designentscheidungen.
-- [Daemon-Skill](skill/factory-daemon/SKILL.md) — wie Agenten die Runtime verwenden sollen.
-- [Acceptance-Contract](skill/acceptance-contract.md) — erwarteter Output-Vertrag für Jobs.
-- [Aktueller Entwicklungsstand](todo.md) — Implementierungsnotizen, geprüftes Verhalten und offene Grenzen.
+- [Das Runtime-Handbuch](factory/README.md) — API, MCP, Datenbank, Provider, Docker und die etwas längere Gebrauchsanweisung.
+- [Die internen Hooks](factory/hooks/README.md) — wer was darf und wer besser die Finger davon lässt.
+- [Das Leitstand-Design](factory/ui/DESIGN.md) — wie die Oberfläche gedacht ist.
+- [Der Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten. Ja, auch Roboter brauchen Handbücher.
+- [Der Acceptance-Contract](skill/acceptance-contract.md) — was ein Job abliefern muss, bevor er sich auf die Couch legt.
+- [Der aktuelle Entwicklungsstand](todo.md) — erledigte Arbeit, Belege und offene Baustellen. Der Teil, den Marketingabteilungen gern vergessen.
 
 ---
 
 <p align="center">
   <strong>FACTORY</strong><br>
-  <sub>Sie glaubt nicht an deine Deadline. Sie speichert sie trotzdem.</sub>
+  <sub>Dein Agent sagt „fertig“. FACTORY fragt: „Belege?“</sub>
 </p>
