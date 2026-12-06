@@ -205,6 +205,33 @@ if (!releaseRow) {
 }
 report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (345 + 296/173/90/101)')
 
+// (c) Prosa-Groessen: Zeilen mit genau einem Pfad und genau einer
+// "N Zeilen"-Angabe. Mehrdeutige Zeilen (mehrere Pfade oder Zahlen) bleiben
+// draussen — geraten wird nicht; die Release-Zeile hat ihre eigene Pruefung.
+const proseFaults = []
+let proseChecked = 0
+for (const row of doc.split('\n')) {
+  if (row === releaseRow) continue
+  const paths = [...row.matchAll(/`([^`{}]+\.(?:mjs|js))`/g)].map((match) => match[1])
+  const sizes = [...row.matchAll(/(\d+)\s+Zeilen/g)].map((match) => Number(match[1]))
+  if (paths.length !== 1 || sizes.length !== 1) continue
+  const rel = resolveRef(paths[0])
+  if (!rel) { proseFaults.push(`${paths[0]}: Datei fehlt`); continue }
+  proseChecked += 1
+  const actual = lineCount(rel)
+  if (actual !== sizes[0]) proseFaults.push(`${paths[0]}: Dokument ${sizes[0]} Zeilen, Baum ${actual}`)
+}
+report('docs.size_prose', proseFaults, `${proseChecked} Prosa-Groessenangaben`)
+
+// (d) Der Monolith: "920 Zeilen, aufgeteilt in vier Bloecke" — die Zeile
+// nennt keinen Pfad, also braucht sie ihre eigene Behauptung.
+const monolithClaim = claim(/(\d+) Zeilen, aufgeteilt in/)
+report('docs.orchestrator_size',
+  !monolithClaim || Number(monolithClaim[0]) !== lineCount('factory/lib/orchestrator.mjs')
+    ? [`Dokument ${monolithClaim ? monolithClaim[0] : 'ohne Angabe'}, Baum ${lineCount('factory/lib/orchestrator.mjs')} Zeilen`]
+    : [],
+  `${lineCount('factory/lib/orchestrator.mjs')} Zeilen orchestrator.mjs`)
+
 // --- 4. Anker mit Sollinhalt --------------------------------------------
 // Die tragenden Anker des Dokuments. Der Sollinhalt ist die halbe Miete: eine
 // Zeile, die es noch gibt, aber inzwischen etwas anderes enthaelt, ist keine

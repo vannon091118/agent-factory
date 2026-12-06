@@ -79,8 +79,9 @@ Wahrheit.
 
 Damit sie nicht verrottet, misst `npm run test:docs`
 (`factory/test/docs-architektur.mjs`) Modulzahl, UI-Module, Zahl der Einstiege,
-Zyklusfreiheit, Größenangaben (inklusive der Release-Zeile) und jeden
-Zeilenanker gegen den Baum und wird bei Abweichung rot. Der Check ist
+Zyklusfreiheit, jede `N Zeilen`-Angabe (Einstiegstabelle, Prosa,
+Release-Zeile) und jeden Zeilenanker gegen den Baum und wird bei Abweichung
+rot. Der Check ist
 eigenständig und hängt bewusst nicht im Gate: die `EXPECTED`-Zahlen in
 `test/verify.mjs` bleiben unverändert.
 
