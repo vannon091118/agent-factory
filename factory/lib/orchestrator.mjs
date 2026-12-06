@@ -24,7 +24,7 @@ import { ensureAgent, agentsList as agentsListIn, retireAgentIn, spawnAgentIn } 
 import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 import { boundWorkspace, sessionDigest, recordSessionNote, getSession } from './session-repo.mjs'
 import { getWorkspace } from './workspaces.mjs'
-import { advanceMissions, missionSummary } from './mission.mjs'
+import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
 import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
 import { MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
@@ -80,10 +80,11 @@ function hasAnyChild(jobId) {
 
 // Nur terminale Kinder duerfen in den Resume-Prompt. Ein laufendes Kind ist
 // kein Ergebnis; der Manager bleibt dann weiter im Wartezustand.
-function delegationReport(jobId) {
+function delegationReport(jobId, budget = 8000) {
   const rows = directChildren(jobId).filter((row) => !['queued', 'running', 'waiting'].includes(row.state))
   if (!rows.length) return '- keine terminalen Kind-Jobs'
   const parts = []
+  const omitted = []
   let total = 0
   for (const row of rows) {
     let contract = null
@@ -91,22 +92,37 @@ function delegationReport(jobId) {
     const summary = String(contract?.summary || '').trim()
     const body = String(row.result_preview || summary || '(kein Ergebnis)').trim()
     const text = `[${row.role}] ${row.id} · ${row.state}/${row.status || '-'} · exit ${row.exit ?? '-'}\n${body.slice(0, 1600)}`
-    if (total + text.length > 8000) break
+    // Frueher: break bei 8000. Ab dem sechsten Kind fehlten dem Manager
+    // Ergebnisse ersatzlos, und der Bericht sah vollstaendig aus. Jetzt wird
+    // jedes ausgelassene Kind benannt und bleibt per read_job_result ladbar.
+    if (total + text.length > budget) {
+      omitted.push(`${row.role}:${row.id}/${row.state}`)
+      continue
+    }
     parts.push(text)
     total += text.length
+  }
+  if (omitted.length) {
+    parts.push(`[${omitted.length} WEITERE ERGEBNISSE NICHT IM PROMPT: ${omitted.join(', ')} — vollstaendig per read_job_result abrufbar. Als offen behandeln, nicht als erledigt.]`)
   }
   return parts.join('\n\n')
 }
 
-function resumeNote(round, report) {
-  return [
+function resumeNote(round, report, context = null) {
+  const lines = [
     `DELEGATIONS-RUNDE ${round}: Deine direkt delegierten Jobs sind terminal.`,
     'Ergebnisse:',
     report,
     '',
-    'Pruefe den urspruenglichen Auftrag gegen diese Ergebnisse. Ist er noch nicht erfuellt, delegiere gezielte Reparaturen per dispatch_job/dispatch_jobs. Ist er erfuellt, liefere den finalen Contract.',
-    'Erfinde keine Ergebnisse. Offene oder fehlgeschlagene Punkte bleiben offen und gehoeren in den Contract.',
-  ].join('\n')
+  ]
+  // Der Resume-Prompt enthielt frueher nur Kind-Ergebnisse. Das Modell musste
+  // den Auftrag aus dem Gedaechtnis rekonstruieren; jetzt steht er drin.
+  if (context?.goal) lines.push(`DEIN AUFTRAG (unveraendert gueltig): ${String(context.goal).slice(0, 1500)}`)
+  if (context?.scope) lines.push(`SCOPE (Revision ${context.revision || 1}): ${String(context.scope).slice(0, 1500)}`)
+  if (context?.acceptance) lines.push(`ABNAHME: ${String(context.acceptance).slice(0, 800)}`)
+  lines.push('Pruefe den urspruenglichen Auftrag gegen diese Ergebnisse. Ist er noch nicht erfuellt, delegiere gezielte Reparaturen per dispatch_job/dispatch_jobs. Ist er erfuellt, liefere den finalen Contract.')
+  lines.push('Erfinde keine Ergebnisse. Offene oder fehlgeschlagene Punkte bleiben offen und gehoeren in den Contract.')
+  return lines.join('\n')
 }
 
 // Ein wartender Manager belegt keinen Worker. Sobald kein direktes Kind mehr
@@ -158,18 +174,63 @@ function delegationWaitTimeoutMs() {
 
 function markManagerIdle(agent, jobId, round, active = activeChildren(jobId)) {
   if (!agent || agent.state !== 'active') return
+  // "Wartet" allein ist keine Auskunft. Der Status nennt jetzt Stufe und die
+  // Kinder, auf die tatsaechlich gewartet wird.
+  const stageCtx = missionContextForJob(jobId)
+  const kinder = active.map((child) => `${child.role}:${child.id}`)
   saveAgentStatus(agent, {
     state: 'idle',
-    summary: `Wartet auf Aktivitaet der Kind-Jobs (Runde ${Number(round) || 0}).`,
-    openTasks: JSON.stringify(active.map((child) => `${child.role}:${child.id}`)),
+    summary: [
+      `Wartet (Runde ${Number(round) || 0})`,
+      stageCtx ? `Stufe ${stageCtx.stage}` : null,
+      kinder.length ? `aktiv: ${kinder.map((entry) => entry.split(':')[0]).join(', ')}` : 'keine aktiven Kinder',
+    ].filter(Boolean).join(' · '),
+    openTasks: JSON.stringify(kinder),
     knownIssues: '[]',
     checked: '[]',
-    handoff: 'Heartbeat haelt den Manager am Leben; Kind-Ende weckt ihn.',
+    handoff: 'Heartbeat haelt den Manager am Leben; Kind-Ende oder Nutzernachricht weckt ihn.',
   }, jobId)
 }
 
 function clearWait(jobId) {
   run('DELETE FROM job_waits WHERE job_id = ?', jobId)
+}
+
+// --- Nutzerkanal in einen Job --------------------------------------------
+// Ein wartender Manager hat keinen LLM-Loop. Nachrichten werden deshalb
+// persistiert und beim naechsten Resume als eigene User-Message zugestellt.
+function inboxRows(jobId) {
+  return all(
+    `SELECT id, source, body, created_at FROM job_inbox
+      WHERE job_id = ? AND consumed_at IS NULL ORDER BY created_at ASC, rowid ASC LIMIT 20`,
+    jobId,
+  )
+}
+
+function consumeInbox(rows) {
+  if (!rows.length) return
+  const at = nowIso()
+  tx(() => {
+    for (const row of rows) run('UPDATE job_inbox SET consumed_at = ? WHERE id = ?', at, row.id)
+  })
+}
+
+function inboxNote(jobId) {
+  const rows = inboxRows(jobId)
+  if (!rows.length) return null
+  consumeInbox(rows)
+  const text = rows
+    .map((row) => `[${row.source} · ${row.created_at}] ${String(row.body || '').slice(0, 4000)}`)
+    .join('\n\n')
+  return `NACHRICHT VOM NUTZER (waehrend der Delegation eingegangen):\n${text}\n\nBehandle das als verbindliche Scope-Korrektur. Wenn der Auftrag dadurch anders ist, delegiere neu statt den alten Auftrag zu wiederholen.`
+}
+
+function boardWakeText(event, payload = {}) {
+  return [
+    `Board-Aktivitaet (${event.type}) im Thread ${payload.threadId || 'unbekannt'}.`,
+    'Lies den Thread und den offenen Punkt. Aendert er den Auftrag, passe Scope und Delegation an und delegiere neu; sonst melde blocked mit Grund.',
+    'Kein blosser Statusbericht, keine erfundene Erledigung.',
+  ].join('\n')
 }
 
 // Eine Reparatur ist ein spaeterer erfolgreicher Job derselben Rolle unter
@@ -319,9 +380,32 @@ async function managerHeartbeat(lead) {
   if (boardWake) {
     let payload = {}
     try { payload = JSON.parse(boardWake.data || '{}') } catch {}
-    const activeLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state IN ('queued', 'running', 'waiting') LIMIT 1`)
+    // Ein *laufender* Manager bekommt die Nachricht ueber den stepHook. Ein
+    // *wartender* hat keinen Loop: er braucht sie in der Inbox plus Wake.
+    // Frueher zaehlte 'waiting' als aktiv, also lag der Ping bis zum
+    // Missionsende im Parkplatz und der Nutzer hoerte nichts.
+    const activeLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state IN ('queued', 'running') LIMIT 1`)
+    const waitingLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state = 'waiting' ORDER BY created_at ASC LIMIT 1`)
     const session = get(`SELECT id FROM sessions WHERE state = 'active' ORDER BY updated_at DESC LIMIT 1`)
-    if (!activeLead && session) {
+    if (!activeLead && waitingLead && session) {
+      try {
+        const delivered = await messageJob(waitingLead.id, {
+          body: boardWakeText(boardWake, payload),
+          source: 'board',
+        })
+        setPendingBoardWake(null)
+        activityWake = { id: waitingLead.id, woken: delivered.woken }
+        await trace('manager.activity_delivered', {
+          jobId: waitingLead.id,
+          quelle: boardWake.type,
+          threadId: payload.threadId || null,
+          woken: delivered.woken,
+          eventSeq: boardWake.seq,
+        })
+      } catch (error) {
+        await trace('manager.activity_wake_error', { type: boardWake.type, fehler: error.message })
+      }
+    } else if (!activeLead && session) {
       try {
         activityWake = await enqueue({
           role: 'orchestrator',
@@ -543,7 +627,16 @@ function trimContext(job, limitBytes) {
   const contextBytes = Buffer.byteLength(job.context || '', 'utf8')
   if (taskBytes + contextBytes <= limitBytes) return { trimmed: false }
   const keep = Math.max(0, limitBytes - taskBytes - 500)
-  job.context = (job.context || '').slice(-keep)
+  const marker = `\n[KONTEXT GEKUERZT: ${contextBytes} B > ${keep} B; Kopf und Ende bleiben, Mitte entfernt]\n`
+  const usable = Math.max(0, keep - Buffer.byteLength(marker, 'utf8'))
+  const headBytes = Math.floor(usable * 0.4)
+  const tailBytes = Math.max(0, usable - headBytes)
+  const raw = Buffer.from(job.context || '', 'utf8')
+  // Frueher: slice(-keep). Das schnitt den Kopf weg — also den Scope- und
+  // Abnahmeblock, den der Parent bewusst nach vorne schreibt.
+  const head = raw.subarray(0, headBytes).toString('utf8')
+  const tail = tailBytes > 0 ? raw.subarray(Math.max(0, raw.length - tailBytes)).toString('utf8') : ''
+  job.context = `${head}${marker}${tail}`
   job.trimmed = true
   return { trimmed: true, before: contextBytes, after: Buffer.byteLength(job.context, 'utf8') }
 }
@@ -672,7 +765,10 @@ async function runJob(job) {
   )
   const trim = trimContext(job, hardLimit)
   if (trim.trimmed) {
-    setJob(job.id, { context: job.context, trimmed: 1 })
+    // Nur markieren, nicht zurueckschreiben: der Originalkontext bleibt in der
+    // DB. Sonst ist der Scope nach der ersten Kuerzung dauerhaft weg und ein
+    // Retry startet mit dem amputierten Kontext.
+    setJob(job.id, { trimmed: 1 })
     await trace('orchestrator.adjust', {
       jobId: job.id,
       role: job.role,
@@ -727,8 +823,38 @@ async function runJob(job) {
     })
   }
   const prompt = fitPromptText(routeUserPrompt(job, session?.text || ''), promptLimit)
-  if (systemBytes + prompt.bytes > hardLimit) {
-    await trace('context.overflow', { jobId: job.id, systemBytes, promptBytes: prompt.bytes, limit: hardLimit })
+  // Resume-Bericht und Nutzernachrichten liegen im selben Budget. Frueher lief
+  // die Overflow-Pruefung davor und der Bericht kam ungeprueft obendrauf.
+  const remaining = Math.max(0, hardLimit - systemBytes - prompt.bytes)
+  const missionCtx = missionContextForJob(job.id)
+  const inboxText = remaining > 400 ? inboxNote(job.id) : null
+  const inboxFitted = inboxText
+    ? fitPromptText(inboxText, Math.max(200, Math.floor(remaining * 0.6)))
+    : null
+  const inboxBytes = Buffer.byteLength(inboxFitted?.text || '', 'utf8')
+  const reportBudget = Math.max(0, remaining - inboxBytes - 900)
+  let resumeText = null
+  if (previousWait) {
+    if (reportBudget > 400) {
+      resumeText = fitPromptText(
+        resumeNote(Number(previousWait.rounds) || 0, delegationReport(job.id, reportBudget), missionCtx),
+        reportBudget,
+      ).text
+    } else if (remaining > 200) {
+      resumeText = `DELEGATIONS-RUNDE ${Number(previousWait.rounds) || 0}: Die Kind-Ergebnisse passen nicht ins Kontextbudget. Lies sie per read_job_result (direkte Kinder), statt sie zu raten.`
+    }
+    if (!resumeText) await trace('job.resume_skipped', { jobId: job.id, role: job.role, grund: 'kontextbudget', remaining })
+  }
+  const used = systemBytes + prompt.bytes + Buffer.byteLength(resumeText || '', 'utf8') + inboxBytes
+  if (used > hardLimit) {
+    await trace('context.overflow', {
+      jobId: job.id,
+      systemBytes,
+      promptBytes: prompt.bytes,
+      resumeBytes: Buffer.byteLength(resumeText || '', 'utf8'),
+      inboxBytes,
+      limit: hardLimit,
+    })
     releaseRoute(selection)
     throw Object.assign(new Error('Kontextbudget kann nicht eingehalten werden'), { code: 'context_overflow' })
   }
@@ -737,26 +863,37 @@ async function runJob(job) {
     sessionId: job.sessionId || null,
     bytes: prompt.bytes,
     systemBytes,
-    totalBytes: systemBytes + prompt.bytes,
+    totalBytes: used,
     limit: hardLimit,
     trimmed: prompt.trimmed,
-    overflow: systemBytes + prompt.bytes > hardLimit,
+    overflow: false,
     sessionBytes: session?.bytes || 0,
+    resumeBytes: Buffer.byteLength(resumeText || '', 'utf8'),
+    inboxBytes,
   })
   const messages = [
     { role: 'system', content: systemContent },
     { role: 'user', content: prompt.text },
   ]
-  if (previousWait) {
-    const report = delegationReport(job.id)
-    const note = resumeNote(Number(previousWait.rounds) || 0, report)
-    messages.push({ role: 'user', content: note })
+  if (resumeText) {
+    messages.push({ role: 'user', content: resumeText })
     await trace('job.resume_context', {
       jobId: job.id,
       role: job.role,
       runde: Number(previousWait.rounds) || 0,
       kinder: directChildren(job.id).length,
-      zeichen: note.length,
+      zeichen: resumeText.length,
+      budget: reportBudget,
+      zielImPrompt: Boolean(missionCtx?.goal),
+    })
+  }
+  if (inboxFitted) {
+    messages.push({ role: 'user', content: inboxFitted.text })
+    await trace('job.inbox_delivered', {
+      jobId: job.id,
+      role: job.role,
+      zeichen: inboxFitted.text.length,
+      gekuerzt: inboxFitted.trimmed,
     })
   }
   const seenNotes = new Set()
@@ -785,9 +922,26 @@ async function runJob(job) {
       workspaceName: job.workspace || null,
       workspaceReadOnly: job.workspaceReadOnly === true,
       stepHook: async () => {
-        const note = [freshBoardNotes(job, seenNotes), freshApprovalNote(job, seenApprovals)].filter(Boolean).join('\n') || null
+        const parts = []
+        const board = freshBoardNotes(job, seenNotes)
+        if (board) parts.push(board)
+        const approval = freshApprovalNote(job, seenApprovals)
+        if (approval) parts.push(approval)
+        // Der Nutzerkanal wirkt auch mid-turn, nicht erst beim Resume.
+        const inbox = inboxNote(job.id)
+        if (inbox) parts.push(inbox)
+        // Abbruch kann waehrend des Laufs angefordert werden. Wir koennen den
+        // laufenden Provider-Call nicht abschneiden, aber der Job endet danach
+        // als cancelled statt als Erfolg.
+        if (Number(get('SELECT cancel_requested FROM jobs WHERE id = ?', job.id)?.cancel_requested || 0) === 1) {
+          parts.push('ABBRUCH ANGEFORDERT vom Nutzer. Beende die Arbeit jetzt: kein neuer Job, keine Reparatur. Liefere einen Contract mit status invalid_output und dem Grund "vom Nutzer abgebrochen".')
+        }
+        const note = parts.length ? parts.join('\n\n') : null
         // Auch in die aeussere Retry-Historie, nicht nur in die Kopie dieses Chats.
-        if (note) messages.push({ role: 'user', content: note })
+        if (note) {
+          messages.push({ role: 'user', content: note })
+          await trace('midturn.note', { jobId: job.id, role: job.role, quellen: parts.length, zeichen: note.length })
+        }
         return note
       },
       })
@@ -924,10 +1078,13 @@ async function runJob(job) {
   }
 
   const finishedAt = nowIso()
+  // Ein Abbruchwunsch ist verbindlich: der Job endet als cancelled, nicht als
+  // complete, nur weil das Modell noch geantwortet hat.
+  const cancelled = Number(get('SELECT cancel_requested FROM jobs WHERE id = ?', job.id)?.cancel_requested || 0) === 1
   const limitReached = /Delegationslimit/.test(contractError || '')
-  const status = limitReached ? 'blocked' : contractError ? 'invalid_contract' : contract?.status || 'blocked'
-  const exit = limitReached ? 96 : contractError ? 95 : statusToExit(contract?.status)
-  const jobState = exit === 0 ? 'complete' : status === 'blocked' ? 'blocked' : 'complete_with_errors'
+  const status = cancelled ? 'cancelled' : limitReached ? 'blocked' : contractError ? 'invalid_contract' : contract?.status || 'blocked'
+  const exit = cancelled ? 98 : limitReached ? 96 : contractError ? 95 : statusToExit(contract?.status)
+  const jobState = cancelled ? 'cancelled' : exit === 0 ? 'complete' : status === 'blocked' ? 'blocked' : 'complete_with_errors'
   const usage = result?.usage || null
   const tokens = (usage?.prompt_tokens || 0) + (usage?.completion_tokens || 0)
 
@@ -1251,6 +1408,73 @@ export async function releaseJob(id, input = {}) {
   return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))
 }
 
+// Der Nutzer spricht mit einem laufenden oder wartenden Manager. Die Nachricht
+// wird persistiert, damit sie einen Neustart ueberlebt, und beim naechsten
+// Schritt/Resume als User-Message zugestellt.
+export async function messageJob(id, input = {}) {
+  const row = get('SELECT * FROM jobs WHERE id = ?', id)
+  if (!row) throw Object.assign(new Error('Job unbekannt'), { code: 'not_found' })
+  const body = String(input.body || '').trim()
+  if (!body) throw Object.assign(new Error('body fehlt'), { code: 'bad_request' })
+  if (['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired', 'invalid_contract'].includes(row.state)) {
+    throw Object.assign(new Error(`Job ist terminal (${row.state}); Nachricht nicht zustellbar`), { code: 'job_terminal' })
+  }
+  const at = nowIso()
+  const inboxId = newId('msg')
+  run(
+    'INSERT INTO job_inbox(id, job_id, source, body, created_at) VALUES (?, ?, ?, ?, ?)',
+    inboxId,
+    id,
+    String(input.source || 'user').slice(0, 40),
+    body.slice(0, 8000),
+    at,
+  )
+  // Ein wartender Manager belegt keinen Worker. Ohne Wake bleibt die Nachricht
+  // bis zum naechsten Kind-Ende liegen; hat er noch aktive Kinder, ist genau
+  // das richtig und der Wake scheitert bewusst.
+  const woken = row.state === 'waiting' ? await wakeParent(id, 'user_message') : false
+  await trace('user.message', {
+    jobId: id,
+    role: row.role,
+    inboxId,
+    source: String(input.source || 'user'),
+    woken,
+    zeichen: body.length,
+  })
+  return {
+    jobId: id,
+    inboxId,
+    state: get('SELECT state FROM jobs WHERE id = ?', id)?.state || row.state,
+    woken,
+    delivered: false,
+  }
+}
+
+// Abbruch: queued/waiting werden sofort terminal, ein laufender Job bekommt
+// ein Flag. Der stepHook liest es und beendet den Job als cancelled.
+export async function cancelJob(id, input = {}) {
+  const row = get('SELECT * FROM jobs WHERE id = ?', id)
+  if (!row) throw Object.assign(new Error('Job unbekannt'), { code: 'not_found' })
+  const reason = String(input.reason || 'Vom Nutzer abgebrochen').slice(0, 400)
+  if (['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired'].includes(row.state)) {
+    return jobFromRow(row)
+  }
+  const at = nowIso()
+  if (row.state === 'running') {
+    run('UPDATE jobs SET cancel_requested = 1, error = ? WHERE id = ?', reason, id)
+    await trace('job.cancel_requested', { jobId: id, role: row.role, reason })
+    return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))
+  }
+  run(
+    `UPDATE jobs SET state = 'cancelled', status = 'cancelled', exit = 98, error = ?, finished_at = ? WHERE id = ?`,
+    reason, at, id,
+  )
+  clearWait(id)
+  await trace('job.cancel', { jobId: id, role: row.role, reason, vorher: row.state })
+  await wakeParent(row.parent_id, 'child_end')
+  return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))
+}
+
 export async function boardPost(input) {
   return boardPostIn(input, enqueue)
 }
@@ -1419,6 +1643,10 @@ export function status() {
       state: j.state,
       status: j.status || null,
       exit: j.exit ?? null,
+      // Ohne error im Status-Payload kann die UI einen blockierten Job nicht
+      // erklaeren; sie zeigte nur "blocked · exit 96" ohne Grund.
+      error: j.error || null,
+      cancelRequested: Boolean(j.cancelRequested),
       createdAt: j.createdAt,
       finishedAt: j.finishedAt || null,
       threadId: j.threadId || null,

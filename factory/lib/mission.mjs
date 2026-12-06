@@ -3,7 +3,7 @@
 // der wiederum nur delegiert. Der Heartbeat schiebt die Mission weiter, sobald
 // der komplette Job-Baum einer Phase terminal ist.
 import { all, get, run, tx } from './db.mjs'
-import { nowIso, newId } from './store.mjs'
+import { config, nowIso, newId } from './store.mjs'
 import { getSession } from './session-repo.mjs'
 import { trace } from './trace.mjs'
 import { armSessionRelease } from './release-service.mjs'
@@ -48,8 +48,22 @@ export const MISSION_STAGES = [
   },
 ]
 
+// Welche Spezialisten eine Stufe tatsaechlich braucht. Vorher war das nur ein
+// Satz Prosa ("adversarial pruefen") bei identischer Rollenmenge fuer alle
+// Stufen; jetzt steht die Rollenabsicht im Prompt und der Graph kann sie tragen.
+const STAGE_ROLES = {
+  plan: ['thinker', 'atomizer'],
+  'plan-review': ['red-team', 'static-analyst'],
+  implement: ['code-researcher', 'code-searcher', 'editor', 'crosscheck', 'test-agent'],
+  'adversarial-review': ['red-team', 'static-analyst', 'crosscheck'],
+  harden: ['editor', 'test-agent', 'static-analyst'],
+  'final-gate': ['crosscheck', 'static-analyst'],
+  push: [],
+}
+
 function promptFor(mission, index, previous = []) {
   const stage = MISSION_STAGES[index]
+  const roles = STAGE_ROLES[stage.id] || []
   const history = previous.length
     ? previous.map((p) => `- ${p.stage}: ${String(p.result || '').slice(0, 4000)}`).join('\n')
     : '- keine Vorphase'
@@ -58,10 +72,17 @@ function promptFor(mission, index, previous = []) {
     '',
     `CEO-ZIEL: ${mission.goal}`,
     '',
+    ...(mission.scope ? [`SCOPE (Revision ${mission.revision || 1}): ${mission.scope}`] : []),
+    ...(mission.acceptance ? [`ABNAHME: ${mission.acceptance}`] : []),
+    '',
     `AUFTRAG DIESER STUFE: ${stage.instruction}`,
     '',
     'Du bist der Lead Developer und Projektmanager. Du löst nichts selbst: du delegierst per dispatch_job (einzeln) oder dispatch_jobs (1–12 Jobs atomar) an einen Abteilungsmanager; dieser delegiert an Teamleads; Teamleads an Entwickler/QA.',
-    `Pflicht: scope und acceptance im Contract. Die Stufe ist erst fertig, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist.`,
+    `Rollen fuer diese Stufe (ueber die Ebenen): ${roles.length ? roles.join(', ') : 'keine (Gate-Stufe)'}.`,
+    'Pflicht: scope und acceptance im Contract. Die Stufe ist erst fertig, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist.',
+    'Pflicht: mindestens EIN Zwischenbericht pro Stufe per report_progress — sobald der erste Kind-Job terminal ist oder ein Blocker auftaucht. Ein Bericht ohne Delegation zaehlt nicht.',
+    'Der Nutzer kann dir jederzeit eine NACHRICHT schicken; sie kommt als User-Message. Behandle sie als verbindliche Scope-Korrektur: passe die Delegation an, statt den alten Auftrag zu wiederholen. Aenderst du den Scope dadurch, gehoert das in den Contract.',
+    'Was nicht in dein Prompt-Budget passt, wird als ausgelassen markiert. Lies es per read_job_result, statt es zu erfinden.',
     'Kein Push in dieser Stufe. Keine erfundenen Testergebnisse.',
     '',
     'BISHERIGE STUFEN:',
@@ -75,17 +96,167 @@ function stageRows(missionId) {
 
 export function missionFromRows(row, stages = stageRows(row.id)) {
   if (!row) return null
+  const reports = all(
+    'SELECT * FROM mission_reports WHERE mission_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 20',
+    row.id,
+  )
   return {
     id: row.id,
     sessionId: row.session_id,
     goal: row.goal,
+    // Scope und Abnahme sind jetzt versionierte Felder der Mission, nicht nur
+    // ein Satz im Contract eines Jobs.
+    scope: row.scope || '',
+    acceptance: row.acceptance || '',
+    revision: Number(row.revision) || 1,
     state: row.state,
     stage: row.stage,
     stageIndex: Number(row.stage_index) || 0,
-    stages: stages.map((s) => ({ stage: s.stage, state: s.state, jobId: s.job_id, error: s.error, updatedAt: s.updated_at })),
+    stages: stages.map((s) => {
+      const started = s.started_at ? new Date(s.started_at).getTime() : 0
+      const ended = s.updated_at ? new Date(s.updated_at).getTime() : 0
+      const terminal = ['complete', 'blocked', 'failed'].includes(s.state)
+      const durationMs = started && ended && (terminal || ended > started) ? Math.max(0, ended - started) : 0
+      return {
+        stage: s.stage,
+        state: s.state,
+        jobId: s.job_id,
+        error: s.error,
+        report: s.report || '',
+        startedAt: s.started_at,
+        updatedAt: s.updated_at,
+        durationMs,
+      }
+    }),
+    reports: reports.map((r) => ({
+      id: r.id,
+      stage: r.stage,
+      jobId: r.job_id,
+      source: r.source,
+      body: r.body,
+      createdAt: r.created_at,
+    })).reverse(),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
+}
+
+// Zwischenbericht: eigener Strom, nicht Contract-Beigabe. Ein Bericht ist
+// jederzeit moeglich, auch mitten in der Delegation.
+export async function reportStage(missionId, stage, body, source = 'runtime', jobId = null) {
+  const text = String(body || '').trim()
+  if (!text) return null
+  const at = nowIso()
+  const id = newId('report')
+  const capped = text.slice(0, 4000)
+  tx(() => {
+    run(
+      'INSERT INTO mission_reports(id, mission_id, stage, job_id, source, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      id, missionId, stage, jobId, String(source).slice(0, 40), capped, at,
+    )
+    run(
+      'UPDATE mission_stages SET report = ?, updated_at = ? WHERE mission_id = ? AND stage = ?',
+      capped, at, missionId, stage,
+    )
+  })
+  await trace('mission.report', { missionId, stage, source, jobId, zeichen: text.length })
+  return id
+}
+
+// Welche Mission (und Stufe) haengt an diesem Job? Der Weg geht ueber die
+// Elternkette zu mission_stages.job_id — dafuer braucht jobs keine neue Spalte,
+// und ein Kind erbt den Missionsbezug ohne Zusatzplumbing.
+export function missionContextForJob(jobId) {
+  let current = jobId
+  for (let depth = 0; depth < 8 && current; depth += 1) {
+    const stage = get('SELECT mission_id, stage FROM mission_stages WHERE job_id = ? LIMIT 1', current)
+    if (stage) {
+      const mission = getMission(stage.mission_id)
+      if (mission) {
+        return {
+          missionId: mission.id,
+          stage: mission.stage,
+          goal: mission.goal,
+          scope: mission.scope,
+          acceptance: mission.acceptance,
+          revision: mission.revision,
+        }
+      }
+    }
+    current = get('SELECT parent_id FROM jobs WHERE id = ?', current)?.parent_id || null
+  }
+  return null
+}
+
+// Werkzeugkoerper fuer report_progress. Ohne Mission landet der Bericht im
+// Forum, damit er nicht in einem Job-Resultat verschwindet.
+export async function reportProgress(context = {}, args = {}) {
+  const body = String(args.body || '').trim()
+  if (!body) throw Object.assign(new Error('body fehlt'), { code: 'bad_request' })
+  const kind = String(args.kind || 'status')
+  const ctx = context.jobId ? missionContextForJob(context.jobId) : null
+  if (ctx) {
+    await reportStage(ctx.missionId, ctx.stage, body, kind, context.jobId)
+    return { missionId: ctx.missionId, stage: ctx.stage, threadId: null, recorded: true }
+  }
+  const { boardPostIn } = await import('./board-repo.mjs')
+  const role = String(context.role || 'agent')
+  const thread = await boardPostIn({
+    author: role,
+    role,
+    title: `Zwischenbericht ${role}`,
+    body,
+    mentions: [],
+  }, async () => { null })
+  return { missionId: null, stage: null, threadId: thread?.id || null, recorded: true }
+}
+
+// Scope-Neuausrichtung. Die Revision ist die Wahrheit; der laufende Manager
+// bekommt die Aenderung als Nachricht, nicht erst die naechste Stufe.
+export async function updateMissionScope(id, input = {}) {
+  const mission = getMission(id)
+  if (!mission) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
+  if (mission.state !== 'running') {
+    throw Object.assign(new Error(`Mission ist ${mission.state}; Scope nur waehrend running aenderbar`), { code: 'bad_request' })
+  }
+  const scope = input.scope === undefined ? mission.scope : String(input.scope || '').trim().slice(0, 8000)
+  const acceptance = input.acceptance === undefined ? mission.acceptance : String(input.acceptance || '').trim().slice(0, 8000)
+  const note = String(input.note || '').trim()
+  const revision = (Number(mission.revision) || 1) + 1
+  const at = nowIso()
+  run(
+    'UPDATE missions SET scope = ?, acceptance = ?, revision = ?, updated_at = ? WHERE id = ?',
+    scope, acceptance, revision, at, id,
+  )
+  const stages = stageRows(id)
+  const index = Number(get('SELECT stage_index FROM missions WHERE id = ?', id)?.stage_index) || 0
+  const current = stages[index]
+  let delivered = null
+  if (current?.job_id) {
+    const { messageJob } = await import('./orchestrator.mjs')
+    try {
+      delivered = await messageJob(current.job_id, {
+        body: [
+          note || 'Der Nutzer hat den Scope neu ausgerichtet.',
+          `SCOPE (Revision ${revision}): ${scope}`,
+          acceptance ? `ABNAHME: ${acceptance}` : '',
+        ].filter(Boolean).join('\n'),
+        source: 'scope',
+      })
+    } catch (error) {
+      await trace('mission.revise_error', { missionId: id, fehler: error.message })
+    }
+  }
+  await reportStage(id, current?.stage || mission.stage, note || `Scope auf Revision ${revision} gesetzt.`, 'user', current?.job_id || null)
+  await trace('mission.revised', {
+    missionId: id,
+    revision,
+    scopeBytes: scope.length,
+    acceptanceBytes: acceptance.length,
+    zugestellt: Boolean(delivered?.inboxId),
+    geweckt: Boolean(delivered?.woken),
+  })
+  return getMission(id)
 }
 
 export function missionsList(limit = 30) {
@@ -106,8 +277,8 @@ async function enqueueStage(mission, index) {
   tx(() => {
     run(`UPDATE missions SET state = 'running', stage = ?, stage_index = ?, updated_at = ? WHERE id = ?`,
       stage.id, index, at, mission.id)
-    run(`UPDATE mission_stages SET state = 'starting', job_id = NULL, error = NULL, updated_at = ? WHERE mission_id = ? AND stage = ?`,
-      at, mission.id, stage.id)
+    run(`UPDATE mission_stages SET state = 'starting', job_id = NULL, error = NULL, report = '', started_at = ?, updated_at = ? WHERE mission_id = ? AND stage = ?`,
+      at, at, mission.id, stage.id)
   })
   const { enqueue } = await import('./orchestrator.mjs')
   const job = await enqueue({
@@ -160,6 +331,11 @@ export async function startMission({ goal, sessionId } = {}) {
     id: newId('mission'),
     session_id: session.id,
     goal: text.slice(0, 12000),
+    // Der Scope ist ein eigenes, versioniertes Feld. Ein eingefrorener
+    // Goal-String liess sich weder anzeigen noch umsteuern.
+    scope: String(goal || text).slice(0, 8000),
+    acceptance: '',
+    revision: 1,
     state: 'running',
     stage: MISSION_STAGES[0].id,
     stage_index: 0,
@@ -167,9 +343,10 @@ export async function startMission({ goal, sessionId } = {}) {
     updated_at: at,
   }
   tx(() => {
-    run(`INSERT INTO missions(id, session_id, goal, state, stage, stage_index, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      mission.id, mission.session_id, mission.goal, mission.state, mission.stage, mission.stage_index, mission.created_at, mission.updated_at)
+    run(`INSERT INTO missions(id, session_id, goal, scope, acceptance, revision, state, stage, stage_index, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      mission.id, mission.session_id, mission.goal, mission.scope, mission.acceptance, mission.revision,
+      mission.state, mission.stage, mission.stage_index, mission.created_at, mission.updated_at)
     for (const stage of MISSION_STAGES) {
       run(`INSERT INTO mission_stages(mission_id, stage, state, updated_at) VALUES (?, ?, 'pending', ?)`,
         mission.id, stage.id, at)
@@ -197,7 +374,7 @@ function treeState(jobId) {
   // Worker freigegeben. Die Stufe darf erst weiterziehen, wenn er nach dem
   // Kind-Ende wieder aufgenommen und final abgenommen wurde.
   const active = rows.filter((r) => r.state === 'queued' || r.state === 'running' || r.state === 'waiting').length
-  const failedRows = rows.filter((r) => ['failed', 'blocked', 'retired', 'complete_with_errors'].includes(r.state) || (r.exit !== null && Number(r.exit) !== 0))
+  const failedRows = rows.filter((r) => ['failed', 'blocked', 'retired', 'complete_with_errors', 'cancelled'].includes(r.state) || (r.exit !== null && Number(r.exit) !== 0))
   // Ein spaeterer erfolgreicher Job derselben Rolle unter demselben Parent ist
   // die Reparatur des Fehlversuchs. Der alte Job bleibt sichtbar, blockiert
   // die Mission aber nicht mehr. Sonst waere "bis erfuellt" nach einem Fehler
@@ -261,6 +438,33 @@ async function blockMission(mission, stage, error, index = null) {
   await trace('mission.blocked', { missionId: mission.id, stage, error })
 }
 
+// Ein haengender Baum ohne Zwischenstand ist der Grund, warum ein 1h-Run
+// stumm wirkt. Der Watchdog schreibt einen Bericht, er toetet nichts: die
+// Entscheidung bleibt beim Nutzer.
+async function reportStall(mission, stage, job) {
+  if (!stage?.started_at) return
+  const stallMs = Math.max(60000, Number(config.missionStageStallMs || 20 * 60 * 1000))
+  const started = new Date(stage.started_at).getTime()
+  if (!Number.isFinite(started)) return
+  const age = Date.now() - started
+  if (age < stallMs) return
+  const last = mission.stall_at ? new Date(mission.stall_at).getTime() : 0
+  if (Number.isFinite(last) && last && Date.now() - last < stallMs) return
+  const aktive = job
+    ? Number(all(`SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ? AND state IN ('queued','running','waiting')`, job.id)[0]?.n || 0)
+    : 0
+  const body = `Stufe ${stage.stage} laeuft seit ${Math.round(age / 60000)} Minuten. Job ${stage.job_id} im Zustand ${job?.state || 'unbekannt'}, ${aktive} aktive Kind-Jobs.`
+  run('UPDATE missions SET stall_at = ? WHERE id = ?', nowIso(), mission.id)
+  await reportStage(mission.id, stage.stage, body, 'watchdog', stage.job_id)
+  await trace('mission.stall', {
+    missionId: mission.id,
+    stage: stage.stage,
+    minutes: Math.round(age / 60000),
+    jobState: job?.state || null,
+    aktive,
+  })
+}
+
 export async function advanceMissions() {
   if (advancing) return []
   advancing = true
@@ -296,6 +500,9 @@ async function advanceMissionsInner() {
       } else continue
     }
     const job = get('SELECT * FROM jobs WHERE id = ?', current.job_id)
+    // Stillstand ist ein Zustand, kein Schweigen. Eine Stufe, die laenger als
+    // missionStageStallMs laeuft, schreibt einen Bericht mit dem, was sie weiss.
+    await reportStall(mission, current, job)
     if (!job || job.state === 'queued' || job.state === 'running' || job.state === 'waiting') continue
     const tree = treeState(job.id)
     if (tree.active > 0) continue
@@ -309,6 +516,7 @@ async function advanceMissionsInner() {
     tx(() => {
       run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
         at, mission.id, current.stage)
+      run('UPDATE missions SET stall_at = NULL WHERE id = ?', mission.id)
     })
     const nextIndex = index + 1
     if (nextIndex >= MISSION_STAGES.length) {

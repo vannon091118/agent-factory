@@ -2,6 +2,7 @@
 import path from 'node:path'
 import { readFile, readdir, stat, lstat, writeFile, mkdir, realpath } from 'node:fs/promises'
 import { ROOT } from './store.mjs'
+import { get } from './db.mjs'
 import { HIERARCHY, MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
 import { repairChild, releaseChild, runApprovedTest } from './self-repair.mjs'
 import { isProtectedPath, isWriteProtectedPath, isWalkSkipped } from './paths.mjs'
@@ -163,6 +164,43 @@ const REPAIR_TOOL_DEF = {
   },
 }
 
+// Ein Manager muss dem Nutzer berichten koennen, ohne seinen Job zu beenden.
+// Sonst gibt es nur den End-Contract pro Stufe — und bei Blockade gar nichts.
+const REPORT_TOOL_DEF = {
+  type: 'function',
+  function: {
+    name: 'report_progress',
+    description: 'Zwischenbericht an den Nutzer, ohne den Job zu beenden. Schreibt in die laufende Mission (falls vorhanden) und sonst ins Forum. Nutze es, sobald ein Kind terminal ist, ein Blocker auftaucht oder du den Scope anpassen musst.',
+    parameters: {
+      type: 'object',
+      properties: {
+        body: { type: 'string', description: 'Kurzbericht: was ist erreicht, was ist offen, was ist blockiert' },
+        kind: { type: 'string', enum: ['status', 'blocker', 'scope'], description: 'Art des Berichts' },
+      },
+      required: ['body'],
+    },
+  },
+}
+
+// Das vollstaendige Ergebnis eines Kindes bleibt ladbar, auch wenn es nicht in
+// das Prompt-Budget gepasst hat. Kein stiller Informationsverlust.
+const READ_RESULT_TOOL_DEF = {
+  type: 'function',
+  function: {
+    name: 'read_job_result',
+    description: 'Liest das vollstaendige Ergebnis eines direkten Kind-Jobs (nicht nur die 1600-Zeichen-Vorschau). Pfad- und zeilenweise nachladbar.',
+    parameters: {
+      type: 'object',
+      properties: {
+        job_id: { type: 'string', description: 'ID des direkten Kind-Jobs' },
+        offset: { type: 'integer', description: 'Zeichenoffset ab 0' },
+        limit: { type: 'integer', description: 'Maximale Zeichen (Standard 12000)' },
+      },
+      required: ['job_id'],
+    },
+  },
+}
+
 export function toolDefsFor(role = '') {
   const roleName = String(role).toLowerCase()
   const defs = WRITE_ROLES.has(roleName) ? [...TOOL_DEFS, ...WRITE_TOOL_DEFS] : [...TOOL_DEFS]
@@ -198,6 +236,8 @@ export function toolDefsFor(role = '') {
     })
     defs.push(RELEASE_TOOL_DEF)
     defs.push(REPAIR_TOOL_DEF)
+    defs.push(REPORT_TOOL_DEF)
+    defs.push(READ_RESULT_TOOL_DEF)
   }
   return defs
 }
@@ -285,6 +325,35 @@ async function resolveWritable(rel, root = ROOT) {
 // internen Guards (PreToolUse/PostToolUse) fail-closed erzwingt.
 async function runTool(name, args = {}, context = {}) {
   if (name === 'dispatch_job' || name === 'dispatch_jobs') return dispatchJobs(context, args)
+  if (name === 'report_progress') {
+    const { reportProgress } = await import('./mission.mjs')
+    return reportProgress(context, args)
+  }
+  if (name === 'read_job_result') {
+    const row = get(
+      'SELECT id, role, parent_id, state, status, exit, result, result_preview FROM jobs WHERE id = ?',
+      String(args.job_id || ''),
+    )
+    if (!row) throw new Error('Job unbekannt')
+    if (!context.jobId) throw new Error('read_job_result braucht einen Parent-Job')
+    if (row.parent_id !== context.jobId) throw new Error('read_job_result nur fuer direkte Kinder')
+    const text = String(row.result || row.result_preview || '')
+    const offset = Math.max(0, Number(args.offset) || 0)
+    const limit = Math.min(20000, Math.max(500, Number(args.limit) || 12000))
+    const slice = text.slice(offset, offset + limit)
+    return {
+      jobId: row.id,
+      role: row.role,
+      state: row.state,
+      status: row.status,
+      exit: row.exit,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      chars: text.length,
+      offset,
+      truncated: offset + limit < text.length,
+      text: clip(slice, limit),
+    }
+  }
   if (name === 'run_test') return runApprovedTest(args, context)
   if (name === 'release_job') return releaseChild(args, context)
   if (name === 'repair_job') return repairChild(args, context)

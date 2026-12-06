@@ -2,7 +2,7 @@ import { $, esc, toast, api } from '/ui/core.js'
 import { openConfig } from '/ui/config.js'
 import { avatar, clock, fmtNum, fmtTime } from '/ui/format.js'
 import { renderGraph } from '/ui/graph.js'
-import { renderBoard, renderJobs, renderRouting } from '/ui/panels.js'
+import { renderBoard, renderJobs, renderMission, renderRouting } from '/ui/panels.js'
 import { eventKind, sessionTurnState } from '/ui/domain.js'
 import { syncRelease } from '/ui/release.js'
 
@@ -50,6 +50,7 @@ async function refresh() {
     $('lg-done').textContent = status.board.done || 0
     renderGraph(status, routing, board, view)
     renderJobs(status)
+    renderMission(status.missions, status)
     renderBoard(board)
     renderRouting(routing, view)
     refreshFailures = 0
@@ -61,7 +62,12 @@ async function refresh() {
 }
 
 function visible(ev) {
-  return view.filter === 'all' || eventKind(ev.type) === view.filter
+  if (view.filter === 'all') return true
+  // Missionen haben eine eigene Spur: eventKind() mappt sie auf 'system', und
+  // ohne diesen Zweig waeren Stufenwechsel und Zwischenberichte im Strom
+  // nicht auffindbar.
+  if (view.filter === 'mission') return String(ev.type || '').startsWith('mission.')
+  return eventKind(ev.type) === view.filter
 }
 
 function addEvent(ev, fresh) {
@@ -72,12 +78,17 @@ function addEvent(ev, fresh) {
   line.dataset.kind = eventKind(ev.type)
   // Routing-Entscheidungen sollen nicht nur als nackter Event-Name erscheinen:
   // Providerwechsel und Grund (z. B. rpm_limit) sind fuer den Nutzer sichtbar.
-  const routingDetail = ev.type.startsWith('routing.')
+  const routingDetail = String(ev.type || '').startsWith('routing.')
     ? [ev.von && ev.nach ? `${ev.von}->${ev.nach}` : ev.provider, ev.modell, ev.grund].filter(Boolean).join(' · ')
+    : ''
+  // Missions-Events tragen Stufe, Bericht und Quelle im Payload. Ohne diesen
+  // Zweig steht in der Strom-Zeile nur der Event-Name und der Grund fehlt.
+  const missionDetail = String(ev.type || '').startsWith('mission.')
+    ? [ev.stage, ev.bericht, ev.hinweis, ev.source].filter(Boolean).join(' · ')
     : ''
   // Status und Routing-Kontext kombinieren: `routing.done` soll nicht nur
   // "200" zeigen, sondern auch den Provider, bei dem der Turn gelandet ist.
-  const detail = ev.werkzeug || ev.art ||
+  const detail = ev.werkzeug || ev.art || missionDetail ||
     (routingDetail ? [routingDetail, ev.status].filter(Boolean).join(' · ') : ev.status) ||
     ev.role || ev.author || ev.hinweis || ''
   const who = ev.jobId || ev.threadId || ''
@@ -97,6 +108,9 @@ async function openJob(id) {
       ['Modell', job.model || '—'],
       ['Erstellt', fmtTime(job.createdAt)],
       ['Beendet', fmtTime(job.finishedAt)],
+      // Ohne diese Zeile steht in der Akte "blocked · exit 96" und der Grund
+      // (Timeout, Contract-Fehler, Abbruch) ist nirgends lesbar.
+      ...(job.error ? [['Fehler', job.error]] : []),
       ['Contract', job.contractError ? 'ungültig: ' + job.contractError : job.contract ? 'ok' : '—'],
       ['Agent', job.agentId || '—'],
       ['Session', job.sessionId || '—'],
@@ -106,7 +120,7 @@ async function openJob(id) {
       ['Thread', job.threadId || '—'],
     ]
     $('drawer-body').innerHTML =
-      '<div class="kv">' + rows.map((r) => '<span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span>').join('') + '</div>' +
+      '<div class="kv">' + rows.map((r) => '<span>' + esc(r[0]) + '</span><span' + (r[0] === 'Fehler' ? ' class="bad"' : '') + '>' + esc(r[1]) + '</span>').join('') + '</div>' +
       '<h2>Auftrag</h2><pre>' + esc(job.task || '') + '</pre>' +
       (job.context ? '<h2>Kontext</h2><pre>' + esc(job.context.slice(0, 4000)) + '</pre>' : '') +
       '<h2>Contract</h2><pre>' + esc(JSON.stringify(job.contract, null, 2) || 'null') + '</pre>' +
@@ -297,6 +311,43 @@ $('boardform').addEventListener('submit', async (e) => {
     $('body').value = ''
     $('mentions').value = ''
     toast('ins Forum geschrieben')
+    refresh()
+  } catch (error) { toast('Fehler: ' + error.message) }
+})
+
+// Steuerkanal aus dem Leitstand in den laufenden Manager. Die Ziel-Job-ID setzt
+// renderMission() auf das Panel; ohne aktiven Orchestrator bleiben die Knoepfe
+// aus, statt ins Leere zu schreiben.
+$('mission-control').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const jobId = $('p-mission')?.dataset?.job
+  const input = $('mission-message')
+  const body = input.value.trim()
+  if (!jobId) { toast('Kein aktiver Orchestrator'); return }
+  if (!body) { input.focus(); return }
+  try {
+    const sent = await api('/api/jobs/' + encodeURIComponent(jobId) + '/message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body }),
+    })
+    input.value = ''
+    toast(sent.woken ? 'zugestellt · Manager geweckt' : 'zugestellt · wird beim Aufwachen gelesen')
+    refresh()
+  } catch (error) { toast('Fehler: ' + error.message) }
+})
+
+$('mission-cancel').addEventListener('click', async () => {
+  const jobId = $('p-mission')?.dataset?.job
+  if (!jobId) { toast('Kein aktiver Orchestrator'); return }
+  if (!confirm('Laufenden Orchestrator abbrechen? Die Kind-Jobs bleiben sichtbar.')) return
+  try {
+    await api('/api/jobs/' + encodeURIComponent(jobId) + '/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'Abbruch im Leitstand' }),
+    })
+    toast('abgebrochen')
     refresh()
   } catch (error) { toast('Fehler: ' + error.message) }
 })

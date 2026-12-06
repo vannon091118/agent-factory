@@ -223,12 +223,19 @@ Für echte Projektarbeit startet `orchestrator` (Default B) eine **autonome Miss
 Planung → adversarialer Plan-Review → Implementierung → adversarialer Review → Härtung →
 Endabnahme → Push. Jede Stufe ist ein Orchestrator-Job; der Heartbeat startet die nächste
 erst, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist. Ein wartender
-Manager zählt dabei als aktiv, nicht als terminal. Der Orchestrator
-implementiert nichts selbst, sondern delegiert per
-`dispatch_job` an `department-manager`, diese an `team-lead`, Teamleads an
-`code-researcher`, `editor`, `crosscheck` oder `test-agent`. Die Hierarchie ist hart
-beschränkt: keine Rolle darf Ebenen überspringen, und nur Managerrollen sehen das
-Delegationswerkzeug. Neben dem Einzelaufruf kann eine Managerrolle mit
+Manager ist weder terminal noch ein Arbeiter: er hält die Stufe offen und belegt keinen
+Worker. Der Orchestrator implementiert nichts selbst, sondern delegiert per
+`dispatch_job` an `department-manager` (in Zerlegungsstufen zusätzlich an `thinker` und
+`atomizer`); Abteilungsmanager delegieren an `team-lead`, `red-team` oder
+`static-analyst`, Teamleads an `code-researcher`, `code-searcher`, `editor`,
+`crosscheck`, `static-analyst`, `test-agent` oder `compress`. Die Ebenen bleiben hart
+beschränkt — keine Rolle springt eine Ebene —, aber die Spezialisten, für die es Prompts
+gibt, sind auch erreichbar. Vorher waren 21 von 28 Rollen im Baum nicht ansprechbar,
+inklusive `red-team`: eine Stufe namens "adversarialer Review" lief durch dieselbe
+Rollenmenge wie die Implementierung, und der Prüfer nahm die Arbeit seines eigenen
+Auftraggebers ab. `gate`, `preflight`, `publish` und `harden` bleiben bewusst außerhalb:
+ihre Rollenprofile sagen "kein Ausführungswerkzeug", sie würden im Baum per Definition
+`blocked` zurückgeben. Neben dem Einzelaufruf kann eine Managerrolle mit
 `dispatch_jobs` 1–12 Kindjobs in **einem** Tool-Call anlegen; der Batch wird vor
 dem ersten Insert vollständig validiert und danach in einer `BEGIN IMMEDIATE`-
 Transaktion atomar geschrieben; auch parallele Batches können den 12er-Deckel
@@ -247,15 +254,46 @@ pro Parent sind höchstens 12 Kinder erlaubt.
 Als Abnahme zählt nicht nur `exit 0`: jede Stufe braucht einen Contract mit `complete`,
 `scope`/`acceptance` und für Implementierung/Review/Härtung/Endabnahme `evidence`; auch die
 Kind-Jobs brauchen passende Contracts. Fehlt das, bleibt die Mission mit Grund stehen.
-Der Prompt der nächsten Stufe enthält die gesammelten Ergebnisse des kompletten Vorstufen-
-Baums (nicht nur den Manager-Contract), damit Implementierung den Plan wirklich erbt.
+Der Prompt der nächsten Stufe enthält die Ergebnisse des Vorstufen-Baums (nicht nur den
+Manager-Contract), damit Implementierung den Plan erbt — aber gedeckelt: 1600 Zeichen pro
+Kind, 8000 insgesamt. Was nicht hineinpasst, wird als ausgelassen markiert und ist per
+`read_job_result` vollständig nachladbar. Stilles Abschneiden gibt es nicht mehr.
 
 Nach jedem Lauf schreibt der Daemon eine gewichtete Notiz in `session_notes`. Der nächste
 Prompt bekommt nur einen Digest innerhalb von `config.sessionContextBytes`, nie das
 Roharchiv; alte Notizen mit geringem Gewicht werden zuerst verdrängt. Zusätzlich wird der
-fertige Prompt gegen `contextMaxBytes` hart gekappt und als `context.prompt` getract. Ein
-Test prüft, dass Digest und Prompt ihr Budget nie überschreiten und die wichtigste Notiz
-überlebt.
+fertige Prompt gegen das Modellbudget gekappt: Kopf und Ende bleiben, die Mitte wird mit
+Marker entfernt, und der Originalkontext bleibt in der Datenbank stehen (vorher
+überschrieb `slice(-keep)` ihn dauerhaft). Der Resume-Bericht liegt im selben Budget wie
+der Prompt; vorher lief die Overflow-Prüfung davor und der Bericht kam ungeprüft obendrauf.
+Alles wird als `context.prompt` getract. Ein Test prüft, dass Digest und Prompt ihr Budget
+nie überschreiten und die wichtigste Notiz überlebt.
+
+### Nutzerkanal im Idle
+
+Ein Manager, der auf Kinder wartet, hat keinen Modell-Loop. Nachrichten an ihn werden
+deshalb in `job_inbox` persistiert und beim nächsten Resume als eigene User-Message
+zugestellt — vor dem Delegationsbericht, nicht danach. Ein laufender Manager bekommt sie
+über den Schritt-Hook mitten in den Lauf. Der Heartbeat weckt einen wartenden Manager für
+eine an ihn adressierte Board-Aktivität, statt den Ping zu parken; solange noch Kinder
+laufen, bleibt die Nachricht liegen und wird mit deren Ergebnis zusammen zugestellt
+(`POST /api/jobs/:id/message`). Vorher zählte `waiting` als aktive Manager-Kette: der Ping
+wurde geparkt, der Resume-Prompt enthielt nur Kind-Ergebnisse, und der Nutzer hörte bis
+zum Missionsende nichts.
+
+Der Scope ist ein versioniertes Feld der Mission, kein eingefrorener Satz:
+`PATCH /api/missions/:id` mit `{scope, acceptance, note}` erhöht `revision`, schreibt
+einen Zwischenbericht und schickt die Änderung an den laufenden Manager. Jede Stufe sieht
+`SCOPE (Revision n)` und `ABNAHME` im Prompt.
+
+Zwischenberichte sind Pflicht, nicht Kür: Manager haben `report_progress` und sollen es
+mindestens einmal pro Stufe nutzen — sobald ein Kind terminal ist oder ein Blocker
+autfällt. Berichte landen in `mission_reports`, sind über `GET /api/missions/:id` abrufbar
+und im UI-Panel *Mission* sichtbar. Ein Watchdog schreibt nach
+`config.missionStageStallMs` (Default 20 Minuten) einen Stillstandsbericht mit Stufendauer,
+Jobzustand und Zahl aktiver Kinder. `POST /api/jobs/:id/cancel` beendet queued/waiting
+sofort; ein laufender Job bekommt ein Abbruchflag, beendet sich nach dem nächsten Schritt
+als `cancelled` (exit 98) und zählt nicht als Abnahme.
 
 `orchestrator` ist eine echte, wählbare Rolle und wird als persistenter Agent geführt:
 Eine aktive Instanz, nicht ein neuer Chat pro Batch; der Heartbeat legt sie nach einem
@@ -287,7 +325,9 @@ Ein externer A-Agent kann per MCP eine Session (`factory_session`) und danach ei
 (`factory_mission`) starten; er ersetzt den persistenten Orchestrator nicht. Im UI ist
 unter Default B nur der Orchestrator wählbar, alle anderen Agenten entstehen als Kinder-Jobs.
 
-API: `GET/POST /api/missions`, `GET /api/missions/:id` (Stufenstand und Release-Gate),
+API: `GET/POST /api/missions`, `GET /api/missions/:id` (Stufenstand, Scope-Revision,
+Zwischenberichte und Release-Gate), `PATCH /api/missions/:id` (Scope/Acceptance),
+`POST /api/jobs/:id/message`, `POST /api/jobs/:id/cancel`,
 `GET/POST /api/releases/config`, `GET /api/releases`, `POST /api/releases/prepare`,
 `GET /api/releases/:id`, `POST /api/releases/:id/approve`, `POST /api/releases/:id/tone`,
 `GET/POST /api/sessions`, `GET /api/sessions/:id`, `POST /api/sessions/:id/close`,

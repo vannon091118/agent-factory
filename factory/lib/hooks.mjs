@@ -9,7 +9,10 @@ import { MANAGER_ROLES, RELEASE_SCOPES, WRITE_ROLES } from './domain/hierarchy.m
 
 export const READ_TOOLS = new Set(['read_file', 'list_dir', 'search_code'])
 export const WRITE_TOOLS = new Set(['write_file', 'replace_in_file'])
-export const MANAGER_TOOLS = new Set(['dispatch_job', 'dispatch_jobs', 'release_job', 'repair_job'])
+// report_progress und read_job_result gehoeren zur Managerrolle: ein Manager
+// berichtet dem Nutzer und liest das vollstaendige Kind-Ergebnis, auch wenn es
+// nicht in sein Prompt-Budget gepasst hat.
+export const MANAGER_TOOLS = new Set(['dispatch_job', 'dispatch_jobs', 'release_job', 'repair_job', 'report_progress', 'read_job_result'])
 export const TEST_TOOLS = new Set(['run_test'])
 export const KNOWN_TOOLS = new Set([...READ_TOOLS, ...WRITE_TOOLS, ...MANAGER_TOOLS, ...TEST_TOOLS])
 // search_code ist bewusst pfadlos: der rekursive Walker prueft die

@@ -1,10 +1,19 @@
 // Eine Wahrheit fuer Delegation und Werkzeug-Grenzen. Diese Datei ist bewusst
 // frei von DB-/HTTP-Importen: der Daemon, die Werkzeug-Guards und der optionale
 // IDE-Adapter lesen dieselbe Tabelle, ohne eine Datenbank zu oeffnen.
+// Der Graph benutzt die Rollen, die auf Platte liegen. Vorher waren 21 von 28
+// Rollen unerreichbar: eine Mission konnte "adversarial pruefen" verlangen,
+// ohne dass eine Pruefrolle erreichbar war. Die Ebenen bleiben hart, aber jede
+// Ebene bekommt die Spezialisten, fuer die sie gebaut ist.
+//
+// Bewusst NICHT enthalten: gate/preflight/publish/harden. Diese Rollen sagen in
+// ihrem Profil "kein Ausfuehrungswerkzeug"; sie brauchen ein externes Protokoll
+// als Eingabe und wuerden im Baum per Definition blocked zurueckgeben.
 export const HIERARCHY = {
-  orchestrator: ['department-manager'],
-  'department-manager': ['team-lead'],
-  'team-lead': ['code-researcher', 'editor', 'crosscheck', 'test-agent'],
+  orchestrator: ['department-manager', 'thinker', 'atomizer'],
+  'department-manager': ['team-lead', 'red-team', 'static-analyst'],
+  'team-lead': ['code-researcher', 'code-searcher', 'editor', 'crosscheck',
+    'test-agent', 'static-analyst', 'compress'],
 }
 
 export const MANAGER_ROLES = new Set(Object.keys(HIERARCHY))
@@ -16,7 +25,9 @@ export const WRITE_ROLES = new Set(['editor'])
 // Freigabe-Scopes sind eine Sicherheitsgrenze, keine UI-Auswahl.
 export const RELEASE_SCOPES = new Set(['test', 'test-exec'])
 
-const FAILED_STATES = new Set(['failed', 'blocked', 'retired', 'complete_with_errors'])
+// Ein abgebrochener Job ist kein Ergebnis. Er blockiert die Stufe wie ein
+// Fehlschlag, statt als "irgendwie terminal" durchgewinkt zu werden.
+const FAILED_STATES = new Set(['failed', 'blocked', 'retired', 'complete_with_errors', 'cancelled'])
 
 export function isFailedJob(row = {}) {
   return FAILED_STATES.has(row.state) ||

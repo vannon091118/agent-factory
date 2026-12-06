@@ -76,3 +76,94 @@ export function renderRouting(routing, view) {
       (k.cooldownMs ? ' · cooldown ' + k.cooldownMs + ' ms' : '') + '</span></div>'
   }).join('') : '<div class="row"><span class="id">keine Schlüssel in Primär- und Fallback-Pools — Jobs enden mit exit 3.</span></div>'
 }
+
+// Missionszustand ist ein eigener Vertrag, kein Nebenprodukt der Jobliste:
+// Stufe, Dauer, Fehlergrund und Zwischenbericht gehoeren sichtbar zusammen.
+const LIVE_STATES = ['queued', 'running', 'waiting']
+const BADGE_STATES = new Set(['complete', 'blocked', 'failed', 'invalid_contract', 'running', 'waiting'])
+
+function fmtSpan(ms) {
+  const n = Number(ms)
+  if (!Number.isFinite(n) || n <= 0) return '—'
+  if (n < 1000) return n + ' ms'
+  const s = Math.round(n / 1000)
+  if (s < 60) return s + ' s'
+  const m = Math.floor(s / 60)
+  if (m < 60) return m + ' m ' + (s % 60) + ' s'
+  return Math.floor(m / 60) + ' h ' + (m % 60) + ' m'
+}
+
+// Die Steuerung braucht genau einen Adressaten. Erst der Job der aktuellen
+// Stufe, sonst der aktive Orchestrator aus dem Status. Kein Raten, kein
+// "irgendein Job".
+function missionJobId(mission, status) {
+  const jobs = status?.jobs || []
+  const live = (job) => job && LIVE_STATES.includes(job.state)
+  const stage = mission?.stages?.[Math.max(0, Number(mission.stageIndex) || 0)]
+  const fromStage = stage?.jobId ? jobs.find((job) => job.id === stage.jobId) : null
+  if (live(fromStage)) return fromStage.id
+  const lead = jobs.find((job) => job.role === 'orchestrator' && live(job))
+  return lead?.id || ''
+}
+
+export function renderMission(missions, status) {
+  const stagesBox = $('mission-stages')
+  if (!stagesBox) return
+  const current = missions?.current || null
+  const meta = $('mission-meta')
+  const goal = $('mission-goal')
+  const reportsBox = $('mission-reports')
+  const send = $('mission-send')
+  const cancel = $('mission-cancel')
+  const input = $('mission-message')
+  const activeId = current ? missionJobId(current, status) : ''
+  const panel = $('p-mission')
+  if (panel) panel.dataset.job = activeId
+  for (const control of [send, cancel, input]) if (control) control.disabled = !activeId
+
+  if (!current) {
+    if (meta) meta.textContent = missions
+      ? (missions.running || 0) + ' laufen · ' + (missions.blocked || 0) + ' blockiert'
+      : 'keine Daten'
+    if (goal) {
+      goal.textContent = 'Keine Mission. Ein Orchestrator-Auftrag startet eine.'
+      goal.title = ''
+      goal.className = 'mission-goal'
+    }
+    stagesBox.innerHTML = ''
+    if (reportsBox) reportsBox.innerHTML = ''
+    return
+  }
+
+  const stages = current.stages || []
+  const total = stages.length
+  const index = Math.min(Math.max(0, Number(current.stageIndex) || 0), Math.max(0, total - 1))
+  if (meta) meta.textContent = (current.state || '—') + ' · Revision ' + (current.revision || 1) + ' · Stufe ' + (index + 1) + '/' + total
+  if (goal) {
+    const target = String(current.goal || '').replace(/\s+/g, ' ').trim()
+    goal.textContent = current.scope ? current.scope + ' — ' + target : target
+    goal.title = target
+    goal.className = 'mission-goal' + (current.state === 'blocked' ? ' bad' : '')
+  }
+
+  stagesBox.innerHTML = stages.length ? stages.map((stage) => {
+    const state = String(stage.state || 'pending')
+    const badgeCls = BADGE_STATES.has(state) ? state : state === 'complete_with_errors' ? 'failed' : ''
+    return '<div class="mission-stage">' +
+        '<span class="name">' + esc(stage.stage || '—') + '</span>' +
+        '<span class="dur">' + esc(fmtSpan(stage.durationMs)) + '</span>' +
+        '<span class="badge ' + esc(badgeCls) + '">' + esc(state) + '</span>' +
+      '</div>' +
+      (stage.error ? '<div class="mission-error">' + esc(stage.error) + '</div>' : '') +
+      (stage.report ? '<div class="mission-report">' + esc(String(stage.report).slice(0, 300)) + '</div>' : '')
+  }).join('') : '<div class="mission-empty">keine Stufen erfasst</div>'
+
+  if (reportsBox) {
+    const reports = (current.reports || []).slice(-10).reverse()
+    reportsBox.innerHTML = reports.length
+      ? reports.map((report) => '<div class="mission-report">' +
+          '<span class="who">' + esc(String(report.createdAt || '').slice(11, 19)) + ' · ' + esc(report.stage || '—') + '</span> ' +
+          esc(report.body || '') + '</div>').join('')
+      : '<div class="mission-empty">noch kein Zwischenbericht</div>'
+  }
+}
