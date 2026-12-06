@@ -82,6 +82,8 @@ function writeOverride() {
       FACTORY_ROUTE_ALL_PROVIDERS: "0"
       FACTORY_FALLBACK_PROVIDERS: ""
       FACTORY_WORKSPACES: ""
+      // E auf Temp: ein Test bindet keinen schreibbaren Repo-Pfad ein.
+      FACTORY_EDIT_WORKSPACE_DIR: path.join(TMP, 'workspace-edit')
       NVIDIA_API_KEY: ""
       NVIDIA_API_KEYS: ""
       NVIDIA_NIM_API_KEY: ""

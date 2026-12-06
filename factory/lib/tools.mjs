@@ -4,18 +4,13 @@ import { readFile, readdir, stat, writeFile, mkdir, realpath } from 'node:fs/pro
 import { ROOT } from './store.mjs'
 import { HIERARCHY, MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
 import { repairChild, releaseChild, runApprovedTest } from './self-repair.mjs'
+import { isProtectedPath } from './paths.mjs'
 
 export { HIERARCHY } from './dispatch.mjs'
 
-const DENY = [
-  'factory/.env',
-  'factory/.env.docker',
-  '.env.docker',
-  '.agents_factory/.env',
-  '.agents/.cloud-attachments',
-  'factory/data',
-  'factory/test/.tmp',
-]
+// Die Sperrliste lebt in ./paths.mjs und wird mit der Test-Kopie geteilt.
+// Eine eigene Kopie hier war der Grund, warum `factory/secrets` in der
+// Sandbox fehlte und im Alltagspfad offen blieb.
 const SKIP = new Set(['node_modules', '.git', 'factory/data', 'factory/test/.tmp', '.freebuff'])
 
 // Schreiben ist keine allgemeine Modellfaehigkeit. Nur der Editor bekommt die
@@ -219,7 +214,7 @@ async function resolveSafe(rel, root = ROOT) {
     throw error
   })
   const realNormalized = real ? path.relative(rootReal, real).split(path.sep).join('/') : normalized
-  const denied = (candidate) => DENY.some((d) => candidate === d || candidate.startsWith(`${d}/`))
+  const denied = (candidate) => isProtectedPath(candidate)
   if (denied(normalized) || denied(realNormalized)) {
     throw new Error('Pfad ist gesperrt')
   }
@@ -312,7 +307,7 @@ export async function execTool(name, args = {}, context = {}) {
         if (e.isSymbolicLink()) continue
         const rel = path.relative(root, path.join(dir, e.name)).split(path.sep).join('/')
         if (SKIP.has(rel) || SKIP.has(e.name)) continue
-        if (DENY.some((d) => rel === d || rel.startsWith(`${d}/`))) continue
+        if (isProtectedPath(rel)) continue
         if (e.isDirectory()) {
           await walk(path.join(dir, e.name))
           continue

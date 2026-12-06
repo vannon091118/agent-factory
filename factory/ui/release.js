@@ -7,6 +7,10 @@ import { releaseStateLabel } from '/ui/release-domain.js'
 let current = null
 let config = null
 let seen = new Set()
+// Was der Nutzer zuletzt geschlossen hat. Ein Apply-Antwortkoerper ohne
+// `updatedAt` oder ein unveraenderter Stand darf das Overlay nicht wieder
+// aufreissen; nur ein wirklich neuer Zyklus (anderer Zustand) tut das.
+let dismissed = null
 let busy = false
 
 function setStatus(message = '', bad = false) {
@@ -62,6 +66,7 @@ function render() {
 }
 
 function open() {
+  dismissed = null
   $('release-modal').classList.add('open')
   $('release-modal').setAttribute('aria-hidden', 'false')
 }
@@ -69,6 +74,7 @@ function open() {
 function close() {
   $('release-modal').classList.remove('open')
   $('release-modal').setAttribute('aria-hidden', 'true')
+  dismissed = current ? { id: current.id, state: current.state } : null
 }
 
 async function loadConfig() {
@@ -134,8 +140,11 @@ export async function syncRelease(summary) {
       await renderQueue()
       render()
       // Ein neuer Zyklus kann dieselbe Release-ID aktualisieren; dann muss das
-      // Fenster auch nach einem frueheren Schliessen wieder aufgehen.
-      if (['ready', 'awaiting_pr', 'blocked', 'failed'].includes(current.state)) open()
+      // Fenster auch nach einem frueheren Schliessen wieder aufgehen. Ein
+      // geschlossener, unveraenderter Zustand bleibt aber zu: sonst blockiert
+      // das Overlay die ganze Oberflaeche im Sekundentakt.
+      const openable = ['ready', 'awaiting_pr', 'blocked', 'failed'].includes(current.state)
+      if (openable && !(dismissed?.id === current.id && dismissed.state === current.state)) open()
     } catch {}
   }
 }

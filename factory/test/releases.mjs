@@ -67,6 +67,37 @@ try {
   const loopRelease = releaseService.releaseForScope('session', loopSession.id)
   ok('release.loop_advance', loopRelease?.state === 'ready', `${loopRelease?.state}/${loopRelease?.mode}`)
 
+  // Nach einer abgeschlossenen Mission darf derselbe terminale Job-Baum nicht
+  // noch einmal als Session-Gate auftauchen. Erst ein wirklich neuer Job oeffnet
+  // wieder ein Gate.
+  const missionGateSession = createSession({ name: 'Release-Mission-Gate', project: 'release' })
+  const missionAt = new Date(Date.now() - 1000).toISOString()
+  run(
+    `INSERT INTO jobs(id, role, task, state, exit, session_id, contract, created_at)
+     VALUES (?, ?, ?, 'complete', 0, ?, ?, ?)`,
+    'release-mission-job', 'editor', 'Mission fertig', missionGateSession.id,
+    JSON.stringify({ role: 'editor', status: 'complete', evidence: [{ path: 'app.txt', line: 2 }] }),
+    missionAt,
+  )
+  releaseService.armSessionRelease(missionGateSession.id)
+  run(
+    `INSERT INTO releases(id, scope_type, scope_id, session_id, state, mode, tone, evidence, diff, diff_stat,
+       job_count, file_count, branch, remote, base, operations, background, created_at, updated_at, completed_at)
+     VALUES (?, 'mission', ?, ?, 'complete', 'manual', 'sachlich', 'Fertig', '', '', 1, 1, 'main', 'origin', 'main', '[]', '{}', ?, ?, ?)`,
+    'release-mission-gate', 'mission-gate-fake', missionGateSession.id, missionAt, missionAt, missionAt,
+  )
+  await releaseService.advanceReleases()
+  ok('release.mission_complete_no_second_gate', !releaseService.releaseForScope('session', missionGateSession.id), 'kein Doppel-Gate')
+  run(
+    `INSERT INTO jobs(id, role, task, state, exit, session_id, contract, created_at)
+     VALUES (?, ?, ?, 'complete', 0, ?, ?, ?)`,
+    'release-mission-job-new', 'editor', 'Neuer flacher Lauf', missionGateSession.id,
+    JSON.stringify({ role: 'editor', status: 'complete', evidence: [{ path: 'app.txt', line: 2 }] }),
+    new Date(Date.now() + 1000).toISOString(),
+  )
+  await releaseService.advanceReleases()
+  ok('release.flat_after_mission_gate', releaseService.releaseForScope('session', missionGateSession.id)?.state === 'ready', 'neues Gate fuer neuen Lauf')
+
   // Zwischen Popup und Klick darf kein anderer Stand gepusht werden.
   await writeFile(path.join(REPO, 'app.txt'), 'one\ntwo\nthree\n')
   let stale = null

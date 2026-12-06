@@ -33,6 +33,13 @@ const TMP = path.join(ROOT, 'factory', 'test', '.tmp')
 const OVERRIDE = path.join(TMP, `docker-e2e-${CHECKOUT}-${RUN_ID}.yml`)
 const SCREENSHOT = path.join(TMP, `ui-e2e-${RUN_ID}.png`)
 const WORKSPACE_DIR = path.join(TMP, `workspace-W-${RUN_ID}`)
+// E ist im Betrieb der echte, schreibbare Workspace. Im Test wird er auf ein
+// Temp-Verzeichnis gebunden: sonst landet ein Editor-Schreibvorgang im Repo
+// (`factory/workspaces` ist nicht ignoriert) und ist von eigener Arbeit nicht
+// zu unterscheiden. W und E bleiben getrennt, damit die Read-only-Pruefung
+// nicht versehentlich schreibbar wird.
+const EDIT_WORKSPACE_DIR = path.join(TMP, `workspace-edit-${RUN_ID}`)
+mkdirSync(EDIT_WORKSPACE_DIR, { recursive: true })
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
 const CASES = [
@@ -750,6 +757,7 @@ function compose(args, options = {}) {
       FACTORY_HOST_PORT: String(options.hostPort || 0),
       FACTORY_PROJECT_DIR: ROOT,
       FACTORY_WORKSPACE_W_DIR: options.workspaceDir || path.join(ROOT, 'factory', 'workspaces', 'W'),
+      FACTORY_EDIT_WORKSPACE_DIR: options.editDir || EDIT_WORKSPACE_DIR,
       NVIDIA_API_KEY: options.liveKey || '',
     },
     timeout: options.timeout,

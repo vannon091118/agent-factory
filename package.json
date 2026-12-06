@@ -9,6 +9,8 @@
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",
     "test": "node factory/test/verify.mjs",
+    "test:native": "node factory/test/verify.mjs",
+    "test:docker:all": "node factory/test/verify.mjs --docker",
     "test:rotation": "node factory/test/rotation.mjs",
     "test:rotation:self": "node factory/test/rotation-state.mjs",
     "test:run-all:self": "node factory/test/run-all-self.mjs",

@@ -9,21 +9,13 @@ import { cp, lstat, mkdtemp, realpath, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { get } from './db.mjs'
 import { MANAGER_ROLES, dispatchJobs } from './dispatch.mjs'
+import { isCopySkipped } from './paths.mjs'
 
 const MAX_OUTPUT = 16000
 const TIMEOUT_MS = 120000
 const TEST_SCOPES = new Set(['node-check', 'node-test'])
 const RELEASE_SCOPES = new Set(['test', 'test-exec'])
 const FAILED_STATES = new Set(['failed', 'blocked', 'retired', 'complete_with_errors'])
-const COPY_SKIP = [
-  /(^|\/)\.env($|\.)/i,
-  /(^|\/)\.git($|\/)/i,
-  /(^|\/)node_modules($|\/)/i,
-  /(^|\/)\.freebuff($|\/)/i,
-  /(^|\/)factory\/data($|\/)/i,
-  /(^|\/)factory\/test\/\.tmp($|\/)/i,
-  /(^|\/)secrets($|\/)/i,
-]
 
 function inside(root, full) {
   const rel = path.relative(root, full)
@@ -74,7 +66,7 @@ async function copyWorkspace(root, target) {
     filter: async (source) => {
       const rel = path.relative(root, source).split(path.sep).join('/')
       if (!rel) return true
-      if (COPY_SKIP.some((pattern) => pattern.test(rel))) return false
+      if (isCopySkipped(rel)) return false
       try {
         if ((await lstat(source)).isSymbolicLink()) return false
       } catch {

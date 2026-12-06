@@ -4,7 +4,7 @@
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync } from 'node:fs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PIPELINE = JSON.parse(readFileSync(path.join(ROOT, 'factory', 'test', 'pipeline-config.json'), 'utf8'))
@@ -16,6 +16,11 @@ const HOST_PORT = Number(process.env.FACTORY_HOST_PORT || PIPELINE.hostPort)
 const BASE = `http://${PIPELINE.host}:${HOST_PORT}`
 const REPO = PIPELINE.fixture
 const REPO_IN_CONTAINER = PIPELINE.fixtureInContainer
+// E auf Temp binden, nicht auf den Repo-Pfad: ein Testlauf schreibt nicht in
+// `factory/workspaces` (nicht ignoriert) und laesst sich danach nicht von
+// eigener Arbeit unterscheiden.
+const EDIT_WORKSPACE_DIR = path.join(ROOT, 'factory', 'test', '.tmp', 'workspace-edit')
+mkdirSync(EDIT_WORKSPACE_DIR, { recursive: true })
 const tracked = new Set()
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -58,7 +63,12 @@ function compose(args, options = {}) {
   return spawnSync('docker', composeArgs(args), {
     cwd: ROOT,
     encoding: 'utf8',
-    env: { ...process.env, COMPOSE_PROJECT_NAME: COMPOSE_PROJECT, FACTORY_HOST_PORT: String(HOST_PORT) },
+    env: {
+      ...process.env,
+      COMPOSE_PROJECT_NAME: COMPOSE_PROJECT,
+      FACTORY_HOST_PORT: String(HOST_PORT),
+      FACTORY_EDIT_WORKSPACE_DIR: EDIT_WORKSPACE_DIR,
+    },
     ...options,
   })
 }

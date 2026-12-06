@@ -89,6 +89,39 @@ try {
   await page.click('#release-close')
   const closed = await page.evaluate(() => !document.getElementById('release-modal').classList.contains('open'))
   ok('release.api.modal_closes', closed)
+  // Das Gate darf nach dem Schliessen nicht jede Sekunde wieder aufgehen:
+  // sonst blockiert das Overlay die ganze restliche Oberflaeche.
+  await page.waitForTimeout(1600)
+  const staysClosed = await page.evaluate(() => !document.getElementById('release-modal').classList.contains('open'))
+  ok('release.api.gate_stays_closed', staysClosed)
+
+  // Host-UI: Composer, Session, Job-Drawer. Kein Container, kein
+  // Provider-Key: der Composer kommt aus /api/roles, die Session legt sich
+  // ueber die echte UI an, der Drawer oeffnet sich aus der echten Job-Zeile.
+  const roleOptions = await page.locator('#role option').count()
+  ok('release.api.host_composer', roleOptions > 0, `${roleOptions} Rollen im Composer`)
+  const sessionName = `Host-UI ${Date.now()}`
+  await page.fill('#chat-name', sessionName)
+  await page.press('#chat-name', 'Enter')
+  await page.waitForFunction(
+    (name) => (document.getElementById('chats').textContent || '').includes(name),
+    sessionName,
+    { timeout: 5000 },
+  )
+  ok('release.api.host_session', true, sessionName)
+  const sessions = await (await fetch(`${BASE}/api/sessions`)).json()
+  const session = (sessions.sessions || []).find((item) => item.name === sessionName)
+  const queued = await fetch(`${BASE}/api/jobs`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ role: 'thinker', task: 'Host-UI: Drawer oeffnen', sessionId: session && session.id }),
+  })
+  ok('release.api.host_job', queued.ok, String(queued.status))
+  await page.waitForSelector('#jobs [data-job]', { timeout: 15000 })
+  await page.click('#jobs [data-job]')
+  await page.waitForSelector('#drawer.open', { timeout: 5000 })
+  const drawerTitle = await page.textContent('#drawer-title')
+  ok('release.api.host_drawer', /thinker/.test(drawerTitle || ''), drawerTitle || '')
 } catch (error) {
   failed += 1
   console.error(`FAIL  release.api.lauf — ${error.message}`)

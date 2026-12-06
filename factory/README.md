@@ -323,11 +323,13 @@ startbar. Der Lauf prüft
 Health, UI/Module, Session-, Job-, Board-, Trace- und Model-Score-Persistenz; im
 Stub-Modus sind echte Provider-Keys im Compose-Override leer. Der test-eigene Stack wird
 im `finally` mit `down -v` entfernt; ein detached Watchdog raeumt auch nach einem harten
-Prozessende auf. Ein gesetztes `COMPOSE_PROJECT_NAME` wird nicht uebernommen. `npm test`
+Prozessende auf. Ein gesetztes `COMPOSE_PROJECT_NAME` wird nicht uebernommen. `npm run test:docker:all`
 fuehrt alle **neun** Rotationsfaelle, alle **acht** Docker-Faelle und danach den echten
 Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..7`
-oder eine Fall-ID moeglich. `FACTORY_DOCKER_E2E=0` ist kein gruener Skip mehr, sondern
-macht den Standardlauf rot. Der Rotationszähler liegt in `os.tmpdir()`.
+oder eine Fall-ID moeglich. `npm test` laeuft nativ: ohne Docker ist der Lauf gruen und
+druckt `SKIP docker_e2e`; `FACTORY_DOCKER_E2E=0` ist kein Skip mehr, sondern laesst die
+Docker-Abnahme aus (sie laeuft nur mit `--docker` bzw. `FACTORY_DOCKER_E2E=1`). Der
+Rotationszähler liegt in `os.tmpdir()`.
 
 `npm run test:docker:empty` ist bewusst **nicht** Teil dieser Rotation: eigener
 `agentfactory-e2e-empty-*`-Stack, `FACTORY_WORKSPACES=""`, echte leere API und
@@ -395,8 +397,9 @@ das Release-Gate mit Diff/Evidenz und dass kein `publish`-Job erfunden wird.
 Evidenz/Ton, expliziten Commit/Push, die parallele Hintergrundarbeit, Autonomie auf
 Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem Remote.
 
-`npm test` läuft über `verify.mjs`: `run-all.mjs` (E2E und Rotation), danach der
-State-/Runner-Selbsttest und die drei neuen Ketten zusätzlich gepinnt. Ein roter E2E-Lauf
+`npm test` läuft über `verify.mjs`: `e2e.mjs`, danach alle neun Rotationsfälle einzeln,
+danach State-/Runner-Selbsttest; die Docker-Fälle laufen nur mit `--docker` bzw.
+`FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, im CI Pflicht). Ein roter E2E-Lauf
 verhindert den Rotationsfall nicht. Die Rotation zieht bei jedem Lauf einen von neun
 integrierten Fällen: Hot-Peak plus Provider-Pin,
 Provider-Pin mit zweitem Modell plus Job-Persistenz, Hierarchie-Dedupe über zwei Ebenen,

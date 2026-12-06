@@ -5,6 +5,38 @@ nur für Punkte, die im unten beschriebenen **einen** Standardlauf oder in einem
 explizit genannten gezielten Lauf belegt wurden. Alles andere ist ausdrücklich
 `[historisch]` und kein frischer Beweis.
 
+## Testpolitik, eine Pfadliste, Host-UI (dieser Auftrag)
+
+`npm test` ist der **native** Lauf ohne Docker: Exit 0 mit `domain=14/14`, `release=20/20`,
+`releaseApi=14/14`, `e2e=78/78`, `rotation=9/9` und einer ehrlichen Zeile
+`SKIP docker_e2e` statt eines roten „fehlenden Beweises“. Die Containerfälle laufen nur
+noch über `npm run test:docker:all` (bzw. `--docker`, `FACTORY_DOCKER_E2E=1`) und sind in
+`.github/workflows/verify.yml` verpflichtend; der CI-Job `native` fährt `npm test`, der Job
+`docker` fährt `npm run test:docker:all`. Jeder Teil hat seine eigene Erwartung
+(`EXPECTED` in `verify.mjs`), eine globale Summe gibt es nicht mehr — ein Teil kann nicht
+mehr stillschweigend für einen anderen einspringen.
+
+- [x] **Eine gemeinsame Pfadliste:** `factory/lib/paths.mjs` mit `PROTECTED_PATHS`
+  (`factory/.env`, `.env`, `factory/secrets`, `factory/workspaces/W`, `factory/data`, …),
+  `isProtectedPath()` und `isCopySkipped()`. `tools.mjs` (Alltagspfad) und
+  `self-repair.mjs` (Test-Kopie) konsumieren dieselbe Quelle; `factory/secrets` fehlt
+  jetzt in keinem der beiden Pfade. `factory/workspaces/edit` bleibt bewusst schreibbar,
+  gesperrt ist nur der read-only Zweig `factory/workspaces/W`.
+- [x] **E im Test auf Temp:** `docker-user-e2e.mjs`, `docker-empty-workspace-e2e.mjs` und
+  `pipeline-docker.mjs` setzen `FACTORY_EDIT_WORKSPACE_DIR` auf ein Temp-Verzeichnis.
+  Ein Testlauf schreibt nicht in `factory/workspaces` (nicht ignoriert).
+- [x] **Host-UI-Test erweitert:** `release-api.mjs` prüft Composer (`#role` aus
+  `/api/roles`), Session-Anlage über die echte UI (`#chat-new`/`#chat-name` → `#chats`)
+  und den Job-Drawer (`#jobs [data-job]` → `#drawer.open`).
+- [x] **Zwei echte Fehler dabei gefunden:** `git()` trimmt stdout, der Status-Parser
+  schnitt deshalb das erste Zeichen ab (` M app.txt` → `pp.txt`) und verweigerte den
+  Commit; das geschlossene Release-Gate riss sich jede Sekunde wieder auf, weil eine
+  Apply-Antwort ohne `updatedAt` den Vergleich verführte. Beide sind behoben.
+- [x] **Versionsprüfung vor dem Datenbank-Import:** `db.mjs` prüft `process.version`
+  (>= 24) vor dem dynamischen `node:sqlite`-Import und meldet die fehlende Version klar.
+- [x] **Doku nachgezogen:** `README.md` und `factory/README.md` beschreiben die neue
+  Politik; dieser Abschnitt ist der Beleg.
+
 ## Release-Gate: Push-Freigabe, Hintergrundarbeit, UI (dieser Auftrag)
 
 Die Push-Stufe einer Mission ist jetzt eine Runtime-Mechanik, kein Modelljob. Ein fertiger

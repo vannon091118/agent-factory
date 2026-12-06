@@ -2,8 +2,19 @@
 // Ein Schreiber (der Daemon), kein JSON-Dateizoo, keine halben Zustände.
 import path from 'node:path'
 import { mkdirSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import { ROOT, nowIso, newId } from './store.mjs'
+
+// Node 24 bringt node:sqlite. Die Pruefung steht vor dem Import, nicht danach:
+// sonst stirbt der Prozess auf Node 22 mit einer kryptischen Import-Meldung,
+// statt zu sagen, welche Version fehlt und wie man sie nachzieht.
+const nodeMajor = Number(String(process.versions.node || '0').split('.')[0])
+if (!Number.isInteger(nodeMajor) || nodeMajor < 24) {
+  throw new Error(
+    `Node 24 oder neuer erforderlich (gefunden ${process.version}). ` +
+    'Installiere Node 24: https://nodejs.org oder `nvm install 24` (Bun: `bun --version`).',
+  )
+}
+const { DatabaseSync } = await import('node:sqlite')
 
 export const DATA_DIR = process.env.FACTORY_DATA_DIR
   ? path.resolve(ROOT, process.env.FACTORY_DATA_DIR)

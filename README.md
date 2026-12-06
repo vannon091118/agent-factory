@@ -17,8 +17,10 @@ npm install               # einmalig: Playwright-Testabhaengigkeit
 npm run test:ui:install   # einmalig: Chromium fuer den UI-E2E
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717
-npm test                  # 144 PASS: 123 Produktpruefungen (18 Release + 9 Release-API + 78 E2E + 9 Rotation + 8 Docker + 1 Empty) + 7 Selbsttests + 14 Domaenenpruefungen
+node --version            # >= 24: db.mjs prueft vor dem Import und meldet eine fehlende Version klar
+npm test                  # nativ gruen: 20 Release + 14 Release-API + 78 E2E + 9 Rotation + 14 Domaene + Selbsttests; Docker-Faelle ehrlich SKIP
 npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
+npm run test:docker:all   # alle acht Docker-Faelle + Leer-Katalog; im CI Pflicht
 npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission
 npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
 npm run test:run-all:self # E2E rot -> Rotation startet -> Gesamt-Exit rot
@@ -74,12 +76,12 @@ werden im Override geleert, `FACTORY_WORKERS=1`. Das Compose-Projekt wird pro La
 neu generiert und im `finally` mit `down -v` entfernt; ein detached Watchdog räumt
 zusätzlich auf, wenn der Node-Prozess hart beendet wird. Der Live-Key geht nur über die
 Compose-Prozessumgebung und steht nicht in der Override-Datei. `FACTORY_DOCKER_E2E=0` ist
-kein grüner Skip mehr: Der Standardlauf markiert den fehlenden Docker-Beweis als rot.
+kein grüner Skip, sondern der eigene Befehl: ohne Docker bleibt der native Lauf grün und druckt `SKIP docker_e2e`; im CI sind `npm test` und `npm run test:docker:all` Pflicht.
 `FACTORY_DOCKER_E2E_CASE=0..7`
 oder eine Fall-ID pinnt einen Fall. Der Zähler liegt in einer SQLite-Datei unter
 `os.tmpdir()`, nicht im Repo.
 
-`npm test` führt dagegen alle neun Rotationsfälle und alle acht Docker-Fälle plus den
+`npm run test:docker:all` führt dagegen alle neun Rotationsfälle und alle acht Docker-Fälle plus den
 echten Leer-Katalog-Fall in einem Durchgang aus. Die Fälle werden dafür nur gepinnt;
 Fall-IDs, Compose-Projekte und Ports bleiben die bestehenden; der neue Contract-Fall
 und der Batch-Tool-Fall haben eigene IDs und je ein pro Lauf erzeugtes Compose-Projekt.
@@ -304,9 +306,9 @@ und der Manager muss delegieren. Der Test läuft bewusst ohne echte Provider-Key
 ## Testrotation
 
 `npm test` läuft über `verify.mjs`: E2E plus **alle neun** Rotationsfälle, danach der
-State-/Runner-Selbsttest, danach **alle acht** Docker-Fälle und der echte Leer-Katalog
-in einem Durchgang. `FACTORY_DOCKER_E2E=0` ist kein grüner Skip mehr, sondern macht den
-Standardlauf rot. `npm run test:docker` bleibt der direkte Einzelfall-Lauf und zieht pro
+State-/Runner-Selbsttest; die Docker-Fälle laufen nur mit `--docker` bzw.
+`FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, im CI Pflicht) und nennen sich sonst
+ehrlich `SKIP docker_e2e`. `npm run test:docker` bleibt der direkte Einzelfall-Lauf und zieht pro
 Aufruf einen von neun Fällen:
 
 - Hot-Peak plus Provider-Pin plus Job-Persistenz.

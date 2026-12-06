@@ -141,11 +141,22 @@ function parseStatus(text) {
     .split(/\r?\n/)
     .filter(Boolean)
     .map((line) => {
-      const code = line.slice(0, 2)
-      let file = line.slice(3).trim()
-      if (file.includes(' -> ')) file = file.split(' -> ').pop().trim()
-      return { code, file: file.replace(/^"|"$/g, '') }
+      // `git()` trimmt stdout; damit fehlt der ersten Zeile das fuehrende
+      // Leerzeichen und ein festes `slice(3)` schneidet den Dateinamen ab
+      // (` M app.txt` -> `pp.txt`). Die Regex trifft beide Formen.
+      const match = line.match(/^(.{1,2})\s+(.+)$/)
+      if (!match) return null
+      const code = match[1]
+      let file = match[2].trim()
+      let from = null
+      if (file.includes(' -> ')) {
+        const parts = file.split(' -> ')
+        from = parts.shift().trim().replace(/^"|"$/g, '')
+        file = parts.pop().trim()
+      }
+      return { code, file: file.replace(/^"|"$/g, ''), from }
     })
+    .filter(Boolean)
 }
 
 function snapshot() {
@@ -193,6 +204,7 @@ function snapshot() {
     base: releaseConfig().base,
     dirty: files.length > 0,
     files: files.length,
+    paths: [...new Set(files.flatMap((entry) => [entry.from, entry.file]).filter(Boolean))],
     unsafe,
     diff: clipped,
     diffTruncated: fullDiff.length > DIFF_LIMIT || untracked.length > 20,
@@ -449,6 +461,18 @@ export async function advanceReleases() {
       const newer = get('SELECT 1 AS x FROM jobs WHERE session_id = ? AND created_at > ? LIMIT 1', session.id, existing.completed_at)
       if (!newer) continue
     }
+    // Eine bereits abgeschlossene Mission darf nicht im naechsten Heartbeat
+    // als scheinbar neuer flacher Lauf ein zweites Session-Gate bekommen.
+    const missionRelease = get(
+      `SELECT completed_at FROM releases
+       WHERE session_id = ? AND scope_type = 'mission' AND state = 'complete' AND completed_at IS NOT NULL
+       ORDER BY completed_at DESC LIMIT 1`,
+      session.id,
+    )
+    if (missionRelease?.completed_at && !get(
+      'SELECT 1 AS x FROM jobs WHERE session_id = ? AND created_at > ? LIMIT 1',
+      session.id, missionRelease.completed_at,
+    )) continue
     const jobs = all('SELECT state FROM jobs WHERE session_id = ?', session.id)
     if (!jobs.length || jobs.some((job) => !TERMINAL.has(job.state))) continue
     try {
@@ -478,6 +502,16 @@ function runGitCommit(release, message, snap = snapshot()) {
   const subject = commitMessageGuard(String(message || release.evidence || `Release ${release.id}`).slice(0, 180))
   if (!snap.dirty) return { commitSha: null, skipped: true }
   git(['add', '-A'])
+  // Zwischen Snapshot und add kann eine Datei entstehen. Nur Pfade stagen,
+  // die im eingefrorenen Diff standen; alles andere wird zurueckgerollt.
+  const allowed = new Set((snap.paths || []).map((entry) => String(entry)))
+  if (!allowed.size) throw blocked('Snapshot ohne Dateiliste; bitte Release neu vorbereiten')
+  const staged = git(['diff', '--cached', '--name-only', '-z']).stdout.split('\0').filter(Boolean)
+  const unexpected = staged.filter((entry) => !allowed.has(entry) || isForbiddenReleasePath(entry))
+  if (unexpected.length) {
+    git(['reset', '--', ...unexpected], { allowFailure: true })
+    throw blocked(`Commit verweigert: Dateien ausserhalb des freigegebenen Snapshots (${unexpected.join(', ')})`)
+  }
   const body = [
     `Release: ${release.evidence}`,
     `Scope: ${release.scope_type}:${release.scope_id}`,
