@@ -18,7 +18,7 @@ npm run test:ui:install   # einmalig: Chromium fuer den UI-E2E
 npm start                 # node factory/server.mjs --ensure
 # http://127.0.0.1:7717
 node --version            # >= 24: db.mjs prueft vor dem Import und meldet eine fehlende Version klar
-npm test                  # nativ gruen: 20 Release + 14 Release-API + 78 E2E + 9 Rotation + 14 Domaene + Selbsttests; Docker-Faelle ehrlich SKIP
+npm test                  # nativ gruen: 20 Release + 15 Release-API + 78 E2E + 9 Rotation + 14 Domaene + Selbsttests (143 PASS); Docker-Faelle ehrlich SKIP
 npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
 npm run test:docker:all   # alle acht Docker-Faelle + Leer-Katalog; im CI Pflicht
 npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission

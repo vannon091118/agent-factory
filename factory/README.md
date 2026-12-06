@@ -334,7 +334,7 @@ Rotationszähler liegt in `os.tmpdir()`.
 `npm run test:docker:empty` ist bewusst **nicht** Teil dieser Rotation: eigener
 `agentfactory-e2e-empty-*`-Stack, `FACTORY_WORKSPACES=""`, echte leere API und
 deaktivierte UI-Option im Browser. So bleibt die Fünf-Fall-Rotation unverändert; der
-Standardlauf führt ihn trotzdem nach den acht Docker-Fällen separat aus.
+`npm run test:docker:all` führt ihn nach den acht Docker-Fällen separat aus.
 
 Workspaces sind serverseitig auf `FACTORY_WORKSPACES` (Name=Container-Pfad,
 newline/semicolon-getrennt) begrenzt. Jeder Eintrag muss ein existierendes Verzeichnis

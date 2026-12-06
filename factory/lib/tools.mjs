@@ -214,8 +214,7 @@ async function resolveSafe(rel, root = ROOT) {
     throw error
   })
   const realNormalized = real ? path.relative(rootReal, real).split(path.sep).join('/') : normalized
-  const denied = (candidate) => isProtectedPath(candidate)
-  if (denied(normalized) || denied(realNormalized)) {
+  if (isProtectedPath(normalized) || isProtectedPath(realNormalized)) {
     throw new Error('Pfad ist gesperrt')
   }
   if (real && !inside(rootReal, real)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')

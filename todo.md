@@ -8,7 +8,7 @@ explizit genannten gezielten Lauf belegt wurden. Alles andere ist ausdrücklich
 ## Testpolitik, eine Pfadliste, Host-UI (dieser Auftrag)
 
 `npm test` ist der **native** Lauf ohne Docker: Exit 0 mit `domain=14/14`, `release=20/20`,
-`releaseApi=14/14`, `e2e=78/78`, `rotation=9/9` und einer ehrlichen Zeile
+`releaseApi=15/15`, `e2e=78/78`, `rotation=9/9` (143 PASS, 0 FAIL) und einer ehrlichen Zeile
 `SKIP docker_e2e` statt eines roten „fehlenden Beweises“. Die Containerfälle laufen nur
 noch über `npm run test:docker:all` (bzw. `--docker`, `FACTORY_DOCKER_E2E=1`) und sind in
 `.github/workflows/verify.yml` verpflichtend; der CI-Job `native` fährt `npm test`, der Job
@@ -25,9 +25,16 @@ mehr stillschweigend für einen anderen einspringen.
 - [x] **E im Test auf Temp:** `docker-user-e2e.mjs`, `docker-empty-workspace-e2e.mjs` und
   `pipeline-docker.mjs` setzen `FACTORY_EDIT_WORKSPACE_DIR` auf ein Temp-Verzeichnis.
   Ein Testlauf schreibt nicht in `factory/workspaces` (nicht ignoriert).
-- [x] **Host-UI-Test erweitert:** `release-api.mjs` prüft Composer (`#role` aus
-  `/api/roles`), Session-Anlage über die echte UI (`#chat-new`/`#chat-name` → `#chats`)
-  und den Job-Drawer (`#jobs [data-job]` → `#drawer.open`).
+- [x] **Host-UI-Test erweitert:** `release-api.mjs` prüft den Composer (`#role` aus
+  `/api/roles`, Job per `#jobform` abgeschickt statt per API), die Session-Anlage über
+  die echte UI (`#chat-new`/`#chat-name` → `#chats`) und den Job-Drawer
+  (`#jobs [data-job]` → `#drawer.open`).
+- [x] **Audit-Nacharbeiten:** der Empty-Fall schrieb ungültiges YAML in den Override
+  (`//`-Kommentar, `path.join` als Literaltext) und hätte nie gestartet — jetzt echtes
+  `${EDIT_DIR}` plus `mkdirSync` vor dem `up`; der CI-Job `native` installiert
+  Chromium (`npm run test:ui:install`), sonst wäre er vor der ersten Prüfung rot;
+  die Selbsttests haben eigene Erwartungen (5 und 2 PASS); `.env.example`/`.env.sample`
+  bleiben lesbar; der Workspace-Copy-Skip ist zurückgebaut.
 - [x] **Zwei echte Fehler dabei gefunden:** `git()` trimmt stdout, der Status-Parser
   schnitt deshalb das erste Zeichen ab (` M app.txt` → `pp.txt`) und verweigerte den
   Commit; das geschlossene Release-Gate riss sich jede Sekunde wieder auf, weil eine

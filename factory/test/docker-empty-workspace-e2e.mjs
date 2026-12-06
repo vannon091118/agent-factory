@@ -73,8 +73,13 @@ function assertBrowser() {
   }
 }
 
+const EDIT_DIR = path.join(TMP, 'workspace-edit')
+
 function writeOverride() {
   mkdirSync(TMP, { recursive: true })
+  // Compose bindet E mit create_host_path: false; das Verzeichnis muss vor dem
+  // up existieren und liegt ausserhalb des Repos.
+  mkdirSync(EDIT_DIR, { recursive: true })
   writeFileSync(OVERRIDE, `services:
   daemon:
     environment:
@@ -82,8 +87,7 @@ function writeOverride() {
       FACTORY_ROUTE_ALL_PROVIDERS: "0"
       FACTORY_FALLBACK_PROVIDERS: ""
       FACTORY_WORKSPACES: ""
-      // E auf Temp: ein Test bindet keinen schreibbaren Repo-Pfad ein.
-      FACTORY_EDIT_WORKSPACE_DIR: path.join(TMP, 'workspace-edit')
+      FACTORY_EDIT_WORKSPACE_DIR: "${EDIT_DIR}"
       NVIDIA_API_KEY: ""
       NVIDIA_API_KEYS: ""
       NVIDIA_NIM_API_KEY: ""

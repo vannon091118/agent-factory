@@ -35,7 +35,7 @@ const DOCKER_CASES = [
 const EXPECTED = {
   domain: 14,
   release: 20,
-  releaseApi: 14,
+  releaseApi: 15,
   e2e: 78,
   rotation: ROTATION_CASES.length,
   docker: DOCKER_CASES.length,
@@ -120,12 +120,16 @@ for (const [index, caseId] of ROTATION_CASES.entries()) {
   }
 }
 
-// 5. State-/Runner-Selbsttest und der absichtlich rote run-all-Pfad.
-for (const script of ['rotation-state.mjs', 'run-all-self.mjs']) {
-  run(script, script, process.env, 300000)
+// 5. State-/Runner-Selbsttest und der absichtlich rote run-all-Pfad —
+// auch dieser Teil hat seine eigene Erwartung, keine globale Summe.
+const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
+for (const [name, expected] of Object.entries(SELF_EXPECTED)) {
+  const result = run(name, `${name}.mjs`, process.env, 300000)
+  if (result.pass !== expected || result.fail !== 0) {
+    console.error(`Verifikation ${name}: erwartet ${expected} PASS, war ${result.pass} PASS/${result.fail} FAIL`)
+    failed = true
+  }
 }
-
-if (counts.rotation !== EXPECTED.rotation) failed = true
 
 // 6. Docker-Nutzerfaelle: nur auf ausdruecklichen Wunsch (`--docker` bzw.
 //    FACTORY_DOCKER_E2E=1), im CI verpflichtend. Ohne Docker ist der native

@@ -26,7 +26,6 @@ export const COPY_ONLY_SKIPS = Object.freeze([
   '.git',
   'node_modules',
   '.freebuff',
-  'factory/workspaces',
 ])
 
 export function normalizeRelative(value) {
@@ -38,10 +37,12 @@ function matches(rel, prefix) {
   return rel === prefix || rel.startsWith(`${prefix}/`)
 }
 
-// Jede `.env`-Datei ist geschuetzt, auch eine neue Variante. Die exakten
-// Eintraege oben bleiben fuer Klarheit, diese Regel deckt den Rest.
+// Jede `.env`-Datei ist geschuetzt, auch eine neue Variante. Vorlagen ohne
+// Secrets (`.env.example`, `.env.sample`, `.env.template`) bleiben lesbar.
+const ENV_TEMPLATES = new Set(['.env.example', '.env.sample', '.env.template'])
 function isEnvFile(rel) {
-  return rel.split('/').some((segment) => segment === '.env' || segment.startsWith('.env.'))
+  return rel.split('/').some((segment) => segment === '.env' ||
+    (segment.startsWith('.env.') && !ENV_TEMPLATES.has(segment)))
 }
 
 export function isProtectedPath(value) {

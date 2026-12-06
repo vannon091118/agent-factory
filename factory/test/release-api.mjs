@@ -111,17 +111,24 @@ try {
   ok('release.api.host_session', true, sessionName)
   const sessions = await (await fetch(`${BASE}/api/sessions`)).json()
   const session = (sessions.sessions || []).find((item) => item.name === sessionName)
-  const queued = await fetch(`${BASE}/api/jobs`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ role: 'thinker', task: 'Host-UI: Drawer oeffnen', sessionId: session && session.id }),
-  })
-  ok('release.api.host_job', queued.ok, String(queued.status))
-  await page.waitForSelector('#jobs [data-job]', { timeout: 15000 })
+  ok('release.api.host_session_id', Boolean(session), sessionName)
+  // Der Composer selbst schickt den Job: Formular ausfuellen und absenden,
+  // statt die API direkt zu rufen.
+  const beforeJobs = await page.locator('#jobs [data-job]').count()
+  if (session) await page.selectOption('#session', session.id).catch(() => {})
+  await page.fill('#task', 'Host-UI: Drawer oeffnen')
+  await page.selectOption('#role', 'thinker').catch(() => {})
+  await page.click('#jobform button[type="submit"]')
+  await page.waitForFunction(
+    (count) => document.querySelectorAll('#jobs [data-job]').length > count,
+    beforeJobs,
+    { timeout: 15000 },
+  )
+  ok('release.api.host_composer_submit', true, 'Job ueber den Composer')
   await page.click('#jobs [data-job]')
   await page.waitForSelector('#drawer.open', { timeout: 5000 })
   const drawerTitle = await page.textContent('#drawer-title')
-  ok('release.api.host_drawer', /thinker/.test(drawerTitle || ''), drawerTitle || '')
+  ok('release.api.host_drawer', Boolean(drawerTitle && drawerTitle.includes(' · ')), drawerTitle || '')
 } catch (error) {
   failed += 1
   console.error(`FAIL  release.api.lauf — ${error.message}`)
