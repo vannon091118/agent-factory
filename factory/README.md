@@ -204,6 +204,14 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   Tests. `manual` ist Default; `autonomous` pusht nur auf einem Arbeitsbranch und wartet
   danach auf den PR-Button.
 
+  Der Scope ist versioniert: `PATCH /api/missions/:id` erhoeht `revision`, verwirft den
+  aktiven Stufenjob samt Kindern und laesst `advanceMissions()` die Stufe unter der neuen
+  Revision neu einordnen (`replan_pending`); ein laufender Provider-Call wird nicht
+  abgeschnitten, der Job endet am naechsten Schritt als `cancelled`. Aus `blocked` heraus
+  laeuft derselbe Weg, `POST /api/missions/:id/resume` setzt nur fort. Manager haben
+  `report_progress`; Berichte stehen in `mission_reports` und in der Stufe, ein Watchdog
+  meldet Stillstand nach `config.missionStageStallMs` (Default 20 Minuten).
+
   Der Release-Snapshot enthaelt HEAD, Branch/Remote und einen SHA-256-Hash ueber Status und
   Diff. `approve` prueft ihn vor dem Commit erneut; ein zwischenzeitlich veraenderter
   Arbeitsbaum wird blockiert statt ungesehen gepusht. Commits setzen die konfigurierte
@@ -242,7 +250,11 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/sessions/:id/close` | Session schließen (Notizen bleiben) |
 | `POST /api/sessions/:id/swarm` | Batch aus `{goal, collectors?, thinkers?, editors?, reviewers?}` oder `{goal, role:"orchestrator"}` / `{goal, orchestrator:true}` / `{goal, hierarchical:true}` für den persistenten Orchestrator-Pfad |
 | `GET/POST /api/missions` | autonome Missionen lesen / `{goal, sessionId}` starten |
-| `GET /api/missions/:id` | Stufen, Job-IDs und Release-Gate (`awaiting_release`) |
+| `GET /api/missions/:id` | Stufen, Job-IDs, Scope-Revision, Berichte und Release-Gate (`awaiting_release`) |
+| `PATCH /api/missions/:id` | `{scope?, acceptance?, note?}` — Revision hochzaehlen, alte Arbeit verwerfen, Stufe neu einordnen |
+| `POST /api/missions/:id/resume` | blockierte Mission unter dem aktuellen Scope fortsetzen |
+| `POST /api/jobs/:id/message` | `{body}` — Nutzernachricht in die Inbox eines wartenden/laufenden Jobs |
+| `POST /api/jobs/:id/cancel` | queued/waiting sofort `cancelled`, running per Abbruchflag (exit 98) |
 | `GET/POST /api/releases/config` | Release-Modus (`manual`/`autonomous`), Ton, Remote, Base, Cleanup |
 | `GET /api/releases?limit=&state=` | persistente Releases (Liste ohne Diff) |
 | `POST /api/releases/prepare` | `{scopeType, scopeId}` — Diff/Evidenz einfrieren (Session oder Mission) |
