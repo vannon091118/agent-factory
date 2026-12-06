@@ -1,354 +1,212 @@
-# Agent Factory
+# FACTORY
 
-Lokaler Daemon für Agentenjobs: HTTP-API, MCP über stdio, Web-Leitstand, Worker-Pool
-(Default 3, bis 8 parallel) und ein Smart Router über getrennte Provider-Key-Pools.
-Schwarmläufe leben in Sessions mit Projekt, gewichtetem Kontext und hartem Byte-Budget.
-Alle Zustände liegen in **einer SQLite-Datei**; es gibt keine JSON-Sammlung mehr.
-Keine Laufzeit-Abhängigkeiten außer Node ≥ 24; der Browser-E2E nutzt `@playwright/test`
-und Chromium als Dev-Werkzeuge.
+<p align="center">
+  <strong>Work gets a trace. The universe gets no opinion.</strong><br>
+  <sub>A local agent runtime for people who prefer receipts over confidence.</sub>
+</p>
 
-Privates Repository: <https://github.com/vannon091118/agent-factory>
+<p align="center">
+  <img src="https://img.shields.io/badge/Node.js-%3E%3D24-339933?logo=node.js&logoColor=white" alt="Node.js 24 or newer">
+  <img src="https://img.shields.io/badge/state-SQLite%20%2B%20WAL-003B57?logo=sqlite&logoColor=white" alt="SQLite with WAL">
+  <img src="https://img.shields.io/badge/interfaces-HTTP%20%2B%20MCP-6f42c1" alt="HTTP and MCP">
+  <img src="https://img.shields.io/badge/runtime-local--first-24292f" alt="Local first runtime">
+  <img src="https://img.shields.io/badge/version-0.2.0-blue" alt="Version 0.2.0">
+</p>
 
-Windows-Checkout: `git config core.longpaths true` setzen; zwei UI-Assets unter
-`factory/ui/Target_version/` haben sehr lange Dateinamen.
+> [!IMPORTANT]
+> **FACTORY is a local-first agent control plane.** It runs a persistent daemon, job queue, role system, provider router, session store, trace and web control room. Default: `127.0.0.1:7717`.
+>
+> It has no consciousness, no career ambitions and no inspirational quote generator. It does keep the job IDs.
 
-```bash
-npm install               # einmalig: Playwright-Testabhaengigkeit
-npm run test:ui:install   # einmalig: Chromium fuer den UI-E2E
-npm start                 # node factory/server.mjs --ensure
-# http://127.0.0.1:7717
-node --version            # >= 24: db.mjs prueft vor dem Import und meldet eine fehlende Version klar
-npm test                  # nativ gruen: Hooks, Domaene, Release, Release-API, E2E, Rotation und Selbsttests; Docker-Faelle ehrlich SKIP
-npm run test:docker       # ein rotierender Nutzer-E2E im echten Docker-Container
-npm run test:docker:all   # alle acht Docker-Faelle + Leer-Katalog; lokal, nichts erzwingt sie
-npm run test:docker:only  # nur die Containerfaelle, ohne den nativen Block zu wiederholen
-npm run test:rotation     # zieht den nächsten Fall über Routing/DB/Session/Mission
-npm run test:rotation:self # prüft Zähler, Override, State-Korruption und Fehler-Hook
-npm run test:run-all:self # E2E rot -> Rotation startet -> Gesamt-Exit rot
-npm run test:routing      # Routing-Matrix, Score-Persistenz, deterministischer Stub-Spread
-npm run test:sessions     # Capability-Registry, Budget, HTTP-Session-API, Orchestrator-Rolle
-npm run test:capabilities # Context/Output/Trust/Expiry und persistenter Registry-Snapshot
-npm run test:hooks        # interne Guards, Rollenrechte, Job-Templates, IDE-Adapter
-npm run test:hierarchy    # Orchestrator -> Abteilungsmanager -> Teamlead -> Dev/QA
-npm run test:domain       # reine Domänenschicht: Jobs, Events, Schwarm, Contract
-npm run test:release      # Release-Gate mit temporärem Repo: Diff, Evidenz, Commit/Push, Hintergrund, Autonomie
-npm run test:release:api  # echter Daemon + Chromium: Release-Routen, Modal oeffnen, Push-Klick, Assets
-npm run test:delegation   # Heartbeat-Wake und vierstufige Delegationskette
+## The personality
+
+FACTORY is the shift manager who has seen every possible variation of “done” and trusts none of them until the contract checks out.
+
+An agent can be brilliant, confused, rate-limited or confidently wrong. The runtime records what happened, enforces which tools that role may use, keeps failed attempts visible and gives the next run the context it can actually afford.
+
+**The user owns the goal, workspace, provider keys and approvals. FACTORY owns the queue and the receipts.**
+
+The operating principle is simple:
+
+> **A result without scope, acceptance and evidence is a story. Stories are cheap.**
+
+## Why another agent system?
+
+A common multi-agent demo looks like this:
+
+`Prompt → Coordinator → Named Roles → Tool Calls → “Done.”`
+
+That can be useful. Role names and parallel prompts are a perfectly reasonable start. They also leave some rather boring questions unanswered once the task becomes real: Who owns the job state? Which role may write? What happens when a child fails? Does a retry erase the first attempt? Who decides whether the work is complete?
+
+FACTORY gives those questions runtime rules.
+
+### The architectural difference
+
+- **Jobs survive the conversation.** The daemon persists jobs, parent links, status, results, contracts, usage and events in SQLite. A restart can recover the queue state instead of relying on a chat transcript to remember what happened.
+- **Delegation has an actual hierarchy.** `orchestrator → department-manager → team-lead → specialist`. A manager can create 1–12 direct child jobs in one atomic batch. Invalid batches are rejected before any child is inserted.
+- **Tool access follows the role.** Read tools are available to worker roles. Only `editor` receives file-writing tools. Only `test-agent` receives the narrow test tool, and only after an explicit `test-exec` approval.
+- **Completion has a shape.** Contracts use schema version 1. The daemon checks role, status, summary, evidence and board fields. Mission stages also require scope and acceptance. A manager cannot declare victory while its child tree is still running or has an unresolved failed child.
+- **Retries leave footprints.** A repair job must reference the failed child through `replaces_job_id`. The original failure remains in the trace. A random later success cannot quietly rewrite history.
+- **Context has a budget.** Session notes are weighted and compressed into a digest. The prompt is capped by a byte budget. The model receives the useful context that fits, not an ever-growing archive with delusions of infinity.
+- **Models compete on the work.** The router considers provider capacity, keys, context capability and stored task-class scores. It can move to another provider after a limit or routing failure.
+
+This is an **architecture comparison**, not a benchmark or a claim that every other framework behaves the same way. No vendor leaderboard has been manufactured for decorative purposes.
+
+## One task, end to end
+
+A project mission moves through explicit stages:
+
+1. **Plan** — define scope and acceptance.
+2. **Adversarial plan review** — challenge assumptions and missing work.
+3. **Implementation** — delegate the actual slices.
+4. **Adversarial review** — inspect the result and its tests.
+5. **Hardening** — repair the findings and re-check them.
+6. **Final gate** — accept only with contracts and evidence.
+7. **Release / push** — requires explicit approval and a configured remote.
+
+The orchestrator coordinates. It does not quietly take the editor's tools and start changing files itself. Department managers delegate to team leads; team leads assign specialist work. A manager waiting for its children releases its worker slot. Child completion wakes the manager again, while the heartbeat keeps the chain recoverable.
+
+```mermaid
+flowchart TD
+    U["User: goal, scope, acceptance"] --> I["Web control room / HTTP API / MCP"]
+    I --> D["Local daemon"]
+    D <--> DB[("SQLite · WAL")]
+    D --> O["Persistent orchestrator"]
+    O --> M["Department manager"]
+    M --> T["Team lead"]
+    T --> A["Researcher · Editor · Crosscheck · Test agent"]
+    A --> R["Smart model router"]
+    R --> P["Provider-specific key pools"]
+    A --> C["Validated Contract v1 + evidence"]
+    C --> DB
+    D --> G["Role, path and approval guards"]
+    G -. "only permitted tools" .-> A
 ```
 
-Datenbank: `factory/data/factory.db` (gitignored, WAL, transaktional). Nach einem Absturz
-werden Jobs, die beim Start noch liefen, als `failed / exit 99` geschlossen statt ewig zu hängen.
-Gelernte Modell-Scores liegen in `model_scores`, Capability-Fakten getrennt davon in
-`model_capabilities`; Freigaben stehen am Job (`jobs.approvals`).
+## The rules are in the runtime
 
-## Docker
+### Roles and tools
 
-Docker Desktop muss laufen. Das Projekt wird **read-only** nach `/project` gemountet, die
-Datenbank liegt im Named Volume `factory-data`, das Container-Rootfs ist read-only,
-`cap_drop: ALL`, `no-new-privileges`. Fuer echte Editor-Aenderungen gibt es den
-separaten, explizit schreibbaren Workspace `E` (`factory/workspaces/edit`, im Container
-`/workspaces/edit`); `W` bleibt read-only. Im Projektbaum landet dabei nichts.
+The daemon exposes tool definitions according to the active role, then checks each call again in the internal hook layer. A model cannot gain permission by asking nicely or by inventing a tool schema.
 
-Im Browser immer **`http://127.0.0.1:7717/`** öffnen. `0.0.0.0` ist nur die Bind-Adresse
-im Container und keine gültige Browseradresse; Chrome/Edge melden dort zu Recht
-`ERR_ADDRESS_INVALID`.
+- **Research and review roles:** `read_file`, `list_dir`, `search_code`.
+- **Editor:** the read tools plus `write_file` and `replace_in_file`.
+- **Test agent:** `run_test`, limited to `node-check` or `node-test`, after an explicit approval.
+- **Manager roles:** `dispatch_job`, `dispatch_jobs`, child release and explicit child repair.
+
+There is no general-purpose shell tool for model jobs. Git operations belong to the separate release service and its approval path. The path guard also protects secrets, database/state folders, Git metadata and the runtime itself; it resolves paths and symlinks before allowing a write.
+
+### State and recovery
+
+The daemon uses one SQLite database with WAL, foreign keys and durable commits. It stores jobs, agents, sessions, events, threads, approvals, routing state and model scores. A single daemon is the writer.
+
+When the process restarts, a job that was actively running is marked failed with an explicit exit code. Jobs waiting for their child tree remain recoverable. The old attempt stays in the ledger. Reality is allowed to be inconvenient.
+
+### Provider routing
+
+Provider definitions live in `factory/providers/index.json`. The catalog currently includes NVIDIA NIM, Agnes AI, OpenRouter, Groq, Gemini, Mistral, Cerebras, Together AI, Ollama, LM Studio and a configurable OpenAI-compatible endpoint. GitHub Models is marked retired. Actual use depends on the provider being available and having a configured key or local endpoint.
+
+Each provider has its own key pool. A Groq job does not borrow a NVIDIA key. Key values remain server-side; API and trace output expose metadata such as provider, source and key count.
+
+The router classifies work and maintains a score vector per task class, provider and model: **quality, reliability, speed, efficiency and availability**. It updates those observations with an exponentially weighted average. It also checks capacity, rate limits and model context capability before choosing a route.
+
+That is adaptive routing policy. It is not model training, fine-tuning or a promise that the highest-scoring model will suddenly become wise.
+
+## Local setup
+
+**Requirements:** Node.js 24 or newer. The runtime uses Node's built-in SQLite support and has no runtime package dependencies. Playwright and Chromium are development tools for browser tests.
 
 ```bash
-cp factory/.env.docker.example factory/.env.docker   # optional: Keys eintragen
-npm run test:ui:install                             # einmalig: Chromium fuer den UI-E2E
+node --version
+npm install
+npm start
+```
+
+Open <http://127.0.0.1:7717>.
+
+For browser E2E tests, install Chromium once:
+
+```bash
+npm run test:ui:install
+```
+
+On Windows, enable long paths before checkout if Git complains about the long filenames in `factory/ui/Target_version/`:
+
+```bash
+git config core.longpaths true
+```
+
+Provider keys can be supplied through the supported local configuration paths. They are not committed to this repository. For Docker, copy the optional template and fill it locally:
+
+```bash
+cp factory/.env.docker.example factory/.env.docker
 npm run pipeline:docker
 ```
 
-Ein frisches `docker compose -f factory/docker-compose.yml up -d --build daemon` startet
-ohne zusaetzliche Variablen unter dem Default-Projekt `agentfactory`; fuer getrennte
-Checkouts weiterhin `COMPOSE_PROJECT_NAME` und `FACTORY_HOST_PORT` setzen.
+The control room remains on <http://127.0.0.1:7717>. The container publishes the service on loopback only.
 
-`npm run test:docker` ist der Einzelfall-Nutzerpfad, nicht die Pipeline: Es baut den Container aus
-dem aktuellen Stand, wartet auf `/api/health` mit `source=docker`, prüft UI und Module und
-spielt **einen** von fünf rotierenden Fällen durch: Session+Job+Routing, Schwarm-Batch,
-Mission mit Kindjob, einen sichtbaren UI-/Playwright-Pfad mit Projektfeld oder den
-Workspace-Fall mit echter W-Auswahl, Session-Bindung und Job-Drawer inklusive
-Routing-Strom. Der sechste Fall (Mehrturn-Fallback mit echtem Provider-429) und der
-neue siebte Fall (Contract v1/v2 mit Routing-Fallback) sowie der achte Fall
-(Orchestrator-Tool-Batch mit zwei Kindern) sind aus der ungepinnten
-Fünf-Fall-Rotation ausgeschlossen; der Standardlauf pinnt alle drei, direkt per ID sind
-sie ebenfalls startbar. Der Host-Stub läuft auf
-`0.0.0.0`, der Container erreicht ihn über `host.docker.internal`; echte Provider-Keys
-werden im Override geleert, `FACTORY_WORKERS=1`. Das Compose-Projekt wird pro Lauf
-neu generiert und im `finally` mit `down -v` entfernt; ein detached Watchdog räumt
-zusätzlich auf, wenn der Node-Prozess hart beendet wird. Der Live-Key geht nur über die
-Compose-Prozessumgebung und steht nicht in der Override-Datei. `FACTORY_DOCKER_E2E=0` ist
-ohne Docker bleibt der native Lauf grün und druckt `SKIP docker_e2e`; die Containerfälle laufen lokal, niemand erzwingt sie. **GitHub Actions laufen auf diesem Account nicht** — es gibt keinen Workflow. Das Pflichtgate ist `npm test` plus der Pre-Push-Hook: einmalig `npm run hooks:install`, danach blockt jeder Push ohne grünen Lauf.
-`FACTORY_DOCKER_E2E_CASE=0..7`
-oder eine Fall-ID pinnt einen Fall. Der Zähler liegt in einer SQLite-Datei unter
-`os.tmpdir()`, nicht im Repo.
+## Docker boundaries
 
-`npm run test:docker:all` führt dagegen alle neun Rotationsfälle und alle acht Docker-Fälle plus den
-echten Leer-Katalog-Fall in einem Durchgang aus. Die Fälle werden dafür nur gepinnt;
-Fall-IDs, Compose-Projekte und Ports bleiben die bestehenden; der neue Contract-Fall
-und der Batch-Tool-Fall haben eigene IDs und je ein pro Lauf erzeugtes Compose-Projekt.
+The default Compose setup gives the daemon a read-only project mount at `/project`, a read-only workspace `W`, and a separate explicitly writable workspace `E`. The database lives in the `factory-data` volume. The container root filesystem is read-only, capabilities are dropped, `no-new-privileges` is enabled and temporary files use tmpfs.
 
-`FACTORY_DOCKER_E2E_LIVE=1` nutzt den NVIDIA-Key aus `factory/.env` bzw. der Umgebung
-und fährt denselben Session-/Job-Pfad gegen `integrate.api.nvidia.com`; der Key wird nur
-als Prozessumgebung an Compose übergeben, nicht in die Override-Datei geschrieben. Der Live-Fall
-akzeptiert einen formal gültigen Contract mit `partial`, weil das Modell den Prüfauftrag
-auch ehrlich als unvollständig bewerten darf. Für den sichtbaren UI-Fall wird
-`@playwright/test` als Dev-Abhängigkeit genutzt; der Browser wird einmalig mit
-`npm run test:ui:install` installiert, weil `npm install` ihn nicht mitbringt.
+The test runner creates a workspace copy without `.env`, secrets, Git history, database files or `node_modules`. Approved Node checks run against that copy with a restricted environment; they do not inherit provider keys.
 
-`npm run test:docker:empty` startet einen eigenen, nicht rotierenden Stack mit leerer
-Workspace-Registry (`FACTORY_WORKSPACES=""`) und prüft im echten Browser die eine
-deaktivierte, ehrliche Option sowie die leere `/api/workspaces`-Antwort ohne Host-Pfade.
+> [!WARNING]
+> These controls constrain the daemon's model-tool path. They are not a magical force field around the host. A user with filesystem access can still change the project directly. Keep the daemon on loopback and treat host access as host access.
 
-Der Workspace `W` ist ein eigener read-only Mount: Default
-`factory/workspaces/W` im Container unter `/workspaces/W`, konfigurierbar über
-`FACTORY_WORKSPACE_W_DIR` (Host-Pfad) und `FACTORY_WORKSPACES` (Name=Container-Pfad).
-`E` wird separat über `FACTORY_EDIT_WORKSPACE_DIR` gemountet und mit dem Suffix `|rw`
-explizit als schreibbar konfiguriert; ohne diesen Eintrag bleibt jeder Workspace
-read-only. Die UI liest die erlaubte Liste über `GET /api/workspaces`; ein Request kann
-nur den Namen wählen, nie einen Pfad. Ist kein nutzbarer Workspace konfiguriert, zeigt
-die Auswahl das ehrlich an und bietet keinen Fake-Eintrag.
-`GET /api/workspaces` liefert bei leerer Konfiguration zusätzlich den festen,
-host-pfadfreien `reasonCode: "keine_konfiguration"`; nicht nutzbare Einträge tragen
-ihren eigenen festen Grund (`nicht_erreichbar`, `nicht_read_only` usw.).
+## Interfaces
 
-Selbstreparatur ist bewusst eng: `test-agent` bekommt nur nach einer expliziten
-Job-Freigabe `test-exec` die Werkzeuge `node-check` oder `node-test` ueber `run_test`.
-Der Testlauf sieht eine Kopie des Workspaces ohne `.env`, Secrets, Git-Historie,
-Datenbank und `node_modules`; `node-test` laeuft mit Node-Permission-Sandbox. Manager
-duerfen mit `release_job` nur direkte Kinder derselben Session freigeben und mit
-`repair_job` nur fehlgeschlagene direkte Kinder als neuen Job mit `replaces_job_id`
-anlegen. Es gibt keinen allgemeinen Shell-Zugriff und keinen stillen Retry.
+- **Web control room:** jobs, agents, sessions, board, routing, traces, provider settings and release controls.
+- **HTTP API:** the daemon's local API, including health, jobs, sessions, status, traces and events.
+- **MCP over stdio:** `factory/mcp.mjs`, for MCP-compatible clients. In Docker, use the Compose `mcp` profile.
+- **Optional IDE hooks:** `factory/hooks/freebuff-hooks.mjs` adapts Freebuff/Claude-style tool calls to the same guard rules. The daemon's own hook layer remains the authority.
 
-`npm run pipeline:docker` ist der vollständige Ein-Befehl-Pfad: Er baut das Image aus dem
-aktuellen Stand, startet den Stack mit dem Compose-Projekt `agentfactory` auf
-`127.0.0.1:7717`, wartet auf den Health-Check und fährt erst dann die Pipeline. Zwei
-Checkouts können sich mit `COMPOSE_PROJECT_NAME` und `FACTORY_HOST_PORT` getrennte
-Volume-/Port-Namen geben; ohne Override bleiben die festen Defaults. Ein
-gestoppter oder entfernter Stack ist kein Sonderfall; der Runner startet ihn selbst.
-API und der Fixture-Test laufen im selben Compose-Projekt. Der Test-Agent hat
-Lesewerkzeuge und das freigabepflichtige `run_test`; die echte Fixture-Prüfung läuft im
-Container und muss mit Exit 1 enden. Der Leitstand bleibt danach unter
-<http://127.0.0.1:7717> offen. Die Rolle `editor` darf zusätzlich schreiben, im Container
-nur im explizit gebundenen Workspace `E`; gegen `W` wird der Fehler gemeldet, nicht als
-Erfolg ausgegeben.
+The UI polls for status and trace updates. Model responses are not streamed token by token.
 
-MCP separat, gegen den bereits laufenden Stack:
+## Run the checks
 
 ```bash
-COMPOSE_PROJECT_NAME=agentfactory docker compose -f factory/docker-compose.yml --profile mcp run --rm -T mcp
+npm test                       # native verification and local E2E
+npm run test:hooks              # role, path, tool and hook guards
+npm run test:routing            # routing policy, matrix, persistence and live path
+npm run test:sessions           # capabilities, session budget and session API
+npm run test:hierarchy          # delegation hierarchy and atomic batches
+npm run test:domain             # pure domain rules
+npm run test:release             # release gate against a temporary Git repository
+npm run test:release:api         # daemon + Chromium release UI path
+npm run test:docker              # one rotating Docker user-path case
+npm run test:docker:all          # all Docker cases and empty-workspace case
+npm run pipeline:docker          # build, start and run the Docker pipeline
 ```
 
-- Oberfläche: <http://127.0.0.1:7717> (nur Loopback veröffentlicht; der Pipeline-Runner bindet fest an diesen Port). Der Leitstand aktualisiert per Polling, nicht per EventSource; `/api/events` bleibt als SSE-Endpunkt für externe Clients.
-- MCP-Client:
-  ```json
-  { "mcpServers": { "factory": {
-    "command": "docker",
-    "env": { "COMPOSE_PROJECT_NAME": "agentfactory" },
-    "args": ["compose", "-p", "agentfactory", "-f", "factory/docker-compose.yml", "--profile", "mcp", "run", "--rm", "-T", "mcp"]
-  } } }
-  ```
-  Arbeitsverzeichnis muss dieses Projekt sein. Der `mcp`-Service teilt den Netzwerk-Namespace
-  des Daemons, `127.0.0.1:7717` ist für ihn also der Daemon.
-- Keys: entweder in `factory/.env.docker` (wird nur in den Container gereicht) oder in
-  `factory/.env` — die Datei wird read-only mitgemountet. Zusätzlich liest der Daemon
-  Docker-Secrets unter `/run/secrets/<ENV_NAME>` (eine Datei pro Variable); Compose
-  mountet `factory/secrets` read-only dorthin. Schlüssel bleiben serverseitig; nach
-  außen gehen nur Name, Quelle und Anzahl.
-- Provider: im Leitstand auf **konfiguration** klicken. Die Auswahl kommt aus
-  `factory/providers/index.json`; NVIDIA bleibt Default, Agnes (512K, zwei Keys),
-  OpenRouter/Groq/Gemini sind die
-  echten Free-Tier-Optionen, Cerebras ist nur ein 30-Tage-Trial, Mistral/Together sind
-  kostenpflichtig, GitHub Models ist retired, Ollama/LM Studio laufen keylos. Der aktive
-Provider wird über `FACTORY_PROVIDER` im Overlay gesetzt; Modell und Base-URL kommen aus
-  dem Template. Jeder Provider hat einen eigenen Key-Pool; ein Groq-Job sieht keinen
-  NVIDIA-Key. Die Oberfläche schreibt nur ins Overlay (`/data/env`), nie in `factory/.env`;
-  ein Test holt die Modellliste und setzt genau ein Completion-Token gegen das gewählte
-  Provider-Template ab (Prompt-Tokens zählen mit). Das Urteil hängt am authentifizierten
-  Chat-Call, weil `/models` bei NVIDIA auch ohne Key 200 liefert. Werte stehen weder in der
-  Antwort noch im Trace.
+> [!NOTE]
+> **Evidence status in the repository report dated 2026-12-06:** the native components were run separately and the reported green parts include hooks, domain, release, E2E, rotation and self-tests. The full `npm test` verify command was **not** run end to end in that environment. The release API test could not start because Chromium system libraries were missing and the environment had no root/sudo access. The Docker user-path cases were also not run there.
+>
+> GitHub Actions are currently not configured for this repository. The local pre-push hook runs `npm test`; install it once per clone with `npm run hooks:install`. A local hook is useful. It is not hosted CI, and it cannot run on a machine that never installed it.
 
-Das Board ist der zweite Speicher neben der Queue: jeder Lauf schreibt vor dem Start
-`agent_status=working` und am Ende den `CONTRACT.board`-Status (offene Aufgaben, bekannte
-Probleme, geprüfte Rollen, Handoff). Der nächste Prompt liest den Status aller Agenten und
-die offenen Threads; bei leerem Board steht das ausdrücklich im Prompt. Während eines
-mehrstufigen Tool-Laufs werden neue Board-Beiträge und Freigaben vor dem nächsten
-Modellschritt eingespielt, nicht erst im Folgejob; `POST /api/jobs/:id/release` schiebt
-eine Freigabe in den laufenden Job, `{scope:"test-exec"}` schaltet `run_test` für einen
-Test-Agenten frei. Der Heartbeat läuft ohne zusätzlichen LLM-Call, hält
-die persistente Rolle `orchestrator` aktiv und schiebt autonome Missionen weiter. Ein
-Manager, der auf seinen Kind-Baum wartet, belegt keinen Worker: sein Job steht auf
-`waiting`, sein Agent auf `idle`, und der Heartbeat weckt ihn bei Kind-Aktivität. Der
-schnelle Pfad weckt direkt nach dem letzten Kind-Ende; der Beat ist Keepalive,
-Sicherheitsnetz und Zustandsanzeige. `GET /api/status` zeigt dafür `waitingJobs` und
-`managerHeartbeat` (Orchestrator, letzte Aktivität, geweckte Manager). Ohne
-aktive Manager-Kette weckt ein an den Orchestrator adressierter Board-Ping einen
-expliziten Wake-Job, sofern eine aktive Session existiert; ohne Session wird der Skip
-getract statt einen Manager ohne Delegationsziel zu starten. Kommt der Ping waehrend einer
-aktiven Kette, bleibt er als Pending liegen und wird nach deren Ende erneut versucht,
-statt im Event-Cursor zu verschwinden. `config.delegationWaitTimeoutMs` ist standardmaessig
-`0` (kein Abbruch); ein Wert > 0 beendet einen haengenden Manager nach dieser Zeit sichtbar
-`blocked / exit 96`, die Kinder laufen weiter und der Baum bleibt lesbar. Ein spaeterer
-erfolgreicher Job derselben Rolle unter demselben Parent gilt nur dann als Reparatur,
-wenn er den Fehlversuch per `replaces_job_id` ausdruecklich referenziert: der alte Fehler
-bleibt im Trace sichtbar, blockiert den finalen `complete`-Contract aber nicht mehr.
-Der Delegationstest killt den Daemon mit `SIGKILL`, startet ihn auf derselben SQLite-DB
-neu und beweist, dass `job_waits` und der Manager-Agent den Neustart ueberleben; ein
-queued Kind laeuft danach weiter und weckt den Root bis zum gueltigen Contract. Derselbe
-Testlauf fordert bei `maxDelegationRounds=2` drei Runden an und endet `blocked/96` mit
-Limit-Grund und passendem Agentenstatus. Ohne explizites Job-Modell verteilt der Smart
-Router Arbeit über **alle** konfigurierten Modelle
-der Key-Pools, bis RPM/Latenz oder ein 429 eine andere Route erzwingen (Agnes → NVIDIA →
-OpenRouter → Groq). Nach jedem Turn wird das Ergebnis als Score-Vektor pro Aufgabenklasse,
-Provider und Modell gespeichert und per EWMA geglättet; Fehlerquote und Token-Hot-Peak
-senken den Score schon im nächsten Turn, nicht erst im Dashboard. `GET /api/model-scores`
-zeigt den gelernten Stand.
+## Honest limits
 
-## Sessions und Schwarm
+- **Local, single-writer architecture.** SQLite and the daemon are designed for one local operator, not concurrent multi-user service.
+- **No authentication.** The API binds to loopback by default. Do not expose it to a LAN or the public internet as-is.
+- **Contracts validate structure and required evidence fields.** They cannot prove that a model's explanation is true. Read the trace and inspect the actual diff.
+- **Routing scores are heuristics.** They reflect observed task outcomes, latency, token usage and availability. They do not measure intelligence in any universal sense.
+- **Providers can fail.** Keys expire, quotas change, APIs return 429 and local models run at the speed of the hardware you own.
+- **Docker is an isolation layer, not a replacement for host security.** The writable workspace is deliberately explicit.
 
-Eine Session bündelt einen Projekt-Schwarmlauf: Name, Projekt, Status und ein hartes
-Byte-Budget. Im Composer trägst du das Projektlabel direkt in das Feld
-`Projekt / Session-Label` ein (Vorschläge kommen aus vorhandenen Sessions); `session` legt
-eine benannte Session an. Fehlt eine Session, legt `einreihen` sie beim Start der Mission
-automatisch aus diesem Projektfeld an, statt den Nutzer mit einem Pflichtdialog zu
-blockieren. Das Projekt ist ein Session-Label; der tatsächliche Workspace ist der im
-Composer gewählte read-only Mount oder ohne Auswahl `/project`. `orchestrator` startet daraus eine autonome Mission. Der
-Schwarm-Knopf schickt die gewählte Rolle mit: `orchestrator` startet den persistenten Wurzel-Run, die flache Batch-Variante bleibt als API für einen externen A-Agenten erreichbar. Der Batch folgt `config.batch`: viele kleine
-`code-researcher` als Kontextsammler, ein `thinker` für die Gesamtentscheidung, kleine
-`editor`-Slices und mehrere `crosscheck`-Reviewer. Jeder Job wird über den Smart Router
-einem Provider zugeteilt; die Session ist der gemeinsame Rahmen, nicht ein einzelner
-Riesenprompt.
+FACTORY will tell you when a job is blocked, when a contract is invalid and when a test could not run. It cannot stop a model from being confidently incorrect. That part of the industry remains fully employed.
 
-Für echte Projektarbeit startet `orchestrator` (Default B) eine **autonome Mission**:
-Planung → adversarialer Plan-Review → Implementierung → adversarialer Review → Härtung →
-Endabnahme → Push. Jede Stufe ist ein Orchestrator-Job; der Heartbeat startet die nächste
-erst, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist. Ein wartender
-Manager zählt dabei als aktiv, nicht als terminal. Der Orchestrator
-implementiert nichts selbst, sondern delegiert per
-`dispatch_job` an `department-manager`, diese an `team-lead`, Teamleads an
-`code-researcher`, `editor`, `crosscheck` oder `test-agent`. Die Hierarchie ist hart
-beschränkt: keine Rolle darf Ebenen überspringen, und nur Managerrollen sehen das
-Delegationswerkzeug. Neben dem Einzelaufruf kann eine Managerrolle mit
-`dispatch_jobs` 1–12 Kindjobs in **einem** Tool-Call anlegen; der Batch wird vor
-dem ersten Insert vollständig validiert und danach in einer `BEGIN IMMEDIATE`-
-Transaktion atomar geschrieben; auch parallele Batches können den 12er-Deckel
-nicht gemeinsam überschreiten. Ist ein
-Eintrag ungültig, wird kein einziger Job des Batches angelegt. Jeder Kind-Job trägt
-`parentId` und bleibt in derselben Session.
-Ein Manager, der `complete` meldet, ohne einen Kind-Job zu haben, wird im selben
-Modell-Loop zur Delegation gezwungen; erst danach wird sein Contract akzeptiert. Ein
-Manager mit laufenden Kindern gibt seinen Worker frei und wird nach dem letzten
-Kind-Ende mit den Ergebnissen erneut aufgenommen. Die Delegationsschleife ist auf
-`config.maxDelegationRounds` (Default 10) begrenzt; danach endet sie sichtbar als
-`blocked`, nicht als stiller Erfolg. Ein fehlgeschlagenes Kind lässt sich nur durch einen
-Reparaturjob mit explizitem `replaces_job_id` ersetzen; ein beliebiger späterer Job
-derselben Rolle verdeckt den Fehler nicht. Identische Delegationen werden dedupliziert,
-pro Parent sind höchstens 12 Kinder erlaubt.
-Als Abnahme zählt nicht nur `exit 0`: jede Stufe braucht einen Contract mit `complete`,
-`scope`/`acceptance` und für Implementierung/Review/Härtung/Endabnahme `evidence`; auch die
-Kind-Jobs brauchen passende Contracts. Fehlt das, bleibt die Mission mit Grund stehen.
-Der Prompt der nächsten Stufe enthält die gesammelten Ergebnisse des kompletten Vorstufen-
-Baums (nicht nur den Manager-Contract), damit Implementierung den Plan wirklich erbt.
+## Documentation
 
-Nach jedem Lauf schreibt der Daemon eine gewichtete Notiz in `session_notes`. Der nächste
-Prompt bekommt nur einen Digest innerhalb von `config.sessionContextBytes`, nie das
-Roharchiv; alte Notizen mit geringem Gewicht werden zuerst verdrängt. Zusätzlich wird der
-fertige Prompt gegen `contextMaxBytes` hart gekappt und als `context.prompt` getract. Ein
-Test prüft, dass Digest und Prompt ihr Budget nie überschreiten und die wichtigste Notiz
-überlebt.
+- [Factory runtime manual](factory/README.md) — HTTP API, MCP, persistence, provider setup, Docker, exit codes and limits.
+- [Internal hooks and guard rules](factory/hooks/README.md) — role permissions, path protection, approvals and optional IDE adapter.
+- [Control-room design](factory/ui/DESIGN.md) — UI structure and design decisions.
+- [Daemon skill](skill/factory-daemon/SKILL.md) — how an agent should use the runtime.
+- [Acceptance contract](skill/acceptance-contract.md) — the output contract expected from jobs.
+- [Current engineering status](todo.md) — implementation notes, tested behavior and open boundaries.
 
-`orchestrator` ist eine echte, wählbare Rolle und wird als persistenter Agent geführt:
-Eine aktive Instanz, nicht ein neuer Chat pro Batch; der Heartbeat legt sie nach einem
-Retirement neu an und weckt wartende Manager aus `idle`, sobald Kind-Aktivität vorliegt.
-`board.checked` akzeptiert die Rolle `orchestrator`; der Dateiname
-`orchestrator.mjs` wird als Alias darauf kanonisiert.
+---
 
-Die Push-Stufe ist kein Modelljob mehr. Sobald der komplette Missionsbaum terminal und
-fehlerfrei ist, friert die Runtime `diff`, Diffstat, Branch/Remote, Jobzahl und eine
-einzeilige Destill-Evidenz sowie einen Snapshot-Hash als persistentes **Release** ein.
-Die Mission steht dann auf `awaiting_release`; das UI öffnet das Release-Fenster mit Diff
-und Evidenz, der Header-Knopf `Freigaben` holt ältere offene Releases zurück. Ein Klick
-approved explizit `commit`/`push` und optional `PR`/`Merge`; die Git-Ausführung bleibt
-serverseitig, `gh` wird für PR/Merge vorausgesetzt. Vor dem Commit wird HEAD/Branch/Remote
-und der Arbeitsbaum erneut gegen den eingefrorenen Snapshot geprüft; ein zwischenzeitlicher
-Wechsel blockiert und verlangt `Stand neu einlesen`. Commits laufen mit der Identität
-`VANNON091118`; PR-Bodies enthalten Evidenz, Scope, Schritte und Diffstat. Ohne Repo, Remote
-oder bei geschützten Pfaden bleibt das Release ehrlich `blocked` und zeigt den Grund. Nach
-einem menschlichen Push oder PR laufen Destillationsnotiz, gewichtetes Self-Improvement und
-Cleanup/Tree-Validierung parallel im Hintergrund; der Cleanup startet keine Tests und
-entfernt die bekannten Test-/Release-Temp-Ordner (abschaltbar über `cleanupTmp`).
-
-Der Modus ist konfigurierbar: `manual` verlangt den Klick für den Push; `autonomous` darf
-auf einem Arbeitsbranch (nicht `main`) automatisch pushen, wartet danach aber auf den
-menschlichen PR-Button. Der globale Ton (`sachlich`, `knapp`, `sarkastisch`) steuert die
-Destill-Evidenz und ist pro Release änderbar.
-
-Ein externer A-Agent kann per MCP eine Session (`factory_session`) und danach eine Mission
-(`factory_mission`) starten; er ersetzt den persistenten Orchestrator nicht. Im UI ist
-unter Default B nur der Orchestrator wählbar, alle anderen Agenten entstehen als Kinder-Jobs.
-
-API: `GET/POST /api/missions`, `GET /api/missions/:id` (Stufenstand und Release-Gate),
-`GET/POST /api/releases/config`, `GET /api/releases`, `POST /api/releases/prepare`,
-`GET /api/releases/:id`, `POST /api/releases/:id/approve`, `POST /api/releases/:id/tone`,
-`GET/POST /api/sessions`, `GET /api/sessions/:id`, `POST /api/sessions/:id/close`,
-`POST /api/sessions/:id/swarm` mit `{goal, collectors?, thinkers?, editors?, reviewers?}`
-oder `{goal, role:"orchestrator"}` / `{goal, orchestrator:true}` für den persistenten
-Orchestrator-Run; `hierarchical:true` bleibt als Alias erhalten.
-Jobs nehmen optional `sessionId`; unbekannt oder geschlossen wird mit HTTP 400 abgewiesen.
-Ein Schwarm auf eine geschlossene Session liefert HTTP 409.
-
-`npm run test:delegation` prüft den Heartbeat-Wake ohne Worker: ein wartender Manager
-bleibt bei laufendem Kind `idle`, wird nach `job.end` vom Beat geweckt und wechselt auf
-`working`; der Wait-Kontext bleibt bis zum finalen Contract. Danach läuft eine echte
-vierstufige Kette Orchestrator → Abteilungsmanager → Teamlead → Editor über die HTTP-API
-gegen einen Stub, inklusive Resume-Contract, `job.waiting`/`manager.wake`-Spuren und dem
-Fall „Manager liefert `complete` ohne Kind“: Der Contract wird im selben Loop abgelehnt
-und der Manager muss delegieren. Der Test läuft bewusst ohne echte Provider-Keys.
-
-## Testrotation
-
-`npm test` läuft über `verify.mjs`: E2E plus **alle neun** Rotationsfälle, danach der
-State-/Runner-Selbsttest; die Docker-Fälle laufen nur mit `--docker` bzw.
-`FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`) und nennen sich sonst
-ehrlich `SKIP docker_e2e`. `npm run test:docker` bleibt der direkte Einzelfall-Lauf und zieht pro
-Aufruf einen von neun Fällen:
-
-- Hot-Peak plus Provider-Pin plus Job-Persistenz.
-- Provider-Pin mit zweitem Modell und Job-Session.
-- Hierarchie-Dedupe über zwei Ebenen mit `parent_id` des Großkindes.
-- Mission-Handoff mit Contract-Gate und fehlendem-Contract-Negativfall.
-- Echter Daemon: Session und Mission per HTTP, sieben Stufen.
-- Session-Budget: gewichtete Notizen werden verdrängt, Digest und Rebudget bleiben
-  innerhalb des Budgets, der Job hängt an der Session.
-- Compression/Rebudget: Modellfenster senkt das Session-Budget, wichtige Notiz überlebt,
-  Prompt-Kompression bleibt unter dem Byte-Deckel.
-- 429-Fallback: echter Daemon mit Stub, NVIDIA liefert 429, Agnes übernimmt, Provider und
-  Modell landen im persistierten Job, NVIDIA wird als Fehler gescort.
-- Blockiertes Kind blockiert die Mission über den Baumfehler.
-
-`FACTORY_TEST_CASE=0..8` pinnt einen Fall; `FACTORY_TEST_CASE_ID=session-budget-rebudget`
-(oder eine andere Fall-ID) ist die stabile Alternative ohne Indexkopplung. Der Zustand liegt in einer checkout-spezifischen
-SQLite-Datei außerhalb `factory/test/.tmp`; `BEGIN IMMEDIATE` serialisiert Läufe, der Zähler
-rückt erst nach Erfolg weiter. `test:rotation:self` prüft Zähler, Override, absichtlichen
-roten Fall, kaputten State (Exit ungleich 0 statt still Fall 0) und den Fehler-Hook für die
-drei neuen Fälle. `test:run-all:self` beweist per Fake-Skripten, dass die Rotation auch bei
-rotem E2E startet und der Gesamt-Exit dann ungleich null ist.
-
-## Läufe vergleichen
-
-Jeder Daemonstart schreibt einen Eintrag in `runs` (`source=host` oder `source=docker`).
-`GET /api/runs` bzw. das MCP-Tool `factory_runs` zeigt Start, Ende, PID und Jobzahl.
-Für einen direkten Vergleich beide Prozesse auf **dieselbe** DB zeigen lassen
-(`FACTORY_DB` auf dem Host, Bind-Mount im Container) — dann stehen Host- und Containerläufe
-in einer Tabelle. Standardmäßig bleiben sie getrennt, damit nichts vermischt wird.
-
-## Dokumentation
-
-- [factory/README.md](factory/README.md) — API, MCP, Persistenz, Grenzen, Sessions
-- [factory/hooks/README.md](factory/hooks/README.md) — interne Guards und optionaler IDE-Adapter
-- [factory/ui/DESIGN.md](factory/ui/DESIGN.md) — Gestaltung des Leitstands
-- [todo.md](todo.md) — ehrlicher Stand: Capability-Registry ist implementiert; offen
-  bleiben semantische adaptive Kompression, Embedding/Rerank und das persistente Büro
-- [skill/factory-daemon/SKILL.md](skill/factory-daemon/SKILL.md) — wie Agenten den Daemon benutzen
-
-Rollen und Verträge liegen in `factory/`, die Skills in `skill/`. Die alte Runtime ist entfernt.
+<p align="center">
+  <strong>FACTORY</strong><br>
+  <sub>It does not believe in your deadline. It does remember it.</sub>
+</p>
