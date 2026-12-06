@@ -88,7 +88,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Tool-Schemata | `lib/tools/defs.mjs` | `TOOL_DEFS`, `toolDefsFor` |
 | Tool-Ausführung + Pfad-Guards | `lib/tools.mjs` | `execTool`, `assertWritableReal` |
 | Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY`, `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
-| Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:23` |
+| Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24` |
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
 | Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background}.mjs` | 345 + 296/173/90/101 Zeilen |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle`/`verifyBundle` in `patcher/apply.mjs:157` |
@@ -104,7 +104,7 @@ importieren — sonst entstünde ein Zyklus:
 
 | Hook | definiert | gesetzt |
 |---|---|---|
-| `configureJobQueue` | `lib/job-queue.mjs:23` | `lib/orchestrator.mjs:40` |
+| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:40` |
 | `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:71` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:74` |
 | `configureApi` | `lib/orchestrator/api.mjs:21` | `lib/orchestrator.mjs:75` |
@@ -209,6 +209,20 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 | 99 | unbehandelter Fehler **und** Crash-Recovery beim Daemon-Start | `exitForError()` Default, `orchestrator.mjs` Stale-Update |
 
 **95 ist belegt und wird nicht recycelt**, auch nicht für das Budget: `job-ledger.mjs:30` und `metrics.mjs:20` zählen 95 als Contract-Reject; ein Budget-Overflow auf 95 würde die Reject-Rate verfälschen. Deshalb 93. Neue Codes kommen hinten dazu, bestehende werden nie umgedeutet.
+
+### 6.2 Freigabe-Scopes — erteilbar heisst nicht beliebig
+
+`RELEASE_SCOPES` (`lib/domain/hierarchy.mjs:31`) kennt drei Scopes, jeder an eine Rolle gebunden:
+
+| Scope | Rolle | Wirkung |
+|---|---|---|
+| `test` | jede Rolle | allgemeine Freigabe, landet im Board-Kontext des Jobs |
+| `test-exec` | nur `test-agent` | ohne diesen Scope fuehrt `run_test` nichts aus (`self-repair.mjs`), auch nicht im Sandkasten |
+| `edit` | nur `editor` (`WRITE_ROLES`) | Schreibfreigabe des Editor-Jobs; erteilbar per `POST /api/jobs/:id/release {scope:"edit"}` und ueber das Manager-Tool `release_job` |
+
+Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE_SCOPES`, Rollenpruefung pro Scope, `UPDATE jobs SET approvals`, Trace `job.release`. Beim Einreihen filtert `job-queue.mjs` dieselben Scopes — ein Client kann sich Schreib- oder Testfreigabe nicht selbst mitgeben.
+
+**`edit` ist eine Freigabe, keine neue Schranke.** Schreiben haengt weiter an Rolle und `workspaceReadOnly` (`hooks.mjs`, Pfad-Guards); der Scope macht die Erteilung explizit, protokolliert sie und stellt sie dem Job zu. Wer `edit` zur Pflicht fuer Schreibwerkzeuge machen will, baut die Guards um — eigener Schritt, eigener Nachweis.
 
 ## 7. Änderungsregeln für den nächsten Umbau
 

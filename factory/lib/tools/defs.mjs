@@ -115,12 +115,12 @@ const RELEASE_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'release_job',
-    description: 'Gibt ein direktes Kind explizit frei (test-exec fuer test-agent oder test). Nur aktive Kinder derselben Session.',
+    description: 'Gibt ein direktes Kind explizit frei (test-exec fuer test-agent, edit fuer die Schreibrolle oder test). Nur aktive Kinder derselben Session.',
     parameters: {
       type: 'object',
       properties: {
         job_id: { type: 'string', description: 'ID des direkten Kind-Jobs' },
-        scope: { type: 'string', enum: ['test-exec', 'test'], description: 'Freigabeumfang' },
+        scope: { type: 'string', enum: ['test-exec', 'test', 'edit'], description: 'Freigabeumfang' },
         note: { type: 'string', description: 'Kurzer Grund fuer das Trace' },
       },
       required: ['job_id'],
