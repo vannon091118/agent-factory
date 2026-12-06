@@ -44,7 +44,7 @@ FACTORY gives those questions runtime rules.
 
 - **Jobs survive the conversation.** The daemon persists jobs, parent links, status, results, contracts, usage and events in SQLite. A restart can recover the queue state instead of relying on a chat transcript to remember what happened.
 - **Delegation has an actual hierarchy.** `orchestrator → department-manager → team-lead → specialist`. A manager can create 1–12 direct child jobs in one atomic batch. Invalid batches are rejected before any child is inserted.
-- **Tool access follows the role.** Read tools are available to worker roles. Only `editor` receives file-writing tools. Only `test-agent` receives the narrow test tool, and only after an explicit `test-exec` approval.
+- **Tool access follows the role.** Read tools are available to worker roles. Only `editor` receives file-writing tools. `test-agent` alone receives the narrow test tool; every execution still requires an explicit `test-exec` approval.
 - **Completion has a shape.** Contracts use schema version 1. The daemon checks role, status, summary, evidence and board fields. Mission stages also require scope and acceptance. A manager cannot declare victory while its child tree is still running or has an unresolved failed child.
 - **Retries leave footprints.** A repair job must reference the failed child through `replaces_job_id`. The original failure remains in the trace. A random later success cannot quietly rewrite history.
 - **Context has a budget.** Session notes are weighted and compressed into a digest. The prompt is capped by a byte budget. The model receives the useful context that fits, not an ever-growing archive with delusions of infinity.
