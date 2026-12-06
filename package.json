@@ -9,6 +9,7 @@
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",
     "test": "node factory/test/verify.mjs",
+    "test:docs": "node factory/test/docs-architektur.mjs",
     "test:native": "node factory/test/verify.mjs",
     "test:docker:all": "node factory/test/verify.mjs --docker",
     "test:docker:only": "node factory/test/verify.mjs --docker-only",

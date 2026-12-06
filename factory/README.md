@@ -77,6 +77,12 @@ Aussage dort traegt eine Datei-/Zeilenreferenz, unbelegte Bereiche sind
 explizit als solche markiert. Die Modulliste oben ist die Kurzfassung, nicht die
 Wahrheit.
 
+Damit sie nicht verrottet, misst `npm run test:docs`
+(`factory/test/docs-architektur.mjs`) Modulzahl, Zyklusfreiheit, Größenangaben
+und jeden Zeilenanker gegen den Baum und wird bei Abweichung rot. Der Check ist
+eigenständig und hängt bewusst nicht im Gate: die `EXPECTED`-Zahlen in
+`test/verify.mjs` bleiben unverändert.
+
 ## Persistenz
 
 Eine Datei, ein Schreiber, keine halben Zustände:
