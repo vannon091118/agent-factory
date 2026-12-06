@@ -14,7 +14,7 @@
 import { spawn, spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decideGate, excusedGapExit } from './runner-gate.mjs'
+import { decideGate, excusedGapExit, gapPassFloor } from './runner-gate.mjs'
 import {
   EXPECTED,
   SELF_EXPECTED,
@@ -262,7 +262,10 @@ function account(unit, result) {
     failed = true
     // Eine Gap-Suite ohne jede FAIL-Zeile ist nicht entschuldigt: dann fehlt
     // eine Pruefung still, statt an der belegten Umgebungsluecke zu scheitern.
-    if (!gapFor(unit.key) || fail === 0) expectedMisses.add(unit.key)
+    // Dasselbe gilt, wenn neben dem belegten FAIL eine weitere Pruefung fehlt
+    // (`release` 18/20 mit branch_binding): die Untergrenze ist 19.
+    const floor = gapPassFloor(unit.key, unit.expected, external)
+    if (!gapFor(unit.key) || fail === 0 || (floor !== null && pass < floor)) expectedMisses.add(unit.key)
   }
   // Auch rot bleibt die tatsaechliche Zahl sichtbar: 18/20 ist eine Aussage,
   // 0/20 waere eine Luege ueber den Lauf.

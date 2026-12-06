@@ -2,7 +2,7 @@
 // alte Fehler: Exit != 0, alle PASS-Zahlen stimmen, keine FAIL-Zeile, keine
 // Umgebungsluecke — das darf niemals "pass" werden.
 import assert from 'node:assert/strict'
-import { decideGate, excusedGapExit } from '../../../../factory/test/runner-gate.mjs'
+import { decideGate, excusedGapExit, gapPassFloor } from '../../../../factory/test/runner-gate.mjs'
 
 let failed = false
 function check(name, fn) {
@@ -144,6 +144,23 @@ check('gap_suite_hard_exit', () => {
   })
   assert.equal(result.failed, true)
   assert.match(result.line, /^GATE {4}fail: release$/)
+})
+
+// o) Die PASS-Untergrenze einer Gap-Suite ist exakt 19, nicht 17.
+check('gap_pass_floor_exact', () => {
+  assert.equal(gapPassFloor('release', 20, { gh: false, chromium: true }), 19)
+  assert.equal(gapPassFloor('release', 20, { gh: true, chromium: true }), null)
+})
+
+// p) Belegter Gap-FAIL plus eine fehlende Pruefung bleibt rot, nicht Gap-Pass.
+check('gap_pass_floor_short', () => {
+  const result = decideGate({
+    failed: true, ranDocker: false,
+    hardShortfalls: [], unexcused: [], hardExit: [],
+    expectedMisses: ['release'], envGaps: ['release (gh fehlt)'],
+  })
+  assert.equal(result.failed, true)
+  assert.equal(result.line, 'GATE    fail: release')
 })
 
 process.exitCode = failed ? 1 : 0

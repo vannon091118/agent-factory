@@ -1,8 +1,8 @@
 # Testkette: Baseline vs. neuer Runner
 
 Stand: 06.12.2026, Node v24.22.1, `npm ci` aus diesem Lockfile, dieser Arbeitsbaum
-(`ef9e6f3` plus Arbeitsstand). Dateistand nach Audit-3-Fix: `verify.mjs` **389**,
-`suites.mjs` **187**, `runner-gate.mjs` **44** Zeilen. Alle Zeiten sind Wanduhr,
+(`ef9e6f3` plus Arbeitsstand). Dateistand nach Audit-3-Fix: `verify.mjs` **392**,
+`suites.mjs` **187**, `runner-gate.mjs` **53** Zeilen. Alle Zeiten sind Wanduhr,
 alle Totals aus den `SUMMARY`-Zeilen der angegebenen Logs. Es wurde nichts
 geschätzt und nichts gerundet außer der Anzeige in Sekunden.
 
@@ -26,8 +26,8 @@ dieser Tabelle mit ihren Totals belegt; ihre Rohdateien waren redundant und wurd
 verworfen. Das senkt den Belegbestand von 98 Dateien/1,1 MB auf die tatsächlich
 zitierten Läufe.
 
-**Speedup: 214 s → 83,3–84,6 s in den aufbewahrten Logs = 2,54–2,57×**
-(83,3 s nach Audit-3-Fix, 83,4 s nach Härtung, 83,7 s nach Audit-2-Fix, 84,2 s
+**Speedup: 214 s → 82,9–84,6 s in den aufbewahrten Logs = 2,53–2,58×**
+(82,9 s nach dem finalen Stand, 83,4 s nach Härtung, 83,7 s nach Audit-2-Fix, 84,2 s
 nach Gate-Fix, 84,6 s im ersten 4-Worker-Lauf). Unabhängige Audits maßen
 zusätzlich 79.991 ms und 82.147 ms; die ehrliche Spanne ist **rund 80–85 s
 (2,5–2,7×)**. Die `GATE`-Zeile ist in allen Läufen
@@ -63,7 +63,7 @@ belegten Umgebungs-Gap (`release`, `releaseApi`). `hooks` liegt jetzt in
 `pass_with_environment_gaps` greift nur noch bei tatsächlich vorhandenen
 `envGaps`.
 
-Probe `experimente/gate-probe.mjs`: **14/14 PASS**, Exit 0 — inklusive
+Probe `experimente/gate-probe.mjs`: **16/16 PASS**, Exit 0 — inklusive
 „Exit 1 ohne FAIL-Zeile, keine Gap → fail“, „Docker nie downgraden“,
 „Self-Suite 4/5 + Umgebungs-Gap → fail“ (`expectedMisses`) und drei Fällen für
 die Gap-Entschuldigung (nur der belegte FAIL, kein zusätzlicher, kein Abbruch).

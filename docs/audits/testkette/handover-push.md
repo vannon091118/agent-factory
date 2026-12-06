@@ -75,8 +75,11 @@ anwenden. Alle tragen ihre Commit-Bodies und die Identität
 - Neu: **rund 80–85 s** (2,5–2,7×; kuratierte Logs 82.867–84.585 ms), identische
   Totals und identisches `GATE`. Sieben volle Parallel-Läufe plus ein
   sequenzieller Lauf mit denselben Totals.
-- `npm run test:docs` Exit 0; Gate-Probe 14/14 PASS (läuft vor jedem `npm test`);
+- `npm run test:docs` Exit 0; Gate-Probe 16/16 PASS (läuft vor jedem `npm test`);
   Kill-Tree-Probe PASS.
+- Der Stand vor dem letzten Commit wurde durch einen unabhängigen A-Audit geprüft
+  (Bericht in der Konversation, kein zusätzlicher Vollauf); der danach ergänzte
+  Gap-Fix ist über die 16/16-Gate-Probe belegt.
 - Belege: `docs/audits/testkette/` (Baseline, Messung, Review, Gate-Härtung).
 
 ## Bekannt rot (nicht durch diesen PR verursacht)

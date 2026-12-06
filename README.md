@@ -291,7 +291,7 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 > Parallel-Läufe lieferten dieselben Zahlen; die Suite-Zeilen nennen bei roten
 > Suiten seit Audit 3 die echten PASS-Zahlen statt Nullen. `--jobs 1` fährt wieder strikt
 > sequenziell; die Grün/Rot-Entscheidung liegt in `factory/test/runner-gate.mjs`
-> und ist mit `docs/audits/testkette/experimente/gate-probe.mjs` (14/14) belegt;
+> und ist mit `docs/audits/testkette/experimente/gate-probe.mjs` (16/16) belegt;
 > die Probe läuft seit diesem Stand vor jedem `npm test`.
 > Messung und Logs: `docs/audits/testkette/runner-messung.md`.
 > Die SUMMARY nennt bei roten Suiten die tatsächlichen PASS-Zahlen

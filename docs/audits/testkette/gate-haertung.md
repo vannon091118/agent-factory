@@ -48,7 +48,7 @@ wenn keine externe Voraussetzung fehlte.
 ## Beweise
 
 - `docs/audits/testkette/experimente/gate-probe.mjs`: 6/6 PASS, Exit 0 (Stand
-  Audit 1; nach Audit 2 auf 9/9, nach Audit 3 auf 14/14 erweitert).
+  Audit 1; nach Audit 2 auf 9/9, nach Audit 3 auf 16/16 erweitert).
   Geprüft werden: `hooks` 48/49 + Exit 1 → fail; Exit 1 ohne FAIL-Zeile bei
   korrekten Zahlen → fail; nur `release`-Gap → `pass_with_environment_gaps`;
   sauberer Lauf → kein Gate-Text; `failed` ohne Ursachenliste und ohne Gap →
@@ -83,8 +83,9 @@ zählt außerdem `fail !== 0` jetzt als Fehler, nicht nur eine falsche Summary.
 (`self_shortfall_with_gap` → fail, `self_clean` → kein Gate,
 `expected_miss_with_gap` → fail), drei Fälle für die Gap-Entschuldigung
   (genauer FAIL → entschuldigt, zusätzlicher FAIL → hart, Abbruch ohne FAIL →
-  hart) und ein hartes Exit in einer Gap-Suite → fail. Läuft mit **14/14 PASS**,
-  Exit 0.
+  hart), zwei Fälle für die PASS-Untergrenze (19/20 mit belegtem Gap-FAIL →
+  entschuldigt, 18/20 → hart) und ein hartes Exit in einer Gap-Suite → fail.
+  Läuft mit **16/16 PASS**, Exit 0.
 
 **Lauf:** `docs/audits/testkette/runner-gate2-parallel.log`, **83.697 ms**,
 43 Einheiten, `SUMMARY native_expected=771 PASS=756 FAIL=4 not_run=11`,

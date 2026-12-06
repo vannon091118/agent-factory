@@ -1,0 +1,4 @@
+# Wandzeit des Laufs in runner-final.log
+# Kommando: node factory/test/verify.mjs --jobs 4
+# Datum: 2026-12-06
+wall_ms=82867

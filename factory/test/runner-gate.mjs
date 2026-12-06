@@ -26,6 +26,15 @@ export function excusedGapExit(key, failNames = [], external = {}) {
   return failNames.every((name) => isGapFail(name, external))
 }
 
+// Erwartete PASS-Untergrenze einer Gap-Suite. `release` darf genau den belegten
+// `branch_binding`-FAIL verlieren; fehlt zusaetzlich eine Pruefung, ist das
+// keine Umgebungsluecke mehr. `releaseApi` bleibt bewusst aussen vor, weil dort
+// die fehlenden Browser-Checks selbst die Umgebungsluecke sind.
+export function gapPassFloor(key, expected, external = {}) {
+  if (key === 'release' && !external.gh) return expected - 1
+  return null
+}
+
 export function decideGate({ failed, ranDocker, hardShortfalls = [], unexcused = [], hardExit = [], expectedMisses = [], envGaps = [] }) {
   if (!failed) return { failed: false, line: null }
 

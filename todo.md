@@ -14,7 +14,7 @@ Grün/Rot-Entscheidung. Gemessen: **214 s → 80–85 s** bei identischen Totals
 endet weiterhin mit Exit 1: `mission` 18/20, weil das Release-Gate ohne Git-Remote
 blockt (`release-service.mjs:99-107`, beide FAILs); ein Lauf mit echtem Remote ist
 nicht belegt. `release`/`release-api` sind Umgebungslücken (`gh`/Chromium fehlen).
-`npm run test:docs` Exit 0, Gate-Probe 14/14.
+`npm run test:docs` Exit 0, Gate-Probe 16/16.
 
 Offen bleiben: neun Suiten außerhalb des Gates, 37 eigene `ok()`-Helfer,
 20 eigene Daemon-Spawns, `pipeline-run.mjs` ohne Aufrufer, die Docker-Fälle
