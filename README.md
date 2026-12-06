@@ -123,6 +123,10 @@ Es gibt keine allgemeine Shell für Modelljobs. Der Basher darf also nicht einfa
 
 Die internen Hooks kontrollieren Rollen, Pfade, Symlinks und Freigaben. Geschützt sind unter anderem Secrets, Datenbank, State, Git-Metadaten und die Runtime selbst. Ein Modell kann sich keine Rechte dazuerfinden, indem es besonders überzeugend darum bittet.
 
+Patchen gehoert zum Betreiber, nicht zum Schwarm. Die Schnittstelle nimmt JSON-Daten statt Skripte, schreibt nur in ein per `FACTORY_PATCH_ROOT` freigegebenes Verzeichnis und verweigert Secrets, `.git` und Datenbank. Kein Modelljob bekommt daraus einen Shell-Ersatz mit Schleife drumherum. Die Engine plant erst alle Dateien, schreibt dann per Temp-Datei plus Rename und rollt bei einem Fehler aus dem Backup zurueck; den Nachweis legt sie unter `.factory-patch/` ab. Gegen Stromausfall mitten im Rename ist sie nicht atomar, und das steht auch so im Code statt nur im Marketing.
+
+In diesem Lauf sind drei Dinge dazugekommen, die der Leitstand vorher nicht zeigte: Der Delegationsgraph zeichnet echte `parentId`-Kanten und gibt Rollen eine stabile Identitaet statt der ersten zwei Buchstaben. Manager laufen als eigene Routing-Klasse `orchestration`, mit Laufzeit-Gewichten, einem Score-Cache und gebuendelter Persistenz statt einer DB-Runde pro Key und Turn. Und ein Resume bleibt auf seinem persistierten Provider, mit genau einem ungebundenen Fallback, wenn das Modell aus dem Pool verschwunden ist — vorher konnte ein gepinntes Modell mitten in der Delegationskette gegen den falschen Provider laufen und den Job mit `no_pool_model` beenden.
+
 ### 2. Der Fehler bleibt. Auch wenn er peinlich ist.
 
 Wenn ein Kindjob scheitert, bleibt das sichtbar. Ein Manager kann einen Reparaturjob starten, muss dabei aber den alten Job über `replaces_job_id` referenzieren.
@@ -266,6 +270,7 @@ npm run test:hierarchy          # Delegation und atomare Batches
 npm run test:missions           # Missionsstufen, Evidenz, Release-Gate
 npm run test:idle-channel       # Inbox, Wake, Abbruch-Kaskade, Scope-Umsteuerung
 npm run test:domain             # Domänenregeln
+npm run test:patches            # Patch-Engine, Graph und API (Temp-Roots, kein Netz)
 npm run test:release             # Release-Gate mit temporärem Git-Repo
 npm run test:release:api         # Daemon + Chromium
 npm run test:docker              # ein rotierender Docker-Fall
@@ -274,13 +279,11 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 ```
 
 > [!NOTE]
-> **Was ist tatsächlich geprüft? Stand des Repository-Berichts: 06.12.2026.**
+> **Was ist tatsächlich geprüft? Stand: 06.12.2026, dieser Arbeitsbaum.**
 >
-> Die nativen Teilprüfungen wurden einzeln ausgeführt. Als grün dokumentiert sind Hooks, Domäne, Release, E2E, Rotation und Selbsttests.
+> Ein Standardlauf: `npm test` am Stück, Exit 0, **391 PASS / 0 FAIL**. Enthalten sind Hooks 49, Domäne 14, Release 20, Release-API 15 (Chromium), E2E 80, Modell-Pool 62, Modell-Pool-UI 35, Patch-Engine 63, Graph 15, Patch-API 22, alle neun Rotationsfälle und die beiden Selbsttests.
 >
-> Nachgezogen am 06.12.2026: der komplette `npm test` lief am Stück und meldete `PASS=184 FAIL=2`. Beide Ausfälle sind Umgebung, nicht Code: `release.branch_binding` braucht `gh`, `release.api.lauf` braucht Chromium mit `libglib-2.0`. Ohne diese beiden Bibliotheken ist der Rest grün.
->
-> Der komplette `npm test`-Lauf wurde in dieser Umgebung **nicht am Stück ausgeführt**. Der Release-API-Test startete wegen fehlender Chromium-Systembibliotheken und fehlendem root/sudo nicht. Die Docker-Nutzerpfade wurden dort ebenfalls nicht ausgeführt.
+> Ehrliche Grenze: Die Docker-Nutzerfälle liefen nicht (`SKIP docker_e2e`); sie brauchen Docker Desktop und einen eigenen Lauf (`npm run test:docker:all`). Der frühere Befund „184 PASS / 2 FAIL, `gh` und Chromium fehlen" ist damit überholt — beide waren in diesem Lauf vorhanden.
 >
 > GitHub Actions sind nicht eingerichtet. Der lokale Pre-Push-Hook führt `npm test` aus. Einmal pro Klon aktivieren:
 >

@@ -48,12 +48,15 @@ const EXPECTED = {
   e2e: 80,
   models: 62,
   modelsUi: 35,
+  patches: 63,
+  graph: 15,
+  patchesApi: 22,
   rotation: ROTATION_CASES.length,
   docker: DOCKER_CASES.length,
   empty: 1,
 }
 
-const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
+const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
 let failed = false
 const wantsDocker = process.argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
 // Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
@@ -95,6 +98,36 @@ const hooks = run('hooks', 'hooks.mjs', process.env, 60000)
 if (hooks.pass !== EXPECTED.hooks || hooks.fail !== 0) {
   console.error(`Verifikation hooks: erwartet ${EXPECTED.hooks} PASS, war ${hooks.pass} PASS/${hooks.fail} FAIL`)
   failed = true
+}
+
+// 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen. Reine
+//     Dateisystemarbeit in Temp-Roots, kein Netz, kein Docker.
+const patches = run('patches', 'patches.mjs', process.env, 120000)
+if (patches.pass !== EXPECTED.patches || patches.fail !== 0) {
+  console.error(`Verifikation patches: erwartet ${EXPECTED.patches} PASS, war ${patches.pass} PASS/${patches.fail} FAIL`)
+  failed = true
+} else {
+  counts.patches = patches.pass
+}
+
+// 1bb. Der Graph laeuft gegen den echten UI-Quelltext (DOM-Shim, kein Browser):
+//      Delegationskanten, Rollen-Identitaet, fetched-Zustand und escaping.
+const graph = run('graph', 'graph.mjs', process.env, 120000)
+if (graph.pass !== EXPECTED.graph || graph.fail !== 0) {
+  console.error(`Verifikation graph: erwartet ${EXPECTED.graph} PASS, war ${graph.pass} PASS/${graph.fail} FAIL`)
+  failed = true
+} else {
+  counts.graph = graph.pass
+}
+
+// 1c. Dieselbe Schnittstelle durch den echten Daemon: Plan-Fingerabdruck,
+//     stale-Plan, Apply, Idempotenz und fremder Origin.
+const patchesApi = run('patch-api', 'patch-api.mjs', process.env, 120000)
+if (patchesApi.pass !== EXPECTED.patchesApi || patchesApi.fail !== 0) {
+  console.error(`Verifikation patch-api: erwartet ${EXPECTED.patchesApi} PASS, war ${patchesApi.pass} PASS/${patchesApi.fail} FAIL`)
+  failed = true
+} else {
+  counts.patchesApi = patchesApi.pass
 }
 
 // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
@@ -205,7 +238,7 @@ if (!wantsDocker && !dockerOnly) {
   if (counts.docker !== EXPECTED.docker) failed = true
 }
 
-console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
+console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} patches=${part(counts.patches, EXPECTED.patches)} graph=${part(counts.graph, EXPECTED.graph)} patchesApi=${part(counts.patchesApi, EXPECTED.patchesApi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
 console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
 console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail}`)
 process.exitCode = failed ? 1 : 0

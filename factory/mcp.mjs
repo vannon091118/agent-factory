@@ -174,6 +174,19 @@ const TOOLS = [
     description: 'Laeufe des Daemons (Host oder Container) mit Start, Ende und Jobzahl — zum Vergleichen.',
     inputSchema: { type: 'object', properties: { limit: { type: 'integer' } } },
   },
+  {
+    name: 'factory_patches',
+    description: 'Atomare Patch-Schnittstelle (Operator): Patches listen, planen oder anwenden. Der Ziel-Root kommt aus FACTORY_PATCH_ROOT, nie aus diesem Aufruf. apply verlangt den Fingerabdruck eines vorher gelesenen Plans; ohne Plan kein Schreibzugriff.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['list', 'plan', 'apply'], description: 'list, plan oder apply' },
+        id: { type: 'string', description: 'Patch-ID, z. B. 001-cozy-runtime' },
+        plan: { type: 'string', description: 'Fingerabdruck aus plan; fuer apply Pflicht' },
+      },
+      required: ['action'],
+    },
+  },
 ]
 
 async function api(path, options = {}) {
@@ -258,6 +271,18 @@ async function callTool(name, args) {
       return api('/api/routing')
     case 'factory_runs':
       return api(`/api/runs?limit=${Number(args.limit || 20)}`)
+    case 'factory_patches':
+      if (args.action === 'list') return api('/api/patches')
+      if (args.action === 'plan') {
+        return api('/api/patches/plan', { method: 'POST', body: JSON.stringify({ id: args.id }) })
+      }
+      if (args.action === 'apply') {
+        return api('/api/patches/apply', {
+          method: 'POST',
+          body: JSON.stringify({ id: args.id, plan: args.plan }),
+        })
+      }
+      throw new Error(`Unbekannte Patch-Aktion: ${args.action}`)
     default:
       throw new Error(`Unbekanntes Tool: ${name}`)
   }

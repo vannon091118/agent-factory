@@ -1,0 +1,32 @@
+{
+  "id": "003-routing-hotpath",
+  "title": "Routing-Hotpath: kein Provider-Scan bei Bindung, Resume bleibt im Baum",
+  "reason": "Ein Resume verlor den persistierten Provider und konnte mit einem gepinnten Modell im falschen Pool als no_pool_model sterben. Der Provider-Scan lief ausserdem, obwohl der Provider feststand.",
+  "deviations": [
+    "Der 2s-Lesecache fuer routing_weights steckt schon in 002; ein zweiter Edit auf denselben Block waere ein toter Anker.",
+    "Der urspruengliche Resume-Block war totes Code (job.model ist beim Resume nie leer). Ersetzt durch providerId-Bindung aus der Job-Zeile plus genau einen ungebundenen Fallback mit Trace, statt die Kette hart abzubrechen.",
+    "agent.model ist nicht mehr Bindungsquelle; die persistierte Job-Zeile ist die Wahrheit."
+  ],
+  "files": [
+    {
+      "path": "factory/lib/model-router.mjs",
+      "sha256": "159153806d617148fed773b4052935ad8ad475588bf3d7dd3dbfde118165be7a",
+      "edits": [
+        {
+          "find": "  const configuredProviders = !wantedModel && !pinnedStrategy && allProvidersEnabled",
+          "replace": "  // Ein explizit gebundener Provider macht den Scan aller Provider zu\n  // bezahlter Arbeit ohne Entscheidung: spread ist in dem Fall ohnehin aus.\n  const configuredProviders = !wantedModel && !explicitProvider && !pinnedStrategy && allProvidersEnabled"
+        }
+      ]
+    },
+    {
+      "path": "factory/lib/orchestrator.mjs",
+      "sha256": "48f75f6b92882a7ddf99c7ab0b967deeea5a867cc67d3cbb23b92074302967db",
+      "edits": [
+        {
+          "find": "  const selection = chooseRoute({\n    role: job.role,\n    task: job.task,\n    model: job.model || '',\n    preferredModel: agent?.model || '',\n    preferredProvider: agent?.provider || '',\n    config,\n    contextBytes: Buffer.byteLength(`${job.task || ''}${job.context || ''}`, 'utf8'),\n  })",
+          "replace": "  // Ein Resume bleibt in der Delegationskette: Provider und Modell stehen\n  // bereits in der Job-Zeile, nicht im Agenten-Gedaechtnis. Der Provider wird\n  // mitgegeben, sonst loest ein gepinntes Modell gegen den falschen Pool auf.\n  const boundProvider = resumed ? (job.provider || '') : ''\n  const boundModel = resumed ? (job.model || '') : ''\n  const routeInput = {\n    role: job.role,\n    task: job.task,\n    model: job.model || '',\n    preferredModel: agent?.model || '',\n    preferredProvider: agent?.provider || '',\n    config,\n    contextBytes: Buffer.byteLength(`${job.task || ''}${job.context || ''}`, 'utf8'),\n    ...(boundProvider ? { providerId: boundProvider } : {}),\n  }\n  let selection = chooseRoute(routeInput)\n  // Ein retiretes Modell oder ein entfernter Key darf die Kette nicht hart\n  // abbrechen. Genau einmal ungebunden neu routen und den Bruch sichtbar tracen.\n  if (!selection && boundProvider) {\n    await trace('routing.bound_fallback', {\n      jobId: job.id,\n      role: job.role,\n      provider: boundProvider,\n      model: boundModel || null,\n    })\n    selection = chooseRoute({\n      ...routeInput,\n      model: '',\n      providerId: '',\n      preferredModel: boundModel || agent?.model || '',\n      preferredProvider: boundProvider,\n    })\n  }"
+        }
+      ]
+    }
+  ]
+}

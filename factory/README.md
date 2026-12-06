@@ -270,6 +270,9 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/board/:id/read` | `{role}` — Lesebestätigung festhalten |
 | `POST /api/board/:id/close` | Thread schließen |
 | `GET /api/trace?limit=` | letzte Ereignisse |
+| `GET /api/patches` | Patch-Bundles aus `factory/patches` und ihr Zielstatus; ohne `FACTORY_PATCH_ROOT` ehrlich `configured: false` |
+| `POST /api/patches/plan` | `{id}` — vollstaendiger Plan ohne Schreibzugriff, inklusive `fingerprint` |
+| `POST /api/patches/apply` | `{id, plan}` — wendet genau den geplanten Stand an; abweichender Fingerabdruck → `409 stale_plan` |
 | `GET /api/events` | SSE-Livestream |
 | `GET /api/routing` | RPM, gelerntes Limit, Cooldown, Latenz je Key |
 | `GET /api/workspaces` | erlaubte Workspaces (read-only oder explizit `|rw`); nur Name/Label/Status, kein Host-Pfad |
@@ -288,16 +291,63 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/config/models/remove` | `{provider?, model}` — nimmt aus dem Pool, der Katalog-Eintrag mit Preis/Kontext bleibt; auch ein Template-Modell wird normal entfernt und kann per `+ Pool` wieder ausgewaehlt werden |
 | `GET /api/status` | enthält `heartbeatAt`, `heartbeatAgeMs` und `statuses` |
 
+## Atomare Patch-Schnittstelle
+
+Patches sind **Daten**, kein Code: eine JSON-Datei beschreibt pro Ziel einen
+relativen Pfad, optional den erwarteten SHA-256 und die Edits (`find`,
+`replace`, `count`); neue Dateien kommen ueber `create`. Die Runtime fuehrt kein
+Patch-Skript aus. Genau deshalb darf die Schnittstelle ueberhaupt an der
+HTTP-API haengen — sonst waere sie eine Remote-Code-Ausfuehrung mit Schleife
+drumherum.
+
+```bash
+node factory/patch.mjs list              # Bundles und Zieldateien
+node factory/patch.mjs plan --all        # Zielzustand rechnen, nichts schreiben
+node factory/patch.mjs apply --all       # anwenden, sequenziell in ID-Reihenfolge
+node factory/patch.mjs verify --all      # steht der Baum auf dem Post-Stand?
+node factory/patch.mjs journals          # angewendet / rolled_back
+node factory/patch.mjs rollback --last   # letztes Journal zurueckrollen
+```
+
+Ablauf: `plan` liest alle Dateien und rechnet den vollstaendigen Zielzustand,
+schreibt aber nichts. `apply` prueft zusaetzlich den Vor-Hash, sichert jede
+Datei unter `.factory-patch/<bundle>-<zeit>/files/`, schreibt per Temp-Datei +
+Rename und prueft danach jeden Nach-Hash. Ein Fehler beim zweiten
+Schreibvorgang rollt den ersten zurueck. Das Journal haelt Vor-/Nach-Hash und
+Backup und erlaubt `rollback` auch nach einem Neustart. Ein Lock verhindert
+zwei parallele Laeufe auf demselben Root.
+
+Ueber HTTP ist der Ablauf derselbe: `POST /api/patches/plan` liefert den
+`fingerprint`, `POST /api/patches/apply` verlangt ihn. Ein zwischenzeitlich
+veraenderter Arbeitsbaum wird mit `409 stale_plan` abgewiesen, nicht blind
+ueberschrieben. Den Ziel-Root bestimmt ausschliesslich `FACTORY_PATCH_ROOT`;
+ohne diese Variable ist die API ehrlich `configured: false` und verweigert
+Plan/Apply, statt das laufende Repo zu bearbeiten. Ein Rewrite der
+Runtime-Dateien wirkt erst nach einem Daemon-Neustart.
+
+Durchgesetzt: relative Pfade ohne `..` oder Laufwerksbuchstaben; gesperrt sind
+`.git`, `node_modules`, alle `.env*`, `factory/data`, `factory/secrets`,
+`factory/state` und `.factory-patch`; UTF-8-Pflicht, maximal 4 MiB pro Datei,
+50 Dateien und 60 Edits pro Bundle; gemischte Zeilenenden werden abgelehnt,
+CRLF-Checkouts bleiben CRLF. Nicht garantiert ist Atomaritaet gegen einen
+Stromausfall mitten im Rename — nur gegen Prozessfehler, Anker- und
+Hash-Konflikte.
+
+Die drei ausgelieferten Bundles `001-cozy-runtime`, `002-routing-gewichte` und
+`003-routing-hotpath` sind angewendet; `plan --all` und `verify --all` melden sie
+im heutigen Baum als `already` / `ok`. Sie sind damit auch die Vorlage fuer neue
+Bundles: ID, Grund, Abweichungen und Vor-Hashes stehen in der Datei selbst.
+
 ## MCP
 
 ```json
 { "mcpServers": { "factory": { "command": "node", "args": ["<projekt>/factory/mcp.mjs"] } } }
 ```
 
-17 Tools: `factory_status`, `factory_enqueue`, `factory_mission`, `factory_missions`, `factory_session`, `factory_job`, `factory_board_read` (Abruf),
+18 Tools: `factory_status`, `factory_enqueue`, `factory_mission`, `factory_missions`, `factory_session`, `factory_job`, `factory_board_read` (Abruf),
 `factory_board_ack` (Lesebestätigung), `factory_board_post`, `factory_board_comment`,
 `factory_agents`, `factory_agent_spawn`, `factory_agent_retire`, `factory_role_swap`,
-`factory_trace`, `factory_route`, `factory_runs`. Ist der Daemon nicht erreichbar, startet
+`factory_trace`, `factory_route`, `factory_runs`, `factory_patches` (`{action: list|plan|apply}`). Ist der Daemon nicht erreichbar, startet
 der MCP-Server ihn über `server.mjs --ensure` selbst.
 
 ## Provider-Templates
@@ -414,6 +464,14 @@ abgelehnter Ebenensprünge und fehlendem Delegationswerkzeug für Editoren.
 
 `npm run test:missions` prüft die autonome Stufenfolge ohne LLM: Planung bis Endabnahme,
 das Release-Gate mit Diff/Evidenz und dass kein `publish`-Job erfunden wird.
+
+`npm run test:patches` prueft die Schnittstelle ohne Netzzugriff: `patches.mjs`
+sichert Plan ohne Schreibzugriff, alles-oder-nichts-Apply, Rollback nach
+injiziertem Schreibfehler, Stale-Hashes, Symlink-/Case-/TOCTOU-Grenzen und
+Idempotenz; `graph.mjs` faehrt den echten Graphen im DOM-Shim (Delegationskanten,
+Rollen-Identitaet, escaping); `patch-api.mjs` startet einen Daemon mit Temp-DB
+und zweitem Checkout und prueft Plan, stale-Plan, Apply und fremden Origin.
+Kein Netz, keine Provider-Keys.
 
 `npm run test:release` legt ein temporäres Repo mit Bare-Remote an und prüft Diff,
 Evidenz/Ton, expliziten Commit/Push, die parallele Hintergrundarbeit, Autonomie auf
@@ -575,5 +633,6 @@ von dort. Der Container schreibt ausschließlich nach `/data`, nie in den Projek
 - Nur Loopback, keine Authentifizierung. Nicht ins Netz stellen.
 - Ein Schreiber: der Daemon. Die UI redet nur HTTP. Der MCP-Server redet HTTP und startet im Hostbetrieb bei Bedarf den Daemon (`--ensure`); dessen Imports öffnen die DB. Im Container ist der Autostart per `FACTORY_NO_AUTOSTART=1` aus.
 - Werkzeuge sind standardmäßig read-only; nur `editor` darf mit `write_file`/`replace_in_file` schreiben. Im Container sind Projekt und `W` read-only gemountet; echte Änderungen brauchen die explizite Session-Bindung an `E`. Ein Schreibversuch gegen einen read-only Pfad scheitert mit Fehler statt mit einem scheinbaren Erfolg.
+- Die Patch-Schnittstelle ist ein Operator-Pfad, kein Modellwerkzeug und kein Shell-Ersatz: Ziel-Root nur per `FACTORY_PATCH_ROOT`, JSON-Daten statt Skripten, Rollback-Journal statt stillem Halbzustand. Gegen Stromausfall mitten im Rename ist sie nicht atomar.
 - Kein Streaming der Modellantwort — der Job ist asynchron, die UI liest den Trace.
 - SQLite reicht für einen Einzelplatz, nicht für Mehrbenutzerbetrieb.

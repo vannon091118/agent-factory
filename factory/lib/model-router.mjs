@@ -13,6 +13,8 @@ import {
   clamp01,
   normalizeVector,
   rankCandidates,
+  resolveWeights,
+  SCOPE_WEIGHTS,
   scoreKey,
   vectorScore,
 } from './routing-policy.mjs'
@@ -71,6 +73,53 @@ export function loadScores(scope) {
   return out
 }
 
+const SCORE_CACHE_MS = 1000
+const scoreCache = new Map()
+const WEIGHT_META = 'routing_weights'
+const WEIGHT_CACHE_MS = 2000
+let weightCache = { raw: undefined, value: null, at: 0 }
+
+function loadScoresCached(scope) {
+  const hit = scoreCache.get(scope)
+  if (hit && Date.now() - hit.at < SCORE_CACHE_MS) return hit.scores
+  const scores = loadScores(scope)
+  scoreCache.set(scope, { at: Date.now(), scores })
+  return scores
+}
+
+// Die persistierte Zeile ist ein Override, keine Kopie der Code-Defaults.
+// Wuerde sie SCOPE_WEIGHTS mitschreiben, waere jedes spaetere Tuning im Code
+// fuer immer eingefroren. Sie startet deshalb leer und waechst nur durch
+// ausdrueckliche Betreiber-Aenderungen.
+export function weightsFor(scope) {
+  const cached = weightCache.raw !== undefined && Date.now() - weightCache.at < WEIGHT_CACHE_MS
+  if (!cached) {
+    let raw = ''
+    try {
+      raw = get('SELECT value FROM meta WHERE key = ?', WEIGHT_META)?.value || ''
+    } catch {
+      raw = ''
+    }
+    if (!raw) {
+      raw = JSON.stringify({ base: null, scopes: {} })
+      try {
+        run(
+          'INSERT INTO meta(key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHING',
+          WEIGHT_META,
+          raw,
+        )
+        raw = get('SELECT value FROM meta WHERE key = ?', WEIGHT_META)?.value || raw
+      } catch {
+        raw = ''
+      }
+    }
+    let parsed = null
+    try { parsed = raw ? JSON.parse(raw) : null } catch { parsed = null }
+    weightCache = { raw, value: parsed, at: Date.now() }
+  }
+  return resolveWeights(scope, weightCache.value)
+}
+
 // Kandidaten sind nur Provider, die fuer diesen Job ueberhaupt in Frage kommen.
 // Ein explizites Modell oder eine leere Fallback-Liste bleibt bewusst pinned;
 // nur der Spread-Modus verteilt parallel auf mehrere freie APIs.
@@ -102,14 +151,16 @@ export function chooseRoute({
   const explicitProvider = Boolean(providerId)
   const fallbacks = fallbackIds(config)
   const allProvidersEnabled = config.routeAllProviders !== false && process.env.FACTORY_ROUTE_ALL_PROVIDERS !== '0'
-  const configuredProviders = !wantedModel && !pinnedStrategy && allProvidersEnabled
+  // Ein explizit gebundener Provider macht den Scan aller Provider zu
+  // bezahlter Arbeit ohne Entscheidung: spread ist in dem Fall ohnehin aus.
+  const configuredProviders = !wantedModel && !explicitProvider && !pinnedStrategy && allProvidersEnabled
     ? providerStatus().filter((p) => p.available && !p.retired && p.auth !== 'none').map((p) => p.id)
     : []
   const spread = !wantedModel && !explicitProvider && !pinnedStrategy && (fallbacks.length > 0 || configuredProviders.length > 0)
   const allConfigured = spread ? configuredProviders : []
   const ids = [...new Set([active, ...(spread ? [...fallbacks, ...allConfigured] : [])])].filter((id) => id && !exclude.includes(id))
   const scope = classifyTask(role, task)
-  const scores = loadScores(scope)
+  const scores = loadScoresCached(scope)
   const running = runningByRoute()
   const agentLoad = activeAgentByRoute()
   const assignedNow = {}
@@ -179,7 +230,7 @@ export function chooseRoute({
     }
   }
 
-  const ranked = rankCandidates(candidates, { scope, scores, assigned: assignedNow })
+  const ranked = rankCandidates(candidates, { scope, scores, assigned: assignedNow, weights: weightsFor(scope) })
   if (!ranked.length) return null
   const winner = ranked[0]
   let release = null
@@ -275,6 +326,9 @@ export function recordModelOutcome({
       at,
     )
   })
+  // Der eigene Turn muss den eigenen Score sofort sehen; der Cache ist nur
+  // fuer Fremdschreiber tolerant.
+  scoreCache.delete(scope)
   return { scope, provider, model, vector: next, key }
 }
 

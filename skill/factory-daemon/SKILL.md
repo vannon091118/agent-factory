@@ -36,11 +36,12 @@ COMPOSE_PROJECT_NAME=agentfactory docker compose -f factory/docker-compose.yml -
 Verfügbar: `factory_status`, `factory_enqueue`, `factory_mission`, `factory_missions`, `factory_session`, `factory_job`, `factory_board_read`,
 `factory_board_ack`, `factory_board_post`, `factory_board_comment`, `factory_agents`,
 `factory_agent_spawn`, `factory_agent_retire`, `factory_role_swap`, `factory_trace`,
-`factory_route`, `factory_runs`.
+`factory_route`, `factory_runs`, `factory_patches`.
 
 **HTTP** (Fallback): `GET /api/status`, `POST /api/jobs`, `POST /api/jobs/:id/release`,
 `POST /api/board`, `GET /api/events` (SSE), `GET /api/trace`, `GET /api/routing`,
-`GET /api/model-scores`, `GET /api/runs`, `GET/POST /api/missions`, `GET /api/missions/:id`, `GET/POST /api/sessions`,
+`GET /api/model-scores`, `GET /api/runs`, `GET /api/patches`, `POST /api/patches/plan`,
+`POST /api/patches/apply`, `GET/POST /api/missions`, `GET /api/missions/:id`, `GET/POST /api/sessions`,
 `GET /api/sessions/:id`, `POST /api/sessions/:id/close`, `POST /api/sessions/:id/swarm`.
 `swarm` akzeptiert `{hierarchical:true}`: dann startet ein Orchestrator-Job, der per
 `dispatch_job` (einzeln) oder `dispatch_jobs` (1–12 Jobs atomar) an
@@ -48,6 +49,11 @@ Verfügbar: `factory_status`, `factory_enqueue`, `factory_mission`, `factory_mis
 `POST /api/missions` startet die autonome Stufenfolge; der Heartbeat schiebt sie weiter und
 blockiert Push ohne Repo/Freigabe. Default B: im UI nur `orchestrator` wählbar.
 Ein Job auf eine geschlossene Session wird mit HTTP 400 abgewiesen, ein Schwarm mit 409.
+
+**Patches** (Betreiberpfad, kein Modellrecht): `factory_patches` mit
+`{action: "list"|"plan"|"apply", id?, plan?}`. `plan` liefert einen Fingerabdruck,
+`apply` verlangt genau diesen; ohne `FACTORY_PATCH_ROOT` verweigert der Daemon den Lauf.
+Die CLI kann zusaetzlich `verify`, `journals` und `rollback`.
 
 **Keys**: `GET /api/config` zeigt Quellen, `POST /api/config/key` schreibt ins Overlay,
 `POST /api/config/test` macht einen echten Call (Modelle + 1 Completion-Token). Der Chat-Call
