@@ -28,6 +28,10 @@ damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
   unveränderten Antworten (`api/06-job-final.json` `complete/0 agnes`, `routing.fallback`
   mit Grund `server_error`, Stub-Reihenfolge), dazu `e2e` 80/80, `test:fallback` 6/6,
   `routing-live` 13/13 und `checksums.sha256`.
+- [x] **Commit-Identität:** Commits dieses Schnitts laufen unter
+  `vannon.fs1993@gmail.com`; GitHub ordnet das dem Account `vannon-Art` zu. Laut
+  Inhaber ist das der Veröffentlichungs-Stream, kein Fehler — bewusst so belassen und
+  nicht umschreiben.
 - [ ] **Offen (S2):** `auth: 'none'`. Der automatische Scan filtert keylose Provider
   weiterhin aus (`model-router.mjs`); keylos ist keine Unbrauchbarkeit.
 - [ ] **Offen (S3):** benannte Pools mit eigenem Gewicht je (Pool, Modell).
