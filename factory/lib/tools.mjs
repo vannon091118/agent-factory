@@ -336,7 +336,17 @@ async function runTool(name, args = {}, context = {}) {
     )
     if (!row) throw new Error('Job unbekannt')
     if (!context.jobId) throw new Error('read_job_result braucht einen Parent-Job')
-    if (row.parent_id !== context.jobId) throw new Error('read_job_result nur fuer direkte Kinder')
+    // Der Stufen-Prompt verweist auf tiefere Ergebnisse des Auftragsbaums.
+    // Ein Werkzeug, das sie ablehnt, ist eine Luege im Prompt.
+    if (row.parent_id !== context.jobId) {
+      let cursor = row.parent_id
+      let related = false
+      for (let hops = 0; cursor && hops < 32; hops += 1) {
+        if (cursor === context.jobId) { related = true; break }
+        cursor = get('SELECT parent_id FROM jobs WHERE id = ?', cursor)?.parent_id || null
+      }
+      if (!related) throw new Error('read_job_result nur fuer Jobs im eigenen Auftragsbaum')
+    }
     const text = String(row.result || row.result_preview || '')
     const offset = Math.max(0, Number(args.offset) || 0)
     const limit = Math.min(20000, Math.max(500, Number(args.limit) || 12000))

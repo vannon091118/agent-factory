@@ -257,7 +257,8 @@ Kind-Jobs brauchen passende Contracts. Fehlt das, bleibt die Mission mit Grund s
 Der Prompt der nächsten Stufe enthält die Ergebnisse des Vorstufen-Baums (nicht nur den
 Manager-Contract), damit Implementierung den Plan erbt — aber gedeckelt: 1600 Zeichen pro
 Kind, 8000 insgesamt. Was nicht hineinpasst, wird als ausgelassen markiert und ist per
-`read_job_result` vollständig nachladbar. Stilles Abschneiden gibt es nicht mehr.
+`read_job_result` vollständig nachladbar — auch tiefer im eigenen Auftragsbaum, nicht nur
+als direktes Kind. Stilles Abschneiden gibt es nicht mehr.
 
 Nach jedem Lauf schreibt der Daemon eine gewichtete Notiz in `session_notes`. Der nächste
 Prompt bekommt nur einen Digest innerhalb von `config.sessionContextBytes`, nie das

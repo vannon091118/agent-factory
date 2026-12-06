@@ -89,7 +89,7 @@ function promptFor(mission, index, previous = []) {
     'Pflicht: scope und acceptance im Contract. Die Stufe ist erst fertig, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist.',
     'Pflicht: mindestens EIN Zwischenbericht pro Stufe per report_progress — sobald der erste Kind-Job terminal ist oder ein Blocker auftaucht. Ein Bericht ohne Delegation zaehlt nicht.',
     'Der Nutzer kann dir jederzeit eine NACHRICHT schicken; sie kommt als User-Message. Behandle sie als verbindliche Scope-Korrektur: passe die Delegation an, statt den alten Auftrag zu wiederholen. Aenderst du den Scope dadurch, gehoert das in den Contract.',
-    'Was nicht in dein Prompt-Budget passt, wird als ausgelassen markiert. Lies es per read_job_result, statt es zu erfinden.',
+    'Was nicht in dein Prompt-Budget passt, wird als ausgelassen markiert. Lies es per read_job_result (Jobs deines Auftragsbaums), statt es zu erfinden.',
     'Kein Push in dieser Stufe. Keine erfundenen Testergebnisse.',
     '',
     'BISHERIGE STUFEN:',
@@ -499,6 +499,17 @@ export async function resumeMission(id, input = {}) {
   const index = Number(row.stage_index) || 0
   const stage = MISSION_STAGES[index]
   if (!stage) throw Object.assign(new Error('Stufe unbekannt'), { code: 'bad_request' })
+  // Sonst laufen zwei Stufenjobs mit demselben Scope um die Wette.
+  const stageRow = get('SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = ?', row.id, stage.id)
+  if (stageRow?.job_id) {
+    const previousJob = get('SELECT state FROM jobs WHERE id = ?', stageRow.job_id)
+    if (previousJob && !['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired'].includes(previousJob.state)) {
+      throw Object.assign(
+        new Error(`Stufenjob ${stageRow.job_id} ist ${previousJob.state}; erst abbrechen, dann resume`),
+        { code: 'job_terminal' },
+      )
+    }
+  }
   const at = nowIso()
   tx(() => {
     run(

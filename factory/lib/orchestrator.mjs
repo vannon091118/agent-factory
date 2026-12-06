@@ -1,6 +1,7 @@
 // Orchestrator: Queue (bis zu config.workers parallel), Vertragspruefung,
 // Rollen-Anpassung, Board und Heartbeat. Eine Datenbank, kein Fremdprojekt.
 import path from 'node:path'
+import { readdirSync } from 'node:fs'
 import {
   config,
   ROOT,
@@ -199,7 +200,7 @@ function clearWait(jobId) {
 // --- Nutzerkanal in einen Job --------------------------------------------
 // Ein wartender Manager hat keinen LLM-Loop. Nachrichten werden deshalb
 // persistiert und beim naechsten Resume als eigene User-Message zugestellt.
-function inboxRows(jobId) {
+export function inboxRows(jobId) {
   return all(
     `SELECT id, source, body, created_at FROM job_inbox
       WHERE job_id = ? AND consumed_at IS NULL ORDER BY created_at ASC, rowid ASC LIMIT 20`,
@@ -223,8 +224,11 @@ function inboxTextFrom(rows) {
 }
 
 // Konsumiert sofort: gedacht fuer den Schritt-Hook, wo der Lauf bereits laeuft.
-function inboxNote(jobId) {
-  const rows = inboxRows(jobId)
+// skipIds sind Nachrichten, die die Prompt-Assembly in dieser Runde schon
+// zugestellt hat. Ohne diese Sperre las der erste Schritt-Hook dieselben
+// unkonsumierten Zeilen noch einmal und haengte den Text doppelt an.
+export function inboxNote(jobId, skipIds = null) {
+  const rows = inboxRows(jobId).filter((row) => !skipIds?.has(row.id))
   if (!rows.length) return null
   consumeInbox(rows)
   return inboxTextFrom(rows)
@@ -265,11 +269,25 @@ function childFailureReason(jobId) {
 // und weckt sie, sobald seit dem letzten Beat eine relevante Aktivitaet
 // stattgefunden hat. Der schnelle Pfad ruft wakeParent direkt nach dem letzten
 // Kind-Ende; dieser Beat ist das Sicherheitsnetz und die Zustandsanzeige.
+// Die Rollenmenge ist offen: role_extra legt neue Rollen zur Laufzeit an.
+// Deshalb kommt sie aus dem Rollenverzeichnis plus Hierarchie plus dem
+// dynamischen Register, nicht aus einer zweiten gepflegten Liste.
 const AGENT_AUTHORS = new Set([
   ...MANAGER_ROLES,
+  ...Object.keys(HIERARCHY),
   ...Object.values(HIERARCHY).flat(),
-  'gate', 'preflight', 'publish', 'harden',
+  ...(() => {
+    try {
+      return readdirSync(new URL('../roles/', import.meta.url)).map((file) => file.replace(/\.txt$/, ''))
+    } catch { return [] }
+  })(),
 ])
+
+function isAgentAuthor(author) {
+  if (!author) return false
+  if (AGENT_AUTHORS.has(author)) return true
+  return Object.prototype.hasOwnProperty.call(state.dynamicRoles || {}, author)
+}
 const WAKE_TYPES = new Set(['board.post', 'board.comment', 'board.answered', 'board.delivered'])
 
 // Wer darf einen wartenden Manager wecken? Ein Mensch in irgendeinem Thread —
@@ -282,7 +300,7 @@ export function wakesManager(row) {
   if (row.type === 'board.delivered') return data.role === 'orchestrator'
   if (row.type === 'board.comment') {
     const author = String(data.author || '')
-    if (author && !AGENT_AUTHORS.has(author)) return true
+    if (author && !isAgentAuthor(author)) return true
   }
   if (data.threadId) {
     const thread = get('SELECT role, mentions FROM threads WHERE id = ?', data.threadId)
@@ -857,6 +875,9 @@ async function runJob(job) {
   // hat, gilt die Nachricht als zugestellt. Sonst ist sie bei context_overflow
   // oder route_failed weg, ohne je gelesen worden zu sein.
   const inboxPendingRows = remaining > 400 ? inboxRows(job.id) : []
+  // Ein Besitzer fuer den Lebenszyklus: was hier zugestellt wird, darf der
+  // Schritt-Hook nicht ein zweites Mal anhaengen.
+  const inboxDeliveredIds = new Set(inboxPendingRows.map((row) => row.id))
   const inboxText = inboxPendingRows.length ? inboxTextFrom(inboxPendingRows) : null
   const inboxFitted = inboxText
     ? fitPromptText(inboxText, Math.max(200, Math.floor(remaining * 0.6)))
@@ -871,7 +892,7 @@ async function runJob(job) {
         reportBudget,
       ).text
     } else if (remaining > 200) {
-      resumeText = `DELEGATIONS-RUNDE ${Number(previousWait.rounds) || 0}: Die Kind-Ergebnisse passen nicht ins Kontextbudget. Lies sie per read_job_result (direkte Kinder), statt sie zu raten.`
+      resumeText = `DELEGATIONS-RUNDE ${Number(previousWait.rounds) || 0}: Die Kind-Ergebnisse passen nicht ins Kontextbudget. Lies sie per read_job_result (auch tiefere Jobs deines Auftragsbaums), statt sie zu raten.`
     }
     if (!resumeText) await trace('job.resume_skipped', { jobId: job.id, role: job.role, grund: 'kontextbudget', remaining })
   }
@@ -905,6 +926,17 @@ async function runJob(job) {
     { role: 'system', content: systemContent },
     { role: 'user', content: prompt.text },
   ]
+  // Die Nutzerkorrektur steht vor dem Delegationsbericht. Nach 8000 Zeichen
+  // Kind-Ergebnisse liest niemand mehr, was der Nutzer wollte.
+  if (inboxFitted) {
+    messages.push({ role: 'user', content: inboxFitted.text })
+    await trace('job.inbox_delivered', {
+      jobId: job.id,
+      role: job.role,
+      zeichen: inboxFitted.text.length,
+      gekuerzt: inboxFitted.trimmed,
+    })
+  }
   if (resumeText) {
     messages.push({ role: 'user', content: resumeText })
     await trace('job.resume_context', {
@@ -915,15 +947,6 @@ async function runJob(job) {
       zeichen: resumeText.length,
       budget: reportBudget,
       zielImPrompt: Boolean(missionCtx?.goal),
-    })
-  }
-  if (inboxFitted) {
-    messages.push({ role: 'user', content: inboxFitted.text })
-    await trace('job.inbox_delivered', {
-      jobId: job.id,
-      role: job.role,
-      zeichen: inboxFitted.text.length,
-      gekuerzt: inboxFitted.trimmed,
     })
   }
   const seenNotes = new Set()
@@ -957,8 +980,9 @@ async function runJob(job) {
         if (board) parts.push(board)
         const approval = freshApprovalNote(job, seenApprovals)
         if (approval) parts.push(approval)
-        // Der Nutzerkanal wirkt auch mid-turn, nicht erst beim Resume.
-        const inbox = inboxNote(job.id)
+        // Der Nutzerkanal wirkt auch mid-turn, nicht erst beim Resume. Was die
+        // Assembly schon zugestellt hat, ist hier gesperrt.
+        const inbox = inboxNote(job.id, inboxDeliveredIds)
         if (inbox) parts.push(inbox)
         // Abbruch kann waehrend des Laufs angefordert werden. Wir koennen den
         // laufenden Provider-Call nicht abschneiden, aber der Job endet danach

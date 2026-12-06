@@ -29,7 +29,7 @@ const rejects = async (name, fn, needle) => {
 }
 
 try {
-  const { init, shutdown, messageJob, cancelJob, wakesManager } = await import('../lib/orchestrator.mjs')
+  const { init, shutdown, messageJob, cancelJob, wakesManager, inboxRows, inboxNote } = await import('../lib/orchestrator.mjs')
   await init()
   const { createSession } = await import('../lib/session-repo.mjs')
   const { startMission, updateMissionScope, resumeMission, reportProgress } = await import('../lib/mission.mjs')
@@ -75,7 +75,19 @@ try {
   const grandchild = get('SELECT state FROM jobs WHERE id = ?', 'job-grandchild2')
   ok('cancel.queued_child', grandchild.state === 'cancelled', String(grandchild.state))
 
-  // 4. Terminaler Job nimmt keine Nachricht mehr an.
+  // 4. Genau einmal zugestellt: was die Assembly liest, sperrt der Schritt-Hook.
+  insertJob('job-dup', 'orchestrator', 'waiting')
+  run('INSERT INTO job_waits(job_id, rounds, waiting_at, updated_at) VALUES (?, 1, ?, ?)', 'job-dup', at, at)
+  await messageJob('job-dup', { body: 'genau einmal' })
+  const pending = inboxRows('job-dup')
+  const deliveredByAssembly = new Set(pending.map((row) => row.id))
+  const secondDelivery = inboxNote('job-dup', deliveredByAssembly)
+  ok('inbox.single_delivery', pending.length === 1 && secondDelivery === null, `${pending.length} offen, hook=${secondDelivery === null ? 'null' : 'Text'}`)
+  const laterDelivery = inboxNote('job-dup')
+  ok('inbox.later_delivery', Boolean(laterDelivery) && laterDelivery.includes('genau einmal'))
+  ok('inbox.consumed', inboxRows('job-dup').length === 0)
+
+  // 5. Terminaler Job nimmt keine Nachricht mehr an.
   await rejects('channel.terminal_rejected', () => messageJob('job-wait2', { body: 'zu spaet' }), 'terminal')
 
   // 4b. Adressierung: Mensch weckt, Agent nur wenn adressiert.
@@ -134,10 +146,13 @@ try {
     : 0
   ok('report.thread_reuse', threads.length === 1 && comments === 2, `${threads.length} Thread(s)/${comments} Kommentar(e)`)
 
-  // 7. Blockierte Mission: Scope aenderbar und unter neuem Scope fortsetzbar.
+  // 8. Blockierte Mission: Scope aenderbar und unter neuem Scope fortsetzbar.
   run(`UPDATE missions SET state = 'blocked' WHERE id = ?`, missionId)
   const afterBlocked = await updateMissionScope(missionId, { note: 'blockiert, aber korrigierbar' })
   ok('scope.blocked_editable', afterBlocked.revision === 3, `rev=${afterBlocked.revision}`)
+  // Der alte Stufenjob laeuft noch (hier: queued). Resume muss ihn ablehnen.
+  await rejects('resume.refuses_live_stage', () => resumeMission(missionId, { note: 'zu frueh' }), 'erst abbrechen')
+  run(`UPDATE jobs SET state = 'blocked' WHERE id = ?`, started.job.id)
   const resumed = await resumeMission(missionId, { note: 'weiter mit dem neuen Scope' })
   ok(
     'resume.running',
