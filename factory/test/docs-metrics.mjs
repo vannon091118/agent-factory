@@ -24,13 +24,12 @@ const START = '<!-- testmetrics:start -->'
 const END = '<!-- testmetrics:end -->'
 const BASELINE_DEFAULT_MS = 214000
 const nf = new Intl.NumberFormat('de-DE')
-let failed = 0
 
 const report = (name, faults, detail) => {
   if (!faults.length) return console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
-  failed += 1
+  process.exitCode = 1
   console.log(`FAIL  ${name} — ${faults.length} Verletzung(en)`)
-  for (const fault of faults) console.log(`        · ${fault}`)
+  faults.forEach((fault) => console.log(`        · ${fault}`))
 }
 
 function loadMetrics() {
@@ -127,17 +126,13 @@ function checkMode(allowEmptyLog) {
   try {
     m = loadMetrics()
   } catch (error) {
-    report('metrics.source', [error.message])
-    process.exitCode = 1
-    return
+    return report('metrics.source', [error.message])
   }
   report('metrics.source', [], `${nf.format(m.wallMs)} ms, PASS=${m.pass} FAIL=${m.fail} not_run=${m.notRun}, rotation=${m.rotation}`)
-  const doc = read(MESSUNG)
-  report('metrics.block', readBlock(doc) === render(m) ? [] : [`${MESSUNG}: Messblock ist veraltet; npm run docs:metrics`])
+  report('metrics.block', readBlock(read(MESSUNG)) === render(m) ? [] : [`${MESSUNG}: Messblock ist veraltet; npm run docs:metrics`])
   report('metrics.freshness', freshnessFaults(m, allowEmptyLog))
   const { faults, files } = driftFaults(m)
   report('metrics.no_drift', faults, `${files} Markdown-Dateien ohne die geprueften aktuellen Messzahlen`)
-  process.exitCode = failed ? 1 : 0
 }
 
 function storedMetrics() {
