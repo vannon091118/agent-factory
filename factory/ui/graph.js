@@ -53,20 +53,20 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const limit = Math.max(1, keys.reduce((s, k) => s + k.learnedLimit, 0))
   const ratio = totalRpm / limit
   const cooling = keys.some((k) => k.cooldownMs)
+  const now = Date.now()
   const runningJob = jobs.find((j) => j.id === status.running)
+  // Ein Eigentuemer fuer "laeuft": erst die laufende ID, dann der Lifecycle.
+  // `status` ist der Contract-Ausgang (complete, invalid_contract), `state` der
+  // Lifecycle. Alle Anzeigen (Platte, Daemon, Kante, Handoff, Hinweis) lesen
+  // denselben Job, statt jeweils neu zu raten.
+  const currentJob = runningJob || jobs.find((j) => j.state === 'running') || null
+  const recentJob = jobs.find((j) => j.finishedAt && now - new Date(j.finishedAt).getTime() < 8000)
+  const live = !!currentJob || !!recentJob
   const last = jobs.find((j) => j.tokens > 0) || jobs[0]
   // Laufende Anfrage: Schaetzung aus der Prompt-Groesse, sichtbar als "~" markiert.
-  const upTok = runningJob ? Math.round((runningJob.promptChars || 0) / 4) : last?.tokens || 0
-  const upEst = runningJob ? '~' : ''
+  const upTok = currentJob ? Math.round((currentJob.promptChars || 0) / 4) : last?.tokens || 0
+  const upEst = currentJob ? '~' : ''
   const downTok = last?.completion || 0
-  const now = Date.now()
-  // `status` ist der Contract-Ausgang (complete, invalid_contract), `state` der
-  // Lifecycle. Ein Live-Zustand darf nur aus `state` bzw. der laufenden ID
-  // kommen — sonst sagt der Kopf "kein Verkehr", waehrend oben "LAEUFT" steht.
-  const liveJob = runningJob ||
-    jobs.find((j) => j.state === 'running') ||
-    jobs.find((j) => j.finishedAt && now - new Date(j.finishedAt).getTime() < 8000)
-  const live = !!liveJob
 
   // Schwarm: Agenten aus Jobs, Forum und dynamisch eingewechselten Rollen.
   const rank = { open: 4, fetched: 3, seen: 2, done: 1 }
@@ -149,7 +149,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
 
   // 1060x560: die Buehne ist drei Rasterzeilen hoch, also darf der Schwarm
   // stehen statt zu kleben. Sechs Gesichter bekommen hier 60 Einheiten
-  // Durchmesser, rund 47 Pixel im Desktop-Raster.
+  // Durchmesser, rund 50 Pixel im Desktop-Raster.
   const W = 1060, H = 560
   if (typeof svg.setAttribute === 'function') svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H)
   const dx = 800, dy = 280
@@ -183,7 +183,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     '<rect class="plate" x="10" y="' + (dy + 44) + '" width="152" height="52" rx="10"/>' +
     '<text class="plate-name" x="86" y="' + (dy + 62) + '" text-anchor="middle">orchestrator</text>' +
     '<text class="plate-role" x="86" y="' + (dy + 76) + '" text-anchor="middle">main · ' + mainPosts + ' beiträge</text>' +
-    '<text class="plate-status" x="86" y="' + (dy + 89) + '" text-anchor="middle" fill="var(--dim)">' + (status.running ? 'arbeitet' : 'bereit') + '</text>' +
+    '<text class="plate-status" x="86" y="' + (dy + 89) + '" text-anchor="middle" fill="var(--dim)">' + (currentJob ? 'arbeitet' : 'bereit') + '</text>' +
     '</g>')
 
   // Agenten sind untereinander über das Forum verbunden: offen, gelesen, geantwortet.
@@ -235,12 +235,21 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const p = posOf.get(agent.id)
     const x = p.x, y = p.y
     const doppelt = nodes.filter((n) => n.role === role).length > 1
-    const handoff = runningJob && runningJob.agentId === agent.id
+    const onDuty = !!currentJob && (
+      (!!currentJob.agentId && currentJob.agentId === agent.id) ||
+      (!currentJob.agentId && currentJob.role === role) ||
+      agent.id === 'role-' + role
+    )
+    const handoff = currentJob && onDuty
       ? '<text class="edge-tag" x="' + x + '" y="' + (y - 46) + '" text-anchor="middle">' + upEst + fmtNum(upTok) + ' tok · ' +
-        Math.max(1, Math.round((runningJob.contextBytes || 0) / 1024)) + 'k ctx</text>'
+        Math.max(1, Math.round((currentJob.contextBytes || 0) / 1024)) + 'k ctx</text>'
       : ''
-    const runningHere = status.running && jobs.find((j) => j.id === status.running)?.role === role
-    const active = runningHere || jobs.some((j) => j.role === role && j.finishedAt && now - new Date(j.finishedAt).getTime() < 4000)
+    const runningHere = !!onDuty
+    // Ein gerade beendeter Job ist Arbeit, aber keine laufende: exit 0 heisst
+    // fertig, alles andere gescheitert. "arbeitet" bleibt dem Laufenden.
+    const done = jobs.filter((j) => j.role === role && j.finishedAt && now - new Date(j.finishedAt).getTime() < 4000)
+      .sort((a, b) => new Date(b.finishedAt) - new Date(a.finishedAt))[0]
+    const active = runningHere || !!done
     const tokens = jobs.find((j) => j.role === role)?.tokens || 0
     const w = edgeWidth(tokens)
     const st = pingState.get(role)
@@ -248,8 +257,14 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const mainCol = st === 'open' ? 'var(--warn)' : st === 'seen' ? 'var(--paper)' : 'var(--signal)'
     const mainW = (1 + Math.min(4, jobCount * 0.55)).toFixed(2)
     // Statuswort wie im Zielbild: eine Zeile, die den Zustand erzaehlt.
-    const word = st === 'open' ? 'wartet' : active ? 'arbeitet' : 'bereit'
-    const wordCol = st === 'open' ? 'var(--warn)' : active ? 'var(--signal)' : 'var(--dim)'
+    const word = st === 'open' ? 'wartet'
+      : runningHere ? 'arbeitet'
+      : done ? (done.exit === 0 ? 'fertig' : 'gescheitert')
+      : 'bereit'
+    const wordCol = st === 'open' ? 'var(--warn)'
+      : runningHere ? 'var(--signal)'
+      : done ? (done.exit === 0 ? 'var(--signal)' : 'var(--bad)')
+      : 'var(--dim)'
     // Kanten sind Naehte, keine Leuchtraehen: nur die gerade laufende
     // Verbindung traegt Farbe und Licht, der Rest bleibt Haarstrich.
     parts.push('<path class="edge ' + (runningHere ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (runningHere ? mainCol : 'var(--paper)') + ';opacity:' + (runningHere ? '.8' : '.45') + '" stroke-width="' + (runningHere ? mainW : '1.1') + '" d="M 120 ' + dy + ' C ' + (150 + (x - 86) * 0.3) + ' ' + dy + ', ' + (x - 120) + ' ' + y + ', ' + (x - 34) + ' ' + y + '"/>')
@@ -337,7 +352,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   parts.push('<g>' +
     '<polygon class="core' + (live ? ' on' : '') + '" points="' + dx + ',' + (dy - 44) + ' ' + (dx + 44) + ',' + dy + ' ' + dx + ',' + (dy + 44) + ' ' + (dx - 44) + ',' + dy + '"/>' +
     '<text class="node-label on" x="' + dx + '" y="' + (dy + 3) + '" text-anchor="middle">FACTORY</text>' +
-    '<text class="node-label" x="' + dx + '" y="' + (dy + 62) + '" text-anchor="middle">' + (status.running ? 'arbeitet' : 'bereit') + '</text>' +
+    '<text class="node-label" x="' + dx + '" y="' + (dy + 62) + '" text-anchor="middle">' + (currentJob ? 'arbeitet' : recentJob ? 'nachlauf' : 'bereit') + '</text>' +
     '</g>')
 
   // Provider rechts
@@ -386,7 +401,8 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   parts.push('<text class="edge-tag" x="' + (W / 2 + 140) + '" y="' + (H - 14) + '" text-anchor="middle">dicke = payload · farbe = auslastung · richtung = fluss</text>')
 
   svg.innerHTML = parts.join('')
-  $('net-hint').textContent = live
-    ? (status.running ? 'arbeitet · ' + status.running.slice(-10) : 'nachlauf') + ' · ' + totalRpm + ' rpm'
+  $('net-hint').textContent = currentJob
+    ? 'arbeitet · ' + String(currentJob.id).slice(-10) + ' · ' + totalRpm + ' rpm'
+    : recentJob ? 'nachlauf · ' + totalRpm + ' rpm'
     : 'kein Verkehr · ' + totalRpm + ' rpm'
 }
