@@ -3,7 +3,7 @@
 import { all, get, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
 import { effectiveEnv } from './env.mjs'
-import { activeProviderId, getProvider, providerModel, providerStatus } from './providers.mjs'
+import { activeProviderId, getProvider, providerModel, providerStatus, routableModels } from './providers.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
 import {
@@ -136,15 +136,14 @@ export function chooseRoute({
     // Ein volles TPM-Fenster ist ein harter Filter; der aktive Primaerprovider
     // bleibt sichtbar, damit sein Fehler/Trace nicht verschluckt wird.
     if (!primary && capacity.tpmSaturated) continue
-    // Alle konfigurierten Chat-Modelle eines Providers sind Kandidaten; im
-    // pinned-Modus bleibt genau das gewuenschte Modell uebrig.
-    // Gewicht 0 oder enabled=false ist die Nutzer-Entscheidung, das Modell nicht
-    // zu routen. Ein explizit gepinntes Modell bleibt ein Pin, kein Vorschlag.
+    // Alle Pool-Modelle eines Providers sind Kandidaten; im pinned-Modus bleibt
+    // genau das gewuenschte Modell uebrig. Nur die vom Nutzer ausgewaehlten
+    // Modelle (pool=true; Templates sind implizit drin) mit Gewicht > 0 und
+    // ohne stale werden geroutet. Ein per /models gefundener Kandidat ist noch
+    // keine Routing-Entscheidung. Ein explizit gepinntes Modell bleibt ein Pin.
     const modelIds = primary && wantedModel
       ? [wantedModel]
-      : [...new Set((provider.models || [])
-          .filter((m) => m && m.id && m.enabled !== false && Number(m.weight ?? 1) > 0)
-          .map((m) => m.id))]
+      : [...new Set(routableModels(provider).filter((m) => m && m.id).map((m) => m.id))]
     for (const modelId of modelIds) {
       const selected = providerModel(provider, modelId, undefined, false)
       if (!selected.id) continue

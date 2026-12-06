@@ -271,9 +271,9 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/config/key` | `{name, value}` — schreibt nur ins Overlay, nie in `factory/.env` |
 | `DELETE /api/config/key/:name` | Overlay-Eintrag entfernen |
 | `POST /api/config/test` | `{provider?, name?, value?, model?}` — echter Test gegen genau diesen Provider: Modelle + 1 Completion-Token; `value` wird nicht gespeichert |
-| `POST /api/config/models/fetch` | `{provider?}` — echte `${base}/models`-Abfrage; der erste Key wird gesendet, falls vorhanden, öffentliche Endpunkte brauchen keinen. Alle gemeldeten Modelle landen im Pool, inklusive Preis (USD/1M, falls geliefert) und Free-Status |
-| `POST /api/config/models` | `{provider?, model, contextWindow?, maxOutputTokens?, priceIn?, priceOut?, free?, weight?, enabled?}` — Modell manuell in den Pool legen oder Gewicht/Status aendern |
-| `POST /api/config/models/remove` | `{provider?, model}` — Pool-Eintrag entfernen; ein Template-Modell bleibt und wird nur per Gewicht 0 deaktiviert |
+| `POST /api/config/models/fetch` | `{provider?}` — echte `${base}/models`-Abfrage; der erste Key wird gesendet, falls vorhanden, öffentliche Endpunkte brauchen keinen. Füllt den **Katalog** (Preis USD/1M und Free-Status, falls geliefert); nichts wird automatisch in den Pool gewählt |
+| `POST /api/config/models` | `{provider?, model, contextWindow?, maxOutputTokens?, priceIn?, priceOut?, free?, weight?, pool?}` — Modell manuell anlegen, per `pool: true` in den Pool legen oder Gewicht aendern. Gewicht > 0 auf einem Kandidaten wählt ihn aus; Gewicht 0 pausiert ein Pool-Modell |
+| `POST /api/config/models/remove` | `{provider?, model}` — nimmt aus dem Pool, der Katalog-Eintrag mit Preis/Kontext bleibt; ein Template-Modell bleibt im Pool und wird per Gewicht 0 pausiert |
 | `GET /api/status` | enthält `heartbeatAt`, `heartbeatAgeMs` und `statuses` |
 
 ## MCP
@@ -453,18 +453,32 @@ und `LMSTUDIO_BASE_URL` überschreiben die Template-URL gezielt; im Container ze
 `OLLAMA_BASE_URL`/`LMSTUDIO_BASE_URL` in `.env.docker` ueberschreiben sie). Ein aktives Custom-Ziel
 schreibt `CUSTOM_BASE_URL`/`CUSTOM_MODEL` ins Overlay; beim Wechsel auf einen anderen
 Provider bleiben diese Werte erhalten und werden beim naechsten Aktivieren wiederverwendet.
-Der Modell-Pool speichert pro Eintrag Quelle (`fetch`/`manual`; ein Template-Modell ohne
-Overlay-Zeile hat keine Zeile), Kontext, Output-Limit, Preis in USD je 1M Tokens (nur
-wenn der Provider ihn meldet), Free-Status, Gewicht (0–10), `enabled` und `stale`. Free
-wird bei neu gemeldeten Preisen zurueckgestuft und nie dauerhaft konserviert; Template-
-Modelle mit `:free`-ID sind auch ohne Pool-Zeile free.
-Ein erneuter Fetch ueberschreibt weder Gewicht noch eine bewusste Deaktivierung;
-gemeldete Preise/Kontexte werden aktualisiert, fehlende bleiben stehen. Gewicht 0 oder
-`enabled: false` nimmt ein Modell aus dem Routing, ohne es zu loeschen. `stale` heisst
-"vom Provider nicht mehr gemeldet": der Fetch setzt dann `enabled: 0`, aber nie fuer
-Template-Modelle und nie bei paginierten Antworten; Gewicht > 0 reaktiviert und
-adoptiert das Modell als `manual`, damit der naechste Fetch es nicht sofort wieder
-abschaltet.
+Der Modell-Pool trennt **Katalog** und **Nutzerauswahl**. Der Katalog (`provider_models`)
+enthaelt pro Eintrag Quelle (`fetch`/`manual`; ein Template-Modell ohne Overlay-Zeile hat
+keine Zeile), Kontext, Output-Limit, Preis in USD je 1M Tokens (nur wenn der Provider ihn
+meldet), Free-Status und `stale`. Die Auswahl ist `pool` (0/1): nur `pool = 1` mit
+Gewicht > 0 und ohne `stale` wird geroutet; Template-Modelle sind implizit im Pool und
+werden per Gewicht 0 pausiert. `enabled` ist daraus abgeleitet (`pool && !stale &&
+weight > 0`) und keine zweite Wahrheit. Free wird bei neu gemeldeten Preisen
+zurueckgestuft und nie dauerhaft konserviert; Template-Modelle mit `:free`-ID sind auch
+ohne Pool-Zeile free.
+Ein Fetch fuellt ausschliesslich den Katalog: neue Modelle starten als Kandidat mit
+`pool = 0`, Gewicht 1 und `enabled = 0`. Er ueberschreibt weder Pool-Auswahl noch
+Gewicht; gemeldete Preise/Kontexte werden aktualisiert, fehlende bleiben stehen. Ein
+Kandidat, den der Provider nicht mehr meldet, verschwindet aus dem Katalog; ein
+Pool-Modell wird `stale` (`enabled = 0`), aber nie ein Template-Modell und nie bei
+paginierten Antworten. Gewicht > 0 oder `pool: true` reaktiviert und adoptiert ein
+stale Modell als `manual`, damit der naechste Fetch es nicht sofort wieder abschaltet.
+`modelIsValid()` akzeptiert Template plus Katalog (auch Kandidaten), damit ein Modell
+per ID aktiviert werden kann; geroutet wird trotzdem nur der Pool. Eine
+Provider-Aktivierung mit einer Katalog-ID legt dieses Modell in den Pool, sonst waere
+"aktiv" eine Anzeige ohne Routing; ein pausiertes Template-Modell meldet die Antwort
+als `routable: false`. Der Orchestrator faellt ohne Pool-Treffer nicht mehr still auf
+das Default-Modell zurueck: ohne `job.model` endet der Job mit `kein routbares
+Pool-Modell`, mit `job.model` bleibt der explizite Pin. Auch der Provider-Fallback
+(`llm.routeOptions`) nimmt nur ein routbares Pool-Modell und ueberspringt sonst den
+Provider. Die `fetched.pool`-Zahl zaehlt dieselbe Sicht wie die UI, inklusive
+impliziter Template-Modelle.
 Der Smart Router rankt alle aktiven Pool-Modelle des Providers; das Gewicht geht als
 `weightBonus = (Gewicht − 1) × 0.03` in den Score ein, Free-Modelle behalten ihren
 Bonus. `FACTORY_MODEL` ist die Praeferenz des aktiven Providers (Bonus), kein harter

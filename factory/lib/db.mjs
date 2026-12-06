@@ -164,7 +164,12 @@ db.exec(`
     price_out REAL,
     free INTEGER NOT NULL DEFAULT 0,
     weight REAL NOT NULL DEFAULT 1,
-    enabled INTEGER NOT NULL DEFAULT 1,
+    -- pool = Nutzerauswahl. Ein /models-Fetch fuellt nur den Katalog;
+    -- geroutet wird, was der Nutzer hier bewusst auswaehlt.
+    pool INTEGER NOT NULL DEFAULT 0,
+    -- enabled ist daraus abgeleitet (pool && !stale && weight > 0) und bleibt
+    -- als kompatibler Lesewert in der Zeile.
+    enabled INTEGER NOT NULL DEFAULT 0,
     stale INTEGER NOT NULL DEFAULT 0,
     fetched_at TEXT NOT NULL,
     PRIMARY KEY (provider, model)
@@ -330,6 +335,27 @@ ensureColumn('agents', 'provider TEXT')
 ensureColumn('runs', 'outcome TEXT')
 ensureColumn('model_scores', 'peak_tokens INTEGER NOT NULL DEFAULT 0')
 ensureColumn('provider_models', 'stale INTEGER NOT NULL DEFAULT 0')
+// Vor dieser Spalte war das Gewicht die einzige Auswahl des Nutzers. Deshalb
+// bleiben alle manuellen Eintraege (auch pausierte) und alle per Fetch
+// gefundenen Modelle mit einem vom Default abweichenden Gewicht im Pool;
+// unveraenderte Fetch-Massenware beginnt als Kandidat statt still
+// weiterzurouten. stale/manual bleibt stale, aber die Mitgliedschaft geht
+// nicht verloren.
+if (!hasColumn('provider_models', 'pool')) {
+  // Spalte und Backfill in einer Transaktion: ein Abbruch dazwischen darf
+  // nicht eine pool-Spalte mit lauter Nullen hinterlassen, die beim naechsten
+  // Start als bereits migriert gilt.
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.exec('ALTER TABLE provider_models ADD COLUMN pool INTEGER NOT NULL DEFAULT 0')
+    db.exec("UPDATE provider_models SET pool = 1 WHERE source = 'manual' OR (source = 'fetch' AND weight <> 1)")
+    db.exec('UPDATE provider_models SET enabled = CASE WHEN pool = 1 AND stale = 0 AND weight > 0 THEN 1 ELSE 0 END')
+    db.exec('COMMIT')
+  } catch (error) {
+    try { db.exec('ROLLBACK') } catch {}
+    throw error
+  }
+}
 // Globaler Schema-Anker: v1. Es gibt absichtlich keine versionierte Migrationskette;
 // fehlende Spalten/Tabellen werden additiv und idempotent ergaenzt.
 db.prepare(`INSERT INTO meta(key, value) VALUES ('schema', '1') ON CONFLICT(key) DO UPDATE SET value = excluded.value`).run()

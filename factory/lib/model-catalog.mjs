@@ -126,13 +126,18 @@ export function catalogModel(providerId, modelId) {
 }
 
 /**
- * Manuelles Modell oder Update eines bestehenden Pool-Eintrags. Nicht genannte
- * Felder behalten den bisherigen Wert; ein Live-Fetch wird dadurch nicht
- * versehentlich von einer Gewichts-Aenderung ueberschrieben.
+ * Manuelles Modell, Pool-Auswahl oder Update eines bestehenden Eintrags.
+ * Nicht genannte Felder behalten den bisherigen Wert; ein Live-Fetch wird
+ * dadurch nicht versehentlich von einer Gewichts-Aenderung ueberschrieben.
  *
- * Gewicht > 0 ist ein bewusstes Re-Enable: ein zuvor als `stale` markiertes
- * Modell wird wieder aktiv und als `manual` adoptiert, damit der naechste
- * Fetch es nicht sofort wieder abschaltet. Gewicht 0 deaktiviert es.
+ * `pool` ist die Nutzerauswahl: true legt das Modell in den Pool, false nimmt
+ * es heraus (der Katalog-Eintrag mit Preis/Kontext bleibt als Kandidat). Ohne
+ * explizites `pool` gilt: ein neuer manueller Eintrag ist eine Auswahl, ein
+ * Gewicht > 0 auf einem Kandidaten ebenso. Gewicht 0 pausiert ein Pool-Modell,
+ * nimmt es aber nicht heraus. Ein Re-Add startet mit Gewicht 1, damit es nicht
+ * sofort wieder "aus" ist. `stale` wird nur durch eine bewusste Auswahl oder
+ * ein positives Gewicht aufgehoben; das Modell wird dann als `manual`
+ * adoptiert und vom naechsten Fetch nicht erneut abgeschaltet.
  */
 export function upsertCatalogModel(providerId, input = {}) {
   const model = String(input.model || input.id || '').trim()
@@ -149,27 +154,26 @@ export function upsertCatalogModel(providerId, input = {}) {
   const priceIn = input.priceIn === undefined ? existing?.price_in ?? null : priceOrExisting(input.priceIn, existing?.price_in ?? null)
   const priceOut = input.priceOut === undefined ? existing?.price_out ?? null : priceOrExisting(input.priceOut, existing?.price_out ?? null)
   const free = typeof input.free === 'boolean' ? (input.free ? 1 : 0) : existing?.free ?? (isFreeModelId(model) ? 1 : 0)
-  const weight = input.weight === undefined ? existing?.weight ?? DEFAULT_WEIGHT : weightOr(input.weight, existing?.weight ?? DEFAULT_WEIGHT)
-  let stale = typeof input.stale === 'boolean' ? (input.stale ? 1 : 0) : existing?.stale ?? 0
-  let enabled = typeof input.enabled === 'boolean'
-    ? (input.enabled ? 1 : 0)
-    : existing?.enabled ?? 1
-  if (typeof input.enabled === 'boolean') {
-    if (input.enabled) stale = 0
-  } else if (input.weight !== undefined) {
-    if (weight > 0) {
-      enabled = 1
-      if (stale) {
-        stale = 0
-        source = 'manual'
-      }
-    } else {
-      enabled = 0
-    }
+  let weight = input.weight === undefined ? existing?.weight ?? DEFAULT_WEIGHT : weightOr(input.weight, existing?.weight ?? DEFAULT_WEIGHT)
+  let pool
+  if (typeof input.pool === 'boolean') pool = input.pool
+  else if (existing) pool = existing.pool === 1
+  else pool = true
+  // Ein positives Gewicht auf einem Kandidaten ist die Auswahl; Gewicht 0 auf
+  // einem Kandidaten waehlt nichts aus. Auf einem bereits gewaehlten Modell
+  // pausiert Gewicht 0, ohne die Pool-Mitgliedschaft zu loeschen.
+  if (input.pool === undefined && input.weight !== undefined && !(existing?.pool === 1)) pool = weight > 0
+  // Re-Add eines pausierten Modells: sonst waere es sofort wieder aus.
+  if (pool && input.weight === undefined && weight <= 0) weight = DEFAULT_WEIGHT
+  let stale = typeof input.stale === 'boolean' ? (input.stale ? 1 : 0) : existing?.stale === 1 ? 1 : 0
+  if (pool && (input.pool === true || (input.weight !== undefined && weight > 0))) {
+    stale = 0
+    if (existing?.stale === 1) source = 'manual'
   }
+  const enabled = pool && stale === 0 && weight > 0 ? 1 : 0
   run(
-    `INSERT INTO provider_models(provider, model, source, context_window, max_output_tokens, price_in, price_out, free, weight, enabled, stale, fetched_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `INSERT INTO provider_models(provider, model, source, context_window, max_output_tokens, price_in, price_out, free, weight, pool, enabled, stale, fetched_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(provider, model) DO UPDATE SET
        source = excluded.source,
        context_window = excluded.context_window,
@@ -178,6 +182,7 @@ export function upsertCatalogModel(providerId, input = {}) {
        price_out = excluded.price_out,
        free = excluded.free,
        weight = excluded.weight,
+       pool = excluded.pool,
        enabled = excluded.enabled,
        stale = excluded.stale,
        fetched_at = excluded.fetched_at`,
@@ -190,6 +195,7 @@ export function upsertCatalogModel(providerId, input = {}) {
     priceOut,
     free,
     weight,
+    pool ? 1 : 0,
     enabled,
     stale,
     at,
@@ -197,22 +203,30 @@ export function upsertCatalogModel(providerId, input = {}) {
   return catalogModel(providerId, model)
 }
 
-export function removeCatalogModel(providerId, modelId) {
+/**
+ * Nimmt ein Modell aus dem Pool, ohne den Katalog-Eintrag zu verlieren: Preis,
+ * Free-Status und Kontext bleiben sichtbar, damit ein Re-Add ohne neuen Fetch
+ * moeglich ist. Template-Modelle werden nicht hier, sondern ueber Gewicht 0 in
+ * provider-settings.mjs deaktiviert.
+ */
+export function removeFromPool(providerId, modelId) {
   const existing = catalogModel(providerId, modelId)
   if (!existing) return { removed: false, row: null }
-  run('DELETE FROM provider_models WHERE provider = ? AND model = ?', providerId, modelId)
-  return { removed: true, row: existing }
+  run('UPDATE provider_models SET pool = 0, enabled = 0 WHERE provider = ? AND model = ?', providerId, modelId)
+  return { removed: existing.pool === 1, row: catalogModel(providerId, modelId) }
 }
 
 /**
- * Persistiert einen /models-Abruf. Neue Modelle landen mit Gewicht 1 und
- * aktiviert im Pool; vorhandene behalten Gewicht und Enabled, weil ein Fetch
- * keine Routing-Entscheidung des Nutzers ueberschreiben darf. Preise und
- * Kontext werden nur ersetzt, wenn der Provider sie diesmal wirklich meldet.
+ * Persistiert einen /models-Abruf. Neue Modelle sind Kandidaten: sie landen
+ * mit `pool = 0` im Katalog, nicht im Router. Vorhandene behalten Pool,
+ * Gewicht und Enabled, weil ein Fetch keine Auswahl des Nutzers ueberschreiben
+ * darf. Preise und Kontext werden nur ersetzt, wenn der Provider sie diesmal
+ * wirklich meldet.
  *
- * `stale` trennt "Provider meldet das Modell nicht mehr" von "Nutzer hat es
- * deaktiviert". Template-Modelle werden nie vom Stale-Lauf abgeschaltet, und
- * bei paginierten Antworten (`markStale: false`) wird nichts deaktiviert.
+ * `stale` trennt "Provider meldet ein Pool-Modell nicht mehr" von "Nutzer hat
+ * es pausiert". Template-Modelle werden nie abgeschaltet, Kandidaten ohne
+ * Pool-Auswahl beim Verschwinden geloescht statt als Leiche behalten, und bei
+ * paginierten Antworten (`markStale: false`) wird nichts abgeschaltet.
  */
 export function mergeFetchedModels(providerId, models, {
   now = nowIso(),
@@ -239,8 +253,8 @@ export function mergeFetchedModels(providerId, models, {
         model.priceOut !== null && model.priceOut !== undefined
       const free = model.free ? 1 : priced ? 0 : existing?.free ?? 0
       run(
-        `INSERT INTO provider_models(provider, model, source, context_window, max_output_tokens, price_in, price_out, free, weight, enabled, stale, fetched_at)
-         VALUES (?, ?, 'fetch', ?, ?, ?, ?, ?, ?, ?, 0, ?)
+        `INSERT INTO provider_models(provider, model, source, context_window, max_output_tokens, price_in, price_out, free, weight, pool, enabled, stale, fetched_at)
+         VALUES (?, ?, 'fetch', ?, ?, ?, ?, ?, ?, 0, 0, 0, ?)
          ON CONFLICT(provider, model) DO UPDATE SET
            context_window = COALESCE(excluded.context_window, provider_models.context_window),
            max_output_tokens = COALESCE(excluded.max_output_tokens, provider_models.max_output_tokens),
@@ -248,7 +262,6 @@ export function mergeFetchedModels(providerId, models, {
            price_out = COALESCE(excluded.price_out, provider_models.price_out),
            free = excluded.free,
            source = CASE WHEN provider_models.source = 'manual' THEN 'manual' ELSE 'fetch' END,
-           enabled = CASE WHEN provider_models.stale = 1 THEN 1 ELSE provider_models.enabled END,
            stale = 0,
            fetched_at = excluded.fetched_at`,
         providerId,
@@ -259,21 +272,31 @@ export function mergeFetchedModels(providerId, models, {
         model.priceOut ?? null,
         free,
         DEFAULT_WEIGHT,
-        1,
         now,
       )
     }
-    if (!markStale) return
-    // /models ist die aktuelle Wahrheit des Providers. Ein frueher entdecktes
-    // Modell, das nicht mehr gemeldet wird, bleibt sichtbar, wird aber
-    // deaktiviert statt als Geist weiter geroutet. Template-Modelle und
-    // manuelle Eintraege bleiben unangetastet; ein bewusstes Gewicht > 0
-    // reaktiviert ein stale Modell und adoptiert es als manual.
-    for (const row of all("SELECT model, stale FROM provider_models WHERE provider = ? AND source = 'fetch'", providerId)) {
-      if (seen.has(row.model) || templates.has(row.model) || Number(row.stale) === 1) continue
-      run('UPDATE provider_models SET stale = 1, enabled = 0 WHERE provider = ? AND model = ?', providerId, row.model)
-      stale += 1
+    if (markStale) {
+      // /models ist die aktuelle Wahrheit des Providers. Ein Pool-Modell, das
+      // nicht mehr gemeldet wird, bleibt sichtbar, wird aber deaktiviert statt
+      // als Geist weiter geroutet. Template-Modelle und manuelle Eintraege
+      // bleiben unangetastet. Ein Kandidat ohne Pool-Auswahl hat keinen Grund
+      // weiterzuleben und verschwindet aus dem Katalog.
+      for (const row of all("SELECT model, pool FROM provider_models WHERE provider = ? AND source = 'fetch'", providerId)) {
+        if (seen.has(row.model) || templates.has(row.model)) continue
+        if (row.pool === 1) {
+          run('UPDATE provider_models SET stale = 1, enabled = 0 WHERE provider = ? AND model = ?', providerId, row.model)
+          stale += 1
+        } else {
+          run('DELETE FROM provider_models WHERE provider = ? AND model = ?', providerId, row.model)
+        }
+      }
     }
+    // enabled ist eine abgeleitete Sicht; so kann sie nie von pool/weight/stale
+    // auseinanderlaufen, egal welcher Pfad zuletzt geschrieben hat.
+    run(
+      'UPDATE provider_models SET enabled = CASE WHEN pool = 1 AND stale = 0 AND weight > 0 THEN 1 ELSE 0 END WHERE provider = ?',
+      providerId,
+    )
   })
   return { total: (models || []).length, added, updated, stale, markStale, at: now }
 }

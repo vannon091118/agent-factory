@@ -29,7 +29,6 @@ export async function openConfig(focusProvider) {
     const providers = cfg.providers || []
     const selected = providers.find((p) => p.id === (focusProvider || cfg.provider?.id)) || providers[0] || {}
     const models = selected.models || []
-    const freeCount = models.filter((model) => model.free).length
     const selectedModel = (cfg.provider?.id === selected.id ? cfg.model : selected.defaultModel) || models[0]?.id || ''
     const selectedModelCtx = models.find((m) => m.id === selectedModel)?.contextWindow
     const selectedBase = selected.id === cfg.provider?.id ? (cfg.provider?.baseUrl || selected.baseUrl) : selected.baseUrl
@@ -41,30 +40,123 @@ export async function openConfig(focusProvider) {
       const k = cfg.keys.find((x) => x.name === name) || { name, set: false, count: 0 }
       return '<option value="' + esc(name) + '"' + (name === defaultKey ? ' selected' : '') + '>' + esc(name) + ' · ' + (k.set ? esc(k.source || 'gesetzt') : 'leer') + '</option>'
     }).join('')
-    const modelList = '<datalist id="cfg-model-list">' + models.map((m) => {
-      const hint = [priceLabel(m), m.contextWindow ? m.contextWindow + ' ctx' : ''].filter(Boolean).join(' · ')
-      return '<option value="' + esc(m.id) + '">' + esc(hint) + '</option>'
-    }).join('') + '</datalist>'
-    const modelRow = (model) => {
+    // Der Datalist wird beim Pool-Paint neu gefuellt; sonst fehlt ein frisch
+    // gefundenes Modell im aktiven Modellfeld bis zum erneuten Oeffnen.
+    const modelList = '<datalist id="cfg-model-list"></datalist>'
+    // Ein Pool-Modell traegt Gewicht und Entfernen; ein Kandidat nur "+ Pool".
+    const poolRow = (model, inPool) => {
       const weight = weightOf(model)
       const stale = model.stale === true
-      const disabled = weight <= 0 || model.enabled === false
-      const status = stale ? 'stale' : disabled ? 'aus' : esc(String(weight)) + '×'
-      const source = model.catalogSource && model.catalogSource !== 'template' ? ' · ' + model.catalogSource : ''
-      return '<div class="hist-row cfg-pool-row" data-id="' + esc(model.id) + '" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 46px auto;align-items:center">' +
-        '<b title="' + esc(model.id) + '" style="overflow:hidden;text-overflow:ellipsis">' + esc(model.id) + '</b>' +
-        '<span>' + esc(priceLabel(model) + source) + '</span>' +
-        '<span title="' + (stale ? 'vom Provider nicht mehr gemeldet; Gewicht > 0 reaktiviert' : '') + '">' + status + '</span>' +
-        '<span><input class="cfg-weight" data-model="' + esc(model.id) + '" type="number" min="0" max="10" step="0.5" value="' + esc(String(weight)) + '" aria-label="Gewicht ' + esc(model.id) + '" style="width:62px">' +
-        (model.catalogSource ? ' <button class="ghost cfg-model-remove" data-model="' + esc(model.id) + '" title="aus dem Pool entfernen">×</button>' : '') +
+      const off = stale || weight <= 0
+      const stateLabel = !inPool ? '—' : stale ? 'stale' : weight <= 0 ? 'aus' : weight + '×'
+      const context = model.contextWindow ? model.contextWindow + ' ctx' : 'ctx n/a'
+      return '<div class="pool-row' + (inPool && off ? ' is-off' : '') + '" data-id="' + esc(model.id) + '" data-pool="' + (inPool ? '1' : '0') + '">' +
+        '<span class="pool-main"><b class="pool-id" title="' + esc(model.id) + '">' + esc(model.id) + '</b>' +
+        '<span class="pool-meta">' + esc(priceLabel(model)) + ' · ' + esc(context) + '</span></span>' +
+        '<span class="pool-state' + (stale ? ' is-stale' : off ? ' is-off' : '') + '"' + (stale ? ' title="vom Provider nicht mehr gemeldet; + Pool mit Gewicht reaktiviert"' : '') + '>' + esc(stateLabel) + '</span>' +
+        '<span class="pool-act">' + (inPool
+          ? '<input class="pool-weight" data-model="' + esc(model.id) + '" type="number" min="0" max="10" step="0.5" value="' + esc(String(weight)) + '" aria-label="Gewicht ' + esc(model.id) + '">' +
+            '<button class="ghost pool-remove" data-model="' + esc(model.id) + '" title="aus dem Pool nehmen">×</button>'
+          : '<button class="ghost pool-add" data-model="' + esc(model.id) + '" title="in den Pool aufnehmen">+ Pool</button>') +
         '</span></div>'
     }
-    const modelGroup = (label, list) => list.length
-      ? '<div class="cfg-pool-group" data-group="' + esc(label) + '"><div class="meta" style="padding:6px 0 2px">' + esc(label) + ' (' + list.length + ')</div>' + list.map(modelRow).join('') + '</div>'
+    // Free bleibt eine eigene Kategorie, in beiden Zonen.
+    const poolGroup = (section, label, list) => list.length
+      ? '<div class="cfg-pool-group" data-section="' + section + '" data-group="' + esc(label) + '">' +
+        '<div class="pool-group-label">' + esc(label) + ' · ' + list.length + '</div>' +
+        list.map((model) => poolRow(model, section === 'pool')).join('') + '</div>'
       : ''
-    // Free ist eine eigene Kategorie, kein Suffix in einer flachen Liste.
-    const modelRows = modelGroup('free', models.filter((model) => model.free)) +
-      modelGroup('bezahlt / Preis unbekannt', models.filter((model) => !model.free))
+    const poolSection = (section, title, list) => {
+      const free = list.filter((model) => model.free)
+      const paid = list.filter((model) => !model.free)
+      return '<section class="pool-section" data-section="' + section + '">' +
+        '<h3 class="pool-title">' + esc(title) + ' <span>' + list.length + '</span></h3>' +
+        (list.length
+          ? poolGroup(section, 'free', free) + poolGroup(section, 'bezahlt / Preis unbekannt', paid)
+          : '<div class="meta">nichts</div>') +
+        '</section>'
+    }
+    const state = { models, filter: '' }
+    const providerModels = (view) => ((view.providers || []).find((p) => p.id === selected.id) || {}).models || []
+    const matchesFilter = (model) => {
+      const query = state.filter.trim().toLowerCase()
+      if (!query) return true
+      return model.id.toLowerCase().includes(query) ||
+        priceLabel(model).toLowerCase().includes(query) ||
+        (model.free && 'free'.includes(query))
+    }
+    const request = (path, payload) => api(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: selected.id, ...payload }),
+    })
+    const saveModels = async (payload, message) => {
+      try {
+        const result = await request('/api/config/models', payload)
+        state.models = providerModels(result)
+        paintPool()
+        toast(message)
+        return true
+      } catch (error) {
+        toast('Modell: ' + error.message)
+        return false
+      }
+    }
+    function bindPool() {
+      document.querySelectorAll('.pool-weight').forEach((input) => {
+        input.addEventListener('change', async () => {
+          const model = input.getAttribute('data-model')
+          const raw = input.value.trim()
+          const weight = raw === '' ? NaN : Number(raw)
+          // Ein geleertes Feld ist keine 0. Sonst pausiert ein versehentlicher
+          // Blur das Modell und der Toast behauptet noch Erfolg.
+          if (!Number.isFinite(weight) || weight < 0 || weight > 10) {
+            input.value = String(weightOf(state.models.find((entry) => entry.id === model)))
+            toast('Gewicht unverändert (0–10): ' + model)
+            return
+          }
+          await saveModels({ model, weight }, 'Gewicht gespeichert: ' + model)
+        })
+      })
+      document.querySelectorAll('.pool-add').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const model = button.getAttribute('data-model')
+          await saveModels({ model, pool: true }, 'im Pool: ' + model)
+        })
+      })
+      document.querySelectorAll('.pool-remove').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const model = button.getAttribute('data-model')
+          try {
+            const result = await request('/api/config/models/remove', { model })
+            state.models = providerModels(result)
+            paintPool()
+            toast(result.template ? 'pausiert, Gewicht 0: ' + model : 'aus dem Pool: ' + model)
+          } catch (error) {
+            toast('Entfernen: ' + error.message)
+          }
+        })
+      })
+    }
+    function paintModelList() {
+      const datalist = $('cfg-model-list')
+      if (!datalist) return
+      datalist.innerHTML = state.models.map((model) => {
+        const hint = [priceLabel(model), model.contextWindow ? model.contextWindow + ' ctx' : ''].filter(Boolean).join(' · ')
+        return '<option value="' + esc(model.id) + '">' + esc(hint) + '</option>'
+      }).join('')
+    }
+    function paintPool() {
+      const poolModels = state.models.filter((model) => model.pool === true)
+      const candidates = state.models.filter((model) => model.pool !== true)
+      $('cfg-pool-list').innerHTML =
+        poolSection('pool', 'im Pool', poolModels.filter(matchesFilter)) +
+        poolSection('available', 'verfügbar', candidates.filter(matchesFilter))
+      const freeCount = state.models.filter((model) => model.free).length
+      $('cfg-pool-count').textContent = poolModels.length + ' im Pool · ' + candidates.length + ' verfügbar · ' + freeCount + ' free'
+      paintModelList()
+      bindPool()
+    }
     $('drawer-title').textContent = 'Konfiguration'
     $('drawer-body').innerHTML =
       '<div class="kv">' +
@@ -90,16 +182,19 @@ export async function openConfig(focusProvider) {
       '</div>' +
       '<h2>Modell-Pool</h2>' +
       '<div class="cfgbox">' +
-        '<div class="cfgrow"><button class="primary" id="cfg-models-fetch"' + (selected.retired ? ' disabled' : '') + '>Modelle laden (live)</button></div>' +
-        '<div class="meta">Echte Abfrage von <code>/models</code>; der erste Key wird gesendet, falls vorhanden, oeffentliche Endpunkte brauchen keinen. Preis erscheint, wenn der Provider ihn liefert; free ist eine eigene Kategorie. Ein Fetch ueberschreibt kein Gewicht.</div>' +
-        '<div class="meta">' + esc(String(models.length)) + ' Modelle im Pool · ' + esc(String(freeCount)) + ' free · Gewicht 0 = aus, 1 = neutral, 10 = stark bevorzugt</div>' +
-        '<div class="meta">Router: ' + esc(cfg.routeStrategy || 'spread') + ' · das Modell oben ist Praeferenz; bei spread entscheidet das Gewicht, ein Job-Modell pinnt weiterhin</div>' +
-        '<input id="cfg-model-filter" placeholder="Pool filtern (ID oder Preis)">' +
-        '<div class="hist">' + (modelRows || '<div class="meta">leer</div>') + '</div>' +
-        '<input id="cfg-new-model" placeholder="Modell-ID hinzufuegen (vendor/model oder model:free)">' +
-        '<input id="cfg-new-ctx" type="number" min="1" placeholder="Kontextfenster (optional)">' +
-        '<label class="meta"><input id="cfg-new-free" type="checkbox"> free</label>' +
-        '<div class="cfgrow"><button class="ghost" id="cfg-model-add">hinzufuegen</button></div>' +
+        '<div class="cfgrow"><button class="primary" id="cfg-models-fetch"' + (selected.retired ? ' disabled' : '') + '>Modelle laden (live)</button>' +
+        '<span class="meta" id="cfg-pool-count">' + esc(String(models.length)) + ' im Katalog</span></div>' +
+        '<p class="meta">Fetch fragt die echte <code>/models</code>-API ab und füllt nur „verfügbar“. In den Pool kommt ein Modell erst über <b>+ Pool</b>. Gewicht 0 pausiert, 1 ist neutral, 10 stark bevorzugt; geroutet wird nur, was im Pool liegt und Gewicht &gt; 0 hat. Preise erscheinen, wenn der Provider sie liefert; free ist eine eigene Kategorie.</p>' +
+        '<p class="meta">Router: ' + esc(cfg.routeStrategy || 'spread') + ' · das Modell oben ist Präferenz; ein Job-Modell pinnt weiterhin</p>' +
+        '<div class="cfg-add">' +
+          '<div class="pool-group-label">Modell manuell hinzufügen</div>' +
+          '<input id="cfg-new-model" placeholder="Modell-ID (vendor/model oder model:free)" autocomplete="off">' +
+          '<input id="cfg-new-ctx" type="number" min="1" placeholder="Kontextfenster (optional)">' +
+          '<label class="meta"><input id="cfg-new-free" type="checkbox"> free</label>' +
+          '<div class="cfgrow"><button class="ghost" id="cfg-model-add">hinzufügen</button></div>' +
+        '</div>' +
+        '<input id="cfg-model-filter" placeholder="Pool filtern (ID, Preis, free)" autocomplete="off">' +
+        '<div id="cfg-pool-list" class="pool-list"></div>' +
       '</div>' +
       '<h2>Schlüssel</h2>' +
       '<div class="hist">' + cfg.keys.map((k) =>
@@ -117,12 +212,8 @@ export async function openConfig(focusProvider) {
       '<div class="meta" style="margin-top:10px">Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprueft und nicht gespeichert. Werte werden nie angezeigt.</div>'
     $('drawer').classList.add('open')
     $('drawer').setAttribute('aria-hidden', 'false')
+    paintPool()
     const out = $('cfg-out')
-    const request = (path, payload) => api(path, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ provider: selected.id, ...payload }),
-    })
     $('cfg-provider').addEventListener('change', () => openConfig($('cfg-provider').value))
     $('cfg-provider-save').addEventListener('click', async () => {
       const provider = $('cfg-provider').value
@@ -130,7 +221,11 @@ export async function openConfig(focusProvider) {
       const baseUrl = $('cfg-base').value.trim()
       try {
         const result = await api('/api/config/provider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, model, baseUrl: provider === 'custom' ? baseUrl : '' }) })
-        toast(result.blocked ? 'Overlay geschrieben, aber Prozesswert aktiv: ' + result.active : 'Provider aktiv: ' + result.active)
+        toast(result.blocked
+          ? 'Overlay geschrieben, aber Prozesswert aktiv: ' + result.active
+          : result.routable === false
+            ? 'Provider aktiv, Modell aber pausiert (Gewicht 0): ' + result.active
+            : 'Provider aktiv: ' + result.active)
         openConfig(provider)
       } catch (error) {
         toast('Provider: ' + error.message)
@@ -142,66 +237,33 @@ export async function openConfig(focusProvider) {
       button.textContent = 'lade /models …'
       try {
         const result = await request('/api/config/models/fetch')
-        const stale = result.fetched.stale ? ', ' + result.fetched.stale + ' nicht mehr gemeldet (stale)' : ''
-        toast('Pool: ' + result.fetched.total + ' Modelle (' + result.fetched.added + ' neu, ' + result.fetched.updated + ' aktualisiert' + stale + ')')
-        openConfig(selected.id)
+        state.models = providerModels(result)
+        paintPool()
+        const fetched = result.fetched
+        const stale = fetched.stale ? ', ' + fetched.stale + ' stale' : ''
+        toast('Live: ' + fetched.total + ' gemeldet (' + fetched.added + ' neu, ' + fetched.updated + ' aktualisiert' + stale + ') · ' + fetched.pool + ' im Pool')
       } catch (error) {
+        toast('Fetch: ' + error.message)
+      } finally {
         button.disabled = false
         button.textContent = 'Modelle laden (live)'
-        toast('Fetch: ' + error.message)
       }
     })
     $('cfg-model-add').addEventListener('click', async () => {
       const model = $('cfg-new-model').value.trim()
       if (!model) { toast('Modell-ID fehlt'); return }
       const contextWindow = Number($('cfg-new-ctx').value)
-      try {
-        const result = await request('/api/config/models', {
-          model,
-          ...(Number.isFinite(contextWindow) && contextWindow > 0 ? { contextWindow } : {}),
-          free: $('cfg-new-free').checked,
-        })
-        toast('im Pool: ' + result.model)
-        openConfig(selected.id)
-      } catch (error) {
-        toast('Modell: ' + error.message)
-      }
+      const saved = await saveModels({
+        model,
+        pool: true,
+        ...(Number.isFinite(contextWindow) && contextWindow > 0 ? { contextWindow } : {}),
+        free: $('cfg-new-free').checked,
+      }, 'im Pool: ' + model)
+      if (saved) $('cfg-new-model').value = ''
     })
     $('cfg-model-filter').addEventListener('input', () => {
-      const query = $('cfg-model-filter').value.trim().toLowerCase()
-      document.querySelectorAll('.cfg-pool-group').forEach((group) => {
-        let visible = 0
-        group.querySelectorAll('.cfg-pool-row').forEach((row) => {
-          const hit = !query || String(row.getAttribute('data-id') || '').toLowerCase().includes(query) || row.textContent.toLowerCase().includes(query)
-          row.style.display = hit ? '' : 'none'
-          if (hit) visible += 1
-        })
-        group.style.display = visible ? '' : 'none'
-      })
-    })
-    document.querySelectorAll('.cfg-weight').forEach((input) => {
-      input.addEventListener('change', async () => {
-        const model = input.getAttribute('data-model')
-        try {
-          await request('/api/config/models', { model, weight: Number(input.value) })
-          toast('Gewicht gespeichert: ' + model)
-          openConfig(selected.id)
-        } catch (error) {
-          toast('Gewicht: ' + error.message)
-        }
-      })
-    })
-    document.querySelectorAll('.cfg-model-remove').forEach((button) => {
-      button.addEventListener('click', async () => {
-        const model = button.getAttribute('data-model')
-        try {
-          const result = await request('/api/config/models/remove', { model })
-          toast(result.template ? 'Override entfernt; Template-Modell bleibt (Gewicht 0 deaktiviert)' : 'entfernt: ' + model)
-          openConfig(selected.id)
-        } catch (error) {
-          toast('Entfernen: ' + error.message)
-        }
-      })
+      state.filter = $('cfg-model-filter').value
+      paintPool()
     })
     $('cfg-save').addEventListener('click', async () => {
       const name = $('cfg-name').value

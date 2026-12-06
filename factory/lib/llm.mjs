@@ -1,6 +1,6 @@
 // Modellaufruf mit Werkzeugschleife, Key-Rotation, Provider-Fallback und harter Schrittgrenze.
 import { pickKey, observe, contextFits, keyValueFor, keyId, keyCount, rpmLimitFor } from './router.mjs'
-import { authHeaders, getProvider, providerModel } from './providers.mjs'
+import { authHeaders, getProvider, isRoutableModel, providerModel, routableModels } from './providers.mjs'
 import { toolDefsFor, execTool } from './tools.mjs'
 import { trace } from './trace.mjs'
 
@@ -16,7 +16,7 @@ const FINAL_PROMPT = [
 // Ein Job pinnt seinen Primaerprovider. Nur wenn dort kein Key frei ist oder
 // das RPM-Fenster klemmt, darf der Router auf einen konfigurierten Fallback
 // mit eigenem Key-Pool wechseln. Modell und Provider bleiben im Trace sichtbar.
-function routeOptions(pinnedProvider, wantedModel, config, allowGlobalBase = false) {
+export function routeOptions(pinnedProvider, wantedModel, config, allowGlobalBase = false) {
   const configured = process.env.FACTORY_FALLBACK_PROVIDERS
   const fallbacks = configured !== undefined
     ? configured.split(',').map((id) => id.trim()).filter(Boolean)
@@ -30,10 +30,22 @@ function routeOptions(pinnedProvider, wantedModel, config, allowGlobalBase = fal
     if (!provider || provider.retired) continue
     // Ein Provider ohne Key im Pool ist kein sinnvolles Fallback-Ziel.
     if (provider.auth !== 'none' && keyCount(id) === 0) continue
-    const model = id === pinnedProvider
-      ? providerModel(provider, wantedModel || undefined, undefined, allowGlobalBase)
-      : providerModel(provider, undefined, undefined, false)
-    if (!model.id) continue
+    let model
+    if (id === pinnedProvider) {
+      // Der Primaerpfad ist der Pin des Jobs; ein explizites Modell bleibt
+      // explizit, auch wenn es ausserhalb des Pools liegt.
+      model = providerModel(provider, wantedModel || undefined, undefined, allowGlobalBase)
+    } else {
+      // Ein Fallback-Provider darf nur mit einem routbaren Pool-Modell
+      // einspringen. Sonst wuerde ein pausiertes oder nie ausgewaehltes
+      // Modell den Vertrag "nur der Pool wird geroutet" umgehen.
+      const pool = routableModels(provider).slice()
+        .sort((a, b) => Number(b.weight ?? 1) - Number(a.weight ?? 1))
+      if (!pool.length) continue
+      model = providerModel(provider, pool[0].id, undefined, false)
+    }
+    if (!model?.id) continue
+    if (id !== pinnedProvider && !isRoutableModel(model)) continue
     routes.push({ providerId: id, model })
   }
   return routes

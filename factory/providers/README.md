@@ -61,22 +61,26 @@ SQLite (`provider_models`) einen Pool je Provider:
 | `context_window`, `max_output_tokens` | nur gemeldete Werte; fehlende bleiben `null` und fallen auf das Capability-Profil zurueck |
 | `price_in`, `price_out` | USD je 1M Tokens, umgerechnet aus der Provider-Angabe (OpenRouter: `pricing.prompt/completion` pro Token); `null` heisst unbekannt, nicht gratis |
 | `free` | eigene Kategorie: `:free`-Suffix oder gemeldeter Nullpreis; bei neu gemeldeten Preisen wird zurueckgestuft |
-| `weight` | 0–10, Default 1; 0 nimmt das Modell aus dem Routing |
-| `enabled` | harter Schalter zusaetzlich zum Gewicht |
-| `stale` | Provider meldet das Modell nicht mehr; der Fetch setzt `enabled: 0`, Template-Modelle sind ausgenommen. Gewicht > 0 reaktiviert und adoptiert als `manual` |
+| `pool` | Nutzerauswahl 0/1: nur `1` wird geroutet. Fetch setzt `0` (Kandidat), `+ Pool`/manuelles Modell setzt `1`; Template-Modelle sind implizit drin |
+| `weight` | 0–10, Default 1; 0 pausiert ein Pool-Modell, nimmt es aber nicht aus dem Pool |
+| `enabled` | abgeleitet: `pool && !stale && weight > 0`; keine zweite Wahrheit |
+| `stale` | Provider meldet ein Pool-Modell nicht mehr; der Fetch setzt `stale: 1`/`enabled: 0`, Template-Modelle sind ausgenommen. Gewicht > 0 oder `pool: true` reaktiviert und adoptiert als `manual` |
 
 `POST /api/config/models/fetch` ruft die echte `${baseUrl}/models`-API ab; der erste
 Key wird gesendet, falls vorhanden, ein oeffentlicher Endpunkt braucht keinen (kein
 leerer Bearer-Header). Normalisiert werden `data`/`models`/Listen; paginierte Antworten
-werden nicht stale-markiert. Der Fetch ueberschreibt keine Gewichte und keinen
-Enabled-Status; neue Modelle starten mit Gewicht 1 und aktiv. `POST /api/config/models`
-legt manuelle Modelle an oder aendert Gewicht/Status, `POST /api/config/models/remove`
-loescht Pool-Eintraege. Template-Modelle lassen sich nicht loeschen, nur mit Gewicht 0
-deaktivieren; `modelIsValid()` akzeptiert Template plus Pool, alles andere bleibt
-abgelehnt. Der Router liest nur aktive Modelle mit Gewicht > 0. Ein `/models`-Abruf
-braucht keinen Key, wenn der Endpunkt oeffentlich antwortet; erst ein 401/403 wird als
-Key-Problem gemeldet. Frueher entdeckte Modelle, die der Provider nicht mehr meldet,
-bleiben sichtbar und werden deaktiviert (`stale`), nicht geloescht. Der aktive
+werden nicht stale-markiert. Der Fetch fuellt ausschliesslich den Katalog: neue Modelle
+starten als Kandidat mit `pool: 0`, Gewicht 1 und `enabled: 0`, er ueberschreibt weder
+Pool-Auswahl noch Gewicht. `POST /api/config/models` legt manuelle Modelle an, waehlt
+per `pool: true` aus oder aendert das Gewicht (Gewicht > 0 auf einem Kandidaten waehlt
+ihn aus); `POST /api/config/models/remove` nimmt aus dem Pool, der Katalog-Eintrag mit
+Preis/Kontext bleibt fuer ein Re-Add. Template-Modelle lassen sich nicht entfernen,
+nur mit Gewicht 0 pausieren. `modelIsValid()` akzeptiert Template plus Katalog (auch
+Kandidaten), damit eine ID aktivierbar bleibt; geroutet wird nur `pool: 1` mit
+Gewicht > 0 und ohne `stale`, ein explizites `job.model` bleibt ein Pin. Ein
+`/models`-Abruf braucht keinen Key, wenn der Endpunkt oeffentlich antwortet; erst ein
+401/403 wird als Key-Problem gemeldet. Ein Kandidat, den der Provider nicht mehr
+meldet, verschwindet; ein Pool-Modell wird `stale` und bleibt sichtbar. Der aktive
 `FACTORY_MODEL` ist Praeferenz, kein Pin; `routeStrategy=pinned` stellt den Pin wieder
 her.
 

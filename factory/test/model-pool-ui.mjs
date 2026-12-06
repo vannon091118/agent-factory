@@ -2,6 +2,10 @@
 // factory/ui/index.html, importiert app.js (echtes #config-Binding) und
 // config.js gegen einen echten Daemon mit /models-Stub.
 //
+// Geprueft wird der Vertrag, der zuletzt gefehlt hat: ein Fetch fuellt nur den
+// Katalog ("verfuegbar"), geroutet wird ausschliesslich die Nutzerauswahl im
+// Pool. Dazu kommen Preis/Free, Gewicht, Entfernen, Stale und der Origin-Guard.
+//
 // Warum DOM-Shim statt Browser: In dieser Umgebung fehlen die Chromium-
 // Systemlibs und sudo ist durch no_new_privs blockiert. Der Shim ersetzt nur
 // document/Element/fetch; der getestete Code ist die echte UI-Datei, kein
@@ -367,15 +371,16 @@ const api = async (url, options) => {
 }
 const configData = async () => (await api('/api/config')).data
 const poolModel = (cfg, id) => (cfg.provider?.models || []).find((model) => model.id === id)
-const rowOf = (id) => documentRef.querySelectorAll('.cfg-pool-row')
+const rowOf = (id) => documentRef.querySelectorAll('.pool-row')
   .find((element) => element.getAttribute('data-id') === id) || null
-const statusOf = (id) => {
-  const row = rowOf(id)
-  return row ? row.querySelectorAll('span')[1]?.textContent.trim() : ''
-}
-const priceOf = (id) => rowOf(id)?.querySelectorAll('span')[0]?.textContent.trim() || ''
-const groupOf = (label) => documentRef.querySelectorAll('.cfg-pool-group')
-  .find((element) => element.getAttribute('data-group') === label) || null
+const sectionOf = (name) => documentRef.querySelectorAll('.pool-section')
+  .find((element) => element.getAttribute('data-section') === name) || null
+const groupOf = (section, label) => documentRef.querySelectorAll('.cfg-pool-group')
+  .find((element) => element.getAttribute('data-section') === section && element.getAttribute('data-group') === label) || null
+const statusOf = (id) => rowOf(id)?.querySelectorAll('.pool-state')[0]?.textContent.trim() || ''
+const metaOf = (id) => rowOf(id)?.querySelectorAll('.pool-meta')[0]?.textContent.trim() || ''
+const poolStateOf = (id) => rowOf(id)?.getAttribute('data-pool') || ''
+const countText = () => documentRef.getElementById('cfg-pool-count')?.textContent.trim() || ''
 
 async function startDaemon() {
   for (let i = 0; i < 100; i += 1) {
@@ -406,35 +411,67 @@ try {
   configButton.dispatch('click')
   await waitFor('Drawer offen', () => documentRef.getElementById('drawer').classList.contains('open') && Boolean(documentRef.getElementById('cfg-models-fetch')))
   ok('ui.drawer_opens', true, 'echter Klick auf #config, Drawer offen')
+  ok('ui.pool_sections', Boolean(sectionOf('pool')) && Boolean(sectionOf('available')) && Boolean(documentRef.getElementById('cfg-pool-list')), 'getrennte Zonen statt einer Sammelliste')
+  ok('ui.template_im_pool', poolStateOf('gpt-oss:20b') === '1', `Template gpt-oss:20b data-pool=${poolStateOf('gpt-oss:20b')}`)
 
   // Fetch-Button: echte Handler-Funktion, echter Server, Stub-/models.
   documentRef.getElementById('cfg-models-fetch').dispatch('click')
-  await waitFor('free-Gruppe nach Fetch', () => Boolean(groupOf('free')))
-  const freeGroup = groupOf('free')
-  const paidGroup = documentRef.querySelectorAll('.cfg-pool-group').find((group) => group !== freeGroup)
-  ok('ui.fetch_free_group', Boolean(freeGroup) && freeGroup.textContent.includes('pool/free-chat') && priceOf('pool/free-chat') === 'free · fetch', freeGroup?.textContent.slice(0, 120))
-  ok('ui.fetch_paid_group', Boolean(paidGroup) && paidGroup.textContent.includes('pool/paid-chat') && paidGroup.textContent.includes('$0.50 / $1.50 · 1M'), paidGroup?.textContent.slice(0, 160))
-  ok('ui.partial_price', priceOf('pool/partial-price') === 'Preis n/a · fetch', priceOf('pool/partial-price'))
+  await waitFor('Kandidaten nach Fetch', () => poolStateOf('pool/free-chat') === '0' && poolStateOf('pool/paid-chat') === '0')
+  ok('ui.fetch_candidates_only', poolStateOf('pool/free-chat') === '0' && poolStateOf('pool/paid-chat') === '0' && poolStateOf('pool/partial-price') === '0', JSON.stringify({ free: poolStateOf('pool/free-chat'), paid: poolStateOf('pool/paid-chat') }))
+  ok('ui.pool_count_after_fetch', /1 im Pool · 3 verfügbar/.test(countText()), countText() + ' (1 Template + 3 Kandidaten)')
+  const freeGroup = groupOf('available', 'free')
+  const paidGroup = groupOf('available', 'bezahlt / Preis unbekannt')
+  ok('ui.fetch_free_group', Boolean(freeGroup) && freeGroup.textContent.includes('pool/free-chat') && metaOf('pool/free-chat').startsWith('free'), metaOf('pool/free-chat'))
+  ok('ui.fetch_paid_group', Boolean(paidGroup) && paidGroup.textContent.includes('pool/paid-chat') && metaOf('pool/paid-chat').includes('$0.50 / $1.50 · 1M'), paidGroup?.textContent.slice(0, 160))
+  ok('ui.partial_price', metaOf('pool/partial-price').startsWith('Preis n/a'), metaOf('pool/partial-price'))
+  const fetchToast = documentRef.getElementById('toast').textContent
+  ok('ui.fetch_toast_count', /· 1 im Pool$/.test(fetchToast) && /^1 im Pool/.test(countText()), JSON.stringify({ toast: fetchToast, count: countText() }))
+  ok('ui.manual_form_visible', Boolean(documentRef.getElementById('cfg-new-model')?.closest('.cfg-add')) && !documentRef.getElementById('cfg-new-model')?.closest('details'), 'manuelles Hinzufuegen steht nicht mehr hinter details')
   ok('ui.groups_separate', !paidGroup.textContent.includes('pool/free-chat') && !freeGroup.textContent.includes('pool/paid-chat'), 'free und bezahlt sind disjunkt')
+  const fetchedConfig = await configData()
+  const fetchedFree = poolModel(fetchedConfig, 'pool/free-chat')
+  ok('ui.fetch_not_routed', fetchedFree?.pool === false && fetchedFree?.enabled === false, JSON.stringify({ pool: fetchedFree?.pool, enabled: fetchedFree?.enabled }))
 
-  // Manuell hinzufuegen ueber die echten Inputs/den echten Button.
-  documentRef.getElementById('cfg-new-model').value = 'ui/weighted-chat'
-  documentRef.getElementById('cfg-new-ctx').value = '65536'
-  documentRef.getElementById('cfg-model-add').dispatch('click')
-  await waitFor('manuelles Modell', () => Boolean(rowOf('ui/weighted-chat')))
-  ok('ui.manual_add', statusOf('ui/weighted-chat') === '1×', JSON.stringify({ status: statusOf('ui/weighted-chat'), row: rowOf('ui/weighted-chat')?.textContent }))
+  // Beweis vor der Auswahl: der echte Router ignoriert den Kandidaten.
+  const { chooseRoute } = await import('../lib/model-router.mjs')
+  const { reloadProviders } = await import('../lib/providers.mjs')
+  const beforeSelect = chooseRoute({
+    role: 'editor',
+    task: 'candidate must not route',
+    providerId: 'ollama',
+    contextBytes: 0,
+    config: { fallbackProviders: [], routeStrategy: 'spread' },
+  })
+  ok('ui.candidate_not_routed', beforeSelect?.model?.id !== 'pool/free-chat', beforeSelect?.model?.id || 'kein Sieger')
+
+  // Nutzerauswahl ueber den echten + Pool-Button.
+  rowOf('pool/free-chat').querySelectorAll('button.pool-add')[0].dispatch('click')
+  await waitFor('free im Pool', () => poolStateOf('pool/free-chat') === '1')
+  const afterAdd = await configData()
+  const selectedFree = poolModel(afterAdd, 'pool/free-chat')
+  ok('ui.add_to_pool', selectedFree?.pool === true && selectedFree?.enabled === true && statusOf('pool/free-chat') === '1×', JSON.stringify({ pool: selectedFree?.pool, enabled: selectedFree?.enabled, status: statusOf('pool/free-chat') }))
+  ok('ui.pool_groups', Boolean(groupOf('pool', 'free')) && !groupOf('available', 'free'), 'free ist im Pool eine eigene Gruppe')
 
   // Gewicht ueber das echte Input setzen (change-Handler).
-  let weightInput = rowOf('ui/weighted-chat').querySelectorAll('input')[0]
-  weightInput.value = '10'
-  weightInput.dispatch('change')
-  await waitFor('Gewicht 10', () => statusOf('ui/weighted-chat') === '10×')
+  rowOf('pool/free-chat').querySelectorAll('input')[0].value = '10'
+  rowOf('pool/free-chat').querySelectorAll('input')[0].dispatch('change')
+  await waitFor('Gewicht 10', () => statusOf('pool/free-chat') === '10×')
   const afterWeight = await configData()
-  const savedWeight = poolModel(afterWeight, 'ui/weighted-chat')
-  ok('ui.weight_saved', savedWeight?.weight === 10 && savedWeight?.enabled === true, JSON.stringify({ weight: savedWeight?.weight, enabled: savedWeight?.enabled }))
+  const savedWeight = poolModel(afterWeight, 'pool/free-chat')
+  ok('ui.weight_saved', savedWeight?.weight === 10 && savedWeight?.enabled === true && savedWeight?.pool === true, JSON.stringify({ weight: savedWeight?.weight, enabled: savedWeight?.enabled }))
 
-  // Beweis, dass der echte Router das UI-Modell tatsaechlich waehlt.
-  const { chooseRoute } = await import('../lib/model-router.mjs')
+  // Ein geleertes Feld ist keine 0: Wert bleibt, Status bleibt, Toast sagt es.
+  rowOf('pool/free-chat').querySelectorAll('input')[0].value = ''
+  rowOf('pool/free-chat').querySelectorAll('input')[0].dispatch('change')
+  await waitFor('leeres Gewicht abgefangen', () => documentRef.getElementById('toast').textContent.includes('unverändert'))
+  const afterEmptyWeight = await configData()
+  const stillWeighted = poolModel(afterEmptyWeight, 'pool/free-chat')
+  ok('ui.weight_empty_keeps', stillWeighted?.weight === 10 && statusOf('pool/free-chat') === '10×' && rowOf('pool/free-chat').querySelectorAll('input')[0].value === '10', JSON.stringify({ weight: stillWeighted?.weight, status: statusOf('pool/free-chat'), field: rowOf('pool/free-chat').querySelectorAll('input')[0].value }))
+
+  // Beweis, dass der echte Router das UI-Modell tatsaechlich waehlt. Der
+  // Testprozess hat einen eigenen Provider-Cache; nach der Aenderung im
+  // Daemon muss er die SQLite-Wahrheit neu lesen.
+  reloadProviders()
   const route = chooseRoute({
     role: 'editor',
     task: 'UI model pool proof',
@@ -442,21 +479,41 @@ try {
     contextBytes: 0,
     config: { fallbackProviders: [], routeStrategy: 'spread' },
   })
-  ok('ui.route_uses_model', route?.model?.id === 'ui/weighted-chat', JSON.stringify({ winner: route?.model?.id, alternatives: route?.alternatives?.slice(0, 3) }))
-  const { closeDb } = await import('../lib/db.mjs')
-  closeDb()
+  ok('ui.route_uses_model', route?.model?.id === 'pool/free-chat', JSON.stringify({ winner: route?.model?.id, alternatives: route?.alternatives?.slice(0, 3) }))
 
-  // Entfernen ueber den echten x-Button.
-  rowOf('ui/weighted-chat').querySelectorAll('button.cfg-model-remove')[0].dispatch('click')
-  await waitFor('Modell entfernt', () => !rowOf('ui/weighted-chat'))
+  // Manuell hinzufuegen ueber die echten Inputs/den echten Button.
+  documentRef.getElementById('cfg-new-model').value = 'ui/weighted-chat'
+  documentRef.getElementById('cfg-new-ctx').value = '65536'
+  documentRef.getElementById('cfg-model-add').dispatch('click')
+  await waitFor('manuelles Modell', () => Boolean(rowOf('ui/weighted-chat')))
+  ok('ui.manual_add', poolStateOf('ui/weighted-chat') === '1' && statusOf('ui/weighted-chat') === '1×', JSON.stringify({ pool: poolStateOf('ui/weighted-chat'), status: statusOf('ui/weighted-chat') }))
+
+  // Entfernen nimmt aus dem Pool, nicht aus dem Katalog.
+  rowOf('ui/weighted-chat').querySelectorAll('button.pool-remove')[0].dispatch('click')
+  await waitFor('Modell aus Pool', () => poolStateOf('ui/weighted-chat') === '0')
   const afterRemove = await configData()
-  ok('ui.remove', !poolModel(afterRemove, 'ui/weighted-chat'), 'nicht mehr im /api/config-Pool')
+  const removedManual = poolModel(afterRemove, 'ui/weighted-chat')
+  ok('ui.remove_from_pool', removedManual?.pool === false && removedManual?.enabled === false && poolStateOf('ui/weighted-chat') === '0', JSON.stringify({ pool: removedManual?.pool, enabled: removedManual?.enabled }))
+  ok('ui.remove_keeps_catalog', Boolean(rowOf('ui/weighted-chat')) && rowOf('ui/weighted-chat').textContent.includes('65536 ctx'), rowOf('ui/weighted-chat')?.textContent)
 
-  // "aus" (Gewicht 0) und "stale" (Provider meldet nicht mehr) sind getrennt.
-  weightInput = rowOf('pool/free-chat').querySelectorAll('input')[0]
-  weightInput.value = '0'
-  weightInput.dispatch('change')
+  // "aus" (Gewicht 0) bleibt im Pool, "stale" ist etwas anderes.
+  rowOf('pool/free-chat').querySelectorAll('input')[0].value = '0'
+  rowOf('pool/free-chat').querySelectorAll('input')[0].dispatch('change')
   await waitFor('free aus', () => statusOf('pool/free-chat') === 'aus')
+  ok('ui.weight_zero_pauses', poolStateOf('pool/free-chat') === '1' && statusOf('pool/free-chat') === 'aus', JSON.stringify({ pool: poolStateOf('pool/free-chat'), status: statusOf('pool/free-chat') }))
+
+  // Re-Add nach Pause: Gewicht 1, wieder routbar.
+  rowOf('pool/free-chat').querySelectorAll('button.pool-remove')[0].dispatch('click')
+  await waitFor('free aus Pool', () => poolStateOf('pool/free-chat') === '0')
+  rowOf('pool/free-chat').querySelectorAll('button.pool-add')[0].dispatch('click')
+  await waitFor('free wieder im Pool', () => poolStateOf('pool/free-chat') === '1')
+  const afterReadd = await configData()
+  const readded = poolModel(afterReadd, 'pool/free-chat')
+  ok('ui.readd_routable', readded?.pool === true && readded?.weight === 1 && statusOf('pool/free-chat') === '1×', JSON.stringify({ pool: readded?.pool, weight: readded?.weight, status: statusOf('pool/free-chat') }))
+
+  // Paid in den Pool, dann vom Stub entfernen: stale, sichtbar, nicht geloescht.
+  rowOf('pool/paid-chat').querySelectorAll('button.pool-add')[0].dispatch('click')
+  await waitFor('paid im Pool', () => poolStateOf('pool/paid-chat') === '1')
   stubModels.splice(stubModels.findIndex((model) => model.id === 'pool/paid-chat'), 1)
   documentRef.getElementById('cfg-models-fetch').dispatch('click')
   try {
@@ -464,42 +521,45 @@ try {
   } catch (error) {
     const diagnostic = await configData()
     console.log('STALE_DIAGNOSTIC', JSON.stringify(poolModel(diagnostic, 'pool/paid-chat')))
-    console.log('ROWS_DIAGNOSTIC', JSON.stringify(documentRef.querySelectorAll('.cfg-pool-row').map((row) => ({
+    console.log('ROWS_DIAGNOSTIC', JSON.stringify(documentRef.querySelectorAll('.pool-row').map((row) => ({
       id: row.getAttribute('data-id'),
-      spans: row.querySelectorAll('span').map((span) => span.textContent.trim()),
+      pool: row.getAttribute('data-pool'),
+      spans: row.querySelectorAll('.pool-state').map((span) => span.textContent.trim()),
     }))))
     throw error
   }
   const staleToast = documentRef.getElementById('toast').textContent
-  ok('ui.stale_vs_off', statusOf('pool/free-chat') === 'aus' && statusOf('pool/paid-chat') === 'stale', JSON.stringify({ free: statusOf('pool/free-chat'), paid: statusOf('pool/paid-chat'), toast: staleToast }))
-  ok('ui.stale_toast', staleToast.includes('(stale)') && !staleToast.includes('(aus)'), staleToast)
+  ok('ui.stale_vs_off', poolStateOf('pool/paid-chat') === '1' && statusOf('pool/paid-chat') === 'stale' && statusOf('pool/free-chat') !== 'stale', JSON.stringify({ paid: statusOf('pool/paid-chat'), free: statusOf('pool/free-chat'), toast: staleToast }))
+  ok('ui.stale_toast', staleToast.includes('stale') && !staleToast.includes('(aus)'), staleToast)
 
   // Die Pool-POSTs laufen mit same-origin; ein fremder Origin muss 403 sein.
   const foreign = await nativeFetch(BASE + '/api/config/models', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Origin: 'http://evil.example' },
-    body: JSON.stringify({ provider: 'ollama', model: 'evil/origin-model', weight: 1 }),
+    body: JSON.stringify({ provider: 'ollama', model: 'evil/origin-model', pool: true }),
   })
   const afterForeign = await configData()
   ok('ui.origin_guard', foreign.status === 403 && !poolModel(afterForeign, 'evil/origin-model'), `HTTP ${foreign.status}`)
 
-  // Filter nutzt die echte querySelectorAll-Schleife des UI-Codes.
+  // Filter nutzt die echte Render-Schleife des UI-Codes.
   documentRef.getElementById('cfg-model-filter').value = 'paid-chat'
   documentRef.getElementById('cfg-model-filter').dispatch('input')
-  ok('ui.filter', groupOf('free').style.display === 'none' && groupOf('bezahlt / Preis unbekannt').style.display === '' && rowOf('pool/paid-chat').style.display === '' && rowOf('gpt-oss:20b').style.display === 'none', JSON.stringify({ free: groupOf('free').style.display, paid: groupOf('bezahlt / Preis unbekannt').style.display, hit: rowOf('pool/paid-chat').style.display, miss: rowOf('gpt-oss:20b').style.display }))
+  const visibleIds = documentRef.querySelectorAll('.pool-row').map((row) => row.getAttribute('data-id'))
+  ok('ui.filter', visibleIds.length === 1 && visibleIds[0] === 'pool/paid-chat' && !rowOf('pool/free-chat') && !rowOf('gpt-oss:20b'), JSON.stringify(visibleIds))
   documentRef.getElementById('cfg-model-filter').value = ''
   documentRef.getElementById('cfg-model-filter').dispatch('input')
-  ok('ui.filter_clear', groupOf('free').style.display === '' && groupOf('bezahlt / Preis unbekannt').style.display === '' && rowOf('gpt-oss:20b').style.display === '', JSON.stringify({ free: groupOf('free').style.display, paid: groupOf('bezahlt / Preis unbekannt').style.display }))
+  ok('ui.filter_clear', Boolean(rowOf('gpt-oss:20b')) && Boolean(rowOf('pool/free-chat')) && Boolean(rowOf('pool/paid-chat')), 'alle Zeilen wieder sichtbar')
 
   // Re-Enable per Gewicht: stale -> 5x, Server stale=false.
-  weightInput = rowOf('pool/paid-chat').querySelectorAll('input')[0]
-  weightInput.value = '5'
-  weightInput.dispatch('change')
+  rowOf('pool/paid-chat').querySelectorAll('input')[0].value = '5'
+  rowOf('pool/paid-chat').querySelectorAll('input')[0].dispatch('change')
   await waitFor('paid reaktiviert', () => statusOf('pool/paid-chat') === '5×')
   const afterRevive = await configData()
   const revived = poolModel(afterRevive, 'pool/paid-chat')
-  ok('ui.stale_revive', revived?.enabled === true && revived?.stale === false && revived?.weight === 5, JSON.stringify({ enabled: revived?.enabled, stale: revived?.stale, weight: revived?.weight }))
+  ok('ui.stale_revive', revived?.enabled === true && revived?.stale === false && revived?.weight === 5 && revived?.pool === true, JSON.stringify({ enabled: revived?.enabled, stale: revived?.stale, weight: revived?.weight }))
 
+  const { closeDb } = await import('../lib/db.mjs')
+  closeDb()
   ok('ui.no_page_errors', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '))
 } catch (error) {
   failed += 1

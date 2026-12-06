@@ -167,10 +167,13 @@ Provider wird über `FACTORY_PROVIDER` im Overlay gesetzt; Default-Modell und Ba
   kommen aus dem Template, ein Pool-Modell kann das Default-Modell ersetzen. Der
   Modell-Pool im Konfigurations-Drawer fragt per Knopf die echte `/models`-API ab (Key
   optional, wenn der Endpunkt öffentlich antwortet), zeigt Preis in USD/1M sofern
-  geliefert und free als eigene Kategorie, nimmt manuelle Modell-IDs mit Kontext/Free
-  auf und laesst den Smart Router alle aktiven Modelle nach Gewicht routen (0 = aus).
-  Ein Provider, der ein Modell nicht mehr meldet, markiert es `stale`; Gewicht > 0
-  reaktiviert es bewusst. Jeder Provider hat einen eigenen Key-Pool; ein Groq-Job sieht keinen
+  geliefert und free als eigene Kategorie. Der Fetch füllt nur den Katalog unter
+  **verfügbar**; in den Pool und damit in das Routing kommt ein Modell erst über
+  **+ Pool** (oder eine manuelle Modell-ID). Gewicht 0 pausiert ein Pool-Modell, 1 ist
+  neutral, 10 stark bevorzugt. Ohne Pool-Treffer startet kein Job auf einem stillen
+  Default-Modell; ein explizites Job-Modell bleibt ein Pin. Ein Provider, der ein
+  Pool-Modell nicht mehr meldet, markiert es `stale`; ein Gewicht > 0 reaktiviert es
+  bewusst, ein Kandidat ohne Auswahl verschwindet aus dem Katalog. Jeder Provider hat einen eigenen Key-Pool; ein Groq-Job sieht keinen
   NVIDIA-Key. Die Oberfläche schreibt nur ins Overlay (`/data/env`), nie in `factory/.env`;
   ein Test holt die Modellliste und setzt genau ein Completion-Token gegen das gewählte
   Provider-Template ab (Prompt-Tokens zählen mit). Das Urteil hängt am authentifizierten

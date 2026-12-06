@@ -14,17 +14,33 @@ const AUTH_STYLES = new Set(['bearer', 'x-api-key', 'none'])
 let cache = null
 let templateIds = new Map()
 
-// Ein Pool-Eintrag aus der DB traegt Preis, Free-Status und Routing-Gewicht.
-// Nur fuer Modelle, die nicht im Template stehen, werden Context/Output zu
-// Capability-Fakten; ein Template-Modell behaelt sein deklariertes Profil.
+// Die eine Routing-Wahrheit: nur ein vom Nutzer ausgewaehltes, nicht stale
+// Modell mit Gewicht > 0 ist routbar. `pool` fehlt nur bei Template-Basiszeilen
+// ohne Katalogzeile; die sind implizit ausgewaehlt.
+export function isRoutableModel(model) {
+  return Boolean(model) && model.pool !== false && model.stale !== true && Number(model.weight ?? 1) > 0
+}
+
+export function routableModels(provider) {
+  return (provider?.models || []).filter(isRoutableModel)
+}
+
+// Ein Katalog-Eintrag aus der DB traegt Preis, Free-Status, Pool-Auswahl und
+// Routing-Gewicht. `enabled` ist nur die abgeleitete Lesesicht derselben Regel;
+// Entscheidungen laufen ueber isRoutableModel(). Nur fuer Modelle ausserhalb des
+// Templates werden Context/Output zu Capability-Fakten.
 function catalogFields(row) {
+  const weight = Number(row.weight ?? 1)
+  const pool = row.pool === 1
+  const stale = row.stale === 1
   return {
     priceIn: row.price_in ?? null,
     priceOut: row.price_out ?? null,
     free: Boolean(row.free) || isFreeModelId(row.model),
-    weight: Number(row.weight ?? 1),
-    enabled: row.enabled !== 0,
-    stale: row.stale === 1,
+    weight,
+    pool,
+    enabled: isRoutableModel({ pool, stale, weight }),
+    stale,
     catalogSource: row.source,
     fetchedAt: row.fetched_at,
   }
@@ -73,9 +89,14 @@ function applyCatalog(provider) {
     seen.add(model.id)
     const row = byModel.get(model.id)
     // Auch Template-Modelle ohne Pool-Zeile brauchen die Free-Kategorie:
-    // OpenRouters Default ist z. B. ein :free-Modell.
+    // OpenRouters Default ist z. B. ein :free-Modell. Template-Modelle sind
+    // immer Teil des Pools (Gewicht 0 pausiert sie), damit sie nicht durch
+    // einen Fetch-Eintrag zu blossen Kandidaten degradieren.
     const base = { ...model, free: Boolean(model.free) || isFreeModelId(model.id) }
-    return row ? { ...base, ...catalogFields(row) } : base
+    const merged = row ? { ...base, ...catalogFields(row) } : base
+    merged.pool = true
+    merged.enabled = isRoutableModel(merged)
+    return merged
   })
   for (const row of rows) {
     if (!seen.has(row.model)) models.push(catalogModel(row))
@@ -301,6 +322,9 @@ export function providerModel(provider, wanted, env = effectiveEnv(), allowGloba
     priceIn: record?.priceIn ?? null,
     priceOut: record?.priceOut ?? null,
     weight: Number(record?.weight ?? 1),
+    pool: record ? record.pool === true : true,
+    stale: record?.stale === true,
+    enabled: record ? isRoutableModel(record) : true,
     catalogSource: record?.catalogSource || 'template',
     retired: p.retired,
     docs: p.docs,
