@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 81 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 82 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 16 UI-Module unter `factory/ui/*.js`
 (dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -56,7 +56,7 @@ Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.m
 
 Statische Kanten laufen nur nach unten; kein Modul importiert statisch seinen
 Aufrufer. Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 81 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 82 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **8 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -93,6 +93,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background}.mjs` | 345 + 296/173/90/101 Zeilen |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle`/`verifyBundle` in `patcher/apply.mjs:157` |
 | LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 312 Zeilen |
+| Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe Abschnitt 6.6 |
 | Trace | `lib/trace.mjs` | `trace:13` |
 | UI-Zustand | `factory/ui/app.js` | 178 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik |
 
@@ -114,23 +115,23 @@ verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-926 Zeilen, aufgeteilt in 6 Blöcke:
+930 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
-| `init()` | 78–153 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 158–180 | Manager-Heartbeat, Missions-/Release-Advance |
-| `runJob(job)` | 205–834 | 630 Zeilen Job-Lebenszyklus |
-| `pump()` | 836–904 | Worker-Pool |
-| `status()` | 909–911 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 913–926 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `init()` | 79–157 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 162–184 | Manager-Heartbeat, Missions-/Release-Advance |
+| `runJob(job)` | 209–838 | 630 Zeilen Job-Lebenszyklus |
+| `pump()` | 840–908 | Worker-Pool |
+| `status()` | 913–915 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 917–930 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
 `state.dynamicRoles` (`orchestrator.mjs:44–48`, gesetzt `:80/:86/:87`, gelesen
 `:209/:219`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 205–834. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 209–838. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
@@ -165,7 +166,7 @@ sobald Behauptung und Code auseinanderlaufen.
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
 1. **Trace-Reihenfolge.** `lib/trace.mjs:13`; 25 Aufrufe in
-   `orchestrator.mjs:205–834`. Der Trace ist der einzige Zeuge für
+   `orchestrator.mjs:209–838`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/verify.mjs:201` bindet `e2e.mjs` ein). Umsortieren ist eine
    Verhaltensänderung.
@@ -189,8 +190,25 @@ sobald Behauptung und Code auseinanderlaufen.
    Inhalt von `edit.path`). 24 von 28 Vor-Ankern existieren nach der
    Modularisierung nicht mehr; `verify --all` prüft Anwesenheit, nicht
    Replaybarkeit. Details im README-Abschnitt „Atomare Patch-Schnittstelle".
-8. **`runJob` bleibt 205–834.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
+8. **`runJob` bleibt 209–838.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
    Auftrag mit eigener Baseline.
+
+## 6.6 Job-Exit-Codes — eine Zahl, eine Bedeutung
+
+Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Erschöpfung, Kontextbudget, jeder unbehandelte Fehler. Eine Zahl mit vier Bedeutungen kann keine Stelle gezielt behandeln. Die Belegung steht in genau einer Datei, `factory/lib/job-exit.mjs`:
+
+| Code | Bedeutung | Erzeuger |
+|---|---|---|
+| 3 | Kapazität: kein Schlüssel, alle gesperrt | `router.mjs:182` (`no_key`), `:202/:228` (`keys_busy`) |
+| 93 | Kontextbudget gesprengt | `orchestrator.mjs` `context_overflow` |
+| 94 | Route erschöpft, kein routbarer Kandidat | `orchestrator.mjs` `no_pool_model` |
+| 95 | Contract ungültig | `orchestrator.mjs` `contractError`; gezählt von `job-ledger.mjs:30`, `metrics.mjs:20` |
+| 96 | Delegationslimit/Rundenlimit (blocked) | `orchestrator.mjs` Rundenlimit, `orchestrator/heartbeat.mjs:30` |
+| 97 | Fehler im Job-Körper | `orchestrator.mjs` `JOB_EXIT.jobError` |
+| 98 | vom Nutzer abgebrochen | `orchestrator.mjs`, `orchestrator/api.mjs:119` |
+| 99 | unbehandelter Fehler **und** Crash-Recovery beim Daemon-Start | `exitForError()` Default, `orchestrator.mjs` Stale-Update |
+
+**95 ist belegt und wird nicht recycelt**, auch nicht für das Budget: `job-ledger.mjs:30` und `metrics.mjs:20` zählen 95 als Contract-Reject; ein Budget-Overflow auf 95 würde die Reject-Rate verfälschen. Deshalb 93. Neue Codes kommen hinten dazu, bestehende werden nie umgedeutet.
 
 ## 7. Änderungsregeln für den nächsten Umbau
 
