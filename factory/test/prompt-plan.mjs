@@ -1,0 +1,105 @@
+// Beweist die Verdrahtung von promptPlan() in den Rollenaufbau: ohne Budget
+// derselbe Byte-Stand wie vor dem Umbau (Baseline-Hash), mit Budget faellt P3
+// zuerst, P2 als naechstes, P0 nie.
+import { createHash } from 'node:crypto'
+import { listRoles, loadRole, contractReminder } from '../lib/roles.mjs'
+import { planSystemPrompt, selectPromptParts } from '../lib/weighting.mjs'
+
+// Vor dem Umbau gemessen (orchestrator.mjs, `roleText + '\n' + contractReminder`),
+// ueber alle 28 Rollen mit festem Auftragstext. Aendert sich diese Zahl, hat
+// sich der Systemprompt geaendert — dann ist der Umbau nicht byte-gleich.
+const BASELINE_SHA256 = '8799a543704de4e2e388426e1c47017f6b18684963a3687523b5448ac3fe8a95'
+const BASELINE_ROLES = 28
+const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
+const ROOT = '/tmp/ws'
+
+let failed = 0
+let checks = 0
+const ok = (name, condition, detail = '') => {
+  checks += 1
+  if (condition) {
+    console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+    return
+  }
+  failed += 1
+  console.error(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
+}
+const sha = (value) => createHash('sha256').update(value).digest('hex')
+
+// Der Vorher-Stand, wortgleich: Ersetzung auf def.text, dann Contract hinten dran.
+const legacyPrompt = (def, role) => `${def.text
+  .replaceAll('{{frage}}', TASK)
+  .replaceAll('{{auftrag}}', TASK)
+  .replaceAll('{{aufgabe}}', TASK)
+  .replaceAll('{{befehl}}', TASK)
+  .replaceAll('{{muster}}', TASK)
+  .replaceAll('{{gate}}', TASK)
+  .replaceAll('{{verzeichnis}}', ROOT)
+  .replaceAll('{{hinweis}}', '')}\n${contractReminder(role)}`
+
+const roles = await listRoles()
+ok('prompt.baseline_scope', roles.length === BASELINE_ROLES, `${roles.length} Rollen`)
+
+const rows = []
+for (const role of roles) {
+  const def = await loadRole(role, 'normal', {})
+  const contractText = contractReminder(role)
+  const planned = planSystemPrompt({
+    render: def.render,
+    skillText: def.skillText,
+    contractText,
+    taskText: TASK,
+    workspaceRoot: ROOT,
+  })
+  const legacy = legacyPrompt(def, role)
+  rows.push(`${role}\u0000${Buffer.byteLength(planned.text, 'utf8')}\u0000${sha(planned.text)}`)
+  if (planned.text !== legacy) {
+    ok(`prompt.unbudgeted_identical[${role}]`, false, `${Buffer.byteLength(planned.text, 'utf8')} B statt ${Buffer.byteLength(legacy, 'utf8')} B`)
+  }
+}
+ok('prompt.unbudgeted_identical', rows.length === roles.length, `${rows.length} Rollen verglichen`)
+ok('prompt.baseline_sha256', sha(rows.join('\n')) === BASELINE_SHA256, sha(rows.join('\n')))
+
+// Tier-Reihenfolge: 400 Tokens Budget, vier Bloecke mit je 100 Tokens.
+// P0 (30 %) und P1 (30 %) passen, P2 (25 %) passt auf 100, P3 (15 % = 60) nicht.
+const synthetic = [
+  { id: 'contract', tier: 'P0', text: 'C'.repeat(400) },
+  { id: 'role', tier: 'P1', text: 'R'.repeat(400) },
+  { id: 'skills', tier: 'P2', text: 'S'.repeat(400) },
+  { id: 'context', tier: 'P3', text: 'K'.repeat(400) },
+]
+const choice = selectPromptParts(synthetic, 400)
+ok('prompt.budget_p3_dropped_first', JSON.stringify(choice.dropped.map((d) => d.id)) === '["context"]', `verworfen: ${choice.dropped.map((d) => d.id).join(',') || 'nichts'}`)
+ok('prompt.budget_p0_kept', choice.kept.has('contract'))
+ok('prompt.budget_counts', choice.budget === 400 && choice.plan.used === 300, `${choice.plan.used}/${choice.budget} Tokens`)
+
+const noBudget = selectPromptParts(synthetic, 0)
+ok('prompt.budget_unset_is_unlimited', noBudget.budget === Infinity && noBudget.dropped.length === 0, 'Budget 0 prueft nichts weg')
+
+// Echter Rollenaufbau mit Budget: Skills fallen zuerst, P0 und P1 bleiben.
+const role = roles.includes('basher') ? 'basher' : roles[0]
+const def = await loadRole(role, 'normal', {})
+const contractText = contractReminder(role)
+const bare = def.render({ taskText: TASK, workspaceRoot: ROOT, includeSkills: false })
+let dropped = null
+for (let budget = 200; budget <= 24000; budget += 100) {
+  const planned = planSystemPrompt({
+    render: def.render,
+    skillText: def.skillText,
+    contractText,
+    taskText: TASK,
+    workspaceRoot: ROOT,
+    budgetTokens: budget,
+  })
+  if (!planned.kept.has('skills') && planned.kept.has('role')) {
+    dropped = { budget, planned }
+    break
+  }
+}
+ok('prompt.skills_drop_first', Boolean(dropped), dropped ? `Budget ${dropped.budget} Tokens` : 'kein Budget gefunden')
+ok('prompt.budget_keeps_role_and_contract', dropped
+  ? dropped.planned.text === `${bare}\n${contractText}`
+  : false, dropped ? `${Buffer.byteLength(dropped.planned.text, 'utf8')} B ohne Skills` : '—')
+
+console.log(failed === 0 ? `\nPASS  prompt-plan (${checks} Pruefungen, 0 Fehler)` : `\nFAIL  prompt-plan (${failed} Fehler)`)
+process.exit(failed === 0 ? 0 : 1)

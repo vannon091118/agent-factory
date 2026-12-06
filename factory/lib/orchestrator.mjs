@@ -56,6 +56,7 @@ const state = {
 const work = { active: 0 }
 
 import { setJob, waitRowFor, clearWait, directChildren, activeChildren, hasAnyChild, trimContext, fitPromptText } from './orchestrator/prompt.mjs'
+import { planSystemPrompt } from './weighting.mjs'
 import {
   delegationReport, resumeNote, wakeParent, maxDelegationRounds, markManagerIdle,
   inboxRows, inboxNote, inboxTextFrom, consumeInbox, childFailureReason,
@@ -387,16 +388,21 @@ async function runJob(job) {
   // Ohne Ersetzung sieht ein echtes Modell nur den Platzhalter und erklaert den
   // Auftrag fuer unvollstaendig; der Stub hat das jahrelang kaschiert.
   const taskText = [job.task, job.context].filter(Boolean).join('\n\n')
-  const roleText = roleDef.text
-    .replaceAll('{{frage}}', taskText)
-    .replaceAll('{{auftrag}}', taskText)
-    .replaceAll('{{aufgabe}}', taskText)
-    .replaceAll('{{befehl}}', taskText)
-    .replaceAll('{{muster}}', taskText)
-    .replaceAll('{{gate}}', taskText)
-    .replaceAll('{{verzeichnis}}', job.workspaceRoot || '.')
-    .replaceAll('{{hinweis}}', job.workspace ? `Workspace ${job.workspace} ist read-only; Pfade relativ zu ${job.workspaceRoot}.` : '')
-  const systemContent = `${roleText}\n${contractReminder(job.role)}`
+  // Der Systemprompt wird jetzt ueber die Tier-Tabelle gewichtet: P0 Contract,
+  // P1 Rollenauftrag, P2 Skills. Ohne konfiguriertes Budget ist das Ergebnis
+  // Zeichen fuer Zeichen der alte String (Baseline in docs/ARCHITEKTUR.md);
+  // die Auswahl greift erst mit config.promptBudgetTokens.
+  const contractText = contractReminder(job.role)
+  const systemPlan = planSystemPrompt({
+    render: roleDef.render,
+    skillText: roleDef.skillText,
+    contractText,
+    taskText,
+    workspaceRoot: job.workspaceRoot || '.',
+    workspace: job.workspace || '',
+    budgetTokens: Number(config.promptBudgetTokens) || 0,
+  })
+  const systemContent = systemPlan.text
   const systemBytes = Buffer.byteLength(systemContent, 'utf8')
   const promptLimit = Math.max(512, hardLimit - systemBytes)
   const basePrompt = routeUserPrompt(job, '')

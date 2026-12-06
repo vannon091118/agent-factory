@@ -253,6 +253,19 @@ for (const row of doc.split('\n')) {
   if (endLine !== '}') {
     blockFaults.push(`${rel}:${end}: Blockende erwartet "}", dort steht "${endLine.slice(0, 50)}"`)
   }
+  // Ein "}" irgendwo reicht nicht: die Endzeile muss die erste schliessende
+  // Klammer nach der Deklaration sein. Vorher landete die Tabelle auf dem
+  // Ende einer spaeteren Funktion und war trotzdem gruen.
+  // Unbeschnitten vergleichen: eingerueckte "}" schliessen innere Bloecke und
+  // sind kein Funktionsende.
+  const rawLines = source(rel).split('\n')
+  let firstClose = null
+  for (let probe = start; probe <= rawLines.length; probe += 1) {
+    if (rawLines[probe - 1] === '}') { firstClose = probe; break }
+  }
+  if (firstClose !== end) {
+    blockFaults.push(`${rel}:${end}: erstes "}" nach ${start} ist Zeile ${firstClose}, nicht ${end}`)
+  }
   blocksChecked += 1
 }
 const blockCountClaim = claim(/(\d+)\s+Blöcke/)
@@ -296,24 +309,24 @@ const ANKER = [
   [ORCH, 45, 'contractSchema:'],
   [ORCH, 47, 'dynamicRoles:'],
   [ORCH, 48, 'roleModes:'],
-  [ORCH, 71, 'configureManager({'],
-  [ORCH, 74, 'configureRoleMode(state)'],
-  [ORCH, 75, 'configureApi(state)'],
-  [ORCH, 77, 'export async function init()'],
-  [ORCH, 80, 'state.contractSchema'],
-  [ORCH, 86, 'state.roleModes'],
-  [ORCH, 87, 'state.dynamicRoles'],
-  [ORCH, 156, 'Denker/Atomizer'],
-  [ORCH, 157, 'function heartbeat()'],
-  [ORCH, 199, 'Zyklus'],
-  [ORCH, 204, 'async function runJob(job)'],
-  [ORCH, 209, 'state.roleModes'],
-  [ORCH, 219, 'state.dynamicRoles'],
-  [ORCH, 828, '}'],
-  [ORCH, 830, 'async function pump()'],
-  [ORCH, 901, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
-  [ORCH, 903, 'export function status()'],
-  [ORCH, 907, 'export async function shutdown()'],
+  [ORCH, 72, 'configureManager({'],
+  [ORCH, 75, 'configureRoleMode(state)'],
+  [ORCH, 76, 'configureApi(state)'],
+  [ORCH, 78, 'export async function init()'],
+  [ORCH, 81, 'state.contractSchema'],
+  [ORCH, 87, 'state.roleModes'],
+  [ORCH, 88, 'state.dynamicRoles'],
+  [ORCH, 157, 'Denker/Atomizer'],
+  [ORCH, 158, 'function heartbeat()'],
+  [ORCH, 200, 'Zyklus'],
+  [ORCH, 205, 'async function runJob(job)'],
+  [ORCH, 210, 'state.roleModes'],
+  [ORCH, 220, 'state.dynamicRoles'],
+  [ORCH, 833, '}'],
+  [ORCH, 836, 'async function pump()'],
+  [ORCH, 907, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
+  [ORCH, 909, 'export function status()'],
+  [ORCH, 913, 'export async function shutdown()'],
   ['factory/lib/orchestrator/status.mjs', 15, 'Nichts hier umsortieren'],
   ['factory/lib/orchestrator/status.mjs', 16, 'export function statusFor(state)'],
   ['factory/lib/orchestrator/status.mjs', 17, 'modelConfig()'],
@@ -366,16 +379,22 @@ for (const row of doc.split('\n')) {
 report('docs.anchor_sweep', swept >= 20 ? sweepFaults : [...sweepFaults, 'zu wenige Anker gefunden'], `${swept} Anker im Text loesen auf`)
 
 // --- 6. Trace-Dichte im runJob-Block ------------------------------------
-// Die Zahl haengt an den Grenzen 204–827. Aendert sich der Block, faellt hier
-// auf, dass das Dokument die alte Grenze behauptet.
-const runJob = source(ORCH).split('\n').slice(203, 828)
+// Die Grenzen kommen aus der Blocktabelle im Dokument, nicht aus einer
+// zweiten Konstanten im Check. Eine Grenze an zwei Stellen ist genau der
+// Fehler, den dieses Skript verhindern soll.
+const runJobRow = /^\|\s*`runJob\([^)]*\)`\s*\|\s*(\d+)[–-](\d+)\s*\|/m.exec(doc)
+const runJobStart = runJobRow ? Number(runJobRow[1]) : 0
+const runJobEnd = runJobRow ? Number(runJobRow[2]) : 0
+const runJob = runJobRow ? source(ORCH).split('\n').slice(runJobStart - 1, runJobEnd) : []
 const traceCalls = runJob.filter((line) => /await trace\(/.test(line)).length
 const traceClaim = claim(/(\d+)\s+`await trace/)
 report('docs.runjob_traces',
-  !traceClaim || Number(traceClaim[0]) !== traceCalls
-    ? [`Dokument ${traceClaim ? traceClaim[0] : 'ohne Angabe'}, runJob 204–827 ${traceCalls}`]
-    : [],
-  `${traceCalls} Trace-Aufrufe in runJob 204–828`)
+  !runJobRow
+    ? ['Blocktabelle ohne runJob-Zeile']
+    : !traceClaim || Number(traceClaim[0]) !== traceCalls
+      ? [`Dokument ${traceClaim ? traceClaim[0] : 'ohne Angabe'}, runJob ${runJobStart}–${runJobEnd}: ${traceCalls}`]
+      : [],
+  `${traceCalls} Trace-Aufrufe in runJob ${runJobStart}–${runJobEnd}`)
 
 if (failed) {
   console.error(`Doku-Anker rot: ${failed} Pruefung(en). ${DOC} passt nicht mehr zum Baum.`)

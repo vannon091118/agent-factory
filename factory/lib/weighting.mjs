@@ -200,6 +200,50 @@ export function escalationLevel(metric, value) {
   return 'ok'
 }
 
+// Auswahl des Systemprompts ueber die Tier-Tabelle oben. Ohne Budget ist das
+// Ergebnis die unveraenderte Reihenfolge; ein gesetztes Budget verwirft zuerst
+// P3, dann P2 und laesst P0 stehen. Ein Budget, das den Contract wegkuerzt,
+// macht den Job blind und wird deshalb nicht ausgefuehrt.
+export function selectPromptParts(parts = [], budgetTokens = 0) {
+  const requested = Number(budgetTokens) || 0
+  const budget = requested > 0 ? requested : Infinity
+  const items = (parts || []).map((part, index) => ({
+    id: String(part?.id || `part-${index}`),
+    tier: part?.tier,
+    tokens: Math.max(0, Number(part?.tokens ?? estimateTokens(Buffer.byteLength(part?.text || '', 'utf8')))),
+    priority: Number(part?.priority) || 0,
+    index,
+  }))
+  const plan = promptPlan(items, { budgetTokens: budget })
+  const kept = new Set(plan.included.map((item) => item.id))
+  kept.add('contract')
+  return { budget, requested, plan, kept, dropped: plan.dropped, used: plan.used }
+}
+
+// Baut den Systemprompt: P0 Contract, P1 Rollenauftrag, P2 Skills. `render`
+// kommt aus loadRole und ist derselbe Ersetzungsblock wie vorher. P3 (Board,
+// Kontext, Historie) liegt heute im User-Prompt: seine Groesse haengt am
+// Restbudget, das wiederum am Systemprompt haengt — das waere ein Zirkel.
+export function planSystemPrompt({
+  render,
+  skillText = '',
+  contractText = '',
+  taskText = '',
+  workspaceRoot = '.',
+  workspace = '',
+  budgetTokens = 0,
+} = {}) {
+  const withSkills = render({ taskText, workspaceRoot, workspace, includeSkills: true })
+  const withoutSkills = render({ taskText, workspaceRoot, workspace, includeSkills: false })
+  const choice = selectPromptParts([
+    { id: 'contract', tier: 'P0', text: contractText },
+    { id: 'role', tier: 'P1', text: withoutSkills },
+    { id: 'skills', tier: 'P2', text: skillText },
+  ], budgetTokens)
+  const roleText = choice.kept.has('skills') ? withSkills : choice.kept.has('role') ? withoutSkills : ''
+  return { ...choice, roleText, text: `${roleText}\n${contractText}` }
+}
+
 // ---------------- Abdeckung ----------------------------------------------
 
 // Wo das System tatsaechlich gewichtet und wo es nur so aussieht. Der Report
@@ -211,7 +255,7 @@ export function weightCoverage() {
     { id: 'routing.escalation', area: 'routing', state: 'partial', gap: '5xx eskaliert; kein Circuit-Breaker je Modell' },
     { id: 'context.note', area: 'context', state: 'partial', gap: 'Rezenz/Evidenz im Digest, kein Decay in der Tabelle' },
     { id: 'context.readback', area: 'context', state: 'missing', gap: 'verworfene Notizen haben keine Lese-API' },
-    { id: 'prompt.budget', area: 'prompt', state: 'partial', gap: 'promptPlan existiert, Rollenaufbau nutzt es noch nicht' },
+    { id: 'prompt.budget', area: 'prompt', state: 'connected', proof: 'planSystemPrompt ruft promptPlan im Rollenaufbau (orchestrator.mjs); Budget ueber config.promptBudgetTokens, Test test/prompt-plan.mjs' },
     { id: 'prompt.tokens', area: 'prompt', state: 'connected', proof: 'report-weights zaehlt Bytes/4 je Rolle und Skill' },
     { id: 'ui.typography', area: 'ui', state: 'partial', gap: 'Tokens gesetzt, kein visueller Nachweis in dieser Umgebung' },
     { id: 'measurement.impact', area: 'measurement', state: 'connected', proof: 'metrics + report-weights + weight_history' },
