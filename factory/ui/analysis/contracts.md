@@ -127,6 +127,11 @@ Schriftgröße in `theme.css` kommt aus diesen Tokens; die einzige Ausnahme ist 
 16-px-Regel für Eingabefelder unter 900 px (iOS-Zoom). `--faint` steht auf `#928879`
 (4,54:1 auf dem hellsten Panelkopf `#2c2018`, vorher 3,92:1 mit `#877d70`).
 
+Im SVG skaliert der viewBox mit dem Panel (rund 0,67); die Rollenzeile der Platten
+liegt dort bewusst unter 10 CSS-Pixeln, weil sie Beschriftung ist, keine Information.
+Die drei `--track-*` decken die wiederkehrenden Laufweiten; engere Bauteilwerte
+(0,005–0,12 em) bleiben lokal, weil sie sonst die Skala aufblähen.
+
 ## 8. Abnahme
 
 | Kommando | Erwartung | Beleg |
@@ -138,7 +143,7 @@ Schriftgröße in `theme.css` kommt aus diesen Tokens; die einzige Ausnahme ist 
 | `npm run test:docker:all` | 8 Docker-Fälle + 1 Empty-Fall, nativ `skip` | verify.mjs:29–38, 56–57 |
 | `npm run test:ui:install` | installiert Chromium für die Browser-Fälle | package.json |
 
-Soll-Zahlen je Teil: hooks 49, domain 14, release 20, releaseApi 15, e2e 80, models 62,
+Soll-Zahlen je Teil: hooks 49, domain 14, release 20, releaseApi 17, e2e 80, models 62,
 modelsUi 35, weights 35, patches 67, graph 22, patchesApi 22, rotation 9, self 5 + 2
 (verify.mjs:43–57, 212). Pre-Push-Hook ist das Gate, nicht GitHub Actions (verify.mjs:1–7).
 

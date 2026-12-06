@@ -33,20 +33,29 @@ Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
   `.chat-meta` trunkiert statt überzulaufen, `.pool-group-label` bekommt seinen Stil,
   zwei fast gleiche Blautöne auf `#9fd4ff` vereinheitlicht, Ruhestands-Zeilen sind per
   Tastatur erreichbar (`role`, `tabindex`, Enter/Space), Escape schließt auch die
-  Freigabe und der Fokus springt beim Öffnen hinein, reduced-motion schaltet den
-  fixierten Hintergrund und die Versteck-Verzögerung ab.
-- [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=15/15`,
-  `graph=22/22`, `e2e=80/80`, `domain=14/14`, `auth=17/17`. Der volle `npm test`
-  meldet auf diesem Branch **714 PASS / 15 FAIL / 39 not_run**; die 15 roten liegen
-  ausschließlich in `routing-exhausted` (4), `rpm-window` (7) und
-  `rotation.429-fallback-persisted` — und reproduzieren am unveränderten `ac305c7`
-  identisch (dort geprüft: `exhausted` 4 rot, `rpm` 6 rot). Das ist Altlast der
-  neuen Routing-Suiten aus `main`, kein Regress dieses Schnitts; nicht gelockert,
-  nicht umgangen. `node --check` für `app.js`, `boot.js`, `history.js` und
-  `release.js`; Screenshots 1440×900 und 390×844 ohne Konsolenfehler und ohne
-  horizontalen Überlauf (Titel 17 px, Kennzahl 26 px, Statuswort 10 px,
-  Unterstrich aktiv). Der kursive Leerzustand war im ersten Screenshot
-  abgeschnitten und wurde auf 11 px/1,5 korrigiert.
+  Freigabe, reduced-motion schaltet den fixierten Hintergrund und die
+  Versteck-Verzögerung ab.
+- [x] **Fokus-Haushalt der Freigabe:** Der Fokus wird nur bei bewusst geöffnetem
+  Fenster gesetzt (Klick auf „Freigaben“ oder die Queue), nicht wenn
+  `syncRelease` automatisch öffnet — sonst reißt das Overlay die laufende Eingabe
+  im Composer ab. Escape schließt auch aus dem Commit-Feld, und beim Schließen
+  kehrt der Fokus an den Auslöser zurück (`release.js`, `boot.js`). Neue
+  Browserprüfung `release.api.escape_closes_and_returns_focus`; `releaseApi`
+  steht damit auf 17.
+- [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=17/17`
+  (inklusive der beiden neuen Fokusprüfungen), `graph=22/22`, `e2e=80/80`, `domain=14/14`,
+  `auth=17/17`. Der volle `npm test` meldet **714 PASS / 11 FAIL-Zeilen / 39 not_run**:
+  `routing-exhausted` 4, `rpm-window` 6, `rotation.429-fallback-persisted` 1. Dazu
+  brechen `release-lock` (`git init --bare` EPERM), `release-approve` und
+  `mission` (Workspace nicht nutzbar) vor der ersten Prüfung ab; `verify.mjs`
+  zählt jeden Abbruch als +1, daher die 15 in der Summe. `exhausted` und `rpm`
+  reproduzieren am unveränderten `ac305c7` identisch (4 + 6); `rotation.429`
+  wurde dort nicht gefahren und ist deshalb nicht behauptet. Keine Prüfung
+  gelockert, keine Assertion entfernt. `node --check` für `app.js`, `boot.js`,
+  `history.js` und `release.js`; Screenshots 1440×900 und 390×844 ohne
+  Konsolenfehler und ohne horizontalen Überlauf (Titel 17 px, Kennzahl 26 px,
+  Statuswort 10 px, Unterstrich aktiv). Der kursive Leerzustand war im ersten
+  Screenshot abgeschnitten und wurde auf 11 px/1,5 korrigiert.
 
 ## Dieser Auftrag: S4 — Job-Ledger als Score-Wahrheit
 

@@ -65,23 +65,41 @@ function render() {
   renderActions()
 }
 
-function open() {
+let returnFocus = null
+
+function open({ moveFocus = false } = {}) {
   dismissed = null
+  // Wer das Fenster schliesst, landet wieder dort, wo er herkam.
+  const active = document.activeElement
+  returnFocus = active && typeof active.focus === 'function' ? active : null
   $('release-modal').classList.add('open')
   $('release-modal').setAttribute('aria-hidden', 'false')
-  // Fokus in das Fenster legen: sonst tippt die Tastatur weiter in den Leitstand.
-  const closer = $('release-close')
-  if (closer && typeof closer.focus === 'function') closer.focus()
+  // Nur ein bewusst geoeffnetes Fenster darf den Fokus ziehen. Eine automatisch
+  // erscheinende Freigabe reisst sonst die laufende Eingabe im Composer ab.
+  if (moveFocus) {
+    const closer = $('release-close')
+    if (closer && typeof closer.focus === 'function') closer.focus()
+  }
 }
 
+// Schliesst das Fenster und gibt den Fokus zurueck. Liefert false, wenn es
+// bereits zu war — der Escape-Handler blurrt dann das Feld wie gewohnt.
 function close() {
-  $('release-modal').classList.remove('open')
-  $('release-modal').setAttribute('aria-hidden', 'true')
+  const modal = $('release-modal')
+  if (!modal || !modal.classList || !modal.classList.contains('open')) return false
+  modal.classList.remove('open')
+  modal.setAttribute('aria-hidden', 'true')
   dismissed = current ? { id: current.id, state: current.state } : null
+  const back = returnFocus && (typeof document.contains !== 'function' || document.contains(returnFocus))
+    ? returnFocus
+    : $('release-open')
+  returnFocus = null
+  if (back && typeof back.focus === 'function') back.focus()
+  return true
 }
 
 // Escape schliesst auch die Freigabe, nicht nur die Akte.
-export function closeRelease() { close() }
+export function closeRelease() { return close() }
 
 async function loadConfig() {
   if (config) return config
@@ -102,13 +120,13 @@ async function loadConfig() {
   return config
 }
 
-async function openRelease(id) {
+async function openRelease(id, { moveFocus = false } = {}) {
   try {
     current = await api('/api/releases/' + encodeURIComponent(id))
     await loadConfig()
     await renderQueue()
     render()
-    open()
+    open({ moveFocus })
   } catch (error) {
     toast('Release nicht lesbar: ' + error.message)
   }
@@ -138,7 +156,7 @@ async function openLatestRelease() {
     const data = await api('/api/releases?limit=20')
     const row = (data.releases || []).find((entry) => ['ready', 'awaiting_pr', 'blocked', 'failed'].includes(entry.state))
     if (!row) { toast('Keine offene Freigabe.'); return }
-    await openRelease(row.id)
+    await openRelease(row.id, { moveFocus: true })
   } catch (error) { toast('Freigaben nicht lesbar: ' + error.message) }
 }
 
@@ -176,7 +194,7 @@ $('release-close').addEventListener('click', close)
 $('release-open').addEventListener('click', openLatestRelease)
 $('release-queue').addEventListener('click', (event) => {
   const button = event.target.closest('[data-release-id]')
-  if (button) void openRelease(button.dataset.releaseId)
+  if (button) void openRelease(button.dataset.releaseId, { moveFocus: true })
 })
 $('release-modal').addEventListener('click', (event) => {
   if (event.target === $('release-modal')) close()

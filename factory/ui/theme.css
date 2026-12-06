@@ -203,7 +203,7 @@ header.top {
 
 .clock {
   display: flex; align-items: center; padding: 0 16px;
-  color: var(--muted); font-variant-numeric: tabular-nums;
+  color: var(--muted); font-variant-numeric: var(--num-tabular);
   border-left: 1px solid var(--hair); font-size: var(--fs-data);
 }
 .rel { align-self: center; margin: 0 14px; }
@@ -585,7 +585,7 @@ main {
   padding: 3px 0; border-bottom: 1px solid var(--hair2); font-size: var(--fs-data); color: var(--dim);
 }
 .mission-stage .name { color: var(--paper); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-data); }
-.mission-stage .dur { font-variant-numeric: tabular-nums; }
+.mission-stage .dur { font-variant-numeric: var(--num-tabular); }
 .mission-error { color: var(--bad); font-size: var(--fs-data); padding: 3px 0; overflow-wrap: anywhere; }
 .mission-report { color: var(--dim); font-size: var(--fs-data); padding: 4px 0; border-bottom: 1px solid var(--hair2); overflow-wrap: anywhere; line-height: var(--lh-body); }
 .mission-report b, .mission-report .who { color: var(--muted); font-weight: var(--fw-2); }
@@ -601,7 +601,7 @@ main {
   padding: 3px 9px; border-radius: 7px;
   border-bottom: 1px solid transparent; color: var(--dim);
 }
-.ev .t { color: var(--faint); font-variant-numeric: tabular-nums; }
+.ev .t { color: var(--faint); font-variant-numeric: var(--num-tabular); }
 .ev .type { color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev .msg { color: var(--paper); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ev.head {
@@ -1033,7 +1033,7 @@ pre {
 
 /* Kennzahlen im Key-Panel: Zahl, Level, Stichprobe. Ohne n kein Wert. */
 #metrics { margin-bottom: 10px; }
-#metrics .metric .lvl { margin-left: 6px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+#metrics .metric .lvl { margin-left: 6px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 #metrics .metric .lvl.ok { color: var(--signal); }
 #metrics .metric .lvl.warn { color: var(--warn); }
 #metrics .metric .lvl.escalate { color: var(--warn); }

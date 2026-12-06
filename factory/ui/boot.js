@@ -48,7 +48,8 @@ export function createBoot({
 
     document.addEventListener('keydown', (e) => {
       if (e.target.matches('input, textarea, select')) {
-        if (e.key === 'Escape') e.target.blur()
+        // Ein offenes Freigabefenster schliesst auch aus dem Commit-Feld.
+        if (e.key === 'Escape' && !closeRelease()) e.target.blur()
         return
       }
       if (e.key === 'Enter' && e.target.dataset?.job) { openJob(e.target.dataset.job); return }

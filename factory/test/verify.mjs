@@ -44,7 +44,7 @@ const EXPECTED = {
   hooks: 49,
   domain: 14,
   release: 20,
-  releaseApi: 15,
+  releaseApi: 17,
   e2e: 80,
   models: 62,
   modelsUi: 35,

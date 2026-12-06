@@ -73,6 +73,9 @@ try {
   await page.waitForSelector('#release-modal.open', { timeout: 10000 })
   const evidence = await page.textContent('#release-evidence')
   ok('release.api.modal_opens', evidence.includes('Evidenz') && evidence.includes('app.txt:1'), evidence || 'leer')
+  // Automatisch geöffnet darf das Fenster den Fokus nicht aus dem Composer ziehen.
+  const autoFocus = await page.evaluate(() => document.activeElement?.id || document.activeElement?.tagName || '')
+  ok('release.api.auto_open_keeps_focus', autoFocus !== 'release-close', autoFocus)
   let approveBody = null
   await page.route('**/api/releases/**/approve', async (route) => {
     approveBody = JSON.parse(route.request().postData() || '{}')
@@ -94,6 +97,19 @@ try {
   await page.waitForTimeout(1600)
   const staysClosed = await page.evaluate(() => !document.getElementById('release-modal').classList.contains('open'))
   ok('release.api.gate_stays_closed', staysClosed)
+
+  // Fokus-Haushalt: bewusst geoeffnet zieht den Fokus ins Fenster, Escape
+  // schliesst auch aus dem Commit-Feld und gibt ihn an den Ausloeser zurueck.
+  await page.click('#release-open')
+  await page.waitForSelector('#release-modal.open', { timeout: 10000 })
+  const focusIn = await page.evaluate(() => document.activeElement?.id || '')
+  await page.focus('#release-commit')
+  await page.keyboard.press('Escape')
+  const afterEscape = await page.evaluate(() => ({
+    closed: !document.getElementById('release-modal').classList.contains('open'),
+    id: document.activeElement?.id || document.activeElement?.tagName || '',
+  }))
+  ok('release.api.escape_closes_and_returns_focus', afterEscape.closed && focusIn === 'release-close' && afterEscape.id === 'release-open', `${focusIn}/${afterEscape.id}`)
 
   // Host-UI: Composer, Session, Job-Drawer. Kein Container, kein
   // Provider-Key: der Composer kommt aus /api/roles, die Session legt sich
