@@ -292,6 +292,10 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 
 Kurz gesagt: FACTORY kann Arbeit organisieren, Grenzen durchsetzen und Ergebnisse nachvollziehbar machen. Sie kann keine dumme Antwort in eine gute verwandeln, nur weil sie in einer hübschen JSON-Hülle steckt.
 
+<p align="center">
+  <img src="docs/banners/08-orientierung.svg" alt="Kapitel 08: Orientierung" width="100%">
+</p>
+
 ## Wo liegt was?
 
 - [Das Runtime-Handbuch](factory/README.md) — API, MCP, Datenbank, Provider, Docker und die etwas längere Gebrauchsanweisung.
@@ -300,6 +304,7 @@ Kurz gesagt: FACTORY kann Arbeit organisieren, Grenzen durchsetzen und Ergebniss
 - [Der Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten. Ja, auch Roboter brauchen Handbücher.
 - [Der Acceptance-Contract](skill/acceptance-contract.md) — was ein Job abliefern muss, bevor er sich auf die Couch legt.
 - [Der aktuelle Entwicklungsstand](todo.md) — erledigte Arbeit, Belege und offene Baustellen. Der Teil, den Marketingabteilungen gern vergessen.
+- [Die Kapitel-Banner](docs/banners/build.mjs) — eine Tabelle, ein Template, alle Trenner. Die SVGs sind Generat-Ausgaben; nicht von Hand editieren. `node docs/banners/build.mjs --check` schlägt an, wenn README und Kapiteltabelle auseinanderlaufen.
 
 ---
 
