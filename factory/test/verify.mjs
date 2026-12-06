@@ -52,19 +52,24 @@ const EXPECTED = {
   fallback: 6,
   keyless: 7,
   cooldown: 4,
-  ledger: 9,
+  ledger: 11,
   contractAdvance: 8,
-  gate: 20,
+  gate: 26,
   exhausted: 8,
   missionOrphan: 7,
   cancelLedger: 8,
   routeProvenance: 8,
   releaseLock: 10,
-  auth: 14,
+  auth: 17,
   routingMetrics: 12,
   rpmWindow: 12,
-  missionMarkers: 13,
-  jobInput: 15,
+  missionMarkers: 16,
+  jobInput: 18,
+  releaseApprove: 13,
+  sessionApi: 32,
+  idleChannel: 44,
+  mission: 20,
+  delegation: 39,
   patches: 67,
   graph: 22,
   patchesApi: 22,
@@ -73,7 +78,10 @@ const EXPECTED = {
   empty: 1,
 }
 
-const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0, fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0, exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0, auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
+const counts = { domain: 0, release: 0, releaseApi: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0, fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0, exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0, auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0, releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, delegation: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
+// Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
+// Gesamtsumme an einer Stelle berechnet wird und nicht in Prosa vier Zahlen hat.
+const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 let failed = false
 const wantsDocker = process.argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
 // Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
@@ -81,6 +89,21 @@ const dockerOnly = process.argv.includes('--docker-only')
 // Fuer die Zusammenfassung zaehlt jeder Docker-Modus, auch der reine.
 const ranDocker = wantsDocker || dockerOnly
 const part = (value, expected) => (dockerOnly ? 'skip' : `${value}/${expected}`)
+
+// Umgebungsluecken sind keine Testfehler und Testfehler keine Umgebungsluecke.
+// Beides wird beim Namen genannt, statt die Zahl schoen zu rechnen: `gh` und
+// Chromium werden vor dem Lauf geprobt, nicht aus einem Fehlschlag geraten.
+const external = {
+  gh: spawnSync('gh', ['--version'], { encoding: 'utf8' }).status === 0,
+  chromium: spawnSync(process.execPath, ['--input-type=module', '-e',
+    "import { chromium } from '@playwright/test';import fs from 'node:fs';process.exit(fs.existsSync(chromium.executablePath()) ? 0 : 1)"],
+  { encoding: 'utf8', timeout: 30000 }).status === 0,
+}
+// Nur diese Teile duerfen bei nachweislich fehlender Voraussetzung als
+// Umgebungsluecke durchgehen. Alles andere ist ein echter Fehlschlag.
+const gapFor = (key) => (key === 'release' && !external.gh) ? 'gh fehlt'
+  : (key === 'releaseApi' && !external.chromium) ? 'Chromium/Playwright fehlt' : null
+const failNames = new Set()
 
 function run(name, script, env = process.env, timeout = 300000) {
   const result = spawnSync(process.execPath, [path.join(here, script)], {
@@ -94,6 +117,7 @@ function run(name, script, env = process.env, timeout = 300000) {
   if (stderr) process.stderr.write(stderr)
   const pass = (stdout.match(/^PASS  /gm) || []).length
   const fail = (stdout.match(/^FAIL  /gm) || []).length
+  for (const match of stdout.matchAll(/^FAIL {2}(\S+)/gm)) failNames.add(match[1])
   counts.pass += pass
   counts.fail += fail
   // Ein rotes Kind schreibt seinen FAIL oft nach stderr. Ein Exit-Code ohne
@@ -354,6 +378,51 @@ if (jobInput.pass !== EXPECTED.jobInput || jobInput.fail !== 0) {
   counts.jobInput = jobInput.pass
 }
 
+// 3q2. Release-Freigabe: der Handler selbst, ueber echtes HTTP (nicht gemockt).
+const releaseApprove = run('releaseApprove', 'release-approve.mjs', process.env, 180000)
+if (releaseApprove.pass !== EXPECTED.releaseApprove || releaseApprove.fail !== 0) {
+  console.error(`Verifikation releaseApprove: erwartet ${EXPECTED.releaseApprove} PASS, war ${releaseApprove.pass} PASS/${releaseApprove.fail} FAIL`)
+  failed = true
+} else {
+  counts.releaseApprove = releaseApprove.pass
+}
+
+// 3r. Session-API: Budget, Gewichtung und HTTP-Grenzen der Session.
+const sessionApi = run('sessionApi', 'session-api.mjs', process.env, 180000)
+if (sessionApi.pass !== EXPECTED.sessionApi || sessionApi.fail !== 0) {
+  console.error(`Verifikation sessionApi: erwartet ${EXPECTED.sessionApi} PASS, war ${sessionApi.pass} PASS/${sessionApi.fail} FAIL`)
+  failed = true
+} else {
+  counts.sessionApi = sessionApi.pass
+}
+
+// 3s. Idle-Kanal: Wecken, Replan, Resume und der geschlossene Kanal.
+const idleChannel = run('idleChannel', 'idle-channel.mjs', process.env, 120000)
+if (idleChannel.pass !== EXPECTED.idleChannel || idleChannel.fail !== 0) {
+  console.error(`Verifikation idleChannel: erwartet ${EXPECTED.idleChannel} PASS, war ${idleChannel.pass} PASS/${idleChannel.fail} FAIL`)
+  failed = true
+} else {
+  counts.idleChannel = idleChannel.pass
+}
+
+// 3t. Missionsstufen: Evidenz, Rollen-Gate und Abbruch.
+const mission = run('mission', 'mission.mjs', process.env, 120000)
+if (mission.pass !== EXPECTED.mission || mission.fail !== 0) {
+  console.error(`Verifikation mission: erwartet ${EXPECTED.mission} PASS, war ${mission.pass} PASS/${mission.fail} FAIL`)
+  failed = true
+} else {
+  counts.mission = mission.pass
+}
+
+// 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
+const delegation = run('delegation', 'delegation-loop.mjs', process.env, 300000)
+if (delegation.pass !== EXPECTED.delegation || delegation.fail !== 0) {
+  console.error(`Verifikation delegation: erwartet ${EXPECTED.delegation} PASS, war ${delegation.pass} PASS/${delegation.fail} FAIL`)
+  failed = true
+} else {
+  counts.delegation = delegation.pass
+}
+
 // 4. Jeder Rotationsfall einmal, ohne den persistenten Zeiger zu verschieben.
 for (const [index, caseId] of ROTATION_CASES.entries()) {
   const env = { ...process.env, FACTORY_TEST_CASE: String(index) }
@@ -369,7 +438,6 @@ for (const [index, caseId] of ROTATION_CASES.entries()) {
 
 // 5. State-/Runner-Selbsttest und der absichtlich rote run-all-Pfad —
 // auch dieser Teil hat seine eigene Erwartung, keine globale Summe.
-const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 for (const [name, expected] of Object.entries(SELF_EXPECTED)) {
   const result = run(name, `${name}.mjs`, process.env, 300000)
   if (result.pass !== expected || result.fail !== 0) {
@@ -409,7 +477,33 @@ if (!wantsDocker && !dockerOnly) {
   if (counts.docker !== EXPECTED.docker) failed = true
 }
 
-console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} weights=${part(counts.weights, EXPECTED.weights)} fallback=${part(counts.fallback, EXPECTED.fallback)} keyless=${part(counts.keyless, EXPECTED.keyless)} cooldown=${part(counts.cooldown, EXPECTED.cooldown)} ledger=${part(counts.ledger, EXPECTED.ledger)} advance=${part(counts.contractAdvance, EXPECTED.contractAdvance)} gate=${part(counts.gate, EXPECTED.gate)} exhausted=${part(counts.exhausted, EXPECTED.exhausted)} orphan=${part(counts.missionOrphan, EXPECTED.missionOrphan)} cancel=${part(counts.cancelLedger, EXPECTED.cancelLedger)} provenance=${part(counts.routeProvenance, EXPECTED.routeProvenance)} releaseLock=${part(counts.releaseLock, EXPECTED.releaseLock)} auth=${part(counts.auth, EXPECTED.auth)} metrics=${part(counts.routingMetrics, EXPECTED.routingMetrics)} rpm=${part(counts.rpmWindow, EXPECTED.rpmWindow)} markers=${part(counts.missionMarkers, EXPECTED.missionMarkers)} jobInput=${part(counts.jobInput, EXPECTED.jobInput)} patches=${part(counts.patches, EXPECTED.patches)} graph=${part(counts.graph, EXPECTED.graph)} patchesApi=${part(counts.patchesApi, EXPECTED.patchesApi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
+console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} weights=${part(counts.weights, EXPECTED.weights)} fallback=${part(counts.fallback, EXPECTED.fallback)} keyless=${part(counts.keyless, EXPECTED.keyless)} cooldown=${part(counts.cooldown, EXPECTED.cooldown)} ledger=${part(counts.ledger, EXPECTED.ledger)} advance=${part(counts.contractAdvance, EXPECTED.contractAdvance)} gate=${part(counts.gate, EXPECTED.gate)} exhausted=${part(counts.exhausted, EXPECTED.exhausted)} orphan=${part(counts.missionOrphan, EXPECTED.missionOrphan)} cancel=${part(counts.cancelLedger, EXPECTED.cancelLedger)} provenance=${part(counts.routeProvenance, EXPECTED.routeProvenance)} releaseLock=${part(counts.releaseLock, EXPECTED.releaseLock)} auth=${part(counts.auth, EXPECTED.auth)} metrics=${part(counts.routingMetrics, EXPECTED.routingMetrics)} rpm=${part(counts.rpmWindow, EXPECTED.rpmWindow)} markers=${part(counts.missionMarkers, EXPECTED.missionMarkers)} jobInput=${part(counts.jobInput, EXPECTED.jobInput)} releaseApprove=${part(counts.releaseApprove, EXPECTED.releaseApprove)} patches=${part(counts.patches, EXPECTED.patches)} graph=${part(counts.graph, EXPECTED.graph)} patchesApi=${part(counts.patchesApi, EXPECTED.patchesApi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
+console.log(`SUMMARY  sessionApi=${part(counts.sessionApi, EXPECTED.sessionApi)} idle=${part(counts.idleChannel, EXPECTED.idleChannel)} mission=${part(counts.mission, EXPECTED.mission)} delegation=${part(counts.delegation, EXPECTED.delegation)}`)
 console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
-console.log(`SUMMARY  PASS=${counts.pass} FAIL=${counts.fail}`)
+// Erwartete native Summe = alle Teile, die ohne Docker laufen, plus die zwei
+// Selbsttests. Docker und Leer-Katalog sind ein eigener Block (SKIP ohne
+// `--docker`) und gehoeren deshalb NICHT in diese Summe.
+const nativeExpected = Object.entries(EXPECTED)
+  .filter(([key]) => key !== 'docker' && key !== 'empty')
+  .reduce((sum, [, value]) => sum + value, 0) + Object.values(SELF_EXPECTED).reduce((sum, value) => sum + value, 0)
+// `not_run` macht die Luecke sichtbar, die vorher nur als Zahlenungleichheit
+// existierte (eine Suite, die abbricht, schreibt weniger PASS-Zeilen).
+const notRun = Math.max(0, nativeExpected - (counts.pass + counts.fail))
+console.log(`SUMMARY  native_expected=${nativeExpected} PASS=${counts.pass} FAIL=${counts.fail} not_run=${notRun}`)
+
+const shortfalls = Object.keys(EXPECTED).filter((key) => key !== 'docker' && key !== 'empty' &&
+  Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
+const envGaps = shortfalls.filter((key) => gapFor(key)).map((key) => `${key} (${gapFor(key)})`)
+const hardShortfalls = shortfalls.filter((key) => !gapFor(key))
+const unexcused = [...failNames].filter((name) => {
+  if (name === 'release.branch_binding' && !external.gh) return false
+  if (name.startsWith('release.api.') && !external.chromium) return false
+  return true
+})
+if (failed && !ranDocker && hardShortfalls.length === 0 && unexcused.length === 0) {
+  failed = false
+  console.log(`GATE    pass_with_environment_gaps: ${envGaps.join(', ') || 'nur externe Voraussetzungen fehlen'}`)
+} else if (failed) {
+  console.log(`GATE    fail: ${[...hardShortfalls, ...unexcused].join(', ') || 'siehe FAIL-Zeilen oben'}`)
+}
 process.exitCode = failed ? 1 : 0

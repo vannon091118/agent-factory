@@ -61,12 +61,15 @@ export function renderBoard(board) {
 // Stichprobe steht `n/a`, nicht 0 — eine Messung ohne Daten ist keine Null.
 const METRIC_LABELS = [
   { key: 'routeRegret', label: 'Regret', hint: '1 − gewählter Score / bester Score' },
-  { key: 'contractRejectRate', label: 'Contract-Rejects', hint: 'Anteil Jobs ohne gültigen Contract' },
+  { key: 'contractRejectRate', label: 'Contract-Rejects', hint: 'Anteil Versuche ohne gültigen Contract (rejected / attempts)' },
   { key: 'contextLossRate', label: 'Kontextverlust', hint: 'verworfene / alle Notizen im Digest' },
 ]
 
-function pct(value) {
-  return value === null || value === undefined ? 'n/a' : (Number(value) * 100).toFixed(1) + ' %'
+// Ohne Stichprobe gibt es keine Prozentzahl. Ein Wert ohne `samples` ist
+// keine Messung, sondern ein Rest aus einem alten Cache.
+function pct(value, samples) {
+  if (!samples || value === null || value === undefined) return 'n/a'
+  return (Number(value) * 100).toFixed(1) + ' %'
 }
 
 export function renderMetrics(metrics) {
@@ -82,7 +85,7 @@ export function renderMetrics(metrics) {
     const level = metric.level || 'unknown'
     return '<div class="row metric" title="' + esc(hint) + '">' +
       '<span>' + esc(label) + '<span class="lvl ' + esc(level) + '">' + esc(level) + '</span></span>' +
-      '<span class="id">' + pct(metric.value) + ' · ' + (samples ? 'n ' + samples : 'keine Daten') + '</span></div>'
+      '<span class="id">' + pct(metric.value, samples) + ' · ' + (samples ? 'n ' + samples : 'keine Daten') + '</span></div>'
   }).join('')
 }
 

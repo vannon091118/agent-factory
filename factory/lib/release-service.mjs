@@ -372,20 +372,73 @@ function refreshRelease(existing, payload) {
   return getRelease(existing.id)
 }
 
-function markMissionWaiting(missionId, releaseId) {
+// Der Index der Push-Stufe wird aus der Stufenliste abgeleitet, nicht als 6
+// geraten. Der Import ist dynamisch, weil mission.mjs dieses Modul statisch
+// importiert; ein statischer Rueckimport waere ein Zyklus beim Laden.
+async function pushStageIndex() {
+  const { MISSION_STAGES } = await import('./mission.mjs')
+  const index = MISSION_STAGES.findIndex((stage) => stage.id === 'push')
+  return index >= 0 ? index : MISSION_STAGES.length - 1
+}
+
+// Nur ein laufender oder wartender Lauf darf in einen Release-Zustand wechseln.
+// Alles andere (complete, blocked, failed) ist eine Entscheidung, die ein
+// spaeter Marker nicht ueberschreiben darf.
+const MARKER_SOURCE_STATES = new Set(['running', 'awaiting_release'])
+
+// Marker im Release-Pfad laufen ausserhalb des missionLock. Zwischen Lesen des
+// Stands und dem Schreiben kann ein resume oder eine Scope-Aenderung liegen;
+// ein blindes UPDATE wuerde diesen Eingriff verschlucken. Deshalb derselbe
+// Compare-and-Set wie in blockMission()/completeMission(): (state, updated_at)
+// des gelesenen Stands oder gar nichts plus Trace.
+async function casMissionMarker(mission, nextState, stageWrites) {
+  const expectedAt = mission?.updated_at || null
+  const expectedState = mission?.state || null
+  const skip = async (grund) => {
+    const current = mission?.id
+      ? get('SELECT state, updated_at FROM missions WHERE id = ?', mission.id)
+      : null
+    await trace('mission.marker_skipped', {
+      missionId: mission?.id || null,
+      stage: 'push',
+      grund,
+      erwartet: { state: expectedState, updatedAt: expectedAt },
+      gefunden: current ? { state: current.state, updatedAt: current.updated_at } : null,
+    })
+    return false
+  }
+  if (!mission?.id) return skip('mission_fehlt')
+  // Ohne verwertbaren Stand gibt es keinen CAS — dann wird nicht geschrieben.
+  if (!expectedAt || !MARKER_SOURCE_STATES.has(expectedState)) return skip('kein_verwertbarer_stand')
+  const index = await pushStageIndex()
   const at = nowIso()
+  let applied = false
   tx(() => {
-    run(`UPDATE mission_stages SET state = 'complete', error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'final-gate'`, at, missionId)
-    run(`UPDATE mission_stages SET state = 'awaiting_release', error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'push'`, at, missionId)
-    run(`UPDATE missions SET state = 'awaiting_release', stage = 'push', stage_index = 6, updated_at = ? WHERE id = ?`, at, missionId)
+    const result = run(
+      `UPDATE missions SET state = ?, stage = 'push', stage_index = ?, updated_at = ? WHERE id = ? AND state = ? AND updated_at = ?`,
+      nextState, index, at, mission.id, expectedState, expectedAt,
+    )
+    if (Number(result.changes) !== 1) return
+    stageWrites(at)
+    applied = true
+  })
+  if (!applied) return skip('Zustand oder Stand hat sich seit der Entscheidung geaendert')
+  await trace('mission.release_marker', { missionId: mission.id, state: nextState, stageIndex: index })
+  return true
+}
+
+// Exportiert wie blockMission: der Release-Pfad blockt ausserhalb des Locks,
+// und ohne direkten Aufruf ist der CAS nicht pruefbar.
+export async function markMissionWaiting(mission, releaseId) {
+  return casMissionMarker(mission, 'awaiting_release', (at) => {
+    run(`UPDATE mission_stages SET state = 'complete', error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'final-gate'`, at, mission.id)
+    run(`UPDATE mission_stages SET state = 'awaiting_release', error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'push'`, at, mission.id)
   })
 }
 
-function markMissionBlocked(missionId, message) {
-  const at = nowIso()
-  tx(() => {
-    run(`UPDATE mission_stages SET state = 'blocked', error = ?, updated_at = ? WHERE mission_id = ? AND stage = 'push'`, message, at, missionId)
-    run(`UPDATE missions SET state = 'blocked', stage = 'push', stage_index = 6, updated_at = ? WHERE id = ?`, at, missionId)
+export async function markMissionBlocked(mission, message) {
+  return casMissionMarker(mission, 'blocked', (at) => {
+    run(`UPDATE mission_stages SET state = 'blocked', error = ?, updated_at = ? WHERE mission_id = ? AND stage = 'push'`, message, at, mission.id)
   })
 }
 
@@ -431,6 +484,10 @@ export async function prepareMissionRelease(mission) {
   // Snapshot ausserhalb des Lock-Aufrufers: er darf hier Sekunden kosten,
   // ohne Heartbeat, HTTP oder einen zweiten Advance zu blockieren.
   const snap = await snapshot()
+  // Nach dem Snapshot (Sekunden) ist der uebergebene Missionsstand veraltet.
+  // Marker entscheiden ueber den JETZT gelesenen Stand, nicht ueber den, der
+  // vor dem Snapshot gueltig war — sonst blockt ein CAS gegen sich selbst.
+  const freshMission = () => get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
   const cfg = releaseConfig()
   const jobs = session ? all('SELECT * FROM jobs WHERE session_id = ? ORDER BY rowid ASC', session.id) : []
   const blockedReason = !snap.repo || !snap.remoteUrl || snap.error ? (snap.error || 'Kein Git-Repo/Remote') : ''
@@ -443,8 +500,8 @@ export async function prepareMissionRelease(mission) {
     if (['complete', 'awaiting_pr', 'running'].includes(existing.state) || hasSuccessfulPush(existing)) return existing
     payload.state = blockedReason ? 'blocked' : 'ready'
     const refreshed = refreshRelease(existing, payload)
-    if (blockedReason) markMissionBlocked(mission.id, `Push blockiert: ${blockedReason}`)
-    else markMissionWaiting(mission.id, refreshed.id)
+    if (blockedReason) await markMissionBlocked(freshMission(), `Push blockiert: ${blockedReason}`)
+    else await markMissionWaiting(freshMission(), refreshed.id)
     await trace('release.refresh', { releaseId: refreshed.id, missionId: mission.id, state: refreshed.state })
     return refreshed
   }
@@ -452,7 +509,7 @@ export async function prepareMissionRelease(mission) {
     payload.state = 'blocked'
     const claim = claimRelease(payload)
     if (!claim.inserted) return claim.release
-    markMissionBlocked(mission.id, `Push blockiert: ${blockedReason}`)
+    await markMissionBlocked(freshMission(), `Push blockiert: ${blockedReason}`)
     await trace('release.blocked', { releaseId: payload.id, missionId: mission.id, reason: payload.error })
     return claim.release
   }
@@ -463,7 +520,7 @@ export async function prepareMissionRelease(mission) {
     await trace('release.conflict', { releaseId: claim.release?.id, missionId: mission.id, state: claim.release?.state })
     return claim.release
   }
-  markMissionWaiting(mission.id, payload.id)
+  await markMissionWaiting(freshMission(), payload.id)
   await trace('release.ready', { releaseId: payload.id, missionId: mission.id, sessionId: session?.id, mode: cfg.mode, tone: cfg.tone, files: payload.file_count })
   // Nie autonom direkt auf den Basisbranch pushen: der PR-Button soll die
   // letzte Freigabe bleiben. Auf main bleibt das Release deshalb stehen.

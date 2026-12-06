@@ -499,7 +499,13 @@ export function stageGate(job, stage, root = null) {
     const problem = evidenceProblem(contract, root)
     if (problem) return problem
   }
-  if (stage === 'final-gate' && contract.status === 'complete_with_warnings') return 'Endabnahme darf keine Warnungen als Pass verkaufen'
+  // Dieselbe Warnungssperre wie im Baum (`treeState`): ab `harden` ist eine
+  // Warnung keine Abnahme mehr, egal ob Stufenjob oder Kind.
+  if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') {
+    return stage === 'final-gate'
+      ? 'Endabnahme darf keine Warnungen als Pass verkaufen'
+      : `Warnungen sind ab ${stage} keine Abnahme`
+  }
   if (!String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()) return 'scope/acceptance fehlt'
   return null
 }
@@ -694,6 +700,13 @@ export function advanceMissions() {
   })
 }
 
+// Ein fehlgeschlagener Release-Versuch darf nicht endlos wiederholen: der
+// Snapshot kostet Sekunden, und ein Heartbeat, der ihn ewig neu startet,
+// blockiert nichts, aber er kommt nie an. Nach drei Fehlversuchen blockt die
+// Mission sichtbar. Der Zaehler lebt im Prozess; ein Neustart beginnt neu.
+const RELEASE_MAX_ATTEMPTS = 3
+const releaseAttempts = new Map()
+
 // Ein Intent ist eine Mission, die die Push-Stufe erreicht hat. Der Aufruf ist
 // idempotent: prepareMissionRelease findet ein bestehendes Release und gibt es
 // zurueck, statt ein zweites anzulegen.
@@ -703,11 +716,28 @@ async function runPendingRelease({ missionId, index }) {
   // stage_index auf der final-gate-Stufe stehen. Doppelte Vorbereitung faengt
   // prepareMissionRelease selbst ab (bestehendes Release wird zurueckgegeben).
   if (!current || current.state !== 'running') return
+  const attempt = Number(releaseAttempts.get(missionId) || 0) + 1
+  releaseAttempts.set(missionId, attempt)
   try {
     const { prepareMissionRelease } = await import('./release-service.mjs')
     await prepareMissionRelease(current)
+    releaseAttempts.delete(missionId)
   } catch (error) {
-    await blockMission(current, 'push', `Release-Vorbereitung fehlgeschlagen: ${error.message}`, index)
+    // Der Versuch kann Sekunden gedauert haben; der Stand von vorhin ist
+    // veraltet. Ein CAS gegen den alten Stand wuerde nie greifen und die
+    // Mission still auf `running` stehen lassen.
+    const fresh = get('SELECT * FROM missions WHERE id = ?', missionId) || current
+    const giveUp = attempt >= RELEASE_MAX_ATTEMPTS
+    await trace('release.retry', {
+      missionId,
+      attempt,
+      max: RELEASE_MAX_ATTEMPTS,
+      blockiert: giveUp,
+      error: String(error?.message || '').slice(0, 200),
+    })
+    if (!giveUp) return
+    releaseAttempts.delete(missionId)
+    await blockMission(fresh, 'push', `Release-Vorbereitung ${RELEASE_MAX_ATTEMPTS}× fehlgeschlagen: ${error.message}`, index)
   }
 }
 

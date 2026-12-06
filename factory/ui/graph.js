@@ -54,12 +54,13 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const ratio = totalRpm / limit
   const cooling = keys.some((k) => k.cooldownMs)
   const now = Date.now()
-  const runningJob = jobs.find((j) => j.id === status.running)
-  // Ein Eigentuemer fuer "laeuft": erst die laufende ID, dann der Lifecycle.
-  // `status` ist der Contract-Ausgang (complete, invalid_contract), `state` der
-  // Lifecycle. Alle Anzeigen (Platte, Daemon, Kante, Handoff, Hinweis) lesen
-  // denselben Job, statt jeweils neu zu raten.
-  const currentJob = runningJob || jobs.find((j) => j.state === 'running') || null
+  // Ein Praedikat fuer "laeuft": der Lifecycle (`state`) entscheidet, die
+  // laufende ID aus dem Status ist nur der zweite Beleg fuer Altantworten ohne
+  // `state`. `status` selbst ist der Contract-Ausgang (complete,
+  // invalid_contract) und taugt dafuer nicht. Platte, Daemon, Handoff, Kante
+  // und Buehne lesen denselben Begriff, statt jeweils neu zu raten.
+  const isRunningJob = (j) => !!j && (j.state === 'running' || (!!status.running && j.id === status.running))
+  const currentJob = jobs.find((j) => isRunningJob(j) && j.id === status.running) || jobs.find(isRunningJob) || null
   const recentJob = jobs.find((j) => j.finishedAt && now - new Date(j.finishedAt).getTime() < 8000)
   const live = !!currentJob || !!recentJob
   const last = jobs.find((j) => j.tokens > 0) || jobs[0]
@@ -110,7 +111,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const runningIds = new Set()
   const runningRoles = new Set()
   for (const j of jobs) {
-    if (j.state !== 'running' && j.id !== status.running) continue
+    if (!isRunningJob(j)) continue
     if (j.agentId) runningIds.add(j.agentId)
     if (j.role) runningRoles.add(j.role)
   }
@@ -251,7 +252,12 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     // fertig, alles andere gescheitert. "arbeitet" bleibt dem Laufenden.
     const done = jobs.filter((j) => j.role === role && j.finishedAt && now - new Date(j.finishedAt).getTime() < 4000)
       .sort((a, b) => new Date(b.finishedAt) - new Date(a.finishedAt))[0]
-    const active = runningHere || !!done
+    // `active` heisst: in dieser Rolle laeuft JETZT Arbeit. Ein vor <4 s
+    // beendeter Job ist Arbeit, aber keine laufende — er bekommt `just-done`
+    // und ein Statuswort, nicht die Lauf-Klasse. Vorher konnte ein nur
+    // deklarierter Knoten `agent active` tragen, weil `done` mitzaehlte.
+    const active = runningHere || runningRoles.has(role)
+    const justDone = !active && !!done
     const tokens = jobs.find((j) => j.role === role)?.tokens || 0
     const w = edgeWidth(tokens)
     const st = pingState.get(role)
@@ -260,11 +266,11 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     const mainW = (1 + Math.min(4, jobCount * 0.55)).toFixed(2)
     // Statuswort wie im Zielbild: eine Zeile, die den Zustand erzaehlt.
     const word = st === 'open' ? 'wartet'
-      : runningHere ? 'arbeitet'
+      : active ? 'arbeitet'
       : done ? (done.exit === 0 ? 'fertig' : 'gescheitert')
       : 'bereit'
     const wordCol = st === 'open' ? 'var(--warn)'
-      : runningHere ? 'var(--signal)'
+      : active ? 'var(--signal)'
       : done ? (done.exit === 0 ? 'var(--signal)' : 'var(--bad)')
       : 'var(--dim)'
     // Kanten sind Naehte, keine Leuchtraehen: nur die gerade laufende
@@ -277,7 +283,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     // statt eines leeren Kreises.
     const ring = person.accent
     const clip = 'clip-' + String(agent.id).replace(/[^a-z0-9-]/gi, '')
-    parts.push('<g class="agent' + (active ? ' active' : '') + (agent.id === view.focusAgent ? ' focus' : '') + '" data-agent="' + esc(agent.id) + '" style="cursor:pointer">' +
+    parts.push('<g class="agent' + (active ? ' active' : '') + (justDone ? ' just-done' : '') + (agent.id === view.focusAgent ? ' focus' : '') + '" data-agent="' + esc(agent.id) + '" style="cursor:pointer">' +
       '<title>' + esc(agent.role + (person.name !== agent.role ? ' · ' + person.name : '') + ' · ' + agent.owner + ' · ' + (agent.jobs || 0) + ' jobs · ' + fmtNum(agent.tokens || 0) + ' tok' + (agent.state === 'declared' ? ' · deklariert' : '')) + '</title>' +
       handoff +
       '<defs><clipPath id="' + clip + '"><circle cx="' + x + '" cy="' + y + '" r="30"/></clipPath></defs>' +

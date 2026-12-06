@@ -10,6 +10,11 @@ const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-mission-'))
 const evidenceFile = path.join(path.dirname(new URL(import.meta.url).pathname), `.release-evidence-${process.pid}.txt`)
 process.env.FACTORY_DB = path.join(dir, 'mission.db')
 process.env.FACTORY_WORKERS = '0'
+// Das Gate prueft Evidenz gegen den Arbeitsbaum der Session. Ohne Workspace
+// gibt es keinen Root und damit keine Abnahme; der Test bindet deshalb einen
+// echten, schreibbaren Workspace auf das Repo statt die Regel zu umgehen.
+const repoRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..')
+process.env.FACTORY_WORKSPACES = `missiontest=${repoRoot}|rw`
 
 const { init, shutdown } = await import('../lib/orchestrator.mjs')
 const { createSession, closeSession } = await import('../lib/session-repo.mjs')
@@ -22,7 +27,7 @@ const contractFor = (role = 'orchestrator') => JSON.stringify({
   role,
   status: 'complete',
   summary: 'Missionstest-Abnahme',
-  evidence: ['factory/test/mission.mjs'],
+  evidence: ['factory/test/mission.mjs:1'],
   scope: 'Nur der Missionstest.',
   acceptance: 'Stufe ist mit Evidenz abgenommen.',
 })
@@ -33,7 +38,8 @@ const ok = (name, condition, detail = '') => {
 
 try {
   await init()
-  const session = createSession({ name: 'Missionstest', project: 'factory' })
+  const sessionFor = (name) => createSession({ name, project: 'factory', workspace: 'missiontest' })
+  const session = sessionFor('Missionstest')
   const started = await startMission({ goal: 'Baue eine kleine, getestete Funktion.', sessionId: session.id })
   ok('mission.start', started.mission.state === 'running' && started.mission.stage === 'plan', `${started.mission.stage}/${started.mission.stages.length}`)
   ok('mission.prompt', started.job.task.includes('Lead Developer') && started.job.task.includes('STUFE 1/7') && started.job.task.includes('CEO-ZIEL'), started.job.task.slice(0, 80).replace(/\n/g, ' '))
@@ -81,7 +87,7 @@ try {
 
   // Session waehrend einer laufenden Mission schliessen: die naechste Stufe darf
   // nicht als unbehandelter Fehler haengen bleiben.
-  const secondSession = createSession({ name: 'Mission Session zu', project: 'factory' })
+  const secondSession = sessionFor('Mission Session zu')
   const second = await startMission({ goal: 'Zweite Mission.', sessionId: secondSession.id })
   run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), second.job.id)
   await closeSession(secondSession.id)
@@ -89,7 +95,7 @@ try {
   const closedMission = getMission(second.mission.id)
   ok('mission.session_closed_blocks', closedMission.state === 'blocked', `${closedMission.state}/${closedMission.stages[1]?.state}`)
 
-  const thirdSession = createSession({ name: 'Mission Kindfehler', project: 'factory' })
+  const thirdSession = sessionFor('Mission Kindfehler')
   const third = await startMission({ goal: 'Dritte Mission.', sessionId: thirdSession.id })
   run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), third.job.id)
   run(`INSERT INTO jobs(id, role, task, state, exit, created_at, parent_id, session_id, finished_at)
@@ -98,14 +104,14 @@ try {
   const failedMission = getMission(third.mission.id)
   ok('mission.child_failure_blocks', failedMission.state === 'blocked' && /Baumfehler/.test(failedMission.stages[0].error || ''), `${failedMission.state}/${failedMission.stages[0].error}`)
 
-  const fourthSession = createSession({ name: 'Mission ohne Gate', project: 'factory' })
+  const fourthSession = sessionFor('Mission ohne Gate')
   const fourth = await startMission({ goal: 'Vierte Mission.', sessionId: fourthSession.id })
   run(`UPDATE jobs SET state = 'complete', exit = 0 WHERE id = ?`, fourth.job.id)
   await advanceMissions()
   const gateMission = getMission(fourth.mission.id)
   ok('mission.contract_gate', gateMission.state === 'blocked' && /Contract fehlt/.test(gateMission.stages[0].error || ''), `${gateMission.state}/${gateMission.stages[0].error}`)
 
-  const wrongSession = createSession({ name: 'Mission falsche Rolle', project: 'factory' })
+  const wrongSession = sessionFor('Mission falsche Rolle')
   const wrong = await startMission({ goal: 'Fuenfte Mission.', sessionId: wrongSession.id })
   run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor('thinker'), new Date().toISOString(), wrong.job.id)
   await advanceMissions()

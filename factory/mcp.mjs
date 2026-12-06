@@ -190,9 +190,17 @@ const TOOLS = [
 ]
 
 async function api(path, options = {}) {
+  // Die HTTP-Grenze verlangt auf exponierter Bindung einen Token; ohne diesen
+  // Header war jeder MCP-Write dort 403. Der Wert bleibt in der Umgebung und
+  // wird nie geloggt oder zurueckgegeben.
+  const token = String(process.env.FACTORY_TOKEN || '').trim()
   const res = await fetch(`${BASE}${path}`, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(options.headers || {}),
+    },
     signal: AbortSignal.timeout(30000),
   })
   const data = await res.json().catch(() => ({}))

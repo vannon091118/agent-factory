@@ -142,12 +142,14 @@ npm run weights:report    # echter Report auf der lokalen DB
 npm run benchmark:weights -- --yes   # drei serielle Proben, echter Provider
 ```
 
-Der volle `npm test` meldet in dieser Umgebung `PASS=300 FAIL=8`:
-`release.branch_binding` (kein `gh`), `release-api` (kein Chromium) und vier
-Rotation-Fälle. Die vier Rotation-Fälle wurden am unveränderten HEAD in einem
-eigenen Worktree reproduziert; sie scheitern dort identisch (leerer Pool im
-Fixture), sind also kein Regress dieses Schnitts. Der Gewichtsteil selbst
-meldet `weights=35/35`.
+Der volle `npm test` meldet am 06.12.2026 **731 PASS / 3 FAIL (Exit 1, 222 s)**, bei
+erwarteten 742 nativen Prüfungen (`SUMMARY native_expected` in `factory/test/verify.mjs`):
+`release.branch_binding` (kein `gh`), `release-api` (kein Chromium) und
+`rotation.429-fallback-persisted` (Regressionsverdacht: `replaces_job_id`-Filter in
+`factory/lib/job-ledger.mjs:57–73` nimmt den NVIDIA-Fehlversuch aus dem Ledger).
+Der frühere Stand `PASS=300 FAIL=8` ist überholt. Der Gewichtsteil selbst meldet inzwischen
+`weights=40/40`; die vier damals roten Rotationsfälle waren Fixture-Arbeit und sind
+grün — die verbleibende rote Rotation hat eine andere Ursache (siehe oben).
 
 ### Benchmark (echter Lauf, 2026-12-06)
 

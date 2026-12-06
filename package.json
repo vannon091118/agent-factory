@@ -31,6 +31,7 @@
     "test:cancel-ledger": "node factory/test/cancel-ledger.mjs",
     "test:route-provenance": "node factory/test/route-provenance.mjs",
     "test:release-lock": "node factory/test/release-lock.mjs",
+    "test:release-approve": "node factory/test/release-approve.mjs",
     "test:auth": "node factory/test/auth-routes.mjs",
     "test:routing-metrics": "node factory/test/routing-metrics.mjs",
     "test:rpm-window": "node factory/test/rpm-window.mjs",

@@ -41,3 +41,6 @@ screenshot.png
 
 # Fremde Workspace-Exporte sind kein Quellstand.
 patches/*.zip
+
+# Testlauf-Artefakte auf Repo-Ebene (kein Quellstand).
+/.final.log

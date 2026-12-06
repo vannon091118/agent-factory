@@ -29,6 +29,9 @@ import {
   deleteKey, fetchProviderModels, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
 } from './lib/provider-settings.mjs'
 import { badRequest as bad } from './lib/domain/errors.mjs'
+import { jobShapeProblem } from './lib/domain/job-input.mjs'
+// Transport (JSON-Antwort, Body-Deckel, Status-Map) liegt in lib/http.mjs.
+import { json, bodyOf, statusFor } from './lib/http.mjs'
 import { timingSafeEqual } from 'node:crypto'
 import {
   approveRelease, getRelease, listReleases, prepareMissionRelease, prepareSessionRelease,
@@ -69,45 +72,16 @@ const RELEASE_DOMAIN_JS = new URL('./lib/domain/release.mjs', import.meta.url)
 const WEIGHTING_JS = new URL('./lib/weighting.mjs', import.meta.url)
 const SHARED_DOMAIN_JS = new URL('./shared/domain.mjs', import.meta.url)
 
-const json = (res, code, data) => {
-  const body = JSON.stringify(data)
-  res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' })
-  res.end(body)
-}
-
-async function bodyOf(req) {
-  let size = 0
-  const chunks = []
-  for await (const chunk of req) {
-    size += chunk.length
-    if (size > 1_000_000) throw Object.assign(new Error('Body zu gross'), { code: 'too_large' })
-    chunks.push(chunk)
-  }
-  if (!chunks.length) return {}
-  try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'))
-  } catch {
-    throw Object.assign(new Error('JSON ungueltig'), { code: 'bad_request' })
-  }
-}
-
 // Job-Eingaben werden geprueft, bevor sie in die Queue gehen. Ohne diese
 // Pruefung landet ein 5-MB-Task oder ein Array als context erst in der
 // Job-Zeile und stirbt spaeter am INSERT oder im Router. Grenzen bewusst
 // grosszuegig: 100k Zeichen Task und 20k Zeichen context reichen fuer jeden
 // echten Auftrag und halten die DB-Zeile im Rahmen.
-const JOB_TASK_MAX = 100_000
-const JOB_CONTEXT_MAX = 20_000
-
+// Die Form-Regeln liegen in domain/job-input.mjs: dieselben Caps gelten an der
+// HTTP-Tuer und fuer interne enqueue-Aufrufer (Mission/Manager/Schwarm).
 function jobInputProblem(body) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    return { feld: 'body', text: 'Job-Body muss ein Objekt sein' }
-  }
-  const task = body.task
-  if (typeof task !== 'string' || !task.trim()) return { feld: 'task', text: 'task fehlt oder ist leer' }
-  if (task.length > JOB_TASK_MAX) return { feld: 'task', text: `task zu lang (${task.length} > ${JOB_TASK_MAX} Zeichen)` }
-  const role = body.role
-  if (typeof role !== 'string' || !role.trim()) return { feld: 'role', text: 'role fehlt' }
+  const shape = jobShapeProblem(body)
+  if (shape) return shape
   const sessionId = body.sessionId ?? body.session_id ?? null
   if (sessionId !== null) {
     if (typeof sessionId !== 'string' || !sessionId.trim()) {
@@ -121,16 +95,6 @@ function jobInputProblem(body) {
     if (session.state !== 'active') {
       return { feld: 'sessionId', text: 'Session ist geschlossen' }
     }
-  }
-  if (body.context !== undefined && body.context !== null) {
-    // Bestands-Clients schicken einen String; Objekte sind erlaubt und werden
-    // serialisiert. Alles andere (Array, Zahl, Boolean) ist kein Kontext.
-    const isObject = typeof body.context === 'object' && !Array.isArray(body.context)
-    if (typeof body.context !== 'string' && !isObject) {
-      return { feld: 'context', text: 'context muss String oder Objekt sein' }
-    }
-    const size = typeof body.context === 'string' ? body.context.length : JSON.stringify(body.context).length
-    if (size > JOB_CONTEXT_MAX) return { feld: 'context', text: `context zu gross (${size} > ${JOB_CONTEXT_MAX} Zeichen)` }
   }
   return null
 }
@@ -247,6 +211,12 @@ async function handle(req, res) {
     requireToken(req)
     requireSameOrigin(req)
   }
+  // Lesen ist nicht automatisch harmlos: /api/trace traegt Provider-Fehlertexte
+  // und /api/config die Key-Namen samt Quelle. Auf einer exponierten Bindung
+  // gilt der Token deshalb auch fuer diese zwei Lese-Routen. /api/health bleibt
+  // frei, sonst kann kein Healthcheck und kein Start-Warten funktionieren.
+  const protectedRead = route === '/api/trace' || route === '/api/config'
+  if (!mutating && protectedRead) requireToken(req)
 
   if (route === '/' || route === '/index.html') {
     const html = await readFile(UI, 'utf8')
@@ -769,15 +739,7 @@ try {
 }
 const server = http.createServer((req, res) => {
   handle(req, res).catch((error) => {
-    const code = {
-      bad_request: 400, invalid_mission: 400, invalid_release: 400, session_required: 400,
-      session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, release_blocked: 409,
-      unknown_role: 404, job_terminal: 409, cancelled: 409,
-      // Patches: Nutzung verweigert (409), Konflikt/Lock/veralteter Plan (409),
-      // kaputter Pfad oder Bundle (400).
-      patch_disabled: 409, patch_conflict: 409, stale_plan: 409, patch_locked: 409,
-      patch_failed: 409, path_blocked: 400, patch_invalid: 400,
-    }[error.code] || 500
+    const code = statusFor(error)
     // `feld` nennt das abgelehnte Eingabefeld, damit ein Client nicht raten muss,
     // welcher Teil seines Bodys falsch war. Fehlt es, bleibt das Format wie vorher.
     const payload = { error: error.message, code: error.code || null }

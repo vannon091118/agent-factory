@@ -16,7 +16,7 @@ Dateiänderung. Ein Beleg, der mitgeliefert wird, muss aber auflösbar sein.
 ## evidence
 - factory/lib/mission.mjs:33–37 — Stage-Definition `plan` mit Instruction für Zerlegung ohne Code
 - factory/lib/mission.mjs:419 — `startMission` reiht Stufe 1 als echten Orchestrator-Job ein (`enqueueStage(mission, 0)`)
-- factory/lib/mission.mjs:481–493 — `stageGate` prüft Contract-Status, Rolle, Evidenzauflösung und scope/acceptance vor Weitergabe
+- factory/lib/mission.mjs:492–505 — `stageGate` prüft Contract-Status, Rolle, Evidenzauflösung und scope/acceptance vor Weitergabe
 - factory/lib/domain/contract.mjs:101 — `evidenceProblem`: Evidenz ist `datei` oder `datei:zeile`, Datei muss im Arbeitsbaum liegen
 - factory/contracts/output.json:39 — Evidenz ist ein Array mit `minItems: 0`; Pflicht wird erst ab Implementierung erzwungen
 - docs/audits/routing/up-down.md — Befund: Stufe 1 hatte keinen Contract, obwohl sie ein echter Modelljob ist
@@ -39,8 +39,8 @@ CONTRACT:
   "summary": "Contract-Entwurf für Mission Stufe 1 (Planung) mit scope, acceptance, evidence und board.",
   "evidence": [
     { "path": "factory/lib/mission.mjs", "line": 33, "note": "Stage-Definition plan" },
-    { "path": "factory/lib/mission.mjs", "line": 419, "note": "Stufe 1 als Orchestrator-Job" },
-    { "path": "factory/lib/mission.mjs", "line": 481, "note": "stageGate Vertragsvalidierung" },
+    { "path": "factory/lib/mission.mjs", "line": 420, "note": "Stufe 1 als Orchestrator-Job" },
+    { "path": "factory/lib/mission.mjs", "line": 492, "note": "stageGate Vertragsvalidierung" },
     { "path": "factory/lib/domain/contract.mjs", "line": 101, "note": "evidenceProblem" },
     { "path": "factory/contracts/output.json", "line": 39, "note": "Evidenz minItems 0" }
   ],

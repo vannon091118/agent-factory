@@ -14,6 +14,7 @@ import {
 import {
   routeRegret, contractRejectRate, contextLossRate, tokensPerJob, weightImpact,
 } from './lib/metrics.mjs'
+import { TERMINAL_STATES } from './lib/job-ledger.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const argv = process.argv.slice(2)
@@ -41,8 +42,13 @@ function jobSample(job) {
   }
 }
 
+// Derselbe Nenner wie das Ledger: `queued`/`running` haben nichts geliefert
+// und wuerden jede Rate kuenstlich druecken. Vorher zaehlte der Report sie mit,
+// waehrend die UI-Rate nur terminale Jobs kannte — zwei Zahlen fuer eine Frage.
+const terminalMarks = TERMINAL_STATES.map(() => '?').join(', ')
 const jobs = all(
-  'SELECT id, role, model, provider, status, exit, error, usage, trimmed, created_at FROM jobs ORDER BY created_at DESC LIMIT 5000',
+  `SELECT id, role, model, provider, status, exit, error, usage, trimmed, created_at FROM jobs WHERE state IN (${terminalMarks}) ORDER BY created_at DESC LIMIT 5000`,
+  ...TERMINAL_STATES,
 ).filter((job) => (!since || job.created_at >= since) && (!scope || String(job.role || '').startsWith(scope)))
 
 const scores = all('SELECT scope, provider, model, attempts, failures, vector, total_tokens, peak_tokens FROM model_scores')

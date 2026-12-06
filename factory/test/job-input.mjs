@@ -5,7 +5,7 @@
 import path from 'node:path'
 import net from 'node:net'
 import { spawn } from 'node:child_process'
-import { rm, mkdir } from 'node:fs/promises'
+import { rm, mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -200,6 +200,52 @@ try {
     'input.only_valid_persisted',
     finalCount === before + 2,
     `${before} -> ${finalCount} (erwartet +2)`,
+  )
+
+  // Die interne Tuer: Mission, Manager und Schwarm rufen enqueueBatch direkt
+  // und liefen bisher an den Caps der HTTP-Tuer vorbei. Der Helfer laeuft in
+  // einem eigenen Prozess, damit dieselbe DB, aber eine frische Modulinstanz
+  // geprueft wird.
+  const helper = path.join(TMP, 'internal-enqueue.mjs')
+  await writeFile(helper, [
+    "import { enqueueBatch } from '../../lib/orchestrator.mjs'",
+    'const cases = []',
+    'const attempt = async (name, input) => {',
+    '  try { await enqueueBatch([input]); cases.push({ name, ok: true }) }',
+    '  catch (error) { cases.push({ name, ok: false, code: error.code || null, feld: error.feld || null, text: error.message }) }',
+    '}',
+    "await attempt('long_task', { role: 'thinker', task: 'x'.repeat(100_001) })",
+    "await attempt('array_context', { role: 'thinker', task: 'Array als Kontext intern.', context: ['a'] })",
+    "await attempt('valid', { role: 'thinker', task: 'Interner gueltiger Job.' })",
+    'console.log(JSON.stringify(cases))',
+    'process.exit(0)',
+  ].join('\n'))
+
+  const internalBefore = await jobCount()
+  const child = spawn(process.execPath, [helper], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] })
+  let childOut = ''
+  child.stdout.on('data', (chunk) => (childOut += chunk))
+  child.stderr.on('data', (chunk) => (childOut += chunk))
+  const childExit = await new Promise((resolve) => child.on('exit', resolve))
+  let internal = []
+  try { internal = JSON.parse(childOut.trim().split('\n').pop()) } catch {}
+  const internalCase = (name) => internal.find((entry) => entry.name === name) || {}
+  const internalAfter = await jobCount()
+
+  ok(
+    'input.internal_long_task',
+    childExit === 0 && internalCase('long_task').ok === false && internalCase('long_task').feld === 'task' && internalCase('long_task').code === 'bad_request',
+    `exit ${childExit} ${JSON.stringify(internalCase('long_task'))}`,
+  )
+  ok(
+    'input.internal_context_array',
+    internalCase('array_context').ok === false && internalCase('array_context').feld === 'context',
+    JSON.stringify(internalCase('array_context')),
+  )
+  ok(
+    'input.internal_valid',
+    internalCase('valid').ok === true && internalAfter === internalBefore + 1,
+    `${internalBefore} -> ${internalAfter} ${JSON.stringify(internalCase('valid'))}`,
   )
 } catch (error) {
   failed += 1

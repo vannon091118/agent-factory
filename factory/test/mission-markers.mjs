@@ -170,6 +170,51 @@ try {
     JSON.stringify({ return: appliedComplete, mission: afterComplete?.state, stage: stageAfterComplete?.state, traced: completeTraced(secondMission.id) }),
   )
 
+  // Der Release-Marker laeuft ausserhalb des missionLock. Auch er entscheidet
+  // ueber einen gelesenen Stand: ein blindes UPDATE (der alte Fehler) haette
+  // einen zwischenzeitlichen resume ueberschrieben. Zusaetzlich muss der
+  // Push-Index aus der Stufenliste kommen, nicht aus einer hart kodierten 6.
+  const { markMissionWaiting, markMissionBlocked } = await import('../lib/release-service.mjs')
+  const pushIndex = MISSION_STAGES.findIndex((entry) => entry.id === 'push')
+  const third = await startMission({ goal: 'Release-Marker: CAS und abgeleiteter Push-Index.', sessionId: session.id })
+  const thirdMission = third.mission
+  const releaseSkipped = () => all(`SELECT data FROM events WHERE type = 'mission.marker_skipped' ORDER BY seq ASC`)
+    .map((row) => { try { return JSON.parse(row.data) } catch { return null } })
+    .filter((event) => event?.missionId === thirdMission.id)
+
+  const staleRelease = get('SELECT * FROM missions WHERE id = ?', thirdMission.id)
+  await sleep(10)
+  await updateMissionScope(thirdMission.id, { scope: 'Release-Marker: engerer Scope.', acceptance: 'Mission bleibt lauffaehig.' })
+  const appliedStaleWaiting = await markMissionWaiting(staleRelease, 'rel-stale')
+  const afterStaleWaiting = get('SELECT * FROM missions WHERE id = ?', thirdMission.id)
+  ok(
+    'marker.release_rejects_stale',
+    appliedStaleWaiting === false && afterStaleWaiting?.state === 'running' &&
+      afterStaleWaiting?.stage !== 'push' && releaseSkipped().length === 1,
+    JSON.stringify({ return: appliedStaleWaiting, state: afterStaleWaiting?.state, stage: afterStaleWaiting?.stage, skipped: releaseSkipped().length }),
+  )
+
+  const freshRelease = get('SELECT * FROM missions WHERE id = ?', thirdMission.id)
+  const appliedWaiting = await markMissionWaiting(freshRelease, 'rel-fresh')
+  const afterWaiting = get('SELECT * FROM missions WHERE id = ?', thirdMission.id)
+  const pushRow = get('SELECT * FROM mission_stages WHERE mission_id = ? AND stage = ?', thirdMission.id, 'push')
+  ok(
+    'marker.release_applies_fresh',
+    appliedWaiting === true && afterWaiting?.state === 'awaiting_release' &&
+      afterWaiting?.stage_index === pushIndex && pushIndex === MISSION_STAGES.length - 1 &&
+      pushRow?.state === 'awaiting_release',
+    JSON.stringify({ return: appliedWaiting, state: afterWaiting?.state, index: afterWaiting?.stage_index, push: pushRow?.state }),
+  )
+
+  const freshBlocked = get('SELECT * FROM missions WHERE id = ?', thirdMission.id)
+  const appliedBlocked = await markMissionBlocked(freshBlocked, 'Push blockiert: Test')
+  const afterBlocked = get('SELECT * FROM missions WHERE id = ?', thirdMission.id)
+  ok(
+    'marker.release_blocks_awaiting',
+    appliedBlocked === true && afterBlocked?.state === 'blocked' && afterBlocked?.stage_index === pushIndex,
+    JSON.stringify({ return: appliedBlocked, state: afterBlocked?.state, index: afterBlocked?.stage_index }),
+  )
+
   await shutdown?.()
 } catch (error) {
   failed += 1

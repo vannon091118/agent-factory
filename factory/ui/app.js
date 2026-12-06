@@ -6,6 +6,7 @@ import { renderGraph } from '/ui/graph.js'
 import { renderBoard, renderJobs, renderMission, renderRouting } from '/ui/panels.js'
 import { eventKind, sessionTurnState } from '/ui/domain.js'
 import { syncRelease } from '/ui/release.js'
+import { openHistory } from '/ui/history.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
 const statusCache = { jobs: [], status: null, routing: null, board: null }
@@ -15,6 +16,20 @@ let sessionTouched = false
 let initialSessionPicked = false
 
 let refreshFailures = 0
+
+// Eine Definition dafuer, was gerade laeuft und was wartet. Kopf-Dot und
+// m-running lesen dieselbe Liste; zwei getrennte Ableitungen im selben File
+// waren genau die Sorte zweite Wahrheit, die die Buehne hinter sich hat.
+// Wartende Manager belegen keinen Worker, leben aber — ohne sie wirkt der
+// Heartbeat wie ein toter Prozess.
+function activeJobsFrom(status = {}) {
+  const running = (status.runningJobs || (status.running ? [{ id: status.running, role: status.runningRole }] : []))
+    .map((job) => ({ ...job, role: job.role || 'job', waiting: false }))
+  const waiting = (status.waitingJobs || [])
+    .map((job) => ({ ...job, role: (job.role || 'job') + ' (wartet)', waiting: true }))
+  return { running, waiting, all: [...running, ...waiting] }
+}
+
 async function refresh() {
   try {
     const [status, routing, board, roleData, sessionData, workspaceData] = await Promise.all([
@@ -28,14 +43,10 @@ async function refresh() {
     syncWorkspaces(workspaceData.workspaces || [])
     syncWorkspaceForSession(sessionData.sessions || [])
     $('m-queue').textContent = status.queue
-    const runningJobs = status.runningJobs || (status.running ? [{ id: status.running }] : [])
-    const waitingJobs = status.waitingJobs || []
-    $('dot').className = 'dot ' + ((status.running || runningJobs.length || waitingJobs.length) ? 'live' : '')
-    // Wartende Manager belegen keinen Worker, leben aber. Ohne diesen Zusatz
-    // wirkt der Heartbeat wie ein toter Prozess.
-    const activeJobs = [...runningJobs, ...waitingJobs.map((j) => ({ ...j, role: (j.role || 'job') + ' (wartet)' }))]
-    $('m-running').textContent = activeJobs.length
-      ? activeJobs.map((j) => j.role + ' · ' + j.id.slice(-6)).join(' · ')
+    const liveJobs = activeJobsFrom(status)
+    $('dot').className = 'dot ' + (liveJobs.all.length ? 'live' : '')
+    $('m-running').textContent = liveJobs.all.length
+      ? liveJobs.all.map((j) => j.role + ' · ' + String(j.id || '—').slice(-6)).join(' · ')
       : '—'
     $('m-pings').textContent = status.board.pings
     $('m-model').textContent = status.modell || '—'
@@ -197,28 +208,10 @@ function closeDrawer() {
   if (statusCache.status) renderGraph(statusCache.status, statusCache.routing, statusCache.board, view)
 }
 
-async function openHistory() {
-  try {
-    const data = await api('/api/agents')
-    const retired = (data.agents || []).filter((a) => a.state !== 'active')
-    $('drawer-title').textContent = 'Ruhestand · ' + retired.length
-    $('drawer-body').innerHTML = retired.length
-      ? '<div class="hist">' + retired.map((a) =>
-          '<div class="hist-row" data-retired="' + esc(a.id) + '" style="cursor:pointer"><b>' + esc(a.role) + '</b><span>' + esc(a.owner) + '</span><span>' +
-          fmtTime(a.createdAt) + ' – ' + fmtTime(a.retiredAt) + '</span><span>' + (a.jobs || 0) + ' jobs</span></div>').join('') + '</div>'
-      : '<div class="meta">Noch kein Agent im Ruhestand.</div>'
-    $('drawer').classList.add('open')
-    $('drawer').setAttribute('aria-hidden', 'false')
-    $('drawer-body').querySelectorAll('[data-retired]').forEach((row) => {
-      row.addEventListener('click', () => openAgent(row.dataset.retired))
-    })
-  } catch (error) {
-    toast('Historie nicht lesbar: ' + error.message)
-  }
-}
-
 $('config').addEventListener('click', () => openConfig())
-$('hist').addEventListener('click', openHistory)
+// Der Drawer-Inhalt liegt in history.js; die Navigation bleibt hier, weil nur
+// app.js den Graph und den Drawer gemeinsam kennt.
+$('hist').addEventListener('click', () => openHistory({ openAgent }))
 
 $('jobs').addEventListener('click', (e) => {
   const row = e.target.closest('[data-job]')
@@ -373,7 +366,11 @@ $('filters').addEventListener('click', (e) => {
   view.filter = chip.dataset.f
   document.querySelectorAll('#filters .chip').forEach((c) => c.classList.toggle('on', c === chip))
   $('events').innerHTML = ''
-  api('/api/trace?limit=120').then((d) => d.events.forEach((ev) => addEvent(ev, false))).catch(() => {})
+  api('/api/trace?limit=120').then((d) => d.events.forEach((ev) => addEvent(ev, false))).catch((error) => {
+    // Ein leerer Strom ist nicht dasselbe wie ein nicht gelesener. Ohne diese
+    // Zeile sieht ein 403/500 im Trace wie "nichts passiert" aus.
+    $('events').innerHTML = '<div class="row"><span class="meta">Trace nicht lesbar: ' + esc(error.message) + '</span></div>'
+  })
 })
 
 $('pause').addEventListener('click', () => {
@@ -695,7 +692,7 @@ $('hierarchy').addEventListener('click', async () => {
   } catch (error) { toast('Fehler: ' + error.message) }
 })
 
-api('/api/roles').then((d) => syncRoles(d.roles || [])).catch(() => {})
+api('/api/roles').then((d) => syncRoles(d.roles || [])).catch((error) => toast('Rollen nicht geladen: ' + error.message))
 
 // Default B: der persistente Orchestrator ist der Einstieg. Der Schwarm-Knopf
 // schickt die gewaehlte Rolle mit; `orchestrator` startet den Wurzel-Run, alle

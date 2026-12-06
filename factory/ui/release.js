@@ -82,7 +82,17 @@ async function loadConfig() {
   try {
     config = await api('/api/releases/config')
     $('release-mode').value = config.mode || 'manual'
-  } catch {}
+  } catch (error) {
+    // Nicht stillschweigend "manual" annehmen: ein nicht gelesener Modus ist
+    // unbekannt, nicht manuell. Der Drawer bleibt bedienbar, sagt aber warum.
+    config = { mode: '' }
+    const select = $('release-mode')
+    if (select) {
+      select.innerHTML = '<option value="">Modus unbekannt (nicht lesbar)</option>'
+      select.value = ''
+    }
+    setStatus('Release-Konfiguration nicht lesbar: ' + error.message, true)
+  }
   return config
 }
 
@@ -109,7 +119,12 @@ async function renderQueue() {
       esc((row.scopeType || '?') + ' · ' + releaseStateLabel(row.state) + ' · ' + (row.evidence || row.id).slice(0, 52)) +
       '</button>'
     ).join('')
-  } catch { box.innerHTML = '' }
+  } catch (error) {
+    // Eine leere Liste ist eine Aussage ("nichts offen"). Ein 403/500 darf
+    // nicht genauso aussehen — sonst wartet der Nutzer auf eine Freigabe,
+    // die gerade nicht gelesen werden kann. Der naechste Poll ueberschreibt.
+    box.innerHTML = '<div class="meta">Freigaben nicht lesbar — Stand unbekannt (' + esc(error.message) + '). Neuer Versuch beim naechsten Poll.</div>'
+  }
 }
 
 async function openLatestRelease() {
@@ -145,7 +160,9 @@ export async function syncRelease(summary) {
       // das Overlay die ganze Oberflaeche im Sekundentakt.
       const openable = ['ready', 'awaiting_pr', 'blocked', 'failed'].includes(current.state)
       if (openable && !(dismissed?.id === current.id && dismissed.state === current.state)) open()
-    } catch {}
+    } catch (error) {
+      setStatus('Freigabe-Status nicht lesbar: ' + error.message, true)
+    }
   }
 }
 

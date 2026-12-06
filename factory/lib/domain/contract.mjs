@@ -1,7 +1,7 @@
 // Contract-Domaene: Parsen, Kanonisieren und Validieren des Modellvertrags.
 // Reine Funktionen; die bekannten Agentenstatus werden vom Orchestrator
 // hereingereicht, damit dieses Modul ohne DB und ohne Seiteneffekte testbar ist.
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 export function statusToExit(status) {
@@ -95,24 +95,42 @@ export function validateContract(schema, role, contract, statuses = []) {
   return null
 }
 
-// Evidenz ist ein Beleg, kein Platzhalter. Jeder Eintrag muss "datei" oder
-// "datei:zeile" sein (auch als { path, line }), und wenn ein Arbeitsbaum bekannt
-// ist, muss die Datei dort liegen. "x" ist kein Beleg, es ist ein Wort.
+// Evidenz ist ein Beleg, kein Platzhalter. Jeder Eintrag ist "datei:zeile"
+// (oder { path, line }), die Zeile ist Pflicht, und ohne bekannten Arbeitsbaum
+// ist die Datei nicht pruefbar — dann gibt es keine Abnahme. Ein Symlink, der
+// aus dem Baum zeigt, ist kein Beleg im Baum: geprueft wird der realpath.
 export function evidenceProblem(contract, root = null) {
   const entries = contract?.evidence
   if (!Array.isArray(entries) || !entries.length) return 'Evidenz fehlt'
-  const base = root ? path.resolve(String(root)) : null
+  if (!root) return 'Evidenz nicht pruefbar: kein Arbeitsbaum'
+  let base = null
+  try { base = realpathSync(path.resolve(String(root))) } catch { return 'Evidenz nicht pruefbar: Arbeitsbaum fehlt' }
   for (const entry of entries) {
-    const raw = entry && typeof entry === 'object' ? entry.path : entry
-    if (typeof raw !== 'string') return 'Evidenz-Eintrag ist kein Pfad'
-    const value = raw.trim()
-    if (!/^[^\s:]+(?::\d+(?:-\d+)?)?$/.test(value)) return `Evidenz-Eintrag ist kein datei:zeile: ${value.slice(0, 60)}`
-    if (!base) continue
-    const file = value.replace(/:\d+(?:-\d+)?$/, '')
+    const isObject = Boolean(entry) && typeof entry === 'object'
+    const raw = isObject ? entry.path : entry
+    if (typeof raw !== 'string' || !raw.trim()) return 'Evidenz-Eintrag ist kein Pfad'
+    let file = raw.trim()
+    if (isObject) {
+      const line = Number(entry.line)
+      if (!Number.isInteger(line) || line <= 0) return `Evidenz-Eintrag ohne Zeile: ${file.slice(0, 60)}`
+      file = file.replace(/:\d+(?:-\d+)?$/, '')
+      if (/\s/.test(file) || file.includes(':')) return `Evidenz-Eintrag ist kein datei:zeile: ${file.slice(0, 60)}`
+    } else {
+      if (!/^[^\s:]+:\d+(?:-\d+)?$/.test(file)) return `Evidenz-Eintrag ist kein datei:zeile: ${file.slice(0, 60)}`
+      file = file.replace(/:\d+(?:-\d+)?$/, '')
+    }
     if (path.isAbsolute(file)) return `Evidenz-Pfad ist absolut: ${file}`
     const resolved = path.resolve(base, file)
     if (resolved !== base && !resolved.startsWith(base + path.sep)) return `Evidenz-Pfad verlaesst den Arbeitsbaum: ${file}`
     if (!existsSync(resolved)) return `Evidenz-Datei fehlt: ${file}`
+    let real = null
+    try { real = realpathSync(resolved) } catch { return `Evidenz-Datei fehlt: ${file}` }
+    // Erst der aufgeloeste Pfad entscheidet ueber den Baum: ein Symlink im
+    // Workspace, der nach draussen zeigt, ist ein Ausbruch und kein Beleg.
+    if (real !== base && !real.startsWith(base + path.sep)) return `Evidenz-Pfad verlaesst den Arbeitsbaum: ${file}`
+    let stat = null
+    try { stat = statSync(real) } catch { return `Evidenz-Datei fehlt: ${file}` }
+    if (!stat.isFile()) return `Evidenz ist keine Datei: ${file}`
   }
   return null
 }

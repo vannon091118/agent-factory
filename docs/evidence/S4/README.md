@@ -7,7 +7,7 @@ keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
 
 | Datei | Kommando | Ergebnis | Beweis |
 | --- | --- | --- | --- |
-| `job-ledger.log` | `npm run test:ledger` | 9/9 | `attempts` = Anzahl Jobs (nicht Route-Versuche); `quality` aus dem Job-Ergebnis; `contractRejectRate` 0.3333 und `vector.contractValidity` 0.6667 aus 2 sauberen + 1 Reject; gescheiterter Job → `quality 0`, aber `contractValidity 1`; Rebuild idempotent, entfernt Zeilen ohne Ledger-Basis; inkrementell nach neuem Job; Rangfolge bestraft Rejects bei gleicher Leistung |
+| `job-ledger.log` | `npm run test:ledger` | 9/9 (Stand S4; die Suite prüft inzwischen 10 Fälle, Log nicht neu gebunden) | `attempts` = Anzahl Jobs (nicht Route-Versuche); `quality` aus dem Job-Ergebnis; `contractRejectRate` 0.3333 und `vector.contractValidity` 0.6667 aus 2 sauberen + 1 Reject; gescheiterter Job → `quality 0`, aber `contractValidity 1`; Rebuild idempotent, entfernt Zeilen ohne Ledger-Basis; inkrementell nach neuem Job; Rangfolge bestraft Rejects bei gleicher Leistung |
 | `routing-exhausted.log` | `npm run test:exhausted` | 8/8 | Erschöpfte Kette endet `failed`/3 mit echtem Grund, `routing.retry_abort` vorhanden, kein `attemptOutcomes`- oder `recordScores`-Referenzfehler |
 | `contract-advance.log` | `npm run test:contract-advance` | 8/8 | Der erste Kandidat liefert Prosa ohne CONTRACT, der zweite einen gültigen: Job `complete/0` auf dem zweiten Modell, `routing.contract_advance` mit von/nach, Stub-Zähler 1:1 |
 | `routing-fallback.log` | `npm run test:fallback` | 6/6 | S1-Rangfolge unverändert (Gewicht 10 verliert, Route 1 mit 500 → Route 2) |
@@ -21,14 +21,14 @@ keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
 | `model-pool-ui.log` | `npm run test:models:ui` | 35/35 | **keine UI-Änderung** in S4; die Suite bleibt grün |
 | `e2e.log` | `node factory/test/e2e.mjs` | 80/80 | Daemon-Pfad: Job-Scores, no_key, Pin-Konstanz, Resume, Fallback |
 | `routing-live.log` | `node factory/test/routing-live.mjs` | 13/13 | 429 erzeugt einen Trace-Wechsel, aber **keinen** Job-Fehlschlag im Score |
-| `session-api.log` | `node factory/test/session-api.mjs` | 18 PASS / 9 FAIL | **vorbestehend**: `kein routbares Pool-Modell`, am unveränderten HEAD identisch |
-| `delegation-loop.log` | `node factory/test/delegation-loop.mjs` | 18 PASS / 20 FAIL | **vorbestehend**: derselbe Grund, Kaskade der Delegationskette |
+| `session-api.log` | `node factory/test/session-api.mjs` | 18 PASS / 9 FAIL (Stand S4) | **vorbestehend**: `kein routbares Pool-Modell`. Nach dem Pool-Seed **32/32** — der gebundene Rohlog ist der alte Stand, siehe „Stand nach Härtungsbatch P0“ |
+| `delegation-loop.log` | `node factory/test/delegation-loop.mjs` | 18 PASS / 20 FAIL (Stand S4) | **vorbestehend**: derselbe Grund, Kaskade der Delegationskette. Nach dem Seed **39/39**, siehe „Stand nach Härtungsbatch P0“ |
 
 ## Grenzen
 
 - Kein echter Provider-Call: alle Läufe nutzen `127.0.0.1`-Stubs. Live-Verhalten
   (echte 429, Latenz, Tageslimits) ist nicht belegt.
-- `session-api` und `delegation-loop` bleiben rot; Grund älter als S1/S2/S4.
+- `session-api` und `delegation-loop` waren zu S4 rot (Fixture ohne Pool-Eintrag). Inzwischen 32/32 bzw. 39/39; die Rohlogs oben sind der alte Stand, die Zählung unten der neue.
 - Der Rebuild (`rebuildModelScores()`) wird nicht beim Daemon-Start aufgerufen: er ist
   Reparatur- und Beweispfad. Der Laufzeitpfad ist `recordJobOutcome(job.id)` nach dem
   terminalen Job; beide schreiben absolute Ledger-Werte.
@@ -64,7 +64,7 @@ keine echten Provider-Credentials. `checksums.sha256` bindet die Rohlogs.
 | --- | --- | --- |
 | `release-lock.log` | `npm run test:release-lock` | 10/10 — kein Event-Loop-Block, ein Release bei parallelen Prepares, Budgetriss mit Grund |
 | `auth-routes.log` | `npm run test:auth` | 14/14 — Token fail-closed, Wildcard-Origin 403, keine Persistenz abgewiesener Writes |
-| `routing-metrics.log` | `npm run test:routing-metrics` | 12/12 — drei Kennzahlen, `null`+`samples:0` ohne Daten, nur terminale Jobs |
+| `routing-metrics.log` | `npm run test:routing-metrics` | **11/12** — drei Kennzahlen, `null`+`samples:0` ohne Daten, nur terminale Jobs. Der gebundene Log zeigt `FAIL metrics.ui_no_fake_active`; die Suite läuft heute 12/12, der Log wurde **nicht** neu gebunden. Frühere Angabe „12/12“ war falsch. |
 
 ## Stand nach Batch P3 (2026-12-06)
 

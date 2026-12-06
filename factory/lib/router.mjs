@@ -5,6 +5,7 @@ import { all, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
 import { routeRegret, contractRejectRate, contextLossRate } from './metrics.mjs'
 import { parseDigestEvents } from './session-repo.mjs'
+import { TERMINAL_STATES } from './job-ledger.mjs'
 import { escalationLevel } from './weighting.mjs'
 import { effectiveEnv, resolveEnv } from './env.mjs'
 import { activeProvider, activeProviderId, getProvider, providerKeys, providerModel } from './providers.mjs'
@@ -257,11 +258,11 @@ function computeRoutingMetrics() {
   // geliefert und wuerden die Ablehnungsquote kuenstlich druecken; `job-ledger`
   // und `report-weights` zaehlen dieselbe terminale Menge, damit UI und Report
   // nicht zwei verschiedene Zahlen fuer dieselbe Frage zeigen.
-  const TERMINAL_JOB_STATES = ['complete', 'complete_with_errors', 'blocked', 'failed', 'cancelled', 'invalid_contract', 'retired']
-  const terminalMarks = TERMINAL_JOB_STATES.map(() => '?').join(', ')
+  // Eine Quelle: dieselbe terminale Menge wie Ledger und Report.
+  const terminalMarks = TERMINAL_STATES.map(() => '?').join(', ')
   const jobs = all(
     `SELECT status, exit, error FROM jobs WHERE state IN (${terminalMarks}) ORDER BY created_at DESC LIMIT ?`,
-    ...TERMINAL_JOB_STATES,
+    ...TERMINAL_STATES,
     METRIC_WINDOW,
   )
   const digests = parseDigestEvents(all("SELECT data FROM events WHERE type = 'session.digest' ORDER BY seq DESC LIMIT ?", METRIC_WINDOW))

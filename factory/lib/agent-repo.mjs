@@ -82,7 +82,9 @@ export function agentsList() {
   return {
     agents,
     aktiv: agents.filter((a) => a.state === 'active').length,
-    historie: agents.filter((a) => a.state !== 'active').length,
+    // Historie heisst pensioniert, nicht "nicht gerade aktiv". `idle`-Agenten
+    // sind lebendig und gehoeren nicht in den Ruhestand.
+    historie: agents.filter((a) => a.state === 'retired').length,
   }
 }
 

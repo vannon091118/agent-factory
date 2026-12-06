@@ -79,7 +79,7 @@ Ebene aus fragen, ob sie **ihren Vertrag** erfüllt, nicht ob der Baustein funkt
    `complete_with_warnings` war bei Kindern erlaubt. Jetzt: `evidenceProblem()`
    (`domain/contract.mjs:101`) verlangt `datei`/`datei:zeile`, verbietet absolute Pfade
    und `../`-Ausbrüche und prüft die Existenz im Arbeitsbaum; `stageGate`
-   (`mission.mjs:481–493`) und `treeState` (`:426`) nutzen dieselbe Regel für Wurzel
+   (`mission.mjs:492–505`) und `treeState` (`:426`) nutzen dieselbe Regel für Wurzel
    **und** Kinder; Warnungen schlagen ab `harden`/`final-gate` nach oben durch
    (`WARNING_STRICT_STAGES`). `scope`/`acceptance` gelten für alle Rollen, **die
    delegieren** — Blätter nicht, weil `factory/contracts/output.json:requiredByRole` sie
@@ -100,7 +100,7 @@ Ebene aus fragen, ob sie **ihren Vertrag** erfüllt, nicht ob der Baustein funkt
    `reliability`/`availability` bestraft. `cancelled` zählt nicht als Modellurteil.
    Belegt: `cancel-ledger` **8/8**, `job-ledger` **9/9**.
 8. **Kennzahlen: Pipeline gebaut, Anzeige fehlt (Batch P1, teilweise).** `session.digest`
-   wird jetzt je Job geschrieben (`orchestrator.mjs:889`), der Report rechnet
+   wird jetzt je Job geschrieben (`orchestrator.mjs:900`, je Versuch), der Report rechnet
    `contextLossRate` daraus (0.4 bei 4/10 gedroppten Notizen, `n/a` ohne Events),
    `escalationLevel` hat Verbraucher, `weightCoverage` ist nicht mehr stale. **Offen:**
    keine der drei Zahlen in der UI (`grep` in `factory/ui`: 0 Treffer), `/api/routing`
@@ -248,18 +248,18 @@ Verdrahtung (`package.json`, `verify.mjs`, `orchestrator.mjs`-Digest, Testzähle
 Doppel-Schreibrecht, kein Konflikt.
 
 - **Gate:** `evidenceProblem()` in `domain/contract.mjs:101`, `stageGate` auf
-  `mission.mjs:481–493`, `treeState` `:426` mit derselben Regel, Warnungssperre über
+  `mission.mjs:492–505`, `treeState` `:426` mit derselben Regel, Warnungssperre über
   `WARNING_STRICT_STAGES`. Blätter behalten ihre Rollenfreiheit, weil
   `output.json:requiredByRole` sie nicht fordert — der Agent hat das gegen die
   Schema-Quelle begründet, statt meine Vorgabe blind umzusetzen.
 - **Contracts:** `stage-1-plan.contract.md` neu, fünf bestehende auf 481–493 und
-  `"line": 481` gezogen.
+  `"line": 492` gezogen.
 - **Zustand:** `cancelJob` schreibt Ledger-Zeile und Score, `cancelled` zählt nicht als
   Contract-Reject; `llm.mjs` nimmt den Fallback-Grund vom Aufrufer; Ein-Route-Retry
   schreibt `routing.contract_retry`; `contractValidity` mit `contractsSeen`, 
   `contractRejectRate` aus den gespeicherten Zählern.
 - **Observability:** `digestTracePayload`/`parseDigestEvents` in `session-repo.mjs`,
-  `session.digest`-Trace je Job (`orchestrator.mjs:889`), `contextLossRate` aus den
+  `session.digest`-Trace je Job (`orchestrator.mjs:900`, je Versuch), `contextLossRate` aus den
   Events, `escalationLevel`-Verbraucher deklariert, `weightCoverage` nicht mehr stale,
   `weighting.mjs`-Lüge über `llm.mjs` entfernt und per Test gesichert.
 
@@ -315,10 +315,13 @@ weil dieser Job keine Session-Notizen schreibt; der echte `dropped > 0`-Fall ist
 1. Die acht Docker-Fälle müssen einmal echt laufen und ein Log hinterlassen. Der Seed
    ist belegt, der Lauf nicht.
 2. RPM-Fenster: Welle >100 Aufrufe/Minute stirbt nach 5 s Wartezeit bei 60-s-Fenster.
-3. ~~`markMissionBlocked`/`markMissionWaiting` laufen lock-frei~~ — **Korrektur:** beide
-   Funktionen existieren **nicht** (Phantom aus einer Twin-Formulierung, ungeprüft in
-   diese Doku übernommen). Echt und gehärtet ist `blockMission` (CAS auf
-   `state='running' AND updated_at`), siehe Abschnitt 12.
+3. ~~`markMissionBlocked`/`markMissionWaiting` laufen lock-frei~~ — **Korrektur an der
+   Korrektur:** beide Funktionen **existieren** (unexportiert, `release-service.mjs:375/384`,
+   benutzt `:446–466`). Die Behauptung „existieren nicht" war ein Phantom, das selbst nie
+   geprüft wurde. Echt und CAS-gehärtet ist `blockMission` (`mission.mjs:555`),
+   `completeMission` (`:517`), siehe Abschnitt 12. Der echte offene Punkt: der Release-Pfad
+   schreibt `stage_index = 6` blind (`release-service.mjs:380/389`), ohne `state`/`updated_at`
+   im WHERE.
 
 ## 11. Batch P3 (RPM-Fenster)
 
@@ -347,7 +350,7 @@ der Deckel greift, der Grund steht im Text.
 
 **Bedingung für den Merge (offen):** die acht Docker-Fälle müssen einmal echt laufen und
 ein Log hinterlassen. Alles andere aus den Abschnitten 8–10 ist erledigt oder bewusst
-dokumentiert (`markMissionBlocked/Waiting` lock-frei, `POST /api/jobs` validiert wenig).
+dokumentiert (Release schreibt `stage_index` ohne CAS; `POST /api/jobs` validiert intern weiterhin nicht).
 
 **Restrisiko:** `FACTORY_RPM_WINDOW_MS` ist ein Testschalter; falsch gesetzt verkürzt er
 im Betrieb das echte Fenster. Ein Guard dagegen fehlt (bewusst, um Tests nicht zu gängeln —
@@ -355,11 +358,14 @@ aber es steht hier, nicht im Kopf von jemandem).
 
 ## 12. Batch P4 (Mission-Marker, Job-Validierung, RPM-Guard)
 
-**Korrektur zuerst:** Abschnitt 10 nannte `markMissionBlocked`/`markMissionWaiting` als
-lock-frei. **Beide Funktionen existieren nicht.** Die Namen kamen aus einer
-Twin-Formulierung und wurden ungeprüft in die Doku übernommen — genau die Sorte Fehler,
-die diese Doku anderen vorwirft. Echt ist `blockMission` (`mission.mjs:508`), und
-Missionen kennen keinen Zustand `waiting`.
+**Korrektur zuerst — an der Korrektur:** Abschnitt 10 nannte
+`markMissionBlocked`/`markMissionWaiting` als lock-frei. **Beide Funktionen existieren**
+(unexportiert, `release-service.mjs:375/384`, benutzt `:446–466`). Die spätere Behauptung
+„existieren nicht" war selbst ungeprüft — genau die Sorte Fehler, die diese Doku anderen
+vorwirft. CAS-gehärtet sind `blockMission` (`mission.mjs:555`) und `completeMission`
+(`:517`); Missionen kennen keinen Zustand `waiting`. **Der echte offene Punkt** ist der
+Release-Marker: `release-service.mjs:380/389` schreibt `stage_index = 6` hart kodiert und
+ohne `state`/`updated_at` im WHERE, also am CAS vorbei.
 
 **Mission-Marker (CAS):** `blockMission` schreibt bedingt auf
 `state='running' AND updated_at=<gelesen>`; greift es nicht, bleibt die Stufe unangetastet
