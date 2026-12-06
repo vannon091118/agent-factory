@@ -8,6 +8,46 @@ chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
 
+## Dieser Auftrag: Typografie und Polish
+
+Die Typografie war der letzte offene Punkt aus dem UI-Audit: Die Skala war verlangt,
+aber es existierten nur `--fw-1..3`, daneben rund 60 hartkodierte Pixelgrößen. Jetzt
+steht eine siebenstufige Skala mit Zeilenhöhen, Laufweiten und Tabellenziffern; jede
+Schriftgröße im Blatt liest daraus. Die einzige Ausnahme ist die 16-px-Regel für
+Eingabefelder unter 900 px, die den iOS-Zoom verhindert.
+
+- [x] **Skala statt Zahlenzoo:** `--fs-micro/label/data/body/lead/title/display`,
+  `--lh-tight/snug/body/loose`, `--track-data/label/brand`, `--num-tabular`; alle
+  `font-size`- und `font`-Kurzformen darauf umgestellt. Keine HTML-Information unter
+  10 px; `--fs-micro` bleibt SVG (dort skaliert der viewBox).
+- [x] **Spielerische Signatur, drei Stellen:** die Serif-Kursive trägt „Leitstand“ und
+  die Leerzustände; jeder Panel-Titel bekommt eine feine Limonenspur als Unterstrich;
+  die Marke bleibt gesperrt. Kein Fremdfont, kein Gewicht über 600, keine neue Farbe.
+- [x] **Cascade-Bug behoben:** `.sub` stand sowohl als Serif-Untertitel als auch in der
+  Mikro-Label-Gruppe; die spätere Regel überschrieb „Leitstand“ auf 9,5 px Versalien.
+  Die Label-Gruppe enthält `.sub` nicht mehr.
+- [x] **Kontrast:** `--faint` von `#877d70` (3,92:1 auf `#2c2018`) auf `#928879`
+  (4,54:1); `--dim` bleibt unverändert. `DESIGN.md` nennt den neuen Wert.
+- [x] **Polish:** doppelte `.badge`-Regel zusammengeführt und auf `--fw-2` gehoben,
+  tote Selektoren `.metric .v.num` und `.agent.focus .node-label` entfernt,
+  `.chat-meta` trunkiert statt überzulaufen, `.pool-group-label` bekommt seinen Stil,
+  zwei fast gleiche Blautöne auf `#9fd4ff` vereinheitlicht, Ruhestands-Zeilen sind per
+  Tastatur erreichbar (`role`, `tabindex`, Enter/Space), Escape schließt auch die
+  Freigabe und der Fokus springt beim Öffnen hinein, reduced-motion schaltet den
+  fixierten Hintergrund und die Versteck-Verzögerung ab.
+- [x] **Belege:** Die UI-Suiten sind grün: `modelsUi=35/35`, `releaseApi=15/15`,
+  `graph=22/22`, `e2e=80/80`, `domain=14/14`, `auth=17/17`. Der volle `npm test`
+  meldet auf diesem Branch **714 PASS / 15 FAIL / 39 not_run**; die 15 roten liegen
+  ausschließlich in `routing-exhausted` (4), `rpm-window` (7) und
+  `rotation.429-fallback-persisted` — und reproduzieren am unveränderten `ac305c7`
+  identisch (dort geprüft: `exhausted` 4 rot, `rpm` 6 rot). Das ist Altlast der
+  neuen Routing-Suiten aus `main`, kein Regress dieses Schnitts; nicht gelockert,
+  nicht umgangen. `node --check` für `app.js`, `boot.js`, `history.js` und
+  `release.js`; Screenshots 1440×900 und 390×844 ohne Konsolenfehler und ohne
+  horizontalen Überlauf (Titel 17 px, Kennzahl 26 px, Statuswort 10 px,
+  Unterstrich aktiv). Der kursive Leerzustand war im ersten Screenshot
+  abgeschnitten und wurde auf 11 px/1,5 korrigiert.
+
 ## Dieser Auftrag: S4 — Job-Ledger als Score-Wahrheit
 
 - [x] **Ableitung statt Fortschreibung:** `factory/lib/job-ledger.mjs` liest

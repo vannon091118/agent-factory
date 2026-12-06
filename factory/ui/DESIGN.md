@@ -6,7 +6,7 @@ Der Leitstand ist kein Dashboard. Ein Dashboard erklärt; ein Leitstand **zeigt*
 
 Farbe ist sparsam und bedeutet etwas. Ein warmes, fast papierenes Weiß trägt die Schrift; Haarlinien von der Stärke eines Atemzugs trennen die Zonen. Ein einziges Signal — ein saures Limonengrün — markiert ausschließlich Lebendiges: den laufenden Job, den offenen Ping, den frischen Eintrag. Gelb bleibt der Warnung vorbehalten, Rot dem Abbruch. Alles andere ist Stille. Wer eine Farbe hinzufügt, muss eine andere entfernen; die Palette ist ein Kontingent, kein Werkzeugkasten. Diese Disziplin ist der teuerste Teil der Arbeit und der einzige, der auffällt, wenn man sie verletzt.
 
-Die Typografie arbeitet in zwei Stimmen. Eine schmale, gesperrte Monospace trägt die Daten: Kennungen, Zähler, Pfade, Zeiten. Eine ruhige Serif trägt die großen Zahlen und die wenigen Wörter, die man aus drei Metern lesen soll. Zwischen beiden liegt ein präzise kalibrierter Sprung — nicht größer als nötig, nie so klein, dass er zufällig wirkt. Mikro-Beschriftungen sind winzig, in Versalien, weit gesperrt; sie flüstern, damit die Zahlen sprechen können. Jede Zeile sitzt auf einem gemeinsamen Grundraster, jede Spalte hat eine definierte Kante. Diese Ausrichtung ist unsichtbar, bis sie fehlt.
+Die Typografie arbeitet in zwei Stimmen; die Sans bleibt den Namensschildern der Bühne. Eine schmale, gesperrte Monospace trägt die Daten: Kennungen, Zähler, Pfade, Zeiten. Eine ruhige Serif trägt die großen Zahlen und die wenigen Wörter, die man aus drei Metern lesen soll. Zwischen beiden liegt ein präzise kalibrierter Sprung — nicht größer als nötig, nie so klein, dass er zufällig wirkt. Mikro-Beschriftungen sind winzig, in Versalien, weit gesperrt; sie flüstern, damit die Zahlen sprechen können. Jede Zeile sitzt auf einem gemeinsamen Grundraster, jede Spalte hat eine definierte Kante. Diese Ausrichtung ist unsichtbar, bis sie fehlt.
 
 Bewegung entsteht aus Ereignissen, nicht aus Dekoration. Ein neuer Eintrag gleitet nicht ein, er **erscheint** und verglüht in wenigen Sekunden von Signalgrün zu Papierweiß. Zähler springen nicht, sie zählen. Ein Puls am Statuspunkt ist der einzige erlaubte Herzschlag, und er wird langsamer, wenn nichts passiert. Wer die Oberfläche eine Minute beobachtet, soll ohne Legende wissen, ob das System atmet. Jede Animation dauert höchstens einen Augenblick und endet von selbst; nichts blinkt um Aufmerksamkeit, nichts dreht sich im Kreis. Diese Zurückhaltung ist handwerklich aufwendiger als jede Show und wirkt nur, wenn jedes Timing einzeln geprüft wurde.
 
@@ -64,10 +64,28 @@ Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 |---|---|---|
 | `--void` / `--wall` / `--wood` | `#110d0a` / `#18120e` / `#221913` | Grund, Raum, Holz |
 | `--paper` | `#efe9de` | Schrift und Papier |
-| `--dim` / `--faint` | `#9a9083` / `#877d70` | Sekundär, Tertiär (≥ 4,5:1 auf dem Panel) |
+| `--dim` / `--faint` | `#9a9083` / `#928879` | Sekundär, Tertiär (≥ 4,5:1 auf jeder Panel-Fläche) |
 | `--signal` | `#d7ff3f` | ausschließlich Lebendiges |
 | `--warn` / `--bad` | `#ffb84d` / `#ff6259` | Warnung, Abbruch |
 | `--mint`, `--lavender`, `--peach`, `--sky`, `--sakura`, `--butter` | Identität | nie Status |
+
+### Typografie
+
+Drei Stimmen, eine Skala. Die Serif trägt Titel, Kennzahlen und den Satz, der aus drei Metern lesbar sein muss; die Mono trägt Daten, Fließtext und Labels; die Sans nur die Namensschilder der Bühne.
+
+| Token | Wert | Rolle |
+|---|---|---|
+| `--fs-micro` | 9,5 px | nur SVG: Rollenzeile, Sprechblasen-Kopf |
+| `--fs-label` | 10 px | kleinste HTML-Information: Etikett, Badge, Hinweis |
+| `--fs-data` | 11 px | Datenzeilen, Metadaten, Strom |
+| `--fs-body` | 12,5 px | Fließtext, Eingaben |
+| `--fs-lead` | 15 px | Serif-Zwischenschritt, Panel-Untertitel |
+| `--fs-title` | 17 px | Panel- und Thread-Titel |
+| `--fs-display` | 26 px | Kennzahlen, Aktenkopf, Freigabe |
+
+Dazu `--lh-tight/snug/body/loose` (1 / 1,25 / 1,5 / 1,7), `--track-data/label/brand` (0,04 / 0,14 / 0,24 em) und `--num-tabular`. In HTML steht keine Information unter 10 px; `--fs-micro` bleibt der SVG-Beschriftung vorbehalten, weil dort der viewBox skaliert. Die einzige Ausnahme ist die 16-px-Regel für Eingabefelder unter 900 px — sie verhindert den iOS-Zoom.
+
+Spielerisch ist die Typografie an drei Stellen, nicht überall: die Serif-Kursive trägt den Untertitel „Leitstand“ und die Leerzustände, jeder Panel-Titel bekommt eine feine Limonenspur als Unterstrich statt eines Kastens, und die Marke läuft weiter gesperrt als der Rest. Alles andere bleibt ruhig — ein Leitstand, der dauernd zwinkert, ist ein Spielzeug.
 
 ### Nicht verhandelbar
 
