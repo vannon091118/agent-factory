@@ -151,13 +151,17 @@ Gekürzt wird mit Ansage: was aus dem Vorstufen-Baum nicht mehr hineinpasst, wir
 
 FACTORY kann mit mehreren Providern arbeiten. Jeder Provider hat seinen eigenen Key-Pool. Ein Groq-Job klaut keinen NVIDIA-Key. Wir sind hier schließlich nicht im Kindergarten.
 
+Welche Modelle der Router nimmt, entscheidet der Pool. Für per Fetch entdeckte Modelle gibt es keine fest verdrahtete Allowlist: Der **Fetch** im Konfigurations-Drawer fragt die echte `/models`-API ab (Key optional, wenn der Endpunkt öffentlich antwortet) und füllt den **Katalog** unter „verfügbar“ — mit Preis in USD/1M, sofern der Provider ihn liefert, und free als eigener Kategorie. Per **+ Pool** oder manuelle Modell-ID wird daraus eine Routing-Auswahl. Die Template-Modelle des Providers sind vorausgewählt; sie lassen sich über Gewicht 0 pausieren, aber nicht aus dem Pool entfernen. Gewicht 1 ist neutral, 10 stark bevorzugt. Ein Fetch überschreibt weder Auswahl noch Gewicht; ein nicht mehr gemeldetes Fetch-Pool-Modell wird `stale` (nur bei vollständiger Liste, Template-Modelle ausgenommen), ein Kandidat ohne Auswahl verschwindet. Ohne Pool-Treffer startet kein Job auf einem stillen Default-Modell; ein explizites Job-Modell bleibt ein Pin.
+
+Hinter dem Key-Pool steckt mehr als ein Array. Die Key-Variablen nehmen kommagetrennte Listen (bis 32 Keys pro Provider). Bei mehreren Keys wählt der Router pro Aufruf den Key mit den wenigsten Calls im gleitenden 60-Sekunden-Fenster, bei Gleichstand den mit der niedrigeren Latenz. Keys am RPM-/Inflight-Limit oder im Cooldown fallen raus; einzelne laufende Calls sind kein Ausschluss.
+
+Ein 429 senkt die gelernte RPM-Grenze und legt den Key drei Sekunden auf Eis, ein Erfolg hebt die Grenze schrittweise wieder an. 401/403 rotieren ebenfalls. Gibt es nur einen Key, kann der Router auf einen konfigurierten Fallback-Provider wechseln, sofern dort ein routbares Pool-Modell liegt. RPM, TPM, Latenz, Cooldown und gelernte Grenze liegen in SQLite und überleben den Neustart; Key-Werte verlassen den Prozess nicht.
+
 Der Router schaut auf Aufgabenklasse, Modellfähigkeiten, Kontextgröße, Auslastung und gespeicherte Ergebnisse. Er führt pro Aufgabenklasse, Provider und Modell einen Score für Qualität, Zuverlässigkeit, Geschwindigkeit, Effizienz und Verfügbarkeit. Neue Ergebnisse verändern diesen Score schrittweise.
 
 Wenn NVIDIA 429 sagt, kann der Router beispielsweise bei Agnes weitermachen. Wenn auch Agnes keine Lust mehr hat, wird weiter geprüft, was noch verfügbar ist. Der Trace zeigt, was passiert ist.
 
 Das ist adaptives Routing. Kein Modelltraining. Keine Zauberei. Nur Statistik mit einem gesunden Misstrauen gegenüber Rate-Limits.
-
-Der Modell-Pool im Konfigurations-Drawer ist kein Sammelbecken für alles, was eine API ausspuckt. Der Fetch fragt die echte `/models`-API ab (Key optional, wenn der Endpunkt öffentlich antwortet) und füllt den **Katalog** unter „verfügbar“ — mit Preis in USD/1M, sofern der Provider ihn liefert, und free als eigener Kategorie. In den Pool und damit ins Routing kommt ein Modell erst über **+ Pool**, eine manuelle ID oder ein bewusstes Aktivieren. Gewicht 0 pausiert ein Pool-Modell, 1 ist neutral, 10 stark bevorzugt. Ein Fetch überschreibt weder Auswahl noch Gewicht; ein nicht mehr gemeldetes Pool-Modell wird `stale`, ein Kandidat ohne Auswahl verschwindet. Ohne Pool-Treffer startet kein Job auf einem stillen Default-Modell; ein explizites Job-Modell bleibt ein Pin.
 
 <details>
 <summary>Welche Provider kennt FACTORY?</summary>
