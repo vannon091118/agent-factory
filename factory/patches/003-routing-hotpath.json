@@ -5,16 +5,18 @@
   "deviations": [
     "Der 2s-Lesecache fuer routing_weights steckt schon in 002; ein zweiter Edit auf denselben Block waere ein toter Anker.",
     "Der urspruengliche Resume-Block war totes Code (job.model ist beim Resume nie leer). Ersetzt durch providerId-Bindung aus der Job-Zeile plus genau einen ungebundenen Fallback mit Trace, statt die Kette hart abzubrechen.",
-    "agent.model ist nicht mehr Bindungsquelle; die persistierte Job-Zeile ist die Wahrheit."
+    "agent.model ist nicht mehr Bindungsquelle; die persistierte Job-Zeile ist die Wahrheit.",
+    "Anker 003 nachgezogen: allProvidersEnabled existiert seit dem Route-Strategy-Umbau nicht mehr; die Bedingung steht als Ternary mit routableProvider (model-router.mjs:70-72), und spread (Zeile 73) fuehrt !explicitProvider ebenfalls. Inhalt unveraendert: gebundener Provider schliesst den Scan aus.",
+    "Edit #0 in model-router.mjs ist eine Zustandsassertion (find == replace) fuer die Zeilen 70-72: der historische Vor-Anker allProvidersEnabled existiert nicht mehr, die Absicht !explicitProvider steht zusaetzlich in spread (Zeile 73). Das Bundle ist deshalb nicht replaybar, nur pruefbar."
   ],
   "files": [
     {
       "path": "factory/lib/model-router.mjs",
-      "sha256": "d5c722f3120dd4a295f33a8f4c1c4018ed23702d99e541afc3def5f8c1954b2c",
+      "sha256": "4edf7629cc7db6379b9798f17aea8d664f8f82dbbe2b149babe871b3d9015cdb",
       "edits": [
         {
-          "find": "  const configuredProviders = !wantedModel && !pinnedStrategy && allProvidersEnabled",
-          "replace": "  // Ein explizit gebundener Provider macht den Scan aller Provider zu\n  // bezahlter Arbeit ohne Entscheidung: spread ist in dem Fall ohnehin aus.\n  const configuredProviders = !wantedModel && !explicitProvider && !pinnedStrategy && allProvidersEnabled"
+          "find": "  const configuredProviders = !wantedModel && !explicitProvider && !pinnedStrategy\n    ? providers().filter(routableProvider).map((p) => p.id)\n    : []",
+          "replace": "  const configuredProviders = !wantedModel && !explicitProvider && !pinnedStrategy\n    ? providers().filter(routableProvider).map((p) => p.id)\n    : []"
         }
       ]
     },
