@@ -141,7 +141,8 @@ bei 390×844 gegen den echten Daemon (ohne klassischen Scrollbalken): `display:b
 Desktop-Stand unverändert (inline, 12,5 px, gleiche Zeile wie `FACTORY`, Kopfhöhe
 61 px), gemessen bei 900, 901 und 1440. `responsive-ui.mjs` prüft 390, 900 und
 1440 (sechs Prüfungen, Chromium nötig); mit injiziertem `display:none` wird sie
-nachweislich rot.
+nachweislich rot. Der Volllauf mit den Belegzahlen lief auf `88b623d`, gemergt
+als `1b6a418` (Code identisch, danach nur Doku).
 
 ## 8. Abnahme
 
