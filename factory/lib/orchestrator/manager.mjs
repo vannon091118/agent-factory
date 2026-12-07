@@ -54,17 +54,14 @@ export function delegationReport(jobId, budget = 8000) {
 }
 
 export function resumeNote(round, report, context = null) {
-  const lines = [
-    `DELEGATIONS-RUNDE ${round}: Deine direkt delegierten Jobs sind terminal.`,
-    'Ergebnisse:',
-    report,
-    '',
-  ]
-  // Der Resume-Prompt enthielt frueher nur Kind-Ergebnisse. Das Modell musste
-  // den Auftrag aus dem Gedaechtnis rekonstruieren; jetzt steht er drin.
+  // Auftrag, Scope und Abnahme stehen VOR dem Bericht. Vorher standen sie
+  // dahinter und flogen bei einem 8000-Zeichen-Bericht zuerst raus — genau die
+  // drei Zeilen, ohne die das Modell nicht mehr weiss, was es abnehmen soll.
+  const lines = [`DELEGATIONS-RUNDE ${round}: Deine direkt delegierten Jobs sind terminal.`]
   if (context?.goal) lines.push(`DEIN AUFTRAG (unveraendert gueltig): ${String(context.goal).slice(0, 1500)}`)
   if (context?.scope) lines.push(`SCOPE (Revision ${context.revision || 1}): ${String(context.scope).slice(0, 1500)}`)
   if (context?.acceptance) lines.push(`ABNAHME: ${String(context.acceptance).slice(0, 800)}`)
+  lines.push('Ergebnisse:', report, '')
   lines.push('Pruefe den urspruenglichen Auftrag gegen diese Ergebnisse. Ist er noch nicht erfuellt, delegiere gezielte Reparaturen per dispatch_job/dispatch_jobs. Ist er erfuellt, liefere den finalen Contract.')
   lines.push('Erfinde keine Ergebnisse. Offene oder fehlgeschlagene Punkte bleiben offen und gehoeren in den Contract.')
   return lines.join('\n')

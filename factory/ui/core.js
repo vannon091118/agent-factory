@@ -29,20 +29,20 @@ export function toast(message) {
 // Zuordnung steht hier genau einmal; die Aufrufer sollen nicht raten, ob 403
 // ein Token- oder ein Origin-Problem ist.
 const NEXT_ACTION_BY_STATUS = {
-  400: 'Eingabe pruefen',
+  400: 'Eingabe prüfen',
   401: 'Token setzen (FACTORY_TOKEN)',
-  403: 'Token oder erlaubte Origin pruefen (FACTORY_TOKEN, FACTORY_EXTRA_ORIGINS)',
-  404: 'ID oder Route pruefen',
+  403: 'Token oder erlaubte Origin prüfen (FACTORY_TOKEN, FACTORY_EXTRA_ORIGINS)',
+  404: 'ID oder Route prüfen',
   409: 'Zustand neu laden, dann erneut versuchen',
   413: 'Eingabe verkleinern',
   429: 'kurz warten, dann erneut versuchen',
 }
 const NEXT_ACTION_BY_CODE = {
-  forbidden: 'Token oder erlaubte Origin pruefen (FACTORY_TOKEN, FACTORY_EXTRA_ORIGINS)',
-  not_found: 'ID oder Route pruefen',
-  unknown_role: 'Rolle aus /api/roles waehlen',
-  session_required: 'Session anlegen oder auswaehlen',
-  session_closed: 'andere Session waehlen',
+  forbidden: 'Token oder erlaubte Origin prüfen (FACTORY_TOKEN, FACTORY_EXTRA_ORIGINS)',
+  not_found: 'ID oder Route prüfen',
+  unknown_role: 'Rolle aus /api/roles wählen',
+  session_required: 'Session anlegen oder auswählen',
+  session_closed: 'andere Session wählen',
   too_large: 'Eingabe verkleinern',
   patch_disabled: 'Patch-Schnittstelle ist deaktiviert',
 }
@@ -50,7 +50,7 @@ const NEXT_ACTION_BY_CODE = {
 function nextActionFor(status, code, feld) {
   if (feld) return `Feld "${feld}" korrigieren`
   return NEXT_ACTION_BY_CODE[code] || NEXT_ACTION_BY_STATUS[status] ||
-    (status >= 500 ? 'erneut versuchen; sonst Log pruefen' : '')
+    (status >= 500 ? 'erneut versuchen; sonst Log prüfen' : '')
 }
 
 // Fehler mit Status, Code, Feld und naechster Aktion. `status` ist 0, wenn der
@@ -69,7 +69,7 @@ export async function api(path, options) {
   try {
     res = await fetch(path, options)
   } catch {
-    throw apiError('Server nicht erreichbar', { nextAction: 'Daemon starten oder Verbindung pruefen' })
+    throw apiError('Server nicht erreichbar', { nextAction: 'Daemon starten oder Verbindung prüfen' })
   }
   const data = await res.json().catch(() => ({}))
   if (!res.ok) {

@@ -47,8 +47,8 @@ export function createChats({ statusCache, refresh, openJob }) {
     }
     sel.dataset.noWorkspace = usable.length ? '0' : '1'
     sel.title = usable.length
-      ? 'Workspace fuer neue Sessions; read-only oder explizit schreibbar je Eintrag. Bestehende Sessions behalten ihre Bindung.'
-      : 'Kein zusaetzlicher Workspace konfiguriert; neue Sessions laufen gegen /project.'
+      ? 'Workspace für neue Sessions; read-only oder explizit schreibbar je Eintrag. Bestehende Sessions behalten ihre Bindung.'
+      : 'Kein zusätzlicher Workspace konfiguriert; neue Sessions laufen gegen /project.'
   }
 
   function syncWorkspaceForSession(sessions = sessionCache) {
@@ -63,12 +63,12 @@ export function createChats({ statusCache, refresh, openJob }) {
       sel.disabled = true
       sel.title = session.workspace
         ? `Session ist an Workspace ${session.workspace} gebunden.`
-        : 'Session hat keinen zusaetzlichen Workspace; Bindung bleibt /project.'
+        : 'Session hat keinen zusätzlichen Workspace; Bindung bleibt /project.'
     } else {
       sel.disabled = false
       sel.title = sel.dataset.noWorkspace === '1'
-        ? 'Kein zusaetzlicher read-only Workspace konfiguriert; neue Sessions laufen gegen /project.'
-        : 'Read-only Workspace fuer neue Sessions; bestehende Sessions behalten ihre Bindung.'
+        ? 'Kein zusätzlicher read-only Workspace konfiguriert; neue Sessions laufen gegen /project.'
+        : 'Read-only Workspace für neue Sessions; bestehende Sessions behalten ihre Bindung.'
     }
   }
 
