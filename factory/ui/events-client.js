@@ -260,7 +260,9 @@ export function createEventsClient({
     // Frame sieht der Client nur "Stream offen" und merkt nie, dass zwischen
     // letzter bekannter und erster neuer ID Ereignisse fehlen.
     es.addEventListener('truncated', (msg) => {
-      if (stopped || source !== es) return
+      // Ein Vertragswiderspruch ist der staerkere Befund; er darf nicht von
+      // einer Replay-Meldung ueberschrieben werden.
+      if (stopped || source !== es || contractMismatch) return
       let info = {}
       try { info = JSON.parse(msg?.data || '{}') } catch {}
       replayGap = { limit: Number(info.limit) || 0, lastId: Number(info.lastId) || lastEventId }

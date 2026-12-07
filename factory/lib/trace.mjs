@@ -80,22 +80,13 @@ export async function tail(limit = 100, sinceId = 0) {
 export function stream(res, { since = 0 } = {}) {
   const startSince = Math.max(0, Number(since) || 0)
   let lastSentId = startSince
-  let replaying = true
   let closed = false
-  const pendingLive = []
   const writeEvent = (ev) => {
     const id = Number(ev?.id || 0)
     if (id > 0 && id <= lastSentId) return
     if (id > 0) lastSentId = id
     if (!closed) res.write(`${id > 0 ? `id: ${id}\n` : ''}data: ${JSON.stringify(ev)}\n\n`)
   }
-  // Listener zuerst registrieren. Ereignisse waehrend des DB-Replays werden
-  // gepuffert und anschliessend dedupliziert ausgespielt.
-  const onEvent = (ev) => {
-    if (replaying) pendingLive.push(ev)
-    else writeEvent(ev)
-  }
-  bus.on('event', onEvent)
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
@@ -120,10 +111,7 @@ export function stream(res, { since = 0 } = {}) {
       }
       // Deckel erreicht und noch Rest in der Datenbank: das gehoert gesagt,
       // nicht still abgeschnitten. Eigener Frame statt Feld pro Ereignis.
-      // Was bereits als Live-Ereignis im Puffer liegt, schliesst die Luecke
-      // selbst — dann waere der Alarm falsch.
-      const bufferedNext = pendingLive.some((ev) => Number(ev?.id) === cursor + 1)
-      if (sent >= REPLAY_MAX && !bufferedNext && readEvents(1, cursor).length > 0) {
+      if (sent >= REPLAY_MAX && readEvents(1, cursor).length > 0) {
         truncated = { limit: REPLAY_MAX, lastId: cursor }
       }
     } catch {}
@@ -131,11 +119,10 @@ export function stream(res, { since = 0 } = {}) {
   if (truncated && !closed) {
     res.write(`event: truncated\ndata: ${JSON.stringify(truncated)}\n\n`)
   }
-  replaying = false
-  // Kein Sortieren: `bus` emittiert synchron mit steigenden IDs. Was waehrend
-  // des Replays ankommt, ist bereits in Reihenfolge.
-  for (const ev of pendingLive) writeEvent(ev)
-  pendingLive.length = 0
+  // Live-Ereignisse erst nach dem Replay registrieren: `stream` laeuft
+  // vollstaendig synchron, zwischen Replay und `bus.on` kann nichts emittiert
+  // werden. Ein Puffer fuer "waehrend des Replays" waere toter Code.
+  bus.on('event', writeEvent)
   // Herzschlag als benannter Frame, nicht als SSE-Kommentar: `: ping` sieht
   // EventSource nie, ein offener, aber ruhiger Stream wuerde im Client
   // faelschlich "veraltet" — und ohne neues Ereignis nie wieder "live".
@@ -145,6 +132,6 @@ export function stream(res, { since = 0 } = {}) {
   res.on('close', () => {
     closed = true
     clearInterval(beat)
-    bus.off('event', onEvent)
+    bus.off('event', writeEvent)
   })
 }

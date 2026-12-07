@@ -321,6 +321,11 @@ const futureRecovered = await futureClient.recoverSince(0)
 ok('events.recovery_respects_contract',
   futureRecovered.length === 0 && futureDelivered.length === deliveredBefore,
   `recovered=${futureRecovered.length}, delivered=${futureDelivered.length}`)
+// Eine Replay-Meldung darf den Vertragswiderspruch nicht ueberdecken.
+esFuture.emit('truncated', { limit: 5000, lastId: 5000 })
+ok('events.truncated_respects_contract',
+  futureClient.getState().truncated === null && /v2/.test(futureClient.getState().error || ''),
+  `truncated=${futureClient.getState().truncated}, error=${futureClient.getState().error}`)
 futureClient.stop()
 
 // Eine beendete Verbindung ist kein Live-Beweis — auch nicht ihr Herzschlag.
