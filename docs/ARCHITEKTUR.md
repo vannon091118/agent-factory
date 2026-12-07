@@ -18,7 +18,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 988 | HTTP-Daemon, statische UI, `/api/*` |
+| `factory/server.mjs` | 1004 | HTTP-Daemon, statische UI, `/api/*` |
 | `factory/mcp.mjs` | 371 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -69,17 +69,17 @@ Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: `npm run
 test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
 
 Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
-`orchestrator.mjs` → 35 Ziele, `server.mjs` → 21, `mission.mjs` → 7 eigene
+`orchestrator.mjs` → 37 Ziele, `server.mjs` → 21, `mission.mjs` → 7 eigene
 Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 ## 3. Wer besitzt welche Wahrheit
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 555 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 586 Zeilen |
 | Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge |
 | Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission; keine DB, kein Netz |
-| Migration/Backfill | `lib/db/migrate.mjs` | 123 Zeilen, `hasColumn`/`ensureColumn` |
+| Migration/Backfill | `lib/db/migrate.mjs` | 135 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 43 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
@@ -141,23 +141,23 @@ verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1128 Zeilen, aufgeteilt in 6 Blöcke:
+1285 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
-| `init()` | 88–181 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 186–211 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob(job)` | 236–869 | 634 Zeilen Job-Lebenszyklus |
-| `pump()` | 934–1106 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1111–1113 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1115–1128 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `init()` | 90–183 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 188–213 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
+| `runJob(job)` | 238–1026 | 789 Zeilen Job-Lebenszyklus |
+| `pump()` | 1091–1263 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1268–1270 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1272–1285 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
-`state.dynamicRoles` (`orchestrator.mjs:51–55`, gesetzt `:91/:97/:98`, gelesen
-`:241/:251`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
+`state.dynamicRoles` (`orchestrator.mjs:53–57`, gesetzt `:93/:99/:100`, gelesen
+`:244/:254`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 236–869. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **36 `await trace(…)`** innerhalb von 238–1026. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
@@ -219,7 +219,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    Inhalt von `edit.path`). 24 von 28 Vor-Ankern existieren nach der
    Modularisierung nicht mehr; `verify --all` prüft Anwesenheit, nicht
    Replaybarkeit. Details im README-Abschnitt „Atomare Patch-Schnittstelle".
-8. **`runJob` bleibt 236–869.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
+8. **`runJob` bleibt 238–1026.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
    Auftrag mit eigener Baseline.
 
 ### 6.1 Job-Exit-Codes — eine Zahl, eine Bedeutung

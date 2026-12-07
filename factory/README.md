@@ -388,7 +388,8 @@ korrigiert sie danach — ohne Rate-Runde. Badge und Submit laufen über dieselb
 Payload und dieselbe Klassifikation; der Test `route.preview_matches_submit`
 hält das fest. Einen Dauer-/Token-Vergleich „quick gegen mission“ gibt es
 nicht: belegt ist die Struktur (ein Job ohne Stufen, kein `missionId`), nicht
-eine Stopwatch.
+eine Stopwatch. Die Lane steht im Trace (`intake.lane`), nicht als Spalte in
+`jobs` — nachträglich nach Lane auswerten lässt sich also noch nicht.
 
 Belege: `npm run test:intake` (39 Prüfungen: Leiter inklusive Imperativ/Nomen
 und starkem/schwachem Wort, Grenze 600/601, Badge/Submit-Parität, Verzweigung,
