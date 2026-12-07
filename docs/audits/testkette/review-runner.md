@@ -21,8 +21,8 @@ offener Befund mehr.
 
 | Prüfung | Ergebnis | Beleg |
 |---|---|---|
-| `EXPECTED`, 35 Keys | identisch; `rotation`/`docker` von Ausdruck (`ROTATION_CASES.length`) auf Literal `9`/`8` umgestellt, gleicher Wert | HEAD `verify.mjs:43-77` vs. `suites.mjs:14-48`; maschineller Key-für-Key-Vergleich: keine Differenz außer diesen zwei Schlüsseln |
-| `SELF_EXPECTED` | identisch `{rotation-state:5, run-all-self:2}` | HEAD `:84` vs. `suites.mjs:54` |
+| `EXPECTED`, 35 Keys | identisch; `rotation`/`docker` von Ausdruck (`ROTATION_CASES.length`) auf Literal `9`/`8` umgestellt, gleicher Wert | HEAD `verify.mjs:43-77` vs. `suites.mjs` (`EXPECTED`); maschineller Key-für-Key-Vergleich: keine Differenz außer diesen zwei Schlüsseln |
+| `SELF_EXPECTED` | identisch `{rotation-state:5, run-all-self:2}` | HEAD `:84` vs. `suites.mjs` (`SELF_EXPECTED`) |
 | `ROTATION_CASES` / `DOCKER_CASES` | 9 / 8, gleiche IDs, gleiche Reihenfolge | maschineller Listenvergleich: `true`/`true` |
 | Timeouts | 32 Suiten + Rotation + 2 Selbsttests + Docker/Leerfall: Wert für Wert identisch (60/90/120/180/240/300/600 s) | HEAD `run(...)`-Aufrufe vs. `suites.mjs` `timeoutMs` |
 | Reihenfolge `--jobs 1` | `hooks … delegation` (32), dann 9 Rotationen, dann 2 Selbsttests — exakt die alte Reihenfolge | HEAD `const X = run(...)`-Sequenz vs. `NATIVE_SUITES` + `nativeUnits()` |
@@ -97,7 +97,8 @@ kurze Meldung, welche Suite betroffen war (steht bereits).
 `docs/ARCHITEKTUR.md:170` (`verify.mjs:201` bindet `e2e.mjs` ein), `:177`
 (`verify.mjs:43–77 EXPECTED` und `:84 SELF_EXPECTED`), `:215`
 (`factory/test/verify.mjs und seine EXPECTED-Zahlen`). Das ist nach dem Umbau
-falsch. Fix: `:170` → `suites.mjs:116`; `:177` → `suites.mjs:14–48` und `:54`;
+falsch. Fix: `:170` → `suites.mjs` (`rotation`); `:177` → `suites.mjs`
+(`EXPECTED`) und `SELF_EXPECTED`;
 `:215` → `factory/test/suites.mjs`. `:230` bleibt korrekt (`gapFor` lebt in
 `verify.mjs`).
 
@@ -140,8 +141,9 @@ Dieser Nachtrag ersetzt die Merge-Empfehlung oben; der Review-Stand bleibt als
 historischer Befund stehen.
 
 - **B1 behoben.** Die vier Anker in `factory/test/docs-architektur.mjs` zeigen
-  jetzt auf `factory/test/suites.mjs:14/48/54/116` (`EXPECTED`, `docker: 8`,
-  `SELF_EXPECTED`, `key: 'e2e'`). `npm run test:docs`: **Exit 0**, 56 Anker,
+  jetzt auf `factory/test/suites.mjs` über Inhaltsmarker (`EXPECTED`, `docker: 8`,
+  `SELF_EXPECTED`, `key: 'e2e'`) — die Zeilennummern dieses Audits sind der
+  Stand jener Runde, heute prüft der Anker den Inhalt, nicht die Zeile. `npm run test:docs`: **Exit 0**, 56 Anker,
   25 Text-Anker, `docs.runjob_traces` 25.
 - **M2 behoben.** `docs/ARCHITEKTUR.md` verweist in 6.1/6.4 auf `suites.mjs`
   statt auf alte `verify.mjs`-Zeilen; 6.8 nennt `releaseApi 0/18`.

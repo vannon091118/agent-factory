@@ -2,52 +2,19 @@
 // Haelt exakt eine Zustandswahrheit fuer Topbar, Buehne, Panels, Drawer,
 // Freigaben und SSE-Events (ausschliesslich React-L4-Laufzeit).
 import { api } from '/ui/core.js'
-import { eventKind } from '/ui/domain.js'
+import { buildSelectors } from '/ui/store-selectors-map.js'
 import { normalizeSnapshot, diffSnapshots } from '/ui/l4-projection.js'
 import { deriveTeamSlots } from '/ui/l4-team.js'
 
-export function resolveUiMode() {
-  return 'react'
-}
+// Re-Exporte binden lokal nichts. Die beiden Namen werden im Closure-Koerper
+// benutzt (uiMode-Zeile 25, pushEvent-Filter, Trace-Filter) und brauchen daher
+// eine echte Import-Bindung; der Re-Export bleibt fuer die oeffentliche Flaeche
+// zusaetzlich stehen. Ohne diesen Import wirft createStore() beim Aufruf
+// `ReferenceError: resolveUiMode is not defined` und der L4-Boot stirbt.
+import { resolveUiMode, visibleEvent } from '/ui/store-mode.js'
 
-export function canBootReactL4(env = globalThis) {
-  return Boolean(
-    env.window &&
-    env.window.location &&
-    typeof env.document?.createElementNS === 'function' &&
-    typeof env.requestAnimationFrame === 'function',
-  )
-}
-
-export { shallowEqual } from '/ui/store-selectors.js'
-
-export function visibleEvent(ev, filter = 'all') {
-  if (filter === 'all') return true
-  if (filter === 'mission') return String(ev?.type || '').startsWith('mission.')
-  return eventKind(ev?.type) === filter
-}
-
-export function domainsForEvent(ev) {
-  const type = String(ev?.type || '')
-  if (!type) return ['status']
-  if (type === 'ping' || type === 'ready') return []
-  if (type.startsWith('skill.') || type.startsWith('progression.')) return ['progression', 'status']
-  if (type.startsWith('board.')) return ['board', 'status']
-  if (type.startsWith('routing.')) return ['routing']
-  if (type.startsWith('llm.')) return ['status', 'routing']
-  if (type.startsWith('session.')) return ['sessions', 'status']
-  if (type.startsWith('role.')) return ['roles', 'status']
-  if (type.startsWith('workspace.')) return ['workspaces', 'status']
-  if (type === 'job.end' || type === 'job.finish' || type === 'job.failed' || type === 'mission.complete' || type === 'mission.done') {
-    return ['status', 'progression', 'sessions', 'routing']
-  }
-  if (type.startsWith('job.') || type.startsWith('mission.') || type.startsWith('agent.') || type.startsWith('release.') || type.startsWith('tool.') || type.startsWith('orchestrator.')) {
-    return ['status']
-  }
-  return ['status']
-}
-
-export { computeVisibleWindow } from '/ui/store-selectors.js'
+export { resolveUiMode, canBootReactL4, visibleEvent, domainsForEvent } from '/ui/store-mode.js'
+export { shallowEqual, computeVisibleWindow } from '/ui/store-selectors.js'
 
 export function createStore({ apiFn = api, env = globalThis } = {}) {
   let prevSnapshot = null
@@ -684,7 +651,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
 
   const closeActiveSession = async () => {
     const sid = state.selectedSessionId
-    if (!sid) { showToast('Keine Session ausgewaehlt'); return false }
+    if (!sid) { showToast('Keine Session ausgewählt'); return false }
     await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/close', { method: 'POST' })
     showToast('Session geschlossen')
     await refreshAll()
@@ -1077,7 +1044,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       })
       const { queue, queueError } = await loadReleaseQueue()
       setState({ release: { ...state.release, current: updated, queue, queueError, busy: false, status: '', statusBad: false } })
-      showToast('Aktueller Stand neu eingelesen — Diff pruefen')
+      showToast('Aktueller Stand neu eingelesen — Diff prüfen')
     } catch (error) {
       setState({ release: { ...state.release, busy: false, status: error.message, statusBad: true } })
     }
@@ -1171,95 +1138,6 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     prepareRelease,
     approveRelease,
     // Reine Selektoren als stabile Schnittstelle
-    selectors: {
-      topbar: (s) => ({
-        status: s.status,
-        routing: s.routing,
-        rpmHist: s.rpmHist,
-        connection: s.connection,
-      }),
-      stage: (s) => ({
-        status: s.status,
-        routing: s.routing,
-        board: s.board,
-        focusAgent: s.focusAgent,
-        focusKey: s.focusKey,
-        healthFilter: s.healthFilter,
-        qualityTier: s.qualityTier,
-        reducedMotion: s.reducedMotion,
-        connection: s.connection,
-        recentEvents: s.recentEvents,
-        projectionHints: s.projectionHints,
-        projectionBatchKey: s.projectionBatchKey,
-        teamSlots: s.teamSlots,
-        progression: s.progression,
-        schedulerActive: s.schedulerActive,
-      }),
-      sessions: (s) => ({
-        sessions: s.sessions,
-        jobs: s.status?.jobs || [],
-        selectedSessionId: s.selectedSessionId,
-      }),
-      mission: (s) => ({
-        missions: s.status?.missions || null,
-        jobs: s.status?.jobs || [],
-        progression: s.progression || null,
-      }),
-      ledger: (s) => ({
-        jobs: s.status?.jobs || [],
-        progression: s.progression || null,
-      }),
-      board: (s) => ({
-        threads: s.board?.threads || [],
-        statuses: s.board?.statuses || [],
-      }),
-      trace: (s) => ({
-        events: s.events,
-        filter: s.filter,
-        paused: s.paused,
-        connection: s.connection,
-        lastEventId: s.lastEventId,
-        traceError: s.traceError,
-      }),
-      stageView: (s) => s.stageView || 'swarm',
-      routes: (s) => ({
-        routing: s.routing,
-        recentRoutingEvents: s.recentRoutingEvents || [],
-        recentEvents: s.recentEvents || [],
-        status: s.status,
-        stageView: s.stageView || 'swarm',
-        qualityTier: s.qualityTier,
-        reducedMotion: s.reducedMotion,
-      }),
-      composer: (s) => ({
-        entryMode: s.entryMode,
-        roles: s.roles,
-        sessions: s.sessions,
-        workspaces: s.workspaces,
-        selectedSessionId: s.selectedSessionId,
-        selectedWorkspace: s.selectedWorkspace,
-        projectLabel: s.projectLabel,
-      }),
-      orchestratorChat: (s) => ({
-        status: s.status,
-        jobs: s.status?.jobs || [],
-        missions: s.status?.missions || null,
-        events: s.events || [],
-        recentEvents: s.recentEvents || [],
-        sessions: s.sessions || [],
-        selectedSessionId: s.selectedSessionId,
-        entryMode: s.entryMode,
-        optimisticChat: s.optimisticChat || [],
-        progression: s.progression || null,
-      }),
-      layout: (s) => ({
-        activeRailTab: s.activeRailTab || 'chat',
-        activeMonitorTab: s.activeMonitorTab || 'ledger',
-        stageView: s.stageView || 'swarm',
-      }),
-      drawer: (s) => s.drawer,
-      release: (s) => s.release,
-      toast: (s) => s.toast,
-    },
+    selectors: buildSelectors(),
   }
 }

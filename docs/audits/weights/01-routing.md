@@ -9,6 +9,20 @@
 Kein Code geändert. Jede Aussage unten hat eine Datei:Zeile. Wo etwas fehlt, steht
 das ausdrücklich als „existiert nicht".
 
+> **Nachprüfung 2026-12-07 gegen `main` (HEAD `cb4deaa`).** Research-Momentaufnahme
+> vom 2026-12-06; die Zeilenanker unten gelten für den damaligen Baum und sind nach der
+> Modularisierung (#17–#20) **[historisch]**. Was sich seither geändert hat:
+>
+> | Aussage unten | Ist auf `main` | Beleg |
+> | --- | --- | --- |
+> | „Pool-Score und `weight_updated_at` fehlen" | überholt | `weight_updated_at` existiert nicht mehr (heute `profile_updated_at`, `db/schema.mjs:219`); ein Modellgewicht ist in der UI pflegbar und beschriftet (`ui/config.js:61,109`) |
+> | „kein Metrik-/Report-Modul" | erledigt | `factory/lib/metrics.mjs`, `factory/report-weights.mjs` |
+> | „`model_scores`-Vektor mit fünf Dimensionen" | überholt | sechs Dimensionen inkl. `contractValidity` (`routing-policy.mjs:10`) |
+> | „429 zählt als Modellfehlschlag" | erledigt (S4) | `job-ledger.mjs` zählt Job-Ergebnisse, nicht Provider-Versuche |
+>
+> Offen bleibt, was hier offen steht: **benannte Pools mit eigenem Gewicht je
+> (Pool, Modell)** — 0 Treffer für `model_pools`/`model_pool_members` in `factory/`.
+
 ---
 
 ## 1. Ist-Zustand: jede Zahl, die eine Gewichtung ist

@@ -1610,3 +1610,88 @@ sie zu einem Sammellauf, in dem eine Zeile zwischen vierzig untergeht.
 - **Grenzen:** Der Tiefenlauf selbst ist **nicht** gefahren worden — er dauert
   Minuten und ist per Definition manuell. Belegt ist die Auswahl (Probe) und der
   E2E-Einzellauf als kontrollierter Benchmark.
+
+## Orchestrator-Runde: Doku-Fehler gehärtet (2026-12-07)
+
+Auftrag war Pull `main`, Merge des UI-Branches und Weiterarbeit an den
+**dokumentierten** Fehlern. Ergebnis in drei Zeilen: `main` war schon da, der
+UI-Branch war schon gemergt, die Doku log an mehreren Stellen.
+
+- [x] **`pull main` war ein No-Op.** `HEAD` und `FETCH_HEAD` (`branch 'main'` von
+  `vannon091118/agent-factory`) sind beide `cb4deaa`; `git rev-list --count
+  FETCH_HEAD..HEAD` = 0. Der lokale Ref `main` ist ein veralteter Vorfahre, es
+  fehlt kein Inhalt.
+- [x] **UI-Branch ist bereits gemergt.** `08798bc` („Merge
+  origin/feat/living-studio-ui: Smart Router, Skill-Telemetrie und L4") liegt in
+  `HEAD` (`git branch --contains 08798bc`); ein Ref `*living*` existiert nicht
+  mehr. Die UI-Folgearbeiten (Bühne-Priming, Level-Selektor, Doppel-ID) stehen
+  als `7af6a4c`/`cb4deaa` dahinter.
+- [x] **Bewusst nicht gemergt:** die lokalen Branches `feat/s1-single-router`
+  (87 Dateien, +5374/−315 gegen `HEAD`) und `feat/model-pool-live-ui`
+  (18 Dateien, +331/−99). Beide sind fremder, nicht abgenommener Stand; ein
+  Merge wäre eine Inhaltsentscheidung, keine Doku-Arbeit.
+- [x] **Vier dokumentierte Fehler sind auf `main` erledigt, die Doku sagte noch
+  „offen":**
+  - Inbox-Eskalation: `factory/lib/orchestrator/api.mjs:73–84` ruft
+    `raiseEscalation` mit `cause: input_unclassified:<id>`, `owner` und
+    `nextAction`; `classifyForJob` selbst bleibt Event-only, die Eskalation hängt
+    am HTTP-Pfad.
+  - `spawnSync` unter dem Missions-Lock: Release-Git läuft über
+    `execFileAsync` (`factory/lib/release/git.mjs:24`), `spawnSync` steht nur
+    noch im Kommentar (`:2`, `:16`), der Aufrufer awaited
+    `prepareMissionRelease` (`factory/lib/mission/advance.mjs:71–72`).
+  - RPM-Fenster: `DEFAULT_WINDOW_MS = 60000` (`factory/lib/router.mjs:23–24`),
+    `keyWaitCapMs` default 60000 (`factory/lib/llm/keys.mjs:34–36`); Regression
+    `factory/test/rpm-window.mjs`.
+  - Contract-Evidenz: `evidenceProblem` (`factory/lib/domain/contract.mjs:161`)
+    prüft Pfad/Existenz statt nur Feldlänge.
+- [x] **Doku in dieser Runde nachgezogen:** `todo.md` (Orchestrator-Block,
+  CI-/Doku-Gate-Falschaussagen, Zahlen-Drift), `README.md`,
+  `docs/weights.md`, `docs/ARCHITEKTUR.md` (Inbox-Zeile, Chromium-Aussage),
+  `docs/audits/routing/{S1,S2,S4,up-down}.md` und
+  `docs/audits/weights/{01-routing,04-typography-ui,06-evaluation,PHASE-1}.md`
+  (je ein Nachprüfungs-Block mit Belegtabelle), `factory/ui/DESIGN.md`
+  (Abnahmetabelle der UI-Fehler).
+- **Widerspruch, damals offen (historisch):** der Messblock
+  `docs/audits/testkette/metrics.json` trug im Feld `gate` damals weiterhin
+  `fail: mission, mission.release_ready, mission.release_evidence` aus einem
+  Lauf gegen einen 83-Modul-Baum, während `node factory/test/mission.mjs` auf
+  `cb4deaa` mit `30/30` und Exit 0 endete. Die Zahl wurde **nicht** per Hand
+  überschrieben, sondern durch einen neuen Lauf ersetzt (siehe Nachtrag).
+- **Grenzen damals (historisch):** `npm test` war in jener Teilrunde nicht
+  gelaufen (keine `node_modules` im Checkout); belegt waren Einzelsuiten
+  (`mission` 30/30) und `npm run test:docs` (Exit 0).
+
+### Nachtrag: Tiefenlauf gemessen, Widerspruch aufgelöst (2026-12-07)
+
+Dieselbe Runde hat die Abhängigkeiten installiert, den Tiefenlauf auf diesem
+Baum gefahren und den Messblock über den vorgesehenen Weg regeneriert
+(`npm run docs:metrics --from-log`, keine handgeschriebene Zahl).
+
+- [x] **Messblock ist aktuell.** Quelle ist jetzt ein Lauf dieses Baums;
+  `gate` steht auf `pass_with_environment_gaps` statt auf dem alten
+  `fail: mission…`. Der alte 83-Modul-Stand ist damit Geschichte, nicht Wahrheit.
+- [x] **Gate und Tiefenlauf sind getrennt belegt.** `npm test` (60-s-Gate) endet
+  mit Exit 0 und ohne Fehlschlag; der Tiefenlauf (`npm run test:deep`) endet
+  nach Behebung der dokumentierten Fehler mit `pass_with_environment_gaps`.
+  Die Zahlen stehen **nur** im Messblock (`metrics.json` und
+  `runner-messung.md`), nicht hier — sonst läuft dieses Archiv beim nächsten
+  Lauf wieder gegen die eigene Quelle.
+- [x] **Die drei FAIL-Zeilen sind Umgebungslücken, keine Produktfehler:**
+  `release.branch_binding` (`gh` fehlt), `release.api.lauf` und
+  `responsive.chromium` (Chromium ohne `libglib`). Die Belegzeilen stehen im
+  Log, nicht in der Prosa.
+- [x] **Behoben wurden in derselben Runde:** Bühnen-Bootstrap gegen das
+  Test-Mini-DOM (`factory/ui/buehne.js`, `factory/test/model-pool-ui.mjs`),
+  Roh-Toast → `showError` (`factory/ui/drawer.js`), 13 ASCII-Umlaute in sieben
+  UI-Modulen, Shim-Selbstrekursion in `factory/test/release-lock.mjs`,
+  L4-Standard in `factory/test/release-api.mjs`/`factory/test/e2e.mjs`,
+  `roles`-Zweig in `factory/test/routing-metrics.mjs`, XP-Erwartung aus dem
+  Ledger in `factory/test/progression.mjs`, Sanitizer-Reihenfolge in
+  `factory/lib/skills.mjs` (Risikoprüfung vor dem Kürzen) sowie die
+  Prüfungszähler in `factory/test/context-recovery.mjs` und
+  `factory/test/edit-required.mjs`.
+- **Ehrliche Grenze dieses Nachtrags:** Die Messung hängt am Browser-Cache
+  außerhalb des Repos (`~/.cache/ms-playwright`); Chromium-Existenz ist kein
+  Beweis für Lauffähigkeit (`factory/test/responsive-ui.mjs:57` prüft nur die
+  Existenz). Ein echter GitHub-Remote-Lauf bleibt unbelegt.

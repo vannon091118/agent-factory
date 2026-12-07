@@ -1,4 +1,2 @@
-# Wandzeit des Laufs in merge-verify.log
-# Kommando: node factory/test/verify.mjs --jobs 4
-# Datum: 2026-12-06
-wall_ms=75534
+# Datum: 2026-12-07
+wall_ms=31755

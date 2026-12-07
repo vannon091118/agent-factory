@@ -1,3 +1,6 @@
+// Kein Runner-Fall: Demo-Seeder ohne PASS/FAIL-Vertrag. Er startet eine
+// Wegwerf-Instanz und schreibt `factory/test/.tmp/demo.db`; bewusst nicht in
+// `factory/test/suites.mjs`.
 // Seedet eine Demo-Instanz auf Port 7718 gegen den persistenten Stub (7810).
 import path from 'node:path'
 import { spawn } from 'node:child_process'

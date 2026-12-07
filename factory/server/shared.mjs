@@ -1,0 +1,114 @@
+// Gemeinsame Ableitungen des Daemons: Bindung, Token-Gate, Same-Origin,
+// PID-Datei und DB-Label. Der Einstieg bleibt factory/server.mjs; hier stehen
+// nur die Werte, die mehr als eine Route-Gruppe braucht.
+import path from 'node:path'
+import { timingSafeEqual } from 'node:crypto'
+import { config, ROOT } from '../lib/store.mjs'
+import { dbInfo } from '../lib/db.mjs'
+
+export const PORT = Number(process.env.FACTORY_PORT || process.env.PORT || config.port || 7717)
+export const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
+// Auth fuer mutierende Routen. Bisher schuetzte nur der Same-Origin-Guard, und
+// der steigt ohne Origin-Header sofort aus: `curl` auf denselben Host schrieb
+// Keys, Jobs und Releases ohne jede Pruefung. Ein Token schliesst genau diese
+// Luecke; auf Loopback bleibt es optional, weil dort nur die eigene Maschine
+// zugreift.
+export const TOKEN = String(process.env.FACTORY_TOKEN || '').trim()
+const LOOPBACK_HOSTS = new Set(['127.0.0.1', '::1', 'localhost'])
+// Platzhalter-Bindungen sind keine Adresse: sie taugen weder als Origin noch
+// als Vergleichswert. `0.0.0.0` in einer Origin ist immer falsch, auch wenn
+// der Prozess genau darauf lauscht.
+export const WILDCARD_HOSTS = new Set(['0.0.0.0', '::', '[::]', ''])
+export const EXPOSED_BIND = !LOOPBACK_HOSTS.has(String(HOST))
+// Der Token wird erzwungen, wo er etwas schuetzt: auf einer exponierten
+// Bindung. Auf Loopback bleibt er freiwillig, weil die UI keinen Token
+// mitsendet und ein erzwungener Token dort nur die eigene Oberflaeche
+// aussperrt. Wer ihn auch lokal will, setzt FACTORY_TOKEN_REQUIRED=1.
+const TOKEN_REQUIRED = String(process.env.FACTORY_TOKEN_REQUIRED || '') === '1'
+export const TOKEN_ENFORCED = Boolean(TOKEN) && (EXPOSED_BIND || TOKEN_REQUIRED)
+// Test-Ausnahme, absichtlich laut und nicht still: nur fuer Suiten, die einen
+// exponierten Bind brauchen, ohne Auth zu testen.
+export const ALLOW_INSECURE_BIND = String(process.env.FACTORY_ALLOW_INSECURE_BIND || '') === '1'
+
+// Pfade relativ zu diesem Modul: es liegt in factory/server/, die Assets
+// weiterhin in factory/ui/ und factory/lib/. Die URLs bleiben absolut, damit
+// readFile sie ohne Zwischenschritt nimmt.
+export const UI = new URL('../ui/index.html', import.meta.url)
+export const UI_L4 = new URL('../ui/l4.html', import.meta.url)
+export const UI_CSS = new URL('../ui/theme.css', import.meta.url)
+export const UI_JS = new URL('../ui/app.js', import.meta.url)
+export const RELEASE_DOMAIN_JS = new URL('../lib/domain/release.mjs', import.meta.url)
+export const WEIGHTING_JS = new URL('../lib/weighting.mjs', import.meta.url)
+export const SHARED_DOMAIN_JS = new URL('../shared/domain.mjs', import.meta.url)
+
+// Die UI laeuft auf derselben Origin; ein fremder Browser-Tab soll keine Jobs,
+// Freigaben oder Keys schreiben. Verglichen wird gegen die gebundene Adresse,
+// nicht gegen den angreifbaren Host-Header (DNS-Rebinding).
+export const SAME_ORIGIN_HOSTS = new Set([
+  // Nur eine echte Bindungsadresse ist eine Origin. Wildcards fliegen raus.
+  ...(WILDCARD_HOSTS.has(String(HOST)) ? [] : [`${HOST}:${PORT}`]),
+  `127.0.0.1:${PORT}`,
+  `localhost:${PORT}`,
+  `[::1]:${PORT}`,
+  `::1:${PORT}`,
+  // Preview-/LAN-Origins kommen ausschliesslich aus einer expliziten Liste.
+  // Der Host-Header bleibt unbenutzt: ein DNS-Rebinding darf sich hier nicht
+  // selbst erlauben, nur weil es den Host-Header faelscht.
+  ...String(process.env.FACTORY_EXTRA_ORIGINS || '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean),
+])
+
+// Zeitkonstanter Vergleich: ein Token darf nicht ueber Antwortzeiten ratbar
+// werden. Laengen ungleich ist sofort falsch, das ist kein Geheimnis.
+function sameSecret(given, expected) {
+  const a = Buffer.from(String(given || ''))
+  const b = Buffer.from(String(expected || ''))
+  return a.length === b.length && a.length > 0 && timingSafeEqual(a, b)
+}
+
+export function requireToken(req) {
+  if (!TOKEN_ENFORCED) return
+  const header = String(req.headers.authorization || '')
+  const bearer = header.toLowerCase().startsWith('bearer ') ? header.slice(7).trim() : ''
+  const direct = String(req.headers['x-factory-token'] || '').trim()
+  const given = bearer || direct
+  if (!given || !sameSecret(given, TOKEN)) {
+    throw Object.assign(new Error('Token fehlt oder ungueltig'), { code: 'forbidden' })
+  }
+}
+
+export function requireSameOrigin(req) {
+  const origin = req.headers.origin
+  if (!origin) return
+  if (String(req.headers['sec-fetch-site'] || '').toLowerCase() === 'cross-site') {
+    throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
+  }
+  let host = null
+  let hostname = null
+  try {
+    const parsed = new URL(origin)
+    host = parsed.host
+    hostname = parsed.hostname
+  } catch {}
+  // Eine Wildcard ist keine Origin, egal was in der Allowlist steht.
+  if (WILDCARD_HOSTS.has(String(hostname)) || WILDCARD_HOSTS.has(String(host))) {
+    throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
+  }
+  if (!host || !SAME_ORIGIN_HOSTS.has(host)) {
+    throw Object.assign(new Error('Origin nicht erlaubt'), { code: 'forbidden' })
+  }
+}
+
+// Die PID-Datei liegt neben der DB. Sie wird erst beim Listen bzw. beim Signal
+// geschrieben, deshalb ist der Pfad eine Funktion und keine Konstante: zum
+// Importzeitpunkt hat init() die DB noch nicht geoeffnet.
+export function pidFile() {
+  return path.join(path.dirname(dbInfo().file), 'pid.json')
+}
+
+export function dbLabel() {
+  const rel = path.relative(ROOT, dbInfo().file)
+  return rel.startsWith('..') ? dbInfo().file : rel
+}

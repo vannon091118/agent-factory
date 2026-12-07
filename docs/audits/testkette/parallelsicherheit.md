@@ -249,7 +249,7 @@ in diesem Lauf nicht eingetreten. Sie bleibt ein Rennen.
    Preflight-`EADDRINUSE` als klare Fehlermeldung ist billiger als ein
    Health-Timeout.
 5. Der Runner darf die `EXPECTED`-Zahlen nicht aus dem Parallelmodus ableiten:
-   je Suite bleibt die Zahl aus `suites.mjs:14–50` verbindlich. Ein
+   je Suite bleibt die Zahl aus `suites.mjs` (`EXPECTED`) verbindlich. Ein
    PASS-Zähler pro Kind, kein globaler Deckel.
 
 ## 5. Zeitersparnis — Rechnung mit ausgewiesenem Restrisiko

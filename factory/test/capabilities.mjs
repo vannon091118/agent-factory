@@ -23,6 +23,11 @@ const ok = (name, condition, detail = '') => {
 }
 const future = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString()
 const past = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()
+// Der Expiry-Fall injiziert eine feste Uhr. Ein "past" relativ zu Date.now()
+// wäre gegen diese Uhr je nach Rechnerzeit in der ZUKUNFT — der Fall hätte
+// sich also selbst entwaffnet. Ablaufdaten deshalb aus derselben Uhr ableiten.
+const CLOCK = new Date('2026-12-05T12:00:00.000Z')
+const expiredAgainstClock = new Date(CLOCK.getTime() - 24 * 60 * 60 * 1000).toISOString()
 
 try {
   const { getProvider, providerModel } = await import('../lib/providers.mjs')
@@ -63,15 +68,15 @@ try {
     maxTokens: 100_000,
     capabilities: {
       profileVersion: 7,
-      updatedAt: past,
-      expiresAt: past,
+      updatedAt: expiredAgainstClock,
+      expiresAt: expiredAgainstClock,
       source: 'test-expired',
       trust: 'declared',
       maxOutputTokens: 100_000,
       outputReservation: 100_000,
       rpmLimit: 1000,
     },
-  }, 'expired-model', { now: new Date('2026-12-05T12:00:00.000Z') })
+  }, 'expired-model', { now: CLOCK })
   ok('capability.expired_fallback', expired.expired && expired.trust === 'expired' && expired.contextWindow === CONSERVATIVE_CAPABILITY.contextWindow && expired.maxInputTokens === 24576, JSON.stringify({ ctx: expired.contextWindow, input: expired.maxInputTokens, trust: expired.trust }))
   ok('capability.expired_no_infinity', Number.isFinite(expired.maxInputTokens) && expired.rpmLimit === 20, String(expired.rpmLimit))
   ok('capability.expired_visible_field', expired.unknownFields.includes('profileExpired'))

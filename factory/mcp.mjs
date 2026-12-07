@@ -1,6 +1,7 @@
 // MCP-Server (stdio, JSON-RPC 2.0). Kein SDK, keine Abhaengigkeit.
 // Startet den Daemon bei Bedarf selbst und spricht danach nur HTTP.
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import readline from 'node:readline'
 import { config } from './lib/store.mjs'
@@ -8,7 +9,7 @@ import { config } from './lib/store.mjs'
 const PORT = Number(process.env.FACTORY_PORT || config.port || 7717)
 const BASE = `http://127.0.0.1:${PORT}`
 
-const TOOLS = [
+const RAW_TOOLS = [
   {
     name: 'factory_status',
     description: 'Status des Daemons: laufender Job, Queue, letzte Jobs, Board-Zaehler, Rollenmodi.',
@@ -39,7 +40,7 @@ const TOOLS = [
   },
   {
     name: 'factory_mission',
-    description: 'Startet eine autonome Mission (Planung, Review, Implementierung, Haertung, Endabnahme) ueber den persistenten Orchestrator. Push wird ohne Repo/Freigabe als blocked gemeldet, nicht ausgefuehrt.',
+    description: 'Startet eine autonome Mission (Planung, Review, Implementierung, Haertung, Endabnahme) ueber den persistenten Orchestrator. Push wird ohne Repo/Freigabe als blocked gemeldet, nicht ausgefuehrt. sessionId kommt aus factory_session (anlegen) oder factory_missions (bestehende lesen); ohne gueltige ID antwortet der Daemon mit 400.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -189,6 +190,40 @@ const TOOLS = [
   },
 ]
 
+// Version und Name kommen aus package.json, nicht aus einer zweiten Wahrheit im
+// Code. Ein MCP-Client vergleicht serverInfo.version mit dem Paket, das er
+// eingebunden hat; eine hartkodierte Zahl driftet garantiert.
+const PKG = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'))
+const SERVER_VERSION = String(PKG.version || '0.0.0')
+const SERVER_NAME = 'factory-daemon'
+
+// Kurzanleitung fuer LLM-Clients: ohne sie muss ein Modell die 19 Werkzeuge
+// raten und schickt Missverstaendnisse als Fehler statt als Frage.
+const INSTRUCTIONS = [
+  'FACTORY steuert einen lokalen Agenten-Daemon ueber HTTP; dieses MCP-Interface ist der einzige Zugang.',
+  'Reihenfolge fuer Missionsarbeit: factory_status lesen, mit factory_session eine Session anlegen, dann factory_mission mit goal und sessionId starten.',
+  'Job-Auftraege: factory_enqueue(role, task) schreibt in die Queue; factory_job(id) liest Ergebnis und Contract.',
+  'Board: factory_board_read zum Abrufen, factory_board_ack zum Bestaetigen, factory_board_post mit body (author oder role angeben, sonst bleibt der Absender anonym).',
+  'Schreibende Werkzeuge (patches apply, role_swap, agent_spawn, mission) brauchen einen gueltigen Zustand; Fehler kommen als JSON-RPC-Ergebnis mit isError und einem erklaerenden Text, nicht als Transportabbruch.',
+  'Schema-Vertrag: jedes inputSchema schliesst unbekannte Felder aus (additionalProperties: false); die required-Liste ist vollstaendig.',
+].join('\n')
+
+// Ein Schema, das "keine unbekannten Felder" behauptet, muss das auch deklarieren.
+function closeSchema(tool) {
+  const schema = tool.inputSchema || { type: 'object', properties: {} }
+  return {
+    ...tool,
+    inputSchema: {
+      ...schema,
+      properties: schema.properties || {},
+      required: Array.isArray(schema.required) ? schema.required : [],
+      additionalProperties: false,
+    },
+  }
+}
+
+const TOOLS = RAW_TOOLS.map(closeSchema)
+
 async function api(path, options = {}) {
   // Die HTTP-Grenze verlangt auf exponierter Bindung einen Token; ohne diesen
   // Header war jeder MCP-Write dort 403. Der Wert bleibt in der Umgebung und
@@ -318,9 +353,13 @@ rl.on('line', async (line) => {
       jsonrpc: '2.0',
       id: msg.id,
       result: {
-        protocolVersion: '2024-11-05',
+        // Die Version des Clients wird gespiegelt; nur wenn er keine schickt,
+        // faellt der Server auf die Basisversion zurueck. Eine feste Antwort
+        // laesst neuere Clients die Session verwerfen.
+        protocolVersion: String(msg.params?.protocolVersion || '2024-11-05'),
         capabilities: { tools: { listChanged: false } },
-        serverInfo: { name: 'factory-daemon', version: '0.1.0' },
+        serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
+        instructions: INSTRUCTIONS,
       },
     })
   }

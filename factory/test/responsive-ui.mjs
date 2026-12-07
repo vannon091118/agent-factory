@@ -148,8 +148,32 @@ const probeL4 = async (width, height) => {
   return metrics
 }
 
+// Existenz ist kein Beweis fuer Lauffaehigkeit: liegt das Binary im Cache,
+// fehlt aber eine Shared Library (libglib-2.0.so.0), wirft launch() eine
+// unbehandelte Exception — der Lauf endet dann mit 0 PASS/0 FAIL und ohne
+// FAIL-Zeile. Der Log-Parser (`docs-metrics --from-log`) verlangt aber genau
+// so viele FAIL-Zeilen wie die SUMMARY nennt. Deshalb: ein Startfehler wird
+// EINE ehrliche FAIL-Zeile, keine stille Nullnummer.
+let launchError = null
 try {
   browser = await chromium.launch()
+} catch (error) {
+  launchError = error
+}
+if (launchError) {
+  const reason = String(launchError?.message ?? launchError)
+    .split('\n')
+    .map((line) => line.trim())
+    .find(Boolean) ?? 'unbekannter Startfehler'
+  ok('responsive.chromium', false,
+    `Chromium startet nicht: ${reason} — Umgebungsloesung: npm run test:ui:install, fehlende Shared Library (z. B. libglib-2.0.so.0)`)
+  // Kein finally hier drueber: stopServer() raeumt vollstaendig auf (Kill,
+  // Wartezeit, TMP), danach ist der Prozess fertig. browser ist undefined.
+  await stopServer()
+  process.exit(1)
+}
+
+try {
   const mobile = await probe(390, 844)
   ok('responsive.mobile_signature',
     mobile.display !== 'none' &&

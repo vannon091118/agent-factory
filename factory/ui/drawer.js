@@ -188,7 +188,7 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
             await openAgent(aid)
           } catch (error) {
             btn.disabled = false
-            toast('Fusion fehlgeschlagen: ' + error.message)
+            showError(error, 'Fusion fehlgeschlagen')
           }
         })
       })
@@ -208,7 +208,7 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
             await openAgent(agent.id)
           } catch (error) {
             btn.disabled = false
-            toast('Skill-Outjob fehlgeschlagen: ' + error.message)
+            showError(error, 'Skill-Outjob fehlgeschlagen')
           }
         })
       })
@@ -228,7 +228,7 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
             await openAgent(aid)
           } catch (error) {
             btn.disabled = false
-            toast('Auto-Fusion fehlgeschlagen: ' + error.message)
+            showError(error, 'Auto-Fusion fehlgeschlagen')
           }
         })
       })

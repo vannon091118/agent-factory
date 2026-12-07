@@ -161,11 +161,21 @@ try {
   // Zwei synthetische Pfade, zwei Aussagen: ein laufender Job ohne Instanz darf
   // 'active' tragen (die Rolle arbeitet), eine deklarierte Rolle ohne Agent nicht.
   // Geprueft wird der roles-Zweig, nicht die ganze Datei.
-  const graphSrc = await readFile(path.join(ROOT, 'factory', 'ui', 'graph.js'), 'utf8')
-  const declaredBranch = /for \(const role of roles\) nodes\.push\(\{[^}]*\}\)/.exec(graphSrc)
+  // Der Zweig wanderte mit dem UI-Split von `graph.js` nach `scene.js`; die
+  // L4-Buehne rechnet dieselbe Wahrheit in `l4-scene.js`. Beide Quellen werden
+  // geprueft, sonst zeigt der Test ins Leere, sobald die Szene erneut umzieht.
+  const sceneSources = await Promise.all(
+    ['scene.js', 'l4-scene.js'].map((file) => readFile(path.join(ROOT, 'factory', 'ui', file), 'utf8')),
+  )
+  const declaredBranches = sceneSources
+    .map((src) => /for \(const role of roles\)[\s\S]{0,80}?nodes\.push\(\{[^}]*\}\)/.exec(src))
+    .filter(Boolean)
   ok('metrics.ui_no_fake_active',
-    Boolean(declaredBranch) && /state: 'declared'/.test(declaredBranch[0]) && !/state: 'active'/.test(declaredBranch[0]),
-    declaredBranch ? declaredBranch[0].slice(0, 120) : 'roles-Zweig nicht gefunden')
+    declaredBranches.length === sceneSources.length &&
+    declaredBranches.every((branch) => /state: 'declared'/.test(branch[0]) && !/state: 'active'/.test(branch[0])),
+    declaredBranches.length
+      ? declaredBranches.map((branch) => branch[0].slice(0, 100)).join(' | ')
+      : 'roles-Zweig nicht gefunden')
 } finally {
   daemon.kill('SIGTERM')
   await sleep(300)

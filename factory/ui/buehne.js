@@ -10,6 +10,36 @@ const LETTER_MS = 8200
 const IDENTITY_POLL_MS = 12000
 const ROTATE_MS = 8000
 
+// Anhaengen ohne Annahme ueber die DOM-Stufe: ein echter Browser hat
+// appendChild, minimale DOM-Attrappen (Test-Shims, Headless-Laeufe) teils nur
+// append oder prepend. Fehlt alles, bleibt der Knoten lose statt zu werfen —
+// die Buehne ist eine Sicht, kein Startblocker fuer den Leitstand.
+function attach(parent, node) {
+  if (!parent || !node) return false
+  if (typeof parent.appendChild === 'function') {
+    parent.appendChild(node)
+    return true
+  }
+  if (typeof parent.append === 'function') {
+    parent.append(node)
+    return true
+  }
+  if (typeof parent.prepend === 'function') {
+    parent.prepend(node)
+    return true
+  }
+  return false
+}
+
+// querySelector mit Rueckfall: minimale DOM-Attrappen (Headless-Laeufe) kennen
+// teils nur querySelectorAll. Beide sind Standard, das Ergebnis ist dasselbe.
+function pick(root, selector) {
+  if (!root) return null
+  if (typeof root.querySelector === 'function') return root.querySelector(selector)
+  if (typeof root.querySelectorAll === 'function') return root.querySelectorAll(selector)[0] || null
+  return null
+}
+
 export function createBuehne({ view, statusCache } = {}) {
   const previousLevels = new Map()
   const seenLetters = new Set()
@@ -31,14 +61,14 @@ export function createBuehne({ view, statusCache } = {}) {
     <div class="letter-layer" id="letter-layer" aria-hidden="true"></div>
     <div class="level-popups" id="level-popups" aria-live="polite"></div>`
   const panel = $('p-net')
-  ;(panel || document.body).appendChild(host)
+  attach(panel || document.body, host)
 
-  const textCard = host.querySelector('#buehnen-text')
-  const textLine = textCard?.querySelector('.bt-line')
-  const textQuote = textCard?.querySelector('.bt-quote')
-  const textMeta = textCard?.querySelector('.bt-meta')
-  const letterLayer = host.querySelector('#letter-layer')
-  const popupLayer = host.querySelector('#level-popups')
+  const textCard = pick(host, '#buehnen-text')
+  const textLine = pick(textCard, '.bt-line')
+  const textQuote = pick(textCard, '.bt-quote')
+  const textMeta = pick(textCard, '.bt-meta')
+  const letterLayer = pick(host, '#letter-layer')
+  const popupLayer = pick(host, '#level-popups')
 
   function paintStage(entry) {
     if (!entry || !textCard) return
@@ -91,7 +121,7 @@ export function createBuehne({ view, statusCache } = {}) {
     node.innerHTML = `
       <span class="lp-glyph" aria-hidden="true">${esc(info?.glyph || '◆')}</span>
       <span class="lp-copy"><b>${esc(info?.name || role)}</b><span>Level ${Number(level) || 1}</span></span>`
-    popupLayer.appendChild(node)
+    attach(popupLayer, node)
     setTimeout(() => node.remove(), LEVEL_POPUP_MS)
   }
 
@@ -117,7 +147,7 @@ export function createBuehne({ view, statusCache } = {}) {
         <span class="letter-route">${esc(shortText(from, 22))} <i>→</i> ${esc(shortText(to, 22))}</span>
         <span class="letter-text">${esc(shortText(text, 110))}</span>
       </span>`
-    letterLayer.appendChild(node)
+    attach(letterLayer, node)
     setTimeout(() => node.remove(), LETTER_MS)
   }
 

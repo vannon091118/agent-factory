@@ -156,9 +156,17 @@ try {
   failed += 1
   console.log(`FAIL  cancel.setup — ${error.message}`)
 } finally {
+  // Auf das echte Ende warten, nicht auf `daemon.killed`: das Flag ist schon
+  // nach dem Senden des Signals true. Der Daemon schreibt beim Herunterfahren
+  // noch seine Identitaets-CSV; wer vorher raeumt, hinterlaesst genau diesen
+  // Rest (`agent-identities.csv`) im Baum.
+  const exited = new Promise((resolve) => daemon.once('exit', resolve))
   daemon.kill('SIGTERM')
-  await sleep(300)
-  if (!daemon.killed) daemon.kill('SIGKILL')
+  const graceful = await Promise.race([exited.then(() => true), sleep(5000).then(() => false)])
+  if (!graceful) {
+    daemon.kill('SIGKILL')
+    await Promise.race([exited.then(() => true), sleep(2000).then(() => false)])
+  }
   stub.close()
   await rm(TMP, { recursive: true, force: true })
 }

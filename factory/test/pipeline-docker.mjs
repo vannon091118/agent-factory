@@ -1,3 +1,6 @@
+// Nicht im Runner: braucht Docker. Ohne Binary endet `spawnSync docker` mit
+// ENOENT (Lauf 2026-12-07: Exit 1, "Docker-Build nicht startbar: spawnSync
+// docker ENOENT"); die Containerabnahme bleibt `docker=skip`.
 // Pipeline-Smoke-Run gegen den laufenden Docker-Daemon.
 // Schreibt keine lokale DB und keine Testartefakte: Jobs und Board liegen im
 // Docker-Volume; die Auswertung wird nur auf stdout ausgegeben.

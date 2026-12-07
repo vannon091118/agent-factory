@@ -7,8 +7,9 @@ Analyse. Die zwei danach beauftragten Reparaturen sind unten als erledigt markie
 > **Branch-Protokoll, keine Ist-Quelle für `main`.** Dieser Audit entstand auf
 > `feat/s1-single-router`. Die Modularisierung (#18–#20) hat die Dateien seither
 > geteilt; die Zeilenanker gelten für den damaligen Branch, nicht für den heutigen
-> Baum. Aktuelle Längen: `mission.mjs` **184** Zeilen, `orchestrator.mjs` **949**,
-> `domain/contract.mjs` **162**. Damit sind alle Anker oberhalb dieser Grenzen
+> Baum. Aktuelle Längen (am 2026-12-07 auf `main` neu gemessen): `mission.mjs` **200**
+> Zeilen, `orchestrator.mjs` **1305**, `domain/contract.mjs` **319**,
+> `release-service.mjs` **388**. Damit sind alle Anker oberhalb dieser Grenzen
 > **[historisch]** und nicht mehr prüfbar.
 >
 > Register der toten bzw. falschen Anker:
@@ -417,3 +418,42 @@ kleine Obergrenze ist eine Betreiberentscheidung und kann keine Provider-Limits 
    `FACTORY_RPM_WINDOW_MS` heute nicht durch, aber wer sie ergänzt, öffnet den Guard still.
 5. Nur **kleinere** Fenster werden abgefangen; ein größerer Override geht ohne Warnung
    durch (semantisch falsch, praktisch ungefährlich).
+
+## 13. Nachprüfung 2026-12-07 auf `main` (HEAD `cb4deaa`)
+
+Der Branch `feat/s1-single-router` ist gemergt (`a1a61ac`, #17 „Routing, Gate, UI und
+Modularisierung auf belegten Stand"). Geprüft wurde der heutige Baum, nicht das
+Branch-Protokoll. Die Zeilenanker oben bleiben **[historisch]**; hier stehen die
+heutigen Belege.
+
+| Offener Punkt aus §12 | Ist auf `main` | Beleg |
+| --- | --- | --- |
+| 1 Docker-Lauf (acht Fälle) | **offen** | kein Docker in dieser Umgebung; weiterhin keine Logs in `docs/evidence/` |
+| 2 `updated_at` ist ms-genau | **offen** | `updated_at TEXT` (`db/schema.mjs:94,159,238`), kein `state_version` |
+| 3 `enqueue()` umgeht die Caps von `job-input` | **erledigt** | `enqueueBatch()` prüft **innerhalb** derselben Transaktion `jobShapeProblem()` und `missionProblem()` (`job-queue.mjs:135-165`) |
+| 4 `self-repair` reicht `FACTORY_RPM_WINDOW_MS` nicht durch | **offen** | `childEnv()` (`self-repair.mjs:38-61`) whitelistet gezielt; `FACTORY_RPM_WINDOW_MS` fehlt (unschädlich, solange es fehlt) |
+| 5 größerer Fenster-Override passiert ohne Warnung | **offen** | `resolveWindowMs()` prüft nur `raw < DEFAULT_WINDOW_MS` (`router.mjs:33`) |
+| Release-Marker schreibt `stage_index = 6` am CAS vorbei | **erledigt** | `release/markers.mjs:51` schreibt `stage_index` mit `WHERE id = ? AND state = ? AND updated_at = ?`; `stage_index` kommt in `release-service.mjs` nicht mehr vor (0 Treffer) |
+| „Evidenz ist ein Längencheck" | **erledigt** | `evidenceProblem()` (`domain/contract.mjs:161`, Anker `:101` ist historisch) verlangt `datei:zeile`, prüft realpath, Baumgrenze und Dateilänge |
+| RPM-Welle >100 Aufrufe/Minute stirbt nach 5 s | **erledigt** | `resolveWindowMs()` (`router.mjs:23-40`) plus `keyWaitMs` als Obergrenze 60000 (`llm/keys.mjs:35`); `node factory/test/rpm-window.mjs` → Exit 0 |
+
+Eigene Läufe dieser Nachprüfung (ohne Netz, ohne `node_modules`):
+
+| Befehl | Ergebnis |
+| --- | --- |
+| `node factory/test/mission.mjs` | Exit 0, **30/30** |
+| `node factory/test/contract-gate.mjs` | Exit 0, **30/30** (dieser Audit nennt 20/20 — die Gates sind seither gewachsen) |
+| `node factory/test/job-ledger.mjs` | Exit 0 |
+| `node factory/test/rpm-window.mjs` | Exit 0 (`rpm.cap_binds` trägt `waitMs`/`retryAfterMs`/`capMs`) |
+| `node factory/test/routing-cooldown.mjs` | Exit 0 |
+| `node factory/test/routing-keyless.mjs` | Exit 0 |
+
+**Nicht** erneut ausgeführt: `session-api`, `delegation-loop`, `e2e`, `verify.mjs`
+(Daemon-/Netzpfade). Die Zahlen in §5 und §8 bleiben der Stand jener Läufe.
+
+**Widerspruch im Messblock (nicht in diesem Scope korrigiert):**
+`docs/audits/testkette/metrics.json` (Stand 2026-12-06) nennt
+`gate: "fail: mission, mission.release_ready, mission.release_evidence"` und
+`PASS=756 FAIL=5 not_run=18`. `node factory/test/mission.mjs` läuft am 2026-12-07
+**30/30 grün** — der Messblock ist damit überholt und braucht einen neuen
+`docs:metrics --from-log`-Lauf aus `docs/audits/testkette/`.

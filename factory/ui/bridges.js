@@ -115,7 +115,7 @@ export function deriveBridges(prev = {}, status = {}, routing = {}, board = {}) 
       kind: 'delegate',
       tone: 'live',
       icon: '⇢',
-      title: delegated.length + (delegated.length === 1 ? ' Auftrag delegiert' : ' Auftraege delegiert'),
+      title: delegated.length + (delegated.length === 1 ? ' Auftrag delegiert' : ' Aufträge delegiert'),
       detail: who.join(' & '),
     })
   }

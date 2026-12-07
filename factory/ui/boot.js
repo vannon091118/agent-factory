@@ -7,6 +7,63 @@ import { closeRelease } from '/ui/release.js'
 import { closeJobTable } from '/ui/jobtable.js'
 import { createEventsClient } from '/ui/events-client.js'
 
+// Tastatur-Regel als reine Funktion: der Test kann echte Ereignis-Objekte
+// uebergeben, ohne Browser. `true` heisst: die Taste wurde verarbeitet.
+// Ctrl/⌘/Alt gehoeren dem Browser; vorher hat Ctrl+R die Seite neu geladen
+// UND die App aktualisiert — das war kein Feature, das war ein Doppelklick.
+export function handleGlobalKey(e, actions = {}) {
+  if (!e || typeof e.key !== 'string') return false
+  if (e.ctrlKey || e.metaKey || e.altKey) return false
+  const target = e.target || null
+  const inField = Boolean(target && (
+    target.matches?.('input, textarea, select') ||
+    target.isContentEditable === true ||
+    target.closest?.('[role="textbox"], [contenteditable="true"], [contenteditable=""]')
+  ))
+  if (inField) {
+    // Ein offenes Freigabefenster schliesst auch aus dem Commit-Feld.
+    if (e.key === 'Escape' && !actions.closeRelease?.() && !actions.closeJobTable?.()) target.blur?.()
+    return true
+  }
+  if (e.key === 'Enter' && target?.dataset?.job) { actions.openJob?.(target.dataset.job); return true }
+  if ((e.key === 'Enter' || e.key === ' ') && target?.dataset?.thread) {
+    e.preventDefault?.()
+    actions.openThread?.(target.dataset.thread)
+    return true
+  }
+  switch (e.key) {
+    case '/': e.preventDefault?.(); actions.focusTask?.(); return true
+    case 'Escape':
+      actions.closeDrawer?.()
+      actions.closeRelease?.()
+      actions.closeJobTable?.()
+      return true
+    case 'r': actions.refresh?.(); return true
+    case 'p': actions.togglePause?.(); return true
+    case '1': case '2': case '3': case '4': case '5': {
+      const section = { 1: 'p-net', 2: 'p-ledger', 3: 'p-board', 4: 'p-trace', 5: 'p-routes' }[e.key]
+      e.preventDefault?.()
+      actions.jumpToSection?.(section)
+      return true
+    }
+    case '6': actions.togglePerf?.(); return true
+    default: return false
+  }
+}
+
+// Ein Sprung, der den Fokus wirklich setzt. Vorher nur `scrollIntoView`:
+// Tastatur- und Screenreader-Fokus blieben im Header, waehrend die Seite
+// weiter unten stand. `tabindex="-1"` steht in `index.html` an den Sektionen.
+export function jumpToSection(id) {
+  const el = $(id)
+  if (!el) return false
+  if (typeof el.focus === 'function') {
+    try { el.focus({ preventScroll: true }) } catch { el.focus() }
+  }
+  el.scrollIntoView?.({ block: 'start' })
+  return true
+}
+
 export function createBoot({
   view, refresh, refreshTrace, addEvent, openJob, openThread, closeDrawer, setLastEventId, scheduler = null,
 }) {
@@ -89,39 +146,27 @@ export function createBoot({
 
     $('drawer-close').addEventListener('click', closeDrawer)
 
-    document.addEventListener('keydown', (e) => {
-      if (e.target.matches('input, textarea, select')) {
-        // Ein offenes Freigabefenster schliesst auch aus dem Commit-Feld.
-        if (e.key === 'Escape' && !closeRelease() && !closeJobTable()) e.target.blur()
-        return
-      }
-      if (e.key === 'Enter' && e.target.dataset?.job) { openJob(e.target.dataset.job); return }
-      if ((e.key === 'Enter' || e.key === ' ') && e.target.dataset?.thread) {
-        e.preventDefault()
-        openThread(e.target.dataset.thread)
-        return
-      }
-      if (e.key === '/') { e.preventDefault(); $('task').focus() }
-      if (e.key === 'Escape') { closeDrawer(); closeRelease(); closeJobTable() }
-      if (e.key === 'r') refresh()
-      if (e.key === 'p') $('pause').click()
-      if (e.key === '1') $('p-net').scrollIntoView({ block: 'start' })
-      if (e.key === '2') $('p-ledger').scrollIntoView({ block: 'start' })
-      if (e.key === '3') $('p-board').scrollIntoView({ block: 'start' })
-      if (e.key === '4') $('p-trace').scrollIntoView({ block: 'start' })
-      if (e.key === '5') $('p-routes').scrollIntoView({ block: 'start' })
-      if (e.key === '6') {
+    document.addEventListener('keydown', (e) => handleGlobalKey(e, {
+      focusTask: () => $('task').focus(),
+      refresh,
+      togglePause: () => $('pause').click(),
+      jumpToSection,
+      togglePerf: () => {
         const panel = $('p-perf')
-        if (panel) {
-          panel.hidden = !panel.hidden
-          // Synchron anstossen, damit die Werkbank nicht auf den naechsten
-          // Sekundentakt wartet; der Observer bleibt der Fallback.
-          if (!panel.hidden && typeof CustomEvent === 'function') {
-            document.dispatchEvent(new CustomEvent('werkbank:open'))
-          }
+        if (!panel) return
+        panel.hidden = !panel.hidden
+        // Synchron anstossen, damit die Werkbank nicht auf den naechsten
+        // Sekundentakt wartet; der Observer bleibt der Fallback.
+        if (!panel.hidden && typeof CustomEvent === 'function') {
+          document.dispatchEvent(new CustomEvent('werkbank:open'))
         }
-      }
-    })
+      },
+      closeDrawer,
+      closeRelease,
+      closeJobTable,
+      openJob,
+      openThread,
+    }))
 
     syncDockHeight()
     // Der DOM-Shim der UI-Tests kennt weder window noch ResizeObserver; im Browser

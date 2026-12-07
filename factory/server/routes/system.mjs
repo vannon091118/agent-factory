@@ -1,0 +1,191 @@
+// System- und Konfigurationsrouten: Gesundheitsbild, Laufzeitstatus, Routing,
+// Capabilities, Sessions, Progression, Trace/Events sowie Provider- und
+// Modellpflege. Alle Handler liefern `true`, wenn sie geantwortet haben.
+import { PORT, dbLabel, requireSameOrigin } from '../shared.mjs'
+import { json, bodyOf } from '../../lib/http.mjs'
+import { runsList, status } from '../../lib/orchestrator.mjs'
+import { stream, tail, trace } from '../../lib/trace.mjs'
+import { routingSnapshot } from '../../lib/router.mjs'
+import { envSource } from '../../lib/env.mjs'
+import { activeProviderId, providerStatus } from '../../lib/providers.mjs'
+import { modelScores } from '../../lib/model-router.mjs'
+import { createSession, listSessions } from '../../lib/session-repo.mjs'
+import { capabilitySnapshot, refreshCapabilityMetadata } from '../../lib/capability-store.mjs'
+import { configView } from '../../lib/config-view.mjs'
+import { listWorkspaces } from '../../lib/workspaces.mjs'
+import {
+  deleteKey, fetchProviderModels, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
+} from '../../lib/provider-settings.mjs'
+import { progressionSnapshot } from '../../lib/progression.mjs'
+import { recentSkillActivations } from '../../lib/skills.mjs'
+import { clampCount } from '../../shared/domain.mjs'
+
+export async function systemRoutes({ req, res, url, route }) {
+  if (route === '/api/health') {
+    json(res, 200, {
+      ok: true,
+      pid: process.pid,
+      port: PORT,
+      db: dbLabel(),
+      source: process.env.FACTORY_RUN_SOURCE || 'host',
+    })
+    return true
+  }
+
+  if (route === '/api/runs' && req.method === 'GET') {
+    json(res, 200, { runs: runsList(Number(url.searchParams.get('limit') || 20)) })
+    return true
+  }
+
+  if (route === '/api/status' && req.method === 'GET') {
+    json(res, 200, status())
+    return true
+  }
+
+  if (route === '/api/workspaces' && req.method === 'GET') {
+    const workspaces = listWorkspaces()
+    json(res, 200, {
+      workspaces,
+      configured: workspaces.length > 0,
+      // Leere Konfiguration ist kein stilles Nichts: ein fester, host-pfadfreier
+      // Grund macht den Zustand fuer UI und Tests eindeutig.
+      ...(workspaces.length === 0 ? { reasonCode: 'keine_konfiguration' } : {}),
+      defaultRoot: '/project',
+    })
+    return true
+  }
+
+  if (route === '/api/routing' && req.method === 'GET') {
+    json(res, 200, await routingSnapshot())
+    return true
+  }
+
+  if (route === '/api/model-scores' && req.method === 'GET') {
+    json(res, 200, { scores: modelScores(url.searchParams.get('scope') || null) })
+    return true
+  }
+
+  if (route === '/api/capabilities/refresh' && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const providerId = String(body.provider || activeProviderId())
+    const result = await refreshCapabilityMetadata(providerId)
+    await trace('capabilities.refresh', { provider: providerId, updated: result.updated.length, skipped: result.skipped.length })
+    json(res, 200, result)
+    return true
+  }
+
+  if (route === '/api/capabilities' && req.method === 'GET') {
+    json(res, 200, {
+      capabilities: capabilitySnapshot({
+        provider: url.searchParams.get('provider') || '',
+        model: url.searchParams.get('model') || '',
+      }),
+      // Facts and learned scores stay separate on purpose; this endpoint must
+      // never turn a capability into a quality claim.
+      scoresTable: 'model_scores',
+    })
+    return true
+  }
+
+  if (route === '/api/sessions' && req.method === 'GET') {
+    json(res, 200, { sessions: listSessions() })
+    return true
+  }
+
+  if (route === '/api/sessions' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 201, createSession(await bodyOf(req)))
+    return true
+  }
+
+  // XP/Level stammen aus terminalen DB-/Trace-Fakten, nicht aus UI-Polls.
+  if (route === '/api/progression' && req.method === 'GET') {
+    json(res, 200, progressionSnapshot())
+    return true
+  }
+
+  if (route === '/api/skills/activations' && req.method === 'GET') {
+    json(res, 200, {
+      activations: recentSkillActivations(clampCount(url.searchParams.get('limit'), 30, 1, 100), {
+        jobId: url.searchParams.get('jobId') || null,
+        agentId: url.searchParams.get('agentId') || null,
+      }),
+    })
+    return true
+  }
+
+  if (route === '/api/trace' && req.method === 'GET') {
+    const since = Math.max(0, Number(url.searchParams.get('since') || 0) || 0)
+    json(res, 200, { events: await tail(Number(url.searchParams.get('limit') || 100), since) })
+    return true
+  }
+
+  if (route === '/api/events' && req.method === 'GET') {
+    const headerSince = Number(req.headers['last-event-id'] || 0) || 0
+    const querySince = Number(url.searchParams.get('since') || 0) || 0
+    stream(res, { since: Math.max(0, headerSince, querySince) })
+    return true
+  }
+
+  if (route === '/api/config' && req.method === 'GET') {
+    json(res, 200, configView())
+    return true
+  }
+
+  if (route === '/api/providers' && req.method === 'GET') {
+    json(res, 200, {
+      active: activeProviderId(),
+      source: envSource('FACTORY_PROVIDER'),
+      providers: providerStatus(),
+    })
+    return true
+  }
+
+  if (route === '/api/config/provider' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await setProvider(await bodyOf(req)))
+    return true
+  }
+
+  if (route === '/api/config/key' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await saveKey(await bodyOf(req)))
+    return true
+  }
+
+  const dropKey = route.match(/^\/api\/config\/key\/([^/]+)$/)
+  if (dropKey && req.method === 'DELETE') {
+    requireSameOrigin(req)
+    json(res, 200, await deleteKey(decodeURIComponent(dropKey[1])))
+    return true
+  }
+
+  if (route === '/api/config/test' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await testProviderKey(() => bodyOf(req)))
+    return true
+  }
+
+  // Der Modell-Pool: echte /models-Abfrage plus manuelle Pflege. Die statische
+  // Registry bleibt Default, diese Routen schreiben ausschliesslich das Overlay.
+  if (route === '/api/config/models/fetch' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await fetchProviderModels(await bodyOf(req)))
+    return true
+  }
+
+  if (route === '/api/config/models' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await saveProviderModel(await bodyOf(req)))
+    return true
+  }
+
+  if (route === '/api/config/models/remove' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await removeProviderModel(await bodyOf(req)))
+    return true
+  }
+
+  return false
+}

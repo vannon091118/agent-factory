@@ -7,6 +7,28 @@ Alle Aussagen mit Pfad:Zeile; wo nur Prosa gilt, steht das ausdrücklich dabei.
 > Stand **vor** dem TODO-Split. Die zitierten Abschnitte stehen jetzt in
 > `MILESTONES.md` (Archiv); verbindlich für offene Arbeit ist `todo.md`.
 
+> **Nachprüfung 2026-12-07 gegen `main` (HEAD `cb4deaa`).** Der Harness aus
+> Abschnitt 4 ist inzwischen gebaut, der Bericht ist eine Research-Momentaufnahme vom
+> 2026-12-06. Die Zeilenanker unten gelten für den damaligen Baum.
+>
+> | Aussage in diesem Bericht | Ist auf `main` | Beleg |
+> | --- | --- | --- |
+> | „kein Metrik-/Report-Modul" (Abschnitt 4, Auftrag 1/2) | erledigt | `metrics.mjs:8 routeRegret`, `:23 contractRejectRate`, `:30 contextLossRate`, `:48 tokensPerJob`, `:68 weightImpact`; `factory/report-weights.mjs`; Skript `weights:report` |
+> | „`weight_history`/Vorher-Nachher fehlt" (Abschnitt 3) | erledigt | `model-catalog.mjs:208` schreibt, `report-weights.mjs:56` liest; der Report druckt `weightImpact` |
+> | „`model_scores.vector` hat 5 Dimensionen" (Abschnitt 3) | überholt | 6 Dimensionen inkl. `contractValidity` (`routing-policy.mjs:10`) |
+> | Risiko 1 „keine Qualitätsdrift-Schwelle" | **offen** | 0 Treffer für `routing.degraded` in `factory/` |
+> | Risiko 2 „Routing-Regret wird nie bewertet" | erledigt | `routeRegret()` (`metrics.mjs:8`), verbraucht in `report-weights.mjs:15,84` |
+> | Risiko 3 „Serienfehler über Jobs zählen nicht" | **offen** | 0 Treffer für `quality_drift` in `factory/` |
+> | Risiko 6 „kein Kosten-/Token-Budget" | **offen** | `costOfJob()` fehlt (`metrics.mjs` exportiert 5 Funktionen, keine Kostenfunktion) |
+> | Risiko 7 „Kontextverlust nirgends aggregiert" | erledigt | `session.digest` je Job (`session-repo.mjs:199`), `contextLossRate` aus den Events (`metrics.mjs:30`) |
+> | Risiko 8 „Gewichtsänderung ohne Wirkungsnachweis" | teilweise | `weightImpact()` liefert Vorher/Nachher; kein Rollback |
+> | „`evidence` wird nur auf Existenz geprüft" (Abschnitt 1) | überholt | `evidenceProblem()` (`domain/contract.mjs:161`) prüft `datei:zeile`, realpath, Baumgrenze und Dateilänge |
+>
+> **Zu Abschnitt 5:** die `todo.md:NNN`-Anker sind nach dem TODO-Split wertlos. Die
+> Punkte sind unverändert offen und stehen dort in den Abschnitten „Offen aus
+> abgeschlossenen Aufträgen", „Offene SPEC-Punkte", „Offene DESIGN-Punkte",
+> „Offene CORRECTNESS-Punkte" und „Offene QUALITY-Punkte".
+
 ## 1. Was heute tatsächlich bewertet
 
 | Stufe | Mechanik | Was durchgesetzt wird | Was nur Prosa ist |

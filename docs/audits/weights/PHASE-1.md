@@ -5,6 +5,21 @@ Skills/Prompts, Typografie/UI, Vektor-Retrieval, Eskalation) haben den
 Bestand gelesen; dieser Audit bewertet den daraus gebauten Schnitt, nicht die
 Forschung allein.
 
+> **Nachprüfung 2026-12-07 gegen `main` (HEAD `cb4deaa`).** Status der Aufträge A1–A8:
+>
+> | Auftrag | Status | Beleg |
+> | --- | --- | --- |
+> | A1 Kontextverlust persistieren | erledigt, andere Form | je Digest ein `session.digest`-Trace (`session-repo.mjs:199`), `contextLossRate` aus den Events (`metrics.mjs:30`, `report-weights.mjs:12`); keine eigene Tabelle |
+> | A2 `promptPlan` verdrahten | erledigt | `planSystemPrompt()` (`weighting.mjs:245`), Aufruf `orchestrator.mjs:523` |
+> | A3 verworfene Notizen lesbar | **offen** | `server.mjs:456,460` kennt nur `GET`/`POST /api/sessions`; 0 Treffer für `/notes` |
+> | A4 Circuit-Breaker je Modell | **offen** | `weighting.mjs:273` nennt die Lücke selbst; 0 Treffer für `circuit` in `factory/lib` |
+> | A5 echter Report-Beleg | teilweise | echter Provider-Lauf liegt als `docs/benchmarks/weights-benchmark.md` (nvidia, 06:43Z); ein `weights:report`-Lauf auf der Live-DB ist in `docs/` nicht abgelegt **[VERMUTUNG]** |
+> | A6 Typografie ansehen | **offen** | kein Chromium/Playwright in dieser Umgebung (`node_modules` fehlt, `@playwright/test` nur als devDependency) |
+> | A7 Strafen altern lassen | **offen** | `errorPressure = failures/attempts` bleibt Lebenszeitwert (`routing-policy.mjs:176-178`) |
+> | A8 voller Lauf | teilweise | Messblock `docs/audits/testkette/metrics.json` (`measuredAt 2026-12-06`): `PASS=756 FAIL=5 not_run=18`, `rotation 9/9`; `gh`/Chromium bleiben Umgebungslücken. Der Lauf trägt `gate: "fail: mission, …"`, `mission.mjs` läuft am 2026-12-07 aber **30/30** — der Block ist überholt |
+>
+> Der Score 8.30 bleibt der Stand jener Runde.
+
 ## User-Aufgabe
 
 Gewichte untersuchen und als System nutzbar machen: was wie gewichtet wird,

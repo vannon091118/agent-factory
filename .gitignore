@@ -68,3 +68,4 @@ factory/test/.job-input/
 factory/test/.job-ledger/
 factory/test/.mission-markers-test/
 factory/test/.mission-orphan-test/
+factory/test/.cancel-ledger/

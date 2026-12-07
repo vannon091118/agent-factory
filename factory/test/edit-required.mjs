@@ -10,7 +10,9 @@ import { execTool } from '../lib/tools.mjs'
 import { RELEASE_SCOPES } from '../lib/domain/hierarchy.mjs'
 
 let failed = 0
+let checks = 0
 const ok = (name, condition, detail = '') => {
+  checks += 1
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
 }
@@ -52,5 +54,5 @@ try {
   await rm(root, { recursive: true, force: true })
 }
 
-console.log(failed === 0 ? '\nPASS  edit-required (11 Pruefungen, 0 Fehler)' : `\nFAIL  edit-required (${failed} Fehler)`)
+console.log(failed === 0 ? `\nPASS  edit-required (${checks} Pruefungen, 0 Fehler)` : `\nFAIL  edit-required (${checks} Pruefungen, ${failed} Fehler)`)
 process.exit(failed === 0 ? 0 : 1)

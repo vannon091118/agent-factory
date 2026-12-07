@@ -201,7 +201,13 @@ try {
     async checks(base) {
       const first = await json(base, '/api/jobs', { method: 'POST', body: JSON.stringify({ role: 'thinker', task: 'rpm: erster Job belegt den einzigen Key.' }) })
       const firstDone = await waitJob(base, first.data.id)
-      ok('rpm.first_job_kind', true)
+      // `job_kind` wird vom Server mitgeliefert (`jobs`-Tabelle, Default 'work'):
+      // der erste Job muss ein normaler Arbeitsjob sein, kein Skill-Outjob.
+      // Vorher stand hier `true` — ein Literal, das nie rot werden konnte.
+      // Feld heisst im API-Payload `jobKind` (records.mjs mappt `job_kind`
+      // dorthin), nicht `job_kind`: erster Lauf war mit dem DB-Spaltennamen
+      // rot (`leer`) — Feldname korrigiert, Bedingung bleibt echt.
+      ok('rpm.first_job_kind', firstDone?.jobKind === 'work', String(firstDone?.jobKind || 'leer'))
       ok('rpm.first_job_complete', firstDone?.state === 'complete' && firstDone?.exit === 0, `${firstDone?.state}/${firstDone?.exit}`)
 
       const started = Date.now()

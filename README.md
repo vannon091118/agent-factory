@@ -491,8 +491,6 @@ npm run test:identities   # 25 Prüfungen: Seed, Ton, Pool, CSV, Outjob
 API: `GET /api/identities`, `GET /api/identities/:role/pool`,
 `POST /api/identities/{compress,outjob,update}`.
 
-## Was FACTORY nicht kann
-
 ## Grenzen und Betriebsmodell
 
 FACTORY macht Abläufe nachvollziehbar und erzwingt definierte Übergänge. Sie kann nicht jede inhaltliche Behauptung eines Modells automatisch verifizieren.
