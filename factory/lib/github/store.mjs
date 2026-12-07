@@ -35,7 +35,9 @@ export function checkBranch(value) {
 }
 
 export const repoSlug = (fullName) => checkFullName(fullName).replace('/', '__')
-export const worktreeSlug = (branch) => checkBranch(branch).replace(/\//g, '__')
+// `/` als `%2F` statt als `__`: Branch-Namen duerfen kein `%` enthalten, damit
+// sind `feature/x` und `feature__x` garantiert zwei Verzeichnisse.
+export const worktreeSlug = (branch) => checkBranch(branch).replace(/\//g, '%2F')
 
 export function connection() {
   return get('SELECT login, scopes, connected_at FROM github_connection WHERE id = 1') || null

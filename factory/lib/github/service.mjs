@@ -7,7 +7,7 @@ import { mkdir, rm } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import {
-  connectionToken, listRepos, removeRepo, repoById, repoPaths, saveRepo,
+  connectionToken, listRepos, repoById, repoPaths, saveRepo,
   checkBranch, checkFullName, repoSlug, worktreeSlug, assertInside, REPOS_ROOT, WORKTREES_ROOT,
 } from './store.mjs'
 import { repoInfo } from './api.mjs'
@@ -40,8 +40,10 @@ async function git(args, cwd, { allowFailure = false, timeoutMs = 120000 } = {})
 }
 
 // Authorization per Header, nicht in der URL: ein Token in der Clone-URL
-// landet in `.git/config` und in jeder Fehlermeldung. `http.extraheader` wird
-// nur fuer diesen Aufruf gesetzt und nicht gespeichert.
+// landet in `.git/config` und in jeder Fehlermeldung. `http.extraheader` gilt
+// nur fuer diesen einen Aufruf und wird nicht gespeichert. GitHub akzeptiert
+// diese Basic-Form fuer App- und OAuth-Tokens; gegen ein privates Repo ist
+// der Pfad im README als "von Hand zu bestaetigen" markiert.
 function authArgs(token) {
   if (!token) return []
   const basic = Buffer.from(`x-access-token:${token}`, 'utf8').toString('base64')
@@ -54,21 +56,40 @@ export async function isGitRepo(dir) {
   return probe.ok
 }
 
-export async function connectRepo(fullName, { fetchImpl, root, token } = {}) {
+function worktreeRootFor(repo, root) {
+  return root ? path.join(root, 'worktrees', repoSlug(repo.full_name)) : repoPaths(repo).worktrees
+}
+
+// Nur HTTPS ist ein GitHub-Remote. Ein `file://`- oder `git://`-Ziel kaeme
+// sonst aus einer API-Antwort und liesse den Daemon lokale Pfade klonen; der
+// Test darf das ausdruecklich, weil er genau das pruefen will.
+function cloneTarget(raw, allowFileUrls) {
+  let url
+  try { url = new URL(String(raw || '')) } catch { throw conflict('GitHub lieferte keine gueltige Clone-URL') }
+  if (url.protocol === 'https:') return url.toString()
+  if (allowFileUrls && url.protocol === 'file:') return url.toString()
+  throw conflict(`Clone-URL mit Protokoll ${url.protocol} wird nicht akzeptiert`)
+}
+
+export async function connectRepo(fullName, { fetchImpl, root, token, allowFileUrls = false } = {}) {
   const name = checkFullName(fullName)
   const existing = listRepos().find((repo) => repo.full_name === name)
-  if (existing) return { ...existing, existing: true }
+  // Eine DB-Zeile ohne Klon ist keine Verbindung. Sonst zeigt die UI ein
+  // Repository, dessen Worktrees dauerhaft mit "not a git repository" sterben.
+  if (existing && await isGitRepo(existing.local_path)) return { ...existing, existing: true }
   const auth = token || connectionToken()
   if (!auth) throw conflict('GitHub ist nicht verbunden')
   const info = await repoInfo(name, { token: auth, fetchImpl })
   const base = root ? path.join(root, 'repos') : REPOS_ROOT
-  const localPath = path.join(base, repoSlug(name))
-  if (!(await isGitRepo(localPath))) {
-    await mkdir(base, { recursive: true })
-    if (existsSync(localPath)) await rm(localPath, { recursive: true, force: true })
-    const url = info.cloneUrl || `https://github.com/${name}.git`
-    await git([...authArgs(auth), 'clone', '--quiet', url, localPath], base, { timeoutMs: 180000 })
+  const localPath = existing?.local_path || path.join(base, repoSlug(name))
+  if (existsSync(localPath)) {
+    // Ein fremdes Verzeichnis wird nicht geloescht, auch nicht "nur schnell".
+    // Wer hier etwas anderes abgelegt hat, bekommt die Entscheidung zurueck.
+    throw conflict(`Zielverzeichnis existiert und ist kein Git-Repository: ${localPath}`)
   }
+  await mkdir(base, { recursive: true })
+  const url = cloneTarget(info.cloneUrl || `https://github.com/${name}.git`, allowFileUrls)
+  await git([...authArgs(auth), 'clone', '--quiet', url, localPath], base, { timeoutMs: 180000 })
   return { ...saveRepo({ fullName: name, defaultBranch: info.defaultBranch, localPath }), existing: false }
 }
 
@@ -107,7 +128,7 @@ export function parseWorktrees(text) {
 
 export async function listWorktrees(id, { root } = {}) {
   const repo = repoById(id)
-  const worktreesRoot = root ? path.join(root, 'worktrees', repoSlug(repo.full_name)) : repoPaths(repo).worktrees
+  const worktreesRoot = worktreeRootFor(repo, root)
   const result = await git(['worktree', 'list', '--porcelain'], repo.local_path)
   return parseWorktrees(result.stdout).map((item) => ({
     ...item,
@@ -119,8 +140,8 @@ export async function listWorktrees(id, { root } = {}) {
 export async function addWorktree(id, branch, { create = true, root } = {}) {
   const repo = repoById(id)
   const name = checkBranch(branch)
-  const worktreesRoot = root ? path.join(root, 'worktrees', repoSlug(repo.full_name)) : repoPaths(repo).worktrees
-  const target = assertInside(root ? path.join(root, 'worktrees') : WORKTREES_ROOT, path.join(worktreesRoot, worktreeSlug(name)))
+  const worktreesRoot = worktreeRootFor(repo, root)
+  const target = assertInside(path.dirname(worktreesRoot), path.join(worktreesRoot, worktreeSlug(name)))
   if (existsSync(target)) throw conflict(`Worktree-Verzeichnis existiert bereits: ${target}`)
   await mkdir(path.dirname(target), { recursive: true })
   if (create) {
@@ -142,4 +163,11 @@ export async function removeWorktree(id, target, { root } = {}) {
   return { removed: resolved }
 }
 
-export { removeRepo }
+// `?remove=1` raeumt beide Verzeichnisse: ein geloeschter Klon ohne seine
+// Worktrees hinterlaesst Leichen, die niemand mehr zuordnen kann.
+export async function removeRepoFiles(repo, { root } = {}) {
+  const worktreesRoot = root ? path.join(root, 'worktrees', repoSlug(repo.full_name)) : repoPaths(repo).worktrees
+  await rm(repo.local_path, { recursive: true, force: true })
+  await rm(worktreesRoot, { recursive: true, force: true })
+  return { clone: repo.local_path, worktrees: worktreesRoot }
+}

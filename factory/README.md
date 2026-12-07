@@ -359,9 +359,21 @@ schickt den Browser auf den Callback, der den Code serverseitig tauscht. Der
 State ist Single-Use und läuft nach zehn Minuten ab. Danach klont
 `POST /api/github/repos/connect` das Repo (private über einen
 `http.extraheader`, damit der Token nicht in der Clone-URL und damit nicht in
-`.git/config` landet). Worktrees entstehen mit `git worktree add` unter
-`data/github/worktrees/<owner>__<repo>/<branch>`;
-`DELETE .../worktrees?path=` entfernt nur Pfade innerhalb dieses Verzeichnisses.
+`.git/config` landet). Ein bestehendes Verzeichnis am Zielpfad wird **nicht**
+gelöscht: ist es kein Git-Repository, gibt es 409, und der Nutzer entscheidet.
+Fehlt zu einer verbundenen Zeile der Klon, klont `connect` neu, statt eine tote
+Verbindung zu melden. Der private Klon ist die eine Annahme, die dieser Stand
+nicht selbst belegen kann: `http.extraheader` mit
+`basic base64(x-access-token:<token>)` ist GitHubs dokumentierte Form für
+App-Tokens; mit einem echten OAuth-Token und einem privaten Repo muss das
+einmal von Hand bestätigt werden.
+
+Worktrees entstehen mit `git worktree add` unter
+`data/github/worktrees/<owner>__<repo>/<branch>`, wobei `/` im Branch als
+`%2F` im Ordnernamen landet — `feature/x` und `feature__x` bleiben damit zwei
+Verzeichnisse. `DELETE .../worktrees?path=` entfernt nur Pfade innerhalb
+dieses Verzeichnisses; `DELETE .../repos/:id?remove=1` räumt Klon **und**
+Worktree-Verzeichnis.
 
 ## Atomare Patch-Schnittstelle
 

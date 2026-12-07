@@ -2,7 +2,7 @@
 import http from 'node:http'
 import path from 'node:path'
 import { existsSync } from 'node:fs'
-import { readFile, writeFile, unlink, rm } from 'node:fs/promises'
+import { readFile, writeFile, unlink } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { config, ROOT } from './lib/store.mjs'
@@ -44,11 +44,11 @@ import {
 import { progressionSnapshot, agentProgression } from './lib/progression.mjs'
 import { oauthConfig, requireConfig, newState, authorizeUrl, exchangeCode } from './lib/github/oauth.mjs'
 import {
-  putState, takeState, saveConnection, dropConnection, connection, connectionToken,
+  putState, takeState, saveConnection, dropConnection, connection, connectionToken, removeRepo,
 } from './lib/github/store.mjs'
 import { whoami, listRepos as githubListRepos } from './lib/github/api.mjs'
 import {
-  connectRepo, connectedRepos, listWorktrees, addWorktree, removeWorktree, removeRepo,
+  connectRepo, connectedRepos, listWorktrees, addWorktree, removeWorktree, removeRepoFiles,
 } from './lib/github/service.mjs'
 
 const PORT = Number(process.env.FACTORY_PORT || process.env.PORT || config.port || 7717)
@@ -684,7 +684,7 @@ async function handle(req, res) {
     const repo = removeRepo(decodeURIComponent(githubRepo[1]))
     // Entfernen der Dateien ist eine eigene Entscheidung, kein Nebeneffekt
     // von "Verbindung loesen".
-    if (url.searchParams.get('remove') === '1') await rm(repo.local_path, { recursive: true, force: true })
+    if (url.searchParams.get('remove') === '1') await removeRepoFiles(repo)
     return json(res, 200, { removed: repo.id, repos: connectedRepos() })
   }
 

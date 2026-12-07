@@ -95,11 +95,15 @@ export async function wireGithub() {
   if (!repos || !available) return
 
   $('gh-connect').addEventListener('click', async () => {
+    // Das Fenster synchron oeffnen: nach einem await blockt Chromium den
+    // Popup und der Button waere tot. Die URL wird nachgereicht.
+    const popup = window.open('', '_blank', 'width=520,height=720')
     try {
       const data = await api('/api/github/oauth/start', { method: 'POST', headers: JSON_HEADERS, body: '{}' })
-      window.open(data.url, '_blank', 'width=520,height=720')
+      if (popup) popup.location = data.url
       toast('GitHub-Fenster geoeffnet; danach „aktualisieren“ druecken')
     } catch (error) {
+      if (popup) popup.close()
       showError(error, 'GitHub verbinden')
     }
   })

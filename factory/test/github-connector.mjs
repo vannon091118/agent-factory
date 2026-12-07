@@ -78,7 +78,7 @@ try {
 ok('oauth.exchange_rejects', exchangeError === 'conflict', `code=${exchangeError}`)
 
 // --- 2. Store: State und Pfad-/Ref-Validierung ------------------------------
-const { putState, takeState, checkBranch, checkFullName, connectionToken, saveConnection } = await import('../lib/github/store.mjs')
+const { putState, takeState, checkBranch, checkFullName, connectionToken, saveConnection, connection } = await import('../lib/github/store.mjs')
 putState('state-einmal')
 const first = takeState('state-einmal')
 const second = takeState('state-einmal')
@@ -123,19 +123,44 @@ const remoteFetch = fakeFetch({
   html_url: 'https://example.invalid/owner/repo',
 })
 
-const repo = await service.connectRepo('owner/repo', { fetchImpl: remoteFetch, root: ghRoot })
+const repo = await service.connectRepo('owner/repo', { fetchImpl: remoteFetch, root: ghRoot, allowFileUrls: true })
 await access(path.join(repo.local_path, 'README.md'))
 ok('repo.connect_clones', repo.full_name === 'owner/repo' && repo.default_branch === 'main',
   repo.local_path)
 
-const again = await service.connectRepo('owner/repo', { fetchImpl: remoteFetch, root: ghRoot })
+const again = await service.connectRepo('owner/repo', { fetchImpl: remoteFetch, root: ghRoot, allowFileUrls: true })
 ok('repo.connect_is_idempotent', again.existing === true && again.id === repo.id)
+
+// Ein fremdes Verzeichnis am Zielpfad wird nicht geloescht: der Nutzer
+// bekommt die Entscheidung zurueck, statt still Daten zu verlieren.
+const foreign = path.join(ghRoot, 'repos', 'fremd__repo')
+await mkdir(foreign, { recursive: true })
+await writeFile(path.join(foreign, 'wichtig.txt'), 'nicht loeschen')
+const foreignFetch = fakeFetch({ full_name: 'fremd/repo', default_branch: 'main', clone_url: `file://${bare}` })
+let foreignCode = ''
+try { await service.connectRepo('fremd/repo', { fetchImpl: foreignFetch, root: ghRoot, allowFileUrls: true }) } catch (error) { foreignCode = error.code }
+let foreignKept = false
+try { await access(path.join(foreign, 'wichtig.txt')); foreignKept = true } catch {}
+ok('repo.never_deletes_foreign_directory', foreignCode === 'conflict' && foreignKept, `code=${foreignCode}`)
+
+// Eine DB-Zeile ohne Klon ist keine Verbindung: neu klonen statt "existing".
+await rm(repo.local_path, { recursive: true, force: true })
+const repaired = await service.connectRepo('owner/repo', { fetchImpl: remoteFetch, root: ghRoot, allowFileUrls: true })
+let repairedClone = false
+try { await access(path.join(repaired.local_path, 'README.md')); repairedClone = true } catch {}
+ok('repo.reconnects_missing_clone', repaired.existing === false && repairedClone, `existing=${repaired.existing}`)
 
 const added = await service.addWorktree(repo.id, 'feature/one', { root: ghRoot })
 const listed = await service.listWorktrees(repo.id, { root: ghRoot })
 ok('worktree.add_and_list',
   added.created === true && listed.some((item) => item.branch === 'feature/one' && !item.primary),
   listed.map((item) => `${item.branch || 'detached'}${item.primary ? '*' : ''}`).join(', '))
+
+// `feature/x` und `feature__x` sind zwei Branches und duerfen nicht denselben
+// Ordner beanspruchen.
+const slash = await service.addWorktree(repo.id, 'feature/x', { root: ghRoot })
+const double = await service.addWorktree(repo.id, 'feature__x', { root: ghRoot })
+ok('worktree.slug_collision_free', slash.path !== double.path, `${path.basename(slash.path)} != ${path.basename(double.path)}`)
 
 const removed = await service.removeWorktree(repo.id, added.path, { root: ghRoot })
 const afterRemove = await service.listWorktrees(repo.id, { root: ghRoot })
@@ -146,10 +171,18 @@ let branchConflict = ''
 try { await service.addWorktree(repo.id, 'main', { root: ghRoot }) } catch (error) { branchConflict = error.code }
 ok('worktree.rejects_existing_branch', branchConflict === 'conflict', `code=${branchConflict}`)
 
+const outsideDir = path.join(TMP, 'aussen')
+await mkdir(outsideDir, { recursive: true })
+await writeFile(path.join(outsideDir, 'bleibt.txt'), 'aussen')
 let outside = ''
-try { await service.removeWorktree(repo.id, path.join(TMP, 'nicht-erlaubt'), { root: ghRoot }) } catch (error) { outside = error.code }
-ok('worktree.remove_is_bounded', outside === 'conflict', `code=${outside}`)
-ok('store.token_never_in_sql_row_shape', typeof connectionToken() === 'string' && connectionToken() === 'gho_test')
+try { await service.removeWorktree(repo.id, outsideDir, { root: ghRoot }) } catch (error) { outside = error.code }
+let outsideKept = false
+try { await access(path.join(outsideDir, 'bleibt.txt')); outsideKept = true } catch {}
+ok('worktree.remove_is_bounded', outside === 'conflict' && outsideKept, `code=${outside}, datei=${outsideKept}`)
+const leaked = JSON.stringify([connection(), service.connectedRepos()])
+ok('connection.token_never_serialized',
+  typeof connectionToken() === 'string' && connectionToken() === 'gho_test' && !leaked.includes('gho_test'),
+  `token in status/db-shape: ${leaked.includes('gho_test')}`)
 
 // --- 4. HTTP-Routen des Daemons -------------------------------------------
 const freePort = async () => {

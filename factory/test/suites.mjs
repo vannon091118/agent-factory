@@ -57,7 +57,7 @@ export const EXPECTED = {
   delegation: 39,
   patches: 67,
   graph: 30,
-  events: 24, uiScheduler: 9, github: 20,
+  events: 24, uiScheduler: 9, github: 23,
   progression: 10,
   patchesApi: 22,
   rotation: 9,
