@@ -180,6 +180,7 @@ try {
       focus: main.dataset.focus,
       netRows: [netStyle.gridRowStart, netStyle.gridRowEnd],
       chatRows: [chatStyle.gridRowStart, chatStyle.gridRowEnd],
+      netHeadOverflow: document.querySelector('#p-net .phead').scrollWidth > document.querySelector('#p-net .phead').clientWidth + 1,
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
       chatPressed: document.querySelector('#net-focus-switch [data-focus-choice="chat"]')?.getAttribute('aria-pressed'),
@@ -214,6 +215,7 @@ try {
   ok('responsive.focus_chat_narrow_desktop',
     narrowFocus.focus === 'chat' && narrowFocus.chatRows[1] === '3' &&
     narrowFocus.netRows[1] === '3' &&
+    !narrowFocus.netHeadOverflow &&
     narrowFocus.scrollWidth <= narrowFocus.clientWidth,
     `cols=${await focusPage.evaluate(() => getComputedStyle(document.getElementById('workspace')).gridTemplateColumns)}, overflow=${narrowFocus.scrollWidth - narrowFocus.clientWidth}`)
   await focusPage.close()

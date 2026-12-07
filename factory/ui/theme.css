@@ -1073,6 +1073,11 @@ pre {
 @media (max-width: 1240px) {
   /* Zu schmal fuer Rail plus Buehne: der Schwarm nimmt zwei Zeilen, die
      Panels ruecken in zwei Spalten darunter. */
+  /* Der Graph-Kopf traegt nun auch den Fokus-Schalter. Auf schmalem Desktop
+     darf er in eine zweite Zeile gehen, statt Status oder Buttons abzuschneiden. */
+  .net .phead { flex-wrap: wrap; }
+  .net .focus-switch { margin-left: auto; }
+
   main {
     grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
     grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(120px, 0.62fr);
