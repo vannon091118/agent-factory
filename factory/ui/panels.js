@@ -17,6 +17,14 @@ function badge(job) {
 export function renderJobs(status, routing) {
   const rows = status.jobs || []
   const roleOf = new Map(rows.map((j) => [j.id, j.role]))
+  // Die Zahl steht am Panelkopf: das Panel zeigt nur wenige Zeilen, die
+  // Liste aber mehr. Wer weiss, wie viele es sind, scrollt gezielt.
+  const count = $('job-count')
+  if (count) {
+    const live = rows.filter((j) => j.state === 'running' || j.state === 'waiting').length
+    count.textContent = rows.length + (rows.length === 1 ? ' Vorgang' : ' Vorgaenge') + (live ? ' · ' + live + ' aktiv' : '')
+    count.className = 'count' + (live ? ' live' : '')
+  }
   $('jobs').innerHTML = rows.length ? rows.map((j) => {
     const reason = waitingReason(j, { status, routing })
     // Die Delegation wird als Kette sichtbar: wer hat diesen Vorgang

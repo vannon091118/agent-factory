@@ -293,7 +293,10 @@ main {
   /* Die Buehne ist der Kern: sie laeuft ueber drei Zeilen und darf stehen.
      Daneben ein schmaler Rail fuer Sessions, Mission und Forum; unten eine
      Leiste fuer Vorgaenge, Strom und Schluessel. */
-  grid-template-columns: minmax(0, 1fr) minmax(280px, 320px) minmax(150px, 190px);
+  /* Der Graph ist der Fokus, Chat und Forum sind Sub-Fokus: die Buehne
+     nimmt die breitere Spalte, die Rail bleibt schmal, der Schluessel-
+     Rail noch schmaler. */
+  grid-template-columns: minmax(0, 1.34fr) minmax(268px, 306px) minmax(152px, 190px);
   grid-template-rows: minmax(130px, 0.9fr) minmax(180px, 1.3fr) minmax(130px, 0.9fr) 172px;
   overflow: hidden;
   grid-template-areas:
@@ -328,6 +331,9 @@ main {
 .net {
   grid-area: net;
   /* Warm Studio: drei Washes ueber einem braunen Grund, kein flaches Tile. */
+  /* Der Rand ist das Glueck: ein warmer Ring um die Buehne, damit das Auge
+     zuerst hier steht und die Rail daneben ruhiger bleibt. */
+  box-shadow: var(--shadow-panel), 0 0 0 1px rgba(255, 197, 133, 0.14), 0 0 64px -26px rgba(255, 176, 92, 0.55);
   background:
     radial-gradient(720px 420px at 16% 6%, rgba(255, 178, 89, 0.13), transparent 62%),
     radial-gradient(620px 380px at 86% 94%, rgba(215, 255, 63, 0.07), transparent 64%),
@@ -337,7 +343,7 @@ main {
   /* Punktraster der Buehne: maskiert, damit es an den Kanten auslaeuft. */
   content: "";
   position: absolute; inset: 0;
-  background-image: radial-gradient(circle, rgba(239, 233, 222, 0.2) 1px, transparent 1.4px);
+  background-image: radial-gradient(circle, rgba(255, 226, 190, 0.22) 1px, transparent 1.4px);
   background-size: 24px 24px;
   -webkit-mask-image: radial-gradient(ellipse 78% 74% at 44% 42%, #000 28%, transparent 100%);
   mask-image: radial-gradient(ellipse 78% 74% at 44% 42%, #000 28%, transparent 100%);
@@ -348,6 +354,14 @@ main {
 .net .netwrap { position: relative; z-index: 1; }
 .chats { grid-area: chats; }
 .mission { grid-area: mission; }
+/* Sub-Fokus: Chat und Forum treten einen Schritt zurueck. Sie bleiben voll
+   sichtbar und bedienbar — nur das Auge geht zuerst zur Buehne. */
+.chats, .board {
+  background: linear-gradient(180deg, rgba(45, 32, 23, 0.92), rgba(23, 16, 11, 0.96));
+}
+.chats::before, .board::before {
+  background: linear-gradient(90deg, transparent, rgba(255, 209, 160, 0.12), transparent);
+}
 .ledger { grid-area: ledger; }
 .board { grid-area: board; }
 .trace { grid-area: trace; }
@@ -375,6 +389,21 @@ main {
 }
 .phead .hint { margin-left: auto; display: flex; gap: 10px; align-items: center; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pact { display: flex; gap: 6px; }
+/* Die Zahl der Vorgaenge steht als Plakette neben dem Titel: so ist auch im
+   Vorlaufen sichtbar, dass die Liste laenger ist als das Panel. */
+.phead .count {
+  font-size: var(--fs-label);
+  letter-spacing: var(--track-label);
+  text-transform: uppercase;
+  font-weight: var(--fw-2);
+  color: var(--muted);
+  border: 1px solid var(--hair);
+  border-radius: var(--r-pill);
+  padding: 1px 9px;
+  white-space: nowrap;
+  flex: none;
+}
+.phead .count.live { color: var(--signal); border-color: rgba(215, 255, 63, 0.4); }
 /* Die Filter laufen in einer Zeile. Sie brachen vorher auf drei Zeilen um
    und liessen dem Strom — dem Ort, an dem alle Vorgaenge sichtbar werden —
    nichts uebrig. */

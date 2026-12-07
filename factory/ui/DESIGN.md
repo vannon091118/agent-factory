@@ -43,6 +43,7 @@ Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 ### Fläche
 
 - Die Werkstatt ist warm: Espresso und Walnuss statt Schwarz, Bernsteinlicht auf den Haarlinien statt Weisslicht. Die Flaechen bleiben dunkel genug, damit `--faint` weiter 4,5:1 traegt; die Waerme kommt aus dem Hue und aus dem Licht an den Kanten.
+- Die Panelköpfe zählen mit: „9 Vorgaenge · 3 aktiv" am Vorgänge-Panel, „3 threads · 2 offen" am Forum, „3 · 0 aktiv“ an den Sessions. Wer ohne Scrollen sieht, dass die Liste länger ist als das Panel, sucht nicht vergeblich.
 - Drei Spalten, vier Zeilen: Die Bühne läuft über drei Zeilen (`net | chats`, `net | mission`, `net | board`), darunter eine Leiste mit `ledger | trace | routes`. Ein Panel ist eine Fläche mit einer Haarlinie, keine Karte in einer Karte.
 - Kopfzeile: Marke, fünf Kennzahlen (Queue, Läuft, Pings, Requests/Minute mit Balken und Sparkline, Modell), Uhr, Freigaben.
 - Die drei oberen Zeilen teilen die Höhe im Verhältnis 0,9 / 1,3 / 0,9, die untere Leiste steht auf 132 px. Erst unter 840 px Fensterhöhe greifen Untergrenzen (150 / 132 / 126 / 118 px) und `main` scrollt als Ganzes — dann lieber ein Scrollbalken als eine Mission, die ihre Stufen auf null Pixel quetscht.
