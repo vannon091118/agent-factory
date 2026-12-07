@@ -1,14 +1,52 @@
 // Ereignisstrom: Events liegen in SQLite, Live-Broadcast fuer SSE bleibt im Prozess.
 import { EventEmitter } from 'node:events'
-import { all, run } from './db.mjs'
+import { all, get, run } from './db.mjs'
 import { nowIso } from './store.mjs'
 
 export const bus = new EventEmitter()
 bus.setMaxListeners(0)
 
+export const EVENT_SCHEMA_VERSION = 1
 const KEEP = 50000
 let written = 0
 let writeFailed = false
+
+export function extractEventRefs(data = {}) {
+  const refs = {}
+  if (data.jobId) refs.jobId = String(data.jobId)
+  if (data.parentId) refs.parentId = String(data.parentId)
+  if (data.agentId) refs.agentId = String(data.agentId)
+  if (data.threadId) refs.threadId = String(data.threadId)
+  if (data.missionId) refs.missionId = String(data.missionId)
+  if (data.sessionId) refs.sessionId = String(data.sessionId)
+  if (data.role) refs.role = String(data.role)
+  return refs
+}
+
+export function eventEnvelope({ id, t, type, data = {} }) {
+  const payload = data && typeof data === 'object' ? data : {}
+  const kind = String(type || 'unknown')
+  const source = String(payload.source || kind.split('.')[0] || 'daemon')
+  return {
+    ...payload,
+    schemaVersion: EVENT_SCHEMA_VERSION,
+    id: Number(id),
+    t: String(t || ''),
+    type: kind,
+    source,
+    refs: extractEventRefs(payload),
+    payload,
+  }
+}
+
+function parseRowData(raw) {
+  try {
+    const parsed = JSON.parse(raw)
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
 
 export async function trace(type, data = {}) {
   const at = nowIso()
@@ -25,42 +63,79 @@ export async function trace(type, data = {}) {
     }
     return null
   }
-  const id = Number(info.lastInsertRowid)
-  const ev = { id, t: at, type, ...data }
+  const ev = eventEnvelope({ id: Number(info.lastInsertRowid), t: at, type, data })
   written += 1
   // Der Trace ist ein Log, kein Archiv: alte Eintraege fliegen raus, damit die Datei nicht waechst.
   if (written % 200 === 0) {
     try {
-      run('DELETE FROM events WHERE seq <= ?', id - KEEP)
+      run('DELETE FROM events WHERE seq <= ?', ev.id - KEEP)
     } catch {}
   }
   bus.emit('event', ev)
   return ev
 }
 
-export async function tail(limit = 100) {
+export async function tail(limit = 100, sinceId = 0) {
   const n = Math.max(1, Math.min(Number(limit) || 100, 2000))
-  const rows = all('SELECT seq, at, type, data FROM events ORDER BY seq DESC LIMIT ?', n).reverse()
-  return rows.map((row) => {
-    let data = {}
-    try {
-      data = JSON.parse(row.data)
-    } catch {}
-    return { id: Number(row.seq), t: row.at, type: row.type, ...data }
-  })
+  const since = Math.max(0, Number(sinceId) || 0)
+  const rows = since > 0
+    ? all('SELECT seq, at, type, data FROM events WHERE seq > ? ORDER BY seq ASC LIMIT ?', since, n)
+    : all('SELECT seq, at, type, data FROM events ORDER BY seq DESC LIMIT ?', n).reverse()
+  return rows.map((row) => eventEnvelope({
+    id: Number(row.seq),
+    t: row.at,
+    type: row.type,
+    data: parseRowData(row.data),
+  }))
 }
 
-export function stream(res) {
+export function stream(res, { since = 0 } = {}) {
+  const startSince = Math.max(0, Number(since) || 0)
+  let lastSentId = startSince
+  let replaying = true
+  let closed = false
+  const pendingLive = []
+  const writeEvent = (ev) => {
+    const id = Number(ev?.id || 0)
+    if (id > 0 && id <= lastSentId) return
+    if (id > 0) lastSentId = id
+    if (!closed) res.write(`${id > 0 ? `id: ${id}\\n` : ''}data: ${JSON.stringify(ev)}\\n\\n`)
+  }
+  // Listener zuerst registrieren. Ereignisse waehrend des DB-Replays werden
+  // gepuffert und anschliessend dedupliziert ausgespielt.
+  const onEvent = (ev) => {
+    if (replaying) pendingLive.push(ev)
+    else writeEvent(ev)
+  }
+  bus.on('event', onEvent)
+  let latestId = 0
+  try {
+    latestId = Number(get('SELECT MAX(seq) AS id FROM events')?.id || 0)
+  } catch {}
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
     Connection: 'keep-alive',
   })
-  res.write(`event: ready\ndata: ${JSON.stringify({ ok: true })}\n\n`)
-  const onEvent = (ev) => res.write(`data: ${JSON.stringify(ev)}\n\n`)
-  bus.on('event', onEvent)
-  const beat = setInterval(() => res.write(': ping\n\n'), 15000)
+  res.write(`retry: 3000\\nevent: ready\\ndata: ${JSON.stringify({ ok: true, schemaVersion: EVENT_SCHEMA_VERSION, since: startSince, latestId })}\\n\\n`)
+  if (startSince > 0) {
+    try {
+      const missed = all('SELECT seq, at, type, data FROM events WHERE seq > ? ORDER BY seq ASC LIMIT 500', startSince)
+      for (const row of missed) {
+        const ev = eventEnvelope({ id: Number(row.seq), t: row.at, type: row.type, data: parseRowData(row.data) })
+        writeEvent(ev)
+      }
+    } catch {}
+  }
+  replaying = false
+  pendingLive.sort((a, b) => Number(a?.id || 0) - Number(b?.id || 0))
+  for (const ev of pendingLive) writeEvent(ev)
+  pendingLive.length = 0
+  const beat = setInterval(() => {
+    if (!closed) res.write(': ping\\n\\n')
+  }, 15000)
   res.on('close', () => {
+    closed = true
     clearInterval(beat)
     bus.off('event', onEvent)
   })
