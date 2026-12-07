@@ -59,8 +59,10 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     activeCount,
     nodes.map((agent) => {
       const pool = progressionForNode(agent, progressionIndex)?.skillPool
-      return [agent.id, pool?.capacity || 0, pool?.used || 0, (pool?.skills || []).map((skill) => [skill.id, skill.level, skill.xp, skill.isSecretPower])]
+      return [agent.id, pool?.capacity || 0, pool?.used || 0, (pool?.skills || []).map((skill) => [skill.id, skill.level, skill.xp, skill.isSecretPower, skill.animationSpec?.preset || '', skill.animationSpec?.primaryColor || '', skill.activationCount || 0])]
     }),
+    (progressionIndex.recentActivations || []).map((activation) => [activation.id, activation.jobId, activation.skillKey, activation.createdAt]),
+    (view.recentEvents || []).filter((event) => String(event.type || '').startsWith('skill.')).slice(-16).map((event) => [event.id, event.type, event.t]),
     nodes.map((a) => {
       const p = scene.posOf.get(a.id)
       return [a.id, a.role, a.owner, a.jobs, a.tokens, pingState.get(a.role) || null, p?.x || 0, p?.y || 0, scene.nodeTiers.get(a.id) || 0]

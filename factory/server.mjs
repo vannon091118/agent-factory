@@ -9,7 +9,7 @@ import { config, ROOT } from './lib/store.mjs'
 import { dbInfo } from './lib/db.mjs'
 import {
   init, enqueue, enqueueBatch, status, job, boardPost, commentOnThread, closeThread, setRoleMode,
-  boardState,
+  boardState, scheduleSkillOutjob,
   readThread, fetchThread, rolesList, registerRole, removeRole,
   agentsList, spawnAgent, retireAgent, runsList, releaseJob, shutdown,
   messageJob, cancelJob,
@@ -43,7 +43,7 @@ import {
   applyBundle, configuredPatchRoot, listJournals, loadBundles, planBundle,
 } from './lib/patcher.mjs'
 import { progressionSnapshot, agentProgression } from './lib/progression.mjs'
-import { fuseAgentSkills, setAgentAutoFuse } from './lib/skills.mjs'
+import { fuseAgentSkills, recentSkillActivations, setAgentAutoFuse } from './lib/skills.mjs'
 import { oauthConfig, requireConfig, newState, authorizeUrl, exchangeCode } from './lib/github/oauth.mjs'
 import {
   putState, takeState, saveConnection, dropConnection, connection, connectionToken, removeRepo, repoById,
@@ -246,7 +246,7 @@ async function handle(req, res) {
   // hinter den Token. Der OAuth-Callback kommt als Browser-Redirect von
   // GitHub und kann keinen Token setzen; auf Loopback bleibt er ohnehin frei.
   const githubRead = route.startsWith('/api/github/') && !route.startsWith('/api/github/oauth/callback')
-  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || agentProgressionRead || githubRead
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || agentProgressionRead || githubRead
   if (!mutating && protectedRead) requireToken(req)
 
   if (route === '/' || route === '/index.html') {
@@ -459,6 +459,22 @@ async function handle(req, res) {
   // XP/Level stammen aus terminalen DB-/Trace-Fakten, nicht aus UI-Polls.
   if (route === '/api/progression' && req.method === 'GET') {
     return json(res, 200, progressionSnapshot())
+  }
+
+  if (route === '/api/skills/activations' && req.method === 'GET') {
+    return json(res, 200, {
+      activations: recentSkillActivations(clampCount(url.searchParams.get('limit'), 30, 1, 100), {
+        jobId: url.searchParams.get('jobId') || null,
+        agentId: url.searchParams.get('agentId') || null,
+      }),
+    })
+  }
+
+  const skillOutjobMatch = route.match(/^\/api\/jobs\/([^/]+)\/skill-outjob$/)
+  if (skillOutjobMatch && req.method === 'POST') {
+    const jobId = decodeURIComponent(skillOutjobMatch[1])
+    const body = await bodyOf(req)
+    return json(res, 202, await scheduleSkillOutjob(jobId, { force: body.force === true }))
   }
 
   const agentProgressionSuffix = '/progression'

@@ -117,6 +117,93 @@ const DOMAIN_KEYWORDS = Object.freeze({
   release: ['release', 'git', 'commit', 'push', 'pr', 'distill', 'cleanup', 'self-improvement', 'self improvement', 'publish', 'merge'],
 })
 
+export const ANIMATION_PRESETS = Object.freeze([
+  'arc-pulse',
+  'ember-burst',
+  'crystal-orbit',
+  'prism-wave',
+  'rune-flash',
+  'void-ripple',
+])
+
+export const ANIMATION_SHAPES = Object.freeze([
+  'ring',
+  'hex',
+  'star',
+  'wave',
+  'spark',
+  'shield',
+])
+
+export const ANIMATION_TRAILS = Object.freeze([
+  'dashed',
+  'dotted',
+  'solid',
+  'orbit',
+])
+
+export const DEFAULT_DOMAIN_ANIMATIONS = Object.freeze({
+  frontend: Object.freeze({ preset: 'prism-wave', auraShape: 'hex', primaryColor: '#38bdf8', secondaryColor: '#a855f7', durationMs: 1800, particleCount: 4, intensity: 2, trailStyle: 'orbit', label: 'UI-Aura' }),
+  backend: Object.freeze({ preset: 'arc-pulse', auraShape: 'hex', primaryColor: '#22d3ee', secondaryColor: '#10b981', durationMs: 1650, particleCount: 5, intensity: 2, trailStyle: 'dashed', label: 'API-Impuls' }),
+  debugging: Object.freeze({ preset: 'ember-burst', auraShape: 'spark', primaryColor: '#fb923c', secondaryColor: '#facc15', durationMs: 1350, particleCount: 6, intensity: 3, trailStyle: 'dashed', label: 'Fix-Funken' }),
+  testing: Object.freeze({ preset: 'rune-flash', auraShape: 'shield', primaryColor: '#34d399', secondaryColor: '#38bdf8', durationMs: 1700, particleCount: 4, intensity: 2, trailStyle: 'solid', label: 'Gate-Schild' }),
+  planning: Object.freeze({ preset: 'crystal-orbit', auraShape: 'star', primaryColor: '#818cf8', secondaryColor: '#c084fc', durationMs: 2100, particleCount: 5, intensity: 2, trailStyle: 'orbit', label: 'Plan-Orbit' }),
+  review: Object.freeze({ preset: 'rune-flash', auraShape: 'ring', primaryColor: '#f472b6', secondaryColor: '#a855f7', durationMs: 1750, particleCount: 4, intensity: 2, trailStyle: 'dotted', label: 'Audit-Blick' }),
+  architecture: Object.freeze({ preset: 'crystal-orbit', auraShape: 'hex', primaryColor: '#60a5fa', secondaryColor: '#f59e0b', durationMs: 2000, particleCount: 6, intensity: 2, trailStyle: 'orbit', label: 'Kern-Gitter' }),
+  release: Object.freeze({ preset: 'void-ripple', auraShape: 'star', primaryColor: '#fbbf24', secondaryColor: '#c084fc', durationMs: 1600, particleCount: 6, intensity: 3, trailStyle: 'solid', label: 'Release-Stern' }),
+})
+
+const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i
+
+function cleanPlainText(value, maxLen = 64) {
+  return String(value ?? '')
+    .replace(/[<>"'&]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, maxLen)
+}
+
+export function defaultAnimationSpecForDomain(domain = 'planning', isSecretPower = false) {
+  const base = DEFAULT_DOMAIN_ANIMATIONS[domain] || DEFAULT_DOMAIN_ANIMATIONS.planning
+  if (!isSecretPower) return { ...base }
+  return {
+    ...base,
+    primaryColor: '#fbbf24',
+    secondaryColor: '#a855f7',
+    particleCount: Math.max(5, base.particleCount),
+    intensity: 3,
+    label: `${base.label} ⚡`.slice(0, 32),
+  }
+}
+
+export function sanitizeAnimationSpec(raw = null, domain = 'planning', isSecretPower = false) {
+  const fallback = defaultAnimationSpecForDomain(domain, isSecretPower)
+  const src = typeof raw === 'string' ? safeParse(raw, {}) : (raw && typeof raw === 'object' ? raw : {})
+  const preset = ANIMATION_PRESETS.includes(src.preset) ? src.preset : fallback.preset
+  const auraShape = ANIMATION_SHAPES.includes(src.auraShape) ? src.auraShape : fallback.auraShape
+  const trailStyle = ANIMATION_TRAILS.includes(src.trailStyle) ? src.trailStyle : fallback.trailStyle
+  const primaryColor = HEX_COLOR_RE.test(String(src.primaryColor || '')) ? String(src.primaryColor).toLowerCase() : fallback.primaryColor
+  const secondaryColor = HEX_COLOR_RE.test(String(src.secondaryColor || '')) ? String(src.secondaryColor).toLowerCase() : fallback.secondaryColor
+  const rawDur = Number(src.durationMs)
+  const durationMs = Number.isFinite(rawDur) ? Math.max(700, Math.min(4500, Math.round(rawDur))) : fallback.durationMs
+  const rawParticles = Number(src.particleCount)
+  const particleCount = Number.isFinite(rawParticles) ? Math.max(2, Math.min(8, Math.round(rawParticles))) : fallback.particleCount
+  const rawIntensity = Number(src.intensity)
+  const intensity = Number.isFinite(rawIntensity) ? Math.max(1, Math.min(3, Math.round(rawIntensity))) : fallback.intensity
+  const label = cleanPlainText(src.label || fallback.label, 32) || fallback.label
+  return {
+    preset,
+    auraShape,
+    primaryColor,
+    secondaryColor,
+    durationMs,
+    particleCount,
+    intensity,
+    trailStyle,
+    label,
+  }
+}
+
 function safeParse(raw, fallback = {}) {
   try {
     const parsed = JSON.parse(raw)
@@ -226,7 +313,23 @@ export function computeWorkDifficulty(job = {}, { isStage = false } = {}) {
   return { difficulty, baseXp, totalTok, hasContract }
 }
 
+function defaultTriggersForSkill(domain, spec = {}, extra = []) {
+  const list = [
+    ...(Array.isArray(extra) ? extra : []),
+    ...(Array.isArray(spec.keywords) ? spec.keywords : []),
+    ...(DOMAIN_KEYWORDS[domain] || []).slice(0, 4),
+  ]
+    .map((w) => cleanPlainText(w, 28).toLowerCase())
+    .filter((w) => w.length >= 2)
+  return [...new Set(list)].slice(0, 10)
+}
+
 function hydrateSkillRow(row) {
+  const isSecretPower = Number(row.is_secret_power) === 1
+  const triggersRaw = safeParse(row.triggers, [])
+  const triggers = Array.isArray(triggersRaw)
+    ? triggersRaw.map((t) => cleanPlainText(t, 32).toLowerCase()).filter(Boolean).slice(0, 12)
+    : []
   return {
     id: row.id,
     agentId: row.agent_id,
@@ -242,10 +345,17 @@ function hydrateSkillRow(row) {
     xp: Number(row.xp || 0),
     nextXp: Number(row.next_xp || 30),
     progressPct: Math.max(0, Math.min(100, Math.round((Number(row.xp || 0) / Math.max(1, Number(row.next_xp || 30))) * 100))),
-    isSecretPower: Number(row.is_secret_power) === 1,
+    isSecretPower,
     powerValue: Number(row.power_value || 10),
     fusedFrom: safeParse(row.fused_from, []),
     slotIndex: Number(row.slot_index || 0),
+    triggers,
+    directive: cleanPlainText(row.directive || '', 240),
+    animationSpec: sanitizeAnimationSpec(row.animation_spec, row.domain, isSecretPower),
+    craftedBy: row.crafted_by || 'system',
+    sourceOutjobId: row.source_outjob_id || null,
+    lastActivatedAt: row.last_activated_at || null,
+    activationCount: Number(row.activation_count || 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -455,6 +565,22 @@ function performFusionTx(agentId, role, candidate, { sourceKey = null, trigger =
   )
   const originWork = `Fusion (${uniqueSources.join(' + ')})`.slice(0, 120)
 
+  const mergedTriggers = [...new Set([
+    ...(existingTarget && Array.isArray(safeParse(existingTarget.triggers, [])) ? safeParse(existingTarget.triggers, []) : []),
+    ...selected.flatMap((s) => {
+      const parsed = safeParse(s.triggers, [])
+      return Array.isArray(parsed) ? parsed : []
+    }),
+    ...(DOMAIN_KEYWORDS[candidate.targetDomain] || []).slice(0, 4),
+  ])].map((t) => cleanPlainText(t, 28).toLowerCase()).filter(Boolean).slice(0, 12)
+  const fusionDirective = cleanPlainText(
+    candidate.directive || selected.map((s) => s.directive).filter(Boolean).join(' · ') || `Nutze die gebündelte Secret Power ‚${candidate.targetName}‘ (${originWork}).`,
+    240,
+  )
+  const fusionAnim = sanitizeAnimationSpec(candidate.animationSpec || null, candidate.targetDomain, true)
+  const fusionCraftedBy = candidate.craftedBy || 'fusion'
+  const sourceOutjobId = candidate.sourceOutjobId || null
+
   for (const s of selected) {
     run('DELETE FROM agent_skills WHERE id = ?', s.id)
   }
@@ -464,17 +590,20 @@ function performFusionTx(agentId, role, candidate, { sourceKey = null, trigger =
     targetId = existingTarget.id
     run(
       `UPDATE agent_skills
-       SET level = ?, xp = ?, next_xp = ?, power_value = ?, origin_work = ?, fused_from = ?, is_secret_power = 1, updated_at = ?
+       SET level = ?, xp = ?, next_xp = ?, power_value = ?, origin_work = ?, fused_from = ?, is_secret_power = 1,
+           triggers = ?, directive = ?, animation_spec = ?, crafted_by = ?, source_outjob_id = COALESCE(?, source_outjob_id), updated_at = ?
        WHERE id = ?`,
-      newLevel, xpRemainder, nextXp, powerValue, originWork, JSON.stringify(uniqueSources), createdAt, targetId,
+      newLevel, xpRemainder, nextXp, powerValue, originWork, JSON.stringify(uniqueSources),
+      JSON.stringify(mergedTriggers), fusionDirective, JSON.stringify(fusionAnim), fusionCraftedBy, sourceOutjobId,
+      createdAt, targetId,
     )
   } else {
     targetId = newId('skill')
     const firstSlot = Math.min(...selected.map((s) => Number(s.slot_index || 0)))
     run(
       `INSERT INTO agent_skills
-       (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work, level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+       (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work, level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, triggers, directive, animation_spec, crafted_by, source_outjob_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       targetId,
       agentId,
       role,
@@ -490,6 +619,11 @@ function performFusionTx(agentId, role, candidate, { sourceKey = null, trigger =
       powerValue,
       JSON.stringify(uniqueSources),
       firstSlot,
+      JSON.stringify(mergedTriggers),
+      fusionDirective,
+      JSON.stringify(fusionAnim),
+      fusionCraftedBy,
+      sourceOutjobId,
       createdAt,
       createdAt,
     )
@@ -629,12 +763,16 @@ function applyLearningImpulseTx({
       nextXp = skillNextXpForLevel(initLevel)
     }
     const powerValue = 8 + initLevel * 4 + Math.floor(initXp / 10)
+    const initTriggers = defaultTriggersForSkill(domain, spec)
+    const initDirective = cleanPlainText(`Wende ‚${spec.name}‘ (${originLabel}) gezielt auf passende Arbeitspakete an.`, 240)
+    const initAnim = defaultAnimationSpecForDomain(domain, false)
     run(
       `INSERT INTO agent_skills
-       (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work, level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, '[]', ?, ?, ?)`,
+       (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work, level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, triggers, directive, animation_spec, crafted_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, '[]', ?, ?, ?, ?, 'system', ?, ?)`,
       skillId, agentId, role, spec.key, spec.name, spec.shortLabel, spec.icon, domain, originLabel,
-      initLevel, initXp, nextXp, powerValue, currentSkills.length, createdAt, createdAt,
+      initLevel, initXp, nextXp, powerValue, currentSkills.length,
+      JSON.stringify(initTriggers), initDirective, JSON.stringify(initAnim), createdAt, createdAt,
     )
     const summary = `Arbeit an ${workLabel} abgeschlossen → Neuer Skill ‚${spec.name}‘ (Lv.${initLevel}) erlernt`
     run(
@@ -697,7 +835,7 @@ export function syncSkillImpulses({ jobs: providedJobs = null, stages: providedS
   const jobById = new Map(jobs.map((j) => [j.id, j]))
   const stages = Array.isArray(providedStages) ? providedStages : all('SELECT * FROM mission_stages ORDER BY updated_at ASC')
 
-  let endEvents = providedEndEvents instanceof Map ? providedEndEvents : new Map()
+  const endEvents = providedEndEvents instanceof Map ? providedEndEvents : new Map()
   if (!(providedEndEvents instanceof Map)) {
     const eventRows = all(`SELECT seq, type, data FROM events WHERE type = 'job.end' ORDER BY seq DESC LIMIT 1000`)
     for (const r of eventRows) {
@@ -709,9 +847,16 @@ export function syncSkillImpulses({ jobs: providedJobs = null, stages: providedS
   const emitted = []
   tx(() => {
     for (const job of jobs) {
+      if (String(job.job_kind || 'work') === 'skill_outjob') continue
       if (job.state !== 'complete' || Number(job.exit) !== 0 || job.contract_error) continue
       const sourceKey = `skill_job:${job.id}`
       if (get('SELECT id FROM skill_impulses WHERE source_key = ?', sourceKey)) continue
+      const pendingOrDoneOutjob = get(
+        `SELECT id, state FROM jobs WHERE source_job_id = ? AND job_kind = 'skill_outjob' ORDER BY created_at DESC LIMIT 1`,
+        job.id,
+      )
+      if (pendingOrDoneOutjob && ['queued', 'running', 'complete'].includes(pendingOrDoneOutjob.state)) continue
+      if (Number(job.skill_outjob || 0) === 1 && !pendingOrDoneOutjob) continue
 
       const targetAgent = resolveAgentForWork(job.agent_id, job.role)
       const contract = safeParse(job.contract, null)
@@ -947,3 +1092,674 @@ export function recentSkillImpulses(limit = 30) {
   return all('SELECT * FROM skill_impulses ORDER BY created_at DESC, id DESC LIMIT ?', Math.max(1, Math.min(100, Number(limit) || 30)))
     .map(hydrateImpulseRow)
 }
+
+function hydrateActivationRow(row) {
+  const isSecretPower = Number(row.is_secret_power) === 1
+  return {
+    id: row.id,
+    jobId: row.job_id,
+    agentId: row.agent_id,
+    role: row.role,
+    skillId: row.skill_id,
+    skillKey: row.skill_key,
+    skillName: row.skill_name,
+    level: Number(row.level || 1),
+    isSecretPower,
+    animationSpec: sanitizeAnimationSpec(row.animation_spec, 'planning', isSecretPower),
+    matchReason: row.match_reason || '',
+    createdAt: row.created_at,
+  }
+}
+
+export function recentSkillActivations(limit = 30, { jobId = null, agentId = null } = {}) {
+  const cap = Math.max(1, Math.min(100, Number(limit) || 30))
+  if (jobId) {
+    return all('SELECT * FROM skill_activations WHERE job_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?', String(jobId), cap)
+      .map(hydrateActivationRow)
+  }
+  if (agentId) {
+    return all('SELECT * FROM skill_activations WHERE agent_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?', String(agentId), cap)
+      .map(hydrateActivationRow)
+  }
+  return all('SELECT * FROM skill_activations ORDER BY created_at DESC, rowid DESC LIMIT ?', cap)
+    .map(hydrateActivationRow)
+}
+
+function extractTaskKeywords(text = '') {
+  const stop = new Set(['und', 'der', 'die', 'das', 'ein', 'eine', 'mit', 'für', 'fuer', 'auf', 'aus', 'von', 'the', 'and', 'for', 'with', 'this', 'that', 'job', 'task'])
+  const tokens = String(text || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9äöüß_-]+/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !stop.has(w))
+  return [...new Set(tokens)].slice(0, 8)
+}
+
+export function collectAgentSkillOutjobContext(sourceJobId) {
+  const sourceRow = get('SELECT * FROM jobs WHERE id = ?', String(sourceJobId || ''))
+  if (!sourceRow) return null
+  const agent = resolveAgentForWork(sourceRow.agent_id, sourceRow.role)
+  const agentRow = get('SELECT * FROM agents WHERE id = ?', agent.id)
+  const statusRow = get('SELECT * FROM agent_status WHERE agent_id = ?', agent.id)
+  const ledgerRows = all(
+    `SELECT category, xp_delta, outcome, reason, created_at
+     FROM progression_ledger
+     WHERE agent_id = ? OR (agent_id IS NULL AND role = ?)
+     ORDER BY id DESC LIMIT 10`,
+    agent.id, sourceRow.role,
+  )
+  const totalLedgerXp = Number(
+    get('SELECT COALESCE(SUM(xp_delta), 0) AS xp FROM progression_ledger WHERE agent_id = ? OR (agent_id IS NULL AND role = ?)', agent.id, sourceRow.role)?.xp || 0,
+  )
+  const approxLvl = totalLedgerXp >= 320 ? 4 : totalLedgerXp >= 140 ? 3 : totalLedgerXp >= 40 ? 2 : 1
+  const skillPool = buildSkillPoolView(agent.id, sourceRow.role, approxLvl)
+  const recentActivations = recentSkillActivations(8, { agentId: agent.id })
+  const sessionNotes = sourceRow.session_id
+    ? all('SELECT role, body, weight, created_at FROM session_notes WHERE session_id = ? ORDER BY weight DESC, created_at DESC LIMIT 6', sourceRow.session_id)
+    : []
+  const contract = safeParse(sourceRow.contract, null)
+  const usage = safeParse(sourceRow.usage, {})
+
+  return {
+    agent: {
+      id: agent.id,
+      role: sourceRow.role,
+      level: approxLvl,
+      totalXp: totalLedgerXp,
+      jobsCount: Number(agentRow?.jobs || 0),
+      tokens: Number(agentRow?.tokens || 0),
+      statusSummary: statusRow?.summary || '',
+    },
+    skillPool,
+    ledger: ledgerRows.map((r) => ({
+      category: r.category,
+      xpDelta: Number(r.xp_delta || 0),
+      outcome: r.outcome,
+      reason: r.reason,
+      createdAt: r.created_at,
+    })),
+    recentActivations,
+    sessionNotes: sessionNotes.map((n) => ({
+      role: n.role,
+      weight: Number(n.weight || 0.5),
+      body: String(n.body || '').slice(0, 260),
+    })),
+    sourceJob: {
+      id: sourceRow.id,
+      role: sourceRow.role,
+      sessionId: sourceRow.session_id || null,
+      task: String(sourceRow.task || '').slice(0, 2200),
+      context: String(sourceRow.context || '').slice(0, 1400),
+      status: sourceRow.status || sourceRow.state,
+      exit: sourceRow.exit,
+      contract,
+      resultPreview: String(sourceRow.result_preview || sourceRow.result || '').slice(0, 1400),
+      usage,
+      finishedAt: sourceRow.finished_at || sourceRow.created_at,
+    },
+  }
+}
+
+export function buildSkillOutjobMessages(ctx) {
+  const system = [
+    'Du bist die Skill-Schmiede (Outjob) im Agenten-Schwarm.',
+    'Deine Aufgabe: Werte die aus SQLite gesammelten Agentendaten (Skill-Pool, Slot-Limit, Lernimpulse, Aktivierungen, Ledger-Historie, Session-Notizen) und die Spezifikation der abgeschlossenen Aufgabe aus.',
+    'Erstelle oder verbessere genau eine fokussierte Fähigkeit (Skill) für diesen Agenten — ODER schlage bei vollem Pool eine Secret-Power-Fusion vor — und entwirf GLEICHZEITIG die eigene Aktivierung-Animation (animationSpec) direkt in diesem Task.',
+    'Wenn diese Fähigkeit später bei einer passenden Aufgabe per automatischem Skill-Injekt aktiviert wird, erscheint sie in der UI als "Fähigkeit aktiviert" genau mit deiner hier definierten animationSpec.',
+    'Regeln:',
+    '- Kein Tool-Aufruf, keine Delegation, keine Code-Änderungen.',
+    '- Antworte mit einer kurzen Zusammenfassung und GENAU EINEM JSON-Block ```json ... ```.',
+    '- Erlaubte animationSpec.preset: arc-pulse, ember-burst, crystal-orbit, prism-wave, rune-flash, void-ripple.',
+    '- Erlaubte animationSpec.auraShape: ring, hex, star, wave, spark, shield.',
+    '- Erlaubte animationSpec.trailStyle: orbit, dashed, dotted, solid.',
+    '- Farben als 6-stelliges Hex (#rrggbb), durationMs zwischen 700 und 4500, particleCount zwischen 2 und 8, intensity zwischen 1 und 3.',
+    '- triggers: 3 bis 8 präzise deutsche/englische Schlüsselwörter (kleingeschrieben), bei denen zukünftige Tasks diesen Skill automatisch aktivieren sollen.',
+    '- directive: 1–2 kurze Handlungsanweisungen (max 240 Zeichen), die beim Skill-Injekt in den Prompt eingeblendet werden.',
+  ].join('\n')
+
+  const poolSummary = (ctx.skillPool?.skills || []).map((s) => ({
+    id: s.id,
+    skillKey: s.skillKey,
+    name: s.name,
+    domain: s.domain,
+    level: s.level,
+    xp: s.xp,
+    nextXp: s.nextXp,
+    isSecretPower: s.isSecretPower,
+    triggers: s.triggers,
+    activationCount: s.activationCount,
+  }))
+
+  const payload = {
+    sqliteSnapshot: {
+      agent: ctx.agent,
+      poolCapacity: {
+        used: ctx.skillPool?.used || 0,
+        capacity: ctx.skillPool?.capacity || 4,
+        isFull: Boolean(ctx.skillPool?.isFull),
+        autoFuse: Boolean(ctx.skillPool?.autoFuse),
+        fusionReady: Boolean(ctx.skillPool?.fusionReady),
+        preferredDirections: (ctx.skillPool?.preferredDirections || []).map((d) => d.id),
+      },
+      currentSkills: poolSummary,
+      fusionCandidates: (ctx.skillPool?.fusionCandidates || []).slice(0, 3).map((c) => ({
+        skillIds: c.skillIds,
+        sourceNames: c.sourceNames,
+        targetName: c.targetName,
+        reason: c.reason,
+      })),
+      recentImpulses: (ctx.skillPool?.recentImpulses || []).slice(0, 5).map((i) => i.summary),
+      recentActivations: (ctx.recentActivations || []).slice(0, 5).map((a) => ({
+        skillName: a.skillName,
+        matchReason: a.matchReason,
+      })),
+      recentLedger: (ctx.ledger || []).slice(0, 5),
+      sessionNotes: (ctx.sessionNotes || []).slice(0, 4),
+    },
+    completedTaskSpec: {
+      jobId: ctx.sourceJob.id,
+      role: ctx.sourceJob.role,
+      task: ctx.sourceJob.task,
+      context: ctx.sourceJob.context,
+      status: ctx.sourceJob.status,
+      contract: ctx.sourceJob.contract,
+      resultPreview: ctx.sourceJob.resultPreview,
+      usage: ctx.sourceJob.usage,
+    },
+    requiredJsonSchema: {
+      action: 'create | upgrade | fuse',
+      skill: {
+        key: 'kebab-case-slug',
+        name: 'Prägnanter Skill-Name (max 36 Zeichen)',
+        shortLabel: 'Kurz (max 10 Zeichen)',
+        icon: '◆',
+        domain: Object.keys(DOMAIN_META).join(' | '),
+        originWork: 'Herkunftsarbeit (max 80 Zeichen)',
+        triggers: ['keyword1', 'keyword2', 'keyword3'],
+        directive: 'Konkrete Ausführungsanweisung für künftige passende Aufgaben',
+      },
+      animationSpec: {
+        preset: 'crystal-orbit',
+        auraShape: 'hex',
+        primaryColor: '#38bdf8',
+        secondaryColor: '#a855f7',
+        durationMs: 1600,
+        particleCount: 5,
+        intensity: 2,
+        trailStyle: 'orbit',
+        label: 'Effekt-Titel',
+      },
+      fuseIds: ['optional_wenn_action_fuse'],
+    },
+  }
+
+  return [
+    { role: 'system', content: system },
+    { role: 'user', content: `SQLite-Daten & Aufgaben-Spezifikation für diesen Skill-Outjob:\n${JSON.stringify(payload, null, 2)}` },
+  ]
+}
+
+export function parseSkillOutjobResponse(rawContent = '') {
+  const text = String(rawContent || '').trim()
+  if (!text) return null
+  const candidates = []
+  const jsonFenced = text.match(/```json\s*([\s\S]*?)```/i)
+  if (jsonFenced?.[1]) candidates.push(jsonFenced[1].trim())
+  const anyFenced = text.match(/```\s*([\s\S]*?)```/)
+  if (anyFenced?.[1]) candidates.push(anyFenced[1].trim())
+  const firstBrace = text.indexOf('{')
+  const lastBrace = text.lastIndexOf('}')
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    candidates.push(text.slice(firstBrace, lastBrace + 1))
+  }
+  for (const chunk of candidates) {
+    try {
+      const parsed = JSON.parse(chunk)
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        return parsed
+      }
+    } catch {}
+  }
+  return null
+}
+
+function slugifySkillKey(value, fallback = 'skill-fokus') {
+  const slug = String(value || '')
+    .toLowerCase()
+    .replace(/ä/g, 'ae')
+    .replace(/ö/g, 'oe')
+    .replace(/ü/g, 'ue')
+    .replace(/ß/g, 'ss')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 42)
+  return slug || fallback
+}
+
+export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentId = null, rawContent = '' } = {}) {
+  const sourceRow = sourceJob?.id
+    ? (get('SELECT * FROM jobs WHERE id = ?', sourceJob.id) || sourceJob)
+    : null
+  if (!sourceRow) return null
+
+  const targetAgent = agentId
+    ? { id: agentId, role: sourceRow.role }
+    : resolveAgentForWork(sourceRow.agent_id, sourceRow.role)
+  const sourceKey = `skill_job:${sourceRow.id}`
+  const contract = typeof sourceRow.contract === 'string' ? safeParse(sourceRow.contract, null) : sourceRow.contract
+  const fallbackDomain = classifyWorkDomain({
+    task: sourceRow.task,
+    context: sourceRow.context,
+    contract,
+    role: sourceRow.role,
+  })
+  const fallbackSpec = selectSkillSpec(fallbackDomain, {
+    task: sourceRow.task,
+    context: sourceRow.context,
+    contract,
+  })
+  const { difficulty, baseXp } = computeWorkDifficulty(sourceRow, { isStage: false })
+  const parsed = parseSkillOutjobResponse(rawContent)
+  const rawSkill = parsed?.skill && typeof parsed.skill === 'object' ? parsed.skill : {}
+  const hasModelSpec = Boolean(parsed && (rawSkill.name || rawSkill.key || parsed.animationSpec))
+  const craftedBy = hasModelSpec ? 'outjob_model' : 'outjob_fallback'
+
+  const domain = DOMAIN_META[String(rawSkill.domain || '').toLowerCase()]
+    ? String(rawSkill.domain).toLowerCase()
+    : fallbackDomain
+  const requestedAction = String(parsed?.action || '').toLowerCase()
+  const skillKey = slugifySkillKey(rawSkill.key || rawSkill.name, fallbackSpec.key)
+  const skillName = cleanPlainText(rawSkill.name || fallbackSpec.name, 40) || fallbackSpec.name
+  const shortLabel = cleanPlainText(rawSkill.shortLabel || skillName.split(/[\s-]+/)[0] || fallbackSpec.shortLabel, 12) || fallbackSpec.shortLabel
+  const icon = cleanPlainText(rawSkill.icon || fallbackSpec.icon, 4) || fallbackSpec.icon || '◆'
+  const workLabel = DOMAIN_META[domain]?.label || domain
+  const originWork = cleanPlainText(rawSkill.originWork || `${workLabel} · ${fallbackSpec.origin}`, 100) || `${workLabel} · Outjob`
+
+  const modelTriggers = Array.isArray(rawSkill.triggers) ? rawSkill.triggers : []
+  const taskKeywords = extractTaskKeywords(`${sourceRow.task || ''} ${sourceRow.context || ''} ${contract?.summary || ''}`)
+  const triggers = defaultTriggersForSkill(domain, fallbackSpec, [...modelTriggers, ...taskKeywords, skillKey.replace(/-/g, ' ')])
+
+  const directive = cleanPlainText(
+    rawSkill.directive || (contract?.summary ? `Wende ‚${skillName}‘ an: ${contract.summary}` : `Setze ‚${skillName}‘ bei ${workLabel}-Aufgaben gezielt ein.`),
+    240,
+  )
+  const createdAt = outjob?.finishedAt || nowIso()
+  const outjobId = outjob?.id || null
+
+  return tx(() => {
+    const existingImpulse = get('SELECT * FROM skill_impulses WHERE source_key = ?', sourceKey)
+    const aff = roleAffinity(sourceRow.role)
+    const mult = aff.preferred.includes(domain) ? aff.bonusMult : 1.0
+    const xpGain = Math.max(6, Math.round(baseXp * mult))
+
+    const prefRow = get('SELECT * FROM agent_skill_prefs WHERE agent_id = ?', targetAgent.id)
+    const ledgerSum = get(
+      'SELECT COALESCE(SUM(xp_delta), 0) AS xp FROM progression_ledger WHERE agent_id = ? OR (agent_id IS NULL AND role = ?)',
+      targetAgent.id, sourceRow.role,
+    )
+    const approxLvl = Number(ledgerSum?.xp || 0) >= 320 ? 4 : Number(ledgerSum?.xp || 0) >= 140 ? 3 : Number(ledgerSum?.xp || 0) >= 40 ? 2 : 1
+    const capacity = resolvePoolCapacity(approxLvl, prefRow)
+    const autoFuse = Number(prefRow?.auto_fuse || 0) === 1
+
+    let currentRows = all('SELECT * FROM agent_skills WHERE agent_id = ? ORDER BY slot_index ASC', targetAgent.id)
+
+    // 1. Model-triggered Fusion ("Secret Power")
+    if (requestedAction === 'fuse' && currentRows.length >= 2) {
+      const candidates = findFusionCandidates(currentRows)
+      const requestedIds = Array.isArray(parsed?.fuseIds) ? parsed.fuseIds.map(String) : []
+      let candidate = null
+      if (requestedIds.length >= 2) {
+        const picked = currentRows.filter((r) => requestedIds.includes(r.id)).map(hydrateSkillRow)
+        if (picked.length >= 2) {
+          candidate = {
+            id: 'outjob-fuse',
+            skillIds: picked.map((s) => s.id),
+            sourceNames: picked.map((s) => s.name),
+            targetKey: slugifySkillKey(skillKey, `sp-outjob-${domain}`),
+            targetName: skillName,
+            targetShort: shortLabel.endsWith('⚡') ? shortLabel : `${shortLabel.slice(0, 9)}⚡`,
+            targetIcon: icon === '◆' ? '⚡' : icon,
+            targetDomain: domain,
+            resultingLevel: Math.min(9, Math.max(...picked.map((s) => s.level)) + 1),
+            resultingPower: Math.round(picked.reduce((sum, s) => sum + s.powerValue, 0) * 1.5) + 10,
+            reason: cleanPlainText(parsed?.rationale || 'Outjob Secret-Power-Fusion', 100),
+            isRedundant: false,
+            freedSlots: picked.length - 1,
+          }
+        }
+      }
+      if (!candidate && candidates.length) {
+        candidate = {
+          ...candidates[0],
+          ...(rawSkill.name ? { targetName: skillName, targetKey: slugifySkillKey(skillKey, candidates[0].targetKey), targetShort: `${shortLabel.slice(0, 9)}⚡` } : {}),
+        }
+      }
+      if (candidate) {
+        const fusionAnim = sanitizeAnimationSpec(parsed?.animationSpec, candidate.targetDomain, true)
+        const fused = performFusionTx(targetAgent.id, sourceRow.role, {
+          ...candidate,
+          directive,
+          animationSpec: fusionAnim,
+          craftedBy,
+          sourceOutjobId: outjobId,
+        }, {
+          sourceKey,
+          trigger: 'outjob',
+          createdAt,
+        })
+        if (fused) {
+          return {
+            action: 'fused',
+            craftedBy,
+            agentId: targetAgent.id,
+            role: sourceRow.role,
+            domain: candidate.targetDomain,
+            skill: fused.skill,
+            skillKey: fused.skill.skillKey,
+            skillName: fused.skill.name,
+            prevLevel: Math.max(1, fused.skill.level - 1),
+            newLevel: fused.skill.level,
+            xpGain,
+            animationSpec: fused.skill.animationSpec,
+            summary: `Outjob-Schmiede → ${fused.summary}`,
+            fusedNames: fused.fusedNames,
+          }
+        }
+      }
+    }
+
+    // 2. Match existing skill by exact key or upgrade hint
+    const existing = currentRows.find((r) => r.skill_key === skillKey)
+      || (requestedAction === 'upgrade' ? currentRows.find((r) => r.domain === domain) : null)
+
+    if (existing) {
+      const animSpec = sanitizeAnimationSpec(parsed?.animationSpec, existing.domain, Number(existing.is_secret_power) === 1)
+      const prevTriggers = Array.isArray(safeParse(existing.triggers, [])) ? safeParse(existing.triggers, []) : []
+      const mergedTriggers = [...new Set([...prevTriggers, ...triggers])].slice(0, 12)
+      const res = existingImpulse
+        ? { prevLevel: Number(existing.level), newLevel: Number(existing.level), upgraded: false }
+        : addXpToSkillRow(existing, xpGain, createdAt)
+      run(
+        `UPDATE agent_skills
+         SET triggers = ?, directive = ?, animation_spec = ?, crafted_by = ?, source_outjob_id = COALESCE(?, source_outjob_id), updated_at = ?
+         WHERE id = ?`,
+        JSON.stringify(mergedTriggers),
+        directive || existing.directive || '',
+        JSON.stringify(animSpec),
+        craftedBy,
+        outjobId,
+        createdAt,
+        existing.id,
+      )
+      const action = res.upgraded ? 'upgraded' : 'xp'
+      const summary = res.upgraded
+        ? `Outjob (${workLabel}) → Skill ‚${existing.name}‘ auf Lv.${res.newLevel} gesteigert + eigene Animation aktualisiert`
+        : `Outjob (${workLabel}) → Skill ‚${existing.name}‘ (+${xpGain} XP) mit eigener Animation verfeinert`
+      if (!existingImpulse) {
+        run(
+          `INSERT OR IGNORE INTO skill_impulses
+           (source_key, event_id, job_id, mission_id, agent_id, role, domain, difficulty, xp_gain, skill_key, skill_name, action, prev_level, new_level, is_secret_power, summary, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          sourceKey, null, sourceRow.id, null, targetAgent.id, sourceRow.role, domain, difficulty, xpGain,
+          existing.skill_key, existing.name, action, res.prevLevel, res.newLevel, Number(existing.is_secret_power) || 0, summary, createdAt,
+        )
+      }
+      const hydrated = hydrateSkillRow(get('SELECT * FROM agent_skills WHERE id = ?', existing.id))
+      return {
+        action,
+        craftedBy,
+        agentId: targetAgent.id,
+        role: sourceRow.role,
+        domain,
+        skill: hydrated,
+        skillKey: hydrated.skillKey,
+        skillName: hydrated.name,
+        prevLevel: res.prevLevel,
+        newLevel: res.newLevel,
+        xpGain,
+        animationSpec: hydrated.animationSpec,
+        summary,
+        autoFused: null,
+      }
+    }
+
+    // 3. Auto-fuse if full & enabled before inserting new skill
+    let autoFused = null
+    if (currentRows.length >= capacity && autoFuse) {
+      const candidates = findFusionCandidates(currentRows)
+      if (candidates.length) {
+        autoFused = performFusionTx(targetAgent.id, sourceRow.role, candidates[0], {
+          sourceKey: `${sourceKey}:autofuse`,
+          trigger: 'auto',
+          createdAt,
+        })
+        currentRows = all('SELECT * FROM agent_skills WHERE agent_id = ? ORDER BY slot_index ASC', targetAgent.id)
+      }
+    }
+
+    // 4. Free slot -> create model-crafted skill + its own animationSpec
+    if (currentRows.length < capacity) {
+      const skillId = newId('skill')
+      let initLevel = 1
+      let initXp = xpGain
+      let nextXp = skillNextXpForLevel(1)
+      while (initXp >= nextXp && initLevel < 9) {
+        initXp -= nextXp
+        initLevel += 1
+        nextXp = skillNextXpForLevel(initLevel)
+      }
+      const powerValue = 8 + initLevel * 4 + Math.floor(initXp / 10)
+      const animSpec = sanitizeAnimationSpec(parsed?.animationSpec, domain, false)
+      run(
+        `INSERT INTO agent_skills
+         (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work, level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, triggers, directive, animation_spec, crafted_by, source_outjob_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, '[]', ?, ?, ?, ?, ?, ?, ?, ?)`,
+        skillId, targetAgent.id, sourceRow.role, skillKey, skillName, shortLabel, icon, domain, originWork,
+        initLevel, initXp, nextXp, powerValue, currentRows.length,
+        JSON.stringify(triggers), directive, JSON.stringify(animSpec), craftedBy, outjobId, createdAt, createdAt,
+      )
+      const summary = `Outjob (${workLabel}) → Neuer Skill ‚${skillName}‘ (Lv.${initLevel}) samt eigener Animation erstellt`
+      if (!existingImpulse) {
+        run(
+          `INSERT OR IGNORE INTO skill_impulses
+           (source_key, event_id, job_id, mission_id, agent_id, role, domain, difficulty, xp_gain, skill_key, skill_name, action, prev_level, new_level, is_secret_power, summary, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          sourceKey, null, sourceRow.id, null, targetAgent.id, sourceRow.role, domain, difficulty, xpGain,
+          skillKey, skillName, 'learned', 0, initLevel, 0, summary, createdAt,
+        )
+      }
+      const hydrated = hydrateSkillRow(get('SELECT * FROM agent_skills WHERE id = ?', skillId))
+      return {
+        action: 'learned',
+        craftedBy,
+        agentId: targetAgent.id,
+        role: sourceRow.role,
+        domain,
+        skill: hydrated,
+        skillKey: hydrated.skillKey,
+        skillName: hydrated.name,
+        prevLevel: 0,
+        newLevel: initLevel,
+        xpGain,
+        animationSpec: hydrated.animationSpec,
+        summary,
+        autoFused,
+      }
+    }
+
+    // 5. Pool full (no auto-fuse) -> reinforce matching slot and attach crafted animation
+    const recipient = currentRows.find((s) => s.domain === domain) || currentRows[0]
+    const reducedXp = Math.max(4, Math.round(xpGain * 0.75))
+    const res = existingImpulse
+      ? { prevLevel: Number(recipient.level), newLevel: Number(recipient.level), upgraded: false }
+      : addXpToSkillRow(recipient, reducedXp, createdAt)
+    const animSpec = sanitizeAnimationSpec(parsed?.animationSpec, recipient.domain, Number(recipient.is_secret_power) === 1)
+    const prevTriggers = Array.isArray(safeParse(recipient.triggers, [])) ? safeParse(recipient.triggers, []) : []
+    const mergedTriggers = [...new Set([...prevTriggers, ...triggers])].slice(0, 12)
+    run(
+      `UPDATE agent_skills
+       SET triggers = ?, directive = ?, animation_spec = ?, crafted_by = ?, source_outjob_id = COALESCE(?, source_outjob_id), updated_at = ?
+       WHERE id = ?`,
+      JSON.stringify(mergedTriggers),
+      directive || recipient.directive || '',
+      JSON.stringify(animSpec),
+      craftedBy,
+      outjobId,
+      createdAt,
+      recipient.id,
+    )
+    const action = res.upgraded ? 'upgraded' : 'xp'
+    const summary = `Outjob · Pool voll (${workLabel}) → ‚${recipient.name}‘ gestärkt (Fusion bereit)`
+    if (!existingImpulse) {
+      run(
+        `INSERT OR IGNORE INTO skill_impulses
+         (source_key, event_id, job_id, mission_id, agent_id, role, domain, difficulty, xp_gain, skill_key, skill_name, action, prev_level, new_level, is_secret_power, summary, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        sourceKey, null, sourceRow.id, null, targetAgent.id, sourceRow.role, domain, difficulty, reducedXp,
+        recipient.skill_key, recipient.name, action, res.prevLevel, res.newLevel, Number(recipient.is_secret_power) || 0, summary, createdAt,
+      )
+    }
+    const hydrated = hydrateSkillRow(get('SELECT * FROM agent_skills WHERE id = ?', recipient.id))
+    return {
+      action,
+      craftedBy,
+      agentId: targetAgent.id,
+      role: sourceRow.role,
+      domain,
+      skill: hydrated,
+      skillKey: hydrated.skillKey,
+      skillName: hydrated.name,
+      prevLevel: res.prevLevel,
+      newLevel: res.newLevel,
+      xpGain: reducedXp,
+      animationSpec: hydrated.animationSpec,
+      summary,
+      autoFused: null,
+      poolFull: true,
+    }
+  })
+}
+
+export function matchAndInjectSkillsForJob(job, agentId) {
+  if (!job?.id || !agentId || String(job.jobKind || 'work') === 'skill_outjob') {
+    return { injectedText: '', activations: [] }
+  }
+  const rows = all(
+    'SELECT * FROM agent_skills WHERE agent_id = ? ORDER BY is_secret_power DESC, level DESC, power_value DESC',
+    agentId,
+  )
+  if (!rows.length) return { injectedText: '', activations: [] }
+
+  const skills = rows.map(hydrateSkillRow)
+  const haystack = `${job.task || ''}\n${job.context || ''}`.toLowerCase()
+  const taskDomain = classifyWorkDomain({ task: job.task, context: job.context, role: job.role })
+
+  const scored = []
+  for (const sk of skills) {
+    const matchedTriggers = []
+    let signalScore = 0
+    for (const trig of sk.triggers) {
+      if (trig && haystack.includes(trig)) {
+        matchedTriggers.push(trig)
+        signalScore += 6
+      }
+    }
+    if (sk.name && haystack.includes(sk.name.toLowerCase())) {
+      matchedTriggers.push(sk.name.toLowerCase())
+      signalScore += 5
+    }
+    for (const kw of (DOMAIN_KEYWORDS[sk.domain] || [])) {
+      if (haystack.includes(kw)) {
+        if (!matchedTriggers.includes(kw) && matchedTriggers.length < 4) matchedTriggers.push(kw)
+        signalScore += 2
+      }
+    }
+    if (sk.domain === taskDomain) {
+      signalScore += 3
+    }
+    if (signalScore <= 0) continue
+
+    const totalScore = signalScore + sk.level * 0.5 + (sk.isSecretPower ? 2.5 : 0)
+    const reasonParts = []
+    if (matchedTriggers.length) reasonParts.push(`Trigger: ${matchedTriggers.slice(0, 3).join(', ')}`)
+    if (sk.domain === taskDomain) reasonParts.push(`Domäne: ${sk.domainLabel}`)
+    scored.push({
+      skill: sk,
+      score: totalScore,
+      matchReason: reasonParts.join(' · ') || sk.domainLabel,
+    })
+  }
+
+  if (!scored.length) return { injectedText: '', activations: [] }
+  scored.sort((a, b) => b.score - a.score || b.skill.level - a.skill.level)
+  const picked = scored.slice(0, 3)
+  const at = nowIso()
+
+  const activations = []
+  tx(() => {
+    for (const item of picked) {
+      const sk = item.skill
+      const actId = newId('act')
+      const res = run(
+        `INSERT OR IGNORE INTO skill_activations
+         (id, job_id, agent_id, role, skill_id, skill_key, skill_name, level, is_secret_power, animation_spec, match_reason, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        actId,
+        job.id,
+        agentId,
+        job.role,
+        sk.id,
+        sk.skillKey,
+        sk.name,
+        sk.level,
+        sk.isSecretPower ? 1 : 0,
+        JSON.stringify(sk.animationSpec),
+        item.matchReason,
+        at,
+      )
+      if (res.changes) {
+        run(
+          'UPDATE agent_skills SET last_activated_at = ?, activation_count = activation_count + 1 WHERE id = ?',
+          at, sk.id,
+        )
+      }
+      activations.push({
+        id: actId,
+        jobId: job.id,
+        agentId,
+        role: job.role,
+        skillId: sk.id,
+        skillKey: sk.skillKey,
+        skillName: sk.name,
+        shortLabel: sk.shortLabel,
+        icon: sk.icon,
+        domain: sk.domain,
+        domainLabel: sk.domainLabel,
+        level: sk.level,
+        isSecretPower: sk.isSecretPower,
+        animationSpec: sk.animationSpec,
+        matchReason: item.matchReason,
+        directive: sk.directive,
+        label: 'Fähigkeit aktiviert',
+        createdAt: at,
+      })
+    }
+    run('UPDATE jobs SET activated_skills = ? WHERE id = ?', JSON.stringify(activations), job.id)
+  })
+
+  const lines = [
+    '## Aktivierte Fähigkeiten (Skill-Injekt · Fähigkeit aktiviert)',
+    'Die folgenden in SQLite gelernten Fähigkeiten passen zur Aufgabe und sind für diesen Lauf aktiviert:',
+    ...activations.map((a) => {
+      const tag = a.isSecretPower ? '⚡ Secret Power' : a.icon
+      const dir = a.directive || `Führe mit Fokus auf ${a.domainLabel} aus.`
+      return `- ${tag} Fähigkeit aktiviert: ${a.skillName} (Lv.${a.level}, ${a.matchReason})\n  Anweisung: ${dir}`
+    }),
+  ]
+
+  return {
+    injectedText: lines.join('\n'),
+    activations,
+  }
+}
+

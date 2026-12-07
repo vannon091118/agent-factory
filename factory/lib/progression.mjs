@@ -3,7 +3,7 @@
 // Keine XP fuer Polls, Renderzyklen, Atmosphaere oder Fehler/Abbrueche.
 import { all, get, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
-import { buildSkillPoolView, recentSkillImpulses, syncSkillImpulses } from './skills.mjs'
+import { buildSkillPoolView, recentSkillActivations, recentSkillImpulses, syncSkillImpulses } from './skills.mjs'
 
 export const XP_RULES = Object.freeze({
   job_success: Object.freeze({ xp: 25, label: 'Auftrag sauber abgeschlossen' }),
@@ -127,6 +127,7 @@ export function syncProgression() {
   let inserted = 0
   tx(() => {
     for (const job of jobs) {
+      if (String(job.job_kind || 'work') === 'skill_outjob') continue
       const state = String(job.state || '')
       const isTerminal = ['complete', 'failed', 'cancelled', 'blocked'].includes(state)
       if (!isTerminal) continue
@@ -346,7 +347,7 @@ export function progressionSnapshot() {
 
   const rows = all('SELECT * FROM progression_ledger ORDER BY created_at ASC, id ASC')
   const agents = all('SELECT id, role, owner, state, jobs, tokens, created_at FROM agents ORDER BY created_at ASC')
-  const totalJobs = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE state IN ('complete', 'failed', 'cancelled', 'blocked')")?.n || 0)
+  const totalJobs = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE COALESCE(job_kind, 'work') != 'skill_outjob' AND state IN ('complete', 'failed', 'cancelled', 'blocked')")?.n || 0)
 
   const xpByRoleRaw = new Map()
   for (const r of rows) {
@@ -425,6 +426,7 @@ export function progressionSnapshot() {
     roles,
     agents: byAgent,
     recentImpulses: recentSkillImpulses(30),
+    recentActivations: recentSkillActivations(30),
   }
 }
 

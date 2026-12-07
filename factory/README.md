@@ -1,6 +1,6 @@
 # factory — lokaler Daemon
 
-Ein Prozess, ein Worker-Pool (Default 3, bis 8) und eine SQLite-Datei. Rollen aus `factory/roles`, Skills aus `skill/`,
+Ein Prozess, ein Worker-Pool (Default 3, bis 8) und eine SQLite-Datei. Rollen aus `factory/roles`, Skills aus `skill/` und dem persistenten Skill-Lernsystem (`factory/lib/skills.mjs`),
 Verträge aus `factory/contracts`; alles andere (AGENTS.md, Git, Checkpoints, Review-Queue)
 ist nicht im Pfad. Keine Laufzeit-Abhängigkeiten außer Node ≥ 24 (`node:sqlite`);
 für den Browser-E2E einmalig `npm install` und `npm run test:ui:install`.
@@ -857,3 +857,38 @@ existiert nur, damit Tests ein kurzes Fenster fahren können — im Betrieb nich
 oder `NODE_ENV=test`; sonst wird der Wert verworfen, eine Warnung mit Wert und Restfenster
 geloggt und mit 60000 gerechnet. `FACTORY_KEY_WAIT_MS` bleibt frei einstellbar — eine
 kleine Obergrenze ist eine Betreiberentscheidung, sie führt nur früher zu Exit 3.
+
+
+## Skill-Lernen, Aktivierung und Skill-Outjobs
+
+Die Skill-Schicht baut auf der bestehenden Progression auf. Sauber abgeschlossene
+Jobs und verifizierte Missions-Stufen erzeugen idempotente Lernimpulse. Daraus
+entstehen pro Agent Skill-Slots mit Level, XP, Triggern, einer kurzen Direktive
+und einem eigenen Animationsprofil. Fehlgeschlagene, abgebrochene und blockierte
+Arbeit erzeugt keine Erfolgs-Skills.
+
+Vor einem normalen Modellaufruf vergleicht die Runtime Aufgabe und Kontext mit
+den gespeicherten Skill-Triggern. Bis zu drei passende Fähigkeiten werden vor
+dem bestehenden Prompt-Budgeting in den Prompt injiziert. Jede Aktivierung
+wird unter `skill_activations` gespeichert, am Agenten im Graph animiert und
+im Job-Drawer mit Match-Grund und Direktive ausgewiesen. Die Aktivierungsdaten
+sind über `GET /api/skills/activations?limit=30` abrufbar; optional filtern
+`jobId` oder `agentId` den Datensatz.
+
+Ein Skill-Outjob ist ein eigener, mit dem Ursprungsjob verknüpfter Queue-Job.
+Er liest dessen Auftrag, Ergebnis, Agenten-Ledger, Skills und Session-Notizen
+und kann genau einen Skill samt Triggern, Direktive und Animation erstellen
+oder verbessern. Der Lauf ist read-only und wird nicht als normale Agenten-
+oder Modellleistung gewertet. Er zählt weder als regulärer Agentenauftrag noch
+gibt er normale XP. Standardmäßig ist die automatische Auslösung **aus**:
+ein fertiger Agentenauftrag kann bewusst über **„Skill aus letzter Arbeit
+veredeln“** im Agenten-Drawer an die Skill-Schmiede geschickt werden.
+
+Optional kann die automatische Erzeugung pro erfolgreichem Auftrag global mit
+`FACTORY_SKILL_OUTJOB=1` oder pro Session mit `skillOutjob: true` aktiviert
+werden. Die manuelle Route lautet
+`POST /api/jobs/:jobId/skill-outjob`; sie akzeptiert `{"force":true}`, um
+einen bereits abgeschlossenen Skill-Outjob bewusst erneut anzustoßen. Eine
+laufende oder bereits erledigte Outjob-Anfrage wird ohne `force` nicht
+dupliziert. Die Fusion bleibt zusätzlich über die Agentenakte steuerbar;
+Auto-Fusion kann auch vor dem ersten kompatiblen Skill-Paar aktiviert werden.

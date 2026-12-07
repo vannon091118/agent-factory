@@ -30,7 +30,7 @@ function sessionFromRow(row) {
     'SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS bytes FROM session_notes WHERE session_id = ? AND archived_at IS NULL',
     row.id,
   )
-  const jobs = get('SELECT COUNT(*) AS n FROM jobs WHERE session_id = ?', row.id)
+  const jobs = get("SELECT COUNT(*) AS n FROM jobs WHERE session_id = ? AND COALESCE(job_kind, 'work') != 'skill_outjob'", row.id)
   return {
     id: row.id,
     name: row.name,
@@ -38,6 +38,7 @@ function sessionFromRow(row) {
     workspace: row.workspace || '',
     state: row.state,
     budgetBytes: Number(row.budget_bytes),
+    skillOutjob: Number(row.skill_outjob || 0) === 1,
     bytes: Number(notes?.bytes || 0),
     notes: Number(notes?.n || 0),
     jobs: Number(jobs?.n || 0),
@@ -61,7 +62,7 @@ export function boundWorkspace(session, requested = '') {
   return bound
 }
 
-export function createSession({ name, project = '', workspace = '', budgetBytes = null } = {}) {
+export function createSession({ name, project = '', workspace = '', budgetBytes = null, skillOutjob = false } = {}) {
   const cleanName = String(name || '').trim()
   if (!cleanName || cleanName.length > 80) {
     throw Object.assign(new Error('Session-Name: 1-80 Zeichen'), { code: 'bad_request' })
@@ -74,13 +75,14 @@ export function createSession({ name, project = '', workspace = '', budgetBytes 
   const id = newId('session')
   const at = nowIso()
   run(
-    'INSERT INTO sessions(id, name, project, workspace, state, budget_bytes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    'INSERT INTO sessions(id, name, project, workspace, state, budget_bytes, skill_outjob, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     id,
     cleanName,
     cleanProject,
     cleanWorkspace,
     'active',
     normalizeBudget(budgetBytes),
+    skillOutjob ? 1 : 0,
     at,
     at,
   )

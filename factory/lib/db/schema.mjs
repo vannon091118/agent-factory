@@ -74,6 +74,10 @@ db.exec(`
     -- die Mission-Revision zurueckfaellt oder der Prozess neu startet.
     superseded_by INTEGER,
     superseded_at TEXT,
+    job_kind TEXT NOT NULL DEFAULT 'work',
+    source_job_id TEXT,
+    activated_skills TEXT NOT NULL DEFAULT '[]',
+    skill_outjob INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     started_at TEXT,
     finished_at TEXT
@@ -229,6 +233,7 @@ db.exec(`
     project TEXT NOT NULL DEFAULT '',
     state TEXT NOT NULL DEFAULT 'active',
     budget_bytes INTEGER NOT NULL DEFAULT 64000,
+    skill_outjob INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -477,12 +482,38 @@ db.exec(`
     power_value INTEGER NOT NULL DEFAULT 10,
     fused_from TEXT NOT NULL DEFAULT '[]',
     slot_index INTEGER NOT NULL DEFAULT 0,
+    triggers TEXT NOT NULL DEFAULT '[]',
+    directive TEXT NOT NULL DEFAULT '',
+    animation_spec TEXT NOT NULL DEFAULT '{}',
+    crafted_by TEXT NOT NULL DEFAULT 'system',
+    source_outjob_id TEXT,
+    last_activated_at TEXT,
+    activation_count INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE(agent_id, skill_key)
   );
   CREATE INDEX IF NOT EXISTS agent_skills_agent ON agent_skills(agent_id, slot_index);
   CREATE INDEX IF NOT EXISTS agent_skills_role ON agent_skills(role, updated_at);
+
+  CREATE TABLE IF NOT EXISTS skill_activations (
+    id TEXT PRIMARY KEY,
+    job_id TEXT NOT NULL,
+    agent_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    skill_id TEXT NOT NULL,
+    skill_key TEXT NOT NULL,
+    skill_name TEXT NOT NULL,
+    level INTEGER NOT NULL DEFAULT 1,
+    is_secret_power INTEGER NOT NULL DEFAULT 0,
+    animation_spec TEXT NOT NULL DEFAULT '{}',
+    match_reason TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    UNIQUE(job_id, skill_id)
+  );
+  CREATE INDEX IF NOT EXISTS skill_activations_job ON skill_activations(job_id);
+  CREATE INDEX IF NOT EXISTS skill_activations_agent ON skill_activations(agent_id, created_at);
+  CREATE INDEX IF NOT EXISTS skill_activations_created ON skill_activations(created_at);
 
   CREATE TABLE IF NOT EXISTS agent_skill_prefs (
     agent_id TEXT PRIMARY KEY,

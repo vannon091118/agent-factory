@@ -38,6 +38,8 @@ import { enqueueBatch, enqueue, configureJobQueue } from './job-queue.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
 import { transition } from './domain/transitions.mjs'
 import { statusFor } from './orchestrator/status.mjs'
+import { applyOutjobSkillResult, buildSkillOutjobMessages, collectAgentSkillOutjobContext, matchAndInjectSkillsForJob } from './skills.mjs'
+import { syncProgression } from './progression.mjs'
 export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 export { enqueueBatch, enqueue } from './job-queue.mjs'
@@ -80,8 +82,8 @@ export { fitPromptText } from './orchestrator/prompt.mjs'
 // Der Manager-Pfad liegt in orchestrator/manager.mjs. Er bekommt Zustand und
 // Ausgaenge als Hooks; ein Rueckimport waere ein Zyklus.
 configureManager({ pump, messageJob, enqueue, heartbeatAt: () => state.heartbeatAt, dynamicRoles: () => state.dynamicRoles })
-import { configureApi, releaseJob, messageJob, cancelJob, boardPost, rolesList, registerRole, agentsList, retireAgent, spawnAgent, removeRole, setRoleMode, runsList, job, boardState } from './orchestrator/api.mjs'
-export { releaseJob, messageJob, cancelJob, boardPost, rolesList, registerRole, agentsList, retireAgent, spawnAgent, removeRole, setRoleMode, runsList, job, boardState } from './orchestrator/api.mjs'
+import { configureApi, releaseJob, messageJob, cancelJob, boardPost, rolesList, registerRole, agentsList, retireAgent, spawnAgent, removeRole, setRoleMode, runsList, job, boardState, scheduleSkillOutjob } from './orchestrator/api.mjs'
+export { releaseJob, messageJob, cancelJob, boardPost, rolesList, registerRole, agentsList, retireAgent, spawnAgent, removeRole, setRoleMode, runsList, job, boardState, scheduleSkillOutjob } from './orchestrator/api.mjs'
 configureRoleMode(state)
 configureApi(state)
 
@@ -235,7 +237,8 @@ function heartbeatHooks() {
 
 async function runJob(job) {
   const startedMs = Date.now()
-  const previousWait = waitRowFor(job.id)
+  const isSkillOutjob = String(job.jobKind || 'work') === 'skill_outjob'
+  const previousWait = isSkillOutjob ? null : waitRowFor(job.id)
   const resumed = Boolean(previousWait)
   job.startedAt = nowIso()
   const mode = state.roleModes[job.role] || 'normal'
@@ -252,23 +255,29 @@ async function runJob(job) {
     // Ein Resume gehoert zu derselben Manager-Instanz. Nicht irgendeinen
     // anderen idle Agenten der Rolle greifen, sonst wechselt der Manager
     // mitten in der Delegationskette und der Heartbeat pflegt die falsche Row.
-    const previousAgent = resumed && job.agentId
-      ? get(`SELECT * FROM agents WHERE id = ? AND state = 'active'`, job.agentId)
+    const sourceAgentId = isSkillOutjob && job.sourceJobId
+      ? get('SELECT agent_id FROM jobs WHERE id = ?', job.sourceJobId)?.agent_id
+      : null
+    const preferredAgentId = resumed && job.agentId ? job.agentId : sourceAgentId
+    const previousAgent = preferredAgentId
+      ? get(isSkillOutjob ? 'SELECT * FROM agents WHERE id = ?' : `SELECT * FROM agents WHERE id = ? AND state = 'active'`, preferredAgentId)
       : null
     agent = previousAgent ? agentFromRow(previousAgent) : ensureAgent(job.role, 'main', true)
     job.agentId = agent.id
     run('UPDATE jobs SET agent_id = ? WHERE id = ?', agent.id, job.id)
-    // Ein Resume ist derselbe Job, kein zweiter Auftrag.
-    if (!resumed) run('UPDATE agents SET jobs = jobs + 1 WHERE id = ?', agent.id)
-    saveAgentStatus(agent, {
-      state: 'working',
-      summary: `Job ${job.id} gestartet`,
-      openTasks: '[]',
-      knownIssues: '[]',
-      checked: '[]',
-      handoff: 'Laufend; vor dem naechsten Zugriff erneut lesen.',
-    }, job.id)
-    await trace('agent.run', { agentId: agent.id, role: job.role, jobId: job.id })
+    // Resume und Skill-Outjob sind keine neuen normalen Auftraege fuer den Agent-Zaehler.
+    if (!resumed && !isSkillOutjob) run('UPDATE agents SET jobs = jobs + 1 WHERE id = ?', agent.id)
+    if (!isSkillOutjob) {
+      saveAgentStatus(agent, {
+        state: 'working',
+        summary: `Job ${job.id} gestartet`,
+        openTasks: '[]',
+        knownIssues: '[]',
+        checked: '[]',
+        handoff: 'Laufend; vor dem naechsten Zugriff erneut lesen.',
+      }, job.id)
+    }
+    await trace('agent.run', { agentId: agent.id, role: job.role, jobId: job.id, jobKind: job.jobKind || 'work', sourceJobId: job.sourceJobId || null })
   } catch (error) {
     const finished = nowIso()
     transition(job.id, 'finish', { state: 'failed', exit: JOB_EXIT.jobError, error: error.message, finished_at: finished })
@@ -400,6 +409,92 @@ async function runJob(job) {
     configuredLimit > 0 ? configuredLimit : Number.MAX_SAFE_INTEGER,
     Math.max(512, inputBytes),
   )
+  if (isSkillOutjob) {
+    const outjobContext = job.sourceJobId ? collectAgentSkillOutjobContext(job.sourceJobId) : null
+    const outjobMessages = outjobContext
+      ? buildSkillOutjobMessages(outjobContext)
+      : [
+          { role: 'system', content: 'Du bist die Skill-Schmiede. Erstelle oder verbessere genau eine wiederverwendbare Agenten-Faehigkeit mit Triggern, knapper Direktive und animationSpec. Antworte ausschliesslich als JSON in einem json-Codeblock.' },
+          { role: 'user', content: [job.task, job.context].filter(Boolean).join('\n\n') },
+        ]
+    const systemBytes = Buffer.byteLength(outjobMessages[0].content, 'utf8')
+    const userFitted = fitPromptText(outjobMessages[1].content, Math.max(512, hardLimit - systemBytes))
+    outjobMessages[1].content = userFitted.text
+    await trace('skill.outjob.start', {
+      outjobId: job.id, sourceJobId: job.sourceJobId || null, agentId: agent.id,
+      role: job.role, provider: providerId, model: model.id,
+    })
+    let response
+    try {
+      response = await chat({
+        config, messages: outjobMessages, model: job.model, providerId, allowGlobalBase,
+        routes: activeRoutes, fallbackReason: 'no_key', maxSteps: 1,
+        limitRpm: Number(config.rpmLimit || 40), role: job.role, jobId: job.id,
+        sessionId: job.sessionId || null, workspaceRoot: job.workspaceRoot || ROOT,
+        workspaceName: job.workspace || null, workspaceReadOnly: true,
+      })
+    } catch (error) {
+      releaseRoute(selection)
+      await trace('skill.outjob.error', {
+        outjobId: job.id, sourceJobId: job.sourceJobId || null,
+        agentId: agent.id, role: job.role, fehler: error.message,
+      })
+      throw error
+    }
+    releaseRoute(selection)
+    const finishedAt = nowIso()
+    const usage = response?.usage || null
+    const tokens = (usage?.prompt_tokens || 0) + (usage?.completion_tokens || 0)
+    const sourceRow = job.sourceJobId ? get('SELECT * FROM jobs WHERE id = ?', job.sourceJobId) : null
+    const outjobResult = sourceRow ? applyOutjobSkillResult({
+      outjob: { ...job, finishedAt }, sourceJob: sourceRow, agentId: agent.id,
+      rawContent: response?.content || '',
+    }) : null
+    const contract = { role: job.role, status: 'complete', summary: outjobResult?.summary || 'Skill-Outjob abgeschlossen', evidence: [] }
+    transition(job.id, 'finish', {
+      state: 'complete', status: 'complete', exit: 0, finished_at: finishedAt,
+      contract: JSON.stringify(contract), contract_error: null,
+      result: response?.content || '', result_preview: (response?.content || '').slice(0, 4000),
+      model: response?.model || model.id, provider: response?.provider || providerId,
+      usage: usage ? JSON.stringify(usage) : null, key_id: response?.key || null,
+      context_bytes: Buffer.byteLength(outjobMessages[1].content, 'utf8'),
+      context_window: modelConfig(response?.model || job.model, response?.provider || providerId).contextWindow,
+    })
+    clearWait(job.id)
+    run('UPDATE agents SET tokens = tokens + ? WHERE id = ?', tokens, agent.id)
+    await trace('job.end', {
+      jobId: job.id, role: job.role, status: 'complete', exit: 0, contractOk: true,
+      jobKind: 'skill_outjob', sourceJobId: job.sourceJobId || null,
+    })
+    if (outjobResult) {
+      await trace('skill.outjob.done', {
+        outjobId: job.id, sourceJobId: job.sourceJobId || null,
+        agentId: outjobResult.agentId, role: outjobResult.role, action: outjobResult.action,
+        craftedBy: outjobResult.craftedBy, skillKey: outjobResult.skillKey,
+        skillName: outjobResult.skillName, animationSpec: outjobResult.animationSpec,
+        summary: outjobResult.summary,
+      })
+      const eventType = outjobResult.action === 'fused' ? 'skill.fused'
+        : outjobResult.action === 'learned' ? 'skill.learned'
+          : outjobResult.action === 'upgraded' ? 'skill.upgraded' : 'skill.xp'
+      await trace(eventType, {
+        agentId: outjobResult.agentId, role: outjobResult.role,
+        jobId: job.sourceJobId || job.id, outjobId: job.id, domain: outjobResult.domain,
+        skillKey: outjobResult.skillKey, skillName: outjobResult.skillName,
+        prevLevel: outjobResult.prevLevel, newLevel: outjobResult.newLevel, xpGain: outjobResult.xpGain,
+        craftedBy: outjobResult.craftedBy, animationSpec: outjobResult.animationSpec,
+        fusedNames: outjobResult.fusedNames || undefined,
+        source: outjobResult.action === 'fused' ? 'outjob' : undefined,
+        summary: outjobResult.summary,
+      })
+    }
+    return {
+      ...job, provider: response?.provider || providerId, state: 'complete',
+      status: 'complete', exit: 0, contract, contractError: null, usage,
+      key: response?.key || null, finishedAt,
+    }
+  }
+
   const trim = trimContext(job, hardLimit)
   if (trim.trimmed) {
     // Nur markieren, nicht zurueckschreiben: der Originalkontext bleibt in der
@@ -468,7 +563,25 @@ async function runJob(job) {
     // aus dem bereits berechneten Digest — kein zweiter DB-Roundtrip.
     await trace('session.digest', digestTracePayload(session, { sessionId: job.sessionId, jobId: job.id }))
   }
-  const prompt = fitPromptText(routeUserPrompt(job, session?.text || ''), promptLimit)
+  const skillInjection = matchAndInjectSkillsForJob(job, agent.id)
+  if (skillInjection.activations.length) {
+    job.activatedSkills = skillInjection.activations
+    for (const activation of skillInjection.activations) {
+      await trace('skill.activated', {
+        jobId: job.id, agentId: agent.id, role: job.role,
+        skillId: activation.skillId, skillKey: activation.skillKey,
+        skillName: activation.skillName, level: activation.level,
+        isSecretPower: activation.isSecretPower, animationSpec: activation.animationSpec,
+        matchReason: activation.matchReason,
+        summary: `Fähigkeit aktiviert: ${activation.skillName} (Lv.${activation.level}, ${activation.matchReason})`,
+      })
+    }
+  }
+  const baseUserPrompt = routeUserPrompt(job, session?.text || '')
+  const combinedUserPrompt = skillInjection.injectedText
+    ? `${baseUserPrompt}\n\n${skillInjection.injectedText}`
+    : baseUserPrompt
+  const prompt = fitPromptText(combinedUserPrompt, promptLimit)
   // Resume-Bericht und Nutzernachrichten liegen im selben Budget. Frueher lief
   // die Overflow-Pruefung davor und der Bericht kam ungeprueft obendrauf.
   const remaining = Math.max(0, hardLimit - systemBytes - prompt.bytes)
@@ -830,6 +943,50 @@ async function runJob(job) {
     await trace('routing.score_error', { jobId: job.id, role: job.role, fehler: error.message })
   }
 
+  const shouldRunOutjob = jobState === 'complete' && exit === 0 && !contractError && Boolean(
+    job.skillOutjob
+    || config.skillOutjob
+    || (job.sessionId && Number(get('SELECT skill_outjob FROM sessions WHERE id = ?', job.sessionId)?.skill_outjob || 0) === 1),
+  )
+  if (shouldRunOutjob && job.jobKind !== 'skill_outjob') {
+    try {
+      const queuedOutjob = await scheduleSkillOutjob(job.id)
+      if (!queuedOutjob.alreadyExists) {
+        await trace('skill.outjob.queued', {
+          outjobId: queuedOutjob.outjob.id, sourceJobId: job.id,
+          agentId: agent?.id || null, role: job.role,
+        })
+      }
+    } catch (error) {
+      await trace('skill.outjob.error', { sourceJobId: job.id, role: job.role, fehler: error.message })
+    }
+  }
+
+  try {
+    const progSync = syncProgression()
+    for (const impulse of progSync.skillImpulses || []) {
+      const eventType = impulse.action === 'learned' ? 'skill.learned'
+        : impulse.action === 'upgraded' ? 'skill.upgraded'
+          : impulse.action === 'fused' ? 'skill.fused' : 'skill.xp'
+      await trace(eventType, {
+        agentId: impulse.agentId, role: impulse.role, jobId: impulse.jobId,
+        domain: impulse.domain, skillKey: impulse.skillKey, skillName: impulse.skillName,
+        prevLevel: impulse.prevLevel, newLevel: impulse.newLevel,
+        xpGain: impulse.xpGain, summary: impulse.summary,
+      })
+      if (impulse.autoFused) {
+        await trace('skill.fused', {
+          agentId: impulse.autoFused.skill.agentId || impulse.agentId,
+          role: impulse.role, skillName: impulse.autoFused.skill.name,
+          level: impulse.autoFused.skill.level, fusedNames: impulse.autoFused.fusedNames,
+          source: 'auto', summary: impulse.autoFused.summary,
+        })
+      }
+    }
+  } catch (error) {
+    await trace('skill.sync_error', { jobId: job.id, role: job.role, fehler: error.message })
+  }
+
   await adjustRole(job.role, !contractError)
 
   if (job.sessionId) {
@@ -1073,10 +1230,10 @@ async function pump() {
         const exit = exitForError(error)
         transition(job.id, 'finish', { state: 'failed', exit, error: error.message, finished_at: finished })
         clearWait(job.id)
-        statusForJobError(job, error)
+        if (job.jobKind !== 'skill_outjob') statusForJobError(job, error)
         try {
-          // Auch ein harter Laufzeitfehler ist ein Job-Ergebnis im Ledger.
-          recordJobOutcome(job.id)
+          // Skill-Outjobs sind Produktions-Metadaten, keine Agenten- oder Modellleistung.
+          if (job.jobKind !== 'skill_outjob') recordJobOutcome(job.id)
         } catch {}
         await trace('job.end', {
           jobId: job.id,

@@ -1992,3 +1992,269 @@ html[data-performance="not"] #m-running.scheduler-counter-delta { animation: non
   .skill-slot-bar.fusion-ready .skill-fusion-pill rect,
   .skill-pop-badge { animation: none !important; }
 }
+
+/* ---------- Outjob Custom Skill Animations & Skill-Injekt ("Fähigkeit aktiviert") ---------- */
+.skill-custom-fx {
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.skill-fx-shape {
+  fill: none;
+  stroke: var(--fx-c1, #38bdf8);
+  stroke-width: 1.9;
+  stroke-opacity: 0.85;
+  transform-box: fill-box;
+  transform-origin: center;
+  filter: drop-shadow(0 0 6px var(--fx-c1, #38bdf8));
+}
+.skill-fx-shape.is-outer {
+  stroke: var(--fx-c2, #a855f7);
+  stroke-width: 1.2;
+  stroke-opacity: 0.55;
+}
+.skill-fx-particle {
+  fill: var(--fx-c2, #a855f7);
+  stroke: var(--fx-c1, #38bdf8);
+  stroke-width: 0.8;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fx-particle-blink var(--fx-dur, 1700ms) ease-in-out var(--fx-delay, 0ms) infinite;
+}
+.skill-custom-fx.preset-arc-pulse .skill-fx-shape {
+  animation: fx-arc-pulse var(--fx-dur, 1650ms) ease-in-out infinite;
+}
+.skill-custom-fx.preset-ember-burst .skill-fx-shape {
+  animation: fx-ember-burst var(--fx-dur, 1350ms) ease-out infinite;
+}
+.skill-custom-fx.preset-crystal-orbit .skill-fx-shape {
+  animation: fx-crystal-orbit var(--fx-dur, 2100ms) linear infinite;
+}
+.skill-custom-fx.preset-prism-wave .skill-fx-shape {
+  animation: fx-prism-wave var(--fx-dur, 1800ms) ease-in-out infinite;
+}
+.skill-custom-fx.preset-rune-flash .skill-fx-shape {
+  animation: fx-rune-flash var(--fx-dur, 1700ms) steps(4, end) infinite;
+}
+.skill-custom-fx.preset-void-ripple .skill-fx-shape {
+  animation: fx-void-ripple var(--fx-dur, 1600ms) ease-in-out infinite;
+}
+@keyframes fx-arc-pulse {
+  0%, 100% { stroke: var(--fx-c1, #22d3ee); stroke-opacity: 0.92; transform: scale(0.98); }
+  50% { stroke: var(--fx-c2, #10b981); stroke-opacity: 0.52; transform: scale(1.06); }
+}
+@keyframes fx-ember-burst {
+  0% { stroke: var(--fx-c1, #fb923c); transform: scale(0.92); stroke-opacity: 1; }
+  65% { stroke: var(--fx-c2, #facc15); transform: scale(1.09); stroke-opacity: 0.72; }
+  100% { stroke: var(--fx-c1, #fb923c); transform: scale(0.94); stroke-opacity: 0.35; }
+}
+@keyframes fx-crystal-orbit {
+  0% { transform: rotate(0deg) scale(1); stroke: var(--fx-c1, #818cf8); }
+  50% { transform: rotate(180deg) scale(1.04); stroke: var(--fx-c2, #c084fc); }
+  100% { transform: rotate(360deg) scale(1); stroke: var(--fx-c1, #818cf8); }
+}
+@keyframes fx-prism-wave {
+  0%, 100% { stroke: var(--fx-c1, #38bdf8); transform: scale(0.97) rotate(-4deg); }
+  50% { stroke: var(--fx-c2, #a855f7); transform: scale(1.07) rotate(4deg); }
+}
+@keyframes fx-rune-flash {
+  0%, 100% { stroke-opacity: 0.96; stroke: var(--fx-c1, #34d399); }
+  50% { stroke-opacity: 0.42; stroke: var(--fx-c2, #38bdf8); }
+}
+@keyframes fx-void-ripple {
+  0%, 100% { transform: scale(0.95); stroke: var(--fx-c1, #fbbf24); stroke-opacity: 0.9; }
+  50% { transform: scale(1.08); stroke: var(--fx-c2, #c084fc); stroke-opacity: 0.45; }
+}
+@keyframes fx-particle-blink {
+  0%, 100% { opacity: 0.95; transform: scale(1.1); }
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+
+.skill-slot.is-activated .skill-slot-box {
+  stroke: var(--fx-c1, #38bdf8);
+  stroke-width: 1.6;
+  fill: rgba(24, 32, 42, 0.92);
+  animation: fx-arc-pulse var(--fx-dur, 1600ms) ease-in-out infinite;
+}
+.skill-pop-badge.is-activated rect {
+  fill: rgba(14, 22, 32, 0.96);
+  stroke: var(--fx-c1, #38bdf8);
+  stroke-width: 1.4;
+}
+.skill-pop-badge.is-activated text {
+  fill: var(--fx-c1, #7dd3fc);
+}
+
+.skill-fx-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--fx-c1, #38bdf8) 55%, transparent);
+  background: rgba(16, 20, 28, 0.72);
+  font-size: var(--fs-label);
+  color: var(--muted);
+  margin: 2px 0;
+  width: fit-content;
+}
+.skill-fx-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, var(--fx-c1, #38bdf8), var(--fx-c2, #a855f7));
+  box-shadow: 0 0 8px var(--fx-c1, #38bdf8);
+  animation: fx-particle-blink var(--fx-dur, 1600ms) ease-in-out infinite;
+}
+.skill-outjob-tag {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #7dd3fc;
+  font-family: var(--mono);
+  font-size: 10px;
+}
+.skill-trigger-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 2px 0;
+}
+.skill-trigger-pill {
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(239, 233, 222, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--dim);
+  font-size: 10px;
+  font-family: var(--mono);
+}
+.skill-card.is-activated {
+  border-color: var(--fx-c1, #38bdf8);
+  box-shadow: 0 0 14px -6px var(--fx-c1, #38bdf8);
+}
+.skill-card-directive {
+  font-size: var(--fs-label);
+  color: var(--muted);
+  line-height: 1.35;
+}
+.job-activated-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.job-activated-card {
+  padding: 9px 11px;
+  border-radius: var(--r-card);
+  border: 1px solid color-mix(in srgb, var(--fx-c1, #38bdf8) 55%, transparent);
+  background: linear-gradient(145deg, rgba(16, 26, 36, 0.88), rgba(24, 18, 14, 0.9));
+  display: grid;
+  gap: 4px;
+}
+.job-activated-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.job-activated-pill {
+  font-size: var(--fs-label);
+  font-family: var(--mono);
+  color: var(--fx-c1, #7dd3fc);
+}
+.orch-skill-activated {
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-left: 2px solid var(--fx-c1, #38bdf8);
+  background: rgba(56, 189, 248, 0.1);
+  color: #bae6fd;
+  font-size: var(--fs-label);
+  border-radius: 0 6px 6px 0;
+}
+.ledger-outjob-tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(168, 85, 247, 0.18);
+  color: #e9d5ff;
+  font-size: 10px;
+  font-family: var(--mono);
+}
+.ledger-act-tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #bae6fd;
+  font-size: 10px;
+  font-family: var(--mono);
+}
+.ledger-step-tag {
+  margin-left: 6px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px solid rgba(239, 233, 222, 0.16);
+  background: rgba(239, 233, 222, 0.05);
+  color: var(--muted);
+  font-size: 10px;
+  font-family: var(--mono);
+}
+.ledger-learn-line {
+  display: block;
+  margin-top: 2px;
+  color: var(--butter);
+  font-size: var(--fs-label);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stage-skill-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 224, 138, 0.24);
+  background: rgba(20, 14, 10, 0.78);
+  backdrop-filter: blur(8px);
+  font-size: var(--fs-label);
+  color: var(--muted);
+}
+.stage-skill-hud b {
+  color: var(--paper);
+  font-weight: var(--fw-2);
+  font-variant-numeric: var(--num-tabular);
+}
+.stage-skill-hud .is-fuse-hot {
+  color: #ffe699;
+}
+.baseline-pill {
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1px solid rgba(215, 255, 63, 0.28);
+  background: rgba(215, 255, 63, 0.08);
+  color: var(--signal);
+  font-size: 10px;
+  font-family: var(--mono);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.studio-fx.fx-burst {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fx-burst-pop 0.68s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+@keyframes fx-burst-pop {
+  0% { opacity: 0.2; transform: scale(0.55); }
+  45% { opacity: 1; transform: scale(1.04); }
+  100% { opacity: 0; transform: scale(1.22); }
+}
+.xp-bar i, .meter i {
+  transition: width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skill-custom-fx *,
+  .skill-slot.is-activated .skill-slot-box,
+  .skill-pop-badge.is-activated { animation: none !important; }
+}

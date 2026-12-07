@@ -29,7 +29,8 @@ await mkdir(TMP, { recursive: true })
 process.env.FACTORY_DATA_DIR = TMP
 process.env.FACTORY_DB = path.join(TMP, 'factory.db')
 
-const { run, all, closeDb } = await import('../lib/db.mjs')
+const { run, all, get, closeDb } = await import('../lib/db.mjs')
+const { matchAndInjectSkillsForJob, recentSkillActivations, applyOutjobSkillResult } = await import('../lib/skills.mjs')
 const {
   XP_RULES,
   calibrateLevelThresholds,
@@ -206,6 +207,82 @@ ok('progression.skill_pool_impulses_and_failure_guard',
   snap1.recentImpulses.length >= 2 && sync1.skillImpulsesInserted >= 2 && sync2.skillImpulsesInserted === 0,
   `editor=${edPool.used}/${edPool.capacity}, thinker=${thPool.used}, impulses=${snap1.recentImpulses.length}`)
 
+run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  'job-ed-followup', 'editor', 'UI layout responsive CSS grid', 'Responsive dashboard panel layout with grid and media queries', 'ag-ed-1',
+  'running', 'running', null, '2026-12-06T15:10:00.000Z')
+const activationResult = matchAndInjectSkillsForJob({
+  id: 'job-ed-followup',
+  role: 'editor',
+  task: 'UI layout responsive CSS grid',
+  context: 'Responsive dashboard panel layout with grid and media queries',
+  jobKind: 'work',
+}, 'ag-ed-1')
+const storedFollowup = get('SELECT activated_skills FROM jobs WHERE id = ?', 'job-ed-followup')
+const activationRows = recentSkillActivations(10, { jobId: 'job-ed-followup' })
+ok('progression.skill_activation_is_persisted_and_injected',
+  activationResult.activations.length > 0 &&
+  activationResult.injectedText.includes('Fähigkeit aktiviert') &&
+  activationRows.length === activationResult.activations.length &&
+  JSON.parse(storedFollowup?.activated_skills || '[]').length === activationResult.activations.length,
+  `activations=${activationRows.length}, injectedBytes=${activationResult.injectedText.length}`)
+
+const sourceJobForOutjob = get('SELECT * FROM jobs WHERE id = ?', 'job-ed-clean')
+const craftedOutjobSkill = applyOutjobSkillResult({
+  outjob: { id: 'outjob-test-ed-1', finishedAt: '2026-12-06T15:11:00.000Z' },
+  sourceJob: sourceJobForOutjob,
+  agentId: 'ag-ed-1',
+  rawContent: 'Dieser Auftrag hat eine wiederverwendbare Raster-Faehigkeit hervorgebracht.\n```json\n' +
+    JSON.stringify({
+      action: 'create',
+      skill: {
+        key: 'responsive-grid-craft',
+        name: 'Responsive Grid Craft',
+        shortLabel: 'Grid+',
+        icon: '◇',
+        domain: 'frontend',
+        originWork: 'Responsive dashboard layout',
+        triggers: ['responsive-grid', 'media-query', 'grid-template'],
+        directive: 'Prüfe zuerst Breakpoints und priorisiere ein belastbares Grid statt Pixel-Fixes.',
+      },
+      animationSpec: {
+        preset: 'prism-wave',
+        auraShape: 'hex',
+        trailStyle: 'orbit',
+        primaryColor: '#38bdf8',
+        secondaryColor: '#a855f7',
+        durationMs: 1600,
+        particleCount: 5,
+        intensity: 2,
+        label: 'Grid-Puls',
+      },
+    }) + '\n```',
+})
+const craftedSkillRow = all('SELECT * FROM agent_skills WHERE agent_id = ?', 'ag-ed-1')
+  .find((row) => row.crafted_by === 'outjob_model' && row.source_outjob_id === 'outjob-test-ed-1')
+const craftedAnimation = JSON.parse(craftedSkillRow?.animation_spec || '{}')
+const craftedTriggers = JSON.parse(craftedSkillRow?.triggers || '[]')
+ok('progression.skill_outjob_crafts_directive_triggers_and_animation',
+  craftedOutjobSkill?.craftedBy === 'outjob_model' &&
+  Boolean(craftedSkillRow) &&
+  Boolean(craftedSkillRow.directive) &&
+  craftedTriggers.includes('responsive-grid') &&
+  craftedAnimation.preset === 'prism-wave' &&
+  craftedAnimation.auraShape === 'hex',
+  `action=${craftedOutjobSkill?.action}, preset=${craftedAnimation.preset}, triggers=${craftedTriggers.length}`)
+
+const beforeOutjobXp = progressionSnapshot().agents['ag-ed-1'].xp
+run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, job_kind, source_job_id, created_at, finished_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  'job-ed-fake-skill-outjob', 'editor', 'Skill-Outjob', '{}', 'ag-ed-1', 'complete', 'complete', 0,
+  'skill_outjob', 'job-ed-fake-source', '2026-12-06T15:12:00.000Z', '2026-12-06T15:12:01.000Z')
+syncProgression()
+const afterOutjobXp = progressionSnapshot().agents['ag-ed-1'].xp
+ok('progression.skill_outjobs_do_not_award_normal_xp',
+  beforeOutjobXp === afterOutjobXp,
+  `before=${beforeOutjobXp}, after=${afterOutjobXp}`)
+
+
 closeDb()
 
 // --- 3. Live HTTP Routes: GET /api/progression & /api/agents/:id/progression -
@@ -240,6 +317,7 @@ try {
   const httpProg2 = await (await fetch(`${BASE}/api/progression`)).json()
   const httpAgent = await (await fetch(`${BASE}/api/agents/ag-ed-1/progression`)).json()
   const httpMiss = await fetch(`${BASE}/api/agents/nonexistent-agent/progression`)
+  const activationApi = await (await fetch(`${BASE}/api/skills/activations?jobId=job-ed-followup`)).json()
   ok('progression.http_endpoints_and_poll_idempotency',
     up &&
     httpProg1.ok &&
@@ -249,6 +327,28 @@ try {
     httpAgent.profile.xp === expectedEdXp &&
     httpMiss.status === 404,
     `totalXp=${httpProg1.swarm.totalXp}, missStatus=${httpMiss.status}`)
+
+  const outjobResponse = await fetch(`${BASE}/api/jobs/job-ed-clean/skill-outjob`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ force: false }),
+  })
+  const outjobPayload = await outjobResponse.json()
+  const repeatedOutjob = await (await fetch(`${BASE}/api/jobs/job-ed-clean/skill-outjob`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ force: false }),
+  })).json()
+  ok('progression.skill_outjob_http_queue_and_idempotency',
+    outjobResponse.status === 202 && outjobPayload.ok &&
+    outjobPayload.outjob.jobKind === 'skill_outjob' &&
+    outjobPayload.outjob.sourceJobId === 'job-ed-clean' &&
+    repeatedOutjob.alreadyExists === true,
+    `status=${outjobResponse.status}, kind=${outjobPayload.outjob?.jobKind}, repeated=${repeatedOutjob.alreadyExists}`)
+  ok('progression.skill_activation_http_read',
+    activationApi.activations?.length === activationRows.length &&
+    activationApi.activations?.some((activation) => activation.skillKey === activationResult.activations[0]?.skillKey),
+    `activations=${activationApi.activations?.length || 0}`)
 
   const autoFuseRes = await (await fetch(`${BASE}/api/agents/ag-ed-1/skills/auto-fuse`, {
     method: 'POST',
@@ -273,8 +373,9 @@ try {
 
   // --- 4. UI-Darstellung im bestehenden Teamstreifen und in der Agentenakte ---
   const { teamView, teamGrowth, teamDetail } = await import('../ui/team.js')
-  const { renderProgressionAkteMarkup, renderSkillPoolAkteMarkup } = await import('../ui/progression.js')
+  const { renderProgressionAkteMarkup, renderSkillPoolAkteMarkup, renderCustomSkillFxMarkup, resolveActiveSkillActivations } = await import('../ui/progression.js')
   const { renderAgentSkillStrip } = await import('../ui/graph-scene.js')
+  const { renderJobDossier } = await import('../ui/drawer.js')
   const { computeDynamicLayout, H: GRAPH_HEIGHT } = await import('../ui/graph-geometry.js')
   const highProgSnapshot = {
     ...httpProg1,
@@ -301,10 +402,25 @@ try {
     dossierMarkup.includes('Skill-Pool') &&
     dossierMarkup.includes('#11'),
     'Team-Level/XP und belegte Agentenakte sichtbar')
-  const skillStripMarkup = renderAgentSkillStrip({ x: 400, y: 180, skillPool: afterFuseAgent.profile.skillPool })
+  const activationsForUi = resolveActiveSkillActivations(
+    { id: 'ag-ed-1', role: 'editor' },
+    [{ id: 'job-ed-followup', agentId: 'ag-ed-1', role: 'editor', state: 'running', activatedSkills: activationResult.activations }],
+    httpProg1,
+    [],
+    Date.now(),
+  )
+  const activationMapForUi = new Map(activationsForUi.map((activation) => [activation.skillKey, activation]))
+  const skillStripMarkup = renderAgentSkillStrip({ x: 400, y: 180, skillPool: httpAgent.profile.skillPool, activationMap: activationMapForUi })
+  const customFxMarkup = renderCustomSkillFxMarkup({ x: 400, y: 180, activations: activationsForUi })
+  const jobDossierMarkup = renderJobDossier({ id: 'job-ed-followup', role: 'editor', state: 'running', activatedSkills: activationResult.activations })
+  ok('progression.ui_job_activation_dossier',
+    jobDossierMarkup.includes('job-activated-list') && jobDossierMarkup.includes(activationResult.activations[0]?.skillName || 'Skill'),
+    'Einzelauftrag zeigt aktivierte Skills samt Match-Grund und Direktive')
   ok('progression.ui_graph_skill_slots',
     skillStripMarkup.includes('skill-slot-bar') && skillStripMarkup.includes('data-slots-used') && skillStripMarkup.includes('skill-slot-box') &&
-    renderSkillPoolAkteMarkup(afterFuseAgent.profile.skillPool).includes('skill-autofuse-toggle'),
+    skillStripMarkup.includes('is-activated') && customFxMarkup.includes('skill-custom-fx') &&
+    renderSkillPoolAkteMarkup(afterFuseAgent.profile.skillPool).includes('skill-autofuse-toggle') &&
+    dossierMarkup.includes('skill-fx-preview'),
     'Skill-Slots werden als SVG-Graph-Elemente gerendert')
   const layoutNodes = Array.from({ length: 6 }, (_, index) => ({ id: 'layout-' + index, role: 'layout-role-' + index }))
   const layout = computeDynamicLayout({
