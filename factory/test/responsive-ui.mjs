@@ -168,6 +168,70 @@ try {
       desktop.scrollWidth <= desktop.clientWidth,
       `scrollWidth=${desktop.scrollWidth} clientWidth=${desktop.clientWidth}`)
   }
+
+  const focusPage = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  await focusPage.goto(BASE, { waitUntil: 'domcontentloaded' })
+  await focusPage.waitForSelector('#net-focus-switch [data-focus-choice="chat"]')
+  const focusSnapshot = () => focusPage.evaluate(() => {
+    const main = document.getElementById('workspace')
+    const netStyle = getComputedStyle(document.getElementById('p-net'))
+    const chatStyle = getComputedStyle(document.getElementById('p-chats'))
+    return {
+      focus: main.dataset.focus,
+      netRows: [netStyle.gridRowStart, netStyle.gridRowEnd],
+      chatRows: [chatStyle.gridRowStart, chatStyle.gridRowEnd],
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      chatPressed: document.querySelector('#net-focus-switch [data-focus-choice="chat"]')?.getAttribute('aria-pressed'),
+    }
+  })
+  const graphFocus = await focusSnapshot()
+  ok('responsive.focus_graph_default',
+    graphFocus.focus === 'graph' &&
+    graphFocus.chatRows[0] === '1' && graphFocus.chatRows[1] === '2' &&
+    graphFocus.netRows[0] === '1' && graphFocus.netRows[1] === '4',
+    `focus=${graphFocus.focus}, graphRows=${graphFocus.netRows.join('/')}, chatRows=${graphFocus.chatRows.join('/')}`)
+
+  await focusPage.click('#net-focus-switch [data-focus-choice="chat"]')
+  const chatFocus = await focusSnapshot()
+  ok('responsive.focus_chat_expands_session_workspace',
+    chatFocus.focus === 'chat' &&
+    chatFocus.chatRows[0] === '1' && chatFocus.chatRows[1] === '3' &&
+    chatFocus.netRows[0] === '1' && chatFocus.netRows[1] === '5' &&
+    chatFocus.chatPressed === 'true' &&
+    chatFocus.scrollWidth <= chatFocus.clientWidth,
+    `focus=${chatFocus.focus}, graphRows=${chatFocus.netRows.join('/')}, chatRows=${chatFocus.chatRows.join('/')}`)
+
+  await focusPage.click('#net-focus-switch [data-focus-choice="split"]')
+  const splitFocus = await focusSnapshot()
+  ok('responsive.focus_split_restores_baseline',
+    splitFocus.focus === 'split' && splitFocus.chatRows[1] === '2' && splitFocus.netRows[1] === '4',
+    `focus=${splitFocus.focus}, graphRows=${splitFocus.netRows.join('/')}, chatRows=${splitFocus.chatRows.join('/')}`)
+
+  await focusPage.setViewportSize({ width: 1100, height: 844 })
+  await focusPage.click('#net-focus-switch [data-focus-choice="chat"]')
+  const narrowFocus = await focusSnapshot()
+  ok('responsive.focus_chat_narrow_desktop',
+    narrowFocus.focus === 'chat' && narrowFocus.chatRows[1] === '3' &&
+    narrowFocus.netRows[1] === '3' &&
+    narrowFocus.scrollWidth <= narrowFocus.clientWidth,
+    `cols=${await focusPage.evaluate(() => getComputedStyle(document.getElementById('workspace')).gridTemplateColumns)}, overflow=${narrowFocus.scrollWidth - narrowFocus.clientWidth}`)
+  await focusPage.close()
+
+  const mobileFocusPage = await browser.newPage({ viewport: { width: 390, height: 844 } })
+  await mobileFocusPage.goto(BASE, { waitUntil: 'domcontentloaded' })
+  await mobileFocusPage.waitForSelector('#chat-focus-switch [data-focus-choice="chat"]')
+  await mobileFocusPage.click('#chat-focus-switch [data-focus-choice="chat"]')
+  const mobileChatOrder = await mobileFocusPage.evaluate(() => ({
+    focus: document.getElementById('workspace').dataset.focus,
+    chatTop: document.getElementById('p-chats').getBoundingClientRect().top,
+    graphTop: document.getElementById('p-net').getBoundingClientRect().top,
+  }))
+  ok('responsive.focus_mobile_reorders_chat_first',
+    mobileChatOrder.focus === 'chat' && mobileChatOrder.chatTop < mobileChatOrder.graphTop,
+    `chatTop=${mobileChatOrder.chatTop}, graphTop=${mobileChatOrder.graphTop}`)
+  await mobileFocusPage.close()
+
 } finally {
   if (browser) { try { await browser.close() } catch {} }
   await stopServer()

@@ -50,7 +50,7 @@
   <button class="ghost rel" id="release-open" type="button">Freigaben</button>
 </header>
 
-<main>
+<main id="workspace" data-focus="graph">
   <section class="panel net" id="p-net">
     <div class="phead">
       <h2>Schwarm</h2>
@@ -65,6 +65,11 @@
         <button class="ghost" id="hist" type="button">ruhestand</button>
       </div>
       <span class="hint"><span id="net-hint">kein Verkehr</span></span>
+      <div class="focus-switch" id="net-focus-switch" role="group" aria-label="Fokus der Werkstatt">
+        <button class="focus-choice on" data-focus-choice="graph" type="button" aria-pressed="true">Graph</button>
+        <button class="focus-choice" data-focus-choice="chat" type="button" aria-pressed="false">Chat</button>
+        <button class="focus-choice" data-focus-choice="split" type="button" aria-pressed="false">geteilt</button>
+      </div>
     </div>
     <div class="netwrap">
       <!-- Drei Ebenen, ein Koordinatenraum. #bg-layer ist die Werkstatt und
@@ -106,8 +111,14 @@
 
   <section class="panel chats" id="p-chats">
     <div class="phead">
-      <h2>Sessions</h2>
+      <h2>Chat</h2>
       <span class="hint" id="chat-count">—</span>
+      <span class="hint chat-scope">Sessions · letzte Turns</span>
+      <div class="focus-switch" id="chat-focus-switch" role="group" aria-label="Fokus der Werkstatt">
+        <button class="focus-choice on" data-focus-choice="graph" type="button" aria-pressed="true">Graph</button>
+        <button class="focus-choice" data-focus-choice="chat" type="button" aria-pressed="false">Chat</button>
+        <button class="focus-choice" data-focus-choice="split" type="button" aria-pressed="false">geteilt</button>
+      </div>
     </div>
     <div class="chatlist" id="chats"></div>
     <form class="chatnew" id="chat-new">

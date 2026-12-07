@@ -16,7 +16,7 @@ export const EXPECTED = {
   domain: 14,
   release: 20,
   releaseApi: 18,
-  responsive: 8,
+  responsive: 13,
   e2e: 80,
   models: 62,
   modelsUi: 35,

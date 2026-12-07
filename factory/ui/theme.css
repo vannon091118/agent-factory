@@ -305,6 +305,67 @@ main {
     "net      board    board"
     "ledger   trace    routes";
 }
+
+/* Chat und Graph sind gleichberechtigte Arbeitsflaechen, aber nicht immer
+   gleich laut. Der Fokus aendert nur die Flaeche, niemals den Datenbestand. */
+main[data-focus="graph"] {
+  grid-template-columns: minmax(0, 1.55fr) minmax(248px, 284px) minmax(142px, 176px);
+}
+main[data-focus="split"] {
+  grid-template-columns: minmax(0, 1.34fr) minmax(268px, 306px) minmax(152px, 190px);
+}
+main[data-focus="chat"] {
+  grid-template-columns: minmax(0, 1fr) minmax(320px, 410px) minmax(176px, 224px);
+  grid-template-rows:
+    minmax(112px, 0.68fr)
+    minmax(150px, 0.92fr)
+    minmax(112px, 0.68fr)
+    minmax(112px, 0.68fr)
+    172px;
+  grid-template-areas:
+    "net      chats    chats"
+    "net      chats    chats"
+    "net      mission  mission"
+    "net      board    board"
+    "ledger   trace    routes";
+}
+
+.focus-switch {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 auto;
+  padding: 3px;
+  border: 1px solid var(--hair);
+  border-radius: 999px;
+  background: rgba(15, 11, 8, 0.58);
+}
+.focus-choice {
+  min-height: 28px;
+  padding: 4px 9px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: var(--muted);
+  background: transparent;
+  font: var(--fs-label) var(--mono);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.focus-choice:hover,
+.focus-choice:focus-visible {
+  color: var(--paper);
+  border-color: var(--hair);
+}
+.focus-choice.on,
+.focus-choice[aria-pressed="true"] {
+  color: var(--signal);
+  border-color: rgba(215, 255, 63, 0.36);
+  background: rgba(215, 255, 63, 0.075);
+}
+.net .focus-switch { display: flex; }
+.chats .focus-switch { display: none; }
+
 .panel {
   position: relative;
   display: flex;
@@ -997,6 +1058,14 @@ pre {
       minmax(126px, 1fr)
       minmax(118px, 0.62fr);
   }
+  main[data-focus="chat"] {
+    grid-template-rows:
+      minmax(112px, 1fr)
+      minmax(132px, 1fr)
+      minmax(112px, 1fr)
+      minmax(112px, 1fr)
+      minmax(118px, 0.62fr);
+  }
 }
 
 /* ---------- Schmaler Desktop ---------- */
@@ -1010,6 +1079,39 @@ pre {
     grid-template-areas:
       "net      chats"
       "net      mission"
+      "ledger   board"
+      "trace    routes";
+  }
+  main[data-focus="graph"] {
+    grid-template-columns: minmax(0, 1.35fr) minmax(280px, 320px);
+    grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(120px, 0.62fr);
+    grid-template-areas:
+      "net      chats"
+      "net      mission"
+      "ledger   board"
+      "trace    routes";
+  }
+  main[data-focus="split"] {
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 340px);
+    grid-template-rows: repeat(3, minmax(0, 1fr)) minmax(120px, 0.62fr);
+    grid-template-areas:
+      "net      chats"
+      "net      mission"
+      "ledger   board"
+      "trace    routes";
+  }
+  main[data-focus="chat"] {
+    grid-template-columns: minmax(0, 1fr) minmax(320px, 1.15fr);
+    grid-template-rows:
+      minmax(100px, 0.75fr)
+      minmax(136px, 0.95fr)
+      minmax(118px, 0.7fr)
+      minmax(118px, 0.7fr)
+      minmax(120px, 0.62fr);
+    grid-template-areas:
+      "net      chats"
+      "net      chats"
+      "mission  board"
       "ledger   board"
       "trace    routes";
   }
@@ -1082,6 +1184,16 @@ pre {
     grid-template-areas: none;
     grid-template-rows: none;
   }
+  /* Auf Telefonen wird Fokus zur Reihenfolge: beide Flaechen bleiben voll
+     bedienbar, der gewaehlte Arbeitsbereich steht nur zuerst. */
+  main[data-focus="chat"] #p-chats { order: -2; }
+  main[data-focus="chat"] #p-net { order: -1; }
+  main[data-focus="graph"] #p-net { order: -2; }
+  main[data-focus="graph"] #p-chats { order: -1; }
+  .net .focus-switch { display: none; }
+  .chats .focus-switch { display: flex; width: 100%; justify-content: flex-start; }
+  .chat-scope { display: none; }
+
   .panel { min-height: 0; max-height: none; }
   /* Der Schwarm ist eine Karte, kein Poster: auf dem Telefon wird nicht auf
      20 Pixel geschrumpft, sondern in nativer Groesse gepannt. */

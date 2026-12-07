@@ -20,6 +20,24 @@ import { createPerformanceController } from '/ui/performance.js'
 import { createAnimationScheduler } from '/ui/scheduler.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null, progression: null, recentEvents: [] }
+
+const focusChoices = Array.from(document.querySelectorAll('.focus-choice'))
+function setWorkspaceFocus(mode) {
+  const focus = ['graph', 'chat', 'split'].includes(mode) ? mode : 'graph'
+  const workspace = $('workspace')
+  if (!workspace) return
+  workspace.dataset.focus = focus
+  for (const button of focusChoices) {
+    const active = button.dataset.focusChoice === focus
+    button.classList.toggle('on', active)
+    button.setAttribute('aria-pressed', active ? 'true' : 'false')
+  }
+}
+for (const button of focusChoices) {
+  button.addEventListener('click', () => setWorkspaceFocus(button.dataset.focusChoice))
+}
+setWorkspaceFocus('graph')
+
 const statusCache = { jobs: [], status: null, routing: null, board: null, progression: null }
 const projection = createRuntimeProjection()
 const performanceController = createPerformanceController()
