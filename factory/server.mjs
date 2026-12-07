@@ -215,7 +215,7 @@ async function handle(req, res) {
   // und /api/config die Key-Namen samt Quelle. Auf einer exponierten Bindung
   // gilt der Token deshalb auch fuer diese zwei Lese-Routen. /api/health bleibt
   // frei, sonst kann kein Healthcheck und kein Start-Warten funktionieren.
-  const protectedRead = route === '/api/trace' || route === '/api/config'
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config'
   if (!mutating && protectedRead) requireToken(req)
 
   if (route === '/' || route === '/index.html') {
@@ -539,11 +539,14 @@ async function handle(req, res) {
   }
 
   if (route === '/api/trace' && req.method === 'GET') {
-    return json(res, 200, { events: await tail(Number(url.searchParams.get('limit') || 100)) })
+    const since = Math.max(0, Number(url.searchParams.get('since') || 0) || 0)
+    return json(res, 200, { events: await tail(Number(url.searchParams.get('limit') || 100), since) })
   }
 
-  if (route === '/api/events') {
-    return stream(res)
+  if (route === '/api/events' && req.method === 'GET') {
+    const headerSince = Number(req.headers['last-event-id'] || 0) || 0
+    const querySince = Number(url.searchParams.get('since') || 0) || 0
+    return stream(res, { since: Math.max(0, headerSince, querySince) })
   }
 
   if (route === '/api/jobs' && req.method === 'POST') {
