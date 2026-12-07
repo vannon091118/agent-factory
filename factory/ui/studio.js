@@ -231,7 +231,7 @@ export function createStudio() {
   function paintActors(scene) {
     if (!ready) return
     const items = scene.nodes.map((node, index) => {
-      const p = slotOf(index)
+      const p = scene.posOf?.get(node.id) || slotOf(index)
       const state = nodeStatus(node, {
         nodes: scene.nodes,
         currentJob: scene.currentJob,
@@ -284,7 +284,7 @@ export function createStudio() {
       })
       .slice(0, 2)
     const items = working.map(({ node, index }) => {
-      const p = slotOf(index)
+      const p = scene.posOf?.get(node.id) || slotOf(index)
       return {
         id: node.id,
         x: p.x,
@@ -327,18 +327,18 @@ export function createStudio() {
     }
     const anchor = scene.nodes.find((n) => n.role === whisper.role)
     const index = anchor ? scene.nodes.indexOf(anchor) : -1
-    const p = index >= 0 ? slotOf(index) : { x: DAEMON.dx - 120, y: DAEMON.dy - 30 }
+    const p = index >= 0 ? (scene.posOf?.get(anchor.id) || slotOf(index)) : { x: DAEMON.dx - 120, y: DAEMON.dy - 30 }
     const lines = wrap(whisper.text, 30)
     const w = 240
     const h = 16 + lines.length * 15
     // Die Figuren selbst und ihre Namensschilder: die Blase darf keinen
     // Namen verdecken, sonst weiss niemand, wer spricht.
     const taken = scene.nodes.map((node, i) => {
-      const s = slotOf(i)
+      const s = scene.posOf?.get(node.id) || slotOf(i)
       return { x: s.x - 44, y: s.y - 44, w: 88, h: 88 }
     })
     for (let i = 0; i < scene.nodes.length; i++) {
-      const s = slotOf(i)
+      const s = scene.posOf?.get(scene.nodes[i].id) || slotOf(i)
       taken.push({ x: s.x - 80, y: s.y + 40, w: 160, h: 58 })
     }
     taken.push({ x: DAEMON.dx - 48, y: DAEMON.dy - 48, w: 96, h: 96 })

@@ -226,6 +226,70 @@ ok('graph.word_from_state', arbeitet >= 2 && hint().startsWith('arbeitet'), 'arb
 renderGraph({ jobs: [{ ...job('j1', 'editor'), state: 'complete', exit: 3, finishedAt: new Date().toISOString() }], agents: [agent('a1', 'editor')] }, routing, emptyBoard, {})
 ok('graph.failed_not_working', svg().includes('>gescheitert</text>') && !svg().includes('>arbeitet</text>'), 'exit 3 zeigt gescheitert, nicht arbeitet')
 
+// (q) Eine ruhige Szene behaelt die bisherigen festen Slots.
+const baselineView = {}
+renderGraph({
+  jobs: [job('j-single', 'orchestrator')],
+  agents: [agent('a-base-1', 'orchestrator'), agent('a-base-2', 'editor')],
+}, routing, emptyBoard, baselineView)
+ok('graph.single_job_baseline_kept',
+  baselineView.scene.posOf.get('a-base-1')?.x === 300 &&
+  baselineView.scene.posOf.get('a-base-2')?.x === 470,
+  'ruhige Ein-Auftrags-Szene bleibt im bekannten Raster')
+
+// (r) Ketten werden in Steuerung, Ausfuehrung und Pruefung eingeordnet.
+const hierarchyStatus = {
+  jobs: [
+    job('j-root', 'orchestrator', { state: 'complete', task: 'Koordination' }),
+    job('j-child', 'editor', { state: 'running', parentId: 'j-root', task: 'Review UI Architektur' }),
+  ],
+  agents: [
+    agent('h-orch', 'orchestrator'),
+    agent('h-manager', 'department-manager'),
+    agent('h-editor', 'editor'),
+    agent('h-thinker', 'thinker'),
+    agent('h-crosscheck', 'crosscheck'),
+    agent('h-test', 'test-agent'),
+  ],
+}
+const hierarchyView = {}
+renderGraph(hierarchyStatus, routing, emptyBoard, hierarchyView)
+const hierarchyPositions = hierarchyStatus.agents.map((node) => hierarchyView.scene.posOf.get(node.id))
+ok('graph.dynamic_layout_tiers',
+  hierarchyView.scene.nodeTiers.get('h-orch') === 1 &&
+  hierarchyView.scene.nodeTiers.get('h-editor') === 2 &&
+  hierarchyView.scene.nodeTiers.get('h-crosscheck') === 3 &&
+  hierarchyPositions[0].x < hierarchyPositions[2].x &&
+  hierarchyPositions[2].x < hierarchyPositions[4].x,
+  'parentId-Kette ordnet die Rollenebenen')
+
+// (s) Keine Namensschild- oder Portraetkollisionen bei sechs Agenten.
+const overlaps = []
+for (let i = 0; i < hierarchyPositions.length; i += 1) {
+  for (let k = i + 1; k < hierarchyPositions.length; k += 1) {
+    const a = hierarchyPositions[i], b = hierarchyPositions[k]
+    if (Math.abs(a.x - b.x) < 158 && Math.abs(a.y - b.y) < 132) overlaps.push(i + '/' + k)
+  }
+}
+ok('graph.dynamic_layout_no_collisions', overlaps.length === 0, overlaps.join(',') || '6 Knoten kollisionsfrei')
+
+// (t) Hierarchiefuehrer und Delegations-Kurztext sind sichtbar, nicht nur berechnet.
+ok('graph.tier_guides_visible',
+  svg().includes('class="tier-guides"') &&
+  svg().includes('STEUERUNG') && svg().includes('AUSFÜHRUNG') && svg().includes('PRÜFUNG'),
+  'drei beschriftete Ebenen')
+ok('graph.delegation_task_label',
+  svg().includes('class="edge-tag deleg-task"') && svg().includes('Review UI Architektur'),
+  'Aufgaben-Kurztext auf der Delegationskante')
+
+// (u) Derselbe Status liefert dieselben Koordinaten — keine Poll-bedingten Spruenge.
+const repeatView = {}
+renderGraph(hierarchyStatus, routing, emptyBoard, repeatView)
+const stablePositions = hierarchyStatus.agents.map((node) => repeatView.scene.posOf.get(node.id))
+ok('graph.dynamic_layout_deterministic',
+  hierarchyPositions.every((p, index) => p.x === stablePositions[index].x && p.y === stablePositions[index].y),
+  'gleiche Eingabe, gleiche Positionen')
+
 if (failed) {
   console.log(`Graph-Pruefungen rot: ${failed} FAIL`)
   process.exitCode = 1

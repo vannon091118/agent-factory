@@ -11,7 +11,7 @@
 // beginnen.
 import { $ } from '/ui/core.js'
 import { swarmScene } from '/ui/scene.js'
-import { W, H, SLOTS, DAEMON, PROVIDER, edgeWidth, loadState } from '/ui/graph-geometry.js'
+import { W, H, DAEMON, PROVIDER, edgeWidth, loadState, shortTask } from '/ui/graph-geometry.js'
 import {
   agentNodes,
   daemonNode,
@@ -22,6 +22,7 @@ import {
   ownerPlate,
   providerNode,
   speechBubble,
+  tierGuides,
 } from '/ui/graph-scene.js'
 
 export function renderGraph(status, routing, board = { threads: [] }, view = {}) {
@@ -52,10 +53,14 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const color = loadState(ratio, cooling)
   const sig = JSON.stringify([
     view.focusAgent, view.focusKey,
-    jobs.map((j) => [j.id, j.parentId || null, j.provider || null, j.state, j.finishedAt || null]),
+    jobs.map((j) => [j.id, j.parentId || null, j.provider || null, j.state, j.finishedAt || null, shortTask(j.task || j.goal || '', 24)]),
     activeCount,
-    nodes.map((a) => [a.id, a.role, a.owner, a.jobs, a.tokens, pingState.get(a.role) || null]),
-    [...pairs].map(([k, v]) => [k, v.count, v.state]),
+    nodes.map((a) => {
+      const p = scene.posOf.get(a.id)
+      return [a.id, a.role, a.owner, a.jobs, a.tokens, pingState.get(a.role) || null, p?.x || 0, p?.y || 0, scene.nodeTiers.get(a.id) || 0]
+    }),
+    [...pairs].map(([k, v]) => [k, v.count, v.state, v.from || null, v.to || null]),
+    scene.hierarchyActive,
     live, totalRpm, limit, cooling, upTok, downTok, status.provider, status.running, status.dynamic,
     keys.map((k) => [k.key, k.rpm, k.learnedLimit, k.cooldownMs, k.tpm, k.inflight]),
     threads.length ? [threads[threads.length - 1].id, threads[threads.length - 1].title] : null,
@@ -77,17 +82,15 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
 
   parts.push('<defs><radialGradient id="aura"><stop offset="0%" stop-color="' + (color === 'signal' ? '#d7ff3f' : color === 'warm' ? '#ffb84d' : '#ff5d5d') + '" stop-opacity=".35"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient></defs>')
   parts.push('<ellipse cx="' + dx + '" cy="' + dy + '" rx="250" ry="200" fill="url(#aura)" opacity="' + (live ? 0.5 : 0.16) + '"/>')
-
-  const posOf = new Map(nodes.map((a, i) => [a.id, SLOTS[i % SLOTS.length]]))
-  const nodeOfRole = new Map()
-  for (const a of nodes) if (!nodeOfRole.has(a.role)) nodeOfRole.set(a.role, a.id)
+  const { posOf, nodeOfRole, roleOfJob, hierarchyActive } = scene
+  const guideMarkup = tierGuides({ hierarchyActive })
   const mainPosts = threads.filter((t) => t.author === 'main').length +
     threads.reduce((n, t) => n + (t.comments || []).filter((c) => c.author === 'main').length, 0)
 
   // Der Eigentuemer steht als Erstes — mit einer Kante zu jedem Agenten.
+  if (guideMarkup) parts.push(guideMarkup)
   parts.push(ownerPlate({ dy, mainPosts, currentJob }))
   parts.push(...forumEdges({ pairs, nodeOfRole, posOf }))
-  const roleOfJob = new Map(jobs.map((j) => [j.id, j.role]))
   parts.push(...delegationEdges({ jobs, roleOfJob, nodeOfRole, posOf }))
   parts.push(...agentNodes({ nodes, posOf, view, currentJob, jobs, now: Date.now(), runningRoles: scene.runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy }))
   const bubble = speechBubble({ threads, nodeOfRole, posOf, nodes, dx, dy, px, py })
@@ -99,7 +102,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   if (activeCount > nodes.length) {
     parts.push('<text class="edge-tag" x="16" y="' + (H - 14) + '">+' + (activeCount - nodes.length) + ' weitere in der Akte</text>')
   }
-  parts.push('<text class="edge-tag" x="' + (W / 2 + 140) + '" y="' + (H - 14) + '" text-anchor="middle">dicke = payload · farbe = auslastung · richtung = fluss</text>')
+  parts.push('<text class="edge-tag" x="' + (W / 2 + 140) + '" y="' + (H - 14) + '" text-anchor="middle">dicke = payload · farbe = auslastung · tasktext = delegation</text>')
 
   // Nur die mittlere Ebene wird geschrieben. Im Test-Shim (Mini-DOM ohne
   // querySelector) gibt es keine Ebenen — dann wandert alles in die SVG
