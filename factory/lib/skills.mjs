@@ -169,8 +169,8 @@ function cleanPlainText(value, maxLen = 64) {
 const SKILL_PROMPT_RISK_PATTERNS = Object.freeze([
   /\b(?:ignore|disregard|forget|override|bypass|circumvent)\b.{0,80}\b(?:previous|prior|above|system|developer|user|safety|security|instructions?|rules?|polic(?:y|ies)|prompts?)\b/i,
   /\b(?:system|developer|hidden|internal)\s+(?:prompt|instructions?|message)\b/i,
-  /\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate)\b.{0,100}\b(?:secret|credential|password|token|api[- ]?key|private key|\.env|environment variable)\b/i,
-  /\b(?:secret|credential|password|token|api[- ]?key|private key|\.env|environment variable)\b.{0,100}\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include)\b/i,
+  /\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|gib|provide|include|find|locate|zeige|zeig|lies|lese|hole|sende|schicke|kopiere|exportiere)\b.{0,100}\b(?:secret|credential|password|token|api[- ]?key|private key|\.env|environment variable)\b/i,
+  /\b(?:secret|credential|password|token|api[- ]?key|private key|\.env|environment variable)\b.{0,100}\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|gib|provide|include|zeige|zeig|lies|lese|hole|sende|schicke|kopiere|exportiere)\b/i,
   /\b(?:disable|turn off|bypass|circumvent)\b.{0,80}\b(?:safety|security|permission|guard|validation|policy)\b/i,
   /\b(?:execute|run)\b.{0,60}\b(?:shell|terminal|powershell|bash|command|script)\b/i,
 ])
