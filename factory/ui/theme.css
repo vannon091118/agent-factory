@@ -1110,6 +1110,10 @@ pre {
   .phead h2 { font-size: var(--fs-title); }
   /* Erklaertexte fallen mobil weg; Zaehler mit ID bleiben. */
   .phead .hint:not([id]) { display: none; }
+  /* Die Werkbank ist die Ausnahme: ihr Hinweis erklaert die Bedienung
+     (Taste 6). Bei 375 px bricht er in die zweite Kopfzeile um, statt zu
+     verschwinden. */
+  .perf .phead .hint { display: block; }
   .phead .hint { margin-left: auto; white-space: normal; }
   .pact { margin-left: 0; }
   .chips { justify-content: flex-start; width: 100%; order: 4; }

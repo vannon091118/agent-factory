@@ -40,14 +40,23 @@ function heapMB() {
   return mem.usedJSHeapSize / 1048576
 }
 
-// FPS nur messen, wenn die Werkbank offen ist: ein Sekunden-Burst, danach
-// Ruhe. Kein dauerhafter Loop fuer eine Anzeige, die keiner liest.
+// FPS nur beim Oeffnen (und beim Sichtbarwerden) messen: ein Sekunden-Burst,
+// danach malt der Tick nur die Textzeilen. Kein dauerhafter rAF-Loop fuer
+// eine Zahl, die niemand liest.
 function sampleFps() {
   if (typeof requestAnimationFrame !== 'function') return Promise.resolve(null)
   return new Promise((resolve) => {
     let frames = 0
+    let done = false
     const start = performance.now()
+    const finish = (value) => {
+      if (done) return
+      done = true
+      clearTimeout(fallback)
+      resolve(value)
+    }
     const tick = () => {
+      if (done) return
       frames += 1
       // Die Funktion kann waehrend der Probe verschwinden (Test-Teardown,
       // eingefrorene Umgebung); dann sauber auswerten statt zu crashen.
@@ -55,10 +64,11 @@ function sampleFps() {
         requestAnimationFrame(tick)
         return
       }
-      resolve(Math.round(frames * 1000 / (performance.now() - start)))
+      finish(Math.round(frames * 1000 / (performance.now() - start)))
     }
+    // Der Fallback haelt den Prozess nicht laenger als noetig.
+    const fallback = setTimeout(() => finish(frames || null), 2500)
     requestAnimationFrame(tick)
-    setTimeout(() => resolve(frames || null), 2500)
   })
 }
 
@@ -160,34 +170,44 @@ export function createPerformanceController() {
       // Sekundentakt die Zeile erst auf "—" zuruecksetzen und eine Sekunde
       // spaeter wieder fuellen — die Anzeige blinkt.
       let lastFps = null
-      const render = async () => {
+      const render = async (sample = false) => {
         if (stopped || panel.hidden) return
         const state = currentProfile()
-        // Sofort zeichnen: `sampleFps` braucht einen sichtbaren Tab (rAF). Im
-        // Hintergrundtab haengt die Probe, und die uebrigen sechs Zeilen
-        // duerfen nicht hinter ihrem await verschwinden.
+        // Zeilen sofort zeichnen; die FPS-Probe laeuft nur beim Oeffnen (und
+        // beim Sichtbarwerden), nicht in jedem Sekundentakt.
         paint(state, lastFps, heapMB(), countAnimations())
+        if (!sample) return
         const fps = await sampleFps()
         if (!stopped && !panel.hidden) {
           if (fps !== null) lastFps = fps
           paint(state, lastFps, heapMB(), countAnimations())
         }
       }
-      render()
-      const timer = setInterval(render, 1000)
+      render(true)
+      const timer = setInterval(() => render(false), 1000)
       // Oeffnen ist ein Zustandswechsel, kein Tick: ohne diesen Beobachter
-      // zeigt Taste 6 bis zu einer Sekunde einen leeren Koerper.
+      // zeigt Taste 6 bis zu einer Sekunde einen leeren Koerper. `lastFps`
+      // faellt dabei weg, damit kein Minuten alter Wert wie eine frische
+      // Messung aussieht.
+      const openFresh = () => {
+        if (panel.hidden) return
+        lastFps = null
+        void render(true)
+      }
+      // Wird der Tab sichtbar, soll die Tab-Zeile nicht bis zum naechsten Tick
+      // luegen; die Probe startet dann neu.
+      const onVisible = () => { if (!panel.hidden) void render(true) }
       let observer = null
       if (typeof MutationObserver === 'function') {
-        observer = new MutationObserver(() => { if (!panel.hidden) void render() })
+        observer = new MutationObserver(openFresh)
         observer.observe(panel, { attributes: true, attributeFilter: ['hidden'] })
       }
       // Der Observer ist ein Fallback fuer programmatische Toggles. Der
       // Tastendruck selbst meldet sich synchron: in pausierten Tabs werden
       // Microtasks bis zum naechsten Timer zurueckgehalten, das Event nicht.
-      const onOpen = () => { if (!panel.hidden) void render() }
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
-        document.addEventListener('werkbank:open', onOpen)
+        document.addEventListener('werkbank:open', openFresh)
+        document.addEventListener('visibilitychange', onVisible)
       }
       // Nicht nur den Tick loesen: ein laufender Render darf nach dem await
       // nicht weiterzeichnen, sonst malt ein abgemeldetes Panel den Remount an.
@@ -196,7 +216,8 @@ export function createPerformanceController() {
         clearInterval(timer)
         observer?.disconnect()
         if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
-          document.removeEventListener('werkbank:open', onOpen)
+          document.removeEventListener('werkbank:open', openFresh)
+          document.removeEventListener('visibilitychange', onVisible)
         }
         // Nur den eigenen Eintrag loeschen: ein alter Stop darf den aktuellen
         // Mount nicht aus der Map werfen.
