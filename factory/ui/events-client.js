@@ -6,7 +6,9 @@
 // nur die Mindestform erzwungen, damit ein kaputter Frame nicht als Event
 // durchgeht. Keine Kopie in `payload`/`refs`: was der Producer schreibt, liest
 // der Client direkt.
-const EVENT_SCHEMA_VERSION = 1
+// Muss zu `EVENT_SCHEMA_VERSION` in `../lib/trace.mjs` passen; der Test in
+// `events-pipeline.mjs` vergleicht beide Zahlen, damit sie nicht auseinanderlaufen.
+export const EVENT_SCHEMA_VERSION = 1
 export function normalizeEventEnvelope(raw) {
   if (!raw || typeof raw !== 'object') return null
   const id = Number(raw.id)
@@ -19,7 +21,6 @@ export function createEventsClient({
   EventSourceCtor = globalThis.EventSource,
   onEvent,
   onConnectionChange,
-  onGapRecovered,
   staleMs = 20000,
   baseBackoffMs = 1000,
   maxBackoffMs = 15000,
@@ -40,6 +41,9 @@ export function createEventsClient({
   let lastActivityAt = 0
   let connState = 'reconnecting'
   let connError = null
+  // Ein neuerer Vertrag bleibt ein Befund: ein spaeterer Frame darf ihn nicht
+  // still ueberschreiben.
+  let contractMismatch = null
 
   const setConnection = (nextState, error = null) => {
     if (connState === nextState && connError === error) return
@@ -90,7 +94,6 @@ export function createEventsClient({
       const data = await api(query)
       lastActivityAt = Date.now()
       const delivered = deliverBatch(data?.events || [])
-      if (delivered.length) onGapRecovered?.(delivered)
       // `live` gehoert dem Stream, nicht dem Nachladen: eine erfolgreiche
       // HTTP-Recovery beweist nicht, dass die Live-Verbindung steht. Sonst
       // meldet die Anzeige "Live", waehrend der EventSource tot ist und der
@@ -158,16 +161,20 @@ export function createEventsClient({
   }
 
   const handleStreamEvent = (raw) => {
+    if (contractMismatch) return
     lastActivityAt = Date.now()
     reconnectAttempts = 0
     setConnection('live', null)
-    const ev = normalizeEventEnvelope(raw)
-    if (!ev || ev.id <= lastEventId || seenIds.has(ev.id)) return
+    // Roh puffern, normalisieren erst in `deliverBatch`: eine Normalisierung
+    // pro Ereignis, nicht zwei hintereinander.
+    const id = Number(raw?.id)
+    if (!Number.isFinite(id) || id <= 0) return
+    if (id <= lastEventId || seenIds.has(id)) return
     if (pendingLive.size >= MAX_SEEN) {
       setConnection('stale', 'Live-Puffer voll; Trace-Recovery erforderlich')
       return
     }
-    pendingLive.set(ev.id, ev)
+    pendingLive.set(id, raw)
     void flushPendingLive()
   }
 
@@ -194,10 +201,13 @@ export function createEventsClient({
       } catch {}
       if (version > EVENT_SCHEMA_VERSION) {
         // Der Server spricht einen neueren Vertrag. Raten waere schlimmer als
-        // es zu sagen: der Stream bleibt offen, die Anzeige nennt den Grund.
-        setConnection('stale', `Event-Vertrag v${version} ist neuer als v${EVENT_SCHEMA_VERSION}`)
+        // es zu sagen: der Stream bleibt offen, die Anzeige nennt den Grund,
+        // und spaetere Frames heben den Befund nicht auf.
+        contractMismatch = `Event-Vertrag v${version} ist neuer als v${EVENT_SCHEMA_VERSION}`
+        setConnection('stale', contractMismatch)
         return
       }
+      contractMismatch = null
       reconnectAttempts = 0
       // Einziger Eigentuemer von `live`: ein Frame des Streams. Verpasste
       // Ereignisse liefert der Server ueber `?since=` selbst nach; Luecken
@@ -209,6 +219,13 @@ export function createEventsClient({
         handleStreamEvent(JSON.parse(msg.data))
       } catch {}
     }
+    // Der Server schickt alle 15 s einen benannten Herzschlag. Er ist der
+    // einzige Beweis, dass ein ruhiger Stream noch lebt — die Abwesenheit von
+    // Ereignissen ist keiner.
+    es.addEventListener('heartbeat', () => {
+      lastActivityAt = Date.now()
+      if (connState === 'stale' && !contractMismatch) setConnection('live', null)
+    })
     es.onerror = () => {
       if (source === es) {
         try { es.close() } catch {}
@@ -238,28 +255,11 @@ export function createEventsClient({
     }
   }
 
-  const markPollResult = (ok, errorMessage = null) => {
-    if (ok) {
-      lastActivityAt = Date.now()
-      if (!source && typeof EventSourceCtor !== 'function') {
-        setConnection('live', null)
-      } else if (connState === 'offline' && source) {
-        setConnection('reconnecting', null)
-      }
-      return
-    }
-    setConnection(source ? 'stale' : 'offline', errorMessage || 'Statusabfrage fehlgeschlagen')
-  }
-
   return {
     start,
     stop,
     recoverSince,
-    deliverBatch,
-    handleStreamEvent,
-    markPollResult,
     getLastEventId: () => lastEventId,
-    setLastEventId: (id) => { lastEventId = Math.max(0, Number(id) || 0) },
     getState: () => ({ state: connState, error: connError, lastEventId, reconnectAttempts }),
   }
 }

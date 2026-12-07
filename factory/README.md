@@ -70,7 +70,10 @@ letzten ID, `/api/trace?since=` füllt Lücken, und das Sekunden-Polling bleibt 
 Rückfall. Ein Ereignis hat eine Form — `{ id, t, type, ...data }`, live wie im
 Replay; `schemaVersion` steht einmal im `ready`-Frame der Verbindung, nicht in
 jedem Ereignis. Der Client dedupliziert über `id`, weil Replay und Live sich
-überschneiden dürfen.
+überschneiden dürfen. Ein ruhiger Stream bleibt durch einen benannten
+`heartbeat`-Frame alle 15 s „live“ — die Abwesenheit von Ereignissen ist kein
+Beweis. Nach einem Reconnect replayt der Server in 500er-Blöcken bis 5000
+Ereignisse; was darüber hinausgeht, holt der Client über `/api/trace?since=`.
 
 ## Architektur
 

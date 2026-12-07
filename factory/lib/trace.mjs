@@ -19,6 +19,11 @@ bus.setMaxListeners(0)
 // erfaehrt beim Verbindungsaufbau, welchen Vertrag der Server spricht.
 export const EVENT_SCHEMA_VERSION = 1
 
+// Rueckstand beim Replay: in 500er-Bloecken bis zum Ende. Ein einzelnes
+// LIMIT 500 liesse einen groesseren Rueckstand still abgeschnitten zurueck.
+const REPLAY_BATCH = 500
+const REPLAY_MAX = 5000
+
 let writeFailed = false
 
 // Die eine Form, die `trace`, `tail` und `stream` teilen.
@@ -102,7 +107,16 @@ export function stream(res, { since = 0 } = {}) {
   res.write(`retry: 3000\nevent: ready\ndata: ${JSON.stringify({ ok: true, schemaVersion: EVENT_SCHEMA_VERSION })}\n\n`)
   if (startSince > 0) {
     try {
-      for (const ev of readEvents(500, startSince)) writeEvent(ev)
+      let cursor = startSince
+      let sent = 0
+      while (sent < REPLAY_MAX) {
+        const batch = readEvents(REPLAY_BATCH, cursor)
+        if (!batch.length) break
+        for (const ev of batch) writeEvent(ev)
+        cursor = Number(batch[batch.length - 1].id)
+        sent += batch.length
+        if (batch.length < REPLAY_BATCH) break
+      }
     } catch {}
   }
   replaying = false
@@ -110,8 +124,11 @@ export function stream(res, { since = 0 } = {}) {
   // des Replays ankommt, ist bereits in Reihenfolge.
   for (const ev of pendingLive) writeEvent(ev)
   pendingLive.length = 0
+  // Herzschlag als benannter Frame, nicht als SSE-Kommentar: `: ping` sieht
+  // EventSource nie, ein offener, aber ruhiger Stream wuerde im Client
+  // faelschlich "veraltet" — und ohne neues Ereignis nie wieder "live".
   const beat = setInterval(() => {
-    if (!closed) res.write(': ping\n\n')
+    if (!closed) res.write('event: heartbeat\ndata: {}\n\n')
   }, 15000)
   res.on('close', () => {
     closed = true

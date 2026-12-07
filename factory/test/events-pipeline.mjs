@@ -2,6 +2,7 @@
 // mit id:/retry:/Last-Event-ID/?since= Replay, /api/trace?since= Recovery
 // sowie Client-Deduplizierung, Sortierung, Backoff-Reconnect und Statuswechsel.
 import http from 'node:http'
+import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { mkdir, rm } from 'node:fs/promises'
@@ -11,6 +12,12 @@ import { register } from 'node:module'
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.events-pipeline')
 const PORT = 7827
+// Der Testprozess schreibt fuer den Replay-Test selbst Events. Ohne eigene DB
+// landeten die in der Projekt-Datenbank; der Kindprozess bekommt seine DB
+// explizit und ist davon nicht betroffen.
+const UNIT_DB = path.join(os.tmpdir(), `events-pipeline-${process.pid}.db`)
+process.env.FACTORY_DB = UNIT_DB
+process.env.FACTORY_DATA_DIR = path.dirname(UNIT_DB)
 const BASE = `http://127.0.0.1:${PORT}`
 
 let failed = 0
@@ -23,8 +30,14 @@ const ok = (name, cond, detail = '') => {
 }
 
 register(new URL('./ui-app-loader.mjs', import.meta.url))
-const { normalizeEventEnvelope, createEventsClient } = await import('../ui/events-client.js')
-const { eventEnvelope } = await import('../lib/trace.mjs')
+const { normalizeEventEnvelope, createEventsClient, EVENT_SCHEMA_VERSION: CLIENT_SCHEMA_VERSION } = await import('../ui/events-client.js')
+const { eventEnvelope, EVENT_SCHEMA_VERSION, trace, stream } = await import('../lib/trace.mjs')
+
+// Server und Client fuehren die Version getrennt (der Client kann das lib-Modul
+// im Browser nicht importieren). Auseinanderlaufen faellt hier auf.
+ok('events.schema_version_matches_client',
+  CLIENT_SCHEMA_VERSION === EVENT_SCHEMA_VERSION,
+  `client=${CLIENT_SCHEMA_VERSION}, server=${EVENT_SCHEMA_VERSION}`)
 
 // --- 1. Event Envelope Schema v1 --------------------------------------------
 const env = eventEnvelope({
@@ -129,11 +142,40 @@ try {
   ok('events.sse_ready_retry_and_replay',
     sseText.includes('retry: 3000') &&
     sseText.includes('event: ready') &&
-    sseText.includes('"schemaVersion":1') &&
+    sseText.includes(`"schemaVersion":${EVENT_SCHEMA_VERSION}`) &&
     sseText.includes(`id: ${allEvents[allEvents.length - 1].id}`) &&
     !sseText.includes(`id: ${firstId}\n`))
+
+
 } finally {
   await stopServer()
+}
+
+// --- 2b. Replay groesser als ein Block --------------------------------------
+// Der Stream replayt in 500er-Bloecken bis zum Ende, statt bei 500 still
+// abzuschneiden. Geprueft wird die Funktion selbst (dieselbe `stream`-Quelle wie
+// im Daemon), nicht 520 HTTP-Anfragen.
+{
+  const frames = []
+  let closeStream = () => {}
+  const fakeRes = {
+    writeHead() {},
+    write(chunk) { frames.push(String(chunk)) },
+    on(event, cb) { if (event === 'close') closeStream = cb },
+  }
+  const { tx } = await import('../lib/db.mjs')
+  // Eine Transaktion: 520 einzelne Commits auf einer Sync-Platte waeren der
+  // teuerste Teil des Tests, nicht der Replay.
+  tx(() => {
+    for (let i = 0; i < 520; i += 1) trace('test.bulk_replay', { seq: i })
+  })
+  stream(fakeRes, { since: 1 })
+  closeStream()
+  const replayed = frames.filter((chunk) => chunk.startsWith('id: ')).length
+  // Das Ereignis mit id 1 ist durch `since: 1` ausgeschlossen, 519 bleiben.
+  ok('events.replay_beyond_one_batch',
+    replayed > 500 && replayed >= 519,
+    `frames=${replayed}`)
 }
 
 // --- 3. Client Dedupe, Ordering, Gap-Recovery & Backoff-Reconnect -----------
@@ -225,12 +267,13 @@ ok('events.client_states_reconnecting_offline',
   states.join(' -> '))
 client.stop()
 
-// Ein neuerer Server-Vertrag wird gemeldet, nicht geraten.
+// Ein neuerer Server-Vertrag wird gemeldet, nicht geraten — und bleibt gemeldet.
 const futureStates = []
+const futureDelivered = []
 const futureClient = createEventsClient({
   EventSourceCtor: FakeEventSource,
   api: async () => ({ events: [] }),
-  onEvent: () => {},
+  onEvent: (ev) => futureDelivered.push(ev),
   onConnectionChange: (st) => futureStates.push(st),
   baseBackoffMs: 20,
 })
@@ -240,7 +283,39 @@ esFuture.emit('ready', { ok: true, schemaVersion: 2 })
 ok('events.ready_rejects_newer_contract',
   futureClient.getState().state === 'stale' && /v2/.test(futureClient.getState().error || ''),
   `${futureClient.getState().state}: ${futureClient.getState().error}`)
+// Ein spaeterer Frame darf den Befund nicht still aufheben und kein Ereignis
+// aus einem Vertrag zustellen, dem der Client gerade widersprochen hat.
+esFuture.emit('message', { id: 1, t: '2026-12-06T12:00:09Z', type: 'board.post', threadId: 't9' })
+ok('events.contract_mismatch_sticky',
+  futureClient.getState().state === 'stale' && futureDelivered.length === 0,
+  `state=${futureClient.getState().state}, delivered=${futureDelivered.length}`)
 futureClient.stop()
+
+// Ein ruhiger, offener Stream bleibt live: der Herzschlag ist der Beweis, nicht
+// die Abwesenheit von Ereignissen.
+const hbStates = []
+const hbClient = createEventsClient({
+  EventSourceCtor: FakeEventSource,
+  api: async () => ({ events: [] }),
+  onEvent: () => {},
+  onConnectionChange: (st) => hbStates.push(st),
+  staleMs: 1200,
+  baseBackoffMs: 20,
+})
+await hbClient.start()
+const esHb = FakeEventSource.instances[FakeEventSource.instances.length - 1]
+esHb.emit('ready', { ok: true, schemaVersion: 1 })
+await new Promise((r) => setTimeout(r, 2200))
+const idleWasStale = hbClient.getState().state === 'stale'
+esHb.emit('heartbeat', {})
+ok('events.heartbeat_keeps_idle_stream_live',
+  idleWasStale && hbClient.getState().state === 'live',
+  `ruhig=${idleWasStale ? 'stale' : hbClient.getState().state}, nach Herzschlag=${hbClient.getState().state}`)
+hbClient.stop()
+
+for (const suffix of ['', '-wal', '-shm']) {
+  await rm(`${UNIT_DB}${suffix}`, { force: true }).catch(() => {})
+}
 
 if (failed) {
   console.log(`Event-Pipeline-Pruefungen rot: ${failed} FAIL`)

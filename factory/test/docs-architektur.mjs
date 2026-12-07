@@ -350,7 +350,7 @@ const ANKER = [
   ['factory/lib/orchestrator/status.mjs', 15, 'Nichts hier umsortieren'],
   ['factory/lib/orchestrator/status.mjs', 16, 'export function statusFor(state)'],
   ['factory/lib/orchestrator/status.mjs', 17, 'modelConfig()'],
-  ['factory/lib/trace.mjs', 29, 'export async function trace('],
+  ['factory/lib/trace.mjs', 34, 'export async function trace('],
   ['factory/lib/job-queue.mjs', 24, 'export function configureJobQueue('],
   ['factory/lib/orchestrator/api.mjs', 26, 'export function configureApi('],
   ['factory/lib/patcher/apply.mjs', 14, 'export function applyBundle('],

@@ -190,7 +190,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
-1. **Trace-Reihenfolge.** `lib/trace.mjs:29`; 25 Aufrufe in
+1. **Trace-Reihenfolge.** `lib/trace.mjs:34`; 25 Aufrufe in
    `orchestrator.mjs:236–869`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/suites.mjs:142` bindet `e2e.mjs` ein). Umsortieren ist eine
