@@ -198,7 +198,7 @@ GitHub Models ist als retired markiert. Ob ein Provider tatsächlich nutzbar ist
 
 ## Okay, wie starte ich die Werkstatt?
 
-Du brauchst **Node.js 24 oder neuer**. Die Factory verwendet `node:sqlite`; die unterstützte Runtime bleibt auf der Node-24-Linie, damit die SQLite-API nicht auf dem älteren Active-Development-Stand betrieben wird.
+Du brauchst **Node.js 24.15 oder neuer**. Erst ab 24.15 ist die eingebaute `node:sqlite`-API auf dem Release-Candidate-Stand.
 
 ```bash
 node --version
