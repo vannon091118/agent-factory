@@ -1,4 +1,4 @@
-import { $, esc, toast, api, showError } from '/ui/core.js'
+import { $, esc, toast, api, showError, wireRetry } from '/ui/core.js'
 import { openConfig } from '/ui/config.js'
 import { renderGraph } from '/ui/graph.js'
 import { renderBoard, renderJobs, renderMission, renderRouting } from '/ui/panels.js'
@@ -105,16 +105,7 @@ async function refresh() {
 // Der Kopf-Punkt ist der manuelle Retry: ein Klick fragt sofort neu, statt auf
 // den naechsten Poll zu warten. Kein neues Panel fuer einen Zustand.
 function wireStatusRetry() {
-  const dot = $('dot')
-  dot.style.cursor = 'pointer'
-  dot.title = 'Status neu laden'
-  dot.setAttribute('role', 'button')
-  dot.setAttribute('tabindex', '0')
-  const again = () => { refreshFailures = 0; refresh() }
-  dot.addEventListener('click', again)
-  dot.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); again() }
-  })
+  wireRetry($('dot'), () => { refreshFailures = 0; refresh() })
 }
 
 function visible(ev) {

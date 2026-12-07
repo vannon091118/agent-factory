@@ -860,6 +860,9 @@ async function runJob(job) {
 // unter altem Auftrag zu starten. Exportiert, damit der Test dieselbe Regel
 // prueft, die der Pump anwendet.
 export function jobRunnableProblem(job = {}) {
+  // Persistierte Invalidierung zuerst: sie bleibt wahr, auch wenn die Mission
+  // inzwischen wieder eine passende Revision traegt (Replan, Rollback).
+  if (job.superseded_by !== null && job.superseded_by !== undefined) return 'superseded'
   if (job.mission_id) {
     const mission = get('SELECT revision FROM missions WHERE id = ?', job.mission_id)
     if (!mission) return 'mission_missing'

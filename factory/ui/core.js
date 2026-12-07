@@ -3,6 +3,20 @@ export const $ = (id) => document.getElementById(id)
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
+// Retry-Verdrahtung als reine Funktion: der Test kann echte Events ausloesen,
+// statt einen Quelltext-Regex zu glauben.
+export function wireRetry(el, again) {
+  if (!el) return
+  el.style.cursor = 'pointer'
+  el.title = 'Status neu laden'
+  el.setAttribute?.('role', 'button')
+  el.setAttribute?.('tabindex', '0')
+  el.addEventListener('click', again)
+  el.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault?.(); again() }
+  })
+}
+
 export function toast(message) {
   const t = $('toast')
   t.textContent = message
@@ -75,8 +89,12 @@ export async function api(path, options) {
 // den Ort ("Akte", "Modell"), damit der Toast nicht bei jedem Aufrufer anders
 // klingt. Rueckgabe ist der angezeigte Text (fuer Tests und Aufrufer).
 export function showError(error, prefix = '') {
-  const message = (prefix ? prefix + ': ' : '') + (error?.message || 'Unbekannter Fehler')
+  const head = (prefix ? prefix + ': ' : '') + (error?.message || 'Unbekannter Fehler')
+  // Ein Feldfehler ohne Feldnamen schickt den Nutzer suchen. Das Feld gehoert
+  // in dieselbe Meldung wie Ursache und naechster Schritt.
+  const feld = error?.feld ? ' [Feld: ' + error.feld + ']' : ''
   const next = error?.nextAction ? ' — ' + error.nextAction : ''
-  toast(message + next)
-  return message + next
+  const message = head + feld + next
+  toast(message)
+  return message
 }

@@ -75,7 +75,7 @@ export function classifyForJob({ jobId, body, kind = '', source = 'user' } = {})
 // Impact einer Scope-/Korrektur-Eingabe: betroffen ist, was unter einer alten
 // Revision arbeitet. Es wird nichts geloescht und kein Zustand erfunden —
 // `stale` wird abgeleitet, die Liste steht im Event.
-export function impactFor({ missionId, revision, kind = 'scope' } = {}) {
+export function impactFor({ missionId, revision, kind = 'scope', at = nowIso() } = {}) {
   const rework = Number(revision) || 1
   const rows = all(
     `SELECT id, revision, state FROM jobs
@@ -85,13 +85,33 @@ export function impactFor({ missionId, revision, kind = 'scope' } = {}) {
     rework,
   )
   const affected = rows.map((row) => row.id)
+  // Persistiert markieren, nicht nur ableiten: `superseded_by` bleibt nach
+  // Neustart und auch dann stehen, wenn die Mission-Revision spaeter wieder
+  // kleiner wird. Nur die erste Invalidierung schreibt den Zeitpunkt.
+  let marked = 0
+  if (affected.length) {
+    const info = run(
+      `UPDATE jobs SET superseded_by = ?, superseded_at = COALESCE(superseded_at, ?)
+        WHERE mission_id = ? AND COALESCE(revision, 0) < ? AND superseded_by IS NULL`,
+      rework,
+      at,
+      missionId,
+      rework,
+    )
+    marked = Number(info?.changes || 0)
+  }
   const criterion = 'mission_id = mission AND revision < neue Revision'
   emitEvent(
     'input.impact',
-    { missionId, revision: rework, kind, affected, criterion },
+    { missionId, revision: rework, kind, affected, marked, criterion },
     // Die Klasse gehoert in den Schluessel: Scope und Korrektur unter derselben
     // Revision sind zwei Vorgaenge, nicht einer.
     { dedupeKey: `evt:input.impact:${missionId}:${rework}:${kind}`, correlationId: `mission:${missionId}` },
   )
-  return { affected, criterion, states: rows.map((row) => ({ id: row.id, state: row.state })) }
+  return {
+    affected,
+    marked,
+    criterion,
+    states: rows.map((row) => ({ id: row.id, state: row.state })),
+  }
 }

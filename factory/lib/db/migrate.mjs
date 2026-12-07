@@ -19,6 +19,10 @@ ensureColumn('jobs', 'replaces_job_id TEXT')
 // Ein Abbruch eines laufenden Jobs ist ein Wunsch, kein Prozesssignal: der
 // Schritt-Hook liest das Flag und der Job endet als cancelled.
 ensureColumn('jobs', 'cancel_requested INTEGER NOT NULL DEFAULT 0')
+// B4.3: Invalidierung ist Zustand, nicht Ableitung. Bestands-DBs bekommen die
+// Spalten hier, frische ueber schema.mjs.
+ensureColumn('jobs', 'superseded_by INTEGER')
+ensureColumn('jobs', 'superseded_at TEXT')
 // Scope ist ein Objekt mit Revision, nicht ein eingefrorener Satz im Prompt.
 ensureColumn('missions', 'scope TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('missions', 'acceptance TEXT NOT NULL DEFAULT \'\'')

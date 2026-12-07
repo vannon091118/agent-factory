@@ -102,6 +102,8 @@ export function statusFor(state) {
       revision: rawJob.get(j.id)?.revision ?? null,
       stale: Boolean(rawJob.get(j.id)?.mission_id &&
         Number(rawJob.get(j.id)?.revision ?? 0) < (missionRevisions.get(rawJob.get(j.id)?.mission_id) || 0)),
+      superseded: rawJob.get(j.id)?.superseded_by !== null && rawJob.get(j.id)?.superseded_by !== undefined,
+      supersededBy: rawJob.get(j.id)?.superseded_by ?? null,
       acceptance: String(rawJob.get(j.id)?.acceptance || '').slice(0, 200),
       childCount: childCounts.get(j.id) || 0,
       provider: j.provider || null,

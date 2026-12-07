@@ -310,7 +310,7 @@ export async function openConfig(focusProvider) {
         toast('entfernt: ' + name)
         openConfig()
       } catch (error) {
-        toast('Entfernen: ' + error.message)
+        showError(error, 'Entfernen')
       }
     })
   } catch (error) {

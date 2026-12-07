@@ -57,6 +57,7 @@
     "test:models": "node factory/test/model-pool.mjs",
     "test:models:ui": "node factory/test/model-pool-ui.mjs",
     "test:ui-drawer": "node factory/test/ui-drawer.mjs",
+    "test:ui-errors": "node factory/test/ui-errors.mjs",
     "test:weights": "node factory/test/weights.mjs",
     "weights:report": "node factory/report-weights.mjs",
     "benchmark:weights": "node factory/benchmark-weights.mjs",

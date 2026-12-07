@@ -311,6 +311,10 @@ export function jobDetail(id) {
     // Abgeleitet, nicht gespeichert: ein Ergebnis unter alter Revision ist
     // sichtbar veraltet, statt geloescht zu werden.
     stale: Boolean(row.mission_id && Number(row.revision ?? 0) < Number(mission?.revision || 0)),
+    // Persistiert (B4.3): bleibt sichtbar, auch wenn `stale` nach einem Replan
+    // wieder falsch waere. Loeschen waere Ergebnisvernichtung.
+    superseded: row.superseded_by !== null && row.superseded_by !== undefined,
+    supersededBy: row.superseded_by ?? null,
     acceptance: row.acceptance || '',
     leaseUntil: row.lease_until ?? null,
     children,

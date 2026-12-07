@@ -36,11 +36,11 @@ function mission(id, revision, acceptance = 'abnahme-der-mission') {
   )
 }
 
-function job(id, role, { parent = null, state = 'queued', exit = null, createdAt, missionId = null, revision = null, model = null } = {}) {
+function job(id, role, { parent = null, state = 'queued', exit = null, createdAt, missionId = null, revision = null, model = null, supersededBy = null } = {}) {
   run(
-    `INSERT INTO jobs(id, role, task, state, created_at, exit, parent_id, mission_id, revision, model)
-     VALUES (?, ?, 'task', ?, ?, ?, ?, ?, ?, ?)`,
-    id, role, state, createdAt, exit, parent, missionId, revision, model,
+    `INSERT INTO jobs(id, role, task, state, created_at, exit, parent_id, mission_id, revision, model, superseded_by)
+     VALUES (?, ?, 'task', ?, ?, ?, ?, ?, ?, ?, ?)`,
+    id, role, state, createdAt, exit, parent, missionId, revision, model, supersededBy,
   )
 }
 
@@ -74,12 +74,17 @@ job('job-orphan', 'editor', { parent: 'job-dead-parent', createdAt: at(2) })
 // damit der Lauf ohne Netz schnell endet — geclaimt werden muss er trotzdem.
 job('job-healthy', 'editor', { createdAt: at(3), missionId: 'mission-ok', revision: 1, model: 'nicht-im-pool' })
 
+// Persistiert invalidiert (B4.3): Revision passt, aber die Arbeit wurde durch
+// eine Scope-Revision ersetzt. Der Pump darf sie nicht starten.
+job('job-superseded', 'editor', { createdAt: at(4), missionId: 'mission-ok', revision: 1, supersededBy: 2 })
+
 await init()
 
 const settled = await waitFor(() =>
   jobRow('job-stale').state !== 'queued' &&
   jobRow('job-orphan').state !== 'queued' &&
-  jobRow('job-healthy').state !== 'queued')
+  jobRow('job-healthy').state !== 'queued' &&
+  jobRow('job-superseded').state !== 'queued')
 
 // --- 1. Stale Revision: Pump blockt, statt zu claimen ----------------------
 {
@@ -122,6 +127,20 @@ const settled = await waitFor(() =>
     ...(row.started_at ? [] : ['gueltiger Job wurde nicht geclaimt']),
     ...([92, 98].includes(Number(row.exit)) ? [`gueltiger Job endete mit ${row.exit}`] : []),
     ...(wrongPath.length === 0 ? [] : ['queue.blocked_unsafe fuer gueltigen Job']),
+  ], `state=${row.state} exit=${row.exit}`)
+}
+
+// --- 3b. Persistiert invalidiert: blocked/92 mit Grund superseded ----------
+{
+  const row = jobRow('job-superseded')
+  const trace = tracesFor('queue.blocked_unsafe', 'job-superseded')
+  check('pump.superseded_blocked', [
+    ...(settled ? [] : ['Zustand nach 5 s nicht erreicht']),
+    ...(row.state === 'blocked' ? [] : [`state=${row.state}`]),
+    ...(Number(row.exit) === 92 ? [] : [`exit=${row.exit}`]),
+    ...(row.started_at ? ['invalider Job wurde geclaimt'] : []),
+    ...(trace.some((entry) => entry.reason === 'superseded') ? [] : [`trace=${JSON.stringify(trace)}`]),
+    ...(String(row.error || '').includes('superseded') ? [] : [`error=${row.error}`]),
   ], `state=${row.state} exit=${row.exit}`)
 }
 

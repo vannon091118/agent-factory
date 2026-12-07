@@ -1,7 +1,7 @@
 // Session-/Chat-Darstellung: Auswahl, Anlage, Workspace-Bindung und die
 // Chat-Liste. Der Session-Cache liegt hier, weil nur diese Ansicht ihn
 // schreibt; app.js reicht die Liste ueber setSessions() herein.
-import { $, esc, toast, api } from '/ui/core.js'
+import { $, esc, toast, api, showError } from '/ui/core.js'
 import { fmtTime } from '/ui/format.js'
 import { sessionTurnState } from '/ui/domain.js'
 
@@ -188,7 +188,7 @@ export function createChats({ statusCache, refresh, openJob }) {
         await refresh()
         selectSession(created.id)
         toast('Session angelegt · ' + created.name)
-      } catch (error) { toast('Fehler: ' + error.message) }
+      } catch (error) { showError(error, 'Session') }
     })
 
     $('session').addEventListener('change', () => {

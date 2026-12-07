@@ -139,6 +139,23 @@ const eventsOf = (type, jobId) => all("SELECT data FROM events WHERE type = ?", 
     ...(all("SELECT data FROM events WHERE type = 'input.impact'").some((row) => row.data.includes('mission-impact')) ? [] : ['kein impact-Event']),
   ])
 
+  // Persistiert, nicht abgeleitet: die Spalte traegt die Invalidierung, auch
+  // wenn die Mission-Revision spaeter zurueckfaellt oder der Prozess neu startet.
+  const persisted = new Map(all("SELECT id, superseded_by, superseded_at FROM jobs WHERE mission_id = 'mission-impact'").map((row) => [row.id, row]))
+  const firstAt = persisted.get('job-old-a')?.superseded_at
+  check('inbox.impact_persisted', [
+    ...(Number(persisted.get('job-old-a')?.superseded_by) === 3 ? [] : [`old-a=${persisted.get('job-old-a')?.superseded_by}`]),
+    ...(Number(persisted.get('job-old-b')?.superseded_by) === 3 ? [] : [`old-b=${persisted.get('job-old-b')?.superseded_by}`]),
+    ...(persisted.get('job-new')?.superseded_by === null ? [] : ['neuer Job wurde markiert']),
+    ...(jobDetail('job-old-a')?.superseded === true && jobDetail('job-new')?.superseded === false
+      ? [] : [`detail=${jobDetail('job-old-a')?.superseded}/${jobDetail('job-new')?.superseded}`]),
+  ])
+  impactFor({ missionId: 'mission-impact', revision: 3, kind: 'scope' })
+  const secondAt = get("SELECT superseded_at FROM jobs WHERE id = 'job-old-a'").superseded_at
+  check('inbox.superseded_idempotent', [
+    ...(secondAt === firstAt ? [] : [`at ${firstAt} -> ${secondAt}`]),
+  ])
+
   // Scope und Korrektur unter derselben Revision sind zwei Vorgaenge: sonst
   // schluckt der Dispatcher den zweiten Impact als Duplikat.
   impactFor({ missionId: 'mission-impact', revision: 3, kind: 'correction' })
@@ -192,6 +209,16 @@ const eventsOf = (type, jobId) => all("SELECT data FROM events WHERE type = ?", 
   { encoding: 'utf8', env: process.env })
   check('inbox.restart', [
     ...(child.stdout.trim() === 'priority' ? [] : [`kind=${child.stdout.trim() || child.stderr.trim()}`]),
+  ])
+
+  // B4.3: Invalidierung ist persistiert, nicht abgeleitet — ein frischer
+  // Prozess liest sie aus der Spalte, nicht aus der Mission-Revision.
+  const sup = spawnSync(process.execPath, ['--input-type=module', '-e',
+    `import { get } from ${JSON.stringify(pathToFileURL(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib', 'db.mjs')).href)};
+     console.log(get('SELECT superseded_by FROM jobs WHERE id = ?', 'job-old-a').superseded_by)`],
+  { encoding: 'utf8', env: process.env })
+  check('inbox.superseded_restart', [
+    ...(sup.stdout.trim() === '3' ? [] : [`superseded_by=${sup.stdout.trim() || sup.stderr.trim()}`]),
   ])
 }
 

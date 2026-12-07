@@ -69,6 +69,11 @@ db.exec(`
     lease_until INTEGER,
     state_version INTEGER NOT NULL DEFAULT 1,
     dedupe_key TEXT,
+    -- Persistierte Invalidierung: wurde diese Arbeit durch eine Scope-Revision
+    -- ersetzt? Abgeleitetes stale reicht dafuer nicht, es verschwindet, wenn
+    -- die Mission-Revision zurueckfaellt oder der Prozess neu startet.
+    superseded_by INTEGER,
+    superseded_at TEXT,
     created_at TEXT NOT NULL,
     started_at TEXT,
     finished_at TEXT
