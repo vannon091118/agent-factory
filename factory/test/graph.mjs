@@ -28,6 +28,7 @@ globalThis.window = { document: globalThis.document }
 
 register(new URL('./ui-app-loader.mjs', import.meta.url))
 const { renderGraph } = await import('../ui/graph.js')
+const { buildSmartRouterScene } = await import('../ui/smart-router-scene.js')
 
 const count = (text, needle) => String(text).split(needle).length - 1
 const svg = () => elements.graph.innerHTML
@@ -289,6 +290,38 @@ const stablePositions = hierarchyStatus.agents.map((node) => repeatView.scene.po
 ok('graph.dynamic_layout_deterministic',
   hierarchyPositions.every((p, index) => p.x === stablePositions[index].x && p.y === stablePositions[index].y),
   'gleiche Eingabe, gleiche Positionen')
+
+
+const smartRouting = {
+  provider: 'nvidia', activeModel: 'nvidia/test-model', strategy: 'spread',
+  keys: [{ key: 'nvidia#key#1', rpm: 31, tpm: 1200, inflight: 1, learnedLimit: 40, cooldownMs: 0, latency: 340, ok: 18, err: 1 }],
+  providers: [{ id: 'nvidia', name: 'NVIDIA NIM', active: true, defaultModel: 'nvidia/test-model', models: [{ id: 'nvidia/test-model', weight: 1.5, free: false }] }],
+  metrics: {
+    routeRegret: { value: 0.08, samples: 12, level: 'ok' },
+    contractRejectRate: { value: 0.02, samples: 12, level: 'ok' },
+    contextLossRate: { value: 0.04, samples: 12, level: 'ok' },
+  },
+}
+const smartScene = buildSmartRouterScene(
+  smartRouting,
+  { jobs: [job('route-job', 'editor', { task: 'Router Stage Integration' })], missions: { current: { goal: 'UI ergänzen' } } },
+  [{ id: 12, type: 'routing.fallback', t: '2026-12-07T06:00:00.000Z', payload: { reason: 'rpm_limit', provider: 'nvidia' } }],
+  { now: Date.parse('2026-12-07T06:00:01.000Z') },
+)
+ok('graph.smart_router_topology',
+  smartScene.width === 980 && smartScene.height === 390 && smartScene.classifierNode?.id === 'classifier' &&
+  smartScene.gateNode?.id === 'gate' && smartScene.providerNodes.length === 1 && smartScene.keyNodes.length === 1,
+  'Classifier → Policy-Gate → Provider → Key')
+ok('graph.smart_router_live_capacity',
+  smartScene.totalRpm === 31 && smartScene.totalInflight === 1 && smartScene.providerNodes[0].active &&
+  smartScene.keyNodes[0].rpm === 31, 'RPM- und Inflight-Werte')
+ok('graph.smart_router_trace_event',
+  smartScene.events.length === 1 && smartScene.events[0].type === 'routing.fallback' &&
+  smartScene.events[0].msg.includes('rpm_limit'), 'Routing-Fallback aus dem Live-Event-Puffer')
+const smartFallback = buildSmartRouterScene({}, {}, [], { now: 0 })
+ok('graph.smart_router_empty_fallback',
+  smartFallback.providerNodes.length === 1 && smartFallback.keyNodes.length === 0 &&
+  smartFallback.gateNode.title === 'Policy-Gate', 'fehlende Strategy wird nicht erfunden')
 
 if (failed) {
   console.log(`Graph-Pruefungen rot: ${failed} FAIL`)

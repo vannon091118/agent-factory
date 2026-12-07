@@ -2442,3 +2442,23 @@ html[data-performance="not"] #m-running.scheduler-counter-delta { animation: non
   .skill-slot.is-activated .skill-slot-box,
   .skill-pop-badge.is-activated { animation: none !important; }
 }
+
+
+/* Smart Router stage: dieselbe Live-Runtime, zweite lesbare Bühne. */
+#smart-router-graph { display: none; width: 100%; height: 100%; min-width: 0; overflow: visible; }
+#p-net[data-stage-view="router"] #graph { display: none; }
+#p-net[data-stage-view="router"] #smart-router-graph { display: block; }
+.stage-switch { margin-left: 4px; }
+.sr-edge { fill: none; stroke-linecap: round; stroke-dasharray: 4 9; opacity: .48; }
+.sr-edge.is-flow { stroke-dasharray: 7 9; animation: sr-flow 2.1s linear infinite; opacity: .92; }
+.sr-node rect { vector-effect: non-scaling-stroke; }
+.sr-kicker { fill: var(--muted); font: 9px var(--mono); letter-spacing: .12em; }
+.sr-title { fill: var(--paper); font: 600 12px var(--sans); }
+.sr-sub { fill: var(--muted); font: 9px var(--mono); }
+.sr-meta { fill: var(--signal); font: 9px var(--mono); }
+.sr-caption { fill: var(--dim); font: 9px var(--mono); }
+.sr-empty { fill: var(--muted); font: 10px var(--mono); }
+.sr-node.is-hot rect { filter: url(#sr-soft-glow); }
+@keyframes sr-flow { to { stroke-dashoffset: -32; } }
+@media (prefers-reduced-motion: reduce) { .sr-edge.is-flow { animation: none; stroke-dasharray: none; } }
+html[data-motion="reduced"] .sr-edge.is-flow, html[data-performance="not"] .sr-edge.is-flow { animation: none; stroke-dasharray: none; }

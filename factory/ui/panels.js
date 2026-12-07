@@ -1,6 +1,7 @@
 // Stabile Listen-/Board-/Routing-Panels. Sie lesen nur Statusdaten und das
 // explizit uebergebene View-Objekt; Klicks und Polling bleiben in app.js.
 import { $, esc } from '/ui/core.js'
+import { buildSmartRouterScene, SR_W, SR_H } from './smart-router-scene.js'
 import { avatar, duration } from '/ui/format.js'
 import { jobState } from '/ui/domain.js'
 import { phaseTrack, waitingReason } from '/ui/phases.js'
@@ -121,7 +122,7 @@ export function renderMetrics(metrics) {
   }).join('')
 }
 
-export function renderRouting(routing, view) {
+export function renderRouting(routing, view, status = {}, providerSnapshot = null, recentEvents = []) {
   const keys = routing.keys || []
   renderMetrics(routing.metrics)
   const total = keys.reduce((sum, k) => sum + k.rpm, 0)
@@ -153,6 +154,61 @@ export function renderRouting(routing, view) {
       '<span>' + esc(k.key) + '<span class="meter"><i class="' + (k.cooldownMs ? 'cool' : ratio > 0.7 ? 'warm' : '') + '" style="width:' + Math.round(ratio * 100) + '%"></i></span></span>' +
       '<span class="id">' + k.rpm + '/' + k.learnedLimit + ' · ' + k.latency + ' ms</span></div>'
   }).join('') : '<div class="row"><span class="id">keine Schlüssel in Primär- und Fallback-Pools — Jobs enden mit exit 3.</span></div>'
+}
+
+
+function routerPath(edge) {
+  const x1=Number(edge.fromX)||0, y1=Number(edge.fromY)||0, x2=Number(edge.toX)||0, y2=Number(edge.toY)||0
+  const bend=Math.max(28,Math.abs(x2-x1)*0.42)
+  return 'M '+x1+' '+y1+' C '+(x1+bend)+' '+y1+', '+(x2-bend)+' '+y2+', '+x2+' '+y2
+}
+function routerNodeMarkup(node, opts={}) {
+  if(!node) return ''
+  const x=Number(node.x)||0, y=Number(node.y)||0, w=Math.max(44,Number(node.w)||120), h=Math.max(36,Number(node.h)||60)
+  const left=x-w/2, top=y-h/2, color=esc(node.color||'var(--dim)'), kind=opts.kind||'node', isKey=kind==='key'
+  const titleY=top+(isKey?29:39), subY=top+(isKey?45:59)
+  const lines=(opts.lines||[]).slice(0,3).map((line,i)=>'<text class="sr-sub" x="'+(left+12)+'" y="'+(top+53+i*14)+'">'+esc(line)+'</text>').join('')
+  const title='<text class="sr-title" x="'+(left+12)+'" y="'+titleY+'">'+esc(opts.title||node.title||'')+'</text>'
+  const subtitle=opts.subtitle?'<text class="sr-sub" x="'+(left+12)+'" y="'+subY+'">'+esc(opts.subtitle)+'</text>':''
+  const meta=opts.meta&&!isKey?'<text class="sr-meta" x="'+(left+12)+'" y="'+(top+79)+'">'+esc(opts.meta)+'</text>':''
+  return '<g class="sr-node sr-'+esc(kind)+(node.active?' is-active':'')+(node.hot?' is-hot':'')+'">'+
+    '<title>'+esc([opts.title||node.title,opts.subtitle,opts.meta].filter(Boolean).join(' · '))+'</title>'+
+    '<rect x="'+left+'" y="'+top+'" width="'+w+'" height="'+h+'" rx="'+(kind==='gate'?14:11)+'" fill="'+(node.active?'rgba(42,31,22,.96)':'rgba(22,16,12,.92)')+'" stroke="'+color+'" stroke-width="'+(node.hot?2.2:node.active?1.8:1.15)+'"/>'+
+    '<text class="sr-kicker" x="'+(left+12)+'" y="'+(top+(isKey?13:17))+'">'+esc(opts.kicker||'')+'</text>'+title+subtitle+meta+lines+'</g>'
+}
+export function renderSmartRouterGraph(routing={}, status={}, providerSnapshot=null, recentEvents=[]) {
+  const svg=$('smart-router-graph')
+  if(!svg) return
+  const providers=Array.isArray(providerSnapshot?.providers)
+    ? providerSnapshot.providers.map((provider)=>({...provider,active:provider.id===providerSnapshot.active}))
+    : (Array.isArray(routing.providers)?routing.providers:[])
+  const graphRouting={...routing,provider:providerSnapshot?.active||routing.provider,providers}
+  const scene=buildSmartRouterScene(graphRouting,status,recentEvents)
+  const signature=JSON.stringify(scene)
+  if(svg.dataset.signature===signature) return
+  svg.dataset.signature=signature
+  const edges=(scene.edges||[]).map((edge)=>
+    '<path class="sr-edge'+(edge.animated?' is-flow':'')+'" d="'+routerPath(edge)+'" stroke="'+esc(edge.color||'var(--dim)')+
+    '" stroke-width="'+Math.max(1,Number(edge.width)||1)+'" stroke-opacity="'+Math.max(0,Math.min(1,Number(edge.opacity)||0))+'"><title>'+
+    esc(edge.label||'Routing-Verbindung')+'</title></path>').join('')
+  const classifier=routerNodeMarkup(scene.classifierNode,{kicker:'AUFTRAG / FOKUS',title:scene.classifierNode?.title,subtitle:scene.classifierNode?.subtitle,meta:scene.classifierNode?.meta,kind:'classifier'})
+  const gate=routerNodeMarkup(scene.gateNode,{kicker:'POLICY-GATE',title:scene.gateNode?.title,subtitle:scene.gateNode?.subtitle,meta:scene.gateNode?.meta,kind:'gate'})
+  const providerNodes=(scene.providerNodes||[]).map((node)=>{
+    const modelLines=(node.models||[]).slice(0,3).map((model)=>String(model.id||'').split('/').pop()+' · Gewicht '+Number(model.weight??1)+(model.free?' · frei':''))
+    return routerNodeMarkup(node,{kicker:(node.active?'AKTIVER PROVIDER':'ERSATZ-PROVIDER')+(node.free?' · FREE':''),title:node.title,lines:modelLines,kind:'provider'})
+  }).join('')
+  const keyNodes=(scene.keyNodes||[]).map((node)=>routerNodeMarkup(node,{
+    kicker:node.cooldownMs>0?'COOLDOWN':node.hot?'IN BENUTZUNG':'KEY-SLOT',
+    title:node.title,subtitle:node.rpm+'/'+node.learnedLimit+' rpm · '+node.latency+' ms',
+    meta:'inflight '+node.inflight+' · ok '+node.ok+' · err '+node.err,kind:'key',
+  })).join('')
+  const emptyKeys=scene.keysCount?'':'<text class="sr-empty" x="'+(SR_W-132)+'" y="'+(SR_H/2+5)+'" text-anchor="middle">Kein Key im Pool</text>'
+  svg.innerHTML='<defs><filter id="sr-soft-glow" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'+
+    '<g class="sr-edges">'+edges+'</g>'+classifier+gate+providerNodes+keyNodes+emptyKeys+
+    '<text class="sr-caption" x="18" y="'+(SR_H-13)+'">'+esc(scene.activeProviderId||'Provider unbekannt')+' · '+esc(scene.activeModel||'Modell unbekannt')+
+    ' · '+scene.totalRpm+' rpm · '+scene.totalInflight+' inflight · Regret '+esc(scene.metrics?.regret||'n/a')+
+    ' · Rejects '+esc(scene.metrics?.rejects||'n/a')+' · Kontextverlust '+esc(scene.metrics?.loss||'n/a')+'</text>'
+  renderSmartRouterGraph(routing, status, providerSnapshot, recentEvents)
 }
 
 // Missionszustand ist ein eigener Vertrag, kein Nebenprodukt der Jobliste:

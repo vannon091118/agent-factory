@@ -51,9 +51,13 @@
 </header>
 
 <main id="workspace" data-focus="graph">
-  <section class="panel net" id="p-net">
+  <section class="panel net" id="p-net" data-stage-view="swarm">
     <div class="phead">
-      <h2>Schwarm</h2>
+      <h2 id="stage-title">Schwarm</h2>
+      <div class="focus-switch stage-switch" role="group" aria-label="Bühnenansicht">
+        <button class="focus-choice on" id="stage-swarm" type="button" aria-pressed="true">Schwarm</button>
+        <button class="focus-choice" id="stage-router" type="button" aria-pressed="false">Routing</button>
+      </div>
       <div class="legend" aria-label="Zustände der Zustellung">
         <span><i class="open"></i>zugestellt <b id="lg-delivered">0</b></span>
         <span><i class="fetched"></i>abgerufen <b id="lg-fetched">0</b></span>
@@ -85,6 +89,8 @@
              haben und nicht bei jedem Neuzeichnen sterben duerfen. -->
         <g id="bridge-layer"></g>
       </svg>
+      <svg id="smart-router-graph" viewBox="0 0 980 390" preserveAspectRatio="xMidYMid meet"
+        role="img" aria-label="Live-Graph des Smart-Routings"></svg>
     </div>
 
     <!-- Die Ueberbrung: was gerade wartet, oder — wenn wirklich nichts laeuft —

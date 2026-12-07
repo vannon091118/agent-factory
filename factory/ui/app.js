@@ -21,7 +21,7 @@ import { createAnimationScheduler } from '/ui/scheduler.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null, progression: null, recentEvents: [] }
 
-const focusChoices = Array.from(document.querySelectorAll('.focus-choice'))
+const focusChoices = Array.from(document.querySelectorAll('.focus-choice[data-focus-choice]'))
 function setWorkspaceFocus(mode) {
   const focus = ['graph', 'chat', 'split'].includes(mode) ? mode : 'graph'
   const workspace = $('workspace')
@@ -38,6 +38,20 @@ for (const button of focusChoices) {
 }
 setWorkspaceFocus('graph')
 
+function setStageView(mode) {
+  const stage = $('p-net')
+  const router = mode === 'router'
+  if (!stage) return
+  stage.dataset.stageView = router ? 'router' : 'swarm'
+  $('stage-title').textContent = router ? 'Smart Router' : 'Schwarm'
+  $('stage-swarm').classList.toggle('on', !router)
+  $('stage-swarm').setAttribute('aria-pressed', router ? 'false' : 'true')
+  $('stage-router').classList.toggle('on', router)
+  $('stage-router').setAttribute('aria-pressed', router ? 'true' : 'false')
+}
+$('stage-swarm').addEventListener('click', () => setStageView('swarm'))
+$('stage-router').addEventListener('click', () => setStageView('router'))
+
 const statusCache = { jobs: [], status: null, routing: null, board: null, progression: null }
 const projection = createRuntimeProjection()
 const performanceController = createPerformanceController()
@@ -45,6 +59,27 @@ let entryMode = 'orchestrator'
 
 let refreshFailures = 0
 let lastEventId = 0
+let providerCatalogCache = null
+let providerCatalogLoadedAt = 0
+let providerCatalogAttemptAt = 0
+let providerCatalogRequest = null
+
+async function loadProviderCatalog() {
+  const now = Date.now()
+  if (providerCatalogCache && now - providerCatalogLoadedAt < 60_000) return providerCatalogCache
+  if (providerCatalogRequest) return providerCatalogRequest
+  if (now - providerCatalogAttemptAt < 15_000) return providerCatalogCache
+  providerCatalogAttemptAt = now
+  providerCatalogRequest = api('/api/providers')
+    .then((data) => {
+      providerCatalogCache = { active: String(data.active || ''), providers: Array.isArray(data.providers) ? data.providers : [] }
+      providerCatalogLoadedAt = Date.now()
+      return providerCatalogCache
+    })
+    .catch(() => providerCatalogCache)
+    .finally(() => { providerCatalogRequest = null })
+  return providerCatalogRequest
+}
 
 // Eine Definition dafuer, was gerade laeuft und was wartet. Kopf-Dot und
 // m-running lesen dieselbe Liste; zwei getrennte Ableitungen im selben File
@@ -164,9 +199,9 @@ const boot = createBoot({
 
 async function refresh() {
   try {
-    const [status, routing, board, roleData, sessionData, workspaceData, progressionData] = await Promise.all([
+    const [status, routing, board, roleData, sessionData, workspaceData, progressionData, providerData] = await Promise.all([
       api('/api/status'), api('/api/routing'), api('/api/board'), api('/api/roles'), api('/api/sessions'), api('/api/workspaces'),
-      api('/api/progression').catch(() => null),
+      api('/api/progression').catch(() => null), loadProviderCatalog(),
     ])
     const runtime = projection.update({
       status,
@@ -220,7 +255,7 @@ async function refresh() {
     jobtable.update(runtime.status, runtime.routing)
     renderMission(runtime.status.missions, runtime.status)
     renderBoard(runtime.board)
-    renderRouting(runtime.routing, view)
+    renderRouting(runtime.routing, view, runtime.status, providerData, view.recentEvents)
     refreshFailures = 0
     // Nach dem ersten echten Render steht die Dock-Hoehe fest; der Cache in
     // syncDockHeight() macht den Aufruf danach kostenlos.
