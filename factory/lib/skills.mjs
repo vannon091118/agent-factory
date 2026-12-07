@@ -690,16 +690,20 @@ function applyLearningImpulseTx({
   }
 }
 
-export function syncSkillImpulses() {
-  const jobs = all('SELECT * FROM jobs ORDER BY created_at ASC')
+export function syncSkillImpulses({ jobs: providedJobs = null, stages: providedStages = null, endEvents: providedEndEvents = null } = {}) {
+  // progression.mjs gibt dieselben Snapshot-Daten weiter. Der Poll liest
+  // Jobs, Missions-Stufen und Job-Events dadurch nicht ein zweites Mal.
+  const jobs = Array.isArray(providedJobs) ? providedJobs : all('SELECT * FROM jobs ORDER BY created_at ASC')
   const jobById = new Map(jobs.map((j) => [j.id, j]))
-  const stages = all('SELECT * FROM mission_stages ORDER BY updated_at ASC')
+  const stages = Array.isArray(providedStages) ? providedStages : all('SELECT * FROM mission_stages ORDER BY updated_at ASC')
 
-  const endEvents = new Map()
-  const eventRows = all(`SELECT seq, type, data FROM events WHERE type = 'job.end' ORDER BY seq DESC LIMIT 1000`)
-  for (const r of eventRows) {
-    const d = safeParse(r.data, {})
-    if (d.jobId && !endEvents.has(d.jobId)) endEvents.set(String(d.jobId), Number(r.seq))
+  let endEvents = providedEndEvents instanceof Map ? providedEndEvents : new Map()
+  if (!(providedEndEvents instanceof Map)) {
+    const eventRows = all(`SELECT seq, type, data FROM events WHERE type = 'job.end' ORDER BY seq DESC LIMIT 1000`)
+    for (const r of eventRows) {
+      const d = safeParse(r.data, {})
+      if (d.jobId && !endEvents.has(d.jobId)) endEvents.set(String(d.jobId), Number(r.seq))
+    }
   }
 
   const emitted = []

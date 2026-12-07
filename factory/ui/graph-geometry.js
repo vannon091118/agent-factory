@@ -144,7 +144,7 @@ export function computeDynamicLayout({
       ? [280]
       : group.length === 2
         ? [180, 380]
-        : [112, 280, 448]
+        : [112, 280, 420]
     group.forEach((node, index) => {
       const hash = stableHash(node.id + ':' + node.role)
       const runningShift = runningRoles.has(node.role) ? 9 : pingState.get(node.role) === 'open' ? -7 : 0

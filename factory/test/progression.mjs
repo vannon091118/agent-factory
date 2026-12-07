@@ -275,6 +275,7 @@ try {
   const { teamView, teamGrowth, teamDetail } = await import('../ui/team.js')
   const { renderProgressionAkteMarkup, renderSkillPoolAkteMarkup } = await import('../ui/progression.js')
   const { renderAgentSkillStrip } = await import('../ui/graph-scene.js')
+  const { computeDynamicLayout, H: GRAPH_HEIGHT } = await import('../ui/graph-geometry.js')
   const highProgSnapshot = {
     ...httpProg1,
     agents: { ...httpProg1.agents, 'ag-ed-1': { ...httpProg1.agents['ag-ed-1'], xp: 380, level: 4, progressPct: 100, nextThreshold: null } },
@@ -305,6 +306,18 @@ try {
     skillStripMarkup.includes('skill-slot-bar') && skillStripMarkup.includes('data-slots-used') && skillStripMarkup.includes('skill-slot-box') &&
     renderSkillPoolAkteMarkup(afterFuseAgent.profile.skillPool).includes('skill-autofuse-toggle'),
     'Skill-Slots werden als SVG-Graph-Elemente gerendert')
+  const layoutNodes = Array.from({ length: 6 }, (_, index) => ({ id: 'layout-' + index, role: 'layout-role-' + index }))
+  const layout = computeDynamicLayout({
+    nodes: layoutNodes,
+    jobs: [],
+    pairs: new Map([['layout-role-0|layout-role-1', { from: 'layout-role-0', to: 'layout-role-1', count: 1, state: 'done' }]]),
+    nodeOfRole: new Map(layoutNodes.map((node) => [node.role, node.id])),
+    roleOfJob: new Map(),
+  })
+  const lowestSkillStrip = Math.max(...[...layout.posOf.values()].map((position) => position.y + 120))
+  ok('progression.ui_graph_skill_slots_fit_viewport',
+    layout.posOf.size === 6 && lowestSkillStrip <= GRAPH_HEIGHT,
+    `lowestBottom=${lowestSkillStrip}, graphHeight=${GRAPH_HEIGHT}`)
 } finally {
   server.kill()
   await new Promise((r) => { server.once('exit', r); setTimeout(r, 2000) })

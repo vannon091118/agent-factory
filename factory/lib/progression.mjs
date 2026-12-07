@@ -281,7 +281,7 @@ export function syncProgression() {
     }
   })
 
-  const skillSync = syncSkillImpulses()
+  const skillSync = syncSkillImpulses({ jobs, stages, endEvents: jobEndSeq })
   return { inserted, skillImpulsesInserted: skillSync.inserted, skillImpulses: skillSync.impulses }
 }
 
