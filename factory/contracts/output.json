@@ -26,6 +26,26 @@
     "problem",
     "required_correction"
   ],
+  "planStages": [
+    "plan",
+    "plan-review",
+    "implement",
+    "adversarial-review",
+    "harden",
+    "final-gate",
+    "push"
+  ],
+  "plan": {
+    "required": ["steps"],
+    "step": {
+      "id": "string mit optionalem Stufen-Praefix (implement:api)",
+      "title": "string",
+      "purpose": "string",
+      "depends_on": "string[] auf existierende Schritt-IDs",
+      "expected_result": "string, pruefbar",
+      "acceptance": "string"
+    }
+  },
   "boardStates": [
     "working",
     "idle",

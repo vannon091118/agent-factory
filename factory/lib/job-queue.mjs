@@ -6,14 +6,14 @@
 // konfiguriert sie einmal beim Laden; ohne Konfiguration reiht die Queue ein,
 // startet aber nichts — das ist Absicht und nicht still, der einzige Importeur
 // ist der Orchestrator.
-import { run, tx } from './db.mjs'
+import { get, run, tx } from './db.mjs'
 import { newId, nowIso } from './store.mjs'
 import { trace } from './trace.mjs'
 import { listRoles } from './roles.mjs'
 import { getSession, boundWorkspace } from './session-repo.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { jobShapeProblem } from './domain/job-input.mjs'
-import { WRITE_ROLES } from './domain/hierarchy.mjs'
+import { MANAGER_ROLES, WRITE_ROLES } from './domain/hierarchy.mjs'
 
 const runtime = {
   pump: () => {},
@@ -28,7 +28,7 @@ export function configureJobQueue(hooks = {}) {
   return runtime
 }
 
-function queuedJob({ role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null }) {
+function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null }) {
   if (!role || !task) throw Object.assign(new Error('role und task sind Pflicht'), { code: 'bad_request' })
   let cleanWorkspace = ''
   if (sessionId) {
@@ -55,7 +55,10 @@ function queuedJob({ role, task, context = '', model, threadId = null, approvals
       || (scope === 'test-exec' && String(role).toLowerCase() === 'test-agent')
       || (scope === 'edit' && WRITE_ROLES.has(String(role).toLowerCase())))
   const job = {
-    id: newId('job'),
+    // Eine vom Aufrufer erzeugte ID ist keine zweite Wahrheit: der Missions-
+    // Pfad schreibt sie vorab in mission_stages.job_id, damit ein Crash
+    // zwischen Stage-Marker und Insert keinen unauffindbaren Job hinterlaesst.
+    id: String(id || '').trim() || newId('job'),
     role,
     task,
     context,
@@ -65,6 +68,15 @@ function queuedJob({ role, task, context = '', model, threadId = null, approvals
     workspace: cleanWorkspace || null,
     parentId: parentId || null,
     replacesJobId: replacesJobId || null,
+    missionId: missionId || null,
+    revision: revision === null || revision === undefined ? null : Number(revision),
+    acceptance: String(acceptance || ''),
+    // Vom Dispatch gesetzt: derselbe Auftrag unter demselben Parent bekommt
+    // dieselbe Kennung. Der UNIQUE-Index `jobs_dedupe` ist die Durchsetzung,
+    // nicht ein zweites SELECT im Handler.
+    dedupeKey: dedupeKey ? String(dedupeKey).slice(0, 200) : null,
+    // Ein Batch ist eine Adresse fuer "diese Welle", kein eigener Job-Zustand.
+    batchId: batchId ? String(batchId) : null,
     threadId,
     state: 'queued',
     createdAt: nowIso(),
@@ -85,6 +97,36 @@ async function ensureKnownRoles(list = []) {
   }
 }
 
+// Ein Job, der zu einer Mission gehoert, traegt deren Revision. Ist sie nicht
+// die aktuelle, ist der Auftrag veraltet und darf nicht erst im Worker
+// auffallen. Die Regel sitzt an der Einreihung, nicht im Prompt.
+function missionProblem(input = {}) {
+  const missionId = String(input.missionId ?? input.mission_id ?? '').trim()
+  if (!missionId) return null
+  const mission = get('SELECT id, revision, acceptance FROM missions WHERE id = ?', missionId)
+  if (!mission) return { code: 'bad_request', text: `Mission unbekannt: ${missionId}` }
+  const current = Number(mission.revision) || 1
+  const wanted = Number(input.revision ?? input.missionRevision)
+  if (!Number.isInteger(wanted) || wanted <= 0) {
+    return { code: 'bad_request', text: `Mission-Revision fehlt (Mission steht auf ${current})`, feld: 'revision' }
+  }
+  if (wanted !== current) {
+    return { code: 'stale_revision', text: `Mission-Revision ${wanted} ist veraltet (aktuell ${current})`, feld: 'revision' }
+  }
+  const acceptance = String(input.acceptance ?? '').trim()
+  const role = String(input.role || '').toLowerCase()
+  // Der Stufenjob ist der delegierende Auftrag einer Mission. Ohne Abnahme
+  // weiss der Manager nicht, wann er fertig ist — dann ist der Job unvollstaendig.
+  const stageLevel = !input.parentId && !input.parent_id
+  if (stageLevel && MANAGER_ROLES.has(role) && String(mission.acceptance || '').trim() && !acceptance) {
+    return { code: 'bad_request', text: 'acceptance fehlt fuer delegierenden Missionsjob', feld: 'acceptance' }
+  }
+  if (acceptance.length > 4000) {
+    return { code: 'bad_request', text: `acceptance zu lang (${acceptance.length} > 4000 Zeichen)`, feld: 'acceptance' }
+  }
+  return null
+}
+
 export async function enqueueBatch(inputs = [], options = {}) {
   const list = Array.isArray(inputs) ? inputs : [inputs]
   await ensureKnownRoles(list)
@@ -103,6 +145,10 @@ export async function enqueueBatch(inputs = [], options = {}) {
     for (const input of (Array.isArray(finalInputs) ? finalInputs : [finalInputs])) {
       const problem = jobShapeProblem(input)
       if (problem) throw Object.assign(new Error(problem.text), { code: 'bad_request', feld: problem.feld })
+      // Missionsbindung und Revision sind Pflicht, nicht Empfehlung: sonst
+      // laeuft Arbeit unter einer Revision, die niemand mehr abnimmt.
+      const mission = missionProblem(input)
+      if (mission) throw Object.assign(new Error(mission.text), { code: mission.code, feld: mission.feld })
     }
     return enqueueBatchInTx(finalInputs)
   })
@@ -115,11 +161,28 @@ export async function enqueueBatch(inputs = [], options = {}) {
 // validiert und schreibt synchron; sie darf nicht ausserhalb von tx() laufen.
 function enqueueBatchInTx(inputs = []) {
   const list = Array.isArray(inputs) ? inputs : [inputs]
-  const jobs = list.map((input) => queuedJob(input || {}))
+  // Eine Welle bekommt eine Adresse. Gemischte Missionen/Revisionen sind kein
+  // Batch: dann bleibt die Zeile ohne Bindung, statt eine falsche zu behaupten.
+  const missionId = list[0]?.missionId || null
+  const revision = list[0]?.revision ?? null
+  const uniform = list.every((input) => (input?.missionId || null) === missionId
+    && (input?.revision ?? null) === revision)
+  const batchId = list.length ? newId('batch') : null
+  if (batchId) {
+    run(
+      'INSERT INTO batches(id, mission_id, revision, state, created_at) VALUES (?, ?, ?, ?, ?)',
+      batchId,
+      uniform ? missionId : null,
+      uniform ? revision : null,
+      'open',
+      nowIso(),
+    )
+  }
+  const jobs = list.map((input) => queuedJob({ ...(input || {}), batchId: input?.batchId || batchId }))
   for (const job of jobs) {
     run(
-      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id, mission_id, revision, acceptance, dedupe_key, batch_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       job.id,
       runtime.runId(),
       job.role,
@@ -133,6 +196,11 @@ function enqueueBatchInTx(inputs = []) {
       job.parentId,
       job.workspace,
       job.replacesJobId,
+      job.missionId,
+      job.revision,
+      job.acceptance,
+      job.dedupeKey,
+      job.batchId,
     )
   }
   return jobs

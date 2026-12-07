@@ -11,6 +11,9 @@
 //       `metrics.mjs:20` zaehlen 95 als Contract-Reject, `orchestrator.mjs`
 //       schreibt es bei `contractError`. Eine Umdeutung auf das Budget wuerde
 //       die Reject-Rate verfaelschen.
+//   92  nicht gestartet: Guard/Queue (stale Revision, terminaler Parent,
+//       Rollen-Whitelist). 98 bleibt aussschliesslich der Nutzerabbruch —
+//       eine Zahl mit zwei Bedeutungen kann die UI nicht klassifizieren.
 //   96  Delegationslimit/Rundenlimit (blocked)
 //   97  Fehler im Job-Koerper (runJob-Fehlerpfad)
 //   98  vom Nutzer abgebrochen
@@ -22,6 +25,7 @@ export const JOB_EXIT = Object.freeze({
   contextOverflow: 93,
   routeExhausted: 94,
   contractInvalid: 95,
+  blockedBeforeStart: 92,
   delegationLimit: 96,
   jobError: 97,
   cancelled: 98,

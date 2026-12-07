@@ -12,9 +12,15 @@ import {
 } from './store.mjs'
 import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from './db.mjs'
 import { trace } from './trace.mjs'
+import { emitEvent } from './events/emit.mjs'
+import { raiseEscalation } from './escalations.mjs'
 import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
 import { chat } from './llm.mjs'
-import { flushRouting, modelConfig } from './router.mjs'
+import { flushRouting, modelConfig, providerCapacity, rpmLimitFor } from './router.mjs'
+import os from 'node:os'
+import {
+  acquireWorkspaceLock, candidateProblem, capacityWorkers, nextCandidate, releaseWorkspaceLock,
+} from './orchestrator/scheduler.mjs'
 import { activeProvider, activeProviderId } from './providers.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
 import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './model-router.mjs'
@@ -30,6 +36,7 @@ import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeRele
 import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
 import { enqueueBatch, enqueue, configureJobQueue } from './job-queue.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
+import { transition } from './domain/transitions.mjs'
 import { statusFor } from './orchestrator/status.mjs'
 export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
@@ -65,6 +72,7 @@ import {
   wakesManager, configureManager,
 } from './orchestrator/manager.mjs'
 import { managerHeartbeat } from './orchestrator/heartbeat.mjs'
+import { LEASE_MS, claimLease, reconcile, releaseLease, renewLease } from './orchestrator/recovery.mjs'
 import { adjustRole, configureRoleMode } from './orchestrator/role-mode.mjs'
 export { inboxRows, inboxNote, wakesManager } from './orchestrator/manager.mjs'
 export { fitPromptText } from './orchestrator/prompt.mjs'
@@ -103,12 +111,18 @@ export async function init() {
     // unbehandelten Fehler (`lib/job-exit.mjs`), damit "abgebrochen" nicht als
     // stiller Erfolg durchgeht.
     run(`UPDATE runs SET ended_at = ?, outcome = 'crash' WHERE ended_at IS NULL`, nowIso())
-    const stale = run(
-      `UPDATE jobs SET state = 'failed', exit = 99, error = ?, finished_at = ?
-       WHERE state = 'running'`,
-      'Daemon abgebrochen',
-      nowIso(),
-    )
+    // Auch der Crash-Sweep laeuft durch den Guard: kein zweiter Schreiber fuer
+    // jobs.state, und ein parallel geclaimter Job kann nicht ueberschrieben
+    // werden (CAS auf state + state_version).
+    const stale = { changes: 0 }
+    for (const row of all(`SELECT id FROM jobs WHERE state = 'running'`)) {
+      const crashed = transition(row.id, 'crash', {
+        exit: 99,
+        error: 'Daemon abgebrochen',
+        finished_at: nowIso(),
+      })
+      if (crashed.changed) stale.changes += 1
+    }
     // Ein abgebrochener Lauf darf keine "working"-Zeile auf dem Board hinterlassen.
     const staleStatuses = run(
       `UPDATE agent_status SET state = 'idle', summary = ?, updated_at = ?
@@ -117,11 +131,20 @@ export async function init() {
       nowIso(),
     )
     state.runId = startRun(process.env.FACTORY_RUN_SOURCE || 'host')
+    // Systemereignisse ohne Entitaet: jeder Abbruch ist ein eigener Vorgang,
+    // deshalb expliziter Schluessel mit Zeitstempel statt Daten-Hash. Sonst
+    // wuerde die Outbox den zweiten Recovery-Lauf als Duplikat schlucken.
     if (stale.changes) {
-      run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'daemon.recover', JSON.stringify({ jobs: stale.changes }))
+      emitEvent('daemon.recover', { jobs: stale.changes }, {
+        dedupeKey: `evt:daemon.recover:${nowIso()}`,
+        correlationId: 'system',
+      })
     }
     if (staleStatuses.changes) {
-      run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'daemon.recover_status', JSON.stringify({ statuses: staleStatuses.changes }))
+      emitEvent('daemon.recover_status', { statuses: staleStatuses.changes }, {
+        dedupeKey: `evt:daemon.recover_status:${nowIso()}`,
+        correlationId: 'system',
+      })
     }
   })
 
@@ -174,6 +197,9 @@ function heartbeat() {
   void managerHeartbeat(lead, heartbeatHooks()).catch((error) => trace('manager.heartbeat_error', { error: error.message }).catch(() => {}))
   // Der Heartbeat ist der Taktgeber der autonomen Mission, nicht nur ein Ping.
   void advanceMissions().catch((error) => trace('mission.advance_error', { error: error.message }).catch(() => {}))
+  // Der Reconciler laeuft im selben Takt wie die Mission, bounded und ohne
+  // await: ein haengender Sweep darf den Heartbeat nicht blockieren.
+  void reconcile().catch((error) => trace('recovery.error', { error: error.message }).catch(() => {}))
   void advanceReleases().catch((error) => trace('release.advance_error', { error: error.message }).catch(() => {}))
   tx(() => {
     run(
@@ -245,7 +271,7 @@ async function runJob(job) {
     await trace('agent.run', { agentId: agent.id, role: job.role, jobId: job.id })
   } catch (error) {
     const finished = nowIso()
-    setJob(job.id, { state: 'failed', exit: JOB_EXIT.jobError, error: error.message, finished_at: finished })
+    transition(job.id, 'finish', { state: 'failed', exit: JOB_EXIT.jobError, error: error.message, finished_at: finished })
     clearWait(job.id)
     await trace('job.end', { jobId: job.id, role: job.role, status: 'failed', exit: JOB_EXIT.jobError, fehler: error.message })
     await wakeParent(job.parentId, 'child_end')
@@ -334,7 +360,7 @@ async function runJob(job) {
   }
   job.provider = providerId
   job.model = model.id
-  setJob(job.id, { state: 'running', started_at: job.startedAt, provider: providerId, model: model.id })
+  transition(job.id, 'start', { started_at: job.startedAt, provider: providerId, model: model.id })
   await trace('routing.model', {
     jobId: job.id,
     role: job.role,
@@ -560,6 +586,9 @@ async function runJob(job) {
       workspaceName: job.workspace || null,
       workspaceReadOnly: job.workspaceReadOnly === true,
       stepHook: async () => {
+        // Jeder Hop ist ein Lebenszeichen. Ohne Renewal waere ein langer,
+        // gesunder Lauf fuer den Reconciler ein toter Besitzer.
+        renewLease(job.id)
         const parts = []
         const board = freshBoardNotes(job, seenNotes)
         if (board) parts.push(board)
@@ -698,8 +727,7 @@ async function runJob(job) {
          ON CONFLICT(job_id) DO UPDATE SET rounds = excluded.rounds, updated_at = excluded.updated_at`,
         job.id, nextRound, at, at,
       )
-      setJob(job.id, {
-        state: 'waiting',
+      transition(job.id, 'wait', {
         status: 'waiting',
         exit: null,
         error: null,
@@ -761,7 +789,7 @@ async function runJob(job) {
     ), job.id)
   }
 
-  setJob(job.id, {
+  transition(job.id, 'finish', {
     state: jobState,
     status,
     exit,
@@ -838,39 +866,180 @@ async function runJob(job) {
   }
 }
 
+// Ein Job kann in der Queue veralten: neue Mission-Revision oder ein Parent,
+// der inzwischen terminal fehlgeschlagen ist. Der Guard blockt ihn, statt ihn
+// unter altem Auftrag zu starten. Exportiert, damit der Test dieselbe Regel
+// prueft, die der Pump anwendet.
+export function jobRunnableProblem(job = {}) {
+  // Persistierte Invalidierung zuerst: sie bleibt wahr, auch wenn die Mission
+  // inzwischen wieder eine passende Revision traegt (Replan, Rollback).
+  if (job.superseded_by !== null && job.superseded_by !== undefined) return 'superseded'
+  if (job.mission_id) {
+    const mission = get('SELECT revision FROM missions WHERE id = ?', job.mission_id)
+    if (!mission) return 'mission_missing'
+    if (Number(job.revision || 0) !== Number(mission.revision || 1)) return 'stale_revision'
+  }
+  if (job.parent_id) {
+    const parent = get('SELECT state, exit FROM jobs WHERE id = ?', job.parent_id)
+    if (!parent) return 'parent_missing'
+    if (isFailedJob(parent)) return 'parent_terminal'
+  }
+  return null
+}
+
+// Ein Job, der wegen Abhaengigkeit oder einer kaputten Vorgaengerkette nicht
+// starten darf, wird sichtbar blockiert — mit Protokoll und Eskalation, nicht
+// still liegen gelassen.
+async function blockQueuedJob(row, reason, traceType) {
+  const blocked = transition(row.id, 'block', {
+    exit: JOB_EXIT.blockedBeforeStart,
+    error: `nicht gestartet: ${reason}`,
+    finished_at: nowIso(),
+  })
+  if (!blocked.changed) return
+  await trace(traceType, {
+    jobId: row.id,
+    role: row.role,
+    reason,
+    missionId: row.mission_id || null,
+  })
+  try {
+    const cause = `job_blocked_unsafe:${row.id}:${reason}`
+    const already = get(
+      `SELECT id FROM escalations WHERE state = 'open' AND cause = ? AND COALESCE(job_id, '') = ?`,
+      cause,
+      row.id,
+    )
+    if (!already) {
+      raiseEscalation({
+        missionId: row.mission_id || null,
+        jobId: row.id,
+        cause,
+        evidence: JSON.stringify({ reason, role: row.role, state: row.state, revision: row.revision ?? null }),
+        owner: 'orchestrator',
+        nextAction: `Job ${row.role} (${row.id}) pruefen: ${reason}`,
+      })
+    }
+  } catch (escalationError) {
+    await trace('escalation.failed', {
+      jobId: row.id,
+      fehler: String(escalationError?.message || escalationError).slice(0, 300),
+    })
+  }
+  void wakeParent(row.parent_id, 'child_end')
+}
+
 async function pump() {
   if (state.shuttingDown) return
-  // 0 ist ein gueltiger Pausenwert (Tests/Queue-Stopp); Default bleibt 3.
-  const maxWorkers = Math.max(0, Math.min(8, Number(config.workers ?? 3)))
+  // Kapazitaet aus drei Quellen: Konfiguration, gemessene freie Provider-Slots
+  // und CPU-Last. Eine Welle, die nur warten muesste, bleibt queued — sie wird
+  // nicht mit Exit 3 abgefertigt.
+  // Das RPM-Fenster muss dasselbe sein, mit dem die Route arbeitet. Der
+  // Default 40 ist ein Fallback, kein Limit: mit FACTORY_RPM_LIMIT=1000 und
+  // vollem 40er-Fenster hat der Pump sich sonst selbst auf einen Worker
+  // gedrosselt, obwohl noch Slots frei waren.
+  const capacity = providerCapacity(undefined, rpmLimitFor())
+  const maxWorkers = capacityWorkers({
+    configured: config.workers ?? 3,
+    freeSlots: capacity.freeSlots,
+    keyCount: capacity.keyCount,
+    load: os.loadavg()[0],
+    cpus: os.cpus().length,
+  })
   const whitelist = Array.isArray(config.workerRoles) && config.workerRoles.length ? config.workerRoles : null
   while (work.active < maxWorkers) {
-    const row = whitelist
-      ? get(
-          `SELECT * FROM jobs WHERE state = 'queued' AND role IN (${whitelist.map(() => '?').join(',')}) ORDER BY created_at ASC LIMIT 1`,
-          ...whitelist,
-        )
-      : get(`SELECT * FROM jobs WHERE state = 'queued' ORDER BY created_at ASC LIMIT 1`)
-    if (!row) {
+    // Kandidatenliste statt Einzelzeile: ein wartender oder gesperrter Job
+    // darf die naechsten nicht blockieren. Reihenfolge und Kandidatenmenge
+    // stehen in scheduler.mjs — hier wird nicht zum zweiten Mal sortiert.
+    const rows = nextCandidate({ whitelist, limit: 50 })
+    if (!rows.length) {
       if (whitelist) {
         const blocked = all(
           `SELECT id, role, parent_id FROM jobs WHERE state = 'queued' AND role NOT IN (${whitelist.map(() => '?').join(',')})`,
           ...whitelist,
         )
         for (const job of blocked) {
-          setJob(job.id, { state: 'blocked', exit: 98, error: `Rolle ${job.role} ist nicht in config.workerRoles`, finished_at: nowIso() })
+          transition(job.id, 'block', { exit: JOB_EXIT.blockedBeforeStart, error: `Rolle ${job.role} ist nicht in config.workerRoles`, finished_at: nowIso() })
           trace('queue.whitelist_blocked', { jobId: job.id, role: job.role })
           void wakeParent(job.parent_id, 'child_end')
         }
       }
       break
     }
+    let started = false
+    for (const row of rows) {
+      if (work.active >= maxWorkers) break
+    // Veraltete Arbeit wird nicht ausgefuehrt. Der Grund steht im Trace, der
+    // Job endet blocked — sichtbar, nicht still verschwunden.
+    const unsafe = jobRunnableProblem(row)
+    if (unsafe) {
+      const blocked = transition(row.id, 'block', {
+        // 92, nicht 98: der Job wurde nie gestartet. 98 ist der Nutzerabbruch
+        // und darf nicht als System-Stopp durchgehen (und umgekehrt).
+        exit: JOB_EXIT.blockedBeforeStart,
+        error: `nicht gestartet: ${unsafe}`,
+        finished_at: nowIso(),
+      })
+      if (blocked.changed) {
+        await trace('queue.blocked_unsafe', {
+          jobId: row.id,
+          role: row.role,
+          reason: unsafe,
+          missionId: row.mission_id || null,
+        })
+        // Ein Job, den der Guard nicht startet, ist ein Fall — kein stiller
+        // Exit. Idempotent pro (cause, job): ein zweiter Pump-Lauf darf keinen
+        // zweiten offenen Fall erzeugen, auch wenn der Job keine Mission hat.
+        try {
+          const cause = `job_blocked_unsafe:${row.id}:${unsafe}`
+          const already = get(
+            `SELECT id FROM escalations WHERE state = 'open' AND cause = ? AND COALESCE(job_id, '') = ?`,
+            cause,
+            row.id,
+          )
+          if (!already) {
+            raiseEscalation({
+              missionId: row.mission_id || null,
+              jobId: row.id,
+              cause,
+              evidence: JSON.stringify({
+                reason: unsafe,
+                role: row.role,
+                state: row.state,
+                revision: row.revision ?? null,
+              }),
+              owner: 'orchestrator',
+              nextAction: `Job ${row.role} (${row.id}) pruefen: ${unsafe}`,
+            })
+          }
+        } catch (escalationError) {
+          await trace('escalation.failed', {
+            jobId: row.id,
+            fehler: String(escalationError?.message || escalationError).slice(0, 300),
+          })
+        }
+        void wakeParent(row.parent_id, 'child_end')
+      }
+      continue
+    }
+      // Abhaengigkeiten: warten heisst warten, nicht scheitern. Eine kaputte
+      // Kette (fehlender oder gescheiterter Vorgaenger) blockt sichtbar.
+      const problem = candidateProblem(row)
+      if (problem?.wait) continue
+      if (problem?.block) {
+        await blockQueuedJob(row, problem.block, 'queue.dependency_blocked')
+        continue
+      }
+      // Genau ein Schreiber pro Workspace. Wer den Lock nicht bekommt, bleibt
+      // queued und kommt im naechsten Takt dran — kein Exit 3.
+      if (!acquireWorkspaceLock(row, { ttlMs: LEASE_MS })) continue
     // Zwei pump()-Aufrufe duerfen denselben Job nicht doppelt starten.
-    const claimed = run(
-      `UPDATE jobs SET state = 'running', started_at = ? WHERE id = ? AND state = 'queued'`,
-      nowIso(),
-      row.id,
-    )
-    if (!claimed.changes) continue
+    const claimed = transition(row.id, 'claim', { started_at: nowIso() }, { expectState: 'queued' })
+    if (!claimed.changed) { releaseWorkspaceLock(row.id); continue }
+    // Die Frist beginnt mit dem Claim, nicht mit dem ersten Modellaufruf: ein
+    // Job, der zwischen Claim und Loop stirbt, ist sonst unsichtbar.
+    claimLease(row.id)
+    started = true
     const job = jobFromRow(row)
     job.state = 'running'
     work.active += 1
@@ -884,7 +1053,7 @@ async function pump() {
         if (error.code === 'context_overflow') {
           const recovery = planContextRecovery(job.id, job.context || '')
           if (recovery) {
-            setJob(job.id, { state: 'queued', context: recovery.context })
+            transition(job.id, 'requeue', { context: recovery.context })
             await trace('context.recovery', {
               jobId: job.id,
               role: job.role,
@@ -900,7 +1069,7 @@ async function pump() {
         // Die Zuordnung Fehler->Exit liegt in `lib/job-exit.mjs`: Kapazitaet 3,
         // Kontextbudget 93, Route erschoepft 94, alles Unbehandelte 99.
         const exit = exitForError(error)
-        setJob(job.id, { state: 'failed', exit, error: error.message, finished_at: finished })
+        transition(job.id, 'finish', { state: 'failed', exit, error: error.message, finished_at: finished })
         clearWait(job.id)
         statusForJobError(job, error)
         try {
@@ -916,6 +1085,10 @@ async function pump() {
         })
         await wakeParent(job.parentId, 'child_end')
       } finally {
+        // Egal wie der Lauf endet: die Frist und der Workspace-Lock gehoeren
+        // nicht mehr diesem Prozess.
+        releaseLease(job.id)
+        releaseWorkspaceLock(job.id)
         work.active -= 1
         // Der letzte Job eines Sessions-Loops soll die Freigabe sofort
         // vorbereiten, nicht erst beim naechsten 30s-Heartbeat.
@@ -923,6 +1096,10 @@ async function pump() {
         if (!state.shuttingDown && get(`SELECT 1 AS x FROM jobs WHERE state = 'queued' LIMIT 1`)) setImmediate(pump)
       }
     })()
+      started = true
+      break
+    }
+    if (!started) break
   }
 }
 

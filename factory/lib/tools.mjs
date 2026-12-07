@@ -147,6 +147,37 @@ async function runTool(name, args = {}, context = {}) {
       text: clip(slice, limit),
     }
   }
+  if (name === 'read_session_note') {
+    const noteId = String(args.note_id || '').trim()
+    if (!noteId) throw new Error('read_session_note braucht eine note_id')
+    // Die Session kommt aus dem Job, nicht aus dem Argument: sonst koennte ein
+    // Agent fremde Notizen lesen, indem er eine ID behauptet.
+    if (!context.jobId) throw new Error('read_session_note braucht einen Job-Kontext')
+    const caller = get('SELECT session_id FROM jobs WHERE id = ?', context.jobId)
+    if (!caller?.session_id) throw new Error('read_session_note: aufrufender Job hat keine Session')
+    const { readSessionNote } = await import('./session-repo.mjs')
+    const note = readSessionNote(noteId, { sessionId: caller.session_id })
+    const text = String(note.body || '')
+    const offset = Math.max(0, Number(args.offset) || 0)
+    const limit = Math.min(20000, Math.max(500, Number(args.limit) || 4000))
+    const slice = text.slice(offset, offset + limit)
+    return {
+      noteId: note.id,
+      sessionId: note.session_id,
+      role: note.role,
+      weight: Number(note.weight),
+      source: note.source ?? null,
+      trust: note.trust ?? null,
+      revision: note.revision ?? null,
+      archived: Boolean(note.archived_at),
+      createdAt: note.created_at,
+      bytes: Buffer.byteLength(text, 'utf8'),
+      chars: text.length,
+      offset,
+      truncated: offset + limit < text.length,
+      text: clip(slice, limit),
+    }
+  }
   if (name === 'run_test') return runApprovedTest(args, context)
   if (name === 'release_job') return releaseChild(args, context)
   if (name === 'repair_job') return repairChild(args, context)

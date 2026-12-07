@@ -51,8 +51,15 @@ const items = [
 const plan = promptPlan(items, { budgetTokens: 200 })
 ok('weights.plan_includes', plan.included.length === 4 && plan.dropped.length === 0, JSON.stringify(plan.tierUsed))
 ok('weights.plan_order', plan.included[0].id === 'p0', plan.included.map((item) => item.id).join(','))
-const tight = promptPlan([{ id: 'p3', tier: 'P3', tokens: 10 }], { budgetTokens: 40 })
-ok('weights.plan_p3_budget', tight.dropped.length === 1 && tight.dropped[0].reason === 'budget', JSON.stringify(tight.dropped))
+// P3 ist gestrichen (B5.3): Kontext wird in Bytes ueber den Session-Digest
+// begrenzt, nicht als vierte Prompt-Tier. Ein unbekannter Tier-Wert faellt auf
+// P2 und wird dort gegen den P2-Anteil gekappt — nicht still durchgelassen.
+const tight = promptPlan([{ id: 'alt', tier: 'P3', tokens: 20 }], { budgetTokens: 40 })
+ok('weights.plan_unknown_tier_capped',
+  tight.dropped.length === 1 && tight.dropped[0].reason === 'budget' && tight.dropped[0].tier === 'P2',
+  JSON.stringify(tight.dropped))
+ok('weights.no_p3_tier', PROMPT_TIERS.length === 3 && !PROMPT_TIERS.some((tier) => tier.id === 'P3'),
+  PROMPT_TIERS.map((tier) => tier.id).join(','))
 ok('weights.plan_used_bound', plan.used <= plan.budget && tight.used <= tight.budget, `${plan.used}/${plan.budget}`)
 ok('weights.tokens_estimate', estimateTokens(400) === 100 && estimateTokens(401) === 101 && estimateTokens(-5) === 0, `${estimateTokens(401)}`)
 

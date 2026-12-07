@@ -3,7 +3,7 @@
 import { all, get, run, tx } from '../db.mjs'
 import { config, nowIso, newId } from '../store.mjs'
 import { trace } from '../trace.mjs'
-import { stageRows } from './stages.mjs'
+import { MISSION_STAGES, stageRows } from './stages.mjs'
 
 export function missionFromRows(row, stages = stageRows(row.id)) {
   if (!row) return null
@@ -23,7 +23,10 @@ export function missionFromRows(row, stages = stageRows(row.id)) {
     replanPending: Number(row.replan_pending) === 1,
     state: row.state,
     stage: row.stage,
-    stageIndex: Number(row.stage_index) || 0,
+    // Anzeige, keine Adresse: der Index wird aus der persistierten Stufe
+    // abgeleitet, damit eine alte stage_index-Zahl die Akte nicht beluegt.
+    stageIndex: Math.max(0, MISSION_STAGES.findIndex((entry) => entry.id === row.stage)),
+    stageStepId: row.stage_step_id || null,
     stages: stages.map((s) => {
       const started = s.started_at ? new Date(s.started_at).getTime() : 0
       const ended = s.updated_at ? new Date(s.updated_at).getTime() : 0
@@ -33,6 +36,7 @@ export function missionFromRows(row, stages = stageRows(row.id)) {
         stage: s.stage,
         state: s.state,
         jobId: s.job_id,
+        stepId: s.step_id || null,
         error: s.error,
         report: s.report || '',
         startedAt: s.started_at,

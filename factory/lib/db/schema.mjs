@@ -50,6 +50,30 @@ db.exec(`
     context_bytes INTEGER NOT NULL DEFAULT 0,
     context_window INTEGER NOT NULL DEFAULT 0,
     replaces_job_id TEXT,
+    -- Control-Plane: Auftrag, Revision und Scheduler-Zustand gehoeren an den
+    -- Job, nicht in den Prompt. Diese Spalten lagen vorher nur als
+    -- ensureColumn in migrate.mjs — zwei Schemawahrheiten, jetzt eine.
+    parent_id TEXT,
+    session_id TEXT,
+    workspace TEXT,
+    approvals TEXT NOT NULL DEFAULT '[]',
+    cancel_requested INTEGER NOT NULL DEFAULT 0,
+    mission_id TEXT,
+    revision INTEGER,
+    trigger TEXT,
+    acceptance TEXT,
+    expected_result TEXT,
+    priority INTEGER NOT NULL DEFAULT 0,
+    depends_on TEXT NOT NULL DEFAULT '[]',
+    batch_id TEXT,
+    lease_until INTEGER,
+    state_version INTEGER NOT NULL DEFAULT 1,
+    dedupe_key TEXT,
+    -- Persistierte Invalidierung: wurde diese Arbeit durch eine Scope-Revision
+    -- ersetzt? Abgeleitetes stale reicht dafuer nicht, es verschwindet, wenn
+    -- die Mission-Revision zurueckfaellt oder der Prozess neu startet.
+    superseded_by INTEGER,
+    superseded_at TEXT,
     created_at TEXT NOT NULL,
     started_at TEXT,
     finished_at TEXT
@@ -73,6 +97,10 @@ db.exec(`
     job_id TEXT NOT NULL,
     source TEXT NOT NULL,
     body TEXT NOT NULL,
+    -- Die Klasse entscheidet, ob der Nutzer gefragt wird. Sie ist Zustand,
+    -- kein Prompt-Hinweis, und muss einen Neustart ueberleben.
+    kind TEXT NOT NULL DEFAULT 'info',
+    dedupe_key TEXT,
     created_at TEXT NOT NULL,
     consumed_at TEXT
   );
@@ -213,6 +241,12 @@ db.exec(`
     body TEXT NOT NULL,
     weight REAL NOT NULL DEFAULT 0.5,
     bytes INTEGER NOT NULL DEFAULT 0,
+    source TEXT,
+    trust REAL,
+    revision INTEGER,
+    -- Verdraengung ist ein Zustand, kein Loeschen: die Notiz bleibt lesbar,
+    -- zaehlt aber nicht mehr ins Budget und nicht in den Digest.
+    archived_at TEXT,
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS session_notes_session ON session_notes(session_id, weight, created_at);
@@ -225,7 +259,15 @@ db.exec(`
     seq INTEGER PRIMARY KEY AUTOINCREMENT,
     at TEXT NOT NULL,
     type TEXT NOT NULL,
-    data TEXT NOT NULL
+    data TEXT NOT NULL,
+    -- Outbox-Zustand: ohne diese Spalten ist events ein Audit-Log, keine
+    -- zustellbare Queue. status='new' ist die einzige Startwahrheit.
+    status TEXT NOT NULL DEFAULT 'new',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    next_at INTEGER,
+    handler TEXT,
+    dedupe_key TEXT,
+    correlation_id TEXT
   );
   CREATE TABLE IF NOT EXISTS agent_status (
     agent_id TEXT PRIMARY KEY REFERENCES agents(id) ON DELETE CASCADE,
@@ -247,6 +289,18 @@ db.exec(`
     state TEXT NOT NULL,
     stage TEXT NOT NULL,
     stage_index INTEGER NOT NULL DEFAULT 0,
+    -- Der Plan-Schritt, der diese Stufe ausgeloest hat. advance adressiert
+    -- die Stufe ueber stage + diesen Schritt, nicht ueber den Array-Index:
+    -- ein Replan mit anderer Zeilenzahl darf nicht auf den falschen Job zeigen.
+    stage_step_id TEXT,
+    scope TEXT NOT NULL DEFAULT '',
+    acceptance TEXT NOT NULL DEFAULT '',
+    revision INTEGER NOT NULL DEFAULT 1,
+    stall_at TEXT,
+    replan_pending INTEGER NOT NULL DEFAULT 0,
+    -- Release-Versuche ueberleben den Prozess. Ein Neustart darf denselben
+    -- fehlschlagenden Snapshot nicht wieder bei null beginnen lassen.
+    release_attempts INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -255,7 +309,10 @@ db.exec(`
     stage TEXT NOT NULL,
     state TEXT NOT NULL,
     job_id TEXT,
+    step_id TEXT,
     error TEXT,
+    report TEXT NOT NULL DEFAULT '',
+    started_at TEXT,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (mission_id, stage)
   );
@@ -308,6 +365,82 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS releases_state ON releases(state, updated_at);
   CREATE INDEX IF NOT EXISTS releases_session ON releases(session_id, created_at);
+
+  -- Erwartungsplan: Schritte sind Daten, kein Prosa-Job-Result. Eine Revision
+  -- ist unveraenderlich; eine Aenderung erzeugt eine neue Zeile, keine
+  -- Ueberschreibung.
+  CREATE TABLE IF NOT EXISTS mission_steps (
+    id TEXT PRIMARY KEY,
+    mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL,
+    ordinal INTEGER NOT NULL,
+    title TEXT NOT NULL,
+    purpose TEXT NOT NULL DEFAULT '',
+    depends_on TEXT NOT NULL DEFAULT '[]',
+    expected_result TEXT NOT NULL DEFAULT '',
+    acceptance TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT 'pending',
+    job_id TEXT,
+    -- Persistierte Stufe des Schritts. Vorher wurde sie aus dem ID-Praefix
+    -- geraten; nach einem Replan mit anderer Zeilenzahl war das die falsche
+    -- Wahrheit. Die Spalte ist die Wahrheit, das Praefix nur die Herkunft.
+    stage_kind TEXT,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS mission_steps_order ON mission_steps(mission_id, revision, ordinal);
+  CREATE TABLE IF NOT EXISTS mission_revisions (
+    mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+    revision INTEGER NOT NULL,
+    scope TEXT NOT NULL DEFAULT '',
+    acceptance TEXT NOT NULL DEFAULT '',
+    plan_json TEXT NOT NULL DEFAULT '[]',
+    author TEXT NOT NULL DEFAULT 'user',
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (mission_id, revision)
+  );
+  -- Eskalation ist ein Fall, kein Kommentar. Ohne Owner und naechste Aktion
+  -- ist eine Blockade nur ein Zustand, den niemand bearbeitet.
+  CREATE TABLE IF NOT EXISTS escalations (
+    id TEXT PRIMARY KEY,
+    mission_id TEXT,
+    job_id TEXT,
+    cause TEXT NOT NULL,
+    evidence TEXT NOT NULL DEFAULT '',
+    severity TEXT NOT NULL DEFAULT 'normal',
+    owner TEXT NOT NULL,
+    next_action TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT NOT NULL,
+    resolved_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS escalations_open ON escalations(state, created_at);
+  -- Ein Batch ist eine adressierbare Einheit, damit "laufenden Batch
+  -- ergaenzen" kein Wunsch bleibt. Gruppen sind keine zweite Queue.
+  CREATE TABLE IF NOT EXISTS batches (
+    id TEXT PRIMARY KEY,
+    mission_id TEXT,
+    revision INTEGER,
+    state TEXT NOT NULL DEFAULT 'open',
+    created_at TEXT NOT NULL
+  );
+  -- Genau ein Schreiber pro Workspace. Der Lock ist eine Lease, kein
+  -- Prozessmutex: ein toter Halter laeuft ab, statt den Workspace zu sperren.
+  CREATE TABLE IF NOT EXISTS workspace_locks (
+    workspace TEXT PRIMARY KEY,
+    job_id TEXT NOT NULL,
+    lease_until INTEGER NOT NULL
+  );
+  -- Jede Reparatur mit Ursache, Aktion und Ergebnis. Ein Recovery-Lauf ohne
+  -- Protokoll ist ein Neustart mit Selbstvertrauen.
+  CREATE TABLE IF NOT EXISTS recoveries (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL,
+    ref_id TEXT,
+    cause TEXT NOT NULL,
+    action TEXT NOT NULL,
+    result TEXT NOT NULL,
+    at TEXT NOT NULL
+  );
 `)
 
 // Ein Release ist pro Scope eindeutig. Neue Datenbanken haben das UNIQUE schon in

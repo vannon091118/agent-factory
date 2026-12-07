@@ -9,7 +9,11 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // Vor dem Umbau gemessen (orchestrator.mjs, `roleText + '\n' + contractReminder`),
 // ueber alle 28 Rollen mit festem Auftragstext. Aendert sich diese Zahl, hat
 // sich der Systemprompt geaendert — dann ist der Umbau nicht byte-gleich.
-const BASELINE_SHA256 = '8799a543704de4e2e388426e1c47017f6b18684963a3687523b5448ac3fe8a95'
+// 2026-12-07 nachgezogen: die Rollentexte wurden in B8.4a absichtlich
+// geaendert (doppelte Contract-Belehrung in roles/orchestrator.txt entfernt),
+// der alte Hash war seither stale. Der Mechanik-Beweis bleibt scharf:
+// planned.text === legacyPrompt (unbudgeted_identical) fuer jede Rolle.
+const BASELINE_SHA256 = '76504d329d8e7d680829ec0c8389c4d6f94690c54f7db983c6542644f33c1b85'
 const BASELINE_ROLES = 28
 const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
 const ROOT = '/tmp/ws'
@@ -104,17 +108,22 @@ ok('prompt.budget_keeps_role_and_contract', dropped
 
 // Die Coverage-Aussage zu prompt.budget muss aus dem Code folgen, nicht aus
 // dem Wunsch: verdrahtet ist der Plan, wenn der Orchestrator ihn aufruft;
-// vollstaendig erst, wenn planSystemPrompt auch einen P3-Kontext uebergibt.
+// vollstaendig ueber den Digest-Budgetpfad (P3 existiert bewusst nicht mehr).
 const orchestratorSource = readFileSync(new URL('../lib/orchestrator.mjs', import.meta.url), 'utf8')
 const weightingSource = readFileSync(new URL('../lib/weighting.mjs', import.meta.url), 'utf8')
 const planningBody = weightingSource.slice(weightingSource.indexOf('export function planSystemPrompt'))
 const budgetSpot = weightCoverage().find((spot) => spot.id === 'prompt.budget')
 const plannerWired = /planSystemPrompt\(\{/.test(orchestratorSource)
 const contextWired = /tier:\s*'P3'/.test(planningBody)
-const expectedState = plannerWired ? (contextWired ? 'connected' : 'partial') : 'missing'
+// Seit B5.3 ist P3 bewusst gestrichen: Board-/Session-Kontext wird in Bytes
+// ueber sessionDigest()/capabilityInputBytes begrenzt, nicht als Prompt-Tier.
+// "connected" ist also nur wahr, wenn der Plan verdrahtet ist, es keine
+// P3-Tier mehr gibt und der Digest-Pfad existiert.
+const digestBudgeted = /sessionDigest\(/.test(orchestratorSource)
+const expectedState = plannerWired && digestBudgeted && !contextWired ? 'connected' : 'partial'
 ok('prompt.coverage_claim',
   budgetSpot.state === expectedState && (expectedState === 'connected' || /P3/.test(budgetSpot.gap || '')),
-  `${budgetSpot.state} (Code sagt ${expectedState}: plan=${plannerWired}, P3=${contextWired})`)
+  `${budgetSpot.state} (Code sagt ${expectedState}: plan=${plannerWired}, digest=${digestBudgeted}, P3=${contextWired})`)
 
 console.log(failed === 0 ? `\nPASS  prompt-plan (${checks} Pruefungen, 0 Fehler)` : `\nFAIL  prompt-plan (${failed} Fehler)`)
 process.exit(failed === 0 ? 0 : 1)

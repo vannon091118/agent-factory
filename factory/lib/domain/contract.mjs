@@ -92,6 +92,12 @@ export function validateContract(schema, role, contract, statuses = []) {
   for (const key of Object.keys(required)) {
     if (typeof contract[key] !== 'string' || !contract[key].trim()) return `${key} fehlt`
   }
+  // Der Plan ist optional (Fallback: sieben Stufen), aber wenn er da ist, wird
+  // er geprueft wie jeder andere Vertrag — nicht erst beim Einordnen der Stufe.
+  if (contract.plan !== undefined) {
+    const issue = planProblem(contract.plan, schema.planStages || [])
+    if (issue) return issue
+  }
   return null
 }
 
@@ -131,6 +137,61 @@ export function evidenceProblem(contract, root = null) {
     let stat = null
     try { stat = statSync(real) } catch { return `Evidenz-Datei fehlt: ${file}` }
     if (!stat.isFile()) return `Evidenz ist keine Datei: ${file}`
+  }
+  return null
+}
+
+// Ein Plan ist kein Freitext: Schritte, Abhaengigkeiten und Abnahme muessen
+// maschinenpruefbar sein, sonst ist "dynamischer Plan" nur ein Etikett.
+// Schritt-IDs duerfen eine Stufe als Praefix tragen (`implement:api`); ohne
+// Praefix gehoert der Schritt zur Implementierung.
+export function planProblem(plan, stageIds = []) {
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return 'plan fehlt (Objekt mit steps erwartet)'
+  const steps = plan.steps
+  if (!Array.isArray(steps) || !steps.length) return 'plan.steps fehlt (nichtleeres Array erwartet)'
+  const ids = new Set()
+  const known = new Set(stageIds)
+  for (let i = 0; i < steps.length; i += 1) {
+    const step = steps[i] || {}
+    const at = `plan.steps[${i}]`
+    if (typeof step.id !== 'string' || !step.id.trim()) return `${at}.id fehlt (String erwartet)`
+    const id = step.id.trim()
+    if (ids.has(id)) return `${at}.id "${id}" ist doppelt`
+    ids.add(id)
+    if (typeof step.title !== 'string' || !step.title.trim()) return `${at}.title fehlt`
+    if (!Array.isArray(step.depends_on)) return `${at}.depends_on fehlt (Array erwartet, ggf. [])`
+    if (typeof step.expected_result !== 'string' || !step.expected_result.trim()) return `${at}.expected_result fehlt (pruefbares Ergebnis erwartet)`
+    if (typeof step.acceptance !== 'string' || !step.acceptance.trim()) return `${at}.acceptance fehlt`
+    const prefix = id.includes(':') ? id.slice(0, id.indexOf(':')) : null
+    if (prefix && known.size && !known.has(prefix)) {
+      return `${at}.id "${id}": Stufe "${prefix}" ist unbekannt (erwartet: ${[...known].join(', ')})`
+    }
+  }
+  for (let i = 0; i < steps.length; i += 1) {
+    const step = steps[i]
+    for (const dep of step.depends_on) {
+      if (typeof dep !== 'string' || !dep.trim()) return `plan.steps[${i}].depends_on enthaelt keinen String`
+      if (dep === step.id) return `plan.steps[${i}].depends_on nennt sich selbst`
+      if (!ids.has(dep)) return `plan.steps[${i}].depends_on nennt unbekannte id "${dep}"`
+    }
+  }
+  const byId = new Map(steps.map((step) => [step.id, step]))
+  const mark = new Map()
+  const visit = (id, trail) => {
+    const state = mark.get(id)
+    if (state === 'done') return null
+    if (state === 'open') return `plan.steps: Zyklus ueber ${[...trail, id].join(' -> ')}`
+    mark.set(id, 'open')
+    for (const dep of byId.get(id).depends_on) {
+      const issue = visit(dep, [...trail, id])
+      if (issue) return issue
+    }
+    mark.set(id, 'done')
+    return null
+  }
+  for (const step of steps) {
+    const issue = visit(step.id, [])
+    if (issue) return issue
   }
   return null
 }

@@ -45,7 +45,16 @@ patches/*.zip
 
 # Testlauf-Artefakte auf Repo-Ebene (kein Quellstand).
 /.final.log
+/.verify.log
+/.e2e.log
+/.merge.log
+/.deleg.log
+/.docscheck.log
+/factory/test/.pump-debug.log
 
 # Laufzeit-Workspace der Edit-Suite (nur .gitkeep bleibt getrackt).
 factory/workspaces/edit/*
 !factory/workspaces/edit/.gitkeep
+
+# Lokaler Arbeitsplan der Control Plane: Arbeitsstand, kein Quellstand.
+docs/control-plane/PLAN.local.md

@@ -213,8 +213,11 @@ export function rebuildModelScores() {
 
 export function modelScores(scope = null) {
   const rows = scope
-    ? all('SELECT * FROM model_scores WHERE scope = ? ORDER BY updated_at DESC', scope)
-    : all('SELECT * FROM model_scores ORDER BY updated_at DESC LIMIT 200')
+    // Deterministisch nach Schluessel, nicht nach Schreibzeit: ein Rebuild
+    // schreibt dieselben Zeilen in neuer Reihenfolge, und `updated_at DESC`
+    // machte die Ausgabe dann zufaellig — Idempotenz war nicht pruefbar.
+    ? all('SELECT * FROM model_scores WHERE scope = ? ORDER BY provider ASC, model ASC', scope)
+    : all('SELECT * FROM model_scores ORDER BY provider ASC, model ASC LIMIT 200')
   return rows.map((row) => {
     let vector = DEFAULT_VECTOR
     try {

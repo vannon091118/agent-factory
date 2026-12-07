@@ -20,7 +20,7 @@ export const EXPECTED = {
   e2e: 80,
   models: 62,
   modelsUi: 35,
-  weights: 40,
+  weights: 41,
   fallback: 6,
   keyless: 7,
   cooldown: 4,
@@ -28,7 +28,7 @@ export const EXPECTED = {
   contractAdvance: 8,
   gate: 26,
   exhausted: 8,
-  missionOrphan: 7,
+  missionOrphan: 10,
   cancelLedger: 8,
   routeProvenance: 8,
   releaseLock: 10,
@@ -40,7 +40,19 @@ export const EXPECTED = {
   releaseApprove: 13,
   sessionApi: 32,
   idleChannel: 44,
-  mission: 20,
+  mission: 29,
+  jobContract: 17,
+  outbox: 15,
+  transitions: 15,
+  plan: 32,
+  uiDrawer: 18,
+  uiErrors: 5,
+  schema: 8,
+  contextLifecycle: 18,
+  recovery: 18,
+  scheduler: 25,
+  pumpGuard: 6,
+  inbox: 14,
   delegation: 39,
   patches: 67,
   graph: 22,
@@ -166,6 +178,23 @@ export const NATIVE_SUITES = [
   { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 3899 },
   // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
   { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 300000, estMs: 36958, lock: 'port-7814' },
+  // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
+  { key: 'jobContract', script: 'job-contract.mjs', expected: EXPECTED.jobContract, timeoutMs: 120000, estMs: 1600 },
+  { key: 'outbox', script: 'outbox.mjs', expected: EXPECTED.outbox, timeoutMs: 120000, estMs: 1700 },
+  { key: 'transitions', script: 'transitions.mjs', expected: EXPECTED.transitions, timeoutMs: 120000, estMs: 1500 },
+  { key: 'inbox', script: 'inbox.mjs', expected: EXPECTED.inbox, timeoutMs: 180000, estMs: 3200, lock: 'tmp-root' },
+  // 4b. Planstufen: persistiert, revisionierbar, nach Neustart lesbar.
+  { key: 'plan', script: 'plan-lifecycle.mjs', expected: EXPECTED.plan, timeoutMs: 180000, estMs: 2900 },
+  // 4c. Kontext-Lebenszyklus, Recovery und Pump-Guard.
+  { key: 'contextLifecycle', script: 'context-lifecycle.mjs', expected: EXPECTED.contextLifecycle, timeoutMs: 180000, estMs: 3100 },
+  { key: 'recovery', script: 'recovery.mjs', expected: EXPECTED.recovery, timeoutMs: 180000, estMs: 5200 },
+  { key: 'pumpGuard', script: 'pump-guard.mjs', expected: EXPECTED.pumpGuard, timeoutMs: 120000, estMs: 1800 },
+  // 4d. Scheduler: Prioritaet, Abhaengigkeit, Workspace-Lock, Kapazitaet.
+  { key: 'scheduler', script: 'scheduler.mjs', expected: EXPECTED.scheduler, timeoutMs: 120000, estMs: 1200 },
+  // 4e. Schema-Freeze und UI-Fehlerpfad ohne Browser.
+  { key: 'schema', script: 'schema-freeze.mjs', expected: EXPECTED.schema, timeoutMs: 120000, estMs: 800 },
+  { key: 'uiDrawer', script: 'ui-drawer.mjs', expected: EXPECTED.uiDrawer, timeoutMs: 60000, estMs: 500 },
+  { key: 'uiErrors', script: 'ui-errors.mjs', expected: EXPECTED.uiErrors, timeoutMs: 60000, estMs: 400 },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.

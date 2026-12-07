@@ -1,7 +1,7 @@
 // Release-Fenster: Diff ansehen, Ton/Mode stellen, genau eine Freigabe klicken.
 // Die Git-Ausfuehrung bleibt serverseitig; hier wird nur der explizite Request
 // mit den ausgewaehlten Aktionen abgeschickt.
-import { $, api, esc, toast } from '/ui/core.js'
+import { $, api, esc, toast, showError } from '/ui/core.js'
 import { releaseStateLabel } from '/ui/release-domain.js'
 
 let current = null
@@ -109,6 +109,12 @@ function close() {
 // Escape schliesst auch die Freigabe, nicht nur die Akte.
 export function closeRelease() { return close() }
 
+// Ein Status ohne naechsten Schritt ist eine Diagnose. Dieselbe Regel wie im
+// Toast: Ursache, dann die Aktion, die den Zustand aendert.
+const failText = (error, prefix = '') =>
+  (prefix ? prefix + ': ' : '') + (error?.message || 'Fehler') +
+  (error?.nextAction ? ' — ' + error.nextAction : '')
+
 async function loadConfig() {
   if (config) return config
   try {
@@ -123,7 +129,7 @@ async function loadConfig() {
       select.innerHTML = '<option value="">Modus unbekannt (nicht lesbar)</option>'
       select.value = ''
     }
-    setStatus('Release-Konfiguration nicht lesbar: ' + error.message, true)
+    setStatus(failText(error, 'Release-Konfiguration nicht lesbar'), true)
   }
   return config
 }
@@ -138,7 +144,7 @@ async function openRelease(id, { moveFocus = false, returnTo = null } = {}) {
     render()
     open({ moveFocus, returnTo: trigger })
   } catch (error) {
-    toast('Release nicht lesbar: ' + error.message)
+    showError(error, 'Release')
   }
 }
 
@@ -167,7 +173,7 @@ async function openLatestRelease() {
     const row = (data.releases || []).find((entry) => ['ready', 'awaiting_pr', 'blocked', 'failed'].includes(entry.state))
     if (!row) { toast('Keine offene Freigabe.'); return }
     await openRelease(row.id, { moveFocus: true, returnTo: $('release-open') })
-  } catch (error) { toast('Freigaben nicht lesbar: ' + error.message) }
+  } catch (error) { showError(error, 'Freigaben') }
 }
 
 export async function syncRelease(summary) {
@@ -195,7 +201,7 @@ export async function syncRelease(summary) {
       const openable = ['ready', 'awaiting_pr', 'blocked', 'failed'].includes(current.state)
       if (openable && !(dismissed?.id === current.id && dismissed.state === current.state)) open()
     } catch (error) {
-      setStatus('Freigabe-Status nicht lesbar: ' + error.message, true)
+      setStatus(failText(error, 'Freigabe-Status nicht lesbar'), true)
     }
   }
 }
@@ -218,7 +224,7 @@ $('release-mode').addEventListener('change', async (event) => {
       body: JSON.stringify({ mode: event.target.value }),
     })
     toast('Release-Modus: ' + config.mode)
-  } catch (error) { toast('Modus nicht gespeichert: ' + error.message) }
+  } catch (error) { showError(error, 'Modus') }
 })
 
 $('release-tone').addEventListener('change', async (event) => {
@@ -236,7 +242,7 @@ $('release-tone').addEventListener('change', async (event) => {
     }).catch(() => config)
     render()
     toast('Destill-Ton: ' + event.target.value)
-  } catch (error) { toast('Ton nicht gespeichert: ' + error.message) }
+  } catch (error) { showError(error, 'Ton') }
 })
 
 $('release-actions').addEventListener('click', async (event) => {
@@ -256,7 +262,7 @@ $('release-actions').addEventListener('click', async (event) => {
       await renderQueue()
       render()
       toast('Aktueller Stand neu eingelesen — Diff pruefen')
-    } catch (error) { setStatus(error.message, true) }
+    } catch (error) { setStatus(failText(error), true) }
     finally { busy = false; if (current) renderActions() }
     return
   }
@@ -291,7 +297,7 @@ $('release-actions').addEventListener('click', async (event) => {
       setStatus('Release-Status: ' + releaseStateLabel(current.state), true)
     }
   } catch (error) {
-    setStatus(error.message, true)
+    setStatus(failText(error), true)
   } finally {
     busy = false
     if (current) renderActions()

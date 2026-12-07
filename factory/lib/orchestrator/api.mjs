@@ -4,6 +4,7 @@
 import { all, get, run, tx } from '../db.mjs'
 import { nowIso, newId } from '../store.mjs'
 import { trace } from '../trace.mjs'
+import { emitEvent } from '../events/emit.mjs'
 import { agentFromRow, jobFromRow } from '../records.mjs'
 import { agentStatuses, saveAgentStatus } from '../agent-state.mjs'
 import { agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from '../agent-repo.mjs'
@@ -15,6 +16,9 @@ import { isTerminalState } from '../domain/hierarchy.mjs'
 import { recordJobOutcome } from '../model-router.mjs'
 import { enqueue } from '../job-queue.mjs'
 import { clearWait } from './prompt.mjs'
+import { transition } from '../domain/transitions.mjs'
+import { classifyForJob } from '../inbox.mjs'
+import { raiseEscalation } from '../escalations.mjs'
 import { wakeParent } from './manager.mjs'
 
 let state = {}
@@ -60,16 +64,31 @@ export async function messageJob(id, input = {}) {
   if (['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired', 'invalid_contract'].includes(row.state)) {
     throw Object.assign(new Error(`Job ist terminal (${row.state}); Nachricht nicht zustellbar`), { code: 'job_terminal' })
   }
-  const at = nowIso()
-  const inboxId = newId('msg')
-  run(
-    'INSERT INTO job_inbox(id, job_id, source, body, created_at) VALUES (?, ?, ?, ?, ?)',
-    inboxId,
-    id,
-    String(input.source || 'user').slice(0, 40),
-    body.slice(0, 8000),
-    at,
-  )
+  const source = String(input.source || 'user')
+  // Klassifikation ist Pflicht, kein Prompt-Hinweis. Unklare Eingaben bleiben
+  // als Fall sichtbar, statt still als Scope-Korrektur zu gelten.
+  const written = classifyForJob({ jobId: id, body, kind: input.kind, source })
+  let parked = false
+  if (!written.classified && written.created) {
+    raiseEscalation({
+      missionId: row.mission_id || null,
+      jobId: id,
+      // Pro Nachricht, nicht pro Mission: zwei unklare Eingaben sind zwei
+      // Faelle. Gegen doppelte Zustellung schuetzt `written.created`.
+      cause: `input_unclassified:${written.row.id}`,
+      evidence: JSON.stringify({ inboxId: written.row.id, source, zeichen: body.length }),
+      severity: 'normal',
+      owner: 'orchestrator',
+      nextAction: 'Nachricht klassifizieren (info|correction|priority|scope|approval|decision) oder verwerfen',
+    })
+  }
+  // Nur eine Entscheidung oder eine echte Freigabe parkt den betroffenen Teil.
+  // Ein laufender Manager wartet ueber den Guard; die anderen Klassen laufen
+  // weiter und fragen den Nutzer nicht.
+  if (['decision', 'approval'].includes(written.kind)) {
+    const waiting = transition(id, 'wait', { status: 'waiting_user' })
+    parked = waiting.changed
+  }
   // Ein wartender Manager belegt keinen Worker. Ohne Wake bleibt die Nachricht
   // bis zum naechsten Kind-Ende liegen; hat er noch aktive Kinder, ist genau
   // das richtig und der Wake scheitert bewusst.
@@ -77,14 +96,21 @@ export async function messageJob(id, input = {}) {
   await trace('user.message', {
     jobId: id,
     role: row.role,
-    inboxId,
-    source: String(input.source || 'user'),
+    inboxId: written.row.id,
+    kind: written.kind,
+    created: written.created,
+    parked,
+    source,
     woken,
     zeichen: body.length,
   })
   return {
     jobId: id,
-    inboxId,
+    inboxId: written.row.id,
+    kind: written.kind,
+    created: written.created,
+    classified: written.classified,
+    parked,
     state: get('SELECT state FROM jobs WHERE id = ?', id)?.state || row.state,
     woken,
     pending: true,
@@ -120,10 +146,12 @@ export async function cancelJob(id, input = {}) {
     if (current.state === 'running') {
       run('UPDATE jobs SET cancel_requested = 1, error = ? WHERE id = ?', reason, current.id)
     } else {
-      run(
-        `UPDATE jobs SET state = 'cancelled', status = 'cancelled', exit = 98, error = ?, finished_at = ? WHERE id = ?`,
-        reason, at, current.id,
-      )
+      // Kein State-Schreiben am Guard vorbei: nur queued/waiting werden
+      // terminal, ein laufender Job bekommt oben ausschliesslich das Flag.
+      const cancelled = transition(current.id, 'cancel', {
+        status: 'cancelled', exit: 98, error: reason, finished_at: at,
+      })
+      if (!cancelled.changed) continue
       clearWait(current.id)
       ledgerIds.push(current.id)
     }
@@ -217,9 +245,9 @@ export async function removeRole(role) {
         checked: '[]',
         handoff: 'Rolle existiert nicht mehr.',
       })
-      run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'agent.retired', JSON.stringify({ agentId: agent.id, role, grund: 'role_removed' }))
+      emitEvent('agent.retired', { agentId: agent.id, role, grund: 'role_removed' })
     }
-    run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'role.removed', JSON.stringify({ role }))
+    emitEvent('role.removed', { role })
   })
   return { role, entfernt: true }
 }
@@ -257,8 +285,56 @@ export const runsList = (limit = 20) =>
     jobs: r.jobs,
   }))
 
+// Die Akte braucht Beziehungen und Auftragsdaten, nicht nur die Jobzeile.
+// Additiv: die alten Felder bleiben, alles Neue ist aus vorhandenen Tabellen
+// gelesen (jobs, missions, escalations) — keine zweite Wahrheit.
+export function jobDetail(id) {
+  const row = get('SELECT * FROM jobs WHERE id = ?', id)
+  if (!row) return null
+  const base = jobFromRow(row)
+  const children = all(
+    'SELECT id, role, state, exit FROM jobs WHERE parent_id = ? ORDER BY created_at ASC',
+    id,
+  ).map((child) => ({ id: child.id, role: child.role, state: child.state, exit: child.exit ?? null }))
+  const mission = row.mission_id
+    ? get('SELECT id, revision, stage, state FROM missions WHERE id = ?', row.mission_id)
+    : null
+  const escalation = get(
+    `SELECT id, cause, severity, owner, next_action, state FROM escalations
+     WHERE job_id = ? AND state != 'resolved' ORDER BY created_at DESC LIMIT 1`,
+    id,
+  )
+  return {
+    ...base,
+    missionId: row.mission_id || null,
+    revision: row.revision ?? null,
+    // Abgeleitet, nicht gespeichert: ein Ergebnis unter alter Revision ist
+    // sichtbar veraltet, statt geloescht zu werden.
+    stale: Boolean(row.mission_id && Number(row.revision ?? 0) < Number(mission?.revision || 0)),
+    // Persistiert (B4.3): bleibt sichtbar, auch wenn `stale` nach einem Replan
+    // wieder falsch waere. Loeschen waere Ergebnisvernichtung.
+    superseded: row.superseded_by !== null && row.superseded_by !== undefined,
+    supersededBy: row.superseded_by ?? null,
+    acceptance: row.acceptance || '',
+    leaseUntil: row.lease_until ?? null,
+    children,
+    mission: mission ? { id: mission.id, revision: mission.revision, stage: mission.stage, state: mission.state } : null,
+    escalation: escalation
+      ? {
+          id: escalation.id,
+          cause: escalation.cause,
+          severity: escalation.severity,
+          owner: escalation.owner,
+          nextAction: escalation.next_action,
+          state: escalation.state,
+        }
+      : null,
+  }
+}
+
+// Alter Name bleibt der Route erhalten; jetzt mit Beziehungen.
 export function job(id) {
-  return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))
+  return jobDetail(id)
 }
 
 export function boardState() {

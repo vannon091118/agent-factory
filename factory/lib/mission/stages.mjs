@@ -7,7 +7,7 @@ export const MISSION_STAGES = [
   {
     id: 'plan',
     title: 'Planung',
-    instruction: 'Zerlege das Ziel in prüfbare Arbeitspakete. Delegiere die Planung an einen Abteilungsmanager. Kein Code, kein Edit.',
+    instruction: 'Zerlege das Ziel in prüfbare Arbeitspakete. Delegiere die Planung an einen Abteilungsmanager. Kein Code, kein Edit. Liefere den Plan zusätzlich maschinenlesbar im Contract als `plan.steps[]`: id (mit Stufen-Präfix, z.B. `implement:api`), title, purpose, depends_on[] (IDs), expected_result, acceptance. Ohne Plan läuft die alte Sieben-Stufen-Folge.',
   },
   {
     id: 'plan-review',

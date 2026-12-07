@@ -83,18 +83,20 @@ unbelegte Behauptung. Verdrängte Notizen mit Gewicht ≥ 0.8 werden als
 ### Prompt und Tokens
 
 `estimateTokens(bytes) = ceil(bytes / 4)` ist die einzige Schätzung im Haus.
-`promptPlan()` verteilt ein Budget auf vier Ebenen:
+`promptPlan()` verteilt ein Budget auf drei Ebenen:
 
 | Ebene | Anteil | Inhalt |
 | --- | --- | --- |
-| P0 | 30 % | Mission, Scope, Abnahme, Contract |
-| P1 | 30 % | Rollenauftrag |
-| P2 | 25 % | Skills |
-| P3 | 15 % | Board, Kontext, Historie |
+| P0 | 35 % | Mission, Scope, Abnahme, Contract |
+| P1 | 35 % | Rollenauftrag |
+| P2 | 30 % | Skills |
 
 Der Plan ist deterministisch (Tier, dann Priorität, dann Reihenfolge) und
-meldet jeden verworfenen Block mit Grund. Er ist noch **nicht** im
-Rollenaufbau verdrahtet; der Report misst ihn gegen die echten Dateien.
+meldet jeden verworfenen Block mit Grund. **Board- und Session-Kontext sind
+keine Prompt-Tier:** sie liegen im User-Prompt und werden dort über
+`sessionDigest`-Bytes und `capabilityInputBytes` gegen das Modell-Input-Budget
+gekappt. Eine vierte Tier dafür wäre ein zweites Budget für dieselbe Größe —
+sie wurde gestrichen, nicht scheinbar verdrahtet.
 
 ### Eskalation
 

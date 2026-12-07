@@ -50,7 +50,7 @@ FACTORY hat für solche Momente ein paar Regeln eingebaut.
 |---|---|
 | Rollen stehen im Prompt. | Rollen haben echte Werkzeugrechte. |
 | Der Chat erinnert sich irgendwie. | Jobs, Sessions und Ergebnisse landen in SQLite. |
-| Der Manager sagt „Ich kümmere mich“. | Der Manager muss echte Kindjobs anlegen. |
+| Der Manager sagt „Ich kümmere mich“. | Ein Abteilungs- oder Teamleiter ohne ein einziges Kind scheitert am Gate (`manager_without_children`); der Stufenjob darf planen und prüfen, ohne zu delegieren. |
 | Ein Retry macht den Fehler unsichtbar. | Der Fehlversuch bleibt im Trace. Reparaturen verweisen auf ihn. |
 | „Fertig“ ist eine Textausgabe. | Ein Contract muss durch die Prüfung. |
 | Alle dürfen alles ausprobieren. | Schreiben darf der Editor. Punkt. |

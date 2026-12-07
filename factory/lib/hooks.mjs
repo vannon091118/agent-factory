@@ -14,7 +14,10 @@ export const WRITE_TOOLS = new Set(['write_file', 'replace_in_file'])
 // nicht in sein Prompt-Budget gepasst hat.
 export const MANAGER_TOOLS = new Set(['dispatch_job', 'dispatch_jobs', 'release_job', 'repair_job', 'report_progress', 'read_job_result'])
 export const TEST_TOOLS = new Set(['run_test'])
-export const KNOWN_TOOLS = new Set([...READ_TOOLS, ...WRITE_TOOLS, ...MANAGER_TOOLS, ...TEST_TOOLS])
+// Nachlesen verdraengter Notizen ist Lesen, nicht Fuehren: jede Rolle darf es,
+// die Session-Grenze prueft der Handler.
+export const READ_SESSION_TOOLS = new Set(['read_session_note'])
+export const KNOWN_TOOLS = new Set([...READ_TOOLS, ...WRITE_TOOLS, ...MANAGER_TOOLS, ...TEST_TOOLS, ...READ_SESSION_TOOLS])
 // search_code ist bewusst pfadlos: der rekursive Walker prueft die
 // geschuetzten Pfade selbst. Nur Werkzeuge mit einem konkreten Ziel brauchen
 // die Pfadgrenze.
