@@ -30,7 +30,7 @@ process.env.FACTORY_DATA_DIR = TMP
 process.env.FACTORY_DB = path.join(TMP, 'factory.db')
 
 const { run, all, get, closeDb } = await import('../lib/db.mjs')
-const { matchAndInjectSkillsForJob, recentSkillActivations, applyOutjobSkillResult } = await import('../lib/skills.mjs')
+const { matchAndInjectSkillsForJob, recentSkillActivations, applyOutjobSkillResult, classifyWorkDomain } = await import('../lib/skills.mjs')
 const {
   XP_RULES,
   calibrateLevelThresholds,
@@ -53,6 +53,12 @@ ok('progression.calibration_adapts_to_history',
   levelForXp(150, calBase.thresholds).level === 3 &&
   levelForXp(400, calBase.thresholds).level === 4,
   `rich=${calRich.thresholds.join('/')}`)
+
+ok('progression.skill_domain_prefers_task_evidence_over_stage',
+  classifyWorkDomain({ task: 'Implement an API endpoint with a SQLite schema', role: 'editor', stage: 'implement' }) === 'backend' &&
+  classifyWorkDomain({ task: 'Create a responsive UI layout', role: 'editor', stage: 'implement' }) === 'frontend' &&
+  classifyWorkDomain({ task: '', role: 'editor', stage: 'implement' }) === 'frontend',
+  'API bleibt Backend, UI bleibt Frontend, generische Implementierung nutzt den Stufen-Fallback')
 
 // --- 2. Echte SQLite-Daten einspeisen ---------------------------------------
 const now = '2026-12-06T15:00:00.000Z'

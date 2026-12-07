@@ -239,14 +239,18 @@ export function resolvePoolCapacity(agentLevel = 1, prefRow = null) {
 }
 
 export function classifyWorkDomain({ task = '', context = '', contract = null, role = '', stage = '' } = {}) {
+  // Missionsstufen beschreiben den Ablauf, nicht automatisch die Fachdomäne.
+  // "implement" kann genauso API/SQLite wie UI bedeuten. Der konkrete Auftrag
+  // gewinnt; die Stufe dient nur als Fallback, wenn der Inhalt nichts hergibt.
+  let stageFallback = null
   if (stage) {
     const st = String(stage).toLowerCase()
-    if (st === 'plan') return 'planning'
-    if (st === 'plan-review' || st === 'adversarial-review') return 'review'
-    if (st === 'implement') return 'frontend'
-    if (st === 'harden') return 'debugging'
-    if (st === 'final-gate') return 'testing'
-    if (st === 'push') return 'release'
+    if (st === 'plan') stageFallback = 'planning'
+    else if (st === 'plan-review' || st === 'adversarial-review') stageFallback = 'review'
+    else if (st === 'implement') stageFallback = 'frontend'
+    else if (st === 'harden') stageFallback = 'debugging'
+    else if (st === 'final-gate') stageFallback = 'testing'
+    else if (st === 'push') stageFallback = 'release'
   }
   const contractText = contract && typeof contract === 'object'
     ? [contract.summary, ...(Array.isArray(contract.evidence) ? contract.evidence : [])].filter(Boolean).join(' ')
@@ -266,7 +270,7 @@ export function classifyWorkDomain({ task = '', context = '', contract = null, r
     }
   }
   if (bestDomain && bestScore > 0) return bestDomain
-  return roleAffinity(role).defaultDomain
+  return stageFallback || roleAffinity(role).defaultDomain
 }
 
 export function selectSkillSpec(domain, { task = '', context = '', contract = null } = {}) {
