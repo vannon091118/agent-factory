@@ -80,8 +80,9 @@ const boot = createBoot({
 
 async function refresh() {
   try {
-    const [status, routing, board, roleData, sessionData, workspaceData] = await Promise.all([
+    const [status, routing, board, roleData, sessionData, workspaceData, progressionData] = await Promise.all([
       api('/api/status'), api('/api/routing'), api('/api/board'), api('/api/roles'), api('/api/sessions'), api('/api/workspaces'),
+      api('/api/progression').catch(() => null),
     ])
     const runtime = projection.update({
       status,
@@ -111,6 +112,7 @@ async function refresh() {
     statusCache.status = runtime.status
     statusCache.routing = runtime.routing
     statusCache.board = runtime.board
+    statusCache.progression = progressionData
     void syncRelease(runtime.status.release)
     $('lg-delivered').textContent = runtime.status.board.delivered || 0
     $('lg-fetched').textContent = runtime.status.board.fetched || 0
@@ -128,7 +130,7 @@ async function refresh() {
     const bridgeCards = bridges.update(runtime.status, runtime.routing, runtime.board)
     studio.render(scene, ambient.whisper(), bridgeCards)
     paintAmbient()
-    paintTeam(runtime.status, runtime.board)
+    paintTeam(runtime.status, runtime.board, progressionData)
     renderJobs(runtime.status, runtime.routing)
     jobtable.update(runtime.status, runtime.routing)
     renderMission(runtime.status.missions, runtime.status)
@@ -249,14 +251,14 @@ function paintAmbient() {
 
 // Das Team: neun Arbeitsplaetze. Der Kopf traegt die Zahlen, die Leiste die
 // Besetzung, die Tiefe den Wachstumsstreifen.
-function paintTeam(status, board) {
+function paintTeam(status, board, progression) {
   const nums = $('team-nums')
   const growth = $('team-growth')
   const row = $('team-row')
   const detail = $('team-detail')
   if (!nums || !row) return
-  const view = teamView(status, board)
-  const sig = view.members.map((m) => m.role + m.tone + m.jobs + m.tokens).join('|') + '#' + view.joined.length + '#' + view.total + '#' + view.active
+  const view = teamView(status, board, progression)
+  const sig = view.members.map((m) => m.role + m.tone + m.jobs + m.tokens + m.level + m.xp).join('|') + '#' + view.joined.length + '#' + view.total + '#' + view.active + '#' + (view.progression?.totalXp || 0)
   if (sig === teamSig) return
   teamSig = sig
   nums.textContent = teamHeadline(view)
