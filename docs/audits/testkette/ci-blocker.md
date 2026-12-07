@@ -19,15 +19,17 @@ Der Zustand ist unabhängig vom Inhalt der Workflow-Datei.
 | Lauf `47831039218` (Dispatch nach `GITHUB_ENABLE_A_WORKFLOW`) | `startup_failure`, `run_number: 2` |
 | `GITHUB_LIST_REPOSITORY_WORKFLOWS` | `state: "active"`, id `443935459` |
 | `GITHUB_ENABLE_A_WORKFLOW` | „Action executed successfully" (Zustand war nicht deaktiviert) |
-| `GITHUB_CREATE_A_WORKFLOW_DISPATCH_EVENT` `gate.yml` | „Workflow 'gate.yml' not found" — neue Dateien werden erst ab Registrierung auf dem Default-Branch dispatchbar |
+| `GITHUB_CREATE_A_WORKFLOW_DISPATCH_EVENT` `gate.yml` vor dem Merge | „Workflow 'gate.yml' not found" — neue Dateien werden erst ab Registrierung auf dem Default-Branch dispatchbar |
+| Lauf `47831519658` — `gate.yml` nach dem Merge auf `main` dispatcht (workflow_id `444189794`, `run_number: 1`) | `startup_failure`, 13:31:38Z → 13:31:40Z |
 
 ## Was ausgeschlossen ist
 
-- **YAML-Syntax und Dateiinhalt:** zwei inhaltlich verschiedene Fassungen
-  (62 Zeilen vorher, 41 Zeilen nachher, letztere ohne Inline-Arrays und ohne
-  `paths`-Bäume) erzeugen dasselbe Ergebnis, inklusive eines manuell
-  ausgelösten Laufs. Ein Parse- oder Validierungsfehler würde außerdem beim
-  Anlegen als Fehlermeldung erscheinen, nicht als Lauf ohne Job.
+- **YAML-Syntax und Dateiinhalt:** drei inhaltlich verschiedene Fassungen
+  (62 Zeilen vorher, 41 Zeilen nachher ohne Inline-Arrays und ohne
+  `paths`-Bäume, dazu die neue `gate.yml`) erzeugen dasselbe Ergebnis, inklusive
+  manuell ausgelöster Läufe vor und nach dem Merge. Ein Parse- oder
+  Validierungsfehler würde außerdem beim Anlegen als Fehlermeldung erscheinen,
+  nicht als Lauf ohne Job.
 - **Fehlendes Skript oder Lockfile:** `npm run test:progression` endet lokal mit
   Exit 0 („Progressions-Pruefungen gruen"), `npm ci --dry-run` mit Exit 0,
   lokale Node-Version `v24.22.1` entspricht dem `node-version: '24'` des
