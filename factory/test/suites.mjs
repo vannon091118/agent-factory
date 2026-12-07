@@ -45,6 +45,7 @@ export const EXPECTED = {
   patches: 67,
   graph: 22,
   events: 10,
+  progression: 8,
   patchesApi: 22,
   rotation: 9,
   docker: 8,
@@ -111,6 +112,8 @@ export const NATIVE_SUITES = [
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95 },
   // P2: SQLite-Trace, SSE-Replay, Client-Dedupe und Gap-Recovery.
   { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 900 },
+  // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
+  { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
