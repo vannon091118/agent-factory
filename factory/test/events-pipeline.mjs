@@ -1,0 +1,215 @@
+// Runtime-Event-Pipeline-Tests (P2): Event-Envelope v1, /api/events SSE-Stream
+// mit id:/retry:/Last-Event-ID/?since= Replay, /api/trace?since= Recovery
+// sowie Client-Deduplizierung, Sortierung, Backoff-Reconnect und Statuswechsel.
+import http from 'node:http'
+import path from 'node:path'
+import { spawn } from 'node:child_process'
+import { mkdir, rm } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+import { register } from 'node:module'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const TMP = path.join(ROOT, 'factory', 'test', '.events-pipeline')
+const PORT = 7827
+const BASE = `http://127.0.0.1:${PORT}`
+
+let failed = 0
+const ok = (name, cond, detail = '') => {
+  if (cond) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else {
+    failed += 1
+    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+register(new URL('./ui-app-loader.mjs', import.meta.url))
+const { normalizeEventEnvelope, createEventsClient } = await import('../ui/events-client.js')
+const { eventEnvelope } = await import('../lib/trace.mjs')
+
+// --- 1. Event Envelope Schema v1 --------------------------------------------
+const env = eventEnvelope({
+  id: 42,
+  t: '2026-12-06T12:00:00.000Z',
+  type: 'job.finish',
+  data: { jobId: 'job-9', parentId: 'job-1', role: 'editor', status: 'complete' },
+})
+ok('events.envelope_v1',
+  env.schemaVersion === 1 &&
+  env.id === 42 &&
+  env.source === 'job' &&
+  env.refs.jobId === 'job-9' &&
+  env.refs.parentId === 'job-1' &&
+  env.refs.role === 'editor' &&
+  env.payload.status === 'complete' &&
+  env.status === 'complete')
+
+const clientEnv = normalizeEventEnvelope({ id: '7', t: '2026-12-06T12:00:01Z', type: 'routing.done', provider: 'openai' })
+ok('events.client_envelope_normalize', clientEnv?.id === 7 && clientEnv?.schemaVersion === 1 && clientEnv?.source === 'routing')
+
+// --- 2. Live Server SSE (/api/events) + /api/trace?since= -------------------
+await rm(TMP, { recursive: true, force: true })
+await mkdir(TMP, { recursive: true })
+const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
+  cwd: ROOT,
+  env: {
+    ...process.env,
+    FACTORY_PORT: String(PORT),
+    FACTORY_DATA_DIR: TMP,
+    FACTORY_DB: path.join(TMP, 'factory.db'),
+    FACTORY_WORKERS: '0',
+  },
+  stdio: 'ignore',
+})
+
+const stopServer = async () => {
+  server.kill()
+  await new Promise((r) => { server.once('exit', r); setTimeout(r, 2000) })
+  if (server.exitCode === null) { try { server.kill('SIGKILL') } catch {} }
+  await rm(TMP, { recursive: true, force: true })
+}
+
+let up = false
+for (let i = 0; i < 60 && !up; i += 1) {
+  try { up = (await fetch(`${BASE}/api/health`)).ok } catch {}
+  if (!up) await new Promise((r) => setTimeout(r, 150))
+}
+ok('events.server_ready', up)
+
+try {
+  // Echte Trace-Eintraege ueber /api/board + /api/jobs erzeugen.
+  const bRes = await fetch(`${BASE}/api/board`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Pipeline Test Thread', body: 'Prueft SSE + Trace', pings: ['editor'] }),
+  })
+  const bData = await bRes.json()
+  ok('events.seed_board_event', bRes.ok && Boolean(bData.id))
+
+  const bRes2 = await fetch(`${BASE}/api/board`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: 'Zweiter Pipeline Thread', body: 'Fuer Replay', pings: ['thinker'] }),
+  })
+  ok('events.seed_second_event', bRes2.ok)
+
+  const fullTrace = await (await fetch(`${BASE}/api/trace?limit=50`)).json()
+  const allEvents = fullTrace.events || []
+  const firstId = allEvents[0]?.id || 0
+  const sinceTrace = await (await fetch(`${BASE}/api/trace?since=${firstId}&limit=50`)).json()
+  ok('events.trace_since_recovery',
+    allEvents.length >= 2 &&
+    sinceTrace.events.length === allEvents.length - 1 &&
+    sinceTrace.events.every((e) => e.id > firstId && e.schemaVersion === 1),
+    `total=${allEvents.length}, after=${sinceTrace.events.length}`)
+
+  // SSE /api/events mit Last-Event-ID Replay pruefen
+  const sseText = await new Promise((resolve, reject) => {
+    const req = http.request(`${BASE}/api/events`, {
+      headers: { 'Last-Event-ID': String(firstId) },
+    }, (res) => {
+      let buf = ''
+      res.on('data', (chunk) => {
+        buf += chunk.toString('utf8')
+        if (buf.includes(`id: ${allEvents[allEvents.length - 1].id}\n`)) {
+          req.destroy()
+          resolve(buf)
+        }
+      })
+    })
+    req.on('error', reject)
+    setTimeout(() => { req.destroy(); resolve('') }, 3000)
+    req.end()
+  })
+  ok('events.sse_ready_retry_and_replay',
+    sseText.includes('retry: 3000') &&
+    sseText.includes('event: ready') &&
+    sseText.includes('"schemaVersion":1') &&
+    sseText.includes(`id: ${allEvents[allEvents.length - 1].id}`) &&
+    !sseText.includes(`id: ${firstId}\n`))
+} finally {
+  await stopServer()
+}
+
+// --- 3. Client Dedupe, Ordering, Gap-Recovery & Backoff-Reconnect -----------
+class FakeEventSource {
+  static instances = []
+  constructor(url) {
+    this.url = url
+    this.listeners = new Map()
+    this.closed = false
+    FakeEventSource.instances.push(this)
+  }
+  addEventListener(type, fn) {
+    const arr = this.listeners.get(type) || []
+    arr.push(fn)
+    this.listeners.set(type, arr)
+  }
+  emit(type, data) {
+    const ev = { data: typeof data === 'string' ? data : JSON.stringify(data) }
+    if (type === 'message' && typeof this.onmessage === 'function') this.onmessage(ev)
+    if (type === 'error' && typeof this.onerror === 'function') this.onerror(ev)
+    for (const fn of this.listeners.get(type) || []) fn(ev)
+  }
+  close() { this.closed = true }
+}
+
+const traceLog = [
+  { id: 3, t: '2026-12-06T12:00:03Z', type: 'board.post', threadId: 't3' },
+  { id: 1, t: '2026-12-06T12:00:01Z', type: 'job.queued', jobId: 'j1' },
+  { id: 2, t: '2026-12-06T12:00:02Z', type: 'job.start', jobId: 'j1' },
+]
+const delivered = []
+const states = []
+let failRecovery = false
+
+const client = createEventsClient({
+  EventSourceCtor: FakeEventSource,
+  api: async (url) => {
+    if (failRecovery) throw new Error('ECONNREFUSED')
+    if (url.includes('since=3')) {
+      return { events: [{ id: 4, t: '2026-12-06T12:00:04Z', type: 'job.finish', jobId: 'j1' }] }
+    }
+    return { events: traceLog }
+  },
+  onEvent: (ev) => delivered.push(ev),
+  onConnectionChange: (st) => states.push(st.state),
+  staleMs: 500,
+  baseBackoffMs: 25,
+  maxBackoffMs: 80,
+})
+
+await client.start()
+const es1 = FakeEventSource.instances[0]
+es1.emit('ready', { ok: true, latestId: 3 })
+// Duplikat + Out-of-Order + Luecke (id=5 ohne 4 -> Recovery muss 4 zuerst liefern).
+es1.emit('message', { id: 2, t: '2026-12-06T12:00:02Z', type: 'job.start', jobId: 'j1' })
+es1.emit('message', { id: 5, t: '2026-12-06T12:00:05Z', type: 'board.comment', threadId: 't3' })
+await new Promise((r) => setTimeout(r, 30))
+
+const ids = delivered.map((d) => d.id)
+ok('events.client_dedupe_order_gap_recovery',
+  ids.join(',') === '1,2,3,4,5',
+  `ids=${ids.join(',')}`)
+ok('events.client_no_duplicates', new Set(ids).size === ids.length && ids.length === 5)
+
+// Fehler -> Backoff Reconnect -> Offline nach 3 Fehlversuchen -> URL traegt ?since=5
+es1.emit('error')
+await new Promise((r) => setTimeout(r, 40))
+const es2 = FakeEventSource.instances[1]
+ok('events.client_reconnect_since', Boolean(es2 && es2.url.includes('since=5')), es2?.url || '')
+es2?.emit('error')
+await new Promise((r) => setTimeout(r, 60))
+const es3 = FakeEventSource.instances[2]
+es3?.emit('error')
+await new Promise((r) => setTimeout(r, 90))
+ok('events.client_states_reconnecting_offline',
+  states.includes('reconnecting') && states.includes('live') && states.includes('offline'),
+  states.join(' -> '))
+client.stop()
+
+if (failed) {
+  console.log(`Event-Pipeline-Pruefungen rot: ${failed} FAIL`)
+  process.exitCode = 1
+} else {
+  console.log('Event-Pipeline-Pruefungen gruen')
+}
