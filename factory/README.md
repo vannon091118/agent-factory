@@ -64,9 +64,13 @@ den persistenten Snapshot, `model-router.mjs` Provider-Spread, Reservierungen un
 `session-repo.mjs` Sessions und den budgetierten Kontext-Digest sowie
 `config-view.mjs` die Provider-/Key-Ansicht. Die UI liegt in `ui/index.html` (Layout),
 `ui/theme.css`, `ui/app.js` als Einstieg sowie `ui/core.js` und `ui/config.js` als ES-Module;
-der Server liefert sie unter `/ui.css`, `/ui.js` und `/ui/*.js`. Der Leitstand aktualisiert
-Status und Trace per Polling (1 s); `/api/events` bleibt als SSE-Endpunkt für externe
-Clients verfügbar, die UI öffnet aber keinen EventSource mehr.
+der Server liefert sie unter `/ui.css`, `/ui.js` und `/ui/*.js`. Der Leitstand
+bezieht den Ereignisstrom primär über `/api/events` (SSE): Reconnect ab der
+letzten ID, `/api/trace?since=` füllt Lücken, und das Sekunden-Polling bleibt als
+Rückfall. Ein Ereignis hat eine Form — `{ id, t, type, ...data }`, live wie im
+Replay; `schemaVersion` steht einmal im `ready`-Frame der Verbindung, nicht in
+jedem Ereignis. Der Client dedupliziert über `id`, weil Replay und Live sich
+überschneiden dürfen.
 
 ## Architektur
 

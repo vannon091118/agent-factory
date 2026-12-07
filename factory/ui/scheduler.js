@@ -129,18 +129,18 @@ export function adaptiveLimitFor({
 
 export function classifyRuntimeEvent(ev = {}) {
   const type = String(ev.type || ev.category || '')
-  const payload = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
-  const refs = ev.refs && typeof ev.refs === 'object' ? ev.refs : ev
-  const targetRole = refs.role || payload.role || payload.author || null
-  const targetAgent = refs.agentId || payload.agentId || null
+  // Ereignisse sind flach (`{ id, t, type, ...data }`); der Producer schreibt
+  // die Felder, hier wird nur gelesen.
+  const targetRole = ev.role || ev.author || null
+  const targetAgent = ev.agentId || null
   const base = {
     sourceEventId: ev.id ?? null,
     role: targetRole,
     agentId: targetAgent,
-    jobId: refs.jobId || payload.jobId || null,
-    parentId: refs.parentId || payload.parentId || null,
-    threadId: refs.threadId || payload.threadId || null,
-    missionId: refs.missionId || payload.missionId || null,
+    jobId: ev.jobId || null,
+    parentId: ev.parentId || null,
+    threadId: ev.threadId || null,
+    missionId: ev.missionId || null,
   }
 
   if (type === 'job.queued' || type === 'job.added') {
@@ -163,8 +163,8 @@ export function classifyRuntimeEvent(ev = {}) {
     return { eventClass: 'message.answered', targetKey: targetRole || base.threadId || 'board', ...base }
   }
   if (type === 'job.end' || type === 'job.finished') {
-    const failed = (payload.exit !== undefined && payload.exit !== null && Number(payload.exit) !== 0) ||
-      payload.status === 'failed' || payload.status === 'invalid_contract' || payload.contractOk === false
+    const failed = (ev.exit !== undefined && ev.exit !== null && Number(ev.exit) !== 0) ||
+      ev.status === 'failed' || ev.status === 'invalid_contract' || ev.contractOk === false
     if (failed) return { eventClass: 'job.failed', targetKey: targetAgent || targetRole || base.jobId || 'daemon', ...base }
     return { eventClass: 'job.completed', targetKey: targetAgent || targetRole || base.jobId || 'daemon', ...base }
   }
@@ -175,7 +175,7 @@ export function classifyRuntimeEvent(ev = {}) {
     return { eventClass: 'mission.stage', targetKey: base.missionId || targetRole || 'daemon', ...base }
   }
   if (type.startsWith('routing.')) {
-    return { eventClass: 'routing.fallback', targetKey: payload.provider || 'provider', ...base }
+    return { eventClass: 'routing.fallback', targetKey: ev.provider || 'provider', ...base }
   }
   if (type.startsWith('release.') || type === 'job.release') {
     return { eventClass: 'release.gate', targetKey: targetRole || base.jobId || 'release', ...base }

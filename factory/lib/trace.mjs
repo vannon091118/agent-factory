@@ -2,9 +2,12 @@
 // Die Schreibnaht ist `events/emit.mjs` — hier bleibt der Bus und die
 // Fehlertoleranz, damit ein kaputter DB-Pfad keinen Job oder Daemon reisst.
 //
-// Replay ist Teil des Vertrags: `tail(limit, sinceId)` und `stream(res, {since})`
-// holen verpasste Ereignisse in Reihenfolge nach. Der Client dedupliziert ueber
-// `id` — eine Nachlieferung darf nie doppelt angezeigt werden.
+// Ein Ereignis hat genau eine Form, egal ob live, aus `tail` oder aus dem
+// SSE-Replay: `{ id, t, type, ...data }`. Keine Kopie in `payload`, keine
+// abgeleiteten `refs`, kein pro Ereignis wiederholtes `schemaVersion` — der
+// Producer schreibt die Felder, der Client liest sie. Replay ist Teil des
+// Vertrags (`sinceId`/`since`); Replay und Live duerfen sich ueberschneiden,
+// deshalb dedupliziert der Client ueber `id`.
 import { EventEmitter } from 'node:events'
 import { all, get } from './db.mjs'
 import { emitEvent, pruneEvents } from './events/emit.mjs'
@@ -12,45 +15,16 @@ import { emitEvent, pruneEvents } from './events/emit.mjs'
 export const bus = new EventEmitter()
 bus.setMaxListeners(0)
 
-// Vertrag des Stroms: der Client darf sich auf diese Zahl verlassen, wenn er
-// Feldformen prueft. Sie steigt nur bei einer inkompatiblen Aenderung.
+// Steht im `ready`-Frame des Streams, nicht in jedem Ereignis: der Client
+// erfaehrt beim Verbindungsaufbau, welchen Vertrag der Server spricht.
 export const EVENT_SCHEMA_VERSION = 1
 
-// Referenzen sind das, was ein Client zum Nachladen braucht; sie stehen doppelt
-// im Envelope, damit eine Anzeige nicht jedes Mal `payload` durchsuchen muss.
-export function extractEventRefs(data = {}) {
-  const refs = {}
-  if (data.jobId) refs.jobId = String(data.jobId)
-  if (data.parentId) refs.parentId = String(data.parentId)
-  if (data.agentId) refs.agentId = String(data.agentId)
-  if (data.threadId) refs.threadId = String(data.threadId)
-  if (data.missionId) refs.missionId = String(data.missionId)
-  if (data.sessionId) refs.sessionId = String(data.sessionId)
-  if (data.role) refs.role = String(data.role)
-  return refs
-}
-
-// Ein Ereignis hat genau eine Form — live, aus `tail` und aus dem SSE-Replay.
-// Die Nutzfelder bleiben oben flach (`...payload`), damit bestehende Aufrufer
-// unveraendert lesen; `payload`, `refs`, `source` und `schemaVersion` kommen
-// additiv dazu.
-export function eventEnvelope({ id, t, type, data = {} }) {
-  const payload = data && typeof data === 'object' ? data : {}
-  const kind = String(type || 'unknown')
-  const source = String(payload.source || kind.split('.')[0] || 'daemon')
-  return {
-    ...payload,
-    schemaVersion: EVENT_SCHEMA_VERSION,
-    id: Number(id),
-    t: String(t || ''),
-    type: kind,
-    source,
-    refs: extractEventRefs(payload),
-    payload,
-  }
-}
-
 let writeFailed = false
+
+// Die eine Form, die `trace`, `tail` und `stream` teilen.
+export function eventEnvelope({ id, t, type, data = {} }) {
+  return { ...(data && typeof data === 'object' ? data : {}), id: Number(id), t: String(t || ''), type: String(type || 'unknown') }
+}
 
 export async function trace(type, data = {}) {
   let ev

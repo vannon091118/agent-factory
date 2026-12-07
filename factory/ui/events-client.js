@@ -2,30 +2,15 @@
 // Deduplizierung, Reihenfolge, exponentiellem Backoff und Verbindungszustand
 // (live / stale / reconnecting / offline).
 
+// Der Server liefert flache Ereignisse (`{ id, t, type, ...data }`); hier wird
+// nur die Mindestform erzwungen, damit ein kaputter Frame nicht als Event
+// durchgeht. Keine Kopie in `payload`/`refs`: was der Producer schreibt, liest
+// der Client direkt.
 export function normalizeEventEnvelope(raw) {
   if (!raw || typeof raw !== 'object') return null
   const id = Number(raw.id)
   if (!Number.isFinite(id) || id <= 0) return null
-  const payload = raw.payload && typeof raw.payload === 'object' ? raw.payload : raw
-  const refs = raw.refs && typeof raw.refs === 'object' ? raw.refs : {
-    ...(raw.jobId ? { jobId: String(raw.jobId) } : {}),
-    ...(raw.parentId ? { parentId: String(raw.parentId) } : {}),
-    ...(raw.agentId ? { agentId: String(raw.agentId) } : {}),
-    ...(raw.threadId ? { threadId: String(raw.threadId) } : {}),
-    ...(raw.missionId ? { missionId: String(raw.missionId) } : {}),
-    ...(raw.sessionId ? { sessionId: String(raw.sessionId) } : {}),
-    ...(raw.role ? { role: String(raw.role) } : {}),
-  }
-  return {
-    ...raw,
-    schemaVersion: Number(raw.schemaVersion || 1),
-    id,
-    t: String(raw.t || ''),
-    type: String(raw.type || 'unknown'),
-    source: String(raw.source || String(raw.type || 'daemon').split('.')[0]),
-    refs,
-    payload,
-  }
+  return { ...raw, id, t: String(raw.t || ''), type: String(raw.type || 'unknown') }
 }
 
 export function createEventsClient({

@@ -34,17 +34,23 @@ const env = eventEnvelope({
   data: { jobId: 'job-9', parentId: 'job-1', role: 'editor', status: 'complete' },
 })
 ok('events.envelope_v1',
-  env.schemaVersion === 1 &&
   env.id === 42 &&
-  env.source === 'job' &&
-  env.refs.jobId === 'job-9' &&
-  env.refs.parentId === 'job-1' &&
-  env.refs.role === 'editor' &&
-  env.payload.status === 'complete' &&
-  env.status === 'complete')
+  env.type === 'job.finish' &&
+  env.jobId === 'job-9' &&
+  env.parentId === 'job-1' &&
+  env.role === 'editor' &&
+  env.status === 'complete' &&
+  // Eine Form, keine Kopien: `payload`/`refs` sind bewusst nicht Teil des
+  // Ereignisses, `schemaVersion` steht im ready-Frame der Verbindung.
+  env.payload === undefined &&
+  env.refs === undefined &&
+  env.schemaVersion === undefined,
+  'flach, ohne Kopien')
 
 const clientEnv = normalizeEventEnvelope({ id: '7', t: '2026-12-06T12:00:01Z', type: 'routing.done', provider: 'openai' })
-ok('events.client_envelope_normalize', clientEnv?.id === 7 && clientEnv?.schemaVersion === 1 && clientEnv?.source === 'routing')
+ok('events.client_envelope_normalize',
+  clientEnv?.id === 7 && clientEnv?.type === 'routing.done' && clientEnv?.provider === 'openai' && clientEnv?.t === '2026-12-06T12:00:01Z',
+  'id normalisiert, Form bleibt flach')
 
 // --- 2. Live Server SSE (/api/events) + /api/trace?since= -------------------
 await rm(TMP, { recursive: true, force: true })
@@ -99,7 +105,7 @@ try {
   ok('events.trace_since_recovery',
     allEvents.length >= 2 &&
     sinceTrace.events.length === allEvents.length - 1 &&
-    sinceTrace.events.every((e) => e.id > firstId && e.schemaVersion === 1),
+    sinceTrace.events.every((e) => e.id > firstId && typeof e.type === 'string' && e.payload === undefined),
     `total=${allEvents.length}, after=${sinceTrace.events.length}`)
 
   // SSE /api/events mit Last-Event-ID Replay pruefen
