@@ -87,7 +87,7 @@ export function DockComposer({ store, onDockMeasure }) {
 
   const handleCloseSession = async () => {
     if (!selectedSessionId) { store.showToast('Keine Session ausgewaehlt'); return }
-    if (!globalThis.confirm?.('Session schliessen? Die Notizen bleiben erhalten.')) return
+    if (!globalThis.confirm?.('Session archivieren? Sie bleibt 30 Tage wiederherstellbar; die Notizen bleiben erhalten.')) return
     try {
       await store.closeActiveSession()
     } catch (error) {
@@ -278,7 +278,7 @@ export function DockComposer({ store, onDockMeasure }) {
               >
                 Session
               </button>
-              <button className="ghost" type="button" id="close-session" onClick={handleCloseSession}>Schließen</button>
+              <button className="ghost" type="button" id="close-session" onClick={handleCloseSession}>Archivieren</button>
               <button className="ghost" type="button" id="swarm" onClick={handleSwarm}>Schwarm</button>
               <button
                 className="ghost"

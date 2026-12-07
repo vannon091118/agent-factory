@@ -93,7 +93,7 @@ export const EXPECTED = {
   skillsFusion: 20,
   guild: 35,
   reasoning: 6,
-  sessionLifecycle: 13,
+  sessionLifecycle: 18,
   skillsSpecialization: 3,
   patchesApi: 22,
   rotation: 9,

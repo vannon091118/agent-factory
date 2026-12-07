@@ -214,7 +214,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         return
       }
       const selected = getSessions().find((s) => s.id === sessionId)
-      if (selected?.state === 'closed') { toast('Session ist geschlossen'); return }
+      if (['archived', 'closed'].includes(selected?.state)) { toast('Session ist archiviert'); return }
       try {
         const role = selectedSwarmRole()
         const started = await api('/api/sessions/' + encodeURIComponent(sessionId) + '/swarm', {
@@ -231,10 +231,10 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
     $('close-session').addEventListener('click', async () => {
       const sessionId = $('session').value
       if (!sessionId) { toast('Keine Session ausgewählt'); return }
-      if (!confirm('Session schliessen? Die Notizen bleiben erhalten.')) return
+      if (!confirm('Session archivieren? Sie bleibt 30 Tage wiederherstellbar; die Notizen bleiben erhalten.')) return
       try {
         await api('/api/sessions/' + encodeURIComponent(sessionId) + '/close', { method: 'POST' })
-        toast('Session geschlossen')
+        toast('Session archiviert')
         refresh()
       } catch (error) { showError(error) }
     })
@@ -250,7 +250,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         return
       }
       const selected = getSessions().find((s) => s.id === sessionId)
-      if (selected?.state === 'closed') { toast('Session ist geschlossen'); return }
+      if (['archived', 'closed'].includes(selected?.state)) { toast('Session ist archiviert'); return }
       try {
         const started = await api('/api/missions', {
           method: 'POST',

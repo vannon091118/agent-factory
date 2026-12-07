@@ -64,6 +64,23 @@ try {
   const publish = await tools.factoryTool({ action: 'run_command', command: 'git push origin main' }, { sessionId: live.id, jobId: null })
     .then(() => 'allowed').catch((error) => error.message)
   ok('permission.publish_blocked', /Release-Service/.test(publish), publish)
+
+  // Hartes Loeschen nimmt auch die abgeleitete Arbeit mit: Telemetrie, Ledger
+  // und Skill-Impulse duerfen nicht als verwaiste Personenbezuege stehen bleiben.
+  const doomed = repo.createSession({ name: 'Doomed', project: 'probe' })
+  repo.appendSessionMessage({ sessionId: doomed.id, role: 'user', body: 'verschwindet' })
+  const at = new Date().toISOString()
+  run(`INSERT INTO jobs(id, role, task, state, session_id, created_at)
+       VALUES ('job-doomed', 'editor', 'x', 'complete', ?, ?)`, doomed.id, at)
+  run("INSERT INTO agent_work_telemetry(job_id, agent_id, role, created_at) VALUES ('job-doomed', 'agent-1', 'editor', ?)", at)
+  run("INSERT INTO progression_ledger(source_key, role, category, outcome, reason, ref_id, created_at) VALUES ('doomed-1', 'editor', 'job', 'complete', 'probe', 'job-doomed', ?)", at)
+  run("INSERT INTO skill_impulses(source_key, job_id, role, domain, skill_key, skill_name, action, summary, created_at) VALUES ('doomed-2', 'job-doomed', 'editor', 'planning', 'probe', 'Probe', 'learned', 'probe', ?)", at)
+  const removed = repo.deleteSession(doomed.id)
+  ok('delete.returns', removed.deleted === true && removed.workspaceUntouched === null, JSON.stringify(removed))
+  ok('delete.messages', !get('SELECT id FROM session_messages WHERE session_id = ?', doomed.id))
+  ok('delete.telemetry', !get("SELECT id FROM agent_work_telemetry WHERE job_id = 'job-doomed'"))
+  ok('delete.ledger', !get("SELECT id FROM progression_ledger WHERE ref_id = 'job-doomed'"))
+  ok('delete.skill_impulse', !get("SELECT id FROM skill_impulses WHERE job_id = 'job-doomed'"))
   closeDb()
 } catch (error) {
   failed += 1

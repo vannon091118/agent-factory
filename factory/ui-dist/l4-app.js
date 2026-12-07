@@ -14044,13 +14044,13 @@ function $t({ store: e, onDockMeasure: t }) {
 								id: "close-session",
 								onClick: async () => {
 									if (!o) e.showToast("Keine Session ausgewaehlt");
-									else if (globalThis.confirm?.("Session schliessen? Die Notizen bleiben erhalten.")) try {
+									else if (globalThis.confirm?.("Session archivieren? Sie bleibt 30 Tage wiederherstellbar; die Notizen bleiben erhalten.")) try {
 										await e.closeActiveSession();
 									} catch (t) {
 										e.showToast("Fehler: " + t.message);
 									}
 								},
-								children: "Schließen"
+								children: "Archivieren"
 							}),
 							/* @__PURE__ */ (0, N.jsx)("button", {
 								className: "ghost",

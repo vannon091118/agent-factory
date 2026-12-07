@@ -101,13 +101,13 @@ Echte, belegte Funktionsluecken gibt es in vier Clustern:
   loescht gelernte `routing`-Zustaende fuer den Provider; `reloadKeys` ruft es
   auf, weil Key-Stats am Index haengen und nach Add/Remove sonst zum falschen
   Key gehoeren.
-- **Aktuell:** `reloadKeys` leert nur den Pool, `resetKeyStates` fehlt. Ein
-  Key-Wechsel kann alte RPM-/Cooldown-/Latenzwerte auf einen anderen Key
-  uebertragen.
-- **Status:** **Luecke.**
-- **Empfehlung:** `resetKeyStates` aus dem Altstand portieren, in `reloadKeys`
-  vor dem Pool-Leeren aufrufen, Test: Key 0 entfernen, `routing`-Zeile fuer
-  `provider#key#0` ist weg, neuer Key startet frisch.
+- **Aktuell:** `resetKeyStates` ist in `factory/lib/routing/keystore.mjs`
+  portiert und wird von `reloadKeys` aufgerufen. Ein Key-Wechsel verwirft die
+  gelernten RPM-/Cooldown-/Latenzwerte des Providers, statt sie auf einen
+  anderen Index zu uebertragen.
+- **Status:** **portiert** (07.12.2026).
+- **Beleg:** `npm run test:key-pool` und `npm run test:models` sind gruen; die
+  Provider-Aktivierung wurde zusaetzlich per HTTP geprueft.
 
 ### 6. Skill-Eskalation: Stagnation muss Skills schmieden
 
@@ -214,9 +214,9 @@ vergessene Migration. **Nicht zurueckportieren**, aber alte Dokumente, die
    beides gleichzeitig behaupten.
 2. **Cap 10 vs 32:** Eine Zahl, eine Quelle. Die UI darf nicht 10 sagen,
    waehrend der Router 32 nimmt.
-3. **Arbeitsweise-Skills:** Alt nutzt `is_workstyle` und `specialization` in
-   `agent_skills`; aktuell fehlen beide Spalten. Ohne sie ist die Eskalation
-   nicht persistierbar.
+3. **Arbeitsweise-Skills:** `specialization` ist inzwischen in
+   `agent_skills` und der Telemetrie vorhanden; `is_workstyle` fehlt weiterhin.
+   Ohne diese Spalte ist die Eskalation nicht vollstaendig persistierbar.
 4. **Bias:** Der Altstand schreibt Fehlermuster und Redemption-XP in
    `progression_ledger`; aktuell gibt es dafuer keine Tabelle und keine
    Prompt-Injektion. Portieren oder bewusst als „nicht gewollt“ dokumentieren.

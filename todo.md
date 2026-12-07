@@ -24,7 +24,7 @@ Blöcke datieren auf den 07.12.2026.
 | `0.0.6` | Skill-Spezialisierungen | Design-/Engine-/QA-/Orchestrator-/Atomizer-/Compressor-Kataloge, Telemetrie, Sanitizer | `npm run test:skills-specialization` — 3/3 im WIP |
 | `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool, `/api/guild` | `npm run test:guild` — 35/35; `test:progression` 27/27 |
 | `0.0.8` | Modularer Server | Routen in `server/routes/*`, Session-/Freigabe-/Contract-/Reasoning-Routen portiert, kein Monolith | Gate und statischer Import-Check auf dem Integrationsbranch |
-| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 361/361 in 48,6 s |
+| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 361/361 in 41,1 s |
 
 > Die Nachweise für `0.0.2` bis `0.0.6` wurden nach dem Integrationsmerge auf
 > dem Branch wiederholt: Session-Lifecycle, Reasoning, Key-Pool,
@@ -45,7 +45,7 @@ Blöcke datieren auf den 07.12.2026.
   `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
   `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
   `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
-  **361/361 PASS in 48,6 s**. Zahlen sind aus diesen Läufen, nicht aus dem WIP.
+  **361/361 PASS in 41,1 s**. Zahlen sind aus diesen Läufen, nicht aus dem WIP.
 - [x] **Doku-Wahrheit nachziehen.** 119 Module, 45 UI-Module, 5 Einstiege;
   Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
 - [ ] **Atomar pushen.** Ein Commit mit vollständigem Body, Identität
@@ -58,7 +58,7 @@ Blöcke datieren auf den 07.12.2026.
 
 - [x] **Gate unter 60 Sekunden stabil.** Ursache war nicht das Budget, sondern
   die 18-Sekunden-Gilde-Suite im Gate. Sie ist jetzt Tiefenabnahme; das Gate
-  läuft mit vier Workern in **48,6 s**, **361/361 PASS**, ohne `not_run`.
+  läuft mit vier Workern in **41,1 s**, **361/361 PASS**, ohne `not_run`.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
   `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.
@@ -98,6 +98,12 @@ Blöcke datieren auf den 07.12.2026.
   getestet; `collectAgentSkillOutjobContext`, `buildSkillOutjobMessages` und
   `applyOutjobSkillResult` mit echtem Provider und echten Kosten fehlen als
   Live-Abnahme.
+- [ ] **Skill-Eskalation und Fehlermuster-Bias fehlen.** Der Altstand schmiedet
+  bei Stagnation/negativem XP Arbeitsweise-Skills (`is_workstyle`) und fuehrt
+  persistente `agent_pattern_bias`-Strafen samt Prompt-Injektion. Beides ist
+  bewusst nicht portiert und muss entweder als eigenes Paket kommen oder
+  ausdruecklich als „nicht gewollt“ gestrichen werden; es darf nicht aus dem
+  Dokument verschwinden.
 
 ## P2 — Roadmap, ausdrücklich nicht beauftragt
 

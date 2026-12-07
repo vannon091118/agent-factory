@@ -18,7 +18,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 166 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
+| `factory/server.mjs` | 170 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
 | `factory/mcp.mjs` | 410 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -28,20 +28,21 @@ nur flache Dateinamen — `factory/server/static.mjs:53`:
 UI-Module flach in `factory/ui/`** (`graph-scene.js`, `jobform.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
-Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:24`, `/api/runs`
-`factory/server/routes/system.mjs:35`, `/api/status`
-`factory/server/routes/system.mjs:40`, `/api/workspaces`
-`factory/server/routes/system.mjs:49`, `/api/agents`
+Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:25`, `/api/runs`
+`factory/server/routes/system.mjs:36`, `/api/status`
+`factory/server/routes/system.mjs:41`, `/api/workspaces`
+`factory/server/routes/system.mjs:50`, `/api/agents`
 `factory/server/routes/agents.mjs:19`/`:24`, `/api/patches`
-`factory/server/routes/flow.mjs:275`, `/api/routing`
-`factory/server/routes/system.mjs:62`, `/api/model-scores`
-`factory/server/routes/system.mjs:67`, `/api/capabilities`
-`factory/server/routes/system.mjs:82`, `/api/sessions`
-`factory/server/routes/system.mjs:95`; Intake (Lane-Wahl)
+`factory/server/routes/flow.mjs:368`, `/api/routing`
+`factory/server/routes/system.mjs:63`, `/api/model-scores`
+`factory/server/routes/system.mjs:68`, `/api/capabilities`
+`factory/server/routes/system.mjs:83`, `/api/sessions`
+`factory/server/routes/system.mjs:96`, `/api/guild`
+`factory/server/routes/system.mjs:109`; Intake (Lane-Wahl)
 `factory/server/routes/agents.mjs:181`; GitHub-Konnektor ab
 `factory/server/routes/github.mjs:31`; L4-Build unter `/ui-dist/*` ab
-`factory/server/static.mjs:81`. Geschützte Lese-Routen:
-`factory/server.mjs:52`.
+`factory/server/static.mjs:81`. Geschützte Lese-Routen inklusive
+Session-Digest und Chatverlauf: `factory/server.mjs:56`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.

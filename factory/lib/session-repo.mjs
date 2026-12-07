@@ -153,7 +153,9 @@ export function restoreSession(id) {
 
 // Hartes Loeschen von Gespraech und Arbeit einer Session. Der Workspace wird
 // ausschliesslich aus der Registry gelesen; hier wird kein Pfad angefasst und
-// keine Projektdatei entfernt. Releases bleiben als Projekt-Audit bestehen.
+// keine Projektdatei entfernt. Releases und Events bleiben als Projekt- bzw.
+// Betriebs-Audit bestehen; Telemetrie, Ledger und Skill-Impulse der Session
+// werden dagegen mitgeloescht, damit keine verwaisten Personenbezuege bleiben.
 export function deleteSession(id) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
@@ -172,6 +174,9 @@ export function deleteSession(id) {
     run('DELETE FROM session_notes WHERE session_id = ?', id)
     run('DELETE FROM job_inbox WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
     run('DELETE FROM job_waits WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
+    run('DELETE FROM agent_work_telemetry WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
+    run('DELETE FROM progression_ledger WHERE ref_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
+    run('DELETE FROM skill_impulses WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
     run('DELETE FROM jobs WHERE session_id = ?', id)
     run('DELETE FROM mission_reports WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)
     run('DELETE FROM mission_stages WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)

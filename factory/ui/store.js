@@ -662,7 +662,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     if (!clean) { showToast('Ziel in das Auftragsfeld schreiben'); return null }
     const sessionId = await ensureSession({ task: clean })
     const selected = state.sessions.find((s) => s.id === sessionId)
-    if (selected?.state === 'closed') { showToast('Session ist geschlossen'); return null }
+    if (['archived', 'closed'].includes(selected?.state)) { showToast('Session ist archiviert'); return null }
     const resolvedRole = role || (state.entryMode === 'orchestrator' ? 'orchestrator' : '')
     const started = await apiFn('/api/sessions/' + encodeURIComponent(sessionId) + '/swarm', {
       method: 'POST',
@@ -679,7 +679,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     if (!clean) { showToast('Projektauftrag in das Auftragsfeld schreiben'); return null }
     const sessionId = await ensureSession({ task: clean })
     const selected = state.sessions.find((s) => s.id === sessionId)
-    if (selected?.state === 'closed') { showToast('Session ist geschlossen'); return null }
+    if (['archived', 'closed'].includes(selected?.state)) { showToast('Session ist archiviert'); return null }
     const started = await apiFn('/api/missions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -708,7 +708,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     const sid = state.selectedSessionId
     if (!sid) { showToast('Keine Session ausgewählt'); return false }
     await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/close', { method: 'POST' })
-    showToast('Session geschlossen')
+    showToast('Session archiviert')
     await refreshAll()
     return true
   }

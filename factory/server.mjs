@@ -49,7 +49,11 @@ async function handle(req, res) {
   // Workspace-Grenzen und Modellverhalten. Sie sind keine oeffentlichen
   // Statuszahlen und gehoeren auf einer exponierten Bindung hinter den Token.
   const controlRead = route === '/api/permissions' || route === '/api/contract-requests' || route === '/api/reasoning'
-  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || identityRead || agentProgressionRead || githubRead || controlRead
+  // Session-Digest und Chatverlauf sind personenbezogene Arbeit, keine
+  // oeffentliche Statuszahl. Auf einer exponierten Bindung gelten dieselben
+  // Token-Regeln wie fuer Trace und Config.
+  const sessionRead = route === '/api/sessions' || /^\/api\/sessions\/[^/]+(\/messages)?$/.test(route)
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || identityRead || agentProgressionRead || githubRead || controlRead || sessionRead
   if (!mutating && protectedRead) requireToken(req)
 
   const ctx = { req, res, url, route }

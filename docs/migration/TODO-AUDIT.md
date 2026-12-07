@@ -154,10 +154,10 @@ Belege:
 - `README.md:468` beschreibt genau diesen Skill-Workflow; nur `todo.md:433-435`
   behauptet weiter „keine CI“ und „`.github` existiert nicht“.
 
-Urteil: **falsch und muss komplett raus.** Der lokale Branch ist hinter
-`origin/main`; deshalb fehlt `gate.yml` im Arbeitsbaum, obwohl er auf `main`
-existiert. Die Aussage „kein Lint-/Typecheck-Job“ kann bleiben, die Aussage
-„keine CI“ nicht.
+Urteil: **falsch und muss komplett raus.** Der fruehere lokale Branch lag hinter
+`origin/main`; `gate.yml` fehlte nur deshalb im Arbeitsbaum. Nach dem Merge auf
+`main` liegt `.github/workflows/gate.yml` im Baum. Die Aussage
+„kein Lint-/Typecheck-Job“ kann bleiben, die Aussage „keine CI“ nicht.
 
 ### 6. Docker
 

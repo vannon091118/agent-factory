@@ -100,4 +100,3 @@ export function detectWorkSpecialization({ role = '', task = '', context = '', c
   if (r === 'distill' || r === 'harvest' || r === 'synthesize') return SPECIALIZATION_CATALOGS['distill-role']
   return null
 }
-
