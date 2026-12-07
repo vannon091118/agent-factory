@@ -126,9 +126,10 @@ Die Werkbank (Taste 6) ist das sichtbare Prüfpanel dieser Stufen: ein
 Overlay über dem Dock, das Stufe, Tab-Sichtbarkeit, Bewegung, Long Tasks,
 laufende Animationen, Heap und eine FPS-Probe zeigt. Sie zeichnet die ersten
 sechs Zeilen beim Öffnen sofort: Taste 6 meldet sich synchron über
-`werkbank:open`, ein `MutationObserver` auf `hidden` bleibt der Fallback für
-programmatische Toggles; die Bildrate wird nachgereicht, weil die Probe einen
-sichtbaren Tab braucht; `mountPanel` gibt eine Stop-Funktion zurück, damit
+`werkbank:open`; die Bildrate wird nachgereicht, weil die Probe einen
+sichtbaren Tab braucht, und nur beim Öffnen oder Sichtbarwerden gemessen —
+eine Generation je Probe verhindert, dass ein altes Ergebnis in ein frisch
+geöffnetes Panel fällt; `mountPanel` gibt eine Stop-Funktion zurück, damit
 ein Remount keinen Tick hinterlässt. `hidden` ist global als `display:none`
 festgenagelt — vorher überschrieb `.panel { display:flex }` das Attribut, und
 die Werkbank hing als 3-px-Streifen in einer Rasterzeile, die es nicht gab.

@@ -170,41 +170,43 @@ export function createPerformanceController() {
       // Sekundentakt die Zeile erst auf "—" zuruecksetzen und eine Sekunde
       // spaeter wieder fuellen — die Anzeige blinkt.
       let lastFps = null
-      const render = async (sample = false) => {
+      // Eine gueltige Probe, eine Generation: ein Oeffnen waehrend einer
+      // laufenden Probe macht die alte ungueltig, statt ihr Ergebnis
+      // nachtraeglich in ein frisch geoeffnetes Panel zu malen.
+      let probeToken = 0
+      let probeInFlight = false
+
+      const render = () => {
         if (stopped || panel.hidden) return
-        const state = currentProfile()
-        // Zeilen sofort zeichnen; die FPS-Probe laeuft nur beim Oeffnen (und
-        // beim Sichtbarwerden), nicht in jedem Sekundentakt.
-        paint(state, lastFps, heapMB(), countAnimations())
-        if (!sample) return
-        const fps = await sampleFps()
-        if (!stopped && !panel.hidden) {
+        paint(currentProfile(), lastFps, heapMB(), countAnimations())
+      }
+      const startProbe = (fresh = false) => {
+        if (stopped || panel.hidden) return
+        if (probeInFlight && !fresh) return
+        const token = ++probeToken
+        if (fresh) lastFps = null
+        probeInFlight = true
+        void (async () => {
+          paint(currentProfile(), lastFps, heapMB(), countAnimations())
+          const fps = await sampleFps()
+          probeInFlight = false
+          if (stopped || panel.hidden || token !== probeToken) return
           if (fps !== null) lastFps = fps
-          paint(state, lastFps, heapMB(), countAnimations())
-        }
+          paint(currentProfile(), lastFps, heapMB(), countAnimations())
+        })()
       }
-      render(true)
-      const timer = setInterval(() => render(false), 1000)
-      // Oeffnen ist ein Zustandswechsel, kein Tick: ohne diesen Beobachter
-      // zeigt Taste 6 bis zu einer Sekunde einen leeren Koerper. `lastFps`
-      // faellt dabei weg, damit kein Minuten alter Wert wie eine frische
-      // Messung aussieht.
-      const openFresh = () => {
-        if (panel.hidden) return
-        lastFps = null
-        void render(true)
+      render()
+      startProbe()
+      const timer = setInterval(render, 1000)
+      // Oeffnen ist ein Zustandswechsel, kein Tick. Ein Trigger (das synchrone
+      // Event aus boot.js) statt Event plus MutationObserver: zwei Trigger
+      // starteten zwei Proben fuer denselben Oeffnungsvorgang.
+      const openFresh = () => { startProbe(true) }
+      // Nur echtes Sichtbarwerden misst neu; `hidden`-Events unter einem
+      // flackernden Tab wuerden sonst einen Sturm von Proben starten.
+      const onVisible = () => {
+        if (typeof document !== 'undefined' && document.visibilityState === 'visible') startProbe()
       }
-      // Wird der Tab sichtbar, soll die Tab-Zeile nicht bis zum naechsten Tick
-      // luegen; die Probe startet dann neu.
-      const onVisible = () => { if (!panel.hidden) void render(true) }
-      let observer = null
-      if (typeof MutationObserver === 'function') {
-        observer = new MutationObserver(openFresh)
-        observer.observe(panel, { attributes: true, attributeFilter: ['hidden'] })
-      }
-      // Der Observer ist ein Fallback fuer programmatische Toggles. Der
-      // Tastendruck selbst meldet sich synchron: in pausierten Tabs werden
-      // Microtasks bis zum naechsten Timer zurueckgehalten, das Event nicht.
       if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
         document.addEventListener('werkbank:open', openFresh)
         document.addEventListener('visibilitychange', onVisible)
@@ -213,8 +215,8 @@ export function createPerformanceController() {
       // nicht weiterzeichnen, sonst malt ein abgemeldetes Panel den Remount an.
       const stop = () => {
         stopped = true
+        probeToken += 1
         clearInterval(timer)
-        observer?.disconnect()
         if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
           document.removeEventListener('werkbank:open', openFresh)
           document.removeEventListener('visibilitychange', onVisible)
