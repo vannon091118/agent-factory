@@ -5,19 +5,27 @@
    Rot fuer Abbruch. Die neun Pastelle tragen Identitaet, nie Status. */
 
 :root {
-  --void: #110d0a;
-  --wall: #18120e;
-  --wood: #221913;
-  --panel: rgba(27, 20, 15, 0.9);
-  --card: rgba(38, 28, 21, 0.86);
-  --card-hi: rgba(48, 36, 27, 0.92);
+  /* Die Werkstatt: Espresso und Walnuss statt Schwarz. Die Flaechen bleiben
+     dunkel genug, damit Papierweiss trägt und --faint die 4,5:1 haelt; die
+     Waerme kommt aus dem Hue und aus dem Licht an den Kanten. */
+  --void: #17110c;
+  --wall: #1f1711;
+  --wood: #2a1e16;
+  --panel: rgba(58, 42, 31, 0.88);
+  --card: rgba(72, 53, 40, 0.84);
+  --card-hi: rgba(92, 67, 50, 0.9);
+  /* Warme Haarlinien: Bernsteinlicht auf Holz, nicht Weisslicht auf Beton. */
+  --hair: rgba(255, 209, 160, 0.14);
+  --hair2: rgba(255, 209, 160, 0.062);
+  --hair-strong: rgba(255, 209, 160, 0.3);
+  /* Das Licht, das an der Oberkante entlanglaeuft. */
+  --warm-light: rgba(255, 197, 133, 0.22);
   --paper: #efe9de;
   --muted: #b8aea0;
-  --dim: #9a9083;
-  --faint: #928879;
-  --hair: rgba(239, 233, 222, 0.11);
-  --hair2: rgba(239, 233, 222, 0.055);
-  --hair-strong: rgba(239, 233, 222, 0.22);
+  /* --dim und --faint sind mit der warmen Flaeche mitgewachsen: auf dem
+     helleren Walnuss tragen sie weiterhin mindestens 4,5:1. */
+  --dim: #a89e90;
+  --faint: #9c9384;
   --signal: #d7ff3f;
   --signal-dim: rgba(215, 255, 63, 0.16);
   --warn: #ffb84d;
@@ -74,11 +82,17 @@ body {
   margin: 0;
   min-height: 100%;
   background:
-    radial-gradient(1100px 640px at 8% -12%, rgba(255, 174, 130, 0.12), transparent 62%),
-    radial-gradient(820px 560px at 96% 4%, rgba(194, 155, 255, 0.1), transparent 58%),
-    radial-gradient(900px 700px at 52% 112%, rgba(110, 247, 200, 0.07), transparent 60%),
-    linear-gradient(180deg, #15100c 0%, #0d0a07 100%);
+    radial-gradient(1100px 640px at 8% -12%, rgba(255, 168, 84, 0.16), transparent 62%),
+    radial-gradient(820px 560px at 96% 4%, rgba(194, 155, 255, 0.09), transparent 58%),
+    radial-gradient(900px 700px at 52% 112%, rgba(110, 247, 200, 0.06), transparent 60%),
+    linear-gradient(180deg, #1d150f 0%, #120d09 100%);
   background-attachment: fixed;
+  /* Ein feines Punktraster wie Papiertapete: 1 px Punkte auf 30 px, ganz
+     schwach. Es gibt der Flaeche eine Klammer, ohne ein Bild zu laden. */
+  background-image:
+    radial-gradient(circle at 1px 1px, rgba(255, 214, 170, 0.055) 1px, transparent 1.4px);
+  background-size: 30px 30px;
+  background-blend-mode: screen;
   color: var(--paper);
   font-family: var(--mono);
   font-size: var(--fs-body);
@@ -94,16 +108,16 @@ body {
 ::selection { background: var(--signal); color: var(--void); }
 
 /* Scrollbars gehoeren zur Flaeche, nicht zum Betriebssystem. */
-* { scrollbar-width: thin; scrollbar-color: rgba(239, 233, 222, 0.18) transparent; }
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 209, 160, 0.22) transparent; }
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: rgba(239, 233, 222, 0.18);
+  background: rgba(255, 209, 160, 0.22);
   border-radius: 8px;
   border: 2px solid transparent;
   background-clip: padding-box;
 }
-::-webkit-scrollbar-thumb:hover { background: rgba(239, 233, 222, 0.3); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255, 209, 160, 0.36); background-clip: padding-box; }
 
 .skip {
   position: absolute; left: -9999px; top: 0; z-index: 60;
@@ -120,8 +134,9 @@ header.top {
   align-items: stretch;
   gap: 0;
   border-bottom: 1px solid var(--hair);
-  background: linear-gradient(180deg, rgba(32, 23, 17, 0.96), rgba(20, 15, 11, 0.9));
+  background: linear-gradient(180deg, rgba(58, 42, 31, 0.96), rgba(30, 22, 16, 0.92));
   backdrop-filter: blur(14px);
+  box-shadow: 0 1px 0 rgba(255, 205, 150, 0.06), 0 16px 34px -28px rgba(0, 0, 0, 0.9);
 }
 .brand {
   display: flex; align-items: center; gap: 9px;
@@ -214,7 +229,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button {
   cursor: pointer;
   border: 1px solid var(--hair);
-  background: rgba(9, 7, 5, 0.35);
+  background: rgba(40, 28, 20, 0.55);
   color: var(--muted);
   border-radius: var(--r-pill);
   padding: 6px 12px;
@@ -236,7 +251,8 @@ a:focus-visible,
   outline-offset: 2px;
 }
 .ghost { background: transparent; }
-.ghost:hover { border-color: rgba(215, 255, 63, 0.45); color: var(--paper); }
+/* Der Zeiger auf einem Knopf ist keine Anzeige: kein Limone, nur Holzlicht. */
+.ghost:hover { border-color: var(--hair-strong); color: var(--paper); }
 .ghost.on { color: var(--signal); border-color: rgba(215, 255, 63, 0.5); background: var(--signal-dim); }
 button.primary {
   background: var(--signal);
@@ -249,7 +265,7 @@ button.primary:hover { background: #e4ff6d; color: #14180a; }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
 
 input, select, textarea {
-  background: rgba(8, 6, 4, 0.55);
+  background: rgba(38, 27, 20, 0.6);
   border: 1px solid var(--hair);
   border-radius: var(--r-input);
   color: var(--paper);
@@ -259,7 +275,7 @@ input, select, textarea {
   letter-spacing: 0.01em;
 }
 input::placeholder { color: var(--faint); }
-input:hover, select:hover { border-color: rgba(239, 233, 222, 0.18); }
+input:hover, select:hover { border-color: rgba(255, 209, 160, 0.26); }
 input:focus, select:focus, textarea:focus {
   outline: none;
   border-color: rgba(215, 255, 63, 0.55);
@@ -292,10 +308,13 @@ main {
   flex-direction: column;
   min-height: 0;
   min-width: 0;
-  background: linear-gradient(180deg, rgba(44, 32, 24, 0.92), rgba(25, 18, 13, 0.96));
+  /* Walnuss statt Beton: die Flaeche bleibt dunkel, aber warm. */
+  background: linear-gradient(180deg, rgba(58, 42, 31, 0.94), rgba(28, 20, 15, 0.97));
   border: 1px solid var(--hair);
   border-radius: var(--r-panel);
-  box-shadow: var(--shadow-panel);
+  /* Der Schatten traegt einen warmen Rand: die Flaeche steht im Licht,
+     nicht auf schwarzem Grund. */
+  box-shadow: var(--shadow-panel), 0 0 26px -18px rgba(255, 176, 92, 0.5);
   overflow: hidden;
   scroll-margin-top: 100px;
 }
@@ -303,7 +322,7 @@ main {
   /* Eine Haarlinie Licht auf der Oberkante. Kein Glow, keine Kante. */
   content: "";
   position: absolute; inset: 0 0 auto 0; height: 1px;
-  background: linear-gradient(90deg, transparent, rgba(239, 233, 222, 0.16), transparent);
+  background: linear-gradient(90deg, transparent, var(--warm-light), transparent);
   pointer-events: none;
 }
 .net {
@@ -642,8 +661,9 @@ main {
 .dock {
   position: relative; z-index: 13;
   border-top: 1px solid var(--hair);
-  background: linear-gradient(180deg, rgba(24, 18, 14, 0.98), rgba(16, 12, 9, 0.99));
+  background: linear-gradient(180deg, rgba(48, 34, 25, 0.98), rgba(24, 17, 12, 0.99));
   backdrop-filter: blur(12px);
+  box-shadow: 0 -1px 0 rgba(255, 205, 150, 0.05);
 }
 .tabs { display: none; }
 .composer {
@@ -656,7 +676,7 @@ main {
   display: flex; flex-direction: column; gap: 8px;
   padding: 10px 12px;
   min-width: 0;
-  background: rgba(20, 15, 11, 0.6);
+  background: rgba(36, 25, 18, 0.66);
 }
 .crow { display: flex; gap: 8px; align-items: center; min-width: 0; }
 .crow #task { flex: 1; }
@@ -680,9 +700,9 @@ main {
 .drawer {
   position: fixed; top: 0; right: 0; bottom: 0;
   width: min(560px, 94vw);
-  background: linear-gradient(180deg, rgba(30, 22, 16, 0.99), rgba(18, 13, 10, 0.99));
+  background: linear-gradient(180deg, rgba(52, 38, 28, 0.99), rgba(26, 19, 13, 0.99));
   border-left: 1px solid var(--hair);
-  box-shadow: -40px 0 90px -30px rgba(0, 0, 0, 0.9);
+  box-shadow: -40px 0 90px -30px rgba(0, 0, 0, 0.9), -1px 0 0 rgba(255, 205, 150, 0.05);
   transform: translateX(102%);
   visibility: hidden;
   transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), visibility 0s linear 0.32s;
@@ -771,7 +791,7 @@ pre {
   position: fixed; inset: 0; z-index: 40;
   display: flex; align-items: center; justify-content: center;
   padding: 22px;
-  background: rgba(8, 6, 4, 0.76);
+  background: rgba(14, 9, 6, 0.74);
   backdrop-filter: blur(6px);
   visibility: hidden; opacity: 0;
   transition: opacity 0.2s ease, visibility 0s linear 0.22s;
@@ -781,10 +801,10 @@ pre {
   width: min(980px, 96vw);
   max-height: min(860px, 92dvh);
   display: flex; flex-direction: column;
-  background: linear-gradient(180deg, rgba(34, 25, 19, 0.99), rgba(20, 15, 11, 0.99));
+  background: linear-gradient(180deg, rgba(54, 39, 29, 0.99), rgba(26, 19, 13, 0.99));
   border: 1px solid var(--hair);
   border-radius: var(--r-panel);
-  box-shadow: var(--shadow-lift);
+  box-shadow: var(--shadow-lift), 0 0 40px -24px rgba(255, 176, 92, 0.55);
   overflow: hidden;
 }
 .release-window > header {
