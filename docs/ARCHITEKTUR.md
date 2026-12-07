@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 101 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 102 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 29 UI-Module unter `factory/ui/*.js`
 (dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -57,7 +57,7 @@ Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.m
 
 Statische Kanten laufen nur nach unten; kein Modul importiert statisch seinen
 Aufrufer. Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 101 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 102 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **10 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -77,7 +77,8 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Wahrheit | Datei | Beleg |
 |---|---|---|
 | Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 555 Zeilen |
-| Eingang | `lib/intake.mjs` | Lane-Klassifikation (chat/quick/mission) und Ausführung; `chat` ist ein Completion ohne Werkzeuge |
+| Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge |
+| Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission; keine DB, kein Netz |
 | Migration/Backfill | `lib/db/migrate.mjs` | 123 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 43 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |

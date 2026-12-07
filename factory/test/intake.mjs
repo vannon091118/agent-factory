@@ -89,8 +89,23 @@ ok('lane.codeblock_is_mission',
 ok('lane.orchestrator_is_mission',
   lane({ task: 'kleine Frage?', role: 'orchestrator' }) === 'mission')
 
-ok('lane.medium_default_is_mission',
-  lane({ task: 'Bitte schau dir das Verhalten der Anwendung an, wenn mehrere Sitzungen gleichzeitig geoeffnet sind, und beschreibe, was auffaellt, ohne etwas zu aendern.' }) === 'mission')
+// Kein Verb, keine Frage: eine Nachricht, kein Auftrag. Bis 600 Zeichen.
+ok('lane.description_is_chat',
+  lane({ task: 'Ich habe heute einen ziemlich langen Tag hinter mir und wollte nur kurz wissen, wie es dem Projekt geht und ob irgendwas auffaellig ist.' }) === 'chat',
+  reason({ task: 'Plauderei' }))
+
+// Die Grenze ist die Umfangsgrenze, nicht die Laenge eines kurzen Auftrags:
+// ein 284-Zeichen-Auftrag mit Verb ist genau die Abkuerzung, die gemeint war.
+ok('lane.action_284_is_quick',
+  lane({ task: 'Benenne die Variable in der Sitzungsliste um, passe alle Verwendungen an und pruefe anschliessend mit dem Testlauf, dass nichts anderes kaputtgegangen ist und die Ausgabe weiterhin stimmt.' }) === 'quick',
+  reason({ task: '284 Zeichen mit Verb' }))
+
+ok('lane.limit_600_is_chat', lane({ task: 'a'.repeat(600) }) === 'chat' && lane({ task: 'a'.repeat(601) }) === 'mission',
+  `600=${lane({ task: 'a'.repeat(600) })}, 601=${lane({ task: 'a'.repeat(601) })}`)
+
+ok('lane.context_keyword_does_not_flip',
+  lane({ task: 'Was ist 2+2?', context: 'Der Plan ist wichtig.' }) === 'chat',
+  reason({ task: 'Was ist 2+2?', context: 'Der Plan ist wichtig.' }))
 
 // --- 2. Verzweigung ohne Modell, Queue und Mission ---------------------------
 const seen = { answer: 0, enqueue: 0, mission: 0 }
@@ -250,8 +265,9 @@ try {
   const quick = await post('/api/intake', { task: 'fix typo in README', mode: 'quick' })
   const quickJob = quick.body.job?.id ? await call(`/api/jobs/${quick.body.job.id}`) : { body: {} }
   ok('route.intake_quick',
-    quick.status === 202 && quick.body.lane === 'quick' && quickJob.body.state === 'queued' && quickJob.body.role === 'editor',
-    `status=${quick.status}, role=${quickJob.body.role}, body=${quick.text.slice(0, 160)}`)
+    quick.status === 202 && quick.body.lane === 'quick' && quickJob.body.state === 'queued' && quickJob.body.role === 'editor'
+      && !quickJob.body.missionId,
+    `status=${quick.status}, role=${quickJob.body.role}, mission=${quickJob.body.missionId}`)
 
   const mission = await post('/api/intake', { task: 'Refactor die Auth-Schicht', mode: 'mission' })
   const missionGet = mission.body.mission?.id ? await call(`/api/missions/${mission.body.mission.id}`) : { body: {} }

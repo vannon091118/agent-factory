@@ -349,9 +349,9 @@ Der Composer fährt nicht mehr jede Anfrage durch die siebenstufige Mission.
 
 | Lane | Was läuft | Wann |
 |---|---|---|
-| `chat` | eine Modellantwort, kein Job, keine Mission, **keine Werkzeuge** | Frage ohne Datei-/Codebezug bis 600 Zeichen; auch „Hi“/„Danke“ |
-| `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | kurzer Auftrag oder Dateibezug bis 280 Zeichen |
-| `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | Auftrag > 600 Zeichen, > 5 Zeilen, Codeblock oder Schlüsselwort (Plan, Refactor, Migration, Release, Audit …) |
+| `chat` | eine Modellantwort, kein Job, keine Mission, **keine Werkzeuge** | Frage oder Nachricht ohne Auftrag bis 600 Zeichen; auch „Hi“/„Danke“ |
+| `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | Handlung (Verb) oder Dateibezug bis 600 Zeichen |
+| `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | Auftrag > 600 Zeichen, > 5 Zeilen, Codeblock oder Schlüsselwort im Auftrag (Plan, Refactor, Migration, Release, Audit …) |
 
 Die Antwort enthält `lane` und `reason`; `POST /api/intake/preview` liefert nur
 die Entscheidung für den Badge im Composer. `mode: "chat"|"quick"|"mission"`
@@ -371,12 +371,20 @@ bleibt dagegen ein Werkzeugbedarf und geht als `quick` raus. `mode: "chat"`
 ist auf dieselben 600 Zeichen/5 Zeilen gedeckelt — ein erzwungener Chat ist
 kein Freibrief für einen 300-kB-Prompt.
 
+Die Regeln sind eine Leiter, keine Zahlenreihe: erzwungene Lane → Umfang →
+Schlüsselwort im Auftrag → Datei/Code → Frage → Handlung/„bitte“ → sonst Chat.
+„Klein“ heißt damit „keine Absicht, etwas zu ändern“, nicht „unter 280
+Zeichen“; ein 284-Zeichen-Auftrag mit Verb ist `quick`, eine 96-Zeichen-
+Plauderei ist `chat`.
+
 Grenze, ehrlich: Die Einordnung ist eine Heuristik auf Text, keine Semantik.
-„Refactor“ in einer Frage landet in der Mission, ein flapsig formulierter
-Großauftrag unter 280 Zeichen als `quick`. Der Badge zeigt die Entscheidung vor
-dem Absenden, `mode` korrigiert sie danach — ohne Rate-Runde. Badge und Submit
-laufen über dieselbe Payload und dieselbe Klassifikation; der Test
-`route.preview_matches_submit` hält das fest.
+„Refactor“ in einer Frage landet in der Mission, eine Auftragsbeschreibung ohne
+Verb bleibt Chat. Der Badge zeigt die Entscheidung vor dem Absenden, `mode`
+korrigiert sie danach — ohne Rate-Runde. Badge und Submit laufen über dieselbe
+Payload und dieselbe Klassifikation; der Test `route.preview_matches_submit`
+hält das fest. Einen Dauer-/Token-Vergleich „quick gegen mission“ gibt es
+nicht: belegt ist die Struktur (ein Job ohne Stufen, kein `missionId`), nicht
+eine Stopwatch.
 
 Belege: `npm run test:intake` (33 Prüfungen: Klassifikation, Badge/Submit-
 Parität, Verzweigung, Session-Aufräumen, Preview, Quick-Job, Mission,

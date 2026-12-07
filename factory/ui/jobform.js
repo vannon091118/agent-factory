@@ -77,6 +77,9 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
       const task = $('task').value.trim()
       if (!badge) return
       if (!task) {
+        // Auch das Leeren ist eine Entscheidung: eine noch laufende Vorschau
+        // darf danach keine alte Lane malen.
+        laneSeq += 1
         badge.dataset.lane = 'auto'
         badge.textContent = 'auto'
         badge.title = 'Die Line wird beim Tippen bestimmt'
@@ -108,11 +111,17 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
       try {
         const task = $('task').value.trim()
         if (!task) { toast('Auftrag fehlt'); $('task').focus(); return }
-        // Jeder Turn gehoert zu einer Session. Fehlt die Auswahl, entsteht sie aus
-        // dem Auftrag — kein Pflichtdialog, kein "erst Session anlegen".
-        let sessionId
+        // Erst die Lane, dann die Akte: eine Direktantwort braucht keine
+        // Session, und ein Chat darf keine leere Session in der Liste
+        // hinterlassen. Job und Mission bekommen ihre Akte wie bisher.
+        let sessionId = null
         try {
-          sessionId = await ensureSession({ task })
+          const preview = await api('/api/intake/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(intakePayload(task)),
+          })
+          if (preview.lane !== 'chat') sessionId = await ensureSession({ task })
         } catch (error) {
           showError(error, 'Session')
           return
