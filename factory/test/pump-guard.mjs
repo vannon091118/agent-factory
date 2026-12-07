@@ -2,7 +2,8 @@
 //
 // Der Unit-Test in `job-contract.mjs` prueft die exportierte Regel. Hier wird
 // die Verdrahtung geprueft: dieselbe temporaere SQLite-Datei, `init()` startet
-// den echten Pump, und danach muss die Job-Zeile blocked/98 sein und
+// den echten Pump, und danach muss die Job-Zeile blocked/92 sein (System-Stopp,
+// nicht 98 = Nutzerabbruch) und
 // `queue.blocked_unsafe` im Trace stehen. Kein Netz, kein Provider.
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -87,7 +88,7 @@ const settled = await waitFor(() =>
   check('pump.stale_blocked', [
     ...(settled ? [] : ['Zustand nach 5 s nicht erreicht']),
     ...(row.state === 'blocked' ? [] : [`state=${row.state}`]),
-    ...(Number(row.exit) === 98 ? [] : [`exit=${row.exit}`]),
+    ...(Number(row.exit) === 92 ? [] : [`exit=${row.exit}`]),
     ...(row.started_at ? ['Job wurde geclaimt statt geblockt'] : []),
     ...(trace.some((entry) => entry.reason === 'stale_revision') ? [] : [`trace=${JSON.stringify(trace)}`]),
     ...(String(row.error || '').includes('stale_revision') ? [] : [`error=${row.error}`]),
@@ -103,7 +104,7 @@ const settled = await waitFor(() =>
   check('pump.parent_terminal_blocked', [
     ...(settled ? [] : ['Zustand nach 5 s nicht erreicht']),
     ...(row.state === 'blocked' ? [] : [`state=${row.state}`]),
-    ...(Number(row.exit) === 98 ? [] : [`exit=${row.exit}`]),
+    ...(Number(row.exit) === 92 ? [] : [`exit=${row.exit}`]),
     ...(row.started_at ? ['Kind wurde geclaimt statt geblockt'] : []),
     ...(trace.some((entry) => entry.reason === 'parent_terminal') ? [] : [`trace=${JSON.stringify(trace)}`]),
     ...(tracesFor('queue.whitelist_blocked', 'job-orphan').length === 0 ? [] : ['falscher Pfad: whitelist_blocked']),
@@ -119,7 +120,7 @@ const settled = await waitFor(() =>
     ...(settled ? [] : ['Zustand nach 5 s nicht erreicht']),
     ...(row.state === 'blocked' ? ['gueltiger Job wurde geblockt'] : []),
     ...(row.started_at ? [] : ['gueltiger Job wurde nicht geclaimt']),
-    ...(Number(row.exit) === 98 ? ['gueltiger Job endete mit 98'] : []),
+    ...([92, 98].includes(Number(row.exit)) ? [`gueltiger Job endete mit ${row.exit}`] : []),
     ...(wrongPath.length === 0 ? [] : ['queue.blocked_unsafe fuer gueltigen Job']),
   ], `state=${row.state} exit=${row.exit}`)
 }

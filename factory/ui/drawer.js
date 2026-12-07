@@ -12,6 +12,7 @@ const EXIT_LABEL = {
   93: 'Kontextbudget',
   94: 'Route',
   95: 'Contract',
+  92: 'System-Stopp',
   96: 'Delegation',
   97: 'Job-Fehler',
   98: 'Abbruch',

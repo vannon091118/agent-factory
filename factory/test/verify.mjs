@@ -71,7 +71,7 @@ const EXPECTED = {
   outbox: 15,
   transitions: 15,
   plan: 23,
-  uiDrawer: 17,
+  uiDrawer: 18,
   schema: 8,
   releaseApprove: 13,
   sessionApi: 32,
@@ -397,7 +397,7 @@ if (jobInput.pass !== EXPECTED.jobInput || jobInput.fail !== 0) {
   counts.jobInput = jobInput.pass
 }
 
-// 3q1. Pump-Guard: der echte Pump blockt veraltete Arbeit (blocked/98 +
+// 3q1. Pump-Guard: der echte Pump blockt veraltete Arbeit (blocked/92 +
 //      `queue.blocked_unsafe`), ein gueltiger Job wird geclaimt statt geblockt.
 //      Der Test steht hier, weil B2.3 sonst nur in einem Sonderskript belegt waere.
 const pumpGuard = run('pump-guard', 'pump-guard.mjs', process.env, 60000)

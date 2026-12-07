@@ -892,7 +892,7 @@ async function pump() {
           ...whitelist,
         )
         for (const job of blocked) {
-          transition(job.id, 'block', { exit: 98, error: `Rolle ${job.role} ist nicht in config.workerRoles`, finished_at: nowIso() })
+          transition(job.id, 'block', { exit: JOB_EXIT.blockedBeforeStart, error: `Rolle ${job.role} ist nicht in config.workerRoles`, finished_at: nowIso() })
           trace('queue.whitelist_blocked', { jobId: job.id, role: job.role })
           void wakeParent(job.parent_id, 'child_end')
         }
@@ -904,7 +904,9 @@ async function pump() {
     const unsafe = jobRunnableProblem(row)
     if (unsafe) {
       const blocked = transition(row.id, 'block', {
-        exit: 98,
+        // 92, nicht 98: der Job wurde nie gestartet. 98 ist der Nutzerabbruch
+        // und darf nicht als System-Stopp durchgehen (und umgekehrt).
+        exit: JOB_EXIT.blockedBeforeStart,
         error: `nicht gestartet: ${unsafe}`,
         finished_at: nowIso(),
       })

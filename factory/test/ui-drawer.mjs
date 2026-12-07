@@ -14,7 +14,9 @@ const { renderJobDossier, errorClass, missing } = await import('../ui/drawer.js'
 const { blockedLine } = await import('../ui/panels.js')
 
 let failed = 0
+let ran = 0
 const ok = (name, condition, detail = '') => {
+  ran += 1
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
 }
@@ -73,6 +75,11 @@ ok('dossier.escaped', xss.includes('&lt;img') && !xss.includes('<img src=x') && 
 
 ok('error.class_exit_95', errorClass({ exit: 95 }) === 'Contract')
 ok('error.class_exit_99', errorClass({ exit: 99, error: 'boom' }) === 'unbehandelt')
+// 92 = nie gestartet (Guard/Queue), 98 = Nutzerabbruch. Zwei Codes, zwei
+// Bedeutungen — vorher war beides 98 und die Akte log.
+ok('error.class_exit_92_vs_98',
+  errorClass({ exit: 92, error: 'nicht gestartet: stale_revision' }) === 'System-Stopp' &&
+    errorClass({ exit: 98 }) === 'Abbruch')
 ok('error.class_none', errorClass({ exit: 0 }) === '—' && errorClass(null) === '—')
 
 const blockedBare = blockedLine({ state: 'blocked', escalation: null })
@@ -85,4 +92,6 @@ if (failed) {
   console.log(`\nUI-Akte: ${failed} FAIL`)
   process.exit(1)
 }
-console.log('\nUI-Akte: 17/17 PASS')
+// Zaehler aus dem Lauf, nicht getippt: eine feste 17/17 haette die neue
+// Pruefung stillschweigend verschluckt.
+console.log(`\nUI-Akte: ${ran - failed}/${ran} PASS`)
