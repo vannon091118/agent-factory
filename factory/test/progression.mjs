@@ -349,12 +349,13 @@ const fusionGuardResult = applyOutjobSkillResult({
     fuseIds: ['skill-fusion-guard-1', 'skill-fusion-guard-2'],
   }) + '\n```',
 })
+const fusionGuardRemaining = all('SELECT id FROM agent_skills WHERE agent_id = ?', fusionGuardAgentId).map((row) => row.id)
 ok('progression.skill_outjob_fusion_only_accepts_curated_candidates',
-  fusionGuardResult?.action === 'fused' &&
-  fusionGuardResult.fusedNames?.length === 3 &&
-  fusionGuardResult.fusedNames.includes('Guard Skill 3') &&
-  all('SELECT id FROM agent_skills WHERE agent_id = ?', fusionGuardAgentId).length === 1,
-  `action=${fusionGuardResult?.action}, fused=${fusionGuardResult?.fusedNames?.join(',') || 'none'}`)
+  fusionGuardResult?.action === 'learned' &&
+  !fusionGuardResult.fusedNames &&
+  fusionGuardRemaining.length === 4 &&
+  ['skill-fusion-guard-1', 'skill-fusion-guard-2', 'skill-fusion-guard-3'].every((id) => fusionGuardRemaining.includes(id)),
+  `action=${fusionGuardResult?.action}, remaining=${fusionGuardRemaining.join(',')}`)
 
 const beforeOutjobXp = progressionSnapshot().agents['ag-ed-1'].xp
 run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, job_kind, source_job_id, created_at, finished_at)

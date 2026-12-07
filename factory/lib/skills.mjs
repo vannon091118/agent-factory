@@ -1479,11 +1479,12 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
       const candidates = findFusionCandidates(currentRows)
       const requestedIds = Array.isArray(parsed?.fuseIds) ? [...new Set(parsed.fuseIds.map(String))] : []
       const requestedSignature = requestedIds.slice().sort().join('|')
+      // Explizite Modell-IDs muessen exakt einem kuratierten Kandidaten entsprechen.
+      // Bei einer ungueltigen Auswahl lieber keine Fusion als still ein anderes
+      // Paket zu loeschen. Ohne explizite Auswahl darf der beste Kandidat greifen.
       let candidate = requestedSignature
         ? candidates.find((option) => [...new Set(option.skillIds.map(String))].sort().join('|') === requestedSignature) || null
-        : null
-      // Das Modell darf nur ein vorher kuratiertes Paar/Buendel bestaetigen.
-      // Freie IDs duerfen keine beliebige Kombination von Skills loeschen.
+        : candidates[0] || null
       if (candidate && rawSkill.name) {
         candidate = {
           ...candidate,
@@ -1491,16 +1492,6 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
           targetKey: slugifySkillKey(skillKey, candidate.targetKey),
           targetShort: shortLabel.endsWith('⚡') ? shortLabel : `${shortLabel.slice(0, 9)}⚡`,
           targetIcon: icon === '◆' ? candidate.targetIcon || '⚡' : icon,
-        }
-      }
-      if (!candidate && candidates.length) {
-        candidate = {
-          ...candidates[0],
-          ...(rawSkill.name ? {
-            targetName: skillName,
-            targetKey: slugifySkillKey(skillKey, candidates[0].targetKey),
-            targetShort: shortLabel.endsWith('⚡') ? shortLabel : `${shortLabel.slice(0, 9)}⚡`,
-          } : {}),
         }
       }
       if (candidate) {
