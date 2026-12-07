@@ -48,6 +48,7 @@ patches/*.zip
 /.verify.log
 /.e2e.log
 /.merge.log
+/.merge2.log
 /.deleg.log
 /.docscheck.log
 /factory/test/.pump-debug.log
