@@ -75,12 +75,20 @@ export async function markMissionBlocked(mission, message) {
   })
 }
 
-export function markMissionComplete(release) {
-  if (!release.mission_id) return
-  const at = nowIso()
-  tx(() => {
-    run(`UPDATE mission_stages SET state = 'complete', error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'push'`, at, release.mission_id)
-    run(`UPDATE missions SET state = 'complete', updated_at = ? WHERE id = ?`, at, release.mission_id)
+export async function markMissionComplete(release) {
+  // `releaseFromRow` liefert camelCase (`missionId`); der Payload beim Anlegen
+  // nutzt `mission_id`. Nur eine der beiden Formen zu lesen hiess: ein ueber
+  // `getRelease` geladenes Release schliesst die Mission nie ab, sie bleibt
+  // `awaiting_release` — ein Haenger, der wie ein offener Push aussieht.
+  const missionId = release?.mission_id || release?.missionId
+  if (!missionId) return
+  const mission = get('SELECT * FROM missions WHERE id = ?', missionId)
+  if (!mission) return
+  // Derselbe Zustandsbesitz wie bei den anderen Markern, keine zweite
+  // CAS-Variante: `casMissionMarker` prueft Quelle, `state` und `updated_at`
+  // und schreibt den Stufenmarker nur bei erfolgreichem Compare-and-Set.
+  return casMissionMarker(mission, 'complete', (at) => {
+    run(`UPDATE mission_stages SET state = 'complete', error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'push'`, at, missionId)
   })
 }
 

@@ -82,6 +82,13 @@ function wrap(text, max = 34) {
   return lines.length ? lines : ['—']
 }
 
+// Die Lebensschicht ist Deko: im verborgenen Tab und bei abgeschalteten
+// Effekten (tier `not`) darf sie nicht pro Status-Update Kinder nachziehen.
+// Der naechste sichtbare Refresh holt den Zustand ohnehin nach.
+export function shouldPaintScene({ effects = 'on', visibility = 'visible' } = {}) {
+  return effects !== 'off' && visibility !== 'hidden'
+}
+
 export function createStudio() {
   const svg = typeof document !== 'undefined' ? document.getElementById('graph') : null
   const fx = svg && svg.querySelector ? svg.querySelector('#fx-layer') : null
@@ -472,6 +479,8 @@ export function createStudio() {
     // Bei jeder Abfrage: die lebenden Teile nachfuehren, nicht neu bauen.
     render(scene, whisper, bridges) {
       if (!ready) return
+      const visibility = typeof document === 'undefined' ? 'visible' : document.visibilityState
+      if (!shouldPaintScene({ effects: svg?.dataset?.effects, visibility })) return
       paintActors(scene)
       paintParcels(scene)
       paintWhisper(whisper, scene)

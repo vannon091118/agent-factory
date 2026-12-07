@@ -117,7 +117,33 @@ export function validateContract(schema, role, contract, statuses = []) {
   if (typeof board.handoff !== 'string') return 'board.handoff fehlt'
   const required = schema.requiredByRole?.[role] || {}
   for (const key of Object.keys(required)) {
+    if (key === 'template') continue
     if (typeof contract[key] !== 'string' || !contract[key].trim()) return `${key} fehlt`
+  }
+  // Das Rollen-Template ist der Beispielvertrag dieser Rolle. Fehlt darin
+  // scope oder acceptance, ist die Vorlage selbst ungueltig — der Fehler
+  // nennt die Rolle, nicht erst der Lauf des naechsten Contracts.
+  const template = required.template
+  if (template !== undefined) {
+    if (!template || typeof template !== 'object' || Array.isArray(template)) {
+      return `Rollen-Template fuer ${role} ist kein Objekt`
+    }
+    // Das Template ist der Beispielvertrag, nicht nur ein Rollen-Steckbrief:
+    // fehlt board oder evidence, wuerde die Laufzeit einen Contract nach
+    // dieser Vorlage als ungueltig abweisen — dann ist die Vorlage falsch.
+    for (const key of ['summary', 'scope', 'acceptance']) {
+      if (typeof template[key] !== 'string' || !template[key].trim()) {
+        return `Rollen-Template fuer ${role} ohne ${key}`
+      }
+    }
+    if (!Array.isArray(template.evidence)) return `Rollen-Template fuer ${role} ohne evidence (Array)`
+    const board = template.board
+    if (!board || typeof board !== 'object' || Array.isArray(board)) {
+      return `Rollen-Template fuer ${role} ohne board (Objekt)`
+    }
+    for (const key of ['state', 'summary', 'openTasks', 'knownIssues', 'checked', 'handoff']) {
+      if (board[key] === undefined) return `Rollen-Template fuer ${role}: board.${key} fehlt`
+    }
   }
   // Der Plan ist optional (Fallback: sieben Stufen), aber wenn er da ist, wird
   // er geprueft wie jeder andere Vertrag — nicht erst beim Einordnen der Stufe.
@@ -262,4 +288,19 @@ export function normalizeContract(contract, schema) {
 
 export function normalizeCheckedRoles(entries = []) {
   return entries.map((entry) => String(entry).trim().replaceAll('\\', '/').split('/').pop().replace(/\.mjs$/i, ''))
+}
+
+// Das Beispiel-Template einer Rolle aus dem Vertragskatalog. Ohne Schema wird
+// `output.json` einmal gelesen; Tests koennen ein eigenes Schema hereingeben.
+// Unbekannte Rollen liefern null, damit ein Aufrufer nicht raten muss.
+let catalog = null
+export function roleTemplate(role, schema = null) {
+  if (!schema) {
+    if (!catalog) {
+      catalog = JSON.parse(readFileSync(new URL('../../contracts/output.json', import.meta.url), 'utf8'))
+    }
+    schema = catalog
+  }
+  const template = schema?.requiredByRole?.[role]?.template
+  return template && typeof template === 'object' && !Array.isArray(template) ? template : null
 }

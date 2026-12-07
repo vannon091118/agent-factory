@@ -271,7 +271,10 @@ export function weightCoverage() {
     { id: 'routing.vector', area: 'routing', state: 'connected', proof: 'model_scores + routing-policy Tests' },
     { id: 'routing.pool', area: 'routing', state: 'connected', proof: 'Bonus korrekt; weight_history schreibt jede Aenderung (model-catalog) und der Report liest sie' },
     { id: 'routing.escalation', area: 'routing', state: 'partial', gap: '5xx eskaliert; kein Circuit-Breaker je Modell' },
-    { id: 'context.note', area: 'context', state: 'partial', gap: 'Rezenz/Evidenz im Digest, kein Decay in der Tabelle' },
+    // Entschieden, nicht offen: Rezenz/Evidenz wirken im Lese-Rang
+    // (noteScore, Halbwertszeit 7 Tage), nie als Schreib-Decay auf der
+    // Spalte. Begruendung und Neubewertungsbedingung stehen in der Datei.
+    { id: 'context.note', area: 'context', state: 'decided', gap: 'Notizgewicht bleibt stabil; Rezenz/Evidenz nur im Lese-Rang (noteScore), kein Schreib-Decay', decision: 'docs/entscheidungen/decay-r7.md' },
     { id: 'context.readback', area: 'context', state: 'missing', gap: 'verworfene Notizen haben keine Lese-API' },
     { id: 'prompt.budget', area: 'prompt', state: 'connected', proof: 'P0/P1/P2 laufen ueber promptPlan (orchestrator.mjs ruft planSystemPrompt); Board/Session-Kontext wird im User-Prompt ueber sessionDigest-Bytes und capabilityInputBytes begrenzt, nicht ueber eine P3-Tier' },
     { id: 'prompt.tokens', area: 'prompt', state: 'connected', proof: 'report-weights zaehlt Bytes/4 je Rolle und Skill' },

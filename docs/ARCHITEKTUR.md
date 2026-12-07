@@ -94,7 +94,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY`, `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
 | Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24` |
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
-| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 345 + 296/173/90/128/31 Zeilen |
+| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 388 + 311/173/98/128/31 Zeilen |
 | GitHub-Konnektor | `lib/github/{oauth,api,store,service}.mjs` | OAuth-Code-Tausch, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:157` |
 | LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 317 Zeilen; `maxSteps: 0` = ein Completion ohne Werkzeuge |

@@ -8,7 +8,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import {
   connectionToken, findRepo, listRepos, repoById, repoPaths, saveRepo,
-  checkBranch, checkFullName, repoSlug, worktreeSlug, assertInside, REPOS_ROOT, WORKTREES_ROOT,
+  checkBranch, checkFullName, repoSlug, worktreeSlug, assertInside, REPOS_ROOT,
 } from './store.mjs'
 import { repoInfo } from './api.mjs'
 import { conflict } from '../domain/errors.mjs'
@@ -169,7 +169,10 @@ export async function addWorktree(id, branch, { create = true, root } = {}) {
 
 export async function removeWorktree(id, target, { root } = {}) {
   const repo = repoById(id)
-  const worktreesRoot = root ? path.join(root, 'worktrees') : WORKTREES_ROOT
+  // Derselbe Wurzelpfad wie beim Anlegen: `root/worktrees/<repo-sluq>`, nicht
+  // das gemeinsame Elternverzeichnis. Sonst duerfte der Client einen Worktree
+  // eines anderen Repos zum Entfernen adressieren.
+  const worktreesRoot = repoPaths(repo, root).worktrees
   const resolved = assertInside(worktreesRoot, path.resolve(target || ''))
   if (path.resolve(resolved) === path.resolve(repo.local_path)) throw conflict('Der Haupt-Klon ist kein entfernbarer Worktree')
   await git(['worktree', 'remove', '--force', resolved], repo.local_path)

@@ -58,6 +58,12 @@ export const EXPECTED = {
   patches: 67,
   graph: 30,
   events: 24, uiScheduler: 9, github: 30, intake: 39,
+  releaseLocal: 17,
+  contractPlan: 25,
+  weightsDecay: 16,
+  pathsGuard: 17,
+  projection: 13,
+  performance: 11,
   progression: 22,
   patchesApi: 22,
   rotation: 9,
@@ -119,10 +125,17 @@ export const ROTATION_EST_MS = {
 export const NATIVE_SUITES = [
   // 1. Interne Guards und Rollenrechte.
   { key: 'hooks', script: 'hooks.mjs', expected: EXPECTED.hooks, timeoutMs: 60000, estMs: 2286 },
+  // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
+  // normaler Pfad nicht, und der Grund nennt den Pfad.
+  { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, estMs: 200, gate: true },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
   { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92, gate: true },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
+  // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
+  { key: 'projection', script: 'projection.mjs', expected: EXPECTED.projection, timeoutMs: 60000, estMs: 300, gate: true },
+  // Performance: Profilentscheidung, reduzierte Dauer, Mal-Guard.
+  { key: 'performance', script: 'performance.mjs', expected: EXPECTED.performance, timeoutMs: 60000, estMs: 400, gate: true },
   // P2: SQLite-Trace, SSE-Replay, Client-Dedupe und Gap-Recovery.
   //     07.12.2026 nachgemessen: 11,1–12,1 s (Replay-Block, Herzschlag, Deckel-Signal).
   { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 11700 },
@@ -142,6 +155,8 @@ export const NATIVE_SUITES = [
   { key: 'domain', script: 'domain.mjs', expected: EXPECTED.domain, timeoutMs: 60000, estMs: 35, gate: true },
   // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
   { key: 'release', script: 'releases.mjs', expected: EXPECTED.release, timeoutMs: 120000, estMs: 3029 },
+  // Ohne Remote lokal abschliessen statt blockieren; ohne Repo weiter blocken.
+  { key: 'releaseLocal', script: 'release-local.mjs', expected: EXPECTED.releaseLocal, timeoutMs: 120000, estMs: 5000, gate: true },
   { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
   // 2b. Kopfleiste im echten Browser: Telefon- und Desktop-Breakpoint.
   //     Keine gemessene estMs: der Startwert 0 ist neutral, keine Behauptung.
@@ -153,6 +168,8 @@ export const NATIVE_SUITES = [
   { key: 'modelsUi', script: 'model-pool-ui.mjs', expected: EXPECTED.modelsUi, timeoutMs: 120000, estMs: 2824 },
   // 3c. Gewichtsskalen, Prompt-Budget, Eskalation und Kennzahlen: rein.
   { key: 'weights', script: 'weights.mjs', expected: EXPECTED.weights, timeoutMs: 60000, estMs: 69, gate: true },
+  // Decay-Entscheidung: Coverage-Eintrag, ADR-Datei, Report-Darstellung.
+  { key: 'weightsDecay', script: 'weights-decay.mjs', expected: EXPECTED.weightsDecay, timeoutMs: 60000, estMs: 200, gate: true },
   // 3d. S1: Eine Rangfolge.
   { key: 'fallback', script: 'routing-fallback.mjs', expected: EXPECTED.fallback, timeoutMs: 60000, estMs: 1435 },
   // 3e. S2: keylose Provider; A2: Cooldown beendet den Versuch nicht.
@@ -164,6 +181,8 @@ export const NATIVE_SUITES = [
   { key: 'contractAdvance', script: 'contract-advance.mjs', expected: EXPECTED.contractAdvance, timeoutMs: 180000, estMs: 2403 },
   // 3g2. Gate: Evidenz ist auflösbar, Warnungen schlagen durch.
   { key: 'gate', script: 'contract-gate.mjs', expected: EXPECTED.gate, timeoutMs: 120000, estMs: 1331, gate: true },
+  // Plan-Contract gegen Laufzeit: Stufen, Rollen und die fuenf Rollen-Templates.
+  { key: 'contractPlan', script: 'contract-plan.mjs', expected: EXPECTED.contractPlan, timeoutMs: 60000, estMs: 400, gate: true },
   // 3h. Erschoepfte Route: kein Schluessel ist Exit 3.
   { key: 'exhausted', script: 'routing-exhausted.mjs', expected: EXPECTED.exhausted, timeoutMs: 180000, estMs: 2186 },
   // 3i. Verwaiste Stufe.
@@ -191,7 +210,9 @@ export const NATIVE_SUITES = [
   // 3s. Idle-Kanal: Wecken, Replan, Resume.
   { key: 'idleChannel', script: 'idle-channel.mjs', expected: EXPECTED.idleChannel, timeoutMs: 120000, estMs: 4543 },
   // 3t. Missionsstufen: Evidenz, Rollen-Gate und Abbruch.
-  { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 3899 },
+  // Der Kern der Mission: Release-Gate, Stufen, Marker. War unter Windows nie
+  // startfaehig (`new URL(...).pathname`), jetzt 13,3 s und im Gate.
+  { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 13300, gate: true },
   // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
   { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 300000, estMs: 36958, lock: 'port-7814' },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.

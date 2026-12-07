@@ -3,10 +3,30 @@ function reducedMotionPreference() {
   return matchMedia('(prefers-reduced-motion: reduce)').matches
 }
 
-function baseTier() {
-  const cores = Number(globalThis.navigator?.hardwareConcurrency || 4)
-  const memory = Number(globalThis.navigator?.deviceMemory || 8)
-  return cores <= 2 || memory <= 2 ? 'spar' : 'full'
+// Die Entscheidung als reine Funktion: dieselbe Tabelle gilt im Browser und
+// im Test. `longTaskSpanMs` ist die Spanne der letzten Longtasks, nicht ihre
+// Zahl allein — acht Aufgaben in einem einzigen Burst sind ein Schluckauf,
+// acht ueber mehrere Sekunden sind anhaltende Last.
+export function decideProfile({
+  cores = 4,
+  memory = 8,
+  longTasks = 0,
+  longTaskSpanMs = 0,
+  hidden = false,
+  motion = true,
+} = {}) {
+  let tier = cores <= 2 || memory <= 2 ? 'spar' : 'full'
+  if (longTasks >= 12 || (longTasks >= 8 && longTaskSpanMs >= 2000)) tier = 'not'
+  else if (longTasks >= 3 && tier === 'full') tier = 'spar'
+  const visible = !hidden
+  return {
+    tier,
+    visible,
+    motion,
+    longTasks,
+    effects: visible && motion && tier !== 'not',
+    decorative: visible && motion && tier === 'full',
+  }
 }
 
 function countAnimations() {
@@ -45,19 +65,16 @@ export function createPerformanceController() {
   function calculate() {
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now()
     longTasks = longTasks.filter((at) => now - at < 5000)
-    let tier = baseTier()
-    if (longTasks.length >= 8) tier = 'not'
-    else if (longTasks.length >= 3 && tier === 'full') tier = 'spar'
-    const visible = typeof document === 'undefined' || document.visibilityState !== 'hidden'
-    const motion = !reducedMotionPreference()
-    return {
-      tier,
-      visible,
-      motion,
+    const span = longTasks.length ? Math.max(...longTasks) - Math.min(...longTasks) : 0
+    const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
+    return decideProfile({
+      cores: Number(globalThis.navigator?.hardwareConcurrency || 4),
+      memory: Number(globalThis.navigator?.deviceMemory || 8),
       longTasks: longTasks.length,
-      effects: visible && motion && tier !== 'not',
-      decorative: visible && motion && tier === 'full',
-    }
+      longTaskSpanMs: span,
+      hidden,
+      motion: !reducedMotionPreference(),
+    })
   }
 
   function apply() {

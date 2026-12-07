@@ -36,8 +36,11 @@ async function freePort() {
   return port
 }
 
-const realGit = String(spawnSync('which', ['git'], { encoding: 'utf8' }).stdout || '').trim()
-if (!realGit) {
+// `which git` liefert in Git Bash einen MSYS-Pfad (/ucrt64/bin/git), den Node
+// unter Windows nicht starten kann. `git` ueber PATH ist portabel; GIT_BIN
+// erlaubt einen expliziten Pfad.
+const realGit = process.env.GIT_BIN || 'git'
+if (spawnSync(realGit, ['--version'], { encoding: 'utf8' }).status !== 0) {
   console.log('FAIL  approve.git_missing — kein git im PATH')
   process.exit(1)
 }

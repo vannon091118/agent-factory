@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import os from 'node:os'
-import { pathToFileURL } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-plan-'))
 const dbFile = path.join(dir, 'plan.db')
@@ -108,7 +108,7 @@ try {
   ok('plan.complete_idempotent', completeStepsForStage(missionId, 1, 'plan', 'job-plan-1') === 0)
 
   // --- 6. Neustart: zweiter Prozess, dieselbe DB ---------------------------
-  const planUrl = pathToFileURL(path.resolve(path.dirname(new URL(import.meta.url).pathname), '../lib/mission/plan.mjs')).href
+  const planUrl = pathToFileURL(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lib/mission/plan.mjs')).href
   const script = `
     import { loadPlan } from ${JSON.stringify(planUrl)}
     const plan = loadPlan(${JSON.stringify(missionId)}, 1)

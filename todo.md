@@ -4,6 +4,40 @@ Stand: 2026-12-07. Dieses Dokument führt **offene** Arbeit und den aktuellen
 Stand. Abgeschlossene Aufträge, Belege und die Chronologie stehen in
 [`MILESTONES.md`](MILESTONES.md) — Archiv, keine Aufgabenliste.
 
+## Mission 07.12.2026: Blocker, Contracts, Projektion, Performance
+
+Stand: 07.12.2026. Jede Zeile ist eine Aufgabe aus dem Auftrag, mit dem
+Nachweis, an dem sie gemessen wird. Status wird beim Abschluss gesetzt:
+`offen` → `in Arbeit` → `implementiert` → `geprüft`. „Geprüft“ heißt: ein
+Befehl lief grün, nicht „sieht gut aus“.
+
+| # | Aufgabe | Ort | Akzeptanz | Status |
+|---|---|---|---|---|
+| 1 | Push ohne Remote sauber überspringen | Release-Service, Stage 7 | Ohne Remote kein Fehlschlag der Mission; lokal committet, Push als übersprungen vermerkt | geprüft |
+| 2 | Stage-Contracts angleichen | `factory/contracts/output.json`, `factory/lib/mission/stages.mjs` | Plan-Contract und Laufzeit nennen dieselben Stufen/Rollen; Test hält die Liste | geprüft |
+| 3 | JSON-Templates für 5 Rollen | `factory/contracts/output.json`, `factory/lib/domain/contract.mjs` | Jede der 5 `requiredByRole`-Rollen hat ein maschinenlesbares Template mit Scope und Abnahme | geprüft |
+| 4 | Decay/R7 entscheiden | `factory/lib/weighting.mjs` | Entweder implementiert (mit Test) oder als verbindliche Gap-Notiz dokumentiert — keine halbe Notiz | geprüft |
+| 5 | Factory-Schreibpfade prüfen | `factory/lib/paths.mjs`, `factory/lib/tools.mjs` | Schreibpfade sind eine Quelle; blockierte Pfade liefern einen klaren Grund, keinen stillen Fehlschlag | geprüft |
+| 6 | GitHub-OAuth im Leitstand | `factory/ui/github.js`, `factory/lib/github/*` | Verbinden, Repo, Worktree über die echten Routen; Token nie im Body; offene echte Rechte ehrlich benannt | geprüft |
+| 7 | Projektion kalibrieren | `factory/ui/projection.js` | Vorhersage gegen reale Event-Sequenz geprüft; Abweichung benannt und behoben | geprüft |
+| 8 | Performance-Profile unter Last | `factory/ui/performance.js` | AUTO/FULL/SPAR/NOT, Degradation, `reducedDurationMs`, `syncChildren()` bei Burst geprüft und nachjustiert | geprüft |
+
+## Nachweise
+
+- `npm test` (Gate, inkl. `docs-architektur`)
+- `npm run test:intake` (39)
+- `npm run test:github` (30)
+- Neue/erweiterte Suiten je Aufgabe; Namen stehen im Abschlussbericht.
+
+## Grenzen, die vorher feststehen
+
+- Echte GitHub-Rechte (privates Repo, OAuth-App) sind ohne Token nicht
+  automatisierbar; der Test belegt den Flow gegen Stub/`file://`, die echte
+  Rechteprüfung bleibt ein manueller Schritt und wird so benannt.
+- Performance auf „schwächerer Hardware“ ist ohne Messgerät eine Behauptung;
+  gemessen wird die Entscheidung der Profile (welche Effekte laufen), nicht
+  eine FPS-Zahl.
+
 ## Aktueller Stand (2026-12-07)
 `npm test` ist ein **60-Sekunden-Gate**: nur Suiten mit `gate: true` aus
 `factory/test/suites.mjs` (Domain, Gewichte, Patch-Engine, Graph, Contract-Gate,
@@ -23,19 +57,20 @@ Erwartungen, Fälle, Timeouts und Sperren; `factory/test/verify.mjs` fährt sie
 mit begrenztem Worker-Pool; `factory/test/runner-gate.mjs` besitzt die
 Grün/Rot-Entscheidung. Gemessen: 214 s → aktueller Stand im
 [Messblock](docs/audits/testkette/runner-messung.md) (maschinenlesbar:
-[`metrics.json`](docs/audits/testkette/metrics.json)). Der volle native Lauf
-(`npm run test:deep`) bleibt rot: `mission` blockt am Release-Gate ohne Git-Remote
-(`release-service.mjs:99-107`, beide FAILs); ein Lauf mit echtem Remote ist
-nicht belegt. `release`/`release-api`/`responsive` sind Umgebungslücken (`gh`/Chromium
+[`metrics.json`](docs/audits/testkette/metrics.json)). Der volle native Lauf (`npm run test:deep`) ist noch nicht neu gemessen; der
+bekannte `mission`-Blocker am Release-Gate ohne Git-Remote ist behoben (lokal
+committen, Push `skipped`, Mission `complete`; `test:release:local` 17/17).
+Ein Lauf mit echtem GitHub-Remote bleibt unbelegt. `release`/`release-api`/`responsive` sind Umgebungslücken (`gh`/Chromium
 fehlen).
 `npm run test:docs` prüft den Messblock und die Drift-Regel.
 
 Control Plane und main sind zusammengeführt (main `0bc2a4e`, Merge folgt in
-`factory/lib/orchestrator.mjs`). Ist-Stand nach dem zweiten Batch: `verify.mjs` exit 0 mit
-**1003 erwarteten**, 982 grünen PASS und 3 Umgebungslücken (`release`/`releaseApi`/
-`responsive`); e2e 80/80; `scheduler` 25/25, `recovery` 18/18,
-`delegation` 39/39, `control-plane-e2e` 13/13. Die Testkette bleibt die aus #46 (`suites.mjs`), die neuen
-Control-Plane-Suiten stehen als Einträge darin, nicht als zweiter Runner.
+`factory/lib/orchestrator.mjs`). Ist-Stand der Gate-Kette: `verify.mjs` exit 0 mit
+**313 erwarteten** und 313 grünen PASS; `release`/`releaseApi`/`responsive` sind
+Umgebungslücken im Tiefenlauf (`gh`/Chromium). e2e 80/80; `scheduler` 25/25,
+`recovery` 18/18, `delegation` 39/39, `control-plane-e2e` 13/13. Die Testkette bleibt
+die aus #46 (`suites.mjs`), die neuen Suiten stehen als Einträge darin, nicht als
+zweiter Runner. `mission` und `release-local` sind jetzt Gate-Suiten.
 
 ### Control Plane — Batch-Stand (Branch, lokal)
 
@@ -141,7 +176,7 @@ Liste. Herkunft jeweils über dem Block.
 
 **Aus „Ein Standardlauf, ein Ergebnis (historisch, Stand vor S1)“**
 
-- [ ] Offene Testgrenzen (nicht Teil von `npm test`/Pre-Push): `test:missions` liest den Diff des echten Repos und ist nach einem cleanen Commit ohne eigenes Fixture rot; `test:delegation` ist am Basisstand ebenfalls rot (Pool-Fixierung, `FACTORY_MODEL` ist Präferenz statt Pin) und `factory/test/mission.mjs` bricht auf Windows an `new URL(...).pathname` (`/C:/` plus `%20`). Beides ist patchunabhängig und vor einem Gate-Einbau zu isolieren.
+- [x] Windows-Pfadfehler in `factory/test/mission.mjs` und `plan-lifecycle.mjs` behoben (`fileURLToPath`); `mission` läuft 30/30 und ist im Gate, `plan-lifecycle` 32/32 im Tiefenlauf. Offen bleiben `test:missions` (Diff des echten Repos) und `test:delegation` (Pool-Fixierung).
 
 **Aus „Live-Instanz“**
 

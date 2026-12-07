@@ -95,6 +95,19 @@ export const CHOREOGRAPHIES = Object.freeze({
   ],
 })
 
+// Dauer und Verzoegerung eines Choreografie-Schritts. `spar` und `not`
+// fahren die reduzierte Dauer, nicht nur Reduced-Motion: sonst laufen auf
+// schwacher Hardware die vollen 700-ms-Spuren, waehrend die Stufe schon
+// gedrosselt ist. `overloaded` skaliert nur im vollen Profil.
+export function stepTiming(step, { reducedMotion = false, tier = 'full', overloaded = false } = {}) {
+  const compact = reducedMotion || tier !== 'full'
+  const durationMs = compact
+    ? step.reducedDurationMs
+    : Math.round(step.durationMs * (overloaded ? 0.65 : 1))
+  const delayScale = reducedMotion ? 0.4 : compact ? 0.65 : overloaded ? 0.65 : 1
+  return { durationMs, delayMs: Math.round(step.delayMs * delayScale), compact }
+}
+
 export function priorityForClass(eventClass) {
   if (eventClass === 'job.failed') return PRIORITIES.critical
   if (eventClass === 'job.completed' || eventClass === 'release.gate' || eventClass === 'mission.stage' || eventClass === 'progression.level_up') {
@@ -300,7 +313,6 @@ export function createAnimationScheduler({
     const steps = CHOREOGRAPHIES[item.eventClass] || CHOREOGRAPHIES['status.change']
     const limit = currentLimit()
     const overloaded = pending.length >= limit || lastQueueLatencyMs > 180
-    const durationScale = reducedMotion ? 1 : overloaded ? 0.65 : 1
 
     const entry = {
       id: item.id,
@@ -326,8 +338,9 @@ export function createAnimationScheduler({
 
     let maxEnd = 0
     for (const step of steps) {
-      const rawDur = reducedMotion ? step.reducedDurationMs : Math.round(step.durationMs * durationScale)
-      const delay = reducedMotion ? Math.round(step.delayMs * 0.4) : Math.round(step.delayMs * durationScale)
+      const timing = stepTiming(step, { reducedMotion, tier, overloaded })
+      const rawDur = timing.durationMs
+      const delay = timing.delayMs
       const end = delay + rawDur
       if (end > maxEnd) maxEnd = end
 

@@ -55,8 +55,11 @@ function paintStatus(status) {
   line.textContent = !status.configured
     ? 'OAuth nicht konfiguriert: GITHUB_CLIENT_ID und GITHUB_CLIENT_SECRET fehlen'
     : status.connected ? 'verbunden als ' + status.login : 'nicht verbunden'
-  $('gh-connect').disabled = status.connected
+  // Ohne Client-ID/Secret waere der Klick ein leeres Popup plus Fehlertext.
+  // Der Zustand steht schon in der Statuszeile; der Knopf ist dann tot.
+  $('gh-connect').disabled = status.connected || !status.configured
   $('gh-logout').disabled = !status.connected
+  $('gh-refresh').disabled = !status.configured && !status.connected
   $('gh-repos').innerHTML = (status.repos || []).map(repoRow).join('') ||
     '<p class="meta">Kein Repository verbunden.</p>'
 }

@@ -1,6 +1,31 @@
 const arrayOf = (value) => Array.isArray(value) ? value : []
 const objectOf = (value) => value && typeof value === 'object' ? value : {}
 
+// Der Status liefert `missions` als Zusammenfassung mit `current` (siehe
+// /api/status -> missionSummary). Die Projektion darf sich darauf nicht
+// verlassen: fehlt `stageIndex`, ist `NaN === NaN` falsch und jedes Update
+// feuert ein Stufen-Event. Deshalb wird die Form hier einmal festgelegt.
+function normalizeMission(value) {
+  const mission = objectOf(value)
+  if (!mission.id) return null
+  const index = Number(mission.stageIndex)
+  return {
+    ...mission,
+    id: String(mission.id),
+    stageIndex: Number.isFinite(index) ? Math.max(0, Math.trunc(index)) : 0,
+  }
+}
+
+function normalizeMissions(value) {
+  const missions = objectOf(value)
+  return {
+    running: Number(missions.running) || 0,
+    blocked: Number(missions.blocked) || 0,
+    complete: Number(missions.complete) || 0,
+    current: normalizeMission(missions.current),
+  }
+}
+
 function normalizeStatus(value) {
   const status = objectOf(value)
   const board = objectOf(status.board)
@@ -11,6 +36,7 @@ function normalizeStatus(value) {
     dynamic: arrayOf(status.dynamic),
     runningJobs: arrayOf(status.runningJobs),
     waitingJobs: arrayOf(status.waitingJobs),
+    missions: normalizeMissions(status.missions),
     board: { ...board },
   }
 }
@@ -119,7 +145,11 @@ function boardEvents(previous, next) {
 function missionEvent(previous, next) {
   const before = previous?.current
   const after = next?.current
-  if (!before || !after || before.id !== after.id || Number(before.stageIndex) === Number(after.stageIndex)) return null
+  // Ohne laufende Mission gibt es nichts zu melden; eine beendete Mission ist
+  // kein Stufenwechsel. Wechselt die ID, ist es dieselbe Stufe einer neuen
+  // Mission und damit ein neues Ereignis.
+  if (!after?.id) return null
+  if (before?.id === after.id && Number(before.stageIndex) === Number(after.stageIndex)) return null
   return {
     type: 'mission.stage',
     id: 'mission:' + after.id + ':' + after.stageIndex,

@@ -242,3 +242,11 @@ Zwei Eigenschaften, die man kennen muss:
 Die Reject-Quote beschreibt, wie sauber die Contracts sind, die **ankamen**; ein Modell
 ohne jeden Contract liegt bei `contractValidity 0.5` und wird über `reliability` und
 `availability` bestraft, nicht über diese Dimension.
+
+## Entschieden: kein persistenter Notiz-Decay
+
+`session_notes.weight` bleibt der gespeicherte Wert; Rezenz und Evidenz wirken nur im
+Lese-Rang (`noteScore()`, Halbwertszeit 7 Tage). Begründung, Konsequenzen und die
+Bedingung für eine Neubewertung stehen in
+[`docs/entscheidungen/decay-r7.md`](entscheidungen/decay-r7.md). Der Punkt
+`context.note` in `weightCoverage()` steht deshalb auf `decided`, nicht auf `partial`.

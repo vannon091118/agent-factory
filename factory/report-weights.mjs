@@ -186,7 +186,9 @@ console.log('')
 console.log('| Punkt | Zustand | Beleg / Lücke |')
 console.log('| --- | --- | --- |')
 for (const spot of weightCoverage()) {
-  console.log(`| ${spot.id} | ${spot.state} | ${spot.proof || spot.gap || ''} |`)
+  const detail = spot.proof || spot.gap || ''
+  const decision = spot.decision ? ` — Entscheidung: ${spot.decision}` : ''
+  console.log(`| ${spot.id} | ${spot.state} | ${detail}${decision} |`)
 }
 console.log('')
 console.log('## 3. Kennzahlen')

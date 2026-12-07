@@ -240,8 +240,13 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   prüft Contract, `scope`/`acceptance`, für Fachstufen `evidence` und die Kind-Contracts,
   bevor sie die nächste Stufe startet. Die Push-Stufe erzeugt ein persistentes Release mit
   Diff und Destill-Evidenz; die Mission steht `awaiting_release`, bis ein Mensch Commit/Push
-  (optional PR/Merge) freigibt. Ohne Repo/Remote oder bei geschützten Pfaden bleibt das
-  Release `blocked`, niemals ein stiller Erfolg. Nach menschlichem Push/PR laufen Destill,
+  (optional PR/Merge) freigibt. Ohne Git-Repo oder bei geschützten Pfaden bleibt das
+  Release `blocked`, niemals ein stiller Erfolg. Fehlt nur der **Remote**, blockiert es
+  nicht: der Baum wird lokal committet, der Push als `skipped` mit Grund vermerkt, die
+  Mission abgeschlossen — Stage 7 hat dann nichts zu tun, nicht versagt. Der lokale Commit
+  läuft auch im `manual`-Modus: ohne Remote gibt es keinen Push, den ein Mensch freigeben
+  könnte; die Alternative wäre ein Release, das auf einen Knopf wartet, den es nicht gibt.
+  Nach menschlichem Push/PR laufen Destill,
   gewichtetes Self-Improvement und Cleanup/Tree-Validierung parallel im Hintergrund; ohne
   Tests. `manual` ist Default; `autonomous` pusht nur auf einem Arbeitsbranch und wartet
   danach auf den PR-Button.
@@ -556,10 +561,10 @@ Prozessende auf. Ein gesetztes `COMPOSE_PROJECT_NAME` wird nicht uebernommen. `n
 fuehrt alle **neun** Rotationsfaelle, alle **acht** Docker-Faelle und danach den echten
 Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..7`
 oder eine Fall-ID moeglich. `npm test` laeuft nativ: ohne Docker druckt der Lauf
-`SKIP docker_e2e`; gruen ist er nur ohne offenen echten Fehlschlag (aktuell rot:
-`mission`, weil das Release-Gate ohne Git-Remote blockt
-(`release-service.mjs:99-107`; ein Lauf mit echtem Remote ist nicht belegt), plus
-die geprobten `gh`-/Chromium-Luecken). `FACTORY_DOCKER_E2E=0` laesst die Docker-Abnahme aus
+`SKIP docker_e2e`; gruen ist er ohne offenen echten Fehlschlag (313/313 im Gate,
+`mission` eingeschlossen: ohne Git-Remote wird lokal committet und der Push als
+`skipped` vermerkt; ein Lauf mit echtem GitHub-Remote bleibt unbelegt). `release` /
+`release-api` / `responsive` brauchen `gh`/Chromium und bleiben Umgebungsluecken. `FACTORY_DOCKER_E2E=0` laesst die Docker-Abnahme aus
 (sie laeuft nur mit `--docker` bzw. `FACTORY_DOCKER_E2E=1`), und nichts erzwingt sie. Der
 Rotationszähler liegt in `os.tmpdir()`.
 
