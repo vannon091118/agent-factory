@@ -21,7 +21,7 @@ import { activeProvider, activeProviderId, providerStatus, modelIsValid } from '
 import { modelScores } from './lib/model-router.mjs'
 import { createSession, listSessions, getSession, closeSession, sessionDigest } from './lib/session-repo.mjs'
 import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from './lib/mission.mjs'
-import { previewIntake, runIntake } from './lib/intake.mjs'
+import { classifyLane, runIntake } from './lib/intake.mjs'
 import { configView } from './lib/config-view.mjs'
 import { listWorkspaces } from './lib/workspaces.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
@@ -503,7 +503,7 @@ async function handle(req, res) {
   // der Client muss keine Line raten, kann sie aber mit `mode` erzwingen.
   if (route === '/api/intake/preview' && req.method === 'POST') {
     requireSameOrigin(req)
-    return json(res, 200, previewIntake(await bodyOf(req)))
+    return json(res, 200, classifyLane(await bodyOf(req)))
   }
 
   if (route === '/api/intake' && req.method === 'POST') {

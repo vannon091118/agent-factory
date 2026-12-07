@@ -54,6 +54,20 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
   }
 
   function wire() {
+    // Eine Payload fuer Badge und Submit. Zwei Payloads waren zwei
+    // Wahrheiten: der Badge sah die Default-Rolle, der Submit nicht.
+    const intakePayload = (task) => {
+      const role = $('role').value
+      const mode = role && role !== 'orchestrator' ? 'quick' : ''
+      return {
+        task,
+        context: $('context').value,
+        workspace: $('workspace').value || '',
+        role: mode ? role : '',
+        mode,
+      }
+    }
+
     // Lane-Vorschau: dieselbe Klassifikation wie der Submit, nur ohne Folgen.
     // Der Badge ist eine Anzeige, keine zweite Wahrheit — der Server entscheidet.
     let laneTimer = null
@@ -75,7 +89,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
           const data = await api('/api/intake/preview', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ task, role: $('role').value }),
+            body: JSON.stringify(intakePayload(task)),
           })
           if (seq !== laneSeq) return
           badge.dataset.lane = data.lane
@@ -92,8 +106,6 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
     $('jobform').addEventListener('submit', async (e) => {
       e.preventDefault()
       try {
-        const role = $('role').value
-        const workspace = $('workspace').value || ''
         const task = $('task').value.trim()
         if (!task) { toast('Auftrag fehlt'); $('task').focus(); return }
         // Jeder Turn gehoert zu einer Session. Fehlt die Auswahl, entsteht sie aus
@@ -108,18 +120,10 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         // Ein Eingang, drei Lines: der Server entscheidet (und sagt warum).
         // Eine explizit gewaehlte Rolle bleibt ein einzelner Job; der
         // Orchestrator startet weiter die Mission.
-        const mode = role && role !== 'orchestrator' ? 'quick' : ''
         const created = await api('/api/intake', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            task,
-            context: $('context').value,
-            sessionId,
-            workspace,
-            role: mode ? role : '',
-            mode,
-          }),
+          body: JSON.stringify({ ...intakePayload(task), sessionId }),
         })
         $('task').value = ''
         $('context').value = ''

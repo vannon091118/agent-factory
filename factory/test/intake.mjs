@@ -51,6 +51,24 @@ ok('lane.small_task_is_quick',
   lane({ task: 'fix typo in README' }) === 'quick',
   reason({ task: 'fix typo in README' }))
 
+// Eine Frage bleibt eine Frage, bis der Umfang sie zur Recherche macht.
+ok('lane.question_326_is_chat',
+  lane({ task: `Warum ist der Job rot? ${'Er lief gegen eine Wand. '.repeat(14)}` }) === 'chat',
+  `len=${`Warum ist der Job rot? ${'Er lief gegen eine Wand. '.repeat(14)}`.length}`)
+
+// Der Kontext ist Rahmen, kein Umfang.
+ok('lane.context_does_not_flip_question',
+  lane({ task: 'Was ist 2+2?', context: 'x'.repeat(700) }) === 'chat',
+  reason({ task: 'Was ist 2+2?', context: 'x'.repeat(700) }))
+
+// Hoeflichkeit ist kein Auftrag: kein editor-Job fuer "Danke".
+ok('lane.greeting_is_chat',
+  lane({ task: 'Hi' }) === 'chat' && lane({ task: 'Danke!' }) === 'chat' && lane({ task: 'ok' }) === 'chat')
+
+let chatCap = ''
+try { classifyLane({ task: 'x'.repeat(700), mode: 'chat' }) } catch (error) { chatCap = error.code }
+ok('lane.explicit_chat_has_cap', chatCap === 'bad_request', `code=${chatCap}`)
+
 // Chat hat keine Werkzeuge: ein Dateibezug braucht einen Job.
 ok('lane.code_is_not_chat',
   lane({ task: 'was steht in factory/config.json?' }) === 'quick',
@@ -90,12 +108,27 @@ ok('run.chat_has_no_job', seen.enqueue === 0 && seen.mission === 0 && !('job' in
 let quickInput = null
 const quickRun = await runIntake({ task: 'fix typo in README' }, {
   enqueue: async (input) => { quickInput = input; return { id: 'job-1' } },
+  createSession: () => ({ id: 'session-auto' }),
+  closeSession: () => { throw new Error('close haette nicht laufen duerfen') },
   answer: async () => { throw new Error('chat haette nicht laufen duerfen') },
   startMission: async () => { throw new Error('mission haette nicht laufen duerfen') },
 })
 ok('run.quick_enqueues_editor',
-  quickRun.lane === 'quick' && quickInput.role === 'editor' && quickInput.task === 'fix typo in README' && quickRun.job.id === 'job-1',
-  `role=${quickInput.role}`)
+  quickRun.lane === 'quick' && quickInput.role === 'editor' && quickInput.task === 'fix typo in README'
+    && quickInput.sessionId === 'session-auto' && quickRun.job.id === 'job-1',
+  `role=${quickInput.role}, session=${quickInput.sessionId}`)
+
+// Scheitert das Einreihen, bleibt keine leere aktive Session liegen.
+let closed = ''
+let failedEnqueue = ''
+try {
+  await runIntake({ task: 'fix typo' }, {
+    enqueue: async () => { throw Object.assign(new Error('Queue voll'), { code: 'conflict' }) },
+    createSession: () => ({ id: 'session-muell' }),
+    closeSession: (id) => { closed = id },
+  })
+} catch (error) { failedEnqueue = error.code }
+ok('run.quick_failure_closes_session', failedEnqueue === 'conflict' && closed === 'session-muell', `closed=${closed}`)
 
 let roleInput = null
 await runIntake({ task: 'fix typo', role: 'test-agent' }, {
@@ -106,6 +139,7 @@ ok('run.quick_keeps_role', roleInput.role === 'test-agent', `role=${roleInput.ro
 let missionInput = null
 const missionRun = await runIntake({ task: 'Refactor die Auth-Schicht', context: 'Zusatz' }, {
   startMission: async (input) => { missionInput = input; return { mission: { id: 'm-1' }, job: { id: 'j-1' } } },
+  createSession: () => ({ id: 'session-mission' }),
   enqueue: async () => { throw new Error('quick haette nicht laufen duerfen') },
   answer: async () => { throw new Error('chat haette nicht laufen duerfen') },
 })
@@ -203,6 +237,15 @@ try {
 
   const previewBad = await post('/api/intake/preview', { task: '' })
   ok('route.preview_rejects_empty', previewBad.status === 400, `status=${previewBad.status}`)
+
+  // Badge und Submit muessen bei derselben Eingabe dieselbe Lane nennen. Der
+  // UI-Default schickt im Select `orchestrator`, im Submit aber role: ''.
+  const question = 'Was ist die Hauptstadt von Frankreich?'
+  const previewDefault = await post('/api/intake/preview', { task: question, role: '', mode: '' })
+  const submitDefault = await post('/api/intake', { task: question, role: '', mode: '' })
+  ok('route.preview_matches_submit',
+    previewDefault.body.lane === submitDefault.body.lane && previewDefault.body.lane === 'chat',
+    `preview=${previewDefault.body.lane}, submit=${submitDefault.body.lane}`)
 
   const quick = await post('/api/intake', { task: 'fix typo in README', mode: 'quick' })
   const quickJob = quick.body.job?.id ? await call(`/api/jobs/${quick.body.job.id}`) : { body: {} }

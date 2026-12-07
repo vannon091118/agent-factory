@@ -349,9 +349,9 @@ Der Composer fährt nicht mehr jede Anfrage durch die siebenstufige Mission.
 
 | Lane | Was läuft | Wann |
 |---|---|---|
-| `chat` | eine Modellantwort, kein Job, keine Mission, **keine Werkzeuge** | kurze Frage ohne Datei-/Codebezug (≤ 280 Zeichen) |
-| `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | kurzer Auftrag oder Dateibezug (≤ 280 Zeichen) |
-| `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | Umfang > 600 Zeichen, > 5 Zeilen, Codeblock oder Schlüsselwort (Plan, Refactor, Migration, Release, Audit …) |
+| `chat` | eine Modellantwort, kein Job, keine Mission, **keine Werkzeuge** | Frage ohne Datei-/Codebezug bis 600 Zeichen; auch „Hi“/„Danke“ |
+| `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | kurzer Auftrag oder Dateibezug bis 280 Zeichen |
+| `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | Auftrag > 600 Zeichen, > 5 Zeilen, Codeblock oder Schlüsselwort (Plan, Refactor, Migration, Release, Audit …) |
 
 Die Antwort enthält `lane` und `reason`; `POST /api/intake/preview` liefert nur
 die Entscheidung für den Badge im Composer. `mode: "chat"|"quick"|"mission"`
@@ -365,13 +365,22 @@ Provider-Fallbacks wie ein Job, aber mit `maxSteps: 0`: keine Werkzeuge, kein
 Contract, keine Abschlussfloskel. Deshalb ist eine Frage mit Dateibezug keine
 Direktantwort — sie sieht keine Datei und würde raten; sie geht als `quick` raus.
 
+Der Umfang zählt aus dem Auftrag, nicht aus dem Kontextrahmen: sonst macht ein
+langer Kontext aus „Was ist 2+2?“ eine Mission. Ein Dateibezug im Kontext
+bleibt dagegen ein Werkzeugbedarf und geht als `quick` raus. `mode: "chat"`
+ist auf dieselben 600 Zeichen/5 Zeilen gedeckelt — ein erzwungener Chat ist
+kein Freibrief für einen 300-kB-Prompt.
+
 Grenze, ehrlich: Die Einordnung ist eine Heuristik auf Text, keine Semantik.
 „Refactor“ in einer Frage landet in der Mission, ein flapsig formulierter
 Großauftrag unter 280 Zeichen als `quick`. Der Badge zeigt die Entscheidung vor
-dem Absenden, `mode` korrigiert sie danach — ohne Rate-Runde.
+dem Absenden, `mode` korrigiert sie danach — ohne Rate-Runde. Badge und Submit
+laufen über dieselbe Payload und dieselbe Klassifikation; der Test
+`route.preview_matches_submit` hält das fest.
 
-Belege: `npm run test:intake` (27 Prüfungen: Klassifikation, Verzweigung,
-Preview, Quick-Job, Mission, Direktantwort gegen den lokalen Provider-Stub).
+Belege: `npm run test:intake` (33 Prüfungen: Klassifikation, Badge/Submit-
+Parität, Verzweigung, Session-Aufräumen, Preview, Quick-Job, Mission,
+Direktantwort gegen den lokalen Provider-Stub).
 
 ## GitHub-Konnektor
 
