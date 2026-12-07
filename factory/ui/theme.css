@@ -868,6 +868,50 @@ pre {
 .release-status { color: var(--warn); font-size: var(--fs-data); min-height: 16px; }
 .release-status.bad { color: var(--bad); }
 
+/* ---------- Alle Vorgaenge: die Vollansicht ---------- */
+/* Das Fenster steht ueber der Werkstatt, damit die Buehne im Rueckstand
+   sichtbar bleibt: die Vollansicht ist ein Blick auf den Bestand, kein
+   Umbau des Bildes. */
+/* Der Hintergrund bleibt erkennbar: die Werkstatt steht hinter dem Fenster
+   und ist noch zu sehen. Das Fenster ist ein Blick auf den Bestand, kein
+   Umbau des Bildes. */
+.jobs-overlay { background: rgba(14, 9, 6, 0.52); backdrop-filter: blur(3px); }
+.jobs-window { width: min(1240px, 96vw); }
+.jobs-window header .hint { margin-left: auto; }
+.jobs-window header .ghost { margin-left: 8px; }
+.jobs-body { overflow: auto; padding: 0 0 10px; }
+
+.jtab { width: 100%; border-collapse: collapse; font-size: var(--fs-data); }
+.jtab th {
+  position: sticky; top: 0; z-index: 1;
+  text-align: left; font-weight: var(--fw-2);
+  font-size: var(--fs-label); letter-spacing: var(--track-label); text-transform: uppercase;
+  color: var(--dim);
+  padding: 9px 12px;
+  background: linear-gradient(180deg, rgba(58, 42, 31, 0.98), rgba(44, 32, 24, 0.98));
+  border-bottom: 1px solid var(--hair);
+  white-space: nowrap;
+}
+.jtab td {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--hair2);
+  color: var(--paper);
+  vertical-align: middle;
+}
+.jtab tr.jrow { cursor: pointer; transition: background 0.16s ease; }
+.jtab tr.jrow:hover { background: rgba(84, 61, 45, 0.5); }
+.jtab tr.jrow:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+.jtab .jwho { display: flex; align-items: center; gap: 8px; }
+.jtab .jrole { color: var(--muted); letter-spacing: 0.03em; white-space: nowrap; }
+.jtab .jid { color: var(--dim); white-space: nowrap; }
+.jtab .jid b { color: var(--paper); font-weight: var(--fw-2); }
+.jtab .jid .from { font-style: normal; color: var(--faint); }
+.jtab .jwhy { color: var(--muted); max-width: 320px; }
+.jtab .jwhy.none { color: var(--faint); }
+.jtab .jnum { color: var(--dim); font-variant-numeric: var(--num-tabular); text-align: right; white-space: nowrap; }
+.jtab .jphase { width: 96px; }
+.jempty { padding: 26px 18px; color: var(--faint); font-family: var(--serif); font-style: italic; }
+
 /* ---------- Toast ---------- */
 
 .toast {

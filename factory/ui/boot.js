@@ -4,6 +4,7 @@
 import { $, esc, api } from '/ui/core.js'
 import { clock } from '/ui/format.js'
 import { closeRelease } from '/ui/release.js'
+import { closeJobTable } from '/ui/jobtable.js'
 
 export function createBoot({
   view, refresh, refreshTrace, addEvent, openJob, openThread, closeDrawer, setLastEventId,
@@ -49,7 +50,7 @@ export function createBoot({
     document.addEventListener('keydown', (e) => {
       if (e.target.matches('input, textarea, select')) {
         // Ein offenes Freigabefenster schliesst auch aus dem Commit-Feld.
-        if (e.key === 'Escape' && !closeRelease()) e.target.blur()
+        if (e.key === 'Escape' && !closeRelease() && !closeJobTable()) e.target.blur()
         return
       }
       if (e.key === 'Enter' && e.target.dataset?.job) { openJob(e.target.dataset.job); return }
@@ -59,7 +60,7 @@ export function createBoot({
         return
       }
       if (e.key === '/') { e.preventDefault(); $('task').focus() }
-      if (e.key === 'Escape') { closeDrawer(); closeRelease() }
+      if (e.key === 'Escape') { closeDrawer(); closeRelease(); closeJobTable() }
       if (e.key === 'r') refresh()
       if (e.key === 'p') $('pause').click()
       if (e.key === '1') $('p-net').scrollIntoView({ block: 'start' })

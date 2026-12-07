@@ -14,6 +14,7 @@ import { createAmbient } from '/ui/ambient.js'
 import { swarmScene } from '/ui/scene.js'
 import { createBridgeFeed } from '/ui/bridges.js'
 import { teamView, teamHeadline, teamGrowth, teamRow, teamDetail } from '/ui/team.js'
+import { createJobTable } from '/ui/jobtable.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
 const statusCache = { jobs: [], status: null, routing: null, board: null }
@@ -58,6 +59,9 @@ const ambient = createAmbient()
 // Die Ereigniskarten: dieselben Belegstuecke, aber schwebend ueber der
 // Buehne. Der Feed haelt, welche Karte schon stand.
 const bridges = createBridgeFeed()
+// Die Vollansicht: alle Vorgaenge in einer Tabelle, wenn das Panel
+// zu klein ist, um sie zu zeigen.
+const jobtable = createJobTable({ openJob: openJobDelegated })
 // Signaturen: der Strom der UI laeuft im Sekundentakt. Nur neu zeichnen, was
 // sich geaendert hat, sonst flackern Bilder und Text.
 let ambientSig = ''
@@ -113,6 +117,7 @@ async function refresh() {
     paintAmbient()
     paintTeam(status, board)
     renderJobs(status, routing)
+    jobtable.update(status, routing)
     renderMission(status.missions, status)
     renderBoard(board)
     renderRouting(routing, view)
@@ -261,6 +266,7 @@ $('team-toggle').addEventListener('click', () => {
 
 chats.wire()
 jobform.wire()
+jobtable.wire()
 studio.mount()
 
 api('/api/roles').then((d) => jobform.syncRoles(d.roles || [])).catch((error) => toast('Rollen nicht geladen: ' + error.message))

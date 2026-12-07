@@ -145,6 +145,7 @@
     <div class="phead">
       <h2>Vorgänge</h2>
       <span class="count" id="job-count">—</span>
+      <button class="ghost" id="jobs-all" type="button">alle</button>
       <span class="hint">Klick öffnet die Akte</span>
     </div>
     <div id="jobs" class="rows"></div>
@@ -266,6 +267,22 @@
       <div class="release-status" id="release-status" role="status"></div>
       <div class="release-actions" id="release-actions"></div>
     </div>
+  </div>
+</div>
+
+<!-- Die Vollansicht aller Vorgänge: ein Fenster ueber der Werkstatt, in dem
+     jeder Vorgang eine Zeile hat. Das Panel unten zeigt nur, was hineinpasst. -->
+<div class="release-overlay jobs-overlay" id="jobtable-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="jobtable-title">
+  <div class="release-window jobs-window">
+    <header>
+      <div>
+        <span class="label">Vorgänge</span>
+        <h2 id="jobtable-title">Alle Vorgänge</h2>
+      </div>
+      <span class="hint" id="jobtable-meta">—</span>
+      <button class="ghost" id="jobtable-close" type="button">schließen</button>
+    </header>
+    <div class="jobs-body" id="jobtable-body"></div>
   </div>
 </div>
 
