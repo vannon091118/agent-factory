@@ -28,7 +28,7 @@ export function configureJobQueue(hooks = {}) {
   return runtime
 }
 
-function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null }) {
+function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null }) {
   if (!role || !task) throw Object.assign(new Error('role und task sind Pflicht'), { code: 'bad_request' })
   let cleanWorkspace = ''
   if (sessionId) {
@@ -75,6 +75,8 @@ function queuedJob({ id = null, role, task, context = '', model, threadId = null
     // dieselbe Kennung. Der UNIQUE-Index `jobs_dedupe` ist die Durchsetzung,
     // nicht ein zweites SELECT im Handler.
     dedupeKey: dedupeKey ? String(dedupeKey).slice(0, 200) : null,
+    // Ein Batch ist eine Adresse fuer "diese Welle", kein eigener Job-Zustand.
+    batchId: batchId ? String(batchId) : null,
     threadId,
     state: 'queued',
     createdAt: nowIso(),
@@ -159,11 +161,28 @@ export async function enqueueBatch(inputs = [], options = {}) {
 // validiert und schreibt synchron; sie darf nicht ausserhalb von tx() laufen.
 function enqueueBatchInTx(inputs = []) {
   const list = Array.isArray(inputs) ? inputs : [inputs]
-  const jobs = list.map((input) => queuedJob(input || {}))
+  // Eine Welle bekommt eine Adresse. Gemischte Missionen/Revisionen sind kein
+  // Batch: dann bleibt die Zeile ohne Bindung, statt eine falsche zu behaupten.
+  const missionId = list[0]?.missionId || null
+  const revision = list[0]?.revision ?? null
+  const uniform = list.every((input) => (input?.missionId || null) === missionId
+    && (input?.revision ?? null) === revision)
+  const batchId = list.length ? newId('batch') : null
+  if (batchId) {
+    run(
+      'INSERT INTO batches(id, mission_id, revision, state, created_at) VALUES (?, ?, ?, ?, ?)',
+      batchId,
+      uniform ? missionId : null,
+      uniform ? revision : null,
+      'open',
+      nowIso(),
+    )
+  }
+  const jobs = list.map((input) => queuedJob({ ...(input || {}), batchId: input?.batchId || batchId }))
   for (const job of jobs) {
     run(
-      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id, mission_id, revision, acceptance, dedupe_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id, mission_id, revision, acceptance, dedupe_key, batch_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       job.id,
       runtime.runId(),
       job.role,
@@ -181,6 +200,7 @@ function enqueueBatchInTx(inputs = []) {
       job.revision,
       job.acceptance,
       job.dedupeKey,
+      job.batchId,
     )
   }
   return jobs

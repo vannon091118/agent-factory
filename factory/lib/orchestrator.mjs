@@ -16,7 +16,11 @@ import { emitEvent } from './events/emit.mjs'
 import { raiseEscalation } from './escalations.mjs'
 import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
 import { chat } from './llm.mjs'
-import { flushRouting, modelConfig } from './router.mjs'
+import { flushRouting, modelConfig, providerCapacity, rpmLimitFor } from './router.mjs'
+import os from 'node:os'
+import {
+  acquireWorkspaceLock, candidateProblem, capacityWorkers, nextCandidate, releaseWorkspaceLock,
+} from './orchestrator/scheduler.mjs'
 import { activeProvider, activeProviderId } from './providers.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
 import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './model-router.mjs'
@@ -68,7 +72,7 @@ import {
   wakesManager, configureManager,
 } from './orchestrator/manager.mjs'
 import { managerHeartbeat } from './orchestrator/heartbeat.mjs'
-import { claimLease, reconcile, releaseLease, renewLease } from './orchestrator/recovery.mjs'
+import { LEASE_MS, claimLease, reconcile, releaseLease, renewLease } from './orchestrator/recovery.mjs'
 import { adjustRole, configureRoleMode } from './orchestrator/role-mode.mjs'
 export { inboxRows, inboxNote, wakesManager } from './orchestrator/manager.mjs'
 export { fitPromptText } from './orchestrator/prompt.mjs'
@@ -883,19 +887,72 @@ export function jobRunnableProblem(job = {}) {
   return null
 }
 
+// Ein Job, der wegen Abhaengigkeit oder einer kaputten Vorgaengerkette nicht
+// starten darf, wird sichtbar blockiert — mit Protokoll und Eskalation, nicht
+// still liegen gelassen.
+async function blockQueuedJob(row, reason, traceType) {
+  const blocked = transition(row.id, 'block', {
+    exit: JOB_EXIT.blockedBeforeStart,
+    error: `nicht gestartet: ${reason}`,
+    finished_at: nowIso(),
+  })
+  if (!blocked.changed) return
+  await trace(traceType, {
+    jobId: row.id,
+    role: row.role,
+    reason,
+    missionId: row.mission_id || null,
+  })
+  try {
+    const cause = `job_blocked_unsafe:${row.id}:${reason}`
+    const already = get(
+      `SELECT id FROM escalations WHERE state = 'open' AND cause = ? AND COALESCE(job_id, '') = ?`,
+      cause,
+      row.id,
+    )
+    if (!already) {
+      raiseEscalation({
+        missionId: row.mission_id || null,
+        jobId: row.id,
+        cause,
+        evidence: JSON.stringify({ reason, role: row.role, state: row.state, revision: row.revision ?? null }),
+        owner: 'orchestrator',
+        nextAction: `Job ${row.role} (${row.id}) pruefen: ${reason}`,
+      })
+    }
+  } catch (escalationError) {
+    await trace('escalation.failed', {
+      jobId: row.id,
+      fehler: String(escalationError?.message || escalationError).slice(0, 300),
+    })
+  }
+  void wakeParent(row.parent_id, 'child_end')
+}
+
 async function pump() {
   if (state.shuttingDown) return
-  // 0 ist ein gueltiger Pausenwert (Tests/Queue-Stopp); Default bleibt 3.
-  const maxWorkers = Math.max(0, Math.min(8, Number(config.workers ?? 3)))
+  // Kapazitaet aus drei Quellen: Konfiguration, gemessene freie Provider-Slots
+  // und CPU-Last. Eine Welle, die nur warten muesste, bleibt queued — sie wird
+  // nicht mit Exit 3 abgefertigt.
+  // Das RPM-Fenster muss dasselbe sein, mit dem die Route arbeitet. Der
+  // Default 40 ist ein Fallback, kein Limit: mit FACTORY_RPM_LIMIT=1000 und
+  // vollem 40er-Fenster hat der Pump sich sonst selbst auf einen Worker
+  // gedrosselt, obwohl noch Slots frei waren.
+  const capacity = providerCapacity(undefined, rpmLimitFor())
+  const maxWorkers = capacityWorkers({
+    configured: config.workers ?? 3,
+    freeSlots: capacity.freeSlots,
+    keyCount: capacity.keyCount,
+    load: os.loadavg()[0],
+    cpus: os.cpus().length,
+  })
   const whitelist = Array.isArray(config.workerRoles) && config.workerRoles.length ? config.workerRoles : null
   while (work.active < maxWorkers) {
-    const row = whitelist
-      ? get(
-          `SELECT * FROM jobs WHERE state = 'queued' AND role IN (${whitelist.map(() => '?').join(',')}) ORDER BY created_at ASC LIMIT 1`,
-          ...whitelist,
-        )
-      : get(`SELECT * FROM jobs WHERE state = 'queued' ORDER BY created_at ASC LIMIT 1`)
-    if (!row) {
+    // Kandidatenliste statt Einzelzeile: ein wartender oder gesperrter Job
+    // darf die naechsten nicht blockieren. Reihenfolge und Kandidatenmenge
+    // stehen in scheduler.mjs — hier wird nicht zum zweiten Mal sortiert.
+    const rows = nextCandidate({ whitelist, limit: 50 })
+    if (!rows.length) {
       if (whitelist) {
         const blocked = all(
           `SELECT id, role, parent_id FROM jobs WHERE state = 'queued' AND role NOT IN (${whitelist.map(() => '?').join(',')})`,
@@ -909,6 +966,9 @@ async function pump() {
       }
       break
     }
+    let started = false
+    for (const row of rows) {
+      if (work.active >= maxWorkers) break
     // Veraltete Arbeit wird nicht ausgefuehrt. Der Grund steht im Trace, der
     // Job endet blocked — sichtbar, nicht still verschwunden.
     const unsafe = jobRunnableProblem(row)
@@ -962,12 +1022,24 @@ async function pump() {
       }
       continue
     }
+      // Abhaengigkeiten: warten heisst warten, nicht scheitern. Eine kaputte
+      // Kette (fehlender oder gescheiterter Vorgaenger) blockt sichtbar.
+      const problem = candidateProblem(row)
+      if (problem?.wait) continue
+      if (problem?.block) {
+        await blockQueuedJob(row, problem.block, 'queue.dependency_blocked')
+        continue
+      }
+      // Genau ein Schreiber pro Workspace. Wer den Lock nicht bekommt, bleibt
+      // queued und kommt im naechsten Takt dran — kein Exit 3.
+      if (!acquireWorkspaceLock(row, { ttlMs: LEASE_MS })) continue
     // Zwei pump()-Aufrufe duerfen denselben Job nicht doppelt starten.
     const claimed = transition(row.id, 'claim', { started_at: nowIso() }, { expectState: 'queued' })
-    if (!claimed.changed) continue
+    if (!claimed.changed) { releaseWorkspaceLock(row.id); continue }
     // Die Frist beginnt mit dem Claim, nicht mit dem ersten Modellaufruf: ein
     // Job, der zwischen Claim und Loop stirbt, ist sonst unsichtbar.
     claimLease(row.id)
+    started = true
     const job = jobFromRow(row)
     job.state = 'running'
     work.active += 1
@@ -1013,8 +1085,10 @@ async function pump() {
         })
         await wakeParent(job.parentId, 'child_end')
       } finally {
-        // Egal wie der Lauf endet: die Frist gehoert nicht mehr diesem Prozess.
+        // Egal wie der Lauf endet: die Frist und der Workspace-Lock gehoeren
+        // nicht mehr diesem Prozess.
         releaseLease(job.id)
+        releaseWorkspaceLock(job.id)
         work.active -= 1
         // Der letzte Job eines Sessions-Loops soll die Freigabe sofort
         // vorbereiten, nicht erst beim naechsten 30s-Heartbeat.
@@ -1022,6 +1096,10 @@ async function pump() {
         if (!state.shuttingDown && get(`SELECT 1 AS x FROM jobs WHERE state = 'queued' LIMIT 1`)) setImmediate(pump)
       }
     })()
+      started = true
+      break
+    }
+    if (!started) break
   }
 }
 

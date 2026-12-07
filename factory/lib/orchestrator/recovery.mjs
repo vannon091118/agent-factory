@@ -64,7 +64,7 @@ const TERMINAL_PARENTS = [...TERMINAL_JOB_STATES]
 export async function reconcile({ limit = 20 } = {}) {
   const budget = Math.max(0, Number(limit) || 0)
   const now = Date.now()
-  const out = { leases: 0, requeued: 0, blocked: 0, orphaned: 0, waits: 0, actions: 0 }
+  const out = { leases: 0, requeued: 0, blocked: 0, orphaned: 0, waits: 0, locks: 0, actions: 0 }
   if (!budget) return out
 
   // 1. Abgelaufene Lease: erst neu einordnen, beim zweiten Mal sichtbar blocken.
@@ -138,6 +138,30 @@ export async function reconcile({ limit = 20 } = {}) {
     run('DELETE FROM job_waits WHERE job_id = ?', row.job_id)
     recordRecovery('stale_wait', row.job_id, 'Job ist nicht waiting', 'delete', 'wait entfernt')
     out.waits += 1
+    out.actions += 1
+  }
+
+  // 4. Stale Workspace-Lock: der Halter ist tot oder nicht mehr running. Ein
+  // Lock ohne lebenden Halter sperrt sonst einen Workspace fuer immer.
+  const staleLocks = all(
+    `SELECT w.workspace, w.job_id, j.state AS job_state
+       FROM workspace_locks w LEFT JOIN jobs j ON j.id = w.job_id
+      WHERE w.lease_until < ? OR j.id IS NULL OR j.state <> 'running'
+      ORDER BY w.lease_until ASC LIMIT ?`,
+    now,
+    Math.max(1, budget - out.actions),
+  )
+  for (const row of staleLocks) {
+    if (out.actions >= budget) break
+    run('DELETE FROM workspace_locks WHERE workspace = ? AND job_id = ?', row.workspace, row.job_id)
+    recordRecovery(
+      'stale_workspace_lock',
+      row.job_id,
+      row.job_state ? `Job ist ${row.job_state}` : 'Halter-Job existiert nicht',
+      'delete',
+      `Workspace ${row.workspace} freigegeben`,
+    )
+    out.locks += 1
     out.actions += 1
   }
 
