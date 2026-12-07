@@ -11,14 +11,19 @@ import { getRelease, releaseConfig, setRelease } from './store.mjs'
 import { git, repositoryRoot, snapshot } from './git.mjs'
 
 // Ein Crash zwischen Notiz und Status-Write darf beim Resume keine zweite
-// Notiz erzeugen. Die Release-ID ist der Schluessel, nicht die Zeit.
+// Notiz erzeugen. Der Schluessel ist die Herkunft (`source`), nicht die Zeit —
+// `job_id` ist fuer Job-IDs reserviert, eine Release-ID dort waere eine Luege
+// in der Spalte und wuerde spaetere Joins brechen.
+const releaseSource = (release) => `release:${release.id}`
+
 async function backgroundDistill(release) {
   if (!release.sessionId) return { skipped: true, reason: 'keine Session' }
-  if (get(`SELECT 1 AS x FROM session_notes WHERE job_id = ? AND role = 'distill' LIMIT 1`, release.id)) {
+  if (get(`SELECT 1 AS x FROM session_notes WHERE session_id = ? AND source = ? AND role = 'distill' LIMIT 1`,
+    release.sessionId, releaseSource(release))) {
     return { skipped: true, reason: 'Notiz existiert bereits' }
   }
   const note = recordSessionNote({
-    jobId: release.id,
+    source: releaseSource(release),
     sessionId: release.sessionId,
     role: 'distill',
     status: 'complete',
@@ -30,7 +35,8 @@ async function backgroundDistill(release) {
 
 async function backgroundSelfImprovement(release) {
   if (!release.sessionId) return { skipped: true, reason: 'keine Session' }
-  if (get(`SELECT 1 AS x FROM session_notes WHERE job_id = ? AND role = 'self-improvement' LIMIT 1`, release.id)) {
+  if (get(`SELECT 1 AS x FROM session_notes WHERE session_id = ? AND source = ? AND role = 'self-improvement' LIMIT 1`,
+    release.sessionId, releaseSource(release))) {
     return { skipped: true, reason: 'Notiz existiert bereits' }
   }
   const jobs = release.sessionId ? all('SELECT role, state, exit, contract FROM jobs WHERE session_id = ?', release.sessionId) : []
@@ -41,7 +47,7 @@ async function backgroundSelfImprovement(release) {
     : `Self-Improvement: ${jobs.length} Schritte ohne Fehler; Ablauf und Evidenzpfad beibehalten.`
   const note = recordSessionNote({
     sessionId: release.sessionId,
-    jobId: release.id,
+    source: releaseSource(release),
     role: 'self-improvement',
     status: failed.length ? 'partial' : 'complete',
     weight: 0.9,

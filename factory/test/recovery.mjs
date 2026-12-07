@@ -130,13 +130,13 @@ try {
   // Crash-Restart: derselbe Release steht wieder auf "running", der Prozess
   // hat sein Set verloren. Die Notiz darf trotzdem nicht doppelt entstehen.
   const notesBefore = Number(get(
-    `SELECT COUNT(*) AS n FROM session_notes WHERE job_id = 'release-dedupe' AND role = 'distill'`,
+    `SELECT COUNT(*) AS n FROM session_notes WHERE source = 'release:release-dedupe' AND role = 'distill'`,
   )?.n || 0)
   run(`UPDATE releases SET background = ? WHERE id = 'release-dedupe'`, JSON.stringify({ state: 'running', trigger: 'resume', startedAt: at }))
   await resumeReleaseBackground()
   await new Promise((resolve) => setTimeout(resolve, 600))
   const notesAfter = Number(get(
-    `SELECT COUNT(*) AS n FROM session_notes WHERE job_id = 'release-dedupe' AND role = 'distill'`,
+    `SELECT COUNT(*) AS n FROM session_notes WHERE source = 'release:release-dedupe' AND role = 'distill'`,
   )?.n || 0)
   ok('recovery.resume_no_double_note', notesBefore === 1 && notesAfter === 1, `${notesBefore} -> ${notesAfter}`)
 
