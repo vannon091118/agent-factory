@@ -641,10 +641,10 @@ function performFusionTx(agentId, role, candidate, { sourceKey = null, trigger =
       return Array.isArray(parsed) ? parsed : []
     }),
     ...(DOMAIN_KEYWORDS[candidate.targetDomain] || []).slice(0, 4),
-  ])].map((t) => cleanPlainText(t, 28).toLowerCase()).filter(Boolean).slice(0, 12)
-  const fusionDirective = cleanPlainText(
+  ])].map(sanitizeSkillTrigger).filter(Boolean).slice(0, 12)
+  const fusionDirective = sanitizeSkillDirective(
     candidate.directive || selected.map((s) => s.directive).filter(Boolean).join(' · ') || `Nutze die gebündelte Secret Power ‚${candidate.targetName}‘ (${originWork}).`,
-    240,
+    { domain: candidate.targetDomain },
   )
   const fusionAnim = sanitizeAnimationSpec(candidate.animationSpec || null, candidate.targetDomain, true)
   const fusionCraftedBy = candidate.craftedBy || 'fusion'
@@ -1477,32 +1477,30 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
     // 1. Model-triggered Fusion ("Secret Power")
     if (requestedAction === 'fuse' && currentRows.length >= 2) {
       const candidates = findFusionCandidates(currentRows)
-      const requestedIds = Array.isArray(parsed?.fuseIds) ? parsed.fuseIds.map(String) : []
-      let candidate = null
-      if (requestedIds.length >= 2) {
-        const picked = currentRows.filter((r) => requestedIds.includes(r.id)).map(hydrateSkillRow)
-        if (picked.length >= 2) {
-          candidate = {
-            id: 'outjob-fuse',
-            skillIds: picked.map((s) => s.id),
-            sourceNames: picked.map((s) => s.name),
-            targetKey: slugifySkillKey(skillKey, `sp-outjob-${domain}`),
-            targetName: skillName,
-            targetShort: shortLabel.endsWith('⚡') ? shortLabel : `${shortLabel.slice(0, 9)}⚡`,
-            targetIcon: icon === '◆' ? '⚡' : icon,
-            targetDomain: domain,
-            resultingLevel: Math.min(9, Math.max(...picked.map((s) => s.level)) + 1),
-            resultingPower: Math.round(picked.reduce((sum, s) => sum + s.powerValue, 0) * 1.5) + 10,
-            reason: cleanPlainText(parsed?.rationale || 'Outjob Secret-Power-Fusion', 100),
-            isRedundant: false,
-            freedSlots: picked.length - 1,
-          }
+      const requestedIds = Array.isArray(parsed?.fuseIds) ? [...new Set(parsed.fuseIds.map(String))] : []
+      const requestedSignature = requestedIds.slice().sort().join('|')
+      let candidate = requestedSignature
+        ? candidates.find((option) => [...new Set(option.skillIds.map(String))].sort().join('|') === requestedSignature) || null
+        : null
+      // Das Modell darf nur ein vorher kuratiertes Paar/Buendel bestaetigen.
+      // Freie IDs duerfen keine beliebige Kombination von Skills loeschen.
+      if (candidate && rawSkill.name) {
+        candidate = {
+          ...candidate,
+          targetName: skillName,
+          targetKey: slugifySkillKey(skillKey, candidate.targetKey),
+          targetShort: shortLabel.endsWith('⚡') ? shortLabel : `${shortLabel.slice(0, 9)}⚡`,
+          targetIcon: icon === '◆' ? candidate.targetIcon || '⚡' : icon,
         }
       }
       if (!candidate && candidates.length) {
         candidate = {
           ...candidates[0],
-          ...(rawSkill.name ? { targetName: skillName, targetKey: slugifySkillKey(skillKey, candidates[0].targetKey), targetShort: `${shortLabel.slice(0, 9)}⚡` } : {}),
+          ...(rawSkill.name ? {
+            targetName: skillName,
+            targetKey: slugifySkillKey(skillKey, candidates[0].targetKey),
+            targetShort: shortLabel.endsWith('⚡') ? shortLabel : `${shortLabel.slice(0, 9)}⚡`,
+          } : {}),
         }
       }
       if (candidate) {
