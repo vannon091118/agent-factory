@@ -2,7 +2,7 @@
 import http from 'node:http'
 import path from 'node:path'
 import { existsSync } from 'node:fs'
-import { readFile, writeFile, unlink } from 'node:fs/promises'
+import { readFile, writeFile, unlink, rm } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { config, ROOT } from './lib/store.mjs'
@@ -42,6 +42,14 @@ import {
   applyBundle, configuredPatchRoot, listJournals, loadBundles, planBundle,
 } from './lib/patcher.mjs'
 import { progressionSnapshot, agentProgression } from './lib/progression.mjs'
+import { oauthConfig, requireConfig, newState, authorizeUrl, exchangeCode } from './lib/github/oauth.mjs'
+import {
+  putState, takeState, saveConnection, dropConnection, connection, connectionToken,
+} from './lib/github/store.mjs'
+import { whoami, listRepos as githubListRepos } from './lib/github/api.mjs'
+import {
+  connectRepo, connectedRepos, listWorktrees, addWorktree, removeWorktree, removeRepo,
+} from './lib/github/service.mjs'
 
 const PORT = Number(process.env.FACTORY_PORT || process.env.PORT || config.port || 7717)
 const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
@@ -199,6 +207,21 @@ function findPatchBundle(root, id) {
   return bundle
 }
 
+// Mini-Seite fuer den OAuth-Redirect. Zwei kontrollierte Strings, aber der
+// Fehlertext kann von GitHub kommen — deshalb wird escaped.
+const htmlEsc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[ch]))
+
+function githubPage(res, code, title, text) {
+  const body = '<!doctype html><meta charset="utf-8"><title>' + htmlEsc(title) + '</title>' +
+    '<body style="font:16px/1.5 system-ui;padding:2rem;max-width:44rem">' +
+    '<h1>' + htmlEsc(title) + '</h1><p>' + htmlEsc(text) + '</p>' +
+    '<p><button onclick="window.close()">Fenster schliessen</button></p>'
+  res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+  return res.end(body)
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`)
   const route = url.pathname
@@ -217,7 +240,11 @@ async function handle(req, res) {
   // Auf exponierter Bindung gilt der Token fuer diese Lese-Routen. /api/health bleibt
   // frei, sonst kann kein Healthcheck und kein Start-Warten funktionieren.
   const agentProgressionRead = route.startsWith('/api/agents/') && route.endsWith('/progression') && !route.slice(12, -12).includes('/')
-  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || agentProgressionRead
+  // GitHub-Daten (Login, Repo-Liste) gehoeren auf einer exponierten Bindung
+  // hinter den Token. Der OAuth-Callback kommt als Browser-Redirect von
+  // GitHub und kann keinen Token setzen; auf Loopback bleibt er ohnehin frei.
+  const githubRead = route.startsWith('/api/github/') && !route.startsWith('/api/github/oauth/callback')
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || agentProgressionRead || githubRead
   if (!mutating && protectedRead) requireToken(req)
 
   if (route === '/' || route === '/index.html') {
@@ -563,6 +590,102 @@ async function handle(req, res) {
     const headerSince = Number(req.headers['last-event-id'] || 0) || 0
     const querySince = Number(url.searchParams.get('since') || 0) || 0
     return stream(res, { since: Math.max(0, headerSince, querySince) })
+  }
+
+  // --- GitHub-Konnektor -----------------------------------------------------
+  if (route === '/api/github/status' && req.method === 'GET') {
+    const cfg = oauthConfig(PORT)
+    const conn = connection()
+    return json(res, 200, {
+      configured: cfg.configured,
+      redirectUri: cfg.redirectUri,
+      scopes: cfg.scopes,
+      connected: Boolean(conn),
+      login: conn?.login || null,
+      connectedAt: conn?.connected_at || null,
+      scopesGranted: conn?.scopes || '',
+      repos: connectedRepos(),
+    })
+  }
+
+  if (route === '/api/github/oauth/start' && req.method === 'POST') {
+    const cfg = requireConfig(PORT)
+    const state = newState()
+    putState(state)
+    return json(res, 200, { url: authorizeUrl({ ...cfg, state }) })
+  }
+
+  // Der Callback ist bewusst eine HTML-Seite: GitHub schickt den Browser, und
+  // ein JSON-Body in einem Tab ist eine Sackgasse.
+  if (route === '/api/github/oauth/callback' && req.method === 'GET') {
+    const cfg = oauthConfig(PORT)
+    if (!cfg.configured) {
+      return githubPage(res, 409, 'Nicht konfiguriert',
+        'GITHUB_CLIENT_ID und GITHUB_CLIENT_SECRET fehlen auf dem Server.')
+    }
+    if (!takeState(url.searchParams.get('state'))) {
+      return githubPage(res, 400, 'State ungueltig',
+        'Der OAuth-State ist unbekannt, verbraucht oder abgelaufen. Starte die Verbindung neu.')
+    }
+    try {
+      const token = await exchangeCode({
+        code: url.searchParams.get('code'),
+        clientId: cfg.clientId,
+        clientSecret: cfg.clientSecret,
+        redirectUri: cfg.redirectUri,
+      })
+      const user = await whoami({ token: token.token })
+      saveConnection({ login: user.login || 'github', token: token.token, scopes: token.scopes })
+      return githubPage(res, 200, 'Verbunden',
+        `GitHub-Konto ${user.login} ist verbunden. Dieses Fenster kann geschlossen werden.`)
+    } catch (error) {
+      return githubPage(res, statusFor(error), 'Verbindung fehlgeschlagen', String(error?.message || error))
+    }
+  }
+
+  if (route === '/api/github/logout' && req.method === 'POST') {
+    dropConnection()
+    return json(res, 200, { connected: false })
+  }
+
+  if (route === '/api/github/repos' && req.method === 'GET') {
+    const token = connectionToken()
+    if (!token) throw Object.assign(new Error('GitHub ist nicht verbunden'), { code: 'github_unauthorized' })
+    const available = await githubListRepos({ token })
+    const linked = new Set(connectedRepos().map((repo) => repo.fullName))
+    return json(res, 200, {
+      repos: available.map((repo) => ({ ...repo, connected: linked.has(repo.fullName) })),
+    })
+  }
+
+  if (route === '/api/github/repos/connect' && req.method === 'POST') {
+    const body = await bodyOf(req)
+    const repo = await connectRepo(body.fullName)
+    return json(res, 200, { repo, repos: connectedRepos() })
+  }
+
+  const githubWorktrees = route.match(/^\/api\/github\/repos\/([^/]+)\/worktrees$/)
+  if (githubWorktrees) {
+    const id = decodeURIComponent(githubWorktrees[1])
+    if (req.method === 'GET') return json(res, 200, { worktrees: await listWorktrees(id) })
+    if (req.method === 'POST') {
+      const body = await bodyOf(req)
+      const worktree = await addWorktree(id, body.branch, { create: body.create !== false })
+      return json(res, 200, { worktree, worktrees: await listWorktrees(id) })
+    }
+    if (req.method === 'DELETE') {
+      const target = url.searchParams.get('path') || ''
+      return json(res, 200, await removeWorktree(id, target))
+    }
+  }
+
+  const githubRepo = route.match(/^\/api\/github\/repos\/([^/]+)$/)
+  if (githubRepo && req.method === 'DELETE') {
+    const repo = removeRepo(decodeURIComponent(githubRepo[1]))
+    // Entfernen der Dateien ist eine eigene Entscheidung, kein Nebeneffekt
+    // von "Verbindung loesen".
+    if (url.searchParams.get('remove') === '1') await rm(repo.local_path, { recursive: true, force: true })
+    return json(res, 200, { removed: repo.id, repos: connectedRepos() })
   }
 
   if (route === '/api/jobs' && req.method === 'POST') {

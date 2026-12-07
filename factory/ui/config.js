@@ -1,6 +1,7 @@
 // Provider-/Key-Konfiguration: eigener UI-Baustein.
 import { $, esc, api, toast, showError } from './core.js'
 import { preferenceLabel } from '/ui/weights.js'
+import { githubSection, wireGithub } from './github.js'
 
 function money(value) {
   const number = Number(value)
@@ -204,6 +205,7 @@ export async function openConfig(focusProvider) {
         '<input id="cfg-model-filter" placeholder="Pool filtern (ID, Preis, free)" autocomplete="off">' +
         '<div id="cfg-pool-list" class="pool-list"></div>' +
       '</div>' +
+      githubSection() +
       '<h2>Schlüssel</h2>' +
       '<div class="hist">' + cfg.keys.map((k) =>
         '<div class="hist-row"><b>' + esc(k.name) + '</b><span>' + (k.set ? 'gesetzt' : k.blocked ? 'blockiert' : 'leer') + '</span><span>' +
@@ -313,6 +315,7 @@ export async function openConfig(focusProvider) {
         showError(error, 'Entfernen')
       }
     })
+    void wireGithub()
   } catch (error) {
     showError(error, 'Konfiguration nicht lesbar')
   }

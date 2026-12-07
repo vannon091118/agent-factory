@@ -64,6 +64,9 @@ const STATUS_BY_CODE = {
   // kaputter Pfad oder Bundle (400).
   patch_disabled: 409, patch_conflict: 409, stale_plan: 409, patch_locked: 409,
   patch_failed: 409, path_blocked: 400, patch_invalid: 400,
+  // GitHub-Konnektor: fehlende Konfiguration ist ein Nutzungsfehler, ein
+  // abgelehnter Token ein Auth-Fehler, ein GitHub-Ausfall ein Gateway-Fehler.
+  github_not_configured: 409, github_unauthorized: 401, github_rate_limited: 429, github_error: 502,
 }
 
 export function statusFor(error) {

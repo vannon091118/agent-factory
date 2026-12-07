@@ -73,6 +73,7 @@
     "pipeline:docker": "node factory/test/pipeline-docker.mjs",
     "demo": "node factory/test/demo.mjs",
     "test:events": "node factory/test/events-pipeline.mjs",
+    "test:github": "node factory/test/github-connector.mjs",
     "test:scheduler": "node factory/test/scheduler.mjs"
   },
   "engines": {

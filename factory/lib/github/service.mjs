@@ -1,0 +1,145 @@
+// Verbundene Repositories und ihre Worktrees. Klone liegen unter dem
+// Datenverzeichnis, nie im Projekt; jeder git-Aufruf ist ein execFile ohne
+// Shell, mit festem Zeitbudget und deaktiviertem Terminal-Prompt.
+import path from 'node:path'
+import { existsSync } from 'node:fs'
+import { mkdir, rm } from 'node:fs/promises'
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+import {
+  connectionToken, listRepos, removeRepo, repoById, repoPaths, saveRepo,
+  checkBranch, checkFullName, repoSlug, worktreeSlug, assertInside, REPOS_ROOT, WORKTREES_ROOT,
+} from './store.mjs'
+import { repoInfo } from './api.mjs'
+import { conflict } from '../domain/errors.mjs'
+
+const execFileAsync = promisify(execFile)
+
+async function git(args, cwd, { allowFailure = false, timeoutMs = 120000 } = {}) {
+  try {
+    const { stdout, stderr } = await execFileAsync('git', args, {
+      cwd,
+      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' },
+      timeout: Math.max(1, timeoutMs),
+      windowsHide: true,
+      maxBuffer: 32 * 1024 * 1024,
+      encoding: 'utf8',
+    })
+    return { ok: true, stdout: String(stdout || '').trim(), stderr: String(stderr || '').trim() }
+  } catch (error) {
+    const output = {
+      ok: false,
+      stdout: String(error.stdout || '').trim(),
+      stderr: String(error.stderr || '').trim(),
+    }
+    if (!allowFailure) {
+      throw conflict(`git ${args[0]}: ${output.stderr || output.stdout || error.message}`)
+    }
+    return output
+  }
+}
+
+// Authorization per Header, nicht in der URL: ein Token in der Clone-URL
+// landet in `.git/config` und in jeder Fehlermeldung. `http.extraheader` wird
+// nur fuer diesen Aufruf gesetzt und nicht gespeichert.
+function authArgs(token) {
+  if (!token) return []
+  const basic = Buffer.from(`x-access-token:${token}`, 'utf8').toString('base64')
+  return ['-c', `http.extraheader=AUTHORIZATION: basic ${basic}`]
+}
+
+export async function isGitRepo(dir) {
+  if (!existsSync(dir)) return false
+  const probe = await git(['rev-parse', '--git-dir'], dir, { allowFailure: true, timeoutMs: 10000 })
+  return probe.ok
+}
+
+export async function connectRepo(fullName, { fetchImpl, root, token } = {}) {
+  const name = checkFullName(fullName)
+  const existing = listRepos().find((repo) => repo.full_name === name)
+  if (existing) return { ...existing, existing: true }
+  const auth = token || connectionToken()
+  if (!auth) throw conflict('GitHub ist nicht verbunden')
+  const info = await repoInfo(name, { token: auth, fetchImpl })
+  const base = root ? path.join(root, 'repos') : REPOS_ROOT
+  const localPath = path.join(base, repoSlug(name))
+  if (!(await isGitRepo(localPath))) {
+    await mkdir(base, { recursive: true })
+    if (existsSync(localPath)) await rm(localPath, { recursive: true, force: true })
+    const url = info.cloneUrl || `https://github.com/${name}.git`
+    await git([...authArgs(auth), 'clone', '--quiet', url, localPath], base, { timeoutMs: 180000 })
+  }
+  return { ...saveRepo({ fullName: name, defaultBranch: info.defaultBranch, localPath }), existing: false }
+}
+
+export function connectedRepos() {
+  return listRepos().map((repo) => {
+    const paths = repoPaths(repo)
+    return {
+      id: repo.id,
+      fullName: repo.full_name,
+      defaultBranch: repo.default_branch,
+      connectedAt: repo.connected_at,
+      clone: paths.clone,
+      worktreesRoot: paths.worktrees,
+    }
+  })
+}
+
+export function parseWorktrees(text) {
+  const out = []
+  let current = null
+  for (const line of String(text || '').split(/\r?\n/)) {
+    if (line.startsWith('worktree ')) {
+      if (current) out.push(current)
+      current = { path: line.slice('worktree '.length), head: null, branch: null, detached: false, bare: false }
+      continue
+    }
+    if (!current) continue
+    if (line.startsWith('HEAD ')) current.head = line.slice(5)
+    else if (line.startsWith('branch ')) current.branch = line.slice(7).replace(/^refs\/heads\//, '')
+    else if (line === 'detached') current.detached = true
+    else if (line === 'bare') current.bare = true
+  }
+  if (current) out.push(current)
+  return out
+}
+
+export async function listWorktrees(id, { root } = {}) {
+  const repo = repoById(id)
+  const worktreesRoot = root ? path.join(root, 'worktrees', repoSlug(repo.full_name)) : repoPaths(repo).worktrees
+  const result = await git(['worktree', 'list', '--porcelain'], repo.local_path)
+  return parseWorktrees(result.stdout).map((item) => ({
+    ...item,
+    primary: path.resolve(item.path) === path.resolve(repo.local_path),
+    managed: path.resolve(item.path).startsWith(worktreesRoot + path.sep),
+  }))
+}
+
+export async function addWorktree(id, branch, { create = true, root } = {}) {
+  const repo = repoById(id)
+  const name = checkBranch(branch)
+  const worktreesRoot = root ? path.join(root, 'worktrees', repoSlug(repo.full_name)) : repoPaths(repo).worktrees
+  const target = assertInside(root ? path.join(root, 'worktrees') : WORKTREES_ROOT, path.join(worktreesRoot, worktreeSlug(name)))
+  if (existsSync(target)) throw conflict(`Worktree-Verzeichnis existiert bereits: ${target}`)
+  await mkdir(path.dirname(target), { recursive: true })
+  if (create) {
+    const ref = await git(['rev-parse', '--verify', `refs/heads/${name}`], repo.local_path, { allowFailure: true, timeoutMs: 15000 })
+    if (ref.ok) throw conflict(`Branch existiert bereits: ${name}`)
+    await git(['worktree', 'add', '-b', name, target], repo.local_path)
+  } else {
+    await git(['worktree', 'add', target, name], repo.local_path)
+  }
+  return { branch: name, path: target, created: create }
+}
+
+export async function removeWorktree(id, target, { root } = {}) {
+  const repo = repoById(id)
+  const worktreesRoot = root ? path.join(root, 'worktrees') : WORKTREES_ROOT
+  const resolved = assertInside(worktreesRoot, path.resolve(target || ''))
+  if (path.resolve(resolved) === path.resolve(repo.local_path)) throw conflict('Der Haupt-Klon ist kein entfernbarer Worktree')
+  await git(['worktree', 'remove', '--force', resolved], repo.local_path)
+  return { removed: resolved }
+}
+
+export { removeRepo }

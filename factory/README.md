@@ -329,6 +329,39 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/config/models` | `{provider?, model, contextWindow?, maxOutputTokens?, priceIn?, priceOut?, free?, weight?, pool?}` — Modell manuell anlegen, per `pool: true` in den Pool legen oder Gewicht aendern. Gewicht > 0 auf einem Kandidaten wählt ihn aus; Gewicht 0 pausiert ein Pool-Modell |
 | `POST /api/config/models/remove` | `{provider?, model}` — nimmt aus dem Pool, der Katalog-Eintrag mit Preis/Kontext bleibt; auch ein Template-Modell wird normal entfernt und kann per `+ Pool` wieder ausgewaehlt werden |
 | `GET /api/status` | enthält `heartbeatAt`, `heartbeatAgeMs` und `statuses` |
+| `GET /api/github/status` | OAuth konfiguriert?, Login, verbundene Repositories (ohne Token) |
+| `POST /api/github/oauth/start` | Authorize-URL mit Single-Use-State; 409, wenn `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` fehlen |
+| `GET /api/github/oauth/callback` | HTML-Seite; tauscht den Code serverseitig und speichert das Konto |
+| `POST /api/github/logout` | Verbindung lösen (Klone und Worktrees bleiben) |
+| `GET /api/github/repos` | Repositories des Kontos mit `connected`-Markierung |
+| `POST /api/github/repos/connect` | `{fullName}` — klont nach `data/github/repos/<owner>__<repo>`, idempotent |
+| `DELETE /api/github/repos/:id` | Verbindung lösen; `?remove=1` entfernt auch den Klon |
+| `GET /api/github/repos/:id/worktrees` | Worktrees des Klons (`git worktree list --porcelain`) |
+| `POST /api/github/repos/:id/worktrees` | `{branch, create?}` — `git worktree add` unter `data/github/worktrees/...` |
+| `DELETE /api/github/repos/:id/worktrees?path=` | Worktree entfernen, nur innerhalb des Worktree-Verzeichnisses |
+
+## GitHub-Konnektor
+
+Der Daemon kann ein GitHub-Konto per OAuth verbinden, Repositories klonen und
+daraus Worktrees anlegen. Alles bleibt lokal: Klone und Worktrees liegen unter
+`factory/data/github/` (bzw. `FACTORY_DATA_DIR`), der Token steht in SQLite und
+in keiner HTTP-Antwort. Jeder `git`-Aufruf ist ein `execFile` ohne Shell,
+Branch- und Repo-Namen werden vorher gegen Pfad- und Ref-Tricks geprüft.
+
+Konfiguration (Prozess, Overlay-Datei oder Docker-Secret):
+`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, optional `GITHUB_REDIRECT_URI`
+(Default `http://127.0.0.1:<port>/api/github/oauth/callback`) und
+`GITHUB_OAUTH_SCOPES` (Default `read:user repo`). Ohne Client-ID/Secret
+antwortet `POST /api/github/oauth/start` mit 409 statt mit einer toten URL.
+
+Ablauf: `POST /api/github/oauth/start` liefert die Authorize-URL, GitHub
+schickt den Browser auf den Callback, der den Code serverseitig tauscht. Der
+State ist Single-Use und läuft nach zehn Minuten ab. Danach klont
+`POST /api/github/repos/connect` das Repo (private über einen
+`http.extraheader`, damit der Token nicht in der Clone-URL und damit nicht in
+`.git/config` landet). Worktrees entstehen mit `git worktree add` unter
+`data/github/worktrees/<owner>__<repo>/<branch>`;
+`DELETE .../worktrees?path=` entfernt nur Pfade innerhalb dieses Verzeichnisses.
 
 ## Atomare Patch-Schnittstelle
 

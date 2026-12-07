@@ -302,19 +302,19 @@ const ORCH = 'factory/lib/orchestrator.mjs'
 const SERVER = 'factory/server.mjs'
 const ROUTER = 'factory/lib/router.mjs'
 const ANKER = [
-  [SERVER, 220, 'protectedRead'],
-  [SERVER, 261, '/^([a-z0-9-]+)\\.(js|jpg|jpeg|png|webp|svg|woff2)$/'],
-  [SERVER, 284, "route === '/api/health'"],
-  [SERVER, 294, "route === '/api/runs'"],
-  [SERVER, 298, "route === '/api/status'"],
-  [SERVER, 302, "route === '/api/workspaces'"],
-  [SERVER, 314, "route === '/api/agents' && req.method === 'GET'"],
-  [SERVER, 318, "route === '/api/agents' && req.method === 'POST'"],
-  [SERVER, 331, "route === '/api/patches'"],
-  [SERVER, 392, "route === '/api/routing'"],
-  [SERVER, 396, "route === '/api/model-scores'"],
-  [SERVER, 409, "route === '/api/capabilities'"],
-  [SERVER, 421, "route === '/api/sessions'"],
+  [SERVER, 247, 'protectedRead'],
+  [SERVER, 288, '/^([a-z0-9-]+)\\.(js|jpg|jpeg|png|webp|svg|woff2)$/'],
+  [SERVER, 311, "route === '/api/health'"],
+  [SERVER, 321, "route === '/api/runs'"],
+  [SERVER, 325, "route === '/api/status'"],
+  [SERVER, 329, "route === '/api/workspaces'"],
+  [SERVER, 341, "route === '/api/agents' && req.method === 'GET'"],
+  [SERVER, 345, "route === '/api/agents' && req.method === 'POST'"],
+  [SERVER, 358, "route === '/api/patches'"],
+  [SERVER, 419, "route === '/api/routing'"],
+  [SERVER, 423, "route === '/api/model-scores'"],
+  [SERVER, 436, "route === '/api/capabilities'"],
+  [SERVER, 448, "route === '/api/sessions'"],
   [ROUTER, 24, 'DEFAULT_WINDOW_MS'],
   [ROUTER, 24, 'WINDOW_MS'],
   [ROUTER, 51, 'function keyFreeAt'],
@@ -358,7 +358,7 @@ const ANKER = [
   ['factory/test/suites.mjs', 14, 'const EXPECTED = {'],
   ['factory/test/suites.mjs', 64, 'docker:'],
   ['factory/test/suites.mjs', 70, 'const SELF_EXPECTED'],
-  ['factory/test/suites.mjs', 142, "'e2e'"],
+  ['factory/test/suites.mjs', 146, "'e2e'"],
 ]
 const anchorFaults = []
 for (const [rel, line, needle] of ANKER) {

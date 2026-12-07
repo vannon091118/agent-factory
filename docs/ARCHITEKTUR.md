@@ -6,8 +6,8 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 95 Module unter `factory/lib/**` (DFS über alle relativen
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 28 UI-Module unter `factory/ui/*.js`
+Zählbasis: 99 Module unter `factory/lib/**` (DFS über alle relativen
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 29 UI-Module unter `factory/ui/*.js`
 (dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 (`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
@@ -18,21 +18,21 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 811 | HTTP-Daemon, statische UI, `/api/*` |
+| `factory/server.mjs` | 934 | HTTP-Daemon, statische UI, `/api/*` |
 | `factory/mcp.mjs` | 371 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
-nur flache Dateinamen — `factory/server.mjs:259`:
+nur flache Dateinamen — `factory/server.mjs:288`:
 `/^([a-z0-9-]+)\.(js|jpg|jpeg|png|webp|svg|woff2)$/`. **Deshalb liegen alle
 UI-Module flach in `factory/ui/`** (`graph-scene.js`, `jobform.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
-Route-Tabelle: `/api/health` `server.mjs:282`, `/api/runs` `:292`,
-`/api/status` `:296`, `/api/workspaces` `:300`, `/api/agents` `:312`/`:316`,
-`/api/patches` `:329`, `/api/routing` `:390`, `/api/model-scores` `:394`,
-`/api/capabilities` `:407`, `/api/sessions` `:419`. Geschützte Lese-Routen:
-`server.mjs:218`.
+Route-Tabelle: `/api/health` `server.mjs:311`, `/api/runs` `:321`,
+`/api/status` `:325`, `/api/workspaces` `:329`, `/api/agents` `:341`/`:345`,
+`/api/patches` `:358`, `/api/routing` `:419`, `/api/model-scores` `:423`,
+`/api/capabilities` `:436`, `/api/sessions` `:448`; GitHub-Konnektor
+`server.mjs:596`–`:661`. Geschützte Lese-Routen: `server.mjs:247`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.
@@ -56,7 +56,7 @@ Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.m
 
 Statische Kanten laufen nur nach unten; kein Modul importiert statisch seinen
 Aufrufer. Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 95 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 99 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **10 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -75,7 +75,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 478 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 499 Zeilen |
 | Migration/Backfill | `lib/db/migrate.mjs` | 123 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 43 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
@@ -92,6 +92,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24` |
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
 | Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 345 + 296/173/90/128/31 Zeilen |
+| GitHub-Konnektor | `lib/github/{oauth,api,store,service}.mjs` | OAuth-Code-Tausch, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:157` |
 | LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 312 Zeilen |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
@@ -193,7 +194,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 1. **Trace-Reihenfolge.** `lib/trace.mjs:34`; 25 Aufrufe in
    `orchestrator.mjs:236–869`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
-   (`factory/test/suites.mjs:142` bindet `e2e.mjs` ein). Umsortieren ist eine
+   (`factory/test/suites.mjs:146` bindet `e2e.mjs` ein). Umsortieren ist eine
    Verhaltensänderung.
 2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:51–55`. Ein Modul darf
    ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.

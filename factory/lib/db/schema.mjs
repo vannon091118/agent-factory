@@ -459,6 +459,27 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS progression_role ON progression_ledger(role, created_at);
   CREATE INDEX IF NOT EXISTS progression_agent ON progression_ledger(agent_id, created_at);
   CREATE INDEX IF NOT EXISTS progression_event ON progression_ledger(event_id);
+  -- GitHub-Konnektor: genau eine Verbindung, kurzlebige OAuth-States und die
+  -- verbundenen Repositories. Der Token liegt nur hier, nie im Trace.
+  CREATE TABLE IF NOT EXISTS github_connection (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    login TEXT NOT NULL,
+    token TEXT NOT NULL,
+    scopes TEXT NOT NULL DEFAULT '',
+    connected_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS github_oauth_states (
+    state TEXT PRIMARY KEY,
+    created_at TEXT NOT NULL,
+    expires_at INTEGER NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS github_repos (
+    id TEXT PRIMARY KEY,
+    full_name TEXT NOT NULL UNIQUE,
+    default_branch TEXT NOT NULL,
+    local_path TEXT NOT NULL,
+    connected_at TEXT NOT NULL
+  );
 `)
 
 // Ein Release ist pro Scope eindeutig. Neue Datenbanken haben das UNIQUE schon in

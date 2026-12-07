@@ -57,7 +57,7 @@ export const EXPECTED = {
   delegation: 39,
   patches: 67,
   graph: 30,
-  events: 24, uiScheduler: 9,
+  events: 24, uiScheduler: 9, github: 20,
   progression: 10,
   patchesApi: 22,
   rotation: 9,
@@ -126,6 +126,10 @@ export const NATIVE_SUITES = [
   // P2: SQLite-Trace, SSE-Replay, Client-Dedupe und Gap-Recovery.
   //     07.12.2026 nachgemessen: 11,1–12,1 s (Replay-Block, Herzschlag, Deckel-Signal).
   { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 11700 },
+  // GitHub-Konnektor: OAuth-URL und -Tausch ohne Netz, Klon und Worktrees
+  // gegen ein lokales Bare-Repo, dazu die HTTP-Routen mit eigener DB.
+  //     07.12.2026 nachgemessen: ~11,7 s.
+  { key: 'github', script: 'github-connector.mjs', expected: EXPECTED.github, timeoutMs: 180000, estMs: 11700 },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
