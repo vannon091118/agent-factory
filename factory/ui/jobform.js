@@ -62,7 +62,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
       return {
         task,
         context: $('context').value,
-        workspace: $('workspace').value || '',
+        workspace: $('workspace-select').value || '',
         role: mode ? role : '',
         mode,
       }

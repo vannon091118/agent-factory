@@ -2,6 +2,7 @@
 // zeigt nur echte Aufstiege. Kein erfundener Fortschritt, keine Dauerfeier.
 import React, { useEffect, useRef, useState } from 'react'
 import { identity } from '/ui/characters.js'
+import { deriveLevelUps } from '/ui/l4-selectors.js'
 import { useStoreSelector } from './useStoreSelector.js'
 
 const POPUP_MS = 4600
@@ -13,21 +14,15 @@ export function LevelPopup({ store }) {
   const [popups, setPopups] = useState([])
 
   useEffect(() => {
-    const roles = progression?.roles && typeof progression.roles === 'object' ? progression.roles : {}
-    const known = levels.current
-    const raised = []
-    for (const [role, profile] of Object.entries(roles)) {
-      const level = Number(profile?.level || 0)
-      if (!level) continue
-      const previous = known.get(role)
-      if (previous !== undefined && level > previous) {
-        raised.push({ id: role + ':' + level + ':' + Date.now(), role, level })
-      }
-      known.set(role, level)
-    }
+    const { levels: nextLevels, raised } = deriveLevelUps(levels.current, progression)
+    levels.current = nextLevels
     if (!raised.length) return
-    setPopups((list) => [...list, ...raised].slice(-5))
-    for (const popup of raised) {
+    const enriched = raised.map((item) => ({
+      ...item,
+      id: item.role + ':' + item.level + ':' + Date.now(),
+    }))
+    setPopups((list) => [...list, ...enriched].slice(-5))
+    for (const popup of enriched) {
       const timer = setTimeout(() => {
         timers.current.delete(timer)
         setPopups((list) => list.filter((item) => item.id !== popup.id))

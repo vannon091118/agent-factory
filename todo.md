@@ -15,9 +15,9 @@ abgeschlossene Rolle schreibt eine Identitätszeile, der Leitstand zeigt sie.
 | 2 | Contract-Feld und Hook | `factory/lib/domain/contract.mjs`, `factory/lib/orchestrator.mjs` | Optionales `stageText` (≤ 280) normalisiert; `recordTurnIdentity` nach `saveAgentStatus` bei `complete`/`complete_with_errors` | geprüft |
 | 3 | Pool und Outjob | `factory/lib/identities.mjs` | Cap 100 pro Rolle, deterministische Kompression, ein LLM-Outjob; Redundanz runter, Variation rauf | geprüft |
 | 4 | Vanilla-Bühne | `factory/ui/buehne.js`, `app.js`, `theme.css` | Stage-Karte an `#p-net`, Level-Popups aus `progression.roles`, Briefe aus Board-Kommentaren und `job.delegated` | implementiert |
-| 5 | React-L4 | `factory/web/*.jsx`, `factory/ui/l4.html`, `factory/ui-dist/l4-app.js` | `BuehnenText`, `LevelPopup`, `Letters`; Build grün, L4-Seite über `/ui/l4.html` erreichbar | implementiert |
+| 5 | React-L4 | `factory/web/*.jsx`, `factory/ui/l4.html`, `factory/ui-dist/l4-app.js` | `BuehnenText`, `LevelPopup`, `Letters`; Build grün, L4 ist unter `/` Standard, `/klassik` bleibt erreichbar | implementiert |
 | 6 | B kanonisch | `factory/contracts/stage-*`, `docs/ARCHITEKTUR.md` in B | Contracts mit Bühnen-Abschnitt; A's Architektur als kanonische Funktionsbeschreibung kopiert | geprüft |
-| 7 | Doku im Baum | `docs/ARCHITEKTUR.md`, `README.md`, `factory/ui/DESIGN.md` | `docs-architektur` grün: 103 Module, 41 UI-Module, alle Anker | geprüft |
+| 7 | Doku im Baum | `docs/ARCHITEKTUR.md`, `README.md`, `factory/ui/DESIGN.md` | `docs-architektur` grün: 104 Module, 43 UI-Module, alle Anker | geprüft |
 | 8 | Neues Design als Standard | `factory/server.mjs`, `factory/ui/l4.html`, `factory/ui-dist/l4-app.js` | `/` liefert L4; `/klassik` und `/index.html` bleiben als alter Leitstand erreichbar; im Browser geprüft (L4-Titel, Klassik lädt) | geprüft |
 | 9 | Fehlende Funktionen | `factory/web/GithubPanel.jsx`, `TeamGrowth.jsx`, `factory/ui/l4-performance.js` | GitHub-Drawer mountet den bestehenden Konnektor (OAuth-Status korrekt), Team-Wachstum zeigt 9 Rollen, Puls zeigt FPS/Heap/Profil | geprüft |
 | 10 | Mobile Ansichten | `factory/ui/theme-l4.css` | Unter 900/560 px: kein Body-Overflow, GitHub in der Sidebar, Bühnen-Karte und Teamliste lesbar; bei 390 px im Browser geprüft | geprüft |

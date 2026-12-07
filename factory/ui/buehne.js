@@ -3,39 +3,12 @@
 // dem Board — nichts wird hier erfunden. Was fehlt, bleibt leer.
 import { $, esc, api } from '/ui/core.js'
 import { identity } from '/ui/characters.js'
+import { deriveLetters, deriveLevelUps, nameFor, shortText } from '/ui/l4-selectors.js'
 
 const LEVEL_POPUP_MS = 4600
 const LETTER_MS = 8200
 const IDENTITY_POLL_MS = 12000
 const ROTATE_MS = 8000
-
-function hashOf(value) {
-  let hash = 0
-  const text = String(value || '')
-  for (let i = 0; i < text.length; i += 1) hash = ((hash << 5) - hash + text.charCodeAt(i)) | 0
-  return Math.abs(hash).toString(36)
-}
-
-function shortText(value, max = 96) {
-  const text = String(value || '').replace(/\s+/g, ' ').trim()
-  return text.length > max ? text.slice(0, max - 1).trimEnd() + '…' : text
-}
-
-function roleName(role) {
-  try {
-    return identity(role)?.name || role || 'Die Bühne'
-  } catch {
-    return role || 'Die Bühne'
-  }
-}
-
-function commentBody(comment) {
-  return comment?.body || comment?.text || comment?.content || ''
-}
-
-function commentAuthor(comment) {
-  return comment?.author || comment?.role || comment?.agent || comment?.von || ''
-}
 
 export function createBuehne({ view, statusCache } = {}) {
   const previousLevels = new Map()
@@ -76,7 +49,7 @@ export function createBuehne({ view, statusCache } = {}) {
     textQuote.textContent = quote
     textQuote.hidden = !quote
     textMeta.textContent = [
-      entry.name || roleName(entry.role),
+      entry.name || nameFor(entry.role),
       entry.toneLabel ? 'Ton: ' + entry.toneLabel : '',
       'Pool ' + (entry.pool?.total || 0) + '/' + (entry.cap || 100),
     ].filter(Boolean).join(' · ')
@@ -123,14 +96,10 @@ export function createBuehne({ view, statusCache } = {}) {
   }
 
   function checkLevels(progression) {
-    const roles = progression?.roles || {}
-    for (const [role, profile] of Object.entries(roles)) {
-      const level = Number(profile?.level || 0)
-      if (!level) continue
-      const previous = previousLevels.get(role)
-      if (previous !== undefined && level > previous) popupLevel(role, level)
-      previousLevels.set(role, level)
-    }
+    const { levels, raised } = deriveLevelUps(previousLevels, progression)
+    previousLevels.clear()
+    for (const [role, level] of levels) previousLevels.set(role, level)
+    for (const { role, level } of raised) popupLevel(role, level)
   }
 
   function addLetter({ key, from, to, text, kind = 'note' }) {
@@ -153,39 +122,13 @@ export function createBuehne({ view, statusCache } = {}) {
   }
 
   function lettersFromBoard(board) {
-    const threads = Array.isArray(board?.threads) ? board.threads : []
-    let index = 0
-    for (const thread of threads) {
-      if (index >= 4) break
-      const comments = Array.isArray(thread?.comments) ? thread.comments : []
-      const last = comments.at(-1)
-      const body = commentBody(last)
-      if (!body) continue
-      const author = commentAuthor(last) || thread?.role || thread?.author || ''
-      const recipient = thread?.role && thread.role !== author ? thread.role : 'Bühne'
-      addLetter({
-        key: 'board:' + (thread.id || index) + ':' + comments.length + ':' + hashOf(body),
-        from: roleName(author),
-        to: roleName(recipient),
-        text: body,
-        kind: 'note',
-      })
-      index += 1
+    for (const letter of deriveLetters(board, []).filter((item) => item.kind === 'note').slice(0, 4)) {
+      addLetter(letter)
     }
   }
 
   function lettersFromEvents(events) {
-    for (const event of events || []) {
-      if (String(event?.type || '') !== 'job.delegated') continue
-      const child = event.role || 'Job'
-      addLetter({
-        key: 'delegated:' + (event.id || event.jobId || hashOf(child + (event.parentId || ''))),
-        from: roleName(event.parentRole || 'orchestrator'),
-        to: roleName(child),
-        text: 'Delegation: ' + shortText(event.task || 'Auftrag', 80),
-        kind: 'order',
-      })
-    }
+    for (const letter of deriveLetters({ threads: [] }, events)) addLetter(letter)
   }
 
   function sync({ status, board, progression, events } = {}) {

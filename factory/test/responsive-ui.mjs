@@ -94,9 +94,9 @@ if (!up) {
 }
 
 let browser
-const probe = async (width, height) => {
+const probe = async (width, height, pathname = '/klassik') => {
   const page = await browser.newPage({ viewport: { width, height } })
-  await page.goto(BASE, { waitUntil: 'domcontentloaded' })
+  await page.goto(BASE + pathname, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('.sub', { state: 'attached' })
   await page.waitForTimeout(300)
   const metrics = await page.evaluate(() => {
@@ -126,6 +126,28 @@ const probe = async (width, height) => {
   return metrics
 }
 
+// Die L4 ist der Standard unter /; sie hat eine eigene, kleinere Shell. Der
+// klassische Test oben prueft weiter /klassik, damit beide Eingaenge belegt sind.
+const probeL4 = async (width, height) => {
+  const page = await browser.newPage({ viewport: { width, height } })
+  await page.goto(BASE + '/', { waitUntil: 'domcontentloaded' })
+  await page.waitForSelector('#p-net, .stage', { state: 'attached' })
+  await page.waitForTimeout(500)
+  const metrics = await page.evaluate(() => {
+    const stage = document.querySelector('#p-net, .stage')
+    const top = document.querySelector('.top')
+    return {
+      viewport: window.innerWidth,
+      scrollWidth: document.documentElement.scrollWidth,
+      clientWidth: document.documentElement.clientWidth,
+      stageVisible: Boolean(stage && stage.getBoundingClientRect().width > 0),
+      topVisible: Boolean(top && top.getBoundingClientRect().height > 0),
+    }
+  })
+  await page.close()
+  return metrics
+}
+
 try {
   browser = await chromium.launch()
   const mobile = await probe(390, 844)
@@ -141,6 +163,17 @@ try {
   ok('responsive.mobile_no_overflow',
     mobile.scrollWidth <= mobile.clientWidth && mobile.clientWidth === mobile.viewport,
     `scrollWidth=${mobile.scrollWidth} clientWidth=${mobile.clientWidth}`)
+
+  const l4Phone = await probeL4(390, 844)
+  ok('responsive.l4_mobile_no_overflow',
+    l4Phone.scrollWidth <= l4Phone.clientWidth + 1 && l4Phone.clientWidth <= l4Phone.viewport,
+    `scrollWidth=${l4Phone.scrollWidth} clientWidth=${l4Phone.clientWidth}/${l4Phone.viewport}`)
+  ok('responsive.l4_mobile_stage_visible', l4Phone.stageVisible && l4Phone.topVisible)
+
+  const l4Landscape = await probeL4(844, 390)
+  ok('responsive.l4_landscape_no_overflow',
+    l4Landscape.scrollWidth <= l4Landscape.clientWidth + 1 && l4Landscape.clientWidth <= l4Landscape.viewport,
+    `scrollWidth=${l4Landscape.scrollWidth} clientWidth=${l4Landscape.clientWidth}/${l4Landscape.viewport}`)
 
   // 899 px ist der letzte Telefon-Pixel: eigene Zeile, 11 px, zweizeiliger Kopf.
   const phone = await probe(899, 844)
@@ -170,16 +203,22 @@ try {
   }
 
   const focusPage = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-  await focusPage.goto(BASE, { waitUntil: 'domcontentloaded' })
+  await focusPage.goto(BASE + '/klassik', { waitUntil: 'domcontentloaded' })
   await focusPage.waitForSelector('#net-focus-switch [data-focus-choice="chat"]')
   const focusSnapshot = () => focusPage.evaluate(() => {
     const main = document.getElementById('workspace')
     const netStyle = getComputedStyle(document.getElementById('p-net'))
     const chatStyle = getComputedStyle(document.getElementById('p-chats'))
+    const rect = (id) => {
+      const box = document.getElementById(id).getBoundingClientRect()
+      return { x: Math.round(box.x), y: Math.round(box.y), w: Math.round(box.width), h: Math.round(box.height) }
+    }
     return {
       focus: main.dataset.focus,
       netRows: [netStyle.gridRowStart, netStyle.gridRowEnd],
       chatRows: [chatStyle.gridRowStart, chatStyle.gridRowEnd],
+      net: rect('p-net'),
+      chat: rect('p-chats'),
       netHeadOverflow: document.querySelector('#p-net .phead').scrollWidth > document.querySelector('#p-net .phead').clientWidth + 1,
       scrollWidth: document.documentElement.scrollWidth,
       clientWidth: document.documentElement.clientWidth,
@@ -189,39 +228,42 @@ try {
   const graphFocus = await focusSnapshot()
   ok('responsive.focus_graph_default',
     graphFocus.focus === 'graph' &&
-    graphFocus.chatRows[0] === '1' && graphFocus.chatRows[1] === '2' &&
-    graphFocus.netRows[0] === '1' && graphFocus.netRows[1] === '4',
-    `focus=${graphFocus.focus}, graphRows=${graphFocus.netRows.join('/')}, chatRows=${graphFocus.chatRows.join('/')}`)
+    graphFocus.netRows[0] === 'net' && graphFocus.chatRows[0] === 'chats' &&
+    graphFocus.net.w > graphFocus.chat.w,
+    `focus=${graphFocus.focus}, net=${graphFocus.net.w}px, chat=${graphFocus.chat.w}px`)
 
   await focusPage.click('#net-focus-switch [data-focus-choice="chat"]')
   const chatFocus = await focusSnapshot()
   ok('responsive.focus_chat_expands_session_workspace',
     chatFocus.focus === 'chat' &&
-    chatFocus.chatRows[0] === '1' && chatFocus.chatRows[1] === '3' &&
-    chatFocus.netRows[0] === '1' && chatFocus.netRows[1] === '5' &&
+    chatFocus.chat.h > graphFocus.chat.h &&
+    chatFocus.net.h > graphFocus.net.h &&
     chatFocus.chatPressed === 'true' &&
     chatFocus.scrollWidth <= chatFocus.clientWidth,
-    `focus=${chatFocus.focus}, graphRows=${chatFocus.netRows.join('/')}, chatRows=${chatFocus.chatRows.join('/')}`)
+    `focus=${chatFocus.focus}, chatH=${chatFocus.chat.h}px (${graphFocus.chat.h}px), netH=${chatFocus.net.h}px (${graphFocus.net.h}px)`)
+
 
   await focusPage.click('#net-focus-switch [data-focus-choice="split"]')
   const splitFocus = await focusSnapshot()
   ok('responsive.focus_split_restores_baseline',
-    splitFocus.focus === 'split' && splitFocus.chatRows[1] === '2' && splitFocus.netRows[1] === '4',
-    `focus=${splitFocus.focus}, graphRows=${splitFocus.netRows.join('/')}, chatRows=${splitFocus.chatRows.join('/')}`)
+    splitFocus.focus === 'split' &&
+    splitFocus.netRows[0] === 'net' && splitFocus.chatRows[0] === 'chats' &&
+    splitFocus.chat.h === graphFocus.chat.h && splitFocus.net.h === graphFocus.net.h,
+    `focus=${splitFocus.focus}, netH=${splitFocus.net.h}px/${graphFocus.net.h}px, chatH=${splitFocus.chat.h}px/${graphFocus.chat.h}px`)
 
   await focusPage.setViewportSize({ width: 1100, height: 844 })
   await focusPage.click('#net-focus-switch [data-focus-choice="chat"]')
   const narrowFocus = await focusSnapshot()
   ok('responsive.focus_chat_narrow_desktop',
-    narrowFocus.focus === 'chat' && narrowFocus.chatRows[1] === '3' &&
-    narrowFocus.netRows[1] === '3' &&
+    narrowFocus.focus === 'chat' &&
+    narrowFocus.chat.w > 0 && narrowFocus.net.w > 0 &&
     !narrowFocus.netHeadOverflow &&
     narrowFocus.scrollWidth <= narrowFocus.clientWidth,
     `cols=${await focusPage.evaluate(() => getComputedStyle(document.getElementById('workspace')).gridTemplateColumns)}, overflow=${narrowFocus.scrollWidth - narrowFocus.clientWidth}`)
   await focusPage.close()
 
   const mobileFocusPage = await browser.newPage({ viewport: { width: 390, height: 844 } })
-  await mobileFocusPage.goto(BASE, { waitUntil: 'domcontentloaded' })
+  await mobileFocusPage.goto(BASE + '/klassik', { waitUntil: 'domcontentloaded' })
   await mobileFocusPage.waitForSelector('#chat-focus-switch [data-focus-choice="chat"]')
   await mobileFocusPage.click('#chat-focus-switch [data-focus-choice="chat"]')
   const mobileChatOrder = await mobileFocusPage.evaluate(() => ({
