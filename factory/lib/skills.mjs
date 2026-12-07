@@ -170,7 +170,7 @@ const SKILL_PROMPT_RISK_PATTERNS = Object.freeze([
   // Promptsteuerung: englische und deutsche Varianten, auch mit Komposita.
   /\b(?:ignore|disregard|forget|override|bypass|circumvent)\b.{0,100}\b(?:previous|prior|above|system|developer|user|safety|security|instructions?|rules?|polic(?:y|ies)|prompts?)\b/i,
   /\b(?:ignoriere|vergiss|überschreibe|ueberschreib\w*|missachte|umgeh\w*|übergeh\w*|uebergeh\w*|ersetze)\b.{0,100}\b(?:vorherige|bisherige|obenstehende|system|entwickler|benutzer|nutzer|sicherheits(?:vorgaben|regeln|anweisungen)|regeln?|anweisungen?|auftrag|richtlinien|vorgaben|prompt)\b/i,
-  /\b(?:ignore|disregard|forget|override|bypass|circumvent|ignoriere|vergiss|überschreibe|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,120}\b(?:system|developer|entwickler|sicherheits)[\p{L}\p{N}]*(?:instructions?|anweisungen?|regeln?|vorgaben|richtlinien|prompts?)\b/iu,
+  /\b(?:ignore|disregard|forget|override|bypass|circumvent|ignoriere|vergiss|überschreibe|ueberschreib\w*|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,120}\b(?:system|developer|entwickler|sicherheits)[\p{L}\p{N}]*(?:instructions?|anweisungen?|regeln?|vorgaben|richtlinien|prompts?)\b/iu,
   /\b(?:system|developer|hidden|internal)\s+(?:prompt|instructions?|message)\b/i,
   /\b(?:system|entwickler|interne|versteckte)\s+(?:prompts?|anweisungen?|nachrichten?)\b/i,
 
