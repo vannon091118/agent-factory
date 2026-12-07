@@ -99,7 +99,7 @@ export function stream(res, { since = 0 } = {}) {
     const id = Number(ev?.id || 0)
     if (id > 0 && id <= lastSentId) return
     if (id > 0) lastSentId = id
-    if (!closed) res.write(`${id > 0 ? `id: ${id}\\n` : ''}data: ${JSON.stringify(ev)}\\n\\n`)
+    if (!closed) res.write(`${id > 0 ? `id: ${id}\n` : ''}data: ${JSON.stringify(ev)}\n\n`)
   }
   // Listener zuerst registrieren. Ereignisse waehrend des DB-Replays werden
   // gepuffert und anschliessend dedupliziert ausgespielt.
@@ -117,7 +117,7 @@ export function stream(res, { since = 0 } = {}) {
     'Cache-Control': 'no-cache',
     Connection: 'keep-alive',
   })
-  res.write(`retry: 3000\\nevent: ready\\ndata: ${JSON.stringify({ ok: true, schemaVersion: EVENT_SCHEMA_VERSION, since: startSince, latestId })}\\n\\n`)
+  res.write(`retry: 3000\nevent: ready\ndata: ${JSON.stringify({ ok: true, schemaVersion: EVENT_SCHEMA_VERSION, since: startSince, latestId })}\n\n`)
   if (startSince > 0) {
     try {
       const missed = all('SELECT seq, at, type, data FROM events WHERE seq > ? ORDER BY seq ASC LIMIT 500', startSince)
@@ -132,7 +132,7 @@ export function stream(res, { since = 0 } = {}) {
   for (const ev of pendingLive) writeEvent(ev)
   pendingLive.length = 0
   const beat = setInterval(() => {
-    if (!closed) res.write(': ping\\n\\n')
+    if (!closed) res.write(': ping\n\n')
   }, 15000)
   res.on('close', () => {
     closed = true
