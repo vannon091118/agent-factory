@@ -97,9 +97,21 @@ export function createBoot({
     setInterval(() => { $('clock').textContent = clock() }, 1000)
     $('clock').textContent = clock()
     refresh()
-    // Bewusst Polling statt EventSource: ein Reload bricht keinen offenen Stream ab.
-    setInterval(refresh, 1000)
-    setInterval(refreshTrace, 1000)
+    // Polling bleibt der Rückfall, ruht aber bei einem versteckten Tab vollständig.
+    setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') refresh()
+    }, 1000)
+    setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') refreshTrace()
+    }, 1000)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          refresh()
+          refreshTrace()
+        }
+      })
+    }
   }
 
   return { wire, syncDockHeight }

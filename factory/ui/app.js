@@ -15,9 +15,13 @@ import { swarmScene } from '/ui/scene.js'
 import { createBridgeFeed } from '/ui/bridges.js'
 import { teamView, teamHeadline, teamGrowth, teamRow, teamDetail } from '/ui/team.js'
 import { createJobTable } from '/ui/jobtable.js'
+import { createRuntimeProjection } from '/ui/projection.js'
+import { createPerformanceController } from '/ui/performance.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
 const statusCache = { jobs: [], status: null, routing: null, board: null }
+const projection = createRuntimeProjection()
+const performanceController = createPerformanceController()
 let entryMode = 'orchestrator'
 
 let refreshFailures = 0
@@ -79,48 +83,57 @@ async function refresh() {
     const [status, routing, board, roleData, sessionData, workspaceData] = await Promise.all([
       api('/api/status'), api('/api/routing'), api('/api/board'), api('/api/roles'), api('/api/sessions'), api('/api/workspaces'),
     ])
-    entryMode = status.entryMode || 'orchestrator'
-    jobform.syncRoles(roleData.roles || [])
-    setSessions(sessionData.sessions || [])
-    chats.syncSessions(sessionData.sessions || [])
-    chats.syncProjects(sessionData.sessions || [])
-    chats.syncWorkspaces(workspaceData.workspaces || [])
-    chats.syncWorkspaceForSession(sessionData.sessions || [])
-    $('m-queue').textContent = status.queue
-    const liveJobs = activeJobsFrom(status)
+    const runtime = projection.update({
+      status,
+      routing,
+      board,
+      roles: roleData.roles,
+      sessions: sessionData.sessions,
+      workspaces: workspaceData.workspaces,
+    })
+    entryMode = runtime.status.entryMode || 'orchestrator'
+    jobform.syncRoles(runtime.roles)
+    setSessions(runtime.sessions)
+    chats.syncSessions(runtime.sessions)
+    chats.syncProjects(runtime.sessions)
+    chats.syncWorkspaces(runtime.workspaces)
+    chats.syncWorkspaceForSession(runtime.sessions)
+    $('m-queue').textContent = runtime.status.queue
+    const liveJobs = activeJobsFrom(runtime.status)
     $('dot').className = 'dot ' + (liveJobs.all.length ? 'live' : '')
     $('m-running').textContent = liveJobs.all.length
       ? liveJobs.all.map((j) => j.role + ' · ' + String(j.id || '—').slice(-6)).join(' · ')
       : '—'
-    $('m-pings').textContent = status.board.pings
-    $('m-model').textContent = status.modell || '—'
-    statusCache.jobs = status.jobs || []
-    chats.renderChats(sessionData.sessions || [])
-    statusCache.status = status
-    statusCache.routing = routing
-    statusCache.board = board
-    void syncRelease(status.release)
-    $('lg-delivered').textContent = status.board.delivered || 0
-    $('lg-fetched').textContent = status.board.fetched || 0
-    $('lg-seen').textContent = status.board.seen || 0
-    $('lg-done').textContent = status.board.done || 0
-    renderGraph(status, routing, board, view)
+    $('m-pings').textContent = runtime.status.board.pings
+    $('m-model').textContent = runtime.status.modell || '—'
+    statusCache.jobs = runtime.status.jobs
+    chats.renderChats(runtime.sessions)
+    statusCache.status = runtime.status
+    statusCache.routing = runtime.routing
+    statusCache.board = runtime.board
+    void syncRelease(runtime.status.release)
+    $('lg-delivered').textContent = runtime.status.board.delivered || 0
+    $('lg-fetched').textContent = runtime.status.board.fetched || 0
+    $('lg-seen').textContent = runtime.status.board.seen || 0
+    $('lg-done').textContent = runtime.status.board.done || 0
+    renderGraph(runtime.status, runtime.routing, runtime.board, view)
     // Die lebende Ebene liest dieselbe Szene, die der Graph gerade gezeichnet
     // hat — nicht die gerenderte SVG, sondern die Rechnung dahinter.
-    const scene = view.scene || swarmScene(status, board)
-    ambient.update({ status, routing, board })
+    const scene = view.scene || swarmScene(runtime.status, runtime.board)
+    ambient.update({ status: runtime.status, routing: runtime.routing, board: runtime.board })
+    if (runtime.events.length) studio.pulseDecor(runtime.events)
     // Die Karten kommen aus derselben Rechnung wie die Buehne: der Feed
     // sieht denselben Status und leitet daraus ab, was sich geaendert
     // hat. Erfunden wird hier nichts.
-    const bridgeCards = bridges.update(status, routing, board)
+    const bridgeCards = bridges.update(runtime.status, runtime.routing, runtime.board)
     studio.render(scene, ambient.whisper(), bridgeCards)
     paintAmbient()
-    paintTeam(status, board)
-    renderJobs(status, routing)
-    jobtable.update(status, routing)
-    renderMission(status.missions, status)
-    renderBoard(board)
-    renderRouting(routing, view)
+    paintTeam(runtime.status, runtime.board)
+    renderJobs(runtime.status, runtime.routing)
+    jobtable.update(runtime.status, runtime.routing)
+    renderMission(runtime.status.missions, runtime.status)
+    renderBoard(runtime.board)
+    renderRouting(runtime.routing, view)
     refreshFailures = 0
     // Nach dem ersten echten Render steht die Dock-Hoehe fest; der Cache in
     // syncDockHeight() macht den Aufruf danach kostenlos.
@@ -268,6 +281,8 @@ chats.wire()
 jobform.wire()
 jobtable.wire()
 studio.mount()
+performanceController.subscribe((profile) => studio.setPerformance(profile))
+performanceController.mount()
 
 api('/api/roles').then((d) => jobform.syncRoles(d.roles || [])).catch((error) => toast('Rollen nicht geladen: ' + error.message))
 
