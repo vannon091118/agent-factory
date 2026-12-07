@@ -1161,6 +1161,28 @@ html[data-performance='not'] .agent.active .ring { animation: none; }
 html[data-visibility='hidden'] #fx-layer,
 html[data-visibility='hidden'] #bg-layer { display: none; }
 
+/* Der Dekor-Puls: ein kurzes Aufleuchten des Raums nach einem echten
+   Ereignis. Er traegt keine Information und ist der erste, der bei Spar
+   entfaellt — die LED in der Ueberbrung bleibt das Weiterlaufende. */
+#graph.studio-pulse ~ .ambient .amb-led,
+#graph.studio-pulse .lantern-bulb.halo { animation-duration: 1.3s; }
+html[data-performance='spar'] #graph.studio-pulse .lantern-bulb.halo { animation: none; }
+
+/* --- Die Werkbank: das sichtbare Pruefpanel ------------------------------ */
+.perf .perf-body { padding: 10px 15px 14px; display: grid; gap: 6px; }
+.perf-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  font: var(--fs-data) var(--mono);
+  color: var(--muted);
+  border-bottom: 1px solid var(--hair2);
+  padding-bottom: 5px;
+}
+.perf-row b { color: var(--paper); font-weight: var(--fw-2); }
+.perf-row.warn b { color: var(--warn); }
+
 /* Kennzahlen im Key-Panel: Zahl, Level, Stichprobe. Ohne n kein Wert. */
 #metrics { margin-bottom: 10px; }
 #metrics .metric .lvl { margin-left: 6px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }

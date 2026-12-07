@@ -121,7 +121,7 @@ async function refresh() {
     // hat — nicht die gerenderte SVG, sondern die Rechnung dahinter.
     const scene = view.scene || swarmScene(runtime.status, runtime.board)
     ambient.update({ status: runtime.status, routing: runtime.routing, board: runtime.board })
-    if (runtime.events.length) studio.pulseDecor(runtime.events)
+    if (runtime.events.length) studio.pulseDecor(runtime.events, { storm: !!runtime.storm })
     // Die Karten kommen aus derselben Rechnung wie die Buehne: der Feed
     // sieht denselben Status und leitet daraus ab, was sich geaendert
     // hat. Erfunden wird hier nichts.
@@ -283,6 +283,7 @@ jobtable.wire()
 studio.mount()
 performanceController.subscribe((profile) => studio.setPerformance(profile))
 performanceController.mount()
+performanceController.mountPanel(document.getElementById('p-perf'))
 
 api('/api/roles').then((d) => jobform.syncRoles(d.roles || [])).catch((error) => toast('Rollen nicht geladen: ' + error.message))
 

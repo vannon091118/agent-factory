@@ -95,7 +95,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 312 Zeilen |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |
-| UI-Zustand | `factory/ui/app.js` | 295 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik. Die Runtime-Projektion (`factory/ui/projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab; die Leistungsstufen (`factory/ui/performance.js`) setzen Sichtbarkeit, Bewegung und Dekor als Merkmale auf `<html>` und die Bühne |
+| UI-Zustand | `factory/ui/app.js` | 296 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik. Die Runtime-Projektion (`factory/ui/projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab; die Leistungsstufen (`factory/ui/performance.js`) setzen Sichtbarkeit, Bewegung und Dekor als Merkmale auf `<html>` und die Bühne |
 
 ### Runtime-Projektion und Leistungsstufen
 

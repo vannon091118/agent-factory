@@ -164,7 +164,12 @@ export function diffRuntime(previous, next) {
   if (mission) events.push(mission)
   const routing = routingEvent(previous.routing, next.routing)
   if (routing) events.push(routing)
-  return events.sort((a, b) => (a.priority || 9) - (b.priority || 9))
+  // Stoerm-Erkennung: ab fuenf Ereignissen in einer Aktualisierung pulsiert
+  // nur noch Prioritaet 1, und das kurz. Der Rueckgabewert traegt das Flag,
+  // damit die Buehne nicht raten muss.
+  const storm = events.length >= 5
+  if (storm) events.sort((a, b) => (a.priority || 9) - (b.priority || 9))
+  return storm ? { events, storm } : events
 }
 
 export function createRuntimeProjection() {
@@ -172,9 +177,9 @@ export function createRuntimeProjection() {
   return {
     update(input) {
       const next = normalizeRuntime(input)
-      const events = diffRuntime(previous, next)
+      const diff = diffRuntime(previous, next)
       previous = next
-      return { ...next, events }
+      return { ...next, ...(Array.isArray(diff) ? { events: diff } : diff) }
     },
     reset() {
       previous = null

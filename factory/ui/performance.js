@@ -9,6 +9,34 @@ function baseTier() {
   return cores <= 2 || memory <= 2 ? 'spar' : 'full'
 }
 
+function countAnimations() {
+  if (typeof document === 'undefined' || typeof document.getAnimations !== 'function') return null
+  try { return document.getAnimations().length } catch { return null }
+}
+
+function heapMB() {
+  const mem = typeof performance !== 'undefined' ? performance.memory : null
+  if (!mem || !Number.isFinite(mem.usedJSHeapSize)) return null
+  return mem.usedJSHeapSize / 1048576
+}
+
+// FPS nur messen, wenn die Werkbank offen ist: ein Sekunden-Burst, danach
+// Ruhe. Kein dauerhafter Loop fuer eine Anzeige, die keiner liest.
+function sampleFps() {
+  if (typeof requestAnimationFrame !== 'function') return Promise.resolve(null)
+  return new Promise((resolve) => {
+    let frames = 0
+    const start = performance.now()
+    const tick = () => {
+      frames += 1
+      if (performance.now() - start < 1000) requestAnimationFrame(tick)
+      else resolve(Math.round(frames * 1000 / (performance.now() - start)))
+    }
+    requestAnimationFrame(tick)
+    setTimeout(() => resolve(frames || null), 2500)
+  })
+}
+
 export function createPerformanceController() {
   let profile = null
   let longTasks = []
@@ -26,6 +54,7 @@ export function createPerformanceController() {
       tier,
       visible,
       motion,
+      longTasks: longTasks.length,
       effects: visible && motion && tier !== 'not',
       decorative: visible && motion && tier === 'full',
     }
@@ -74,6 +103,30 @@ export function createPerformanceController() {
     get() {
       if (!profile) apply()
       return profile
+    },
+    // Die Werkbank: das sichtbare Pruefpanel. Sie aktualisiert sich nur, wenn
+    // sie aufgeklappt ist; zu-geklappt kostet der Tick einen Vergleich.
+    mountPanel(panel) {
+      if (!panel || typeof panel.querySelector !== 'function') return
+      const body = panel.querySelector('.perf-body')
+      if (!body) return
+      const render = async () => {
+        if (panel.hidden) return
+        const state = get()
+        const fps = await sampleFps()
+        const heap = heapMB()
+        const animations = countAnimations()
+        body.innerHTML =
+          '<div class="perf-row"><span>Stufe</span><b>' + state.tier + '</b></div>' +
+          '<div class="perf-row"><span>Tab</span><b>' + (state.visible ? 'sichtbar' : 'verborgen') + '</b></div>' +
+          '<div class="perf-row"><span>Bewegung</span><b>' + (state.motion ? 'voll' : 'reduziert') + '</b></div>' +
+          '<div class="perf-row' + (state.longTasks >= 3 ? ' warn' : '') + '"><span>Lange Aufgaben / 5s</span><b>' + state.longTasks + '</b></div>' +
+          '<div class="perf-row"><span>Aktive Animationen</span><b>' + (animations === null ? '—' : String(animations)) + '</b></div>' +
+          '<div class="perf-row' + (heap !== null && heap > 150 ? ' warn' : '') + '"><span>Heap</span><b>' + (heap === null ? '—' : heap.toFixed(0) + ' MB') + '</b></div>' +
+          '<div class="perf-row"><span>Bildraten (1s Probe)</span><b>' + (fps === null ? '—' : String(fps)) + '</b></div>'
+      }
+      render()
+      setInterval(render, 1000)
     },
   }
 }

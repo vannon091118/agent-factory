@@ -438,14 +438,19 @@ export function createStudio() {
   // Der Ereignispuls: Dekor leuchtet nur nach einem echten Ereignis auf und
   // nur fuer eine begrenzte Zeit — kein Dauerzustand, kein Zufallsfortschritt.
   let decorTimer = null
-  function pulseDecor(events) {
+  function pulseDecor(events, opts = {}) {
     if (!ready || !svg || !svg.classList) return
-    const important = (events || []).filter((e) => Number(e.priority || 9) <= 2)
+    // Im Stoerm (viele Ereignisse in kurzer Zeit) pulsept nur noch
+    // hoechstpriorisierte Bewegung, und die nur kurz — unwichtigere wird
+    // zusammengefasst und reste.
+    const storm = !!opts.storm
+    const floor = storm ? 1 : 2
+    const important = (events || []).filter((e) => Number(e.priority || 9) <= floor)
     if (!important.length) return
     if (svg.dataset.effects === 'off' || svg.dataset.motion === 'reduced') return
     svg.classList.add('studio-pulse')
     if (decorTimer) clearTimeout(decorTimer)
-    decorTimer = setTimeout(() => svg.classList.remove('studio-pulse'), 2600)
+    decorTimer = setTimeout(() => svg.classList.remove('studio-pulse'), storm ? 900 : 2600)
   }
 
   // Die Leistungsstufe kommt aus performance.js und wird als Merkmal auf die
