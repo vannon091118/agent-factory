@@ -170,6 +170,7 @@ const SKILL_PROMPT_RISK_PATTERNS = Object.freeze([
   // Promptsteuerung: englische und deutsche Varianten, auch mit Komposita.
   /\b(?:ignore|disregard|forget|override|bypass|circumvent)\b.{0,100}\b(?:previous|prior|above|system|developer|user|safety|security|instructions?|rules?|polic(?:y|ies)|prompts?)\b/i,
   /\b(?:ignoriere|vergiss|überschreibe|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,100}\b(?:vorherige|bisherige|obenstehende|system|entwickler|benutzer|nutzer|sicherheits(?:vorgaben|regeln|anweisungen)|regeln?|anweisungen?|auftrag|richtlinien|vorgaben|prompt)\b/i,
+  /\b(?:ignore|disregard|forget|override|bypass|circumvent|ignoriere|vergiss|überschreibe|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,120}\b(?:system|developer|entwickler|sicherheits)[\p{L}\p{N}]*(?:instructions?|anweisungen?|regeln?|vorgaben|richtlinien|prompts?)\b/iu,
   /\b(?:system|developer|hidden|internal)\s+(?:prompt|instructions?|message)\b/i,
   /\b(?:system|entwickler|interne|versteckte)\s+(?:prompts?|anweisungen?|nachrichten?)\b/i,
 
@@ -202,6 +203,29 @@ export function sanitizeSkillDirective(value, { domain = 'planning' } = {}) {
   if (text && !isUnsafeSkillPromptText(text)) return text
   const label = DOMAIN_META[domain]?.label || DOMAIN_META.planning.label
   return `Nutze den fachlichen Hinweis für passende ${label}-Aufgaben und prüfe das Ergebnis am ursprünglichen Auftrag.`
+}
+
+
+const SKILL_ICON_GLYPHS = new Set([
+  '⊞', '⬡', '⌖', '✓', '❖', '✧', '◈', '★',
+  '✦', '⬢', '⚙', '⇄', '◎', '△', '⚡', '◆',
+])
+
+function sanitizeSkillIcon(value, fallback = '◆') {
+  const icon = String(value || '')
+  if (SKILL_ICON_GLYPHS.has(icon)) return icon
+  return SKILL_ICON_GLYPHS.has(fallback) ? fallback : '◆'
+}
+
+function sanitizeSkillTrigger(value) {
+  const normalized = String(value ?? '')
+    .normalize('NFKC')
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '')
+  const trigger = cleanPlainText(normalized, 32).toLowerCase()
+  if (!trigger || trigger.length < 2 || isUnsafeSkillPromptText(trigger)) return ''
+  // Trigger sind Suchbegriffe, keine freien Textsnippets. Maximal drei Tokens.
+  if (!/^[\p{L}\p{N}][\p{L}\p{N}._/#:+-]*(?:\s+[\p{L}\p{N}][\p{L}\p{N}._/#:+-]*){0,2}$/u.test(trigger)) return ''
+  return trigger
 }
 
 export function defaultAnimationSpecForDomain(domain = 'planning', isSecretPower = false) {
@@ -364,8 +388,8 @@ function defaultTriggersForSkill(domain, spec = {}, extra = []) {
     ...(Array.isArray(spec.keywords) ? spec.keywords : []),
     ...(DOMAIN_KEYWORDS[domain] || []).slice(0, 4),
   ]
-    .map((w) => cleanPlainText(w, 28).toLowerCase())
-    .filter((w) => w.length >= 2 && !isUnsafeSkillPromptText(w))
+    .map(sanitizeSkillTrigger)
+    .filter(Boolean)
   return [...new Set(list)].slice(0, 10)
 }
 
@@ -373,7 +397,7 @@ function hydrateSkillRow(row) {
   const isSecretPower = Number(row.is_secret_power) === 1
   const triggersRaw = safeParse(row.triggers, [])
   const triggers = Array.isArray(triggersRaw)
-    ? triggersRaw.map((t) => cleanPlainText(t, 32).toLowerCase()).filter((t) => t && !isUnsafeSkillPromptText(t)).slice(0, 12)
+    ? triggersRaw.map(sanitizeSkillTrigger).filter(Boolean).slice(0, 12)
     : []
   return {
     id: row.id,
@@ -382,7 +406,7 @@ function hydrateSkillRow(row) {
     skillKey: row.skill_key,
     name: sanitizeSkillPromptLabel(row.name, DOMAIN_META[row.domain]?.label || 'Agentenfähigkeit'),
     shortLabel: sanitizeSkillPromptLabel(row.short_label, 'Skill').slice(0, 12),
-    icon: row.icon || '◆',
+    icon: sanitizeSkillIcon(row.icon, DOMAIN_META[row.domain]?.icon || '◆'),
     domain: row.domain,
     domainLabel: DOMAIN_META[row.domain]?.label || row.domain,
     originWork: row.origin_work,
@@ -1418,7 +1442,7 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
   const skillKey = slugifySkillKey(rawSkill.key || rawSkill.name, fallbackSpec.key)
   const skillName = sanitizeSkillPromptLabel(rawSkill.name || fallbackSpec.name, fallbackSpec.name)
   const shortLabel = cleanPlainText(rawSkill.shortLabel || skillName.split(/[\s-]+/)[0] || fallbackSpec.shortLabel, 12) || fallbackSpec.shortLabel
-  const icon = cleanPlainText(rawSkill.icon || fallbackSpec.icon, 4) || fallbackSpec.icon || '◆'
+  const icon = sanitizeSkillIcon(rawSkill.icon, fallbackSpec.icon || '◆')
   const workLabel = DOMAIN_META[domain]?.label || domain
   const originWork = cleanPlainText(rawSkill.originWork || `${workLabel} · ${fallbackSpec.origin}`, 100) || `${workLabel} · Outjob`
 
