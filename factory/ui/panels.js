@@ -210,7 +210,7 @@ export function renderSmartRouterGraph(routing={}, status={}, providerSnapshot=n
     : 'LETZTES SIGNAL · kein Routing-Ereignis im Fenster'
   svg.innerHTML='<defs><filter id="sr-soft-glow" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'+
     '<g class="sr-edges">'+edges+'</g>'+classifier+gate+providerNodes+keyNodes+emptyKeys+
-    '<text class="sr-event" x="18" y="'+(SR_H-31)+'">'+esc(eventText.slice(0,150))+'</text>'+
+    '<text class="sr-event" x="18" y="14" title="'+esc(eventText)+'">'+esc(eventText.slice(0,64))+'</text>'+
     '<text class="sr-caption" x="18" y="'+(SR_H-13)+'">'+esc(scene.activeProviderId||'Provider unbekannt')+' · '+esc(scene.activeModel||'Modell unbekannt')+
     ' · '+scene.totalRpm+' rpm · '+scene.totalInflight+' inflight · Regret '+esc(scene.metrics?.regret||'n/a')+
     ' · Rejects '+esc(scene.metrics?.rejects||'n/a')+' · Kontextverlust '+esc(scene.metrics?.loss||'n/a')+'</text>'
