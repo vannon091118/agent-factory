@@ -82,9 +82,8 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
 
   parts.push('<defs><radialGradient id="aura"><stop offset="0%" stop-color="' + (color === 'signal' ? '#d7ff3f' : color === 'warm' ? '#ffb84d' : '#ff5d5d') + '" stop-opacity=".35"/><stop offset="100%" stop-color="#000" stop-opacity="0"/></radialGradient></defs>')
   parts.push('<ellipse cx="' + dx + '" cy="' + dy + '" rx="250" ry="200" fill="url(#aura)" opacity="' + (live ? 0.5 : 0.16) + '"/>')
-  const guideMarkup = tierGuides({ hierarchyActive })
-
   const { posOf, nodeOfRole, roleOfJob, hierarchyActive } = scene
+  const guideMarkup = tierGuides({ hierarchyActive })
   const mainPosts = threads.filter((t) => t.author === 'main').length +
     threads.reduce((n, t) => n + (t.comments || []).filter((c) => c.author === 'main').length, 0)
 

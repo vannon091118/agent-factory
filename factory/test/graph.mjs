@@ -241,7 +241,7 @@ ok('graph.single_job_baseline_kept',
 const hierarchyStatus = {
   jobs: [
     job('j-root', 'orchestrator', { state: 'complete', task: 'Koordination' }),
-    job('j-child', 'editor', { state: 'running', parentId: 'j-root', task: 'Review der UI Architektur und Aufgabenplanung' }),
+    job('j-child', 'editor', { state: 'running', parentId: 'j-root', task: 'Review UI Architektur' }),
   ],
   agents: [
     agent('h-orch', 'orchestrator'),
@@ -279,7 +279,7 @@ ok('graph.tier_guides_visible',
   svg().includes('STEUERUNG') && svg().includes('AUSFÜHRUNG') && svg().includes('PRÜFUNG'),
   'drei beschriftete Ebenen')
 ok('graph.delegation_task_label',
-  svg().includes('class="edge-tag deleg-task"') && svg().includes('Review der UI Architektur'),
+  svg().includes('class="edge-tag deleg-task"') && svg().includes('Review UI Architektur'),
   'Aufgaben-Kurztext auf der Delegationskante')
 
 // (u) Derselbe Status liefert dieselben Koordinaten — keine Poll-bedingten Spruenge.

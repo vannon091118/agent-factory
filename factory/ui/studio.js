@@ -338,7 +338,7 @@ export function createStudio() {
       return { x: s.x - 44, y: s.y - 44, w: 88, h: 88 }
     })
     for (let i = 0; i < scene.nodes.length; i++) {
-      const s = scene.posOf?.get(node.id) || slotOf(i)
+      const s = scene.posOf?.get(scene.nodes[i].id) || slotOf(i)
       taken.push({ x: s.x - 80, y: s.y + 40, w: 160, h: 58 })
     }
     taken.push({ x: DAEMON.dx - 48, y: DAEMON.dy - 48, w: 96, h: 96 })

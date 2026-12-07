@@ -31,7 +31,7 @@ export function edgeWidth(tokens) {
 }
 
 export function shortTask(text, max = 26) {
-  const clean = String(text || '').replace(/\\s+/g, ' ').trim()
+  const clean = String(text || '').replace(/\s+/g, ' ').trim()
   if (!clean) return ''
   return clean.length > max ? clean.slice(0, max - 1).trimEnd() + '…' : clean
 }
