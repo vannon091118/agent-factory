@@ -35,8 +35,10 @@
 >
 > Persistenz: SQLite. Bedienung: Web-Leitstand, HTTP API und MCP über stdio.
 
+> **Einordnung der Figuren:** Vannon steht für den menschlichen Betreiber. Shinon für Orchestrierung, Lhytaria für präzise Änderungen, Lillith für adversariales Review und Jenova für unabhängigen Belegabgleich. Das sind erzählerische Perspektiven, keine fest verdrahtete Agenten-Crew und keine Aliasnamen der Runtime-Identitäten. Die Laufzeit besitzt neun eigene Seed-Identitäten: Kuro, Aoi, Ren, Sora, Mio, Yui, Nao, Hana und Rin. Welche Aufgaben und Werkzeuge eine Instanz erhält, bestimmen weiterhin Rollenprofil, Capabilities und Job-Hierarchie.
+
 <p align="center">
-  <img src="docs/banners/01-idee.svg" alt="Kapitel 01: Die Idee" width="100%">
+  <img src="docs/banners/characters/vannon.webp" alt="Vannon, Solo Developer. Menschlicher Betreiber, Richtung und Scope." width="100%">
 </p>
 
 ## Was FACTORY ist
@@ -71,7 +73,7 @@ Der zentrale Unterschied liegt zwischen einer behaupteten Rolle und einer durchg
 Das ist kein universeller Framework-Benchmark. Die Tabelle beschreibt konkrete Runtime-Mechanismen und keine behauptete Überlegenheit gegenüber ungeprüften Fremdsystemen.
 
 <p align="center">
-  <img src="docs/banners/02-betrieb.svg" alt="Kapitel 02: Der Betrieb" width="100%">
+  <img src="docs/banners/characters/shinon.webp" alt="Shinon, Orchestratorin. Planung, Delegation und Überblick." width="100%">
 </p>
 
 ## Wie die Arbeit durch FACTORY läuft
@@ -153,7 +155,7 @@ Sobald der alte Lauf terminal ist, reiht der Heartbeat die Stufe unter der neuen
 > „Er wartet. Das ist ein Unterschied. Wir haben ihm eine Nachricht hinterlassen.“
 
 <p align="center">
-  <img src="docs/banners/03-hausordnung.svg" alt="Kapitel 03: Die Hausordnung" width="100%">
+  <img src="docs/banners/characters/lhytaria.webp" alt="Lhytaria, Edit-Expertin. Präzise Änderungen und Patch-Management." width="100%">
 </p>
 
 ## Die Hausordnung
@@ -200,10 +202,6 @@ Sauber abgeschlossene Jobs und verifizierte Missionsstufen erzeugen idempotente 
 Vor einem normalen Modellaufruf vergleicht die Runtime Aufgabe und Kontext mit gespeicherten Skill-Triggern. Passende Fähigkeiten werden vor dem bestehenden Prompt-Budgeting injiziert. Aktivierungen landen in `skill_activations`, werden am Agenten im Graph dargestellt und im Job-Drawer mit Match-Grund und Direktive ausgewiesen.
 
 Ein Skill-Outjob ist ein eigener, mit dem Ursprungsjob verknüpfter Queue-Job. Er liest Auftrag, Ergebnis, Agenten-Ledger, Skills und Session-Notizen und kann genau einen Skill samt Triggern, Direktive und Animation erstellen oder verbessern. Er ist read-only und wird nicht als normale Agenten- oder Modellleistung gewertet. Automatische Auslösung ist standardmäßig deaktiviert; ein fertiger Auftrag kann bewusst über **„Skill aus letzter Arbeit veredeln“** im Agenten-Drawer weitergegeben werden. Optional lässt sich die automatische Erzeugung global über `FACTORY_SKILL_OUTJOB=1` oder pro Session über `skillOutjob: true` aktivieren. Die manuelle Route lautet `POST /api/jobs/:jobId/skill-outjob`; `{"force":true}` stößt einen bereits erledigten Outjob bewusst erneut an.
-
-<p align="center">
-  <img src="docs/banners/04-maschinenraum.svg" alt="Kapitel 04: Maschinenraum" width="100%">
-</p>
 
 ## Model Router und Provider-Pools
 
@@ -330,10 +328,6 @@ Testläufe erhalten eine bereinigte Workspace-Kopie ohne `.env`, Secrets, Git-Hi
 > [!WARNING]
 > Docker begrenzt den Containerprozess. Es schützt nicht den Host vor anderen Prozessen, denen der Betreiber selbst Schreibrechte gibt. Der Daemon bindet standardmäßig an Loopback. Bei einer exponierten Bindung verlangt er einen Token; Wildcard-Bindings werden abgewiesen. Lokale Token-Pflicht lässt sich gesondert aktivieren. Eine öffentliche Freigabe ohne passende Authentifizierung und Netzbegrenzung ist keine Betriebsart.
 
-<p align="center">
-  <img src="docs/banners/06-beweise.svg" alt="Kapitel 06: Benutzung und Beweise" width="100%">
-</p>
-
 ## Der Leitstand: Living Agent Workspace
 
 Die Oberfläche ist der operative Blick auf die Runtime. Sie ist kein separates Mockup und keine alternative Datenwelt. Der Leitstand liest denselben Daemon-Zustand, dieselben Jobs, Events, Sessions und Routing-Daten, die auch API und MCP verwenden.
@@ -401,9 +395,19 @@ FACTORY bietet mehrere Zugänge auf denselben Daemon:
 
 Die Oberfläche ist ein Client der Runtime. Sie besitzt keine zweite Job- oder Routing-Wahrheit. Der Daemon bleibt der Schreiber des persistenten Zustands.
 
+<p align="center">
+  <img src="docs/banners/characters/lillith.webp" alt="Lillith, The Evil Rein. Adversariales Review, Risikoprüfung und Fehlersuche." width="100%">
+</p>
+
 ## Tests und Nachweise
 
 Die Testkette trennt schnelle deterministische Gates, ausführlichere native Prüfungen, Browser-E2E, Docker-Fälle und echte Gewichts-Benchmarks. Ein einzelnes grünes Kommando wird nicht als Beweis für alle Betriebsarten ausgegeben.
+
+Lillith steht für die adversariale Gegenprobe: Annahmen, Änderungen und Randbedingungen sollen brechen dürfen, bevor sie als belastbar gelten. Jenova gleicht anschließend unabhängig Behauptung, Testlauf und Artefakt ab. Weder Perspektive ersetzt einen tatsächlich ausgeführten Test.
+
+<p align="center">
+  <img src="docs/banners/characters/jenova.webp" alt="Jenova, Crosschecker. Unabhängiger Abgleich von Behauptung, Testlauf und Artefakt." width="100%">
+</p>
 
 ```bash
 npm test                              # schnelles Gate inklusive vorgeschaltetem Doku-Check
@@ -458,10 +462,6 @@ Die aktuellen Messwerte und die zugehörigen Rohbelege stehen im [Messblock](doc
 
 Der vorgeschaltete Doku-Check prüft unter anderem Architekturangaben, Modulzahlen, UI-Module, Importbeziehungen, Zeilenanker und die Konsistenz des Messblocks. Der lokale Pre-Push-Hook führt `npm test` aus. Einmal pro Klon wird er mit `npm run hooks:install` aktiviert. Zusätzlich existiert ein GitHub-Actions-Workflow für die Skill-Progression; daraus folgt keine Behauptung, dass jede Teststrecke automatisch in CI läuft.
 
-<p align="center">
-  <img src="docs/banners/07-grenzen.svg" alt="Kapitel 07: Grenzen" width="100%">
-</p>
-
 ## Bühne, Identitäten und die L4-UI
 
 Jeder abgeschlossene Turn bekommt eine Identitätszeile. Der Contract trägt optional
@@ -491,7 +491,11 @@ npm run test:identities   # 25 Prüfungen: Seed, Ton, Pool, CSV, Outjob
 API: `GET /api/identities`, `GET /api/identities/:role/pool`,
 `POST /api/identities/{compress,outjob,update}`.
 
-## Grenzen und Betriebsmodell
+<p align="center">
+  <img src="docs/banners/07-grenzen.svg" alt="Kapitel 07: Grenzen" width="100%">
+</p>
+
+## Was FACTORY nicht kann: Grenzen und Betriebsmodell
 
 FACTORY macht Abläufe nachvollziehbar und erzwingt definierte Übergänge. Sie kann nicht jede inhaltliche Behauptung eines Modells automatisch verifizieren.
 
@@ -524,7 +528,7 @@ Kurz gesagt: FACTORY organisiert Agentenarbeit, hält Zustände fest, setzt Rech
 - [Der Gewichts-Benchmark](docs/benchmarks/weights-benchmark.md) — drei serielle Proben mit echten Jobs: was sich durch Kalibrierung geändert hat und was nicht.
 - [Die offene Arbeit](todo.md) — was noch fehlt, der aktuelle Messstand und die ehrlichen Grenzen.
 - [Die Meilensteine](MILESTONES.md) — abgeschlossene Aufträge, Belege und die Chronologie als retrospektive Roadmap.
-- [Die Kapitel-Banner](docs/banners/build.mjs) — eine Tabelle, ein Template, alle Trenner. Die SVGs sind Generat-Ausgaben; nicht von Hand editieren. `node docs/banners/build.mjs --check` schlägt an, wenn README und Kapiteltabelle auseinanderlaufen.
+- [Die README-Banner](docs/banners/build.mjs) — drei Kapiteltrenner bleiben generierte SVGs; fünf Charakterbanner liegen als statische WebP-Dateien unter `docs/banners/characters/`. Alle fünf folgen demselben breiten Banner-Raster und derselben visuellen Kennzeichnung. Die Figuren sind redaktionelle Perspektiven, keine Runtime-IDs. `node docs/banners/build.mjs --check` prüft beide Gruppen gegen die README und meldet fehlende oder verwaiste Referenzen.
 - [Die Architektur-Landkarte](docs/ARCHITEKTUR.md) — Modulgrenzen, Abhängigkeiten, Zuständigkeiten und geprüfte Code-Referenzen.
 
 ---
