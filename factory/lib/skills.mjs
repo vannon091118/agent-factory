@@ -1441,7 +1441,7 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
   const requestedAction = String(parsed?.action || '').toLowerCase()
   const skillKey = slugifySkillKey(rawSkill.key || rawSkill.name, fallbackSpec.key)
   const skillName = sanitizeSkillPromptLabel(rawSkill.name || fallbackSpec.name, fallbackSpec.name)
-  const shortLabel = cleanPlainText(rawSkill.shortLabel || skillName.split(/[\s-]+/)[0] || fallbackSpec.shortLabel, 12) || fallbackSpec.shortLabel
+  const shortLabel = sanitizeSkillPromptLabel(rawSkill.shortLabel || skillName.split(/[\s-]+/)[0] || fallbackSpec.shortLabel, fallbackSpec.shortLabel).slice(0, 12) || fallbackSpec.shortLabel
   const icon = sanitizeSkillIcon(rawSkill.icon, fallbackSpec.icon || '◆')
   const workLabel = DOMAIN_META[domain]?.label || domain
   const originWork = cleanPlainText(rawSkill.originWork || `${workLabel} · ${fallbackSpec.origin}`, 100) || `${workLabel} · Outjob`

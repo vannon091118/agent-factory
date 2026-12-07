@@ -335,7 +335,7 @@ const fusionGuardResult = applyOutjobSkillResult({
   sourceJob: get('SELECT * FROM jobs WHERE id = ?', 'job-ed-fusion-guard'),
   agentId: fusionGuardAgentId,
   outjob: { id: 'outjob-fusion-guard', finishedAt: now },
-  rawContent: ' '```json\n' + JSON.stringify({
+  rawContent: '```json\n' + JSON.stringify({
     action: 'fuse',
     skill: {
       key: 'guard-fusion-result',
