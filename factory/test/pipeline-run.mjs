@@ -1,3 +1,7 @@
+// Nicht im Runner und weiterhin ohne Aufrufer: Live-Smoke gegen den aktiven
+// Provider mit eigener DB. Ohne echten Key endet der Lauf 2026-12-07 rot
+// (alle Jobs `exit 94`, `ALL_CONTRACTS_VALID=false`, Exit 1) — als Gate-Suite
+// waere das eine Umgebungs-Zufallsbombe, kein Nachweis.
 // Kleiner, reproduzierbarer Pipeline-Smoke-Run:
 // Plan + Recherche + Baseline-Crosscheck parallel, danach Testgrenze, Gate und
 // Abschluss-Crosscheck. Der Lauf nutzt eine eigene DB und den aktiven Provider

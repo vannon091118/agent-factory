@@ -1,8 +1,8 @@
 {
   "measuredAt": "2026-12-07",
-  "wallMs": 29149,
-  "nativeExpected": 1309,
-  "pass": 1283,
+  "wallMs": 31755,
+  "nativeExpected": 1564,
+  "pass": 1538,
   "fail": 3,
   "notRun": 23,
   "gate": "pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt)",

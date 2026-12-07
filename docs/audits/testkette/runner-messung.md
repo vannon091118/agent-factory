@@ -11,7 +11,7 @@ Für einen neuen Lauf zuerst `sourceLog`/`sourceTime` in `metrics.json` auf die
 neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
 
 <!-- testmetrics:start -->
-**Aktueller Messstand (2026-12-07):** 29.149 ms · native_expected=1309 PASS=1283 FAIL=3 not_run=23 · rotation=9/9 · GATE pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt) · 214.000 ms → 29.149 ms (7,34×).
+**Aktueller Messstand (2026-12-07):** 31.755 ms · native_expected=1564 PASS=1538 FAIL=3 not_run=23 · rotation=9/9 · GATE pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt) · 214.000 ms → 31.755 ms (6,74×).
 <!-- testmetrics:end -->
 
 ## 1. Ergebnis

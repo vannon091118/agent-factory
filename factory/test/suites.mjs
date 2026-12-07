@@ -39,6 +39,9 @@ export const EXPECTED = {
   jobInput: 18,
   releaseApprove: 13,
   sessionApi: 32,
+  capabilities: 37,
+  hierarchy: 48,
+  sessions: 16,
   idleChannel: 44,
   mission: 30,
   jobContract: 17,
@@ -70,6 +73,24 @@ export const EXPECTED = {
   projection: 13,
   performance: 17,
   progression: 27,
+  skills: 39,
+  // 17 `ok()` + Fusszeile, die bei dieser Suite mit `PASS` beginnt; dazu die
+  // vier Transport-Pruefungen (Transportfehler verbraucht kein Tool-Budget).
+  llmBudget: 23,
+  // Werkzeug-Layer 07.12.2026: stille Kappung sichtbar (`truncated`,
+  // `totalLines`, `total`, `filesScanned`), `glob` als Muster statt Suffix
+  // (`*` bleibt im Pfadsegment, `**` kreuzt), Literal-Fallback gekennzeichnet,
+  // 0-Byte-Datei und `offset` hinter dem Ende (beyondEnd) benannt.
+  tools: 20,
+  // Kaputte Tool-Argumente werden benannt statt verschluckt, grosse Ergebnisse
+  // kommen als `{truncated,bytes,preview}` statt als JSON-Schnitt; die Grenze
+  // zaehlt Bytes, nicht UTF-16-Zeichen (Multibyte wird gekappt).
+  toolCalls: 19,
+  // MCP-Vertrag: Versionsecho, Paketversion, `instructions`, geschlossene Schemas.
+  mcpSchemas: 16,
+  // `fuseAgentSkills` gegen echte Fixture-DB: Fusion, Ablehnungen, Zielschluessel,
+  // Slot-Kompaktierung, Tabellenkonsistenz.
+  skillsFusion: 20,
   patchesApi: 22,
   rotation: 9,
   docker: 8,
@@ -79,7 +100,9 @@ export const EXPECTED = {
   // (Fusszeile zaehlt mit, so zaehlt `verify.mjs`), nicht geschaetzt.
   identities: 25,
   l4Selectors: 11,
-  uiIds: 4,
+  // 07.12.2026: 4 -> 16. Die neuen Pruefungen (Tastatur-Guard, Fokusziele,
+  // Feldnamen, Toast-Ansage) laufen gegen den echten Code mit DOM-Stub.
+  uiIds: 21,
   promptPlan: 12,
   routingPolicy: 8,
   routingMatrix: 7,
@@ -166,7 +189,29 @@ export const NATIVE_SUITES = [
   //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).
   { key: 'intake', script: 'intake.mjs', expected: EXPECTED.intake, timeoutMs: 120000, estMs: 9800 },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
-  { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000 },
+  // P4: persistente XP, Skill-Pool, Outjob-Anwendung, Telemetrie-Fixtures.
+  //     07.12.2026 nachgemessen: 2962 ms, 27/27 stabil — deshalb im 60-s-Gate.
+  { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000, estMs: 2962, gate: true },
+  // Skill-Layer, deterministische Teile: Dateninvarianten (Domaenen, Animationen,
+  // Rollen-Affinitaeten), Klassifikation/Katalogwahl, Schwierigkeit/XP/Slots,
+  // Fusion-Vorfilter, Sanitizer und Outjob-Parser. Kein Daemon, kein LLM.
+  //     07.12.2026 nachgemessen: 136 ms. Der Live-Outjob-Pfad bleibt draussen.
+  { key: 'skills', script: 'skills.mjs', expected: EXPECTED.skills, timeoutMs: 60000, estMs: 136 },
+  // LLM-Kontextbudget: Prompt-Groesse in UTF-8-Bytes statt UTF-16-Laenge,
+  // frische Messung vor jeder Routing-Entscheidung, Tool-Ergebnis waechst den
+  // Prompt. Kein Netz, kein Provider.
+  //     07.12.2026 nachgemessen: 171/219 ms, 23 Pruefungen stabil.
+  { key: 'llmBudget', script: 'llm-budget.mjs', expected: EXPECTED.llmBudget, timeoutMs: 60000, estMs: 219 },
+  // Werkzeug-Layer ohne Daemon und ohne Netz: Kappungsflags, echtes Glob-Muster,
+  // Literal-Fallback, Groessen-Guard mit Alternative.
+  { key: 'tools', script: 'tools.mjs', expected: EXPECTED.tools, timeoutMs: 60000, estMs: 260 },
+  // Tool-Aufrufe: unparsebare Argumente fuehren zu keiner Ausfuehrung, grosse
+  // Ergebnisse bleiben gueltiges JSON.
+  { key: 'toolCalls', script: 'tool-calls.mjs', expected: EXPECTED.toolCalls, timeoutMs: 60000, estMs: 200 },
+  // MCP ueber echtes stdio-JSON-RPC, ohne Daemon und ohne Netzzugriff.
+  { key: 'mcpSchemas', script: 'mcp-schemas.mjs', expected: EXPECTED.mcpSchemas, timeoutMs: 60000, estMs: 251 },
+  // Fusion gegen echte Fixture-SQLite: Pool, Slots, Ablehnungen, Konsistenz.
+  { key: 'skillsFusion', script: 'skills-fusion.mjs', expected: EXPECTED.skillsFusion, timeoutMs: 60000, estMs: 201 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
@@ -225,6 +270,17 @@ export const NATIVE_SUITES = [
   { key: 'releaseApprove', script: 'release-approve.mjs', expected: EXPECTED.releaseApprove, timeoutMs: 180000, estMs: 2672 },
   // 3r. Session-API: Budget, Gewichtung und HTTP-Grenzen.
   { key: 'sessionApi', script: 'session-api.mjs', expected: EXPECTED.sessionApi, timeoutMs: 180000, estMs: 15103 },
+  // Capability-Registry: Expiry gegen die injizierte Uhr, Metadata-Update,
+  // konservative Defaults, persistente Tabelle. Kein Netz, kein Key.
+  //     07.12.2026 nachgemessen: ~142 ms.
+  { key: 'capabilities', script: 'capabilities.mjs', expected: EXPECTED.capabilities, timeoutMs: 60000, estMs: 142 },
+  // Delegationsregeln: Rolle gegen Rolle, Ablehnung ohne Session.
+  //     07.12.2026 nachgemessen: ~809 ms.
+  { key: 'hierarchy', script: 'hierarchy.mjs', expected: EXPECTED.hierarchy, timeoutMs: 60000, estMs: 809 },
+  // Sessions ohne HTTP: Retired-Guard, Close, Rebudge. Die HTTP-Sicht ist
+  // `sessionApi`; hier bleibt die Domaenenschicht.
+  //     07.12.2026 nachgemessen: ~310 ms.
+  { key: 'sessions', script: 'sessions.mjs', expected: EXPECTED.sessions, timeoutMs: 120000, estMs: 310 },
   // 3s. Idle-Kanal: Wecken, Replan, Resume.
   { key: 'idleChannel', script: 'idle-channel.mjs', expected: EXPECTED.idleChannel, timeoutMs: 120000, estMs: 4543 },
   // 3t. Missionsstufen: Evidenz, Rollen-Gate und Abbruch.
@@ -270,7 +326,9 @@ export const NATIVE_SUITES = [
   // L4-Buehne: Selektoren, Level-Popup und Briefe gegen den DOM-Shim.
   { key: 'l4Selectors', script: 'l4-selectors.mjs', expected: EXPECTED.l4Selectors, timeoutMs: 60000, estMs: 63 },
   // Stabile IDs: Klassik-Leitstand und L4 duerfen sich nicht doppeln.
-  { key: 'uiIds', script: 'ui-ids.mjs', expected: EXPECTED.uiIds, timeoutMs: 60000, estMs: 26 },
+  //     07.12.2026 nachgemessen: 98/108 ms (21 Pruefungen, DOM-Stub; seit dem
+  //     Modularisierungs-Fix inklusive echtem createStore()-Boot).
+  { key: 'uiIds', script: 'ui-ids.mjs', expected: EXPECTED.uiIds, timeoutMs: 60000, estMs: 108 },
   // Plan-Karten: Scope, Abnahme und Resume-Prompt vor dem Bericht.
   { key: 'promptPlan', script: 'prompt-plan.mjs', expected: EXPECTED.promptPlan, timeoutMs: 60000, estMs: 51 },
   // S1: eine Rangfolge, Pins, Gewicht und Ausschlussgruende.

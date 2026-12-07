@@ -22,7 +22,7 @@
   <div class="kpistrip">
     <div class="metric">
       <span class="k">Queue</span>
-      <span class="v" id="m-queue">0</span>
+      <span class="v" id="m-queue">—</span>
     </div>
     <div class="metric wide">
       <span class="k">Läuft</span>
@@ -30,13 +30,13 @@
     </div>
     <div class="metric">
       <span class="k">Pings</span>
-      <span class="v" id="m-pings">0</span>
+      <span class="v" id="m-pings">—</span>
     </div>
     <div class="metric rpm">
       <span class="k">Requests / Minute</span>
       <div class="rpmrow">
         <div class="bars" id="m-bars"></div>
-        <span class="v sm num" id="m-rpm">0</span>
+        <span class="v sm num" id="m-rpm">—</span>
         <div class="spark"><svg id="spark" viewBox="0 0 128 28" preserveAspectRatio="none" aria-hidden="true"><polyline points="" /></svg></div>
       </div>
     </div>
@@ -51,7 +51,7 @@
 </header>
 
 <main id="workspace" data-focus="graph">
-  <section class="panel net" id="p-net" data-stage-view="swarm">
+  <section class="panel net" id="p-net" data-stage-view="swarm" tabindex="-1">
     <div class="phead">
       <h2 id="stage-title">Schwarm</h2>
       <div class="focus-switch stage-switch" role="group" aria-label="Bühnenansicht">
@@ -115,7 +115,7 @@
     </section>
   </section>
 
-  <section class="panel chats" id="p-chats">
+  <section class="panel chats" id="p-chats" tabindex="-1">
     <div class="phead">
       <h2>Chat</h2>
       <span class="hint" id="chat-count">—</span>
@@ -128,12 +128,12 @@
     </div>
     <div class="chatlist" id="chats"></div>
     <form class="chatnew" id="chat-new">
-      <input id="chat-name" placeholder="neue Session — Name" maxlength="80" autocomplete="off" required>
+      <input id="chat-name" aria-label="Name der neuen Session" placeholder="neue Session — Name" maxlength="80" autocomplete="off" required>
       <button class="primary" type="submit">anlegen</button>
     </form>
   </section>
 
-  <section class="panel mission" id="p-mission">
+  <section class="panel mission" id="p-mission" tabindex="-1">
     <div class="phead">
       <h2>Mission</h2>
       <span class="hint" id="mission-meta">—</span>
@@ -152,13 +152,13 @@
       </div>
     </div>
     <form class="mission-control" id="mission-control">
-      <input id="mission-message" placeholder="Nachricht an den Orchestrator — Scope ändern, nachfragen" autocomplete="off" maxlength="4000">
+      <input id="mission-message" aria-label="Nachricht an den Orchestrator" placeholder="Nachricht an den Orchestrator — Scope ändern, nachfragen" autocomplete="off" maxlength="4000">
       <button class="primary" type="submit" id="mission-send">senden</button>
       <button class="ghost" type="button" id="mission-cancel">abbrechen</button>
     </form>
   </section>
 
-  <section class="panel ledger" id="p-ledger">
+  <section class="panel ledger" id="p-ledger" tabindex="-1">
     <div class="phead">
       <h2>Vorgänge</h2>
       <span class="count" id="job-count">—</span>
@@ -169,7 +169,7 @@
     <div class="hints"><b>1</b> Netz <b>2</b> Vorgänge <b>3</b> Forum <b>4</b> Strom <b>5</b> Schlüssel · <b>/</b> Auftrag · <b>p</b> pausieren · <b>r</b> neu</div>
   </section>
 
-  <section class="panel board" id="p-board">
+  <section class="panel board" id="p-board" tabindex="-1">
     <div class="phead">
       <h2>Forum</h2>
       <span class="hint" id="board-count">—</span>
@@ -177,7 +177,7 @@
     <div id="threads"></div>
   </section>
 
-  <section class="panel trace" id="p-trace">
+  <section class="panel trace" id="p-trace" tabindex="-1">
     <div class="phead">
       <h2>Strom</h2>
       <span class="event-connection" id="event-connection" data-state="reconnecting" role="status">Verbinde…</span>
@@ -195,18 +195,18 @@
     <div id="events" class="stream" aria-live="polite"></div>
   </section>
 
-  <section class="panel routes" id="p-routes">
+  <section class="panel routes" id="p-routes" tabindex="-1">
     <div class="phead">
       <h2>Schlüssel</h2>
       <span class="hint">rpm / limit</span>
     </div>
-    <div id="metrics"></div>
+    <div id="metrics" aria-live="polite"></div>
     <div id="keys"></div>
   </section>
 
   <!-- Die Werkbank: das sichtbare Pruefpanel der Leistungsstufen. Sie ist
        standardmaeßig zu und kostet nur etwas, wenn sie offen ist (Taste 6). -->
-  <section class="panel perf" id="p-perf" hidden>
+  <section class="panel perf" id="p-perf" hidden tabindex="-1">
     <div class="phead">
       <h2>Werkbank</h2>
       <span class="hint">Stufe · Last · Speicher — Taste 6</span>
@@ -228,7 +228,7 @@
     <div id="intake-answer" class="intake-answer" hidden></div>
     <form id="jobform">
       <div class="crow">
-        <input id="task" placeholder="Frage oder Auftrag — / fokussiert" autocomplete="off" required>
+        <input id="task" aria-label="Frage oder Auftrag — / fokussiert" placeholder="Frage oder Auftrag — / fokussiert" autocomplete="off" required>
         <span id="lane-badge" class="lane-badge" data-lane="auto" title="Die Line wird beim Tippen bestimmt">auto</span>
         <button class="primary" type="submit">starten</button>
         <button class="ghost more" type="button" id="composer-more" aria-expanded="false" aria-controls="jobform">mehr</button>
@@ -237,9 +237,9 @@
         <select id="role" aria-label="Rolle"></select>
         <select id="session" aria-label="Session"></select>
         <select id="workspace-select" aria-label="Workspace"><option value="">Workspace wird geladen…</option></select>
-        <input id="project" list="project-list" placeholder="Projekt / Label" autocomplete="off" title="Projektlabel fuer die Session; der Workspace wird oben ausgewaehlt (ohne Auswahl /project).">
+        <input id="project" list="project-list" aria-label="Projekt oder Label" placeholder="Projekt / Label" autocomplete="off" title="Projektlabel fuer die Session; der Workspace wird oben ausgewaehlt (ohne Auswahl /project).">
         <datalist id="project-list"></datalist>
-        <input id="context" placeholder="Kontextrahmen (optional)" autocomplete="off">
+        <input id="context" aria-label="Kontextrahmen (optional)" placeholder="Kontextrahmen (optional)" autocomplete="off">
         <button class="ghost" type="button" id="new-session">session</button>
         <button class="ghost" type="button" id="close-session">zu</button>
         <button class="ghost" type="button" id="swarm">schwarm</button>
@@ -247,8 +247,8 @@
       </div>
     </form>
     <form id="boardform">
-      <input id="body" placeholder="Offener Punkt ins Forum" autocomplete="off" required>
-      <input id="mentions" placeholder="pings: crosscheck, editor" autocomplete="off">
+      <input id="body" aria-label="Offener Punkt für das Forum" placeholder="Offener Punkt ins Forum" autocomplete="off" required>
+      <input id="mentions" aria-label="Pings: Rollen für den Punkt" placeholder="pings: crosscheck, editor" autocomplete="off">
       <button type="submit">posten</button>
     </form>
   </div>
@@ -276,14 +276,14 @@
       <div class="release-meta" id="release-meta">—</div>
       <div class="release-evidence" id="release-evidence">Destill-Evidenz wird geladen…</div>
       <div class="release-controls">
-        <label class="label">Ton
+        <label class="label" for="release-tone">Ton
           <select id="release-tone" aria-label="Destill-Ton">
             <option value="sachlich">sachlich</option>
             <option value="knapp">knapp</option>
             <option value="sarkastisch">sarkastisch</option>
           </select>
         </label>
-        <label class="label">Modus
+        <label class="label" for="release-mode">Modus
           <select id="release-mode" aria-label="Release-Modus">
             <option value="manual">manuell</option>
             <option value="autonomous">autonom (Push, PR bleibt Pflicht)</option>

@@ -57,6 +57,41 @@ async function resolveSafe(rel, root = ROOT) {
   return { full: real || lexical, lexical, normalized, realNormalized, rootReal }
 }
 
+// Glob statt Suffix: `*.mjs` war vorher ein Suffix-Vergleich und fand nichts.
+// Muster mit `*`, `**` und `?` werden gegen den relativen Pfad geprueft —
+// `*` bleibt im Segment, `**` kreuzt Verzeichnisse. Ein zusaetzlicher Test
+// gegen den Basisnamen machte vorher `*` und `**` identisch (`*.mjs` traf
+// `sub/gamma.mjs` ueber den Namen). Eingaben ohne Platzhalter bleiben
+// abwaertskompatibel Suffixe (`.mjs`), weil bestehende Aufrufe das schicken.
+function compileGlob(spec) {
+  const text = String(spec || '').trim()
+  if (!text) return null
+  if (!/[*?]/.test(text)) return (rel, name) => name.endsWith(text)
+  let out = ''
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]
+    if (ch === '*') {
+      if (text[i + 1] === '*') {
+        i += 1
+        if (text[i + 1] === '/') {
+          i += 1
+          out += '(?:.*/)?'
+        } else {
+          out += '.*'
+        }
+      } else {
+        out += '[^/]*'
+      }
+    } else if (ch === '?') {
+      out += '[^/]'
+    } else {
+      out += ch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    }
+  }
+  const re = new RegExp(`^${out}$`)
+  return (rel) => re.test(rel)
+}
+
 function clip(text, max = 20000) {
   return text.length > max ? `${text.slice(0, max)}\n[... gekuerzt, ${text.length} Zeichen]` : text
 }
@@ -185,24 +220,38 @@ async function runTool(name, args = {}, context = {}) {
   if (name === 'read_file') {
     const { full, normalized } = await resolveSafe(args.path, context.workspaceRoot || ROOT)
     const info = await stat(full)
-    if (info.size > 2_000_000) throw new Error('Datei zu gross (max 2 MB)')
+    if (info.size > 2_000_000) {
+      throw new Error('Datei zu gross (max 2 MB); nutze search_code fuer gezielte Treffer oder eine kleinere Datei')
+    }
     const text = await readFile(full, 'utf8')
-    const lines = text.split(/\r?\n/)
+    // Eine leere Datei hat null Zeilen. `''.split(/\r?\n/)` liefert [''] — das
+    // war die einzige Stelle, an der `totalLines` log.
+    const lines = text === '' ? [] : text.split(/\r?\n/)
     const offset = Math.max(1, Number(args.offset) || 1)
     const limit = Math.min(400, Math.max(1, Number(args.limit) || lines.length))
     const slice = lines.slice(offset - 1, offset - 1 + limit)
-    return { path: normalized, offset, lines: slice.length, text: clip(slice.join('\n')) }
+    // Stille Kappung war eine Luege im Werkzeug: 400 von 1915 Zeilen sahen wie
+    // die ganze Datei aus. `totalLines`, `truncated` und `beyondEnd` sind additiv.
+    return {
+      path: normalized,
+      offset,
+      lines: slice.length,
+      totalLines: lines.length,
+      truncated: offset - 1 + slice.length < lines.length,
+      beyondEnd: offset - 1 >= lines.length,
+      text: clip(slice.join('\n')),
+    }
   }
 
   if (name === 'list_dir') {
     const { full, normalized } = await resolveSafe(args.path, context.workspaceRoot || ROOT)
     const entries = await readdir(full, { withFileTypes: true })
+    const names = entries.map((e) => (e.isDirectory() ? `${e.name}/` : e.name)).sort()
     return {
       path: normalized,
-      entries: entries
-        .map((e) => (e.isDirectory() ? `${e.name}/` : e.name))
-        .sort()
-        .slice(0, 300),
+      entries: names.slice(0, 300),
+      total: names.length,
+      truncated: names.length > 300,
     }
   }
 
@@ -210,11 +259,16 @@ async function runTool(name, args = {}, context = {}) {
     const pattern = String(args.pattern || '')
     if (pattern.length < 2) throw new Error('Muster zu kurz')
     let re
+    let literalFallback = false
     try {
       re = new RegExp(pattern, 'i')
     } catch {
+      // Ein ungueltiges Regex wurde vorher still zum Literal umgedeutet. Jetzt
+      // steht im Ergebnis, dass die Suche keine Regex-Semantik hatte.
+      literalFallback = true
       re = new RegExp(pattern.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i')
     }
+    const matchesGlob = compileGlob(args.glob)
     const root = path.resolve(context.workspaceRoot || ROOT)
     const hits = []
     let scanned = 0
@@ -231,7 +285,7 @@ async function runTool(name, args = {}, context = {}) {
           await walk(path.join(dir, e.name))
           continue
         }
-        if (args.glob && !e.name.endsWith(args.glob)) continue
+        if (matchesGlob && !matchesGlob(rel, e.name)) continue
         const info = await stat(path.join(dir, e.name)).catch(() => null)
         if (!info || info.size > 400_000) continue
         scanned += 1
@@ -246,7 +300,8 @@ async function runTool(name, args = {}, context = {}) {
       }
     }
     await walk(root)
-    return { pattern, scanned, hits }
+    // 80 Treffer waren ein Deckel, den niemand sah. Jetzt steht er im Ergebnis.
+    return { pattern, scanned, hits, filesScanned: scanned, literalFallback, truncated: hits.length >= 80 || scanned > 4000 }
   }
 
   if (name === 'write_file' || name === 'replace_in_file') {

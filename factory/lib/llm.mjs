@@ -9,12 +9,34 @@ import { chatResult } from './llm/result.mjs'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
+// Eine Quelle der Wahrheit fuer die Prompt-Groesse: UTF-8-Bytes des ganzen
+// Nachrichten-Arrays, nicht Zeichen. `content.length` oder ein einmal vor der
+// Schleife gemessener Wert sind eine Luege ueber den aktuellen Prompt: der
+// waechst durch FINAL_PROMPT, stepHook-Notizen, Assistant-Antworten und jedes
+// Tool-Ergebnis. Wer damit routet, schickt einen zu kleinen Kontext an das
+// naechste Modell und stirbt am Provider statt an einer sauberen Umleitung.
+export function promptBytesOf(messages) {
+  return Buffer.byteLength(JSON.stringify(Array.isArray(messages) ? messages : []), 'utf8')
+}
+
 const FINAL_PROMPT = [
   'Das Werkzeugbudget ist erschoepft. Rufe keine Tools mehr auf.',
   'Fasse jetzt die bereits gelesenen Befunde als vollstaendigen Report zusammen',
   'und beende mit genau einem gueltigen CONTRACT-JSON-Block gemaess Vorgabe.',
   'Fehlende Belege werden als offen markiert, nicht geraten.',
 ].join(' ')
+
+// Transportfehler sind keine Modellschritte. Netzfehler, abgelehnte Schluessel,
+// Limits und Antworten, die kein JSON sind, sagen nichts ueber das Modell aus —
+// sie duerfen ihm deshalb auch kein Werkzeugbudget wegnehmen. Nach drei
+// Versuchen ohne eine einzige Modellantwort ist der Provider kaputt, nicht der
+// Auftrag: dann bricht der Aufruf mit `provider_unavailable` ab, statt ein
+// leeres Ergebnis mit „Budget erschoepft" zu liefern.
+const MAX_TRANSPORT_FAILURES = 3
+const providerDown = (reason, extra = {}) => Object.assign(
+  new Error(`Provider nicht erreichbar (${reason})`),
+  { code: 'provider_unavailable', reason, ...extra },
+)
 
 export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
   // maxSteps: 0 ist ein gueltiger Auftrag — genau ein Completion ohne
@@ -47,7 +69,6 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     })
   }
 
-  const promptBytes = Buffer.byteLength(JSON.stringify(messages), 'utf8')
   const state = { routeIndex: 0, fallbacks: 0 }
   let content = ''
   let usage = null
@@ -55,6 +76,11 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   let rotations = 0
   let lastProvider = routes[0].providerId
   let lastModel = routes[0].model
+  // D2: Die Telemetrie gehoert zu dem Call, der rausging — nicht zu dem Array,
+  // das danach noch Assistant-Antwort und Tool-Ergebnisse eingesammelt hat.
+  // Deshalb wird die Groesse des letzten Requests gemerkt, nicht am Ende neu
+  // gemessen und dem letzten Modell zugeordnet.
+  let lastRequestBytes = null
   let lastSuccess = null
   const routeFailures = []
   const routeRotations = new Map()
@@ -97,12 +123,33 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
 
   let step = 1
   let finalAsked = false
+  // Zaehlt Transportfehler, nicht Modellschritte. Getrennt von `step`, weil
+  // `step` das Werkzeugbudget des Modells ist und ein 429 des Providers daran
+  // nichts zu suchen hat.
+  let transportFailures = 0
+  const noteTransportFailure = async (route, reason, status, detail = {}) => {
+    transportFailures += 1
+    await trace('llm.transport_fehler', {
+      jobId,
+      role,
+      provider: route.providerId,
+      modell: route.model.id,
+      grund: reason,
+      status,
+      versuch: transportFailures,
+      max: MAX_TRANSPORT_FAILURES,
+      ...detail,
+    })
+    if (transportFailures >= MAX_TRANSPORT_FAILURES) {
+      throw providerDown(reason, { status, versuche: transportFailures })
+    }
+  }
   // Nach dem letzten Tool-Schritt bekommt das Modell genau eine Chance ohne
   // Tools. Sonst endet ein langer Rechercheauftrag mit leerem Content und
   // ohne CONTRACT, obwohl die Belege bereits im Kontext liegen.
   while (step <= steps + 1 && state.routeIndex < routes.length) {
     const finalOnly = step > steps
-    if (finalOnly && !finalAsked && steps > 0) {
+    if (finalOnly && !finalAsked && steps > 0 && messages.some((m) => m.role === 'tool')) {
       messages.push({ role: 'user', content: FINAL_PROMPT })
       finalAsked = true
       await trace('llm.finalize', { jobId, role, schritt: step })
@@ -118,10 +165,22 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       }
     }
     const route = routes[state.routeIndex]
-    // Kleine Fallback-Kontexte duerfen den laufenden Job nicht zerschneiden.
-    // Das gilt fuer jede Route nach der ersten, auch innerhalb desselben
-    // Providers: die Rangfolge kennt kein Provider-Vorrecht.
-    if (state.routeIndex > 0 && !contextFits(route.model, promptBytes)) {
+    // Frisch messen, nicht die Anfangshoehe: die Routing-Entscheidung gilt dem
+    // Prompt, der jetzt rausgeht — mit allen Tool-Ergebnissen darin. Dieselbe
+    // Zahl geht als `requestBytes` in den Request und in die Telemetrie.
+    const requestBytes = promptBytesOf(messages)
+    // Ohne Budget-Angabe kann `contextFits` nichts entscheiden: der Fallback
+    // rechnet `bytes <= contextWindow * 4`, ohne Angabe also gegen 0. Ein
+    // Modell ohne Daten wuerde damit jeden Prompt ablehnen; deshalb wird nur
+    // geprueft, wenn es eine Angabe gibt.
+    const hasBudget = Boolean(route.model?.capability) || Number(route.model?.contextWindow) > 0
+    // Route 0 war frueher ausgenommen. [VERMUTUNG] Ob das Absicht war, steht
+    // nirgends; beobachtbar war nur: der Prompt ging ungeprueft raus und der
+    // Provider antwortete mit einem Fehler statt die Route zu wechseln. Geprueft
+    // wird jetzt jede Route mit Budget-Angabe, jede Fallback-Route wie bisher.
+    // Kleine Fallback-Kontexte duerfen den laufenden Job nicht zerschneiden:
+    // die Rangfolge kennt kein Provider-Vorrecht.
+    if ((hasBudget || state.routeIndex > 0) && !contextFits(route.model, requestBytes)) {
       if (!(await advance(route, 'context_too_small'))) break
       continue
     }
@@ -168,6 +227,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       schritt: step,
     })
 
+    lastRequestBytes = requestBytes
     let response
     let status = 0
     try {
@@ -184,7 +244,9 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         provider: route.providerId,
         fehler: error.message,
       })
-      step += 1
+      // Ein Netzfehler ist ein Transportproblem: kein `step += 1`.
+      await sleep(250)
+      await noteTransportFailure(route, 'netz', 0, { fehler: error.message })
       continue
     }
 
@@ -202,11 +264,15 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       rotations += 1
       // Ein einzelner Key kann nicht rotieren. Dann ist der Fallback der
       // naechste sinnvolle Schritt, statt das RPM-Fenster leerlaufen zu lassen.
-      if (keyCount(route.providerId) <= 1 && await advance(route, status === 429 ? 'rpm_limit' : 'key_rejected')) {
+      // `advance` zaehlt den Wechsel aber, bevor es weiss, ob es eine naechste
+      // Route gibt — ohne diese Pruefung stand `routeIndex` danach hinter dem
+      // Ende der Liste und die Schleife brach still ab.
+      if (keyCount(route.providerId) <= 1 && state.routeIndex + 1 < routes.length && await advance(route, status === 429 ? 'rpm_limit' : 'key_rejected')) {
         continue
       }
       await sleep(150)
-      step += 1
+      // 401/403/429 sind Schluessel- und Limitprobleme, keine Modellschritte.
+      await noteTransportFailure(route, status === 429 ? 'rpm_limit' : 'key_rejected', status, { key: usedKey })
       continue
     }
 
@@ -224,11 +290,11 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       })
       // Ein 5xx ist kein Modellfehler, sondern ein kaputter Provider. Er
       // eskaliert sofort auf die naechste Route, statt Schritte auf derselben
-      // kaputten Route zu verbrennen. Ohne Alternative bleibt es beim Retry.
-      if (Number(status) >= 500 && await advance(route, 'server_error')) continue
+      // kaputten Route zu verbrennen. Ohne Alternative bleibt es beim Retry —
+      // und der zaehlt als Transportfehler, nicht als Modellschritt.
+      if (Number(status) >= 500 && state.routeIndex + 1 < routes.length && await advance(route, 'server_error')) continue
       await sleep(250)
-      step += 1
-      continue
+      await noteTransportFailure(route, `http_${status}`, status)
     }
 
     let data
@@ -246,7 +312,8 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         status,
         fehler: 'Antwort war kein JSON',
       })
-      step += 1
+      await sleep(150)
+      await noteTransportFailure(route, 'kein_json', status)
       continue
     }
     usage = data.usage || usage
@@ -312,6 +379,10 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     rotations,
     fallbacks: state.fallbacks,
     outcomes: outcomesFor({ providerId: lastProvider, model: lastModel }, false),
-    contextFits: contextFits(lastModel, content.length),
+    // D2: die Antwortgroesse in UTF-16-Zeichen sagt nichts ueber den Prompt.
+    // Gemeldet wird die Groesse des letzten tatsaechlichen Requests. Nur wenn
+    // kein Request rausging (Abbruch direkt an der Budget-Pruefung), gibt es
+    // keinen Bezug und es wird der aktuelle Prompt gemessen.
+    contextFits: contextFits(lastModel, lastRequestBytes === null ? promptBytesOf(messages) : lastRequestBytes),
   })
 }

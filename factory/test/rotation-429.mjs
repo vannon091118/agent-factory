@@ -1,3 +1,6 @@
+// Kein eigenstaendiger Runner: Fallmodul fuer die `rotation`-Suite, aufgerufen
+// in `factory/test/rotation.mjs:255`. Einzeln ausgefuehrt definiert diese Datei
+// nur `run429Fallback` und endet mit 0 PASS-Zeilen.
 // Echter 429-Pfad fuer die Rotation: Stub-Provider liefert auf NVIDIA 429,
 // der Daemon muss auf Agnes wechseln, den Job mit dem Agnes-Modell persistieren
 // und NVIDIA als fehlgeschlagen, Agnes als erfolgreich scoren. Kein Mock der

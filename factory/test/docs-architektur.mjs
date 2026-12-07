@@ -300,21 +300,27 @@ report('docs.orchestrator_blocks', blocksChecked >= 4 ? blockFaults : [...blockF
 // gueltige Referenz.
 const ORCH = 'factory/lib/orchestrator.mjs'
 const SERVER = 'factory/server.mjs'
+// Seit der Modularisierung (07.12.2026) liegen die Routen nicht mehr in
+// `server.mjs` (152 Zeilen Einstieg), sondern in `factory/server/routes/*`.
+const SRV_STATIC = 'factory/server/static.mjs'
+const SRV_SYSTEM = 'factory/server/routes/system.mjs'
+const SRV_AGENTS = 'factory/server/routes/agents.mjs'
+const SRV_FLOW = 'factory/server/routes/flow.mjs'
 const ROUTER = 'factory/lib/router.mjs'
 const ANKER = [
-  [SERVER, 253, 'protectedRead'],
-  [SERVER, 294, '/^([a-z0-9-]+)\\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/'],
-  [SERVER, 319, "route === '/api/health'"],
-  [SERVER, 329, "route === '/api/runs'"],
-  [SERVER, 333, "route === '/api/status'"],
-  [SERVER, 337, "route === '/api/workspaces'"],
-  [SERVER, 349, "route === '/api/agents' && req.method === 'GET'"],
-  [SERVER, 353, "route === '/api/agents' && req.method === 'POST'"],
-  [SERVER, 366, "route === '/api/patches'"],
-  [SERVER, 427, "route === '/api/routing'"],
-  [SERVER, 431, "route === '/api/model-scores'"],
-  [SERVER, 444, "route === '/api/capabilities'"],
-  [SERVER, 456, "route === '/api/sessions'"],
+  [SERVER, 47, 'protectedRead'],
+  [SRV_STATIC, 53, '/^([a-z0-9-]+)\\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/'],
+  [SRV_SYSTEM, 24, "route === '/api/health'"],
+  [SRV_SYSTEM, 35, "route === '/api/runs'"],
+  [SRV_SYSTEM, 40, "route === '/api/status'"],
+  [SRV_SYSTEM, 45, "route === '/api/workspaces'"],
+  [SRV_AGENTS, 19, "route === '/api/agents' && req.method === 'GET'"],
+  [SRV_AGENTS, 24, "route === '/api/agents' && req.method === 'POST'"],
+  [SRV_FLOW, 275, "route === '/api/patches'"],
+  [SRV_SYSTEM, 58, "route === '/api/routing'"],
+  [SRV_SYSTEM, 63, "route === '/api/model-scores'"],
+  [SRV_SYSTEM, 78, "route === '/api/capabilities'"],
+  [SRV_SYSTEM, 91, "route === '/api/sessions'"],
   [ROUTER, 24, 'DEFAULT_WINDOW_MS'],
   [ROUTER, 24, 'WINDOW_MS'],
   [ROUTER, 51, 'function keyFreeAt'],
@@ -355,20 +361,53 @@ const ANKER = [
   ['factory/lib/orchestrator/api.mjs', 26, 'export function configureApi('],
   ['factory/lib/patcher/apply.mjs', 14, 'export function applyBundle('],
   ['factory/lib/patcher/apply.mjs', 157, 'export function verifyBundle('],
-  ['factory/test/suites.mjs', 14, 'const EXPECTED = {'],
-  ['factory/test/suites.mjs', 75, 'docker:'],
-  ['factory/test/suites.mjs', 94, 'const SELF_EXPECTED'],
-  ['factory/test/suites.mjs', 183, "'e2e'"],
+  // suites.mjs wird ueber Inhaltsmarker verankert, nicht ueber Zeilennummern:
+  // ein Marker muss genau einmal vorkommen. Umsortieren, Einruecken oder ein
+  // mehrzeiliger Eintrag darf die Doku damit nicht mehr rot machen; ein
+  // umbenannter oder entfernter Marker muss es.
+  ['factory/test/suites.mjs', null, 'export const EXPECTED = {'],
+  ['factory/test/suites.mjs', null, 'docker: 8,'],
+  ['factory/test/suites.mjs', null, 'export const SELF_EXPECTED'],
+  ['factory/test/suites.mjs', null, "{ key: 'e2e', script: 'e2e.mjs'"],
 ]
+const isIdent = (ch) => ch !== undefined && /[A-Za-z0-9_$]/.test(ch)
+// Ein Marker zaehlt nur an einer Bezeichnergrenze. Sonst ueberlebt er als
+// Praefix einer Umbenennung: `SELF_EXPECTED` steckt auch in
+// `SELF_EXPECTED_RENAMED`, und die Doku bliebe gruen, obwohl der Anker weg ist.
+const markerHits = (text, needle) => {
+  let from = 0
+  let hits = 0
+  for (;;) {
+    const at = text.indexOf(needle, from)
+    if (at === -1) return hits
+    const before = at === 0 ? undefined : text[at - 1]
+    const after = text[at + needle.length]
+    if (!isIdent(before) && !isIdent(after)) hits += 1
+    from = at + 1
+  }
+}
 const anchorFaults = []
+let markerCount = 0
 for (const [rel, line, needle] of ANKER) {
+  if (!fs.existsSync(abs(rel))) { anchorFaults.push(`${rel}:${line ?? '?'}: Datei fehlt`); continue }
+  if (line === null) {
+    // Inhaltsmarker: kein Zeilenbezug, genau eine Fundstelle an einer
+    // Bezeichnergrenze im ganzen File.
+    let hits = 0
+    for (const text of fs.readFileSync(abs(rel), 'utf8').split('\n')) hits += markerHits(text, needle)
+    if (hits !== 1) {
+      anchorFaults.push(`${rel} (Marker "${needle}"): erwartet genau 1 Treffer an einer Bezeichnergrenze, gefunden ${hits}`)
+      continue
+    }
+    markerCount += 1
+    continue
+  }
   const ref = `${rel}:${line}`
-  if (!fs.existsSync(abs(rel))) { anchorFaults.push(`${ref}: Datei fehlt`); continue }
   const text = lineAt(rel, line)
   if (!text) { anchorFaults.push(`${ref}: leer oder ausserhalb (${lineCount(rel)} Zeilen)`); continue }
   if (!text.includes(needle)) anchorFaults.push(`${ref}: erwartet "${needle}", dort steht "${text.slice(0, 60)}"`)
 }
-report('docs.anchors', ANKER.length >= 30 ? anchorFaults : ['Ankertabelle zu klein'], `${ANKER.length} Anker mit Sollinhalt`)
+report('docs.anchors', ANKER.length >= 30 ? anchorFaults : ['Ankertabelle zu klein'], `${ANKER.length} Anker mit Sollinhalt (${markerCount} davon Inhaltsmarker ohne Zeilenbezug)`)
 
 // --- 5. Jeder Anker im Dokument loest auf --------------------------------
 // Zweiter Durchgang ohne Tabelle: jeder `pfad:zeile`-Anker im Text muss auf

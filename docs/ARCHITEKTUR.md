@@ -6,8 +6,8 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 104 Module unter `factory/lib/**` (DFS über alle relativen
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 43 UI-Module unter `factory/ui/*.js`
+Zählbasis: 115 Module unter `factory/lib/**` (DFS über alle relativen
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 45 UI-Module unter `factory/ui/*.js`
 (dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 (`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
@@ -18,25 +18,76 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 1054 | HTTP-Daemon, statische UI, `/api/*`, `/ui-dist/*` |
-| `factory/mcp.mjs` | 371 | MCP-Werkzeuge über stdio |
+| `factory/server.mjs` | 152 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
+| `factory/mcp.mjs` | 410 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
-nur flache Dateinamen — `factory/server.mjs:294`:
+nur flache Dateinamen — `factory/server/static.mjs:53`:
 `/^([a-z0-9-]+)\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/`. **Deshalb liegen alle
 UI-Module flach in `factory/ui/`** (`graph-scene.js`, `jobform.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
-Route-Tabelle: `/api/health` `server.mjs:319`, `/api/runs` `:329`,
-`/api/status` `:333`, `/api/workspaces` `:337`, `/api/agents` `:349`/`:353`,
-`/api/patches` `:366`, `/api/routing` `:427`, `/api/model-scores` `:431`,
-`/api/capabilities` `:444`, `/api/sessions` `:456`; Intake (Lane-Wahl)
-`server.mjs:560`; GitHub-Konnektor ab `server.mjs:698`; L4-Build unter
-`/ui-dist/*` ab `server.mjs:942`. Geschützte Lese-Routen: `server.mjs:253`.
+Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:24`, `/api/runs`
+`factory/server/routes/system.mjs:35`, `/api/status`
+`factory/server/routes/system.mjs:40`, `/api/workspaces`
+`factory/server/routes/system.mjs:45`, `/api/agents`
+`factory/server/routes/agents.mjs:19`/`:24`, `/api/patches`
+`factory/server/routes/flow.mjs:275`, `/api/routing`
+`factory/server/routes/system.mjs:58`, `/api/model-scores`
+`factory/server/routes/system.mjs:63`, `/api/capabilities`
+`factory/server/routes/system.mjs:78`, `/api/sessions`
+`factory/server/routes/system.mjs:91`; Intake (Lane-Wahl)
+`factory/server/routes/agents.mjs:181`; GitHub-Konnektor ab
+`factory/server/routes/github.mjs:31`; L4-Build unter `/ui-dist/*` ab
+`factory/server/static.mjs:81`. Geschützte Lese-Routen:
+`factory/server.mjs:47`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.
+
+### Modularisierung 07.12.2026
+
+Drei Monolithen sind geschnitten, ohne die öffentliche Fläche zu ändern. Das
+Muster ist überall dasselbe: die alte Datei bleibt als **Barrel** stehen und
+re-exportiert, was sie vorher exportierte; kein Aufrufer musste angefasst
+werden. Die Exportlisten wurden vor und nach dem Schnitt verglichen, der Diff
+war leer.
+
+| Paket | vorher | nachher | Schnitt |
+|---|---|---|---|
+| `factory/lib/skills.mjs` | vorher: 1915 | Barrel, 68 | `lib/skills/{catalog,sanitize,classify,fusion,impulse,consolidation,activations,outjob-context,outjob-apply,match,shared}.mjs` — Katalog, Sanitizer, Klassifikation, Fusion, Impulse/XP, Telemetrie, Outjob-Kontext, Outjob-Anwendung, Match |
+| `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
+| `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
+
+**Der UI-Schnitt hat im ersten Anlauf die Standardseite lahmgelegt.** `store.js`
+re-exportierte `resolveUiMode` und `visibleEvent` und benutzte beide im
+Closure-Koerper; ein Re-Export bindet keinen lokalen Namen, `createStore()` starb
+mit `ReferenceError`, `/` startete nicht. Vier gruene UI-Suiten merkten es nicht,
+weil keine von ihnen `createStore()` aufrief. Behoben durch zusaetzliche lokale
+Importbindung (Re-Export bleibt), und `factory/test/ui-ids.mjs` ruft
+`createStore()` jetzt wirklich auf (`ui_ids.store_boots_and_exposes_selectors`:
+`uiMode` gesetzt, 15 Selectoren vorhanden). Mutationsprobe: lokale Bindung
+entfernt → genau eine Zeile rot (`ReferenceError`), Restore gruen.
+
+Zwei Grenzen sind dabei sichtbar geworden und stehen hier, damit sie niemand
+wegrefaktoriert:
+
+1. **UI-Unterordner sind verboten.** Die Asset-Route erlaubt nur flache
+   Dateinamen; der Loader im Test prüft dasselbe Muster. Deshalb heißen die
+   neuen UI-Module `store-mode.js` und `store-selectors-map.js` statt in einem
+   Unterverzeichnis zu liegen. Wer das ändert, bricht die Auslieferung, nicht
+   den Stil.
+2. **`factory/ui/canvas-edges.js` (1078 Zeilen) hat null Importeure** — kein
+   Treffer in `factory/**` außer der Datei selbst, kein Testbezug. Das ist toter
+   Code, kein fehlender Schnitt. Die Datei wurde **nicht** gelöscht und **nicht**
+   umgebaut: Löschen oder bewusstes Verdrahten ist eine Produktentscheidung, und
+   eine Zustands-Refaktorierung der `createCanvasEdges`-Closure wäre keine
+   Modularisierung mehr.
+
+Was der Schnitt **nicht** gelöst hat: die `createStore`-Closure in `store.js`
+bleibt groß, weil Zustand dort als lokale Bindung lebt; ein weiterer Schnitt
+bräuchte einen expliziten Zustandscontainer und damit eine Verhaltensänderung.
 
 ## 2. Schichten
 
@@ -62,7 +113,7 @@ für den verlorenen Weckruf. Das ist eine Nahtstelle, kein Rückimport der
 Domäne in ihren Aufrufer; `trace` und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 104 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 115 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **13 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -109,7 +160,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 388 + 311/173/98/128/31 Zeilen |
 | GitHub-Konnektor | `lib/github/{oauth,api,store,service}.mjs` | OAuth-Code-Tausch, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:157` |
-| LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 317 Zeilen; `maxSteps: 0` = ein Completion ohne Werkzeuge |
+| LLM-Aufruf | `lib/llm.mjs` | Exporte `chat` und `promptBytesOf` (UTF-8-Promptgröße, eine Quelle für Routing-Entscheidung und Telemetrie); `maxSteps: 0` = ein Completion ohne Werkzeuge. Zeilenzahl hier bewusst nicht gepinnt — sie wandert mit jedem Edit und war zuletzt schon falsch; die übrigen Zeilenzahlen in diesem Dokument sind maschinell geprüft (`docs.sizes`, `docs.orchestrator_size`) |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |
 | Event-Outbox | `lib/events/{emit,dispatcher,handlers}.mjs` | `dedupe_key` + `correlation_id`; `processing` ist eine Lease, Retry über `next_at`; Handler idempotent; `test:events` 24/24 |
@@ -226,21 +277,34 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 1. **Trace-Reihenfolge.** `lib/trace.mjs:34`; 36 Aufrufe in
    `orchestrator.mjs:239–1046`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
-   (`factory/test/suites.mjs:183` bindet `e2e.mjs` ein). Umsortieren ist eine
+   (`factory/test/suites.mjs` bindet `e2e.mjs` über den Eintrag
+   `{ key: 'e2e', … }` ein). Umsortieren ist eine
    Verhaltensänderung.
 2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:54–58`. Ein Modul darf
    ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
-   `server.mjs:334` und der UI.
-4. **Gate-Erwartungen.** `factory/test/suites.mjs:14–90` (`EXPECTED`) und
-   `:94` (`SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
+   `factory/server/routes/system.mjs:40` und der UI.
+4. **Gate-Erwartungen.** `factory/test/suites.mjs` (`EXPECTED` und
+   `SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
    senkt, um grün zu werden, hat nichts repariert. Seit dem 07.12.2026 stehen
    auch die Suiten im Tiefenlauf, die vorher nur über ein npm-Skript erreichbar
    waren (`identities`, `l4Selectors`, `uiIds`, `promptPlan`, `routingPolicy`,
-   `routingMatrix`, `routingDb`, `routingLive`, `editApproval`, `exitCodes`) —
-   jede ohne `gate: true`, damit die Gate-Summe unverändert bleibt.
-5. **Flache UI-Dateinamen.** `server.mjs:294`; jede neue UI-Datei muss dem
+   `routingMatrix`, `routingDb`, `routingLive`, `editApproval`, `exitCodes`,
+   `capabilities`, `hierarchy`, `sessions`, `skills`) —
+   jede ohne `gate: true`. Die Gate-Summe wächst nur dort, wo es bewusst
+   entschieden wurde: `progression` läuft seit dem 07.12.2026 im 60-s-Gate
+   (27 Prüfungen; die gemessene Laufzeit steht ausschließlich im Messblock
+   `docs/audits/testkette/runner-messung.md` — `estMs` in `suites.mjs` ist
+   eine Ordnungsschätzung für die Reihenfolge, kein Messwert), weil der
+   Skill-/XP-Pfad sonst
+   nur im Tiefenlauf blocken würde. Die Gate-Summe zählt ausschließlich, was
+   über `verify.mjs` läuft; `l4-selectors.mjs` und `ui-ids.mjs` startet
+   `npm test` zusätzlich als Direktskripte, sie sind in der Summe **nicht**
+   enthalten und dürfen nicht als „mehr nicht geprüft" gelesen werden.
+   `skills` bleibt Tiefenlauf, weil dort der
+   Live-Outjob-Pfad mit echtem Modellaufruf bewusst nicht geprüft wird.
+5. **Flache UI-Dateinamen.** `factory/server/static.mjs:53`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
 6. **429-/P2-Doktrin.** `router.mjs:24/40/51/65/80/107/127/179/236`:
    Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,
@@ -271,6 +335,8 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 | 99 | unbehandelter Fehler **und** Crash-Recovery beim Daemon-Start | `exitForError()` Default, `orchestrator.mjs` Stale-Update |
 
 **95 ist belegt und wird nicht recycelt**, auch nicht für das Budget: `job-ledger.mjs:30` und `metrics.mjs:20` zählen 95 als Contract-Reject; ein Budget-Overflow auf 95 würde die Reject-Rate verfälschen. Deshalb 93. Neue Codes kommen hinten dazu, bestehende werden nie umgedeutet.
+
+**Offen und bewusst nicht gemappt:** `provider_unavailable` (`lib/llm.mjs`, gesetzt bei reinen Transportfehlern nach drei Versuchen) steht in `job-exit.mjs` nicht — `grep -c provider` liefert 0, `exitForError` fällt auf `default` und damit auf **99**. Ein Provider-Ausfall ist im Ledger derzeit nicht von einem unbehandelten Crash zu unterscheiden. Eine Zuordnung auf 3 (Kapazität) wäre eine Deutung eines bestehenden Codes und damit eine Produktentscheidung, keine Nebenwirkung einer Reparatur; der Zustand ist in `todo.md` als offen geführt.
 
 ### 6.2 Freigabe-Scopes — erteilbar heisst nicht beliebig
 
@@ -367,7 +433,10 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   `l4-selectors.js` leitet Briefe und Level-Aufstiege rein ab; `test:l4` prüft sie.
 - **B-Übernahme.** `factory/contracts/stage-1..7`, `factory/shared/narrative.mjs`,
   B's `domain.mjs` (Superset), `factory/web/*`, `store.js`, `swarm-health.js`,
-  `smart-router-scene.js`, `canvas-edges.js`, `webgl-room.js`. Die L4-Varianten
+  `smart-router-scene.js`, `canvas-edges.js`, `webgl-room.js`. (Nachtrag
+  07.12.2026: `canvas-edges.js` ist uebernommen, hat aber heute keinen Importeur —
+  siehe "Modularisierung" oben. Die Nennung hier ist Historie, keine Behauptung
+  einer Verdrahtung.) Die L4-Varianten
   `l4-projection.js`, `l4-team.js`, `l4-scene.js`, `l4-phases.js` und
   `l4-performance.js` halten B's API aus A's neueren Modulen heraus.
 - **Build.** `vite build` (Script `build:ui`), Ausgabe `factory/ui-dist/l4-app.js`
