@@ -275,10 +275,13 @@ for (const row of doc.split('\n')) {
   // Ende einer spaeteren Funktion und war trotzdem gruen.
   // Unbeschnitten vergleichen: eingerueckte "}" schliessen innere Bloecke und
   // sind kein Funktionsende.
+  // CRLF abschneiden, aber nicht einruecken: ein `\r` am Zeilenende ist kein
+  // Inhalt. Ohne das meldet jeder Block auf einem Windows-Checkout
+  // (`core.autocrlf=true`) "kein `}`", obwohl das Dokument stimmt.
   const rawLines = source(rel).split('\n')
   let firstClose = null
   for (let probe = start; probe <= rawLines.length; probe += 1) {
-    if (rawLines[probe - 1] === '}') { firstClose = probe; break }
+    if (rawLines[probe - 1].replace(/\r$/, '') === '}') { firstClose = probe; break }
   }
   if (firstClose !== end) {
     blockFaults.push(`${rel}:${end}: erstes "}" nach ${start} ist Zeile ${firstClose}, nicht ${end}`)

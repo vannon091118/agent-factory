@@ -5,8 +5,9 @@
 import path from 'node:path'
 import net from 'node:net'
 import { spawn } from 'node:child_process'
-import { rm, mkdir, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { removeTree } from './lib/tmp-cleanup.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.job-input')
@@ -51,7 +52,7 @@ const jobCount = async () => {
   return Number(row.n)
 }
 
-await rm(TMP, { recursive: true, force: true })
+await removeTree(TMP)
 await mkdir(TMP, { recursive: true })
 
 const env = {
@@ -255,7 +256,7 @@ try {
   daemon.kill('SIGTERM')
   await sleep(300)
   if (!daemon.killed) daemon.kill('SIGKILL')
-  await rm(TMP, { recursive: true, force: true })
+  await removeTree(TMP)
 }
 
 if (failed) {

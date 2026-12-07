@@ -118,13 +118,13 @@ export const NATIVE_SUITES = [
   // 1. Interne Guards und Rollenrechte.
   { key: 'hooks', script: 'hooks.mjs', expected: EXPECTED.hooks, timeoutMs: 60000, estMs: 2286 },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
-  { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92 },
+  { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92, gate: true },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
-  { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95 },
+  { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
-  { key: 'domain', script: 'domain.mjs', expected: EXPECTED.domain, timeoutMs: 60000, estMs: 35 },
+  { key: 'domain', script: 'domain.mjs', expected: EXPECTED.domain, timeoutMs: 60000, estMs: 35, gate: true },
   // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
   { key: 'release', script: 'releases.mjs', expected: EXPECTED.release, timeoutMs: 120000, estMs: 3029 },
   { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
@@ -137,7 +137,7 @@ export const NATIVE_SUITES = [
   { key: 'models', script: 'model-pool.mjs', expected: EXPECTED.models, timeoutMs: 120000, estMs: 8911 },
   { key: 'modelsUi', script: 'model-pool-ui.mjs', expected: EXPECTED.modelsUi, timeoutMs: 120000, estMs: 2824 },
   // 3c. Gewichtsskalen, Prompt-Budget, Eskalation und Kennzahlen: rein.
-  { key: 'weights', script: 'weights.mjs', expected: EXPECTED.weights, timeoutMs: 60000, estMs: 69 },
+  { key: 'weights', script: 'weights.mjs', expected: EXPECTED.weights, timeoutMs: 60000, estMs: 69, gate: true },
   // 3d. S1: Eine Rangfolge.
   { key: 'fallback', script: 'routing-fallback.mjs', expected: EXPECTED.fallback, timeoutMs: 60000, estMs: 1435 },
   // 3e. S2: keylose Provider; A2: Cooldown beendet den Versuch nicht.
@@ -148,7 +148,7 @@ export const NATIVE_SUITES = [
   // 3g. Contract-Advance: die erste ungueltige Route verlaesst die Kette.
   { key: 'contractAdvance', script: 'contract-advance.mjs', expected: EXPECTED.contractAdvance, timeoutMs: 180000, estMs: 2403 },
   // 3g2. Gate: Evidenz ist auflösbar, Warnungen schlagen durch.
-  { key: 'gate', script: 'contract-gate.mjs', expected: EXPECTED.gate, timeoutMs: 120000, estMs: 1331 },
+  { key: 'gate', script: 'contract-gate.mjs', expected: EXPECTED.gate, timeoutMs: 120000, estMs: 1331, gate: true },
   // 3h. Erschoepfte Route: kein Schluessel ist Exit 3.
   { key: 'exhausted', script: 'routing-exhausted.mjs', expected: EXPECTED.exhausted, timeoutMs: 180000, estMs: 2186 },
   // 3i. Verwaiste Stufe.
@@ -204,7 +204,7 @@ export const NATIVE_SUITES = [
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
 export const SELF_SUITES = [
   { key: 'rotation-state', script: 'rotation-state.mjs', expected: SELF_EXPECTED['rotation-state'], timeoutMs: 300000, estMs: 11721, kind: 'self' },
-  { key: 'run-all-self', script: 'run-all-self.mjs', expected: SELF_EXPECTED['run-all-self'], timeoutMs: 300000, estMs: 151, kind: 'self' },
+  { key: 'run-all-self', script: 'run-all-self.mjs', expected: SELF_EXPECTED['run-all-self'], timeoutMs: 300000, estMs: 151, kind: 'self', gate: true },
 ]
 
 // Ein Rotationsfall = ein eigener Prozess, eigener Env-Slot, eigener State.
@@ -223,3 +223,12 @@ export const DOCKER_EMPTY_SUITE = {
   kind: 'docker-empty',
   passLine: /^PASS  docker_e2e\.docker-user-workspace-empty /m,
 }
+
+// Testzeit-Regel: `npm test` ist das Gate und bleibt unter 60 Sekunden. Nur
+// Suiten mit `gate: true` laufen dort; alles andere haengt an `--deep`
+// (`npm run test:deep`) und ist eine manuelle Abnahme. Ein Gate, das laenger
+// als eine Minute braucht, wird umgangen — deshalb ist die Zugehoerigkeit eine
+// Eigenschaft der Suite und keine Timeout-Frage. `verify.mjs` erzwingt beide
+// Deckel; ein Riss ist ein namentlicher FAIL (`GATE fail: testzeit`).
+export const GATE_SUITE_LIMIT_MS = 60000
+export const GATE_BUDGET_MS = 60000

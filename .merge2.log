@@ -1,0 +1,7 @@
+Auto-merging factory/test/contract-gate.mjs
+Auto-merging factory/test/docs-architektur.mjs
+Auto-merging factory/test/suites.mjs
+Auto-merging factory/test/verify.mjs
+CONFLICT (content): Merge conflict in factory/test/verify.mjs
+Auto-merging todo.md
+Automatic merge failed; fix conflicts and then commit the result.

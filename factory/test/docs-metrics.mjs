@@ -129,7 +129,11 @@ function checkMode(allowEmptyLog) {
     return report('metrics.source', [error.message])
   }
   report('metrics.source', [], `${nf.format(m.wallMs)} ms, PASS=${m.pass} FAIL=${m.fail} not_run=${m.notRun}, rotation=${m.rotation}`)
-  report('metrics.block', readBlock(read(MESSUNG)) === render(m) ? [] : [`${MESSUNG}: Messblock ist veraltet; npm run docs:metrics`])
+  // CRLF normalisieren: der Block wird mit `\n` erzeugt, ein Windows-Checkout
+  // (`core.autocrlf=true`) liest `\r\n`. Sonst ist der Block "veraltet",
+  // obwohl er Zeichen fuer Zeichen stimmt.
+  const block = (readBlock(read(MESSUNG)) || '').replace(/\r\n/g, '\n')
+  report('metrics.block', block === render(m) ? [] : [`${MESSUNG}: Messblock ist veraltet; npm run docs:metrics`])
   report('metrics.freshness', freshnessFaults(m, allowEmptyLog))
   const { faults, files } = driftFaults(m)
   report('metrics.no_drift', faults, `${files} Markdown-Dateien ohne die geprueften aktuellen Messzahlen`)
