@@ -263,6 +263,12 @@ export function createStudio() {
   // ist die sichtbarste Form von "es fliesst gerade etwas".
   function paintParcels(scene) {
     if (!ready) return
+    // Ohne Effekte (Not-Stufe, versteckter Tab, redukte Bewegung) faehrt kein
+    // Paket: SMIL kennt kein CSS-Pause, also bleibt die Liste leer.
+    if (svg.dataset && (svg.dataset.effects === 'off' || svg.dataset.motion === 'reduced')) {
+      syncChildren(parcels, [], 'fx', () => el('g', {}), () => {})
+      return
+    }
     const working = scene.nodes
       .map((node, index) => ({ node, index }))
       .filter(({ node }) => {
@@ -429,6 +435,29 @@ export function createStudio() {
     })
   }
 
+  // Der Ereignispuls: Dekor leuchtet nur nach einem echten Ereignis auf und
+  // nur fuer eine begrenzte Zeit — kein Dauerzustand, kein Zufallsfortschritt.
+  let decorTimer = null
+  function pulseDecor(events) {
+    if (!ready || !svg || !svg.classList) return
+    const important = (events || []).filter((e) => Number(e.priority || 9) <= 2)
+    if (!important.length) return
+    if (svg.dataset.effects === 'off' || svg.dataset.motion === 'reduced') return
+    svg.classList.add('studio-pulse')
+    if (decorTimer) clearTimeout(decorTimer)
+    decorTimer = setTimeout(() => svg.classList.remove('studio-pulse'), 2600)
+  }
+
+  // Die Leistungsstufe kommt aus performance.js und wird als Merkmal auf die
+  // SVG-Ebenen geschrieben; CSS entscheidet, was laufen darf.
+  function setPerformance(profile) {
+    if (!svg || !svg.dataset) return
+    svg.dataset.performance = profile.tier
+    svg.dataset.motion = profile.motion ? 'full' : 'reduced'
+    svg.dataset.effects = profile.effects ? 'on' : 'off'
+    svg.dataset.decorative = profile.decorative ? 'on' : 'off'
+  }
+
   return {
     // Einmal beim Start: die Werkstatt steht, danach raeumt CSS auf.
     mount() {
@@ -443,6 +472,8 @@ export function createStudio() {
       paintWhisper(whisper, scene)
       paintBridges(bridges)
     },
+    pulseDecor,
+    setPerformance,
     ready,
   }
 }

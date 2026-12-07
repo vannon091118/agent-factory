@@ -7,7 +7,7 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 Zählbasis: 83 Module unter `factory/lib/**` (DFS über alle relativen
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 23 UI-Module unter `factory/ui/*.js`
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 25 UI-Module unter `factory/ui/*.js`
 (dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 (`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
@@ -95,7 +95,27 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 312 Zeilen |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |
-| UI-Zustand | `factory/ui/app.js` | 280 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik |
+| UI-Zustand | `factory/ui/app.js` | 295 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik. Die Runtime-Projektion (`factory/ui/projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab; die Leistungsstufen (`factory/ui/performance.js`) setzen Sichtbarkeit, Bewegung und Dekor als Merkmale auf `<html>` und die Bühne |
+
+### Runtime-Projektion und Leistungsstufen
+
+Die UI hält keine zweite Wahrheit: `app.js` reicht jede API-Antwort durch
+`createRuntimeProjection()` (`factory/ui/projection.js`). Dort wird sie
+normalisiert (Listen sind immer Listen) und gegen den vorherigen Stand
+diffverglichen — heraus kommen Ereignisse für neue Aufträge, Delegationen,
+Statuswechsel, Forum-Beiträge, Belegwechsel, Missionsstufen und Routing-Änderungen,
+nach Wichtigkeit sortiert. Nur diese Ereignisse steuern den Dekor-Puls der
+Bühne (`studio.pulseDecor`); es gibt keinen Zufalls- oder Zeitfortschritt.
+
+Die Leistungsstufen stehen in `factory/ui/performance.js`: Basisstufe nach
+Kernzahl und Gerätespeicher (`full`/`spar`), Abstufung auf `not` bei
+anhäufenden Long Tasks, dazu Sichtbarkeit des Tabs und
+`prefers-reduced-motion`. Das Profil wird als `data-performance`,
+`data-motion` und `data-visibility` auf `<html>` und die Graph-SVG
+geschrieben; `theme.css` hält bei `spar` rein dekorative Loops an, bei `not`
+alle Bewegungen, und der Paketlauf bleibt aus, solange Effekte aus sind.
+Versteckte Tabs pausieren außerdem das Polling (`factory/ui/boot.js`),
+nach der Rückkehr wird sofort nachgeladen.
 
 ## 4. Nahtstellen: Hooks statt Rückimporte
 

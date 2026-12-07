@@ -1141,6 +1141,26 @@ pre {
   }
 }
 
+/* Leistungsstufen (performance.js): die Stufe steht als Merkmal auf <html>.
+   `spar` haelt rein dekorative Loops an, `not` stellt jede Bewegung ein — die
+   Bedienbarkeit bleibt in allen Stufen gleich. Ereignisnahe Signale (LED,
+   Wartepfeil, Karten) laufen in `spar` weiter, weil sie Belege tragen. */
+html[data-performance='spar'] .mote,
+html[data-performance='spar'] .studio-cat .cat-z { animation: none; }
+html[data-performance='not'] .studio-wash,
+html[data-performance='not'] .lantern-bulb,
+html[data-performance='not'] .lantern-bulb.halo,
+html[data-performance='not'] .studio-shaft,
+html[data-performance='not'] .studio-cone,
+html[data-performance='not'] .studio-cat,
+html[data-performance='not'] .studio-cat .cat-z,
+html[data-performance='not'] .mote,
+html[data-performance='not'] .dot.live,
+html[data-performance='not'] .agent.active .ring { animation: none; }
+/* Versteckter Tab: keine Arbeit fuer Dekor oder Paketlauf. */
+html[data-visibility='hidden'] #fx-layer,
+html[data-visibility='hidden'] #bg-layer { display: none; }
+
 /* Kennzahlen im Key-Panel: Zahl, Level, Stichprobe. Ohne n kein Wert. */
 #metrics { margin-bottom: 10px; }
 #metrics .metric .lvl { margin-left: 6px; font-size: var(--fs-label); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
