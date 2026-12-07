@@ -343,6 +343,8 @@ ok('progression.skill_prompt_metadata_is_sanitized_before_injection',
 // Drei gleichartige Skills bilden genau ein kuratiertes Dreier-Buendel; ein
 // angefordertes Teilpaar muss deshalb auf dieses Buendel zurueckfallen.
 const fusionGuardAgentId = 'ag-ed-fusion-guard'
+run('INSERT INTO agents (id, role, owner, state, jobs, tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  fusionGuardAgentId, 'editor', 'test', 'active', 0, 0, now)
 for (let index = 1; index <= 3; index += 1) {
   run(`INSERT INTO agent_skills
     (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work, level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, triggers, directive, animation_spec, crafted_by, created_at, updated_at)
