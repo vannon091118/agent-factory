@@ -103,6 +103,18 @@ run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, c
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   'job-ed-running', 'editor', 'Laeuft noch', '{}', 'ag-ed-1', 'running', 'running', null, now)
 
+run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, contract_error, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  'job-ed-contract-invalid', 'editor', 'Contract mit Fehler', '{}', 'ag-ed-1',
+  'complete', 'complete', 0, 'Contract-Pruefung fehlgeschlagen', now)
+
+for (let index = 0; index < 12; index += 1) {
+  run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `job-ed-running-${index}`, 'editor', 'Weiterer laufender Auftrag', '{}', 'ag-ed-1',
+    'running', 'running', null, now)
+}
+
 // Threads + Receipts: vollstaendige Belegkette fuer editor (+12 XP), einfache Antwort fuer orchestrator (+8 XP)
 run(`INSERT INTO threads (id, title, author, role, status, mentions, created_at, closed_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, 'th-1', 'Review', 'orchestrator', 'editor', 'closed', '[]', now, now)
@@ -116,6 +128,17 @@ run(`INSERT INTO missions (id, session_id, goal, state, stage, stage_index, crea
      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`, 'mis-1', 'ses-1', 'UI liefern', 'complete', 'done', 4, now, now)
 run(`INSERT INTO mission_stages (mission_id, stage, state, job_id, error, updated_at)
      VALUES (?, ?, ?, ?, ?, ?)`, 'mis-1', 'implement', 'complete', 'job-ed-clean', null, '2026-12-06T15:07:00.000Z')
+
+for (const [stage, jobId] of [
+  ['failed-job', 'job-th-fail'],
+  ['cancelled-job', 'job-th-cancel'],
+  ['running-job', 'job-ed-running'],
+  ['contract-invalid-job', 'job-ed-contract-invalid'],
+]) {
+  run(`INSERT INTO mission_stages (mission_id, stage, state, job_id, error, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    'mis-1', stage, 'complete', jobId, null, now)
+}
 
 // Erster Sync + Idempotenz-Check (wiederholte Aufrufe geben 0 neue Eintraege und 0 Extra-XP)
 const sync1 = syncProgression()
@@ -162,6 +185,17 @@ ok('progression.milestones_and_event_refs',
   edProg.history.some((h) => h.eventId === 13),
   `edMilestones=${edProg.milestones.map((m) => m.id).join(',')}`)
 
+const verifiedStages = all(
+  "SELECT source_key FROM progression_ledger WHERE category = 'mission_stage_verified' ORDER BY source_key",
+)
+ok('progression.mission_stages_require_successful_jobs',
+  verifiedStages.length === 1 &&
+  verifiedStages[0].source_key === 'mission_stage:mis-1:implement',
+  `verified=${verifiedStages.map((row) => row.source_key).join(',')}`)
+ok('progression.calibration_counts_terminal_jobs_only',
+  snap1.calibration.sampleJobs === 6,
+  `sampleJobs=${snap1.calibration.sampleJobs}`)
+
 const singleAgent = agentProgression('ag-ed-1')
 ok('progression.agent_detail_lookup', singleAgent.ok && singleAgent.profile.xp === expectedEdXp)
 
@@ -174,15 +208,17 @@ const PORT = portProbe.address().port
 await new Promise((r) => portProbe.close(r))
 const BASE = `http://127.0.0.1:${PORT}`
 
+const serverEnv = {
+  ...process.env,
+  PORT: String(PORT),
+  FACTORY_DATA_DIR: TMP,
+  FACTORY_DB: path.join(TMP, 'factory.db'),
+  FACTORY_WORKERS: '0',
+}
+delete serverEnv.FACTORY_PORT
 const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
   cwd: ROOT,
-  env: {
-    ...process.env,
-    FACTORY_PORT: String(PORT),
-    FACTORY_DATA_DIR: TMP,
-    FACTORY_DB: path.join(TMP, 'factory.db'),
-    FACTORY_WORKERS: '0',
-  },
+  env: serverEnv,
   stdio: 'ignore',
 })
 

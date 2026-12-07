@@ -43,7 +43,7 @@ import {
 } from './lib/patcher.mjs'
 import { progressionSnapshot, agentProgression } from './lib/progression.mjs'
 
-const PORT = Number(process.env.FACTORY_PORT || config.port || 7717)
+const PORT = Number(process.env.FACTORY_PORT || process.env.PORT || config.port || 7717)
 const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
 // Auth fuer mutierende Routen. Bisher schuetzte nur der Same-Origin-Guard, und
 // der steigt ohne Origin-Header sofort aus: `curl` auf denselben Host schrieb
