@@ -193,7 +193,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 1. **Trace-Reihenfolge.** `lib/trace.mjs:29`; 25 Aufrufe in
    `orchestrator.mjs:236–869`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
-   (`factory/test/suites.mjs:138` bindet `e2e.mjs` ein). Umsortieren ist eine
+   (`factory/test/suites.mjs:142` bindet `e2e.mjs` ein). Umsortieren ist eine
    Verhaltensänderung.
 2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:51–55`. Ein Modul darf
    ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.

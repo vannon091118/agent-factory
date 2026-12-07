@@ -9,7 +9,7 @@
 // Vertrags (`sinceId`/`since`); Replay und Live duerfen sich ueberschneiden,
 // deshalb dedupliziert der Client ueber `id`.
 import { EventEmitter } from 'node:events'
-import { all, get } from './db.mjs'
+import { all } from './db.mjs'
 import { emitEvent, pruneEvents } from './events/emit.mjs'
 
 export const bus = new EventEmitter()
@@ -57,13 +57,19 @@ function parseRowData(text) {
 
 const eventFromRow = (row) => eventEnvelope({ id: row.seq, t: row.at, type: row.type, data: parseRowData(row.data) })
 
-export async function tail(limit = 100, sinceId = 0) {
+// Eine Stelle fuer "Zeilen lesen": `tail` (Abfrage) und `stream` (Replay)
+// teilen Query und Mapping. Zwei Kopien waeren zwei Formen, die auseinanderlaufen.
+function readEvents(limit, sinceId = 0) {
   const n = Math.max(1, Math.min(Number(limit) || 100, 2000))
   const since = Math.max(0, Number(sinceId) || 0)
   const rows = since > 0
     ? all('SELECT seq, at, type, data FROM events WHERE seq > ? ORDER BY seq ASC LIMIT ?', since, n)
     : all('SELECT seq, at, type, data FROM events ORDER BY seq DESC LIMIT ?', n).reverse()
   return rows.map(eventFromRow)
+}
+
+export async function tail(limit = 100, sinceId = 0) {
+  return readEvents(limit, sinceId)
 }
 
 export function stream(res, { since = 0 } = {}) {
@@ -85,24 +91,23 @@ export function stream(res, { since = 0 } = {}) {
     else writeEvent(ev)
   }
   bus.on('event', onEvent)
-  let latestId = 0
-  try {
-    latestId = Number(get('SELECT MAX(seq) AS id FROM events')?.id || 0)
-  } catch {}
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
     Connection: 'keep-alive',
   })
-  res.write(`retry: 3000\nevent: ready\ndata: ${JSON.stringify({ ok: true, schemaVersion: EVENT_SCHEMA_VERSION, since: startSince, latestId })}\n\n`)
+  // Der `ready`-Frame traegt nur den Vertrag. `latestId`/`since` waeren eine
+  // zweite Zustellwahrheit neben dem Replay weiter unten; der Client holt
+  // Luecken selbst ueber `/api/trace?since=` nach.
+  res.write(`retry: 3000\nevent: ready\ndata: ${JSON.stringify({ ok: true, schemaVersion: EVENT_SCHEMA_VERSION })}\n\n`)
   if (startSince > 0) {
     try {
-      const missed = all('SELECT seq, at, type, data FROM events WHERE seq > ? ORDER BY seq ASC LIMIT 500', startSince)
-      for (const row of missed) writeEvent(eventFromRow(row))
+      for (const ev of readEvents(500, startSince)) writeEvent(ev)
     } catch {}
   }
   replaying = false
-  pendingLive.sort((a, b) => Number(a?.id || 0) - Number(b?.id || 0))
+  // Kein Sortieren: `bus` emittiert synchron mit steigenden IDs. Was waehrend
+  // des Replays ankommt, ist bereits in Reihenfolge.
   for (const ev of pendingLive) writeEvent(ev)
   pendingLive.length = 0
   const beat = setInterval(() => {

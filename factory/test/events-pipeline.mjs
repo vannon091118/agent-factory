@@ -167,10 +167,12 @@ const traceLog = [
 const delivered = []
 const states = []
 let failRecovery = false
+let apiCalls = 0
 
 const client = createEventsClient({
   EventSourceCtor: FakeEventSource,
   api: async (url) => {
+    apiCalls += 1
     if (failRecovery) throw new Error('ECONNREFUSED')
     if (url.includes('since=3')) {
       return { events: [{ id: 4, t: '2026-12-06T12:00:04Z', type: 'job.finish', jobId: 'j1' }] }
@@ -186,7 +188,11 @@ const client = createEventsClient({
 
 await client.start()
 const es1 = FakeEventSource.instances[0]
-es1.emit('ready', { ok: true, latestId: 3 })
+// Ein `ready` mit hoher latestId darf keine zweite Zustellung ausloesen: der
+// Server replayt selbst ab `?since=`, der Client holt nur echte Luecken nach.
+const callsBeforeReady = apiCalls
+es1.emit('ready', { ok: true, schemaVersion: 1, latestId: 999 })
+ok('events.ready_does_not_refetch', apiCalls === callsBeforeReady, `calls=${apiCalls}`)
 // Duplikat + Out-of-Order + Luecke (id=5 ohne 4 -> Recovery muss 4 zuerst liefern).
 es1.emit('message', { id: 2, t: '2026-12-06T12:00:02Z', type: 'job.start', jobId: 'j1' })
 es1.emit('message', { id: 5, t: '2026-12-06T12:00:05Z', type: 'board.comment', threadId: 't3' })
@@ -201,6 +207,12 @@ ok('events.client_no_duplicates', new Set(ids).size === ids.length && ids.length
 // Fehler -> Backoff Reconnect -> Offline nach 3 Fehlversuchen -> URL traegt ?since=5
 es1.emit('error')
 await new Promise((r) => setTimeout(r, 40))
+// `live` gehoert dem Stream: eine erfolgreiche HTTP-Recovery bei totem
+// EventSource darf die Anzeige nicht auf "Live" heben.
+await client.recoverSince()
+ok('events.recovery_does_not_fake_live',
+  client.getState().state !== 'live',
+  `state=${client.getState().state}`)
 const es2 = FakeEventSource.instances[1]
 ok('events.client_reconnect_since', Boolean(es2 && es2.url.includes('since=5')), es2?.url || '')
 es2?.emit('error')
@@ -212,6 +224,23 @@ ok('events.client_states_reconnecting_offline',
   states.includes('reconnecting') && states.includes('live') && states.includes('offline'),
   states.join(' -> '))
 client.stop()
+
+// Ein neuerer Server-Vertrag wird gemeldet, nicht geraten.
+const futureStates = []
+const futureClient = createEventsClient({
+  EventSourceCtor: FakeEventSource,
+  api: async () => ({ events: [] }),
+  onEvent: () => {},
+  onConnectionChange: (st) => futureStates.push(st),
+  baseBackoffMs: 20,
+})
+await futureClient.start()
+const esFuture = FakeEventSource.instances[FakeEventSource.instances.length - 1]
+esFuture.emit('ready', { ok: true, schemaVersion: 2 })
+ok('events.ready_rejects_newer_contract',
+  futureClient.getState().state === 'stale' && /v2/.test(futureClient.getState().error || ''),
+  `${futureClient.getState().state}: ${futureClient.getState().error}`)
+futureClient.stop()
 
 if (failed) {
   console.log(`Event-Pipeline-Pruefungen rot: ${failed} FAIL`)

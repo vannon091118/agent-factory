@@ -6,6 +6,7 @@
 // nur die Mindestform erzwungen, damit ein kaputter Frame nicht als Event
 // durchgeht. Keine Kopie in `payload`/`refs`: was der Producer schreibt, liest
 // der Client direkt.
+const EVENT_SCHEMA_VERSION = 1
 export function normalizeEventEnvelope(raw) {
   if (!raw || typeof raw !== 'object') return null
   const id = Number(raw.id)
@@ -90,7 +91,10 @@ export function createEventsClient({
       lastActivityAt = Date.now()
       const delivered = deliverBatch(data?.events || [])
       if (delivered.length) onGapRecovered?.(delivered)
-      if (!source && connState !== 'live') setConnection('live', null)
+      // `live` gehoert dem Stream, nicht dem Nachladen: eine erfolgreiche
+      // HTTP-Recovery beweist nicht, dass die Live-Verbindung steht. Sonst
+      // meldet die Anzeige "Live", waehrend der EventSource tot ist und der
+      // Reconnect noch laeuft.
       return delivered
     } catch (error) {
       setConnection(reconnectAttempts >= 2 ? 'offline' : 'stale', error?.message || 'Trace nicht erreichbar')
@@ -184,14 +188,21 @@ export function createEventsClient({
     source = es
     es.addEventListener('ready', (msg) => {
       lastActivityAt = Date.now()
-      reconnectAttempts = 0
-      setConnection('live', null)
+      let version = EVENT_SCHEMA_VERSION
       try {
-        const info = JSON.parse(msg?.data || '{}')
-        if (Number(info.latestId || 0) > lastEventId) {
-          void recoverSince(lastEventId).catch(() => {})
-        }
+        version = Number(JSON.parse(msg?.data || '{}').schemaVersion || EVENT_SCHEMA_VERSION)
       } catch {}
+      if (version > EVENT_SCHEMA_VERSION) {
+        // Der Server spricht einen neueren Vertrag. Raten waere schlimmer als
+        // es zu sagen: der Stream bleibt offen, die Anzeige nennt den Grund.
+        setConnection('stale', `Event-Vertrag v${version} ist neuer als v${EVENT_SCHEMA_VERSION}`)
+        return
+      }
+      reconnectAttempts = 0
+      // Einziger Eigentuemer von `live`: ein Frame des Streams. Verpasste
+      // Ereignisse liefert der Server ueber `?since=` selbst nach; Luecken
+      // jenseits des Replay-Fensters schliesst `flushPendingLive`.
+      setConnection('live', null)
     })
     es.onmessage = (msg) => {
       try {

@@ -3,11 +3,11 @@
 // bleiben unveraendert. Wer eine Pruefung hinzufuegt, aendert hier die Zahl und
 // in der Suite die Assertion — nicht an drei weiteren Stellen.
 //
-// `estMs` ist die gemessene Wandzeit vom 06.12.2026
-// (`docs/audits/testkette/timing.json`). Sie beeinflusst NUR die Startreihen-
-// folge im Pool (lange Suiten zuerst), nie eine Behauptung ueber Laufzeit und
-// nie ein Testergebnis. Fehlt die Zahl, startet die Suite mit einem neutralen
-// Gewicht.
+// `estMs` ist die gemessene Wandzeit — Grundlage ist der Messlauf vom 06.12.2026
+// (`docs/audits/testkette/timing.json`); spaetere Nachmessungen stehen direkt an
+// der Suite. Sie beeinflusst NUR die Startreihenfolge im Pool (lange Suiten
+// zuerst), nie eine Behauptung ueber Laufzeit und nie ein Testergebnis. Fehlt
+// die Zahl, startet die Suite mit einem neutralen Gewicht.
 
 // Erwartete PASS-Zahl je Teil. Kein gemeinsamer Deckel: ein Teil darf nicht rot
 // werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
@@ -57,7 +57,7 @@ export const EXPECTED = {
   delegation: 39,
   patches: 67,
   graph: 22,
-  events: 11, uiScheduler: 9,
+  events: 14, uiScheduler: 9,
   progression: 8,
   patchesApi: 22,
   rotation: 9,
@@ -124,7 +124,8 @@ export const NATIVE_SUITES = [
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
   // P2: SQLite-Trace, SSE-Replay, Client-Dedupe und Gap-Recovery.
-  { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 900 },
+  //     07.12.2026 nachgemessen: ~6,9 s (vier Pruefungen mit echtem Daemon neu).
+  { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 6900 },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
