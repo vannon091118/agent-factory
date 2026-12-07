@@ -58,7 +58,7 @@ export const EXPECTED = {
   patches: 67,
   graph: 30,
   events: 24, uiScheduler: 9, github: 30, intake: 39,
-  progression: 21,
+  progression: 22,
   patchesApi: 22,
   rotation: 9,
   docker: 8,
