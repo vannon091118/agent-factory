@@ -350,11 +350,16 @@ function paintAmbient() {
 
 // Das Team: neun Arbeitsplaetze. Der Kopf traegt die Zahlen, die Leiste die
 // Besetzung, die Tiefe den Wachstumsstreifen.
+// Ein Eigentuemer fuer das Detail: `paintTeam` zeichnet nur bei offener Leiste,
+// der Toggle zeichnet beim Aufklappen — beide Wege laufen hier durch.
+function renderTeamDetail(view) {
+  const detail = $('team-detail')
+  if (detail && !detail.hidden) detail.innerHTML = teamDetail(view)
+}
 function paintTeam(status, board, progression) {
   const nums = $('team-nums')
   const growth = $('team-growth')
   const row = $('team-row')
-  const detail = $('team-detail')
   if (!nums || !row) return
   const view = teamView(status, board, progression)
   teamViewCache = view
@@ -364,7 +369,7 @@ function paintTeam(status, board, progression) {
   nums.textContent = teamHeadline(view)
   growth.textContent = teamGrowth(view)
   row.innerHTML = teamRow(view)
-  if (detail && !detail.hidden) detail.innerHTML = teamDetail(view)
+  renderTeamDetail(view)
 }
 
 // Die Teamleiste klappt auf: eine Zeile im Normalfall, die ganze Besetzung
@@ -378,7 +383,7 @@ $('team-toggle').addEventListener('click', () => {
     // Beim Aufklappen immer aus dem zuletzt gezeichneten Status rendern:
     // `paintTeam` schreibt bei geschlossenem Detail nur in den Cache, und ein
     // frueheres DOM darf einen Statuswechsel nicht ueberleben.
-    if (teamOpen && teamViewCache) detail.innerHTML = teamDetail(teamViewCache)
+    if (teamOpen && teamViewCache) renderTeamDetail(teamViewCache)
   }
   if (toggle) toggle.setAttribute('aria-expanded', teamOpen ? 'true' : 'false')
   const caret = $('team-caret')

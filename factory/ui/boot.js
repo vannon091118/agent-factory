@@ -110,7 +110,17 @@ export function createBoot({
       if (e.key === '3') $('p-board').scrollIntoView({ block: 'start' })
       if (e.key === '4') $('p-trace').scrollIntoView({ block: 'start' })
       if (e.key === '5') $('p-routes').scrollIntoView({ block: 'start' })
-      if (e.key === '6') { const panel = $('p-perf'); if (panel) panel.hidden = !panel.hidden }
+      if (e.key === '6') {
+        const panel = $('p-perf')
+        if (panel) {
+          panel.hidden = !panel.hidden
+          // Synchron anstossen, damit die Werkbank nicht auf den naechsten
+          // Sekundentakt wartet; der Observer bleibt der Fallback.
+          if (!panel.hidden && typeof CustomEvent === 'function') {
+            document.dispatchEvent(new CustomEvent('werkbank:open'))
+          }
+        }
+      }
     })
 
     syncDockHeight()

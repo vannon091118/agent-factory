@@ -86,6 +86,10 @@ export function createPerformanceController() {
     return profile
   }
 
+  // Ein Panel, ein Mount: ein zweiter Mount auf derselben Flaeche meldet den
+  // ersten ab, sonst stapeln sich Timer und ein Stop laesst den anderen leben.
+  const panelStops = new WeakMap()
+
   function apply() {
     const next = calculate()
     const changed = JSON.stringify(next) !== JSON.stringify(profile)
@@ -135,6 +139,7 @@ export function createPerformanceController() {
       if (!panel || typeof panel.querySelector !== 'function') return
       const body = panel.querySelector('.perf-body')
       if (!body) return
+      panelStops.get(panel)?.()
       const paint = (state, fps, heap, animations) => {
         body.innerHTML =
           '<div class="perf-row"><span>Stufe</span><b>' + state.tier + '</b></div>' +
@@ -158,9 +163,33 @@ export function createPerformanceController() {
       }
       render()
       const timer = setInterval(render, 1000)
+      // Oeffnen ist ein Zustandswechsel, kein Tick: ohne diesen Beobachter
+      // zeigt Taste 6 bis zu einer Sekunde einen leeren Koerper.
+      let observer = null
+      if (typeof MutationObserver === 'function') {
+        observer = new MutationObserver(() => { if (!panel.hidden) void render() })
+        observer.observe(panel, { attributes: true, attributeFilter: ['hidden'] })
+      }
+      // Der Observer ist ein Fallback fuer programmatische Toggles. Der
+      // Tastendruck selbst meldet sich synchron: in pausierten Tabs werden
+      // Microtasks bis zum naechsten Timer zurueckgehalten, das Event nicht.
+      const onOpen = () => { if (!panel.hidden) void render() }
+      if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+        document.addEventListener('werkbank:open', onOpen)
+      }
       // Nicht nur den Tick loesen: ein laufender Render darf nach dem await
       // nicht weiterzeichnen, sonst malt ein abgemeldetes Panel den Remount an.
-      return () => { stopped = true; clearInterval(timer) }
+      const stop = () => {
+        stopped = true
+        clearInterval(timer)
+        observer?.disconnect()
+        if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+          document.removeEventListener('werkbank:open', onOpen)
+        }
+        panelStops.delete(panel)
+      }
+      panelStops.set(panel, stop)
+      return stop
     },
   }
 }
