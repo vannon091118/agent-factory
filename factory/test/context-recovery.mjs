@@ -6,7 +6,9 @@ import { planContextRecovery, resetContextRecovery, CONTEXT_RECOVERY_FLOOR_BYTES
 import { exitForError, JOB_EXIT } from '../lib/job-exit.mjs'
 
 let failed = 0
+let checks = 0
 const ok = (name, condition, detail = '') => {
+  checks += 1
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
 }
@@ -25,7 +27,18 @@ ok('recovery.reset_allows_again', Boolean(planContextRecovery('job-rec-1', big))
 ok('recovery.exit_unchanged', exitForError(Object.assign(new Error('x'), { code: 'context_overflow' })) === JOB_EXIT.contextOverflow && JOB_EXIT.contextOverflow === 93)
 
 const orchestrator = readFileSync(new URL('../lib/orchestrator.mjs', import.meta.url), 'utf8')
-ok('recovery.pump_wired', /planContextRecovery\(job\.id, job\.context/.test(orchestrator) && /'context\.recovery'/.test(orchestrator) && /state: 'queued', context: recovery\.context/.test(orchestrator))
+// Die Verdrahtung ist eine Reihenfolge, keine Zeilenform: nach der Halbierung
+// muss der Pump den Job per `transition(..., 'requeue', { context })`
+// zuruecksetzen und ihn danach wieder als `queued` fuehren. Die frueher
+// gepruefte Objektform (`state: 'queued', context: …`) steht so nicht mehr im
+// Code — sie war nach dem Umbau auf `transition()` falsch-negativ.
+ok(
+  'recovery.pump_wired',
+  /planContextRecovery\(job\.id, job\.context/.test(orchestrator) &&
+    /'context\.recovery'/.test(orchestrator) &&
+    /transition\(job\.id, 'requeue', \{\s*context: recovery\.context\s*\}\)[\s\S]{0,800}?job\.state = 'queued'/.test(orchestrator),
+  'planContextRecovery + transition(requeue, context) + job.state = queued + trace context.recovery'
+)
 
 // Simulierter Lauf: erster Versuch ueberschreitet, Recovery greift, zweiter
 // Versuch scheitert erneut → 93, kein dritter Versuch.
@@ -39,5 +52,5 @@ while (attempts < 5) {
 }
 ok('recovery.one_retry_then_93', attempts === 2 && exit === 93, `Versuche=${attempts} exit=${exit}`)
 
-console.log(failed === 0 ? '\nPASS  context-recovery (8 Pruefungen, 0 Fehler)' : `\nFAIL  context-recovery (${failed} Fehler)`)
+console.log(failed === 0 ? `\nPASS  context-recovery (${checks} Pruefungen, 0 Fehler)` : `\nFAIL  context-recovery (${checks} Pruefungen, ${failed} Fehler)`)
 process.exit(failed === 0 ? 0 : 1)

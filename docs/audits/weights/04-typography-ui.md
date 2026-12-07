@@ -188,3 +188,8 @@ Keins (erste Phase, dieser Bereich).
 | A8 | `factory/test/model-pool-ui.mjs` | Assertions für A4–A6 ergänzen; bestehende `5×`-Erwartungen anpassen, nicht löschen. | `npm run test:models:ui` Exit 0. |
 
 **Offen / nicht geprüft:** visuelle Prüfung im Browser (kein Chromium in dieser Umgebung), echte Routingwirkung einer Gewichtsänderung über mehrere Jobs (braucht Provider/Stub-Lauf), Serverhistorie der Gewichte (nicht Teil des minimalen Schnitts).
+
+**Stand 2026-12-07 (`main`, HEAD `cb4deaa`):** unverändert offen — es gibt hier weder
+Chromium noch `node_modules` (`@playwright/test` ist nur devDependency). **Drift:** A6
+spricht von **fünf** Vektor-Mini-Balken, der Vektor hat seit S4 **sechs** Dimensionen
+(`contractValidity`, `routing-policy.mjs:10`).

@@ -231,7 +231,7 @@ export function renderPerformanceMarkup(snap) {
     '<span>L3 SVG Diff</span><span>' + esc(String(s.l3DomReused || 0) + ' wiederverwendet · ' + String(s.l3DomRecreated || 0) + ' aktualisiert') + '</span>' +
     '<span>Reduced-Motion</span><span>' + esc(hw.reducedMotion ? 'aktiv' : 'aus') + '</span>' +
     '<span>Sichtbarkeit</span><span>' + esc(s.hidden ? 'pausiert (Tab verborgen)' : 'sichtbar') + '</span>' +
-    '<span>Aktive Effekte</span><span>' + esc(String(s.activeFx || 0) + ' aktiv · ' + String(s.droppedFx || 0) + ' uebersprungen') + '</span>' +
+    '<span>Aktive Effekte</span><span>' + esc(String(s.activeFx || 0) + ' aktiv · ' + String(s.droppedFx || 0) + ' übersprungen') + '</span>' +
     '</div>' +
     '<h2>Profilsteuerung</h2>' +
     '<div class="cfgbox"><div class="cfgrow">' +

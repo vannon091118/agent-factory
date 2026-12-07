@@ -70,7 +70,7 @@ export function deriveAgentHealth(agent = {}, ctx = {}) {
     const phase = phaseOfJob(activeJob || { state: 'running' })
     if (phase.id === 'verifying') {
       stateId = 'verifying'
-      reason = phase.outcome === 'cancelling' ? 'Abbruch wird geprueft' : `Auftrag in ${phase.label}`
+      reason = phase.outcome === 'cancelling' ? 'Abbruch wird geprüft' : `Auftrag in ${phase.label}`
     } else {
       stateId = 'running'
       reason = activeJob?.task ? `arbeitet: ${String(activeJob.task).slice(0, 48)}` : 'arbeitet an Auftrag'
@@ -99,7 +99,7 @@ export function deriveAgentHealth(agent = {}, ctx = {}) {
       reason = ping === 'open' ? 'offener Ping wartet auf Abruf' : 'Auftrag wartet in Queue/Delegation'
     } else if (ping === 'fetched' || ping === 'seen') {
       stateId = 'verifying'
-      reason = ping === 'fetched' ? 'Ping abgerufen, wird geprueft' : 'Ping gelesen, Antwort offen'
+      reason = ping === 'fetched' ? 'Ping abgerufen, wird geprüft' : 'Ping gelesen, Antwort offen'
     } else if (latestJob && latestPhase?.outcome === 'complete' && (!latestTs || elapsedMs < RECENT_SUCCESS_MS)) {
       stateId = 'healthy'
       reason = 'Auftrag sauber abgeschlossen'

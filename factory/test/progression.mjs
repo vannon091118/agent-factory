@@ -459,6 +459,13 @@ ok('progression.skill_outjobs_do_not_award_normal_xp',
   beforeOutjobXp === afterOutjobXp,
   `before=${beforeOutjobXp}, after=${afterOutjobXp}`)
 
+// Der HTTP-Swarm ist die Summe des XP-Ledgers (progression.mjs:400), nicht die
+// Summe der Agentenspalte: Telemetrie- und Fusions-Agent entstehen spaeter im
+// Lauf, und Skill-XP laeuft am Ledger vorbei. Die Erwartung kommt deshalb aus
+// einer unabhaengigen SQL-Summe derselben Tabelle statt aus zwei Fixture-Rollen.
+const expectedSwarmXp = Number(
+  get('SELECT COALESCE(SUM(xp_delta), 0) AS xp FROM progression_ledger')?.xp || 0,
+)
 
 closeDb()
 
@@ -495,15 +502,15 @@ try {
   const httpAgent = await (await fetch(`${BASE}/api/agents/ag-ed-1/progression`)).json()
   const httpMiss = await fetch(`${BASE}/api/agents/nonexistent-agent/progression`)
   const activationApi = await (await fetch(`${BASE}/api/skills/activations?jobId=job-ed-followup`)).json()
-  ok('progression.http_endpoints_and_poll_idempotency',
+    ok('progression.http_endpoints_and_poll_idempotency',
     up &&
     httpProg1.ok &&
-    httpProg1.swarm.totalXp === expectedEdXp + expectedOrchXp &&
+    httpProg1.swarm.totalXp === expectedSwarmXp &&
     httpProg2.swarm.totalXp === httpProg1.swarm.totalXp &&
     httpAgent.ok &&
     httpAgent.profile.xp === expectedEdXp &&
     httpMiss.status === 404,
-    `totalXp=${httpProg1.swarm.totalXp}, missStatus=${httpMiss.status}`)
+    `totalXp=${httpProg1.swarm.totalXp}, expected=${expectedSwarmXp}, missStatus=${httpMiss.status}`)
 
   const outjobResponse = await fetch(`${BASE}/api/jobs/job-ed-clean/skill-outjob`, {
     method: 'POST',

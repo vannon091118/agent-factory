@@ -58,8 +58,17 @@ try {
   ok('release.api.config', config.mode === 'manual' && config.tone === 'sachlich', `${config.mode}/${config.tone}`)
   const status = await (await fetch(`${BASE}/api/status`)).json()
   ok('release.api.status', Object.hasOwn(status, 'release'), String(status.release))
-  const html = await (await fetch(`${BASE}/`)).text()
-  ok('release.api.ui_markup', html.includes('id="release-modal"') && html.includes('id="release-open"') && html.includes('id="release-queue"') && html.includes('/ui.js'), 'Modal-/Queue-Markup')
+  // Seit dem L4-Standard liefert `/` die Buehne (l4.html); der klassische
+  // Leitstand mit Release-Fenster liegt unter `/klassik`. Der Markup-Check
+  // gehoert deshalb auf die Route, die das Fenster wirklich enthaelt — und
+  // `/` wird gegen den L4-Stand geprueft, statt ihn stillschweigend zu
+  // unterstellen.
+  const classicHtml = await (await fetch(`${BASE}/klassik`)).text()
+  const l4Html = await (await fetch(`${BASE}/`)).text()
+  const classicMarkup = ['id="release-modal"', 'id="release-open"', 'id="release-queue"', '/ui.js']
+    .every((needle) => classicHtml.includes(needle))
+  const l4Route = l4Html.includes('/ui/l4-boot.js') && !l4Html.includes('id="release-modal"')
+  ok('release.api.ui_markup', classicMarkup && l4Route, `klassik:${classicMarkup ? 'Modal/Queue' : 'Markup fehlt'} · /:${l4Route ? 'L4' : 'kein L4'}`)
   const ui = await fetch(`${BASE}/ui/release.js`)
   const uiText = await ui.text()
   ok('release.api.ui_asset', ui.ok && /syncRelease/.test(uiText) && (ui.headers.get('content-type') || '').includes('javascript'), ui.headers.get('content-type'))
@@ -69,7 +78,7 @@ try {
 
   browser = await chromium.launch({ headless: true })
   const page = await browser.newPage()
-  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
+  await page.goto(`${BASE}/klassik`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('#release-modal.open', { timeout: 10000 })
   const evidence = await page.textContent('#release-evidence')
   ok('release.api.modal_opens', evidence.includes('Evidenz') && evidence.includes('app.txt:1'), evidence || 'leer')

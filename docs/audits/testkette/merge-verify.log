@@ -1,25 +1,99 @@
-PASS  docs.module_count — 83 Module
-PASS  docs.ui_modules — 16 UI-Module
-PASS  docs.entries — 5 Einstiege: benchmark-weights.mjs, mcp.mjs, patch.mjs, report-weights.mjs, server.mjs
-PASS  docs.imports_resolve — 83 Module, keine toten Importe
-PASS  docs.import_cycles — 83 Knoten, 0 statische Zyklen
-PASS  docs.dynamic_imports — 8 dynamische Lazy-Kanten
-PASS  docs.sizes — 3 Groessenangaben
-PASS  docs.release_sizes — Release-Groessen stimmen (345 + 296/173/90/101)
-PASS  docs.size_prose — 8 Prosa-Groessenangaben
-PASS  docs.orchestrator_size — 949 Zeilen orchestrator.mjs
-PASS  docs.orchestrator_blocks — 6 Bloecke mit Start, Ende und Anzahl
-PASS  docs.anchors — 56 Anker mit Sollinhalt
-PASS  docs.anchor_sweep — 34 Anker im Text loesen auf
-PASS  docs.runjob_traces — 25 Trace-Aufrufe in runJob 210–839
-Doku-Anker gruen: docs/ARCHITEKTUR.md passt zum Baum (83 Module, 16 UI-Module, 5 Einstiege).
-PASS  metrics.source — 80.647 ms, PASS=756 FAIL=4 not_run=11, rotation=9/9
-PASS  metrics.block
-PASS  metrics.freshness
-PASS  metrics.no_drift — 179 Markdown-Dateien ohne die geprueften aktuellen Messzahlen
+
+> agent-factory@0.2.0 test:deep
+> node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/verify.mjs --docs-checked --deep
+
+PASS  gate.hooks_shortfall_with_exit
+PASS  gate.exit_without_fail_line
+PASS  gate.environment_gap_only
+PASS  gate.clean_run
+PASS  gate.no_reason_is_not_a_pass
+PASS  gate.docker_never_downgraded
+PASS  gate.self_shortfall_with_gap
+PASS  gate.self_clean
+PASS  gate.expected_miss_with_gap
+PASS  gate.gap_fail_exact
+PASS  gate.gap_fail_extra
+PASS  gate.gap_no_fail
+PASS  gate.gap_api_exact
+PASS  gate.gap_suite_hard_exit
+PASS  gate.gap_pass_floor_exact
+PASS  gate.gap_pass_floor_short
+PASS  gate.gap_table_single_source
+PASS  gate.gap_reason_table
+PASS  gate.gap_fail_table
+PASS  gate.gap_responsive_exact
+PASS  gate.budget_breach_is_fatal
+PASS  gate.deep_without_e2e
 Hinweis: Pre-Push-Gate nicht aktiv — `npm run hooks:install` setzt es.
 
-### rotation-state 20624ms exit=0
+### mission 1105ms exit=0
+PASS  mission.start — plan/7
+PASS  mission.prompt — AUTONOME MISSION mission-mxd72ink-5ecf7b · STUFE 1/7: Planung  CEO-ZIEL: Baue ei
+PASS  mission.stages — 7
+PASS  mission.wait_for_child — plan
+PASS  mission.child_done_advances — plan-review
+PASS  mission.stage_handoff — Kind-Ergebnis im Prompt
+PASS  mission.resume_scope_before_report — scope@130 report@169
+PASS  mission.advance_2 — implement/running
+PASS  mission.advance_3 — adversarial-review/running
+PASS  mission.advance_4 — harden/running
+PASS  mission.advance_5 — final-gate/running
+PASS  mission.release_ready — awaiting_release/awaiting_release/ready
+PASS  mission.release_evidence — Fertig: 7 Schritte · 72 Dateien · Evidenz: factory/test/mission.mjs:1, factory/test/missio
+PASS  mission.no_fake_push — kein publish-Job
+PASS  mission.session_closed_blocks — blocked/blocked
+PASS  mission.child_failure_blocks — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 1, Gatefehler 0, ok)
+PASS  mission.contract_gate — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 0, Gatefehler 0, Contract fehlt)
+PASS  mission.role_gate — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 0, Gatefehler 0, Contract-Rolle thinker passt nicht zu orchestrator)
+PASS  mission.blocked_child_blocks — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 1, Gatefehler 0, ok)
+PASS  mission.repair_advances — running/plan-review
+PASS  mission.child_role_gate — running/plan-review/null
+PASS  escalation.block_open — mission_blocked:plan/high
+PASS  escalation.owner_action — orchestrator/Stufe plan erneut ausfuehren oder Scope anpassen (Revision 1)
+PASS  escalation.evidence_stage — {"stage":"plan","revision":1,"fehler":"Stufe plan fehlgeschlagen (Job exit 0, Ba
+PASS  escalation.board_entry — Threads=1
+PASS  escalation.cause_stage — mission_blocked:plan
+PASS  escalation.idempotent — created=false/offen=1
+PASS  escalation.per_stage_case — created=true/offen=2
+PASS  escalation.requires_owner — evidence/owner/next_action
+PASS  escalation.readers — orchestrator/orchestrator
+
+30/30 Missionspruefungen gruen
+
+### github 2211ms exit=0
+PASS  oauth.url_params — scope=read:user repo
+PASS  oauth.require_config_blocks — code=conflict
+PASS  oauth.exchange_success
+PASS  oauth.exchange_rejects — code=conflict
+PASS  store.state_single_use — erster=true, zweiter=false
+PASS  store.rejects_path_and_ref_tricks — owner/repo und normale Branches bleiben erlaubt
+PASS  repo.connect_clones — /workspace/chats/f2ead217c88aa210fef5ad14/factory/test/.github-connector/gh/repos/owner__repo
+PASS  repo.connect_is_idempotent
+PASS  repo.identity_case_insensitive_and_branch_updated — id=true, branch=trunk
+PASS  repo.never_deletes_foreign_directory — code=conflict
+PASS  repo.reconnects_missing_clone — existing=false
+PASS  worktree.add_and_list — main*, feature/one
+PASS  worktree.slug_collision_free — feature%2Fx != feature__x
+PASS  worktree.remove
+PASS  worktree.rejects_existing_branch — code=conflict
+PASS  worktree.remove_is_bounded — code=conflict, datei=true
+PASS  store.connected_repos_hide_host_paths — id,fullName,defaultBranch,connectedAt
+PASS  connection.token_never_serialized — token in status/db-shape: false
+PASS  api.server_up — port 38023
+PASS  api.status_unconnected — configured=true, connected=false
+PASS  api.oauth_start_url — status=200
+PASS  api.callback_state_single_use — falsch=400, gueltig=409, replay=400
+PASS  api.repos_requires_connection — status=401
+PASS  api.connect_validates_name — status=400
+PASS  api.logout
+PASS  oauth_flow.server_up — port 43615
+PASS  oauth_flow.callback_stores_connection — status=200
+PASS  oauth_flow.status_shows_login — connected=true, login=route-user
+PASS  oauth_flow.repos_listed — status=200, n=1
+PASS  oauth_flow.logout_clears — connected=false
+GitHub-Konnektor-Pruefungen gruen
+
+### rotation-state 3064ms exit=0
 PASS  rotation.state_counter — 1 -> 2, Override unverändert
 PASS  rotation.state_override — ungültiger Fall exit 1
 PASS  rotation.state_failure — roter Fall bleibt stehen und wird wiederholt
@@ -27,33 +101,60 @@ PASS  rotation.state_corrupt — kaputter State exit ungleich 0, kein stiller Fa
 PASS  rotation.failure_hook — drei neue Fälle gezielt rot
       Schichten: SQLite-State + Prozessgrenze + Runner-CLI + Fehler-Hook
 
-### sessionApi 21098ms exit=0
+### events 3997ms exit=0
+PASS  events.schema_version_matches_client — client=1, server=1
+PASS  events.envelope_v1 — flach, ohne Kopien
+PASS  events.client_envelope_normalize — id normalisiert, Form bleibt flach
+PASS  events.server_ready
+PASS  events.seed_board_event
+PASS  events.seed_second_event
+PASS  events.trace_since_recovery — total=6, after=5
+PASS  events.sse_ready_retry_and_replay
+PASS  events.replay_beyond_one_batch — frames=519
+PASS  events.replay_reports_truncation — frames=5002, lastId=5001, rest=219, exakt=5000
+PASS  events.ready_does_not_refetch — calls=1
+PASS  events.client_dedupe_order_gap_recovery — ids=1,2,3,4,5
+PASS  events.client_no_duplicates
+PASS  events.recovery_does_not_fake_live — state=reconnecting
+PASS  events.client_reconnect_since — /api/events?since=5
+PASS  events.client_states_reconnecting_offline — live -> reconnecting -> offline
+PASS  events.ready_rejects_newer_contract — stale: Event-Vertrag v2 ist neuer als v1
+PASS  events.contract_mismatch_sticky — state=stale, delivered=5
+PASS  events.recovery_respects_contract — recovered=0, delivered=1
+PASS  events.truncated_respects_contract — truncated=null, error=Event-Vertrag v2 ist neuer als v1
+PASS  events.stopped_stream_stays_stopped — live -> offline
+PASS  events.heartbeat_keeps_idle_stream_live — ruhig=stale, nach Herzschlag=live
+PASS  events.truncated_gap_is_reported — signal=stale/5000, live-Frame=stale, voll=5000, leer=null
+PASS  events.reconnect_ready_clears_gap — vor ready=5000, nach ready=null/live
+Event-Pipeline-Pruefungen gruen
+
+### sessionApi 6697ms exit=0
 PASS  session.api.capabilities — 21 Rows · declared
 PASS  session.api.capabilities_refresh — updated=2 skipped=0
-PASS  session.api.create — session-mxcgeyyy-f4bb22
+PASS  session.api.create — session-mxd72iz7-7ae0c4
 PASS  session.api.missions_list — 0
 PASS  session.api.mission_bad_input — HTTP 400
-PASS  session.api.job_session — job-mxcgeyzu-b0c573
+PASS  session.api.job_session — job-mxd72izw-6edfad
 PASS  session.api.job_complete — complete/0 
 PASS  session.api.note — {"notes":1,"bytes":84}
 PASS  session.api.digest_budget — 151/16000 B
 PASS  session.api.digest_content — SESSION API-Beweis · factory · Budget 16000 B
 - [thinker w=1.00] Session-API-Stub für thinker hat die Konfiguration gelesen. | factory/config.json:1
 PASS  session.api.swarm_count — {"collectors":1,"thinkers":1,"editors":0,"reviewers":1}
-PASS  session.api.swarm_session — session-mxcgeyyy-f4bb22, session-mxcgeyyy-f4bb22, session-mxcgeyyy-f4bb22
+PASS  session.api.swarm_session — session-mxd72iz7-7ae0c4, session-mxd72iz7-7ae0c4, session-mxd72iz7-7ae0c4
 PASS  session.api.swarm_complete — code-researcher:complete/0 · thinker:complete/0 · crosscheck:complete/0
 PASS  session.api.hierarchy_job — ["orchestrator"]
 PASS  session.api.hierarchy_complete — complete/0 
-PASS  session.api.hierarchy_dispatch — {"id":73,"t":"2026-12-06T23:09:57.601Z","type":"job.queued","jobId":"job-mxcgf1za-158c5c","role":"department-manager","threadId":null,"parentId":"job-mxcgf1gy-bb9d8d","workspace":null}
+PASS  session.api.hierarchy_dispatch — {"jobId":"job-mxd72jjv-cf61de","role":"department-manager","threadId":null,"parentId":"job-mxd72jhh-e707fd","workspace":null,"id":77,"t":"2026-12-07T11:36:03.453Z","type":"job.queued"}
 PASS  session.api.hierarchy_child — department-manager:complete/0
-PASS  session.api.hierarchy_team — {"id":87,"t":"2026-12-06T23:09:58.449Z","type":"job.queued","jobId":"job-mxcgf2mx-fa2024","role":"team-lead","threadId":null,"parentId":"job-mxcgf1za-158c5c","workspace":null}
+PASS  session.api.hierarchy_team — {"jobId":"job-mxd72jmy-ac6bb7","role":"team-lead","threadId":null,"parentId":"job-mxd72jjv-cf61de","workspace":null,"id":91,"t":"2026-12-07T11:36:03.570Z","type":"job.queued"}
 PASS  session.api.hierarchy_team_done — team-lead:complete/0
-PASS  session.api.hierarchy_dev — {"id":101,"t":"2026-12-06T23:09:59.140Z","type":"job.queued","jobId":"job-mxcgf35z-eead95","role":"code-researcher","threadId":null,"parentId":"job-mxcgf2mx-fa2024","workspace":null}
+PASS  session.api.hierarchy_dev — {"jobId":"job-mxd72jq1-45658f","role":"code-researcher","threadId":null,"parentId":"job-mxd72jmy-ac6bb7","workspace":null,"id":105,"t":"2026-12-07T11:36:03.675Z","type":"job.queued"}
 PASS  session.api.hierarchy_dev_done — code-researcher:complete/0
 PASS  session.api.swarm_orchestrator_job — {"jobs":["orchestrator"],"policy":{"collectors":4,"thinkers":1,"editors":2,"reviewers":3,"hierarchical":true,"orchestrator":true}}
-PASS  session.api.swarm_orchestrator_agent — {"state":"complete","exit":0,"agentId":"agent-mxcgeyir-efa0da","agent":"orchestrator","agentState":"active"}
-PASS  session.api.swarm_orchestrator_run — {"id":154,"t":"2026-12-06T23:10:01.275Z","type":"agent.run","agentId":"agent-mxcgeyir-efa0da","role":"orchestrator","jobId":"job-mxcgf4qj-f29aac"}
-PASS  session.api.swarm_orchestrator_child — {"id":163,"t":"2026-12-06T23:10:01.476Z","type":"job.queued","jobId":"job-mxcgf4z4-2eda34","role":"department-manager","threadId":null,"parentId":"job-mxcgf4qj-f29aac","workspace":null}
+PASS  session.api.swarm_orchestrator_agent — {"state":"complete","exit":0,"agentId":"agent-mxd72iql-f4d1f8","agent":"orchestrator","agentState":"active"}
+PASS  session.api.swarm_orchestrator_run — {"agentId":"agent-mxd72iql-f4d1f8","role":"orchestrator","jobId":"job-mxd72k2p-632c33","jobKind":"work","sourceJobId":null,"id":163,"t":"2026-12-07T11:36:04.163Z","type":"agent.run"}
+PASS  session.api.swarm_orchestrator_child — {"jobId":"job-mxd72k5c-21e094","role":"department-manager","threadId":null,"parentId":"job-mxd72k2p-632c33","workspace":null,"id":173,"t":"2026-12-07T11:36:04.227Z","type":"job.queued"}
 PASS  session.api.swarm_orchestrator_bool — {"jobs":["orchestrator"],"state":"complete","exit":0,"error":null,"contractError":null}
 PASS  session.api.jobs_counted — 16
 PASS  session.api.close — closed
@@ -63,104 +164,93 @@ PASS  session.api.closed_rejects_orchestrator — HTTP 409
 PASS  session.api.closed_before_body — HTTP 409
 Session-API-Pruefungen grün
 
-### e2e 29541ms exit=0
-PASS  daemon.health  — port 7799
-PASS  tools.symlink_escape  — writable + W-readonly + W-Resolver + echter W-Root abgelehnt, ausserhalb nichts angelegt
-PASS  workspace.reason_code  — nicht_erreichbar ohne Host-Pfad
-PASS  db.schema_v1_bootstrap  — schema 1 · contract 1 · provider + agent_status nachgezogen
-PASS  api.roles  — 28 Rollen
-PASS  api.orchestrator_role  — true
-PASS  session.api  — true
-PASS  session.reject_unknown
-PASS  ui.script  — 179 Zeilen
-PASS  ui.modules  — core + config als ES-Module
-PASS  job.enqueue  — job-mxcgez5f-adda55
-PASS  job.contract  — exit 0
-PASS  contract.v1_accept_v2_reject  — v1=d97719 legacy=4c1e4f v2=cb6fd4 exit=95
-PASS  contract.finalize  — Budget erschoepft, finaler Contract ohne Tools
-PASS  trace.tool_call  — factory/config.json
-PASS  board.status  — thinker idle · Status im Digest
-PASS  orchestrator.heartbeat  — 5373 ms
-PASS  orchestrator.persistent  — agent-mxcgeyrr-ee61a7 · entry=orchestrator
-PASS  job.unknown_role_rejected  — HTTP 400
-PASS  job.unknown_role_no_slot  — kein Job, kein Worker-Slot verbraucht
-PASS  api.origin_blocked  — HTTP 403
-PASS  api.origin_allowed  — HTTP 409
-PASS  board.ping  — crosscheck offen
-PASS  board.answered  — Ping geschlossen
-PASS  board.midturn  — Nachtrag im laufenden Tool-Loop gelesen
-PASS  board.checked_required  — Contract ohne fremde Rolle abgelehnt
-PASS  role.mode  — strict
-PASS  role.swap_add  — dynamisch: probe-swap
-PASS  board.read  — gelesen markiert
-PASS  role.swap_job  — exit 0
-PASS  job.agent  — agent-mxcgf6gx-a8b412
-PASS  agent.swap  — owner reviewer · 1 in Historie
-PASS  agent.parallel  — 2 Instanzen · a/b
-PASS  board.pings  — offen 0 → 1 → 0 → 0
-PASS  board.receipts  — zugestellt → abgerufen → gelesen → geantwortet
-PASS  role.swap_remove  — entfernt
-PASS  routing.memory  — 9/100 rpm
-PASS  routing.tpm  — 270 Tokens/min
-PASS  config.view  — 17 Namen · 2 aktiv
-PASS  config.key_write  — Quelle data · 3 aktiv
-PASS  config.key_test  — models 200 · chat 200
-PASS  config.key_test_unsaved  — input geprueft, Overlay unveraendert
-PASS  config.key_test_shape  — 200 HTML → unknown
-PASS  config.reject_origin  — HTTP 403
-PASS  config.key_test_invalid  — models 200 · chat 401 → invalid
-PASS  config.reject_name  — GITHUB_PAT abgewiesen
-PASS  config.reject_value  — Zeilenumbruch abgewiesen
-PASS  config.blocked_process  — Overlay geschrieben, leere Prozessvariable blockiert
-PASS  config.key_remove  — Overlay entfernt
-PASS  provider.templates  — 12 Templates · nvidia,agnes,openrouter,groq,mistral,gemini,cerebras,github,together,ollama,lmstudio,custom
-PASS  provider.agnes  — 2 Key-Slots · 512K · agnes-2.5-flash
-PASS  provider.view  — 12 Templates · nvidia 2 Keys · groq secret
-PASS  provider.file_keys  — 2 Keys inkl. Datei
-PASS  provider.auth_headers  — bearer / x-api-key / none
-PASS  provider.base_normalization  — Gemini ohne doppelten Slash
-PASS  provider.custom_persisted  — CUSTOM_BASE_URL/CUSTOM_MODEL
-PASS  provider.fallback_base_isolation  — globaler Custom-Override erreicht Fallback nicht
-PASS  provider.docker_local_base  — OLLAMA_BASE_URL
-PASS  provider.model_reject  — unbekanntes Modell abgewiesen
-PASS  provider.retired  — GitHub Models gesperrt
-PASS  provider.test_default  — Key automatisch · nvidia-Modell
-PASS  provider.test_list_first  — nur erster Key im Authorization-Header
-PASS  provider.switch  — aktiv: groq · openai/gpt-oss-20b
-PASS  provider.key_pool  — groq#key#0 · nur groq
-PASS  provider.reject_foreign_key  — NVIDIA-Key nicht an Groq
-PASS  provider.persist  — groq im Overlay · nach Neustart aktiv
-PASS  provider.reject  — unbekannter Provider abgewiesen
-PASS  provider.local_discovery  — /models → stub-model
-PASS  provider.custom_roundtrip  — Base-URL ohne Trailing-Slash
-PASS  provider.restore  — 2 Keys wieder aktiv
-PASS  job.no_key_not_executed  — complete/0 · lmstudio/stub-model
-PASS  provider.pin_job  — 1 routing.pick · lmstudio · complete/0
-PASS  db.crash_recovery  — running → failed 99
-PASS  db.queue_resume  — queued lief nach dem Neustart zu exit 0 · nvidia/nvidia/nemotron-3.5-super-vl-120b-a12b
-PASS  db.persist  — 3 Laeufe · 2 crash · 1 offen
-PASS  provider.fallback_route  — mistral ohne Key → agnes#key#0 mit no_key-Trace
-PASS  worker.parallel  — max 2 gleichzeitig · beide complete/0
-PASS  mcp.initialize  — factory-daemon
-PASS  mcp.tools_list  — 18 Tools
-PASS  mcp.tools_call  — factory_status
+### intake 648ms exit=0
+PASS  lane.rejects_empty — code=bad_request
+PASS  lane.explicit_chat
+PASS  lane.explicit_quick
+PASS  lane.explicit_mission
+PASS  lane.rejects_unknown_mode — code=bad_request
+PASS  lane.question_is_chat — Frage
+PASS  lane.small_task_is_quick — Auftrag (fix)
+PASS  lane.question_326_is_chat — len=373
+PASS  lane.context_does_not_flip_question — Frage
+PASS  lane.greeting_is_chat
+PASS  lane.imperative_is_quick — mach=quick, behebe=quick
+PASS  lane.noun_is_not_action — Nachricht ohne Auftrag
+PASS  lane.weak_mission_word_in_question_is_chat — plan=chat, refactor=mission
+PASS  lane.explicit_chat_has_cap — code=bad_request
+PASS  lane.code_is_not_chat — Datei oder Code
+PASS  lane.keyword_is_mission — Schluesselwort: refactor
+PASS  lane.long_is_mission — Nachricht ohne Auftrag
+PASS  lane.codeblock_is_mission — Nachricht ohne Auftrag
+PASS  lane.orchestrator_is_mission
+PASS  lane.description_is_chat — Nachricht ohne Auftrag
+PASS  lane.action_284_is_quick — Nachricht ohne Auftrag
+PASS  lane.limit_600_is_chat — 600=chat, 601=mission
+PASS  lane.context_keyword_does_not_flip — Frage
+PASS  run.chat_answers — lane=chat
+PASS  run.chat_has_no_job
+PASS  run.quick_enqueues_editor — role=editor, session=session-auto
+PASS  run.quick_failure_closes_session — closed=session-muell
+PASS  run.quick_keeps_role — role=test-agent
+PASS  run.mission_goal_joins_context — Schluesselwort: refactor
+PASS  route.server_up — port 38133
+PASS  route.preview_chat — status=200, lane=chat
+PASS  route.preview_rejects_empty — status=400
+PASS  route.preview_matches_submit — preview=chat, submit=chat
+PASS  route.intake_quick — status=202, role=editor, mission=null
+PASS  route.intake_mission — status=202, stage=plan, body={"id":"mission-mxd72njs-6c5f5d","sessionId":"session-mxd72njo-e4c3da","goal":"Refactor die Auth-Schicht","scope":"Refactor die Auth-Schicht","acceptance":"","re
+PASS  route.intake_chat — status=200, reply=Paris., body={"lane":"chat","reason":"Frage","reply":"Paris.","model":"nvidia/nemotron-3.5-lightning-30b-a3b","provider":"nvidia","ms":8,"usage":{"prompt_tokens":4,"completion_tokens":1}}, log=factory daemon: http://127.0.0.1:38133  db=/tmp/factory-intake-7509/server.db
 
-80/80 Prüfungen grün
+PASS  route.intake_chat_no_job — jobs 2 -> 2
+PASS  route.intake_chat_no_tools — tools=false, finalPrompt=false
+PASS  route.intake_bad_session — status=404
 
-### releaseLock 13395ms exit=0
-PASS  release.daemon_health — Port 7826
-PASS  release.job_terminal — complete/0
-PASS  release.snapshot_slow — 1994 ms fuer den Snapshot (Shim 250 ms je git-Aufruf)
-PASS  release.prepared — 200 "ready"
-PASS  release.health_responsive — 23 Proben, max 82 ms waehrend 1994 ms Snapshot
-PASS  release.no_duplicate — 1 Release(s) fuer die Session
-PASS  release.parallel_single_id — 200/200 ids release-mxcgfkvi-c8769c / release-mxcgfkvi-c8769c
-PASS  release.parallel_single_row — 1 Zeile(n) fuer den Scope, dritter Aufruf release-mxcgfkvi-c8769c ready
-PASS  release.conflict_traced — 1 release.conflict fuer den parallelen Scope
-PASS  release.budget_abort — 409 nach 16 ms: git rev-parse --show-toplevel: Zeitbudget ueberschritten (5 ms)
-Release-Lock-Pruefungen gruen (Snapshot blockiert den Event-Loop nicht)
+Intake-Pruefungen gruen
 
-### models 15223ms exit=0
+### delegation 9092ms exit=0
+PASS  loop.heartbeat_wait — woken=0
+PASS  loop.idle_kept_alive — Wartet auf Aktivitaet der Kind-Jobs (Runde 1).
+PASS  loop.heartbeat_wake — state=queued woken=1
+PASS  loop.wake_reason — {"jobId":"job-heartbeat-parent","role":"department-manager","agentId":"agent-mxd72ip9-ecdbf1","quelle":"heartbeat","kinder":1,"runde":1}
+PASS  loop.agent_awake — Manager aus idle geweckt (heartbeat); Delegationsergebnisse werden geprueft.
+PASS  loop.wait_row_kept — Resume-Kontext bleibt bis zum finalen Contract
+PASS  loop.wait_timeout — {"state":"blocked","status":"blocked","exit":96,"contract_error":"Delegations-Wartezeit von 1s ueberschritten; 1 Kind-Job(s) noch aktiv"}
+PASS  loop.wait_timeout_cleanup — Wait-Row weg, Timeout-Spur da
+PASS  loop.board_ping_not_lost — {"pending":"[{\"type\":\"board.delivered\",\"data\":\"{\\\"threadId\\\":\\\"thread-heartbeat\\\",\\\"role\\\":\\\"orchestrator\\\",\\\"von\\\":\\\"nutzer\\\"}\",\"seq\":13,\"at\":\"2026-12-07T11:36:02.442Z\"}]","beat":13}
+PASS  loop.board_activity_wake — {"job":{"id":"job-mxd72isn-8e22c1","state":"queued","role":"orchestrator","session_id":"session-mxd72irn-870ebe"},"beat":"job-mxd72isn-8e22c1"}
+PASS  loop.board_pending_cleared — Pending nach dem Wake entfernt
+PASS  loop.board_agent_awake — Heartbeat-Wake aus Board-Aktivitaet (board.delivered).
+PASS  loop.api_start — ["orchestrator"]
+PASS  loop.root_terminal — complete/0 
+PASS  loop.root_resumed — K orchestrator","openTasks":[],"knownIssues":[],"checked":["department-manager"],"handoff":"Keine offenen Punkte."}} ```
+PASS  loop.root_waited_idle — waiting=1 resume=1
+PASS  loop.root_woken — {"jobId":"job-mxd72jbw-a94872","role":"orchestrator","agentId":"agent-mxd72j73-9262c8","quelle":"child_end","kinder":1,"runde":1,"id":123,"t":"2026-12-07T11:36:04.146Z","type":"manager.wake"}
+PASS  loop.chain_roles — ["department-manager","team-lead","editor"]
+PASS  loop.chain_complete — department-manager:complete/0 · team-lead:complete/0 · editor:complete/0
+PASS  loop.no_waiting_left — 0
+PASS  loop.manager_heartbeat — {"at":"2026-12-07T11:36:03.001Z","orchestrator":"agent-mxd72j73-9262c8","orchestratorState":"active","activity":0,"lastActivityAt":null,"waiting":0,"woken":0,"timedOut":0,"activityWake":null,"boardPending":null,"boardDelivered":0,"boardParked":0,"activeManagers":0}
+PASS  loop.no_invalid_contract — kein invalid_contract in der Kette
+PASS  loop.resume_content — Kind-Ergebnis stand im Resume-Prompt
+PASS  loop.manager_corrects_missing_child — complete/0 rejected=true dispatched=true
+PASS  loop.stub_used — 31 Modellaufrufe
+PASS  loop.failed_child_rejected — complete_with_errors/invalid_contract/95 1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxd72ks8-6b1730/blocked
+PASS  loop.failed_child_agent_blocked — {"state":"blocked","summary":"1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxd72ks8-6b1730/blocked"}
+PASS  loop.no_silent_supersede — complete_with_errors/invalid_contract/95 1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxd72kyy-c37f34/blocked
+PASS  loop.repair_complete — complete/0 complete
+PASS  loop.restart_blockers_ready — job-mxd72lv4-f54dc9,job-mxd72lvh-2b9277,job-mxd72lvk-cfe730
+PASS  loop.restart_state_before_kill — {"root":"waiting","a":"running","b":"queued","agent":"agent-mxd72j73-9262c8"}
+PASS  loop.restart_wait_persisted — {"rounds":1,"waiting_at":"2026-12-07T11:36:06.579Z"}
+PASS  loop.restart_same_agent — {"state":"waiting","before":"agent-mxd72j73-9262c8","after":"agent-mxd72j73-9262c8"}
+PASS  loop.restart_agent_idle — {"agent":"agent-mxd72j73-9262c8","state":"idle","job":"waiting","waitedMs":36,"deadlineMs":15000,"summary":"Wartet (Runde 1) · aktiv: department-manager, department-manager","hinweis":null}
+PASS  loop.restart_complete — complete/0 complete
+PASS  loop.restart_wake — {"jobId":"job-mxd72lw4-e515dc","role":"orchestrator","agentId":"agent-mxd72j73-9262c8","quelle":"child_end","kinder":3,"runde":2,"id":796,"t":"2026-12-07T11:36:07.315Z","type":"manager.wake"}
+PASS  loop.restart_blockers_released — Blocker terminal, Worker frei vor dem Deckel-Test
+PASS  loop.delegation_limit_blocked — blocked/blocked/96 orchestrator hat das Delegationslimit von 2 Runden erreicht; 1 Kind-Job(s) sind noch aktiv
+PASS  loop.delegation_limit_agent_blocked — {"state":"blocked","summary":"orchestrator hat das Delegationslimit von 2 Runden erreicht; 1 Kind-Job(s) sind noch aktiv"}
+Delegationsloop-Pruefungen gruen
+
+### models 3079ms exit=0
 PASS  pool.migration_legacy — {"code":0,"rows":[{"model":"MiniMaxAI/MiniMax-M3.1-Flash","pool":1,"enabled":1},{"model":"Qwen/Qwen3.5-9B","pool":1,"enabled":1},{"model":"agnes-1.5-flash","pool":1,"enabled":1},{"model":"agnes-2.0-flash","pool":1,"enabled":1},{"model":"agnes-2.5-flash","pool":1,"enabled":1},{"model":"gemini-3.5-flash-lite","pool":1,"enabled":1},{"model":"gemini-3.8-flash","pool":1,"enabled":1},{"model":"gpt-oss-120b","pool":1,"enabled":1},{"model":"gpt-oss:20b","pool":1,"enabled":1},{"model":"legacy/fetched","pool":0,"enabled":0},{"model":"legacy/manual","pool":1,"enabled":1},{"model":"legacy/manual-paused","pool":1,"enabled":0},{"model":"legacy/weighted","pool":1,"enabled":1},{"model":"llama-3.3-70b-versatile","pool":1,"enabled":1},{"model":"mistral-large-latest","pool":1,"enabled":1},{"model":"mistral-small-latest","pool":1,"enabled":1},{"model":"nvidia/nemotron-3.5-lightning-30b-a3b","pool":1,"enabled":1},{"model":"nvidia/nemotron-3.5-lightning:free","pool":1,"enabled":1},{"model":"nvidia/nemotron-3.5-super-vl-120b-a12b","pool":1,"enabled":1},{"model":"openai/gpt-oss-120b","pool":1,"enabled":1},{"model":"openai/gpt-oss-20b","pool":1,"enabled":1},{"model":"qwen-3.8-27b","pool":1,"enabled":1}],"stderr":""}
 PASS  pool.migration_template_start — {"code":0,"templatePool":true,"templateEnabled":true}
 PASS  pool.migration_old_main_removable — {"seeded":0,"reloaded":0,"before":{"before":true,"enabled":true},"after":{"after":false,"enabled":false},"stderr":""}
@@ -196,11 +286,11 @@ PASS  pool.removed_not_routed — acme/unknown-ctx
 PASS  pool.empty_pool_no_route — {"winner":null}
 PASS  pool.empty_pool_after_selection — local/candidate-chat
 PASS  pool.paused_pool_no_route — {"winner":null}
-PASS  pool.http_daemon — 36127
-PASS  pool.http_fetch — {"provider":"nvidia","total":3,"added":3,"updated":0,"stale":0,"pool":0,"at":"2026-12-06T23:10:22.670Z"}
-PASS  pool.http_fetch_free — {"id":"pool/free-chat","contextWindow":131072,"capabilities":{"contextWindow":131072,"source":"models:nvidia","trust":"provider-metadata","updatedAt":"2026-12-06T23:10:22.670Z","expiresAt":"2027-01-05T23:10:22.670Z","profileVersion":1},"catalogOnly":true,"priceIn":0,"priceOut":0,"free":true,"weight":1,"pool":false,"enabled":false,"stale":false,"catalogSource":"fetch","fetchedAt":"2026-12-06T23:10:22.670Z","capability":{"provider":"nvidia","model":"pool/free-chat","contextWindow":131072,"maxInputTokens":122880,"maxOutputTokens":8192,"outputReservation":8192,"tokenizer":"unknown","tokenCountMethod":"utf8-bytes/3","bytesPerToken":3,"supportsThinking":null,"embeddingDimensions":null,"supportsRerank":null,"maxBatchSize":null,"rpmLimit":40,"tpmLimit":null,"inflightLimit":null,"freeTier":{"requestsPerDay":null,"tokensPerDay":null,"note":"Free endpoint; ~40 RPM dokumentiert, kein dokumentiertes Tages-Tokenkontingent."},"source":"models:nvidia","updatedAt":"2026-12-06T23:10:22.670Z","expiresAt":"2027-01-05T23:10:22.670Z","trust":"provider-metadata","profileVersion":1,"expired":false,"stale":false,"unknownFields":["maxOutputTokens","outputReservation","maxInputTokens","supportsThinking","embeddingDimensions","supportsRerank","maxBatchSize","tpmLimit","inflightLimit","tokenizer"]}}
-PASS  pool.http_fetch_price — {"id":"pool/paid-chat","contextWindow":65536,"capabilities":{"contextWindow":65536,"source":"models:nvidia","trust":"provider-metadata","updatedAt":"2026-12-06T23:10:22.670Z","expiresAt":"2027-01-05T23:10:22.670Z","profileVersion":1},"catalogOnly":true,"priceIn":0.5,"priceOut":1.5,"free":false,"weight":1,"pool":false,"enabled":false,"stale":false,"catalogSource":"fetch","fetchedAt":"2026-12-06T23:10:22.670Z","capability":{"provider":"nvidia","model":"pool/paid-chat","contextWindow":65536,"maxInputTokens":57344,"maxOutputTokens":8192,"outputReservation":8192,"tokenizer":"unknown","tokenCountMethod":"utf8-bytes/3","bytesPerToken":3,"supportsThinking":null,"embeddingDimensions":null,"supportsRerank":null,"maxBatchSize":null,"rpmLimit":40,"tpmLimit":null,"inflightLimit":null,"freeTier":{"requestsPerDay":null,"tokensPerDay":null,"note":"Free endpoint; ~40 RPM dokumentiert, kein dokumentiertes Tages-Tokenkontingent."},"source":"models:nvidia","updatedAt":"2026-12-06T23:10:22.670Z","expiresAt":"2027-01-05T23:10:22.670Z","trust":"provider-metadata","profileVersion":1,"expired":false,"stale":false,"unknownFields":["maxOutputTokens","outputReservation","maxInputTokens","supportsThinking","embeddingDimensions","supportsRerank","maxBatchSize","tpmLimit","inflightLimit","tokenizer"]}}
-PASS  pool.http_fetch_candidates — {"free":false,"paid":false,"templatePool":0,"fetched":{"provider":"nvidia","total":3,"added":3,"updated":0,"stale":0,"pool":0,"at":"2026-12-06T23:10:22.670Z"}}
+PASS  pool.http_daemon — 45027
+PASS  pool.http_fetch — {"provider":"nvidia","total":3,"added":3,"updated":0,"stale":0,"pool":0,"at":"2026-12-07T11:36:09.643Z"}
+PASS  pool.http_fetch_free — {"id":"pool/free-chat","contextWindow":131072,"capabilities":{"contextWindow":131072,"source":"models:nvidia","trust":"provider-metadata","updatedAt":"2026-12-07T11:36:09.643Z","expiresAt":"2027-01-06T11:36:09.643Z","profileVersion":1},"catalogOnly":true,"priceIn":0,"priceOut":0,"free":true,"weight":1,"pool":false,"enabled":false,"stale":false,"catalogSource":"fetch","fetchedAt":"2026-12-07T11:36:09.643Z","capability":{"provider":"nvidia","model":"pool/free-chat","contextWindow":131072,"maxInputTokens":122880,"maxOutputTokens":8192,"outputReservation":8192,"tokenizer":"unknown","tokenCountMethod":"utf8-bytes/3","bytesPerToken":3,"supportsThinking":null,"embeddingDimensions":null,"supportsRerank":null,"maxBatchSize":null,"rpmLimit":40,"tpmLimit":null,"inflightLimit":null,"freeTier":{"requestsPerDay":null,"tokensPerDay":null,"note":"Free endpoint; ~40 RPM dokumentiert, kein dokumentiertes Tages-Tokenkontingent."},"source":"models:nvidia","updatedAt":"2026-12-07T11:36:09.643Z","expiresAt":"2027-01-06T11:36:09.643Z","trust":"provider-metadata","profileVersion":1,"expired":false,"stale":false,"unknownFields":["maxOutputTokens","outputReservation","maxInputTokens","supportsThinking","embeddingDimensions","supportsRerank","maxBatchSize","tpmLimit","inflightLimit","tokenizer"]}}
+PASS  pool.http_fetch_price — {"id":"pool/paid-chat","contextWindow":65536,"capabilities":{"contextWindow":65536,"source":"models:nvidia","trust":"provider-metadata","updatedAt":"2026-12-07T11:36:09.643Z","expiresAt":"2027-01-06T11:36:09.643Z","profileVersion":1},"catalogOnly":true,"priceIn":0.5,"priceOut":1.5,"free":false,"weight":1,"pool":false,"enabled":false,"stale":false,"catalogSource":"fetch","fetchedAt":"2026-12-07T11:36:09.643Z","capability":{"provider":"nvidia","model":"pool/paid-chat","contextWindow":65536,"maxInputTokens":57344,"maxOutputTokens":8192,"outputReservation":8192,"tokenizer":"unknown","tokenCountMethod":"utf8-bytes/3","bytesPerToken":3,"supportsThinking":null,"embeddingDimensions":null,"supportsRerank":null,"maxBatchSize":null,"rpmLimit":40,"tpmLimit":null,"inflightLimit":null,"freeTier":{"requestsPerDay":null,"tokensPerDay":null,"note":"Free endpoint; ~40 RPM dokumentiert, kein dokumentiertes Tages-Tokenkontingent."},"source":"models:nvidia","updatedAt":"2026-12-07T11:36:09.643Z","expiresAt":"2027-01-06T11:36:09.643Z","trust":"provider-metadata","profileVersion":1,"expired":false,"stale":false,"unknownFields":["maxOutputTokens","outputReservation","maxInputTokens","supportsThinking","embeddingDimensions","supportsRerank","maxBatchSize","tpmLimit","inflightLimit","tokenizer"]}}
+PASS  pool.http_fetch_candidates — {"free":false,"paid":false,"templatePool":0,"fetched":{"provider":"nvidia","total":3,"added":3,"updated":0,"stale":0,"pool":0,"at":"2026-12-07T11:36:09.643Z"}}
 PASS  pool.http_pin_requires_pool — {"state":"failed","error":"kein routbares Pool-Modell: Pool-Auswahl, Gewicht, stale, Kontext oder Kapazitaet pruefen"}
 PASS  pool.http_fetch_template_candidate — {"pool":false,"enabled":false}
 PASS  pool.http_route_strategy — spread
@@ -213,9 +303,9 @@ PASS  pool.http_manual_add — {"weight":7,"pool":true}
 PASS  pool.http_activate
 PASS  pool.http_invalid_pin_requires_pool — {"status":400,"error":"Modell nicht im Template: nvidia"}
 PASS  pool.http_remove — {"removed":true,"pool":false}
-PASS  pool.http_restart — 36127
+PASS  pool.http_restart — 45027
 PASS  pool.http_persists — {"weight":4,"free":true,"pool":true,"model":"pool/free-chat"}
-PASS  pool.http_stale_disabled — {"fetched":{"provider":"nvidia","total":1,"added":0,"updated":1,"stale":1,"pool":2,"at":"2026-12-06T23:10:24.940Z"},"enabled":false,"stale":true,"pool":true}
+PASS  pool.http_stale_disabled — {"fetched":{"provider":"nvidia","total":1,"added":0,"updated":1,"stale":1,"pool":2,"at":"2026-12-07T11:36:10.497Z"},"enabled":false,"stale":true,"pool":true}
 PASS  pool.http_stale_template_protected — {"found":true,"pool":false,"enabled":false,"stale":false}
 PASS  pool.http_stale_revive — {"revived":{"enabled":true,"stale":false},"after":{"enabled":true,"stale":false,"weight":5}}
 PASS  pool.http_free_downgrade — {"free":false,"priceIn":0.5,"priceOut":1}
@@ -224,8 +314,57 @@ PASS  pool.http_template_add_remove_readd — {"add":{"status":200,"pool":true,"
 PASS  pool.http_empty_pool_state — [{"id":"nvidia/nemotron-3.5-super-vl-120b-a12b","pool":true,"weight":0,"enabled":false},{"id":"nvidia/nemotron-3.5-lightning-30b-a3b","pool":false,"weight":0,"enabled":false},{"id":"pool/free-chat","pool":true,"weight":0,"enabled":false},{"id":"pool/manual-chat","pool":false,"weight":0,"enabled":false}]
 PASS  pool.http_empty_pool_blocks_job — {"status":"failed","exit":94,"error":"kein routbares Pool-Modell: Pool-Auswahl, Gewicht, stale, Kontext oder Kapazitaet pruefen"}
 
-### routingMetrics 10619ms exit=0
-PASS  metrics.daemon_health — port 37747
+### auth 1829ms exit=0
+PASS  auth.bind_without_token_refused — exit=1 · factory: Bindung 0.0.0.0:38547 ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. Setze FACTORY_TOKEN (Bearer/x-factory-token) oder, ausschliesslich fuer Tests, FACTORY_ALLOW_INSECURE_BIND=1.
+PASS  auth.refusal_names_token — factory: Bindung 0.0.0.0:38547 ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. Setze FACTORY_TOKEN (Bearer/x-factory-token) oder, ausschliesslich fuer Tests, FACTORY_ALLOW_INSECURE_BIND=1.
+PASS  auth.health_without_token — GET bleibt frei
+PASS  auth.write_without_token_403 — status=403 · Token fehlt oder ungueltig
+PASS  auth.wrong_token_403 — status=403
+PASS  auth.bearer_accepted — status=201 · id=3aa383
+PASS  auth.header_token_accepted — status=201 · id=f2212b
+PASS  auth.denied_writes_not_persisted — sessions=2 (2 erwartet: Bearer + Header)
+PASS  auth.token_not_logged — Token steht nicht im Log
+PASS  auth.trace_read_requires_token — anon=403 authed=200
+PASS  auth.events_read_requires_token — anon=403 authed=200
+PASS  auth.config_read_requires_token — anon=403 authed=200
+PASS  auth.body_too_large_413 — status=413 · Body zu gross
+PASS  auth.wildcard_origin_rejected — status=403 · Origin nicht erlaubt
+PASS  auth.loopback_origin_accepted — status=201
+PASS  auth.loopback_without_token_ok — status=201
+PASS  auth.loopback_token_does_not_lock_ui — status=201
+PASS  auth.token_required_switch — anon=403 authed=201
+Auth-Pruefungen gruen (Token greift, Loopback bleibt offen)
+
+### releaseLock 8364ms exit=0
+PASS  release.daemon_health — Port 7826
+PASS  release.job_terminal — complete/0
+PASS  release.snapshot_slow — 1885 ms fuer den Snapshot (Shim 250 ms je git-Aufruf)
+PASS  release.prepared — 200 "ready"
+PASS  release.health_responsive — 23 Proben, max 7 ms waehrend 1885 ms Snapshot
+PASS  release.no_duplicate — 1 Release(s) fuer die Session
+PASS  release.parallel_single_id — 200/200 ids release-mxd72qbs-675de0 / release-mxd72qbs-675de0
+PASS  release.parallel_single_row — 1 Zeile(n) fuer den Scope, dritter Aufruf release-mxd72qbs-675de0 ready
+PASS  release.conflict_traced — 1 release.conflict fuer den parallelen Scope
+PASS  release.budget_abort — 409 nach 13 ms: git rev-parse --show-toplevel: Zeitbudget ueberschritten (5 ms)
+Release-Lock-Pruefungen gruen (Snapshot blockiert den Event-Loop nicht)
+
+### rpmWindow 4314ms exit=0
+PASS  rpm.window_guard — Fenster=60000 ms, Warnung=true
+PASS  rpm.window_test_override — Fenster=2500 ms
+PASS  rpm.first_job_kind
+PASS  rpm.first_job_complete — complete/0
+PASS  rpm.second_job_complete — complete/0 · 
+PASS  rpm.waited_for_window — 2480 ms
+PASS  rpm.wait_from_window — {"jobId":"job-mxd72pw9-353ef4","role":"thinker","provider":"agnes","waitMs":2390,"retryAfterMs":2390,"capMs":60000,"grund":"alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:2390)","id":23,"t":"2
+PASS  rpm.retry_after_reported — retryAfter=2390 cap=60000
+PASS  rpm.no_busy_loop — Stub-Aufrufe=2 (2 Jobs = 2 Aufrufe)
+PASS  rpm.cap_exit_3 — failed/3 · alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4628)
+PASS  rpm.cap_reason — alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4628)
+PASS  rpm.cap_binds — {"jobId":"job-mxd72s8q-77474a","role":"thinker","provider":"agnes","waitMs":250,"retryAfterMs":4885,"capMs":250,"grund":"alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4885)","id":23,"t":"2026
+RPM-Window-Pruefungen gruen (Wartezeit aus dem Fenster, Deckel endet mit Grund)
+
+### routingMetrics 7375ms exit=0
+PASS  metrics.daemon_health — port 43901
 PASS  metrics.fields — window, routeRegret, contractRejectRate, contextLossRate
 PASS  metrics.empty_null — {"regret":null,"reject":null,"loss":null}
 PASS  metrics.empty_samples — {"value":null,"level":"unknown","samples":0}
@@ -236,120 +375,61 @@ PASS  metrics.window — {"limit":200,"jobs":3,"routingEvents":1,"digests":2}
 PASS  metrics.rejects_terminal_only — {"reject":{"value":0.4,"level":"fail","samples":5},"window":{"limit":200,"jobs":5,"routingEvents":1,"digests":2}}
 PASS  metrics.ui_container
 PASS  metrics.ui_labels — Labels + n/a im Routing-Panel
-PASS  metrics.ui_no_fake_active — for (const role of roles) nodes.push({ id: 'role-' + role, role, owner: 'main', jobs: 0, tokens: 0, state: 'declared' })
+PASS  metrics.ui_no_fake_active — for (const role of roles) {
+      nodes.push({ id: 'role-' + role, role, owner: 'main', jobs: 0, tok | for (const role of roles) nodes.push({ id: 'role-' + role, role, owner: 'main', jobs: 0, tokens: 0, 
 Routing-Metriken gruen (API + UI, ohne Daten n/a)
 
-### rpmWindow 12720ms exit=0
-PASS  rpm.window_guard — Fenster=60000 ms, Warnung=true
-PASS  rpm.window_test_override — Fenster=2500 ms
-PASS  rpm.first_job_kind
-PASS  rpm.first_job_complete — complete/0
-PASS  rpm.second_job_complete — complete/0 · 
-PASS  rpm.waited_for_window — 2565 ms
-PASS  rpm.wait_from_window — {"id":21,"t":"2026-12-06T23:10:31.142Z","type":"routing.key_wait","jobId":"job-mxcgfrp8-821872","role":"thinker","provider":"agnes","waitMs":2088,"retryAfterMs":2088,"capMs":60000,"grund":"alle Schluessel gesperrt (agnes
-PASS  rpm.retry_after_reported — retryAfter=2088 cap=60000
-PASS  rpm.no_busy_loop — Stub-Aufrufe=2 (2 Jobs = 2 Aufrufe)
-PASS  rpm.cap_exit_3 — failed/3 · alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4206)
-PASS  rpm.cap_reason — alle Schluessel gesperrt (agnes#key#0=rpm:1,inflight:0,cap:1,cool:0 freiIn:4206)
-PASS  rpm.cap_binds — {"id":21,"t":"2026-12-06T23:10:37.134Z","type":"routing.key_wait","jobId":"job-mxcgfw8m-5dc945","role":"thinker","provider":"agnes","waitMs":250,"retryAfterMs":4488,"capMs":250,"grund":"alle Schluessel gesperrt (agnes#ke
-RPM-Window-Pruefungen gruen (Wartezeit aus dem Fenster, Deckel endet mit Grund)
+### releaseLocal 367ms exit=0
+PASS  local.snapshot_repo — true/null/true
+PASS  local.snapshot_no_error
+PASS  local.session_complete — complete/kein Fehler
+PASS  local.session_push_skipped — {"action":"push","status":"skipped","at":"2026-12-07T11:36:16.340Z","reason":"Kein Git-Remote konfiguriert; lokal abgeschlossen"}
+PASS  local.session_committed — 84432afd/true
+PASS  local.tree_clean — sauber
+PASS  local.commit_count — 2
+PASS  local.mission_complete — complete/mission-local
+PASS  local.mission_push_skipped — {"action":"push","status":"skipped","at":"2026-12-07T11:36:16.406Z","reason":"Kein Git-Remote konfiguriert; lokal abgeschlossen"}
+PASS  local.mission_state_complete — complete/push
+PASS  local.push_stage_complete — complete
+PASS  local.blocked_stays_blocked — release=complete, mission=blocked
+PASS  local.no_blocked_trace — 0 blocked-Events
+PASS  local.complete_traced — 3 complete-Events
+PASS  local.approve_idempotent — complete
+PASS  local.push_still_guarded — Kein Git-Remote konfiguriert
+PASS  local.no_repo_blocked — blocked/Kein Git-Repository: /workspace/chats/f2ead217c88aa210fef5ad14/factory/test/.release-local/kein-repo
+Lokales Release ohne Remote gruen (Commit statt Block, Push uebersprungen)
 
-### auth 11042ms exit=0
-PASS  auth.bind_without_token_refused — exit=1 · factory: Bindung 0.0.0.0:43691 ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. Setze FACTORY_TOKEN (Bearer/x-factory-token) oder, ausschliesslich fuer Tests, FACTORY_ALLOW_INSECURE_BIND=1.
-PASS  auth.refusal_names_token — factory: Bindung 0.0.0.0:43691 ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. Setze FACTORY_TOKEN (Bearer/x-factory-token) oder, ausschliesslich fuer Tests, FACTORY_ALLOW_INSECURE_BIND=1.
-PASS  auth.health_without_token — GET bleibt frei
-PASS  auth.write_without_token_403 — status=403 · Token fehlt oder ungueltig
-PASS  auth.wrong_token_403 — status=403
-PASS  auth.bearer_accepted — status=201 · id=29cfea
-PASS  auth.header_token_accepted — status=201 · id=555f19
-PASS  auth.denied_writes_not_persisted — sessions=2 (2 erwartet: Bearer + Header)
-PASS  auth.token_not_logged — Token steht nicht im Log
-PASS  auth.trace_read_requires_token — anon=403 authed=200
-PASS  auth.config_read_requires_token — anon=403 authed=200
-PASS  auth.body_too_large_413 — status=413 · Body zu gross
-PASS  auth.wildcard_origin_rejected — status=403 · Origin nicht erlaubt
-PASS  auth.loopback_origin_accepted — status=201
-PASS  auth.loopback_without_token_ok — status=201
-PASS  auth.loopback_token_does_not_lock_ui — status=201
-PASS  auth.token_required_switch — anon=403 authed=201
-Auth-Pruefungen gruen (Token greift, Loopback bleibt offen)
+### recovery 1423ms exit=0
+PASS  recovery.lease_claim — 120000
+PASS  recovery.lease_renew — 119999
+PASS  recovery.lease_release
+PASS  recovery.expired_requeued — queued/null/null
+PASS  recovery.expired_logged — {"leases":1,"requeued":1,"blocked":0,"orphaned":0,"waits":0,"locks":0,"actions":1}
+PASS  recovery.second_expiry_blocks — blocked/92/Lease zweimal abgelaufen; Besitzer meldet sich nicht
+PASS  recovery.block_logged
+PASS  recovery.orphan_child_blocked — blocked/92
+PASS  recovery.orphan_logged
+PASS  recovery.stale_wait_removed
+PASS  recovery.log_idempotent — 4 -> 4
+PASS  recovery.release_attempt_one
+PASS  recovery.release_attempt_two
+PASS  recovery.release_attempt_persisted — 0 {"release_attempts":2}
+PASS  recovery.release_attempt_reset
+PASS  recovery.resume_deduped — 1/0
+PASS  recovery.resume_no_double_note — 1 -> 1
+PASS  recovery.recoveries_have_cause
 
-### cancelLedger 7363ms exit=0
-PASS  cancel.daemon_health — port 42937
-PASS  cancel.pool — {"provider":{"id":"agnes","name":"Agnes AI","free":true,"retired":false,"auth":"bearer","docs":"https://wiki.agnes-ai.co
-PASS  cancel.pre_state — queued/null
-PASS  cancel.terminal — cancelled/98
-PASS  cancel.trace — {"id":14,"t":"2026-12-06T23:10:34.631Z","type":"job.cancel","jobId":"job-mxcgfucd-4148db","role":"thinker","reason":"Test: Abbruch im Zustand queued","vorher":"
-PASS  cancel.ledger_hook — {"id":15,"t":"2026-12-06T23:10:34.666Z","type":"ledger.cancel","jobId":"job-mxcgfucd-4148db","role":"thinker","wurzel":"job-mxcgfucd-4148db","grund":"Test: Abbr
-PASS  cancel.no_contract_reject — []
-PASS  cancel.not_a_model_judgement — kein Modellwert allein aus Abbruch
-Cancel-Ledger-Pruefungen gruen (terminal, Trace, Ledger-Hook, kein Modellurteil)
+Recovery-Pruefungen gruen
 
-### delegation 47893ms exit=0
-PASS  loop.heartbeat_wait — woken=0
-PASS  loop.idle_kept_alive — Wartet auf Aktivitaet der Kind-Jobs (Runde 1).
-PASS  loop.heartbeat_wake — state=queued woken=1
-PASS  loop.wake_reason — {"jobId":"job-heartbeat-parent","role":"department-manager","agentId":"agent-mxcgeyph-c1099c","quelle":"heartbeat","kinder":1,"runde":1}
-PASS  loop.agent_awake — Manager aus idle geweckt (heartbeat); Delegationsergebnisse werden geprueft.
-PASS  loop.wait_row_kept — Resume-Kontext bleibt bis zum finalen Contract
-PASS  loop.wait_timeout — {"state":"blocked","status":"blocked","exit":96,"contract_error":"Delegations-Wartezeit von 1s ueberschritten; 1 Kind-Job(s) noch aktiv"}
-PASS  loop.wait_timeout_cleanup — Wait-Row weg, Timeout-Spur da
-PASS  loop.board_ping_not_lost — {"pending":"{\"type\":\"board.delivered\",\"data\":\"{\\\"threadId\\\":\\\"thread-heartbeat\\\",\\\"role\\\":\\\"orchestrator\\\",\\\"von\\\":\\\"nutzer\\\"}\",\"seq\":12,\"at\":\"2026-12-06T23:09:54.260Z\"}","beat":12}
-PASS  loop.board_activity_wake — {"job":{"id":"job-mxcgezlb-3c8eec","state":"queued","role":"orchestrator","session_id":"session-mxcgezbd-40659a"},"beat":"job-mxcgezlb-3c8eec"}
-PASS  loop.board_pending_cleared — Pending nach dem Wake entfernt
-PASS  loop.board_agent_awake — Heartbeat-Wake aus Board-Aktivitaet (board.delivered).
-PASS  loop.api_start — ["orchestrator"]
-PASS  loop.root_terminal — complete/0 
-PASS  loop.root_resumed — K orchestrator","openTasks":[],"knownIssues":[],"checked":["department-manager"],"handoff":"Keine offenen Punkte."}} ```
-PASS  loop.root_waited_idle — waiting=1 resume=1
-PASS  loop.root_woken — {"id":99,"t":"2026-12-06T23:10:02.493Z","type":"manager.wake","jobId":"job-mxcgf1sg-bd5553","role":"orchestrator","agentId":"agent-mxcgf1et-75f0e9","quelle":"child_end","kinder":1,"runde":1}
-PASS  loop.chain_roles — ["department-manager","team-lead","editor"]
-PASS  loop.chain_complete — department-manager:complete/0 · team-lead:complete/0 · editor:complete/0
-PASS  loop.no_waiting_left — 0
-PASS  loop.manager_heartbeat — {"at":"2026-12-06T23:10:02.076Z","orchestrator":"agent-mxcgf1et-75f0e9","orchestratorState":"active","activity":11,"lastActivityAt":"2026-12-06T23:10:01.690Z","waiting":1,"woken":0,"timedOut":0,"activityWake":null,"boardPending":null,"activeManagers":1}
-PASS  loop.no_invalid_contract — kein invalid_contract in der Kette
-PASS  loop.resume_content — Kind-Ergebnis stand im Resume-Prompt
-PASS  loop.manager_corrects_missing_child — complete/0 rejected=true dispatched=true
-PASS  loop.stub_used — 25 Modellaufrufe
-PASS  loop.failed_child_rejected — complete_with_errors/invalid_contract/95 1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxcgfatu-dda283/blocked
-PASS  loop.failed_child_agent_blocked — {"state":"blocked","summary":"1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxcgfatu-dda283/blocked"}
-PASS  loop.no_silent_supersede — complete_with_errors/invalid_contract/95 1 Kind-Job(s) nicht erfolgreich: department-manager:job-mxcgfcjc-d4d7c7/blocked
-PASS  loop.repair_complete — complete/0 complete
-PASS  loop.restart_blockers_ready — job-mxcgfk7q-ae9316,job-mxcgfkah-06b6f3,job-mxcgfke9-debf5b
-PASS  loop.restart_state_before_kill — {"root":"waiting","a":"running","b":"queued","agent":"agent-mxcgf1et-75f0e9"}
-PASS  loop.restart_wait_persisted — {"rounds":1,"waiting_at":"2026-12-06T23:10:23.057Z"}
-PASS  loop.restart_same_agent — {"state":"waiting","before":"agent-mxcgf1et-75f0e9","after":"agent-mxcgf1et-75f0e9"}
-PASS  loop.restart_agent_idle — {"agent":"agent-mxcgf1et-75f0e9","state":"idle","job":"waiting","waitedMs":320,"deadlineMs":15000,"summary":"Wartet (Runde 1) · aktiv: department-manager, department-manager","hinweis":null}
-PASS  loop.restart_complete — complete/0 complete
-PASS  loop.restart_wake — {"id":719,"t":"2026-12-06T23:10:29.477Z","type":"manager.wake","jobId":"job-mxcgfl4w-6de95f","role":"orchestrator","agentId":"agent-mxcgf1et-75f0e9","quelle":"child_end","kinder":3,"runde":2}
-PASS  loop.restart_blockers_released — Blocker terminal, Worker frei vor dem Deckel-Test
-PASS  loop.delegation_limit_blocked — blocked/blocked/96 orchestrator hat das Delegationslimit von 2 Runden erreicht; 1 Kind-Job(s) sind noch aktiv
-PASS  loop.delegation_limit_agent_blocked — {"state":"blocked","summary":"orchestrator hat das Delegationslimit von 2 Runden erreicht; 1 Kind-Job(s) sind noch aktiv"}
-Delegationsloop-Pruefungen gruen
+### rotation 429-fallback-persisted 2764ms exit=0
+PASS  rotation.429-fallback-persisted — nvidia=unbewertet agnes=agnes-2.5-flash job=631839
+      Schichten: echter Daemon + Stub-429 + Provider-Fallback + Job/Scores
+      Fall 8/9 · nächster Lauf zieht mission-blocked-child
 
-### releaseApi 5250ms exit=1
-PASS  release.api.daemon — port 7814
-PASS  release.api.config — manual/sachlich
-PASS  release.api.status — [object Object]
-PASS  release.api.ui_markup — Modal-/Queue-Markup
-PASS  release.api.ui_asset — text/javascript; charset=utf-8
-PASS  release.api.domain_asset — gleiche Regeln im Browser
-Release-API-Pruefungen: 1 FAIL
-FAIL  release.api.lauf — browserType.launch: Executable doesn't exist at /workspace/homes/e1ba1496e17a1420bf591515/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
-╔════════════════════════════════════════════════════════════╗
-║ Looks like Playwright was just installed or updated.       ║
-║ Please run the following command to download new browsers: ║
-║                                                            ║
-║     npx playwright install                                 ║
-║                                                            ║
-║ <3 Playwright Team                                         ║
-╚════════════════════════════════════════════════════════════╝
-Verifikation releaseApi: erwartet 18 PASS, war 6 PASS/1 FAIL
-
-### idleChannel 6184ms exit=0
-PASS  channel.wake — {"jobId":"job-wait","inboxId":"msg-mxcgfyv1-f96c7c","state":"queued","woken":true,"pending":true}
+### idleChannel 489ms exit=0
+PASS  channel.wake — {"jobId":"job-wait","inboxId":"msg-mxd72tym-b8fede","kind":null,"created":true,"classified":false,"parked":false,"state":"queued","woken":true,"pending":true}
 PASS  channel.stored — 1
-PASS  channel.hold_with_active_child — {"jobId":"job-wait2","inboxId":"msg-mxcgfz22-dedb4e","state":"waiting","woken":false,"pending":true}
+PASS  channel.hold_with_active_child — {"jobId":"job-wait2","inboxId":"msg-mxd72tz2-71c499","kind":"scope","created":true,"classified":true,"parked":false,"state":"waiting","woken":false,"pending":true}
 PASS  channel.hold_stored
 PASS  cancel.parent — cancelled/98
 PASS  cancel.running_child_flag — {"state":"running","cancel_requested":1}
@@ -373,102 +453,45 @@ PASS  replan.pending — running/pending=true
 PASS  replan.stage_cancelled
 PASS  replan.running_child_flagged — {"state":"running","cancel_requested":1}
 PASS  replan.waiting_child_cancelled
-PASS  replan.enqueued — job-mxcgg0pp-148b49/job-mxcgg04d-fdb4c0
+PASS  replan.enqueued — job-mxd72u1m-2bb270/job-mxd72u0o-1235b1
 PASS  replan.prompt_new_revision — Revision 2 im Prompt
 PASS  replan.prompt_new_scope — neuer Scope und Abnahme stehen im Prompt
 PASS  replan.waits_for_running_stage — pending=true
-PASS  replan.no_parallel_stage — job-mxcgg0u3-67bf16
-PASS  replan.after_stage_end — job-mxcgg115-8294b6
+PASS  replan.no_parallel_stage — job-mxd72u1x-339cf1
+PASS  replan.after_stage_end — job-mxd72u2w-c6cd1f
 PASS  replan.double_patch_revision — rev=3
 PASS  replan.double_patch_single_pending
-PASS  replan.invalid_index_blocks — blocked/pending=false
+PASS  replan.stale_index_ignored — running/pending=false/neu=3ac0d8
 PASS  replan.from_blocked — running/rev=2
-PASS  replan.from_blocked_job — job-mxcgg1mk-c398d0
+PASS  replan.from_blocked_job — job-mxd72u46-ceae17
 PASS  replan.blocked_live_state — running/pending=true
 PASS  replan.blocked_live_cancelled
-PASS  replan.blocked_live_enqueued — job-mxcgg1w6-2c7d32
-PASS  resume.refuses_live_stage — Stufenjob job-mxcgg204-4f866a ist queued; erst abbrechen, dann resume
+PASS  replan.blocked_live_enqueued — job-mxd72u4n-2a7239
+PASS  resume.refuses_live_stage — Stufenjob job-mxd72u4v-ec4ca8 ist queued; erst abbrechen, dann resume
 PASS  resume.running — running/plan
 PASS  resume.job
 PASS  resume.clears_replan
 
 Idle-Kanal-Pruefungen gruen
 
-### rotation 429-fallback-persisted 7302ms exit=0
-PASS  rotation.429-fallback-persisted — nvidia=unbewertet agnes=agnes-2.5-flash job=bc4afe
-      Schichten: echter Daemon + Stub-429 + Provider-Fallback + Job/Scores
-      Fall 8/9 · nächster Lauf zieht mission-blocked-child
-
-### rotation daemon-http-session-mission 7012ms exit=0
-PASS  rotation.daemon-http-session-mission — port=33547 session=f60fd3 mission=plan
-      Schichten: echter Daemon + HTTP-Session/Mission + Job-Persistenz
-      Fall 5/9 · nächster Lauf zieht session-budget-rebudget
-
-### mission 3891ms exit=1
-PASS  mission.start — plan/7
-PASS  mission.prompt — AUTONOME MISSION mission-mxcgg3ci-25f3c2 · STUFE 1/7: Planung  CEO-ZIEL: Baue ei
-PASS  mission.stages — 7
-PASS  mission.wait_for_child — plan
-PASS  mission.child_done_advances — plan-review
-PASS  mission.stage_handoff — Kind-Ergebnis im Prompt
-PASS  mission.advance_2 — implement/running
-PASS  mission.advance_3 — adversarial-review/running
-PASS  mission.advance_4 — harden/running
-PASS  mission.advance_5 — final-gate/running
-FAIL  mission.release_ready — blocked/blocked/blocked
-FAIL  mission.release_evidence — Fertig: 7 Schritte · 0 Dateien · Evidenz: factory/test/mission.mjs:1, factory/test/mission
-PASS  mission.no_fake_push — kein publish-Job
-PASS  mission.session_closed_blocks — blocked/blocked
-PASS  mission.child_failure_blocks — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 1, Gatefehler 0, ok)
-PASS  mission.contract_gate — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 0, Gatefehler 0, Contract fehlt)
-PASS  mission.role_gate — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 0, Gatefehler 0, Contract-Rolle thinker passt nicht zu orchestrator)
-PASS  mission.blocked_child_blocks — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 1, Gatefehler 0, ok)
-PASS  mission.repair_advances — running/plan-review
-PASS  mission.child_role_gate — running/plan-review/null
-
-18/20 Missionspruefungen gruen
-Verifikation mission: erwartet 20 PASS, war 18 PASS/2 FAIL
-
-### routeProvenance 5722ms exit=0
+### routeProvenance 1183ms exit=0
 PASS  provenance.fallback_trace — {"jobId":"job-provenance-contract","role":"thinker","von":"nvidia","nach":"agnes","grund":"contract_advance"}
 PASS  provenance.advance_reason — contract_advance
 PASS  provenance.default_reason — no_key
 PASS  provenance.single_route_terminal — complete_with_errors/invalid_contract/95
 PASS  provenance.retry_trace — 2 contract_retry
-PASS  provenance.retry_reason — {"id":17,"t":"2026-12-06T23:10:49.088Z","type":"routing.contract_retry","jobId":"job-mxcgg5aw-32e192","role":"thinker","versuch":1,"route":"agnes/agnes-2.5-flash","grund":"CONTRACT
+PASS  provenance.retry_reason — {"jobId":"job-mxd72upj-2d24bc","role":"thinker","versuch":1,"route":"agnes/agnes-2.5-flash","grund":"CONTRACT-Block fehlt: weder \"CONTRACT:\" noch ein JSON-Block mit role/status/b
 PASS  provenance.no_fake_advance — 0 contract_advance
-PASS  provenance.digest_trace — {"digests":1,"event":{"jobId":"job-mxcgg5aw-32e192","sessionId":"session-mxcgg59y-b833a0","notes":0,"dropped":0,"droppedHigh":0,"bytes":41,"budget":512},"context":{"notes":0,"dropped":0,"bytes":41}}
+PASS  provenance.digest_trace — {"digests":1,"event":{"jobId":"job-mxd72upj-2d24bc","sessionId":"session-mxd72upd-4831d6","notes":0,"dropped":0,"droppedHigh":0,"bytes":41,"budget":512},"context":{"notes":0,"dropped":0,"bytes":41}}
 Provenienz-Pruefungen gruen (Grund im Trace, Retry ohne Wechsel sichtbar)
 
-### release 5000ms exit=1
-PASS  release.prepare — ready/2/main
-PASS  release.diff — diff --git a/app.txt b/app.txt
-index 5626abf..814f4a4 100644
---- a/app.txt
-+++ b
-PASS  release.evidence — Fertig: 1 Schritte · 2 Dateien · Evidenz: app.txt:2
-PASS  release.loop_advance — ready/manual
-PASS  release.mission_complete_no_second_gate — kein Doppel-Gate
-PASS  release.flat_after_mission_gate — neues Gate fuer neuen Lauf
-PASS  release.stale_snapshot_blocked — Arbeitsbaum hat sich seit der Freigabe geaendert; bitte Diff neu pruefen
-PASS  release.snapshot_refresh — release-mxcgg4p5-5abf12/ready
-PASS  release.running_recovery — 1
-PASS  release.tone — 1 Schritte, 2 Dateien, kein Wunder: · Evidenz: app.txt:2
-PASS  release.commit_push — complete/6e9f6930/6e9f6930
-PASS  release.identity — VANNON091118 <vannon.fs1993@gmail.com>
-PASS  release.background — {"state":"complete","trigger":"human","startedAt":"2026-12-06T23:10:48.801Z","finishedAt":"2026-12-06T23:10:48.936Z","distill":{"skipped":false,"noteId":"note-mxcgg5j7-043b21","weight":1},"selfImprovement":{"skipped":fal
-PASS  release.second_cycle — ready/126
-PASS  release.autonomous_holds_main — ready/autonomous
-PASS  release.autonomous_awaiting_pr — awaiting_pr/autonomous
-PASS  release.pr_retry_no_commit — release_blocked/true
-FAIL  release.branch_binding — GitHub CLI (gh) ist nicht installiert; PR nicht ausgefuehrt
-PASS  release.missing_remote_blocked — blocked/Remote missing-remote fehlt
-PASS  release.secret_not_rendered — blocked/0
-Release-Pruefungen: 1 FAIL
-Verifikation release: erwartet 20 PASS, war 19 PASS/1 FAIL
+### rotation daemon-http-session-mission 2595ms exit=0
+PASS  rotation.daemon-http-session-mission — port=38855 session=5921d4 mission=plan
+      Schichten: echter Daemon + HTTP-Session/Mission + Job-Persistenz
+      Fall 5/9 · nächster Lauf zieht session-budget-rebudget
 
-### patchesApi 5586ms exit=0
-PASS  patch.api.daemon_on — port 39615
+### patchesApi 792ms exit=0
+PASS  patch.api.daemon_on — port 36909
 PASS  patch.api.list_configured — ""
 PASS  patch.api.list_bundle — 1 Bundle(s)
 PASS  patch.api.list_no_root_path — kein Host-Pfad in der Antwort
@@ -480,7 +503,7 @@ PASS  patch.api.stale_untouched — Datei unveraendert
 PASS  patch.api.apply_status — 200/applied
 PASS  patch.api.apply_content — hello patched
 
-PASS  patch.api.apply_journal — 001-demo-2026-12-06T23-10-47-600Z
+PASS  patch.api.apply_journal — 001-demo-2026-12-07T11-36-18-713Z
 PASS  patch.api.replan_applied — applied
 PASS  patch.api.apply_idempotent — already
 PASS  patch.api.journals — applied
@@ -488,19 +511,188 @@ PASS  patch.api.unknown_id — 404/not_found
 PASS  patch.api.plan_required — 400/bad_request
 PASS  patch.api.plan_required_untouched — kein Schreibzugriff
 PASS  patch.api.foreign_origin — 403/forbidden
-PASS  patch.api.daemon_off — port 44489
+PASS  patch.api.daemon_off — port 35377
 PASS  patch.api.disabled_list — false/keine_konfiguration
 PASS  patch.api.disabled_plan — 409/patch_disabled
 
-### cooldown 3979ms exit=0
+### contextLifecycle 168ms exit=0
+PASS  context.note_origin — worker/0.1/3
+PASS  context.digest_drop_marker — dropped=1 marker=ausgelassen: 1 Notiz
+PASS  context.digest_drop_ids — ["note-mxd72vpl-cb0f5f"]
+PASS  context.digest_budget_kept — 237/320 B
+PASS  context.marker_survives_long_header — 2 dropped, 229/256 B
+PASS  context.marker_ids_honest — note-mxd72vpr-eb4f5c,note-mxd72vps-e02a19
+PASS  context.prompt_has_marker — AUFTRAG: Bau was  SESSION-KONTEXT (persistiert, gewichtet, budgetiert): SESSION 
+PASS  context.prune_archives_low — 2026-12-07T11:36:19.228Z
+PASS  context.prune_keeps_high
+PASS  context.archive_count — notes=1
+PASS  context.readback_archived — note-mxd72vpl-cb0f5f/458 B
+PASS  context.tool_reads_archived — note-mxd72vpl-cb0f5f/458 Zeichen
+PASS  context.tool_denies_foreign — Notiz unbekannt oder fremde Session
+PASS  context.no_p3_tier — P0:0.35,P1:0.35,P2:0.3
+PASS  context.legacy_tier_capped — [{"id":"alt","tier":"P2","tokens":20,"priority":0,"index":0,"reason":"budget"}]
+PASS  context.budget_connected — connected
+PASS  context.doc_no_p3
+PASS  context.tool_def_all_roles
+
+Kontext-Lebenszyklus: grün
+
+### cancelLedger 5798ms exit=0
+PASS  cancel.daemon_health — port 37779
+PASS  cancel.pool — {"provider":{"id":"agnes","name":"Agnes AI","free":true,"retired":false,"auth":"bearer","docs":"https://wiki.agnes-ai.co
+PASS  cancel.pre_state — queued/null
+PASS  cancel.terminal — cancelled/98
+PASS  cancel.trace — {"jobId":"job-mxd72rqk-465cb8","role":"thinker","reason":"Test: Abbruch im Zustand queued","vorher":"queued","wurzel":"job-mxd72rqk-465cb8","id":14,"t":"2026-12
+PASS  cancel.ledger_hook — {"jobId":"job-mxd72rqk-465cb8","role":"thinker","wurzel":"job-mxd72rqk-465cb8","grund":"Test: Abbruch im Zustand queued","id":15,"t":"2026-12-07T11:36:14.273Z",
+PASS  cancel.no_contract_reject — []
+PASS  cancel.not_a_model_judgement — kein Modellwert allein aus Abbruch
+Cancel-Ledger-Pruefungen gruen (terminal, Trace, Ledger-Hook, kein Modellurteil)
+
+### inbox 377ms exit=0
+PASS  inbox.classify_all
+PASS  inbox.parking
+PASS  inbox.idempotent
+PASS  inbox.unclassified
+PASS  inbox.unclassified_per_message
+PASS  inbox.impact_scope
+PASS  inbox.impact_persisted
+PASS  inbox.superseded_idempotent
+PASS  inbox.impact_kind_is_identity
+PASS  inbox.impact_branch_survives
+PASS  inbox.resume_after_decision
+PASS  inbox.restart
+PASS  inbox.superseded_restart
+PASS  inbox.prompt_labels
+
+Inbox: 14/14 PASS
+
+### plan 378ms exit=0
+PASS  plan.write_load — 3 Schritte
+PASS  plan.revision_row
+PASS  plan.next_skips_empty_stage — 2
+PASS  plan.next_respects_dependency — implement ist bereit, api wartet auf plan:scope
+PASS  plan.contract_valid — null
+PASS  plan.contract_empty_rejected — plan.steps fehlt (nichtleeres Array erwartet)
+PASS  plan.cycle_rejected — plan.steps: Zyklus ueber a -> b -> a
+PASS  plan.unknown_dep_rejected
+PASS  plan.unknown_stage_rejected
+PASS  plan.chain_blocks_without_completion — null
+PASS  plan.chain_ready_after_stage — 2
+PASS  plan.deadlock_returns_null — null
+PASS  plan.complete_marks_steps — 1
+PASS  plan.complete_idempotent
+PASS  plan.restart_reconstructs — 0 
+PASS  plan.old_revision_kept
+PASS  plan.revision_history — 2
+PASS  plan.new_revision_without_plan — neue Revision ohne Plan ist leer, nicht gelogen
+PASS  plan.add_step
+PASS  plan.split_step
+PASS  plan.remove_steps
+PASS  plan.old_revision_still_three
+PASS  plan.stages_constant — die Stufenliste bleibt das Template, nicht die Wahrheit
+PASS  plan.replan_row_count — 5/3
+PASS  plan.stage_kind_persisted — {"plan:scope":"plan","implement:api":"implement","final-gate:abnahme":"final-gate","harden:fix":"harden","implement:late":"implement"}
+PASS  plan.stage_kind_in_db — harden
+PASS  plan.stage_kind_beats_prefix — adversarial-review
+PASS  plan.next_after_implement_harden — {"stage":"harden","stepId":"harden:fix"}
+PASS  plan.next_after_final_gate_push — {"stage":"push","stepId":null}
+PASS  plan.next_done_after_push — {"done":true}
+PASS  plan.restart_stage_kind — 0 
+PASS  plan.restart_stage_kind_is_column — 0 "adversarial-review"
+
+
+Plan-Lifecycle: 32/32 PASS
+
+### release 844ms exit=1
+PASS  release.prepare — ready/2/main
+PASS  release.diff — diff --git a/app.txt b/app.txt
+index 5626abf..814f4a4 100644
+--- a/app.txt
++++ b
+PASS  release.evidence — Fertig: 1 Schritte · 2 Dateien · Evidenz: app.txt:2
+PASS  release.loop_advance — ready/manual
+PASS  release.mission_complete_no_second_gate — kein Doppel-Gate
+PASS  release.flat_after_mission_gate — neues Gate fuer neuen Lauf
+PASS  release.stale_snapshot_blocked — Arbeitsbaum hat sich seit der Freigabe geaendert; bitte Diff neu pruefen
+PASS  release.snapshot_refresh — release-mxd72vyv-9103e4/ready
+PASS  release.running_recovery — 1
+PASS  release.tone — 1 Schritte, 2 Dateien, kein Wunder: · Evidenz: app.txt:2
+PASS  release.commit_push — complete/926e7c57/926e7c57
+PASS  release.identity — VANNON091118 <vannon.fs1993@gmail.com>
+PASS  release.background — {"state":"complete","trigger":"human","startedAt":"2026-12-07T11:36:19.745Z","finishedAt":"2026-12-07T11:36:19.783Z","distill":{"skipped":false,"noteId":"note-mxd72w4k-cef2b0","weight":1},"selfImprovement":{"skipped":fal
+PASS  release.second_cycle — ready/126
+PASS  release.autonomous_holds_main — ready/autonomous
+PASS  release.autonomous_awaiting_pr — awaiting_pr/autonomous
+PASS  release.pr_retry_no_commit — release_blocked/true
+FAIL  release.branch_binding — GitHub CLI (gh) ist nicht installiert; PR nicht ausgefuehrt
+PASS  release.missing_remote_local — complete/skipped/
+PASS  release.secret_not_rendered — blocked/0
+Release-Pruefungen: 1 FAIL
+Verifikation release: erwartet 20 PASS, war 19 PASS/1 FAIL
+
+### releaseApi 2954ms exit=1
+PASS  release.api.daemon — port 7814
+PASS  release.api.config — manual/sachlich
+PASS  release.api.status — [object Object]
+PASS  release.api.ui_markup — klassik:Modal/Queue · /:L4
+PASS  release.api.ui_asset — text/javascript; charset=utf-8
+PASS  release.api.domain_asset — gleiche Regeln im Browser
+Release-API-Pruefungen: 1 FAIL
+FAIL  release.api.lauf — browserType.launch: Executable doesn't exist at /workspace/homes/f2ead217c88aa210fef5ad14/.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell
+╔════════════════════════════════════════════════════════════╗
+║ Looks like Playwright was just installed or updated.       ║
+║ Please run the following command to download new browsers: ║
+║                                                            ║
+║     npx playwright install                                 ║
+║                                                            ║
+║ <3 Playwright Team                                         ║
+╚════════════════════════════════════════════════════════════╝
+Verifikation releaseApi: erwartet 18 PASS, war 6 PASS/1 FAIL
+
+### missionMarkers 496ms exit=0
+PASS  marker.setup — {"state":"running","stage":"running"}
+PASS  marker.scope_bumped — {"alt":"2026-12-07T11:36:20.413Z","neu":"2026-12-07T11:36:20.436Z","replan":1}
+PASS  marker.cas_rejects_stale — return false
+PASS  marker.state_survives — {"mission":"running","stage":"running"}
+PASS  marker.no_block_event — 0 mission.blocked
+PASS  marker.skip_traced — {"missionId":"mission-mxd72wmz-e5412d","stage":"plan","grund":"Zustand oder Stand hat sich seit der Entscheidung geaendert","erwartet":{"state":"running","updatedAt":"2026-12-07T11:36:20.413Z"},"gefun
+PASS  marker.applies_fresh — {"return":true,"mission":"blocked","stage":"blocked","events":1}
+PASS  marker.no_double_block — {"return":false,"blocked":1,"skipped":2}
+PASS  marker.resume_holds — {"resume":"running","marker":false,"final":"running","job":"ja"}
+PASS  marker.skip_reason — {"missionId":"mission-mxd72wmz-e5412d","stage":"plan","grund":"Zustand oder Stand hat sich seit der Entscheidung geaendert","erwartet":{"state":"running","updatedAt":"2026-12-07T11:36:20.449Z"},"gefun
+PASS  marker.no_timestamp_rejected — {"return":false,"state":"running","grund":"kein_zeitstempel"}
+PASS  complete.cas_rejects_stale — {"return":false,"mission":"running","stage":"running","skipped":1}
+PASS  complete.applies_fresh — {"return":true,"mission":"complete","stage":"complete","traced":1}
+PASS  marker.release_rejects_stale — {"return":false,"state":"running","stage":"plan","skipped":1}
+PASS  marker.release_applies_fresh — {"return":true,"state":"awaiting_release","index":6,"push":"awaiting_release"}
+PASS  marker.release_blocks_awaiting — {"return":true,"state":"blocked","index":6}
+Marker-Pruefungen gruen (veralteter Block ueberschreibt keinen resume)
+
+### cooldown 1949ms exit=0
 PASS  cooldown.advances_to_route_two — {"provider":"openrouter","hits":["/openrouter/v1/chat/completions"]}
 PASS  cooldown.waits_and_retries — {"provider":"agnes"}
-PASS  cooldown.trace — {"id":4,"t":"2026-12-06T23:10:50.787Z","type":"routing.key_wait","jobId":"job-cooldown-wait","role":"editor","provider":"agnes","waitMs":1500,"retryAfterMs":1500,"capMs":3000,"grund":"alle Schluessel gesperrt (agnes#key#0=rpm:2,inflight:0,cap:100,cool:1500 freiIn:1500)"}
-PASS  cooldown.bounded — {"code":"keys_busy","message":"alle Schluessel gesperrt (agnes#key#0=rpm:4,inflight:0,cap:100,cool:1368 freiIn:"}
+PASS  cooldown.trace — {"jobId":"job-cooldown-wait","role":"editor","provider":"agnes","waitMs":1500,"retryAfterMs":1500,"capMs":3000,"grund":"alle Schluessel gesperrt (agnes#key#0=rpm:2,inflight:0,cap:100,cool:1500 freiIn:1500)","id":4,"t":"2026-12-07T11:36:19.588Z","type":"routing.key_wait"}
+PASS  cooldown.bounded — {"code":"keys_busy","message":"alle Schluessel gesperrt (agnes#key#0=rpm:4,inflight:0,cap:100,cool:1397 freiIn:"}
 Cooldown-Pruefungen gruen (A2: gesperrter Key beendet den Versuch nicht)
 
-### modelsUi 4309ms exit=0
-PASS  ui.daemon — port 40253
+### releaseApprove 1374ms exit=0
+PASS  approve.daemon_health — port 32921
+PASS  approve.pool_seeded — 200
+PASS  approve.session — 201
+PASS  approve.job_terminal — complete/0
+PASS  approve.release_prepared — 200 ready 
+PASS  approve.unknown_id_404 — 404 {"error":"Release unbekannt","code":"not_found","nextAction":"ID oder Route pruefen"}
+PASS  approve.requires_token — 403 {"error":"Token fehlt oder ungueltig","code":"forbidden"}
+PASS  approve.foreign_origin_403 — 403 {"error":"Origin nicht erlaubt","code":"forbidden"}
+PASS  approve.success — 200 complete 
+PASS  approve.push_happened — 1 -> 2 Commits im Remote
+PASS  approve.idempotent — 200 complete
+PASS  approve.no_second_push — 2 -> 2
+PASS  approve.completed_at_stable — 2026-12-07T11:36:21.073Z / 2026-12-07T11:36:21.073Z
+Release-Approve-Pruefungen gruen (echtes HTTP, echter Push, kein zweiter Push)
+
+### modelsUi 1835ms exit=0
+PASS  ui.daemon — port 44215
 PASS  ui.index_html — echte index.html-IDs
 PASS  ui.app_binding — app.js #config -> openConfig
 PASS  ui.app_shell_boot — gpt-oss:20b
@@ -536,53 +728,18 @@ PASS  ui.filter_clear — alle Zeilen wieder sichtbar
 PASS  ui.stale_revive — {"enabled":true,"stale":false,"weight":5}
 PASS  ui.no_page_errors
 
-### releaseApprove 4503ms exit=0
-PASS  approve.daemon_health — port 46377
-PASS  approve.pool_seeded — 200
-PASS  approve.session — 201
-PASS  approve.job_terminal — complete/0
-PASS  approve.release_prepared — 200 ready 
-PASS  approve.unknown_id_404 — 404 {"error":"Release unbekannt","code":"not_found"}
-PASS  approve.requires_token — 403 {"error":"Token fehlt oder ungueltig","code":"forbidden"}
-PASS  approve.foreign_origin_403 — 403 {"error":"Origin nicht erlaubt","code":"forbidden"}
-PASS  approve.success — 200 complete 
-PASS  approve.push_happened — 1 -> 2 Commits im Remote
-PASS  approve.idempotent — 200 complete
-PASS  approve.no_second_push — 2 -> 2
-PASS  approve.completed_at_stable — 2026-12-06T23:10:54.357Z / 2026-12-06T23:10:54.357Z
-Release-Approve-Pruefungen gruen (echtes HTTP, echter Push, kein zweiter Push)
-
-### missionMarkers 4674ms exit=0
-PASS  marker.setup — {"state":"running","stage":"running"}
-PASS  marker.scope_bumped — {"alt":"2026-12-06T23:10:53.039Z","neu":"2026-12-06T23:10:53.207Z","replan":1}
-PASS  marker.cas_rejects_stale — return false
-PASS  marker.state_survives — {"mission":"running","stage":"running"}
-PASS  marker.no_block_event — 0 mission.blocked
-PASS  marker.skip_traced — {"missionId":"mission-mxcgg8r4-5fa05d","stage":"plan","grund":"Zustand oder Stand hat sich seit der Entscheidung geaendert","erwartet":{"state":"running","updatedAt":"2026-12-06T23:10:53.039Z"},"gefun
-PASS  marker.applies_fresh — {"return":true,"mission":"blocked","stage":"blocked","events":1}
-PASS  marker.no_double_block — {"return":false,"blocked":1,"skipped":2}
-PASS  marker.resume_holds — {"resume":"running","marker":false,"final":"running","job":"ja"}
-PASS  marker.skip_reason — {"missionId":"mission-mxcgg8r4-5fa05d","stage":"plan","grund":"Zustand oder Stand hat sich seit der Entscheidung geaendert","erwartet":{"state":"running","updatedAt":"2026-12-06T23:10:53.511Z"},"gefun
-PASS  marker.no_timestamp_rejected — {"return":false,"state":"running","grund":"kein_zeitstempel"}
-PASS  complete.cas_rejects_stale — {"return":false,"mission":"running","stage":"running","skipped":1}
-PASS  complete.applies_fresh — {"return":true,"mission":"complete","stage":"complete","traced":1}
-PASS  marker.release_rejects_stale — {"return":false,"state":"running","stage":"plan","skipped":1}
-PASS  marker.release_applies_fresh — {"return":true,"state":"awaiting_release","index":6,"push":"awaiting_release"}
-PASS  marker.release_blocks_awaiting — {"return":true,"state":"blocked","index":6}
-Marker-Pruefungen gruen (veralteter Block ueberschreibt keinen resume)
-
-### contractAdvance 3971ms exit=0
+### contractAdvance 1158ms exit=0
 PASS  advance.daemon_health — port 7821
 PASS  advance.pool — agnes-2.5-flash w10 · agnes-2.0-flash w1
-PASS  advance.job_created — {"id":"job-mxcgganj-f52b29","role":"thinker","task":"contract-advance: erster Contract kaputt, zweiter muss liefern.","c
+PASS  advance.job_created — {"id":"job-mxd72xcl-d3d32e","role":"thinker","task":"contract-advance: erster Contract kaputt, zweiter muss liefern.","c
 PASS  advance.job_complete — complete/0 · 
 PASS  advance.second_candidate — agnes/agnes-2.0-flash
-PASS  advance.trace — {"id":16,"t":"2026-12-06T23:10:56.040Z","type":"routing.contract_advance","jobId":"job-mxcgganj-f52b29","role":"thinker","versuch":1,"von":"agnes","vonModell":"agnes-2.5-flash","nach":"agnes","nachModell":"agnes-2.0-flash","grund":"CONTRACT-Block fehlt oder ist kein JSON","rest":1}
+PASS  advance.trace — {"jobId":"job-mxd72xcl-d3d32e","role":"thinker","versuch":1,"von":"agnes","vonModell":"agnes-2.5-flash","nach":"agnes","nachModell":"agnes-2.0-flash","grund":"CONTRACT-Block fehlt: weder \"CONTRACT:\" noch ein JSON-Block mit role/status/board","rest":1,"id":16,"t":"2026-12-07T11:36:21.427Z","type":"routing.contract_advance"}
 PASS  advance.picks — agnes → agnes
 PASS  advance.single_attempt — ["agnes-2.5-flash","agnes-2.0-flash"]
 Contract-Advance-Pruefungen gruen (erste Route faellt, zweite liefert)
 
-### hooks 2533ms exit=0
+### hooks 922ms exit=0
 PASS  hooks.read_role
 PASS  hooks.write_editor
 PASS  hooks.write_crosscheck_denied
@@ -634,20 +791,30 @@ PASS  hooks.adapter_blocks_git_options
 PASS  hooks.adapter_blocks_shell_git
 hooks: 49 PASS, 0 FAIL
 
-### jobInput 3476ms exit=0
-PASS  input.daemon_health — port 38415
-PASS  input.empty_task — 400 {"error":"task fehlt oder ist leer","code":"bad_request","feld":"task"}
-PASS  input.long_task — 400 {"error":"task zu lang (100001 > 100000 Zeichen)","code":"bad_request","feld":"task"}
-PASS  input.unknown_role — 400 {"error":"Rolle unbekannt: gibtsnicht","code":"bad_request","feld":"role"}
-PASS  input.unknown_role_feld — 400 {"error":"Rolle unbekannt: gibtsnicht","code":"bad_request","feld":"role"}
-PASS  input.unknown_session — 404 {"error":"Session unbekannt","code":"not_found","feld":"sessionId"}
-PASS  input.context_array — 400 {"error":"context muss String oder Objekt sein","code":"bad_request","feld":"context"}
-PASS  input.context_too_large — 400 {"error":"context zu gross (20001 > 20000 Zeichen)","code":"bad_request","feld":"context"}
-PASS  input.missing_role — 400 {"error":"role fehlt","code":"bad_request","feld":"role"}
+### rotation compression-rebudget 604ms exit=0
+PASS  rotation.compression-rebudget — before=3095 after=689 budget=700 digest=637
+      Schichten: Compression + Modellfenster-Rebudget + Model-Router + Job-Session
+      Fall 7/9 · nächster Lauf zieht 429-fallback-persisted
+
+### rotation mission-stage-handoff-and-gate 421ms exit=0
+PASS  rotation.mission-stage-handoff-and-gate — stage=plan-review handoff=ok gate=blocked
+      Schichten: Mission + Contract-Gate + Job-Baum + Prompt-Handoff
+      Fall 4/9 · nächster Lauf zieht daemon-http-session-mission
+
+### jobInput 1245ms exit=0
+PASS  input.daemon_health — port 36911
+PASS  input.empty_task — 400 {"error":"task fehlt oder ist leer","code":"bad_request","feld":"task","nextAction":"Feld \"task\" korrigieren"}
+PASS  input.long_task — 400 {"error":"task zu lang (100001 > 100000 Zeichen)","code":"bad_request","feld":"task","nextAction":"Feld \"task\" korrigi
+PASS  input.unknown_role — 400 {"error":"Rolle unbekannt: gibtsnicht","code":"bad_request","feld":"role","nextAction":"Feld \"role\" korrigieren"}
+PASS  input.unknown_role_feld — 400 {"error":"Rolle unbekannt: gibtsnicht","code":"bad_request","feld":"role","nextAction":"Feld \"role\" korrigieren"}
+PASS  input.unknown_session — 404 {"error":"Session unbekannt","code":"not_found","feld":"sessionId","nextAction":"Feld \"sessionId\" korrigieren"}
+PASS  input.context_array — 400 {"error":"context muss String oder Objekt sein","code":"bad_request","feld":"context","nextAction":"Feld \"context\" kor
+PASS  input.context_too_large — 400 {"error":"context zu gross (20001 > 20000 Zeichen)","code":"bad_request","feld":"context","nextAction":"Feld \"context\"
+PASS  input.missing_role — 400 {"error":"role fehlt","code":"bad_request","feld":"role","nextAction":"Feld \"role\" korrigieren"}
 PASS  input.rejects_not_persisted — 0 -> 0 Zeilen
-PASS  input.valid_job — 202 {"id":"job-mxcggc4o-652c27","role":"thinker","task":"Gueltiger Job: Eingabe ist sauber.","context":"nur factory/ betrach
-PASS  input.valid_job_no_feld — {"id":"job-mxcggc4o-652c27","role":"thinker","task":"Gueltiger Job: Eingabe ist sauber.","context":"nur factory/ betrach
-PASS  input.valid_job_listed — 200 {"id":"job-mxcggc4o-652c27","runId":"run-mxcggbt7-5debfe","role":"thinker","task":"Gueltiger Job: Eingabe ist sauber.","
+PASS  input.valid_job — 202 {"id":"job-mxd72xyq-41a42b","role":"thinker","task":"Gueltiger Job: Eingabe ist sauber.","context":"nur factory/ betrach
+PASS  input.valid_job_no_feld — {"id":"job-mxd72xyq-41a42b","role":"thinker","task":"Gueltiger Job: Eingabe ist sauber.","context":"nur factory/ betrach
+PASS  input.valid_job_listed — 200 {"id":"job-mxd72xyq-41a42b","runId":"run-mxd72xu2-fe69c9","role":"thinker","task":"Gueltiger Job: Eingabe ist sauber.","
 PASS  input.context_object_serialized — 202 "{\"hinweis\":\"ok\"}"
 PASS  input.only_valid_persisted — 0 -> 2 (erwartet +2)
 PASS  input.internal_long_task — exit 0 {"name":"long_task","ok":false,"code":"bad_request","feld":"task","text":"task zu lang (100001 > 100000 Zeichen)"}
@@ -655,23 +822,7 @@ PASS  input.internal_context_array — {"name":"array_context","ok":false,"code"
 PASS  input.internal_valid — 2 -> 3 {"name":"valid","ok":true}
 Job-Input-Pruefungen gruen (Ablehnung an der Tuer, keine toten Zeilen)
 
-### exhausted 3379ms exit=0
-PASS  exhausted.daemon_health — port 46649
-PASS  exhausted.pool — {"provider":{"id":"agnes","name":"Agnes AI","free":true,"retired":false,"auth":"bearer","docs":"https://wiki.agnes-ai.co
-PASS  exhausted.job_created — job-mxcggcm6-57f030
-PASS  exhausted.terminal — failed/3 · keine Schluessel konfiguriert
-PASS  exhausted.exit_3 — exit=3 · keine Schluessel konfiguriert
-PASS  exhausted.real_reason — keine Schluessel konfiguriert
-PASS  exhausted.retry_abort_trace — {"id":12,"t":"2026-12-06T23:10:58.275Z","type":"routing.retry_abort","jobId":"job-mxcggcm6-57f030","role":"thinker","versuch":1,"code":"no_key","fehler":"keine Schluessel konfiguriert","outcomes":[{"v
-PASS  exhausted.no_score_error — kein recordScores-ReferenceError im Trace
-Exhausted-Pruefungen gruen (kein Schluessel -> Exit 3, Abort-Trace mit Historie)
-
-### rotation compression-rebudget 3111ms exit=0
-PASS  rotation.compression-rebudget — before=3095 after=689 budget=700 digest=523
-      Schichten: Compression + Modellfenster-Rebudget + Model-Router + Job-Session
-      Fall 7/9 · nächster Lauf zieht 429-fallback-persisted
-
-### ledger 1492ms exit=0
+### ledger 172ms exit=0
 PASS  ledger.attempts_is_jobs — {"attempts":3}
 PASS  ledger.contract_reject_rate — {"rejects":1,"rate":0.3333}
 PASS  ledger.contract_dimension — {"quality":1,"reliability":0.6667,"speed":0.9667,"efficiency":0.9583,"availability":1,"contractValidity":0.6667}
@@ -685,53 +836,418 @@ PASS  ledger.fallback_keeps_failure — {"attempts":1,"failures":1}
 PASS  ledger.rank_penalizes_rejects — ["clean:0.96904","rejects:0.82904"]
 Ledger-Pruefungen gruen (S4: Job-Ergebnisse sind die Score-Wahrheit)
 
-### rotation mission-stage-handoff-and-gate 3205ms exit=0
-PASS  rotation.mission-stage-handoff-and-gate — stage=plan-review handoff=ok gate=blocked
-      Schichten: Mission + Contract-Gate + Job-Baum + Prompt-Handoff
-      Fall 4/9 · nächster Lauf zieht daemon-http-session-mission
+### exhausted 1024ms exit=0
+PASS  exhausted.daemon_health — port 44265
+PASS  exhausted.pool — {"provider":{"id":"agnes","name":"Agnes AI","free":true,"retired":false,"auth":"bearer","docs":"https://wiki.agnes-ai.co
+PASS  exhausted.job_created — job-mxd72y6j-63115b
+PASS  exhausted.terminal — failed/3 · keine Schluessel konfiguriert
+PASS  exhausted.exit_3 — exit=3 · keine Schluessel konfiguriert
+PASS  exhausted.real_reason — keine Schluessel konfiguriert
+PASS  exhausted.retry_abort_trace — {"jobId":"job-mxd72y6j-63115b","role":"thinker","versuch":1,"code":"no_key","fehler":"keine Schluessel konfiguriert","outcomes":[{"versuch":1,"provider":"agnes","modell":"agnes-2.5-flash","code":"no_k
+PASS  exhausted.no_score_error — kein recordScores-ReferenceError im Trace
+Exhausted-Pruefungen gruen (kein Schluessel -> Exit 3, Abort-Trace mit Historie)
 
-### missionOrphan 1631ms exit=0
-PASS  orphan.setup — {"state":"running","job":"445049"}
-PASS  orphan.corrupt — {"state":"pending","job":null,"started":null}
-PASS  orphan.blocked — {"mission":"blocked","stage":"blocked"}
-PASS  orphan.reason — Stufe wurde nie eingeordnet (kein Job, kein Startzeitpunkt)
-PASS  orphan.trace — 1 mission.blocked fuer 6b7dd1
-PASS  orphan.no_double_block — 1 Events
-PASS  orphan.healthy_untouched — {"mission":"running","stage":"running"}
-Mission-Orphan-Pruefungen gruen (verwaiste Stufe blockt)
+### pumpGuard 406ms exit=0
+PASS  pump.stale_blocked — state=blocked exit=92
+PASS  pump.parent_terminal_blocked — state=blocked exit=92
+PASS  pump.healthy_not_blocked — state=failed exit=94
+PASS  pump.superseded_blocked — state=blocked exit=92
+PASS  pump.block_escalation — job_blocked_unsafe:job-stale:stale_revision/orchestrator
+PASS  pump.block_escalation_once — offen=1
 
-### rotation session-budget-rebudget 2940ms exit=0
-PASS  rotation.session-budget-rebudget — budget=512 bytes=466 dropped=6
-      Schichten: Session-Pruning + Digest + Rebudget + Model-Router + Job-Persistenz
-      Fall 6/9 · nächster Lauf zieht compression-rebudget
+Pump-Guard: 6/6 PASS
 
-### rotation mission-blocked-child 2811ms exit=0
+### rotation mission-blocked-child 362ms exit=0
 PASS  rotation.mission-blocked-child — state=blocked error=Baumfehler child=blocked
       Schichten: Mission + Job-Baum + Fehler-Gate
       Fall 9/9 · nächster Lauf zieht routing-hot-peak-pinned
 
-### rotation hierarchy-dedupe-second-level 2709ms exit=0
-PASS  rotation.hierarchy-dedupe-second-level — child=16d084 dedupe=true depth=2
+### outbox 483ms exit=0
+PASS  outbox.delivers_once — claimed=1
+PASS  outbox.unhandled_ignored
+PASS  outbox.retry_then_done
+PASS  outbox.poison_failed
+PASS  outbox.lease_recovered
+PASS  outbox.dedupe_one_effect
+PASS  outbox.board_81_no_loss — cursor=99
+PASS  outbox.pending_retained — parked=1
+PASS  outbox.retention_keeps_open
+PASS  outbox.dispatch_traced
+PASS  emitter.key_is_identity
+PASS  emitter.identity_required
+PASS  emitter.correlation_chain
+PASS  emitter.producer_fields
+PASS  emitter.single_writer
+
+Outbox: 15/15 PASS
+
+### rotation session-budget-rebudget 464ms exit=0
+PASS  rotation.session-budget-rebudget — budget=512 bytes=466 dropped=6
+      Schichten: Session-Pruning + Digest + Rebudget + Model-Router + Job-Persistenz
+      Fall 6/9 · nächster Lauf zieht compression-rebudget
+
+### jobContract 384ms exit=0
+PASS  mission.revision_missing
+PASS  mission.stale_rejected
+PASS  mission.bound
+PASS  mission.acceptance_required
+PASS  mission.absent_ok
+PASS  pump.stale_revision
+PASS  pump.parent_terminal
+PASS  pump.healthy
+PASS  dispatch.replay_same_child
+PASS  dispatch.different_task_new_child
+PASS  dispatch.context_is_identity
+PASS  dispatch.repair_new_child
+PASS  dispatch.unique_index
+PASS  gate.manager_without_children
+PASS  gate.manager_with_children
+PASS  gate.leaf_without_children
+PASS  gate.synthetic_fixture_unaffected
+
+Job-Vertrag: 17/17 PASS
+
+### controlPlaneE2e 410ms exit=0
+PASS  control-plane.input_classified — correction/queued
+PASS  control-plane.input_parks_decision — true/waiting
+PASS  control-plane.replan_revision — rev=2
+PASS  control-plane.replan_superseded — cancelled/superseded_by=2
+PASS  control-plane.replan_requeues_stage — queued/rev=2
+PASS  control-plane.branch_block_isolated — A=blocked B=queued
+PASS  control-plane.escalation_owner — orchestrator/open
+PASS  control-plane.recovery_orphan — queued/running
+PASS  control-plane.gate_accepts — null
+PASS  control-plane.gate_requires_acceptance — scope/acceptance fehlt
+PASS  control-plane.gate_requires_evidence — Evidenz-Datei fehlt: factory/gibtsnicht.mjs
+PASS  control-plane.complete_traced — complete
+PASS  control-plane.single_queue
+
+Control-Plane-E2E gruen
+
+### missionOrphan 465ms exit=0
+PASS  orphan.setup — {"state":"running","job":"c64433"}
+PASS  orphan.corrupt — {"state":"pending","job":null,"started":null}
+PASS  orphan.blocked — {"mission":"blocked","stage":"blocked"}
+PASS  orphan.reason — Stufe wurde nie eingeordnet (kein Job, kein Startzeitpunkt)
+PASS  orphan.trace — 1 mission.blocked fuer d48b17
+PASS  orphan.no_double_block — 1 Events
+PASS  orphan.healthy_untouched — {"mission":"running","stage":"running"}
+PASS  orphan.job_id_recovered — {"job":"8e02a3","state":"running"}
+PASS  orphan.job_id_trace — 1 stage_recovered
+PASS  orphan.decoy_untouched — fremder Auftrag mit gleichem Text wurde nicht adoptiert
+Mission-Orphan-Pruefungen gruen (verwaiste Stufe blockt)
+
+### rotation hierarchy-dedupe-second-level 349ms exit=0
+PASS  rotation.hierarchy-dedupe-second-level — child=0d0414 dedupe=true depth=2
       Schichten: dispatch_job + SQLite jobs.parent_id + Session
       Fall 3/9 · nächster Lauf zieht mission-stage-handoff-and-gate
 
-### rotation routing-hot-peak-pinned 2875ms exit=0
-PASS  rotation.routing-hot-peak-pinned — peak=24000 model=mistral-small-latest session=9cffd7
+### rotation routing-hot-peak-pinned 346ms exit=0
+PASS  rotation.routing-hot-peak-pinned — peak=24000 model=mistral-small-latest session=6b972a
       Schichten: routing-policy + model-router DB + Job-Queue
       Fall 1/9 · nächster Lauf zieht routing-provider-model-candidates
 
-### rotation routing-provider-model-candidates 2808ms exit=0
+### transitions 293ms exit=0
+PASS  claim.allowed
+PASS  claim.rejected_when_running
+PASS  wait.allowed
+PASS  resume.allowed
+PASS  finish.complete
+PASS  finish.rejects_non_terminal
+PASS  cancel.queued
+PASS  cancel.rejected_when_running
+PASS  block.waiting
+PASS  terminal.sticky
+PASS  cas.stale_version
+PASS  cas.version_counts
+PASS  race.claim_then_cancel
+PASS  setJob.routes_through_guard
+PASS  setJob.fields_only
+
+Transition-Guard: 15/15 PASS
+
+### editRequired 87ms exit=0
+PASS  edit.guard_covers_write_tools — write_file,replace_in_file
+PASS  edit.write_needs_approval — {"allow":false,"guard":"schreibfreigabe","reason":"Schreibfreigabe edit fehlt: erst release_job mit scope \"edit\" (nur editor), dann schreiben","decisions":[{"guard":"rolle-werkzeug","allow":true,"reason":null},{"guard":"pfad-grenze","allow":true,"reason":null},{"guard":"schreibfreigabe","allow":false,"reason":"Schreibfreigabe edit fehlt: erst release_job mit scope \"edit\" (nur editor), dann schreiben"}]}
+PASS  edit.replace_needs_approval
+PASS  edit.with_approval_allowed
+PASS  edit.read_unaffected
+PASS  edit.other_scope_not_enough
+PASS  edit.role_still_blocks — {"allow":false,"guard":"rolle-werkzeug","reason":"Schreibwerkzeug nur fuer editor, nicht fuer thinker","decisions":[{"guard":"rolle-werkzeug","allow":false,"reason":"Schreibwerkzeug nur fuer editor, nicht fuer thinker"}]}
+PASS  edit.readonly_still_blocks
+PASS  edit.exec_denied_code — Werkzeug write_file blockiert (schreibfreigabe): Schreibfreigabe edit fehlt: erst release_job mit scope "edit" (nur editor), dann schreiben
+PASS  edit.exec_with_approval_writes — {"path":"allowed.txt","bytes":2,"written":true}
+PASS  edit.approval_from_db — tool-calls.mjs liest approvals aus jobs und gibt sie als Kontext weiter
+PASS  edit.scope_bound_to_editor — test,test-exec,edit
+
+PASS  edit-required (12 Pruefungen, 0 Fehler)
+
+### rotation routing-provider-model-candidates 333ms exit=0
 PASS  rotation.routing-provider-model-candidates — model=mistral-large-latest alt=1
       Schichten: Provider-Pin + zweites Modell + Job-Persistenz
       Fall 2/9 · nächster Lauf zieht hierarchy-dedupe-second-level
 
-### run-all-self 152ms exit=0
+### fallback 404ms exit=0
+PASS  fallback.router_queue — ["agnes/agnes-2.5-flash","openrouter/nvidia/nemotron-3.5-lightning:free"]
+PASS  fallback.ranked_first — {"provider":"agnes","model":"agnes-2.5-flash","weight":1}
+PASS  fallback.raw_weight_loses — {"provider":"openrouter","model":"nvidia/nemotron-3.5-lightning:free","weight":10}
+PASS  fallback.executes_second_ranked — {"provider":"openrouter","model":"nvidia/nemotron-3.5-lightning:free","fallbacks":1}
+PASS  fallback.single_selector — llm.mjs exportiert keine zweite Auswahl
+PASS  fallback.order_observed — ["/agnes/v1/chat/completions","/openrouter/v1/chat/completions"]
+Routing-Fallback-Pruefungen gruen (S1: eine Rangfolge)
+
+### gate 262ms exit=0
+PASS  evidence.word_rejected — Evidenz-Eintrag ist kein datei:zeile: x
+PASS  evidence.line_accepted
+PASS  evidence.missing_file_rejected — Evidenz-Datei fehlt: fehlt.txt
+PASS  evidence.object_accepted
+PASS  evidence.escape_rejected — Evidenz-Pfad verlaesst den Arbeitsbaum: ../aussen.txt
+PASS  evidence.no_root_rejected — Evidenz nicht pruefbar: kein Arbeitsbaum
+PASS  evidence.line_required — Evidenz-Eintrag ist kein datei:zeile: beleg.txt
+PASS  evidence.object_line_required — Evidenz-Eintrag ohne Zeile: beleg.txt
+PASS  evidence.symlink_escape_rejected — Evidenz-Pfad verlaesst den Arbeitsbaum: link.txt
+PASS  evidence.directory_rejected — Evidenz ist keine Datei: ordner
+PASS  evidence.line_beyond_file_rejected — Evidenz-Zeile 99999 liegt ausserhalb von beleg.txt (4 Zeilen)
+PASS  evidence.range_beyond_file_rejected — Evidenz-Zeile 99 liegt ausserhalb von beleg.txt (4 Zeilen)
+PASS  contract.status_names_actual_and_allowed — status ungueltig: "fertig" (Feld: status, erlaubt: complete, blocked)
+PASS  contract.parse_names_position — Freitext nach CONTRACT: ist kein JSON (Position unbekannt): Unexpected token '`', "```json
+{""... is not valid JSON
+PASS  stage.evidence_placeholder_rejected — Evidenz-Eintrag ist kein datei:zeile: x
+PASS  stage.evidence_valid_accepted
+PASS  stage.final_gate_warning_rejected
+PASS  stage.harden_warning_rejected — Warnungen sind ab harden keine Abnahme
+PASS  stage.no_root_blocks_evidence — Evidenz nicht pruefbar: kein Arbeitsbaum
+PASS  stage.plan_needs_no_evidence
+PASS  tree.warning_blocks_final_gate — gateFailed=1
+PASS  tree.child_evidence_valid_accepted — gateFailed=0
+PASS  tree.warning_ignored_before_acceptance — gateFailed=0
+PASS  tree.leaf_without_scope_allowed — Blatt braucht laut Schema kein scope/acceptance
+PASS  tree.leaf_with_evidence_no_scope_accepted — Blatt mit Beleg, ohne scope/acceptance
+PASS  tree.leaf_without_evidence_rejected — Evidence-Pflicht gilt auch für Blätter
+PASS  tree.delegating_role_needs_scope — gateFailed=1
+PASS  tree.child_fake_evidence_rejected — gateFailed=1
+PASS  tree.child_fake_evidence_open_at_plan — plan verlangt keine Evidenz
+PASS  tree.repair_still_counts_as_done — replaces_job_id bleibt Reparatur
+
+Contract-Gate-Pruefungen: 30/30 gruen
+
+### keyless 435ms exit=0
+PASS  keyless.routable_gate — {"ollama":true,"mistral":false}
+PASS  keyless.in_scan — ["agnes/agnes-2.5-flash","ollama/gpt-oss:20b"]
+PASS  keyless.executes — {"provider":"ollama","model":"gpt-oss:20b"}
+PASS  keyless.no_auth_header — {"url":"/ollama/v1/chat/completions","auth":null}
+PASS  keyless.pinned_route — {"provider":"ollama","model":"gpt-oss:20b"}
+PASS  keyless.no_key_is_loud — {"code":"no_key","message":"keine Schluessel konfiguriert"}
+PASS  keyless.pool_still_decides — ["agnes/agnes-2.5-flash"]
+Keyless-Pruefungen gruen (S2: keylos ist gleichberechtigt)
+
+### scheduler 244ms exit=0
+PASS  scheduler.priority_order — job-high,job-tie-a,job-tie-b,job-low
+PASS  scheduler.dep_wait
+PASS  scheduler.dep_failed
+PASS  scheduler.dep_missing_waits
+PASS  scheduler.dep_ready
+PASS  scheduler.wait_is_not_block
+PASS  scheduler.lock_first
+PASS  scheduler.lock_second_denied
+PASS  scheduler.lock_reader_free
+PASS  scheduler.lock_owner_renews
+PASS  scheduler.lock_expired_reclaimed
+PASS  scheduler.lock_released
+PASS  scheduler.capacity_config
+PASS  scheduler.capacity_free_slots
+PASS  scheduler.capacity_cpu
+PASS  scheduler.capacity_cpu_light_load
+PASS  scheduler.capacity_keyless_ignores_host_load
+PASS  scheduler.capacity_zero
+PASS  scheduler.capacity_never_zero
+PASS  scheduler.batch_single — batch-mxd72zuo-5ea108
+PASS  scheduler.batch_open
+PASS  scheduler.batch_distinct
+PASS  scheduler.batch_count
+PASS  scheduler.candidate_priority_first — late-important
+PASS  scheduler.no_second_queue
+
+Scheduler-Pruefungen gruen
+
+### schema 141ms exit=0
+PASS  fresh.tables
+PASS  fresh.columns
+PASS  fresh.indexes
+PASS  migrate.tables
+PASS  migrate.columns
+PASS  migrate.indexes
+PASS  migrate.idempotent
+PASS  index.dedupe_unique
+
+Schema-Freeze: 8/8 PASS
+
+### uiDrawer 119ms exit=0
+PASS  dossier.no_undefined
+PASS  dossier.revision — Revision 2 sichtbar
+PASS  dossier.acceptance
+PASS  dossier.owner
+PASS  dossier.error_class — errorClass=Contract
+PASS  dossier.mission_link — Mission klickbar
+PASS  dossier.parent_link
+PASS  dossier.children
+PASS  dossier.missing_data
+PASS  dossier.missing_helper
+PASS  dossier.escaped
+PASS  error.class_exit_95
+PASS  error.class_exit_99
+PASS  error.class_exit_92_vs_98
+PASS  error.class_none
+PASS  mission.blocked_without_owner
+PASS  mission.blocked_with_owner
+PASS  mission.not_blocked_empty
+
+UI-Akte: 18/18 PASS
+
+### routingLive 2201ms exit=0
+MODE  routing-e2e/local-stub — http://127.0.0.1:38787/v1 (keine echten Provider-Credentials)
+PASS  live.mode — local-stub; keine echten Provider-Endpunkte
+PASS  live.spawn_model — agnes/agnes-2.5-flash · agnes/agnes-2.5-flash · agnes/agnes-2.5-flash
+PASS  live.release — running -> running
+PASS  live.jobs — thinker:complete/0 · code-researcher:complete/0 · crosscheck:complete/0
+PASS  live.stub_hits — 6 Requests am lokalen Stub
+PASS  live.spread — nvidia, openrouter
+PASS  live.fallback — agnes/agnes-2.5-flash
+PASS  live.trace_route — 4 routing.model
+PASS  live.fallback_trace — {"jobId":"job-mxd72zhs-d5d91f","role":"thinker","von":"nvidia","nach":"openrouter","vonModell":"nvidia/nemotron-3.5-lightning-30b-a3b","nachModell":"nvidia/nemotron-3.5-lightning:free","grund":"rpm_limit","id":62,"t":"2026-12-07T11:36:24.306Z","type":"routing.fallback"}
+PASS  live.release_midturn — release · board.midturn
+PASS  live.scores — agnes:1 · nvidia:1 · nvidia:1 · openrouter:1
+PASS  live.scores_jobs_only — agnes:1/1/0 · nvidia:1/1/0 · nvidia:1/1/0 · openrouter:1/1/0
+PASS  live.editor_write — 6 Bytes
+Live-Routing-Prüfungen grün
+
+### contractPlan 95ms exit=0
+PASS  stageplan.ids_match_runtime — ["plan","plan-review","implement","adversarial-review","harden","final-gate","push"]
+PASS  stageplan.planstages_are_ids — ["plan","plan-review","implement","adversarial-review","harden","final-gate","push"]
+PASS  stageplan.every_stage_has_purpose
+PASS  stageplan.roles_match_prompt:plan — plan=["thinker","atomizer"] prompt=["thinker","atomizer"]
+PASS  stageplan.roles_match_prompt:plan-review — plan=["red-team","static-analyst"] prompt=["red-team","static-analyst"]
+PASS  stageplan.roles_match_prompt:implement — plan=["code-researcher","code-searcher","editor","crosscheck","test-agent"] prompt=["code-researcher","code-searcher","editor","crosscheck","test-agent"]
+PASS  stageplan.roles_match_prompt:adversarial-review — plan=["red-team","static-analyst","crosscheck"] prompt=["red-team","static-analyst","crosscheck"]
+PASS  stageplan.roles_match_prompt:harden — plan=["editor","test-agent","static-analyst"] prompt=["editor","test-agent","static-analyst"]
+PASS  stageplan.roles_match_prompt:final-gate — plan=["crosscheck","static-analyst"] prompt=["crosscheck","static-analyst"]
+PASS  stageplan.roles_match_prompt:push — plan=[] prompt=[]
+PASS  roles.five — orchestrator, department-manager, team-lead, thinker, atomizer
+PASS  role.template:orchestrator
+PASS  role.template:department-manager
+PASS  role.template:team-lead
+PASS  role.template:thinker
+PASS  role.template:atomizer
+PASS  role.template_valid:orchestrator — null
+PASS  role.template_valid:department-manager — null
+PASS  role.template_valid:team-lead — null
+PASS  role.template_valid:thinker — null
+PASS  role.template_valid:atomizer — null
+PASS  role.template_missing_acceptance_rejected — Rollen-Template fuer thinker ohne acceptance
+PASS  role.template_empty_scope_rejected — Rollen-Template fuer thinker ohne scope
+PASS  role.template_unknown_is_null
+PASS  role.scope_still_required — scope fehlt
+
+Contract-Plan-Pruefungen: 25/25 gruen
+
+### uiErrors 104ms exit=0
+PASS  ui.api_fields
+PASS  ui.api_local_next_action
+PASS  ui.show_error_renders
+PASS  ui.no_raw_error_toast
+PASS  ui.retry_resets
+PASS  ui.umlauts_consistent
+PASS  ui.mission_block_details
+
+UI-Fehler: 7/7 PASS
+
+### projection 36ms exit=0
+PASS  projection.first_snapshot_is_quiet — 0 Events
+PASS  projection.job_created — ["job.created"]
+PASS  projection.created_to_delegated — [{"type":"job.delegated","id":"delegated:j2","jobId":"j2","parentId":"j1","role":"editor","priority":1}]
+PASS  projection.job_state — [{"type":"job.state","id":"state:j2:running","jobId":"j2","role":"editor","from":"waiting","to":"running","priority":2}]
+PASS  projection.job_finished_complete_not_critical — [{"type":"job.finished","id":"state:j2:complete","jobId":"j2","role":"editor","from":"running","to":"complete","priority":2}]
+PASS  projection.job_finished_failed_is_critical — [{"type":"job.finished","id":"state:j2:failed","jobId":"j2","role":"editor","from":"complete","to":"failed","priority":1}]
+PASS  projection.mission_stage_once_per_index — stage1=1, same=0
+PASS  projection.mission_missing_index_does_not_invent_events — []
+PASS  projection.mission_id_change_is_a_stage_event — [{"type":"mission.stage","id":"mission:m2:0","missionId":"m2","stageIndex":0,"priority":1}]
+PASS  projection.mission_end_is_quiet — []
+PASS  projection.board_events — thread=1, comment=1, receipt=1, same=0
+PASS  projection.storm_sorted — events=6, first=1
+PASS  projection.reset_is_clean — 0 Events
+Projektions-Pruefungen gruen
+
+### pathsGuard 34ms exit=0
+PASS  paths.protected_present — 7
+PASS  paths.write_present — 26
+PASS  paths.protected_all_block
+PASS  paths.write_all_block
+PASS  paths.normal_open
+PASS  paths.read_vs_write
+PASS  paths.ui_read_only
+PASS  paths.tool_defs_write_only
+PASS  paths.copy_covers_protected
+PASS  paths.env_variants
+PASS  paths.deny_contract_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/contracts/output.json
+PASS  paths.deny_hooks_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/hooks/freebuff-hooks.mjs
+PASS  paths.deny_tool_defs_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/lib/tools/defs.mjs
+PASS  paths.deny_env_with_reason — Pfad ist gesperrt: .env
+PASS  paths.deny_outside — Pfad ausserhalb des Workspaces: ../ausserhalb.txt
+PASS  paths.allow_editor_workspace — erlaubt
+PASS  paths.allow_read_runtime — erlaubt
+Pfad-Guard gruen
+
+### weightsDecay 30ms exit=0
+PASS  decay.entry_present — decided
+PASS  decay.state_decided — decided
+PASS  decay.decision_pointer — docs/entscheidungen/decay-r7.md
+PASS  decay.file_exists — docs/entscheidungen/decay-r7.md
+PASS  decay.gap_states_read_time — Notizgewicht bleibt stabil; Rezenz/Evidenz nur im Lese-Rang (noteScore), kein Schreib-Decay
+PASS  decay.doc_date
+PASS  decay.doc_decision_section
+PASS  decay.doc_no_persistent_decay
+PASS  decay.doc_review_condition
+PASS  decay.doc_measurement_not_feeling
+PASS  decay.decided_have_files — docs/entscheidungen/decay-r7.md
+PASS  decay.states_known — connected,connected,partial,decided,missing,connected,connected,partial,connected,missing
+PASS  decay.read_time_rank_exists — 0.9 > 0.825
+PASS  decay.half_life_documented — 604800000
+PASS  decay.report_prints_decision
+PASS  decay.report_keeps_state — Zustand bleibt sichtbar
+Decay-Entscheidung gruen
+
+### editApproval 732ms exit=0
+PASS  edit.daemon — Port 39025
+PASS  edit.http_grant — {"status":200,"approvals":["edit"],"error":null}
+PASS  edit.http_persisted — ["edit"]
+PASS  edit.http_idempotent — ["edit"]
+PASS  edit.http_reject_non_writer — {"status":400,"error":"edit ist nur fuer die Schreibrolle erlaubt"}
+PASS  edit.http_reject_unknown_scope — {"status":400,"error":"Freigabe-Scope nicht erlaubt: root"}
+PASS  edit.trace — [{"jobId":"job-mxd7307n-8b7e6d","role":"editor","approvals":["edit"],"note":"e2e-Schreibfreigabe","id":6,"t":"2026-12-07T11:36:25.068Z","type":"job.release"}]
+PASS  edit.hook_allows — {"allow":true,"decisions":[{"guard":"rolle-werkzeug","allow":true,"reason":null},{"guard":"pfad-grenze","allow":true,"reason":null},{"guard":"schreibfreigabe","allow":true,"reason":null},{"guard":"freigabe-scope","allow":true,"reason":null}]}
+
+PASS  edit-approval (8 Pruefungen, 0 Fehler)
+
+### run-all-self 154ms exit=0
 PASS  run_all.e2e_red_rotation_runs — Exit 1, beide Marker vorhanden
 PASS  run_all.failure_exit — Gesamt-Exit ist nicht null
       Schichten: Kindprozesse + Abbruchsemantik + Standard-Runner
 
-### graph 146ms exit=0
-PASS  graph.legacy_render — 4505 B
+### contextRecovery 86ms exit=0
+PASS  recovery.plan_exists — {"von":20000,"nach":10135}
+PASS  recovery.halves_budget — 20000 → 10135 (Budget 10000)
+PASS  recovery.keeps_hint —  Haelfte gekuerzt. Fehlende Details per read_job_result nachladen, nicht raten.]
+PASS  recovery.once_per_run
+PASS  recovery.floor_blocks_tiny
+PASS  recovery.reset_allows_again
+PASS  recovery.exit_unchanged
+PASS  recovery.pump_wired — planContextRecovery + transition(requeue, context) + job.state = queued + trace context.recovery
+PASS  recovery.one_retry_then_93 — Versuche=2 exit=93
+
+PASS  context-recovery (9 Pruefungen, 0 Fehler)
+
+### graph 128ms exit=0
+PASS  graph.legacy_render — 7677 B
 PASS  graph.net_hint — arbeitet · j1 · 0 rpm
 PASS  graph.delegation_once — 1 Delegationskanten
 PASS  graph.delegation_dashed — eigene Strichart und Farbe
@@ -742,6 +1258,8 @@ PASS  graph.instances_one_edge
 PASS  graph.glyph_orchestrator — KR
 PASS  graph.tooltip_name — Kuro im Tooltip, Rolle bleibt Label
 PASS  graph.fetched_color — fetched-Kante #9fd4ff
+PASS  graph.role_badges_by_role — Owner-Stern, Orchestrator- und Editor-Siegel
+PASS  graph.open_message_envelope — offener Nachrichtenweg mit Briefsymbol
 PASS  graph.unknown_ping_done — done-Punkt
 PASS  graph.sig_cache_holds — kein zweiter Render
 PASS  graph.sig_cache_invalidates — parentId-Aenderung rendert neu
@@ -753,9 +1271,105 @@ PASS  graph.live_from_state — arbeitet · j1 · 0 rpm
 PASS  graph.running_without_instance — synthetischer Knoten fuer die laufende Rolle
 PASS  graph.word_from_state — arbeitet=3, hint=arbeitet · j1 · 0 rpm
 PASS  graph.failed_not_working — exit 3 zeigt gescheitert, nicht arbeitet
+PASS  graph.single_job_baseline_kept — ruhige Ein-Auftrags-Szene bleibt im bekannten Raster
+PASS  graph.dynamic_layout_tiers — parentId-Kette ordnet die Rollenebenen
+PASS  graph.dynamic_layout_no_collisions — 6 Knoten kollisionsfrei
+PASS  graph.tier_guides_visible — drei beschriftete Ebenen
+PASS  graph.delegation_task_label — Aufgaben-Kurztext auf der Delegationskante
+PASS  graph.dynamic_layout_deterministic — gleiche Eingabe, gleiche Positionen
+PASS  graph.smart_router_topology — Classifier → Policy-Gate → Provider → Key
+PASS  graph.smart_router_live_capacity — RPM- und Inflight-Werte
+PASS  graph.smart_router_trace_event — Routing-Fallback aus dem Live-Event-Puffer
+PASS  graph.smart_router_empty_fallback — fehlende Strategy wird nicht erfunden
+PASS  graph.smart_router_svg_nodes — Provider, Key, Kapazität und Policy sichtbar
+PASS  graph.smart_router_trace_strip — neuestes Routing-Ereignis sichtbar
+PASS  graph.smart_router_dynamic_text_escaped — Provider-Metadaten bleiben HTML-sicher
 Graph-Pruefungen gruen
 
-### patches 284ms exit=0
+### routingDb 365ms exit=0
+PASS  scores.persist — {"attempts":3}
+PASS  scores.valid — {"valid":2,"failures":1}
+PASS  scores.vector — {"quality":0.51,"reliability":0.51,"speed":0.9876,"efficiency":0.9767,"availability":0.6815,"contractValidity":0.755}
+PASS  scores.ewma — {"quality":0.51,"reliability":0.51,"speed":0.9876,"efficiency":0.9767,"availability":0.6815,"contractValidity":0.755}
+PASS  scores.scope — planning
+PASS  route.pinned_no_key — mistral
+PASS  route.all_models — [{"providerId":"mistral","model":"mistral-small-latest","score":0.6}]
+Routing-DB-Prüfungen grün
+
+### identities 1235ms exit=0
+PASS  seed.csv_has_nine — 9 Zeilen
+PASS  seed.kuro — Kuro/trocken
+PASS  seed.all_named
+PASS  status.content
+PASS  status.tone_differs
+PASS  status.no_followup
+PASS  idle.generic
+PASS  stage.compose
+PASS  turn.composed
+PASS  turn.stage_from_contract
+PASS  turn.pool_has_three
+PASS  turn.dedupe
+PASS  pool.cap — 100 Zeilen
+PASS  pool.compress_report
+PASS  pool.after_compress
+PASS  csv.export_exists
+PASS  csv.export_content
+PASS  csv.header
+PASS  outjob.parse
+PASS  outjob.parse_rejects
+PASS  outjob.apply
+PASS  identity.update_tone
+PASS  identity.csv_after_update
+PASS  identity.unknown_null
+PASS  identities.list
+
+Identitaeten: 25/25 PASS
+
+### weights 33ms exit=0
+PASS  weights.scales_present — vector,pool,note,promptTier,typography
+PASS  weights.scales_unique — vector,pool,note,promptTier,typography
+PASS  weights.scales_ranges
+PASS  weights.preference_neutral — 0
+PASS  weights.preference_max — 0.27
+PASS  weights.preference_negative — -0.015
+PASS  weights.preference_clamped — 0.27
+PASS  weights.label_neutral — 1 · neutral
+PASS  weights.label_positive — 5 · +0.12
+PASS  weights.label_negative — 0.5 · −0.01
+PASS  weights.label_off — aus
+PASS  weights.note_weight_dominates
+PASS  weights.note_recency — 0.75 > 0.6077
+PASS  weights.note_evidence
+PASS  weights.note_bounded
+PASS  weights.tiers_sum — 0.35+0.35+0.3
+PASS  weights.plan_includes — {"P0":10,"P1":10,"P2":20}
+PASS  weights.plan_order — p0,p1,p3,p2
+PASS  weights.plan_unknown_tier_capped — [{"id":"alt","tier":"P2","tokens":20,"priority":0,"index":0,"reason":"budget"}]
+PASS  weights.no_p3_tier — P0,P1,P2
+PASS  weights.plan_used_bound — 40/200
+PASS  weights.tokens_estimate — 101
+PASS  weights.escalation_ok
+PASS  weights.escalation_warn
+PASS  weights.escalation_escalate
+PASS  weights.escalation_fail
+PASS  weights.escalation_unknown
+PASS  weights.coverage_ids — 10 Punkte
+PASS  weights.regret_zero
+PASS  weights.regret_half — 0.5
+PASS  weights.reject_rate
+PASS  weights.context_loss — 0.3333
+PASS  weights.context_loss_no_events
+PASS  weights.context_loss_event_shape — 0.5
+PASS  weights.escalation_consumers — contractRejectRate:report-weights + job-ledger (contractValidity) routeRegret:report-weights contextLossRate:report-weights (session.digest) noteDropHigh:report-weights errorPressure:null contractRetries:null promptBudgetUse:report-weights
+PASS  weights.coverage_pool_history — Bonus korrekt; weight_history schreibt jede Aenderung (model-catalog) und der Report liest sie
+PASS  weights.no_false_llm_claim
+PASS  weights.tokens_per_job
+PASS  weights.impact_insufficient
+PASS  weights.impact_delta — {"successRate":0.5,"tokensPct":0}
+PASS  weights.impact_tokens — 0
+Gewichts-Pruefungen gruen
+
+### patches 116ms exit=0
 PASS  plan.status_clean — clean
 PASS  plan.does_not_write
 PASS  plan.fingerprint_stable
@@ -825,59 +1439,36 @@ PASS  bundles.real_three — 001-cozy-runtime,002-routing-gewichte,003-routing-h
 PASS  bundles.real_shape
 Patch-Prüfungen grün
 
-### weights 51ms exit=0
-PASS  weights.scales_present — vector,pool,note,promptTier,typography
-PASS  weights.scales_unique — vector,pool,note,promptTier,typography
-PASS  weights.scales_ranges
-PASS  weights.preference_neutral — 0
-PASS  weights.preference_max — 0.27
-PASS  weights.preference_negative — -0.015
-PASS  weights.preference_clamped — 0.27
-PASS  weights.label_neutral — 1 · neutral
-PASS  weights.label_positive — 5 · +0.12
-PASS  weights.label_negative — 0.5 · −0.01
-PASS  weights.label_off — aus
-PASS  weights.note_weight_dominates
-PASS  weights.note_recency — 0.75 > 0.6077
-PASS  weights.note_evidence
-PASS  weights.note_bounded
-PASS  weights.tiers_sum — 0.3+0.3+0.25+0.15
-PASS  weights.plan_includes — {"P0":10,"P1":10,"P2":10,"P3":10}
-PASS  weights.plan_order — p0,p1,p2,p3
-PASS  weights.plan_p3_budget — [{"id":"p3","tier":"P3","tokens":10,"priority":0,"index":0,"reason":"budget"}]
-PASS  weights.plan_used_bound — 40/200
-PASS  weights.tokens_estimate — 101
-PASS  weights.escalation_ok
-PASS  weights.escalation_warn
-PASS  weights.escalation_escalate
-PASS  weights.escalation_fail
-PASS  weights.escalation_unknown
-PASS  weights.coverage_ids — 10 Punkte
-PASS  weights.regret_zero
-PASS  weights.regret_half — 0.5
-PASS  weights.reject_rate
-PASS  weights.context_loss — 0.3333
-PASS  weights.context_loss_no_events
-PASS  weights.context_loss_event_shape — 0.5
-PASS  weights.escalation_consumers — contractRejectRate:report-weights + job-ledger (contractValidity) routeRegret:report-weights contextLossRate:report-weights (session.digest) noteDropHigh:report-weights errorPressure:null contractRetries:null promptBudgetUse:report-weights
-PASS  weights.coverage_pool_history — Bonus korrekt; weight_history schreibt jede Aenderung (model-catalog) und der Report liest sie
-PASS  weights.no_false_llm_claim
-PASS  weights.tokens_per_job
-PASS  weights.impact_insufficient
-PASS  weights.impact_delta — {"successRate":0.5,"tokensPct":0}
-PASS  weights.impact_tokens — 0
-Gewichts-Pruefungen gruen
+### promptPlan 70ms exit=0
+PASS  prompt.baseline_scope — 28 Rollen
+PASS  prompt.unbudgeted_identical — 28 Rollen verglichen
+PASS  prompt.baseline_sha256 — 76504d329d8e7d680829ec0c8389c4d6f94690c54f7db983c6542644f33c1b85
+PASS  prompt.budget_p3_dropped_first — verworfen: context
+PASS  prompt.budget_p0_kept
+PASS  prompt.budget_counts — 300/400 Tokens
+PASS  prompt.budget_unset_is_unlimited — Budget 0 prueft nichts weg
+PASS  prompt.budget_forced_contract_counted — used=100 forced=100 budget=120
+PASS  prompt.skills_drop_first — Budget 1200 Tokens
+PASS  prompt.budget_keeps_role_and_contract — 2064 B ohne Skills
+PASS  prompt.coverage_claim — connected (Code sagt connected: plan=true, digest=true, P3=false)
 
-### fallback 2659ms exit=0
-PASS  fallback.router_queue — ["agnes/agnes-2.5-flash","openrouter/nvidia/nemotron-3.5-lightning:free"]
-PASS  fallback.ranked_first — {"provider":"agnes","model":"agnes-2.5-flash","weight":1}
-PASS  fallback.raw_weight_loses — {"provider":"openrouter","model":"nvidia/nemotron-3.5-lightning:free","weight":10}
-PASS  fallback.executes_second_ranked — {"provider":"openrouter","model":"nvidia/nemotron-3.5-lightning:free","fallbacks":1}
-PASS  fallback.single_selector — llm.mjs exportiert keine zweite Auswahl
-PASS  fallback.order_observed — ["/agnes/v1/chat/completions","/openrouter/v1/chat/completions"]
-Routing-Fallback-Pruefungen gruen (S1: eine Rangfolge)
+PASS  prompt-plan (11 Pruefungen, 0 Fehler)
 
-### domain 84ms exit=0
+### l4Selectors 122ms exit=0
+PASS  l4.letters_from_board — count=1
+PASS  l4.letter_route_and_text — kuro → Yui
+PASS  l4.letter_key_stable
+PASS  l4.letter_key_changes_with_comment
+PASS  l4.letter_from_delegation — Orchestrator → Yui
+PASS  l4.letter_ignores_other_events
+PASS  l4.letter_short_text
+PASS  l4.level_first_snapshot_does_not_pop
+PASS  l4.level_real_raise
+PASS  l4.level_same_snapshot_does_not_pop
+PASS  l4.level_drop_does_not_pop
+L4-Ableitungen gruen
+
+### domain 50ms exit=0
 PASS  domain.clamp
 PASS  domain.job_state
 PASS  domain.event_kind
@@ -894,52 +1485,135 @@ PASS  domain.normalize_contract
 PASS  domain.exit
 Domaenen-Pruefungen gruen
 
-### keyless 2615ms exit=0
-PASS  keyless.routable_gate — {"ollama":true,"mistral":false}
-PASS  keyless.in_scan — ["agnes/agnes-2.5-flash","ollama/gpt-oss:20b"]
-PASS  keyless.executes — {"provider":"ollama","model":"gpt-oss:20b"}
-PASS  keyless.no_auth_header — {"url":"/ollama/v1/chat/completions","auth":null}
-PASS  keyless.pinned_route — {"provider":"ollama","model":"gpt-oss:20b"}
-PASS  keyless.no_key_is_loud — {"code":"no_key","message":"keine Schluessel konfiguriert"}
-PASS  keyless.pool_still_decides — ["agnes/agnes-2.5-flash"]
-Keyless-Pruefungen gruen (S2: keylos ist gleichberechtigt)
+### routingMatrix 74ms exit=0
+PASS  matrix.spread — 3 Provider bei 3 Workern
+PASS  matrix.no_429 — 0 blockierte Jobs
+PASS  matrix.parallel — max 3 aktiv
+PASS  matrix.learning — agnes
+PASS  matrix.vector — 0.8879
+PASS  matrix.config.workers — 3
+PASS  matrix.config.providers — nvidia,agnes,openrouter
 
-### responsive 472ms exit=1
+## Konfigurationsvergleich (statisch)
+┌─────────┬─────────┬──────────────────┬───────────┬───────────┬─────────┐
+│ (index) │ workers │ order            │ maxActive │ providers │ blocked │
+├─────────┼─────────┼──────────────────┼───────────┼───────────┼─────────┤
+│ 0       │ 1       │ 'plan-first'     │ 1         │ 3         │ 0       │
+│ 1       │ 1       │ 'research-first' │ 1         │ 3         │ 0       │
+│ 2       │ 1       │ 'test-first'     │ 1         │ 3         │ 0       │
+│ 3       │ 3       │ 'plan-first'     │ 3         │ 3         │ 0       │
+│ 4       │ 3       │ 'research-first' │ 3         │ 3         │ 0       │
+│ 5       │ 3       │ 'test-first'     │ 3         │ 3         │ 0       │
+│ 6       │ 6       │ 'plan-first'     │ 6         │ 3         │ 0       │
+│ 7       │ 6       │ 'research-first' │ 6         │ 3         │ 0       │
+│ 8       │ 6       │ 'test-first'     │ 6         │ 3         │ 0       │
+└─────────┴─────────┴──────────────────┴───────────┴───────────┴─────────┘
+
+9 Szenarien · 0 Fehler · getestete Worker: 1/3/6
+
+### exitCodes 32ms exit=0
+PASS  exit.codes_unique — capacity=3 contextOverflow=93 routeExhausted=94 contractInvalid=95 blockedBeforeStart=92 delegationLimit=96 jobError=97 cancelled=98 unexpected=99
+PASS  exit.capacity_no_key
+PASS  exit.capacity_busy
+PASS  exit.context_overflow
+PASS  exit.route_exhausted
+PASS  exit.unhandled
+PASS  exit.unhandled_unknown_code
+PASS  exit.no_error_object
+PASS  exit.95_is_contract
+PASS  exit.crash_recovery_99 — JOB_EXIT.unexpected=99 + transition(crash, exit:99)
+PASS  exit.pump_uses_classifier
+
+PASS  exit-codes (11 Pruefungen, 0 Fehler)
+
+### uiIds 26ms exit=0
+PASS  ui_ids.unique.index.html — 116 IDs
+PASS  ui_ids.unique.l4.html — 1 IDs
+PASS  ui_ids.classic_main_and_select
+PASS  ui_ids.consumers_use_select
+UI-ID-Pruefungen gruen
+
+### routingPolicy 58ms exit=0
+PASS  routing.peak_hot — 1
+PASS  routing.hot_peak — 1
+PASS  routing.error_pressure — 0.9
+PASS  routing.all_models — model-b,model-a
+PASS  routing.scope_weights_sum — 8 Scopes
+PASS  routing.weight_scale_invariant — 0.647400
+PASS  routing.base_uniform_mean — 0.550000
+PASS  routing.rank_scale_stable — model-a,model-b
+Routing-Policy-Pruefungen gruen
+
+### responsive 404ms exit=1
 FAIL  responsive.chromium — Chromium/Playwright fehlt
-Verifikation responsive: erwartet 8 PASS, war 0 PASS/1 FAIL
+Verifikation responsive: erwartet 13 PASS, war 0 PASS/1 FAIL
 
-### gate 1576ms exit=0
-PASS  evidence.word_rejected — Evidenz-Eintrag ist kein datei:zeile: x
-PASS  evidence.line_accepted
-PASS  evidence.missing_file_rejected — Evidenz-Datei fehlt: fehlt.txt
-PASS  evidence.object_accepted
-PASS  evidence.escape_rejected — Evidenz-Pfad verlaesst den Arbeitsbaum: ../aussen.txt
-PASS  evidence.no_root_rejected — Evidenz nicht pruefbar: kein Arbeitsbaum
-PASS  evidence.line_required — Evidenz-Eintrag ist kein datei:zeile: beleg.txt
-PASS  evidence.object_line_required — Evidenz-Eintrag ohne Zeile: beleg.txt
-PASS  evidence.symlink_escape_rejected — Evidenz-Pfad verlaesst den Arbeitsbaum: link.txt
-PASS  evidence.directory_rejected — Evidenz ist keine Datei: ordner
-PASS  stage.evidence_placeholder_rejected — Evidenz-Eintrag ist kein datei:zeile: x
-PASS  stage.evidence_valid_accepted
-PASS  stage.final_gate_warning_rejected
-PASS  stage.harden_warning_rejected — Warnungen sind ab harden keine Abnahme
-PASS  stage.no_root_blocks_evidence — Evidenz nicht pruefbar: kein Arbeitsbaum
-PASS  stage.plan_needs_no_evidence
-PASS  tree.warning_blocks_final_gate — gateFailed=1
-PASS  tree.child_evidence_valid_accepted — gateFailed=0
-PASS  tree.warning_ignored_before_acceptance — gateFailed=0
-PASS  tree.leaf_without_scope_allowed — Blatt braucht laut Schema kein scope/acceptance
-PASS  tree.leaf_with_evidence_no_scope_accepted — Blatt mit Beleg, ohne scope/acceptance
-PASS  tree.leaf_without_evidence_rejected — Evidence-Pflicht gilt auch für Blätter
-PASS  tree.delegating_role_needs_scope — gateFailed=1
-PASS  tree.child_fake_evidence_rejected — gateFailed=1
-PASS  tree.child_fake_evidence_open_at_plan — plan verlangt keine Evidenz
-PASS  tree.repair_still_counts_as_done — replaces_job_id bleibt Reparatur
+### uiScheduler 1600ms exit=0
+PASS  scheduler.canonical_event_classes — 13 Klassen definiert
+PASS  scheduler.classify_runtime_events — 10/10 korrekt
+PASS  scheduler.adaptive_limit_not_capped_at_three — full=18, spar=9, not=3, rm=4
+PASS  scheduler.choreography_sequence — brief_flight -> receipt_pip -> counter_delta -> agent_react -> trace_highlight
+PASS  scheduler.coalescing_and_overload_preserves_ids — coalesced=2, droppedAmbient=8, grouped=7, deliveryIds=201,202,203
+PASS  scheduler.reduced_motion_and_cancel — steps=3, cancelled=1
+PASS  scheduler.visibility_no_expired_replay — pausedSteps=0, afterResume=0
+PASS  scheduler.cancel_by_target
+PASS  scheduler.priority_hierarchy
+Scheduler-Pruefungen gruen
 
-Contract-Gate-Pruefungen: 26/26 gruen
+### progression 2661ms exit=0
+PASS  progression.calibration_adapts_to_history — rich=0/85/240/480
+PASS  progression.skill_domain_prefers_task_evidence_over_stage — API bleibt Backend, UI bleibt Frontend, generische Implementierung nutzt den Stufen-Fallback
+PASS  progression.xp_rules_exact — editor=72 XP (Lvl 2), orchestrator=53 XP (Lvl 2)
+PASS  progression.failures_zero_xp_with_history — thinkerXP=0, history=2
+PASS  progression.replay_protection_idempotent — inserted1=10, inserted2=0, totalXp=125
+PASS  progression.milestones_and_event_refs — edMilestones=first_clean_job,full_receipt_chain,mission_contributor
+PASS  progression.mission_stages_require_successful_jobs — verified=mission_stage:mis-1:implement
+PASS  progression.calibration_counts_terminal_jobs_only — sampleJobs=6
+PASS  progression.agent_detail_lookup
+PASS  progression.skill_pool_impulses_and_failure_guard — editor=2/4, thinker=0, impulses=4
+PASS  progression.skill_activation_is_persisted_and_injected — activations=1, injectedBytes=543
+PASS  progression.telemetry_records_evidence_for_terminal_work — quality=0.98, composite=0.9614, skills=2
+PASS  progression.telemetry_replay_is_idempotent_and_tracks_combinations — runs=2, comboSamples=2
+PASS  progression.telemetry_rolls_quality_into_skills — skills=2, combos=1
+PASS  progression.telemetry_excludes_cancellations_and_outjobs_without_xp_or_pruning — ledger=10, skills=2
+PASS  progression.skill_outjob_crafts_directive_triggers_and_animation — action=learned, preset=prism-wave, triggers=10
+PASS  progression.skill_prompt_metadata_is_sanitized_before_injection — gespeicherte Namen und Direktiven koennen weder Prompt-Overrides noch Zugangsdaten-/Shell-Abfragen in Folgejobs tragen
+PASS  progression.skill_outjob_fusion_only_accepts_curated_candidates — action=learned, remaining=skill-fusion-guard-1,skill-fusion-guard-2,skill-fusion-guard-3,skill-mxd7313u-1b2cc1
+PASS  progression.skill_outjobs_do_not_award_normal_xp — before=72, after=72
+PASS  progression.http_endpoints_and_poll_idempotency — totalXp=150, expected=150, missStatus=404
+PASS  progression.skill_outjob_http_queue_and_idempotency — status=202, kind=skill_outjob, repeated=true
+PASS  progression.skill_activation_http_read — activations=1
+PASS  progression.skill_fusion_and_autofuse_endpoints — secret=UI-Meisterschaft, used=2/4
+PASS  progression.ui_team_strip_and_agent_dossier — Team-Level/XP und belegte Agentenakte sichtbar
+PASS  progression.ui_job_activation_dossier — Einzelauftrag zeigt aktivierte Skills samt Match-Grund und Direktive
+PASS  progression.ui_graph_skill_slots — Skill-Slots werden als SVG-Graph-Elemente gerendert
+PASS  progression.ui_graph_skill_slots_fit_viewport — lowestBottom=543, graphHeight=560
+Progressions-Pruefungen gruen
+
+### performance 5690ms exit=0
+PASS  performance.weak_hardware_is_spar — {"tier":"spar","visible":true,"motion":true,"longTasks":0,"effects":true,"decorative":false}
+PASS  performance.strong_hardware_is_full — {"tier":"full","visible":true,"motion":true,"longTasks":0,"effects":true,"decorative":true}
+PASS  performance.sustained_load_is_not — {"tier":"not","visible":true,"motion":true,"longTasks":8,"effects":false,"decorative":false}
+PASS  performance.single_burst_does_not_force_not — {"tier":"spar","visible":true,"motion":true,"longTasks":8,"effects":true,"decorative":false}
+PASS  performance.twelve_tasks_are_not — {"tier":"not","visible":true,"motion":true,"longTasks":12,"effects":false,"decorative":false}
+PASS  performance.hidden_tab_has_no_effects — {"tier":"full","visible":false,"motion":true,"longTasks":0,"effects":false,"decorative":false}
+PASS  performance.reduced_motion_has_no_effects — {"tier":"full","visible":true,"motion":false,"longTasks":0,"effects":false,"decorative":false}
+PASS  performance.spar_uses_reduced_duration — full=520/140, spar=220/91, rm=220/56
+PASS  performance.overload_scales_only_full — {"durationMs":338,"delayMs":91,"compact":false}
+PASS  performance.scene_guard — off/hidden blocken
+PASS  performance.scheduler_spar_burst_uses_reduced_duration — steps=3, durations=220,200,320
+PASS  performance.workbench_paints_rows — rows=7
+PASS  performance.workbench_mount_returns_stop — function
+PASS  performance.workbench_stop_halts_ticks — MARKER
+PASS  performance.workbench_old_stop_keeps_new_mount_stoppable — MARKER2
+PASS  performance.workbench_fps_shows_value — fps=62
+PASS  performance.workbench_fps_stays_visible — fps=62
+Performance-Pruefungen gruen
 SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)
-SUMMARY  domain=14/14 release=19/20 releaseApi=6/18 e2e=80/80 models=62/62 modelsUi=35/35 weights=40/40 fallback=6/6 keyless=7/7 cooldown=4/4 ledger=11/11 advance=8/8 gate=26/26 exhausted=8/8 orphan=7/7 cancel=8/8 provenance=8/8 releaseLock=10/10 auth=17/17 metrics=12/12 rpm=12/12 markers=16/16 jobInput=18/18 releaseApprove=13/13 patches=67/67 graph=22/22 patchesApi=22/22 rotation=9/9
-SUMMARY  sessionApi=32/32 idle=44/44 mission=18/20 delegation=39/39
+SUMMARY  domain=14/14 release=19/20 releaseApi=6/18 e2e=skip models=62/62 modelsUi=35/35 weights=41/41 fallback=6/6 keyless=7/7 cooldown=4/4 ledger=11/11 advance=8/8 gate=30/30 exhausted=8/8 orphan=10/10 cancel=8/8 provenance=8/8 releaseLock=10/10 auth=18/18 metrics=12/12 rpm=12/12 markers=16/16 jobInput=18/18 releaseApprove=13/13 patches=67/67 graph=37/37 events=24/24 patchesApi=22/22 rotation=9/9
+SUMMARY  sessionApi=32/32 idle=44/44 mission=30/30 delegation=39/39 jobContract=17/17 outbox=15/15 transitions=15/15 plan=32/32 inbox=14/14 context=18/18 recovery=18/18 scheduler=25/25 pumpGuard=6/6 schema=8/8 uiDrawer=18/18 uiErrors=7/7 controlE2e=13/13 uiScheduler=9/9 progression=27/27
+SUMMARY  e2e nicht gefahren — eigene Abnahme: `npm run test:e2e` (kontrollierter Benchmark) oder ein manueller Test-Turn, dessen Log gelesen wird; `--e2e` nimmt ihn in den Tiefenlauf
+SUMMARY  time=29.0s mode=deep
 SUMMARY  docker=skip empty=skip · Containerabnahme nicht gelaufen
-SUMMARY  native_expected=779 PASS=756 FAIL=5 not_run=18
-GATE    fail: mission, mission.release_ready, mission.release_evidence
+SUMMARY  native_expected=1309 PASS=1283 FAIL=3 not_run=23
+GATE    pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt)

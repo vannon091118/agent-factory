@@ -78,6 +78,12 @@ class ShimElement {
     return this.nodes.filter((node) => node instanceof ShimElement)
   }
 
+  // Echte DOM-Namen: der getestete UI-Code greift ueber beide zu
+  // (`closest()` hoch, `parentNode` in Modulen, `children` runter).
+  get parentNode() {
+    return this.parent
+  }
+
   get value() {
     if (this.tagName === 'SELECT') {
       if (this._selectValue !== undefined) return this._selectValue
@@ -146,8 +152,28 @@ class ShimElement {
     }
   }
 
+  // Ein Anhaenge-Pfad fuer alle drei Varianten: Knoten bekommt einen Parent,
+  // landet an der richtigen Stelle und die id-Registry wird neu indiziert.
+  // Ohne das verhaelt sich der Shim anders als der Browser und UI-Module
+  // scheitern am Bootstrap (Buehne, Drawer) statt an ihrer eigenen Logik.
+  insertNode(node, index) {
+    const child = node instanceof ShimElement ? node : String(node)
+    if (child instanceof ShimElement) child.parent = this
+    this.nodes.splice(index, 0, child)
+    documentRef.reindex()
+    return child
+  }
+
+  appendChild(node) {
+    return this.insertNode(node, this.nodes.length)
+  }
+
+  append(...items) {
+    for (const item of items) this.appendChild(item)
+  }
+
   prepend(...items) {
-    this.nodes.unshift(...items)
+    items.forEach((item, offset) => this.insertNode(item, offset))
   }
 
   get lastChild() {
@@ -182,6 +208,10 @@ class ShimElement {
   blur() {}
 
   scrollIntoView() {}
+
+  querySelector(selector) {
+    return this.querySelectorAll(selector)[0] || null
+  }
 
   querySelectorAll(selector) {
     const out = []

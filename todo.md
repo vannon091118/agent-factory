@@ -4,6 +4,48 @@ Stand: 2026-12-07. Dieses Dokument führt **offene** Arbeit und den aktuellen
 Stand. Abgeschlossene Aufträge, Belege und die Chronologie stehen in
 [`MILESTONES.md`](MILESTONES.md) — Archiv, keine Aufgabenliste.
 
+## Orchestrator-Lauf 2026-12-07
+
+Stand: HEAD `cb4deaa` = `origin/main` (Branch `freebuff/f2ead217c88aa210fef5ad14`).
+Geprüft wurde diese Datei gegen den Baum; die Messzahlen stehen in
+[`metrics.json`](docs/audits/testkette/metrics.json) und nicht hier, weil
+`docs-metrics --check` sie in aktuellen Markdown-Dateien verbietet.
+
+- **Korrigiert:** „Es gibt keine CI" war falsch. `.github/workflows/skill-progression.yml`
+  existiert, prüft aber nur `npm run test:progression` und nur auf
+  `feat/living-studio-ui` sowie PRs gegen `main` mit Pfadfiltern — kein Gate-Lauf.
+- **Korrigiert:** „Doku-Check ist nicht automatisiert" war falsch für
+  `docs/ARCHITEKTUR.md` und die Messzahlen; README und dieses Todo prüft weiterhin
+  kein Skript.
+- **Korrigiert:** „313 erwartete" und „neun Suiten mit 158 PASS" sind überholt.
+  `factory/test/suites.mjs` trägt bei `cb4deaa` 60 Schlüssel mit 1260 Erwartungen,
+  davon 12 von 57 nativen Suiten im Gate (324 Erwartungen).
+- **Als erledigt belegt:** Inbox-Eskalation, `spawnSync` unter dem Missions-Lock
+  und das RPM-Fenster — jeweils unten `[x]` mit Datei:Zeile.
+- **Aufgelöst (2026-12-07):** Der Messblock stammt jetzt aus einem Lauf dieses
+  Baums; der alte Lauf kam aus einem 83-Modul-Baum und war damit nicht nur beim
+  `mission`-Punkt falsch. Zahlen stehen ausschließlich im
+  [Messblock](docs/audits/testkette/runner-messung.md).
+
+## Orchestrator-Runde 2026-12-07: Tiefenlauf-Fehler
+
+Stand: 07.12.2026, HEAD `cb4deaa`. Der Tiefenlauf wurde erstmals auf diesem Baum
+gemessen (Zahlen nur im Messblock). Drei FAIL-Zeilen mit zwei Ursachen sind
+Umgebungslücken: `release.branch_binding` (`gh` fehlt) sowie
+`release.api.lauf` und `responsive.chromium` (Chromium ohne `libglib`). Der Rest
+des dokumentierten Bestands ist behoben:
+Bühnen-Bootstrap gegen das Test-Mini-DOM (`factory/ui/buehne.js`), rohe
+Fehler-Toasts durch `showError` (`factory/ui/drawer.js`), Umlaute in sieben
+UI-Modulen, Shim-Rekursion in `factory/test/release-lock.mjs` (10/10), L4-Standard
+in `factory/test/release-api.mjs` und `factory/test/e2e.mjs` (e2e 80/80),
+`roles`-Zweig in `factory/test/routing-metrics.mjs` (12/12), XP-Erwartung aus dem
+Ledger in `factory/test/progression.mjs` (28/28) und die Sanitizer-Reihenfolge in
+`factory/lib/skills.mjs` (Risikoprüfung vor dem Kürzen). Offen bleibt die Liste
+unten: zwei XP-Wahrheiten, zehn Testdateien ohne Runner-Eintrag, der Umlaut-Scanner und das
+lückenhafte Test-Mini-DOM. Neu geschlossen: die zuvor unsichtbare Suite
+`exit-codes` ist auf die echte Crash-Recovery-Kette umgestellt (11 Prüfungen,
+Exit 0) und im Tiefenlauf registriert.
+
 ## Mission 07.12.2026: Identitäten, Bühne und B-Integration
 
 Stand: 07.12.2026. Der Schnitt verbindet den Contract mit der Bühne: jede
@@ -95,11 +137,11 @@ Erwartungen, Fälle, Timeouts und Sperren; `factory/test/verify.mjs` fährt sie
 mit begrenztem Worker-Pool; `factory/test/runner-gate.mjs` besitzt die
 Grün/Rot-Entscheidung. Gemessen: 214 s → aktueller Stand im
 [Messblock](docs/audits/testkette/runner-messung.md) (maschinenlesbar:
-[`metrics.json`](docs/audits/testkette/metrics.json)). Der volle native Lauf (`npm run test:deep`) ist noch nicht neu gemessen; der
-bekannte `mission`-Blocker am Release-Gate ohne Git-Remote ist behoben (lokal
-committen, Push `skipped`, Mission `complete`; `test:release:local` 17/17).
+[`metrics.json`](docs/audits/testkette/metrics.json)). Der volle native Lauf (`npm run test:deep`) ist am
+07.12.2026 neu gemessen; der `mission`-Blocker am Release-Gate ohne Git-Remote ist
+behoben (lokal committen, Push `skipped`, Mission `complete`).
 Ein Lauf mit echtem GitHub-Remote bleibt unbelegt. `release`/`release-api`/`responsive` sind Umgebungslücken (`gh`/Chromium
-fehlen).
+fehlen; Chromium scheitert hier an `libglib-2.0.so.0`).
 `npm run test:docs` prüft den Messblock und die Drift-Regel.
 
 Doku nachgezogen: Die ARCHITEKTUR-Landkarte führt Transitions, Inbox,
@@ -108,15 +150,21 @@ Lane-Front, Inbox/Eskalationen zur Domäne, Events zur Persistenz); die README n
 Intake-Lanes und die neuen Suiten. Belegt am 07.12.2026: `transitions` 15/15,
 `inbox` 14/14, `events-pipeline`, `intake` und `github-connector` grün.
 
-**Offener Code-Punkt (Inbox):** `classifyForJob` persistiert unklassifizierbare
+**Erledigt (Inbox, Stand 2026-12-07):** `classifyForJob` persistiert unklassifizierbare
 Eingaben als `info` und emittiert `input.unclassified`, obwohl der Kommentar
 „plus Fall mit Owner und naechster Aktion" eine Eskalation verspricht. Die Doku
-sagt den Ist-Zustand; die Verdrahtung (Eskalation statt nur Event) bleibt offen.
+sagt den Ist-Zustand; die Verdrahtung existiert inzwischen: `messageJob` ruft bei
+`!written.classified && written.created` `raiseEscalation` mit Owner `orchestrator`
+und naechster Aktion (`factory/lib/orchestrator/api.mjs:73–86`, Zeile daneben
+`factory/lib/inbox.mjs:58–73`). Beleg: Code-Lesung. Ob `test:inbox` diesen Pfad
+prüft, ist **nicht belegt** — das bleibt offen.
 
 Control Plane und main sind zusammengeführt (main `0bc2a4e`, Merge folgt in
-`factory/lib/orchestrator.mjs`). Ist-Stand der Gate-Kette: `verify.mjs` exit 0 mit
-**313 erwarteten** und 313 grünen PASS; `release`/`releaseApi`/`responsive` sind
-Umgebungslücken im Tiefenlauf (`gh`/Chromium). e2e 80/80; `scheduler` 25/25,
+`factory/lib/orchestrator.mjs`). Ist-Stand der Gate-Kette ist die gemessene Quelle
+[`metrics.json`](docs/audits/testkette/metrics.json) (Stand 2026-12-07). Der frühere
+Widerspruch „Gate rot bei `mission`" ist aufgelöst: `mission` läuft 30/30, das Gate
+meldet `pass_with_environment_gaps` (nur `gh` und Chromium fehlen). e2e 80/80 ist
+eigene Abnahme (`npm run test:e2e`), nicht Teil des Tiefenlaufs; `scheduler` 25/25,
 `recovery` 18/18, `delegation` 39/39, `control-plane-e2e` 13/13. Die Testkette bleibt
 die aus #46 (`suites.mjs`), die neuen Suiten stehen als Einträge darin, nicht als
 zweiter Runner. `mission` und `release-local` sind jetzt Gate-Suiten.
@@ -147,7 +195,8 @@ zweiter Runner. `mission` und `release-local` sind jetzt Gate-Suiten.
 - **[x] B9.2** Gate: alle Plan-Karten belegt, Audit 8.70 ≥ 8.0; `gh`/Chromium
   bleiben Umgebungslücken und sind als solche im GATE benannt.
 
-Offen bleiben: neun Suiten außerhalb des Gates, 37 eigene `ok()`-Helfer,
+Offen bleiben: 45 der 57 nativen Suiten außerhalb des Gates (Gate: 12 Suiten,
+324 von 1260 Erwartungen laut `suites.mjs` bei `cb4deaa`), 37 eigene `ok()`-Helfer,
 20 eigene Daemon-Spawns, `pipeline-run.mjs` ohne Aufrufer, die Docker-Fälle
 und ein Lauf mit echtem Git-Remote.
 
@@ -159,8 +208,9 @@ Liste. Herkunft jeweils über dem Block.
 
 **Aus „Dieser Auftrag: Testkette zerlegt und parallelisiert (2026-12-06)“**
 
-- [ ] **Offen (Abdeckung, nicht Redundanz):** neun Suiten mit 158 PASS laufen nur
-  über npm-Skripte, nicht im Gate: `routing-policy/-matrix/-db/-live`,
+- [ ] **Offen (Abdeckung, nicht Redundanz):** 45 der 57 nativen Suiten laufen nur
+  über npm-Skripte, nicht im Gate (Liste aus dem alten Stand, seither gewachsen):
+  `routing-policy/-matrix/-db/-live`,
   `capabilities` (34/37, drei vorbestehende Fehlschläge), `sessions`,
   `hierarchy`, `docs-architektur`, `prompt-plan`.
 - [ ] **Offen (Testhygiene):** 37 eigene `ok()`-Helfer, 20 eigene
@@ -171,8 +221,13 @@ Liste. Herkunft jeweils über dem Block.
 **Aus „Dieser Auftrag: S1 — ein Router“**
 
 - [ ] **Offen (S3):** benannte Pools mit eigenem Gewicht je (Pool, Modell).
-- [ ] **Offen (S4):** `model_scores` zählt Provider-Versuche statt Job-Erfolge;
-  erst danach Pool-UI und Kalibrierung.
+- [x] **Erledigt (S4, 2026-12-07 am Baum geprüft):** `model_scores` zählt
+  Job-Erfolge, nicht Provider-Versuche — Quelle ist das Job-Ledger
+  (`factory/lib/job-ledger.mjs`, `factory/lib/scoring/ledger.mjs`
+  `recordJobOutcome`/`rebuildModelScores`, `factory/lib/routing-policy.mjs:10`
+  `contractValidity`; `report-weights.mjs:84,136,146,199` weist
+  `contractRejectRate` aus). Offen bleibt nur die Kalibrierung gegen echte Last
+  und die Pool-UI (siehe S3).
 
 **Aus „Dieser Auftrag: Gewichts-Benchmark und Kalibrierung“**
 
@@ -239,15 +294,27 @@ Liste. Herkunft jeweils über dem Block.
 
 **Aus „Richtungsaudit UP→DOWN (2026-12-06)“**
 
-- [ ] **Neu, offen:** `prepareMissionRelease` läuft unter `missionLock` und macht dort
-  `spawnSync('git', …)` (`release-service.mjs:162–191`, Aufruf `mission.mjs:661–667`).
-  Blockiert den Event-Loop bis zu mehrere 30-s-Timeouts, im `autonomous`-Modus plus
-  `git push`. Gehört aus dem Lock (oder `spawn` statt `spawnSync` mit Gesamtbudget).
-- [ ] **Neu, offen:** RPM-Fenster. Eine legitime Delegationswelle >100 Aufrufe/Minute
-  endet nach einem 5-s-Warteversuch mit Exit 3, obwohl das Fenster 60 s lang ist.
-  Kein Test prüft das als eigenen Fall.
-- [ ] Gate: Evidenz ist ein Längencheck (`evidence:['x']` passiert), Warnungssperre
-  nicht transitiv, `scope`/`acceptance` nur für `SCOPE_ROLES` (`mission.mjs:445–469`).
+- [x] **Erledigt (2026-12-07 am Baum geprüft):** der Release-Pfad blockiert den
+  Event-Loop nicht mehr. `git` läuft asynchron über `execFile`
+  (`factory/lib/release/git.mjs:16–47`; der Kommentar dort nennt `spawnSync` als
+  bewusst verworfenen Weg). `grep -rn "spawnSync" factory/lib factory/server.mjs`
+  findet nur noch Kommentare. `prepareMissionRelease` steht in
+  `factory/lib/release-service.mjs:98` und wird aus
+  `factory/lib/mission/advance.mjs:71–72` sowie `factory/server.mjs:626` gerufen,
+  nicht mehr aus `mission.mjs`. Marker laufen laut
+  `factory/lib/release/markers.mjs:1,22` ausserhalb des Locks.
+- [x] **Erledigt (2026-12-07 am Baum geprüft):** das RPM-Fenster ist 60 s
+  (`factory/lib/router.mjs:24,40`), die Wartezeit ist darauf gekappt
+  (`keyWaitCapMs` = `FACTORY_KEY_WAIT_MS || config.keyWaitMs || 60000`,
+  `factory/lib/llm/keys.mjs:34–36`, benutzt in `factory/lib/llm.mjs:141`). Der alte
+  Ausgang ist als eigener Fall festgehalten: `factory/test/rpm-window.mjs:2–4`
+  beschreibt den früheren `min(1000, 5000)`-Tod mit Exit 3, `npm run test:rpm-window`
+  ist ein eigenes Skript. Der Lauf selbst wurde in diesem Batch **nicht** ausgeführt.
+- [x] **Erledigt (2026-12-07 am Baum geprüft):** die Evidenz ist kein reiner
+  Längencheck mehr; `evidenceProblem()` prüft Pfad/Existenz
+  (`factory/lib/domain/contract.mjs:161`). Offen bleiben zwei Teile desselben
+  Punktes: die Warnungssperre ist nicht transitiv, und `scope`/`acceptance`
+  werden nur für `SCOPE_ROLES` erzwungen (`mission.mjs:445–469`).
 
 **Aus „Dieser Auftrag: Leitstand-Bühne nach den Zielbildern“**
 
@@ -257,8 +324,10 @@ Liste. Herkunft jeweils über dem Block.
 
 **Aus „Batch P2 (2026-12-06)“**
 
-- [ ] Offen: acht Docker-Fälle einmal echt laufen; RPM-Fenster (5 s Wartezeit vs. 60 s);
-  `markMissionBlocked/Waiting` lock-frei; `POST /api/jobs` validiert weiter wenig.
+- [ ] Offen: acht Docker-Fälle einmal echt laufen; `markMissionBlocked/Waiting`
+  lock-frei; `POST /api/jobs` validiert weiter wenig. Erledigt: das RPM-Fenster
+  ist 60 s (`factory/lib/router.mjs:24,40`), die Wartezeit darauf gekappt
+  (`factory/lib/llm/keys.mjs:34–36`, `FACTORY_KEY_WAIT_MS`).
 
 **Aus „Batch P4 (2026-12-06)“**
 
@@ -397,14 +466,40 @@ Liste. Herkunft jeweils über dem Block.
   nicht. Nicht gefixt, weil das eine Contract-Schema-/Migrationsentscheidung für
   alle bestehenden Jobs wäre.
 
+- [ ] **Zwei XP-Wahrheiten (neu, 2026-12-07 belegt).** Zwei Zahlen, zwei
+  Rechenwege, eine davon maßgeblich — aber entschieden ist das nicht:
+  `swarm.totalXp` ist die Summe **aller** Zeilen des `progression_ledger`
+  (`factory/lib/progression.mjs:400`); `xp` je Agent summiert dessen eigene
+  Zeilen **plus** die rollenweiten Buchungen ohne `agent_id` (`:382–386`).
+  Arbeiten mehrere Agenten derselben Rolle (Telemetrie-, Fusion-Rollen aus dem
+  Lauf), zählt jede Agentenspalte die gemeinsamen Rollenbuchungen mit — die
+  Summe der Agentenspalten ist deshalb **keine** Partition von `swarm.totalXp`
+  und darf nicht als Gesamtstand gelesen werden. Maßgeblich für den Gesamtstand
+  ist heute die Ledger-Summe; `factory/test/progression.mjs` prüft die API gegen
+  genau diese SQL-Summe. Offen: ob die Agentenspalte die gemeinsamen Buchungen
+  künftig anteilig oder gar nicht führen soll. Das ist eine
+  Buchungs-/Produktentscheidung, kein Testdetail — deshalb steht sie hier und
+  nicht als behoben in der Doku.
+
 ## Offene QUALITY-Punkte
 
+- [ ] **Doku-Anker hängen an Zeilennummern im Code (neu, strukturell).**
+  `factory/test/docs-architektur.mjs` verankert Zeilennummern in
+  `factory/test/suites.mjs` (`:14`, `:75`, `:81`, `:170`). Jede Formatierung, die
+  Zeilen verschiebt, macht die Doku rot; deshalb musste die Registrierung von
+  `editRequired`/`contextRecovery` zuerst zeilenneutral an bestehende Zeilen
+  geklebt werden, bevor sie lesbar formatiert wurde (Anker nachgezogen).
+  Vorschlag, **nicht umgesetzt**: Anker auf Inhaltsmarker (Kommentar-Zeile oder
+  eindeutiger Schlüssel) statt auf Zeilennummern umstellen; dann darf der Code
+  formatiert werden, ohne die Doku zu brechen.
 - [ ] **Keine Lint-/Typecheck-Stufe.** Geprüft wird mit `node --check` und den
-  Testskripten; ein eigener Lint-/Typecheck-Job fehlt. **Es gibt keine CI:** `.github`
-  existiert nicht (`ls -a .github`), die frühere Behauptung eines
-  `.github/workflows/verify.yml` war erfunden. Pflichtgate ist der Pre-Push-Hook
-  `.githooks/pre-push` (führt `npm test`), aktiviert mit `npm run hooks:install`.
-  Nicht gefixt, weil dieser Turn keine neue CI-Infrastruktur einführen sollte.
+  Testskripten; ein eigener Lint-/Typecheck-Job fehlt. **Korrigiert:** es *gibt* eine
+  CI, aber eine schmale: `.github/workflows/skill-progression.yml` läuft bei Push auf
+  `feat/living-studio-ui` und bei PRs gegen `main` (mit Pfadfiltern) und startet nur
+  `npm run test:progression` — kein Gate, kein `npm test`, kein Pre-Push-Aequivalent.
+  Ein Workflow `verify.yml` existiert weiterhin nicht. Pflichtgate bleibt der
+  Pre-Push-Hook `.githooks/pre-push` (führt `npm test`), aktiviert mit
+  `npm run hooks:install`. Offen: ein CI-Lauf, der das 60-s-Gate fährt.
 - [ ] **Kein Per-Turn-Hook.** `npm test` startet den vollständigen Lauf, aber kein
   Turn-/Commit-Hook erzwingt ihn. Nicht gefixt, weil ein Hook eine eigene
   Infrastrukturentscheidung ist.
@@ -436,9 +531,12 @@ Liste. Herkunft jeweils über dem Block.
   ebenfalls über einen temporären Stub, nicht über ein reales Modell. Nicht
   gefixt, weil dafür echte Provider, Kosten und deterministische
   Kostenkontrolle nötig sind.
-- [ ] **Doku-Check ist nicht automatisiert.** READMEs und dieses Todo sind
-  aktuell, können aber bei der nächsten Änderung wieder auseinanderlaufen. Nicht
-  gefixt, weil ein Doku-/Zahlen-Gate zur CI-Stufe gehört.
+- [x] **Doku-Check ist teilweise automatisiert (2026-12-07 belegt).**
+  `npm run test:docs` fährt `docs-architektur` (Module, UI-Module, Einstiege, Anker
+  gegen `docs/ARCHITEKTUR.md`) und `docs-metrics --check` (Messblock, Frische,
+  Zahlendrift); beide grün bei `cb4deaa`, Exit 0. **Rest offen:** README und dieses
+  Todo prüft kein Skript — genau deshalb standen hier falsche Aussagen über `.github`
+  und den Doku-Check. Ein Textcheck für README/Todo fehlt weiterhin.
 - [ ] **Live-DB-Bereinigung ist nicht als Skript kodifiziert.** Der Eingriff
   wurde einmalig mit Assertions und Backup ausgeführt; ein getestetes
   Dry-Run-/Cleanup-Werkzeug für künftige Läufe fehlt. Nicht gefixt, weil ein
@@ -456,3 +554,38 @@ Liste. Herkunft jeweils über dem Block.
   Vektoren sind ohne Vorher-Snapshot nicht exakt separierbar. Nicht gelöscht,
   weil das echte Historie überschreiben würde; künftig gehört der Live-Flow
   auf ein temporäres DB-Volume.
+- [x] **Chromium-Existenzcheck statt Lauffähigkeit (neu, 2026-12-07 belegt, behoben).**
+  `factory/test/responsive-ui.mjs` prüft weiter `fs.existsSync(...)`, fängt aber
+  den Start ab: `chromium.launch()` liegt in `try/catch`, ein Startfehler
+  erzeugt genau **eine** `FAIL`-Zeile mit Ursache und dem Hinweis
+  `npm run test:ui:install` (Beleg: Lauf mit startunfähigem Binary →
+  `FAIL_LINES=1`, Exit 1; Messblock nimmt den Lauf jetzt an). Grenze: der
+  grüne Browserpfad (13/13) ist in diesem Container nicht messbar, weil
+  `libglib-2.0.so.0` fehlt — die Suite bleibt eine Umgebungslücke, keine
+  behauptete Abnahme.
+- [x] **Suiten ohne Runner-Eintrag (neu, 2026-12-07 belegt, behoben).**
+  `edit-required` (13 PASS-Zeilen), `context-recovery` (10) sowie zehn weitere
+  Suiten, die vorher nur über ein npm-Skript erreichbar waren, stehen jetzt als
+  Tiefenlauf-Einträge in `factory/test/suites.mjs`: `identities` (25),
+  `l4Selectors` (11), `uiIds` (4), `promptPlan` (12), `routingPolicy` (8),
+  `routingMatrix` (7), `routingDb` (7), `routingLive` (13, Sperre `port-7804`),
+  `editApproval` (9), `exitCodes` (12). Jede Zahl ist gezählt, nicht geschätzt;
+  kein `gate: true`, die Gate-Summe bleibt unverändert. Beleg: Tiefenlauf mit
+  `native_expected` 1201 → 1309, alle zehn mit `exit=0` im Log.
+- [ ] **Zehn Dateien bleiben ausserhalb des Runners (Stand 2026-12-07).**
+  Davon sind sechs Hilfen/Aggregatoren ohne eigenen Fall (`stub.mjs`,
+  `docker-user-stub.mjs`, `run-all.mjs`, `ui-app-loader.mjs`, `evidence-s1.mjs`,
+  `pipeline-docker.mjs`); echt ohne Eintrag bleiben `capabilities` (seit längerem
+  drei rote Prüfungen), `hierarchy`, `sessions` und `rotation-429`. Solange sie
+  fehlen, gilt „alles grün“ nur für das, was der Runner kennt.
+- [ ] **Umlaut-Scanner blind für HTML und JSX (neu, 2026-12-07 belegt).**
+  `ui.umlauts_consistent` prüft nur `factory/ui/*.js`; `factory/ui/l4.html`,
+  `factory/ui/index.html` und `factory/web/**` prüft kein Test.
+- [ ] **Test-Mini-DOM bleibt lückenhaft (neu, 2026-12-07 belegt).** `ShimElement`
+  in `factory/test/model-pool-ui.mjs` hat jetzt `appendChild`/`append`/`prepend`/
+  `querySelector`, aber keinen `id`-Setter, kein `insertBefore` und keine
+  Event-Semantik — das nächste UI-Modul läuft in dieselbe Wand.
+- [ ] **`release-lock` ausserhalb des Gates, Shim nur unter Linux belegt (neu).**
+  Die Suite steht in `factory/test/suites.mjs:213` ohne `gate: true`, und die
+  Shim-Auflösung (`command -v git` → absoluter Pfad) ist nur unter Linux/WSL
+  geprüft; für Git-Bash auf Windows greift nur der Rekursion-Guard.

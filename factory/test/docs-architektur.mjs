@@ -220,7 +220,7 @@ if (!releaseRow) {
     }
   }
 }
-report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (388 + 311/173/98/101/31)')
+report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (388 + 311/173/98/128/31)')
 
 // (c) Prosa-Groessen: Zeilen mit genau einem Pfad und genau einer
 // "N Zeilen"-Angabe. Mehrdeutige Zeilen (mehrere Pfade oder Zahlen) bleiben
@@ -356,9 +356,9 @@ const ANKER = [
   ['factory/lib/patcher/apply.mjs', 14, 'export function applyBundle('],
   ['factory/lib/patcher/apply.mjs', 157, 'export function verifyBundle('],
   ['factory/test/suites.mjs', 14, 'const EXPECTED = {'],
-  ['factory/test/suites.mjs', 70, 'docker:'],
-  ['factory/test/suites.mjs', 76, 'const SELF_EXPECTED'],
-  ['factory/test/suites.mjs', 165, "'e2e'"],
+  ['factory/test/suites.mjs', 75, 'docker:'],
+  ['factory/test/suites.mjs', 94, 'const SELF_EXPECTED'],
+  ['factory/test/suites.mjs', 183, "'e2e'"],
 ]
 const anchorFaults = []
 for (const [rel, line, needle] of ANKER) {

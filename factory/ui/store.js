@@ -684,7 +684,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
 
   const closeActiveSession = async () => {
     const sid = state.selectedSessionId
-    if (!sid) { showToast('Keine Session ausgewaehlt'); return false }
+    if (!sid) { showToast('Keine Session ausgewählt'); return false }
     await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/close', { method: 'POST' })
     showToast('Session geschlossen')
     await refreshAll()
@@ -1077,7 +1077,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       })
       const { queue, queueError } = await loadReleaseQueue()
       setState({ release: { ...state.release, current: updated, queue, queueError, busy: false, status: '', statusBad: false } })
-      showToast('Aktueller Stand neu eingelesen — Diff pruefen')
+      showToast('Aktueller Stand neu eingelesen — Diff prüfen')
     } catch (error) {
       setState({ release: { ...state.release, busy: false, status: error.message, statusBad: true } })
     }

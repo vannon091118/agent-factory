@@ -397,16 +397,34 @@ async function main() {
     })
     ok('session.reject_unknown', unknownSession.status === 400, `HTTP ${unknownSession.status}`)
 
-    // Die Oberflaeche darf ihr Script inline oder als /ui.js ausliefern; es muss parsen.
-    const html = await (await fetch(`${base}/`)).text()
-    const inline = html.match(/<script>([\s\S]*?)<\/script>/)
-    const linked = html.match(/<script[^>]*src="([^"]+)"[^>]*><\/script>/)
-    const scriptText = inline?.[1] || (linked ? await (await fetch(`${base}${linked[1]}`)).text() : '')
-    let uiOk = false
-    let uiParseError = ''
-    try { new Function(scriptText.replace(/^import .*$/gm, '')); uiOk = true } catch (error) { uiParseError = `${error.name}:${error.message}:${String(error)}` }
-    if (scriptText && uiOk && scriptText.includes('data-agent')) ok('ui.script', `${scriptText.split('\n').length} Zeilen`)
-    else fail('ui.script', scriptText ? `Script parst nicht: ${uiParseError}` : 'kein Script gefunden')
+    // Seit dem L4-Standard liefert `/` die Buehne (l4.html -> /ui/l4-boot.js);
+    // der klassische Leitstand mit dem Agenten-Script liegt unter `/klassik`.
+    // Geprueft wird beides: das klassische Script muss parsen und die
+    // Agenten-Marker tragen, und `/` muss die L4-Buehne ausliefern. Ein Rot
+    // nennt die echte Ursache (Parse, Markup oder Route) statt "Script parst
+    // nicht" — das war jahrelang eine Luege im Log, weil der Parse laengst gruen war.
+    const loadPageScript = async (route) => {
+      const html = await (await fetch(`${base}${route}`)).text()
+      const inline = html.match(/<script>([\s\S]*?)<\/script>/)
+      const linked = html.match(/<script[^>]*src="([^"]+)"[^>]*><\/script>/)
+      const text = inline?.[1] || (linked ? await (await fetch(`${base}${linked[1]}`)).text() : '')
+      let parses = false
+      let parseError = ''
+      try { new Function(text.replace(/^import .*$/gm, '')); parses = true } catch (error) { parseError = `${error.name}:${error.message}` }
+      return { html, text, parses, parseError }
+    }
+    const classicPage = await loadPageScript('/klassik')
+    const l4Page = await loadPageScript('/')
+    const l4Route = l4Page.html.includes('/ui/l4-boot.js') && !l4Page.html.includes('data-agent')
+    const classicOk = Boolean(classicPage.text) && classicPage.parses && classicPage.text.includes('data-agent')
+    if (classicOk && l4Route)
+      ok('ui.script', `${classicPage.text.split('\n').length} Zeilen klassik · /:L4`)
+    else fail('ui.script', [
+      classicPage.text
+        ? (classicPage.parses ? 'klassik-Markup ohne data-agent' : `klassik-Script parst nicht: ${classicPage.parseError}`)
+        : 'klassik: kein Script gefunden',
+      l4Route ? '/:L4' : '/:keine L4-Buehne',
+    ].join(' · '))
 
     const moduleChecks = await Promise.all(['/ui/core.js', '/ui/config.js'].map(async (path) => {
       const res = await fetch(`${base}${path}`)

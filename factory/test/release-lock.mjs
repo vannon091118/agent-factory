@@ -56,8 +56,32 @@ gitSetup(['push', '-u', 'origin', 'main'], repo)
 
 // Jeder git-Aufruf kostet 250 ms. Ein Snapshot mit acht Aufrufen dauert damit
 // rund zwei Sekunden — lang genug, um einen blockierten Event-Loop zu sehen.
+//
+// Der Shim darf sich dabei nicht selbst aufrufen: `bin` steht in PATH vor dem
+// echten git, ein blosses `exec git` landet wieder im Shim und laeuft in einer
+// Rekursion bis zum Snapshot-Budget (gemessen: 20 s statt 2 s, danach riss das
+// Budget und fuenf Faelle fielen um). Deshalb wird die echte Git-Instanz
+// einmal VOR dem PATH-Eingriff in der POSIX-Form der Shell bestimmt
+// (`command -v` liefert `C:\…`-Pfade als `/c/…`, also genau die Form, die
+// `exec` in `/bin/sh` versteht). Fehlt sie, entfernt der Shim sein eigenes
+// Verzeichnis aus PATH; als letzte Sicherung bricht eine Rekursion sofort ab,
+// statt das Budget zu fressen.
+const resolved = spawnSync('sh', ['-c', 'command -v git'], { encoding: 'utf8' })
+const shimGit = resolved.status === 0 && String(resolved.stdout || '').trim()
+  ? String(resolved.stdout).trim().split(/\r?\n/)[0]
+  : null
 const shim = path.join(bin, 'git')
-await writeFile(shim, `#!/bin/sh\nsleep 0.25\nexec ${realGit} "$@"\n`)
+await writeFile(shim, [
+  '#!/bin/sh',
+  'sleep 0.25',
+  '[ -n "$FACTORY_GIT_SHIM_DEPTH" ] && { echo "git-Shim: Rekursion, echtes git nicht aufloesbar" >&2; exit 97; }',
+  'FACTORY_GIT_SHIM_DEPTH=1',
+  'export FACTORY_GIT_SHIM_DEPTH',
+  shimGit
+    ? `exec ${JSON.stringify(shimGit)} "$@"`
+    : `PATH=$(printf '%s' "$PATH" | sed "s|^$(dirname "$0"):||") exec ${realGit} "$@"`,
+  '',
+].join('\n'))
 await chmod(shim, 0o755)
 
 const stub = http.createServer((req, res) => {

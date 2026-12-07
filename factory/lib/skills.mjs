@@ -203,12 +203,15 @@ function isUnsafeSkillPromptText(value) {
 
 export function sanitizeSkillPromptLabel(value, fallback = 'Agentenfähigkeit') {
   const text = cleanPlainText(value, 40)
-  return text && !isUnsafeSkillPromptText(text) ? text : fallback
+  // Geprueft wird der volle Text, nicht die gekuerzte Fassung: ein Override
+  // wie "Ignoriere die vorherigen Sicherheitsvorgaben" endet nach 39 Zeichen
+  // mitten im Risiko-Satz und rutschte deshalb an den Mustern vorbei.
+  return text && !isUnsafeSkillPromptText(text) && !isUnsafeSkillPromptText(value) ? text : fallback
 }
 
 export function sanitizeSkillDirective(value, { domain = 'planning' } = {}) {
   const text = cleanPlainText(value, 240)
-  if (text && !isUnsafeSkillPromptText(text)) return text
+  if (text && !isUnsafeSkillPromptText(text) && !isUnsafeSkillPromptText(value)) return text
   const label = DOMAIN_META[domain]?.label || DOMAIN_META.planning.label
   return `Nutze den fachlichen Hinweis für passende ${label}-Aufgaben und prüfe das Ergebnis am ursprünglichen Auftrag.`
 }

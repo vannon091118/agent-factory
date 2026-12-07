@@ -122,3 +122,29 @@ Spielerisch ist die Typografie an drei Stellen, nicht überall: die Serif-Kursiv
 - Keine erfundenen Daten, kein Demo-Modus, keine Attrappen: was leer ist, sagt leer.
 - Keine Fremdschriften zur Laufzeit. Die Serif ist ein System-Stack (Iowan, Palatino, Georgia), die Mono ein System-Stack — der Leitstand läuft offline.
 - Limone bleibt ein Kontingent: eine neue Signalfarbe verlangt, eine andere zu entfernen.
+
+## Dokumentierte UI-Fehler und ihr Ist-Stand (2026-12-07)
+
+Diese Liste ist die Abnahme der Fehler aus dem UI-Polish-Auftrag
+(`todo.md`, „UI-Polish 07.12.2026“) gegen den Code auf `main`
+(`cb4deaa`). Sie behauptet nichts, was nicht an einer Datei oder an einem
+grünen Lauf hängt. Wo die Prüfung nur den Code liest und keinen Browser
+hat, steht das dabei.
+
+| Fehler | Ursache | Ist-Stand im Code | Beleg | Behoben |
+|---|---|---|---|---|
+| `hidden` war wirkungslos, die Werkbank hing als 3-px-Streifen im Raster | `.panel { display: flex }` schlägt das HTML-Attribut ohne `!important` | Das Attribut gewinnt jetzt global: `[hidden] { display: none !important; }`; `.panel` bleibt unverändert `display: flex` | `factory/ui/theme.css:4`, `.panel` in `theme.css:374` | ja |
+| Werkbank blieb leer (stiller `ReferenceError`) | `mountPanel` rief `get()` als freien Bezeichner; die async-Rejection verschluckte den Fehler | Ein Name für „aktuelles Profil, notfalls berechnet“: `currentProfile()`; alle Mal-Pfade (`render`, `startProbe`) nutzen ihn, `get()` bleibt nur öffentliche Methode | `factory/ui/performance.js:96–102` (`currentProfile` Zeile 99), Aufruf `app.js:459` | ja |
+| FPS-Zeile blinkte im Sekundentakt | Jeder Tick malte `null` und überschrieb den letzten Messwert | `lastFps` bleibt stehen, bis eine neue gültige Probe ihn ersetzt; `startProbe(true)` setzt ihn nur beim Öffnen zurück | `factory/ui/performance.js:172–200` (`lastFps` Zeile 172, `render` 179) | ja |
+| FPS-Probe crashte, wenn `requestAnimationFrame` während der Messung wegfiel | Kein Guard vor dem Frame-Aufruf | `sampleFps()` prüft `typeof requestAnimationFrame !== 'function'` und liefert `null` statt zu werfen; ein `probeToken` entwertet veraltete Proben | `factory/ui/performance.js:47`, `:63`, `probeToken` `:176`/`:186`/`:193` | ja |
+| Team-Detail blieb beim Wiederöffnen leer | `paintTeam` schreibt nur bei geänderter Signatur; das zugeklappte Detail behielt altes DOM | Ein Eigentümer für das Detail: `renderTeamDetail(view)`, `teamViewCache`; der Toggle zeichnet beim Aufklappen aus dem Cache neu | `factory/ui/app.js:411–442` (`renderTeamDetail` 411, Cache 421, Neuzeichnen 442) | ja |
+| Werkbank bei 375 px schief (4 px links, 24 px rechts) | Breite aus `100vw` zählt die Scrollbar mit | Beide Kanten verankert (`left` + `right` + `max-width`), `width: auto` — symmetrisch in jedem Viewport | `factory/ui/theme.css:1357–1365` (`.perf` 1357, Kanten 1362/1363) | ja |
+| L4 nicht als Standard erreichbar | Router lieferte überall den klassischen Leitstand | `/` und `/index.html` liefern `l4.html`, `/klassik` den alten Leitstand | `factory/server.mjs:82`, `:256–260` | ja |
+
+**Grenze dieser Abnahme:** Hier läuft kein Chromium; die Zeilen belegen Code
+und Suiten, keine Sichtprüfung. Grün gelaufen sind in dieser Runde
+`node factory/test/l4-selectors.mjs` (Exit 0) und `node factory/test/ui-ids.mjs`
+(Exit 0, inkl. `ui_ids.classic_main_and_select` gegen die Doppel-ID aus dem
+Klassik-Doppel-ID-Fix). Eine erneute Sichtprüfung bei 375 px und 900 px bleibt
+offen und wird erst als „sichtgeprüft“ geführt, wenn sie in einem Browser
+lief.

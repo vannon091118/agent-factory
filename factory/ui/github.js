@@ -14,7 +14,7 @@ export function githubSection() {
         '<button id="gh-refresh">aktualisieren</button>' +
         '<button class="ghost" id="gh-logout">trennen</button>' +
       '</div>' +
-      '<p class="meta">OAuth ueber diese Daemon-Instanz. Klone und Worktrees liegen unter dem ' +
+      '<p class="meta">OAuth über diese Daemon-Instanz. Klone und Worktrees liegen unter dem ' +
         'Datenverzeichnis, nie im Projekt.</p>' +
       '<div id="gh-repos"></div>' +
       '<div id="gh-available"></div>' +
@@ -26,7 +26,7 @@ function repoRow(repo) {
     '<b>' + esc(repo.fullName) + '</b>' +
     '<span class="meta">' + esc(repo.defaultBranch) + ' · verbunden</span>' +
     '<div class="cfgrow">' +
-      '<input class="gh-branch" placeholder="Branch fuer Worktree" autocomplete="off">' +
+      '<input class="gh-branch" placeholder="Branch für Worktree" autocomplete="off">' +
       '<button class="gh-add">Worktree</button>' +
       '<button class="gh-list">anzeigen</button>' +
     '</div>' +

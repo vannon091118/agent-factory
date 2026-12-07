@@ -37,16 +37,16 @@ const FRESH_MS = 45000
 const AIR = [
   { role: 'orchestrator', text: 'Kuro sortiert die Werkzeugkiste an der Wand.' },
   { role: 'editor', text: 'Yui streicht einen Plan auf der Pinnwand glatt.' },
-  { role: 'thinker', text: 'Sora zaehlt Sterne am Fenster.' },
-  { role: 'atomizer', text: 'Mio teilt einen grossen Auftrag in kleine Schritte.' },
-  { role: 'crosscheck', text: 'Nao vergleicht zwei Notizen Seite fuer Seite.' },
-  { role: 'static-analyst', text: 'Hana zaehlt die Kerzen im Regal.' },
+  { role: 'thinker', text: 'Sora zählt Sterne am Fenster.' },
+  { role: 'atomizer', text: 'Mio teilt einen großen Auftrag in kleine Schritte.' },
+  { role: 'crosscheck', text: 'Nao vergleicht zwei Notizen Seite für Seite.' },
+  { role: 'static-analyst', text: 'Hana zählt die Kerzen im Regal.' },
   { role: 'team-lead', text: 'Ren stapelt Kisten im Magazin.' },
   { role: 'test-agent', text: 'Rin putzt die Brille auf und setzt sich wieder.' },
-  { role: 'department-manager', text: 'Aoi prueft den Wochenplan.' },
-  { role: 'editor', text: 'Yui giesst Tee fuer die naechste Schicht ein.' },
-  { role: 'orchestrator', text: 'Kuro laesst die Lampe ueber dem Tisch stehen.' },
-  { role: 'team-lead', text: 'Ren schiebt eine Kiste zur naechsten Wand.' },
+  { role: 'department-manager', text: 'Aoi prüft den Wochenplan.' },
+  { role: 'editor', text: 'Yui gießt Tee für die nächste Schicht ein.' },
+  { role: 'orchestrator', text: 'Kuro lässt die Lampe über dem Tisch stehen.' },
+  { role: 'team-lead', text: 'Ren schiebt eine Kiste zur nächsten Wand.' },
 ]
 
 // Echte Meldungen, nach Dringlichkeit. Jede Meldung nennt eine Rolle, damit
@@ -88,12 +88,12 @@ function realNotices({ status = {}, routing = {} }) {
 
   const cooling = (routing.keys || []).filter((k) => k.cooldownMs)
   for (const key of cooling) {
-    out.push({ kind: 'warn', role: null, text: 'Schluessel ' + key.key + ' im Cooldown (' + key.cooldownMs + ' ms).' })
+    out.push({ kind: 'warn', role: null, text: 'Schlüssel ' + key.key + ' im Cooldown (' + key.cooldownMs + ' ms).' })
   }
 
   const queue = Number(status.queue) || 0
   if (queue > 0) {
-    out.push({ kind: 'warn', role: null, text: queue + (queue === 1 ? ' Auftrag' : ' Auftraege') + ' in der Queue.' })
+    out.push({ kind: 'warn', role: null, text: queue + (queue === 1 ? ' Auftrag' : ' Aufträge') + ' in der Queue.' })
   }
 
   const running = (status.runningJobs || []).length

@@ -11,7 +11,7 @@ Für einen neuen Lauf zuerst `sourceLog`/`sourceTime` in `metrics.json` auf die
 neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
 
 <!-- testmetrics:start -->
-**Aktueller Messstand (2026-12-06):** 75.534 ms · native_expected=779 PASS=756 FAIL=5 not_run=18 · rotation=9/9 · GATE fail: mission, mission.release_ready, mission.release_evidence · 214.000 ms → 75.534 ms (2,83×).
+**Aktueller Messstand (2026-12-07):** 29.149 ms · native_expected=1309 PASS=1283 FAIL=3 not_run=23 · rotation=9/9 · GATE pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt) · 214.000 ms → 29.149 ms (7,34×).
 <!-- testmetrics:end -->
 
 ## 1. Ergebnis
@@ -38,8 +38,16 @@ zitierten Läufe.
 
 **Speedup:** Die aktuelle Spanne und der aktuelle Lauf stehen im Messblock oben;
 die Tabelle nennt die einzelnen Läufe. Unabhängige Audits maßen zusätzlich
-79.991 ms und 82.147 ms. Die `GATE`-Zeile ist in allen Läufen
-`GATE    fail: mission, mission.release_ready, mission.release_evidence`.
+79.991 ms und 82.147 ms. Die `GATE`-Zeile der Läufe bis 2026-12-06 war
+`GATE    fail: mission, mission.release_ready, mission.release_evidence`; sie ist
+überholt: `mission` läuft seit dem Release-Fix grün (30/30), und der Lauf vom
+2026-12-07 endet mit `GATE    fail: modelsUi, releaseLock, routingMetrics, uiErrors,
+progression, releaseApi, …` — die vollständige Liste steht in `metrics.json`.
+
+**Hinweis zur Quelle (2026-12-07):** `merge-verify.log` und `merge-verify.time` sind
+die Quelle des Messblocks und werden bei jeder Neumessung überschrieben. Die Zeile
+„Nach Merge von main (`bb93235`)“ ist der damalige Messstand; ihr Rohlog ist durch
+den Lauf vom 2026-12-07 ersetzt.
 
 Die Suite-Zeiten im sequenziellen Lauf sind die Summe der `### <suite> <ms>ms`-
 Kopfzeilen; sie ist mit 212,3 s praktisch deckungsgleich mit den 214 s der alten

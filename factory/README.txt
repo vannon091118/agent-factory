@@ -5,7 +5,7 @@ Hier liegen die Bausteine, die der Daemon liest:
 
   roles/       28 Rollenprompts (inkl. atomizer, department-manager, team-lead; Zeile 1: SKILLS:, Zeile 3: {{"Skillinhalt"}})
   contracts/   output.json — Pflichtfelder und Status des CONTRACT-Blocks
-  jobs/        24 Auftragsvorlagen (Feldnamen muessen zum Rollenprompt passen)
+  jobs/        28 Auftragsvorlagen (Feldnamen muessen zum Rollenprompt passen)
   .env         Schluessel (gitignored), wird nur serverseitig gelesen
 
 Die Skills liegen kanonisch eine Ebene hoeher in `skill/`; die Rollen nennen
@@ -46,7 +46,10 @@ routing.fallback im Trace. Eine statische Fallback-Liste gibt es nicht mehr. Key
 Provider (ollama, lmstudio) sind seit S2 gleichberechtigte Kandidaten: eine Regel
 (routableProvider) fuer Scan und Ausfuehrung, kein Authorization-Header. Ein gesperrter
 Key beendet den Versuch nicht: erst die naechste Route, bei erschoepfter Kette ein
-begrenzter Warteversuch (config.keyWaitMs, Default 5000 ms), danach der Fehler.
+begrenzter Warteversuch. Gewartet wird `min(retryAfterMs, keyWaitMs)`; `keyWaitMs`
+ist die Obergrenze (Default 60000, Override `FACTORY_KEY_WAIT_MS`), keine feste
+5000-ms-Zahl. Danach der Fehler mit Grund (`factory/lib/llm/keys.mjs:34-35`,
+`factory/lib/llm.mjs:138-148`).
 Gelernt wird aus dem Job-Ledger: jobs ist die Quelle, model_scores die Ableitung
 (job-ledger.mjs, recordJobOutcome, rebuildModelScores). quality kommt aus dem
 Job-Ergebnis; contractValidity ist die sechste Vektor-Dimension,
@@ -57,8 +60,11 @@ Kandidaten; bei nur einer Route bleibt der Format-Retry auf ihr.
 Das Board ist Pflicht: jeder Job schreibt vor dem Start agent_status=working und am Ende
 den CONTRACT.board-Status; der naechste Prompt liest Status, offene Aufgaben und Threads.
 Der Orchestrator haelt einen Heartbeat (Default 30 s), ist die persistente Default-Instanz
-und schiebt autonome Missionen (Planung bis Endabnahme) weiter; ein Push ohne Repo/Freigabe
-bleibt blockiert. Denker/Atomizer bleiben optionale Rollen.
+und schiebt autonome Missionen (Planung bis Endabnahme) weiter. Ein Push ohne Remote
+beendet die Mission lokal (`push: skipped`, "Kein Git-Remote konfiguriert; lokal
+abgeschlossen"); ohne Git-Repository oder ohne Freigabe bleibt sie blockiert
+(`factory/lib/release-service.mjs:89-92,112,126,301-303`). Denker/Atomizer bleiben
+optionale Rollen.
 Mehrere Schluessel als kommagetrennte Liste. Nummerierte Varianten (NVIDIA_API_KEY_2)
 werden nicht automatisch gelesen — sie muessen in NVIDIA_API_KEYS stehen.
 Zusaetzliche Quelle: Docker-Secrets unter /run/secrets/<ENV_NAME>.

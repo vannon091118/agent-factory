@@ -5,6 +5,9 @@ Testausgabe und keine Codezeile; es sagt, welche Zahl was bedeutet, wie man
 sieht, dass eine Änderung geholfen hat, und was ausdrücklich nicht gewichtet
 ist.
 
+Stand: 2026-12-07. Weicht dieser Stand vom Code ab, ist der Code die Wahrheit
+und dieses Dokument der Fehler.
+
 ## P0 — Vision
 
 Ein Gewicht ist eine **Entscheidung mit Beweis**, keine Dekoration. Wer ein
@@ -136,7 +139,7 @@ Schwellen stehen in `ESCALATION` und werden von `escalationLevel()` gelesen:
 ### Belege
 
 ```bash
-npm run test:weights      # 35 deterministische Prüfungen
+npm run test:weights      # 41 deterministische Prüfungen
 npm run test:sessions     # Digest-Rang und Budget
 npm run test:models:ui    # ehrliches Label im Drawer
 npm run test:routing      # unveränderte Rangfolge
@@ -148,13 +151,16 @@ Der volle `npm test` läuft am 06.12.2026 mit dem parallelen Runner (4 Worker).
 Den aktuellen Stand (Wandzeit, Totals, Gate, Rotation) nennt der
 [Messblock](audits/testkette/runner-messung.md), maschinenlesbar in
 [`metrics.json`](audits/testkette/metrics.json). Die 214 s des seriellen Laufs
-sind die historische Baseline. Rot sind `mission` (`mission.release_ready`, `mission.release_evidence`; das
-Release-Gate blockt
-ohne Git-Remote, `release-service.mjs:99-107` — ein Lauf mit echtem Remote ist nicht
-belegt), `release.branch_binding` (kein `gh`) und `release-api` (kein Chromium); die
-letzten zwei sind geprobte Umgebungslücken. Der frühere 429-Verdacht war eine
-veraltete Testannahme (siehe `MILESTONES.md`). Der frühere Stand
-`PASS=300 FAIL=8` ist überholt; der Gewichtsteil meldet `weights=40/40`.
+sind die historische Baseline. Der Gate-String dieses Messstands lautet
+`fail: mission, mission.release_ready, mission.release_evidence`. Die damals
+genannte Ursache „kein Git-Remote" ist überholt: ohne Remote wird der Push als
+`skipped` verbucht, statt die Mission zu blockieren
+(`factory/lib/release-service.mjs:302`: „Kein Git-Remote konfiguriert; lokal
+abgeschlossen"). Ein Lauf mit echtem GitHub-Remote bleibt unbelegt; `gh` und
+Chromium fehlen in dieser Umgebung und bleiben geprobte Umgebungslücken.
+Der frühere 429-Verdacht war eine veraltete Testannahme (siehe
+`MILESTONES.md`). Gesamtzahlen stehen nur im Messblock; der Gewichtsteil meldet
+`weights=41/41` (`EXPECTED.weights` in `factory/test/suites.mjs`).
 Messung und Logs: `docs/audits/testkette/runner-messung.md`.
 
 ### Benchmark (echter Lauf, 2026-12-06)
@@ -181,13 +187,16 @@ tatsächlich; +0.27 ist kein Placebo. Kalibriert halbiert die Dauer (−52.6 %),
 hebt die Erfolgsrate um 50 Prozentpunkte und senkt die Tokens um 47.6 %
 gegenüber neutral.
 
-Der unbequeme Befund: **neutral routet falsch**, obwohl die Job-Evidenz klar
-für `super` spricht. Der gelernte Vektor bewertet Provider-Versuche (inklusive
-Contract-Retries) und Geschwindigkeit, nicht Job-Erfolg; deshalb gewinnt das
-schnellere, unzuverlässigere Modell. Das Gewicht ist derzeit der einzige
-Korrekturhebel. Nachweis: `docs/benchmarks/weights-benchmark.md` und `.json`.
+Der unbequeme Befund aus diesem Messstand: **neutral routet falsch**, obwohl
+die Job-Evidenz klar für `super` spricht. Damals bewertete der gelernte Vektor
+Provider-Versuche (inklusive Contract-Retries) und Geschwindigkeit, nicht
+Job-Erfolg; deshalb gewann das schnellere, unzuverlässigere Modell. Seit S4
+liest der Vektor Job-Ergebnisse (`factory/lib/job-ledger.mjs`) statt Versuche.
+Der Benchmark wurde nach diesem Wechsel **nicht** wiederholt; „neutral routet
+falsch" beschreibt deshalb den Messstand vom 06.12.2026, nicht den heutigen
+Code. Nachweis: `docs/benchmarks/weights-benchmark.md` und `.json`.
 
-### Nicht umgesetzt — ausdrücklich
+### Nicht umgesetzt — ausdrücklich (Stand 07.12.2026)
 
 - **Kein Circuit-Breaker je Modell.** 5xx eskaliert, aber ein dauerhaft
   kaputtes Modell wird nicht für N Minuten gesperrt.
@@ -202,10 +211,13 @@ Korrekturhebel. Nachweis: `docs/benchmarks/weights-benchmark.md` und `.json`.
 - **Routing-Strafen altern nicht.** `errorPressure` und `peakTokens` sind
   Lebenszeitwerte. Der Vorschlag (Rezenz statt Lebenszeit) ist bewusst offen,
   weil er die Rangfolge und damit bestehende Tests ändert.
-- **Der Vektor misst Provider-Versuche, nicht Job-Erfolg.** Der Benchmark zeigt:
-  neutral wählt `lightning` (57 % Job-Erfolg) gegen `super` (88 %). Ein Ledger
-  auf Job-Ebene wäre die saubere Korrektur; sie ist nicht in diesem Schnitt,
-  weil sie die gelernte Rangfolge und bestehende Routing-Tests ändert.
+- **Inzwischen erledigt (S4): der Vektor misst Job-Erfolg, nicht
+  Provider-Versuche.** Der Benchmark zeigte damals: neutral wählt `lightning`
+  (57 % Job-Erfolg) gegen `super` (88 %). Quelle ist heute
+  `factory/lib/job-ledger.mjs`; `recordJobOutcome()`/`rebuildModelScores()`
+  stehen in `factory/lib/scoring/ledger.mjs`, `contractValidity` ist die sechste
+  Dimension (`factory/lib/routing-policy.mjs`). Der Benchmark wurde nach diesem
+  Wechsel nicht wiederholt.
 
 ## Abnahmeschwellen
 
