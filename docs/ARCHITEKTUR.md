@@ -141,16 +141,16 @@ verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1285 Zeilen, aufgeteilt in 6 Blöcke:
+1290 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
 | `init()` | 90–183 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
 | `heartbeat()` | 188–213 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob(job)` | 238–1026 | 789 Zeilen Job-Lebenszyklus |
-| `pump()` | 1091–1263 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1268–1270 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1272–1285 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `runJob(job)` | 238–1031 | 789 Zeilen Job-Lebenszyklus |
+| `pump()` | 1096–1268 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1273–1275 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1277–1290 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
