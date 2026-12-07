@@ -22,6 +22,7 @@ const ok = (name, condition, detail = '') => {
 const elements = {
   graph: { innerHTML: '', textContent: '' },
   'net-hint': { innerHTML: '', textContent: '' },
+  'smart-router-graph': { innerHTML: '', dataset: {} },
 }
 globalThis.document = { getElementById: (id) => elements[id] || null }
 globalThis.window = { document: globalThis.document }
@@ -29,6 +30,7 @@ globalThis.window = { document: globalThis.document }
 register(new URL('./ui-app-loader.mjs', import.meta.url))
 const { renderGraph } = await import('../ui/graph.js')
 const { buildSmartRouterScene } = await import('../ui/smart-router-scene.js')
+const { renderSmartRouterGraph } = await import('../ui/panels.js')
 
 const count = (text, needle) => String(text).split(needle).length - 1
 const svg = () => elements.graph.innerHTML
@@ -322,6 +324,37 @@ const smartFallback = buildSmartRouterScene({}, {}, [], { now: 0 })
 ok('graph.smart_router_empty_fallback',
   smartFallback.providerNodes.length === 1 && smartFallback.keyNodes.length === 0 &&
   smartFallback.gateNode.title === 'Policy-Gate', 'fehlende Strategy wird nicht erfunden')
+
+
+elements['smart-router-graph'].dataset = {}
+elements['smart-router-graph'].innerHTML = ''
+renderSmartRouterGraph(
+  smartRouting,
+  { jobs: [job('route-job', 'editor', { task: 'Router Stage Integration' })], missions: { current: { goal: 'UI ergänzen' } } },
+  {
+    active: 'nvidia',
+    providers: [{
+      id: 'nvidia',
+      name: '<NVIDIA>',
+      defaultModel: 'nvidia/test-model',
+      keyCount: 1,
+      models: [{ id: 'nvidia/test-model', weight: 1.5, free: false }],
+    }],
+  },
+  [{ id: 12, type: 'routing.fallback', t: '2026-12-07T06:00:00.000Z', payload: { reason: 'rpm_limit', provider: 'nvidia' } }],
+)
+const routerSvgMarkup = elements['smart-router-graph'].innerHTML
+ok('graph.smart_router_svg_nodes',
+  routerSvgMarkup.includes('AKTIVER PROVIDER') && routerSvgMarkup.includes('KEY-SLOT') &&
+  routerSvgMarkup.includes('31/40 rpm') && routerSvgMarkup.includes('Policy-Gate'),
+  'Provider, Key, Kapazität und Policy sichtbar')
+ok('graph.smart_router_trace_strip',
+  routerSvgMarkup.includes('LETZTES SIGNAL') && routerSvgMarkup.includes('routing.fallback') &&
+  routerSvgMarkup.includes('rpm_limit'),
+  'neuestes Routing-Ereignis sichtbar')
+ok('graph.smart_router_dynamic_text_escaped',
+  routerSvgMarkup.includes('&lt;NVIDIA&gt;') && !routerSvgMarkup.includes('<NVIDIA>'),
+  'Provider-Metadaten bleiben HTML-sicher')
 
 if (failed) {
   console.log(`Graph-Pruefungen rot: ${failed} FAIL`)

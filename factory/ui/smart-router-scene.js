@@ -1,5 +1,5 @@
-// Reine Szenen- und Topologiemodelle fuer den ausgelagerten Smart Router Graph.
-// Kein DOM, kein React — wird von SmartRouterGraph.jsx, panels.js und Tests geteilt.
+// Reine Szenen- und Topologiemodelle fuer die produktive Smart-Router-Buehne.
+// Kein DOM, keine UI-Abhaengigkeit; Panels und Tests teilen dieselbe Szenenlogik.
 import { shortTask } from './graph-geometry.js'
 
 export const SR_W = 980

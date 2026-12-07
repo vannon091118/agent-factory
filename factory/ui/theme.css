@@ -2462,3 +2462,5 @@ html[data-performance="not"] #m-running.scheduler-counter-delta { animation: non
 @keyframes sr-flow { to { stroke-dashoffset: -32; } }
 @media (prefers-reduced-motion: reduce) { .sr-edge.is-flow { animation: none; stroke-dasharray: none; } }
 html[data-motion="reduced"] .sr-edge.is-flow, html[data-performance="not"] .sr-edge.is-flow { animation: none; stroke-dasharray: none; }
+
+.sr-event { fill: var(--muted); font: 9px var(--mono); }
