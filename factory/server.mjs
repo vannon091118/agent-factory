@@ -10,6 +10,7 @@ import { ROOT } from './lib/store.mjs'
 import { init, shutdown } from './lib/orchestrator.mjs'
 import { trace } from './lib/trace.mjs'
 import { syncCapabilityRegistry } from './lib/capability-store.mjs'
+import { purgeExpiredSessions } from './lib/session-repo.mjs'
 import { json, statusFor } from './lib/http.mjs'
 import {
   PORT, HOST, TOKEN, EXPOSED_BIND, TOKEN_ENFORCED, ALLOW_INSECURE_BIND,
@@ -44,7 +45,11 @@ async function handle(req, res) {
   // GitHub und kann keinen Token setzen; auf Loopback bleibt er ohnehin frei.
   const githubRead = route.startsWith('/api/github/') && !route.startsWith('/api/github/oauth/callback')
   const identityRead = route === '/api/identities' || (route.startsWith('/api/identities/') && route.endsWith('/pool'))
-  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || identityRead || agentProgressionRead || githubRead
+  // Freigaben, Contract-Antraege und Reasoning-Statistik verraten Kommandos,
+  // Workspace-Grenzen und Modellverhalten. Sie sind keine oeffentlichen
+  // Statuszahlen und gehoeren auf einer exponierten Bindung hinter den Token.
+  const controlRead = route === '/api/permissions' || route === '/api/contract-requests' || route === '/api/reasoning'
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || identityRead || agentProgressionRead || githubRead || controlRead
   if (!mutating && protectedRead) requireToken(req)
 
   const ctx = { req, res, url, route }
@@ -94,6 +99,15 @@ if (process.argv.includes('--ensure')) {
 }
 
 await init()
+// Die Archivfrist ist persistiert; dieser Lauf setzt sie beim Start durch und
+// nicht erst, wenn jemand die Session-Liste oeffnet. Ein Fehler darf den
+// Daemon nicht blockieren, die naechste Liste/Purge-Runde versucht es erneut.
+try {
+  const purged = purgeExpiredSessions()
+  if (purged.length) await trace('session.purge', { deleted: purged.length, ids: purged.slice(0, 20) })
+} catch (error) {
+  await trace('session.purge_error', { error: error.message })
+}
 // Der persistente Capability-Snapshot wird beim Start aus den versionierten
 // Provider-Profilen aktualisiert. Fehler blockieren den Daemon nicht: die
 // Laufzeitaufloesung in providers.mjs hat ohnehin konservative Defaults.

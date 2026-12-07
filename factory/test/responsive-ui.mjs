@@ -98,6 +98,7 @@ const probe = async (width, height, pathname = '/klassik') => {
   const page = await browser.newPage({ viewport: { width, height } })
   await page.goto(BASE + pathname, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('.sub', { state: 'attached' })
+  await page.evaluate(() => document.fonts.ready).catch(() => {})
   await page.waitForTimeout(300)
   const metrics = await page.evaluate(() => {
     const sub = document.querySelector('.sub')
@@ -111,6 +112,7 @@ const probe = async (width, height, pathname = '/klassik') => {
     return {
       display: style.display,
       fontFamily: style.fontFamily,
+      fontLoaded: document.fonts.check('italic 11px "Plus Jakarta Sans"'),
       fontStyle: style.fontStyle,
       fontSize: style.fontSize,
       sub: box(sub),
@@ -179,7 +181,8 @@ try {
     mobile.display !== 'none' &&
     mobile.fontStyle === 'italic' &&
     mobile.fontSize === '11px' &&
-    /serif/i.test(mobile.fontFamily) &&
+    /Plus Jakarta Sans/i.test(mobile.fontFamily) &&
+    mobile.fontLoaded &&
     mobile.sub.width > 0 && mobile.sub.height > 0 &&
     mobile.sub.left >= 0 && mobile.sub.right <= mobile.viewport + 0.5 &&
     !mobile.clipped,

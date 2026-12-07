@@ -9,6 +9,7 @@ export function SessionsPanel({ store }) {
   const [nameInput, setNameInput] = useState('')
 
   const activeCount = sessions.filter((s) => s.state === 'active').length
+  const archivedCount = sessions.filter((s) => s.state !== 'active').length
   const turnsOf = (id) => jobs.filter((job) => job.sessionId === id).slice(0, 4)
 
   const handleSubmit = async (e) => {
@@ -30,7 +31,7 @@ export function SessionsPanel({ store }) {
     <section className="panel chats" id="p-chats">
       <div className="phead">
         <h2>Sessions</h2>
-        <span className="hint" id="chat-count">{sessions.length} · {activeCount} aktiv</span>
+        <span className="hint" id="chat-count">{sessions.length} · {activeCount} aktiv · {archivedCount} Archiv</span>
       </div>
       <VirtualList
         id="chats"
@@ -63,7 +64,7 @@ export function SessionsPanel({ store }) {
             >
               <div className="chat-top">
                 <span className="chat-name">{s.name}</span>
-                <span className="chat-meta">{s.state === 'closed' ? 'zu' : 'aktiv'}</span>
+                <span className="chat-meta">{s.state === 'active' ? 'aktiv' : `Archiv · ${s.daysLeft ?? 0} T`}</span>
               </div>
               <div className="chat-meta">
                 {s.project || 'ohne Projekt'} · {Number(s.jobs || 0)} Turns · {fmtTime(s.updatedAt)}

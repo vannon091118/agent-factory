@@ -10,6 +10,12 @@ import { noteScore } from './weighting.mjs'
 const DEFAULT_BUDGET = 64000
 const MAX_NOTE_BYTES = 1600
 const MAX_DIGEST_BYTES = 32000
+export const ARCHIVE_RETENTION_DAYS = 30
+const ARCHIVE_RETENTION_MS = ARCHIVE_RETENTION_DAYS * 24 * 60 * 60 * 1000
+
+export function archiveDeadline(now = new Date()) {
+  return new Date(now.getTime() + ARCHIVE_RETENTION_MS).toISOString()
+}
 
 const statusWeight = (status) => {
   if (status === 'complete') return 1
@@ -37,6 +43,14 @@ function sessionFromRow(row) {
     project: row.project,
     workspace: row.workspace || '',
     state: row.state,
+    archivedAt: row.archived_at || null,
+    purgeAfter: row.purge_after || null,
+    retentionDays: ARCHIVE_RETENTION_DAYS,
+    // Nur eine Anzeige, keine Loeschwahrheit: geloescht wird beim Purge-Lauf
+    // anhand purge_after, nicht anhand dieser gerundeten Zahl.
+    daysLeft: row.purge_after && Number.isFinite(Date.parse(row.purge_after))
+      ? Math.max(0, Math.ceil((Date.parse(row.purge_after) - Date.now()) / (24 * 60 * 60 * 1000)))
+      : null,
     budgetBytes: Number(row.budget_bytes),
     skillOutjob: Number(row.skill_outjob || 0) === 1,
     bytes: Number(notes?.bytes || 0),
@@ -97,11 +111,98 @@ export function getSession(id) {
   return sessionFromRow(get('SELECT * FROM sessions WHERE id = ?', id))
 }
 
+// Schliessen ist seit dem Archiv-Lifecycle dasselbe wie Archivieren. Der alte
+// Zustand 'closed' bleibt lesbar, wird aber nicht mehr neu geschrieben.
 export function closeSession(id) {
+  return archiveSession(id)
+}
+
+export function archiveSession(id) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
-  run('UPDATE sessions SET state = ?, updated_at = ? WHERE id = ?', 'closed', nowIso(), id)
+  if (row.state === 'archived') return getSession(id)
+  const activeJob = get(
+    `SELECT id FROM jobs WHERE session_id = ? AND state IN ('queued', 'waiting', 'running') LIMIT 1`,
+    id,
+  )
+  if (activeJob) {
+    throw Object.assign(
+      new Error('Session hat noch aktive Auftraege; erst abbrechen oder abschliessen'),
+      { code: 'conflict' },
+    )
+  }
+  const at = nowIso()
+  const purgeAfter = archiveDeadline(new Date(at))
+  run(
+    'UPDATE sessions SET state = ?, archived_at = ?, purge_after = ?, updated_at = ? WHERE id = ?',
+    'archived', at, purgeAfter, at, id,
+  )
   return getSession(id)
+}
+
+export function restoreSession(id) {
+  const row = get('SELECT * FROM sessions WHERE id = ?', id)
+  if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
+  if (!['archived', 'closed'].includes(row.state)) return getSession(id)
+  run(
+    "UPDATE sessions SET state = 'active', archived_at = NULL, purge_after = NULL, updated_at = ? WHERE id = ?",
+    nowIso(), id,
+  )
+  return getSession(id)
+}
+
+// Hartes Loeschen von Gespraech und Arbeit einer Session. Der Workspace wird
+// ausschliesslich aus der Registry gelesen; hier wird kein Pfad angefasst und
+// keine Projektdatei entfernt. Releases bleiben als Projekt-Audit bestehen.
+export function deleteSession(id) {
+  const row = get('SELECT * FROM sessions WHERE id = ?', id)
+  if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
+  const activeJob = get(
+    `SELECT id FROM jobs WHERE session_id = ? AND state IN ('queued', 'waiting', 'running') LIMIT 1`,
+    id,
+  )
+  if (activeJob) {
+    throw Object.assign(
+      new Error('Session hat noch aktive Auftraege; erst abbrechen oder abschliessen'),
+      { code: 'conflict' },
+    )
+  }
+  const deleted = tx(() => {
+    run('DELETE FROM session_messages WHERE session_id = ?', id)
+    run('DELETE FROM session_notes WHERE session_id = ?', id)
+    run('DELETE FROM job_inbox WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
+    run('DELETE FROM job_waits WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
+    run('DELETE FROM jobs WHERE session_id = ?', id)
+    run('DELETE FROM mission_reports WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)
+    run('DELETE FROM mission_stages WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)
+    run('DELETE FROM mission_steps WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)
+    run('DELETE FROM missions WHERE session_id = ?', id)
+    run('DELETE FROM permission_requests WHERE session_id = ?', id)
+    run('DELETE FROM tool_grants WHERE session_id = ?', id)
+    run('DELETE FROM contract_requests WHERE session_id = ?', id)
+    run('DELETE FROM sessions WHERE id = ?', id)
+    return true
+  })
+  if (!deleted) throw Object.assign(new Error('Session konnte nicht geloescht werden'), { code: 'not_found' })
+  return { id, deleted: true, workspaceUntouched: row.workspace || null }
+}
+
+// Wird beim Start und im Heartbeat aufgerufen. Die Frist ist die einzige
+// Loeschwahrheit; eine Session ohne purge_after wird nie automatisch entfernt.
+export function purgeExpiredSessions(now = new Date()) {
+  const at = now.toISOString()
+  const rows = all(
+    "SELECT id FROM sessions WHERE state IN ('archived', 'closed') AND purge_after IS NOT NULL AND purge_after <= ?",
+    at,
+  )
+  const deleted = []
+  for (const row of rows) {
+    try {
+      deleteSession(row.id)
+      deleted.push(row.id)
+    } catch {}
+  }
+  return deleted
 }
 
 // Ein Digest ist absichtlich kleiner als das Session-Budget: er wird bei jedem
@@ -369,4 +470,38 @@ export function readSessionNote(id, { sessionId = null } = {}) {
 
 export function sessionCount() {
   return Number(get('SELECT COUNT(*) AS n FROM sessions')?.n || 0)
+}
+
+// Der Direktkanal ist Verlauf, kein Prompt-Digest: er wird vollstaendig und in
+// Reihenfolge geliefert. meta traegt Lane/Modell/Usage als JSON, damit die UI
+// spaeter dieselbe Nachricht zeigen kann, ohne sie neu zu erfinden.
+export function appendSessionMessage({ sessionId, role, body, meta = {} } = {}) {
+  if (!sessionId || !get('SELECT 1 AS x FROM sessions WHERE id = ?', sessionId)) return null
+  const text = String(body || '')
+  if (!text) return null
+  const id = newId('msg')
+  const at = nowIso()
+  run(
+    'INSERT INTO session_messages(id, session_id, role, body, meta, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    id, sessionId, String(role || 'assistant'), text.slice(0, 60000), JSON.stringify(meta || {}).slice(0, 20000), at,
+  )
+  return { id, sessionId, role, body: text, meta, createdAt: at }
+}
+
+export function listSessionMessages(sessionId, limit = 200) {
+  return all(
+    'SELECT * FROM session_messages WHERE session_id = ? ORDER BY created_at ASC, rowid ASC LIMIT ?',
+    sessionId, Math.max(1, Math.min(1000, Number(limit) || 200)),
+  ).map((row) => {
+    let meta = {}
+    try { meta = JSON.parse(row.meta || '{}') } catch {}
+    return {
+      id: row.id,
+      sessionId: row.session_id,
+      role: row.role,
+      body: row.body,
+      meta,
+      createdAt: row.created_at,
+    }
+  })
 }

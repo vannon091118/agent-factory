@@ -208,18 +208,44 @@ export async function runGitCommit(release, message, snapshotOverride = null) {
   return { commitSha: sha, skipped: false, output: committed.stdout }
 }
 
+export function pushVerificationProblem(remoteSha, localSha) {
+  if (!remoteSha || !localSha) return `Remote ${remoteSha || '?'} != lokal ${localSha || '?'}`
+  if (remoteSha !== localSha) return `Remote ${remoteSha} != lokal ${localSha}`
+  return ''
+}
+
 export async function runGitPush(release) {
   const snap = await snapshot()
   if (!snap.repo || !snap.remoteUrl) throw blocked('Kein Git-Remote konfiguriert')
   if (snap.branch === 'HEAD') throw blocked('Detached HEAD: kein Push ohne Branch')
   if (!release.branch || snap.branch !== release.branch) throw blocked(`Branch hat sich seit der Freigabe geaendert (${release.branch || '?'} -> ${snap.branch}); bitte neu vorbereiten`)
   if (release.remote && snap.remote !== release.remote) throw blocked('Remote hat sich seit der Freigabe geaendert; bitte neu vorbereiten')
+  const localSha = (await git(['rev-parse', 'HEAD'])).stdout
   const upstream = await git(['rev-parse', '--abbrev-ref', '@{u}'], { allowFailure: true })
   const args = upstream.ok
     ? ['push', '--porcelain', snap.remote, release.branch]
     : ['push', '--porcelain', '--set-upstream', snap.remote, release.branch]
   const pushed = await git(args)
-  return { branch: release.branch, remote: snap.remote, output: pushed.stdout, upstream: upstream.ok }
+  // Ein Exit-Code ist nur die Behauptung des lokalen git-Prozesses. Der
+  // tatsaechliche Remote-Stand wird separat gelesen und gegen HEAD geprueft —
+  // sonst wuerde ein stiller Hook-/Proxy-Fehlschlag als erfolgreicher Push
+  // im Release stehen. `ls-remote` ist read-only und braucht keinen Fetch.
+  const remoteRef = await git(['ls-remote', '--heads', snap.remote, release.branch], { allowFailure: true })
+  if (!remoteRef.ok || !remoteRef.stdout) {
+    throw blocked(`Push nicht verifiziert: Remote-Ref ${snap.remote}/${release.branch} ist nicht lesbar`)
+  }
+  const remoteSha = String(remoteRef.stdout).split(/\s+/)[0]
+  const problem = pushVerificationProblem(remoteSha, localSha)
+  if (problem) throw blocked(`Push nicht verifiziert: ${problem}`)
+  return {
+    branch: release.branch,
+    remote: snap.remote,
+    output: pushed.stdout,
+    upstream: upstream.ok,
+    localSha,
+    remoteSha,
+    verified: true,
+  }
 }
 
 export async function ghAvailable() {

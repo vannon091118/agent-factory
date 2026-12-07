@@ -43,7 +43,12 @@ try {
   const { createSession } = await import('../lib/session-repo.mjs')
   const { all, run } = await import('../lib/db.mjs')
   const releaseService = await import('../lib/release-service.mjs')
-  const { runGitPush, snapshot } = await import('../lib/release/git.mjs')
+  const { runGitPush, snapshot, pushVerificationProblem } = await import('../lib/release/git.mjs')
+  const { hasSuccessfulPush } = await import('../lib/release/markers.mjs')
+
+  ok('remote.mismatch_blocked', pushVerificationProblem('a'.repeat(40), 'b'.repeat(40)) !== '', 'ungleiche SHAs')
+  ok('remote.unverified_not_success', hasSuccessfulPush({ operations: [{ action: 'push', status: 'ok' }] }) === false,
+    'ok ohne verified zaehlt nicht')
 
   // Der Snapshot ist ohne Remote vollstaendig: kein Fehler, nur die Marke.
   const snap = await snapshot()
@@ -120,6 +125,30 @@ try {
   try { await runGitPush(release) } catch (error) { pushError = error }
   ok('local.push_still_guarded', pushError?.code === 'release_blocked' && /Remote/.test(pushError.message), pushError?.message || 'kein Fehler')
 
+  // Ein Push ist erst erfolgreich, wenn der Remote-SHA wirklich auf HEAD
+  // steht. Der lokale Exit-Code allein reicht nicht.
+  const BARE = path.join(TMP, 'remote.git')
+  await mkdir(BARE, { recursive: true })
+  git(['init', '--bare'], BARE)
+  git(['remote', 'add', 'origin', BARE])
+  await writeFile(path.join(REPO, 'app.txt'), 'one\ntwo\nthree\n')
+  const pushSession = createSession({ name: 'Release-Push-Verify', project: 'release' })
+  run(
+    `INSERT INTO jobs(id, role, task, state, exit, session_id, contract, created_at)
+     VALUES (?, ?, ?, 'complete', 0, ?, ?, ?)`,
+    'release-push-job', 'editor', 'Push-Aenderung', pushSession.id,
+    JSON.stringify({ role: 'editor', status: 'complete', evidence: [{ path: 'app.txt', line: 1 }] }),
+    new Date().toISOString(),
+  )
+  const pushRelease = await releaseService.prepareSessionRelease(pushSession.id)
+  const approvedPush = await releaseService.approveRelease(pushRelease.id, { actions: ['commit', 'push'] })
+  const verifiedPush = (approvedPush?.operations || []).find((entry) => entry.action === 'push')
+  const localHead = git(['rev-parse', 'HEAD'])
+  const remoteHead = git(['rev-parse', 'main'], BARE)
+  ok('remote.push_verified', verifiedPush?.status === 'ok' && verifiedPush?.verified === true && verifiedPush?.remoteSha === localHead,
+    JSON.stringify({ status: verifiedPush?.status, verified: verifiedPush?.verified, remoteSha: verifiedPush?.remoteSha?.slice(0, 8) }))
+  ok('remote.ref_matches_head', remoteHead === localHead, `${remoteHead.slice(0, 8)} = ${localHead.slice(0, 8)}`)
+
   // Ein Ordner ohne `.git` ist kein Release-Ziel und bleibt blockiert.
   process.env.FACTORY_RELEASE_ROOT = EMPTY
   const noRepo = await releaseService.prepareMissionRelease({
@@ -138,4 +167,4 @@ if (failed) {
   console.log(`${failed} Pruefung(en) rot`)
   process.exit(1)
 }
-console.log('Lokales Release ohne Remote gruen (Commit statt Block, Push uebersprungen)')
+console.log('Release-Pfad gruen (lokal ohne Remote, Push mit verifiziertem Remote-SHA)')

@@ -25,6 +25,7 @@ export default defineConfig(({ command }) => {
         { find: '/ui/domain.js', replacement: path.resolve(ROOT, 'factory/shared/domain.mjs') },
         { find: '/ui/release-domain.js', replacement: path.resolve(ROOT, 'factory/lib/domain/release.mjs') },
         { find: '/ui/weights.js', replacement: path.resolve(ROOT, 'factory/lib/weighting.mjs') },
+        { find: '/ui/guild-icons.js', replacement: path.resolve(ROOT, 'factory/shared/guild-icons.mjs') },
         { find: /^\/ui\/(.+)$/, replacement: path.resolve(ROOT, 'factory/ui') + '/$1' },
       ],
     },

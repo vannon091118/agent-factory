@@ -7,6 +7,7 @@ import { DOMAIN_META, DOMAIN_KEYWORDS } from './catalog.mjs'
 import { cleanPlainText } from './shared.mjs'
 import { hydrateSkillRow } from './fusion.mjs'
 import { resolvePoolCapacity, classifyWorkDomain } from './classify.mjs'
+import { detectWorkSpecialization } from './specializations.mjs'
 import { sanitizeSkillDirective, sanitizeSkillPromptLabel } from './sanitize.mjs'
 export function matchAndInjectSkillsForJob(job, agentId) {
   if (!job?.id || !agentId || String(job.jobKind || 'work') === 'skill_outjob') {
@@ -21,6 +22,10 @@ export function matchAndInjectSkillsForJob(job, agentId) {
   const skills = rows.map(hydrateSkillRow)
   const haystack = `${job.task || ''}\n${job.context || ''}`.toLowerCase()
   const taskDomain = classifyWorkDomain({ task: job.task, context: job.context, role: job.role })
+  const specialization = detectWorkSpecialization({
+    role: job.role, task: job.task, context: job.context,
+  })
+  const specializedKeys = new Set((specialization?.coreSkills || []).map((item) => item.key))
   const comboHistory = new Map(
     listAgentComboStats(agentId, 20).map((combo) => [combo.comboKey, combo]),
   )
@@ -47,6 +52,12 @@ export function matchAndInjectSkillsForJob(job, agentId) {
     }
     if (sk.domain === taskDomain) {
       signalScore += 3
+    }
+    if (specialization && specializedKeys.has(sk.skillKey)) {
+      signalScore += 2
+      if (!matchedTriggers.includes(specialization.label) && matchedTriggers.length < 4) {
+        matchedTriggers.push(specialization.label)
+      }
     }
     if (signalScore <= 0) continue
 

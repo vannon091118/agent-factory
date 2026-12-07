@@ -1,6 +1,7 @@
 // Eine Ansicht fuer UI/API: Provider, Modell, Base und Key-Zahlen.
 import { activeProvider, providerStatus, allKeyNames } from './providers.mjs'
-import { envSource, envStatus, envFileLabel } from './env.mjs'
+import { dataKeyList, envSource, envStatus, envFileLabel } from './env.mjs'
+import { MAX_PROVIDER_KEYS } from './keys.mjs'
 import { modelConfig } from './router.mjs'
 import { config } from './store.mjs'
 
@@ -14,6 +15,17 @@ export function configView() {
   try {
     host = new URL(model.baseUrl).host
   } catch {}
+  // total ist die Overlay-Summe ueber alle Key-Slots eines Providers. Sie ist
+  // die Zahl, gegen die add/save pruefen; effective bleibt die tatsaechliche
+  // Routing-Sicht (Prozess gewinnt).
+  const providerViews = providers.map((entry) => ({
+    ...entry,
+    total: Math.min(MAX_PROVIDER_KEYS, (entry.keyEnv || []).reduce((sum, keyName) => sum + dataKeyList(keyName).length, 0)),
+  }))
+  const keys = envStatus(allKeyNames()).map((entry) => ({
+    ...entry,
+    overlayCount: dataKeyList(entry.name).length,
+  }))
   return {
     provider: {
       id: p.id,
@@ -38,8 +50,8 @@ export function configView() {
     routeStrategy: String(process.env.FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread'),
     baseUrlHost: host,
     envFile: envFileLabel(),
-    keys: envStatus(allKeyNames()),
-    providers,
+    keys,
+    providers: providerViews,
     effective: p.keyCount,
   }
 }

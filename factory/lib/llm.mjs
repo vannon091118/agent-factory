@@ -6,6 +6,7 @@ import { createAdvance, keyWaitCapMs, resolveRoutes } from './llm/keys.mjs'
 import { buildRequest, errorBody, usageTokens } from './llm/request.mjs'
 import { runToolCalls } from './llm/tool-calls.mjs'
 import { chatResult } from './llm/result.mjs'
+import { chooseReasoningEffort, recordReasoningChoice } from './reasoning.mjs'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -230,8 +231,17 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     lastRequestBytes = requestBytes
     let response
     let status = 0
+    const lastUser = [...messages].reverse().find((msg) => msg.role === 'user')?.content || ''
+    const reasoningEffort = chooseReasoningEffort({
+      role,
+      task: String(lastUser),
+      provider: route.providerId,
+      model: route.model.id,
+      supportsThinking: route.model.capability?.supportsThinking === true,
+    })
+    recordReasoningChoice(jobId, reasoningEffort)
     try {
-      const request = buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, config })
+      const request = buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, config, reasoningEffort })
       response = await fetch(request.url, request.init)
       status = response.status
     } catch (error) {

@@ -11,9 +11,21 @@ import { deriveTeamSlots } from '/ui/l4-team.js'
 // eine echte Import-Bindung; der Re-Export bleibt fuer die oeffentliche Flaeche
 // zusaetzlich stehen. Ohne diesen Import wirft createStore() beim Aufruf
 // `ReferenceError: resolveUiMode is not defined` und der L4-Boot stirbt.
-import { resolveUiMode, visibleEvent } from '/ui/store-mode.js'
+import { resolveUiMode, visibleEvent, domainsForEvent as baseDomainsForEvent } from '/ui/store-mode.js'
 
-export { resolveUiMode, canBootReactL4, visibleEvent, domainsForEvent } from '/ui/store-mode.js'
+export { resolveUiMode, canBootReactL4, visibleEvent } from '/ui/store-mode.js'
+
+// Gilden-Ereignisse leben in derselben SSE-Wahrheit wie Progression, Status
+// und Sessions. Der Basis-Selektor bleibt modular; die Gilde wird hier
+// ergaenzt, damit ein Skill-/Job-Abschluss das Gilden-Panel mitzieht.
+export function domainsForEvent(ev) {
+  const type = String(ev?.type || '')
+  if (type.startsWith('guild.')) return ['guild', 'progression']
+  const domains = baseDomainsForEvent(ev)
+  if (type.startsWith('skill.') || type.startsWith('progression.')) return [...domains, 'guild']
+  if (['job.end', 'job.finish', 'job.failed', 'mission.complete', 'mission.done'].includes(type)) return [...domains, 'guild']
+  return domains
+}
 export { shallowEqual, computeVisibleWindow } from '/ui/store-selectors.js'
 
 export function createStore({ apiFn = api, env = globalThis } = {}) {
@@ -35,6 +47,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     sessions: [],
     workspaces: [],
     progression: null,
+    guild: { ok: true, identities: [], team: [], cap: 100, teamSize: 6, pool: { total: 0 } },
     teamSlots: [],
     selectedSessionId: '',
     selectedWorkspace: '',
@@ -165,19 +178,50 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     return next
   }
 
+  const loadChatHistory = async (id = state.selectedSessionId) => {
+    const sid = String(id || '')
+    if (!sid) { setState({ optimisticChat: [] }); return [] }
+    try {
+      const data = await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/messages')
+      if (state.selectedSessionId !== sid) return []
+      const messages = (data.messages || []).map((msg) => ({
+        id: msg.id,
+        who: msg.role === 'user' ? 'user' : 'kuro',
+        role: msg.role === 'user' ? 'user' : 'orchestrator',
+        body: msg.body,
+        text: msg.body,
+        createdAt: msg.createdAt,
+        time: String(msg.createdAt || '').slice(11, 16) || 'jetzt',
+        authorName: msg.role === 'user' ? 'Du' : 'Kuro',
+        lane: msg.meta?.lane || null,
+        status: 'sent',
+        persisted: true,
+      }))
+      setState({ optimisticChat: messages })
+      return messages
+    } catch {
+      // Ein fehlender Verlauf ist kein Grund, den Kanal zu leeren.
+      return []
+    }
+  }
+
   const selectSession = (id) => {
     sessionTouched = true
     const s = state.sessions.find((x) => x.id === id)
     setState({
       selectedSessionId: String(id || ''),
       selectedWorkspace: s ? (s.workspace || '') : state.selectedWorkspace,
+      // Ein Sessionwechsel darf nie den Verlauf der vorherigen Session als
+      // eigenen ausgeben. Erst leeren, dann den echten Verlauf laden.
+      optimisticChat: [],
     })
+    void loadChatHistory(id)
   }
 
   const ensureSession = async ({ task = '' } = {}) => {
     if (state.selectedSessionId) {
       const selected = state.sessions.find((s) => s.id === state.selectedSessionId)
-      if (selected?.state === 'closed') throw new Error('Session ist geschlossen')
+      if (selected && selected.state !== 'active') throw new Error('Session ist archiviert')
       return state.selectedSessionId
     }
     const cleaned = String(task || '').replace(/\s+/g, ' ').trim()
@@ -204,9 +248,11 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     sessionData = null,
     workspaceData = null,
     progData = state.progression,
+    guildData = state.guild,
     touchedProg = false,
     boardFetched = false,
   } = {}) => {
+    const previousSessionId = state.selectedSessionId
     const sessions = sessionData ? (sessionData.sessions || []) : state.sessions
     const workspaces = workspaceData ? (workspaceData.workspaces || []) : state.workspaces
     const roles = roleData ? (roleData.roles || []) : state.roles
@@ -283,9 +329,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       sessions,
       workspaces,
       progression: progData,
+      guild: guildData || state.guild,
       teamSlots,
       selectedSessionId,
       projectLabel,
+      // Der Verlauf wird nur beim Wechsel geladen; jeder Poll wuerde ihn mit
+      // einer aelteren Antwort ueberschreiben.
+      ...(selectedSessionId && selectedSessionId !== state.selectedSessionId ? { optimisticChat: [] } : {}),
       projectionHints,
       projectionBatchKey,
       rpmHist,
@@ -293,6 +343,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       drawer: nextDrawer,
     })
 
+    if (selectedSessionId && selectedSessionId !== previousSessionId) void loadChatHistory(selectedSessionId)
     if (status?.release) void syncReleaseSummary(status.release)
     return state
   }
@@ -308,14 +359,15 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         while (queuedDomains.size > 0) {
           const batch = new Set(queuedDomains)
           queuedDomains.clear()
-          const [status, routing, board, roleData, sessionData, workspaceData, progData] = await Promise.all([
-            batch.has('status') ? apiFn('/api/status') : Promise.resolve(state.status),
+          const [status, routing, board, roleData, sessionData, workspaceData, progData, guildData] = await Promise.all([
+            batch.has('status') ? apiFn('/api/status' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')) : Promise.resolve(state.status),
             batch.has('routing') ? apiFn('/api/routing') : Promise.resolve(state.routing),
             batch.has('board') ? apiFn('/api/board') : Promise.resolve(state.board),
             batch.has('roles') ? apiFn('/api/roles') : Promise.resolve(null),
             batch.has('sessions') ? apiFn('/api/sessions') : Promise.resolve(null),
             batch.has('workspaces') ? apiFn('/api/workspaces') : Promise.resolve(null),
             batch.has('progression') ? apiFn('/api/progression').catch(() => state.progression) : Promise.resolve(state.progression),
+            batch.has('guild') ? apiFn('/api/guild').catch(() => state.guild) : Promise.resolve(state.guild),
           ])
           applyFetchedData({
             status,
@@ -325,6 +377,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
             sessionData,
             workspaceData,
             progData,
+            guildData,
             touchedProg: batch.has('progression'),
             boardFetched: batch.has('board'),
           })
@@ -546,14 +599,15 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   }
 
   const refreshAll = async () => {
-    const [status, routing, board, roleData, sessionData, workspaceData, progData] = await Promise.all([
-      apiFn('/api/status'),
+    const [status, routing, board, roleData, sessionData, workspaceData, progData, guildData] = await Promise.all([
+      apiFn('/api/status' + (state.selectedSessionId ? '?sessionId=' + encodeURIComponent(state.selectedSessionId) : '')),
       apiFn('/api/routing'),
       apiFn('/api/board'),
       apiFn('/api/roles'),
       apiFn('/api/sessions'),
       apiFn('/api/workspaces'),
       apiFn('/api/progression').catch(() => null),
+      apiFn('/api/guild').catch(() => state.guild),
     ])
     return applyFetchedData({
       status,
@@ -563,6 +617,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       sessionData,
       workspaceData,
       progData,
+      guildData,
       touchedProg: true,
       boardFetched: true,
     })
@@ -658,6 +713,57 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     return true
   }
 
+  const archiveActiveSession = async (id = state.selectedSessionId) => {
+    const sid = String(id || '')
+    if (!sid) { showToast('Keine Session ausgewaehlt'); return false }
+    const session = state.sessions.find((s) => s.id === sid)
+    if (!globalThis.confirm?.(`Session „${session?.name || sid}“ archivieren? Sie bleibt ${30} Tage wiederherstellbar; Projektdateien bleiben unberuehrt.`)) return false
+    try {
+      await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/archive', { method: 'POST' })
+      showToast('Session archiviert · 30 Tage wiederherstellbar')
+      await refreshAll()
+      await loadChatHistory(sid)
+      return true
+    } catch (error) {
+      showToast('Archivieren fehlgeschlagen: ' + error.message)
+      return false
+    }
+  }
+
+  const restoreArchivedSession = async (id) => {
+    const sid = String(id || '')
+    if (!sid) return false
+    try {
+      await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/restore', { method: 'POST' })
+      showToast('Session wiederhergestellt')
+      await refreshAll()
+      selectSession(sid)
+      return true
+    } catch (error) {
+      showToast('Wiederherstellen fehlgeschlagen: ' + error.message)
+      return false
+    }
+  }
+
+  const deleteArchivedSession = async (id) => {
+    const sid = String(id || '')
+    if (!sid) return false
+    const session = state.sessions.find((s) => s.id === sid)
+    if (!globalThis.confirm?.(`Session „${session?.name || sid}“ endgueltig loeschen? Verlauf, Notizen und Auftraege werden entfernt. Workspace und Projektdateien bleiben unberuehrt.`)) return false
+    try {
+      await apiFn('/api/sessions/' + encodeURIComponent(sid), { method: 'DELETE' })
+      showToast('Session endgueltig geloescht')
+      if (state.selectedSessionId === sid) {
+        setState({ selectedSessionId: '', optimisticChat: [] })
+      }
+      await refreshAll()
+      return true
+    } catch (error) {
+      showToast('Loeschen fehlgeschlagen: ' + error.message)
+      return false
+    }
+  }
+
   const postBoard = async ({ body, mentions = '' }) => {
     await apiFn('/api/board', {
       method: 'POST',
@@ -704,6 +810,18 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     return sent
   }
 
+  const resumeMission = async (missionId) => {
+    if (!missionId) { showToast('Keine Mission'); return null }
+    const resumed = await apiFn('/api/missions/' + encodeURIComponent(missionId) + '/resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ note: 'Fortsetzen im Büro' }),
+    })
+    showToast('Mission fortgesetzt')
+    await refreshAll()
+    return resumed
+  }
+
   const cancelMissionJob = async (jobId) => {
     if (!jobId) { showToast('Kein aktiver Orchestrator'); return null }
     await apiFn('/api/jobs/' + encodeURIComponent(jobId) + '/cancel', {
@@ -736,11 +854,17 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   const sendOrchestratorChat = async (text) => {
     const clean = String(text || '').trim()
     if (!clean) { showToast('Nachricht fehlt'); return null }
-    const jobs = state.status?.jobs || []
+    const sid = String(state.selectedSessionId || '')
+    const jobs = (state.status?.jobs || []).filter((j) => !sid || j.sessionId === sid)
     const liveOrch = jobs.find((j) => j.role === 'orchestrator' && ['queued', 'running', 'waiting'].includes(j.state))
+    const currentMission = state.status?.missions?.current || null
+    const blockedMission = Boolean(
+      !liveOrch && currentMission && currentMission.state === 'blocked' && (!sid || currentMission.sessionId === sid),
+    )
     const optId = 'opt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)
     const entry = {
       id: optId,
+      who: 'user',
       role: 'user',
       body: clean,
       createdAt: new Date().toISOString(),
@@ -751,16 +875,69 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     try {
       let res = null
       if (liveOrch) {
-        res = await sendMissionMessage(liveOrch.id, clean)
-      } else if (state.entryMode === 'orchestrator') {
-        res = await startMission({ goal: clean })
+        // Eine Frage an Kuro darf nicht als Arbeitsauftrag in die laufende
+        // Mission tropfen. Die reine Vorschau entscheidet nur die Lane; erst
+        // danach geht entweder eine Direktantwort oder eine Mission-Nachricht
+        // raus. So bleibt die Mission fuehrend, ohne den Nutzertext als
+        // Kinderaufgabe zu spiegeln.
+        const preview = await apiFn('/api/intake/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ task: clean }),
+        })
+        if (preview.lane === 'chat') {
+          res = await apiFn('/api/intake', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task: clean, sessionId: state.selectedSessionId || null }),
+          })
+        } else {
+          res = await sendMissionMessage(liveOrch.id, clean)
+        }
       } else {
-        res = await submitJob({ role: 'orchestrator', task: clean })
+        // Der Direktkanal ist keine zweite Missionsmaschine: die Eingangsleiter
+        // entscheidet, ob Kuro antwortet, ein kurzer Job laeuft oder eine
+        // Mission startet. Die UI zeigt die Entscheidung nur an. Eine Frage
+        // darf auch bei blockierter Mission beantwortet werden; nur Arbeit
+        // wuerde einen zweiten Baum starten und wird deshalb abgewiesen.
+        if (blockedMission) {
+          const preview = await apiFn('/api/intake/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task: clean }),
+          })
+          if (preview.lane !== 'chat') {
+            setState({
+              optimisticChat: state.optimisticChat.map((m) => (m.id === optId
+                ? { ...m, status: 'error', error: 'Mission blockiert — erst im Missionspanel fortsetzen' }
+                : m)),
+            })
+            showToast('Mission blockiert — erst im Missionspanel fortsetzen')
+            return null
+          }
+        }
+        res = await apiFn('/api/intake', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ task: clean, sessionId: state.selectedSessionId || null }),
+        })
       }
       const createdJobId = res?.job?.id || res?.id || liveOrch?.id || null
-      setState({
-        optimisticChat: state.optimisticChat.map((m) => (m.id === optId ? { ...m, status: 'sent', jobId: createdJobId } : m)),
-      })
+      let nextChat = state.optimisticChat.map((m) => (m.id === optId ? { ...m, status: 'sent', jobId: createdJobId } : m))
+      if (res?.lane === 'chat' && res.reply) {
+        nextChat = [...nextChat, {
+          id: 'kuro-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          who: 'kuro',
+          role: 'orchestrator',
+          body: String(res.reply),
+          createdAt: new Date().toISOString(),
+          status: 'sent',
+          lane: 'chat',
+        }]
+      }
+      setState({ optimisticChat: nextChat.slice(-16) })
+      if (res?.lane === 'quick') showToast('Kurzer Job eingereiht')
+      if (res?.lane === 'mission') showToast('Mission gestartet')
       return res
     } catch (error) {
       setState({
@@ -1108,10 +1285,15 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     startMission,
     createSession,
     closeActiveSession,
+    archiveActiveSession,
+    restoreArchivedSession,
+    deleteArchivedSession,
+    loadChatHistory,
     postBoard,
     replyThread,
     closeThread,
     sendMissionMessage,
+    resumeMission,
     cancelMissionJob,
     setRailTab,
     setMonitorTab,

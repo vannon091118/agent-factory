@@ -1,6 +1,7 @@
 // Klassifikation und Bemessung: Arbeitsdomaene, Katalogwahl, Schwierigkeit,
 // Level-Kurve, Pool-Kapazitaet und Trigger-Vorschlaege.
 import { ROLE_AFFINITIES, DOMAIN_KEYWORDS, SKILL_CATALOG, DOMAIN_META } from './catalog.mjs'
+import { detectWorkSpecialization } from './specializations.mjs'
 import { sanitizeSkillTrigger } from './sanitize.mjs'
 import { safeParse } from './shared.mjs'
 export function roleAffinity(role) {
@@ -60,12 +61,31 @@ export function classifyWorkDomain({ task = '', context = '', contract = null, r
     }
   }
   if (bestDomain && bestScore > 0) return bestDomain
-  return stageFallback || roleAffinity(role).defaultDomain
+  const specialization = detectWorkSpecialization({ role, task, context, contract })
+  return specialization?.defaultDomain || stageFallback || roleAffinity(role).defaultDomain
 }
 
-export function selectSkillSpec(domain, { task = '', context = '', contract = null } = {}) {
-  const list = SKILL_CATALOG[domain] || SKILL_CATALOG.planning
+export function selectSkillSpec(domain, { task = '', context = '', contract = null, role = '' } = {}) {
   const haystack = `${task} ${context} ${contract?.summary || ''}`.toLowerCase()
+  const specialization = detectWorkSpecialization({ role, task, context, contract })
+  if (specialization?.coreSkills?.length) {
+    let specialized = null
+    let specializedScore = -1
+    for (const item of specialization.coreSkills) {
+      let score = item.domain === domain ? 2 : 0
+      for (const keyword of item.keywords || []) {
+        if (haystack.includes(keyword)) score += 1
+      }
+      if (score > specializedScore) {
+        specializedScore = score
+        specialized = item
+      }
+    }
+    if (specialized && specializedScore > 0) {
+      return { ...specialized, specialization: specialization.id }
+    }
+  }
+  const list = SKILL_CATALOG[domain] || SKILL_CATALOG.planning
   let best = list[0]
   let bestScore = -1
   for (const item of list) {
@@ -85,7 +105,7 @@ export function selectSkillSpec(domain, { task = '', context = '', contract = nu
     for (let i = 0; i < Math.min(haystack.length, 64); i += 1) h = (h * 31 + haystack.charCodeAt(i)) | 0
     best = list[Math.abs(h) % list.length]
   }
-  return best
+  return { ...best, specialization: specialization?.id || '' }
 }
 
 export function computeWorkDifficulty(job = {}, { isStage = false } = {}) {

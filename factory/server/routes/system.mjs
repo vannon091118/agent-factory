@@ -9,15 +9,16 @@ import { routingSnapshot } from '../../lib/router.mjs'
 import { envSource } from '../../lib/env.mjs'
 import { activeProviderId, providerStatus } from '../../lib/providers.mjs'
 import { modelScores } from '../../lib/model-router.mjs'
-import { createSession, listSessions } from '../../lib/session-repo.mjs'
+import { createSession, getSession, listSessions } from '../../lib/session-repo.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata } from '../../lib/capability-store.mjs'
 import { configView } from '../../lib/config-view.mjs'
 import { listWorkspaces } from '../../lib/workspaces.mjs'
 import {
-  deleteKey, fetchProviderModels, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
+  addKey, deleteKey, fetchProviderModels, removeKeyAt, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
 } from '../../lib/provider-settings.mjs'
 import { progressionSnapshot } from '../../lib/progression.mjs'
 import { recentSkillActivations } from '../../lib/skills.mjs'
+import { guildSnapshot } from '../../lib/guild.mjs'
 import { clampCount } from '../../shared/domain.mjs'
 
 export async function systemRoutes({ req, res, url, route }) {
@@ -38,7 +39,11 @@ export async function systemRoutes({ req, res, url, route }) {
   }
 
   if (route === '/api/status' && req.method === 'GET') {
-    json(res, 200, status())
+    const sessionId = String(url.searchParams.get('sessionId') || '').trim()
+    if (sessionId && !getSession(sessionId)) {
+      throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
+    }
+    json(res, 200, status(sessionId))
     return true
   }
 
@@ -99,6 +104,13 @@ export async function systemRoutes({ req, res, url, route }) {
     return true
   }
 
+  // Gilde: eine Lese-Schnittstelle fuer das UI-Panel. Sie synchronisiert den
+  // Modellpool und liefert nur abgeleitete Fakten, keine Key-Werte.
+  if (route === '/api/guild' && req.method === 'GET') {
+    json(res, 200, guildSnapshot())
+    return true
+  }
+
   // XP/Level stammen aus terminalen DB-/Trace-Fakten, nicht aus UI-Polls.
   if (route === '/api/progression' && req.method === 'GET') {
     json(res, 200, progressionSnapshot())
@@ -151,6 +163,20 @@ export async function systemRoutes({ req, res, url, route }) {
   if (route === '/api/config/key' && req.method === 'POST') {
     requireSameOrigin(req)
     json(res, 200, await saveKey(await bodyOf(req)))
+    return true
+  }
+
+  // Einzelne Keys: der Massen-Endpunkt bleibt fuer Kompatibilitaet, diese
+  // beiden Routen sind die Chip-Bedienung der UI (ein Key pro Feld).
+  if (route === '/api/config/key/add' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await addKey(await bodyOf(req)))
+    return true
+  }
+
+  if (route === '/api/config/key/remove' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await removeKeyAt(await bodyOf(req)))
     return true
   }
 

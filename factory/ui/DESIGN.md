@@ -6,7 +6,7 @@ Der Leitstand ist kein Dashboard. Ein Dashboard erklärt; ein Leitstand **zeigt*
 
 Farbe ist sparsam und bedeutet etwas. Ein warmes, fast papierenes Weiß trägt die Schrift; Haarlinien von der Stärke eines Atemzugs trennen die Zonen. Ein einziges Signal — ein saures Limonengrün — markiert ausschließlich Lebendiges: den laufenden Job, den offenen Ping, den frischen Eintrag. Gelb bleibt der Warnung vorbehalten, Rot dem Abbruch. Alles andere ist Stille. Wer eine Farbe hinzufügt, muss eine andere entfernen; die Palette ist ein Kontingent, kein Werkzeugkasten. Diese Disziplin ist der teuerste Teil der Arbeit und der einzige, der auffällt, wenn man sie verletzt.
 
-Die Typografie arbeitet in zwei Stimmen; die Sans bleibt den Namensschildern der Bühne. Eine schmale, gesperrte Monospace trägt die Daten: Kennungen, Zähler, Pfade, Zeiten. Eine ruhige Serif trägt die großen Zahlen und die wenigen Wörter, die man aus drei Metern lesen soll. Zwischen beiden liegt ein präzise kalibrierter Sprung — nicht größer als nötig, nie so klein, dass er zufällig wirkt. Mikro-Beschriftungen sind winzig, in Versalien, weit gesperrt; sie flüstern, damit die Zahlen sprechen können. Jede Zeile sitzt auf einem gemeinsamen Grundraster, jede Spalte hat eine definierte Kante. Diese Ausrichtung ist unsichtbar, bis sie fehlt.
+Die Typografie arbeitet in drei Stimmen, alle aus derselben B-Werkstatt: Plus Jakarta Sans trägt Fließtext, Labels und die Namensschilder der Bühne; JetBrains Mono trägt die Daten — Kennungen, Zähler, Pfade, Zeiten; Cinzel trägt die Marke, Panel-Titel und die großen Zahlen, die man aus drei Metern lesen soll. Zwischen ihnen liegt ein präzise kalibrierter Sprung — nicht größer als nötig, nie so klein, dass er zufällig wirkt. Mikro-Beschriftungen sind winzig, in Versalien, weit gesperrt; sie flüstern, damit die Zahlen sprechen können. Jede Zeile sitzt auf einem gemeinsamen Grundraster, jede Spalte hat eine definierte Kante. Diese Ausrichtung ist unsichtbar, bis sie fehlt.
 
 Bewegung entsteht aus Ereignissen, nicht aus Dekoration. Ein neuer Eintrag gleitet nicht ein, er **erscheint** und verglüht in wenigen Sekunden von Signalgrün zu Papierweiß. Zähler springen nicht, sie zählen. Ein Puls am Statuspunkt ist der einzige erlaubte Herzschlag, und er wird langsamer, wenn nichts passiert. Wer die Oberfläche eine Minute beobachtet, soll ohne Legende wissen, ob das System atmet. Jede Animation dauert höchstens einen Augenblick und endet von selbst; nichts blinkt um Aufmerksamkeit, nichts dreht sich im Kreis. Diese Zurückhaltung ist handwerklich aufwendiger als jede Show und wirkt nur, wenn jedes Timing einzeln geprüft wurde.
 
@@ -19,6 +19,18 @@ Am Ende soll die Seite wie ein Gerät wirken, das seit Jahren in Betrieb ist und
 Über dem Register liegt der Schwarm als **Bühne**, nicht als Diagramm: drei Rasterzeilen hoch, warm grundiert, mit maskiertem Punktraster und drei Lichtwäschen. Ganz links steht der Eigentümer — der Orchestrator, der diesen Lauf führt —, verbunden mit jedem Agenten. In der Mitte die Traube: sechs Gesichter à 60 Einheiten (rund 50 Pixel), jedes mit einem Namensschild aus Name, Rolle und **Statuswort** — arbeitet, fertig, gescheitert, bereit, wartet. Wer auf die Bühne darf, entscheidet die Arbeit, nicht die Registry: laufender Agent, laufende Rolle, offener Ping, letzte Jobs, Token; Gleichstand entscheidet die ID, damit die Bühne nicht bei jedem Poll umsortiert. Das Wort ist der Zustand in einem Blick; die Farbe des Schilds trägt ihn mit. Der neueste Forenbeitrag hängt als Sprechblase an seiner Figur — unten, oben oder seitlich, geprüft gegen Platten, Daemon und Provider statt gegen zwei x-Grenzen — die Bühne erzählt, das Panel belegt. Wer mehr als sechs aktive Instanzen hat, sieht „+n weitere in der Akte“ statt Presswatzen; eine laufende Rolle ohne aktive Instanz bekommt einen synthetischen Knoten statt spurlos zu fehlen. Die Agenten hängen untereinander an den Kanten des Forums. Vier Belege, vier Zustände: zugestellt in Bernstein, abgerufen als hohler Bernsteinring, gelesen in Papierweiß, geantwortet in Limone. Jeder Knoten ist eine Agenteninstanz, nicht eine Rolle — zwei Instanzen derselben Rolle bekommen einen Kurzindex, ein Wechsel trägt den Owner als zweite Zeile. Ein Klick öffnet die Instanz mit ihrer Owner-History; die aktive Instanz einer Rolle verdrängt die alte, ohne sie zu vergessen. Ein Punkt am Knoten sagt dasselbe noch einmal, ohne dass man die Kante suchen muss. Das Statuswort lügt nicht: ein gescheiterter Lauf heißt „gescheitert“, nicht „arbeitet“ — „arbeitet“ bleibt dem laufenden Job. Rechts der Provider, dazwischen die Schlüssel als Hops: ein Ring je Key, eingefärbt nach RPM, gefüllt bei laufendem Request (Inflight), rot im Cooldown; TPM und Latenz stehen im Tooltip und im Schlüssel-Panel, nicht im Bild. Wer eine Rolle einwechselt, sieht sie ohne Neuladen auftauchen — der Schwarm ist die Anzeige, nicht die Konfiguration.
 
 In der Mitte der Daemon als Raute, rechts der Provider, dazwischen die Schlüsselspur. Die Kanten sind Nähte, keine Leuchtreklame: nur die **gerade laufende** Verbindung trägt Farbe, Dicke (Payload) und einen wandernden Strich; alles andere bleibt ein Haarstrich bei 26 bis 45 Prozent Deckkraft. Das hält die Gesichter lesbar und macht den einen aktiven Pfad auffindbar, ohne ihn zu suchen. Oben läuft die Anfrage zum Provider, unten kommt die Antwort zurück — zwei ruhige Bögen um die Schlüsselspur, damit man nie raten muss, wohin die Daten fließen.
+
+## Büro
+
+Der Direktkanal heißt **Büro**, weil dort gearbeitet und gesprochen wird, nicht
+nur Status gelesen. Kuro sitzt am Empfang: eine Frage wird beantwortet, ein
+kleiner Auftrag geht als einzelner Job an die passende Rolle, und erst ein
+Auftrag mit echtem Strukturbedarf wird zur Mission. Die Leiste unter dem Ziel
+zeigt ausschließlich Agenten, die aus laufenden Jobs wirklich da sind — keine
+Besetzung auf Vorrat. Eine Direktantwort ist eine Kuro-Nachricht ohne Job; sie
+bekommt kein erfundenes Ticket, nur damit der Feed voller aussieht. Die
+Arbeitsform (`small`, `standard`, `deep`) steht sichtbar in der Mission, ist
+aber ein Hinweis an den Plan, keine zweite Pipeline.
 
 ## Forum
 
@@ -39,10 +51,19 @@ Drei Dinge passieren dort, alle aus echten Daten:
   Papier von Absender zu Empfänger. Der Text ist der Kommentar, nicht eine erfundene
   Dramaturgie; höchstens sechs Briefe gleichzeitig.
 
+Seit dem Gilden-Schnitt trägt die Sidebar ein eigenes Register: sechs aktive
+Team-Slots aus dem Model-Pool, darunter der vollständige Pool mit Level und
+Provider/Modell. Die Auswahl ist keine Redaktionsentscheidung: `selectGuildTeam`
+nimmt zuerst Rollen-Vielfalt, dann den Score aus XP, Router-Treue, sauberen Jobs
+und Frische. Das ist die Bühnenauswahl, keine Routing-Grenze; der Router bleibt
+der volle Pool. Jede Identität hat Icon, Name, Rolle und Ton; `GuildLevelPopup`
+feiert nur echte Aufstiege, `TeamGrowth` zeigt dieselben sechs Slots in der Bühne.
+
 Die React-L4 spiegelt dieselben drei Bausteine (`BuehnenText.jsx`, `LevelPopup.jsx`,
 `Letters.jsx`) und ist seit dem L4-Schnitt der Standard unter `/`. Der klassische
 Leitstand bleibt unter `/klassik` erreichbar; die Richtung (warmes Holz, Limone als
-Lebendfarbe, deutsche Betriebssprache) bleibt in beiden identisch. `TeamGrowth.jsx`
+Lebendfarbe, deutsche Betriebssprache) bleibt in beiden identisch — und seit dem
+B-Abgleich auch Typografie (Cinzel/Plus Jakarta/JetBrains Mono), Palette und Flächen. `TeamGrowth.jsx`
 holt das Team-Wachstum in die Bühne, `GithubPanel.jsx` den bestehenden Konnektor,
 `l4-performance.js` die echte Puls-Messung. Bewegung respektiert
 `prefers-reduced-motion`; ohne Bewegung bleiben die Informationen stehen, nur die
@@ -50,7 +71,7 @@ Animation fällt aus. Unter 900 px wird die Bühnen-Karte flacher, Briefe und
 Level-Popups rücken an den Rand; unter 560 px bleibt die Teamliste scrollbar,
 statt die Seite zu verlängern.
 
-## Umsetzung (Stand 2026-12-06)
+## Umsetzung (Stand 2026-12-07)
 
 Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 
@@ -69,9 +90,10 @@ Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 ### Fläche
 
 - Die Werkstatt ist warm: Espresso und Walnuss statt Schwarz, Bernsteinlicht auf den Haarlinien statt Weisslicht. Die Flaechen bleiben dunkel genug, damit `--faint` weiter 4,5:1 traegt; die Waerme kommt aus dem Hue und aus dem Licht an den Kanten.
+- **Eine Basis für beide Shells.** `theme-base.css` ist B's `factory/ui/theme.css` 1:1 (Tokens, Typografie, Buttons, Flaechen). `theme.css` importiert sie und traegt nur die klassische Layoutschicht (Raster, Dock, Buehne); `theme-l4.css` importiert dieselbe Basis und ergaenzt die React-Buehne. `index.html` und `l4.html` laden `/ui/fonts.css` mit den drei lokal gelieferten WOFF2-Schnitten; fehlt eine Datei, greifen die System-Fallbacks, das Layout bleibt, die Stimme wird blasser.
 - Die Panelköpfe zählen mit: „9 Vorgaenge · 3 aktiv" am Vorgänge-Panel, „3 threads · 2 offen" am Forum, „3 · 0 aktiv“ an den Sessions. Wer ohne Scrollen sieht, dass die Liste länger ist als das Panel, sucht nicht vergeblich.
 - Der Vorgänge-Kopf trägt den Knopf „alle“: er öffnet die Vollansicht — ein Fenster über der Werkstatt mit einer Zeile je Vorgang (Rolle, Vorgang, Phase, Zustand, Grund, Dauer, Token). Das Panel unten zeigt nur, was hineinpasst; das Fenster zeigt den ganzen Bestand, den `/api/status` liefert.
-- Drei Spalten, vier Zeilen im Grundraster: Die Bühne läuft über drei Zeilen (`net | chats`, `net | mission`, `net | board`), darunter eine Leiste mit `ledger | trace | routes`. Ein Panel ist eine Fläche mit einer Haarlinie, keine Karte in einer Karte.
+- Drei Spalten, vier Zeilen im Grundraster der Klassik: Die Bühne läuft über drei Zeilen (`net | chats`, `net | mission`, `net | board`), darunter eine Leiste mit `ledger | trace | routes`. Die React-L4 nutzt daneben B's 3-Zonen-Atelier (Sidebar, Bühne, Rail); beide teilen Tokens, Schriften und Flächen, nicht das Raster. Ein Panel ist eine Fläche mit einer Haarlinie, keine Karte in einer Karte.
 - Graph und Chat haben drei explizite Fokuslagen: **Graph** (Standard, die Bühne bekommt die Breite), **geteilt** (bisherige Proportionen) und **Chat** (Session-/Turn-Fläche wächst über zwei Zeilen, der Graph bleibt daneben sichtbar). Der Modus verschiebt nur die Fläche, nie Daten oder Funktionen. Auf schmalen Desktopbreiten werden Chat und Graph gleich hohe Nachbarn; mobil wird der Fokus zur Reihenfolge, die gewählte Fläche steht zuerst. Die Umschaltung sitzt am Graph-Kopf und mobil zusätzlich am Chat-Kopf.
 - Kopfzeile: Marke, fünf Kennzahlen (Queue, Läuft, Pings, Requests/Minute mit Balken und Sparkline, Modell), Uhr, Freigaben.
 - Die drei oberen Zeilen teilen die Höhe im Verhältnis 0,9 / 1,3 / 0,9, die untere Leiste steht auf 132 px. Erst unter 840 px Fensterhöhe greifen Untergrenzen (150 / 132 / 126 / 118 px) und `main` scrollt als Ganzes — dann lieber ein Scrollbalken als eine Mission, die ihre Stufen auf null Pixel quetscht.
@@ -92,16 +114,16 @@ Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 
 | Token | Wert | Rolle |
 |---|---|---|
-| `--void` / `--wall` / `--wood` | `#17110c` / `#1f1711` / `#2a1e16` | Grund, Raum, Holz |
-| `--paper` | `#efe9de` | Schrift und Papier |
-| `--dim` / `--faint` | `#a89e90` / `#9c9384` | Sekundär, Tertiär (≥ 4,5:1 auf jeder Panel-Fläche) |
-| `--signal` | `#d7ff3f` | ausschließlich Lebendiges |
-| `--warn` / `--bad` | `#ffb84d` / `#ff6259` | Warnung, Abbruch |
+| `--void` / `--wall` / `--wood` | `#0d0805` / `#160e09` / `#231710` | Grund, Raum, Holz (B-Basis) |
+| `--paper` | `#f6f0e7` | Schrift und Papier |
+| `--dim` / `--faint` | `#b4a593` / `#968776` | Sekundär, Tertiär (≥ 4,5:1 auf jeder Panel-Fläche) |
+| `--signal` | `#dcff4a` | ausschließlich Lebendiges |
+| `--warn` / `--bad` | `#ffbe55` / `#ff6961` | Warnung, Abbruch |
 | `--mint`, `--lavender`, `--peach`, `--sky`, `--sakura`, `--butter` | Identität | nie Status |
 
 ### Typografie
 
-Drei Stimmen, eine Skala. Die Serif trägt Titel, Kennzahlen und den Satz, der aus drei Metern lesbar sein muss; die Mono trägt Daten, Fließtext und Labels; die Sans nur die Namensschilder der Bühne.
+Drei Stimmen, eine Skala, als lokale WOFF2 in `fonts.css`: Cinzel (Display) trägt Marke, Panel-Titel, Kennzahlen und den Satz, der aus drei Metern lesbar sein muss; Plus Jakarta Sans trägt Fließtext, Labels und die Namensschilder der Bühne; JetBrains Mono trägt Daten, Kennungen und Zeiten. Fehlt eine Datei, bleiben die Fallback-Stacks (Georgia, System-Sans, System-Mono) — gleiche Größen und Abstände, andere Stimme.
 
 | Token | Wert | Rolle |
 |---|---|---|
@@ -115,7 +137,7 @@ Drei Stimmen, eine Skala. Die Serif trägt Titel, Kennzahlen und den Satz, der a
 
 Dazu `--lh-tight/snug/body/loose` (1 / 1,25 / 1,5 / 1,7), `--track-data/label/brand` (0,04 / 0,14 / 0,24 em) und `--num-tabular`. In HTML steht keine Information unter 10 px; `--fs-micro` bleibt der SVG-Beschriftung vorbehalten, weil dort der viewBox skaliert. Im SVG rendert die Rollenzeile der Platten je nach Panelbreite kleiner als 10 CSS-Pixel; sie ist Beschriftung, keine Information. Die einzige Ausnahme von der Skala ist die 16-px-Regel für Eingabefelder unter 900 px — sie verhindert den iOS-Zoom. Die drei `--track-*` tragen die wiederkehrenden Laufweiten; engere Bauteilwerte bleiben lokal, sonst bläht sich die Skala auf.
 
-Spielerisch ist die Typografie an drei Stellen, nicht überall: die Serif-Kursive trägt den Untertitel „Leitstand“ und die Leerzustände, jeder Panel-Titel bekommt eine feine Limonenspur als Unterstrich statt eines Kastens, und die Marke läuft weiter gesperrt als der Rest. Alles andere bleibt ruhig — ein Leitstand, der dauernd zwinkert, ist ein Spielzeug. Auf schmalen Viewports verschwindet die Signatur nicht: unter 900 px (899 px und schmaler) rückt die Serif-Kursive als eigene Zeile unter die Marke (11 px, `--muted`), der Rest der Kopfleiste bleibt unverändert. Ab 900 px steht die Kursive wieder in derselben Zeile wie `FACTORY` (12,5 px, Kopfhöhe 61 px) — die Grenze ist so gesetzt, dass 900 px und alles darüber den bisherigen Desktop-Stand zeigen.
+Spielerisch ist die Typografie an drei Stellen, nicht überall: die Sans-Kursive trägt den Untertitel „Leitstand“ und die Leerzustände, jeder Panel-Titel steht in Cinzel und verliert die alte Limonenspur — die Haarlinie des Kopfes trägt die Kante, und die Marke läuft weiter gesperrt als der Rest. Alles andere bleibt ruhig — ein Leitstand, der dauernd zwinkert, ist ein Spielzeug. Auf schmalen Viewports verschwindet die Signatur nicht: unter 900 px (899 px und schmaler) rückt die Sans-Kursive als eigene Zeile unter die Marke (11 px, `--muted`), der Rest der Kopfleiste bleibt unverändert. Ab 900 px steht die Kursive wieder in derselben Zeile wie `FACTORY` (12,5 px, Kopfhöhe 61 px) — die Grenze ist so gesetzt, dass 900 px und alles darüber den Desktop-Stand zeigen; auf 899 px trägt der zweizeilige Kopf 104,6 px.
 
 ### Nicht verhandelbar
 

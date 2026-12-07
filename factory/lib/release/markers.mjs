@@ -93,6 +93,8 @@ export async function markMissionComplete(release) {
 }
 
 export function hasSuccessfulPush(release) {
-  const yes = (release.operations || []).some((entry) => entry.action === 'push' && entry.status === 'ok')
-  return yes
+  // Ein alter oder manuell geschriebener "ok"-Eintrag ohne Remote-Beleg ist
+  // keine erfolgreiche Synchronisation. Neue Pushes tragen verified + SHAs.
+  return (release.operations || []).some((entry) =>
+    entry.action === 'push' && entry.status === 'ok' && entry.verified === true)
 }
