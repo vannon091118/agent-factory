@@ -17,6 +17,7 @@ import { teamView, teamHeadline, teamGrowth, teamRow, teamDetail } from '/ui/tea
 import { createJobTable } from '/ui/jobtable.js'
 import { createRuntimeProjection } from '/ui/projection.js'
 import { createPerformanceController } from '/ui/performance.js'
+import { createAnimationScheduler } from '/ui/scheduler.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
 const statusCache = { jobs: [], status: null, routing: null, board: null }
@@ -40,6 +41,25 @@ function activeJobsFrom(status = {}) {
   return { running, waiting, all: [...running, ...waiting] }
 }
 
+// Zeitgesteuerte UI-Pulse: gleiche Klasse wird verlaengert, nicht vervielfacht.
+const pulseTimers = new WeakMap()
+function pulseDomClass(element, className, durationMs) {
+  if (!element?.classList) return
+  let timers = pulseTimers.get(element)
+  if (!timers) {
+    timers = new Map()
+    pulseTimers.set(element, timers)
+  }
+  const previous = timers.get(className)
+  if (previous) clearTimeout(previous)
+  element.classList.add(className)
+  const timer = setTimeout(() => {
+    element.classList.remove(className)
+    timers.delete(className)
+  }, Math.max(120, Number(durationMs) || 320))
+  timers.set(className, timer)
+}
+
 // Die Module brauchen einander nur ueber diese duennen Delegationen; der Zustand
 // bleibt hier, damit es genau eine Quelle fuer view/statusCache/entryMode gibt.
 function openJobDelegated(id) { return drawer.openJob(id) }
@@ -58,6 +78,51 @@ const jobform = createJobForm({
 // Aenderung neu gezeichnet wird. Sie traegt Aura, Wartepfeil, Paketlauf und
 // das Fluestern — alles, was atmen soll, waehrend der Graph statisch bleibt.
 const studio = createStudio()
+// Der Scheduler orchestriert echte Trace-Ereignisse. SVG-Pulse werden ueber
+// die vorhandenen Graph-Knoten gerendert; der Preview-spezifische
+// spawnEffect-Vertrag wird nicht vorausgesetzt.
+const animationScheduler = createAnimationScheduler({
+  studio: null,
+  getScene: () => view.scene || null,
+  onStep: (step) => {
+    try {
+      const sceneNodes = view.scene?.nodes || []
+      const target = sceneNodes.find((item) =>
+        (step.agentId && String(item.id) === String(step.agentId)) ||
+        (step.role && item.role === step.role) ||
+        (step.targetKey && (String(item.id) === String(step.targetKey) || item.role === step.targetKey)),
+      )
+      const targetId = String(target?.id || step.agentId || '')
+      const graphNodes = Array.from(document.querySelectorAll('#graph [data-agent]'))
+      const agentNode = targetId ? graphNodes.find((node) => node.getAttribute('data-agent') === targetId) : null
+      const traceRows = Array.from(document.querySelectorAll('#events [data-event-id]'))
+      const matchingRows = (step.sourceEventIds || [])
+        .map((id) => traceRows.find((row) => row.dataset.eventId === String(id)))
+        .filter(Boolean)
+
+      if (step.stepType === 'brief_flight') {
+        pulseDomClass(agentNode || $('graph'), agentNode ? 'scheduler-agent-flight' : 'scheduler-stage-pulse', step.durationMs)
+      } else if (step.stepType === 'agent_react') {
+        const reactionClass = step.eventClass === 'job.failed' ? 'scheduler-agent-bad'
+          : step.eventClass === 'routing.fallback' ? 'scheduler-agent-warn' : 'scheduler-agent-react'
+        pulseDomClass(agentNode || $('graph'), agentNode ? reactionClass : 'scheduler-stage-pulse', step.durationMs)
+      } else if (step.stepType === 'receipt_pip') {
+        pulseDomClass(matchingRows[0] || $('m-pings'), matchingRows.length ? 'scheduler-receipt-pip' : 'scheduler-counter-delta', step.durationMs)
+      } else if (step.stepType === 'counter_delta') {
+        const metricId = step.eventClass?.startsWith('message.') ? 'm-pings'
+          : (step.eventClass === 'job.accepted' || step.eventClass === 'job.delegated') ? 'm-queue' : 'm-running'
+        pulseDomClass($(metricId), 'scheduler-counter-delta', step.durationMs)
+      } else if (step.stepType === 'trace_highlight') {
+        for (const row of matchingRows) pulseDomClass(row, 'scheduler-trace-highlight', step.durationMs)
+      } else if (step.stepType === 'pulse') {
+        studio.pulseDecor([{ priority: 1 }], { storm: step.reducedMotion })
+        pulseDomClass($('graph'), 'scheduler-stage-pulse', step.durationMs)
+      }
+    } catch {
+      // Eine fehlende Darstellung darf niemals Trace-Empfang oder Refresh blockieren.
+    }
+  },
+})
 // Die Ueberbrung: echte Wartemeldungen, sonst — klar markiert — Atmosphaere.
 const ambient = createAmbient()
 // Die Ereigniskarten: dieselben Belegstuecke, aber schwebend ueber der
@@ -74,6 +139,7 @@ let teamOpen = false
 
 const boot = createBoot({
   view, refresh, refreshTrace, addEvent,
+  scheduler: animationScheduler,
   openJob: openJobDelegated, openThread: openThreadDelegated, closeDrawer: closeDrawerDelegated,
   setLastEventId: (value) => { lastEventId = value },
 })
@@ -157,11 +223,18 @@ function visible(ev) {
 }
 
 function addEvent(ev, fresh) {
+  // Historisches Start-Replay nicht als neue Animation abspielen.
+  const eventTime = Date.parse(ev.t || '')
+  const recentEnough = !Number.isFinite(eventTime) || Date.now() - eventTime <= 15000
+  if (fresh && recentEnough && !view.paused && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+    animationScheduler.enqueueEvent(ev)
+  }
   const box = $('events')
   if (!visible(ev)) return
   const line = document.createElement('div')
   line.className = 'ev' + (fresh ? ' fresh' : '')
   line.dataset.kind = eventKind(ev.type)
+  if (ev.id !== undefined && ev.id !== null) line.dataset.eventId = String(ev.id)
   // Routing-Entscheidungen sollen nicht nur als nackter Event-Name erscheinen:
   // Providerwechsel und Grund (z. B. rpm_limit) sind fuer den Nutzer sichtbar.
   const routingDetail = String(ev.type || '').startsWith('routing.')
@@ -209,6 +282,15 @@ $('jobs').addEventListener('click', (e) => {
 $('graph').addEventListener('click', (e) => {
   const node = e.target.closest('[data-agent]')
   if (node) drawer.openAgent(node.dataset.agent)
+})
+$('graph').addEventListener('pointerover', (e) => {
+  const node = e.target?.closest?.('[data-agent]')
+  if (node) animationScheduler.setPointerTarget(node.dataset.agent)
+})
+$('graph').addEventListener('pointerout', (e) => {
+  const from = e.target?.closest?.('[data-agent]')
+  const to = e.relatedTarget?.closest?.('[data-agent]')
+  if (from && from !== to) animationScheduler.setPointerTarget(to?.dataset?.agent || null)
 })
 $('threads').addEventListener('click', (e) => {
   const card = e.target.closest('[data-thread]')
@@ -283,7 +365,10 @@ chats.wire()
 jobform.wire()
 jobtable.wire()
 studio.mount()
-performanceController.subscribe((profile) => studio.setPerformance(profile))
+performanceController.subscribe((profile) => {
+  studio.setPerformance(profile)
+  animationScheduler.setProfile({ qualityTier: profile.tier, isReducedMotion: !profile.motion })
+})
 performanceController.mount()
 performanceController.mountPanel(document.getElementById('p-perf'))
 

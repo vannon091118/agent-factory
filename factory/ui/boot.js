@@ -8,7 +8,7 @@ import { closeJobTable } from '/ui/jobtable.js'
 import { createEventsClient } from '/ui/events-client.js'
 
 export function createBoot({
-  view, refresh, refreshTrace, addEvent, openJob, openThread, closeDrawer, setLastEventId,
+  view, refresh, refreshTrace, addEvent, openJob, openThread, closeDrawer, setLastEventId, scheduler = null,
 }) {
   let dockHeightSeen = 0
   let refreshDebounce = null
@@ -76,6 +76,8 @@ export function createBoot({
 
     $('pause').addEventListener('click', () => {
       view.paused = !view.paused
+      if (view.paused) scheduler?.pause()
+      else scheduler?.resume()
       $('pause').classList.toggle('on', view.paused)
       $('pause').textContent = view.paused ? 'läuft weiter' : 'pausieren'
       if (!view.paused && Array.isArray(view.pausedEvents) && view.pausedEvents.length) {
@@ -149,10 +151,13 @@ export function createBoot({
     }, 5000)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          refresh()
-          eventsClient.recoverSince(eventsClient.getLastEventId()).catch(() => {})
+        if (document.visibilityState === 'hidden') {
+          scheduler?.pause()
+          return
         }
+        if (!view.paused) scheduler?.resume()
+        refresh()
+        eventsClient.recoverSince(eventsClient.getLastEventId()).catch(() => {})
       })
     }
   }

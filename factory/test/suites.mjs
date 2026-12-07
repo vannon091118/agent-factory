@@ -44,7 +44,7 @@ export const EXPECTED = {
   delegation: 39,
   patches: 67,
   graph: 22,
-  events: 10,
+  events: 10, scheduler: 9,
   progression: 8,
   patchesApi: 22,
   rotation: 9,
@@ -172,6 +172,8 @@ export const NATIVE_SUITES = [
   { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 3899 },
   // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
   { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 300000, estMs: 36958, lock: 'port-7814' },
+  // P3: Event-Choreografien, Prioritaeten, Coalescing und Reduced Motion.
+  { key: 'scheduler', script: 'scheduler.mjs', expected: EXPECTED.scheduler, timeoutMs: 120000, estMs: 0 },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
