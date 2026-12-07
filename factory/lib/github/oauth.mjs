@@ -49,7 +49,6 @@ export async function exchangeCode({ code, clientId, clientSecret, redirectUri, 
   return {
     token: String(body.access_token),
     scopes: String(body.scope || ''),
-    tokenType: String(body.token_type || 'bearer'),
   }
 }
 

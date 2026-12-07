@@ -3,11 +3,11 @@
 // Shell, mit festem Zeitbudget und deaktiviertem Terminal-Prompt.
 import path from 'node:path'
 import { existsSync } from 'node:fs'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import {
-  connectionToken, listRepos, repoById, repoPaths, saveRepo,
+  connectionToken, findRepo, listRepos, repoById, repoPaths, saveRepo,
   checkBranch, checkFullName, repoSlug, worktreeSlug, assertInside, REPOS_ROOT, WORKTREES_ROOT,
 } from './store.mjs'
 import { repoInfo } from './api.mjs'
@@ -50,14 +50,10 @@ function authArgs(token) {
   return ['-c', `http.extraheader=AUTHORIZATION: basic ${basic}`]
 }
 
-export async function isGitRepo(dir) {
+async function isGitRepo(dir) {
   if (!existsSync(dir)) return false
   const probe = await git(['rev-parse', '--git-dir'], dir, { allowFailure: true, timeoutMs: 10000 })
   return probe.ok
-}
-
-function worktreeRootFor(repo, root) {
-  return root ? path.join(root, 'worktrees', repoSlug(repo.full_name)) : repoPaths(repo).worktrees
 }
 
 // Nur HTTPS ist ein GitHub-Remote. Ein `file://`- oder `git://`-Ziel kaeme
@@ -73,12 +69,20 @@ function cloneTarget(raw, allowFileUrls) {
 
 export async function connectRepo(fullName, { fetchImpl, root, token, allowFileUrls = false } = {}) {
   const name = checkFullName(fullName)
-  const existing = listRepos().find((repo) => repo.full_name === name)
-  // Eine DB-Zeile ohne Klon ist keine Verbindung. Sonst zeigt die UI ein
-  // Repository, dessen Worktrees dauerhaft mit "not a git repository" sterben.
-  if (existing && await isGitRepo(existing.local_path)) return { ...existing, existing: true }
   const auth = token || connectionToken()
   if (!auth) throw conflict('GitHub ist nicht verbunden')
+  const existing = findRepo(name)
+  // Eine DB-Zeile ohne Klon ist keine Verbindung. Sonst zeigt die UI ein
+  // Repository, dessen Worktrees dauerhaft mit "not a git repository" sterben.
+  if (existing && await isGitRepo(existing.local_path)) {
+    // Trotzdem nachfragen: ein Reconnect kann einen neuen Default-Branch
+    // mitbringen, und die Anzeige soll nicht den alten nennen.
+    const info = await repoInfo(existing.full_name, { token: auth, fetchImpl })
+    return {
+      ...saveRepo({ fullName: existing.full_name, defaultBranch: info.defaultBranch, localPath: existing.local_path }),
+      existing: true,
+    }
+  }
   const info = await repoInfo(name, { token: auth, fetchImpl })
   const base = root ? path.join(root, 'repos') : REPOS_ROOT
   const localPath = existing?.local_path || path.join(base, repoSlug(name))
@@ -89,7 +93,18 @@ export async function connectRepo(fullName, { fetchImpl, root, token, allowFileU
   }
   await mkdir(base, { recursive: true })
   const url = cloneTarget(info.cloneUrl || `https://github.com/${name}.git`, allowFileUrls)
-  await git([...authArgs(auth), 'clone', '--quiet', url, localPath], base, { timeoutMs: 180000 })
+  // Erst in einen eigenen Staging-Ordner klonen, dann atomar umbenennen: zwei
+  // gleichzeitige Connects sehen sonst beide "frei" und einer stirbt mitten
+  // im Klon mit einer rohen git-Meldung.
+  const staging = `${localPath}.clone-${process.pid}`
+  await rm(staging, { recursive: true, force: true })
+  await git([...authArgs(auth), 'clone', '--quiet', url, staging], base, { timeoutMs: 180000 })
+  try {
+    await rename(staging, localPath)
+  } catch (error) {
+    await rm(staging, { recursive: true, force: true })
+    throw conflict(`Zielverzeichnis wurde waehrend des Klons belegt: ${localPath} (${error.code || 'rename'})`)
+  }
   return { ...saveRepo({ fullName: name, defaultBranch: info.defaultBranch, localPath }), existing: false }
 }
 
@@ -107,7 +122,7 @@ export function connectedRepos() {
   })
 }
 
-export function parseWorktrees(text) {
+function parseWorktrees(text) {
   const out = []
   let current = null
   for (const line of String(text || '').split(/\r?\n/)) {
@@ -128,7 +143,7 @@ export function parseWorktrees(text) {
 
 export async function listWorktrees(id, { root } = {}) {
   const repo = repoById(id)
-  const worktreesRoot = worktreeRootFor(repo, root)
+  const worktreesRoot = repoPaths(repo, root).worktrees
   const result = await git(['worktree', 'list', '--porcelain'], repo.local_path)
   return parseWorktrees(result.stdout).map((item) => ({
     ...item,
@@ -140,7 +155,7 @@ export async function listWorktrees(id, { root } = {}) {
 export async function addWorktree(id, branch, { create = true, root } = {}) {
   const repo = repoById(id)
   const name = checkBranch(branch)
-  const worktreesRoot = worktreeRootFor(repo, root)
+  const worktreesRoot = repoPaths(repo, root).worktrees
   const target = assertInside(path.dirname(worktreesRoot), path.join(worktreesRoot, worktreeSlug(name)))
   if (existsSync(target)) throw conflict(`Worktree-Verzeichnis existiert bereits: ${target}`)
   await mkdir(path.dirname(target), { recursive: true })
@@ -166,7 +181,7 @@ export async function removeWorktree(id, target, { root } = {}) {
 // `?remove=1` raeumt beide Verzeichnisse: ein geloeschter Klon ohne seine
 // Worktrees hinterlaesst Leichen, die niemand mehr zuordnen kann.
 export async function removeRepoFiles(repo, { root } = {}) {
-  const worktreesRoot = root ? path.join(root, 'worktrees', repoSlug(repo.full_name)) : repoPaths(repo).worktrees
+  const worktreesRoot = repoPaths(repo, root).worktrees
   await rm(repo.local_path, { recursive: true, force: true })
   await rm(worktreesRoot, { recursive: true, force: true })
   return { clone: repo.local_path, worktrees: worktreesRoot }

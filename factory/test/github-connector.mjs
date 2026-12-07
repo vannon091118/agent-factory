@@ -9,7 +9,7 @@ import http from 'node:http'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { rm, mkdir, writeFile, access } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const execFileAsync = promisify(execFile)
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -130,6 +130,14 @@ ok('repo.connect_clones', repo.full_name === 'owner/repo' && repo.default_branch
 
 const again = await service.connectRepo('owner/repo', { fetchImpl: remoteFetch, root: ghRoot, allowFileUrls: true })
 ok('repo.connect_is_idempotent', again.existing === true && again.id === repo.id)
+
+// GitHub-Reponamen sind case-insensitiv; ein zweiter Default-Branch beim
+// Reconnect aktualisiert die Zeile, statt den alten Namen weiterzuerzaehlen.
+const trunkFetch = fakeFetch({ full_name: 'Owner/Repo', default_branch: 'trunk', clone_url: `file://${bare}` })
+const upper = await service.connectRepo('OWNER/REPO', { fetchImpl: trunkFetch, root: ghRoot, allowFileUrls: true })
+ok('repo.identity_case_insensitive_and_branch_updated',
+  upper.existing === true && upper.id === repo.id && upper.default_branch === 'trunk',
+  `id=${upper.id === repo.id}, branch=${upper.default_branch}`)
 
 // Ein fremdes Verzeichnis am Zielpfad wird nicht geloescht: der Nutzer
 // bekommt die Entscheidung zurueck, statt still Daten zu verlieren.
@@ -285,6 +293,93 @@ try {
   ok('api.logout', logout.status === 200 && logout.body.connected === false)
 } finally {
   daemon.kill()
+}
+
+// --- 5. OAuth-Erfolgsflow durch den echten Daemon ---------------------------
+// Der Callback ist ohne Mock nicht pruefbar (GitHub lehnt den Testcode ab).
+// Ein Preload tauscht nur die drei GitHub-Endpunkte; der Rest bleibt echt.
+const preload = path.join(TMP, 'oauth-preload.mjs')
+await writeFile(preload, [
+  "const real = globalThis.fetch",
+  "const json = (data) => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } })",
+  "globalThis.fetch = async (input, init) => {",
+  "  const url = String(input)",
+  "  if (url === 'https://github.com/login/oauth/access_token') return json({ access_token: 'gho_route', scope: 'repo,read:user', token_type: 'bearer' })",
+  "  if (url === 'https://api.github.com/user') return json({ login: 'route-user' })",
+  "  if (url.startsWith('https://api.github.com/user/repos')) return json([{ full_name: 'route/repo', private: false, default_branch: 'main', html_url: 'https://github.com/route/repo', description: null, updated_at: '2026-12-07T00:00:00Z' }])",
+  "  if (url.startsWith('https://api.github.com/repos/route/repo')) return json({ full_name: 'route/repo', default_branch: 'main', private: false, clone_url: 'https://github.com/route/repo.git', html_url: 'https://github.com/route/repo' })",
+  "  return real(input, init)",
+  "}",
+].join('\n'))
+
+const mockPort = await freePort()
+const mockBase = `http://127.0.0.1:${mockPort}`
+const mockEnv = {
+  ...serverEnv,
+  FACTORY_PORT: String(mockPort),
+  FACTORY_DB: path.join(TMP, 'server-mock.db'),
+  GITHUB_REDIRECT_URI: `http://127.0.0.1:${mockPort}/api/github/oauth/callback`,
+}
+const mockDaemon = spawn(process.execPath, ['--import', pathToFileURL(preload).href, path.join(ROOT, 'factory', 'server.mjs')], {
+  cwd: ROOT,
+  env: mockEnv,
+  stdio: ['ignore', 'pipe', 'pipe'],
+})
+let mockLog = ''
+mockDaemon.stdout.on('data', (chunk) => (mockLog += chunk))
+mockDaemon.stderr.on('data', (chunk) => (mockLog += chunk))
+
+const mockCall = async (url, options = {}) => {
+  const response = await fetch(mockBase + url, options)
+  const text = await response.text()
+  let body = {}
+  try { body = JSON.parse(text) } catch {}
+  return { status: response.status, body, text }
+}
+const waitForMock = async () => {
+  for (let i = 0; i < 100; i += 1) {
+    try { if ((await fetch(mockBase + '/api/health')).ok) return true } catch {}
+    await sleep(100)
+  }
+  return false
+}
+
+try {
+  const up = await waitForMock()
+  ok('oauth_flow.server_up', up, up ? `port ${mockPort}` : mockLog.slice(-400))
+  const start = await mockCall('/api/github/oauth/start', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: mockBase },
+    body: '{}',
+  })
+  const state = new URL(start.body.url || 'https://invalid').searchParams.get('state') || ''
+  const callback = await mockCall(`/api/github/oauth/callback?code=test-code&state=${encodeURIComponent(state)}`)
+  ok('oauth_flow.callback_stores_connection',
+    callback.status === 200 && callback.text.includes('Verbunden'),
+    `status=${callback.status}`)
+
+  const connected = await mockCall('/api/github/status')
+  ok('oauth_flow.status_shows_login',
+    connected.status === 200 && connected.body.connected === true &&
+    connected.body.login === 'route-user' && !JSON.stringify(connected.body).includes('gho_route'),
+    `connected=${connected.body.connected}, login=${connected.body.login}`)
+
+  const repos = await mockCall('/api/github/repos')
+  ok('oauth_flow.repos_listed',
+    repos.status === 200 && (repos.body.repos || []).some((repo) => repo.fullName === 'route/repo'),
+    `status=${repos.status}, n=${(repos.body.repos || []).length}`)
+
+  const logout = await mockCall('/api/github/logout', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: mockBase },
+    body: '{}',
+  })
+  const after = await mockCall('/api/github/status')
+  ok('oauth_flow.logout_clears',
+    logout.status === 200 && after.body.connected === false,
+    `connected=${after.body.connected}`)
+} finally {
+  mockDaemon.kill()
 }
 
 for (const suffix of ['', '-wal', '-shm']) {

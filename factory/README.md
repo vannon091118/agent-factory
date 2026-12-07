@@ -366,7 +366,10 @@ Verbindung zu melden. Der private Klon ist die eine Annahme, die dieser Stand
 nicht selbst belegen kann: `http.extraheader` mit
 `basic base64(x-access-token:<token>)` ist GitHubs dokumentierte Form für
 App-Tokens; mit einem echten OAuth-Token und einem privaten Repo muss das
-einmal von Hand bestätigt werden.
+einmal von Hand bestätigt werden. Während des Klons steht der Token als
+`-c http.extraheader=…` in der Prozessliste — auf einer Einzelnutzer-Maschine
+tolerierbar, aber es ist ein Kanal, den man kennen muss; gespeichert wird er
+dort nicht.
 
 Worktrees entstehen mit `git worktree add` unter
 `data/github/worktrees/<owner>__<repo>/<branch>`, wobei `/` im Branch als

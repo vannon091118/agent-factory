@@ -31,10 +31,19 @@ export function checkBranch(value) {
   if (branch.includes('..') || branch.includes('//') || branch.endsWith('/') || branch.endsWith('.lock')) {
     throw badRequest('Branch ist kein gueltiger Ref-Name')
   }
+  // git lehnt zusaetzlich Segmente ab, die mit '.' beginnen oder enden
+  // (`a/.b`, `a/b.`) — sonst kommt der Fehler erst aus `git worktree`.
+  for (const segment of branch.split('/')) {
+    if (!segment || segment.startsWith('.') || segment.endsWith('.')) {
+      throw badRequest('Branch ist kein gueltiger Ref-Name')
+    }
+  }
   return branch
 }
 
-export const repoSlug = (fullName) => checkFullName(fullName).replace('/', '__')
+// GitHub-Reponamen sind case-insensitiv; der Ordner und der DB-Vergleich
+// muessen das sein, sonst ist `Owner/One` ein zweites Repository.
+export const repoSlug = (fullName) => checkFullName(fullName).replace('/', '__').toLowerCase()
 // `/` als `%2F` statt als `__`: Branch-Namen duerfen kein `%` enthalten, damit
 // sind `feature/x` und `feature__x` garantiert zwei Verzeichnisse.
 export const worktreeSlug = (branch) => checkBranch(branch).replace(/\//g, '%2F')
@@ -84,6 +93,10 @@ export function listRepos() {
   return all('SELECT id, full_name, default_branch, local_path, connected_at FROM github_repos ORDER BY full_name')
 }
 
+export function findRepo(fullName) {
+  return get('SELECT id, full_name, default_branch, local_path, connected_at FROM github_repos WHERE lower(full_name) = lower(?)', String(fullName || '').trim()) || null
+}
+
 export function repoById(id) {
   const repo = get('SELECT id, full_name, default_branch, local_path, connected_at FROM github_repos WHERE id = ?', String(id || ''))
   if (!repo) throw notFound('Repository ist nicht verbunden')
@@ -92,11 +105,17 @@ export function repoById(id) {
 
 export function saveRepo({ fullName, defaultBranch, localPath }) {
   const name = checkFullName(fullName)
-  const existing = get('SELECT id FROM github_repos WHERE full_name = ?', name)
-  if (existing) return repoById(existing.id)
+  const branch = String(defaultBranch || 'main')
+  const existing = get('SELECT id, default_branch, local_path FROM github_repos WHERE lower(full_name) = lower(?)', name)
+  if (existing) {
+    // Ein Reconnect kann einen neuen Default-Branch mitbringen; die Zeile
+    // soll nicht weiter den alten nennen.
+    run('UPDATE github_repos SET default_branch = ? WHERE id = ?', branch, existing.id)
+    return repoById(existing.id)
+  }
   const id = newId()
   run('INSERT INTO github_repos (id, full_name, default_branch, local_path, connected_at) VALUES (?, ?, ?, ?, ?)',
-    id, name, String(defaultBranch || 'main'), localPath, nowIso())
+    id, name, branch, localPath, nowIso())
   return repoById(id)
 }
 
@@ -106,11 +125,14 @@ export function removeRepo(id) {
   return repo
 }
 
-// Nur fuer Tests und Diagnose: der Pfad eines Repos, ohne ihn zu erfinden.
-export function repoPaths(repo) {
+// Eine Stelle fuer die Pfade eines Repos: Klon und Worktree-Verzeichnis.
+// `root` existiert nur fuer Tests, die in einem Temp-Baum arbeiten.
+export function repoPaths(repo, root) {
   return {
     clone: repo.local_path,
-    worktrees: path.join(WORKTREES_ROOT, repoSlug(repo.full_name)),
+    worktrees: root
+      ? path.join(root, 'worktrees', repoSlug(repo.full_name))
+      : path.join(WORKTREES_ROOT, repoSlug(repo.full_name)),
   }
 }
 
