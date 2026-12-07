@@ -57,7 +57,7 @@ export const EXPECTED = {
   delegation: 39,
   patches: 67,
   graph: 30,
-  events: 24, uiScheduler: 9, github: 30,
+  events: 24, uiScheduler: 9, github: 30, intake: 27,
   progression: 13,
   patchesApi: 22,
   rotation: 9,
@@ -130,6 +130,10 @@ export const NATIVE_SUITES = [
   // gegen ein lokales Bare-Repo, dazu die HTTP-Routen mit eigener DB.
   //     07.12.2026 nachgemessen: ~17,1 s (zwei Daemons: Routen + OAuth-Mock).
   { key: 'github', script: 'github-connector.mjs', expected: EXPECTED.github, timeoutMs: 180000, estMs: 17100 },
+  // Intake: Lane-Klassifikation ohne Netz, Verzweigung mit Fakes, Direktantwort
+  // gegen den lokalen Provider-Stub (kein Job, keine Tools, keine Mission).
+  //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).
+  { key: 'intake', script: 'intake.mjs', expected: EXPECTED.intake, timeoutMs: 120000, estMs: 9800 },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.

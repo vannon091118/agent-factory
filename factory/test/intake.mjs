@@ -1,0 +1,259 @@
+// Intake: die Entscheidung, welche Line laeuft, und ihre Ausfuehrung.
+//
+// Der Kern ist reine Klassifikation (kein Netz, keine DB) plus drei duenne
+// Verzweigungen. Der Chat-Pfad laeuft zusaetzlich durch den echten Daemon
+// gegen einen lokalen Provider-Stub: geprueft wird, dass die Direktantwort
+// ohne Werkzeuge, ohne Job und ohne Mission zurueckkommt.
+import http from 'node:http'
+import path from 'node:path'
+import os from 'node:os'
+import { spawn } from 'node:child_process'
+import { mkdir, rm } from 'node:fs/promises'
+import { fileURLToPath } from 'node:url'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
+const TMP = path.join(os.tmpdir(), `factory-intake-${process.pid}`)
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+let failed = 0
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
+}
+
+await rm(TMP, { recursive: true, force: true })
+await mkdir(TMP, { recursive: true })
+process.env.FACTORY_DB = path.join(TMP, 'intake.db')
+process.env.FACTORY_DATA_DIR = TMP
+
+const { classifyLane, LANES, runIntake } = await import('../lib/intake.mjs')
+
+// --- 1. Klassifikation -------------------------------------------------------
+const lane = (input) => classifyLane(input).lane
+const reason = (input) => classifyLane(input).reason
+
+let empty = ''
+try { classifyLane({ task: '   ' }) } catch (error) { empty = error.code }
+ok('lane.rejects_empty', empty === 'bad_request' && LANES.length === 3, `code=${empty}`)
+
+ok('lane.explicit_chat', lane({ task: 'irgendwas', mode: 'chat' }) === 'chat')
+ok('lane.explicit_quick', lane({ task: 'irgendwas', mode: 'quick' }) === 'quick')
+ok('lane.explicit_mission', lane({ task: 'irgendwas', mode: 'mission' }) === 'mission')
+
+let badMode = ''
+try { classifyLane({ task: 'x', mode: 'turbo' }) } catch (error) { badMode = error.code }
+ok('lane.rejects_unknown_mode', badMode === 'bad_request', `code=${badMode}`)
+
+ok('lane.question_is_chat',
+  lane({ task: 'Was ist die Hauptstadt von Frankreich?' }) === 'chat',
+  reason({ task: 'Was ist die Hauptstadt von Frankreich?' }))
+
+ok('lane.small_task_is_quick',
+  lane({ task: 'fix typo in README' }) === 'quick',
+  reason({ task: 'fix typo in README' }))
+
+// Chat hat keine Werkzeuge: ein Dateibezug braucht einen Job.
+ok('lane.code_is_not_chat',
+  lane({ task: 'was steht in factory/config.json?' }) === 'quick',
+  reason({ task: 'was steht in factory/config.json?' }))
+
+ok('lane.keyword_is_mission',
+  lane({ task: 'Refactor die Auth-Schicht' }) === 'mission',
+  reason({ task: 'Refactor die Auth-Schicht' }))
+
+ok('lane.long_is_mission',
+  lane({ task: `Bitte pruefe ${'sehr '.repeat(140)}genau.` }) === 'mission',
+  reason({ task: 'langer Text' }))
+
+ok('lane.codeblock_is_mission',
+  lane({ task: 'Nimm das:\n```js\nconst a = 1\n```' }) === 'mission',
+  reason({ task: 'Codeblock' }))
+
+ok('lane.orchestrator_is_mission',
+  lane({ task: 'kleine Frage?', role: 'orchestrator' }) === 'mission')
+
+ok('lane.medium_default_is_mission',
+  lane({ task: 'Bitte schau dir das Verhalten der Anwendung an, wenn mehrere Sitzungen gleichzeitig geoeffnet sind, und beschreibe, was auffaellt, ohne etwas zu aendern.' }) === 'mission')
+
+// --- 2. Verzweigung ohne Modell, Queue und Mission ---------------------------
+const seen = { answer: 0, enqueue: 0, mission: 0 }
+
+const chatRun = await runIntake({ task: 'Was ist 2+2?' }, {
+  answer: async ({ task }) => { seen.answer += 1; return { reply: `antwort auf ${task}`, ms: 1, model: 'stub' } },
+  enqueue: async () => { seen.enqueue += 1; return null },
+  startMission: async () => { seen.mission += 1; return null },
+})
+ok('run.chat_answers',
+  chatRun.lane === 'chat' && chatRun.reply === 'antwort auf Was ist 2+2?' && seen.answer === 1,
+  `lane=${chatRun.lane}`)
+ok('run.chat_has_no_job', seen.enqueue === 0 && seen.mission === 0 && !('job' in chatRun))
+
+let quickInput = null
+const quickRun = await runIntake({ task: 'fix typo in README' }, {
+  enqueue: async (input) => { quickInput = input; return { id: 'job-1' } },
+  answer: async () => { throw new Error('chat haette nicht laufen duerfen') },
+  startMission: async () => { throw new Error('mission haette nicht laufen duerfen') },
+})
+ok('run.quick_enqueues_editor',
+  quickRun.lane === 'quick' && quickInput.role === 'editor' && quickInput.task === 'fix typo in README' && quickRun.job.id === 'job-1',
+  `role=${quickInput.role}`)
+
+let roleInput = null
+await runIntake({ task: 'fix typo', role: 'test-agent' }, {
+  enqueue: async (input) => { roleInput = input; return { id: 'job-2' } },
+})
+ok('run.quick_keeps_role', roleInput.role === 'test-agent', `role=${roleInput.role}`)
+
+let missionInput = null
+const missionRun = await runIntake({ task: 'Refactor die Auth-Schicht', context: 'Zusatz' }, {
+  startMission: async (input) => { missionInput = input; return { mission: { id: 'm-1' }, job: { id: 'j-1' } } },
+  enqueue: async () => { throw new Error('quick haette nicht laufen duerfen') },
+  answer: async () => { throw new Error('chat haette nicht laufen duerfen') },
+})
+ok('run.mission_goal_joins_context',
+  missionRun.lane === 'mission' && missionInput.goal === 'Refactor die Auth-Schicht\n\nZusatz' && missionRun.mission.id === 'm-1',
+  missionRun.reason)
+
+// --- 3. End-to-End: Preview und Ausfuehrung ueber den echten Daemon ----------
+let lastChatBody = null
+const stub = http.createServer(async (req, res) => {
+  let raw = ''
+  for await (const chunk of req) raw += chunk
+  try { lastChatBody = JSON.parse(raw) } catch { lastChatBody = {} }
+  res.writeHead(200, { 'Content-Type': 'application/json' })
+  res.end(JSON.stringify({
+    id: 'intake-stub',
+    choices: [{ index: 0, message: { role: 'assistant', content: 'Paris.' }, finish_reason: 'stop' }],
+    usage: { prompt_tokens: 4, completion_tokens: 1 },
+  }))
+})
+await new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve))
+const stubBase = `http://127.0.0.1:${stub.address().port}/v1`
+const port = await freePort()
+const base = `http://127.0.0.1:${port}`
+
+const env = {
+  ...process.env,
+  FACTORY_PORT: String(port),
+  FACTORY_HOST: '127.0.0.1',
+  FACTORY_DATA_DIR: TMP,
+  FACTORY_DB: path.join(TMP, 'server.db'),
+  FACTORY_RUN_SOURCE: 'intake-test',
+  FACTORY_PROVIDER: 'nvidia',
+  FACTORY_MODEL: '',
+  NVIDIA_MODEL: '',
+  AGNES_MODEL: '',
+  OPENROUTER_MODEL: '',
+  // Keine Worker: Jobs bleiben queued. Der Intake-Pfad wird geprueft, nicht
+  // die Ausfuehrung der Queue (die hat ihre eigenen Suiten).
+  FACTORY_WORKERS: '0',
+  FACTORY_RPM_LIMIT: '100',
+  FACTORY_BASE_URL: stubBase,
+  AGNES_BASE_URL: stubBase,
+  OPENROUTER_BASE_URL: stubBase,
+  NVIDIA_API_KEY: 'nvapi-intake-test-123456',
+  AGNES_API_KEY: '',
+  OPENROUTER_API_KEY: '',
+  NVIDIA_NIM_API_KEY: '',
+  NVIDIA_API_KEYS: '',
+  FACTORY_API_KEY: '',
+  AGENT_KEYS: '',
+  AGENT_KEYS_FILE: '',
+  GROQ_API_KEY: '',
+}
+const daemon = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
+  cwd: ROOT,
+  env,
+  stdio: ['ignore', 'pipe', 'pipe'],
+})
+let log = ''
+daemon.stdout.on('data', (chunk) => (log += chunk))
+daemon.stderr.on('data', (chunk) => (log += chunk))
+
+const call = async (route, options = {}) => {
+  const response = await fetch(base + route, options)
+  const text = await response.text()
+  let body = {}
+  try { body = JSON.parse(text) } catch {}
+  return { status: response.status, body, text }
+}
+const post = (route, body) => call(route, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json', Origin: base },
+  body: JSON.stringify(body),
+})
+const waitUp = async () => {
+  for (let i = 0; i < 120; i += 1) {
+    try { if ((await fetch(base + '/api/health')).ok) return true } catch {}
+    await sleep(100)
+  }
+  return false
+}
+
+try {
+  const up = await waitUp()
+  ok('route.server_up', up, up ? `port ${port}` : log.slice(-500))
+  // Ohne Pool-Auswahl hat der Router keine Kandidaten: Template-Modelle sind
+  // Kandidaten, keine stille Routing-Entscheidung (gleiche Regel wie live).
+  await post('/api/config/models', { provider: 'nvidia', model: 'nvidia/nemotron-3.5-lightning-30b-a3b', pool: true })
+
+  const preview = await post('/api/intake/preview', { task: 'Was ist die Hauptstadt von Frankreich?' })
+  ok('route.preview_chat',
+    preview.status === 200 && preview.body.lane === 'chat' && preview.body.reason === 'Frage',
+    `status=${preview.status}, lane=${preview.body.lane}`)
+
+  const previewBad = await post('/api/intake/preview', { task: '' })
+  ok('route.preview_rejects_empty', previewBad.status === 400, `status=${previewBad.status}`)
+
+  const quick = await post('/api/intake', { task: 'fix typo in README', mode: 'quick' })
+  const quickJob = quick.body.job?.id ? await call(`/api/jobs/${quick.body.job.id}`) : { body: {} }
+  ok('route.intake_quick',
+    quick.status === 202 && quick.body.lane === 'quick' && quickJob.body.state === 'queued' && quickJob.body.role === 'editor',
+    `status=${quick.status}, role=${quickJob.body.role}, body=${quick.text.slice(0, 160)}`)
+
+  const mission = await post('/api/intake', { task: 'Refactor die Auth-Schicht', mode: 'mission' })
+  const missionGet = mission.body.mission?.id ? await call(`/api/missions/${mission.body.mission.id}`) : { body: {} }
+  const missionStage = missionGet.body?.stage || missionGet.body?.mission?.stage
+  ok('route.intake_mission',
+    mission.status === 202 && mission.body.lane === 'mission' && missionStage === 'plan',
+    `status=${mission.status}, stage=${missionStage}, body=${missionGet.text.slice(0, 160)}`)
+
+  // Die Direktantwort: ein Modellcall, keine Werkzeuge, kein Job, keine Mission.
+  const before = (await call('/api/status')).body?.jobs?.length ?? null
+  const chat = await post('/api/intake', { task: 'Was ist die Hauptstadt von Frankreich?' })
+  const after = (await call('/api/status')).body?.jobs?.length ?? null
+  ok('route.intake_chat',
+    chat.status === 200 && chat.body.lane === 'chat' && chat.body.reply === 'Paris.',
+    `status=${chat.status}, reply=${chat.body.reply}, body=${chat.text.slice(0, 200)}, log=${log.slice(-300)}`)
+  ok('route.intake_chat_no_job',
+    before !== null && after === before && !('job' in chat.body) && !('mission' in chat.body),
+    `jobs ${before} -> ${after}`)
+  ok('route.intake_chat_no_tools',
+    Array.isArray(lastChatBody?.tools) === false && !JSON.stringify(lastChatBody?.messages || []).includes('Werkzeugbudget'),
+    `tools=${Array.isArray(lastChatBody?.tools)}, finalPrompt=${JSON.stringify(lastChatBody?.messages || []).includes('Werkzeugbudget')}`)
+
+  const badSession = await post('/api/intake', { task: 'Was ist 2+2?', sessionId: 'gibt-es-nicht' })
+  ok('route.intake_bad_session', badSession.status === 404, `status=${badSession.status}`)
+} finally {
+  daemon.kill()
+  stub.close()
+}
+
+// SQLite haelt die Datei; unter Windows scheitert das Loeschen dann. Der
+// Testlauf ist auch mit liegengebliebenem TMP gueltig.
+try { await rm(TMP, { recursive: true, force: true }) } catch {}
+if (failed) {
+  console.log(`\n${failed} Intake-Pruefung(en) rot`)
+  process.exit(1)
+}
+console.log('\nIntake-Pruefungen gruen')
+
+async function freePort() {
+  return await new Promise((resolve, reject) => {
+    const probe = http.createServer()
+    probe.once('error', reject)
+    probe.listen(0, '127.0.0.1', () => {
+      const port = probe.address().port
+      probe.close(() => resolve(port))
+    })
+  })
+}

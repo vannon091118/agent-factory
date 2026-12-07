@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 100 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 101 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 29 UI-Module unter `factory/ui/*.js`
 (dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -18,7 +18,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 967 | HTTP-Daemon, statische UI, `/api/*` |
+| `factory/server.mjs` | 988 | HTTP-Daemon, statische UI, `/api/*` |
 | `factory/mcp.mjs` | 371 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -28,11 +28,12 @@ nur flache Dateinamen — `factory/server.mjs:288`:
 UI-Module flach in `factory/ui/`** (`graph-scene.js`, `jobform.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
-Route-Tabelle: `/api/health` `server.mjs:312`, `/api/runs` `:322`,
-`/api/status` `:326`, `/api/workspaces` `:330`, `/api/agents` `:342`/`:346`,
-`/api/patches` `:359`, `/api/routing` `:420`, `/api/model-scores` `:424`,
-`/api/capabilities` `:437`, `/api/sessions` `:449`; GitHub-Konnektor
-`server.mjs:626`–`:721`. Geschützte Lese-Routen: `server.mjs:248`.
+Route-Tabelle: `/api/health` `server.mjs:313`, `/api/runs` `:323`,
+`/api/status` `:327`, `/api/workspaces` `:331`, `/api/agents` `:343`/`:347`,
+`/api/patches` `:360`, `/api/routing` `:421`, `/api/model-scores` `:425`,
+`/api/capabilities` `:438`, `/api/sessions` `:450`; Intake (Lane-Wahl)
+`server.mjs:504`/`:509`; GitHub-Konnektor `server.mjs:647`–`:742`. Geschützte
+Lese-Routen: `server.mjs:249`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.
@@ -56,7 +57,7 @@ Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.m
 
 Statische Kanten laufen nur nach unten; kein Modul importiert statisch seinen
 Aufrufer. Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 100 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 101 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **10 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -76,6 +77,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Wahrheit | Datei | Beleg |
 |---|---|---|
 | Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 555 Zeilen |
+| Eingang | `lib/intake.mjs` | Lane-Klassifikation (chat/quick/mission) und Ausführung; `chat` ist ein Completion ohne Werkzeuge |
 | Migration/Backfill | `lib/db/migrate.mjs` | 123 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 43 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
@@ -94,7 +96,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 345 + 296/173/90/128/31 Zeilen |
 | GitHub-Konnektor | `lib/github/{oauth,api,store,service}.mjs` | OAuth-Code-Tausch, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:157` |
-| LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 312 Zeilen |
+| LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 317 Zeilen; `maxSteps: 0` = ein Completion ohne Werkzeuge |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |
 | UI-Zustand | `factory/ui/app.js` | 296 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik. Die Runtime-Projektion (`factory/ui/projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab; die Leistungsstufen (`factory/ui/performance.js`) setzen Sichtbarkeit, Bewegung und Dekor als Merkmale auf `<html>` und die Bühne |

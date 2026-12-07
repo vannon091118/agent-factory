@@ -17,8 +17,13 @@ const FINAL_PROMPT = [
 ].join(' ')
 
 export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
-  const steps = Number(maxSteps || config.maxSteps || 6)
-  const toolDefs = toolDefsFor(role)
+  // maxSteps: 0 ist ein gueltiger Auftrag — genau ein Completion ohne
+  // Werkzeuge. Vorher fiel die 0 auf den Config-Default zurueck, und die
+  // Direktantwort bekam sechs Tool-Runden plus Abschlussfloskel.
+  const steps = maxSteps === undefined || maxSteps === null
+    ? Number(config.maxSteps || 6)
+    : Math.max(0, Number(maxSteps) || 0)
+  const toolDefs = steps > 0 ? toolDefsFor(role) : []
   // Die Router-Rangfolge ist die Wahrheit. Nur ein direkter Aufruf ohne Liste
   // bekommt den gepinnten Einzelfall.
   const routes = resolveRoutes(routed, pinnedProvider, wantedModel, allowGlobalBase)
@@ -97,7 +102,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   // ohne CONTRACT, obwohl die Belege bereits im Kontext liegen.
   while (step <= steps + 1 && state.routeIndex < routes.length) {
     const finalOnly = step > steps
-    if (finalOnly && !finalAsked) {
+    if (finalOnly && !finalAsked && steps > 0) {
       messages.push({ role: 'user', content: FINAL_PROMPT })
       finalAsked = true
       await trace('llm.finalize', { jobId, role, schritt: step })

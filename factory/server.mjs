@@ -21,6 +21,7 @@ import { activeProvider, activeProviderId, providerStatus, modelIsValid } from '
 import { modelScores } from './lib/model-router.mjs'
 import { createSession, listSessions, getSession, closeSession, sessionDigest } from './lib/session-repo.mjs'
 import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from './lib/mission.mjs'
+import { previewIntake, runIntake } from './lib/intake.mjs'
 import { configView } from './lib/config-view.mjs'
 import { listWorkspaces } from './lib/workspaces.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
@@ -496,6 +497,26 @@ async function handle(req, res) {
     const result = setAgentAutoFuse(agentId, Boolean(body.autoFuse ?? body.enabled))
     await trace('skill.prefs', { agentId, autoFuse: result.autoFuse })
     return json(res, 200, result)
+  }
+
+  // Ein Eingang fuer alle drei Lines. Die Antwort sagt, welche lief und warum;
+  // der Client muss keine Line raten, kann sie aber mit `mode` erzwingen.
+  if (route === '/api/intake/preview' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, previewIntake(await bodyOf(req)))
+  }
+
+  if (route === '/api/intake' && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const sessionId = body.sessionId ?? body.session_id ?? null
+    if (sessionId !== null) {
+      const found = typeof sessionId === 'string' && sessionId.trim() ? getSession(sessionId) : null
+      if (!found) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
+      if (found.state !== 'active') throw Object.assign(new Error('Session ist geschlossen'), { code: 'bad_request', feld: 'sessionId' })
+    }
+    const result = await runIntake(body)
+    return json(res, result.lane === 'chat' ? 200 : 202, result)
   }
 
   if (route === '/api/missions' && req.method === 'GET') {

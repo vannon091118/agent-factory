@@ -208,10 +208,12 @@
   </nav>
 
   <div class="composer">
+    <div id="intake-answer" class="intake-answer" hidden></div>
     <form id="jobform">
       <div class="crow">
-        <input id="task" placeholder="Auftrag — / fokussiert" autocomplete="off" required>
-        <button class="primary" type="submit">einreihen</button>
+        <input id="task" placeholder="Frage oder Auftrag — / fokussiert" autocomplete="off" required>
+        <span id="lane-badge" class="lane-badge" data-lane="auto" title="Die Line wird beim Tippen bestimmt">auto</span>
+        <button class="primary" type="submit">starten</button>
         <button class="ghost more" type="button" id="composer-more" aria-expanded="false" aria-controls="jobform">mehr</button>
       </div>
       <div class="cadv">

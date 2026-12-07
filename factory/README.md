@@ -297,6 +297,8 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/missions/:id/resume` | blockierte Mission unter dem aktuellen Scope fortsetzen |
 | `POST /api/jobs/:id/message` | `{body}` — Nutzernachricht in die Inbox eines wartenden/laufenden Jobs |
 | `POST /api/jobs/:id/cancel` | queued/waiting sofort `cancelled`, running per Abbruchflag (exit 98) |
+| `POST /api/intake` | `{task, context?, mode?, role?, sessionId?, workspace?}` — Lane wählen und ausführen; `chat` antwortet direkt (200), `quick`/`mission` nehmen an (202) |
+| `POST /api/intake/preview` | nur klassifizieren: `{lane, reason, signals}` für die Anzeige im Composer |
 | `GET/POST /api/releases/config` | Release-Modus (`manual`/`autonomous`), Ton, Remote, Base, Cleanup |
 | `GET /api/releases?limit=&state=` | persistente Releases (Liste ohne Diff) |
 | `POST /api/releases/prepare` | `{scopeType, scopeId}` — Diff/Evidenz einfrieren (Session oder Mission) |
@@ -339,6 +341,37 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `GET /api/github/repos/:id/worktrees` | Worktrees des Klons (`git worktree list --porcelain`) |
 | `POST /api/github/repos/:id/worktrees` | `{branch, create?}` — `git worktree add` unter `data/github/worktrees/...` |
 | `DELETE /api/github/repos/:id/worktrees?path=` | Worktree entfernen, nur innerhalb des Worktree-Verzeichnisses |
+
+## Lanes: direkt, schnell, Mission
+
+Der Composer fährt nicht mehr jede Anfrage durch die siebenstufige Mission.
+`POST /api/intake` klassifiziert vor der Queue und wählt eine von drei Lines:
+
+| Lane | Was läuft | Wann |
+|---|---|---|
+| `chat` | eine Modellantwort, kein Job, keine Mission, **keine Werkzeuge** | kurze Frage ohne Datei-/Codebezug (≤ 280 Zeichen) |
+| `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | kurzer Auftrag oder Dateibezug (≤ 280 Zeichen) |
+| `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | Umfang > 600 Zeichen, > 5 Zeilen, Codeblock oder Schlüsselwort (Plan, Refactor, Migration, Release, Audit …) |
+
+Die Antwort enthält `lane` und `reason`; `POST /api/intake/preview` liefert nur
+die Entscheidung für den Badge im Composer. `mode: "chat"|"quick"|"mission"`
+überstimmt die Heuristik, `role: "orchestrator"` erzwingt die Mission
+(bestehende Default-B-Semantik), eine explizit gewählte Rolle bleibt ein
+einzelner Job. Ohne `sessionId` legt der Intake für `quick`/`mission` eine
+Session aus dem Auftrag an; `chat` braucht keine.
+
+`chat` ist ein einzelner Completion-Call über denselben Key-Router und dieselben
+Provider-Fallbacks wie ein Job, aber mit `maxSteps: 0`: keine Werkzeuge, kein
+Contract, keine Abschlussfloskel. Deshalb ist eine Frage mit Dateibezug keine
+Direktantwort — sie sieht keine Datei und würde raten; sie geht als `quick` raus.
+
+Grenze, ehrlich: Die Einordnung ist eine Heuristik auf Text, keine Semantik.
+„Refactor“ in einer Frage landet in der Mission, ein flapsig formulierter
+Großauftrag unter 280 Zeichen als `quick`. Der Badge zeigt die Entscheidung vor
+dem Absenden, `mode` korrigiert sie danach — ohne Rate-Runde.
+
+Belege: `npm run test:intake` (27 Prüfungen: Klassifikation, Verzweigung,
+Preview, Quick-Job, Mission, Direktantwort gegen den lokalen Provider-Stub).
 
 ## GitHub-Konnektor
 

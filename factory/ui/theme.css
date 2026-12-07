@@ -736,6 +736,38 @@ main {
 .cadv #context { flex: 1 1 180px; }
 .cadv #project { flex: 0 1 170px; }
 .crow .more { display: none; }
+/* Die Line, die der Server waehlt, steht sichtbar am Composer. Der Badge ist
+   eine Vorschau derselben Klassifikation, keine zweite Entscheidung. */
+.lane-badge {
+  flex: 0 0 auto;
+  font-family: var(--mono);
+  font-size: var(--fs-data);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--hair-strong);
+  color: var(--dim);
+  background: rgba(0, 0, 0, 0.18);
+  cursor: default;
+}
+.lane-badge[data-lane="chat"] { color: var(--mint); border-color: rgba(110, 247, 200, 0.45); }
+.lane-badge[data-lane="quick"] { color: var(--butter); border-color: rgba(255, 224, 138, 0.45); }
+.lane-badge[data-lane="mission"] { color: var(--sky); border-color: rgba(120, 200, 255, 0.45); }
+/* Die Direktantwort liegt ueber dem Composer, nicht in der Job-Liste: sie ist
+   eine Antwort, kein Vorgang, und soll den naechsten Turn nicht verdraengen. */
+.intake-answer {
+  grid-column: 1 / -1;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hair);
+  background: rgba(28, 20, 14, 0.96);
+}
+.intake-answer[hidden] { display: none; }
+.intake-answer .ia-head { display: flex; gap: 10px; align-items: baseline; margin-bottom: 6px; }
+.intake-answer .ia-head b { color: var(--mint); font-family: var(--mono); font-size: var(--fs-data); letter-spacing: 0.08em; }
+.intake-answer pre { margin: 0; white-space: pre-wrap; word-break: break-word; font: inherit; line-height: 1.55; }
 #boardform {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
