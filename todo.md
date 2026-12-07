@@ -12,6 +12,12 @@ Stand. Abgeschlossene Aufträge, Belege und die Chronologie stehen in
 dürfen länger als 60 s laufen. Die Gate-Probe prüft zusätzlich, dass ein
 Budgetriss nie als Umgebungslücke durchgeht.
 
+**E2E ist aus dem Tiefenlauf raus.** Er läuft als kontrollierter Benchmark
+(`npm run test:e2e`) oder als manueller Test-Turn, dessen Log gelesen wird;
+`npm run test:deep:e2e` (bzw. `--e2e`) nimmt ihn ausdrücklich mit. Die
+Auswahl steht als reine Funktion in `suites.mjs` und wird von der Gate-Probe
+geprüft, damit sie nicht still kippt.
+
 Die Testkette ist zerlegt und parallelisiert: `factory/test/suites.mjs` trägt
 Erwartungen, Fälle, Timeouts und Sperren; `factory/test/verify.mjs` fährt sie
 mit begrenztem Worker-Pool; `factory/test/runner-gate.mjs` besitzt die

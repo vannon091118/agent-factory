@@ -232,3 +232,19 @@ export const DOCKER_EMPTY_SUITE = {
 // Deckel; ein Riss ist ein namentlicher FAIL (`GATE fail: testzeit`).
 export const GATE_SUITE_LIMIT_MS = 60000
 export const GATE_BUDGET_MS = 60000
+
+// E2E ist kein Tiefen-Teil. Der Browserlauf gegen den echten Daemon schreibt
+// seine eigene Zusammenfassung (`80/80 Pruefungen gruen`), belegt einen ganzen
+// Arbeitsfluss und ist als kontrollierter Benchmark (`npm run test:e2e`) oder
+// als manueller Test-Turn mit gelesenem Log aussagekraeftiger als eine Zeile in
+// einem Sammellauf, die zwischen vierzig anderen untergeht. `--e2e` bzw.
+// `FACTORY_TEST_E2E=1` holt ihn ausdruecklich in die Tiefenabnahme zurueck.
+export const E2E_KEY = 'e2e'
+
+// Eine Auswahl, drei Aussagen: das Gate nimmt nur `gate: true`; die
+// Tiefenabnahme nimmt alles ausser E2E; E2E kommt nur auf ausdruecklichen
+// Wunsch mit. Reine Funktion, damit die Probe sie ohne Prozessstart pruefen kann.
+export function selectSuites({ deep = false, e2e = false } = {}) {
+  if (!deep) return NATIVE_SUITES.filter((suite) => suite.gate)
+  return NATIVE_SUITES.filter((suite) => suite.key !== E2E_KEY || e2e)
+}
