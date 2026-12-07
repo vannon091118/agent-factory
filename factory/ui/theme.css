@@ -1235,9 +1235,15 @@ html[data-performance='spar'] #graph.studio-pulse .lantern-bulb.halo { animation
    sie zu ist, und ist als Panel lesbar, sobald Taste 6 sie oeffnet. */
 .perf {
   position: fixed;
+  /* Beide Kanten verankern: `100vw` zaehlt die Scrollbar mit, `right` nicht —
+     eine Breitenformel aus `100vw` laesst das Overlay bei 375 px schief
+     stehen. left + right + max-width bleibt in jedem Viewport symmetrisch. */
+  left: calc(var(--pad) + 2px);
   right: calc(var(--pad) + 2px);
+  width: auto;
+  max-width: 380px;
+  margin-left: auto;
   bottom: calc(var(--dock-h) + 16px);
-  width: min(380px, calc(100vw - 24px));
   max-height: min(52vh, 460px);
   z-index: 35;
   overflow: auto;

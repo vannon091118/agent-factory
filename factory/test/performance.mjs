@@ -127,6 +127,23 @@ ok('performance.workbench_old_stop_keeps_new_mount_stoppable',
 // Gate-Lauf saehe einen Timeout statt eines FAIL.
 stopSecond()
 
+// Die FPS-Zeile muss nach der Probe einen Wert zeigen und ihn behalten.
+// Node hat kein rAF; die Ersatzuhr tickt mit 16 ms wie ein 60-Hz-Bild.
+globalThis.requestAnimationFrame = (cb) => setTimeout(() => cb(performance.now()), 16)
+const body3 = { innerHTML: '' }
+const panel3 = { hidden: false, querySelector: (sel) => (sel === '.perf-body' ? body3 : null) }
+const controller3 = createPerformanceController()
+const stopFps = controller3.mountPanel(panel3)
+await new Promise((resolve) => setTimeout(resolve, 1400))
+const fpsMatch = /Bildraten \(1s Probe\)<\/span><b>(\d+)<\/b>/.exec(body3.innerHTML)
+ok('performance.workbench_fps_shows_value', Number(fpsMatch?.[1]) > 0, `fps=${fpsMatch?.[1]}`)
+// Und der Wert bleibt beim naechsten Tick stehen, statt auf "—" zu springen.
+await new Promise((resolve) => setTimeout(resolve, 1200))
+const kept = /Bildraten \(1s Probe\)<\/span><b>(\d+)<\/b>/.exec(body3.innerHTML)
+ok('performance.workbench_fps_stays_visible', Number(kept?.[1]) > 0, `fps=${kept?.[1]}`)
+stopFps()
+delete globalThis.requestAnimationFrame
+
 if (failed) {
   console.log(`Performance-Pruefungen rot: ${failed} FAIL`)
   process.exitCode = 1

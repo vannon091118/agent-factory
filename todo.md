@@ -36,6 +36,8 @@ lief in einem eigenen Daemon auf Port 7817, damit der laufende Leitstand auf
 | 3 | Team-Detail blieb beim Aufklappen leer, weil `paintTeam` nur bei geänderter Signatur schreibt; beim Wiederöffnen stand der alte Stand | `factory/ui/app.js` | sichtgeprüft (Aufklappen, Schließen, erneut Öffnen) |
 | 4 | Freigaben ohne offene Freigabe: korrekt (Toast statt leerem Fenster) | `factory/ui/release.js` | sichtgeprüft (Toast) |
 | 5 | Lane-Badge, Job-Akte und GitHub-Drawer: verkabelt | `factory/ui/app.js`, `drawer.js`, `github.js` | sichtgeprüft (Badge, Drawer, Status) |
+| 6 | Werkbank bei 375 px: Breite aus `100vw` ließ das Overlay schief stehen (4 px links, 24 px rechts) | `factory/ui/theme.css` | sichtgeprüft (375 px: 14 px beidseitig, kein Overflow) |
+| 7 | FPS-Zeile blinkte: jeder Sekundentick setzte sie auf „—“ zurück; die Probe crashte, wenn `requestAnimationFrame` während der Messung verschwand | `factory/ui/performance.js` | Tests `workbench_fps_shows_value`, `workbench_fps_stays_visible` |
 
 Nachweis heißt: ein Befehl lief grün. Sichtgeprüft heißt: im eigenen Daemon
 auf Port 7817 gesehen, nicht durch einen Befehl abgesichert.

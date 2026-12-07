@@ -49,8 +49,13 @@ function sampleFps() {
     const start = performance.now()
     const tick = () => {
       frames += 1
-      if (performance.now() - start < 1000) requestAnimationFrame(tick)
-      else resolve(Math.round(frames * 1000 / (performance.now() - start)))
+      // Die Funktion kann waehrend der Probe verschwinden (Test-Teardown,
+      // eingefrorene Umgebung); dann sauber auswerten statt zu crashen.
+      if (performance.now() - start < 1000 && typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(tick)
+        return
+      }
+      resolve(Math.round(frames * 1000 / (performance.now() - start)))
     }
     requestAnimationFrame(tick)
     setTimeout(() => resolve(frames || null), 2500)
@@ -151,15 +156,22 @@ export function createPerformanceController() {
           '<div class="perf-row"><span>Bildraten (1s Probe)</span><b>' + (fps === null ? '—' : String(fps)) + '</b></div>'
       }
       let stopped = false
+      // Der letzte gemessene Wert bleibt stehen: ohne ihn wuerde jeder
+      // Sekundentakt die Zeile erst auf "—" zuruecksetzen und eine Sekunde
+      // spaeter wieder fuellen — die Anzeige blinkt.
+      let lastFps = null
       const render = async () => {
         if (stopped || panel.hidden) return
         const state = currentProfile()
         // Sofort zeichnen: `sampleFps` braucht einen sichtbaren Tab (rAF). Im
         // Hintergrundtab haengt die Probe, und die uebrigen sechs Zeilen
         // duerfen nicht hinter ihrem await verschwinden.
-        paint(state, null, heapMB(), countAnimations())
+        paint(state, lastFps, heapMB(), countAnimations())
         const fps = await sampleFps()
-        if (!stopped && !panel.hidden) paint(state, fps, heapMB(), countAnimations())
+        if (!stopped && !panel.hidden) {
+          if (fps !== null) lastFps = fps
+          paint(state, lastFps, heapMB(), countAnimations())
+        }
       }
       render()
       const timer = setInterval(render, 1000)
