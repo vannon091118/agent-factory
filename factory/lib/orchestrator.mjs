@@ -68,6 +68,7 @@ import {
   wakesManager, configureManager,
 } from './orchestrator/manager.mjs'
 import { managerHeartbeat } from './orchestrator/heartbeat.mjs'
+import { claimLease, reconcile, releaseLease, renewLease } from './orchestrator/recovery.mjs'
 import { adjustRole, configureRoleMode } from './orchestrator/role-mode.mjs'
 export { inboxRows, inboxNote, wakesManager } from './orchestrator/manager.mjs'
 export { fitPromptText } from './orchestrator/prompt.mjs'
@@ -192,6 +193,9 @@ function heartbeat() {
   void managerHeartbeat(lead, heartbeatHooks()).catch((error) => trace('manager.heartbeat_error', { error: error.message }).catch(() => {}))
   // Der Heartbeat ist der Taktgeber der autonomen Mission, nicht nur ein Ping.
   void advanceMissions().catch((error) => trace('mission.advance_error', { error: error.message }).catch(() => {}))
+  // Der Reconciler laeuft im selben Takt wie die Mission, bounded und ohne
+  // await: ein haengender Sweep darf den Heartbeat nicht blockieren.
+  void reconcile().catch((error) => trace('recovery.error', { error: error.message }).catch(() => {}))
   void advanceReleases().catch((error) => trace('release.advance_error', { error: error.message }).catch(() => {}))
   tx(() => {
     run(
@@ -578,6 +582,9 @@ async function runJob(job) {
       workspaceName: job.workspace || null,
       workspaceReadOnly: job.workspaceReadOnly === true,
       stepHook: async () => {
+        // Jeder Hop ist ein Lebenszeichen. Ohne Renewal waere ein langer,
+        // gesunder Lauf fuer den Reconciler ein toter Besitzer.
+        renewLease(job.id)
         const parts = []
         const board = freshBoardNotes(job, seenNotes)
         if (board) parts.push(board)
@@ -958,6 +965,9 @@ async function pump() {
     // Zwei pump()-Aufrufe duerfen denselben Job nicht doppelt starten.
     const claimed = transition(row.id, 'claim', { started_at: nowIso() }, { expectState: 'queued' })
     if (!claimed.changed) continue
+    // Die Frist beginnt mit dem Claim, nicht mit dem ersten Modellaufruf: ein
+    // Job, der zwischen Claim und Loop stirbt, ist sonst unsichtbar.
+    claimLease(row.id)
     const job = jobFromRow(row)
     job.state = 'running'
     work.active += 1
@@ -1003,6 +1013,8 @@ async function pump() {
         })
         await wakeParent(job.parentId, 'child_end')
       } finally {
+        // Egal wie der Lauf endet: die Frist gehoert nicht mehr diesem Prozess.
+        releaseLease(job.id)
         work.active -= 1
         // Der letzte Job eines Sessions-Loops soll die Freigabe sofort
         // vorbereiten, nicht erst beim naechsten 30s-Heartbeat.

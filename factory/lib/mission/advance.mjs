@@ -20,9 +20,19 @@ let advancing = false
 // Ein fehlgeschlagener Release-Versuch darf nicht endlos wiederholen: der
 // Snapshot kostet Sekunden, und ein Heartbeat, der ihn ewig neu startet,
 // blockiert nichts, aber er kommt nie an. Nach drei Fehlversuchen blockt die
-// Mission sichtbar. Der Zaehler lebt im Prozess; ein Neustart beginnt neu.
+// Mission sichtbar. Der Zaehler liegt in `missions.release_attempts`, damit ein
+// Neustart nicht wieder bei null beginnt.
 const RELEASE_MAX_ATTEMPTS = 3
-const releaseAttempts = new Map()
+
+// Fuer den Test sichtbar: derselbe Schreibpfad wie runPendingRelease.
+export function noteReleaseAttempt(missionId) {
+  run('UPDATE missions SET release_attempts = release_attempts + 1, updated_at = ? WHERE id = ?', nowIso(), missionId)
+  return Number(get('SELECT release_attempts FROM missions WHERE id = ?', missionId)?.release_attempts || 0)
+}
+
+export function clearReleaseAttempts(missionId) {
+  run('UPDATE missions SET release_attempts = 0 WHERE id = ?', missionId)
+}
 
 export function advanceMissions() {
   return withMissionLock(async () => {
@@ -52,12 +62,15 @@ async function runPendingRelease({ missionId }) {
   // stage_index auf der final-gate-Stufe stehen. Doppelte Vorbereitung faengt
   // prepareMissionRelease selbst ab (bestehendes Release wird zurueckgegeben).
   if (!current || current.state !== 'running') return
-  const attempt = Number(releaseAttempts.get(missionId) || 0) + 1
-  releaseAttempts.set(missionId, attempt)
+  // Nach einer Blockade und einem manuellen resume bekommt die Mission einen
+  // frischen Versuchsrahmen; sonst waere der naechste Lauf sofort wieder
+  // blockiert, ohne den Snapshot ueberhaupt zu versuchen.
+  if (Number(current.release_attempts || 0) >= RELEASE_MAX_ATTEMPTS) clearReleaseAttempts(missionId)
+  const attempt = noteReleaseAttempt(missionId)
   try {
     const { prepareMissionRelease } = await import('../release-service.mjs')
     await prepareMissionRelease(current)
-    releaseAttempts.delete(missionId)
+    clearReleaseAttempts(missionId)
   } catch (error) {
     // Der Versuch kann Sekunden gedauert haben; der Stand von vorhin ist
     // veraltet. Ein CAS gegen den alten Stand wuerde nie greifen und die
@@ -72,7 +85,7 @@ async function runPendingRelease({ missionId }) {
       error: String(error?.message || '').slice(0, 200),
     })
     if (!giveUp) return
-    releaseAttempts.delete(missionId)
+    // Zaehler bleibt stehen: der Block ist der Beweis, nicht der Wunsch.
     await blockMission(fresh, 'push', `Release-Vorbereitung ${RELEASE_MAX_ATTEMPTS}× fehlgeschlagen: ${error.message}`)
   }
 }

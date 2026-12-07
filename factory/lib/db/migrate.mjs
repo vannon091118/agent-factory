@@ -33,6 +33,8 @@ ensureColumn('missions', 'stall_at TEXT')
 // haelt fest, dass die Neuplanung noch aussteht, damit sie nicht verloren geht,
 // wenn der abgebrochene Stufenjob erst am naechsten Schritt endet.
 ensureColumn('missions', 'replan_pending INTEGER NOT NULL DEFAULT 0')
+// B6.3: Release-Versuche sind Zustand, kein Prozessgedaechtnis.
+ensureColumn('missions', 'release_attempts INTEGER NOT NULL DEFAULT 0')
 // Eingabeklassifikation: Bestandszeilen sind Information, nicht Entscheidung.
 ensureColumn('job_inbox', 'kind TEXT NOT NULL DEFAULT \'info\'')
 ensureColumn('job_inbox', 'dedupe_key TEXT')

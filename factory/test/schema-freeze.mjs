@@ -15,7 +15,7 @@ const NEW_COLUMNS = {
     'dedupe_key', 'parent_id', 'session_id', 'workspace', 'approvals',
     'cancel_requested',
   ],
-  missions: ['scope', 'acceptance', 'revision', 'stall_at', 'replan_pending'],
+  missions: ['scope', 'acceptance', 'revision', 'stall_at', 'replan_pending', 'release_attempts'],
   mission_stages: ['report', 'started_at'],
   events: ['status', 'attempts', 'next_at', 'handler', 'dedupe_key', 'correlation_id'],
   session_notes: ['source', 'trust', 'revision', 'archived_at'],

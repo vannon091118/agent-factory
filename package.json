@@ -59,6 +59,7 @@
     "test:ui-drawer": "node factory/test/ui-drawer.mjs",
     "test:ui-errors": "node factory/test/ui-errors.mjs",
     "test:context-lifecycle": "node factory/test/context-lifecycle.mjs",
+    "test:recovery": "node factory/test/recovery.mjs",
     "test:weights": "node factory/test/weights.mjs",
     "weights:report": "node factory/report-weights.mjs",
     "benchmark:weights": "node factory/benchmark-weights.mjs",

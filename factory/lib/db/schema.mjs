@@ -298,6 +298,9 @@ db.exec(`
     revision INTEGER NOT NULL DEFAULT 1,
     stall_at TEXT,
     replan_pending INTEGER NOT NULL DEFAULT 0,
+    -- Release-Versuche ueberleben den Prozess. Ein Neustart darf denselben
+    -- fehlschlagenden Snapshot nicht wieder bei null beginnen lassen.
+    release_attempts INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
