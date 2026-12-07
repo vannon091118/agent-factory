@@ -5,11 +5,46 @@ import { $, esc, api } from '/ui/core.js'
 import { clock } from '/ui/format.js'
 import { closeRelease } from '/ui/release.js'
 import { closeJobTable } from '/ui/jobtable.js'
+import { createEventsClient } from '/ui/events-client.js'
 
 export function createBoot({
   view, refresh, refreshTrace, addEvent, openJob, openThread, closeDrawer, setLastEventId,
 }) {
   let dockHeightSeen = 0
+  let refreshDebounce = null
+  const eventsClient = createEventsClient({
+    api,
+    onEvent: (ev) => {
+      if (!Array.isArray(view.recentEvents)) view.recentEvents = []
+      if (!view.recentEvents.some((item) => item.id === ev.id)) {
+        view.recentEvents.push(ev)
+        if (view.recentEvents.length > 260) view.recentEvents.shift()
+      }
+      setLastEventId?.(ev.id)
+      if (view.paused) {
+        if (!Array.isArray(view.pausedEvents)) view.pausedEvents = []
+        view.pausedEvents.push(ev)
+        if (view.pausedEvents.length > 260) view.pausedEvents.shift()
+      } else {
+        addEvent(ev, true)
+        if (refreshDebounce === null && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+          refreshDebounce = setTimeout(() => {
+            refreshDebounce = null
+            if (!view.paused) refresh()
+          }, 250)
+        }
+      }
+    },
+    onConnectionChange: (conn) => {
+      view.eventConnection = conn
+      const indicator = $('event-connection')
+      if (!indicator) return
+      const labels = { live: 'Live', stale: 'Veraltet', reconnecting: 'Verbinde…', offline: 'Offline' }
+      indicator.dataset.state = conn.state
+      indicator.textContent = labels[conn.state] || conn.state
+      indicator.title = conn.error ? labels[conn.state] + ': ' + conn.error : labels[conn.state]
+    },
+  })
 
   // Die Dock-Hoehe ist nicht konstant: sie haengt an der Breite (der Composer
   // bricht um) und am aufgeklappten „mehr". Toast und Drawer-Padding lesen
@@ -43,6 +78,11 @@ export function createBoot({
       view.paused = !view.paused
       $('pause').classList.toggle('on', view.paused)
       $('pause').textContent = view.paused ? 'läuft weiter' : 'pausieren'
+      if (!view.paused && Array.isArray(view.pausedEvents) && view.pausedEvents.length) {
+        for (const ev of view.pausedEvents) addEvent(ev, true)
+        view.pausedEvents = []
+        refresh()
+      }
     })
 
     $('drawer-close').addEventListener('click', closeDrawer)
@@ -90,11 +130,7 @@ export function createBoot({
       syncDockHeight()
     })
 
-    api('/api/trace?limit=120').then((d) => {
-      const events = d.events || []
-      events.forEach((ev) => addEvent(ev, false))
-      setLastEventId(Math.max(0, ...events.map((ev) => Number(ev.id) || 0)))
-    }).catch(() => {})
+    void eventsClient.start()
     setInterval(() => { $('clock').textContent = clock() }, 1000)
     $('clock').textContent = clock()
     refresh()
@@ -102,18 +138,24 @@ export function createBoot({
     setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') refresh()
     }, 1000)
+    // SSE bleibt primaer. Nur bei nicht-live Verbindung wird alle 5 Sekunden
+    // ueber den persistierten Trace nachgezogen.
     setInterval(() => {
-      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') refreshTrace()
-    }, 1000)
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+        if (eventsClient.getState().state !== 'live') {
+          eventsClient.recoverSince(eventsClient.getLastEventId()).catch(() => {})
+        }
+      }
+    }, 5000)
     if (typeof document !== 'undefined') {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
           refresh()
-          refreshTrace()
+          eventsClient.recoverSince(eventsClient.getLastEventId()).catch(() => {})
         }
       })
     }
   }
 
-  return { wire, syncDockHeight }
+  return { wire, syncDockHeight, stop: eventsClient.stop }
 }
