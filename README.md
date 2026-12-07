@@ -427,6 +427,7 @@ npm run test:missions                 # Missionsstufen, Evidenz und Release-Gate
 npm run test:idle-channel             # Inbox, Wake, Abbruch und Scope-Revision
 npm run test:domain                   # Domänenregeln
 npm run test:identities               # Identitäten, Ton, Pool (Cap 100), CSV und Outjob
+npm run test:l4                       # Brief-/Level-Ableitungen und Doppel-ID-Guard
 npm run test:patches                  # Patch-Engine, Graph und API
 npm run test:release                  # Release-Gate mit temporärem Git-Repo
 npm run test:release:api              # Daemon und Chromium
@@ -518,7 +519,7 @@ Kurz gesagt: FACTORY organisiert Agentenarbeit, hält Zustände fest, setzt Rech
 - [Das Leitstand-Design](factory/ui/DESIGN.md) — wie die Oberfläche gedacht ist.
 - [Die Stage-Contracts](factory/contracts/stage-1-plan.contract.md) — sieben Contracts mit dem Bühnen-Feld `stageText`.
 - [Die Bühnen-Identitäten](factory/identities.csv) — neun Rollen mit Ton, Idle-Satz und Stage-Text als getrackter Seed.
-- [Die L4-Seite](factory/ui/l4.html) — die React-Bühne als opt-in Leitstand über `factory/ui-dist/l4-app.js`.
+- [Die L4-Seite](factory/ui/l4.html) — die React-Bühne als Standard-Leitstand unter `/`, gebaut nach `factory/ui-dist/l4-app.js`.
 - [Der Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten. Ja, auch Roboter brauchen Handbücher.
 - [Der Acceptance-Contract](skill/acceptance-contract.md) — was ein Job abliefern muss, bevor er sich auf die Couch legt.
 - [Das Gewichtssystem](docs/weights.md) — welche Zahl was bedeutet, wie man Wirkung sieht und was ausdrücklich nicht gewichtet ist.

@@ -166,9 +166,9 @@ async function main() {
     const page = await browser.newPage()
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 20000 })
     await page.waitForSelector('#jobform', { timeout: 10000 })
-    await page.waitForFunction(() => document.querySelector('#workspace')?.textContent.includes('kein zusätzlicher Workspace konfiguriert'), null, { timeout: 10000 })
+    await page.waitForFunction(() => document.querySelector('#workspace-select')?.textContent.includes('kein zusätzlicher Workspace konfiguriert'), null, { timeout: 10000 })
     const ui = await page.evaluate(() => {
-      const select = document.querySelector('#workspace')
+      const select = document.querySelector('#workspace-select')
       return {
         tag: select?.tagName || '',
         value: select?.value || '',
@@ -185,8 +185,8 @@ async function main() {
     assert.doesNotMatch(ui.options[0].text, /W · read-only/, 'Leerer Katalog zeigt W')
     assert.match(ui.title, /Kein zusaetzlicher read-only Workspace/i, 'Leerer-Katalog-Tooltip ist irrefuehrend')
     assert.match(ui.projectTitle, /Workspace wird oben ausgewaehlt/i, 'Projektfeld behauptet weiterhin eine feste Workspace-Bindung')
-    assert.equal(await page.locator('#workspace').inputValue(), '', 'Workspace-Feld hat einen Wert')
-    assert.equal(await page.locator('#workspace option').count(), 1, 'DOM zeigt eine zweite Workspace-Option')
+    assert.equal(await page.locator('#workspace-select').inputValue(), '', 'Workspace-Feld hat einen Wert')
+    assert.equal(await page.locator('#workspace-select option').count(), 1, 'DOM zeigt eine zweite Workspace-Option')
     await browser.close()
     browser = null
     console.log(`PASS  docker_e2e.docker-user-workspace-empty — workspaces=[] configured=false reason=${workspaces.reasonCode} tag=${ui.tag} optionen=${ui.options.length} disabled=${ui.options[0].disabled} value=${ui.value || '<leer>'} wOption=${ui.options.some((option) => option.value === 'W')} freitext=${ui.tag !== 'SELECT'}`)

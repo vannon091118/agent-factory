@@ -1,4 +1,4 @@
-// L4-Boot: die React-Buehne als opt-in Leitstand. Sie benutzt denselben Store,
+// L4-Boot: die React-Buehne als Standard-Leitstand unter /. Sie benutzt denselben Store,
 // dieselben Events und dieselbe /api wie der Vanilla-Leitstand; gezeichnet wird
 // mit dem vorhandenen SVG-Renderer in die drei Ebenen der L4-Viewport-SVG.
 import { $, api } from '/ui/core.js'

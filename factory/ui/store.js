@@ -51,7 +51,6 @@ export { computeVisibleWindow } from '/ui/store-selectors.js'
 
 export function createStore({ apiFn = api, env = globalThis } = {}) {
   let prevSnapshot = null
-  let prevRoleLevels = null
   let sessionTouched = false
   let initialSessionPicked = false
   let seenReleases = new Set()
@@ -105,12 +104,12 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       returnToId: null,
     },
     toast: { message: '', visible: false, seq: 0 },
-    levelUpEvents: [],
     optimisticChat: [],
     activeRailTab: 'chat',
     activeMonitorTab: 'ledger',
     stageView: 'swarm',
     recentRoutingEvents: [],
+    boardLoaded: false,
   }
 
   const listeners = new Set()
@@ -239,6 +238,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     workspaceData = null,
     progData = state.progression,
     touchedProg = false,
+    boardFetched = false,
   } = {}) => {
     const sessions = sessionData ? (sessionData.sessions || []) : state.sessions
     const workspaces = workspaceData ? (workspaceData.workspaces || []) : state.workspaces
@@ -256,24 +256,6 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     if (!projectLabel) {
       const firstProj = sessions.map((s) => String(s.project || '').trim()).find(Boolean)
       if (firstProj) projectLabel = firstProj
-    }
-
-    const levelUpEvents = []
-    if (progData?.roles && prevRoleLevels) {
-      for (const [role, prof] of Object.entries(progData.roles)) {
-        const prevLvl = prevRoleLevels.get(role) || 1
-        if (Number(prof.level || 1) > prevLvl) {
-          levelUpEvents.push({
-            eventClass: 'progression.level_up',
-            role,
-            targetKey: role,
-            sourceEventId: prof.latestReward?.eventId || null,
-          })
-        }
-      }
-    }
-    if (progData?.roles) {
-      prevRoleLevels = new Map(Object.entries(progData.roles).map(([r, p]) => [r, Number(p.level || 1)]))
     }
 
     let projectionHints = state.projectionHints
@@ -340,7 +322,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       projectionHints,
       projectionBatchKey,
       rpmHist,
-      levelUpEvents,
+      boardLoaded: state.boardLoaded || boardFetched,
       drawer: nextDrawer,
     })
 
@@ -377,6 +359,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
             workspaceData,
             progData,
             touchedProg: batch.has('progression'),
+            boardFetched: batch.has('board'),
           })
         }
       } finally {
@@ -614,6 +597,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       workspaceData,
       progData,
       touchedProg: true,
+      boardFetched: true,
     })
   }
 

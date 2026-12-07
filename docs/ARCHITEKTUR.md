@@ -7,7 +7,7 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 Zählbasis: 104 Module unter `factory/lib/**` (DFS über alle relativen
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 42 UI-Module unter `factory/ui/*.js`
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 43 UI-Module unter `factory/ui/*.js`
 (dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 (`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
@@ -305,23 +305,26 @@ Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`contex
    Prosa, Release-Zeile), die Blocktabelle des Monolithen (Startzeile,
    Endzeile, Anzahl) und jeden Zeilenanker gegen den Baum. Rot heißt: das Dokument
    ist veraltet, nicht: der Code ist kaputt. Der Check hängt bewusst nicht im
-   Gate — `factory/test/verify.mjs` und seine `EXPECTED`-Zahlen bleiben
-   unangetastet.
+   Gate herum — `pretest` ruft ihn vor `factory/test/verify.mjs`; dessen
+   `EXPECTED`-Zahlen bleiben unangetastet.
 
 ## 8. Nicht belegt
 
 Diese Bereiche sind in diesem Baum **nicht** nachgewiesen und werden hier
 ausdrücklich nicht als Fakt geführt:
 
-- **UI-Rendering.** Kein Browser in der Umgebung. Die UI-Suiten laden die
-  Module über DOM-Shims (`modelsUi`, `graph`); wie es im echten Browser
-  aussieht, ist [VERMUTUNG].
+- **UI-Rendering.** Der Responsive-Test fährt echtes Chromium: Klassik
+  (`/klassik`) bei 390, 899, 900 und 1440 px und L4 (`/`) bei 390 und 844 px,
+  inklusive Fokus-Layouts. Die L4 wurde zusätzlich im Preview geöffnet (GitHub, Puls,
+  Team, echter Board-Brief); ein vollständiger Klick-Durchlauf und ein echter
+  Level-Aufstieg fehlen weiterhin. Die DOM-Shims (`modelsUi`, `graph`) bleiben
+  separate, schnellere Läufe.
 - **Container-Betrieb.** Docker-Fälle laufen nicht: `docker=skip`,
   `empty=skip`, acht Fälle ohne Artefakt.
-- **Release gegen GitHub und Browser-Lauf.** `release 0/20` und
-  `releaseApi 0/18` sind **ausgefallen**, nicht bestanden: `gh` fehlt,
-  Chromium fehlt (`factory/test/verify.mjs` markiert beide als
-  Umgebungslücken, Gate endet auf `pass_with_environment_gaps`).
+- **Release gegen GitHub.** `release 0/20` und `releaseApi 0/18` sind
+  **ausgefallen**, nicht bestanden: `gh` fehlt. Chromium ist vorhanden und der
+  Responsive-Test läuft; ein bestandener Release-API-Lauf ist damit trotzdem
+  nicht belegt.
 - **GitHub-Checks.** Auf dem gemergten Stand existieren keine Check-Runs
   (`total_count = 0`). Ein grüner Haken ist damit nicht belegt.
 
@@ -354,11 +357,13 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   `wireGithub`), `l4-performance.js` liefert die echte Qualitäts-/Puls-Messung.
   `store-selectors.js` hält `shallowEqual` und `computeVisibleWindow` aus dem
   Store heraus, damit der L4-Bundle keine zweite Store-Instanz zieht.
+  `l4-selectors.js` leitet Briefe und Level-Aufstiege rein ab; `test:l4` prüft sie.
 - **B-Übernahme.** `factory/contracts/stage-1..7`, `factory/shared/narrative.mjs`,
   B's `domain.mjs` (Superset), `factory/web/*`, `store.js`, `swarm-health.js`,
   `smart-router-scene.js`, `canvas-edges.js`, `webgl-room.js`. Die L4-Varianten
   `l4-projection.js`, `l4-team.js`, `l4-scene.js`, `l4-phases.js` und
   `l4-performance.js` halten B's API aus A's neueren Modulen heraus.
 - **Build.** `vite build` (Script `build:ui`), Ausgabe `factory/ui-dist/l4-app.js`
-  (rund 528 kB). Der Build ist kein Browser-Nachweis; die L4-Seite wurde nicht in
-  einem echten Browser durchgeklickt.
+  (531,29 kB, gzip 134,28 kB). Der Build ist kein Browser-Nachweis; die L4-Seite
+  wurde im Preview geöffnet, aber nicht vollständig durchgeklickt, und ein echtes
+  Level-Popup wurde nicht ausgelöst.

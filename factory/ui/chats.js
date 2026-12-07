@@ -27,7 +27,7 @@ export function createChats({ statusCache, refresh, openJob }) {
   }
 
   function syncWorkspaces(workspaces) {
-    const sel = $('workspace')
+    const sel = $('workspace-select')
     if (!sel) return
     const usable = workspaces.filter((item) => item.available)
     const options = workspaces.length
@@ -54,7 +54,7 @@ export function createChats({ statusCache, refresh, openJob }) {
   function syncWorkspaceForSession(sessions = sessionCache) {
     const sessionId = $('session').value
     const session = sessions.find((item) => item.id === sessionId)
-    const sel = $('workspace')
+    const sel = $('workspace-select')
     if (!sel) return
     if (session) {
       // Eine bestehende Session ist bereits gebunden. Die Auswahl darf nicht
@@ -114,7 +114,7 @@ export function createChats({ statusCache, refresh, openJob }) {
     const created = await api('/api/sessions', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, project: $('project').value.trim(), workspace: $('workspace').value || '' }),
+      body: JSON.stringify({ name, project: $('project').value.trim(), workspace: $('workspace-select').value || '' }),
     })
     await refresh()
     selectSession(created.id)
@@ -182,7 +182,7 @@ export function createChats({ statusCache, refresh, openJob }) {
         const created = await api('/api/sessions', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name, project: $('project').value.trim(), workspace: $('workspace').value || '' }),
+          body: JSON.stringify({ name, project: $('project').value.trim(), workspace: $('workspace-select').value || '' }),
         })
         $('chat-name').value = ''
         await refresh()
