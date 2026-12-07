@@ -108,6 +108,25 @@ if (typeof stopPanel === 'function') {
   ok('performance.workbench_stop_halts_ticks', fakeBody.innerHTML === 'MARKER', fakeBody.innerHTML.slice(0, 40))
 }
 
+// Ein alter Stop darf den Eintrag des aktuellen Mounts nicht loeschen: sonst
+// kann ein dritter Mount den zweiten nicht mehr abmelden und dessen Timer
+// malt weiter. Der Test meldet s2 ueber s3 ab und prueft, dass Ruhe ist.
+const body2 = { innerHTML: '' }
+const panel2 = { hidden: false, querySelector: (sel) => (sel === '.perf-body' ? body2 : null) }
+const controller2 = createPerformanceController()
+const stopOld = controller2.mountPanel(panel2)
+const stopSecond = controller2.mountPanel(panel2) // s2 stoppt s1
+stopOld() // darf s2 nicht aus der Map werfen
+const stopThird = controller2.mountPanel(panel2) // s3 muss s2 stoppen
+stopThird()
+body2.innerHTML = 'MARKER2'
+await new Promise((resolve) => setTimeout(resolve, 1300))
+ok('performance.workbench_old_stop_keeps_new_mount_stoppable',
+  body2.innerHTML === 'MARKER2', body2.innerHTML.slice(0, 40))
+// Im Fehlerfall laeuft s2 weiter; ohne diesen Stop haenge der Prozess und der
+// Gate-Lauf saehe einen Timeout statt eines FAIL.
+stopSecond()
+
 if (failed) {
   console.log(`Performance-Pruefungen rot: ${failed} FAIL`)
   process.exitCode = 1

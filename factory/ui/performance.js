@@ -186,7 +186,9 @@ export function createPerformanceController() {
         if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
           document.removeEventListener('werkbank:open', onOpen)
         }
-        panelStops.delete(panel)
+        // Nur den eigenen Eintrag loeschen: ein alter Stop darf den aktuellen
+        // Mount nicht aus der Map werfen.
+        if (panelStops.get(panel) === stop) panelStops.delete(panel)
       }
       panelStops.set(panel, stop)
       return stop
