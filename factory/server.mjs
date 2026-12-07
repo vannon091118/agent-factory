@@ -17,7 +17,7 @@ import {
 import { stream, tail, trace } from './lib/trace.mjs'
 import { routingSnapshot } from './lib/router.mjs'
 import { envSource } from './lib/env.mjs'
-import { activeProvider, activeProviderId, providerStatus, modelIsValid } from './lib/providers.mjs'
+import { activeProvider, activeProviderId, clearCapabilityMemo, providerStatus, modelIsValid } from './lib/providers.mjs'
 import { modelScores } from './lib/model-router.mjs'
 import { createSession, listSessions, getSession, closeSession, sessionDigest } from './lib/session-repo.mjs'
 import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from './lib/mission.mjs'
@@ -26,8 +26,10 @@ import { listWorkspaces } from './lib/workspaces.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
 import { startSwarm } from './lib/swarm-service.mjs'
 import {
-  deleteKey, fetchProviderModels, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
+  deleteKey, fetchProviderModels, providerBudgetsView, removeProviderModel, saveKey, saveProviderBudget, saveProviderModel,
+  setProvider, testProviderKey, testAllProviderKeys,
 } from './lib/provider-settings.mjs'
+import { keyCheckReport } from './lib/key-audit.mjs'
 import { badRequest as bad } from './lib/domain/errors.mjs'
 import { jobShapeProblem } from './lib/domain/job-input.mjs'
 // Transport (JSON-Antwort, Body-Deckel, Status-Map) liegt in lib/http.mjs.
@@ -215,7 +217,8 @@ async function handle(req, res) {
   // und /api/config die Key-Namen samt Quelle. Auf einer exponierten Bindung
   // gilt der Token deshalb auch fuer diese zwei Lese-Routen. /api/health bleibt
   // frei, sonst kann kein Healthcheck und kein Start-Warten funktionieren.
-  const protectedRead = route === '/api/trace' || route === '/api/config'
+  const protectedRead = route === '/api/trace' || route === '/api/config' || route === '/api/config/keys/checks' ||
+    route === '/api/config/budgets'
   if (!mutating && protectedRead) requireToken(req)
 
   if (route === '/' || route === '/index.html') {
@@ -400,6 +403,7 @@ async function handle(req, res) {
     const body = await bodyOf(req)
     const providerId = String(body.provider || activeProviderId())
     const result = await refreshCapabilityMetadata(providerId)
+    clearCapabilityMemo()
     await trace('capabilities.refresh', { provider: providerId, updated: result.updated.length, skipped: result.skipped.length })
     return json(res, 200, result)
   }
@@ -655,6 +659,17 @@ async function handle(req, res) {
     return json(res, 200, await setProvider(await bodyOf(req)))
   }
 
+  // Budgets sind Laufzeit-Overrides: GET zeigt alle gespeicherten Overrides,
+  // POST setzt oder loescht sie. Ein Neustart ist nicht noetig.
+  if (route === '/api/config/budgets' && req.method === 'GET') {
+    return json(res, 200, providerBudgetsView())
+  }
+
+  if (route === '/api/config/budgets' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await saveProviderBudget(await bodyOf(req)))
+  }
+
   if (route === '/api/config/key' && req.method === 'POST') {
     requireSameOrigin(req)
     return json(res, 200, await saveKey(await bodyOf(req)))
@@ -669,6 +684,23 @@ async function handle(req, res) {
   if (route === '/api/config/test' && req.method === 'POST') {
     requireSameOrigin(req)
     return json(res, 200, await testProviderKey(() => bodyOf(req)))
+  }
+
+  // Optionaler Audit aller gespeicherten Keys. Jeder Key wird einzeln gegen
+  // seinen Anbieter geprueft; das Ergebnis landet mit Zeitstempel und
+  // Fingerprint in `key_checks`. Ohne `provider` laeuft er ueber alle
+  // konfigurierten Provider - das ist Absicht, aber nur auf expliziten Aufruf.
+  if (route === '/api/config/keys/test' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await testAllProviderKeys(() => bodyOf(req)))
+  }
+
+  if (route === '/api/config/keys/checks' && req.method === 'GET') {
+    return json(res, 200, keyCheckReport({
+      provider: url.searchParams.get('provider'),
+      name: url.searchParams.get('name'),
+      limit: url.searchParams.get('limit'),
+    }))
   }
 
   // Der Modell-Pool: echte /models-Abfrage plus manuelle Pflege. Die statische

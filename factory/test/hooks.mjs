@@ -1,7 +1,7 @@
 // Interne Hooks: Rollenmatrix, Pfadgrenzen, Runtime-Schutz, Freigaben,
 // Job-Template-Payloads und der optionale IDE-Adapter. Kein Modell, kein Docker.
 import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
+import { spawn } from 'node:child_process'
 import { mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -196,16 +196,31 @@ try {
 
   // 24-26 Adapter: Deny, Allow, Git-Bremse
   const adapter = path.join(ROOT, 'factory', 'hooks', 'freebuff-hooks.mjs')
-  const runAdapter = (tool, input) => spawnSync(process.execPath, [adapter, 'before'], {
-    input: JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input }),
-    encoding: 'utf8',
-    env: { ...process.env, CLAUDE_PROJECT_DIR: work, FACTORY_HOOK_LOG: logFile, FACTORY_RELEASE_APPROVED: '' },
+  // Fuenf Node-Starts nacheinander haben den 60-s-Gate-Deckel allein mit
+  // Prozessstart verbraucht. Die Faelle sind unabhaengig; parallel spart das
+  // ~15 s, ohne eine Pruefung zu streichen.
+  const runAdapter = (tool, input) => new Promise((resolve) => {
+    const child = spawn(process.execPath, [adapter, 'before'], {
+      env: { ...process.env, CLAUDE_PROJECT_DIR: work, FACTORY_HOOK_LOG: logFile, FACTORY_RELEASE_APPROVED: '' },
+    })
+    let stderr = ''
+    child.stderr.on('data', (chunk) => { stderr += chunk })
+    child.on('error', (error) => resolve({ status: -1, stderr: error.message }))
+    child.on('close', (status) => resolve({ status, stderr }))
+    child.stdin.end(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: input }))
   })
-  ok('adapter_denies_secret', runAdapter('write_file', { file_path: '.env' }).status === 2)
-  ok('adapter_allows_source', runAdapter('write_file', { file_path: 'src/adapter.txt' }).status === 0)
-  ok('adapter_blocks_git', runAdapter('run_terminal_command', { command: 'git push origin main' }).status === 2)
-  ok('adapter_blocks_git_options', runAdapter('run_terminal_command', { command: 'git -c user.name=x push origin main' }).status === 2)
-  ok('adapter_blocks_shell_git', runAdapter('run_terminal_command', { command: 'sh -c "git push origin main"' }).status === 2)
+  const [secret, allows, git, gitOptions, shellGit] = await Promise.all([
+    runAdapter('write_file', { file_path: '.env' }),
+    runAdapter('write_file', { file_path: 'src/adapter.txt' }),
+    runAdapter('run_terminal_command', { command: 'git push origin main' }),
+    runAdapter('run_terminal_command', { command: 'git -c user.name=x push origin main' }),
+    runAdapter('run_terminal_command', { command: 'sh -c "git push origin main"' }),
+  ])
+  ok('adapter_denies_secret', secret.status === 2, secret.stderr || '')
+  ok('adapter_allows_source', allows.status === 0, allows.stderr || '')
+  ok('adapter_blocks_git', git.status === 2, git.stderr || '')
+  ok('adapter_blocks_git_options', gitOptions.status === 2, gitOptions.stderr || '')
+  ok('adapter_blocks_shell_git', shellGit.status === 2, shellGit.stderr || '')
 } finally {
   await rm(work, { recursive: true, force: true }).catch(() => {})
   for (const suffix of ['', '-wal', '-shm']) {

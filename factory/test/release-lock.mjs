@@ -10,6 +10,7 @@ import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, rm, writeFile, chmod } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { resolveGit, shimPath } from './lib/git-bin.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.release-lock')
@@ -23,7 +24,7 @@ const ok = (name, condition, detail = '') => {
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const realGit = String(spawnSync('which', ['git'], { encoding: 'utf8' }).stdout || '').trim()
+const realGit = resolveGit()
 if (!realGit) {
   console.log('FAIL  release.git_missing — kein git im PATH')
   process.exit(1)
@@ -52,10 +53,13 @@ gitSetup(['commit', '-m', 'Fixture'], repo)
 gitSetup(['remote', 'add', 'origin', remote], repo)
 gitSetup(['push', '-u', 'origin', 'main'], repo)
 
-// Jeder git-Aufruf kostet 250 ms. Ein Snapshot mit acht Aufrufen dauert damit
-// rund zwei Sekunden — lang genug, um einen blockierten Event-Loop zu sehen.
+// Jeder git-Aufruf kostet 400 ms. Der Snapshot braucht je nach Repo-Zustand
+// vier bis acht Aufrufe; selbst die kurze Variante liegt damit ueber einer
+// Sekunde und ist lang genug, um einen blockierten Event-Loop zu sehen.
+// 250 ms waren zu knapp: vier Aufrufe landeten bei 949 ms und rissen die
+// Mindestdauer, obwohl der Server korrekt weiterlief.
 const shim = path.join(bin, 'git')
-await writeFile(shim, `#!/bin/sh\nsleep 0.25\nexec ${realGit} "$@"\n`)
+await writeFile(shim, `#!/bin/sh\nsleep 0.4\nexec "${shimPath(realGit)}" "$@"\n`)
 await chmod(shim, 0o755)
 
 const stub = http.createServer((req, res) => {
@@ -202,7 +206,7 @@ try {
   ok(
     'release.snapshot_slow',
     duration >= 1000,
-    `${duration} ms fuer den Snapshot (Shim 250 ms je git-Aufruf)`,
+    `${duration} ms fuer den Snapshot (Shim 400 ms je git-Aufruf)`,
   )
   ok(
     'release.prepared',

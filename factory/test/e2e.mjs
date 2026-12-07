@@ -846,7 +846,7 @@ async function main() {
     const nvidia = (pv.providers || []).find((p) => p.id === 'nvidia')
     const groq = (pv.providers || []).find((p) => p.id === 'groq')
     const ids = (pv.providers || []).map((p) => p.id)
-    const wantedIds = ['nvidia', 'agnes', 'openrouter', 'groq', 'mistral', 'gemini', 'cerebras', 'github', 'together', 'ollama', 'lmstudio', 'custom']
+    const wantedIds = ['nvidia', 'agnes', 'openrouter', 'groq', 'mistral', 'gemini', 'zai', 'inpherio', 'cerebras', 'github', 'together', 'ai-horde', 'aihubmix', 'aion-labs', 'amd-radeon-cloud-china', 'axforge', 'bazaarlink', 'cheapllm', 'cohere', 'freeinference', 'gonka-broker', 'hanzo', 'hetzner-inference', 'iflytek-spark', 'inferbase', 'kado', 'kilo-gateway', 'kiosapi', 'llm-kiwi', 'llmtr', 'meganova', 'mixlayer', 'moark', 'modelscope', 'nlp-cloud', 'nous-portal', 'opentyphoon', 'orcarouter', 'ovh-ai', 'plugsky', 'pollinations-ai', 'requesty', 'routeway', 'runcrate', 'sea-lion', 'sensenova', 'siliconflow', 'simplellm', 'token-harbor', 'vercel-ai-gateway', 'zhipu-bigmodel', 'zro', 'ollama', 'lmstudio', 'custom']
     const complete = wantedIds.every((id) => ids.includes(id))
     const fields = (pv.providers || []).every((p) =>
       typeof p.baseUrl === 'string' && Array.isArray(p.models) && Array.isArray(p.keyEnv) &&

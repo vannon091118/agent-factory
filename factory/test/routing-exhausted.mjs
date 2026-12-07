@@ -50,7 +50,12 @@ const env = {
   AGENT_KEYS: '',
   AGENT_KEYS_FILE: '',
   AGNES_API_KEY: '',
+  // Beide Agnes-Slots pinnen: ein gesetzter zweiter Slot aus der
+  // Entwickler-.env macht die Route routbar, der Job telefoniert dann mit dem
+  // echten Anbieter statt sauber mit Exit 3 zu scheitern.
+  AGNES_API_KEY_2: '',
   AGNES_API_KEYS: '',
+  OPENROUTER_API_KEY: '',
 }
 delete env.FACTORY_MODEL
 delete env.FACTORY_BASE_URL

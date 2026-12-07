@@ -162,6 +162,40 @@ db.exec(`
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS weight_history_model ON weight_history(provider, model, created_at);
+  -- Key-Audit: eine Zeile je geprueftem Key und Lauf. Der Wert selbst steht
+  -- nicht in der Datenbank; der Fingerprint (SHA-256, 16 Hex) erkennt denselben
+  -- Key ueber Monate wieder, auch wenn er den Variablennamen wechselt.
+  CREATE TABLE IF NOT EXISTS key_checks (
+    id TEXT PRIMARY KEY,
+    audit_id TEXT NOT NULL,
+    checked_at TEXT NOT NULL,
+    provider TEXT NOT NULL,
+    key_name TEXT NOT NULL,
+    key_index INTEGER NOT NULL,
+    fingerprint TEXT NOT NULL,
+    key_length INTEGER NOT NULL,
+    verdict TEXT NOT NULL,
+    model TEXT,
+    base_host TEXT,
+    chat_status INTEGER,
+    models_status INTEGER,
+    latency_ms INTEGER,
+    detail TEXT NOT NULL DEFAULT ''
+  );
+  -- Free-Tier-Verbrauch je Provider+Modell und je Provider gesamt ('*').
+  -- Stundenfenster als JSON-Zeitstempel, Tageszaehler mit UTC-Datum. Der
+  -- Router liest das vor jedem Call; ohne Persistenz wuerde ein Neustart die
+  -- Tagesquote vergessen und das Limit real sprengen.
+  CREATE TABLE IF NOT EXISTS routing_usage (
+    scope TEXT PRIMARY KEY,
+    hour TEXT NOT NULL DEFAULT '[]',
+    day TEXT NOT NULL DEFAULT '',
+    day_calls INTEGER NOT NULL DEFAULT 0,
+    day_tokens INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS key_checks_key ON key_checks(provider, key_name, checked_at);
+  CREATE INDEX IF NOT EXISTS key_checks_fingerprint ON key_checks(fingerprint, checked_at);
   -- Capability facts (context, tokenizer, output reserve, rate limits,
   -- embedding/rerank, source/trust) are deliberately separate from learned
   -- model_scores quality/efficiency vectors.

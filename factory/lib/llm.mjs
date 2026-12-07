@@ -123,7 +123,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
 
     let keyIndex
     try {
-      keyIndex = await pickKey(rpmLimitFor(route.providerId, limitRpm), route.providerId)
+      keyIndex = await pickKey(rpmLimitFor(route.providerId, limitRpm, route.model.id), route.providerId, route.model.id)
     } catch (error) {
       // A2: Ein gesperrter Key ist kein Urteil ueber das Modell. Erst die
       // naechste Route der Rangfolge; ist die Kette erschoepft, einmal auf das
@@ -170,7 +170,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       response = await fetch(request.url, request.init)
       status = response.status
     } catch (error) {
-      await observe(route.providerId, keyIndex, { status: 0, ms: Date.now() - started, limit: limitRpm })
+      await observe(route.providerId, keyIndex, { status: 0, ms: Date.now() - started, limit: limitRpm, model: route.model.id })
       failedAttempt(route, 0, started)
       await trace('llm.fehler', {
         jobId,
@@ -184,7 +184,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     }
 
     if (status === 401 || status === 403 || status === 429) {
-      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm })
+      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, model: route.model.id })
       failedAttempt(route, status, started)
       await trace('routing.rotation', {
         jobId,
@@ -206,7 +206,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     }
 
     if (!response.ok) {
-      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm })
+      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, model: route.model.id })
       failedAttempt(route, status, started)
       const body = await errorBody(response)
       await trace('llm.fehler', {
@@ -231,7 +231,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       data = await response.json()
     } catch {
       // Ohne observe bliebe der Inflight-Zaehler fuer immer stehen.
-      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm })
+      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, model: route.model.id })
       failedAttempt(route, status, started)
       await trace('llm.fehler', {
         jobId,
@@ -247,7 +247,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     usage = data.usage || usage
     const used = usageTokens(usage)
     lastSuccess = { route, ms: Date.now() - started, tokens: used }
-    await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, tokens: used })
+    await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, tokens: used, model: route.model.id })
     await trace('routing.done', {
       jobId,
       role,

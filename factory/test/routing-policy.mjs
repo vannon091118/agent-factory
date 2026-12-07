@@ -116,4 +116,27 @@ assert.deepEqual(
 assert.ok(Math.abs(plainRank[0].score - doubleRank[0].score) < 1e-12)
 console.log(`PASS  routing.rank_scale_stable — ${plainRank.map((c) => c.model.id).join(',')}`)
 
+// Kontextbezug: Bei gleicher Qualitaet gewinnt das kleinste ausreichende
+// Fenster fuer einen kleinen Auftrag, nicht der 131k-Brocke. Grosse Auftraege
+// werden in model-router.mjs hart gefiltert; hier zaehlt nur die Gewichtung.
+const contextCandidates = rankCandidates([
+  { ...base, model: { id: 'small', contextWindow: 32768, free: false }, contextNeedTokens: 8000, contextLimitTokens: 32000 },
+  { ...base, model: { id: 'big', contextWindow: 131072, free: false }, contextNeedTokens: 8000, contextLimitTokens: 128000 },
+], { scope: 'planning', scores: {} })
+assert.equal(contextCandidates[0].model.id, 'small', `Kontext-Fit: ${contextCandidates.map((c) => c.model.id).join(',')}`)
+assert.ok(contextCandidates.find((c) => c.model.id === 'small').reasons.contextFitBonus >
+  contextCandidates.find((c) => c.model.id === 'big').reasons.contextFitBonus)
+console.log(`PASS  routing.context_fit — ${contextCandidates.map((c) => c.model.id).join(',')}`)
+
+// Budget-Druck: derselbe Auftrag auf einem Modell mit 10k Tagesbudget verliert
+// gegen ein Modell ohne Tagesdeckel. Die Strafe ist proportional zum Anteil,
+// nicht ein fixer Abzug fuer "hat ein Limit".
+const budgetCandidates = rankCandidates([
+  { ...base, model: { id: 'capped', contextWindow: 131072, free: true }, contextNeedTokens: 5000, contextLimitTokens: 128000, quota: { remaining: 1, tokensPerDay: 10000 } },
+  { ...base, model: { id: 'open', contextWindow: 131072, free: true }, contextNeedTokens: 5000, contextLimitTokens: 128000, quota: { remaining: 1, tokensPerDay: null } },
+], { scope: 'planning', scores: {} })
+assert.equal(budgetCandidates[0].model.id, 'open', `Budget-Druck: ${budgetCandidates.map((c) => c.model.id).join(',')}`)
+assert.ok(budgetCandidates.find((c) => c.model.id === 'capped').reasons.budgetPenalty > 0)
+console.log(`PASS  routing.budget_weight — ${budgetCandidates.map((c) => c.model.id).join(',')}`)
+
 console.log('Routing-Policy-Pruefungen gruen')

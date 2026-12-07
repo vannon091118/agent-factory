@@ -159,7 +159,26 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
     const routeKey = `${candidate.providerId}:${candidate.model.id}`
     const load = Math.max(0, Number(assigned[routeKey]) || Number(assigned[candidate.providerId]) || 0)
     const loadPenalty = (load / keyCount) * 0.18
-    const contextBonus = Math.min(1, (Number(candidate.model.contextWindow) || 0) / 262144) * 0.04
+    const contextBonus = Math.min(1, (Number(candidate.model.contextWindow) || 0) / 262144) * 0.01
+    // Kontextbezug: Ein 8k-Auftrag soll nicht den 131k-Brocken belegen, nur weil
+    // der Bonus fuer das Fenster groesser ist. contextFit belohnt das kleinste
+    // ausreichende Fenster; das harte Filter fuer zu kleine Fenster sitzt in
+    // model-router.mjs und bleibt dort.
+    const contextNeedTokens = Math.max(0, Number(candidate.contextNeedTokens) || 0)
+    const contextLimitTokens = Math.max(0, Number(candidate.contextLimitTokens) || Number(candidate.model.contextWindow) || 0)
+    const contextFit = contextNeedTokens > 0 && contextLimitTokens > 0
+      ? clamp01(contextNeedTokens / contextLimitTokens)
+      : 0
+    const contextFitBonus = contextFit * 0.05
+    // Budget-Druck: Ein Auftrag, der einen grossen Teil des Tages-Tokenbudgets
+    // frisst, verliert gegen ein Modell ohne Deckel bzw. mit mehr Restbudget.
+    // Ohne Tagesbudget gibt es keine Strafe; die aktuelle Restquote bestraft
+    // bereits ausgeschoepfte Konten.
+    const dailyTokens = Number(candidate.quota?.tokensPerDay) || 0
+    const budgetPressure = contextNeedTokens > 0 && dailyTokens > 0
+      ? clamp01(contextNeedTokens / dailyTokens)
+      : 0
+    const budgetPenalty = budgetPressure * 0.18
     const freeBonus = candidate.model.free || candidate.model.modelFree ? 0.02 : 0
     // Gewicht ist die direkte Nutzer-Praeferenz: 1 = neutral, 10 = +0.27,
     // 0 = nicht routbar (der Aufrufer filtert solche Modelle bereits aus).
@@ -176,7 +195,14 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
     const errorPressure = attempts ? clamp01((Number(learned?.failures) || 0) / attempts) : 0
     const hotPenalty = hotPeak * 0.08
     const errorPenalty = errorPressure * 0.10
-    const score = quality + capacity * 0.18 - loadPenalty - hotPenalty - errorPenalty + contextBonus + freeBonus + weightBonus + exploration + preferredBonus
+    // Free-Tier-Quote wirkt auf die Rangfolge, nicht erst auf den Fehler: ein
+    // Modell mit 3/4 Stundenaufrufen verliert gegen ein frisches, bevor der
+    // naechste Call ins Limit laeuft. Keine Quote = keine Strafe.
+    const rawQuota = Number(candidate.quota?.remaining)
+    const quota = Number.isFinite(rawQuota) ? clamp01(rawQuota) : 1
+    const quotaPenalty = (1 - quota) * 0.12
+    const score = quality + capacity * 0.18 - loadPenalty - hotPenalty - errorPenalty - quotaPenalty +
+      contextBonus + contextFitBonus - budgetPenalty + freeBonus + weightBonus + exploration + preferredBonus
     out.push({
       ...candidate,
       score: Number(score.toFixed(6)),
@@ -191,7 +217,14 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
         hotPenalty: Number(hotPenalty.toFixed(4)),
         errorPressure: Number(errorPressure.toFixed(4)),
         errorPenalty: Number(errorPenalty.toFixed(4)),
+        quota: Number(quota.toFixed(4)),
+        quotaPenalty: Number(quotaPenalty.toFixed(4)),
         contextBonus: Number(contextBonus.toFixed(4)),
+        contextNeedTokens,
+        contextFit: Number(contextFit.toFixed(4)),
+        contextFitBonus: Number(contextFitBonus.toFixed(4)),
+        budgetPressure: Number(budgetPressure.toFixed(4)),
+        budgetPenalty: Number(budgetPenalty.toFixed(4)),
         freeBonus,
         weight,
         weightBonus,

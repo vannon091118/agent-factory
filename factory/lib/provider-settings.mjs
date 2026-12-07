@@ -11,8 +11,10 @@ import {
   mergeFetchedModels, parseModelPayload, payloadLooksComplete, removeFromPool, upsertCatalogModel,
 } from './model-catalog.mjs'
 import { testKey } from './keycheck.mjs'
+import { runKeyAudit } from './key-audit.mjs'
 import { configView } from './config-view.mjs'
 import { trace } from './trace.mjs'
+import { BUDGET_FIELDS, allBudgets, budgetOverrides, clearBudget, setBudget } from './provider-budgets.mjs'
 import { badRequest as bad, conflict } from './domain/errors.mjs'
 
 const VALUE_RE = /^[A-Za-z0-9._:/+=,-]{8,4096}$/
@@ -204,6 +206,55 @@ export async function removeProviderModel(body = {}) {
   return { ...configView(), removed: true, model, template }
 }
 
+// Free-Tier-Budgets: Betriebs-Override, kein Template-Edit. `null` heisst
+// ausdruecklich unbegrenzt; ein fehlendes Feld bleibt beim Template. `reset`
+// loescht den Override fuer Provider+Modell (oder '*' = alle Modelle).
+export function providerBudgetsView() {
+  return { budgets: allBudgets(), fields: BUDGET_FIELDS }
+}
+
+export async function saveProviderBudget(body = {}) {
+  const provider = getProvider(String(body.provider || activeProviderId()))
+  if (!provider) throw bad('Provider unbekannt')
+  if (provider.retired) throw bad(`${provider.name} ist retired`)
+  const model = String(body.model || '*').trim() || '*'
+  if (model !== '*' && !modelIsValid(provider, model)) throw bad(`Modell nicht im Template: ${model}`)
+  if (body.reset === true) {
+    const removed = clearBudget(provider.id, model)
+    reloadProviders()
+    await trace('config.budget_reset', { provider: provider.id, model, removed })
+    return { ...configView(), reset: true, removed, provider: provider.id, model, budgets: allBudgets() }
+  }
+  const values = {}
+  for (const field of BUDGET_FIELDS) {
+    if (!Object.hasOwn(body, field)) continue
+    const raw = body[field]
+    if (raw === null || raw === '') { values[field] = null; continue }
+    const number = Number(raw)
+    // 0 waere ein stiller Unlimited-Wert in der Quotenpruefung; wer sperren
+    // will, nimmt 1. null ist der einzige Weg zu "unbegrenzt".
+    if (!Number.isFinite(number) || number < 1 || number > 10_000_000) throw bad(`${field}: 1..10000000 oder null`)
+    values[field] = Math.trunc(number)
+  }
+  if (!Object.keys(values).length) throw bad('Kein Budgetfeld angegeben')
+  setBudget(provider.id, model, values)
+  reloadProviders()
+  await trace('config.budget_set', {
+    provider: provider.id,
+    model,
+    fields: Object.entries(values).filter(([, value]) => value !== null).map(([field]) => field),
+    unlimited: Object.entries(values).filter(([, value]) => value === null).map(([field]) => field),
+  })
+  return {
+    ...configView(),
+    saved: true,
+    provider: provider.id,
+    model,
+    budget: budgetOverrides(provider.id, model),
+    budgets: allBudgets(),
+  }
+}
+
 export async function saveKey(body = {}) {
   const name = String(body.name || '')
   const value = String(body.value || '').trim()
@@ -221,6 +272,31 @@ export async function deleteKey(name) {
   reloadKeys()
   await trace('config.key_removed', { name, entfernt: removed.removed })
   return { ...configView(), ...removed }
+}
+
+// Optionaler Audit: prueft jeden gespeicherten Key einzeln und legt das
+// Ergebnis mit Zeitstempel ab. Kein Start, kein Job und kein Statusaufruf
+// loest ihn aus - nur dieser explizite Aufruf.
+export async function testAllProviderKeys(body = {}) {
+  body = typeof body === 'function' ? await body() : await body
+  const providerId = String(body.provider || '').trim()
+  const model = String(body.model || '').trim()
+  if (providerId) {
+    const provider = getProvider(providerId)
+    if (!provider) throw bad('Provider unbekannt')
+    if (model && !modelIsValid(provider, model)) throw bad(`Modell nicht im Template: ${providerId}`)
+  }
+  const result = await runKeyAudit({ provider: providerId || null, model: model || null })
+  await trace('config.key_audit', {
+    audit: result.auditId,
+    provider: providerId || 'alle',
+    keys: result.summary.keys,
+    valid: result.summary.valid,
+    invalid: result.summary.invalid,
+    unreachable: result.summary.unreachable,
+    skipped: result.skipped.map((entry) => entry.provider + ':' + entry.reason),
+  })
+  return result
 }
 
 export async function testProviderKey(body = {}) {

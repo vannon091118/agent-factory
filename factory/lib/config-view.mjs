@@ -3,6 +3,7 @@ import { activeProvider, providerStatus, allKeyNames } from './providers.mjs'
 import { envSource, envStatus, envFileLabel } from './env.mjs'
 import { modelConfig } from './router.mjs'
 import { config } from './store.mjs'
+import { allBudgets } from './provider-budgets.mjs'
 
 export function configView() {
   const provider = activeProvider()
@@ -40,6 +41,7 @@ export function configView() {
     envFile: envFileLabel(),
     keys: envStatus(allKeyNames()),
     providers,
+    budgets: allBudgets(),
     effective: p.keyCount,
   }
 }

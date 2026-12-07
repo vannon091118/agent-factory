@@ -33,6 +33,27 @@ export async function openConfig(focusProvider) {
     const selectedModel = (cfg.provider?.id === selected.id ? cfg.model : selected.defaultModel) || models[0]?.id || ''
     const selectedModelCtx = models.find((m) => m.id === selectedModel)?.contextWindow
     const selectedBase = selected.id === cfg.provider?.id ? (cfg.provider?.baseUrl || selected.baseUrl) : selected.baseUrl
+    // Budget-Overrides: Provider-weit ('*') und modellspezifisch sind zwei
+    // getrennte Scopes. Im Feld steht NUR der Modell-Override; ein aktiver
+    // Provider-Override erscheint als Placeholder und wird nicht beim Speichern
+    // still in den Modell-Scope kopiert. null = unbegrenzt, fehlend = Template.
+    const budgetModel = selectedModel || '*'
+    const providerBudgets = (cfg.budgets || {})[selected.id] || {}
+    const providerBudget = providerBudgets['*'] || {}
+    const budget = budgetModel === '*' ? providerBudget : (providerBudgets[budgetModel] || {})
+    const selectedModelCapability = models.find((model) => model.id === selectedModel)?.capability
+    const capability = selectedModelCapability || selected.capability || {}
+    const effectiveFree = capability.freeTier || {}
+    const budgetNumber = (field) => budget[field] === undefined || budget[field] === null ? '' : String(budget[field])
+    const budgetPlaceholder = (field, fallback) => {
+      const value = budget[field] !== undefined
+        ? budget[field]
+        : providerBudget[field] !== undefined ? providerBudget[field] : fallback
+      return value === null || value === undefined ? '∞' : String(value)
+    }
+    const providerScopeNote = budgetModel !== '*' && Object.keys(providerBudget).length
+      ? 'Provider-Override (*): ' + Object.entries(providerBudget).map(([field, value]) => field + '=' + (value === null ? '∞' : value)).join(', ')
+      : ''
     // Nur Keys des gewaehlten Providers anbieten; fremde Keys gehoeren nicht
     // an dessen Base-URL und werden auch serverseitig abgewiesen.
     const keyNames = [...new Set(selected.keyEnv || [])]
@@ -217,11 +238,125 @@ export async function openConfig(focusProvider) {
         '<button class="ghost" id="cfg-del">entfernen</button></div>' +
         '<pre id="cfg-out" class="meta"></pre>' +
       '</div>' +
-      '<div class="meta" style="margin-top:10px">Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprueft und nicht gespeichert. Werte werden nie angezeigt.</div>'
+      '<div class="meta" style="margin-top:10px">Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprueft und nicht gespeichert. Werte werden nie angezeigt.</div>' +
+      '<h2>Free-Tier-Budgets</h2>' +
+      '<div class="cfgbox">' +
+        '<p class="meta">Laufzeit-Override, sofort aktiv: Zahl = harter Deckel, leer = Template, <b>unbegrenzt</b> = <code>null</code>. Das Template selbst bleibt unveraendert; der passende Loeschknopf stellt es wieder her. RPM gilt pro Route, die uebrigen Werte pro Modell bzw. <code>*</code>.</p>' +
+        '<input id="cfg-budget-model" value="' + esc(budgetModel) + '" placeholder="Modell-ID oder * fuer alle">' +
+        (providerScopeNote ? '<div class="meta">' + esc(providerScopeNote) + ' · Felder leer = dieser Wert</div>' : '') +
+        '<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0">' +
+          '<label class="meta">RPM<input id="cfg-budget-rpm" type="number" min="1" max="10000000" value="' + esc(budgetNumber('rpmLimit')) + '" placeholder="' + esc(budgetPlaceholder('rpmLimit', capability.rpmLimit)) + '"></label>' +
+          '<label class="meta">Anfragen/Stunde<input id="cfg-budget-hour" type="number" min="1" max="10000000" value="' + esc(budgetNumber('requestsPerHour')) + '" placeholder="' + esc(budgetPlaceholder('requestsPerHour', effectiveFree.requestsPerHour)) + '"></label>' +
+          '<label class="meta">Anfragen/Tag<input id="cfg-budget-day" type="number" min="1" max="10000000" value="' + esc(budgetNumber('requestsPerDay')) + '" placeholder="' + esc(budgetPlaceholder('requestsPerDay', effectiveFree.requestsPerDay)) + '"></label>' +
+          '<label class="meta">Tokens/Tag<input id="cfg-budget-tokens" type="number" min="1" max="10000000" value="' + esc(budgetNumber('tokensPerDay')) + '" placeholder="' + esc(budgetPlaceholder('tokensPerDay', effectiveFree.tokensPerDay)) + '"></label>' +
+          '<label class="meta">parallel<input id="cfg-budget-inflight" type="number" min="1" max="10000000" value="' + esc(budgetNumber('inflightLimit')) + '" placeholder="' + esc(budgetPlaceholder('inflightLimit', capability.inflightLimit)) + '"></label>' +
+        '</div>' +
+        '<label class="meta"><input id="cfg-budget-unlimited" type="checkbox"> Quoten + Parallelitaet unbegrenzt (null)</label>' +
+        '<div class="cfgrow"><button class="primary" id="cfg-budget-save">Budget speichern</button>' +
+        '<button class="ghost" id="cfg-budget-reset">' + (budgetModel === '*' ? 'Provider-Override (*) löschen' : 'Modell-Override löschen') + '</button>' +
+        (budgetModel === '*' ? '' : '<button class="ghost" id="cfg-budget-reset-all">Provider-Override (*) löschen</button>') + '</div>' +
+        '<pre id="cfg-budget-out" class="meta"></pre>' +
+        '<div class="meta">Belegt: ' + esc(effectiveFree.note || 'kein Free-Tier-Vermerk im Template') + '</div>' +
+      '</div>' +
+      '<h2>Key-Prüfung</h2>' +
+      '<div class="cfgbox">' +
+        '<div class="cfgrow"><button class="ghost" id="cfg-test-all">alle Keys prüfen</button>' +
+        '<button class="ghost" id="cfg-checks">Prüfungen anzeigen</button>' +
+        '<span class="meta" id="cfg-checks-count"></span></div>' +
+        '<p class="meta">Optional und explizit: prüft jeden gespeicherten Key <b>einzeln</b> gegen seinen Anbieter (echter Chat-Call, kein Vertrauen in <code>/models</code>) und legt Zeitstempel, Fingerprint und Urteil in SQLite ab. Der Wert selbst wird nie gespeichert oder angezeigt; der Fingerprint erkennt denselben Key auch nach Monaten wieder, ein neuer Key in derselben Variable erbt keine alte Historie.</p>' +
+        '<pre id="cfg-audit-out" class="meta"></pre>' +
+        '<div id="cfg-checks-list" class="hist"></div>' +
+      '</div>'
     $('drawer').classList.add('open')
     $('drawer').setAttribute('aria-hidden', 'false')
     paintPool()
     const out = $('cfg-out')
+    const paintChecks = (report) => {
+      const rows = report.validity?.keys || []
+      $('cfg-checks-count').textContent = rows.length + ' Keys · ' + (report.validity?.total || rows.length) + ' geprüft'
+      $('cfg-checks-list').innerHTML = rows.map((row) =>
+        '<div class="hist-row"><b>' + esc(String(row.fingerprint || '').slice(7, 15)) + '</b><span>' +
+        esc(row.provider + '/' + row.keyName) + '</span><span>' + esc(row.current) + '</span><span>' +
+        esc(row.lastCheckedAt || '—') + '</span><span>' + esc(row.validCount + '/' + row.checks) + '</span></div>').join('')
+    }
+    const loadChecks = async () => {
+      try {
+        paintChecks(await api('/api/config/keys/checks?limit=300'))
+      } catch (error) {
+        toast('Prüfungen: ' + error.message)
+      }
+    }
+    $('cfg-checks').addEventListener('click', loadChecks)
+    $('cfg-test-all').addEventListener('click', async () => {
+      const button = $('cfg-test-all')
+      button.disabled = true
+      button.textContent = 'prüfe …'
+      $('cfg-audit-out').textContent = ''
+      try {
+        const result = await api('/api/config/keys/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({}) })
+        $('cfg-audit-out').textContent = (result.results || []).map((row) =>
+          row.provider + '/' + row.keyName + ' #' + row.keyIndex + '  ' + row.verdict + '  ' + row.checkedAt + '  ' + (row.fingerprint || '')).join('\n') || 'keine Keys hinterlegt'
+        toast('Key-Prüfung: ' + result.summary.valid + ' gültig · ' + result.summary.invalid + ' ungültig · ' + result.summary.unreachable + ' nicht erreichbar')
+        await loadChecks()
+      } catch (error) {
+        $('cfg-audit-out').textContent = 'Prüfung: ' + error.message
+      } finally {
+        button.disabled = false
+        button.textContent = 'alle Keys prüfen'
+      }
+    })
+    const budgetInputs = {
+      rpmLimit: 'cfg-budget-rpm',
+      requestsPerHour: 'cfg-budget-hour',
+      requestsPerDay: 'cfg-budget-day',
+      tokensPerDay: 'cfg-budget-tokens',
+      inflightLimit: 'cfg-budget-inflight',
+    }
+    const budgetPayload = () => {
+      const fields = {}
+      for (const [field, id] of Object.entries(budgetInputs)) {
+        const raw = $(id).value.trim()
+        if (!raw) continue
+        const number = Number(raw)
+        if (!Number.isFinite(number) || number < 1) {
+          toast('Budget: ' + field + ' braucht eine Zahl >= 1 (leer = Template)')
+          return null
+        }
+        fields[field] = Math.trunc(number)
+      }
+      if ($('cfg-budget-unlimited').checked) {
+        // rpm bleibt aussen vor: null faellt dort auf den 40-RPM-Default
+        // zurueck und waere ein stilles Versprechen ohne Deckung.
+        for (const field of ['requestsPerHour', 'requestsPerDay', 'tokensPerDay', 'inflightLimit']) fields[field] = null
+      }
+      return fields
+    }
+    $('cfg-budget-save').addEventListener('click', async () => {
+      const fields = budgetPayload()
+      if (fields === null) return
+      if (!Object.keys(fields).length) { toast('Budget: kein Feld gesetzt'); return }
+      const model = $('cfg-budget-model').value.trim() || '*'
+      try {
+        const result = await api('/api/config/budgets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: selected.id, model, ...fields }) })
+        toast('Budget gespeichert: ' + result.provider + '/' + result.model)
+        openConfig(selected.id)
+      } catch (error) {
+        $('cfg-budget-out').textContent = 'Budget: ' + error.message
+      }
+    })
+    const resetBudget = async (model) => {
+      try {
+        const result = await api('/api/config/budgets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider: selected.id, model, reset: true }) })
+        toast(result.removed ? 'Override gelöscht: ' + result.provider + '/' + result.model : 'Kein Override für ' + result.provider + '/' + result.model)
+        openConfig(selected.id)
+      } catch (error) {
+        $('cfg-budget-out').textContent = 'Budget: ' + error.message
+      }
+    }
+    $('cfg-budget-reset').addEventListener('click', () => resetBudget($('cfg-budget-model').value.trim() || '*'))
+    if ($('cfg-budget-reset-all')) {
+      $('cfg-budget-reset-all').addEventListener('click', () => resetBudget('*'))
+    }
     $('cfg-provider').addEventListener('change', () => openConfig($('cfg-provider').value))
     $('cfg-provider-save').addEventListener('click', async () => {
       const provider = $('cfg-provider').value

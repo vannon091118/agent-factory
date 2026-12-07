@@ -4,7 +4,7 @@
 import { effectiveEnv } from './env.mjs'
 import { activeProvider, activeProviderId, getProvider, providerModel } from './providers.mjs'
 import { contextFitsCapability } from './model-capabilities.mjs'
-import { fresh, keyId, memory, persist, poolFor } from './routing/keystore.mjs'
+import { fresh, keyId, memory, persist, poolFor, recordUsage, usageFor } from './routing/keystore.mjs'
 import { routingMetrics } from './routing/metrics.mjs'
 
 // Pool-Zustand, Key-Lesen und die P0-Metriken liegen in eigenen Modulen.
@@ -104,16 +104,18 @@ export async function routingSnapshot(providerId = activeProviderId()) {
   return { provider: providerId, keys, metrics: routingMetrics() }
 }
 
-export function rpmLimitFor(providerId = activeProviderId(), fallback = 40) {
+export function rpmLimitFor(providerId = activeProviderId(), fallback = 40, modelId = null) {
   // Ein expliziter Betreiber-/Test-Deckel schlaegt die Capability. Sonst waere
   // FACTORY_RPM_LIMIT nur ein Vorschlag, den eine gecachte 40er-Grenze ignoriert.
   const override = Number(process.env.FACTORY_RPM_LIMIT || 0)
   if (override > 0) return override
   const provider = getProvider(providerId)
   // Die aufgeloeste Capability kommt aus der Registry, nicht aus einem
-  // zufaellig am Roh-Provider haengenden Feld. So wirkt auch ein per
-  // /models aktualisiertes RPM-Limit im Routing.
-  const capability = provider ? providerModel(provider, provider.defaultModel || provider.models[0]?.id || '').capability : null
+  // zufaellig am Roh-Provider haengenden Feld. modelId ist Pflicht, sobald
+  // ein konkreter Kandidat geroutet wird: sonst wuerde ein Modell-Override
+  // gegen das Default-Modell geprueft und waere nur Dekoration.
+  const selectedModel = modelId || provider?.defaultModel || provider?.models[0]?.id || ''
+  const capability = provider ? providerModel(provider, selectedModel).capability : null
   // Ein unbekanntes RPM ist kein Unlimited-Limit. Der explizite Fallback
   // bleibt ein Sicherheitsdeckel, kein behaupteter Provider-Wert.
   const capabilityLimit = Number(capability?.rpmLimit || 0)
@@ -176,7 +178,42 @@ export function providerCapacity(providerId = activeProviderId(), limit = 40) {
   }
 }
 
-export async function pickKey(limit, providerId = activeProviderId()) {
+// Freie Free-Tier-Quote eines Modells: Stundenlimit je Modell, Tageslimit und
+// Tages-Token je Konto. `remaining` ist der kleinste Anteil, `blocked` heisst
+// hart am Limit. Beides wird vor jedem Call und im Ranking gelesen.
+export function modelQuota(providerId, modelId, now = Date.now()) {
+  const provider = getProvider(providerId)
+  const capability = provider ? providerModel(provider, modelId).capability : null
+  const free = capability?.freeTier || {}
+  const perHour = Number(free.requestsPerHour) || 0
+  const perDay = Number(free.requestsPerDay) || 0
+  const tokensPerDay = Number(free.tokensPerDay) || 0
+  const hourUsed = modelId
+    ? usageFor(providerId, modelId).hour.filter((ts) => ts > now - 3600000).length
+    : 0
+  const today = new Date(now).toISOString().slice(0, 10)
+  const account = usageFor(providerId)
+  const dayCalls = account.day === today ? account.dayCalls : 0
+  const dayTokens = account.day === today ? account.dayTokens : 0
+  const ratios = []
+  if (perHour) ratios.push(1 - Math.min(1, hourUsed / perHour))
+  if (perDay) ratios.push(1 - Math.min(1, dayCalls / perDay))
+  if (tokensPerDay) ratios.push(1 - Math.min(1, dayTokens / tokensPerDay))
+  const remaining = ratios.length ? Math.min(...ratios) : 1
+  return {
+    perHour,
+    perDay,
+    tokensPerDay,
+    hourUsed,
+    dayCalls,
+    dayTokens,
+    tokenRemaining: tokensPerDay ? Number(Math.max(0, 1 - dayTokens / tokensPerDay).toFixed(4)) : null,
+    remaining: Number(remaining.toFixed(4)),
+    blocked: remaining <= 0,
+  }
+}
+
+export async function pickKey(limit, providerId = activeProviderId(), modelId = null) {
   const keys = poolFor(providerId)
   if (!keys.length) {
     throw Object.assign(new Error('keine Schluessel konfiguriert'), { code: 'no_key' })
@@ -184,9 +221,47 @@ export async function pickKey(limit, providerId = activeProviderId()) {
   const m = memory(limit, providerId)
   const now = Date.now()
   const provider = getProvider(providerId)
-  const capability = provider ? providerModel(provider, provider.defaultModel || provider.models[0]?.id || '').capability : {}
+  // Genau die Route, nicht das Default-Modell: requestsPerHour, tokensPerDay,
+  // TPM und inflightLimit haengen am gewaehlten Modell bzw. an dessen
+  // Budget-Override. modelId kommt aus llm.mjs/chooseRoute.
+  const selectedModel = modelId || provider?.defaultModel || provider?.models[0]?.id || ''
+  const capability = provider ? providerModel(provider, selectedModel).capability : {}
   const tpmLimit = Number(capability.tpmLimit) || 0
   const inflightLimit = Number(capability.inflightLimit) || 0
+  // Free-Tier ist eine harte Grenze, keine Empfehlung: Stundenlimit je Modell,
+  // Tageslimit und Tages-Token je Konto. Lieber Exit 3 als ein gebrochenes
+  // Limit beim Anbieter; `waitMs` bleibt durch `waitFrom` gedeckelt.
+  const free = capability.freeTier || {}
+  const perHour = Number(free.requestsPerHour) || 0
+  const perDay = Number(free.requestsPerDay) || 0
+  const tokensPerDay = Number(free.tokensPerDay) || 0
+  if (perDay > 0 || tokensPerDay > 0) {
+    const today = new Date(now).toISOString().slice(0, 10)
+    const account = usageFor(providerId)
+    const dayCalls = account.day === today ? account.dayCalls : 0
+    const dayTokens = account.day === today ? account.dayTokens : 0
+    if (perDay > 0 && dayCalls >= perDay) {
+      throw Object.assign(new Error(`Tageslimit erreicht (${dayCalls}/${perDay} Anfragen)`), { code: 'keys_busy', waitMs: waitFrom(now + 60000, now) })
+    }
+    if (tokensPerDay > 0 && dayTokens >= tokensPerDay) {
+      throw Object.assign(new Error(`Tages-Tokenlimit erreicht (${dayTokens}/${tokensPerDay})`), { code: 'keys_busy', waitMs: waitFrom(now + 60000, now) })
+    }
+  }
+  if (modelId && perHour > 0) {
+    const recent = usageFor(providerId, modelId).hour.filter((ts) => ts > now - 3600000)
+    if (recent.length >= perHour) {
+      const oldest = Math.min(...recent)
+      throw Object.assign(new Error(`Stundenlimit erreicht (${recent.length}/${perHour} Anfragen fuer ${modelId})`), { code: 'keys_busy', waitMs: waitFrom(oldest + 3600000, now) })
+    }
+  }
+  // Parallelitaet gilt pro Konto, nicht pro Key: mehrere Schluessel duerfen ein
+  // Anbieter-Limit nicht aushebeln.
+  if (inflightLimit > 0) {
+    const running = keys.reduce((sum, _, index) => sum + (m.keys[keyId(providerId, index)].inflight || 0), 0)
+    if (running >= inflightLimit) {
+      throw Object.assign(new Error(`Parallelitaetslimit erreicht (${running}/${inflightLimit})`), { code: 'keys_busy', waitMs: 1000 })
+    }
+  }
   const tokenCutoff = now - WINDOW_MS
   const tpmUsed = keys.reduce((sum, _, index) => {
     const state = m.keys[keyId(providerId, index)]
@@ -233,7 +308,7 @@ export async function pickKey(limit, providerId = activeProviderId()) {
   return chosen
 }
 
-export async function observe(providerId, index, { status, ms, limit, tokens }) {
+export async function observe(providerId, index, { status, ms, limit, tokens, model } = {}) {
   const m = memory(limit, providerId)
   const s = m.keys[keyId(providerId, index)]
   if (!s) return
@@ -259,6 +334,9 @@ export async function observe(providerId, index, { status, ms, limit, tokens }) 
     s.cooldownUntil = now + 1500
   }
   persist(keyId(providerId, index), s, status === 429)
+  // Quote zaehlt jeden Versuch, nicht nur Erfolge: ein 401 verbraucht beim
+  // Anbieter ebenfalls einen Aufruf, und genau das darf nicht uebersehen werden.
+  if (model) recordUsage(providerId, model, { tokens: tokens || 0, at: now })
 }
 
 export function modelConfig(wanted, providerId) {

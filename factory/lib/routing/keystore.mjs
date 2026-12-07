@@ -1,7 +1,7 @@
 // Schluessel-Pools und ihr persistierter Zustand. Der Zustand lebt GENAU EINMAL
 // hier; der Router liest ihn ueber diese Funktionen. Kein Rueckimport: dieses
 // Modul kennt den Router nicht, es kennt nur Provider, Env und DB.
-import { all, run, tx } from '../db.mjs'
+import { all, get, run, tx } from '../db.mjs'
 import { nowIso } from '../store.mjs'
 import { effectiveEnv, resolveEnv } from '../env.mjs'
 import { activeProvider, activeProviderId, getProvider, providerKeys } from '../providers.mjs'
@@ -43,6 +43,63 @@ export function keyValue(name) {
   const resolved = resolveEnv(name)
   if (!resolved.set) return null
   return firstKey(resolved.value)
+}
+
+// Free-Tier-Verbrauch: eigener Speicher, eigener Tabellenbereich. Der Scope
+// `*` sammelt das Konto-Limit (providerweit), jeder Modell-Scope sein
+// Stundenfenster. Wird sofort geschrieben: ein Neustart darf die Tagesquote
+// nicht vergessen.
+const usage = new Map()
+
+export function usageFor(providerId, modelId = '*') {
+  const scope = `${providerId}:${modelId}`
+  if (!usage.has(scope)) {
+    const row = get('SELECT * FROM routing_usage WHERE scope = ?', scope)
+    let hour = []
+    try { hour = JSON.parse(row?.hour || '[]') } catch {}
+    usage.set(scope, {
+      scope,
+      hour: Array.isArray(hour) ? hour.filter((ts) => Number.isFinite(ts)) : [],
+      day: row?.day || '',
+      dayCalls: Number(row?.day_calls) || 0,
+      dayTokens: Number(row?.day_tokens) || 0,
+    })
+  }
+  return usage.get(scope)
+}
+
+function bump(providerId, modelId, tokens, at) {
+  const state = usageFor(providerId, modelId)
+  state.hour = state.hour.filter((ts) => ts > at - 3600000)
+  state.hour.push(at)
+  const day = new Date(at).toISOString().slice(0, 10)
+  if (state.day !== day) {
+    state.day = day
+    state.dayCalls = 0
+    state.dayTokens = 0
+  }
+  state.dayCalls += 1
+  if (tokens > 0) state.dayTokens += tokens
+  run(
+    `INSERT INTO routing_usage(scope, hour, day, day_calls, day_tokens, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(scope) DO UPDATE SET hour = excluded.hour, day = excluded.day,
+       day_calls = excluded.day_calls, day_tokens = excluded.day_tokens, updated_at = excluded.updated_at`,
+    state.scope,
+    JSON.stringify(state.hour),
+    state.day,
+    state.dayCalls,
+    state.dayTokens,
+    nowIso(),
+  )
+}
+
+// Jeder Call zaehlt fuer sein Modell UND fuer das Provider-Konto. Zwei Scopes,
+// zwei Wahrheiten: das Modelllimit ist stuendlich, das Konto-Limit taeglich.
+export function recordUsage(providerId, modelId, { tokens = 0, at = Date.now() } = {}) {
+  if (!modelId) return
+  bump(providerId, modelId, tokens, at)
+  if (modelId !== '*') bump(providerId, '*', tokens, at)
 }
 
 export const fresh = (limit) => ({

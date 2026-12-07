@@ -13,6 +13,7 @@ import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { resolveGit } from './lib/git-bin.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.release-approve')
@@ -36,7 +37,7 @@ async function freePort() {
   return port
 }
 
-const realGit = String(spawnSync('which', ['git'], { encoding: 'utf8' }).stdout || '').trim()
+const realGit = resolveGit()
 if (!realGit) {
   console.log('FAIL  approve.git_missing — kein git im PATH')
   process.exit(1)

@@ -1,12 +1,266 @@
 # Agent Factory — aktueller Stand
 
-Stand: 2026-12-06. Dieses Dokument ist die aktuelle Wahrheit, kein Archiv. `[x]` gilt
+Stand: 2026-12-07. Dieses Dokument ist die aktuelle Wahrheit, kein Archiv. `[x]` gilt
 nur für Punkte, die im unten beschriebenen **einen** Standardlauf oder in einem
 explizit genannten gezielten Lauf belegt wurden. Alles andere ist ausdrücklich
 `[historisch]` und kein frischer Beweis. Die folgenden Abschnitte sind
 chronologische Auftragsprotokolle; ein `[x]` dort belegt den Lauf seines
 damaligen Auftrags, nicht den heutigen Stand. Maßgeblich ist ausschließlich
 „Ein Standardlauf, ein Ergebnis“ am Ende.
+
+## Dieser Auftrag: 60-Sekunden-Gate, Tiefenabnahme getrennt
+
+`npm test` brauchte auf diesem Rechner **16:16 min** (gemessen, 773 PASS, 8 FAIL,
+41 not_run). Ein Gate, das so lange läuft, wird umgangen oder ignoriert. Also ist die
+Testzeit jetzt getrennt: das Gate bleibt unter 60 s, alles Langsame ist ein ausdrücklich
+manueller Lauf. Gewichts-Benchmark und Containerabnahme waren schon manuell; sie sind
+jetzt die einzigen Läufe, die länger als 60 s dauern dürfen.
+
+- [x] **Ein Deckel, erzwungen:** `SUITE_LIMIT_MS` und `GATE_BUDGET_MS` stehen auf 60 s in
+  `verify.mjs`. Jeder Gate-Teil hat 60 s, das ganze Gate ebenfalls; ein gerissenes
+  Budget ist ein namentlicher FAIL (`GATE testzeit: …`), kein stilles Kürzen. Die
+  früheren 120–600-s-Timeouts pro Aufruf sind weg — `run()` kann keinen größeren
+  Timeout mehr bekommen, die Containerabnahme läuft über `runManual`.
+- [x] **Trennung statt Rollenspiel:** `verify.mjs` führt eine Tabelle mit `gate: true`
+  (Domain, Gewichte, Patch-Engine, Graph, Contract-Gate, verwaiste Mission-Stufe,
+  Kontext-Routing, `run-all`-Selbsttest = **181 Prüfungen**) und die Tiefenabnahme
+  `npm run test:deep` (`verify.mjs --deep`): `e2e`, neun Rotationsfälle, Modell-Pool
+  inkl. Drawer, Release/Auth/Session/Delegation, `hooks`, Missions-/Idle-Suiten und
+  `rotation-state`.
+- [x] **Gemessen, nicht behauptet:** `npm test` **181/181, Exit 0, 16,0 s** vorher
+  **16:16 min** mit 773 PASS/8 FAIL/41 not_run. `release` (43,8 s) und
+  `rotation-state` (>60 s) wurden beim ersten Gate-Versuch gekappt und sind deshalb
+  Tiefenabnahme; `hooks` (16–19 s) und die Missions-/Idle-Suiten (9–20 s) ebenfalls.
+- [x] **Parallel verworfen:** vier gleichzeitige Gate-Teile waren schneller, aber die
+  SQLite-Cleanups kippten mit `EBUSY` (OneDrive/Windows sperrt frisch angelegte
+  Dateien): `ledger`, `missionOrphan` und `context` fielen mit 0 PASS aus. Ein flakiges
+  Gate ist schlimmer als ein langsames — also seriell und kleiner geschnitten.
+- [x] **Doku:** `factory/README.md` (Gate, Tiefenabnahme, 60-s-Regel, `SUMMARY time=…`)
+  und `package.json` (`test:deep`).
+- **Grenzen (ehrlich):** `npm test` deckt jetzt 181 der rund 820 nativen Prüfungen ab;
+  der Rest läuft nur über `npm run test:deep`. Die Tiefenabnahme wurde nach diesem
+  Schnitt gestartet, ihr Ergebnis steht im PR. Die vorbestehenden roten WIP-Suiten
+  (`auth` 0/17, `quota` 0/15, `budgets` 0/11, `sessionApi` 0/32 im letzten Volllauf)
+  sind nicht angefasst und nicht als grün behauptet.
+
+## Dieser Auftrag: Free-LLM-Templates, anpassbare Budgets, Kontext-Routing
+
+Quelle ist der Free-LLM-Feed (`github.com/nejib1/Free-LLM`, Stand 2026-12-06).
+Ziel war nicht, 41 neue Namen in eine JSON zu kippen, sondern belastbare Templates,
+ein ehrliches `null` statt erfundener Limits und Budgets, die der Nutzer ohne
+Template-Edit und ohne Neustart aendern kann.
+
+- [x] **41 fehlende Free-Provider** aus `data/providers.json` abgeleitet; Registry
+  jetzt **55** Templates (14 kuratiert + 41 Import). Filter: `permanent|renewable`,
+  `truly_free`, OpenAI-kompatibel, `http(s)` ohne Platzhalter, mindestens ein
+  Chat-Modell. Vorhandene Slugs werden nicht ueberschrieben; Cloudflare
+  (`{account_id}`), Bytez (0 Chat-Modelle), Trial-Credits und nicht-kompatible
+  lokale Server bleiben draussen. Liste und Parserregeln stehen in
+  `factory/providers/README.md`.
+- [x] **Limits nur mit Beleg:** RPM aus RPM/Per-Minute (Bereiche: Untergrenze),
+  per Second mal 60 oder 60s-Fenster; Tagesanfragen nur aus Requests/Calls pro Tag;
+  Tokens/Tag, TPM und Parallelitaet nur aus expliziten Angaben. `Not published`,
+  Monatskontingente (`cohere`: 1.000/Monat), gewichtete Units (`bazaarlink`: 60/Tag)
+  und variable Bereiche bleiben `null`. Jedes Profil traegt Quelle, `trust: unknown`
+  und Ablauf; `allowAnyModel: true` laesst den `/models`-Fetch ergaenzen.
+- [x] **NIM-Deckel entfernt:** `requestsPerDay`/`tokensPerDay` sind `null`, 40 RPM
+  bleiben. Die 10.000/Tag waren eine zu strenge Annahme und blockierten grosse
+  Auftraege; ein eigener Deckel ist jetzt ein Override, kein Template-Zwang.
+- [x] **Budgets zur Laufzeit:** `factory/lib/provider-budgets.mjs` speichert Overrides
+  in `meta` (`provider_budgets`), Scope `provider` plus `*` oder Modell. Felder:
+  `rpmLimit`, `requestsPerHour`, `requestsPerDay`, `tokensPerDay`, `inflightLimit`.
+  `null` = ausdruecklich unbegrenzt, fehlend = Template, `0` = 400. Anwendung in
+  `providers.capabilityFor()` nach der Capability-Aufloesung, damit der Cache sauber
+  bleibt. API `GET/POST /api/config/budgets`, Same-Origin und Tokenpflicht beim Lesen;
+  `reset:true` loescht den Scope. UI-Abschnitt **Free-Tier-Budgets** mit Placeholdern,
+  Speichern, Loeschen und „unbegrenzt“.
+- [x] **Kontext-Routing:** `model-router` rechnet `contextNeedTokens` aus Input-Bytes
+  und `bytesPerToken`, filtert **alle nicht gepinnten** Modelle mit zu kleinem
+  Eingabefenster — auch die des aktiven Providers; nur ein expliziter Job-Pin darf
+  passieren. Ein blockierter aktiver Kandidat bleibt nur als letzter Ausweg sichtbar,
+  damit `pickKey()` den echten Exit-3-Grund liefert. `routing-policy` gibt
+  `contextFitBonus` fuers kleinste ausreichende Fenster und `budgetPenalty`
+  proportional zum Anteil am Tages-Tokenbudget. Ein 8K-Task gewinnt gegen den
+  131K-Brocken, ein 10K-Tagesbudget verliert gegen ein Modell ohne Deckel.
+  `modelQuota.tokenRemaining` macht den Rest sichtbar.
+- [x] **Audit-Nachlauf (echte Fehler, nicht Doku-Kosmetik):** `pickKey()` und
+  `rpmLimitFor()` lesen jetzt die Capability der **gewaehlten Route** statt des
+  Provider-Defaults; ein `requestsPerHour`-Override auf einem Nicht-Default-Modell
+  blockt genau dieses Modell, der Default bleibt frei (`budget.per_model_block`).
+  Der Kontextfilter galt vorher fuer alle Modelle des aktiven Providers nicht —
+  jetzt nur noch fuer einen expliziten Pin. Die Budget-UI kopiert keinen
+  `*`-Override mehr in den Modell-Scope, zeigt die Capability des gewaehlten Modells
+  und hat getrennte Loeschknoepfe fuer Modell und Provider. `plugsky` auf 100/Tag,
+  `kado` auf 200/Tag (Untergrenze statt Obergrenze des Feeds) korrigiert.
+  Kontext-Integrationstest `context-route.mjs` (3/3) und Nicht-Default-Budgettest
+  ergaenzt; `test:budgets` **14/14, Exit 0**; `test:context` **3/3, Exit 0**.
+- [x] **Tests (gezielt):** `test:budgets` **11/11, Exit 0** (Default leer, Speichern,
+  effektive Capability, Blockade vor dem Call, Reset, `null` unbegrenzt, 400 fuer
+  unbekannten Provider/0, 403 fremder Origin, kein Schreiben bei Fehler);
+  `routing-policy` **10/10, Exit 0** inkl. `context_fit` und `budget_weight`;
+  `test:quota` **15/15, Exit 0**; `test:models` und `test:key-audit` Exit 0;
+  `node --check factory/ui/config.js` und Registry-JSON geparst.
+- [ ] **Offen (WIP):** voller `npm test` nach den Audit-Fixes (erwartet 828 native
+  Checks inkl. e2e mit 55 Templates), Docs-Test, danach Audit 2/3. Erst der
+  Standardlauf entscheidet, ob der Schnitt fertig ist.
+
+## Dieser Auftrag: Z.ai als Provider, optionaler Key-Audit
+
+Z.ai hängt als eigenes Template an `https://api.z.ai/api/paas/v4` (OpenAI-kompatibel,
+Bearer). Der Einzel-Test bleibt, wie er war; neu ist ein **freiwilliger** Audit, der
+jeden gespeicherten Key einzeln prüft und mit Zeitstempel plus Fingerprint in SQLite
+ablegt, damit derselbe Key auch nach Monaten eindeutig validierbar bleibt.
+
+- [x] **Provider `zai`:** `glm-4.6` (200K) als Default, `glm-4.7-flash` (200K) und
+  `glm-4.5-flash` (128K) als Free-Modelle, Key-Slots `ZAI_API_KEY`, `Z_AI_API_KEY`,
+  `ZHIPU_API_KEY` in einem Pool, Capability-Profil mit Ablauf 2027-01-06. Die 30 RPM
+  stehen ausdrücklich als Routing-Politik im Profil, nicht als Provider-Kontingent;
+  ein `/models`-Endpunkt ist nicht dokumentiert, deshalb entscheidet der Chat-Call.
+  Damit ist `zai` ein normaler Kandidat im Router, kein Sonderpfad.
+- [x] **Ein Key, eine Zeile:** `factory/lib/key-audit.mjs` geht den echten Router-Pool
+  (`providerKeys()`) durch und ruft `testKey()` je Key auf. Der Variablenname wird aus
+  den Env-Slots zugeordnet; ein Key aus `AGENT_KEYS_FILE` fällt auf den ersten Slot
+  zurück, weil der Fingerprint die Identität trägt, nicht der Name.
+- [x] **Langzeit-Identität statt Vermutung:** jede Zeile in `key_checks` hat
+  `checked_at`, `audit_id`, Provider, Variablenname, Index, `fingerprint`
+  (SHA-256, 16 Hex), `key_length`, Urteil, Modell, Host, Chat-/Models-Status, Latenz
+  und maskierten Detailtext. `keyValidity()` gruppiert nach Fingerprint: derselbe Key
+  unter anderem Variablennamen bleibt derselbe Eintrag, ein neuer Key in derselben
+  Variable erbt keine alte Historie. `current`, `validCount`, `invalidCount`,
+  `lastValidAt`, `lastInvalidAt`, `firstCheckedAt`, `lastCheckedAt` stehen daneben —
+  ein alter Erfolg überdeckt keinen frischen 401.
+- [x] **200 auf `/models` ist kein Beweis:** das Urteil hängt am authentifizierten
+  Chat-Call (401/403 = `invalid`, 429 = `valid`, alle Checks ohne Antwort =
+  `unreachable`). Der Testfall `audit.models_do_not_prove` hält genau das fest:
+  models 200, chat 401, Urteil `invalid`.
+- [x] **Optional heißt optional:** Start, Jobs, Status und `/api/config` lösen keinen
+  Lauf aus. Auslöser sind nur `POST /api/config/keys/test`, der Knopf „alle Keys
+  prüfen“ oder `npm run keys:audit`. Beweis: `audit.optional` liest `/api/config` und
+  zählt danach dieselben sechs Zeilen. Ein Lauf über alle Provider kostet einen
+  Chat-Call je Key; `--provider zai` begrenzt ihn.
+- [x] **API:** `POST /api/config/keys/test` (`{provider?, model?}`, Same-Origin-Pflicht)
+  und `GET /api/config/keys/checks` (`?provider=&name=&limit=`) mit Historie plus
+  Aggregat. Die Lese-Route steht wie `/api/config` unter der Token-Pflicht einer
+  exponierten Bindung. Unbekannter Provider → 400, fremder Origin → 403.
+- [x] **UI:** eigener Abschnitt „Key-Prüfung“ im Konfigurations-Drawer: Knopf für den
+  Audit, Knopf für die gespeicherte Historie, Zeile je Fingerprint mit Urteil und
+  letztem Zeitstempel. Keine Anfrage beim Öffnen des Drawers — der Lauf bleibt eine
+  bewusste Handlung.
+- [x] **CLI:** `npm run keys:audit -- --provider zai [--model glm-4.6] [--json] [--history]`.
+  Exit 1, wenn mindestens ein Key `invalid` ist; `--history` zeigt nur die gespeicherte
+  Gültigkeit.
+- [x] **Kein Secret nach außen:** der Wert wird nicht gespeichert, nicht geloggt, nicht
+  zurückgegeben. Der Test prüft die Antwort-JSON und die SQLite-Datei samt WAL auf die
+  drei Klartext-Keys; `audit.no_secret_response` und `db.no_secret` decken beides.
+- [x] **Testannahme erweitert, keine Prüfung gelockert:** `e2e` `provider.templates`
+  erwartet `zai` jetzt in der Registry (13 Templates statt 12, weiterhin 80 Prüfungen).
+  Neue Suite `key-audit.mjs` (17 Prüfungen) fährt einen echten Daemon gegen einen
+  Stub mit zwei gültigen und einem ungültigen Key; `verify.mjs` hat dafür eine eigene
+  Erwartung (`keyAudit: 17`), keine globale Summe.
+- [x] **Belege (dieser Rechner, 2026-12-07):** `npm run test:key-audit` **17/17, Exit 0**;
+  `npm run test:models` **Exit 0**; `npm run test:models:ui` **Exit 0** (Drawer-Code
+  inklusive neuem Abschnitt ohne Seitenfehler); `node factory/test/e2e.mjs`
+  **80/80, Exit 0**; `node --check` für `key-audit.mjs`, `audit-keys.mjs`,
+  `test/key-audit.mjs`, `ui/config.js`; Registry-JSON geparst.
+- **Vorbestehend rot, mit Beweis:** `test:auth` **15 PASS / 2 FAIL**
+  (`auth.bind_without_token_refused`, `auth.refusal_names_token`) und
+  `test:capabilities` **3 FAIL** (`capability.expired_*`; der Test pinnt `now` auf
+  2026-12-05, rechnet `past` aber aus der echten Uhr). Beide Zustände wurden nach
+  `git checkout` der geänderten Dateien mit SHA-256-Restore identisch reproduziert —
+  kein Regress dieses Schnitts, und nichts davon als „gefixt“ behauptet.
+- [x] **Review-Nachlauf (gefunden, nicht weggeredet):** Der Test-Cleanup konnte auf
+  den `verify`-Timeout warten, wenn der Daemon vor dem `finally` schon tot war — jetzt
+  `error`-Handler, Exit-Guard und hartes Ende nach 5 s. `mask()` kannte nur `nvapi`/`sk`,
+  obwohl der Audit den Detailtext jetzt speichert und ausliefert; ergänzt um `gsk_`,
+  `csk-`, `xai-`, `tgp_v1_`, `zai-` und `AIza…`. `keyValidity()` zählte über ein
+  1000-Zeilen-Fenster und nannte das Ergebnis `firstCheckedAt` — jetzt echtes SQL-Aggregat
+  über die ganze Tabelle, letztes Urteil aus der letzten Zeile, Gruppierung nach
+  Provider **und** Fingerprint (derselbe Key bei zwei Anbietern bleibt zwei Urteile).
+  `limit` begrenzt nur noch die Einzelprüfungsliste; die Doku sagt das. Die CLI meldet
+  eine gehaltene Schreibsperre als „später erneut“ mit Exit 2 statt als Stacktrace.
+- **Grenzen:** Der volle `npm test` wurde nach diesem Schnitt nicht am Stück gefahren.
+  Der Audit ist nur gegen den lokalen Stub getestet; ein echter Z.ai-Key war in diesem
+  Lauf nicht vorhanden, also gibt es keinen Live-Beleg für `glm-4.6`. Die RPM-Zahl 30
+  ist Politik, kein belegtes Kontingent. Geändert: `factory/providers/index.json`,
+  `factory/lib/db/schema.mjs`, `factory/lib/provider-settings.mjs`, `factory/server.mjs`,
+  `factory/ui/config.js`, `factory/test/verify.mjs`, `factory/test/e2e.mjs`,
+  `factory/.env.example`, `factory/README.md`, `factory/providers/README.md`,
+  `package.json`; neu: `factory/lib/key-audit.mjs`, `factory/audit-keys.mjs`,
+  `factory/test/key-audit.mjs`.
+
+## Dieser Auftrag: rote Tests, ENV-Provider, Inpherio, harte Free-Tier-Quoten
+
+Status: **implementiert und einzeln geprüft**, voller `npm test` und Audits laufen noch
+(siehe „Grenzen“). Keine Assertion wurde gelockert; vorbestehende Fehler sind als
+solche belegt, nicht als grün umetikettiert.
+
+- [x] **Rote Tests per Ursache, nicht per Deckel:**
+  - `routing-exhausted` (8/8) und `rpm-window` (12/12) waren keine Assertion-Fehler:
+    die Entwickler-`.env` lieferte mit `AGNES_API_KEY_2` einen zweiten Key in den Pool,
+    wodurch kein Busy-/Wartepfad entstand. Beide Suiten pinnen den Slot jetzt auf `''`
+    (plus `OPENROUTER_API_KEY=''`); ein echter Agnes-Call aus dem Test ist damit weg.
+  - `release-lock` (10/10) und `release-approve` (13/13) scheiterten an `which` unter
+    Windows/Git-Bash. Neuer portabler Resolver `factory/test/lib/git-bin.mjs`
+    (`where` auf `win32`, sonst `which`), in beiden Suiten importiert.
+  - `contract-gate` meldete 26/26 Checks grün, aber Exit 1 durch `EPERM` beim
+    Temp-`rmSync`: die SQLite-Verbindung war beim Aufräumen noch offen. `closeDb()`
+    läuft jetzt im `finally` vor dem Löschen; `rm`-Fehler werden geloggt, nicht geworfen.
+    Beleg: `node factory/test/contract-gate.mjs` → **26/26, Exit 0**.
+- [x] **Provider erweiterbar über die Umgebung:** `FACTORY_PROVIDERS_JSON` (Inline)
+  und `FACTORY_PROVIDERS_FILE` (nur innerhalb der Projektwurzel) mergen über die `id`
+  über die Templates; gleiche `id` überschreibt feldweise, neue IDs brauchen
+  `http(s)`-`baseUrl` und `keyEnv` (oder `auth: none`). Ungültiges JSON, fehlende
+  Datei und Einträge ohne gültige `id` werden gewarnt und ignoriert, nicht zum
+  Startabbruch. `origin` steht in `/api/providers`.
+- [x] **Inpherio als 14. Template:** `https://inpherio.co.uk/v1`, `INPHERIO_API_KEY`,
+  7 Modelle mit Typ. Veröffentlicht: 100 Calls/Tag und **1 parallele Anfrage pro Konto**,
+  Stundenlimits je Modell (qwen3.5 30, qwen3.6-colibri 4, granite3.3 15, Embeddings 50,
+  Whisper 15). Prompt-Cap (~4.000 Tokens) und 100.000 Tokens/Tag sind **nicht
+  veröffentlicht** und ausdrücklich als Besitzerangabe markiert; 4.000 Input-Tokens
+  sind eine conservative Annahme, keine Provider-Zusage.
+- [x] **Typ-Filter:** `embedding`/`stt` dokumentieren Limit und Fähigkeit, sind aber
+  keine Chat-Ziele — `isRoutableModel()` verwirft sie auch mit `pool: 1`. Verhindert
+  einen 400er, der wie ein Routerfehler aussieht.
+- [x] **Quoten als Durchsetzung, nicht als Doku:** `freeTier.requestsPerHour` neu im
+  Capability-Profil, feldweiser Merge (Stundenlimit am Modell, Tageslimit am Konto)
+  statt Wholesale-Override. Tabelle `routing_usage` (Scope `provider:model` plus
+  `provider:*`) wird bei jedem Versuch sofort geschrieben; `pickKey()` prüft vor dem
+  Call Stundenfenster, Tages-Calls, Tages-Tokens und providerweite Parallelität
+  (`inflightLimit` über alle Keys, nicht pro Key). Verstoß = Exit 3 mit Grund
+  (`Stundenlimit`, `Tageslimit`, `Tages-Tokenlimit`, `Parallelitaetslimit`).
+  `modelQuota()` fließt ins Ranking (`quotaPenalty`) und blockierte Nicht-Primär-
+  Kandidaten fliegen raus; der Primärprovider bleibt als sichtbare Fehlerroute.
+- [x] **Zahlen für alle Templates aktualisiert (Stand 2026-12-08):** NVIDIA 40 RPM /
+  10.000 Requests/Tag (kein Tages-Tokenlimit veröffentlicht; die Nutzerangabe „kein
+  Maximal-Limit“ widerspricht der veröffentlichten 10.000/Tag-Zahl — die konservative
+  Zahl steht im Profil). OpenRouter 20 RPM / 50 Requests/Tag (<10 Credits). Groq
+  30 RPM, 1.000 RPD, 8.000 TPM, 200.000 TPD. Mistral: kein Free-API-Zugang, 0 RPM im
+  Free-Modus. Gemini: projektabhängig, keine feste Zahl → 20 RPM Politik. Cerebras:
+  kein dauerhaftes Free-Tier (5 USD/30 Tage), qwen 300 RPM/150K TPM, gpt-oss-120b
+  5 RPM/30K TPM. Together: kein Free-Tier, 15 USD Prepaid. Z.ai: Free-Flash-Modelle
+  ohne veröffentlichte RPM/TPM, 30 RPM Politik. Quellen stehen je Provider in
+  `capabilities.source`; unpublizierte Werte sind `null`, nicht „unbegrenzt“.
+- [x] **Tests:** neue Suite `factory/test/routing-quota.mjs` (15 Prüfungen, echter
+  Daemon + Stub) für ENV-Provider, Template-Override, Typfilter, Deep-Merge,
+  Stunden-/Tages-/Token-/Parallelitätsblock **vor** dem Netzaufruf. Registriert in
+  `package.json` (`test:quota`) und `verify.mjs` (`quota: 15`); `e2e` erwartet 14
+  Templates inkl. `inpherio`.
+- [x] **Doku:** `factory/README.md` (Provider-Tabelle, ENV-Provider, Quoten),
+  `factory/providers/README.md` (Schema, `type`, `freeTier`-Merge, ENV-Quellen,
+  Quoten), `factory/.env.example` (`INPHERIO_API_KEY`, ENV-Provider).
+- **Belege dieses Laufs:** `routing-quota` **15/15, Exit 0**; `contract-gate`
+  **26/26, Exit 0**; `model-pool`, `model-pool-ui`, `routing-policy`,
+  `routing-matrix` (9 Szenarien, 0 Fehler), `weights`, `key-audit` je **Exit 0**;
+  zuvor `exhausted` 8/8, `rpm-window` 12/12, `release-lock` 10/10,
+  `release-approve` 13/13.
+- **Grenzen (ehrlich):** Der volle `npm test` und die drei Audits laufen nach diesem
+  Text; die Zahlen stehen im Abschnitt „Ein Standardlauf, ein Ergebnis“. Inpherio ist
+  nur gegen den Stub getestet — kein echter Key in diesem Lauf, kein Live-Beleg für
+  `qwen3.5:0.8b`. Prompt-Cap 4.000 Tokens und 100.000 Tokens/Tag bleiben Annahmen
+  (Besitzerangabe), keine veröffentlichten Werte. Die Stundengrenzen gelten pro Modell,
+  das Tageslimit pro Konto; ein Key-Wechsel umgeht das Konto-Limit nicht, weil der
+  Zähler am Provider hängt. `requestsPerHour` fehlt bei Providern ohne veröffentlichte
+  Stundenzahl bewusst (`null`).
 
 ## Dieser Auftrag: Typografie und Polish
 

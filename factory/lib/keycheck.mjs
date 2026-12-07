@@ -16,8 +16,11 @@ function hostOf(url) {
 function mask(text, secret) {
   let out = String(text || '')
   if (secret) out = out.replaceAll(secret, '***')
-  // Manche Anbieter echoen nur ein Prefix; alles ab 12 Zeichen Token-aehnlich maskieren.
-  out = out.replace(/\b(nvapi|sk)-[A-Za-z0-9_-]{8,}\b/g, '$1-***')
+  // Ein Anbieter kann den Key auch umgewandelt echoen (gekuerzt, in Quotes,
+  // URL-codiert). Deshalb zusaetzlich die belegten Prefix-Formate maskieren:
+  // NVIDIA, Agnes/OpenRouter/Gemini, Groq, Cerebras, Together, Z.ai.
+  out = out.replace(/\b(nvapi|sk|gsk_|csk|xai|tgp_v1_|zai)[-_A-Za-z0-9]{8,}\b/g, '$1-***')
+  out = out.replace(/\bAIza[A-Za-z0-9_-]{10,}\b/g, 'AIza-***')
   return out.replace(/\s+/g, ' ').trim().slice(0, 240)
 }
 

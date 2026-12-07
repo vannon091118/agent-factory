@@ -6,11 +6,11 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 83 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 85 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 16 UI-Module unter `factory/ui/*.js`
-(dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
-Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
-(`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
+(dazu `index.html` und `theme.css`, die keine Module sind) und 6 ausführbare
+Einstiege unter `factory/*.mjs`. Vier davon sind Werkzeuge (`server.mjs`,
+`mcp.mjs`, `patch.mjs`, `audit-keys.mjs`); `benchmark-weights.mjs` und
 `report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
 `npm run test:docs` gegen den Baum.
 
@@ -18,21 +18,21 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 786 | HTTP-Daemon, statische UI, `/api/*` |
+| `factory/server.mjs` | 818 | HTTP-Daemon, statische UI, `/api/*` |
 | `factory/mcp.mjs` | 371 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
-nur flache Dateinamen — `factory/server.mjs:259`:
+nur flache Dateinamen — `factory/server.mjs:262`:
 `/^([a-z0-9-]+)\.(js|jpg|jpeg|png|webp|svg|woff2)$/`. **Deshalb liegen alle
 UI-Module flach in `factory/ui/`** (`graph-scene.js`, `jobform.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
-Route-Tabelle: `/api/health` `server.mjs:282`, `/api/runs` `:292`,
-`/api/status` `:296`, `/api/workspaces` `:300`, `/api/agents` `:312`/`:316`,
-`/api/patches` `:329`, `/api/routing` `:390`, `/api/model-scores` `:394`,
-`/api/capabilities` `:407`, `/api/sessions` `:419`. Geschützte Lese-Routen:
-`server.mjs:218`.
+Route-Tabelle: `/api/health` `server.mjs:285`, `/api/runs` `:295`,
+`/api/status` `:299`, `/api/workspaces` `:303`, `/api/agents` `:315`/`:319`,
+`/api/patches` `:332`, `/api/routing` `:393`, `/api/model-scores` `:397`,
+`/api/capabilities` `:410`, `/api/sessions` `:422`. Geschützte Lese-Routen:
+`server.mjs:220`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.
@@ -55,8 +55,7 @@ Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.m
 ```
 
 Statische Kanten laufen nur nach unten; kein Modul importiert statisch seinen
-Aufrufer. Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 83 Knoten.
+Aufrufer. Belegt maschinell über alle relativen Import-Kanten (`from './…'`, `import './…'`, `export … from './…'`): **0 Zyklen** über 85 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **8 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -74,17 +73,17 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 327 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 361 Zeilen |
 | Migration/Backfill | `lib/db/migrate.mjs` | 77 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
 | P0-Metriken | `lib/routing/metrics.mjs` | `routingMetrics`, 72 Zeilen |
-| Key-Wahl + 429/Cooldown | `lib/router.mjs` | `rpmLimitFor:107`, `providerCapacity:127`, `pickKey:179`, `observe:236` |
+| Key-Wahl + 429/Cooldown | `lib/router.mjs` | `rpmLimitFor:107`, `providerCapacity:127`, `modelQuota:182`, `pickKey:213`, `observe:304` |
 | Gewichte (Vektor) | `lib/routing-policy.mjs` | `DEFAULT_WEIGHTS`, `SCOPE_WEIGHTS`, `resolveWeights`, `rankCandidates` |
 | Gewichts-Override aus `meta` | `lib/scoring/weights.mjs` | `weightsFor` einziger Export |
 | Modell-Scores (EWMA) | `lib/scoring/ledger.mjs` | `recordModelOutcome`, `loadScores`, `modelScores` |
-| Routenwahl | `lib/model-router.mjs` | `chooseRoute`, 192 Zeilen |
+| Routenwahl | `lib/model-router.mjs` | `chooseRoute`, 223 Zeilen |
 | Tool-Schemata | `lib/tools/defs.mjs` | `TOOL_DEFS`, `toolDefsFor` |
 | Tool-Ausführung + Pfad-Guards | `lib/tools.mjs` | `execTool`, `assertWritableReal` |
 | Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY`, `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
@@ -128,8 +127,8 @@ verschiebt Verhalten, nicht Struktur.
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
-`state.dynamicRoles` (`orchestrator.mjs:44–48`, gesetzt `:81/:87/:88`, gelesen
-`:210/:215`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
+`state.dynamicRoles` (`orchestrator.mjs:44–48`, gesetzt `:83/:89/:90`, gelesen
+`:215/:225`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
 `consumeInbox` u. a.), darunter **25 `await trace(…)`** innerhalb von 210–839. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
@@ -168,21 +167,21 @@ sobald Behauptung und Code auseinanderlaufen.
 1. **Trace-Reihenfolge.** `lib/trace.mjs:13`; 25 Aufrufe in
    `orchestrator.mjs:210–839`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
-   (`factory/test/verify.mjs:201` bindet `e2e.mjs` ein). Umsortieren ist eine
+   (`factory/test/verify.mjs:83` bindet `e2e.mjs` ein). Umsortieren ist eine
    Verhaltensänderung.
 2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:44–48`. Ein Modul darf
    ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
-   `server.mjs:296` und der UI.
-4. **Gate-Erwartungen.** `factory/test/verify.mjs:43–77` (`EXPECTED`) und
-   `:84` (`SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
+   `server.mjs:299` und der UI.
+4. **Gate-Erwartungen.** `factory/test/verify.mjs:53–110` (`SUITES`/`EXPECTED`) und
+   `:110` (`SELF_GATE`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
    senkt, um grün zu werden, hat nichts repariert.
-5. **Flache UI-Dateinamen.** `server.mjs:259`; jede neue UI-Datei muss dem
+5. **Flache UI-Dateinamen.** `server.mjs:262`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
-6. **429-/P2-Doktrin.** `router.mjs:24/40/51/65/80/107/127/179/236`:
+6. **429-/P2-Doktrin.** `router.mjs:24/40/51/65/80/107/129/184/216/311`:
    Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,
-   `providerCapacity`, `pickKey`, `observe`. `failures === 0` plus
+   `providerCapacity`, `modelQuota`, `pickKey`, `observe`. `failures === 0` plus
    Fallback-Trace, Modell-Limit, inflight pro Key und RPM-Override sind
    Nutzerentscheidungen — nicht Refactor-Material.
 7. **Patch-Bundles sind Zustandsbelege.** `factory/patches/*.json`, geprüft von
@@ -199,7 +198,7 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 
 | Code | Bedeutung | Erzeuger |
 |---|---|---|
-| 3 | Kapazität: kein Schlüssel, alle gesperrt | `router.mjs:182` (`no_key`), `:202/:228` (`keys_busy`) |
+| 3 | Kapazität: kein Schlüssel, alle gesperrt | `router.mjs:219` (`no_key`), `:239/:265` (`keys_busy`) |
 | 93 | Kontextbudget gesprengt | `orchestrator.mjs` `context_overflow` |
 | 94 | Route erschöpft, kein routbarer Kandidat | `orchestrator.mjs` `no_pool_model` |
 | 95 | Contract ungültig | `orchestrator.mjs` `contractError`; gezählt von `job-ledger.mjs:30`, `metrics.mjs:20` |

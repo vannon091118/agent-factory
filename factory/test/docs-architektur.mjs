@@ -261,7 +261,9 @@ for (const row of doc.split('\n')) {
   const rawLines = source(rel).split('\n')
   let firstClose = null
   for (let probe = start; probe <= rawLines.length; probe += 1) {
-    if (rawLines[probe - 1] === '}') { firstClose = probe; break }
+    // CRLF: `split('\n')` laesst `\r` stehen, ein strikter Vergleich findet dann
+    // nie eine schliessende Klammer. Das war ein Testfehler, kein Doku-Befund.
+    if (rawLines[probe - 1].replace(/\r$/, '') === '}') { firstClose = probe; break }
   }
   if (firstClose !== end) {
     blockFaults.push(`${rel}:${end}: erstes "}" nach ${start} ist Zeile ${firstClose}, nicht ${end}`)
@@ -282,28 +284,29 @@ const ORCH = 'factory/lib/orchestrator.mjs'
 const SERVER = 'factory/server.mjs'
 const ROUTER = 'factory/lib/router.mjs'
 const ANKER = [
-  [SERVER, 218, 'protectedRead'],
-  [SERVER, 259, '/^([a-z0-9-]+)\\.(js|jpg|jpeg|png|webp|svg|woff2)$/'],
-  [SERVER, 282, "route === '/api/health'"],
-  [SERVER, 292, "route === '/api/runs'"],
-  [SERVER, 296, "route === '/api/status'"],
-  [SERVER, 300, "route === '/api/workspaces'"],
-  [SERVER, 312, "route === '/api/agents' && req.method === 'GET'"],
-  [SERVER, 316, "route === '/api/agents' && req.method === 'POST'"],
-  [SERVER, 329, "route === '/api/patches'"],
-  [SERVER, 390, "route === '/api/routing'"],
-  [SERVER, 394, "route === '/api/model-scores'"],
-  [SERVER, 407, "route === '/api/capabilities'"],
-  [SERVER, 419, "route === '/api/sessions'"],
+  [SERVER, 220, 'protectedRead'],
+  [SERVER, 262, '/^([a-z0-9-]+)\\.(js|jpg|jpeg|png|webp|svg|woff2)$/'],
+  [SERVER, 285, "route === '/api/health'"],
+  [SERVER, 295, "route === '/api/runs'"],
+  [SERVER, 299, "route === '/api/status'"],
+  [SERVER, 303, "route === '/api/workspaces'"],
+  [SERVER, 315, "route === '/api/agents' && req.method === 'GET'"],
+  [SERVER, 319, "route === '/api/agents' && req.method === 'POST'"],
+  [SERVER, 332, "route === '/api/patches'"],
+  [SERVER, 393, "route === '/api/routing'"],
+  [SERVER, 397, "route === '/api/model-scores'"],
+  [SERVER, 410, "route === '/api/capabilities'"],
+  [SERVER, 422, "route === '/api/sessions'"],
   [ROUTER, 24, 'DEFAULT_WINDOW_MS'],
   [ROUTER, 40, 'WINDOW_MS'],
   [ROUTER, 51, 'function keyFreeAt'],
   [ROUTER, 65, 'function tpmFreeAt'],
   [ROUTER, 80, 'function waitFrom'],
   [ROUTER, 107, 'export function rpmLimitFor'],
-  [ROUTER, 127, 'export function providerCapacity'],
-  [ROUTER, 179, 'export async function pickKey'],
-  [ROUTER, 236, 'export async function observe'],
+  [ROUTER, 129, 'export function providerCapacity'],
+  [ROUTER, 184, 'export function modelQuota'],
+  [ROUTER, 216, 'export async function pickKey'],
+  [ROUTER, 311, 'export async function observe'],
   [ORCH, 40, 'configureJobQueue({'],
   [ORCH, 44, 'const state = {'],
   [ORCH, 45, 'contractSchema:'],
@@ -334,10 +337,10 @@ const ANKER = [
   ['factory/lib/job-queue.mjs', 24, 'export function configureJobQueue('],
   ['factory/lib/orchestrator/api.mjs', 22, 'export function configureApi('],
   ['factory/lib/patcher/apply.mjs', 157, 'export function verifyBundle('],
-  ['factory/test/verify.mjs', 43, 'const EXPECTED = {'],
-  ['factory/test/verify.mjs', 78, 'docker:'],
-  ['factory/test/verify.mjs', 85, 'const SELF_EXPECTED'],
-  ['factory/test/verify.mjs', 212, "run('e2e', 'e2e.mjs'"],
+  ['factory/test/verify.mjs', 53, 'const SUITES = ['],
+  ['factory/test/verify.mjs', 83, "{ key: 'e2e'"],
+  ['factory/test/verify.mjs', 102, 'const EXPECTED'],
+  ['factory/test/verify.mjs', 110, 'const SELF_GATE'],
 ]
 const anchorFaults = []
 for (const [rel, line, needle] of ANKER) {

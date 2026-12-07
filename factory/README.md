@@ -28,7 +28,8 @@ npm run test:models                  # Modell-Pool: /models-Parsing, Overlay, Al
 npm run test:fallback                # S1: eine Rangfolge, Fallback = zweitgerankter Kandidat
 npm run evidence:s1                  # S1-Beleg über echte HTTP-API, schreibt docs/evidence/S1/api
 npm run test:models:ui               # echter Entry-Path index.html/app.js/config.js per DOM-Shim gegen Daemon + /models-Stub
-# `npm test` faehrt die Modell-Pruefungen mit; die Release-Teile brauchen zusaetzlich `gh` und Chromium-Systemlibs.
+# `npm test` ist das schnelle Gate (60 s). Modell-, Release-, Browser-, Session- und
+# Delegationsteile laufen in `npm run test:deep`; Release braucht `gh`, UI-Teile Chromium.
 npm run test:sessions                # Budget, Gewichtung, HTTP-Session-API, Orchestrator
 npm run test:hierarchy               # Delegationskette und Ebenensprung-Ablehnung
 npm run test:domain                  # reine Domaenenregeln ohne HTTP/DB
@@ -309,6 +310,10 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/roles/:role/mode` | `{mode: normal\|strict\|loose}` |
 | `GET /api/config` | Provider, Key-Status (Quelle `process`/`data`/`project`/`secret`), aktive Modell- und Providerliste, Overlay-Pfad |
 | `GET /api/providers` | Provider-Templates mit Verfügbarkeit, Key-Anzahl und Quelle |
+| `POST /api/config/keys/test` | optional und explizit: `{provider?, model?}` prüft jeden gespeicherten Key einzeln (ein Chat-Call je Key) und legt Urteil, Status, Latenz, Fingerprint und Zeitstempel in `key_checks` ab; ohne `provider` über alle konfigurierten Anbieter |
+| `GET /api/config/budgets` | alle persistierten Budget-Overrides plus Feldliste |
+| `POST /api/config/budgets` | `{provider, model?, rpmLimit?, requestsPerHour?, requestsPerDay?, tokensPerDay?, inflightLimit?}` — setzt Overrides (`null` = unbegrenzt) oder `{reset:true}` löscht sie; Same-Origin, 400 bei ungültigem Provider/Modell/Wert |
+| `GET /api/config/keys/checks` | Prüfhistorie (`?provider=&name=&limit=`; `limit` nur für die Liste) plus Langzeit-Gültigkeit je Provider und Fingerprint über die ganze Tabelle: `firstCheckedAt`, `lastCheckedAt`, `current`, `validCount`, `invalidCount`, `lastValidAt`, `lastInvalidAt` |
 | `POST /api/config/provider` | `{provider, model?, baseUrl?}` — Provider aktivieren; `baseUrl` nur bei `custom` |
 | `POST /api/config/key` | `{name, value}` — schreibt nur ins Overlay, nie in `factory/.env` |
 | `DELETE /api/config/key/:name` | Overlay-Eintrag entfernen |
@@ -404,22 +409,90 @@ auf NVIDIA zurück. Die Auswahl liegt im Overlay (`DATA_DIR/env`), nie in `confi
 
 | ID | Free? | Default-Modell | Key-Variablen |
 |---|---|---|---|
-| `nvidia` | ja, ~40 RPM | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `NVIDIA_API_KEY`, `NVIDIA_API_KEYS`, `NVIDIA_NIM_API_KEY`, `FACTORY_API_KEY`, `AGENT_KEYS` |
+| `nvidia` | ja, 40 RPM, kein veroeffentlichter Tagesdeckel | `nvidia/nemotron-3.5-super-vl-120b-a12b` | `NVIDIA_API_KEY`, `NVIDIA_API_KEYS`, `NVIDIA_NIM_API_KEY`, `FACTORY_API_KEY`, `AGENT_KEYS` |
 | `agnes` | ja, dynamisch ~20-30 RPM | `agnes-2.5-flash` (512K) | `AGNES_API_KEY`, `AGNES_API_KEY_2` |
-| `openrouter` | ja, nur `:free` | `nvidia/nemotron-3.5-lightning:free` | `OPENROUTER_API_KEY` |
-| `groq` | ja | `openai/gpt-oss-20b` | `GROQ_API_KEY` |
-| `mistral` | nein | `mistral-large-latest` | `MISTRAL_API_KEY` |
-| `gemini` | ja, projektabhängig | `gemini-3.5-flash-lite` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
+| `openrouter` | ja, nur `:free`, 20 RPM/50 Tag | `nvidia/nemotron-3.5-lightning:free` | `OPENROUTER_API_KEY` |
+| `groq` | ja, 30 RPM/1.000 Tag | `openai/gpt-oss-20b` | `GROQ_API_KEY` |
+| `mistral` | nein, 0 RPM im Free-Modus | `mistral-large-latest` | `MISTRAL_API_KEY` |
+| `gemini` | ja, projektabhängig (nicht veröffentlicht) | `gemini-3.5-flash-lite` | `GEMINI_API_KEY`, `GOOGLE_API_KEY` |
+| `zai` | ja, free-Flash-Modelle | `glm-4.6` (200K) | `ZAI_API_KEY`, `Z_AI_API_KEY`, `ZHIPU_API_KEY` |
+| `inpherio` | ja, 100 Calls/Tag, 1 parallel | `qwen3.5:0.8b` (4K In) | `INPHERIO_API_KEY` |
 | `cerebras` | nein, 30-Tage-Trial | `qwen-3.8-27b` | `CEREBRAS_API_KEY` |
 | `github` | retired, nicht aktivierbar | `openai/gpt-4o` | `GITHUB_TOKEN`, `GH_TOKEN` |
-| `together` | nein | `MiniMaxAI/MiniMax-M3.1-Flash` | `TOGETHER_API_KEY` |
+| `together` | nein, 15 USD Prepaid | `MiniMaxAI/MiniMax-M3.1-Flash` | `TOGETHER_API_KEY` |
 | `ollama` | lokal, keylos | `gpt-oss:20b` | — |
 | `lmstudio` | lokal, keylos | beim Aktivieren aus `/v1/models` | — |
 | `custom` | nein | eigene Modell-ID | `OPENAI_API_KEY` |
 
 Die Spalte „Free?“ ist ein Hinweis, kein Capability-Versprechen. Maßgeblich sind
 die versionierten `capabilities`-Profile mit `source`, `trust`, `expiresAt` und
-`unknownFields`; ein fehlender Tageswert bleibt `null`, statt als unbegrenzt zu gelten.
+`unknownFields`; ein fehlender Tageswert bleibt `null` und wird weder als Zahl noch
+als Unlimited-Versprechen behandelt. Ein **Override** mit `null` ist dagegen die
+einzige ausdrueckliche Unlimited-Entscheidung.
+
+41 weitere Templates kommen aus dem Free-LLM-Feed (Stand 2026-12-06):
+`ai-horde`, `aihubmix`, `aion-labs`, `amd-radeon-cloud-china`, `axforge`, `bazaarlink`,
+`cheapllm`, `cohere`, `freeinference`, `gonka-broker`, `hanzo`, `hetzner-inference`,
+`iflytek-spark`, `inferbase`, `kado`, `kilo-gateway`, `kiosapi`, `llm-kiwi`, `llmtr`,
+`meganova`, `mixlayer`, `moark`, `modelscope`, `nlp-cloud`, `nous-portal`,
+`opentyphoon`, `orcarouter`, `ovh-ai`, `plugsky`, `pollinations-ai`, `requesty`,
+`routeway`, `runcrate`, `sea-lion`, `sensenova`, `siliconflow`, `simplellm`,
+`token-harbor`, `vercel-ai-gateway`, `zhipu-bigmodel`, `zro`. Registry gesamt: **55**
+Templates. Filter, Limit-Parser und Ausschluesse stehen in
+`factory/providers/README.md`; kurz: nur dauerhaft/kostenlos, OpenAI-kompatibel, ohne
+URL-Platzhalter, mit belegten Zahlen oder ehrlichem `null`.
+
+### Provider und Quoten per Umgebung
+
+Templates sind Defaults, keine geschlossene Liste: `FACTORY_PROVIDERS_JSON`
+(Inline-Array) und `FACTORY_PROVIDERS_FILE` (JSON-Datei innerhalb der Projektwurzel)
+ergänzen oder überschreiben Einträge über die `id`; die Herkunft steht als `origin`
+in `/api/providers`. Ungültige Einträge werden mit Warnung ignoriert, nicht als
+Startblocker behandelt. Details und Schema: `factory/providers/README.md`.
+
+Die Free-Tier-Zahlen sind jetzt Durchsetzung, nicht Doku: `requestsPerHour` (pro
+Modell), `requestsPerDay`/`tokensPerDay` (pro Konto) und `inflightLimit` (providerweit
+über alle Keys) stehen in `routing_usage` und werden **vor** dem Call geprüft. Ein
+gebrochenes Limit endet mit Exit 3 und dem Grund (`Stundenlimit`, `Tageslimit`,
+`Tages-Tokenlimit`, `Parallelitaetslimit`), statt als 402/429 beim Anbieter. Der
+Zähler ist persistent; ein Neustart erbt die Tagesquote. Im Ranking verliert ein
+fast erschöpftes Modell Punkte, ein blockiertes fliegt als Nicht-Primär-Kandidat raus.
+
+Budgets sind ohne Neustart anpassbar: `GET/POST /api/config/budgets` schreiben
+Overrides nach `meta` (`provider_budgets`), Scope `provider` plus `*` oder Modell.
+`null` bedeutet dort ausdrücklich unbegrenzt, `reset:true` stellt das Template wieder
+her, `0` wird abgewiesen. Modellspezifische Werte werden im echten Call-Pfad gegen
+genau diese Route geprüft (`pickKey`), nicht gegen das Provider-Default. Die UI hat
+dafür den Abschnitt **Free-Tier-Budgets** im Konfigurations-Drawer; Provider- und
+Modell-Scope bleiben getrennt. Der Router rechnet außerdem mit dem benötigten
+Kontext: `contextNeedTokens` filtert zu kleine Fenster auch beim aktiven Provider
+(nur ein expliziter Pin darf passieren) und `contextFitBonus`/`budgetPenalty`
+gewichten das kleinste ausreichende Fenster bzw. den Anteil am Tages-Tokenbudget.
+
+NVIDIA NIM: 40 RPM bleiben, der frühere 10.000/Tag-Deckel ist entfernt (Free-LLM
+nennt keinen Tagesdeckel); ein eigener Deckel ist ein Budget-Override, kein Template.
+
+### Key-Audit (optional, explizit)
+
+Der Einzel-Test (`/api/config/test`) prüft genau den Key aus dem Formular. Der
+Audit (`npm run keys:audit`, `POST /api/config/keys/test`, Knopf „alle Keys
+prüfen“) geht den echten Router-Pool durch: **jeder** Key wird einzeln
+getestet, ein 200 auf `/models` gilt nicht als Beweis, das Urteil hängt am
+authentifizierten Chat-Call. Jede Zeile trägt `checked_at`, `audit_id`,
+Provider, Variablennamen, Index, Chat-/Models-Status, Latenz und einen
+SHA-256-Fingerprint (16 Hex) des Werts.
+
+Der Wert selbst wird nicht gespeichert, nicht geloggt und nicht
+zurückgegeben. Der Fingerprint ist die Identität über Zeit: derselbe Key unter
+einem anderen Variablennamen bleibt derselbe Eintrag, ein neuer Key in
+derselben Variable erbt keine alte Historie. `GET /api/config/keys/checks`
+aggregiert je **Provider und Fingerprint** über die ganze Tabelle
+`firstCheckedAt`, `lastCheckedAt`, `current`, `validCount`, `invalidCount`,
+`lastValidAt`, `lastInvalidAt` — ein alter Erfolg überdeckt keinen frischen 401,
+und derselbe Key bei zwei Anbietern bleibt zwei Urteile. `limit` begrenzt nur
+die Liste der Einzelprüfungen, nie das Aggregat. Der Lauf ist optional: Start, Jobs, Status und
+`/api/config` lösen ihn nicht aus. Ein Lauf über alle Provider kostet einen
+Chat-Call je Key; `--provider zai` begrenzt ihn.
 
 ## Testmatrix
 
@@ -520,8 +593,13 @@ Kein Netz, keine Provider-Keys.
 Evidenz/Ton, expliziten Commit/Push, die parallele Hintergrundarbeit, Autonomie auf
 Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem Remote.
 
-`npm test` läuft über `verify.mjs`: `e2e.mjs`, danach alle neun Rotationsfälle einzeln,
-danach State-/Runner-Selbsttest; die Docker-Fälle laufen nur mit `--docker` bzw.
+`npm test` läuft über `verify.mjs` und fährt nur das Gate: reine, deterministische Teile
+ohne Daemon und ohne Browser (Domain, Gewichte, Patch-Engine, Graph, Contract-Gate,
+verwaiste Mission-Stufe, Kontext-Routing) plus den `run-all`-Selbsttest — 181 Prüfungen
+in rund 16 s. Alles, was einen Daemon, echtes HTTP, Git-Remotes oder Chromium braucht,
+ist die Tiefenabnahme `npm run test:deep`: `e2e.mjs`, danach alle neun Rotationsfälle
+einzeln, Modell-Pool inkl. Drawer-Code, Release-/Auth-/Session-/Delegationsstrecken und
+der Rotations-State-Selbsttest. Die Docker-Fälle laufen nur mit `--docker` bzw.
 `FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, wenn Docker da ist). Ein roter E2E-Lauf
 verhindert den Rotationsfall nicht. Die Rotation zieht bei jedem Lauf einen von neun
 integrierten Fällen: Hot-Peak plus Provider-Pin,
@@ -538,12 +616,40 @@ Reproduktion; `FACTORY_TEST_CASE_ID` pinnt ihn ohne Indexkopplung. `test:rotatio
 Fall, kaputten State und den Fehler-Hook. `test:run-all:self` prüft den Fehlerpfad des
 Gesamtläufers: E2E rot, Rotation startet trotzdem, Gesamt-Exit ungleich null.
 
-Das Template ist kein Versprechen über Kontingente: OpenRouter begrenzt `:free` auf
-20 RPM und 50 Requests/Tag ohne Guthaben (1000/Tag ab 10 Credits), Groq auf 30 RPM,
-1000 Requests/Tag und 8000 TPM. Cerebras hat kein dauerhaftes Free-Tier. Mistral verlangt
-Abrechnung und Prepaid; Together hat keinen Free-Trial (einzelne Modelle sind kostenlos).
-GitHub Models ist seit 30.07.2026 vollständig retired und bleibt mit `retired: true`
-gesperrt. Werte stehen in `providers/index.json` und in der UI, nicht hartcodiert im Router.
+Testzeit-Regel: `npm test` ist ein **90-Sekunden-Gate**. Es fährt nur die schnellen,
+deterministischen Teile (Guards, Patch-Engine, Domain, Gewichte, Missionen, Idle-Kanal,
+Kontext-Routing) — jeder Teil mit 60-s-Deckel, das ganze Gate mit 90-s-Budget
+(`SUITE_LIMIT_MS`/`GATE_BUDGET_MS` in `verify.mjs`). Gemessen auf Windows/OneDrive
+mit Node 26: 72 s kalt, davon 38 s für den Idle-Kanal; die 60-s-Grenze war dort
+nicht haltbar und wurde auf 90 s korrigiert, ohne Assertions zu lockern. Ein gerissenes Budget ist ein
+namentlicher FAIL (`GATE testzeit: …`) und die restlichen Gate-Teile laufen nicht; es
+wird nichts still gekürzt und kein Timeout per Aufruf vergrößert.
+
+Alles, was Daemon, echtes HTTP oder Chromium braucht, ist die ausdrücklich manuelle
+**Tiefenabnahme** `npm run test:deep` (`verify.mjs --deep`): e2e, Modell-Pool inkl.
+Drawer-Code, Rotationsfälle, Release-/Auth-/Session-/Delegationsstrecken. Sie dauert
+Minuten und ist genau deshalb nicht Teil von `npm test`. Dazu kommen die manuelle
+Containerabnahme (`npm run test:docker:all`) und der Gewichts-Benchmark
+(`npm run benchmark:weights -- --yes`, echte Provider-Calls, echte Tokens). Das sind
+die einzigen Läufe, die länger als 90 Sekunden dauern dürfen. Wer für einen Testteil
+mehr Zeit braucht, baut keinen 300-s-Timeout, sondern einen eigenen manuellen Befehl.
+`SUMMARY time=…` nennt die gemessene Gesamtzeit, die Erwartung des Modus und jeden
+Teil ab 10 s.
+
+Das Template ist kein Versprechen über Kontingente, aber der Router hält die belegten
+Zahlen ein: NVIDIA 40 RPM und 10.000 Requests/Tag (kein Tages-Tokenlimit
+veröffentlicht), OpenRouter `:free` 20 RPM und 50 Requests/Tag ohne Guthaben
+(1.000/Tag ab 10 Credits), Groq 30 RPM, 1.000 Requests/Tag, 8.000 TPM und 200.000
+Tokens/Tag. Inpherio erlaubt 100 Calls/Tag und **eine** parallele Anfrage pro Konto,
+dazu Stundenlimits je Modell (qwen3.5 30/h, qwen3.6-colibri 4/h, granite3.3 15/h,
+Embeddings 50/h, Whisper 15/h); Prompt-Cap und Tages-Tokenzahl sind nicht
+veröffentlicht und stehen als Besitzerangabe im Profil. Cerebras hat kein dauerhaftes
+Free-Tier (5 USD/30 Tage; qwen 300 RPM, gpt-oss-120b 5 RPM). Mistral verlangt
+Abrechnung und hat im Free-Modus 0 RPM; Together hat keinen Free-Trial (15 USD
+Prepaid, einzelne Modelle kostenlos). Z.ai veröffentlicht für die Free-Flash-Modelle
+keine RPM/TPM; die 30 RPM sind Politik. GitHub Models ist seit 30.07.2026 vollständig
+retired und bleibt mit `retired: true` gesperrt. Werte stehen in
+`providers/index.json` und in der UI, nicht hartcodiert im Router.
 
 Ein Providerwechsel setzt `FACTORY_PROVIDER` und `FACTORY_MODEL` im Overlay und lädt die
 Key-Pools neu. `loadKeys()` geht über `providerKeys()` und liest die `keyEnv` des aktiven

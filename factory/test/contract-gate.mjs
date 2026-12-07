@@ -11,7 +11,7 @@ process.env.FACTORY_WORKERS = '0'
 
 const { evidenceProblem } = await import('../lib/domain/contract.mjs')
 const { stageGate, treeState } = await import('../lib/mission.mjs')
-const { run } = await import('../lib/db.mjs')
+const { run, closeDb } = await import('../lib/db.mjs')
 
 const results = []
 const ok = (name, condition, detail = '') => {
@@ -132,7 +132,15 @@ try {
   })
   ok('tree.repair_still_counts_as_done', treeState('gate-repair-root', 'final-gate').failed === 0, 'replaces_job_id bleibt Reparatur')
 } finally {
-  rmSync(dir, { recursive: true, force: true })
+  // Windows kann die offene SQLite-Datei nicht loeschen; ohne Schliessen endet
+  // der Test mit EPERM statt mit seinem Ergebnis. Ein letzter externer Handle
+  // (Scanner, Sync-Client) darf die Pruefung nicht kippen, wird aber gemeldet.
+  closeDb()
+  try {
+    rmSync(dir, { recursive: true, force: true })
+  } catch (error) {
+    console.error(`contract-gate: Temp-Verzeichnis blieb liegen (${error.code || error.message}): ${dir}`)
+  }
 }
 
 const failed = results.filter((entry) => !entry.ok).length

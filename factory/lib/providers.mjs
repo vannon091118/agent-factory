@@ -7,6 +7,7 @@ import { effectiveEnv, resolveEnv, ENV_NAMES } from './env.mjs'
 import { keyParts } from './keys.mjs'
 import { resolveCapability } from './model-capabilities.mjs'
 import { cachedCapability } from './capability-cache.mjs'
+import { applyBudgetOverride } from './provider-budgets.mjs'
 import { all, run, tx } from './db.mjs'
 import { catalogRows, isFreeModelId, upsertCatalogModel } from './model-catalog.mjs'
 
@@ -16,10 +17,13 @@ let cache = null
 let templateIds = new Map()
 
 // Die eine Routing-Wahrheit: nur ein vom Nutzer explizit ausgewaehltes,
-// nicht stale Modell mit Gewicht > 0 ist routbar. Template-Modelle sind
-// Kandidaten wie jedes Fetch-Modell; ohne Katalogzeile sind sie nicht im Pool.
+// nicht stale Chat-Modell mit Gewicht > 0 ist routbar. Embedding- und
+// STT-Eintraege dokumentieren Limit und Faehigkeit, sind aber keine
+// Completion-Ziele; sie hier herauszufiltern ist billiger als ein 400er.
 export function isRoutableModel(model) {
-  return Boolean(model) && model.pool === true && model.stale !== true && Number(model.weight ?? 1) > 0
+  if (!model) return false
+  if (model.type && model.type !== 'chat') return false
+  return model.pool === true && model.stale !== true && Number(model.weight ?? 1) > 0
 }
 
 export function routableModels(provider) {
@@ -111,11 +115,94 @@ function applyCatalog(provider) {
   return { ...provider, models }
 }
 
+// `/api/config` und `/api/providers` fragen fuer jeden Provider und jedes
+// Modell dieselbe Capability ab. Ohne Memo sind das bei 55 Templates und 244
+// Modellen hunderte SQL-Abfragen pro Request; das hat den 60-s-E2E-Deckel
+// gerissen. Der Memo lebt nur im Prozess und wird bei reloadProviders()
+// geleert, weil dann Registry, Metadata oder Budget-Overrides neu gelten.
+const capabilityMemo = new Map()
+
 function capabilityFor(p, modelId) {
+  const key = `${p.id}\0${modelId || ''}`
+  if (capabilityMemo.has(key)) return capabilityMemo.get(key)
   const profile = resolveCapability(p, modelId)
   // Ein frischer Provider-Metadata-Snapshot gewinnt gegen das statische Profil;
   // ohne Snapshot bleibt die Auflösung rein und testbar.
-  return cachedCapability(p.id, modelId, profile)
+  const resolved = cachedCapability(p.id, modelId, profile)
+  // Betriebs-Overrides (API/UI) kommen NACH der Aufloesung: sie duerfen ein
+  // Template-Limit ersetzen, ohne die Registry zu editieren oder den Cache zu
+  // vergiften. allBudgets() liest aus SQLite, reloadProviders() leert nur die
+  // Provider-Sicht. Der Memo haelt den fertig angewendeten Wert.
+  const value = applyBudgetOverride(resolved, p.id, modelId)
+  capabilityMemo.set(key, value)
+  return value
+}
+
+// Provider per ENV: `FACTORY_PROVIDERS_JSON` (Inline-Array) oder
+// `FACTORY_PROVIDERS_FILE` (JSON-Datei innerhalb der Projektwurzel). Templates
+// bleiben Defaults; gleiche `id` ueberschreibt den Template-Eintrag feldweise.
+// Ungueltige Eintraege werden gewarnt und ignoriert, nicht der ganze Start
+// abgebrochen: ein Tippfehler in einer optionalen Quelle darf nichts toeten.
+function envProviders(env = effectiveEnv()) {
+  const out = []
+  const take = (text, source) => {
+    let parsed
+    try {
+      parsed = JSON.parse(text)
+    } catch (error) {
+      console.warn(`[providers] ${source} ignoriert: ${error.message}`)
+      return
+    }
+    if (!Array.isArray(parsed)) {
+      console.warn(`[providers] ${source} ignoriert: Array erwartet`)
+      return
+    }
+    for (const entry of parsed) {
+      if (!entry || typeof entry !== 'object' || !/^[a-z0-9][a-z0-9_-]{1,31}$/.test(String(entry.id || ''))) {
+        console.warn(`[providers] ${source}: Eintrag ohne gueltige id ignoriert`)
+        continue
+      }
+      out.push({ ...entry, __origin: source })
+    }
+  }
+  const inline = String(env.FACTORY_PROVIDERS_JSON || '').trim()
+  if (inline) take(inline, 'FACTORY_PROVIDERS_JSON')
+  const file = String(env.FACTORY_PROVIDERS_FILE || '').trim()
+  if (file) {
+    const full = path.resolve(ROOT, file)
+    const relative = path.relative(ROOT, full)
+    if (relative.startsWith('..') || path.isAbsolute(relative)) {
+      console.warn(`[providers] FACTORY_PROVIDERS_FILE ausserhalb der Projektwurzel ignoriert: ${file}`)
+    } else if (!existsSync(full)) {
+      console.warn(`[providers] FACTORY_PROVIDERS_FILE nicht gefunden: ${file}`)
+    } else {
+      take(readFileSync(full, 'utf8'), `file:${relative.replace(/\\/g, '/')}`)
+    }
+  }
+  return out
+}
+
+function mergeEnvProviders(raw, env = effectiveEnv()) {
+  const entries = envProviders(env)
+  if (!entries.length) return raw
+  const byId = new Map(raw.filter((p) => p && typeof p.id === 'string' && p.id).map((p) => [p.id, p]))
+  for (const entry of entries) {
+    const origin = entry.__origin
+    delete entry.__origin
+    const existing = byId.get(entry.id)
+    if (!existing) {
+      if (!/^https?:\/\//i.test(String(entry.baseUrl || ''))) {
+        console.warn(`[providers] ${origin}: ${entry.id} braucht eine http(s)-Base-URL`)
+        continue
+      }
+      if (entry.auth !== 'none' && (!Array.isArray(entry.keyEnv) || entry.keyEnv.length === 0)) {
+        console.warn(`[providers] ${origin}: ${entry.id} braucht keyEnv (oder auth: none)`)
+        continue
+      }
+    }
+    byId.set(entry.id, { ...(existing || {}), ...entry, origin })
+  }
+  return [...byId.values()]
 }
 
 function cleanHeaders(value) {
@@ -155,20 +242,25 @@ function load() {
   } catch {
     raw = []
   }
-  cache = raw
+  cache = mergeEnvProviders(raw)
     .filter((p) => p && typeof p.id === 'string' && p.id)
     .map((p) => ({
       id: p.id,
+      origin: p.origin === 'template' || !p.origin ? 'template' : p.origin,
       name: p.name || p.id,
-      baseUrl: p.baseUrl || '',
+      // Eine ungueltige URL ist keine Basis: lieber leer und sichtbar
+      // unbrauchbar als spaeter einen Call gegen die falsche Domain.
+      baseUrl: /^https?:\/\//i.test(String(p.baseUrl || '')) ? String(p.baseUrl) : '',
       defaultModel: p.defaultModel || '',
       models: Array.isArray(p.models)
         ? p.models.filter((m) => m && m.id).map((m) => ({
             ...m,
+            type: ['chat', 'embedding', 'stt'].includes(m.type) ? m.type : 'chat',
+            free: Boolean(m.free),
             capabilities: m.capabilities && typeof m.capabilities === 'object' ? m.capabilities : {},
           }))
         : [],
-      keyEnv: Array.isArray(p.keyEnv) ? p.keyEnv.filter(Boolean) : [],
+      keyEnv: Array.isArray(p.keyEnv) ? p.keyEnv.filter((name) => /^[A-Z][A-Z0-9_]{0,63}$/.test(name)) : [],
       auth: AUTH_STYLES.has(p.auth) ? p.auth : 'bearer',
       supportsTools: p.supportsTools !== false,
       free: Boolean(p.free),
@@ -194,7 +286,15 @@ function load() {
 // Die UI schreibt den Pool; danach muss die Allowlist neu gelesen werden.
 export function reloadProviders() {
   cache = null
+  capabilityMemo.clear()
   return providers()
+}
+
+// Nach einem Capability-Snapshot/Refresh muss der Memo fallen, auch wenn die
+// Registry selbst unveraendert bleibt. Der Server ruft das nach den
+// Capability-Routen; saveProviderBudget() erledigt es ueber reloadProviders().
+export function clearCapabilityMemo() {
+  capabilityMemo.clear()
 }
 
 export function isTemplateModel(providerId, modelId) {
@@ -283,6 +383,7 @@ export function providerStatus() {
     const defaultCapability = capabilityFor(p, p.defaultModel || p.models[0]?.id || '')
     return {
       id: p.id,
+      origin: p.origin,
       name: p.name,
       free: p.free,
       retired: p.retired,

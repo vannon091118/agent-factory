@@ -19,7 +19,7 @@ export const CONSERVATIVE_CAPABILITY = Object.freeze({
   rpmLimit: null,
   tpmLimit: null,
   inflightLimit: null,
-  freeTier: Object.freeze({ requestsPerDay: null, tokensPerDay: null, note: '' }),
+  freeTier: Object.freeze({ requestsPerHour: null, requestsPerDay: null, tokensPerDay: null, note: '' }),
   source: 'conservative-default',
   updatedAt: null,
   expiresAt: null,
@@ -47,6 +47,9 @@ const TRUST_VALUES = new Set(['declared', 'provider-metadata', 'local-policy', '
 function cleanFreeTier(raw) {
   const free = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
   return {
+    // Ein Free-Tier kann stuendlich (pro Modell) UND taeglich (pro Konto)
+    // begrenzt sein. Beide Zahlen sind harte Filter, keine Deko.
+    requestsPerHour: POSITIVE_INT(free.requestsPerHour),
     requestsPerDay: POSITIVE_INT(free.requestsPerDay),
     tokensPerDay: POSITIVE_INT(free.tokensPerDay),
     note: typeof free.note === 'string' ? free.note.slice(0, 400) : '',
@@ -103,6 +106,15 @@ function mergeProfiles(provider = {}, model = {}, metadata = null, now = new Dat
       'contextWindow', 'maxOutputTokens', 'outputReservation', 'source', 'trust',
       'updatedAt', 'expiresAt', 'profileVersion', 'unknownFields',
     ]) delete providerProfile[field]
+  }
+  // freeTier wird feldweise gemerged, nicht ersetzt: ein Modell nennt oft nur
+  // sein Stundenlimit, waehrend das Tageslimit am Provider haengt. Ein
+  // Wholesale-Override wuerde das Tageslimit stillschweigend abschalten.
+  if (providerProfile.freeTier || modelProfile.freeTier) {
+    modelProfile.freeTier = {
+      ...(providerProfile.freeTier && typeof providerProfile.freeTier === 'object' ? providerProfile.freeTier : {}),
+      ...(modelProfile.freeTier && typeof modelProfile.freeTier === 'object' ? modelProfile.freeTier : {}),
+    }
   }
   const merged = { ...providerProfile, ...modelProfile }
 

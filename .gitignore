@@ -13,6 +13,9 @@ factory/test/.tmp/
 factory/test/.idle-channel-test/
 factory/test/.hierarchy-test/
 factory/test/.responsive-ui/
+factory/test/.routing-metrics/
+factory/test/.routing-quota/
+factory/test/.session-api/
 # Die Testdateien raeumen selbst auf; das hier ist der Schutz gegen einen
 # abgebrochenen Lauf, nicht die Loesung.
 
