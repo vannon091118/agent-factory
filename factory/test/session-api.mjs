@@ -272,7 +272,7 @@ try {
   ok('session.api.jobs_counted', after.session?.jobs >= 4, String(after.session?.jobs))
 
   const closed = await post(`${BASE}/api/sessions/${session.id}/close`, {})
-  ok('session.api.close', closed.state === 'closed', closed.state)
+  ok('session.api.close', closed.state === 'archived', closed.state)
   const rejectedJob = await fetch(`${BASE}/api/jobs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

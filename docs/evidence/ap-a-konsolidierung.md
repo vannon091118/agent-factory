@@ -22,7 +22,7 @@ Die AP-A-Konsolidierung fasst die zentralen Ergebnisse des Arbeitspakets AP-A zu
 
 | Kriterium | Status | Belege (Pfad:Zeile) |
 |-----------|--------|---------------------|
-| K1 Onyx-Scoring | belegt | weighting.mjs:9, weighting.mjs:186 |
+| K1 Onyx-Scoring | belegt | weighting.mjs:9, weighting.mjs:186, model-router.mjs:37 |
 | K2 Level-System | belegt | progression.mjs:41, scoring/ledger.mjs:76, scoring/ledger.mjs:180 |
 | K3 Prompt/Token-Zerlegung | belegt | weighting.mjs:133, weighting.mjs:141, model-capabilities.mjs:14 |
 | K4 Skill-Generierung | belegt | orchestrator/api.mjs:346, orchestrator/api.mjs:360, skills.mjs:49 |

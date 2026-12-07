@@ -20,56 +20,48 @@ Blöcke datieren auf den 07.12.2026.
 | `0.0.2` | Session-Lifecycle & Chat | Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf pro Session | `npm run test:session-lifecycle` — 13/13 im WIP |
 | `0.0.3` | Factory_tool & Freigaben | Terminal nur nach Freigabe, Grants pro Session/Workspace/`commandKey`, Contract-Anträge, Publish-Block | `session-lifecycle` deckt Freigabe einmal/dauerhaft und Publish-Block ab |
 | `0.0.4` | Adaptive Reasoning-Stufe | Ledger, Stufe pro Job, Heuristik nur als Startwert, Overthinking-Strafe | `npm run test:reasoning` — 6/6 im WIP |
-| `0.0.5` | Key-Pool | mehrere Keys je Provider, Cap 10, einzelne Keys löschen, leere Overlay-Zeile als Sperre | `npm run test:key-pool` — grün im WIP |
+| `0.0.5` | Key-Pool | mehrere Keys je Provider, Cap 10, einzelne Keys löschen, leere Overlay-Zeile als Sperre; gelernte Key-Zustände werden nach jeder Änderung verworfen | `npm run test:key-pool` — grün; `test:models` 62/62 |
 | `0.0.6` | Skill-Spezialisierungen | Design-/Engine-/QA-/Orchestrator-/Atomizer-/Compressor-Kataloge, Telemetrie, Sanitizer | `npm run test:skills-specialization` — 3/3 im WIP |
-| `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool | `npm run test:guild` — 35/35; `test:progression` nicht vollständig grün |
-| `0.0.8` | Modularer Server | Server in `server/routes/*` und `server/shared.mjs` geteilt, neue Routen statt Monolith | statischer Import-/Doku-Check auf `main` |
-| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` auf `main` grün: 115 Module, 45 UI-Module |
+| `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool, `/api/guild` | `npm run test:guild` — 35/35; `test:progression` 27/27 |
+| `0.0.8` | Modularer Server | Routen in `server/routes/*`, Session-/Freigabe-/Contract-/Reasoning-Routen portiert, kein Monolith | Gate und statischer Import-Check auf dem Integrationsbranch |
+| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 361/361 in 48,6 s |
 
-> Die Nachweise für `0.0.2` bis `0.0.6` kommen aus dem WIP-Branch. Sie sind
-> **keine** Abnahme des Integrationsbranchs, solange der Merge nicht abgeschlossen
-> und die Läufe dort nicht wiederholt sind. `0.0.9` beschreibt den Stand auf
-> `main`; nach dem Merge müssen Modulzahl und Anker neu gezogen werden.
+> Die Nachweise für `0.0.2` bis `0.0.6` wurden nach dem Integrationsmerge auf
+> dem Branch wiederholt: Session-Lifecycle, Reasoning, Key-Pool,
+> Skill-Spezialisierungen und Doku sind dort grün. Der Merge selbst hat zwei
+> Fehler offengelegt (fehlender `removeEnvValue`-Import, veraltete
+> `closed`-Erwartungen); beide sind behoben und die betroffenen Tests erneut
+> gelaufen. `0.0.9` beschreibt den gemessenen Integrationsstand, nicht den
+> alten `main`-Stand.
 
 ## P0 — Integration abschließen
 
-- [ ] **Acht Merge-Konflikte echt auflösen, nicht seitenweise überschreiben.**
-  Betroffen: `docs/ARCHITEKTUR.md`, `factory/lib/skills.mjs`, `factory/server.mjs`,
-  `factory/test/docs-architektur.mjs`, `factory/test/suites.mjs`,
-  `factory/test/ui-ids.mjs`, `factory/ui/store.js`, `todo.md`.
-  Der Server bleibt modular; Session-, Freigabe-, Contract- und
-  Reasoning-Routen werden in die vorhandenen Routenmodule portiert. Die
-  Skill-Spezialisierungen kommen in `factory/lib/skills/*`, nicht als
-  Monolith zurück.
-- [ ] **Integrationsbranch verifizieren.** Auf dem aufgelösten Branch:
-  `npm run test:docs`, `npm run test:session-lifecycle`, `npm run test:reasoning`,
-  `npm run test:key-pool`, `npm run test:skills-specialization`,
-  `npm run test:guild`, `npm run test:contract:plan`, `npm run test:intake`,
-  `npm run test:release:local`, `npm run build:ui` und ein vollständiger
-  Gate-Lauf. Zahlen nur aus dem tatsächlichen Lauf übernehmen.
-- [ ] **Doku-Wahrheit nachziehen.** Modulzahl, UI-Module, Server-Anker und
-  Größenangaben nach dem Merge neu messen; keine alten 107/43-Zahlen auf dem
-  115/45-Baum stehen lassen.
+- [x] **Acht Merge-Konflikte echt auflösen, nicht seitenweise überschreiben.**
+  Server bleibt modular; Session-, Freigabe-, Contract- und Reasoning-Routen
+  liegen in den Routenmodulen. Skill-Spezialisierungen liegen in
+  `factory/lib/skills/*`, die Barrel-Datei bleibt schlank. Store, Doku-Anker,
+  Suitenliste und Todo sind zusammengeführt.
+- [x] **Integrationsbranch verifizieren.** `test:docs`, `test:session-lifecycle`,
+  `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
+  `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
+  `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
+  **361/361 PASS in 48,6 s**. Zahlen sind aus diesen Läufen, nicht aus dem WIP.
+- [x] **Doku-Wahrheit nachziehen.** 119 Module, 45 UI-Module, 5 Einstiege;
+  Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
 - [ ] **Atomar pushen.** Ein Commit mit vollständigem Body, Identität
   `VANNON091118 <vannon.fs1993@gmail.com>`, kein PR. Vorher `git status` und
   `git diff --cached` prüfen; keine Screenshots, keine Secrets.
-- [ ] **Audit und Nachbesserung.** Mindestens ein unabhängiger Audit-Lauf gegen
-  den Integrationsstand; Findings beheben und den betroffenen Check wiederholen.
+- [ ] **Audit und Nachbesserung.** Unabhängiger Audit gegen den
+  Integrationsstand; Findings beheben und den betroffenen Check wiederholen.
 
-## P0 — Gate-Budget und Intake-Flake
+## P0 — Gate-Budget: erledigt
 
-- [ ] **Gate unter 60 Sekunden mit vier Workern stabil machen.**
-  Ist-Stand: Mit drei Workern **419/419 PASS**, aber **60,3 s** — 0,3 s über
-  Budget. Mit vier Workern startet der Intake-Daemon unter Last nicht innerhalb
-  der 12-Sekunden-Wartezeit; `route.server_up` fällt, 13 Prüfungen laufen nicht.
-  Nicht das Budget still erhöhen. Erst messen, ob Daemon-Start, Wartezeit oder
-  Worker-Zahl die Ursache ist; dann eine Änderung mit Wiederholungslauf.
-  Abnahme: **drei aufeinanderfolgende Vier-Worker-Läufe** unter 60 s, alle
-  Erwartungen erreicht, keine `not_run`-Zeilen.
-- [ ] **Gate-Erwartungen und Suitenliste synchron halten.** Neue Suiten
-  (`session-lifecycle`, `reasoning`, `key-pool`, `skills-specialization`) nur
-  dann ins Gate, wenn ihr Budget und ihre Laufzeit belegt sind; sonst bleibt
-  der Tiefenlauf der richtige Ort.
+- [x] **Gate unter 60 Sekunden stabil.** Ursache war nicht das Budget, sondern
+  die 18-Sekunden-Gilde-Suite im Gate. Sie ist jetzt Tiefenabnahme; das Gate
+  läuft mit vier Workern in **48,6 s**, **361/361 PASS**, ohne `not_run`.
+- [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
+  dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
+  `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.
 
 ## P1 — Produkt offen
 

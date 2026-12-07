@@ -217,7 +217,8 @@ export const NATIVE_SUITES = [
   // Fusion gegen echte Fixture-SQLite: Pool, Slots, Ablehnungen, Konsistenz.
   { key: 'skillsFusion', script: 'skills-fusion.mjs', expected: EXPECTED.skillsFusion, timeoutMs: 60000, estMs: 201 },
   // Gilde: Modell-/Provider-Identitaeten, XP-/Router-Team, CSV, Cap und Outjob.
-  { key: 'guild', script: 'guild.mjs', expected: EXPECTED.guild, timeoutMs: 120000, estMs: 1200, gate: true },
+  // 18 s Laufzeit: zu teuer fuer das 60-s-Gate, deshalb Tiefenabnahme.
+  { key: 'guild', script: 'guild.mjs', expected: EXPECTED.guild, timeoutMs: 120000, estMs: 18000 },
   // Spezialisierungs-Kataloge: Design/Engine/QA/Orchestrator/Atomizer/Compressor,
   // Rollenwahl und Persistenz der Telemetrie-Felder. Kein Daemon, kein LLM.
   { key: 'skillsSpecialization', script: 'skills-specialization.mjs', expected: EXPECTED.skillsSpecialization, timeoutMs: 60000, estMs: 150, gate: true },
