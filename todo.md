@@ -1,22 +1,67 @@
 # Agent Factory — offene Arbeit
 
-Stand: 2026-12-06. Dieses Dokument führt **offene** Arbeit und den aktuellen
+Stand: 2026-12-07. Dieses Dokument führt **offene** Arbeit und den aktuellen
 Stand. Abgeschlossene Aufträge, Belege und die Chronologie stehen in
 [`MILESTONES.md`](MILESTONES.md) — Archiv, keine Aufgabenliste.
 
-## Aktueller Stand (2026-12-06)
+## Aktueller Stand (2026-12-07)
+`npm test` ist ein **60-Sekunden-Gate**: nur Suiten mit `gate: true` aus
+`factory/test/suites.mjs` (Domain, Gewichte, Patch-Engine, Graph, Contract-Gate,
+`run-all`-Selbsttest). Der Rest ist die manuelle Tiefenabnahme
+`npm run test:deep`; nur Tiefenabnahme, Containerabnahme und Gewichts-Benchmark
+dürfen länger als 60 s laufen. Die Gate-Probe prüft zusätzlich, dass ein
+Budgetriss nie als Umgebungslücke durchgeht.
+
+**E2E ist aus dem Tiefenlauf raus.** Er läuft als kontrollierter Benchmark
+(`npm run test:e2e`) oder als manueller Test-Turn, dessen Log gelesen wird;
+`npm run test:deep:e2e` (bzw. `--e2e`) nimmt ihn ausdrücklich mit. Die
+Auswahl steht als reine Funktion in `suites.mjs` und wird von der Gate-Probe
+geprüft, damit sie nicht still kippt.
 
 Die Testkette ist zerlegt und parallelisiert: `factory/test/suites.mjs` trägt
 Erwartungen, Fälle, Timeouts und Sperren; `factory/test/verify.mjs` fährt sie
 mit begrenztem Worker-Pool; `factory/test/runner-gate.mjs` besitzt die
 Grün/Rot-Entscheidung. Gemessen: 214 s → aktueller Stand im
 [Messblock](docs/audits/testkette/runner-messung.md) (maschinenlesbar:
-[`metrics.json`](docs/audits/testkette/metrics.json)). `npm test` bleibt rot:
-`mission` blockt am Release-Gate ohne Git-Remote
+[`metrics.json`](docs/audits/testkette/metrics.json)). Der volle native Lauf
+(`npm run test:deep`) bleibt rot: `mission` blockt am Release-Gate ohne Git-Remote
 (`release-service.mjs:99-107`, beide FAILs); ein Lauf mit echtem Remote ist
 nicht belegt. `release`/`release-api`/`responsive` sind Umgebungslücken (`gh`/Chromium
 fehlen).
 `npm run test:docs` prüft den Messblock und die Drift-Regel.
+
+Control Plane und main sind zusammengeführt (main `0bc2a4e`, Merge folgt in
+`factory/lib/orchestrator.mjs`). Ist-Stand nach dem zweiten Batch: `verify.mjs` exit 0 mit
+**1003 erwarteten**, 982 grünen PASS und 3 Umgebungslücken (`release`/`releaseApi`/
+`responsive`); e2e 80/80; `scheduler` 25/25, `recovery` 18/18,
+`delegation` 39/39, `control-plane-e2e` 13/13. Die Testkette bleibt die aus #46 (`suites.mjs`), die neuen
+Control-Plane-Suiten stehen als Einträge darin, nicht als zweiter Runner.
+
+### Control Plane — Batch-Stand (Branch, lokal)
+
+- **[x] B0–B3.3** Job-Vertrag, Outbox, Gate, Transition-Guards, Eskalationen.
+  Belege: `test:job-contract` 17/17, `test:outbox` 15/15, `test:transitions` 15/15.
+- **[x] B4.1–B4.3** Nutzereingaben klassifiziert, Scope-Invalidierung persistiert.
+  Belege: `test:job-input` 18/18, `test:missions` 29/29.
+- **[x] B5** Kontext-Herkunft, Drop-Marker, `archived_at`.
+  Beleg: `test:context-lifecycle` 18/18.
+- **[x] B6** Lease, Reconciler, persistente Release-Versuche.
+  Belege: `test:recovery` 18/18, `test:pump-guard` 6/6.
+- **[x] B7** Batches, `depends_on`, Priorität, Workspace-Locks, gemessene
+  Kapazität. Belege: `test:scheduler` 25/25 (`workspace_locks` genau ein
+  Schreiber, abgelaufene Lease wiederverwendbar), `delegation` 39/39 auf dem
+  gemergten Stand, `verify` exit 0.
+- **[x] B8.3** Missionspanel nennt Block-Grund, Owner, Aktion und Job-Verweis;
+  Glossar und Umlaut-Check. `ui-errors` 7/7. **Kein Browser:** Render, Fokus,
+  Klickverhalten ungeprüft (Chromium fehlt) — Dokumentation, nicht Abnahme.
+- **[x] B8.4** Contract-Fehler mit Feldpfad/Ist/Soll, Parse-Position,
+  Evidenz-Zeile gegen Dateilänge, toten `stage-*.contract.md` gelöscht,
+  `used` zählt erzwungenen P0, Resume-Prompt mit Scope/Abnahme vor dem Bericht.
+  `contract-gate` 30/30, `mission` 30/30, `prompt-plan` 12/12.
+- **[x] B9.1** `control-plane-e2e` 13/13 auf eigener Temp-DB: Klassifikation,
+  Replan, parallele Zweige, Eskalation, Recovery, verifizierter Abschluss.
+- **[x] B9.2** Gate: alle Plan-Karten belegt, Audit 8.70 ≥ 8.0; `gh`/Chromium
+  bleiben Umgebungslücken und sind als solche im GATE benannt.
 
 Offen bleiben: neun Suiten außerhalb des Gates, 37 eigene `ok()`-Helfer,
 20 eigene Daemon-Spawns, `pipeline-run.mjs` ohne Aufrufer, die Docker-Fälle

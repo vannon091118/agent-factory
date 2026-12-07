@@ -2,7 +2,7 @@
 // die API liefert die Instanzen, die Navigation kommt als Rueckruf herein.
 // Dadurch bleibt app.js der einzige Ort, der Drawer und Graph kennt, und diese
 // Datei laesst sich ohne Zyklus testen.
-import { $, api, esc, toast } from '/ui/core.js'
+import { $, api, esc, toast, showError } from '/ui/core.js'
 import { fmtTime } from '/ui/format.js'
 
 export async function openHistory({ openAgent } = {}) {
@@ -29,6 +29,8 @@ export async function openHistory({ openAgent } = {}) {
       })
     })
   } catch (error) {
-    toast('Historie nicht lesbar: ' + error.message)
+    // Auch hier gilt der Fehlervertrag: Ursache und naechster Schritt, kein
+    // nackter Text.
+    showError(error, 'Historie')
   }
 }

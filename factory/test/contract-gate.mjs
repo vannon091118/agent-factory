@@ -1,17 +1,18 @@
 // Gate-Haertung: Evidenz ist ein Beleg, keine Laengenpruefung; Warnungen
 // schlagen ab den Abnahme-Stufen nach oben durch; wer delegiert, muss Scope
 // und Abnahme definieren. Reine Funktionen plus ein Temp-DB-Baum, kein Daemon.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import { removeTree } from './lib/tmp-cleanup.mjs'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-gate-'))
 process.env.FACTORY_DB = path.join(dir, 'gate.db')
 process.env.FACTORY_WORKERS = '0'
 
-const { evidenceProblem } = await import('../lib/domain/contract.mjs')
+const { evidenceProblem, validateContract, extractContractResult } = await import('../lib/domain/contract.mjs')
 const { stageGate, treeState } = await import('../lib/mission.mjs')
-const { run } = await import('../lib/db.mjs')
+const { run, closeDb } = await import('../lib/db.mjs')
 
 const results = []
 const ok = (name, condition, detail = '') => {
@@ -54,6 +55,16 @@ try {
   ok('evidence.object_line_required', /ohne Zeile/.test(String(evidenceProblem({ evidence: [{ path: 'beleg.txt' }] }, workspace))), String(evidenceProblem({ evidence: [{ path: 'beleg.txt' }] }, workspace)))
   ok('evidence.symlink_escape_rejected', /verlaesst den Arbeitsbaum/.test(String(evidenceProblem({ evidence: ['link.txt:1'] }, workspace))), String(evidenceProblem({ evidence: ['link.txt:1'] }, workspace)))
   ok('evidence.directory_rejected', /keine Datei/.test(String(evidenceProblem({ evidence: ['ordner:1'] }, workspace))), String(evidenceProblem({ evidence: ['ordner:1'] }, workspace)))
+  // Eine Zeilennummer ist nur dann Evidenz, wenn die Datei sie hat:
+  // `mission.mjs:99999` hat vorher jede Pruefung passiert.
+  ok('evidence.line_beyond_file_rejected', /ausserhalb/.test(String(evidenceProblem({ evidence: ['beleg.txt:99999'] }, workspace))), String(evidenceProblem({ evidence: ['beleg.txt:99999'] }, workspace)))
+  ok('evidence.range_beyond_file_rejected', /ausserhalb/.test(String(evidenceProblem({ evidence: ['beleg.txt:1-99'] }, workspace))), String(evidenceProblem({ evidence: ['beleg.txt:1-99'] }, workspace)))
+
+  const statusSchema = { version: 1, allowedStatus: ['complete', 'blocked'], boardStates: ['done', 'idle'], requiredByRole: {} }
+  const badStatus = validateContract(statusSchema, 'orchestrator', contract({ status: 'fertig' }), [])
+  ok('contract.status_names_actual_and_allowed', /"fertig"/.test(badStatus) && /complete, blocked/.test(badStatus), badStatus)
+  const parse = extractContractResult('CONTRACT:\n```json\n{"role":"orchestrator",\n```\n')
+  ok('contract.parse_names_position', parse.contract === null && /Position/.test(parse.problem), String(parse.problem))
 
   ok('stage.evidence_placeholder_rejected', String(stageGate(job({ evidence: ['x'] }), 'implement', workspace)).includes('Evidenz'), String(stageGate(job({ evidence: ['x'] }), 'implement', workspace)))
   ok('stage.evidence_valid_accepted', stageGate(job(), 'implement', workspace) === null)
@@ -132,7 +143,10 @@ try {
   })
   ok('tree.repair_still_counts_as_done', treeState('gate-repair-root', 'final-gate').failed === 0, 'replaces_job_id bleibt Reparatur')
 } finally {
-  rmSync(dir, { recursive: true, force: true })
+  // Ohne Close haelt SQLite die Datei; unter Windows/OneDrive scheitert das
+  // Loeschen dann mit EBUSY, und das Gate wird zufaellig rot.
+  closeDb()
+  await removeTree(dir)
 }
 
 const failed = results.filter((entry) => !entry.ok).length

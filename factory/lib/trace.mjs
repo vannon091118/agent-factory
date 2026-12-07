@@ -1,16 +1,23 @@
 // Ereignisstrom: Events liegen in SQLite, Live-Broadcast fuer SSE bleibt im Prozess.
+// Die Schreibnaht ist `events/emit.mjs` — hier bleibt der Bus und die
+// Fehlertoleranz, damit ein kaputter DB-Pfad keinen Job oder Daemon reisst.
+//
+// Replay ist Teil des Vertrags: `tail(limit, sinceId)` und `stream(res, {since})`
+// holen verpasste Ereignisse in Reihenfolge nach. Der Client dedupliziert ueber
+// `id` — eine Nachlieferung darf nie doppelt angezeigt werden.
 import { EventEmitter } from 'node:events'
-import { all, get, run } from './db.mjs'
-import { nowIso } from './store.mjs'
+import { all, get } from './db.mjs'
+import { emitEvent, pruneEvents } from './events/emit.mjs'
 
 export const bus = new EventEmitter()
 bus.setMaxListeners(0)
 
+// Vertrag des Stroms: der Client darf sich auf diese Zahl verlassen, wenn er
+// Feldformen prueft. Sie steigt nur bei einer inkompatiblen Aenderung.
 export const EVENT_SCHEMA_VERSION = 1
-const KEEP = 50000
-let written = 0
-let writeFailed = false
 
+// Referenzen sind das, was ein Client zum Nachladen braucht; sie stehen doppelt
+// im Envelope, damit eine Anzeige nicht jedes Mal `payload` durchsuchen muss.
 export function extractEventRefs(data = {}) {
   const refs = {}
   if (data.jobId) refs.jobId = String(data.jobId)
@@ -23,6 +30,10 @@ export function extractEventRefs(data = {}) {
   return refs
 }
 
+// Ein Ereignis hat genau eine Form — live, aus `tail` und aus dem SSE-Replay.
+// Die Nutzfelder bleiben oben flach (`...payload`), damit bestehende Aufrufer
+// unveraendert lesen; `payload`, `refs`, `source` und `schemaVersion` kommen
+// additiv dazu.
 export function eventEnvelope({ id, t, type, data = {} }) {
   const payload = data && typeof data === 'object' ? data : {}
   const kind = String(type || 'unknown')
@@ -39,41 +50,38 @@ export function eventEnvelope({ id, t, type, data = {} }) {
   }
 }
 
-function parseRowData(raw) {
-  try {
-    const parsed = JSON.parse(raw)
-    return parsed && typeof parsed === 'object' ? parsed : {}
-  } catch {
-    return {}
-  }
-}
+let writeFailed = false
 
 export async function trace(type, data = {}) {
-  const at = nowIso()
-  // Der Trace ist ein Log, kein Zustand. Ein Schreibfehler darf keinen Job und
-  // keinen Daemon reissen: mehrere Aufrufer awaiten nicht einmal. Einmal laut
-  // auf stderr, danach still weiter — sonst spammt ein kaputter DB-Pfad das Log.
-  let info
+  let ev
   try {
-    info = run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', at, type, JSON.stringify(data))
+    ev = emitEvent(type, data)
   } catch (error) {
+    // Der Trace ist ein Log, kein Zustand. Ein Schreibfehler darf keinen Job und
+    // keinen Daemon reissen: mehrere Aufrufer awaiten nicht einmal. Einmal laut
+    // auf stderr, danach still weiter — sonst spammt ein kaputter DB-Pfad das Log.
     if (!writeFailed) {
       writeFailed = true
       console.error(`factory: Trace nicht schreibbar (${error.message}) — Events gehen verloren, der Betrieb laeuft weiter`)
     }
     return null
   }
-  const ev = eventEnvelope({ id: Number(info.lastInsertRowid), t: at, type, data })
-  written += 1
-  // Der Trace ist ein Log, kein Archiv: alte Eintraege fliegen raus, damit die Datei nicht waechst.
-  if (written % 200 === 0) {
-    try {
-      run('DELETE FROM events WHERE seq <= ?', ev.id - KEEP)
-    } catch {}
-  }
-  bus.emit('event', ev)
-  return ev
+  const out = eventEnvelope({ id: ev.id, t: ev.at, type, data })
+  bus.emit('event', out)
+  return out
 }
+
+export { pruneEvents }
+
+function parseRowData(text) {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return {}
+  }
+}
+
+const eventFromRow = (row) => eventEnvelope({ id: row.seq, t: row.at, type: row.type, data: parseRowData(row.data) })
 
 export async function tail(limit = 100, sinceId = 0) {
   const n = Math.max(1, Math.min(Number(limit) || 100, 2000))
@@ -81,12 +89,7 @@ export async function tail(limit = 100, sinceId = 0) {
   const rows = since > 0
     ? all('SELECT seq, at, type, data FROM events WHERE seq > ? ORDER BY seq ASC LIMIT ?', since, n)
     : all('SELECT seq, at, type, data FROM events ORDER BY seq DESC LIMIT ?', n).reverse()
-  return rows.map((row) => eventEnvelope({
-    id: Number(row.seq),
-    t: row.at,
-    type: row.type,
-    data: parseRowData(row.data),
-  }))
+  return rows.map(eventFromRow)
 }
 
 export function stream(res, { since = 0 } = {}) {
@@ -121,10 +124,7 @@ export function stream(res, { since = 0 } = {}) {
   if (startSince > 0) {
     try {
       const missed = all('SELECT seq, at, type, data FROM events WHERE seq > ? ORDER BY seq ASC LIMIT 500', startSince)
-      for (const row of missed) {
-        const ev = eventEnvelope({ id: Number(row.seq), t: row.at, type: row.type, data: parseRowData(row.data) })
-        writeEvent(ev)
-      }
+      for (const row of missed) writeEvent(eventFromRow(row))
     } catch {}
   }
   replaying = false

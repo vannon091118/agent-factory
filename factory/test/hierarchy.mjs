@@ -39,7 +39,10 @@ try {
   ok('hierarchy.tool_managers', ['department-manager', 'team-lead'].every((role) => { const names = toolDefsFor(role).map((t) => t.function.name); return names.includes('dispatch_job') && names.includes('dispatch_jobs') }))
   ok('hierarchy.tool_editor', !['dispatch_job', 'dispatch_jobs'].some((name) => toolDefsFor('editor').some((t) => t.function.name === name)))
   const testAgentTools = toolDefsFor('test-agent').map((tool) => tool.function.name)
-  ok('hierarchy.test_agent_readonly', JSON.stringify([...testAgentTools].sort()) === JSON.stringify(['list_dir', 'read_file', 'run_test', 'search_code']), JSON.stringify(testAgentTools))
+  // read_session_note ist Lesen des eigenen Session-Kontexts (auch archivierter
+  // Notizen) und deshalb fuer jede Rolle erlaubt; die Session-Grenze prueft der
+  // Handler, nicht die Rollenliste. Kein Schreibwerkzeug, kein Dispatch.
+  ok('hierarchy.test_agent_readonly', JSON.stringify([...testAgentTools].sort()) === JSON.stringify(['list_dir', 'read_file', 'read_session_note', 'run_test', 'search_code']), JSON.stringify(testAgentTools))
   const { loadRole } = await import('../lib/roles.mjs')
   const testAgentPrompt = (await loadRole('test-agent')).text
   const normalizedPrompt = testAgentPrompt.replace(/\s+/g, ' ')

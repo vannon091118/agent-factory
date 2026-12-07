@@ -3,16 +3,27 @@
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
-import { all } from '../db.mjs'
+import { all, get } from '../db.mjs'
 import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { recordSessionNote } from '../session-repo.mjs'
 import { getRelease, releaseConfig, setRelease } from './store.mjs'
 import { git, repositoryRoot, snapshot } from './git.mjs'
 
+// Ein Crash zwischen Notiz und Status-Write darf beim Resume keine zweite
+// Notiz erzeugen. Der Schluessel ist die Herkunft (`source`), nicht die Zeit —
+// `job_id` ist fuer Job-IDs reserviert, eine Release-ID dort waere eine Luege
+// in der Spalte und wuerde spaetere Joins brechen.
+const releaseSource = (release) => `release:${release.id}`
+
 async function backgroundDistill(release) {
   if (!release.sessionId) return { skipped: true, reason: 'keine Session' }
+  if (get(`SELECT 1 AS x FROM session_notes WHERE session_id = ? AND source = ? AND role = 'distill' LIMIT 1`,
+    release.sessionId, releaseSource(release))) {
+    return { skipped: true, reason: 'Notiz existiert bereits' }
+  }
   const note = recordSessionNote({
+    source: releaseSource(release),
     sessionId: release.sessionId,
     role: 'distill',
     status: 'complete',
@@ -24,6 +35,10 @@ async function backgroundDistill(release) {
 
 async function backgroundSelfImprovement(release) {
   if (!release.sessionId) return { skipped: true, reason: 'keine Session' }
+  if (get(`SELECT 1 AS x FROM session_notes WHERE session_id = ? AND source = ? AND role = 'self-improvement' LIMIT 1`,
+    release.sessionId, releaseSource(release))) {
+    return { skipped: true, reason: 'Notiz existiert bereits' }
+  }
   const jobs = release.sessionId ? all('SELECT role, state, exit, contract FROM jobs WHERE session_id = ?', release.sessionId) : []
   const failed = jobs.filter((job) => ['failed', 'blocked', 'retired', 'complete_with_errors'].includes(job.state) || (job.exit !== null && Number(job.exit) !== 0))
   const roles = [...new Set(failed.map((job) => job.role))].slice(0, 5)
@@ -32,6 +47,7 @@ async function backgroundSelfImprovement(release) {
     : `Self-Improvement: ${jobs.length} Schritte ohne Fehler; Ablauf und Evidenzpfad beibehalten.`
   const note = recordSessionNote({
     sessionId: release.sessionId,
+    source: releaseSource(release),
     role: 'self-improvement',
     status: failed.length ? 'partial' : 'complete',
     weight: 0.9,
@@ -67,6 +83,11 @@ async function backgroundCleanup(release) {
   return result
 }
 
+// Ein Release darf nur einen Hintergrundlauf haben. Der Zustand steht in der
+// Release-Zeile; dieses Set ist der Prozessschutz gegen zwei Resumes im selben
+// Tick, kein zweiter Zustand.
+const running = new Set()
+
 async function runBackgroundWork(id, trigger, release) {
   const results = await Promise.allSettled([
     backgroundDistill(release),
@@ -89,13 +110,19 @@ async function runBackgroundWork(id, trigger, release) {
 
 export function startBackgroundWork(id, trigger) {
   const release = getRelease(id)
-  if (!release) return
+  if (!release) return false
+  if (running.has(id)) return false
+  running.add(id)
   setRelease(id, { background: JSON.stringify({ state: 'running', trigger, startedAt: nowIso() }) })
-  void runBackgroundWork(id, trigger, release)
+  void runBackgroundWork(id, trigger, release).finally(() => running.delete(id))
+  return true
 }
 
 export async function resumeReleaseBackground() {
   const rows = all(`SELECT * FROM releases WHERE state = 'complete' AND background LIKE '%"state":"running"%'`)
-  for (const row of rows) startBackgroundWork(row.id, 'resume')
-  return rows.length
+  // Gestartet, nicht gefunden: ein zweiter Resume im selben Tick darf keine
+  // zweite Destillation schreiben.
+  let started = 0
+  for (const row of rows) if (startBackgroundWork(row.id, 'resume')) started += 1
+  return started
 }

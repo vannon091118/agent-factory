@@ -19,11 +19,13 @@ import { getSession } from './session-repo.mjs'
 import { trace } from './trace.mjs'
 import { armSessionRelease } from './release-service.mjs'
 import { isTerminalState } from './domain/hierarchy.mjs'
-import { MISSION_STAGES, stageRows } from './mission/stages.mjs'
+import { MISSION_STAGES } from './mission/stages.mjs'
 import { getMission, reportStage } from './mission/report.mjs'
 import { enqueueStage } from './mission/schedule.mjs'
 import { blockMission } from './mission/markers.mjs'
 import { withMissionLock } from './mission/lock.mjs'
+import { recordRevision } from './mission/plan.mjs'
+import { impactFor } from './inbox.mjs'
 
 export { MISSION_STAGES } from './mission/stages.mjs'
 export { stageGate, treeState, evidenceRoot } from './mission/gate.mjs'
@@ -64,12 +66,22 @@ async function updateMissionScopeInner(id, input = {}) {
     scope, acceptance, at, id,
   )
   const revision = Number(get('SELECT revision FROM missions WHERE id = ?', id)?.revision) || 1
-  const stages = stageRows(id)
-  const index = Number(get('SELECT stage_index FROM missions WHERE id = ?', id)?.stage_index) || 0
-  const current = stages[index]
+  // Eine Revision ist eine Zeile in der Historie, nicht nur ein Zaehler: der
+  // alte Plan bleibt unter seiner Revision lesbar.
+  recordRevision(id, { revision, scope, acceptance, author: 'user' })
+  // Impact vor dem Umbau festhalten: betroffen ist, was unter der alten
+  // Revision arbeitet. Die Liste bleibt sichtbar, auch wenn der aktive Job
+  // gleich abgebrochen wird — veraltete Ergebnisse werden markiert, nicht
+  // geloescht.
+  const impact = impactFor({ missionId: id, revision, kind: 'scope' })
+  // Die Stufe wird ueber die persistierte ID adressiert, nicht ueber den Index:
+  // nach einem Replan mit anderer Zeilenzahl zeigt der Index auf einen fremden
+  // Job, die Stage-ID nicht.
   const raw = get('SELECT * FROM missions WHERE id = ?', id)
+  const currentStageId = raw?.stage || mission.stage
+  const current = get('SELECT * FROM mission_stages WHERE mission_id = ? AND stage = ?', id, currentStageId)
   const activeJob = current?.job_id ? get('SELECT id, state FROM jobs WHERE id = ?', current.job_id) : null
-  await reportStage(id, current?.stage || mission.stage, note || `Scope auf Revision ${revision} gesetzt.`, 'user', current?.job_id || null)
+  await reportStage(id, current?.stage || currentStageId, note || `Scope auf Revision ${revision} gesetzt.`, 'user', current?.job_id || null)
   let replan = 'enqueued'
   if (activeJob && !isTerminalState(activeJob.state)) {
     const { cancelJob } = await import('./orchestrator.mjs')
@@ -82,7 +94,10 @@ async function updateMissionScopeInner(id, input = {}) {
   } else {
     // Kein aktiver Job (blockiert, terminal oder noch gar nicht gestartet):
     // sofort neu einordnen. enqueueStage loescht replan_pending mit.
-    await enqueueStage(raw, index)
+    // Nach einer Revision ist die alte Schritt-ID keine gueltige Adresse mehr;
+    // null heisst "Stufe ohne Schrittbezug", nicht "alter Schritt unter neuer
+    // Revision".
+    await enqueueStage(raw, currentStageId, null)
   }
   await trace('mission.revised', {
     missionId: id,
@@ -91,6 +106,8 @@ async function updateMissionScopeInner(id, input = {}) {
     acceptanceBytes: acceptance.length,
     replan,
     verworfen: activeJob?.id || null,
+    betroffen: impact.affected,
+    kriterium: impact.criterion,
   })
   return getMission(id)
 }
@@ -131,13 +148,13 @@ export async function startMission({ goal, sessionId } = {}) {
     }
   })
   try {
-    return await enqueueStage(mission, 0)
+    return await enqueueStage(mission, MISSION_STAGES[0].id)
   } catch (error) {
     // enqueueStage bumpt den Stand, bevor es einreiht. Der Marker braucht den
     // aktuellen Stand, sonst greift sein CAS nicht und die Mission bleibt
     // 'starting' ohne Job bis zum naechsten Heartbeat.
     const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
-    await blockMission(fresh, MISSION_STAGES[0].id, `Start fehlgeschlagen: ${error.message}`, 0)
+    await blockMission(fresh, MISSION_STAGES[0].id, `Start fehlgeschlagen: ${error.message}`)
     throw error
   }
 }
@@ -154,8 +171,7 @@ async function resumeMissionInner(id, input = {}) {
   if (row.state !== 'blocked') {
     throw Object.assign(new Error(`Mission ist ${row.state}; resume nur aus blocked`), { code: 'bad_request' })
   }
-  const index = Number(row.stage_index) || 0
-  const stage = MISSION_STAGES[index]
+  const stage = MISSION_STAGES.find((entry) => entry.id === row.stage)
   if (!stage) throw Object.assign(new Error('Stufe unbekannt'), { code: 'bad_request' })
   // Sonst laufen zwei Stufenjobs mit demselben Scope um die Wette.
   const stageRow = get('SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = ?', row.id, stage.id)
@@ -178,7 +194,7 @@ async function resumeMissionInner(id, input = {}) {
   })
   const note = String(input.note || '').trim()
   if (note) await reportStage(row.id, stage.id, note, 'user', null)
-  const { mission, job } = await enqueueStage(row, index)
+  const { mission, job } = await enqueueStage(row, stage.id, row.stage_step_id || null)
   await trace('mission.resumed', { missionId: row.id, stage: stage.id, jobId: job.id, note: note ? note.slice(0, 200) : null })
   return { mission, job }
 }

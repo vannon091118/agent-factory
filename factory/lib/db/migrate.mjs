@@ -1,6 +1,7 @@
 // Additive Migration: Bestandsdateien bekommen fehlende Spalten, statt beim
 // Start an "no such column" zu sterben. Idempotent, keine Versionskette.
 
+
 export function migrate(db, dbExisted) {
 function hasColumn(table, column) {
   return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)
@@ -19,6 +20,10 @@ ensureColumn('jobs', 'replaces_job_id TEXT')
 // Ein Abbruch eines laufenden Jobs ist ein Wunsch, kein Prozesssignal: der
 // Schritt-Hook liest das Flag und der Job endet als cancelled.
 ensureColumn('jobs', 'cancel_requested INTEGER NOT NULL DEFAULT 0')
+// B4.3: Invalidierung ist Zustand, nicht Ableitung. Bestands-DBs bekommen die
+// Spalten hier, frische ueber schema.mjs.
+ensureColumn('jobs', 'superseded_by INTEGER')
+ensureColumn('jobs', 'superseded_at TEXT')
 // Scope ist ein Objekt mit Revision, nicht ein eingefrorener Satz im Prompt.
 ensureColumn('missions', 'scope TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('missions', 'acceptance TEXT NOT NULL DEFAULT \'\'')
@@ -28,8 +33,22 @@ ensureColumn('missions', 'stall_at TEXT')
 // haelt fest, dass die Neuplanung noch aussteht, damit sie nicht verloren geht,
 // wenn der abgebrochene Stufenjob erst am naechsten Schritt endet.
 ensureColumn('missions', 'replan_pending INTEGER NOT NULL DEFAULT 0')
+// B6.3: Release-Versuche sind Zustand, kein Prozessgedaechtnis.
+ensureColumn('missions', 'release_attempts INTEGER NOT NULL DEFAULT 0')
+// Eingabeklassifikation: Bestandszeilen sind Information, nicht Entscheidung.
+ensureColumn('job_inbox', 'kind TEXT NOT NULL DEFAULT \'info\'')
+ensureColumn('job_inbox', 'dedupe_key TEXT')
+// Der Index darf erst nach der Spalte entstehen: `schema.mjs` laeuft auf einer
+// Bestandsdatei, in der `dedupe_key` noch fehlt.
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS job_inbox_dedupe ON job_inbox(dedupe_key) WHERE dedupe_key IS NOT NULL')
 ensureColumn('mission_stages', 'report TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('mission_stages', 'started_at TEXT')
+// B1b: Die Stufe eines Planschritts ist Zustand, keine Ableitung aus dem
+// ID-Praefix. Bestandszeilen bekommen sie einmalig nachgetragen; danach
+// schreibt sie nur noch writePlan().
+ensureColumn('mission_steps', 'stage_kind TEXT')
+ensureColumn('missions', 'stage_step_id TEXT')
+ensureColumn('mission_stages', 'step_id TEXT')
 ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('sessions', 'release_armed INTEGER NOT NULL DEFAULT 0')
 ensureColumn('releases', 'head_sha TEXT')
@@ -70,6 +89,33 @@ if (!hasColumn('provider_models', 'pool')) {
 if (!db.prepare("SELECT value FROM meta WHERE key = 'template_pool_seed'").get()) {
   db.prepare("INSERT INTO meta(key, value) VALUES ('template_pool_seed', ?)").run(dbExisted ? 'pending' : 'done')
 }
+
+// Control-Plane-Spalten: dieselbe Liste wie im DDL. Das DDL ist die Wahrheit
+// fuer frische Datenbanken; Bestands-DBs bekommen die Spalten hier additiv.
+for (const [table, defs] of [
+  ['jobs', [
+    'mission_id TEXT', 'revision INTEGER', 'trigger TEXT', 'acceptance TEXT',
+    'expected_result TEXT', 'priority INTEGER NOT NULL DEFAULT 0',
+    "depends_on TEXT NOT NULL DEFAULT '[]'", 'batch_id TEXT',
+    'lease_until INTEGER', 'state_version INTEGER NOT NULL DEFAULT 1',
+    'dedupe_key TEXT',
+  ]],
+  ['events', [
+    "status TEXT NOT NULL DEFAULT 'new'", 'attempts INTEGER NOT NULL DEFAULT 0',
+    'next_at INTEGER', 'handler TEXT', 'dedupe_key TEXT', 'correlation_id TEXT',
+  ]],
+  ['session_notes', ['source TEXT', 'trust REAL', 'revision INTEGER', 'archived_at TEXT']],
+]) {
+  for (const def of defs) ensureColumn(table, def)
+}
+// Indizes erst nach den Spalten: auf einer Bestands-DB existiert mission_id
+// vorher nicht, und CREATE INDEX wuerde den Start mit "no such column" toeten.
+db.exec(`
+  CREATE INDEX IF NOT EXISTS jobs_mission_rev ON jobs(mission_id, revision);
+  CREATE INDEX IF NOT EXISTS jobs_queue ON jobs(state, priority, created_at);
+  CREATE UNIQUE INDEX IF NOT EXISTS jobs_dedupe ON jobs(dedupe_key) WHERE dedupe_key IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS events_outbox ON events(status, next_at);
+`)
 
 // Globaler Schema-Anker: v1. Es gibt absichtlich keine versionierte Migrationskette;
 // fehlende Spalten/Tabellen werden additiv und idempotent ergaenzt.

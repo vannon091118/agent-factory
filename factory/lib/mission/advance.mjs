@@ -4,12 +4,13 @@ import { all, get, run, tx } from '../db.mjs'
 import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { isTerminalState } from '../domain/hierarchy.mjs'
-import { MISSION_STAGES, stageRows } from './stages.mjs'
+
 import { evidenceRoot, stageGate, treeState } from './gate.mjs'
 import { reportStall } from './report.mjs'
-import { enqueueStage } from './schedule.mjs'
+import { enqueueStage, stageIndexOf } from './schedule.mjs'
 import { blockMission, completeMission } from './markers.mjs'
 import { withMissionLock } from './lock.mjs'
+import { completeStepsForStage, loadPlan, nextStage, writePlan } from './plan.mjs'
 
 // Eine Stufe wird nur weitergegeben, wenn ihr kompletter Delegationsbaum
 // terminal und fehlerfrei ist — kein "complete" des Managers darf eine noch
@@ -19,9 +20,19 @@ let advancing = false
 // Ein fehlgeschlagener Release-Versuch darf nicht endlos wiederholen: der
 // Snapshot kostet Sekunden, und ein Heartbeat, der ihn ewig neu startet,
 // blockiert nichts, aber er kommt nie an. Nach drei Fehlversuchen blockt die
-// Mission sichtbar. Der Zaehler lebt im Prozess; ein Neustart beginnt neu.
+// Mission sichtbar. Der Zaehler liegt in `missions.release_attempts`, damit ein
+// Neustart nicht wieder bei null beginnt.
 const RELEASE_MAX_ATTEMPTS = 3
-const releaseAttempts = new Map()
+
+// Fuer den Test sichtbar: derselbe Schreibpfad wie runPendingRelease.
+export function noteReleaseAttempt(missionId) {
+  run('UPDATE missions SET release_attempts = release_attempts + 1, updated_at = ? WHERE id = ?', nowIso(), missionId)
+  return Number(get('SELECT release_attempts FROM missions WHERE id = ?', missionId)?.release_attempts || 0)
+}
+
+export function clearReleaseAttempts(missionId) {
+  run('UPDATE missions SET release_attempts = 0 WHERE id = ?', missionId)
+}
 
 export function advanceMissions() {
   return withMissionLock(async () => {
@@ -45,18 +56,21 @@ export function advanceMissions() {
 // Ein Intent ist eine Mission, die die Push-Stufe erreicht hat. Der Aufruf ist
 // idempotent: prepareMissionRelease findet ein bestehendes Release und gibt es
 // zurueck, statt ein zweites anzulegen.
-async function runPendingRelease({ missionId, index }) {
+async function runPendingRelease({ missionId }) {
   const current = get('SELECT * FROM missions WHERE id = ?', missionId)
   // Nur der Zustand entscheidet: die Push-Stufe ist kein Modelljob, also bleibt
   // stage_index auf der final-gate-Stufe stehen. Doppelte Vorbereitung faengt
   // prepareMissionRelease selbst ab (bestehendes Release wird zurueckgegeben).
   if (!current || current.state !== 'running') return
-  const attempt = Number(releaseAttempts.get(missionId) || 0) + 1
-  releaseAttempts.set(missionId, attempt)
+  // Nach einer Blockade und einem manuellen resume bekommt die Mission einen
+  // frischen Versuchsrahmen; sonst waere der naechste Lauf sofort wieder
+  // blockiert, ohne den Snapshot ueberhaupt zu versuchen.
+  if (Number(current.release_attempts || 0) >= RELEASE_MAX_ATTEMPTS) clearReleaseAttempts(missionId)
+  const attempt = noteReleaseAttempt(missionId)
   try {
     const { prepareMissionRelease } = await import('../release-service.mjs')
     await prepareMissionRelease(current)
-    releaseAttempts.delete(missionId)
+    clearReleaseAttempts(missionId)
   } catch (error) {
     // Der Versuch kann Sekunden gedauert haben; der Stand von vorhin ist
     // veraltet. Ein CAS gegen den alten Stand wuerde nie greifen und die
@@ -71,8 +85,43 @@ async function runPendingRelease({ missionId, index }) {
       error: String(error?.message || '').slice(0, 200),
     })
     if (!giveUp) return
-    releaseAttempts.delete(missionId)
-    await blockMission(fresh, 'push', `Release-Vorbereitung ${RELEASE_MAX_ATTEMPTS}× fehlgeschlagen: ${error.message}`, index)
+    // Zaehler bleibt stehen: der Block ist der Beweis, nicht der Wunsch.
+    await blockMission(fresh, 'push', `Release-Vorbereitung ${RELEASE_MAX_ATTEMPTS}× fehlgeschlagen: ${error.message}`)
+  }
+}
+
+// Der Plan ist ein Vertrag, kein Versprechen: er wird erst uebernommen, wenn
+// die Planstufe ihn in ihrem Contract liefert und die Validierung ihn traegt.
+// Ein ungueltiger Plan blockt nicht die Mission — er wird verworfen und im
+// Trace benannt; dann laeuft der alte Pfad weiter (kein stiller Fallback).
+async function adoptPlanFromJob(mission, current, job) {
+  if (current.stage !== 'plan' || !job?.contract) return
+  const revision = Number(mission.revision) || 1
+  if (loadPlan(mission.id, revision)) return
+  let contract = null
+  try {
+    contract = typeof job.contract === 'string' ? JSON.parse(job.contract) : job.contract
+  } catch {
+    return
+  }
+  if (!contract?.plan) return
+  try {
+    const plan = writePlan(mission.id, revision, contract.plan, {
+      scope: mission.scope,
+      acceptance: mission.acceptance,
+      author: job.role || 'orchestrator',
+    })
+    await trace('mission.plan', {
+      missionId: mission.id,
+      revision,
+      steps: plan?.steps?.length || 0,
+    })
+  } catch (error) {
+    await trace('mission.plan_rejected', {
+      missionId: mission.id,
+      revision,
+      error: String(error?.message || '').slice(0, 200),
+    })
   }
 }
 
@@ -86,13 +135,17 @@ async function advanceMissionsInner() {
     // Revision neu eingeordnet. Das ist die deterministische Haelfte: der
     // Nutzer muss nicht hoffen, dass das Modell von selbst neu delegiert.
     if (Number(mission.replan_pending) === 1) {
-      const replanIndex = Number(mission.stage_index) || 0
-      const replanStage = MISSION_STAGES[replanIndex]
-      if (!replanStage) {
-        await blockMission(mission, String(replanIndex), 'Stufenindex ausserhalb des Plans', replanIndex)
+      const replanStage = mission.stage
+      const replanIndex = stageIndexOf(replanStage)
+      if (replanIndex < 0) {
+        await blockMission(mission, String(replanStage || ''), 'Stufe ausserhalb des Plans')
         continue
       }
-      const replanCurrent = stageRows(mission.id)[replanIndex]
+      const replanCurrent = get(
+        'SELECT * FROM mission_stages WHERE mission_id = ? AND stage = ?',
+        mission.id,
+        replanStage,
+      )
       const previous = replanCurrent?.job_id
         ? get('SELECT id, state FROM jobs WHERE id = ?', replanCurrent.job_id)
         : null
@@ -103,11 +156,12 @@ async function advanceMissionsInner() {
         continue
       }
       try {
-        const { job } = await enqueueStage(mission, replanIndex)
+        const { job } = await enqueueStage(mission, replanStage, mission.stage_step_id || null)
         await trace('mission.replanned', {
           missionId: mission.id,
           revision: Number(mission.revision) || 1,
-          stage: replanStage.id,
+          stage: replanStage,
+          stepId: mission.stage_step_id || null,
           jobId: job.id,
         })
         advanced.push(mission.id)
@@ -115,59 +169,121 @@ async function advanceMissionsInner() {
         // enqueueStage hat den Stand bereits gebumpt, bevor es scheiterte:
         // der CAS-Marker braucht den aktuellen Stand, nicht den vom Loop-Start.
         const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
-        await blockMission(
-          fresh,
-          replanStage.id,
-          `Neuordnung nach Scope-Aenderung fehlgeschlagen: ${error.message}`,
-          replanIndex,
-        )
+        await blockMission(fresh, replanStage, `Neuordnung nach Scope-Aenderung fehlgeschlagen: ${error.message}`)
       }
       continue
     }
-    const stages = stageRows(mission.id)
-    const index = Number(mission.stage_index) || 0
-    const current = stages[index]
-    if (!current?.job_id) {
-      // Crash zwischen "starting" und Job-Insert: verwaisten Missionsjob einsammeln.
-      if (current?.state === 'starting') {
-        const orphan = get(
-          `SELECT id FROM jobs WHERE role = 'orchestrator' AND state IN ('queued', 'running') AND task LIKE ? ORDER BY created_at DESC LIMIT 1`,
+    // Die aktuelle Stufe ist die persistierte ID, nicht der Index. Alle
+    // Leser benutzen dieselbe Adresse: (mission_id, stage).
+    const current = get(
+      'SELECT * FROM mission_stages WHERE mission_id = ? AND stage = ?',
+      mission.id,
+      mission.stage,
+    )
+    if (!current) {
+      await blockMission(mission, String(mission.stage || ''), 'Aktuelle Stufe hat keine Zeile')
+      continue
+    }
+    if (!current.job_id) {
+      // Der Zustand 'starting' ohne Job-ID existiert nur als Altbestand aus der
+      // Zeit vor der vorab geschriebenen Job-ID. Eine frische Zeile hat sie
+      // immer. Ein Upgrade darf keine laufende Mission blocken: genau ein
+      // passender Auftrag wird adoptiert, mehrere sind mehrdeutig, keiner wird
+      // neu eingeordnet — jeweils mit Trace.
+      if (current.state === 'starting') {
+        const legacy = all(
+          `SELECT id FROM jobs WHERE role = 'orchestrator' AND mission_id = ?
+             AND state IN ('queued', 'running') AND task LIKE ? ORDER BY created_at DESC LIMIT 2`,
+          mission.id,
           `%AUTONOME MISSION ${mission.id}%`,
         )
-        if (orphan) {
-          run(`UPDATE mission_stages SET job_id = ?, state = 'running', updated_at = ? WHERE mission_id = ? AND stage = ?`, orphan.id, nowIso(), mission.id, current.stage)
-          current.job_id = orphan.id
+        if (legacy.length === 1) {
+          run(
+            `UPDATE mission_stages SET job_id = ?, state = 'running', updated_at = ? WHERE mission_id = ? AND stage = ?`,
+            legacy[0].id, nowIso(), mission.id, current.stage,
+          )
+          await trace('mission.legacy_adopted', {
+            missionId: mission.id, stage: current.stage, jobId: legacy[0].id,
+          })
+          current.job_id = legacy[0].id
           current.state = 'running'
+        } else if (legacy.length > 1) {
+          await blockMission(mission, current.stage, 'Altbestand: mehrere Kandidaten fuer die Stufe, Adoption mehrdeutig')
+          continue
         } else {
-          await blockMission(mission, current.stage, 'Stufe wurde als starting markiert, aber kein Job gefunden', index)
+          await trace('mission.stage_recovered', {
+            missionId: mission.id, stage: current.stage, grund: 'Altbestand ohne Job-ID, kein Kandidat',
+          })
+          try {
+            await enqueueStage(mission, current.stage, current.step_id || null)
+          } catch (error) {
+            const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
+            await blockMission(fresh, current.stage, `Altbestand ohne Job-ID konnte nicht neu starten: ${error.message}`)
+          }
           continue
         }
-      } else if (current?.state === 'pending') {
+      } else if (current.state === 'pending') {
         // Stufe wurde nie eingeordnet: Mission und Stufen entstehen in einer
         // Transaktion, und enqueueStage setzt 'starting' noch im selben Tick
         // (kein await davor). Ein 'pending' auf der aktuellen Stufe heisst
         // also: der Prozess ist zwischen INSERT und Einordnung gestorben.
         // Ohne diesen Zweig liefe die Mission fuer immer — der Stall-Report
         // steigt ohne started_at aus, das Gate hat ohne Job nichts zu pruefen.
-        await blockMission(mission, current.stage, 'Stufe wurde nie eingeordnet (kein Job, kein Startzeitpunkt)', index)
-        continue
-      } else continue
+        await blockMission(mission, current.stage, 'Stufe wurde nie eingeordnet (kein Job, kein Startzeitpunkt)')
+      }
+      continue
     }
     const job = get('SELECT * FROM jobs WHERE id = ?', current.job_id)
+    if (!job) {
+      // Adoption ueber job_id: die Zeile nennt den Job, er existiert aber nicht
+      // (Crash vor dem Insert). Kein task-LIKE-Raten — die Stufe wird mit
+      // derselben Adresse neu eingeordnet, sichtbar im Trace.
+      await trace('mission.stage_recovered', {
+        missionId: mission.id,
+        stage: current.stage,
+        stepId: current.step_id || null,
+        verloreneJobId: current.job_id,
+        grund: 'job_id zeigt auf keinen Job',
+      })
+      try {
+        await enqueueStage(mission, current.stage, current.step_id || null)
+        advanced.push(mission.id)
+        continue
+      } catch (error) {
+        const freshMission = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
+        await blockMission(
+          freshMission,
+          current.stage,
+          `Stufe ${current.stage} konnte nach verlorener Job-ID nicht neu starten: ${error.message}`,
+        )
+      }
+      continue
+    }
     // Stillstand ist ein Zustand, kein Schweigen. Eine Stufe, die laenger als
     // missionStageStallMs laeuft, schreibt einen Bericht mit dem, was sie weiss.
     await reportStall(mission, current, job)
-    if (!job || job.state === 'queued' || job.state === 'running' || job.state === 'waiting') continue
+    if (job.state === 'queued' || job.state === 'running' || job.state === 'waiting') continue
     const tree = treeState(job.id, current.stage, evidenceRoot(mission))
     if (tree.active > 0) continue
     const gate = stageGate(job, current.stage, evidenceRoot(mission))
     if (Number(job.exit) !== 0 || tree.failed > 0 || tree.gateFailed > 0 || gate) {
       const error = `Stufe ${current.stage} fehlgeschlagen (Job exit ${job.exit}, Baumfehler ${tree.failed}, Gatefehler ${tree.gateFailed}, ${gate || 'ok'})`
-      await blockMission(mission, current.stage, error, index)
+      await blockMission(mission, current.stage, error)
       continue
     }
-    const nextIndex = index + 1
-    if (nextIndex >= MISSION_STAGES.length) {
+    // Der Plan ersetzt die starre index+1-Folge, ohne die Stufenmechanik
+    // (Gate, Prompt, Job) zu verdoppeln. Ohne Plan bleibt der alte Pfad.
+    await adoptPlanFromJob(mission, current, job)
+    const next = nextStage(mission.id, mission.revision, current.stage, { completedStage: current.stage })
+    if (next === null) {
+      await blockMission(
+        mission,
+        current.stage,
+        'Plan-Abhaengigkeit nicht aufloesbar: kein Schritt der naechsten Stufe ist bereit',
+      )
+      continue
+    }
+    if (next.done) {
       // Abschluss ist ein Marker wie jeder andere. Ohne CAS wuerde ein spaet
       // fertig werdender Job eine zwischenzeitlich resumed Mission abschliessen.
       const finished = await completeMission(mission, current.stage)
@@ -178,21 +294,22 @@ async function advanceMissionsInner() {
       run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
         nowIso(), mission.id, current.stage)
       run('UPDATE missions SET stall_at = NULL WHERE id = ?', mission.id)
+      completeStepsForStage(mission.id, Number(mission.revision) || 1, current.stage, job.id)
     })
-    if (MISSION_STAGES[nextIndex].id === 'push') {
+    if (next.stage === 'push') {
       // Die Push-Stufe ist kein Modelljob mehr: Sie wird ein persistentes
       // Release-Gate. Ohne Repo/Remote bleibt der ehrliche Blocked-Pfad.
       // Der Snapshot selbst laeuft ausserhalb des Locks (runPendingRelease).
-      releases.push({ missionId: mission.id, index: nextIndex })
+      releases.push({ missionId: mission.id })
       advanced.push(mission.id)
       continue
     }
     try {
-      await enqueueStage(mission, nextIndex)
+      await enqueueStage(mission, next.stage, next.stepId || null)
       advanced.push(mission.id)
     } catch (error) {
       const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
-      await blockMission(fresh, MISSION_STAGES[nextIndex].id, `Stufe ${nextIndex + 1} konnte nicht starten: ${error.message}`, nextIndex)
+      await blockMission(fresh, next.stage, `Stufe ${next.stage} konnte nicht starten: ${error.message}`)
     }
   }
   return { advanced, releases }

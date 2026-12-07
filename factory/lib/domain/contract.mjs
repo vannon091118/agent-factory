@@ -1,7 +1,7 @@
 // Contract-Domaene: Parsen, Kanonisieren und Validieren des Modellvertrags.
 // Reine Funktionen; die bekannten Agentenstatus werden vom Orchestrator
 // hereingereicht, damit dieses Modul ohne DB und ohne Seiteneffekte testbar ist.
-import { existsSync, realpathSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 
 export function statusToExit(status) {
@@ -9,25 +9,35 @@ export function statusToExit(status) {
   return 96
 }
 
-export function extractContract(text) {
+// Parse-Fehler sind Befunde, keine stumme Null: welcher Kandidat, welche
+// Position, welcher Fehler. `extractContract` bleibt die kurze Fassade fuer
+// Aufrufer, die nur den Vertrag brauchen.
+export function extractContractResult(text) {
   const idx = String(text || '').lastIndexOf('CONTRACT:')
   if (idx < 0) {
     const blocks = [...String(text || '').matchAll(/```(?:json)?\s*([\s\S]*?)```/g)].reverse()
-    for (const block of blocks) {
+    for (let i = 0; i < blocks.length; i += 1) {
       try {
-        const parsed = JSON.parse(block[1].trim())
-        if (parsed && typeof parsed === 'object' && parsed.role && parsed.status && parsed.board) return parsed
+        const parsed = JSON.parse(blocks[i][1].trim())
+        if (parsed && typeof parsed === 'object' && parsed.role && parsed.status && parsed.board) {
+          return { contract: parsed, problem: null }
+        }
       } catch {}
     }
-    return null
+    return { contract: null, problem: 'CONTRACT-Block fehlt: weder "CONTRACT:" noch ein JSON-Block mit role/status/board' }
   }
   const tail = String(text).slice(idx + 'CONTRACT:'.length)
   const fenced = tail.match(/```(?:json)?\s*([\s\S]*?)```/)
   const candidates = [fenced?.[1], tail].filter(Boolean)
-  for (const candidate of candidates) {
+  let lastProblem = null
+  for (let index = 0; index < candidates.length; index += 1) {
+    const candidate = candidates[index]
+    const label = index === 0 && fenced ? 'Fence' : 'Freitext nach CONTRACT:'
     try {
-      return JSON.parse(candidate.trim())
-    } catch {}
+      return { contract: JSON.parse(candidate.trim()), problem: null }
+    } catch (error) {
+      lastProblem = `${label} ist kein JSON (Position ${jsonPosition(error)}): ${jsonReason(error)}`
+    }
     const start = candidate.indexOf('{')
     if (start < 0) continue
     let depth = 0
@@ -47,15 +57,29 @@ export function extractContract(text) {
         depth -= 1
         if (depth === 0) {
           try {
-            return JSON.parse(candidate.slice(start, i + 1))
-          } catch {
+            return { contract: JSON.parse(candidate.slice(start, i + 1)), problem: null }
+          } catch (error) {
+            lastProblem = `${label}, Objekt ab Position ${start + 1} (${label === 'Fence' ? 'Fence' : 'Block'}) ist ungueltig (Position ${jsonPosition(error)}): ${jsonReason(error)}`
             break
           }
         }
       }
     }
   }
-  return null
+  return { contract: null, problem: lastProblem || 'CONTRACT-Block ist kein JSON-Objekt' }
+}
+
+function jsonPosition(error) {
+  const match = String(error?.message || '').match(/position (\d+)/i)
+  return match ? match[1] : 'unbekannt'
+}
+
+function jsonReason(error) {
+  return String(error?.message || 'Parse-Fehler').replace(/ in JSON at position \d+.*$/i, '').slice(0, 160)
+}
+
+export function extractContract(text) {
+  return extractContractResult(text).contract
 }
 
 export function validateContract(schema, role, contract, statuses = []) {
@@ -64,7 +88,10 @@ export function validateContract(schema, role, contract, statuses = []) {
   const contractVersion = contract.version ?? schema?.version
   if (Number(contractVersion) !== 1) return `Contract-Version ${contractVersion ?? 'fehlt'}, erwartet 1`
   if (contract.role !== role) return `role im Contract ist "${contract.role}", erwartet "${role}"`
-  if (!schema.allowedStatus?.includes(contract.status)) return 'status ungueltig'
+  if (!schema.allowedStatus?.includes(contract.status)) {
+    const allowed = (schema.allowedStatus || []).join(', ')
+    return `status ungueltig: "${contract.status}" (Feld: status, erlaubt: ${allowed})`
+  }
   if (!contract.summary) return 'summary fehlt'
   if (!Array.isArray(contract.evidence)) return 'evidence fehlt'
   if (schema.rolesWithFindings?.includes(role)) {
@@ -92,6 +119,12 @@ export function validateContract(schema, role, contract, statuses = []) {
   for (const key of Object.keys(required)) {
     if (typeof contract[key] !== 'string' || !contract[key].trim()) return `${key} fehlt`
   }
+  // Der Plan ist optional (Fallback: sieben Stufen), aber wenn er da ist, wird
+  // er geprueft wie jeder andere Vertrag — nicht erst beim Einordnen der Stufe.
+  if (contract.plan !== undefined) {
+    const issue = planProblem(contract.plan, schema.planStages || [])
+    if (issue) return issue
+  }
   return null
 }
 
@@ -110,13 +143,17 @@ export function evidenceProblem(contract, root = null) {
     const raw = isObject ? entry.path : entry
     if (typeof raw !== 'string' || !raw.trim()) return 'Evidenz-Eintrag ist kein Pfad'
     let file = raw.trim()
+    let lineTo = null
     if (isObject) {
       const line = Number(entry.line)
       if (!Number.isInteger(line) || line <= 0) return `Evidenz-Eintrag ohne Zeile: ${file.slice(0, 60)}`
       file = file.replace(/:\d+(?:-\d+)?$/, '')
+      lineTo = line
       if (/\s/.test(file) || file.includes(':')) return `Evidenz-Eintrag ist kein datei:zeile: ${file.slice(0, 60)}`
     } else {
       if (!/^[^\s:]+:\d+(?:-\d+)?$/.test(file)) return `Evidenz-Eintrag ist kein datei:zeile: ${file.slice(0, 60)}`
+      const range = file.match(/:(\d+)(?:-(\d+))?$/)
+      lineTo = range ? Number(range[2] || range[1]) : null
       file = file.replace(/:\d+(?:-\d+)?$/, '')
     }
     if (path.isAbsolute(file)) return `Evidenz-Pfad ist absolut: ${file}`
@@ -131,6 +168,71 @@ export function evidenceProblem(contract, root = null) {
     let stat = null
     try { stat = statSync(real) } catch { return `Evidenz-Datei fehlt: ${file}` }
     if (!stat.isFile()) return `Evidenz ist keine Datei: ${file}`
+    // Eine Zeile ist nur ein Beleg, wenn es sie gibt. Ohne diesen Vergleich
+    // passierte `mission.mjs:99999` jede Pruefung und behauptete Evidenz.
+    let lines = 0
+    try {
+      const body = readFileSync(real, 'utf8')
+      lines = body.length ? body.split('\n').length : 0
+    } catch { return `Evidenz-Datei nicht lesbar: ${file}` }
+    if (lineTo > lines) {
+      return `Evidenz-Zeile ${lineTo} liegt ausserhalb von ${file} (${lines} Zeilen)`
+    }
+  }
+  return null
+}
+
+// Ein Plan ist kein Freitext: Schritte, Abhaengigkeiten und Abnahme muessen
+// maschinenpruefbar sein, sonst ist "dynamischer Plan" nur ein Etikett.
+// Schritt-IDs duerfen eine Stufe als Praefix tragen (`implement:api`); ohne
+// Praefix gehoert der Schritt zur Implementierung.
+export function planProblem(plan, stageIds = []) {
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return 'plan fehlt (Objekt mit steps erwartet)'
+  const steps = plan.steps
+  if (!Array.isArray(steps) || !steps.length) return 'plan.steps fehlt (nichtleeres Array erwartet)'
+  const ids = new Set()
+  const known = new Set(stageIds)
+  for (let i = 0; i < steps.length; i += 1) {
+    const step = steps[i] || {}
+    const at = `plan.steps[${i}]`
+    if (typeof step.id !== 'string' || !step.id.trim()) return `${at}.id fehlt (String erwartet)`
+    const id = step.id.trim()
+    if (ids.has(id)) return `${at}.id "${id}" ist doppelt`
+    ids.add(id)
+    if (typeof step.title !== 'string' || !step.title.trim()) return `${at}.title fehlt`
+    if (!Array.isArray(step.depends_on)) return `${at}.depends_on fehlt (Array erwartet, ggf. [])`
+    if (typeof step.expected_result !== 'string' || !step.expected_result.trim()) return `${at}.expected_result fehlt (pruefbares Ergebnis erwartet)`
+    if (typeof step.acceptance !== 'string' || !step.acceptance.trim()) return `${at}.acceptance fehlt`
+    const prefix = id.includes(':') ? id.slice(0, id.indexOf(':')) : null
+    if (prefix && known.size && !known.has(prefix)) {
+      return `${at}.id "${id}": Stufe "${prefix}" ist unbekannt (erwartet: ${[...known].join(', ')})`
+    }
+  }
+  for (let i = 0; i < steps.length; i += 1) {
+    const step = steps[i]
+    for (const dep of step.depends_on) {
+      if (typeof dep !== 'string' || !dep.trim()) return `plan.steps[${i}].depends_on enthaelt keinen String`
+      if (dep === step.id) return `plan.steps[${i}].depends_on nennt sich selbst`
+      if (!ids.has(dep)) return `plan.steps[${i}].depends_on nennt unbekannte id "${dep}"`
+    }
+  }
+  const byId = new Map(steps.map((step) => [step.id, step]))
+  const mark = new Map()
+  const visit = (id, trail) => {
+    const state = mark.get(id)
+    if (state === 'done') return null
+    if (state === 'open') return `plan.steps: Zyklus ueber ${[...trail, id].join(' -> ')}`
+    mark.set(id, 'open')
+    for (const dep of byId.get(id).depends_on) {
+      const issue = visit(dep, [...trail, id])
+      if (issue) return issue
+    }
+    mark.set(id, 'done')
+    return null
+  }
+  for (const step of steps) {
+    const issue = visit(step.id, [])
+    if (issue) return issue
   }
   return null
 }

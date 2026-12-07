@@ -2,6 +2,7 @@
 // erzeugt Nutzerjobs direkt; dieser Dienst ist die einzige Stelle, an der ein
 // Manager Kindjobs per Tool anlegt. Ein Batch wird vor dem ersten Insert
 // vollstaendig validiert und danach atomar ueber enqueueBatch geschrieben.
+import { createHash } from 'node:crypto'
 import { get } from './db.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 
@@ -63,7 +64,7 @@ function validateReplacements(context, entries) {
 function checkParent(context) {
   if (!context.jobId) throw new Error('dispatch braucht einen Parent-Job')
   if (!context.sessionId) throw new Error('dispatch braucht eine Session')
-  const parent = get('SELECT id, role, session_id, state, cancel_requested FROM jobs WHERE id = ?', context.jobId)
+  const parent = get('SELECT id, role, session_id, state, cancel_requested, mission_id, revision FROM jobs WHERE id = ?', context.jobId)
   if (!parent) throw new Error(`dispatch: Parent-Job ${context.jobId} unbekannt`)
   if (String(parent.role || '').toLowerCase() !== String(context.role || '').toLowerCase()) {
     throw new Error('dispatch: Parent-Rolle passt nicht zur aufrufenden Rolle')
@@ -96,7 +97,22 @@ function resultFor(existing, sessionId) {
   }
 }
 
-function planEntries(context, entries) {
+// Der Dedupe-Schluessel ist die Identitaet eines Handoffs: derselbe Parent,
+// dieselbe Rolle, dieselbe Aufgabe (der Schritt) und dieselbe Reparatur-ID.
+// Step/Deps haben im Dispatch-Eingang heute kein eigenes Feld; sie zu erfinden
+// waere eine zweite Wahrheit. `task` ist die vorhandene Schritt-Identitaet.
+function dedupeKeyFor(parentId, entry) {
+  // `context` gehoert in die Identitaet: zwei Kinder mit demselben Task-Text,
+  // aber unterschiedlichem Auftragskontext (z. B. zwei Dateien) sind nicht
+  // derselbe Handoff. Ohne ihn verschluckt ein Replay echte Arbeit.
+  const digest = createHash('sha1')
+    .update(`${entry.task}\u0000${entry.context || ''}\u0000${entry.replacesJobId || ''}`)
+    .digest('hex')
+    .slice(0, 20)
+  return `dispatch:${parentId}:${entry.role}:${digest}`
+}
+
+function planEntries(context, entries, parent = {}) {
   const resolved = []
   const pending = []
   const byKey = new Map()
@@ -107,14 +123,21 @@ function planEntries(context, entries) {
       resolved.push({ slot: duplicate.slot, deduped: true })
       continue
     }
-    const existing = get(
-      `SELECT id, role, state, parent_id FROM jobs WHERE parent_id = ? AND role = ? AND task = ?
-         AND COALESCE(replaces_job_id, '') = ? LIMIT 1`,
-      context.jobId,
-      entry.role,
-      entry.task,
-      entry.replacesJobId || '',
-    )
+    const dedupeKey = dedupeKeyFor(context.jobId, entry)
+    const existing = get('SELECT id, role, state, parent_id FROM jobs WHERE dedupe_key = ? LIMIT 1', dedupeKey)
+      // Altbestand ohne Schluessel: gleiche Aufgabe unter demselben Parent.
+      // Nur fuer Zeilen ohne `dedupe_key` — sonst wuerde dieser Fallback den
+      // Kontext ignorieren und echte parallele Kinder verschlucken.
+      || get(
+        `SELECT id, role, state, parent_id FROM jobs
+          WHERE parent_id = ? AND role = ? AND task = ? AND COALESCE(replaces_job_id, '') = ?
+            AND dedupe_key IS NULL
+          LIMIT 1`,
+        context.jobId,
+        entry.role,
+        entry.task,
+        entry.replacesJobId || '',
+      )
     if (existing) {
       const planned = { slot: resultFor(existing, context.sessionId), deduped: true }
       byKey.set(key, planned)
@@ -125,7 +148,20 @@ function planEntries(context, entries) {
     const planned = { slot, deduped: false }
     byKey.set(key, planned)
     resolved.push(planned)
-    pending.push({ input: { ...entry, sessionId: context.sessionId, parentId: context.jobId }, slot })
+    pending.push({
+      input: {
+        ...entry,
+        sessionId: context.sessionId,
+        parentId: context.jobId,
+        // Das Kind erbt die Missionsbindung des Parents. Sonst kennt es die
+        // Revision nicht, unter der es arbeitet, und die Null-Kind-Regel im
+        // Gate kann Missionsbaeume nicht von Test-Fixtures unterscheiden.
+        missionId: parent.mission_id || null,
+        revision: parent.mission_id ? Number(parent.revision) || 1 : null,
+        dedupeKey,
+      },
+      slot,
+    })
   }
   return { resolved, pending }
 }
@@ -143,9 +179,9 @@ export async function dispatchJobs(context = {}, args = {}) {
   const created = await enqueueBatch([], {
     guard: () => {
       // Parent, Dedupe, Max-12 und Inserts laufen in derselben Transaktion.
-      checkParent(context)
+      const parent = checkParent(context)
       validateReplacements(context, entries)
-      planned = planEntries(context, entries)
+      planned = planEntries(context, entries, parent)
       const childCount = Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', context.jobId)?.n || 0)
       if (childCount + planned.pending.length > MAX_CHILDREN) {
         throw new Error(`dispatch: maximal ${MAX_CHILDREN} Kinder pro Job`)

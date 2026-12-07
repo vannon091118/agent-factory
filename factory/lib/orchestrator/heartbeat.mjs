@@ -5,13 +5,22 @@ import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { saveAgentStatus } from '../agent-state.mjs'
 import { activeChildren, setJob } from './prompt.mjs'
+import { transition } from '../domain/transitions.mjs'
+import { dispatchPending } from '../events/dispatcher.mjs'
+// Registriert die Handler (job.end, daemon.recover). Import mit Nebenwirkung,
+// weil der Dispatcher keine zweite Registry-Datei braucht.
+import '../events/handlers.mjs'
 import {
-  WAKE_TYPES, boardWakeText, delegationWaitTimeoutMs, markManagerIdle, pendingBoardWake,
-  recentManagerActivity, setPendingBoardWake, wakeParent, wakesManager,
+  boardWakeText, delegationWaitTimeoutMs, drainBoardWakes, markManagerIdle, pendingBoardWake,
+  recentManagerActivity, wakeParent,
 } from './manager.mjs'
 export async function managerHeartbeat(lead, hooks = {}) {
+  // Outbox zuerst: ein liegengelassenes job.end oder ein Neustart-Report wird
+  // zugestellt, bevor der Tick den Zustand liest. Der Dispatcher ist bounded,
+  // damit der Heartbeat nicht selbst zur Warteschlange wird.
+  await dispatchPending({ limit: 20, ctx: { messageJob: hooks.messageJob, enqueue: hooks.enqueue, lead } })
+
   const activity = recentManagerActivity()
-  const previousPending = pendingBoardWake()
   const waiting = all(
     `SELECT j.id, j.role, j.agent_id, j.parent_id, w.rounds, w.waiting_at FROM jobs j
        JOIN job_waits w ON w.job_id = j.id
@@ -26,10 +35,14 @@ export async function managerHeartbeat(lead, hooks = {}) {
     if (active.length && waitTimeout > 0 && waitAge > waitTimeout) {
       const at = nowIso()
       const reason = `Delegations-Wartezeit von ${Math.round(waitTimeout / 1000)}s ueberschritten; ${active.length} Kind-Job(s) noch aktiv`
-      setJob(job.id, {
-        state: 'blocked', status: 'blocked', exit: 96, error: reason,
+      const blockedNow = transition(job.id, 'block', {
+        status: 'blocked', exit: 96, error: reason,
         contract_error: reason, finished_at: at,
-      })
+      }, { expectState: 'waiting' })
+      // Zwischen Snapshot und Write kann der Manager geweckt worden sein.
+      // Dann ist der Timeout gegenstandslos und darf weder Wait noch Status
+      // ueberschreiben.
+      if (!blockedNow.changed) continue
       run('DELETE FROM job_waits WHERE job_id = ?', job.id)
       const agent = job.agent_id ? get('SELECT * FROM agents WHERE id = ?', job.agent_id) : null
       if (agent && agent.state === 'active') {
@@ -60,25 +73,18 @@ export async function managerHeartbeat(lead, hooks = {}) {
     // lassen. Der Cursor dient der Anzeige, nicht der Korrektheit.
     if (await wakeParent(job.id, 'heartbeat')) woken += 1
   }
-  // Ein komplett idle Orchestrator wird nicht durch jeden Queue-Job geweckt:
-  // die Worker erledigen ihn. Wohl aber durch einen Board-Ping, der an ihn
-  // adressiert ist. Genau dafuer gibt es einen expliziten Wake-Job; ohne
-  // Session koennte dieser Manager nicht delegieren und wird nur getract.
-  let boardWake = activity.rows.find((row) => WAKE_TYPES.has(row.type) && wakesManager(row))
-  // Ein Ping, der waehrend einer aktiven Manager-Kette ankam, wird nicht durch
-  // den Cursor verschluckt: er bleibt als Pending liegen und wird nach dem
-  // Ende der Kette erneut versucht.
-  if (!boardWake && previousPending) {
-    boardWake = { type: previousPending.type, data: previousPending.data, seq: previousPending.seq }
-  }
+
+  // Board-Wakes: ALLE adressierten Pings des Batches, nicht nur der erste.
+  // Vorher wurde pro Tick genau eine Zeile verarbeitet und der Cursor danach
+  // auf die neueste gelesene seq gesetzt — zwei Pings in einem Tick hiessen:
+  // der zweite war dauerhaft weg. Jetzt laeuft die Liste durch, und was nicht
+  // zugestellt werden konnte, bleibt als Pending-Liste erhalten.
   let activityWake = null
-  if (boardWake) {
+  const drained = await drainBoardWakes(activity, async (item) => {
     let payload = {}
-    try { payload = JSON.parse(boardWake.data || '{}') } catch {}
+    try { payload = JSON.parse(item.data || '{}') } catch {}
     // Ein *laufender* Manager bekommt die Nachricht ueber den stepHook. Ein
     // *wartender* hat keinen Loop: er braucht sie in der Inbox plus Wake.
-    // Frueher zaehlte 'waiting' als aktiv, also lag der Ping bis zum
-    // Missionsende im Parkplatz und der Nutzer hoerte nichts.
     const activeLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state IN ('queued', 'running') LIMIT 1`)
     const waitingLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state = 'waiting' ORDER BY created_at ASC LIMIT 1`)
     const session = get(`SELECT id FROM sessions WHERE state = 'active' ORDER BY updated_at DESC LIMIT 1`)
@@ -86,58 +92,59 @@ export async function managerHeartbeat(lead, hooks = {}) {
     if (!activeLead && waitingLead && session) {
       try {
         const delivered = await (hooks.messageJob || (async () => { throw new Error('heartbeat: messageJob fehlt') }))(waitingLead.id, {
-          body: boardWakeText(boardWake, payload),
+          body: boardWakeText({ type: item.type }, payload),
           source: 'board',
         })
-        setPendingBoardWake(null)
         activityWake = { id: waitingLead.id, woken: delivered.woken }
         await trace('manager.activity_delivered', {
           jobId: waitingLead.id,
-          quelle: boardWake.type,
+          quelle: item.type,
           threadId: payload.threadId || null,
           woken: delivered.woken,
-          eventSeq: boardWake.seq,
+          eventSeq: item.seq,
         })
+        return true
       } catch (error) {
-        await trace('manager.activity_wake_error', { type: boardWake.type, fehler: error.message })
+        await trace('manager.activity_wake_error', { type: item.type, fehler: error.message, eventSeq: item.seq })
+        return false
       }
-    } else if (!activeLead && session) {
+    }
+    if (!activeLead && session) {
       try {
-        activityWake = await (hooks.enqueue || (async () => { throw new Error('heartbeat: enqueue fehlt') }))({
+        const wakeJob = await (hooks.enqueue || (async () => { throw new Error('heartbeat: enqueue fehlt') }))({
           role: 'orchestrator',
           sessionId: session.id,
-          task: `HEARTBEAT-WAKE: Board-Aktivitaet (${boardWake.type}). Pruefe Thread ${payload.threadId || 'unbekannt'} und den offenen Punkt. Delegiere die Arbeit oder melde blocked mit Grund; kein blosser Statusbericht.`,
+          task: `HEARTBEAT-WAKE: Board-Aktivitaet (${item.type}). Pruefe Thread ${payload.threadId || 'unbekannt'} und den offenen Punkt. Delegiere die Arbeit oder melde blocked mit Grund; kein blosser Statusbericht.`,
           context: 'Heartbeat hat eine an den Orchestrator adressierte Board-Aktivitaet erkannt und keine aktive Manager-Kette gefunden.',
         })
-        setPendingBoardWake(null)
+        activityWake = wakeJob
         if (lead) saveAgentStatus(lead, {
           state: 'working',
-          summary: `Heartbeat-Wake aus Board-Aktivitaet (${boardWake.type}).`,
+          summary: `Heartbeat-Wake aus Board-Aktivitaet (${item.type}).`,
           openTasks: JSON.stringify([`board:${payload.threadId || 'unbekannt'}`]),
           knownIssues: '[]',
           checked: '[]',
           handoff: 'Wake-Job wurde aus dem Heartbeat enqueued.',
-        }, activityWake.id)
-        await trace('manager.activity_wake', { jobId: activityWake.id, quelle: boardWake.type, threadId: payload.threadId || null, sessionId: session.id, eventSeq: boardWake.seq })
+        }, wakeJob.id)
+        await trace('manager.activity_wake', { jobId: wakeJob.id, quelle: item.type, threadId: payload.threadId || null, sessionId: session.id, eventSeq: item.seq })
+        return true
       } catch (error) {
-        await trace('manager.activity_wake_error', { type: boardWake.type, fehler: error.message })
-      }
-    } else {
-      setPendingBoardWake({
-        type: boardWake.type,
-        data: JSON.stringify(payload),
-        seq: boardWake.seq,
-        at: previousPending?.seq === boardWake.seq ? previousPending.at : nowIso(),
-      })
-      if (!previousPending || previousPending.seq !== boardWake.seq) {
-        await trace('manager.activity_pending', {
-          type: boardWake.type,
-          grund: activeLead ? 'aktive Manager-Kette' : 'keine aktive Session',
-          eventSeq: boardWake.seq,
-        })
+        await trace('manager.activity_wake_error', { type: item.type, fehler: error.message, eventSeq: item.seq })
+        return false
       }
     }
-  }
+    // Parken: aktive Kette oder keine Session. Nur einmal pro Ping tracen,
+    // sonst schreibt jeder Tick dieselbe Zeile erneut.
+    if (!item.pending) {
+      await trace('manager.activity_pending', {
+        type: item.type,
+        grund: activeLead ? 'aktive Manager-Kette' : 'keine aktive Session',
+        eventSeq: item.seq,
+      })
+    }
+    return false
+  })
+
   const activeManagers = Number(get(
     `SELECT COUNT(*) AS n FROM jobs WHERE role IN ('orchestrator', 'department-manager', 'team-lead') AND state IN ('queued', 'running')`,
   )?.n || 0)
@@ -152,6 +159,8 @@ export async function managerHeartbeat(lead, hooks = {}) {
     timedOut,
     activityWake: activityWake?.id || null,
     boardPending: pendingBoardWake()?.seq || null,
+    boardDelivered: drained.delivered,
+    boardParked: drained.remaining,
     activeManagers,
   }
   run(
@@ -159,8 +168,8 @@ export async function managerHeartbeat(lead, hooks = {}) {
      ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
     JSON.stringify(info),
   )
-  run(`INSERT INTO meta(key, value) VALUES ('manager_activity_cursor', ?)
-       ON CONFLICT(key) DO UPDATE SET value = excluded.value`, String(activity.newest))
+  // Den Cursor schreibt drainBoardWakes: es weiss, was zugestellt wurde und
+  // was parkt. Ein zweiter Schreiber hier waere eine zweite Wahrheit.
   if (woken || activity.rows.length) {
     await trace('manager.heartbeat', info)
   }

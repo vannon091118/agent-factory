@@ -49,7 +49,7 @@ export const WEIGHT_SCALES = Object.freeze([
     max: 1,
     neutral: 0,
     consumer: 'promptPlan()',
-    meaning: 'Budgetanteil je Prompt-Ebene: P0 Mission, P1 Rolle, P2 Skill, P3 Board/Kontext.',
+    meaning: 'Budgetanteil je Systemprompt-Ebene: P0 Mission/Contract, P1 Rolle, P2 Skills. Board und Session-Kontext laufen nicht ueber promptPlan, sondern ueber sessionDigest-Bytes.',
   },
   {
     id: 'typography',
@@ -125,11 +125,15 @@ export function noteScore({ weight = 0.5, ageMs = 0, hasEvidence = false, halfLi
 
 // ---------------- Prompt-Budget ------------------------------------------
 
+// Drei Ebenen, nicht vier: Board-/Session-Kontext ist kein Teil des
+// Systemprompts, sondern des User-Prompts und wird dort in Bytes gegen das
+// Modell-Input-Budget gekappt (sessionDigest + capabilityInputBytes). Eine
+// P3-Tier waere ein zweites Budget fuer dieselbe Groesse — deklariert, aber
+// nie verdrahtet. Deshalb gestrichen statt scheinbar benutzt.
 export const PROMPT_TIERS = Object.freeze([
-  { id: 'P0', share: 0.3, meaning: 'Mission, Scope, Abnahme, Contract' },
-  { id: 'P1', share: 0.3, meaning: 'Rollenauftrag' },
-  { id: 'P2', share: 0.25, meaning: 'Skills' },
-  { id: 'P3', share: 0.15, meaning: 'Board, Kontext, Historie' },
+  { id: 'P0', share: 0.35, meaning: 'Mission, Scope, Abnahme, Contract' },
+  { id: 'P1', share: 0.35, meaning: 'Rollenauftrag' },
+  { id: 'P2', share: 0.30, meaning: 'Skills' },
 ])
 
 // Bytes/4 ist eine Schaetzung, kein Tokenizer. Sie ist absichtlich an einer
@@ -150,7 +154,7 @@ export function promptPlan(items = [], { budgetTokens = 0 } = {}) {
   const sorted = [...(items || [])]
     .map((item, index) => ({
       id: String(item?.id || `item-${index}`),
-      tier: order.includes(item?.tier) ? item.tier : 'P3',
+      tier: order.includes(item?.tier) ? item.tier : 'P2',
       tokens: Math.max(0, Number(item?.tokens) || 0),
       priority: Number(item?.priority) || 0,
       index,
@@ -202,7 +206,7 @@ export function escalationLevel(metric, value) {
 
 // Auswahl des Systemprompts ueber die Tier-Tabelle oben. Ohne Budget ist das
 // Ergebnis die unveraenderte Reihenfolge; ein gesetztes Budget verwirft zuerst
-// P3, dann P2 und laesst P0 stehen. Ein Budget, das den Contract wegkuerzt,
+// P2, dann P1 und laesst P0 stehen. Ein Budget, das den Contract wegkuerzt,
 // macht den Job blind und wird deshalb nicht ausgefuehrt.
 export function selectPromptParts(parts = [], budgetTokens = 0) {
   const requested = Number(budgetTokens) || 0
@@ -216,14 +220,28 @@ export function selectPromptParts(parts = [], budgetTokens = 0) {
   }))
   const plan = promptPlan(items, { budgetTokens: budget })
   const kept = new Set(plan.included.map((item) => item.id))
+  // Der Contract wird erzwungen, auch wenn sein Tier-Anteil nicht reicht.
+  // Dann muss er auch in `used` stehen — sonst zeigt der Report ein Budget,
+  // das nie eingehalten wurde, und `promptBudgetUse` schmeichelt sich selbst.
+  const forcedContract = plan.included.find((item) => item.id === 'contract') ? 0
+    : Number(items.find((item) => item.id === 'contract')?.tokens || 0)
   kept.add('contract')
-  return { budget, requested, plan, kept, dropped: plan.dropped, used: plan.used }
+  return {
+    budget,
+    requested,
+    plan,
+    kept,
+    dropped: plan.dropped,
+    used: plan.used + forcedContract,
+    forcedContractTokens: forcedContract,
+  }
 }
 
 // Baut den Systemprompt: P0 Contract, P1 Rollenauftrag, P2 Skills. `render`
-// kommt aus loadRole und ist derselbe Ersetzungsblock wie vorher. P3 (Board,
-// Kontext, Historie) liegt heute im User-Prompt: seine Groesse haengt am
-// Restbudget, das wiederum am Systemprompt haengt — das waere ein Zirkel.
+// kommt aus loadRole und ist derselbe Ersetzungsblock wie vorher. Board- und
+// Session-Kontext bleiben im User-Prompt: dort begrenzt sie der Digest in
+// Bytes (sessionDigest, capabilityInputBytes) — eine Token-Tier hier waere ein
+// zweites Budget fuer dieselbe Groesse und ein Zirkel am Restbudget.
 export function planSystemPrompt({
   render,
   skillText = '',
@@ -255,7 +273,7 @@ export function weightCoverage() {
     { id: 'routing.escalation', area: 'routing', state: 'partial', gap: '5xx eskaliert; kein Circuit-Breaker je Modell' },
     { id: 'context.note', area: 'context', state: 'partial', gap: 'Rezenz/Evidenz im Digest, kein Decay in der Tabelle' },
     { id: 'context.readback', area: 'context', state: 'missing', gap: 'verworfene Notizen haben keine Lese-API' },
-    { id: 'prompt.budget', area: 'prompt', state: 'partial', gap: 'P0/P1/P2 laufen ueber promptPlan (orchestrator.mjs ruft planSystemPrompt); P3 (Board/Kontext/Historie) bleibt im User-Prompt, weil seine Groesse am Restbudget des Systemprompts haengt' },
+    { id: 'prompt.budget', area: 'prompt', state: 'connected', proof: 'P0/P1/P2 laufen ueber promptPlan (orchestrator.mjs ruft planSystemPrompt); Board/Session-Kontext wird im User-Prompt ueber sessionDigest-Bytes und capabilityInputBytes begrenzt, nicht ueber eine P3-Tier' },
     { id: 'prompt.tokens', area: 'prompt', state: 'connected', proof: 'report-weights zaehlt Bytes/4 je Rolle und Skill' },
     { id: 'ui.typography', area: 'ui', state: 'partial', gap: 'Tokens gesetzt, kein visueller Nachweis in dieser Umgebung' },
     { id: 'measurement.impact', area: 'measurement', state: 'connected', proof: 'metrics + report-weights + weight_history' },

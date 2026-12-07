@@ -1558,3 +1558,55 @@ inklusive `contracts.md` im Repo.
 - [x] `origin/main` ist auf `b821e9b` weitergelaufen (Audit-Runden, Test-Key-Slot-Isolation, UI-Bühne). Merge durchgeführt; einziger Konflikt war `todo.md`, dort stehen jetzt beide Fassungen (S4-Protokoll und Leitstand-Beschreibung).
 - [x] `graph.js` hat nach dem Merge **zwei** synthetische Pfade: laufender Job ohne Instanz (`state:'active'`, korrekt) und deklarierte Rolle ohne Agent (`state:'declared'`). Die Prüfung `metrics.ui_no_fake_active` zielte vorher auf die ganze Datei und war damit zu grob — sie prüft jetzt den `roles`-Zweig. Produktionscode unverändert, `routing-metrics` 12/12.
 - [x] Regression nach dem Merge: `e2e` 80/80, `graph` 22/22, `model-pool-ui` 35/35, `routing-cooldown` 4/4, `mission-markers` 13/13, `job-input` 15/15, `release-lock` 10/10, `rpm-window` 12/12.
+
+## Dieser Auftrag: 60-Sekunden-Gate, Tiefenabnahme getrennt (2026-12-07)
+
+`npm test` brauchte auf dem Entwickler-Rechner (Windows, OneDrive-Ablage) über
+zehn Minuten; ein Gate in dieser Länge wird umgangen. Die Testzeit ist jetzt
+getrennt statt nur dokumentiert.
+
+- [x] **Gate statt Volllauf:** nur Suiten mit `gate: true` in
+  `factory/test/suites.mjs` laufen in `npm test` (Domain, Gewichte,
+  Patch-Engine, Graph, Contract-Gate, `run-all`-Selbsttest). Gemessen:
+  drei Läufe hintereinander grün, 11,8–12,7 s.
+- [x] **Erzwungene Deckel:** `GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS` = 60 s; ein
+  Riss ist ein namentlicher FAIL (`GATE fail: testzeit`) und wird in
+  `runner-gate.mjs` nie als Umgebungslücke heruntergestuft. Die alte
+  Timeout-Leiter (90/120/180/240/300 s) gilt nur noch in der Tiefenabnahme.
+- [x] **`npm run test:deep`:** fährt alle nativen Teile inklusive Rotation,
+  Browser und Daemon-Strecken; bewusst ohne 60-s-Budget, weil manuell
+  angefordert.
+- [x] **Zwei echte Runner-Fehler dabei gefunden:** `docs-architektur.mjs` und
+  `docs-metrics.mjs` verglichen ungeschnittene Zeilen bzw. den Messblock gegen
+  `\n` und waren auf einem `core.autocrlf=true`-Checkout deshalb immer rot
+  (jeder Orchestrator-Block meldete „kein `}`"). Beide normalisieren CRLF jetzt;
+  damit ist `npm test` auf Windows überhaupt lauffähig.
+- [x] **EBUSY beim Aufräumen:** `factory/test/lib/tmp-cleanup.mjs` wiederholt das
+  Löschen von Temp-Wurzeln bei `EBUSY`/`EPERM`; `contract-gate` schließt seine
+  SQLite-Verbindung vor dem Löschen. Flakes beim Aufräumen, keine gelockerte
+  Assertion.
+- **Grenzen:** `npm test` deckt nur die sechs Gate-Suiten ab (die Zahl steht im
+  `SUMMARY native_expected` und wächst mit jedem neuen Gate-Teil); Routing-Fälle,
+  Missions-/Idle-Suiten und `job-input` sind Tiefenabnahme. Auf dieser Maschine
+  waren sie unter vier parallelen Startern 18–38 s pro Suite (Netz-/Sync-Wartezeiten),
+  im Gate also nicht haltbar. Der Volllauf bleibt rot, wo er es vorher war
+  (`mission` ohne Git-Remote, `gh`/Chromium fehlen).
+
+## Dieser Auftrag: E2E aus dem Tiefenlauf gelöst (2026-12-07)
+
+Der Browserlauf gegen den echten Daemon war Teil der Tiefenabnahme und machte
+sie zu einem Sammellauf, in dem eine Zeile zwischen vierzig untergeht.
+
+- [x] **`selectSuites()` in `factory/test/suites.mjs`:** Gate = nur
+  `gate: true`; Tiefenabnahme = alles **außer** `e2e`; `--e2e` bzw.
+  `FACTORY_TEST_E2E=1` holt ihn ausdrücklich dazu. Reine Funktion, von der
+  Gate-Probe geprüft (`gate.deep_without_e2e`), damit die Auswahl nicht still
+  kippt.
+- [x] **Eigene Abnahme:** `npm run test:e2e` fährt den E2E-Lauf direkt;
+  `npm run test:deep:e2e` ist die Tiefenabnahme mit E2E. Im `SUMMARY` steht bei
+  der Tiefenabnahme `e2e` als `skip` plus eine Zeile, warum.
+- [x] **Doku:** README (Befehle und Stand), `factory/README.md` (Runner-Kette),
+  `todo.md` (aktueller Stand).
+- **Grenzen:** Der Tiefenlauf selbst ist **nicht** gefahren worden — er dauert
+  Minuten und ist per Definition manuell. Belegt ist die Auswahl (Probe) und der
+  E2E-Einzellauf als kontrollierter Benchmark.

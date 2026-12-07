@@ -19,7 +19,7 @@ export const TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'read_file',
-      description: 'Liest eine Textdatei im Projekt. Optional Zeilenfenster.',
+      description: 'Liest eine Textdatei im Projekt (max 2 MB). Optional Zeilenfenster: offset ab 1, limit bis 400. Verweigerung: Pfad ausserhalb des Workspaces oder in einem gesperrten Baum (Secrets, .git, Runtime).',
       parameters: {
         type: 'object',
         properties: {
@@ -35,7 +35,7 @@ export const TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'list_dir',
-      description: 'Listet Dateien und Ordner eines Verzeichnisses.',
+      description: 'Listet Dateien und Ordner eines Verzeichnisses (max 300 Eintraege, sortiert). Verweigerung: Pfad ausserhalb des Workspaces oder in einem gesperrten Baum.',
       parameters: {
         type: 'object',
         properties: { path: { type: 'string', description: 'Pfad relativ zum Projektroot' } },
@@ -47,7 +47,7 @@ export const TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'search_code',
-      description: 'Sucht ein Textmuster rekursiv und liefert Pfad:Zeile mit Kontext.',
+      description: 'Sucht ein Textmuster rekursiv und liefert Pfad:Zeile mit Kontext (max 80 Treffer, Muster mindestens 2 Zeichen). Gesperrte Baeume werden nicht durchsucht; Symlinks nicht verfolgt.',
       parameters: {
         type: 'object',
         properties: {
@@ -65,7 +65,7 @@ const WRITE_TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'write_file',
-      description: 'Schreibt eine Textdatei im Projekt (nur Editor). Pfad relativ zum Projektroot.',
+      description: 'Schreibt eine Textdatei im Projekt (nur Editor, max 1 MB). Pfad relativ zum Projektroot. Verweigerung: fremde Rolle, read-only-Workspace, gesperrter Pfad oder Symlink als Ziel.',
       parameters: {
         type: 'object',
         properties: {
@@ -80,7 +80,7 @@ const WRITE_TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'replace_in_file',
-      description: 'Ersetzt einen exakten Textabschnitt in einer Datei (nur Editor).',
+      description: 'Ersetzt einen exakten Textabschnitt in einer Datei (nur Editor). oldString muss wortgleich vorkommen; bei mehr als einem Vorkommen ohne replaceAll wird abgelehnt. Verweigerung: fremde Rolle, read-only-Workspace, gesperrter Pfad, Symlink.',
       parameters: {
         type: 'object',
         properties: {
@@ -99,7 +99,7 @@ const TEST_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'run_test',
-    description: 'Fuehrt nach Freigabe test-exec genau eine erlaubte Node-Pruefung aus: node-check (Syntax) oder node-test (Sandbox, Datei unter test/). Kein Shell, keine beliebigen Kommandos.',
+    description: 'Fuehrt nach Freigabe test-exec genau eine erlaubte Node-Pruefung aus: node-check (Syntax) oder node-test (Sandbox, Datei unter test/). Kein Shell, keine beliebigen Kommandos. Verweigerung: nur test-agent, nur mit test-exec-Freigabe, nur diese zwei Suites.',
     parameters: {
       type: 'object',
       properties: {
@@ -115,7 +115,7 @@ const RELEASE_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'release_job',
-    description: 'Gibt ein direktes Kind explizit frei (test-exec fuer test-agent, edit fuer die Schreibrolle oder test). Nur aktive Kinder derselben Session.',
+    description: 'Gibt ein direktes Kind explizit frei (test-exec fuer test-agent, edit fuer die Schreibrolle oder test). Nur aktive Kinder derselben Session. Verweigerung: fremder Scope, falsche Rolle fuer den Scope, nicht-aktives oder fremdes Kind.',
     parameters: {
       type: 'object',
       properties: {
@@ -132,7 +132,7 @@ const REPAIR_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'repair_job',
-    description: 'Legt fuer ein fehlgeschlagenes direktes Kind einen neuen Job mit replaces_job_id an. Kein stiller Retry; der Fehlversuch bleibt sichtbar.',
+    description: 'Legt fuer ein fehlgeschlagenes direktes Kind einen neuen Job mit replaces_job_id an. Kein stiller Retry; der Fehlversuch bleibt sichtbar. Verweigerung: kein direktes Kind, nicht fehlgeschlagen, andere Rolle oder fremde Session.',
     parameters: {
       type: 'object',
       properties: {
@@ -151,7 +151,7 @@ const REPORT_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'report_progress',
-    description: 'Zwischenbericht an den Nutzer, ohne den Job zu beenden. Schreibt in die laufende Mission (falls vorhanden) und sonst ins Forum. Nutze es, sobald ein Kind terminal ist, ein Blocker auftaucht oder du den Scope anpassen musst.',
+    description: 'Zwischenbericht an den Nutzer, ohne den Job zu beenden. Schreibt in die laufende Mission (falls vorhanden) und sonst ins Forum. Nutze es, sobald ein Kind terminal ist, ein Blocker auftaucht oder du den Scope anpassen musst. kind=blocker ist ein Bericht, keine Eskalation: der Job laeuft weiter.',
     parameters: {
       type: 'object',
       properties: {
@@ -163,13 +163,32 @@ const REPORT_TOOL_DEF = {
   },
 }
 
+// Verdraengte Notizen sind nicht verloren. Der Digest nennt ihre IDs; dieses
+// Werkzeug liest sie vollstaendig nach — inklusive archivierter Eintraege.
+const READ_NOTE_TOOL_DEF = {
+  type: 'function',
+  function: {
+    name: 'read_session_note',
+    description: 'Liest eine Session-Notiz vollstaendig, auch wenn sie aus dem Digest verdraengt und archiviert wurde. Mit offset/limit zeichenweise nachladbar (limit 500-20000, Default 4000). Verweigerung: Notiz unbekannt, keine Session am aufrufenden Job oder Notiz aus einer fremden Session.',
+    parameters: {
+      type: 'object',
+      properties: {
+        note_id: { type: 'string', description: 'ID der Notiz aus dem Digest-Marker' },
+        offset: { type: 'integer', description: 'Zeichenoffset ab 0' },
+        limit: { type: 'integer', description: 'Maximale Zeichen (Standard 4000)' },
+      },
+      required: ['note_id'],
+    },
+  },
+}
+
 // Das vollstaendige Ergebnis eines Kindes bleibt ladbar, auch wenn es nicht in
 // das Prompt-Budget gepasst hat. Kein stiller Informationsverlust.
 const READ_RESULT_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'read_job_result',
-    description: 'Liest das vollstaendige Ergebnis eines direkten Kind-Jobs (nicht nur die 1600-Zeichen-Vorschau). Pfad- und zeilenweise nachladbar.',
+    description: 'Liest das vollstaendige Ergebnis eines Jobs im eigenen Auftragsbaum (bis 32 Ebenen, nicht nur direkte Kinder) statt der Vorschau. Mit offset/limit zeichenweise nachladbar (limit 500-20000, Default 12000). Verweigerung: Job unbekannt, kein Parent-Kontext oder Job ausserhalb des eigenen Auftragsbaums.',
     parameters: {
       type: 'object',
       properties: {
@@ -185,13 +204,16 @@ const READ_RESULT_TOOL_DEF = {
 export function toolDefsFor(role = '') {
   const roleName = String(role).toLowerCase()
   const defs = WRITE_ROLES.has(roleName) ? [...TOOL_DEFS, ...WRITE_TOOL_DEFS] : [...TOOL_DEFS]
+  // Jede Rolle darf nachlesen, was aus ihrem Digest gefallen ist — nicht nur
+  // Manager. Die Session-Pruefung sitzt im Handler, nicht in der Rollenliste.
+  defs.push(READ_NOTE_TOOL_DEF)
   if (roleName === 'test-agent') defs.push(TEST_TOOL_DEF)
   if (MANAGER_ROLES.has(roleName)) {
     defs.push({
       type: 'function',
       function: {
         name: 'dispatch_job',
-        description: `Legt einen untergeordneten Job in derselben Session an. Erlaubte direkte Rollen: ${HIERARCHY[roleName].join(', ')}. Nur delegieren, nicht selbst implementieren.`,
+        description: `Legt einen untergeordneten Job in derselben Session an. Erlaubte direkte Rollen: ${HIERARCHY[roleName].join(', ')}. Jeder Auftrag braucht Ziel, Scope und pruefbare Abnahme. Nur delegieren, nicht selbst implementieren. Verweigerung: Rolle nicht direkt untergeordnet, Parent terminal oder abgebrochen, Session fehlt.`,
         parameters: JOB_INPUT_SCHEMA,
       },
     })
@@ -199,7 +221,7 @@ export function toolDefsFor(role = '') {
       type: 'function',
       function: {
         name: 'dispatch_jobs',
-        description: `Legt 1-12 untergeordnete Jobs atomar in derselben Session an. Erlaubte direkte Rollen: ${HIERARCHY[roleName].join(', ')}. Ein ungueltiger Eintrag weist den ganzen Batch ab; nur delegieren, nicht selbst implementieren.`,
+        description: `Legt 1-12 untergeordnete Jobs atomar in derselben Session an. Erlaubte direkte Rollen: ${HIERARCHY[roleName].join(', ')}. Teile grosse Arbeit in Wellen statt in einen Riesenbatch: erst 3-6 unabhaengige Kinder mit je einem pruefbaren Ergebnis, Rest nach deren Abschluss. Ein ungueltiger Eintrag weist den ganzen Batch ab; nur delegieren, nicht selbst implementieren. Verweigerung: mehr als 12, Rolle nicht direkt untergeordnet, Parent terminal/abgebrochen, Session fehlt.`,
         parameters: {
           type: 'object',
           properties: {

@@ -20,7 +20,12 @@ const { init, shutdown } = await import('../lib/orchestrator.mjs')
 const { createSession, closeSession } = await import('../lib/session-repo.mjs')
 const { startMission, advanceMissions, getMission, MISSION_STAGES } = await import('../lib/mission.mjs')
 const { get, run } = await import('../lib/db.mjs')
+const { raiseEscalation } = await import('../lib/escalations.mjs')
+const { escalationProblem } = await import('../lib/domain/escalation.mjs')
+const { jobDetail } = await import('../lib/orchestrator/api.mjs')
+const { status } = await import('../lib/orchestrator.mjs')
 const { getRelease } = await import('../lib/release-service.mjs')
+const { resumeNote } = await import('../lib/orchestrator/manager.mjs')
 
 const results = []
 const contractFor = (role = 'orchestrator') => JSON.stringify({
@@ -61,6 +66,13 @@ try {
   ok('mission.child_done_advances', afterChild.stage === 'plan-review', afterChild.stage)
   const handoffJob = get('SELECT task FROM jobs WHERE id = ?', afterChild.stages[1].jobId)
   ok('mission.stage_handoff', String(handoffJob?.task || '').includes('PLAN-CHILD-OUTPUT'), (handoffJob?.task || '').includes('PLAN-CHILD-OUTPUT') ? 'Kind-Ergebnis im Prompt' : 'fehlt')
+  // Scope und Abnahme muessen den 8000-Zeichen-Bericht ueberleben: vor dem
+  // Bericht stehen, nicht dahinter.
+  const resume = resumeNote(2, 'B'.repeat(9000), { goal: 'ZIEL-X', scope: 'SCOPE-X', acceptance: 'ABNAHME-X', revision: 3 })
+  ok('mission.resume_scope_before_report',
+    resume.includes('SCOPE-X') && resume.includes('ABNAHME-X')
+      && resume.indexOf('SCOPE-X') < resume.indexOf('B'.repeat(100)),
+    `scope@${resume.indexOf('SCOPE-X')} report@${resume.indexOf('B'.repeat(100))}`)
 
   current = get('SELECT * FROM jobs WHERE id = ?', afterChild.stages[1].jobId)
   for (let i = 1; i < MISSION_STAGES.length - 2; i++) {
@@ -153,6 +165,57 @@ try {
   await advanceMissions()
   const devMission = getMission(seventh.mission.id)
   ok('mission.child_role_gate', devMission.stage === 'plan-review', `${devMission.state}/${devMission.stage}/${devMission.stages[0].error}`)
+
+  // --- B4.1: Ein Block ist eine Eskalation, kein Logeintrag ---------------
+  const blockedStage = blockedChildMission.stages[0].stage
+  const esc = get(`SELECT * FROM escalations WHERE mission_id = ? AND state = 'open'`, sixth.mission.id)
+  ok('escalation.block_open', Boolean(esc), esc ? `${esc.cause}/${esc.severity}` : 'kein Fall')
+  ok('escalation.owner_action',
+    esc?.owner === 'orchestrator' && String(esc?.next_action || '').trim().length > 0,
+    `${esc?.owner}/${esc?.next_action}`)
+  ok('escalation.evidence_stage',
+    String(esc?.evidence || '').includes(blockedStage),
+    String(esc?.evidence || '').slice(0, 80))
+  // Mehrere Missionen blocken in derselben Stufe — der Titel allein ist kein
+  // Beleg. Der Thread muss zu **dieser** Mission gehoeren.
+  const boardCount = Number(get(
+    `SELECT COUNT(*) AS n FROM comments c JOIN threads t ON t.id = c.thread_id
+      WHERE t.title = ? AND c.body LIKE '%' || ? || '%'`,
+    `Mission blockiert: ${blockedStage}`,
+    sixth.mission.id,
+  )?.n || 0)
+  ok('escalation.board_entry', boardCount === 1, `Threads=${boardCount}`)
+  ok('escalation.cause_stage',
+    String(esc?.cause || '') === `mission_blocked:${blockedStage}`,
+    String(esc?.cause || ''))
+  const again = raiseEscalation({ missionId: sixth.mission.id, cause: `mission_blocked:${blockedStage}`, evidence: 'replay', owner: 'orchestrator', nextAction: 'egal' })
+  const openCount = Number(get(`SELECT COUNT(*) AS n FROM escalations WHERE mission_id = ? AND state = 'open'`, sixth.mission.id)?.n || 0)
+  ok('escalation.idempotent', again.created === false && openCount === 1, `created=${again.created}/offen=${openCount}`)
+  // Nach `resume` und erneutem Block in einer anderen Stage ist das ein neuer
+  // Fall, kein Duplikat: die Stage steht in der Ursache.
+  const nextStage = raiseEscalation({
+    missionId: sixth.mission.id,
+    cause: `mission_blocked:${blockedStage}-naechste`,
+    evidence: JSON.stringify({ stage: `${blockedStage}-naechste` }),
+    owner: 'orchestrator',
+    nextAction: 'naechste Stufe pruefen',
+  })
+  const openAfterSecondStage = Number(get(`SELECT COUNT(*) AS n FROM escalations WHERE mission_id = ? AND state = 'open'`, sixth.mission.id)?.n || 0)
+  ok('escalation.per_stage_case', nextStage.created === true && openAfterSecondStage === 2, `created=${nextStage.created}/offen=${openAfterSecondStage}`)
+  ok('escalation.requires_owner',
+    escalationProblem({ cause: 'x', evidence: 'e', owner: '', nextAction: 'y' }) === 'owner' &&
+      escalationProblem({ cause: 'x', evidence: 'e', owner: 'o', nextAction: ' ' }) === 'next_action' &&
+      escalationProblem({ cause: 'x', owner: 'o', nextAction: 'y' }) === 'evidence',
+    'evidence/owner/next_action')
+  // Leser: der Fall steht in der Akte (Job) und im Status (Mission). Der
+  // Status zeigt die zuletzt aktualisierte Mission — dafuer muss die sechste
+  // der aktuelle Stand sein, nicht die zuletzt angelegte Testmission.
+  run('UPDATE missions SET updated_at = ? WHERE id = ?', new Date().toISOString(), sixth.mission.id)
+  const detail = jobDetail(blockedChildMission.stages[0].jobId)
+  const shown = status()?.missions?.current?.escalation
+  ok('escalation.readers',
+    detail?.escalation?.owner === 'orchestrator' && shown?.owner === 'orchestrator',
+    `${detail?.escalation?.owner}/${shown?.owner}`)
 } finally {
   await shutdown()
   rmSync(evidenceFile, { force: true })

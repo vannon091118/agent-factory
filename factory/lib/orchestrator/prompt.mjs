@@ -2,12 +2,30 @@
 // liegen ausserhalb des Orchestrators, damit Manager-, Abschluss- und
 // Versuchs-Pfad dieselben Funktionen benutzen statt Kopien.
 import { all, get, run } from '../db.mjs'
+import { transition } from '../domain/transitions.mjs'
+import { trace } from '../trace.mjs'
 
 export const ACTIVE_CHILD_STATES = `('queued', 'running', 'waiting')`
 
+// Feld-Update ohne Zustandswechsel. Ein `state` im Patch ist kein Freibrief:
+// es laeuft durch den Guard (`domain/transitions.mjs`), damit es genau einen
+// Schreiber fuer jobs.state gibt. Der Auto-Event leitet die Kante aus
+// (from, to) ab; eine unerlaubte Kante schreibt gar nichts.
 export function setJob(id, fields) {
-  const keys = Object.keys(fields)
+  const keys = Object.keys(fields || {})
   if (!keys.length) return
+  if (Object.prototype.hasOwnProperty.call(fields, 'state')) {
+    const result = transition(id, 'auto', fields)
+    if (!result.changed) {
+      void trace('job.state_refused', {
+        jobId: id,
+        ziel: fields.state,
+        grund: result.reason,
+        von: result.state,
+      }).catch(() => {})
+    }
+    return result
+  }
   run(`UPDATE jobs SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`, ...keys.map((k) => fields[k]), id)
 }
 

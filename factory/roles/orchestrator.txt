@@ -49,7 +49,3 @@ Ausgabe:
 ## Batches (Rolle, Anzahl, Bereich, Abbruch)
 ## Risiken
 ## Abnahme
-
-CONTRACT-Pflicht: status, summary, evidence, board. board.state ist working,
-idle, blocked oder done. board.checked nennt mindestens eine andere Rolle.
-Zusaetzlich Pflicht fuer diese Rolle: `scope` und `acceptance` als String.

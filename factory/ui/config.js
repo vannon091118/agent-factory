@@ -1,5 +1,5 @@
 // Provider-/Key-Konfiguration: eigener UI-Baustein.
-import { $, esc, api, toast } from './core.js'
+import { $, esc, api, toast, showError } from './core.js'
 import { preferenceLabel } from '/ui/weights.js'
 
 function money(value) {
@@ -100,7 +100,7 @@ export async function openConfig(focusProvider) {
         toast(message)
         return true
       } catch (error) {
-        toast('Modell: ' + error.message)
+        showError(error, 'Modell')
         return false
       }
     }
@@ -141,7 +141,7 @@ export async function openConfig(focusProvider) {
             paintPool()
             toast('aus dem Pool: ' + model)
           } catch (error) {
-            toast('Entfernen: ' + error.message)
+            showError(error, 'Entfernen')
           }
         })
       })
@@ -182,7 +182,7 @@ export async function openConfig(focusProvider) {
         '<input id="cfg-model" list="cfg-model-list" value="' + esc(selectedModel) + '" placeholder="Modell-ID">' + modelList +
         '<input id="cfg-base" value="' + esc(selectedBase || '') + '" placeholder="Base-URL (nur custom)"' + (selected.id === 'custom' ? '' : ' readonly') + '>' +
         '<div class="cfgrow"><button class="primary" id="cfg-provider-save"' + (selected.retired ? ' disabled' : '') + '>aktivieren</button></div>' +
-        '<div class="meta">' + (selected.retired ? 'retired, nicht aktivierbar' : selected.auth === 'none' ? 'lokal, kein Key noetig · Erreichbarkeit ungeprueft' : selected.available ? 'Key vorhanden' : 'kein Key hinterlegt') +
+        '<div class="meta">' + (selected.retired ? 'retired, nicht aktivierbar' : selected.auth === 'none' ? 'lokal, kein Key nötig · Erreichbarkeit ungeprüft' : selected.available ? 'Key vorhanden' : 'kein Key hinterlegt') +
         ' · ' + (selected.free ? 'free tier' : 'kostenpflichtig') + ' · ' + esc(String(selectedModelCtx ?? selected.contextWindow ?? '?')) + ' ctx' +
         (selected.source ? ' · Quelle ' + esc(selected.source) : '') + '</div>' +
         '<div class="meta">' + esc(selected.notes || '') + '</div>' +
@@ -217,7 +217,7 @@ export async function openConfig(focusProvider) {
         '<button class="ghost" id="cfg-del">entfernen</button></div>' +
         '<pre id="cfg-out" class="meta"></pre>' +
       '</div>' +
-      '<div class="meta" style="margin-top:10px">Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprueft und nicht gespeichert. Werte werden nie angezeigt.</div>'
+      '<div class="meta" style="margin-top:10px">Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprüft und nicht gespeichert. Werte werden nie angezeigt.</div>'
     $('drawer').classList.add('open')
     $('drawer').setAttribute('aria-hidden', 'false')
     paintPool()
@@ -236,7 +236,7 @@ export async function openConfig(focusProvider) {
             : 'Provider aktiv: ' + result.active)
         openConfig(provider)
       } catch (error) {
-        toast('Provider: ' + error.message)
+        showError(error, 'Provider')
       }
     })
     $('cfg-models-fetch').addEventListener('click', async () => {
@@ -251,7 +251,7 @@ export async function openConfig(focusProvider) {
         const stale = fetched.stale ? ', ' + fetched.stale + ' stale' : ''
         toast('Live: ' + fetched.total + ' gemeldet (' + fetched.added + ' neu, ' + fetched.updated + ' aktualisiert' + stale + ') · ' + fetched.pool + ' im Pool')
       } catch (error) {
-        toast('Fetch: ' + error.message)
+        showError(error, 'Fetch')
       } finally {
         button.disabled = false
         button.textContent = 'Modelle laden (live)'
@@ -275,7 +275,7 @@ export async function openConfig(focusProvider) {
     })
     $('cfg-save').addEventListener('click', async () => {
       const name = $('cfg-name').value
-      if (!name) { toast('Kein Key-Name ausgewaehlt'); return }
+      if (!name) { toast('Kein Key-Name ausgewählt'); return }
       const value = $('cfg-value').value.trim()
       if (!value) { toast('Wert fehlt'); return }
       try {
@@ -285,7 +285,7 @@ export async function openConfig(focusProvider) {
         toast(entry?.blocked ? 'gespeichert, aber leere Prozessvariable blockiert: ' + name : 'gespeichert: ' + name)
         openConfig()
       } catch (error) {
-        toast('Speichern: ' + error.message)
+        showError(error, 'Speichern')
       }
     })
     $('cfg-test').addEventListener('click', async () => {
@@ -304,16 +304,16 @@ export async function openConfig(focusProvider) {
     })
     $('cfg-del').addEventListener('click', async () => {
       const name = $('cfg-name').value
-      if (!name) { toast('Kein Key-Name ausgewaehlt'); return }
+      if (!name) { toast('Kein Key-Name ausgewählt'); return }
       try {
         await api('/api/config/key/' + encodeURIComponent(name), { method: 'DELETE' })
         toast('entfernt: ' + name)
         openConfig()
       } catch (error) {
-        toast('Entfernen: ' + error.message)
+        showError(error, 'Entfernen')
       }
     })
   } catch (error) {
-    toast('Konfiguration nicht lesbar: ' + error.message)
+    showError(error, 'Konfiguration nicht lesbar')
   }
 }

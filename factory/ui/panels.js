@@ -60,7 +60,7 @@ export function renderBoard(board) {
     ? statuses.slice(0, 8).map((s) =>
       '<div class="statusline">' + avatar(s.role, 18) + ' <b>' + esc(s.role) + '</b> · ' + esc(s.state) +
       ' · ' + esc(s.summary) + (s.openTasks?.length ? ' · offen: ' + esc(s.openTasks.join(' | ')) : '') + '</div>').join('')
-    : '<div class="statusline">Board-Status leer. Beim naechsten Lauf schreibt der Agent ihn.</div>'
+    : '<div class="statusline">Board-Status leer. Beim nächsten Lauf schreibt der Agent ihn.</div>'
   // Taxonomie wie im Zielbild: eine Frage ist eine Frage, eine Antwort eine
   // Antwort, ein geschlossener Thread ein Ergebnis. Kein erfundener Zustand.
   const threadsHtml = threads.length ? threads.map((t) => {
@@ -184,6 +184,34 @@ function missionJobId(mission, status) {
   return lead?.id || ''
 }
 
+// Ein blockierter Lauf ohne Owner ist eine Anzeige, keine Eskalation. Die
+// Zeile sagt genau das, statt eine leere Stelle zu lassen — und sie nennt den
+// Grund, nicht nur den Zustand. Der betroffene Job kommt aus der aktuellen
+// Stufe; ohne Stufen-Job bleibt es ein Verweis auf die Mission, keine luecke.
+export function blockedLine(mission, status = null) {
+  if (!mission || mission.state !== 'blocked') return ''
+  const escalation = mission.escalation || null
+  const index = Math.min(
+    Math.max(0, Number(mission.stageIndex) || 0),
+    Math.max(0, (mission.stages || []).length - 1),
+  )
+  const stage = (mission.stages || [])[index] || null
+  const reason = escalation?.cause
+    ? String(escalation.cause)
+    : stage?.error ? String(stage.error) : 'kein Block-Grund erfasst'
+  const owner = escalation?.owner ? String(escalation.owner) : 'kein Owner erfasst'
+  const action = escalation?.nextAction ? String(escalation.nextAction) : 'keine nächste Aktion erfasst'
+  const jobId = stage?.jobId || ''
+  const job = jobId
+    ? '<a class="job-link" href="#" data-job="' + esc(jobId) + '">' + esc(jobId) + '</a>'
+    : 'kein Job erfasst'
+  void status
+  return '<div class="mission-report mission-blocked" data-job="' + esc(jobId) + '">' +
+    '<div><b>Blockiert</b> · Grund: ' + esc(reason) + '</div>' +
+    '<div>Owner: ' + esc(owner) + ' · Nächste Aktion: ' + esc(action) + '</div>' +
+    '<div>Betroffener Job: ' + job + '</div></div>'
+}
+
 export function renderMission(missions, status) {
   const stagesBox = $('mission-stages')
   if (!stagesBox) return
@@ -234,7 +262,7 @@ export function renderMission(missions, status) {
       '</div>' +
       (stage.error ? '<div class="mission-error">' + esc(stage.error) + '</div>' : '') +
       (stage.report ? '<div class="mission-report">' + esc(String(stage.report).slice(0, 300)) + '</div>' : '')
-  }).join('') : '<div class="mission-empty">keine Stufen erfasst</div>'
+  }).join('') + blockedLine(current) : '<div class="mission-empty">keine Stufen erfasst</div>'
 
   if (reportsBox) {
     const reports = (current.reports || []).slice(-10).reverse()
@@ -243,5 +271,9 @@ export function renderMission(missions, status) {
           '<span class="who">' + esc(String(report.createdAt || '').slice(11, 19)) + ' · ' + esc(report.stage || '—') + '</span> ' +
           esc(report.body || '') + '</div>').join('')
       : '<div class="mission-empty">noch kein Zwischenbericht</div>'
+    // Glossar steht dort, wo die Begriffe benutzt werden, nicht in einem
+    // Hilfefenster, das niemand oeffnet. Drei Paare, mehr braucht es nicht.
+    reportsBox.innerHTML += '<div class="mission-glossary"><b>Glossar</b> · ' +
+      'Auftrag = Job · Stufe = Phase · Freigabe = Release</div>'
   }
 }
