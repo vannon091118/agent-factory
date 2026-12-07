@@ -1,13 +1,14 @@
-// Eine Quelle fuer den Artstyle der Kapitel-Trenner.
+// Eine Quelle fuer die drei generierten Kapitel-Trenner. Die fünf Charakterbanner
+// sind statische WebP-Dateien; der Check prueft ihre Existenz und README-Referenzen.
 //
-//   node docs/banners/build.mjs           # schreibt alle SVGs neu
+//   node docs/banners/build.mjs           # schreibt die drei Kapitel-SVGs neu
 //   node docs/banners/build.mjs --check    # Exit 1 bei Drift, schreibt nichts
 //
-// Prueft im Check-Modus drei Dinge: jede Kapiteldatei existiert, ihr Inhalt
-// entspricht dem Template, und README referenziert genau die Kapitel (keine
-// vergessene, keine verwaiste). Die SVGs werden als <img> eingebunden; jede
-// Datei ist ein eigenes Dokument, deshalb duerfen die Gradient-IDs ueberall
-// gleich heissen.
+// Im Check-Modus werden die drei Kapitel-SVGs gegen ihr Template geprueft,
+// die fuenf statischen Charakterbilder auf Existenz und README-Referenzen
+// kontrolliert und verwaiste oder fehlende Verweise gemeldet. Die SVGs werden
+// als <img> eingebunden; jede Datei ist ein eigenes Dokument, deshalb duerfen
+// die Gradient-IDs ueberall gleich heissen.
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -123,7 +124,7 @@ if (CHECK) {
     console.error(`\n${problems.length} Abweichung(en). Neu schreiben: node docs/banners/build.mjs`)
     process.exit(1)
   }
-  console.log(`Banner-Check ok: ${CHAPTERS.length} Kapitel, README-Referenzen stimmen.`)
+  console.log(`Banner-Check ok: ${CHAPTERS.length} Kapitel-SVGs, ${CHARACTER_BANNERS.length} Charakterbanner, README-Referenzen stimmen.`)
   process.exit(0)
 }
 
