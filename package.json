@@ -71,7 +71,8 @@
     "test:delegation": "node factory/test/delegation-loop.mjs",
     "pipeline:docker": "node factory/test/pipeline-docker.mjs",
     "demo": "node factory/test/demo.mjs",
-    "test:events": "node factory/test/events-pipeline.mjs"
+    "test:events": "node factory/test/events-pipeline.mjs",
+    "test:scheduler": "node factory/test/scheduler.mjs"
   },
   "engines": {
     "node": ">=22.5.0"

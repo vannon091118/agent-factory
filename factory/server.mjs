@@ -41,6 +41,7 @@ import { clampCount } from './shared/domain.mjs'
 import {
   applyBundle, configuredPatchRoot, listJournals, loadBundles, planBundle,
 } from './lib/patcher.mjs'
+import { progressionSnapshot, agentProgression } from './lib/progression.mjs'
 
 const PORT = Number(process.env.FACTORY_PORT || config.port || 7717)
 const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
@@ -211,11 +212,12 @@ async function handle(req, res) {
     requireToken(req)
     requireSameOrigin(req)
   }
-  // Lesen ist nicht automatisch harmlos: /api/trace und /api/events zeigen
-  // gespeicherte Betriebsereignisse, /api/config Key-Namen samt Quelle.
-  // Auf exponierter Bindung gilt der Token fuer diese drei Lese-Routen. /api/health bleibt
+  // Lesen ist nicht automatisch harmlos: Trace, Events und Progression zeigen
+  // gespeicherte Betriebs- und Agentendaten; /api/config zeigt Key-Namen.
+  // Auf exponierter Bindung gilt der Token fuer diese Lese-Routen. /api/health bleibt
   // frei, sonst kann kein Healthcheck und kein Start-Warten funktionieren.
-  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config'
+  const agentProgressionRead = route.startsWith('/api/agents/') && route.endsWith('/progression') && !route.slice(12, -12).includes('/')
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || agentProgressionRead
   if (!mutating && protectedRead) requireToken(req)
 
   if (route === '/' || route === '/index.html') {
@@ -423,6 +425,20 @@ async function handle(req, res) {
   if (route === '/api/sessions' && req.method === 'POST') {
     requireSameOrigin(req)
     return json(res, 201, createSession(await bodyOf(req)))
+  }
+
+  // XP/Level stammen aus terminalen DB-/Trace-Fakten, nicht aus UI-Polls.
+  if (route === '/api/progression' && req.method === 'GET') {
+    return json(res, 200, progressionSnapshot())
+  }
+
+  const agentProgressionSuffix = '/progression'
+  const agentProgressionPrefix = '/api/agents/'
+  const agentProgressionId = route.startsWith(agentProgressionPrefix) && route.endsWith(agentProgressionSuffix)
+    ? route.slice(agentProgressionPrefix.length, -agentProgressionSuffix.length)
+    : ''
+  if (agentProgressionId && !agentProgressionId.includes('/') && req.method === 'GET') {
+    return json(res, 200, agentProgression(decodeURIComponent(agentProgressionId)))
   }
 
   if (route === '/api/missions' && req.method === 'GET') {

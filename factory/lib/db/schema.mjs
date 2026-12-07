@@ -441,6 +441,24 @@ db.exec(`
     result TEXT NOT NULL,
     at TEXT NOT NULL
   );
+  -- Append-only Progressions-Ledger. source_key macht den Replay-Sync idempotent.
+  CREATE TABLE IF NOT EXISTS progression_ledger (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_key TEXT NOT NULL UNIQUE,
+    event_id INTEGER,
+    agent_id TEXT,
+    role TEXT NOT NULL,
+    category TEXT NOT NULL,
+    xp_delta INTEGER NOT NULL DEFAULT 0,
+    outcome TEXT NOT NULL,
+    reason TEXT NOT NULL,
+    ref_id TEXT,
+    meta TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS progression_role ON progression_ledger(role, created_at);
+  CREATE INDEX IF NOT EXISTS progression_agent ON progression_ledger(agent_id, created_at);
+  CREATE INDEX IF NOT EXISTS progression_event ON progression_ledger(event_id);
 `)
 
 // Ein Release ist pro Scope eindeutig. Neue Datenbanken haben das UNIQUE schon in

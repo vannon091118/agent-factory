@@ -57,7 +57,8 @@ export const EXPECTED = {
   delegation: 39,
   patches: 67,
   graph: 22,
-  events: 10,
+  events: 11, uiScheduler: 9,
+  progression: 8,
   patchesApi: 22,
   rotation: 9,
   docker: 8,
@@ -124,6 +125,8 @@ export const NATIVE_SUITES = [
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
   // P2: SQLite-Trace, SSE-Replay, Client-Dedupe und Gap-Recovery.
   { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 900 },
+  // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
+  { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
@@ -202,6 +205,9 @@ export const NATIVE_SUITES = [
   // 4f. Control Plane Ende-zu-Ende auf der echten DB: Klassifikation, Replan,
   //     parallele Zweige, Eskalation, Recovery, verifizierter Abschluss.
   { key: 'controlPlaneE2e', script: 'control-plane-e2e.mjs', expected: EXPECTED.controlPlaneE2e, timeoutMs: 120000, estMs: 1600 },
+  // P3: Event-Choreografien, Prioritaeten, Coalescing und Reduced Motion.
+  //     Heisst `ui-scheduler.mjs`: `scheduler.mjs` gehoert der Control Plane (B7).
+  { key: 'uiScheduler', script: 'ui-scheduler.mjs', expected: EXPECTED.uiScheduler, timeoutMs: 120000, estMs: 0 },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
