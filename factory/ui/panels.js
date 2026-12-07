@@ -154,6 +154,7 @@ export function renderRouting(routing, view, status = {}, providerSnapshot = nul
       '<span>' + esc(k.key) + '<span class="meter"><i class="' + (k.cooldownMs ? 'cool' : ratio > 0.7 ? 'warm' : '') + '" style="width:' + Math.round(ratio * 100) + '%"></i></span></span>' +
       '<span class="id">' + k.rpm + '/' + k.learnedLimit + ' · ' + k.latency + ' ms</span></div>'
   }).join('') : '<div class="row"><span class="id">keine Schlüssel in Primär- und Fallback-Pools — Jobs enden mit exit 3.</span></div>'
+  renderSmartRouterGraph(routing, status, providerSnapshot, recentEvents)
 }
 
 
@@ -200,7 +201,7 @@ export function renderSmartRouterGraph(routing={}, status={}, providerSnapshot=n
   const keyNodes=(scene.keyNodes||[]).map((node)=>routerNodeMarkup(node,{
     kicker:node.cooldownMs>0?'COOLDOWN':node.hot?'IN BENUTZUNG':'KEY-SLOT',
     title:node.title,subtitle:node.rpm+'/'+node.learnedLimit+' rpm · '+node.latency+' ms',
-    meta:'inflight '+node.inflight+' · ok '+node.ok+' · err '+node.err,kind:'key',
+    meta:'inflight '+node.inflight+' · '+(node.meta||''),kind:'key',
   })).join('')
   const emptyKeys=scene.keysCount?'':'<text class="sr-empty" x="'+(SR_W-132)+'" y="'+(SR_H/2+5)+'" text-anchor="middle">Kein Key im Pool</text>'
   svg.innerHTML='<defs><filter id="sr-soft-glow" x="-35%" y="-35%" width="170%" height="170%"><feGaussianBlur stdDeviation="2.2" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>'+
@@ -208,7 +209,6 @@ export function renderSmartRouterGraph(routing={}, status={}, providerSnapshot=n
     '<text class="sr-caption" x="18" y="'+(SR_H-13)+'">'+esc(scene.activeProviderId||'Provider unbekannt')+' · '+esc(scene.activeModel||'Modell unbekannt')+
     ' · '+scene.totalRpm+' rpm · '+scene.totalInflight+' inflight · Regret '+esc(scene.metrics?.regret||'n/a')+
     ' · Rejects '+esc(scene.metrics?.rejects||'n/a')+' · Kontextverlust '+esc(scene.metrics?.loss||'n/a')+'</text>'
-  renderSmartRouterGraph(routing, status, providerSnapshot, recentEvents)
 }
 
 // Missionszustand ist ein eigener Vertrag, kein Nebenprodukt der Jobliste:
