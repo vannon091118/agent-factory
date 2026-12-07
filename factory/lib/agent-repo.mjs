@@ -3,6 +3,7 @@ import { all, get, run, tx } from './db.mjs'
 import { config, nowIso, newId } from './store.mjs'
 import { listRoles } from './roles.mjs'
 import { trace } from './trace.mjs'
+import { emitEvent } from './events/emit.mjs'
 import { agentFromRow, agentStatusFromRow } from './records.mjs'
 import { saveAgentStatus } from './agent-state.mjs'
 import { chooseRoute } from './model-router.mjs'
@@ -113,7 +114,7 @@ export async function spawnAgentIn({ role, owner = 'main', parallel = false } = 
           handoff: 'Nicht mehr aktiv; Instanz nur noch Historie.',
         })
         retired.push(prev.id)
-        run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'agent.retired', JSON.stringify({ agentId: prev.id, role: name, grund: 'swap' }))
+        emitEvent('agent.retired', { agentId: prev.id, role: name, grund: 'swap' })
       }
     }
     const route = spawnRoute(name)
@@ -126,7 +127,7 @@ export async function spawnAgentIn({ role, owner = 'main', parallel = false } = 
       checked: '[]',
       handoff: 'Neu; noch kein Job.',
     })
-    run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'agent.spawn', JSON.stringify({
+    emitEvent('agent.spawn', {
       agentId: created.id,
       role: name,
       owner,
@@ -134,7 +135,7 @@ export async function spawnAgentIn({ role, owner = 'main', parallel = false } = 
       model: created.model,
       provider: created.provider,
       vorgaenger: retired.join(',') || null,
-    }))
+    })
     return created
   })
   return agent

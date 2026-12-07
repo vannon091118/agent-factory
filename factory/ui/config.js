@@ -1,5 +1,5 @@
 // Provider-/Key-Konfiguration: eigener UI-Baustein.
-import { $, esc, api, toast } from './core.js'
+import { $, esc, api, toast, showError } from './core.js'
 import { preferenceLabel } from '/ui/weights.js'
 
 function money(value) {
@@ -100,7 +100,7 @@ export async function openConfig(focusProvider) {
         toast(message)
         return true
       } catch (error) {
-        toast('Modell: ' + error.message)
+        showError(error, 'Modell')
         return false
       }
     }
@@ -141,7 +141,7 @@ export async function openConfig(focusProvider) {
             paintPool()
             toast('aus dem Pool: ' + model)
           } catch (error) {
-            toast('Entfernen: ' + error.message)
+            showError(error, 'Entfernen')
           }
         })
       })
@@ -236,7 +236,7 @@ export async function openConfig(focusProvider) {
             : 'Provider aktiv: ' + result.active)
         openConfig(provider)
       } catch (error) {
-        toast('Provider: ' + error.message)
+        showError(error, 'Provider')
       }
     })
     $('cfg-models-fetch').addEventListener('click', async () => {
@@ -251,7 +251,7 @@ export async function openConfig(focusProvider) {
         const stale = fetched.stale ? ', ' + fetched.stale + ' stale' : ''
         toast('Live: ' + fetched.total + ' gemeldet (' + fetched.added + ' neu, ' + fetched.updated + ' aktualisiert' + stale + ') · ' + fetched.pool + ' im Pool')
       } catch (error) {
-        toast('Fetch: ' + error.message)
+        showError(error, 'Fetch')
       } finally {
         button.disabled = false
         button.textContent = 'Modelle laden (live)'
@@ -285,7 +285,7 @@ export async function openConfig(focusProvider) {
         toast(entry?.blocked ? 'gespeichert, aber leere Prozessvariable blockiert: ' + name : 'gespeichert: ' + name)
         openConfig()
       } catch (error) {
-        toast('Speichern: ' + error.message)
+        showError(error, 'Speichern')
       }
     })
     $('cfg-test').addEventListener('click', async () => {
@@ -314,6 +314,6 @@ export async function openConfig(focusProvider) {
       }
     })
   } catch (error) {
-    toast('Konfiguration nicht lesbar: ' + error.message)
+    showError(error, 'Konfiguration nicht lesbar')
   }
 }

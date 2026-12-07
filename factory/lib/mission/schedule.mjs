@@ -28,6 +28,11 @@ export async function enqueueStage(mission, index) {
     task: promptFor(mission, index, previous),
     context: `Mission ${mission.id}; Stufe ${index + 1}/${MISSION_STAGES.length}.`,
     sessionId: mission.session_id,
+    // Die Stufe traegt die Revision, unter der sie abgenommen wird. Ohne diese
+    // Bindung kann ein Scope-Wechsel alte Arbeit nicht als alt erkennen.
+    missionId: mission.id,
+    revision: Number(mission.revision) || 1,
+    acceptance: String(mission.acceptance || ''),
   })
   run(`UPDATE mission_stages SET state = 'running', job_id = ?, error = NULL, updated_at = ? WHERE mission_id = ? AND stage = ?`,
     job.id, nowIso(), mission.id, stage.id)

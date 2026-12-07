@@ -12,6 +12,7 @@ import {
 } from './store.mjs'
 import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from './db.mjs'
 import { trace } from './trace.mjs'
+import { emitEvent } from './events/emit.mjs'
 import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
 import { chat } from './llm.mjs'
 import { flushRouting, modelConfig } from './router.mjs'
@@ -30,6 +31,7 @@ import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeRele
 import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
 import { enqueueBatch, enqueue, configureJobQueue } from './job-queue.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
+import { transition } from './domain/transitions.mjs'
 import { statusFor } from './orchestrator/status.mjs'
 export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
@@ -103,12 +105,18 @@ export async function init() {
     // unbehandelten Fehler (`lib/job-exit.mjs`), damit "abgebrochen" nicht als
     // stiller Erfolg durchgeht.
     run(`UPDATE runs SET ended_at = ?, outcome = 'crash' WHERE ended_at IS NULL`, nowIso())
-    const stale = run(
-      `UPDATE jobs SET state = 'failed', exit = 99, error = ?, finished_at = ?
-       WHERE state = 'running'`,
-      'Daemon abgebrochen',
-      nowIso(),
-    )
+    // Auch der Crash-Sweep laeuft durch den Guard: kein zweiter Schreiber fuer
+    // jobs.state, und ein parallel geclaimter Job kann nicht ueberschrieben
+    // werden (CAS auf state + state_version).
+    const stale = { changes: 0 }
+    for (const row of all(`SELECT id FROM jobs WHERE state = 'running'`)) {
+      const crashed = transition(row.id, 'crash', {
+        exit: 99,
+        error: 'Daemon abgebrochen',
+        finished_at: nowIso(),
+      })
+      if (crashed.changed) stale.changes += 1
+    }
     // Ein abgebrochener Lauf darf keine "working"-Zeile auf dem Board hinterlassen.
     const staleStatuses = run(
       `UPDATE agent_status SET state = 'idle', summary = ?, updated_at = ?
@@ -117,11 +125,20 @@ export async function init() {
       nowIso(),
     )
     state.runId = startRun(process.env.FACTORY_RUN_SOURCE || 'host')
+    // Systemereignisse ohne Entitaet: jeder Abbruch ist ein eigener Vorgang,
+    // deshalb expliziter Schluessel mit Zeitstempel statt Daten-Hash. Sonst
+    // wuerde die Outbox den zweiten Recovery-Lauf als Duplikat schlucken.
     if (stale.changes) {
-      run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'daemon.recover', JSON.stringify({ jobs: stale.changes }))
+      emitEvent('daemon.recover', { jobs: stale.changes }, {
+        dedupeKey: `evt:daemon.recover:${nowIso()}`,
+        correlationId: 'system',
+      })
     }
     if (staleStatuses.changes) {
-      run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'daemon.recover_status', JSON.stringify({ statuses: staleStatuses.changes }))
+      emitEvent('daemon.recover_status', { statuses: staleStatuses.changes }, {
+        dedupeKey: `evt:daemon.recover_status:${nowIso()}`,
+        correlationId: 'system',
+      })
     }
   })
 
@@ -245,7 +262,7 @@ async function runJob(job) {
     await trace('agent.run', { agentId: agent.id, role: job.role, jobId: job.id })
   } catch (error) {
     const finished = nowIso()
-    setJob(job.id, { state: 'failed', exit: JOB_EXIT.jobError, error: error.message, finished_at: finished })
+    transition(job.id, 'finish', { state: 'failed', exit: JOB_EXIT.jobError, error: error.message, finished_at: finished })
     clearWait(job.id)
     await trace('job.end', { jobId: job.id, role: job.role, status: 'failed', exit: JOB_EXIT.jobError, fehler: error.message })
     await wakeParent(job.parentId, 'child_end')
@@ -334,7 +351,7 @@ async function runJob(job) {
   }
   job.provider = providerId
   job.model = model.id
-  setJob(job.id, { state: 'running', started_at: job.startedAt, provider: providerId, model: model.id })
+  transition(job.id, 'start', { started_at: job.startedAt, provider: providerId, model: model.id })
   await trace('routing.model', {
     jobId: job.id,
     role: job.role,
@@ -698,8 +715,7 @@ async function runJob(job) {
          ON CONFLICT(job_id) DO UPDATE SET rounds = excluded.rounds, updated_at = excluded.updated_at`,
         job.id, nextRound, at, at,
       )
-      setJob(job.id, {
-        state: 'waiting',
+      transition(job.id, 'wait', {
         status: 'waiting',
         exit: null,
         error: null,
@@ -761,7 +777,7 @@ async function runJob(job) {
     ), job.id)
   }
 
-  setJob(job.id, {
+  transition(job.id, 'finish', {
     state: jobState,
     status,
     exit,
@@ -838,6 +854,24 @@ async function runJob(job) {
   }
 }
 
+// Ein Job kann in der Queue veralten: neue Mission-Revision oder ein Parent,
+// der inzwischen terminal fehlgeschlagen ist. Der Guard blockt ihn, statt ihn
+// unter altem Auftrag zu starten. Exportiert, damit der Test dieselbe Regel
+// prueft, die der Pump anwendet.
+export function jobRunnableProblem(job = {}) {
+  if (job.mission_id) {
+    const mission = get('SELECT revision FROM missions WHERE id = ?', job.mission_id)
+    if (!mission) return 'mission_missing'
+    if (Number(job.revision || 0) !== Number(mission.revision || 1)) return 'stale_revision'
+  }
+  if (job.parent_id) {
+    const parent = get('SELECT state, exit FROM jobs WHERE id = ?', job.parent_id)
+    if (!parent) return 'parent_missing'
+    if (isFailedJob(parent)) return 'parent_terminal'
+  }
+  return null
+}
+
 async function pump() {
   if (state.shuttingDown) return
   // 0 ist ein gueltiger Pausenwert (Tests/Queue-Stopp); Default bleibt 3.
@@ -857,20 +891,36 @@ async function pump() {
           ...whitelist,
         )
         for (const job of blocked) {
-          setJob(job.id, { state: 'blocked', exit: 98, error: `Rolle ${job.role} ist nicht in config.workerRoles`, finished_at: nowIso() })
+          transition(job.id, 'block', { exit: 98, error: `Rolle ${job.role} ist nicht in config.workerRoles`, finished_at: nowIso() })
           trace('queue.whitelist_blocked', { jobId: job.id, role: job.role })
           void wakeParent(job.parent_id, 'child_end')
         }
       }
       break
     }
+    // Veraltete Arbeit wird nicht ausgefuehrt. Der Grund steht im Trace, der
+    // Job endet blocked — sichtbar, nicht still verschwunden.
+    const unsafe = jobRunnableProblem(row)
+    if (unsafe) {
+      const blocked = transition(row.id, 'block', {
+        exit: 98,
+        error: `nicht gestartet: ${unsafe}`,
+        finished_at: nowIso(),
+      })
+      if (blocked.changed) {
+        await trace('queue.blocked_unsafe', {
+          jobId: row.id,
+          role: row.role,
+          reason: unsafe,
+          missionId: row.mission_id || null,
+        })
+        void wakeParent(row.parent_id, 'child_end')
+      }
+      continue
+    }
     // Zwei pump()-Aufrufe duerfen denselben Job nicht doppelt starten.
-    const claimed = run(
-      `UPDATE jobs SET state = 'running', started_at = ? WHERE id = ? AND state = 'queued'`,
-      nowIso(),
-      row.id,
-    )
-    if (!claimed.changes) continue
+    const claimed = transition(row.id, 'claim', { started_at: nowIso() }, { expectState: 'queued' })
+    if (!claimed.changed) continue
     const job = jobFromRow(row)
     job.state = 'running'
     work.active += 1
@@ -884,7 +934,7 @@ async function pump() {
         if (error.code === 'context_overflow') {
           const recovery = planContextRecovery(job.id, job.context || '')
           if (recovery) {
-            setJob(job.id, { state: 'queued', context: recovery.context })
+            transition(job.id, 'requeue', { context: recovery.context })
             await trace('context.recovery', {
               jobId: job.id,
               role: job.role,
@@ -900,7 +950,7 @@ async function pump() {
         // Die Zuordnung Fehler->Exit liegt in `lib/job-exit.mjs`: Kapazitaet 3,
         // Kontextbudget 93, Route erschoepft 94, alles Unbehandelte 99.
         const exit = exitForError(error)
-        setJob(job.id, { state: 'failed', exit, error: error.message, finished_at: finished })
+        transition(job.id, 'finish', { state: 'failed', exit, error: error.message, finished_at: finished })
         clearWait(job.id)
         statusForJobError(job, error)
         try {

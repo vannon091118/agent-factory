@@ -744,6 +744,12 @@ const server = http.createServer((req, res) => {
     // welcher Teil seines Bodys falsch war. Fehlt es, bleibt das Format wie vorher.
     const payload = { error: error.message, code: error.code || null }
     if (error.feld) payload.feld = error.feld
+    // Additiv: wenn der Fehler die naechste Aktion offensichtlich kennt (Feld
+    // oder not_found), reist sie mit. Kein bestehendes Feld wird umbenannt.
+    const nextAction = error.nextAction || (error.feld
+      ? `Feld "${error.feld}" korrigieren`
+      : error.code === 'not_found' ? 'ID oder Route pruefen' : null)
+    if (nextAction) payload.nextAction = nextAction
     json(res, code, payload)
   })
 })

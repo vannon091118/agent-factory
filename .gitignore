@@ -49,3 +49,6 @@ patches/*.zip
 # Laufzeit-Workspace der Edit-Suite (nur .gitkeep bleibt getrackt).
 factory/workspaces/edit/*
 !factory/workspaces/edit/.gitkeep
+
+# Lokaler Arbeitsplan der Control Plane: Arbeitsstand, kein Quellstand.
+docs/control-plane/PLAN.local.md

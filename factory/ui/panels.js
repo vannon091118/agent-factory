@@ -152,6 +152,17 @@ function missionJobId(mission, status) {
   return lead?.id || ''
 }
 
+// Ein blockierter Lauf ohne Owner ist eine Anzeige, keine Eskalation. Die
+// Zeile sagt genau das, statt eine leere Stelle zu lassen.
+export function blockedLine(mission) {
+  if (!mission || mission.state !== 'blocked') return ''
+  const escalation = mission.escalation || null
+  const owner = escalation?.owner ? String(escalation.owner) : 'kein Owner erfasst'
+  const action = escalation?.nextAction ? String(escalation.nextAction) : 'keine nächste Aktion erfasst'
+  return '<div class="mission-report mission-blocked"><b>Blockiert</b> · Owner: ' +
+    esc(owner) + ' · Nächste Aktion: ' + esc(action) + '</div>'
+}
+
 export function renderMission(missions, status) {
   const stagesBox = $('mission-stages')
   if (!stagesBox) return
@@ -202,7 +213,7 @@ export function renderMission(missions, status) {
       '</div>' +
       (stage.error ? '<div class="mission-error">' + esc(stage.error) + '</div>' : '') +
       (stage.report ? '<div class="mission-report">' + esc(String(stage.report).slice(0, 300)) + '</div>' : '')
-  }).join('') : '<div class="mission-empty">keine Stufen erfasst</div>'
+  }).join('') + blockedLine(current) : '<div class="mission-empty">keine Stufen erfasst</div>'
 
   if (reportsBox) {
     const reports = (current.reports || []).slice(-10).reverse()

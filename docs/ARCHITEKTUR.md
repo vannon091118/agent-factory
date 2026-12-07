@@ -67,7 +67,7 @@ Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: `npm run
 test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
 
 Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
-`orchestrator.mjs` → 27 Ziele, `server.mjs` → 21, `mission.mjs` → 7 eigene
+`orchestrator.mjs` → 30 Ziele, `server.mjs` → 21, `mission.mjs` → 7 eigene
 Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 ## 3. Wer besitzt welche Wahrheit
@@ -90,8 +90,8 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY`, `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
 | Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24` |
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
-| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background}.mjs` | 345 + 296/173/90/101 Zeilen |
-| Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle`/`verifyBundle` in `patcher/apply.mjs:157` |
+| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 345 + 296/173/90/101/31 Zeilen |
+| Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:157` |
 | LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 312 Zeilen |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |

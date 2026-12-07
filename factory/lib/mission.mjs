@@ -24,6 +24,7 @@ import { getMission, reportStage } from './mission/report.mjs'
 import { enqueueStage } from './mission/schedule.mjs'
 import { blockMission } from './mission/markers.mjs'
 import { withMissionLock } from './mission/lock.mjs'
+import { recordRevision } from './mission/plan.mjs'
 
 export { MISSION_STAGES } from './mission/stages.mjs'
 export { stageGate, treeState, evidenceRoot } from './mission/gate.mjs'
@@ -64,6 +65,9 @@ async function updateMissionScopeInner(id, input = {}) {
     scope, acceptance, at, id,
   )
   const revision = Number(get('SELECT revision FROM missions WHERE id = ?', id)?.revision) || 1
+  // Eine Revision ist eine Zeile in der Historie, nicht nur ein Zaehler: der
+  // alte Plan bleibt unter seiner Revision lesbar.
+  recordRevision(id, { revision, scope, acceptance, author: 'user' })
   const stages = stageRows(id)
   const index = Number(get('SELECT stage_index FROM missions WHERE id = ?', id)?.stage_index) || 0
   const current = stages[index]

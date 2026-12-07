@@ -10,6 +10,7 @@ import { reportStall } from './report.mjs'
 import { enqueueStage } from './schedule.mjs'
 import { blockMission, completeMission } from './markers.mjs'
 import { withMissionLock } from './lock.mjs'
+import { completeStepsForStage, loadPlan, nextStageIndex, writePlan } from './plan.mjs'
 
 // Eine Stufe wird nur weitergegeben, wenn ihr kompletter Delegationsbaum
 // terminal und fehlerfrei ist — kein "complete" des Managers darf eine noch
@@ -73,6 +74,41 @@ async function runPendingRelease({ missionId, index }) {
     if (!giveUp) return
     releaseAttempts.delete(missionId)
     await blockMission(fresh, 'push', `Release-Vorbereitung ${RELEASE_MAX_ATTEMPTS}× fehlgeschlagen: ${error.message}`, index)
+  }
+}
+
+// Der Plan ist ein Vertrag, kein Versprechen: er wird erst uebernommen, wenn
+// die Planstufe ihn in ihrem Contract liefert und die Validierung ihn traegt.
+// Ein ungueltiger Plan blockt nicht die Mission — er wird verworfen und im
+// Trace benannt; dann laeuft der alte Pfad weiter (kein stiller Fallback).
+async function adoptPlanFromJob(mission, current, job) {
+  if (current.stage !== 'plan' || !job?.contract) return
+  const revision = Number(mission.revision) || 1
+  if (loadPlan(mission.id, revision)) return
+  let contract = null
+  try {
+    contract = typeof job.contract === 'string' ? JSON.parse(job.contract) : job.contract
+  } catch {
+    return
+  }
+  if (!contract?.plan) return
+  try {
+    const plan = writePlan(mission.id, revision, contract.plan, {
+      scope: mission.scope,
+      acceptance: mission.acceptance,
+      author: job.role || 'orchestrator',
+    })
+    await trace('mission.plan', {
+      missionId: mission.id,
+      revision,
+      steps: plan?.steps?.length || 0,
+    })
+  } catch (error) {
+    await trace('mission.plan_rejected', {
+      missionId: mission.id,
+      revision,
+      error: String(error?.message || '').slice(0, 200),
+    })
   }
 }
 
@@ -166,7 +202,19 @@ async function advanceMissionsInner() {
       await blockMission(mission, current.stage, error, index)
       continue
     }
-    const nextIndex = index + 1
+    // Der Plan ersetzt die starre index+1-Folge, ohne die Stufenmechanik
+    // (Gate, Prompt, Job) zu verdoppeln. Ohne Plan bleibt der alte Pfad.
+    await adoptPlanFromJob(mission, current, job)
+    const nextIndex = nextStageIndex(mission.id, mission.revision, index, { completedStage: current.stage })
+    if (nextIndex === null) {
+      await blockMission(
+        mission,
+        current.stage,
+        'Plan-Abhaengigkeit nicht aufloesbar: kein Schritt der naechsten Stufe ist bereit',
+        index,
+      )
+      continue
+    }
     if (nextIndex >= MISSION_STAGES.length) {
       // Abschluss ist ein Marker wie jeder andere. Ohne CAS wuerde ein spaet
       // fertig werdender Job eine zwischenzeitlich resumed Mission abschliessen.
@@ -178,6 +226,7 @@ async function advanceMissionsInner() {
       run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
         nowIso(), mission.id, current.stage)
       run('UPDATE missions SET stall_at = NULL WHERE id = ?', mission.id)
+      completeStepsForStage(mission.id, Number(mission.revision) || 1, current.stage, job.id)
     })
     if (MISSION_STAGES[nextIndex].id === 'push') {
       // Die Push-Stufe ist kein Modelljob mehr: Sie wird ein persistentes

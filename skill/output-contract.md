@@ -8,7 +8,6 @@ Agenten.
 ## Pflichtformat
 Nach dem fachlichen Ergebnis, auf einer eigenen Zeile:
 
-```text
 CONTRACT:
 ```json
 {
@@ -28,16 +27,13 @@ CONTRACT:
   }
 }
 ```
-```
 
 Regeln:
 - `role` exakt der Rollenname aus dem Auftrag.
 - `status` ist einer von: `complete`, `complete_with_warnings`, `partial`,
   `blocked`, `invalid_input`, `invalid_output`.
 - `summary` ist nicht leer und behauptet nichts, was nicht belegt ist.
-- `evidence` ist eine Liste; jeder Eintrag nennt `path` und nach Moeglichkeit
-  `line` und `note`. Fuer reine Denkrollen darf die Liste leer sein, dann
-  bleibt `summary` entsprechend vorsichtig.
+- `evidence` ist eine Liste; jeder Eintrag nennt `path` und, sobald eine Zeile existiert, `line` und `note`. Fuer Missionsstufen muss mindestens ein Eintrag als `datei:zeile` im Arbeitsbaum aufloesbar sein; bei reinen Denkrollen ohne Evidenzpflicht darf die Liste leer bleiben, dann bleibt `summary` entsprechend vorsichtig.
 - Nur ein solcher Block, als letzter JSON-Block. Kein JSON in Fliesstext.
 - `board` ist Pflicht, nicht Dekoration: `state`, `summary`, die drei Arrays
   `openTasks`, `knownIssues`, `checked` und `handoff`. Die Runtime prueft das

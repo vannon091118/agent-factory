@@ -213,8 +213,11 @@ export function rebuildModelScores() {
 
 export function modelScores(scope = null) {
   const rows = scope
-    ? all('SELECT * FROM model_scores WHERE scope = ? ORDER BY updated_at DESC', scope)
-    : all('SELECT * FROM model_scores ORDER BY updated_at DESC LIMIT 200')
+    // Stabiler Tie-Break: `updated_at` hat Millisekunden-Aufloesung, ein Rebuild
+    // schreibt mehrere Zeilen in derselben. Ohne `provider` ist die Reihenfolge
+    // undefiniert und ein Idempotenz-Vergleich wird zufaellig rot.
+    ? all('SELECT * FROM model_scores WHERE scope = ? ORDER BY updated_at DESC, provider ASC', scope)
+    : all('SELECT * FROM model_scores ORDER BY updated_at DESC, provider ASC LIMIT 200')
   return rows.map((row) => {
     let vector = DEFAULT_VECTOR
     try {

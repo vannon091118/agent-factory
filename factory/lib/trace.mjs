@@ -1,42 +1,35 @@
 // Ereignisstrom: Events liegen in SQLite, Live-Broadcast fuer SSE bleibt im Prozess.
+// Die Schreibnaht ist `events/emit.mjs` — hier bleibt der Bus und die
+// Fehlertoleranz, damit ein kaputter DB-Pfad keinen Job oder Daemon reisst.
 import { EventEmitter } from 'node:events'
-import { all, run } from './db.mjs'
-import { nowIso } from './store.mjs'
+import { all } from './db.mjs'
+import { emitEvent, pruneEvents } from './events/emit.mjs'
 
 export const bus = new EventEmitter()
 bus.setMaxListeners(0)
 
-const KEEP = 50000
-let written = 0
 let writeFailed = false
 
 export async function trace(type, data = {}) {
-  const at = nowIso()
-  // Der Trace ist ein Log, kein Zustand. Ein Schreibfehler darf keinen Job und
-  // keinen Daemon reissen: mehrere Aufrufer awaiten nicht einmal. Einmal laut
-  // auf stderr, danach still weiter — sonst spammt ein kaputter DB-Pfad das Log.
-  let info
+  let ev
   try {
-    info = run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', at, type, JSON.stringify(data))
+    ev = emitEvent(type, data)
   } catch (error) {
+    // Der Trace ist ein Log, kein Zustand. Ein Schreibfehler darf keinen Job und
+    // keinen Daemon reissen: mehrere Aufrufer awaiten nicht einmal. Einmal laut
+    // auf stderr, danach still weiter — sonst spammt ein kaputter DB-Pfad das Log.
     if (!writeFailed) {
       writeFailed = true
       console.error(`factory: Trace nicht schreibbar (${error.message}) — Events gehen verloren, der Betrieb laeuft weiter`)
     }
     return null
   }
-  const id = Number(info.lastInsertRowid)
-  const ev = { id, t: at, type, ...data }
-  written += 1
-  // Der Trace ist ein Log, kein Archiv: alte Eintraege fliegen raus, damit die Datei nicht waechst.
-  if (written % 200 === 0) {
-    try {
-      run('DELETE FROM events WHERE seq <= ?', id - KEEP)
-    } catch {}
-  }
-  bus.emit('event', ev)
-  return ev
+  const out = { id: ev.id, t: ev.at, type, ...data }
+  bus.emit('event', out)
+  return out
 }
+
+export { pruneEvents }
 
 export async function tail(limit = 100) {
   const n = Math.max(1, Math.min(Number(limit) || 100, 2000))

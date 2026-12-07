@@ -1,7 +1,7 @@
 // Composer und Steuerkanal: Job einreihen, Mission starten, Schwarm starten,
 // Forum schreiben, laufenden Orchestrator steuern oder abbrechen. Alle Handler
 // haengen an denselben DOM-IDs wie zuvor; geteilter Zustand kommt herein.
-import { $, esc, toast, api } from '/ui/core.js'
+import { $, esc, toast, api, showError } from '/ui/core.js'
 
 export function createJobForm({ refresh, ensureSession, getSessions, isOrchestratorEntry }) {
   function syncRoles(roles) {
@@ -46,7 +46,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         try {
           sessionId = await ensureSession({ task })
         } catch (error) {
-          toast(error.message)
+          showError(error, 'Session')
           return
         }
         // Default B: Der Composer ist kein Job-Dispenser. Mit Session startet der
@@ -67,7 +67,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         $('context').value = ''
         toast((mission ? 'Mission gestartet · ' : 'eingereiht · ') + (mission ? created.job.id.slice(-10) : created.id.slice(-10)))
         refresh()
-      } catch (error) { toast('Fehler: ' + error.message) }
+      } catch (error) { showError(error) }
     })
 
     $('boardform').addEventListener('submit', async (e) => {
@@ -86,7 +86,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         $('mentions').value = ''
         toast('ins Forum geschrieben')
         refresh()
-      } catch (error) { toast('Fehler: ' + error.message) }
+      } catch (error) { showError(error) }
     })
 
     // Steuerkanal aus dem Leitstand in den laufenden Manager. Die Ziel-Job-ID setzt
@@ -108,7 +108,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         input.value = ''
         toast(sent.woken ? 'zugestellt · Manager geweckt' : 'zugestellt · wird beim Aufwachen gelesen')
         refresh()
-      } catch (error) { toast('Fehler: ' + error.message) }
+      } catch (error) { showError(error) }
     })
 
     $('mission-cancel').addEventListener('click', async () => {
@@ -123,7 +123,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         })
         toast('abgebrochen')
         refresh()
-      } catch (error) { toast('Fehler: ' + error.message) }
+      } catch (error) { showError(error) }
     })
 
     $('swarm').addEventListener('click', async () => {
@@ -133,7 +133,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
       try {
         sessionId = await ensureSession({ task: goal })
       } catch (error) {
-        toast(error.message)
+        showError(error, 'Session')
         return
       }
       const selected = getSessions().find((s) => s.id === sessionId)
@@ -148,7 +148,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         $('task').value = ''
         toast((started.policy?.orchestrator ? 'Orchestrator-Run gestartet · ' : 'Schwarm gestartet · ') + started.jobs.length + ' Jobs')
         refresh()
-      } catch (error) { toast('Fehler: ' + error.message) }
+      } catch (error) { showError(error) }
     })
 
     $('close-session').addEventListener('click', async () => {
@@ -159,7 +159,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         await api('/api/sessions/' + encodeURIComponent(sessionId) + '/close', { method: 'POST' })
         toast('Session geschlossen')
         refresh()
-      } catch (error) { toast('Fehler: ' + error.message) }
+      } catch (error) { showError(error) }
     })
 
     $('hierarchy').addEventListener('click', async () => {
@@ -169,7 +169,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
       try {
         sessionId = await ensureSession({ task: goal })
       } catch (error) {
-        toast(error.message)
+        showError(error, 'Session')
         return
       }
       const selected = getSessions().find((s) => s.id === sessionId)
@@ -183,7 +183,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
         $('task').value = ''
         toast('Mission gestartet · ' + started.job.id)
         refresh()
-      } catch (error) { toast('Fehler: ' + error.message) }
+      } catch (error) { showError(error) }
     })
   }
 

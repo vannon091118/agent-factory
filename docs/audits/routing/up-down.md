@@ -4,6 +4,23 @@ Datum 2026-12-06, Branch `feat/s1-single-router`. Zwei Agenten pro Sequenz, Agen
 (Evil Twin) nach jeder Sequenz gegen Agent A. Read-only, keine Änderungen während der
 Analyse. Die zwei danach beauftragten Reparaturen sind unten als erledigt markiert.
 
+> **Branch-Protokoll, keine Ist-Quelle für `main`.** Dieser Audit entstand auf
+> `feat/s1-single-router`. Die Modularisierung (#18–#20) hat die Dateien seither
+> geteilt; die Zeilenanker gelten für den damaligen Branch, nicht für den heutigen
+> Baum. Aktuelle Längen: `mission.mjs` **184** Zeilen, `orchestrator.mjs` **949**,
+> `domain/contract.mjs` **162**. Damit sind alle Anker oberhalb dieser Grenzen
+> **[historisch]** und nicht mehr prüfbar.
+>
+> Register der toten bzw. falschen Anker:
+> `mission.mjs:476` [historisch], `mission.mjs:492–505` [historisch — `stageGate`
+> liegt heute in `mission/gate.mjs`], `mission.mjs:590–607` [historisch],
+> `mission.mjs:625–636` [historisch], `orchestrator.mjs:1038` [historisch],
+> `orchestrator.mjs:1143` [historisch], `orchestrator.mjs:1541–1566` [historisch],
+> `domain/contract.mjs:101` [falscher Anker — die Zeile ist ein Kommentar;
+> `evidenceProblem()` ist eine Funktion, keine Zeilennummer].
+> Die Befunde bleiben gültig, ihre Zeilennummern nicht. Wer heute prüft, liest
+> `mission/gate.mjs`, `mission/markers.mjs` und `orchestrator/api.mjs`.
+
 ## 0. Vorbedingung: der Plan existiert nicht als Achse
 
 Behauptet war ein DOWN→UP-Plan, dessen Reihenfolge man umkehren kann. Belegt ist:

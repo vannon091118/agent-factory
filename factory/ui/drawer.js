@@ -1,9 +1,90 @@
 // Drawer-Ansichten: Akte eines Jobs, Akte eines Agenten, Thread und das
 // Schliessen. Der geteilte Zustand (view, statusCache) kommt als Objekt herein;
 // dieses Modul importiert app.js nicht und haelt keinen eigenen Zustand.
-import { $, esc, toast, api } from '/ui/core.js'
+import { $, esc, toast, api, showError } from '/ui/core.js'
 import { avatar, fmtNum, fmtTime } from '/ui/format.js'
 import { nameFor } from '/ui/cast.js'
+
+// Eine Akte, die den Fehler nennt, aber nicht den naechsten Schritt, ist eine
+// Diagnose ohne Bedienung. Die Klasse kommt aus dem Exit-Code, nicht aus Prosa.
+const EXIT_LABEL = {
+  3: 'Kapazität',
+  93: 'Kontextbudget',
+  94: 'Route',
+  95: 'Contract',
+  96: 'Delegation',
+  97: 'Job-Fehler',
+  98: 'Abbruch',
+  99: 'unbehandelt',
+}
+
+export function errorClass(job) {
+  if (!job) return '—'
+  if (job.contractError) return 'Contract'
+  const exit = job.exit === null || job.exit === undefined ? null : Number(job.exit)
+  if (job.error) return exit && EXIT_LABEL[exit] ? EXIT_LABEL[exit] : 'Job'
+  if (exit && exit !== 0) return EXIT_LABEL[exit] || 'Job'
+  return '—'
+}
+
+// Fehlende Daten werden benannt, nicht als leere Zeile verkauft. Ein „—" ist
+// eine Anzeige, „nicht erfasst" ist eine Aussage ueber den Datenstand.
+export const missing = (value) => {
+  if (value === null || value === undefined) return 'nicht erfasst'
+  const text = String(value).trim()
+  return text ? text : 'nicht erfasst'
+}
+
+const jobLink = (id, label) =>
+  '<span class="link" role="button" tabindex="0" data-job="' + esc(id) + '">' + esc(label) + '</span>'
+
+// Reine Funktion ohne DOM: damit ist die Akte testbar, ohne einen Browser zu
+// behaupten, den diese Umgebung nicht hat.
+export function renderJobDossier(job) {
+  const children = Array.isArray(job.children) ? job.children : []
+  const escalation = job.escalation || null
+  const rows = [
+    ['Status', (job.status || job.state) + (job.exit === undefined || job.exit === null ? '' : ' · exit ' + job.exit)],
+    ['Fehlerklasse', errorClass(job)],
+    ['Revision', missing(job.revision)],
+    ['Acceptance', missing(job.acceptance)],
+    ['Owner', missing(escalation?.owner)],
+    ['Nächste Aktion', missing(escalation?.nextAction)],
+    ['Modell', job.model || '—'],
+    ['Erstellt', fmtTime(job.createdAt)],
+    ['Beendet', fmtTime(job.finishedAt)],
+    ...(job.error ? [['Fehler', job.error]] : []),
+    ['Contract', job.contractError ? 'ungültig: ' + job.contractError : job.contract ? 'ok' : '—'],
+    ['Agent', job.agentId || '—'],
+    ['Session', job.sessionId || '—'],
+    ['Workspace', job.workspace || '— (Standard /project)'],
+    ['Key', job.key || '—'],
+    ['Kontext', (job.contextBytes || 0) + ' B von ' + (job.contextWindow || 0) + ' tok'],
+    ['Thread', job.threadId || '—'],
+  ]
+  // `raw` nur fuer bereits gebautes Markup (Links). Nutzdaten laufen immer
+  // durch esc(); ein Link ist kein Nutzdatum.
+  const kv = (list, raw = false) => '<div class="kv">' + list.map((r) =>
+    '<span>' + esc(r[0]) + '</span><span' + (r[0] === 'Fehler' ? ' class="bad"' : '') + '>' +
+    (raw ? r[1] : esc(r[1])) + '</span>').join('') + '</div>'
+  return (
+    '<div class="dossier">' + avatar(job.role, 46) +
+      '<div><span class="dossier-name">' + esc(nameFor(job.role)) + '</span>' +
+      '<span class="dossier-role">' + esc(job.role) + (job.state ? ' · ' + esc(job.state) : '') + '</span></div></div>' +
+    kv(rows) +
+    '<h2>Beziehungen</h2>' + kv([
+      ['Mission', job.mission ? jobLink(job.mission.id, job.mission.stage + ' · Rev ' + job.mission.revision) : missing(job.missionId)],
+      ['Parent', job.parentId ? jobLink(job.parentId, job.parentId.slice(-10)) : 'nicht erfasst'],
+      ['Kinder', children.length
+        ? children.map((child) => jobLink(child.id, child.role + ' · ' + child.id.slice(-8) + ' · ' + child.state)).join('<br>')
+        : 'keine'],
+    ], true) +
+    '<h2>Auftrag</h2><pre>' + esc(job.task || '') + '</pre>' +
+    (job.context ? '<h2>Kontext</h2><pre>' + esc(job.context.slice(0, 4000)) + '</pre>' : '') +
+    '<h2>Contract</h2><pre>' + esc(JSON.stringify(job.contract, null, 2) || 'null') + '</pre>' +
+    '<h2>Ergebnis</h2><pre>' + esc(job.resultPreview || '(kein Ergebnis)') + '</pre>'
+  )
+}
 
 export function createDrawer({ view, statusCache, renderGraph, refresh }) {
   // Akte und Vorgang tragen denselben Kopf: Gesicht, Name, Rolle, Owner, Status.
@@ -19,36 +100,14 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
     try {
       const job = await api('/api/jobs/' + encodeURIComponent(id))
       $('drawer-title').textContent = job.role + ' · ' + job.id.slice(-10)
-      const rows = [
-        ['Status', (job.status || job.state) + (job.exit === undefined ? '' : ' · exit ' + job.exit)],
-        ['Modell', job.model || '—'],
-        ['Erstellt', fmtTime(job.createdAt)],
-        ['Beendet', fmtTime(job.finishedAt)],
-        // Ohne diese Zeile steht in der Akte "blocked · exit 96" und der Grund
-        // (Timeout, Contract-Fehler, Abbruch) ist nirgends lesbar.
-        ...(job.error ? [['Fehler', job.error]] : []),
-        ['Contract', job.contractError ? 'ungültig: ' + job.contractError : job.contract ? 'ok' : '—'],
-        ['Agent', job.agentId || '—'],
-        ['Session', job.sessionId || '—'],
-        ['Workspace', job.workspace || '— (Standard /project)'],
-        ['Key', job.key || '—'],
-        ['Kontext', (job.contextBytes || 0) + ' B von ' + (job.contextWindow || 0) + ' tok'],
-        ['Thread', job.threadId || '—'],
-      ]
-      $('drawer-body').innerHTML =
-        agentHead(job.role, '', (job.status || job.state) + '') +
-        '<div class="kv">' + rows.map((r) => '<span>' + esc(r[0]) + '</span><span' + (r[0] === 'Fehler' ? ' class="bad"' : '') + '>' + esc(r[1]) + '</span>').join('') + '</div>' +
-        '<h2>Auftrag</h2><pre>' + esc(job.task || '') + '</pre>' +
-        (job.context ? '<h2>Kontext</h2><pre>' + esc(job.context.slice(0, 4000)) + '</pre>' : '') +
-        '<h2>Contract</h2><pre>' + esc(JSON.stringify(job.contract, null, 2) || 'null') + '</pre>' +
-        '<h2>Ergebnis</h2><pre>' + esc(job.resultPreview || '(kein Ergebnis)') + '</pre>'
+      $('drawer-body').innerHTML = renderJobDossier(job)
       view.focusAgent = job.agentId || null
       view.focusKey = job.key || null
       if (statusCache.status) renderGraph(statusCache.status, statusCache.routing, statusCache.board, view)
       $('drawer').classList.add('open')
       $('drawer').setAttribute('aria-hidden', 'false')
     } catch (error) {
-      toast('Akte nicht lesbar: ' + error.message)
+      showError(error, 'Akte nicht lesbar')
     }
   }
 
@@ -86,7 +145,7 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
       $('drawer').classList.add('open')
       $('drawer').setAttribute('aria-hidden', 'false')
     } catch (error) {
-      toast('Agent nicht lesbar: ' + error.message)
+      showError(error, 'Agent nicht lesbar')
     }
   }
 
@@ -131,11 +190,11 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
           toast('Antwort geschrieben')
           closeDrawer()
           refresh()
-        } catch (error) { toast('Fehler: ' + error.message) }
+        } catch (error) { showError(error) }
       }
       $('reply-send').addEventListener('click', send)
     } catch (error) {
-      toast('Thread nicht lesbar: ' + error.message)
+      showError(error, 'Thread nicht lesbar')
     }
   }
 

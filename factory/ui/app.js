@@ -1,4 +1,4 @@
-import { $, esc, toast, api } from '/ui/core.js'
+import { $, esc, toast, api, showError } from '/ui/core.js'
 import { openConfig } from '/ui/config.js'
 import { renderGraph } from '/ui/graph.js'
 import { renderBoard, renderJobs, renderMission, renderRouting } from '/ui/panels.js'
@@ -89,11 +89,32 @@ async function refresh() {
     // Nach dem ersten echten Render steht die Dock-Hoehe fest; der Cache in
     // syncDockHeight() macht den Aufruf danach kostenlos.
     boot.syncDockHeight()
-  } catch {
+  } catch (error) {
+    // Ein Daemon, der einmal 500 sagt, ist nicht tot. Nach drei Fehlschlaegen
+    // still zu verstummen hiess: die UI zeigt fuer immer "offline", ohne dass
+    // jemand erfaehrt warum. Also weiter pollen, aber mit sichtbarem Grund und
+    // wachsendem Abstand statt Endlosschleife im Sekundentakt.
+    refreshFailures += 1
     $('dot').className = 'dot dead'
     $('m-running').textContent = 'offline'
-    if (refreshFailures++ < 3) setTimeout(refresh, 750)
+    if (refreshFailures === 1 || refreshFailures % 30 === 0) showError(error, 'Verbindung')
+    setTimeout(refresh, Math.min(750 * refreshFailures, 5000))
   }
+}
+
+// Der Kopf-Punkt ist der manuelle Retry: ein Klick fragt sofort neu, statt auf
+// den naechsten Poll zu warten. Kein neues Panel fuer einen Zustand.
+function wireStatusRetry() {
+  const dot = $('dot')
+  dot.style.cursor = 'pointer'
+  dot.title = 'Status neu laden'
+  dot.setAttribute('role', 'button')
+  dot.setAttribute('tabindex', '0')
+  const again = () => { refreshFailures = 0; refresh() }
+  dot.addEventListener('click', again)
+  dot.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); again() }
+  })
 }
 
 function visible(ev) {
@@ -166,6 +187,7 @@ $('threads').addEventListener('click', (e) => {
 
 chats.wire()
 jobform.wire()
+wireStatusRetry()
 
 api('/api/roles').then((d) => jobform.syncRoles(d.roles || [])).catch((error) => toast('Rollen nicht geladen: ' + error.message))
 

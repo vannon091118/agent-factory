@@ -4,6 +4,7 @@
 import { all, get, run, tx } from '../db.mjs'
 import { nowIso, newId } from '../store.mjs'
 import { trace } from '../trace.mjs'
+import { emitEvent } from '../events/emit.mjs'
 import { agentFromRow, jobFromRow } from '../records.mjs'
 import { agentStatuses, saveAgentStatus } from '../agent-state.mjs'
 import { agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from '../agent-repo.mjs'
@@ -15,6 +16,7 @@ import { isTerminalState } from '../domain/hierarchy.mjs'
 import { recordJobOutcome } from '../model-router.mjs'
 import { enqueue } from '../job-queue.mjs'
 import { clearWait } from './prompt.mjs'
+import { transition } from '../domain/transitions.mjs'
 import { wakeParent } from './manager.mjs'
 
 let state = {}
@@ -120,10 +122,12 @@ export async function cancelJob(id, input = {}) {
     if (current.state === 'running') {
       run('UPDATE jobs SET cancel_requested = 1, error = ? WHERE id = ?', reason, current.id)
     } else {
-      run(
-        `UPDATE jobs SET state = 'cancelled', status = 'cancelled', exit = 98, error = ?, finished_at = ? WHERE id = ?`,
-        reason, at, current.id,
-      )
+      // Kein State-Schreiben am Guard vorbei: nur queued/waiting werden
+      // terminal, ein laufender Job bekommt oben ausschliesslich das Flag.
+      const cancelled = transition(current.id, 'cancel', {
+        status: 'cancelled', exit: 98, error: reason, finished_at: at,
+      })
+      if (!cancelled.changed) continue
       clearWait(current.id)
       ledgerIds.push(current.id)
     }
@@ -217,9 +221,9 @@ export async function removeRole(role) {
         checked: '[]',
         handoff: 'Rolle existiert nicht mehr.',
       })
-      run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'agent.retired', JSON.stringify({ agentId: agent.id, role, grund: 'role_removed' }))
+      emitEvent('agent.retired', { agentId: agent.id, role, grund: 'role_removed' })
     }
-    run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'role.removed', JSON.stringify({ role }))
+    emitEvent('role.removed', { role })
   })
   return { role, entfernt: true }
 }
@@ -257,8 +261,49 @@ export const runsList = (limit = 20) =>
     jobs: r.jobs,
   }))
 
+// Die Akte braucht Beziehungen und Auftragsdaten, nicht nur die Jobzeile.
+// Additiv: die alten Felder bleiben, alles Neue ist aus vorhandenen Tabellen
+// gelesen (jobs, missions, escalations) — keine zweite Wahrheit.
+export function jobDetail(id) {
+  const row = get('SELECT * FROM jobs WHERE id = ?', id)
+  if (!row) return null
+  const base = jobFromRow(row)
+  const children = all(
+    'SELECT id, role, state, exit FROM jobs WHERE parent_id = ? ORDER BY created_at ASC',
+    id,
+  ).map((child) => ({ id: child.id, role: child.role, state: child.state, exit: child.exit ?? null }))
+  const mission = row.mission_id
+    ? get('SELECT id, revision, stage, state FROM missions WHERE id = ?', row.mission_id)
+    : null
+  const escalation = get(
+    `SELECT id, cause, severity, owner, next_action, state FROM escalations
+     WHERE job_id = ? AND state != 'resolved' ORDER BY created_at DESC LIMIT 1`,
+    id,
+  )
+  return {
+    ...base,
+    missionId: row.mission_id || null,
+    revision: row.revision ?? null,
+    acceptance: row.acceptance || '',
+    leaseUntil: row.lease_until ?? null,
+    children,
+    mission: mission ? { id: mission.id, revision: mission.revision, stage: mission.stage, state: mission.state } : null,
+    escalation: escalation
+      ? {
+          id: escalation.id,
+          cause: escalation.cause,
+          severity: escalation.severity,
+          owner: escalation.owner,
+          nextAction: escalation.next_action,
+          state: escalation.state,
+        }
+      : null,
+  }
+}
+
+// Alter Name bleibt der Route erhalten; jetzt mit Beziehungen.
 export function job(id) {
-  return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))
+  return jobDetail(id)
 }
 
 export function boardState() {

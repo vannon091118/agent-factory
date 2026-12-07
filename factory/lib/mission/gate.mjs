@@ -10,6 +10,11 @@ const SCOPE_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead', 
 // oben durch, statt eine Ebene tiefer zu verschwinden.
 const WARNING_STRICT_STAGES = new Set(['harden', 'final-gate'])
 const EVIDENCE_STAGES = new Set(['implement', 'adversarial-review', 'harden', 'final-gate'])
+// Wer delegiert, muss delegieren. Der Stufenjob (orchestrator) plant und
+// prueft selbst und ist ausgenommen; Abteilungs- und Teamleitung ohne ein
+// einziges Kind haben ihren Auftrag nicht erfuellt — der Satz "der Manager
+// muss echte Kindjobs anlegen" war vorher nur Prompt.
+const DELEGATING_ROLES = new Set(['department-manager', 'team-lead'])
 
 // Belege werden gegen den Arbeitsbaum der Session geprueft. Ohne gebundenen
 // Workspace gibt es keinen Root; evidenceProblem lehnt dann ab, statt zu winken.
@@ -30,7 +35,7 @@ export function treeState(jobId, stage = null, root = null) {
        UNION ALL
        SELECT j.id FROM jobs j JOIN tree t ON j.parent_id = t.id
      )
-     SELECT rowid, id, parent_id, role, state, exit, contract, replaces_job_id FROM jobs WHERE id IN (SELECT id FROM tree)`,
+     SELECT rowid, id, parent_id, role, state, exit, contract, replaces_job_id, mission_id FROM jobs WHERE id IN (SELECT id FROM tree)`,
     jobId,
   )
   // waiting ist kein terminaler Zustand: der Manager lebt, hat aber seinen
@@ -51,6 +56,11 @@ export function treeState(jobId, stage = null, root = null) {
     (later.exit === null || Number(later.exit) === 0),
   )).map((row) => row.id))
   const rowById = new Map(rows.map((row) => [row.id, row]))
+  const childCount = new Map()
+  for (const row of rows) {
+    if (!row.parent_id) continue
+    childCount.set(row.parent_id, (childCount.get(row.parent_id) || 0) + 1)
+  }
   const supersededBranch = (row) => {
     let current = row
     while (current) {
@@ -77,6 +87,11 @@ export function treeState(jobId, stage = null, root = null) {
     if (EVIDENCE_STAGES.has(stage)) {
       const problem = evidenceProblem(contract, root)
       if (problem) return true
+    }
+    // Nur echte Missionsbaeume: synthetische Gate-Fixtures ohne mission_id
+    // bleiben unberuehrt, Missionen werden streng geprueft.
+    if (r.mission_id && DELEGATING_ROLES.has(String(r.role || '').toLowerCase()) && !childCount.get(r.id)) {
+      return true
     }
     if (!SCOPE_ROLES.has(r.role) && !delegating.has(r.id)) return false
     return !String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()

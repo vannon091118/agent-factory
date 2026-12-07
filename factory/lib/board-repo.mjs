@@ -2,6 +2,7 @@
 import { all, get, run, tx } from './db.mjs'
 import { nowIso, newId, config } from './store.mjs'
 import { trace } from './trace.mjs'
+import { emitEvent } from './events/emit.mjs'
 import { threadFromRow } from './records.mjs'
 import { parseJson } from './records.mjs'
 
@@ -31,11 +32,11 @@ export async function boardPostIn({ author = 'agent', role = null, title, body, 
         nowIso(),
       )
       run('INSERT INTO comments(id, thread_id, author, body, created_at) VALUES (?, ?, ?, ?, ?)', newId('c'), threadId, author, body, nowIso())
-      run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'board.post', JSON.stringify({ threadId, author, mentions: wanted }))
+      emitEvent('board.post', { threadId, author, mentions: wanted })
     } else {
       threadId = thread.id
       run('INSERT INTO comments(id, thread_id, author, body, created_at) VALUES (?, ?, ?, ?, ?)', newId('c'), threadId, author, body, nowIso())
-      run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'board.comment', JSON.stringify({ threadId, author }))
+      emitEvent('board.comment', { threadId, author, body })
     }
 
     for (const target of wanted) {
@@ -48,7 +49,7 @@ export async function boardPostIn({ author = 'agent', role = null, title, body, 
         nowIso(),
       )
       if (info.changes) {
-        run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'board.delivered', JSON.stringify({ threadId, role: target, von: author }))
+        emitEvent('board.delivered', { threadId, role: target, von: author })
         if (config.boardAutoReply) autoReply.push(target)
       }
     }
@@ -90,9 +91,9 @@ export async function commentOnThread(threadId, author, body) {
       at,
       at,
     )
-    run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'board.comment', JSON.stringify({ threadId, author, automatisch: true }))
+    emitEvent('board.comment', { threadId, author, automatisch: true, body })
     if (hadReceipt) {
-      run('INSERT INTO events(at, type, data) VALUES (?, ?, ?)', nowIso(), 'board.answered', JSON.stringify({ threadId, role: author }))
+      emitEvent('board.answered', { threadId, role: author, body })
     }
   })
   return threadFromRow(get('SELECT * FROM threads WHERE id = ?', threadId))

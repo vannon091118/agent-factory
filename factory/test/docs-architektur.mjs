@@ -169,6 +169,24 @@ report('docs.dynamic_imports',
     : [],
   `${dynamicEdges.length} dynamische Lazy-Kanten`)
 
+// Kantenzahl der schwersten Knoten: die Prosa nennt Zielzahlen, und ohne
+// Assertion ist das ein Gedaechtnisprotokoll. Gezaehlt werden eindeutige
+// relative Ziele, die im Baum existieren — dieselbe Regel wie im Graph oben.
+const staticTargets = (rel) => new Set(
+  [...source(rel).matchAll(/\bfrom\s*['"]([^'"]+)['"]|\bimport\s*['"]([^'"]+)['"]/g)]
+    .map((match) => match[1] || match[2])
+    .filter((spec) => spec.startsWith('.'))
+    .map((spec) => path.resolve(path.dirname(abs(rel)), spec))
+    .filter((target) => fs.existsSync(target)),
+).size
+const edgeClaim = claim(/`orchestrator\.mjs`\s*→\s*(\d+)\s*Ziele/)
+const edgeActual = staticTargets('factory/lib/orchestrator.mjs')
+report('docs.orchestrator_edges',
+  !edgeClaim || Number(edgeClaim[0]) !== edgeActual
+    ? [`Dokument ${edgeClaim ? edgeClaim[0] : 'ohne Angabe'}, Baum ${edgeActual} Ziele`]
+    : [],
+  `${edgeActual} statische Ziele in orchestrator.mjs`)
+
 // --- 3. Groessenangaben ---------------------------------------------------
 // (a) Einstiegstabelle: die einzige Tabellenform | `pfad` | zahl | ...
 const sizeClaims = [...doc.matchAll(/^\|\s*`([^`|]+\.(?:mjs|js))`\s*\|\s*(\d+)\s*\|/gm)]
@@ -178,7 +196,7 @@ const sizeFaults = sizeClaims
   .map((entry) => `${entry.rel}: Dokument ${entry.want}, Baum ${fs.existsSync(abs(entry.rel)) ? lineCount(entry.rel) : 'Datei fehlt'}`)
 report('docs.sizes', sizeClaims.length >= 3 ? sizeFaults : ['Einstiegstabelle nicht gefunden'], `${sizeClaims.length} Groessenangaben`)
 
-// (b) Release-Zeile: `pfad` + `pfad/{a,b,c}.mjs` + "345 + 296/173/90/101 Zeilen".
+// (b) Release-Zeile: `pfad` + `pfad/{a,b,c,d,e}.mjs` + "345 + 296/173/90/101/31 Zeilen".
 // Die Zahlen haengen an der Reihenfolge des Dokumenttexts; wer sie umsortiert,
 // bekommt hier Rot, nicht eine still falsche Landkarte.
 const releaseFaults = []
@@ -203,7 +221,7 @@ if (!releaseRow) {
     }
   }
 }
-report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (345 + 296/173/90/101)')
+report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (345 + 296/173/90/101/31)')
 
 // (c) Prosa-Groessen: Zeilen mit genau einem Pfad und genau einer
 // "N Zeilen"-Angabe. Mehrdeutige Zeilen (mehrere Pfade oder Zahlen) bleiben
@@ -333,6 +351,7 @@ const ANKER = [
   ['factory/lib/trace.mjs', 13, 'export async function trace('],
   ['factory/lib/job-queue.mjs', 24, 'export function configureJobQueue('],
   ['factory/lib/orchestrator/api.mjs', 22, 'export function configureApi('],
+  ['factory/lib/patcher/apply.mjs', 14, 'export function applyBundle('],
   ['factory/lib/patcher/apply.mjs', 157, 'export function verifyBundle('],
   ['factory/test/verify.mjs', 43, 'const EXPECTED = {'],
   ['factory/test/verify.mjs', 78, 'docker:'],

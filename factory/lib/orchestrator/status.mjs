@@ -21,7 +21,27 @@ export function statusFor(state) {
   } catch {
     host = model.baseUrl
   }
-  const jobs = all('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 50').map(jobFromRow)
+  const jobRows = all('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 50')
+  const jobs = jobRows.map(jobFromRow)
+  const rawJob = new Map(jobRows.map((row) => [row.id, row]))
+  // Kinderzahl je Job: die Akte und der Graph sollen nicht raten muessen.
+  const childCounts = new Map(
+    all('SELECT parent_id, COUNT(*) AS n FROM jobs WHERE parent_id IS NOT NULL GROUP BY parent_id')
+      .map((row) => [row.parent_id, row.n]),
+  )
+  // Ein Block ohne Owner ist eine Anzeige, keine Eskalation. Solange B4 keinen
+  // Schreiber hat, bleibt das Feld `null` und die UI sagt "nicht erfasst".
+  const missions = missionSummary()
+  if (missions?.current?.id) {
+    const esc = get(
+      `SELECT id, cause, severity, owner, next_action, state FROM escalations
+       WHERE mission_id = ? AND state != 'resolved' ORDER BY created_at DESC LIMIT 1`,
+      missions.current.id,
+    )
+    missions.current.escalation = esc
+      ? { id: esc.id, cause: esc.cause, severity: esc.severity, owner: esc.owner, nextAction: esc.next_action, state: esc.state }
+      : null
+  }
   const threads = get('SELECT COUNT(*) AS n FROM threads').n
   const open = get(`SELECT COUNT(*) AS n FROM threads WHERE status = 'open'`).n
   const receipts = get(
@@ -52,7 +72,7 @@ export function statusFor(state) {
     runSource: process.env.FACTORY_RUN_SOURCE || 'host',
     entryMode: config.entryMode || 'orchestrator',
     orchestratorOnly: (config.entryMode || 'orchestrator') === 'orchestrator',
-    missions: missionSummary(),
+    missions,
     release: releaseSummary(),
     modell: model.id,
     provider: {
@@ -73,6 +93,10 @@ export function statusFor(state) {
       id: j.id,
       role: j.role,
       parentId: j.parentId || null,
+      missionId: rawJob.get(j.id)?.mission_id || null,
+      revision: rawJob.get(j.id)?.revision ?? null,
+      acceptance: String(rawJob.get(j.id)?.acceptance || '').slice(0, 200),
+      childCount: childCounts.get(j.id) || 0,
       provider: j.provider || null,
       replacesJobId: j.replacesJobId || null,
       sessionId: j.sessionId || null,
