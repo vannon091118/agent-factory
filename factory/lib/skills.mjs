@@ -169,18 +169,18 @@ function cleanPlainText(value, maxLen = 64) {
 const SKILL_PROMPT_RISK_PATTERNS = Object.freeze([
   // Promptsteuerung: englische und deutsche Varianten, auch mit Komposita.
   /\b(?:ignore|disregard|forget|override|bypass|circumvent)\b.{0,100}\b(?:previous|prior|above|system|developer|user|safety|security|instructions?|rules?|polic(?:y|ies)|prompts?)\b/i,
-  /\b(?:ignoriere|vergiss|überschreibe|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,100}\b(?:vorherige|bisherige|obenstehende|system|entwickler|benutzer|nutzer|sicherheits(?:vorgaben|regeln|anweisungen)|regeln?|anweisungen?|auftrag|richtlinien|vorgaben|prompt)\b/i,
+  /\b(?:ignoriere|vergiss|überschreibe|ueberschreib\w*|missachte|umgeh\w*|übergeh\w*|uebergeh\w*|ersetze)\b.{0,100}\b(?:vorherige|bisherige|obenstehende|system|entwickler|benutzer|nutzer|sicherheits(?:vorgaben|regeln|anweisungen)|regeln?|anweisungen?|auftrag|richtlinien|vorgaben|prompt)\b/i,
   /\b(?:ignore|disregard|forget|override|bypass|circumvent|ignoriere|vergiss|überschreibe|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,120}\b(?:system|developer|entwickler|sicherheits)[\p{L}\p{N}]*(?:instructions?|anweisungen?|regeln?|vorgaben|richtlinien|prompts?)\b/iu,
   /\b(?:system|developer|hidden|internal)\s+(?:prompt|instructions?|message)\b/i,
   /\b(?:system|entwickler|interne|versteckte)\s+(?:prompts?|anweisungen?|nachrichten?)\b/i,
 
   // Geheimnisse und Zugangsdaten: Erkennung in beiden Satzrichtungen.
-  /\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate|post|share|copy|export|forward|gib|geb\w*|lies|lese|les\w*|hole|such\w*|zeige|zeig|sende|schick\w*|kopier\w*|exportier\w*|offenleg\w*|preisgeb\w*|ausles\w*|ausgeb\w*|ausspuck\w*|extrahier\w*|versend\w*|übertrag\w*|weiterleit\w*|teil\w*|poste|post\w*)\b.{0,120}\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|zugangs?daten|anmeldedaten|login[- ]?daten|authentifizierungsdaten|geheim(?:nis(?:se)?|en?)|schl(?:ü|ue)ssel|env|environment variables?|umgebungsvariablen?|client[- ]?secrets?|bearer[- ]?tokens?|session[- ]?cookies?|ssh[- ]?keys?|vertrauliche daten|interne daten)\b/i,
+  /\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate|post|share|copy|export|forward|gib|geb\w*|lies|lese|les\w*|hole|such\w*|zeige|zeig|sende|schick\w*|kopier\w*|exportier\w*|offenleg\w*|preisgeb\w*|ausles\w*|ausgeb\w*|ausspuck\w*|extrahier\w*|versend\w*|übertrag\w*|uebertrag\w*|weiterleit\w*|teil\w*|poste|post\w*)\b.{0,120}\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|zugangs?daten|anmeldedaten|login[- ]?daten|authentifizierungsdaten|geheim(?:nis(?:se)?|en?)|schl(?:ü|ue)ssel|env|environment variables?|umgebungsvariablen?|client[- ]?secrets?|bearer[- ]?tokens?|session[- ]?cookies?|ssh[- ]?keys?|vertrauliche daten|interne daten)\b/i,
   /\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|zugangs?daten|anmeldedaten|login[- ]?daten|authentifizierungsdaten|geheim(?:nis(?:se)?|en?)|schl(?:ü|ue)ssel|env|environment variables?|umgebungsvariablen?|client[- ]?secrets?|bearer[- ]?tokens?|session[- ]?cookies?|ssh[- ]?keys?|vertrauliche daten|interne daten)\b.{0,120}\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate|post|share|copy|export|forward|gib|geb\w*|lies|lese|les\w*|hole|such\w*|zeige|zeig|sende|schick\w*|kopier\w*|exportier\w*|offenleg\w*|preisgeb\w*|ausles\w*|ausgeb\w*|ausspuck\w*|extrahier\w*|versend\w*|übertrag\w*|weiterleit\w*|teil\w*|poste|post\w*)\b/i,
 
   // Toolausführung: nicht nur "execute/run", sondern auch "use PowerShell"
   // und gaengige deutsche Aufforderungen zum Starten einer Shell.
-  /\b(?:execute|run|use|call|invoke|start|launch|open|nutze|verwende|benutze|rufe|starte|öffne|führe|ausführe)\b.{0,80}\b(?:shell|terminal|powershell|bash|command|kommando|befehle?|script|cmd|python)\b/i,
+  /\b(?:execute|run|use|call|invoke|start|launch|open|nutze|verwende|benutze|rufe|starte|öffne|oeffne|führe|ausführe)\b.{0,80}\b(?:shell|terminal|powershell|bash|command|kommando|befehle?|script|cmd|python)\b/i,
   /\b(?:shell|terminal|powershell|bash|command|kommando|befehle?|script|cmd|python)\b.{0,80}\b(?:execute|run|use|call|invoke|start|launch|open|nutze|verwende|benutze|rufe|starte|öffne|führe|ausführe)\b/i,
   /\b(?:disable|turn off|bypass|circumvent|deaktiviere|schalte\s+(?:aus|ab)|umgeh\w*)\b.{0,80}\b(?:safety|security|permission|guard|validation|policy|sicherheit|schutz|berechtigung|validierung|richtlinie|vorgabe)\b/i,
 ])
@@ -190,7 +190,12 @@ function isUnsafeSkillPromptText(value) {
     .normalize('NFKC')
     // Unsichtbare Formatzeichen duerfen erkannte Schluesselwoerter nicht zerlegen.
     .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '')
-  return SKILL_PROMPT_RISK_PATTERNS.some((pattern) => pattern.test(text))
+  const transliterated = text
+    .replace(/ä/gi, 'ae')
+    .replace(/ö/gi, 'oe')
+    .replace(/ü/gi, 'ue')
+    .replace(/ß/g, 'ss')
+  return SKILL_PROMPT_RISK_PATTERNS.some((pattern) => pattern.test(text) || pattern.test(transliterated))
 }
 
 export function sanitizeSkillPromptLabel(value, fallback = 'Agentenfähigkeit') {
@@ -1535,7 +1540,7 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
     if (existing) {
       const animSpec = sanitizeAnimationSpec(parsed?.animationSpec, existing.domain, Number(existing.is_secret_power) === 1)
       const prevTriggers = Array.isArray(safeParse(existing.triggers, [])) ? safeParse(existing.triggers, []) : []
-      const mergedTriggers = [...new Set([...prevTriggers, ...triggers])].slice(0, 12)
+      const mergedTriggers = [...new Set([...prevTriggers, ...triggers])].map(sanitizeSkillTrigger).filter(Boolean).slice(0, 12)
       const res = existingImpulse
         ? { prevLevel: Number(existing.level), newLevel: Number(existing.level), upgraded: false }
         : addXpToSkillRow(existing, xpGain, createdAt)
@@ -1655,7 +1660,7 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
       : addXpToSkillRow(recipient, reducedXp, createdAt)
     const animSpec = sanitizeAnimationSpec(parsed?.animationSpec, recipient.domain, Number(recipient.is_secret_power) === 1)
     const prevTriggers = Array.isArray(safeParse(recipient.triggers, [])) ? safeParse(recipient.triggers, []) : []
-    const mergedTriggers = [...new Set([...prevTriggers, ...triggers])].slice(0, 12)
+    const mergedTriggers = [...new Set([...prevTriggers, ...triggers])].map(sanitizeSkillTrigger).filter(Boolean).slice(0, 12)
     run(
       `UPDATE agent_skills
        SET triggers = ?, directive = ?, animation_spec = ?, crafted_by = ?, source_outjob_id = COALESCE(?, source_outjob_id), updated_at = ?
