@@ -135,6 +135,7 @@ const jobtable = createJobTable({ openJob: openJobDelegated })
 // sich geaendert hat, sonst flackern Bilder und Text.
 let ambientSig = ''
 let teamSig = ''
+let teamViewCache = null
 let teamOpen = false
 
 const boot = createBoot({
@@ -356,6 +357,7 @@ function paintTeam(status, board, progression) {
   const detail = $('team-detail')
   if (!nums || !row) return
   const view = teamView(status, board, progression)
+  teamViewCache = view
   const sig = view.members.map((m) => m.role + m.tone + m.jobs + m.tokens + m.level + m.xp).join('|') + '#' + view.joined.length + '#' + view.total + '#' + view.active + '#' + (view.progression?.totalXp || 0)
   if (sig === teamSig) return
   teamSig = sig
@@ -371,7 +373,12 @@ $('team-toggle').addEventListener('click', () => {
   teamOpen = !teamOpen
   const detail = $('team-detail')
   const toggle = $('team-toggle')
-  if (detail) detail.hidden = !teamOpen
+  if (detail) {
+    detail.hidden = !teamOpen
+    // Beim Aufklappen sofort fuellen: `paintTeam` schreibt nur bei geaenderter
+    // Signatur, sonst bliebe das Detail bis zum naechsten Statuswechsel leer.
+    if (teamOpen && !detail.innerHTML && teamViewCache) detail.innerHTML = teamDetail(teamViewCache)
+  }
   if (toggle) toggle.setAttribute('aria-expanded', teamOpen ? 'true' : 'false')
   const caret = $('team-caret')
   if (caret) caret.textContent = teamOpen ? '▴' : '▾'

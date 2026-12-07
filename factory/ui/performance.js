@@ -77,6 +77,15 @@ export function createPerformanceController() {
     })
   }
 
+  // Ein Name fuer "aktuelles Profil, notfalls berechnet": `get()` ist eine
+  // Methode des Rueckgabeobjekts, kein freier Bezeichner. `mountPanel` lief
+  // vorher in ein `get is not defined`, das der async-Render als stille
+  // unhandled rejection verschluckte — die Werkbank blieb leer.
+  const currentProfile = () => {
+    if (!profile) apply()
+    return profile
+  }
+
   function apply() {
     const next = calculate()
     const changed = JSON.stringify(next) !== JSON.stringify(profile)
@@ -118,8 +127,7 @@ export function createPerformanceController() {
       return () => listeners.delete(listener)
     },
     get() {
-      if (!profile) apply()
-      return profile
+      return currentProfile()
     },
     // Die Werkbank: das sichtbare Pruefpanel. Sie aktualisiert sich nur, wenn
     // sie aufgeklappt ist; zu-geklappt kostet der Tick einen Vergleich.
@@ -127,12 +135,7 @@ export function createPerformanceController() {
       if (!panel || typeof panel.querySelector !== 'function') return
       const body = panel.querySelector('.perf-body')
       if (!body) return
-      const render = async () => {
-        if (panel.hidden) return
-        const state = get()
-        const fps = await sampleFps()
-        const heap = heapMB()
-        const animations = countAnimations()
+      const paint = (state, fps, heap, animations) => {
         body.innerHTML =
           '<div class="perf-row"><span>Stufe</span><b>' + state.tier + '</b></div>' +
           '<div class="perf-row"><span>Tab</span><b>' + (state.visible ? 'sichtbar' : 'verborgen') + '</b></div>' +
@@ -142,8 +145,20 @@ export function createPerformanceController() {
           '<div class="perf-row' + (heap !== null && heap > 150 ? ' warn' : '') + '"><span>Heap</span><b>' + (heap === null ? '—' : heap.toFixed(0) + ' MB') + '</b></div>' +
           '<div class="perf-row"><span>Bildraten (1s Probe)</span><b>' + (fps === null ? '—' : String(fps)) + '</b></div>'
       }
+      const render = async () => {
+        if (panel.hidden) return
+        const state = currentProfile()
+        // Sofort zeichnen: `sampleFps` braucht einen sichtbaren Tab (rAF). Im
+        // Hintergrundtab haengt die Probe, und die uebrigen sechs Zeilen
+        // duerfen nicht hinter ihrem await verschwinden.
+        paint(state, null, heapMB(), countAnimations())
+        const fps = await sampleFps()
+        if (!panel.hidden) paint(state, fps, heapMB(), countAnimations())
+      }
       render()
-      setInterval(render, 1000)
+      const timer = setInterval(render, 1000)
+      // Ohne Rueckgabe bliebe der Tick bei jedem Remount haengen.
+      return () => clearInterval(timer)
     },
   }
 }

@@ -22,6 +22,21 @@ Befehl lief grün, nicht „sieht gut aus“.
 | 7 | Projektion kalibrieren | `factory/ui/projection.js` | Vorhersage gegen reale Event-Sequenz geprüft; Abweichung benannt und behoben | geprüft |
 | 8 | Performance-Profile unter Last | `factory/ui/performance.js` | AUTO/FULL/SPAR/NOT, Degradation, `reducedDurationMs`, `syncChildren()` bei Burst geprüft und nachjustiert | geprüft |
 
+## UI-Polish 07.12.2026: Leitstand gegen main
+
+Stand: 07.12.2026. Geprüft wurde die Verkabelung der Oberfläche auf
+`feat/living-studio-ui` gegen `origin/main` (0 Rückstand). Die Sichtprüfung
+lief in einem eigenen Daemon auf Port 7817, damit der laufende Leitstand auf
+7717 unangetastet bleibt.
+
+| # | Befund | Ort | Status |
+|---|---|---|---|
+| 1 | `hidden` war wirkungslos: `.panel { display:flex }` schlug das Attribut, die Werkbank hing als 3-px-Streifen im Raster | `factory/ui/theme.css` | geprüft |
+| 2 | Werkbank (Taste 6) rief `get()` auf, das nur eine Methode des Rückgabeobjekts ist — stiller `ReferenceError`, das Panel blieb leer | `factory/ui/performance.js` | geprüft |
+| 3 | Team-Detail blieb beim Aufklappen leer, weil `paintTeam` nur bei geänderter Signatur schreibt | `factory/ui/app.js` | geprüft |
+| 4 | Freigaben ohne offene Freigabe: korrekt (Toast statt leerem Fenster) | `factory/ui/release.js` | geprüft |
+| 5 | Lane-Badge, Job-Akte und GitHub-Drawer: verkabelt und sichtgeprüft | `factory/ui/app.js`, `drawer.js`, `github.js` | geprüft |
+
 ## Nachweise
 
 - `npm test` (Gate, inkl. `docs-architektur`)

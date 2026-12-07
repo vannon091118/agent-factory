@@ -86,6 +86,21 @@ ok('performance.scheduler_spar_burst_uses_reduced_duration',
   `steps=${steps.length}, durations=${durations.join(',')}`)
 scheduler.clear()
 
+// --- 5. Die Werkbank zeichnet wirklich --------------------------------------
+// `mountPanel` rief intern `get()`, das nur eine Methode des Rueckgabeobjekts
+// ist: der Render starb als stille unhandled rejection, das Panel blieb leer.
+const { createPerformanceController } = await import('../ui/performance.js')
+const fakeBody = { innerHTML: '' }
+const fakePanel = { hidden: false, querySelector: (sel) => (sel === '.perf-body' ? fakeBody : null) }
+const perfController = createPerformanceController()
+const stopPanel = perfController.mountPanel(fakePanel)
+const painted = (fakeBody.innerHTML.match(/class="perf-row/g) || []).length
+ok('performance.workbench_paints_rows',
+  painted === 7 && fakeBody.innerHTML.includes('Stufe') && fakeBody.innerHTML.includes('Bildraten'),
+  `rows=${painted}`)
+ok('performance.workbench_mount_returns_stop', typeof stopPanel === 'function', typeof stopPanel)
+if (typeof stopPanel === 'function') stopPanel()
+
 if (failed) {
   console.log(`Performance-Pruefungen rot: ${failed} FAIL`)
   process.exitCode = 1

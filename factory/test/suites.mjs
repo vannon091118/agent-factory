@@ -63,7 +63,7 @@ export const EXPECTED = {
   weightsDecay: 16,
   pathsGuard: 17,
   projection: 13,
-  performance: 11,
+  performance: 13,
   progression: 23,
   patchesApi: 22,
   rotation: 9,

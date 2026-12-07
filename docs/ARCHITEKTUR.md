@@ -122,6 +122,17 @@ alle Bewegungen, und der Paketlauf bleibt aus, solange Effekte aus sind.
 Versteckte Tabs pausieren außerdem das Polling (`factory/ui/boot.js`),
 nach der Rückkehr wird sofort nachgeladen.
 
+Die Werkbank (Taste 6) ist das sichtbare Prüfpanel dieser Stufen: ein
+Overlay über dem Dock, das Stufe, Tab-Sichtbarkeit, Bewegung, Long Tasks,
+laufende Animationen, Heap und eine FPS-Probe zeigt. Sie zeichnet die ersten
+sechs Zeilen sofort und reicht die Bildrate nach, weil die Probe einen
+sichtbaren Tab braucht; `mountPanel` gibt eine Stop-Funktion zurück, damit
+ein Remount keinen Tick hinterlässt. `hidden` ist global als `display:none`
+festgenagelt — vorher überschrieb `.panel { display:flex }` das Attribut, und
+die Werkbank hing als 3-px-Streifen in einer Rasterzeile, die es nicht gab.
+Die Teamleiste füllt ihr aufgeklapptes Detail aus dem zuletzt gezeichneten
+Status, statt auf den nächsten Poll zu warten.
+
 
 ## 4. Nahtstellen: Hooks statt Rückimporte
 

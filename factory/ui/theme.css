@@ -1,3 +1,8 @@
+/* `hidden` ist ein Zustand, keine Empfehlung: ohne diese Regel gewinnt jede
+   `display`-Deklaration (z.B. `.panel { display: flex }`) gegen das Attribut,
+   und ein „verstecktes“ Panel bleibt als 3-px-Streifen im Raster stehen. */
+[hidden] { display: none !important; }
+
 /* Leitstand — Warm Studio.
    Drei Stimmen: Mono traegt Daten und Fliesstext, Serif traegt Titel und
    grosse Zahlen, Mikro-Labels fluestern in Versalien. Farbe ist ein
@@ -1224,6 +1229,20 @@ html[data-visibility='hidden'] #bg-layer { display: none; }
 html[data-performance='spar'] #graph.studio-pulse .lantern-bulb.halo { animation: none; }
 
 /* --- Die Werkbank: das sichtbare Pruefpanel ------------------------------ */
+/* Sie liegt ausserhalb des Rasters: das Grid hat vier feste Zeilen, ein
+   fuenftes Kind haette dort keinen Platz und wuerde auf Border-Hoehe
+   schrumpfen. Als Diagnose-Overlay ueber dem Dock kostet sie nichts, solange
+   sie zu ist, und ist als Panel lesbar, sobald Taste 6 sie oeffnet. */
+.perf {
+  position: fixed;
+  right: calc(var(--pad) + 2px);
+  bottom: calc(var(--dock-h) + 16px);
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(52vh, 460px);
+  z-index: 35;
+  overflow: auto;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
 .perf .perf-body { padding: 10px 15px 14px; display: grid; gap: 6px; }
 .perf-row {
   display: flex;
