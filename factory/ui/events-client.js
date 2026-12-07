@@ -1,0 +1,269 @@
+// Primaerer Live-Kanal ueber /api/events (SSE) mit /api/trace-Recovery,
+// Deduplizierung, Reihenfolge, exponentiellem Backoff und Verbindungszustand
+// (live / stale / reconnecting / offline).
+
+export function normalizeEventEnvelope(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const id = Number(raw.id)
+  if (!Number.isFinite(id) || id <= 0) return null
+  const payload = raw.payload && typeof raw.payload === 'object' ? raw.payload : raw
+  const refs = raw.refs && typeof raw.refs === 'object' ? raw.refs : {
+    ...(raw.jobId ? { jobId: String(raw.jobId) } : {}),
+    ...(raw.parentId ? { parentId: String(raw.parentId) } : {}),
+    ...(raw.agentId ? { agentId: String(raw.agentId) } : {}),
+    ...(raw.threadId ? { threadId: String(raw.threadId) } : {}),
+    ...(raw.missionId ? { missionId: String(raw.missionId) } : {}),
+    ...(raw.sessionId ? { sessionId: String(raw.sessionId) } : {}),
+    ...(raw.role ? { role: String(raw.role) } : {}),
+  }
+  return {
+    ...raw,
+    schemaVersion: Number(raw.schemaVersion || 1),
+    id,
+    t: String(raw.t || ''),
+    type: String(raw.type || 'unknown'),
+    source: String(raw.source || String(raw.type || 'daemon').split('.')[0]),
+    refs,
+    payload,
+  }
+}
+
+export function createEventsClient({
+  api,
+  EventSourceCtor = globalThis.EventSource,
+  onEvent,
+  onConnectionChange,
+  onGapRecovered,
+  staleMs = 20000,
+  baseBackoffMs = 1000,
+  maxBackoffMs = 15000,
+} = {}) {
+  const seenIds = new Set()
+  const seenOrder = []
+  const MAX_SEEN = 2000
+
+  let lastEventId = 0
+  let source = null
+  let stopped = true
+  let reconnectAttempts = 0
+  let reconnectTimer = null
+  let staleTimer = null
+  let recovering = false
+  let flushingPending = false
+  const pendingLive = new Map()
+  let lastActivityAt = 0
+  let connState = 'reconnecting'
+  let connError = null
+
+  const setConnection = (nextState, error = null) => {
+    if (connState === nextState && connError === error) return
+    connState = nextState
+    connError = error
+    onConnectionChange?.({
+      state: connState,
+      error: connError,
+      lastEventId,
+      reconnectAttempts,
+      lastActivityAt,
+    })
+  }
+
+  const rememberId = (id) => {
+    if (seenIds.has(id)) return false
+    seenIds.add(id)
+    seenOrder.push(id)
+    while (seenOrder.length > MAX_SEEN) {
+      const oldest = seenOrder.shift()
+      if (oldest !== undefined) seenIds.delete(oldest)
+    }
+    return true
+  }
+
+  const deliverBatch = (list = []) => {
+    const normalized = list
+      .map(normalizeEventEnvelope)
+      .filter(Boolean)
+      .sort((a, b) => a.id - b.id)
+    const delivered = []
+    for (const ev of normalized) {
+      if (!rememberId(ev.id)) continue
+      if (ev.id > lastEventId) lastEventId = ev.id
+      delivered.push(ev)
+      onEvent?.(ev)
+    }
+    return delivered
+  }
+
+  const recoverSince = async (sinceId = lastEventId, limit = 200) => {
+    if (recovering || typeof api !== 'function') return []
+    recovering = true
+    try {
+      const query = sinceId > 0
+        ? `/api/trace?since=${encodeURIComponent(String(sinceId))}&limit=${limit}`
+        : `/api/trace?limit=${limit}`
+      const data = await api(query)
+      lastActivityAt = Date.now()
+      const delivered = deliverBatch(data?.events || [])
+      if (delivered.length) onGapRecovered?.(delivered)
+      if (!source && connState !== 'live') setConnection('live', null)
+      return delivered
+    } catch (error) {
+      setConnection(reconnectAttempts >= 2 ? 'offline' : 'stale', error?.message || 'Trace nicht erreichbar')
+      throw error
+    } finally {
+      recovering = false
+      if (pendingLive.size && !flushingPending) void flushPendingLive()
+    }
+  }
+
+  const armStaleWatch = () => {
+    if (staleTimer) clearInterval(staleTimer)
+    staleTimer = setInterval(() => {
+      if (stopped) return
+      if (connState === 'live' && lastActivityAt > 0 && Date.now() - lastActivityAt > staleMs) {
+        setConnection('stale', 'Keine Live-Ereignisse seit ' + Math.round(staleMs / 1000) + 's')
+      }
+    }, Math.min(5000, Math.max(1000, Math.round(staleMs / 3))))
+  }
+
+  const scheduleReconnect = (reason) => {
+    if (stopped || reconnectTimer) return
+    reconnectAttempts += 1
+    setConnection(reconnectAttempts >= 3 ? 'offline' : 'reconnecting', reason || 'Stream getrennt')
+    const delay = Math.min(maxBackoffMs, baseBackoffMs * (2 ** Math.min(reconnectAttempts - 1, 4)))
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null
+      if (!stopped) connectStream()
+    }, delay)
+  }
+
+  const flushPendingLive = async () => {
+    if (flushingPending || stopped) return
+    flushingPending = true
+    try {
+      while (!stopped && pendingLive.size) {
+        for (const id of pendingLive.keys()) {
+          if (id <= lastEventId || seenIds.has(id)) pendingLive.delete(id)
+        }
+        if (!pendingLive.size) break
+        const nextId = Math.min(...pendingLive.keys())
+        if (lastEventId === 0 || nextId === lastEventId + 1) {
+          const next = pendingLive.get(nextId)
+          pendingLive.delete(nextId)
+          deliverBatch([next])
+          continue
+        }
+        // Spaetere Events bleiben gepuffert, bis die fehlenden IDs aus SQLite
+        // nachgeladen wurden. Die UI sieht niemals 5 vor 4.
+        const before = lastEventId
+        try {
+          await recoverSince(lastEventId, Math.max(200, nextId - lastEventId))
+        } catch {
+          break
+        }
+        if (lastEventId === before) break
+      }
+    } finally {
+      flushingPending = false
+    }
+  }
+
+  const handleStreamEvent = (raw) => {
+    lastActivityAt = Date.now()
+    reconnectAttempts = 0
+    setConnection('live', null)
+    const ev = normalizeEventEnvelope(raw)
+    if (!ev || ev.id <= lastEventId || seenIds.has(ev.id)) return
+    if (pendingLive.size >= MAX_SEEN) {
+      setConnection('stale', 'Live-Puffer voll; Trace-Recovery erforderlich')
+      return
+    }
+    pendingLive.set(ev.id, ev)
+    void flushPendingLive()
+  }
+
+  const connectStream = () => {
+    if (stopped) return
+    if (typeof EventSourceCtor !== 'function') {
+      setConnection('stale', 'EventSource im Client nicht verfuegbar (Polling-Fallback)')
+      return
+    }
+    if (source) {
+      try { source.close() } catch {}
+      source = null
+    }
+    const url = lastEventId > 0
+      ? `/api/events?since=${encodeURIComponent(String(lastEventId))}`
+      : '/api/events'
+    const es = new EventSourceCtor(url)
+    source = es
+    es.addEventListener('ready', (msg) => {
+      lastActivityAt = Date.now()
+      reconnectAttempts = 0
+      setConnection('live', null)
+      try {
+        const info = JSON.parse(msg?.data || '{}')
+        if (Number(info.latestId || 0) > lastEventId) {
+          void recoverSince(lastEventId).catch(() => {})
+        }
+      } catch {}
+    })
+    es.onmessage = (msg) => {
+      try {
+        handleStreamEvent(JSON.parse(msg.data))
+      } catch {}
+    }
+    es.onerror = () => {
+      if (source === es) {
+        try { es.close() } catch {}
+        source = null
+      }
+      scheduleReconnect('Event-Stream unterbrochen')
+    }
+  }
+
+  const start = async () => {
+    stopped = false
+    setConnection('reconnecting', null)
+    armStaleWatch()
+    try {
+      await recoverSince(0, 120)
+    } catch {}
+    connectStream()
+  }
+
+  const stop = () => {
+    stopped = true
+    if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
+    if (staleTimer) { clearInterval(staleTimer); staleTimer = null }
+    if (source) {
+      try { source.close() } catch {}
+      source = null
+    }
+  }
+
+  const markPollResult = (ok, errorMessage = null) => {
+    if (ok) {
+      lastActivityAt = Date.now()
+      if (!source && typeof EventSourceCtor !== 'function') {
+        setConnection('live', null)
+      } else if (connState === 'offline' && source) {
+        setConnection('reconnecting', null)
+      }
+      return
+    }
+    setConnection(source ? 'stale' : 'offline', errorMessage || 'Statusabfrage fehlgeschlagen')
+  }
+
+  return {
+    start,
+    stop,
+    recoverSince,
+    deliverBatch,
+    handleStreamEvent,
+    markPollResult,
+    getLastEventId: () => lastEventId,
+    setLastEventId: (id) => { lastEventId = Math.max(0, Number(id) || 0) },
+    getState: () => ({ state: connState, error: connError, lastEventId, reconnectAttempts }),
+  }
+}
