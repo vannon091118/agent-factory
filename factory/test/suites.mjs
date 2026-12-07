@@ -32,7 +32,7 @@ export const EXPECTED = {
   cancelLedger: 8,
   routeProvenance: 8,
   releaseLock: 10,
-  auth: 17,
+  auth: 18,
   routingMetrics: 12,
   rpmWindow: 12,
   missionMarkers: 16,
@@ -44,6 +44,7 @@ export const EXPECTED = {
   delegation: 39,
   patches: 67,
   graph: 22,
+  events: 10,
   patchesApi: 22,
   rotation: 9,
   docker: 8,
@@ -108,6 +109,8 @@ export const NATIVE_SUITES = [
   { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92 },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95 },
+  // P2: SQLite-Trace, SSE-Replay, Client-Dedupe und Gap-Recovery.
+  { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 900 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
