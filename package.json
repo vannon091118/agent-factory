@@ -67,10 +67,11 @@
     "test:idle-channel": "node factory/test/idle-channel.mjs",
     "test:delegation": "node factory/test/delegation-loop.mjs",
     "pipeline:docker": "node factory/test/pipeline-docker.mjs",
-    "demo": "node factory/test/demo.mjs"
+    "demo": "node factory/test/demo.mjs",
+    "test:events": "node factory/test/events-pipeline.mjs"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=22.5.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1"
