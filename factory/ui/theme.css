@@ -367,6 +367,29 @@ main {
 .trace { grid-area: trace; }
 .routes { grid-area: routes; }
 
+.event-connection {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: auto;
+  color: var(--dim);
+  font: var(--fw-2) var(--fs-label)/1 var(--mono);
+  letter-spacing: var(--track-data);
+  white-space: nowrap;
+}
+.event-connection::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px rgba(168, 158, 144, 0.12);
+}
+.event-connection[data-state="live"] { color: var(--mint); }
+.event-connection[data-state="stale"] { color: var(--warn); }
+.event-connection[data-state="offline"] { color: var(--bad); }
+.event-connection[data-state="reconnecting"] { color: var(--dim); }
+
 .phead {
   display: flex; align-items: center; gap: 12px;
   padding: 10px 15px;
