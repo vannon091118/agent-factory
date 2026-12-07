@@ -163,6 +163,25 @@ const REPORT_TOOL_DEF = {
   },
 }
 
+// Verdraengte Notizen sind nicht verloren. Der Digest nennt ihre IDs; dieses
+// Werkzeug liest sie vollstaendig nach — inklusive archivierter Eintraege.
+const READ_NOTE_TOOL_DEF = {
+  type: 'function',
+  function: {
+    name: 'read_session_note',
+    description: 'Liest eine Session-Notiz vollstaendig, auch wenn sie aus dem Digest verdraengt und archiviert wurde. Mit offset/limit zeichenweise nachladbar (limit 500-20000, Default 4000). Verweigerung: Notiz unbekannt, keine Session am aufrufenden Job oder Notiz aus einer fremden Session.',
+    parameters: {
+      type: 'object',
+      properties: {
+        note_id: { type: 'string', description: 'ID der Notiz aus dem Digest-Marker' },
+        offset: { type: 'integer', description: 'Zeichenoffset ab 0' },
+        limit: { type: 'integer', description: 'Maximale Zeichen (Standard 4000)' },
+      },
+      required: ['note_id'],
+    },
+  },
+}
+
 // Das vollstaendige Ergebnis eines Kindes bleibt ladbar, auch wenn es nicht in
 // das Prompt-Budget gepasst hat. Kein stiller Informationsverlust.
 const READ_RESULT_TOOL_DEF = {
@@ -185,6 +204,9 @@ const READ_RESULT_TOOL_DEF = {
 export function toolDefsFor(role = '') {
   const roleName = String(role).toLowerCase()
   const defs = WRITE_ROLES.has(roleName) ? [...TOOL_DEFS, ...WRITE_TOOL_DEFS] : [...TOOL_DEFS]
+  // Jede Rolle darf nachlesen, was aus ihrem Digest gefallen ist — nicht nur
+  // Manager. Die Session-Pruefung sitzt im Handler, nicht in der Rollenliste.
+  defs.push(READ_NOTE_TOOL_DEF)
   if (roleName === 'test-agent') defs.push(TEST_TOOL_DEF)
   if (MANAGER_ROLES.has(roleName)) {
     defs.push({

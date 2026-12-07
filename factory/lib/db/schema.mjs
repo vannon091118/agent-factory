@@ -244,6 +244,9 @@ db.exec(`
     source TEXT,
     trust REAL,
     revision INTEGER,
+    -- Verdraengung ist ein Zustand, kein Loeschen: die Notiz bleibt lesbar,
+    -- zaehlt aber nicht mehr ins Budget und nicht in den Digest.
+    archived_at TEXT,
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS session_notes_session ON session_notes(session_id, weight, created_at);

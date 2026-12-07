@@ -26,7 +26,10 @@ function normalizeBudget(value) {
 
 function sessionFromRow(row) {
   if (!row) return null
-  const notes = get('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS bytes FROM session_notes WHERE session_id = ?', row.id)
+  const notes = get(
+    'SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS bytes FROM session_notes WHERE session_id = ? AND archived_at IS NULL',
+    row.id,
+  )
   const jobs = get('SELECT COUNT(*) AS n FROM jobs WHERE session_id = ?', row.id)
   return {
     id: row.id,
@@ -110,9 +113,13 @@ export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
     MAX_DIGEST_BYTES,
   ))
   let header = `SESSION ${row.name}${row.project ? ` · ${row.project}` : ''}${row.workspace ? ` · WORKSPACE ${row.workspace}` : ''} · Budget ${limit} B`
-  if (Buffer.byteLength(header, 'utf8') > limit) {
+  // Reserve fuer den Drop-Marker: ein Header, der das Budget allein fuellt,
+  // wuerde den Marker still verdraengen — dann fehlt die Zahl, die den
+  // Verlust erklaert. Lieber ein kuerzerer Header als ein unsichtbarer Verlust.
+  const markerReserve = 140
+  if (Buffer.byteLength(header, 'utf8') > limit - markerReserve) {
     header = Buffer.from(header, 'utf8')
-      .subarray(0, Math.max(0, limit - 12))
+      .subarray(0, Math.max(0, limit - markerReserve - 1))
       .toString('utf8')
   }
   const parts = [header]
@@ -126,7 +133,8 @@ export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
   // eine Definition fuer diesen Rang (weighting.mjs).
   const now = Date.now()
   const ranked = all(
-    'SELECT role, body, weight, created_at FROM session_notes WHERE session_id = ?',
+    `SELECT id, role, body, weight, created_at FROM session_notes
+      WHERE session_id = ? AND archived_at IS NULL`,
     id,
   ).map((note) => {
     const created = Date.parse(note.created_at)
@@ -139,17 +147,36 @@ export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
       }),
     }
   }).sort((a, b) => b.score - a.score || Number(b.weight) - Number(a.weight) || String(a.created_at).localeCompare(String(b.created_at)))
+  const droppedNotes = []
   for (const note of ranked) {
     const line = `- [${note.role} w=${Number(note.weight).toFixed(2)}] ${note.body}`
     const bytes = Buffer.byteLength(line, 'utf8') + 1
     if (used + bytes > limit) {
       dropped += 1
       if (Number(note.weight) >= 0.8) droppedHigh += 1
+      droppedNotes.push({ id: note.id, role: note.role, weight: Number(note.weight) })
       continue
     }
     parts.push(line)
     used += bytes
     notes += 1
+  }
+  // Ein verworfener Block ohne Kennung ist ein stiller Verlust. Der Marker
+  // nennt Zahl und IDs und passt sich dem Budget an — die Zahl bleibt immer.
+  if (dropped > 0) {
+    const ids = droppedNotes.map((note) => note.id)
+    const build = (list) => {
+      const more = list.length < dropped ? `, +${dropped - list.length} weitere` : ''
+      const suffix = list.length ? ` (ids: ${list.join(', ')}${more})` : ''
+      return `[ausgelassen: ${dropped} Notiz(en)${suffix} — per read_session_note nachlesbar]`
+    }
+    let marker = build(ids)
+    while (used + Buffer.byteLength(marker, 'utf8') + 1 > limit && ids.length > 0) {
+      ids.pop()
+      marker = build(ids)
+    }
+    parts.push(marker)
+    used += Buffer.byteLength(marker, 'utf8') + 1
   }
   return {
     text: parts.join('\n'),
@@ -157,6 +184,7 @@ export function sessionDigest(id, limitBytes = MAX_DIGEST_BYTES) {
     budget: limit,
     dropped,
     droppedHigh,
+    droppedIds: droppedNotes.map((note) => note.id),
     notes,
     missing: false,
   }
@@ -173,6 +201,7 @@ export function digestTracePayload(digest = {}, { sessionId = null, jobId = null
     notes: Math.max(0, Number(digest.notes) || 0),
     dropped: Math.max(0, Number(digest.dropped) || 0),
     droppedHigh: Math.max(0, Number(digest.droppedHigh) || 0),
+    droppedIds: Array.isArray(digest.droppedIds) ? digest.droppedIds.slice(0, 50) : [],
     bytes: Math.max(0, Number(digest.bytes) || 0),
     budget: Math.max(0, Number(digest.budget) || 0),
     missing: digest.missing === true,
@@ -229,23 +258,50 @@ export function rebudgetSession(id, { budgetBytes = null, modelContextWindow = n
 
 function pruneSession(id) {
   const row = get('SELECT budget_bytes FROM sessions WHERE id = ?', id)
-  if (!row) return
+  if (!row) return { archived: 0 }
   const budget = Number(row.budget_bytes) || DEFAULT_BUDGET
-  let total = Number(get('SELECT COALESCE(SUM(bytes), 0) AS bytes FROM session_notes WHERE session_id = ?', id)?.bytes || 0)
-  // The hard budget is the contract. Do not stop after an arbitrary number of
-  // notes; every victim has bytes, so each DELETE strictly reduces the total.
-  while (total > budget) {
-    const victim = get(
-      'SELECT id, bytes FROM session_notes WHERE session_id = ? ORDER BY weight ASC, created_at ASC, rowid ASC LIMIT 1',
-      id,
-    )
-    if (!victim) break
-    run('DELETE FROM session_notes WHERE id = ?', victim.id)
+  const now = Date.now()
+  const rows = all(
+    `SELECT id, bytes, weight, created_at, body FROM session_notes
+      WHERE session_id = ? AND archived_at IS NULL`,
+    id,
+  )
+  let total = rows.reduce((sum, note) => sum + Number(note.bytes || 0), 0)
+  // Verdraengt wird, wer den geringsten noteScore hat — nicht, wer zufaellig
+  // das kleinste Gewicht traegt. Archiviert, nicht geloescht: die Notiz bleibt
+  // per read_session_note nachlesbar, sonst waere der Drop-Marker eine Lüge.
+  const ranked = rows.map((note) => {
+    const created = Date.parse(note.created_at)
+    return {
+      ...note,
+      score: noteScore({
+        weight: note.weight,
+        ageMs: Number.isFinite(created) ? now - created : 0,
+        hasEvidence: / \| \S/.test(String(note.body || '')),
+      }),
+    }
+  }).sort((a, b) => a.score - b.score || Number(a.weight) - Number(b.weight) || String(a.created_at).localeCompare(String(b.created_at)))
+  let archived = 0
+  for (const victim of ranked) {
+    if (total <= budget) break
+    run('UPDATE session_notes SET archived_at = ? WHERE id = ? AND archived_at IS NULL', nowIso(), victim.id)
     total -= Number(victim.bytes || 0)
+    archived += 1
   }
+  return { archived }
 }
 
-export function recordSessionNote({ sessionId, jobId = null, role, contract = null, status = '', weight = null } = {}) {
+export function recordSessionNote({
+  sessionId,
+  jobId = null,
+  role,
+  contract = null,
+  status = '',
+  weight = null,
+  source = null,
+  trust = null,
+  revision = null,
+} = {}) {
   if (!sessionId || !get('SELECT 1 AS x FROM sessions WHERE id = ?', sessionId)) return null
   const evidence = Array.isArray(contract?.evidence)
     ? contract.evidence.slice(0, 3).map((entry) => {
@@ -262,9 +318,23 @@ export function recordSessionNote({ sessionId, jobId = null, role, contract = nu
     : statusWeight(status)
   const id = newId('note')
   const at = nowIso()
+  // Herkunft ist Zustand: eine Notiz ohne Quelle ist spaeter nicht mehr von
+  // einer Behauptung zu unterscheiden. `revision` bindet sie an den Auftrag.
+  const noteSource = String(source ?? role ?? 'agent').slice(0, 120)
+  // `null` ist keine 0: Number(null) ist 0, und eine fehlende Angabe haette
+  // jede Notiz als maximal unserioes gespeichert. Fehlt der Wert, gilt das
+  // berechnete Notizgewicht.
+  const noteTrust = trust === null || trust === undefined || trust === '' || !Number.isFinite(Number(trust))
+    ? noteWeight
+    : Math.max(0, Math.min(1, Number(trust)))
+  const noteRevision = Number.isFinite(Number(revision ?? contract?.revision))
+    ? Number(revision ?? contract?.revision)
+    : null
   tx(() => {
     run(
-      'INSERT INTO session_notes(id, session_id, job_id, role, body, weight, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      `INSERT INTO session_notes(id, session_id, job_id, role, body, weight, bytes,
+         source, trust, revision, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id,
       sessionId,
       jobId,
@@ -272,12 +342,27 @@ export function recordSessionNote({ sessionId, jobId = null, role, contract = nu
       body,
       noteWeight,
       Buffer.byteLength(body, 'utf8'),
+      noteSource,
+      noteTrust,
+      noteRevision,
       at,
     )
     pruneSession(sessionId)
     run('UPDATE sessions SET updated_at = ? WHERE id = ?', at, sessionId)
   })
   return get('SELECT * FROM session_notes WHERE id = ?', id)
+}
+
+// Lesen nach dem Drop: die Notiz bleibt in SQLite, auch wenn sie aus dem
+// Digest verdraengt wurde. Die Session-Pruefung ist Pflicht, sonst waere die
+// ID ein Zugang zu fremdem Kontext.
+export function readSessionNote(id, { sessionId = null } = {}) {
+  const noteId = String(id || '')
+  const row = noteId ? get('SELECT * FROM session_notes WHERE id = ?', noteId) : null
+  if (!row || !sessionId || row.session_id !== String(sessionId)) {
+    throw Object.assign(new Error('Notiz unbekannt oder fremde Session'), { code: 'not_found' })
+  }
+  return row
 }
 
 export function sessionCount() {

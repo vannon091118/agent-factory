@@ -18,7 +18,7 @@ const NEW_COLUMNS = {
   missions: ['scope', 'acceptance', 'revision', 'stall_at', 'replan_pending'],
   mission_stages: ['report', 'started_at'],
   events: ['status', 'attempts', 'next_at', 'handler', 'dedupe_key', 'correlation_id'],
-  session_notes: ['source', 'trust', 'revision'],
+  session_notes: ['source', 'trust', 'revision', 'archived_at'],
 }
 
 const NEW_TABLES = ['mission_steps', 'mission_revisions', 'escalations', 'batches', 'workspace_locks', 'recoveries']

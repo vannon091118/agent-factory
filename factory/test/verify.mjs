@@ -49,7 +49,7 @@ const EXPECTED = {
   e2e: 80,
   models: 62,
   modelsUi: 35,
-  weights: 40,
+  weights: 41,
   fallback: 6,
   keyless: 7,
   cooldown: 4,
@@ -79,6 +79,7 @@ const EXPECTED = {
   mission: 29,
   inbox: 14,
   uiErrors: 5,
+  contextLifecycle: 18,
   delegation: 39,
   patches: 67,
   graph: 22,
@@ -88,7 +89,7 @@ const EXPECTED = {
   empty: 1,
 }
 
-const counts = { domain: 0, release: 0, releaseApi: 0, responsive: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0, fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0, exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0, auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0, pumpGuard: 0, jobContract: 0, outbox: 0, transitions: 0, plan: 0, uiDrawer: 0, schema: 0, uiErrors: 0, releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, inbox: 0, delegation: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
+const counts = { domain: 0, release: 0, releaseApi: 0, responsive: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0, fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0, exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0, auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0, pumpGuard: 0, jobContract: 0, outbox: 0, transitions: 0, plan: 0, uiDrawer: 0, schema: 0, uiErrors: 0, contextLifecycle: 0, releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, inbox: 0, delegation: 0, patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0 }
 // Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
 // Gesamtsumme an einer Stelle berechnet wird und nicht in Prosa vier Zahlen hat.
 const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
@@ -454,6 +455,13 @@ if (uiErrors.pass !== EXPECTED.uiErrors || uiErrors.fail !== 0) {
 } else {
   counts.uiErrors = uiErrors.pass
 }
+const contextLifecycle = run('context-lifecycle', 'context-lifecycle.mjs', process.env, 180000)
+if (contextLifecycle.pass !== EXPECTED.contextLifecycle || contextLifecycle.fail !== 0) {
+  console.error(`Verifikation context-lifecycle: erwartet ${EXPECTED.contextLifecycle} PASS, war ${contextLifecycle.pass} PASS/${contextLifecycle.fail} FAIL`)
+  failed = true
+} else {
+  counts.contextLifecycle = contextLifecycle.pass
+}
 const schema = run('schema', 'schema-freeze.mjs', process.env, 120000)
 if (schema.pass !== EXPECTED.schema || schema.fail !== 0) {
   console.error(`Verifikation schema: erwartet ${EXPECTED.schema} PASS, war ${schema.pass} PASS/${schema.fail} FAIL`)
@@ -572,7 +580,7 @@ if (!wantsDocker && !dockerOnly) {
 }
 
 console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} weights=${part(counts.weights, EXPECTED.weights)} fallback=${part(counts.fallback, EXPECTED.fallback)} keyless=${part(counts.keyless, EXPECTED.keyless)} cooldown=${part(counts.cooldown, EXPECTED.cooldown)} ledger=${part(counts.ledger, EXPECTED.ledger)} advance=${part(counts.contractAdvance, EXPECTED.contractAdvance)} gate=${part(counts.gate, EXPECTED.gate)} exhausted=${part(counts.exhausted, EXPECTED.exhausted)} orphan=${part(counts.missionOrphan, EXPECTED.missionOrphan)} cancel=${part(counts.cancelLedger, EXPECTED.cancelLedger)} provenance=${part(counts.routeProvenance, EXPECTED.routeProvenance)} releaseLock=${part(counts.releaseLock, EXPECTED.releaseLock)} auth=${part(counts.auth, EXPECTED.auth)} metrics=${part(counts.routingMetrics, EXPECTED.routingMetrics)} rpm=${part(counts.rpmWindow, EXPECTED.rpmWindow)} markers=${part(counts.missionMarkers, EXPECTED.missionMarkers)} jobInput=${part(counts.jobInput, EXPECTED.jobInput)} releaseApprove=${part(counts.releaseApprove, EXPECTED.releaseApprove)} patches=${part(counts.patches, EXPECTED.patches)} graph=${part(counts.graph, EXPECTED.graph)} patchesApi=${part(counts.patchesApi, EXPECTED.patchesApi)} rotation=${part(counts.rotation, EXPECTED.rotation)} responsive=${part(counts.responsive, EXPECTED.responsive)}`)
-console.log(`SUMMARY  jobContract=${part(counts.jobContract, EXPECTED.jobContract)} outbox=${part(counts.outbox, EXPECTED.outbox)} transitions=${part(counts.transitions, EXPECTED.transitions)} plan=${part(counts.plan, EXPECTED.plan)} uiDrawer=${part(counts.uiDrawer, EXPECTED.uiDrawer)} uiErrors=${part(counts.uiErrors, EXPECTED.uiErrors)} schema=${part(counts.schema, EXPECTED.schema)}`)
+console.log(`SUMMARY  jobContract=${part(counts.jobContract, EXPECTED.jobContract)} outbox=${part(counts.outbox, EXPECTED.outbox)} transitions=${part(counts.transitions, EXPECTED.transitions)} plan=${part(counts.plan, EXPECTED.plan)} uiDrawer=${part(counts.uiDrawer, EXPECTED.uiDrawer)} uiErrors=${part(counts.uiErrors, EXPECTED.uiErrors)} context=${part(counts.contextLifecycle, EXPECTED.contextLifecycle)} schema=${part(counts.schema, EXPECTED.schema)}`)
 console.log(`SUMMARY  sessionApi=${part(counts.sessionApi, EXPECTED.sessionApi)} pumpGuard=${part(counts.pumpGuard, EXPECTED.pumpGuard)} idle=${part(counts.idleChannel, EXPECTED.idleChannel)} mission=${part(counts.mission, EXPECTED.mission)} inbox=${part(counts.inbox, EXPECTED.inbox)} delegation=${part(counts.delegation, EXPECTED.delegation)}`)
 console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
 // Erwartete native Summe = alle Teile, die ohne Docker laufen, plus die zwei

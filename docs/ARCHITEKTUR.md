@@ -153,15 +153,18 @@ Der Rollenaufbau läuft seit PR #26 über `planSystemPrompt()`
 (`lib/weighting.mjs`): **P0 Contract, P1 Rollenauftrag, P2 Skills**, Auswahl und
 Reihenfolge über `promptPlan()`. Budget über `config.promptBudgetTokens`
 (`FACTORY_PROMPT_BUDGET_TOKENS`); ungesetzt heißt unbegrenzt, dann verwirft der
-Plan nichts. **P3** (Board, Kontext, Historie) bleibt im User-Prompt: seine
-Größe hängt am Restbudget, das wiederum an den Systemprompt-Bytes hängt — eine
-Budgetierung dort wäre ein Zirkel, keine Verbesserung.
+Plan nichts. **Board- und Session-Kontext sind keine Prompt-Tier:** sie liegen im
+User-Prompt und werden dort über `sessionDigest`-Bytes und
+`capabilityInputBytes` gegen das Modell-Input-Budget gekappt. Eine vierte
+(`P3`) Tier dafür wäre ein zweites Budget für dieselbe Größe — sie wurde
+**gestrichen**, nicht scheinbar verdrahtet; `PROMPT_TIERS` hat drei Ebenen
+(P0 35 %, P1 35 %, P2 30 %).
 
-Deshalb führt `weightCoverage()` `prompt.budget` als **`partial`**, nicht als
-`connected`: P0/P1/P2 sind verdrahtet, P3 nicht. `factory/test/prompt-plan.mjs`
-leitet den erwarteten Status aus dem Quelltext ab (`planSystemPrompt({` im
-Orchestrator vorhanden, `tier: 'P3'` in `planSystemPrompt` nicht) und wird rot,
-sobald Behauptung und Code auseinanderlaufen.
+Deshalb führt `weightCoverage()` `prompt.budget` als **`connected`**: P0–P2
+laufen über `planSystemPrompt`/`promptPlan`, Kontext über den Digest. Der
+Quelltext-Test (`factory/test/prompt-plan.mjs`) leitet den Status aus
+`planSystemPrompt` ab und ist auf diesen Drei-Ebenen-Vertrag gezogen; er wird
+rot, sobald Behauptung und Code auseinanderlaufen.
 
 ## 6. Verträge, die ein Umbau nicht brechen darf
 

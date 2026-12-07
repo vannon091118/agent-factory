@@ -77,7 +77,7 @@ try {
   const derived = () => JSON.stringify(modelScores('orchestration').map((row) => ({ provider: row.provider, attempts: row.attempts, vector: row.vector, rejects: row.contractRejects })))
   const before = derived()
   rebuildModelScores()
-  ok('ledger.rebuild_idempotent', before === derived())
+  ok('ledger.rebuild_idempotent', before === derived(), before === derived() ? '' : `vorher=${before.slice(0, 400)} nachher=${derived().slice(0, 400)}`)
 
   // Inkrementell: ein neuer Job aktualisiert genau seine Zeile, ohne Rebuild.
   job('job-a4', { ms: 2000, tokens: 1000 })

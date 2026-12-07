@@ -102,7 +102,7 @@ for (const [table, defs] of [
     "status TEXT NOT NULL DEFAULT 'new'", 'attempts INTEGER NOT NULL DEFAULT 0',
     'next_at INTEGER', 'handler TEXT', 'dedupe_key TEXT', 'correlation_id TEXT',
   ]],
-  ['session_notes', ['source TEXT', 'trust REAL', 'revision INTEGER']],
+  ['session_notes', ['source TEXT', 'trust REAL', 'revision INTEGER', 'archived_at TEXT']],
 ]) {
   for (const def of defs) ensureColumn(table, def)
 }
