@@ -489,6 +489,11 @@ db.exec(`
     source_outjob_id TEXT,
     last_activated_at TEXT,
     activation_count INTEGER NOT NULL DEFAULT 0,
+    impact_weight REAL NOT NULL DEFAULT 1.0,
+    utility_score REAL NOT NULL DEFAULT 0.5,
+    avg_quality REAL NOT NULL DEFAULT 0.5,
+    avg_efficiency REAL NOT NULL DEFAULT 0.5,
+    eval_samples INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL,
     UNIQUE(agent_id, skill_key)
@@ -545,6 +550,44 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS skill_impulses_agent ON skill_impulses(agent_id, created_at);
   CREATE INDEX IF NOT EXISTS skill_impulses_job ON skill_impulses(job_id);
   CREATE INDEX IF NOT EXISTS skill_impulses_role ON skill_impulses(role, created_at);
+
+  -- Terminale Arbeit wird getrennt von XP bewertet. job_id ist der Replay-Schluessel.
+  CREATE TABLE IF NOT EXISTS agent_work_telemetry (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    job_id TEXT NOT NULL UNIQUE,
+    agent_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    task_domain TEXT NOT NULL DEFAULT '',
+    skillset_key TEXT NOT NULL DEFAULT '',
+    skill_ids TEXT NOT NULL DEFAULT '[]',
+    quality_score REAL NOT NULL DEFAULT 0.5,
+    efficiency_score REAL NOT NULL DEFAULT 0.5,
+    composite_score REAL NOT NULL DEFAULT 0.5,
+    xp_delta INTEGER NOT NULL DEFAULT 0,
+    tokens INTEGER NOT NULL DEFAULT 0,
+    duration_ms INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS agent_work_telemetry_agent ON agent_work_telemetry(agent_id, created_at);
+  CREATE INDEX IF NOT EXISTS agent_work_telemetry_role ON agent_work_telemetry(role, created_at);
+
+  -- Historische Skill-Sets: nur Kombinationen mit realen Aktivierungen werden bewertet.
+  CREATE TABLE IF NOT EXISTS skill_combo_stats (
+    agent_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    combo_key TEXT NOT NULL,
+    skill_names TEXT NOT NULL DEFAULT '[]',
+    samples INTEGER NOT NULL DEFAULT 0,
+    avg_quality REAL NOT NULL DEFAULT 0.5,
+    avg_efficiency REAL NOT NULL DEFAULT 0.5,
+    avg_composite REAL NOT NULL DEFAULT 0.5,
+    avg_xp_delta REAL NOT NULL DEFAULT 0,
+    combo_weight REAL NOT NULL DEFAULT 1.0,
+    last_job_id TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (agent_id, combo_key)
+  );
+  CREATE INDEX IF NOT EXISTS skill_combo_stats_weight ON skill_combo_stats(agent_id, combo_weight DESC);
 
   -- GitHub-Konnektor: genau eine Verbindung, kurzlebige OAuth-States und die
   -- verbundenen Repositories. Der Token liegt nur hier, nie im Trace.

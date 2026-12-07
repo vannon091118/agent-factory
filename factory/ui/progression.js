@@ -272,10 +272,37 @@ export function renderSkillPoolAkteMarkup(skillPool) {
   const skills = Array.isArray(skillPool.skills) ? skillPool.skills : []
   const prefs = Array.isArray(skillPool.preferredDirections) ? skillPool.preferredDirections : []
   const candidates = Array.isArray(skillPool.fusionCandidates) ? skillPool.fusionCandidates : []
+  const metrics = skillPool.workMetrics || {}
+  const trackedRuns = Math.max(0, Number(metrics.trackedRuns || 0))
+  const qualityPct = Math.round(Math.max(0, Math.min(1, Number(metrics.medianQuality ?? 0.5))) * 100)
+  const efficiencyPct = Math.round(Math.max(0, Math.min(1, Number(metrics.medianEfficiency ?? 0.5))) * 100)
+  const trendLabel = metrics.trendState === 'rising' ? 'steigend'
+    : metrics.trendState === 'declining' ? 'rückläufig'
+      : metrics.trendState === 'flat' ? 'stabil' : 'noch offen'
+  const combos = Array.isArray(skillPool.comboStats) ? skillPool.comboStats : []
 
   const prefBadges = prefs.map((d) =>
     '<span class="skill-dir-badge">' + esc(d.icon + ' ' + d.label) + '</span>',
   ).join('')
+
+  const metricsHtml = trackedRuns
+    ? '<div class="skill-learning-metrics" aria-label="Abgeleitete Agentenleistung">' +
+      '<div class="skill-learning-metric"><span>Messläufe</span><b>' + esc(String(trackedRuns)) + '</b></div>' +
+      '<div class="skill-learning-metric"><span>Qualitätsindikator</span><b>' + esc(String(qualityPct)) + '%</b></div>' +
+      '<div class="skill-learning-metric"><span>Effizienzindikator</span><b>' + esc(String(efficiencyPct)) + '%</b></div>' +
+      '<div class="skill-learning-metric"><span>Trend</span><b>' + esc(trendLabel) + '</b></div>' +
+      '</div>' +
+      '<div class="skill-learning-note">Abgeleitete Heuristik aus Jobstatus, Contract, Evidenz, Laufzeit und Tokenverbrauch. Keine menschliche Qualitätsbewertung.</div>'
+    : '<div class="skill-learning-empty">Leistungswerte entstehen aus abgeschlossenen Jobs. Vorher wird kein Skill künstlich bewertet.</div>'
+  const provenCombos = combos.filter((combo) => Number(combo.samples || 0) >= 2).slice(0, 3)
+  const comboHtml = provenCombos.length
+    ? '<div class="skill-combo-summary"><b>Bewährte Kombinationen</b><div class="skill-combo-list">' +
+      provenCombos.map((combo) =>
+        '<span class="skill-combo-pill">' + esc((combo.skillNames || []).join(' + ')) +
+        ' · ' + esc(String(Math.round(Number(combo.avgComposite || 0) * 100))) + '% · n=' +
+        esc(String(combo.samples)) + '</span>',
+      ).join('') + '</div></div>'
+    : ''
 
   const cardsHtml = Array.from({ length: capacity }, (_, idx) => {
     const sk = skills[idx]
@@ -339,6 +366,8 @@ export function renderSkillPoolAkteMarkup(skillPool) {
 
   return '<h2>Skill-Pool (' + used + ' / ' + capacity + ' Slots voll)</h2>' +
     (prefBadges ? '<div class="skill-dir-row">' + prefBadges + '</div>' : '') +
+    metricsHtml +
+    comboHtml +
     '<div class="skill-grid">' + cardsHtml + '</div>' +
     fusionHtml
 }

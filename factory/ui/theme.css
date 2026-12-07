@@ -1957,6 +1957,73 @@ html[data-performance="not"] #m-running.scheduler-counter-delta { animation: non
   border-color: rgba(215, 255, 63, 0.45);
   background: rgba(215, 255, 63, 0.1);
 }
+.skill-learning-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin: 8px 0 10px;
+}
+.skill-learning-metric {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+  padding: 7px 8px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-card);
+  background: rgba(255, 255, 255, 0.025);
+}
+.skill-learning-metric span {
+  color: var(--dim);
+  font-size: var(--fs-label);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.skill-learning-metric b {
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-data);
+  font-variant-numeric: var(--num-tabular);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.skill-learning-empty {
+  margin: 8px 0 10px;
+  padding: 8px 10px;
+  border: 1px dashed var(--hair);
+  border-radius: var(--r-card);
+  color: var(--dim);
+  font-size: var(--fs-label);
+}
+.skill-combo-summary {
+  display: grid;
+  gap: 7px;
+  margin: 0 0 12px;
+  padding: 9px 10px;
+  border: 1px solid var(--hair);
+  border-radius: var(--r-card);
+  background: rgba(255, 255, 255, 0.02);
+}
+.skill-combo-summary > b {
+  color: var(--butter);
+  font-size: var(--fs-label);
+}
+.skill-combo-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.skill-combo-pill {
+  max-width: 100%;
+  padding: 3px 7px;
+  border: 1px solid rgba(215, 255, 63, 0.18);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: var(--fs-label);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .skill-learning-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
 .skill-dir-row {
   display: flex;
   flex-wrap: wrap;

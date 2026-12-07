@@ -30,7 +30,7 @@ process.env.FACTORY_DATA_DIR = TMP
 process.env.FACTORY_DB = path.join(TMP, 'factory.db')
 
 const { run, all, get, closeDb } = await import('../lib/db.mjs')
-const { matchAndInjectSkillsForJob, recentSkillActivations, applyOutjobSkillResult, classifyWorkDomain, sanitizeSkillDirective } = await import('../lib/skills.mjs')
+const { matchAndInjectSkillsForJob, recentSkillActivations, applyOutjobSkillResult, classifyWorkDomain, sanitizeSkillDirective, recordAgentWorkTelemetry, computeAgentWorkMetrics, listAgentComboStats, buildSkillPoolView } = await import('../lib/skills.mjs')
 const {
   XP_RULES,
   calibrateLevelThresholds,
@@ -233,6 +233,72 @@ ok('progression.skill_activation_is_persisted_and_injected',
   JSON.parse(storedFollowup?.activated_skills || '[]').length === activationResult.activations.length,
   `activations=${activationRows.length}, injectedBytes=${activationResult.injectedText.length}`)
 
+// --- Empirische Skill-Telemetrie: isolierter Agent, echte SQLite-Transaktionen ---
+const telemetryAgentId = 'ag-ed-telemetry'
+run('INSERT INTO agents (id, role, owner, state, jobs, tokens, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+  telemetryAgentId, 'editor', 'test', 'pensioned', 0, 0, now)
+for (let index = 1; index <= 2; index += 1) {
+  run(`INSERT INTO agent_skills
+    (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work, level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, triggers, directive, animation_spec, crafted_by, created_at, updated_at)
+    VALUES (?, ?, 'editor', ?, ?, ?, '⊞', 'frontend', 'Telemetry-Fixture', 1, 0, 30, 0, 12, '[]', ?, ?, ?, '{}', 'test', ?, ?)`,
+    `skill-telemetry-fixture-${index}`, telemetryAgentId, `telemetry-skill-${index}`,
+    `Telemetry Skill ${index}`, `Tel${index}`, index - 1, JSON.stringify(['responsive-grid']),
+    'Nutze den fachlichen Hinweis am ursprünglichen Auftrag.', now, now)
+}
+const telemetrySkills = all('SELECT id, skill_key, name FROM agent_skills WHERE agent_id = ? ORDER BY slot_index', telemetryAgentId)
+  .map((skill) => ({ skillId: skill.id, skillKey: skill.skill_key, skillName: skill.name }))
+const telemetryLedgerBefore = Number(get('SELECT COUNT(*) AS n FROM progression_ledger')?.n || 0)
+const telemetrySkillCountBefore = Number(get('SELECT COUNT(*) AS n FROM agent_skills WHERE agent_id = ?', telemetryAgentId)?.n || 0)
+const telemetryJob = (id, startedAt, finishedAt, promptTokens) => ({
+  id, job_kind: 'work', agent_id: telemetryAgentId, role: 'editor',
+  state: 'complete', status: 'complete', exit: 0,
+  contract: JSON.stringify({ ok: true, evidence: [{ kind: 'test', ref: id }] }),
+  usage: JSON.stringify({ prompt_tokens: promptTokens, completion_tokens: 420 }),
+  result_preview: 'Responsive UI implementation completed with verified layout and regression evidence.',
+  activated_skills: JSON.stringify(telemetrySkills),
+  started_at: startedAt, finished_at: finishedAt, created_at: startedAt, trimmed: 0,
+})
+const telemetryOne = recordAgentWorkTelemetry(
+  telemetryJob('telemetry-job-1', '2026-12-06T15:20:00.000Z', '2026-12-06T15:20:12.000Z', 1200),
+  { agentId: telemetryAgentId, taskDomain: 'frontend', xpDelta: 12 },
+)
+const telemetryOneReplay = recordAgentWorkTelemetry(
+  telemetryJob('telemetry-job-1', '2026-12-06T15:20:00.000Z', '2026-12-06T15:20:12.000Z', 1200),
+  { agentId: telemetryAgentId, taskDomain: 'frontend', xpDelta: 12 },
+)
+const telemetryTwo = recordAgentWorkTelemetry(
+  telemetryJob('telemetry-job-2', '2026-12-06T15:21:00.000Z', '2026-12-06T15:21:18.000Z', 1500),
+  { agentId: telemetryAgentId, taskDomain: 'frontend', xpDelta: 10 },
+)
+const telemetryMetrics = computeAgentWorkMetrics(telemetryAgentId, 'editor')
+const telemetryCombos = listAgentComboStats(telemetryAgentId, 6)
+const telemetryPool = buildSkillPoolView(telemetryAgentId, 'editor', 2)
+const telemetryCancelled = recordAgentWorkTelemetry({
+  id: 'telemetry-job-cancelled', agent_id: telemetryAgentId, role: 'editor',
+  state: 'cancelled', status: 'cancelled', exit: 98,
+}, { agentId: telemetryAgentId })
+const telemetryOutjob = recordAgentWorkTelemetry({
+  id: 'telemetry-skill-outjob', agent_id: telemetryAgentId, role: 'editor',
+  job_kind: 'skill_outjob', state: 'complete', status: 'complete', exit: 0,
+}, { agentId: telemetryAgentId })
+const telemetrySkillRows = all('SELECT * FROM agent_skills WHERE agent_id = ?', telemetryAgentId)
+const telemetryLedgerAfter = Number(get('SELECT COUNT(*) AS n FROM progression_ledger')?.n || 0)
+ok('progression.telemetry_records_evidence_for_terminal_work',
+  telemetryOne?.inserted === true && telemetryOne.quality_score >= 0.9 &&
+  telemetryOne.composite_score >= 0.6 && JSON.parse(telemetryOne.skill_ids || '[]').length === 2,
+  `quality=${telemetryOne?.quality_score}, composite=${telemetryOne?.composite_score}, skills=${JSON.parse(telemetryOne?.skill_ids || '[]').length}`)
+ok('progression.telemetry_replay_is_idempotent_and_tracks_combinations',
+  telemetryOneReplay?.inserted === false && telemetryTwo?.inserted === true &&
+  telemetryMetrics.trackedRuns === 2 && telemetryCombos[0]?.samples === 2,
+  `runs=${telemetryMetrics.trackedRuns}, comboSamples=${telemetryCombos[0]?.samples || 0}`)
+ok('progression.telemetry_rolls_quality_into_skills',
+  telemetryPool.workMetrics.trackedRuns === 2 && telemetryPool.comboStats[0]?.samples === 2 &&
+  telemetrySkillRows.every((skill) => skill.eval_samples === 2 && skill.impact_weight >= 0.5 && skill.impact_weight <= 1.5),
+  `skills=${telemetrySkillRows.length}, combos=${telemetryPool.comboStats.length}`)
+ok('progression.telemetry_excludes_cancellations_and_outjobs_without_xp_or_pruning',
+  telemetryCancelled === null && telemetryOutjob === null &&
+  telemetryLedgerBefore === telemetryLedgerAfter && telemetrySkillRows.length === telemetrySkillCountBefore,
+  `ledger=${telemetryLedgerAfter}, skills=${telemetrySkillRows.length}`)
 const sourceJobForOutjob = get('SELECT * FROM jobs WHERE id = ?', 'job-ed-clean')
 const craftedOutjobSkill = applyOutjobSkillResult({
   outjob: { id: 'outjob-test-ed-1', finishedAt: '2026-12-06T15:11:00.000Z' },
@@ -502,6 +568,7 @@ try {
   const growthMarkup = teamGrowth(team)
   const detailMarkup = teamDetail(team)
   const dossierMarkup = renderProgressionAkteMarkup(httpAgent)
+  const telemetryPoolMarkup = renderSkillPoolAkteMarkup(telemetryPool)
   ok('progression.ui_team_strip_and_agent_dossier',
     editor?.level === 4 &&
     editor?.xp === 380 &&
@@ -531,7 +598,8 @@ try {
     skillStripMarkup.includes('skill-slot-bar') && skillStripMarkup.includes('data-slots-used') && skillStripMarkup.includes('skill-slot-box') &&
     skillStripMarkup.includes('is-activated') && customFxMarkup.includes('skill-custom-fx') &&
     renderSkillPoolAkteMarkup(afterFuseAgent.profile.skillPool).includes('skill-autofuse-toggle') &&
-    dossierMarkup.includes('skill-fx-preview'),
+    dossierMarkup.includes('skill-fx-preview') &&
+    telemetryPoolMarkup.includes('skill-learning-metrics') && telemetryPoolMarkup.includes('skill-combo-summary'),
     'Skill-Slots werden als SVG-Graph-Elemente gerendert')
   const layoutNodes = Array.from({ length: 6 }, (_, index) => ({ id: 'layout-' + index, role: 'layout-role-' + index }))
   const layout = computeDynamicLayout({
