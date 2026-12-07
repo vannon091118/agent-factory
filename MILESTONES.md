@@ -1591,3 +1591,22 @@ getrennt statt nur dokumentiert.
   waren sie unter vier parallelen Startern 18–38 s pro Suite (Netz-/Sync-Wartezeiten),
   im Gate also nicht haltbar. Der Volllauf bleibt rot, wo er es vorher war
   (`mission` ohne Git-Remote, `gh`/Chromium fehlen).
+
+## Dieser Auftrag: E2E aus dem Tiefenlauf gelöst (2026-12-07)
+
+Der Browserlauf gegen den echten Daemon war Teil der Tiefenabnahme und machte
+sie zu einem Sammellauf, in dem eine Zeile zwischen vierzig untergeht.
+
+- [x] **`selectSuites()` in `factory/test/suites.mjs`:** Gate = nur
+  `gate: true`; Tiefenabnahme = alles **außer** `e2e`; `--e2e` bzw.
+  `FACTORY_TEST_E2E=1` holt ihn ausdrücklich dazu. Reine Funktion, von der
+  Gate-Probe geprüft (`gate.deep_without_e2e`), damit die Auswahl nicht still
+  kippt.
+- [x] **Eigene Abnahme:** `npm run test:e2e` fährt den E2E-Lauf direkt;
+  `npm run test:deep:e2e` ist die Tiefenabnahme mit E2E. Im `SUMMARY` steht bei
+  der Tiefenabnahme `e2e` als `skip` plus eine Zeile, warum.
+- [x] **Doku:** README (Befehle und Stand), `factory/README.md` (Runner-Kette),
+  `todo.md` (aktueller Stand).
+- **Grenzen:** Der Tiefenlauf selbst ist **nicht** gefahren worden — er dauert
+  Minuten und ist per Definition manuell. Belegt ist die Auswahl (Probe) und der
+  E2E-Einzellauf als kontrollierter Benchmark.

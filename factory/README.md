@@ -534,10 +534,18 @@ Timeout per Aufruf. Was nicht ins Gate gehört, wird im `SUMMARY` als `skip`
 genannt, nicht als 0 verkauft.
 
 Alles andere ist die ausdrücklich manuelle Tiefenabnahme `npm run test:deep`
-(`verify.mjs --deep`): `e2e`, Modell-Pool inkl. Drawer-Code, die neun
-Rotationsfälle, Release-/Auth-/Session-/Delegationsstrecken, `hooks`,
-Missions-/Idle-Suiten, `job-input` und der Rotations-State-Selbsttest. Sie
-dauert Minuten und ist genau deshalb kein Gate. Dort laufen die Rotationsfälle
+(`verify.mjs --deep`): Modell-Pool inkl. Drawer-Code, die neun Rotationsfälle,
+Release-/Auth-/Session-/Delegationsstrecken, `hooks`, Missions-/Idle-Suiten,
+`job-input` und der Rotations-State-Selbsttest. Sie dauert Minuten und ist
+genau deshalb kein Gate.
+
+Der Browser-E2E-Lauf ist **kein** Teil der Tiefenabnahme: er schreibt seine
+eigene Zusammenfassung, fährt einen ganzen Arbeitsfluss gegen den echten Daemon
+und belegt als kontrollierter Benchmark (`npm run test:e2e`) mehr als eine Zeile
+zwischen vierzig anderen. Alternativ fährt ihn ein manueller Test-Turn und der
+Lauf wird am Log beurteilt. `npm run test:deep:e2e` (oder `--e2e`) nimmt ihn
+ausdrücklich in die Tiefenabnahme; im `SUMMARY` steht dann `e2e=80/80` statt
+`skip`. Dort laufen die Rotationsfälle
 isoliert ohne Sperre, weil jeder Fall per `FACTORY_TEST_CASE` eigenen State,
 eigene DB und einen freien Port bekommt; Sperren verhindern Kollisionen
 (`e2e`+`patch-api` teilen eine Temp-Wurzel, `delegation-loop`+`release-api`

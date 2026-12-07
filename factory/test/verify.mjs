@@ -39,6 +39,7 @@ import {
   SELF_SUITES,
   GATE_BUDGET_MS,
   GATE_SUITE_LIMIT_MS,
+  selectSuites,
 } from './suites.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -88,6 +89,13 @@ if (hookPath !== '.githooks') {
 let failed = false
 // Tiefenabnahme: ausdruecklich angefordert, nie Teil des 60-s-Gates.
 const deep = argv.includes('--deep') || process.env.FACTORY_TEST_DEEP === '1'
+// E2E ist eigene Abnahme: kontrollierter Benchmark (`npm run test:e2e`) oder
+// ein manueller Test-Turn, dessen Mitlesen das Log ist. In der Tiefenabnahme
+// laeuft er nur auf ausdruecklichen Wunsch.
+const e2eIncluded = argv.includes('--e2e') || process.env.FACTORY_TEST_E2E === '1'
+if (e2eIncluded && !deep) {
+  console.error('Hinweis: `--e2e` gilt nur mit `--deep`; das Gate faehrt nie den Browserlauf.')
+}
 // Startzeit des Gates fuer das Gesamtbudget. Nur der Gate-Lauf wird gemessen.
 const START_MS = Date.now()
 const budgetBreaches = []
@@ -348,11 +356,12 @@ function schedule(units, limit) {
   return [...units].sort((a, b) => (b.estMs || 0) - (a.estMs || 0) || a.index - b.index)
 }
 
-// Gate: nur Suiten mit `gate: true`, kein Rotationsblock. Tiefenabnahme: alles.
-// Der 60-s-Deckel gilt pro Teil nur im Gate; die Tiefenabnahme behaelt die
-// grosszuegigeren Timeouts aus `suites.mjs`, weil sie manuell gestartet wird.
+// Gate: nur Suiten mit `gate: true`, kein Rotationsblock. Tiefenabnahme: alles
+// ausser E2E (eigene Abnahme, `--e2e` holt ihn dazu). Der 60-s-Deckel gilt pro
+// Teil nur im Gate; die Tiefenabnahme behaelt die grosszuegigeren Timeouts aus
+// `suites.mjs`, weil sie manuell gestartet wird.
 function nativeUnits() {
-  const picked = deep ? NATIVE_SUITES : NATIVE_SUITES.filter((suite) => suite.gate)
+  const picked = selectSuites({ deep, e2e: e2eIncluded })
   const suites = picked.map((suite, index) => ({
     ...suite,
     timeoutMs: deep ? suite.timeoutMs : Math.min(suite.timeoutMs, GATE_SUITE_LIMIT_MS),
@@ -441,6 +450,9 @@ console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
 if (!deep && !dockerOnly) {
   const skipped = NATIVE_SUITES.filter((suite) => !suite.gate).length + ROTATION_CASES.length + 1
   console.log(`SUMMARY  deep=skip (${skipped} Teile nur mit \`npm run test:deep\`) · Gate ${GATE_SUITE_LIMIT_MS / 1000}s/Teil, ${GATE_BUDGET_MS / 1000}s gesamt`)
+}
+if (deep && !e2eIncluded) {
+  console.log('SUMMARY  e2e nicht gefahren — eigene Abnahme: `npm run test:e2e` (kontrollierter Benchmark) oder ein manueller Test-Turn, dessen Log gelesen wird; `--e2e` nimmt ihn in den Tiefenlauf')
 }
 console.log(`SUMMARY  time=${((Date.now() - START_MS) / 1000).toFixed(1)}s mode=${deep ? 'deep' : 'gate'}${ranDocker ? '+docker' : ''}`)
 console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)

@@ -3,6 +3,7 @@
 // Umgebungsluecke — das darf niemals "pass" werden.
 import assert from 'node:assert/strict'
 import { GAPS, decideGate, excusedGapExit, gapPassFloor, gapReason, isExcusedGapFail } from '../../../../factory/test/runner-gate.mjs'
+import { selectSuites } from '../../../../factory/test/suites.mjs'
 
 let failed = false
 function check(name, fn) {
@@ -208,6 +209,17 @@ check('budget_breach_is_fatal', () => {
   })
   assert.equal(result.failed, true)
   assert.match(result.line, /^GATE {4}fail: testzeit \(72 s > 60 s\)$/)
+})
+
+// v) E2E ist eigene Abnahme: die Tiefenabnahme laesst ihn weg, bis jemand ihn
+//    ausdruecklich anfordert; das Gate faehrt ihn nie.
+check('deep_without_e2e', () => {
+  const keys = selectSuites({ deep: true }).map((suite) => suite.key)
+  assert.equal(keys.includes('e2e'), false)
+  assert.equal(keys.length > 10, true)
+  assert.equal(selectSuites({ deep: false }).some((suite) => suite.key === 'e2e'), false)
+  assert.equal(selectSuites({ deep: true, e2e: true }).some((suite) => suite.key === 'e2e'), true)
+  assert.equal(selectSuites({ deep: false, e2e: true }).every((suite) => suite.gate), true)
 })
 
 process.exitCode = failed ? 1 : 0
