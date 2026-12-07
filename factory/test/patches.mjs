@@ -2,7 +2,8 @@
 // Docker: nur Dateien in temporaeren Roots. Die drei echten Bundles werden
 // ausschliesslich strukturell geladen — ihr Anwendungsstand ist nicht Teil
 // dieses Vertrags.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs'
+import { removeTree } from './lib/tmp-cleanup.mjs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -387,7 +388,7 @@ try {
         bundle.files.every((file) => typeof file.path === 'string' && (file.edits?.length || file.create !== undefined))))
   }
 } finally {
-  for (const root of roots) rmSync(root, { recursive: true, force: true })
+  for (const root of roots) await removeTree(root)
 }
 
 if (failed) {

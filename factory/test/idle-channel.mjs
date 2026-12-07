@@ -3,12 +3,13 @@
 // blockierte Mission muss unter neuem Scope fortsetzbar sein. Ohne diesen Test
 // haengt die teuerste neue Zeile allein an einer manuellen Probe.
 import path from 'node:path'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
+import { removeTree } from './lib/tmp-cleanup.mjs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.idle-channel-test')
-await rm(TMP, { recursive: true, force: true })
+await removeTree(TMP)
 await mkdir(TMP, { recursive: true })
 process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
 process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
@@ -312,6 +313,6 @@ try {
   console.error(error.stack?.split('\n').slice(0, 6).join('\n'))
 }
 
-await rm(TMP, { recursive: true, force: true })
+await removeTree(TMP)
 console.log(failed === 0 ? '\nIdle-Kanal-Pruefungen gruen' : `\n${failed} Idle-Kanal-Pruefung(en) rot`)
 process.exitCode = failed ? 1 : 0

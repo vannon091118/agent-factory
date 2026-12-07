@@ -7,6 +7,11 @@
 // Teilen, fuer die keine Umgebungsluecke belegt ist. Sie duerfen nie
 // heruntergestuft werden, auch wenn die PASS-Zahlen zufaellig stimmen.
 //
+// `budgetBreaches` sind Teile oder der ganze Lauf, die ihr Zeitbudget gerissen
+// haben. Das ist weder Testfehler noch Umgebungsluecke: das Gate ist dann zu
+// langsam fuer `npm test`, und Langsames gehoert in die manuelle Tiefenabnahme.
+// Aus demselben Grund darf ein Budgetriss nie heruntergestuft werden.
+//
 // `expectedMisses` sind Teile, deren PASS/FAIL-Zahl nicht der Erwartung
 // entspricht und fuer die keine Umgebungsluecke belegt ist. Auch sie sind ein
 // harter Grund: eine Suite, die weniger Pruefungen schreibt, aber sauber mit 0
@@ -56,7 +61,7 @@ export function gapPassFloor(key, expected, external = {}) {
   return entry.floor(expected)
 }
 
-export function decideGate({ failed, ranDocker, hardShortfalls = [], unexcused = [], hardExit = [], expectedMisses = [], envGaps = [] }) {
+export function decideGate({ failed, ranDocker, hardShortfalls = [], unexcused = [], hardExit = [], expectedMisses = [], budgetBreaches = [], envGaps = [] }) {
   if (!failed) return { failed: false, line: null }
 
   const excusable = !ranDocker
@@ -64,11 +69,12 @@ export function decideGate({ failed, ranDocker, hardShortfalls = [], unexcused =
     && unexcused.length === 0
     && hardExit.length === 0
     && expectedMisses.length === 0
+    && budgetBreaches.length === 0
     && envGaps.length > 0
   if (excusable) {
     return { failed: false, line: `GATE    pass_with_environment_gaps: ${envGaps.join(', ')}` }
   }
 
-  const names = [...new Set([...hardShortfalls, ...hardExit, ...expectedMisses, ...unexcused])]
+  const names = [...new Set([...hardShortfalls, ...hardExit, ...expectedMisses, ...budgetBreaches, ...unexcused])]
   return { failed: true, line: `GATE    fail: ${names.join(', ') || 'siehe FAIL-Zeilen oben'}` }
 }
