@@ -70,6 +70,10 @@ export function createEventsClient({
   }
 
   const deliverBatch = (list = []) => {
+    // Der Vertragswiderspruch gilt fuer jeden Zustellweg, nicht nur fuer den
+    // Stream: sonst liefert die HTTP-Recovery genau den Vertrag nach, den der
+    // Client gerade abgelehnt hat.
+    if (contractMismatch) return []
     const normalized = list
       .map(normalizeEventEnvelope)
       .filter(Boolean)
@@ -100,7 +104,11 @@ export function createEventsClient({
       // Reconnect noch laeuft.
       return delivered
     } catch (error) {
-      setConnection(reconnectAttempts >= 2 ? 'offline' : 'stale', error?.message || 'Trace nicht erreichbar')
+      // Ein fehlgeschlagenes Nachladen ist kein Urteil ueber den Stream: steht
+      // die Verbindung, bleibt sie live und der Fehler wird nur gemeldet.
+      if (!source || connState !== 'live') {
+        setConnection(reconnectAttempts >= 2 ? 'offline' : 'stale', error?.message || 'Trace nicht erreichbar')
+      }
       throw error
     } finally {
       recovering = false
@@ -161,7 +169,7 @@ export function createEventsClient({
   }
 
   const handleStreamEvent = (raw) => {
-    if (contractMismatch) return
+    if (stopped || contractMismatch) return
     lastActivityAt = Date.now()
     reconnectAttempts = 0
     setConnection('live', null)
@@ -194,6 +202,7 @@ export function createEventsClient({
     const es = new EventSourceCtor(url)
     source = es
     es.addEventListener('ready', (msg) => {
+      if (stopped || source !== es) return
       lastActivityAt = Date.now()
       let version = EVENT_SCHEMA_VERSION
       try {
@@ -215,6 +224,7 @@ export function createEventsClient({
       setConnection('live', null)
     })
     es.onmessage = (msg) => {
+      if (stopped || source !== es) return
       try {
         handleStreamEvent(JSON.parse(msg.data))
       } catch {}
@@ -223,6 +233,9 @@ export function createEventsClient({
     // einzige Beweis, dass ein ruhiger Stream noch lebt — die Abwesenheit von
     // Ereignissen ist keiner.
     es.addEventListener('heartbeat', () => {
+      // Ein Herzschlag einer beendeten oder ersetzten Verbindung ist kein
+      // Lebenszeichen der aktuellen.
+      if (stopped || source !== es) return
       lastActivityAt = Date.now()
       if (connState === 'stale' && !contractMismatch) setConnection('live', null)
     })
@@ -253,6 +266,9 @@ export function createEventsClient({
       try { source.close() } catch {}
       source = null
     }
+    // Ein gestoppter Client ist nicht live; der Badge soll das sagen, statt
+    // den letzten Zustand einzufrieren.
+    setConnection('offline', 'beendet')
   }
 
   return {

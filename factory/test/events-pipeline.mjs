@@ -272,7 +272,7 @@ const futureStates = []
 const futureDelivered = []
 const futureClient = createEventsClient({
   EventSourceCtor: FakeEventSource,
-  api: async () => ({ events: [] }),
+  api: async () => ({ events: [{ id: 5, t: '2026-12-06T12:00:05Z', type: 'board.post', threadId: 't8' }] }),
   onEvent: (ev) => futureDelivered.push(ev),
   onConnectionChange: (st) => futureStates.push(st),
   baseBackoffMs: 20,
@@ -286,10 +286,37 @@ ok('events.ready_rejects_newer_contract',
 // Ein spaeterer Frame darf den Befund nicht still aufheben und kein Ereignis
 // aus einem Vertrag zustellen, dem der Client gerade widersprochen hat.
 esFuture.emit('message', { id: 1, t: '2026-12-06T12:00:09Z', type: 'board.post', threadId: 't9' })
+// Das Ereignis aus dem Stream (id 1) darf nicht ankommen; die id 5 kam schon
+// beim Startnachladen, bevor der Vertrag bekannt war.
 ok('events.contract_mismatch_sticky',
-  futureClient.getState().state === 'stale' && futureDelivered.length === 0,
-  `state=${futureClient.getState().state}, delivered=${futureDelivered.length}`)
+  futureClient.getState().state === 'stale' && !futureDelivered.some((ev) => ev.id === 1),
+  `state=${futureClient.getState().state}, delivered=${futureDelivered.map((ev) => ev.id).join(',')}`)
+// Auch das Nachladen ueber HTTP darf den abgelehnten Vertrag nicht liefern.
+const deliveredBefore = futureDelivered.length
+const futureRecovered = await futureClient.recoverSince(0)
+ok('events.recovery_respects_contract',
+  futureRecovered.length === 0 && futureDelivered.length === deliveredBefore,
+  `recovered=${futureRecovered.length}, delivered=${futureDelivered.length}`)
 futureClient.stop()
+
+// Eine beendete Verbindung ist kein Live-Beweis — auch nicht ihr Herzschlag.
+const stopStates = []
+const stopClient = createEventsClient({
+  EventSourceCtor: FakeEventSource,
+  api: async () => ({ events: [] }),
+  onEvent: () => {},
+  onConnectionChange: (st) => stopStates.push(st),
+  baseBackoffMs: 20,
+})
+await stopClient.start()
+const esStop = FakeEventSource.instances[FakeEventSource.instances.length - 1]
+esStop.emit('ready', { ok: true, schemaVersion: 1 })
+stopClient.stop()
+esStop.emit('heartbeat', {})
+ok('events.stopped_stream_stays_stopped',
+  stopClient.getState().state !== 'live',
+  stopStates.map((st) => st?.state || st).join(' -> '))
+stopClient.stop()
 
 // Ein ruhiger, offener Stream bleibt live: der Herzschlag ist der Beweis, nicht
 // die Abwesenheit von Ereignissen.
