@@ -18,6 +18,7 @@ import { createJobTable } from '/ui/jobtable.js'
 import { createRuntimeProjection } from '/ui/projection.js'
 import { createPerformanceController } from '/ui/performance.js'
 import { createAnimationScheduler } from '/ui/scheduler.js'
+import { createBuehne } from '/ui/buehne.js'
 
 const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null, progression: null, recentEvents: [] }
 const statusCache = { jobs: [], status: null, routing: null, board: null, progression: null }
@@ -68,6 +69,7 @@ function closeDrawerDelegated() { return drawer.closeDrawer() }
 
 const chats = createChats({ statusCache, refresh, openJob: openJobDelegated })
 const drawer = createDrawer({ view, statusCache, renderGraph, refresh })
+const buehne = createBuehne({ view, statusCache })
 const jobform = createJobForm({
   refresh,
   ensureSession: (options) => chats.ensureSession(options),
@@ -203,6 +205,7 @@ async function refresh() {
     jobtable.update(runtime.status, runtime.routing)
     renderMission(runtime.status.missions, runtime.status)
     renderBoard(runtime.board)
+    buehne.sync({ status: runtime.status, board: runtime.board, progression: progressionData, events: runtime.events })
     renderRouting(runtime.routing, view)
     refreshFailures = 0
     // Nach dem ersten echten Render steht die Dock-Hoehe fest; der Cache in

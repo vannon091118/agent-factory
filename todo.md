@@ -4,6 +4,24 @@ Stand: 2026-12-07. Dieses Dokument führt **offene** Arbeit und den aktuellen
 Stand. Abgeschlossene Aufträge, Belege und die Chronologie stehen in
 [`MILESTONES.md`](MILESTONES.md) — Archiv, keine Aufgabenliste.
 
+## Mission 07.12.2026: Identitäten, Bühne und B-Integration
+
+Stand: 07.12.2026. Der Schnitt verbindet den Contract mit der Bühne: jede
+abgeschlossene Rolle schreibt eine Identitätszeile, der Leitstand zeigt sie.
+
+| # | Aufgabe | Ort | Akzeptanz | Status |
+|---|---|---|---|---|
+| 1 | Identitäts-Wahrheit | `factory/lib/identities.mjs`, `factory/identities.csv`, SQLite | Neun Rollen, Ton-Templates, Status-Dialog, Idle-Satz, CSV-Export; `test:identities` 25/25 | geprüft |
+| 2 | Contract-Feld und Hook | `factory/lib/domain/contract.mjs`, `factory/lib/orchestrator.mjs` | Optionales `stageText` (≤ 280) normalisiert; `recordTurnIdentity` nach `saveAgentStatus` bei `complete`/`complete_with_errors` | geprüft |
+| 3 | Pool und Outjob | `factory/lib/identities.mjs` | Cap 100 pro Rolle, deterministische Kompression, ein LLM-Outjob; Redundanz runter, Variation rauf | geprüft |
+| 4 | Vanilla-Bühne | `factory/ui/buehne.js`, `app.js`, `theme.css` | Stage-Karte an `#p-net`, Level-Popups aus `progression.roles`, Briefe aus Board-Kommentaren und `job.delegated` | implementiert |
+| 5 | React-L4 | `factory/web/*.jsx`, `factory/ui/l4.html`, `factory/ui-dist/l4-app.js` | `BuehnenText`, `LevelPopup`, `Letters`; Build grün, L4-Seite über `/ui/l4.html` erreichbar | implementiert |
+| 6 | B kanonisch | `factory/contracts/stage-*`, `docs/ARCHITEKTUR.md` in B | Contracts mit Bühnen-Abschnitt; A's Architektur als kanonische Funktionsbeschreibung kopiert | geprüft |
+| 7 | Doku im Baum | `docs/ARCHITEKTUR.md`, `README.md`, `factory/ui/DESIGN.md` | `docs-architektur` grün: 103 Module, 41 UI-Module, alle Anker | geprüft |
+| 8 | Neues Design als Standard | `factory/server.mjs`, `factory/ui/l4.html`, `factory/ui-dist/l4-app.js` | `/` liefert L4; `/klassik` und `/index.html` bleiben als alter Leitstand erreichbar; im Browser geprüft (L4-Titel, Klassik lädt) | geprüft |
+| 9 | Fehlende Funktionen | `factory/web/GithubPanel.jsx`, `TeamGrowth.jsx`, `factory/ui/l4-performance.js` | GitHub-Drawer mountet den bestehenden Konnektor (OAuth-Status korrekt), Team-Wachstum zeigt 9 Rollen, Puls zeigt FPS/Heap/Profil | geprüft |
+| 10 | Mobile Ansichten | `factory/ui/theme-l4.css` | Unter 900/560 px: kein Body-Overflow, GitHub in der Sidebar, Bühnen-Karte und Teamliste lesbar; bei 390 px im Browser geprüft | geprüft |
+
 ## Mission 07.12.2026: Blocker, Contracts, Projektion, Performance
 
 Stand: 07.12.2026. Jede Zeile ist eine Aufgabe aus dem Auftrag, mit dem
@@ -83,6 +101,17 @@ committen, Push `skipped`, Mission `complete`; `test:release:local` 17/17).
 Ein Lauf mit echtem GitHub-Remote bleibt unbelegt. `release`/`release-api`/`responsive` sind Umgebungslücken (`gh`/Chromium
 fehlen).
 `npm run test:docs` prüft den Messblock und die Drift-Regel.
+
+Doku nachgezogen: Die ARCHITEKTUR-Landkarte führt Transitions, Inbox,
+Eskalationen und Event-Outbox als Wahrheiten (Schicht-Zeile: Intake als
+Lane-Front, Inbox/Eskalationen zur Domäne, Events zur Persistenz); die README nennt die
+Intake-Lanes und die neuen Suiten. Belegt am 07.12.2026: `transitions` 15/15,
+`inbox` 14/14, `events-pipeline`, `intake` und `github-connector` grün.
+
+**Offener Code-Punkt (Inbox):** `classifyForJob` persistiert unklassifizierbare
+Eingaben als `info` und emittiert `input.unclassified`, obwohl der Kommentar
+„plus Fall mit Owner und naechster Aktion" eine Eskalation verspricht. Die Doku
+sagt den Ist-Zustand; die Verdrahtung (Eskalation statt nur Event) bleibt offen.
 
 Control Plane und main sind zusammengeführt (main `0bc2a4e`, Merge folgt in
 `factory/lib/orchestrator.mjs`). Ist-Stand der Gate-Kette: `verify.mjs` exit 0 mit

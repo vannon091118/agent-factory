@@ -53,6 +53,31 @@ ensureColumn('job_inbox', 'dedupe_key TEXT')
 // Der Index darf erst nach der Spalte entstehen: `schema.mjs` laeuft auf einer
 // Bestandsdatei, in der `dedupe_key` noch fehlt.
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS job_inbox_dedupe ON job_inbox(dedupe_key) WHERE dedupe_key IS NOT NULL')
+// Identitaeten: Bestands-DBs bekommen die Tabellen beim Start; frische
+// Datenbanken legt schema.mjs an. Der Aufruf ist idempotent.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS agent_identities (
+    role TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    tone TEXT NOT NULL DEFAULT 'trocken',
+    idle_line TEXT NOT NULL DEFAULT '',
+    stage_text TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS identity_lines (
+    id TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    tone TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'runtime',
+    job_id TEXT,
+    dedupe_key TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS identity_lines_dedupe ON identity_lines(dedupe_key);
+  CREATE INDEX IF NOT EXISTS identity_lines_role ON identity_lines(role, kind, created_at);
+`)
 ensureColumn('mission_stages', 'report TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('mission_stages', 'started_at TEXT')
 // B1b: Die Stufe eines Planschritts ist Zustand, keine Ableitung aus dem

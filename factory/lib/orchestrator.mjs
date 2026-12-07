@@ -26,6 +26,7 @@ import { capabilityInputBytes } from './model-capabilities.mjs'
 import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './model-router.mjs'
 import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
+import { recordTurnIdentity } from './identities.mjs'
 import { boardDigest, routeUserPrompt, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
 import { ensureAgent, agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from './agent-repo.mjs'
 import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
@@ -907,6 +908,20 @@ async function runJob(job) {
       contractError ? 'blocked' : jobState === 'complete' ? 'idle' : 'blocked',
       contractError || contract?.summary || status,
     ), job.id)
+    // Der Turn ist durch: Status-Dialog, Idle-Satz und Buehnen-Text landen im
+    // Identitaets-Pool. Ein Fehler hier darf den Job nicht kippen — die
+    // Buehne ist eine Sicht, kein Gate.
+    if (contract && (jobState === 'complete' || jobState === 'complete_with_errors')) {
+      try {
+        recordTurnIdentity({
+          role: agent.role,
+          result: contract.summary || status,
+          followUp: contract.board?.handoff || '',
+          stageText: contract.stageText || '',
+          jobId: job.id,
+        })
+      } catch {}
+    }
   }
 
   transition(job.id, 'finish', {

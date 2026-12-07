@@ -6,6 +6,9 @@
   "description": "Lokaler Agenten-Daemon mit SQLite-Persistenz, MCP und read-only Containerbetrieb.",
   "scripts": {
     "start": "node factory/server.mjs --ensure",
+    "build:ui": "vite build",
+    "dev:ui": "vite",
+    "test:identities": "node factory/test/identities.mjs",
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",
     "pretest": "npm run test:docs",
@@ -87,6 +90,12 @@
     "node": ">=22.5.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1"
+    "@playwright/test": "^1.64.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

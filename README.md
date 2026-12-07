@@ -255,6 +255,8 @@ Testläufe bekommen eine Kopie des Workspaces. Ohne `.env`, Secrets, Git-Histori
 - Über **MCP / stdio** die Factory an MCP-kompatible Clients hängen.
 - Über die **optionalen IDE-Hooks** Freebuff-/Claude-artige Tool-Aufrufe auf dieselben Guard-Regeln abbilden.
 
+**Wie ein Auftrag eingeordnet wird:** Jeder Composer-Turn läuft durch `lib/intake/classify.mjs` — eine reine Leiter, kein Modell. Sie prüft in fester Reihenfolge: erzwungene Line, Orchestrator-Rolle, Umfang (mehr als 600 Zeichen, 5 Zeilen oder ein Codeblock), starkes Missionswort (Refactor, Migration, …), Datei- oder Code-Hinweis, Frage, schwaches Missionswort (Plan, Stufen, Agenten), Handlungsverb, Auftragsabsicht („bitte“, „soll“). Umfang, starke und schwache Missionswörter ergeben die siebenstufige Mission (`mission`), Datei/Handlung/Absicht einen einzelnen Job (`quick`); nur eine Frage oder eine Nachricht ohne Auftrag landet im Chat ohne Werkzeuge (`chat`). Die Entscheidung ist eine Regel, keine Prompt-Konvention — `test:intake` prüft sie.
+
 Die Oberfläche fragt Status und Trace per Polling ab. Modellantworten streamen nicht Token für Token. Der Job läuft asynchron, du kannst ihm beim Arbeiten zusehen. Wie einem Drucker. Nur mit mehr Meinungen.
 
 ## Bevor du die Roboter losschickst: Tests
@@ -272,9 +274,14 @@ npm run weights:report          # read-only Report: Regret, Reject-Rate, Gewicht
 npm run benchmark:weights -- --yes   # echte Probe: neutral, kalibriert, fehlkalibriert
 npm run test:sessions           # Capabilities und Session-Kram
 npm run test:hierarchy          # Delegation und atomare Batches
+npm run test:intake             # Lane-Entscheidung chat/quick/mission und ihre Ausführung
+npm run test:events             # Event-Envelope, SSE-Stream, Replay und Reconnect
+npm run test:github             # OAuth-Flow, Repos, Klone und Worktrees gegen einen lokalen Stub
+npm run test:job-input          # Eingabeklassifikation und Scope-Invalidierung
 npm run test:missions           # Missionsstufen, Evidenz, Release-Gate
 npm run test:idle-channel       # Inbox, Wake, Abbruch-Kaskade, Scope-Umsteuerung
 npm run test:domain             # Domänenregeln
+npm run test:identities         # Identitäten, Ton, Pool (Cap 100), CSV und Outjob
 npm run test:patches            # Patch-Engine, Graph und API (Temp-Roots, kein Netz)
 npm run test:release             # Release-Gate mit temporärem Git-Repo
 npm run test:release:api         # Daemon + Chromium
@@ -320,6 +327,35 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
   <img src="docs/banners/07-grenzen.svg" alt="Kapitel 07: Grenzen" width="100%">
 </p>
 
+## Bühne, Identitäten und die L4-UI
+
+Jeder abgeschlossene Turn bekommt eine Identitätszeile. Der Contract trägt optional
+`stageText` (höchstens 280 Zeichen), der Orchestrator schreibt sie zusammen mit dem
+Status-Dialog und dem Idle-Satz in SQLite. `factory/identities.csv` ist der getrackte
+Seed für neun Rollen, `factory/data/agent-identities.csv` der Laufzeit-Export. Pro
+Rolle sammelt sich ein Pool aus maximal 100 Bausteinen; `POST /api/identities/compress`
+und `POST /api/identities/outjob` verdichten ihn in einem LLM-Aufruf — Redundanz runter,
+Variation rauf, Nutzerton bleibt.
+
+Der Vanilla-Leitstand zeigt das in `#p-net`: eine Bühnen-Karte mit wechselnden Sätzen,
+Level-Popups bei echten Aufstiegen und Briefe aus Board-Kommentaren und Delegationen.
+Nichts davon ist Zufall; was leer ist, bleibt leer.
+
+Die React-L4 ist der Standard: `/` liefert `factory/ui/l4.html` und lädt
+`factory/ui-dist/l4-app.js`, gebaut aus `factory/web/*.jsx` mit Vite. Der klassische
+Leitstand bleibt unter `/klassik` (und `/index.html`) erreichbar — kein Rückbau,
+nur ein anderer Eingang. Der Build ist kein Browser-Nachweis; die mobile Ansicht
+wurde im Browser geprüft, die komplette Bedienung nicht durchgeklickt.
+
+```bash
+npm start                 # 127.0.0.1:7717, Leitstand unter /
+npm run build:ui          # baut factory/ui-dist/l4-app.js
+npm run test:identities   # 25 Prüfungen: Seed, Ton, Pool, CSV, Outjob
+```
+
+API: `GET /api/identities`, `GET /api/identities/:role/pool`,
+`POST /api/identities/{compress,outjob,update}`.
+
 ## Was FACTORY nicht kann
 
 - **Mehrbenutzerbetrieb:** SQLite und der Daemon sind für einen lokalen Betreiber gedacht. Kein großer Firmenserver mit 400 Leuten und einem gemeinsamen Mauszeiger.
@@ -339,6 +375,9 @@ Kurz gesagt: FACTORY kann Arbeit organisieren, Grenzen durchsetzen und Ergebniss
 - [Das Runtime-Handbuch](factory/README.md) — API, MCP, Datenbank, Provider, Docker und die etwas längere Gebrauchsanweisung.
 - [Die internen Hooks](factory/hooks/README.md) — wer was darf und wer besser die Finger davon lässt.
 - [Das Leitstand-Design](factory/ui/DESIGN.md) — wie die Oberfläche gedacht ist.
+- [Die Stage-Contracts](factory/contracts/stage-1-plan.contract.md) — sieben Contracts mit dem Bühnen-Feld `stageText`.
+- [Die Bühnen-Identitäten](factory/identities.csv) — neun Rollen mit Ton, Idle-Satz und Stage-Text als getrackter Seed.
+- [Die L4-Seite](factory/ui/l4.html) — die React-Bühne als opt-in Leitstand über `factory/ui-dist/l4-app.js`.
 - [Der Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten. Ja, auch Roboter brauchen Handbücher.
 - [Der Acceptance-Contract](skill/acceptance-contract.md) — was ein Job abliefern muss, bevor er sich auf die Couch legt.
 - [Das Gewichtssystem](docs/weights.md) — welche Zahl was bedeutet, wie man Wirkung sieht und was ausdrücklich nicht gewichtet ist.

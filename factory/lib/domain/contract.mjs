@@ -283,6 +283,20 @@ export function normalizeContract(contract, schema) {
     changed.push('board.state:complete->done')
     contract.board.state = 'done'
   }
+  // Die Buehne ist ein optionaler Zusatz, kein Pflichtfeld: ein Vertrag ohne
+  // stageText bleibt gueltig. Wer ihn setzt, bekommt einen kurzen Text, der
+  // den Turn auf der Buehne beschreibt, statt ihn aus dem Ergebnis zu raten.
+  if (contract.stageText !== undefined) {
+    if (typeof contract.stageText !== 'string') {
+      delete contract.stageText
+      changed.push('stageText:removed')
+    } else {
+      const clean = contract.stageText.replace(/\s+/g, ' ').trim().slice(0, 280)
+      if (clean !== contract.stageText) changed.push('stageText:trimmed')
+      contract.stageText = clean
+      if (!clean) delete contract.stageText
+    }
+  }
   return changed
 }
 

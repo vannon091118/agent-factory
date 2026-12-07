@@ -1,0 +1,288 @@
+import React, { useMemo } from 'react'
+import { useStoreSelector } from './useStoreSelector.js'
+
+const CONN_TEXT = {
+  live: 'Schmiede bereit',
+  stale: 'Puls träge',
+  reconnecting: 'Rufe Wache …',
+  offline: 'Stille',
+}
+
+function FolderIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <path d="M1.8 4.2A1.4 1.4 0 0 1 3.2 2.8h3l1.3 1.4h5.3a1.4 1.4 0 0 1 1.4 1.4v6.2a1.4 1.4 0 0 1-1.4 1.4H3.2a1.4 1.4 0 0 1-1.4-1.4V4.2Z" stroke="currentColor" strokeWidth="1.35" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+function SessionIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+      <circle cx="8" cy="8" r="5.5" stroke="currentColor" strokeWidth="1.35" />
+      <path d="M8 5v3l2 1.2" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
+export function WorkspaceSidebar({ store }) {
+  const {
+    sessions,
+    jobs,
+    workspaces,
+    selectedSessionId,
+    selectedWorkspace,
+    projectLabel,
+    connection,
+    qualityTier,
+  } = useStoreSelector(store, (s) => ({
+    sessions: s.sessions || [],
+    jobs: s.status?.jobs || [],
+    workspaces: s.workspaces || [],
+    selectedSessionId: s.selectedSessionId || '',
+    selectedWorkspace: s.selectedWorkspace || '',
+    projectLabel: s.projectLabel || '',
+    connection: s.connection || { state: 'reconnecting' },
+    qualityTier: s.qualityTier || 'full',
+  }))
+
+  const projectEntries = useMemo(() => {
+    const items = []
+    const seen = new Set()
+
+    for (const ws of workspaces) {
+      const key = `ws:${ws.id}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      items.push({
+        key,
+        kind: 'workspace',
+        id: ws.id,
+        label: ws.label || ws.id,
+        meta: ws.available ? (ws.readOnly ? 'read-only' : 'schreibbar') : 'inaktiv',
+        active: selectedWorkspace === ws.id,
+      })
+    }
+
+    for (const s of sessions) {
+      const proj = String(s.project || '').trim()
+      if (!proj) continue
+      const key = `proj:${proj.toLowerCase()}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      items.push({
+        key,
+        kind: 'project',
+        id: proj,
+        label: proj,
+        meta: s.workspace || '/project',
+        active: projectLabel.toLowerCase() === proj.toLowerCase() && !selectedWorkspace,
+      })
+    }
+
+    if (!items.length) {
+      items.push({
+        key: 'default-project',
+        kind: 'default',
+        id: '',
+        label: projectLabel || 'Standard /project',
+        meta: 'lokal',
+        active: !selectedWorkspace,
+      })
+    }
+    return items.slice(0, 6)
+  }, [workspaces, sessions, selectedWorkspace, projectLabel])
+
+  const activeSessions = useMemo(
+    () => sessions.filter((s) => s.state !== 'closed').slice(0, 8),
+    [sessions],
+  )
+  const archivedSessions = useMemo(
+    () => sessions.filter((s) => s.state === 'closed').slice(0, 6),
+    [sessions],
+  )
+
+  const liveSessionIds = useMemo(() => {
+    const set = new Set()
+    for (const j of jobs) {
+      if (j.sessionId && (j.state === 'running' || j.state === 'waiting' || j.state === 'queued')) {
+        set.add(j.sessionId)
+      }
+    }
+    return set
+  }, [jobs])
+
+  const focusNewProject = () => {
+    const btn = document.getElementById('composer-more')
+    if (btn && btn.getAttribute('aria-expanded') === 'false') btn.click()
+    requestAnimationFrame(() => {
+      document.getElementById('project')?.focus()
+    })
+  }
+
+  const focusNewSession = () => {
+    store.setMonitorTab('sessions')
+    requestAnimationFrame(() => {
+      document.getElementById('chat-name')?.focus()
+    })
+  }
+
+  const selectEntry = (entry) => {
+    if (entry.kind === 'workspace') {
+      store.setState({ selectedWorkspace: entry.id })
+      const match = sessions.find((s) => s.workspace === entry.id && s.state !== 'closed')
+      if (match) store.selectSession(match.id)
+    } else if (entry.kind === 'project') {
+      store.setState({ projectLabel: entry.id, selectedWorkspace: '' })
+      const match = sessions.find((s) => String(s.project || '').trim().toLowerCase() === entry.id.toLowerCase() && s.state !== 'closed')
+      if (match) store.selectSession(match.id)
+    } else {
+      store.setState({ selectedWorkspace: '' })
+    }
+  }
+
+  const connState = connection?.state || 'reconnecting'
+  const barsActive = connState === 'live' ? (qualityTier === 'full' ? 4 : 3) : connState === 'stale' ? 2 : 1
+
+  return (
+    <aside className="sidebar" aria-label="Workspace und Sessions">
+      <div className="sidebar-scroll">
+        <div className="sb-section">
+          <div className="sb-head">
+            <span>WERKSTATT</span>
+            <button
+              type="button"
+              className="sb-plus"
+              title="Projekt oder Workspace festlegen"
+              onClick={focusNewProject}
+            >
+              +
+            </button>
+          </div>
+          <div className="sb-list">
+            {projectEntries.map((entry) => (
+              <button
+                key={entry.key}
+                type="button"
+                className={'sb-item' + (entry.active ? ' is-active' : '')}
+                onClick={() => selectEntry(entry)}
+                title={`${entry.label} (${entry.meta})`}
+              >
+                <span className="sb-icon"><FolderIcon /></span>
+                <span className="sb-text">
+                  <span className="sb-title">{entry.label}</span>
+                </span>
+                {entry.active ? <span className="sb-spark" aria-hidden="true">✦</span> : null}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="sb-section">
+          <div className="sb-head">
+            <span>KAPITEL</span>
+            <button
+              type="button"
+              className="sb-plus"
+              title="Neue Session anlegen"
+              onClick={focusNewSession}
+            >
+              +
+            </button>
+          </div>
+          <div className="sb-list">
+            {activeSessions.length ? activeSessions.map((s) => {
+              const isSelected = s.id === selectedSessionId
+              const isLive = liveSessionIds.has(s.id)
+              const jobCount = Number(s.jobs || 0)
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={'sb-item sb-session' + (isSelected ? ' is-active' : '') + (isLive ? ' is-live' : '')}
+                  onClick={() => store.selectSession(s.id)}
+                  title={`${s.name}${s.project ? ' · ' + s.project : ''}`}
+                >
+                  <span className="sb-icon"><SessionIcon /></span>
+                  <span className="sb-text">
+                    <span className="sb-title">{s.name}</span>
+                    <span className="sb-sub">
+                      {jobCount === 1 ? '1 Auftrag' : `${jobCount} Aufträge`}
+                    </span>
+                  </span>
+                  {isLive ? (
+                    <span className="sb-bars" aria-hidden="true">
+                      <i /><i /><i />
+                    </span>
+                  ) : null}
+                </button>
+              )
+            }) : (
+              <div className="sb-empty">Keine aktive Session</div>
+            )}
+          </div>
+        </div>
+
+        <div className="sb-section">
+          <div className="sb-head">
+            <span>CHRONIK</span>
+          </div>
+          <div className="sb-list">
+            {archivedSessions.length ? archivedSessions.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                className={'sb-item sb-archiv' + (s.id === selectedSessionId ? ' is-active' : '')}
+                onClick={() => store.selectSession(s.id)}
+                title={`${s.name} (geschlossen)`}
+              >
+                <span className="sb-icon"><SessionIcon /></span>
+                <span className="sb-text">
+                  <span className="sb-title">{s.name}</span>
+                </span>
+              </button>
+            )) : (
+              <div className="sb-empty">Archiv leer</div>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <button
+        type="button"
+        id="sb-github-open"
+        className="sb-github"
+        onClick={() => store.setState({ drawer: { open: true, kind: 'github', title: 'GitHub', payload: null, returnToId: 'sb-github-open' } })}
+        title="GitHub verbinden und Worktrees verwalten"
+      >
+        <span className="sb-github-mark" aria-hidden="true">⌥</span>
+        GitHub-Verbindung
+      </button>
+      <a className="sb-github sb-klassik" href="/klassik">
+        <span className="sb-github-mark" aria-hidden="true">K</span>
+        Klassik-Leitstand
+      </a>
+      <button
+        type="button"
+        id="sb-perf-open"
+        className="sb-status-card"
+        data-state={connState}
+        onClick={() => store.openPerfDossier('sb-perf-open')}
+        title="Leistung & Qualitätsstufen öffnen"
+      >
+        <div className="sb-status-left">
+          <span className="sb-status-kicker">Gilden-Puls</span>
+          <span className="sb-status-val">
+            <i className="sb-status-dot" aria-hidden="true" />
+            {CONN_TEXT[connState] || connState}
+          </span>
+        </div>
+        <div className="sb-signal" aria-hidden="true">
+          {[1, 2, 3, 4].map((idx) => (
+            <span key={idx} className={idx <= barsActive ? 'on' : ''} />
+          ))}
+        </div>
+      </button>
+    </aside>
+  )
+}

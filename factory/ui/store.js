@@ -1,0 +1,1281 @@
+// Gekapselter UI-Store & einheitlicher API-Adapter (P7):
+// Haelt exakt eine Zustandswahrheit fuer Topbar, Buehne, Panels, Drawer,
+// Freigaben und SSE-Events (ausschliesslich React-L4-Laufzeit).
+import { api } from '/ui/core.js'
+import { eventKind } from '/ui/domain.js'
+import { normalizeSnapshot, diffSnapshots } from '/ui/l4-projection.js'
+import { deriveTeamSlots } from '/ui/l4-team.js'
+
+export function resolveUiMode() {
+  return 'react'
+}
+
+export function canBootReactL4(env = globalThis) {
+  return Boolean(
+    env.window &&
+    env.window.location &&
+    typeof env.document?.createElementNS === 'function' &&
+    typeof env.requestAnimationFrame === 'function',
+  )
+}
+
+export { shallowEqual } from '/ui/store-selectors.js'
+
+export function visibleEvent(ev, filter = 'all') {
+  if (filter === 'all') return true
+  if (filter === 'mission') return String(ev?.type || '').startsWith('mission.')
+  return eventKind(ev?.type) === filter
+}
+
+export function domainsForEvent(ev) {
+  const type = String(ev?.type || '')
+  if (!type) return ['status']
+  if (type === 'ping' || type === 'ready') return []
+  if (type.startsWith('skill.') || type.startsWith('progression.')) return ['progression', 'status']
+  if (type.startsWith('board.')) return ['board', 'status']
+  if (type.startsWith('routing.')) return ['routing']
+  if (type.startsWith('llm.')) return ['status', 'routing']
+  if (type.startsWith('session.')) return ['sessions', 'status']
+  if (type.startsWith('role.')) return ['roles', 'status']
+  if (type.startsWith('workspace.')) return ['workspaces', 'status']
+  if (type === 'job.end' || type === 'job.finish' || type === 'job.failed' || type === 'mission.complete' || type === 'mission.done') {
+    return ['status', 'progression', 'sessions', 'routing']
+  }
+  if (type.startsWith('job.') || type.startsWith('mission.') || type.startsWith('agent.') || type.startsWith('release.') || type.startsWith('tool.') || type.startsWith('orchestrator.')) {
+    return ['status']
+  }
+  return ['status']
+}
+
+export { computeVisibleWindow } from '/ui/store-selectors.js'
+
+export function createStore({ apiFn = api, env = globalThis } = {}) {
+  let prevSnapshot = null
+  let prevRoleLevels = null
+  let sessionTouched = false
+  let initialSessionPicked = false
+  let seenReleases = new Set()
+  let lastSpark = 0
+  let toastTimer = null
+  let toastSeq = 0
+
+  let state = {
+    uiMode: resolveUiMode(env),
+    entryMode: 'orchestrator',
+    status: { queue: 0, jobs: [], agents: [], runningJobs: [], waitingJobs: [], board: { pings: 0, delivered: 0, fetched: 0, seen: 0, done: 0 }, missions: null, release: null },
+    routing: { keys: [], metrics: null },
+    board: { threads: [], statuses: [] },
+    roles: [],
+    sessions: [],
+    workspaces: [],
+    progression: null,
+    teamSlots: [],
+    selectedSessionId: '',
+    selectedWorkspace: '',
+    projectLabel: '',
+    filter: 'all',
+    paused: false,
+    events: [],
+    recentEvents: [],
+    traceError: null,
+    focusAgent: null,
+    focusKey: null,
+    healthFilter: null,
+    qualityTier: 'full',
+    reducedMotion: false,
+    perfSnap: null,
+    connection: { state: 'reconnecting', error: null, lastEventId: 0 },
+    lastEventId: 0,
+    projectionHints: [],
+    projectionBatchKey: '',
+    lastFxBatchKey: '',
+    schedulerActive: true,
+    rpmHist: [],
+    drawer: { open: false, kind: null, title: '', payload: null, returnToId: null },
+    release: {
+      open: false,
+      current: null,
+      config: null,
+      queue: [],
+      queueError: null,
+      status: '',
+      statusBad: false,
+      dismissed: null,
+      busy: false,
+      returnToId: null,
+    },
+    toast: { message: '', visible: false, seq: 0 },
+    levelUpEvents: [],
+    optimisticChat: [],
+    activeRailTab: 'chat',
+    activeMonitorTab: 'ledger',
+    stageView: 'swarm',
+    recentRoutingEvents: [],
+  }
+
+  const listeners = new Set()
+  const notify = () => {
+    for (const fn of [...listeners]) {
+      try { fn(state) } catch {}
+    }
+  }
+
+  const setState = (updater) => {
+    const patch = typeof updater === 'function' ? updater(state) : updater
+    if (!patch || patch === state) return state
+    state = { ...state, ...patch }
+    notify()
+    return state
+  }
+
+  const getState = () => state
+
+  const subscribe = (listener) => {
+    listeners.add(listener)
+    return () => listeners.delete(listener)
+  }
+
+  const subscribeSelector = (selector, listener, eqFn = Object.is) => {
+    let prev = selector(state)
+    return subscribe((nextState) => {
+      const next = selector(nextState)
+      if (!eqFn(prev, next)) {
+        prev = next
+        listener(next, nextState)
+      }
+    })
+  }
+
+  const showToast = (message) => {
+    toastSeq += 1
+    const seq = toastSeq
+    clearTimeout(toastTimer)
+    setState({ toast: { message: String(message || ''), visible: true, seq } })
+    toastTimer = setTimeout(() => {
+      if (state.toast.seq === seq) setState({ toast: { ...state.toast, visible: false } })
+    }, 2400)
+  }
+
+  const pushEvent = (ev, fresh = true) => {
+    if (!ev) return
+    const nextRecent = state.recentEvents.some((item) => item.id === ev.id)
+      ? state.recentEvents
+      : [...state.recentEvents, ev].slice(-20)
+    const lastId = Math.max(state.lastEventId, Number(ev.id) || 0)
+    let nextEvents = state.events
+    if (!state.paused && visibleEvent(ev, state.filter)) {
+      const entry = { ...ev, _fresh: Boolean(fresh) }
+      nextEvents = [entry, ...state.events].slice(0, 260)
+    }
+    setState({
+      recentEvents: nextRecent,
+      lastEventId: lastId,
+      events: nextEvents,
+    })
+  }
+
+  const setConnection = (conn) => {
+    setState({
+      connection: {
+        ...conn,
+        lastEventId: Math.max(state.lastEventId, Number(conn?.lastEventId) || 0),
+      },
+    })
+  }
+
+  const setQualityProfile = (perfSnap) => {
+    if (!perfSnap) return
+    setState({
+      qualityTier: perfSnap.tier || state.qualityTier,
+      reducedMotion: Boolean(perfSnap.hw?.reducedMotion),
+      perfSnap,
+    })
+  }
+
+  const setHealthFilter = (healthState) => {
+    const normalized = healthState ? String(healthState) : null
+    const next = state.healthFilter === normalized ? null : normalized
+    setState({ healthFilter: next })
+    return next
+  }
+
+  const selectSession = (id) => {
+    sessionTouched = true
+    const s = state.sessions.find((x) => x.id === id)
+    setState({
+      selectedSessionId: String(id || ''),
+      selectedWorkspace: s ? (s.workspace || '') : state.selectedWorkspace,
+    })
+  }
+
+  const ensureSession = async ({ task = '' } = {}) => {
+    if (state.selectedSessionId) {
+      const selected = state.sessions.find((s) => s.id === state.selectedSessionId)
+      if (selected?.state === 'closed') throw new Error('Session ist geschlossen')
+      return state.selectedSessionId
+    }
+    const cleaned = String(task || '').replace(/\s+/g, ' ').trim()
+    const name = cleaned.slice(0, 60) || `Chat ${new Date().toLocaleTimeString('de-DE')}`
+    const created = await apiFn('/api/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, project: state.projectLabel.trim(), workspace: state.selectedWorkspace || '', skillOutjob: true }),
+    })
+    await refreshAll()
+    selectSession(created.id)
+    showToast('Session angelegt · ' + created.name)
+    return created.id
+  }
+
+  let domainFlushPromise = null
+  const queuedDomains = new Set()
+
+  const applyFetchedData = ({
+    status = state.status,
+    routing = state.routing,
+    board = state.board,
+    roleData = null,
+    sessionData = null,
+    workspaceData = null,
+    progData = state.progression,
+    touchedProg = false,
+  } = {}) => {
+    const sessions = sessionData ? (sessionData.sessions || []) : state.sessions
+    const workspaces = workspaceData ? (workspaceData.workspaces || []) : state.workspaces
+    const roles = roleData ? (roleData.roles || []) : state.roles
+    const entryMode = status?.entryMode || state.entryMode || 'orchestrator'
+
+    let selectedSessionId = state.selectedSessionId
+    if (!sessionTouched && !initialSessionPicked && !selectedSessionId && sessions.length) {
+      const active = sessions.find((s) => s.state === 'active')
+      if (active) selectedSessionId = active.id
+      initialSessionPicked = true
+    }
+
+    let projectLabel = state.projectLabel
+    if (!projectLabel) {
+      const firstProj = sessions.map((s) => String(s.project || '').trim()).find(Boolean)
+      if (firstProj) projectLabel = firstProj
+    }
+
+    const levelUpEvents = []
+    if (progData?.roles && prevRoleLevels) {
+      for (const [role, prof] of Object.entries(progData.roles)) {
+        const prevLvl = prevRoleLevels.get(role) || 1
+        if (Number(prof.level || 1) > prevLvl) {
+          levelUpEvents.push({
+            eventClass: 'progression.level_up',
+            role,
+            targetKey: role,
+            sourceEventId: prof.latestReward?.eventId || null,
+          })
+        }
+      }
+    }
+    if (progData?.roles) {
+      prevRoleLevels = new Map(Object.entries(progData.roles).map(([r, p]) => [r, Number(p.level || 1)]))
+    }
+
+    let projectionHints = state.projectionHints
+    let projectionBatchKey = state.projectionBatchKey
+    const nextSnapshot = normalizeSnapshot(status, routing, board)
+    if (prevSnapshot) {
+      const diff = diffSnapshots(prevSnapshot, nextSnapshot)
+      projectionHints = diff.hasChanges ? diff.hints : []
+      if (diff.hasChanges) projectionBatchKey = Date.now() + ':' + diff.hints.length
+    }
+    prevSnapshot = nextSnapshot
+
+    const totalRpm = (routing?.keys || []).reduce((sum, k) => sum + k.rpm, 0)
+    const now = Date.now()
+    let rpmHist = state.rpmHist
+    if (now - lastSpark > 5000 || rpmHist.length === 0) {
+      rpmHist = [...rpmHist, totalRpm].slice(-40)
+      lastSpark = now
+    }
+
+    const teamSlots = deriveTeamSlots(status, board, progData)
+
+    let nextDrawer = state.drawer
+    if (state.drawer.open && state.drawer.kind === 'agent' && touchedProg && state.drawer.payload?.agent?.id) {
+      const agId = state.drawer.payload.agent.id
+      const updatedPool = progData?.agentPools?.[agId]
+      const updatedAgent = (status?.agents || []).find((a) => a.id === agId) || state.drawer.payload.agent
+      if (updatedPool || updatedAgent !== state.drawer.payload.agent) {
+        const prevProg = state.drawer.payload.progData || {}
+        const prevProf = prevProg.profile || {}
+        nextDrawer = {
+          ...state.drawer,
+          payload: {
+            ...state.drawer.payload,
+            agent: updatedAgent,
+            progData: updatedPool
+              ? { ...prevProg, profile: { ...prevProf, skillPool: updatedPool } }
+              : prevProg,
+          },
+        }
+      }
+    } else if (state.drawer.open && state.drawer.kind === 'job' && state.drawer.payload?.id) {
+      const freshJob = (status?.jobs || []).find((j) => j.id === state.drawer.payload.id)
+      if (freshJob) {
+        nextDrawer = {
+          ...state.drawer,
+          payload: { ...state.drawer.payload, ...freshJob },
+        }
+      }
+    }
+
+    setState({
+      entryMode,
+      status,
+      routing,
+      board,
+      roles,
+      sessions,
+      workspaces,
+      progression: progData,
+      teamSlots,
+      selectedSessionId,
+      projectLabel,
+      projectionHints,
+      projectionBatchKey,
+      rpmHist,
+      levelUpEvents,
+      drawer: nextDrawer,
+    })
+
+    if (status?.release) void syncReleaseSummary(status.release)
+    return state
+  }
+
+  const refreshDomains = async (domains = ['status']) => {
+    const requested = Array.isArray(domains) ? domains : [domains]
+    for (const d of requested) {
+      if (d) queuedDomains.add(String(d))
+    }
+    if (domainFlushPromise) return domainFlushPromise
+    domainFlushPromise = (async () => {
+      try {
+        while (queuedDomains.size > 0) {
+          const batch = new Set(queuedDomains)
+          queuedDomains.clear()
+          const [status, routing, board, roleData, sessionData, workspaceData, progData] = await Promise.all([
+            batch.has('status') ? apiFn('/api/status') : Promise.resolve(state.status),
+            batch.has('routing') ? apiFn('/api/routing') : Promise.resolve(state.routing),
+            batch.has('board') ? apiFn('/api/board') : Promise.resolve(state.board),
+            batch.has('roles') ? apiFn('/api/roles') : Promise.resolve(null),
+            batch.has('sessions') ? apiFn('/api/sessions') : Promise.resolve(null),
+            batch.has('workspaces') ? apiFn('/api/workspaces') : Promise.resolve(null),
+            batch.has('progression') ? apiFn('/api/progression').catch(() => state.progression) : Promise.resolve(state.progression),
+          ])
+          applyFetchedData({
+            status,
+            routing,
+            board,
+            roleData,
+            sessionData,
+            workspaceData,
+            progData,
+            touchedProg: batch.has('progression'),
+          })
+        }
+      } finally {
+        domainFlushPromise = null
+      }
+      return state
+    })()
+    return domainFlushPromise
+  }
+
+  const applyRuntimeEvent = (ev) => {
+    if (!ev || typeof ev !== 'object') return state
+    const type = String(ev.type || '')
+    const payload = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
+    const refs = ev.refs && typeof ev.refs === 'object' ? ev.refs : ev
+    const jobId = refs.jobId || payload.jobId || payload.outjobId || null
+    const role = refs.role || payload.role || null
+
+    let nextStatus = state.status
+    let nextProg = state.progression
+    let statusTouched = false
+    let progTouched = false
+
+    const ensureJobsCopy = () => (Array.isArray(nextStatus?.jobs) ? [...nextStatus.jobs] : [])
+    const patchJob = (id, updater) => {
+      if (!id) return
+      const jobs = ensureJobsCopy()
+      const idx = jobs.findIndex((j) => j.id === id)
+      if (idx >= 0) {
+        jobs[idx] = updater(jobs[idx])
+      } else {
+        jobs.unshift(updater({
+          id,
+          role: role || 'orchestrator',
+          agentId: refs.agentId || payload.agentId || null,
+          parentId: refs.parentId || payload.parentId || null,
+          sessionId: refs.sessionId || payload.sessionId || null,
+          state: 'queued',
+          createdAt: ev.t || new Date().toISOString(),
+          activatedSkills: [],
+        }))
+      }
+      const runningJobs = jobs.filter((j) => j.state === 'running').map((j) => ({ id: j.id, role: j.role, agentId: j.agentId }))
+      const waitingJobs = jobs.filter((j) => j.state === 'waiting').map((j) => ({ id: j.id, role: j.role, agentId: j.agentId }))
+      nextStatus = {
+        ...nextStatus,
+        jobs,
+        runningJobs,
+        waitingJobs,
+        running: runningJobs[0]?.id || null,
+        runningRole: runningJobs[0]?.role || null,
+        queue: jobs.filter((j) => j.state === 'queued').length,
+      }
+      statusTouched = true
+    }
+
+    if (type === 'job.queued' && jobId) {
+      patchJob(jobId, (j) => ({ ...j, state: 'queued', status: 'queued', task: payload.task || j.task || 'Auftrag eingereiht' }))
+    } else if (type === 'job.start' && jobId) {
+      patchJob(jobId, (j) => ({
+        ...j,
+        state: 'running',
+        status: 'running',
+        provider: payload.provider || j.provider,
+        model: payload.model || j.model,
+        startedAt: j.startedAt || ev.t || new Date().toISOString(),
+      }))
+    } else if (type === 'job.waiting' && jobId) {
+      patchJob(jobId, (j) => ({ ...j, state: 'waiting', status: 'waiting' }))
+    } else if ((type === 'job.end' || type === 'job.finish' || type === 'job.failed') && jobId) {
+      const doneState = type === 'job.failed' ? 'error' : (payload.status === 'blocked' ? 'blocked' : 'complete')
+      patchJob(jobId, (j) => ({
+        ...j,
+        state: doneState,
+        status: payload.status || doneState,
+        exit: payload.exit ?? (type === 'job.failed' ? 1 : j.exit ?? 0),
+        finishedAt: ev.t || j.finishedAt || new Date().toISOString(),
+      }))
+    } else if (type === 'skill.outjob.queued' && payload.outjobId) {
+      patchJob(payload.outjobId, (j) => ({
+        ...j,
+        jobKind: 'skill_outjob',
+        sourceJobId: payload.sourceJobId || j.sourceJobId || null,
+        agentId: payload.agentId || j.agentId || null,
+        state: 'queued',
+        task: j.task || `Skill-Schmiede Outjob für ${role || 'Agent'}`,
+      }))
+    } else if (type === 'skill.outjob.start' && payload.outjobId) {
+      patchJob(payload.outjobId, (j) => ({
+        ...j,
+        jobKind: 'skill_outjob',
+        sourceJobId: payload.sourceJobId || j.sourceJobId || null,
+        agentId: payload.agentId || j.agentId || null,
+        state: 'running',
+        provider: payload.provider || j.provider,
+        model: payload.model || j.model,
+        startedAt: j.startedAt || ev.t || new Date().toISOString(),
+      }))
+    } else if (type === 'skill.outjob.done' && payload.outjobId) {
+      patchJob(payload.outjobId, (j) => ({
+        ...j,
+        jobKind: 'skill_outjob',
+        state: 'complete',
+        exit: 0,
+        finishedAt: ev.t || new Date().toISOString(),
+      }))
+    }
+
+    if (type === 'skill.activated') {
+      const actEntry = {
+        agentId: refs.agentId || payload.agentId || null,
+        role: role || '',
+        jobId: jobId || null,
+        skillId: payload.skillId || null,
+        skillKey: payload.skillKey || payload.skillName || 'skill',
+        skillName: payload.skillName || payload.skillKey || 'Skill',
+        level: Number(payload.level || 1),
+        isSecretPower: Boolean(payload.isSecretPower),
+        matchReason: payload.matchReason || '',
+        directive: payload.directive || '',
+        animationSpec: payload.animationSpec || null,
+        at: ev.t || new Date().toISOString(),
+      }
+      if (jobId) {
+        patchJob(jobId, (j) => {
+          const prev = Array.isArray(j.activatedSkills) ? j.activatedSkills : []
+          const exists = prev.some((s) => s.skillKey === actEntry.skillKey && s.skillName === actEntry.skillName)
+          return exists ? j : { ...j, activatedSkills: [...prev, actEntry] }
+        })
+      }
+      const prevActs = Array.isArray(nextProg?.recentActivations) ? nextProg.recentActivations : []
+      nextProg = { ...(nextProg || {}), recentActivations: [actEntry, ...prevActs].slice(0, 20) }
+      progTouched = true
+    }
+
+    if (type === 'skill.learned' || type === 'skill.upgraded' || type === 'skill.fused' || type === 'skill.escalated' || type === 'skill.seed_pair' || type === 'skill.forgotten') {
+      const actionVerb = type === 'skill.learned'
+        ? 'erlernt'
+        : type === 'skill.fused'
+          ? 'zu Secret Power fusioniert'
+          : type === 'skill.escalated' || type === 'skill.seed_pair'
+            ? 'per Eskalation geschmiedet'
+            : type === 'skill.forgotten'
+              ? 'wegen geringer Brauchbarkeit vergessen'
+              : `auf Lv.${payload.newLevel || payload.level || 2} gesteigert`
+      const impEntry = {
+        agentId: refs.agentId || payload.agentId || null,
+        role: role || '',
+        jobId: jobId || payload.sourceJobId || null,
+        action: type.split('.')[1],
+        skillKey: payload.skillKey || payload.targetName || payload.skillName || 'skill',
+        skillName: payload.targetName || payload.skillName || payload.skillKey || 'Skill',
+        prevLevel: Number(payload.prevLevel || 1),
+        newLevel: Number(payload.newLevel || payload.resultingLevel || payload.level || 1),
+        summary: payload.summary || `${role || 'Agent'}: Skill ‚${payload.targetName || payload.skillName || 'Skill'}‘ ${actionVerb}`,
+        at: ev.t || new Date().toISOString(),
+      }
+      const prevImps = Array.isArray(nextProg?.recentImpulses) ? nextProg.recentImpulses : []
+      nextProg = { ...(nextProg || {}), recentImpulses: [impEntry, ...prevImps].slice(0, 24) }
+      progTouched = true
+    }
+
+    if (type === 'progression.xp_penalty' || type === 'progression.xp_bonus') {
+      const dialEntry = {
+        eventId: ev.id ?? null,
+        kind: type === 'progression.xp_penalty' ? 'penalty' : 'bonus',
+        role: role || '',
+        agentId: refs.agentId || payload.agentId || null,
+        jobId: jobId || payload.jobId || null,
+        xpDelta: Number(payload.xpDelta || 0),
+        streak: Number(payload.streak || 0),
+        patternKey: payload.patternKey || '',
+        patternLabel: payload.patternLabel || '',
+        text: payload.dialogue || payload.reason || '',
+        at: ev.t || new Date().toISOString(),
+      }
+      const prevDials = Array.isArray(nextProg?.recentDialogues) ? nextProg.recentDialogues : []
+      nextProg = { ...(nextProg || {}), recentDialogues: [dialEntry, ...prevDials].slice(0, 20) }
+      progTouched = true
+    }
+
+    let nextRouting = state.routing
+    let routingTouched = false
+    if (type.startsWith('routing.') || type.startsWith('llm.')) {
+      const routeEntry = {
+        id: ev.id ?? null,
+        type,
+        at: ev.t || new Date().toISOString(),
+        provider: payload.provider || payload.nach || state.routing?.provider || null,
+        fromProvider: payload.von || null,
+        model: payload.modell || payload.model || null,
+        key: payload.key || payload.keyId || null,
+        scope: payload.scope || null,
+        role: role || null,
+        jobId: jobId || null,
+        latencyMs: Number.isFinite(Number(payload.ms)) ? Number(payload.ms) : null,
+        status: payload.status ?? null,
+        reason: payload.grund || payload.reason || null,
+      }
+      nextRouting = { ...(nextRouting || {}), lastEvent: routeEntry }
+      routingTouched = true
+    }
+
+    const patch = {}
+    if (statusTouched) patch.status = nextStatus
+    if (progTouched) patch.progression = nextProg
+    if (routingTouched) {
+      patch.routing = nextRouting
+      patch.recentRoutingEvents = [nextRouting.lastEvent, ...(state.recentRoutingEvents || [])].slice(0, 24)
+    }
+    if (!statusTouched && !progTouched && !routingTouched) return state
+    if (statusTouched || progTouched) {
+      patch.teamSlots = deriveTeamSlots(nextStatus, state.board, nextProg)
+    }
+    setState(patch)
+    return state
+  }
+
+  const refreshAll = async () => {
+    const [status, routing, board, roleData, sessionData, workspaceData, progData] = await Promise.all([
+      apiFn('/api/status'),
+      apiFn('/api/routing'),
+      apiFn('/api/board'),
+      apiFn('/api/roles'),
+      apiFn('/api/sessions'),
+      apiFn('/api/workspaces'),
+      apiFn('/api/progression').catch(() => null),
+    ])
+    return applyFetchedData({
+      status,
+      routing,
+      board,
+      roleData,
+      sessionData,
+      workspaceData,
+      progData,
+      touchedProg: true,
+    })
+  }
+
+  const loadTrace = async (filter = state.filter) => {
+    setState({ filter, traceError: null })
+    try {
+      const d = await apiFn('/api/trace?limit=120')
+      const rows = (d.events || []).filter((ev) => visibleEvent(ev, filter)).slice(0, 260)
+      setState({ events: rows, traceError: null })
+    } catch (error) {
+      setState({ events: [], traceError: 'Trace nicht lesbar: ' + error.message })
+    }
+  }
+
+  const setPaused = (paused) => setState({ paused: Boolean(paused) })
+
+  const submitJob = async ({ role, task, context = '' }) => {
+    const cleanTask = String(task || '').trim()
+    if (!cleanTask) { showToast('Auftrag fehlt'); return null }
+    const sessionId = await ensureSession({ task: cleanTask })
+    const useMission = role === 'orchestrator' && state.entryMode === 'orchestrator'
+    const created = useMission
+      ? await apiFn('/api/missions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ goal: [cleanTask, context].filter(Boolean).join('\n\n'), sessionId, skillOutjob: true }),
+        })
+      : await apiFn('/api/jobs', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ role, task: cleanTask, context, sessionId, workspace: state.selectedWorkspace || '', skillOutjob: true }),
+        })
+    showToast((useMission ? 'Mission gestartet · ' : 'eingereiht · ') + (useMission ? created.job.id.slice(-10) : created.id.slice(-10)))
+    await refreshAll()
+    return created
+  }
+
+  const startSwarm = async ({ goal, role }) => {
+    const clean = String(goal || '').trim()
+    if (!clean) { showToast('Ziel in das Auftragsfeld schreiben'); return null }
+    const sessionId = await ensureSession({ task: clean })
+    const selected = state.sessions.find((s) => s.id === sessionId)
+    if (selected?.state === 'closed') { showToast('Session ist geschlossen'); return null }
+    const resolvedRole = role || (state.entryMode === 'orchestrator' ? 'orchestrator' : '')
+    const started = await apiFn('/api/sessions/' + encodeURIComponent(sessionId) + '/swarm', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ goal: clean, role: resolvedRole, skillOutjob: true }),
+    })
+    showToast((started.policy?.orchestrator ? 'Orchestrator-Run gestartet · ' : 'Schwarm gestartet · ') + started.jobs.length + ' Jobs')
+    await refreshAll()
+    return started
+  }
+
+  const startMission = async ({ goal }) => {
+    const clean = String(goal || '').trim()
+    if (!clean) { showToast('Projektauftrag in das Auftragsfeld schreiben'); return null }
+    const sessionId = await ensureSession({ task: clean })
+    const selected = state.sessions.find((s) => s.id === sessionId)
+    if (selected?.state === 'closed') { showToast('Session ist geschlossen'); return null }
+    const started = await apiFn('/api/missions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ goal: clean, sessionId, skillOutjob: true }),
+    })
+    showToast('Mission gestartet · ' + started.job.id)
+    await refreshAll()
+    return started
+  }
+
+  const createSession = async ({ name }) => {
+    const clean = String(name || '').trim()
+    if (!clean) return null
+    const created = await apiFn('/api/sessions', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: clean, project: state.projectLabel.trim(), workspace: state.selectedWorkspace || '' }),
+    })
+    await refreshAll()
+    selectSession(created.id)
+    showToast('Session angelegt · ' + created.name)
+    return created
+  }
+
+  const closeActiveSession = async () => {
+    const sid = state.selectedSessionId
+    if (!sid) { showToast('Keine Session ausgewaehlt'); return false }
+    await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/close', { method: 'POST' })
+    showToast('Session geschlossen')
+    await refreshAll()
+    return true
+  }
+
+  const postBoard = async ({ body, mentions = '' }) => {
+    await apiFn('/api/board', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        author: 'main',
+        body: String(body || ''),
+        mentions: String(mentions || '').split(',').map((s) => s.trim()).filter(Boolean),
+      }),
+    })
+    showToast('ins Forum geschrieben')
+    await refreshAll()
+  }
+
+  const replyThread = async (threadId, body) => {
+    await apiFn('/api/board/' + encodeURIComponent(threadId) + '/comments', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ author: 'main', body }),
+    })
+    showToast('Antwort geschrieben')
+    closeDrawer()
+    await refreshAll()
+  }
+
+  const closeThread = async (threadId) => {
+    await apiFn('/api/board/' + encodeURIComponent(threadId) + '/close', {
+      method: 'POST',
+    })
+    showToast('Thread als Ergebnis geschlossen')
+    closeDrawer()
+    await refreshAll()
+  }
+
+  const sendMissionMessage = async (jobId, body) => {
+    if (!jobId) { showToast('Kein aktiver Orchestrator'); return null }
+    const sent = await apiFn('/api/jobs/' + encodeURIComponent(jobId) + '/message', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ body }),
+    })
+    showToast(sent.woken ? 'zugestellt · Manager geweckt' : 'zugestellt · wird beim Aufwachen gelesen')
+    await refreshAll()
+    return sent
+  }
+
+  const cancelMissionJob = async (jobId) => {
+    if (!jobId) { showToast('Kein aktiver Orchestrator'); return null }
+    await apiFn('/api/jobs/' + encodeURIComponent(jobId) + '/cancel', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason: 'Abbruch im Leitstand' }),
+    })
+    showToast('abgebrochen')
+    await refreshAll()
+  }
+
+  const setRailTab = (tab) => {
+    const next = ['chat', 'mission', 'monitor'].includes(tab) ? tab : 'chat'
+    setState({ activeRailTab: next })
+    return next
+  }
+
+  const setMonitorTab = (subTab) => {
+    const next = ['ledger', 'trace', 'routes', 'sessions'].includes(subTab) ? subTab : 'ledger'
+    setState({ activeRailTab: 'monitor', activeMonitorTab: next })
+    return next
+  }
+
+  const setStageView = (view) => {
+    const next = view === 'router' ? 'router' : 'swarm'
+    setState({ stageView: next })
+    return next
+  }
+
+  const sendOrchestratorChat = async (text) => {
+    const clean = String(text || '').trim()
+    if (!clean) { showToast('Nachricht fehlt'); return null }
+    const jobs = state.status?.jobs || []
+    const liveOrch = jobs.find((j) => j.role === 'orchestrator' && ['queued', 'running', 'waiting'].includes(j.state))
+    const optId = 'opt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)
+    const entry = {
+      id: optId,
+      role: 'user',
+      body: clean,
+      createdAt: new Date().toISOString(),
+      status: 'sending',
+      jobId: liveOrch?.id || null,
+    }
+    setState({ optimisticChat: [...state.optimisticChat.slice(-14), entry] })
+    try {
+      let res = null
+      if (liveOrch) {
+        res = await sendMissionMessage(liveOrch.id, clean)
+      } else if (state.entryMode === 'orchestrator') {
+        res = await startMission({ goal: clean })
+      } else {
+        res = await submitJob({ role: 'orchestrator', task: clean })
+      }
+      const createdJobId = res?.job?.id || res?.id || liveOrch?.id || null
+      setState({
+        optimisticChat: state.optimisticChat.map((m) => (m.id === optId ? { ...m, status: 'sent', jobId: createdJobId } : m)),
+      })
+      return res
+    } catch (error) {
+      setState({
+        optimisticChat: state.optimisticChat.map((m) => (m.id === optId ? { ...m, status: 'error', error: error.message } : m)),
+      })
+      showToast('Fehler: ' + error.message)
+      return null
+    }
+  }
+
+  // Drawer-Aktionen
+  const closeDrawer = () => {
+    setState({
+      drawer: { ...state.drawer, open: false },
+      focusAgent: null,
+      focusKey: null,
+    })
+  }
+
+  const openJobDossier = async (id, returnToId = null) => {
+    const job = await apiFn('/api/jobs/' + encodeURIComponent(id))
+    setState({
+      focusAgent: job.agentId || null,
+      focusKey: job.key || null,
+      drawer: { open: true, kind: 'job', title: job.role + ' · ' + job.id.slice(-10), payload: job, returnToId },
+    })
+  }
+
+  const openAgentDossier = async (id, returnToId = null) => {
+    const [data, progData] = await Promise.all([
+      apiFn('/api/agents'),
+      apiFn('/api/agents/' + encodeURIComponent(id) + '/progression').catch(() => null),
+    ])
+    const agent = (data.agents || []).find((a) => a.id === id)
+    if (!agent) { showToast('Agent unbekannt'); return }
+    const history = (data.agents || []).filter((a) => a.role === agent.role)
+      .sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
+    setState({
+      focusAgent: agent.id,
+      drawer: {
+        open: true,
+        kind: 'agent',
+        title: agent.role + ' · ' + agent.id.slice(-6),
+        payload: { agent, history, progData },
+        returnToId,
+      },
+    })
+  }
+
+  const fuseAgentSkills = async (agentId, skillIds = null) => {
+    const res = await apiFn('/api/agents/' + encodeURIComponent(agentId) + '/skills/fuse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ skillIds: Array.isArray(skillIds) ? skillIds : null }),
+    })
+    if (state.drawer.open && state.drawer.kind === 'agent' && state.drawer.payload?.agent?.id === agentId) {
+      const prevProg = state.drawer.payload.progData || {}
+      const prevProf = prevProg.profile || {}
+      setState({
+        drawer: {
+          ...state.drawer,
+          payload: {
+            ...state.drawer.payload,
+            progData: {
+              ...prevProg,
+              profile: {
+                ...prevProf,
+                skillPool: res.skillPool || prevProf.skillPool,
+              },
+            },
+          },
+        },
+      })
+    }
+    showToast(res.skill ? `⚡ Secret Power: ${res.skill.name} (Lv.${res.skill.level})` : 'Skills fusioniert')
+    await refreshAll()
+    return res
+  }
+
+  const toggleAgentAutoFuse = async (agentId, autoFuse) => {
+    const res = await apiFn('/api/agents/' + encodeURIComponent(agentId) + '/skills/auto-fuse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ autoFuse: Boolean(autoFuse) }),
+    })
+    if (state.drawer.open && state.drawer.kind === 'agent' && state.drawer.payload?.agent?.id === agentId) {
+      const prevProg = state.drawer.payload.progData || {}
+      const prevProf = prevProg.profile || {}
+      setState({
+        drawer: {
+          ...state.drawer,
+          payload: {
+            ...state.drawer.payload,
+            progData: {
+              ...prevProg,
+              profile: {
+                ...prevProf,
+                skillPool: res.skillPool || prevProf.skillPool,
+              },
+            },
+          },
+        },
+      })
+    }
+    showToast(res.autoFuse ? 'Auto-Fusion aktiviert' : 'Auto-Fusion deaktiviert')
+    await refreshAll()
+    return res
+  }
+
+  const triggerSkillOutjob = async (jobId, { force = true } = {}) => {
+    const res = await apiFn('/api/jobs/' + encodeURIComponent(jobId) + '/skill-outjob', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ force }),
+    })
+    showToast(res.alreadyExists ? 'Skill-Outjob läuft bereits' : '⚒ Skill-Schmiede Outjob gestartet')
+    await refreshAll()
+    return res
+  }
+
+  const openThreadDossier = async (id, returnToId = null) => {
+    const board = await apiFn('/api/board')
+    const thread = (board.threads || []).find((t) => t.id === id)
+    if (!thread) { showToast('Thread unbekannt'); return }
+    setState({
+      drawer: { open: true, kind: 'thread', title: 'Thread · ' + id.slice(-6), payload: thread, returnToId },
+    })
+  }
+
+  const openConfigDossier = async (focusProvider = null, returnToId = 'config') => {
+    const cfg = await apiFn('/api/config')
+    setState({
+      drawer: { open: true, kind: 'config', title: 'Konfiguration', payload: { cfg, focusProvider }, returnToId },
+    })
+  }
+
+  const openHistoryDossier = async (returnToId = 'hist') => {
+    const data = await apiFn('/api/agents')
+    const retired = (data.agents || []).filter((a) => a.state === 'retired')
+    setState({
+      drawer: { open: true, kind: 'history', title: 'Ruhestand · ' + retired.length, payload: retired, returnToId },
+    })
+  }
+
+  const openPerfDossier = (returnToId = 'perf-open') => {
+    setState({
+      drawer: { open: true, kind: 'perf', title: 'Leistung & Qualitätsstufen', payload: state.perfSnap, returnToId },
+    })
+  }
+
+  const openJobTableDossier = (returnToId = 'jobtable-open') => {
+    setState({
+      drawer: { open: true, kind: 'jobtable', title: 'Vorgänge · Vollansicht', payload: state.status, returnToId },
+    })
+  }
+
+  // Release-Aktionen
+  const loadReleaseQueue = async () => {
+    try {
+      const data = await apiFn('/api/releases?limit=20')
+      const queue = (data.releases || []).filter((row) => ['ready', 'awaiting_pr', 'blocked', 'failed'].includes(row.state))
+      return { queue, queueError: null }
+    } catch (error) {
+      return { queue: [], queueError: error.message }
+    }
+  }
+
+  const openReleaseById = async (id, { returnToId = 'release-open' } = {}) => {
+    const current = await apiFn('/api/releases/' + encodeURIComponent(id))
+    let config = state.release.config
+    let cfgStatus = ''
+    let cfgBad = false
+    if (!config) {
+      try { config = await apiFn('/api/releases/config') }
+      catch (err) { config = { mode: '' }; cfgStatus = 'Release-Konfiguration nicht lesbar: ' + err.message; cfgBad = true }
+    }
+    const { queue, queueError } = await loadReleaseQueue()
+    const bad = current.state === 'blocked' || current.state === 'failed'
+    setState({
+      release: {
+        ...state.release,
+        open: true,
+        dismissed: null,
+        current,
+        config,
+        queue,
+        queueError,
+        status: bad ? (current.error || 'Release blockiert') : cfgStatus,
+        statusBad: bad || cfgBad,
+        returnToId,
+      },
+    })
+  }
+
+  const openLatestRelease = async (returnToId = 'release-open') => {
+    const data = await apiFn('/api/releases?limit=20')
+    const row = (data.releases || []).find((entry) => ['ready', 'awaiting_pr', 'blocked', 'failed'].includes(entry.state))
+    if (!row) { showToast('Keine offene Freigabe.'); return }
+    await openReleaseById(row.id, { returnToId })
+  }
+
+  const closeReleaseModal = () => {
+    if (!state.release.open) return false
+    const dismissed = state.release.current ? { id: state.release.current.id, state: state.release.current.state } : null
+    setState({
+      release: { ...state.release, open: false, dismissed },
+    })
+    return true
+  }
+
+  const syncReleaseSummary = async (summary) => {
+    if (!summary?.id) return
+    const openableStates = ['ready', 'awaiting_pr', 'blocked', 'failed']
+    if (!seenReleases.has(summary.id)) {
+      seenReleases.add(summary.id)
+      if (openableStates.includes(summary.state)) await openReleaseById(summary.id)
+      return
+    }
+    if (!state.release.current && openableStates.includes(summary.state)) {
+      await openReleaseById(summary.id)
+      return
+    }
+    if (state.release.current?.id === summary.id && summary.updatedAt !== state.release.current.updatedAt) {
+      try {
+        const current = await apiFn('/api/releases/' + encodeURIComponent(summary.id))
+        const { queue, queueError } = await loadReleaseQueue()
+        const dismissed = state.release.dismissed
+        const shouldOpen = openableStates.includes(current.state) &&
+          !(dismissed?.id === current.id && dismissed.state === current.state)
+        setState({
+          release: {
+            ...state.release,
+            current,
+            queue,
+            queueError,
+            open: shouldOpen ? true : state.release.open,
+          },
+        })
+      } catch (err) {
+        setState({ release: { ...state.release, status: 'Freigabe-Status nicht lesbar: ' + err.message, statusBad: true } })
+      }
+    }
+  }
+
+  const setReleaseMode = async (mode) => {
+    const config = await apiFn('/api/releases/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode }),
+    })
+    setState({ release: { ...state.release, config } })
+    showToast('Release-Modus: ' + config.mode)
+  }
+
+  const setReleaseTone = async (tone) => {
+    const cur = state.release.current
+    if (!cur) return
+    const updated = await apiFn('/api/releases/' + encodeURIComponent(cur.id) + '/tone', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tone }),
+    })
+    const config = await apiFn('/api/releases/config', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ tone }),
+    }).catch(() => state.release.config)
+    setState({ release: { ...state.release, current: updated, config } })
+    showToast('Destill-Ton: ' + tone)
+  }
+
+  const prepareRelease = async () => {
+    const cur = state.release.current
+    if (!cur) return
+    setState({ release: { ...state.release, busy: true } })
+    try {
+      const updated = await apiFn('/api/releases/prepare', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ scopeType: cur.scopeType, scopeId: cur.scopeId }),
+      })
+      const { queue, queueError } = await loadReleaseQueue()
+      setState({ release: { ...state.release, current: updated, queue, queueError, busy: false, status: '', statusBad: false } })
+      showToast('Aktueller Stand neu eingelesen — Diff pruefen')
+    } catch (error) {
+      setState({ release: { ...state.release, busy: false, status: error.message, statusBad: true } })
+    }
+  }
+
+  const approveRelease = async (actions, commitMessage) => {
+    const cur = state.release.current
+    if (!cur) return
+    setState({ release: { ...state.release, busy: true, status: 'Git-Operationen laufen …', statusBad: false } })
+    try {
+      const updated = await apiFn('/api/releases/' + encodeURIComponent(cur.id) + '/approve', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ actions, commitMessage: commitMessage?.trim() || undefined }),
+      })
+      const config = await apiFn('/api/releases/config').catch(() => state.release.config)
+      const statusMsg = updated.state === 'awaiting_pr'
+        ? 'Push erledigt. Der PR-Button ist die letzte menschliche Freigabe.'
+        : updated.state === 'complete'
+          ? ''
+          : 'Release-Status: ' + updated.state
+      setState({
+        release: {
+          ...state.release,
+          current: updated,
+          config,
+          busy: false,
+          status: statusMsg,
+          statusBad: updated.state !== 'complete' && updated.state !== 'awaiting_pr',
+        },
+      })
+      if (updated.state === 'complete') {
+        showToast('Release abgeschlossen · Destill/Self-Improvement laufen im Hintergrund')
+        setTimeout(() => closeReleaseModal(), 700)
+      }
+    } catch (error) {
+      setState({ release: { ...state.release, busy: false, status: error.message, statusBad: true } })
+    }
+  }
+
+  return {
+    getState,
+    setState,
+    subscribe,
+    subscribeSelector,
+    api: apiFn,
+    showToast,
+    pushEvent,
+    setConnection,
+    setQualityProfile,
+    setHealthFilter,
+    selectSession,
+    ensureSession,
+    refreshDomains,
+    applyRuntimeEvent,
+    refreshAll,
+    loadTrace,
+    setPaused,
+    submitJob,
+    startSwarm,
+    startMission,
+    createSession,
+    closeActiveSession,
+    postBoard,
+    replyThread,
+    closeThread,
+    sendMissionMessage,
+    cancelMissionJob,
+    setRailTab,
+    setMonitorTab,
+    setStageView,
+    sendOrchestratorChat,
+    closeDrawer,
+    openJobDossier,
+    openAgentDossier,
+    fuseAgentSkills,
+    toggleAgentAutoFuse,
+    triggerSkillOutjob,
+    openThreadDossier,
+    openConfigDossier,
+    openHistoryDossier,
+    openPerfDossier,
+    openJobTableDossier,
+    loadReleaseQueue,
+    openReleaseById,
+    openLatestRelease,
+    closeReleaseModal,
+    syncReleaseSummary,
+    setReleaseMode,
+    setReleaseTone,
+    prepareRelease,
+    approveRelease,
+    // Reine Selektoren als stabile Schnittstelle
+    selectors: {
+      topbar: (s) => ({
+        status: s.status,
+        routing: s.routing,
+        rpmHist: s.rpmHist,
+        connection: s.connection,
+      }),
+      stage: (s) => ({
+        status: s.status,
+        routing: s.routing,
+        board: s.board,
+        focusAgent: s.focusAgent,
+        focusKey: s.focusKey,
+        healthFilter: s.healthFilter,
+        qualityTier: s.qualityTier,
+        reducedMotion: s.reducedMotion,
+        connection: s.connection,
+        recentEvents: s.recentEvents,
+        projectionHints: s.projectionHints,
+        projectionBatchKey: s.projectionBatchKey,
+        teamSlots: s.teamSlots,
+        progression: s.progression,
+        schedulerActive: s.schedulerActive,
+      }),
+      sessions: (s) => ({
+        sessions: s.sessions,
+        jobs: s.status?.jobs || [],
+        selectedSessionId: s.selectedSessionId,
+      }),
+      mission: (s) => ({
+        missions: s.status?.missions || null,
+        jobs: s.status?.jobs || [],
+        progression: s.progression || null,
+      }),
+      ledger: (s) => ({
+        jobs: s.status?.jobs || [],
+        progression: s.progression || null,
+      }),
+      board: (s) => ({
+        threads: s.board?.threads || [],
+        statuses: s.board?.statuses || [],
+      }),
+      trace: (s) => ({
+        events: s.events,
+        filter: s.filter,
+        paused: s.paused,
+        connection: s.connection,
+        lastEventId: s.lastEventId,
+        traceError: s.traceError,
+      }),
+      stageView: (s) => s.stageView || 'swarm',
+      routes: (s) => ({
+        routing: s.routing,
+        recentRoutingEvents: s.recentRoutingEvents || [],
+        recentEvents: s.recentEvents || [],
+        status: s.status,
+        stageView: s.stageView || 'swarm',
+        qualityTier: s.qualityTier,
+        reducedMotion: s.reducedMotion,
+      }),
+      composer: (s) => ({
+        entryMode: s.entryMode,
+        roles: s.roles,
+        sessions: s.sessions,
+        workspaces: s.workspaces,
+        selectedSessionId: s.selectedSessionId,
+        selectedWorkspace: s.selectedWorkspace,
+        projectLabel: s.projectLabel,
+      }),
+      orchestratorChat: (s) => ({
+        status: s.status,
+        jobs: s.status?.jobs || [],
+        missions: s.status?.missions || null,
+        events: s.events || [],
+        recentEvents: s.recentEvents || [],
+        sessions: s.sessions || [],
+        selectedSessionId: s.selectedSessionId,
+        entryMode: s.entryMode,
+        optimisticChat: s.optimisticChat || [],
+        progression: s.progression || null,
+      }),
+      layout: (s) => ({
+        activeRailTab: s.activeRailTab || 'chat',
+        activeMonitorTab: s.activeMonitorTab || 'ledger',
+        stageView: s.stageView || 'swarm',
+      }),
+      drawer: (s) => s.drawer,
+      release: (s) => s.release,
+      toast: (s) => s.toast,
+    },
+  }
+}

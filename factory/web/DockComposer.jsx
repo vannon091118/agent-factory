@@ -1,0 +1,310 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { useStoreSelector } from './useStoreSelector.js'
+
+export function DockComposer({ store, onDockMeasure }) {
+  const {
+    entryMode,
+    roles,
+    sessions,
+    workspaces,
+    selectedSessionId,
+    selectedWorkspace,
+    projectLabel,
+  } = useStoreSelector(store, store.selectors.composer)
+  const { activeRailTab, activeMonitorTab, stageView } = useStoreSelector(store, store.selectors.layout)
+
+  const dockRef = useRef(null)
+  const [expanded, setExpanded] = useState(false)
+  const [task, setTask] = useState('')
+  const [context, setContext] = useState('')
+  const [role, setRole] = useState('orchestrator')
+  const [boardBody, setBoardBody] = useState('')
+  const [mentions, setMentions] = useState('')
+
+  const isOrch = entryMode === 'orchestrator'
+  const selectableRoles = isOrch && roles.includes('orchestrator') ? ['orchestrator'] : roles
+
+  useEffect(() => {
+    if (!selectableRoles.includes(role)) {
+      if (selectableRoles.includes('orchestrator')) setRole('orchestrator')
+      else if (selectableRoles.length) setRole(selectableRoles[0])
+    }
+  }, [selectableRoles, role])
+
+  useEffect(() => {
+    onDockMeasure?.(dockRef.current)
+    if (typeof ResizeObserver === 'function' && dockRef.current) {
+      const obs = new ResizeObserver(() => onDockMeasure?.(dockRef.current))
+      obs.observe(dockRef.current)
+      return () => obs.disconnect()
+    }
+    return undefined
+  }, [onDockMeasure, expanded])
+
+  const selectedSession = sessions.find((s) => s.id === selectedSessionId)
+  const usableWorkspaces = workspaces.filter((w) => w.available)
+  const projectSuggestions = [...new Set(sessions.map((s) => String(s.project || '').trim()).filter(Boolean))]
+
+  const handleJobSubmit = async (e) => {
+    e.preventDefault()
+    if (!task.trim()) {
+      store.showToast('Auftrag fehlt')
+      document.getElementById('task')?.focus()
+      return
+    }
+    try {
+      await store.submitJob({ role, task, context })
+      setTask('')
+      setContext('')
+    } catch (error) {
+      store.showToast('Fehler: ' + error.message)
+    }
+  }
+
+  const handleSwarm = async () => {
+    try {
+      const started = await store.startSwarm({ goal: task, role: role || (isOrch ? 'orchestrator' : '') })
+      if (started) setTask('')
+    } catch (error) {
+      store.showToast('Fehler: ' + error.message)
+    }
+  }
+
+  const handleHierarchy = async () => {
+    try {
+      const started = await store.startMission({ goal: task })
+      if (started) setTask('')
+    } catch (error) {
+      store.showToast('Fehler: ' + error.message)
+    }
+  }
+
+  const handleCloseSession = async () => {
+    if (!selectedSessionId) { store.showToast('Keine Session ausgewaehlt'); return }
+    if (!globalThis.confirm?.('Session schliessen? Die Notizen bleiben erhalten.')) return
+    try {
+      await store.closeActiveSession()
+    } catch (error) {
+      store.showToast('Fehler: ' + error.message)
+    }
+  }
+
+  const handleBoardSubmit = async (e) => {
+    e.preventDefault()
+    try {
+      await store.postBoard({ body: boardBody, mentions })
+      setBoardBody('')
+      setMentions('')
+    } catch (error) {
+      store.showToast('Fehler: ' + error.message)
+    }
+  }
+
+  return (
+    <div className="dock" ref={dockRef}>
+      <nav className="tabs" aria-label="Bereiche">
+        <a href="#p-net" onClick={() => store.setStageView?.('swarm')}>Schwarm</a>
+        <a href="#p-orch-chat" onClick={() => store.setRailTab('chat')}>Chat</a>
+        <a href="#p-ledger" onClick={() => store.setMonitorTab('ledger')}>Vorgänge</a>
+        <a href="#p-board" onClick={() => store.setRailTab('mission')}>Forum</a>
+        <a href="#p-trace" onClick={() => store.setMonitorTab('trace')}>Strom</a>
+        <a href="#p-routes" onClick={() => store.setMonitorTab('routes')}>Schlüssel</a>
+      </nav>
+
+      <div className="dock-bar">
+        <nav className="dock-nav" aria-label="Werkzeuge">
+          <button
+            type="button"
+            className={'dock-nav-btn' + (stageView === 'swarm' ? ' on' : '')}
+            onClick={() => {
+              store.setStageView?.('swarm')
+              store.setState({ focusAgent: null })
+              document.getElementById('p-net')?.scrollIntoView({ block: 'nearest' })
+            }}
+          >
+            Bühne
+          </button>
+          <button
+            type="button"
+            className={'dock-nav-btn' + (activeRailTab === 'chat' ? ' on' : '')}
+            onClick={() => store.setRailTab('chat')}
+          >
+            Chat
+          </button>
+          <button
+            type="button"
+            className={'dock-nav-btn' + (activeRailTab === 'mission' ? ' on' : '')}
+            onClick={() => store.setRailTab('mission')}
+          >
+            Forum
+          </button>
+          <button
+            type="button"
+            className={'dock-nav-btn' + (activeRailTab === 'monitor' && activeMonitorTab === 'ledger' ? ' on' : '')}
+            onClick={() => store.setMonitorTab('ledger')}
+          >
+            Vorgänge
+          </button>
+          <button
+            type="button"
+            className={'dock-nav-btn' + (activeRailTab === 'monitor' && activeMonitorTab === 'trace' ? ' on' : '')}
+            onClick={() => store.setMonitorTab('trace')}
+          >
+            Strom
+          </button>
+          <button
+            type="button"
+            className={'dock-nav-btn' + (activeRailTab === 'monitor' && activeMonitorTab === 'routes' ? ' on' : '')}
+            onClick={() => store.setMonitorTab('routes')}
+          >
+            Schlüssel
+          </button>
+          <button
+            type="button"
+            className={'dock-nav-btn' + (activeRailTab === 'monitor' && activeMonitorTab === 'sessions' ? ' on' : '')}
+            onClick={() => store.setMonitorTab('sessions')}
+          >
+            Sessions
+          </button>
+        </nav>
+
+        <div className={'composer' + (expanded ? ' expanded' : '')}>
+          <form id="jobform" className={expanded ? 'expanded' : ''} onSubmit={handleJobSubmit}>
+            <div className="crow">
+              <input
+                id="task"
+                placeholder="Schnellauftrag — / fokussiert"
+                autoComplete="off"
+                required
+                value={task}
+                onChange={(e) => setTask(e.target.value)}
+              />
+              <button className="primary" type="submit">Einreihen</button>
+              <button
+                className="ghost more"
+                type="button"
+                id="composer-more"
+                aria-expanded={expanded ? 'true' : 'false'}
+                aria-controls="jobform"
+                onClick={() => setExpanded((prev) => !prev)}
+              >
+                {expanded ? 'Weniger' : 'Optionen'}
+              </button>
+            </div>
+            <div className="cadv">
+              <select
+                id="role"
+                aria-label="Rolle"
+                value={role}
+                onChange={(e) => setRole(e.target.value)}
+              >
+                {selectableRoles.map((r) => <option key={r} value={r}>{r}</option>)}
+              </select>
+              <select
+                id="session"
+                aria-label="Session"
+                value={selectedSessionId}
+                onChange={(e) => store.selectSession(e.target.value)}
+              >
+                <option value="">ohne Session</option>
+                {sessions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {`${s.name}${s.project ? ' · ' + s.project : ''}${s.workspace ? ' · ' + s.workspace : ''} (${s.bytes}/${s.budgetBytes} B)${s.state === 'closed' ? ' · geschlossen' : ''}`}
+                  </option>
+                ))}
+              </select>
+              <select
+                id="workspace"
+                aria-label="Workspace"
+                disabled={Boolean(selectedSession)}
+                value={selectedSession ? (selectedSession.workspace || '') : selectedWorkspace}
+                onChange={(e) => store.setState({ selectedWorkspace: e.target.value })}
+                title={selectedSession
+                  ? (selectedSession.workspace ? `Session ist an Workspace ${selectedSession.workspace} gebunden.` : 'Session hat keinen zusaetzlichen Workspace; Bindung bleibt /project.')
+                  : usableWorkspaces.length
+                    ? 'Workspace fuer neue Sessions; read-only oder explizit schreibbar je Eintrag. Bestehende Sessions behalten ihre Bindung.'
+                    : 'Kein zusaetzlicher Workspace konfiguriert; neue Sessions laufen gegen /project.'}
+              >
+                {workspaces.length ? (
+                  <>
+                    <option value="">— Standard /project —</option>
+                    {workspaces.map((item) => (
+                      <option key={item.id} value={item.id} disabled={!item.available}>
+                        {`${item.label}${item.readOnly ? ' · read-only' : ' · schreibbar'}${item.available ? '' : ' · nicht verfügbar'}`}
+                      </option>
+                    ))}
+                  </>
+                ) : (
+                  <option value="" disabled>kein zusätzlicher Workspace konfiguriert</option>
+                )}
+              </select>
+              <input
+                id="project"
+                list="project-list"
+                placeholder="Projekt / Label"
+                autoComplete="off"
+                title="Projektlabel fuer die Session; der Workspace wird oben ausgewaehlt (ohne Auswahl /project)."
+                value={projectLabel}
+                onChange={(e) => store.setState({ projectLabel: e.target.value })}
+              />
+              <datalist id="project-list">
+                {projectSuggestions.map((val) => <option key={val} value={val} />)}
+              </datalist>
+              <input
+                id="context"
+                placeholder="Kontextrahmen (optional)"
+                autoComplete="off"
+                value={context}
+                onChange={(e) => setContext(e.target.value)}
+              />
+              <button
+                className="ghost"
+                type="button"
+                id="new-session"
+                onClick={() => {
+                  store.setMonitorTab('sessions')
+                  requestAnimationFrame(() => {
+                    const input = document.getElementById('chat-name')
+                    input?.focus()
+                    input?.scrollIntoView?.({ block: 'nearest' })
+                  })
+                }}
+              >
+                Session
+              </button>
+              <button className="ghost" type="button" id="close-session" onClick={handleCloseSession}>Schließen</button>
+              <button className="ghost" type="button" id="swarm" onClick={handleSwarm}>Schwarm</button>
+              <button
+                className="ghost"
+                type="button"
+                id="hierarchy"
+                title="Projektauftrag an den persistenten Orchestrator"
+                onClick={handleHierarchy}
+              >
+                {isOrch ? 'Orchestrator' : 'Mission'}
+              </button>
+            </div>
+          </form>
+          <form id="boardform" onSubmit={handleBoardSubmit}>
+            <input
+              id="body"
+              placeholder="Offener Punkt ins Forum"
+              autoComplete="off"
+              required
+              value={boardBody}
+              onChange={(e) => setBoardBody(e.target.value)}
+            />
+            <input
+              id="mentions"
+              placeholder="pings: crosscheck, editor"
+              autoComplete="off"
+              value={mentions}
+              onChange={(e) => setMentions(e.target.value)}
+            />
+            <button type="submit">Posten</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  )
+}

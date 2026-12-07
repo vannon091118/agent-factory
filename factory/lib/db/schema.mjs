@@ -567,6 +567,30 @@ db.exec(`
     local_path TEXT NOT NULL,
     connected_at TEXT NOT NULL
   );
+  -- Identitaeten: Name, Ton und Idle-Satz sind Zustand, kein Prompt-Text.
+  -- Der Pool (identity_lines) ist auf POOL_CAP gedeckelt; die Kompression
+  -- entdoppelt deterministisch, der Outjob formuliert danach.
+  CREATE TABLE IF NOT EXISTS agent_identities (
+    role TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    tone TEXT NOT NULL DEFAULT 'trocken',
+    idle_line TEXT NOT NULL DEFAULT '',
+    stage_text TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS identity_lines (
+    id TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    tone TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'runtime',
+    job_id TEXT,
+    dedupe_key TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS identity_lines_dedupe ON identity_lines(dedupe_key);
+  CREATE INDEX IF NOT EXISTS identity_lines_role ON identity_lines(role, kind, created_at);
 `)
 
 // Ein Release ist pro Scope eindeutig. Neue Datenbanken haben das UNIQUE schon in

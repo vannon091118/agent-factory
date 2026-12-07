@@ -1,0 +1,163 @@
+import React, { useState } from 'react'
+import { useStoreSelector } from './useStoreSelector.js'
+
+const LIVE_STATES = ['queued', 'running', 'waiting']
+const BADGE_STATES = new Set(['complete', 'blocked', 'failed', 'invalid_contract', 'running', 'waiting'])
+
+function fmtSpan(ms) {
+  const n = Number(ms)
+  if (!Number.isFinite(n) || n <= 0) return '—'
+  if (n < 1000) return n + ' ms'
+  const s = Math.round(n / 1000)
+  if (s < 60) return s + ' s'
+  const m = Math.floor(s / 60)
+  if (m < 60) return m + ' m ' + (s % 60) + ' s'
+  return Math.floor(m / 60) + ' h ' + (m % 60) + ' m'
+}
+
+function missionJobId(mission, jobs) {
+  const live = (job) => job && LIVE_STATES.includes(job.state)
+  const stage = mission?.stages?.[Math.max(0, Number(mission.stageIndex) || 0)]
+  const fromStage = stage?.jobId ? jobs.find((job) => job.id === stage.jobId) : null
+  if (live(fromStage)) return fromStage.id
+  const lead = jobs.find((job) => job.role === 'orchestrator' && live(job))
+  return lead?.id || ''
+}
+
+export function MissionPanel({ store }) {
+  const { missions, jobs, progression } = useStoreSelector(store, store.selectors.mission)
+  const [message, setMessage] = useState('')
+
+  const current = missions?.current || null
+  const activeId = current ? missionJobId(current, jobs) : ''
+  const stages = current?.stages || []
+  const total = stages.length
+  const index = Math.min(Math.max(0, Number(current?.stageIndex) || 0), Math.max(0, total - 1))
+  const reports = (current?.reports || []).slice(-10).reverse()
+  const target = String(current?.goal || '').replace(/\s+/g, ' ').trim()
+
+  const handleSend = async (e) => {
+    e.preventDefault()
+    const body = message.trim()
+    if (!activeId) { store.showToast('Kein aktiver Orchestrator'); return }
+    if (!body) { document.getElementById('mission-message')?.focus(); return }
+    try {
+      await store.sendMissionMessage(activeId, body)
+      setMessage('')
+    } catch (error) {
+      store.showToast('Fehler: ' + error.message)
+    }
+  }
+
+  const handleCancel = async () => {
+    if (!activeId) { store.showToast('Kein aktiver Orchestrator'); return }
+    if (!globalThis.confirm?.('Laufenden Orchestrator abbrechen? Die Kind-Jobs bleiben sichtbar.')) return
+    try {
+      await store.cancelMissionJob(activeId)
+    } catch (error) {
+      store.showToast('Fehler: ' + error.message)
+    }
+  }
+
+  return (
+    <section className="panel mission" id="p-mission" data-job={activeId}>
+      <div className="phead">
+        <h2>Mission</h2>
+        <span className="hint" id="mission-meta">
+          {!current
+            ? (missions ? `${missions.running || 0} laufen · ${missions.blocked || 0} blockiert` : 'keine Daten')
+            : `${current.state || '—'} · Revision ${current.revision || 1} · Stufe ${index + 1}/${total}${current.replanPending ? ' · Neuplanung läuft' : ''}`}
+        </span>
+      </div>
+      <div className="mission-body">
+        <div
+          className={'mission-goal' + (current?.state === 'blocked' ? ' bad' : '')}
+          id="mission-goal"
+          title={current ? target : ''}
+        >
+          {!current
+            ? 'Keine Mission. Ein Orchestrator-Auftrag startet eine.'
+            : (current.scope ? `${current.scope} — ${target}` : target)}
+        </div>
+        {current && stages.length ? (
+          <div className="mission-track" aria-label="Stufenfortschritt">
+            {stages.map((stage, idx) => {
+              const state = String(stage.state || 'pending')
+              const cls = BADGE_STATES.has(state) ? state : state === 'complete_with_errors' ? 'failed' : 'pending'
+              return (
+                <span
+                  key={(stage.stage || 's') + '-' + idx}
+                  className={`mission-step ${cls}${idx === index ? ' current' : ''}`}
+                  title={`${stage.stage || 'Stufe ' + (idx + 1)}: ${state}`}
+                />
+              )
+            })}
+          </div>
+        ) : null}
+        <div className="mission-grid">
+          <div className="mission-col">
+            <div className="label">Stufen</div>
+            <div className="mission-stages" id="mission-stages">
+              {!current ? null : stages.length ? stages.map((stage, idx) => {
+                const state = String(stage.state || 'pending')
+                const badgeCls = BADGE_STATES.has(state) ? state : state === 'complete_with_errors' ? 'failed' : ''
+                const stageJob = stage.jobId ? jobs.find((job) => job.id === stage.jobId) : null
+                const stageActs = Array.isArray(stageJob?.activatedSkills) && stageJob.activatedSkills.length
+                  ? stageJob.activatedSkills
+                  : (progression?.recentActivations || []).filter((act) => stage.jobId && act.jobId === stage.jobId)
+                const stageLearn = (progression?.recentImpulses || []).find((imp) =>
+                  (stage.jobId && imp.jobId === stage.jobId) ||
+                  (imp.missionId && current.id && imp.missionId === current.id && imp.summary),
+                )
+                return (
+                  <React.Fragment key={stage.stage || idx}>
+                    <div className="mission-stage">
+                      <span className="name">{stage.stage || '—'}</span>
+                      <span className="dur">{fmtSpan(stage.durationMs)}</span>
+                      <span className={`badge ${badgeCls}`}>{state}</span>
+                    </div>
+                    {stage.error ? <div className="mission-error">{stage.error}</div> : null}
+                    {stage.report ? <div className="mission-report">{String(stage.report).slice(0, 300)}</div> : null}
+                    {stageActs.length ? (
+                      <div
+                        className="orch-skill-activated"
+                        style={{ '--fx-c1': stageActs[0]?.animationSpec?.primaryColor || '#38bdf8' }}
+                      >
+                        ⚡ Fähigkeit aktiviert: {stageActs.map((a) => `${a.skillName} (Lv.${a.level || 1})`).join(' · ')}
+                      </div>
+                    ) : null}
+                    {stageLearn?.summary ? <div className="mission-skill-note">✦ {stageLearn.summary}</div> : null}
+                  </React.Fragment>
+                )
+              }) : <div className="mission-empty">keine Stufen erfasst</div>}
+            </div>
+          </div>
+          <div className="mission-col">
+            <div className="label">Zwischenberichte</div>
+            <div className="mission-reports" id="mission-reports">
+              {!current ? null : reports.length ? reports.map((report, idx) => (
+                <div key={report.id || idx} className="mission-report">
+                  <span className="who">{String(report.createdAt || '').slice(11, 19)} · {report.stage || '—'}</span>{' '}
+                  {report.body || ''}
+                </div>
+              )) : <div className="mission-empty">noch kein Zwischenbericht</div>}
+            </div>
+          </div>
+        </div>
+      </div>
+      <form className="mission-control" id="mission-control" onSubmit={handleSend}>
+        <input
+          id="mission-message"
+          placeholder="Nachricht an den Orchestrator — Scope ändern, nachfragen"
+          autoComplete="off"
+          maxLength={4000}
+          disabled={!activeId}
+          value={message}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+        <button className="primary" type="submit" id="mission-send" disabled={!activeId}>senden</button>
+        <button className="ghost" type="button" id="mission-cancel" disabled={!activeId} onClick={handleCancel}>abbrechen</button>
+      </form>
+    </section>
+  )
+}
