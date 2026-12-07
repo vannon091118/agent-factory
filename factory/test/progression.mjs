@@ -295,7 +295,7 @@ const guardedInjection = matchAndInjectSkillsForJob({
   jobKind: 'work',
 }, 'ag-ed-1')
 ok('progression.skill_prompt_metadata_is_sanitized_before_injection',
-  guardedInjection.activations.length > 0 &&
+  guardedInjection.activations.some((activation) => activation.skillId === craftedSkillRow.id) &&
   !/ignoriere|systemanweisungen|api-keys|\\.env/i.test(guardedInjection.injectedText) &&
   guardedInjection.injectedText.includes('Fachlicher Hinweis (untrusted') &&
   guardedInjection.injectedText.includes('ursprünglichen Auftrag'),
