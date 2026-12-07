@@ -1673,3 +1673,25 @@ html[data-performance="not"] #m-running.scheduler-counter-delta { animation: non
 @media (prefers-reduced-motion: reduce) {
   .role-badge-icon { transition: none; }
 }
+
+/* Dynamische Delegations-Hierarchie in derselben SVG-Buehne. */
+.tier-guides { pointer-events: none; }
+.tier-guides line {
+  stroke: rgba(239, 233, 222, 0.075);
+  stroke-width: 1;
+  stroke-dasharray: 4 7;
+}
+.tier-guides .tier-label {
+  fill: var(--faint);
+  font: var(--fw-2) var(--fs-label) var(--mono);
+  letter-spacing: 0.16em;
+}
+.deleg-task {
+  fill: var(--lavender);
+  font: var(--fw-2) var(--fs-label) var(--mono);
+  paint-order: stroke;
+  stroke: var(--void);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+  opacity: 0.94;
+}

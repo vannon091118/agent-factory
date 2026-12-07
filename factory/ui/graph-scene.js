@@ -5,8 +5,26 @@ import { glyphFor, identity, roleBadgeIconMarkup } from '/ui/characters.js'
 import { nodeStatus } from '/ui/scene.js'
 import { esc } from '/ui/core.js'
 import { fmtNum } from '/ui/format.js'
-import { W, H, SLOTS, bubbleLines, edgeWidth, providerLabel } from '/ui/graph-geometry.js'
+import { W, H, SLOTS, bubbleLines, edgeWidth, providerLabel, shortTask } from '/ui/graph-geometry.js'
 import { BRIDGE_STRIP } from '/ui/bridges.js'
+
+export function tierGuides({ hierarchyActive = false } = {}) {
+  if (!hierarchyActive) return ''
+  const lanes = [
+    { x: 266, label: 'STEUERUNG' },
+    { x: 458, label: 'AUSFÜHRUNG' },
+    { x: 644, label: 'PRÜFUNG' },
+  ]
+  const dividers = [362, 551]
+  return '<g class="tier-guides" aria-hidden="true">' +
+    dividers.map((x) =>
+      '<line x1="' + x + '" y1="30" x2="' + x + '" y2="' + (H - 40) + '"/>',
+    ).join('') +
+    lanes.map((lane) =>
+      '<text class="tier-label" x="' + lane.x + '" y="24" text-anchor="middle">' + lane.label + '</text>',
+    ).join('') +
+  '</g>'
+}
 
 export function ownerPlate({ dy, mainPosts, currentJob }) {
   return '<g>' +
@@ -77,9 +95,14 @@ export function delegationEdges({ jobs, roleOfJob, nodeOfRole, posOf }) {
     const p1 = posOf.get(idA)
     const p2 = posOf.get(idB)
     if (!p1 || !p2) continue
-    const mx = (p1.x + p2.x) / 2 - 50
-    const my = (p1.y + p2.y) / 2
-    parts.push('<path class="edge flow" stroke-dasharray="5 4" style="--dur:1.8s;color:#c9b8ff;opacity:.5" stroke-width="1" d="M ' + p1.x + ' ' + p1.y + ' Q ' + mx + ' ' + my + ' ' + p2.x + ' ' + p2.y + '"><title>' + esc('Delegation ' + parentRole + ' → ' + job.role) + '</title></path>')
+    const mx = (p1.x + p2.x) / 2 - 36
+    const my = (p1.y + p2.y) / 2 - 28
+    const task = shortTask(job.task || job.goal || job.title || '', 22)
+    const title = 'Delegation ' + parentRole + ' → ' + job.role + (task ? ' · ' + task : '')
+    parts.push('<path class="edge flow" stroke-dasharray="5 4" style="--dur:1.8s;color:#c9b8ff;opacity:.62" stroke-width="1.25" d="M ' + p1.x + ' ' + p1.y + ' Q ' + mx + ' ' + my + ' ' + p2.x + ' ' + p2.y + '"><title>' + esc(title) + '</title></path>')
+    if (task) {
+      parts.push('<text class="edge-tag deleg-task" x="' + Math.round((p1.x + p2.x) / 2) + '" y="' + Math.round((p1.y + p2.y) / 2 - 16) + '" text-anchor="middle">' + esc(task) + '</text>')
+    }
   }
   return parts
 }

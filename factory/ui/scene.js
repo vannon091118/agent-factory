@@ -8,7 +8,7 @@
 // dort nur noch die Zeichnung.
 //
 // Reine Funktionen, kein DOM, kein Zustand. Testbar wie graph-geometry.js.
-import { SLOTS } from '/ui/graph-geometry.js'
+import { SLOTS, computeDynamicLayout } from '/ui/graph-geometry.js'
 
 // Zustellstufen des Forums. Der Wert ist eine Rangfolge, keine Farbe.
 const RANK = { open: 4, fetched: 3, seen: 2, done: 1 }
@@ -117,6 +117,10 @@ export function swarmScene(status = {}, board = { threads: [] }) {
 
   const currentJob = jobs.find((j) => isRunningJob(j, status) && j.id === status.running)
     || jobs.find((j) => isRunningJob(j, status)) || null
+  const nodeOfRole = new Map()
+  for (const node of nodes) if (!nodeOfRole.has(node.role)) nodeOfRole.set(node.role, node.id)
+  const roleOfJob = new Map(jobs.map((job) => [job.id, job.role]))
+  const layout = computeDynamicLayout({ nodes, jobs, pairs, runningRoles, pingState, roleOfJob, nodeOfRole })
 
   return {
     jobs,
@@ -128,6 +132,12 @@ export function swarmScene(status = {}, board = { threads: [] }) {
     boardRoles,
     runningRoles,
     currentJob,
+    posOf: layout.posOf,
+    nodeTiers: layout.nodeTiers,
+    nodeColumns: layout.nodeColumns,
+    hierarchyActive: layout.hierarchyActive,
+    nodeOfRole,
+    roleOfJob,
     // Die Zahl der aktiven Agenten, nicht die Zahl der Knoten: die Buehne
     // zeigt hoechstens sechs, die Akte zaehlt alle.
     activeCount: activeAgents.length,
