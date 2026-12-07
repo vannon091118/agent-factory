@@ -99,7 +99,14 @@ ok('performance.workbench_paints_rows',
   painted === 7 && fakeBody.innerHTML.includes('Stufe') && fakeBody.innerHTML.includes('Bildraten'),
   `rows=${painted}`)
 ok('performance.workbench_mount_returns_stop', typeof stopPanel === 'function', typeof stopPanel)
-if (typeof stopPanel === 'function') stopPanel()
+if (typeof stopPanel === 'function') {
+  stopPanel()
+  // Nach dem Stopp darf kein Tick mehr zeichnen: ohne diese Probe waere die
+  // Rueckgabe nur eine Behauptung.
+  fakeBody.innerHTML = 'MARKER'
+  await new Promise((resolve) => setTimeout(resolve, 1200))
+  ok('performance.workbench_stop_halts_ticks', fakeBody.innerHTML === 'MARKER', fakeBody.innerHTML.slice(0, 40))
+}
 
 if (failed) {
   console.log(`Performance-Pruefungen rot: ${failed} FAIL`)

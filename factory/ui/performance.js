@@ -145,20 +145,22 @@ export function createPerformanceController() {
           '<div class="perf-row' + (heap !== null && heap > 150 ? ' warn' : '') + '"><span>Heap</span><b>' + (heap === null ? '—' : heap.toFixed(0) + ' MB') + '</b></div>' +
           '<div class="perf-row"><span>Bildraten (1s Probe)</span><b>' + (fps === null ? '—' : String(fps)) + '</b></div>'
       }
+      let stopped = false
       const render = async () => {
-        if (panel.hidden) return
+        if (stopped || panel.hidden) return
         const state = currentProfile()
         // Sofort zeichnen: `sampleFps` braucht einen sichtbaren Tab (rAF). Im
         // Hintergrundtab haengt die Probe, und die uebrigen sechs Zeilen
         // duerfen nicht hinter ihrem await verschwinden.
         paint(state, null, heapMB(), countAnimations())
         const fps = await sampleFps()
-        if (!panel.hidden) paint(state, fps, heapMB(), countAnimations())
+        if (!stopped && !panel.hidden) paint(state, fps, heapMB(), countAnimations())
       }
       render()
       const timer = setInterval(render, 1000)
-      // Ohne Rueckgabe bliebe der Tick bei jedem Remount haengen.
-      return () => clearInterval(timer)
+      // Nicht nur den Tick loesen: ein laufender Render darf nach dem await
+      // nicht weiterzeichnen, sonst malt ein abgemeldetes Panel den Remount an.
+      return () => { stopped = true; clearInterval(timer) }
     },
   }
 }

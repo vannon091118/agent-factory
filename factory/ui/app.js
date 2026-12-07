@@ -375,9 +375,10 @@ $('team-toggle').addEventListener('click', () => {
   const toggle = $('team-toggle')
   if (detail) {
     detail.hidden = !teamOpen
-    // Beim Aufklappen sofort fuellen: `paintTeam` schreibt nur bei geaenderter
-    // Signatur, sonst bliebe das Detail bis zum naechsten Statuswechsel leer.
-    if (teamOpen && !detail.innerHTML && teamViewCache) detail.innerHTML = teamDetail(teamViewCache)
+    // Beim Aufklappen immer aus dem zuletzt gezeichneten Status rendern:
+    // `paintTeam` schreibt bei geschlossenem Detail nur in den Cache, und ein
+    // frueheres DOM darf einen Statuswechsel nicht ueberleben.
+    if (teamOpen && teamViewCache) detail.innerHTML = teamDetail(teamViewCache)
   }
   if (toggle) toggle.setAttribute('aria-expanded', teamOpen ? 'true' : 'false')
   const caret = $('team-caret')

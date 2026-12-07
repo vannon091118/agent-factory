@@ -29,13 +29,16 @@ Stand: 07.12.2026. Geprüft wurde die Verkabelung der Oberfläche auf
 lief in einem eigenen Daemon auf Port 7817, damit der laufende Leitstand auf
 7717 unangetastet bleibt.
 
-| # | Befund | Ort | Status |
+| # | Befund | Ort | Nachweis |
 |---|---|---|---|
-| 1 | `hidden` war wirkungslos: `.panel { display:flex }` schlug das Attribut, die Werkbank hing als 3-px-Streifen im Raster | `factory/ui/theme.css` | geprüft |
-| 2 | Werkbank (Taste 6) rief `get()` auf, das nur eine Methode des Rückgabeobjekts ist — stiller `ReferenceError`, das Panel blieb leer | `factory/ui/performance.js` | geprüft |
-| 3 | Team-Detail blieb beim Aufklappen leer, weil `paintTeam` nur bei geänderter Signatur schreibt | `factory/ui/app.js` | geprüft |
-| 4 | Freigaben ohne offene Freigabe: korrekt (Toast statt leerem Fenster) | `factory/ui/release.js` | geprüft |
-| 5 | Lane-Badge, Job-Akte und GitHub-Drawer: verkabelt und sichtgeprüft | `factory/ui/app.js`, `drawer.js`, `github.js` | geprüft |
+| 1 | `hidden` war wirkungslos: `.panel { display:flex }` schlug das Attribut, die Werkbank hing als 3-px-Streifen im Raster | `factory/ui/theme.css` | sichtgeprüft (7817) |
+| 2 | Werkbank (Taste 6) rief `get()` auf, das nur eine Methode des Rückgabeobjekts ist — stiller `ReferenceError`, das Panel blieb leer | `factory/ui/performance.js` | Test `workbench_paints_rows` + `workbench_stop_halts_ticks` |
+| 3 | Team-Detail blieb beim Aufklappen leer, weil `paintTeam` nur bei geänderter Signatur schreibt; beim Wiederöffnen stand der alte Stand | `factory/ui/app.js` | sichtgeprüft (Aufklappen, Schließen, erneut Öffnen) |
+| 4 | Freigaben ohne offene Freigabe: korrekt (Toast statt leerem Fenster) | `factory/ui/release.js` | sichtgeprüft (Toast) |
+| 5 | Lane-Badge, Job-Akte und GitHub-Drawer: verkabelt | `factory/ui/app.js`, `drawer.js`, `github.js` | sichtgeprüft (Badge, Drawer, Status) |
+
+Nachweis heißt: ein Befehl lief grün. Sichtgeprüft heißt: im eigenen Daemon
+auf Port 7817 gesehen, nicht durch einen Befehl abgesichert.
 
 ## Nachweise
 
