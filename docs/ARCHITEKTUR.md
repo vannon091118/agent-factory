@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 99 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 100 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 29 UI-Module unter `factory/ui/*.js`
 (dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -18,7 +18,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 937 | HTTP-Daemon, statische UI, `/api/*` |
+| `factory/server.mjs` | 967 | HTTP-Daemon, statische UI, `/api/*` |
 | `factory/mcp.mjs` | 371 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -28,11 +28,11 @@ nur flache Dateinamen — `factory/server.mjs:288`:
 UI-Module flach in `factory/ui/`** (`graph-scene.js`, `jobform.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
-Route-Tabelle: `/api/health` `server.mjs:311`, `/api/runs` `:321`,
-`/api/status` `:325`, `/api/workspaces` `:329`, `/api/agents` `:341`/`:345`,
-`/api/patches` `:358`, `/api/routing` `:419`, `/api/model-scores` `:423`,
-`/api/capabilities` `:436`, `/api/sessions` `:448`; GitHub-Konnektor
-`server.mjs:596`–`:689`. Geschützte Lese-Routen: `server.mjs:247`.
+Route-Tabelle: `/api/health` `server.mjs:312`, `/api/runs` `:322`,
+`/api/status` `:326`, `/api/workspaces` `:330`, `/api/agents` `:342`/`:346`,
+`/api/patches` `:359`, `/api/routing` `:420`, `/api/model-scores` `:424`,
+`/api/capabilities` `:437`, `/api/sessions` `:449`; GitHub-Konnektor
+`server.mjs:626`–`:721`. Geschützte Lese-Routen: `server.mjs:248`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.
@@ -56,7 +56,7 @@ Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.m
 
 Statische Kanten laufen nur nach unten; kein Modul importiert statisch seinen
 Aufrufer. Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 99 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 100 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **10 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -75,7 +75,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 499 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 555 Zeilen |
 | Migration/Backfill | `lib/db/migrate.mjs` | 123 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 43 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
