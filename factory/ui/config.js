@@ -3,6 +3,9 @@ import { $, esc, api, toast, showError } from './core.js'
 import { preferenceLabel } from '/ui/weights.js'
 import { githubSection, wireGithub } from './github.js'
 
+// Der zuletzt gewaehlte Key-Slot bleibt ueber das Neu-Rendern erhalten.
+let lastKeyName = ''
+
 function money(value) {
   const number = Number(value)
   if (!Number.isFinite(number)) return '?'
@@ -38,9 +41,10 @@ export async function openConfig(focusProvider) {
     // an dessen Base-URL und werden auch serverseitig abgewiesen.
     const keyNames = [...new Set(selected.keyEnv || [])]
     const defaultKey = (selected.keyEnv || []).find((name) => cfg.keys.some((k) => k.name === name && k.set)) || ''
-    const options = '<option value=""' + (defaultKey ? '' : ' selected') + '>ohne Key (lokal)</option>' + keyNames.map((name) => {
+    const wantedKey = keyNames.includes(lastKeyName) ? lastKeyName : defaultKey
+    const options = '<option value=""' + (wantedKey ? '' : ' selected') + '>ohne Key (lokal)</option>' + keyNames.map((name) => {
       const k = cfg.keys.find((x) => x.name === name) || { name, set: false, count: 0 }
-      return '<option value="' + esc(name) + '"' + (name === defaultKey ? ' selected' : '') + '>' + esc(name) + ' · ' + (k.set ? esc(k.source || 'gesetzt') : 'leer') + '</option>'
+      return '<option value="' + esc(name) + '"' + (name === wantedKey ? ' selected' : '') + '>' + esc(name) + ' · ' + (k.set ? esc(k.source || 'gesetzt') : 'leer') + '</option>'
     }).join('')
     // Der Datalist wird beim Pool-Paint neu gefuellt; sonst fehlt ein frisch
     // gefundenes Modell im aktiven Modellfeld bis zum erneuten Oeffnen.
@@ -213,13 +217,15 @@ export async function openConfig(focusProvider) {
       '<h2>Setzen</h2>' +
       '<div class="cfgbox">' +
         '<select id="cfg-name" aria-label="Schlüsselname">' + options + '</select>' +
-        '<input id="cfg-value" type="password" autocomplete="off" placeholder="Key oder key1,key2">' +
-        '<div class="cfgrow"><button class="primary" id="cfg-save">speichern</button>' +
+        '<div id="cfg-key-list" class="key-list"></div>' +
+        '<input id="cfg-value" type="password" autocomplete="off" placeholder="Ein Key pro Feld">' +
+        '<div class="cfgrow"><button class="primary" id="cfg-add">+ ADD</button>' +
         '<button class="ghost" id="cfg-test">testen</button>' +
-        '<button class="ghost" id="cfg-del">entfernen</button></div>' +
+        '<button class="ghost" id="cfg-del">Slot leeren</button></div>' +
+        '<div class="meta" id="cfg-key-hint"></div>' +
         '<pre id="cfg-out" class="meta"></pre>' +
       '</div>' +
-      '<div class="meta" style="margin-top:10px">Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprüft und nicht gespeichert. Werte werden nie angezeigt.</div>'
+      '<div class="meta" style="margin-top:10px">Chips zeigen die Overlay-Liste, nicht fremde Prozess-/Projektwerte. Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprueft und nicht gespeichert. Werte werden nie angezeigt.</div>'
     $('drawer').classList.add('open')
     $('drawer').setAttribute('aria-hidden', 'false')
     paintPool()
@@ -275,19 +281,53 @@ export async function openConfig(focusProvider) {
       state.filter = $('cfg-model-filter').value
       paintPool()
     })
-    $('cfg-save').addEventListener('click', async () => {
+    const renderKeyList = () => {
+      const name = $('cfg-name').value
+      lastKeyName = name
+      const slot = (cfg.keys || []).find((k) => k.name === name) || {}
+      const count = Number(slot.overlayCount || 0)
+      const total = Math.min(10, Number(selected.total || 0))
+      const list = $('cfg-key-list')
+      const chips = []
+      for (let i = 0; i < count; i += 1) {
+        chips.push('<span class="key-chip">Key ' + (i + 1) + '<button type="button" data-key-remove="' + i + '" title="Key ' + (i + 1) + ' aus dem Overlay entfernen">×</button></span>')
+      }
+      if (!count) chips.push('<span class="key-chip empty">keine Overlay-Keys</span>')
+      list.innerHTML = chips.join('')
+      list.querySelectorAll('[data-key-remove]').forEach((button) => {
+        button.addEventListener('click', async () => {
+          const index = Number(button.getAttribute('data-key-remove'))
+          if (!name) return
+          try {
+            await api('/api/config/key/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, index }) })
+            lastKeyName = name
+            toast('Key ' + (index + 1) + ' aus dem Overlay entfernt: ' + name)
+            openConfig(selected.id)
+          } catch (error) {
+            showError(error, 'Key entfernen')
+          }
+        })
+      })
+      $('cfg-key-hint').textContent = total >= 10
+        ? 'Maximal 10 Keys pro Provider (' + count + ' in diesem Slot). Entferne zuerst einen Key.'
+        : count + ' Overlay-Key(s) in diesem Slot · ' + total + ' / 10 pro Provider · ein Key pro Feld, keine Kommas.'
+      $('cfg-add').disabled = total >= 10
+    }
+    renderKeyList()
+    $('cfg-name').addEventListener('change', renderKeyList)
+    $('cfg-add').addEventListener('click', async () => {
       const name = $('cfg-name').value
       if (!name) { toast('Kein Key-Name ausgewählt'); return }
       const value = $('cfg-value').value.trim()
       if (!value) { toast('Wert fehlt'); return }
       try {
-        const result = await api('/api/config/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, value }) })
-        const entry = (result.keys || []).find((k) => k.name === name)
+        await api('/api/config/key/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, value }) })
         $('cfg-value').value = ''
-        toast(entry?.blocked ? 'gespeichert, aber leere Prozessvariable blockiert: ' + name : 'gespeichert: ' + name)
-        openConfig()
+        lastKeyName = name
+        toast('hinzugefuegt: ' + name)
+        openConfig(selected.id)
       } catch (error) {
-        showError(error, 'Speichern')
+        showError(error, 'Key hinzufuegen')
       }
     })
     $('cfg-test').addEventListener('click', async () => {

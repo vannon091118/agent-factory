@@ -3,7 +3,7 @@
 import { authHeaders } from '../providers.mjs'
 import { keyValueFor } from '../router.mjs'
 
-export function buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, config }) {
+export function buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, config, reasoningEffort = '' }) {
   return {
     url: `${route.model.baseUrl}/chat/completions`,
     init: {
@@ -22,6 +22,12 @@ export function buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, c
         max_tokens: Number(route.model.capability?.outputReservation) > 0
           ? Math.trunc(Number(route.model.capability.outputReservation))
           : route.model.maxTokens || 8192,
+        // Nur senden, wenn die Capability die Unterstuetzung belegt. Ein
+        // unbekanntes Feld an einem Modell ohne Support ist ein Providerfehler,
+        // keine Qualitaetsverbesserung.
+        ...(reasoningEffort && route.model.capability?.supportsThinking === true
+          ? { reasoning_effort: reasoningEffort }
+          : {}),
       }),
       signal: AbortSignal.timeout(Number(config.requestTimeoutMs || 120000)),
     },

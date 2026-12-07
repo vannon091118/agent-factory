@@ -34,22 +34,83 @@ export function OrchestratorChatPanel({ store }) {
   const [contextNote, setContextNote] = useState('')
   const [showContext, setShowContext] = useState(false)
   const [sending, setSending] = useState(false)
+  const [approvals, setApprovals] = useState({ pending: [], grants: [], contracts: [] })
   const feedRef = useRef(null)
 
+  const loadApprovals = async () => {
+    if (!selectedSessionId) { setApprovals({ pending: [], grants: [], contracts: [] }); return }
+    try {
+      const query = '?sessionId=' + encodeURIComponent(selectedSessionId)
+      const [perm, contract] = await Promise.all([
+        store.api('/api/permissions' + query).catch(() => ({ pending: [], grants: [] })),
+        store.api('/api/contract-requests' + query).catch(() => ({ requests: [] })),
+      ])
+      setApprovals({
+        pending: perm.pending || [],
+        grants: perm.grants || [],
+        contracts: (contract.requests || []).filter((entry) => entry.status === 'pending'),
+      })
+    } catch {}
+  }
+
+  useEffect(() => {
+    void loadApprovals()
+    if (!selectedSessionId) return undefined
+    const timer = setInterval(() => { void loadApprovals() }, 6000)
+    return () => clearInterval(timer)
+  }, [selectedSessionId])
+
+  const decide = async (id, decision, scope = 'once') => {
+    try {
+      await store.api('/api/permissions/' + encodeURIComponent(id) + '/decision', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, scope }),
+      })
+      store.showToast(decision === 'allow' ? (scope === 'always' ? 'dauerhaft erlaubt' : 'einmal erlaubt') : 'abgelehnt')
+      await loadApprovals()
+    } catch (error) { store.showToast('Freigabe fehlgeschlagen: ' + error.message) }
+  }
+
+  const decideContract = async (id, decision) => {
+    try {
+      await store.api('/api/contract-requests/' + encodeURIComponent(id) + '/decision', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision }),
+      })
+      store.showToast(decision === 'allow' ? 'Arbeitsregel angepasst' : 'Anpassung abgelehnt')
+      await store.refreshAll()
+      await loadApprovals()
+    } catch (error) { store.showToast('Entscheidung fehlgeschlagen: ' + error.message) }
+  }
+
   const selectedSession = sessions.find((s) => s.id === selectedSessionId) || null
+  const scopedJobs = useMemo(
+    () => (selectedSessionId ? jobs.filter((j) => j.sessionId === selectedSessionId) : jobs),
+    [jobs, selectedSessionId],
+  )
   const orchJobs = useMemo(
-    () => jobs.filter((j) => j.role === 'orchestrator' && String(j.jobKind || 'work') !== 'skill_outjob').slice(0, 14).reverse(),
-    [jobs],
+    () => scopedJobs.filter((j) => j.role === 'orchestrator' && String(j.jobKind || 'work') !== 'skill_outjob').slice(0, 14).reverse(),
+    [scopedJobs],
   )
   const standaloneJobs = useMemo(
-    () => jobs.filter((j) => j.role !== 'orchestrator' && !j.parentId && String(j.jobKind || 'work') !== 'skill_outjob').slice(0, 8).reverse(),
-    [jobs],
+    () => scopedJobs.filter((j) => j.role !== 'orchestrator' && !j.parentId && String(j.jobKind || 'work') !== 'skill_outjob').slice(0, 8).reverse(),
+    [scopedJobs],
   )
   const liveOrch = useMemo(
-    () => jobs.find((j) => j.role === 'orchestrator' && String(j.jobKind || 'work') !== 'skill_outjob' && LIVE_STATES.has(j.state)) || null,
-    [jobs],
+    () => scopedJobs.find((j) => j.role === 'orchestrator' && String(j.jobKind || 'work') !== 'skill_outjob' && LIVE_STATES.has(j.state)) || null,
+    [scopedJobs],
   )
-  const currentMission = missions?.current || null
+  const currentMission = missions?.current && (!selectedSessionId || missions.current.sessionId === selectedSessionId)
+    ? missions.current
+    : null
+  const presence = useMemo(() => {
+    const byRole = new Map()
+    for (const job of scopedJobs) {
+      if (!LIVE_STATES.has(job.state) || String(job.jobKind || 'work') === 'skill_outjob') continue
+      if (!byRole.has(job.role)) byRole.set(job.role, job)
+    }
+    return [...byRole.values()].slice(0, 6)
+  }, [scopedJobs])
 
   const missionProgress = useMemo(() => {
     if (!currentMission) return { pct: 0, label: 'Bereit', goal: 'Direktkanal zu Kuro bereit — Auftrag oder Frage senden.' }
@@ -153,7 +214,7 @@ export function OrchestratorChatPanel({ store }) {
         j.resultPreview ||
         j.contract?.summary ||
         j.error ||
-        (isLive ? 'Verstanden! Ich organisiere das Team und erstelle einen Plan.' : 'Auftrag abgeschlossen.'),
+        (isLive ? 'Koordiniert den Auftrag.' : 'Kein Ergebnisbericht.'),
       ).trim()
       const kuroLearn = !isLive ? impulseByJob.get(j.id) || null : null
       const kuroOutjob = outjobBySourceJob.get(j.id) || null
@@ -179,12 +240,13 @@ export function OrchestratorChatPanel({ store }) {
       // Delegierte Worker als echte Zwischenstimmen im Team-Chat zeigen
       for (const child of kids.slice(0, 4)) {
         const chId = identity(child.role)
+        // Die Aufgabe eines Kindes ist kein Ergebnis. Sie hier als "Antwort"
+        // anzuzeigen spiegelte den Nutzertext zurueck und sah wie ein Echo aus.
         const childText = String(
           child.resultPreview ||
           child.contract?.summary ||
           child.error ||
-          child.task ||
-          'Arbeitet an Teilaufgabe …',
+          (LIVE_STATES.has(child.state) ? 'Noch kein Zwischenbericht.' : 'Ohne Ergebnisbericht.'),
         ).trim()
         const childLearn = child.state === 'complete' ? impulseByJob.get(child.id) || null : null
         const childOutjob = outjobBySourceJob.get(child.id) || null
@@ -335,9 +397,25 @@ export function OrchestratorChatPanel({ store }) {
       }
     }
 
-    // Optimistische Benutzernachrichten
+    // Optimistische Benutzernachrichten und direkte Kuro-Antworten. Die
+    // Antwort ist kein Job und wird deshalb nicht aus der Jobliste erfunden.
     for (const opt of optimisticChat) {
       if (!opt?.body) continue
+      if (opt.who === 'kuro') {
+        items.push({
+          id: opt.id,
+          who: 'kuro',
+          role: 'orchestrator',
+          authorName: 'Kuro',
+          authorRole: 'Orchestrator',
+          tag: 'Direkt',
+          text: opt.body,
+          state: 'complete',
+          time: timeLabel(opt.createdAt),
+          sortKey: opt.createdAt || 'zzzz',
+        })
+        continue
+      }
       if (opt.status === 'sent' && seenUserKeys.has(opt.body.toLowerCase())) continue
       items.push({
         id: opt.id,
@@ -402,7 +480,7 @@ export function OrchestratorChatPanel({ store }) {
           <span className="orch-pin-star" aria-hidden="true">★</span>
           <h2 className="orch-pin-title">
             {currentMission
-              ? `Mission: ${currentMission.scope || shortTask(currentMission.goal, 26)}`
+              ? `Mission: ${shortTask(currentMission.scope || currentMission.goal, 80)}`
               : 'Orchestrator · Kuro'}
           </h2>
           <span
@@ -418,7 +496,19 @@ export function OrchestratorChatPanel({ store }) {
           ) : null}
         </div>
         <div className="orch-pin-goal" title={missionProgress.goal}>
-          Ziel: {missionProgress.goal}
+          Ziel: {shortTask(missionProgress.goal, 170)}
+        </div>
+        <div className="orch-presence" aria-label="Anwesende Agenten">
+          {presence.length ? presence.map((job) => {
+            const person = identity(job.role)
+            return (
+              <span className="orch-presence-chip" key={job.id} title={`${person.name} · ${job.task || job.role}`}>
+                <Avatar role={job.role} size={20} />
+                <b>{person.name}</b>
+                <em>{phaseOfJob(job).label}</em>
+              </span>
+            )
+          }) : <span className="orch-presence-empty">Büro still · Kuro wartet auf den nächsten Auftrag</span>}
         </div>
         <div className="orch-pin-track" aria-label={`Fortschritt ${missionProgress.pct}%`}>
           <i style={{ width: `${Math.max(currentMission ? 10 : 0, missionProgress.pct)}%` }} />
@@ -429,7 +519,7 @@ export function OrchestratorChatPanel({ store }) {
         {!messages.length ? (
           <div className="orch-welcome">
             <p className="orch-welcome-lead">
-              Direktkanal zu <strong>Kuro</strong>. Schreibe hier deinen Auftrag oder lenke eine laufende Mission um — Kuro zerlegt Aufgaben und reicht Briefe im Netzwerk weiter.
+              Direktkanal zu <strong>Kuro</strong>. Eine Frage wird direkt beantwortet, ein kleiner Auftrag geht als einzelner Job raus, und nur echter Strukturbedarf startet eine Mission. Kuro sagt dir, was er daraus macht.
             </p>
             <div className="orch-starters">
               {STARTER_PROMPTS.map((prompt) => (
@@ -506,6 +596,35 @@ export function OrchestratorChatPanel({ store }) {
       </div>
 
       <form className="orch-compose" id="orch-chat-form" onSubmit={handleSubmit}>
+        {approvals.pending.length || approvals.contracts.length ? (
+          <div className="orch-approvals">
+            {approvals.pending.map((entry) => (
+              <div key={entry.id} className="orch-approval">
+                <div className="orch-approval-head">
+                  <b>Zugriff nötig</b>
+                  <span>{entry.workspace || '/project'} · {entry.commandKey}</span>
+                </div>
+                <p>{entry.reason || 'Ich brauche diesen Befehl, um den nächsten Schritt auszuführen.'}</p>
+                <details><summary>Befehl anzeigen</summary><code>{entry.command}</code></details>
+                <div className="orch-approval-actions">
+                  <button type="button" className="primary" onClick={() => decide(entry.id, 'allow', 'once')}>Einmal erlauben</button>
+                  <button type="button" onClick={() => decide(entry.id, 'allow', 'always')}>Dauerhaft für {entry.commandKey}</button>
+                  <button type="button" className="danger" onClick={() => decide(entry.id, 'deny')}>Ablehnen</button>
+                </div>
+              </div>
+            ))}
+            {approvals.contracts.map((entry) => (
+              <div key={entry.id} className="orch-approval is-contract">
+                <div className="orch-approval-head"><b>Arbeitsregel anpassen?</b><span>{entry.impact?.workShape || 'Mission'}</span></div>
+                <p>{entry.reason}</p>
+                <div className="orch-approval-actions">
+                  <button type="button" className="primary" onClick={() => decideContract(entry.id, 'allow')}>Anpassung erlauben</button>
+                  <button type="button" className="danger" onClick={() => decideContract(entry.id, 'deny')}>Ablehnen</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
         {showContext ? (
           <input
             type="text"
@@ -525,6 +644,7 @@ export function OrchestratorChatPanel({ store }) {
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
+          disabled={selectedSession?.state !== undefined && selectedSession.state !== 'active'}
         />
         <div className="orch-compose-bar">
           <button

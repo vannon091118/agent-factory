@@ -408,7 +408,7 @@ export function StageIsland({ store, stageBridge }) {
           <TeamGrowth store={store} />
         </div>
       ) : null}
-      <BuehnenText />
+      <BuehnenText store={store} />
     </section>
   )
 }

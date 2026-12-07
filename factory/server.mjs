@@ -19,15 +19,23 @@ import { routingSnapshot } from './lib/router.mjs'
 import { envSource } from './lib/env.mjs'
 import { activeProvider, activeProviderId, providerStatus, modelIsValid } from './lib/providers.mjs'
 import { modelScores } from './lib/model-router.mjs'
-import { createSession, listSessions, getSession, closeSession, sessionDigest } from './lib/session-repo.mjs'
+import {
+  ARCHIVE_RETENTION_DAYS, archiveSession, closeSession, createSession,
+  deleteSession, getSession, listSessionMessages, listSessions, purgeExpiredSessions,
+  restoreSession, sessionDigest,
+} from './lib/session-repo.mjs'
 import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from './lib/mission.mjs'
 import { classifyLane, runIntake } from './lib/intake.mjs'
 import { configView } from './lib/config-view.mjs'
 import { listWorkspaces } from './lib/workspaces.mjs'
+import {
+  decideContractRequest, decidePermission, listContractRequests, listGrants, listPermissions,
+} from './lib/factory-tool.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
+import { reasoningStats } from './lib/reasoning.mjs'
 import { startSwarm } from './lib/swarm-service.mjs'
 import {
-  deleteKey, fetchProviderModels, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
+  addKey, deleteKey, fetchProviderModels, removeKeyAt, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
 } from './lib/provider-settings.mjs'
 import { badRequest as bad } from './lib/domain/errors.mjs'
 import { jobShapeProblem } from './lib/domain/job-input.mjs'
@@ -47,6 +55,9 @@ import { fuseAgentSkills, recentSkillActivations, setAgentAutoFuse } from './lib
 import {
   compressPool, identitiesList, identityFor, identityPool, runIdentityOutjob, seedIdentities, updateIdentity,
 } from './lib/identities.mjs'
+import {
+  compressGuildPool, guildLinesFor, guildSnapshot, runGuildOutjob,
+} from './lib/guild.mjs'
 import { oauthConfig, requireConfig, newState, authorizeUrl, exchangeCode } from './lib/github/oauth.mjs'
 import {
   putState, takeState, saveConnection, dropConnection, connection, connectionToken, removeRepo, repoById,
@@ -250,7 +261,8 @@ async function handle(req, res) {
   // GitHub und kann keinen Token setzen; auf Loopback bleibt er ohnehin frei.
   const githubRead = route.startsWith('/api/github/') && !route.startsWith('/api/github/oauth/callback')
   const identityRead = route === '/api/identities' || (route.startsWith('/api/identities/') && route.endsWith('/pool'))
-  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || identityRead || agentProgressionRead || githubRead
+  const guildRead = route === '/api/guild' || (route.startsWith('/api/guild/') && route.endsWith('/pool'))
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || identityRead || guildRead || agentProgressionRead || githubRead
   if (!mutating && protectedRead) requireToken(req)
 
   if (route === '/' || route === '/index.html' || route === '/klassik') {
@@ -331,7 +343,12 @@ async function handle(req, res) {
   }
 
   if (route === '/api/status' && req.method === 'GET') {
-    return json(res, 200, status())
+    const sessionId = String(url.searchParams.get('sessionId') || '').trim()
+    if (sessionId) {
+      const found = getSession(sessionId)
+      if (!found) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
+    }
+    return json(res, 200, status(sessionId))
   }
 
   if (route === '/api/workspaces' && req.method === 'GET') {
@@ -512,6 +529,27 @@ async function handle(req, res) {
     return json(res, 200, { identity: updateIdentity(body.role, body) })
   }
 
+  // Gilde = Model-Pool-Identitaeten, Team = daraus abgeleitete sechs Slots.
+  // Der GET ist die gemeinsame Lesequelle fuer Sidebar, Buehne und Teamliste.
+  if (route === '/api/guild' && req.method === 'GET') {
+    return json(res, 200, guildSnapshot())
+  }
+
+  const guildPoolMatch = route.match(/^\/api\/guild\/([^/]+)\/pool$/)
+  if (guildPoolMatch && req.method === 'GET') {
+    return json(res, 200, guildLinesFor(decodeURIComponent(guildPoolMatch[1])))
+  }
+
+  if (route === '/api/guild/compress' && req.method === 'POST') {
+    const body = await bodyOf(req)
+    return json(res, 200, compressGuildPool(body.id || body.identity || body.key || null))
+  }
+
+  if (route === '/api/guild/outjob' && req.method === 'POST') {
+    const body = await bodyOf(req)
+    return json(res, 200, await runGuildOutjob(body.id || body.identity || body.key))
+  }
+
   const agentProgressionSuffix = '/progression'
   const agentProgressionPrefix = '/api/agents/'
   const agentProgressionId = route.startsWith(agentProgressionPrefix) && route.endsWith(agentProgressionSuffix)
@@ -566,7 +604,9 @@ async function handle(req, res) {
       if (!found) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
       if (found.state !== 'active') throw Object.assign(new Error('Session ist geschlossen'), { code: 'bad_request', feld: 'sessionId' })
     }
-    const result = await runIntake(body)
+    // Der HTTP-Vertrag akzeptiert beide Schreibweisen; runIntake kennt nur
+    // die interne. Validierung oben und Ausfuehrung muessen dieselbe ID sehen.
+    const result = await runIntake({ ...body, sessionId: sessionId === null ? null : String(sessionId) })
     return json(res, result.lane === 'chat' ? 200 : 202, result)
   }
 
@@ -649,6 +689,46 @@ async function handle(req, res) {
     return json(res, 200, found)
   }
 
+  if (route === '/api/sessions/retention' && req.method === 'GET') {
+    return json(res, 200, { retentionDays: ARCHIVE_RETENTION_DAYS })
+  }
+
+  if (route === '/api/permissions' && req.method === 'GET') {
+    return json(res, 200, {
+      pending: listPermissions({ sessionId: url.searchParams.get('sessionId') || '', status: 'pending' }),
+      grants: listGrants({ sessionId: url.searchParams.get('sessionId') || '' }),
+    })
+  }
+
+  if (route === '/api/reasoning' && req.method === 'GET') {
+    return json(res, 200, {
+      groups: reasoningStats({
+        provider: url.searchParams.get('provider') || '',
+        model: url.searchParams.get('model') || '',
+        scope: url.searchParams.get('scope') || '',
+      }),
+      rule: 'Stufen werden aus terminalen Jobs verglichen; unter 3 Stichproben gilt die Heuristik.',
+    })
+  }
+
+  const permissionDecision = route.match(/^\/api\/permissions\/([^/]+)\/decision$/)
+  if (permissionDecision && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, decidePermission(decodeURIComponent(permissionDecision[1]), await bodyOf(req)))
+  }
+
+  if (route === '/api/contract-requests' && req.method === 'GET') {
+    return json(res, 200, {
+      requests: listContractRequests({ sessionId: url.searchParams.get('sessionId') || '' }),
+    })
+  }
+
+  const contractDecision = route.match(/^\/api\/contract-requests\/([^/]+)\/decision$/)
+  if (contractDecision && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await decideContractRequest(decodeURIComponent(contractDecision[1]), await bodyOf(req)))
+  }
+
   const sessionRoute = route.match(/^\/api\/sessions\/([^/]+)$/)
   if (sessionRoute && req.method === 'GET') {
     const session = getSession(decodeURIComponent(sessionRoute[1]))
@@ -660,6 +740,36 @@ async function handle(req, res) {
   if (closeSessionRoute && req.method === 'POST') {
     requireSameOrigin(req)
     return json(res, 200, closeSession(decodeURIComponent(closeSessionRoute[1])))
+  }
+
+  const archiveRoute = route.match(/^\/api\/sessions\/([^/]+)\/archive$/)
+  if (archiveRoute && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, archiveSession(decodeURIComponent(archiveRoute[1])))
+  }
+
+  const restoreRoute = route.match(/^\/api\/sessions\/([^/]+)\/restore$/)
+  if (restoreRoute && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, restoreSession(decodeURIComponent(restoreRoute[1])))
+  }
+
+  const deleteSessionRoute = route.match(/^\/api\/sessions\/([^/]+)$/)
+  if (deleteSessionRoute && req.method === 'DELETE') {
+    requireSameOrigin(req)
+    return json(res, 200, deleteSession(decodeURIComponent(deleteSessionRoute[1])))
+  }
+
+  const messagesRoute = route.match(/^\/api\/sessions\/([^/]+)\/messages$/)
+  if (messagesRoute && req.method === 'GET') {
+    const id = decodeURIComponent(messagesRoute[1])
+    const found = getSession(id)
+    if (!found) return json(res, 404, { error: 'Session unbekannt' })
+    return json(res, 200, {
+      sessionId: id,
+      retentionDays: ARCHIVE_RETENTION_DAYS,
+      messages: listSessionMessages(id, clampCount(url.searchParams.get('limit'), 200, 1, 1000)),
+    })
   }
 
   const swarmRoute = route.match(/^\/api\/sessions\/([^/]+)\/swarm$/)
@@ -907,6 +1017,18 @@ async function handle(req, res) {
     return json(res, 200, await saveKey(await bodyOf(req)))
   }
 
+  // Einzelne Keys: add haengt an die Overlay-Liste, remove arbeitet auf dem
+  // Index dieser Liste. Werte gehen nie an die UI oder in den Trace.
+  if (route === '/api/config/key/add' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await addKey(await bodyOf(req)))
+  }
+
+  if (route === '/api/config/key/remove' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, await removeKeyAt(await bodyOf(req)))
+  }
+
   const dropKey = route.match(/^\/api\/config\/key\/([^/]+)$/)
   if (dropKey && req.method === 'DELETE') {
     requireSameOrigin(req)
@@ -990,6 +1112,14 @@ if (process.argv.includes('--ensure')) {
 }
 
 await init()
+// Die Frist ist persistiert; dieser Lauf setzt sie beim Start durch und nicht
+// erst, wenn jemand die Session-Liste oeffnet.
+try {
+  const purged = purgeExpiredSessions()
+  if (purged.length) await trace('session.purge', { deleted: purged.length, ids: purged.slice(0, 20) })
+} catch (error) {
+  await trace('session.purge_error', { error: error.message })
+}
 // Der persistente Capability-Snapshot wird beim Start aus den versionierten
 // Provider-Profilen aktualisiert. Fehler blockieren den Daemon nicht: die
 // Laufzeitaufloesung in providers.mjs hat ohnehin konservative Defaults.

@@ -1,14 +1,14 @@
 # Architektur — Ist-Zustand
 
-Stand: `feat/living-studio-ui` nach den Modularisierungs-PRs (#18, #19, #20) und der lebenden Werkstatt. Dieses Dokument
+Stand: `feat/living-studio-ui` nach den Modularisierungs-PRs (#18, #19, #20), der lebenden Werkstatt und der Gilde. Dieses Dokument
 beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
 trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 104 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 107 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 43 UI-Module unter `factory/ui/*.js`
-(dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 5 ausführbare
+(dazu `index.html`, `l4.html`, `theme-base.css`, `theme.css`, `theme-l4.css` und `fonts.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 (`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
 `report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
@@ -18,22 +18,22 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 1054 | HTTP-Daemon, statische UI, `/api/*`, `/ui-dist/*` |
+| `factory/server.mjs` | 1184 | HTTP-Daemon, statische UI, `/api/*`, `/ui-dist/*` |
 | `factory/mcp.mjs` | 371 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
-nur flache Dateinamen — `factory/server.mjs:294`:
+nur flache Dateinamen — `factory/server.mjs:306`:
 `/^([a-z0-9-]+)\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/`. **Deshalb liegen alle
 UI-Module flach in `factory/ui/`** (`graph-scene.js`, `jobform.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
-Route-Tabelle: `/api/health` `server.mjs:319`, `/api/runs` `:329`,
-`/api/status` `:333`, `/api/workspaces` `:337`, `/api/agents` `:349`/`:353`,
-`/api/patches` `:366`, `/api/routing` `:427`, `/api/model-scores` `:431`,
-`/api/capabilities` `:444`, `/api/sessions` `:456`; Intake (Lane-Wahl)
-`server.mjs:560`; GitHub-Konnektor ab `server.mjs:698`; L4-Build unter
-`/ui-dist/*` ab `server.mjs:942`. Geschützte Lese-Routen: `server.mjs:253`.
+Route-Tabelle: `/api/health` `server.mjs:331`, `/api/runs` `:341`,
+`/api/status` `:345`, `/api/workspaces` `:354`, `/api/agents` `:366`/`:370`,
+`/api/patches` `:383`, `/api/routing` `:444`, `/api/model-scores` `:448`,
+`/api/capabilities` `:461`, `/api/sessions` `:473`; Intake (Lane-Wahl)
+`server.mjs:590`; GitHub-Konnektor ab `server.mjs:729`; L4-Build unter
+`/ui-dist/*` ab `server.mjs:970`. Geschützte Lese-Routen: `server.mjs:257`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.
@@ -62,35 +62,35 @@ für den verlorenen Weckruf. Das ist eine Nahtstelle, kein Rückimport der
 Domäne in ihren Aufrufer; `trace` und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 104 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 107 Knoten.
 
-Nach oben geht es ausschließlich zur Laufzeit: **13 dynamische
+Nach oben geht es ausschließlich zur Laufzeit: **18 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
 `mission.mjs`, `self-repair.mjs` und `mission/schedule.mjs` holen den
 Orchestrator, `tools.mjs` die Mission und `session-repo.mjs`,
 `release/markers.mjs` die Mission, `mission/markers.mjs` und
-`mission/report.mjs` das Board-Repo, `mission/advance.mjs` den Release-Dienst;
-`identities.mjs` holt `llm.mjs`, `model-router.mjs` und `domain/errors.mjs`
+`mission/report.mjs` das Board-Repo, `mission/advance.mjs` den Release-Dienst; `identities.mjs` und
+`guild.mjs` holen `llm.mjs`, `model-router.mjs` und `domain/errors.mjs`
 für den Outjob.
 Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: `npm run
 test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
 
 Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
-`orchestrator.mjs` → 38 Ziele, `server.mjs` → 21, `mission.mjs` → 7 eigene
+`orchestrator.mjs` → 39 Ziele, `server.mjs` → 21, `mission.mjs` → 7 eigene
 Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 ## 3. Wer besitzt welche Wahrheit
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 653 Zeilen |
-| Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge |
-| Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission; keine DB, kein Netz |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 771 Zeilen |
+| Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge, `quick` bekommt eine aus dem Auftrag abgeleitete Rolle |
+| Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission plus Rollenvorschlag und Arbeitsform (`small`/`standard`/`deep`); keine DB, kein Netz |
 | Job-Eingabe (B4.1) | `lib/domain/job-input.mjs` | `JOB_TASK_MAX`/`JOB_CONTEXT_MAX` und `jobShapeProblem`; dieselbe Prüfung für HTTP und `enqueueBatch`; `test:job-input` 18/18 |
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert und über `input.unclassified` sichtbar — die im Code-Kommentar genannte Eskalation fehlt (offen); Suite `inbox` 14/14 |
 | Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | ein offener Fall pro Mission und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion; belegt im Control-Plane-E2E 13/13 |
-| Migration/Backfill | `lib/db/migrate.mjs` | 167 Zeilen, `hasColumn`/`ensureColumn` |
+| Migration/Backfill | `lib/db/migrate.mjs` | 194 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
@@ -106,15 +106,16 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24` |
 | Job-Zustand (Transition-Guard) | `lib/domain/transitions.mjs` | `transition` ist der einzige Schreiber: CAS auf `(state, state_version)`; terminale Zustände werden nicht wiederbelebt; Suite `transitions` 15/15 |
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
-| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 388 + 311/173/98/128/31 Zeilen |
+| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 388 + 337/173/100/128/31 Zeilen |
+| Push-Wahrheit | `lib/release/git.mjs` | `runGitPush` liest nach dem Push den Remote-Ref per `ls-remote` und vergleicht ihn mit `HEAD`; Exit 0 allein zählt nicht |
 | GitHub-Konnektor | `lib/github/{oauth,api,store,service}.mjs` | OAuth-Code-Tausch, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:157` |
-| LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 317 Zeilen; `maxSteps: 0` = ein Completion ohne Werkzeuge |
+| LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 327 Zeilen; `maxSteps: 0` = ein Completion ohne Werkzeuge |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |
 | Event-Outbox | `lib/events/{emit,dispatcher,handlers}.mjs` | `dedupe_key` + `correlation_id`; `processing` ist eine Lease, Retry über `next_at`; Handler idempotent; `test:events` 24/24 |
 | Skill-Telemetrie | `lib/skill-telemetry.mjs` | bewertet terminale Jobs, aggregiert Skill-Qualität und verfolgt bewährte Kombinationen; ändert weder XP-Ledger noch Skill-Bestand |
-| UI-Zustand | `factory/ui/app.js` | 416 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik. Die Runtime-Projektion (`factory/ui/projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab; die Leistungsstufen (`factory/ui/performance.js`) setzen Sichtbarkeit, Bewegung und Dekor als Merkmale auf `<html>` und die Bühne |
+| UI-Zustand | `factory/ui/app.js` | 469 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik. Die Runtime-Projektion (`factory/ui/projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab; die Leistungsstufen (`factory/ui/performance.js`) setzen Sichtbarkeit, Bewegung und Dekor als Merkmale auf `<html>` und die Bühne |
 
 ### Runtime-Projektion und Leistungsstufen
 
@@ -158,34 +159,34 @@ importieren — sonst entstünde ein Zyklus:
 
 | Hook | definiert | gesetzt |
 |---|---|---|
-| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:50` |
-| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:85` |
-| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:88` |
-| `configureApi` | `lib/orchestrator/api.mjs:26` | `lib/orchestrator.mjs:89` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1289` |
+| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:51` |
+| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:86` |
+| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:89` |
+| `configureApi` | `lib/orchestrator/api.mjs:26` | `lib/orchestrator.mjs:90` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1299` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1305 Zeilen, aufgeteilt in 6 Blöcke:
+1315 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
-| `init()` | 91–184 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 189–214 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob(job)` | 239–1046 | 808 Zeilen Job-Lebenszyklus |
-| `pump()` | 1111–1283 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1288–1290 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1292–1305 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `init()` | 92–185 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 190–215 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
+| `runJob(job)` | 240–1056 | 817 Zeilen Job-Lebenszyklus |
+| `pump()` | 1121–1293 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1298–1300 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1302–1315 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
-`state.dynamicRoles` (`orchestrator.mjs:54–58`, gesetzt `:94/:100/:101`, gelesen
-`:245/:255`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
+`state.dynamicRoles` (`orchestrator.mjs:55–59`, gesetzt `:95/:101/:102`, gelesen
+`:246/:256`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **36 `await trace(…)`** innerhalb von 239–1046. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **36 `await trace(…)`** innerhalb von 240–1056. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
@@ -223,19 +224,19 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
 1. **Trace-Reihenfolge.** `lib/trace.mjs:34`; 36 Aufrufe in
-   `orchestrator.mjs:239–1046`. Der Trace ist der einzige Zeuge für
+   `orchestrator.mjs:240–1056`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
-   (`factory/test/suites.mjs:146` bindet `e2e.mjs` ein). Umsortieren ist eine
+   (`factory/test/suites.mjs:168` bindet `e2e.mjs` ein). Umsortieren ist eine
    Verhaltensänderung.
-2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:54–58`. Ein Modul darf
+2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:55–59`. Ein Modul darf
    ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
-   `server.mjs:334` und der UI.
-4. **Gate-Erwartungen.** `factory/test/suites.mjs:14–65` (`EXPECTED`) und
-   `:67` (`SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
+   `server.mjs:337` und der UI.
+4. **Gate-Erwartungen.** `factory/test/suites.mjs:14–75` (`EXPECTED`) und
+   `:77` (`SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
    senkt, um grün zu werden, hat nichts repariert.
-5. **Flache UI-Dateinamen.** `server.mjs:294`; jede neue UI-Datei muss dem
+5. **Flache UI-Dateinamen.** `server.mjs:298`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
 6. **429-/P2-Doktrin.** `router.mjs:24/40/51/65/80/107/127/179/236`:
    Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,
@@ -247,7 +248,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    Inhalt von `edit.path`). 24 von 28 Vor-Ankern existieren nach der
    Modularisierung nicht mehr; `verify --all` prüft Anwesenheit, nicht
    Replaybarkeit. Details im README-Abschnitt „Atomare Patch-Schnittstelle".
-8. **`runJob` bleibt 239–1046.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
+8. **`runJob` bleibt 240–1056.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
    Auftrag mit eigener Baseline.
 
 ### 6.1 Job-Exit-Codes — eine Zahl, eine Bedeutung
@@ -308,6 +309,37 @@ Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`contex
    Gate herum — `pretest` ruft ihn vor `factory/test/verify.mjs`; dessen
    `EXPECTED`-Zahlen bleiben unangetastet.
 
+## 7.1 Adaptiver Eingang und das Büro
+
+Der Direktkanal der L4 (`OrchestratorChatPanel`) startet keine Mission mehr per
+Default. Ohne laufende Mission schickt `sendOrchestratorChat` den Text an
+`/api/intake`; die Antwort sagt, welche Lane lief: eine Kuro-Direktantwort ohne
+Job, ein kurzer Job mit Rollenwahl aus `suggestRole` oder eine Mission. Laeuft
+bereits eine Mission, fragt die UI zuerst nur die Lane ab: eine Frage wird
+direkt beantwortet, Arbeit geht als Nachricht an den laufenden Orchestrator —
+sie wird nicht als neue Mission oder als Kinderaufgabe gespiegelt. Der
+`DockComposer` nutzt fuer die Orchestrator-Rolle denselben Pfad; der explizite
+Hierarchie-Knopf startet weiterhin `startMission`. `GET /api/status?sessionId=…`
+liefert Mission, Jobs, laufende und wartende Jobs der gewaehlten Session; ohne
+Parameter bleibt die globale Sicht. Ein blockierter Lauf wird nicht durch einen neuen Auftrag umgangen — der
+Direktkanal verweigert den Start und das Missionspanel bietet `fortsetzen`
+(`POST /api/missions/:id/resume`).
+
+Missionen tragen bei `startMission` eine persistierte `work_shape`
+(`small`/`standard`/`deep`) aus `classifyMissionShape`. `promptFor` schreibt sie
+in jeden Stufenprompt; die tatsaechliche Stufenfolge bleibt der Plan, denn
+`nextStage` skippt Stufen ohne Schritt. Die Marke ist ein Hinweis auf
+Proportionalitaet, keine zweite Pipeline. Eine Scope-Revision berechnet sie
+neu; die Migration korrigiert alte `small`-Zeilen mit mehr als 600 Zeichen
+auf `standard`, weil ein einzelnes Wort wie "klein" keine Riesenspezifikation
+klein macht. `suggestRole` liefert nur registrierte Rollen; explizite
+Recherche ist ein kurzer Job mit `code-searcher`, keine toollose Chat-Antwort.
+
+Das Büro ist die sichtbare Seite derselben Wahrheit: die Chat-Leiste zeigt
+anwesende Agenten aus laufenden Jobs, Direktantworten erscheinen als
+Kuro-Nachricht ohne erfundenen Job, und die Gilde/Briefe kommen weiterhin aus
+`/api/guild`, Board und Events. Kein Timer erzeugt Aktivitaet.
+
 ## 8. Nicht belegt
 
 Diese Bereiche sind in diesem Baum **nicht** nachgewiesen und werden hier
@@ -324,7 +356,8 @@ ausdrücklich nicht als Fakt geführt:
 - **Release gegen GitHub.** `release 0/20` und `releaseApi 0/18` sind
   **ausgefallen**, nicht bestanden: `gh` fehlt. Chromium ist vorhanden und der
   Responsive-Test läuft; ein bestandener Release-API-Lauf ist damit trotzdem
-  nicht belegt.
+  nicht belegt. Die neue Push-Verifikation ist gegen ein lokales Bare-Repo
+  getestet (`test:release:local`), nicht gegen einen echten GitHub-Remote.
 - **GitHub-Checks.** Auf dem gemergten Stand existieren keine Check-Runs
   (`total_count = 0`). Ein grüner Haken ist damit nicht belegt.
 
@@ -358,12 +391,44 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   `store-selectors.js` hält `shallowEqual` und `computeVisibleWindow` aus dem
   Store heraus, damit der L4-Bundle keine zweite Store-Instanz zieht.
   `l4-selectors.js` leitet Briefe und Level-Aufstiege rein ab; `test:l4` prüft sie.
+- **Gemeinsame B-Optik.** `factory/ui/theme-base.css` ist B's Theme 1:1 (Tokens,
+  Typografie, Buttons, Flächen). `theme.css` importiert sie und trägt nur die
+  klassische Layoutschicht (4-Zonen-Raster, Dock, Vanilla-Bühne); `theme-l4.css`
+  importiert dieselbe Basis und ergänzt die React-Bühne. Beide HTML-Einstiege
+  laden `/ui/fonts.css` mit den lokal gelieferten WOFF2-Schnitten für Cinzel,
+  Plus Jakarta Sans und JetBrains Mono. Fehlt eine Datei, greifen die
+  System-Fallbacks: Das Layout bleibt, die Stimme wird blasser. Der responsive
+  Vertrag bleibt unverändert (390, 560, 899 und 900 px).
 - **B-Übernahme.** `factory/contracts/stage-1..7`, `factory/shared/narrative.mjs`,
   B's `domain.mjs` (Superset), `factory/web/*`, `store.js`, `swarm-health.js`,
   `smart-router-scene.js`, `canvas-edges.js`, `webgl-room.js`. Die L4-Varianten
   `l4-projection.js`, `l4-team.js`, `l4-scene.js`, `l4-phases.js` und
   `l4-performance.js` halten B's API aus A's neueren Modulen heraus.
+- **Gilde und Team.** `lib/guild.mjs` macht aus jedem Modell/Provider-Paar im
+  Pool eine eigene Identität: stabile ID `gld_<sha1>`, Name, Icon, Rolle, Ton und
+  Skills. XP bleiben aus `progression_ledger` abgeleitet, der Router-Score aus
+  `model_scores` — die Gilde hält keine zweite Wahrheit. `guild_identities`,
+  `guild_lines` und `guild_team` liegen in `lib/db/schema.mjs`; der
+  Laufzeit-Export `factory/data/guild-identities.csv` trägt Identität, Rolle,
+  Ton, Skills und die letzte Status-/Idle-/Stage-Zeile. Einen getrackten Seed
+  gibt es für die Gilde nicht — der Model-Pool ist die Quelle. Pro Identität sammelt `guild_lines` höchstens 100 Bausteine
+  (`GUILD_CAP`); `compressGuildPool` verdichtet deterministisch,
+  `runGuildOutjob` ist der eine optionale LLM-Aufruf. `selectGuildTeam` wählt
+  sechs Slots: zuerst Rollen-Vielfalt, dann der Score aus XP, Router-Treue,
+  sauberen Jobs und Frische. Das ist die Bühnenauswahl, keine Routing-Grenze:
+  der Router arbeitet weiter über den vollen Pool. `GET /api/guild` ist die
+  gemeinsame Lesequelle für Sidebar, Bühne und Teamliste; `GET /api/guild/:id/pool`,
+  `POST /api/guild/compress` und `POST /api/guild/outjob` sind die
+  Verdichtungspfade. Entfernte Pool-Modelle werden mit `active=0` archiviert,
+  nicht gelöscht.
+- **Gilden-UI.** `GuildPanel.jsx` zeigt Team und Pool in der Sidebar,
+  `TeamGrowth.jsx` die sechs Slots mit Level, XP und Score, `GuildLevelPopup.jsx`
+  nur echte Level-Aufstiege. `BuehnenText.jsx` liest zuerst `/api/guild` und
+  fällt auf `/api/identities` zurück; `Letters.jsx` ergänzt Status-Dialoge des
+  Teams als Briefe. Icons liegen als gemeinsame SVG-Pfade in
+  `factory/shared/guild-icons.mjs` und werden über `factory/web/GuildIcon.jsx`
+  gerendert.
 - **Build.** `vite build` (Script `build:ui`), Ausgabe `factory/ui-dist/l4-app.js`
-  (531,29 kB, gzip 134,28 kB). Der Build ist kein Browser-Nachweis; die L4-Seite
-  wurde im Preview geöffnet, aber nicht vollständig durchgeklickt, und ein echtes
-  Level-Popup wurde nicht ausgelöst.
+  (544,17 kB, gzip 137,72 kB). Der Build ist kein Browser-Nachweis; die L4-Seite
+  wurde im Preview geöffnet, aber nicht vollständig durchgeklickt. Ein echtes
+  Rollen-Level-Popup und ein echter Gilden-Level-Aufstieg wurden nicht ausgelöst.

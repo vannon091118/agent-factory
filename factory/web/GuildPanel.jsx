@@ -1,0 +1,94 @@
+// Gilden-Panel in der Sidebar: sechs aktive Team-Slots plus der komplette
+// Model-Pool. Die Daten kommen ausschliesslich aus /api/guild; die Sidebar
+// erfindet weder Mitglieder noch Level.
+import React from 'react'
+import { useStoreSelector } from './useStoreSelector.js'
+import { GuildIcon } from './GuildIcon.jsx'
+
+function shortLine(value, max = 78) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim()
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+}
+
+function skillNames(entry) {
+  return (entry?.skills || []).map((skill) => skill?.name).filter(Boolean).join(', ')
+}
+
+export function GuildPanel({ store }) {
+  const guild = useStoreSelector(store, (state) => state.guild)
+  const pool = guild?.identities || []
+  const team = guild?.team || []
+  if (!guild) return null
+
+  if (!pool.length) {
+    return (
+      <div className="sb-section sb-guild">
+        <div className="sb-head">
+          <span>GILDE</span>
+          <span className="sb-guild-count">0</span>
+        </div>
+        <p className="sb-guild-empty">
+          Kein Modell im Pool. In der Rüstkammer Modelle auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.
+        </p>
+      </div>
+    )
+  }
+
+  return (
+    <div className="sb-section sb-guild">
+      <div className="sb-head">
+        <span>GILDE</span>
+        <span className="sb-guild-count">{pool.length} · Team {team.length}/{guild.teamSize || 6}</span>
+      </div>
+      <div className="sb-guild-team" aria-label="Gilden-Team">
+        {team.map((member) => (
+          <div
+            className="sb-guild-member"
+            key={member.id}
+            title={[
+              `${member.name} · ${member.roleLabel || member.role}`,
+              `XP ${member.xp} · Level ${member.level}`,
+              `Router ${member.router?.valid || 0}/${member.router?.attempts || 0}`,
+              skillNames(member) ? `Skills: ${skillNames(member)}` : '',
+              member.latest?.status || member.idle || '',
+            ].filter(Boolean).join('\n')}
+          >
+            <span className="sb-guild-icon"><GuildIcon name={member.icon} size={15} /></span>
+            <span className="sb-guild-copy">
+              <b>{member.name}</b>
+              <small>{shortLine(member.roleLabel || member.role, 22)} · Lv {member.level}</small>
+            </span>
+            <span className="sb-guild-xp">{member.xp} EP</span>
+          </div>
+        ))}
+        {!team.length ? <p className="sb-guild-empty">Noch keine Team-Slots. Der Pool wächst, sobald Modelle ausgewählt sind.</p> : null}
+      </div>
+      <details className="sb-guild-pool">
+        <summary>Model-Pool · {pool.length}</summary>
+        <div className="sb-guild-list">
+          {pool.map((entry) => (
+            <div
+              className={'sb-guild-row' + (entry.team ? ' is-team' : '')}
+              key={entry.id}
+              title={[
+                `${entry.provider}/${entry.model}`,
+                `Rolle ${entry.roleLabel || entry.role} · Ton ${entry.toneLabel || entry.tone}`,
+                `XP ${entry.xp} · Router ${entry.router?.valid || 0}/${entry.router?.attempts || 0}`,
+                `${entry.stats?.completed || 0} sauber · ${entry.stats?.jobs || 0} Aufträge`,
+                skillNames(entry) ? `Skills: ${skillNames(entry)}` : '',
+                entry.latest?.stage || entry.stage || '',
+              ].filter(Boolean).join('\n')}
+            >
+              <span className="sb-guild-icon"><GuildIcon name={entry.icon} size={14} /></span>
+              <span className="sb-guild-copy">
+                <b>{entry.name}</b>
+                <small>{shortLine(entry.provider + ' / ' + entry.model, 30)}</small>
+              </span>
+              <span className="sb-guild-state">{entry.team ? 'Team' : `Lv ${entry.level}`}</span>
+            </div>
+          ))}
+        </div>
+      </details>
+    </div>
+  )
+}

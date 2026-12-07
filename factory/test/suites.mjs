@@ -57,14 +57,15 @@ export const EXPECTED = {
   delegation: 39,
   patches: 67,
   graph: 37,
-  events: 24, uiScheduler: 9, github: 30, intake: 39,
-  releaseLocal: 17,
-  contractPlan: 25,
+  events: 24, uiScheduler: 9, github: 30, intake: 53,
+  releaseLocal: 21,
+  contractPlan: 26,
   weightsDecay: 16,
   pathsGuard: 17,
   projection: 13,
   performance: 17,
   progression: 27,
+  guild: 35,
   patchesApi: 22,
   rotation: 9,
   docker: 8,
@@ -146,9 +147,11 @@ export const NATIVE_SUITES = [
   // Intake: Lane-Klassifikation ohne Netz, Verzweigung mit Fakes, Direktantwort
   // gegen den lokalen Provider-Stub (kein Job, keine Tools, keine Mission).
   //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).
-  { key: 'intake', script: 'intake.mjs', expected: EXPECTED.intake, timeoutMs: 120000, estMs: 9800 },
+  { key: 'intake', script: 'intake.mjs', expected: EXPECTED.intake, timeoutMs: 120000, estMs: 9800, gate: true },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000 },
+  // Gilde: Modell/Provider-Identitaeten, XP-/Router-Team, CSV, Cap und Outjob.
+  { key: 'guild', script: 'guild.mjs', expected: EXPECTED.guild, timeoutMs: 120000, gate: true },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.

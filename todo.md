@@ -4,6 +4,35 @@ Stand: 2026-12-07. Dieses Dokument führt **offene** Arbeit und den aktuellen
 Stand. Abgeschlossene Aufträge, Belege und die Chronologie stehen in
 [`MILESTONES.md`](MILESTONES.md) — Archiv, keine Aufgabenliste.
 
+## Mission 07.12.2026: Agentenbüro und adaptiver Eingang
+
+Stand: 07.12.2026. Der Direktkanal ist keine Missionsmaschine mehr: die
+Eingangsleiter entscheidet, ob Kuro antwortet, ein kurzer Job mit passender
+Rolle läuft oder eine Mission startet.
+
+| # | Aufgabe | Ort | Akzeptanz | Status |
+|---|---|---|---|---|
+| 1 | Adaptive Rolle | `factory/lib/intake/classify.mjs`, `factory/lib/intake.mjs` | Test-, Recherche-, Plan- und Editieraufträge wählen `test-agent`, `code-searcher`/`researcher`, `thinker` oder `editor`; explizite Rolle gewinnt | geprüft |
+| 2 | Direktkanal | `factory/ui/store.js`, `factory/web/OrchestratorChatPanel.jsx`, `DockComposer.jsx` | `/api/intake` statt pauschalem `startMission`; Chat-Antwort erscheint als Kuro-Nachricht ohne Job | implementiert, Browser nicht durchgeklickt |
+| 3 | Arbeitsform | `missions.work_shape`, `factory/lib/mission.mjs`, `mission/stages.mjs`, `MissionPanel.jsx` | `small`/`standard`/`deep` in jedem Stufenprompt; Plan bleibt Stufenwahrheit; Scope-Revision und Migration korrigieren lange `small`-Zeilen | geprüft (`test:intake` 52/52, `test:contract:plan` 26/26) |
+| 4 | Büro-Sicht | `OrchestratorChatPanel.jsx`, `theme-base.css`, Rail/Dock-Label | Anwesende Agenten aus laufenden Jobs, Direktantworten ohne erfundene Aktivität | implementiert, UI-Build grün |
+| 5 | Push-Wahrheit | `factory/lib/release/git.mjs` | Nach dem Push wird der Remote-Ref per `ls-remote` gegen `HEAD` geprüft; kein Erfolg aus Exit 0 allein, unverifizierte Alt-Einträge zählen nicht | geprüft (`test:release:local` 21/21, lokales Bare-Repo) |
+
+## Mission 07.12.2026: Gilde und Team
+
+Stand: 07.12.2026. Der Model-Pool ist eine Gilde: jede Provider/Modell-Kombination
+hat eine Identität, das Team sind sechs daraus abgeleitete Slots.
+
+| # | Aufgabe | Ort | Akzeptanz | Status |
+|---|---|---|---|---|
+| 1 | Gilden-Wahrheit | `factory/lib/guild.mjs`, `factory/lib/db/schema.mjs` | `guild_identities`, `guild_lines`, `guild_team`; stabile IDs, Name/Icon/Rolle/Ton/Skills; XP aus Ledger, Score aus `model_scores` | geprüft |
+| 2 | Team-Auswahl | `factory/lib/guild.mjs` | Sechs Slots, Rollen-Vielfalt zuerst, dann Score aus XP, Router-Treue, sauberen Jobs und Frische; nachvollziehbarer `reason` | geprüft |
+| 3 | Pool und Verdichtung | `factory/lib/guild.mjs` | Cap 100 pro Identität, deterministische Kompression, ein optionaler LLM-Outjob, CSV-Export | geprüft |
+| 4 | HTTP | `factory/server.mjs` | `GET /api/guild`, `GET /api/guild/:id/pool`, `POST /api/guild/{compress,outjob}`; `guildRead` in `protectedRead` | geprüft |
+| 5 | UI | `factory/web/GuildPanel.jsx`, `TeamGrowth.jsx`, `GuildLevelPopup.jsx`, `BuehnenText.jsx`, `Letters.jsx` | Sidebar mit Team und Pool, sechs Bühnen-Slots, echte Level-Aufstiege, Gilden-Texte zuerst | implementiert |
+| 6 | Icons | `factory/shared/guild-icons.mjs`, `factory/web/GuildIcon.jsx` | 16 gemeinsame SVG-Pfade, kein Icon-Duplikat in der UI | geprüft |
+| 7 | Test und Doku | `factory/test/guild.mjs`, `factory/test/suites.mjs`, `docs/ARCHITEKTUR.md` | `test:guild` 35/35, Gate-Suite, 105 Module und alle Anker grün | geprüft |
+
 ## Mission 07.12.2026: Identitäten, Bühne und B-Integration
 
 Stand: 07.12.2026. Der Schnitt verbindet den Contract mit der Bühne: jede
@@ -21,6 +50,7 @@ abgeschlossene Rolle schreibt eine Identitätszeile, der Leitstand zeigt sie.
 | 8 | Neues Design als Standard | `factory/server.mjs`, `factory/ui/l4.html`, `factory/ui-dist/l4-app.js` | `/` liefert L4; `/klassik` und `/index.html` bleiben als alter Leitstand erreichbar; im Browser geprüft (L4-Titel, Klassik lädt) | geprüft |
 | 9 | Fehlende Funktionen | `factory/web/GithubPanel.jsx`, `TeamGrowth.jsx`, `factory/ui/l4-performance.js` | GitHub-Drawer mountet den bestehenden Konnektor (OAuth-Status korrekt), Team-Wachstum zeigt 9 Rollen, Puls zeigt FPS/Heap/Profil | geprüft |
 | 10 | Mobile Ansichten | `factory/ui/theme-l4.css` | Unter 900/560 px: kein Body-Overflow, GitHub in der Sidebar, Bühnen-Karte und Teamliste lesbar; bei 390 px im Browser geprüft | geprüft |
+| 11 | Einheitliche B-Optik | `factory/ui/theme-base.css`, `theme.css`, `theme-l4.css`, `fonts.css` | Klassik und L4 importieren dieselbe B-Basis und laden Cinzel, Plus Jakarta Sans, JetBrains Mono lokal als WOFF2; Klassik behält 4-Zonen-Raster, Dock und Bühne; responsive 390, 899, 900 und 1440 px grün | geprüft |
 
 ## Mission 07.12.2026: Blocker, Contracts, Projektion, Performance
 
@@ -63,7 +93,7 @@ auf Port 7817 gesehen, nicht durch einen Befehl abgesichert.
 ## Nachweise
 
 - `npm test` (Gate, inkl. `docs-architektur`)
-- `npm run test:intake` (39)
+- `npm run test:intake` (53)
 - `npm run test:github` (30)
 - Neue/erweiterte Suiten je Aufgabe; Namen stehen im Abschlussbericht.
 

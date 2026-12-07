@@ -1,0 +1,250 @@
+// Factory_tool: interne Werkzeugfassade. Terminal nur nach sichtbarer
+// Nutzerfreigabe; kein Modell kann sich seine Freigabe selbst erteilen.
+import { spawn } from 'node:child_process'
+import { all, get, run } from './db.mjs'
+import { newId, nowIso, ROOT } from './store.mjs'
+import { getWorkspace } from './workspaces.mjs'
+import { gitPublishVerb } from './hooks.mjs'
+import { trace } from './trace.mjs'
+
+export const FACTORY_ACTIONS = new Set([
+  'workspace', 'permissions', 'request_permission', 'run_command',
+  'request_contract_change', 'contract_requests', 'help',
+])
+const MAX_COMMAND = 4000
+const MAX_OUTPUT = 30000
+const TIMEOUT_MS = 60000
+
+function cleanSession(sessionId) {
+  const id = String(sessionId || '').trim()
+  if (!id) throw Object.assign(new Error('Factory_tool braucht eine Session'), { code: 'session_required' })
+  const session = get('SELECT id, state, workspace FROM sessions WHERE id = ?', id)
+  if (!session) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
+  if (session.state !== 'active') throw Object.assign(new Error('Session ist nicht aktiv'), { code: 'bad_request' })
+  return session
+}
+
+export function commandKey(command) {
+  const text = String(command || '').replace(/\s+/g, ' ').trim()
+  if (!text) return ''
+  const tokens = text.match(/"[^"]*"|'[^']*'|\S+/g) || []
+  const clean = tokens.map((token) => token.replace(/^["']|["']$/g, ''))
+  const base = (clean[0] || '').split(/[\\/]/).pop() || ''
+  const second = clean[1] || ''
+  if (!second || second.startsWith('-')) return base.slice(0, 120)
+  if (['node', 'bun', 'deno', 'python', 'python3'].includes(base)) return `${base} ${second}`.slice(0, 160)
+  return `${base} ${second}`.slice(0, 160)
+}
+
+function view(row) {
+  if (!row) return null
+  return {
+    id: row.id, sessionId: row.session_id, jobId: row.job_id, workspace: row.workspace,
+    tool: row.tool, action: row.action, command: row.command, commandKey: row.command_key,
+    reason: row.reason, status: row.status, decision: row.decision,
+    decidedAt: row.decided_at, createdAt: row.created_at,
+  }
+}
+
+export function listPermissions({ sessionId = '', status = '', limit = 100 } = {}) {
+  const where = []
+  const params = []
+  if (sessionId) { where.push('session_id = ?'); params.push(String(sessionId)) }
+  if (status) { where.push('status = ?'); params.push(String(status)) }
+  return all(`SELECT * FROM permission_requests ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+    ORDER BY created_at DESC LIMIT ?`, ...params, Math.max(1, Math.min(200, Number(limit) || 100))).map(view)
+}
+
+export function listGrants({ sessionId = '' } = {}) {
+  const rows = sessionId
+    ? all('SELECT * FROM tool_grants WHERE session_id = ? ORDER BY created_at DESC LIMIT 100', String(sessionId))
+    : all('SELECT * FROM tool_grants ORDER BY created_at DESC LIMIT 100')
+  return rows.map((row) => ({
+    id: row.id, sessionId: row.session_id, workspace: row.workspace, tool: row.tool,
+    commandKey: row.command_key, scope: row.scope, uses: Number(row.uses) || 0,
+    maxUses: row.max_uses === null ? null : Number(row.max_uses),
+    createdAt: row.created_at, expiresAt: row.expires_at || null,
+  }))
+}
+
+export function requestPermission({ sessionId, jobId = null, workspace = '', action = 'run_command', command = '', reason = '' } = {}) {
+  const session = cleanSession(sessionId)
+  const key = commandKey(command)
+  if (!key) throw Object.assign(new Error('Befehl fehlt'), { code: 'bad_request' })
+  const ws = String(workspace || session.workspace || '')
+  const prior = get(`SELECT * FROM permission_requests WHERE session_id = ? AND workspace = ?
+    AND action = ? AND command_key = ? AND status = 'pending' ORDER BY created_at DESC LIMIT 1`, session.id, ws, action, key)
+  if (prior) return view(prior)
+  const id = newId('perm')
+  run(`INSERT INTO permission_requests(id, session_id, job_id, workspace, tool, action, command, command_key, reason, status, created_at)
+    VALUES (?, ?, ?, ?, 'factory_tool', ?, ?, ?, ?, 'pending', ?)`, id, session.id, jobId, ws, action,
+  String(command || '').slice(0, MAX_COMMAND), key, String(reason || '').slice(0, 1000), nowIso())
+  return view(get('SELECT * FROM permission_requests WHERE id = ?', id))
+}
+
+export function decidePermission(id, { decision = '', scope = 'once' } = {}) {
+  const request = get('SELECT * FROM permission_requests WHERE id = ?', String(id || ''))
+  if (!request) throw Object.assign(new Error('Freigabe unbekannt'), { code: 'not_found' })
+  if (request.status !== 'pending') throw Object.assign(new Error('Freigabe wurde bereits entschieden'), { code: 'conflict' })
+  const allow = decision === 'allow'
+  if (!allow && decision !== 'deny') throw Object.assign(new Error('decision muss allow oder deny sein'), { code: 'bad_request' })
+  const grantScope = allow ? (scope === 'always' ? 'always' : 'once') : null
+  const at = nowIso()
+  run('UPDATE permission_requests SET status = ?, decision = ?, decided_at = ? WHERE id = ?',
+    allow ? 'allowed' : 'denied', allow ? grantScope : 'deny', at, request.id)
+  let grant = null
+  if (allow) {
+    const grantId = newId('grant')
+    run(`INSERT INTO tool_grants(id, session_id, workspace, tool, command_key, scope, uses, max_uses, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`, grantId, request.session_id, request.workspace, request.tool,
+    request.command_key, grantScope, grantScope === 'once' ? 1 : null, at)
+    grant = listGrants({ sessionId: request.session_id }).find((entry) => entry.id === grantId) || null
+  }
+  return { request: view({ ...request, status: allow ? 'allowed' : 'denied', decision: allow ? grantScope : 'deny', decided_at: at }), grant }
+}
+
+function findGrant({ sessionId, workspace = '', commandKey: key }) {
+  return get(`SELECT * FROM tool_grants WHERE session_id = ? AND tool = 'factory_tool'
+    AND command_key = ? AND (workspace = ? OR workspace = '')
+    AND (expires_at IS NULL OR expires_at > ?) AND (max_uses IS NULL OR uses < max_uses)
+    ORDER BY CASE scope WHEN 'always' THEN 0 ELSE 1 END, created_at DESC LIMIT 1`, sessionId, key, workspace, nowIso())
+}
+
+function safeEnv() {
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) {
+    if (!/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(key)) continue
+    if (['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC', 'TEMP', 'TMP'].includes(key)) continue
+    delete env[key]
+  }
+  return env
+}
+
+function runTerminal(command, cwd) {
+  return new Promise((resolve) => {
+    const started = Date.now()
+    let stdout = ''
+    let stderr = ''
+    let settled = false
+    let child
+    const finish = (result) => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve({ durationMs: Date.now() - started, ...result })
+    }
+    const timer = setTimeout(() => {
+      try { child?.kill('SIGKILL') } catch {}
+      finish({ ok: false, exit: null, timeout: true, stdout, stderr: `${stderr}\n[Timeout ${TIMEOUT_MS} ms]`.trim() })
+    }, TIMEOUT_MS)
+    try {
+      child = spawn(process.env.FACTORY_SHELL || (process.platform === 'win32' ? 'bash' : '/bin/sh'), ['-lc', command], {
+        cwd, env: safeEnv(), windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'],
+      })
+    } catch (error) {
+      finish({ ok: false, exit: null, error: error.message, stdout: '', stderr: '' })
+      return
+    }
+    child.stdout.on('data', (chunk) => { stdout = (stdout + chunk.toString('utf8')).slice(0, MAX_OUTPUT * 2) })
+    child.stderr.on('data', (chunk) => { stderr = (stderr + chunk.toString('utf8')).slice(0, MAX_OUTPUT * 2) })
+    child.on('error', (error) => finish({ ok: false, exit: null, error: error.message, stdout, stderr }))
+    child.on('close', (code) => finish({ ok: code === 0, exit: code, stdout: stdout.slice(0, MAX_OUTPUT), stderr: stderr.slice(0, MAX_OUTPUT) }))
+  })
+}
+
+export async function runFactoryCommand(args = {}, context = {}) {
+  const session = cleanSession(context.sessionId)
+  const command = String(args.command || '').trim()
+  if (!command) throw Object.assign(new Error('command fehlt'), { code: 'bad_request' })
+  if (command.length > MAX_COMMAND) throw Object.assign(new Error('Befehl zu lang'), { code: 'bad_request' })
+  const verb = gitPublishVerb(command)
+  if (verb) throw Object.assign(new Error(`Veroeffentlichung (${verb}) laeuft ausschliesslich ueber den Release-Service.`), { code: 'bad_request' })
+  const workspaceName = String(args.workspace || context.workspaceName || session.workspace || '')
+  const workspace = workspaceName ? getWorkspace(workspaceName) : null
+  if (workspace?.readOnly) throw Object.assign(new Error('Workspace ist read-only; Terminal-Schreibzugriff ist gesperrt'), { code: 'bad_request' })
+  const key = commandKey(command)
+  const grant = findGrant({ sessionId: session.id, workspace: workspaceName, commandKey: key })
+  if (!grant) {
+    const request = requestPermission({ sessionId: session.id, jobId: context.jobId || null, workspace: workspaceName,
+      action: 'run_command', command, reason: String(args.reason || 'Terminalbefehl im Workspace') })
+    await trace('permission.requested', { jobId: context.jobId || null, sessionId: session.id, commandKey: key, requestId: request?.id || null })
+    return { status: 'approval_required', requestId: request?.id || null, commandKey: key,
+      message: `Ich kann „${key}“ noch nicht ausfuehren. Dafuer brauche ich einmal deine Zustimmung im Freigabefenster.` }
+  }
+  run('UPDATE tool_grants SET uses = uses + 1 WHERE id = ?', grant.id)
+  const result = await runTerminal(command, workspace?.root || context.workspaceRoot || ROOT)
+  await trace('factory.terminal', { jobId: context.jobId || null, sessionId: session.id, commandKey: key, scope: grant.scope,
+    exit: result.exit, dauerMs: result.durationMs, timeout: Boolean(result.timeout) })
+  return { status: result.ok ? 'ok' : 'failed', commandKey: key, workspace: workspaceName || '/project', exit: result.exit,
+    durationMs: result.durationMs, timeout: Boolean(result.timeout), stdout: result.stdout, stderr: result.stderr, error: result.error || null }
+}
+
+export function requestContractChange(args = {}, context = {}) {
+  const session = cleanSession(context.sessionId)
+  const missionId = String(args.mission_id || '').trim()
+    || (context.jobId ? get('SELECT mission_id FROM jobs WHERE id = ?', context.jobId)?.mission_id : '') || ''
+  const mission = missionId ? get('SELECT * FROM missions WHERE id = ? AND session_id = ?', missionId, session.id) : null
+  if (missionId && !mission) throw Object.assign(new Error('Mission nicht in dieser Session'), { code: 'not_found' })
+  const reason = String(args.reason || '').trim()
+  if (!reason) throw Object.assign(new Error('Begruendung fehlt'), { code: 'bad_request' })
+  const id = newId('contract')
+  run(`INSERT INTO contract_requests(id, mission_id, session_id, job_id, reason, scope, acceptance, impact, status, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`, id, mission?.id || null, session.id, context.jobId || null, reason,
+  String(args.scope || '').slice(0, 8000), String(args.acceptance || '').slice(0, 8000),
+  JSON.stringify({ currentScope: mission?.scope || '', currentAcceptance: mission?.acceptance || '', workShape: mission?.work_shape || null, revision: mission?.revision || null }), nowIso())
+  return { status: 'approval_required', requestId: id, missionId: mission?.id || null,
+    message: 'Meine aktuelle Arbeitsregel passt nicht zum naechsten Schritt. Ich habe eine Anpassung mit Begruendung beantragt; sie wird erst nach deiner Freigabe wirksam.' }
+}
+
+export function listContractRequests({ sessionId = '', status = '' } = {}) {
+  const where = []
+  const params = []
+  if (sessionId) { where.push('session_id = ?'); params.push(String(sessionId)) }
+  if (status) { where.push('status = ?'); params.push(String(status)) }
+  return all(`SELECT * FROM contract_requests ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC LIMIT 100`, ...params)
+    .map((row) => {
+      let impact = {}
+      try { impact = JSON.parse(row.impact || '{}') } catch {}
+      return { id: row.id, missionId: row.mission_id, sessionId: row.session_id, jobId: row.job_id, reason: row.reason,
+        scope: row.scope, acceptance: row.acceptance, impact, status: row.status, decision: row.decision, decidedAt: row.decided_at, createdAt: row.created_at }
+    })
+}
+
+export async function decideContractRequest(id, { decision = '' } = {}) {
+  const row = get('SELECT * FROM contract_requests WHERE id = ?', String(id || ''))
+  if (!row) throw Object.assign(new Error('Contract-Antrag unbekannt'), { code: 'not_found' })
+  if (row.status !== 'pending') throw Object.assign(new Error('Antrag ist bereits entschieden'), { code: 'conflict' })
+  if (!['allow', 'deny'].includes(decision)) throw Object.assign(new Error('decision muss allow oder deny sein'), { code: 'bad_request' })
+  if (decision === 'allow') {
+    if (!row.mission_id) throw Object.assign(new Error('Antrag hat keine Mission'), { code: 'bad_request' })
+    const { updateMissionScope } = await import('./mission.mjs')
+    const updated = await updateMissionScope(row.mission_id, {
+      ...(row.scope ? { scope: row.scope } : {}), ...(row.acceptance ? { acceptance: row.acceptance } : {}),
+      note: `Contract-Anpassung freigegeben: ${row.reason}`.slice(0, 1000),
+    })
+    run("UPDATE contract_requests SET status = 'approved', decision = 'allow', decided_at = ? WHERE id = ?", nowIso(), row.id)
+    return { request: listContractRequests({ sessionId: row.session_id }).find((entry) => entry.id === row.id), mission: updated }
+  }
+  run("UPDATE contract_requests SET status = 'rejected', decision = 'deny', decided_at = ? WHERE id = ?", nowIso(), row.id)
+  return { request: listContractRequests({ sessionId: row.session_id }).find((entry) => entry.id === row.id), mission: null }
+}
+
+export async function factoryTool(args = {}, context = {}) {
+  const action = String(args.action || '').trim()
+  if (!FACTORY_ACTIONS.has(action)) throw Object.assign(new Error(`Unbekannte Factory_tool-Aktion: ${action || '(leer)'}`), { code: 'bad_request' })
+  const session = cleanSession(context.sessionId)
+  if (action === 'help') return { actions: [...FACTORY_ACTIONS], hint: 'lesen, beantragen, nur mit Freigabe ausfuehren' }
+  if (action === 'workspace') {
+    const name = String(context.workspaceName || session.workspace || '')
+    const ws = name ? getWorkspace(name) : null
+    return { workspace: name || '/project', readOnly: Boolean(ws?.readOnly), available: Boolean(ws?.available ?? true) }
+  }
+  if (action === 'permissions') return { pending: listPermissions({ sessionId: session.id, status: 'pending' }), grants: listGrants({ sessionId: session.id }) }
+  if (action === 'request_permission') return requestPermission({ sessionId: session.id, jobId: context.jobId || null,
+    workspace: String(args.workspace || context.workspaceName || session.workspace || ''), action: 'run_command',
+    command: String(args.command || ''), reason: String(args.reason || '') })
+  if (action === 'run_command') return runFactoryCommand(args, context)
+  if (action === 'request_contract_change') return requestContractChange(args, context)
+  if (action === 'contract_requests') return { requests: listContractRequests({ sessionId: session.id }) }
+  throw Object.assign(new Error('Aktion nicht implementiert'), { code: 'bad_request' })
+}
