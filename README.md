@@ -52,6 +52,18 @@ Der zentrale Unterschied liegt zwischen einer behaupteten Rolle und einer durchg
 Das ist kein universeller Framework-Benchmark. Die Tabelle beschreibt konkrete Runtime-Mechanismen und keine behauptete Überlegenheit gegenüber ungeprüften Fremdsystemen.
 
 <p align="center">
+  <img src="docs/story/agent-factory-city.webp" alt="Cozy Anime-Stadt bei Sonnenuntergang: Entwickler, Katze und Agentencrew überblicken den vernetzten Leitstand" width="420">
+</p>
+
+> **Szene 01 · Der ganz normale Weltuntergang**
+>
+> Draußen wird das nächste KI-Wunder angekündigt. Drinnen fragt der Orchestrator erst einmal nach Ziel, Scope und Abnahme.
+>
+> „Müssen wir die Welt retten?“
+>
+> „Nein. Erst mal den Auftrag verstehen. Die Welt läuft uns nicht weg. Hoffentlich.“
+
+<p align="center">
   <img src="docs/banners/02-betrieb.svg" alt="Kapitel 02: Der Betrieb" width="100%">
 </p>
 
@@ -80,6 +92,14 @@ Eine Mission durchläuft derzeit diese fachlichen Stationen:
 7. **Release / Push:** Git-Operationen laufen über den separaten Release-Service und benötigen die ausdrückliche Freigabe des Betreibers.
 
 Die konkrete Delegation kann tiefer oder breiter ausfallen. Die sieben Stationen beschreiben den Missionsablauf, keine künstliche Obergrenze für den Jobbaum.
+
+> **Szene 02 · Arbeitsteilung statt Agenten-Stau**
+>
+> Der Orchestrator erkennt Abhängigkeiten, schneidet den Auftrag in sinnvolle Arbeit und delegiert an Manager. Die Manager verteilen weiter, bis Spezialisten konkrete, ausführbare Aufgaben haben.
+>
+> „Wie viele Agenten brauchen wir?“
+>
+> „Die, die der Auftrag sinnvoll beschäftigt. Nicht die, die auf einem Werbeplakat gut aussehen.“
 
 ```mermaid
 flowchart TD
@@ -112,6 +132,14 @@ Manager können Zwischenberichte über `report_progress` abgeben. Diese landen i
 Der Scope ist ein versioniertes Feld der Mission. `PATCH /api/missions/:id` erhöht die `revision` und entwertet die Arbeit unter der alten Revision: Der aktive Stufenjob wird abgebrochen, die Abbruchwirkung läuft auf seine Kinder weiter. Laufende Jobs enden am nächsten Schritt als `cancelled`; ein bereits laufender Provider-Call wird nicht gewaltsam abgeschnitten.
 
 Sobald der alte Lauf terminal ist, reiht der Heartbeat die Stufe unter der neuen Revision erneut ein. Der Prompt erhält `SCOPE (Revision n)` und `ABNAHME`. Aus `blocked` heraus kann die Mission auf demselben Weg neu eingeordnet werden. `POST /api/missions/:id/resume` setzt dagegen einen unveränderten Scope fort. Ein abgebrochener Manager darf keine neuen Kinder mehr dispatchen; sonst würde alte Arbeit die neue Revision überleben.
+
+> **Szene 03 · Niemand verschwindet einfach**
+>
+> Ein Spezialist findet eine Abhängigkeit, ein anderer hängt auf eine Antwort. Das Board hält Frage, Adressat und Verlauf fest. Die Inbox weckt wartende Manager wieder auf; der Jobbaum behält den Zusammenhang.
+>
+> „Der ist offline.“
+>
+> „Er wartet. Das ist ein Unterschied. Wir haben ihm eine Nachricht hinterlassen.“
 
 <p align="center">
   <img src="docs/banners/03-hausordnung.svg" alt="Kapitel 03: Die Hausordnung" width="100%">
@@ -221,6 +249,14 @@ Die Provider-Konfiguration umfasst derzeit:
 GitHub Models ist als retired markiert. Die tatsächliche Nutzbarkeit hängt von Endpoint, Modellverfügbarkeit, Key, Tarif und Provider-Limits ab. Eine Provider-Zeile in der Konfiguration ist kein Verfügbarkeitsversprechen.
 
 Das Routing ist adaptiv, aber kein Modelltraining. Scores sind aus beobachteten Ergebnissen abgeleitete Heuristiken. Sie können eine schlechte Antwort nicht nachträglich in eine gute verwandeln.
+
+> **Szene 04 · Der Provider hat heute andere Pläne**
+>
+> Ein Modell wird langsam, ein Key läuft ins Limit, ein Contract wird abgelehnt. Der Router bewertet die verbleibenden Kandidaten und dokumentiert den Wechsel.
+>
+> „Plan B?“
+>
+> „Schon unterwegs. Plan A darf sich währenddessen überlegen, was er falsch gemacht hat.“
 
 <p align="center">
   <img src="docs/banners/05-start.svg" alt="Kapitel 05: Start und Käfig" width="100%">
@@ -384,6 +420,18 @@ npm run hooks:install                 # lokalen Pre-Push-Hook aktivieren
 `npm test` fährt die Suiten mit `gate: true` aus `factory/test/suites.mjs`. Der Gate-Runner verwendet einen begrenzten Worker-Pool und benennt Zeitüberschreitungen als Fehler. Was nicht Teil des Gates ist, wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
 
 `npm run test:deep` führt die ausführlichere native Tiefenabnahme aus. Browser-E2E ist davon getrennt und läuft über `npm run test:e2e`; mit `npm run test:deep:e2e` wird es ausdrücklich in die Tiefenabnahme aufgenommen. Docker-Nutzerfälle benötigen eine verfügbare Docker-Umgebung. Der Gewichts-Benchmark ist eine echte Probe und kein rein synthetischer Test.
+
+> **Szene 05 · Das große Wort mit D**
+>
+> Die Implementierung ist fertig. Der Gate-Agent prüft Contract, offene Kindjobs und Evidenz. Tests liefern echte Ergebnisse; Diffs zeigen echte Änderungen.
+>
+> „Fertig?“
+>
+> „Fast. Erst wenn der Beleg da ist.“
+>
+> „Ihr seid wirklich schlecht darin, euch selbst zu feiern.“
+>
+> „Dafür ziemlich gut darin, nichts zu erfinden.“
 
 Die aktuellen Messwerte und die zugehörigen Rohbelege stehen im [Messblock](docs/audits/testkette/runner-messung.md) und in [`metrics.json`](docs/audits/testkette/metrics.json). Die Zahlen werden aus den Messartefakten abgeleitet; ältere Zahlen in Texten sind kein Ersatz für den aktuellen Messstand.
 
