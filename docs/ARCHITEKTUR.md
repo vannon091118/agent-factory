@@ -1,13 +1,13 @@
 # Architektur — Ist-Zustand
 
-Stand: `main` nach den Modularisierungs-PRs (#18, #19, #20). Dieses Dokument
+Stand: `feat/living-studio-ui` nach den Modularisierungs-PRs (#18, #19, #20) und der lebenden Werkstatt. Dieses Dokument
 beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
 trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 Zählbasis: 83 Module unter `factory/lib/**` (DFS über alle relativen
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 16 UI-Module unter `factory/ui/*.js`
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 22 UI-Module unter `factory/ui/*.js`
 (dazu `index.html` und `theme.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 (`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
@@ -95,7 +95,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | LLM-Aufruf | `lib/llm.mjs` | einziger Export `chat`, 312 Zeilen |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |
-| UI-Zustand | `factory/ui/app.js` | 178 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik |
+| UI-Zustand | `factory/ui/app.js` | 274 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik |
 
 ## 4. Nahtstellen: Hooks statt Rückimporte
 
