@@ -349,9 +349,9 @@ Der Composer fährt nicht mehr jede Anfrage durch die siebenstufige Mission.
 
 | Lane | Was läuft | Wann |
 |---|---|---|
-| `chat` | eine Modellantwort, kein Job, keine Mission, **keine Werkzeuge** | Frage oder Nachricht ohne Auftrag bis 600 Zeichen; auch „Hi“/„Danke“ |
-| `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | Handlung (Verb) oder Dateibezug bis 600 Zeichen |
-| `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | Auftrag > 600 Zeichen, > 5 Zeilen, Codeblock oder Schlüsselwort im Auftrag (Plan, Refactor, Migration, Release, Audit …) |
+| `chat` | eine Modellantwort, kein Job, keine Mission, **keine Werkzeuge** | Frage (auch „Was ist der Plan?“) oder Nachricht ohne Auftrag bis 600 Zeichen; auch „Hi“/„Danke“ |
+| `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | Handlung (Verb, auch Imperativ) oder Dateibezug bis 600 Zeichen |
+| `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | > 600 Zeichen, > 5 Zeilen, Codeblock, starkes Wort (Refactor, Migration, Release, Audit …) oder schwaches Wort im Aussagesatz (Plan, Stufen, Agenten …) |
 
 Die Antwort enthält `lane` und `reason`; `POST /api/intake/preview` liefert nur
 die Entscheidung für den Badge im Composer. `mode: "chat"|"quick"|"mission"`
@@ -372,10 +372,14 @@ ist auf dieselben 600 Zeichen/5 Zeilen gedeckelt — ein erzwungener Chat ist
 kein Freibrief für einen 300-kB-Prompt.
 
 Die Regeln sind eine Leiter, keine Zahlenreihe: erzwungene Lane → Umfang →
-Schlüsselwort im Auftrag → Datei/Code → Frage → Handlung/„bitte“ → sonst Chat.
-„Klein“ heißt damit „keine Absicht, etwas zu ändern“, nicht „unter 280
+starkes Missionswort im Auftrag → Datei/Code → Frage → schwaches Missionswort
+→ Handlung/„bitte“ → sonst Chat. Die Reihenfolge ist die Logik: ein starkes
+Wort („Refactor die Auth-Schicht?“) schlägt die Frage, ein schwaches („Was ist
+der Plan?“) nicht; ein Dateibezug schlägt beides, weil der Chat keine Datei
+sieht. „Klein“ heißt „keine Absicht, etwas zu ändern“, nicht „unter 280
 Zeichen“; ein 284-Zeichen-Auftrag mit Verb ist `quick`, eine 96-Zeichen-
-Plauderei ist `chat`.
+Plauderei ist `chat`, „Mach das Fenster zu“ ist `quick`, „Der Baum ist groß“
+nicht.
 
 Grenze, ehrlich: Die Einordnung ist eine Heuristik auf Text, keine Semantik.
 „Refactor“ in einer Frage landet in der Mission, eine Auftragsbeschreibung ohne
@@ -386,9 +390,10 @@ hält das fest. Einen Dauer-/Token-Vergleich „quick gegen mission“ gibt es
 nicht: belegt ist die Struktur (ein Job ohne Stufen, kein `missionId`), nicht
 eine Stopwatch.
 
-Belege: `npm run test:intake` (33 Prüfungen: Klassifikation, Badge/Submit-
-Parität, Verzweigung, Session-Aufräumen, Preview, Quick-Job, Mission,
-Direktantwort gegen den lokalen Provider-Stub).
+Belege: `npm run test:intake` (39 Prüfungen: Leiter inklusive Imperativ/Nomen
+und starkem/schwachem Wort, Grenze 600/601, Badge/Submit-Parität, Verzweigung,
+Session-Aufräumen, Preview, Quick-Job ohne `missionId`, Mission, Direktantwort
+gegen den lokalen Provider-Stub).
 
 ## GitHub-Konnektor
 

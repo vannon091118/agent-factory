@@ -25,7 +25,7 @@ await mkdir(TMP, { recursive: true })
 process.env.FACTORY_DB = path.join(TMP, 'intake.db')
 process.env.FACTORY_DATA_DIR = TMP
 
-const { classifyLane, LANES, runIntake } = await import('../lib/intake.mjs')
+const { classifyLane, LANES, CHAT_MAX, runIntake } = await import('../lib/intake.mjs')
 
 // --- 1. Klassifikation -------------------------------------------------------
 const lane = (input) => classifyLane(input).lane
@@ -65,6 +65,16 @@ ok('lane.context_does_not_flip_question',
 ok('lane.greeting_is_chat',
   lane({ task: 'Hi' }) === 'chat' && lane({ task: 'Danke!' }) === 'chat' && lane({ task: 'ok' }) === 'chat')
 
+// Die Verb-Liste darf Nomen nicht als Handlung lesen und Imperative nicht
+// verpassen. Beides ist gemessen, nicht geraten.
+ok('lane.imperative_is_quick',
+  lane({ task: 'Mach das Fenster zu' }) === 'quick' && lane({ task: 'behebe den Fehler' }) === 'quick',
+  `mach=${lane({ task: 'Mach das Fenster zu' })}, behebe=${lane({ task: 'behebe den Fehler' })}`)
+ok('lane.noun_is_not_action', lane({ task: 'Der Baum ist gross.' }) === 'chat', reason({ task: 'Der Baum ist gross.' }))
+ok('lane.weak_mission_word_in_question_is_chat',
+  lane({ task: 'Was ist der Plan fuer morgen?' }) === 'chat' && lane({ task: 'Refactor die Auth-Schicht?' }) === 'mission',
+  `plan=${lane({ task: 'Was ist der Plan fuer morgen?' })}, refactor=${lane({ task: 'Refactor die Auth-Schicht?' })}`)
+
 let chatCap = ''
 try { classifyLane({ task: 'x'.repeat(700), mode: 'chat' }) } catch (error) { chatCap = error.code }
 ok('lane.explicit_chat_has_cap', chatCap === 'bad_request', `code=${chatCap}`)
@@ -100,8 +110,9 @@ ok('lane.action_284_is_quick',
   lane({ task: 'Benenne die Variable in der Sitzungsliste um, passe alle Verwendungen an und pruefe anschliessend mit dem Testlauf, dass nichts anderes kaputtgegangen ist und die Ausgabe weiterhin stimmt.' }) === 'quick',
   reason({ task: '284 Zeichen mit Verb' }))
 
-ok('lane.limit_600_is_chat', lane({ task: 'a'.repeat(600) }) === 'chat' && lane({ task: 'a'.repeat(601) }) === 'mission',
-  `600=${lane({ task: 'a'.repeat(600) })}, 601=${lane({ task: 'a'.repeat(601) })}`)
+const atLimit = 'a'.repeat(CHAT_MAX)
+ok('lane.limit_600_is_chat', lane({ task: atLimit }) === 'chat' && lane({ task: `${atLimit}a` }) === 'mission',
+  `600=${lane({ task: atLimit })}, 601=${lane({ task: `${atLimit}a` })}`)
 
 ok('lane.context_keyword_does_not_flip',
   lane({ task: 'Was ist 2+2?', context: 'Der Plan ist wichtig.' }) === 'chat',
