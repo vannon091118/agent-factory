@@ -124,8 +124,8 @@ export const NATIVE_SUITES = [
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
   // P2: SQLite-Trace, SSE-Replay, Client-Dedupe und Gap-Recovery.
-  //     07.12.2026 nachgemessen: ~11,9 s (Replay-Block, Herzschlag, Deckel-Signal).
-  { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 11900 },
+  //     07.12.2026 nachgemessen: 11,1–12,1 s (Replay-Block, Herzschlag, Deckel-Signal).
+  { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 11700 },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.

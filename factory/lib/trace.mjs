@@ -120,7 +120,10 @@ export function stream(res, { since = 0 } = {}) {
       }
       // Deckel erreicht und noch Rest in der Datenbank: das gehoert gesagt,
       // nicht still abgeschnitten. Eigener Frame statt Feld pro Ereignis.
-      if (sent >= REPLAY_MAX && readEvents(1, cursor).length > 0) {
+      // Was bereits als Live-Ereignis im Puffer liegt, schliesst die Luecke
+      // selbst — dann waere der Alarm falsch.
+      const bufferedNext = pendingLive.some((ev) => Number(ev?.id) === cursor + 1)
+      if (sent >= REPLAY_MAX && !bufferedNext && readEvents(1, cursor).length > 0) {
         truncated = { limit: REPLAY_MAX, lastId: cursor }
       }
     } catch {}

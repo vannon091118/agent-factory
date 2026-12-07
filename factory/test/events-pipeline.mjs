@@ -383,7 +383,10 @@ const liveWhileGap = truncClient.getState().state
 apiPayload = Array.from({ length: 2000 }, (_, i) => ({
   id: 100 + i, t: '2026-12-06T12:00:08Z', type: 'board.post', threadId: 't7',
 }))
-await truncClient.recoverSince(5000, 2000)
+// Absichtlich mit limit 5000 bei 2000 gelieferten Events: die alte
+// `< limit`-Regel haette hier faelschlich geschlossen (der reale Fall, weil der
+// Server jede Abfrage bei 2000 kappt).
+await truncClient.recoverSince(5000, 5000)
 const afterFull = truncClient.getState()
 apiPayload = []
 await truncClient.recoverSince(5000, 200)
