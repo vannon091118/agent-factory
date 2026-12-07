@@ -19,6 +19,7 @@ const { run, get, closeDb } = await import('../lib/db.mjs')
 const {
   writePlan,
   loadPlan,
+  nextStage,
   nextStageIndex,
   completeStepsForStage,
   recordRevision,
@@ -139,7 +140,102 @@ try {
   const removed = writePlan(missionId, 2, { steps: [step('implement:ui')] })
   ok('plan.remove_steps', removed.steps.length === 1)
   ok('plan.old_revision_still_three', loadPlan(missionId, 1)?.steps?.length === 3)
-  ok('plan.stages_constant', MISSION_STAGES.length === 7, 'die Stufenmechanik bleibt unangetastet')
+  ok('plan.stages_constant', MISSION_STAGES.length === 7, 'die Stufenliste bleibt das Template, nicht die Wahrheit')
+
+  // --- 9. B1b: Stufe ist persistierter Zustand ---------------------------
+  // Rev 1 hat 3 Schritte, Rev 2 hat 5 — der Replan aendert die Zeilenzahl.
+  // `implement:late` steht ordinal NACH `final-gate:abnahme`; die Stufe darf
+  // trotzdem nicht aus der Reihenfolge geraten werden.
+  const replanned = writePlan(missionId, 2, {
+    steps: [
+      step('plan:scope'),
+      step('implement:api', ['plan:scope']),
+      step('final-gate:abnahme', ['implement:api']),
+      step('harden:fix', ['implement:api']),
+      step('implement:late'),
+    ],
+  })
+  ok('plan.replan_row_count', replanned.steps.length === 5 && loadPlan(missionId, 1).steps.length === 3,
+    `${replanned.steps.length}/3`)
+  const kinds = Object.fromEntries(replanned.steps.map((s) => [s.id, s.stage_kind]))
+  ok('plan.stage_kind_persisted',
+    kinds['plan:scope'] === 'plan' && kinds['implement:api'] === 'implement'
+      && kinds['harden:fix'] === 'harden' && kinds['final-gate:abnahme'] === 'final-gate',
+    JSON.stringify(kinds))
+  const dbKinds = get(
+    `SELECT stage_kind FROM mission_steps WHERE mission_id = ? AND revision = 2 AND id LIKE '%:harden:fix'`,
+    missionId,
+  )
+  ok('plan.stage_kind_in_db', dbKinds?.stage_kind === 'harden', String(dbKinds?.stage_kind))
+
+  // Die Spalte schlaegt das ID-Praefix: absichtlich verstellen, lesen, zurueck.
+  run(
+    `UPDATE mission_steps SET stage_kind = 'adversarial-review' WHERE mission_id = ? AND revision = 2 AND id LIKE '%:harden:fix'`,
+    missionId,
+  )
+  const moved = loadPlan(missionId, 2).steps.find((s) => s.id === 'harden:fix')
+  ok('plan.stage_kind_beats_prefix', moved?.stage_kind === 'adversarial-review', String(moved?.stage_kind))
+  run(
+    `UPDATE mission_steps SET stage_kind = 'harden' WHERE mission_id = ? AND revision = 2 AND id LIKE '%:harden:fix'`,
+    missionId,
+  )
+
+  // Nach `implement` kommt `harden` (Schritt ordinal spaeter als final-gate).
+  const afterImplement = nextStage(missionId, 2, 'implement', { completedStage: 'implement' })
+  ok('plan.next_after_implement_harden',
+    afterImplement?.stage === 'harden' && afterImplement?.stepId === 'harden:fix',
+    JSON.stringify(afterImplement))
+  const afterGate = nextStage(missionId, 2, 'final-gate', { completedStage: 'final-gate' })
+  ok('plan.next_after_final_gate_push', afterGate?.stage === 'push', JSON.stringify(afterGate))
+  const atEnd = nextStage(missionId, 2, 'push')
+  ok('plan.next_done_after_push', atEnd?.done === true, JSON.stringify(atEnd))
+
+  // Neustart: der Kindprozess liest Rev 2 samt `stage_kind` aus der Spalte.
+  const kindScript = `
+    import { loadPlan } from ${JSON.stringify(planUrl)}
+    const plan = loadPlan(${JSON.stringify(missionId)}, 2)
+    console.log(JSON.stringify({ count: plan?.steps?.length, kinds: Object.fromEntries((plan?.steps || []).map((s) => [s.id, s.stage_kind])) }))
+  `
+  const kindChild = spawnSync(process.execPath, ['--input-type=module', '-e', kindScript], {
+    env: { ...process.env, FACTORY_DB: dbFile, FACTORY_WORKERS: '0' },
+    encoding: 'utf8',
+  })
+  let restartedKinds = null
+  try {
+    restartedKinds = JSON.parse(String(kindChild.stdout || '').trim().split('\n').pop())
+  } catch {}
+  ok('plan.restart_stage_kind',
+    kindChild.status === 0 && restartedKinds?.count === 5
+      && restartedKinds?.kinds?.['harden:fix'] === 'harden'
+      && restartedKinds?.kinds?.['final-gate:abnahme'] === 'final-gate',
+    `${kindChild.status} ${String(kindChild.stderr || '').slice(0, 120)}`)
+
+  // Beweis, dass die Spalte auch nach einem Neustart die Wahrheit ist: einen
+  // vom Praefix abweichenden Wert setzen, Kindprozess lesen lassen, zurueck.
+  run(
+    `UPDATE mission_steps SET stage_kind = 'adversarial-review' WHERE mission_id = ? AND revision = 2 AND id LIKE '%:harden:fix'`,
+    missionId,
+  )
+  const columnScript = `
+    import { loadPlan } from ${JSON.stringify(planUrl)}
+    const plan = loadPlan(${JSON.stringify(missionId)}, 2)
+    console.log(JSON.stringify(plan?.steps?.find((s) => s.id === 'harden:fix')?.stage_kind || null))
+  `
+  const columnChild = spawnSync(process.execPath, ['--input-type=module', '-e', columnScript], {
+    env: { ...process.env, FACTORY_DB: dbFile, FACTORY_WORKERS: '0' },
+    encoding: 'utf8',
+  })
+  let columnKind = null
+  try {
+    columnKind = JSON.parse(String(columnChild.stdout || '').trim().split('\n').pop())
+  } catch {}
+  ok('plan.restart_stage_kind_is_column',
+    columnChild.status === 0 && columnKind === 'adversarial-review',
+    `${columnChild.status} ${String(columnChild.stdout || columnChild.stderr || '').slice(0, 120)}`)
+  run(
+    `UPDATE mission_steps SET stage_kind = 'harden' WHERE mission_id = ? AND revision = 2 AND id LIKE '%:harden:fix'`,
+    missionId,
+  )
 } finally {
   closeDb()
   rmSync(dir, { recursive: true, force: true })

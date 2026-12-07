@@ -28,7 +28,7 @@ export function configureJobQueue(hooks = {}) {
   return runtime
 }
 
-function queuedJob({ role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null }) {
+function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null }) {
   if (!role || !task) throw Object.assign(new Error('role und task sind Pflicht'), { code: 'bad_request' })
   let cleanWorkspace = ''
   if (sessionId) {
@@ -55,7 +55,10 @@ function queuedJob({ role, task, context = '', model, threadId = null, approvals
       || (scope === 'test-exec' && String(role).toLowerCase() === 'test-agent')
       || (scope === 'edit' && WRITE_ROLES.has(String(role).toLowerCase())))
   const job = {
-    id: newId('job'),
+    // Eine vom Aufrufer erzeugte ID ist keine zweite Wahrheit: der Missions-
+    // Pfad schreibt sie vorab in mission_stages.job_id, damit ein Crash
+    // zwischen Stage-Marker und Insert keinen unauffindbaren Job hinterlaesst.
+    id: String(id || '').trim() || newId('job'),
     role,
     task,
     context,

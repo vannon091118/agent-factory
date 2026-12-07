@@ -7,6 +7,7 @@ import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { DEFAULT_OWNER } from '../domain/escalation.mjs'
 import { raiseEscalation } from '../escalations.mjs'
+import { stageIndexOf } from './schedule.mjs'
 
 export async function completeMission(mission, stage) {
   const at = nowIso()
@@ -41,7 +42,7 @@ export async function completeMission(mission, stage) {
 
 // Exportiert, weil der Release-Pfad ausserhalb des Locks blockt und weil der
 // CAS ohne direkten Aufruf nicht pruefbar waere (siehe mission-markers.mjs).
-export async function blockMission(mission, stage, error, index = null) {
+export async function blockMission(mission, stage, error) {
   const at = nowIso()
   // Nur ein laufender Lauf kann blockieren. `state = 'running'` ist die
   // Bedingung, nicht der gelesene Zustand: sonst wuerde ein zweiter Marker auf
@@ -67,11 +68,14 @@ export async function blockMission(mission, stage, error, index = null) {
     return false
   }
   let applied = false
+  // Der Index wird aus der Stufe abgeleitet. Aufrufer koennen keine falschen
+  // Zahlen mehr einschleusen; eine unbekannte Stufe bleibt als Text stehen.
+  const index = stageIndexOf(stage)
   tx(() => {
     const cas = `state = ? AND updated_at = ?`
     const casArgs = [expectedState, expectedAt]
-    const base = index === null
-      ? run(`UPDATE missions SET state = 'blocked', replan_pending = 0, updated_at = ? WHERE id = ? AND ${cas}`, at, mission.id, ...casArgs)
+    const base = index < 0
+      ? run(`UPDATE missions SET state = 'blocked', stage = ?, replan_pending = 0, updated_at = ? WHERE id = ? AND ${cas}`, String(stage || ''), at, mission.id, ...casArgs)
       : run(`UPDATE missions SET state = 'blocked', replan_pending = 0, stage = ?, stage_index = ?, updated_at = ? WHERE id = ? AND ${cas}`, stage, index, at, mission.id, ...casArgs)
     if (Number(base.changes) !== 1) return
     run(`UPDATE mission_stages SET state = 'blocked', error = ?, updated_at = ? WHERE mission_id = ? AND stage = ?`,

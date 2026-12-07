@@ -27,6 +27,14 @@ export function stepStage(id) {
   return STAGE_IDS.includes(prefix) ? prefix : DEFAULT_STEP_STAGE
 }
 
+// Die Stufe eines Schritts ist persistierter Zustand. Das ID-Praefix ist nur
+// noch Herkunft und Validierung; wenn beides auseinanderlaeuft, gewinnt die
+// Spalte. `stepStage()` bleibt der Fallback fuer Zeilen aus der Zeit davor.
+function stageOfStep(step) {
+  const stored = String(step?.stage_kind || '').trim()
+  return STAGE_IDS.includes(stored) ? stored : stepStage(step?.id)
+}
+
 export function validatePlan(plan) {
   return planProblem(plan, STAGE_IDS)
 }
@@ -66,7 +74,27 @@ function parseDependencies(missionId, revision, raw) {
   }
 }
 
+// Backfill NUR fuer Zeilen von vor B1b (Spalte damals NULL). Sie werden aus dem
+// Praefix einmalig nachgetragen; danach ist die Spalte die Wahrheit und wird
+// nie wieder ueberschrieben. Bewusst nicht in migrate.mjs: dort liefe der
+// Import von stages.mjs in die TDZ (db -> migrate -> stages -> db), weil db.mjs
+// migrate schon beim Laden ausfuehrt.
+let stageKindsChecked = false
+function backfillStageKinds() {
+  if (stageKindsChecked) return
+  stageKindsChecked = true
+  const rows = all('SELECT id, mission_id, revision FROM mission_steps WHERE stage_kind IS NULL')
+  for (const row of rows) {
+    const prefix = `${row.mission_id}:${row.revision}:`
+    const stepId = String(row.id).startsWith(prefix) ? String(row.id).slice(prefix.length) : String(row.id)
+    const cut = stepId.indexOf(':')
+    const kind = cut > 0 && STAGE_IDS.includes(stepId.slice(0, cut)) ? stepId.slice(0, cut) : DEFAULT_STEP_STAGE
+    run('UPDATE mission_steps SET stage_kind = ? WHERE id = ? AND stage_kind IS NULL', kind, row.id)
+  }
+}
+
 export function loadPlan(missionId, revision) {
+  backfillStageKinds()
   const rev = Number(revision) || 1
   const rows = all(
     'SELECT * FROM mission_steps WHERE mission_id = ? AND revision = ? ORDER BY ordinal ASC',
@@ -85,6 +113,7 @@ export function loadPlan(missionId, revision) {
       depends_on: parseDependencies(missionId, rev, row.depends_on),
       expected_result: row.expected_result,
       acceptance: row.acceptance,
+      stage_kind: stageOfStep({ id: stepIdFromRow(missionId, rev, row.id), stage_kind: row.stage_kind }),
       state: row.state,
       job_id: row.job_id,
     })),
@@ -109,8 +138,8 @@ export function writePlan(missionId, revision, plan, meta = {}) {
     for (const step of normalized.steps) {
       run(
         `INSERT INTO mission_steps(id, mission_id, revision, ordinal, title, purpose, depends_on,
-           expected_result, acceptance, state, job_id, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?)`,
+           expected_result, acceptance, stage_kind, state, job_id, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, ?)`,
         rowId(missionId, rev, step.id),
         missionId,
         rev,
@@ -120,6 +149,7 @@ export function writePlan(missionId, revision, plan, meta = {}) {
         JSON.stringify(step.depends_on.map((dep) => rowId(missionId, rev, dep))),
         step.expected_result,
         step.acceptance,
+        stepStage(step.id),
         at,
       )
     }
@@ -175,44 +205,61 @@ function dependenciesComplete(step, byId) {
   return (step.depends_on || []).every((dep) => byId.get(dep)?.state === 'complete')
 }
 
-// Naechste ausfuehrbare Stufe. null heisst: es gibt Arbeit fuer eine Stufe,
-// aber ihre Abhaengigkeiten sind nicht erfuellt — der Aufrufer blockt sichtbar,
-// statt blind weiterzuziehen.
-export function nextStageIndex(missionId, revision, currentIndex, { completedStage = null } = {}) {
+// Naechste ausfuehrbare Stufe, adressiert ueber die persistierte Stufe und
+// den Plan-Schritt — nicht ueber den Array-Index. Ein Replan mit anderer
+// Zeilenzahl verschiebt Indizes; `stage` und `stepId` bleiben gueltig.
+// Rueckgabe: null (Abhaengigkeit nicht erfuellt) | { done: true } |
+// { stage, stepId }.
+export function nextStage(missionId, revision, currentStageId, { completedStage = null } = {}) {
+  const start = STAGE_IDS.indexOf(String(currentStageId || ''))
+  if (start === -1) return null
   const plan = loadPlan(missionId, revision)
-  const start = Number(currentIndex) + 1
-  if (!plan) return start
+  if (!plan) {
+    // Alter Pfad ohne Plan: die feste Sieben-Stufen-Folge bleibt Default.
+    const next = MISSION_STAGES[start + 1]
+    return next ? { stage: next.id, stepId: null } : { done: true }
+  }
   // Die Stufe, die gerade abgenommen wird, zaehlt fuer die Abhaengigkeiten
   // schon als complete — sonst blockt eine Kette, die nur von dieser Stufe
   // abhaengt, im selben Uebergang, in dem sie erfuellt wurde.
   const steps = plan.steps.map((step) =>
-    completedStage && stepStage(step.id) === completedStage ? { ...step, state: 'complete' } : step,
+    completedStage && stageOfStep(step) === completedStage ? { ...step, state: 'complete' } : step,
   )
   const byId = new Map(steps.map((step) => [step.id, step]))
   const byStage = new Map()
   for (const step of steps) {
-    const stage = stepStage(step.id)
+    const stage = stageOfStep(step)
     if (!byStage.has(stage)) byStage.set(stage, [])
     byStage.get(stage).push(step)
   }
-  for (let index = start; index < MISSION_STAGES.length; index += 1) {
-    const stage = MISSION_STAGES[index]
-    const own = byStage.get(stage.id) || []
+  for (let index = start + 1; index < MISSION_STAGES.length; index += 1) {
+    const stage = MISSION_STAGES[index].id
+    const own = (byStage.get(stage) || []).slice().sort((a, b) => a.ordinal - b.ordinal)
     if (!own.length) {
-      if (MANDATORY_STAGES.has(stage.id)) return index
+      if (MANDATORY_STAGES.has(stage)) return { stage, stepId: null }
       continue
     }
     if (own.every((step) => step.state === 'complete')) continue
-    if (own.some((step) => dependenciesComplete(step, byId))) return index
-    return null
+    const ready = own.find((step) => dependenciesComplete(step, byId))
+    return ready ? { stage, stepId: ready.id } : null
   }
-  return MISSION_STAGES.length
+  return { done: true }
+}
+
+// Kompatibilitaet fuer Aufrufer, die noch einen Index erwarten. Die Wahrheit
+// liegt in nextStage(); hier wird nur uebersetzt.
+export function nextStageIndex(missionId, revision, currentIndex, options = {}) {
+  const current = MISSION_STAGES[Number(currentIndex) || 0]
+  if (!current) return null
+  const result = nextStage(missionId, revision, current.id, options)
+  if (!result) return null
+  return result.done ? MISSION_STAGES.length : STAGE_IDS.indexOf(result.stage)
 }
 
 // Eine abgenommene Stufe schliesst ihre Schritte ab — nur so werden
 // Abhaengigkeiten spaeterer Schritte ueberhaupt erfuellbar.
 export function completeStepsForStage(missionId, revision, stageId, jobId = null) {
-  const steps = (loadPlan(missionId, revision)?.steps || []).filter((step) => stepStage(step.id) === stageId)
+  const steps = (loadPlan(missionId, revision)?.steps || []).filter((step) => stageOfStep(step) === stageId)
   if (!steps.length) return 0
   let changed = 0
   for (const step of steps) {

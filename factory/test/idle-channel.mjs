@@ -235,15 +235,19 @@ try {
   ok('replan.double_patch_revision', secondPatch.revision === 3, `rev=${secondPatch.revision}`)
   ok('replan.double_patch_single_pending', secondPatch.replanPending === true)
 
-  // 8d. Unbrauchbarer Stufenindex: blockieren statt werfen, und das Flag muss
-  //     mit dem Block verschwinden (kein Widerspruch "blockiert + Neuplanung").
+  // 8d. Der Index ist keine Adresse mehr: eine verdrehte stage_index-Zahl bei
+  //     gueltiger persistierter Stufe darf die Neuplanung nicht mehr blocken.
+  //     (Vorher war genau das ein Block — der Index hat adressiert.)
+  run(`UPDATE jobs SET state = 'cancelled', exit = 98 WHERE id = ?`, twiceRun.job.id)
   run(`UPDATE missions SET replan_pending = 1, stage_index = 99 WHERE id = ?`, twiceId)
   await advanceMissions()
-  const invalidIndex = getMission(twiceId)
+  const staleIndex = getMission(twiceId)
+  const staleStage = get('SELECT * FROM mission_stages WHERE mission_id = ? AND stage = ?', twiceId, staleIndex.stage)
   ok(
-    'replan.invalid_index_blocks',
-    invalidIndex.state === 'blocked' && invalidIndex.replanPending === false,
-    `${invalidIndex.state}/pending=${invalidIndex.replanPending}`,
+    'replan.stale_index_ignored',
+    staleIndex.state === 'running' && staleIndex.replanPending === false &&
+      Boolean(staleStage?.job_id) && staleStage.job_id !== twiceRun.job.id,
+    `${staleIndex.state}/pending=${staleIndex.replanPending}/neu=${String(staleStage?.job_id || '').slice(-6)}`,
   )
 
   // 9. Dieselbe Umsteuerung aus einem blockierten Zustand: sofort, ohne Warten.

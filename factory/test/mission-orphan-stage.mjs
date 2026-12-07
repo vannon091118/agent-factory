@@ -99,6 +99,38 @@ try {
     JSON.stringify({ mission: healthyState.state, stage: healthyStage?.state }),
   )
 
+  // Adoption ueber job_id, nicht ueber den Task-Text: die Stufe zeigt auf einen
+  // Job, der nicht existiert. Ein fremder queued-Job mit demselben Missions-Text
+  // darf NICHT adoptiert werden; die Stufe wird unter derselben Adresse neu
+  // eingeordnet und der Verlust im Trace benannt.
+  const lostRun = await startMission({ goal: 'Orphan-Test: verlorene Job-ID.', sessionId: session.id })
+  const lostMission = lostRun.mission
+  const lostJobId = 'job_verloren_fuer_orphan_test'
+  run(`UPDATE mission_stages SET state = 'starting', job_id = ? WHERE mission_id = ? AND stage = ?`,
+    lostJobId, lostMission.id, stage0)
+  const decoyId = 'job_fremder_text_orphan_test'
+  run(
+    `INSERT INTO jobs(id, role, task, state, created_at) VALUES (?, 'orchestrator', ?, 'queued', ?)`,
+    decoyId, `AUTONOME MISSION ${lostMission.id} · STUFE 1/7: Planung`, new Date().toISOString(),
+  )
+  await advanceMissions()
+  const recovered = get('SELECT * FROM mission_stages WHERE mission_id = ? AND stage = ?', lostMission.id, stage0)
+  ok(
+    'orphan.job_id_recovered',
+    Boolean(recovered?.job_id) && recovered.job_id !== lostJobId && recovered.job_id !== decoyId &&
+      recovered.state === 'running',
+    JSON.stringify({ job: String(recovered?.job_id || '').slice(-6), state: recovered?.state }),
+  )
+  const recoveredEvents = all(`SELECT data FROM events WHERE type = 'mission.stage_recovered'`)
+    .filter((row) => { try { return JSON.parse(row.data)?.missionId === lostMission.id } catch { return false } })
+  ok('orphan.job_id_trace', recoveredEvents.length === 1, `${recoveredEvents.length} stage_recovered`)
+  ok(
+    'orphan.decoy_untouched',
+    get('SELECT state FROM jobs WHERE id = ?', decoyId)?.state === 'queued' &&
+      !get('SELECT stage FROM mission_stages WHERE job_id = ?', decoyId),
+    'fremder Auftrag mit gleichem Text wurde nicht adoptiert',
+  )
+
   await shutdown?.()
 } catch (error) {
   failed += 1

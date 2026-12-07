@@ -286,6 +286,10 @@ db.exec(`
     state TEXT NOT NULL,
     stage TEXT NOT NULL,
     stage_index INTEGER NOT NULL DEFAULT 0,
+    -- Der Plan-Schritt, der diese Stufe ausgeloest hat. advance adressiert
+    -- die Stufe ueber stage + diesen Schritt, nicht ueber den Array-Index:
+    -- ein Replan mit anderer Zeilenzahl darf nicht auf den falschen Job zeigen.
+    stage_step_id TEXT,
     scope TEXT NOT NULL DEFAULT '',
     acceptance TEXT NOT NULL DEFAULT '',
     revision INTEGER NOT NULL DEFAULT 1,
@@ -299,6 +303,7 @@ db.exec(`
     stage TEXT NOT NULL,
     state TEXT NOT NULL,
     job_id TEXT,
+    step_id TEXT,
     error TEXT,
     report TEXT NOT NULL DEFAULT '',
     started_at TEXT,
@@ -370,6 +375,10 @@ db.exec(`
     acceptance TEXT NOT NULL DEFAULT '',
     state TEXT NOT NULL DEFAULT 'pending',
     job_id TEXT,
+    -- Persistierte Stufe des Schritts. Vorher wurde sie aus dem ID-Praefix
+    -- geraten; nach einem Replan mit anderer Zeilenzahl war das die falsche
+    -- Wahrheit. Die Spalte ist die Wahrheit, das Praefix nur die Herkunft.
+    stage_kind TEXT,
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS mission_steps_order ON mission_steps(mission_id, revision, ordinal);

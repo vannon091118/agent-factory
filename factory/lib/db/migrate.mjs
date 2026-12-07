@@ -1,6 +1,7 @@
 // Additive Migration: Bestandsdateien bekommen fehlende Spalten, statt beim
 // Start an "no such column" zu sterben. Idempotent, keine Versionskette.
 
+
 export function migrate(db, dbExisted) {
 function hasColumn(table, column) {
   return db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)
@@ -40,6 +41,12 @@ ensureColumn('job_inbox', 'dedupe_key TEXT')
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS job_inbox_dedupe ON job_inbox(dedupe_key) WHERE dedupe_key IS NOT NULL')
 ensureColumn('mission_stages', 'report TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('mission_stages', 'started_at TEXT')
+// B1b: Die Stufe eines Planschritts ist Zustand, keine Ableitung aus dem
+// ID-Praefix. Bestandszeilen bekommen sie einmalig nachgetragen; danach
+// schreibt sie nur noch writePlan().
+ensureColumn('mission_steps', 'stage_kind TEXT')
+ensureColumn('missions', 'stage_step_id TEXT')
+ensureColumn('mission_stages', 'step_id TEXT')
 ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('sessions', 'release_armed INTEGER NOT NULL DEFAULT 0')
 ensureColumn('releases', 'head_sha TEXT')
