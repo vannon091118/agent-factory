@@ -1,0 +1,62 @@
+# CI-Blocker: GitHub Actions startet in diesem Repo keinen Job
+
+Stand 2026-12-07. Belegt über die GitHub-REST-API, nicht geschätzt.
+
+## Befund
+
+Für dieses Repository endet **jeder** Workflow-Lauf als `startup_failure`
+(`path: "BuildFailed"`, `name: ""`), es entstehen null Jobs und null Check-Runs.
+Der Zustand ist unabhängig vom Inhalt der Workflow-Datei.
+
+| Beleg | Wert |
+|---|---|
+| Läufe insgesamt | 91 |
+| Läufe mit `conclusion: success` (`status=success`, Repo-weit) | **0** |
+| Jobs des Laufs `47830835864` (`workflow_dispatch`, neu geschriebene Datei) | `jobs: [], total_count: 0` |
+| Check-Runs für `54f0532` und für `ref=ci/repair-actions` | `check_runs: [], total_count: 0` |
+| Lauf `47830631367` (Push, alter Dateiinhalt) | `startup_failure`, `run_started_at` 13:26:46Z, `updated_at` 13:26:46Z |
+| Lauf `47830835864` (Dispatch, neuer Dateiinhalt) | `startup_failure`, 13:27:55Z → 13:27:57Z |
+| Lauf `47831039218` (Dispatch nach `GITHUB_ENABLE_A_WORKFLOW`) | `startup_failure`, `run_number: 2` |
+| `GITHUB_LIST_REPOSITORY_WORKFLOWS` | `state: "active"`, id `443935459` |
+| `GITHUB_ENABLE_A_WORKFLOW` | „Action executed successfully" (Zustand war nicht deaktiviert) |
+| `GITHUB_CREATE_A_WORKFLOW_DISPATCH_EVENT` `gate.yml` | „Workflow 'gate.yml' not found" — neue Dateien werden erst ab Registrierung auf dem Default-Branch dispatchbar |
+
+## Was ausgeschlossen ist
+
+- **YAML-Syntax und Dateiinhalt:** zwei inhaltlich verschiedene Fassungen
+  (62 Zeilen vorher, 41 Zeilen nachher, letztere ohne Inline-Arrays und ohne
+  `paths`-Bäume) erzeugen dasselbe Ergebnis, inklusive eines manuell
+  ausgelösten Laufs. Ein Parse- oder Validierungsfehler würde außerdem beim
+  Anlegen als Fehlermeldung erscheinen, nicht als Lauf ohne Job.
+- **Fehlendes Skript oder Lockfile:** `npm run test:progression` endet lokal mit
+  Exit 0 („Progressions-Pruefungen gruen"), `npm ci --dry-run` mit Exit 0,
+  lokale Node-Version `v24.22.1` entspricht dem `node-version: '24'` des
+  Workflows.
+- **Deaktivierter Workflow:** `state: "active"`, `ENABLE` meldet Erfolg, der
+  nächste Dispatch-Lauf scheitert identisch.
+- **Reusable-Workflow-/`uses:`-Problem:** beide Fassungen referenzieren nur
+  `actions/checkout@v4` und `actions/setup-node@v4`, keine lokalen Workflows;
+  `referenced_workflows: []`.
+
+## Was der Befund bedeutet
+
+Die Ursache liegt in der Actions-Konfiguration des Repos bzw. des Kontos
+(private Repository, keine startfähigen Actions-Minuten/kein hinterlegtes
+Abrechnungsziel oder eine serverseitig gesperrte Actions-Ausführung) — nicht in
+der Workflow-Definition. Diese Ebene ist über die hier verfügbare API nicht
+änderbar; sie braucht den Repo-Inhaber in der GitHub-Oberfläche
+(Settings → Actions → General, und Abrechnung/Actions-Minuten).
+
+**Nicht behauptet:** dass die Workflows grün laufen. Sie sind inhaltlich
+korrekt und würden beim ersten startfähigen Lauf `npm ci`, `npm run test:docs`,
+`npm test` und `npm run test:progression` ausführen; ein Lauf mit Job-Log
+existiert aber nicht.
+
+## Stand der Dateien
+
+- `.github/workflows/skill-progression.yml` — aufgeräumt, gleiche Aufgabe wie
+  vorher (Progressionsregression auf Node 24).
+- `.github/workflows/gate.yml` — neu, fährt das dokumentierte Gate
+  (`test:docs` und `npm test`), das in CI bisher gar nicht vorkam.
+
+Beide ohne `continue-on-error`, ohne `|| true`, mit `npm ci` aus dem Lockfile.
