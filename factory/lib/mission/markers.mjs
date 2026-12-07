@@ -105,7 +105,10 @@ export async function blockMission(mission, stage, error, index = null) {
     const raised = raiseEscalation({
       missionId: mission.id,
       jobId: stageJobId,
-      cause: 'mission_blocked',
+      // Die Stage gehoert in die Ursache: derselbe Block in derselben Stage ist
+      // idempotent, ein Block nach `resume` in einer anderen Stage ist ein
+      // neuer Fall — sonst zeigt die Akte ewig den alten Owner.
+      cause: `mission_blocked:${stage}`,
       evidence: JSON.stringify({ stage, revision, fehler: String(error || '').slice(0, 400) }),
       severity: 'high',
       owner: DEFAULT_OWNER,

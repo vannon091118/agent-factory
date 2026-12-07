@@ -177,9 +177,23 @@ try {
     sixth.mission.id,
   )?.n || 0)
   ok('escalation.board_entry', boardCount === 1, `Threads=${boardCount}`)
-  const again = raiseEscalation({ missionId: sixth.mission.id, cause: 'mission_blocked', evidence: 'replay', owner: 'orchestrator', nextAction: 'egal' })
+  ok('escalation.cause_stage',
+    String(esc?.cause || '') === `mission_blocked:${blockedStage}`,
+    String(esc?.cause || ''))
+  const again = raiseEscalation({ missionId: sixth.mission.id, cause: `mission_blocked:${blockedStage}`, evidence: 'replay', owner: 'orchestrator', nextAction: 'egal' })
   const openCount = Number(get(`SELECT COUNT(*) AS n FROM escalations WHERE mission_id = ? AND state = 'open'`, sixth.mission.id)?.n || 0)
   ok('escalation.idempotent', again.created === false && openCount === 1, `created=${again.created}/offen=${openCount}`)
+  // Nach `resume` und erneutem Block in einer anderen Stage ist das ein neuer
+  // Fall, kein Duplikat: die Stage steht in der Ursache.
+  const nextStage = raiseEscalation({
+    missionId: sixth.mission.id,
+    cause: `mission_blocked:${blockedStage}-naechste`,
+    evidence: JSON.stringify({ stage: `${blockedStage}-naechste` }),
+    owner: 'orchestrator',
+    nextAction: 'naechste Stufe pruefen',
+  })
+  const openAfterSecondStage = Number(get(`SELECT COUNT(*) AS n FROM escalations WHERE mission_id = ? AND state = 'open'`, sixth.mission.id)?.n || 0)
+  ok('escalation.per_stage_case', nextStage.created === true && openAfterSecondStage === 2, `created=${nextStage.created}/offen=${openAfterSecondStage}`)
   ok('escalation.requires_owner',
     escalationProblem({ cause: 'x', evidence: 'e', owner: '', nextAction: 'y' }) === 'owner' &&
       escalationProblem({ cause: 'x', evidence: 'e', owner: 'o', nextAction: ' ' }) === 'next_action' &&

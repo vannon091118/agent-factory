@@ -24,7 +24,10 @@ export const TERMINAL_JOB_STATES = new Set([
 export const TRANSITIONS = {
   claim: { from: ['queued'], to: 'running' },
   start: { from: ['queued', 'running'], to: 'running' },
-  wait: { from: ['running'], to: 'waiting' },
+  // Auch ein noch nicht gestarteter Job kann auf eine Nutzerentscheidung
+  // warten. Ohne diese Kante muesste man ihn laufen lassen, nur um ihn dann
+  // anzuhalten — oder am Guard vorbei schreiben.
+  wait: { from: ['queued', 'running'], to: 'waiting' },
   resume: { from: ['waiting'], to: 'queued' },
   requeue: { from: ['running'], to: 'queued' },
   finish: { from: ['running'], to: null },

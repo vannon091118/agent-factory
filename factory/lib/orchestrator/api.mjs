@@ -17,6 +17,8 @@ import { recordJobOutcome } from '../model-router.mjs'
 import { enqueue } from '../job-queue.mjs'
 import { clearWait } from './prompt.mjs'
 import { transition } from '../domain/transitions.mjs'
+import { classifyForJob } from '../inbox.mjs'
+import { raiseEscalation } from '../escalations.mjs'
 import { wakeParent } from './manager.mjs'
 
 let state = {}
@@ -62,16 +64,31 @@ export async function messageJob(id, input = {}) {
   if (['complete', 'failed', 'blocked', 'cancelled', 'complete_with_errors', 'retired', 'invalid_contract'].includes(row.state)) {
     throw Object.assign(new Error(`Job ist terminal (${row.state}); Nachricht nicht zustellbar`), { code: 'job_terminal' })
   }
-  const at = nowIso()
-  const inboxId = newId('msg')
-  run(
-    'INSERT INTO job_inbox(id, job_id, source, body, created_at) VALUES (?, ?, ?, ?, ?)',
-    inboxId,
-    id,
-    String(input.source || 'user').slice(0, 40),
-    body.slice(0, 8000),
-    at,
-  )
+  const source = String(input.source || 'user')
+  // Klassifikation ist Pflicht, kein Prompt-Hinweis. Unklare Eingaben bleiben
+  // als Fall sichtbar, statt still als Scope-Korrektur zu gelten.
+  const written = classifyForJob({ jobId: id, body, kind: input.kind, source })
+  let parked = false
+  if (!written.classified && written.created) {
+    raiseEscalation({
+      missionId: row.mission_id || null,
+      jobId: id,
+      // Pro Nachricht, nicht pro Mission: zwei unklare Eingaben sind zwei
+      // Faelle. Gegen doppelte Zustellung schuetzt `written.created`.
+      cause: `input_unclassified:${written.row.id}`,
+      evidence: JSON.stringify({ inboxId: written.row.id, source, zeichen: body.length }),
+      severity: 'normal',
+      owner: 'orchestrator',
+      nextAction: 'Nachricht klassifizieren (info|correction|priority|scope|approval|decision) oder verwerfen',
+    })
+  }
+  // Nur eine Entscheidung oder eine echte Freigabe parkt den betroffenen Teil.
+  // Ein laufender Manager wartet ueber den Guard; die anderen Klassen laufen
+  // weiter und fragen den Nutzer nicht.
+  if (['decision', 'approval'].includes(written.kind)) {
+    const waiting = transition(id, 'wait', { status: 'waiting_user' })
+    parked = waiting.changed
+  }
   // Ein wartender Manager belegt keinen Worker. Ohne Wake bleibt die Nachricht
   // bis zum naechsten Kind-Ende liegen; hat er noch aktive Kinder, ist genau
   // das richtig und der Wake scheitert bewusst.
@@ -79,14 +96,21 @@ export async function messageJob(id, input = {}) {
   await trace('user.message', {
     jobId: id,
     role: row.role,
-    inboxId,
-    source: String(input.source || 'user'),
+    inboxId: written.row.id,
+    kind: written.kind,
+    created: written.created,
+    parked,
+    source,
     woken,
     zeichen: body.length,
   })
   return {
     jobId: id,
-    inboxId,
+    inboxId: written.row.id,
+    kind: written.kind,
+    created: written.created,
+    classified: written.classified,
+    parked,
     state: get('SELECT state FROM jobs WHERE id = ?', id)?.state || row.state,
     woken,
     pending: true,
@@ -284,6 +308,9 @@ export function jobDetail(id) {
     ...base,
     missionId: row.mission_id || null,
     revision: row.revision ?? null,
+    // Abgeleitet, nicht gespeichert: ein Ergebnis unter alter Revision ist
+    // sichtbar veraltet, statt geloescht zu werden.
+    stale: Boolean(row.mission_id && Number(row.revision ?? 0) < Number(mission?.revision || 0)),
     acceptance: row.acceptance || '',
     leaseUntil: row.lease_until ?? null,
     children,

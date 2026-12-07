@@ -139,7 +139,7 @@ export function markManagerIdle(agent, jobId, round, active = activeChildren(job
 // persistiert und beim naechsten Resume als eigene User-Message zugestellt.
 export function inboxRows(jobId) {
   return all(
-    `SELECT id, source, body, created_at FROM job_inbox
+    `SELECT id, source, body, kind, created_at FROM job_inbox
       WHERE job_id = ? AND consumed_at IS NULL ORDER BY created_at ASC, rowid ASC LIMIT 20`,
     jobId,
   )
@@ -155,9 +155,16 @@ export function consumeInbox(rows) {
 
 export function inboxTextFrom(rows) {
   const text = rows
-    .map((row) => `[${row.source} · ${row.created_at}] ${String(row.body || '').slice(0, 4000)}`)
+    .map((row) => `[${row.kind || 'info'} · ${row.source} · ${row.created_at}] ${String(row.body || '').slice(0, 4000)}`)
     .join('\n\n')
-  return `NACHRICHT VOM NUTZER (waehrend der Delegation eingegangen):\n${text}\n\nBehandle das als verbindliche Scope-Korrektur. Wenn der Auftrag dadurch anders ist, delegiere neu statt den alten Auftrag zu wiederholen.`
+  // Nur eine Scope-/Korrektur-Eingabe aendert den Auftrag. Eine Information
+  // ist keine stillschweigende Neuplanung; "Entscheidung" gehoert dem Nutzer
+  // und wird nicht als Auftrag umgedeutet.
+  const scope = rows.some((row) => ['scope', 'correction'].includes(row.kind))
+  const hint = scope
+    ? 'Behandle die Scope-/Korrektur-Eingabe als verbindliche Aenderung. Wenn der Auftrag dadurch anders ist, delegiere neu statt den alten Auftrag zu wiederholen.'
+    : 'Ordne die Nachricht ihrer Klasse zu. Aendere den Auftrag nur, wenn die Klasse scope oder correction ist.'
+  return `NACHRICHT VOM NUTZER (waehrend der Delegation eingegangen):\n${text}\n\n${hint}`
 }
 
 // Konsumiert sofort: gedacht fuer den Schritt-Hook, wo der Lauf bereits laeuft.

@@ -13,6 +13,7 @@ import {
 import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from './db.mjs'
 import { trace } from './trace.mjs'
 import { emitEvent } from './events/emit.mjs'
+import { raiseEscalation } from './escalations.mjs'
 import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
 import { chat } from './llm.mjs'
 import { flushRouting, modelConfig } from './router.mjs'
@@ -914,6 +915,37 @@ async function pump() {
           reason: unsafe,
           missionId: row.mission_id || null,
         })
+        // Ein Job, den der Guard nicht startet, ist ein Fall — kein stiller
+        // Exit. Idempotent pro (cause, job): ein zweiter Pump-Lauf darf keinen
+        // zweiten offenen Fall erzeugen, auch wenn der Job keine Mission hat.
+        try {
+          const cause = `job_blocked_unsafe:${row.id}:${unsafe}`
+          const already = get(
+            `SELECT id FROM escalations WHERE state = 'open' AND cause = ? AND COALESCE(job_id, '') = ?`,
+            cause,
+            row.id,
+          )
+          if (!already) {
+            raiseEscalation({
+              missionId: row.mission_id || null,
+              jobId: row.id,
+              cause,
+              evidence: JSON.stringify({
+                reason: unsafe,
+                role: row.role,
+                state: row.state,
+                revision: row.revision ?? null,
+              }),
+              owner: 'orchestrator',
+              nextAction: `Job ${row.role} (${row.id}) pruefen: ${unsafe}`,
+            })
+          }
+        } catch (escalationError) {
+          await trace('escalation.failed', {
+            jobId: row.id,
+            fehler: String(escalationError?.message || escalationError).slice(0, 300),
+          })
+        }
         void wakeParent(row.parent_id, 'child_end')
       }
       continue

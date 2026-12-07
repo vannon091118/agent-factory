@@ -92,6 +92,10 @@ db.exec(`
     job_id TEXT NOT NULL,
     source TEXT NOT NULL,
     body TEXT NOT NULL,
+    -- Die Klasse entscheidet, ob der Nutzer gefragt wird. Sie ist Zustand,
+    -- kein Prompt-Hinweis, und muss einen Neustart ueberleben.
+    kind TEXT NOT NULL DEFAULT 'info',
+    dedupe_key TEXT,
     created_at TEXT NOT NULL,
     consumed_at TEXT
   );

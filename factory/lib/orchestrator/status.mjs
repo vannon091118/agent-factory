@@ -24,6 +24,11 @@ export function statusFor(state) {
   const jobRows = all('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 50')
   const jobs = jobRows.map(jobFromRow)
   const rawJob = new Map(jobRows.map((row) => [row.id, row]))
+  // Veraltet ist abgeleitet: Job-Revision < Mission-Revision. Keine Spalte,
+  // kein Loeschen — die Akte zeigt den Unterschied nur an.
+  const missionRevisions = new Map(
+    all('SELECT id, revision FROM missions').map((row) => [row.id, Number(row.revision) || 1]),
+  )
   // Kinderzahl je Job: die Akte und der Graph sollen nicht raten muessen.
   const childCounts = new Map(
     all('SELECT parent_id, COUNT(*) AS n FROM jobs WHERE parent_id IS NOT NULL GROUP BY parent_id')
@@ -95,6 +100,8 @@ export function statusFor(state) {
       parentId: j.parentId || null,
       missionId: rawJob.get(j.id)?.mission_id || null,
       revision: rawJob.get(j.id)?.revision ?? null,
+      stale: Boolean(rawJob.get(j.id)?.mission_id &&
+        Number(rawJob.get(j.id)?.revision ?? 0) < (missionRevisions.get(rawJob.get(j.id)?.mission_id) || 0)),
       acceptance: String(rawJob.get(j.id)?.acceptance || '').slice(0, 200),
       childCount: childCounts.get(j.id) || 0,
       provider: j.provider || null,

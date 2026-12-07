@@ -124,6 +124,36 @@ const settled = await waitFor(() =>
   ], `state=${row.state} exit=${row.exit}`)
 }
 
+// --- 4. Ein Guard-Block ist ein Eskalationsfall, kein blosser Trace --------
+{
+  const escFor = (jobId) => get(`SELECT * FROM escalations WHERE job_id = ? AND state = 'open'`, jobId)
+  const stale = escFor('job-stale')
+  const orphan = escFor('job-orphan')
+  check('pump.block_escalation', [
+    ...(stale ? [] : ['kein Fall fuer job-stale']),
+    ...(String(stale?.cause || '').endsWith(':stale_revision') ? [] : [`cause=${stale?.cause}`]),
+    ...(orphan ? [] : ['kein Fall fuer job-orphan']),
+    ...(String(orphan?.cause || '').endsWith(':parent_terminal') ? [] : [`cause=${orphan?.cause}`]),
+    ...(stale?.owner === 'orchestrator' && String(stale?.next_action || '').trim() ? [] : ['Owner/Aktion fehlt']),
+    ...(String(stale?.evidence || '').includes('stale_revision') ? [] : [`evidence=${stale?.evidence}`]),
+  ], stale ? `${stale.cause}/${stale.owner}` : 'kein Fall')
+}
+
+// --- 5. Ein zweiter Pump-Lauf erzeugt keinen zweiten offenen Fall ----------
+{
+  const { enqueue } = await import('../lib/job-queue.mjs')
+  const openCount = () => Number(get(
+    `SELECT COUNT(*) AS n FROM escalations WHERE job_id = 'job-stale' AND state = 'open'`,
+  ).n)
+  const before = openCount()
+  const trigger = await enqueue({ role: 'editor', task: 'zweiter Pump-Lauf', model: 'nicht-im-pool' })
+  await waitFor(() => jobRow(trigger.id).state !== 'queued')
+  check('pump.block_escalation_once', [
+    ...(before === 1 ? [] : [`vorher=${before}`]),
+    ...(openCount() === 1 ? [] : [`nachher=${openCount()}`]),
+  ], `offen=${openCount()}`)
+}
+
 await shutdown()
 
 let failed = 0

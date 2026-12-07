@@ -28,6 +28,12 @@ ensureColumn('missions', 'stall_at TEXT')
 // haelt fest, dass die Neuplanung noch aussteht, damit sie nicht verloren geht,
 // wenn der abgebrochene Stufenjob erst am naechsten Schritt endet.
 ensureColumn('missions', 'replan_pending INTEGER NOT NULL DEFAULT 0')
+// Eingabeklassifikation: Bestandszeilen sind Information, nicht Entscheidung.
+ensureColumn('job_inbox', 'kind TEXT NOT NULL DEFAULT \'info\'')
+ensureColumn('job_inbox', 'dedupe_key TEXT')
+// Der Index darf erst nach der Spalte entstehen: `schema.mjs` laeuft auf einer
+// Bestandsdatei, in der `dedupe_key` noch fehlt.
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS job_inbox_dedupe ON job_inbox(dedupe_key) WHERE dedupe_key IS NOT NULL')
 ensureColumn('mission_stages', 'report TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('mission_stages', 'started_at TEXT')
 ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')

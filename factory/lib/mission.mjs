@@ -25,6 +25,7 @@ import { enqueueStage } from './mission/schedule.mjs'
 import { blockMission } from './mission/markers.mjs'
 import { withMissionLock } from './mission/lock.mjs'
 import { recordRevision } from './mission/plan.mjs'
+import { impactFor } from './inbox.mjs'
 
 export { MISSION_STAGES } from './mission/stages.mjs'
 export { stageGate, treeState, evidenceRoot } from './mission/gate.mjs'
@@ -68,6 +69,11 @@ async function updateMissionScopeInner(id, input = {}) {
   // Eine Revision ist eine Zeile in der Historie, nicht nur ein Zaehler: der
   // alte Plan bleibt unter seiner Revision lesbar.
   recordRevision(id, { revision, scope, acceptance, author: 'user' })
+  // Impact vor dem Umbau festhalten: betroffen ist, was unter der alten
+  // Revision arbeitet. Die Liste bleibt sichtbar, auch wenn der aktive Job
+  // gleich abgebrochen wird — veraltete Ergebnisse werden markiert, nicht
+  // geloescht.
+  const impact = impactFor({ missionId: id, revision, kind: 'scope' })
   const stages = stageRows(id)
   const index = Number(get('SELECT stage_index FROM missions WHERE id = ?', id)?.stage_index) || 0
   const current = stages[index]
@@ -95,6 +101,8 @@ async function updateMissionScopeInner(id, input = {}) {
     acceptanceBytes: acceptance.length,
     replan,
     verworfen: activeJob?.id || null,
+    betroffen: impact.affected,
+    kriterium: impact.criterion,
   })
   return getMission(id)
 }
