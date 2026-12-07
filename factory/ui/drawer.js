@@ -150,6 +150,49 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
         '<h2>Instanz</h2><pre>' + esc(agent.id) + '</pre>'
       $('drawer').classList.add('open')
       $('drawer').setAttribute('aria-hidden', 'false')
+
+      const bodyEl = $('drawer-body')
+      bodyEl?.querySelectorAll?.('.skill-fuse-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const aid = btn.getAttribute('data-agent-fuse')
+          const rawIds = btn.getAttribute('data-skill-ids') || ''
+          const skillIds = rawIds.split(',').map((value) => value.trim()).filter(Boolean)
+          btn.disabled = true
+          try {
+            const result = await api('/api/agents/' + encodeURIComponent(aid) + '/skills/fuse', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ skillIds }),
+            })
+            toast(result.skill ? '⚡ Secret Power: ' + result.skill.name : 'Fusion abgeschlossen')
+            await refresh()
+            await openAgent(aid)
+          } catch (error) {
+            btn.disabled = false
+            toast('Fusion fehlgeschlagen: ' + error.message)
+          }
+        })
+      })
+      bodyEl?.querySelectorAll?.('.skill-autofuse-toggle').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const aid = btn.getAttribute('data-agent-autofuse')
+          const enabled = btn.getAttribute('data-next') === '1'
+          btn.disabled = true
+          try {
+            await api('/api/agents/' + encodeURIComponent(aid) + '/skills/auto-fuse', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ autoFuse: enabled }),
+            })
+            toast(enabled ? 'Auto-Fusion aktiviert' : 'Auto-Fusion deaktiviert')
+            await refresh()
+            await openAgent(aid)
+          } catch (error) {
+            btn.disabled = false
+            toast('Auto-Fusion fehlgeschlagen: ' + error.message)
+          }
+        })
+      })
     } catch (error) {
       showError(error, 'Agent nicht lesbar')
     }

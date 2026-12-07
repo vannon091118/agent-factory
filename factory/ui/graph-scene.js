@@ -7,6 +7,7 @@ import { esc } from '/ui/core.js'
 import { fmtNum } from '/ui/format.js'
 import { W, H, SLOTS, bubbleLines, edgeWidth, providerLabel, shortTask } from '/ui/graph-geometry.js'
 import { BRIDGE_STRIP } from '/ui/bridges.js'
+import { deriveNodeSkillBadge, progressionForNode } from '/ui/progression.js'
 
 export function tierGuides({ hierarchyActive = false } = {}) {
   if (!hierarchyActive) return ''
@@ -107,7 +108,57 @@ export function delegationEdges({ jobs, roleOfJob, nodeOfRole, posOf }) {
   return parts
 }
 
-export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy }) {
+export function renderAgentSkillStrip({ x, y, skillPool }) {
+  if (!skillPool) return ''
+  const capacity = Math.max(4, Math.min(6, Number(skillPool.capacity || 4)))
+  const skills = Array.isArray(skillPool.skills) ? skillPool.skills : []
+  const candidates = Array.isArray(skillPool.fusionCandidates) ? skillPool.fusionCandidates : []
+  const isFull = typeof skillPool.isFull === 'boolean' ? skillPool.isFull : skills.length >= capacity
+  const eligible = candidates.find((candidate) => Array.isArray(candidate?.skillIds) && candidate.skillIds.length >= 2) || null
+  const fuseIds = new Set(eligible?.skillIds || [])
+  const fusionReady = Boolean(isFull && skills.length >= capacity && eligible)
+  const totalW = capacity >= 6 ? 174 : capacity === 5 ? 166 : 156
+  const gap = 3
+  const boxW = Number(((totalW - gap * (capacity - 1)) / capacity).toFixed(2))
+  const startX = Number((x - totalW / 2).toFixed(2))
+  const boxY = y + 98
+  const boxH = 22
+  const fusionTitle = fusionReady && eligible?.targetName
+    ? '<title>' + esc('Pool voll · ⚡ Secret Power Fusion bereit: ' + eligible.targetName) + '</title>'
+    : ''
+  const fusionHalo = fusionReady
+    ? '<rect class="skill-fusion-signal" x="' + (startX - 3) + '" y="' + (boxY - 3) + '" width="' + (totalW + 6) + '" height="' + (boxH + 6) + '" rx="6"/>' +
+      '<g class="skill-fusion-pill" transform="translate(' + (startX + totalW - 2) + ',' + (boxY - 4) + ')">' +
+        '<rect x="-22" y="-7" width="44" height="13" rx="6.5"/>' +
+        '<text x="0" y="2.5" text-anchor="middle">⚡ FUSION</text>' +
+      '</g>'
+    : ''
+  const slotsMarkup = Array.from({ length: capacity }, (_, idx) => {
+    const bx = Number((startX + idx * (boxW + gap)).toFixed(2))
+    const skill = skills[idx]
+    if (!skill) {
+      return '<g class="skill-slot is-empty">' +
+        '<title>Freier Skill-Slot ' + (idx + 1) + ' / ' + capacity + '</title>' +
+        '<rect class="skill-slot-box is-empty" x="' + bx + '" y="' + boxY + '" width="' + boxW + '" height="' + boxH + '" rx="4"/>' +
+        '<text class="skill-slot-empty" x="' + (bx + boxW / 2).toFixed(2) + '" y="' + (boxY + 14) + '" text-anchor="middle">·</text>' +
+      '</g>'
+    }
+    const isCandidate = fusionReady && fuseIds.has(skill.id)
+    const cls = (skill.isSecretPower ? ' is-secret' : '') + (isCandidate ? ' is-fuse' : '')
+    const shortName = shortTask(skill.shortLabel || skill.name, capacity >= 6 ? 4 : 6)
+    const tooltip = skill.name + ' · Lv.' + skill.level + ' · ' + skill.originWork + ' (' + skill.xp + '/' + skill.nextXp + ' XP)'
+    return '<g class="skill-slot' + cls + '" data-skill-key="' + esc(skill.skillKey) + '">' +
+      '<title>' + esc(tooltip) + '</title>' +
+      '<rect class="skill-slot-box' + cls + '" x="' + bx + '" y="' + boxY + '" width="' + boxW + '" height="' + boxH + '" rx="4"/>' +
+      '<text class="skill-slot-head" x="' + (bx + boxW / 2).toFixed(2) + '" y="' + (boxY + 9.2) + '" text-anchor="middle">' + esc(skill.icon || '◆') + ' Lv.' + esc(String(skill.level)) + '</text>' +
+      '<text class="skill-slot-label" x="' + (bx + boxW / 2).toFixed(2) + '" y="' + (boxY + 18.5) + '" text-anchor="middle">' + esc(shortName) + '</text>' +
+    '</g>'
+  }).join('')
+  return '<g class="skill-slot-bar' + (fusionReady ? ' fusion-ready' : '') + '" data-fusion-ready="' + (fusionReady ? '1' : '0') + '" data-slots-used="' + skills.length + '" data-slots-cap="' + capacity + '">' +
+    fusionTitle + fusionHalo + slotsMarkup + '</g>'
+}
+
+export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy, progression = null, recentEvents = [] }) {
   const parts = []
   nodes.forEach((agent) => {
     const role = agent.role
@@ -131,6 +182,20 @@ export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningR
     const mainW = (1 + Math.min(4, jobCount * 0.55)).toFixed(2)
     // Statuswort wie im Zielbild: eine Zeile, die den Zustand erzaehlt.
     const { word, wordCol } = state
+    const nodeProgress = progressionForNode(agent, progression)
+    const skillPool = nodeProgress?.skillPool || null
+    const skillStrip = renderAgentSkillStrip({ x, y, skillPool })
+    const skillBadge = deriveNodeSkillBadge(agent, skillPool, recentEvents, now)
+    const skillPop = skillBadge
+      ? (() => {
+          const popY = y - 54
+          const width = Math.max(92, Math.min(154, Math.round(skillBadge.text.length * 6.4 + 20)))
+          return '<g class="skill-pop-badge is-' + esc(skillBadge.kind) + '" data-skill-pop="' + esc(skillBadge.key) + '">' +
+            '<rect x="' + (x - width / 2) + '" y="' + (popY - 13) + '" width="' + width + '" height="18" rx="9"/>' +
+            '<text x="' + x + '" y="' + (popY - 1) + '" text-anchor="middle">' + esc(skillBadge.text) + '</text>' +
+          '</g>'
+        })()
+      : ''
     // Kanten sind Naehte, keine Leuchtraehen: nur die gerade laufende
     // Verbindung traegt Farbe und Licht, der Rest bleibt Haarstrich.
     parts.push('<path class="edge ' + (runningHere ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (runningHere ? mainCol : 'var(--paper)') + ';opacity:' + (runningHere ? '.8' : '.45') + '" stroke-width="' + (runningHere ? mainW : '1.1') + '" d="M 120 ' + dy + ' C ' + (150 + (x - 86) * 0.3) + ' ' + dy + ', ' + (x - 120) + ' ' + y + ', ' + (x - 34) + ' ' + y + '"/>')
@@ -144,6 +209,7 @@ export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningR
     parts.push('<g class="agent' + (active ? ' active' : '') + (justDone ? ' just-done' : '') + (agent.id === view.focusAgent ? ' focus' : '') + '" data-agent="' + esc(agent.id) + '" style="cursor:pointer">' +
       '<title>' + esc(agent.role + (person.name !== agent.role ? ' · ' + person.name : '') + ' · ' + agent.owner + ' · ' + (agent.jobs || 0) + ' jobs · ' + fmtNum(agent.tokens || 0) + ' tok' + (agent.state === 'declared' ? ' · deklariert' : '')) + '</title>' +
       handoff +
+      skillPop +
       '<defs><clipPath id="' + clip + '"><circle cx="' + x + '" cy="' + y + '" r="30"/></clipPath></defs>' +
       '<circle cx="' + x + '" cy="' + y + '" r="30" fill="#171009" stroke="' + ring + '" stroke-opacity=".5" stroke-width="1"/>' +
       '<text class="glyph" aria-hidden="true" x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" fill="' + ring + '">' + esc(glyphFor(role)) + '</text>' +
@@ -159,6 +225,7 @@ export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningR
       '<text class="plate-status" x="' + x + '" y="' + (y + 89) + '" text-anchor="middle" fill="' + wordCol + '">' + word + '</text>' +
       (st === 'open' ? '<circle cx="' + (x + 24) + '" cy="' + (y - 24) + '" r="5" fill="var(--warn)"/>' : '') +
       (st === 'done' ? '<circle cx="' + (x + 24) + '" cy="' + (y - 24) + '" r="3.2" fill="var(--signal)" opacity=".75"/>' : '') +
+      skillStrip +
       '</g>')
   })
   return parts

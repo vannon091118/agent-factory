@@ -11,6 +11,7 @@
 // beginnen.
 import { $ } from '/ui/core.js'
 import { swarmScene } from '/ui/scene.js'
+import { buildProgressionIndex, progressionForNode } from '/ui/progression.js'
 import { W, H, DAEMON, PROVIDER, edgeWidth, loadState, shortTask } from '/ui/graph-geometry.js'
 import {
   agentNodes,
@@ -40,6 +41,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   const scene = swarmScene(status, board)
   const { jobs, threads, nodes, pingState, pairs, currentJob, recentJob } = scene
   const activeCount = scene.activeCount
+  const progressionIndex = buildProgressionIndex(view.progression)
   // Die Szene bleibt fuer die lebende Ebene liegen: sie rechnet dieselbe
   // Wahrheit, ohne sie ein zweites Mal zu bauen.
   view.scene = scene
@@ -55,6 +57,10 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
     view.focusAgent, view.focusKey,
     jobs.map((j) => [j.id, j.parentId || null, j.provider || null, j.state, j.finishedAt || null, shortTask(j.task || j.goal || '', 24)]),
     activeCount,
+    nodes.map((agent) => {
+      const pool = progressionForNode(agent, progressionIndex)?.skillPool
+      return [agent.id, pool?.capacity || 0, pool?.used || 0, (pool?.skills || []).map((skill) => [skill.id, skill.level, skill.xp, skill.isSecretPower])]
+    }),
     nodes.map((a) => {
       const p = scene.posOf.get(a.id)
       return [a.id, a.role, a.owner, a.jobs, a.tokens, pingState.get(a.role) || null, p?.x || 0, p?.y || 0, scene.nodeTiers.get(a.id) || 0]
@@ -92,7 +98,7 @@ export function renderGraph(status, routing, board = { threads: [] }, view = {})
   parts.push(ownerPlate({ dy, mainPosts, currentJob }))
   parts.push(...forumEdges({ pairs, nodeOfRole, posOf }))
   parts.push(...delegationEdges({ jobs, roleOfJob, nodeOfRole, posOf }))
-  parts.push(...agentNodes({ nodes, posOf, view, currentJob, jobs, now: Date.now(), runningRoles: scene.runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy }))
+  parts.push(...agentNodes({ nodes, posOf, view, currentJob, jobs, now: Date.now(), runningRoles: scene.runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy, progression: progressionIndex, recentEvents: view.recentEvents || [] }))
   const bubble = speechBubble({ threads, nodeOfRole, posOf, nodes, dx, dy, px, py })
   if (bubble) parts.push(bubble)
   parts.push(daemonNode({ dx, dy, live, currentJob, recentJob }))

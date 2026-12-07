@@ -459,6 +459,62 @@ db.exec(`
   CREATE INDEX IF NOT EXISTS progression_role ON progression_ledger(role, created_at);
   CREATE INDEX IF NOT EXISTS progression_agent ON progression_ledger(agent_id, created_at);
   CREATE INDEX IF NOT EXISTS progression_event ON progression_ledger(event_id);
+  -- Skill-Pools, Lernimpulse & Secret-Power-Fusionen je Agenten-Instanz.
+  CREATE TABLE IF NOT EXISTS agent_skills (
+    id TEXT PRIMARY KEY,
+    agent_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    skill_key TEXT NOT NULL,
+    name TEXT NOT NULL,
+    short_label TEXT NOT NULL,
+    icon TEXT NOT NULL DEFAULT '◆',
+    domain TEXT NOT NULL,
+    origin_work TEXT NOT NULL,
+    level INTEGER NOT NULL DEFAULT 1,
+    xp INTEGER NOT NULL DEFAULT 0,
+    next_xp INTEGER NOT NULL DEFAULT 30,
+    is_secret_power INTEGER NOT NULL DEFAULT 0,
+    power_value INTEGER NOT NULL DEFAULT 10,
+    fused_from TEXT NOT NULL DEFAULT '[]',
+    slot_index INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL,
+    UNIQUE(agent_id, skill_key)
+  );
+  CREATE INDEX IF NOT EXISTS agent_skills_agent ON agent_skills(agent_id, slot_index);
+  CREATE INDEX IF NOT EXISTS agent_skills_role ON agent_skills(role, updated_at);
+
+  CREATE TABLE IF NOT EXISTS agent_skill_prefs (
+    agent_id TEXT PRIMARY KEY,
+    auto_fuse INTEGER NOT NULL DEFAULT 0,
+    max_slots INTEGER NOT NULL DEFAULT 4,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS skill_impulses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    source_key TEXT NOT NULL UNIQUE,
+    event_id INTEGER,
+    job_id TEXT,
+    mission_id TEXT,
+    agent_id TEXT,
+    role TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    difficulty INTEGER NOT NULL DEFAULT 1,
+    xp_gain INTEGER NOT NULL DEFAULT 0,
+    skill_key TEXT NOT NULL,
+    skill_name TEXT NOT NULL,
+    action TEXT NOT NULL,
+    prev_level INTEGER NOT NULL DEFAULT 1,
+    new_level INTEGER NOT NULL DEFAULT 1,
+    is_secret_power INTEGER NOT NULL DEFAULT 0,
+    summary TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS skill_impulses_agent ON skill_impulses(agent_id, created_at);
+  CREATE INDEX IF NOT EXISTS skill_impulses_job ON skill_impulses(job_id);
+  CREATE INDEX IF NOT EXISTS skill_impulses_role ON skill_impulses(role, created_at);
+
   -- GitHub-Konnektor: genau eine Verbindung, kurzlebige OAuth-States und die
   -- verbundenen Repositories. Der Token liegt nur hier, nie im Trace.
   CREATE TABLE IF NOT EXISTS github_connection (

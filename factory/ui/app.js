@@ -19,8 +19,8 @@ import { createRuntimeProjection } from '/ui/projection.js'
 import { createPerformanceController } from '/ui/performance.js'
 import { createAnimationScheduler } from '/ui/scheduler.js'
 
-const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
-const statusCache = { jobs: [], status: null, routing: null, board: null }
+const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null, progression: null, recentEvents: [] }
+const statusCache = { jobs: [], status: null, routing: null, board: null, progression: null }
 const projection = createRuntimeProjection()
 const performanceController = createPerformanceController()
 let entryMode = 'orchestrator'
@@ -179,6 +179,7 @@ async function refresh() {
     statusCache.routing = runtime.routing
     statusCache.board = runtime.board
     statusCache.progression = progressionData
+    view.progression = progressionData
     void syncRelease(runtime.status.release)
     $('lg-delivered').textContent = runtime.status.board.delivered || 0
     $('lg-fetched').textContent = runtime.status.board.fetched || 0
@@ -235,6 +236,9 @@ function visible(ev) {
 }
 
 function addEvent(ev, fresh) {
+  // Kurzer Ereignispuffer fuer kontextuelle Skill-Lernimpulse im Agenten-Graph.
+  view.recentEvents.push(ev)
+  if (view.recentEvents.length > 80) view.recentEvents.splice(0, view.recentEvents.length - 80)
   // Historisches Start-Replay nicht als neue Animation abspielen.
   const eventTime = Date.parse(ev.t || '')
   const recentEnough = !Number.isFinite(eventTime) || Date.now() - eventTime <= 15000

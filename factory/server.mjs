@@ -42,6 +42,7 @@ import {
   applyBundle, configuredPatchRoot, listJournals, loadBundles, planBundle,
 } from './lib/patcher.mjs'
 import { progressionSnapshot, agentProgression } from './lib/progression.mjs'
+import { fuseAgentSkills, setAgentAutoFuse } from './lib/skills.mjs'
 import { oauthConfig, requireConfig, newState, authorizeUrl, exchangeCode } from './lib/github/oauth.mjs'
 import {
   putState, takeState, saveConnection, dropConnection, connection, connectionToken, removeRepo,
@@ -466,6 +467,35 @@ async function handle(req, res) {
     : ''
   if (agentProgressionId && !agentProgressionId.includes('/') && req.method === 'GET') {
     return json(res, 200, agentProgression(decodeURIComponent(agentProgressionId)))
+  }
+
+  const agentFuseMatch = route.match(/^\/api\/agents\/([^/]+)\/skills\/fuse$/)
+  if (agentFuseMatch && req.method === 'POST') {
+    const agentId = decodeURIComponent(agentFuseMatch[1])
+    const body = await bodyOf(req)
+    const result = fuseAgentSkills(agentId, {
+      skillIds: Array.isArray(body.skillIds) ? body.skillIds : null,
+      trigger: 'manual',
+    })
+    await trace('skill.fused', {
+      agentId,
+      role: result.skill?.role || null,
+      skillName: result.skill?.name || null,
+      level: result.skill?.level || 1,
+      fusedNames: result.fusedNames || [],
+      source: 'manual',
+      summary: result.summary,
+    })
+    return json(res, 200, result)
+  }
+
+  const agentAutoFuseMatch = route.match(/^\/api\/agents\/([^/]+)\/skills\/auto-fuse$/)
+  if (agentAutoFuseMatch && req.method === 'POST') {
+    const agentId = decodeURIComponent(agentAutoFuseMatch[1])
+    const body = await bodyOf(req)
+    const result = setAgentAutoFuse(agentId, Boolean(body.autoFuse ?? body.enabled))
+    await trace('skill.prefs', { agentId, autoFuse: result.autoFuse })
+    return json(res, 200, result)
   }
 
   if (route === '/api/missions' && req.method === 'GET') {

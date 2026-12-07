@@ -3,6 +3,7 @@
 // Keine XP fuer Polls, Renderzyklen, Atmosphaere oder Fehler/Abbrueche.
 import { all, get, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
+import { buildSkillPoolView, recentSkillImpulses, syncSkillImpulses } from './skills.mjs'
 
 export const XP_RULES = Object.freeze({
   job_success: Object.freeze({ xp: 25, label: 'Auftrag sauber abgeschlossen' }),
@@ -280,7 +281,8 @@ export function syncProgression() {
     }
   })
 
-  return { inserted }
+  const skillSync = syncSkillImpulses()
+  return { inserted, skillImpulsesInserted: skillSync.inserted, skillImpulses: skillSync.impulses }
 }
 
 function summarizeEntries(entries, thresholds) {
@@ -369,7 +371,10 @@ export function progressionSnapshot() {
 
   const roles = {}
   for (const [role, entries] of byRoleEntries.entries()) {
-    roles[role] = summarizeEntries(entries, calibration.thresholds)
+    const summary = summarizeEntries(entries, calibration.thresholds)
+    const primaryAgent = agents.find((a) => a.role === role && a.state === 'active') || agents.find((a) => a.role === role)
+    const skillPool = buildSkillPoolView(primaryAgent ? primaryAgent.id : `role-${role}`, role, summary.level)
+    roles[role] = { ...summary, skillPool }
   }
 
   const byAgent = {}
@@ -379,17 +384,24 @@ export function progressionSnapshot() {
     // in die aktive Rollen-Sicht ein, ohne Duplikate zu zaehlen.
     const sharedRoleOnly = (byRoleEntries.get(a.role) || []).filter((r) => !r.agent_id)
     const combined = [...specific, ...sharedRoleOnly].sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)) || x.id - y.id)
+    const summary = summarizeEntries(combined, calibration.thresholds)
+    const skillPool = buildSkillPoolView(a.id, a.role, summary.level)
     byAgent[a.id] = {
       agentId: a.id,
       role: a.role,
       owner: a.owner,
       state: a.state,
-      ...summarizeEntries(combined, calibration.thresholds),
+      ...summary,
+      skillPool,
     }
   }
 
   const totalXp = rows.reduce((s, r) => s + Number(r.xp_delta || 0), 0)
   const activeProfiles = Object.values(roles)
+  const agentPools = Object.values(byAgent).map((p) => p.skillPool).filter(Boolean)
+  const skillsCount = agentPools.reduce((sum, pool) => sum + Number(pool.used || 0), 0)
+  const secretPowers = agentPools.reduce((sum, pool) => sum + (pool.skills || []).filter((skill) => skill.isSecretPower).length, 0)
+  const fusionReadyAgents = agentPools.filter((pool) => pool.fusionReady).length
   const avgLevel = activeProfiles.length
     ? Number((activeProfiles.reduce((s, p) => s + p.level, 0) / activeProfiles.length).toFixed(2))
     : 1
@@ -406,9 +418,13 @@ export function progressionSnapshot() {
       receiptChains: activeProfiles.reduce((s, p) => s + p.stats.receiptChains, 0),
       missionStages: activeProfiles.reduce((s, p) => s + p.stats.missionStages, 0),
       failedExperiences: activeProfiles.reduce((s, p) => s + p.stats.failedExperiences, 0),
+      skillsCount,
+      secretPowers,
+      fusionReadyAgents,
     },
     roles,
     agents: byAgent,
+    recentImpulses: recentSkillImpulses(30),
   }
 }
 
@@ -431,6 +447,7 @@ export function agentProgression(agentId) {
       owner: agentRow.owner,
       state: agentRow.state,
       ...summarizeEntries([], snap.calibration.thresholds),
+      skillPool: buildSkillPoolView(agentRow.id, agentRow.role),
     },
   }
 }

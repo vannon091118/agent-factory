@@ -149,6 +149,8 @@ const snap2 = progressionSnapshot()
 const edProg = snap1.agents['ag-ed-1']
 const orchProg = snap1.agents['ag-orch-1']
 const thProg = snap1.agents['ag-th-1']
+const edPool = edProg.skillPool
+const thPool = thProg.skillPool
 
 const expectedEdXp = (XP_RULES.job_success.xp + XP_RULES.job_verified_bonus.xp) +
   XP_RULES.job_warn.xp + XP_RULES.receipt_chain_complete.xp + XP_RULES.mission_stage_verified.xp
@@ -198,6 +200,11 @@ ok('progression.calibration_counts_terminal_jobs_only',
 
 const singleAgent = agentProgression('ag-ed-1')
 ok('progression.agent_detail_lookup', singleAgent.ok && singleAgent.profile.xp === expectedEdXp)
+ok('progression.skill_pool_impulses_and_failure_guard',
+  Boolean(edPool) && edPool.used >= 2 && edPool.capacity === 4 && edPool.preferredDirections.length === 3 &&
+  thPool.used === 0 && thPool.skills.length === 0 && snap1.swarm.skillsCount >= 2 &&
+  snap1.recentImpulses.length >= 2 && sync1.skillImpulsesInserted >= 2 && sync2.skillImpulsesInserted === 0,
+  `editor=${edPool.used}/${edPool.capacity}, thinker=${thPool.used}, impulses=${snap1.recentImpulses.length}`)
 
 closeDb()
 
@@ -243,9 +250,31 @@ try {
     httpMiss.status === 404,
     `totalXp=${httpProg1.swarm.totalXp}, missStatus=${httpMiss.status}`)
 
+  const autoFuseRes = await (await fetch(`${BASE}/api/agents/ag-ed-1/skills/auto-fuse`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ autoFuse: true }),
+  })).json()
+  const fuseCandidates = httpAgent.profile.skillPool?.fusionCandidates || []
+  const candidate = fuseCandidates[0]
+  const fuseRes = candidate ? await (await fetch(`${BASE}/api/agents/ag-ed-1/skills/fuse`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ skillIds: candidate.skillIds }),
+  })).json() : null
+  const afterFuseAgent = await (await fetch(`${BASE}/api/agents/ag-ed-1/progression`)).json()
+  const secretSkill = afterFuseAgent.profile?.skillPool?.skills?.find((skill) => skill.isSecretPower)
+  ok('progression.skill_fusion_and_autofuse_endpoints',
+    Boolean(candidate) && autoFuseRes.ok && autoFuseRes.autoFuse === true &&
+    fuseRes?.ok && fuseRes.skill?.isSecretPower === true &&
+    afterFuseAgent.profile.skillPool.used < httpAgent.profile.skillPool.used &&
+    Boolean(secretSkill) && afterFuseAgent.profile.skillPool.autoFuse === true,
+    `secret=${secretSkill?.name || 'missing'}, used=${afterFuseAgent.profile.skillPool.used}/${afterFuseAgent.profile.skillPool.capacity}`)
+
   // --- 4. UI-Darstellung im bestehenden Teamstreifen und in der Agentenakte ---
   const { teamView, teamGrowth, teamDetail } = await import('../ui/team.js')
-  const { renderProgressionAkteMarkup } = await import('../ui/progression.js')
+  const { renderProgressionAkteMarkup, renderSkillPoolAkteMarkup } = await import('../ui/progression.js')
+  const { renderAgentSkillStrip } = await import('../ui/graph-scene.js')
   const highProgSnapshot = {
     ...httpProg1,
     agents: { ...httpProg1.agents, 'ag-ed-1': { ...httpProg1.agents['ag-ed-1'], xp: 380, level: 4, progressPct: 100, nextThreshold: null } },
@@ -268,8 +297,14 @@ try {
     detailMarkup.includes('Level 4') &&
     detailMarkup.includes('380 XP') &&
     dossierMarkup.includes('Warum hat dieser Agent XP erhalten?') &&
+    dossierMarkup.includes('Skill-Pool') &&
     dossierMarkup.includes('#11'),
     'Team-Level/XP und belegte Agentenakte sichtbar')
+  const skillStripMarkup = renderAgentSkillStrip({ x: 400, y: 180, skillPool: afterFuseAgent.profile.skillPool })
+  ok('progression.ui_graph_skill_slots',
+    skillStripMarkup.includes('skill-slot-bar') && skillStripMarkup.includes('data-slots-used') && skillStripMarkup.includes('skill-slot-box') &&
+    renderSkillPoolAkteMarkup(afterFuseAgent.profile.skillPool).includes('skill-autofuse-toggle'),
+    'Skill-Slots werden als SVG-Graph-Elemente gerendert')
 } finally {
   server.kill()
   await new Promise((r) => { server.once('exit', r); setTimeout(r, 2000) })
