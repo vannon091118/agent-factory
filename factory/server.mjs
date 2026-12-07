@@ -211,9 +211,9 @@ async function handle(req, res) {
     requireToken(req)
     requireSameOrigin(req)
   }
-  // Lesen ist nicht automatisch harmlos: /api/trace traegt Provider-Fehlertexte
-  // und /api/config die Key-Namen samt Quelle. Auf einer exponierten Bindung
-  // gilt der Token deshalb auch fuer diese zwei Lese-Routen. /api/health bleibt
+  // Lesen ist nicht automatisch harmlos: /api/trace und /api/events zeigen
+  // gespeicherte Betriebsereignisse, /api/config Key-Namen samt Quelle.
+  // Auf exponierter Bindung gilt der Token fuer diese drei Lese-Routen. /api/health bleibt
   // frei, sonst kann kein Healthcheck und kein Start-Warten funktionieren.
   const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config'
   if (!mutating && protectedRead) requireToken(req)
