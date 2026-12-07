@@ -17,6 +17,9 @@ const IDENTITY_FIELDS = [
   // Ergebnis eines Jobs gehoert zur Identitaet: zwei Enden desselben Jobs mit
   // verschiedenem Status sind zwei Vorgaenge, nicht einer.
   'status', 'exit',
+  // Zwei Eskalationen derselben Mission (nach resolve erneut) sind zwei
+  // Vorgaenge. Ohne die ID kollidiert die zweite mit der ersten.
+  'escalationId',
 ]
 const TEXT_FIELDS = ['body', 'text', 'content']
 

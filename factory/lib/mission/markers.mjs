@@ -5,6 +5,8 @@
 import { get, run, tx } from '../db.mjs'
 import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
+import { DEFAULT_OWNER } from '../domain/escalation.mjs'
+import { raiseEscalation } from '../escalations.mjs'
 
 export async function completeMission(mission, stage) {
   const at = nowIso()
@@ -91,5 +93,55 @@ export async function blockMission(mission, stage, error, index = null) {
     return false
   }
   await trace('mission.blocked', { missionId: mission.id, stage, error })
+  // Ein Block ist eine Eskalation, kein Logeintrag: Fall mit Owner und
+  // naechster Aktion, dazu ein Board-Eintrag — aber nur beim ersten offenen
+  // Fall. Ein zweiter Block derselben Mission erzeugt weder Duplikat noch
+  // zweiten Thread.
+  const revision = Number(mission.revision) || 1
+  const stageJobId = get('SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = ? LIMIT 1', mission.id, stage)?.job_id || null
+  let created = false
+  let escalation = null
+  try {
+    const raised = raiseEscalation({
+      missionId: mission.id,
+      jobId: stageJobId,
+      cause: 'mission_blocked',
+      evidence: JSON.stringify({ stage, revision, fehler: String(error || '').slice(0, 400) }),
+      severity: 'high',
+      owner: DEFAULT_OWNER,
+      nextAction: `Stufe ${stage} erneut ausfuehren oder Scope anpassen (Revision ${revision})`,
+    })
+    created = raised.created
+    escalation = raised.escalation
+  } catch (causeError) {
+    // Der Block steht schon in der DB. Eine fehlende Eskalation darf ihn nicht
+    // rueckgaengig machen, aber sie darf auch nicht still verschwinden.
+    await trace('escalation.failed', {
+      missionId: mission.id,
+      stage,
+      fehler: String(causeError?.message || causeError).slice(0, 300),
+    })
+  }
+  if (created && escalation) {
+    try {
+      const { boardPostIn } = await import('../board-repo.mjs')
+      await boardPostIn({
+        author: 'system',
+        title: `Mission blockiert: ${stage}`,
+        body: [
+          `Mission ${mission.id} ist in Stufe ${stage} blockiert.`,
+          `Ursache: ${String(error || 'ohne Fehlertext').slice(0, 400)}`,
+          `Owner: ${escalation.owner}`,
+          `Naechste Aktion: ${escalation.nextAction}`,
+        ].join('\n'),
+      }, async () => { null })
+    } catch (boardError) {
+      await trace('escalation.board_failed', {
+        missionId: mission.id,
+        escalationId: escalation.id,
+        fehler: String(boardError?.message || boardError).slice(0, 300),
+      })
+    }
+  }
   return true
 }

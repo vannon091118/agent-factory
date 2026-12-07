@@ -20,6 +20,10 @@ const { init, shutdown } = await import('../lib/orchestrator.mjs')
 const { createSession, closeSession } = await import('../lib/session-repo.mjs')
 const { startMission, advanceMissions, getMission, MISSION_STAGES } = await import('../lib/mission.mjs')
 const { get, run } = await import('../lib/db.mjs')
+const { raiseEscalation } = await import('../lib/escalations.mjs')
+const { escalationProblem } = await import('../lib/domain/escalation.mjs')
+const { jobDetail } = await import('../lib/orchestrator/api.mjs')
+const { status } = await import('../lib/orchestrator.mjs')
 const { getRelease } = await import('../lib/release-service.mjs')
 
 const results = []
@@ -153,6 +157,43 @@ try {
   await advanceMissions()
   const devMission = getMission(seventh.mission.id)
   ok('mission.child_role_gate', devMission.stage === 'plan-review', `${devMission.state}/${devMission.stage}/${devMission.stages[0].error}`)
+
+  // --- B4.1: Ein Block ist eine Eskalation, kein Logeintrag ---------------
+  const blockedStage = blockedChildMission.stages[0].stage
+  const esc = get(`SELECT * FROM escalations WHERE mission_id = ? AND state = 'open'`, sixth.mission.id)
+  ok('escalation.block_open', Boolean(esc), esc ? `${esc.cause}/${esc.severity}` : 'kein Fall')
+  ok('escalation.owner_action',
+    esc?.owner === 'orchestrator' && String(esc?.next_action || '').trim().length > 0,
+    `${esc?.owner}/${esc?.next_action}`)
+  ok('escalation.evidence_stage',
+    String(esc?.evidence || '').includes(blockedStage),
+    String(esc?.evidence || '').slice(0, 80))
+  // Mehrere Missionen blocken in derselben Stufe — der Titel allein ist kein
+  // Beleg. Der Thread muss zu **dieser** Mission gehoeren.
+  const boardCount = Number(get(
+    `SELECT COUNT(*) AS n FROM comments c JOIN threads t ON t.id = c.thread_id
+      WHERE t.title = ? AND c.body LIKE '%' || ? || '%'`,
+    `Mission blockiert: ${blockedStage}`,
+    sixth.mission.id,
+  )?.n || 0)
+  ok('escalation.board_entry', boardCount === 1, `Threads=${boardCount}`)
+  const again = raiseEscalation({ missionId: sixth.mission.id, cause: 'mission_blocked', evidence: 'replay', owner: 'orchestrator', nextAction: 'egal' })
+  const openCount = Number(get(`SELECT COUNT(*) AS n FROM escalations WHERE mission_id = ? AND state = 'open'`, sixth.mission.id)?.n || 0)
+  ok('escalation.idempotent', again.created === false && openCount === 1, `created=${again.created}/offen=${openCount}`)
+  ok('escalation.requires_owner',
+    escalationProblem({ cause: 'x', evidence: 'e', owner: '', nextAction: 'y' }) === 'owner' &&
+      escalationProblem({ cause: 'x', evidence: 'e', owner: 'o', nextAction: ' ' }) === 'next_action' &&
+      escalationProblem({ cause: 'x', owner: 'o', nextAction: 'y' }) === 'evidence',
+    'evidence/owner/next_action')
+  // Leser: der Fall steht in der Akte (Job) und im Status (Mission). Der
+  // Status zeigt die zuletzt aktualisierte Mission — dafuer muss die sechste
+  // der aktuelle Stand sein, nicht die zuletzt angelegte Testmission.
+  run('UPDATE missions SET updated_at = ? WHERE id = ?', new Date().toISOString(), sixth.mission.id)
+  const detail = jobDetail(blockedChildMission.stages[0].jobId)
+  const shown = status()?.missions?.current?.escalation
+  ok('escalation.readers',
+    detail?.escalation?.owner === 'orchestrator' && shown?.owner === 'orchestrator',
+    `${detail?.escalation?.owner}/${shown?.owner}`)
 } finally {
   await shutdown()
   rmSync(evidenceFile, { force: true })
