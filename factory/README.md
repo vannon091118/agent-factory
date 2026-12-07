@@ -439,8 +439,11 @@ im `finally` mit `down -v` entfernt; ein detached Watchdog raeumt auch nach eine
 Prozessende auf. Ein gesetztes `COMPOSE_PROJECT_NAME` wird nicht uebernommen. `npm run test:docker:all`
 fuehrt alle **neun** Rotationsfaelle, alle **acht** Docker-Faelle und danach den echten
 Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..7`
-oder eine Fall-ID moeglich. `npm test` laeuft nativ: ohne Docker ist der Lauf gruen und
-druckt `SKIP docker_e2e`; `FACTORY_DOCKER_E2E=0` laesst die Docker-Abnahme aus
+oder eine Fall-ID moeglich. `npm test` laeuft nativ: ohne Docker druckt der Lauf
+`SKIP docker_e2e`; gruen ist er nur ohne offenen echten Fehlschlag (aktuell rot:
+`mission`, weil das Release-Gate ohne Git-Remote blockt
+(`release-service.mjs:99-107`; ein Lauf mit echtem Remote ist nicht belegt), plus
+die geprobten `gh`-/Chromium-Luecken). `FACTORY_DOCKER_E2E=0` laesst die Docker-Abnahme aus
 (sie laeuft nur mit `--docker` bzw. `FACTORY_DOCKER_E2E=1`), und nichts erzwingt sie. Der
 Rotationszähler liegt in `os.tmpdir()`.
 
@@ -520,9 +523,18 @@ Kein Netz, keine Provider-Keys.
 Evidenz/Ton, expliziten Commit/Push, die parallele Hintergrundarbeit, Autonomie auf
 Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem Remote.
 
-`npm test` läuft über `verify.mjs`: `e2e.mjs`, danach alle neun Rotationsfälle einzeln,
-danach State-/Runner-Selbsttest; die Docker-Fälle laufen nur mit `--docker` bzw.
-`FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, wenn Docker da ist). Ein roter E2E-Lauf
+`npm test` läuft über `verify.mjs` und die Tabelle `factory/test/suites.mjs`.
+Die Tabelle definiert Einheiten, Suiten und Rotation; `verify.mjs` fährt sie in
+einem begrenzten Worker-Pool, Default 4 (`--jobs N`, `--jobs 1` = historische Reihenfolge, Env
+`FACTORY_TEST_JOBS`). Sperren verhindern Kollisionen: `e2e`+`patch-api` teilen eine
+Temp-Wurzel, `delegation-loop`+`release-api` beide Port 7814. Die neun
+Rotationsfälle laufen im Gate isoliert ohne Sperre, weil jeder Fall per
+`FACTORY_TEST_CASE` eigenen State, eigene DB und einen freien Port bekommt.
+Gemessen: 214 s seriell (historische Baseline); der aktuelle Stand steht im
+[Messblock](../docs/audits/testkette/runner-messung.md) bzw. in
+[`metrics.json`](../docs/audits/testkette/metrics.json). Die Docker-Fälle laufen nur mit
+`--docker` bzw. `FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, wenn Docker da ist)
+als serieller Block. Ein roter E2E-Lauf
 verhindert den Rotationsfall nicht. Die Rotation zieht bei jedem Lauf einen von neun
 integrierten Fällen: Hot-Peak plus Provider-Pin,
 Provider-Pin mit zweitem Modell plus Job-Persistenz, Hierarchie-Dedupe über zwei Ebenen,

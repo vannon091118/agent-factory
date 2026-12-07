@@ -5,10 +5,9 @@
 // Zeilenanker, Trace-Dichte) gegen den echten Baum. Rot heisst: Doku und Code
 // widersprechen sich — nicht: Code kaputt.
 //
-// Bewusst NICHT im Gate (factory/test/verify.mjs): dort haengen die
-// Erwartungszahlen EXPECTED/SELF_EXPECTED an einer festen Summe, und ein
-// zusaetzlicher Teil wuerde sie verschieben. Eigenstaendig:
-// `npm run test:docs`.
+// Laeuft als vorgeschalteter Doku-Check in `factory/test/verify.mjs`, zaehlt
+// aber nicht in EXPECTED/SELF_EXPECTED; die feste Summe bleibt unberuehrt.
+// Eigenstaendig: `npm run test:docs`.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -334,10 +333,10 @@ const ANKER = [
   ['factory/lib/job-queue.mjs', 24, 'export function configureJobQueue('],
   ['factory/lib/orchestrator/api.mjs', 22, 'export function configureApi('],
   ['factory/lib/patcher/apply.mjs', 157, 'export function verifyBundle('],
-  ['factory/test/verify.mjs', 43, 'const EXPECTED = {'],
-  ['factory/test/verify.mjs', 78, 'docker:'],
-  ['factory/test/verify.mjs', 85, 'const SELF_EXPECTED'],
-  ['factory/test/verify.mjs', 212, "run('e2e', 'e2e.mjs'"],
+  ['factory/test/suites.mjs', 14, 'const EXPECTED = {'],
+  ['factory/test/suites.mjs', 49, 'docker:'],
+  ['factory/test/suites.mjs', 55, 'const SELF_EXPECTED'],
+  ['factory/test/suites.mjs', 122, "'e2e'"],
 ]
 const anchorFaults = []
 for (const [rel, line, needle] of ANKER) {

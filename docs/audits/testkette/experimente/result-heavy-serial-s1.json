@@ -1,0 +1,56 @@
+{
+  "group": "heavy",
+  "mode": "serial",
+  "tag": "s1",
+  "wall": 59674,
+  "results": [
+    {
+      "suite": "e2e.mjs",
+      "ms": 22128,
+      "code": 0,
+      "signal": null,
+      "pass": 80,
+      "fail": 0
+    },
+    {
+      "suite": "model-pool.mjs",
+      "ms": 9015,
+      "code": 0,
+      "signal": null,
+      "pass": 62,
+      "fail": 0
+    },
+    {
+      "suite": "model-pool-ui.mjs",
+      "ms": 2901,
+      "code": 0,
+      "signal": null,
+      "pass": 35,
+      "fail": 0
+    },
+    {
+      "suite": "session-api.mjs",
+      "ms": 17013,
+      "code": 0,
+      "signal": null,
+      "pass": 32,
+      "fail": 0
+    },
+    {
+      "suite": "mission.mjs",
+      "ms": 4125,
+      "code": 1,
+      "signal": null,
+      "pass": 18,
+      "fail": 2
+    },
+    {
+      "suite": "idle-channel.mjs",
+      "ms": 4492,
+      "code": 0,
+      "signal": null,
+      "pass": 44,
+      "fail": 0
+    }
+  ]
+}

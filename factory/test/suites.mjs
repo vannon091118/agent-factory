@@ -1,0 +1,192 @@
+// Eine Wahrheit fuer die Testkette: Erwartungen, Faelle, Zeitlimits und Sperren.
+// Reine Daten, keine Logik. `verify.mjs` konsumiert sie; die Suiten selbst
+// bleiben unveraendert. Wer eine Pruefung hinzufuegt, aendert hier die Zahl und
+// in der Suite die Assertion — nicht an drei weiteren Stellen.
+//
+// `estMs` ist die gemessene Wandzeit vom 06.12.2026
+// (`docs/audits/testkette/timing.json`). Sie beeinflusst NUR die Startreihen-
+// folge im Pool (lange Suiten zuerst), nie eine Behauptung ueber Laufzeit und
+// nie ein Testergebnis. Fehlt die Zahl, startet die Suite mit einem neutralen
+// Gewicht.
+
+// Erwartete PASS-Zahl je Teil. Kein gemeinsamer Deckel: ein Teil darf nicht rot
+// werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
+export const EXPECTED = {
+  hooks: 49,
+  domain: 14,
+  release: 20,
+  releaseApi: 18,
+  responsive: 8,
+  e2e: 80,
+  models: 62,
+  modelsUi: 35,
+  weights: 40,
+  fallback: 6,
+  keyless: 7,
+  cooldown: 4,
+  ledger: 11,
+  contractAdvance: 8,
+  gate: 26,
+  exhausted: 8,
+  missionOrphan: 7,
+  cancelLedger: 8,
+  routeProvenance: 8,
+  releaseLock: 10,
+  auth: 17,
+  routingMetrics: 12,
+  rpmWindow: 12,
+  missionMarkers: 16,
+  jobInput: 18,
+  releaseApprove: 13,
+  sessionApi: 32,
+  idleChannel: 44,
+  mission: 20,
+  delegation: 39,
+  patches: 67,
+  graph: 22,
+  patchesApi: 22,
+  rotation: 9,
+  docker: 8,
+  empty: 1,
+}
+
+// Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
+// Gesamtsumme an einer Stelle berechnet wird und nicht in Prosa vier Zahlen hat.
+export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
+
+export const ROTATION_CASES = [
+  'routing-hot-peak-pinned',
+  'routing-provider-model-candidates',
+  'hierarchy-dedupe-second-level',
+  'mission-stage-handoff-and-gate',
+  'daemon-http-session-mission',
+  'session-budget-rebudget',
+  'compression-rebudget',
+  '429-fallback-persisted',
+  'mission-blocked-child',
+]
+
+export const DOCKER_CASES = [
+  'docker-user-session-job-routing',
+  'docker-user-swarm-batch',
+  'docker-user-orchestrator-batch-tool',
+  'docker-user-ui-router',
+  'docker-user-workspace-selection',
+  'docker-user-mission-start',
+  'docker-user-contract-v1-v2-routing',
+  'docker-user-multiturn-routing-fallback',
+]
+
+// Gemessene Einzelzeiten der Rotationsfaelle (timing.json). Nur Startreihenfolge.
+export const ROTATION_EST_MS = {
+  'routing-hot-peak-pinned': 1512,
+  'routing-provider-model-candidates': 1436,
+  'hierarchy-dedupe-second-level': 1523,
+  'mission-stage-handoff-and-gate': 1864,
+  'daemon-http-session-mission': 4932,
+  'session-budget-rebudget': 1661,
+  'compression-rebudget': 2096,
+  '429-fallback-persisted': 5512,
+  'mission-blocked-child': 1632,
+}
+
+// Sperren aus `docs/audits/testkette/parallelsicherheit.md`:
+// - `tmp-root`: e2e und patch-api teilen eine Temp-Wurzel bzw. raeumen sie auf.
+// - `port-7814`: delegation-loop und release-api binden denselben festen Port
+//   (`delegation-loop.mjs:138`, `release-api.mjs:10`).
+// - `rotation`: keine Sperre im Runner. `verify.mjs` pinnt jeden Fall per
+//   `FACTORY_TEST_CASE`; `rotation.mjs` legt dann eigenen Temp-Root/DB an und
+//   oeffnet den gemeinsamen SQLite-Zaehler nur im Standalone-Modus. Der
+//   Counter-Eigentest laeuft separat als `rotation-state`.
+// Keine Suite traegt derzeit eine Sonderrolle: der Pool faehrt alle Teile
+// gleichberechtigt, Sperren regeln nur den gemeinsamen Zustand. Wer eine
+// latenzkritische Pruefung allein fahren will, braucht dafuer erst einen Beleg.
+export const NATIVE_SUITES = [
+  // 1. Interne Guards und Rollenrechte.
+  { key: 'hooks', script: 'hooks.mjs', expected: EXPECTED.hooks, timeoutMs: 60000, estMs: 2286 },
+  // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
+  { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92 },
+  // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
+  { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95 },
+  // 1c. Dieselbe Schnittstelle durch den echten Daemon.
+  { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
+  // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
+  { key: 'domain', script: 'domain.mjs', expected: EXPECTED.domain, timeoutMs: 60000, estMs: 35 },
+  // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
+  { key: 'release', script: 'releases.mjs', expected: EXPECTED.release, timeoutMs: 120000, estMs: 3029 },
+  { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
+  // 2b. Kopfleiste im echten Browser: Telefon- und Desktop-Breakpoint.
+  //     Keine gemessene estMs: der Startwert 0 ist neutral, keine Behauptung.
+  { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 60000, estMs: 0 },
+  // 3. Der vollstaendige lokale E2E-Lauf gegen den echten lokalen Daemon.
+  { key: 'e2e', script: 'e2e.mjs', expected: EXPECTED.e2e, timeoutMs: 120000, estMs: 23032, lock: 'tmp-root', summary: /(\d+)\/(\d+) Prüfungen grün/ },
+  // 3b. Modell-Pool: Server/Domaene und der echte Drawer-Code (DOM-Shim).
+  { key: 'models', script: 'model-pool.mjs', expected: EXPECTED.models, timeoutMs: 120000, estMs: 8911 },
+  { key: 'modelsUi', script: 'model-pool-ui.mjs', expected: EXPECTED.modelsUi, timeoutMs: 120000, estMs: 2824 },
+  // 3c. Gewichtsskalen, Prompt-Budget, Eskalation und Kennzahlen: rein.
+  { key: 'weights', script: 'weights.mjs', expected: EXPECTED.weights, timeoutMs: 60000, estMs: 69 },
+  // 3d. S1: Eine Rangfolge.
+  { key: 'fallback', script: 'routing-fallback.mjs', expected: EXPECTED.fallback, timeoutMs: 60000, estMs: 1435 },
+  // 3e. S2: keylose Provider; A2: Cooldown beendet den Versuch nicht.
+  { key: 'keyless', script: 'routing-keyless.mjs', expected: EXPECTED.keyless, timeoutMs: 60000, estMs: 1382 },
+  { key: 'cooldown', script: 'routing-cooldown.mjs', expected: EXPECTED.cooldown, timeoutMs: 90000, estMs: 2939 },
+  // 3f. S4: Scores kommen aus dem Job-Ledger.
+  { key: 'ledger', script: 'job-ledger.mjs', expected: EXPECTED.ledger, timeoutMs: 60000, estMs: 1748 },
+  // 3g. Contract-Advance: die erste ungueltige Route verlaesst die Kette.
+  { key: 'contractAdvance', script: 'contract-advance.mjs', expected: EXPECTED.contractAdvance, timeoutMs: 180000, estMs: 2403 },
+  // 3g2. Gate: Evidenz ist auflösbar, Warnungen schlagen durch.
+  { key: 'gate', script: 'contract-gate.mjs', expected: EXPECTED.gate, timeoutMs: 120000, estMs: 1331 },
+  // 3h. Erschoepfte Route: kein Schluessel ist Exit 3.
+  { key: 'exhausted', script: 'routing-exhausted.mjs', expected: EXPECTED.exhausted, timeoutMs: 180000, estMs: 2186 },
+  // 3i. Verwaiste Stufe.
+  { key: 'missionOrphan', script: 'mission-orphan-stage.mjs', expected: EXPECTED.missionOrphan, timeoutMs: 180000, estMs: 1559 },
+  // 3j. Cancel landet im Ledger.
+  { key: 'cancelLedger', script: 'cancel-ledger.mjs', expected: EXPECTED.cancelLedger, timeoutMs: 180000, estMs: 5931 },
+  // 3k. Provenienz: der Trace nennt den echten Grund.
+  { key: 'routeProvenance', script: 'route-provenance.mjs', expected: EXPECTED.routeProvenance, timeoutMs: 180000, estMs: 3902 },
+  // 3l. Release-Snapshot ohne spawnSync: Health antwortet, Budget bricht ab.
+  { key: 'releaseLock', script: 'release-lock.mjs', expected: EXPECTED.releaseLock, timeoutMs: 240000, estMs: 10670 },
+  // 3m. Auth-Pflicht: exponierte Bindung ohne Token startet nicht.
+  { key: 'auth', script: 'auth-routes.mjs', expected: EXPECTED.auth, timeoutMs: 180000, estMs: 6031 },
+  // 3n. Kennzahlen in /api/routing.
+  { key: 'routingMetrics', script: 'routing-metrics.mjs', expected: EXPECTED.routingMetrics, timeoutMs: 180000, estMs: 8560 },
+  // 3o. RPM-Fenster: die Wartezeit kommt aus dem gleitenden Fenster.
+  { key: 'rpmWindow', script: 'rpm-window.mjs', expected: EXPECTED.rpmWindow, timeoutMs: 240000, estMs: 8474 },
+  // 3p. Missions-Marker.
+  { key: 'missionMarkers', script: 'mission-markers.mjs', expected: EXPECTED.missionMarkers, timeoutMs: 180000, estMs: 2463 },
+  // 3q. Job-Eingabe: die Tuer validiert.
+  { key: 'jobInput', script: 'job-input.mjs', expected: EXPECTED.jobInput, timeoutMs: 180000, estMs: 2265 },
+  // 3q2. Release-Freigabe ueber echtes HTTP.
+  { key: 'releaseApprove', script: 'release-approve.mjs', expected: EXPECTED.releaseApprove, timeoutMs: 180000, estMs: 2672 },
+  // 3r. Session-API: Budget, Gewichtung und HTTP-Grenzen.
+  { key: 'sessionApi', script: 'session-api.mjs', expected: EXPECTED.sessionApi, timeoutMs: 180000, estMs: 15103 },
+  // 3s. Idle-Kanal: Wecken, Replan, Resume.
+  { key: 'idleChannel', script: 'idle-channel.mjs', expected: EXPECTED.idleChannel, timeoutMs: 120000, estMs: 4543 },
+  // 3t. Missionsstufen: Evidenz, Rollen-Gate und Abbruch.
+  { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 3899 },
+  // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
+  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 300000, estMs: 36958, lock: 'port-7814' },
+]
+
+// Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
+export const SELF_SUITES = [
+  { key: 'rotation-state', script: 'rotation-state.mjs', expected: SELF_EXPECTED['rotation-state'], timeoutMs: 300000, estMs: 11721, kind: 'self' },
+  { key: 'run-all-self', script: 'run-all-self.mjs', expected: SELF_EXPECTED['run-all-self'], timeoutMs: 300000, estMs: 151, kind: 'self' },
+]
+
+// Ein Rotationsfall = ein eigener Prozess, eigener Env-Slot, eigener State.
+export const ROTATION_SUITE = {
+  script: 'rotation.mjs',
+  timeoutMs: 180000,
+  expected: 1,
+  kind: 'rotation',
+}
+
+export const DOCKER_SUITE = { script: 'docker-user-e2e.mjs', timeoutMs: 600000, expected: 1, kind: 'docker' }
+export const DOCKER_EMPTY_SUITE = {
+  script: 'docker-empty-workspace-e2e.mjs',
+  timeoutMs: 600000,
+  expected: EXPECTED.empty,
+  kind: 'docker-empty',
+  passLine: /^PASS  docker_e2e\.docker-user-workspace-empty /m,
+}

@@ -188,15 +188,15 @@ sobald Behauptung und Code auseinanderlaufen.
 1. **Trace-Reihenfolge.** `lib/trace.mjs:13`; 25 Aufrufe in
    `orchestrator.mjs:210–839`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
-   (`factory/test/verify.mjs:201` bindet `e2e.mjs` ein). Umsortieren ist eine
+   (`factory/test/suites.mjs:122` bindet `e2e.mjs` ein). Umsortieren ist eine
    Verhaltensänderung.
 2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:44–48`. Ein Modul darf
    ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
    `server.mjs:296` und der UI.
-4. **Gate-Erwartungen.** `factory/test/verify.mjs:43–77` (`EXPECTED`) und
-   `:84` (`SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
+4. **Gate-Erwartungen.** `factory/test/suites.mjs:14–51` (`EXPECTED`) und
+   `:54` (`SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
    senkt, um grün zu werden, hat nichts repariert.
 5. **Flache UI-Dateinamen.** `server.mjs:259`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
@@ -282,7 +282,7 @@ ausdrücklich nicht als Fakt geführt:
 - **Container-Betrieb.** Docker-Fälle laufen nicht: `docker=skip`,
   `empty=skip`, acht Fälle ohne Artefakt.
 - **Release gegen GitHub und Browser-Lauf.** `release 0/20` und
-  `releaseApi 0/15` sind **ausgefallen**, nicht bestanden: `gh` fehlt,
+  `releaseApi 0/18` sind **ausgefallen**, nicht bestanden: `gh` fehlt,
   Chromium fehlt (`factory/test/verify.mjs` markiert beide als
   Umgebungslücken, Gate endet auf `pass_with_environment_gaps`).
 - **GitHub-Checks.** Auf dem gemergten Stand existieren keine Check-Runs
