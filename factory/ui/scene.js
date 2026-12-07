@@ -56,7 +56,9 @@ export function swarmScene(status = {}, board = { threads: [] }) {
     for (let i = 0; i < arr.length; i++) {
       for (let k = i + 1; k < arr.length; k++) {
         const key = [arr[i], arr[k]].sort().join('|')
-        const edge = pairs.get(key) || { count: 0, state: 'done' }
+        // Die Richtung, in der das Paar zuerst auftauchte, bleibt erhalten:
+        // sonst nennt die Nachricht beide Rollen nur noch alphabetisch.
+        const edge = pairs.get(key) || { count: 0, state: 'done', from: arr[i], to: arr[k] }
         edge.count += 1
         for (const p of t.pings || []) {
           if (p.role !== arr[i] && p.role !== arr[k]) continue

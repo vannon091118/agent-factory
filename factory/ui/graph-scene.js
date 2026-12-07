@@ -1,7 +1,7 @@
 // Szene der Graph-Ansicht: baut die SVG-Teile als reine Funktionen. Kein
 // Zustand, kein DOM — die Komposition in graph.js entscheidet, was gezeichnet
 // wird, und reicht Daten hinein. Markup, Klassen und Texte sind unveraendert.
-import { glyphFor, identity } from '/ui/characters.js'
+import { glyphFor, identity, roleBadgeIconMarkup } from '/ui/characters.js'
 import { nodeStatus } from '/ui/scene.js'
 import { esc } from '/ui/core.js'
 import { fmtNum } from '/ui/format.js'
@@ -13,6 +13,10 @@ export function ownerPlate({ dy, mainPosts, currentJob }) {
     '<circle cx="86" cy="' + dy + '" r="34" fill="hsl(74 55% 12%)" stroke="hsl(74 70% 42%)" stroke-width="1.2"/>' +
     '<circle class="ring" cx="86" cy="' + dy + '" r="44" stroke="hsl(74 70% 55%)"/>' +
     '<text class="glyph" x="86" y="' + (dy + 4) + '" text-anchor="middle" fill="hsl(74 70% 80%)">OWN</text>' +
+    '<g class="role-badge-icon" transform="translate(60,' + (dy + 22) + ')">' +
+      '<circle cx="0" cy="0" r="9.5" fill="#1b140f" stroke="hsl(74 70% 55%)" stroke-width="1.4"/>' +
+      roleBadgeIconMarkup('orchestrator', 'hsl(74 70% 78%)') +
+    '</g>' +
     '<rect class="plate" x="10" y="' + (dy + 44) + '" width="152" height="52" rx="10"/>' +
     '<text class="plate-name" x="86" y="' + (dy + 62) + '" text-anchor="middle">orchestrator</text>' +
     '<text class="plate-role" x="86" y="' + (dy + 76) + '" text-anchor="middle">main · ' + mainPosts + ' beiträge</text>' +
@@ -24,7 +28,7 @@ export function ownerPlate({ dy, mainPosts, currentJob }) {
 export function forumEdges({ pairs, nodeOfRole, posOf }) {
   const parts = []
   for (const [key, edge] of pairs) {
-    const [a, b] = key.split('|')
+    const [a, b] = edge.from && edge.to ? [edge.from, edge.to] : key.split('|')
     const idA = nodeOfRole.get(a)
     const idB = nodeOfRole.get(b)
     if (!idA || !idB) continue
@@ -37,7 +41,19 @@ export function forumEdges({ pairs, nodeOfRole, posOf }) {
     const mx = (p1.x + p2.x) / 2 + 70
     const my = (p1.y + p2.y) / 2
     const arc = 'M ' + p1.x + ' ' + p1.y + ' Q ' + mx + ' ' + my + ' ' + p2.x + ' ' + p2.y
-    parts.push('<path class="edge ' + (edge.state === 'open' ? 'flow live' : edge.state === 'done' ? '' : 'flow') + '" style="--dur:2.4s;color:' + col + ';opacity:' + (edge.state === 'done' ? '.16' : '.55') + '" stroke-width="' + w.toFixed(2) + '" d="' + arc + '"><title>' + esc(a + ' ↔ ' + b + ' · ' + edge.count + '× · ' + edge.state) + '</title></path>')
+    const messageMark = edge.state === 'open'
+      ? (() => {
+          const x = p1.x * 0.25 + mx * 0.5 + p2.x * 0.25
+          const y = p1.y * 0.25 + my * 0.5 + p2.y * 0.25
+          const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI
+          return '<g class="forum-envelope" transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ') rotate(' + angle.toFixed(1) + ')">' +
+            '<title>Ungelesene Nachricht: ' + esc(a + ' ↔ ' + b) + '</title>' +
+            '<rect x="-7" y="-4.5" width="14" height="9" rx="1.2"/>' +
+            '<path d="M -6 -3.5 L 0 1.4 L 6 -3.5"/>' +
+          '</g>'
+        })()
+      : ''
+    parts.push('<path class="edge ' + (edge.state === 'open' ? 'flow live' : edge.state === 'done' ? '' : 'flow') + '" style="--dur:2.4s;color:' + col + ';opacity:' + (edge.state === 'done' ? '.16' : '.55') + '" stroke-width="' + w.toFixed(2) + '" d="' + arc + '"><title>' + esc(a + ' ↔ ' + b + ' · ' + edge.count + '× · ' + edge.state) + '</title></path>' + messageMark)
   }
   return parts
 }
@@ -110,6 +126,10 @@ export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningR
       '<text class="glyph" aria-hidden="true" x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" fill="' + ring + '">' + esc(glyphFor(role)) + '</text>' +
       '<image class="portrait" href="' + person.portrait + '" x="' + (x - 30) + '" y="' + (y - 30) + '" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + clip + ')"/>' +
       '<circle class="ring" cx="' + x + '" cy="' + y + '" r="38" stroke="' + ring + '"/>' +
+      '<g class="role-badge-icon" transform="translate(' + (x - 25) + ',' + (y + 22) + ')">' +
+        '<circle cx="0" cy="0" r="9.5" fill="#1b140f" stroke="' + ring + '" stroke-width="1.4"/>' +
+        roleBadgeIconMarkup(role, ring) +
+      '</g>' +
       '<rect class="plate" x="' + (x - 76) + '" y="' + (y + 44) + '" width="152" height="52" rx="10"/>' +
       '<text class="plate-name" x="' + x + '" y="' + (y + 62) + '" text-anchor="middle">' + esc(doppelt ? person.name + ' · ' + agent.id.slice(-3) : person.name) + '</text>' +
       '<text class="plate-role" x="' + x + '" y="' + (y + 76) + '" text-anchor="middle">' + esc(role + (agent.owner && agent.owner !== 'main' ? ' · ' + agent.owner : '') + (agent.state === 'declared' ? ' · deklariert' : '')) + '</text>' +

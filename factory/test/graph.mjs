@@ -100,6 +100,33 @@ renderGraph({
 }, routing, fetchedBoard, {})
 ok('graph.fetched_color', svg().includes('color:#9fd4ff'), 'fetched-Kante #9fd4ff')
 
+renderGraph({
+  jobs: [job('j1', 'orchestrator'), job('j2', 'editor')],
+  agents: [agent('a1', 'orchestrator'), agent('a2', 'editor')],
+}, routing, emptyBoard, {})
+ok('graph.role_badges_by_role',
+  count(svg(), 'class="role-badge-icon"') === 3 &&
+  svg().includes('points="0,-5 1.4,-1.4 5,0') &&
+  svg().includes('M -3.5 3.5 L 3 -3'),
+  'Owner-Stern, Orchestrator- und Editor-Siegel')
+
+const openBoard = {
+  threads: [{
+    id: 't-open',
+    author: 'main',
+    comments: [],
+    pings: [{ role: 'orchestrator', state: 'open' }, { role: 'editor', state: 'open' }],
+  }],
+}
+renderGraph({
+  jobs: [job('j1', 'orchestrator'), job('j2', 'editor')],
+  agents: [agent('a1', 'orchestrator'), agent('a2', 'editor')],
+}, routing, openBoard, {})
+ok('graph.open_message_envelope',
+  count(svg(), 'class="forum-envelope"') === 1 &&
+  svg().includes('Ungelesene Nachricht: orchestrator ↔ editor'),
+  'offener Nachrichtenweg mit Briefsymbol')
+
 // (h) Unbekannter Ping-Zustand faellt auf done, nicht auf "offen".
 renderGraph({
   jobs: [job('j1', 'orchestrator'), job('j2', 'editor')],

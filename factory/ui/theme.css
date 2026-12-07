@@ -1664,3 +1664,12 @@ html[data-performance="not"] #m-running.scheduler-counter-delta { animation: non
     animation: none !important; filter: none !important;
   }
 }
+
+/* Kleine Rollensiegel und offene Nachrichten: reine SVG-Details der Buehne. */
+.role-badge-icon { pointer-events: none; transform-box: fill-box; transform-origin: center; transition: transform 180ms ease; }
+.agent:hover .role-badge-icon { transform: scale(1.1); }
+.forum-envelope { pointer-events: none; fill: #1b140f; stroke: var(--warn); stroke-width: 1.2; stroke-linejoin: round; }
+.forum-envelope path { fill: none; stroke: var(--warn); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
+@media (prefers-reduced-motion: reduce) {
+  .role-badge-icon { transition: none; }
+}
