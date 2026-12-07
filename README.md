@@ -9,6 +9,25 @@
   <sub>Eine lokale Agenten-Runtime mit hierarchischer Delegation, persistentem Gedächtnis, adaptivem Modell-Routing und einem Leitstand, der den laufenden Betrieb sichtbar macht.</sub>
 </p>
 
+<details>
+<summary><strong>Kapitel 00 · Ein ganz normaler Morgen in der Stadt</strong></summary>
+
+<p align="center">
+  <img src="docs/story/agent-factory-city.webp" alt="Cozy Anime-Stadt bei Sonnenuntergang mit einer kleinen FACTORY-Werkstatt im lebendigen Stadtviertel" width="78%">
+</p>
+
+> Über den Dächern läuft die nächste große Zukunftsvision. Ein freundlicher Roboter verspricht, dass bald alles von selbst funktioniert.
+>
+> Zwei Straßen weiter ist die FACTORY-Werkstatt schon geöffnet.
+>
+> „Die KI macht jetzt alles?“
+>
+> „Bestimmt. Was genau soll sie machen?“
+>
+> Der Orchestrator klappt den Auftrag auf. Die Katze bleibt liegen. Der Arbeitstag beginnt.
+
+</details>
+
 > [!IMPORTANT]
 > **FACTORY ist eine lokale Laufzeit für koordinierte Agentenarbeit.** Ein Auftrag wird angenommen, zerlegt, delegiert, ausgeführt, geprüft und anhand seiner Ergebnisse bewertet. Orchestrator, Manager und Spezialisten arbeiten dabei nicht nur mit Rollenbeschreibungen: Werkzeugrechte, Job-Zustände, Contracts, Nachrichten, Routing-Entscheidungen und Evidenz werden durch die Runtime verwaltet.
 >
@@ -50,18 +69,6 @@ Der zentrale Unterschied liegt zwischen einer behaupteten Rolle und einer durchg
 | Ein Dashboard zeigt ein paar Statuszahlen. | Der Leitstand verbindet Agenten, Delegation, Forum, Provider, Schlüssel und laufende Ereignisse. |
 
 Das ist kein universeller Framework-Benchmark. Die Tabelle beschreibt konkrete Runtime-Mechanismen und keine behauptete Überlegenheit gegenüber ungeprüften Fremdsystemen.
-
-<p align="center">
-  <img src="docs/story/agent-factory-city.webp" alt="Cozy Anime-Stadt bei Sonnenuntergang: Entwickler, Katze und Agentencrew überblicken den vernetzten Leitstand" width="420">
-</p>
-
-> **Szene 01 · Der ganz normale Weltuntergang**
->
-> Draußen wird das nächste KI-Wunder angekündigt. Drinnen fragt der Orchestrator erst einmal nach Ziel, Scope und Abnahme.
->
-> „Müssen wir die Welt retten?“
->
-> „Nein. Erst mal den Auftrag verstehen. Die Welt läuft uns nicht weg. Hoffentlich.“
 
 <p align="center">
   <img src="docs/banners/02-betrieb.svg" alt="Kapitel 02: Der Betrieb" width="100%">
