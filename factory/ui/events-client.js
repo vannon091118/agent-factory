@@ -44,6 +44,11 @@ export function createEventsClient({
   // Ein neuerer Vertrag bleibt ein Befund: ein spaeterer Frame darf ihn nicht
   // still ueberschreiben.
   let contractMismatch = null
+  // Der Server hat den Replay bei REPLAY_MAX gekappt. Der Stream ist gesund,
+  // aber es fehlen Ereignisse; das bleibt sichtbar, bis das Nachladen das Ende
+  // erreicht hat.
+  let replayGap = null
+  const gapMessage = (gap) => `Replay gekappt bei ${gap.limit} Ereignissen; Rest folgt per Trace-Recovery`
 
   const setConnection = (nextState, error = null) => {
     if (connState === nextState && connError === error) return
@@ -97,6 +102,7 @@ export function createEventsClient({
         : `/api/trace?limit=${limit}`
       const data = await api(query)
       lastActivityAt = Date.now()
+      if (replayGap && (data?.events || []).length < limit) replayGap = null
       const delivered = deliverBatch(data?.events || [])
       // `live` gehoert dem Stream, nicht dem Nachladen: eine erfolgreiche
       // HTTP-Recovery beweist nicht, dass die Live-Verbindung steht. Sonst
@@ -172,7 +178,10 @@ export function createEventsClient({
     if (stopped || contractMismatch) return
     lastActivityAt = Date.now()
     reconnectAttempts = 0
-    setConnection('live', null)
+    // Solange der gekappte Rueckstand nicht nachgeladen ist, ist "Live" eine
+    // halbe Wahrheit: neue Ereignisse kommen an, die alten fehlen noch.
+    if (replayGap) setConnection('stale', gapMessage(replayGap))
+    else setConnection('live', null)
     // Roh puffern, normalisieren erst in `deliverBatch`: eine Normalisierung
     // pro Ereignis, nicht zwei hintereinander.
     const id = Number(raw?.id)
@@ -237,7 +246,17 @@ export function createEventsClient({
       // Lebenszeichen der aktuellen.
       if (stopped || source !== es) return
       lastActivityAt = Date.now()
-      if (connState === 'stale' && !contractMismatch) setConnection('live', null)
+      if (connState === 'stale' && !contractMismatch && !replayGap) setConnection('live', null)
+    })
+    // Der Server sagt, wenn das Replay seinen Deckel erreicht hat. Ohne diesen
+    // Frame sieht der Client nur "Stream offen" und merkt nie, dass zwischen
+    // letzter bekannter und erster neuer ID Ereignisse fehlen.
+    es.addEventListener('truncated', (msg) => {
+      if (stopped || source !== es) return
+      let info = {}
+      try { info = JSON.parse(msg?.data || '{}') } catch {}
+      replayGap = { limit: Number(info.limit) || 0, lastId: Number(info.lastId) || lastEventId }
+      setConnection('stale', gapMessage(replayGap))
     })
     es.onerror = () => {
       if (source === es) {
@@ -276,6 +295,6 @@ export function createEventsClient({
     stop,
     recoverSince,
     getLastEventId: () => lastEventId,
-    getState: () => ({ state: connState, error: connError, lastEventId, reconnectAttempts }),
+    getState: () => ({ state: connState, error: connError, lastEventId, reconnectAttempts, truncated: replayGap }),
   }
 }

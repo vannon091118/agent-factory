@@ -105,6 +105,7 @@ export function stream(res, { since = 0 } = {}) {
   // zweite Zustellwahrheit neben dem Replay weiter unten; der Client holt
   // Luecken selbst ueber `/api/trace?since=` nach.
   res.write(`retry: 3000\nevent: ready\ndata: ${JSON.stringify({ ok: true, schemaVersion: EVENT_SCHEMA_VERSION })}\n\n`)
+  let truncated = null
   if (startSince > 0) {
     try {
       let cursor = startSince
@@ -117,7 +118,15 @@ export function stream(res, { since = 0 } = {}) {
         sent += batch.length
         if (batch.length < REPLAY_BATCH) break
       }
+      // Deckel erreicht und noch Rest in der Datenbank: das gehoert gesagt,
+      // nicht still abgeschnitten. Eigener Frame statt Feld pro Ereignis.
+      if (sent >= REPLAY_MAX && readEvents(1, cursor).length > 0) {
+        truncated = { limit: REPLAY_MAX, lastId: cursor }
+      }
     } catch {}
+  }
+  if (truncated && !closed) {
+    res.write(`event: truncated\ndata: ${JSON.stringify(truncated)}\n\n`)
   }
   replaying = false
   // Kein Sortieren: `bus` emittiert synchron mit steigenden IDs. Was waehrend

@@ -73,7 +73,11 @@ jedem Ereignis. Der Client dedupliziert über `id`, weil Replay und Live sich
 überschneiden dürfen. Ein ruhiger Stream bleibt durch einen benannten
 `heartbeat`-Frame alle 15 s „live“ — die Abwesenheit von Ereignissen ist kein
 Beweis. Nach einem Reconnect replayt der Server in 500er-Blöcken bis 5000
-Ereignisse; was darüber hinausgeht, holt der Client über `/api/trace?since=`.
+Ereignisse; reicht das nicht, meldet er das mit einem eigenen
+`truncated`-Frame (`limit`, `lastId`), und der Client bleibt auf „Veraltet“,
+bis das Nachholen über `/api/trace?since=` das Ende erreicht hat. Die Form der
+Ereignisse bleibt davon unberührt: das Signal ist ein Frame, kein Feld an
+jedem Datensatz.
 
 ## Architektur
 

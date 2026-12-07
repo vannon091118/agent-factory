@@ -176,6 +176,34 @@ try {
   ok('events.replay_beyond_one_batch',
     replayed > 500 && replayed >= 519,
     `frames=${replayed}`)
+
+  // Ueber den Deckel hinaus: der Schnitt wird als eigener Frame gemeldet,
+  // kein stilles Abschneiden und kein Feld an jedem Ereignis.
+  const bulk = 4700
+  tx(() => {
+    for (let i = 0; i < bulk; i += 1) trace('test.bulk_replay', { seq: 520 + i })
+  })
+  const collect = (since) => {
+    const out = []
+    let done = () => {}
+    stream({
+      writeHead() {},
+      write(chunk) { out.push(String(chunk)) },
+      on(event, cb) { if (event === 'close') done = cb },
+    }, { since })
+    done()
+    return out
+  }
+  const cappedFrames = collect(1)
+  const truncFrame = cappedFrames.find((chunk) => chunk.startsWith('event: truncated'))
+  const truncInfo = truncFrame ? JSON.parse(truncFrame.split('\n')[1].replace(/^data: /, '')) : null
+  const lastIdAtCap = truncInfo?.lastId || 0
+  const tailFrames = collect(lastIdAtCap)
+  ok('events.replay_reports_truncation',
+    cappedFrames.filter((chunk) => chunk.startsWith('id: ')).length === 5000 &&
+    truncInfo?.limit === 5000 && truncInfo?.lastId > 0 &&
+    !tailFrames.some((chunk) => chunk.startsWith('event: truncated')),
+    `frames=${cappedFrames.length}, lastId=${lastIdAtCap}, rest=${tailFrames.filter((chunk) => chunk.startsWith('id: ')).length}`)
 }
 
 // --- 3. Client Dedupe, Ordering, Gap-Recovery & Backoff-Reconnect -----------
@@ -339,6 +367,28 @@ ok('events.heartbeat_keeps_idle_stream_live',
   idleWasStale && hbClient.getState().state === 'live',
   `ruhig=${idleWasStale ? 'stale' : hbClient.getState().state}, nach Herzschlag=${hbClient.getState().state}`)
 hbClient.stop()
+
+// Ein gekappter Replay-Rueckstand ist sichtbar, bis das Nachladen am Ende ist.
+const truncClient = createEventsClient({
+  EventSourceCtor: FakeEventSource,
+  api: async () => ({ events: [{ id: 6, t: '2026-12-06T12:00:06Z', type: 'board.post', threadId: 't7' }] }),
+  onEvent: () => {},
+  baseBackoffMs: 20,
+})
+await truncClient.start()
+const esTrunc = FakeEventSource.instances[FakeEventSource.instances.length - 1]
+esTrunc.emit('ready', { ok: true, schemaVersion: 1 })
+esTrunc.emit('truncated', { limit: 5000, lastId: 5000 })
+const capState = truncClient.getState()
+esTrunc.emit('message', { id: 7, t: '2026-12-06T12:00:07Z', type: 'board.post', threadId: 't7' })
+const liveWhileGap = truncClient.getState().state
+await truncClient.recoverSince(5000)
+const recoveredState = truncClient.getState()
+ok('events.truncated_gap_is_reported',
+  capState.truncated?.limit === 5000 && capState.state === 'stale' &&
+  liveWhileGap === 'stale' && recoveredState.truncated === null,
+  `signal=${capState.state}/${capState.truncated?.limit}, live-Frame=${liveWhileGap}, nach Recovery=${recoveredState.truncated}`)
+truncClient.stop()
 
 for (const suffix of ['', '-wal', '-shm']) {
   await rm(`${UNIT_DB}${suffix}`, { force: true }).catch(() => {})
