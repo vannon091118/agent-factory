@@ -6,13 +6,14 @@ import path from 'node:path'
 import { existsSync, mkdirSync } from 'node:fs'
 import { ROOT, nowIso, newId } from '../store.mjs'
 
-// node:sqlite ist ab Node 22.5 verfuegbar. Die Pruefung steht vor dem
-// Import, damit aeltere 22.x-Versionen eine klare Fehlermeldung liefern.
+// node:sqlite ist ab Node 22.13 ohne Flag verfuegbar, bleibt dort aber
+// Active Development. Node 24.15+ fuehrt die API als Release Candidate.
 const [nodeMajor, nodeMinor] = String(process.versions.node || '0.0').split('.').map(Number)
-if (!Number.isInteger(nodeMajor) || nodeMajor < 22 || (nodeMajor === 22 && (!Number.isInteger(nodeMinor) || nodeMinor < 5))) {
+if (!Number.isInteger(nodeMajor) || !Number.isInteger(nodeMinor) ||
+    nodeMajor < 24 || (nodeMajor === 24 && nodeMinor < 15)) {
   throw new Error(
-    `Node 22.5 oder neuer erforderlich (gefunden ${process.version}). ` +
-    'Installiere Node 22.5+: https://nodejs.org oder `nvm install 22`.',
+    `Node 24.15 oder neuer erforderlich (gefunden ${process.version}). ` +
+    'Installiere Node 24.15+: https://nodejs.org oder `nvm install 24`.',
   )
 }
 const { DatabaseSync } = await import('node:sqlite')

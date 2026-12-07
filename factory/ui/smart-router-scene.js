@@ -1,6 +1,6 @@
-// Reine Szenen- und Topologiemodelle fuer den ausgelagerten Smart Router Graph.
-// Kein DOM, kein React — wird von SmartRouterGraph.jsx, panels.js und Tests geteilt.
-import { shortTask } from '/ui/graph-geometry.js'
+// Reine Szenen- und Topologiemodelle fuer die produktive Smart-Router-Buehne.
+// Kein DOM, keine UI-Abhaengigkeit; Panels und Tests teilen dieselbe Szenenlogik.
+import { shortTask } from './graph-geometry.js'
 
 export const SR_W = 980
 export const SR_H = 390
@@ -48,7 +48,7 @@ export function buildSmartRouterScene(
   const safeStatus = status && typeof status === 'object' ? status : {}
   const keys = Array.isArray(safeRouting.keys) ? safeRouting.keys : []
   const rawProviders = Array.isArray(safeRouting.providers) ? safeRouting.providers : []
-  const strategy = String(safeRouting.strategy || 'spread')
+  const strategy = safeRouting.strategy ? String(safeRouting.strategy) : 'unknown'
   const activeProviderId = String(safeRouting.provider || safeStatus.provider?.id || rawProviders.find((p) => p.active)?.id || 'default')
   const activeModel = String(safeRouting.activeModel || safeStatus.modell || safeStatus.provider?.model || '—')
   const metrics = safeRouting.metrics || null
@@ -106,7 +106,7 @@ export function buildSmartRouterScene(
     y: SR_H / 2,
     w: 184,
     h: 126,
-    title: strategy === 'pinned' ? 'Pfad: Gebunden' : 'Pfad: Verteilt',
+    title: strategy === 'pinned' ? 'Pfad: Gebunden' : strategy === 'spread' ? 'Pfad: Verteilt' : 'Policy-Gate',
     subtitle: `Reue ${metricInfo.regret} · Abwehr ${metricInfo.rejects}`,
     meta: `Verlust ${metricInfo.loss} · ${providers.length} Hallen`,
     active: live,
@@ -206,7 +206,7 @@ export function buildSmartRouterScene(
       width: isHot ? 2.6 : pn.active ? 1.8 : 1.1,
       animated: isHot,
       opacity: isHot ? 0.92 : pn.active ? 0.65 : 0.24,
-      label: pn.active ? (strategy === 'pinned' ? 'gebunden' : 'leitpfad') : 'ersatz',
+      label: pn.active ? (strategy === 'pinned' ? 'gebunden' : strategy === 'spread' ? 'leitpfad' : 'aktiv') : 'ersatz',
     })
   }
 

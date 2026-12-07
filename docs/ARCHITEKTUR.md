@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 103 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 104 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 42 UI-Module unter `factory/ui/*.js`
 (dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -62,7 +62,7 @@ für den verlorenen Weckruf. Das ist eine Nahtstelle, kein Rückimport der
 Domäne in ihren Aufrufer; `trace` und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 103 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 104 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **13 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -83,15 +83,15 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 610 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 653 Zeilen |
 | Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge |
 | Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission; keine DB, kein Netz |
 | Job-Eingabe (B4.1) | `lib/domain/job-input.mjs` | `JOB_TASK_MAX`/`JOB_CONTEXT_MAX` und `jobShapeProblem`; dieselbe Prüfung für HTTP und `enqueueBatch`; `test:job-input` 18/18 |
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert und über `input.unclassified` sichtbar — die im Code-Kommentar genannte Eskalation fehlt (offen); Suite `inbox` 14/14 |
 | Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | ein offener Fall pro Mission und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion; belegt im Control-Plane-E2E 13/13 |
-| Migration/Backfill | `lib/db/migrate.mjs` | 160 Zeilen, `hasColumn`/`ensureColumn` |
-| Verbindung, PRAGMAs | `lib/db/connection.mjs` | 43 Zeilen |
+| Migration/Backfill | `lib/db/migrate.mjs` | 167 Zeilen, `hasColumn`/`ensureColumn` |
+| Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
 | P0-Metriken | `lib/routing/metrics.mjs` | `routingMetrics`, 72 Zeilen |
@@ -113,6 +113,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |
 | Event-Outbox | `lib/events/{emit,dispatcher,handlers}.mjs` | `dedupe_key` + `correlation_id`; `processing` ist eine Lease, Retry über `next_at`; Handler idempotent; `test:events` 24/24 |
+| Skill-Telemetrie | `lib/skill-telemetry.mjs` | bewertet terminale Jobs, aggregiert Skill-Qualität und verfolgt bewährte Kombinationen; ändert weder XP-Ledger noch Skill-Bestand |
 | UI-Zustand | `factory/ui/app.js` | 416 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik. Die Runtime-Projektion (`factory/ui/projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab; die Leistungsstufen (`factory/ui/performance.js`) setzen Sichtbarkeit, Bewegung und Dekor als Merkmale auf `<html>` und die Bühne |
 
 ### Runtime-Projektion und Leistungsstufen

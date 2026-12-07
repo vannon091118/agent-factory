@@ -36,6 +36,13 @@ ensureColumn('agent_skills', 'crafted_by TEXT NOT NULL DEFAULT \'system\'')
 ensureColumn('agent_skills', 'source_outjob_id TEXT')
 ensureColumn('agent_skills', 'last_activated_at TEXT')
 ensureColumn('agent_skills', 'activation_count INTEGER NOT NULL DEFAULT 0')
+// Empirische Skillwerte sind additive Spalten; alte Skills starten neutral und
+// sammeln erst nach echten terminalen Jobs belastbare Stichproben.
+ensureColumn('agent_skills', 'impact_weight REAL NOT NULL DEFAULT 1.0')
+ensureColumn('agent_skills', 'utility_score REAL NOT NULL DEFAULT 0.5')
+ensureColumn('agent_skills', 'avg_quality REAL NOT NULL DEFAULT 0.5')
+ensureColumn('agent_skills', 'avg_efficiency REAL NOT NULL DEFAULT 0.5')
+ensureColumn('agent_skills', 'eval_samples INTEGER NOT NULL DEFAULT 0')
 // Scope ist ein Objekt mit Revision, nicht ein eingefrorener Satz im Prompt.
 ensureColumn('missions', 'scope TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('missions', 'acceptance TEXT NOT NULL DEFAULT \'\'')

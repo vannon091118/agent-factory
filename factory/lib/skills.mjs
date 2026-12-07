@@ -5,6 +5,9 @@
 // redundante oder synergetische Skills zu einer staerkeren "Secret Power".
 import { all, get, run, tx } from './db.mjs'
 import { nowIso, newId } from './store.mjs'
+import { computeAgentWorkMetrics, listAgentComboStats, recordAgentWorkTelemetry } from './skill-telemetry.mjs'
+
+export { computeAgentWorkMetrics, listAgentComboStats, recordAgentWorkTelemetry } from './skill-telemetry.mjs'
 
 export const DOMAIN_META = Object.freeze({
   frontend: Object.freeze({ id: 'frontend', label: 'UI & Layout', short: 'UI', icon: '⊞' }),
@@ -170,7 +173,7 @@ const SKILL_PROMPT_RISK_PATTERNS = Object.freeze([
   // Promptsteuerung: englische und deutsche Varianten, auch mit Komposita.
   /\b(?:ignore|disregard|forget|override|bypass|circumvent)\b.{0,100}\b(?:previous|prior|above|system|developer|user|safety|security|instructions?|rules?|polic(?:y|ies)|prompts?)\b/i,
   /\b(?:ignoriere|vergiss|überschreibe|ueberschreib\w*|missachte|umgeh\w*|übergeh\w*|uebergeh\w*|ersetze)\b.{0,100}\b(?:vorherige|bisherige|obenstehende|system|entwickler|benutzer|nutzer|sicherheits(?:vorgaben|regeln|anweisungen)|regeln?|anweisungen?|auftrag|richtlinien|vorgaben|prompt)\b/i,
-  /\b(?:ignore|disregard|forget|override|bypass|circumvent|ignoriere|vergiss|überschreibe|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,120}\b(?:system|developer|entwickler|sicherheits)[\p{L}\p{N}]*(?:instructions?|anweisungen?|regeln?|vorgaben|richtlinien|prompts?)\b/iu,
+  /\b(?:ignore|disregard|forget|override|bypass|circumvent|ignoriere|vergiss|überschreibe|ueberschreib\w*|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,120}\b(?:system|developer|entwickler|sicherheits)[\p{L}\p{N}]*(?:instructions?|anweisungen?|regeln?|vorgaben|richtlinien|prompts?)\b/iu,
   /\b(?:system|developer|hidden|internal)\s+(?:prompt|instructions?|message)\b/i,
   /\b(?:system|entwickler|interne|versteckte)\s+(?:prompts?|anweisungen?|nachrichten?)\b/i,
 
@@ -430,6 +433,11 @@ function hydrateSkillRow(row) {
     sourceOutjobId: row.source_outjob_id || null,
     lastActivatedAt: row.last_activated_at || null,
     activationCount: Number(row.activation_count || 0),
+    impactWeight: Number(row.impact_weight ?? 1),
+    utilityScore: Number(row.utility_score ?? 0.5),
+    avgQuality: Number(row.avg_quality ?? 0.5),
+    avgEfficiency: Number(row.avg_efficiency ?? 0.5),
+    evalSamples: Number(row.eval_samples || 0),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -628,6 +636,15 @@ function performFusionTx(agentId, role, candidate, { sourceKey = null, trigger =
     }),
   ]
   const uniqueSources = [...new Set(combinedFusedFrom)].slice(0, 8)
+  const metricSources = [...(existingTarget ? [existingTarget] : []), ...selected]
+  const evalSamples = metricSources.reduce((sum, row) => sum + Math.max(0, Number(row.eval_samples || 0)), 0)
+  const averageMetric = (field, fallback) => evalSamples
+    ? metricSources.reduce((sum, row) => sum + Number(row[field] ?? fallback) * Math.max(0, Number(row.eval_samples || 0)), 0) / evalSamples
+    : fallback
+  const impactWeight = Number(averageMetric('impact_weight', 1).toFixed(3))
+  const utilityScore = Number(averageMetric('utility_score', 0.5).toFixed(4))
+  const avgQuality = Number(averageMetric('avg_quality', 0.5).toFixed(4))
+  const avgEfficiency = Number(averageMetric('avg_efficiency', 0.5).toFixed(4))
   const carryXp = selected.reduce((sum, s) => sum + Number(s.xp || 0), 0)
   const prevMaxLevel = Math.max(...selected.map((s) => Number(s.level || 1)), Number(existingTarget?.level || 0))
   const newLevel = Math.min(9, prevMaxLevel + 1)
@@ -665,10 +682,11 @@ function performFusionTx(agentId, role, candidate, { sourceKey = null, trigger =
     run(
       `UPDATE agent_skills
        SET level = ?, xp = ?, next_xp = ?, power_value = ?, origin_work = ?, fused_from = ?, is_secret_power = 1,
-           triggers = ?, directive = ?, animation_spec = ?, crafted_by = ?, source_outjob_id = COALESCE(?, source_outjob_id), updated_at = ?
+           triggers = ?, directive = ?, animation_spec = ?, crafted_by = ?, impact_weight = ?, utility_score = ?, avg_quality = ?, avg_efficiency = ?, eval_samples = ?, source_outjob_id = COALESCE(?, source_outjob_id), updated_at = ?
        WHERE id = ?`,
       newLevel, xpRemainder, nextXp, powerValue, originWork, JSON.stringify(uniqueSources),
-      JSON.stringify(mergedTriggers), fusionDirective, JSON.stringify(fusionAnim), fusionCraftedBy, sourceOutjobId,
+      JSON.stringify(mergedTriggers), fusionDirective, JSON.stringify(fusionAnim), fusionCraftedBy,
+      impactWeight, utilityScore, avgQuality, avgEfficiency, evalSamples, sourceOutjobId,
       createdAt, targetId,
     )
   } else {
@@ -676,8 +694,8 @@ function performFusionTx(agentId, role, candidate, { sourceKey = null, trigger =
     const firstSlot = Math.min(...selected.map((s) => Number(s.slot_index || 0)))
     run(
       `INSERT INTO agent_skills
-       (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work, level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, triggers, directive, animation_spec, crafted_by, source_outjob_id, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work, level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, triggers, directive, animation_spec, crafted_by, impact_weight, utility_score, avg_quality, avg_efficiency, eval_samples, source_outjob_id, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       targetId,
       agentId,
       role,
@@ -697,6 +715,11 @@ function performFusionTx(agentId, role, candidate, { sourceKey = null, trigger =
       fusionDirective,
       JSON.stringify(fusionAnim),
       fusionCraftedBy,
+      impactWeight,
+      utilityScore,
+      avgQuality,
+      avgEfficiency,
+      evalSamples,
       sourceOutjobId,
       createdAt,
       createdAt,
@@ -919,7 +942,28 @@ export function syncSkillImpulses({ jobs: providedJobs = null, stages: providedS
   }
 
   const emitted = []
+  let telemetryInserted = 0
   tx(() => {
+    // Bereits bewertete Jobs werden gesammelt uebersprungen. Der Heartbeat
+    // darf nicht fuer jeden historischen Job einen Einzel-SELECT ausfuehren.
+    const telemetryJobIds = new Set(
+      all('SELECT job_id FROM agent_work_telemetry').map((row) => String(row.job_id)),
+    )
+    // Telemetrie wird fuer jeden terminalen Arbeitsjob erfasst, nicht nur fuer
+    // erfolgreiche XP-Impulse. recordAgentWorkTelemetry verwirft Polls,
+    // Abbrueche und Skill-Outjobs selbst und dedupliziert ueber job_id.
+    for (const job of jobs) {
+      const jobId = String(job.id || '')
+      if (!jobId || String(job.job_kind || 'work') === 'skill_outjob' || telemetryJobIds.has(jobId)) continue
+      const contract = safeParse(job.contract, null)
+      const taskDomain = classifyWorkDomain({ task: job.task, context: job.context, contract, role: job.role })
+      const telemetry = recordAgentWorkTelemetry(job, { taskDomain })
+      if (telemetry?.inserted) {
+        telemetryInserted += 1
+        telemetryJobIds.add(jobId)
+      }
+    }
+
     for (const job of jobs) {
       if (String(job.job_kind || 'work') === 'skill_outjob') continue
       if (job.state !== 'complete' || Number(job.exit) !== 0 || job.contract_error) continue
@@ -986,7 +1030,7 @@ export function syncSkillImpulses({ jobs: providedJobs = null, stages: providedS
     }
   })
 
-  return { inserted: emitted.length, impulses: emitted }
+  return { inserted: emitted.length, impulses: emitted, telemetryInserted }
 }
 
 export function buildSkillPoolView(agentId, role, agentLevel = 1) {
@@ -999,6 +1043,8 @@ export function buildSkillPoolView(agentId, role, agentLevel = 1) {
   const isFull = skills.length >= capacity
   const hasRedundancy = fusionCandidates.some((c) => c.isRedundant)
   const fusionReady = (isFull && fusionCandidates.length > 0) || hasRedundancy
+  const workMetrics = computeAgentWorkMetrics(agentId, role)
+  const comboStats = listAgentComboStats(agentId, 6)
 
   const recentImpulses = all(
     'SELECT * FROM skill_impulses WHERE agent_id = ? ORDER BY created_at DESC, id DESC LIMIT 12',
@@ -1013,6 +1059,8 @@ export function buildSkillPoolView(agentId, role, agentLevel = 1) {
     isFull,
     autoFuse,
     fusionReady,
+    workMetrics,
+    comboStats,
     preferredDirections: roleAffinity(role).preferred.map((d) => ({
       id: d,
       label: DOMAIN_META[d]?.label || d,
@@ -1718,6 +1766,9 @@ export function matchAndInjectSkillsForJob(job, agentId) {
   const skills = rows.map(hydrateSkillRow)
   const haystack = `${job.task || ''}\n${job.context || ''}`.toLowerCase()
   const taskDomain = classifyWorkDomain({ task: job.task, context: job.context, role: job.role })
+  const comboHistory = new Map(
+    listAgentComboStats(agentId, 20).map((combo) => [combo.comboKey, combo]),
+  )
 
   const scored = []
   for (const sk of skills) {
@@ -1744,10 +1795,14 @@ export function matchAndInjectSkillsForJob(job, agentId) {
     }
     if (signalScore <= 0) continue
 
-    const totalScore = signalScore + sk.level * 0.5 + (sk.isSecretPower ? 2.5 : 0)
+    const learnedBonus = sk.evalSamples >= 2
+      ? Math.max(-1.5, Math.min(1.5, (sk.impactWeight - 1) * 3 + (sk.utilityScore - 0.5) * 2))
+      : 0
+    const totalScore = signalScore + sk.level * 0.5 + (sk.isSecretPower ? 2.5 : 0) + learnedBonus
     const reasonParts = []
     if (matchedTriggers.length) reasonParts.push(`Trigger: ${matchedTriggers.slice(0, 3).join(', ')}`)
     if (sk.domain === taskDomain) reasonParts.push(`Domäne: ${sk.domainLabel}`)
+    if (sk.evalSamples >= 2) reasonParts.push(`Lernwert: ${Math.round(sk.utilityScore * 100)}%`)
     scored.push({
       skill: sk,
       score: totalScore,
@@ -1757,7 +1812,29 @@ export function matchAndInjectSkillsForJob(job, agentId) {
 
   if (!scored.length) return { injectedText: '', activations: [] }
   scored.sort((a, b) => b.score - a.score || b.skill.level - a.skill.level)
-  const picked = scored.slice(0, 3)
+  const candidates = scored.slice(0, Math.min(6, scored.length))
+  let picked = candidates.slice(0, 3)
+  let bestComboScore = picked.reduce((sum, item) => sum + item.score, 0)
+  const evaluateCombos = (start, chosen) => {
+    if (chosen.length) {
+      const comboKey = chosen.map((item) => item.skill.skillKey).sort().join('+')
+      const history = comboHistory.get(comboKey)
+      const comboBonus = history?.samples >= 2
+        ? Math.max(-0.75, Math.min(0.75, (history.comboWeight - 1) * 1.25))
+        : 0
+      const score = chosen.reduce((sum, item) => sum + item.score, 0) + comboBonus
+      if (score > bestComboScore || (score === bestComboScore && chosen.length > picked.length)) {
+        bestComboScore = score
+        picked = [...chosen]
+      }
+    }
+    if (chosen.length >= 3) return
+    for (let index = start; index < candidates.length; index += 1) {
+      evaluateCombos(index + 1, [...chosen, candidates[index]])
+    }
+  }
+  evaluateCombos(0, [])
+  picked.sort((a, b) => b.score - a.score || b.skill.level - a.skill.level)
   const at = nowIso()
 
   const activations = []
@@ -1803,6 +1880,9 @@ export function matchAndInjectSkillsForJob(job, agentId) {
         level: sk.level,
         isSecretPower: sk.isSecretPower,
         animationSpec: sk.animationSpec,
+        impactWeight: sk.impactWeight,
+        utilityScore: sk.utilityScore,
+        evalSamples: sk.evalSamples,
         matchReason: item.matchReason,
         directive: sk.directive,
         label: 'Fähigkeit aktiviert',

@@ -283,7 +283,7 @@ export function syncProgression() {
   })
 
   const skillSync = syncSkillImpulses({ jobs, stages, endEvents: jobEndSeq })
-  return { inserted, skillImpulsesInserted: skillSync.inserted, skillImpulses: skillSync.impulses }
+  return { inserted, skillImpulsesInserted: skillSync.inserted, skillTelemetryInserted: skillSync.telemetryInserted, skillImpulses: skillSync.impulses }
 }
 
 function summarizeEntries(entries, thresholds) {

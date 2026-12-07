@@ -1,8 +1,8 @@
 # factory — lokaler Daemon
 
-Ein Prozess, ein Worker-Pool (Default 3, bis 8) und eine SQLite-Datei. Rollen aus `factory/roles`, Skills aus `skill/` und dem persistenten Skill-Lernsystem (`factory/lib/skills.mjs`),
+Ein Prozess, ein Worker-Pool (Default 3, bis 8) und eine SQLite-Datei. Rollen aus `factory/roles`, Skills aus `skill/`, dem persistenten Skill-Lernsystem (`factory/lib/skills.mjs`) und der Leistungs-Telemetrie (`factory/lib/skill-telemetry.mjs`),
 Verträge aus `factory/contracts`; alles andere (AGENTS.md, Git, Checkpoints, Review-Queue)
-ist nicht im Pfad. Keine Laufzeit-Abhängigkeiten außer Node ≥ 24 (`node:sqlite`);
+ist nicht im Pfad. Keine Laufzeit-Abhängigkeiten außer Node ≥ 24.15 (`node:sqlite`);
 für den Browser-E2E einmalig `npm install` und `npm run test:ui:install`.
 
 Die Domänenlogik liegt nicht im HTTP-Server: `shared/domain.mjs` enthält die
