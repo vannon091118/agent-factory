@@ -284,13 +284,21 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 > [!NOTE]
 > **Was ist tatsächlich geprüft? Stand: 06.12.2026, dieser Arbeitsbaum.**
 >
-> Ein Standardlauf: `npm test` am Stück, **731 PASS / 3 FAIL, Exit 1** (06.12.2026, 222 s;
-> erwartete native Summe 742, berechnet in `factory/test/verify.mjs` als `native_expected`).
-> Die drei Fehlschläge sind benannt: `release.branch_binding` (`gh` fehlt),
-> `release-api` (Chromium fehlt, `npm run test:ui:install`) und
-> `rotation.429-fallback-persisted` (Regressionsverdacht im `replaces_job_id`-Filter des
-> Ledgers). Details in `todo.md`, Abschnitt „Standardlauf nach UI-/Gate-Batch“. Der frühere
-> Stand „395 PASS / 0 FAIL“ ist überholt.
+> Ein Standardlauf mit dem parallelen Runner: `npm test` (Default 4 Worker) braucht
+> deutlich weniger als die **214 s** des alten seriellen Laufs. Die aktuelle
+> Wandzeit, die Totals, die Gate-Probe und das `GATE` stehen im
+> [Messblock](docs/audits/testkette/runner-messung.md); maschinenlesbar in
+> [`metrics.json`](docs/audits/testkette/metrics.json). `--jobs 1` fährt wieder
+> strikt sequenziell; die Grün/Rot-Entscheidung liegt in
+> `factory/test/runner-gate.mjs` und ist mit
+> `docs/audits/testkette/experimente/gate-probe.mjs` belegt; die Probe läuft vor
+> jedem `npm test`.
+> Die vier Fehlschläge sind benannt und **nicht** vom Runner verursacht: `mission`
+> blockt, weil das Release-Gate ohne Git-Remote abbricht
+> (`release-service.mjs:99-107`); ein Lauf mit echtem Remote ist nicht belegt.
+> `release.branch_binding` (`gh` fehlt) und `release-api` (Chromium fehlt,
+> `npm run test:ui:install`) sind geprobte Umgebungslücken. Der frühere Stand
+> „731 PASS / 3 FAIL, 222 s“, „742“ und „395 PASS / 0 FAIL“ ist überholt.
 >
 > Ehrliche Grenze: Die Docker-Nutzerfälle liefen nicht (`SKIP docker_e2e`); sie brauchen Docker Desktop und einen eigenen Lauf (`npm run test:docker:all`). `gh` und Chromium fehlen in dieser Umgebung, deshalb sind Release und Release-API rot — auf einer Maschine mit beiden ist das kein Codefehler.
 >
@@ -329,7 +337,8 @@ Kurz gesagt: FACTORY kann Arbeit organisieren, Grenzen durchsetzen und Ergebniss
 - [Der Acceptance-Contract](skill/acceptance-contract.md) — was ein Job abliefern muss, bevor er sich auf die Couch legt.
 - [Das Gewichtssystem](docs/weights.md) — welche Zahl was bedeutet, wie man Wirkung sieht und was ausdrücklich nicht gewichtet ist.
 - [Der Gewichts-Benchmark](docs/benchmarks/weights-benchmark.md) — drei serielle Proben mit echten Jobs: was sich durch Kalibrierung geändert hat und was nicht.
-- [Der aktuelle Entwicklungsstand](todo.md) — erledigte Arbeit, Belege und offene Baustellen. Der Teil, den Marketingabteilungen gern vergessen.
+- [Die offene Arbeit](todo.md) — was noch fehlt, der aktuelle Messstand und die ehrlichen Grenzen.
+- [Die Meilensteine](MILESTONES.md) — abgeschlossene Aufträge, Belege und die Chronologie als retrospektive Roadmap.
 - [Die Kapitel-Banner](docs/banners/build.mjs) — eine Tabelle, ein Template, alle Trenner. Die SVGs sind Generat-Ausgaben; nicht von Hand editieren. `node docs/banners/build.mjs --check` schlägt an, wenn README und Kapiteltabelle auseinanderlaufen.
 
 ---

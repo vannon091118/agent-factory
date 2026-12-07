@@ -171,8 +171,9 @@ async function waitJob(id) {
 
 try {
   const first = startDaemon({ FACTORY_RELEASE_SNAPSHOT_MS: '20000' })
-  if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${first.log.slice(-2000)}`)
-  ok('release.daemon_health', true, `Port ${PORT}`)
+  const healthy = await waitFor(`${BASE}/api/health`)
+  ok('release.daemon_health', healthy, `Port ${PORT}`)
+  if (!healthy) throw new Error(`Daemon nicht erreichbar:\n${first.log.slice(-2000)}`)
 
   const seeded = await post(`${BASE}/api/config/models`, { provider: 'agnes', model: 'agnes-2.0-flash', pool: true })
   const session = await post(`${BASE}/api/sessions`, { name: 'Release-Lock', project: 'factory' })

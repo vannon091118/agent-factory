@@ -1,9 +1,10 @@
 // Kopfleiste im echten Chromium: Die Serif-Signatur muss auf dem Telefon
 // sichtbar sein, ohne die Seite zu verbreitern, und ab dem Desktop-Breakpoint
 // wieder in derselben Zeile wie die Marke stehen.
+import fs from 'node:fs'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { mkdir, rm } from 'node:fs/promises'
+import { mkdir, readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 
@@ -11,6 +12,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const TMP = path.join(ROOT, 'factory', 'test', '.responsive-ui')
 const PORT = 7819
 const BASE = `http://127.0.0.1:${PORT}`
+const PID_FILE = path.join(TMP, 'pid.json')
 let failed = 0
 const ok = (name, condition, detail = '') => {
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
@@ -25,8 +27,29 @@ const clearTmp = async () => {
   }
   return false
 }
+// Ein abgebrochener Lauf kann seinen Daemon hinterlassen. Wir beenden ihn
+// nicht blind: die PID kann nach einem Neustart wiederverwendet worden sein.
+// Ein lebender Eintrag auf Port 7819 ist ein lauter Fehler mit PID; Aufraeumen
+// bleibt eine bewusste Entscheidung.
+const staleServer = async () => {
+  try {
+    const info = JSON.parse(await readFile(PID_FILE, 'utf8'))
+    if (info.port !== PORT || !Number.isInteger(info.pid) || info.pid <= 0) return null
+    try { process.kill(info.pid, 0) } catch { return null }
+    return info
+  } catch { return null }
+}
+const stale = await staleServer()
+if (stale) {
+  console.log(`FAIL  responsive.stale — Daemon PID ${stale.pid} auf Port ${PORT} laeuft noch; bitte beenden`)
+  process.exit(1)
+}
 if (!(await clearTmp())) {
   console.log(`FAIL  responsive.tmp_clean — ${TMP} ist gesperrt (EBUSY), fremder Daemon?`)
+  process.exit(1)
+}
+if (!fs.existsSync(chromium.executablePath())) {
+  console.log('FAIL  responsive.chromium — Chromium/Playwright fehlt')
   process.exit(1)
 }
 await mkdir(TMP, { recursive: true })
@@ -42,6 +65,23 @@ const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')
   stdio: 'ignore',
 })
 
+const stopServer = async () => {
+  server.kill()
+  await new Promise((resolve) => {
+    server.once('exit', resolve)
+    setTimeout(resolve, 2000)
+  })
+  if (server.exitCode === null) {
+    try { server.kill('SIGKILL') } catch {}
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+  const cleaned = await clearTmp()
+  if (!cleaned) {
+    console.log(`FAIL  responsive.tmp_clean — ${TMP} bleibt nach dem Kill gesperrt`)
+    failed += 1
+  }
+}
+
 let up = false
 for (let i = 0; i < 80 && !up; i += 1) {
   try { up = (await fetch(BASE + '/')).ok } catch {}
@@ -49,11 +89,11 @@ for (let i = 0; i < 80 && !up; i += 1) {
 }
 if (!up) {
   console.log('FAIL  responsive.server — Daemon nicht erreichbar')
-  server.kill()
+  await stopServer()
   process.exit(1)
 }
 
-const browser = await chromium.launch()
+let browser
 const probe = async (width, height) => {
   const page = await browser.newPage({ viewport: { width, height } })
   await page.goto(BASE, { waitUntil: 'domcontentloaded' })
@@ -87,6 +127,7 @@ const probe = async (width, height) => {
 }
 
 try {
+  browser = await chromium.launch()
   const mobile = await probe(390, 844)
   ok('responsive.mobile_signature',
     mobile.display !== 'none' &&
@@ -128,15 +169,8 @@ try {
       `scrollWidth=${desktop.scrollWidth} clientWidth=${desktop.clientWidth}`)
   }
 } finally {
-  await browser.close()
-  server.kill()
-  // Windows gibt die SQLite-Dateien erst nach dem Prozessende frei; ein
-  // einzelnes rm direkt nach kill scheitert mit EBUSY.
-  await new Promise((resolve) => {
-    server.once('exit', resolve)
-    setTimeout(resolve, 2000)
-  })
-  await clearTmp()
+  if (browser) { try { await browser.close() } catch {} }
+  await stopServer()
 }
 
 if (failed) {

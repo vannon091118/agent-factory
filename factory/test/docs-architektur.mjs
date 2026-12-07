@@ -5,10 +5,9 @@
 // Zeilenanker, Trace-Dichte) gegen den echten Baum. Rot heisst: Doku und Code
 // widersprechen sich — nicht: Code kaputt.
 //
-// Bewusst NICHT im Gate (factory/test/verify.mjs): dort haengen die
-// Erwartungszahlen EXPECTED/SELF_EXPECTED an einer festen Summe, und ein
-// zusaetzlicher Teil wuerde sie verschieben. Eigenstaendig:
-// `npm run test:docs`.
+// Laeuft als vorgeschalteter Doku-Check in `factory/test/verify.mjs`, zaehlt
+// aber nicht in EXPECTED/SELF_EXPECTED; die feste Summe bleibt unberuehrt.
+// Eigenstaendig: `npm run test:docs`.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -322,41 +321,41 @@ const ANKER = [
   [ROUTER, 127, 'export function providerCapacity'],
   [ROUTER, 179, 'export async function pickKey'],
   [ROUTER, 236, 'export async function observe'],
-  [ORCH, 40, 'configureJobQueue({'],
-  [ORCH, 44, 'const state = {'],
-  [ORCH, 45, 'contractSchema:'],
-  [ORCH, 47, 'dynamicRoles:'],
-  [ORCH, 48, 'roleModes:'],
-  [ORCH, 74, 'configureManager({'],
-  [ORCH, 77, 'configureRoleMode(state)'],
-  [ORCH, 78, 'configureApi(state)'],
-  [ORCH, 80, 'export async function init()'],
-  [ORCH, 83, 'state.contractSchema'],
-  [ORCH, 89, 'state.roleModes'],
-  [ORCH, 90, 'state.dynamicRoles'],
-  [ORCH, 162, 'Denker/Atomizer'],
-  [ORCH, 163, 'function heartbeat()'],
-  [ORCH, 205, 'Zyklus'],
-  [ORCH, 210, 'async function runJob(job)'],
-  [ORCH, 215, 'state.roleModes'],
-  [ORCH, 225, 'state.dynamicRoles'],
-  [ORCH, 839, '}'],
-  [ORCH, 841, 'async function pump()'],
-  [ORCH, 930, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
-  [ORCH, 932, 'export function status()'],
-  [ORCH, 936, 'export async function shutdown()'],
+  [ORCH, 47, 'configureJobQueue({'],
+  [ORCH, 51, 'const state = {'],
+  [ORCH, 52, 'contractSchema:'],
+  [ORCH, 54, 'dynamicRoles:'],
+  [ORCH, 55, 'roleModes:'],
+  [ORCH, 82, 'configureManager({'],
+  [ORCH, 85, 'configureRoleMode(state)'],
+  [ORCH, 86, 'configureApi(state)'],
+  [ORCH, 88, 'export async function init()'],
+  [ORCH, 91, 'state.contractSchema'],
+  [ORCH, 97, 'state.roleModes'],
+  [ORCH, 98, 'state.dynamicRoles'],
+  [ORCH, 185, 'Denker/Atomizer'],
+  [ORCH, 186, 'function heartbeat()'],
+  [ORCH, 231, 'Zyklus'],
+  [ORCH, 236, 'async function runJob(job)'],
+  [ORCH, 241, 'state.roleModes'],
+  [ORCH, 251, 'state.dynamicRoles'],
+  [ORCH, 867, '}'],
+  [ORCH, 932, 'async function pump()'],
+  [ORCH, 1107, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
+  [ORCH, 1109, 'export function status()'],
+  [ORCH, 1113, 'export async function shutdown()'],
   ['factory/lib/orchestrator/status.mjs', 15, 'Nichts hier umsortieren'],
   ['factory/lib/orchestrator/status.mjs', 16, 'export function statusFor(state)'],
   ['factory/lib/orchestrator/status.mjs', 17, 'modelConfig()'],
   ['factory/lib/trace.mjs', 13, 'export async function trace('],
   ['factory/lib/job-queue.mjs', 24, 'export function configureJobQueue('],
-  ['factory/lib/orchestrator/api.mjs', 22, 'export function configureApi('],
+  ['factory/lib/orchestrator/api.mjs', 26, 'export function configureApi('],
   ['factory/lib/patcher/apply.mjs', 14, 'export function applyBundle('],
   ['factory/lib/patcher/apply.mjs', 157, 'export function verifyBundle('],
-  ['factory/test/verify.mjs', 43, 'const EXPECTED = {'],
-  ['factory/test/verify.mjs', 78, 'docker:'],
-  ['factory/test/verify.mjs', 85, 'const SELF_EXPECTED'],
-  ['factory/test/verify.mjs', 212, "run('e2e', 'e2e.mjs'"],
+  ['factory/test/suites.mjs', 14, 'const EXPECTED = {'],
+  ['factory/test/suites.mjs', 61, 'docker:'],
+  ['factory/test/suites.mjs', 67, 'const SELF_EXPECTED'],
+  ['factory/test/suites.mjs', 134, "'e2e'"],
 ]
 const anchorFaults = []
 for (const [rel, line, needle] of ANKER) {

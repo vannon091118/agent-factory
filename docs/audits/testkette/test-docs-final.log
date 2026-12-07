@@ -1,0 +1,19 @@
+
+> agent-factory@0.2.0 test:docs
+> node factory/test/docs-architektur.mjs
+
+PASS  docs.module_count — 81 Module
+PASS  docs.ui_modules — 16 UI-Module
+PASS  docs.entries — 5 Einstiege: benchmark-weights.mjs, mcp.mjs, patch.mjs, report-weights.mjs, server.mjs
+PASS  docs.imports_resolve — 81 Module, keine toten Importe
+PASS  docs.import_cycles — 81 Knoten, 0 statische Zyklen
+PASS  docs.dynamic_imports — 8 dynamische Lazy-Kanten
+PASS  docs.sizes — 3 Groessenangaben
+PASS  docs.release_sizes — Release-Groessen stimmen (345 + 296/173/90/101)
+PASS  docs.size_prose — 8 Prosa-Groessenangaben
+PASS  docs.orchestrator_size — 926 Zeilen orchestrator.mjs
+PASS  docs.orchestrator_blocks — 6 Bloecke mit Start, Ende und Anzahl
+PASS  docs.anchors — 56 Anker mit Sollinhalt
+PASS  docs.anchor_sweep — 25 Anker im Text loesen auf
+PASS  docs.runjob_traces — 25 Trace-Aufrufe in runJob 205–834
+Doku-Anker gruen: docs/ARCHITEKTUR.md passt zum Baum (81 Module, 16 UI-Module, 5 Einstiege).

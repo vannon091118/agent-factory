@@ -177,8 +177,9 @@ async function waitJob(id) {
 }
 
 try {
-  if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon startet nicht:\n${log.slice(-2000)}`)
-  ok('approve.daemon_health', true, `port ${PORT}`)
+  const healthy = await waitFor(`${BASE}/api/health`)
+  ok('approve.daemon_health', healthy, `port ${PORT}`)
+  if (!healthy) throw new Error(`Daemon startet nicht:\n${log.slice(-2000)}`)
 
   const seeded = await call('/api/config/models', { method: 'POST', body: { provider: 'agnes', model: 'agnes-2.0-flash', pool: true } })
   ok('approve.pool_seeded', seeded.status === 200, String(seeded.status))
