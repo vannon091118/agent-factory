@@ -17,15 +17,12 @@ const README = path.join(HERE, '..', '..', 'README.md')
 const CHECK = process.argv.includes('--check')
 
 const CHAPTERS = [
-  { n: '01', slug: '01-idee', title: 'Die Idee', kicker: 'WARUM ES DAS GIBT' },
-  { n: '02', slug: '02-betrieb', title: 'Der Betrieb', kicker: 'VON AUFTRAG BIS IDLE' },
-  { n: '03', slug: '03-hausordnung', title: 'Die Hausordnung', kicker: 'WER DARF WAS' },
-  { n: '04', slug: '04-maschinenraum', title: 'Maschinenraum', kicker: 'MODELLE, ROUTEN, KEYS' },
   { n: '05', slug: '05-start', title: 'Start und Käfig', kicker: 'HOCHFAHREN, EINSPERREN' },
-  { n: '06', slug: '06-beweise', title: 'Benutzung und Beweise', kicker: 'LEITSTAND, API, TESTS' },
   { n: '07', slug: '07-grenzen', title: 'Grenzen', kicker: 'WAS HIER NICHT PASSIERT' },
   { n: '08', slug: '08-orientierung', title: 'Orientierung', kicker: 'WO WAS LIEGT' },
 ]
+
+const CHARACTER_BANNERS = ['vannon', 'shinon', 'lhytaria', 'lillith', 'jenova']
 
 // Der Titel muss auch auf einem 375-px-Handy lesbar bleiben: 50 px bei 1600 px
 // Breite sind dort rund 12 px, 35 px waeren ein grauer Schmierfilm.
@@ -96,7 +93,23 @@ if (CHECK) {
   }
   for (const ref of refs) {
     if (!CHAPTERS.some((chapter) => `${chapter.slug}.svg` === ref)) {
-      problems.push(`README referenziert unbekanntes Banner: docs/banners/${ref}`)
+      problems.push(`README referenziert unbekanntes Kapitel-SVG: docs/banners/${ref}`)
+    }
+  }
+
+  const characterRefs = new Set([...readme.matchAll(/docs\/banners\/characters\/([A-Za-z0-9._-]+\.webp)/g)].map((match) => match[1]))
+  for (const name of CHARACTER_BANNERS) {
+    const file = `${name}.webp`
+    if (!characterRefs.has(file)) problems.push(`README referenziert docs/banners/characters/${file} nicht`)
+    try {
+      readFileSync(path.join(HERE, 'characters', file))
+    } catch {
+      problems.push(`fehlt: docs/banners/characters/${file}`)
+    }
+  }
+  for (const ref of characterRefs) {
+    if (!CHARACTER_BANNERS.some((name) => `${name}.webp` === ref)) {
+      problems.push(`README referenziert unbekanntes Charakterbanner: docs/banners/characters/${ref}`)
     }
   }
   if (!readme.includes('docs/banners/hero.webp')) problems.push('README referenziert hero.webp nicht')

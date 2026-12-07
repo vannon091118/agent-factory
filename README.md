@@ -36,7 +36,7 @@
 > Persistenz: SQLite. Bedienung: Web-Leitstand, HTTP API und MCP über stdio.
 
 <p align="center">
-  <img src="docs/banners/01-idee.svg" alt="Kapitel 01: Die Idee" width="100%">
+  <img src="docs/banners/characters/vannon.webp" alt="Vannon, Solo Developer. Vision, Entwicklung und Verantwortung." width="100%">
 </p>
 
 ## Was FACTORY ist
@@ -71,7 +71,7 @@ Der zentrale Unterschied liegt zwischen einer behaupteten Rolle und einer durchg
 Das ist kein universeller Framework-Benchmark. Die Tabelle beschreibt konkrete Runtime-Mechanismen und keine behauptete Überlegenheit gegenüber ungeprüften Fremdsystemen.
 
 <p align="center">
-  <img src="docs/banners/02-betrieb.svg" alt="Kapitel 02: Der Betrieb" width="100%">
+  <img src="docs/banners/characters/shinon.webp" alt="Shinon, Orchestratorin. Planung, Delegation und Überblick." width="100%">
 </p>
 
 ## Wie die Arbeit durch FACTORY läuft
@@ -153,7 +153,7 @@ Sobald der alte Lauf terminal ist, reiht der Heartbeat die Stufe unter der neuen
 > „Er wartet. Das ist ein Unterschied. Wir haben ihm eine Nachricht hinterlassen.“
 
 <p align="center">
-  <img src="docs/banners/03-hausordnung.svg" alt="Kapitel 03: Die Hausordnung" width="100%">
+  <img src="docs/banners/characters/lhytaria.webp" alt="Lhytaria, Edit-Expertin. Präzise Umsetzung und kontrollierte Änderungen." width="100%">
 </p>
 
 ## Die Hausordnung
@@ -202,7 +202,7 @@ Vor einem normalen Modellaufruf vergleicht die Runtime Aufgabe und Kontext mit g
 Ein Skill-Outjob ist ein eigener, mit dem Ursprungsjob verknüpfter Queue-Job. Er liest Auftrag, Ergebnis, Agenten-Ledger, Skills und Session-Notizen und kann genau einen Skill samt Triggern, Direktive und Animation erstellen oder verbessern. Er ist read-only und wird nicht als normale Agenten- oder Modellleistung gewertet. Automatische Auslösung ist standardmäßig deaktiviert; ein fertiger Auftrag kann bewusst über **„Skill aus letzter Arbeit veredeln“** im Agenten-Drawer weitergegeben werden. Optional lässt sich die automatische Erzeugung global über `FACTORY_SKILL_OUTJOB=1` oder pro Session über `skillOutjob: true` aktivieren. Die manuelle Route lautet `POST /api/jobs/:jobId/skill-outjob`; `{"force":true}` stößt einen bereits erledigten Outjob bewusst erneut an.
 
 <p align="center">
-  <img src="docs/banners/04-maschinenraum.svg" alt="Kapitel 04: Maschinenraum" width="100%">
+  <img src="docs/banners/characters/lillith.webp" alt="Lillith, The Evil Rein. Adversarial Review und Risikoprüfung." width="100%">
 </p>
 
 ## Model Router und Provider-Pools
@@ -331,7 +331,7 @@ Testläufe erhalten eine bereinigte Workspace-Kopie ohne `.env`, Secrets, Git-Hi
 > Docker begrenzt den Containerprozess. Es schützt nicht den Host vor anderen Prozessen, denen der Betreiber selbst Schreibrechte gibt. Der Daemon bindet standardmäßig an Loopback. Bei einer exponierten Bindung verlangt er einen Token; Wildcard-Bindings werden abgewiesen. Lokale Token-Pflicht lässt sich gesondert aktivieren. Eine öffentliche Freigabe ohne passende Authentifizierung und Netzbegrenzung ist keine Betriebsart.
 
 <p align="center">
-  <img src="docs/banners/06-beweise.svg" alt="Kapitel 06: Benutzung und Beweise" width="100%">
+  <img src="docs/banners/characters/jenova.webp" alt="Jenova, Crosschecker. Unabhängiger Abgleich von Evidenz und Ergebnissen." width="100%">
 </p>
 
 ## Der Leitstand: Living Agent Workspace
@@ -526,7 +526,7 @@ Kurz gesagt: FACTORY organisiert Agentenarbeit, hält Zustände fest, setzt Rech
 - [Der Gewichts-Benchmark](docs/benchmarks/weights-benchmark.md) — drei serielle Proben mit echten Jobs: was sich durch Kalibrierung geändert hat und was nicht.
 - [Die offene Arbeit](todo.md) — was noch fehlt, der aktuelle Messstand und die ehrlichen Grenzen.
 - [Die Meilensteine](MILESTONES.md) — abgeschlossene Aufträge, Belege und die Chronologie als retrospektive Roadmap.
-- [Die Kapitel-Banner](docs/banners/build.mjs) — eine Tabelle, ein Template, alle Trenner. Die SVGs sind Generat-Ausgaben; nicht von Hand editieren. `node docs/banners/build.mjs --check` schlägt an, wenn README und Kapiteltabelle auseinanderlaufen.
+- [Die README-Banner](docs/banners/build.mjs) — drei Kapiteltrenner bleiben generierte SVGs; fünf Charakterbanner liegen statisch unter `docs/banners/characters/`. `node docs/banners/build.mjs --check` prüft beide Gruppen gegen die README und meldet fehlende oder verwaiste Referenzen.
 - [Die Architektur-Landkarte](docs/ARCHITEKTUR.md) — Modulgrenzen, Abhängigkeiten, Zuständigkeiten und geprüfte Code-Referenzen.
 
 ---
