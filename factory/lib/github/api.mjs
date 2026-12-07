@@ -59,6 +59,7 @@ export async function repoInfo(fullName, { token, fetchImpl } = {}) {
 // Seiten sind die Obergrenze; wer mehr hat, sucht im Browser.
 export async function listRepos({ token, fetchImpl, pages = 5 } = {}) {
   const out = []
+  let truncated = false
   for (let page = 1; page <= pages; page += 1) {
     const batch = await githubRequest(`/user/repos?per_page=100&sort=updated&page=${page}`, { token, fetchImpl })
     if (!Array.isArray(batch) || !batch.length) break
@@ -73,6 +74,8 @@ export async function listRepos({ token, fetchImpl, pages = 5 } = {}) {
       })
     }
     if (batch.length < 100) break
+    // Fuenf volle Seiten koennen mehr sein; das gehoert gesagt, nicht gekappt.
+    if (page === pages) truncated = true
   }
-  return out
+  return { repos: out, truncated }
 }

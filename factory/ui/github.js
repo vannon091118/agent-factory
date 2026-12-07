@@ -24,7 +24,7 @@ export function githubSection() {
 function repoRow(repo) {
   return '<div class="hist-row gh-repo" data-id="' + esc(repo.id) + '">' +
     '<b>' + esc(repo.fullName) + '</b>' +
-    '<span class="meta" title="' + esc(repo.clone) + '">' + esc(repo.clone) + '</span>' +
+    '<span class="meta">' + esc(repo.defaultBranch) + ' · verbunden</span>' +
     '<div class="cfgrow">' +
       '<input class="gh-branch" placeholder="Branch fuer Worktree" autocomplete="off">' +
       '<button class="gh-add">Worktree</button>' +
@@ -83,6 +83,7 @@ async function loadAvailable() {
         ? '<span class="meta">verbunden</span>'
         : '<button class="gh-connect-repo" data-name="' + esc(repo.fullName) + '">verbinden</button>') +
       '</div>').join('') || '<p class="meta">Keine Repositories sichtbar.</p>'
+    if (data.truncated) box.innerHTML += '<p class="meta">Liste bei 500 Repositories gekappt.</p>'
   } catch (error) {
     box.innerHTML = ''
     showError(error, 'Repository-Liste')

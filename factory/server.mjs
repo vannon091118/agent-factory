@@ -45,7 +45,7 @@ import { progressionSnapshot, agentProgression } from './lib/progression.mjs'
 import { fuseAgentSkills, setAgentAutoFuse } from './lib/skills.mjs'
 import { oauthConfig, requireConfig, newState, authorizeUrl, exchangeCode } from './lib/github/oauth.mjs'
 import {
-  putState, takeState, saveConnection, dropConnection, connection, connectionToken, removeRepo,
+  putState, takeState, saveConnection, dropConnection, connection, connectionToken, removeRepo, repoById,
 } from './lib/github/store.mjs'
 import { whoami, listRepos as githubListRepos } from './lib/github/api.mjs'
 import {
@@ -633,7 +633,6 @@ async function handle(req, res) {
       connected: Boolean(conn),
       login: conn?.login || null,
       connectedAt: conn?.connected_at || null,
-      scopesGranted: conn?.scopes || '',
       repos: connectedRepos(),
     })
   }
@@ -681,10 +680,11 @@ async function handle(req, res) {
   if (route === '/api/github/repos' && req.method === 'GET') {
     const token = connectionToken()
     if (!token) throw Object.assign(new Error('GitHub ist nicht verbunden'), { code: 'github_unauthorized' })
-    const available = await githubListRepos({ token })
+    const { repos: available, truncated } = await githubListRepos({ token })
     const linked = new Set(connectedRepos().map((repo) => repo.fullName))
     return json(res, 200, {
       repos: available.map((repo) => ({ ...repo, connected: linked.has(repo.fullName) })),
+      truncated,
     })
   }
 
@@ -711,10 +711,13 @@ async function handle(req, res) {
 
   const githubRepo = route.match(/^\/api\/github\/repos\/([^/]+)$/)
   if (githubRepo && req.method === 'DELETE') {
-    const repo = removeRepo(decodeURIComponent(githubRepo[1]))
+    const repo = repoById(decodeURIComponent(githubRepo[1]))
+    // Erst die Dateien, dann die Zeile: schlaegt das Loeschen fehl, bleibt das
+    // Repo sichtbar, statt als "weg" zu gelten und Dateien zu hinterlassen.
     // Entfernen der Dateien ist eine eigene Entscheidung, kein Nebeneffekt
     // von "Verbindung loesen".
     if (url.searchParams.get('remove') === '1') await removeRepoFiles(repo)
+    removeRepo(repo.id)
     return json(res, 200, { removed: repo.id, repos: connectedRepos() })
   }
 

@@ -329,13 +329,13 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/config/models` | `{provider?, model, contextWindow?, maxOutputTokens?, priceIn?, priceOut?, free?, weight?, pool?}` — Modell manuell anlegen, per `pool: true` in den Pool legen oder Gewicht aendern. Gewicht > 0 auf einem Kandidaten wählt ihn aus; Gewicht 0 pausiert ein Pool-Modell |
 | `POST /api/config/models/remove` | `{provider?, model}` — nimmt aus dem Pool, der Katalog-Eintrag mit Preis/Kontext bleibt; auch ein Template-Modell wird normal entfernt und kann per `+ Pool` wieder ausgewaehlt werden |
 | `GET /api/status` | enthält `heartbeatAt`, `heartbeatAgeMs` und `statuses` |
-| `GET /api/github/status` | OAuth konfiguriert?, Login, verbundene Repositories (ohne Token) |
+| `GET /api/github/status` | OAuth konfiguriert?, Login, verbundene Repositories (ohne Token, ohne Host-Pfade) |
 | `POST /api/github/oauth/start` | Authorize-URL mit Single-Use-State; 409, wenn `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` fehlen |
 | `GET /api/github/oauth/callback` | HTML-Seite; tauscht den Code serverseitig und speichert das Konto |
 | `POST /api/github/logout` | Verbindung lösen (Klone und Worktrees bleiben) |
-| `GET /api/github/repos` | Repositories des Kontos mit `connected`-Markierung |
+| `GET /api/github/repos` | Repositories des Kontos mit `connected`-Markierung; `truncated: true` ab 500 statt stillem Kappen |
 | `POST /api/github/repos/connect` | `{fullName}` — klont nach `data/github/repos/<owner>__<repo>`, idempotent |
-| `DELETE /api/github/repos/:id` | Verbindung lösen; `?remove=1` entfernt auch den Klon |
+| `DELETE /api/github/repos/:id` | Verbindung lösen; `?remove=1` entfernt Klon und Worktrees (erst Dateien, dann die Zeile) |
 | `GET /api/github/repos/:id/worktrees` | Worktrees des Klons (`git worktree list --porcelain`) |
 | `POST /api/github/repos/:id/worktrees` | `{branch, create?}` — `git worktree add` unter `data/github/worktrees/...` |
 | `DELETE /api/github/repos/:id/worktrees?path=` | Worktree entfernen, nur innerhalb des Worktree-Verzeichnisses |

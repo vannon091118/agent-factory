@@ -18,7 +18,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 934 | HTTP-Daemon, statische UI, `/api/*` |
+| `factory/server.mjs` | 937 | HTTP-Daemon, statische UI, `/api/*` |
 | `factory/mcp.mjs` | 371 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -32,7 +32,7 @@ Route-Tabelle: `/api/health` `server.mjs:311`, `/api/runs` `:321`,
 `/api/status` `:325`, `/api/workspaces` `:329`, `/api/agents` `:341`/`:345`,
 `/api/patches` `:358`, `/api/routing` `:419`, `/api/model-scores` `:423`,
 `/api/capabilities` `:436`, `/api/sessions` `:448`; GitHub-Konnektor
-`server.mjs:596`–`:661`. Geschützte Lese-Routen: `server.mjs:247`.
+`server.mjs:596`–`:689`. Geschützte Lese-Routen: `server.mjs:247`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.

@@ -108,18 +108,16 @@ export async function connectRepo(fullName, { fetchImpl, root, token, allowFileU
   return { ...saveRepo({ fullName: name, defaultBranch: info.defaultBranch, localPath }), existing: false }
 }
 
+// Keine Host-Pfade in der API: die UI braucht den Namen, nicht das
+// Dateisystem. Worktree-Pfade sind die Ausnahme, weil sie die ID zum
+// Entfernen sind — sie liegen aber immer unter dem Datenverzeichnis.
 export function connectedRepos() {
-  return listRepos().map((repo) => {
-    const paths = repoPaths(repo)
-    return {
-      id: repo.id,
-      fullName: repo.full_name,
-      defaultBranch: repo.default_branch,
-      connectedAt: repo.connected_at,
-      clone: paths.clone,
-      worktreesRoot: paths.worktrees,
-    }
-  })
+  return listRepos().map((repo) => ({
+    id: repo.id,
+    fullName: repo.full_name,
+    defaultBranch: repo.default_branch,
+    connectedAt: repo.connected_at,
+  }))
 }
 
 function parseWorktrees(text) {

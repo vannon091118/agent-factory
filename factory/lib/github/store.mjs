@@ -8,11 +8,11 @@ import { badRequest, conflict, notFound } from '../domain/errors.mjs'
 
 // Eigener Zweig unter dem Datenverzeichnis: Klone und Worktrees sind
 // Wegwerf-Material des Daemons, kein Teil des Projekts.
-export const GITHUB_ROOT = path.join(DATA_DIR, 'github')
+const GITHUB_ROOT = path.join(DATA_DIR, 'github')
 export const REPOS_ROOT = path.join(GITHUB_ROOT, 'repos')
 export const WORKTREES_ROOT = path.join(GITHUB_ROOT, 'worktrees')
 
-export const FULL_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/
+const FULL_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/
 // `..`, `//`, ein fuehrender Punkt oder Strich und ein `.lock`-Ende sind keine
 // Branch-Namen, sondern Pfad- und Ref-Tricks. Git wuerde sie teils annehmen;
 // der Konnektor tut es nicht.

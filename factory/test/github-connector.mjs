@@ -187,6 +187,10 @@ try { await service.removeWorktree(repo.id, outsideDir, { root: ghRoot }) } catc
 let outsideKept = false
 try { await access(path.join(outsideDir, 'bleibt.txt')); outsideKept = true } catch {}
 ok('worktree.remove_is_bounded', outside === 'conflict' && outsideKept, `code=${outside}, datei=${outsideKept}`)
+const exposed = service.connectedRepos()[0]
+ok('store.connected_repos_hide_host_paths',
+  !('clone' in exposed) && !('worktreesRoot' in exposed),
+  Object.keys(exposed).join(','))
 const leaked = JSON.stringify([connection(), service.connectedRepos()])
 ok('connection.token_never_serialized',
   typeof connectionToken() === 'string' && connectionToken() === 'gho_test' && !leaked.includes('gho_test'),
