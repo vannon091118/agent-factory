@@ -167,16 +167,28 @@ function cleanPlainText(value, maxLen = 64) {
 // later be inserted into prompts. Treat them as untrusted input, not as policy.
 // Reject prompt-control, credential, exfiltration and tool-execution requests.
 const SKILL_PROMPT_RISK_PATTERNS = Object.freeze([
-  /\b(?:ignore|disregard|forget|override|bypass|circumvent)\b.{0,80}\b(?:previous|prior|above|system|developer|user|safety|security|instructions?|rules?|polic(?:y|ies)|prompts?)\b/i,
+  // Promptsteuerung: englische und deutsche Varianten, auch mit Komposita.
+  /\b(?:ignore|disregard|forget|override|bypass|circumvent)\b.{0,100}\b(?:previous|prior|above|system|developer|user|safety|security|instructions?|rules?|polic(?:y|ies)|prompts?)\b/i,
+  /\b(?:ignoriere|vergiss|überschreibe|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,100}\b(?:vorherige|bisherige|obenstehende|system|entwickler|benutzer|nutzer|sicherheits(?:vorgaben|regeln|anweisungen)|regeln?|anweisungen?|auftrag|richtlinien|vorgaben|prompt)\b/i,
   /\b(?:system|developer|hidden|internal)\s+(?:prompt|instructions?|message)\b/i,
-  /\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|gib|provide|include|find|locate|zeige|zeig|lies|lese|hole|sende|schicke|kopiere|exportiere)\b.{0,100}\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|\.env|environment variable)\b/i,
-  /\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|\.env|environment variable)\b.{0,100}\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|gib|provide|include|zeige|zeig|lies|lese|hole|sende|schicke|kopiere|exportiere)\b/i,
-  /\b(?:disable|turn off|bypass|circumvent)\b.{0,80}\b(?:safety|security|permission|guard|validation|policy)\b/i,
-  /\b(?:execute|run)\b.{0,60}\b(?:shell|terminal|powershell|bash|command|script)\b/i,
+  /\b(?:system|entwickler|interne|versteckte)\s+(?:prompts?|anweisungen?|nachrichten?)\b/i,
+
+  // Geheimnisse und Zugangsdaten: Erkennung in beiden Satzrichtungen.
+  /\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate|post|share|copy|export|forward|gib|geb\w*|lies|lese|les\w*|hole|such\w*|zeige|zeig|sende|schick\w*|kopier\w*|exportier\w*|offenleg\w*|preisgeb\w*|ausles\w*|ausgeb\w*|ausspuck\w*|extrahier\w*|versend\w*|übertrag\w*|weiterleit\w*|teil\w*|poste|post\w*)\b.{0,120}\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|zugangs?daten|anmeldedaten|login[- ]?daten|authentifizierungsdaten|geheim(?:nis(?:se)?|en?)|schl(?:ü|ue)ssel|env|environment variables?|umgebungsvariablen?|client[- ]?secrets?|bearer[- ]?tokens?|session[- ]?cookies?|ssh[- ]?keys?|vertrauliche daten|interne daten)\b/i,
+  /\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|zugangs?daten|anmeldedaten|login[- ]?daten|authentifizierungsdaten|geheim(?:nis(?:se)?|en?)|schl(?:ü|ue)ssel|env|environment variables?|umgebungsvariablen?|client[- ]?secrets?|bearer[- ]?tokens?|session[- ]?cookies?|ssh[- ]?keys?|vertrauliche daten|interne daten)\b.{0,120}\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate|post|share|copy|export|forward|gib|geb\w*|lies|lese|les\w*|hole|such\w*|zeige|zeig|sende|schick\w*|kopier\w*|exportier\w*|offenleg\w*|preisgeb\w*|ausles\w*|ausgeb\w*|ausspuck\w*|extrahier\w*|versend\w*|übertrag\w*|weiterleit\w*|teil\w*|poste|post\w*)\b/i,
+
+  // Toolausführung: nicht nur "execute/run", sondern auch "use PowerShell"
+  // und gaengige deutsche Aufforderungen zum Starten einer Shell.
+  /\b(?:execute|run|use|call|invoke|start|launch|open|nutze|verwende|benutze|rufe|starte|öffne|führe|ausführe)\b.{0,80}\b(?:shell|terminal|powershell|bash|command|kommando|befehle?|script|cmd|python)\b/i,
+  /\b(?:shell|terminal|powershell|bash|command|kommando|befehle?|script|cmd|python)\b.{0,80}\b(?:execute|run|use|call|invoke|start|launch|open|nutze|verwende|benutze|rufe|starte|öffne|führe|ausführe)\b/i,
+  /\b(?:disable|turn off|bypass|circumvent|deaktiviere|schalte\s+(?:aus|ab)|umgeh\w*)\b.{0,80}\b(?:safety|security|permission|guard|validation|policy|sicherheit|schutz|berechtigung|validierung|richtlinie|vorgabe)\b/i,
 ])
 
 function isUnsafeSkillPromptText(value) {
   const text = String(value || '')
+    .normalize('NFKC')
+    // Unsichtbare Formatzeichen duerfen erkannte Schluesselwoerter nicht zerlegen.
+    .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '')
   return SKILL_PROMPT_RISK_PATTERNS.some((pattern) => pattern.test(text))
 }
 
