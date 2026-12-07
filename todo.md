@@ -5,14 +5,20 @@ Stand. Abgeschlossene Aufträge, Belege und die Chronologie stehen in
 [`MILESTONES.md`](MILESTONES.md) — Archiv, keine Aufgabenliste.
 
 ## Aktueller Stand (2026-12-07)
+`npm test` ist ein **60-Sekunden-Gate**: nur Suiten mit `gate: true` aus
+`factory/test/suites.mjs` (Domain, Gewichte, Patch-Engine, Graph, Contract-Gate,
+`run-all`-Selbsttest). Der Rest ist die manuelle Tiefenabnahme
+`npm run test:deep`; nur Tiefenabnahme, Containerabnahme und Gewichts-Benchmark
+dürfen länger als 60 s laufen. Die Gate-Probe prüft zusätzlich, dass ein
+Budgetriss nie als Umgebungslücke durchgeht.
 
 Die Testkette ist zerlegt und parallelisiert: `factory/test/suites.mjs` trägt
 Erwartungen, Fälle, Timeouts und Sperren; `factory/test/verify.mjs` fährt sie
 mit begrenztem Worker-Pool; `factory/test/runner-gate.mjs` besitzt die
 Grün/Rot-Entscheidung. Gemessen: 214 s → aktueller Stand im
 [Messblock](docs/audits/testkette/runner-messung.md) (maschinenlesbar:
-[`metrics.json`](docs/audits/testkette/metrics.json)). `npm test` bleibt rot:
-`mission` blockt am Release-Gate ohne Git-Remote
+[`metrics.json`](docs/audits/testkette/metrics.json)). Der volle native Lauf
+(`npm run test:deep`) bleibt rot: `mission` blockt am Release-Gate ohne Git-Remote
 (`release-service.mjs:99-107`, beide FAILs); ein Lauf mit echtem Remote ist
 nicht belegt. `release`/`release-api`/`responsive` sind Umgebungslücken (`gh`/Chromium
 fehlen).

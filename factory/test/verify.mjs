@@ -2,6 +2,17 @@
 // faehrt sie mit einem begrenzten Worker-Pool. Jeder Teil behaelt seine eigene
 // Erwartung; eine globale Summe besitzt die Teile nicht.
 //
+// Testzeit-Regel: `npm test` ist das **Gate** und bleibt unter 60 Sekunden.
+// Es laufen nur Suiten mit `gate: true` — jeder Teil mit eigenem Deckel, das
+// ganze Gate mit Gesamtbudget (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS` in
+// `suites.mjs`). Ein gerissenes Budget ist ein namentlicher FAIL
+// (`GATE fail: testzeit`), kein stilles Kuerzen. Alles, was Daemon, echtes HTTP,
+// Git-Remotes oder Chromium braucht, ist die manuelle Tiefenabnahme
+// `npm run test:deep` (`--deep`): sie faehrt alle nativen Teile inklusive
+// Rotation und hat bewusst kein 60-s-Budget. Containerabnahme und
+// Gewichts-Benchmark sind ebenfalls manuell — das sind die einzigen Laeufe, die
+// laenger als 60 Sekunden dauern duerfen.
+//
 // Die Docker-Nutzerfaelle laufen ueber den eigenen Befehl
 // (`npm run test:docker:all`, hier `--docker`; `--docker-only` faehrt nur die
 // Containerfaelle). GitHub Actions laufen auf diesem Account nicht; das
@@ -26,6 +37,8 @@ import {
   DOCKER_EMPTY_SUITE,
   NATIVE_SUITES,
   SELF_SUITES,
+  GATE_BUDGET_MS,
+  GATE_SUITE_LIMIT_MS,
 } from './suites.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -73,12 +86,20 @@ if (hookPath !== '.githooks') {
 }
 
 let failed = false
+// Tiefenabnahme: ausdruecklich angefordert, nie Teil des 60-s-Gates.
+const deep = argv.includes('--deep') || process.env.FACTORY_TEST_DEEP === '1'
+// Startzeit des Gates fuer das Gesamtbudget. Nur der Gate-Lauf wird gemessen.
+const START_MS = Date.now()
+const budgetBreaches = []
 const wantsDocker = argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
 // Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
 const dockerOnly = argv.includes('--docker-only')
 // Fuer die Zusammenfassung zaehlt jeder Docker-Modus, auch der reine.
 const ranDocker = wantsDocker || dockerOnly
-const part = (value, expected) => (dockerOnly ? 'skip' : `${value}/${expected}`)
+// Was in diesem Lauf absichtlich nicht dran war, heisst `skip` und nicht `0`:
+// eine Null waere eine Behauptung ueber einen Test, der nie lief.
+let ranKeys = new Set()
+const part = (key, value, expected) => (dockerOnly || !ranKeys.has(key) ? 'skip' : `${value}/${expected}`)
 
 // Zaehler je Teil. `hooks` hat keine Summary-Spalte, braucht aber trotzdem einen
 // Key: ohne ihn wuerde ein PASS-Defizit in `shortfalls` uebersprungen und ein
@@ -327,11 +348,17 @@ function schedule(units, limit) {
   return [...units].sort((a, b) => (b.estMs || 0) - (a.estMs || 0) || a.index - b.index)
 }
 
+// Gate: nur Suiten mit `gate: true`, kein Rotationsblock. Tiefenabnahme: alles.
+// Der 60-s-Deckel gilt pro Teil nur im Gate; die Tiefenabnahme behaelt die
+// grosszuegigeren Timeouts aus `suites.mjs`, weil sie manuell gestartet wird.
 function nativeUnits() {
-  const suites = NATIVE_SUITES.map((suite, index) => ({
-    ...suite, kind: 'suite', index, label: suite.key,
+  const picked = deep ? NATIVE_SUITES : NATIVE_SUITES.filter((suite) => suite.gate)
+  const suites = picked.map((suite, index) => ({
+    ...suite,
+    timeoutMs: deep ? suite.timeoutMs : Math.min(suite.timeoutMs, GATE_SUITE_LIMIT_MS),
+    kind: 'suite', index, label: suite.key,
   }))
-  const rotation = ROTATION_CASES.map((caseId, index) => {
+  const rotation = (deep ? ROTATION_CASES : []).map((caseId, index) => {
     const env = { ...process.env, FACTORY_TEST_CASE: String(index) }
     delete env.FACTORY_TEST_CASE_ID
     return {
@@ -342,14 +369,27 @@ function nativeUnits() {
       index: suites.length + index,
     }
   })
-  const self = SELF_SUITES.map((suite, index) => ({
-    ...suite, kind: 'self', label: suite.key, index: suites.length + rotation.length + index,
+  const self = (deep ? SELF_SUITES : SELF_SUITES.filter((suite) => suite.gate)).map((suite, index) => ({
+    ...suite,
+    timeoutMs: deep ? suite.timeoutMs : Math.min(suite.timeoutMs, GATE_SUITE_LIMIT_MS),
+    kind: 'self', label: suite.key, index: suites.length + rotation.length + index,
   }))
   return [...suites, ...rotation, ...self]
 }
 
+const units = dockerOnly ? [] : nativeUnits()
+ranKeys = new Set(units.map((unit) => unit.key))
 if (!dockerOnly) {
-  await runPool(schedule(nativeUnits(), jobs), jobs)
+  await runPool(schedule(units, jobs), jobs)
+  const gateMs = Date.now() - START_MS
+  if (!deep && gateMs > GATE_BUDGET_MS) {
+    // Kein Testfehler und keine Umgebungsluecke: das Gate ist zu langsam.
+    // Genau dieser Riss soll sichtbar werden, statt sich in Timeouts zu
+    // verstecken, die niemand mehr liest.
+    budgetBreaches.push(`testzeit (${Math.round(gateMs / 1000)} s > ${GATE_BUDGET_MS / 1000} s)`)
+    failed = true
+    console.error(`Gate-Budget ${GATE_BUDGET_MS / 1000} s gerissen (${Math.round(gateMs / 1000)} s) — zu langsame Teile gehoeren in die Tiefenabnahme (npm run test:deep)`)
+  }
 }
 
 // 6. Docker-Nutzerfaelle: nur auf ausdruecklichen Wunsch (`--docker` bzw.
@@ -377,30 +417,60 @@ if (!wantsDocker && !dockerOnly) {
   if (counts.docker !== EXPECTED.docker) failed = true
 }
 
-console.log(`SUMMARY  domain=${part(counts.domain, EXPECTED.domain)} release=${part(counts.release, EXPECTED.release)} releaseApi=${part(counts.releaseApi, EXPECTED.releaseApi)} e2e=${part(counts.e2e, EXPECTED.e2e)} models=${part(counts.models, EXPECTED.models)} modelsUi=${part(counts.modelsUi, EXPECTED.modelsUi)} weights=${part(counts.weights, EXPECTED.weights)} fallback=${part(counts.fallback, EXPECTED.fallback)} keyless=${part(counts.keyless, EXPECTED.keyless)} cooldown=${part(counts.cooldown, EXPECTED.cooldown)} ledger=${part(counts.ledger, EXPECTED.ledger)} advance=${part(counts.contractAdvance, EXPECTED.contractAdvance)} gate=${part(counts.gate, EXPECTED.gate)} exhausted=${part(counts.exhausted, EXPECTED.exhausted)} orphan=${part(counts.missionOrphan, EXPECTED.missionOrphan)} cancel=${part(counts.cancelLedger, EXPECTED.cancelLedger)} provenance=${part(counts.routeProvenance, EXPECTED.routeProvenance)} releaseLock=${part(counts.releaseLock, EXPECTED.releaseLock)} auth=${part(counts.auth, EXPECTED.auth)} metrics=${part(counts.routingMetrics, EXPECTED.routingMetrics)} rpm=${part(counts.rpmWindow, EXPECTED.rpmWindow)} markers=${part(counts.missionMarkers, EXPECTED.missionMarkers)} jobInput=${part(counts.jobInput, EXPECTED.jobInput)} releaseApprove=${part(counts.releaseApprove, EXPECTED.releaseApprove)} patches=${part(counts.patches, EXPECTED.patches)} graph=${part(counts.graph, EXPECTED.graph)} patchesApi=${part(counts.patchesApi, EXPECTED.patchesApi)} rotation=${part(counts.rotation, EXPECTED.rotation)}`)
-console.log(`SUMMARY  sessionApi=${part(counts.sessionApi, EXPECTED.sessionApi)} idle=${part(counts.idleChannel, EXPECTED.idleChannel)} mission=${part(counts.mission, EXPECTED.mission)} delegation=${part(counts.delegation, EXPECTED.delegation)}`)
-console.log(`SUMMARY  jobContract=${part(counts.jobContract, EXPECTED.jobContract)} outbox=${part(counts.outbox, EXPECTED.outbox)} transitions=${part(counts.transitions, EXPECTED.transitions)} plan=${part(counts.plan, EXPECTED.plan)} inbox=${part(counts.inbox, EXPECTED.inbox)}`)
-console.log(`SUMMARY  context=${part(counts.contextLifecycle, EXPECTED.contextLifecycle)} recovery=${part(counts.recovery, EXPECTED.recovery)} scheduler=${part(counts.scheduler, EXPECTED.scheduler)} pumpGuard=${part(counts.pumpGuard, EXPECTED.pumpGuard)} schema=${part(counts.schema, EXPECTED.schema)} uiDrawer=${part(counts.uiDrawer, EXPECTED.uiDrawer)} uiErrors=${part(counts.uiErrors, EXPECTED.uiErrors)}`)
+// Spaltenlabels bleiben wie im alten Runner; nur die Werte wissen jetzt, ob ein
+// Teil in diesem Modus ueberhaupt laufen sollte (dann `skip` statt `0`).
+const SUMMARY_COLUMNS = [
+  ['domain', 'domain'], ['release', 'release'], ['releaseApi', 'releaseApi'], ['e2e', 'e2e'],
+  ['models', 'models'], ['modelsUi', 'modelsUi'], ['weights', 'weights'], ['fallback', 'fallback'],
+  ['keyless', 'keyless'], ['cooldown', 'cooldown'], ['ledger', 'ledger'], ['advance', 'contractAdvance'],
+  ['gate', 'gate'], ['exhausted', 'exhausted'], ['orphan', 'missionOrphan'], ['cancel', 'cancelLedger'],
+  ['provenance', 'routeProvenance'], ['releaseLock', 'releaseLock'], ['auth', 'auth'],
+  ['metrics', 'routingMetrics'], ['rpm', 'rpmWindow'], ['markers', 'missionMarkers'],
+  ['jobInput', 'jobInput'], ['releaseApprove', 'releaseApprove'], ['patches', 'patches'],
+  ['graph', 'graph'], ['patchesApi', 'patchesApi'], ['rotation', 'rotation'],
+]
+const SUMMARY_TAIL = [
+  ['sessionApi', 'sessionApi'], ['idle', 'idleChannel'], ['mission', 'mission'], ['delegation', 'delegation'],
+  ['jobContract', 'jobContract'], ['outbox', 'outbox'], ['transitions', 'transitions'], ['plan', 'plan'],
+  ['inbox', 'inbox'], ['context', 'contextLifecycle'], ['recovery', 'recovery'], ['scheduler', 'scheduler'],
+  ['pumpGuard', 'pumpGuard'], ['schema', 'schema'], ['uiDrawer', 'uiDrawer'], ['uiErrors', 'uiErrors'],
+]
+const column = ([label, key]) => `${label}=${part(key, counts[key], EXPECTED[key])}`
+console.log(`SUMMARY  ${SUMMARY_COLUMNS.map(column).join(' ')}`)
+console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
+if (!deep && !dockerOnly) {
+  const skipped = NATIVE_SUITES.filter((suite) => !suite.gate).length + ROTATION_CASES.length + 1
+  console.log(`SUMMARY  deep=skip (${skipped} Teile nur mit \`npm run test:deep\`) · Gate ${GATE_SUITE_LIMIT_MS / 1000}s/Teil, ${GATE_BUDGET_MS / 1000}s gesamt`)
+}
+console.log(`SUMMARY  time=${((Date.now() - START_MS) / 1000).toFixed(1)}s mode=${deep ? 'deep' : 'gate'}${ranDocker ? '+docker' : ''}`)
 console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
 // Erwartete native Summe = alle Teile, die ohne Docker laufen, plus die zwei
 // Selbsttests. Docker und Leer-Katalog sind ein eigener Block (SKIP ohne
 // `--docker`) und gehoeren deshalb NICHT in diese Summe.
-const nativeExpected = Object.entries(EXPECTED)
+// Erwartete Summe = genau die Teile, die in diesem Lauf dran waren. Docker und
+// Leer-Katalog sind ein eigener Block (SKIP ohne `--docker`) und gehoeren nie
+// in diese Summe. Im Docker-only-Modus bleibt die native Erwartung stehen,
+// damit `not_run` die absichtlich uebersprungenen Teile zeigt.
+const allNativeExpected = Object.entries(EXPECTED)
   .filter(([key]) => key !== 'docker' && key !== 'empty')
   .reduce((sum, [, value]) => sum + value, 0) + Object.values(SELF_EXPECTED).reduce((sum, value) => sum + value, 0)
+const nativeExpected = dockerOnly ? allNativeExpected : units.reduce((sum, unit) => sum + unit.expected, 0)
 // `not_run` macht die Luecke sichtbar, die vorher nur als Zahlenungleichheit
 // existierte (eine Suite, die abbricht, schreibt weniger PASS-Zeilen).
 const notRun = Math.max(0, nativeExpected - (counts.pass + counts.fail))
 console.log(`SUMMARY  native_expected=${nativeExpected} PASS=${counts.pass} FAIL=${counts.fail} not_run=${notRun}`)
 
+// Nur Teile, die in diesem Lauf dran waren, koennen zu kurz sein. Ein im Gate
+// absichtlich uebersprungener Tiefen-Teil ist kein Shortfall, sondern `skip`.
 const shortfalls = Object.keys(EXPECTED).filter((key) => key !== 'docker' && key !== 'empty' &&
-  Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
+  ranKeys.has(key) && Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
 const envGaps = shortfalls.filter((key) => gapFor(key)).map((key) => `${key} (${gapFor(key)})`)
 const hardShortfalls = shortfalls.filter((key) => !gapFor(key))
 const unexcused = [...failNames].filter((name) => !isExcusedGapFail(name, external))
 const decision = decideGate({
   failed, ranDocker, hardShortfalls, unexcused,
-  hardExit: [...hardExit], expectedMisses: [...expectedMisses], envGaps,
+  hardExit: [...hardExit], expectedMisses: [...expectedMisses], budgetBreaches,
+  envGaps,
 })
 if (decision.line) console.log(decision.line)
 process.exitCode = decision.failed ? 1 : 0

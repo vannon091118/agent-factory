@@ -260,7 +260,8 @@ Die Oberfläche fragt Status und Trace per Polling ab. Modellantworten streamen 
 ## Bevor du die Roboter losschickst: Tests
 
 ```bash
-npm test                       # native Verifikation und lokaler E2E-Lauf
+npm test                       # 60-Sekunden-Gate: schnelle, deterministische Teile
+npm run test:deep              # manuelle Tiefenabnahme: E2E, Rotation, Daemons, Browser
 npm run test:hooks              # Rollen, Pfade, Werkzeuge und Guards
 npm run test:routing            # Router, Matrix, Persistenz und Live-Pfad
 npm run test:models             # Modell-Pool: /models, Katalog/Auswahl, Gewicht, HTTP/Neustart
@@ -284,9 +285,10 @@ npm run pipeline:docker          # Container bauen, starten und Pipeline fahren
 > [!NOTE]
 > **Was ist tatsächlich geprüft? Stand: 06.12.2026, dieser Arbeitsbaum.**
 >
-> Ein Standardlauf mit dem parallelen Runner: `npm test` (Default 4 Worker) braucht
-> deutlich weniger als die **214 s** des alten seriellen Laufs. Die aktuelle
-> Wandzeit, die Totals, die Gate-Probe und das `GATE` stehen im
+> `npm test` ist das Gate und bleibt unter 60 Sekunden: es fährt nur Suiten mit
+> `gate: true` aus `factory/test/suites.mjs` (Default 4 Worker). Der volle native
+> Lauf ist `npm run test:deep`; dort steht auch die Rotation. Die aktuelle
+> Wandzeit des Volllaufs, die Totals, die Gate-Probe und das `GATE` stehen im
 > [Messblock](docs/audits/testkette/runner-messung.md); maschinenlesbar in
 > [`metrics.json`](docs/audits/testkette/metrics.json). `--jobs 1` fährt wieder
 > strikt sequenziell; die Grün/Rot-Entscheidung liegt in

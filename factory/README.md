@@ -523,16 +523,28 @@ Kein Netz, keine Provider-Keys.
 Evidenz/Ton, expliziten Commit/Push, die parallele Hintergrundarbeit, Autonomie auf
 Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem Remote.
 
-`npm test` läuft über `verify.mjs` und die Tabelle `factory/test/suites.mjs`.
-Die Tabelle definiert Einheiten, Suiten und Rotation; `verify.mjs` fährt sie in
-einem begrenzten Worker-Pool, Default 4 (`--jobs N`, `--jobs 1` = historische Reihenfolge, Env
-`FACTORY_TEST_JOBS`). Sperren verhindern Kollisionen: `e2e`+`patch-api` teilen eine
-Temp-Wurzel, `delegation-loop`+`release-api` beide Port 7814. Die neun
-Rotationsfälle laufen im Gate isoliert ohne Sperre, weil jeder Fall per
-`FACTORY_TEST_CASE` eigenen State, eigene DB und einen freien Port bekommt.
-Gemessen: 214 s seriell (historische Baseline); der aktuelle Stand steht im
+`npm test` ist das **60-Sekunden-Gate**. `verify.mjs` fährt aus der Tabelle
+`factory/test/suites.mjs` nur Suiten mit `gate: true` — Domain, Gewichte,
+Patch-Engine, Graph, Contract-Gate und der `run-all`-Selbsttest — in einem
+begrenzten Worker-Pool, Default 4 (`--jobs N`, `--jobs 1` = historische
+Reihenfolge, Env `FACTORY_TEST_JOBS`). Jeder Gate-Teil und das Gate selbst
+haben 60 s (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS`); ein Riss ist ein
+namentlicher FAIL (`GATE fail: testzeit`), kein stilles Kürzen und kein größerer
+Timeout per Aufruf. Was nicht ins Gate gehört, wird im `SUMMARY` als `skip`
+genannt, nicht als 0 verkauft.
+
+Alles andere ist die ausdrücklich manuelle Tiefenabnahme `npm run test:deep`
+(`verify.mjs --deep`): `e2e`, Modell-Pool inkl. Drawer-Code, die neun
+Rotationsfälle, Release-/Auth-/Session-/Delegationsstrecken, `hooks`,
+Missions-/Idle-Suiten, `job-input` und der Rotations-State-Selbsttest. Sie
+dauert Minuten und ist genau deshalb kein Gate. Dort laufen die Rotationsfälle
+isoliert ohne Sperre, weil jeder Fall per `FACTORY_TEST_CASE` eigenen State,
+eigene DB und einen freien Port bekommt; Sperren verhindern Kollisionen
+(`e2e`+`patch-api` teilen eine Temp-Wurzel, `delegation-loop`+`release-api`
+beide Port 7814). Der Volllauf-Messstand steht im
 [Messblock](../docs/audits/testkette/runner-messung.md) bzw. in
-[`metrics.json`](../docs/audits/testkette/metrics.json). Die Docker-Fälle laufen nur mit
+[`metrics.json`](../docs/audits/testkette/metrics.json). Nur Tiefenabnahme,
+Containerabnahme und Gewichts-Benchmark dürfen länger als 60 s laufen. Die Docker-Fälle laufen nur mit
 `--docker` bzw. `FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, wenn Docker da ist)
 als serieller Block. Ein roter E2E-Lauf
 verhindert den Rotationsfall nicht. Die Rotation zieht bei jedem Lauf einen von neun

@@ -15,6 +15,7 @@
     "test:prompt-plan": "node factory/test/prompt-plan.mjs",
     "pretest:native": "npm run test:docs",
     "test:native": "node factory/test/verify.mjs --docs-checked",
+    "test:deep": "node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/verify.mjs --docs-checked --deep",
     "test:exit-codes": "node factory/test/exit-codes.mjs",
     "test:edit-approval": "node factory/test/edit-approval.mjs",
     "test:edit-required": "node factory/test/edit-required.mjs",

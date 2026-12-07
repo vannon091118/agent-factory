@@ -1,9 +1,10 @@
 // Gate-Haertung: Evidenz ist ein Beleg, keine Laengenpruefung; Warnungen
 // schlagen ab den Abnahme-Stufen nach oben durch; wer delegiert, muss Scope
 // und Abnahme definieren. Reine Funktionen plus ein Temp-DB-Baum, kein Daemon.
-import { mkdtempSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
+import { removeTree } from './lib/tmp-cleanup.mjs'
 
 const dir = mkdtempSync(path.join(os.tmpdir(), 'factory-gate-'))
 process.env.FACTORY_DB = path.join(dir, 'gate.db')
@@ -11,7 +12,7 @@ process.env.FACTORY_WORKERS = '0'
 
 const { evidenceProblem } = await import('../lib/domain/contract.mjs')
 const { stageGate, treeState } = await import('../lib/mission.mjs')
-const { run } = await import('../lib/db.mjs')
+const { run, closeDb } = await import('../lib/db.mjs')
 
 const results = []
 const ok = (name, condition, detail = '') => {
@@ -132,7 +133,10 @@ try {
   })
   ok('tree.repair_still_counts_as_done', treeState('gate-repair-root', 'final-gate').failed === 0, 'replaces_job_id bleibt Reparatur')
 } finally {
-  rmSync(dir, { recursive: true, force: true })
+  // Ohne Close haelt SQLite die Datei; unter Windows/OneDrive scheitert das
+  // Loeschen dann mit EBUSY, und das Gate wird zufaellig rot.
+  closeDb()
+  await removeTree(dir)
 }
 
 const failed = results.filter((entry) => !entry.ok).length

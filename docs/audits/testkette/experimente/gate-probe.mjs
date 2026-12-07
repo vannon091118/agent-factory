@@ -197,4 +197,17 @@ check('gap_responsive_exact', () => {
   assert.equal(gapPassFloor('releaseApi', 3, { chromium: false }), null)
 })
 
+// u) Budgetriss ist kein Umgebungsfall: auch mit belegter Luecke bleibt das
+//    Gate rot, wenn es sein Zeitbudget gerissen hat. Ein zu langsames Gate ist
+//    ein Befund ueber das Gate, nicht ueber den Rechner.
+check('budget_breach_is_fatal', () => {
+  const result = decideGate({
+    failed: true, ranDocker: false,
+    hardShortfalls: [], unexcused: [], hardExit: [], expectedMisses: [],
+    budgetBreaches: ['testzeit (72 s > 60 s)'], envGaps: ['release (gh fehlt)'],
+  })
+  assert.equal(result.failed, true)
+  assert.match(result.line, /^GATE {4}fail: testzeit \(72 s > 60 s\)$/)
+})
+
 process.exitCode = failed ? 1 : 0

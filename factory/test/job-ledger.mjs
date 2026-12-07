@@ -2,12 +2,13 @@
 // Ergebnis; ein 429 ohne Job ist kein Lernergebnis. quality kommt aus dem
 // Job-Ergebnis, contractRejectRate ist eine eigene Dimension.
 import path from 'node:path'
-import { rm, mkdir } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
+import { removeTree } from './lib/tmp-cleanup.mjs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.job-ledger')
-await rm(TMP, { recursive: true, force: true })
+await removeTree(TMP)
 await mkdir(TMP, { recursive: true })
 process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
 process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
@@ -117,7 +118,7 @@ try {
 } finally {
   const { closeDb } = await import('../lib/db.mjs')
   closeDb()
-  await rm(TMP, { recursive: true, force: true })
+  await removeTree(TMP)
 }
 
 if (failed) process.exit(1)

@@ -58,3 +58,10 @@ factory/workspaces/edit/*
 
 # Lokaler Arbeitsplan der Control Plane: Arbeitsstand, kein Quellstand.
 docs/control-plane/PLAN.local.md
+
+# Temp-Wurzeln der Suiten (Laufzeit, kein Quellstand).
+factory/test/.routing-quota/
+factory/test/.job-input/
+factory/test/.job-ledger/
+factory/test/.mission-markers-test/
+factory/test/.mission-orphan-test/
