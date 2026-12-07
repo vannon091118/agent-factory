@@ -220,8 +220,21 @@ export function selectPromptParts(parts = [], budgetTokens = 0) {
   }))
   const plan = promptPlan(items, { budgetTokens: budget })
   const kept = new Set(plan.included.map((item) => item.id))
+  // Der Contract wird erzwungen, auch wenn sein Tier-Anteil nicht reicht.
+  // Dann muss er auch in `used` stehen — sonst zeigt der Report ein Budget,
+  // das nie eingehalten wurde, und `promptBudgetUse` schmeichelt sich selbst.
+  const forcedContract = plan.included.find((item) => item.id === 'contract') ? 0
+    : Number(items.find((item) => item.id === 'contract')?.tokens || 0)
   kept.add('contract')
-  return { budget, requested, plan, kept, dropped: plan.dropped, used: plan.used }
+  return {
+    budget,
+    requested,
+    plan,
+    kept,
+    dropped: plan.dropped,
+    used: plan.used + forcedContract,
+    forcedContractTokens: forcedContract,
+  }
 }
 
 // Baut den Systemprompt: P0 Contract, P1 Rollenauftrag, P2 Skills. `render`

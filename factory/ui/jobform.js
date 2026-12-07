@@ -153,7 +153,7 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
 
     $('close-session').addEventListener('click', async () => {
       const sessionId = $('session').value
-      if (!sessionId) { toast('Keine Session ausgewaehlt'); return }
+      if (!sessionId) { toast('Keine Session ausgewählt'); return }
       if (!confirm('Session schliessen? Die Notizen bleiben erhalten.')) return
       try {
         await api('/api/sessions/' + encodeURIComponent(sessionId) + '/close', { method: 'POST' })

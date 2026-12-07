@@ -81,6 +81,13 @@ ok('prompt.budget_counts', choice.budget === 400 && choice.plan.used === 300, `$
 const noBudget = selectPromptParts(synthetic, 0)
 ok('prompt.budget_unset_is_unlimited', noBudget.budget === Infinity && noBudget.dropped.length === 0, 'Budget 0 prueft nichts weg')
 
+// P0 wird erzwungen, auch wenn sein Tier-Anteil nicht reicht. Dann muss der
+// Contract in `used` stehen; sonst meldet der Report ein Budget, das nie galt.
+const forced = selectPromptParts(synthetic, 120)
+ok('prompt.budget_forced_contract_counted',
+  forced.kept.has('contract') && forced.forcedContractTokens === 100 && forced.used === 100,
+  `used=${forced.used} forced=${forced.forcedContractTokens} budget=${forced.budget}`)
+
 // Echter Rollenaufbau mit Budget: Skills fallen zuerst, P0 und P1 bleiben.
 const role = roles.includes('basher') ? 'basher' : roles[0]
 const def = await loadRole(role, 'normal', {})

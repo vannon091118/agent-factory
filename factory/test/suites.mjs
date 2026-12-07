@@ -26,7 +26,7 @@ export const EXPECTED = {
   cooldown: 4,
   ledger: 11,
   contractAdvance: 8,
-  gate: 26,
+  gate: 30,
   exhausted: 8,
   missionOrphan: 10,
   cancelLedger: 8,
@@ -40,13 +40,14 @@ export const EXPECTED = {
   releaseApprove: 13,
   sessionApi: 32,
   idleChannel: 44,
-  mission: 29,
+  mission: 30,
   jobContract: 17,
   outbox: 15,
   transitions: 15,
   plan: 32,
   uiDrawer: 18,
-  uiErrors: 5,
+  uiErrors: 7,
+  controlPlaneE2e: 13,
   schema: 8,
   contextLifecycle: 18,
   recovery: 18,
@@ -195,6 +196,9 @@ export const NATIVE_SUITES = [
   { key: 'schema', script: 'schema-freeze.mjs', expected: EXPECTED.schema, timeoutMs: 120000, estMs: 800 },
   { key: 'uiDrawer', script: 'ui-drawer.mjs', expected: EXPECTED.uiDrawer, timeoutMs: 60000, estMs: 500 },
   { key: 'uiErrors', script: 'ui-errors.mjs', expected: EXPECTED.uiErrors, timeoutMs: 60000, estMs: 400 },
+  // 4f. Control Plane Ende-zu-Ende auf der echten DB: Klassifikation, Replan,
+  //     parallele Zweige, Eskalation, Recovery, verifizierter Abschluss.
+  { key: 'controlPlaneE2e', script: 'control-plane-e2e.mjs', expected: EXPECTED.controlPlaneE2e, timeoutMs: 120000, estMs: 1600 },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.

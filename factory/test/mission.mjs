@@ -25,6 +25,7 @@ const { escalationProblem } = await import('../lib/domain/escalation.mjs')
 const { jobDetail } = await import('../lib/orchestrator/api.mjs')
 const { status } = await import('../lib/orchestrator.mjs')
 const { getRelease } = await import('../lib/release-service.mjs')
+const { resumeNote } = await import('../lib/orchestrator/manager.mjs')
 
 const results = []
 const contractFor = (role = 'orchestrator') => JSON.stringify({
@@ -65,6 +66,13 @@ try {
   ok('mission.child_done_advances', afterChild.stage === 'plan-review', afterChild.stage)
   const handoffJob = get('SELECT task FROM jobs WHERE id = ?', afterChild.stages[1].jobId)
   ok('mission.stage_handoff', String(handoffJob?.task || '').includes('PLAN-CHILD-OUTPUT'), (handoffJob?.task || '').includes('PLAN-CHILD-OUTPUT') ? 'Kind-Ergebnis im Prompt' : 'fehlt')
+  // Scope und Abnahme muessen den 8000-Zeichen-Bericht ueberleben: vor dem
+  // Bericht stehen, nicht dahinter.
+  const resume = resumeNote(2, 'B'.repeat(9000), { goal: 'ZIEL-X', scope: 'SCOPE-X', acceptance: 'ABNAHME-X', revision: 3 })
+  ok('mission.resume_scope_before_report',
+    resume.includes('SCOPE-X') && resume.includes('ABNAHME-X')
+      && resume.indexOf('SCOPE-X') < resume.indexOf('B'.repeat(100)),
+    `scope@${resume.indexOf('SCOPE-X')} report@${resume.indexOf('B'.repeat(100))}`)
 
   current = get('SELECT * FROM jobs WHERE id = ?', afterChild.stages[1].jobId)
   for (let i = 1; i < MISSION_STAGES.length - 2; i++) {

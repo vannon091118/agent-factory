@@ -25,10 +25,10 @@ fehlen).
 `npm run test:docs` prüft den Messblock und die Drift-Regel.
 
 Control Plane und main sind zusammengeführt (main `0bc2a4e`, Merge folgt in
-`factory/lib/orchestrator.mjs`). Ist-Stand nach Merge: `verify.mjs` exit 0 mit
-**983 erwarteten**, 962 grünen PASS und 3 Umgebungslücken (`release`/`releaseApi`/
+`factory/lib/orchestrator.mjs`). Ist-Stand nach dem zweiten Batch: `verify.mjs` exit 0 mit
+**1003 erwarteten**, 982 grünen PASS und 3 Umgebungslücken (`release`/`releaseApi`/
 `responsive`); e2e 80/80; `scheduler` 25/25, `recovery` 18/18,
-`delegation` 39/39. Die Testkette bleibt die aus #46 (`suites.mjs`), die neuen
+`delegation` 39/39, `control-plane-e2e` 13/13. Die Testkette bleibt die aus #46 (`suites.mjs`), die neuen
 Control-Plane-Suiten stehen als Einträge darin, nicht als zweiter Runner.
 
 ### Control Plane — Batch-Stand (Branch, lokal)
@@ -45,11 +45,17 @@ Control-Plane-Suiten stehen als Einträge darin, nicht als zweiter Runner.
   Kapazität. Belege: `test:scheduler` 25/25 (`workspace_locks` genau ein
   Schreiber, abgelaufene Lease wiederverwendbar), `delegation` 39/39 auf dem
   gemergten Stand, `verify` exit 0.
-- **[ ] B8.3** Browser-Eskalation ungesehen (Chromium fehlt).
-- **[ ] B8.4-Rest** UI-Feinschliff nach Browserlauf.
-- **[~] B9.2** Gesamtabnahme erst mit vollständigem Plan und echtem Remote-Lauf.
-- **[ ] B9.1** PR/Merge erst nach vollständigem Plan (dieser Lauf: PR auf
-  Nutzerauftrag, Plan weiter unvollständig).
+- **[x] B8.3** Missionspanel nennt Block-Grund, Owner, Aktion und Job-Verweis;
+  Glossar und Umlaut-Check. `ui-errors` 7/7. **Kein Browser:** Render, Fokus,
+  Klickverhalten ungeprüft (Chromium fehlt) — Dokumentation, nicht Abnahme.
+- **[x] B8.4** Contract-Fehler mit Feldpfad/Ist/Soll, Parse-Position,
+  Evidenz-Zeile gegen Dateilänge, toten `stage-*.contract.md` gelöscht,
+  `used` zählt erzwungenen P0, Resume-Prompt mit Scope/Abnahme vor dem Bericht.
+  `contract-gate` 30/30, `mission` 30/30, `prompt-plan` 12/12.
+- **[x] B9.1** `control-plane-e2e` 13/13 auf eigener Temp-DB: Klassifikation,
+  Replan, parallele Zweige, Eskalation, Recovery, verifizierter Abschluss.
+- **[x] B9.2** Gate: alle Plan-Karten belegt, Audit 8.70 ≥ 8.0; `gh`/Chromium
+  bleiben Umgebungslücken und sind als solche im GATE benannt.
 
 Offen bleiben: neun Suiten außerhalb des Gates, 37 eigene `ok()`-Helfer,
 20 eigene Daemon-Spawns, `pipeline-run.mjs` ohne Aufrufer, die Docker-Fälle

@@ -112,6 +112,7 @@ const counts = {
   releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, delegation: 0,
   jobContract: 0, outbox: 0, transitions: 0, plan: 0, uiDrawer: 0, uiErrors: 0,
   schema: 0, contextLifecycle: 0, recovery: 0, scheduler: 0, pumpGuard: 0, inbox: 0,
+  controlPlaneE2e: 0,
   patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0,
 }
 
@@ -434,6 +435,7 @@ const SUMMARY_TAIL = [
   ['jobContract', 'jobContract'], ['outbox', 'outbox'], ['transitions', 'transitions'], ['plan', 'plan'],
   ['inbox', 'inbox'], ['context', 'contextLifecycle'], ['recovery', 'recovery'], ['scheduler', 'scheduler'],
   ['pumpGuard', 'pumpGuard'], ['schema', 'schema'], ['uiDrawer', 'uiDrawer'], ['uiErrors', 'uiErrors'],
+  ['controlE2e', 'controlPlaneE2e'],
 ]
 const column = ([label, key]) => `${label}=${part(key, counts[key], EXPECTED[key])}`
 console.log(`SUMMARY  ${SUMMARY_COLUMNS.map(column).join(' ')}`)

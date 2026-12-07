@@ -163,7 +163,7 @@ async function renderQueue() {
     // Eine leere Liste ist eine Aussage ("nichts offen"). Ein 403/500 darf
     // nicht genauso aussehen — sonst wartet der Nutzer auf eine Freigabe,
     // die gerade nicht gelesen werden kann. Der naechste Poll ueberschreibt.
-    box.innerHTML = '<div class="meta">Freigaben nicht lesbar — Stand unbekannt (' + esc(error.message) + '). Neuer Versuch beim naechsten Poll.</div>'
+    box.innerHTML = '<div class="meta">Freigaben nicht lesbar — Stand unbekannt (' + esc(error.message) + '). Neuer Versuch beim nächsten Poll.</div>'
   }
 }
 
@@ -261,7 +261,7 @@ $('release-actions').addEventListener('click', async (event) => {
       })
       await renderQueue()
       render()
-      toast('Aktueller Stand neu eingelesen — Diff pruefen')
+      toast('Aktueller Stand neu eingelesen — Diff prüfen')
     } catch (error) { setStatus(failText(error), true) }
     finally { busy = false; if (current) renderActions() }
     return

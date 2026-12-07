@@ -33,7 +33,7 @@ import { boundWorkspace, sessionDigest, digestTracePayload, recordSessionNote, g
 import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
-import { extractContract, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
+import { extractContract, extractContractResult, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
 import { enqueueBatch, enqueue, configureJobQueue } from './job-queue.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
 import { transition } from './domain/transitions.mjs'
@@ -637,12 +637,14 @@ async function runJob(job) {
     // Erst jetzt ist die Nachricht wirklich zugestellt: ein Modellaufruf hat
     // stattgefunden und der Prompt enthielt sie.
     if (inboxPendingRows.length) consumeInbox(inboxPendingRows)
-    contract = extractContract(response.content)
+    const extracted = extractContractResult(response.content)
+    contract = extracted.contract
+    const parseProblem = extracted.problem
     const normalized = normalizeContract(contract, state.contractSchema)
     if (normalized.length) {
       await trace('job.contract_normalized', { jobId: job.id, role: job.role, felder: normalized })
     }
-    contractError = validateContract(state.contractSchema, job.role, contract, agentStatuses())
+    contractError = parseProblem || validateContract(state.contractSchema, job.role, contract, agentStatuses())
     // Ein Manager, der ohne jeden Kind-Job "complete" meldet, hat nicht
     // orchestriert. Das ist ein Contract-Fehler und wird im selben Loop
     // korrigiert, nicht erst nach dem letzten Versuch entdeckt.
