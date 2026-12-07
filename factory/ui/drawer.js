@@ -4,6 +4,7 @@
 import { $, esc, toast, api } from '/ui/core.js'
 import { avatar, fmtNum, fmtTime } from '/ui/format.js'
 import { nameFor } from '/ui/cast.js'
+import { renderProgressionAkteMarkup } from '/ui/progression.js'
 
 export function createDrawer({ view, statusCache, renderGraph, refresh }) {
   // Akte und Vorgang tragen denselben Kopf: Gesicht, Name, Rolle, Owner, Status.
@@ -54,7 +55,10 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
 
   async function openAgent(id) {
     try {
-      const data = await api('/api/agents')
+      const [data, progression] = await Promise.all([
+        api('/api/agents'),
+        api('/api/agents/' + encodeURIComponent(id) + '/progression').catch(() => null),
+      ])
       const agent = (data.agents || []).find((a) => a.id === id)
       if (!agent) { toast('Agent unbekannt'); return }
       const history = (data.agents || []).filter((a) => a.role === agent.role)
@@ -73,6 +77,7 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
       $('drawer-body').innerHTML =
         agentHead(agent.role, agent.owner, agent.state) +
         '<div class="kv">' + rows.map((r) => '<span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span>').join('') + '</div>' +
+        renderProgressionAkteMarkup(progression) +
         '<h2>Übergaben</h2><div class="meta" style="margin-bottom:4px">main → ' + esc(agent.role) + ' · letzte Aufträge</div>' +
         '<div class="hist">' + (statusCache.jobs || []).filter((j) => j.agentId === agent.id).slice(0, 6).map((j) =>
           '<div class="hist-row"><b title="' + esc(j.task || '') + '">' + esc((j.task || '').slice(0, 22) || '—') + '</b><span>' + esc((j.status || j.state) + '') + '</span><span>' +
