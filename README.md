@@ -101,6 +101,10 @@ Die konkrete Delegation kann tiefer oder breiter ausfallen. Die sieben Stationen
 >
 > „Die, die der Auftrag sinnvoll beschäftigt. Nicht die, die auf einem Werbeplakat gut aussehen.“
 
+<p align="center">
+  <img src="docs/story/agent-factory-delegation.webp" alt="Anime-Comic: Agentencrew organisiert Delegation und echte Systemarbeit in einer warm beleuchteten Stadt" width="420">
+</p>
+
 ```mermaid
 flowchart TD
     U["Betreiber: Ziel, Scope und Abnahme"] --> D["FACTORY-Daemon"]
