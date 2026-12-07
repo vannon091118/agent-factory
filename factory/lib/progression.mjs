@@ -258,7 +258,7 @@ export function syncProgression() {
     for (const st of stages) {
       if (st.state !== 'complete' || !st.job_id) continue
       const job = jobById.get(st.job_id)
-      if (!job) continue
+      if (!job || job.state !== 'complete' || Number(job.exit) !== 0 || job.contract_error) continue
       const eventId = missionStageSeq.get(`${st.mission_id}:${st.stage}`) ?? jobEndSeq.get(st.job_id) ?? null
       const res = run(
         `INSERT OR IGNORE INTO progression_ledger
@@ -344,7 +344,7 @@ export function progressionSnapshot() {
 
   const rows = all('SELECT * FROM progression_ledger ORDER BY created_at ASC, id ASC')
   const agents = all('SELECT id, role, owner, state, jobs, tokens, created_at FROM agents ORDER BY created_at ASC')
-  const totalJobs = Number(get('SELECT COUNT(*) AS n FROM jobs')?.n || 0)
+  const totalJobs = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE state IN ('complete', 'failed', 'cancelled', 'blocked')")?.n || 0)
 
   const xpByRoleRaw = new Map()
   for (const r of rows) {
