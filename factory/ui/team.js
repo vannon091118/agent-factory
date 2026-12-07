@@ -51,7 +51,7 @@ export function memberState(role, ctx = {}) {
 }
 
 // Das ganze Team in einer Rechnung.
-export function teamView(status = {}, board = { threads: [] }) {
+export function teamView(status = {}, board = { threads: [] }, progression = null) {
   const jobs = status.jobs || []
   const now = Date.now()
   const runningRoles = new Set((status.runningJobs || []).map((j) => j.role))
@@ -66,8 +66,12 @@ export function teamView(status = {}, board = { threads: [] }) {
 
   const members = CAST.map((entry) => {
     const state = memberState(entry.role, { jobs, runningRoles, waitingRoles, pingState, now })
+    const profile = progression?.roles?.[entry.role] || null
     return {
       ...state,
+      xp: profile ? Number(profile.xp || 0) : null,
+      level: profile ? Number(profile.level || 1) : null,
+      progressPct: profile ? Number(profile.progressPct || 0) : null,
       name: entry.name,
       accent: entry.accent,
       portrait: portraitSrc(entry.role),
@@ -98,6 +102,7 @@ export function teamView(status = {}, board = { threads: [] }) {
 
   return {
     members,
+    progression: progression?.swarm || null,
     joined,
     newToday,
     active,
@@ -120,11 +125,18 @@ export function teamHeadline(view) {
 
 // Das Wachstum in einer Zeile: heute dazugekommen, ueberhaupt dazugekommen.
 export function teamGrowth(view) {
-  if (!view.joined.length) return 'noch kein Auftrag — das Team wartet auf den ersten'
-  const last = view.joined[view.joined.length - 1]
-  const age = Math.max(0, Date.now() - last.at)
-  const ageText = age < 60000 ? 'gerade eben' : age < 3600000 ? Math.round(age / 60000) + ' min her' : Math.round(age / 3600000) + ' h her'
-  return '+' + view.newToday + ' heute · ' + view.roles + ' Rollen · zuletzt ' + last.name + ' (' + ageText + ')'
+  let base = 'noch kein Auftrag — das Team wartet auf den ersten'
+  if (view.joined.length) {
+    const last = view.joined[view.joined.length - 1]
+    const age = Math.max(0, Date.now() - last.at)
+    const ageText = age < 60000 ? 'gerade eben' : age < 3600000 ? Math.round(age / 60000) + ' min her' : Math.round(age / 3600000) + ' h her'
+    base = '+' + view.newToday + ' heute · ' + view.roles + ' Rollen · zuletzt ' + last.name + ' (' + ageText + ')'
+  }
+  const prog = view.progression
+  if (!prog) return base
+  const xp = Math.max(0, Number(prog.totalXp) || 0).toLocaleString('de-DE')
+  const level = Number(prog.avgLevel || 1).toLocaleString('de-DE', { maximumFractionDigits: 2 })
+  return base + ' · Schwarm ' + xp + ' XP · Ø Level ' + level
 }
 
 // Die Leiste: neun Arbeitsplaetze. Ein Platz leuchtet, wenn dort jemand
@@ -132,7 +144,7 @@ export function teamGrowth(view) {
 export function teamRow(view) {
   return view.members.map((m) =>
     '<span class="member ' + m.tone + '" data-role="' + esc(m.role) + '" title="' +
-      esc(m.name + ' · ' + m.role + ' · ' + m.word + ' · ' + m.jobs + ' Vorgaenge') + '">' +
+      esc(m.name + ' · ' + m.role + ' · ' + m.word + ' · ' + m.jobs + ' Vorgaenge' + (m.xp === null ? '' : ' · Level ' + m.level + ' · ' + m.xp + ' XP')) + '">' +
       '<span class="member-lamp"></span>' +
       '<img class="member-face" src="' + m.portrait + '" alt="" width="26" height="26" loading="lazy" decoding="async">' +
       '<span class="member-name">' + esc(m.name) + '</span>' +
@@ -149,7 +161,7 @@ export function teamDetail(view) {
       '<span class="tname">' + esc(m.name) + '</span>' +
       '<span class="trole">' + esc(m.role) + '</span>' +
       '<span class="tstate ' + m.tone + '">' + esc(m.word) + '</span>' +
-      '<span class="tnum">' + m.jobs + ' Vorgaenge</span>' +
+      '<span class="tnum">' + m.jobs + ' Vorgaenge' + (m.xp === null ? '' : '<small>Level ' + m.level + ' · ' + m.xp + ' XP</small>') + '</span>' +
       '<span class="tnum">' + (m.tokens ? (m.tokens >= 1000 ? Math.round(m.tokens / 1000) + 'k tok' : m.tokens + ' tok') : '—') + '</span>' +
       '<span class="tnum">' + esc(m.last ? new Date(m.last).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) : '—') + '</span>' +
     '</div>').join('')
