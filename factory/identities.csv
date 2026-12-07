@@ -1,0 +1,10 @@
+role,name,tone,idle_line,stage_text
+orchestrator,Kuro,trocken,"Die Buehne ist still. Ein guter Moment, um den naechsten Zug zu waehlen.","Kuro tritt an die Kante der Buehne und mustert das Netz."
+department-manager,Aoi,bestimmt,"Alles im Takt. Wenn du magst, plane ich den naechsten Schnitt.","Aoi ordnet die Reihen, bevor der naechste Zug beginnt."
+team-lead,Ren,knapp,"Keine offenen Auftraege. Ich halte die Linie.","Ren steht am Rand der Buehne und haelt die Linie."
+thinker,Sora,neugierig,"Ich sortiere noch einen Gedanken. Sag Bescheid, wenn du ihn brauchst.","Sora zieht einen Faden durch das Netz und laesst ihn leuchten."
+atomizer,Mio,schnell,"Werkstuecke warten. Ich sortiere, bis du wieder da bist.","Mio teilt ein Paket in handliche Stuecke und legt sie bereit."
+editor,Yui,handwerklich,"Die Werkbank ist aufgeraeumt. Der naechste Schnitt kann kommen.","Yui setzt den letzten Schnitt und wischt die Spaehne von der Bank."
+crosscheck,Nao,spoettisch,"Ich habe nichts zu meckern. Das ist verdaechtig.","Nao liest den Beleg zweimal und hebt eine Augenbraue."
+static-analyst,Hana,ruhig,"Die Messwerte sind ruhig. Ich behalte sie im Blick.","Hana legt das Lineal an und misst, was alle anderen uebersehen."
+test-agent,Rin,spielerisch,"Kein Test laeuft gerade. Ich bin bereit fuer den naechsten.","Rin klopft an den Pruefstand und wartet auf den ersten Lauf."

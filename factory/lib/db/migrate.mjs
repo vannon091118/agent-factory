@@ -24,6 +24,25 @@ ensureColumn('jobs', 'cancel_requested INTEGER NOT NULL DEFAULT 0')
 // Spalten hier, frische ueber schema.mjs.
 ensureColumn('jobs', 'superseded_by INTEGER')
 ensureColumn('jobs', 'superseded_at TEXT')
+ensureColumn('jobs', 'job_kind TEXT NOT NULL DEFAULT \'work\'')
+ensureColumn('jobs', 'source_job_id TEXT')
+ensureColumn('jobs', 'activated_skills TEXT NOT NULL DEFAULT \'[]\'')
+ensureColumn('jobs', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
+ensureColumn('sessions', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
+ensureColumn('agent_skills', 'triggers TEXT NOT NULL DEFAULT \'[]\'')
+ensureColumn('agent_skills', 'directive TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('agent_skills', 'animation_spec TEXT NOT NULL DEFAULT \'{}\'')
+ensureColumn('agent_skills', 'crafted_by TEXT NOT NULL DEFAULT \'system\'')
+ensureColumn('agent_skills', 'source_outjob_id TEXT')
+ensureColumn('agent_skills', 'last_activated_at TEXT')
+ensureColumn('agent_skills', 'activation_count INTEGER NOT NULL DEFAULT 0')
+// Empirische Skillwerte sind additive Spalten; alte Skills starten neutral und
+// sammeln erst nach echten terminalen Jobs belastbare Stichproben.
+ensureColumn('agent_skills', 'impact_weight REAL NOT NULL DEFAULT 1.0')
+ensureColumn('agent_skills', 'utility_score REAL NOT NULL DEFAULT 0.5')
+ensureColumn('agent_skills', 'avg_quality REAL NOT NULL DEFAULT 0.5')
+ensureColumn('agent_skills', 'avg_efficiency REAL NOT NULL DEFAULT 0.5')
+ensureColumn('agent_skills', 'eval_samples INTEGER NOT NULL DEFAULT 0')
 // Scope ist ein Objekt mit Revision, nicht ein eingefrorener Satz im Prompt.
 ensureColumn('missions', 'scope TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('missions', 'acceptance TEXT NOT NULL DEFAULT \'\'')
@@ -41,6 +60,31 @@ ensureColumn('job_inbox', 'dedupe_key TEXT')
 // Der Index darf erst nach der Spalte entstehen: `schema.mjs` laeuft auf einer
 // Bestandsdatei, in der `dedupe_key` noch fehlt.
 db.exec('CREATE UNIQUE INDEX IF NOT EXISTS job_inbox_dedupe ON job_inbox(dedupe_key) WHERE dedupe_key IS NOT NULL')
+// Identitaeten: Bestands-DBs bekommen die Tabellen beim Start; frische
+// Datenbanken legt schema.mjs an. Der Aufruf ist idempotent.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS agent_identities (
+    role TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    tone TEXT NOT NULL DEFAULT 'trocken',
+    idle_line TEXT NOT NULL DEFAULT '',
+    stage_text TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS identity_lines (
+    id TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    tone TEXT NOT NULL DEFAULT '',
+    source TEXT NOT NULL DEFAULT 'runtime',
+    job_id TEXT,
+    dedupe_key TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS identity_lines_dedupe ON identity_lines(dedupe_key);
+  CREATE INDEX IF NOT EXISTS identity_lines_role ON identity_lines(role, kind, created_at);
+`)
 ensureColumn('mission_stages', 'report TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('mission_stages', 'started_at TEXT')
 // B1b: Die Stufe eines Planschritts ist Zustand, keine Ableitung aus dem

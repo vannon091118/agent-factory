@@ -1,16 +1,41 @@
 // Szene der Graph-Ansicht: baut die SVG-Teile als reine Funktionen. Kein
 // Zustand, kein DOM — die Komposition in graph.js entscheidet, was gezeichnet
 // wird, und reicht Daten hinein. Markup, Klassen und Texte sind unveraendert.
-import { glyphFor, identity } from '/ui/characters.js'
+import { glyphFor, identity, roleBadgeIconMarkup } from '/ui/characters.js'
+import { nodeStatus } from '/ui/scene.js'
 import { esc } from '/ui/core.js'
 import { fmtNum } from '/ui/format.js'
-import { W, H, SLOTS, bubbleLines, edgeWidth, providerLabel } from '/ui/graph-geometry.js'
+import { W, H, SLOTS, bubbleLines, edgeWidth, providerLabel, shortTask } from '/ui/graph-geometry.js'
+import { BRIDGE_STRIP } from '/ui/bridges.js'
+import { deriveNodeSkillBadge, normalizeAnimSpec, progressionForNode, renderCustomSkillFxMarkup, resolveActiveSkillActivations } from '/ui/progression.js'
+
+export function tierGuides({ hierarchyActive = false } = {}) {
+  if (!hierarchyActive) return ''
+  const lanes = [
+    { x: 266, label: 'STEUERUNG' },
+    { x: 458, label: 'AUSFÜHRUNG' },
+    { x: 644, label: 'PRÜFUNG' },
+  ]
+  const dividers = [362, 551]
+  return '<g class="tier-guides" aria-hidden="true">' +
+    dividers.map((x) =>
+      '<line x1="' + x + '" y1="30" x2="' + x + '" y2="' + (H - 40) + '"/>',
+    ).join('') +
+    lanes.map((lane) =>
+      '<text class="tier-label" x="' + lane.x + '" y="24" text-anchor="middle">' + lane.label + '</text>',
+    ).join('') +
+  '</g>'
+}
 
 export function ownerPlate({ dy, mainPosts, currentJob }) {
   return '<g>' +
     '<circle cx="86" cy="' + dy + '" r="34" fill="hsl(74 55% 12%)" stroke="hsl(74 70% 42%)" stroke-width="1.2"/>' +
     '<circle class="ring" cx="86" cy="' + dy + '" r="44" stroke="hsl(74 70% 55%)"/>' +
     '<text class="glyph" x="86" y="' + (dy + 4) + '" text-anchor="middle" fill="hsl(74 70% 80%)">OWN</text>' +
+    '<g class="role-badge-icon" transform="translate(60,' + (dy + 22) + ')">' +
+      '<circle cx="0" cy="0" r="9.5" fill="#1b140f" stroke="hsl(74 70% 55%)" stroke-width="1.4"/>' +
+      roleBadgeIconMarkup('orchestrator', 'hsl(74 70% 78%)') +
+    '</g>' +
     '<rect class="plate" x="10" y="' + (dy + 44) + '" width="152" height="52" rx="10"/>' +
     '<text class="plate-name" x="86" y="' + (dy + 62) + '" text-anchor="middle">orchestrator</text>' +
     '<text class="plate-role" x="86" y="' + (dy + 76) + '" text-anchor="middle">main · ' + mainPosts + ' beiträge</text>' +
@@ -22,7 +47,7 @@ export function ownerPlate({ dy, mainPosts, currentJob }) {
 export function forumEdges({ pairs, nodeOfRole, posOf }) {
   const parts = []
   for (const [key, edge] of pairs) {
-    const [a, b] = key.split('|')
+    const [a, b] = edge.from && edge.to ? [edge.from, edge.to] : key.split('|')
     const idA = nodeOfRole.get(a)
     const idB = nodeOfRole.get(b)
     if (!idA || !idB) continue
@@ -35,7 +60,19 @@ export function forumEdges({ pairs, nodeOfRole, posOf }) {
     const mx = (p1.x + p2.x) / 2 + 70
     const my = (p1.y + p2.y) / 2
     const arc = 'M ' + p1.x + ' ' + p1.y + ' Q ' + mx + ' ' + my + ' ' + p2.x + ' ' + p2.y
-    parts.push('<path class="edge ' + (edge.state === 'open' ? 'flow live' : edge.state === 'done' ? '' : 'flow') + '" style="--dur:2.4s;color:' + col + ';opacity:' + (edge.state === 'done' ? '.16' : '.55') + '" stroke-width="' + w.toFixed(2) + '" d="' + arc + '"><title>' + esc(a + ' ↔ ' + b + ' · ' + edge.count + '× · ' + edge.state) + '</title></path>')
+    const messageMark = edge.state === 'open'
+      ? (() => {
+          const x = p1.x * 0.25 + mx * 0.5 + p2.x * 0.25
+          const y = p1.y * 0.25 + my * 0.5 + p2.y * 0.25
+          const angle = Math.atan2(p2.y - p1.y, p2.x - p1.x) * 180 / Math.PI
+          return '<g class="forum-envelope" transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ') rotate(' + angle.toFixed(1) + ')">' +
+            '<title>Ungelesene Nachricht: ' + esc(a + ' ↔ ' + b) + '</title>' +
+            '<rect x="-7" y="-4.5" width="14" height="9" rx="1.2"/>' +
+            '<path d="M -6 -3.5 L 0 1.4 L 6 -3.5"/>' +
+          '</g>'
+        })()
+      : ''
+    parts.push('<path class="edge ' + (edge.state === 'open' ? 'flow live' : edge.state === 'done' ? '' : 'flow') + '" style="--dur:2.4s;color:' + col + ';opacity:' + (edge.state === 'done' ? '.16' : '.55') + '" stroke-width="' + w.toFixed(2) + '" d="' + arc + '"><title>' + esc(a + ' ↔ ' + b + ' · ' + edge.count + '× · ' + edge.state) + '</title></path>' + messageMark)
   }
   return parts
 }
@@ -59,14 +96,81 @@ export function delegationEdges({ jobs, roleOfJob, nodeOfRole, posOf }) {
     const p1 = posOf.get(idA)
     const p2 = posOf.get(idB)
     if (!p1 || !p2) continue
-    const mx = (p1.x + p2.x) / 2 - 50
-    const my = (p1.y + p2.y) / 2
-    parts.push('<path class="edge flow" stroke-dasharray="5 4" style="--dur:1.8s;color:#c9b8ff;opacity:.5" stroke-width="1" d="M ' + p1.x + ' ' + p1.y + ' Q ' + mx + ' ' + my + ' ' + p2.x + ' ' + p2.y + '"><title>' + esc('Delegation ' + parentRole + ' → ' + job.role) + '</title></path>')
+    const mx = (p1.x + p2.x) / 2 - 36
+    const my = (p1.y + p2.y) / 2 - 28
+    const task = shortTask(job.task || job.goal || job.title || '', 22)
+    const title = 'Delegation ' + parentRole + ' → ' + job.role + (task ? ' · ' + task : '')
+    parts.push('<path class="edge flow" stroke-dasharray="5 4" style="--dur:1.8s;color:#c9b8ff;opacity:.62" stroke-width="1.25" d="M ' + p1.x + ' ' + p1.y + ' Q ' + mx + ' ' + my + ' ' + p2.x + ' ' + p2.y + '"><title>' + esc(title) + '</title></path>')
+    if (task) {
+      parts.push('<text class="edge-tag deleg-task" x="' + Math.round((p1.x + p2.x) / 2) + '" y="' + Math.round((p1.y + p2.y) / 2 - 16) + '" text-anchor="middle">' + esc(task) + '</text>')
+    }
   }
   return parts
 }
 
-export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy }) {
+export function renderAgentSkillStrip({ x, y, skillPool, activationMap = new Map() }) {
+  const capacity = Math.max(4, Math.min(6, Number(skillPool?.capacity || 4)))
+  const skills = Array.isArray(skillPool?.skills) ? skillPool.skills : []
+  const candidates = Array.isArray(skillPool?.fusionCandidates) ? skillPool.fusionCandidates : []
+  const isFull = typeof skillPool?.isFull === 'boolean' ? skillPool.isFull : skills.length >= capacity
+  const eligible = candidates.find((c) => Array.isArray(c?.skillIds) && c.skillIds.length >= 2) || null
+  const fuseIds = new Set(eligible?.skillIds || [])
+  const fusionReady = Boolean(isFull && skills.length >= capacity && eligible)
+
+  const totalW = capacity >= 6 ? 174 : capacity === 5 ? 166 : 156
+  const gap = 3
+  const boxW = Number(((totalW - gap * (capacity - 1)) / capacity).toFixed(2))
+  const startX = Number((x - totalW / 2).toFixed(2))
+  const boxY = y + 98
+  const boxH = 22
+
+  const fusionTitle = fusionReady && eligible?.targetName
+    ? '<title>' + esc('Pool voll · ⚡ Secret Power Fusion bereit: ' + eligible.targetName) + '</title>'
+    : ''
+
+  const fusionHalo = fusionReady
+    ? '<rect class="skill-fusion-signal" x="' + (startX - 3) + '" y="' + (boxY - 3) + '" width="' + (totalW + 6) + '" height="' + (boxH + 6) + '" rx="6"/>' +
+      '<g class="skill-fusion-pill" transform="translate(' + (startX + totalW - 2) + ',' + (boxY - 4) + ')">' +
+        '<rect x="-22" y="-7" width="44" height="13" rx="6.5"/>' +
+        '<text x="0" y="2.5" text-anchor="middle">⚡ FUSION</text>' +
+      '</g>'
+    : ''
+
+  const slotsMarkup = Array.from({ length: capacity }, (_, idx) => {
+    const bx = Number((startX + idx * (boxW + gap)).toFixed(2))
+    const sk = skills[idx]
+    if (!sk) {
+      return '<g class="skill-slot is-empty">' +
+        '<title>Freier Skill-Slot ' + (idx + 1) + ' / ' + capacity + '</title>' +
+        '<rect class="skill-slot-box is-empty" x="' + bx + '" y="' + boxY + '" width="' + boxW + '" height="' + boxH + '" rx="4"/>' +
+        '<text class="skill-slot-empty" x="' + (bx + boxW / 2).toFixed(2) + '" y="' + (boxY + 14) + '" text-anchor="middle">·</text>' +
+      '</g>'
+    }
+    const isCand = fusionReady && fuseIds.has(sk.id)
+    const activeAct = activationMap.get(sk.skillKey) || activationMap.get(sk.name) || null
+    const actAnim = activeAct ? normalizeAnimSpec(activeAct.animationSpec || sk.animationSpec) : null
+    const cls = (sk.isSecretPower ? ' is-secret' : '') + (isCand ? ' is-fuse' : '') + (activeAct ? ' is-activated' : '')
+    const slotStyle = actAnim
+      ? ' style="--fx-c1:' + esc(actAnim.primaryColor) + ';--fx-c2:' + esc(actAnim.secondaryColor) + ';--fx-dur:' + actAnim.durationMs + 'ms"'
+      : ''
+    const shortName = shortTask(sk.shortLabel || sk.name, capacity >= 6 ? 4 : 6)
+    const tooltip = sk.name + ' · Lv.' + sk.level + ' · ' + sk.originWork + ' (' + sk.xp + '/' + sk.nextXp + ' XP)' + (activeAct ? ' · ⚡ Fähigkeit aktiviert' : '')
+    return '<g class="skill-slot' + cls + '" data-skill-key="' + esc(sk.skillKey) + '"' + (activeAct ? ' data-activated="1"' : '') + slotStyle + '>' +
+      '<title>' + esc(tooltip) + '</title>' +
+      '<rect class="skill-slot-box' + cls + '" x="' + bx + '" y="' + boxY + '" width="' + boxW + '" height="' + boxH + '" rx="4"/>' +
+      '<text class="skill-slot-head" x="' + (bx + boxW / 2).toFixed(2) + '" y="' + (boxY + 9.2) + '" text-anchor="middle">' + esc(sk.icon || '◆') + ' Lv.' + esc(String(sk.level)) + '</text>' +
+      '<text class="skill-slot-label" x="' + (bx + boxW / 2).toFixed(2) + '" y="' + (boxY + 18.5) + '" text-anchor="middle">' + esc(shortName) + '</text>' +
+    '</g>'
+  }).join('')
+
+  return '<g class="skill-slot-bar' + (fusionReady ? ' fusion-ready' : '') + (activationMap.size ? ' has-activated' : '') + '" data-fusion-ready="' + (fusionReady ? '1' : '0') + '" data-slots-used="' + skills.length + '" data-slots-cap="' + capacity + '">' +
+    fusionTitle +
+    fusionHalo +
+    slotsMarkup +
+  '</g>'
+}
+
+export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy, progression = null, recentEvents = [] }) {
   const parts = []
   nodes.forEach((agent) => {
     const role = agent.role
@@ -75,42 +179,46 @@ export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningR
     const person = identity(role)
     const p = posOf.get(agent.id)
     const x = p.x, y = p.y
-    const doppelt = nodes.filter((n) => n.role === role).length > 1
-    const onDuty = !!currentJob && (
-      (!!currentJob.agentId && currentJob.agentId === agent.id) ||
-      (!currentJob.agentId && currentJob.role === role) ||
-      agent.id === 'role-' + role
-    )
+    // Der Zustand kommt aus scene.js: Buehne, Effektebene und Teamleiste
+    // muessen dasselbe ueber diese Figur sagen. Vorher stand die Rechnung
+    // hier im Zeichner — und die lebende Ebene haette sie ein zweites Mal
+    // gebraucht.
+    const state = nodeStatus(agent, { nodes, currentJob, jobs, now, runningRoles, pingState })
+    const { onDuty, runningHere, active, justDone, done, tokens, st, jobCount, doppelt } = state
     const handoff = currentJob && onDuty
       ? '<text class="edge-tag" x="' + x + '" y="' + (y - 46) + '" text-anchor="middle">' + upEst + fmtNum(upTok) + ' tok · ' +
         Math.max(1, Math.round((currentJob.contextBytes || 0) / 1024)) + 'k ctx</text>'
       : ''
-    const runningHere = !!onDuty
-    // Ein gerade beendeter Job ist Arbeit, aber keine laufende: exit 0 heisst
-    // fertig, alles andere gescheitert. "arbeitet" bleibt dem Laufenden.
-    const done = jobs.filter((j) => j.role === role && j.finishedAt && now - new Date(j.finishedAt).getTime() < 4000)
-      .sort((a, b) => new Date(b.finishedAt) - new Date(a.finishedAt))[0]
-    // `active` heisst: in dieser Rolle laeuft JETZT Arbeit. Ein vor <4 s
-    // beendeter Job ist Arbeit, aber keine laufende — er bekommt `just-done`
-    // und ein Statuswort, nicht die Lauf-Klasse. Vorher konnte ein nur
-    // deklarierter Knoten `agent active` tragen, weil `done` mitzaehlte.
-    const active = runningHere || runningRoles.has(role)
-    const justDone = !active && !!done
-    const tokens = jobs.find((j) => j.role === role)?.tokens || 0
     const w = edgeWidth(tokens)
-    const st = pingState.get(role)
-    const jobCount = jobs.filter((j) => j.role === role).length
     const mainCol = st === 'open' ? 'var(--warn)' : st === 'seen' ? 'var(--paper)' : 'var(--signal)'
     const mainW = (1 + Math.min(4, jobCount * 0.55)).toFixed(2)
     // Statuswort wie im Zielbild: eine Zeile, die den Zustand erzaehlt.
-    const word = st === 'open' ? 'wartet'
-      : active ? 'arbeitet'
-      : done ? (done.exit === 0 ? 'fertig' : 'gescheitert')
-      : 'bereit'
-    const wordCol = st === 'open' ? 'var(--warn)'
-      : active ? 'var(--signal)'
-      : done ? (done.exit === 0 ? 'var(--signal)' : 'var(--bad)')
-      : 'var(--dim)'
+    const { word, wordCol } = state
+    const nodeProgress = progressionForNode(agent, progression)
+    const skillPool = nodeProgress?.skillPool || null
+    const activeActivations = resolveActiveSkillActivations(agent, jobs, progression, recentEvents, now)
+    const activationMap = new Map()
+    for (const activation of activeActivations) {
+      if (activation.skillKey) activationMap.set(activation.skillKey, activation)
+      if (activation.skillName) activationMap.set(activation.skillName, activation)
+    }
+    const skillStrip = renderAgentSkillStrip({ x, y, skillPool, activationMap })
+    const customFxMarkup = renderCustomSkillFxMarkup({ x, y, activations: activeActivations })
+    const skillBadge = deriveNodeSkillBadge(agent, skillPool, recentEvents, now, activeActivations)
+    const skillPop = skillBadge
+      ? (() => {
+          const popY = handoff ? y - 68 : y - 54
+          const width = Math.max(96, Math.min(206, Math.round(skillBadge.text.length * 6.1 + 22)))
+          const fx = skillBadge.animationSpec || null
+          const popStyle = fx
+            ? ' style="--fx-c1:' + esc(fx.primaryColor) + ';--fx-c2:' + esc(fx.secondaryColor) + ';--fx-dur:' + fx.durationMs + 'ms"'
+            : ''
+          return '<g class="skill-pop-badge is-' + esc(skillBadge.kind) + (skillBadge.kind === 'activated' ? ' skill-activated-banner' : '') + '" data-skill-pop="' + esc(skillBadge.key) + '"' + popStyle + '>' +
+            '<rect x="' + (x - width / 2) + '" y="' + (popY - 13) + '" width="' + width + '" height="18" rx="9"/>' +
+            '<text x="' + x + '" y="' + (popY - 1) + '" text-anchor="middle">' + esc(skillBadge.text) + '</text>' +
+          '</g>'
+        })()
+      : ''
     // Kanten sind Naehte, keine Leuchtraehen: nur die gerade laufende
     // Verbindung traegt Farbe und Licht, der Rest bleibt Haarstrich.
     parts.push('<path class="edge ' + (runningHere ? 'flow live' : 'faint') + '" style="--dur:' + dur + ';color:' + (runningHere ? mainCol : 'var(--paper)') + ';opacity:' + (runningHere ? '.8' : '.45') + '" stroke-width="' + (runningHere ? mainW : '1.1') + '" d="M 120 ' + dy + ' C ' + (150 + (x - 86) * 0.3) + ' ' + dy + ', ' + (x - 120) + ' ' + y + ', ' + (x - 34) + ' ' + y + '"/>')
@@ -124,17 +232,24 @@ export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningR
     parts.push('<g class="agent' + (active ? ' active' : '') + (justDone ? ' just-done' : '') + (agent.id === view.focusAgent ? ' focus' : '') + '" data-agent="' + esc(agent.id) + '" style="cursor:pointer">' +
       '<title>' + esc(agent.role + (person.name !== agent.role ? ' · ' + person.name : '') + ' · ' + agent.owner + ' · ' + (agent.jobs || 0) + ' jobs · ' + fmtNum(agent.tokens || 0) + ' tok' + (agent.state === 'declared' ? ' · deklariert' : '')) + '</title>' +
       handoff +
+      skillPop +
+      customFxMarkup +
       '<defs><clipPath id="' + clip + '"><circle cx="' + x + '" cy="' + y + '" r="30"/></clipPath></defs>' +
       '<circle cx="' + x + '" cy="' + y + '" r="30" fill="#171009" stroke="' + ring + '" stroke-opacity=".5" stroke-width="1"/>' +
       '<text class="glyph" aria-hidden="true" x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" fill="' + ring + '">' + esc(glyphFor(role)) + '</text>' +
       '<image class="portrait" href="' + person.portrait + '" x="' + (x - 30) + '" y="' + (y - 30) + '" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + clip + ')"/>' +
       '<circle class="ring" cx="' + x + '" cy="' + y + '" r="38" stroke="' + ring + '"/>' +
+      '<g class="role-badge-icon" transform="translate(' + (x - 25) + ',' + (y + 22) + ')">' +
+        '<circle cx="0" cy="0" r="9.5" fill="#1b140f" stroke="' + ring + '" stroke-width="1.4"/>' +
+        roleBadgeIconMarkup(role, ring) +
+      '</g>' +
       '<rect class="plate" x="' + (x - 76) + '" y="' + (y + 44) + '" width="152" height="52" rx="10"/>' +
       '<text class="plate-name" x="' + x + '" y="' + (y + 62) + '" text-anchor="middle">' + esc(doppelt ? person.name + ' · ' + agent.id.slice(-3) : person.name) + '</text>' +
       '<text class="plate-role" x="' + x + '" y="' + (y + 76) + '" text-anchor="middle">' + esc(role + (agent.owner && agent.owner !== 'main' ? ' · ' + agent.owner : '') + (agent.state === 'declared' ? ' · deklariert' : '')) + '</text>' +
       '<text class="plate-status" x="' + x + '" y="' + (y + 89) + '" text-anchor="middle" fill="' + wordCol + '">' + word + '</text>' +
       (st === 'open' ? '<circle cx="' + (x + 24) + '" cy="' + (y - 24) + '" r="5" fill="var(--warn)"/>' : '') +
       (st === 'done' ? '<circle cx="' + (x + 24) + '" cy="' + (y - 24) + '" r="3.2" fill="var(--signal)" opacity=".75"/>' : '') +
+      skillStrip +
       '</g>')
   })
   return parts
@@ -164,6 +279,8 @@ export function speechBubble({ threads, nodeOfRole, posOf, nodes, dx, dy, px, py
     { x: px - 60, y: py - 31, w: 120, h: 62 },
     // Schluesselspur samt Zaehlerzeile: dort steht Text, keine Blase.
     { x: 790, y: dy + 50, w: 200, h: 70 },
+    // Die Kartenreihe oben rechts: dort stehen die Ereigniskarten.
+    { x: BRIDGE_STRIP.x, y: BRIDGE_STRIP.y, w: BRIDGE_STRIP.w, h: BRIDGE_STRIP.h },
   )
   const clampSpot = (r) => ({
     x: Math.max(10, Math.min(W - bw - 10, r.x)),

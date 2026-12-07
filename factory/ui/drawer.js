@@ -4,6 +4,7 @@
 import { $, esc, toast, api, showError } from '/ui/core.js'
 import { avatar, fmtNum, fmtTime } from '/ui/format.js'
 import { nameFor } from '/ui/cast.js'
+import { normalizeAnimSpec, renderProgressionAkteMarkup } from '/ui/progression.js'
 
 // Eine Akte, die den Fehler nennt, aber nicht den naechsten Schritt, ist eine
 // Diagnose ohne Bedienung. Die Klasse kommt aus dem Exit-Code, nicht aus Prosa.
@@ -68,11 +69,24 @@ export function renderJobDossier(job) {
   const kv = (list, raw = false) => '<div class="kv">' + list.map((r) =>
     '<span>' + esc(r[0]) + '</span><span' + (r[0] === 'Fehler' ? ' class="bad"' : '') + '>' +
     (raw ? r[1] : esc(r[1])) + '</span>').join('') + '</div>'
+  const activatedSkills = Array.isArray(job.activatedSkills) ? job.activatedSkills : []
+  const activatedMarkup = activatedSkills.length
+    ? '<h2>Aktivierte Fähigkeiten</h2><div class="job-activated-list">' + activatedSkills.map((activation) => {
+        const fx = normalizeAnimSpec(activation.animationSpec)
+        return '<div class="job-activated-card" style="--fx-c1:' + esc(fx.primaryColor) + ';--fx-c2:' + esc(fx.secondaryColor) + '">' +
+          '<div class="job-activated-head"><b>' + esc(activation.skillName || activation.skillKey || 'Skill') + '</b>' +
+          '<span class="job-activated-pill">Lv.' + esc(String(activation.level || 1)) + (activation.isSecretPower ? ' · Secret Power' : '') + '</span></div>' +
+          '<div class="meta">' + esc(activation.matchReason || 'Passender Aufgaben-Kontext') + '</div>' +
+          (activation.directive ? '<div class="skill-card-directive">' + esc(activation.directive) + '</div>' : '') +
+        '</div>'
+      }).join('') + '</div>'
+    : ''
   return (
     '<div class="dossier">' + avatar(job.role, 46) +
       '<div><span class="dossier-name">' + esc(nameFor(job.role)) + '</span>' +
       '<span class="dossier-role">' + esc(job.role) + (job.state ? ' · ' + esc(job.state) : '') + '</span></div></div>' +
     kv(rows) +
+    activatedMarkup +
     '<h2>Beziehungen</h2>' + kv([
       ['Mission', job.mission ? jobLink(job.mission.id, job.mission.stage + ' · Rev ' + job.mission.revision) : missing(job.missionId)],
       ['Parent', job.parentId ? jobLink(job.parentId, job.parentId.slice(-10)) : 'nicht erfasst'],
@@ -114,7 +128,10 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
 
   async function openAgent(id) {
     try {
-      const data = await api('/api/agents')
+      const [data, progression] = await Promise.all([
+        api('/api/agents'),
+        api('/api/agents/' + encodeURIComponent(id) + '/progression').catch(() => null),
+      ])
       const agent = (data.agents || []).find((a) => a.id === id)
       if (!agent) { toast('Agent unbekannt'); return }
       const history = (data.agents || []).filter((a) => a.role === agent.role)
@@ -129,10 +146,17 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
         ['Aufträge', String(agent.jobs || 0)],
         ['Tokens', fmtNum(agent.tokens || 0)],
       ]
+      const latestSkillJob = (statusCache.jobs || [])
+        .filter((job) => job.agentId === agent.id && job.jobKind !== 'skill_outjob' && job.state === 'complete' && Number(job.exit) === 0 && !job.contractError)
+        .sort((a, b) => Date.parse(b.finishedAt || '') - Date.parse(a.finishedAt || ''))[0] || null
+      const skillOutjobMarkup = latestSkillJob
+        ? '<div class="skill-outjob-control"><button type="button" class="ghost skill-outjob-btn" data-skill-outjob="' + esc(latestSkillJob.id) + '">✦ Skill aus letzter Arbeit veredeln</button><div class="meta">Ein eigener, nachvollziehbarer Outjob. Keine automatische Zusatzanfrage pro Auftrag.</div></div>'
+        : '<div class="meta">Skill-Outjob wird nach einem erfolgreich abgeschlossenen Auftrag verfügbar.</div>'
       $('drawer-title').textContent = agent.role + ' · ' + agent.id.slice(-6)
       $('drawer-body').innerHTML =
         agentHead(agent.role, agent.owner, agent.state) +
         '<div class="kv">' + rows.map((r) => '<span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span>').join('') + '</div>' +
+        renderProgressionAkteMarkup(progression) + skillOutjobMarkup +
         '<h2>Übergaben</h2><div class="meta" style="margin-bottom:4px">main → ' + esc(agent.role) + ' · letzte Aufträge</div>' +
         '<div class="hist">' + (statusCache.jobs || []).filter((j) => j.agentId === agent.id).slice(0, 6).map((j) =>
           '<div class="hist-row"><b title="' + esc(j.task || '') + '">' + esc((j.task || '').slice(0, 22) || '—') + '</b><span>' + esc((j.status || j.state) + '') + '</span><span>' +
@@ -145,6 +169,69 @@ export function createDrawer({ view, statusCache, renderGraph, refresh }) {
         '<h2>Instanz</h2><pre>' + esc(agent.id) + '</pre>'
       $('drawer').classList.add('open')
       $('drawer').setAttribute('aria-hidden', 'false')
+
+      const bodyEl = $('drawer-body')
+      bodyEl?.querySelectorAll?.('.skill-fuse-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const aid = btn.getAttribute('data-agent-fuse')
+          const rawIds = btn.getAttribute('data-skill-ids') || ''
+          const skillIds = rawIds.split(',').map((value) => value.trim()).filter(Boolean)
+          btn.disabled = true
+          try {
+            const result = await api('/api/agents/' + encodeURIComponent(aid) + '/skills/fuse', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ skillIds }),
+            })
+            toast(result.skill ? '⚡ Secret Power: ' + result.skill.name : 'Fusion abgeschlossen')
+            await refresh()
+            await openAgent(aid)
+          } catch (error) {
+            btn.disabled = false
+            toast('Fusion fehlgeschlagen: ' + error.message)
+          }
+        })
+      })
+      bodyEl?.querySelectorAll?.('.skill-outjob-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const sourceJobId = btn.getAttribute('data-skill-outjob')
+          if (!sourceJobId) return
+          btn.disabled = true
+          try {
+            const result = await api('/api/jobs/' + encodeURIComponent(sourceJobId) + '/skill-outjob', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ force: false }),
+            })
+            toast(result.alreadyExists ? 'Skill-Outjob läuft bereits oder wurde erledigt' : 'Skill-Schmiede eingereiht')
+            await refresh()
+            await openAgent(agent.id)
+          } catch (error) {
+            btn.disabled = false
+            toast('Skill-Outjob fehlgeschlagen: ' + error.message)
+          }
+        })
+      })
+      bodyEl?.querySelectorAll?.('.skill-autofuse-toggle').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const aid = btn.getAttribute('data-agent-autofuse')
+          const enabled = btn.getAttribute('data-next') === '1'
+          btn.disabled = true
+          try {
+            await api('/api/agents/' + encodeURIComponent(aid) + '/skills/auto-fuse', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ autoFuse: enabled }),
+            })
+            toast(enabled ? 'Auto-Fusion aktiviert' : 'Auto-Fusion deaktiviert')
+            await refresh()
+            await openAgent(aid)
+          } catch (error) {
+            btn.disabled = false
+            toast('Auto-Fusion fehlgeschlagen: ' + error.message)
+          }
+        })
+      })
     } catch (error) {
       showError(error, 'Agent nicht lesbar')
     }

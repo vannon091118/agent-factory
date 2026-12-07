@@ -188,8 +188,13 @@ try {
     JSON.stringify({ role: 'editor', status: 'complete', evidence: [{ path: 'app.txt', line: 2 }] }),
     new Date().toISOString(),
   )
-  const blocked = await releaseService.prepareSessionRelease(blockedSession.id)
-  ok('release.missing_remote_blocked', blocked.state === 'blocked' && /Remote/.test(blocked.error || ''), `${blocked.state}/${blocked.error}`)
+  // Ein fehlender Remote ist kein Block mehr: Stage 7 wird lokal erledigt
+  // (Commit, falls noetig) und der Push als uebersprungen vermerkt. Blockiert
+  // wird nur noch ein fehlendes Repo oder ein kaputter Baum.
+  const localOnly = await releaseService.prepareSessionRelease(blockedSession.id)
+  const localPush = (localOnly.operations || []).find((entry) => entry.action === 'push')
+  ok('release.missing_remote_local', localOnly.state === 'complete' && !localOnly.error && localPush?.status === 'skipped',
+    `${localOnly.state}/${localPush?.status}/${localOnly.error || ''}`)
   await releaseService.saveReleaseConfig({ mode: 'manual', tone: 'sachlich', remote: 'origin' })
 
   await writeFile(path.join(REPO, '.env'), 'SECRET=do-not-show\n')

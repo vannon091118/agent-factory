@@ -23,8 +23,10 @@ const ok = (name, condition, detail = '') => {
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
-const realGit = String(spawnSync('which', ['git'], { encoding: 'utf8' }).stdout || '').trim()
-if (!realGit) {
+// Siehe release-approve.mjs: MSYS-Pfade aus `which` sind fuer Node unter
+// Windows nicht ausfuehrbar, `git` ueber PATH ist es.
+const realGit = process.env.GIT_BIN || 'git'
+if (spawnSync(realGit, ['--version'], { encoding: 'utf8' }).status !== 0) {
   console.log('FAIL  release.git_missing — kein git im PATH')
   process.exit(1)
 }

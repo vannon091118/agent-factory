@@ -1,8 +1,8 @@
 # factory — lokaler Daemon
 
-Ein Prozess, ein Worker-Pool (Default 3, bis 8) und eine SQLite-Datei. Rollen aus `factory/roles`, Skills aus `skill/`,
+Ein Prozess, ein Worker-Pool (Default 3, bis 8) und eine SQLite-Datei. Rollen aus `factory/roles`, Skills aus `skill/`, dem persistenten Skill-Lernsystem (`factory/lib/skills.mjs`) und der Leistungs-Telemetrie (`factory/lib/skill-telemetry.mjs`),
 Verträge aus `factory/contracts`; alles andere (AGENTS.md, Git, Checkpoints, Review-Queue)
-ist nicht im Pfad. Keine Laufzeit-Abhängigkeiten außer Node ≥ 24 (`node:sqlite`);
+ist nicht im Pfad. Keine Laufzeit-Abhängigkeiten außer Node ≥ 24.15 (`node:sqlite`);
 für den Browser-E2E einmalig `npm install` und `npm run test:ui:install`.
 
 Die Domänenlogik liegt nicht im HTTP-Server: `shared/domain.mjs` enthält die
@@ -64,9 +64,21 @@ den persistenten Snapshot, `model-router.mjs` Provider-Spread, Reservierungen un
 `session-repo.mjs` Sessions und den budgetierten Kontext-Digest sowie
 `config-view.mjs` die Provider-/Key-Ansicht. Die UI liegt in `ui/index.html` (Layout),
 `ui/theme.css`, `ui/app.js` als Einstieg sowie `ui/core.js` und `ui/config.js` als ES-Module;
-der Server liefert sie unter `/ui.css`, `/ui.js` und `/ui/*.js`. Der Leitstand aktualisiert
-Status und Trace per Polling (1 s); `/api/events` bleibt als SSE-Endpunkt für externe
-Clients verfügbar, die UI öffnet aber keinen EventSource mehr.
+der Server liefert sie unter `/ui.css`, `/ui.js` und `/ui/*.js`. Der Leitstand
+bezieht den Ereignisstrom primär über `/api/events` (SSE): Reconnect ab der
+letzten ID, `/api/trace?since=` füllt Lücken, und das Sekunden-Polling bleibt als
+Rückfall. Ein Ereignis hat eine Form — `{ id, t, type, ...data }`, live wie im
+Replay; `schemaVersion` steht einmal im `ready`-Frame der Verbindung, nicht in
+jedem Ereignis. Der Client dedupliziert über `id`, weil Replay und Live sich
+überschneiden dürfen. Ein ruhiger Stream bleibt durch einen benannten
+`heartbeat`-Frame alle 15 s „live“ — die Abwesenheit von Ereignissen ist kein
+Beweis. Nach einem Reconnect replayt der Server in 500er-Blöcken bis 5000
+Ereignisse; reicht das nicht, meldet er das mit einem eigenen
+`truncated`-Frame (`limit`, `lastId`), und der Client bleibt auf „Veraltet“,
+bis eine Nachladung über `/api/trace?since=` leer zurückkommt (ein voller
+Batch beweist das Ende nicht, weil der Server jede Abfrage bei 2000 kappt).
+Die Form der Ereignisse bleibt davon unberührt: das Signal ist ein Frame,
+kein Feld an jedem Datensatz.
 
 ## Architektur
 
@@ -228,8 +240,13 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   prüft Contract, `scope`/`acceptance`, für Fachstufen `evidence` und die Kind-Contracts,
   bevor sie die nächste Stufe startet. Die Push-Stufe erzeugt ein persistentes Release mit
   Diff und Destill-Evidenz; die Mission steht `awaiting_release`, bis ein Mensch Commit/Push
-  (optional PR/Merge) freigibt. Ohne Repo/Remote oder bei geschützten Pfaden bleibt das
-  Release `blocked`, niemals ein stiller Erfolg. Nach menschlichem Push/PR laufen Destill,
+  (optional PR/Merge) freigibt. Ohne Git-Repo oder bei geschützten Pfaden bleibt das
+  Release `blocked`, niemals ein stiller Erfolg. Fehlt nur der **Remote**, blockiert es
+  nicht: der Baum wird lokal committet, der Push als `skipped` mit Grund vermerkt, die
+  Mission abgeschlossen — Stage 7 hat dann nichts zu tun, nicht versagt. Der lokale Commit
+  läuft auch im `manual`-Modus: ohne Remote gibt es keinen Push, den ein Mensch freigeben
+  könnte; die Alternative wäre ein Release, das auf einen Knopf wartet, den es nicht gibt.
+  Nach menschlichem Push/PR laufen Destill,
   gewichtetes Self-Improvement und Cleanup/Tree-Validierung parallel im Hintergrund; ohne
   Tests. `manual` ist Default; `autonomous` pusht nur auf einem Arbeitsbranch und wartet
   danach auf den PR-Button.
@@ -285,6 +302,8 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/missions/:id/resume` | blockierte Mission unter dem aktuellen Scope fortsetzen |
 | `POST /api/jobs/:id/message` | `{body}` — Nutzernachricht in die Inbox eines wartenden/laufenden Jobs |
 | `POST /api/jobs/:id/cancel` | queued/waiting sofort `cancelled`, running per Abbruchflag (exit 98) |
+| `POST /api/intake` | `{task, context?, mode?, role?, sessionId?, workspace?}` — Lane wählen und ausführen; `chat` antwortet direkt (200), `quick`/`mission` nehmen an (202) |
+| `POST /api/intake/preview` | nur klassifizieren: `{lane, reason, signals}` für die Anzeige im Composer |
 | `GET/POST /api/releases/config` | Release-Modus (`manual`/`autonomous`), Ton, Remote, Base, Cleanup |
 | `GET /api/releases?limit=&state=` | persistente Releases (Liste ohne Diff) |
 | `POST /api/releases/prepare` | `{scopeType, scopeId}` — Diff/Evidenz einfrieren (Session oder Mission) |
@@ -317,6 +336,108 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/config/models` | `{provider?, model, contextWindow?, maxOutputTokens?, priceIn?, priceOut?, free?, weight?, pool?}` — Modell manuell anlegen, per `pool: true` in den Pool legen oder Gewicht aendern. Gewicht > 0 auf einem Kandidaten wählt ihn aus; Gewicht 0 pausiert ein Pool-Modell |
 | `POST /api/config/models/remove` | `{provider?, model}` — nimmt aus dem Pool, der Katalog-Eintrag mit Preis/Kontext bleibt; auch ein Template-Modell wird normal entfernt und kann per `+ Pool` wieder ausgewaehlt werden |
 | `GET /api/status` | enthält `heartbeatAt`, `heartbeatAgeMs` und `statuses` |
+| `GET /api/github/status` | OAuth konfiguriert?, Login, verbundene Repositories (ohne Token, ohne Host-Pfade) |
+| `POST /api/github/oauth/start` | Authorize-URL mit Single-Use-State; 409, wenn `GITHUB_CLIENT_ID`/`GITHUB_CLIENT_SECRET` fehlen |
+| `GET /api/github/oauth/callback` | HTML-Seite; tauscht den Code serverseitig und speichert das Konto |
+| `POST /api/github/logout` | Verbindung lösen (Klone und Worktrees bleiben) |
+| `GET /api/github/repos` | Repositories des Kontos mit `connected`-Markierung; `truncated: true` ab 500 statt stillem Kappen |
+| `POST /api/github/repos/connect` | `{fullName}` — klont nach `data/github/repos/<owner>__<repo>`, idempotent |
+| `DELETE /api/github/repos/:id` | Verbindung lösen; `?remove=1` entfernt Klon und Worktrees (erst Dateien, dann die Zeile) |
+| `GET /api/github/repos/:id/worktrees` | Worktrees des Klons (`git worktree list --porcelain`) |
+| `POST /api/github/repos/:id/worktrees` | `{branch, create?}` — `git worktree add` unter `data/github/worktrees/...` |
+| `DELETE /api/github/repos/:id/worktrees?path=` | Worktree entfernen, nur innerhalb des Worktree-Verzeichnisses |
+
+## Lanes: direkt, schnell, Mission
+
+Der Composer fährt nicht mehr jede Anfrage durch die siebenstufige Mission.
+`POST /api/intake` klassifiziert vor der Queue und wählt eine von drei Lines:
+
+| Lane | Was läuft | Wann |
+|---|---|---|
+| `chat` | eine Modellantwort, kein Job, keine Mission, **keine Werkzeuge** | Frage (auch „Was ist der Plan?“) oder Nachricht ohne Auftrag bis 600 Zeichen; auch „Hi“/„Danke“ |
+| `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | Handlung (Verb, auch Imperativ) oder Dateibezug bis 600 Zeichen |
+| `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | > 600 Zeichen, > 5 Zeilen, Codeblock, starkes Wort (Refactor, Migration, Release, Audit …) oder schwaches Wort im Aussagesatz (Plan, Stufen, Agenten …) |
+
+Die Antwort enthält `lane` und `reason`; `POST /api/intake/preview` liefert nur
+die Entscheidung für den Badge im Composer. `mode: "chat"|"quick"|"mission"`
+überstimmt die Heuristik, `role: "orchestrator"` erzwingt die Mission
+(bestehende Default-B-Semantik), eine explizit gewählte Rolle bleibt ein
+einzelner Job. Ohne `sessionId` legt der Intake für `quick`/`mission` eine
+Session aus dem Auftrag an; `chat` braucht keine.
+
+`chat` ist ein einzelner Completion-Call über denselben Key-Router und dieselben
+Provider-Fallbacks wie ein Job, aber mit `maxSteps: 0`: keine Werkzeuge, kein
+Contract, keine Abschlussfloskel. Deshalb ist eine Frage mit Dateibezug keine
+Direktantwort — sie sieht keine Datei und würde raten; sie geht als `quick` raus.
+
+Der Umfang zählt aus dem Auftrag, nicht aus dem Kontextrahmen: sonst macht ein
+langer Kontext aus „Was ist 2+2?“ eine Mission. Ein Dateibezug im Kontext
+bleibt dagegen ein Werkzeugbedarf und geht als `quick` raus. `mode: "chat"`
+ist auf dieselben 600 Zeichen/5 Zeilen gedeckelt — ein erzwungener Chat ist
+kein Freibrief für einen 300-kB-Prompt.
+
+Die Regeln sind eine Leiter, keine Zahlenreihe: erzwungene Lane → Umfang →
+starkes Missionswort im Auftrag → Datei/Code → Frage → schwaches Missionswort
+→ Handlung/„bitte“ → sonst Chat. Die Reihenfolge ist die Logik: ein starkes
+Wort („Refactor die Auth-Schicht?“) schlägt die Frage, ein schwaches („Was ist
+der Plan?“) nicht; ein Dateibezug schlägt beides, weil der Chat keine Datei
+sieht. „Klein“ heißt „keine Absicht, etwas zu ändern“, nicht „unter 280
+Zeichen“; ein 284-Zeichen-Auftrag mit Verb ist `quick`, eine 96-Zeichen-
+Plauderei ist `chat`, „Mach das Fenster zu“ ist `quick`, „Der Baum ist groß“
+nicht.
+
+Grenze, ehrlich: Die Einordnung ist eine Heuristik auf Text, keine Semantik.
+„Refactor“ in einer Frage landet in der Mission, eine Auftragsbeschreibung ohne
+Verb bleibt Chat. Der Badge zeigt die Entscheidung vor dem Absenden, `mode`
+korrigiert sie danach — ohne Rate-Runde. Badge und Submit laufen über dieselbe
+Payload und dieselbe Klassifikation; der Test `route.preview_matches_submit`
+hält das fest. Einen Dauer-/Token-Vergleich „quick gegen mission“ gibt es
+nicht: belegt ist die Struktur (ein Job ohne Stufen, kein `missionId`), nicht
+eine Stopwatch. Die Lane steht im Trace (`intake.lane`), nicht als Spalte in
+`jobs` — nachträglich nach Lane auswerten lässt sich also noch nicht.
+
+Belege: `npm run test:intake` (39 Prüfungen: Leiter inklusive Imperativ/Nomen
+und starkem/schwachem Wort, Grenze 600/601, Badge/Submit-Parität, Verzweigung,
+Session-Aufräumen, Preview, Quick-Job ohne `missionId`, Mission, Direktantwort
+gegen den lokalen Provider-Stub).
+
+## GitHub-Konnektor
+
+Der Daemon kann ein GitHub-Konto per OAuth verbinden, Repositories klonen und
+daraus Worktrees anlegen. Alles bleibt lokal: Klone und Worktrees liegen unter
+`factory/data/github/` (bzw. `FACTORY_DATA_DIR`), der Token steht in SQLite und
+in keiner HTTP-Antwort. Jeder `git`-Aufruf ist ein `execFile` ohne Shell,
+Branch- und Repo-Namen werden vorher gegen Pfad- und Ref-Tricks geprüft.
+
+Konfiguration (Prozess, Overlay-Datei oder Docker-Secret):
+`GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`, optional `GITHUB_REDIRECT_URI`
+(Default `http://127.0.0.1:<port>/api/github/oauth/callback`) und
+`GITHUB_OAUTH_SCOPES` (Default `read:user repo`). Ohne Client-ID/Secret
+antwortet `POST /api/github/oauth/start` mit 409 statt mit einer toten URL.
+
+Ablauf: `POST /api/github/oauth/start` liefert die Authorize-URL, GitHub
+schickt den Browser auf den Callback, der den Code serverseitig tauscht. Der
+State ist Single-Use und läuft nach zehn Minuten ab. Danach klont
+`POST /api/github/repos/connect` das Repo (private über einen
+`http.extraheader`, damit der Token nicht in der Clone-URL und damit nicht in
+`.git/config` landet). Ein bestehendes Verzeichnis am Zielpfad wird **nicht**
+gelöscht: ist es kein Git-Repository, gibt es 409, und der Nutzer entscheidet.
+Fehlt zu einer verbundenen Zeile der Klon, klont `connect` neu, statt eine tote
+Verbindung zu melden. Der private Klon ist die eine Annahme, die dieser Stand
+nicht selbst belegen kann: `http.extraheader` mit
+`basic base64(x-access-token:<token>)` ist GitHubs dokumentierte Form für
+App-Tokens; mit einem echten OAuth-Token und einem privaten Repo muss das
+einmal von Hand bestätigt werden. Während des Klons steht der Token als
+`-c http.extraheader=…` in der Prozessliste — auf einer Einzelnutzer-Maschine
+tolerierbar, aber es ist ein Kanal, den man kennen muss; gespeichert wird er
+dort nicht.
+
+Worktrees entstehen mit `git worktree add` unter
+`data/github/worktrees/<owner>__<repo>/<branch>`, wobei `/` im Branch als
+`%2F` im Ordnernamen landet — `feature/x` und `feature__x` bleiben damit zwei
+Verzeichnisse. `DELETE .../worktrees?path=` entfernt nur Pfade innerhalb
+dieses Verzeichnisses; `DELETE .../repos/:id?remove=1` räumt Klon **und**
+Worktree-Verzeichnis.
 
 ## Atomare Patch-Schnittstelle
 
@@ -440,10 +561,10 @@ Prozessende auf. Ein gesetztes `COMPOSE_PROJECT_NAME` wird nicht uebernommen. `n
 fuehrt alle **neun** Rotationsfaelle, alle **acht** Docker-Faelle und danach den echten
 Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..7`
 oder eine Fall-ID moeglich. `npm test` laeuft nativ: ohne Docker druckt der Lauf
-`SKIP docker_e2e`; gruen ist er nur ohne offenen echten Fehlschlag (aktuell rot:
-`mission`, weil das Release-Gate ohne Git-Remote blockt
-(`release-service.mjs:99-107`; ein Lauf mit echtem Remote ist nicht belegt), plus
-die geprobten `gh`-/Chromium-Luecken). `FACTORY_DOCKER_E2E=0` laesst die Docker-Abnahme aus
+`SKIP docker_e2e`; gruen ist er ohne offenen echten Fehlschlag (313/313 im Gate,
+`mission` eingeschlossen: ohne Git-Remote wird lokal committet und der Push als
+`skipped` vermerkt; ein Lauf mit echtem GitHub-Remote bleibt unbelegt). `release` /
+`release-api` / `responsive` brauchen `gh`/Chromium und bleiben Umgebungsluecken. `FACTORY_DOCKER_E2E=0` laesst die Docker-Abnahme aus
 (sie laeuft nur mit `--docker` bzw. `FACTORY_DOCKER_E2E=1`), und nichts erzwingt sie. Der
 Rotationszähler liegt in `os.tmpdir()`.
 
@@ -747,3 +868,38 @@ existiert nur, damit Tests ein kurzes Fenster fahren können — im Betrieb nich
 oder `NODE_ENV=test`; sonst wird der Wert verworfen, eine Warnung mit Wert und Restfenster
 geloggt und mit 60000 gerechnet. `FACTORY_KEY_WAIT_MS` bleibt frei einstellbar — eine
 kleine Obergrenze ist eine Betreiberentscheidung, sie führt nur früher zu Exit 3.
+
+
+## Skill-Lernen, Aktivierung und Skill-Outjobs
+
+Die Skill-Schicht baut auf der bestehenden Progression auf. Sauber abgeschlossene
+Jobs und verifizierte Missions-Stufen erzeugen idempotente Lernimpulse. Daraus
+entstehen pro Agent Skill-Slots mit Level, XP, Triggern, einer kurzen Direktive
+und einem eigenen Animationsprofil. Fehlgeschlagene, abgebrochene und blockierte
+Arbeit erzeugt keine Erfolgs-Skills.
+
+Vor einem normalen Modellaufruf vergleicht die Runtime Aufgabe und Kontext mit
+den gespeicherten Skill-Triggern. Bis zu drei passende Fähigkeiten werden vor
+dem bestehenden Prompt-Budgeting in den Prompt injiziert. Jede Aktivierung
+wird unter `skill_activations` gespeichert, am Agenten im Graph animiert und
+im Job-Drawer mit Match-Grund und Direktive ausgewiesen. Die Aktivierungsdaten
+sind über `GET /api/skills/activations?limit=30` abrufbar; optional filtern
+`jobId` oder `agentId` den Datensatz.
+
+Ein Skill-Outjob ist ein eigener, mit dem Ursprungsjob verknüpfter Queue-Job.
+Er liest dessen Auftrag, Ergebnis, Agenten-Ledger, Skills und Session-Notizen
+und kann genau einen Skill samt Triggern, Direktive und Animation erstellen
+oder verbessern. Der Lauf ist read-only und wird nicht als normale Agenten-
+oder Modellleistung gewertet. Er zählt weder als regulärer Agentenauftrag noch
+gibt er normale XP. Standardmäßig ist die automatische Auslösung **aus**:
+ein fertiger Agentenauftrag kann bewusst über **„Skill aus letzter Arbeit
+veredeln“** im Agenten-Drawer an die Skill-Schmiede geschickt werden.
+
+Optional kann die automatische Erzeugung pro erfolgreichem Auftrag global mit
+`FACTORY_SKILL_OUTJOB=1` oder pro Session mit `skillOutjob: true` aktiviert
+werden. Die manuelle Route lautet
+`POST /api/jobs/:jobId/skill-outjob`; sie akzeptiert `{"force":true}`, um
+einen bereits abgeschlossenen Skill-Outjob bewusst erneut anzustoßen. Eine
+laufende oder bereits erledigte Outjob-Anfrage wird ohne `force` nicht
+dupliziert. Die Fusion bleibt zusätzlich über die Agentenakte steuerbar;
+Auto-Fusion kann auch vor dem ersten kompatiblen Skill-Paar aktiviert werden.

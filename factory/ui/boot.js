@@ -4,11 +4,47 @@
 import { $, esc, api } from '/ui/core.js'
 import { clock } from '/ui/format.js'
 import { closeRelease } from '/ui/release.js'
+import { closeJobTable } from '/ui/jobtable.js'
+import { createEventsClient } from '/ui/events-client.js'
 
 export function createBoot({
-  view, refresh, refreshTrace, addEvent, openJob, openThread, closeDrawer, setLastEventId,
+  view, refresh, refreshTrace, addEvent, openJob, openThread, closeDrawer, setLastEventId, scheduler = null,
 }) {
   let dockHeightSeen = 0
+  let refreshDebounce = null
+  const eventsClient = createEventsClient({
+    api,
+    onEvent: (ev) => {
+      if (!Array.isArray(view.recentEvents)) view.recentEvents = []
+      if (!view.recentEvents.some((item) => item.id === ev.id)) {
+        view.recentEvents.push(ev)
+        if (view.recentEvents.length > 260) view.recentEvents.shift()
+      }
+      setLastEventId?.(ev.id)
+      if (view.paused) {
+        if (!Array.isArray(view.pausedEvents)) view.pausedEvents = []
+        view.pausedEvents.push(ev)
+        if (view.pausedEvents.length > 260) view.pausedEvents.shift()
+      } else {
+        addEvent(ev, true)
+        if (refreshDebounce === null && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+          refreshDebounce = setTimeout(() => {
+            refreshDebounce = null
+            if (!view.paused) refresh()
+          }, 250)
+        }
+      }
+    },
+    onConnectionChange: (conn) => {
+      view.eventConnection = conn
+      const indicator = $('event-connection')
+      if (!indicator) return
+      const labels = { live: 'Live', stale: 'Veraltet', reconnecting: 'Verbinde…', offline: 'Offline' }
+      indicator.dataset.state = conn.state
+      indicator.textContent = labels[conn.state] || conn.state
+      indicator.title = conn.error ? labels[conn.state] + ': ' + conn.error : labels[conn.state]
+    },
+  })
 
   // Die Dock-Hoehe ist nicht konstant: sie haengt an der Breite (der Composer
   // bricht um) und am aufgeklappten „mehr". Toast und Drawer-Padding lesen
@@ -40,8 +76,15 @@ export function createBoot({
 
     $('pause').addEventListener('click', () => {
       view.paused = !view.paused
+      if (view.paused) scheduler?.pause()
+      else scheduler?.resume()
       $('pause').classList.toggle('on', view.paused)
       $('pause').textContent = view.paused ? 'läuft weiter' : 'pausieren'
+      if (!view.paused && Array.isArray(view.pausedEvents) && view.pausedEvents.length) {
+        for (const ev of view.pausedEvents) addEvent(ev, true)
+        view.pausedEvents = []
+        refresh()
+      }
     })
 
     $('drawer-close').addEventListener('click', closeDrawer)
@@ -49,7 +92,7 @@ export function createBoot({
     document.addEventListener('keydown', (e) => {
       if (e.target.matches('input, textarea, select')) {
         // Ein offenes Freigabefenster schliesst auch aus dem Commit-Feld.
-        if (e.key === 'Escape' && !closeRelease()) e.target.blur()
+        if (e.key === 'Escape' && !closeRelease() && !closeJobTable()) e.target.blur()
         return
       }
       if (e.key === 'Enter' && e.target.dataset?.job) { openJob(e.target.dataset.job); return }
@@ -59,7 +102,7 @@ export function createBoot({
         return
       }
       if (e.key === '/') { e.preventDefault(); $('task').focus() }
-      if (e.key === 'Escape') { closeDrawer(); closeRelease() }
+      if (e.key === 'Escape') { closeDrawer(); closeRelease(); closeJobTable() }
       if (e.key === 'r') refresh()
       if (e.key === 'p') $('pause').click()
       if (e.key === '1') $('p-net').scrollIntoView({ block: 'start' })
@@ -67,6 +110,17 @@ export function createBoot({
       if (e.key === '3') $('p-board').scrollIntoView({ block: 'start' })
       if (e.key === '4') $('p-trace').scrollIntoView({ block: 'start' })
       if (e.key === '5') $('p-routes').scrollIntoView({ block: 'start' })
+      if (e.key === '6') {
+        const panel = $('p-perf')
+        if (panel) {
+          panel.hidden = !panel.hidden
+          // Synchron anstossen, damit die Werkbank nicht auf den naechsten
+          // Sekundentakt wartet; der Observer bleibt der Fallback.
+          if (!panel.hidden && typeof CustomEvent === 'function') {
+            document.dispatchEvent(new CustomEvent('werkbank:open'))
+          }
+        }
+      }
     })
 
     syncDockHeight()
@@ -88,18 +142,35 @@ export function createBoot({
       syncDockHeight()
     })
 
-    api('/api/trace?limit=120').then((d) => {
-      const events = d.events || []
-      events.forEach((ev) => addEvent(ev, false))
-      setLastEventId(Math.max(0, ...events.map((ev) => Number(ev.id) || 0)))
-    }).catch(() => {})
+    void eventsClient.start()
     setInterval(() => { $('clock').textContent = clock() }, 1000)
     $('clock').textContent = clock()
     refresh()
-    // Bewusst Polling statt EventSource: ein Reload bricht keinen offenen Stream ab.
-    setInterval(refresh, 1000)
-    setInterval(refreshTrace, 1000)
+    // Polling bleibt der Rückfall, ruht aber bei einem versteckten Tab vollständig.
+    setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') refresh()
+    }, 1000)
+    // SSE bleibt primaer. Nur bei nicht-live Verbindung wird alle 5 Sekunden
+    // ueber den persistierten Trace nachgezogen.
+    setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState !== 'hidden') {
+        if (eventsClient.getState().state !== 'live') {
+          eventsClient.recoverSince(eventsClient.getLastEventId()).catch(() => {})
+        }
+      }
+    }, 5000)
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') {
+          scheduler?.pause()
+          return
+        }
+        if (!view.paused) scheduler?.resume()
+        refresh()
+        eventsClient.recoverSince(eventsClient.getLastEventId()).catch(() => {})
+      })
+    }
   }
 
-  return { wire, syncDockHeight }
+  return { wire, syncDockHeight, stop: eventsClient.stop }
 }

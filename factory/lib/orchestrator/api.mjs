@@ -341,3 +341,42 @@ export function boardState() {
   return { threads: threads(), statuses: agentStatuses(), digest: boardDigest() }
 }
 
+
+
+export async function scheduleSkillOutjob(sourceJobId, { force = false } = {}) {
+  const row = get('SELECT * FROM jobs WHERE id = ?', String(sourceJobId || '').trim())
+  if (!row) throw Object.assign(new Error('Job unbekannt'), { code: 'not_found' })
+  if (String(row.job_kind || 'work') === 'skill_outjob') {
+    throw Object.assign(new Error('Ein Skill-Outjob kann keinen weiteren Outjob ausloesen'), { code: 'bad_request' })
+  }
+  if (row.state !== 'complete' || Number(row.exit) !== 0 || row.contract_error) {
+    throw Object.assign(new Error('Skill-Outjob braucht einen sauber abgeschlossenen Job'), { code: 'bad_request' })
+  }
+  const existing = get(
+    `SELECT * FROM jobs WHERE source_job_id = ? AND job_kind = 'skill_outjob' ORDER BY created_at DESC LIMIT 1`,
+    row.id,
+  )
+  if (existing && (['queued', 'running'].includes(existing.state) || (!force && existing.state === 'complete'))) {
+    return { ok: true, alreadyExists: true, outjob: jobFromRow(existing) }
+  }
+  const outjob = await enqueue({
+    role: row.role,
+    task: `Skill-Schmiede Outjob fuer ${row.role} (${row.id.slice(-8)})`,
+    context: `SQLite-Daten und Aufgaben-Spezifikation von ${row.id} auswerten, Skill erstellen/weiterentwickeln und eigene Aktivierungs-Animation entwerfen.`,
+    // Session-Notizen kommen über source_job_id aus der DB. So bleibt der
+    // Outjob auch nach Schließen seiner ursprünglichen Session einreihbar.
+    sessionId: null,
+    workspace: '',
+    jobKind: 'skill_outjob',
+    sourceJobId: row.id,
+    skillOutjob: false,
+  })
+  await trace('skill.outjob.queued', {
+    outjobId: outjob.id,
+    sourceJobId: row.id,
+    agentId: row.agent_id || null,
+    role: row.role,
+    trigger: force ? 'manual' : 'api',
+  })
+  return { ok: true, alreadyExists: false, outjob }
+}

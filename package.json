@@ -6,6 +6,9 @@
   "description": "Lokaler Agenten-Daemon mit SQLite-Persistenz, MCP und read-only Containerbetrieb.",
   "scripts": {
     "start": "node factory/server.mjs --ensure",
+    "build:ui": "vite build",
+    "dev:ui": "vite",
+    "test:identities": "node factory/test/identities.mjs",
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",
     "pretest": "npm run test:docs",
@@ -61,6 +64,7 @@
     "benchmark:weights": "node factory/benchmark-weights.mjs",
     "test:hooks": "node factory/test/hooks.mjs",
     "test:sessions": "node factory/test/capabilities.mjs && node factory/test/sessions.mjs && node factory/test/session-api.mjs",
+    "test:progression": "node factory/test/progression.mjs",
     "test:hierarchy": "node factory/test/hierarchy.mjs",
     "test:domain": "node factory/test/domain.mjs",
     "test:release": "node factory/test/releases.mjs",
@@ -70,12 +74,28 @@
     "test:idle-channel": "node factory/test/idle-channel.mjs",
     "test:delegation": "node factory/test/delegation-loop.mjs",
     "pipeline:docker": "node factory/test/pipeline-docker.mjs",
-    "demo": "node factory/test/demo.mjs"
+    "demo": "node factory/test/demo.mjs",
+    "test:events": "node factory/test/events-pipeline.mjs",
+    "test:github": "node factory/test/github-connector.mjs",
+    "test:intake": "node factory/test/intake.mjs",
+    "test:release:local": "node factory/test/release-local.mjs",
+    "test:contract:plan": "node factory/test/contract-plan.mjs",
+    "test:weights:decay": "node factory/test/weights-decay.mjs",
+    "test:paths": "node factory/test/paths-guard.mjs",
+    "test:projection": "node factory/test/projection.mjs",
+    "test:performance": "node factory/test/performance.mjs",
+    "test:scheduler": "node factory/test/scheduler.mjs"
   },
   "engines": {
-    "node": ">=24"
+    "node": ">=24.15.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.64.1"
+    "@playwright/test": "^1.64.1",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.1"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   }
 }

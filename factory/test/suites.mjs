@@ -3,11 +3,11 @@
 // bleiben unveraendert. Wer eine Pruefung hinzufuegt, aendert hier die Zahl und
 // in der Suite die Assertion — nicht an drei weiteren Stellen.
 //
-// `estMs` ist die gemessene Wandzeit vom 06.12.2026
-// (`docs/audits/testkette/timing.json`). Sie beeinflusst NUR die Startreihen-
-// folge im Pool (lange Suiten zuerst), nie eine Behauptung ueber Laufzeit und
-// nie ein Testergebnis. Fehlt die Zahl, startet die Suite mit einem neutralen
-// Gewicht.
+// `estMs` ist die gemessene Wandzeit — Grundlage ist der Messlauf vom 06.12.2026
+// (`docs/audits/testkette/timing.json`); spaetere Nachmessungen stehen direkt an
+// der Suite. Sie beeinflusst NUR die Startreihenfolge im Pool (lange Suiten
+// zuerst), nie eine Behauptung ueber Laufzeit und nie ein Testergebnis. Fehlt
+// die Zahl, startet die Suite mit einem neutralen Gewicht.
 
 // Erwartete PASS-Zahl je Teil. Kein gemeinsamer Deckel: ein Teil darf nicht rot
 // werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
@@ -16,7 +16,7 @@ export const EXPECTED = {
   domain: 14,
   release: 20,
   releaseApi: 18,
-  responsive: 8,
+  responsive: 13,
   e2e: 80,
   models: 62,
   modelsUi: 35,
@@ -32,7 +32,7 @@ export const EXPECTED = {
   cancelLedger: 8,
   routeProvenance: 8,
   releaseLock: 10,
-  auth: 17,
+  auth: 18,
   routingMetrics: 12,
   rpmWindow: 12,
   missionMarkers: 16,
@@ -56,7 +56,15 @@ export const EXPECTED = {
   inbox: 14,
   delegation: 39,
   patches: 67,
-  graph: 22,
+  graph: 37,
+  events: 24, uiScheduler: 9, github: 30, intake: 39,
+  releaseLocal: 17,
+  contractPlan: 25,
+  weightsDecay: 16,
+  pathsGuard: 17,
+  projection: 13,
+  performance: 17,
+  progression: 27,
   patchesApi: 22,
   rotation: 9,
   docker: 8,
@@ -117,16 +125,38 @@ export const ROTATION_EST_MS = {
 export const NATIVE_SUITES = [
   // 1. Interne Guards und Rollenrechte.
   { key: 'hooks', script: 'hooks.mjs', expected: EXPECTED.hooks, timeoutMs: 60000, estMs: 2286 },
+  // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
+  // normaler Pfad nicht, und der Grund nennt den Pfad.
+  { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, estMs: 200, gate: true },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
   { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92, gate: true },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
+  // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
+  { key: 'projection', script: 'projection.mjs', expected: EXPECTED.projection, timeoutMs: 60000, estMs: 300, gate: true },
+  // Performance: Profilentscheidung, reduzierte Dauer, Mal-Guard.
+  { key: 'performance', script: 'performance.mjs', expected: EXPECTED.performance, timeoutMs: 60000, estMs: 400, gate: true },
+  // P2: SQLite-Trace, SSE-Replay, Client-Dedupe und Gap-Recovery.
+  //     07.12.2026 nachgemessen: 11,1–12,1 s (Replay-Block, Herzschlag, Deckel-Signal).
+  { key: 'events', script: 'events-pipeline.mjs', expected: EXPECTED.events, timeoutMs: 60000, estMs: 11700 },
+  // GitHub-Konnektor: OAuth-URL und -Tausch ohne Netz, Klon und Worktrees
+  // gegen ein lokales Bare-Repo, dazu die HTTP-Routen mit eigener DB.
+  //     07.12.2026 nachgemessen: ~17,1 s (zwei Daemons: Routen + OAuth-Mock).
+  { key: 'github', script: 'github-connector.mjs', expected: EXPECTED.github, timeoutMs: 180000, estMs: 17100 },
+  // Intake: Lane-Klassifikation ohne Netz, Verzweigung mit Fakes, Direktantwort
+  // gegen den lokalen Provider-Stub (kein Job, keine Tools, keine Mission).
+  //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).
+  { key: 'intake', script: 'intake.mjs', expected: EXPECTED.intake, timeoutMs: 120000, estMs: 9800 },
+  // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
+  { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
   { key: 'domain', script: 'domain.mjs', expected: EXPECTED.domain, timeoutMs: 60000, estMs: 35, gate: true },
   // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
   { key: 'release', script: 'releases.mjs', expected: EXPECTED.release, timeoutMs: 120000, estMs: 3029 },
+  // Ohne Remote lokal abschliessen statt blockieren; ohne Repo weiter blocken.
+  { key: 'releaseLocal', script: 'release-local.mjs', expected: EXPECTED.releaseLocal, timeoutMs: 120000, estMs: 5000, gate: true },
   { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
   // 2b. Kopfleiste im echten Browser: Telefon- und Desktop-Breakpoint.
   //     Keine gemessene estMs: der Startwert 0 ist neutral, keine Behauptung.
@@ -138,6 +168,8 @@ export const NATIVE_SUITES = [
   { key: 'modelsUi', script: 'model-pool-ui.mjs', expected: EXPECTED.modelsUi, timeoutMs: 120000, estMs: 2824 },
   // 3c. Gewichtsskalen, Prompt-Budget, Eskalation und Kennzahlen: rein.
   { key: 'weights', script: 'weights.mjs', expected: EXPECTED.weights, timeoutMs: 60000, estMs: 69, gate: true },
+  // Decay-Entscheidung: Coverage-Eintrag, ADR-Datei, Report-Darstellung.
+  { key: 'weightsDecay', script: 'weights-decay.mjs', expected: EXPECTED.weightsDecay, timeoutMs: 60000, estMs: 200, gate: true },
   // 3d. S1: Eine Rangfolge.
   { key: 'fallback', script: 'routing-fallback.mjs', expected: EXPECTED.fallback, timeoutMs: 60000, estMs: 1435 },
   // 3e. S2: keylose Provider; A2: Cooldown beendet den Versuch nicht.
@@ -149,6 +181,8 @@ export const NATIVE_SUITES = [
   { key: 'contractAdvance', script: 'contract-advance.mjs', expected: EXPECTED.contractAdvance, timeoutMs: 180000, estMs: 2403 },
   // 3g2. Gate: Evidenz ist auflösbar, Warnungen schlagen durch.
   { key: 'gate', script: 'contract-gate.mjs', expected: EXPECTED.gate, timeoutMs: 120000, estMs: 1331, gate: true },
+  // Plan-Contract gegen Laufzeit: Stufen, Rollen und die fuenf Rollen-Templates.
+  { key: 'contractPlan', script: 'contract-plan.mjs', expected: EXPECTED.contractPlan, timeoutMs: 60000, estMs: 400, gate: true },
   // 3h. Erschoepfte Route: kein Schluessel ist Exit 3.
   { key: 'exhausted', script: 'routing-exhausted.mjs', expected: EXPECTED.exhausted, timeoutMs: 180000, estMs: 2186 },
   // 3i. Verwaiste Stufe.
@@ -176,7 +210,9 @@ export const NATIVE_SUITES = [
   // 3s. Idle-Kanal: Wecken, Replan, Resume.
   { key: 'idleChannel', script: 'idle-channel.mjs', expected: EXPECTED.idleChannel, timeoutMs: 120000, estMs: 4543 },
   // 3t. Missionsstufen: Evidenz, Rollen-Gate und Abbruch.
-  { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 3899 },
+  // Der Kern der Mission: Release-Gate, Stufen, Marker. War unter Windows nie
+  // startfaehig (`new URL(...).pathname`), jetzt 13,3 s und im Gate.
+  { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 13300, gate: true },
   // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
   { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 300000, estMs: 36958, lock: 'port-7814' },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
@@ -199,6 +235,9 @@ export const NATIVE_SUITES = [
   // 4f. Control Plane Ende-zu-Ende auf der echten DB: Klassifikation, Replan,
   //     parallele Zweige, Eskalation, Recovery, verifizierter Abschluss.
   { key: 'controlPlaneE2e', script: 'control-plane-e2e.mjs', expected: EXPECTED.controlPlaneE2e, timeoutMs: 120000, estMs: 1600 },
+  // P3: Event-Choreografien, Prioritaeten, Coalescing und Reduced Motion.
+  //     Heisst `ui-scheduler.mjs`: `scheduler.mjs` gehoert der Control Plane (B7).
+  { key: 'uiScheduler', script: 'ui-scheduler.mjs', expected: EXPECTED.uiScheduler, timeoutMs: 120000, estMs: 0 },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.

@@ -10,6 +10,7 @@
 # Laufzeitdaten des Daemons: eine SQLite-Datei, kein JSON-Friedhof.
 factory/data/
 factory/test/.tmp/
+factory/test/.release-local/
 factory/test/.idle-channel-test/
 factory/test/.hierarchy-test/
 factory/test/.responsive-ui/
@@ -56,6 +57,7 @@ patches/*.zip
 # Laufzeit-Workspace der Edit-Suite (nur .gitkeep bleibt getrackt).
 factory/workspaces/edit/*
 !factory/workspaces/edit/.gitkeep
+.env
 
 # Lokaler Arbeitsplan der Control Plane: Arbeitsstand, kein Quellstand.
 docs/control-plane/PLAN.local.md

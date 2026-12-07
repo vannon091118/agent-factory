@@ -35,6 +35,43 @@
     "final-gate",
     "push"
   ],
+  "stagePlan": [
+    {
+      "id": "plan",
+      "roles": ["thinker", "atomizer"],
+      "purpose": "Ziel in prüfbare Arbeitspakete zerlegen, ohne Code oder Edit."
+    },
+    {
+      "id": "plan-review",
+      "roles": ["red-team", "static-analyst"],
+      "purpose": "Plan adversarial auf Annahmen, Risiken und fehlende Abnahme prüfen."
+    },
+    {
+      "id": "implement",
+      "roles": ["code-researcher", "code-searcher", "editor", "crosscheck", "test-agent"],
+      "purpose": "Arbeitspakete über Manager und Teamleads umsetzen lassen."
+    },
+    {
+      "id": "adversarial-review",
+      "roles": ["red-team", "static-analyst", "crosscheck"],
+      "purpose": "Implementierung und Tests adversarial prüfen, ohne eigenen Edit."
+    },
+    {
+      "id": "harden",
+      "roles": ["editor", "test-agent", "static-analyst"],
+      "purpose": "Gefundene Schwachstellen und offene Risiken beheben und erneut prüfen."
+    },
+    {
+      "id": "final-gate",
+      "roles": ["crosscheck", "static-analyst"],
+      "purpose": "Endabnahme mit Evidenz, Tests und offenen Grenzen durchführen."
+    },
+    {
+      "id": "push",
+      "roles": [],
+      "purpose": "Nur nach ausdrücklicher Freigabe und mit konfiguriertem Remote veröffentlichen."
+    }
+  ],
   "plan": {
     "required": ["steps"],
     "step": {
@@ -65,23 +102,93 @@
   "requiredByRole": {
     "orchestrator": {
       "scope": { "type": "string", "minLength": 1 },
-      "acceptance": { "type": "string", "minLength": 1 }
+      "acceptance": { "type": "string", "minLength": 1 },
+      "template": {
+        "summary": "Mission geplant und an die Abteilung delegiert.",
+        "scope": "Ziel, Grenzen und Abnahmekriterien der Mission.",
+        "acceptance": "Jede Stufe hat einen delegierten Job-Baum mit Evidenz; offene Grenzen sind benannt.",
+        "evidence": ["factory/README.md:1"],
+        "board": {
+          "state": "working",
+          "summary": "Stufen laufen",
+          "openTasks": [],
+          "knownIssues": [],
+          "checked": ["orchestrator"],
+          "handoff": "Plan an den Abteilungsmanager."
+        }
+      }
     },
     "department-manager": {
       "scope": { "type": "string", "minLength": 1 },
-      "acceptance": { "type": "string", "minLength": 1 }
+      "acceptance": { "type": "string", "minLength": 1 },
+      "template": {
+        "summary": "Abteilung geplant und Teamleads beauftragt.",
+        "scope": "Teilziel der Stufe, betroffene Dateien und Schnittstellen.",
+        "acceptance": "Team-Jobs sind terminal, Tests laufen, kein offener Blocker ohne Grund.",
+        "evidence": ["factory/README.md:1"],
+        "board": {
+          "state": "working",
+          "summary": "Teamleads arbeiten",
+          "openTasks": [],
+          "knownIssues": [],
+          "checked": ["orchestrator"],
+          "handoff": "Pakete an die Teamleads."
+        }
+      }
     },
     "team-lead": {
       "scope": { "type": "string", "minLength": 1 },
-      "acceptance": { "type": "string", "minLength": 1 }
+      "acceptance": { "type": "string", "minLength": 1 },
+      "template": {
+        "summary": "Arbeitspaket umgesetzt und geprüft.",
+        "scope": "Arbeitspaket mit Dateien, Tests und betroffenen Rollen.",
+        "acceptance": "Akzeptanztest grün, Diff geprüft, Grenzen notiert.",
+        "evidence": ["factory/README.md:1"],
+        "board": {
+          "state": "working",
+          "summary": "Umsetzung läuft",
+          "openTasks": [],
+          "knownIssues": [],
+          "checked": ["orchestrator"],
+          "handoff": "Ergebnis an den Abteilungsmanager."
+        }
+      }
     },
     "thinker": {
       "scope": { "type": "string", "minLength": 1 },
-      "acceptance": { "type": "string", "minLength": 1 }
+      "acceptance": { "type": "string", "minLength": 1 },
+      "template": {
+        "summary": "Lösungsweg abgewogen und entschieden.",
+        "scope": "Frage, Annahmen und verworfene Wege.",
+        "acceptance": "Entscheidung mit Begründung, Risiko und Prüfpunkt.",
+        "evidence": ["factory/README.md:1"],
+        "board": {
+          "state": "working",
+          "summary": "Analyse läuft",
+          "openTasks": [],
+          "knownIssues": [],
+          "checked": ["orchestrator"],
+          "handoff": "Entscheidung an den Planer."
+        }
+      }
     },
     "atomizer": {
       "scope": { "type": "string", "minLength": 1 },
-      "acceptance": { "type": "string", "minLength": 1 }
+      "acceptance": { "type": "string", "minLength": 1 },
+      "template": {
+        "summary": "Ziel in prüfbare Arbeitspakete zerlegt.",
+        "scope": "Zerlegung des Ziels in Schritte mit Abhängigkeiten.",
+        "acceptance": "Jeder Schritt hat Abnahme und Abhängigkeit; ein Zyklus ist ausgeschlossen.",
+        "evidence": ["factory/README.md:1"],
+        "board": {
+          "state": "working",
+          "summary": "Zerlegung läuft",
+          "openTasks": [],
+          "knownIssues": [],
+          "checked": ["orchestrator"],
+          "handoff": "Schritte an den Planer."
+        }
+      }
     }
   }
 }

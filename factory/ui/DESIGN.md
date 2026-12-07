@@ -24,6 +24,32 @@ In der Mitte der Daemon als Raute, rechts der Provider, dazwischen die Schlüsse
 
 Das Board ist ein Forum, kein Ticketstapel. Jeder Beitrag trägt das Gesicht seines Autors: eines von neun Chibi-Porträts aus dem Charakterblatt, dessen Ring die Identitätsfarbe der Rolle trägt — derselbe Agent hat überall dasselbe Gesicht, im Netz wie im Forum. Rollen jenseits der neun leihen sich deterministisch einen Slot; kein Reload würfelt ein neues Gesicht. Titel in der Serif, damit sie aus dem Monospace-Rauschen heraustreten; Kommentare mit kleinen Gesichtern, Pings als Chips. Jeder Beitrag trägt sein Etikett — **Frage** in Bernstein, **Antwort** in Himmelblau, **Ergebnis** in Limone —, darunter die Fußzeile mit Antwortzahl, Adressaten und Offen-Status. Das Etikett ist abgeleitet, nicht gepflegt: kein Kommentar heißt Frage, Kommentare heißen Antwort, `closed` heißt Ergebnis. Ein neuer Beitrag leuchtet kurz auf und beruhigt sich. Wer liest, sieht sofort, wer spricht, ohne eine Spalte „Autor" zu suchen.
 
+## Bühne
+
+Die Bühne ist keine vierte Panelfläche, sondern eine Schicht über der Schwarm-Ansicht.
+Drei Dinge passieren dort, alle aus echten Daten:
+
+- **Bühnen-Text.** `GET /api/identities` liefert pro Rolle `latest.stage`, `latest.status`
+  und `idleLine`. Die Karte zeigt den Stage-Satz, darunter den Status-Dialog im Ton der
+  Rolle und den Pool-Zähler (`n/100`). Rotiert alle acht Sekunden; ohne Endpunkt bleibt
+  sie leer statt zu flunkern.
+- **Level-Popup.** `buehne.js` merkt sich `progression.roles[role].level` und zeigt nur
+  echte Aufstiege. Kein Popup beim ersten Snapshot, keine Dauerfeier.
+- **Briefe.** Neue Kommentare aus `board.threads` und `job.delegated`-Events fliegen als
+  Papier von Absender zu Empfänger. Der Text ist der Kommentar, nicht eine erfundene
+  Dramaturgie; höchstens sechs Briefe gleichzeitig.
+
+Die React-L4 spiegelt dieselben drei Bausteine (`BuehnenText.jsx`, `LevelPopup.jsx`,
+`Letters.jsx`) und ist seit dem L4-Schnitt der Standard unter `/`. Der klassische
+Leitstand bleibt unter `/klassik` erreichbar; die Richtung (warmes Holz, Limone als
+Lebendfarbe, deutsche Betriebssprache) bleibt in beiden identisch. `TeamGrowth.jsx`
+holt das Team-Wachstum in die Bühne, `GithubPanel.jsx` den bestehenden Konnektor,
+`l4-performance.js` die echte Puls-Messung. Bewegung respektiert
+`prefers-reduced-motion`; ohne Bewegung bleiben die Informationen stehen, nur die
+Animation fällt aus. Unter 900 px wird die Bühnen-Karte flacher, Briefe und
+Level-Popups rücken an den Rand; unter 560 px bleibt die Teamliste scrollbar,
+statt die Seite zu verlängern.
+
 ## Umsetzung (Stand 2026-12-06)
 
 Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
@@ -42,7 +68,11 @@ Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 
 ### Fläche
 
-- Drei Spalten, vier Zeilen: Die Bühne läuft über drei Zeilen (`net | chats`, `net | mission`, `net | board`), darunter eine Leiste mit `ledger | trace | routes`. Ein Panel ist eine Fläche mit einer Haarlinie, keine Karte in einer Karte.
+- Die Werkstatt ist warm: Espresso und Walnuss statt Schwarz, Bernsteinlicht auf den Haarlinien statt Weisslicht. Die Flaechen bleiben dunkel genug, damit `--faint` weiter 4,5:1 traegt; die Waerme kommt aus dem Hue und aus dem Licht an den Kanten.
+- Die Panelköpfe zählen mit: „9 Vorgaenge · 3 aktiv" am Vorgänge-Panel, „3 threads · 2 offen" am Forum, „3 · 0 aktiv“ an den Sessions. Wer ohne Scrollen sieht, dass die Liste länger ist als das Panel, sucht nicht vergeblich.
+- Der Vorgänge-Kopf trägt den Knopf „alle“: er öffnet die Vollansicht — ein Fenster über der Werkstatt mit einer Zeile je Vorgang (Rolle, Vorgang, Phase, Zustand, Grund, Dauer, Token). Das Panel unten zeigt nur, was hineinpasst; das Fenster zeigt den ganzen Bestand, den `/api/status` liefert.
+- Drei Spalten, vier Zeilen im Grundraster: Die Bühne läuft über drei Zeilen (`net | chats`, `net | mission`, `net | board`), darunter eine Leiste mit `ledger | trace | routes`. Ein Panel ist eine Fläche mit einer Haarlinie, keine Karte in einer Karte.
+- Graph und Chat haben drei explizite Fokuslagen: **Graph** (Standard, die Bühne bekommt die Breite), **geteilt** (bisherige Proportionen) und **Chat** (Session-/Turn-Fläche wächst über zwei Zeilen, der Graph bleibt daneben sichtbar). Der Modus verschiebt nur die Fläche, nie Daten oder Funktionen. Auf schmalen Desktopbreiten werden Chat und Graph gleich hohe Nachbarn; mobil wird der Fokus zur Reihenfolge, die gewählte Fläche steht zuerst. Die Umschaltung sitzt am Graph-Kopf und mobil zusätzlich am Chat-Kopf.
 - Kopfzeile: Marke, fünf Kennzahlen (Queue, Läuft, Pings, Requests/Minute mit Balken und Sparkline, Modell), Uhr, Freigaben.
 - Die drei oberen Zeilen teilen die Höhe im Verhältnis 0,9 / 1,3 / 0,9, die untere Leiste steht auf 132 px. Erst unter 840 px Fensterhöhe greifen Untergrenzen (150 / 132 / 126 / 118 px) und `main` scrollt als Ganzes — dann lieber ein Scrollbalken als eine Mission, die ihre Stufen auf null Pixel quetscht.
 - Unter 1240 px fallen die Legende im Schwarm-Kopf und die Modell-Kennzahl weg; die KPI-Leiste scrollt lieber horizontal, als umzubrechen. Der Composer zeigt dort die Kurzform und wird über „mehr" aufgeklappt.
@@ -62,9 +92,9 @@ Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 
 | Token | Wert | Rolle |
 |---|---|---|
-| `--void` / `--wall` / `--wood` | `#110d0a` / `#18120e` / `#221913` | Grund, Raum, Holz |
+| `--void` / `--wall` / `--wood` | `#17110c` / `#1f1711` / `#2a1e16` | Grund, Raum, Holz |
 | `--paper` | `#efe9de` | Schrift und Papier |
-| `--dim` / `--faint` | `#9a9083` / `#928879` | Sekundär, Tertiär (≥ 4,5:1 auf jeder Panel-Fläche) |
+| `--dim` / `--faint` | `#a89e90` / `#9c9384` | Sekundär, Tertiär (≥ 4,5:1 auf jeder Panel-Fläche) |
 | `--signal` | `#d7ff3f` | ausschließlich Lebendiges |
 | `--warn` / `--bad` | `#ffb84d` / `#ff6259` | Warnung, Abbruch |
 | `--mint`, `--lavender`, `--peach`, `--sky`, `--sakura`, `--butter` | Identität | nie Status |

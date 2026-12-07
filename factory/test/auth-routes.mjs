@@ -151,6 +151,17 @@ const traceAuthed = await call(`${base}/api/trace?limit=5`, { headers: { Authori
 ok('auth.trace_read_requires_token', traceAnon.status === 403 && traceAuthed.status === 200,
   `anon=${traceAnon.status} authed=${traceAuthed.status}`)
 
+const eventsAnonResponse = await fetch(`${base}/api/events`)
+const eventsAnonStatus = eventsAnonResponse.status
+await eventsAnonResponse.body?.cancel().catch(() => {})
+const eventsAuthedResponse = await fetch(`${base}/api/events`, {
+  headers: { Authorization: `Bearer ${TOKEN}` },
+})
+const eventsAuthedStatus = eventsAuthedResponse.status
+await eventsAuthedResponse.body?.cancel().catch(() => {})
+ok('auth.events_read_requires_token', eventsAnonStatus === 403 && eventsAuthedStatus === 200,
+  `anon=${eventsAnonStatus} authed=${eventsAuthedStatus}`)
+
 const configAnon = await call(`${base}/api/config`)
 const configAuthed = await call(`${base}/api/config`, { headers: { Authorization: `Bearer ${TOKEN}` } })
 ok('auth.config_read_requires_token', configAnon.status === 403 && configAuthed.status === 200,

@@ -22,12 +22,15 @@ const ok = (name, condition, detail = '') => {
 const elements = {
   graph: { innerHTML: '', textContent: '' },
   'net-hint': { innerHTML: '', textContent: '' },
+  'smart-router-graph': { innerHTML: '', dataset: {} },
 }
 globalThis.document = { getElementById: (id) => elements[id] || null }
 globalThis.window = { document: globalThis.document }
 
 register(new URL('./ui-app-loader.mjs', import.meta.url))
 const { renderGraph } = await import('../ui/graph.js')
+const { buildSmartRouterScene } = await import('../ui/smart-router-scene.js')
+const { renderSmartRouterGraph } = await import('../ui/panels.js')
 
 const count = (text, needle) => String(text).split(needle).length - 1
 const svg = () => elements.graph.innerHTML
@@ -99,6 +102,33 @@ renderGraph({
   agents: [agent('a1', 'orchestrator'), agent('a2', 'editor')],
 }, routing, fetchedBoard, {})
 ok('graph.fetched_color', svg().includes('color:#9fd4ff'), 'fetched-Kante #9fd4ff')
+
+renderGraph({
+  jobs: [job('j1', 'orchestrator'), job('j2', 'editor')],
+  agents: [agent('a1', 'orchestrator'), agent('a2', 'editor')],
+}, routing, emptyBoard, {})
+ok('graph.role_badges_by_role',
+  count(svg(), 'class="role-badge-icon"') === 3 &&
+  svg().includes('points="0,-5 1.4,-1.4 5,0') &&
+  svg().includes('M -3.5 3.5 L 3 -3'),
+  'Owner-Stern, Orchestrator- und Editor-Siegel')
+
+const openBoard = {
+  threads: [{
+    id: 't-open',
+    author: 'main',
+    comments: [],
+    pings: [{ role: 'orchestrator', state: 'open' }, { role: 'editor', state: 'open' }],
+  }],
+}
+renderGraph({
+  jobs: [job('j1', 'orchestrator'), job('j2', 'editor')],
+  agents: [agent('a1', 'orchestrator'), agent('a2', 'editor')],
+}, routing, openBoard, {})
+ok('graph.open_message_envelope',
+  count(svg(), 'class="forum-envelope"') === 1 &&
+  svg().includes('Ungelesene Nachricht: orchestrator ↔ editor'),
+  'offener Nachrichtenweg mit Briefsymbol')
 
 // (h) Unbekannter Ping-Zustand faellt auf done, nicht auf "offen".
 renderGraph({
@@ -198,6 +228,133 @@ ok('graph.word_from_state', arbeitet >= 2 && hint().startsWith('arbeitet'), 'arb
 // gescheitert, nicht arbeitet.
 renderGraph({ jobs: [{ ...job('j1', 'editor'), state: 'complete', exit: 3, finishedAt: new Date().toISOString() }], agents: [agent('a1', 'editor')] }, routing, emptyBoard, {})
 ok('graph.failed_not_working', svg().includes('>gescheitert</text>') && !svg().includes('>arbeitet</text>'), 'exit 3 zeigt gescheitert, nicht arbeitet')
+
+// (q) Eine ruhige Szene behaelt die bisherigen festen Slots.
+const baselineView = {}
+renderGraph({
+  jobs: [job('j-single', 'orchestrator')],
+  agents: [agent('a-base-1', 'orchestrator'), agent('a-base-2', 'editor')],
+}, routing, emptyBoard, baselineView)
+ok('graph.single_job_baseline_kept',
+  baselineView.scene.posOf.get('a-base-1')?.x === 300 &&
+  baselineView.scene.posOf.get('a-base-2')?.x === 470,
+  'ruhige Ein-Auftrags-Szene bleibt im bekannten Raster')
+
+// (r) Ketten werden in Steuerung, Ausfuehrung und Pruefung eingeordnet.
+const hierarchyStatus = {
+  jobs: [
+    job('j-root', 'orchestrator', { state: 'complete', task: 'Koordination' }),
+    job('j-child', 'editor', { state: 'running', parentId: 'j-root', task: 'Review UI Architektur' }),
+  ],
+  agents: [
+    agent('h-orch', 'orchestrator'),
+    agent('h-manager', 'department-manager'),
+    agent('h-editor', 'editor'),
+    agent('h-thinker', 'thinker'),
+    agent('h-crosscheck', 'crosscheck'),
+    agent('h-test', 'test-agent'),
+  ],
+}
+const hierarchyView = {}
+renderGraph(hierarchyStatus, routing, emptyBoard, hierarchyView)
+const hierarchyPositions = hierarchyStatus.agents.map((node) => hierarchyView.scene.posOf.get(node.id))
+ok('graph.dynamic_layout_tiers',
+  hierarchyView.scene.nodeTiers.get('h-orch') === 1 &&
+  hierarchyView.scene.nodeTiers.get('h-editor') === 2 &&
+  hierarchyView.scene.nodeTiers.get('h-crosscheck') === 3 &&
+  hierarchyPositions[0].x < hierarchyPositions[2].x &&
+  hierarchyPositions[2].x < hierarchyPositions[4].x,
+  'parentId-Kette ordnet die Rollenebenen')
+
+// (s) Keine Namensschild- oder Portraetkollisionen bei sechs Agenten.
+const overlaps = []
+for (let i = 0; i < hierarchyPositions.length; i += 1) {
+  for (let k = i + 1; k < hierarchyPositions.length; k += 1) {
+    const a = hierarchyPositions[i], b = hierarchyPositions[k]
+    if (Math.abs(a.x - b.x) < 158 && Math.abs(a.y - b.y) < 132) overlaps.push(i + '/' + k)
+  }
+}
+ok('graph.dynamic_layout_no_collisions', overlaps.length === 0, overlaps.join(',') || '6 Knoten kollisionsfrei')
+
+// (t) Hierarchiefuehrer und Delegations-Kurztext sind sichtbar, nicht nur berechnet.
+ok('graph.tier_guides_visible',
+  svg().includes('class="tier-guides"') &&
+  svg().includes('STEUERUNG') && svg().includes('AUSFÜHRUNG') && svg().includes('PRÜFUNG'),
+  'drei beschriftete Ebenen')
+ok('graph.delegation_task_label',
+  svg().includes('class="edge-tag deleg-task"') && svg().includes('Review UI Architektur'),
+  'Aufgaben-Kurztext auf der Delegationskante')
+
+// (u) Derselbe Status liefert dieselben Koordinaten — keine Poll-bedingten Spruenge.
+const repeatView = {}
+renderGraph(hierarchyStatus, routing, emptyBoard, repeatView)
+const stablePositions = hierarchyStatus.agents.map((node) => repeatView.scene.posOf.get(node.id))
+ok('graph.dynamic_layout_deterministic',
+  hierarchyPositions.every((p, index) => p.x === stablePositions[index].x && p.y === stablePositions[index].y),
+  'gleiche Eingabe, gleiche Positionen')
+
+
+const smartRouting = {
+  provider: 'nvidia', activeModel: 'nvidia/test-model', strategy: 'spread',
+  keys: [{ key: 'nvidia#key#1', rpm: 31, tpm: 1200, inflight: 1, learnedLimit: 40, cooldownMs: 0, latency: 340, ok: 18, err: 1 }],
+  providers: [{ id: 'nvidia', name: 'NVIDIA NIM', active: true, defaultModel: 'nvidia/test-model', models: [{ id: 'nvidia/test-model', weight: 1.5, free: false }] }],
+  metrics: {
+    routeRegret: { value: 0.08, samples: 12, level: 'ok' },
+    contractRejectRate: { value: 0.02, samples: 12, level: 'ok' },
+    contextLossRate: { value: 0.04, samples: 12, level: 'ok' },
+  },
+}
+const smartScene = buildSmartRouterScene(
+  smartRouting,
+  { jobs: [job('route-job', 'editor', { task: 'Router Stage Integration' })], missions: { current: { goal: 'UI ergänzen' } } },
+  [{ id: 12, type: 'routing.fallback', t: '2026-12-07T06:00:00.000Z', payload: { reason: 'rpm_limit', provider: 'nvidia' } }],
+  { now: Date.parse('2026-12-07T06:00:01.000Z') },
+)
+ok('graph.smart_router_topology',
+  smartScene.width === 980 && smartScene.height === 390 && smartScene.classifierNode?.id === 'classifier' &&
+  smartScene.gateNode?.id === 'gate' && smartScene.providerNodes.length === 1 && smartScene.keyNodes.length === 1,
+  'Classifier → Policy-Gate → Provider → Key')
+ok('graph.smart_router_live_capacity',
+  smartScene.totalRpm === 31 && smartScene.totalInflight === 1 && smartScene.providerNodes[0].active &&
+  smartScene.keyNodes[0].rpm === 31, 'RPM- und Inflight-Werte')
+ok('graph.smart_router_trace_event',
+  smartScene.events.length === 1 && smartScene.events[0].type === 'routing.fallback' &&
+  smartScene.events[0].msg.includes('rpm_limit'), 'Routing-Fallback aus dem Live-Event-Puffer')
+const smartFallback = buildSmartRouterScene({}, {}, [], { now: 0 })
+ok('graph.smart_router_empty_fallback',
+  smartFallback.providerNodes.length === 1 && smartFallback.keyNodes.length === 0 &&
+  smartFallback.gateNode.title === 'Policy-Gate', 'fehlende Strategy wird nicht erfunden')
+
+
+elements['smart-router-graph'].dataset = {}
+elements['smart-router-graph'].innerHTML = ''
+renderSmartRouterGraph(
+  smartRouting,
+  { jobs: [job('route-job', 'editor', { task: 'Router Stage Integration' })], missions: { current: { goal: 'UI ergänzen' } } },
+  {
+    active: 'nvidia',
+    providers: [{
+      id: 'nvidia',
+      name: '<NVIDIA>',
+      defaultModel: 'nvidia/test-model',
+      keyCount: 1,
+      models: [{ id: 'nvidia/test-model', weight: 1.5, free: false }],
+    }],
+  },
+  [{ id: 12, type: 'routing.fallback', t: '2026-12-07T06:00:00.000Z', payload: { reason: 'rpm_limit', provider: 'nvidia' } }],
+)
+const routerSvgMarkup = elements['smart-router-graph'].innerHTML
+ok('graph.smart_router_svg_nodes',
+  routerSvgMarkup.includes('AKTIVER PROVIDER') && (routerSvgMarkup.includes('KEY-SLOT') || routerSvgMarkup.includes('IN BENUTZUNG')) &&
+  routerSvgMarkup.includes('31/40 rpm') && routerSvgMarkup.includes('POLICY-GATE'),
+  'Provider, Key, Kapazität und Policy sichtbar')
+ok('graph.smart_router_trace_strip',
+  routerSvgMarkup.includes('LETZTES SIGNAL') && routerSvgMarkup.includes('routing.fallback') &&
+  routerSvgMarkup.includes('rpm_limit'),
+  'neuestes Routing-Ereignis sichtbar')
+ok('graph.smart_router_dynamic_text_escaped',
+  routerSvgMarkup.includes('&lt;NVIDIA&gt;') && !routerSvgMarkup.includes('<NVIDIA>'),
+  'Provider-Metadaten bleiben HTML-sicher')
 
 if (failed) {
   console.log(`Graph-Pruefungen rot: ${failed} FAIL`)

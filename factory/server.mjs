@@ -9,7 +9,7 @@ import { config, ROOT } from './lib/store.mjs'
 import { dbInfo } from './lib/db.mjs'
 import {
   init, enqueue, enqueueBatch, status, job, boardPost, commentOnThread, closeThread, setRoleMode,
-  boardState,
+  boardState, scheduleSkillOutjob,
   readThread, fetchThread, rolesList, registerRole, removeRole,
   agentsList, spawnAgent, retireAgent, runsList, releaseJob, shutdown,
   messageJob, cancelJob,
@@ -21,6 +21,7 @@ import { activeProvider, activeProviderId, providerStatus, modelIsValid } from '
 import { modelScores } from './lib/model-router.mjs'
 import { createSession, listSessions, getSession, closeSession, sessionDigest } from './lib/session-repo.mjs'
 import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from './lib/mission.mjs'
+import { classifyLane, runIntake } from './lib/intake.mjs'
 import { configView } from './lib/config-view.mjs'
 import { listWorkspaces } from './lib/workspaces.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata, syncCapabilityRegistry } from './lib/capability-store.mjs'
@@ -41,8 +42,21 @@ import { clampCount } from './shared/domain.mjs'
 import {
   applyBundle, configuredPatchRoot, listJournals, loadBundles, planBundle,
 } from './lib/patcher.mjs'
+import { progressionSnapshot, agentProgression } from './lib/progression.mjs'
+import { fuseAgentSkills, recentSkillActivations, setAgentAutoFuse } from './lib/skills.mjs'
+import {
+  compressPool, identitiesList, identityFor, identityPool, runIdentityOutjob, seedIdentities, updateIdentity,
+} from './lib/identities.mjs'
+import { oauthConfig, requireConfig, newState, authorizeUrl, exchangeCode } from './lib/github/oauth.mjs'
+import {
+  putState, takeState, saveConnection, dropConnection, connection, connectionToken, removeRepo, repoById,
+} from './lib/github/store.mjs'
+import { whoami, listRepos as githubListRepos } from './lib/github/api.mjs'
+import {
+  connectRepo, connectedRepos, listWorktrees, addWorktree, removeWorktree, removeRepoFiles,
+} from './lib/github/service.mjs'
 
-const PORT = Number(process.env.FACTORY_PORT || config.port || 7717)
+const PORT = Number(process.env.FACTORY_PORT || process.env.PORT || config.port || 7717)
 const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
 // Auth fuer mutierende Routen. Bisher schuetzte nur der Same-Origin-Guard, und
 // der steigt ohne Origin-Header sofort aus: `curl` auf denselben Host schrieb
@@ -65,7 +79,7 @@ const TOKEN_ENFORCED = Boolean(TOKEN) && (EXPOSED_BIND || TOKEN_REQUIRED)
 // Test-Ausnahme, absichtlich laut und nicht still: nur fuer Suiten, die einen
 // exponierten Bind brauchen, ohne Auth zu testen.
 const ALLOW_INSECURE_BIND = String(process.env.FACTORY_ALLOW_INSECURE_BIND || '') === '1'
-const UI = new URL('./ui/index.html', import.meta.url)
+const UI = new URL('./ui/index.html', import.meta.url), UI_L4 = new URL('./ui/l4.html', import.meta.url)
 const UI_CSS = new URL('./ui/theme.css', import.meta.url)
 const UI_JS = new URL('./ui/app.js', import.meta.url)
 const RELEASE_DOMAIN_JS = new URL('./lib/domain/release.mjs', import.meta.url)
@@ -198,6 +212,21 @@ function findPatchBundle(root, id) {
   return bundle
 }
 
+// Mini-Seite fuer den OAuth-Redirect. Zwei kontrollierte Strings, aber der
+// Fehlertext kann von GitHub kommen — deshalb wird escaped.
+const htmlEsc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[ch]))
+
+function githubPage(res, code, title, text) {
+  const body = '<!doctype html><meta charset="utf-8"><title>' + htmlEsc(title) + '</title>' +
+    '<body style="font:16px/1.5 system-ui;padding:2rem;max-width:44rem">' +
+    '<h1>' + htmlEsc(title) + '</h1><p>' + htmlEsc(text) + '</p>' +
+    '<p><button onclick="window.close()">Fenster schliessen</button></p>'
+  res.writeHead(code, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+  return res.end(body)
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`)
   const route = url.pathname
@@ -211,15 +240,21 @@ async function handle(req, res) {
     requireToken(req)
     requireSameOrigin(req)
   }
-  // Lesen ist nicht automatisch harmlos: /api/trace traegt Provider-Fehlertexte
-  // und /api/config die Key-Namen samt Quelle. Auf einer exponierten Bindung
-  // gilt der Token deshalb auch fuer diese zwei Lese-Routen. /api/health bleibt
+  // Lesen ist nicht automatisch harmlos: Trace, Events und Progression zeigen
+  // gespeicherte Betriebs- und Agentendaten; /api/config zeigt Key-Namen.
+  // Auf exponierter Bindung gilt der Token fuer diese Lese-Routen. /api/health bleibt
   // frei, sonst kann kein Healthcheck und kein Start-Warten funktionieren.
-  const protectedRead = route === '/api/trace' || route === '/api/config'
+  const agentProgressionRead = route.startsWith('/api/agents/') && route.endsWith('/progression') && !route.slice(12, -12).includes('/')
+  // GitHub-Daten (Login, Repo-Liste) gehoeren auf einer exponierten Bindung
+  // hinter den Token. Der OAuth-Callback kommt als Browser-Redirect von
+  // GitHub und kann keinen Token setzen; auf Loopback bleibt er ohnehin frei.
+  const githubRead = route.startsWith('/api/github/') && !route.startsWith('/api/github/oauth/callback')
+  const identityRead = route === '/api/identities' || (route.startsWith('/api/identities/') && route.endsWith('/pool'))
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || identityRead || agentProgressionRead || githubRead
   if (!mutating && protectedRead) requireToken(req)
 
-  if (route === '/' || route === '/index.html') {
-    const html = await readFile(UI, 'utf8')
+  if (route === '/' || route === '/index.html' || route === '/klassik') {
+    const html = await readFile(route === '/' ? UI_L4 : UI, 'utf8')
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
     return res.end(html)
   }
@@ -256,10 +291,12 @@ async function handle(req, res) {
   // Punkt im Namen, kein Ordner, also kein Ausbruch aus ./ui/.
   if (route.startsWith('/ui/')) {
     const name = route.slice('/ui/'.length)
-    const asset = /^([a-z0-9-]+)\.(js|jpg|jpeg|png|webp|svg|woff2)$/.exec(name)
+    const asset = /^([a-z0-9-]+)\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/.exec(name)
     if (asset) {
       const type = {
         js: 'text/javascript; charset=utf-8',
+        css: 'text/css; charset=utf-8',
+        html: 'text/html; charset=utf-8',
         jpg: 'image/jpeg',
         jpeg: 'image/jpeg',
         png: 'image/png',
@@ -268,12 +305,12 @@ async function handle(req, res) {
         woff2: 'font/woff2',
       }[asset[2]]
       try {
-        const source = asset[2] === 'js'
+        const source = asset[2] === 'js' || asset[2] === 'css' || asset[2] === 'html'
           ? await readFile(new URL(`./ui/${name}`, import.meta.url), 'utf8')
           : await readFile(new URL(`./ui/${name}`, import.meta.url))
-        // Bilder sind unveraenderlich und teuer; Module bleiben no-store, damit
-        // ein UI-Fix nicht am Browser-Cache haengt.
-        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': asset[2] === 'js' ? 'no-store' : 'public, max-age=3600' })
+        // Bilder sind unveraenderlich und teuer; Module, Styles und Seiten bleiben
+        // no-store, damit ein UI-Fix nicht am Browser-Cache haengt.
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': ['js', 'css', 'html'].includes(asset[2]) ? 'no-store' : 'public, max-age=3600' })
         return res.end(source)
       } catch {}
     }
@@ -425,6 +462,114 @@ async function handle(req, res) {
     return json(res, 201, createSession(await bodyOf(req)))
   }
 
+  // XP/Level stammen aus terminalen DB-/Trace-Fakten, nicht aus UI-Polls.
+  if (route === '/api/progression' && req.method === 'GET') {
+    return json(res, 200, progressionSnapshot())
+  }
+
+  if (route === '/api/skills/activations' && req.method === 'GET') {
+    return json(res, 200, {
+      activations: recentSkillActivations(clampCount(url.searchParams.get('limit'), 30, 1, 100), {
+        jobId: url.searchParams.get('jobId') || null,
+        agentId: url.searchParams.get('agentId') || null,
+      }),
+    })
+  }
+
+  const skillOutjobMatch = route.match(/^\/api\/jobs\/([^/]+)\/skill-outjob$/)
+  if (skillOutjobMatch && req.method === 'POST') {
+    const jobId = decodeURIComponent(skillOutjobMatch[1])
+    const body = await bodyOf(req)
+    return json(res, 202, await scheduleSkillOutjob(jobId, { force: body.force === true }))
+  }
+
+  // Identitaeten: Name, Ton und Pool sind Betriebsdaten; die Buehne liest sie
+  // im selben Poll wie Progression. Der Outjob ist ein einzelner Lauf, kein
+  // Dauerlaeufer — derselbe Deckel (POOL_CAP) gilt davor und danach.
+  if (route === '/api/identities' && req.method === 'GET') {
+    seedIdentities()
+    return json(res, 200, { identities: identitiesList(), cap: 100 })
+  }
+
+  const identityPoolMatch = route.match(/^\/api\/identities\/([^/]+)\/pool$/)
+  if (identityPoolMatch && req.method === 'GET') {
+    const role = decodeURIComponent(identityPoolMatch[1])
+    return json(res, 200, { identity: identityFor(role), lines: identityPool(role) })
+  }
+
+  if (route === '/api/identities/compress' && req.method === 'POST') {
+    const body = await bodyOf(req)
+    return json(res, 200, compressPool(body.role || null))
+  }
+
+  if (route === '/api/identities/outjob' && req.method === 'POST') {
+    const body = await bodyOf(req)
+    return json(res, 200, await runIdentityOutjob(body.role))
+  }
+
+  if (route === '/api/identities/update' && req.method === 'POST') {
+    const body = await bodyOf(req)
+    return json(res, 200, { identity: updateIdentity(body.role, body) })
+  }
+
+  const agentProgressionSuffix = '/progression'
+  const agentProgressionPrefix = '/api/agents/'
+  const agentProgressionId = route.startsWith(agentProgressionPrefix) && route.endsWith(agentProgressionSuffix)
+    ? route.slice(agentProgressionPrefix.length, -agentProgressionSuffix.length)
+    : ''
+  if (agentProgressionId && !agentProgressionId.includes('/') && req.method === 'GET') {
+    return json(res, 200, agentProgression(decodeURIComponent(agentProgressionId)))
+  }
+
+  const agentFuseMatch = route.match(/^\/api\/agents\/([^/]+)\/skills\/fuse$/)
+  if (agentFuseMatch && req.method === 'POST') {
+    const agentId = decodeURIComponent(agentFuseMatch[1])
+    const body = await bodyOf(req)
+    const result = fuseAgentSkills(agentId, {
+      skillIds: Array.isArray(body.skillIds) ? body.skillIds : null,
+      trigger: 'manual',
+    })
+    await trace('skill.fused', {
+      agentId,
+      role: result.skill?.role || null,
+      skillName: result.skill?.name || null,
+      level: result.skill?.level || 1,
+      fusedNames: result.fusedNames || [],
+      source: 'manual',
+      summary: result.summary,
+    })
+    return json(res, 200, result)
+  }
+
+  const agentAutoFuseMatch = route.match(/^\/api\/agents\/([^/]+)\/skills\/auto-fuse$/)
+  if (agentAutoFuseMatch && req.method === 'POST') {
+    const agentId = decodeURIComponent(agentAutoFuseMatch[1])
+    const body = await bodyOf(req)
+    const result = setAgentAutoFuse(agentId, Boolean(body.autoFuse ?? body.enabled))
+    await trace('skill.prefs', { agentId, autoFuse: result.autoFuse })
+    return json(res, 200, result)
+  }
+
+  // Ein Eingang fuer alle drei Lines. Die Antwort sagt, welche lief und warum;
+  // der Client muss keine Line raten, kann sie aber mit `mode` erzwingen.
+  if (route === '/api/intake/preview' && req.method === 'POST') {
+    requireSameOrigin(req)
+    return json(res, 200, classifyLane(await bodyOf(req)))
+  }
+
+  if (route === '/api/intake' && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const sessionId = body.sessionId ?? body.session_id ?? null
+    if (sessionId !== null) {
+      const found = typeof sessionId === 'string' && sessionId.trim() ? getSession(sessionId) : null
+      if (!found) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
+      if (found.state !== 'active') throw Object.assign(new Error('Session ist geschlossen'), { code: 'bad_request', feld: 'sessionId' })
+    }
+    const result = await runIntake(body)
+    return json(res, result.lane === 'chat' ? 200 : 202, result)
+  }
+
   if (route === '/api/missions' && req.method === 'GET') {
     return json(res, 200, { missions: missionsList(clampCount(url.searchParams.get('limit'), 30, 1, 100)) })
   }
@@ -539,11 +684,113 @@ async function handle(req, res) {
   }
 
   if (route === '/api/trace' && req.method === 'GET') {
-    return json(res, 200, { events: await tail(Number(url.searchParams.get('limit') || 100)) })
+    const since = Math.max(0, Number(url.searchParams.get('since') || 0) || 0)
+    return json(res, 200, { events: await tail(Number(url.searchParams.get('limit') || 100), since) })
   }
 
-  if (route === '/api/events') {
-    return stream(res)
+  if (route === '/api/events' && req.method === 'GET') {
+    const headerSince = Number(req.headers['last-event-id'] || 0) || 0
+    const querySince = Number(url.searchParams.get('since') || 0) || 0
+    return stream(res, { since: Math.max(0, headerSince, querySince) })
+  }
+
+  // --- GitHub-Konnektor -----------------------------------------------------
+  if (route === '/api/github/status' && req.method === 'GET') {
+    const cfg = oauthConfig(PORT)
+    const conn = connection()
+    return json(res, 200, {
+      configured: cfg.configured,
+      redirectUri: cfg.redirectUri,
+      scopes: cfg.scopes,
+      connected: Boolean(conn),
+      login: conn?.login || null,
+      connectedAt: conn?.connected_at || null,
+      repos: connectedRepos(),
+    })
+  }
+
+  if (route === '/api/github/oauth/start' && req.method === 'POST') {
+    const cfg = requireConfig(PORT)
+    const state = newState()
+    putState(state)
+    return json(res, 200, { url: authorizeUrl({ ...cfg, state }) })
+  }
+
+  // Der Callback ist bewusst eine HTML-Seite: GitHub schickt den Browser, und
+  // ein JSON-Body in einem Tab ist eine Sackgasse.
+  if (route === '/api/github/oauth/callback' && req.method === 'GET') {
+    const cfg = oauthConfig(PORT)
+    if (!cfg.configured) {
+      return githubPage(res, 409, 'Nicht konfiguriert',
+        'GITHUB_CLIENT_ID und GITHUB_CLIENT_SECRET fehlen auf dem Server.')
+    }
+    if (!takeState(url.searchParams.get('state'))) {
+      return githubPage(res, 400, 'State ungueltig',
+        'Der OAuth-State ist unbekannt, verbraucht oder abgelaufen. Starte die Verbindung neu.')
+    }
+    try {
+      const token = await exchangeCode({
+        code: url.searchParams.get('code'),
+        clientId: cfg.clientId,
+        clientSecret: cfg.clientSecret,
+        redirectUri: cfg.redirectUri,
+      })
+      const user = await whoami({ token: token.token })
+      saveConnection({ login: user.login || 'github', token: token.token, scopes: token.scopes })
+      return githubPage(res, 200, 'Verbunden',
+        `GitHub-Konto ${user.login} ist verbunden. Dieses Fenster kann geschlossen werden.`)
+    } catch (error) {
+      return githubPage(res, statusFor(error), 'Verbindung fehlgeschlagen', String(error?.message || error))
+    }
+  }
+
+  if (route === '/api/github/logout' && req.method === 'POST') {
+    dropConnection()
+    return json(res, 200, { connected: false })
+  }
+
+  if (route === '/api/github/repos' && req.method === 'GET') {
+    const token = connectionToken()
+    if (!token) throw Object.assign(new Error('GitHub ist nicht verbunden'), { code: 'github_unauthorized' })
+    const { repos: available, truncated } = await githubListRepos({ token })
+    const linked = new Set(connectedRepos().map((repo) => repo.fullName))
+    return json(res, 200, {
+      repos: available.map((repo) => ({ ...repo, connected: linked.has(repo.fullName) })),
+      truncated,
+    })
+  }
+
+  if (route === '/api/github/repos/connect' && req.method === 'POST') {
+    const body = await bodyOf(req)
+    const repo = await connectRepo(body.fullName)
+    return json(res, 200, { repo, repos: connectedRepos() })
+  }
+
+  const githubWorktrees = route.match(/^\/api\/github\/repos\/([^/]+)\/worktrees$/)
+  if (githubWorktrees) {
+    const id = decodeURIComponent(githubWorktrees[1])
+    if (req.method === 'GET') return json(res, 200, { worktrees: await listWorktrees(id) })
+    if (req.method === 'POST') {
+      const body = await bodyOf(req)
+      const worktree = await addWorktree(id, body.branch, { create: body.create !== false })
+      return json(res, 200, { worktree, worktrees: await listWorktrees(id) })
+    }
+    if (req.method === 'DELETE') {
+      const target = url.searchParams.get('path') || ''
+      return json(res, 200, await removeWorktree(id, target))
+    }
+  }
+
+  const githubRepo = route.match(/^\/api\/github\/repos\/([^/]+)$/)
+  if (githubRepo && req.method === 'DELETE') {
+    const repo = repoById(decodeURIComponent(githubRepo[1]))
+    // Erst die Dateien, dann die Zeile: schlaegt das Loeschen fehl, bleibt das
+    // Repo sichtbar, statt als "weg" zu gelten und Dateien zu hinterlassen.
+    // Entfernen der Dateien ist eine eigene Entscheidung, kein Nebeneffekt
+    // von "Verbindung loesen".
+    if (url.searchParams.get('remove') === '1') await removeRepoFiles(repo)
+    removeRepo(repo.id)
+    return json(res, 200, { removed: repo.id, repos: connectedRepos() })
   }
 
   if (route === '/api/jobs' && req.method === 'POST') {
@@ -686,6 +933,21 @@ async function handle(req, res) {
   if (route === '/api/config/models/remove' && req.method === 'POST') {
     requireSameOrigin(req)
     return json(res, 200, await removeProviderModel(await bodyOf(req)))
+  }
+
+  // Auslieferung des gebauten React-L4-Bundles aus ui-dist/ unter strikter
+  // Flat-Allowlist (kein Verzeichniswechsel, kein Punkt ausser Dateiendung).
+  if (route.startsWith('/ui-dist/') && (req.method === 'GET' || req.method === 'HEAD')) {
+    const name = route.slice('/ui-dist/'.length)
+    const asset = /^(l4-[a-z0-9-]+)\.(js|css)$/.exec(name)
+    if (asset) {
+      const type = asset[2] === 'css' ? 'text/css; charset=utf-8' : 'text/javascript; charset=utf-8'
+      try {
+        const source = await readFile(new URL(`./ui-dist/${name}`, import.meta.url), 'utf8')
+        res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
+        return res.end(req.method === 'HEAD' ? undefined : source)
+      } catch {}
+    }
   }
 
   return json(res, 404, { error: 'Route unbekannt', route })

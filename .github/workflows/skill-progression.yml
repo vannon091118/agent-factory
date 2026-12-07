@@ -1,0 +1,61 @@
+name: Skill progression regression
+
+on:
+  push:
+    branches: [feat/living-studio-ui]
+    paths:
+      - 'factory/lib/skills.mjs'
+      - 'factory/lib/progression.mjs'
+      - 'factory/lib/orchestrator.mjs'
+      - 'factory/lib/orchestrator/api.mjs'
+      - 'factory/lib/job-queue.mjs'
+      - 'factory/lib/db/**'
+      - 'factory/ui/**'
+      - 'factory/server.mjs'
+      - 'factory/test/progression.mjs'
+      - 'factory/test/suites.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/skill-progression.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'factory/lib/skills.mjs'
+      - 'factory/lib/progression.mjs'
+      - 'factory/lib/orchestrator.mjs'
+      - 'factory/lib/orchestrator/api.mjs'
+      - 'factory/lib/job-queue.mjs'
+      - 'factory/lib/db/**'
+      - 'factory/ui/**'
+      - 'factory/server.mjs'
+      - 'factory/test/progression.mjs'
+      - 'factory/test/suites.mjs'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/skill-progression.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: skill-progression-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  progression:
+    name: SQLite skills, activation, fusion and outjobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install locked development dependencies
+        run: npm ci
+      - name: Run progression and skill integration tests
+        run: npm run test:progression

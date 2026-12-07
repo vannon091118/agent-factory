@@ -28,15 +28,17 @@ export function configureJobQueue(hooks = {}) {
   return runtime
 }
 
-function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null }) {
+function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null, jobKind = 'work', sourceJobId = null, skillOutjob = null }) {
   if (!role || !task) throw Object.assign(new Error('role und task sind Pflicht'), { code: 'bad_request' })
   let cleanWorkspace = ''
+  let sessionSkillOutjob = false
   if (sessionId) {
     const session = getSession(sessionId)
     if (!session) throw Object.assign(new Error('Session unbekannt'), { code: 'bad_request' })
     if (session.state !== 'active') {
       throw Object.assign(new Error('Session ist geschlossen'), { code: 'bad_request' })
     }
+    sessionSkillOutjob = Boolean(session.skillOutjob)
     // Eine Session ist die Bindung. Ein Job darf sie nicht nachtraeglich auf
     // einen anderen Workspace umbiegen; auch ein leerer Session-Workspace ist
     // /project und kein Freibrief fuer einen stillen Fallback.
@@ -77,6 +79,9 @@ function queuedJob({ id = null, role, task, context = '', model, threadId = null
     dedupeKey: dedupeKey ? String(dedupeKey).slice(0, 200) : null,
     // Ein Batch ist eine Adresse fuer "diese Welle", kein eigener Job-Zustand.
     batchId: batchId ? String(batchId) : null,
+    jobKind: String(jobKind || 'work') === 'skill_outjob' ? 'skill_outjob' : 'work',
+    sourceJobId: sourceJobId ? String(sourceJobId) : null,
+    skillOutjob: String(jobKind || 'work') === 'skill_outjob' ? 0 : (skillOutjob === null || skillOutjob === undefined ? (sessionSkillOutjob ? 1 : 0) : (skillOutjob ? 1 : 0)),
     threadId,
     state: 'queued',
     createdAt: nowIso(),
@@ -181,8 +186,8 @@ function enqueueBatchInTx(inputs = []) {
   const jobs = list.map((input) => queuedJob({ ...(input || {}), batchId: input?.batchId || batchId }))
   for (const job of jobs) {
     run(
-      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id, mission_id, revision, acceptance, dedupe_key, batch_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id, mission_id, revision, acceptance, dedupe_key, batch_id, job_kind, source_job_id, skill_outjob)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       job.id,
       runtime.runId(),
       job.role,
@@ -201,6 +206,9 @@ function enqueueBatchInTx(inputs = []) {
       job.acceptance,
       job.dedupeKey,
       job.batchId,
+      job.jobKind,
+      job.sourceJobId,
+      job.skillOutjob,
     )
   }
   return jobs

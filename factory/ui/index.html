@@ -50,10 +50,14 @@
   <button class="ghost rel" id="release-open" type="button">Freigaben</button>
 </header>
 
-<main>
-  <section class="panel net" id="p-net">
+<main id="workspace" data-focus="graph">
+  <section class="panel net" id="p-net" data-stage-view="swarm">
     <div class="phead">
-      <h2>Schwarm</h2>
+      <h2 id="stage-title">Schwarm</h2>
+      <div class="focus-switch stage-switch" role="group" aria-label="Bühnenansicht">
+        <button class="focus-choice on" id="stage-swarm" type="button" aria-pressed="true">Schwarm</button>
+        <button class="focus-choice" id="stage-router" type="button" aria-pressed="false">Routing</button>
+      </div>
       <div class="legend" aria-label="Zustände der Zustellung">
         <span><i class="open"></i>zugestellt <b id="lg-delivered">0</b></span>
         <span><i class="fetched"></i>abgerufen <b id="lg-fetched">0</b></span>
@@ -65,17 +69,62 @@
         <button class="ghost" id="hist" type="button">ruhestand</button>
       </div>
       <span class="hint"><span id="net-hint">kein Verkehr</span></span>
+      <div class="focus-switch" id="net-focus-switch" role="group" aria-label="Fokus der Werkstatt">
+        <button class="focus-choice on" data-focus-choice="graph" type="button" aria-pressed="true">Graph</button>
+        <button class="focus-choice" data-focus-choice="chat" type="button" aria-pressed="false">Chat</button>
+        <button class="focus-choice" data-focus-choice="split" type="button" aria-pressed="false">geteilt</button>
+      </div>
     </div>
     <div class="netwrap">
-      <!-- Fallback fuer den ersten Frame: graph.js setzt den viewBox aus W/H. -->
-      <svg id="graph" viewBox="0 0 1060 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Netzwerk aus Agenten, Daemon und Provider"></svg>
+      <!-- Drei Ebenen, ein Koordinatenraum. #bg-layer ist die Werkstatt und
+           wird einmal geschrieben; #graph-layer der Schwarm (graph.js);
+           #fx-layer das Leben darueber (studio.js). Getrennt, damit die
+           lebenden Teile beim Neuzeichnen des Graphen nicht mit sterben. -->
+      <svg id="graph" viewBox="0 0 1060 560" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Netzwerk aus Agenten, Daemon und Provider">
+        <g id="bg-layer"></g>
+        <g id="graph-layer"></g>
+        <g id="fx-layer"><g id="fx-actors"></g><g id="fx-parcels"></g><g id="fx-whispers"></g></g>
+        <!-- Die Ueberbrung als schwebende Ereigniskarten: eine eigene
+             Ebene ueber allem, weil die Karten eine eigene Lebensdauer
+             haben und nicht bei jedem Neuzeichnen sterben duerfen. -->
+        <g id="bridge-layer"></g>
+      </svg>
+      <svg id="smart-router-graph" viewBox="0 0 980 390" preserveAspectRatio="xMidYMid meet"
+        role="img" aria-label="Live-Graph des Smart-Routings"></svg>
     </div>
+
+    <!-- Die Ueberbrung: was gerade wartet, oder — wenn wirklich nichts laeuft —
+         was die Werkstatt gerade tut. Beide Sorten sind markiert. -->
+    <div class="ambient" id="ambient">
+      <span class="amb-led" id="ambient-led" aria-hidden="true"></span>
+      <span class="amb-text" id="ambient-text">Werkstatt bereit</span>
+      <span class="amb-tag" id="ambient-tag"></span>
+    </div>
+
+    <!-- Das wachsende Team: neun Arbeitsplaetze, von denen jeder leuchtet,
+         sobald dort jemand gearbeitet hat. -->
+    <section class="teamstrip" id="teamstrip" aria-label="Das Team">
+      <button class="team-head" id="team-toggle" type="button" aria-expanded="false" aria-controls="team-detail">
+        <span class="team-label">Team</span>
+        <span class="team-nums" id="team-nums">—</span>
+        <span class="team-growth" id="team-growth">—</span>
+        <span class="team-caret" id="team-caret" aria-hidden="true">▾</span>
+      </button>
+      <div class="team-row" id="team-row"></div>
+      <div class="team-detail" id="team-detail" hidden></div>
+    </section>
   </section>
 
   <section class="panel chats" id="p-chats">
     <div class="phead">
-      <h2>Sessions</h2>
+      <h2>Chat</h2>
       <span class="hint" id="chat-count">—</span>
+      <span class="hint chat-scope">Sessions · letzte Turns</span>
+      <div class="focus-switch" id="chat-focus-switch" role="group" aria-label="Fokus der Werkstatt">
+        <button class="focus-choice on" data-focus-choice="graph" type="button" aria-pressed="true">Graph</button>
+        <button class="focus-choice" data-focus-choice="chat" type="button" aria-pressed="false">Chat</button>
+        <button class="focus-choice" data-focus-choice="split" type="button" aria-pressed="false">geteilt</button>
+      </div>
     </div>
     <div class="chatlist" id="chats"></div>
     <form class="chatnew" id="chat-new">
@@ -112,6 +161,8 @@
   <section class="panel ledger" id="p-ledger">
     <div class="phead">
       <h2>Vorgänge</h2>
+      <span class="count" id="job-count">—</span>
+      <button class="ghost" id="jobs-all" type="button">alle</button>
       <span class="hint">Klick öffnet die Akte</span>
     </div>
     <div id="jobs" class="rows"></div>
@@ -129,6 +180,7 @@
   <section class="panel trace" id="p-trace">
     <div class="phead">
       <h2>Strom</h2>
+      <span class="event-connection" id="event-connection" data-state="reconnecting" role="status">Verbinde…</span>
       <div class="chips" id="filters">
         <button class="chip on" data-f="all" type="button">alle</button>
         <button class="chip" data-f="job" type="button">jobs</button>
@@ -151,6 +203,16 @@
     <div id="metrics"></div>
     <div id="keys"></div>
   </section>
+
+  <!-- Die Werkbank: das sichtbare Pruefpanel der Leistungsstufen. Sie ist
+       standardmaeßig zu und kostet nur etwas, wenn sie offen ist (Taste 6). -->
+  <section class="panel perf" id="p-perf" hidden>
+    <div class="phead">
+      <h2>Werkbank</h2>
+      <span class="hint">Stufe · Last · Speicher — Taste 6</span>
+    </div>
+    <div class="perf-body" id="perf-body"></div>
+  </section>
 </main>
 
 <div class="dock">
@@ -163,10 +225,12 @@
   </nav>
 
   <div class="composer">
+    <div id="intake-answer" class="intake-answer" hidden></div>
     <form id="jobform">
       <div class="crow">
-        <input id="task" placeholder="Auftrag — / fokussiert" autocomplete="off" required>
-        <button class="primary" type="submit">einreihen</button>
+        <input id="task" placeholder="Frage oder Auftrag — / fokussiert" autocomplete="off" required>
+        <span id="lane-badge" class="lane-badge" data-lane="auto" title="Die Line wird beim Tippen bestimmt">auto</span>
+        <button class="primary" type="submit">starten</button>
         <button class="ghost more" type="button" id="composer-more" aria-expanded="false" aria-controls="jobform">mehr</button>
       </div>
       <div class="cadv">
@@ -233,6 +297,22 @@
       <div class="release-status" id="release-status" role="status"></div>
       <div class="release-actions" id="release-actions"></div>
     </div>
+  </div>
+</div>
+
+<!-- Die Vollansicht aller Vorgänge: ein Fenster ueber der Werkstatt, in dem
+     jeder Vorgang eine Zeile hat. Das Panel unten zeigt nur, was hineinpasst. -->
+<div class="release-overlay jobs-overlay" id="jobtable-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="jobtable-title">
+  <div class="release-window jobs-window">
+    <header>
+      <div>
+        <span class="label">Vorgänge</span>
+        <h2 id="jobtable-title">Alle Vorgänge</h2>
+      </div>
+      <span class="hint" id="jobtable-meta">—</span>
+      <button class="ghost" id="jobtable-close" type="button">schließen</button>
+    </header>
+    <div class="jobs-body" id="jobtable-body"></div>
   </div>
 </div>
 

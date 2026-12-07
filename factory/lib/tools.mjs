@@ -36,7 +36,7 @@ function inside(root, full) {
 function assertWritableReal(realPath, rootReal) {
   if (!inside(rootReal, realPath)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
   const rel = path.relative(rootReal, realPath).split(path.sep).join('/')
-  if (isProtectedPath(rel) || isWriteProtectedPath(rel)) throw new Error('Pfad ist gesperrt')
+  if (isProtectedPath(rel) || isWriteProtectedPath(rel)) throw new Error(`Pfad ist gesperrt: ${rel}`)
 }
 
 async function resolveSafe(rel, root = ROOT) {
@@ -51,7 +51,7 @@ async function resolveSafe(rel, root = ROOT) {
   })
   const realNormalized = real ? path.relative(rootReal, real).split(path.sep).join('/') : normalized
   if (isProtectedPath(normalized) || isProtectedPath(realNormalized)) {
-    throw new Error('Pfad ist gesperrt')
+    throw new Error(`Pfad ist gesperrt: ${normalized}`)
   }
   if (real && !inside(rootReal, real)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
   return { full: real || lexical, lexical, normalized, realNormalized, rootReal }
@@ -66,7 +66,7 @@ async function resolveWritable(rel, root = ROOT) {
   // Defense in depth: auch ein aufgeloester Pfad darf den Werkzeugkern nicht
   // umschreiben, selbst wenn der Guard davor manipuliert wuerde.
   if (isWriteProtectedPath(normalized) || isWriteProtectedPath(realNormalized)) {
-    throw new Error('Runtime-Datei ist schreibgeschuetzt')
+    throw new Error(`Runtime-Datei ist schreibgeschuetzt: ${normalized}`)
   }
   const parent = path.dirname(full)
   // Vor mkdir den naechsten existierenden Vorfahren durch realpath pruefen.

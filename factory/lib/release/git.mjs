@@ -2,7 +2,7 @@
 // Alles asynchron; `spawnSync` blockierte Event-Loop, HTTP und Heartbeat.
 import path from 'node:path'
 import { createHash } from 'node:crypto'
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import { ROOT } from '../store.mjs'
 import { assertCleanAttribution, commitMessageGuard, isForbiddenReleasePath } from '../domain/release.mjs'
 import { DIFF_LIMIT, blocked, execFileAsync } from './common.mjs'
@@ -100,16 +100,28 @@ export function snapshotBudgetMs() {
   return releaseConfig().snapshotMs || 20000
 }
 
+function sameRealPath(a, b) {
+  try { return realpathSync.native(a) === realpathSync.native(b) } catch { return path.resolve(a) === path.resolve(b) }
+}
+
 export async function snapshot(budget = snapshotBudget()) {
   const root = await git(['rev-parse', '--show-toplevel'], { allowFailure: true, timeoutMs: budget.timeout() })
   if (!root.ok) return { repo: false, error: 'Kein Git-Repository' }
+  // `git rev-parse --show-toplevel` steigt in Elternverzeichnisse auf. Ein
+  // Release-Root, der selbst kein Repo ist, darf deshalb nicht still das
+  // Projekt-Repo darüber freigeben — sonst zeigt das Gate auf den falschen Baum.
+  if (!sameRealPath(root.stdout, repositoryRoot())) {
+    return { repo: false, error: `Kein Git-Repository: ${repositoryRoot()}` }
+  }
   const branchResult = await git(['rev-parse', '--abbrev-ref', 'HEAD'], { allowFailure: true, timeoutMs: budget.timeout() })
   const branch = branchResult.stdout || 'HEAD'
   const remote = releaseConfig().remote
   const remoteResult = await git(['remote', 'get-url', remote], { allowFailure: true, timeoutMs: budget.timeout() })
-  if (!remoteResult.ok || !remoteResult.stdout) {
-    return { repo: true, branch, remote, remoteUrl: null, error: `Remote ${remote} fehlt` }
-  }
+  // Ein Repo ohne Remote ist ein gueltiger lokaler Stand, kein Fehler: es gibt
+  // nichts zu pushen, aber sehr wohl etwas zu committen. Deshalb wird der
+  // Snapshot vollstaendig erhoben und nur `remoteMissing` markiert; ein Fehler
+  // bleibt echten Problemen (kein Repo, geschuetzte Pfade) vorbehalten.
+  const remoteUrl = remoteResult.ok && remoteResult.stdout ? remoteResult.stdout : null
   const statusText = (await git(['status', '--porcelain=v1', '-uall'], { allowFailure: true, timeoutMs: budget.timeout() })).stdout
   const files = parseStatus(statusText)
   const unsafe = files.filter((entry) => isForbiddenReleasePath(entry.file))
@@ -140,10 +152,11 @@ export async function snapshot(budget = snapshotBudget()) {
     root: root.stdout,
     branch,
     remote,
-    remoteUrl: remoteResult.stdout,
+    remoteUrl,
+    remoteMissing: !remoteUrl,
     head,
     snapshotHash: createHash('sha256')
-      .update([head, branch, remote, remoteResult.stdout, statusText, fullDiff].join('\0'))
+      .update([head, branch, remote, remoteUrl || '', statusText, fullDiff].join('\0'))
       .digest('hex'),
     base: releaseConfig().base,
     dirty: files.length > 0,
@@ -287,7 +300,9 @@ export async function runGhMerge(release) {
 export async function verifyReleaseSnapshot(release) {
   if (release.state === 'awaiting_pr' || hasSuccessfulPush(release)) return null
   const snap = await snapshot()
-  if (!snap.repo || !snap.remoteUrl || snap.error) throw blocked(snap.error || 'Git-Repo/Remote nicht bereit')
+  // Ohne Remote ist der Snapshot trotzdem gueltig: der lokale Commit-Pfad
+  // braucht HEAD und Hash, keinen Push. Nur Repo- und Baumfehler blockieren.
+  if (!snap.repo || snap.error) throw blocked(snap.error || 'Git-Repo nicht bereit')
   if (!release.headSha || !release.snapshotHash) throw blocked('Release hat keinen eingefrorenen Snapshot; bitte neu vorbereiten')
   if (snap.head !== release.headSha) throw blocked('HEAD hat sich seit der Freigabe geaendert; bitte Release neu vorbereiten')
   if (snap.branch !== release.branch || snap.remote !== release.remote) throw blocked('Branch/Remote hat sich seit der Freigabe geaendert; bitte neu vorbereiten')

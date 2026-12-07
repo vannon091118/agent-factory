@@ -25,6 +25,27 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
     if (hierarchy) hierarchy.textContent = isOrchestratorEntry() ? 'orchestrator' : 'mission'
   }
 
+  function hideAnswer() {
+    const box = $('intake-answer')
+    if (!box) return
+    box.hidden = true
+    box.textContent = ''
+  }
+
+  // Die Direktantwort ist eine Antwort, kein Job. Sie steht ueber dem Composer,
+  // damit der naechste Turn nicht durch eine Job-Karte ersetzt wird.
+  function showAnswer(result) {
+    const box = $('intake-answer')
+    if (!box) return
+    box.hidden = false
+    box.dataset.lane = 'chat'
+    box.innerHTML = '<div class="ia-head"><b>direkt</b><span class="meta">'
+      + esc(result.model || '') + ' · ' + Number(result.ms || 0) + ' ms · keine Mission</span></div>'
+    const pre = document.createElement('pre')
+    pre.textContent = String(result.reply || '')
+    box.appendChild(pre)
+  }
+
   function selectedSwarmRole() {
     // Vor dem ersten /api/roles-Refresh kann das Select leer sein. Unter Default B
     // ist der Orchestrator der sichere Wurzelpfad; im externen Modus bleibt die
@@ -33,40 +54,96 @@ export function createJobForm({ refresh, ensureSession, getSessions, isOrchestra
   }
 
   function wire() {
+    // Eine Payload fuer Badge und Submit. Zwei Payloads waren zwei
+    // Wahrheiten: der Badge sah die Default-Rolle, der Submit nicht.
+    const intakePayload = (task) => {
+      const role = $('role').value
+      const mode = role && role !== 'orchestrator' ? 'quick' : ''
+      return {
+        task,
+        context: $('context').value,
+        workspace: $('workspace').value || '',
+        role: mode ? role : '',
+        mode,
+      }
+    }
+
+    // Lane-Vorschau: dieselbe Klassifikation wie der Submit, nur ohne Folgen.
+    // Der Badge ist eine Anzeige, keine zweite Wahrheit — der Server entscheidet.
+    let laneTimer = null
+    let laneSeq = 0
+    const previewLane = () => {
+      const badge = $('lane-badge')
+      const task = $('task').value.trim()
+      if (!badge) return
+      if (!task) {
+        // Auch das Leeren ist eine Entscheidung: eine noch laufende Vorschau
+        // darf danach keine alte Lane malen.
+        laneSeq += 1
+        badge.dataset.lane = 'auto'
+        badge.textContent = 'auto'
+        badge.title = 'Die Line wird beim Tippen bestimmt'
+        return
+      }
+      const seq = ++laneSeq
+      clearTimeout(laneTimer)
+      laneTimer = setTimeout(async () => {
+        try {
+          const data = await api('/api/intake/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(intakePayload(task)),
+          })
+          if (seq !== laneSeq) return
+          badge.dataset.lane = data.lane
+          badge.textContent = data.lane === 'chat' ? 'direkt' : data.lane === 'quick' ? 'schnell' : 'mission'
+          badge.title = data.reason || ''
+        } catch {
+          // Die Vorschau ist Zierde. Der Submit entscheidet ohnehin.
+        }
+      }, 180)
+    }
+    $('task').addEventListener('input', previewLane)
+    $('role').addEventListener('change', previewLane)
+
     $('jobform').addEventListener('submit', async (e) => {
       e.preventDefault()
       try {
-        const role = $('role').value
-        const workspace = $('workspace').value || ''
         const task = $('task').value.trim()
         if (!task) { toast('Auftrag fehlt'); $('task').focus(); return }
-        // Jeder Turn gehoert zu einer Session. Fehlt die Auswahl, entsteht sie aus
-        // dem Auftrag — kein Pflichtdialog, kein "erst Session anlegen".
-        let sessionId
+        // Erst die Lane, dann die Akte: eine Direktantwort braucht keine
+        // Session, und ein Chat darf keine leere Session in der Liste
+        // hinterlassen. Job und Mission bekommen ihre Akte wie bisher.
+        let sessionId = null
         try {
-          sessionId = await ensureSession({ task })
+          const preview = await api('/api/intake/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(intakePayload(task)),
+          })
+          if (preview.lane !== 'chat') sessionId = await ensureSession({ task })
         } catch (error) {
           showError(error, 'Session')
           return
         }
-        // Default B: Der Composer ist kein Job-Dispenser. Mit Session startet der
-        // Orchestrator eine Mission; im externen Modus geht ein direkter Job raus.
-        const mission = role === 'orchestrator' && isOrchestratorEntry()
-        const created = mission
-          ? await api('/api/missions', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ goal: [task, $('context').value].filter(Boolean).join('\n\n'), sessionId }),
-            })
-          : await api('/api/jobs', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ role, task, context: $('context').value, sessionId, workspace }),
-            })
+        // Ein Eingang, drei Lines: der Server entscheidet (und sagt warum).
+        // Eine explizit gewaehlte Rolle bleibt ein einzelner Job; der
+        // Orchestrator startet weiter die Mission.
+        const created = await api('/api/intake', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...intakePayload(task), sessionId }),
+        })
         $('task').value = ''
         $('context').value = ''
-        toast((mission ? 'Mission gestartet · ' : 'eingereiht · ') + (mission ? created.job.id.slice(-10) : created.id.slice(-10)))
-        refresh()
+        if (created.lane === 'chat') {
+          showAnswer(created)
+          $('task').dispatchEvent(new Event('input'))
+        } else {
+          hideAnswer()
+          toast((created.lane === 'mission' ? 'Mission gestartet · ' : 'Job eingereiht · ') + String(created.job?.id || '').slice(-10))
+          refresh()
+        }
       } catch (error) { showError(error) }
     })
 

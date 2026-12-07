@@ -46,6 +46,9 @@ export const WRITE_PROTECTED_PATHS = Object.freeze([
   'factory/lib/release-service.mjs',
   'factory/lib/self-repair.mjs',
   'factory/lib/tools.mjs',
+  // Die Werkzeugdefinitionen sind die Faehigkeitsgrenze selbst: wer sie
+  // umschreibt, kann Rollen Werkzeuge geben, die der Guard nicht kennt.
+  'factory/lib/tools',
   'factory/roles',
   'factory/server.mjs',
   'skill',

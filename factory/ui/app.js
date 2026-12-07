@@ -9,13 +9,78 @@ import { createChats, setSessions, getSessions } from '/ui/chats.js'
 import { createDrawer } from '/ui/drawer.js'
 import { createJobForm } from '/ui/jobform.js'
 import { createBoot } from '/ui/boot.js'
+import { createStudio } from '/ui/studio.js'
+import { createAmbient } from '/ui/ambient.js'
+import { swarmScene } from '/ui/scene.js'
+import { createBridgeFeed } from '/ui/bridges.js'
+import { teamView, teamHeadline, teamGrowth, teamRow, teamDetail } from '/ui/team.js'
+import { createJobTable } from '/ui/jobtable.js'
+import { createRuntimeProjection } from '/ui/projection.js'
+import { createPerformanceController } from '/ui/performance.js'
+import { createAnimationScheduler } from '/ui/scheduler.js'
+import { createBuehne } from '/ui/buehne.js'
 
-const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null }
-const statusCache = { jobs: [], status: null, routing: null, board: null }
+const view = { paused: false, filter: 'all', rpmHist: [], graphSig: '', lastSpark: 0, focusAgent: null, focusKey: null, progression: null, recentEvents: [] }
+
+const focusChoices = Array.from(document.querySelectorAll('.focus-choice[data-focus-choice]'))
+function setWorkspaceFocus(mode) {
+  const focus = ['graph', 'chat', 'split'].includes(mode) ? mode : 'graph'
+  const workspace = $('workspace')
+  if (!workspace) return
+  workspace.dataset.focus = focus
+  for (const button of focusChoices) {
+    const active = button.dataset.focusChoice === focus
+    button.classList.toggle('on', active)
+    button.setAttribute('aria-pressed', active ? 'true' : 'false')
+  }
+}
+for (const button of focusChoices) {
+  button.addEventListener('click', () => setWorkspaceFocus(button.dataset.focusChoice))
+}
+setWorkspaceFocus('graph')
+
+function setStageView(mode) {
+  const stage = $('p-net')
+  const router = mode === 'router'
+  if (!stage) return
+  stage.dataset.stageView = router ? 'router' : 'swarm'
+  $('stage-title').textContent = router ? 'Smart Router' : 'Schwarm'
+  $('stage-swarm').classList.toggle('on', !router)
+  $('stage-swarm').setAttribute('aria-pressed', router ? 'false' : 'true')
+  $('stage-router').classList.toggle('on', router)
+  $('stage-router').setAttribute('aria-pressed', router ? 'true' : 'false')
+}
+$('stage-swarm').addEventListener('click', () => setStageView('swarm'))
+$('stage-router').addEventListener('click', () => setStageView('router'))
+
+const statusCache = { jobs: [], status: null, routing: null, board: null, progression: null }
+const projection = createRuntimeProjection()
+const performanceController = createPerformanceController()
 let entryMode = 'orchestrator'
 
 let refreshFailures = 0
 let lastEventId = 0
+let providerCatalogCache = null
+let providerCatalogLoadedAt = 0
+let providerCatalogAttemptAt = 0
+let providerCatalogRequest = null
+
+async function loadProviderCatalog() {
+  const now = Date.now()
+  if (providerCatalogCache && now - providerCatalogLoadedAt < 60_000) return providerCatalogCache
+  if (providerCatalogRequest) return providerCatalogRequest
+  if (now - providerCatalogAttemptAt < 15_000) return providerCatalogCache
+  providerCatalogAttemptAt = now
+  providerCatalogRequest = api('/api/providers')
+    .then((data) => {
+      providerCatalogCache = { active: String(data.active || ''), providers: Array.isArray(data.providers) ? data.providers : [] }
+      providerCatalogLoadedAt = Date.now()
+      return providerCatalogCache
+    })
+    .catch(() => providerCatalogCache)
+    .finally(() => { providerCatalogRequest = null })
+  return providerCatalogRequest
+}
 
 // Eine Definition dafuer, was gerade laeuft und was wartet. Kopf-Dot und
 // m-running lesen dieselbe Liste; zwei getrennte Ableitungen im selben File
@@ -30,6 +95,25 @@ function activeJobsFrom(status = {}) {
   return { running, waiting, all: [...running, ...waiting] }
 }
 
+// Zeitgesteuerte UI-Pulse: gleiche Klasse wird verlaengert, nicht vervielfacht.
+const pulseTimers = new WeakMap()
+function pulseDomClass(element, className, durationMs) {
+  if (!element?.classList) return
+  let timers = pulseTimers.get(element)
+  if (!timers) {
+    timers = new Map()
+    pulseTimers.set(element, timers)
+  }
+  const previous = timers.get(className)
+  if (previous) clearTimeout(previous)
+  element.classList.add(className)
+  const timer = setTimeout(() => {
+    element.classList.remove(className)
+    timers.delete(className)
+  }, Math.max(120, Number(durationMs) || 320))
+  timers.set(className, timer)
+}
+
 // Die Module brauchen einander nur ueber diese duennen Delegationen; der Zustand
 // bleibt hier, damit es genau eine Quelle fuer view/statusCache/entryMode gibt.
 function openJobDelegated(id) { return drawer.openJob(id) }
@@ -38,53 +122,144 @@ function closeDrawerDelegated() { return drawer.closeDrawer() }
 
 const chats = createChats({ statusCache, refresh, openJob: openJobDelegated })
 const drawer = createDrawer({ view, statusCache, renderGraph, refresh })
+const buehne = createBuehne({ view, statusCache })
 const jobform = createJobForm({
   refresh,
   ensureSession: (options) => chats.ensureSession(options),
   getSessions,
   isOrchestratorEntry: () => entryMode === 'orchestrator',
 })
+// Die Werkstatt: eine Ebene ueber dem Graphen, die nicht bei jeder
+// Aenderung neu gezeichnet wird. Sie traegt Aura, Wartepfeil, Paketlauf und
+// das Fluestern — alles, was atmen soll, waehrend der Graph statisch bleibt.
+const studio = createStudio()
+// Der Scheduler orchestriert echte Trace-Ereignisse. SVG-Pulse werden ueber
+// die vorhandenen Graph-Knoten gerendert; der Preview-spezifische
+// spawnEffect-Vertrag wird nicht vorausgesetzt.
+const animationScheduler = createAnimationScheduler({
+  studio: null,
+  getScene: () => view.scene || null,
+  onStep: (step) => {
+    try {
+      const sceneNodes = view.scene?.nodes || []
+      const target = sceneNodes.find((item) =>
+        (step.agentId && String(item.id) === String(step.agentId)) ||
+        (step.role && item.role === step.role) ||
+        (step.targetKey && (String(item.id) === String(step.targetKey) || item.role === step.targetKey)),
+      )
+      const targetId = String(target?.id || step.agentId || '')
+      const graphNodes = Array.from(document.querySelectorAll('#graph [data-agent]'))
+      const agentNode = targetId ? graphNodes.find((node) => node.getAttribute('data-agent') === targetId) : null
+      const traceRows = Array.from(document.querySelectorAll('#events [data-event-id]'))
+      const matchingRows = (step.sourceEventIds || [])
+        .map((id) => traceRows.find((row) => row.dataset.eventId === String(id)))
+        .filter(Boolean)
+
+      if (step.stepType === 'brief_flight') {
+        pulseDomClass(agentNode || $('graph'), agentNode ? 'scheduler-agent-flight' : 'scheduler-stage-pulse', step.durationMs)
+      } else if (step.stepType === 'agent_react') {
+        const reactionClass = step.eventClass === 'job.failed' ? 'scheduler-agent-bad'
+          : step.eventClass === 'routing.fallback' ? 'scheduler-agent-warn' : 'scheduler-agent-react'
+        pulseDomClass(agentNode || $('graph'), agentNode ? reactionClass : 'scheduler-stage-pulse', step.durationMs)
+      } else if (step.stepType === 'receipt_pip') {
+        pulseDomClass(matchingRows[0] || $('m-pings'), matchingRows.length ? 'scheduler-receipt-pip' : 'scheduler-counter-delta', step.durationMs)
+      } else if (step.stepType === 'counter_delta') {
+        const metricId = step.eventClass?.startsWith('message.') ? 'm-pings'
+          : (step.eventClass === 'job.accepted' || step.eventClass === 'job.delegated') ? 'm-queue' : 'm-running'
+        pulseDomClass($(metricId), 'scheduler-counter-delta', step.durationMs)
+      } else if (step.stepType === 'trace_highlight') {
+        for (const row of matchingRows) pulseDomClass(row, 'scheduler-trace-highlight', step.durationMs)
+      } else if (step.stepType === 'pulse') {
+        studio.pulseDecor([{ priority: 1 }], { storm: step.reducedMotion })
+        pulseDomClass($('graph'), 'scheduler-stage-pulse', step.durationMs)
+      }
+    } catch {
+      // Eine fehlende Darstellung darf niemals Trace-Empfang oder Refresh blockieren.
+    }
+  },
+})
+// Die Ueberbrung: echte Wartemeldungen, sonst — klar markiert — Atmosphaere.
+const ambient = createAmbient()
+// Die Ereigniskarten: dieselben Belegstuecke, aber schwebend ueber der
+// Buehne. Der Feed haelt, welche Karte schon stand.
+const bridges = createBridgeFeed()
+// Die Vollansicht: alle Vorgaenge in einer Tabelle, wenn das Panel
+// zu klein ist, um sie zu zeigen.
+const jobtable = createJobTable({ openJob: openJobDelegated })
+// Signaturen: der Strom der UI laeuft im Sekundentakt. Nur neu zeichnen, was
+// sich geaendert hat, sonst flackern Bilder und Text.
+let ambientSig = ''
+let teamSig = ''
+let teamViewCache = null
+let teamOpen = false
+
 const boot = createBoot({
   view, refresh, refreshTrace, addEvent,
+  scheduler: animationScheduler,
   openJob: openJobDelegated, openThread: openThreadDelegated, closeDrawer: closeDrawerDelegated,
   setLastEventId: (value) => { lastEventId = value },
 })
 
 async function refresh() {
   try {
-    const [status, routing, board, roleData, sessionData, workspaceData] = await Promise.all([
+    const [status, routing, board, roleData, sessionData, workspaceData, progressionData, providerData] = await Promise.all([
       api('/api/status'), api('/api/routing'), api('/api/board'), api('/api/roles'), api('/api/sessions'), api('/api/workspaces'),
+      api('/api/progression').catch(() => null), loadProviderCatalog(),
     ])
-    entryMode = status.entryMode || 'orchestrator'
-    jobform.syncRoles(roleData.roles || [])
-    setSessions(sessionData.sessions || [])
-    chats.syncSessions(sessionData.sessions || [])
-    chats.syncProjects(sessionData.sessions || [])
-    chats.syncWorkspaces(workspaceData.workspaces || [])
-    chats.syncWorkspaceForSession(sessionData.sessions || [])
-    $('m-queue').textContent = status.queue
-    const liveJobs = activeJobsFrom(status)
+    const runtime = projection.update({
+      status,
+      routing,
+      board,
+      roles: roleData.roles,
+      sessions: sessionData.sessions,
+      workspaces: workspaceData.workspaces,
+    })
+    entryMode = runtime.status.entryMode || 'orchestrator'
+    jobform.syncRoles(runtime.roles)
+    setSessions(runtime.sessions)
+    chats.syncSessions(runtime.sessions)
+    chats.syncProjects(runtime.sessions)
+    chats.syncWorkspaces(runtime.workspaces)
+    chats.syncWorkspaceForSession(runtime.sessions)
+    $('m-queue').textContent = runtime.status.queue
+    const liveJobs = activeJobsFrom(runtime.status)
     $('dot').className = 'dot ' + (liveJobs.all.length ? 'live' : '')
     $('m-running').textContent = liveJobs.all.length
       ? liveJobs.all.map((j) => j.role + ' · ' + String(j.id || '—').slice(-6)).join(' · ')
       : '—'
-    $('m-pings').textContent = status.board.pings
-    $('m-model').textContent = status.modell || '—'
-    statusCache.jobs = status.jobs || []
-    chats.renderChats(sessionData.sessions || [])
-    statusCache.status = status
-    statusCache.routing = routing
-    statusCache.board = board
-    void syncRelease(status.release)
-    $('lg-delivered').textContent = status.board.delivered || 0
-    $('lg-fetched').textContent = status.board.fetched || 0
-    $('lg-seen').textContent = status.board.seen || 0
-    $('lg-done').textContent = status.board.done || 0
-    renderGraph(status, routing, board, view)
-    renderJobs(status)
-    renderMission(status.missions, status)
-    renderBoard(board)
-    renderRouting(routing, view)
+    $('m-pings').textContent = runtime.status.board.pings
+    $('m-model').textContent = runtime.status.modell || '—'
+    statusCache.jobs = runtime.status.jobs
+    chats.renderChats(runtime.sessions)
+    statusCache.status = runtime.status
+    statusCache.routing = runtime.routing
+    statusCache.board = runtime.board
+    statusCache.progression = progressionData
+    view.progression = progressionData
+    void syncRelease(runtime.status.release)
+    $('lg-delivered').textContent = runtime.status.board.delivered || 0
+    $('lg-fetched').textContent = runtime.status.board.fetched || 0
+    $('lg-seen').textContent = runtime.status.board.seen || 0
+    $('lg-done').textContent = runtime.status.board.done || 0
+    renderGraph(runtime.status, runtime.routing, runtime.board, view)
+    // Die lebende Ebene liest dieselbe Szene, die der Graph gerade gezeichnet
+    // hat — nicht die gerenderte SVG, sondern die Rechnung dahinter.
+    const scene = view.scene || swarmScene(runtime.status, runtime.board)
+    ambient.update({ status: runtime.status, routing: runtime.routing, board: runtime.board })
+    if (runtime.events.length) studio.pulseDecor(runtime.events, { storm: !!runtime.storm })
+    // Die Karten kommen aus derselben Rechnung wie die Buehne: der Feed
+    // sieht denselben Status und leitet daraus ab, was sich geaendert
+    // hat. Erfunden wird hier nichts.
+    const bridgeCards = bridges.update(runtime.status, runtime.routing, runtime.board)
+    studio.render(scene, ambient.whisper(), bridgeCards)
+    paintAmbient()
+    paintTeam(runtime.status, runtime.board, progressionData)
+    renderJobs(runtime.status, runtime.routing)
+    jobtable.update(runtime.status, runtime.routing)
+    renderMission(runtime.status.missions, runtime.status)
+    renderBoard(runtime.board)
+    buehne.sync({ status: runtime.status, board: runtime.board, progression: progressionData, events: runtime.events })
+    renderRouting(runtime.routing, view, runtime.status, providerData, view.recentEvents)
     refreshFailures = 0
     // Nach dem ersten echten Render steht die Dock-Hoehe fest; der Cache in
     // syncDockHeight() macht den Aufruf danach kostenlos.
@@ -118,11 +293,21 @@ function visible(ev) {
 }
 
 function addEvent(ev, fresh) {
+  // Kurzer Ereignispuffer fuer kontextuelle Skill-Lernimpulse im Agenten-Graph.
+  view.recentEvents.push(ev)
+  if (view.recentEvents.length > 80) view.recentEvents.splice(0, view.recentEvents.length - 80)
+  // Historisches Start-Replay nicht als neue Animation abspielen.
+  const eventTime = Date.parse(ev.t || '')
+  const recentEnough = !Number.isFinite(eventTime) || Date.now() - eventTime <= 15000
+  if (fresh && recentEnough && !view.paused && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+    animationScheduler.enqueueEvent(ev)
+  }
   const box = $('events')
   if (!visible(ev)) return
   const line = document.createElement('div')
   line.className = 'ev' + (fresh ? ' fresh' : '')
   line.dataset.kind = eventKind(ev.type)
+  if (ev.id !== undefined && ev.id !== null) line.dataset.eventId = String(ev.id)
   // Routing-Entscheidungen sollen nicht nur als nackter Event-Name erscheinen:
   // Providerwechsel und Grund (z. B. rpm_limit) sind fuer den Nutzer sichtbar.
   const routingDetail = String(ev.type || '').startsWith('routing.')
@@ -171,14 +356,107 @@ $('graph').addEventListener('click', (e) => {
   const node = e.target.closest('[data-agent]')
   if (node) drawer.openAgent(node.dataset.agent)
 })
+$('graph').addEventListener('pointerover', (e) => {
+  const node = e.target?.closest?.('[data-agent]')
+  if (node) animationScheduler.setPointerTarget(node.dataset.agent)
+})
+$('graph').addEventListener('pointerout', (e) => {
+  const from = e.target?.closest?.('[data-agent]')
+  const to = e.relatedTarget?.closest?.('[data-agent]')
+  if (from && from !== to) animationScheduler.setPointerTarget(to?.dataset?.agent || null)
+})
 $('threads').addEventListener('click', (e) => {
   const card = e.target.closest('[data-thread]')
   if (card) openThreadDelegated(card.dataset.thread)
 })
 
+// Die Ueberbrungs-Leiste. Echte Meldung und Atmosphaere stehen in
+// unterschiedlichen Farben und tragen unterschiedliche Schilder — eine
+// erfundene Handlung darf nie wie ein Betriebsereignis aussehen.
+function paintAmbient() {
+  const led = $('ambient-led')
+  const text = $('ambient-text')
+  const tag = $('ambient-tag')
+  if (!led || !text || !tag) return
+  const notices = ambient.notices
+  const air = ambient.air
+  const sig = notices.length ? 'r:' + notices[0].text + ':' + notices.length : (air ? 'a:' + air.text : 'i')
+  if (sig === ambientSig) return
+  ambientSig = sig
+  if (notices.length) {
+    const notice = notices[0]
+    led.className = 'amb-led ' + notice.kind
+    text.textContent = notice.text
+    tag.textContent = notices.length > 1
+      ? notices.length + ' Meldungen'
+      : notice.kind === 'bad' ? 'blockiert' : notice.kind === 'warn' ? 'wartet' : 'laeuft'
+    tag.className = 'amb-tag real ' + notice.kind
+  } else if (air) {
+    led.className = 'amb-led air'
+    text.textContent = air.text
+    tag.textContent = 'Atmosphaere'
+    tag.className = 'amb-tag air'
+  } else {
+    led.className = 'amb-led idle'
+    text.textContent = 'Werkstatt bereit'
+    tag.textContent = ''
+    tag.className = 'amb-tag'
+  }
+}
+
+// Das Team: neun Arbeitsplaetze. Der Kopf traegt die Zahlen, die Leiste die
+// Besetzung, die Tiefe den Wachstumsstreifen.
+// Ein Eigentuemer fuer das Detail: `paintTeam` zeichnet nur bei offener Leiste,
+// der Toggle zeichnet beim Aufklappen — beide Wege laufen hier durch.
+function renderTeamDetail(view) {
+  const detail = $('team-detail')
+  if (detail && !detail.hidden) detail.innerHTML = teamDetail(view)
+}
+function paintTeam(status, board, progression) {
+  const nums = $('team-nums')
+  const growth = $('team-growth')
+  const row = $('team-row')
+  if (!nums || !row) return
+  const view = teamView(status, board, progression)
+  teamViewCache = view
+  const sig = view.members.map((m) => m.role + m.tone + m.jobs + m.tokens + m.level + m.xp).join('|') + '#' + view.joined.length + '#' + view.total + '#' + view.active + '#' + (view.progression?.totalXp || 0)
+  if (sig === teamSig) return
+  teamSig = sig
+  nums.textContent = teamHeadline(view)
+  growth.textContent = teamGrowth(view)
+  row.innerHTML = teamRow(view)
+  renderTeamDetail(view)
+}
+
+// Die Teamleiste klappt auf: eine Zeile im Normalfall, die ganze Besetzung
+// mit Wachstumsstreifen auf Wunsch.
+$('team-toggle').addEventListener('click', () => {
+  teamOpen = !teamOpen
+  const detail = $('team-detail')
+  const toggle = $('team-toggle')
+  if (detail) {
+    detail.hidden = !teamOpen
+    // Beim Aufklappen immer aus dem zuletzt gezeichneten Status rendern:
+    // `paintTeam` schreibt bei geschlossenem Detail nur in den Cache, und ein
+    // frueheres DOM darf einen Statuswechsel nicht ueberleben.
+    if (teamOpen && teamViewCache) renderTeamDetail(teamViewCache)
+  }
+  if (toggle) toggle.setAttribute('aria-expanded', teamOpen ? 'true' : 'false')
+  const caret = $('team-caret')
+  if (caret) caret.textContent = teamOpen ? '▴' : '▾'
+})
+
 chats.wire()
 jobform.wire()
 wireStatusRetry()
+jobtable.wire()
+studio.mount()
+performanceController.subscribe((profile) => {
+  studio.setPerformance(profile)
+  animationScheduler.setProfile({ qualityTier: profile.tier, isReducedMotion: !profile.motion })
+})
+performanceController.mount()
+performanceController.mountPanel(document.getElementById('p-perf'))
 
 api('/api/roles').then((d) => jobform.syncRoles(d.roles || [])).catch((error) => toast('Rollen nicht geladen: ' + error.message))
 
