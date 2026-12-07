@@ -156,21 +156,24 @@ try {
 // abzuschneiden. Geprueft wird die Funktion selbst (dieselbe `stream`-Quelle wie
 // im Daemon), nicht 520 HTTP-Anfragen.
 {
-  const frames = []
-  let closeStream = () => {}
-  const fakeRes = {
-    writeHead() {},
-    write(chunk) { frames.push(String(chunk)) },
-    on(event, cb) { if (event === 'close') closeStream = cb },
-  }
   const { tx } = await import('../lib/db.mjs')
+  const collect = (since) => {
+    const out = []
+    let done = () => {}
+    stream({
+      writeHead() {},
+      write(chunk) { out.push(String(chunk)) },
+      on(event, cb) { if (event === 'close') done = cb },
+    }, { since })
+    done()
+    return out
+  }
   // Eine Transaktion: 520 einzelne Commits auf einer Sync-Platte waeren der
   // teuerste Teil des Tests, nicht der Replay.
   tx(() => {
     for (let i = 0; i < 520; i += 1) trace('test.bulk_replay', { seq: i })
   })
-  stream(fakeRes, { since: 1 })
-  closeStream()
+  const frames = collect(1)
   const replayed = frames.filter((chunk) => chunk.startsWith('id: ')).length
   // Das Ereignis mit id 1 ist durch `since: 1` ausgeschlossen, 519 bleiben.
   ok('events.replay_beyond_one_batch',
@@ -183,27 +186,20 @@ try {
   tx(() => {
     for (let i = 0; i < bulk; i += 1) trace('test.bulk_replay', { seq: 520 + i })
   })
-  const collect = (since) => {
-    const out = []
-    let done = () => {}
-    stream({
-      writeHead() {},
-      write(chunk) { out.push(String(chunk)) },
-      on(event, cb) { if (event === 'close') done = cb },
-    }, { since })
-    done()
-    return out
-  }
   const cappedFrames = collect(1)
   const truncFrame = cappedFrames.find((chunk) => chunk.startsWith('event: truncated'))
   const truncInfo = truncFrame ? JSON.parse(truncFrame.split('\n')[1].replace(/^data: /, '')) : null
   const lastIdAtCap = truncInfo?.lastId || 0
   const tailFrames = collect(lastIdAtCap)
+  // Genau am Deckel und nichts mehr dahinter: kein Signal, kein Fehlalarm.
+  const exactFrames = collect(220)
   ok('events.replay_reports_truncation',
     cappedFrames.filter((chunk) => chunk.startsWith('id: ')).length === 5000 &&
     truncInfo?.limit === 5000 && truncInfo?.lastId > 0 &&
-    !tailFrames.some((chunk) => chunk.startsWith('event: truncated')),
-    `frames=${cappedFrames.length}, lastId=${lastIdAtCap}, rest=${tailFrames.filter((chunk) => chunk.startsWith('id: ')).length}`)
+    !tailFrames.some((chunk) => chunk.startsWith('event: truncated')) &&
+    !exactFrames.some((chunk) => chunk.startsWith('event: truncated')) &&
+    exactFrames.filter((chunk) => chunk.startsWith('id: ')).length === 5000,
+    `frames=${cappedFrames.length}, lastId=${lastIdAtCap}, rest=${tailFrames.filter((chunk) => chunk.startsWith('id: ')).length}, exakt=${exactFrames.filter((chunk) => chunk.startsWith('id: ')).length}`)
 }
 
 // --- 3. Client Dedupe, Ordering, Gap-Recovery & Backoff-Reconnect -----------
@@ -369,9 +365,10 @@ ok('events.heartbeat_keeps_idle_stream_live',
 hbClient.stop()
 
 // Ein gekappter Replay-Rueckstand ist sichtbar, bis das Nachladen am Ende ist.
+let apiPayload = [{ id: 6, t: '2026-12-06T12:00:06Z', type: 'board.post', threadId: 't7' }]
 const truncClient = createEventsClient({
   EventSourceCtor: FakeEventSource,
-  api: async () => ({ events: [{ id: 6, t: '2026-12-06T12:00:06Z', type: 'board.post', threadId: 't7' }] }),
+  api: async () => ({ events: apiPayload }),
   onEvent: () => {},
   baseBackoffMs: 20,
 })
@@ -382,12 +379,31 @@ esTrunc.emit('truncated', { limit: 5000, lastId: 5000 })
 const capState = truncClient.getState()
 esTrunc.emit('message', { id: 7, t: '2026-12-06T12:00:07Z', type: 'board.post', threadId: 't7' })
 const liveWhileGap = truncClient.getState().state
-await truncClient.recoverSince(5000)
+// Ein voller 2000er-Batch beweist das Ende nicht; erst ein leerer Batch tut es.
+apiPayload = Array.from({ length: 2000 }, (_, i) => ({
+  id: 100 + i, t: '2026-12-06T12:00:08Z', type: 'board.post', threadId: 't7',
+}))
+await truncClient.recoverSince(5000, 2000)
+const afterFull = truncClient.getState()
+apiPayload = []
+await truncClient.recoverSince(5000, 200)
 const recoveredState = truncClient.getState()
 ok('events.truncated_gap_is_reported',
   capState.truncated?.limit === 5000 && capState.state === 'stale' &&
-  liveWhileGap === 'stale' && recoveredState.truncated === null,
-  `signal=${capState.state}/${capState.truncated?.limit}, live-Frame=${liveWhileGap}, nach Recovery=${recoveredState.truncated}`)
+  liveWhileGap === 'stale' && afterFull.truncated?.limit === 5000 &&
+  recoveredState.truncated === null,
+  `signal=${capState.state}/${capState.truncated?.limit}, live-Frame=${liveWhileGap}, voll=${afterFull.truncated?.limit}, leer=${recoveredState.truncated}`)
+// Ein Reconnect mit vollstaendigem Replay laesst keinen alten Befund stehen.
+esTrunc.emit('truncated', { limit: 5000, lastId: 5000 })
+apiPayload = [{ id: 9000, t: '2026-12-06T12:00:09Z', type: 'board.post', threadId: 't7' }]
+await truncClient.start()
+const esNew = FakeEventSource.instances[FakeEventSource.instances.length - 1]
+const gapBeforeReady = truncClient.getState().truncated?.limit
+esNew.emit('ready', { ok: true, schemaVersion: 1 })
+const afterReady = truncClient.getState()
+ok('events.reconnect_ready_clears_gap',
+  gapBeforeReady === 5000 && afterReady.truncated === null && afterReady.state === 'live',
+  `vor ready=${gapBeforeReady}, nach ready=${afterReady.truncated}/${afterReady.state}`)
 truncClient.stop()
 
 for (const suffix of ['', '-wal', '-shm']) {

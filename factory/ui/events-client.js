@@ -48,7 +48,7 @@ export function createEventsClient({
   // aber es fehlen Ereignisse; das bleibt sichtbar, bis das Nachladen das Ende
   // erreicht hat.
   let replayGap = null
-  const gapMessage = (gap) => `Replay gekappt bei ${gap.limit} Ereignissen; Rest folgt per Trace-Recovery`
+  const gapMessage = (gap) => `Replay gekappt bei ${gap.limit} Ereignissen (ab id ${gap.lastId}); Rest folgt per Trace-Recovery`
 
   const setConnection = (nextState, error = null) => {
     if (connState === nextState && connError === error) return
@@ -102,7 +102,10 @@ export function createEventsClient({
         : `/api/trace?limit=${limit}`
       const data = await api(query)
       lastActivityAt = Date.now()
-      if (replayGap && (data?.events || []).length < limit) replayGap = null
+      // Ein leerer Batch ist der einzige sichere Beweis, dass ab `since` nichts
+      // mehr fehlt. `length < limit` luegt bei einem vollen 2000er-Batch
+      // (readEvents kappt jede Abfrage), der noch Tausende offen laesst.
+      if (replayGap && (data?.events || []).length === 0) replayGap = null
       const delivered = deliverBatch(data?.events || [])
       // `live` gehoert dem Stream, nicht dem Nachladen: eine erfolgreiche
       // HTTP-Recovery beweist nicht, dass die Live-Verbindung steht. Sonst
@@ -227,6 +230,11 @@ export function createEventsClient({
       }
       contractMismatch = null
       reconnectAttempts = 0
+      // Ein neuer Stream kuendigt einen weiterhin bestehenden Schnitt selbst
+      // wieder an (`truncated`). Ohne diesen Reset bliebe ein alter Befund
+      // nach einem Reconnect fuer immer stehen, obwohl der neue Replay den
+      // Rest laengst geliefert hat — und der Poll wuerde nie wieder laufen.
+      replayGap = null
       // Einziger Eigentuemer von `live`: ein Frame des Streams. Verpasste
       // Ereignisse liefert der Server ueber `?since=` selbst nach; Luecken
       // jenseits des Replay-Fensters schliesst `flushPendingLive`.

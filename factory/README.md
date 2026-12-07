@@ -75,7 +75,9 @@ jedem Ereignis. Der Client dedupliziert über `id`, weil Replay und Live sich
 Beweis. Nach einem Reconnect replayt der Server in 500er-Blöcken bis 5000
 Ereignisse; reicht das nicht, meldet er das mit einem eigenen
 `truncated`-Frame (`limit`, `lastId`), und der Client bleibt auf „Veraltet“,
-bis das Nachholen über `/api/trace?since=` das Ende erreicht hat. Die Form der
+bis eine Nachladung über `/api/trace?since=` leer zurückkommt (ein voller
+Batch beweist das Ende nicht, weil der Server jede Abfrage bei 2000 kappt).
+Die Form der
 Ereignisse bleibt davon unberührt: das Signal ist ein Frame, kein Feld an
 jedem Datensatz.
 
