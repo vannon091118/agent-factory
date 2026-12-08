@@ -89,11 +89,12 @@ Blöcke datieren auf den 07.12.2026.
 - [x] **Integrationsbranch verifizieren.** Im isolierten Worktree ab
   `1cd8b05` liefen die sechs geforderten Suiten grün: `session-api` 38/38,
   `release-local` 22/22, `hierarchy` 48/48, `intake` 54/54,
-  `session-lifecycle` 28/28, `docs-architektur` 57 Anker. Danach meldete das
-  volle Gate zweimal hintereinander **362/362 PASS** (283 schneller Pool +
-  79 separiert), 0 FAIL, 0 not_run, in 81,3 s und 69,0 s. Die sechs Suiten
-  liefen zusätzlich nach dem zweiten Gate erneut; nur `intake` brauchte
-  wegen Host-Last die längere Daemon-Wartezeit.
+  `session-lifecycle` 28/28, `docs-architektur` 57 Anker. Die sechs Suiten
+  liefen vor den beiden vollen Gates. Das Gate meldete danach zweimal
+  hintereinander **362/362 PASS** (283 schneller Pool + 79 separiert),
+  0 FAIL, 0 not_run, in 70,9 s und 69,4 s; nach jedem Lauf waren keine
+  Prozesse oder Tempdaten übrig. Nur `intake` brauchte wegen Host-Last die
+  längere Daemon-Wartezeit.
 - [x] **Doku- und Testwahrheit nachziehen.** 119 Module, 45 UI-Module,
   5 Einstiege, 57 Doku-Anker; `store.js` steht mit 1425 Zeilen im Dokument,
   das Gate-Soll mit 79 separierten Checks. `release-local` und `intake`
