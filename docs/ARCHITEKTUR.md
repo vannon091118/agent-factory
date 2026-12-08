@@ -8,10 +8,10 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 
 Zählbasis: 118 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 45 UI-Module unter `factory/ui/*.js`
-(dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 7 ausführbare
+(dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 8 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
-(`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs`, `benchmark-prompt.mjs`, `benchmark-stages.mjs` und
-`report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
+(`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs`, `benchmark-prompt.mjs`, `benchmark-stages.mjs`,
+`benchmark-live.mjs` und `report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
 `npm run test:docs` gegen den Baum.
 
 ## 1. Einstiegspunkte
@@ -642,22 +642,56 @@ Prompt-Tabelle (N=500, Median aus 7 Staffeln, Rolle `editor`): 3024 Bytes /
 weniger Prompt, 31,7 % weniger Aufbauzeit. Die Zeitangabe schwankt zwischen
 Läufen (CPU-Rauschen auf µs-Ebene); die Byte-Zahl ist die stabile Größe.
 
-### Reallauf mit Provider (nicht abgenommen)
+### Reallaeufe mit Provider: fünf je Variante
 
-Mit den Deployment-Secrets `Nvidia`/`Agnes` lief am 2026-12-08 ein echter
-Daemon-Job (Port 7831, `nvidia/nemotron-3.5-lightning-30b-a3b`, Rolle
-`team-lead`, identische Aufgabe in altem und neuem Stand). Ergebnis: 35,7 s,
-**`complete_with_errors`, exit 96** — alle sieben Stufen traten als
-`stage.timing` auf (12 Events, 7 Typen), der SSE-Replay lieferte 9.296 Bytes
-inklusive `job.end` und 11 Stage-Frames; `queue_wait` lag außerhalb des
-Replay-Fensters. Der Abschluss scheiterte am Delegationslimit: das Modell rief
-trotz Anweisung `dispatch_job`/`dispatch_jobs` und `list_dir` mehrfach auf.
-Der Altstand (`3aa68d5`) brauchte mit derselben Aufgabe 141,7 s und endete
-`blocked`/exit 96, ohne Stage-Instrumentierung.
+Auftrag (identisch in beiden Varianten, Definition in
+`factory/benchmark-live.mjs`): Rolle `team-lead`, Modell
+`nvidia/nemotron-3.5-lightning-30b-a3b`, ein bereits fertiger Kind-Job
+(`editor`) als Fixture in derselben DB, Task: Kind-Ergebnis per
+`read_job_result` lesen und den Contract liefern, nicht delegieren. Der
+Kind-Job ist Fixture, keine Modellleistung; gemessen wird der Manager-Lauf.
+Limits: 1 Worker, RPM 40, Contract-Retries 1, Delegationsrunden 3 (unbenutzt).
+Kommando: `npm run benchmark:live -- --port <port> --run <id>`, Altstand mit
+`--root <worktree 3aa68d5>`.
 
-Das ist **kein** sauberer Vorher-Nachher-Nachweis: Endzustand und Modellverhalten
-unterscheiden sich, ein Lauf je Variante reicht nicht. Die 74,8 % kürzere
-Gesamtdauer sind ein Einzelbefund, keine belastbare Produktionszahl.
+Ursache des frueheren Exit 96: Die Runtime verlangt von einem Manager
+mindestens einen Kind-Job (`orchestrator.mjs`, Contract-Pruefung); das Modell
+rief die fuer `team-lead` erlaubten `dispatch_job`/`dispatch_jobs` wiederholt
+auf, die Kind-Baeume waren nach drei Runden nicht terminal, das
+Delegationslimit griff. Das waren keine unautorisierten Aufrufe — die
+Werkzeuge sind fuer die Rolle freigegeben; die Runtime hat den Lauf korrekt
+mit `blocked`/96 beendet. Der begrenzte Auftrag mit fertigem Kind entfernt die
+Delegationsnotwendigkeit, ohne Validierung oder Rechte zu aendern.
+
+| Lauf neu | ms | Tokens | Stage-Events | korreliert | SSE-Stages | `job.end` |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| n2 | 55634 | 44210 | 16 | 16/16 | 16 | ja |
+| n3 | 39466 | 34405 | 12 | 12/12 | 12 | ja |
+| n4 | 114081 | 53252 | 16 | 16/16 | 16 | ja |
+| n5 | 49708 | 35041 | 12 | 12/12 | 12 | ja |
+| n6 | 58249 | 35768 | 12 | 12/12 | 12 | ja |
+
+| Lauf Basis `3aa68d5` | ms | Tokens |
+| --- | ---: | ---: |
+| b1 | 77106 | 70083 |
+| b2 | 8250 | 9357 |
+| b3 | 42142 | 34240 |
+| b4 | 50410 | 44434 |
+| b5 | 52399 | 37020 |
+
+Median neu: **55634 ms** (min 39466, max 114081), **35768 Tokens** (min
+34405, max 53252). Median Basis: **50410 ms** (min 8250, max 77106), **37020
+Tokens** (min 9357, max 70083). Alle fünf neuen Laeufe endeten `complete` mit
+Exit 0; jeder hatte alle sieben Stufen (Queue, Contract, Prompt, Provider,
+Tool, Handoff, Validierung), alle Stage-Events waren job- und
+session-korreliert, und der SSE-Replay ueber `/api/events` enthielt `job.end`
+sowie dieselben Stage-Events. Die Basis hat keine Stage-Instrumentierung.
+
+Die Mediane zeigen **keine belegte Verbesserung**: Gesamtdauer +10,4 % (neu
+langsamer), Tokens -3,4 %, beide Verteilungen ueberlappen vollstaendig
+(Ausreisser: b2 mit 8,3 s, n4 mit 114,1 s). Bei n=5 und dieser Streuung ist
+weder die Zeit- noch die Token-Differenz belastbar; die Zahlen stehen hier
+als Messung, nicht als Versprechen.
 
 Prüfung: `factory/test/stage-runtime.mjs` fährt den Benchmark als Kindprozess
 und prüft Job-Status `complete`/exit 0, alle sieben Stufen mit Events > 0,

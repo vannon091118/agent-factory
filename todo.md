@@ -1213,3 +1213,9 @@ Liste. Herkunft jeweils über dem Block.
   (pump/runJob, fetch-Stub am `chat()`-Aufrufpunkt). Lauf 2026-12-08: Job
   `complete`/exit 0, alle sieben Stufen mit Events, Stufen-Tabelle aus dem
   SSE/Replay-Pfad (`trace.stream`), Test `factory/test/stage-runtime.mjs`.
+- [x] **Reallauf-Benchmark (2026-12-08).** `factory/benchmark-live.mjs` fährt
+  je 5 Läufe gegen echten Daemon/Provider, identischer Auftrag und Limits,
+  Altstand `3aa68d5` über `--root`. Neu: 5/5 `complete`/exit 0, je alle sieben
+  Stufen, alle Events job-/session-korreliert, SSE-Replay mit `job.end`.
+  Median 55.634 ms / 35.768 Tokens gegen 50.410 ms / 37.020 Tokens; Streuung
+  überlappt, keine belastbare Verbesserung. Zahlen in `docs/ARCHITEKTUR.md`.
