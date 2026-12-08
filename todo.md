@@ -1,6 +1,6 @@
 # FACTORY — aktuelle Arbeit
 
-Stand: **08.12.2026**, `main` nach dem Merge von #64/#65 und der Repo-Bereinigung #66.
+Stand: **08.12.2026**, `main` nach dem Merge von #64/#65 und der Repo-Bereinigung #67.
 Dieses Dokument ist die **aktuelle Aufgabenliste**, kein Archiv. Erledigtes steht
 in [`MILESTONES.md`](MILESTONES.md); hier stehen nur offene Arbeit, der belegte
 Produktionsstand und die nächsten Schritte.
