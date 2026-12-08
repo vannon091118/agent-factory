@@ -131,3 +131,40 @@ Entscheidend ist die Gesamtzeit, und die halbiert sich.
   Gate-Probe und die Kill-Tree-Probe (`experimente/kill-tree-probe.mjs`).
 - Nicht geprüft: Windows/macOS, ein Rechner mit deutlich weniger Kernen, ein
   gleichzeitiger zweiter `npm test`-Lauf.
+
+## 6. Separierte Kerntests für langsame Hosts (2026-12-08)
+
+Der Pre-Push-Lauf auf einem FX-6300 (Windows, Desktop-Sitzung daneben) war rot,
+obwohl keine Assertion rot war. Das Log nennt die Ursache: elf Suiten endeten
+nach 19–40 ms mit Exit `3221225794` (`0xC0000142`, `STATUS_DLL_INIT_FAILED`) —
+der Prozessstart scheiterte, bevor Node eine Zeile Testcode laden konnte.
+`releaseLocal` verlor seinen Git-Kindprozess (7/21), `progression` seinen
+Daemon (`ECONNREFUSED`, 19/27); `mission` lief mit 30/30 durch, brauchte aber
+56,9 s. Der ganze Lauf endete nach 57,6 s mit `PASS=86 FAIL=13 not_run=262`.
+
+Deshalb sind `mission` (30), `releaseLocal` (21) und `progression` (27) jetzt
+`separated: true`: `verify.mjs` fährt sie nach dem 60-s-Pool seriell und ohne
+Wanduhr, mit ihren eigenen Timeouts. Sie fallen nicht aus dem Gate — ihre
+Ergebnisse zählen in dieselbe Entscheidung. Der Windows-Default des Pools ist
+2 statt 4, und ein leerer Prozessstart mit `0xC0000142` bekommt genau einen
+zweiten Versuch; ein roter Test oder Timeout wird nie wiederholt.
+
+Der rohe Fehllauf liegt als `prepush-2026-12-08-fx6300.log` in diesem
+Verzeichnis.
+
+Gemessen auf demselben Host mit `npm test`:
+
+Phase | ruhiger Lauf | unter Last (zwei Läufe)
+|---|---:|---:|
+| schneller Pool (Windows, 2 Starter) | ≈12,7 s (Differenz) | ≈18,1 s / ≈21,7 s (Differenz) |
+| separierter Block (seriell) | 48,6 s | 70,3 s / 76,6 s |
+| gesamt | **61,3 s** | **88,4 s / 98,3 s** |
+| `SUMMARY` | 361/361 PASS | 361/361 PASS, 0 FAIL, 0 not_run |
+
+Einzelzeiten des Blocks im ruhigen Lauf: `progression` 12,9 s, `releaseLocal`
+20,5 s, `mission` 15,1 s; unter Last 22,4/24,0/23,9 s bzw. 23,5/27,0/26,1 s.
+Ein eigener `npm run test:separated`-Lauf brauchte 74,7 s und war 78/78 grün.
+Das
+60-s-Budget gilt jetzt ausdrücklich nur für den Pool;
+der separierte Block ist gemessen, aber nicht gedeckelt. Die Grenze bleibt:
+Docker und Browser-E2E sind eigene Abnahmen und in diesem Lauf `skip`.

@@ -361,9 +361,12 @@ Der Composer fährt nicht mehr jede Anfrage durch die siebenstufige Mission.
 Im React-Leitstand teilen sich Dock und Büro denselben Eingang: beide rufen
 `sendOrchestratorChat`, und `POST /api/intake/preview` liefert das Label
 („Frage senden“, „Job senden“, „Mission starten“; bei laufendem Orchestrator
-„Nachricht senden“). Eine zweite Mission ist ein eigener, sichtbarer Knopf und
-verlangt bei laufender Mission eine Bestätigung. Ohne gewählte Session legt der
-Intake für Quick/Mission eine an; eine Frage antwortet direkt. Der Chat übernimmt sie, statt in der Gesamtansicht zu bleiben.
+„Nachricht senden“). Läuft in der Session ein Orchestrator, geht jede Nachricht
+dieses Eingangs an ihn — auch eine als Chat klassifizierte Frage; die Vorschau
+entscheidet nur ohne aktiven Lauf. Eine zweite Mission ist ein eigener,
+sichtbarer Knopf und verlangt bei laufender Mission eine Bestätigung. Ohne gewählte Session legt der
+Intake für Quick/Mission eine an und übernimmt Projektlabel und Workspace aus
+der Eingabe; eine Frage antwortet direkt. Der Chat übernimmt sie, statt in der Gesamtansicht zu bleiben.
 
 Die Antwort enthält `lane` und `reason`; `POST /api/intake/preview` liefert nur
 die Entscheidung für den Badge im Composer. `mode: "chat"|"quick"|"mission"`
@@ -651,15 +654,24 @@ Kein Netz, keine Provider-Keys.
 Evidenz/Ton, expliziten Commit/Push, die parallele Hintergrundarbeit, Autonomie auf
 Arbeitsbranch und `main`-Schutz sowie den ehrlichen Blocked-Pfad bei fehlendem Remote.
 
-`npm test` ist das **60-Sekunden-Gate**. `verify.mjs` fährt aus der Tabelle
-`factory/test/suites.mjs` nur Suiten mit `gate: true` — Domain, Gewichte,
+`npm test` ist das **Push-Gate**. `verify.mjs` fährt aus der Tabelle
+`factory/test/suites.mjs` zuerst die Suiten mit `gate: true` — Domain, Gewichte,
 Patch-Engine, Graph, Contract-Gate und der `run-all`-Selbsttest — in einem
 begrenzten Worker-Pool, Default 4 (`--jobs N`, `--jobs 1` = historische
-Reihenfolge, Env `FACTORY_TEST_JOBS`). Jeder Gate-Teil und das Gate selbst
+Reihenfolge, Env `FACTORY_TEST_JOBS`). Unter Windows sind es Default 2, weil
+vier gleichzeitige Node-Kinder dort unter Last mit `STATUS_DLL_INIT_FAILED`
+(0xC0000142) abbrechen können, bevor Testcode läuft; ein solcher leerer
+Prozessstart bekommt genau einen zweiten Versuch, ein roter Test oder Timeout
+nie. Jeder Pool-Teil und der Pool selbst
 haben 60 s (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS`); ein Riss ist ein
 namentlicher FAIL (`GATE fail: testzeit`), kein stilles Kürzen und kein größerer
 Timeout per Aufruf. Was nicht ins Gate gehört, wird im `SUMMARY` als `skip`
-genannt, nicht als 0 verkauft.
+genannt, nicht als 0 verkauft. Danach laufen die als `separated` markierten
+Kerntests — `mission` (30), `releaseLocal` (21), `progression` (27) — seriell
+und ohne Wanduhr; ihre Ergebnisse zählen in dasselbe Gate.
+`npm run test:separated` fährt genau diesen Block allein. Ein abgebrochener
+Lauf hinterlässt eine Marke im System-Temp; der nächste Lauf nennt ihn, statt
+bei null anzufangen.
 
 Alles andere ist die ausdrücklich manuelle Tiefenabnahme `npm run test:deep`
 (`verify.mjs --deep`): Modell-Pool inkl. Drawer-Code, die neun Rotationsfälle,
@@ -679,8 +691,9 @@ eigene DB und einen freien Port bekommt; Sperren verhindern Kollisionen
 (`e2e`+`patch-api` teilen eine Temp-Wurzel, `delegation-loop`+`release-api`
 beide Port 7814). Der Volllauf-Messstand steht im
 [Messblock](../docs/audits/testkette/runner-messung.md) bzw. in
-[`metrics.json`](../docs/audits/testkette/metrics.json). Nur Tiefenabnahme,
-Containerabnahme und Gewichts-Benchmark dürfen länger als 60 s laufen. Die Docker-Fälle laufen nur mit
+[`metrics.json`](../docs/audits/testkette/metrics.json). Nur der separierte
+Block, die Tiefenabnahme, die Containerabnahme und der Gewichts-Benchmark
+dürfen länger als 60 s laufen. Die Docker-Fälle laufen nur mit
 `--docker` bzw. `FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, wenn Docker da ist)
 als serieller Block. Ein roter E2E-Lauf
 verhindert den Rotationsfall nicht. Die Rotation zieht bei jedem Lauf einen von neun

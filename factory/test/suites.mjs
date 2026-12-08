@@ -194,8 +194,10 @@ export const NATIVE_SUITES = [
   { key: 'intake', script: 'intake.mjs', expected: EXPECTED.intake, timeoutMs: 120000, estMs: 9800 },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   // P4: persistente XP, Skill-Pool, Outjob-Anwendung, Telemetrie-Fixtures.
-  //     07.12.2026 nachgemessen: 2962 ms, 27/27 stabil — deshalb im 60-s-Gate.
-  { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000, estMs: 2962, gate: true },
+  //     07.12.2026 nachgemessen: 2962 ms, 27/27 stabil. Seit 08.12.2026
+  //     separiert: der Live-HTTP-Block startet einen Daemon und verliert ihn
+  //     auf einem langsamen Windows-Host unter Pool-Last (kein Testfehler).
+  { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000, estMs: 2962, separated: true },
   // Skill-Layer, deterministische Teile: Dateninvarianten (Domaenen, Animationen,
   // Rollen-Affinitaeten), Klassifikation/Katalogwahl, Schwierigkeit/XP/Slots,
   // Fusion-Vorfilter, Sanitizer und Outjob-Parser. Kein Daemon, kein LLM.
@@ -233,7 +235,9 @@ export const NATIVE_SUITES = [
   // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
   { key: 'release', script: 'releases.mjs', expected: EXPECTED.release, timeoutMs: 120000, estMs: 3029 },
   // Ohne Remote lokal abschliessen statt blockieren; ohne Repo weiter blocken.
-  { key: 'releaseLocal', script: 'release-local.mjs', expected: EXPECTED.releaseLocal, timeoutMs: 120000, estMs: 5000, gate: true },
+  //     Separiert: die Git-Kindprozesse sind unter Pool-Last auf Windows nicht
+  //     verlaesslich startbar (0xC0000142), und das ist kein Testergebnis.
+  { key: 'releaseLocal', script: 'release-local.mjs', expected: EXPECTED.releaseLocal, timeoutMs: 120000, estMs: 5000, separated: true },
   { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
   // 2b. Kopfleiste im echten Browser: Telefon- und Desktop-Breakpoint.
   //     Keine gemessene estMs: der Startwert 0 ist neutral, keine Behauptung.
@@ -299,8 +303,9 @@ export const NATIVE_SUITES = [
   { key: 'idleChannel', script: 'idle-channel.mjs', expected: EXPECTED.idleChannel, timeoutMs: 120000, estMs: 4543 },
   // 3t. Missionsstufen: Evidenz, Rollen-Gate und Abbruch.
   // Der Kern der Mission: Release-Gate, Stufen, Marker. War unter Windows nie
-  // startfaehig (`new URL(...).pathname`), jetzt 13,3 s und im Gate.
-  { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 13300, gate: true },
+  // startfaehig (`new URL(...).pathname`). Separiert, weil dieser Kern auf
+  // einem FX-6300 allein ~52 s braucht und die Pool-Last ihn kippt.
+  { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 13300, separated: true },
   // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
   { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 300000, estMs: 36958, lock: 'port-7814' },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
@@ -365,6 +370,18 @@ export const SELF_SUITES = [
   { key: 'run-all-self', script: 'run-all-self.mjs', expected: SELF_EXPECTED['run-all-self'], timeoutMs: 300000, estMs: 151, kind: 'self', gate: true },
 ]
 
+// Separierte Kerntests: dieselben harten Pruefungen wie das Gate, aber nicht
+// im 60-s-Pool. Der Pool ist fuer kurze, unabhaengige Teile gebaut; diese drei
+// brauchen einen eigenen Daemon bzw. Git-Baum und sind auf einem langsamen
+// Host (FX-6300, Windows, Desktop-Sitzung daneben) durch Prozessstart und
+// Wandzeit gefaehrdet. `verify.mjs` faehrt sie nach dem Pool **seriell und
+// ohne Wanduhr**. Sie tragen kein `gate: true`, laufen aber bei jedem
+// `npm test`; gruen ist der Push nur, wenn auch sie gruen sind.
+export const SEPARATED_SUITES = Object.freeze(
+  NATIVE_SUITES.filter((suite) => suite.separated === true),
+)
+export const SEPARATED_KEYS = Object.freeze(SEPARATED_SUITES.map((suite) => suite.key))
+
 // Ein Rotationsfall = ein eigener Prozess, eigener Env-Slot, eigener State.
 export const ROTATION_SUITE = {
   script: 'rotation.mjs',
@@ -382,12 +399,12 @@ export const DOCKER_EMPTY_SUITE = {
   passLine: /^PASS  docker_e2e\.docker-user-workspace-empty /m,
 }
 
-// Testzeit-Regel: `npm test` ist das Gate und bleibt unter 60 Sekunden. Nur
-// Suiten mit `gate: true` laufen dort; alles andere haengt an `--deep`
-// (`npm run test:deep`) und ist eine manuelle Abnahme. Ein Gate, das laenger
-// als eine Minute braucht, wird umgangen — deshalb ist die Zugehoerigkeit eine
-// Eigenschaft der Suite und keine Timeout-Frage. `verify.mjs` erzwingt beide
-// Deckel; ein Riss ist ein namentlicher FAIL (`GATE fail: testzeit`).
+// Testzeit-Regel: `npm test` ist das Gate. Der Pool mit `gate: true` bleibt
+// unter 60 Sekunden; die `separated`-Kerntests laufen direkt danach seriell
+// und ohne 60-s-Budget, weil ihre Kosten von Daemon-/Git-Starts und vom Host
+// abhaengen. Ein Riss im Pool ist weiter ein namentlicher FAIL
+// (`GATE fail: testzeit`). Keiner der separierten Teile darf still ausfallen:
+// ihre Ergebnisse zaehlen in dasselbe Gate und in dieselbe SUMMARY.
 export const GATE_SUITE_LIMIT_MS = 60000
 export const GATE_BUDGET_MS = 60000
 
@@ -400,8 +417,10 @@ export const GATE_BUDGET_MS = 60000
 export const E2E_KEY = 'e2e'
 
 // Eine Auswahl, drei Aussagen: das Gate nimmt nur `gate: true`; die
-// Tiefenabnahme nimmt alles ausser E2E; E2E kommt nur auf ausdruecklichen
-// Wunsch mit. Reine Funktion, damit die Probe sie ohne Prozessstart pruefen kann.
+// separierten Kerntests traegt `verify.mjs` danach als eigenen seriellen
+// Block nach; die Tiefenabnahme nimmt alles ausser E2E; E2E kommt nur auf
+// ausdruecklichen Wunsch mit. Reine Funktion, damit die Probe sie ohne
+// Prozessstart pruefen kann.
 export function selectSuites({ deep = false, e2e = false } = {}) {
   if (!deep) return NATIVE_SUITES.filter((suite) => suite.gate)
   return NATIVE_SUITES.filter((suite) => suite.key !== E2E_KEY || e2e)

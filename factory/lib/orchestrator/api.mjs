@@ -20,6 +20,7 @@ import { transition } from '../domain/transitions.mjs'
 import { classifyForJob } from '../inbox.mjs'
 import { raiseEscalation } from '../escalations.mjs'
 import { wakeParent } from './manager.mjs'
+import { appendSessionMessage } from '../session-repo.mjs'
 
 let state = {}
 
@@ -68,6 +69,17 @@ export async function messageJob(id, input = {}) {
   // Klassifikation ist Pflicht, kein Prompt-Hinweis. Unklare Eingaben bleiben
   // als Fall sichtbar, statt still als Scope-Korrektur zu gelten.
   const written = classifyForJob({ jobId: id, body, kind: input.kind, source })
+  // Der Job-Inbox-Eintrag ueberlebt den Prozess, aber der Chat liest den
+  // Session-Verlauf. Eine Nutzernachricht an einen laufenden Manager muss
+  // deshalb auch dort stehen, sonst verschwindet sie beim naechsten Laden.
+  if (source === 'user' && row.session_id) {
+    appendSessionMessage({
+      sessionId: row.session_id,
+      role: 'user',
+      body,
+      meta: { lane: 'message', jobId: id, kind: written.kind, source },
+    })
+  }
   let parked = false
   if (!written.classified && written.created) {
     raiseEscalation({

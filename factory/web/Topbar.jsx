@@ -1,13 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { clock } from '/ui/format.js'
 import { useStoreSelector } from './useStoreSelector.js'
-
-const CONN_LABELS = {
-  live: 'live',
-  stale: 'veraltet',
-  reconnecting: 'verbinde',
-  offline: 'offline',
-}
+import { connectionLabel } from './panel-logic.js'
 
 function activeJobsFrom(status = {}) {
   const running = (status.runningJobs || (status.running ? [{ id: status.running, role: status.runningRole }] : []))
@@ -94,7 +88,7 @@ export function Topbar({ store }) {
           data-state={connection?.state || 'reconnecting'}
           title={connection?.error || ''}
         >
-          {CONN_LABELS[connection?.state] || connection?.state || 'rufe'}
+          {connectionLabel(connection?.state, { short: true })}
         </span>
         <span id="clock">{nowText}</span>
       </div>

@@ -1,20 +1,11 @@
 import React, { useMemo, useState } from 'react'
 import { useStoreSelector } from './useStoreSelector.js'
 import { GuildPanel } from './GuildPanel.jsx'
-import { truncationLabel } from './panel-logic.js'
+import { connectionLabel, truncationLabel } from './panel-logic.js'
 
 const PROJECT_CAP = 6
 const ACTIVE_CAP = 8
 const ARCHIVE_CAP = 8
-
-// Funktionsname zuerst, Erzählung im Titel. „Schmiede bereit“ klingt gut,
-// beantwortet aber nicht die Frage, ob die Verbindung steht.
-const CONN_TEXT = {
-  live: 'Verbunden',
-  stale: 'Veraltet',
-  reconnecting: 'Verbinde …',
-  offline: 'Offline',
-}
 
 function FolderIcon() {
   return (
@@ -415,7 +406,7 @@ export function WorkspaceSidebar({ store }) {
           <span className="sb-status-kicker">Verbindung</span>
           <span className="sb-status-val">
             <i className="sb-status-dot" aria-hidden="true" />
-            {CONN_TEXT[connState] || connState}
+            {connectionLabel(connState)}
           </span>
         </div>
         <div className="sb-signal" aria-hidden="true">

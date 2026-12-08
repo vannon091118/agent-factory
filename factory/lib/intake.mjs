@@ -63,6 +63,8 @@ export async function runIntake(input = {}, deps = {}) {
   const task = String(input.task || '').trim()
   const context = String(input.context || '').trim()
   const sessionId = input.sessionId || null
+  const project = String(input.project || '').trim().slice(0, 240)
+  const workspace = String(input.workspace || '').trim()
   await trace('intake.lane', {
     lane: decision.lane,
     reason: decision.reason,
@@ -99,7 +101,7 @@ export async function runIntake(input = {}, deps = {}) {
   // Session liegen zu bleiben.
   const withSession = async (run) => {
     if (sessionId) return await run(sessionId)
-    const session = (deps.createSession || createSession)({ name: task.slice(0, 80) })
+    const session = (deps.createSession || createSession)({ name: task.slice(0, 80), project, workspace })
     try {
       return await run(session.id)
     } catch (error) {
@@ -116,7 +118,7 @@ export async function runIntake(input = {}, deps = {}) {
       task,
       context,
       sessionId: wantedSession,
-      workspace: String(input.workspace || '').trim(),
+      workspace,
     }))
     return { lane: 'quick', reason: decision.reason, job }
   }
