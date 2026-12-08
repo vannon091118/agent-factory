@@ -1,0 +1,526 @@
+# SYSTEMBESCHREIBUNG
+
+Was die Runtime tatsächlich tut: Mechanik, Rechte, Routing, Betrieb, Tests und
+die technischen Nachträge. Diese Datei ist kein Einstieg — der steht im
+[`README.md`](../README.md). Sie ist auch keine Strukturkarte; die liegt in
+[`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md). Zahlen stehen in der
+[`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv), Historie
+im [`CHANGELOG.md`](../CHANGELOG.md).
+
+## Hausordnung
+
+### 1. Lesen und Schreiben sind getrennte Rechte
+
+Die Standardrechte folgen dem Rollenprofil:
+
+- Researcher und Reviewer erhalten lesende Werkzeuge wie `read_file`,
+  `list_dir` und `search_code`.
+- Der Editor erhält zusätzlich `write_file` und `replace_in_file`.
+- Der Test-Agent erhält freigegebene Testwerkzeuge. Ausführbare Testkommandos
+  und deren Freigaben begrenzt die Runtime.
+- Manager erhalten Delegationswerkzeuge wie `dispatch_job` und
+  `dispatch_jobs`, können Kindjobs freigeben und gezielte Reparaturen
+  veranlassen.
+
+Es gibt keine allgemeine Shell für Modelljobs. Git-Operationen laufen über den
+separaten Release-Service. Interne Hooks kontrollieren Rollen, Pfade, Symlinks
+und Freigaben; geschützt sind Secrets, Datenbank, State, Git-Metadaten und
+Runtime-Dateien. Ein Modell kann sich keine Rechte durch eine überzeugende
+Prompt-Formulierung verschaffen.
+
+### 2. Patchen ist ein eigener Betreiberpfad
+
+Die Patch-Schnittstelle nimmt strukturierte JSON-Daten statt ausführbarer
+Skripte entgegen. Sie schreibt ausschließlich in ein über
+`FACTORY_PATCH_ROOT` freigegebenes Verzeichnis und verweigert Secrets, `.git`
+und Datenbankpfade.
+
+Die Engine plant die betroffenen Dateien vor dem Schreiben, verwendet temporäre
+Dateien plus Rename und hält Backups für einen Rollback bei Fehlern vor. Der
+Nachweis liegt unter `.factory-patch/`. Das schützt gegen gewöhnliche
+Schreibfehler und Teilfehler, ist aber keine transaktionale
+Dateisystemgarantie gegen Stromausfall mitten in einer Rename-Sequenz.
+
+### 3. Fehler bleiben Teil der Historie
+
+Scheitert ein Kindjob, bleibt sein Zustand sichtbar. Ein Manager kann einen
+Reparaturjob starten, muss den alten Job aber über `replaces_job_id`
+referenzieren. So bleibt nachvollziehbar, welcher Versuch ersetzt werden sollte
+und worauf die Reparatur reagiert. Ein neuer Versuch löscht keinen alten
+Fehler; er ergänzt die Historie.
+
+### 4. Ein Contract ist eine prüfbare Abschlussbedingung
+
+Jeder Job muss einen Contract liefern. Die Runtime prüft Rolle, Status, Summary,
+Evidence und Board-Felder; das aktuelle Schema steht auf Version 1. Ein Manager
+kann die Mission nicht als erledigt markieren, solange Kindjobs laufen oder
+offene Fehler dem Abschluss entgegenstehen.
+
+Ein valider Contract bestätigt Struktur und Pflichtfelder. Er beweist nicht,
+dass jede inhaltliche Aussage wahr ist. Dafür braucht es Diffs, Testergebnisse
+und Gegenprüfungen.
+
+### 5. Kontext wird verwaltet, nicht grenzenlos angehäuft
+
+Sessions sammeln gewichtete Notizen. Daraus entsteht ein Digest innerhalb eines
+definierten Byte-Budgets; auch der Prompt wird anhand des verfügbaren
+Modellfensters begrenzt. Was nicht mehr hineinpasst, wird als ausgelassen
+markiert, einschließlich Rolle, Job-ID und Zustand. Der Manager kann weitere
+Ergebnisse über `read_job_result` abrufen, auch tiefer im eigenen Auftragsbaum.
+Ein begrenzter Auszug wird nicht als vollständiger Verlauf ausgegeben.
+
+### 6. Skill-Lernen baut auf tatsächlichen Ergebnissen auf
+
+Sauber abgeschlossene Jobs und verifizierte Missionsstufen erzeugen idempotente
+Lernimpulse. Daraus entstehen pro Agent Skill-Slots mit Level, XP, Triggern,
+Direktive und Animationsprofil. Fehlgeschlagene, abgebrochene und blockierte
+Arbeit erzeugt keine Erfolgs-Skills.
+
+Vor einem normalen Modellaufruf vergleicht die Runtime Aufgabe und Kontext mit
+gespeicherten Skill-Triggern. Passende Fähigkeiten werden vor dem bestehenden
+Prompt-Budgeting injiziert. Aktivierungen landen in `skill_activations`, werden
+am Agenten im Graph dargestellt und im Job-Drawer mit Match-Grund und
+Direktive ausgewiesen.
+
+Ein Skill-Outjob ist ein eigener, mit dem Ursprungsjob verknüpfter Queue-Job. Er
+liest Auftrag, Ergebnis, Agenten-Ledger, Skills und Session-Notizen und kann
+genau einen Skill samt Triggern, Direktive und Animation erstellen oder
+verbessern. Er ist read-only und wird nicht als normale Agenten- oder
+Modellleistung gewertet. Automatische Auslösung ist standardmäßig deaktiviert;
+ein fertiger Auftrag kann bewusst über „Skill aus letzter Arbeit veredeln“ im
+Agenten-Drawer weitergegeben werden. Optional lässt sich die automatische
+Erzeugung global über `FACTORY_SKILL_OUTJOB=1` oder pro Session über
+`skillOutjob: true` aktivieren. Die manuelle Route lautet
+`POST /api/jobs/:jobId/skill-outjob`; `{"force":true}` stößt einen bereits
+erledigten Outjob bewusst erneut an.
+
+## Model Router und Provider
+
+FACTORY verwaltet mehrere Provider parallel. Jeder Provider besitzt seinen
+eigenen Key-Pool; ein Groq-Aufruf verwendet keinen NVIDIA-Key. Lokale Endpoints
+wie Ollama und LM Studio können ohne Provider-Key teilnehmen, sofern ihr
+Endpoint erreichbar und ein Modell routbar ist.
+
+### Katalog und Auswahl
+
+Der Router verwendet ausschließlich Modelle aus den ausgewählten Pools.
+Provider-Templates liefern Kandidaten, sind aber keine stille Vorauswahl. Der
+**Fetch** im Konfigurations-Drawer fragt die echte `/models`-API ab, sofern der
+Provider diesen Endpunkt anbietet. Ein Key ist optional, wenn der Endpunkt
+öffentlich antwortet.
+
+Katalog und Nutzerauswahl sind getrennte Zustände:
+
+- Der Katalog hält Herkunft, Metadaten und den Fetch-Status.
+- `pool` kennzeichnet die Auswahl für das Routing.
+- Das Gewicht bestimmt die Präferenz innerhalb des Pools.
+- `stale` kennzeichnet ein früher ausgewähltes Modell, das eine vollständige
+  Fetch-Liste nicht mehr meldet.
+- `enabled` ist aus Auswahl, Aktualität und Gewicht abgeleitet und keine zweite
+  unabhängige Wahrheit.
+
+Ein Fetch überschreibt weder Pool-Auswahl noch Gewicht. Neue Modelle starten
+als nicht ausgewählte Kandidaten. Fehlende Modelle werden nur bei einer
+vollständigen Liste entsprechend behandelt; Template-Modelle entfernt ein
+unvollständiger Fetch nicht. Eine frische Datenbank startet mit leerem Pool.
+Gewicht 1 ist neutral; höhere Werte bevorzugen ein Modell stärker, ersetzen
+aber keine Capability- oder Verfügbarkeitsprüfung. Ein Job-Modell-Pin muss
+ebenfalls im Pool liegen. `FACTORY_ROUTE_STRATEGY=pinned` pinnt `FACTORY_MODEL`
+nur, wenn dieses Modell ausgewählt ist. Ohne routbaren Pool-Treffer gibt es
+keinen stillen Default-Fallback.
+
+### Scores aus dem Job-Ledger
+
+Der Router bewertet Aufgabenklasse, Modellfähigkeiten, Kontextgröße, Auslastung
+und gespeicherte Job-Ergebnisse. Pro Aufgabenklasse, Provider und Modell werden
+Qualität, Zuverlässigkeit, Geschwindigkeit, Effizienz, Verfügbarkeit und
+Contract-Gültigkeit berücksichtigt.
+
+Die Scores werden aus dem **Job-Ledger** abgeleitet. Ein Provider-Versuch ohne
+fertigen Job zählt nicht als abgeschlossene Modellleistung. Ein fertiger Job
+zählt genau einmal für das Modell, das ihn geliefert hat.
+`contractRejectRate` ist eine abgeleitete Kennzahl; `contractValidity` ist die
+sechste Dimension des Score-Vektors. Ein ungültiger Contract kann die Route
+verlassen lassen; der nächste Versuch geht an den nächsten Kandidaten.
+
+Warum kein Modell geantwortet hat, steht im Fehlercode: `no_key` (nichts
+konfiguriert), `key_rejected` (401/403 für einen Schlüssel, während kein
+anderer frei ist — mit Providertext, Provider und Modell), `bad_request`
+(400/404/422: Request falsch, kein Retry, kein Cooldown), `keys_busy`
+(RPM-Fenster oder Cooldown voll) und `provider_unavailable` (Netz, 5xx, kein
+JSON). Alle vier Klassen und ihre Exit-Codes stehen in genau einer Tabelle
+(`factory/lib/llm/status.mjs`): `llm.mjs` liest daraus die Aktion, `job-exit.mjs`
+das Exit-Mapping. Ein abgelehnter Schlüssel wird nicht als volles Limit
+gemeldet und umgekehrt. Ein 5xx mit Folgeroute wechselt sofort; ohne
+Folgeroute wird mit 250 ms Backoff bis zu dreimal erneut gesendet, dann
+`provider_unavailable`. `versuche` zählt Netzanfragen statt Warteschleifen.
+
+### Reasoning-Stufe
+
+Modelle, deren Capability `supportsThinking` belegt ist, bekommen eine
+Reasoning-Stufe (`low`, `medium`, `high`) mitgeschickt; bei allen anderen
+bleibt das Feld leer. Der Katalog deklariert die Capability derzeit für ein
+NVIDIA-Modell (Stufen `none`, `low`, `high`, Quelle NIM-Referenz). Ein
+unbekanntes Feld an einem Modell ohne Support ist ein Providerfehler, keine
+Qualitätsverbesserung. Leer heißt unbekannt, nicht „kein Denken“.
+
+Der Startwert ist eine Heuristik aus Rolle, Aufgabenklasse, Aufgabentext und
+Job-Form. Sie wird erst überstimmt, wenn der Job-Ledger für dieselbe
+Aufgabenklasse, dasselbe Modell und dieselbe Stufe genug abgeschlossene Jobs
+hat. Die Stichprobe besteht ausschließlich aus terminalen Jobs. Kostet eine
+hohe Stufe messbar mehr Tokens ohne bessere Qualität, fällt die Wahl zurück.
+Nennt die Capability erlaubte Stufen (`reasoningEfforts`), wird die Wahl auf den
+nächsten erlaubten kleineren Wert abgebildet. Die tatsächlich gesendete Stufe
+steht an `jobs.reasoning_effort`; sie ist der einzige Beleg, den der Ledger
+später vergleichen kann.
+
+### Key-Pools, Limits, Fehlerklassen
+
+Provider-Key-Variablen akzeptieren kommagetrennte Listen. Bei mehreren Keys
+berücksichtigt die Auswahl Calls im gleitenden Zeitfenster und die Latenz. Keys
+am RPM- oder Inflight-Limit sowie im Cooldown werden nicht neu belegt; ein
+einzelner laufender Call schließt einen Key nicht grundsätzlich aus.
+
+429-Antworten beeinflussen die gelernte RPM-Grenze und setzen einen Cooldown.
+401/403 führen ebenfalls zur Rotation. Ist ein Key gesperrt, bewertet der
+Router die nächste Route. Keylose Provider können gleichberechtigte Kandidaten
+sein, sofern Auth-Art und Capability dies zulassen. Sind Kandidaten nur
+vorübergehend im Cooldown, wartet der Router innerhalb des konfigurierten
+Budgets auf die nächste Verfügbarkeit. RPM, TPM, Latenz, Cooldown und gelernte
+Grenzen werden in SQLite persistiert.
+
+Key-Werte erscheinen nicht in Konfigurationsansichten oder API-Antworten.
+Routing-Traces verwenden Key-IDs. An Provider gehen Keys ausschließlich über
+den vorgesehenen Authorization- oder `x-api-key`-Header.
+
+### Unterstützte Provider
+
+NVIDIA NIM, Agnes AI, OpenRouter, Groq, Google Gemini, Mistral AI, Cerebras,
+Together AI, Ollama, LM Studio und eigene OpenAI-kompatible Endpoints. GitHub
+Models ist als retired markiert. Die tatsächliche Nutzbarkeit hängt von
+Endpoint, Modellverfügbarkeit, Key, Tarif und Provider-Limits ab. Eine
+Provider-Zeile in der Konfiguration ist kein Verfügbarkeitsversprechen.
+
+Das Routing ist adaptiv, aber kein Modelltraining. Scores sind aus beobachteten
+Ergebnissen abgeleitete Heuristiken; sie verwandeln eine schlechte Antwort
+nicht nachträglich in eine gute.
+
+## Kontext, Sessions und Scope
+
+Der Scope ist ein versioniertes Feld der Mission. `PATCH /api/missions/:id`
+erhöht die `revision` und entwertet die Arbeit unter der alten Revision: Der
+aktive Stufenjob wird abgebrochen, die Abbruchwirkung läuft auf seine Kinder
+weiter. Laufende Jobs enden am nächsten Schritt als `cancelled`; ein bereits
+laufender Provider-Call wird nicht gewaltsam abgeschnitten.
+
+Sobald der alte Lauf terminal ist, reiht der Heartbeat die Stufe unter der neuen
+Revision erneut ein. Der Prompt erhält `SCOPE (Revision n)` und `ABNAHME`. Aus
+`blocked` heraus kann die Mission auf demselben Weg neu eingeordnet werden.
+`POST /api/missions/:id/resume` setzt dagegen einen unveränderten Scope fort.
+Ein abgebrochener Manager darf keine neuen Kinder mehr dispatchen; sonst würde
+alte Arbeit die neue Revision überleben.
+
+Ein wartender Manager hat keinen permanent laufenden Modell-Loop. Nachrichten an
+ihn landen in `job_inbox` und werden beim nächsten Resume als User-Message
+zugestellt. Bei einem laufenden Manager bringt sie der Schritt-Hook ein.
+Menschen können ihn aus Board-Threads aufwecken, auch aus Threads eines Kindes.
+Manager können Zwischenberichte über `report_progress` abgeben; diese landen in
+`mission_reports` und im Mission-Panel. Der konfigurierbare Stall-Watchdog
+(`config.missionStageStallMs`, Default 20 Minuten) dokumentiert einen
+Stillstand mit Stufendauer, Jobzustand und Zahl aktiver Kinder.
+
+## Leitstand
+
+Die Oberfläche ist ein Client der Runtime. Sie besitzt keine zweite Job- oder
+Routing-Wahrheit; der Daemon bleibt Schreiber des persistenten Zustands.
+
+**Einordnung eines Auftrags:** Jeder neue Auftrag aus dem Composer läuft durch
+`lib/intake/classify.mjs` — eine reine Leiter, kein Modell. Sie prüft in fester
+Reihenfolge: erzwungene Lane, Orchestrator-Rolle, Umfang (mehr als 600 Zeichen,
+fünf Zeilen oder ein Codeblock), starkes Missionswort, Datei- oder Code-Hinweis,
+Frage, schwaches Missionswort, Handlungsverb, Auftragsabsicht. Umfang, starke
+und schwache Missionswörter ergeben die Mission; Datei, Handlung und Absicht
+einen einzelnen Job; nur eine Frage oder eine Nachricht ohne Auftrag landet im
+Chat ohne Werkzeuge. `test:intake` prüft die Regel.
+
+Der Leitstand fragt Status und Trace per Polling ab und bezieht den
+Ereignisstrom primär über `/api/events` als Server-Sent Events. Nach einem
+Reconnect wird ab der letzten ID weitergelesen; `/api/trace?since=` ergänzt
+Lücken. Der Client dedupliziert über Event-IDs, weil Live-Stream und Replay
+dieselben Ereignisse überlappen können. Ein Heartbeat hält die Verbindung als
+lebendig erkennbar. Ist der Replay-Bereich abgeschnitten, meldet der Server das
+explizit; die Oberfläche bleibt veraltet markiert, bis die Nachladung
+vollständig aufgeholt hat. Modellantworten werden nicht Token für Token in den
+Chat gestreamt.
+
+Die SVG-Bühne zeigt Agenteninstanzen und ihre Beziehungen, nicht bloß die
+Rollen-Registry:
+
+- Der Orchestrator steht als Eigentümer des Laufs am Anfang der
+  Delegationsansicht.
+- Agenten erscheinen mit stabilem Gesicht, Rollenidentität und Statuswort.
+- Tatsächliche Delegationsbeziehungen werden aus `parentId` abgeleitet und
+  getrennt von Forum-Verbindungen gezeichnet.
+- Forum-Kanten zeigen den Nachrichtenstatus: zugestellt, abgerufen, gelesen oder
+  beantwortet; der neueste relevante Beitrag kann als Sprechblase erscheinen.
+- Provider und Key-Pools liegen am anderen Ende; Schlüssel-Hops zeigen
+  RPM-Zustand, Inflight und Cooldown, TPM und Latenz stehen in Tooltip und
+  Schlüssel-Panel.
+- Skills, Aktivierungen und mögliche Fusionen werden direkt am Agentenknoten
+  dargestellt.
+
+Die Bühne bleibt stabil über Polls hinweg; bei Gleichstand entscheidet die ID
+statt einer zufälligen Neusortierung. Eine aktive Rolle ohne konkrete Instanz
+wird nicht still als echte Instanz ausgegeben. Neun Charakterporträts geben den
+Kernrollen ein konsistentes Gesicht; weitere Rollen erhalten eine
+deterministische Zuordnung, bei Bildausfall bleibt das Monogramm sichtbar.
+Identitätsfarbe und Statusfarbe sind getrennte Signale.
+
+Das Board ist als Forum gestaltet. Beiträge tragen Autor, Rollenidentität,
+Kommentare, Pings, Adressaten und Offen-Status; die Etiketten Frage, Antwort und
+Ergebnis werden aus dem Thread-Zustand abgeleitet. Vorgänge lassen sich in der
+kompakten Panelansicht überblicken oder in einer Vollansicht mit Rolle,
+Aufgabe, Phase, Zustand, Grund, Dauer und Token öffnen.
+
+Graph und Chat besitzen explizite Fokuslagen: Graph, geteilt und Chat. Der Modus
+verteilt Fläche, ohne Daten oder Funktionen auszutauschen. Unterhalb des
+Desktop-Breakpoints wird das Layout zur Spalte; die KPI-Leiste bleibt horizontal
+bedienbar, der Composer wechselt in eine kompakte Form, und der Schwarm behält
+eine lesbare Mindestbreite mit Pan. Die vollständige Gestaltung steht in
+[`factory/ui/DESIGN.md`](../factory/ui/DESIGN.md).
+
+Die Workspace-Verwaltung ist Teil der Sidebar. Das Plus öffnet den
+Registrierungsdialog: Ordner im serverseitigen Baum wählen, Name und Modus
+prüfen, ausdrücklich bestätigen. Ein `file://`-Pfad aus Drag-and-drop wird
+übernommen; liefert der Browser nur den Ordnernamen, öffnet die UI den Baum,
+statt einen Host-Pfad zu erfinden. Env-Workspaces aus `FACTORY_WORKSPACES`
+bleiben unveränderlich, registrierte Workspaces lassen sich entfernen. Der
+Schreibmodus ist standardmäßig aus und muss separat bestätigt werden.
+
+## Bühne, Identitäten und L4-UI
+
+Jeder abgeschlossene Turn bekommt eine Identitätszeile. Der Contract trägt
+optional `stageText` (höchstens 280 Zeichen); der Orchestrator schreibt sie
+zusammen mit Status-Dialog und Idle-Satz in SQLite. `factory/identities.csv` ist
+der getrackte Seed für neun Rollen, `factory/data/agent-identities.csv` der
+Laufzeit-Export. Pro Rolle sammelt sich ein Pool aus maximal 100 Bausteinen;
+`POST /api/identities/compress` und `POST /api/identities/outjob` verdichten ihn
+in einem LLM-Aufruf — Redundanz runter, Variation rauf, Nutzerton bleibt.
+
+Der Vanilla-Leitstand zeigt das in `#p-net`: eine Bühnen-Karte mit wechselnden
+Sätzen, Level-Popups bei echten Aufstiegen und Briefe aus Board-Kommentaren und
+Delegationen. Was leer ist, bleibt leer.
+
+Seit dem Gilden-Schnitt ist der Model-Pool keine bloße Liste: jedes
+Modell/Provider-Paar bekommt eine Identität mit ID, Name, Icon, Rolle, Ton und
+eigenen Skills. XP bleiben aus `progression_ledger` abgeleitet, der Router-Score
+aus `model_scores` — keine zweite Wahrheit. Pro Identität liegen höchstens 100
+Bausteine; `compressGuildPool` verdichtet deterministisch, `runGuildOutjob` ist
+der eine optionale LLM-Aufruf. Das Team sind sechs Slots, gewählt aus
+Rollen-Vielfalt und einem Score aus XP, Router-Treue, sauberen Jobs und Frische.
+Eine Routing-Grenze ist damit nicht verbunden; der Router arbeitet weiter über
+den vollen Pool. `GET /api/guild` liefert Pool, Team und Skills in einem Abruf.
+
+Die React-L4 ist der Standard: `/` liefert `factory/ui/l4.html` und lädt
+`factory/ui-dist/l4-app.js`, gebaut aus `factory/web/*.jsx` mit Vite. Der
+klassische Leitstand bleibt unter `/klassik` und `/index.html` erreichbar. Beide
+Shells teilen die Optik: Cinzel, Plus Jakarta Sans und JetBrains Mono liegen
+lokal als WOFF2 und werden über `/ui/fonts.css` geladen; `theme-base.css` führt
+Tokens und Flächen, `theme.css` nur das klassische Raster. Der Build ist kein
+Browser-Nachweis.
+
+API: `GET /api/identities`, `GET /api/identities/:role/pool`,
+`POST /api/identities/{compress,outjob,update}`; `GET /api/guild`,
+`GET /api/guild/:id/pool`, `POST /api/guild/{compress,outjob}`.
+`factory/data/guild-identities.csv` ist Laufzeit-Export, kein getrackter Seed.
+
+## API, MCP und Integrationen
+
+- **Web-Leitstand:** Jobs, Agenten, Sessions, Board, Missionen, Traces, Events,
+  Routing und Provider-Einstellungen.
+- **HTTP API:** Jobs und Sessions steuern sowie Status, Events, Missionen,
+  Freigaben und Ergebnisse abfragen.
+- **MCP/stdio:** FACTORY an MCP-kompatible Clients anbinden.
+- **Optionale IDE-Hooks:** Freebuff-/Claude-artige Tool-Aufrufe auf dieselben
+  Guard-Regeln abbilden.
+- **GitHub-Integration:** Repository-bezogene Abläufe über Connector- und
+  Release-Pfade.
+
+## Starten und Docker
+
+Voraussetzung ist Node.js 24.15 oder neuer; die Runtime verwendet die
+eingebaute `node:sqlite`-API.
+
+```bash
+node --version
+npm install
+npm start
+```
+
+Leitstand: `http://127.0.0.1:7717`. Der Daemon lässt sich auch direkt starten:
+
+```bash
+node factory/server.mjs --ensure   # detached, wartet auf Health
+node factory/server.mjs            # Vordergrund
+node factory/mcp.mjs               # MCP über stdio
+```
+
+Für Browser-E2E wird Chromium einmalig installiert:
+`npm run test:ui:install`. Provider-Keys gehören in lokale Konfiguration oder
+Secret-Dateien, nicht in Git.
+
+Docker:
+
+```bash
+cp factory/.env.docker.example factory/.env.docker
+npm run pipeline:docker
+```
+
+Der Pipeline-Runner baut und startet den Compose-Stack, wartet auf Health und
+fährt die Pipeline. Das Projekt wird read-only nach `/project` gemountet;
+Workspace `W` bleibt read-only, für echte Änderungen ist Workspace `E`
+vorgesehen. Die Datenbank liegt in einem eigenen Volume. Das
+Container-Root-Dateisystem ist read-only, Linux-Capabilities sind entfernt,
+`no-new-privileges` ist aktiv, temporäre Dateien landen in tmpfs. Testläufe
+erhalten eine bereinigte Workspace-Kopie ohne `.env`, Secrets, Git-Historie,
+Datenbank oder `node_modules`; Provider-Keys werden nicht an den Testprozess
+vererbt.
+
+Docker begrenzt den Containerprozess, nicht den Host vor Prozessen, denen der
+Betreiber selbst Schreibrechte gibt. Standardbindung ist Loopback; exponierte
+Bindings verlangen einen Token, Wildcard-Bindings werden abgewiesen.
+
+## Tests und Nachweise
+
+Die Testkette trennt schnelle deterministische Gates, ausführliche native
+Prüfungen, Browser-E2E, Docker-Fälle und echte Gewichts-Benchmarks. Ein
+einzelnes grünes Kommando ist kein Beweis für alle Betriebsarten.
+
+```bash
+npm test                              # schnelles Gate inklusive Doku-Check
+npm run test:deep                     # ausführliche native Tiefenabnahme ohne E2E
+npm run test:separated                # Mission, lokales Release, Progression seriell
+npm run test:e2e                      # kontrollierter Browser-E2E-Lauf
+npm run test:deep:e2e                 # Tiefenabnahme mit zugeschaltetem E2E
+npm run test:hooks                    # Rollen, Pfade, Werkzeuge und Guards
+npm run test:paths                    # absolute und interne Pfadgrenzen
+npm run test:workspaces               # Workspace-Registry, Duplikate, Browse-Auth
+npm run test:routing                  # Router, Matrix, Persistenz und Live-Pfad
+npm run test:models                   # Modell-Pool, Katalog, Auswahl und Gewicht
+npm run test:models:ui                # Modell-Drawer im DOM-Shim
+npm run test:weights                  # Skalen, Prompt-Budget, Eskalation
+npm run weights:report                # read-only Report zu Regret und Kosten
+npm run benchmark:weights -- --yes    # echte Probe mit neutralen Gewichten
+npm run test:sessions                 # Sessions, Capabilities und Kontext
+npm run test:hierarchy                # Delegation und atomare Batches
+npm run test:intake                   # Lane-Entscheidung chat/quick/mission
+npm run test:events                   # Event-Envelope, SSE, Replay, Reconnect
+npm run test:github                   # OAuth, Repos, Klone, Worktrees gegen Stub
+npm run test:job-input                # Eingabeklassifikation und Scope
+npm run test:missions                 # Missionsstufen, Evidenz, Release-Gate
+npm run test:idle-channel             # Inbox, Wake, Abbruch, Scope-Revision
+npm run test:domain                   # Domänenregeln
+npm run test:identities               # Identitäten, Ton, Pool, CSV, Outjob
+npm run test:guild                    # Gilde, Team-Auswahl, Cap, CSV, Outjob
+npm run test:l4                       # Brief-/Level-Ableitungen, Doppel-ID-Guard
+npm run test:patches                  # Patch-Engine, Graph und API
+npm run test:release                  # Release-Gate mit temporärem Git-Repo
+npm run test:release:api              # Daemon und Chromium
+npm run test:ui:responsive            # responsive UI-Prüfung
+npm run test:docker                   # rotierender Docker-Fall
+npm run test:docker:all               # alle Docker-Fälle
+npm run pipeline:docker               # Container bauen, starten, Pipeline fahren
+npm run hooks:install                 # lokale Hooks aktivieren
+```
+
+`npm test` fährt zuerst die Suiten mit `gate: true` aus
+`factory/test/suites.mjs` in einem begrenzten Worker-Pool (auf Windows
+standardmäßig zwei Starter, sonst vier). Danach laufen die als `separated`
+markierten Kerntests — Mission, lokales Release, Progression — seriell und ohne
+Wanduhr; ihre Ergebnisse zählen in dasselbe Gate. `npm run test:separated`
+fährt genau diesen Block allein. Zeitüberschreitungen und ein gerissenes
+Pool-Budget werden namentlich als Fehler benannt. Was nicht Teil des Gates ist,
+wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
+
+`npm run test:deep` führt die ausführlichere native Tiefenabnahme aus. Die
+Workspace-Registry-Suite ist dort als Deep-Teil registriert; das schnelle
+`npm test` bleibt unverändert. Browser-E2E ist getrennt und läuft über
+`npm run test:e2e`; mit `npm run test:deep:e2e` wird es ausdrücklich
+aufgenommen. Docker-Nutzerfälle benötigen eine verfügbare Docker-Umgebung. Der
+Gewichts-Benchmark ist eine echte Probe, kein synthetischer Test.
+
+Der vorgeschaltete Doku-Check prüft Architekturangaben, Modulzahlen,
+UI-Module, Importbeziehungen, Zeilenanker, den Messblock und den Doku-Kanon.
+Der lokale Pre-Commit-Hook synchronisiert die Zahlen-CSV; der Pre-Push-Hook
+fährt das Gate. Einmal pro Klon werden sie mit `npm run hooks:install`
+aktiviert. Es gibt keinen externen CI-Lauf.
+
+## Zahlen und Messstand
+
+`docs/metrics/factory-metrics.csv` ist die datierte Zahlenhistorie: eine Spalte
+pro Stand, eine Zeile pro Kennzahl. Der Pre-Commit-Hook synchronisiert sie und
+blockiert nie; nach einem Merge-Konflikt trägt `npm run metrics:resolve` eine
+neue Spalte ein. Aufbau, Befehle und Grenzen stehen in
+[`docs/metrics/README.md`](metrics/README.md).
+
+Der Messblock der Testkette steht in
+[`docs/audits/testkette/runner-messung.md`](audits/testkette/runner-messung.md),
+die Quelle in `metrics.json`. Ältere Zahlen in Texten sind kein Ersatz für den
+aktuellen Messstand.
+
+## Grenzen und Betrieb
+
+FACTORY macht Abläufe nachvollziehbar und erzwingt definierte Übergänge. Sie
+kann nicht jede inhaltliche Behauptung eines Modells automatisch verifizieren.
+
+- **Einzelplatzbetrieb:** SQLite und Daemon sind für einen lokalen Betreiber
+  ausgelegt, nicht als Mehrbenutzer-Datenbank.
+- **Netzwerk:** Standardmäßig Loopback. Exponierte Bindings benötigen einen
+  Token; Wildcard-Bindings werden abgewiesen.
+- **Inhaltliche Wahrheit:** Ein valider Contract bestätigt Struktur und
+  Pflichtfelder. Ob eine Aussage stimmt, prüfen Diff, Trace, Test und Evidenz.
+- **Routing:** Scores sind datenbasierte Heuristiken. Ein guter Score
+  garantiert keine gute nächste Antwort.
+- **Provider:** Keys, Quoten, Preise und Modellverfügbarkeit ändern sich
+  außerhalb der Runtime. Der Router kann Ausweichrouten bewerten, keine
+  Provider-Verfügbarkeit herstellen.
+- **Hardware:** Lokale Modelle sind durch Hardware und Server begrenzt.
+- **Dateisystem:** Die Patch-Engine rollt gewöhnliche Fehler zurück, bietet aber
+  keine vollständige Crash-Atomizität über beliebige Dateisystemzustände.
+- **Modellstreaming:** Antworten werden nicht Token für Token gestreamt;
+  Jobfortschritt ist über Events und Trace sichtbar.
+
+Kurz: FACTORY organisiert Agentenarbeit, hält Zustände fest, setzt Rechte und
+Abnahmebedingungen durch und macht Entscheidungen prüfbar. Sie verwandelt eine
+falsche Prämisse nicht in eine richtige, nur weil mehrere Agenten sie
+nacheinander wiederholen.
+
+## Technische Nachträge
+
+Belege für behobene Fehler und bewusst gezogene Grenzen. Die vollständigen
+Auftragsberichte stehen in [`MILESTONES.md`](../MILESTONES.md), die Audits unter
+`docs/audits/`.
+
+- **Merge-Fehler 2026-12-08:** fehlender `removeEnvValue`-Import und veraltete
+  `closed`-Erwartungen; beide behoben, betroffene Suiten erneut gelaufen.
+- **Archivdatum:** `fmtArchive()` in `factory/ui/format.js` ist die einzige
+  Formatter-Quelle für Chronik und Session-Zeile; der lokale Duplikatpfad ist
+  entfernt.
+- **Stale PASS-Text:** Der Doku-Gate-Text behauptete Release-Größen aus einem
+  älteren Lauf; die Zeile nennt jetzt die geprüften Zahlen.
+- **`model_scores`:** zählt terminale Job-Ergebnisse über `recordJobOutcome`;
+  die frühere Aussage „zählt Provider-Versuche“ war seit dem Ledger-Umbau
+  falsch.
+- **`prepareMissionRelease`:** blockiert den Event-Loop nicht mehr; Intent nach
+  Lock-Freigabe, Snapshot davor, Git asynchron. `release-lock` belegt Health
+  unter 500 ms bei etwa zwei Sekunden Snapshot.
+- **RPM-Fenster:** Wartezeit kommt aus dem 60-s-Fenster; der frühere
+  Fünf-Sekunden-Versuch ist im Code erledigt. Der Wellenfall über mehr als ein
+  Fenster bleibt offen und steht in `todo.md`.
+- **Offene technische Punkte:** Patch-Journal ohne Lock und Ist-Hash,
+  `safeEnv` als Blacklist, fehlende Keyless-Health, Skill-Injektion und
+  -Eskalation, fehlender Zwei-Prozess-Test. Sie stehen in `todo.md`, nicht hier
+  als erledigt.
+- **Kein CI:** `.github/workflows` ist entfernt. Auf dem Konto laufen keine
+  Actions; ein Workflow könnte ohnehin nur `startup_failure` liefern. Der
+  lokale Gate-Lauf ist der Nachweis.

@@ -1,5 +1,10 @@
 # TODO-Audit gegen den echten Code
 
+> **Historischer Stand 2026-12-07.** Das Audit prüfte damals eine `todo.md`,
+> die es so nicht mehr gibt. Die CI-Zeilen sind seit dem 08.12.2026 überholt:
+> die Workflow-Dateien sind entfernt, GitHub Actions ist gestrichen. Gültig ist
+> der [`docs/DOKU.md`](../DOKU.md)-Kanon, nicht diese Momentaufnahme.
+
 Stand: 2026-12-07, Arbeitsbaum `fix/l4-verification` mit uncommitted WIP.
 Auftrag: `todo.md` gegen Code, Tests und Git-Wahrheit prüfen. **`todo.md` wurde
 nicht geändert.** Dieses Dokument ist der bereinigte Aufgabenstand und die
