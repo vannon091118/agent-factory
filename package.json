@@ -59,6 +59,8 @@
     "test:job-input": "node factory/test/job-input.mjs",
     "evidence:s1": "node factory/test/evidence-s1.mjs",
     "test:patches": "node factory/test/patches.mjs && node factory/test/graph.mjs && node factory/test/patch-api.mjs",
+    "test:patch-crash": "node factory/test/patch-crash.mjs",
+    "test:contract-schema": "node factory/test/contract-schema-strict.mjs",
     "test:graph": "node factory/test/graph.mjs",
     "patches": "node factory/patch.mjs",
     "test:capabilities": "node factory/test/capabilities.mjs",

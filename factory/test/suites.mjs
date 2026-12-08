@@ -61,6 +61,12 @@ export const EXPECTED = {
   inbox: 14,
   delegation: 39,
   patches: 67,
+  // Crash-/Parallelprobe (SIGKILL zwischen zwei Journal-Writes, fremde
+  // Aenderung nach dem Absturz, unlesbares Journal). POSIX-only.
+  patchCrash: 5,
+  // Contract-Schema: unbekannte Keywords eskalieren, billige Zusicherungen
+  // werden geprueft, die echte v1-Fixture bleibt gruen.
+  contractSchema: 10,
   graph: 40,
   events: 26,
   uiScheduler: 13,
@@ -135,7 +141,7 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 11, deep: 85, nativeSum: 1873 }
+export const REGISTRY_MIN = { gate: 11, deep: 88, nativeSum: 1888 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -196,6 +202,12 @@ export const NATIVE_SUITES = [
   { key: 'workspaceRegistry', script: 'workspace-registry.mjs', expected: EXPECTED.workspaceRegistry, timeoutMs: 60000, estMs: 500 },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
   { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92, gate: true },
+  // Crash-/Parallelprobe: das Kind stirbt nach dem ersten Schreibvorgang per
+  // SIGKILL; der Elternprozess prueft Journal, Rollback und Lock-Uebernahme.
+  { key: 'patchCrash', script: 'patch-crash.mjs', expected: EXPECTED.patchCrash, timeoutMs: 60000, estMs: 120 },
+  // Contract-Schema: fail-closed bei nicht unterstuetzten Keywords, echte
+  // Pruefung fuer uniqueItems/multipleOf/minProperties, Fixture bleibt gruen.
+  { key: 'contractSchema', script: 'contract-schema-strict.mjs', expected: EXPECTED.contractSchema, timeoutMs: 60000, estMs: 60 },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
   // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
