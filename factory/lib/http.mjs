@@ -58,6 +58,9 @@ const STATUS_BY_CODE = {
   // Zu grosser Body ist kein Serverfehler. Ohne diesen Eintrag meldete der
   // Daemon 500, obwohl der Client die Grenze gerissen hat.
   too_large: 413,
+  // Eine veraltete Mission-Revision ist ein Client-Konflikt, kein Serverfehler:
+  // sonst sehen LLM-Clients 500 und retryen einen Job, der nie gueltig war.
+  stale_revision: 409,
   session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, release_blocked: 409,
   unknown_role: 404, job_terminal: 409, cancelled: 409,
   // Patches: Nutzung verweigert (409), Konflikt/Lock/veralteter Plan (409),

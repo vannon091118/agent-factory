@@ -21,6 +21,7 @@ Pflichtreihenfolge: README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md
 | [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Anker, Zahlen) |
 | [`MILESTONES.md`](../MILESTONES.md) | Tiefenarchiv vor dem Changelog | eingefroren, nur Nachtrag | kein Gate, nur verlinkt |
 | [`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv) | datierte Kennzahlen | Pre-Commit-Sync | `metrics:sync` schreibt; `docs-kanon.mjs` prüft die Tabellenstruktur |
+| [`docs/audits/**`](audits/) | Phasen-Audits: Beleg, keine Pflichtwahrheit | am Ende jeder Phase | kein Gate; offene Arbeit gehört nach `todo.md` |
 
 ## Regeln
 
@@ -35,7 +36,7 @@ Pflichtreihenfolge: README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md
    persistent und wird nie gekürzt; der Changelog bleibt lesbar.
 4. **Versionen sind Anker.** Das Muster ist `x.y.zz`. Kollidieren zwei parallele
    Arbeiten auf derselben Version, bekommt die spätere einen Suffix:
-   `0.0.10`, `0.0.10b`, `0.0.10c`. Der Suffix steht im Changelog und in der
+   `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`. Der Suffix steht im Changelog und in der
    Roadmap. Niemand renumeriert hinterher.
 5. **Kein GitHub Actions.** Auf dem Konto laufen keine Workflows; es gibt keine
    CI-Datei und keine Aussage, die eine CI als Beleg behauptet. Der lokale

@@ -74,6 +74,7 @@
     "test:progression": "node factory/test/progression.mjs",
     "test:reasoning": "node factory/test/reasoning.mjs",
     "test:guild": "node factory/test/guild.mjs",
+    "test:relation": "node factory/test/relation-guild.mjs",
     "test:skills-specialization": "node factory/test/skills-specialization.mjs",
     "test:hierarchy": "node factory/test/hierarchy.mjs",
     "test:domain": "node factory/test/domain.mjs",

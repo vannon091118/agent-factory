@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 import { ROOT, config } from '../../lib/store.mjs'
 import { json, bodyOf } from '../../lib/http.mjs'
 import {
-  enqueue, enqueueBatch, job, releaseJob, messageJob, cancelJob, rolesList,
+  enqueue, enqueueBatch, job, releaseJob, messageJob, cancelJob,
 } from '../../lib/orchestrator.mjs'
 import { trace } from '../../lib/trace.mjs'
 import {
@@ -157,10 +157,7 @@ export async function flowRoutes({ req, res, url, route }) {
   const sessionRoute = route.match(/^\/api\/sessions\/([^/]+)$/)
   if (sessionRoute && req.method === 'GET') {
     const session = getSession(decodeURIComponent(sessionRoute[1]))
-    if (!session) {
-      json(res, 404, { error: 'Session unbekannt' })
-      return true
-    }
+    if (!session) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
     json(res, 200, { session, digest: sessionDigest(session.id, config.sessionContextBytes || 16000) })
     return true
   }
@@ -196,10 +193,7 @@ export async function flowRoutes({ req, res, url, route }) {
   const messagesRoute = route.match(/^\/api\/sessions\/([^/]+)\/messages$/)
   if (messagesRoute && req.method === 'GET') {
     const id = decodeURIComponent(messagesRoute[1])
-    if (!getSession(id)) {
-      json(res, 404, { error: 'Session unbekannt' })
-      return true
-    }
+    if (!getSession(id)) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
     json(res, 200, {
       sessionId: id,
       retentionDays: ARCHIVE_RETENTION_DAYS,
@@ -222,17 +216,9 @@ export async function flowRoutes({ req, res, url, route }) {
     if (problem) {
       throw Object.assign(new Error(problem.text), { code: problem.code || 'bad_request', feld: problem.feld })
     }
-    // Rollen-Vorpruefung an der Tuer: `ensureKnownRoles` wirft im Orchestrator mit
-    // `bad_request`, aber ohne Feldnamen — der Client muesste raten. Dieselbe
-    // Liste und derselbe Wortlaut wie dort, damit Status und Text unveraendert
-    // bleiben und nur `feld` dazukommt.
-    if (typeof body.role === 'string') {
-      const known = await rolesList()
-      const role = body.role.trim()
-      if (role && !(known.roles || []).includes(role)) {
-        throw Object.assign(new Error(`Rolle unbekannt: ${role}`), { code: 'bad_request', feld: 'role' })
-      }
-    }
+    // Rollenpruefung liegt in `ensureKnownRoles` (Queue) und liefert dort
+    // `feld: 'role'`. Eine zweite Liste in der Route waere eine zweite Wahrheit.
+
     if (body.sessionId === undefined && body.session_id !== undefined) body.sessionId = body.session_id
     if (body.context && typeof body.context === 'object') body.context = JSON.stringify(body.context)
     if (body.model) {
@@ -249,7 +235,7 @@ export async function flowRoutes({ req, res, url, route }) {
   if (route.startsWith('/api/jobs/') && req.method === 'GET') {
     const found = job(route.slice('/api/jobs/'.length))
     if (found) json(res, 200, found)
-    else json(res, 404, { error: 'Job unbekannt' })
+    else throw Object.assign(new Error('Job unbekannt'), { code: 'not_found', feld: 'jobId' })
     return true
   }
 

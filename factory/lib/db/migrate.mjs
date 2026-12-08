@@ -75,6 +75,69 @@ db.exec('CREATE UNIQUE INDEX IF NOT EXISTS job_inbox_dedupe ON job_inbox(dedupe_
 // Identitaeten: Bestands-DBs bekommen die Tabellen beim Start; frische
 // Datenbanken legt schema.mjs an. Der Aufruf ist idempotent.
 db.exec(`
+  CREATE TABLE IF NOT EXISTS guild_pins (
+    role TEXT PRIMARY KEY,
+    identity_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS relation_evidence (
+    id TEXT PRIMARY KEY,
+    dedupe_key TEXT NOT NULL UNIQUE,
+    job_id TEXT NOT NULL,
+    reviewer_id TEXT NOT NULL,
+    reviewer_role TEXT NOT NULL,
+    maker_id TEXT,
+    maker_role TEXT,
+    error_class TEXT NOT NULL,
+    severity INTEGER NOT NULL DEFAULT 1,
+    confirmed INTEGER NOT NULL DEFAULT 0,
+    rejected INTEGER NOT NULL DEFAULT 0,
+    file TEXT NOT NULL DEFAULT '',
+    evidence TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS agent_relation_stats (
+    observer_id TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    error_class TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT '',
+    reported INTEGER NOT NULL DEFAULT 0,
+    confirmed INTEGER NOT NULL DEFAULT 0,
+    false_alarms INTEGER NOT NULL DEFAULT 0,
+    severity_sum INTEGER NOT NULL DEFAULT 0,
+    last_job_id TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (observer_id, target_id, error_class)
+  );
+  CREATE TABLE IF NOT EXISTS agent_context_state (
+    actor_id TEXT PRIMARY KEY,
+    role TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    lessons TEXT NOT NULL DEFAULT '[]',
+    context_state TEXT NOT NULL DEFAULT '{}',
+    focus REAL NOT NULL DEFAULT 0,
+    threshold REAL NOT NULL DEFAULT 0.15,
+    markers INTEGER NOT NULL DEFAULT 0,
+    maker_ticks INTEGER NOT NULL DEFAULT 0,
+    ticker_ticks INTEGER NOT NULL DEFAULT 0,
+    turns INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  CREATE TABLE IF NOT EXISTS agent_rivalry (
+    role TEXT PRIMARY KEY,
+    a_id TEXT NOT NULL,
+    b_id TEXT NOT NULL,
+    rounds INTEGER NOT NULL DEFAULT 0,
+    a_wins INTEGER NOT NULL DEFAULT 0,
+    b_wins INTEGER NOT NULL DEFAULT 0,
+    a_score REAL NOT NULL DEFAULT 0,
+    b_score REAL NOT NULL DEFAULT 0,
+    last_job_id TEXT,
+    updated_at TEXT NOT NULL
+  );
+`)
+
+db.exec(`
   CREATE TABLE IF NOT EXISTS agent_identities (
     role TEXT PRIMARY KEY,
     name TEXT NOT NULL,
@@ -110,6 +173,12 @@ ensureColumn('sessions', 'release_armed INTEGER NOT NULL DEFAULT 0')
 ensureColumn('sessions', 'archived_at TEXT')
 ensureColumn('sessions', 'purge_after TEXT')
 ensureColumn('jobs', 'reasoning_effort TEXT')
+// Adaptive Gilde: Persona-Bindung je Job, Sitzreihen je Modell und der
+// persistente Kontext. Bestandszeilen bleiben auf Sitz 1 und leerem Kontext.
+ensureColumn('jobs', 'guild_identity_id TEXT')
+ensureColumn('relation_evidence', 'rejected INTEGER NOT NULL DEFAULT 0')
+ensureColumn('guild_identities', 'seat INTEGER NOT NULL DEFAULT 1')
+db.exec('CREATE INDEX IF NOT EXISTS jobs_guild_identity ON jobs(guild_identity_id)')
 // Der Index darf erst nach der Spalte entstehen: schema.mjs laeuft auf einer
 // Bestandsdatei, in der purge_after noch fehlt.
 db.exec('CREATE INDEX IF NOT EXISTS sessions_purge ON sessions(purge_after)')

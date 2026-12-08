@@ -184,7 +184,8 @@ export async function agentRoutes({ req, res, url, route }) {
     const sessionId = body.sessionId ?? body.session_id ?? null
     if (sessionId !== null) {
       if (typeof sessionId !== 'string' || !sessionId.trim()) {
-        throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
+        // Leere Eingabe ist ein Formatfehler, keine fehlende Ressource.
+        throw Object.assign(new Error('sessionId ist leer'), { code: 'bad_request', feld: 'sessionId' })
       }
       try {
         assertSessionActive(sessionId, {

@@ -48,7 +48,16 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     sessions: [],
     workspaces: [],
     progression: null,
-    guild: { ok: true, identities: [], team: [], cap: 100, teamSize: 6, pool: { total: 0 } },
+    // `null` heisst: noch nie erfolgreich geladen. Ein leerer Pool ist ein
+    // erfolgreicher Zustand, ein kaputter Request nicht. Sonst sieht jeder
+    // 500er wie „kein Modell ausgewaehlt“ aus.
+    guild: null,
+    guildLoading: false,
+    guildError: null,
+    guildSaving: null,
+    relationByActor: {},
+    relationLoading: {},
+    relationError: {},
     teamSlots: [],
     selectedSessionId: '',
     selectedWorkspace: '',
@@ -361,6 +370,71 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     return state
   }
 
+  let guildFetchPromise = null
+  const fetchGuild = ({ force = false } = {}) => {
+    if (guildFetchPromise && !force) return guildFetchPromise
+    setState({ guildLoading: true, guildError: null })
+    guildFetchPromise = (async () => {
+      try {
+        const data = await apiFn('/api/guild')
+        if (!data || data.ok !== true) throw new Error(data?.error || 'Gilden-Antwort unvollständig')
+        setState({ guild: data, guildLoading: false, guildError: null })
+        return data
+      } catch (error) {
+        // Alte Daten bleiben stehen; der Fehler steht daneben. Ein leerer Pool
+        // wird nur bei einer erfolgreichen Antwort ohne Identitäten behauptet.
+        setState({ guildLoading: false, guildError: error.message || 'Gilde nicht lesbar' })
+        return state.guild
+      }
+    })().finally(() => { guildFetchPromise = null })
+    return guildFetchPromise
+  }
+
+  const loadGuild = () => fetchGuild({ force: true })
+
+  const setGuildPin = async ({ role, identityId = null } = {}) => {
+    const cleanRole = String(role || '').trim()
+    if (!cleanRole) return null
+    setState({ guildSaving: cleanRole })
+    try {
+      const result = await apiFn('/api/guild/select', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: cleanRole, identityId: identityId || null }),
+      })
+      showToast(identityId ? `Pin gesetzt: ${cleanRole}` : `Automatik aktiv: ${cleanRole}`)
+      await fetchGuild({ force: true })
+      return result
+    } catch (error) {
+      showToast('Gilden-Auswahl nicht gespeichert: ' + error.message)
+      return null
+    } finally {
+      setState({ guildSaving: null })
+    }
+  }
+
+  const loadRelation = async (actorId, { force = false } = {}) => {
+    const id = String(actorId || '').trim()
+    if (!id) return null
+    if (!force && state.relationByActor?.[id]) return state.relationByActor[id]
+    if (state.relationLoading?.[id]) return null
+    setState({ relationLoading: { ...state.relationLoading, [id]: true } })
+    try {
+      const data = await apiFn('/api/relation?actorId=' + encodeURIComponent(id))
+      setState({
+        relationByActor: { ...state.relationByActor, [id]: data },
+        relationLoading: { ...state.relationLoading, [id]: false },
+      })
+      return data
+    } catch (error) {
+      setState({
+        relationLoading: { ...state.relationLoading, [id]: false },
+        relationError: { ...state.relationError, [id]: error.message || 'Fokus nicht lesbar' },
+      })
+      return null
+    }
+  }
+
   const refreshDomains = async (domains = ['status']) => {
     const requested = Array.isArray(domains) ? domains : [domains]
     for (const d of requested) {
@@ -380,7 +454,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
             batch.has('sessions') ? apiFn('/api/sessions') : Promise.resolve(null),
             batch.has('workspaces') ? apiFn('/api/workspaces') : Promise.resolve(null),
             batch.has('progression') ? apiFn('/api/progression').catch(() => state.progression) : Promise.resolve(state.progression),
-            batch.has('guild') ? apiFn('/api/guild').catch(() => state.guild) : Promise.resolve(state.guild),
+            batch.has('guild') ? fetchGuild() : Promise.resolve(state.guild),
           ])
           applyFetchedData({
             status,
@@ -623,7 +697,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       apiFn('/api/sessions'),
       apiFn('/api/workspaces'),
       apiFn('/api/progression').catch(() => null),
-      apiFn('/api/guild').catch(() => state.guild),
+      fetchGuild(),
     ])
     return applyFetchedData({
       status,
@@ -1372,6 +1446,9 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     selectSession,
     ensureSession,
     refreshDomains,
+    loadGuild,
+    setGuildPin,
+    loadRelation,
     applyRuntimeEvent,
     refreshAll,
     loadTrace,

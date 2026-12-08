@@ -290,13 +290,19 @@ function SwarmSkillHud({ store }) {
     shallowEqual,
   )
   const sp = deriveSwarmProgress(progression, teamSlots)
-  const basisLabel = sp.calibrationBasis === 'calibrated_baseline' ? 'Basis: Geeicht' : 'Basis: Gilde P7'
+  // Nur bekannte Kalibrierungen bekommen ein Etikett; alles andere wird nicht
+  // als "Gilde P7" ausgegeben. Der title folgt demselben Wert.
+  const basis = {
+    calibrated_baseline: { label: 'Basis: Geeicht', title: 'Geeichte Baseline aktiv' },
+    default_baseline: { label: 'Basis: lokal', title: 'Lokale Baseline aktiv' },
+  }[sp.calibrationBasis] || { label: 'Basis: unbekannt', title: 'Baseline unbekannt' }
+  const basisLabel = basis.label
 
   return (
     <div
       className="stage-skill-hud"
       id="swarm-skill-hud"
-      title={`Schwellen: ${(sp.thresholds || []).join(' / ')} · Lokale Gilden-Baseline aktiv`}
+      title={`Schwellen: ${(sp.thresholds || []).join(' / ')} · ${basis.title}`}
     >
       <span className="baseline-pill">{basisLabel}</span>
       <span>Talente <b>{sp.skillsCount}</b></span>

@@ -12,7 +12,7 @@ const { run, tx, closeDb } = await import('../lib/db.mjs')
 const { upsertCatalogModel, removeFromPool } = await import('../lib/model-catalog.mjs')
 const { reloadProviders, providers } = await import('../lib/providers.mjs')
 const {
-  GUILD_CAP, GUILD_CSV_HEADER, applyGuildOutjob, compressGuildPool, guildCsvPath,
+  GUILD_CAP, GUILD_TARGET, TEAM_SIZE, GUILD_CSV_HEADER, applyGuildOutjob, compressGuildPool, guildCsvPath,
   guildIdentityFor, guildLinesFor, guildSnapshot, guildIconNames, recordGuildTurn, selectGuildTeam,
   syncGuild,
 } = await import('../lib/guild.mjs')
@@ -44,11 +44,15 @@ check('pool.models_visible', providers().find((p) => p.id === 'custom')?.models.
   ? [] : ['custom pool nicht sichtbar'])
 
 const seeded = syncGuild()
-check('sync.created', seeded.created === 7 ? [] : [JSON.stringify(seeded)], `${seeded.created} Identitaeten`)
+check('sync.created', seeded.created === GUILD_TARGET ? [] : [JSON.stringify(seeded)], `${seeded.created} Identitaeten`)
 const snapshot = guildSnapshot()
-check('snapshot.pool', snapshot.identities.length === 7 ? [] : [`identities=${snapshot.identities.length}`])
-check('snapshot.team_six', snapshot.team.length === 6 ? [] : [`team=${snapshot.team.length}`])
-check('snapshot.names_unique', new Set(snapshot.identities.map((entry) => entry.name)).size === 7
+check('snapshot.pool', snapshot.identities.length === GUILD_TARGET ? [] : [`identities=${snapshot.identities.length}`])
+check('snapshot.team_twelve', snapshot.team.length === TEAM_SIZE ? [] : [`team=${snapshot.team.length}`])
+check('snapshot.seats', snapshot.identities.every((entry) => entry.seat >= 1) &&
+  snapshot.identities.some((entry) => entry.seat > 1) &&
+  new Set(snapshot.identities.map((entry) => entry.key)).size === GUILD_TARGET
+  ? [] : snapshot.identities.map((entry) => entry.key))
+check('snapshot.names_unique', new Set(snapshot.identities.map((entry) => entry.name)).size === GUILD_TARGET
   ? [] : snapshot.identities.map((entry) => entry.name))
 check('snapshot.ids_stable', snapshot.identities.every((entry) => entry.id.startsWith('gld_') && entry.key.includes('::'))
   ? [] : snapshot.identities.map((entry) => `${entry.id}/${entry.key}`))
@@ -126,7 +130,7 @@ check('snapshot.rank_xp_router', first && second && first.score > second.score
   ? [] : [`a=${first?.score} b=${second?.score}`])
 check('team.contends', measured.team.some((entry) => entry.model === 'test/model-a')
   ? [] : measured.team.map((entry) => entry.model))
-check('team.slots_unique', new Set(measured.team.map((entry) => entry.slot)).size === 6
+check('team.slots_unique', new Set(measured.team.map((entry) => entry.slot)).size === measured.team.length
   ? [] : measured.team.map((entry) => entry.slot))
 const outjobRole = measured.identities.find((entry) => entry.model === 'test/model-g')
 check('role.skill_outjob_ignored', outjobRole?.role === 'team-lead'

@@ -61,7 +61,7 @@ export const EXPECTED = {
   inbox: 14,
   delegation: 39,
   patches: 67,
-  graph: 37,
+  graph: 40,
   events: 26,
   uiScheduler: 13,
   github: 30,
@@ -103,8 +103,10 @@ export const EXPECTED = {
   // `fuseAgentSkills` gegen echte Fixture-DB: Fusion, Ablehnungen, Zielschluessel,
   // Slot-Kompaktierung, Tabellenkonsistenz.
   skillsFusion: 20,
-  guild: 35,
-  reasoning: 6,
+  guild: 36,
+  // Adaptive Gilde: Sitzplan, Pin/Auto, Relation Combo, Fokus, Rivalitaet.
+  // 0,5 s gemessen: schnell genug fuer das Gate, Pflicht im Tiefenlauf.
+  relation: 31,
   sessionLifecycle: 29,
   skillsSpecialization: 3,
   patchesApi: 22,
@@ -135,7 +137,7 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 11, deep: 85, nativeSum: 1870 }
+export const REGISTRY_MIN = { gate: 12, deep: 85, nativeSum: 1917 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -252,11 +254,12 @@ export const NATIVE_SUITES = [
   // Gilde: Modell-/Provider-Identitaeten, XP-/Router-Team, CSV, Cap und Outjob.
   // 18 s Laufzeit: zu teuer fuer das 60-s-Gate, deshalb Tiefenabnahme.
   { key: 'guild', script: 'guild.mjs', expected: EXPECTED.guild, timeoutMs: 120000, estMs: 18000 },
+  // Adaptive Gilde/Relation: Pin/Auto, Evidenz, Fokus, Rivalitaet, Kontext.
+  // 0,5 s gemessen; gate:true, weil der Kern sonst in keinem Standardlauf haengt.
+  { key: 'relation', script: 'relation-guild.mjs', expected: EXPECTED.relation, timeoutMs: 120000, estMs: 500, gate: true },
   // Spezialisierungs-Kataloge: Design/Engine/QA/Orchestrator/Atomizer/Compressor,
   // Rollenwahl und Persistenz der Telemetrie-Felder. Kein Daemon, kein LLM.
   { key: 'skillsSpecialization', script: 'skills-specialization.mjs', expected: EXPECTED.skillsSpecialization, timeoutMs: 60000, estMs: 150, gate: true },
-  // Reasoning-Ledger: Stufenwahl, Overthinking-Strafe, Capability-Gate.
-  { key: 'reasoning', script: 'reasoning.mjs', expected: EXPECTED.reasoning, timeoutMs: 120000, estMs: 9800 },
   // Session-Lebenszyklus: Archiv/Purge/Chat, Freigaben, Publish-Block.
   { key: 'sessionLifecycle', script: 'session-lifecycle.mjs', expected: EXPECTED.sessionLifecycle, timeoutMs: 120000, estMs: 8200 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.

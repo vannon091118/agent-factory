@@ -29,7 +29,11 @@ export function configureJobQueue(hooks = {}) {
 }
 
 function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null, jobKind = 'work', sourceJobId = null, skillOutjob = null }) {
-  if (!role || !task) throw Object.assign(new Error('role und task sind Pflicht'), { code: 'bad_request' })
+  // Die Rolle wird genau hier normalisiert. Eine Tuerpruefung mit trim und ein
+  // ungetrimmter Insert waeren zwei Wahrheiten; ' editor ' stirbt sonst erst
+  // beim Laden des Rollenprofils.
+  const cleanRole = String(role || '').trim()
+  if (!cleanRole || !task) throw Object.assign(new Error('role und task sind Pflicht'), { code: 'bad_request' })
   let cleanWorkspace = ''
   let sessionSkillOutjob = false
   if (sessionId) {
@@ -56,14 +60,14 @@ function queuedJob({ id = null, role, task, context = '', model, threadId = null
   // genehmigen, indem er sie beim Anlegen mitgibt.
   const freigaben = [...new Set((Array.isArray(approvals) ? approvals : [approvals]).map((item) => String(item || '').trim()).filter(Boolean))]
     .filter((scope) => scope === 'test'
-      || (scope === 'test-exec' && String(role).toLowerCase() === 'test-agent')
-      || (scope === 'edit' && WRITE_ROLES.has(String(role).toLowerCase())))
+      || (scope === 'test-exec' && cleanRole.toLowerCase() === 'test-agent')
+      || (scope === 'edit' && WRITE_ROLES.has(cleanRole.toLowerCase())))
   const job = {
     // Eine vom Aufrufer erzeugte ID ist keine zweite Wahrheit: der Missions-
     // Pfad schreibt sie vorab in mission_stages.job_id, damit ein Crash
     // zwischen Stage-Marker und Insert keinen unauffindbaren Job hinterlaesst.
     id: String(id || '').trim() || newId('job'),
-    role,
+    role: cleanRole,
     task,
     context,
     model: model || null,
@@ -99,7 +103,9 @@ async function ensureKnownRoles(list = []) {
   for (const input of list) {
     const role = String(input?.role || '').trim()
     if (role && !known.has(role)) {
-      throw Object.assign(new Error(`Rolle unbekannt: ${role}`), { code: 'bad_request' })
+      // Feldname an der Quelle: HTTP-Tuer und interne Aufrufer bekommen
+      // dieselbe Fehlerform, statt sie in der Route zu duplizieren.
+      throw Object.assign(new Error(`Rolle unbekannt: ${role}`), { code: 'bad_request', feld: 'role' })
     }
   }
 }

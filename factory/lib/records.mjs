@@ -28,6 +28,7 @@ export const jobFromRow = (row) =>
         parentId: row.parent_id || null,
         replacesJobId: row.replaces_job_id || null,
         jobKind: row.job_kind || 'work',
+        guildIdentityId: row.guild_identity_id || null,
         sourceJobId: row.source_job_id || null,
         skillOutjob: Number(row.skill_outjob || 0) === 1,
         activatedSkills: parse(row.activated_skills, []),

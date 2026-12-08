@@ -1,8 +1,8 @@
 # FACTORY — offene Arbeit
 
-Stand: **08.12.2026**, Basis **`e142d54`** (Squash von PR #69). Der Doku-Kanon
-`0.0.10` liegt in diesem Stand; die Versionsdetails stehen im
-[`CHANGELOG.md`](CHANGELOG.md).
+Stand: **08.12.2026**, Basis **`e142d54`** (Squash von PR #69), WIP bis
+**`0.0.10e`**. Der Doku-Kanon `0.0.10` liegt in diesem Stand; die
+Versionsdetails stehen im [`CHANGELOG.md`](CHANGELOG.md).
 
 Dieses Dokument enthält **ausschließlich offene Arbeit**. Erledigtes steht im
 [`CHANGELOG.md`](CHANGELOG.md); die ausführliche Vorgeschichte im
@@ -71,6 +71,27 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
   getestet; `collectAgentSkillOutjobContext`, `buildSkillOutjobMessages` und
   `applyOutjobSkillResult` mit echtem Provider und echten Kosten fehlen als
   Live-Abnahme.
+
+- [ ] **Gilden-UI für Handwahl und Fokus.** API und DB sind da
+  (`POST /api/guild/select`, `GET /api/relation`), das Panel zeigt weder Pins
+  noch Fokus/Marker/Rivalität. Abnahme: Pin setzen/lösen im Leitstand, Fokus
+  und Rivale sichtbar, ohne die Automatik zu verlieren.
+- [ ] **Relation-Eskalation ab Fokus 3 ist Prompt-Auftrag, kein Auto-Spawn.**
+  Der Lauf fordert zwei Researcher plus Crosschecker an; die Runtime startet
+  sie nicht selbst. Abnahme: Kind-Jobs werden aus der Eskalation erzeugt, der
+  Prüfer wartet darauf, und der Contract lehnt eine Abgabe ohne Gegencheck ab.
+- [ ] **Unattributierte Befunde zählen nicht.** Ohne Nennung im Befund oder
+  konkreten Elternjob bleibt `maker_id` leer; der Befund ist gespeichert, zählt
+  aber in keiner Beziehung. Der frühere Session-Fallback war Raten und ist
+  entfernt. Abnahme: optionales `agent`-Feld im Befund plus ein belegbarer
+  Datei-Bezug, mit Test, der einen fremden Maker nicht belastet.
+- [ ] **Kompetenz ist nicht je Aufgabendomane gelernt.** `rankGuild` zählt
+  Domänenproben als kleinen Bonus, die Kompetenz selbst ist ein Median über
+  alle Läufe. Abnahme: getrennter Score je `task_domain` mit Mindeststichprobe
+  und Test, der zwei Personen für zwei Domänen unterschiedlich rankt.
+- [ ] **Relation Combo ohne Live-Provider belegt.** Formel, Evidenz und
+  Injektion sind gegen Fixtures geprüft; ein echter Review-Lauf mit Provider,
+  Fokus-Eskalation und messbaren Kosten fehlt.
 
 - [ ] **Asset-Labor: UX-Lücken aus Audit 4/5.** Traceability pro Pool-Karte
   (Pfad, Kopieren, „verdrahtet in“), Filter und Suche im 30er-Pool, ein
