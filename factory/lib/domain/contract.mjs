@@ -84,9 +84,17 @@ export function extractContract(text) {
 
 export function validateContract(schema, role, contract, statuses = []) {
   if (!contract || typeof contract !== 'object') return 'CONTRACT-Block fehlt oder ist kein JSON'
-  if (Number(schema?.version) !== 1) return `Contract-Schema-Version ${schema?.version ?? 'fehlt'}, erwartet 1`
-  const contractVersion = contract.version ?? schema?.version
-  if (Number(contractVersion) !== 1) return `Contract-Version ${contractVersion ?? 'fehlt'}, erwartet 1`
+  // Der Runtime-Envelope traegt die Katalogversion des Projekts. Der Katalog
+  // selbst wurde bereits vom Projekt-Adapter (`project-contract.mjs`) gegen
+  // sein versioniertes JSON-Schema geprueft; hier bleibt die Semantik des
+  // konkreten Laufs (Rolle, Board, Evidenz, Pflichtfelder), kein zweiter
+  // Discovery- oder Schema-Pfad. v1 ist der Factory-Fallback, v2 ein
+  // projektdefinierter Katalog; beide laufen durch dieselbe Pruefung, statt
+  // die Version still auf 1 zu ziehen.
+  const schemaVersion = Number(schema?.version)
+  if (![1, 2].includes(schemaVersion)) return `Contract-Schema-Version ${schema?.version ?? 'fehlt'}, erwartet 1 oder 2`
+  const contractVersion = contract.version ?? schemaVersion
+  if (Number(contractVersion) !== schemaVersion) return `Contract-Version ${contractVersion ?? 'fehlt'}, erwartet ${schemaVersion}`
   if (contract.role !== role) return `role im Contract ist "${contract.role}", erwartet "${role}"`
   if (!schema.allowedStatus?.includes(contract.status)) {
     const allowed = (schema.allowedStatus || []).join(', ')

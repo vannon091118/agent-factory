@@ -2,6 +2,7 @@
 // mit id:/retry:/Last-Event-ID/?since= Replay, /api/trace?since= Recovery
 // sowie Client-Deduplizierung, Sortierung, Backoff-Reconnect und Statuswechsel.
 import http from 'node:http'
+import { EventEmitter } from 'node:events'
 import os from 'node:os'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
@@ -199,7 +200,38 @@ try {
     !tailFrames.some((chunk) => chunk.startsWith('event: truncated')) &&
     !exactFrames.some((chunk) => chunk.startsWith('event: truncated')) &&
     exactFrames.filter((chunk) => chunk.startsWith('id: ')).length === 5000,
-    `frames=${cappedFrames.length}, lastId=${lastIdAtCap}, rest=${tailFrames.filter((chunk) => chunk.startsWith('id: ')).length}, exakt=${exactFrames.filter((chunk) => chunk.startsWith('id: ')).length}`)
+    `frames=${cappedFrames.length}, ids=${cappedFrames.filter((chunk) => chunk.startsWith('id: ')).length}, limit=${truncInfo?.limit}, lastId=${lastIdAtCap}, rest=${tailFrames.filter((chunk) => chunk.startsWith('id: ')).length}, tailTrunc=${tailFrames.some((chunk) => chunk.startsWith('event: truncated'))}, exakt=${exactFrames.filter((chunk) => chunk.startsWith('id: ')).length}, exactTrunc=${exactFrames.some((chunk) => chunk.startsWith('event: truncated'))}`)
+}
+
+// --- 2c. Replay-Marker: Replay animiert nicht, Live bleibt unmarkiert ------
+{
+  const replayBefore = await trace('board.post', {
+    threadId: 'replay-marker-thread', author: 'tester', body: 'Vor dem Replay',
+  })
+  const replaySeed = await trace('board.post', {
+    threadId: 'replay-marker-thread', author: 'tester', body: 'Replay-Marker',
+  })
+  const frames = []
+  const fake = new EventEmitter()
+  fake.writeHead = () => {}
+  fake.write = (chunk) => { frames.push(String(chunk)); return true }
+  stream(fake, { since: replayBefore.id })
+  const liveEvent = await trace('board.post', {
+    threadId: 'replay-marker-thread', author: 'tester', body: 'Live-Marker',
+  })
+  fake.emit('close')
+  const payload = frames
+    .join('')
+    .split('\n')
+    .filter((line) => line.startsWith('data: '))
+    .map((line) => { try { return JSON.parse(line.slice(6)) } catch { return null } })
+    .filter(Boolean)
+  const replayed = payload.find((ev) => ev.id === replaySeed.id)
+  const live = payload.find((ev) => ev.id === liveEvent.id)
+  ok('events.sse_replay_is_marked', replayed?.replay === true, `replay=${replayed?.replay}`)
+  ok('events.sse_live_is_not_marked', live !== undefined && live.replay === undefined, `live=${live?.replay}`)
+  const { run } = await import('../lib/db.mjs')
+  run('DELETE FROM events WHERE seq IN (?, ?, ?)', replayBefore.id, replaySeed.id, liveEvent.id)
 }
 
 // --- 3. Client Dedupe, Ordering, Gap-Recovery & Backoff-Reconnect -----------

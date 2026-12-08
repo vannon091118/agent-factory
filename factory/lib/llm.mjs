@@ -2,6 +2,7 @@
 import { pickKey, observe, contextFits, keyId, keyCount, rpmLimitFor } from './router.mjs'
 import { toolDefsFor } from './tools.mjs'
 import { contractOrNull, resolveCapabilities } from './tools/defs.mjs'
+import { phaseForJob } from './tools/job-phase.mjs'
 import { emitEvent } from './events/emit.mjs'
 import { trace } from './trace.mjs'
 import { createAdvance, keyWaitCapMs, resolveRoutes } from './llm/keys.mjs'
@@ -15,9 +16,10 @@ import { SERVER_RULE, attemptBudget, classifyStatus } from './llm/status.mjs'
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 // Eine Zeile, damit llm.mjs und die Provider-Schicht dieselbe Auflosung sehen.
-// `phase` kommt nicht vom Modell, sondern aus dem Contract des Jobs.
-function resolveCapabilitySet(role, contract) {
-  return resolveCapabilities({ role, contract })
+// `phase` kommt nicht vom Modell, sondern aus der Mission-Stage des Jobs;
+// ohne Mission entscheidet der gespeicherte Contract.
+function resolveCapabilitySet(role, contract, phase = null) {
+  return resolveCapabilities({ role, contract, phase: phase || undefined })
 }
 
 // Eine Quelle der Wahrheit fuer die Prompt-Groesse: UTF-8-Bytes des ganzen
@@ -50,11 +52,13 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   const steps = maxSteps === undefined || maxSteps === null
     ? Number(config.maxSteps || 6)
     : Math.max(0, Number(maxSteps) || 0)
-  // Capability-Aufloesung: Rolle, Contract-Phase und Contract-Version. Dieselbe
-  // Funktion prueft execTool serverseitig; sie ist die einzige Quelle.
+  // Capability-Aufloesung: Rolle, tatsaechliche Mission-Stage (Fallback:
+  // Contract) und Contract-Version. Dieselbe Funktion prueft execTool
+  // serverseitig; sie ist die einzige Quelle.
   const jobContract = contractOrNull(contract)
-  const capability = resolveCapabilitySet(role, jobContract)
-  const toolDefs = steps > 0 ? toolDefsFor(role, { contract: jobContract }) : []
+  const actualPhase = jobId ? phaseForJob(jobId) : null
+  const capability = resolveCapabilitySet(role, jobContract, actualPhase)
+  const toolDefs = steps > 0 ? toolDefsFor(role, { contract: jobContract, phase: actualPhase || undefined }) : []
   if (steps > 0 && jobId) {
     emitEvent('capability.resolved', {
       jobId,

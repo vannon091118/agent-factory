@@ -9,6 +9,7 @@ import { isProtectedPath, isWriteProtectedPath, isWalkSkipped } from './paths.mj
 import { WRITE_ROLES } from './domain/hierarchy.mjs'
 import { preToolUse, postToolUse } from './hooks.mjs'
 import { contractOrNull, resolveCapabilities } from './tools/defs.mjs'
+import { phaseForJob } from './tools/job-phase.mjs'
 import { emitEvent } from './events/emit.mjs'
 import { trace } from './trace.mjs'
 
@@ -353,12 +354,17 @@ export async function execTool(name, args = {}, context = {}) {
   // Serverseitige Capability-Pruefung nach den Rollen-Guards: die Guards
   // liefern die spezifischeren Meldungen, diese Schicht prueft die Phase.
   // Dieselbe Aufloesung wie fuer die Tool-Definitionen im Prompt, hier
-  // unumgehbar. Die Phase kommt aus dem
-  // Contract des Jobs in der DB, nicht aus dem Aufrufkontext des Modells.
-  const jobContract = context.jobId
-    ? contractOrNull(get('SELECT contract FROM jobs WHERE id = ?', context.jobId)?.contract)
+  // unumgehbar. Die Phase kommt aus der Mission-Stage des Jobs in der DB,
+  // nicht aus dem Aufrufkontext des Modells; ohne Mission aus dem Contract.
+  const jobRow = context.jobId
+    ? get('SELECT contract, mission_id FROM jobs WHERE id = ?', context.jobId)
     : null
-  const capability = resolveCapabilities({ role: context.role || '', contract: jobContract })
+  const jobContract = jobRow ? contractOrNull(jobRow.contract) : null
+  // Die Mission-Stage ist die tatsaechliche Arbeit; der gespeicherte Contract
+  // kann von einem frueheren Versuch stammen und darf die Phase nicht allein
+  // bestimmen. Keine Mission -> bisheriges Verhalten (Contract-Status).
+  const actualPhase = jobRow ? phaseForJob(jobRow) : null
+  const capability = resolveCapabilities({ role: context.role || '', phase: actualPhase || undefined, contract: jobContract })
   if (!capability.tools.includes(name)) {
     await trace('capability.denied', {
       werkzeug: name,

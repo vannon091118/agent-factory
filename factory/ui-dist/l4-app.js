@@ -13923,6 +13923,7 @@ function ln({ store: e, stageBridge: t }) {
 				renderItem: (e) => /* @__PURE__ */ (0, R.jsxs)("div", {
 					className: "ev" + (e._fresh ? " fresh" : ""),
 					"data-kind": Re(e.type),
+					"data-event-id": e.id == null ? void 0 : String(e.id),
 					children: [
 						/* @__PURE__ */ (0, R.jsx)("span", {
 							className: "t",

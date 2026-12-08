@@ -4,6 +4,7 @@
 import { $, api } from '/ui/core.js'
 import { createStore, domainsForEvent } from '/ui/store.js'
 import { createEventsClient } from '/ui/events-client.js'
+import { createAnimationScheduler } from '/ui/scheduler.js'
 import { renderGraph } from '/ui/graph.js'
 import { createPerformanceGuard } from '/ui/l4-performance.js'
 
@@ -12,6 +13,45 @@ let perfGuard = null
 perfGuard = createPerformanceGuard({
   onChange: (snap) => store.setQualityProfile?.(snap),
 })
+// Dieselbe Choreografie wie im Vanilla-Leitstand: L4 erbt die Event-Klassen,
+// statt eine zweite Animationssprache zu erfinden.
+const pulseDomClass = (node, className, durationMs = 600) => {
+  if (!node?.classList) return
+  node.classList.remove(className)
+  void node.offsetWidth
+  node.classList.add(className)
+  setTimeout(() => node.classList.remove(className), durationMs)
+}
+const scheduler = createAnimationScheduler({
+  onStep: (step) => {
+    try {
+      const targetId = String(step.agentId || step.targetKey || '')
+      const nodes = Array.from(document.querySelectorAll('#graph [data-agent]'))
+      const agentNode = targetId ? nodes.find((node) => node.getAttribute('data-agent') === targetId) : null
+      const rows = Array.from(document.querySelectorAll('#events [data-event-id]'))
+      const matching = (step.sourceEventIds || []).map((id) => rows.find((row) => row.dataset.eventId === String(id))).filter(Boolean)
+      if (step.stepType === 'brief_flight') pulseDomClass(agentNode || document.querySelector('#graph'), agentNode ? 'scheduler-agent-flight' : 'scheduler-stage-pulse', step.durationMs)
+      else if (step.stepType === 'agent_react') {
+        const reaction = step.eventClass === 'job.failed' || step.eventClass === 'capability.denied' ? 'scheduler-agent-bad'
+          : step.eventClass === 'routing.fallback' || step.eventClass === 'handoff.prepared' ? 'scheduler-agent-warn' : 'scheduler-agent-react'
+        pulseDomClass(agentNode || document.querySelector('#graph'), agentNode ? reaction : 'scheduler-stage-pulse', step.durationMs)
+      } else if (step.stepType === 'receipt_pip') pulseDomClass(matching[0] || document.querySelector('#m-pings'), matching.length ? 'scheduler-receipt-pip' : 'scheduler-counter-delta', step.durationMs)
+      else if (step.stepType === 'counter_delta') {
+        const metric = step.eventClass?.startsWith('message.') || step.eventClass === 'handoff.prepared' ? 'm-pings'
+          : step.eventClass === 'job.accepted' || step.eventClass === 'job.delegated' ? 'm-queue' : 'm-running'
+        pulseDomClass(document.querySelector('#' + metric), 'scheduler-counter-delta', step.durationMs)
+      } else if (step.stepType === 'trace_highlight') {
+        for (const row of matching) pulseDomClass(row, 'scheduler-trace-highlight', step.durationMs)
+      } else if (step.stepType === 'pulse') {
+        pulseDomClass(document.querySelector('#graph'), 'scheduler-stage-pulse', step.durationMs)
+      }
+    } catch {}
+  },
+})
+const recentEnough = (event) => {
+  const t = Date.parse(event?.t || '')
+  return !Number.isFinite(t) || Date.now() - t <= 15000
+}
 const pendingDomains = new Set()
 let debounceTimer = null
 
@@ -35,6 +75,9 @@ const eventsClient = createEventsClient({
   onEvent: (event) => {
     store.pushEvent(event, true)
     store.applyRuntimeEvent(event)
+    // Replay ist Anzeige, keine neue Handlung — exakt dieselbe Regel wie im
+    // Vanilla-Leitstand.
+    if (!event.replay && recentEnough(event)) scheduler.enqueueEvent(event)
     scheduleDomainRefresh(domainsForEvent(event))
   },
   onGapRecovered: (recovered) => {

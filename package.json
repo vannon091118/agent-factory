@@ -87,7 +87,6 @@
     "test:github": "node factory/test/github-connector.mjs",
     "test:intake": "node factory/test/intake.mjs",
     "test:session-lifecycle": "node factory/test/session-lifecycle.mjs",
-    "test:reasoning": "node factory/test/reasoning.mjs",
     "test:release:local": "node factory/test/release-local.mjs",
     "test:contract:plan": "node factory/test/contract-plan.mjs",
     "test:weights:decay": "node factory/test/weights-decay.mjs",

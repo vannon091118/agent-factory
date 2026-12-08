@@ -4,8 +4,10 @@
 // Prompt, den die Stufe tatsaechlich bekommt, und die fuenf Rollen-Templates
 // gegen den Contract-Gate. Kein Daemon, keine DB.
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { MISSION_STAGES, promptFor } from '../lib/mission/stages.mjs'
 import { roleTemplate, validateContract } from '../lib/domain/contract.mjs'
+import { clearContractCatalogCache, loadContractCatalog } from '../lib/domain/project-contract.mjs'
 
 const schema = JSON.parse(readFileSync(new URL('../contracts/output.json', import.meta.url), 'utf8'))
 const results = []
@@ -91,6 +93,57 @@ const missing = validateContract(schema, 'orchestrator', {
   board: { state: 'done', summary: 'x', openTasks: [], knownIssues: [], checked: ['orchestrator'], handoff: '' },
 }, [])
 ok('role.scope_still_required', /scope fehlt/.test(String(missing)), String(missing))
+
+// (f) Projekt-Contracts: automatische Erkennung, Version und JSON-Schema.
+// Zwei Fixtures mit unterschiedlichen Schema-Versionen, dazu die drei
+// Fehlerpfade. Der Factory-Katalog bleibt nur Fallback.
+const fixture = (name) => fileURLToPath(new URL(`./fixtures/contracts/${name}`, import.meta.url))
+clearContractCatalogCache()
+const projectA = loadContractCatalog(fixture('project-a'))
+const projectB = loadContractCatalog(fixture('project-b'))
+ok('project_contracts.discovered_v1',
+  projectA.fallback === false && projectA.schemaVersion === 1 &&
+  projectA.source.endsWith('project-a/contracts/project.contract.json') &&
+  projectA.catalog.allowedStatus.includes('complete') && !projectA.catalog.allowedStatus.includes('reviewed'),
+  `${projectA.source} v${projectA.schemaVersion}`)
+ok('project_contracts.discovered_v2',
+  projectB.fallback === false && projectB.schemaVersion === 2 &&
+  projectB.source.endsWith('project-b/contracts/project.contract.json') &&
+  projectB.catalog.allowedStatus.includes('reviewed') && projectB.catalog.boardStates.includes('review'),
+  `${projectB.source} v${projectB.schemaVersion}`)
+const projectBContract = {
+  role: 'editor', version: 2, status: 'complete', summary: 'Projekt B',
+  evidence: [], scope: 'nur B', acceptance: 'B geprueft',
+  board: { state: 'done', summary: 'B', openTasks: [], knownIssues: [], checked: ['editor'], handoff: '' },
+}
+ok('project_contracts.runtime_accepts_v2',
+  validateContract(projectB.catalog, 'editor', projectBContract, []) === null,
+  String(validateContract(projectB.catalog, 'editor', projectBContract, [])))
+ok('project_contracts.runtime_rejects_version_drift',
+  /erwartet 2/.test(String(validateContract(projectB.catalog, 'editor', { ...projectBContract, version: 1 }, []))),
+  String(validateContract(projectB.catalog, 'editor', { ...projectBContract, version: 1 }, [])))
+ok('project_contracts.versions_are_distinct',
+  projectA.schemaVersion !== projectB.schemaVersion &&
+  JSON.stringify(projectA.catalog.allowedStatus) !== JSON.stringify(projectB.catalog.allowedStatus),
+  `A=${projectA.schemaVersion} B=${projectB.schemaVersion}`)
+const contractError = (name) => {
+  try { loadContractCatalog(fixture(name)); return null } catch (error) { return error }
+}
+clearContractCatalogCache()
+const unknown = contractError('project-unknown-version')
+ok('project_contracts.unknown_version_rejected',
+  unknown?.code === 'contract_schema_version_unknown' && /unbekannt/.test(unknown.message), unknown?.message || 'kein Fehler')
+const invalid = contractError('project-invalid')
+ok('project_contracts.invalid_catalog_rejected',
+  invalid?.code === 'contract_invalid' && /allowedStatus/.test(invalid.message), invalid?.message || 'kein Fehler')
+const missingSchema = contractError('project-missing-schema')
+ok('project_contracts.missing_schema_rejected',
+  missingSchema?.code === 'contract_schema_missing' && /Schema fehlt/.test(missingSchema.message), missingSchema?.message || 'kein Fehler')
+const factory = loadContractCatalog(fileURLToPath(new URL('../..', import.meta.url)))
+ok('project_contracts.factory_is_fallback',
+  factory.fallback === true && factory.schemaVersion === 1 && factory.source === 'factory/contracts/output.json' &&
+  Array.isArray(factory.catalog.allowedStatus),
+  `${factory.source} v${factory.schemaVersion}`)
 
 const failed = results.filter((entry) => !entry.ok).length
 console.log(`\nContract-Plan-Pruefungen: ${results.length - failed}/${results.length} gruen`)

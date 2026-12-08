@@ -6,9 +6,10 @@
 // Umgebung: Provider-Key als Deployment-Secret (`Nvidia`/`Agnes`) oder
 //   NVIDIA_API_KEY; kein zweiter Ausfuehrungspfad, der Daemon bleibt der Pfad.
 // Auftrag: Rolle team-lead. Ein fertiger Kind-Job (editor) wird vor dem Start
-//   als Fixture in dieselbe DB gelegt; der Manager muss daher nicht delegieren
-//   und liefert ohne Delegationslimit einen Contract. Modell, Limits und Task
-//   sind in beiden Varianten identisch (3aa68d5 als Basisstand).
+//   als Fixture in dieselbe DB gelegt; der Manager soll ihn per
+//   read_job_result lesen und ohne Delegation den Contract liefern. Modell,
+//   Limits und Task sind in beiden Varianten identisch (3aa68d5 als Basisstand).
+//   Handoff wird separat in `factory/test/stage-runtime.mjs` gemessen.
 // Messung: Gesamtdauer Submit->terminal, Tokens aus routing.done, stage.timing
 //   (nur neuer Stand), Job-/Session-Korrelation, SSE/Replay ueber
 //   /api/events mit Last-Event-ID bis job.end. Temp-DB bleibt im Log-Pfad.
@@ -43,7 +44,7 @@ const parent = 'live-parent-' + RUN
 const childId = 'live-child-' + RUN
 const childContract = JSON.stringify({ role: 'editor', status: 'complete', summary: 'Datei gelesen', evidence: ['factory/lib/status.mjs:1'], scope: 'Datei lesen', acceptance: 'gelesen' })
 run("INSERT INTO jobs(id, role, task, state, created_at, finished_at, session_id, parent_id, workspace, contract, exit) VALUES (?, 'editor', 'Kind: Datei lesen', 'done', ?, ?, ?, ?, 'live', ?, 0)", childId, now, now, session.id, parent, childContract)
-run("INSERT INTO jobs(id, role, task, state, created_at, session_id, workspace, model) VALUES (?, 'team-lead', ?, 'queued', ?, ?, 'live', ?)", parent, 'Der Kind-Job ' + childId + ' ist bereits fertig und hat factory/lib/status.mjs gelesen. Lies sein Ergebnis mit read_job_result. Delegiere NICHTS. Liefere sofort den Contract der Rolle team-lead: summary, scope, acceptance, evidence mit datei:zeile, board {state: done, summary, openTasks: [], knownIssues: [], checked: [orchestrator], handoff}.', now, session.id, MODEL)
+run("INSERT INTO jobs(id, role, task, state, created_at, session_id, workspace, model) VALUES (?, 'team-lead', ?, 'queued', ?, ?, 'live', ?)", parent, 'Der Kind-Job ' + childId + ' ist bereits fertig und hat factory/lib/status.mjs gelesen. Rufe GENAU EINMAL read_job_result auf; rufe KEIN anderes Werkzeug auf und erkunde keine Dateien. Delegiere NICHTS. Liefere danach sofort den Contract der Rolle team-lead: summary, scope, acceptance, evidence mit datei:zeile, board {state: done, summary, openTasks: [], knownIssues: [], checked: [orchestrator], handoff}.', now, session.id, MODEL)
 const t0 = Date.now()
 child = daemon('run')
 const out = { run: RUN, root: ROOT, db: DB, id: parent }

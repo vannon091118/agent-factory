@@ -2,6 +2,7 @@
 // Prioritaeten, Burst-Coalescing, Ueberlast-Verhalten, Fokus/Pointer-Boost,
 // Abbruch, Visibility-Pause ohne Replay, Reduced-Motion und adaptives Limit > 3).
 import { register } from 'node:module'
+import { readFileSync } from 'node:fs'
 
 let failed = 0
 const ok = (name, cond, detail = '') => {
@@ -50,9 +51,15 @@ const requiredTen = [
   'message.answered', 'job.completed', 'job.failed', 'mission.stage',
   'routing.fallback', 'release.gate',
 ]
+const runtimeClasses = ['stage.timing', 'capability.resolved', 'capability.denied', 'handoff.prepared', 'validation']
 ok('scheduler.canonical_event_classes',
-  requiredTen.every((c) => EVENT_CLASSES.includes(c) && Array.isArray(CHOREOGRAPHIES[c])),
+  [...requiredTen, ...runtimeClasses].every((c) => EVENT_CLASSES.includes(c) && Array.isArray(CHOREOGRAPHIES[c])),
   `${EVENT_CLASSES.length} Klassen definiert`)
+ok('scheduler.runtime_classes_have_distinct_choreographies',
+  runtimeClasses.every((c) => CHOREOGRAPHIES[c].length > 0) &&
+  new Set(runtimeClasses.map((c) => JSON.stringify(CHOREOGRAPHIES[c]))).size === runtimeClasses.length &&
+  runtimeClasses.every((c) => JSON.stringify(CHOREOGRAPHIES[c]) !== JSON.stringify(CHOREOGRAPHIES['status.change'])),
+  runtimeClasses.map((c) => `${c}:${CHOREOGRAPHIES[c].length}`).join(', '))
 
 const samples = [
   [{ id: 1, type: 'job.queued', jobId: 'j1', role: 'orchestrator' }, 'job.accepted'],
@@ -65,10 +72,19 @@ const samples = [
   [{ id: 8, type: 'mission.stage', missionId: 'm1', stage: 'implement' }, 'mission.stage'],
   [{ id: 9, type: 'routing.fallback', provider: 'groq' }, 'routing.fallback'],
   [{ id: 10, type: 'job.release', jobId: 'j2', role: 'editor' }, 'release.gate'],
+  [{ id: 11, type: 'stage.timing', stage: 'provider_call', jobId: 'j2', role: 'editor', ms: 12 }, 'stage.timing'],
+  [{ id: 12, type: 'stage.timing', stage: 'validation', jobId: 'j2', role: 'editor', ms: 1 }, 'validation'],
+  [{ id: 13, type: 'capability.resolved', jobId: 'j2', role: 'editor', phase: 'work' }, 'capability.resolved'],
+  [{ id: 14, type: 'capability.denied', jobId: 'j2', role: 'editor', tool: 'write_file' }, 'capability.denied'],
+  [{ id: 15, type: 'handoff.prepared', jobId: 'j2', role: 'team-lead', version: 1 }, 'handoff.prepared'],
 ]
 const misclassified = samples.filter(([ev, want]) => classifyRuntimeEvent(ev).eventClass !== want)
 ok('scheduler.classify_runtime_events', misclassified.length === 0,
-  misclassified.length ? JSON.stringify(misclassified) : '10/10 korrekt')
+  misclassified.length ? JSON.stringify(misclassified) : '15/15 korrekt')
+ok('scheduler.stage_timing_is_not_status_change',
+  classifyRuntimeEvent({ id: 20, type: 'stage.timing', stage: 'tool', jobId: 'j1' }).eventClass === 'stage.timing' &&
+  classifyRuntimeEvent({ id: 21, type: 'stage.timing', stage: 'validation', jobId: 'j1' }).eventClass === 'validation' &&
+  classifyRuntimeEvent({ id: 22, type: 'stage.timing', stage: 'tool', jobId: 'j1' }).eventClass !== 'status.change')
 
 // --- 2. Dynamisches adaptives Limit (nicht starr auf 3 gedeckelt) -----------
 const limFull = adaptiveLimitFor({ tier: 'full', fps: 60, queueLatencyMs: 0, sceneNodes: 4 })
@@ -175,6 +191,17 @@ const schedTarget = createAnimationScheduler({ studio: makeFakeStudio() })
 schedTarget.enqueue({ eventClass: 'job.accepted', role: 'editor', agentId: 'ag-ed' })
 const removedCount = schedTarget.cancelByTarget('ag-ed')
 ok('scheduler.cancel_by_target', removedCount >= 1 && schedTarget.stats().activeCount === 0)
+
+// --- 6. L4 ist der Standard-Leitstand und darf die Pipeline nicht umgehen ---
+const l4Boot = readFileSync(new URL('../ui/l4-boot.js', import.meta.url), 'utf8')
+const l4Css = readFileSync(new URL('../ui/theme-l4.css', import.meta.url), 'utf8')
+ok('scheduler.l4_uses_same_event_pipeline',
+  l4Boot.includes('createAnimationScheduler') &&
+  l4Boot.includes('scheduler.enqueueEvent(event)') &&
+  l4Boot.includes('!event.replay') &&
+  l4Css.includes('.scheduler-trace-highlight') &&
+  l4Css.includes('.scheduler-stage-pulse'),
+  'L4 importiert scheduler.js, filtert Replay und hat eigene CSS-Effekte')
 
 ok('scheduler.priority_hierarchy',
   PRIORITIES.critical > PRIORITIES.completed &&

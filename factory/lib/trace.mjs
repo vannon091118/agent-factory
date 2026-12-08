@@ -81,11 +81,15 @@ export function stream(res, { since = 0 } = {}) {
   const startSince = Math.max(0, Number(since) || 0)
   let lastSentId = startSince
   let closed = false
-  const writeEvent = (ev) => {
+  // Replay und Live sind derselbe Envelope, aber nicht dieselbe Animation:
+  // der Client darf historische Frames nicht erneut abspielen. Das additive
+  // Feld `replay` markiert nur den Zustellweg, nicht das fachliche Ereignis.
+  const writeEvent = (ev, replay = false) => {
     const id = Number(ev?.id || 0)
     if (id > 0 && id <= lastSentId) return
     if (id > 0) lastSentId = id
-    if (!closed) res.write(`${id > 0 ? `id: ${id}\n` : ''}data: ${JSON.stringify(ev)}\n\n`)
+    const payload = replay ? { ...ev, replay: true } : ev
+    if (!closed) res.write(`${id > 0 ? `id: ${id}\n` : ''}data: ${JSON.stringify(payload)}\n\n`)
   }
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
@@ -104,7 +108,7 @@ export function stream(res, { since = 0 } = {}) {
       while (sent < REPLAY_MAX) {
         const batch = readEvents(REPLAY_BATCH, cursor)
         if (!batch.length) break
-        for (const ev of batch) writeEvent(ev)
+        for (const ev of batch) writeEvent(ev, true)
         cursor = Number(batch[batch.length - 1].id)
         sent += batch.length
         if (batch.length < REPLAY_BATCH) break
@@ -122,7 +126,7 @@ export function stream(res, { since = 0 } = {}) {
   // Live-Ereignisse erst nach dem Replay registrieren: `stream` laeuft
   // vollstaendig synchron, zwischen Replay und `bus.on` kann nichts emittiert
   // werden. Ein Puffer fuer "waehrend des Replays" waere toter Code.
-  bus.on('event', writeEvent)
+  bus.on('event', (ev) => writeEvent(ev, false))
   // Herzschlag als benannter Frame, nicht als SSE-Kommentar: `: ping` sieht
   // EventSource nie, ein offener, aber ruhiger Stream wuerde im Client
   // faelschlich "veraltet" — und ohne neues Ereignis nie wieder "live".
