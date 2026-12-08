@@ -362,7 +362,7 @@ const ANKER = [
   ['factory/lib/job-queue.mjs', 24, 'export function configureJobQueue('],
   ['factory/lib/orchestrator/api.mjs', 27, 'export function configureApi('],
   ['factory/lib/patcher/apply.mjs', 14, 'export function applyBundle('],
-  ['factory/lib/patcher/apply.mjs', 157, 'export function verifyBundle('],
+  ['factory/lib/patcher/apply.mjs', 160, 'export function verifyBundle('],
   // suites.mjs wird ueber Inhaltsmarker verankert, nicht ueber Zeilennummern:
   // ein Marker muss genau einmal vorkommen. Umsortieren, Einruecken oder ein
   // mehrzeiliger Eintrag darf die Doku damit nicht mehr rot machen; ein
