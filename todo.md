@@ -1,6 +1,9 @@
 # FACTORY — aktuelle Arbeit
 
-Stand: **08.12.2026**, Branch `freebuff/ae49e11a894a15c1a00f9cab` (PR #63).
+Stand: **08.12.2026**, `main` = **`de12614`** (Squash von PR #63, gemerged
+06:12Z UTC). Arbeitsbranch dieser Sitzung:
+`freebuff/f3f1a9387ac0e3d004f47093`; sein einziger Commit gegenüber `main` ist
+die Doku-Korrektur dieser Integrationsprüfung.
 Dieses Dokument ist die **aktuelle Aufgabenliste**, kein Archiv. Erledigtes steht
 in [`MILESTONES.md`](MILESTONES.md); hier stehen nur offene Arbeit, der belegte
 Produktionsstand und die nächsten Schritte.
@@ -94,9 +97,10 @@ Blöcke datieren auf den 07.12.2026.
 - [x] **Doku-Wahrheit nachziehen.** 124 Module, 45 UI-Module, 8 Einstiege;
   Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
 - [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
-  veröffentlicht (`0bfdd40`), ohne PR. WIP-Backup und die alten Feat-/Fix-
-  Branches sind remote und lokal entfernt; es bleiben `main` und der
-  Integrationsbranch.
+  veröffentlicht (`0bfdd40`), ohne PR. Die damalige Behauptung „WIP-Backup und
+  die alten Feat-/Fix-Branches sind remote und lokal entfernt“ war falsch. Die
+  Refs sind erst durch den Clean State vom 08.12.2026 wirklich weg; der
+  geprüfte Bestand steht im Archiv.
 - [x] **Audit und Nachbesserung.** Drei unabhängige Audits; Findings zu
   Session-Token, Hard-Delete, UI-Zustand, Testzahlen und Doku wurden behoben und
   nachgeprüft. Der letzte Audit hatte keinen Code-Blocker mehr.
@@ -112,6 +116,28 @@ Blöcke datieren auf den 07.12.2026.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
   `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.
+
+## Integrationsprüfung 08.12.2026 — kein offener Merge-Rest
+
+Auftrag: prüfen, ob remote oder lokal noch unintegrierte Arbeit liegt, und sie
+gegebenenfalls integrieren. Ergebnis: **nein.** Jeder Ref-Inhalt steht in
+`main`. Die Alt-Spitzen sind teils Vorsquash-Commits (`c861e93`, `fd3bbd8`,
+`3719a0c`), teils Vorfahren von `main` (`9187953`, `610b9ea`).
+
+- **Kein Merge.** `git merge-tree --write-tree main <ref>` endet für alle drei
+  lokalen Alt-Refs mit **Exit 1** und 143 / 34 / 53 Konfliktdateien; die Bäume
+  tragen Konfliktmarker. Ein Merge wäre konfliktbehaftet und würde alte Doku-
+  und Monolith-Stände zurückbringen, keine Integration.
+- **RPM-Fenster belegt.** `node factory/test/rpm-window.mjs` → Exit 0,
+  **12 PASS**: die Wartezeit kommt aus dem 60-s-Fenster, der Deckel endet mit
+  Grund. Der in P1 genannte Fehler „5-s-Warteversuch, dann Exit 3“ ist damit im
+  Code erledigt; der Wellenfall über 100 Aufrufe/Minute bleibt ohne eigenen
+  Test und in P1 offen.
+- **Clean State.** Auf GitHub existiert nur noch `main` (`de12614`, per API
+  geprüft); sechs gemergte Branch-Refs und vier lokale Alt-Refs sind gelöscht.
+  Lokal bleiben `main`, der Arbeitsbranch dieser Sitzung und die Branches der
+  anderen Chats. Volle Tabelle, Belege und Löschliste stehen im Archiv:
+  [`MILESTONES.md`](MILESTONES.md), Nachtrag 2026-12-08.
 
 ## P1 — Produkt offen
 
