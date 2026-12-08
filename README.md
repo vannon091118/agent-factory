@@ -103,7 +103,7 @@ Weil ein Chat mit einer Rollenbeschreibung noch keine Runtime ist. Wenn du eine 
 
 ### Und woher weiß ich, dass das stimmt?
 
-Aus diesem README: gar nicht. Prosa ist kein Beleg, auch keine gut formulierte. Der Beleg ist der lokale Lauf: `npm test`, die Architektur-Anker, die Evidenz unter `docs/audits/`, und die Zahlen-CSV mit ihrem datumsechten Stand. Das schnelle Gate ist der Einstieg; die Tiefenabnahme ist derzeit rot und steht mit Beleg in [`todo.md`](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot — dafür gibt es das Gate. „Fertig“ bleibt ein Status; der Beweis ist eine andere Datei.
+Aus diesem README: gar nicht. Prosa ist kein Beleg, auch keine gut formulierte. Der Beleg ist der lokale Lauf: `npm test`, die Architektur-Anker, die Evidenz unter `docs/audits/`, und die Zahlen-CSV mit ihrem datumsechten Stand. Das schnelle Gate ist der Einstieg; [die Tiefenabnahme](docs/SYSTEMBESCHREIBUNG.md#was-ist-das-tiefen-gate) ist derzeit rot und steht mit Beleg in [`todo.md`](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot — dafür gibt es das Gate. „Fertig“ bleibt ein Status; der Beweis ist eine andere Datei.
 
 ### Beim Starten kommt ein Fehler — was mache ich falsch?
 

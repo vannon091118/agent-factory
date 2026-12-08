@@ -18,6 +18,17 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10b — 2026-12-08 — Tiefen-Gate erklärt, Docker optional
+
+- **Tiefen-Gate benannt:** `npm run test:deep` fährt alle registrierten nativen
+  Suiten (Gate- plus Tiefen-Teile) und ist die Release-Abnahme; `npm test`
+  bleibt das schnelle Alltagsgate. Die drei aktuell roten Teile stehen mit
+  Beleg in `todo.md`.
+- **Docker ist optional:** kein Gate und kein Tiefenlauf startet Container;
+  `npm run test:docker:all` ist eine eigene Abnahme, ohne Daemon `SKIP`.
+- **Todo und Roadmap nachgezogen:** der offene Testlauf nennt Docker nicht mehr
+  als fehlende Prüfung; die Roadmap führt Docker als optionale Betriebsart.
+
 ## 0.0.10 — 2026-12-08 — Doku-Kanon und Zahlen-CSV
 
 - **Doku-Landkarte:** `docs/DOKU.md` besitzt jetzt die Pflichtreihenfolge,

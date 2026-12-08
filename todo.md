@@ -16,7 +16,8 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
 
 ## P0 — Gate und Integration
 
-- [ ] **Tiefen-Gate auf `main` rot.** `prompt-plan` fällt an
+- [ ] **Tiefen-Gate (`npm run test:deep`, alle nativen Suiten) auf `main`
+  rot.** `prompt-plan` fällt an
   `BASELINE_SHA256` (Exit 1, 10/1), `ui-errors` an transliterierten Umlauten
   (Exit 1, 6/7); `responsive` prüft 15 Checks gegen `EXPECTED.responsive = 13`.
   Abnahme: beide Suiten Exit 0, Sollwert = echte Zahl, `test:deep` grün.
@@ -86,8 +87,10 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
   `beweis.jpg` sind nur per README-Referenz vorhanden und werden nicht auf
   Existenz geprüft.
 - [ ] **Voller `npm test`-Lauf fehlt für diesen Stand.** In diesem Turn lief nur
-  `npm run test:docs`; `npm test`, `test:deep`, Docker und Provider-Pfade sind
-  nicht erneut gefahren. Das Tiefen-Gate ist ohnehin rot (siehe P0).
+  `npm run test:docs`; `npm test`, `test:deep` und Provider-Pfade sind nicht
+  erneut gefahren. Das Tiefen-Gate ist ohnehin rot (siehe P0). Docker ist
+  optional und kein Abnahmekriterium: `npm test` und `test:deep` überspringen
+  Containerfälle bewusst mit `SKIP`.
 - [ ] **`MILESTONES.md`-Kopf nennt das Dokument „retrospektive Roadmap“.** Die
   Roadmap ist jetzt `docs/ROADMAP.md`; der Kopf muss noch auf „Tiefenarchiv“
   umgestellt werden, ohne die historischen Abschnitte anzufassen.
@@ -100,6 +103,8 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
 
 - Kein Haken ohne Lauf. Ein Build ist kein Browserbeweis, ein Stub kein
   Providerbeweis, ein Exit 0 kein Nachweis für ungetestete Pfade.
+- Docker ist optional. Kein Gate, keine Etappe und kein Punkt dieser Liste
+  verlangt einen Containerlauf; ohne Daemon bleibt die Abnahme `SKIP`.
 - Keine erfundene Aktivität in der UI. Was leer ist, bleibt leer.
 - Keine Secrets in Commits, Logs oder Markdown. NVIDIA-Zugänge bleiben in
   `.agents` beziehungsweise der lokalen Umgebung.

@@ -433,7 +433,7 @@ npm run pipeline:docker               # Container bauen, starten, Pipeline fahre
 npm run hooks:install                 # lokale Hooks aktivieren
 ```
 
-`npm test` fährt zuerst die Suiten mit `gate: true` aus
+`npm test` ist das **schnelle Gate**: Es fährt die Suiten mit `gate: true` aus
 `factory/test/suites.mjs` in einem begrenzten Worker-Pool (auf Windows
 standardmäßig zwei Starter, sonst vier). Danach laufen die als `separated`
 markierten Kerntests — Mission, lokales Release, Progression — seriell und ohne
@@ -442,12 +442,30 @@ fährt genau diesen Block allein. Zeitüberschreitungen und ein gerissenes
 Pool-Budget werden namentlich als Fehler benannt. Was nicht Teil des Gates ist,
 wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
 
-`npm run test:deep` führt die ausführlichere native Tiefenabnahme aus. Die
-Workspace-Registry-Suite ist dort als Deep-Teil registriert; das schnelle
-`npm test` bleibt unverändert. Browser-E2E ist getrennt und läuft über
-`npm run test:e2e`; mit `npm run test:deep:e2e` wird es ausdrücklich
-aufgenommen. Docker-Nutzerfälle benötigen eine verfügbare Docker-Umgebung. Der
-Gewichts-Benchmark ist eine echte Probe, kein synthetischer Test.
+### Was ist das Tiefen-Gate?
+
+`npm run test:deep` ist derselbe Runner mit `--deep`: Er fährt **alle**
+registrierten nativen Suiten, also die Gate-Teile plus die langsameren
+Tiefen-Teile (`prompt-plan`, `ui-errors`, `responsive`, Registry, Rotation und
+die Selbsttests). Die als `separated` markierten Kerntests stecken dort bereits
+im Pool; der 60-Sekunden-Deckel des Alltagsgates gilt nicht. Browser-E2E läuft
+nur mit `--e2e` mit (`npm run test:deep:e2e`), Docker nie.
+
+Das Tiefen-Gate ist die **Abnahme für einen Release**, nicht der Befehl für
+jeden Zwischenstand: Es dauert länger, braucht Chromium für die UI-Teile und
+prüft die Registry-Untergrenze. Derzeit rot sind `prompt-plan` (Baseline-Hash),
+`ui-errors` (Umlaut-Transliteration) und `responsive` (Sollwert 13 gegen 15
+geschriebene Checks); die Belege und Abnahmebedingungen stehen in
+[`todo.md`](../todo.md).
+
+### Docker ist optional
+
+Docker-Fälle sind eine eigene Abnahme (`npm run test:docker:all` bzw.
+`--docker`), kein Bestandteil von `npm test` oder `test:deep`. Ohne
+Docker-Daemon meldet der Lauf `SKIP docker_e2e`; das ist kein Fehlschlag und
+kein offener Punkt. Wer Container prüfen will, startet sie bewusst; wer sie
+nicht braucht, lässt sie aus. Der Gewichts-Benchmark ist ebenfalls eine echte,
+optionale Probe.
 
 Der vorgeschaltete Doku-Check prüft Architekturangaben, Modulzahlen,
 UI-Module, Importbeziehungen, Zeilenanker, den Messblock und den Doku-Kanon.
