@@ -17,7 +17,7 @@ Fantasy-Register, **drei Merkmale je Gesicht**, sechs Zustände je Kernfigur
 >
 > **Die Zustandsbilder sind im neuen Cast gezogen.** `states/` zeigt dieselben
 > Gesichter wie der Pool; Idle ist das Produktionsporträt, die anderen fünf
-> Zustände sind eigene Fassungen derselben Figur. Tafeln und Sheets sind daraus
+> Zustände sind eigene Fassungen derselben Figur. Das Animations-Sheet ist daraus
 > neu gebaut. Die Bühnen-Assets (Räume, Freisteller, Requisiten) liegen daneben
 > in `factory/ui/` und sind im Labor verdrahtet.
 
@@ -29,13 +29,15 @@ docs/agent-assets/
   lab.css               eigenes Blatt, wird nie vom Leitstand geladen
   lab.js                liest nur Manifest und PNGs; kein Daemon, kein SVG
   manifest.js           eine Wahrheit für Pfade, Rechtecke, Zustände, Trigger
-  build.mjs             Import der Rohbilder, Zustandstafeln, Animations-Sheets
+  build.mjs             Import der Rohbilder, Animations-Sheets
   states/               30 Zustandsbilder, 384 px, PNG (Quelle der Wahrheit)
-  sheets/               5 Zustandstafeln (784×524), 5 Animations-Sheets (660×332)
+  sheets/               5 Animations-Sheets (660×332)
 ```
 
-Die Zustandsbilder sind die Quelle. Tafeln und Sheets sind daraus abgeleitet und
-lassen sich jederzeit neu bauen.
+Die Zustandsbilder sind die Quelle. Das Animations-Sheet ist daraus abgeleitet und
+lässt sich jederzeit neu bauen. Eine Zustandstafel gab es zwischendurch als
+Raster derselben sechs Dateien — sie hat niemand geladen und ist entfallen;
+`lab.js` zeigt die Zustände einzeln.
 
 Die **Produktionsporträts** liegen neben dem UI als `factory/ui/agent-<id>.png`
 (384 px, 30 Stück); `factory/ui/cast.js` ist die einzige Zuordnung. Alle 30 sind

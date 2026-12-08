@@ -18,6 +18,24 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10f — 2026-12-08 — Ballast raus: 9,57 MB ohne Verlust
+
+- **Toter Ton:** `factory/Media/Audio/Rain_on_the_Page.mp3` (4,18 MB) ist
+  gelöscht. Kein Modul, kein Test, keine Doku und kein HTML nannte die Datei;
+  sie lag seit dem ersten Aufbau im Baum und hat nie gespielt.
+- **Zustandstafeln entfernt:** die fünf `sheets/<figur>-states.png` (0,86 MB)
+  waren ein 3-×-2-Raster derselben sechs Dateien aus `states/` und wurden von
+  keiner Seite geladen — `lab.js` zeigt die Zustände einzeln. Die Erzeugung in
+  `build.mjs`, das Rechteck in `manifest.js`, der Zähler im Labor und die
+  README-Zeile sind mitgegangen; das Animations-Sheet bleibt, es ist verdrahtet.
+- **Doppelte Review-Belege:** `ui-stage-proof2.png` (0,68 MB) und drei
+  Morgen-Varianten des Raums (`10-`, `20-`, `30-room-…`, 3,98 MB) waren
+  unreferenzierte Zwischenstände; die finale Fassung `31-room-morning-final.png`
+  und die drei in der Doku genannten `31/32/33-prod-room*` bleiben.
+- **Gemessen:** 9,57 MB weniger im Arbeitsbaum, keine Abhängigkeit, kein Test
+  gelockert. Die Prüfungen bleiben grün; der Banner- und Doku-Check sehen die
+  Löschungen, weil sie auf Existenz und Verweise prüfen.
+
 ## 0.0.10e — 2026-12-08 — Kapitel-Banner mit der Besetzung
 
 - **Figuren statt Platzhalter:** Die drei Kapitel-Trenner zeigen jetzt die
