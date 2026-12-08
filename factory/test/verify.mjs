@@ -101,7 +101,9 @@ let failed = false
 // Tiefenabnahme: ausdruecklich angefordert, nie Teil des 60-s-Gates.
 const deep = argv.includes('--deep') || process.env.FACTORY_TEST_DEEP === '1'
 const separatedFlag = argv.includes('--separated')
-if (separatedFlag && (deep || argv.includes('--docker') || argv.includes('--docker-only'))) {
+const wantsDocker = argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
+const dockerOnly = argv.includes('--docker-only')
+if (separatedFlag && (deep || wantsDocker || dockerOnly)) {
   console.error('`--separated` laesst sich nicht mit `--deep`, `--docker` oder `--docker-only` kombinieren.')
   process.exit(1)
 }
@@ -145,9 +147,6 @@ if (e2eIncluded && !deep) {
 // Startzeit des Gates fuer das Gesamtbudget. Nur der Gate-Lauf wird gemessen.
 const START_MS = Date.now()
 const budgetBreaches = []
-const wantsDocker = argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
-// Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
-const dockerOnly = argv.includes('--docker-only')
 // Fuer die Zusammenfassung zaehlt jeder Docker-Modus, auch der reine.
 const ranDocker = wantsDocker || dockerOnly
 // Was in diesem Lauf absichtlich nicht dran war, heisst `skip` und nicht `0`:

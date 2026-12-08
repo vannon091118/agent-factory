@@ -1,6 +1,6 @@
 # FACTORY — aktuelle Arbeit
 
-Stand: **07.12.2026**, Branch `integration/legacy-factory-migration-2026-12-07`.
+Stand: **08.12.2026**, `main` nach dem Merge von #64.
 Dieses Dokument ist die **aktuelle Aufgabenliste**, kein Archiv. Erledigtes steht
 in [`MILESTONES.md`](MILESTONES.md); hier stehen nur offene Arbeit, der belegte
 Produktionsstand und die nächsten Schritte.
@@ -24,7 +24,7 @@ Blöcke datieren auf den 07.12.2026.
 | `0.0.6` | Skill-Spezialisierungen | Design-/Engine-/QA-/Orchestrator-/Atomizer-/Compressor-Kataloge, Telemetrie, Sanitizer | `npm run test:skills-specialization` — 3/3 auf dem Branch |
 | `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool, `/api/guild` | `npm run test:guild` — 35/35; `test:progression` 27/27 |
 | `0.0.8` | Modularer Server | Routen in `server/routes/*`, Session-/Freigabe-/Contract-/Reasoning-Routen portiert, kein Monolith | Gate und statischer Import-Check auf dem Integrationsbranch |
-| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 361/361 in 39–44 s |
+| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 361/361, Wandzeiten im Messblock |
 
 > Die Nachweise für `0.0.2` bis `0.0.6` wurden nach dem Integrationsmerge auf
 > dem Branch wiederholt: Session-Lifecycle, Reasoning, Key-Pool,
@@ -45,7 +45,7 @@ Blöcke datieren auf den 07.12.2026.
   `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
   `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
   `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
-  **361/361 PASS in 39–44 s**. Zahlen sind aus diesen Läufen, nicht aus dem WIP.
+  **361/361 PASS**. Wandzeiten stehen im Messblock, nicht als Momentaufnahme hier.
 - [x] **Doku-Wahrheit nachziehen.** 119 Module, 45 UI-Module, 5 Einstiege;
   Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
 - [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
@@ -62,8 +62,8 @@ Blöcke datieren auf den 07.12.2026.
   unter 60 s. Die drei schweren Kerntests (`mission`, `releaseLocal`,
   `progression`) laufen seit dem 08.12.2026 als **separierter** serieller
   Block danach, ohne Wanduhr, aber mit denselben Erwartungen und im selben
-  Gate. Auf Windows/FX-6300: **61,3 s gesamt, 361/361 PASS, 0 FAIL,
-  0 not_run**; der separierte Block allein: 48,6 s.
+  Gate. Auf Windows/FX-6300: **361/361 PASS, 0 FAIL, 0 not_run**; Wandzeiten
+  und der separierte Anteil stehen ausschließlich im Messblock.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
   `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.

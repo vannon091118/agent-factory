@@ -1717,7 +1717,8 @@ Daemon-Kindprozesse. `mission` war mit 30/30 grün, brauchte aber 56,9 s.
 - [x] **Windows-Prozessstart getrennt behandelt.** Default 2 statt 4 Starter
   unter Windows; ein leerer Prozessstart mit `0xC0000142` bekommt genau einen
   zweiten Versuch. Ein roter Test oder Timeout wird nie wiederholt.
-- [x] **Abnahme auf diesem Host:** zwei `npm test`-Läufe, beide Exit 0 mit
+- [x] **Abnahme auf diesem Host:** alle `npm test`-Läufe nach der Änderung,
+  jeder Exit 0 mit
   **361/361 PASS, 0 FAIL, 0 not_run**; die Wand- und Einzelzeiten stehen
   ausschließlich im Messblock `docs/audits/testkette/runner-messung.md`.
   `npm run test:separated` lief 78/78; mit einer absichtlich veralteten Marke nennt der Lauf den
