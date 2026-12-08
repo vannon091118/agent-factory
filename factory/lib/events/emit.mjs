@@ -21,6 +21,10 @@ const IDENTITY_FIELDS = [
   // Zwei Eskalationen derselben Mission (nach resolve erneut) sind zwei
   // Vorgaenge. Ohne die ID kollidiert die zweite mit der ersten.
   'escalationId',
+  // Audit-Aktionen derselben Session (archive/restore/delete) sind eigene
+  // Vorgaenge; ohne diese ID wuerde ein zweiter Restore am Dedupe-Key
+  // verschwinden und die Spur waere nicht nachvollziehbar.
+  'auditId',
 ]
 const TEXT_FIELDS = ['body', 'text', 'content']
 

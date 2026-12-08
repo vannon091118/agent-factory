@@ -212,6 +212,13 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   gewichtete Notizen sofort. Der normale Jobpfad kappt nur den Digest pro Turn
   gegen dieselbe Capability, damit ein kurzer kleiner Fallback die persistenten
   Notizen nicht dauerhaft löscht.
+  `archiveSession()` setzt `archived_at` und die einzige Löschfrist `purge_after`
+  (API-Alias `expiresAt`) auf 30 Tage. `close` ist nur noch ein Alias dafür;
+  `restoreSession()` macht das Archiv wieder aktiv, `deleteSession()` löscht es
+  hart, ohne Workspace- oder Projektdateien anzufassen. Fällige Archive werden
+  beim Start, im Manager-Heartbeat und zusätzlich durch einen stündlichen
+  Daemon-Sweep entfernt; ein nie terminal gewordener Legacy-Job hält den
+  Sweep nicht auf.
   `config.batch` steuert die Aufteilung: viele kleine Kontextsammler, wenige Denker, kleine
   Editor-Slices und mehrere Reviewer. `POST /api/sessions/:id/swarm` legt diese Jobs an;
   mit `role:"orchestrator"`, `orchestrator:true` oder `hierarchical:true` wird stattdessen
@@ -292,9 +299,13 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `GET /api/model-scores?scope=` | gelernte Qualitäts-/Verfügbarkeitsvektoren je Provider/Modell |
 | `GET /api/capabilities?provider=&model=` | persistenter Capability-Snapshot mit Quelle, Trust, Ablauf und Unknown-Feldern |
 | `POST /api/capabilities/refresh` | `{provider}` — offizielle `/models`-Metadaten einlesen und nur gemeldete Felder persistieren |
-| `GET/POST /api/sessions` | Sessions mit Projekt, Budget, Notiz- und Jobzahl / neue Session |
+| `GET/POST /api/sessions` | Sessions mit Projekt, Budget, Notiz-/Jobzahl, `archivedAt` und `expiresAt` / neue Session |
 | `GET /api/sessions/:id` | Session plus aktueller, budgetierter Digest |
-| `POST /api/sessions/:id/close` | Session schließen (Notizen bleiben) |
+| `GET /api/sessions/retention` | Aufbewahrungsfrist in Tagen (`retentionDays`) |
+| `POST /api/sessions/:id/close` | Session archivieren (Alias für `/archive`) |
+| `POST /api/sessions/:id/archive` | Session mit `archivedAt`/`expiresAt` archivieren; aktive Jobs blockieren |
+| `POST /api/sessions/:id/restore` | Archivierte Session wieder aktivieren und die Frist löschen |
+| `DELETE /api/sessions/:id` | Session samt Verlauf, Notizen und Jobs endgültig löschen; Workspace bleibt |
 | `POST /api/sessions/:id/swarm` | Batch aus `{goal, collectors?, thinkers?, editors?, reviewers?}` oder `{goal, role:"orchestrator"}` / `{goal, orchestrator:true}` / `{goal, hierarchical:true}` für den persistenten Orchestrator-Pfad |
 | `GET/POST /api/missions` | autonome Missionen lesen / `{goal, sessionId}` starten |
 | `GET /api/missions/:id` | Stufen, Job-IDs, Scope-Revision, Berichte und Release-Gate (`awaiting_release`) |
@@ -321,7 +332,10 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/patches/apply` | `{id, plan}` — wendet genau den geplanten Stand an; abweichender Fingerabdruck → `409 stale_plan` |
 | `GET /api/events` | SSE-Livestream |
 | `GET /api/routing` | RPM, gelerntes Limit, Cooldown, Latenz je Key |
-| `GET /api/workspaces` | erlaubte Workspaces (read-only oder explizit `|rw`); nur Name/Label/Status, kein Host-Pfad |
+| `GET /api/workspaces` | erlaubte Workspaces aus Env und UI-Registry; nur Name/Label/Modus/Quelle, kein Host-Pfad |
+| `GET /api/workspaces/browse?path=` | Ordnerbaum für die explizite Auswahl; liefert Verzeichnisnamen, keine Dateien |
+| `POST /api/workspaces` | `{name, path, readOnly, confirm, confirmWritable?}` — realpath-validierte Registrierung; Default read-only |
+| `DELETE /api/workspaces/:id` | entfernt nur einen Registry-Eintrag; Env-Einträge und Ordner bleiben unberührt |
 | `GET /api/roles` | verfügbare Rollen, inklusive `atomizer` und `dynamic` |
 | `POST /api/roles` | `{role, prompt?, from?}` — Rolle einwechseln (409 wenn vorhanden) |
 | `DELETE /api/roles/:role` | dynamisch eingewechselte Rolle entfernen |
@@ -585,16 +599,40 @@ deaktivierte UI-Option im Browser. So bleibt die Fünf-Fall-Rotation unveränder
 `npm run test:docker:only` fährt nur die Containerfälle, ohne den nativen Block zu
 wiederholen.
 
-Workspaces sind serverseitig auf `FACTORY_WORKSPACES` (Name=Container-Pfad,
-newline/semicolon-getrennt) begrenzt. Jeder Eintrag muss ein existierendes Verzeichnis
-und einen nachweisbaren Modus haben; ohne Suffix gilt read-only, mit `|rw` ist der Mount
-explizit schreibbar. Die API akzeptiert nur den Namen, nie einen Pfad. Der Default `W`
+Workspaces haben zwei Quellen: `FACTORY_WORKSPACES` (Name=Container-Pfad,
+newline/semicolon-getrennt) und die UI-Registry. Env-Einträge sind unveränderlich;
+ohne Suffix gelten sie als read-only und werden nur aktiviert, wenn der Mount
+nachweislich read-only ist. Fehlt diese Nachweisquelle auf dem Host, bleibt der Eintrag
+inaktiv, statt still schreibbar zu werden. Mit `|rw` gilt er als explizit schreibbar. Der Default `W`
 wird über `${FACTORY_WORKSPACE_W_DIR:-./workspaces/W}` read-only nach `/workspaces/W`
 gemountet; `E` über `${FACTORY_EDIT_WORKSPACE_DIR:-./workspaces/edit}` schreibbar nach
-`/workspaces/edit` und mit `|rw` registriert.
+`/workspaces/edit` und mit `|rw` registriert. Auf Windows gibt es keine
+`/proc/self/mountinfo`; dort gilt für read-only Env-Einträge die logische
+`readOnly`-Grenze, ein explizit beschreibbarer Mount wird weiterhin abgelehnt.
+
+Die Sidebar öffnet für neue Workspaces einen serverseitigen Ordnerbaum. Auswahl und
+Registrierung sind zwei Schritte: erst Ordner wählen, dann Name und Modus bestätigen.
+Der Server löst den Pfad per `realpath` auf, verlangt ein existierendes Verzeichnis,
+lehnt Dateisystemwurzel, geschützte interne Pfade und einen bereits unter anderem Namen
+registrierten realen Ordner ab und schreibt die Registry in `meta`
+(`workspaces.registry.v1`). Der Ordnerbaum wird asynchron gelesen, damit langsame Netz-
+oder OneDrive-Pfade den Daemon-Eventloop nicht blockieren. Die Root-Prüfung für Listen
+und Jobs ist kurz gecacht, damit Status-Polls dieselben Pfade nicht ständig neu
+auflösen; ein kalter toter Netzwerkpfad kann den ersten Aufruf weiterhin blockieren.
+`readOnly` ist der Default;
+Schreibzugriff muss gesondert bestätigt werden und wird bei einem nachgewiesenen
+read-only-Mount abgelehnt. Die Modi gelten pro Workspace, nicht hierarchisch: ein
+schreibbarer Eltern-Root bleibt für seine eigene Session schreibbar, auch wenn darunter
+ein read-only Workspace registriert ist. Wer den Baum schützen will, registriert keinen
+schreibbaren Eltern-Root.
+Ein Drag-and-drop-Ordner kann je nach Browser nur den Namen liefern; dann öffnet die
+UI den Ordnerbaum, statt einen Host-Pfad zu erfinden. Ein `file://`-Pfad wird übernommen,
+wenn der Browser ihn liefert.
 `GET /api/workspaces` liefert bei leerer Konfiguration den festen, host-pfadfreien
 `reasonCode: "keine_konfiguration"`; nicht nutzbare Einzeleintraege tragen ihren
-eigenen festen Grund (`nicht_erreichbar`, `nicht_read_only` usw.).
+eigenen festen Grund (`nicht_erreichbar`, `nicht_read_only` usw.). Registrierte Einträge
+tragen `source: "registry"` und `removable: true`; Env-Einträge bleiben `source: "env"`.
+Die Listen-API gibt weiterhin keinen Root aus.
 `FACTORY_DOCKER_E2E_LIVE=1` nutzt NVIDIA aus `factory/.env`; der Key geht nur über die
 Compose-Prozessumgebung, nicht in die Override-Datei. Akzeptiert wird im Live-Modus ein
 formal gültiger `partial`-Contract; der UI-Fall braucht
@@ -622,6 +660,10 @@ Notizen (wichtige überleben), den harten Prompt-Deckel und dass `orchestrator` 
 existiert sowie Pfad-/Dateinamen auf `orchestrator` kanonisiert werden. Danach startet
 `session-api.mjs` einen echten Daemon und prüft Session-CRUD, Digest, Batch-Start,
 Job-Zuordnung, geschlossene Sessions (400/409) und die Notiz nach dem Lauf per HTTP.
+`npm run test:session-lifecycle` prüft den Lifecycle direkt: `closed`-Metadaten,
+30-Tage-Frist, Restore, aktive-Job-Sperre, Altbestands-Reparatur,
+Hart-Löschung ohne Workspace-Anfassen, Legacy-Job-Sperre, Frist- und
+Datumswert-Reparatur, Restore-Trace und Hart-Purge eines faelligen Archivs mit haengendem Legacy-Job (28 Checks).
 
 `npm run test:capabilities` prüft die Registry separat: bekannte Context-/Output-
 Werte, Input-Ableitung, `unknown`/`null` statt Infinity, abgelaufene Profile,

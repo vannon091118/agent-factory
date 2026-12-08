@@ -324,12 +324,6 @@ Für Browser-E2E-Tests wird Chromium einmalig installiert:
 npm run test:ui:install
 ```
 
-Unter Windows kann Git bei langen Dateinamen unter `factory/ui/Target_version/` eine entsprechende Konfiguration benötigen:
-
-```bash
-git config core.longpaths true
-```
-
 Provider-Keys gehören in lokale Konfiguration oder Secret-Dateien, nicht in Git.
 
 ### Docker-Betrieb
@@ -356,11 +350,11 @@ Die Oberfläche ist der operative Blick auf die Runtime. Sie ist kein separates 
 
 Die Oberfläche fragt Status und Trace per Polling ab. Modellantworten streamen nicht Token für Token. Der Job läuft asynchron, du kannst ihm beim Arbeiten zusehen. Wie einem Drucker. Nur mit mehr Meinungen.
 
+Die linke Sidebar ist die Workspace-Verwaltung, nicht nur eine Auswahlliste. Das Plus öffnet den Registrierungsdialog: Ordner im serverseitigen Baum wählen, Name und Modus prüfen, ausdrücklich bestätigen. Ein per Drag-and-drop gelieferter `file://`-Pfad wird übernommen; liefert der Browser nur den Ordnernamen, öffnet die UI den Baum statt einen Host-Pfad zu erfinden. Env-Workspaces aus `FACTORY_WORKSPACES` bleiben unveränderlich, registrierte Workspaces lassen sich entfernen. Der Schreibmodus ist standardmäßig aus und muss separat bestätigt werden. Die Registrierung lebt im L4-Leitstand; der Klassik-Leitstand unter `/klassik` bleibt bewusst Auswahl-only.
+
 Das visuelle Leitmotiv ist eine warme, dunkle Werkstatt. Espresso- und Walnusstöne bilden die Fläche; Papierweiß trägt Text und Daten. Limone markiert ausschließlich lebendige Zustände, Bernstein Warnungen und Rot Abbrüche. Typografie, Raster, Haarlinien und Animationen ordnen Informationen, statt sie dekorativ zu überlagern.
 
-<p align="center">
-  <img src="factory/ui/Target_version/FACTORY%20Leitstand_%20Neon-Dashboard.png" alt="FACTORY Leitstand: Agenten, Vorgänge und Betriebsinformationen" width="100%">
-</p>
+Die produktive Oberfläche liegt unter `factory/ui/`; die früheren Design-Mockups aus `Target_version/` sind nicht mehr Teil des Repos.
 
 ### Der Schwarm ist eine Arbeitsansicht
 
@@ -436,6 +430,8 @@ npm run test:separated                # Mission, lokales Release und Progression
 npm run test:e2e                      # kontrollierter Browser-E2E-Lauf
 npm run test:deep:e2e                 # Tiefenabnahme mit ausdrücklich zugeschaltetem E2E
 npm run test:hooks                    # Rollen, Pfade, Werkzeuge und Guards
+npm run test:paths                    # absolute und interne Pfadgrenzen
+npm run test:workspaces               # Workspace-Registry, Duplikate und Browse-Auth (33)
 npm run test:routing                  # Router, Matrix, Persistenz und Live-Pfad
 npm run test:models                   # Modell-Pool, Katalog, Auswahl und Gewicht
 npm run test:models:ui                # Modell-Drawer im DOM-Shim gegen Daemon und Stub
@@ -466,7 +462,7 @@ npm run hooks:install                 # lokalen Pre-Push-Hook aktivieren
 
 `npm test` fährt zuerst die Suiten mit `gate: true` aus `factory/test/suites.mjs` in einem begrenzten Worker-Pool (auf Windows standardmäßig zwei Starter, sonst vier). Danach laufen die als `separated` markierten Kerntests — Mission, lokales Release und Progression — seriell und ohne 60-Sekunden-Wanduhr; ihre Ergebnisse zählen in dasselbe Gate. `npm run test:separated` fährt genau diesen Block allein. Zeitüberschreitungen und ein gerissenes Pool-Budget werden namentlich als Fehler benannt. Was nicht Teil des Gates ist, wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
 
-`npm run test:deep` führt die ausführlichere native Tiefenabnahme aus. Browser-E2E ist davon getrennt und läuft über `npm run test:e2e`; mit `npm run test:deep:e2e` wird es ausdrücklich in die Tiefenabnahme aufgenommen. Docker-Nutzerfälle benötigen eine verfügbare Docker-Umgebung. Der Gewichts-Benchmark ist eine echte Probe und kein rein synthetischer Test.
+`npm run test:deep` führt die ausführlichere native Tiefenabnahme aus. Die Workspace-Registry-Suite mit ihren 33 Checks ist dort als Deep-Teil registriert; das schnelle `npm test` bleibt unverändert. Browser-E2E ist davon getrennt und läuft über `npm run test:e2e`; mit `npm run test:deep:e2e` wird es ausdrücklich in die Tiefenabnahme aufgenommen. Docker-Nutzerfälle benötigen eine verfügbare Docker-Umgebung. Der Gewichts-Benchmark ist eine echte Probe und kein rein synthetischer Test. Die Messzahlen in `docs/audits/testkette/metrics.json` bleiben der dokumentierte Lauf vom 07.12.2026; der neue Deep-Teil verändert diesen historischen Lauf nicht.
 
 > **Szene 05 · Das große Wort mit D**
 >

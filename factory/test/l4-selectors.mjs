@@ -4,6 +4,7 @@ import { register } from 'node:module'
 
 register(new URL('./ui-app-loader.mjs', import.meta.url))
 const { deriveLetters, deriveLevelUps, shortText } = await import('../ui/l4-selectors.js')
+const { createStore } = await import('../ui/store.js')
 
 let failed = 0
 const ok = (name, condition, detail = '') => {
@@ -53,6 +54,25 @@ const flat = deriveLevelUps(raised.levels, { roles: { editor: { level: 3 }, thin
 ok('l4.level_same_snapshot_does_not_pop', flat.raised.length === 0)
 const lower = deriveLevelUps(new Map([['editor', 4]]), { roles: { editor: { level: 2 } } })
 ok('l4.level_drop_does_not_pop', lower.raised.length === 0 && lower.levels.get('editor') === 2)
+
+// Retention kann eine ausgewaehlte Session zwischen zwei Polls entfernen.
+// Der Store darf dann nicht mit einer toten ID weiterarbeiten.
+const store = createStore({
+  env: {},
+  apiFn: async (url) => {
+    if (url === '/api/sessions') return { sessions: [] }
+    return {}
+  },
+})
+store.setState({
+  sessions: [{ id: 'session-gone', name: 'weg', state: 'active', project: '' }],
+  selectedSessionId: 'session-gone',
+  optimisticChat: [{ id: 'old', body: 'old' }],
+})
+await store.refreshDomains(['sessions'])
+ok('l4.store_stale_selection_cleared',
+  store.getState().selectedSessionId === '' && store.getState().optimisticChat.length === 0,
+  JSON.stringify({ selected: store.getState().selectedSessionId, chat: store.getState().optimisticChat.length }))
 
 if (failed) {
   console.log(`L4-Ableitungen rot: ${failed} FAIL`)

@@ -6,7 +6,7 @@ import {
   rolesList, registerRole, removeRole, boardState, readThread, fetchThread, scheduleSkillOutjob,
 } from '../../lib/orchestrator.mjs'
 import { trace } from '../../lib/trace.mjs'
-import { getSession } from '../../lib/session-repo.mjs'
+import { assertSessionActive } from '../../lib/session-repo.mjs'
 import { classifyLane, runIntake } from '../../lib/intake.mjs'
 import { agentProgression } from '../../lib/progression.mjs'
 import { fuseAgentSkills, setAgentAutoFuse } from '../../lib/skills.mjs'
@@ -183,9 +183,21 @@ export async function agentRoutes({ req, res, url, route }) {
     const body = await bodyOf(req)
     const sessionId = body.sessionId ?? body.session_id ?? null
     if (sessionId !== null) {
-      const found = typeof sessionId === 'string' && sessionId.trim() ? getSession(sessionId) : null
-      if (!found) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
-      if (found.state !== 'active') throw Object.assign(new Error('Session ist geschlossen'), { code: 'bad_request', feld: 'sessionId' })
+      if (typeof sessionId !== 'string' || !sessionId.trim()) {
+        throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
+      }
+      try {
+        assertSessionActive(sessionId, {
+          missingCode: 'not_found',
+          missingMessage: 'Session unbekannt',
+          inactiveCode: 'bad_request',
+          closedMessage: 'Session ist geschlossen',
+          archivedMessage: 'Session ist geschlossen',
+        })
+      } catch (error) {
+        if (error.sessionGuard) error.feld = 'sessionId'
+        throw error
+      }
     }
     // Der Vertrag akzeptiert beide Schreibweisen; die Laufzeit bekommt genau
     // eine, sonst landet ein snake_case-Auftrag in der falschen Session.

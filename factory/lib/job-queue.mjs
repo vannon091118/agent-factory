@@ -10,7 +10,7 @@ import { get, run, tx } from './db.mjs'
 import { newId, nowIso } from './store.mjs'
 import { trace } from './trace.mjs'
 import { listRoles } from './roles.mjs'
-import { getSession, boundWorkspace } from './session-repo.mjs'
+import { assertSessionActive, boundWorkspace } from './session-repo.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { jobShapeProblem } from './domain/job-input.mjs'
 import { MANAGER_ROLES, WRITE_ROLES } from './domain/hierarchy.mjs'
@@ -33,11 +33,13 @@ function queuedJob({ id = null, role, task, context = '', model, threadId = null
   let cleanWorkspace = ''
   let sessionSkillOutjob = false
   if (sessionId) {
-    const session = getSession(sessionId)
-    if (!session) throw Object.assign(new Error('Session unbekannt'), { code: 'bad_request' })
-    if (session.state !== 'active') {
-      throw Object.assign(new Error('Session ist geschlossen'), { code: 'bad_request' })
-    }
+    const session = assertSessionActive(sessionId, {
+      missingCode: 'bad_request',
+      missingMessage: 'Session unbekannt',
+      inactiveCode: 'bad_request',
+      closedMessage: 'Session ist geschlossen',
+      archivedMessage: 'Session ist geschlossen',
+    })
     sessionSkillOutjob = Boolean(session.skillOutjob)
     // Eine Session ist die Bindung. Ein Job darf sie nicht nachtraeglich auf
     // einen anderen Workspace umbiegen; auch ein leerer Session-Workspace ist

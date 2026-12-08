@@ -4,6 +4,7 @@
 // vollstaendig validiert und danach atomar ueber enqueueBatch geschrieben.
 import { createHash } from 'node:crypto'
 import { get } from './db.mjs'
+import { assertSessionActive } from './session-repo.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 
 // Eine Quelle fuer HIERARCHY/MANAGER_ROLES: dispatch.mjs, der Orchestrator und
@@ -81,9 +82,13 @@ function checkParent(context) {
   if (Number(parent.cancel_requested) === 1) {
     throw new Error('dispatch: Parent-Job ist abgebrochen; keine neuen Kinder')
   }
-  const session = get('SELECT state FROM sessions WHERE id = ?', context.sessionId)
-  if (!session) throw new Error('dispatch: Session unbekannt')
-  if (session.state !== 'active') throw new Error('dispatch: Session ist geschlossen')
+  assertSessionActive(context.sessionId, {
+    missingCode: 'bad_request',
+    missingMessage: 'dispatch: Session unbekannt',
+    inactiveCode: 'bad_request',
+    closedMessage: 'dispatch: Session ist geschlossen',
+    archivedMessage: 'dispatch: Session ist geschlossen',
+  })
   return parent
 }
 

@@ -17,14 +17,14 @@ Blöcke datieren auf den 07.12.2026.
 | Version | Meilenstein | Was im Code liegt | Beleg |
 |---|---|---|---|
 | `0.0.1` | Prerelease | Startpunkt vor der heutigen Serie | historischer Tag, kein Gate |
-| `0.0.2` | Session-Lifecycle & Chat | Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf pro Session | `npm run test:session-lifecycle` — 22/22 auf dem Branch |
+| `0.0.2` | Session-Lifecycle & Chat | Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf pro Session | `npm run test:session-lifecycle` — 29/29 auf dem Branch |
 | `0.0.3` | Factory_tool & Freigaben | Terminal nur nach Freigabe, Grants pro Session/Workspace/`commandKey`, Contract-Anträge, Publish-Block | `session-lifecycle` deckt Freigabe einmal/dauerhaft und Publish-Block ab |
 | `0.0.4` | Adaptive Reasoning-Stufe | Ledger, Stufe pro Job, Heuristik nur als Startwert, Overthinking-Strafe | `npm run test:reasoning` — 6/6 auf dem Branch |
 | `0.0.5` | Key-Pool | mehrere Keys je Provider, Cap 10, einzelne Keys löschen, leere Overlay-Zeile als Sperre; gelernte Key-Zustände werden nach jeder Änderung verworfen | `npm run test:key-pool` — grün; `test:models` 62/62 |
 | `0.0.6` | Skill-Spezialisierungen | Design-/Engine-/QA-/Orchestrator-/Atomizer-/Compressor-Kataloge, Telemetrie, Sanitizer | `npm run test:skills-specialization` — 3/3 auf dem Branch |
 | `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool, `/api/guild` | `npm run test:guild` — 35/35; `test:progression` 27/27 |
 | `0.0.8` | Modularer Server | Routen in `server/routes/*`, Session-/Freigabe-/Contract-/Reasoning-Routen portiert, kein Monolith | Gate und statischer Import-Check auf dem Integrationsbranch |
-| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 124 Module, 45 UI-Module; Gate 377/377, Wandzeiten im Messblock |
+| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 124 Module, 45 UI-Module; Gate 378/378, Wandzeiten im Messblock |
 
 > Die Nachweise für `0.0.2` bis `0.0.6` wurden nach dem Integrationsmerge auf
 > dem Branch wiederholt: Session-Lifecycle, Reasoning, Key-Pool,
@@ -34,9 +34,54 @@ Blöcke datieren auf den 07.12.2026.
 > gelaufen. `0.0.9` beschreibt den gemessenen Integrationsstand, nicht den
 > alten `main`-Stand.
 
+## Mission 08.12.2026 — Audit-Rest abarbeiten
+
+> Scope: die offenen Audit-Punkte aus dem Session-/Workspace-Push. Die
+> P1/P2-Produktroadmap unten ist nicht Teil dieses Auftrags und bleibt offen.
+> Die Änderungen dieser Mission werden mit dem aufgelösten Merge lokal
+> committed; Push und PR sind nicht Teil dieses Auftrags.
+
+- [x] **Session-Lifecycle, Workspace-Registry und Push abschließen.** Archive,
+  Restore, Delete, 30-Tage-Purge, sichtbare Fristen, Mission-/Job-Guards und
+  die Workspace-Registry sind implementiert, getestet und auf dem Branch
+  veröffentlicht (`e7b0786`, `1ed5ba3`, `92929cf`).
+- [x] **Restliche Session-Aktivprüfungen zentralisieren.** `dispatch`,
+  `factory-tool`, `release-service`, Intake-Route und Flow-Validierung nutzen
+  jetzt `assertSessionActive`; Codes, Feldtexte und `feld: 'sessionId'` bleiben
+  kompatibel. `swarm-service` nutzt die objektbasierte Variante
+  `assertSessionObjectActive` auf der injizierten Session; ein DB-Re-Read
+  würde die Service-Grenze und die Tests ohne DB brechen. Der Guard markiert
+  seine Fehler, damit die Flow-Route Infrastrukturfehler nicht als 400
+  verschluckt. Abnahme: `hierarchy` 48/48, `session-api` 38/38,
+  `session-lifecycle` 29/29, `release-local` 22/22, `intake` 54/54.
+- [x] **Session-API-Daemon und Release-Test räumen ihre Prozesse/Tempdaten auf.**
+  Der Session-API-Daemon wird per Windows-`taskkill /T` bzw. POSIX-
+  Prozessgruppe beendet; `release-local` wartet vor `closeDb` auf seine
+  Hintergrundarbeit und entfernt `.release-local` mit Retry. Beleg: zwei
+  aufeinanderfolgende isolierte Gate-Läufe **362/362 PASS**, 0 FAIL,
+  0 not_run (81,3 s / 69,0 s), danach keine `.session-api`-,
+  `.release-local`-, `.hierarchy`- oder `.intake`-Reste und keine isolierten
+  Node-Prozesse.
+- [ ] **Generischer Windows-Runner-Enkelprozess bleibt offen.** Ein normal
+  beendeter Suite-Prozess kann Enkel ohne sicher zuordenbare Parent-PID
+  hinterlassen; die Suiten beenden nur ihre eigenen bekannten Bäume. Dafür
+  fehlt ein Windows Job Object oder ein nativer Wrapper. Das ist fehlende
+  Arbeit, keine Host-Grenze: der Host kann Job Objects, der Runner nutzt sie
+  nicht.
+- [x] **Archivdatum nur noch aus einer Formatter-Quelle.** `fmtArchive()` in
+  `factory/ui/format.js` speist Chronik und Session-Zeile; der lokale
+  `archivedMeta()`-Duplikatpfad ist entfernt. `build:ui`, `l4-selectors`
+  12/12 und `ui-ids` 29/29 grün.
+- [ ] **Echten Pointer-Pfad für Restore/Delete belegen.** DOM/API sind grün;
+  der Preview-Pointer war auf diesem Host global wirkungslos. Ein echter
+  Chromium-/Playwright-Lauf mit Mausklick und Screenshot fehlt. Das hängt an
+  der Preview-Umgebungsgrenze dieses Hosts, nicht an fehlender Produktlogik;
+  die Handler selbst sind über die DOM-/API-Suiten belegt.
+
+
 ## P0 — Integration abschließen
 
-- [x] **Acht Merge-Konflikte echt auflösen, nicht seitenweise überschreiben.**
+- [x] **Drei Merge-Konflikte echt auflösen, nicht seitenweise überschreiben.**
   Server bleibt modular; Session-, Freigabe-, Contract- und Reasoning-Routen
   liegen in den Routenmodulen. Skill-Spezialisierungen liegen in
   `factory/lib/skills/*`, die Barrel-Datei bleibt schlank. Store, Doku-Anker,
@@ -45,7 +90,7 @@ Blöcke datieren auf den 07.12.2026.
   `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
   `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
   `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
-  **377/377 PASS**. Wandzeiten stehen im Messblock, nicht als Momentaufnahme hier.
+  **378/378 PASS**. Wandzeiten stehen im Messblock, nicht als Momentaufnahme hier.
 - [x] **Doku-Wahrheit nachziehen.** 124 Module, 45 UI-Module, 8 Einstiege;
   Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
 - [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
@@ -62,7 +107,7 @@ Blöcke datieren auf den 07.12.2026.
   unter 60 s. Die drei schweren Kerntests (`mission`, `releaseLocal`,
   `progression`) laufen seit dem 08.12.2026 als **separierter** serieller
   Block danach, ohne Wanduhr, aber mit denselben Erwartungen und im selben
-  Gate. Auf Windows/FX-6300: **377/377 PASS, 0 FAIL, 0 not_run**; Wandzeiten
+  Gate. Auf Windows/FX-6300: **378/378 PASS, 0 FAIL, 0 not_run**; Wandzeiten
   und der separierte Anteil stehen ausschließlich im Messblock.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),

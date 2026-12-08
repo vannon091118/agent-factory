@@ -2,7 +2,7 @@
 
 Du arbeitest im lokalen Repository `agent-factory`. Du bist der einzige Agent. Implementiere direkt. Kein Konzeptpapier, kein zweites Demo-Dashboard, kein Commit, kein Push, keine Secrets anfassen.
 
-Die visuelle Referenz ist die HTML-Vorlage „FACTORY — Cozy Anime Büro Leitstand“ (und, falls vorhanden, `factory/ui/Target_version/`). Die technische Wahrheit ist die modulare UI unter `factory/ui/` plus `factory/server.mjs` und `factory/lib/`. Ersetze die App nicht durch eine monolithische HTML-Datei. Bestehende Funktionen, die die Vorlage noch nicht zeigt, bleiben erhalten.
+Die visuelle Referenz ist die HTML-Vorlage „FACTORY — Cozy Anime Büro Leitstand“. Die technische Wahrheit ist die modulare UI unter `factory/ui/` plus `factory/server.mjs` und `factory/lib/`. Ersetze die App nicht durch eine monolithische HTML-Datei. Bestehende Funktionen, die die Vorlage noch nicht zeigt, bleiben erhalten.
 
 ## Verifizierte Verträge (Stand dieses Repos, nicht raten)
 

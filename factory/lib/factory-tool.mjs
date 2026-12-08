@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { all, get, run } from './db.mjs'
 import { newId, nowIso, ROOT } from './store.mjs'
 import { getWorkspace } from './workspaces.mjs'
+import { assertSessionActive } from './session-repo.mjs'
 import { gitPublishVerb } from './hooks.mjs'
 import { trace } from './trace.mjs'
 
@@ -18,14 +19,21 @@ const TIMEOUT_MS = 60000
 function cleanSession(sessionId) {
   const id = String(sessionId || '').trim()
   if (!id) throw Object.assign(new Error('Factory_tool braucht eine Session'), { code: 'session_required' })
-  const session = get('SELECT id, state, workspace FROM sessions WHERE id = ?', id)
-  if (!session) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
-  if (session.state !== 'active') throw Object.assign(new Error('Session ist nicht aktiv'), { code: 'bad_request' })
-  return session
+  return assertSessionActive(id, {
+    missingCode: 'not_found',
+    missingMessage: 'Session unbekannt',
+    inactiveCode: 'bad_request',
+    closedMessage: 'Session ist nicht aktiv',
+    archivedMessage: 'Session ist nicht aktiv',
+  })
+}
+
+export function normalizeCommand(command) {
+  return String(command || '').replace(/\s+/g, ' ').trim()
 }
 
 export function commandKey(command) {
-  const text = String(command || '').replace(/\s+/g, ' ').trim()
+  const text = normalizeCommand(command)
   if (!text) return ''
   const tokens = text.match(/"[^"]*"|'[^']*'|\S+/g) || []
   const clean = tokens.map((token) => token.replace(/^["']|["']$/g, ''))
@@ -61,7 +69,8 @@ export function listGrants({ sessionId = '' } = {}) {
     : all('SELECT * FROM tool_grants ORDER BY created_at DESC LIMIT 100')
   return rows.map((row) => ({
     id: row.id, sessionId: row.session_id, workspace: row.workspace, tool: row.tool,
-    commandKey: row.command_key, scope: row.scope, uses: Number(row.uses) || 0,
+    commandKey: row.command_key, commandExact: row.command_exact || null,
+    scope: row.scope, uses: Number(row.uses) || 0,
     maxUses: row.max_uses === null ? null : Number(row.max_uses),
     createdAt: row.created_at, expiresAt: row.expires_at || null,
   }))
@@ -95,19 +104,19 @@ export function decidePermission(id, { decision = '', scope = 'once' } = {}) {
   let grant = null
   if (allow) {
     const grantId = newId('grant')
-    run(`INSERT INTO tool_grants(id, session_id, workspace, tool, command_key, scope, uses, max_uses, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?)`, grantId, request.session_id, request.workspace, request.tool,
-    request.command_key, grantScope, grantScope === 'once' ? 1 : null, at)
+    run(`INSERT INTO tool_grants(id, session_id, workspace, tool, command_key, command_exact, scope, uses, max_uses, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`, grantId, request.session_id, request.workspace, request.tool,
+    request.command_key, normalizeCommand(request.command), grantScope, grantScope === 'once' ? 1 : null, at)
     grant = listGrants({ sessionId: request.session_id }).find((entry) => entry.id === grantId) || null
   }
   return { request: view({ ...request, status: allow ? 'allowed' : 'denied', decision: allow ? grantScope : 'deny', decided_at: at }), grant }
 }
 
-function findGrant({ sessionId, workspace = '', commandKey: key }) {
+function findGrant({ sessionId, workspace = '', commandExact }) {
   return get(`SELECT * FROM tool_grants WHERE session_id = ? AND tool = 'factory_tool'
-    AND command_key = ? AND (workspace = ? OR workspace = '')
+    AND command_exact = ? AND (workspace = ? OR workspace = '')
     AND (expires_at IS NULL OR expires_at > ?) AND (max_uses IS NULL OR uses < max_uses)
-    ORDER BY CASE scope WHEN 'always' THEN 0 ELSE 1 END, created_at DESC LIMIT 1`, sessionId, key, workspace, nowIso())
+    ORDER BY CASE scope WHEN 'always' THEN 0 ELSE 1 END, created_at DESC LIMIT 1`, sessionId, commandExact, workspace, nowIso())
 }
 
 function safeEnv() {
@@ -163,7 +172,7 @@ export async function runFactoryCommand(args = {}, context = {}) {
   const workspace = workspaceName ? getWorkspace(workspaceName) : null
   if (workspace?.readOnly) throw Object.assign(new Error('Workspace ist read-only; Terminal-Schreibzugriff ist gesperrt'), { code: 'bad_request' })
   const key = commandKey(command)
-  const grant = findGrant({ sessionId: session.id, workspace: workspaceName, commandKey: key })
+  const grant = findGrant({ sessionId: session.id, workspace: workspaceName, commandExact: normalizeCommand(command) })
   if (!grant) {
     const request = requestPermission({ sessionId: session.id, jobId: context.jobId || null, workspace: workspaceName,
       action: 'run_command', command, reason: String(args.reason || 'Terminalbefehl im Workspace') })

@@ -5,7 +5,10 @@ import { ROOT } from './store.mjs'
 import { get } from './db.mjs'
 import { dispatchJobs } from './dispatch.mjs'
 import { repairChild, releaseChild, runApprovedTest } from './self-repair.mjs'
-import { isProtectedPath, isWriteProtectedPath, isWalkSkipped } from './paths.mjs'
+import {
+  isAbsoluteProtectedPath, isAbsoluteWriteProtectedPath,
+  isProtectedPath, isWriteProtectedPath, isWalkSkipped,
+} from './paths.mjs'
 import { WRITE_ROLES } from './domain/hierarchy.mjs'
 import { preToolUse, postToolUse } from './hooks.mjs'
 import { contractOrNull, resolveCapabilities } from './tools/defs.mjs'
@@ -38,7 +41,9 @@ function inside(root, full) {
 function assertWritableReal(realPath, rootReal) {
   if (!inside(rootReal, realPath)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
   const rel = path.relative(rootReal, realPath).split(path.sep).join('/')
-  if (isProtectedPath(rel) || isWriteProtectedPath(rel)) throw new Error(`Pfad ist gesperrt: ${rel}`)
+  if (isProtectedPath(rel) || isWriteProtectedPath(rel) || isAbsoluteWriteProtectedPath(realPath) || isAbsoluteProtectedPath(realPath)) {
+    throw new Error(`Pfad ist gesperrt: ${rel}`)
+  }
 }
 
 async function resolveSafe(rel, root = ROOT) {
@@ -52,7 +57,7 @@ async function resolveSafe(rel, root = ROOT) {
     throw error
   })
   const realNormalized = real ? path.relative(rootReal, real).split(path.sep).join('/') : normalized
-  if (isProtectedPath(normalized) || isProtectedPath(realNormalized)) {
+  if (isProtectedPath(normalized) || isProtectedPath(realNormalized) || isAbsoluteProtectedPath(real || lexical)) {
     throw new Error(`Pfad ist gesperrt: ${normalized}`)
   }
   if (real && !inside(rootReal, real)) throw new Error('Pfad ausserhalb des Workspaces (Symlink)')
@@ -284,9 +289,10 @@ async function runTool(name, args = {}, context = {}) {
       for (const e of entries) {
         if (hits.length >= 80 || scanned > 4000) return
         if (e.isSymbolicLink()) continue
-        const rel = path.relative(root, path.join(dir, e.name)).split(path.sep).join('/')
+        const full = path.join(dir, e.name)
+        const rel = path.relative(root, full).split(path.sep).join('/')
         if (isWalkSkipped(rel) || isWalkSkipped(e.name)) continue
-        if (isProtectedPath(rel)) continue
+        if (isProtectedPath(rel) || isAbsoluteProtectedPath(full)) continue
         if (e.isDirectory()) {
           await walk(path.join(dir, e.name))
           continue

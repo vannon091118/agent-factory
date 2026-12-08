@@ -2,9 +2,9 @@
 // Wurzeljob oder den flachen Batch und schreibt die Jobs in dieselbe Session.
 // HTTP bleibt in server.mjs; diese Schicht kennt weder Request noch Response.
 import { config } from './store.mjs'
-import { getSession } from './session-repo.mjs'
+import { assertSessionObjectActive, getSession } from './session-repo.mjs'
 import { trace } from './trace.mjs'
-import { badRequest as bad, domainError, notFound } from './domain/errors.mjs'
+import { badRequest as bad } from './domain/errors.mjs'
 import { armSessionRelease } from './release-service.mjs'
 import { buildFlatSwarmTasks, wantsOrchestrator, swarmPolicy } from '../shared/domain.mjs'
 
@@ -13,8 +13,13 @@ export async function startSwarm(body = {}, session, queue = {}) {
   if (typeof enqueue !== 'function' || typeof enqueueBatch !== 'function') {
     throw new Error('Queue-Port fehlt: enqueue/enqueueBatch injizieren')
   }
-  if (!session) throw notFound('Session unbekannt')
-  if (session.state !== 'active') throw domainError('session_closed', 'Session ist geschlossen')
+  assertSessionObjectActive(session, {
+    missingCode: 'not_found',
+    missingMessage: 'Session unbekannt',
+    inactiveCode: 'session_closed',
+    closedMessage: 'Session ist geschlossen',
+    archivedMessage: 'Session ist geschlossen',
+  })
   // Session-Status vor dem Body lesen: ein geschlossener/unbekannter Aufruf
   // bleibt 409/404, auch wenn der Body kaputt ist. Der Reader ist injizierbar,
   // damit der Service ohne HTTP testbar bleibt.

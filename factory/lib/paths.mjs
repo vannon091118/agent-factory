@@ -2,6 +2,8 @@
 // die Test-Kopie (Sandbox) lesen dieselbe Quelle. Getrennt gepflegte Listen
 // waren der Grund, warum `secrets` in der Kopie fehlte und im Alltagspfad
 // offen blieb. Wer hier etwas ergaenzt, schuetzt beide Pfade gleichzeitig.
+import path from 'node:path'
+import { ROOT } from './store.mjs'
 
 // Immer gesperrt: nie lesen, nie schreiben, nie kopieren. Pfade relativ zum
 // Repo-Root, ohne fuehrenden Slash.
@@ -67,6 +69,28 @@ export const COPY_ONLY_SKIPS = Object.freeze([
   'node_modules',
   '.freebuff',
 ])
+
+const foldAbsolute = (value) => (process.platform === 'win32' ? value.toLowerCase() : value)
+const ABS_PROTECTED = Object.freeze(PROTECTED_PATHS.map((entry) => foldAbsolute(path.resolve(ROOT, entry))))
+const ABS_WRITE_PROTECTED = Object.freeze(WRITE_PROTECTED_PATHS.map((entry) => foldAbsolute(path.resolve(ROOT, entry))))
+
+function insideAbsolute(roots, value) {
+  const full = foldAbsolute(path.resolve(String(value || '')))
+  return roots.some((root) => full === root || full.startsWith(root + path.sep))
+}
+
+// Die relativen Listen gelten fuer den Workspace-Root. Ein Workspace kann aber
+// ausserhalb des Repos oder oberhalb davon liegen; dann darf derselbe reale
+// Pfad nicht allein wegen einer anderen relativen Sicht lesbar werden.
+export function isAbsoluteProtectedPath(value) {
+  if (!value) return false
+  return insideAbsolute(ABS_PROTECTED, value)
+}
+
+export function isAbsoluteWriteProtectedPath(value) {
+  if (!value) return false
+  return insideAbsolute(ABS_WRITE_PROTECTED, value)
+}
 
 export function normalizeRelative(value) {
   const clean = String(value || '').replace(/\\/g, '/').replace(/^\.\//, '')

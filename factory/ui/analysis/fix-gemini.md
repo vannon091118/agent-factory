@@ -1,6 +1,6 @@
 # fix_syntaxerror vs. gemini — welche Fassung zählt, was lohnt
 
-Quellen:
+Quellen (Archiv am 2026-12-08 entfernt):
 - `Target_version/fix_syntaxerror_in_living_agent_workspace.html` — 110.065 B, 3.122 Zeilen, 04:20
 - `Target_version/gemini-code-1796441342815.html` — 110.131 B, 3.171 Zeilen, 04:29
 

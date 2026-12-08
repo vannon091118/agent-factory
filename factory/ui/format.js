@@ -13,6 +13,31 @@ export const fmtTime = (iso) => {
   return Number.isNaN(d.getTime()) ? iso : pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds())
 }
 
+// Archivdaten sind Kalenderdaten, keine Uhrzeiten. Ein nur relativer
+// "noch 23 Tage"-Hinweis versteckt, wann tatsaechlich archiviert wurde.
+export const fmtDate = (iso) => {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? String(iso) : `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`
+}
+
+// Eine Quelle fuer die Archivzeile. `compact` ist die schmale Session-Zeile
+// (Archiv + Tage), der Default die Chronik mit ausgeschriebenem Loeschdatum.
+// Die beiden Varianten bleiben absichtlich textgleich zu ihren bisherigen
+// Darstellungen; nur die Formatierung liegt nicht mehr doppelt im UI.
+export function fmtArchive(session = {}, { compact = false } = {}) {
+  const archivedAt = session.archivedAt
+  const expiresAt = compact ? session.purgeAfter : (session.expiresAt || session.purgeAfter)
+  if (compact) {
+    const days = session.daysLeft ?? 0
+    return `Archiv ${archivedAt ? fmtDate(archivedAt) : '?'} · ${expiresAt ? `${days} T` : 'ohne Frist'}`
+  }
+  const archived = archivedAt ? `Archiviert ${fmtDate(archivedAt)}` : 'Archivdatum unbekannt'
+  const expires = expiresAt ? `löscht ${fmtDate(expiresAt)}` : 'keine Löschfrist'
+  const days = expiresAt && Number.isFinite(Number(session.daysLeft)) ? `${session.daysLeft} T` : ''
+  return `${archived} · ${expires}${days ? ` · ${days}` : ''}`
+}
+
 export const fmtNum = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n || 0))
 
 export function elapsed(iso) {

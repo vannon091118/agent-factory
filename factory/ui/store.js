@@ -224,8 +224,15 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   const ensureSession = async ({ task = '' } = {}) => {
     if (state.selectedSessionId) {
       const selected = state.sessions.find((s) => s.id === state.selectedSessionId)
-      if (selected && selected.state !== 'active') throw new Error('Session ist archiviert')
-      return state.selectedSessionId
+      if (!selected) {
+        // Ein automatischer Purge kann die ausgewaehlte Session entfernt haben.
+        // Nicht mit einer toten ID weiterarbeiten; der naechste Auftrag legt
+        // eine neue Session an.
+        setState({ selectedSessionId: '', optimisticChat: [] })
+      } else {
+        if (selected.state !== 'active') throw new Error('Session ist archiviert')
+        return selected.id
+      }
     }
     const cleaned = String(task || '').replace(/\s+/g, ' ').trim()
     const name = cleaned.slice(0, 60) || `Chat ${new Date().toLocaleTimeString('de-DE')}`
@@ -262,6 +269,9 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     const entryMode = status?.entryMode || state.entryMode || 'orchestrator'
 
     let selectedSessionId = state.selectedSessionId
+    // Auch ohne direkten Klick kann die ausgewaehlte Session durch die
+    // Retention verschwinden. Eine tote ID ist kein gueltiger Zustand.
+    if (selectedSessionId && !sessions.some((s) => s.id === selectedSessionId)) selectedSessionId = ''
     if (!sessionTouched && !initialSessionPicked && !selectedSessionId && sessions.length) {
       const active = sessions.find((s) => s.state === 'active')
       if (active) selectedSessionId = active.id
@@ -338,7 +348,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       projectLabel,
       // Der Verlauf wird nur beim Wechsel geladen; jeder Poll wuerde ihn mit
       // einer aelteren Antwort ueberschreiben.
-      ...(selectedSessionId && selectedSessionId !== state.selectedSessionId ? { optimisticChat: [] } : {}),
+      ...(!selectedSessionId || selectedSessionId !== state.selectedSessionId ? { optimisticChat: [] } : {}),
       projectionHints,
       projectionBatchKey,
       rpmHist,
@@ -707,23 +717,70 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     return created
   }
 
+  const browseWorkspace = async (folder = '') => {
+    const suffix = folder ? '?path=' + encodeURIComponent(folder) : ''
+    return apiFn('/api/workspaces/browse' + suffix)
+  }
+
+  const registerWorkspace = async ({ name, path: folder, readOnly = true, confirmWritable = false } = {}) => {
+    const result = await apiFn('/api/workspaces', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, path: folder, readOnly, confirm: true, confirmWritable }),
+    })
+    const workspace = result.workspace
+    // Die Mutation ist bereits erfolgreich. Ein fehlgeschlagener Refresh darf
+    // daraus keinen falschen "nicht registriert"-Fehler machen.
+    setState({ selectedWorkspace: workspace.id, projectLabel: workspace.label })
+    showToast(`Workspace ${workspace.label} registriert · ${workspace.readOnly ? 'read-only' : 'schreibbar'}`)
+    try { await refreshAll() } catch (error) {
+      showToast('Workspace registriert, Ansicht nicht aktualisiert: ' + error.message)
+    }
+    return workspace
+  }
+
+  const removeWorkspace = async (id) => {
+    const workspace = state.workspaces.find((item) => item.id === id)
+    if (!workspace?.removable) { showToast('Env-Workspaces lassen sich hier nicht entfernen'); return false }
+    if (!globalThis.confirm?.(`Workspace „${workspace.label || id}“ aus der Registry entfernen? Der Ordner bleibt unberuehrt.`)) return false
+    try {
+      await apiFn('/api/workspaces/' + encodeURIComponent(id), { method: 'DELETE' })
+      if (state.selectedWorkspace === id) setState({ selectedWorkspace: '', projectLabel: '' })
+      showToast('Workspace entfernt · Ordner bleibt unberuehrt')
+      try { await refreshAll() } catch (error) {
+        showToast('Workspace entfernt, Ansicht nicht aktualisiert: ' + error.message)
+      }
+      return true
+    } catch (error) {
+      showToast('Workspace nicht entfernt: ' + error.message)
+      return false
+    }
+  }
+
   const closeActiveSession = async () => {
     const sid = state.selectedSessionId
     if (!sid) { showToast('Keine Session ausgewählt'); return false }
-    await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/close', { method: 'POST' })
-    showToast('Session archiviert')
-    await refreshAll()
-    return true
+    try {
+      const session = state.sessions.find((s) => s.id === sid)
+      await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/close', { method: 'POST' })
+      showToast(`Session archiviert · ${session?.retentionDays || 30} Tage wiederherstellbar`)
+      await refreshAll()
+      return true
+    } catch (error) {
+      showToast('Archivieren fehlgeschlagen: ' + error.message)
+      return false
+    }
   }
 
   const archiveActiveSession = async (id = state.selectedSessionId) => {
     const sid = String(id || '')
     if (!sid) { showToast('Keine Session ausgewaehlt'); return false }
     const session = state.sessions.find((s) => s.id === sid)
-    if (!globalThis.confirm?.(`Session „${session?.name || sid}“ archivieren? Sie bleibt ${30} Tage wiederherstellbar; Projektdateien bleiben unberuehrt.`)) return false
+    const retention = Number(session?.retentionDays) || 30
+    if (!globalThis.confirm?.(`Session „${session?.name || sid}“ archivieren? Sie bleibt ${retention} Tage wiederherstellbar; Projektdateien bleiben unberuehrt.`)) return false
     try {
       await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/archive', { method: 'POST' })
-      showToast('Session archiviert · 30 Tage wiederherstellbar')
+      showToast(`Session archiviert · ${retention} Tage wiederherstellbar`)
       await refreshAll()
       await loadChatHistory(sid)
       return true
@@ -1323,6 +1380,9 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     startSwarm,
     startMission,
     createSession,
+    browseWorkspace,
+    registerWorkspace,
+    removeWorkspace,
     closeActiveSession,
     archiveActiveSession,
     restoreArchivedSession,

@@ -13,6 +13,7 @@ factory/test/.tmp/
 factory/test/.release-local/
 factory/test/.idle-channel-test/
 factory/test/.hierarchy-test/
+factory/test/.session-api/
 factory/test/.responsive-ui/
 # Die Testdateien raeumen selbst auf; das hier ist der Schutz gegen einen
 # abgebrochenen Lauf, nicht die Loesung.
@@ -69,3 +70,12 @@ factory/test/.job-ledger/
 factory/test/.mission-markers-test/
 factory/test/.mission-orphan-test/
 factory/test/.cancel-ledger/
+
+# Tool- und Design-Archive: kein Quellstand.
+.bolt/
+.freebuff/
+factory/kompression/
+factory/ui/Target_version/
+
+# Generierte Audit-Logs: Laufzeit, kein Quellstand.
+docs/audits/testkette/*.log
