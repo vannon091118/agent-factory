@@ -36,8 +36,8 @@ ok('paths.normal_open', normal.every((entry) => !isProtectedPath(entry) && !isWr
 // trotzdem nicht schreibbar sein.
 ok('paths.read_vs_write', isWriteProtectedPath('factory/contracts/output.json') === true &&
   isProtectedPath('factory/contracts/output.json') === false)
-ok('paths.ui_read_only', isWriteProtectedPath('factory/ui/app.js') === true &&
-  isProtectedPath('factory/ui/app.js') === false)
+ok('paths.ui_read_only', isWriteProtectedPath('factory/ui/l4-boot.js') === true &&
+  isProtectedPath('factory/ui/l4-boot.js') === false)
 ok('paths.tool_defs_write_only', isWriteProtectedPath('factory/lib/tools/defs.mjs') === true &&
   isProtectedPath('factory/lib/tools/defs.mjs') === false)
 

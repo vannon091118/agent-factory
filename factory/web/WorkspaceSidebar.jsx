@@ -434,10 +434,6 @@ export function WorkspaceSidebar({ store }) {
         <span className="sb-github-mark" aria-hidden="true">⌥</span>
         GitHub-Verbindung
       </button>
-      <a className="sb-github sb-klassik" href="/klassik">
-        <span className="sb-github-mark" aria-hidden="true">K</span>
-        Klassik-Leitstand
-      </a>
       <button
         type="button"
         id="sb-perf-open"

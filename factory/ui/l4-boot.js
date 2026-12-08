@@ -1,11 +1,10 @@
-// L4-Boot: die React-Buehne als Standard-Leitstand unter /. Sie benutzt denselben Store,
-// dieselben Events und dieselbe /api wie der Vanilla-Leitstand; gezeichnet wird
-// mit dem vorhandenen SVG-Renderer in die drei Ebenen der L4-Viewport-SVG.
+// L4-Boot: der einzige Leitstand unter /. Der klassische Vanilla-Leitstand ist
+// entfernt; hier bleibt der gemeinsame Kern (Store, Events, API, Puls) und die
+// React-Shell. Die Buehne zeichnet sich selbst aus PNGs und SVG-Kanten.
 import { $, api } from '/ui/core.js'
 import { createStore, domainsForEvent } from '/ui/store.js'
 import { createEventsClient } from '/ui/events-client.js'
 import { createAnimationScheduler } from '/ui/scheduler.js'
-import { renderGraph } from '/ui/graph.js'
 import { createPerformanceGuard } from '/ui/l4-performance.js'
 
 const store = createStore()
@@ -108,11 +107,11 @@ const eventsClient = createEventsClient({
   onConnectionChange: (connection) => store.setConnection(connection),
 })
 
-// Der L4-Viewport ruft den Vanilla-Renderer in seine SVG-Ebenen. Alles, was an
-// Studio/WebGL haengt, bleibt hier bewusst ein No-op: die L4-Seite hat ihre
-// eigene Darstellung, und ein stiller Stub ist ehrlicher als ein halber Effekt.
+// Die Buehne mountet ihre Ansicht aus der Registry. Der Bridge bleiben nur die
+// Querschnittsfunktionen, die nicht zur Darstellung gehoeren (Zeiger, Puls).
+// Ein stiller No-op ist ehrlicher als ein halber Effekt.
 const stageBridge = {
-  renderGraph: (status, routing, board, view) => renderGraph(status, routing, board, view),
+  renderGraph: () => {},
   resetGraphDiffCache: () => {},
   getLayerTelemetry: () => null,
   setPointerTarget: () => {},
@@ -145,6 +144,6 @@ void boot().catch((error) => {
   if (shell) {
     shell.innerHTML = '<div class="l4-boot-error"><b>L4 konnte nicht starten.</b><span>'
       + String(error?.message || error).replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c]))
-      + '</span><span>Der Vanilla-Leitstand unter / bleibt unberührt.</span></div>'
+      + '</span><span>Es gibt keinen zweiten Leitstand zum Ausweichen: Seite neu laden, sonst ins Daemon-Log sehen.</span></div>'
   }
 })

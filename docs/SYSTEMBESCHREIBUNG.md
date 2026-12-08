@@ -321,8 +321,8 @@ Laufzeit-Export. Pro Rolle sammelt sich ein Pool aus maximal 100 Bausteinen;
 `POST /api/identities/compress` und `POST /api/identities/outjob` verdichten ihn
 in einem LLM-Aufruf — Redundanz runter, Variation rauf, Nutzerton bleibt.
 
-Der Vanilla-Leitstand zeigt das in `#p-net`: eine Bühnen-Karte mit wechselnden
-Sätzen, Level-Popups bei echten Aufstiegen und Briefe aus Board-Kommentaren und
+Die Bühne zeigt das in `#p-net`: eine Bühnen-Karte mit wechselnden Sätzen,
+Level-Popups bei echten Aufstiegen und Briefe aus Board-Kommentaren und
 Delegationen. Was leer ist, bleibt leer.
 
 Seit dem Gilden-Schnitt ist der Model-Pool keine bloße Liste: jedes
@@ -356,12 +356,22 @@ Lehren, Marker und Schwelle. Genau zwei Editoren rivalisieren aus gepaarten
 Messläufen, die Paarung wechselt nur bei echtem Vorsprung.
 `GET /api/relation?actorId=…` liest den Zustand, ohne ihn zu verändern.
 
-Die React-L4 ist der Standard: `/` liefert `factory/ui/l4.html` und lädt
-`factory/ui-dist/l4-app.js`, gebaut aus `factory/web/*.jsx` mit Vite. Der
-klassische Leitstand bleibt unter `/klassik` und `/index.html` erreichbar. Beide
-Shells teilen die Optik: Cinzel, Plus Jakarta Sans und JetBrains Mono liegen
-lokal als WOFF2 und werden über `/ui/fonts.css` geladen; `theme-base.css` führt
-Tokens und Flächen, `theme.css` nur das klassische Raster. Der Build ist kein
+Es gibt **einen** Einstieg: `/` liefert `factory/ui/l4.html` und lädt
+`factory/ui-dist/l4-app.js`, gebaut aus `factory/web/*.jsx` mit Vite. `/klassik`
+und `/index.html` antworten mit einem 302 auf `/`; der zweite (Vanilla-)Leitstand
+ist gelöscht. Die Shell `factory/web/App.jsx` kennt keine Panels: Register,
+Monitor, Bühne und Overlays kommen aus der Registry (`factory/web/ui/panels.jsx`,
+`registry.js`), getauscht wird per Eintrag.
+
+Die Bühne ist PNG-first. `factory/web/ui/assets.js` ist die einzige
+Pfadwahrheit (sechs Räume, fünf Requisiten, 30 Porträts, Zustandsbilder der fünf
+Kernfiguren); `RoomStage.jsx` legt Raum und Requisiten als Ebenen unter die
+Figuren, `SwarmStage.jsx` zeichnet Gesichter, Namensschilder und SVG-Kanten. Die
+Bühnenschnitte der Räume (`room-<situation>-stage.png`, 1060×560) entstehen mit
+`npm run assets:rooms` aus den 16:9-Originalen. Optik bleibt: Cinzel, Plus
+Jakarta Sans und JetBrains Mono liegen lokal als WOFF2 und werden über
+`/ui/fonts.css` geladen; `theme-base.css` führt Tokens und Flächen,
+`theme-l4.css` die Shell, `stage-room.css` die PNG-Bühne. Der Build ist kein
 Browser-Nachweis.
 
 API: `GET /api/identities`, `GET /api/identities/:role/pool`,
@@ -442,7 +452,6 @@ npm run test:paths                    # absolute und interne Pfadgrenzen
 npm run test:workspaces               # Workspace-Registry, Duplikate, Browse-Auth
 npm run test:routing                  # Router, Matrix, Persistenz und Live-Pfad
 npm run test:models                   # Modell-Pool, Katalog, Auswahl und Gewicht
-npm run test:models:ui                # Modell-Drawer im DOM-Shim
 npm run test:weights                  # Skalen, Prompt-Budget, Eskalation
 npm run weights:report                # read-only Report zu Regret und Kosten
 npm run benchmark:weights -- --yes    # echte Probe mit neutralen Gewichten
@@ -458,9 +467,10 @@ npm run test:domain                   # Domänenregeln
 npm run test:identities               # Identitäten, Ton, Pool, CSV, Outjob
 npm run test:guild                    # Gilde, Team-Auswahl, Cap, CSV, Outjob
 npm run test:relation                 # Sitzplan, Pin/Auto, Evidenz, Fokus, Rivalitaet
-npm run test:l4                       # Brief-/Level-Ableitungen, Doppel-ID-Guard
+npm run test:l4                       # Brief-/Level-Ableitungen, Registry- und PNG-Struktur
+npm run test:ui:modules               # Einstieg, Manifest, Registry, keine Legacy-Datei
+npm run assets:rooms                  # Bühnenschnitte der Räume neu bauen (sharp)
 npm run test:portraits               # 30er-Porträtpool, Merkmale, Eindeutigkeit
-npm run test:scene                   # Räume, Freisteller, Requisiten, Bühnenverdrahtung
 npm run test:patches                  # Patch-Engine, Graph und API
 npm run test:release                  # Release-Gate mit temporärem Git-Repo
 npm run test:release:api              # Daemon und Chromium

@@ -1,147 +1,88 @@
-// P3-Abnahme: Laufzeit-Projektion. Die Projektion uebersetzt zwei
-// Status-Snapshots in Ereignisse; sie darf weder Ereignisse erfinden noch
-// verschlucken. Geprueft wird gegen echte /api/status-Formen (jobs, missions,
-// board, routing), nicht gegen erfundene Zwischenstaende.
-import { createRuntimeProjection, diffRuntime, normalizeRuntime } from '../ui/projection.js'
+// Abnahme der Laufzeit-Projektion: `normalizeSnapshot` und `diffSnapshots`
+// übersetzen Status-Snapshots in UI-Hinweise. Sie dürfen weder Ereignisse
+// erfinden noch verschlucken — und niemals eine zweite Runtime-Wahrheit bauen.
+import { normalizeSnapshot, diffSnapshots } from '../ui/l4-projection.js'
 
 let failed = 0
-const ok = (name, cond, detail = '') => {
-  if (cond) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+const ok = (name, condition, detail = '') => {
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
   else {
     failed += 1
     console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
   }
 }
 
-const job = (id, over = {}) => ({ id, role: 'editor', state: 'running', parentId: null, ...over })
-const snapshot = ({ jobs = [], mission = null, threads = [], routing = { keys: [] } } = {}) => ({
-  status: {
-    jobs,
-    missions: { running: mission ? 1 : 0, blocked: 0, complete: 0, current: mission },
-    board: { threads },
-  },
-  board: { threads },
-  routing,
+const empty = normalizeSnapshot()
+ok('projection.empty_snapshot_is_shaped',
+  Array.isArray(empty.jobs) && Array.isArray(empty.threads) && Array.isArray(empty.keys) &&
+  empty.jobs.length === 0 && empty.ok === false && empty.mission === null,
+  `jobs=${empty.jobs.length}, threads=${empty.threads.length}`)
+
+const raw = {
+  ok: true,
+  running: 'j1',
+  queue: 2,
+  baseUrlHost: 'h',
+  modell: 'm',
+  provider: { id: 'p1', model: 'modell-x' },
+  jobs: [{ id: 'j1', role: 'editor', goal: 'Zieltext', tokens: '12', exit: 0 }],
+  missions: { current: { id: 'mi', state: 'running', stageIndex: 2 } },
+  agents: [{ id: 'a' }],
+}
+const norm = normalizeSnapshot(raw, { keys: [{ key: 'k', rpm: '7' }] })
+ok('projection.job_defaults_and_task_fallback',
+  norm.jobs[0].state === 'queued' && norm.jobs[0].task === 'Zieltext' &&
+  norm.jobs[0].tokens === 12 && norm.jobs[0].parentId === null,
+  `state=${norm.jobs[0].state}, task=${norm.jobs[0].task}`)
+ok('projection.mission_revision_defaults',
+  norm.mission?.id === 'mi' && norm.mission.stageIndex === 2 && norm.mission.revision === 1,
+  `stage=${norm.mission?.stageIndex}, revision=${norm.mission?.revision}`)
+ok('projection.key_numbers_are_numbers',
+  norm.keys[0].rpm === 7 && norm.keys[0].inflight === 0,
+  `rpm=${norm.keys[0].rpm}`)
+
+const threads = normalizeSnapshot({}, {}, {
+  threads: [{
+    id: 't', author: 'editor', title: 'Titel', status: 'open',
+    comments: [{ body: 'text', createdAt: '2026-01-01' }],
+    pings: [{ role: 'thinker' }],
+  }],
 })
+ok('projection.threads_count_comments_and_pings',
+  threads.threads[0].commentsCount === 1 && threads.threads[0].comments[0].body === 'text' &&
+  threads.threads[0].pings[0].state === 'open',
+  `comments=${threads.threads[0].commentsCount}`)
 
-// --- 1. Erster Snapshot ist eine Basis, kein Ereignisregen ------------------
-const projection = createRuntimeProjection()
-const first = projection.update(snapshot({ jobs: [job('j1')], mission: { id: 'm1', stage: 'plan', stageIndex: 0 } }))
-ok('projection.first_snapshot_is_quiet', Array.isArray(first.events) && first.events.length === 0,
-  `${first.events.length} Events`)
+const added = diffSnapshots(normalizeSnapshot(), norm)
+const addedHint = added.hints.find((h) => h.refId === 'j1' && h.category === 'job.added')
+ok('projection.added_job_becomes_a_hint',
+  Boolean(addedHint) && added.jobsAdded.includes('j1'),
+  `added=${added.jobsAdded.join(',')}`)
+ok('projection.hints_are_ui_only',
+  added.hints.every((h) => h.kind === 'projection-hint' && h.synthetic === false && typeof h.refId === 'string'),
+  `kind=${added.hints[0]?.kind}`)
 
-// --- 2. created -> delegated -> state -> finished --------------------------
-const created = projection.update(snapshot({ jobs: [job('j1'), job('j2', { state: 'waiting' })] }))
-ok('projection.job_created',
-  created.events.length === 1 && created.events[0].type === 'job.created' && created.events[0].jobId === 'j2',
-  JSON.stringify(created.events.map((e) => e.type)))
+const finished = diffSnapshots(
+  { jobs: [{ id: 'j1', role: 'editor', state: 'running', status: null, exit: null, finishedAt: null }] },
+  { jobs: [{ id: 'j1', role: 'editor', state: 'complete', status: 'ok', exit: 0, finishedAt: '2026-01-01T00:00:00Z' }] },
+)
+ok('projection.finished_job_is_reported_once',
+  finished.jobsFinished.includes('j1') &&
+  finished.hints.filter((h) => h.category === 'job.finished').length === 1,
+  `finished=${finished.jobsFinished.join(',')}`)
 
-const delegated = projection.update(snapshot({
-  jobs: [job('j1'), job('j2', { parentId: 'j1', state: 'waiting' })],
-}))
-ok('projection.created_to_delegated',
-  delegated.events.length === 1 && delegated.events[0].type === 'job.delegated' &&
-  delegated.events[0].parentId === 'j1' && delegated.events[0].priority === 1,
-  JSON.stringify(delegated.events))
+const changed = diffSnapshots(
+  { jobs: [{ id: 'j1', role: 'editor', state: 'queued', status: null, exit: null, finishedAt: null }] },
+  { jobs: [{ id: 'j1', role: 'editor', state: 'running', status: null, exit: null, finishedAt: null }] },
+)
+ok('projection.state_change_is_a_hint',
+  changed.jobsChanged.includes('j1') && changed.hints.some((h) => h.category === 'job.changed'),
+  `changed=${changed.jobsChanged.join(',')}`)
 
-const stateChange = projection.update(snapshot({
-  jobs: [job('j1'), job('j2', { parentId: 'j1', state: 'running' })],
-}))
-ok('projection.job_state',
-  stateChange.events.length === 1 && stateChange.events[0].type === 'job.state' &&
-  stateChange.events[0].from === 'waiting' && stateChange.events[0].to === 'running',
-  JSON.stringify(stateChange.events))
-
-const finished = projection.update(snapshot({
-  jobs: [job('j1'), job('j2', { parentId: 'j1', state: 'complete' })],
-}))
-ok('projection.job_finished_complete_not_critical',
-  finished.events.length === 1 && finished.events[0].type === 'job.finished' &&
-  finished.events[0].priority === 2,
-  JSON.stringify(finished.events))
-
-const failedJob = projection.update(snapshot({
-  jobs: [job('j1'), job('j2', { parentId: 'j1', state: 'failed' })],
-}))
-ok('projection.job_finished_failed_is_critical',
-  failedJob.events.length === 1 && failedJob.events[0].type === 'job.finished' &&
-  failedJob.events[0].priority === 1,
-  JSON.stringify(failedJob.events))
-
-// --- 3. Mission: genau ein Ereignis pro Stufenwechsel ---------------------
-projection.reset()
-projection.update(snapshot({ mission: { id: 'm1', stage: 'plan', stageIndex: 0 } }))
-const stage1 = projection.update(snapshot({ mission: { id: 'm1', stage: 'plan-review', stageIndex: 1 } }))
-const stageSame = projection.update(snapshot({ mission: { id: 'm1', stage: 'plan-review', stageIndex: 1 } }))
-ok('projection.mission_stage_once_per_index',
-  stage1.events.filter((e) => e.type === 'mission.stage').length === 1 &&
-  stage1.events[0].stageIndex === 1 && stageSame.events.length === 0,
-  `stage1=${stage1.events.length}, same=${stageSame.events.length}`)
-
-// Fehlt der Index in beiden Snapshots, normalisiert die Projektion beide auf
-// 0 — kein erfundener Wechsel. (Ein echter Wechsel 1 -> ohne Index ist 1 -> 0
-// und bleibt ein Ereignis.)
-projection.reset()
-projection.update(snapshot({ mission: { id: 'm9', stage: 'plan' } }))
-const stageMissingIndex = projection.update(snapshot({ mission: { id: 'm9', stage: 'plan' } }))
-ok('projection.mission_missing_index_does_not_invent_events',
-  stageMissingIndex.events.length === 0,
-  JSON.stringify(stageMissingIndex.events.map((e) => e.type)))
-
-const otherMission = projection.update(snapshot({ mission: { id: 'm2', stage: 'plan', stageIndex: 0 } }))
-ok('projection.mission_id_change_is_a_stage_event',
-  otherMission.events.filter((e) => e.type === 'mission.stage').length === 1 &&
-  otherMission.events[0].missionId === 'm2',
-  JSON.stringify(otherMission.events))
-
-const ended = projection.update(snapshot({ mission: null }))
-ok('projection.mission_end_is_quiet', ended.events.length === 0,
-  JSON.stringify(ended.events.map((e) => e.type)))
-
-// --- 4. Board: Thread, Kommentar, Receipt-Signatur ------------------------
-projection.reset()
-projection.update(snapshot({ threads: [] }))
-const thread = projection.update(snapshot({
-  threads: [{ id: 't1', author: 'editor', comments: [], receipts: {} }],
-}))
-const comment = projection.update(snapshot({
-  threads: [{ id: 't1', author: 'editor', comments: [{ author: 'thinker' }], receipts: {} }],
-}))
-const receipt = projection.update(snapshot({
-  threads: [{ id: 't1', author: 'editor', comments: [{ author: 'thinker' }], receipts: { editor: { state: 'seen', seenAt: '2026-12-07T10:00:00Z' } } }],
-}))
-const receiptSame = projection.update(snapshot({
-  threads: [{ id: 't1', author: 'editor', comments: [{ author: 'thinker' }], receipts: { editor: { state: 'seen', seenAt: '2026-12-07T10:00:00Z' } } }],
-}))
-ok('projection.board_events',
-  thread.events.some((e) => e.type === 'board.thread') &&
-  comment.events.some((e) => e.type === 'board.comment') &&
-  receipt.events.some((e) => e.type === 'board.receipt') &&
-  receiptSame.events.length === 0,
-  `thread=${thread.events.length}, comment=${comment.events.length}, receipt=${receipt.events.length}, same=${receiptSame.events.length}`)
-
-// --- 5. Storm: ab fuenf Ereignissen Sortierung und Flag -------------------
-const before = normalizeRuntime({ status: { jobs: [job('a'), job('b'), job('c'), job('d'), job('e'), job('f')], missions: { current: null }, board: { threads: [] } }, board: { threads: [] } })
-const after = normalizeRuntime({
-  status: {
-    jobs: [
-      job('a', { state: 'complete' }), job('b', { state: 'failed' }), job('c', { state: 'complete' }),
-      job('d', { state: 'failed' }), job('e', { state: 'complete' }), job('f', { state: 'failed' }),
-    ],
-    missions: { current: null }, board: { threads: [] },
-  },
-  board: { threads: [] },
-})
-const storm = diffRuntime(before, after)
-ok('projection.storm_sorted',
-  !Array.isArray(storm) && storm.storm === true && storm.events.length === 6 &&
-  storm.events[0].priority === 1 && storm.events.at(-1).priority === 2,
-  Array.isArray(storm) ? 'kein storm' : `events=${storm.events.length}, first=${storm.events[0].priority}`)
-
-// --- 6. reset startet sauber ---------------------------------------------
-projection.reset()
-const afterReset = projection.update(snapshot({ jobs: [job('x')] }))
-ok('projection.reset_is_clean', afterReset.events.length === 0, `${afterReset.events.length} Events`)
+const idle = diffSnapshots(norm, norm)
+ok('projection.no_change_no_hints',
+  idle.hints.length === 0 && idle.jobsAdded.length === 0 && idle.jobsFinished.length === 0,
+  `hints=${idle.hints.length}`)
 
 if (failed) {
   console.log(`Projektions-Pruefungen rot: ${failed} FAIL`)

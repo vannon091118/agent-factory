@@ -9,11 +9,11 @@
     "build:ui": "vite build",
     "dev:ui": "vite",
     "test:identities": "node factory/test/identities.mjs",
-    "test:l4": "node factory/test/l4-selectors.mjs && node factory/test/ui-ids.mjs && node factory/test/panel-logic.mjs",
+    "test:l4": "node factory/test/l4-selectors.mjs && node factory/test/ui-modules.mjs && node factory/test/panel-logic.mjs",
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",
     "pretest": "npm run test:docs",
-    "test": "node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/l4-selectors.mjs && node factory/test/ui-ids.mjs && node factory/test/panel-logic.mjs && node factory/test/verify.mjs --docs-checked",
+    "test": "node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/l4-selectors.mjs && node factory/test/ui-modules.mjs && node factory/test/panel-logic.mjs && node factory/test/verify.mjs --docs-checked",
     "test:docs": "node factory/test/docs-architektur.mjs && node factory/test/docs-metrics.mjs --check && node factory/test/docs-kanon.mjs && node docs/banners/build.mjs",
     "docs:metrics": "node factory/test/docs-metrics.mjs --from-log",
     "metrics:sync": "node factory/metrics/sync.mjs",
@@ -65,7 +65,8 @@
     "patches": "node factory/patch.mjs",
     "test:capabilities": "node factory/test/capabilities.mjs",
     "test:models": "node factory/test/model-pool.mjs",
-    "test:models:ui": "node factory/test/model-pool-ui.mjs",
+    "test:ui:modules": "node factory/test/ui-modules.mjs",
+    "assets:rooms": "node docs/agent-assets/stage-rooms.mjs",
     "test:weights": "node factory/test/weights.mjs",
     "weights:report": "node factory/report-weights.mjs",
     "benchmark:weights": "node factory/benchmark-weights.mjs",
@@ -101,8 +102,7 @@
     "test:performance": "node factory/test/performance.mjs",
     "test:scheduler": "node factory/test/scheduler.mjs",
     "benchmark:live": "node factory/benchmark-live.mjs",
-    "test:portraits": "node factory/test/portraits.mjs",
-    "test:scene": "node factory/test/scene.mjs"
+    "test:portraits": "node factory/test/portraits.mjs"
   },
   "engines": {
     "node": ">=24.15.0"

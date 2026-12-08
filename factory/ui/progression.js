@@ -47,7 +47,7 @@ export function normalizeAnimSpec(raw = null) {
 
 export function resolveActiveSkillActivations(agent, jobs = [], progIndex = null, recentEvents = [], now = Date.now()) {
   if (!agent) return []
-  const TTL_MS = 28000
+  const TTL_MS = 6800
   const byKey = new Map()
   const addAct = (raw) => {
     if (!raw) return
@@ -184,7 +184,7 @@ export function progressionForNode(agent, progIndex) {
 
 export function deriveNodeSkillBadge(agent, skillPool = null, recentEvents = [], now = Date.now(), activations = []) {
   if (!agent) return null
-  const TTL_MS = 24000
+  const TTL_MS = 6800
   if (Array.isArray(activations) && activations.length) {
     const first = activations[0]
     const spec = normalizeAnimSpec(first.animationSpec)

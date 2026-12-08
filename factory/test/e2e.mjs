@@ -412,36 +412,16 @@ async function main() {
     })
     ok('session.reject_unknown', unknownSession.status === 400, `HTTP ${unknownSession.status}`)
 
-    // Seit dem L4-Standard liefert `/` die Buehne (l4.html -> /ui/l4-boot.js);
-    // der klassische Leitstand mit dem Agenten-Script liegt unter `/klassik`.
-    // Geprueft wird beides: das klassische Script muss parsen und die
-    // Agenten-Marker tragen, und `/` muss die L4-Buehne ausliefern. Ein Rot
-    // nennt die echte Ursache (Parse, Markup oder Route) statt "Script parst
-    // nicht" — das war jahrelang eine Luege im Log, weil der Parse laengst gruen war.
-    const loadPageScript = async (route) => {
-      const html = await (await fetch(`${base}${route}`)).text()
-      const inline = html.match(/<script>([\s\S]*?)<\/script>/)
-      const linked = html.match(/<script[^>]*src="([^"]+)"[^>]*><\/script>/)
-      const text = inline?.[1] || (linked ? await (await fetch(`${base}${linked[1]}`)).text() : '')
-      let parses = false
-      let parseError = ''
-      try { new Function(text.replace(/^import .*$/gm, '')); parses = true } catch (error) { parseError = `${error.name}:${error.message}` }
-      return { html, text, parses, parseError }
-    }
-    const classicPage = await loadPageScript('/klassik')
-    const l4Page = await loadPageScript('/')
-    const l4Route = l4Page.html.includes('/ui/l4-boot.js') && !l4Page.html.includes('data-agent')
-    const classicOk = Boolean(classicPage.text) && classicPage.parses && classicPage.text.includes('data-agent')
-    if (classicOk && l4Route)
-      ok('ui.script', `${classicPage.text.split('\n').length} Zeilen klassik · /:L4`)
-    else fail('ui.script', [
-      classicPage.text
-        ? (classicPage.parses ? 'klassik-Markup ohne data-agent' : `klassik-Script parst nicht: ${classicPage.parseError}`)
-        : 'klassik: kein Script gefunden',
-      l4Route ? '/:L4' : '/:keine L4-Buehne',
-    ].join(' · '))
+    // Es gibt einen Einstieg: `/` liefert die React-Buehne aus l4.html. Der
+    // frueher hier mitgepruefte Vanilla-Leitstand ist entfernt; `/klassik`
+    // antwortet mit einem Redirect statt einem zweiten Baum.
+    const uiHtml = await (await fetch(`${base}/`)).text()
+    const uiRoute = uiHtml.includes('/ui/l4-boot.js') && !uiHtml.includes('data-agent')
+    const klassik = await fetch(`${base}/klassik`, { redirect: 'manual' })
+    if (uiRoute && klassik.status === 302) ok('ui.script', '/ = l4.html · /klassik -> 302')
+    else fail('ui.script', [uiRoute ? '/:L4' : '/:keine L4-Buehne', `klassik:${klassik.status}`].join(' · '))
 
-    const moduleChecks = await Promise.all(['/ui/core.js', '/ui/config.js'].map(async (path) => {
+    const moduleChecks = await Promise.all(['/ui/core.js', '/ui/l4-boot.js', '/ui/store.js'].map(async (path) => {
       const res = await fetch(`${base}${path}`)
       return { path, ok: res.ok, type: res.headers.get('content-type'), body: await res.text() }
     }))

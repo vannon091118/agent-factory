@@ -111,6 +111,38 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
   der Ausschnitt je Breakpoint anders sitzt oder das Bild eine eigene Fassung
   bekommt.
 
+## UI-Rework 08.12.2026 (offen)
+
+Beleg und Reihenfolge: [`docs/audits/ui/02-phasenplan-rework.md`](docs/audits/ui/02-phasenplan-rework.md),
+Bestand: [`docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`](docs/audits/ui/01-bestandsaufnahme-2026-12-08.md).
+Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
+
+- [ ] **Drawer in Overlay-Einträge zerlegen.** `DrawerHost.jsx` (813 Zeilen)
+  trägt sieben Ansichten in einem Monolithen. Abnahme: jede Ansicht ein eigener
+  Registry-Eintrag, `ui-modules` grün, geöffnete Akte unverändert.
+- [ ] **Monitor-Gruppe in den Registry-Vertrag.** `App.jsx` behandelt
+  `pane: 'monitor'` noch als Sonderfall; Abnahme: Gruppe mit Kindern, Shell ohne
+  Sonderzweig.
+- [ ] **Sidebar teilen.** `WorkspaceSidebar.jsx` (464 Zeilen) trägt Projekte,
+  Sessions, Gilde, GitHub und Status; Abnahme: drei Einträge, keine tote Zeile.
+- [ ] **Zustandsbilder für die 25 Rollen.** Nur die fünf Kernfiguren haben
+  `state-*-cut.png`; alle anderen zeigen ihr Porträt bei jedem Status. Abnahme:
+  `stateCutForPool` liefert für jede Rolle ein Bild, Ausschnitt-Union über alle
+  sechs Fassungen, `npm run test:assets` grün.
+- [ ] **`test:assets`.** Jede Manifest-Datei existiert, hat die erwartete Größe
+  und Alpha; kein Pfad außerhalb `factory/web/ui/assets.js`.
+- [ ] **Requisiten je Breakpoint.** Positionen aus dem Labor sind für 1060×560
+  gedacht; Abnahme: zwei Kompositionen (breit/flach), keine Requisite außerhalb
+  0–100 %.
+- [ ] **Klick-Durchlauf der Bühne.** Drawer (Job/Akte/Modell), Release-Fenster,
+  Level-Popup und Gilden-Handwahl sind in dieser Runde nicht geklickt worden;
+  `release-api` prüft nur Shell und Bühne.
+- [ ] **`theme-base.css` (146 KB) schneiden.** Tokens, Primitives und
+  Panel-Komponenten trennen; tote klassische Selektoren messbar entfernen,
+  bevor sie jemand für gültig hält.
+- [ ] **Historische Audits markieren.** `docs/audits/weights/04-typography-ui.md`
+  beschreibt `theme.css` und `index.html`; beide existieren nicht mehr.
+
 ## In diesem Turn bemerkt, nicht erledigt
 
 - [ ] **Zehn Laufzeitlogs sind getrackt, obwohl `.gitignore` sie als Laufzeit

@@ -11,8 +11,11 @@ dessen, was bereits abgeschlossen war.
 ## Inhalt
 
 Stand 2026-12-08: `0.0.1` bis `0.0.9` sind hier archiviert, weil der
-Changelog nach dem Merge die 300-Zeilen-Grenze überschritt. Die Einträge sind
-unverändert übernommen.
+Changelog nach dem Merge die 300-Zeilen-Grenze überschritt. Beim UI-Overhaul
+(`0.0.10l`) sind zusätzlich `0.0.10b`–`0.0.10d` und die drei Nachträge vom
+08.12.2026 hierher gewandert, beim Bühnen-Fokus (`0.0.10m`) dann `0.0.10e`, mit
+der Gilden-Halle (`0.0.10n`) schließlich `0.0.10h`–`0.0.10f`.
+Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
@@ -100,3 +103,174 @@ den Changelog-Überlauf auf.
 ## 0.0.1 — ohne Datum — Prerelease
 
 - Startpunkt vor der Serie. Kein Gate, nur der Tag.
+
+---
+
+## 0.0.10d — 2026-12-08 — Kapitel-Banner illustriert
+
+- **Drei Kapitel-Trenner ersetzt:** `docs/banners/05-start.webp`,
+  `07-grenzen.webp` und `08-orientierung.webp` sind Illustrationen im Stil von
+  Hero- und Charakterbannern statt flacher 1600-×-112-SVG-Streifen. Die
+  Typografie bleibt kanonisch: Kapitelnummer in Amber-Serif, Titel in Creme,
+  Kicker in Teal-Mono.
+- **Format vereinheitlicht:** alle Kapitel-Banner tragen exakt das Hero-Format
+  (1584 × 672, WebP); die README-Einbindung bleibt `width="100%"`, damit die
+  Spalte beim Scrollen nicht springt.
+- **`docs/banners/build.mjs` prüft statt zu rendern:** der Lauf liest Format und
+  Maße direkt aus dem Dateikopf (JPEG/WebP, ohne Abhängigkeiten) und vergleicht
+  Hero, Kapitel, FAQ, Beleg und Charakterbanner samt README-Verweisen. Damit
+  ist die Lücke aus `todo.md` geschlossen: `faq.jpg` und `beweis.jpg` werden
+  jetzt auf Existenz, Format und Maße geprüft, verwaiste Dateien fallen auf.
+- **Alte SVGs entfernt:** `05-start.svg`, `07-grenzen.svg` und
+  `08-orientierung.svg` sind gelöscht — eine Bannerquelle, kein zweiter Stil.
+## 0.0.10c — 2026-12-08 — Agenten-Assets und Raumbühne
+
+- **Cast auf 30 Gesichter:** fünf Kernfiguren und 25 Rollengesichter in
+  `factory/ui/agent-*.png`, jedes mit eigener Gattung und genau drei Merkmalen
+  (`PORTRAIT_MARKS` in `factory/ui/cast.js`, Lesefassung
+  `docs/agent-assets/CAST.md`). Die neun `char-*.jpg` sind ersetzt und
+  gelöscht; Rollensiegel und Gilden-Icons als SVG-Kleinkram entfallen.
+- **Bühne als Raum:** sechs Situationen aus einem Grundbild
+  (`factory/ui/room-*.png`, 1280 × 720), 30 Rollen- und 30 Zustands-Freisteller
+  mit geteilter Alpha-Box, sechs Requisiten als eigene Ebenen. Das Labor
+  (`docs/agent-assets/lab.html`) wechselt mit gefederter Maske statt Farb-Fade.
+- **Leitstand verdrahtet:** `studio.js` legt `.studio-room` unter die SVG,
+  leitet die Situation aus lokaler Uhr und Job-Lauf ab und fällt auf die
+  gezeichneten Wäschen zurück, wenn das PNG fehlt (neuer Versuch nach 60 s).
+- **Zwei Suiten:** `test:portraits` (23 Prüfungen) und `test:scene`
+  (17 Prüfungen) prüfen Pool, Dateien, Alpha, Maße, Budget und die
+  Bühnenverdrahtung; die Bühnenbilder belegen Standbilder der laufenden
+  Runtime.
+- **Doku:** `docs/agent-assets/` mit README, CAST und den Audits 1–5;
+  die Systembeschreibung nennt Cast und Raum.
+
+## 0.0.10b — 2026-12-08 — Tiefen-Gate erklärt, Docker optional
+
+- **Tiefen-Gate benannt:** `npm run test:deep` fährt alle registrierten nativen
+  Suiten (Gate- plus Tiefen-Teile) und ist die Release-Abnahme; `npm test`
+  bleibt das schnelle Alltagsgate. Die drei aktuell roten Teile stehen mit
+  Beleg in `todo.md`.
+- **Docker ist optional:** kein Gate und kein Tiefenlauf startet Container;
+  `npm run test:docker:all` ist eine eigene Abnahme, ohne Daemon `SKIP`.
+- **Todo und Roadmap nachgezogen:** der offene Testlauf nennt Docker nicht mehr
+  als fehlende Prüfung; die Roadmap führt Docker als optionale Betriebsart.
+
+## Nachtrag 2026-12-08 — Integrationsstand und Offenstands-Prüfung
+
+- **Kein offener Merge-Rest.** Jeder Ref-Inhalt steht in `main`; die
+  Alt-Spitzen sind teils Vorsquash-Commits, teils Vorfahren. Merge-Probe für
+  drei Alt-Refs: Exit 1 mit 143/34/53 Konfliktdateien — keine Integration.
+- **RPM-Fenster belegt:** `rpm-window` 12/12; die Wartezeit kommt aus dem
+  60-s-Fenster, der Deckel endet mit Grund.
+- **Clean State:** auf GitHub existiert nur `main`; sechs gemergte Branch-Refs
+  und vier lokale Alt-Refs sind gelöscht. Tabelle und Belege im
+  [`MILESTONES.md`](../../MILESTONES.md).
+- **Offenstands-Prüfung:** sechs read-only Slices gegen `e142d54`, Ergebnis in
+  `docs/audits/status/offene-arbeit-2026-12-08.md`; die offenen Punkte stehen
+  in [`todo.md`](../../todo.md), nicht hier.
+
+## Nachtrag 2026-12-08 — Struktur, Contracts, Messung
+
+- **Strukturierter Handoff:** `buildHandoff`/`renderHandoff`/`delegationHandoff`;
+  Envelope mit Status, Exit, Contract-Version, `resultRef`, Evidenz, `clipped`,
+  `omitted`; Event `handoff.prepared` mit Missionskorrelation.
+- **Capability-Resolver:** Rolle/Phase/Contract → sortierte Tool-Menge;
+  Prompt-Filter und `execTool` prüfen dieselbe Menge; `capability_denied` und
+  Events `capability.resolved`/`capability.denied`.
+- **Projekt-Contracts:** `<workspace>/contracts/project.contract.json` mit
+  versionierten JSON-Schemas (v1/v2), Fallback nur bei fehlender Datei;
+  Fixtures `project-a`/`project-b`.
+- **Parallele Reads:** unabhängige Reads gebündelt, Ergebnisse in
+  Call-Reihenfolge, Writes als serielle Barriere.
+- **Zeitmessung je Stufe:** `stage.timing` für `queue_wait`, `prompt_build`,
+  `provider_call`, `tool`, `handoff`, `contract_resolve`, `validation`;
+  Benchmarks `benchmark:prompt` und `benchmark:stages`.
+- **UI-Event-Klassen:** `stage.timing`, `capability.resolved`,
+  `capability.denied`, `handoff.prepared`, `validation` mit eigenen
+  Choreografien im Scheduler und in der L4-Pipeline.
+- **Reallauf-Benchmark:** je 20 Läufe gegen echten Daemon/Provider; neu 20/20
+  `complete`, alle sieben Stufen, SSE/Replay bis `job.end`. Der
+  End-to-End-Vergleich bleibt ausdrücklich nicht belegt (beide 95%-CIs
+  enthalten 0); deterministisch belegt sind nur die Prompt-Bytes.
+- **Gate-Budget:** Mission, lokales Release und Progression laufen separiert
+  und seriell ohne Wanduhr, zählen aber im selben Gate.
+- **Repo-Bereinigung:** `.bolt/memory.md`, das Kompressionsarchiv, die
+  Design-Mockups und ein generiertes Gate-Log sind aus `main` entfernt.
+- **`model_scores`** zählt terminale Job-Ergebnisse über `recordJobOutcome`;
+  `recordModelOutcome` läuft nur noch in Tests.
+- **`prepareMissionRelease`** blockiert den Event-Loop nicht mehr:
+  Release-Intent nach Lock-Freigabe, Snapshot davor, Git asynchron.
+- **Archivdatum aus einer Quelle:** `fmtArchive()` speist Chronik und
+  Session-Zeile; der lokale Duplikatpfad ist entfernt.
+
+## Nachtrag 2026-12-08 — Integrationsfehler
+
+- Zwei vom Merge offengelegte Fehler behoben: fehlender
+  `removeEnvValue`-Import und veraltete `closed`-Erwartungen. Betroffene Tests
+  danach erneut gelaufen.
+
+---
+
+## 0.0.10e — 2026-12-08 — Kapitel-Banner mit der Besetzung
+
+- **Figuren statt Platzhalter:** Die drei Kapitel-Trenner zeigen jetzt die
+  redaktionellen Figuren aus der Besetzung. Kapitel 05 gehört Vannon (Solo
+  Developer), Kapitel 07 Lillith (adversariales Review), Kapitel 08 Shinon
+  (Orchestrierung). Der anonyme Roboter ist dort raus; die Figuren tragen die
+  Kapitel, nicht ein Maskottchen.
+- **Format und Typografie unverändert:** weiterhin 1584 × 672 WebP mit
+  Amber-Kante, Kapitelnummer in Amber-Serif, Titel in Creme, Kicker in
+  Teal-Mono, Hairline und Dots. Die README-Spalte springt nicht.
+- **Alt-Texte beschreiben die Figuren:** die Bildbeschreibungen nennen jetzt
+  die handelnde Person und die Szene statt eines generischen Roboters.
+- **Banner-Check hängt im Doku-Gate:** `npm run test:docs` ruft jetzt
+  `docs/banners/build.mjs` mit auf. Ein Banner, das Format oder Maße wechselt,
+  oder ein README-Verweis ohne Datei macht das Gate rot, statt still zu driften.
+- **Rezept dokumentiert:** `docs/banners/README.md` hält Familie, Maße,
+  Overlay-Typografie, Export und Prüfkommando fest.
+- **Merge mit der Asset-Phase:** `graph.mjs` prüft seit #71 drei
+  Portrait-Prüfungen mehr (Pool, Rollengesicht, Eigentuemerplatte). Die
+  Erwartung in `suites.mjs` folgt dem (37 → 40, Registry-Summe 1870 → 1873);
+  ohne das war das Gate nach dem Merge rot, obwohl kein Test fehlschlug.
+
+
+## 0.0.10h — 2026-12-08 — Architektur-Anker nach der Patcher-Härtung
+
+- **Anker nachgezogen:** #73 hat `factory/lib/patcher/apply.mjs` um drei Zeilen
+  verschoben; `verifyBundle` steht jetzt in Zeile 160 statt 157. Die
+  Architektur-Tabelle, der Abschnitt zur Patch-Engine und der Sollanker in
+  `factory/test/docs-architektur.mjs` folgen dem Code. Vorher war der Doku-Lauf
+  auf `main` rot — nicht weil ein Test fehlschlug, sondern weil die Landkarte
+  veraltet war.
+
+## 0.0.10g — 2026-12-08 — Review-Belege auf Paletten-PNG
+
+- **13 Screenshots neu kodiert:** `artifacts/ui-review/*.png` sind jetzt
+  Paletten-PNG mit 256 Farben (vorher 24 Bit). 9,25 MB werden zu 2,66 MB, die
+  Maße und die Dateinamen bleiben unverändert — jeder Verweis in
+  `docs/agent-assets/README.md` und `AUDIT-5.md` zeigt weiter auf dieselbe
+  Datei.
+- **Kein Belegverlust:** nichts gelöscht, nichts umbenannt, keine Aussage
+  angefasst. Stichprobe `31-prod-room.png` nach der Umkodierung visuell geprüft
+  (1440 × 960, kein sichtbares Banding im Leitstand-Grau).
+- **Gemessenes Ergebnis:** der getrackte Baum liegt jetzt bei ~22,6 MB
+  (vorher 29,2 MB) und damit unter der 25-MB-Marke; der Arbeitsbaum bei ~25 MB.
+
+## 0.0.10f — 2026-12-08 — Ballast raus: 9,57 MB ohne Verlust
+
+- **Toter Ton:** `factory/Media/Audio/Rain_on_the_Page.mp3` (4,18 MB) ist
+  gelöscht. Kein Modul, kein Test, keine Doku und kein HTML nannte die Datei;
+  sie lag seit dem ersten Aufbau im Baum und hat nie gespielt.
+- **Zustandstafeln entfernt:** die fünf `sheets/<figur>-states.png` (0,86 MB)
+  waren ein 3-×-2-Raster derselben sechs Dateien aus `states/` und wurden von
+  keiner Seite geladen — `lab.js` zeigt die Zustände einzeln. Die Erzeugung in
+  `build.mjs`, das Rechteck in `manifest.js`, der Zähler im Labor und die
+  README-Zeile sind mitgegangen; das Animations-Sheet bleibt, es ist verdrahtet.
+- **Doppelte Review-Belege:** `ui-stage-proof2.png` (0,68 MB) und drei
+  Morgen-Varianten des Raums (`10-`, `20-`, `30-room-…`, 3,98 MB) waren
+  unreferenzierte Zwischenstände; die finale Fassung `31-room-morning-final.png`
+  und die drei in der Doku genannten `31/32/33-prod-room*` bleiben.
+- **Gemessen:** 9,57 MB weniger im Arbeitsbaum, keine Abhängigkeit, kein Test
+  gelockert. Die Prüfungen bleiben grün; der Banner- und Doku-Check sehen die
+  Löschungen, weil sie auf Existenz und Verweise prüfen.
+

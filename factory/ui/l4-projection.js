@@ -89,9 +89,16 @@ function hint(category, refId, detail) {
   }
 }
 
+// Nur ein vollständig normalisierter Snapshot darf unverändert durchgereicht
+// werden; ein roher /api/status-Teil ohne threads/keys kippt sonst beim Diff.
+function isNormalized(snapshot) {
+  return Boolean(snapshot) && Array.isArray(snapshot.jobs)
+    && Array.isArray(snapshot.threads) && Array.isArray(snapshot.keys)
+}
+
 export function diffSnapshots(prevRaw, nextRaw) {
-  const prev = prevRaw && prevRaw.jobs ? prevRaw : normalizeSnapshot(prevRaw)
-  const next = nextRaw && nextRaw.jobs ? nextRaw : normalizeSnapshot(nextRaw)
+  const prev = isNormalized(prevRaw) ? prevRaw : normalizeSnapshot(prevRaw)
+  const next = isNormalized(nextRaw) ? nextRaw : normalizeSnapshot(nextRaw)
   const hints = []
 
   const prevJobs = new Map(prev.jobs.map((j) => [j.id, j]))

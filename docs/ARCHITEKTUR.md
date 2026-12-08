@@ -7,8 +7,9 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 Zählbasis: 125 Module unter `factory/lib/**` (DFS über alle relativen
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 45 UI-Module unter `factory/ui/*.js`
-(dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 8 ausführbare
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 25 UI-Module unter `factory/ui/*.js`
+(dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
+sind) und 8 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 (`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs`, `benchmark-prompt.mjs`,
 `benchmark-stages.mjs`, `benchmark-live.mjs` und `report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
@@ -23,9 +24,9 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
-nur flache Dateinamen — `factory/server/static.mjs:53`:
+nur flache Dateinamen — `factory/server/static.mjs:52`:
 `/^([a-z0-9-]+)\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/`. **Deshalb liegen alle
-UI-Module flach in `factory/ui/`** (`graph-scene.js`, `jobform.js`, …). Ein
+UI-Module flach in `factory/ui/`** (`store.js`, `l4-scene.js`, `cast.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
 Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:25`, `/api/runs`
@@ -62,7 +63,7 @@ war leer.
 | `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
 | `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
 
-Stand 08.12.2026 hat `factory/ui/store.js` 1502 Zeilen. Die 1135 in der Tabelle
+Stand 08.12.2026 hat `factory/ui/store.js` 1519 Zeilen. Die 1135 in der Tabelle
 sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
 kommt aus Session-Chat, Intake-Vorschau und Scope-Filter.
 
@@ -84,12 +85,11 @@ wegrefaktoriert:
    neuen UI-Module `store-mode.js` und `store-selectors-map.js` statt in einem
    Unterverzeichnis zu liegen. Wer das ändert, bricht die Auslieferung, nicht
    den Stil.
-2. **`factory/ui/canvas-edges.js` (1078 Zeilen) hat null Importeure** — kein
-   Treffer in `factory/**` außer der Datei selbst, kein Testbezug. Das ist toter
-   Code, kein fehlender Schnitt. Die Datei wurde **nicht** gelöscht und **nicht**
-   umgebaut: Löschen oder bewusstes Verdrahten ist eine Produktentscheidung, und
-   eine Zustands-Refaktorierung der `createCanvasEdges`-Closure wäre keine
-   Modularisierung mehr.
+2. **Der klassische Leitstand ist am 08.12.2026 entfernt.** `app.js`, `panels.js`,
+   `studio.js`, `graph.js`, `graph-scene.js`, `canvas-edges.js`, `buehne.js` und
+   die zugehörigen Tests sind gelöscht, nicht eingefroren: ein zweiter Renderer
+   für dieselbe Szene war die Ursache der auseinandergelaufenen Ansichten. Die
+   Struktur, die ihn ersetzt, steht in Abschnitt 9.
 
 Was der Schnitt **nicht** gelöst hat: die `createStore`-Closure in `store.js`
 bleibt groß, weil Zustand dort als lokale Bindung lebt; ein weiterer Schnitt
@@ -178,41 +178,28 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Gilde (adaptiv) | `lib/guild.mjs` | 30 Sitze als Startgröße (hart gedeckelt bei 100), bis zu 12 Personen je Room, Persona-Bindung je Job (`jobs.guild_identity_id`); Rangfolge aus XP, Router-Score, Verläßlichkeit, gemessener Kompetenz, Kosten je Job und bestätigten Fremdbefunden |
 | Relation Combo | `lib/relation.mjs` | belegte Agent-zu-Agent-Erfahrung (`relation_evidence`), Maker/Ticker/Marker, Fokus-Schwelle und Eskalation 0–3; persistenter Kontext je Persona; Editor-Rivalität aus gepaarten Telemetrieläufen; ersetzt keine Skill-Slots und kein XP-Ledger |
 | Progression (XP) | `lib/progression.mjs` | `progression_ledger` ist append-only, `source_key` macht den Replay-Sync idempotent. Zwei Zahlen mit zwei Rechenwegen: `swarm.totalXp` summiert **alle** Ledger-Zeilen (`:400`), `xp` je Agent summiert nur dessen Zeilen plus die rollenweiten Buchungen ohne `agent_id` (`:382–386`). Mehrere Agenten einer Rolle zählen die gemeinsamen Rollenbuchungen je Spalte mit, die Agentensumme ist also **keine** Partition von `swarm.totalXp`; maßgeblich ist die Ledger-Summe. `test:progression` prüft die API gegen die SQL-Summe des Ledgers |
-| UI-Zustand | `factory/ui/app.js` | 469 Zeilen, hält den Zustand; Untermodule sind reine Zeichen-/Formularlogik. Die Runtime-Projektion (`factory/ui/projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab; die Leistungsstufen (`factory/ui/performance.js`) setzen Sichtbarkeit, Bewegung und Dekor als Merkmale auf `<html>` und die Bühne |
+| UI-Zustand | `factory/ui/store.js` | Ein Store, eine Wahrheit; die Projektion (`l4-projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab. Die Shell `factory/web/App.jsx` kennt keine Panels, nur Registry-Bereiche (`factory/web/ui/registry.js`, `panels.jsx`); die Bühne (`factory/web/ui/stage/`) zeichnet PNG-Raum, Requisiten und Figuren |
 
 ### Runtime-Projektion und Leistungsstufen
 
-Die UI hält keine zweite Wahrheit: `app.js` reicht jede API-Antwort durch
-`createRuntimeProjection()` (`factory/ui/projection.js`). Dort wird sie
-normalisiert (Listen sind immer Listen) und gegen den vorherigen Stand
-diffverglichen — heraus kommen Ereignisse für neue Aufträge, Delegationen,
-Statuswechsel, Forum-Beiträge, Belegwechsel, Missionsstufen und Routing-Änderungen,
-nach Wichtigkeit sortiert. Nur diese Ereignisse steuern den Dekor-Puls der
-Bühne (`studio.pulseDecor`); es gibt keinen Zufalls- oder Zeitfortschritt.
+Die UI hält keine zweite Wahrheit: `store.js` reicht jede API-Antwort durch
+die Projektion (`factory/ui/l4-projection.js`). Dort wird sie normalisiert
+(Listen sind immer Listen) und gegen den vorherigen Stand diffverglichen —
+heraus kommen Ereignisse für neue Aufträge, Delegationen, Statuswechsel,
+Forum-Beiträge, Belegwechsel, Missionsstufen und Routing-Änderungen, nach
+Wichtigkeit sortiert. Nur diese Ereignisse steuern den Dekor-Puls; es gibt
+keinen Zufalls- oder Zeitfortschritt.
 
-Die Leistungsstufen stehen in `factory/ui/performance.js`: Basisstufe nach
+Die Leistungsstufen stehen in `factory/ui/l4-performance.js`: Basisstufe nach
 Kernzahl und Gerätespeicher (`full`/`spar`), Abstufung auf `not` bei
 anhäufenden Long Tasks, dazu Sichtbarkeit des Tabs und
 `prefers-reduced-motion`. Das Profil wird als `data-performance`,
-`data-motion` und `data-visibility` auf `<html>` und die Graph-SVG
-geschrieben; `theme.css` hält bei `spar` rein dekorative Loops an, bei `not`
-alle Bewegungen, und der Paketlauf bleibt aus, solange Effekte aus sind.
-Versteckte Tabs pausieren außerdem das Polling (`factory/ui/boot.js`),
-nach der Rückkehr wird sofort nachgeladen.
-
-Die Werkbank (Taste 6) ist das sichtbare Prüfpanel dieser Stufen: ein
-Overlay über dem Dock, das Stufe, Tab-Sichtbarkeit, Bewegung, Long Tasks,
-laufende Animationen, Heap und eine FPS-Probe zeigt. Sie zeichnet die ersten
-sechs Zeilen beim Öffnen sofort: Taste 6 meldet sich synchron über
-`werkbank:open`; die Bildrate wird nachgereicht, weil die Probe einen
-sichtbaren Tab braucht, und nur beim Öffnen oder Sichtbarwerden gemessen —
-eine Generation je Probe verhindert, dass ein altes Ergebnis in ein frisch
-geöffnetes Panel fällt; `mountPanel` gibt eine Stop-Funktion zurück, damit
-ein Remount keinen Tick hinterlässt. `hidden` ist global als `display:none`
-festgenagelt — vorher überschrieb `.panel { display:flex }` das Attribut, und
-die Werkbank hing als 3-px-Streifen in einer Rasterzeile, die es nicht gab.
-Die Teamleiste füllt ihr aufgeklapptes Detail aus dem zuletzt gezeichneten
-Status, statt auf den nächsten Poll zu warten.
+`data-motion` und `data-visibility` auf `<html>` geschrieben;
+`theme-base.css` hält bei `spar` rein dekorative Loops an, bei `not` alle
+Bewegungen. Die PNG-Bühne respektiert `prefers-reduced-motion` zusätzlich
+selbst: ohne Bewegung bleiben Raum und Figuren stehen, nur der Wipe fällt aus.
+Die frühere Werkbank (Taste 6) ist mit dem klassischen Leitstand entfallen;
+Leistung zeigt sich im Drawer „Leistung“ der Bühne.
 
 
 ## 4. Nahtstellen: Hooks statt Rückimporte
@@ -321,7 +308,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    enthalten und dürfen nicht als „mehr nicht geprüft" gelesen werden.
    `skills` bleibt Tiefenlauf, weil dort der
    Live-Outjob-Pfad mit echtem Modellaufruf bewusst nicht geprüft wird.
-5. **Flache UI-Dateinamen.** `factory/server/static.mjs:53`; jede neue UI-Datei muss dem
+5. **Flache UI-Dateinamen.** `factory/server/static.mjs:52`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
 6. **429-/P2-Doktrin.** `router.mjs:24/40/51/65/80/107/127/179/236`:
    Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,
@@ -401,12 +388,13 @@ Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`contex
 Diese Bereiche sind in diesem Baum **nicht** nachgewiesen und werden hier
 ausdrücklich nicht als Fakt geführt:
 
-- **UI-Rendering.** Der Responsive-Test fährt echtes Chromium: Klassik
-  (`/klassik`) bei 390, 899, 900 und 1440 px und L4 (`/`) bei 390 und 844 px,
-  inklusive Fokus-Layouts. Die L4 wurde zusätzlich im Preview geöffnet (GitHub, Puls,
-  Team, echter Board-Brief); ein vollständiger Klick-Durchlauf und ein echter
-  Level-Aufstieg fehlen weiterhin. Die DOM-Shims (`modelsUi`, `graph`) bleiben
-  separate, schnellere Läufe.
+- **UI-Rendering.** Der Responsive-Test fährt echtes Chromium gegen den einen
+  Einstieg `/` bei 390, 900 und 1440 px: kein horizontaler Overflow, Bühne und
+  Register sichtbar, Dock im Viewport, Raum-PNG geladen. Die Sichtprüfung der
+  neuen Bühne lief im Preview (Screenshots 40–42 unter `artifacts/ui-review/`).
+  Ein vollständiger Klick-Durchlauf (Drawer, Release-Fenster, Level-Popup) und
+  ein echter Level-Aufstieg fehlen weiterhin; der DOM-Shim des klassischen
+  Drawers ist mit dem Klassiker entfallen.
 - **Container-Betrieb.** Docker-Fälle laufen nicht: `docker=skip`,
   `empty=skip`, acht Fälle ohne Artefakt.
 - **Release gegen GitHub.** `release 0/20` und `releaseApi 0/18` sind
@@ -434,21 +422,25 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
 - **HTTP.** `GET /api/identities`, `GET /api/identities/:role/pool`,
   `POST /api/identities/compress`, `POST /api/identities/outjob`,
   `POST /api/identities/update`; `identityRead` liegt in `protectedRead`.
-- **Vanilla-Leitstand.** `factory/ui/buehne.js` hängt eine Karte an `#p-net`
-  (Stage-Text, Status-Zitat, Pool-Zähler), Level-Popups aus `progression.roles`,
-  Briefe aus `board.threads`-Kommentaren und `job.delegated`.
-- **L4 ist der Standard.** `/` liefert `factory/ui/l4.html`; der klassische
-  Leitstand bleibt unter `/klassik` und `/index.html` erreichbar. `l4-boot.js`
-  lädt `factory/ui-dist/l4-app.js` (Vite-Build aus `factory/web/*.jsx`, Eingang
-  `factory/web/main.jsx`). `BuehnenText.jsx`, `LevelPopup.jsx`, `Letters.jsx` und
-  `TeamGrowth.jsx` sind die React-Fassung; `StageIsland.jsx` zeichnet in
-  `#bg-layer`/`#graph-layer`/`#fx-layer` über den vorhandenen Renderer.
+- **Ein Einstieg.** Seit dem 08.12.2026 gibt es nur noch `/`. `factory/server/static.mjs`
+  liefert dort `factory/ui/l4.html`; `/klassik` und `/index.html` sind ein 302 auf `/`.
+  Der zweite (Vanilla-)Leitstand samt `app.js`, `studio.js`, `graph.js` und
+  `buehne.js` ist gelöscht — die Bühnen-Karte, Level-Popups und Briefe leben als
+  `BuehnenText.jsx`, `LevelPopup.jsx` und `Letters.jsx` weiter.
+- **Die Shell ist registry-getrieben.** `factory/web/App.jsx` kennt keine Panels:
+  sie fragt `createUi()` aus `factory/web/ui/panels.jsx` nach Register, Monitor,
+  Bühne und Overlays. `factory/web/ui/registry.js` weist doppelte IDs und
+  unbekannte Bereiche ab; ein Tausch ist ein Eintrag, kein Umbau. `StageIsland.jsx`
+  mountet die aktive Bühnenansicht aus derselben Registry.
+  Die Bühne (`factory/web/ui/stage/SwarmStage.jsx`, `RoomStage.jsx`) ist PNG-first:
+  Raum, Requisiten und Figuren sind Bilder, Kanten sind SVG. `factory/web/ui/assets.js`
+  ist die einzige Pfadwahrheit; `factory/test/ui-modules.mjs` prüft jede Datei daraus.
   `GithubPanel.jsx` mountet den bestehenden Konnektor (`githubSection`,
   `wireGithub`), `l4-performance.js` liefert die echte Qualitäts-/Puls-Messung.
   `store-selectors.js` hält `shallowEqual` und `computeVisibleWindow` aus dem
   Store heraus, damit der L4-Bundle keine zweite Store-Instanz zieht.
   `l4-selectors.js` leitet Briefe und Level-Aufstiege rein ab; `test:l4` prüft sie.
-  `l4-boot.js` benutzt denselben `scheduler.js` wie der Vanilla-Leitstand,
+  `l4-boot.js` benutzt den gemeinsamen `scheduler.js`,
   filtert `event.replay` und haengt die Laufzeitklassen (`stage.timing`,
   `capability.resolved`, `capability.denied`, `handoff.prepared`, `validation`)
   an echte DOM-/SVG-Knoten; `theme-l4.css` traegt die Effekte, `TracePanel.jsx`
@@ -456,17 +448,16 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   L4-Marker; der Live-Beleg liegt als `benchmarks/live-2026-12-08-final/ui-event-proof.png`.
 - **B-Übernahme.** `factory/contracts/stage-1..7`, `factory/shared/narrative.mjs`,
   B's `domain.mjs` (Superset), `factory/web/*`, `store.js`, `swarm-health.js`,
-  `smart-router-scene.js`, `canvas-edges.js`, `webgl-room.js`. (Nachtrag
-  07.12.2026: `canvas-edges.js` ist uebernommen, hat aber heute keinen Importeur —
-  siehe "Modularisierung" oben. Die Nennung hier ist Historie, keine Behauptung
-  einer Verdrahtung.) Die L4-Varianten
+  `smart-router-scene.js`. `canvas-edges.js` und `webgl-room.js` sind mit dem
+  klassischen Leitstand entfallen; eine übernommene Datei ohne Importeur war
+  toter Code, kein Feature. Die L4-Varianten
   `l4-projection.js`, `l4-team.js`, `l4-scene.js`, `l4-phases.js` und
   `l4-performance.js` halten B's API aus A's neueren Modulen heraus.
 - **Build.** `vite build` (Script `build:ui`), Ausgabe `factory/ui-dist/l4-app.js`
-  (565,43 kB, gzip 143,42 kB). Der Build ist kein Browser-Nachweis; die L4-Seite
-  wurde im Preview geoeffnet, ein echter Live-Job gestartet und die
-  `scheduler-trace-highlight`-Animation an der Ereigniszeile per Screenshot
-  belegt. Ein echtes Level-Popup wurde nicht ausgeloest.
+  (594,04 kB, gzip 151,78 kB). Der Build ist kein Browser-Nachweis; die neue
+  Bühne wurde im Preview geöffnet und per Screenshot geprüft
+  (`artifacts/ui-review/42-rework-desktop.png`). Drawer, Release-Fenster und
+  Level-Popup wurden in dieser Runde nicht durchgeklickt.
 
 ### 9.1 Projekt-Contracts und Runtime-Envelope
 

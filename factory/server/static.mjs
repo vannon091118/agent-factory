@@ -1,27 +1,26 @@
 // Statische Auslieferung des Leitstands. Getrennt vom REST-Router, weil hier
 // nur Dateien mit Allowlist und Cache-Header rausgehen — kein JSON, kein Trace.
+//
+// Es gibt genau **einen** HTML-Einstieg (`ui/l4.html`). Der fruehere zweite
+// Leitstand (`app.js` + `index.html` + `theme.css`) ist entfernt; wer `/klassik`
+// als Lesezeichen hat, landet per Redirect auf der Buehne statt auf einer Kopie
+// derselben Oberflaeche mit anderem Verhalten.
 import { readFile } from 'node:fs/promises'
 import {
-  UI, UI_L4, UI_CSS, UI_JS, RELEASE_DOMAIN_JS, WEIGHTING_JS, SHARED_DOMAIN_JS,
+  UI_L4, RELEASE_DOMAIN_JS, WEIGHTING_JS, SHARED_DOMAIN_JS,
 } from './shared.mjs'
 
 export async function serveStatic({ req, res, route }) {
-  if (route === '/' || route === '/index.html' || route === '/klassik') {
-    const html = await readFile(route === '/' ? UI_L4 : UI, 'utf8')
+  if (route === '/' || route === '/index.html') {
+    const html = await readFile(UI_L4, 'utf8')
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
     res.end(html)
     return true
   }
 
-  if (route === '/ui.css') {
-    res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8', 'Cache-Control': 'no-store' })
-    res.end(await readFile(UI_CSS, 'utf8'))
-    return true
-  }
-
-  if (route === '/ui.js') {
-    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
-    res.end(await readFile(UI_JS, 'utf8'))
+  if (route === '/klassik') {
+    res.writeHead(302, { Location: '/', 'Cache-Control': 'no-store' })
+    res.end()
     return true
   }
 
@@ -45,9 +44,9 @@ export async function serveStatic({ req, res, route }) {
     return true
   }
 
-  // UI-Assets derselben Domaene: Module, Gesichter und spaeter Schriften.
-  // Dieselbe Allowlist wie zuvor, jetzt auch fuer Bilder — kein Pfad, kein
-  // Punkt im Namen, kein Ordner, also kein Ausbruch aus ./ui/.
+  // UI-Assets derselben Domaene: Module, Bilder, Schriften. Dieselbe
+  // Flat-Allowlist wie zuvor — kein Pfad, kein Punkt im Namen, kein Ordner,
+  // also kein Ausbruch aus ./ui/.
   if (route.startsWith('/ui/')) {
     const name = route.slice('/ui/'.length)
     const asset = /^([a-z0-9-]+)\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/.exec(name)
@@ -76,7 +75,7 @@ export async function serveStatic({ req, res, route }) {
     }
   }
 
-  // Auslieferung des gebauten React-L4-Bundles aus ui-dist/ unter strikter
+  // Auslieferung des gebauten React-Bundles aus ui-dist/ unter strikter
   // Flat-Allowlist (kein Verzeichniswechsel, kein Punkt ausser Dateiendung).
   if (route.startsWith('/ui-dist/') && (req.method === 'GET' || req.method === 'HEAD')) {
     const name = route.slice('/ui-dist/'.length)

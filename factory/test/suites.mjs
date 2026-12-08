@@ -15,11 +15,10 @@ export const EXPECTED = {
   hooks: 49,
   domain: 14,
   release: 20,
-  releaseApi: 18,
-  responsive: 13,
+  releaseApi: 9,
+  responsive: 9,
   e2e: 80,
   models: 62,
-  modelsUi: 35,
   weights: 41,
   fallback: 6,
   keyless: 7,
@@ -67,7 +66,7 @@ export const EXPECTED = {
   // Contract-Schema: unbekannte Keywords eskalieren, billige Zusicherungen
   // werden geprueft, die echte v1-Fixture bleibt gruen.
   contractSchema: 10,
-  graph: 40,
+  graph: 13,
   events: 26,
   uiScheduler: 13,
   github: 30,
@@ -80,8 +79,8 @@ export const EXPECTED = {
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
   workspaceRegistry: 36,
-  projection: 13,
-  performance: 17,
+  projection: 10,
+  performance: 9,
   progression: 27,
   // Reasoning-Stufe: Heuristik als Startwert, Ledger als Vergleich ueber
   // Jobs mit Modellantwort (nicht "terminal"), Overthinking-Erkennung, laufender
@@ -124,9 +123,9 @@ export const EXPECTED = {
   // (Fusszeile zaehlt mit, so zaehlt `verify.mjs`), nicht geschaetzt.
   identities: 25,
   l4Selectors: 12,
-  // 07.12.2026: 4 -> 16. Die neuen Pruefungen (Tastatur-Guard, Fokusziele,
-  // Feldnamen, Toast-Ansage) laufen gegen den echten Code mit DOM-Stub.
-  uiIds: 29,
+  // 08.12.2026: ersetzt die ID-Pruefungen des entfernten Klassikers. Prueft
+  // Einstieg, PNG-Manifest, Registry-Vertrag und Shell ohne Panel-Kenntnis.
+  uiModules: 25,
   promptPlan: 12,
   routingPolicy: 8,
   routingMatrix: 7,
@@ -143,7 +142,12 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 12, deep: 87, nativeSum: 1938 }
+// Die Untergrenze folgt der tatsaechlichen Erwartung. Sie ist nach dem
+// UI-Overhaul (0.0.10l) gesunken, weil die Suiten `graph`, `projection` und
+// `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
+// `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
+// `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
+export const REGISTRY_MIN = { gate: 12, deep: 86, nativeSum: 1848 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -290,9 +294,9 @@ export const NATIVE_SUITES = [
   { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 60000, estMs: 0 },
   // 3. Der vollstaendige lokale E2E-Lauf gegen den echten lokalen Daemon.
   { key: 'e2e', script: 'e2e.mjs', expected: EXPECTED.e2e, timeoutMs: 120000, estMs: 23032, lock: 'tmp-root', summary: /(\d+)\/(\d+) Prüfungen grün/ },
-  // 3b. Modell-Pool: Server/Domaene und der echte Drawer-Code (DOM-Shim).
+  // 3b. Modell-Pool: Server/Domaene. Der frueher hier gepruefte DOM-Shim des
+  // klassischen Drawers ist mit der Datei entfallen.
   { key: 'models', script: 'model-pool.mjs', expected: EXPECTED.models, timeoutMs: 120000, estMs: 8911 },
-  { key: 'modelsUi', script: 'model-pool-ui.mjs', expected: EXPECTED.modelsUi, timeoutMs: 120000, estMs: 2824 },
   // 3c. Gewichtsskalen, Prompt-Budget, Eskalation und Kennzahlen: rein.
   { key: 'weights', script: 'weights.mjs', expected: EXPECTED.weights, timeoutMs: 60000, estMs: 69, gate: true },
   // Decay-Entscheidung: Coverage-Eintrag, ADR-Datei, Report-Darstellung.
@@ -393,7 +397,7 @@ export const NATIVE_SUITES = [
   // Stabile IDs: Klassik-Leitstand und L4 duerfen sich nicht doppeln.
   //     07.12.2026 nachgemessen: 98/108 ms (21 Pruefungen, DOM-Stub; seit dem
   //     Modularisierungs-Fix inklusive echtem createStore()-Boot).
-  { key: 'uiIds', script: 'ui-ids.mjs', expected: EXPECTED.uiIds, timeoutMs: 60000, estMs: 108 },
+  { key: 'uiModules', script: 'ui-modules.mjs', expected: EXPECTED.uiModules, timeoutMs: 60000, estMs: 120 },
   // Plan-Karten: Scope, Abnahme und Resume-Prompt vor dem Bericht.
   { key: 'promptPlan', script: 'prompt-plan.mjs', expected: EXPECTED.promptPlan, timeoutMs: 60000, estMs: 51 },
   // S1: eine Rangfolge, Pins, Gewicht und Ausschlussgruende.

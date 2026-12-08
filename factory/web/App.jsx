@@ -1,37 +1,31 @@
-import React, { useCallback, useEffect } from 'react'
-import { useStoreSelector } from './useStoreSelector.js'
-import { Topbar } from './Topbar.jsx'
-import { WorkspaceSidebar } from './WorkspaceSidebar.jsx'
-import { StageIsland } from './StageIsland.jsx'
-import { OrchestratorChatPanel } from './OrchestratorChatPanel.jsx'
-import { SessionsPanel } from './SessionsPanel.jsx'
-import { MissionPanel } from './MissionPanel.jsx'
-import { LedgerPanel } from './LedgerPanel.jsx'
-import { BoardPanel } from './BoardPanel.jsx'
-import { TracePanel } from './TracePanel.jsx'
-import { RoutesPanel } from './RoutesPanel.jsx'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import { createUi } from './ui/panels.jsx'
 import { DockComposer } from './DockComposer.jsx'
-import { DrawerHost } from './DrawerHost.jsx'
-import { ReleaseModal } from './ReleaseModal.jsx'
-import { LevelPopup } from './LevelPopup.jsx'
-import { GuildLevelPopup } from './GuildLevelPopup.jsx'
+import { StageIsland } from './StageIsland.jsx'
+import { useStoreSelector } from './useStoreSelector.js'
 
-function ToastBar({ store }) {
-  const toastState = useStoreSelector(store, store.selectors.toast)
-  return (
-    <div className={'toast' + (toastState.visible ? ' show' : '')} id="toast" role="status" aria-live="polite">
-      {toastState.message}
-    </div>
-  )
-}
-
+// Die Shell kennt keine Panels mehr. Sie kennt Bereiche: Kopfzeile, Sidebar,
+// Register, Monitor, Buehne, Overlays. Was dort steht, entscheidet die
+// Registry (ui/panels.jsx). Ein neuer Bereichseintrag braucht keinen Eingriff
+// hier — und ein entfernter laesst keinen toten Knopf zurueck.
 export function App({ store, stageBridge }) {
+  const ui = useMemo(() => createUi(), [])
+  // Fokus: die Buehne ist das Bild, Register und Monitor sind Zusatzinfo.
+  // Der Zustand bleibt lokal — er ist Ansicht, nicht Datenlage.
+  const [focus, setFocus] = useState(false)
+  const toggleFocus = useCallback(() => setFocus((on) => !on), [])
   const { activeRailTab, activeMonitorTab } = useStoreSelector(store, store.selectors.layout)
   const counts = useStoreSelector(store, (s) => ({
     openPings: s.status?.board?.pings || 0,
     jobsTotal: (s.status?.jobs || []).length,
     liveCount: (s.status?.runningJobs || []).length,
   }))
+
+  const railTabs = ui.list('rail')
+  const monitorTabs = ui.list('monitor')
+  const stages = ui.list('stage')
+  const topbar = ui.first('topbar')
+  const sidebar = ui.first('sidebar')
 
   const syncDockHeight = useCallback((dockEl) => {
     const dock = dockEl || document.querySelector('.dock')
@@ -57,8 +51,12 @@ export function App({ store, stageBridge }) {
         store.setRailTab('chat')
         requestAnimationFrame(() => document.getElementById('orch-chat-input')?.focus())
       } else if (e.key === 'Escape') {
+        setFocus(false)
         store.closeDrawer()
         store.closeReleaseModal()
+      } else if (e.key === 'f') {
+        e.preventDefault()
+        toggleFocus()
       } else if (e.key === 'r') {
         store.refreshAll().catch(() => {})
       } else if (e.key === 'p') {
@@ -88,111 +86,74 @@ export function App({ store, stageBridge }) {
       document.removeEventListener('keydown', onKeyDown)
       window.removeEventListener('resize', onResize)
     }
-  }, [store, syncDockHeight])
+  }, [store, syncDockHeight, toggleFocus])
+
+  const tabLabel = (tab) => {
+    const count = tab.badge ? tab.badge(counts) : 0
+    return count ? `${tab.label} · ${count}` : tab.label
+  }
 
   return (
-    <div id="l4-root">
+    <div id="l4-root" data-focus={focus ? 'on' : 'off'}>
       <a className="skip" href="#p-net">zum Schwarm springen</a>
-      <Topbar store={store} />
+      {topbar ? topbar.mount({ store }) : null}
       <main>
-        <WorkspaceSidebar store={store} />
-        <StageIsland store={store} stageBridge={stageBridge} />
+        {sidebar ? sidebar.mount({ store }) : null}
+
+        <StageIsland store={store} stageBridge={stageBridge} stages={stages} focus={focus} onToggleFocus={toggleFocus} />
 
         <div className="workspace-rail" aria-label="Arbeitsbereich">
           <div className="rail-nav" role="tablist" aria-label="Ansichten">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeRailTab === 'chat'}
-              className={'rail-tab' + (activeRailTab === 'chat' ? ' on' : '')}
-              onClick={() => store.setRailTab('chat')}
+            {railTabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={activeRailTab === tab.id}
+                className={'rail-tab' + (activeRailTab === tab.id ? ' on' : '')}
+                onClick={() => store.setRailTab(tab.id)}
+              >
+                {tabLabel(tab)}
+              </button>
+            ))}
+          </div>
+
+          {railTabs.filter((tab) => tab.subnav).map((tab) => (
+            <div key={tab.id} className="monitor-subnav" role="tablist" aria-label="Monitor-Unteransichten" hidden={activeRailTab !== tab.id}>
+              {monitorTabs.map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  className={'monitor-subtab' + (activeMonitorTab === sub.id ? ' on' : '')}
+                  onClick={() => store.setMonitorTab(sub.id)}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+          ))}
+
+          {railTabs.map((tab) => (
+            <div
+              key={tab.id}
+              className={'rail-pane rail-pane-' + (tab.pane || 'full') + (activeRailTab !== tab.id ? ' is-hidden' : '')}
             >
-              Büro
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeRailTab === 'mission'}
-              className={'rail-tab' + (activeRailTab === 'mission' ? ' on' : '')}
-              onClick={() => store.setRailTab('mission')}
-            >
-              Forum{counts.openPings ? ` · ${counts.openPings}` : ''}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={activeRailTab === 'monitor'}
-              className={'rail-tab' + (activeRailTab === 'monitor' ? ' on' : '')}
-              onClick={() => store.setRailTab('monitor')}
-            >
-              Verlauf{counts.liveCount ? ` · ${counts.liveCount}` : counts.jobsTotal ? ` · ${counts.jobsTotal}` : ''}
-            </button>
-          </div>
-
-          {activeRailTab === 'monitor' ? (
-            <div className="monitor-subnav" role="tablist" aria-label="Monitor-Unteransichten">
-              <button
-                type="button"
-                className={'monitor-subtab' + (activeMonitorTab === 'ledger' ? ' on' : '')}
-                onClick={() => store.setMonitorTab('ledger')}
-              >
-                Vorgänge
-              </button>
-              <button
-                type="button"
-                className={'monitor-subtab' + (activeMonitorTab === 'trace' ? ' on' : '')}
-                onClick={() => store.setMonitorTab('trace')}
-              >
-                Strom
-              </button>
-              <button
-                type="button"
-                className={'monitor-subtab' + (activeMonitorTab === 'routes' ? ' on' : '')}
-                onClick={() => store.setMonitorTab('routes')}
-              >
-                Schlüssel
-              </button>
-              <button
-                type="button"
-                className={'monitor-subtab' + (activeMonitorTab === 'sessions' ? ' on' : '')}
-                onClick={() => store.setMonitorTab('sessions')}
-              >
-                Sessions
-              </button>
+              {tab.mount ? tab.mount({ store, stageBridge }) : null}
+              {tab.pane === 'monitor' ? monitorTabs.map((sub) => (
+                <div key={sub.id} className={'monitor-pane' + (activeMonitorTab !== sub.id ? ' is-hidden' : '')}>
+                  {sub.mount({ store, stageBridge })}
+                </div>
+              )) : null}
             </div>
-          ) : null}
-
-          <div className={'rail-pane rail-pane-full' + (activeRailTab !== 'chat' ? ' is-hidden' : '')}>
-            <OrchestratorChatPanel store={store} />
-          </div>
-
-          <div className={'rail-pane rail-split' + (activeRailTab !== 'mission' ? ' is-hidden' : '')}>
-            <MissionPanel store={store} />
-            <BoardPanel store={store} />
-          </div>
-
-          <div className={'rail-pane rail-pane-full' + (activeRailTab !== 'monitor' ? ' is-hidden' : '')}>
-            <div className={'monitor-pane' + (activeMonitorTab !== 'ledger' ? ' is-hidden' : '')}>
-              <LedgerPanel store={store} />
-            </div>
-            <div className={'monitor-pane' + (activeMonitorTab !== 'trace' ? ' is-hidden' : '')}>
-              <TracePanel store={store} stageBridge={stageBridge} />
-            </div>
-            <div className={'monitor-pane' + (activeMonitorTab !== 'routes' ? ' is-hidden' : '')}>
-              <RoutesPanel store={store} />
-            </div>
-            <div className={'monitor-pane' + (activeMonitorTab !== 'sessions' ? ' is-hidden' : '')}>
-              <SessionsPanel store={store} />
-            </div>
-          </div>
+          ))}
         </div>
       </main>
       <DockComposer store={store} onDockMeasure={syncDockHeight} />
-      <DrawerHost store={store} stageBridge={stageBridge} />
-      <ReleaseModal store={store} />
-      <LevelPopup store={store} />
-      <GuildLevelPopup store={store} />
-      <ToastBar store={store} />
+      {ui.list('overlay').map((overlay) => (
+        <React.Fragment key={overlay.id}>
+          {overlay.mount({ store, stageBridge })}
+        </React.Fragment>
+      ))}
     </div>
   )
 }

@@ -311,7 +311,7 @@ const SRV_FLOW = 'factory/server/routes/flow.mjs'
 const ROUTER = 'factory/lib/router.mjs'
 const ANKER = [
   [SERVER, 75, 'protectedRead'],
-  [SRV_STATIC, 53, '/^([a-z0-9-]+)\\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/'],
+  [SRV_STATIC, 52, '/^([a-z0-9-]+)\\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/'],
   [SRV_SYSTEM, 26, "route === '/api/health'"],
   [SRV_SYSTEM, 37, "route === '/api/runs'"],
   [SRV_SYSTEM, 42, "route === '/api/status'"],

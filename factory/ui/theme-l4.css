@@ -1,13 +1,113 @@
 @import url("/ui/theme-base.css");
+@import url("/ui/stage-room.css");
+@import url("/ui/skill-fx.css");
+@import url("/ui/guild-hall.css");
+@import url("/ui/focus-mode.css");
 
 /* --- Buehne (L4): Texte, Briefe, Level-Popups --------------------------- */
+/* Der Buehnentext steht als Karte ueber der Buehne, nicht im Fluss. Vorher
+   hat jede neue Zeile dem Bild exakt ihre Hoehe weggenommen: die Buehne
+   sprang von 462 auf 288 px, waehrend niemand etwas tat. Ein Overlay kann
+   wachsen, ohne die Komposition zu verschieben. */
 .l4-buehnen-text {
+  position: absolute;
+  animation: l4-bt-pop 220ms ease-out;
+  left: 14px;
+  bottom: 14px;
+  z-index: 7;
   display: grid;
   gap: 2px;
-  padding: 9px 16px 11px;
-  border-top: 1px solid var(--hair);
-  background: linear-gradient(180deg, transparent, rgba(13, 8, 5, 0.55));
-  min-height: 54px;
+  width: min(470px, calc(100% - 28px));
+  max-height: 34%;
+  overflow: auto;
+  padding: 9px 14px 10px;
+  border: 1px solid var(--hair);
+  border-radius: 12px;
+  background: rgba(13, 8, 5, 0.84);
+  backdrop-filter: blur(9px);
+  box-shadow: 0 20px 44px -26px #000;
+  scrollbar-width: thin;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+.l4-buehnen-text:hover { border-color: rgba(220, 255, 74, 0.34); }
+@keyframes l4-bt-pop {
+  from { transform: scale(0.86); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.l4-buehnen-bubble {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  margin-top: -10px;
+  z-index: 20;
+  max-width: 220px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(12, 14, 22, 0.92);
+  border: 1px solid rgba(220, 255, 74, 0.34);
+  color: #e8ecff;
+  font-size: 11px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  animation: l4-bt-pop 220ms ease-out;
+  pointer-events: auto;
+}
+.l4-buehnen-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 6px solid rgba(12, 14, 22, 0.92);
+}
+.l4-bt-full-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(8, 5, 3, 0.72);
+  backdrop-filter: blur(4px);
+}
+.l4-bt-full {
+  display: grid;
+  gap: 10px;
+  width: min(760px, 100%);
+  max-height: min(78vh, 720px);
+  overflow: auto;
+  padding: 18px 22px 22px;
+  border: 1px solid var(--hair-strong);
+  border-radius: 16px;
+  background: linear-gradient(180deg, rgba(38, 24, 16, 0.98), rgba(18, 11, 7, 0.99));
+  box-shadow: 0 40px 90px -40px #000;
+}
+.l4-bt-full-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+}
+.l4-bt-full-head .ghost { margin-left: auto; }
+.l4-bt-full-line {
+  margin: 0;
+  font-family: var(--sans);
+  font-size: 15px;
+  line-height: 1.5;
+  color: var(--paper);
+  text-wrap: pretty;
+}
+.l4-bt-full-quote {
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+  font-style: italic;
+  white-space: pre-wrap;
 }
 .l4-bt-kicker {
   font-family: var(--mono);
@@ -16,12 +116,23 @@
   text-transform: uppercase;
   color: var(--faint);
 }
+/* Fliesstext gehoert nicht in eine Caps-Display-Schrift: bei echten
+   Auftragstexten wird daraus ein Plakat, das die Buehne ueberragt. Die
+   Buehnenzeile ist Lesetext, kein Titel. */
 .l4-bt-line {
   margin: 0;
-  font-family: var(--serif);
-  font-size: 16px;
-  line-height: 1.32;
+  max-width: 88ch;
+  font-family: var(--sans);
+  font-size: 13.5px;
+  font-weight: var(--fw-2);
+  line-height: 1.45;
+  letter-spacing: 0.004em;
   color: var(--paper);
+  text-wrap: pretty;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .l4-bt-quote {
   margin: 0;
@@ -261,6 +372,14 @@
 .l4-level-popup.is-guild .l4-lp-copy span { font-size: 8px; letter-spacing: 0.08em; }
 .l4-github .gh-wt-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
 .l4-github .cfgrow { flex-wrap: wrap; }
+
+/* Der Buehnenkopf traegt im Normalfall fuenf Knoepfe, zwei Reiter und vier
+   Zaehler. Unter 1220 px ist das eine Leiste, die lauter ist als das Bild:
+   Zaehler und Zustandshinweis sind Zusatzinfo und treten zurueck. */
+@media (max-width: 1220px) {
+  .stage-hud .legend,
+  .stage-hud .hint { display: none; }
+}
 
 @media (max-width: 899px) {
   .l4-buehnen-text { padding: 8px 12px 10px; }

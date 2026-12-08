@@ -555,34 +555,26 @@ try {
     Boolean(secretSkill) && afterFuseAgent.profile.skillPool.autoFuse === true,
     `secret=${secretSkill?.name || 'missing'}, used=${afterFuseAgent.profile.skillPool.used}/${afterFuseAgent.profile.skillPool.capacity}`)
 
-  // --- 4. UI-Darstellung im bestehenden Teamstreifen und in der Agentenakte ---
-  const { teamView, teamGrowth, teamDetail } = await import('../ui/team.js')
+  // --- 4. UI-Darstellung: Teamstreifen, Akte, Skill-Slots ---
   const { renderProgressionAkteMarkup, renderSkillPoolAkteMarkup, renderCustomSkillFxMarkup, resolveActiveSkillActivations } = await import('../ui/progression.js')
-  const { renderAgentSkillStrip } = await import('../ui/graph-scene.js')
-  const { renderJobDossier } = await import('../ui/drawer.js')
-  const { computeDynamicLayout, H: GRAPH_HEIGHT } = await import('../ui/graph-geometry.js')
+  const { deriveTeamSlots } = await import('../ui/l4-team.js')
   const highProgSnapshot = {
     ...httpProg1,
     agents: { ...httpProg1.agents, 'ag-ed-1': { ...httpProg1.agents['ag-ed-1'], xp: 380, level: 4, progressPct: 100, nextThreshold: null } },
     roles: { ...httpProg1.roles, editor: { ...httpProg1.roles.editor, xp: 380, level: 4, progressPct: 100, nextThreshold: null } },
   }
-  const team = teamView(
+  const slots = deriveTeamSlots(
     { agents: [{ id: 'ag-ed-1', role: 'editor', state: 'active', jobs: 2, tokens: 1200 }], jobs: [] },
     { threads: [] },
     highProgSnapshot,
   )
-  const editor = team.members.find((member) => member.role === 'editor')
-  const growthMarkup = teamGrowth(team)
-  const detailMarkup = teamDetail(team)
+  const editorSlot = slots.find((slot) => slot.role === 'editor')
+  ok('progression.ui_team_slots_carry_level',
+    slots.length === 9 && editorSlot?.level === 4 && editorSlot?.xp === 380,
+    `slots=${slots.length}, editorLevel=${editorSlot?.level}, xp=${editorSlot?.xp}`)
   const dossierMarkup = renderProgressionAkteMarkup(httpAgent)
   const telemetryPoolMarkup = renderSkillPoolAkteMarkup(telemetryPool)
-  ok('progression.ui_team_strip_and_agent_dossier',
-    editor?.level === 4 &&
-    editor?.xp === 380 &&
-    growthMarkup.includes('XP') &&
-    growthMarkup.includes('Schwarm') &&
-    detailMarkup.includes('Level 4') &&
-    detailMarkup.includes('380 XP') &&
+  ok('progression.ui_agent_dossier_shows_evidence',
     dossierMarkup.includes('Warum hat dieser Agent XP erhalten?') &&
     dossierMarkup.includes('Skill-Pool') &&
     dossierMarkup.includes('#11'),
@@ -595,31 +587,17 @@ try {
     Date.now(),
   )
   const activationMapForUi = new Map(activationsForUi.map((activation) => [activation.skillKey, activation]))
-  const skillStripMarkup = renderAgentSkillStrip({ x: 400, y: 180, skillPool: httpAgent.profile.skillPool, activationMap: activationMapForUi })
   const customFxMarkup = renderCustomSkillFxMarkup({ x: 400, y: 180, activations: activationsForUi })
-  const jobDossierMarkup = renderJobDossier({ id: 'job-ed-followup', role: 'editor', state: 'running', activatedSkills: activationResult.activations })
-  ok('progression.ui_job_activation_dossier',
-    jobDossierMarkup.includes('job-activated-list') && jobDossierMarkup.includes(activationResult.activations[0]?.skillName || 'Skill'),
-    'Einzelauftrag zeigt aktivierte Skills samt Match-Grund und Direktive')
-  ok('progression.ui_graph_skill_slots',
-    skillStripMarkup.includes('skill-slot-bar') && skillStripMarkup.includes('data-slots-used') && skillStripMarkup.includes('skill-slot-box') &&
-    skillStripMarkup.includes('is-activated') && customFxMarkup.includes('skill-custom-fx') &&
+  ok('progression.ui_skill_pool_and_fx_markup',
+    telemetryPoolMarkup.includes('skill-learning-metrics') &&
+    telemetryPoolMarkup.includes('skill-combo-summary') &&
     renderSkillPoolAkteMarkup(afterFuseAgent.profile.skillPool).includes('skill-autofuse-toggle') &&
-    dossierMarkup.includes('skill-fx-preview') &&
-    telemetryPoolMarkup.includes('skill-learning-metrics') && telemetryPoolMarkup.includes('skill-combo-summary'),
-    'Skill-Slots werden als SVG-Graph-Elemente gerendert')
-  const layoutNodes = Array.from({ length: 6 }, (_, index) => ({ id: 'layout-' + index, role: 'layout-role-' + index }))
-  const layout = computeDynamicLayout({
-    nodes: layoutNodes,
-    jobs: [],
-    pairs: new Map([['layout-role-0|layout-role-1', { from: 'layout-role-0', to: 'layout-role-1', count: 1, state: 'done' }]]),
-    nodeOfRole: new Map(layoutNodes.map((node) => [node.role, node.id])),
-    roleOfJob: new Map(),
-  })
-  const lowestSkillStrip = Math.max(...[...layout.posOf.values()].map((position) => position.y + 120))
-  ok('progression.ui_graph_skill_slots_fit_viewport',
-    layout.posOf.size === 6 && lowestSkillStrip <= GRAPH_HEIGHT,
-    `lowestBottom=${lowestSkillStrip}, graphHeight=${GRAPH_HEIGHT}`)
+    customFxMarkup.includes('skill-custom-fx'),
+    'Pool-Metriken, Autofuse und Effektform im Markup')
+  ok('progression.ui_activation_map_for_running_job',
+    activationMapForUi.size > 0 &&
+    activationsForUi.every((activation) => typeof activation.skillKey === 'string'),
+    `activations=${activationsForUi.length}`)
 } finally {
   server.kill()
   await new Promise((r) => { server.once('exit', r); setTimeout(r, 2000) })

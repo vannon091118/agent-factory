@@ -11,11 +11,11 @@ Schwarm-Policy), `lib/domain/contract.mjs` parst und validiert Contracts,
 `lib/swarm-service.mjs` startet den hierarchischen oder flachen Schwarm und
 bekommt die Queue als Port injiziert; `lib/provider-settings.mjs` kapselt
 Provider-/Key-Schreiben und -Test, `lib/domain/errors.mjs` die Fehlercodes.
-`server.mjs` bleibt Transport/HTTP, `ui/app.js` Komposition und Interaktion;
-die SVG-Netzansicht liegt in `ui/graph.js`, Formatierung in `ui/format.js`,
-die stabilen Job-/Board-/Routing-Panels in `ui/panels.js`. Das Release-Gate
-liegt als reine Regelschicht in `lib/domain/release.mjs` und als Runtime-Service
-in `lib/release-service.mjs`; das UI-Fenster in `ui/release.js`.
+`server.mjs` bleibt Transport/HTTP; die UI ist React in `web/*.jsx` und
+`web/ui/` (Registry, Manifest, Bühnenschnitt), gebaut nach `ui-dist/`.
+Formatierung liegt in `ui/format.js`, die Szenenwahrheit der Bühne in
+`ui/l4-scene.js`. Das Release-Gate liegt als reine Regelschicht in
+`lib/domain/release.mjs` und als Runtime-Service in `lib/release-service.mjs`.
 
 ```bash
 node factory/server.mjs --ensure   # startet detached und wartet auf /api/health
@@ -62,9 +62,11 @@ Die zentralen Schichten sind bewusst getrennt: `records.mjs` mappt DB-Zeilen,
 Tokenizer, Denken, Embedding/Rerank, RPM/TPM, Quelle/Trust), `capability-store.mjs`
 den persistenten Snapshot, `model-router.mjs` Provider-Spread, Reservierungen und Score-Lernen,
 `session-repo.mjs` Sessions und den budgetierten Kontext-Digest sowie
-`config-view.mjs` die Provider-/Key-Ansicht. Die UI liegt in `ui/index.html` (Layout),
-`ui/theme.css`, `ui/app.js` als Einstieg sowie `ui/core.js` und `ui/config.js` als ES-Module;
-der Server liefert sie unter `/ui.css`, `/ui.js` und `/ui/*.js`. Der Leitstand
+`config-view.mjs` die Provider-/Key-Ansicht. Die UI hat **einen** Einstieg:
+`ui/l4.html` lädt `ui/l4-boot.js` und `ui-dist/l4-app.js` (React, `web/*.jsx`);
+Shell und Bühne kommen aus `web/ui/` (Registry, PNG-Manifest, `stage/`). Der
+Server liefert UI-Dateien flach unter `/ui/*`; `/klassik` und `/ui.js` gibt es
+nicht mehr. Der Leitstand
 bezieht den Ereignisstrom primär über `/api/events` (SSE): Reconnect ab der
 letzten ID, `/api/trace?since=` füllt Lücken, und das Sekunden-Polling bleibt als
 Rückfall. Ein Ereignis hat eine Form — `{ id, t, type, ...data }`, live wie im

@@ -32,11 +32,9 @@ export const ALLOW_INSECURE_BIND = String(process.env.FACTORY_ALLOW_INSECURE_BIN
 
 // Pfade relativ zu diesem Modul: es liegt in factory/server/, die Assets
 // weiterhin in factory/ui/ und factory/lib/. Die URLs bleiben absolut, damit
-// readFile sie ohne Zwischenschritt nimmt.
-export const UI = new URL('../ui/index.html', import.meta.url)
+// readFile sie ohne Zwischenschritt nimmt. Es gibt einen HTML-Einstieg; der
+// fruehere zweite Leitstand ist entfernt.
 export const UI_L4 = new URL('../ui/l4.html', import.meta.url)
-export const UI_CSS = new URL('../ui/theme.css', import.meta.url)
-export const UI_JS = new URL('../ui/app.js', import.meta.url)
 export const RELEASE_DOMAIN_JS = new URL('../lib/domain/release.mjs', import.meta.url)
 export const WEIGHTING_JS = new URL('../lib/weighting.mjs', import.meta.url)
 export const SHARED_DOMAIN_JS = new URL('../shared/domain.mjs', import.meta.url)

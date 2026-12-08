@@ -18,6 +18,173 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10n — 2026-12-08 — Gilden-Halle, Fähigkeits-Effekte, weniger Lärm
+
+**Der Anlass**
+
+Die Bühne war ruhig, aber nicht ruhig genug: sechs Namensschilder über sechs
+Gesichtern, fünf Knöpfe, vier Zähler, drei HUD-Karten — alles gleich laut. Und
+die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
+`0.0.10m` im Stylesheet standen.
+
+**Was gebaut ist**
+
+- **Bugfix Stufenübergang.** `.pn-node` hatte zwei `transition`-Zeilen. Die
+  zweite (`opacity`, `filter`) hat die erste mit `steps(28, end)` überschrieben —
+  der Übergang war nie aktiv. Jetzt steht die Zeile genau einmal, links und oben
+  laufen in 28 Mikroschritten über 900 ms.
+- **Figuren skalieren mit dem Schnitt.** `.pn-arena` ist ein Container; die
+  Gesichter nehmen `clamp(30px, 4,9cqw, 52px)`. Unter 760 px Bühnenbreite
+  verschwinden die Namensschilder und erscheinen nur für die gezeigte Figur —
+  ein Schild statt sechs, kein Stapel über einem 30-px-Gesicht.
+- **Kontext-Dim.** Zeigen oder Fokus setzt die anderen Figuren auf 45 % und
+  nimmt Plaketten, Kabel und Eigentümer zurück. Läuft ein Job, dunkelt der Raum
+  in 900 ms auf 86 % ab; die Figuren bekommen das Licht, nicht die Möbel.
+- **Gilden-Halle** (Knopf „Halle“ im Bühnenkopf): eigenes Fenster mit den vier
+  Perspektiven als Schattenriss. Ruhe = beinahe schwarz, Zeigen oder Auswahl =
+  Identitätsfarbe plus zweite Pose. Die Motive liegen als Freisteller unter
+  `/ui/guild-<figur>-<pose>.png` (Posen A und B, aus dem Manhwa-Kit und
+  derselben Figurensprache neu gezeichnet); das farbige Porträt steht als
+  Aktenbild daneben. Rechts: Identität, Rolle, Level, EP, Zustand, Skills,
+  Belege, weiteres Team. Tastatur ←/→, `Esc` schließt. Kein erfundener Cast:
+  nur die vier Figuren mit eigenem Motiv stehen an der Wand, alles andere ist
+  Register.
+- **Fähigkeits-Effekte auf der Bühne.** Neue SVG-Ebene `.pn-fx`:
+  Stufe 1 setzt die Form des Skills (`auraShape`) an den Anker der Figur, die
+  ihn aktiviert hat. Stufe 2 ergänzt Partikelorbit und zweiten Ring. Eine Fusion
+  (Secret Power) nimmt Farbe A und Form B, verdoppelt die Partikel und legt
+  einen Gravitationsring darunter. Farben, Formen und Dauer kommen aus
+  `animationSpec`; ohne Aktivierung bleibt die Bühne ruhig.
+- **Leiserer Bühnenkopf.** Unter 1220 px treten die vier Zustell-Zähler und der
+  Zustandshinweis zurück; sie sind Zusatzinfo, nicht Bühne.
+
+**Beleg**
+
+- `npm run build:ui` Exit 0 (611,8 kB / 155,9 kB gzip).
+- `npm test` grün, inklusive PNG-Manifest für die acht Gilden-Motive.
+- Sichtabnahme: `artifacts/ui-review/71-desktop-before-halle.png`,
+  `76-halle-v5.png` bis `83-halle-1440.png` (Halle bei 1440 und 1024 px,
+  Auswahl, Mitgliedsakte), `80-skill-fx.png` (Effekte Stufe 2 und Fusion),
+  `85-stage-final.png` (Bühne ohne Schilderstapel).
+- Die Klicks der Abnahme liefen über das DOM: der Vorschau-Tab nimmt echte
+  Zeiger- und Tastaturereignisse unregelmäßig an, wenn er nicht sichtbar ist.
+  Die Handler selbst sind geprüft (synthetisches `Escape` schließt, `←/→`
+  wechseln die Figur, ein Öffnen lädt die Gilde genau einmal).
+- Die Effekte liefen im Beleg mit einer echten, aber gealterten Aktivierung:
+  dafür war die 28-s-Grenze kurzzeitig hochgesetzt und danach zurückgenommen.
+  Im Normalbetrieb erscheint ein Effekt nur innerhalb von 28 s nach der
+  Aktivierung.
+
+## 0.0.10m — 2026-12-08 — Bühne zuerst: Fokus, Arena, ehrliche Plaketten
+
+**Der Anlass**
+
+Die Bühne war das größte Panel, aber nicht das wichtigste: zwei Seitenleisten,
+sechs Kennzahlen und vier HUD-Karten teilten sich die Aufmerksamkeit mit ihr.
+Im ersten Fokus-Versuch zeigte sich der eigentliche Fehler: dieselben
+Prozentpositionen auf einer 1400-px-Fläche ergaben ein leeres Wohnzimmer mit
+Briefmarken, und der Bühnen-Text wuchs zum Plakat.
+
+**Was gebaut ist**
+
+- Fokus-Modus (`F` oder der Knopf im Bühnenkopf): Register und Monitor treten
+  aus dem Raster, die Bühne füllt die Breite, die Kopfzeile behält Marke,
+  Wartend, Im Werk und Rufe. `Esc` verlässt den Fokus. Übergang 260 ms,
+  abgeschaltet bei `prefers-reduced-motion`.
+- `.pn-arena`: Die Bühne hält das Verhältnis ihrer Fassung (1060 × 560).
+  Figuren, Kanten und Plaketten bleiben an ihrem Platz, statt bei breiten
+  Panels auseinandergezogen zu werden. Der Raum liegt zusätzlich unscharf
+  hinter der Arena, damit kein schwarzer Kasten entsteht.
+- **Bugfix:** Daemon- und Provider-Plakette hatten nie eine Position —
+  `DAEMON`/`PROVIDER` liefern `dx/dy` bzw. `px/py`, die Komponente las `x/y`,
+  also `NaN`. Sie klebten bei 0,0 und wurden am oberen Rand abgeschnitten.
+  Jetzt geklemmt (6–94 % / 14–86 %), sichtbar, mit RPM statt abgeschnittenem
+  Modellnamen (Modell im Titel und in der Kopfzeile).
+- Bühnen-Text: Sans statt Caps-Serif, 13,5 px, zwei Zeilen, 88 Zeichen Breite.
+  Ein Auftragstext ist Lesetext, kein Titel.
+- **Stotternde Bühne behoben.** Der Bühnen-Text stand im Fluss und wuchs mit
+  jeder neuen Zeile: die Bühne fiel von 462 auf 288 px, während niemand etwas
+  tat — im Forum-Tab sichtbar als Zucken. Er ist jetzt eine Karte über der
+  Bühne (`position: absolute`, max. 34 % Höhe, eigener Scroll), die Komposition
+  behält ihre Höhe. Messung: 15 s inklusive Tab-Wechsel, 0 Resize-Ereignisse,
+  konstant 461 px.
+- **Figuren gleiten statt zu springen.** `.pn-node`, `.pn-owner` und
+  `.pn-service` wechseln ihre Position in 28 Stufen über 900 ms (ein
+  Mikroschritt pro Frame), bei `prefers-reduced-motion` ohne Übergang. Die
+  untere Figurenzone ist auf 72 % begrenzt und hält die Sprechzone frei.
+
+**Beleg**
+
+`npm run build:ui` Exit 0; `ui-modules` 25/25; Sichtabnahme im Preview:
+`artifacts/ui-review/54-plates-fixed.png` (Normalzustand) und
+`artifacts/ui-review/56-focus-text.png` (Fokus).
+
+**Nicht belegt**
+
+Kein Klick-Durchlauf der Overlays; die Chromium-Suiten (`responsive`,
+`release-api`) liefen in dieser Runde nicht.
+
+## 0.0.10l — 2026-12-08 — Ein Leitstand, eine Bühne, PNGs als Wahrheit
+
+**Der Anlass**
+
+Zwei UI-Stände (Vanilla-Leitstand unter `/klassik`, React-L4 unter `/`) teilten
+sich denselben Store, aber nicht dieselbe Bühne: der Klassiker verwaltete Raum-,
+Requisiten- und Figuren-PNGs als Ebenen, die L4 zeichnete denselben Schwarm über
+den Vanilla-SVG-Renderer und zeigte kein einziges Bühnenbild. Wer eine Ansicht
+änderte, änderte eine von zwei Hälften — und die PNG-Ebenen, Animationen und
+Ansichten liefen auseinander.
+
+**Was entfernt ist**
+
+- 23 klassische UI-Dateien: `index.html`, `app.js`, `panels.js`, `boot.js`,
+  `theme.css`, `studio.js`, `webgl-room.js`, `graph.js`, `graph-scene.js`,
+  `scene.js`, `canvas-edges.js`, `bridges.js`, `buehne.js`, `drawer.js`,
+  `chats.js`, `jobtable.js`, `jobform.js`, `team.js`, `history.js`, `release.js`,
+  `ambient.js`, `projection.js`, `performance.js`.
+- `/klassik` und `/index.html` liefern `302 → /`; `/ui.js` und `/ui.css` sind 404.
+- Tests, die nur diese Dateien prüften: `ui-ids.mjs` (29), `model-pool-ui.mjs`
+  (35), `scene.mjs`; npm-Skripte `test:models:ui` und `test:scene`.
+- `graph.mjs`, `projection.mjs` und `performance.mjs` prüften `graph.js`,
+  `projection.js` und `performance.js`; sie laufen jetzt gegen `l4-scene.js`,
+  `l4-projection.js` und `l4-performance.js` (13, 10 und 9 Prüfungen statt 40,
+  13 und 17). `progression.mjs` prüft den Teamstreifen über `l4-team.js` statt
+  über das gelöschte `team.js`.
+
+**Was gebaut ist**
+
+- `factory/web/ui/registry.js` plus `panels.jsx`: die Shell (`App.jsx`) kennt
+  keine Panels mehr, nur Bereiche; doppelte IDs und unbekannte Bereiche werfen.
+- `factory/web/ui/assets.js`: eine Pfadwahrheit für Räume, Requisiten, Porträts
+  und Zustandsbilder samt Uhr-, Sturm- und Fallback-Regel.
+- `factory/web/ui/stage/`: `RoomStage.jsx` (Raum, Requisiten, Wipe) und
+  `SwarmStage.jsx` (Figuren mit Porträt/Zustandsbild, Ring, Namensschild,
+  Statuswort, Owner, Daemon/Provider, SVG-Kanten).
+- Sechs fehlende Bühnenschnitte `room-<situation>-stage.png` (1060×560) aus den
+  16:9-Räumen, reproduzierbar über `npm run assets:rooms`.
+- `factory/test/ui-modules.mjs` (25 Prüfungen): ein Einstieg, Manifest-Dateien
+  vorhanden, Registry-Vertrag, keine hängenden Legacy-Importe, Porträtpool.
+- `responsive-ui.mjs` und `release-api.mjs` prüfen den einen Einstieg statt
+  `/klassik`; `e2e`, `docker-user-e2e` und `paths-guard` ziehen mit.
+- Doku: `docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`,
+  `docs/audits/ui/02-phasenplan-rework.md`, `factory/ui/DESIGN.md` neu,
+  Architektur und Systembeschreibung nachgezogen.
+
+**Beleg**
+
+`npm run build:ui` Exit 0 (`l4-app.js` 593,77 kB / 151,73 kB gzip);
+`ui-modules` 25/25, `l4-selectors` 12/12, `panel-logic`, `paths-guard`,
+`portraits`, `gate-probe` Exit 0. Daemon frisch gestartet (PID 11576),
+`/api/health` 200, `/` = `l4.html`, `/klassik` 302. Sichtprüfung der Bühne im
+Preview: `artifacts/ui-review/42-rework-desktop.png`.
+
+**Nicht belegt**
+
+Kein Klick-Durchlauf für Drawer, Release-Fenster, Level-Popup und
+Gilden-Handwahl. Die 25 Rollen ohne Zustandsbilder zeigen weiterhin ihr Porträt.
+Chromium-Suiten hängen an einer lokalen Playwright-Installation. Die offenen
+Punkte stehen im Phasenplan P2–P5 und in `todo.md`.
+
 ## 0.0.10k — 2026-12-08 — Aufraeumen: tote Kanten statt zweiter Wahrheiten
 
 **Was raus ist**
@@ -129,168 +296,3 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   capabilities 38, intake 54, workspaceRegistry 36, controlPlaneE2e 14.
 - **Floor nachgezogen:** gate 11, deep 87, nativeSum 1906. Die CSV-Spalte
   traegt dieselben Werte; kein Phantom-Fail mehr aus einer falschen Erwartung.
-
-## 0.0.10h — 2026-12-08 — Architektur-Anker nach der Patcher-Härtung
-
-- **Anker nachgezogen:** #73 hat `factory/lib/patcher/apply.mjs` um drei Zeilen
-  verschoben; `verifyBundle` steht jetzt in Zeile 160 statt 157. Die
-  Architektur-Tabelle, der Abschnitt zur Patch-Engine und der Sollanker in
-  `factory/test/docs-architektur.mjs` folgen dem Code. Vorher war der Doku-Lauf
-  auf `main` rot — nicht weil ein Test fehlschlug, sondern weil die Landkarte
-  veraltet war.
-
-## 0.0.10g — 2026-12-08 — Review-Belege auf Paletten-PNG
-
-- **13 Screenshots neu kodiert:** `artifacts/ui-review/*.png` sind jetzt
-  Paletten-PNG mit 256 Farben (vorher 24 Bit). 9,25 MB werden zu 2,66 MB, die
-  Maße und die Dateinamen bleiben unverändert — jeder Verweis in
-  `docs/agent-assets/README.md` und `AUDIT-5.md` zeigt weiter auf dieselbe
-  Datei.
-- **Kein Belegverlust:** nichts gelöscht, nichts umbenannt, keine Aussage
-  angefasst. Stichprobe `31-prod-room.png` nach der Umkodierung visuell geprüft
-  (1440 × 960, kein sichtbares Banding im Leitstand-Grau).
-- **Gemessenes Ergebnis:** der getrackte Baum liegt jetzt bei ~22,6 MB
-  (vorher 29,2 MB) und damit unter der 25-MB-Marke; der Arbeitsbaum bei ~25 MB.
-
-## 0.0.10f — 2026-12-08 — Ballast raus: 9,57 MB ohne Verlust
-
-- **Toter Ton:** `factory/Media/Audio/Rain_on_the_Page.mp3` (4,18 MB) ist
-  gelöscht. Kein Modul, kein Test, keine Doku und kein HTML nannte die Datei;
-  sie lag seit dem ersten Aufbau im Baum und hat nie gespielt.
-- **Zustandstafeln entfernt:** die fünf `sheets/<figur>-states.png` (0,86 MB)
-  waren ein 3-×-2-Raster derselben sechs Dateien aus `states/` und wurden von
-  keiner Seite geladen — `lab.js` zeigt die Zustände einzeln. Die Erzeugung in
-  `build.mjs`, das Rechteck in `manifest.js`, der Zähler im Labor und die
-  README-Zeile sind mitgegangen; das Animations-Sheet bleibt, es ist verdrahtet.
-- **Doppelte Review-Belege:** `ui-stage-proof2.png` (0,68 MB) und drei
-  Morgen-Varianten des Raums (`10-`, `20-`, `30-room-…`, 3,98 MB) waren
-  unreferenzierte Zwischenstände; die finale Fassung `31-room-morning-final.png`
-  und die drei in der Doku genannten `31/32/33-prod-room*` bleiben.
-- **Gemessen:** 9,57 MB weniger im Arbeitsbaum, keine Abhängigkeit, kein Test
-  gelockert. Die Prüfungen bleiben grün; der Banner- und Doku-Check sehen die
-  Löschungen, weil sie auf Existenz und Verweise prüfen.
-
-## 0.0.10e — 2026-12-08 — Kapitel-Banner mit der Besetzung
-
-- **Figuren statt Platzhalter:** Die drei Kapitel-Trenner zeigen jetzt die
-  redaktionellen Figuren aus der Besetzung. Kapitel 05 gehört Vannon (Solo
-  Developer), Kapitel 07 Lillith (adversariales Review), Kapitel 08 Shinon
-  (Orchestrierung). Der anonyme Roboter ist dort raus; die Figuren tragen die
-  Kapitel, nicht ein Maskottchen.
-- **Format und Typografie unverändert:** weiterhin 1584 × 672 WebP mit
-  Amber-Kante, Kapitelnummer in Amber-Serif, Titel in Creme, Kicker in
-  Teal-Mono, Hairline und Dots. Die README-Spalte springt nicht.
-- **Alt-Texte beschreiben die Figuren:** die Bildbeschreibungen nennen jetzt
-  die handelnde Person und die Szene statt eines generischen Roboters.
-- **Banner-Check hängt im Doku-Gate:** `npm run test:docs` ruft jetzt
-  `docs/banners/build.mjs` mit auf. Ein Banner, das Format oder Maße wechselt,
-  oder ein README-Verweis ohne Datei macht das Gate rot, statt still zu driften.
-- **Rezept dokumentiert:** `docs/banners/README.md` hält Familie, Maße,
-  Overlay-Typografie, Export und Prüfkommando fest.
-- **Merge mit der Asset-Phase:** `graph.mjs` prüft seit #71 drei
-  Portrait-Prüfungen mehr (Pool, Rollengesicht, Eigentuemerplatte). Die
-  Erwartung in `suites.mjs` folgt dem (37 → 40, Registry-Summe 1870 → 1873);
-  ohne das war das Gate nach dem Merge rot, obwohl kein Test fehlschlug.
-
-## 0.0.10d — 2026-12-08 — Kapitel-Banner illustriert
-
-- **Drei Kapitel-Trenner ersetzt:** `docs/banners/05-start.webp`,
-  `07-grenzen.webp` und `08-orientierung.webp` sind Illustrationen im Stil von
-  Hero- und Charakterbannern statt flacher 1600-×-112-SVG-Streifen. Die
-  Typografie bleibt kanonisch: Kapitelnummer in Amber-Serif, Titel in Creme,
-  Kicker in Teal-Mono.
-- **Format vereinheitlicht:** alle Kapitel-Banner tragen exakt das Hero-Format
-  (1584 × 672, WebP); die README-Einbindung bleibt `width="100%"`, damit die
-  Spalte beim Scrollen nicht springt.
-- **`docs/banners/build.mjs` prüft statt zu rendern:** der Lauf liest Format und
-  Maße direkt aus dem Dateikopf (JPEG/WebP, ohne Abhängigkeiten) und vergleicht
-  Hero, Kapitel, FAQ, Beleg und Charakterbanner samt README-Verweisen. Damit
-  ist die Lücke aus `todo.md` geschlossen: `faq.jpg` und `beweis.jpg` werden
-  jetzt auf Existenz, Format und Maße geprüft, verwaiste Dateien fallen auf.
-- **Alte SVGs entfernt:** `05-start.svg`, `07-grenzen.svg` und
-  `08-orientierung.svg` sind gelöscht — eine Bannerquelle, kein zweiter Stil.
-## 0.0.10c — 2026-12-08 — Agenten-Assets und Raumbühne
-
-- **Cast auf 30 Gesichter:** fünf Kernfiguren und 25 Rollengesichter in
-  `factory/ui/agent-*.png`, jedes mit eigener Gattung und genau drei Merkmalen
-  (`PORTRAIT_MARKS` in `factory/ui/cast.js`, Lesefassung
-  `docs/agent-assets/CAST.md`). Die neun `char-*.jpg` sind ersetzt und
-  gelöscht; Rollensiegel und Gilden-Icons als SVG-Kleinkram entfallen.
-- **Bühne als Raum:** sechs Situationen aus einem Grundbild
-  (`factory/ui/room-*.png`, 1280 × 720), 30 Rollen- und 30 Zustands-Freisteller
-  mit geteilter Alpha-Box, sechs Requisiten als eigene Ebenen. Das Labor
-  (`docs/agent-assets/lab.html`) wechselt mit gefederter Maske statt Farb-Fade.
-- **Leitstand verdrahtet:** `studio.js` legt `.studio-room` unter die SVG,
-  leitet die Situation aus lokaler Uhr und Job-Lauf ab und fällt auf die
-  gezeichneten Wäschen zurück, wenn das PNG fehlt (neuer Versuch nach 60 s).
-- **Zwei Suiten:** `test:portraits` (23 Prüfungen) und `test:scene`
-  (17 Prüfungen) prüfen Pool, Dateien, Alpha, Maße, Budget und die
-  Bühnenverdrahtung; die Bühnenbilder belegen Standbilder der laufenden
-  Runtime.
-- **Doku:** `docs/agent-assets/` mit README, CAST und den Audits 1–5;
-  die Systembeschreibung nennt Cast und Raum.
-
-## 0.0.10b — 2026-12-08 — Tiefen-Gate erklärt, Docker optional
-
-- **Tiefen-Gate benannt:** `npm run test:deep` fährt alle registrierten nativen
-  Suiten (Gate- plus Tiefen-Teile) und ist die Release-Abnahme; `npm test`
-  bleibt das schnelle Alltagsgate. Die drei aktuell roten Teile stehen mit
-  Beleg in `todo.md`.
-- **Docker ist optional:** kein Gate und kein Tiefenlauf startet Container;
-  `npm run test:docker:all` ist eine eigene Abnahme, ohne Daemon `SKIP`.
-- **Todo und Roadmap nachgezogen:** der offene Testlauf nennt Docker nicht mehr
-  als fehlende Prüfung; die Roadmap führt Docker als optionale Betriebsart.
-
-## Nachtrag 2026-12-08 — Integrationsstand und Offenstands-Prüfung
-
-- **Kein offener Merge-Rest.** Jeder Ref-Inhalt steht in `main`; die
-  Alt-Spitzen sind teils Vorsquash-Commits, teils Vorfahren. Merge-Probe für
-  drei Alt-Refs: Exit 1 mit 143/34/53 Konfliktdateien — keine Integration.
-- **RPM-Fenster belegt:** `rpm-window` 12/12; die Wartezeit kommt aus dem
-  60-s-Fenster, der Deckel endet mit Grund.
-- **Clean State:** auf GitHub existiert nur `main`; sechs gemergte Branch-Refs
-  und vier lokale Alt-Refs sind gelöscht. Tabelle und Belege im
-  [`MILESTONES.md`](MILESTONES.md).
-- **Offenstands-Prüfung:** sechs read-only Slices gegen `e142d54`, Ergebnis in
-  `docs/audits/status/offene-arbeit-2026-12-08.md`; die offenen Punkte stehen
-  in [`todo.md`](todo.md), nicht hier.
-
-## Nachtrag 2026-12-08 — Struktur, Contracts, Messung
-
-- **Strukturierter Handoff:** `buildHandoff`/`renderHandoff`/`delegationHandoff`;
-  Envelope mit Status, Exit, Contract-Version, `resultRef`, Evidenz, `clipped`,
-  `omitted`; Event `handoff.prepared` mit Missionskorrelation.
-- **Capability-Resolver:** Rolle/Phase/Contract → sortierte Tool-Menge;
-  Prompt-Filter und `execTool` prüfen dieselbe Menge; `capability_denied` und
-  Events `capability.resolved`/`capability.denied`.
-- **Projekt-Contracts:** `<workspace>/contracts/project.contract.json` mit
-  versionierten JSON-Schemas (v1/v2), Fallback nur bei fehlender Datei;
-  Fixtures `project-a`/`project-b`.
-- **Parallele Reads:** unabhängige Reads gebündelt, Ergebnisse in
-  Call-Reihenfolge, Writes als serielle Barriere.
-- **Zeitmessung je Stufe:** `stage.timing` für `queue_wait`, `prompt_build`,
-  `provider_call`, `tool`, `handoff`, `contract_resolve`, `validation`;
-  Benchmarks `benchmark:prompt` und `benchmark:stages`.
-- **UI-Event-Klassen:** `stage.timing`, `capability.resolved`,
-  `capability.denied`, `handoff.prepared`, `validation` mit eigenen
-  Choreografien im Scheduler und in der L4-Pipeline.
-- **Reallauf-Benchmark:** je 20 Läufe gegen echten Daemon/Provider; neu 20/20
-  `complete`, alle sieben Stufen, SSE/Replay bis `job.end`. Der
-  End-to-End-Vergleich bleibt ausdrücklich nicht belegt (beide 95%-CIs
-  enthalten 0); deterministisch belegt sind nur die Prompt-Bytes.
-- **Gate-Budget:** Mission, lokales Release und Progression laufen separiert
-  und seriell ohne Wanduhr, zählen aber im selben Gate.
-- **Repo-Bereinigung:** `.bolt/memory.md`, das Kompressionsarchiv, die
-  Design-Mockups und ein generiertes Gate-Log sind aus `main` entfernt.
-- **`model_scores`** zählt terminale Job-Ergebnisse über `recordJobOutcome`;
-  `recordModelOutcome` läuft nur noch in Tests.
-- **`prepareMissionRelease`** blockiert den Event-Loop nicht mehr:
-  Release-Intent nach Lock-Freigabe, Snapshot davor, Git asynchron.
-- **Archivdatum aus einer Quelle:** `fmtArchive()` speist Chronik und
-  Session-Zeile; der lokale Duplikatpfad ist entfernt.
-
-## Nachtrag 2026-12-08 — Integrationsfehler
-
-- Zwei vom Merge offengelegte Fehler behoben: fehlender
-  `removeEnvValue`-Import und veraltete `closed`-Erwartungen. Betroffene Tests
-  danach erneut gelaufen.

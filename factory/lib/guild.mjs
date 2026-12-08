@@ -133,6 +133,22 @@ const ROLE_PROFILES = Object.freeze({
       { key: 'protokoll', name: 'Protokoll', icon: 'quill', domain: 'prüfung' },
     ],
   },
+  main: {
+    label: 'System-Maintainer',
+    skills: [
+      { key: 'vertrag', name: 'Vertragspruefung', icon: 'shield', domain: 'wartung' },
+      { key: 'issue', name: 'Issue-Meldung', icon: 'quill', domain: 'wartung' },
+      { key: 'fehler', name: 'Fehlererkennung', icon: 'lens', domain: 'wartung' },
+    ],
+  },
+  'evil-twin': {
+    label: 'Porsa',
+    skills: [
+      { key: 'invers', name: 'Inverser Dialog', icon: 'quill', domain: 'porsa' },
+      { key: 'tonmetrik', name: 'Ton-zu-Metrik', icon: 'lens', domain: 'porsa' },
+      { key: 'gegenprobe', name: 'Gegenprobe', icon: 'flask', domain: 'porsa' },
+    ],
+  },
 })
 
 // Die neun Profile oben tragen die Kernrollen. Jede andere Runtime-Rolle
@@ -140,6 +156,8 @@ const ROLE_PROFILES = Object.freeze({
 // fruehere Fallback auf den Orchestrator machte aus jedem Rechercheur einen
 // Delegierer. Das war falsch, nicht bloss unscharf.
 const ROLE_LABELS = Object.freeze({
+  main: 'System-Maintainer',
+  'evil-twin': 'Porsa',
   basher: 'Ausführer',
   'code-researcher': 'Code-Recherche',
   'code-searcher': 'Code-Suche',
@@ -179,7 +197,6 @@ const ROLE_PROFILE_ALIASES = Object.freeze({
   'post-commit': 'crosscheck',
   harden: 'crosscheck',
   'red-team': 'crosscheck',
-  'evil-twin': 'crosscheck',
   publish: 'editor',
 })
 

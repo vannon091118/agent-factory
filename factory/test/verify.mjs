@@ -159,7 +159,7 @@ const part = (key, value, expected) => (dockerOnly || !ranKeys.has(key) ? 'skip'
 // Key: ohne ihn wuerde ein PASS-Defizit in `shortfalls` uebersprungen und ein
 // Exit != 0 koennte als Umgebungsluecke durchgehen.
 const counts = {
-  hooks: 0, domain: 0, release: 0, releaseApi: 0, responsive: 0, e2e: 0, models: 0, modelsUi: 0, weights: 0,
+  hooks: 0, domain: 0, release: 0, releaseApi: 0, responsive: 0, e2e: 0, models: 0, weights: 0,
   fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0,
   exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0,
   auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0,
@@ -544,7 +544,7 @@ if (!wantsDocker && !dockerOnly) {
 // Teil in diesem Modus ueberhaupt laufen sollte (dann `skip` statt `0`).
 const SUMMARY_COLUMNS = [
   ['domain', 'domain'], ['release', 'release'], ['releaseApi', 'releaseApi'], ['e2e', 'e2e'],
-  ['models', 'models'], ['modelsUi', 'modelsUi'], ['weights', 'weights'], ['fallback', 'fallback'],
+  ['models', 'models'], ['weights', 'weights'], ['fallback', 'fallback'],
   ['keyless', 'keyless'], ['cooldown', 'cooldown'], ['ledger', 'ledger'], ['advance', 'contractAdvance'],
   ['gate', 'gate'], ['exhausted', 'exhausted'], ['orphan', 'missionOrphan'], ['cancel', 'cancelLedger'],
   ['provenance', 'routeProvenance'], ['releaseLock', 'releaseLock'], ['auth', 'auth'],

@@ -6,6 +6,7 @@ import { buildSelectors } from '/ui/store-selectors-map.js'
 import { normalizeSnapshot, diffSnapshots } from '/ui/l4-projection.js'
 import { deriveTeamSlots } from '/ui/l4-team.js'
 import { findLiveOrchestrator } from '/ui/store-selectors.js'
+import { resolveIdleDialog } from '/ui/idle-dialog.js'
 
 // Re-Exporte binden lokal nichts. Die beiden Namen werden im Closure-Koerper
 // benutzt (uiMode-Zeile 25, pushEvent-Filter, Trace-Filter) und brauchen daher
@@ -66,6 +67,8 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     paused: false,
     events: [],
     recentEvents: [],
+    idleDialogHistory: [],
+    idleDialog: null,
     traceError: null,
     focusAgent: null,
     focusKey: null,
@@ -357,7 +360,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       projectLabel,
       // Der Verlauf wird nur beim Wechsel geladen; jeder Poll wuerde ihn mit
       // einer aelteren Antwort ueberschreiben.
-      ...(!selectedSessionId || selectedSessionId !== state.selectedSessionId ? { optimisticChat: [] } : {}),
+      ...(selectedSessionId !== previousSessionId ? { optimisticChat: [] } : {}),
       projectionHints,
       projectionBatchKey,
       rpmHist,
@@ -1016,12 +1019,12 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   const sendOrchestratorChat = async (text) => {
     const clean = String(text || '').trim()
     if (!clean) { showToast('Nachricht fehlt'); return null }
-    const sid = String(state.selectedSessionId || '')
+    const sid = String(getState().selectedSessionId || '')
     // Ohne gewählte Session gibt es keinen „aktiven Orchestrator“. Sonst
     // würde der Direktkanal eine fremde Session fernsteuern, obwohl die
     // Oberfläche „neue Session“ verspricht.
-    const liveOrch = findLiveOrchestrator(state.status?.jobs, sid)
-    const currentMission = state.status?.missions?.current || null
+    const liveOrch = findLiveOrchestrator(getState().status?.jobs, sid)
+    const currentMission = getState().status?.missions?.current || null
     const blockedMission = Boolean(
       sid && !liveOrch && currentMission && currentMission.state === 'blocked' && currentMission.sessionId === sid,
     )
@@ -1035,7 +1038,8 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       status: 'sending',
       jobId: liveOrch?.id || null,
     }
-    setState({ optimisticChat: [...state.optimisticChat.slice(-199), entry] })
+    const _prevChat = getState().optimisticChat || []
+    setState({ optimisticChat: [..._prevChat.slice(-199), entry] })
     try {
       let res = null
       if (liveOrch) {
@@ -1057,9 +1061,9 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
             body: JSON.stringify({ task: clean }),
           })
           if (preview.lane !== 'chat') {
-            if (state.selectedSessionId === sid) {
+            if (getState().selectedSessionId === sid) {
               setState({
-                optimisticChat: state.optimisticChat.map((m) => (m.id === optId
+                optimisticChat: (getState().optimisticChat || []).map((m) => (m.id === optId
                   ? { ...m, status: 'error', error: 'Mission blockiert — erst im Missionspanel fortsetzen' }
                   : m)),
               })
@@ -1073,17 +1077,17 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             task: clean,
-            sessionId: state.selectedSessionId || null,
-            project: state.projectLabel.trim(),
-            workspace: state.selectedWorkspace || '',
+            sessionId: getState().selectedSessionId || null,
+            project: getState().projectLabel.trim(),
+            workspace: getState().selectedWorkspace || '',
           }),
         })
       }
       // Ein später Antwortschreibvorgang darf nie im Chat einer anderen
       // Session landen, nur weil der Nutzer während des Requests gewechselt hat.
-      if (state.selectedSessionId !== sid) return res
+      if (getState().selectedSessionId !== sid) return res
       const createdJobId = res?.job?.id || res?.id || liveOrch?.id || null
-      let nextChat = state.optimisticChat.map((m) => (m.id === optId ? { ...m, status: 'sent', jobId: createdJobId } : m))
+      let nextChat = (getState().optimisticChat || []).map((m) => (m.id === optId ? { ...m, status: 'sent', jobId: createdJobId } : m))
       if (res?.lane === 'chat' && res.reply) {
         nextChat = [...nextChat, {
           id: 'kuro-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
@@ -1108,9 +1112,9 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       if (res?.lane === 'mission') showToast('Mission gestartet')
       return res
     } catch (error) {
-      if (state.selectedSessionId === sid) {
+      if (getState().selectedSessionId === sid) {
         setState({
-          optimisticChat: state.optimisticChat.map((m) => (m.id === optId ? { ...m, status: 'error', error: error.message } : m)),
+          optimisticChat: (getState().optimisticChat || []).map((m) => (m.id === optId ? { ...m, status: 'error', error: error.message } : m)),
         })
       }
       showToast('Fehler: ' + error.message)
@@ -1226,6 +1230,18 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     showToast(res.alreadyExists ? 'Skill-Outjob läuft bereits' : '⚒ Skill-Schmiede Outjob gestartet')
     await refreshAll()
     return res
+  }
+
+  const triggerIdleDialog = () => {
+    const state = getState()
+    const agents = (state.status?.agents || []).filter((a) => a.state === 'idle' || !a.state)
+    const candidates = agents.length ? agents : (state.status?.agents || [])
+    const res = resolveIdleDialog({ agents: candidates, history: state.idleDialogHistory || [] })
+    setState((prev) => ({
+      idleDialog: res,
+      idleDialogHistory: res.key ? [...(prev.idleDialogHistory || []), res.key].slice(-200) : (prev.idleDialogHistory || []),
+    }))
+    if (res.outjobFlag) showToast('Idle-Dialog: Platzhalter — Outjob geplant')
   }
 
   const openThreadDossier = async (id, returnToId = null) => {
@@ -1482,6 +1498,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     fuseAgentSkills,
     toggleAgentAutoFuse,
     triggerSkillOutjob,
+    triggerIdleDialog,
     openThreadDossier,
     openConfigDossier,
     openHistoryDossier,

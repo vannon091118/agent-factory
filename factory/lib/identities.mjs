@@ -73,6 +73,16 @@ export const DEFAULT_IDENTITIES = Object.freeze([
     idleLine: 'Kein Test laeuft gerade. Ich bin bereit fuer den naechsten.',
     stageText: 'Rin klopft an den Pruefstand und wartet auf den ersten Lauf.',
   },
+  {
+    role: 'main', name: 'Vannon', tone: 'handwerklich',
+    idleLine: 'System ruht. Fehler und Vertraege halte ich im Blick.',
+    stageText: 'Vannon prueft den Vertrag und wartet auf den naechsten kritischen Zug.',
+  },
+  {
+    role: 'evil-twin', name: 'Lillith', tone: 'spoettisch',
+    idleLine: 'Ich pruefe gegen. Ton und Metrik sind meine Waffe.',
+    stageText: 'Lillith liest den Beleg und dreht den Ton gegen die Metrik.',
+  },
 ])
 
 // Ton -> Status-Dialog. Der Satz traegt Name, Ergebnis und Folgetask; die

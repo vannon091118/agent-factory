@@ -51,8 +51,8 @@ const CASES = [
       assert.equal(health.source, 'docker', `Quelle ist ${health.source}`)
       const html = await ctx.text('/')
       assert.match(html, /<html/i, 'UI-HTML fehlt')
-      assert.match(html, /\/ui\.js/, 'UI-Script fehlt')
-      const modules = await Promise.all(['/ui.js', '/ui/core.js', '/ui/config.js'].map(async (url) => {
+      assert.match(html, /\/ui\/l4-boot\.js/, 'UI-Boot fehlt')
+      const modules = await Promise.all(['/ui/l4-boot.js', '/ui/core.js', '/ui/config.js'].map(async (url) => {
         const response = await fetch(`${ctx.base}${url}`)
         return { url, status: response.status, type: response.headers.get('content-type') || '', text: await response.text() }
       }))
