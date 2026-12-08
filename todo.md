@@ -82,10 +82,6 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
   Pfad.** Das Audit vom 07.12. bleibt als historischer Beleg stehen; es sagt
   aber nicht, dass CI inzwischen bewusst gestrichen ist. Entweder als
   historisch markieren oder in `docs/audits/status/` überführen.
-- [ ] **Der Banner-Check deckt die neuen Bilder nicht.** `docs/banners/build.mjs
-  --check` prüft Hero, Kapitel-SVGs und Charakterbanner; `faq.jpg` und
-  `beweis.jpg` sind nur per README-Referenz vorhanden und werden nicht auf
-  Existenz geprüft.
 - [ ] **Voller `npm test`-Lauf fehlt für diesen Stand.** In diesem Turn lief nur
   `npm run test:docs`; `npm test`, `test:deep` und Provider-Pfade sind nicht
   erneut gefahren. Das Tiefen-Gate ist ohnehin rot (siehe P0). Docker ist

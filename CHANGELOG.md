@@ -18,6 +18,42 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10d — 2026-12-08 — Kapitel-Banner mit der Besetzung
+
+- **Figuren statt Platzhalter:** Die drei Kapitel-Trenner zeigen jetzt die
+  redaktionellen Figuren aus der Besetzung. Kapitel 05 gehört Vannon (Solo
+  Developer), Kapitel 07 Lillith (adversariales Review), Kapitel 08 Shinon
+  (Orchestrierung). Der anonyme Roboter ist dort raus; die Figuren tragen die
+  Kapitel, nicht ein Maskottchen.
+- **Format und Typografie unverändert:** weiterhin 1584 × 672 WebP mit
+  Amber-Kante, Kapitelnummer in Amber-Serif, Titel in Creme, Kicker in
+  Teal-Mono, Hairline und Dots. Die README-Spalte springt nicht.
+- **Alt-Texte beschreiben die Figuren:** die Bildbeschreibungen nennen jetzt
+  die handelnde Person und die Szene statt eines generischen Roboters.
+- **Banner-Check hängt im Doku-Gate:** `npm run test:docs` ruft jetzt
+  `docs/banners/build.mjs` mit auf. Ein Banner, das Format oder Maße wechselt,
+  oder ein README-Verweis ohne Datei macht das Gate rot, statt still zu driften.
+- **Rezept dokumentiert:** `docs/banners/README.md` hält Familie, Maße,
+  Overlay-Typografie, Export und Prüfkommando fest.
+
+## 0.0.10c — 2026-12-08 — Kapitel-Banner illustriert
+
+- **Drei Kapitel-Trenner ersetzt:** `docs/banners/05-start.webp`,
+  `07-grenzen.webp` und `08-orientierung.webp` sind Illustrationen im Stil von
+  Hero- und Charakterbannern statt flacher 1600-×-112-SVG-Streifen. Die
+  Typografie bleibt kanonisch: Kapitelnummer in Amber-Serif, Titel in Creme,
+  Kicker in Teal-Mono.
+- **Format vereinheitlicht:** alle Kapitel-Banner tragen exakt das Hero-Format
+  (1584 × 672, WebP); die README-Einbindung bleibt `width="100%"`, damit die
+  Spalte beim Scrollen nicht springt.
+- **`docs/banners/build.mjs` prüft statt zu rendern:** der Lauf liest Format und
+  Maße direkt aus dem Dateikopf (JPEG/WebP, ohne Abhängigkeiten) und vergleicht
+  Hero, Kapitel, FAQ, Beleg und Charakterbanner samt README-Verweisen. Damit
+  ist die Lücke aus `todo.md` geschlossen: `faq.jpg` und `beweis.jpg` werden
+  jetzt auf Existenz, Format und Maße geprüft, verwaiste Dateien fallen auf.
+- **Alte SVGs entfernt:** `05-start.svg`, `07-grenzen.svg` und
+  `08-orientierung.svg` sind gelöscht — eine Bannerquelle, kein zweiter Stil.
+
 ## 0.0.10b — 2026-12-08 — Tiefen-Gate erklärt, Docker optional
 
 - **Tiefen-Gate benannt:** `npm run test:deep` fährt alle registrierten nativen

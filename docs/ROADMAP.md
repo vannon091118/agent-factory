@@ -95,6 +95,8 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.9` | Gate | Doku-Anker, Modulzahlen, Messblock |
 | `0.0.10` | Doku-Kanon | README-Einstieg, Systembeschreibung, Changelog, Roadmap, CSV, lokales Gate |
 | `0.0.10b` | Doku | Tiefen-Gate erklärt, Docker als optionale Abnahme |
+| `0.0.10c` | Doku | Kapitel-Banner illustriert, Banner-Check prüft Format und Maße |
+| `0.0.10d` | Doku | Kapitel-Banner zeigen die Besetzung statt des Roboters |
 
 ## Parallelität und Versions-Suffixe
 
