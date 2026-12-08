@@ -142,7 +142,8 @@ export function DockComposer({ store, onDockMeasure }) {
 
   const handleCloseSession = async () => {
     if (!selectedSessionId) { store.showToast('Keine Session ausgewaehlt'); return }
-    if (!globalThis.confirm?.('Session archivieren? Sie bleibt 30 Tage wiederherstellbar; die Notizen bleiben erhalten.')) return
+    const retention = Number(selectedSession?.retentionDays) || 30
+    if (!globalThis.confirm?.(`Session archivieren? Sie bleibt ${retention} Tage wiederherstellbar; die Notizen bleiben erhalten.`)) return
     try {
       await store.closeActiveSession()
     } catch (error) {

@@ -22,6 +22,22 @@ import { agentRoutes } from './server/routes/agents.mjs'
 import { flowRoutes } from './server/routes/flow.mjs'
 import { githubRoutes } from './server/routes/github.mjs'
 
+// Der Heartbeat läuft nur, solange ein Manager arbeitet. Ein Daemon ohne Job
+// würde abgelaufene Archive sonst bis zum nächsten Neustart behalten. Der
+// stündliche Sweep ist die unabhängige Lebenszyklus-Uhr; der Start räumt
+// zusätzlich sofort auf. Lesen der Session-Liste bleibt ohne Nebenwirkung.
+const ARCHIVE_SWEEP_MS = 60 * 60 * 1000
+let archiveSweep = null
+
+async function sweepArchives(reason) {
+  try {
+    return purgeExpiredSessions()
+  } catch (error) {
+    await trace('session.purge_error', { error: error.message, reason }).catch(() => {})
+    return []
+  }
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`)
   const route = url.pathname
@@ -53,7 +69,7 @@ async function handle(req, res) {
   // oeffentliche Statuszahl. Auf einer exponierten Bindung gelten dieselben
   // Token-Regeln wie fuer Trace und Config.
   const sessionRead = route === '/api/sessions' || /^\/api\/sessions\/[^/]+(\/messages)?$/.test(route)
-  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || identityRead || agentProgressionRead || githubRead || controlRead || sessionRead
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || route === '/api/workspaces/browse' || identityRead || agentProgressionRead || githubRead || controlRead || sessionRead
   if (!mutating && protectedRead) requireToken(req)
 
   const ctx = { req, res, url, route }
@@ -105,13 +121,10 @@ if (process.argv.includes('--ensure')) {
 await init()
 // Die Archivfrist ist persistiert; dieser Lauf setzt sie beim Start durch und
 // nicht erst, wenn jemand die Session-Liste oeffnet. Ein Fehler darf den
-// Daemon nicht blockieren, die naechste Liste/Purge-Runde versucht es erneut.
-try {
-  const purged = purgeExpiredSessions()
-  if (purged.length) await trace('session.purge', { deleted: purged.length, ids: purged.slice(0, 20) })
-} catch (error) {
-  await trace('session.purge_error', { error: error.message })
-}
+// Daemon nicht blockieren, der naechste Heartbeat oder Sweep versucht es erneut.
+await sweepArchives('startup')
+archiveSweep = setInterval(() => { void sweepArchives('interval') }, ARCHIVE_SWEEP_MS)
+archiveSweep.unref?.()
 // Der persistente Capability-Snapshot wird beim Start aus den versionierten
 // Provider-Profilen aktualisiert. Fehler blockieren den Daemon nicht: die
 // Laufzeitaufloesung in providers.mjs hat ohnehin konservative Defaults.
@@ -160,6 +173,7 @@ server.listen(PORT, HOST, async () => {
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, async () => {
+    if (archiveSweep) clearInterval(archiveSweep)
     await unlink(pidFile()).catch(() => {})
     await shutdown().catch(() => {})
     // SSE-Streams halten server.close() sonst offen, bis Docker SIGKILL schickt.

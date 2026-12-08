@@ -24,7 +24,15 @@ import { DatabaseSync } from 'node:sqlite'
 import { preferenceLabel } from './lib/weighting.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const DB_FILE = path.join(ROOT, 'factory', 'data', 'factory.db')
+// Denselben Pfad wie der Daemon aufloesen (lib/db/connection.mjs): ein
+// Benchmark gegen eine andere Datenbank rankt sonst Modelle anhand fremder
+// oder veralteter Jobs.
+const DATA_DIR = process.env.FACTORY_DATA_DIR
+  ? path.resolve(ROOT, process.env.FACTORY_DATA_DIR)
+  : path.join(ROOT, 'factory', 'data')
+const DB_FILE = process.env.FACTORY_DB
+  ? path.resolve(ROOT, process.env.FACTORY_DB)
+  : path.join(DATA_DIR, 'factory.db')
 const args = process.argv.slice(2)
 const flag = (name, fallback) => {
   const hit = args.find((arg) => arg.startsWith(`--${name}=`))
@@ -159,10 +167,11 @@ function jobEvidence() {
   for (const model of [MODEL_A, MODEL_B]) {
     const list = rows.filter((row) => row.model === model)
     const ok = list.filter((row) => {
-      const usage = row.usage
       const contract = row.contract_error
       const complete = row.status === 'complete' || row.status === 'complete_with_warnings'
-      return complete && !contract && usage
+      // `usage` ist Telemetrie, kein Erfolgskriterium: Provider ohne
+      // Usage-Feld liefern trotzdem einen gueltigen Contract.
+      return complete && !contract
     }).length
     const tokens = list.map((row) => {
       try { return Number(JSON.parse(row.usage || '{}').total_tokens) || 0 } catch { return 0 }
@@ -209,11 +218,14 @@ try {
 
   await setWeight(worse.model, 10)
   await setWeight(better.model, 1)
-  const misfit = await runPhase('misfit')
-
-  // Der Lauf hinterlaesst den kalibrierten Stand, nicht die Fehlkalibrierung.
-  await setWeight(better.model, 10)
-  await setWeight(worse.model, 1)
+  let misfit
+  try {
+    misfit = await runPhase('misfit')
+  } finally {
+    // Auch ein abgebrochener Lauf darf die Fehlkalibrierung nicht stehen
+    // lassen; der naechste Job wuerde sonst das schlechtere Modell bevorzugen.
+    await Promise.all([setWeight(better.model, 10), setWeight(worse.model, 1)])
+  }
   const appliedAt = new Date().toISOString()
 
   const phases = {

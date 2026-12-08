@@ -29,6 +29,11 @@ ensureColumn('jobs', 'source_job_id TEXT')
 ensureColumn('jobs', 'activated_skills TEXT NOT NULL DEFAULT \'[]\'')
 ensureColumn('jobs', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
 ensureColumn('sessions', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
+ensureColumn('tool_grants', 'command_exact TEXT')
+// Der Index darf erst nach der Spalte entstehen: Bestands-DBs ohne
+// command_exact wuerden sonst schon beim Schema-Import mit "no such column"
+// sterben, bevor die additive Migration ueberhaupt laufen kann.
+db.exec('CREATE INDEX IF NOT EXISTS tool_grants_exact ON tool_grants(session_id, tool, command_exact, scope)')
 ensureColumn('agent_skills', 'triggers TEXT NOT NULL DEFAULT \'[]\'')
 ensureColumn('agent_skills', 'directive TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('agent_skills', 'animation_spec TEXT NOT NULL DEFAULT \'{}\'')

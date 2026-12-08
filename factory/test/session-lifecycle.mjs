@@ -2,6 +2,7 @@
 // Isolierte DB; keine echten Workspace-Dateien, keine Modellaufrufe.
 import path from 'node:path'
 import { rm, mkdir } from 'node:fs/promises'
+import { existsSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -12,6 +13,7 @@ process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
 process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
 
 let failed = 0
+let closeDb = () => {}
 const ok = (name, condition, detail = '') => {
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
@@ -19,7 +21,9 @@ const ok = (name, condition, detail = '') => {
 
 try {
   const repo = await import('../lib/session-repo.mjs')
-  const { run, get, closeDb } = await import('../lib/db.mjs')
+  const db = await import('../lib/db.mjs')
+  const { run, get } = db
+  closeDb = db.closeDb
   const tools = await import('../lib/factory-tool.mjs')
 
   const session = repo.createSession({ name: 'Lifecycle', project: 'probe' })
@@ -29,10 +33,17 @@ try {
   const messages = repo.listSessionMessages(session.id)
   ok('chat.persist', messages.length === 2 && messages[1].body === 'Antwort', String(messages.length))
 
-  const archived = repo.archiveSession(session.id)
+  // closeSession ist seit dem Lifecycle ein Alias fuer Archivieren; der alte
+  // Zustand 'closed' darf nicht mehr neu entstehen. Die Frist muss dabei
+  // sofort sichtbar und persistiert sein.
+  const archived = repo.closeSession(session.id)
   const left = Math.round((Date.parse(archived.purgeAfter) - Date.now()) / 86400000)
-  ok('archive.state', archived.state === 'archived' && left >= 29 && left <= 30, `days=${left}`)
+  ok('archive.close_metadata',
+    archived.state === 'archived' && Boolean(archived.archivedAt) && archived.expiresAt === archived.purgeAfter && left >= 29 && left <= 30,
+    `days=${left}, archivedAt=${archived.archivedAt}, expiresAt=${archived.expiresAt}`)
   ok('archive.restore', repo.restoreSession(session.id).state === 'active')
+  const restoreEvent = get("SELECT seq FROM events WHERE type = 'session.restore' AND data LIKE ?", `%${session.id}%`)
+  ok('audit.restore_trace', Boolean(restoreEvent), restoreEvent ? 'Event vorhanden' : 'kein Restore-Event')
 
   // Ein aktiver Job darf eine Session nicht unter laufender Arbeit archivieren.
   run(`INSERT INTO jobs(id, role, task, state, session_id, created_at)
@@ -48,6 +59,59 @@ try {
   ok('purge.expired', purged.includes(session.id) && !get('SELECT id FROM sessions WHERE id = ?', session.id), JSON.stringify(purged))
   ok('purge.workspace_untouched', archivedAgain.workspace === '', 'workspace bleibt Registry-Sache')
 
+  // Altbestand: 'closed' ohne archiv_at/purge_after wurde vor dem Lifecycle
+  // angelegt. Ein Archivaufruf muss ihn reparieren, nicht als erledigt abtun.
+  const legacy = repo.createSession({ name: 'Legacy closed' })
+  run("UPDATE sessions SET state = 'closed', archived_at = NULL, purge_after = NULL WHERE id = ?", legacy.id)
+  const legacyAt = new Date().toISOString()
+  run(`INSERT INTO jobs(id, role, task, state, session_id, created_at)
+       VALUES ('job-legacy-live', 'editor', 'x', 'running', ?, ?)`, legacy.id, legacyAt)
+  let legacyBlocked = ''
+  try { repo.archiveSession(legacy.id) } catch (error) { legacyBlocked = error.message }
+  ok('archive.legacy_job_blocked', /aktive Auftraege/.test(legacyBlocked), legacyBlocked)
+  run("UPDATE jobs SET state = 'complete' WHERE id = 'job-legacy-live'")
+  const repaired = repo.archiveSession(legacy.id)
+  ok('archive.legacy_repair',
+    repaired.state === 'archived' && Boolean(repaired.archivedAt) && Boolean(repaired.expiresAt),
+    JSON.stringify({ state: repaired.state, archivedAt: repaired.archivedAt, expiresAt: repaired.expiresAt }))
+
+  // Eine archivierte Zeile ohne Frist darf nicht unsterblich sein. Der Purge
+  // repariert die Frist aus archived_at und loescht sie danach, wenn sie alt
+  // genug ist; ein fehlendes Datum wird nicht als "gerade eben" geraten.
+  const orphan = repo.createSession({ name: 'Archive ohne Frist' })
+  run("UPDATE sessions SET state = 'archived', archived_at = '2000-01-01T00:00:00.000Z', purge_after = NULL WHERE id = ?", orphan.id)
+  const repairedByPurge = repo.purgeExpiredSessions()
+  ok('purge.repair_missing_deadline',
+    repairedByPurge.includes(orphan.id) && !get('SELECT id FROM sessions WHERE id = ?', orphan.id),
+    JSON.stringify(repairedByPurge))
+
+  const brokenDate = repo.createSession({ name: 'Kaputtes Archivdatum' })
+  run("UPDATE sessions SET state = 'archived', archived_at = 'not-a-date', purge_after = NULL WHERE id = ?", brokenDate.id)
+  repo.purgeExpiredSessions()
+  const repairedDate = get('SELECT archived_at, purge_after FROM sessions WHERE id = ?', brokenDate.id)
+  ok('purge.repair_invalid_date',
+    Boolean(repairedDate) && Number.isFinite(Date.parse(repairedDate.archived_at)) && Number.isFinite(Date.parse(repairedDate.purge_after)),
+    JSON.stringify(repairedDate))
+  repo.deleteSession(brokenDate.id)
+
+  // Ein seit 30 Tagen faelliges Archiv darf nicht durch einen nie terminal
+  // gewordenen Legacy-Job unsterblich werden. Der Sweep raeumt hart; ein
+  // explizites Delete bleibt dagegen durch den Active-Job-Guard geschuetzt.
+  const stuck = repo.createSession({ name: 'Haengender Altjob' })
+  repo.archiveSession(stuck.id)
+  run("UPDATE sessions SET purge_after = '2000-01-01T00:00:00.000Z' WHERE id = ?", stuck.id)
+  run(
+    `INSERT INTO jobs(id, role, task, state, created_at, session_id)
+     VALUES ('job-stuck-legacy', 'editor', 'haengt', 'running', ?, ?)`,
+    new Date().toISOString(), stuck.id,
+  )
+  const purgedStuck = repo.purgeExpiredSessions()
+  ok('purge.expired_with_active_job',
+    purgedStuck.includes(stuck.id) && !get('SELECT id FROM sessions WHERE id = ?', stuck.id) && !get("SELECT id FROM jobs WHERE id = 'job-stuck-legacy'"),
+    JSON.stringify(purgedStuck))
+
+  repo.deleteSession(legacy.id)
+
   const live = repo.createSession({ name: 'Terminal' })
   const first = await tools.factoryTool({ action: 'run_command', command: 'echo factory' }, { sessionId: live.id, jobId: null })
   ok('permission.requested', first.status === 'approval_required' && first.commandKey === 'echo factory', first.commandKey)
@@ -60,6 +124,20 @@ try {
   ok('permission.once_executes', third.status === 'ok' && /factory/.test(third.stdout), `${third.status}:${String(third.stdout).trim()}`)
   const fourth = await tools.factoryTool({ action: 'run_command', command: 'echo factory' }, { sessionId: live.id, jobId: null })
   ok('permission.once_consumed', fourth.status === 'approval_required', fourth.status)
+
+  // Der commandKey bleibt die sichtbare Kurzform; die Freigabe selbst ist an
+  // den vollstaendigen normalisierten Befehl gebunden. Ein Grant fuer
+  // "echo exact" darf kein angehaengtes "touch" ausfuehren.
+  const marker = path.join(TMP, 'approval-bypass.marker')
+  rmSync(marker, { force: true })
+  const exact = await tools.factoryTool({ action: 'run_command', command: 'echo exact' }, { sessionId: live.id, jobId: null, workspaceRoot: TMP })
+  tools.decidePermission(exact.requestId, { decision: 'allow', scope: 'always' })
+  const exactRun = await tools.factoryTool({ action: 'run_command', command: 'echo exact' }, { sessionId: live.id, jobId: null, workspaceRoot: TMP })
+  const bypass = await tools.factoryTool({ action: 'run_command', command: 'echo exact ; touch approval-bypass.marker' }, { sessionId: live.id, jobId: null, workspaceRoot: TMP })
+  ok('permission.exact_command_bound',
+    exactRun.status === 'ok' && bypass.status === 'approval_required' && !existsSync(marker),
+    `${exactRun.status}/${bypass.status}/${existsSync(marker)}`)
+  if (bypass.requestId) tools.decidePermission(bypass.requestId, { decision: 'deny' })
 
   const publish = await tools.factoryTool({ action: 'run_command', command: 'git push origin main' }, { sessionId: live.id, jobId: null })
     .then(() => 'allowed').catch((error) => error.message)
@@ -90,12 +168,15 @@ try {
   ok('delete.keeps_other_telemetry', Boolean(get("SELECT id FROM agent_work_telemetry WHERE job_id = 'job-keep'")))
   ok('delete.keeps_other_ledger', Boolean(get("SELECT id FROM progression_ledger WHERE ref_id = 'job-keep'")))
   ok('delete.keeps_other_skill_impulse', Boolean(get("SELECT id FROM skill_impulses WHERE job_id = 'job-keep'")))
-  closeDb()
 } catch (error) {
   failed += 1
   console.log(`FAIL  unerwartet — ${error.stack || error.message}`)
+} finally {
+  // Auch ein abgebrochener Lauf muss die SQLite-Handles schliessen, sonst
+  // bleibt unter Windows eine gesperrte Testdatei liegen.
+  closeDb()
 }
 
-await rm(TMP, { recursive: true, force: true })
+await rm(TMP, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 if (failed) process.exit(1)
 console.log('Session-/Freigabe-Pruefungen gruen')

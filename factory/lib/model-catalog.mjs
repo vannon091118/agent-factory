@@ -171,7 +171,12 @@ export function upsertCatalogModel(providerId, input = {}) {
     if (existing?.stale === 1) source = 'manual'
   }
   const enabled = pool && stale === 0 && weight > 0 ? 1 : 0
-  const weightChanged = Boolean(existing) && Number(existing.weight) !== Number(weight)
+  // Ein neues Modell mit explizitem, nicht-default Gewicht ist ebenfalls eine
+  // Praeferenzaenderung und gehoert in die Historie; ein reiner Katalog-Fetch
+  // mit Gewicht 1 bleibt aussen vor.
+  const weightChanged = existing
+    ? Number(existing.weight) !== Number(weight)
+    : input.weight !== undefined && Number(weight) !== DEFAULT_WEIGHT
   run(
     `INSERT INTO provider_models(provider, model, source, context_window, max_output_tokens, price_in, price_out, free, weight, pool, enabled, stale, fetched_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)

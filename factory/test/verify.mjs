@@ -166,6 +166,7 @@ const counts = {
   jobContract: 0, outbox: 0, transitions: 0, plan: 0, uiDrawer: 0, uiErrors: 0,
   schema: 0, contextLifecycle: 0, recovery: 0, scheduler: 0, pumpGuard: 0, inbox: 0,
   controlPlaneE2e: 0, events: 0, uiScheduler: 0, progression: 0,
+  workspaceRegistry: 0,
   patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0,
 }
 // Ein Teil ist nur sauber, wenn Exit 0, kein FAIL, die erwartete PASS-Zahl und
@@ -200,7 +201,8 @@ const expectedMisses = new Set()
 // Kind laesst die Enkel weiterlaufen und im Parallelmodus einen Lock
 // (Port 7814, gemeinsame Temp-Wurzel) besetzen. Auf POSIX laeuft deshalb jede
 // Suite als Leiter einer eigenen Prozessgruppe (`detached`), die als Ganzes
-// beendet wird. Windows kennt keine negativen PIDs und bleibt beim Einzelkill.
+// beendet wird. Windows kennt keine negativen PIDs; dort beendet `taskkill /T`
+// den Baum, sonst bleiben Daemon und Stub nach einem Timeout auf ihren Ports.
 const POSIX = process.platform !== 'win32'
 const children = new Set()
 function killTree(child) {
@@ -210,6 +212,9 @@ function killTree(child) {
       process.kill(-child.pid, 'SIGKILL')
       return
     } catch {}
+  } else {
+    const killed = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+    if (killed.status === 0) return
   }
   child.kill('SIGKILL')
 }

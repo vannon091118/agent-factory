@@ -12,7 +12,7 @@ import { modelScores } from '../../lib/model-router.mjs'
 import { createSession, getSession, listSessions } from '../../lib/session-repo.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata } from '../../lib/capability-store.mjs'
 import { configView } from '../../lib/config-view.mjs'
-import { listWorkspaces } from '../../lib/workspaces.mjs'
+import { browseWorkspaceDirectories, listWorkspaces, registerWorkspace, removeWorkspace } from '../../lib/workspaces.mjs'
 import {
   addKey, deleteKey, fetchProviderModels, removeKeyAt, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
 } from '../../lib/provider-settings.mjs'
@@ -210,6 +210,35 @@ export async function systemRoutes({ req, res, url, route }) {
   if (route === '/api/config/models/remove' && req.method === 'POST') {
     requireSameOrigin(req)
     json(res, 200, await removeProviderModel(await bodyOf(req)))
+    return true
+  }
+
+  // Workspace-Registry: die UI darf einen Ordner auswaehlen, aber nur nach
+  // ausdruecklicher Bestaetigung registrieren. Der Server validiert Pfad,
+  // Verzeichnis, Wurzel und Schreibmodus selbst; der Browser liefert nie einen
+  // Workspace-Root an die Listen-API zurueck.
+  if (route === '/api/workspaces/browse' && req.method === 'GET') {
+    // Der Ordnerbaum liefert absolute Host-Pfade. Die gleiche Origin-Pruefung
+    // wie fuer Mutationen ist deshalb Pflicht, nicht nur Komfort.
+    requireSameOrigin(req)
+    json(res, 200, await browseWorkspaceDirectories(url.searchParams.get('path') || ''))
+    return true
+  }
+
+  if (route === '/api/workspaces' && req.method === 'POST') {
+    requireSameOrigin(req)
+    const workspace = registerWorkspace(await bodyOf(req))
+    await trace('workspace.register', { id: workspace.id, readOnly: workspace.readOnly })
+    json(res, 201, { workspace })
+    return true
+  }
+
+  const workspaceDrop = route.match(/^\/api\/workspaces\/([^/]+)$/)
+  if (workspaceDrop && req.method === 'DELETE') {
+    requireSameOrigin(req)
+    const removed = removeWorkspace(decodeURIComponent(workspaceDrop[1]))
+    await trace('workspace.remove', { id: removed.id })
+    json(res, 200, removed)
     return true
   }
 

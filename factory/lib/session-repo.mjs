@@ -3,6 +3,7 @@
 // Digest innerhalb dieses Budgets; die Notizen selbst bleiben in SQLite.
 import { all, get, run, tx } from './db.mjs'
 import { config, newId, nowIso } from './store.mjs'
+import { trace } from './trace.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
 import { noteScore } from './weighting.mjs'
@@ -15,6 +16,17 @@ const ARCHIVE_RETENTION_MS = ARCHIVE_RETENTION_DAYS * 24 * 60 * 60 * 1000
 
 export function archiveDeadline(now = new Date()) {
   return new Date(now.getTime() + ARCHIVE_RETENTION_MS).toISOString()
+}
+
+function validIso(value) {
+  const ms = Date.parse(String(value || ''))
+  return Number.isFinite(ms) ? new Date(ms).toISOString() : ''
+}
+
+function auditSession(type, data) {
+  // trace() schreibt synchron in die Event-Tabelle; das Promise nur fuer den
+  // Live-Bus. Ein Auditfehler darf den Lifecycle nicht blockieren.
+  void trace(type, { ...data, auditId: newId('session-audit') })
 }
 
 const statusWeight = (status) => {
@@ -44,7 +56,10 @@ function sessionFromRow(row) {
     workspace: row.workspace || '',
     state: row.state,
     archivedAt: row.archived_at || null,
+    // `purge_after` ist die DB-Wahrheit; `expiresAt` ist der stabile API-Name
+    // fuer dieselbe Frist. Keine zweite Spalte, keine zweite Wahrheit.
     purgeAfter: row.purge_after || null,
+    expiresAt: row.purge_after || null,
     retentionDays: ARCHIVE_RETENTION_DAYS,
     // Nur eine Anzeige, keine Loeschwahrheit: geloescht wird beim Purge-Lauf
     // anhand purge_after, nicht anhand dieser gerundeten Zahl.
@@ -104,11 +119,53 @@ export function createSession({ name, project = '', workspace = '', budgetBytes 
 }
 
 export function listSessions() {
+  // Lesen bleibt lesen. Die Retention laeuft im Daemon-Sweep und im Heartbeat;
+  // eine Liste darf keine Zeilen loeschen, die ein anderer Aufrufer gerade
+  // noch als Zustand haelt.
   return all('SELECT * FROM sessions ORDER BY updated_at DESC, rowid DESC').map(sessionFromRow)
 }
 
 export function getSession(id) {
   return sessionFromRow(get('SELECT * FROM sessions WHERE id = ?', id))
+}
+
+// Eine Stelle fuer die Arbeitsgrenze. Jeder Job-, Mission- und Scope-Pfad
+// fragt hier, statt den Zustandsvergleich sechsmal unterschiedlich zu
+// formulieren; die Aufrufer behalten nur ihre API-spezifischen Codes.
+export function assertSessionActive(id, {
+  missingCode = 'session_required',
+  missingMessage = 'Session unbekannt',
+  inactiveCode = 'session_closed',
+  closedMessage = 'Session ist geschlossen',
+  archivedMessage = 'Session ist archiviert',
+} = {}) {
+  return assertSessionObjectActive(getSession(String(id || '').trim()), {
+    missingCode, missingMessage, inactiveCode, closedMessage, archivedMessage,
+  })
+}
+
+// Objekt-Variante fuer Services, die eine bereits geladene Session injiziert
+// bekommen (z. B. der Schwarm). Sie liest nicht erneut aus der DB, setzt aber
+// dieselbe Guard-Marke, damit die HTTP-Schicht nur Session-Fehler uebersetzt.
+export function assertSessionObjectActive(session, {
+  missingCode = 'session_required',
+  missingMessage = 'Session unbekannt',
+  inactiveCode = 'session_closed',
+  closedMessage = 'Session ist geschlossen',
+  archivedMessage = 'Session ist archiviert',
+} = {}) {
+  const guardError = (message, code) => {
+    const error = Object.assign(new Error(message), { code })
+    // Nicht enumerierbar: der Marker steuert nur den HTTP-Catch und darf nicht
+    // in versehentlichen JSON-/Spread-Kopien des Fehlers landen.
+    Object.defineProperty(error, 'sessionGuard', { value: true })
+    return error
+  }
+  if (!session) throw guardError(missingMessage, missingCode)
+  if (session.state !== 'active') {
+    throw guardError(session.state === 'closed' ? closedMessage : archivedMessage, inactiveCode)
+  }
+  return session
 }
 
 // Schliessen ist seit dem Archiv-Lifecycle dasselbe wie Archivieren. Der alte
@@ -120,7 +177,9 @@ export function closeSession(id) {
 export function archiveSession(id) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
-  if (row.state === 'archived') return getSession(id)
+  // Der Guard gilt auch fuer Altbestand. Sonst koennte ein laufender Job in
+  // einer halb reparierten 'closed'-Zeile weiterarbeiten, obwohl die Session
+  // bereits als Archiv markiert wird.
   const activeJob = get(
     `SELECT id FROM jobs WHERE session_id = ? AND state IN ('queued', 'waiting', 'running') LIMIT 1`,
     id,
@@ -131,12 +190,18 @@ export function archiveSession(id) {
       { code: 'conflict' },
     )
   }
-  const at = nowIso()
-  const purgeAfter = archiveDeadline(new Date(at))
+  const wasArchived = ['archived', 'closed'].includes(row.state)
+  // Altbestand aus der Zeit vor dem Lifecycle hatte `closed` ohne Frist.
+  // Ein erneutes Archivieren repariert diesen Zustand, statt ihn als
+  // bereits erledigt zu behandeln und unbegrenzt stehen zu lassen.
+  if (wasArchived && validIso(row.archived_at) && validIso(row.purge_after)) return getSession(id)
+  const at = wasArchived ? (validIso(row.archived_at) || nowIso()) : nowIso()
+  const purgeAfter = wasArchived ? (validIso(row.purge_after) || archiveDeadline(new Date(at))) : archiveDeadline(new Date(at))
   run(
-    'UPDATE sessions SET state = ?, archived_at = ?, purge_after = ?, updated_at = ? WHERE id = ?',
-    'archived', at, purgeAfter, at, id,
+    "UPDATE sessions SET state = 'archived', archived_at = ?, purge_after = ?, updated_at = ? WHERE id = ?",
+    at, purgeAfter, nowIso(), id,
   )
+  auditSession('session.archive', { sessionId: id, archivedAt: at, expiresAt: purgeAfter, repaired: wasArchived })
   return getSession(id)
 }
 
@@ -148,6 +213,7 @@ export function restoreSession(id) {
     "UPDATE sessions SET state = 'active', archived_at = NULL, purge_after = NULL, updated_at = ? WHERE id = ?",
     nowIso(), id,
   )
+  auditSession('session.restore', { sessionId: id, previousState: row.state })
   return getSession(id)
 }
 
@@ -156,14 +222,17 @@ export function restoreSession(id) {
 // keine Projektdatei entfernt. Releases und Events bleiben als Projekt- bzw.
 // Betriebs-Audit bestehen; Telemetrie, Ledger und Skill-Impulse der Session
 // werden dagegen mitgeloescht, damit keine verwaisten Personenbezuege bleiben.
-export function deleteSession(id) {
+export function deleteSession(id, { force = false } = {}) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
   const activeJob = get(
     `SELECT id FROM jobs WHERE session_id = ? AND state IN ('queued', 'waiting', 'running') LIMIT 1`,
     id,
   )
-  if (activeJob) {
+  // Ein explizites Delete soll nicht versehentlich laufende Arbeit zerstoeren.
+  // Nur der Ablauf-Sweep darf eine seit 30 Tagen faellige Zeile hart raeumen,
+  // selbst wenn ein Legacy-Job nie terminal geworden ist.
+  if (activeJob && !force) {
     throw Object.assign(
       new Error('Session hat noch aktive Auftraege; erst abbrechen oder abschliessen'),
       { code: 'conflict' },
@@ -189,24 +258,44 @@ export function deleteSession(id) {
     return true
   })
   if (!deleted) throw Object.assign(new Error('Session konnte nicht geloescht werden'), { code: 'not_found' })
+  auditSession('session.delete', { sessionId: id, workspace: row.workspace || null })
   return { id, deleted: true, workspaceUntouched: row.workspace || null }
 }
 
-// Wird beim Start und im Heartbeat aufgerufen. Die Frist ist die einzige
-// Loeschwahrheit; eine Session ohne purge_after wird nie automatisch entfernt.
+// Wird beim Start, im Heartbeat und im stuendlichen Daemon-Sweep aufgerufen.
+// Die Frist ist die einzige Loeschwahrheit; fehlende oder kaputte Fristen
+// werden zuerst aus archived_at rekonstruiert, statt die Zeile als scheinbar
+// unsterblich stehen zu lassen.
 export function purgeExpiredSessions(now = new Date()) {
-  const at = now.toISOString()
+  const current = now instanceof Date && Number.isFinite(now.getTime()) ? now : new Date()
+  const at = current.toISOString()
   const rows = all(
-    "SELECT id FROM sessions WHERE state IN ('archived', 'closed') AND purge_after IS NOT NULL AND purge_after <= ?",
-    at,
+    "SELECT id, archived_at, purge_after FROM sessions WHERE state IN ('archived', 'closed')",
   )
   const deleted = []
   for (const row of rows) {
+    let archivedAt = validIso(row.archived_at)
+    let purgeAfter = validIso(row.purge_after)
+    if (!archivedAt || !purgeAfter) {
+      archivedAt = archivedAt || at
+      purgeAfter = purgeAfter || archiveDeadline(new Date(archivedAt))
+      run(
+        "UPDATE sessions SET state = 'archived', archived_at = ?, purge_after = ?, updated_at = ? WHERE id = ?",
+        archivedAt, purgeAfter, nowIso(), row.id,
+      )
+    }
+    if (Date.parse(purgeAfter) > current.getTime()) continue
     try {
-      deleteSession(row.id)
+      deleteSession(row.id, { force: true })
       deleted.push(row.id)
-    } catch {}
+    } catch (error) {
+      // Ein kaputter Fremdschluessel oder eine offene Arbeit darf den Sweep
+      // nicht stillschweigend unendlich wiederholen. Der Fehler bleibt als
+      // Audit-Event sichtbar; der naechste Lauf versucht es erneut.
+      auditSession('session.purge_error', { sessionId: row.id, error: error.message })
+    }
   }
+  if (deleted.length) auditSession('session.purge', { deleted: deleted.length, ids: deleted.slice(0, 20) })
   return deleted
 }
 

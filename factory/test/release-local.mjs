@@ -27,6 +27,8 @@ process.env.FACTORY_WORKERS = '0'
 const git = (args, cwd = REPO) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 
 let failed = 0
+let closeDb = null
+let settleBackground = null
 const ok = (name, condition, detail = '') => {
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
@@ -40,9 +42,12 @@ try {
   git(['add', 'app.txt'])
   git(['commit', '-m', 'initial'])
 
-  const { createSession } = await import('../lib/session-repo.mjs')
-  const { all, run } = await import('../lib/db.mjs')
+  const { archiveSession, createSession } = await import('../lib/session-repo.mjs')
+  const db = await import('../lib/db.mjs')
+  const { all, run } = db
+  closeDb = db.closeDb
   const releaseService = await import('../lib/release-service.mjs')
+  settleBackground = (await import('../lib/release/background.mjs')).backgroundSettled
   const { runGitPush, snapshot, pushVerificationProblem } = await import('../lib/release/git.mjs')
   const { hasSuccessfulPush } = await import('../lib/release/markers.mjs')
 
@@ -74,6 +79,20 @@ try {
   ok('local.session_committed', Boolean(release?.commitSha) && commitOp?.localOnly === true, `${release?.commitSha?.slice(0, 8)}/${commitOp?.localOnly}`)
   ok('local.tree_clean', git(['status', '--porcelain']) === '', git(['status', '--porcelain']) || 'sauber')
   ok('local.commit_count', Number(git(['rev-list', '--count', 'HEAD'])) === 2, git(['rev-list', '--count', 'HEAD']))
+
+  // Eine archivierte Session darf keinen Release mehr vorbereiten. Der Guard
+  // sitzt vor dem Job-/Snapshot-Pfad; der Test fixiert Code und Wortlaut.
+  const archivedSession = createSession({ name: 'Release-Archived', project: 'release' })
+  archiveSession(archivedSession.id)
+  let archivedReleaseError = null
+  try {
+    await releaseService.prepareSessionRelease(archivedSession.id)
+  } catch (error) {
+    archivedReleaseError = error
+  }
+  ok('local.archived_session_blocked',
+    archivedReleaseError?.code === 'session_closed' && /geschlossen/.test(archivedReleaseError?.message || ''),
+    `${archivedReleaseError?.code}/${archivedReleaseError?.message}`)
 
   // Die Mission existiert wirklich: sonst ist `markMissionComplete` ein No-op
   // und der Test belegt nur das Release, nicht den Missionszustand.
@@ -159,8 +178,14 @@ try {
   failed += 1
   console.log(`FAIL  local.setup — ${error.stack || error.message}`)
 } finally {
-  // Windows: die offene SQLite-Verbindung kann das Loeschen blockieren.
-  try { await rm(TMP, { recursive: true, force: true }) } catch {}
+  // Windows: eine offene SQLite-Verbindung blockiert das Loeschen. Erst den
+  // Background-Worker joinen, dann schliessen, dann mit kurzem Nachlauf
+  // entfernen; sonst bleibt der Testrest nach einem gruenen Lauf im Baum.
+  try { await settleBackground?.() } catch {}
+  try { closeDb?.() } catch {}
+  for (let i = 0; i < 30; i++) {
+    try { await rm(TMP, { recursive: true, force: true }); break } catch { await new Promise((resolve) => setTimeout(resolve, 100)) }
+  }
 }
 
 if (failed) {

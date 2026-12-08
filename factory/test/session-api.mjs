@@ -2,7 +2,7 @@
 // lokaler OpenAI-kompatibler Stub. Kein Mock der Session-Routen.
 import http from 'node:http'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 
@@ -107,7 +107,7 @@ const post = (url, body) => json(url, {
   body: JSON.stringify(body),
 })
 const waitFor = async (url) => {
-  for (let i = 0; i < 100; i++) {
+  for (let i = 0; i < 300; i++) {
     try { if ((await fetch(url)).ok) return true } catch {}
     await sleep(100)
   }
@@ -149,6 +149,7 @@ const daemon = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')
   cwd: ROOT,
   env,
   stdio: ['ignore', 'pipe', 'pipe'],
+  detached: process.platform !== 'win32',
 })
 let daemonLog = ''
 daemon.stdout.on('data', (data) => (daemonLog += data))
@@ -272,13 +273,36 @@ try {
   ok('session.api.jobs_counted', after.session?.jobs >= 4, String(after.session?.jobs))
 
   const closed = await post(`${BASE}/api/sessions/${session.id}/close`, {})
-  ok('session.api.close', closed.state === 'archived', closed.state)
+  ok('session.api.close',
+    closed.state === 'archived' && Boolean(closed.archivedAt) && Boolean(closed.expiresAt),
+    `${closed.state} · ${closed.archivedAt} · ${closed.expiresAt}`)
   const rejectedJob = await fetch(`${BASE}/api/jobs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ role: 'thinker', task: 'darf nicht starten', sessionId: session.id }),
   })
   ok('session.api.archived_rejects_job', rejectedJob.status === 400, `HTTP ${rejectedJob.status}`)
+  const rejectedIntake = await fetch(`${BASE}/api/intake`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ task: 'archiviertes Intake ablehnen', mode: 'quick', sessionId: session.id }),
+  })
+  const rejectedIntakeBody = await rejectedIntake.json().catch(() => ({}))
+  ok('session.api.archived_rejects_intake',
+    rejectedIntake.status === 400 && rejectedIntakeBody.code === 'bad_request' && rejectedIntakeBody.feld === 'sessionId' && /geschlossen/.test(rejectedIntakeBody.error || ''),
+    `HTTP ${rejectedIntake.status} ${JSON.stringify(rejectedIntakeBody)}`)
+  const { jobInputProblem } = await import('../server/routes/flow.mjs')
+  let infraFailure = null
+  try {
+    jobInputProblem({ role: 'thinker', task: 'Infrastrukturfehler nicht als Feldfehler', sessionId: 'guard-test' }, () => {
+      throw new Error('DB kaputt')
+    })
+  } catch (error) {
+    infraFailure = error
+  }
+  ok('session.api.flow_infra_not_field',
+    infraFailure?.message === 'DB kaputt' && !infraFailure?.feld,
+    `${infraFailure?.message}/${infraFailure?.feld || 'kein Feld'}`)
   const rejectedSwarm = await fetch(`${BASE}/api/sessions/${session.id}/swarm`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -297,17 +321,55 @@ try {
     body: '{',
   })
   ok('session.api.archived_before_body', malformedSwarm.status === 409, `HTTP ${malformedSwarm.status}`)
+  const rejectedMission = await fetch(`${BASE}/api/missions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ goal: 'darf als Archiv keine Mission starten', sessionId: session.id }),
+  })
+  const missionsAfter = await json(`${BASE}/api/missions`)
+  ok('session.api.archived_rejects_mission',
+    rejectedMission.status === 409 && !(missionsAfter.missions || []).some((entry) => entry.sessionId === session.id && entry.goal === 'darf als Archiv keine Mission starten'),
+    `HTTP ${rejectedMission.status}, missions=${(missionsAfter.missions || []).length}`)
+
+  // Der Lifecycle endet nicht beim Archivieren: Restore muss die Session
+  // wieder benutzbar machen, Delete muss sie samt Verlauf entfernen.
+  const restored = await post(`${BASE}/api/sessions/${session.id}/restore`, {})
+  ok('session.api.restore',
+    restored.state === 'active' && restored.archivedAt === null && restored.expiresAt === null,
+    `${restored.state} · ${restored.archivedAt} · ${restored.expiresAt}`)
+  const archivedAgain = await post(`${BASE}/api/sessions/${session.id}/archive`, {})
+  ok('session.api.archive',
+    archivedAgain.state === 'archived' && Boolean(archivedAgain.archivedAt) && Boolean(archivedAgain.expiresAt),
+    `${archivedAgain.state} · ${archivedAgain.expiresAt}`)
+  const deletedResponse = await fetch(`${BASE}/api/sessions/${session.id}`, { method: 'DELETE' })
+  const deletedBody = await deletedResponse.json().catch(() => ({}))
+  const goneResponse = await fetch(`${BASE}/api/sessions/${session.id}`)
+  ok('session.api.delete',
+    deletedResponse.status === 200 && deletedBody.deleted === true && goneResponse.status === 404,
+    `DELETE ${deletedResponse.status}, GET ${goneResponse.status}, deleted=${deletedBody.deleted}`)
 } catch (error) {
   failed += 1
   console.error(`FAIL  session.api.lauf — ${error.message}`)
   if (daemonLog) console.error(daemonLog.slice(-3000))
 } finally {
   const exited = new Promise((resolve) => daemon.once('exit', resolve))
-  daemon.kill('SIGKILL')
-  await Promise.race([exited, sleep(3000)])
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/PID', String(daemon.pid), '/T', '/F'], { stdio: 'ignore' })
+  } else {
+    try { process.kill(-daemon.pid, 'SIGKILL') } catch { daemon.kill('SIGKILL') }
+  }
+  await Promise.race([exited, sleep(5000)])
+  // Der Health-Endpunkt darf nach dem Kill nicht mehr antworten. Sonst hat
+  // ein Worker den Parent ueberlebt und blockiert den naechsten Lauf auf 7806.
+  for (let i = 0; i < 50; i++) {
+    try {
+      await fetch(`${BASE}/api/health`)
+      await sleep(100)
+    } catch { break }
+  }
   await new Promise((resolve) => stub.close(resolve))
-  for (let i = 0; i < 10; i++) {
-    try { await rm(TMP, { recursive: true, force: true }); break } catch { await sleep(150) }
+  for (let i = 0; i < 40; i++) {
+    try { await rm(TMP, { recursive: true, force: true }); break } catch { await sleep(250) }
   }
 }
 

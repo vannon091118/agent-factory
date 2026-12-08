@@ -10,7 +10,7 @@
 import { all, get, run } from './db.mjs'
 import { newId, nowIso } from './store.mjs'
 import { trace } from './trace.mjs'
-import { getSession } from './session-repo.mjs'
+import { assertSessionActive, getSession } from './session-repo.mjs'
 import { RELEASE_TONES, evidenceLine, normalizeReleaseActions, normalizeTone } from './domain/release.mjs'
 import { TERMINAL, bad, blocked } from './release/common.mjs'
 import {
@@ -97,7 +97,6 @@ const finishLocal = (release) => runRelease(release, ['push'], { trigger: 'local
 
 export async function prepareMissionRelease(mission) {
   if (!mission?.id) throw bad('Mission fehlt')
-  const existing = releaseForScope('mission', mission.id)
   const session = getSession(mission.session_id)
   // Snapshot ausserhalb des Lock-Aufrufers: er darf hier Sekunden kosten,
   // ohne Heartbeat, HTTP oder einen zweiten Advance zu blockieren.
@@ -105,7 +104,10 @@ export async function prepareMissionRelease(mission) {
   // Nach dem Snapshot (Sekunden) ist der uebergebene Missionsstand veraltet.
   // Marker entscheiden ueber den JETZT gelesenen Stand, nicht ueber den, der
   // vor dem Snapshot gueltig war — sonst blockt ein CAS gegen sich selbst.
+  // Dasselbe gilt fuer den Release: waehrend des Snapshots kann eine Freigabe
+  // gestartet sein; ein vorher gelesenes `ready` darf sie nicht zuruecksetzen.
   const freshMission = () => get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
+  const existing = releaseForScope('mission', mission.id)
   const cfg = releaseConfig()
   const jobs = session ? all('SELECT * FROM jobs WHERE session_id = ? ORDER BY rowid ASC', session.id) : []
   const blockedReason = releaseBlockedReason(snap)
@@ -157,9 +159,13 @@ export async function prepareMissionRelease(mission) {
 export async function prepareSessionRelease(sessionId) {
   const id = String(sessionId || '').trim()
   if (!id) throw bad('Session fehlt')
-  const session = getSession(id)
-  if (!session) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
-  if (session.state !== 'active') throw Object.assign(new Error('Session ist geschlossen'), { code: 'session_closed' })
+  const session = assertSessionActive(id, {
+    missingCode: 'not_found',
+    missingMessage: 'Session unbekannt',
+    inactiveCode: 'session_closed',
+    closedMessage: 'Session ist geschlossen',
+    archivedMessage: 'Session ist geschlossen',
+  })
   const existing = releaseForScope('session', id)
   const jobs = all('SELECT * FROM jobs WHERE session_id = ? ORDER BY rowid ASC', id)
   if (!jobs.length) throw blocked('Keine Jobs in dieser Session')
