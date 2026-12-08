@@ -96,8 +96,13 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10` | Doku-Kanon | README-Einstieg, Systembeschreibung, Changelog, Roadmap, CSV, lokales Gate |
 | `0.0.10b` | Doku | Tiefen-Gate erklärt, Docker als optionale Abnahme |
 | `0.0.10c` | Assets | 30 Porträts, Freisteller und Raumbühne im Leitstand |
-| `0.0.10d` | Gilde | 30er-Sitzplan, Relation Combo, Fokus-Eskalation, Editor-Rivalität |
-| `0.0.10e` | Härtung | Kanonische Contract-Findings, Token-Gate, UI-Handwahl, Gate-Registry |
+| `0.0.10d` | Doku | Kapitel-Banner illustriert, Banner-Check prüft Format und Maße |
+| `0.0.10e` | Doku | Kapitel-Banner zeigen die Besetzung statt des Roboters |
+| `0.0.10f` | Aufraeumen | Toter Ton, Zustandstafeln und doppelte Review-Belege entfernt (9,57 MB) |
+| `0.0.10g` | Aufraeumen | Review-Belege als Paletten-PNG, getrackter Baum unter 25 MB |
+| `0.0.10h` | Doku | Architektur-Anker fuer `verifyBundle` nach der Patcher-Haertung |
+| `0.0.10i` | Gate | Beweiskette gegen Baseline, Registry entdoppelt, Floor 1906/87 |
+| `0.0.10j` | Härtung | Adaptive Gilde, Relation Combo, Token-Gate, UI-Handwahl |
 
 ## Parallelität und Versions-Suffixe
 
@@ -105,7 +110,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt

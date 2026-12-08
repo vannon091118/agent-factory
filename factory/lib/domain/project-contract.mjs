@@ -26,6 +26,16 @@ import { fileURLToPath } from 'node:url'
 const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url))
 const FACTORY_CONTRACT = path.resolve(MODULE_DIR, '..', '..', 'contracts', 'output.json')
 const SUPPORTED_SCHEMA_VERSIONS = new Set([1, 2])
+// Der Validator deckt einen bewusst kleinen Draft-7-Teil ab. Ein Keyword, das
+// er nicht prueft, darf nicht so tun, als waere es erfuellt — sonst ist "keine
+// stille Akzeptanz" nur eine Behauptung. Anmerkungen (`title`, `description`,
+// `$schema`, `definitions`) bleiben erlaubt; `format` ist in Draft-7 ohnehin
+// Annotation und keine Zusicherung.
+const UNSUPPORTED_KEYWORDS = new Set([
+  'not', 'if', 'then', 'else',
+  'patternProperties', 'propertyNames', 'additionalItems', 'contains',
+  'dependencies', 'dependentRequired', 'dependentSchemas',
+])
 const CANDIDATES = [
   path.join('contracts', 'project.contract.json'),
   path.join('contracts', 'contract.json'),
@@ -62,6 +72,9 @@ function typeOf(value) {
 // Job-Kontext nur Rauschen; die erste konkrete Stelle ist die Abnahme.
 export function validateJsonSchema(schema, value, root = schema, at = '$') {
   if (!schema || typeof schema !== 'object' || Array.isArray(schema)) return `${at}: Schema ist kein Objekt`
+  for (const key of Object.keys(schema)) {
+    if (UNSUPPORTED_KEYWORDS.has(key)) return `${at}: Keyword ${key} wird nicht unterstuetzt`
+  }
   if (schema.$ref) {
     const target = pointer(root, schema.$ref)
     if (!target) return `${at}: unbekannter $ref ${schema.$ref}`
@@ -104,6 +117,15 @@ export function validateJsonSchema(schema, value, root = schema, at = '$') {
     if (schema.maximum !== undefined && value > schema.maximum) return `${at}: ${value} > maximum ${schema.maximum}`
     if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) return `${at}: ${value} <= exclusiveMinimum ${schema.exclusiveMinimum}`
     if (schema.exclusiveMaximum !== undefined && value >= schema.exclusiveMaximum) return `${at}: ${value} >= exclusiveMaximum ${schema.exclusiveMaximum}`
+    if (schema.multipleOf !== undefined) {
+      // Ein Divisor <= 0 ist kein gueltiges Schema. Das als "kein Vielfaches"
+      // zu melden, waere ein falscher Befund am falschen Objekt.
+      if (!(schema.multipleOf > 0)) return `${at}: multipleOf muss > 0 sein`
+      const quotient = value / schema.multipleOf
+      if (!Number.isFinite(quotient) || Math.abs(quotient - Math.round(quotient)) > 1e-9) {
+        return `${at}: ${value} ist kein Vielfaches von ${schema.multipleOf}`
+      }
+    }
   }
   if (typeof value === 'string') {
     if (schema.minLength !== undefined && value.length < schema.minLength) return `${at}: Laenge ${value.length} < minLength ${schema.minLength}`
@@ -113,6 +135,12 @@ export function validateJsonSchema(schema, value, root = schema, at = '$') {
   if (Array.isArray(value)) {
     if (schema.minItems !== undefined && value.length < schema.minItems) return `${at}: ${value.length} < minItems ${schema.minItems}`
     if (schema.maxItems !== undefined && value.length > schema.maxItems) return `${at}: ${value.length} > maxItems ${schema.maxItems}`
+    if (schema.uniqueItems === true) {
+      // Vergleich ueber die JSON-Darstellung: fuer Skalare und Enums exakt,
+      // fuer Objekte mit anderer Schluesselreihenfolge bewusst streng.
+      const seen = new Set(value.map((entry) => JSON.stringify(entry)))
+      if (seen.size !== value.length) return `${at}: Array enthaelt Duplikate (uniqueItems)`
+    }
     if (schema.items) {
       for (let index = 0; index < value.length; index += 1) {
         const problem = validateJsonSchema(schema.items, value[index], root, `${at}[${index}]`)
@@ -121,6 +149,12 @@ export function validateJsonSchema(schema, value, root = schema, at = '$') {
     }
   }
   if (value && typeof value === 'object' && !Array.isArray(value)) {
+    if (schema.minProperties !== undefined && Object.keys(value).length < schema.minProperties) {
+      return `${at}: ${Object.keys(value).length} < minProperties ${schema.minProperties}`
+    }
+    if (schema.maxProperties !== undefined && Object.keys(value).length > schema.maxProperties) {
+      return `${at}: ${Object.keys(value).length} > maxProperties ${schema.maxProperties}`
+    }
     if (Array.isArray(schema.required)) {
       for (const key of schema.required) {
         if (!Object.prototype.hasOwnProperty.call(value, key)) return `${at}.${key}: Pflichtfeld fehlt`
@@ -133,9 +167,14 @@ export function validateJsonSchema(schema, value, root = schema, at = '$') {
         if (problem) return problem
       }
     }
-    if (schema.additionalProperties === false && schema.properties) {
+    // `additionalProperties: false` heisst: ausser den deklarierten Feldern
+    // ist nichts erlaubt. Ohne `properties` ist damit jedes Feld unbekannt —
+    // ein Guard nur auf `schema.properties` wuerde hier still akzeptieren.
+    if (schema.additionalProperties === false) {
       for (const key of Object.keys(value)) {
-        if (!Object.prototype.hasOwnProperty.call(schema.properties, key)) return `${at}.${key}: unbekanntes Feld`
+        if (!schema.properties || !Object.prototype.hasOwnProperty.call(schema.properties, key)) {
+          return `${at}.${key}: unbekanntes Feld`
+        }
       }
     }
     if (schema.additionalProperties && typeof schema.additionalProperties === 'object') {

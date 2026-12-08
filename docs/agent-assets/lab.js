@@ -85,7 +85,6 @@ function renderFacts() {
     `${POOL.length * 3} Merkmale, drei je Gesicht`,
     `${AGENT_STATES.length} Zustände`,
     `${AGENT_ASSETS.agents.length * AGENT_STATES.length} Zustandsbilder`,
-    `${AGENT_ASSETS.agents.length} Zustandstafeln`,
     `${AGENT_ASSETS.agents.length} Animations-Sheets`,
     `${AGENT_ANIMATIONS.length} Bewegungspläne`,
     `Stand ${AGENT_ASSETS.generated}`,

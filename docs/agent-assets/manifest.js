@@ -13,9 +13,10 @@ export const AGENT_ASSETS = Object.freeze({
   sheetDir: 'sheets',
   // Zustandsbilder: 384 px, quadratisch, Brustbild.
   statePx: 384,
-  // Zustandstafel 3x2, Animations-Sheet 4x2 (je eine Zeile pro Animation).
+  // Animations-Sheet 4x2 (eine Zeile pro Animation). Eine Zustandstafel gibt es
+  // nicht mehr: sie war dieselben sechs Zustandsbilder als Raster und wurde von
+  // keiner Seite geladen.
   sheets: Object.freeze({
-    states: Object.freeze({ cell: 256, columns: 3, rows: 2, gutter: 4, width: 784, height: 524 }),
     anim: Object.freeze({ cell: 160, columns: 4, rows: 2, gutter: 4, width: 660, height: 332 }),
   }),
   agents: Object.freeze([

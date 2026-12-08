@@ -39,7 +39,7 @@ export const EXPECTED = {
   jobInput: 18,
   releaseApprove: 13,
   sessionApi: 38,
-  capabilities: 37,
+  capabilities: 38,
   hierarchy: 48,
   sessions: 16,
   idleChannel: 44,
@@ -50,7 +50,7 @@ export const EXPECTED = {
   plan: 32,
   uiDrawer: 18,
   uiErrors: 7,
-  controlPlaneE2e: 13,
+  controlPlaneE2e: 14,
   schema: 8,
   contextLifecycle: 18,
   recovery: 18,
@@ -61,11 +61,17 @@ export const EXPECTED = {
   inbox: 14,
   delegation: 39,
   patches: 67,
+  // Crash-/Parallelprobe (SIGKILL zwischen zwei Journal-Writes, fremde
+  // Aenderung nach dem Absturz, unlesbares Journal). POSIX-only.
+  patchCrash: 5,
+  // Contract-Schema: unbekannte Keywords eskalieren, billige Zusicherungen
+  // werden geprueft, die echte v1-Fixture bleibt gruen.
+  contractSchema: 10,
   graph: 40,
   events: 26,
   uiScheduler: 13,
   github: 30,
-  intake: 53,
+  intake: 54,
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
@@ -73,7 +79,7 @@ export const EXPECTED = {
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
-  workspaceRegistry: 33,
+  workspaceRegistry: 36,
   projection: 13,
   performance: 17,
   progression: 27,
@@ -137,7 +143,7 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 12, deep: 85, nativeSum: 1917 }
+export const REGISTRY_MIN = { gate: 12, deep: 87, nativeSum: 1938 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -198,6 +204,12 @@ export const NATIVE_SUITES = [
   { key: 'workspaceRegistry', script: 'workspace-registry.mjs', expected: EXPECTED.workspaceRegistry, timeoutMs: 60000, estMs: 500 },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
   { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92, gate: true },
+  // Crash-/Parallelprobe: das Kind stirbt nach dem ersten Schreibvorgang per
+  // SIGKILL; der Elternprozess prueft Journal, Rollback und Lock-Uebernahme.
+  { key: 'patchCrash', script: 'patch-crash.mjs', expected: EXPECTED.patchCrash, timeoutMs: 60000, estMs: 120 },
+  // Contract-Schema: fail-closed bei nicht unterstuetzten Keywords, echte
+  // Pruefung fuer uniqueItems/multipleOf/minProperties, Fixture bleibt gruen.
+  { key: 'contractSchema', script: 'contract-schema-strict.mjs', expected: EXPECTED.contractSchema, timeoutMs: 60000, estMs: 60 },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
   // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.

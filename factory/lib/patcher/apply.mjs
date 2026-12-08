@@ -1,7 +1,7 @@
 // Apply und Verify. Der Ablauf ist der Vertrag: validieren, planen, sperren,
 // stagen, mit Vor-Hash-Nachkontrolle schreiben, Nach-Hash pruefen, Journal
 // fortschreiben — und bei jedem Fehler aus dem Backup zurueckrollen.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fail, sha256, canonicalRoot, resolveInside, JOURNAL_DIR } from './paths.mjs'
 import { validateBundle } from './bundle.mjs'
@@ -52,6 +52,9 @@ export function applyBundle(root, bundleInput, opts = {}) {
   try {
     runDir = path.join(journalDir, `${bundle.id}-${stamp}`)
     mkdirSync(path.join(runDir, 'files'), { recursive: true })
+    // Das Journal geht durch denselben atomaren Pfad wie die Nutzdateien.
+    // Ein abgeschnittenes journal.json waere ein Rollback, den niemand mehr
+    // lesen kann — und damit ein halber Apply ohne Wiederherstellung.
     journalFile = path.join(runDir, 'journal.json')
     const planned = plan.files.filter((file) => file.state === 'apply')
     const staged = planned.map((file, index) => {
@@ -81,7 +84,7 @@ export function applyBundle(root, bundleInput, opts = {}) {
       })
     }
 
-    writeFileSync(journalFile, JSON.stringify(journal, null, 2))
+    writeFileAtomic(journalFile, JSON.stringify(journal, null, 2))
 
     const write = typeof opts.write === 'function' ? opts.write : writeFileAtomic
     for (const [index, entry] of staged.entries()) {
@@ -108,10 +111,10 @@ export function applyBundle(root, bundleInput, opts = {}) {
       // Backup ist idempotent, auch wenn das Rename nie stattfand.
       journal.files[index].wrote = true
       journal.files[index].writingAt = new Date().toISOString()
-      writeFileSync(journalFile, JSON.stringify(journal, null, 2))
+      writeFileAtomic(journalFile, JSON.stringify(journal, null, 2))
       write(entry.abs, entry.content)
       journal.files[index].writtenAt = new Date().toISOString()
-      writeFileSync(journalFile, JSON.stringify(journal, null, 2))
+      writeFileAtomic(journalFile, JSON.stringify(journal, null, 2))
       written.push(entry.file.path)
       if (typeof opts.afterWrite === 'function') {
         opts.afterWrite({ path: entry.file.path, index, root: base })
@@ -127,7 +130,7 @@ export function applyBundle(root, bundleInput, opts = {}) {
 
     journal.state = 'applied'
     journal.finishedAt = new Date().toISOString()
-    writeFileSync(journalFile, JSON.stringify(journal, null, 2))
+    writeFileAtomic(journalFile, JSON.stringify(journal, null, 2))
     // Der zurueckgegebene Plan beschreibt den Zustand NACH dem Apply. Sonst
     // liest ein Client `state: apply` aus einer erfolgreichen Antwort.
     for (const entry of staged) {
@@ -137,12 +140,12 @@ export function applyBundle(root, bundleInput, opts = {}) {
     return { ...plan, status: 'applied', written, journal: journalFile }
   } catch (error) {
     const rollback = runDir ? rollbackFromRun(base, runDir, journal) : { restored: [], errors: [] }
-    journal.state = 'rolled_back'
+    journal.state = rollback.errors.length ? 'rollback_failed' : 'rolled_back'
     journal.error = error.message
     journal.rolledBack = rollback.restored
     journal.rollbackErrors = rollback.errors
     if (journalFile) {
-      try { writeFileSync(journalFile, JSON.stringify(journal, null, 2)) } catch {}
+      try { writeFileAtomic(journalFile, JSON.stringify(journal, null, 2)) } catch {}
     }
     if (error.code) throw error
     throw fail('patch_failed', `Patch ${bundle.id} fehlgeschlagen: ${error.message}`, {

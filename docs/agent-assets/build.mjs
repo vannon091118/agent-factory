@@ -1,5 +1,6 @@
-// Baut das Agenten-Assetpaket: Zustands-PNGs, Zustandstafel und
-// Animations-Sheet. Die 1024er Rohbilder entstehen ausserhalb des Repos ueber
+// Baut das Agenten-Assetpaket: Zustands-PNGs und Animations-Sheet. Die
+// Zustandstafel ist entfallen — sie war eine zweite Ansicht derselben sechs
+// Dateien aus `states/` und wurde von keiner Seite geladen. Die 1024er Rohbilder entstehen ausserhalb des Repos ueber
 // die Freebuff-Bild-API; dieses Skript macht daraus die getrackten Dateien.
 //
 //   node docs/agent-assets/build.mjs --import /tmp/agentgen
@@ -22,7 +23,6 @@ const STATES_DIR = path.join(HERE, 'states')
 const SHEETS_DIR = path.join(HERE, 'sheets')
 
 const STATE_PX = 384
-const SHEET_CELL = 256
 const ANIM_CELL = 160
 const GUTTER = 4
 const PAPER_DARK = '#0f0a07'
@@ -102,15 +102,6 @@ async function buildSheets() {
   await fs.mkdir(SHEETS_DIR, { recursive: true })
   const report = []
   for (const agent of AGENT_ASSETS.agents) {
-    const stateCells = []
-    for (const state of AGENT_STATES) {
-      stateCells.push(await sharp(stateFile(agent.id, state.id))
-        .resize(SHEET_CELL, SHEET_CELL, { fit: 'cover' })
-        .png({ compressionLevel: 9, palette: true, colours: 200, dither: 0.5 })
-        .toBuffer())
-    }
-    const states = await writeSheet(path.join(SHEETS_DIR, `${agent.id}-states.png`), 3, 2, SHEET_CELL, stateCells)
-
     const animCells = []
     const sheetAnimations = AGENT_ANIMATIONS.filter((animation) => animation.kind === 'sheet')
     for (const animation of sheetAnimations) {
@@ -119,7 +110,7 @@ async function buildSheets() {
       }
     }
     const anim = await writeSheet(path.join(SHEETS_DIR, `${agent.id}-anim.png`), 4, sheetAnimations.length, ANIM_CELL, animCells)
-    report.push({ agent: agent.id, states, anim })
+    report.push({ agent: agent.id, anim })
   }
   return report
 }
@@ -131,6 +122,6 @@ if (doImport) {
 if (doSheets) {
   const report = await buildSheets()
   for (const entry of report) {
-    console.log(`tafel ${entry.agent}: states ${entry.states.width}x${entry.states.height}, anim ${entry.anim.width}x${entry.anim.height}`)
+    console.log(`sheet ${entry.agent}: anim ${entry.anim.width}x${entry.anim.height}`)
   }
 }

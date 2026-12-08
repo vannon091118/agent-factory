@@ -1,7 +1,7 @@
 // Textbehandlung und atomares Schreiben. Kein Zustand, keine Policy: nur
 // Zeilenenden, Ankerzaehlung und der Temp-Datei-Rename.
 import { randomBytes } from 'node:crypto'
-import { renameSync, unlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, fsyncSync, openSync, renameSync, unlinkSync, writeSync } from 'node:fs'
 import path from 'node:path'
 import { fail } from './paths.mjs'
 
@@ -47,13 +47,41 @@ export function applyEditsToText(text, spec) {
   return restoreEol(content, eol)
 }
 
+// Ein Rename ist atomar, aber nicht dauerhaft: ohne fsync kann der Inhalt nach
+// einem Stromausfall fehlen, waehrend der Name schon auf die neue Datei zeigt.
+// Beides gehoert zusammen — sonst ist "atomar" nur eine Aussage ueber SIGKILL.
+function syncDir(dir) {
+  // Windows kann Verzeichnisse nicht als Datei oeffnen. Dort bleibt der Rename
+  // die beste verfuegbare Grenze; der Inhalt selbst ist bereits geflusht.
+  let fd = null
+  try {
+    fd = openSync(dir, 'r')
+    fsyncSync(fd)
+  } catch {
+    // Ein fehlgeschlagener Verzeichnis-Flush macht den Write nicht kaputt.
+  } finally {
+    if (fd !== null) {
+      try { closeSync(fd) } catch {}
+    }
+  }
+}
+
 export function writeFileAtomic(abs, content) {
   const dir = path.dirname(abs)
   const tmp = path.join(dir, `.factory-patch-tmp-${process.pid}-${randomBytes(4).toString('hex')}`)
+  let fd = null
   try {
-    writeFileSync(tmp, content)
+    fd = openSync(tmp, 'w')
+    writeSync(fd, content)
+    fsyncSync(fd)
+    closeSync(fd)
+    fd = null
     renameSync(tmp, abs)
+    syncDir(dir)
   } catch (error) {
+    if (fd !== null) {
+      try { closeSync(fd) } catch {}
+    }
     try { unlinkSync(tmp) } catch {}
     throw error
   }

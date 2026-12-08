@@ -1,9 +1,10 @@
 // Journal, Lock und Rollback. Das Journal ist die Tatsache, der Prozess nur der
 // Schreiber: ein SIGKILL zwischen zwei Schreibvorgaengen darf nicht als
-// "nicht geschrieben" gelten.
+// "nicht geschrieben" gelten — und ein abgeschnittenes Journal ist ein Befund,
+// kein leerer Ordner.
 import {
   closeSync, existsSync, openSync, readFileSync, readdirSync, rmSync, statSync,
-  unlinkSync, writeFileSync, writeSync,
+  unlinkSync, writeSync,
 } from 'node:fs'
 import path from 'node:path'
 import { fail, sha256, canonicalRoot, resolveInside, within, JOURNAL_DIR, LOCK_STALE_MS } from './paths.mjs'
@@ -60,6 +61,19 @@ export function rollbackFromRun(base, runDir, journal) {
     if (!entry.wrote) continue
     try {
       const target = resolveInside(base, entry.path)
+      const current = existsSync(target) ? sha256(readFileSync(target)) : null
+      // Der Ist-Stand muss einer der beiden Staende sein, die dieser Lauf
+      // erzeugt haben kann. Alles andere ist eine fremde Aenderung nach dem
+      // Abbruch: melden, nicht ueberschreiben.
+      const known = [entry.afterSha256, entry.beforeSha256].filter(Boolean)
+      if (current !== null && known.length && !known.includes(current)) {
+        throw new Error('Datei wurde nach dem Lauf geaendert (Ist-Hash unbekannt)')
+      }
+      if (entry.beforeSha256 && current === entry.beforeSha256) {
+        // Das Rename ist nie gelandet; die Datei ist bereits im Vorher-Stand.
+        restored.push(entry.path)
+        continue
+      }
       if (entry.backup) {
         const backup = path.join(runDir, ...entry.backup.split('/'))
         if (!existsSync(backup)) throw new Error('backup fehlt')
@@ -100,12 +114,18 @@ export function listJournals(root) {
       const file = path.join(dir, name, 'journal.json')
       let state = 'unbekannt'
       let at = null
+      let error = null
       try {
         const parsed = JSON.parse(readFileSync(file, 'utf8'))
         state = String(parsed.state || state)
         at = parsed.at || null
-      } catch {}
-      return { id: name, file, state, at }
+      } catch (caught) {
+        // Ein halb geschriebenes Journal darf nicht wie ein leerer Ordner
+        // aussehen. Der Befund gehoert in die Liste, nicht ins Log.
+        state = 'unlesbar'
+        error = caught.message
+      }
+      return { id: name, file, state, at, ...(error ? { error } : {}) }
     })
 }
 
@@ -121,16 +141,27 @@ export function rollbackJournal(root, journalFile) {
     throw fail('patch_invalid', `Journal unlesbar: ${error.message}`)
   }
   const runDir = path.dirname(file)
-  const result = rollbackFromRun(base, runDir, journal)
-  journal.state = 'rolled_back'
-  journal.rolledBack = result.restored
-  journal.rollbackErrors = result.errors
-  journal.rolledBackAt = new Date().toISOString()
-  writeFileSync(file, JSON.stringify(journal, null, 2))
-  if (result.errors.length) {
-    throw fail('patch_failed', `Rollback unvollstaendig: ${result.errors.join('; ')}`, result)
+  // Derselbe Lock wie beim Apply. Ein Rollback waehrend eines laufenden Apply
+  // wuerde sonst mitten in dessen Schreibfenster restaurieren.
+  const parent = path.dirname(runDir)
+  const lockDir = within(base, parent) ? parent : path.join(base, JOURNAL_DIR)
+  const lock = acquireLock(lockDir, journal.id)
+  try {
+    const result = rollbackFromRun(base, runDir, journal)
+    journal.state = result.errors.length ? 'rollback_failed' : 'rolled_back'
+    journal.rolledBack = result.restored
+    journal.rollbackErrors = result.errors
+    journal.rolledBackAt = new Date().toISOString()
+    // Auch der Rollback-Zustand geht atomar raus: sonst hinterlaesst genau der
+    // Reparaturpfad ein kaputtes Journal.
+    writeFileAtomic(file, JSON.stringify(journal, null, 2))
+    if (result.errors.length) {
+      throw fail('patch_failed', `Rollback unvollstaendig: ${result.errors.join('; ')}`, result)
+    }
+    return { id: journal.id, restored: result.restored, journal: file }
+  } finally {
+    releaseLock(lock)
   }
-  return { id: journal.id, restored: result.restored, journal: file }
 }
 
 export function removeJournalDir(root) {

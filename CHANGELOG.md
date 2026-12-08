@@ -18,37 +18,9 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
-## 0.0.10e — 2026-12-08 — Härtung: Contract-Findings, Token-Gate, UI-Handwahl
+## 0.0.10j — 2026-12-08 — Adaptive Gilde, Relation Combo und Härtung
 
-- **Kanonische Contract-Findings gelernt:** `problem`/`required_correction`
-  werden klassifiziert, `blockiert/wichtig/Hinweis` auf 4/3/1 gemappt, der Ort
-  `pfad:zeile` aus dem Problemtext gelesen und der geprüfte Job über
-  `reviewedJobId` auf die Maker-Persona aufgelöst. Ein bloßes `blockiert` ohne
-  Datei bleibt schwer, aber unbestätigt.
-- **Attribution ohne Raten:** `finding.role` ist kein Maker mehr; ein
-  Elternjob zählt nur, wenn er selbst eine Maker-Rolle hat. Der Teamlead erbt
-  keine Crosscheck-Befunde des Editors mehr.
-- **Gedächtnis ist untrusted:** Summary/Lehren laufen durch den
-  Prompt-Sanitizer, Statustoken werden verworfen, der Contract bleibt der
-  letzte Systemblock. Ein alter Turn kann den neuen Auftrag nicht mehr
-  überschreiben.
-- **Evidenz atomar:** `relation_evidence` + `agent_relation_stats` laufen in
-  einer Transaktion, `rejected` und `last_job_id` stehen in der Rohwahrheit;
-  doppeltes Finalisieren zählt keine Turns mehr.
-- **API-Gate geschlossen:** `/api/guild` und `/api/relation` verlangen das
-  Token auf exponierter Bindung; `stale_revision` ist 409, Rollen werden vor
-  dem Speichern getrimmt, `/api/relation` ohne `actorId` und `/api/intake`
-  ohne Session sind 400, Pin-Aktionen werden getract.
-- **UI-Handwahl:** Gilden-Panel mit Pin/Auto je Rolle, Fokus/Marker/Rivale,
-  ehrlichen Lade-/Fehlerzuständen, 12er-Teamgrenze und tastaturfähigen
-  Buttons; die Bühne zeigt nur das Team, nicht den 30er-Pool.
-- **Gate-Registry:** Gilde 36/36, Relation 31/31 (jetzt im Standardgate),
-  Reasoning 18 einmal registriert; `e2e` läuft mit eigenem Temp-Root und ohne
-  Host-Provider-Keys 80/80.
-- **Doku:** Architektur-Anker, Testmatrix, Audit 01 und das neue Phasen-Audit
-  02 sind nachgezogen.
-
-## 0.0.10d — 2026-12-08 — Adaptive Gilde und Relation Combo
+**Adaptive Gilde und Relation Combo**
 
 - **Sitzplan statt Modellliste:** die Gilde startet mit 30 Personen (hart
   gedeckelt bei 100), bis zu 12 davon bilden die Room-Mannschaft. Zusatzsitze
@@ -81,6 +53,129 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Fokusformel, Marker, Kontext, Rivalität und Messwert-Rangfolge. Die
   Doku-Anker und der Kanon sind nachgezogen.
 
+**Härtung: Contract-Findings, Token-Gate, UI-Handwahl**
+
+- **Kanonische Contract-Findings gelernt:** `problem`/`required_correction`
+  werden klassifiziert, `blockiert/wichtig/Hinweis` auf 4/3/1 gemappt, der Ort
+  `pfad:zeile` aus dem Problemtext gelesen und der geprüfte Job über
+  `reviewedJobId` auf die Maker-Persona aufgelöst. Ein bloßes `blockiert` ohne
+  Datei bleibt schwer, aber unbestätigt.
+- **Attribution ohne Raten:** `finding.role` ist kein Maker mehr; ein
+  Elternjob zählt nur, wenn er selbst eine Maker-Rolle hat. Der Teamlead erbt
+  keine Crosscheck-Befunde des Editors mehr.
+- **Gedächtnis ist untrusted:** Summary/Lehren laufen durch den
+  Prompt-Sanitizer, Statustoken werden verworfen, der Contract bleibt der
+  letzte Systemblock. Ein alter Turn kann den neuen Auftrag nicht mehr
+  überschreiben.
+- **Evidenz atomar:** `relation_evidence` + `agent_relation_stats` laufen in
+  einer Transaktion, `rejected` und `last_job_id` stehen in der Rohwahrheit;
+  doppeltes Finalisieren zählt keine Turns mehr.
+- **API-Gate geschlossen:** `/api/guild` und `/api/relation` verlangen das
+  Token auf exponierter Bindung; `stale_revision` ist 409, Rollen werden vor
+  dem Speichern getrimmt, `/api/relation` ohne `actorId` und `/api/intake`
+  ohne Session sind 400, Pin-Aktionen werden getract.
+- **UI-Handwahl:** Gilden-Panel mit Pin/Auto je Rolle, Fokus/Marker/Rivale,
+  ehrlichen Lade-/Fehlerzuständen, 12er-Teamgrenze und tastaturfähigen
+  Buttons; die Bühne zeigt nur das Team, nicht den 30er-Pool.
+- **Gate-Registry:** Gilde 36/36, Relation 31/31 (jetzt im Standardgate),
+  Reasoning 18 einmal registriert; `e2e` läuft mit eigenem Temp-Root und ohne
+  Host-Provider-Keys 80/80.
+- **Doku:** Architektur-Anker, Testmatrix, Audit 01 und das neue Phasen-Audit
+  02 sind nachgezogen.
+
+## 0.0.10i — 2026-12-08 — Beweiskette und Registry-Wahrheit
+
+- **Gemessener Stand:** `test:deep` lief auf `cee3dd1d` mit 1784 PASS, 11 FAIL
+  und 26 not_run (Exit 1); auf dem Vor-`#73`-Baum `265b9a05` sind es 1769 PASS
+  bei denselben 11 Fehlern. `npm test` steht auf beiden Seiten 380/381 —
+  der eine Fehler ist `mission.release_ready`. `test:patches` 129 PASS,
+  `test:docs` 32 PASS.
+- **Registry entdoppelt:** `reasoning` stand zweimal in `EXPECTED` (18 und 6,
+  der letzte Wert gewann) und zweimal in `NATIVE_SUITES`. Jetzt ein Eintrag
+  mit Erwartung 18. Fuenf veraltete Erwartungen folgen dem gezaehlten Ist:
+  capabilities 38, intake 54, workspaceRegistry 36, controlPlaneE2e 14.
+- **Floor nachgezogen:** gate 11, deep 87, nativeSum 1906. Die CSV-Spalte
+  traegt dieselben Werte; kein Phantom-Fail mehr aus einer falschen Erwartung.
+
+## 0.0.10h — 2026-12-08 — Architektur-Anker nach der Patcher-Härtung
+
+- **Anker nachgezogen:** #73 hat `factory/lib/patcher/apply.mjs` um drei Zeilen
+  verschoben; `verifyBundle` steht jetzt in Zeile 160 statt 157. Die
+  Architektur-Tabelle, der Abschnitt zur Patch-Engine und der Sollanker in
+  `factory/test/docs-architektur.mjs` folgen dem Code. Vorher war der Doku-Lauf
+  auf `main` rot — nicht weil ein Test fehlschlug, sondern weil die Landkarte
+  veraltet war.
+
+## 0.0.10g — 2026-12-08 — Review-Belege auf Paletten-PNG
+
+- **13 Screenshots neu kodiert:** `artifacts/ui-review/*.png` sind jetzt
+  Paletten-PNG mit 256 Farben (vorher 24 Bit). 9,25 MB werden zu 2,66 MB, die
+  Maße und die Dateinamen bleiben unverändert — jeder Verweis in
+  `docs/agent-assets/README.md` und `AUDIT-5.md` zeigt weiter auf dieselbe
+  Datei.
+- **Kein Belegverlust:** nichts gelöscht, nichts umbenannt, keine Aussage
+  angefasst. Stichprobe `31-prod-room.png` nach der Umkodierung visuell geprüft
+  (1440 × 960, kein sichtbares Banding im Leitstand-Grau).
+- **Gemessenes Ergebnis:** der getrackte Baum liegt jetzt bei ~22,6 MB
+  (vorher 29,2 MB) und damit unter der 25-MB-Marke; der Arbeitsbaum bei ~25 MB.
+
+## 0.0.10f — 2026-12-08 — Ballast raus: 9,57 MB ohne Verlust
+
+- **Toter Ton:** `factory/Media/Audio/Rain_on_the_Page.mp3` (4,18 MB) ist
+  gelöscht. Kein Modul, kein Test, keine Doku und kein HTML nannte die Datei;
+  sie lag seit dem ersten Aufbau im Baum und hat nie gespielt.
+- **Zustandstafeln entfernt:** die fünf `sheets/<figur>-states.png` (0,86 MB)
+  waren ein 3-×-2-Raster derselben sechs Dateien aus `states/` und wurden von
+  keiner Seite geladen — `lab.js` zeigt die Zustände einzeln. Die Erzeugung in
+  `build.mjs`, das Rechteck in `manifest.js`, der Zähler im Labor und die
+  README-Zeile sind mitgegangen; das Animations-Sheet bleibt, es ist verdrahtet.
+- **Doppelte Review-Belege:** `ui-stage-proof2.png` (0,68 MB) und drei
+  Morgen-Varianten des Raums (`10-`, `20-`, `30-room-…`, 3,98 MB) waren
+  unreferenzierte Zwischenstände; die finale Fassung `31-room-morning-final.png`
+  und die drei in der Doku genannten `31/32/33-prod-room*` bleiben.
+- **Gemessen:** 9,57 MB weniger im Arbeitsbaum, keine Abhängigkeit, kein Test
+  gelockert. Die Prüfungen bleiben grün; der Banner- und Doku-Check sehen die
+  Löschungen, weil sie auf Existenz und Verweise prüfen.
+
+## 0.0.10e — 2026-12-08 — Kapitel-Banner mit der Besetzung
+
+- **Figuren statt Platzhalter:** Die drei Kapitel-Trenner zeigen jetzt die
+  redaktionellen Figuren aus der Besetzung. Kapitel 05 gehört Vannon (Solo
+  Developer), Kapitel 07 Lillith (adversariales Review), Kapitel 08 Shinon
+  (Orchestrierung). Der anonyme Roboter ist dort raus; die Figuren tragen die
+  Kapitel, nicht ein Maskottchen.
+- **Format und Typografie unverändert:** weiterhin 1584 × 672 WebP mit
+  Amber-Kante, Kapitelnummer in Amber-Serif, Titel in Creme, Kicker in
+  Teal-Mono, Hairline und Dots. Die README-Spalte springt nicht.
+- **Alt-Texte beschreiben die Figuren:** die Bildbeschreibungen nennen jetzt
+  die handelnde Person und die Szene statt eines generischen Roboters.
+- **Banner-Check hängt im Doku-Gate:** `npm run test:docs` ruft jetzt
+  `docs/banners/build.mjs` mit auf. Ein Banner, das Format oder Maße wechselt,
+  oder ein README-Verweis ohne Datei macht das Gate rot, statt still zu driften.
+- **Rezept dokumentiert:** `docs/banners/README.md` hält Familie, Maße,
+  Overlay-Typografie, Export und Prüfkommando fest.
+- **Merge mit der Asset-Phase:** `graph.mjs` prüft seit #71 drei
+  Portrait-Prüfungen mehr (Pool, Rollengesicht, Eigentuemerplatte). Die
+  Erwartung in `suites.mjs` folgt dem (37 → 40, Registry-Summe 1870 → 1873);
+  ohne das war das Gate nach dem Merge rot, obwohl kein Test fehlschlug.
+
+## 0.0.10d — 2026-12-08 — Kapitel-Banner illustriert
+
+- **Drei Kapitel-Trenner ersetzt:** `docs/banners/05-start.webp`,
+  `07-grenzen.webp` und `08-orientierung.webp` sind Illustrationen im Stil von
+  Hero- und Charakterbannern statt flacher 1600-×-112-SVG-Streifen. Die
+  Typografie bleibt kanonisch: Kapitelnummer in Amber-Serif, Titel in Creme,
+  Kicker in Teal-Mono.
+- **Format vereinheitlicht:** alle Kapitel-Banner tragen exakt das Hero-Format
+  (1584 × 672, WebP); die README-Einbindung bleibt `width="100%"`, damit die
+  Spalte beim Scrollen nicht springt.
+- **`docs/banners/build.mjs` prüft statt zu rendern:** der Lauf liest Format und
+  Maße direkt aus dem Dateikopf (JPEG/WebP, ohne Abhängigkeiten) und vergleicht
+  Hero, Kapitel, FAQ, Beleg und Charakterbanner samt README-Verweisen. Damit
+  ist die Lücke aus `todo.md` geschlossen: `faq.jpg` und `beweis.jpg` werden
+  jetzt auf Existenz, Format und Maße geprüft, verwaiste Dateien fallen auf.
+- **Alte SVGs entfernt:** `05-start.svg`, `07-grenzen.svg` und
+  `08-orientierung.svg` sind gelöscht — eine Bannerquelle, kein zweiter Stil.
 ## 0.0.10c — 2026-12-08 — Agenten-Assets und Raumbühne
 
 - **Cast auf 30 Gesichter:** fünf Kernfiguren und 25 Rollengesichter in
@@ -142,59 +237,6 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   vereinigt Merge-Konflikte über Zeitstempel zu einer neuen Spalte.
 - **Version angeglichen:** `package.json` und Lockfile tragen die
   Doku-Version statt der alten `0.2.0`.
-
-## 0.0.9 — 2026-12-07 — Doku- und Testgate
-
-- Doku-Anker, Modulzählung, Gate-Suiten und Messblock eingeführt; `test:docs`
-  prüft Architekturangaben gegen den Baum.
-
-## 0.0.8 — 2026-12-07 — Modularer Server
-
-- Routen nach `factory/server/routes/*` portiert: Session, Freigaben, Contract,
-  Reasoning, System, Agenten, Flow. `server.mjs` ist Einstieg und Auth-Gate,
-  kein Monolith.
-- Exportlisten vor/nach dem Schnitt verglichen; Aufrufer unverändert.
-
-## 0.0.7 — 2026-12-07 — Gilde und Progression
-
-- Modell-/Provider-Identitäten, sechs Team-Slots, XP aus dem Ledger,
-  Gilden-Pool und `GET /api/guild`.
-- Probe: `npm run test:guild` 35/35, `test:progression` 27/27 auf dem Branch.
-
-## 0.0.6 — 2026-12-07 — Skill-Spezialisierungen
-
-- Design-, Engine-, QA-, Orchestrator-, Atomizer- und Compressor-Kataloge,
-  Telemetrie und Sanitizer.
-- Probe: `npm run test:skills-specialization` 3/3 auf dem Branch.
-
-## 0.0.5 — 2026-12-07 — Key-Pool
-
-- Mehrere Keys je Provider (Cap 10), einzelne Keys löschbar, leere
-  Overlay-Zeile als Sperre; gelernte Key-Zustände werden nach Änderungen
-  verworfen.
-- Probe: `npm run test:key-pool` grün, `test:models` 62/62.
-
-## 0.0.4 — 2026-12-07 — Adaptive Reasoning-Stufe
-
-- Ledger, Stufe je Job, Heuristik nur als Startwert, Overthinking-Strafe.
-- Probe: `npm run test:reasoning` 6/6 auf dem Branch.
-
-## 0.0.3 — 2026-12-07 — Factory-Tool und Freigaben
-
-- Terminal nur nach Freigabe; Grants pro Session, Workspace und `commandKey`;
-  Contract-Anträge und Publish-Block.
-- Probe: `session-lifecycle` deckt Freigabe einmal/dauerhaft und Publish-Block.
-
-## 0.0.2 — 2026-12-07 — Session-Lifecycle und Chat
-
-- Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf je
-  Session. Aktive Sessions werden zentral geprüft (`assertSessionActive`).
-- Probe: `npm run test:session-lifecycle` 29/29; `session-api` 38/38,
-  `hierarchy` 48/48, `intake` 54/54, `release-local` 22/22.
-
-## 0.0.1 — ohne Datum — Prerelease
-
-- Startpunkt vor der Serie. Kein Gate, nur der Tag.
 
 ## Nachtrag 2026-12-08 — Integrationsstand und Offenstands-Prüfung
 
