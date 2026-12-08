@@ -371,7 +371,7 @@ Die SVG-Bühne zeigt Agenteninstanzen und ihre Beziehungen. Sie ist nicht bloß 
 
 Die Bühne zeigt bevorzugt relevante aktive Instanzen. Sie bleibt stabil über Polls hinweg; bei Gleichstand entscheidet die ID statt einer zufälligen Neusortierung. Mehrere Instanzen derselben Rolle bleiben unterscheidbar. Eine aktive Rolle ohne konkrete Instanz wird nicht still als echte Instanz ausgegeben.
 
-Neun Charakterporträts geben den Kernrollen ein konsistentes Gesicht. Weitere Rollen erhalten eine deterministische Zuordnung. Fällt ein Bild aus, bleibt das Monogramm sichtbar. Identitätsfarbe und Statusfarbe sind getrennte Signale: Der Ring beschreibt die Rolle, das Statuswort und seine Farbe den Zustand.
+Dreißig Charakterporträts geben den Kernrollen und jeder aktiven Rolle ein eigenes Gesicht; zwei Instanzen derselben Rolle teilen keines. Der Cast ist ein Fantasy-Register — Sukkubus, Androidin, Teufelsmädchen, Dunkelelfe, Gargoyle, Ork, Kobold —, keine Figur aus einem fremden Werk, und jedes Gesicht trägt genau drei Merkmale, die kein zweites teilt. Die Zuordnung ist deterministisch. Fällt ein Bild aus, bleibt das Monogramm sichtbar. Identitätsfarbe und Statusfarbe sind getrennte Signale: Der Ring beschreibt die Rolle, das Statuswort und seine Farbe den Zustand.
 
 ### Forum, Mission und Sessions
 
@@ -558,6 +558,7 @@ Kurz gesagt: FACTORY organisiert Agentenarbeit, hält Zustände fest, setzt Rech
 - [Die Stage-Contracts](factory/contracts/stage-1-plan.contract.md) — sieben Contracts mit dem Bühnen-Feld `stageText`.
 - [Die Bühnen-Identitäten](factory/identities.csv) — neun Rollen mit Ton, Idle-Satz und Stage-Text als getrackter Seed.
 - [Die Gilden-Logik](factory/lib/guild.mjs) — Model-Pool-Identitäten, Team-Auswahl, Cap 100 und Outjob.
+- [Das Agenten-Asset-Labor](docs/agent-assets/lab.html) — fünf Perspektiven, 30 Pool-Porträts, sechs Zustände, zwei Animations-Sheets und die Raumbühne: ein Büro in sechs Lichtern, Figuren als Freisteller, Requisiten als eigene Ebenen. Im Leitstand liegt der Raum als eigene Ebene unter dem Graphen (Situation aus Uhr und Job-Lauf), mit Rückfall auf die gezeichnete Werkstatt, wenn das PNG fehlt.
 - [Die L4-Seite](factory/ui/l4.html) — die React-Bühne als Standard-Leitstand unter `/`, gebaut nach `factory/ui-dist/l4-app.js`.
 - [Der Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten. Ja, auch Roboter brauchen Handbücher.
 - [Der Acceptance-Contract](skill/acceptance-contract.md) — was ein Job abliefern muss, bevor er sich auf die Couch legt.

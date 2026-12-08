@@ -2,7 +2,6 @@
 // ein neuer Rang ohne Level-Aufstieg ist kein Popup.
 import React, { useEffect, useRef, useState } from 'react'
 import { useStoreSelector } from './useStoreSelector.js'
-import { GuildIcon } from './GuildIcon.jsx'
 
 const POPUP_MS = 4600
 
@@ -54,7 +53,6 @@ export function GuildLevelPopup({ store }) {
     <div className="l4-level-popups" aria-live="polite">
       {popups.map((popup) => (
         <div className="l4-level-popup is-guild" key={popup.popupId}>
-          <span className="l4-lp-glyph"><GuildIcon name={popup.icon} size={14} title={popup.name} /></span>
           <span className="l4-lp-copy">
             <b>{popup.name}</b>
             <span>Level {popup.level} · {popup.roleLabel || popup.role}</span>

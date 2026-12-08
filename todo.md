@@ -239,3 +239,57 @@ Blöcke datieren auf den 07.12.2026.
   des Rauschens und wird nicht als Verbesserung behauptet. Der frühere
   5-Lauf-Vergleich ist
   ersetzt, nicht umgedeutet.
+
+## Agenten-Assets (08.12.2026) — Fantasy-Cast, drei Merkmale, Zustandsbilder offen
+
+- [x] **Paket gebaut.** Fünf Perspektiven × sechs Health-States als PNG
+  (`docs/agent-assets/states/`, 384 px), fünf Zustandstafeln und fünf
+  Animations-Sheets; Manifest als eine Wahrheit, `build.mjs` für den Neubau.
+- [x] **SVG-Kleinkram entfernt.** Rollensiegel an Bühnenknoten und
+  Eigentümerplatte, Gilden-Linienikonen in Teamliste, Modell-Pool und
+  Level-Popup. `factory/test/graph.mjs` prüft jetzt, dass nichts gezeichnet wird.
+- [x] **Porträt-Pool verdrahtet.** 30 Gesichter (`factory/ui/agent-*.png`),
+  `factory/ui/cast.js` als einzige Zuordnung. Rolle zuerst, Instanz bei
+  Kollision: 12 Agenten pro Room und 30 Gilden-Identitäten ohne Doppelung.
+  Bühne, Eigentümerplatte, Forum, Akte, Teamleisten und Gilde lesen den Pool.
+  `node factory/test/portraits.mjs` prüft Pool, Dateien und Eindeutigkeit.
+- [x] **Cast-Entscheidung: B+.** Die fünf Perspektiven ersetzen die Platzhalter,
+  jede aktive Rolle bekommt ein eigenes Gesicht. Die neun Laufzeitnamen
+  (Kuro, Aoi, Ren, Sora, Mio, Yui, Nao, Hana, Rin) bleiben — die fünf stiften
+  das Gesicht, keinen zweiten Namen im Chat.
+- [x] **Fantasy-Cast mit drei Merkmalen.** Alle 30 Porträts neu gezogen:
+  fünf Kernfiguren (Sukkubus-Orchestratorin, Schmiedemeister, Uhrwerk-Androidin,
+  Teufelsmädchen, Dunkelelfe) und 25 Rollen als Gattungen. `PORTRAIT_MARKS`
+  in `cast.js` hält Gattung und drei Merkmale je Gesicht, `CAST.md` ist die
+  Lesefassung, das Labor zeigt beides unter dem Bild. `test:portraits` prüft
+  drei Merkmale, eindeutige Gattungen und dass kein Paar mehr als eines teilt.
+  Redundanz der Vorrunde (vier silberhaarige Anime-Gesichter, drei grauhaarige
+  Brillenträger, mehrere schwarze Bobs) ist damit weg.
+- [x] **Zustandsbilder im neuen Cast.** 25 Zustände neu gezogen, Idle bleibt das
+  Produktionsporträt; `states/`, die fünf Zustandstafeln und die fünf Sheets sind
+  neu gebaut. Kein zweites Gesicht pro Figur mehr.
+- [x] **Bühne als Raum.** Sechs Situationen aus einem Grundbild abgeleitet
+  (`room-*.png`, 1280 × 720), 30 Rollen- und 30 Zustands-Freisteller mit Alpha,
+  sechs Requisiten als eigene Ebenen. Labor: gefederte Maskenübergänge statt
+  Farb-Fade, Cast-Farbfilter pro Situation, bewegte Requisiten.
+  `npm run test:scene` prüft Alpha, Maße, Budget und Referenzen.
+- [x] **Produktionsbühne auf den Raum umstellen.** `studio.js` legt
+  `.studio-room` als eigene Ebene unter die SVG; Knoten und Kanten stehen
+  darüber. Situation aus lokaler Uhr plus Sturm bei `exit !== 0` in den letzten
+  90 s. Fehlt das PNG, bleiben die drei SVG-Wäschen, Fenster, Lampe und Katze
+  sichtbar; nach einem Fehler wird nach 60 s erneut versucht. Belegt mit
+  Screenshot der laufenden Runtime (1440 × 960, `data-room="deepnight"`,
+  Rückfall `opacity: 0`) und einem Lauf mit blockierten Raum-PNGs
+  (`data-room="fallback"`, 3 Wäschen, 28 Staubpunkte). `test:scene` prüft die
+  Verdrahtung statisch.
+- [ ] **UX-Lücken aus Audit 4/5.** Traceability pro Pool-Karte (Pfad, Copy,
+  „verdrahtet in“), Filter/Suche im 30er-Pool, ein Zustandsweg statt drei,
+  Beleg-Block mit geladenen Bildern und Ladezeit, Fokusringe auf allen Buttons.
+  Neu aus Audit 5: die aktuelle Situation ist in der laufenden Bühne nirgends
+  benannt, und der Wechsel wurde noch nicht live beobachtet.
+- [ ] **Produktions-UI im Browser prüfen.** Bühne mit zwei Instanzen derselben
+  Rolle, Forum, Akte, Gilden-Sidebar. Die Tests prüfen Markup, nicht Optik.
+- [ ] **`test:assets` für States und Sheets.** Aus Audit 1 offen: jede
+  Manifest-Datei existiert, hat die angegebene Größe, `frameRect` liegt im
+  Sheet. Der Portrait-Pool ist über `test:portraits` abgedeckt, die
+  Zustandsbilder nicht.
