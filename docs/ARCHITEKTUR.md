@@ -61,7 +61,7 @@ war leer.
 | `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
 | `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
 
-Stand 08.12.2026 hat `factory/ui/store.js` 1372 Zeilen. Die 1135 in der Tabelle
+Stand 08.12.2026 hat `factory/ui/store.js` 1365 Zeilen. Die 1135 in der Tabelle
 sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
 kommt aus Session-Chat, Intake-Vorschau und Scope-Filter.
 
@@ -221,7 +221,7 @@ importieren — sonst entstünde ein Zyklus:
 | `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:51` |
 | `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:86` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:89` |
-| `configureApi` | `lib/orchestrator/api.mjs:26` | `lib/orchestrator.mjs:90` |
+| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:90` |
 | `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1298` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,

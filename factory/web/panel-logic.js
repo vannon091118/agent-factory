@@ -15,7 +15,7 @@ export const INTAKE_ACTION_LABELS = {
 
 export function primaryActionLabel({ lane, live = false } = {}) {
   if (live) return 'Nachricht senden'
-  return INTAKE_ACTION_LABELS[String(lane || '')] || 'Senden'
+  return INTAKE_ACTION_LABELS[String(lane || '')] || 'Mission starten'
 }
 
 export function intakeActionHint(lane) {
@@ -23,6 +23,30 @@ export function intakeActionHint(lane) {
   if (lane === 'quick') return 'Ein einzelner Job'
   if (lane === 'mission') return 'Startet eine Mission'
   return ''
+}
+
+// Eine Quelle für den Text, der im Feld steht, in der Vorschau landet und
+// genau so gesendet wird. Dock und Chat dürfen nicht getrennt basteln.
+export function composeIntakeText(task, context) {
+  const cleanTask = String(task || '').trim()
+  const cleanContext = String(context || '').trim()
+  return [cleanTask, cleanContext ? `Kontext: ${cleanContext}` : ''].filter(Boolean).join('\n\n')
+}
+
+// Kurzform für das Topbar-Badge, Langform für die Sidebar. Eine Map verhindert,
+// dass die beiden Anzeigen auseinanderlaufen.
+const CONNECTION_LABELS = {
+  live: { short: 'live', long: 'Verbunden' },
+  stale: { short: 'veraltet', long: 'Veraltet' },
+  reconnecting: { short: 'verbinde', long: 'Verbinde …' },
+  offline: { short: 'offline', long: 'Offline' },
+}
+
+export function connectionLabel(state, { short = false } = {}) {
+  const key = String(state || '')
+  const entry = CONNECTION_LABELS[key]
+  if (entry) return short ? entry.short : entry.long
+  return key || (short ? 'rufe' : 'Unbekannt')
 }
 
 export function isNearBottom(el, threshold = NEAR_BOTTOM_PX) {
@@ -53,11 +77,6 @@ export function matchesAllTokensLower(haystackLower, tokens) {
   if (!tokens || !tokens.length) return true
   const hay = String(haystackLower || '')
   return tokens.every((token) => hay.includes(token))
-}
-
-export function matchesAllTokens(haystack, tokens) {
-  if (!tokens || !tokens.length) return true
-  return matchesAllTokensLower(String(haystack || '').toLowerCase(), tokens)
 }
 
 export function truncationLabel(expanded, total) {

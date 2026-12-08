@@ -179,7 +179,10 @@ sie tat. Der gebaute Stand:
 - **Ein primärer Auftragseingang.** Dock und Büro rufen denselben
   `sendOrchestratorChat`; `POST /api/intake/preview` liefert die Lane, und der
   Knopf heißt danach „Frage senden“, „Job senden“ oder „Mission starten“.
-  Läuft in der gewählten Session ein Orchestrator, heißt er „Nachricht senden“.
+  Läuft in der gewählten Session ein Orchestrator, heißt er „Nachricht senden“;
+  dann geht die Nachricht an diesen Lauf. Die Lane-Vorschau entscheidet nur,
+  was ohne aktiven Manager passieren würde. Eine automatisch angelegte Session
+  übernimmt Projektlabel und Workspace aus der Eingabe.
   Eine zweite Mission ist kein Nebeneffekt: der eigene Knopf „Neue Mission“
   steht sichtbar unter der Eingabe und fragt nach, wenn bereits ein Lauf aktiv
   ist.
@@ -201,16 +204,18 @@ sie tat. Der gebaute Stand:
   sie trägt die Orientierung nicht mehr allein.
 - **Session-ID bestimmt den Chat.** Joblisten, Delegationen, Berichte,
   Nutzernachrichten und XP-/Skill-Ereignisse werden auf die gewählte Session
-  gefiltert; Ereignisse ohne zuordenbare Job-ID fallen in der Session-Ansicht
-  weg. „Gesamtansicht“ ist ein eigener, nur lesender Umschalter; sie lädt dafür
-  einen globalen Status-Snapshot und ersetzt den Session-Status nicht. Der Chat
-  zeigt außerdem, wenn er nur einen Ausschnitt der geladenen Läufe darstellt.
-  Ohne Session
+  gefiltert. Ein Ereignis bleibt sichtbar, wenn seine Job-ID im geladenen
+  Fenster liegt oder seine Session-ID zur gewählten Session gehört; nur
+  Ereignisse ohne beides fallen weg. „Gesamtansicht“ ist ein eigener, nur
+  lesender Umschalter; sie lädt dafür einen globalen Status-Snapshot und
+  ersetzt den Session-Status nicht. Solange der erste Snapshot läuft, zeigt sie
+  einen Ladezustand statt eines leeren Direktkanals. Der Chat zeigt außerdem,
+  wenn er nur einen Ausschnitt der geladenen Läufe darstellt. Ohne Session
   laufen Fragen direkt; ein Auftrag legt eine Session an, die der Chat übernimmt.
 
 **Grenze:** Geprüft sind `npm run build:ui`, `node factory/test/ui-ids.mjs`,
 `node factory/test/l4-selectors.mjs`, `npm run test:docs` und die reinen
 Ableitungen in `factory/web/panel-logic.js` sowie `node factory/test/panel-logic.mjs`
-(19 Prüfungen). Eine Sichtprüfung im Browser hat in
+(25 Prüfungen). Eine Sichtprüfung im Browser hat in
 dieser Runde nicht stattgefunden; Aussagen über Abstände und Umbruch sind damit
 nicht belegt.

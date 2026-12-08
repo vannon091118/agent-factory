@@ -4,9 +4,8 @@ import { shortTask } from '/ui/graph-geometry.js'
 import { phaseOfJob } from '/ui/l4-phases.js'
 import { Avatar } from './Avatar.jsx'
 import { useStoreSelector } from './useStoreSelector.js'
-import { bumpUnread, intakeActionHint, isNearBottom, primaryActionLabel } from './panel-logic.js'
-
-const LIVE_STATES = new Set(['queued', 'running', 'waiting'])
+import { bumpUnread, composeIntakeText, intakeActionHint, isNearBottom, primaryActionLabel } from './panel-logic.js'
+import { findLiveOrchestrator, LIVE_JOB_STATES } from '/ui/store-selectors.js'
 
 const STARTER_PROMPTS = [
   'Status & offene Aufgaben im Projekt zusammenfassen',
@@ -46,6 +45,10 @@ export function OrchestratorChatPanel({ store }) {
   const stickRef = useRef(true)
   const prevFeedLenRef = useRef(0)
   const prevFeedScopeRef = useRef('')
+  // null ist ein laufender Ladevorgang, kein leerer Betrieb. Die Gesamtansicht
+  // darf während des ersten Snapshots nicht wie ein stiller Direktkanal
+  // aussehen; genau diese Täuschung war der Fehler.
+  const globalLoading = scopeAll && globalJobs === null && !globalError
 
   const loadApprovals = async () => {
     if (!selectedSessionId || scopeAll) { setApprovals({ pending: [], grants: [], contracts: [] }); return }
@@ -106,7 +109,11 @@ export function OrchestratorChatPanel({ store }) {
     [sourceJobs, scopeSessionId],
   )
   const scopedJobIds = useMemo(() => new Set(scopedJobs.map((j) => j.id)), [scopedJobs])
-  const eventInScope = (jobId) => !scopeSessionId || Boolean(jobId && scopedJobIds.has(jobId))
+  const eventInScope = (jobId, eventSessionId) => {
+    if (!scopeSessionId) return true
+    if (eventSessionId && String(eventSessionId) === scopeSessionId) return true
+    return Boolean(jobId && scopedJobIds.has(jobId))
+  }
   const orchAll = useMemo(
     () => scopedJobs.filter((j) => j.role === 'orchestrator' && String(j.jobKind || 'work') !== 'skill_outjob'),
     [scopedJobs],
@@ -120,9 +127,7 @@ export function OrchestratorChatPanel({ store }) {
   // Ohne Session gibt es keinen Adressaten. Die Gesamtansicht darf laufende
   // Läufe zeigen, aber nicht als „mein Orchestrator“ ausgeben.
   const liveOrch = useMemo(
-    () => (scopeAll || scopeSessionId)
-      ? scopedJobs.find((j) => j.role === 'orchestrator' && String(j.jobKind || 'work') !== 'skill_outjob' && LIVE_STATES.has(j.state)) || null
-      : null,
+    () => findLiveOrchestrator(scopedJobs, scopeSessionId, { allowAny: scopeAll }),
     [scopedJobs, scopeAll, scopeSessionId],
   )
   // Bei gewählter Session liefert der Server missions.current genau dafür.
@@ -131,13 +136,14 @@ export function OrchestratorChatPanel({ store }) {
     ? missions.current
     : null
   const presence = useMemo(() => {
+    if (globalLoading) return []
     const byRole = new Map()
     for (const job of scopedJobs) {
-      if (!LIVE_STATES.has(job.state) || String(job.jobKind || 'work') === 'skill_outjob') continue
+      if (!LIVE_JOB_STATES.has(job.state) || String(job.jobKind || 'work') === 'skill_outjob') continue
       if (!byRole.has(job.role)) byRole.set(job.role, job)
     }
     return [...byRole.values()].slice(0, 6)
-  }, [scopedJobs])
+  }, [scopedJobs, globalLoading])
 
   const missionProgress = useMemo(() => {
     if (scopeAll) {
@@ -197,14 +203,14 @@ export function OrchestratorChatPanel({ store }) {
   const impulseByJob = useMemo(() => {
     const map = new Map()
     for (const imp of progression?.recentImpulses || []) {
-      if (!eventInScope(imp?.jobId)) continue
+      if (!eventInScope(imp?.jobId, imp?.sessionId)) continue
       if (imp?.jobId && !map.has(imp.jobId)) map.set(imp.jobId, imp)
     }
     for (const ev of [...recentEvents, ...events]) {
       if (!String(ev?.type || '').startsWith('skill.')) continue
       if (ev.type === 'skill.activated' || ev.type === 'skill.outjob.start' || ev.type === 'skill.outjob.queued') continue
       const p = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
-      if (eventInScope(p.jobId) && p.jobId && p.summary && !map.has(p.jobId)) {
+      if (eventInScope(p.jobId, p.sessionId || ev.sessionId) && p.jobId && p.summary && !map.has(p.jobId)) {
         map.set(p.jobId, { jobId: p.jobId, summary: p.summary, action: ev.type.replace('skill.', ''), skillName: p.skillName })
       }
     }
@@ -221,7 +227,7 @@ export function OrchestratorChatPanel({ store }) {
     for (const ev of [...recentEvents, ...events]) {
       if (ev?.type !== 'skill.activated') continue
       const p = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
-      if (!eventInScope(p.jobId) || !p.jobId || !p.skillName) continue
+      if (!eventInScope(p.jobId, p.sessionId || ev.sessionId) || !p.jobId || !p.skillName) continue
       const prev = map.get(p.jobId) || []
       if (!prev.some((x) => x.skillName === p.skillName)) {
         map.set(p.jobId, [...prev, p])
@@ -251,7 +257,7 @@ export function OrchestratorChatPanel({ store }) {
       }
 
       const kids = childrenByParent.get(j.id) || []
-      const isLive = LIVE_STATES.has(j.state)
+      const isLive = LIVE_JOB_STATES.has(j.state)
       const summary = String(
         j.resultPreview ||
         j.contract?.summary ||
@@ -288,7 +294,7 @@ export function OrchestratorChatPanel({ store }) {
           child.resultPreview ||
           child.contract?.summary ||
           child.error ||
-          (LIVE_STATES.has(child.state) ? 'Noch kein Zwischenbericht.' : 'Ohne Ergebnisbericht.'),
+          (LIVE_JOB_STATES.has(child.state) ? 'Noch kein Zwischenbericht.' : 'Ohne Ergebnisbericht.'),
         ).trim()
         const childLearn = child.state === 'complete' ? impulseByJob.get(child.id) || null : null
         const childOutjob = outjobBySourceJob.get(child.id) || null
@@ -341,7 +347,7 @@ export function OrchestratorChatPanel({ store }) {
       seenEvIds.add(ev.id)
       const type = String(ev.type || '')
       const payload = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
-      if (type === 'user.message' && !eventInScope(payload.jobId || ev.jobId || null)) continue
+      if (type === 'user.message' && !eventInScope(payload.jobId || ev.jobId || null, payload.sessionId || ev.sessionId)) continue
       if (type === 'user.message' && (payload.body || payload.message || payload.text)) {
         const body = String(payload.body || payload.message || payload.text).trim()
         if (!body || seenUserKeys.has(body.toLowerCase())) continue
@@ -379,7 +385,7 @@ export function OrchestratorChatPanel({ store }) {
     const seenDialogueKeys = new Set()
     const pushXpDialogue = (d) => {
       if (!d || !d.dialogue) return
-      if (!eventInScope(d.jobId || d.refId || null)) return
+      if (!eventInScope(d.jobId || d.refId || null, d.sessionId)) return
       const key = `${d.jobId || d.refId || ''}:${d.patternKey || ''}:${d.xpDelta || 0}`
       if (seenDialogueKeys.has(key)) return
       seenDialogueKeys.add(key)
@@ -419,11 +425,12 @@ export function OrchestratorChatPanel({ store }) {
           patternLabel: p.patternLabel,
           streak: p.streak,
           jobId: p.jobId || ev.jobId,
+          sessionId: p.sessionId || ev.sessionId || null,
           createdAt: ev.t,
         })
       } else if (t === 'skill.escalated' || t === 'skill.forgotten') {
         const p = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
-        if (!eventInScope(p.jobId || ev.jobId || null)) continue
+        if (!eventInScope(p.jobId || ev.jobId || null, p.sessionId || ev.sessionId)) continue
         const targetId = identity(p.role || 'editor')
         const isForgotten = t === 'skill.forgotten'
         items.push({
@@ -477,7 +484,7 @@ export function OrchestratorChatPanel({ store }) {
   }, [orchJobs, standaloneJobs, childrenByParent, outjobBySourceJob, activatedByJob, recentEvents, events, currentMission, optimisticChat, impulseByJob, progression, scopeSessionId, scopedJobIds, scopeAll])
 
   const readOnlyScope = scopeAll && Boolean(selectedSessionId)
-  const previewText = [draft.trim(), contextNote.trim() ? `Kontext: ${contextNote.trim()}` : ''].filter(Boolean).join('\n\n')
+  const previewText = composeIntakeText(draft, contextNote)
   const previewLane = intakePreview?.text === previewText ? intakePreview.lane : undefined
   const actionLabel = primaryActionLabel({ lane: previewLane, live: Boolean(liveOrch) })
   const laneHint = intakeActionHint(previewLane)
@@ -566,7 +573,7 @@ export function OrchestratorChatPanel({ store }) {
   const submitMessage = async (textToSend) => {
     const clean = String(textToSend || '').trim()
     if (!clean || sending || readOnlyScope) return
-    const payload = contextNote.trim() ? `${clean}\n\nKontext: ${contextNote.trim()}` : clean
+    const payload = composeIntakeText(clean, contextNote)
     setSending(true)
     setDraft('')
     setContextNote('')
@@ -669,7 +676,15 @@ export function OrchestratorChatPanel({ store }) {
                 <em>{phaseOfJob(job).label}</em>
               </span>
             )
-          }) : <span className="orch-presence-empty">Büro still · Kuro wartet auf den nächsten Auftrag</span>}
+          }) : (
+            <span className="orch-presence-empty">
+              {globalLoading
+                ? 'Status wird geladen …'
+                : scopeAll
+                  ? 'Keine laufenden Läufe in der Gesamtansicht'
+                  : 'Büro still · Kuro wartet auf den nächsten Auftrag'}
+            </span>
+          )}
         </div>
         <div className="orch-pin-track" aria-label={`Fortschritt ${missionProgress.pct}%`}>
           <i style={{ width: `${Math.max(currentMission ? 10 : 0, missionProgress.pct)}%` }} />
@@ -677,7 +692,17 @@ export function OrchestratorChatPanel({ store }) {
       </div>
 
       <div className="orch-feed" ref={feedRef} id="orch-feed" onScroll={handleFeedScroll}>
-        {!messages.length ? (
+        {globalLoading ? (
+          <div className="orch-welcome" role="status">
+            <p className="orch-welcome-lead">Gesamtansicht wird geladen …</p>
+          </div>
+        ) : !messages.length && scopeAll ? (
+          <div className="orch-welcome">
+            <p className="orch-welcome-lead">
+              Keine geladenen Läufe in der Gesamtansicht. Wähle eine Session, um direkt mit Kuro zu sprechen.
+            </p>
+          </div>
+        ) : !messages.length ? (
           <div className="orch-welcome">
             <p className="orch-welcome-lead">
               Direktkanal zu <strong>Kuro</strong>. Eine Frage wird direkt beantwortet, ein kleiner Auftrag geht als einzelner Job raus, und nur echter Strukturbedarf startet eine Mission. Kuro sagt dir, was er daraus macht.

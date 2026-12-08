@@ -5,6 +5,7 @@ import { api } from '/ui/core.js'
 import { buildSelectors } from '/ui/store-selectors-map.js'
 import { normalizeSnapshot, diffSnapshots } from '/ui/l4-projection.js'
 import { deriveTeamSlots } from '/ui/l4-team.js'
+import { findLiveOrchestrator } from '/ui/store-selectors.js'
 
 // Re-Exporte binden lokal nichts. Die beiden Namen werden im Closure-Koerper
 // benutzt (uiMode-Zeile 25, pushEvent-Filter, Trace-Filter) und brauchen daher
@@ -503,6 +504,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         matchReason: payload.matchReason || '',
         directive: payload.directive || '',
         animationSpec: payload.animationSpec || null,
+        sessionId: refs.sessionId || payload.sessionId || null,
         at: ev.t || new Date().toISOString(),
       }
       if (jobId) {
@@ -537,6 +539,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         prevLevel: Number(payload.prevLevel || 1),
         newLevel: Number(payload.newLevel || payload.resultingLevel || payload.level || 1),
         summary: payload.summary || `${role || 'Agent'}: Skill ‚${payload.targetName || payload.skillName || 'Skill'}‘ ${actionVerb}`,
+        sessionId: refs.sessionId || payload.sessionId || null,
         at: ev.t || new Date().toISOString(),
       }
       const prevImps = Array.isArray(nextProg?.recentImpulses) ? nextProg.recentImpulses : []
@@ -556,6 +559,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         patternKey: payload.patternKey || '',
         patternLabel: payload.patternLabel || '',
         text: payload.dialogue || payload.reason || '',
+        sessionId: refs.sessionId || payload.sessionId || null,
         at: ev.t || new Date().toISOString(),
       }
       const prevDials = Array.isArray(nextProg?.recentDialogues) ? nextProg.recentDialogues : []
@@ -870,7 +874,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       })
         .then((res) => {
           if (seq !== intakePreviewSeq) return
-          setState({ intakePreview: { text: clean, lane: res?.lane || '', reason: res?.reason || '' } })
+          setState({ intakePreview: { text: clean, lane: res?.lane || '' } })
         })
         .catch(() => {
           if (seq === intakePreviewSeq) setState({ intakePreview: null })
@@ -885,9 +889,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     // Ohne gewählte Session gibt es keinen „aktiven Orchestrator“. Sonst
     // würde der Direktkanal eine fremde Session fernsteuern, obwohl die
     // Oberfläche „neue Session“ verspricht.
-    const liveOrch = sid
-      ? (state.status?.jobs || []).find((j) => j.sessionId === sid && j.role === 'orchestrator' && ['queued', 'running', 'waiting'].includes(j.state)) || null
-      : null
+    const liveOrch = findLiveOrchestrator(state.status?.jobs, sid)
     const currentMission = state.status?.missions?.current || null
     const blockedMission = Boolean(
       sid && !liveOrch && currentMission && currentMission.state === 'blocked' && currentMission.sessionId === sid,
@@ -906,25 +908,11 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     try {
       let res = null
       if (liveOrch) {
-        // Eine Frage an Kuro darf nicht als Arbeitsauftrag in die laufende
-        // Mission tropfen. Die reine Vorschau entscheidet nur die Lane; erst
-        // danach geht entweder eine Direktantwort oder eine Mission-Nachricht
-        // raus. So bleibt die Mission fuehrend, ohne den Nutzertext als
-        // Kinderaufgabe zu spiegeln.
-        const preview = await apiFn('/api/intake/preview', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ task: clean }),
-        })
-        if (preview.lane === 'chat') {
-          res = await apiFn('/api/intake', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ task: clean, sessionId: state.selectedSessionId || null }),
-          })
-        } else {
-          res = await sendMissionMessage(liveOrch.id, clean)
-        }
+        // Läuft in der Session ein Orchestrator, ist er der Adressat — auch
+        // für eine Frage. Die Lane-Vorschau entscheidet nur, was ohne
+        // laufenden Lauf passieren würde; sie darf den Nutzertext nicht am
+        // aktiven Manager vorbeischicken.
+        res = await sendMissionMessage(liveOrch.id, clean)
       } else {
         // Der Direktkanal ist keine zweite Missionsmaschine: die Eingangsleiter
         // entscheidet, ob Kuro antwortet, ein kurzer Job laeuft oder eine
@@ -952,7 +940,12 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         res = await apiFn('/api/intake', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ task: clean, sessionId: state.selectedSessionId || null }),
+          body: JSON.stringify({
+            task: clean,
+            sessionId: state.selectedSessionId || null,
+            project: state.projectLabel.trim(),
+            workspace: state.selectedWorkspace || '',
+          }),
         })
       }
       // Ein später Antwortschreibvorgang darf nie im Chat einer anderen

@@ -361,9 +361,12 @@ Der Composer fährt nicht mehr jede Anfrage durch die siebenstufige Mission.
 Im React-Leitstand teilen sich Dock und Büro denselben Eingang: beide rufen
 `sendOrchestratorChat`, und `POST /api/intake/preview` liefert das Label
 („Frage senden“, „Job senden“, „Mission starten“; bei laufendem Orchestrator
-„Nachricht senden“). Eine zweite Mission ist ein eigener, sichtbarer Knopf und
-verlangt bei laufender Mission eine Bestätigung. Ohne gewählte Session legt der
-Intake für Quick/Mission eine an; eine Frage antwortet direkt. Der Chat übernimmt sie, statt in der Gesamtansicht zu bleiben.
+„Nachricht senden“). Läuft in der Session ein Orchestrator, geht jede Nachricht
+dieses Eingangs an ihn — auch eine als Chat klassifizierte Frage; die Vorschau
+entscheidet nur ohne aktiven Lauf. Eine zweite Mission ist ein eigener,
+sichtbarer Knopf und verlangt bei laufender Mission eine Bestätigung. Ohne gewählte Session legt der
+Intake für Quick/Mission eine an und übernimmt Projektlabel und Workspace aus
+der Eingabe; eine Frage antwortet direkt. Der Chat übernimmt sie, statt in der Gesamtansicht zu bleiben.
 
 Die Antwort enthält `lane` und `reason`; `POST /api/intake/preview` liefert nur
 die Entscheidung für den Badge im Composer. `mode: "chat"|"quick"|"mission"`

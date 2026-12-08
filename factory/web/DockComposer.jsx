@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useStoreSelector } from './useStoreSelector.js'
-import { intakeActionHint, primaryActionLabel } from './panel-logic.js'
+import { composeIntakeText, intakeActionHint, primaryActionLabel } from './panel-logic.js'
+import { findLiveOrchestrator } from '/ui/store-selectors.js'
 
 export function DockComposer({ store, onDockMeasure }) {
   const {
@@ -39,7 +40,7 @@ export function DockComposer({ store, onDockMeasure }) {
   // Dieselbe Vorschau wie im Chat: das Label sagt vor dem Absenden, ob der
   // Text eine Antwort, ein Job oder eine Mission wird. Der Kontext gehört in
   // die Vorschau, weil er mitgesendet wird und die Lane kippen kann.
-  const previewText = [task.trim(), context.trim() ? `Kontext: ${context.trim()}` : ''].filter(Boolean).join('\n\n')
+  const previewText = composeIntakeText(task, context)
   useEffect(() => {
     if (!isOrch) return
     store.previewIntake?.(previewText)
@@ -56,10 +57,7 @@ export function DockComposer({ store, onDockMeasure }) {
   }, [onDockMeasure, expanded])
 
   const selectedSession = sessions.find((s) => s.id === selectedSessionId)
-  const sessionJobs = selectedSessionId ? jobs.filter((j) => j.sessionId === selectedSessionId) : []
-  const liveOrch = isOrch
-    ? sessionJobs.find((j) => j.role === 'orchestrator' && ['queued', 'running', 'waiting'].includes(j.state)) || null
-    : null
+  const liveOrch = isOrch ? findLiveOrchestrator(jobs, selectedSessionId) : null
   const previewLane = intakePreview?.text === previewText ? intakePreview.lane : undefined
   const actionLabel = isOrch ? primaryActionLabel({ lane: previewLane, live: Boolean(liveOrch) }) : 'Einreihen'
   const laneHint = isOrch ? intakeActionHint(previewLane) : ''
@@ -96,11 +94,22 @@ export function DockComposer({ store, onDockMeasure }) {
   }
 
   const handleSwarm = async () => {
+    if (busyRef.current) return
+    if (!task.trim()) {
+      store.showToast('Ziel in das Auftragsfeld schreiben')
+      document.getElementById('task')?.focus()
+      return
+    }
+    busyRef.current = true
+    setBusy(true)
     try {
       const started = await store.startSwarm({ goal: task, role: role || (isOrch ? 'orchestrator' : '') })
       if (started) setTask('')
     } catch (error) {
       store.showToast('Fehler: ' + error.message)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
     }
   }
 
@@ -108,7 +117,7 @@ export function DockComposer({ store, onDockMeasure }) {
   // läuft. Der Kontext gehört mit, sonst startet sie blind.
   const handleHierarchy = async () => {
     if (busyRef.current) return
-    const goal = [task.trim(), context.trim() ? `Kontext: ${context.trim()}` : ''].filter(Boolean).join('\n\n')
+    const goal = composeIntakeText(task, context)
     if (!goal) {
       store.showToast('Ziel in das Auftragsfeld schreiben')
       document.getElementById('task')?.focus()
@@ -358,7 +367,7 @@ export function DockComposer({ store, onDockMeasure }) {
                 Session
               </button>
               <button className="ghost" type="button" id="close-session" onClick={handleCloseSession}>Archivieren</button>
-              <button className="ghost" type="button" id="swarm" onClick={handleSwarm}>Schwarm</button>
+              <button className="ghost" type="button" id="swarm" disabled={busy} onClick={handleSwarm}>Schwarm</button>
             </div>
           </form>
           <form id="boardform" onSubmit={handleBoardSubmit}>

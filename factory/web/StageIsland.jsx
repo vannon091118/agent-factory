@@ -77,7 +77,7 @@ function LiveActivityChip({ store }) {
       <span className="la-orb" aria-hidden="true" />
       <span className="la-copy">
         <span className="la-kicker">
-          Schmiede-Puls
+          Live-Aktivität
           <span className={'la-pill' + tagTone}>{tagText}</span>
         </span>
         <span className="la-text">{summary}</span>
@@ -106,10 +106,10 @@ function SwarmHealthCard({ store }) {
   const health = scene.swarmHealth
 
   return (
-    <div className="swarm-health-card" id="swarm-health-hud" data-overall={health.overall} aria-label="Gilden-Vitalität">
+    <div className="swarm-health-card" id="swarm-health-hud" data-overall={health.overall} aria-label="Team-Status">
       <div className="sh-head">
         <span className={'sh-orb sh-' + health.overall} aria-hidden="true" />
-        <span className="sh-title">Gilden-Vitalität</span>
+        <span className="sh-title">Team-Status</span>
         <span className={'sh-overall sh-' + health.overall}>{health.overallLabel}</span>
         {healthFilter ? (
           <button
@@ -336,7 +336,7 @@ function StageViewSwitch({ store, stageView }) {
         className={'stage-view-btn' + (stageView === 'router' ? ' on' : '')}
         onClick={() => store.setStageView?.('router')}
       >
-        Pfad-Netz
+        Routing
       </button>
     </div>
   )
@@ -355,7 +355,7 @@ export function StageIsland({ store, stageBridge }) {
         <div className="stage-hud-left">
           <div className="stage-title-pill">
             <span className="stage-title-dot" aria-hidden="true" />
-            <h2>{stageView === 'router' ? 'Pfad-Netzwerk' : 'Bühne'}</h2>
+            <h2>{stageView === 'router' ? 'Routing' : 'Bühne'}</h2>
           </div>
           <StageViewSwitch store={store} stageView={stageView} />
         </div>
