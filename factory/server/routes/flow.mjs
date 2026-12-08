@@ -9,7 +9,7 @@ import {
 } from '../../lib/orchestrator.mjs'
 import { trace } from '../../lib/trace.mjs'
 import {
-  ARCHIVE_RETENTION_DAYS, archiveSession, closeSession, deleteSession, getSession,
+  ARCHIVE_RETENTION_DAYS, archiveSession, assertSessionActive, closeSession, deleteSession, getSession,
   listSessionMessages, restoreSession, sessionDigest,
 } from '../../lib/session-repo.mjs'
 import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from '../../lib/mission.mjs'
@@ -38,7 +38,7 @@ import { requireSameOrigin } from '../shared.mjs'
 // echten Auftrag und halten die DB-Zeile im Rahmen.
 // Die Form-Regeln liegen in domain/job-input.mjs: dieselben Caps gelten an der
 // HTTP-Tuer und fuer interne enqueue-Aufrufer (Mission/Manager/Schwarm).
-function jobInputProblem(body) {
+export function jobInputProblem(body, checkSession = assertSessionActive) {
   const shape = jobShapeProblem(body)
   if (shape) return shape
   const sessionId = body.sessionId ?? body.session_id ?? null
@@ -46,13 +46,19 @@ function jobInputProblem(body) {
     if (typeof sessionId !== 'string' || !sessionId.trim()) {
       return { feld: 'sessionId', text: 'sessionId ist leer' }
     }
-    const session = getSession(sessionId)
-    if (!session) return { feld: 'sessionId', text: 'Session unbekannt', code: 'not_found' }
-    // Geschlossene Session war schon vorher ein 400 (der Job-Pfad in
-    // `queuedJob` wirft `bad_request`); die Tuer bleibt bei diesem Code und
-    // ergaenzt nur das Feld, statt still auf 409 umzustellen.
-    if (session.state !== 'active') {
-      return { feld: 'sessionId', text: 'Session ist geschlossen' }
+    try {
+      checkSession(sessionId, {
+        missingCode: 'not_found',
+        missingMessage: 'Session unbekannt',
+        inactiveCode: 'bad_request',
+        closedMessage: 'Session ist geschlossen',
+        archivedMessage: 'Session ist geschlossen',
+      })
+    } catch (error) {
+      if (!error.sessionGuard) throw error
+      // Geschlossene Session war schon vorher ein 400; der Feldtext bleibt
+      // unveraendert, nur der fehlende Fall traegt einen expliziten Code.
+      return { feld: 'sessionId', text: error.message, ...(error.code === 'not_found' ? { code: 'not_found' } : {}) }
     }
   }
   return null

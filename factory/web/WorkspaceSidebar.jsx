@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { fmtDate } from '/ui/format.js'
+import { fmtArchive } from '/ui/format.js'
 import { useStoreSelector } from './useStoreSelector.js'
 import { GuildPanel } from './GuildPanel.jsx'
 import { WorkspaceAdd } from './WorkspaceAdd.jsx'
@@ -51,17 +51,6 @@ function SessionIcon() {
       <path d="M8 5v3l2 1.2" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
-}
-
-function archivedMeta(session) {
-  const archived = session.archivedAt ? `Archiviert ${fmtDate(session.archivedAt)}` : 'Archivdatum unbekannt'
-  const expiresAt = session.expiresAt || session.purgeAfter
-  const expires = expiresAt ? `löscht ${fmtDate(expiresAt)}` : 'keine Löschfrist'
-  const days = expiresAt && Number.isFinite(Number(session.daysLeft)) ? `${session.daysLeft} T` : ''
-  return {
-    title: `${archived} · ${expires}${days ? ` · ${days}` : ''}`,
-    sub: `${archived} · ${expires}${days ? ` · ${days}` : ''}`,
-  }
 }
 
 export function WorkspaceSidebar({ store }) {
@@ -357,7 +346,7 @@ export function WorkspaceSidebar({ store }) {
           </div>
           <div className="sb-list">
             {archivedSessions.length ? archivedSessions.map((s) => {
-              const archive = archivedMeta(s)
+              const archive = fmtArchive(s)
               return (
               <div
                 key={s.id}
@@ -367,14 +356,14 @@ export function WorkspaceSidebar({ store }) {
                   type="button"
                   className="sb-main"
                   onClick={() => store.selectSession(s.id)}
-                  title={`${s.name} · ${archive.title}`}
+                  title={`${s.name} · ${archive}`}
                   aria-current={s.id === selectedSessionId ? 'true' : undefined}
                 >
                   <span className="sb-icon"><SessionIcon /></span>
                   <span className="sb-text">
                     <span className="sb-title">{s.name}</span>
                     <span className="sb-sub">
-                      {archive.sub}
+                      {archive}
                     </span>
                   </span>
                 </button>

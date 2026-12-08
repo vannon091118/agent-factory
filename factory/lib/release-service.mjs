@@ -10,7 +10,7 @@
 import { all, get, run } from './db.mjs'
 import { newId, nowIso } from './store.mjs'
 import { trace } from './trace.mjs'
-import { getSession } from './session-repo.mjs'
+import { assertSessionActive, getSession } from './session-repo.mjs'
 import { RELEASE_TONES, evidenceLine, normalizeReleaseActions, normalizeTone } from './domain/release.mjs'
 import { TERMINAL, bad, blocked } from './release/common.mjs'
 import {
@@ -157,9 +157,13 @@ export async function prepareMissionRelease(mission) {
 export async function prepareSessionRelease(sessionId) {
   const id = String(sessionId || '').trim()
   if (!id) throw bad('Session fehlt')
-  const session = getSession(id)
-  if (!session) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
-  if (session.state !== 'active') throw Object.assign(new Error('Session ist geschlossen'), { code: 'session_closed' })
+  const session = assertSessionActive(id, {
+    missingCode: 'not_found',
+    missingMessage: 'Session unbekannt',
+    inactiveCode: 'session_closed',
+    closedMessage: 'Session ist geschlossen',
+    archivedMessage: 'Session ist geschlossen',
+  })
   const existing = releaseForScope('session', id)
   const jobs = all('SELECT * FROM jobs WHERE session_id = ? ORDER BY rowid ASC', id)
   if (!jobs.length) throw blocked('Keine Jobs in dieser Session')

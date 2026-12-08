@@ -32,10 +32,9 @@ Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:25`, `/api/runs`
 `factory/server/routes/system.mjs:36`, `/api/status`
 `factory/server/routes/system.mjs:41`, `/api/workspaces` (GET) und die
 Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
-`DELETE /api/workspaces/:id`
-`factory/server/routes/system.mjs:50`, `/api/agents`
-`factory/server/routes/agents.mjs:19`/`:24`, `/api/patches`
-`factory/server/routes/flow.mjs:368`, `/api/routing`
+`DELETE /api/workspaces/:id` `factory/server/routes/system.mjs:50`,
+`/api/agents` `factory/server/routes/agents.mjs:19`/`:24`, `/api/patches`
+`factory/server/routes/flow.mjs:374`, `/api/routing`
 `factory/server/routes/system.mjs:63`, `/api/model-scores`
 `factory/server/routes/system.mjs:68`, `/api/capabilities`
 `factory/server/routes/system.mjs:83`, `/api/sessions`
@@ -164,7 +163,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24` |
 | Job-Zustand (Transition-Guard) | `lib/domain/transitions.mjs` | `transition` ist der einzige Schreiber: CAS auf `(state, state_version)`; terminale Zustände werden nicht wiederbelebt; Suite `transitions` 15/15 |
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
-| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 388 + 337/173/100/128/31 Zeilen |
+| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 392 + 337/173/100/128/31 Zeilen |
 | GitHub-Konnektor | `lib/github/{oauth,api,store,service}.mjs` | OAuth-Code-Tausch, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:157` |
 | LLM-Aufruf | `lib/llm.mjs` | Exporte `chat` und `promptBytesOf` (UTF-8-Promptgröße, eine Quelle für Routing-Entscheidung und Telemetrie); `maxSteps: 0` = ein Completion ohne Werkzeuge. Zeilenzahl hier bewusst nicht gepinnt — sie wandert mit jedem Edit und war zuletzt schon falsch; die übrigen Zeilenzahlen in diesem Dokument sind maschinell geprüft (`docs.sizes`, `docs.orchestrator_size`) |

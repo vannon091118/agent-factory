@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { all, get, run } from './db.mjs'
 import { newId, nowIso, ROOT } from './store.mjs'
 import { getWorkspace } from './workspaces.mjs'
+import { assertSessionActive } from './session-repo.mjs'
 import { gitPublishVerb } from './hooks.mjs'
 import { trace } from './trace.mjs'
 
@@ -18,10 +19,13 @@ const TIMEOUT_MS = 60000
 function cleanSession(sessionId) {
   const id = String(sessionId || '').trim()
   if (!id) throw Object.assign(new Error('Factory_tool braucht eine Session'), { code: 'session_required' })
-  const session = get('SELECT id, state, workspace FROM sessions WHERE id = ?', id)
-  if (!session) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
-  if (session.state !== 'active') throw Object.assign(new Error('Session ist nicht aktiv'), { code: 'bad_request' })
-  return session
+  return assertSessionActive(id, {
+    missingCode: 'not_found',
+    missingMessage: 'Session unbekannt',
+    inactiveCode: 'bad_request',
+    closedMessage: 'Session ist nicht aktiv',
+    archivedMessage: 'Session ist nicht aktiv',
+  })
 }
 
 export function commandKey(command) {

@@ -220,7 +220,7 @@ if (!releaseRow) {
     }
   }
 }
-report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (388 + 337/173/100/128/31)')
+report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (392 + 337/173/100/128/31)')
 
 // (c) Prosa-Groessen: Zeilen mit genau einem Pfad und genau einer
 // "N Zeilen"-Angabe. Mehrdeutige Zeilen (mehrere Pfade oder Zahlen) bleiben
@@ -316,7 +316,7 @@ const ANKER = [
   [SRV_SYSTEM, 50, "route === '/api/workspaces'"],
   [SRV_AGENTS, 19, "route === '/api/agents' && req.method === 'GET'"],
   [SRV_AGENTS, 24, "route === '/api/agents' && req.method === 'POST'"],
-  [SRV_FLOW, 368, "route === '/api/patches'"],
+  [SRV_FLOW, 374, "route === '/api/patches'"],
   [SRV_SYSTEM, 63, "route === '/api/routing'"],
   [SRV_SYSTEM, 68, "route === '/api/model-scores'"],
   [SRV_SYSTEM, 83, "route === '/api/capabilities'"],

@@ -40,7 +40,7 @@ try {
   git(['add', 'app.txt'])
   git(['commit', '-m', 'initial'])
 
-  const { createSession } = await import('../lib/session-repo.mjs')
+  const { archiveSession, createSession } = await import('../lib/session-repo.mjs')
   const { all, run } = await import('../lib/db.mjs')
   const releaseService = await import('../lib/release-service.mjs')
   const { runGitPush, snapshot, pushVerificationProblem } = await import('../lib/release/git.mjs')
@@ -74,6 +74,20 @@ try {
   ok('local.session_committed', Boolean(release?.commitSha) && commitOp?.localOnly === true, `${release?.commitSha?.slice(0, 8)}/${commitOp?.localOnly}`)
   ok('local.tree_clean', git(['status', '--porcelain']) === '', git(['status', '--porcelain']) || 'sauber')
   ok('local.commit_count', Number(git(['rev-list', '--count', 'HEAD'])) === 2, git(['rev-list', '--count', 'HEAD']))
+
+  // Eine archivierte Session darf keinen Release mehr vorbereiten. Der Guard
+  // sitzt vor dem Job-/Snapshot-Pfad; der Test fixiert Code und Wortlaut.
+  const archivedSession = createSession({ name: 'Release-Archived', project: 'release' })
+  archiveSession(archivedSession.id)
+  let archivedReleaseError = null
+  try {
+    await releaseService.prepareSessionRelease(archivedSession.id)
+  } catch (error) {
+    archivedReleaseError = error
+  }
+  ok('local.archived_session_blocked',
+    archivedReleaseError?.code === 'session_closed' && /geschlossen/.test(archivedReleaseError?.message || ''),
+    `${archivedReleaseError?.code}/${archivedReleaseError?.message}`)
 
   // Die Mission existiert wirklich: sonst ist `markMissionComplete` ein No-op
   // und der Test belegt nur das Release, nicht den Missionszustand.

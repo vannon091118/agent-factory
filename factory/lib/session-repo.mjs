@@ -139,13 +139,31 @@ export function assertSessionActive(id, {
   closedMessage = 'Session ist geschlossen',
   archivedMessage = 'Session ist archiviert',
 } = {}) {
-  const session = getSession(String(id || '').trim())
-  if (!session) throw Object.assign(new Error(missingMessage), { code: missingCode })
+  return assertSessionObjectActive(getSession(String(id || '').trim()), {
+    missingCode, missingMessage, inactiveCode, closedMessage, archivedMessage,
+  })
+}
+
+// Objekt-Variante fuer Services, die eine bereits geladene Session injiziert
+// bekommen (z. B. der Schwarm). Sie liest nicht erneut aus der DB, setzt aber
+// dieselbe Guard-Marke, damit die HTTP-Schicht nur Session-Fehler uebersetzt.
+export function assertSessionObjectActive(session, {
+  missingCode = 'session_required',
+  missingMessage = 'Session unbekannt',
+  inactiveCode = 'session_closed',
+  closedMessage = 'Session ist geschlossen',
+  archivedMessage = 'Session ist archiviert',
+} = {}) {
+  const guardError = (message, code) => {
+    const error = Object.assign(new Error(message), { code })
+    // Nicht enumerierbar: der Marker steuert nur den HTTP-Catch und darf nicht
+    // in versehentlichen JSON-/Spread-Kopien des Fehlers landen.
+    Object.defineProperty(error, 'sessionGuard', { value: true })
+    return error
+  }
+  if (!session) throw guardError(missingMessage, missingCode)
   if (session.state !== 'active') {
-    throw Object.assign(
-      new Error(session.state === 'closed' ? closedMessage : archivedMessage),
-      { code: inactiveCode },
-    )
+    throw guardError(session.state === 'closed' ? closedMessage : archivedMessage, inactiveCode)
   }
   return session
 }

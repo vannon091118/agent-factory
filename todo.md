@@ -34,6 +34,39 @@ Blöcke datieren auf den 07.12.2026.
 > gelaufen. `0.0.9` beschreibt den gemessenen Integrationsstand, nicht den
 > alten `main`-Stand.
 
+## Mission 08.12.2026 — Audit-Rest abarbeiten
+
+> Scope: die offenen Audit-Punkte aus dem Session-/Workspace-Push. Die
+> P1/P2-Produktroadmap unten ist nicht Teil dieses Auftrags und bleibt offen.
+> Die Änderungen dieser Mission sind noch nicht committed oder gepusht.
+
+- [x] **Session-Lifecycle, Workspace-Registry und Push abschließen.** Archive,
+  Restore, Delete, 30-Tage-Purge, sichtbare Fristen, Mission-/Job-Guards und
+  die Workspace-Registry sind implementiert, getestet und auf dem Branch
+  veröffentlicht (`e7b0786`, `1ed5ba3`, `92929cf`).
+- [x] **Restliche Session-Aktivprüfungen zentralisieren.** `dispatch`,
+  `factory-tool`, `release-service`, Intake-Route und Flow-Validierung nutzen
+  jetzt `assertSessionActive`; Codes, Feldtexte und `feld: 'sessionId'` bleiben
+  kompatibel. `swarm-service` nutzt die objektbasierte Variante
+  `assertSessionObjectActive` auf der injizierten Session; ein DB-Re-Read
+  würde die Service-Grenze und die Tests ohne DB brechen. Der Guard markiert
+  seine Fehler, damit die Flow-Route Infrastrukturfehler nicht als 400
+  verschluckt.   Abnahme: `hierarchy` 48/48, `session-api` 38/38,
+  `session-lifecycle` 28/28, `release-local` 22/22, `intake` 53/53.
+- [ ] **Test-Runner hinterlässt keine Enkelprozesse.** Timeout killt den
+  Windows-Baum bereits; normal beendete Suiten dürfen keine Server/Stubs auf
+  Ports zurücklassen. Untersucht: Ein Post-Close-`taskkill /T` wäre wegen
+  PID-Reuse gefährlich, ein sauberer Fix braucht ein Windows Job Object oder
+  einen nativen Wrapper. Bleibt als eigener Infrastruktur-Task offen; der
+  beobachtete `test:separated`-Prozess kam aus einem anderen Worktree.
+- [x] **Archivdatum nur noch aus einer Formatter-Quelle.** `fmtArchive()` in
+  `factory/ui/format.js` speist Chronik und Session-Zeile; der lokale
+  `archivedMeta()`-Duplikatpfad ist entfernt. `build:ui`, `l4-selectors`
+  12/12 und `ui-ids` 29/29 grün.
+- [ ] **Echten Pointer-Pfad für Restore/Delete belegen.** DOM/API sind grün;
+  der Preview-Pointer war auf diesem Host global wirkungslos. Ohne echten
+  Browser-Input bleibt das ausdrücklich offen.
+
 ## P0 — Integration abschließen
 
 - [x] **Acht Merge-Konflikte echt auflösen, nicht seitenweise überschreiben.**
@@ -45,7 +78,7 @@ Blöcke datieren auf den 07.12.2026.
   `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
   `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
   `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
-  **361/361 PASS in 39–44 s**. Zahlen sind aus diesen Läufen, nicht aus dem WIP.
+  **362/362 PASS in 39–58 s**. Zahlen sind aus diesen Läufen, nicht aus dem WIP.
 - [x] **Doku-Wahrheit nachziehen.** 119 Module, 45 UI-Module, 5 Einstiege;
   Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
 - [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
@@ -60,7 +93,7 @@ Blöcke datieren auf den 07.12.2026.
 
 - [x] **Gate unter 60 Sekunden stabil.** Ursache war nicht das Budget, sondern
   die 18-Sekunden-Gilde-Suite im Gate. Sie ist jetzt Tiefenabnahme; das Gate
-  läuft mit vier Workern in **39–44 s**, **361/361 PASS**, ohne `not_run`.
+  läuft mit vier Workern in **39–58 s**, **362/362 PASS**, ohne `not_run`.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
   `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.
