@@ -85,8 +85,18 @@ ok('graph.instances_separate_nodes', count(svg(), 'data-agent="') === 3, `${coun
 ok('graph.instances_one_edge', count(svg(), '<title>Delegation editor → orchestrator</title>') === 1)
 
 // (f) Rollen-Identitaet: orchestrator traegt KR (Kuro), nicht die ersten zwei Buchstaben.
+// Das Portraet kommt aus dem Pool, der Name weiter aus der Seed-Identitaet.
 ok('graph.glyph_orchestrator', svg().includes('>KR</text>') && !svg().includes('>OR</text>'), 'KR')
 ok('graph.tooltip_name', svg().includes('orchestrator · Kuro'), 'Kuro im Tooltip, Rolle bleibt Label')
+// Zwei Editor-Instanzen und ein Orchestrator: drei verschiedene Pool-Gesichter,
+// und die Rollen tragen ihr eigenes (Editor -> Lhytaria, Orchestrator -> Shinon).
+const portraitHrefs = [...svg().matchAll(/\/ui\/agent-([a-z0-9-]+)\.png/g)].map((match) => match[1])
+// Drei Agenten plus Eigentuemerplatte: vier Bilder, vier verschiedene Gesichter.
+ok('graph.portrait_pool', portraitHrefs.length === 4 && new Set(portraitHrefs).size === 4,
+  `${portraitHrefs.length} Bilder, ${new Set(portraitHrefs).size} unique`)
+ok('graph.portrait_role', portraitHrefs.includes('lhytaria') && portraitHrefs.includes('shinon'),
+  'Rolle traegt ihr Gesicht')
+ok('graph.owner_face', portraitHrefs.includes('vannon'), 'Eigentuemerplatte mit Vannon statt OWN-Glyphe')
 
 // (g) fetched ist ein eigener Ping-Zustand und faerbt die Forum-Kante.
 const fetchedBoard = {
@@ -107,11 +117,11 @@ renderGraph({
   jobs: [job('j1', 'orchestrator'), job('j2', 'editor')],
   agents: [agent('a1', 'orchestrator'), agent('a2', 'editor')],
 }, routing, emptyBoard, {})
-ok('graph.role_badges_by_role',
-  count(svg(), 'class="role-badge-icon"') === 3 &&
-  svg().includes('points="0,-5 1.4,-1.4 5,0') &&
-  svg().includes('M -3.5 3.5 L 3 -3'),
-  'Owner-Stern, Orchestrator- und Editor-Siegel')
+ok('graph.no_role_badges',
+  count(svg(), 'role-badge-icon') === 0 &&
+  !svg().includes('points="0,-5 1.4,-1.4 5,0') &&
+  !svg().includes('M -3.5 3.5 L 3 -3'),
+  'keine gezeichneten Rollensiegel — Identität trägt der Ring, Zustand das Statuswort')
 
 const openBoard = {
   threads: [{

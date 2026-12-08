@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agenten-Assets · Vorschau</title>
+  <link rel="stylesheet" href="lab.css">
+</head>
+<body>
+  <header class="lab-head">
+    <p class="kicker">FACTORY · Vorschau vor der Produktion</p>
+    <h1>Fünf Perspektiven, dreißig Gesichter, sechs Zustände</h1>
+    <p class="lead">
+      Zustandsbilder, Zustandstafeln und Animations-Sheets aus der Freebuff-Bild-API,
+      dazu der Rollen-Pool aus <code>factory/ui/</code>.
+      Diese Seite liest ausschließlich Dateien aus <code>docs/agent-assets/</code> und <code>factory/ui/</code>.
+      Kein Produktionscode, kein Daemon, keine erfundenen Live-Daten.
+      <br>
+      Der Cast ist ein <strong>Fantasy-Register</strong>: jede Figur ist eine Gattung
+      (Sukkubus, Androidin, Teufelsmädchen, Dunkelelfe, Gargoyle, Ork, Kobold …), keine
+      bekannte Figur aus einem fremden Werk. Jedes Gesicht trägt genau drei Merkmale,
+      und kein Paar teilt mehr als eines davon.
+    </p>
+    <ul class="facts" id="facts"></ul>
+    <p class="gate">
+      <strong>Stand:</strong> Die Porträts sind verdrahtet (Bühne, Forum, Akte,
+      Teamleisten, Gilde). Die Zustandsbilder und Sheets sind noch Vorschau — die
+      Bühne zeichnet das Idle-Porträt, den Zustand tragen Ring, Punkt und Statuswort.
+      Die Zustandsbilder und Sheets sind im neuen Cast gezogen; Idle ist das
+      Produktionsporträt, die anderen fünf Zustände sind eigene Fassungen derselben Figur.
+    </p>
+  </header>
+
+  <main>
+    <section class="block" aria-labelledby="zustände">
+      <div class="block-head">
+        <h2 id="zustände">1 · Zustände</h2>
+        <p>Die sechs Bilder je Figur sind die sechs Health-States der Runtime. Ein Klick schaltet die Bühne unten um.
+          Alle sechs Fassungen sind im Fantasy-Cast gezogen; Idle ist das Produktionsporträt, damit es keine
+          zweite Identität gibt. Die Figuren in der Raumbühne lesen dieselben Dateien als Freisteller.</p>
+      </div>
+      <div class="state-bar" id="state-bar" role="group" aria-label="Zustand wählen"></div>
+      <div class="matrix" id="matrix"></div>
+    </section>
+
+    <section class="block" aria-labelledby="buehne">
+      <div class="block-head">
+        <h2 id="buehne">2 · Bühne: ein Büro, sechs Situationen</h2>
+        <p>
+          Derselbe Raum, dieselbe Kamera, sechs Lichter. Die Figuren stehen als Freisteller davor,
+          die Requisiten liegen als eigene PNG mit Alpha in eigenen Ebenen und lassen sich bewegen.
+          Der Wechsel ist keine Blende über die ganze Fläche, sondern eine gefederte Maske, die von
+          rechts nach links über den Raum läuft — gleiche Geometrie, deshalb gibt es keine harte Kante.
+        </p>
+      </div>
+      <div class="room-controls">
+        <div class="seg" id="room-switch" role="group" aria-label="Raumsituation"></div>
+        <div class="seg" id="emotion-switch" role="group" aria-label="Zustand der Figuren"></div>
+        <label class="check"><input type="checkbox" id="daycycle"> Tageslauf</label>
+        <span class="hint">Requisiten: Lampe, Farn, Papiere, Werkzeugkasten, Becher — getrennte Ebenen.</span>
+      </div>
+      <div class="room" id="room" aria-label="Bühnen-Vorschau mit Raum">
+        <div class="room-layers" id="room-layers"></div>
+        <div class="room-props" id="room-props" aria-hidden="true"></div>
+        <div class="room-cast" id="room-cast"></div>
+        <div class="room-tags" id="room-tags"></div>
+        <div class="room-veil" aria-hidden="true"></div>
+      </div>
+      <div class="room-facts" id="room-facts"></div>
+      <div class="stage-controls">
+        <div class="seg" id="size-switch" role="group" aria-label="Knotengröße">
+          <button type="button" data-size="96">96 px</button>
+          <button type="button" data-size="60" class="on">60 px</button>
+          <button type="button" data-size="40">40 px</button>
+        </div>
+        <label class="check"><input type="checkbox" id="motion" checked> Bewegung</label>
+        <label class="check"><input type="checkbox" id="cycle"> Zustände durchlaufen</label>
+        <span class="hint">Knoten in Produktionsgröße (96/60/40 px) mit Freisteller; Klick schaltet den Zustand weiter.</span>
+      </div>
+      <div class="stage" id="stage" aria-label="Bühnen-Vorschau"></div>
+      <div class="plate-note" id="plate-note"></div>
+    </section>
+
+    <section class="block" aria-labelledby="casting">
+      <div class="block-head">
+        <h2 id="casting">3 · Casting-Pool</h2>
+        <p>
+          Ein Gesicht pro <em>Instanz</em>: der Pool hat 30 Plätze. Die erste Instanz einer Rolle
+          trägt ihr Rollengesicht, jede weitere weicht deterministisch auf einen freien Platz aus —
+          zuerst die Reserve. Zwei Agenten derselben Rolle bekommen also zwei verschiedene
+          Gesichter. Namen und Ringe bleiben rollenfest.
+          Unter jedem Gesicht stehen Gattung und die drei Merkmale der Figur; sie kommen aus
+          <code>PORTRAIT_MARKS</code> in <code>factory/ui/cast.js</code> und sind die Abnahmegrundlage.
+        </p>
+      </div>
+      <div class="sim-grid">
+        <div>
+          <h3 class="sim-title">Board mit 12 Agenten <span class="sim-badge" id="board-badge"></span></h3>
+          <div class="sim-row" id="board-sim"></div>
+        </div>
+        <div>
+          <h3 class="sim-title">Gilde mit 30 Identitäten <span class="sim-badge" id="guild-badge"></span></h3>
+          <div class="sim-row is-small" id="guild-sim"></div>
+        </div>
+      </div>
+      <div class="pool-grid" id="pool-grid"></div>
+    </section>
+
+    <section class="block" aria-labelledby="sheets">
+      <div class="block-head">
+        <h2 id="sheets">4 · Animations-Sheets</h2>
+        <p>
+          Zwei Loops liegen als echte Frames im Sheet: Atemzug (ruht) und Arbeitspuls (schmiedet).
+          Die Frames sind deterministische Ausschnitte des Zustandsbildes — kein zweiter Generierungslauf,
+          keine driftende Pose.
+        </p>
+      </div>
+      <div class="anim-grid" id="anim-grid"></div>
+    </section>
+
+    <section class="block" aria-labelledby="css">
+      <div class="block-head">
+        <h2 id="css">5 · CSS-Bewegungsplan</h2>
+        <p>Alles, was keine Sprites braucht: eine stabile Karte, billige Transformationen, ein klarer Auslöser.</p>
+      </div>
+      <div class="css-grid" id="css-grid"></div>
+    </section>
+
+    <section class="block" aria-labelledby="plan">
+      <div class="block-head">
+        <h2 id="plan">6 · Produktionsplan</h2>
+        <p>Was wohin verdrahtet würde — und was ausdrücklich offen bleibt.</p>
+      </div>
+      <div class="plan-wrap">
+        <table class="plan">
+          <thead>
+            <tr><th>Zustand</th><th>Runtime</th><th>Bild</th><th>Bewegung</th><th>Auslöser</th></tr>
+          </thead>
+          <tbody id="plan-body"></tbody>
+        </table>
+      </div>
+      <div class="decisions">
+        <h3>Offene Entscheidung</h3>
+        <p>
+          Die fünf Figuren sind laut <code>README.md</code> Erzählperspektiven, keine Runtime-Identitäten.
+          Die Laufzeit führt neun Seed-Identitäten (Kuro, Aoi, Ren, Sora, Mio, Yui, Nao, Hana, Rin) mit eigenem
+          Gesichtern. Diese Tafeln ersetzen sie nicht stillschweigend.
+        </p>
+        <ol>
+          <li><strong>A · Redaktionell.</strong> Die fünf bleiben Story- und Banner-Cast. Kein UI-Zugriff.</li>
+          <li><strong>B · Bühnen-Cast.</strong> Fünf Perspektiven-Plätze auf der Bühne, neun Laufzeit-Identitäten unverändert daneben.</li>
+          <li><strong>C · Ersetzen.</strong> Neun Gesichter durch fünf ersetzen — bricht Seed-CSV, Cast-Zuordnung und Identitäts-Tests. Nicht empfohlen.</li>
+        </ol>
+      </div>
+      <div class="decisions removed">
+        <h3>Entfernte SVG-Objekte</h3>
+        <ul>
+          <li>Rollensiegel am Bühnenknoten und an der Eigentümerplatte (<code>role-badge-icon</code>, 19&nbsp;px Kreis mit 5&nbsp;px Glyphe).</li>
+          <li>Gilden-Linienikonen in Teamliste, Modell-Pool und Level-Popup (Anvil, Gear, Flask …).</li>
+        </ul>
+        <p class="small">
+          Die Icon-Namen bleiben als Daten im Server (<code>factory/shared/guild-icons.mjs</code>), gezeichnet wird nichts mehr.
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="lab-foot">
+    <span>docs/agent-assets · <a href="README.md">README</a></span>
+    <span id="footmeta"></span>
+  </footer>
+
+  <script type="module" src="lab.js"></script>
+</body>
+</html>

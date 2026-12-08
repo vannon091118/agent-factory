@@ -72,6 +72,24 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
   `applyOutjobSkillResult` mit echtem Provider und echten Kosten fehlen als
   Live-Abnahme.
 
+- [ ] **Asset-Labor: UX-Lücken aus Audit 4/5.** Traceability pro Pool-Karte
+  (Pfad, Kopieren, „verdrahtet in“), Filter und Suche im 30er-Pool, ein
+  Zustandsweg statt drei, Beleg-Block mit geladenen Bildern und Ladezeit,
+  Fokusringe auf allen Buttons. Dazu die aktuelle Situation sichtbar benennen:
+  in der laufenden Bühne steht nirgends, ob „Nachtschicht“ oder „Sturm“ gilt.
+- [ ] **Bühnenwechsel ist nicht live beobachtet.** Die Maske läuft in der
+  Produktion, ein Situationswechsel wurde aber nie gesehen oder gemessen;
+  Standbilder belegen nur den Ruhezustand. Abnahme: Wechsel bei laufendem
+  Leitstand auslösen, Maskenposition und Zoom protokollieren, Screenshot.
+- [ ] **`test:assets` für States und Sheets.** Aus Audit 1 offen: jede
+  Manifest-Datei existiert, hat die angegebene Größe, `frameRect` liegt im
+  Sheet. Der Portrait-Pool ist über `test:portraits` abgedeckt, die
+  Zustandsbilder nicht.
+- [ ] **Crop der Raumbühne je Breakpoint.** `object-fit: cover` beschneidet das
+  16:9-Bild bei 930 × 292 (Desktop) und 376 × 485 (mobil) stark; offen ist, ob
+  der Ausschnitt je Breakpoint anders sitzt oder das Bild eine eigene Fassung
+  bekommt.
+
 ## In diesem Turn bemerkt, nicht erledigt
 
 - [ ] **`MILESTONES.md` bleibt eine zweite Chronik.** Der Changelog ist jetzt

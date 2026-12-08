@@ -97,7 +97,9 @@
     "test:projection": "node factory/test/projection.mjs",
     "test:performance": "node factory/test/performance.mjs",
     "test:scheduler": "node factory/test/scheduler.mjs",
-    "benchmark:live": "node factory/benchmark-live.mjs"
+    "benchmark:live": "node factory/benchmark-live.mjs",
+    "test:portraits": "node factory/test/portraits.mjs",
+    "test:scene": "node factory/test/scene.mjs"
   },
   "engines": {
     "node": ">=24.15.0"

@@ -106,7 +106,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px 8px 9px;
+  padding: 8px 14px;
   border: 1px solid var(--hair-strong);
   border-radius: 999px;
   background: rgba(35, 23, 16, 0.95);
@@ -194,8 +194,27 @@
 .l4-tg-row em[data-activity="working"] { color: var(--signal); }
 .l4-tg-row em[data-activity="waiting"] { color: var(--warn); }
 .l4-tg-row.is-guild { grid-template-columns: minmax(132px, 1fr) 38px 56px 30px; }
+.sb-guild-face {
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 1px solid var(--hair-strong);
+  background: #120d09;
+}
+.sb-guild-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .l4-tg-name { display: flex; align-items: center; gap: 5px; min-width: 0; }
-.l4-tg-name svg { flex: 0 0 auto; color: var(--signal); opacity: 0.85; }
+.l4-tg-face {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--hair-strong);
+  background: #120d09;
+}
 .l4-tg-name b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .l4-tg-name small { color: var(--faint); font-size: 8px; letter-spacing: 0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .l4-tg-empty, .sb-guild-empty { margin: 0; color: var(--faint); font-family: var(--mono); font-size: 10px; line-height: 1.5; }
@@ -205,9 +224,8 @@
 .sb-guild .sb-head { padding: 0 10px; }
 .sb-guild-count { color: var(--faint); font-family: var(--mono); font-size: 9px; letter-spacing: 0.04em; text-transform: none; }
 .sb-guild-team { display: grid; gap: 2px; margin: 6px 8px 0; }
-.sb-guild-member { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 4px 5px; border: 1px solid transparent; border-radius: 3px; background: rgba(255, 255, 255, 0.018); }
+.sb-guild-member { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 6px; align-items: center; padding: 4px 5px; border: 1px solid transparent; border-radius: 3px; background: rgba(255, 255, 255, 0.018); }
 .sb-guild-member:hover { border-color: var(--hair); background: rgba(255, 255, 255, 0.035); }
-.sb-guild-icon { display: grid; place-items: center; color: var(--signal); opacity: 0.9; }
 .sb-guild-copy { display: grid; min-width: 0; line-height: 1.15; }
 .sb-guild-copy b { color: var(--paper); font-family: var(--display); font-size: 11px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sb-guild-copy small { color: var(--faint); font-family: var(--mono); font-size: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -220,7 +238,6 @@
 .sb-guild-state { color: var(--faint); font-family: var(--mono); font-size: 8px; white-space: nowrap; }
 .sb-guild-row.is-team .sb-guild-state { color: var(--signal); }
 .l4-level-popup.is-guild .l4-lp-copy span { font-size: 8px; letter-spacing: 0.08em; }
-.l4-level-popup.is-guild .l4-lp-glyph svg { color: var(--signal); }
 .l4-github .gh-wt-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: baseline; }
 .l4-github .cfgrow { flex-wrap: wrap; }
 

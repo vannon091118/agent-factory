@@ -271,10 +271,24 @@ Rollen-Registry:
 
 Die Bühne bleibt stabil über Polls hinweg; bei Gleichstand entscheidet die ID
 statt einer zufälligen Neusortierung. Eine aktive Rolle ohne konkrete Instanz
-wird nicht still als echte Instanz ausgegeben. Neun Charakterporträts geben den
-Kernrollen ein konsistentes Gesicht; weitere Rollen erhalten eine
-deterministische Zuordnung, bei Bildausfall bleibt das Monogramm sichtbar.
-Identitätsfarbe und Statusfarbe sind getrennte Signale.
+wird nicht still als echte Instanz ausgegeben. Dreißig Charakterporträts geben
+den Kernrollen und jeder aktiven Rolle ein eigenes Gesicht; zwei Instanzen
+derselben Rolle teilen keines. Der Cast ist ein Fantasy-Register — Sukkubus,
+Androidin, Teufelsmädchen, Dunkelelfe, Gargoyle, Ork, Kobold —, keine Figur aus
+einem fremden Werk, und jedes Gesicht trägt genau drei Merkmale, die kein
+zweites teilt (`PORTRAIT_MARKS` in `factory/ui/cast.js`, Lesefassung
+`docs/agent-assets/CAST.md`). Die Zuordnung ist deterministisch. Fällt ein Bild
+aus, bleibt das Monogramm sichtbar. Identitätsfarbe und Statusfarbe sind
+getrennte Signale.
+
+Der Raum liegt als eigene HTML-Ebene unter dem Graphen: `studio.js` hängt
+`.studio-room` vor die SVG, Knoten und Kanten stehen darüber. Die Situation
+folgt der lokalen Uhr (Morgen 5–10, Mittag 10–16, Dämmerung 16–20, Nacht 20–5,
+davor Nachtschicht) und kippt auf Sturm, sobald ein Job mit `exit !== 0` in den
+letzten 90 Sekunden endet; dieselbe Uhr und derselbe Lauf ergeben dieselbe
+Bühne. Fehlt `room-<situation>.png` oder antwortet der Server ohne Bildmaße,
+bleiben die drei gezeichneten Wäschen, Fenster, Lampe und Katze sichtbar, und
+die Bühne versucht es nach 60 Sekunden erneut.
 
 Das Board ist als Forum gestaltet. Beiträge tragen Autor, Rollenidentität,
 Kommentare, Pings, Adressaten und Offen-Status; die Etiketten Frage, Antwort und
@@ -423,6 +437,8 @@ npm run test:domain                   # Domänenregeln
 npm run test:identities               # Identitäten, Ton, Pool, CSV, Outjob
 npm run test:guild                    # Gilde, Team-Auswahl, Cap, CSV, Outjob
 npm run test:l4                       # Brief-/Level-Ableitungen, Doppel-ID-Guard
+npm run test:portraits               # 30er-Porträtpool, Merkmale, Eindeutigkeit
+npm run test:scene                   # Räume, Freisteller, Requisiten, Bühnenverdrahtung
 npm run test:patches                  # Patch-Engine, Graph und API
 npm run test:release                  # Release-Gate mit temporärem Git-Repo
 npm run test:release:api              # Daemon und Chromium
