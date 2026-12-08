@@ -201,7 +201,91 @@ const READ_RESULT_TOOL_DEF = {
   },
 }
 
-export function toolDefsFor(role = '') {
+
+// ---------------------------------------------------------------------------
+// Capability-Resolver: Rolle + Phase + Contract -> erlaubte Werkzeugnamen.
+//
+// Eine Quelle fuer Prompt-Auswahl und serverseitige Pruefung. Die Rueckgabe
+// ist deterministisch (sortierte Namen), damit derselbe Eingang immer dieselbe
+// Menge ergibt. Der Contract selbst wandert nur als `contractVersion` durch;
+// seine Struktur bleibt Sache des Contract-Pfads (Runtime-Envelope getrennt).
+export const CAPABILITY_PHASES = ['plan', 'work', 'review']
+
+export const TOOL_CAPABILITY = {
+  read_file: 'read',
+  list_dir: 'read',
+  search_code: 'read',
+  read_session_note: 'read',
+  read_job_result: 'read',
+  write_file: 'write',
+  replace_in_file: 'write',
+  run_test: 'test',
+  dispatch_job: 'delegate',
+  dispatch_jobs: 'delegate',
+  release_job: 'delegate',
+  repair_job: 'delegate',
+  report_progress: 'delegate',
+}
+
+// Phase schneidet, sie erweitert nicht: was die Rolle nicht hat, gibt keine
+// Phase dazu. `plan` heisst lesen und delegieren; `review` heisst lesen,
+// pruefen, berichten; Schreiben gibt es nur in `work`.
+const PHASE_CAPABILITIES = {
+  plan: ['read', 'delegate'],
+  work: ['read', 'write', 'test', 'delegate'],
+  review: ['read', 'test', 'delegate'],
+}
+
+const PLAN_STATUSES = new Set(['plan', 'planning', 'planned', 'draft'])
+const REVIEW_STATUSES = new Set(['review', 'reviewing', 'validated', 'verified', 'complete'])
+
+export function phaseForContract(contract) {
+  if (!contract || typeof contract !== 'object') return 'work'
+  const explicit = String(contract.phase || '').toLowerCase()
+  if (CAPABILITY_PHASES.includes(explicit)) return explicit
+  const status = String(contract.status || '').toLowerCase()
+  if (PLAN_STATUSES.has(status)) return 'plan'
+  if (REVIEW_STATUSES.has(status)) return 'review'
+  return 'work'
+}
+
+export function roleCapabilities(role = '') {
+  const roleName = String(role).toLowerCase()
+  const caps = new Set(['read'])
+  if (WRITE_ROLES.has(roleName)) caps.add('write')
+  if (roleName === 'test-agent') caps.add('test')
+  if (MANAGER_ROLES.has(roleName)) caps.add('delegate')
+  return caps
+}
+
+export function resolveCapabilities({ role = '', phase = null, contract = null } = {}) {
+  const resolvedPhase = CAPABILITY_PHASES.includes(String(phase || '').toLowerCase())
+    ? String(phase).toLowerCase()
+    : phaseForContract(contract)
+  const roleGranted = roleCapabilities(role)
+  const phaseGranted = PHASE_CAPABILITIES[resolvedPhase]
+  const capabilities = [...roleGranted].filter((cap) => phaseGranted.includes(cap)).sort()
+  const tools = Object.entries(TOOL_CAPABILITY)
+    .filter(([, cap]) => capabilities.includes(cap))
+    .map(([name]) => name)
+    .sort()
+  return {
+    role: String(role).toLowerCase(),
+    phase: resolvedPhase,
+    capabilities,
+    tools,
+    contractVersion: contract && typeof contract === 'object' ? (contract.version ?? null) : null,
+    reason: `rolle=${String(role).toLowerCase() || '-'};phase=${resolvedPhase}`,
+  }
+}
+
+export function toolDefsFor(role = '', options = {}) {
+  const allowed = new Set(resolveCapabilities({ role, ...options }).tools)
+  const all = buildToolDefs(role)
+  return all.filter((def) => allowed.has(def.function?.name))
+}
+
+function buildToolDefs(role = '') {
   const roleName = String(role).toLowerCase()
   const defs = WRITE_ROLES.has(roleName) ? [...TOOL_DEFS, ...WRITE_TOOL_DEFS] : [...TOOL_DEFS]
   // Jede Rolle darf nachlesen, was aus ihrem Digest gefallen ist — nicht nur
@@ -243,4 +327,14 @@ export function toolDefsFor(role = '') {
     defs.push(READ_RESULT_TOOL_DEF)
   }
   return defs
+}
+
+// Contract kommt als Objekt oder als JSON-String aus der Job-Zeile. Ein
+// kaputter String ist kein Grund fuer einen Deny: dann gilt die Rolle ohne
+// Contract-Phase (Work). Die Struktur bleibt beim Contract-Pfad, hier wird
+// nur `version`/`status`/`phase` gelesen.
+export function contractOrNull(raw) {
+  if (!raw) return null
+  if (typeof raw === 'object') return raw
+  try { return JSON.parse(raw) } catch { return null }
 }

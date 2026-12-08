@@ -8,9 +8,9 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 
 Zählbasis: 118 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 45 UI-Module unter `factory/ui/*.js`
-(dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 5 ausführbare
+(dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 7 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
-(`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
+(`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs`, `benchmark-prompt.mjs`, `benchmark-stages.mjs` und
 `report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
 `npm run test:docs` gegen den Baum.
 
@@ -215,23 +215,23 @@ importieren — sonst entstünde ein Zyklus:
 | `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:85` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:88` |
 | `configureApi` | `lib/orchestrator/api.mjs:26` | `lib/orchestrator.mjs:89` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1289` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1300` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1305 Zeilen, aufgeteilt in 6 Blöcke:
+1353 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
 | `init()` | 91–184 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
 | `heartbeat()` | 189–214 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob(job)` | 239–1046 | 808 Zeilen Job-Lebenszyklus |
-| `pump()` | 1111–1283 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1288–1290 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1292–1305 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `runJob(job)` | 239–1090 | 852 Zeilen Job-Lebenszyklus |
+| `pump()` | 1155–1331 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1336–1338 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1340–1353 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
@@ -276,7 +276,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
 1. **Trace-Reihenfolge.** `lib/trace.mjs:34`; 36 Aufrufe in
-   `orchestrator.mjs:239–1046`. Der Trace ist der einzige Zeuge für
+   `orchestrator.mjs:239–1090`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/suites.mjs` bindet `e2e.mjs` über den Eintrag
    `{ key: 'e2e', … }` ein). Umsortieren ist eine
@@ -358,7 +358,7 @@ Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE
 
 ### 6.3 Kontext-Recovery vor Exit 93
 
-Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis: `npm run test:context-recovery` (9 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 als `contextRecovery` in `factory/test/suites.mjs` (erwartet 10 PASS-Zeilen inklusive Fusszeile) und laeuft im Tiefenlauf, nicht im Gate. Der Anker `recovery.pump_wired` prueft die echte Kette statt einer Zeilenform: `planContextRecovery`, den Trace `context.recovery`, `transition(job.id, 'requeue', { context: recovery.context })` (`orchestrator.mjs:1235`) und das darauffolgende `job.state = 'queued'` (`:1243`) — in dieser Reihenfolge, damit der Nachweis nicht still falsch-negativ wird.
+Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis: `npm run test:context-recovery` (9 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 als `contextRecovery` in `factory/test/suites.mjs` (erwartet 10 PASS-Zeilen inklusive Fusszeile) und laeuft im Tiefenlauf, nicht im Gate. Der Anker `recovery.pump_wired` prueft die echte Kette statt einer Zeilenform: `planContextRecovery`, den Trace `context.recovery`, `transition(job.id, 'requeue', { context: recovery.context })` (`orchestrator.mjs:1279`) und das darauffolgende `job.state = 'queued'` (`:1255`) — in dieser Reihenfolge, damit der Nachweis nicht still falsch-negativ wird.
 
 ### 6.4 Reasoning-Stufe — Capability vor Wunsch
 
@@ -533,3 +533,114 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   (531,29 kB, gzip 134,28 kB). Der Build ist kein Browser-Nachweis; die L4-Seite
   wurde im Preview geöffnet, aber nicht vollständig durchgeklickt, und ein echtes
   Level-Popup wurde nicht ausgelöst.
+
+### 6.7 Strukturierter Handoff — Text ist Darstellung, nicht Quelle
+
+Der Manager bekommt Kind-Ergebnisse jetzt als **Envelope** aus der Runtime:
+`buildHandoff(parentId, rows, budget)` in `lib/orchestrator/manager.mjs` liefert
+`{version, parentId, entries, omitted}`; jeder Eintrag trägt `jobId`, `role`,
+`state`, `status`, `exit`, `contractVersion`, `resultRef` (`job:<id>`), `evidence`
+und `clipped`. Die Version steht als `HANDOFF_VERSION` im Modul und ist Teil des
+Envelopes, nicht des Contracts — Runtime-Envelope und projektspezifischer
+Contract bleiben getrennt.
+
+`renderHandoff(bundle)` erzeugt daraus den Prompt-Text; `delegationReport()` ist
+nur noch dieser Renderer über `delegationHandoff()`. Der Prompt-Weg verliert
+damit keine Information mehr still: was nicht ins Budget passt, steht als
+`omitted` im Envelope **und** im Text, der Volltext bleibt über `read_job_result`
+am `resultRef` abrufbar. `clipped` markiert das 1600-Zeichen-Fenster.
+
+Vor dem Aufbau der Prompt-Nachricht emittiert `runJob` das Event
+`handoff.prepared` (Version, Anzahl Einträge, Anzahl ausgelassener Einträge,
+Referenzliste) mit der Mission als Korrelation. Das ist dasselbe
+Event-Backbone wie `job.*` und `routing.*` — SSE, Replay und der
+UI-Scheduler konsumieren es ohne Sonderweg. Nachweis: `factory/test/mission.mjs`
+prüft Envelope-Felder, Kappung, Budget-Auslassung und Renderer (6 Prüfungen).
+
+Offen und bewusst nicht behauptet: Schema-Validierung beliebiger
+Projekt-Contracts, ein Capability-Resolver vor `toolDefsFor`, parallele Reads
+und eine gestaffelte Zeitmessung pro Stufe. Das steht als WIP in `todo.md`.
+
+### 6.8 Capability-Resolver — Rolle, Phase, Contract
+
+`resolveCapabilities({role, contract})` in `lib/tools/defs.mjs` ist die einzige
+Auflösung für Tool-Definitionen **und** für die serverseitige Prüfung. Sie
+liefert `{role, phase, capabilities, tools, contractVersion, reason}` mit
+sortierten Namen — dieselbe Eingabe ergibt dieselbe Menge (`deterministisch`).
+
+- **Rollen** vergeben `read` (alle), `write` (`WRITE_ROLES`), `test`
+  (`test-agent`), `delegate` (`MANAGER_ROLES`, also alle Elternrollen im Baum).
+- **Phasen** schneiden nur, sie erweitern nicht: `plan` → lesen/delegieren,
+  `work` → lesen/schreiben/testen/delegieren, `review` → lesen/testen/delegieren.
+  Die Phase kommt aus `contract.phase` oder aus `contract.status`
+  (`planned`/`draft` → plan, `review`/`validated`/`complete` → review, sonst work).
+- **Contract-Version** wandert als `contractVersion` durch; die Struktur bleibt
+  beim Contract-Pfad. Ein kaputter Contract-String fällt auf `work` zurück, statt
+  den Aufruf grundlos zu sperren (`contractOrNull`).
+
+Der Prompt bekommt `toolDefsFor(role, { contract })`, also nur die aufgelöste
+Menge; `execTool` prüft **dieselbe** Menge nach den bestehenden Rollen-Guards.
+Ein Aufruf außerhalb der Menge endet mit `code: 'capability_denied'`, Trace
+`capability.denied` und Event `capability.denied` (Tool, Rolle, Phase,
+Contract-Version, Job als Korrelation) — die UI/Telemetrie liest das über den
+normalen Event-Bus, kein Sonderweg. Die Auflösung selbst wird beim Modellaufruf
+als `capability.resolved` emittiert. Die Rollen-Guards bleiben davor: sie
+liefern die spezifischeren Meldungen (`hook_denied`), die Capability-Schicht
+ergänzt die Phase.
+
+Nachweis: `factory/test/tool-calls.mjs` (29 PASS-Zeilen) prüft Rollen-Zuschnitt,
+Phasen-Gewährung/-Entzug, Determinismus, Contract-Version, die serverseitige
+Sperre über einen echten Job-Contract in der DB und das `capability.denied`-Event.
+
+### 6.9 Stufen-Zeitmessung — sieben Stufen, ein Event
+
+`emitStage(stage, ms, context)` in `lib/events/emit.mjs` schreibt
+`stage.timing` über `emitEvent` — dieselbe `events`-Tabelle, dieselbe
+Korrelation (`sessionId`/`jobId`), derselbe SSE-/Replay-Pfad wie `job.*`.
+Kein zweites Messsystem, keine separate Pipeline.
+
+| Stufe | Ort |
+|---|---|
+| `queue_wait` | `pump()` vor dem Claim: Zeit seit `queued_at`/`created_at` |
+| `prompt_build` | `runJob` um `routeUserPrompt`/`fitPromptText` (mit Bytes) |
+| `provider_call` | `runJob` um `chat()` (Provider, Modell) |
+| `tool` | `runToolCalls` je Aufruf (Werkzeug, ok) |
+| `handoff` | `runJob` um `delegationHandoff` (Einträge, ausgelassene, Version) |
+| `contract_resolve` | `runJob` um `normalizeContract` (Felder, Contract-Version) |
+| `validation` | `runJob` um `validateContract` (ok, Problem) |
+
+Reproduzierbar: `npm run benchmark:stages -- --db <pfad>` fährt einen echten
+Job (Rolle `team-lead`, Status `queued`) durch `pump()`/`runJob`, mit einem
+`fetch`-Stub in der Antwortform des Providers — `chat()` bleibt der einzige
+Aufrufpunkt. Der Lauf erzeugt einen Werkzeugaufruf, einen Handoff-Envelope und
+einen Contract; danach druckt das Skript alle sieben Stufen (Events, avg/max),
+die Job-/Session-Korrelation und die Prompt-Tabelle. `--db` behält die DB,
+damit `npm run benchmark:prompt -- --events <db>` dieselben Events erneut liest.
+Voraussetzung: Node ≥ 20, keine Keys, kein Netz; der Router bekommt eine
+`provider_models`-Zeile (`pool=1`) und `syncCapabilityRegistry()`, sonst gibt es
+korrekt kein routbares Pool-Modell.
+
+Gemessener Lauf 2026-12-08 (`--db /tmp/s5.db`, 1 Job, 2 Provider-Aufrufe):
+Job **`state=complete`, exit 0** — der Stub liefert einen contract-konformen
+Board-Envelope, die Validierung bleibt unangetastet. Alle sieben Stufen haben
+Events: `queue_wait` 1/33 ms, `contract_resolve` 1/0,07 ms, `prompt_build`
+1/0,16 ms, `provider_call` 1/48,80 ms, `tool` 1/1,68 ms, `handoff` 1/0,22 ms,
+`validation` 1/0,41 ms — 7 Events, 7 davon mit Job **und** Session.
+
+Abruf: Das Skript ruft `trace.stream(res, {since})` auf — dieselbe Funktion,
+die die SSE-Route `/api/events` und damit das UI nutzt — und parst die
+SSE-Frames. Ergebnis im selben Lauf: 25 Frames gelesen, **7 `stage.timing` für
+`stage-parent`**; die gedruckte Tabelle beruht auf diesen SSE-Events, nicht auf
+einer SQL-Abfrage. `res` ist der minimale Response-Ersatz (`writeHead`/`write`/
+`on('close')`), kein zweiter Event-Pfad.
+
+Prompt-Tabelle (N=500, Median aus 7 Staffeln, Rolle `editor`): 3024 Bytes /
+0,007 ms je Aufbau (6 Tools) gegen 2130 Bytes / 0,005 ms (4 Tools) — 29,6 %
+weniger Prompt, 31,7 % weniger Aufbauzeit. Die Zeitangabe schwankt zwischen
+Läufen (CPU-Rauschen auf µs-Ebene); die Byte-Zahl ist die stabile Größe.
+
+Prüfung: `factory/test/stage-runtime.mjs` fährt den Benchmark als Kindprozess
+und prüft Job-Status `complete`/exit 0, alle sieben Stufen mit Events > 0,
+den SSE/Replay-Abruf (`7 stage.timing` für die Job-ID) und die Prompt-Tabelle.
+`factory/test/tool-calls.mjs` prüft zusätzlich die Emission der Werkzeug-Stufe
+und die Job-/Session-Korrelation am echten `execTool`-Pfad.

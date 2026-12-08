@@ -43,7 +43,7 @@ export const EXPECTED = {
   hierarchy: 48,
   sessions: 16,
   idleChannel: 44,
-  mission: 30,
+  mission: 36,
   jobContract: 18,
   outbox: 15,
   transitions: 15,
@@ -92,7 +92,8 @@ export const EXPECTED = {
   // Kaputte Tool-Argumente werden benannt statt verschluckt, grosse Ergebnisse
   // kommen als `{truncated,bytes,preview}` statt als JSON-Schnitt; die Grenze
   // zaehlt Bytes, nicht UTF-16-Zeichen (Multibyte wird gekappt).
-  toolCalls: 19,
+  toolCalls: 31,
+  stageRuntime: 6,
   // MCP-Vertrag: Versionsecho, Paketversion, `instructions`, geschlossene Schemas.
   mcpSchemas: 16,
   // `fuseAgentSkills` gegen echte Fixture-DB: Fusion, Ablehnungen, Zielschluessel,
@@ -126,7 +127,7 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 13, deep: 78, nativeSum: 1699 }
+export const REGISTRY_MIN = { gate: 13, deep: 79, nativeSum: 1723 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -229,6 +230,9 @@ export const NATIVE_SUITES = [
   // Tool-Aufrufe: unparsebare Argumente fuehren zu keiner Ausfuehrung, grosse
   // Ergebnisse bleiben gueltiges JSON.
   { key: 'toolCalls', script: 'tool-calls.mjs', expected: EXPECTED.toolCalls, timeoutMs: 60000, estMs: 200 },
+  // Voller Job durch pump()/runJob mit Provider-Stub: alle sieben Stufen als
+  // stage.timing, Abruf ueber den SSE/Replay-Pfad, gruener Job-Status.
+  { key: 'stageRuntime', script: 'stage-runtime.mjs', expected: EXPECTED.stageRuntime, timeoutMs: 120000, estMs: 2500, lock: 'tmp-root' },
   // MCP ueber echtes stdio-JSON-RPC, ohne Daemon und ohne Netzzugriff.
   { key: 'mcpSchemas', script: 'mcp-schemas.mjs', expected: EXPECTED.mcpSchemas, timeoutMs: 60000, estMs: 251 },
   // Fusion gegen echte Fixture-SQLite: Pool, Slots, Ablehnungen, Konsistenz.

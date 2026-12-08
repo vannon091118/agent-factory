@@ -1,6 +1,8 @@
 // Modellaufruf mit Werkzeugschleife, Key-Rotation, Provider-Fallback und harter Schrittgrenze.
 import { pickKey, observe, contextFits, keyId, keyCount, rpmLimitFor } from './router.mjs'
 import { toolDefsFor } from './tools.mjs'
+import { contractOrNull, resolveCapabilities } from './tools/defs.mjs'
+import { emitEvent } from './events/emit.mjs'
 import { trace } from './trace.mjs'
 import { createAdvance, keyWaitCapMs, resolveRoutes } from './llm/keys.mjs'
 import { buildRequest, usageTokens } from './llm/request.mjs'
@@ -11,6 +13,12 @@ import { badRequest, keyRejected, keysBusy, providerDown } from './llm/errors.mj
 import { SERVER_RULE, attemptBudget, classifyStatus } from './llm/status.mjs'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// Eine Zeile, damit llm.mjs und die Provider-Schicht dieselbe Auflosung sehen.
+// `phase` kommt nicht vom Modell, sondern aus dem Contract des Jobs.
+function resolveCapabilitySet(role, contract) {
+  return resolveCapabilities({ role, contract })
+}
 
 // Eine Quelle der Wahrheit fuer die Prompt-Groesse: UTF-8-Bytes des ganzen
 // Nachrichten-Arrays, nicht Zeichen. `content.length` oder ein einmal vor der
@@ -35,14 +43,27 @@ const FINAL_PROMPT = [
 // Versuchen ohne eine einzige Modellantwort ist der Provider kaputt, nicht der
 // Auftrag: dann bricht der Aufruf mit `provider_unavailable` ab, statt ein
 // leeres Ergebnis mit „Budget erschoepft" zu liefern.
-export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
+export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, contract = null, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
   // maxSteps: 0 ist ein gueltiger Auftrag — genau ein Completion ohne
   // Werkzeuge. Vorher fiel die 0 auf den Config-Default zurueck, und die
   // Direktantwort bekam sechs Tool-Runden plus Abschlussfloskel.
   const steps = maxSteps === undefined || maxSteps === null
     ? Number(config.maxSteps || 6)
     : Math.max(0, Number(maxSteps) || 0)
-  const toolDefs = steps > 0 ? toolDefsFor(role) : []
+  // Capability-Aufloesung: Rolle, Contract-Phase und Contract-Version. Dieselbe
+  // Funktion prueft execTool serverseitig; sie ist die einzige Quelle.
+  const jobContract = contractOrNull(contract)
+  const capability = resolveCapabilitySet(role, jobContract)
+  const toolDefs = steps > 0 ? toolDefsFor(role, { contract: jobContract }) : []
+  if (steps > 0 && jobId) {
+    emitEvent('capability.resolved', {
+      jobId,
+      role: capability.role,
+      phase: capability.phase,
+      contractVersion: capability.contractVersion,
+      tools: capability.tools,
+    }, { correlationId: sessionId || jobId })
+  }
   // Die Router-Rangfolge ist die Wahrheit. Nur ein direkter Aufruf ohne Liste
   // bekommt den gepinnten Einzelfall.
   const routes = resolveRoutes(routed, pinnedProvider, wantedModel, allowGlobalBase)

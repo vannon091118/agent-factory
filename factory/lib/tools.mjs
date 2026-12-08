@@ -8,6 +8,8 @@ import { repairChild, releaseChild, runApprovedTest } from './self-repair.mjs'
 import { isProtectedPath, isWriteProtectedPath, isWalkSkipped } from './paths.mjs'
 import { WRITE_ROLES } from './domain/hierarchy.mjs'
 import { preToolUse, postToolUse } from './hooks.mjs'
+import { contractOrNull, resolveCapabilities } from './tools/defs.mjs'
+import { emitEvent } from './events/emit.mjs'
 import { trace } from './trace.mjs'
 
 export { HIERARCHY } from './dispatch.mjs'
@@ -343,6 +345,37 @@ export async function execTool(name, args = {}, context = {}) {
       grund: pre.reason,
     })
     throw Object.assign(new Error(`Werkzeug ${name} blockiert (${pre.guard}): ${pre.reason}`), { code: 'hook_denied' })
+  }
+  // Serverseitige Capability-Pruefung nach den Rollen-Guards: die Guards
+  // liefern die spezifischeren Meldungen, diese Schicht prueft die Phase.
+  // Dieselbe Aufloesung wie fuer die Tool-Definitionen im Prompt, hier
+  // unumgehbar. Die Phase kommt aus dem
+  // Contract des Jobs in der DB, nicht aus dem Aufrufkontext des Modells.
+  const jobContract = context.jobId
+    ? contractOrNull(get('SELECT contract FROM jobs WHERE id = ?', context.jobId)?.contract)
+    : null
+  const capability = resolveCapabilities({ role: context.role || '', contract: jobContract })
+  if (!capability.tools.includes(name)) {
+    await trace('capability.denied', {
+      werkzeug: name,
+      role: capability.role || null,
+      phase: capability.phase,
+      jobId: context.jobId || null,
+      erlaubt: capability.tools,
+    })
+    {
+      emitEvent('capability.denied', {
+        jobId: context.jobId,
+        tool: name,
+        role: capability.role,
+        phase: capability.phase,
+        contractVersion: capability.contractVersion,
+      }, { correlationId: context.sessionId || context.jobId || `tool:${name}` })
+    }
+    throw Object.assign(
+      new Error(`Werkzeug ${name} ist fuer Rolle ${capability.role || '-'} in Phase ${capability.phase} nicht freigegeben (${capability.reason})`),
+      { code: 'capability_denied', phase: capability.phase, capabilities: capability.tools },
+    )
   }
   try {
     const result = await runTool(name, args, context)

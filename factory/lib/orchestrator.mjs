@@ -12,7 +12,7 @@ import {
 } from './store.mjs'
 import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from './db.mjs'
 import { trace } from './trace.mjs'
-import { emitEvent } from './events/emit.mjs'
+import { emitEvent, emitStage } from './events/emit.mjs'
 import { raiseEscalation } from './escalations.mjs'
 import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
 import { chat } from './llm.mjs'
@@ -70,7 +70,7 @@ import { planSystemPrompt } from './weighting.mjs'
 import { JOB_EXIT, exitForError } from './job-exit.mjs'
 import { planContextRecovery } from './context-recovery.mjs'
 import {
-  delegationReport, resumeNote, wakeParent, maxDelegationRounds, markManagerIdle,
+  delegationHandoff, renderHandoff, resumeNote, wakeParent, maxDelegationRounds, markManagerIdle,
   inboxRows, inboxNote, inboxTextFrom, consumeInbox, childFailureReason,
   wakesManager, configureManager,
 } from './orchestrator/manager.mjs'
@@ -583,11 +583,16 @@ async function runJob(job) {
       })
     }
   }
+  const promptStarted = performance.now()
   const baseUserPrompt = routeUserPrompt(job, session?.text || '')
   const combinedUserPrompt = skillInjection.injectedText
     ? `${baseUserPrompt}\n\n${skillInjection.injectedText}`
     : baseUserPrompt
   const prompt = fitPromptText(combinedUserPrompt, promptLimit)
+  emitStage('prompt_build', performance.now() - promptStarted, {
+    jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+    extra: { bytes: prompt.bytes, limit: promptLimit },
+  })
   // Resume-Bericht und Nutzernachrichten liegen im selben Budget. Frueher lief
   // die Overflow-Pruefung davor und der Bericht kam ungeprueft obendrauf.
   const remaining = Math.max(0, hardLimit - systemBytes - prompt.bytes)
@@ -605,11 +610,34 @@ async function runJob(job) {
     : null
   const inboxBytes = Buffer.byteLength(inboxFitted?.text || '', 'utf8')
   const reportBudget = Math.max(0, remaining - inboxBytes - 900)
+  // Der Handoff-Envelope entsteht fuer jede Manager-Runde, nicht erst im
+  // Resume-Fall: die Stufe ist damit auch im ersten Lauf messbar, und der
+  // Envelope ist die Quelle, aus der resumeNote() spaeter rendert.
+  let handoffBundle = null
+  if (MANAGER_ROLES.has(job.role)) {
+    const handoffStarted = performance.now()
+    handoffBundle = delegationHandoff(job.id, Math.max(0, reportBudget))
+    emitStage('handoff', performance.now() - handoffStarted, {
+      jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+      extra: { entries: handoffBundle.entries.length, omitted: handoffBundle.omitted.length, version: handoffBundle.version },
+    })
+  }
   let resumeText = null
   if (previousWait) {
     if (reportBudget > 400) {
+      // Der Handoff entsteht strukturiert in der Runtime und wird erst hier
+      // fuer den Prompt gerendert. Derselbe Envelope traegt Status, Version,
+      // Referenz und Evidenz; der Text ist Darstellung, keine Quelle.
+      const handoff = handoffBundle || delegationHandoff(job.id, reportBudget)
+      emitEvent('handoff.prepared', {
+        jobId: job.id,
+        version: handoff.version,
+        entries: handoff.entries.length,
+        omitted: handoff.omitted.length,
+        refs: handoff.entries.map((entry) => entry.resultRef),
+      }, { correlationId: job.mission_id || job.id })
       resumeText = fitPromptText(
-        resumeNote(Number(previousWait.rounds) || 0, delegationReport(job.id, reportBudget), missionCtx),
+        resumeNote(Number(previousWait.rounds) || 0, renderHandoff(handoff), missionCtx),
         reportBudget,
       ).text
     } else if (remaining > 200) {
@@ -687,6 +715,7 @@ async function runJob(job) {
 
   for (let attempt = 0; attempt <= Number(config.contractRetries || 1); attempt++) {
     let response
+    const providerStarted = performance.now()
     try {
       response = await chat({
       config,
@@ -700,6 +729,7 @@ async function runJob(job) {
       limitRpm: Number(config.rpmLimit || 40),
       role: job.role,
       jobId: job.id,
+      contract: job.contract || null,
       sessionId: job.sessionId || null,
       workspaceRoot: job.workspaceRoot || ROOT,
       workspaceName: job.workspace || null,
@@ -753,17 +783,31 @@ async function runJob(job) {
       throw error
     }
     result = response
+    emitStage('provider_call', performance.now() - providerStarted, {
+      jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+      extra: { provider: providerId, model: job.model || null },
+    })
     // Erst jetzt ist die Nachricht wirklich zugestellt: ein Modellaufruf hat
     // stattgefunden und der Prompt enthielt sie.
     if (inboxPendingRows.length) consumeInbox(inboxPendingRows)
     const extracted = extractContractResult(response.content)
     contract = extracted.contract
     const parseProblem = extracted.problem
+    const resolveStarted = performance.now()
     const normalized = normalizeContract(contract, state.contractSchema)
+    emitStage('contract_resolve', performance.now() - resolveStarted, {
+      jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+      extra: { felder: normalized.length, contractVersion: contract?.version ?? null },
+    })
     if (normalized.length) {
       await trace('job.contract_normalized', { jobId: job.id, role: job.role, felder: normalized })
     }
+    const validateStarted = performance.now()
     contractError = parseProblem || validateContract(state.contractSchema, job.role, contract, agentStatuses())
+    emitStage('validation', performance.now() - validateStarted, {
+      jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+      extra: { ok: !contractError, problem: contractError || null },
+    })
     // Ein Manager, der ohne jeden Kind-Job "complete" meldet, hat nicht
     // orchestriert. Das ist ein Contract-Fehler und wird im selben Loop
     // korrigiert, nicht erst nach dem letzten Versuch entdeckt.
@@ -1213,6 +1257,10 @@ async function pump() {
       // queued und kommt im naechsten Takt dran — kein Exit 3.
       if (!acquireWorkspaceLock(row, { ttlMs: LEASE_MS })) continue
     // Zwei pump()-Aufrufe duerfen denselben Job nicht doppelt starten.
+    const queuedAt = Date.parse(row.queued_at || row.created_at || '')
+    if (Number.isFinite(queuedAt)) {
+      emitStage('queue_wait', Date.now() - queuedAt, { jobId: row.id, sessionId: row.session_id, extra: { role: row.role } })
+    }
     const claimed = transition(row.id, 'claim', { started_at: nowIso() }, { expectState: 'queued' })
     if (!claimed.changed) { releaseWorkspaceLock(row.id); continue }
     // Die Frist beginnt mit dem Claim, nicht mit dem ersten Modellaufruf: ein

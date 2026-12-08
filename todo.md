@@ -1181,3 +1181,35 @@ Liste. Herkunft jeweils über dem Block.
   Die Suite steht in `factory/test/suites.mjs` (`releaseLock`) ohne `gate: true`, und die
   Shim-Auflösung (`command -v git` → absoluter Pfad) ist nur unter Linux/WSL
   geprüft; für Git-Bash auf Windows greift nur der Rekursion-Guard.
+
+## WIP: Runtime-Auftrag (Capability, Contracts, Handoff, Messung)
+
+- [x] **Strukturierter Handoff (2026-12-08).** `buildHandoff`/`renderHandoff`/
+  `delegationHandoff` in `factory/lib/orchestrator/manager.mjs`;
+  `delegationReport` ist nur noch Renderer. Envelope trägt Status, Exit,
+  Contract-Version, `resultRef`, Evidenz, `clipped`, `omitted`; Event
+  `handoff.prepared` mit Mission-Korrelation. Tests in `factory/test/mission.mjs`
+  (36 Prüfungen, Sollwert in `suites.mjs`, `nativeSum` 1705).
+- [x] **Capability-Resolver (2026-12-08).** `resolveCapabilities` in
+  `factory/lib/tools/defs.mjs` liefert Rolle/Phase/Contract → sortierte
+  Tool-Menge; `toolDefsFor(role, {contract})` filtert den Prompt, `execTool`
+  prüft dieselbe Menge nach den Rollen-Guards und wirft `capability_denied`.
+  Phase aus `contract.phase`/`status`; Version läuft als Feld durch. Events
+  `capability.resolved` (Modellaufruf) und `capability.denied` (Sperre).
+  Tests: `factory/test/tool-calls.mjs`, 29 PASS-Zeilen.
+- [ ] **Projekt-Contracts / JSON-Schema.** `validateContract()` bleibt
+  handgeschrieben und lädt aus `factory/contracts/output.json`; projektfremde
+  Schemas sind nicht auflösbar.
+- [ ] **Parallele Reads.** `factory/lib/llm/tool-calls.mjs` führt weiter
+  sequenziell; unabhängige Reads sind nicht gebündelt, Writes nicht als
+  geordnete Sperre markiert.
+- [x] **Zeitmessung je Stufe (2026-12-08).** `emitStage` in
+  `lib/events/emit.mjs` schreibt `stage.timing` (job-/session-korreliert) für
+  `queue_wait`, `prompt_build`, `provider_call`, `tool`, `handoff`,
+  `contract_resolve`, `validation`. Benchmark `npm run benchmark:prompt`
+  (Prompt-Bytes/Aufbauzeit voll vs. gefiltert, N=500) und
+  `--events <db>` für die Stufen-Tabelle. Test: `tool-calls.mjs` (31 Zeilen).
+  Vollbeleg: `npm run benchmark:stages -- --db <pfad>` fährt einen echten Job
+  (pump/runJob, fetch-Stub am `chat()`-Aufrufpunkt). Lauf 2026-12-08: Job
+  `complete`/exit 0, alle sieben Stufen mit Events, Stufen-Tabelle aus dem
+  SSE/Replay-Pfad (`trace.stream`), Test `factory/test/stage-runtime.mjs`.

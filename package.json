@@ -63,6 +63,8 @@
     "test:weights": "node factory/test/weights.mjs",
     "weights:report": "node factory/report-weights.mjs",
     "benchmark:weights": "node factory/benchmark-weights.mjs",
+    "benchmark:prompt": "node factory/benchmark-prompt.mjs",
+    "benchmark:stages": "node factory/benchmark-stages.mjs",
     "test:hooks": "node factory/test/hooks.mjs",
     "test:sessions": "node factory/test/capabilities.mjs && node factory/test/sessions.mjs && node factory/test/session-api.mjs",
     "test:progression": "node factory/test/progression.mjs",

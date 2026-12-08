@@ -132,3 +132,18 @@ export function pruneEvents(upToSeq) {
   )
   return Number(info?.changes || 0)
 }
+
+// Stufen-Zeitmessung: eine Form fuer alle Stufen, dieselbe events-Tabelle und
+// dieselbe Korrelation wie job.*/routing.*. Kein zweites Messsystem.
+export function emitStage(stage, ms, context = {}) {
+  const data = {
+    stage,
+    ms: Math.round(Number(ms) * 100) / 100,
+    jobId: context.jobId || null,
+    sessionId: context.sessionId || null,
+    role: context.role || null,
+    ...(context.extra || {}),
+  }
+  emitEvent('stage.timing', data, { correlationId: data.sessionId || data.jobId || `stage:${stage}` })
+  return data
+}

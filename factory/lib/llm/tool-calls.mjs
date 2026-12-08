@@ -25,6 +25,7 @@
 import { execTool } from '../tools.mjs'
 import { get } from '../db.mjs'
 import { trace } from '../trace.mjs'
+import { emitStage } from '../events/emit.mjs'
 
 // Grenze in **Bytes** (UTF-8), nicht in UTF-16-Zeichen. `TOOL_RESULT_LIMIT`
 // ist die Obergrenze der gesamten Tool-Nachricht, `TOOL_RESULT_PREVIEW_LIMIT`
@@ -127,8 +128,10 @@ export async function runToolCalls(calls, { messages, role, jobId, sessionId, wo
       } catch { approvals = [] }
     }
     let result
+    const toolStarted = performance.now()
     try {
       result = await execTool(name, args, { role, jobId, sessionId, workspaceRoot, workspaceName, workspaceReadOnly, approvals })
+      emitStage('tool', performance.now() - toolStarted, { jobId, sessionId, role, extra: { tool: name, ok: true } })
       await trace('tool.call', {
         jobId,
         role,
@@ -137,6 +140,7 @@ export async function runToolCalls(calls, { messages, role, jobId, sessionId, wo
         ok: true,
       })
     } catch (error) {
+      emitStage('tool', performance.now() - toolStarted, { jobId, sessionId, role, extra: { tool: name, ok: false } })
       result = { fehler: error.message }
       await trace('tool.call', {
         jobId,

@@ -23,6 +23,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const TMP = path.join(ROOT, 'factory', 'test', '.tool-calls-data')
 const WORK = path.join(ROOT, 'factory', 'test', 'tool-calls-tmp')
 
+
 await rm(TMP, { recursive: true, force: true })
 await rm(WORK, { recursive: true, force: true })
 await mkdir(TMP, { recursive: true })
@@ -162,6 +163,104 @@ const sliced = utf8Slice('😀'.repeat(10), 11)
 ok('tool_calls.preview_cut_keeps_utf8_valid',
   sliced === '😀😀' && !sliced.includes('\ufffd'),
   `len=${sliced.length} bytes=${Buffer.byteLength(sliced, 'utf8')}`)
+
+// --- 3. Capability-Resolver: Auswahl, Phase, serverseitige Sperre ----------
+const { resolveCapabilities, toolDefsFor } = await import('../lib/tools/defs.mjs')
+const { execTool } = await import('../lib/tools.mjs')
+
+const names = (role, options) => toolDefsFor(role, options).map((def) => def.function.name)
+const editorDefs = names('editor')
+const testerDefs = names('test-agent')
+const managerDefs = names('team-lead')
+ok('capabilities.editor_has_write_not_test',
+  editorDefs.includes('write_file') && !editorDefs.includes('run_test') && editorDefs.includes('read_file'),
+  editorDefs.join(','))
+ok('capabilities.roles_differ',
+  testerDefs.includes('run_test') && !testerDefs.includes('write_file') &&
+  managerDefs.includes('dispatch_jobs') && !managerDefs.includes('write_file'),
+  `tester=${testerDefs.length} manager=${managerDefs.length}`)
+
+const planCaps = resolveCapabilities({ role: 'editor', contract: { status: 'planned', version: 7 } })
+const workCaps = resolveCapabilities({ role: 'editor', contract: { status: 'in_progress', version: 7 } })
+const reviewCaps = resolveCapabilities({ role: 'editor', contract: { status: 'complete', version: 7 } })
+ok('capabilities.phase_grants_and_revokes',
+  planCaps.phase === 'plan' && !planCaps.tools.includes('write_file') &&
+  workCaps.phase === 'work' && workCaps.tools.includes('write_file') &&
+  reviewCaps.phase === 'review' && !reviewCaps.tools.includes('write_file'),
+  `${planCaps.phase}/${workCaps.phase}/${reviewCaps.phase}`)
+ok('capabilities.contract_version_passes_through',
+  planCaps.contractVersion === 7 && reviewCaps.contractVersion === 7,
+  `plan=${planCaps.contractVersion} review=${reviewCaps.contractVersion}`)
+const again = resolveCapabilities({ role: 'editor', contract: { status: 'in_progress', version: 7 } })
+ok('capabilities.deterministic',
+  JSON.stringify(again.tools) === JSON.stringify(workCaps.tools) &&
+  JSON.stringify(again.capabilities) === JSON.stringify(workCaps.capabilities),
+  again.tools.join(','))
+
+// Ohne Job keine Phase: Rolle allein entscheidet, wie bisher.
+let denied = null
+try {
+  await execTool('list_dir', {}, { role: 'editor', jobId: 'job-cap-review', workspaceRoot: ROOT })
+} catch (error) { denied = error }
+ok('capabilities.missing_job_defaults_to_work',
+  denied !== null && denied.code !== 'capability_denied',
+  denied ? denied.code || '-' : 'kein Fehler')
+
+// Mit Job-Contract: `planned` ist Plan, Testen faellt aus der Menge.
+const { run: runSql } = await import('../lib/db.mjs')
+runSql("INSERT OR REPLACE INTO jobs(id, role, task, state, created_at, contract) VALUES ('job-cap-review', 'test-agent', 'Capability-Phase', 'running', ?, ?)",
+  new Date().toISOString(), JSON.stringify({ status: 'planned', version: 4 }))
+let phaseDenied = null
+try {
+  await execTool('run_test', { suite: 'node-check', path: 'factory/test/tool-calls.mjs' }, { role: 'test-agent', jobId: 'job-cap-review', workspaceRoot: ROOT })
+} catch (error) { phaseDenied = error }
+ok('capabilities.server_denies_by_phase',
+  phaseDenied?.code === 'capability_denied' && /Phase plan/.test(phaseDenied.message),
+  phaseDenied ? `${phaseDenied.code}: ${phaseDenied.message.slice(0, 60)}` : 'kein Fehler')
+
+// Phasenwechsel am selben Job: in_progress gibt das Werkzeug wieder frei.
+runSql("UPDATE jobs SET contract = ? WHERE id = 'job-cap-review'", JSON.stringify({ status: 'in_progress', version: 4 }))
+let phaseAllowed = null
+try {
+  phaseAllowed = await execTool('run_test', { suite: 'node-check', path: 'factory/test/tool-calls.mjs' }, { role: 'test-agent', jobId: 'job-cap-review', workspaceRoot: ROOT })
+} catch (error) { phaseAllowed = error }
+ok('capabilities.phase_change_regrants_tool',
+  phaseAllowed !== null && phaseAllowed.code !== 'capability_denied',
+  phaseAllowed?.code || JSON.stringify(phaseAllowed)?.slice(0, 60))
+
+const deniedEvents = Number(get(
+  "SELECT count(*) AS n FROM events WHERE type = 'capability.denied' AND data LIKE '%job-cap-review%'",
+)?.n ?? 0)
+ok('capabilities.denial_is_a_runtime_event', deniedEvents >= 1, `events=${deniedEvents}`)
+
+let allowedReached = null
+try {
+  await execTool('write_file', {}, { role: 'editor', workspaceRoot: ROOT })
+} catch (error) { allowedReached = error }
+ok('capabilities.inside_set_reaches_handler',
+  allowedReached !== null && allowedReached.code !== 'capability_denied',
+  allowedReached ? allowedReached.code || allowedReached.message.slice(0, 40) : 'kein Fehler')
+
+
+
+// --- 4. Stufen-Messung: Werkzeug-Stufe als echtes Runtime-Event ------------
+const stageMessages = []
+await runToolCalls([call('call-stage', 'list_dir', JSON.stringify({ path: 'factory/lib' }))], {
+  messages: stageMessages, role: 'editor', jobId: 'job-stage-test', sessionId: 'session-stage-test', workspaceRoot: ROOT,
+})
+const stageRows = []
+for (let i = 1; i <= 20; i += 1) {
+  const row = get("SELECT data FROM events WHERE type = 'stage.timing' ORDER BY seq DESC LIMIT 1 OFFSET ?", i - 1)
+  if (!row) break
+  try { stageRows.push(JSON.parse(row.data)) } catch {}
+}
+const stageData = stageRows.find((row) => row.jobId === 'job-stage-test') || null
+ok('stages.tool_stage_emitted',
+  stageData?.stage === 'tool' && typeof stageData.ms === 'number' && stageData.ms >= 0 && stageData.tool === 'list_dir' && stageData.ok === true,
+  stageData ? `${stageData.stage} ${stageData.ms}ms ${stageData.tool}` : 'kein Event')
+ok('stages.correlated_to_job_and_session',
+  stageData?.jobId === 'job-stage-test' && stageData?.sessionId === 'session-stage-test',
+  `${stageData?.jobId}/${stageData?.sessionId}`)
 
 console.log(`${failed ? 'FAIL' : 'PASS'}  toolCalls (${checks} Pruefungen, ${failed} Fehler)`)
 closeDb()
