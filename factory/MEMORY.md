@@ -1,2 +1,2 @@
 - [Benutzerprofil](memory/user-profile.md) — Wer der Nutzer ist, Rolle, Arbeitsweise, Präferenzen (Sprache, Preflight, Commits, Paketgröße, Entscheidungen)
-- [Kompressionsarchiv](kompression/README.md) — historisches WWA-/Raylib-Archiv, **kein** Agent-Factory-Memory; Bewertung und kuratierte Auswahl dort lesen
+- Das historische WWA-/Raylib-Kompressionsarchiv wurde am 2026-12-08 aus dem Repo entfernt; es war kein Agent-Factory-Memory.
