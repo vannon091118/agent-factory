@@ -426,7 +426,7 @@ npm run test:e2e                      # kontrollierter Browser-E2E-Lauf
 npm run test:deep:e2e                 # Tiefenabnahme mit ausdrücklich zugeschaltetem E2E
 npm run test:hooks                    # Rollen, Pfade, Werkzeuge und Guards
 npm run test:paths                    # absolute und interne Pfadgrenzen
-npm run test:workspaces               # Workspace-Registry, Duplikate und Browse-Auth (31)
+npm run test:workspaces               # Workspace-Registry, Duplikate und Browse-Auth (33)
 npm run test:routing                  # Router, Matrix, Persistenz und Live-Pfad
 npm run test:models                   # Modell-Pool, Katalog, Auswahl und Gewicht
 npm run test:models:ui                # Modell-Drawer im DOM-Shim gegen Daemon und Stub
@@ -457,7 +457,7 @@ npm run hooks:install                 # lokalen Pre-Push-Hook aktivieren
 
 `npm test` fährt die Suiten mit `gate: true` aus `factory/test/suites.mjs`. Der Gate-Runner verwendet einen begrenzten Worker-Pool und benennt Zeitüberschreitungen als Fehler. Was nicht Teil des Gates ist, wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
 
-`npm run test:deep` führt die ausführlichere native Tiefenabnahme aus. Die Workspace-Registry-Suite mit ihren 31 Checks ist dort als Deep-Teil registriert; das schnelle `npm test` bleibt unverändert. Browser-E2E ist davon getrennt und läuft über `npm run test:e2e`; mit `npm run test:deep:e2e` wird es ausdrücklich in die Tiefenabnahme aufgenommen. Docker-Nutzerfälle benötigen eine verfügbare Docker-Umgebung. Der Gewichts-Benchmark ist eine echte Probe und kein rein synthetischer Test. Die Messzahlen in `docs/audits/testkette/metrics.json` bleiben der dokumentierte Lauf vom 07.12.2026; der neue Deep-Teil verändert diesen historischen Lauf nicht.
+`npm run test:deep` führt die ausführlichere native Tiefenabnahme aus. Die Workspace-Registry-Suite mit ihren 33 Checks ist dort als Deep-Teil registriert; das schnelle `npm test` bleibt unverändert. Browser-E2E ist davon getrennt und läuft über `npm run test:e2e`; mit `npm run test:deep:e2e` wird es ausdrücklich in die Tiefenabnahme aufgenommen. Docker-Nutzerfälle benötigen eine verfügbare Docker-Umgebung. Der Gewichts-Benchmark ist eine echte Probe und kein rein synthetischer Test. Die Messzahlen in `docs/audits/testkette/metrics.json` bleiben der dokumentierte Lauf vom 07.12.2026; der neue Deep-Teil verändert diesen historischen Lauf nicht.
 
 > **Szene 05 · Das große Wort mit D**
 >

@@ -152,7 +152,8 @@ const expectedMisses = new Set()
 // Kind laesst die Enkel weiterlaufen und im Parallelmodus einen Lock
 // (Port 7814, gemeinsame Temp-Wurzel) besetzen. Auf POSIX laeuft deshalb jede
 // Suite als Leiter einer eigenen Prozessgruppe (`detached`), die als Ganzes
-// beendet wird. Windows kennt keine negativen PIDs und bleibt beim Einzelkill.
+// beendet wird. Windows kennt keine negativen PIDs; dort beendet `taskkill /T`
+// den Baum, sonst bleiben Daemon und Stub nach einem Timeout auf ihren Ports.
 const POSIX = process.platform !== 'win32'
 const children = new Set()
 function killTree(child) {
@@ -162,6 +163,9 @@ function killTree(child) {
       process.kill(-child.pid, 'SIGKILL')
       return
     } catch {}
+  } else {
+    const killed = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
+    if (killed.status === 0) return
   }
   child.kill('SIGKILL')
 }

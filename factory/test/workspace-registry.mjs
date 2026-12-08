@@ -11,16 +11,18 @@ const here = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(here, '../..')
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'factory-workspaces-'))
 const envDir = path.join(work, 'env')
+const roDir = path.join(work, 'readonly')
 const regDir = path.join(work, 'registry')
 const writeDir = path.join(work, 'writable')
 const childDir = path.join(regDir, 'unterordner')
 fs.mkdirSync(envDir, { recursive: true })
+fs.mkdirSync(roDir, { recursive: true })
 fs.mkdirSync(childDir, { recursive: true })
 fs.mkdirSync(writeDir, { recursive: true })
 fs.writeFileSync(path.join(regDir, 'notiz.txt'), 'kein Verzeichnis\n')
 
 process.env.FACTORY_DB = path.join(work, 'factory.db')
-process.env.FACTORY_WORKSPACES = `Env=${envDir}|rw;Data=${path.join(ROOT, 'factory', 'data')}|rw`
+process.env.FACTORY_WORKSPACES = `Env=${envDir}|rw;Ro=${roDir};Data=${path.join(ROOT, 'factory', 'data')}|rw`
 
 const {
   browseWorkspaceDirectories,
@@ -56,6 +58,12 @@ ok('env_entry_visible', Boolean(envEntry) && envEntry.source === 'env' && envEnt
 ok('env_entry_has_no_root', envEntry && !('root' in envEntry) && !('path' in envEntry))
 const protectedEnv = listWorkspaces().find((entry) => entry.id === 'Data')
 ok('env_protected_root_inactive', protectedEnv?.available === false && protectedEnv.reason === 'geschuetzt')
+const roEntry = listWorkspaces().find((entry) => entry.id === 'Ro')
+ok('env_read_only_without_mountinfo',
+  fs.existsSync('/proc/self/mountinfo')
+    ? roEntry?.available === false && roEntry.reason === 'nicht_read_only'
+    : roEntry?.available === true && roEntry.readOnly === true,
+  JSON.stringify(roEntry))
 
 ok('confirm_required', throws(() => registerWorkspace({ name: 'Reg', path: regDir }), /bestaetigt/))
 ok('relative_path_rejected', throws(() => registerWorkspace({ name: 'Reg', path: 'registry', confirm: true }), /absolut/))
@@ -63,6 +71,10 @@ ok('missing_path_is_not_leaked',
   throws(() => registerWorkspace({ name: 'Reg', path: path.join(work, 'fehlt-geheim'), confirm: true }), /nicht erreichbar/) &&
   !listWorkspaces().some((entry) => entry.id === 'Reg'))
 ok('file_is_not_a_workspace', throws(() => registerWorkspace({ name: 'Reg', path: path.join(regDir, 'notiz.txt'), confirm: true }), /kein Verzeichnis/))
+ok('writable_protected_path_rejected',
+  throws(() => registerWorkspace({
+    name: 'UIWritable', path: path.join(ROOT, 'factory', 'ui'), readOnly: false, confirm: true, confirmWritable: true,
+  }), /schreibgeschuetzt/))
 ok('filesystem_root_rejected', throws(() => registerWorkspace({ name: 'Root', path: path.parse(regDir).root, confirm: true }), /Dateisystemwurzel/))
 ok('protected_internal_path_rejected',
   throws(() => registerWorkspace({ name: 'Data', path: path.join(ROOT, 'factory', 'data'), confirm: true }), /geschuetzter interner Pfad/) &&

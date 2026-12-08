@@ -9,7 +9,7 @@ import path from 'node:path'
 import { promises as fsp, readFileSync, realpathSync, statSync } from 'node:fs'
 import { get, run } from './db.mjs'
 import { nowIso } from './store.mjs'
-import { isAbsoluteProtectedPath } from './paths.mjs'
+import { isAbsoluteProtectedPath, isAbsoluteWriteProtectedPath } from './paths.mjs'
 
 const NAME = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
 const ENTRY_SEPARATOR = /[\n;]/
@@ -129,10 +129,10 @@ function configuredEntries() {
         // konfiguriert. Ein read-only Mount bleibt trotzdem ein Fehler.
         if (readOnlyMount(real) === true) reasonCode = 'read_only'
       } else {
-        // Bei Env-Eintraegen bleibt die bisherige, strenge Regel: ein als
-        // read-only deklarierter Eintrag muss auch als read-only gemountet sein.
-        // Runtime-Workspaces tragen ihre Schreibgrenze dagegen im Job-Kontext.
-        if (readOnlyMount(real) !== true) reasonCode = 'nicht_read_only'
+        // Ein explizit beschreibbarer Mount ist fuer einen read-only-Eintrag
+        // tabu. Windows liefert keine mountinfo (null); dort gilt die logische
+        // readOnly-Grenze im Job-Kontext, nicht ein fehlendes Mount-Flag.
+        if (readOnlyMount(real) === false) reasonCode = 'nicht_read_only'
       }
     }
     entries.push({
@@ -264,6 +264,7 @@ export function registerWorkspace({ name, path: inputPath, readOnly = true, conf
   if (readOnly !== true && readOnly !== false) throw badRequest('readOnly muss boolesch sein', 'readOnly')
   if (readOnly === false) {
     if (confirmWritable !== true) throw badRequest('Schreibzugriff muss separat bestaetigt werden', 'confirmWritable')
+    if (isAbsoluteWriteProtectedPath(real)) throw badRequest('Workspace-Ordner ist schreibgeschuetzt', 'path')
     if (readOnlyMount(real) === true) throw conflict('Workspace-Ordner ist read-only gemountet')
   }
   const current = parseRegistry()

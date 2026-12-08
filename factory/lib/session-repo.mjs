@@ -129,6 +129,27 @@ export function getSession(id) {
   return sessionFromRow(get('SELECT * FROM sessions WHERE id = ?', id))
 }
 
+// Eine Stelle fuer die Arbeitsgrenze. Jeder Job-, Mission- und Scope-Pfad
+// fragt hier, statt den Zustandsvergleich sechsmal unterschiedlich zu
+// formulieren; die Aufrufer behalten nur ihre API-spezifischen Codes.
+export function assertSessionActive(id, {
+  missingCode = 'session_required',
+  missingMessage = 'Session unbekannt',
+  inactiveCode = 'session_closed',
+  closedMessage = 'Session ist geschlossen',
+  archivedMessage = 'Session ist archiviert',
+} = {}) {
+  const session = getSession(String(id || '').trim())
+  if (!session) throw Object.assign(new Error(missingMessage), { code: missingCode })
+  if (session.state !== 'active') {
+    throw Object.assign(
+      new Error(session.state === 'closed' ? closedMessage : archivedMessage),
+      { code: inactiveCode },
+    )
+  }
+  return session
+}
+
 // Schliessen ist seit dem Archiv-Lifecycle dasselbe wie Archivieren. Der alte
 // Zustand 'closed' bleibt lesbar, wird aber nicht mehr neu geschrieben.
 export function closeSession(id) {

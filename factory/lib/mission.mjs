@@ -15,7 +15,7 @@
 //   mission/lock.mjs      das gemeinsame Lock-Singleton
 import { get, run, tx } from './db.mjs'
 import { nowIso, newId } from './store.mjs'
-import { getSession } from './session-repo.mjs'
+import { assertSessionActive } from './session-repo.mjs'
 import { trace } from './trace.mjs'
 import { armSessionRelease } from './release-service.mjs'
 import { isTerminalState } from './domain/hierarchy.mjs'
@@ -53,10 +53,12 @@ export function updateMissionScope(id, input = {}) {
 async function updateMissionScopeInner(id, input = {}) {
   const mission = getMission(id)
   if (!mission) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
-  const scopeSession = getSession(mission.sessionId)
-  if (!scopeSession || scopeSession.state !== 'active') {
-    throw Object.assign(new Error('Session ist nicht aktiv; Scope bleibt unveraendert'), { code: 'session_closed' })
-  }
+  assertSessionActive(mission.sessionId, {
+    missingCode: 'session_closed',
+    missingMessage: 'Session ist nicht aktiv; Scope bleibt unveraendert',
+    closedMessage: 'Session ist nicht aktiv; Scope bleibt unveraendert',
+    archivedMessage: 'Session ist nicht aktiv; Scope bleibt unveraendert',
+  })
   if (!['running', 'blocked'].includes(mission.state)) {
     throw Object.assign(new Error(`Mission ist ${mission.state}; Scope nur waehrend running oder blocked aenderbar`), { code: 'bad_request' })
   }
@@ -124,17 +126,13 @@ async function updateMissionScopeInner(id, input = {}) {
 export async function startMission({ goal, sessionId } = {}) {
   const text = String(goal || '').trim()
   if (!text) throw Object.assign(new Error('Ziel fehlt'), { code: 'invalid_mission' })
-  const session = getSession(String(sessionId || '').trim())
-  if (!session) throw Object.assign(new Error('Mission braucht eine aktive Session'), { code: 'session_required' })
-  // 'archived' ist keine Arbeitsfreigabe. Frueher wurde nur 'closed' geprueft;
-  // dadurch konnte eine archivierte Session eine neue Mission anlegen und
-  // erst beim Job scheitern — als blockierte Mission ohne Job.
-  if (session.state !== 'active') {
-    throw Object.assign(
-      new Error(session.state === 'closed' ? 'Session ist geschlossen' : 'Session ist archiviert'),
-      { code: 'session_closed' },
-    )
-  }
+  // 'archived' ist keine Arbeitsfreigabe. Der Guard sitzt vor dem Insert;
+  // sonst entsteht eine blockierte Mission ohne Job.
+  const session = assertSessionActive(sessionId, {
+    missingMessage: 'Mission braucht eine aktive Session',
+    closedMessage: 'Session ist geschlossen',
+    archivedMessage: 'Session ist archiviert',
+  })
   armSessionRelease(session.id)
   const at = nowIso()
   const mission = {
@@ -187,10 +185,12 @@ export function resumeMission(id, input = {}) {
 async function resumeMissionInner(id, input = {}) {
   const row = get('SELECT * FROM missions WHERE id = ?', String(id || ''))
   if (!row) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
-  const resumeSession = getSession(row.session_id)
-  if (!resumeSession || resumeSession.state !== 'active') {
-    throw Object.assign(new Error('Session ist nicht aktiv; Mission bleibt blockiert'), { code: 'session_closed' })
-  }
+  assertSessionActive(row.session_id, {
+    missingCode: 'session_closed',
+    missingMessage: 'Session ist nicht aktiv; Mission bleibt blockiert',
+    closedMessage: 'Session ist nicht aktiv; Mission bleibt blockiert',
+    archivedMessage: 'Session ist nicht aktiv; Mission bleibt blockiert',
+  })
   if (row.state !== 'blocked') {
     throw Object.assign(new Error(`Mission ist ${row.state}; resume nur aus blocked`), { code: 'bad_request' })
   }

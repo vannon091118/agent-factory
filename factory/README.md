@@ -596,7 +596,9 @@ nachweislich read-only ist. Fehlt diese Nachweisquelle auf dem Host, bleibt der 
 inaktiv, statt still schreibbar zu werden. Mit `|rw` gilt er als explizit schreibbar. Der Default `W`
 wird über `${FACTORY_WORKSPACE_W_DIR:-./workspaces/W}` read-only nach `/workspaces/W`
 gemountet; `E` über `${FACTORY_EDIT_WORKSPACE_DIR:-./workspaces/edit}` schreibbar nach
-`/workspaces/edit` und mit `|rw` registriert.
+`/workspaces/edit` und mit `|rw` registriert. Auf Windows gibt es keine
+`/proc/self/mountinfo`; dort gilt für read-only Env-Einträge die logische
+`readOnly`-Grenze, ein explizit beschreibbarer Mount wird weiterhin abgelehnt.
 
 Die Sidebar öffnet für neue Workspaces einen serverseitigen Ordnerbaum. Auswahl und
 Registrierung sind zwei Schritte: erst Ordner wählen, dann Name und Modus bestätigen.

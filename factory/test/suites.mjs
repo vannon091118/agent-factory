@@ -73,7 +73,7 @@ export const EXPECTED = {
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
-  workspaceRegistry: 31,
+  workspaceRegistry: 33,
   projection: 13,
   performance: 17,
   progression: 27,
