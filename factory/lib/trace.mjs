@@ -8,12 +8,11 @@
 // Producer schreibt die Felder, der Client liest sie. Replay ist Teil des
 // Vertrags (`sinceId`/`since`); Replay und Live duerfen sich ueberschneiden,
 // deshalb dedupliziert der Client ueber `id`.
-import { EventEmitter } from 'node:events'
 import { all } from './db.mjs'
 import { emitEvent, pruneEvents } from './events/emit.mjs'
+import { bus, eventEnvelope } from './events/bus.mjs'
 
-export const bus = new EventEmitter()
-bus.setMaxListeners(0)
+export { bus }
 
 // Steht im `ready`-Frame des Streams, nicht in jedem Ereignis: der Client
 // erfaehrt beim Verbindungsaufbau, welchen Vertrag der Server spricht.
@@ -27,9 +26,7 @@ const REPLAY_MAX = 5000
 let writeFailed = false
 
 // Die eine Form, die `trace`, `tail` und `stream` teilen.
-export function eventEnvelope({ id, t, type, data = {} }) {
-  return { ...(data && typeof data === 'object' ? data : {}), id: Number(id), t: String(t || ''), type: String(type || 'unknown') }
-}
+export { eventEnvelope }
 
 export async function trace(type, data = {}) {
   let ev
@@ -45,9 +42,7 @@ export async function trace(type, data = {}) {
     }
     return null
   }
-  const out = eventEnvelope({ id: ev.id, t: ev.at, type, data })
-  bus.emit('event', out)
-  return out
+  return eventEnvelope({ id: ev.id, t: ev.at, type, data })
 }
 
 export { pruneEvents }

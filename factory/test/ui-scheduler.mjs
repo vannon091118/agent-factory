@@ -186,6 +186,19 @@ ok('scheduler.visibility_no_expired_replay',
   countDuringPause === pauseSteps.length && schedPause.stats().activeCount === 0,
   `pausedSteps=${countDuringPause}, afterResume=${pauseSteps.length}`)
 
+// Replay darf keine Animation ausloesen. Der Filter sitzt im Scheduler
+// selbst, nicht nur im L4-Boot; ein replay:true-Event darf weder enqueued
+// werden noch einen Step erzeugen.
+const replaySteps = []
+const schedReplay = createAnimationScheduler({ studio: makeFakeStudio(), onStep: (s) => replaySteps.push(s) })
+const replayId = schedReplay.enqueueEvent({
+  id: 950, type: 'stage.timing', stage: 'validation', replay: true, jobId: 'replay-job', role: 'editor',
+})
+await new Promise((r) => setTimeout(r, 200))
+ok('scheduler.replay_is_not_animated', replayId === null && replaySteps.length === 0,
+  `id=${replayId} steps=${replaySteps.length}`)
+schedReplay.clear()
+
 // Target-Cancellation
 const schedTarget = createAnimationScheduler({ studio: makeFakeStudio() })
 schedTarget.enqueue({ eventClass: 'job.accepted', role: 'editor', agentId: 'ag-ed' })

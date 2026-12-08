@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto'
 import { run } from '../db.mjs'
 import { nowIso } from '../store.mjs'
+import { bus, eventEnvelope } from './bus.mjs'
 
 // Fachliche Identitaetstraeger, in fester Reihenfolge. Nur vorhandene und
 // nicht-leere Felder gehen ein; die Reihenfolge ist die Kanonisierung.
@@ -117,6 +118,12 @@ export function emitEvent(type, data = {}, options = {}) {
       pruneEvents(id - KEEP)
     } catch {}
   }
+  // Jedes persistierte Event ist auch ein Live-Event. Ein Bus-Listener darf
+  // die bereits geschriebene Zeile nicht rueckgaengig machen; deshalb bleibt
+  // der Broadcast best-effort und die Schreibnaht liefert weiter die Row.
+  try {
+    bus.emit('event', eventEnvelope({ id, t: at, type, data }))
+  } catch {}
   return { id, at, type, data, dedupeKey, correlationId }
 }
 

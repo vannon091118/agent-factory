@@ -34,7 +34,7 @@ import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
 import { extractContract, extractContractResult, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
-import { loadContractCatalog } from './domain/project-contract.mjs'
+import { contractFailureContext, loadContractCatalog } from './domain/project-contract.mjs'
 import { enqueueBatch, enqueue, configureJobQueue } from './job-queue.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
 import { transition } from './domain/transitions.mjs'
@@ -257,19 +257,9 @@ async function runJob(job) {
       contractContext = loadContractCatalog(job.workspaceRoot)
     } catch (error) {
       // Die Fehlerquelle ist der Projektvertrag, nicht der Factory-Fallback.
-      // Sonst behauptet `contract_resolve` bei einem kaputten
-      // `<workspace>/contracts/project.contract.json`, der Fallback sei die
-      // Quelle, und die eigentliche Datei verschwindet aus der Telemetrie.
-      const failedSource = error.source || error.sourcePath || 'contracts/project.contract.json'
-      contractContext = {
-        catalog: state.contractSchema,
-        source: failedSource,
-        schemaVersion: Number(error.schemaVersion ?? state.contractSchema?.version) || 0,
-        fallback: true,
-        error: error.message,
-        errorCode: error.code || 'contract_invalid',
-        errorSource: failedSource,
-      }
+      // Der gemeinsame Helper haelt Quelle, angeforderte Schema-Version und
+      // Fehlercode auch fuer `contract_resolve` zusammen.
+      contractContext = contractFailureContext(error, state.contractSchema)
       await trace('contract.resolve_error', {
         jobId: job.id,
         role: job.role,

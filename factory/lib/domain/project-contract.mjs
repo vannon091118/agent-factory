@@ -170,6 +170,23 @@ function findContractFile(root) {
   return null
 }
 
+// Einheitlicher Fehlerkontext fuer den Orchestrator. Die Quelle ist der
+// tatsaechliche Projektvertrag; der Factory-Katalog bleibt nur der Katalog,
+// mit dem der Job notfalls weiterlaeuft. `schemaVersion` ist die angeforderte
+// Version aus dem Fehler, nicht die Version des Fallbacks.
+export function contractFailureContext(error, fallbackCatalog) {
+  const failedSource = error?.source || error?.sourcePath || 'contracts/project.contract.json'
+  return {
+    catalog: fallbackCatalog,
+    source: failedSource,
+    schemaVersion: Number(error?.schemaVersion ?? fallbackCatalog?.version) || 0,
+    fallback: true,
+    error: error?.message || String(error),
+    errorCode: error?.code || 'contract_invalid',
+    errorSource: failedSource,
+  }
+}
+
 export function loadContractCatalog(workspaceRoot = '.') {
   const root = path.resolve(String(workspaceRoot || '.'))
   if (cache.has(root)) return { ...cache.get(root) }
@@ -192,6 +209,7 @@ export function loadContractCatalog(workspaceRoot = '.') {
       throw Object.assign(new Error(`Contract ${relative}: Schema-Version ${raw.version} ist unbekannt (unterstuetzt: 1, 2)`), {
         code: 'contract_schema_version_unknown',
         source: relative,
+        schemaVersion: Number(raw.version),
       })
     }
     const loaded = { catalog: raw, source: relative, schemaVersion: version, schemaPath: null, fallback: false }
@@ -200,28 +218,42 @@ export function loadContractCatalog(workspaceRoot = '.') {
   }
 
   if (!raw.schema || typeof raw.schema !== 'string') {
-    throw Object.assign(new Error(`Contract ${relative}: Feld schema fehlt`), { code: 'contract_schema_missing', source: relative })
+    throw Object.assign(new Error(`Contract ${relative}: Feld schema fehlt`), {
+      code: 'contract_schema_missing',
+      source: relative,
+      schemaVersion: Number(raw.schemaVersion ?? raw.catalog?.version) || null,
+    })
   }
   const schemaVersion = Number(raw.schemaVersion ?? raw.catalog?.version)
   if (!SUPPORTED_SCHEMA_VERSIONS.has(schemaVersion)) {
     throw Object.assign(new Error(`Contract ${relative}: Schema-Version ${raw.schemaVersion ?? 'fehlt'} ist unbekannt (unterstuetzt: 1, 2)`), {
       code: 'contract_schema_version_unknown',
       source: relative,
+      schemaVersion: Number(raw.schemaVersion ?? raw.catalog?.version) || null,
     })
   }
   const schemaFile = path.resolve(path.dirname(file), raw.schema)
   if (!existsSync(schemaFile)) {
-    throw Object.assign(new Error(`Contract ${relative}: Schema fehlt: ${raw.schema}`), { code: 'contract_schema_missing', source: relative })
+    throw Object.assign(new Error(`Contract ${relative}: Schema fehlt: ${raw.schema}`), {
+      code: 'contract_schema_missing',
+      source: relative,
+      schemaVersion,
+    })
   }
   const schema = readJsonFile(schemaFile)
   if (schema.version !== undefined && Number(schema.version) !== schemaVersion) {
     throw Object.assign(new Error(`Contract ${relative}: schemaVersion ${schemaVersion}, Schema ${schema.version}`), {
       code: 'contract_schema_version_mismatch',
       source: relative,
+      schemaVersion,
     })
   }
   if (!raw.catalog || typeof raw.catalog !== 'object' || Array.isArray(raw.catalog)) {
-    throw Object.assign(new Error(`Contract ${relative}: Feld catalog fehlt (Objekt erwartet)`), { code: 'contract_invalid', source: relative })
+    throw Object.assign(new Error(`Contract ${relative}: Feld catalog fehlt (Objekt erwartet)`), {
+      code: 'contract_invalid',
+      source: relative,
+      schemaVersion,
+    })
   }
   const problem = validateJsonSchema(schema, raw.catalog)
   if (problem) {

@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 123 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 124 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 45 UI-Module unter `factory/ui/*.js`
 (dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 8 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -118,7 +118,7 @@ für den verlorenen Weckruf. Das ist eine Nahtstelle, kein Rückimport der
 Domäne in ihren Aufrufer; `trace` und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 123 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 124 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **18 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -222,30 +222,30 @@ importieren — sonst entstünde ein Zyklus:
 | `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:83` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:86` |
 | `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:87` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1382` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1372` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1399 Zeilen, aufgeteilt in 6 Blöcke:
+1389 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
 | `init()` | 89–180 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
 | `heartbeat()` | 185–210 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob(job)` | 235–1136 | 902 Zeilen Job-Lebenszyklus |
-| `pump()` | 1201–1377 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1382–1384 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1386–1399 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `runJob(job)` | 235–1126 | 892 Zeilen Job-Lebenszyklus |
+| `pump()` | 1191–1367 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1372–1374 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1376–1389 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
 `state.dynamicRoles` (`orchestrator.mjs:52–56`, gesetzt `:94/:96/:97`, gelesen
 `:246/:256`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **37 `await trace(…)`** innerhalb von 235–1136. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **37 `await trace(…)`** innerhalb von 235–1126. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
@@ -282,8 +282,8 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
-1. **Trace-Reihenfolge.** `lib/trace.mjs:34`; 54 Aufrufe in
-   `orchestrator.mjs:235–1136`. Der Trace ist der einzige Zeuge für
+1. **Trace-Reihenfolge.** `lib/trace.mjs:31`; 54 Aufrufe in
+   `orchestrator.mjs:235–1126`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/suites.mjs` bindet `e2e.mjs` über den Eintrag
    `{ key: 'e2e', … }` ein). Umsortieren ist eine
@@ -478,7 +478,7 @@ Katalog gelesen. Der Runtime-Envelope (`role`, `status`, `summary`, `evidence`,
 `resolveError`; unbekannte Version, unbekanntes Schema und ungueltige Daten
 enden in einem eindeutigen Fehler. Fixtures mit zwei Projekten und
 verschiedenen Schema-Versionen: `factory/test/fixtures/contracts/project-a`
-(v1) und `project-b` (v2); `test:contract:plan` 35/35.
+(v1) und `project-b` (v2); `test:contract:plan` 36/36.
 
 ### Reallaeufe mit Provider: 20 je Variante (2026-12-08)
 

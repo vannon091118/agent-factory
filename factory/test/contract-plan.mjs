@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { MISSION_STAGES, promptFor } from '../lib/mission/stages.mjs'
 import { roleTemplate, validateContract } from '../lib/domain/contract.mjs'
-import { clearContractCatalogCache, loadContractCatalog } from '../lib/domain/project-contract.mjs'
+import { clearContractCatalogCache, contractFailureContext, loadContractCatalog } from '../lib/domain/project-contract.mjs'
 
 const schema = JSON.parse(readFileSync(new URL('../contracts/output.json', import.meta.url), 'utf8'))
 const results = []
@@ -133,6 +133,15 @@ clearContractCatalogCache()
 const unknown = contractError('project-unknown-version')
 ok('project_contracts.unknown_version_rejected',
   unknown?.code === 'contract_schema_version_unknown' && /unbekannt/.test(unknown.message), unknown?.message || 'kein Fehler')
+const failure = contractFailureContext(unknown, schema)
+ok('project_contracts.failure_context_names_project_source',
+  failure.fallback === true &&
+  failure.source === unknown?.source &&
+  failure.source.endsWith('project-unknown-version/contracts/project.contract.json') &&
+  failure.schemaVersion === 99 &&
+  failure.errorCode === 'contract_schema_version_unknown' &&
+  /unbekannt/.test(failure.error),
+  `${failure.source} v${failure.schemaVersion} ${failure.errorCode}`)
 const invalid = contractError('project-invalid')
 ok('project_contracts.invalid_catalog_rejected',
   invalid?.code === 'contract_invalid' && /allowedStatus/.test(invalid.message), invalid?.message || 'kein Fehler')

@@ -36,7 +36,7 @@ node factory/benchmark-prompt.mjs --role team-lead --baseline /tmp/base-prompt
 Je Variante 20 **gueltige** Laeufe. Neu: 20/20 `complete`. Basis: 24
 Versuche, davon 23 `complete`; der eine `waiting`-Versuch bleibt in
 `base-attempts.jsonl`, die ersten 20 gueltigen Laeufe stehen in `base.jsonl`.
-`new.jsonl` und `base.jsonl` sind die vollstaendigen Rohlogs; verworfene Versuche stehen in `base-attempts.jsonl`. `prompt-team-lead.txt` ist die unveraenderte Ausgabe des rollenscharfen Prompt-Vergleichs.
+`new.jsonl` und `base.jsonl` sind die vollstaendigen Rohlogs; verworfene Versuche stehen in `base-attempts.jsonl`. `prompt-team-lead.txt` ist die unveraenderte Ausgabe des rollenscharfen Prompt-Vergleichs; `ui-live-stage.png` und `ui-stage-proof.txt` belegen die Live-Animation der neuen Event-Klassen aus einem echten Lauf.
 Laeufe mit `state` ausserhalb `complete`/`complete_with_errors` oder mit
 `failed: true` werden nicht als Messung gezaehlt und sind unten ausgewiesen.
 

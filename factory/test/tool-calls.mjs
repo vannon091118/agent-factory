@@ -262,6 +262,25 @@ ok('stages.correlated_to_job_and_session',
   stageData?.jobId === 'job-stage-test' && stageData?.sessionId === 'session-stage-test',
   `${stageData?.jobId}/${stageData?.sessionId}`)
 
+// Die Stufe muss nicht nur in SQLite stehen, sondern im selben Live-Bus wie
+// `trace` landen. Sonst sieht die UI sie erst als Replay und animiert nie.
+const { emitStage } = await import('../lib/events/emit.mjs')
+const { bus } = await import('../lib/events/bus.mjs')
+const liveEvents = []
+const onLive = (event) => liveEvents.push(event)
+bus.on('event', onLive)
+const liveStage = emitStage('validation', 1.5, { jobId: 'job-bus-test', sessionId: 'session-bus-test', role: 'editor' })
+await new Promise((resolve) => setImmediate(resolve))
+bus.off('event', onLive)
+ok('stages.persisted_stage_is_live_bus_event',
+  liveStage.stage === 'validation' &&
+  liveEvents.length === 1 &&
+  liveEvents[0].type === 'stage.timing' &&
+  liveEvents[0].jobId === 'job-bus-test' &&
+  liveEvents[0].sessionId === 'session-bus-test' &&
+  liveEvents[0].ms === 1.5,
+  `events=${liveEvents.length} type=${liveEvents[0]?.type}`)
+
 // --- 5. Parallele Reads, Write-Barriere und Call-Reihenfolge ----------------
 // Der Executor ist injizierbar, damit der Test Nebenlaeufigkeit messen kann,
 // ohne echte Dateisystem-Latenz zu raten. Produktionspfad bleibt execTool.

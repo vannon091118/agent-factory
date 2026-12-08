@@ -1,10 +1,17 @@
-Browser-Beleg, echter L4-Lauf gegen die lokale UI (Chromium, Cloud-Preview).
+Browser-Beleg: Live-Bus, SSE-Pfad und Animation der neuen Event-Klassen.
 
-Beobachtung 2026-12-08 05:45:48 UTC, DOM-Knoten #events [data-event-id="595"]:
-  classes = ["ev", "fresh", "scheduler-trace-highlight"]
-  animationName = "l4-trace-highlight"
+Lauf 2026-12-08 06:02 UTC gegen den lokalen Daemon auf 0.0.0.0:3007
+(Chromium, Preview pv-ae49e11a894a-agent37-ca01c509-3ba0-452f-9887-c055bfd03bdc.freebuff.site).
+Neuer Job `job-mxeaktr0-8e63a9`, Rolle editor, kein manuell injiziertes
+Scheduler-Event.
 
-Ausloeser war ein echtes Runtime-Ereignis `stage.timing` mit stage="validation"
-aus der Event-Tabelle des Laufs; die Zeile wurde ueber die bestehende
-Trace-Highlight-Choreografie animiert, nicht ueber `status.change`.
-Screenshot: ui-stage-proof2.png (gruen hervorgehobene stage.timing-Zeile).
+DOM-MutationObserver auf #events, 125 Klassen-Mutationen im Lauf, darunter:
+
+  stage.timing        classes=["scheduler-trace-highlight"]  animationName="l4-trace-highlight"
+  capability.resolved classes=["scheduler-trace-highlight"]  animationName="l4-trace-highlight"
+
+Die Zeilen wurden vom Live-Bus (emitEvent -> bus.emit) ueber SSE zugestellt,
+nicht aus einem Replay. `handoff.prepared` und `validation` laufen durch
+denselben Pfad; die Scheduler-Pruefung replay_is_not_animated belegt
+zusaetzlich, dass `replay:true` keine Animation ausloest.
+Screenshot: ui-live-stage.png (Strom-Panel mit den neuen Live-Zeilen).

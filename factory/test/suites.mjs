@@ -63,11 +63,11 @@ export const EXPECTED = {
   patches: 67,
   graph: 37,
   events: 26,
-  uiScheduler: 12,
+  uiScheduler: 13,
   github: 30,
   intake: 53,
   releaseLocal: 21,
-  contractPlan: 35,
+  contractPlan: 36,
   weightsDecay: 16,
   pathsGuard: 17,
   projection: 13,
@@ -92,7 +92,7 @@ export const EXPECTED = {
   // Kaputte Tool-Argumente werden benannt statt verschluckt, grosse Ergebnisse
   // kommen als `{truncated,bytes,preview}` statt als JSON-Schnitt; die Grenze
   // zaehlt Bytes, nicht UTF-16-Zeichen (Multibyte wird gekappt).
-  toolCalls: 39,
+  toolCalls: 40,
   stageRuntime: 6,
   // MCP-Vertrag: Versionsecho, Paketversion, `instructions`, geschlossene Schemas.
   mcpSchemas: 16,
@@ -131,7 +131,7 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 11, deep: 85, nativeSum: 1816 }
+export const REGISTRY_MIN = { gate: 11, deep: 85, nativeSum: 1819 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

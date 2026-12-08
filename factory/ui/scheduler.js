@@ -498,6 +498,9 @@ export function createAnimationScheduler({
 
   const enqueueEvent = (ev) => {
     if (!ev) return null
+    // Replay ist Zustellung, keine neue Handlung. Der Filter sitzt hier und
+    // nicht nur im Boot-Code, damit keine zweite UI ihn vergessen kann.
+    if (ev.replay === true) return null
     return enqueue(classifyRuntimeEvent(ev))
   }
 

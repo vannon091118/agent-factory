@@ -10,7 +10,6 @@ import { WRITE_ROLES } from './domain/hierarchy.mjs'
 import { preToolUse, postToolUse } from './hooks.mjs'
 import { contractOrNull, resolveCapabilities } from './tools/defs.mjs'
 import { phaseForJob } from './tools/job-phase.mjs'
-import { emitEvent } from './events/emit.mjs'
 import { trace } from './trace.mjs'
 
 export { HIERARCHY } from './dispatch.mjs'
@@ -366,22 +365,19 @@ export async function execTool(name, args = {}, context = {}) {
   const actualPhase = jobRow ? phaseForJob(jobRow) : null
   const capability = resolveCapabilities({ role: context.role || '', phase: actualPhase || undefined, contract: jobContract })
   if (!capability.tools.includes(name)) {
+    // Genau ein Event pro Ablehnung. Die fruehere Doppelung aus `trace` plus
+    // `emitEvent` erzeugte zwei Zeilen fuer denselben blockierten Aufruf und
+    // damit zwei UI-Animationen. `trace` schreibt und publiziert jetzt ueber
+    // denselben Bus.
     await trace('capability.denied', {
+      tool: name,
       werkzeug: name,
       role: capability.role || null,
       phase: capability.phase,
       jobId: context.jobId || null,
+      contractVersion: capability.contractVersion,
       erlaubt: capability.tools,
     })
-    {
-      emitEvent('capability.denied', {
-        jobId: context.jobId,
-        tool: name,
-        role: capability.role,
-        phase: capability.phase,
-        contractVersion: capability.contractVersion,
-      }, { correlationId: context.sessionId || context.jobId || `tool:${name}` })
-    }
     throw Object.assign(
       new Error(`Werkzeug ${name} ist fuer Rolle ${capability.role || '-'} in Phase ${capability.phase} nicht freigegeben (${capability.reason})`),
       { code: 'capability_denied', phase: capability.phase, capabilities: capability.tools },
