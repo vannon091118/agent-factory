@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react'
 import { nameFor } from '/ui/cast.js'
 import { Avatar } from './Avatar.jsx'
 import { useStoreSelector } from './useStoreSelector.js'
+import { matchesAllTokensLower, tokenizeQuery } from './panel-logic.js'
 import { VirtualList } from './VirtualList.jsx'
 
 function displayActor(role) {
@@ -31,23 +32,31 @@ export function BoardPanel({ store }) {
     return { all: ordered.length, open, pings, closed }
   }, [ordered])
 
+  // Der Index entsteht einmal pro Board-Änderung, nicht pro Tastendruck.
+  // Er enthält alle Kommentare: ein Forum, das nur die letzten drei Antworten
+  // durchsucht, verliert genau die Entscheidungen, für die man es befragt.
+  const searchIndex = useMemo(() => {
+    const map = new Map()
+    for (const t of ordered) {
+      const parts = [t.title, t.author, nameFor(t.author), ...(t.pings || []).map((p) => p.role)]
+      for (const c of t.comments || []) {
+        parts.push(c.author, nameFor(c.author), c.body)
+      }
+      map.set(t.id, parts.filter(Boolean).join(' ').toLowerCase())
+    }
+    return map
+  }, [ordered])
+
+  const searchTokens = useMemo(() => tokenizeQuery(searchQuery), [searchQuery])
+
   const visibleThreads = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
     return ordered.filter((t) => {
       if (filterMode === 'open' && t.status === 'closed') return false
       if (filterMode === 'closed' && t.status !== 'closed') return false
       if (filterMode === 'pings' && (!t.pings || !t.pings.length)) return false
-      if (!q) return true
-      const hay = [
-        t.title,
-        t.author,
-        nameFor(t.author),
-        ...(t.pings || []).map((p) => p.role),
-        ...(t.comments || []).slice(-3).map((c) => `${c.author} ${c.body}`),
-      ].join(' ').toLowerCase()
-      return hay.includes(q)
+      return matchesAllTokensLower(searchIndex.get(t.id) || '', searchTokens)
     })
-  }, [ordered, filterMode, searchQuery])
+  }, [ordered, filterMode, searchIndex, searchTokens])
 
   const headerBlock = (
     <div className="board-status-wrap">
@@ -94,7 +103,10 @@ export function BoardPanel({ store }) {
     <section className="panel board" id="p-board">
       <div className="phead">
         <h2>Forum</h2>
-        <span className="hint" id="board-count">{ordered.length} Threads · {counts.open} offen</span>
+        <span className="hint" id="board-count">
+          {ordered.length} Threads · {counts.open} offen
+          {searchTokens.length ? ` · ${visibleThreads.length} Treffer` : ''}
+        </span>
       </div>
 
       <div className="board-toolbar">
@@ -123,7 +135,8 @@ export function BoardPanel({ store }) {
             className="board-search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Themen, Rollen oder Text filtern…"
+            placeholder="Titel, Rollen und alle Antworten durchsuchen…"
+            title="Durchsucht Titel, Autoren, Rollen und jeden Kommentar — nicht nur die letzten drei."
             aria-label="Forum durchsuchen"
           />
           {searchQuery ? (

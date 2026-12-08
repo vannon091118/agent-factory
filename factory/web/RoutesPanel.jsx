@@ -21,8 +21,8 @@ export function RoutesPanel({ store }) {
   return (
     <section className="panel routes" id="p-routes">
       <div className="phead">
-        <h2>Pfad-Weber &amp; Siegel</h2>
-        <span className="hint">{routing?.strategy || 'verteilt'} · Atem / Grenze</span>
+        <h2>Routing &amp; Grenzen</h2>
+        <span className="hint">{routing?.strategy || 'verteilt'} · RPM / Grenze</span>
       </div>
       <SmartRouterGraph
         store={store}
@@ -31,7 +31,7 @@ export function RoutesPanel({ store }) {
       />
       <div id="metrics">
         {!metrics ? (
-          <div className="row"><span className="id">Keine Siegelwerte geliefert</span></div>
+          <div className="row"><span className="id">Keine Routing-Werte geliefert</span></div>
         ) : METRIC_LABELS.map(({ key, label, hint }) => {
           const metric = metrics[key] || {}
           const samples = Number(metric.samples || 0)
@@ -47,7 +47,7 @@ export function RoutesPanel({ store }) {
       <div id="keys">
         {keys.length ? keys.map((k) => {
           const ratio = Math.max(0, Math.min(1, k.rpm / Math.max(1, k.learnedLimit)))
-          const detail = `${k.rpm}/${k.learnedLimit} Atem · ${k.latency} ms · ok ${k.ok} · err ${k.err}${k.cooldownMs ? ` · Ruhezeit ${k.cooldownMs} ms` : ''}`
+          const detail = `${k.rpm}/${k.learnedLimit} RPM · ${k.latency} ms · ok ${k.ok} · err ${k.err}${k.cooldownMs ? ` · Ruhezeit ${k.cooldownMs} ms` : ''}`
           return (
             <div key={k.key} className="row" title={detail}>
               <span>
@@ -61,7 +61,7 @@ export function RoutesPanel({ store }) {
           )
         }) : (
           <div className="row">
-            <span className="id">keine Siegel in der Rüstkammer — Gefährten können nicht ausrücken.</span>
+            <span className="id">Keine Schlüssel im Pool — Agenten können nicht starten.</span>
           </div>
         )}
       </div>

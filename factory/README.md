@@ -358,6 +358,13 @@ Der Composer fährt nicht mehr jede Anfrage durch die siebenstufige Mission.
 | `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | Handlung (Verb, auch Imperativ) oder Dateibezug bis 600 Zeichen |
 | `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | > 600 Zeichen, > 5 Zeilen, Codeblock, starkes Wort (Refactor, Migration, Release, Audit …) oder schwaches Wort im Aussagesatz (Plan, Stufen, Agenten …) |
 
+Im React-Leitstand teilen sich Dock und Büro denselben Eingang: beide rufen
+`sendOrchestratorChat`, und `POST /api/intake/preview` liefert das Label
+(„Frage senden“, „Job senden“, „Mission starten“; bei laufendem Orchestrator
+„Nachricht senden“). Eine zweite Mission ist ein eigener, sichtbarer Knopf und
+verlangt bei laufender Mission eine Bestätigung. Ohne gewählte Session legt der
+Intake für Quick/Mission eine an; eine Frage antwortet direkt. Der Chat übernimmt sie, statt in der Gesamtansicht zu bleiben.
+
 Die Antwort enthält `lane` und `reason`; `POST /api/intake/preview` liefert nur
 die Entscheidung für den Badge im Composer. `mode: "chat"|"quick"|"mission"`
 überstimmt die Heuristik, `role: "orchestrator"` erzwingt die Mission

@@ -4,4 +4,8 @@
 # Ersatz: kein Push ohne grünen `npm test`. `test:docs` läuft über das
 # `pretest`-Skript vor jedem `npm test`. Aktivieren mit
 # `npm run hooks:install` (einmalig pro Klon).
+# Git exportiert GIT_DIR/GIT_WORK_TREE an Hooks. Die Release-Tests legen
+# eigene Temp-Repos an und muessen deren .git sehen, nicht das des
+# Push-Repos; sonst sieht der Test den ganzen Baum als geloescht.
+unset GIT_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_COMMON_DIR
 exec npm test
