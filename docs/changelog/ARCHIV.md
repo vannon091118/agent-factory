@@ -18,6 +18,36 @@ unverändert übernommen.
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
 
+## 0.0.10 — 2026-12-08 — Doku-Kanon und Zahlen-CSV
+
+- **Doku-Landkarte:** `docs/DOKU.md` besitzt jetzt die Pflichtreihenfolge,
+  den Lebenszyklus je Dokument und die Regel, dass die Architektur zuletzt
+  kommt und bei Kollisionen der verbindende Zustand gewinnt.
+- **README entlastet:** Einstieg, Geschichte, FAQ und erster Start bleiben;
+  Mechanik, Testmatrix, Betrieb und Grenzen stehen in
+  `docs/SYSTEMBESCHREIBUNG.md`. Das README trägt keine Kennzahlen mehr.
+- **Roadmap:** `docs/ROADMAP.md` definiert Zielbild, Etappen E0–E5, Scope
+  (drin/draußen) und die Versionslinie samt Suffix-Regel.
+- **Todo/Changelog getrennt:** alle abgehakten Punkte sind aus `todo.md`
+  hierher gewandert; `todo.md` führt nur noch offene Arbeit.
+- **Doku-Gate:** `factory/test/docs-kanon.mjs` prüft Pflichtdokumente,
+  README-Budget, FAQ, Changelog-Cut und -Reihenfolge, Versionsmuster,
+  Roadmap-Abschnitte und die Abwesenheit von CI-Behauptungen. Eingebunden in
+  `npm run test:docs` und den direkten `verify.mjs`-Pfad.
+- **Stale Gate-Text:** der PASS-Text der Release-Größen nennt jetzt die
+  geprüften Zahlen statt einer älteren Momentaufnahme.
+- **Keine Workflows:** `.github/workflows/gate.yml` und
+  `skill-progression.yml` sind entfernt. Das Konto führt keine Actions aus;
+  der lokale Gate-Lauf ist der Nachweis.
+- **Bilder statt Textwand:** FAQ und Beleg-Kapitel haben je ein generiertes
+  Banner (`docs/banners/faq.jpg`, `docs/banners/beweis.jpg`); das README
+  erklärt damit visuell, statt die Erklärung als zweite Prosa zu wiederholen.
+- **Zahlen-CSV:** `docs/metrics/factory-metrics.csv` hält 132 Kennzahlen in
+  datierten Spalten; der Pre-Commit-Hook synchronisiert, `metrics:resolve`
+  vereinigt Merge-Konflikte über Zeitstempel zu einer neuen Spalte.
+- **Version angeglichen:** `package.json` und Lockfile tragen die
+  Doku-Version statt der alten `0.2.0`.
+
 ## 0.0.9 — 2026-12-07 — Doku- und Testgate
 
 - Doku-Anker, Modulzählung, Gate-Suiten und Messblock eingeführt; `test:docs`

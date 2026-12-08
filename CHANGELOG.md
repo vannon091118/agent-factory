@@ -18,6 +18,39 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10k — 2026-12-08 — Aufraeumen: tote Kanten statt zweiter Wahrheiten
+
+**Was raus ist**
+
+- **`factory/test/pipeline-run.mjs` entfernt.** Die Datei war weder in
+  `package.json` noch in `suites.mjs` registriert; ihr eigener Kopf sagt
+  „Nicht im Runner und weiterhin ohne Aufrufer“. Ein Test, den kein Runner
+  fährt, ist kein Nachweis, sondern eine Datei mit PASS-Zeilen.
+- **`factory/README.txt` entfernt.** 85 Zeilen Werkbank-README, parallel zu
+  `factory/README.md` gepflegt und dabei stehen geblieben: es nannte weiter
+  `keyWaitMs` 5000 statt 60000. Zwei Wahrheiten zu einer Sache sind eine zu viel.
+- **`patches/` entfernt.** Die drei Einmal-Skripte aus dem Cozy-Runtime-Umbau
+  (06.12.), ihr `kanon.mjs`, der Prompt-Entwurf und eine im Browser gespeicherte
+  HTML-Kopie (`… (1).html`) beschrieben Änderungen an Code, den es so nicht mehr
+  gibt. Die Patch-Engine selbst bleibt unangetastet: sie nimmt JSON-Bundles,
+  keine Node-Skripte.
+
+**Was ausdrücklich stehen bleibt, weil es geprüft wird**
+
+- `docs/audits/testkette/experimente/gate-probe.mjs` ist trotz Ordnername ein
+  Gate: `npm test` und `npm run test:deep` fahren es. Die Messwert-JSONs daneben
+  sind in `parallelsicherheit.md` zitiert.
+- `factory/benchmarks/live-2026-12-08-final/` und `artifacts/ui-review/` sind
+  Belege (Architektur, Audit 4, Changelog), keine Deko.
+- `docs/evidence/` bleibt unangetastet: dort liegt offene Arbeit, nicht Abfall.
+
+**Plattenhygiene ohne Git-Wirkung**
+
+- Drei lokale Schlüssel-Screenshots (1,7 MB) und sieben abgebrochene
+  Test-Temp-Wurzeln (4,5 MB) entfernt; alte Patch-Journale aus
+  `.factory-patch/` gelöscht. Diese Pfade sind ignoriert und waren nie Teil des
+  getrackten Baums.
+
 ## 0.0.10j — 2026-12-08 — Adaptive Gilde, Relation Combo und Härtung
 
 **Adaptive Gilde und Relation Combo**
@@ -207,36 +240,6 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   `npm run test:docker:all` ist eine eigene Abnahme, ohne Daemon `SKIP`.
 - **Todo und Roadmap nachgezogen:** der offene Testlauf nennt Docker nicht mehr
   als fehlende Prüfung; die Roadmap führt Docker als optionale Betriebsart.
-
-## 0.0.10 — 2026-12-08 — Doku-Kanon und Zahlen-CSV
-
-- **Doku-Landkarte:** `docs/DOKU.md` besitzt jetzt die Pflichtreihenfolge,
-  den Lebenszyklus je Dokument und die Regel, dass die Architektur zuletzt
-  kommt und bei Kollisionen der verbindende Zustand gewinnt.
-- **README entlastet:** Einstieg, Geschichte, FAQ und erster Start bleiben;
-  Mechanik, Testmatrix, Betrieb und Grenzen stehen in
-  `docs/SYSTEMBESCHREIBUNG.md`. Das README trägt keine Kennzahlen mehr.
-- **Roadmap:** `docs/ROADMAP.md` definiert Zielbild, Etappen E0–E5, Scope
-  (drin/draußen) und die Versionslinie samt Suffix-Regel.
-- **Todo/Changelog getrennt:** alle abgehakten Punkte sind aus `todo.md`
-  hierher gewandert; `todo.md` führt nur noch offene Arbeit.
-- **Doku-Gate:** `factory/test/docs-kanon.mjs` prüft Pflichtdokumente,
-  README-Budget, FAQ, Changelog-Cut und -Reihenfolge, Versionsmuster,
-  Roadmap-Abschnitte und die Abwesenheit von CI-Behauptungen. Eingebunden in
-  `npm run test:docs` und den direkten `verify.mjs`-Pfad.
-- **Stale Gate-Text:** der PASS-Text der Release-Größen nennt jetzt die
-  geprüften Zahlen statt einer älteren Momentaufnahme.
-- **Keine Workflows:** `.github/workflows/gate.yml` und
-  `skill-progression.yml` sind entfernt. Das Konto führt keine Actions aus;
-  der lokale Gate-Lauf ist der Nachweis.
-- **Bilder statt Textwand:** FAQ und Beleg-Kapitel haben je ein generiertes
-  Banner (`docs/banners/faq.jpg`, `docs/banners/beweis.jpg`); das README
-  erklärt damit visuell, statt die Erklärung als zweite Prosa zu wiederholen.
-- **Zahlen-CSV:** `docs/metrics/factory-metrics.csv` hält 132 Kennzahlen in
-  datierten Spalten; der Pre-Commit-Hook synchronisiert, `metrics:resolve`
-  vereinigt Merge-Konflikte über Zeitstempel zu einer neuen Spalte.
-- **Version angeglichen:** `package.json` und Lockfile tragen die
-  Doku-Version statt der alten `0.2.0`.
 
 ## Nachtrag 2026-12-08 — Integrationsstand und Offenstands-Prüfung
 
