@@ -24,7 +24,7 @@ Blöcke datieren auf den 07.12.2026.
 | `0.0.6` | Skill-Spezialisierungen | Design-/Engine-/QA-/Orchestrator-/Atomizer-/Compressor-Kataloge, Telemetrie, Sanitizer | `npm run test:skills-specialization` — 3/3 auf dem Branch |
 | `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool, `/api/guild` | `npm run test:guild` — 35/35; `test:progression` 27/27 |
 | `0.0.8` | Modularer Server | Routen in `server/routes/*`, Session-/Freigabe-/Contract-/Reasoning-Routen portiert, kein Monolith | Gate und statischer Import-Check auf dem Integrationsbranch |
-| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 361/361 in 41–44 s |
+| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 361/361 in 39–44 s |
 
 > Die Nachweise für `0.0.2` bis `0.0.6` wurden nach dem Integrationsmerge auf
 > dem Branch wiederholt: Session-Lifecycle, Reasoning, Key-Pool,
@@ -45,20 +45,22 @@ Blöcke datieren auf den 07.12.2026.
   `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
   `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
   `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
-  **361/361 PASS in 41–44 s**. Zahlen sind aus diesen Läufen, nicht aus dem WIP.
+  **361/361 PASS in 39–44 s**. Zahlen sind aus diesen Läufen, nicht aus dem WIP.
 - [x] **Doku-Wahrheit nachziehen.** 119 Module, 45 UI-Module, 5 Einstiege;
   Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
-- [ ] **Atomar pushen.** Ein Commit mit vollständigem Body, Identität
-  `VANNON091118 <vannon.fs1993@gmail.com>`, kein PR. Vorher `git status` und
-  `git diff --cached` prüfen; keine Screenshots, keine Secrets.
-- [ ] **Audit und Nachbesserung.** Unabhängiger Audit gegen den
-  Integrationsstand; Findings beheben und den betroffenen Check wiederholen.
+- [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
+  veröffentlicht (`0bfdd40`), ohne PR. WIP-Backup und die alten Feat-/Fix-
+  Branches sind remote und lokal entfernt; es bleiben `main` und der
+  Integrationsbranch.
+- [x] **Audit und Nachbesserung.** Drei unabhängige Audits; Findings zu
+  Session-Token, Hard-Delete, UI-Zustand, Testzahlen und Doku wurden behoben und
+  nachgeprüft. Der letzte Audit hatte keinen Code-Blocker mehr.
 
 ## P0 — Gate-Budget: erledigt
 
 - [x] **Gate unter 60 Sekunden stabil.** Ursache war nicht das Budget, sondern
   die 18-Sekunden-Gilde-Suite im Gate. Sie ist jetzt Tiefenabnahme; das Gate
-  läuft mit vier Workern in **41–44 s**, **361/361 PASS**, ohne `not_run`.
+  läuft mit vier Workern in **39–44 s**, **361/361 PASS**, ohne `not_run`.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
   `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.
