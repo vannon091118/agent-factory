@@ -3,7 +3,7 @@
 import { authHeaders } from '../providers.mjs'
 import { keyValueFor } from '../router.mjs'
 
-export function buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, config }) {
+export function buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, config, reasoningEffort = '' }) {
   return {
     url: `${route.model.baseUrl}/chat/completions`,
     init: {
@@ -22,18 +22,17 @@ export function buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, c
         max_tokens: Number(route.model.capability?.outputReservation) > 0
           ? Math.trunc(Number(route.model.capability.outputReservation))
           : route.model.maxTokens || 8192,
+        // Die Auswahl entscheidet, ob eine Stufe gesetzt wird (`reasoning.mjs`,
+        // abhaengig von `capability.supportsThinking`). Hier wird nur gesendet,
+        // was gesetzt ist: eine Regel, ein Besitzer. Ein zweiter Check an dieser
+        // Stelle hiesse, dass beide Stellen auseinanderlaufen koennen.
+        ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
       }),
       signal: AbortSignal.timeout(Number(config.requestTimeoutMs || 120000)),
     },
   }
 }
 
-// Fehlertexte von Providern werden gekappt, nie vollstaendig in den Trace
-// geschrieben. Ein leerer Body ist ein leerer Body, kein Wurf.
-export async function errorBody(response, max = 300) {
-  const body = await response.text().catch(() => '')
-  return body.slice(0, max)
-}
 
 export function usageTokens(usage) {
   return (usage?.prompt_tokens || 0) + (usage?.completion_tokens || 0)

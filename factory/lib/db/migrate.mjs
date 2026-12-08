@@ -28,6 +28,8 @@ ensureColumn('jobs', 'job_kind TEXT NOT NULL DEFAULT \'work\'')
 ensureColumn('jobs', 'source_job_id TEXT')
 ensureColumn('jobs', 'activated_skills TEXT NOT NULL DEFAULT \'[]\'')
 ensureColumn('jobs', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
+// Gemessene Reasoning-Stufe je Job; leer = unbekannt/nicht unterstuetzt.
+ensureColumn('jobs', 'reasoning_effort TEXT')
 ensureColumn('sessions', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
 ensureColumn('agent_skills', 'triggers TEXT NOT NULL DEFAULT \'[]\'')
 ensureColumn('agent_skills', 'directive TEXT NOT NULL DEFAULT \'\'')

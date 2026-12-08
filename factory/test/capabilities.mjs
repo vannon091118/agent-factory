@@ -50,7 +50,17 @@ try {
   ok('capability.no_infinity', Number.isFinite(capability.maxInputTokens) && Number.isFinite(capability.maxOutputTokens) && Number.isFinite(capability.contextWindow))
   ok('capability.source_trust', capability.source === 'factory/providers/index.json' && capability.trust === 'declared' && capability.profileVersion === 1, `${capability.source}/${capability.trust}/v${capability.profileVersion}`)
   ok('capability.expiry_visible', capability.expiresAt === '2027-01-04T00:00:00.000Z' && capability.expired === false)
-  ok('capability.unknown_fields_visible', capability.supportsThinking === null && capability.unknownFields.includes('supportsThinking') && capability.tokenizer === 'unknown', capability.unknownFields.join(','))
+  // Der Katalog deklariert fuer dieses Modell `supportsThinking` und die
+  // erlaubten Stufen (NVIDIA-NIM-Referenz). Unbekannte bleiben sichtbar — hier
+  // der Tokenizer. Eine Deklaration ist kein Raten: sie steht in der Datei.
+  ok('capability.declared_thinking_visible',
+    capability.supportsThinking === true &&
+      (capability.reasoningEfforts || []).join(',') === 'none,low,high' &&
+      !capability.unknownFields.includes('supportsThinking'),
+    JSON.stringify({ thinking: capability.supportsThinking, efforts: capability.reasoningEfforts }))
+  ok('capability.unknown_fields_visible',
+    capability.tokenizer === 'unknown' && capability.unknownFields.includes('tokenizer'),
+    capability.unknownFields.join(','))
 
   const model = providerModel(nvidia, 'nvidia/nemotron-3.5-super-vl-120b-a12b', {}, false)
   ok('capability.provider_model_wired', model.capability?.contextWindow === capability.contextWindow && model.maxInputTokens === capability.maxInputTokens && model.maxTokens === 8192, JSON.stringify({ maxTokens: model.maxTokens, maxInput: model.maxInputTokens }))

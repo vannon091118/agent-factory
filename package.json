@@ -66,6 +66,7 @@
     "test:hooks": "node factory/test/hooks.mjs",
     "test:sessions": "node factory/test/capabilities.mjs && node factory/test/sessions.mjs && node factory/test/session-api.mjs",
     "test:progression": "node factory/test/progression.mjs",
+    "test:reasoning": "node factory/test/reasoning.mjs",
     "test:hierarchy": "node factory/test/hierarchy.mjs",
     "test:domain": "node factory/test/domain.mjs",
     "test:release": "node factory/test/releases.mjs",

@@ -233,7 +233,7 @@ export async function pickKey(limit, providerId = activeProviderId()) {
   return chosen
 }
 
-export async function observe(providerId, index, { status, ms, limit, tokens }) {
+export async function observe(providerId, index, { status, ms, limit, tokens, park = true }) {
   const m = memory(limit, providerId)
   const s = m.keys[keyId(providerId, index)]
   if (!s) return
@@ -256,7 +256,10 @@ export async function observe(providerId, index, { status, ms, limit, tokens }) 
     if (s.rpm.length >= s.learnedLimit) s.learnedLimit += 1
   } else {
     s.err += 1
-    s.cooldownUntil = now + 1500
+    // Ein 5xx ist ein Provider-Fehler, kein Key-Problem: `park: false` laesst den
+    // Key sofort wieder zu, damit der Aufrufer wirklich erneut senden kann statt
+    // in Cooldown zu laufen und dieselbe Ablehnung dreimal zu zaehlen.
+    if (park) s.cooldownUntil = now + 1500
   }
   persist(keyId(providerId, index), s, status === 429)
 }

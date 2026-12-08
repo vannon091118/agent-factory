@@ -231,6 +231,18 @@ Der Router bewertet Aufgabenklasse, Modellfähigkeiten, Kontextgröße, Auslastu
 
 Die Scores werden aus dem **Job-Ledger** abgeleitet. Ein Provider-Versuch ohne fertigen Job zählt nicht als abgeschlossene Modellleistung. Ein fertiger Job zählt genau einmal für das Modell, das ihn geliefert hat. `contractRejectRate` wird als abgeleitete Kennzahl bereitgestellt; `contractValidity` ist die sechste Dimension des Score-Vektors. Ein ungültiger Contract kann die Route verlassen lassen; der nächste Versuch geht an den nächsten Kandidaten. Ein Formatfehler kann auf einer verbleibenden Route repariert werden, strukturelle Unfähigkeit wird nicht durch endlose Format-Retries kaschiert.
 
+Warum kein Modell geantwortet hat, steht im Fehlercode: `no_key` (nichts konfiguriert), `key_rejected` (401/403 für einen Schlüssel, während kein anderer frei ist — mit Providertext, Provider und Modell), `bad_request` (400/404/422: der Request ist falsch, kein Retry, kein Cooldown), `keys_busy` (RPM-Fenster oder Cooldown voll) und `provider_unavailable` (Netz, 5xx, kein JSON). Alle vier Klassen und ihre Exit-Codes stehen in genau einer Tabelle (`factory/lib/llm/status.mjs`): `llm.mjs` liest daraus die Aktion (rotieren, Limit, sofortiger Fehler, Retry), `job-exit.mjs` das Exit-Mapping. Ein abgelehnter Schlüssel wird nicht als volles Limit gemeldet und umgekehrt. Ein 5xx mit Folgeroute wechselt sofort; ohne Folgeroute wird mit 250 ms Backoff bis zu dreimal **wirklich erneut gesendet** (der Schlüssel wird dabei nicht geparkt), dann `provider_unavailable`. Ein transienter 503 kostet damit keinen Job, und `versuche` zählt Netzanfragen statt Warteschleifen.
+
+### Reasoning-Stufe
+
+Modelle, deren Capability `supportsThinking` belegt, bekommen eine Reasoning-Stufe (`low`, `medium`, `high`) mitgeschickt; bei allen anderen bleibt das Feld leer. **Ist-Stand:** der Katalog deklariert die Capability für `nvidia/nemotron-3.5-super-vl-120b-a12b` (Stufen `none`, `low`, `high`, Quelle NIM-Referenz); dieses Modell bekommt die Stufe mitgeschickt. Für alle anderen Modelle bleibt das Feld leer, bis ein Modell die Capability deklariert oder der Capability-Refresh sie liefert. Ein unbekanntes Feld an einem Modell ohne Support ist ein Providerfehler, keine Qualitätsverbesserung. Leer heisst unbekannt, nicht „kein Denken“.
+
+Der Startwert ist eine Heuristik aus Rolle, Aufgabenklasse, Aufgabentext und Job-Form. Sie wird erst überstimmt, wenn der Job-Ledger für dieselbe Aufgabenklasse, dasselbe Modell und dieselbe Stufe genug abgeschlossene Jobs hat. Die Stichprobe besteht ausschliesslich aus terminalen Jobs: ein laufender Job hat die Stufe schon gesetzt, aber noch kein Ergebnis, und würde sonst die Stufe, die er gerade benutzt, mit Qualität 0 belasten. Kostet eine hohe Stufe messbar mehr Tokens, ohne bessere Qualität zu liefern, fällt die Wahl zurück.
+
+Nennt die Capability erlaubte Stufen (`reasoningEfforts`), wird die Wahl auf den nächsten erlaubten kleineren Wert abgebildet. NVIDIA führt für mehrere Modelle `none|low|high`; `medium` wäre dort ein abgelehnter Request, kein Qualitätsgewinn.
+
+Die tatsächlich gesendete Stufe steht an `jobs.reasoning_effort`. Sie ist der einzige Beleg, den der Ledger später vergleichen kann.
+
 ### Key-Pools, Limits und Fallback
 
 Provider-Key-Variablen akzeptieren kommagetrennte Listen. Bei mehreren Keys berücksichtigt die Auswahl die Calls im gleitenden Zeitfenster und die Latenz. Keys am RPM- oder Inflight-Limit sowie Keys im Cooldown werden nicht neu belegt. Ein einzelner laufender Call schließt einen Key nicht grundsätzlich aus.

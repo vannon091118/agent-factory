@@ -4,6 +4,80 @@ Stand: 2026-12-07. Dieses Dokument führt **offene** Arbeit und den aktuellen
 Stand. Abgeschlossene Aufträge, Belege und die Chronologie stehen in
 [`MILESTONES.md`](MILESTONES.md) — Archiv, keine Aufgabenliste.
 
+- [x] **Eine Status→Aktion-Tabelle als Besitzer.** Neu:
+  `factory/lib/llm/status.mjs` — Status → `{ code, action, park, retry, exit }`
+  (`rotate`/`limit`/`fail`/`retry`) plus `CODE_EXITS` und `exitForCode`.
+  `llm.mjs` liest die Aktion (keine `status === 401`-Literale, keine
+  `>= 500`-Rechnung mehr), `job-exit.mjs` nur noch `exitForCode`.
+  `factory/test/status-table.mjs` (20 Prüfungen) hält die Werte fest **und**
+  schlägt fehl, wenn Statusliterale oder ein eigenes Exit-Mapping zurückkehren.
+- [x] **Exit-Zahlen nur einmal:** `JOB_EXIT` leitet 3, 89, 90, 91, 93 und 94 aus
+  `CODE_EXITS` ab, `lastHttpStatus` ist gelöscht (zweite Entscheidungsstelle),
+  4xx gilt als Bereich (418 → 89, nicht 99). Prüfungen: `guard.job_exit_derives_numbers`,
+  `guard.job_exit_has_no_http_literals` (status-table 20).
+- [x] **Retry-Policy gehört jetzt der Tabelle.** `maxAttempts`, `backoffMs`,
+  `waitOnce` stehen in `status.mjs` (`attemptBudget()` für „ein Umlauf je
+  Schlüssel“); `llm.mjs` hat **einen** Zähler je Fehlercode statt
+  `transportFailures`/`limitFailures`, und die Zahlen 3/250/150 stehen dort nicht
+  mehr. Ein Netzfehler und ein kaputter Body parken den Schlüssel nicht mehr —
+  vorher kostete ein Schluckauf zwei von drei Versuchen. Prüfungen:
+  `status.retry_policy_in_table`, `status.attempt_budget_per_key` (status-table 22),
+  `llmBudget.transport_retry_bounded` (requests=3).
+- [x] **Nicht-HTTP endet nicht mehr als 4xx:** 302 → `unexpected`/Exit 99, 418 →
+  `bad_request`/89 — im echten Aufrufpfad geprüft (`auth.302_is_unexpected`,
+  `auth.418_is_bad_request`, llmAuth 18).
+- [x] **Test-Harness statt Klon:** `factory/test/harness.mjs` mit
+  `createRunner()` (Zähler, Format, Exit-Code); `exit-codes` und `status-table`
+  nutzen es. Bilanzzeilen beginnen mit `OK`, damit `verify.mjs` sie nicht als
+  Prüfung mitzählt (vorher zählte jede Suite eine Phantom-Prüfung).
+- [x] **Registry-Sollwert nur noch an einer Stelle.** `REGISTRY_MIN` steht in
+  `factory/test/suites.mjs`; `verify.mjs` liest ihn, statt eine zweite Zahl zu
+  pflegen. Eine legitime Erwartungsänderung fasst eine Datei an.
+- [x] **`keysBusy` ist kein toter Export mehr:** der 429-Pfad wirft ihn, wenn
+  kein Schlüssel mehr frei wird — vorher endete ein Limit nach drei Umläufen
+  als `provider_unavailable (rpm_limit)`.
+
+## WIP: Strategie 1–6 (externer Entwurf, am Baum geprüft)
+
+Der Entwurf („Agent Factory: Bestandsaufnahme und Umsetzungsstrategie 1 bis 6“,
+Stand `7691541`) ist als Landkarte brauchbar, als Auftrag **nicht**: sechs neue
+Schichten, davon fünf parallel zu vorhandenen Wahrheiten.
+
+### Geprüft und bestätigt
+
+- **Dedupe-Bug in `dispatch.mjs` ist echt und behoben.** Der lokale Schlüssel in
+  `planEntries()` war `role + task + replacesJobId` — ohne `context`, während der
+  persistente Schlüssel den Kontext hasht. Zwei Einträge desselben Batches mit
+  gleichem Task-Text, aber verschiedenen Dateien fielen zusammen. Jetzt nutzt der
+  lokale Schlüssel `dedupeKeyFor()`: eine Identität, zwei Verwendungen. Prüfung
+  `dispatch.batch_context_is_identity` (jobContract 18).
+- **`MAX_CHILDREN = 12`** existiert (`dispatch.mjs:13`, zwei Prüfstellen) — korrekt
+  beschrieben; er ist Transaktionsschutz (`childCount + pending > 12`), kein
+  Parallelitätsdeckel.
+- **`weighting.mjs` hat Metriken ohne Consumer** (`errorPressure`,
+  `contractRetries`, `consumer: null`) — korrekt; die übrigen Eskalationsmetriken
+  haben `report-weights` als Consumer.
+- **Missionsmodule** tragen die genannten Dateien (`mission/plan|advance|gate|stages`,
+  `orchestrator/manager|scheduler|heartbeat|recovery`).
+
+### Abgelehnt als eigener Batch (Parallelsystem-Risiko)
+
+`WorkIntent`, `Rollenmanifest`, `JobTreeSnapshot`/`ResultBundle`, `Project
+Lens`/Projektzustand, `Drift Engine`, Teamplaner: jede dieser Ebenen wäre eine
+**zweite** Wahrheit neben `intake/classify`, `hierarchy`, `job-ledger`,
+`session-notes`, `escalations`. Der Entwurf sagt selbst „nicht speichern, wenn eine
+Quelle existiert“ — dann darf zuerst nur **verbunden** werden, nicht neu gespeichert.
+
+### Reihenfolge, die folgt (wenn beauftragt)
+
+1. 1A erledigt (Dedupe + Regression).
+2. `JobTreeSnapshot` **als Lese-Funktion** über den vorhandenen Ledger — ohne neue
+   Tabelle, mit identischen Regeln für Manager und Gate.
+3. Rollen-Metadaten **ableiten** (eine Funktion über `hierarchy` +
+   `routing-policy` + `stages`), nicht als Manifestdatei pflegen.
+4. Erst danach Projektzustand (aus Sessions/Notes/Missionen) und Drift als
+   optionale Auswertung — beides nur mit Beleg und Herkunft.
+
 ## Orchestrator-Lauf 2026-12-07
 
 Stand: HEAD `cb4deaa` = `origin/main` (Branch `freebuff/f2ead217c88aa210fef5ad14`).
@@ -240,6 +314,244 @@ Exit 0) und im Tiefenlauf registriert.
   Messlog). Einzeln ausgeführt ist `rotation-429.mjs` dagegen nur ein
   Fallmodul — daraus kam die falsche Aussage. Sichtbarkeit: erledigt ohne
   Code-Änderung.
+
+### PR #60 geprüft — BLOCK, sechs Themen in einem Commit (07.12.2026)
+
+Bericht: `docs/audits/pr/60-review.md` (Belege, Merge-Test, zwei Gate-Läufe).
+
+- [x] **Befund belegt: der PR ist nicht mergebar.** `mergeable: false`,
+  `mergeStateStatus: DIRTY`, `rebaseable: false`; Branchpunkt `7af6a4c`,
+  `main` ist 13 Commits weiter. Acht Konfliktdateien im echten `merge-tree`.
+- [x] **Befund belegt: gegen `main` löscht der PR 33 Pfade.** Elf Skill-Module,
+  sechs Server-Routenmodule, zwei UI-Module, sechs Testdateien,
+  `.github/workflows/gate.yml`, die CI-Blocker-Doku und fünf Charakter-Banner.
+  `factory/lib/skills.mjs` 68 → 2.038 Zeilen, `server.mjs` zurück zum Monolithen.
+- [x] **Befund belegt: 21 Tiefen-Suiten fallen aus der Registry**, Tiefenlauf
+  75 → 54 Teile. Gate bleibt grün (nur 13 `gate: true`-Suiten plus Selbsttest,
+  419/419), weil der
+  Verlust den Tiefenlauf trifft. `main` ist 353/353 grün — beide grün, beide
+  unterschiedlich viel geprüft.
+- [x] **Befund belegt: sechs `llm.mjs`-Reparaturen werden zurückgenommen**
+  (`promptBytesOf`, `MAX_TRANSPORT_FAILURES`/`provider_unavailable`,
+  `lastRequestBytes`, Tool-Ergebnis-Prüfung vor `FINAL_PROMPT`, Route-0-Budget,
+  429-Index-Guard). `llm-budget.mjs` wird im selben Commit gelöscht.
+- [ ] **Offen (B4): Terminal-Freigabe hängt am 2-Token-Präfix.**
+  `commandKey()` (`factory/lib/factory-tool.mjs:37-47`) + `findGrant` über
+  `command_key`; Ausführung über `/bin/sh -lc`. Eine Dauerfreigabe für
+  `npm test` deckt auch `npm test; curl … | sh` ab. Test fehlt.
+- [ ] **Offen (B5): `safeEnv()` ist eine Blacklist.** `DATABASE_URL`,
+  `FACTORY_*`, Proxy-Variablen erbt der Shellprozess.
+- [ ] **Offen (B6): kein Gate auf dem Merge-Ergebnis.** Hätte #60 ohne
+  Diff-Lesen gestoppt.
+- [x] **Erledigt (B7): Registry-Wächter in `verify.mjs`.** `REGISTRY_FLOOR`
+  = 13 Gate- / 76 Tiefen-Teile (gemessen 07.12.2026: 79 native Suiten, davon
+  13 mit `gate: true`; 66 Tiefen-Suiten + 9 Rotationsfälle + 1) gegen
+  `NATIVE_SUITES` plus Rotationsfälle. Eine
+  Suite, die aus der Registry verschwindet, ist jetzt ein `FAIL` statt einer
+  stillen Umfangsverkleinerung.
+- [ ] **Zu retten (B3a): Push-Verifikation aus `release/git.mjs`.** `ls-remote`
+  gegen `HEAD` nach dem Push — die stärkste Änderung im PR, eigener kleiner PR.
+
+### Live-Abnahme 07.12.2026: echte Provider-Keys im Spiel
+
+Zwei Secrets lagen in der Umgebung (`Agnes`, `Nvidia`). Ergebnis, gemessen:
+
+- [x] **E2E-Suite `npm run test:e2e`: 80/80, Exit 0.** Sie fährt den Stub-Provider
+  (`provider.agnes`, `mcp.tools_call`, `worker.parallel`, `db.crash_recovery` …);
+  Keys braucht sie nicht. `EXPECTED.e2e = 80` stimmt.
+- [ ] **Offen (U1): die zwei Browser-Teile bleiben hier rot.** `npx playwright
+  install chromium` läuft durch (120 MiB), der Start scheitert aber an fehlenden
+  Shared Libraries (`sudo: no new privileges` → keine root-Installation möglich).
+  Betroffen: `responsive.chromium` und `release.api.lauf`. Die Probe in
+  `verify.mjs` startet das Binary jetzt einmal (`--version`) statt nur
+  `existsSync` zu fragen: nach dem Download ist der Tiefenlauf wieder
+  `pass_with_environment_gaps` statt hart rot — und das ist der ehrliche Zustand.
+- [x] **NVIDIA ohne Thinking-Capability:** echter
+  `POST https://integrate.api.nvidia.com/v1/chat/completions` → **200**, Body
+  **ohne** `reasoning_effort`. Das Feld bleibt aus, wie gebaut.
+- [x] **NVIDIA mit `supportsThinking: true`:** → **200**, Body **mit**
+  `reasoning_effort: "low"` (Rolle `assistant` → Heuristik low). Der Provider
+  akzeptiert das Feld, kein 400.
+- [x] **Kein toter Key: falscher Provider.** Gemessen am 08.12.2026 mit den
+  Secrets aus den Projektsettings: `Nvidia` (`nvapi-…`) → NVIDIA **200**.
+  `Agnes` (`sk-or-v1-…`) → gegen `agnes` **401 `Invalid token`**, aber gegen
+  OpenRouter **200**: `GET https://openrouter.ai/api/v1/key` bestaetigt den Key,
+  und `chat()` mit `OPENROUTER_API_KEY` liefert `nvidia/nemotron-3.5-lightning:free`
+  mit Antwort "OK". Der Wert ist also gueltig — er gehoert zu OpenRouter, nicht
+  zu `agnes`. Abhilfe ist eine Umbenennung des Secrets in `OPENROUTER_API_KEY`,
+  keine Key-Erneuerung. Die alte Aussage "Key tot" war falsch.
+- [x] **Alias-Reparatur (Ursache der alten "Key tot"-Lesart).** Der Router las
+  nur die Namen aus `keyEnv` (`NVIDIA_API_KEY`, `AGNES_API_KEY`); Secrets heissen
+  in den Projektsettings aber `Nvidia`/`Agnes`. Ergebnis: `no_key`, obwohl ein
+  Key lag. `providerKeys` liest den Alias jetzt — **nur** aus `process.env`, nie
+  aus `.env`/Overlay, damit ein Tippfehler in einer Datei nicht als Schluessel
+  gilt. Prüfung: `keys.settings_alias_is_read`.
+- [x] **Erledigt (R2): 401/403 enden als `key_rejected` mit Providertext.**
+  `llm.mjs` merkt sich Ablehnungen je Key im laufenden Aufruf (`rejections`);
+  sind alle Keys eines Providers abgelehnt, wird `key_rejected(status, body)`
+  geworfen statt `keys_busy`. 429 bleibt Limitpfad und wechselt die Route mit
+  `grund: rpm_limit`. Abgesichert durch `factory/test/llm-auth-error.mjs` (6):
+  Key 2 liefert nach 401, Fremd-Provider bekommt seinen Request, 401/403 mit
+  Text, 429 als `keys_busy`. Vorher hatte die Reparatur selbst einen Fehler
+  (gemerkter 401 schlug später bei einem reinen Rate-Limit zu) — daher Zustand
+  pro Aufruf statt prozessweit.
+- [x] **Erledigt (R3): Schreibpfad belegt.** `chat()` schreibt
+  `jobs.reasoning_effort` (Suite `reasoning`, `chat.persists_effort_on_job`) und
+  sendet das Feld nur bei `supportsThinking` (`chat.sends_effort_with_capability`,
+  `chat.omits_effort_without_capability`).
+- [x] **Neu: `capability.reasoningEfforts`.** NVIDIA nennt für mehrere Modelle
+  `none|low|high` (recherchiert in der NIM-Referenz); `medium` wäre dort ein
+  abgelehnter Request. `chooseReasoningEffort` bildet auf den nächsten kleineren
+  erlaubten Wert ab (Suite `reasoning`, 2 Prüfungen).
+- [x] **Registry-Wächter erweitert:** `REGISTRY_FLOOR` prüft jetzt auch die
+  Summe der `EXPECTED`-Werte, nicht nur die Anzahl der Suiten — `reasoning: 12 → 1`
+  wäre vorher grün geblieben. Die Tiefen-Formel steht nur noch einmal
+  (`deepParts`), SUMMARY und Wächter lesen dieselbe Zahl.
+- [x] **Clamp bildet nur nach unten ab** (`clampEffort`): `low` wird nie auf
+  `high` gezogen (Kosten), und passt keine erlaubte Stufe unter die gewählte,
+  bleibt das Feld leer statt geraten. Dritte Prüfung in `reasoning` (13).
+- [x] **Antwortbody wird einmal gelesen, 5xx bleibt ein Transportfehler.**
+  Vorher verbrauchte der 5xx-Zweig den Body über `errorBody`, danach scheiterte
+  `response.json()` und der Fehler hieß „kein JSON“. Jetzt: Body einmal lesen
+  (`rawBody`), 5xx mit Folgeroute wechselt sofort, ohne Folgeroute zählt er als
+  Transportfehler (drei Versuche, dann `provider_unavailable (http_5xx)`) und
+  wird nie als Antwort weiterverarbeitet. Prüfungen
+  `auth.5xx_with_alternative_switches`, `auth.5xx_never_fake_success`.
+  (Ein zwischenzeitlicher Sofortabbruch nach einem 500 war ein Rückschritt
+  gegen `MAX_TRANSPORT_FAILURES` und ist zurückgenommen.)
+- [x] **Gemischte Ursachen verlieren die Auth-Aussage nicht mehr.** Key 1
+  limitiert, Key 2 abgelehnt ⇒ `key_rejected (HTTP 401, provider/modell)` statt
+  „Provider nicht erreichbar“. Prüfung `auth.mixed_limit_and_rejection_names_the_key`.
+- [x] **Fehlerklassen dokumentiert:** `docs/ARCHITEKTUR.md` §6.5
+  (`no_key`/`key_rejected`/`keys_busy`/`provider_unavailable`) und ein Absatz im
+  README. Vorher stand `key_rejected` nur im Code und in dieser Datei.
+- [x] **Reasoning-Filter heisst jetzt, was er tut:** `SCORED_STATES` =
+  `complete`/`complete_with_errors` — nur Jobs, in denen wirklich eine
+  Modellantwort zurückkam. `failed`/`blocked` sterben oft an Transport, Auth
+  oder Freigabe; ein 401 auf `high` ist kein Beleg dafür, dass `high` nicht
+  lohnt. Prüfung `stats.excludes_failed_jobs`. `recordReasoningChoice` schluckt
+  Schreibfehler nicht mehr mit `catch {}`.
+- [x] **Toter Provider endet nicht mehr als Limit.** Zwei Routen, beide dauerhaft
+  500: nach der Transportgrenze kommt `provider_unavailable (http_500)` statt
+  `keys_busy`. Ursache war der Wartepfad, der die Kette auf Route 0 zurückzog,
+  sodass der Transportzähler nie auf drei kam. Prüfung
+  `auth.dead_provider_is_not_a_limit`; `advance` läuft nur noch mit vorhandener
+  Folgeroute. `auth.429_stays_limit_path` bleibt Limitfall.
+- [x] **Doku-Sätze korrigiert:** 5xx ohne Folgeroute = Transportgrenze (nicht
+  „sofort“), `key_rejected` = 401/403, während kein anderer Schlüssel frei ist
+  (nicht „alle“). §6.5 und README stimmen mit dem gemessenen Verhalten überein.
+- [x] **Registry-Sollwert nachgezogen** (Summe 1659, gemessen).
+- [x] **Producer statt Behauptung.** `factory/providers/index.json` deklariert
+  für `nvidia/nemotron-3.5-super-vl-120b-a12b` `supportsThinking: true` und
+  `reasoningEfforts: [none, low, high]` (Quelle: NVIDIA-NIM-Referenz).
+  `model-capabilities.mjs` normalisiert `reasoningEfforts` (Profil oder
+  Provider-Metadaten, nie geraten) und reicht es als `capability` an den Aufruf.
+  Prüfungen: `capability.declared_thinking_visible` (Capabilities 38),
+  `capability.catalog_declares_thinking`, `chat.catalog_effort_is_within_allowed`
+  (Reasoning 16).
+- [x] **Live belegt, nicht nur gestubbt:** echter NVIDIA-Aufruf mit
+  `nemotron-3.5-super-vl-120b-a12b` → Request enthielt
+  `reasoning_effort: "high"`, Antwort HTTP 200. Damit feuert die Stufe im
+  Produktivpfad, und `medium` (dort nicht erlaubt) kann nicht mehr rausgehen.
+- [x] **5xx ist ein Versuch, kein Todesurteil.** `observe(..., park: false)` parkt
+  den Schluessel nach 5xx nicht mehr; der Aufruf sendet mit 250 ms Backoff
+  wirklich erneut, bis zu dreimal, dann `provider_unavailable`. Vorher: **ein**
+  Request, `versuche: 3` (Warteschleifen), Job tot nach 289 ms. Prüfungen:
+  `auth.5xx_transient_recovers` (503 → 200, requests=2),
+  `auth.5xx_permanent_three_requests` (requests=3). llmAuth 15.
+- [x] **`medium` geht nicht mehr unbelegt raus.** Deklariert ein Modell
+  `supportsThinking` ohne Stufenliste, gilt `none|low|high` statt der geratenen
+  Schnittmenge; Prüfung `clamp.unknown_list_stays_none_low_high` (Reasoning 18).
+- [x] **4xx ist kein Limit mehr.** `400/404/422` werfen `bad_request` mit
+  Providertext — kein Retry, kein Cooldown, keine Rotation. Vorher lief ein
+  falscher Modellname als `keys_busy` ("alle Schluessel gesperrt", 1246 ms
+  Wartezeit) und rotierte weiter. Prüfungen: `auth.400_is_bad_request`,
+  `auth.404_is_bad_request` (llmAuth 12).
+- [x] **Fehlerklassen in `factory/lib/llm/errors.mjs`** (`keyRejected`,
+  `badRequest`, `providerDown`, `keysBusy`): eine Stelle fuer Code und Text,
+  `llm.mjs` entscheidet nur noch, wann welche Klasse gilt. Modulzahl 117.
+- [x] **Eine Regel, ein Besitzer:** `supportsThinking` wird nur noch in
+  `reasoning.mjs` geprueft; `llm/request.mjs` sendet, was gesetzt ist.
+- [x] **R1 geschlossen:** `reasoningMix()` und der Abschnitt in
+  `report-weights.mjs` (§7) lesen die Verteilung; Prüfung `mix.counts_scored_jobs`
+  (Reasoning 17).
+- [x] **Registry-Sollwert jetzt exakt** (`!==` statt `<`) und auf dem gemessenen
+  Stand (1680er Summe ohne Docker/Leer-Katalog). Eine Prüfung kann nicht mehr
+  stillschweigend verschwinden.
+- [x] **Befund (F1): `delegation-loop` ist im Tiefenlauf flaky, nicht durch diese
+  Änderung.** Belegt: derselbe Lauf auf `HEAD` in einem eigenen Worktree zeigt
+  dieselben `loop.restart_*`-Fehler (6 Stück) plus zwei `mission.*`-Fehler;
+  einzeln ausgeführt ist die Suite grün. Ursache ist Parallelität/Zeitfenster im
+  Tiefenlauf, nicht der Modellaufruf.
+- [ ] **Offen (Q1): drei Testdateien mit demselben Bootstrap.** `reasoning.mjs`,
+  `llm-auth-error.mjs` und `llm-budget.mjs` kopieren TMP/ENV/`ok()` jeweils
+  selbst. Ein gemeinsames `factory/test/harness.mjs` wäre der richtige Ort —
+  eigener Durchgang, weil er drei Suiten gleichzeitig anfasst.
+
+### Reasoning aus PR #60 übernommen (07.12.2026)
+
+Nicht der Branch, nur der Teil mit Substanz: kalkulierte Reasoning-Stufe statt
+Fixwert. Kein Rebase, keine Konfliktlösung, kein Rückbau.
+
+- [x] **`factory/lib/reasoning.mjs` (neu, 116. Modul).** Heuristik als
+  Startwert, Ledger-Vergleich ab `MIN_SAMPLES = 3`, Overthinking-Regel
+  high vs. low, 5-s-Cache.
+- [x] **Verdrahtet.** `llm.mjs` wählt die Stufe pro Modellaufruf und schreibt
+  sie an den Job; `llm/request.mjs` sendet `reasoning_effort` **nur** bei
+  `capability.supportsThinking === true`; `jobs.reasoning_effort` in
+  `schema.mjs` + `migrate.mjs`.
+- [x] **Zwei bewusste Abweichungen vom PR-Original.**
+  1. Stichprobe nur aus terminalen Jobs. Im Original zählte jeder Job mit
+     gesetztem Feld, also auch der laufende — er hätte die Stufe, die er
+     gerade benutzt, mit Qualität 0 belastet.
+  2. Kein Cache-Reset in `recordReasoningChoice`; mit (1) kann der laufende
+     Job die Stichprobe nicht verändern, ein Reset würde nur 400 Zeilen pro
+     Modellschritt neu lesen.
+- [x] **Suite `reasoning` (7 Prüfungen) + `npm run test:reasoning`**, ohne
+  Netz, ohne Provider; Tiefenlauf 75 → 76 Teile.
+- [x] **Nicht übernommen:** Gilde, Session-Archiv, `factory_tool` + Key-Pool,
+  CSS/Fonts, Intake-Shape, Skill-Altstand, Registry-Rückbau. `factory_tool`
+  bleibt eigener PR mit B4/B5.
+- [ ] **Offen (R1): Stufe nicht im Report sichtbar.** `reasoning_effort` steht
+  am Job, aber keine Kennzahl liest die Verteilung; ohne sie ist „high wird
+  seltener“ nicht belegbar.
+
+### Skill-Audit 07.12.2026: Echtheit, Wirkung, Fusion, Autonomie
+
+Read-only Research, Bericht mit Pfad:Zeile-Belegen:
+`docs/audits/skills/01-echtheit-und-wirkung.md`.
+
+- [x] **Befund belegt: zwei getrennte Skill-Systeme mit einem Namen.**
+  Statisch (`skill/*.md`, 15 Dateien, 37.014 B, Vollinjektion über
+  `factory/lib/roles.mjs:74-92`) und gelernt (`agent_skills` in SQLite,
+  Injekt als max. 3 Zeilen vor dem Modellcall, `factory/lib/skills/match.mjs`).
+  Keine Verbindung zwischen beiden; wer im UI „Skills“ sieht, sieht das
+  gelernte System.
+- [x] **Befund belegt: das P2-Prompt-Budget ist gebaut und standardmäßig aus.**
+  `factory/lib/weighting.mjs:211-263` ist verdrahtet
+  (`factory/lib/orchestrator.mjs:523-537`) und getestet, aber ohne
+  `FACTORY_PROMPT_BUDGET_TOKENS` bleibt `budgetTokens = 0` → `budget = Infinity`.
+  Der Produktivpfad injiziert weiterhin alles vollständig.
+- [ ] **Offen (A1): Wirkungsnachweis fehlt und ist im Ist-Aufbau nicht führbar.**
+  `impact_weight` vergleicht gegen den eigenen Running-Median
+  (`factory/lib/skill-telemetry.mjs:167-170`) — keine Kontrollgruppe, selektive
+  Stichprobe (nur aktivierte Skills, `:190-236`), und keine Kennzahl liest die
+  Telemetrie (`factory/lib/metrics.mjs` exportiert 5 Funktionen, keine zu
+  Skills). Auftrag: `factory/lib/skill-impact.mjs` + Reportblock.
+- [ ] **Offen (A2): Injekt stirbt zuerst.** Der Skill-Text hängt hinten am
+  Nutzerprompt (`orchestrator.mjs:587-588`), `fitPromptText` kürzt hinten
+  (`orchestrator/prompt.mjs:78-88`). Bei Kontextdruck fällt der Skill vor dem
+  Auftrag. Test in `llm-budget.mjs` fehlt.
+- [ ] **Offen (A4): `power_value` steuert nichts.** Berechnet in Fusion und
+  Impuls, angezeigt in `factory/ui/progression.js:337`, im Matching nur letzter
+  `ORDER BY`-Tiebreaker (`skills/match.mjs:16`). Die Fusionsformel bläht genau
+  diese Zahl auf; die Direktive ist eine Konkatenation
+  (`skills/fusion.mjs:247-250`). Produktentscheidung: entfernen/labeln oder ans
+  Matching binden.
+- [ ] **Offen (A6): ein Veto stoppt nichts.** `red-team`/`crosscheck` müssen
+  `verdict`/`findings` liefern, `factory/lib/mission/gate.mjs` enthält keinen
+  Treffer für beides. Fundamentale inhaltliche Fehler werden von der Kette
+  nicht erkannt, nur Formfehler (Contract → Exit 95).
 
 ### Modularisierung 07.12.2026: drei Barrel-Schnitte
 

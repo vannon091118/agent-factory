@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 115 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 118 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 45 UI-Module unter `factory/ui/*.js`
 (dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 5 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -113,7 +113,7 @@ für den verlorenen Weckruf. Das ist eine Nahtstelle, kein Rückimport der
 Domäne in ihren Aufrufer; `trace` und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 115 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 118 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **13 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -134,20 +134,21 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 653 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 656 Zeilen |
 | Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge |
 | Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission; keine DB, kein Netz |
 | Job-Eingabe (B4.1) | `lib/domain/job-input.mjs` | `JOB_TASK_MAX`/`JOB_CONTEXT_MAX` und `jobShapeProblem`; dieselbe Prüfung für HTTP und `enqueueBatch`; `test:job-input` 18/18 |
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert, über `input.unclassified` sichtbar und in `messageJob` (`orchestrator/api.mjs`) als Eskalation mit Owner und nächster Aktion angelegt, ein Fall je Nachricht (`cause` = `input_unclassified:<inboxId>`); Suite `inbox` 14/14 |
 | Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | ein offener Fall pro Mission und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion; belegt im Control-Plane-E2E 13/13 |
-| Migration/Backfill | `lib/db/migrate.mjs` | 167 Zeilen, `hasColumn`/`ensureColumn` |
+| Migration/Backfill | `lib/db/migrate.mjs` | 169 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
 | P0-Metriken | `lib/routing/metrics.mjs` | `routingMetrics`, 72 Zeilen |
 | Key-Wahl + 429/Cooldown | `lib/router.mjs` | `rpmLimitFor:107`, `providerCapacity:127`, `pickKey:179`, `observe:236` |
 | Gewichte (Vektor) | `lib/routing-policy.mjs` | `DEFAULT_WEIGHTS`, `SCOPE_WEIGHTS`, `resolveWeights`, `rankCandidates` |
+| Reasoning-Stufe | `lib/reasoning.mjs` | `REASONING_EFFORTS`, `MIN_SAMPLES`, `heuristicEffort`, `chooseReasoningEffort`, `recordReasoningChoice`; Stichprobe nur terminal, Feld nur bei belegter Capability |
 | Gewichts-Override aus `meta` | `lib/scoring/weights.mjs` | `weightsFor` einziger Export |
 | Modell-Scores (EWMA) | `lib/scoring/ledger.mjs` | `recordModelOutcome`, `loadScores`, `modelScores` |
 | Routenwahl | `lib/model-router.mjs` | `chooseRoute`, 192 Zeilen |
@@ -326,6 +327,9 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 | Code | Bedeutung | Erzeuger |
 |---|---|---|
 | 3 | Kapazität: kein Schlüssel, alle gesperrt | `router.mjs:182` (`no_key`), `:202/:228` (`keys_busy`) |
+| 89 | Anfrage falsch (400/404/422) | `llm.mjs` `bad_request` — kein Retry, kein Cooldown |
+| 90 | Provider nicht erreichbar | `llm.mjs` `provider_unavailable` (Netz, 5xx, kein JSON) |
+| 91 | Schlüssel abgewiesen | `llm.mjs` `key_rejected` (401/403, kein anderer Schlüssel frei) |
 | 93 | Kontextbudget gesprengt | `orchestrator.mjs` `context_overflow` |
 | 94 | Route erschöpft, kein routbarer Kandidat | `orchestrator.mjs` `no_pool_model` |
 | 95 | Contract ungültig | `orchestrator.mjs` `contractError`; gezählt von `job-ledger.mjs:30`, `metrics.mjs:20` |
@@ -336,7 +340,7 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 
 **95 ist belegt und wird nicht recycelt**, auch nicht für das Budget: `job-ledger.mjs:30` und `metrics.mjs:20` zählen 95 als Contract-Reject; ein Budget-Overflow auf 95 würde die Reject-Rate verfälschen. Deshalb 93. Neue Codes kommen hinten dazu, bestehende werden nie umgedeutet.
 
-**Offen und bewusst nicht gemappt:** `provider_unavailable` (`lib/llm.mjs`, gesetzt bei reinen Transportfehlern nach drei Versuchen) steht in `job-exit.mjs` nicht — `grep -c provider` liefert 0, `exitForError` fällt auf `default` und damit auf **99**. Ein Provider-Ausfall ist im Ledger derzeit nicht von einem unbehandelten Crash zu unterscheiden. Eine Zuordnung auf 3 (Kapazität) wäre eine Deutung eines bestehenden Codes und damit eine Produktentscheidung, keine Nebenwirkung einer Reparatur; der Zustand ist in `todo.md` als offen geführt.
+**Nicht mehr offen:** `provider_unavailable`, `key_rejected` und `bad_request` sind gemappt (90/91/89). Vorher fielen alle drei auf **99** und waren im Ledger von einem unbehandelten Crash nicht zu unterscheiden — ein toter Schlüssel sah aus wie ein Absturz. `exitForError` kennt die Codes jetzt, `factory/test/exit-codes.mjs` prüft je einen.
 
 ### 6.2 Freigabe-Scopes — erteilbar heisst nicht beliebig
 
@@ -355,6 +359,74 @@ Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE
 ### 6.3 Kontext-Recovery vor Exit 93
 
 Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis: `npm run test:context-recovery` (9 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 als `contextRecovery` in `factory/test/suites.mjs` (erwartet 10 PASS-Zeilen inklusive Fusszeile) und laeuft im Tiefenlauf, nicht im Gate. Der Anker `recovery.pump_wired` prueft die echte Kette statt einer Zeilenform: `planContextRecovery`, den Trace `context.recovery`, `transition(job.id, 'requeue', { context: recovery.context })` (`orchestrator.mjs:1235`) und das darauffolgende `job.state = 'queued'` (`:1243`) — in dieser Reihenfolge, damit der Nachweis nicht still falsch-negativ wird.
+
+### 6.4 Reasoning-Stufe — Capability vor Wunsch
+
+`reasoning_effort` geht nur raus, wenn die Capability `supportsThinking === true`
+belegt; sonst bleibt das Feld leer und heisst „unbekannt“, nicht „kein Denken“.
+Ein unbekanntes Feld an einem Modell ohne Support ist ein Providerfehler, keine
+Qualitätsverbesserung. Der Startwert ist eine Heuristik (`heuristicEffort`),
+überstimmt wird sie erst ab drei Jobs derselben Stufe (`MIN_SAMPLES`). Die
+Stichprobe besteht ausschliesslich aus **terminalen** Jobs: ein laufender Job hat
+die Stufe schon gesetzt, aber noch kein Ergebnis, und würde sonst genau die
+Stufe, die er gerade benutzt, mit Qualität 0 belasten. Die tatsächlich gesendete
+Stufe steht an `jobs.reasoning_effort` — sie ist der einzige Beleg, den der
+Ledger später vergleichen kann. Leer heisst unbekannt, nicht „low“.
+
+Nennt die Capability eine Liste erlaubter Stufen (`reasoningEfforts`), wird die
+Wahl auf den nächsten kleineren erlaubten Wert abgebildet: NVIDIA führt für
+mehrere Modelle `none|low|high`, ein `medium` wäre dort ein abgelehnter Request
+statt einer Verbesserung. Ohne Liste gilt `none|low|high` — mehr Stufen
+dokumentieren die Provider nicht, und `medium` wäre bei genau diesen Modellen ein
+400. Ein 5xx parkt den Schlüssel nicht (`observe(..., park: false)`): sonst starb
+der Job nach einem Request an einem transienten 503, und der Transportzähler
+meldete drei „Versuche“ ohne drei Netzanfragen.
+
+Die Capability kommt aus dem Katalog, nicht aus dem Test: `providers/index.json`
+deklariert für `nvidia/nemotron-3.5-super-vl-120b-a12b`
+`supportsThinking: true` und `reasoningEfforts: [none, low, high]` (Quelle:
+NVIDIA-NIM-Referenz); `model-capabilities.mjs` normalisiert beides und reicht es
+als `capability` an den Aufruf. Einziger Besitzer der Regel ist `reasoning.mjs`:
+entscheidet es keine Stufe, geht kein Feld raus (`llm/request.mjs` sendet nur,
+was gesetzt ist). Live geprüft mit echtem Key: der Request trug
+`reasoning_effort: "high"` und kam mit HTTP 200 zurück.
+
+Gelesen wird die Verteilung in `report-weights.mjs` (§7): `low/medium/high` und
+`ohne Stufe`, gezählt nur über Jobs mit Modellantwort. Ohne diesen Leser wäre die
+Spalte ein Tagebuch gewesen — jetzt ist "high wird seltener" belegbar.
+
+Der Registry-Wächter in `factory/test/verify.mjs` hält dagegen, dass Suiten
+verschwinden: Gate- und Tiefen-Teile haben einen Sollwert, der nur mit Absicht
+sinkt (siehe §7).
+
+### 6.5 Fehlerklassen des Modellaufrufs
+
+Ein Job darf nicht raten müssen, warum kein Modell geantwortet hat. Vier Codes,
+vier Ursachen:
+
+| Code | Bedeutung | Behandlung |
+|---|---|---|
+| `no_key` | kein Schluessel konfiguriert | sofort, kein Warten |
+| `key_rejected` | 401/403 fuer einen Schluessel, waehrend kein anderer frei ist | Providertext und Provider/Modell im Fehler; vorher Wechsel auf die naechste Route |
+| `bad_request` | 400/404/422: Modellname falsch, Payload abgelehnt | sofortiger Fehler mit Providertext; **kein** Retry, **kein** Cooldown, **keine** Key-Rotation — Wiederholen wiederholt nur den Fehler |
+
+Diese Tabelle ist **eine** Quelle (`factory/lib/llm/status.mjs`): Status → Code,
+Aktion (`rotate`/`limit`/`fail`/`retry`), Park-Entscheidung und Exit-Code.
+`llm.mjs` liest die Aktion, `job-exit.mjs` das Exit-Mapping (`exitForCode`).
+Vorher stand dieselbe Klassifikation an sechs Ausstiegen und noch einmal im
+Exit-Pfad; `factory/test/status-table.mjs` prüft die Werte und dass in den
+Konsumenten keine Statusliterale zurückkehren.
+| `keys_busy` | RPM-Fenster oder Cooldown voll | genau ein Warteversuch, danach Route wechseln |
+| `provider_unavailable` | Netz, 5xx, Antwort ohne JSON | Transportfehler, zaehlt nicht als Modellschritt |
+
+Ein 5xx mit Folgeroute wechselt sofort; ohne Folgeroute zaehlt er als
+Transportfehler bis zur Transportgrenze (drei), danach
+`provider_unavailable (http_5xx)`. Eine Fehlerantwort wird nie als Antwort
+weiterverarbeitet, und ein Cooldown nach einem HTTP-Fehler zaehlt weiter als
+Transportfehler statt als Limit — sonst stirbt ein toter Provider am
+Cooldown-Text. Der Antwortbody wird
+genau einmal gelesen — vorher verbrauchte der Fehlerpfad ihn, und der JSON-Parse
+meldete „kein JSON“ statt des Providerfehlers.
 
 ## 7. Änderungsregeln für den nächsten Umbau
 
@@ -378,6 +450,24 @@ Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`contex
    ist veraltet, nicht: der Code ist kaputt. Der Check hängt bewusst nicht im
    Gate herum — `pretest` ruft ihn vor `factory/test/verify.mjs`; dessen
    `EXPECTED`-Zahlen bleiben unangetastet.
+
+### 6.6 Deployment-Aliase für Schlüssel
+
+Secrets aus den Projektsettings heissen so, wie der Inhaber sie getippt hat:
+`Nvidia`, `Agnes`. `keyEnv` führt dagegen die Variablennamen
+(`NVIDIA_API_KEY`, `AGNES_API_KEY`, …). `providerKeys()` liest den Alias deshalb
+zusätzlich — **nur** aus `process.env`, nie aus `.env` oder dem Overlay: eine
+Datei mit dem Namen `Agnes` ist ein Tippfehler und darf nicht stillschweigend
+als Schlüssel gelten. Ohne diesen Zweig meldet ein Lauf `no_key`, obwohl ein
+Schlüssel hinterlegt ist — die Verwechslung "Key tot" / "Key heisst anders".
+
+Messung 08.12.2026 mit den hinterlegten Secrets: NVIDIA → **200** mit
+`reasoning_effort: "high"`; Agnes → **401 `Invalid token`** bei gefundenem
+Schlüssel, also `key_rejected` mit Providertext. Der `Agnes`-Wert ist aber kein
+toter Schlüssel: gegen OpenRouter validiert er (`GET /api/v1/key` → 200) und
+liefert über `chat()` eine Antwort (`nvidia/nemotron-3.5-lightning:free`). Er
+gehört zu OpenRouter; der `agnes`-Provider weist ihn zu Recht ab. Abhilfe:
+Secret als `OPENROUTER_API_KEY` hinterlegen.
 
 ## 8. Nicht belegt
 

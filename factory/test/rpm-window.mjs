@@ -116,6 +116,9 @@ async function phase({ name, windowMs, capMs, jobs, checks }) {
     FACTORY_DATA_DIR: dir,
     FACTORY_DB: path.join(dir, 'factory.db'),
     FACTORY_PROVIDER: 'agnes',
+    // Kein Deployment-Alias aus der Umgebung: dieser Fall setzt seine eigenen Keys.
+    Agnes: undefined,
+    Nvidia: undefined,
     AGNES_API_KEY: 'agnes-rpm-window-fixture',
     AGNES_BASE_URL: stubUrl,
     FACTORY_WORKERS: '1',

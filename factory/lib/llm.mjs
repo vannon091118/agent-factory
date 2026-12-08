@@ -3,9 +3,12 @@ import { pickKey, observe, contextFits, keyId, keyCount, rpmLimitFor } from './r
 import { toolDefsFor } from './tools.mjs'
 import { trace } from './trace.mjs'
 import { createAdvance, keyWaitCapMs, resolveRoutes } from './llm/keys.mjs'
-import { buildRequest, errorBody, usageTokens } from './llm/request.mjs'
+import { buildRequest, usageTokens } from './llm/request.mjs'
 import { runToolCalls } from './llm/tool-calls.mjs'
 import { chatResult } from './llm/result.mjs'
+import { chooseReasoningEffort, recordReasoningChoice } from './reasoning.mjs'
+import { badRequest, keyRejected, keysBusy, providerDown } from './llm/errors.mjs'
+import { SERVER_RULE, attemptBudget, classifyStatus } from './llm/status.mjs'
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
@@ -32,12 +35,6 @@ const FINAL_PROMPT = [
 // Versuchen ohne eine einzige Modellantwort ist der Provider kaputt, nicht der
 // Auftrag: dann bricht der Aufruf mit `provider_unavailable` ab, statt ein
 // leeres Ergebnis mit „Budget erschoepft" zu liefern.
-const MAX_TRANSPORT_FAILURES = 3
-const providerDown = (reason, extra = {}) => Object.assign(
-  new Error(`Provider nicht erreichbar (${reason})`),
-  { code: 'provider_unavailable', reason, ...extra },
-)
-
 export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
   // maxSteps: 0 ist ein gueltiger Auftrag — genau ein Completion ohne
   // Werkzeuge. Vorher fiel die 0 auf den Config-Default zurueck, und die
@@ -91,7 +88,9 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   const routeKey = (route) => `${route.providerId}/${route.model.id}`
 
   const failedAttempt = (route, status, started) => {
-    const rotated = status === 401 || status === 403 || status === 429
+    // Auch hier keine eigene Statusliste: Rotation ist eine Tabellenaktion.
+    const action = classifyStatus(status).action
+    const rotated = action === 'rotate' || action === 'limit'
     routeFailures.push({
       provider: route.providerId,
       model: route.model.id,
@@ -123,12 +122,21 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
 
   let step = 1
   let finalAsked = false
-  // Zaehlt Transportfehler, nicht Modellschritte. Getrennt von `step`, weil
-  // `step` das Werkzeugbudget des Modells ist und ein 429 des Providers daran
-  // nichts zu suchen hat.
-  let transportFailures = 0
-  const noteTransportFailure = async (route, reason, status, detail = {}) => {
-    transportFailures += 1
+  // Ein Zaehler je Fehlercode, Budget aus der Tabelle. Vorher lagen zwei
+  // getrennte Zaehler (`transportFailures`, `limitFailures`) und drei Zahlen
+  // (3 Versuche, 250 ms, 150 ms) hier — die Tabelle besitzt beides.
+  const attempts = {}
+  // Abgelehnte Schluessel dieses Aufrufs (Key-ID -> Status/Body). Kein Zustand
+  // ueber Aufrufe hinweg, keine zweite Wahrheit: 401/403 sagen etwas ueber den
+  // Schluessel, `keys_busy` sagt etwas ueber das Fenster.
+  const rejections = new Map()
+  const bump = (rule) => {
+    attempts[rule.code] = (attempts[rule.code] || 0) + 1
+    return attempts[rule.code]
+  }
+  const noteTransportFailure = async (route, reason, status, detail = {}, rule = classifyStatus(status)) => {
+    const versuch = bump(rule)
+    const max = attemptBudget(rule, keyCount(route.providerId))
     await trace('llm.transport_fehler', {
       jobId,
       role,
@@ -136,13 +144,32 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       modell: route.model.id,
       grund: reason,
       status,
-      versuch: transportFailures,
-      max: MAX_TRANSPORT_FAILURES,
+      versuch,
+      max,
       ...detail,
     })
-    if (transportFailures >= MAX_TRANSPORT_FAILURES) {
-      throw providerDown(reason, { status, versuche: transportFailures })
+    if (versuch >= max) {
+      throw providerDown(reason, { status, versuche: versuch })
     }
+  }
+  // Sobald jeder Schluessel des Providers abgelehnt wurde, ist der Cooldown die
+  // Folge und nicht die Ursache. Vorher endete ein 401 als `keys_busy (cool:<ms>)`
+  // — der Providertext lag nur im Trace, und ein toter Key sah aus wie ein
+  // volles RPM-Fenster. Live am 07.12.2026 genau so aufgetreten.
+  // `requireAll: false` fuer den Cooldown-Fall: wenn gar kein Key mehr greift,
+  // ist eine vorhandene Ablehnung die bessere Auskunft als "Fenster voll" —
+  // sonst verliert eine Mischung aus 429 und 401 die Auth-Aussage.
+  const rejectionFor = (route, { requireAll = true } = {}) => {
+    const total = keyCount(route.providerId)
+    if (!total) return null
+    let last = null
+    let found = 0
+    for (let i = 0; i < total; i += 1) {
+      const entry = rejections.get(keyId(route.providerId, i))
+      if (entry) { found += 1; last = entry } else if (requireAll) return null
+    }
+    if (!found) return null
+    return keyRejected(last.status, last.body, `${route.providerId}/${route.model.id}`)
   }
   // Nach dem letzten Tool-Schritt bekommt das Modell genau eine Chance ohne
   // Tools. Sonst endet ein langer Rechercheauftrag mit leerem Content und
@@ -189,11 +216,18 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     try {
       keyIndex = await pickKey(rpmLimitFor(route.providerId, limitRpm), route.providerId)
     } catch (error) {
-      // A2: Ein gesperrter Key ist kein Urteil ueber das Modell. Erst die
-      // naechste Route der Rangfolge; ist die Kette erschoepft, einmal auf das
-      // Ende des Cooldowns warten und die Kette erneut versuchen. `no_key` ist
-      // dauerhaft und wartet nicht.
-      if (await advance(route, error.code || 'no_key')) continue
+      if (error.code === 'keys_busy') {
+        const rejected = rejectionFor(route, { requireAll: false })
+        if (rejected) throw rejected
+      }
+      // A2: Ein gesperrter Key ist kein Urteil ueber das Modell. Ein kurzer
+      // Cooldown ist aber auch kein Grund, die naechste Route zu verbrauchen:
+      // erst abwarten, dann wechseln. Vorher zaehlte `advance('keys_busy')` den
+      // Wechsel, bevor der Key wieder frei war — die Folgeroute bekam nie einen
+      // Request, und der Job endete mit dem Limitfehler der ersten Route.
+      // Nach einem HTTP-Fehler ist Warten keine Diagnose: sonst zieht der
+      // Wartepfad die Kette auf Route 0 zurueck, der Transportzaehler kommt nie
+      // auf drei und ein toter Provider endet als "alle Schluessel gesperrt".
       if (error.code === 'keys_busy' && !keyWaitUsed) {
         keyWaitUsed = true
         const retryAfterMs = Math.max(50, Number(error.waitMs) || 1000)
@@ -211,6 +245,8 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         state.routeIndex = 0
         continue
       }
+      // `no_key` ist dauerhaft und wartet nicht: naechster Kandidat.
+      if (await advance(route, error.code || 'no_key')) continue
       throw error
     }
 
@@ -228,14 +264,34 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     })
 
     lastRequestBytes = requestBytes
+    // Reasoning-Stufe pro Aufruf. Ohne belegte Capability bleibt das Feld leer:
+    // ein unbekanntes Feld an einem Modell ohne Support ist ein Providerfehler.
+    // Die Stufe wird am Job vermerkt, damit der Ledger sie spaeter vergleichen
+    // kann statt sie zu raten.
+    const lastUser = [...messages].reverse().find((msg) => msg.role === 'user')?.content || ''
+    const reasoningEffort = chooseReasoningEffort({
+      role,
+      task: String(lastUser),
+      provider: route.providerId,
+      model: route.model.id,
+      supportsThinking: route.model.capability?.supportsThinking === true,
+      // Nennt die Capability erlaubte Stufen, wird darauf abgebildet: NVIDIA
+      // fuehrt fuer mehrere Modelle `none|low|high`, `medium` waere dort ein 400.
+      allowedEfforts: route.model.capability?.reasoningEfforts || null,
+    })
+    recordReasoningChoice(jobId, reasoningEffort)
     let response
     let status = 0
     try {
-      const request = buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, config })
+      const request = buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, config, reasoningEffort })
       response = await fetch(request.url, request.init)
       status = response.status
     } catch (error) {
-      await observe(route.providerId, keyIndex, { status: 0, ms: Date.now() - started, limit: limitRpm })
+      // `park` kommt aus der Tabellenzeile: ein Netzfehler gehoert dem Provider,
+      // nicht dem Schluessel — sonst parkt der Key und der zweite Versuch findet
+      // keinen Schluessel statt einen zweiten Request.
+      const netzRule = classifyStatus(0)
+      await observe(route.providerId, keyIndex, { status: 0, ms: Date.now() - started, limit: limitRpm, park: netzRule.park })
       failedAttempt(route, 0, started)
       await trace('llm.fehler', {
         jobId,
@@ -245,41 +301,79 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         fehler: error.message,
       })
       // Ein Netzfehler ist ein Transportproblem: kein `step += 1`.
-      await sleep(250)
-      await noteTransportFailure(route, 'netz', 0, { fehler: error.message })
+      await sleep(netzRule.backoffMs)
+      await noteTransportFailure(route, 'netz', 0, { fehler: error.message }, netzRule)
       continue
     }
 
-    if (status === 401 || status === 403 || status === 429) {
-      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm })
+    // Der Body wird genau einmal gelesen. Vorher las der 5xx-Zweig `errorBody`,
+    // danach scheiterte `response.json()` am verbrauchten Stream und meldete
+    // "kein JSON" — der Providerfehler war damit unlesbar.
+    const rawBody = await response.text().catch(() => '')
+
+    // Eine Tabelle entscheidet, was der Status bedeutet (`llm/status.mjs`).
+    // Hier steht nur noch, was mit der Aktion zu tun ist — keine zweite
+    // Klassifikation, kein zweites Exit-Mapping.
+    const rule = classifyStatus(status)
+    if (rule.kind === 'auth' || rule.kind === 'limit') {
+      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, park: rule.park })
       failedAttempt(route, status, started)
+      // Den Providertext sichern: er ist die einzige Auskunft, die ein toter
+      // Key hergibt. 429 hat keinen Keytext — dort bleibt es beim Limitpfad.
+      const rejectedBody = rule.kind === 'limit' ? '' : rawBody.slice(0, 300)
       await trace('routing.rotation', {
         jobId,
         role,
         key: usedKey,
         provider: route.providerId,
         status,
-        hinweis: status === 429 ? 'Limit erreicht, naechster Schluessel' : 'Schluessel abgelehnt',
+        hinweis: rule.kind === 'limit' ? 'Limit erreicht, naechster Schluessel' : 'Schluessel abgelehnt',
+        ...(rejectedBody ? { body: rejectedBody } : {}),
       })
       rotations += 1
-      // Ein einzelner Key kann nicht rotieren. Dann ist der Fallback der
-      // naechste sinnvolle Schritt, statt das RPM-Fenster leerlaufen zu lassen.
-      // `advance` zaehlt den Wechsel aber, bevor es weiss, ob es eine naechste
-      // Route gibt — ohne diese Pruefung stand `routeIndex` danach hinter dem
-      // Ende der Liste und die Schleife brach still ab.
-      if (keyCount(route.providerId) <= 1 && state.routeIndex + 1 < routes.length && await advance(route, status === 429 ? 'rpm_limit' : 'key_rejected')) {
+      await sleep(rule.backoffMs)
+      // Ein einzelner Key kann nicht rotieren: bei einem Limit ist die naechste
+      // Route der naechste sinnvolle Schritt, und der Grund im Trace bleibt
+      // `rpm_limit` statt `keys_busy` (der Wechsel wird nicht vom Cooldown
+      // ausgeloest, sondern von der 429-Antwort).
+      if (rule.kind === 'limit' && keyCount(route.providerId) <= 1 && state.routeIndex + 1 < routes.length && await advance(route, 'rpm_limit')) {
         continue
       }
-      await sleep(150)
+      // Sind danach alle Schluessel dieses Providers abgelehnt, ist der Fehler
+      // die Ablehnung selbst: kein Transportfehler, kein Cooldown, kein Retry.
+      // Vorher sammelten 401er Transportfehler, bis `provider_unavailable` kam —
+      // ein toter Key sah aus wie ein kaputter Provider.
+      if (rule.kind === 'auth') {
+        rejections.set(usedKey, { status, body: rejectedBody })
+        const rejected = rejectionFor(route)
+        if (rejected) {
+          if (state.routeIndex + 1 < routes.length && await advance(route, 'key_rejected')) continue
+          throw rejected
+        }
+      }
       // 401/403/429 sind Schluessel- und Limitprobleme, keine Modellschritte.
-      await noteTransportFailure(route, status === 429 ? 'rpm_limit' : 'key_rejected', status, { key: usedKey })
+      if (rule.kind === 'limit') {
+        // Ein Umlauf je Schluessel, dann ist das Fenster die Auskunft. Vorher
+        // zaehlte ein 429 als Transportfehler und endete als
+        // `provider_unavailable (rpm_limit)` — ein Limit als Ausfall.
+        if (bump(rule) > attemptBudget(rule, keyCount(route.providerId))) {
+          throw keysBusy(`rpm_limit ${route.providerId}`)
+        }
+        continue
+      }
+      // Eine Ablehnung ist kein Transportfehler: der naechste Schluessel bekommt
+      // seinen Versuch. Vorher zaehlte sie Richtung `provider_unavailable` und
+      // ein 401 mit zwei Keys endete als "Provider nicht erreichbar".
       continue
     }
 
     if (!response.ok) {
-      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm })
+      // `park: false`: ein 5xx gehoert dem Provider, nicht dem Schluessel. Ohne
+      // das parkte der Key 1500 ms, `pickKey` warf `keys_busy`, und der Job
+      // starb nach einem einzigen Request an einem transienten 503.
+      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, park: rule.park })
       failedAttempt(route, status, started)
-      const body = await errorBody(response)
+      const body = rawBody.slice(0, 300)
       await trace('llm.fehler', {
         jobId,
         role,
@@ -288,18 +382,34 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         status,
         body,
       })
-      // Ein 5xx ist kein Modellfehler, sondern ein kaputter Provider. Er
-      // eskaliert sofort auf die naechste Route, statt Schritte auf derselben
-      // kaputten Route zu verbrennen. Ohne Alternative bleibt es beim Retry —
-      // und der zaehlt als Transportfehler, nicht als Modellschritt.
-      if (Number(status) >= 500 && state.routeIndex + 1 < routes.length && await advance(route, 'server_error')) continue
-      await sleep(250)
-      await noteTransportFailure(route, `http_${status}`, status)
+      // 400/404/422: der Request ist falsch, nicht der Provider. Wiederholen
+      // wiederholt nur den Fehler, und ein Cooldown macht daraus ein Limit —
+      // genau die Verwechslung, die fuer 401 behoben wurde, eine Klasse daneben.
+      if (rule.action === 'fail') {
+        // Nicht jede Ablehnung ist ein 4xx: was die Tabelle nicht kennt (3xx, 1xx),
+        // wirft `unexpected` mit Exit 99 — sonst behauptet der Aufruf
+        // `bad_request` (89), waehrend die Tabelle 99 sagt.
+        if (rule.code === 'bad_request') throw badRequest(status, body)
+        throw Object.assign(
+          new Error(`unerwarteter Status ${status}${body ? `: ${body}` : ''}`),
+          { code: rule.code, status, body },
+        )
+      }
+      // Ein 5xx ist kein Modellfehler, sondern ein kaputter Provider: mit einer
+      // Alternative wird sofort gewechselt, ohne Alternative bleibt es beim
+      // Retry — der zaehlt als Transportfehler, nicht als Modellschritt, und
+      // nach drei Versuchen ohne Modellantwort bricht der Aufruf mit
+      // `provider_unavailable` ab. Wichtig ist das `continue`: ein Fehlerbody
+      // ist keine Antwort, sonst gilt ein gescheiterter Job als fertig.
+      if (rule.action === 'retry' && state.routeIndex + 1 < routes.length && await advance(route, 'server_error')) continue
+      await sleep(rule.backoffMs)
+      await noteTransportFailure(route, `http_${status}`, status, {}, rule)
+      continue
     }
 
     let data
     try {
-      data = await response.json()
+      data = JSON.parse(rawBody)
     } catch {
       // Ohne observe bliebe der Inflight-Zaehler fuer immer stehen.
       await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm })
@@ -312,8 +422,12 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         status,
         fehler: 'Antwort war kein JSON',
       })
-      await sleep(150)
-      await noteTransportFailure(route, 'kein_json', status)
+      // Eine Antwort ohne JSON ist ein Providerproblem, kein "unbekannter
+      // Status": desselben Budget wie 5xx, sonst kostet ein kaputter Body den
+      // Job nach einem Versuch.
+      const keinJson = SERVER_RULE
+      await sleep(keinJson.backoffMs)
+      await noteTransportFailure(route, 'kein_json', status, {}, keinJson)
       continue
     }
     usage = data.usage || usage

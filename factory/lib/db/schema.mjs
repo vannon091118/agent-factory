@@ -78,6 +78,9 @@ db.exec(`
     source_job_id TEXT,
     activated_skills TEXT NOT NULL DEFAULT '[]',
     skill_outjob INTEGER NOT NULL DEFAULT 0,
+    -- Gemessene Reasoning-Stufe des tatsaechlichen Modellaufrufs. Leer heisst
+    -- unbekannt/nicht unterstuetzt, nicht "kein Denken".
+    reasoning_effort TEXT,
     created_at TEXT NOT NULL,
     started_at TEXT,
     finished_at TEXT

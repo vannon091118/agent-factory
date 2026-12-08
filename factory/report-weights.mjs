@@ -7,6 +7,7 @@ import { readdir, readFile } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { all } from './lib/db.mjs'
 import { parseDigestEvents } from './lib/session-repo.mjs'
+import { reasoningMix } from './lib/reasoning.mjs'
 import {
   WEIGHT_SCALES, PROMPT_TIERS, promptPlan, estimateTokens, preferenceLabel,
   ESCALATION, escalationLevel, weightCoverage,
@@ -246,7 +247,13 @@ if (!models.length) {
   }
 }
 console.log('')
-console.log('## 7. Nicht gemessen')
+console.log('## 7. Reasoning-Stufen')
+console.log('')
+const reasoning = reasoningMix()
+console.log(`- low=${reasoning.low} · medium=${reasoning.medium} · high=${reasoning.high} · ohne Stufe=${reasoning.other}`)
+console.log('- Gezaehlt werden nur Jobs, in denen eine Modellantwort zurueckkam. Alles null heisst: kein Modell im Katalog deklariert `supportsThinking`, dann geht keine Stufe raus.')
+console.log('')
+console.log('## 8. Nicht gemessen')
 console.log('')
 console.log('- Kontextverlust wird nur dort gemessen, wo ein `session.digest`-Event geschrieben wird. Fehlt der Aufruf, bleibt die Kennzahl n/a — dann fehlt der Messpunkt, nicht die Zahl.')
 console.log('- Embedding-/Vektorähnlichkeit existiert nicht. `embeddingDimensions` ist nur eine deklarierte Capability.')

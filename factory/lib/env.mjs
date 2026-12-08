@@ -18,6 +18,13 @@ const SECRETS_DIR = path.resolve(process.env.FACTORY_SECRETS_DIR || '/run/secret
 // Vom Router gelesene Namen. Alles andere wird nicht angefasst.
 // Nur Namen, die der Router wirklich als Schluessel liest. NVIDIA_API_KEY_2 steht
 // bewusst nicht hier: der Router liest es nicht, ein Test waere ein False Positive.
+//
+// Provider-Aliase (`Nvidia`, `Agnes`) stehen NICHT hier und nicht in `keyEnv`:
+// die Freebuff-Projektsettings benennen Secrets so, wie der Inhaber sie getippt
+// hat, und `providerKeys` in `providers.mjs` liest diesen Alias ausschliesslich
+// aus `process.env`. Ohne diesen Zweig ist ein hinterlegter Key unsichtbar und
+// jeder Lauf meldet `no_key` — genau die Verwechslung "Key tot" / "Key heisst
+// anders", die zuletzt in der Doku stand.
 export const ENV_NAMES = [
   'NVIDIA_API_KEY',
   'NVIDIA_API_KEYS',
