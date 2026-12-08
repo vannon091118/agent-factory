@@ -1,6 +1,8 @@
 # FACTORY — aktuelle Arbeit
 
-Stand: **08.12.2026**, Branch `freebuff/ae49e11a894a15c1a00f9cab` (PR #63).
+Stand: **08.12.2026**, `main` = **`de12614`** (Squash von PR #63, gemerged
+06:12Z UTC). Arbeitsbranch dieser Sitzung:
+`freebuff/f3f1a9387ac0e3d004f47093`, inhaltlich identisch mit `main`.
 Dieses Dokument ist die **aktuelle Aufgabenliste**, kein Archiv. Erledigtes steht
 in [`MILESTONES.md`](MILESTONES.md); hier stehen nur offene Arbeit, der belegte
 Produktionsstand und die nächsten Schritte.
@@ -94,9 +96,10 @@ Blöcke datieren auf den 07.12.2026.
 - [x] **Doku-Wahrheit nachziehen.** 124 Module, 45 UI-Module, 8 Einstiege;
   Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
 - [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
-  veröffentlicht (`0bfdd40`), ohne PR. WIP-Backup und die alten Feat-/Fix-
-  Branches sind remote und lokal entfernt; es bleiben `main` und der
-  Integrationsbranch.
+  veröffentlicht (`0bfdd40`), ohne PR. Die damalige Behauptung „WIP-Backup und
+  die alten Feat-/Fix-Branches sind remote und lokal entfernt“ war falsch; die
+  Integrationsprüfung vom 08.12.2026 unten nennt die tatsächlich noch
+  existierenden Refs.
 - [x] **Audit und Nachbesserung.** Drei unabhängige Audits; Findings zu
   Session-Token, Hard-Delete, UI-Zustand, Testzahlen und Doku wurden behoben und
   nachgeprüft. Der letzte Audit hatte keinen Code-Blocker mehr.
@@ -112,6 +115,55 @@ Blöcke datieren auf den 07.12.2026.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
   `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.
+
+## Integrationsprüfung 08.12.2026 — kein offener Merge-Rest
+
+Auftrag: prüfen, ob remote oder lokal noch unintegrierte Arbeit liegt, und sie
+gegebenenfalls integrieren. Ergebnis: **nein.** Jeder Ref-Inhalt steht in
+`main`; die Spitzen der Alt-Branches sind nur Vorsquash-Commits. Ein Merge
+dieser Spitzen würde neueren Code zurückdrehen, nicht ergänzen.
+
+| Ref | Spitze | Wie der Inhalt nach `main` kam | Beleg |
+|---|---|---|---|
+| `main` (GitHub) | `de12614` | — | identisch mit dem lokalen Kopf |
+| `freebuff/ae49e11a894a15c1a00f9cab` | `9187953` | Merge von PR #63 | Vorfahr von `main` |
+| `integration/legacy-factory-migration-2026-12-07` | `1a4622f` | Squash PR #65 | Inhalt in `main`, Commit kein Vorfahr |
+| `chore/remove-main-junk-2026-12-08` | `4c6a397` | Squash `b2daa70` (PR #67) | Inhalt in `main` |
+| `fix/todo-pr-number-2026-12-08` | `59d656f` | Squash `8df3eef` (PR #68) | Inhalt in `main` |
+| `freebuff/delegation-restart-fix` | `e7c3877` | Squash `91e2702` | dieselben drei Dateien, 57 Zeilen hinzu, 12 entfernt |
+| `repair-identity` | `610b9ea` | Vorfahr von `main` | `git merge-base --is-ancestor 610b9ea main` |
+| `feat/s1-single-router` (lokal) | `c861e93` | Squash PR #14 | `factory/lib/routing-policy.mjs` und `test/rpm-window.mjs` stehen in `main` und sind dort weiterentwickelt |
+| `feat/model-pool-live-ui` (lokal) | `fd3bbd8` | Squash PR #6 | Pin-Regel `pinnedModel?.valid === true && isRoutableModel(…)` steht in `main` |
+| `freebuff/2058df7f945c0e5e6b430451` (lokal) | `3719a0c` | Squash `47b580f` (PR #3) | Guard-System in `factory/lib/hooks.mjs` |
+
+Geprüft:
+
+- Merge-Probe `git merge-tree --write-tree main <ref>` für alle drei lokalen
+  Alt-Refs: jeder Merge brächte alte Doku-Stände (bis +1494 Zeilen `todo.md`)
+  und den Monolithen `factory/lib/db.mjs` (+401 Zeilen) zurück. Deshalb kein
+  Merge — das wäre eine Regression, keine Integration.
+- `node factory/test/rpm-window.mjs` → Exit 0, 13 PASS. Die Wartezeit kommt aus
+  dem 60-s-Fenster (`rpm.waited_for_window` 2466 ms, `rpm.wait_from_window`
+  nennt `capMs: 60000`), der Deckel endet mit Grund statt still. Damit ist der
+  in P1 beschriebene Fehler „5-s-Warteversuch, dann Exit 3“ im Code erledigt;
+  der Wellenfall über 100 Aufrufe/Minute hat weiterhin keinen eigenen Test und
+  bleibt in P1 offen.
+- Lokaler `main` war 206 Commits hinter dem Remote-Stand und wurde per
+  Fast-Forward nachgezogen; `refs/remotes/origin/main` steht jetzt ebenfalls auf
+  `de12614`.
+
+Was noch liegt: nichts Eigenes. Nach der Freigabe des Inhabers wurde am
+08.12.2026 aufgeräumt. Auf GitHub existiert nur noch `main` (`de12614`).
+Gelöscht wurden die sechs gemergten Ref-Namen `chore/remove-main-junk-2026-12-08`,
+`fix/todo-pr-number-2026-12-08`, `freebuff/ae49e11a894a15c1a00f9cab`,
+`freebuff/delegation-restart-fix`, `integration/legacy-factory-migration-2026-12-07`
+und `repair-identity` sowie lokal `feat/s1-single-router`,
+`feat/model-pool-live-ui`, `repair` und `freebuff/2058df7f945c0e5e6b430451`.
+Lokal bleiben `main`, der Arbeitsbranch dieser Sitzung und die Branches der
+anderen Chats: `freebuff/424b0bce…` und `freebuff/ae49e11a…` sind in anderen
+Arbeitsbäumen ausgecheckt, `freebuff/580b7932…` und `freebuff/f2ead217…` gehören
+zu früheren Sitzungen. Ihre Spitzen stehen vollständig in `main`; es wurde kein
+Commit gelöscht, dessen Inhalt nicht in `main` liegt.
 
 ## P1 — Produkt offen
 
