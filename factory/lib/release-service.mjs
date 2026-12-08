@@ -97,7 +97,6 @@ const finishLocal = (release) => runRelease(release, ['push'], { trigger: 'local
 
 export async function prepareMissionRelease(mission) {
   if (!mission?.id) throw bad('Mission fehlt')
-  const existing = releaseForScope('mission', mission.id)
   const session = getSession(mission.session_id)
   // Snapshot ausserhalb des Lock-Aufrufers: er darf hier Sekunden kosten,
   // ohne Heartbeat, HTTP oder einen zweiten Advance zu blockieren.
@@ -105,7 +104,10 @@ export async function prepareMissionRelease(mission) {
   // Nach dem Snapshot (Sekunden) ist der uebergebene Missionsstand veraltet.
   // Marker entscheiden ueber den JETZT gelesenen Stand, nicht ueber den, der
   // vor dem Snapshot gueltig war — sonst blockt ein CAS gegen sich selbst.
+  // Dasselbe gilt fuer den Release: waehrend des Snapshots kann eine Freigabe
+  // gestartet sein; ein vorher gelesenes `ready` darf sie nicht zuruecksetzen.
   const freshMission = () => get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
+  const existing = releaseForScope('mission', mission.id)
   const cfg = releaseConfig()
   const jobs = session ? all('SELECT * FROM jobs WHERE session_id = ? ORDER BY rowid ASC', session.id) : []
   const blockedReason = releaseBlockedReason(snap)

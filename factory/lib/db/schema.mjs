@@ -299,6 +299,7 @@ db.exec(`
     workspace TEXT NOT NULL DEFAULT '',
     tool TEXT NOT NULL,
     command_key TEXT NOT NULL DEFAULT '',
+    command_exact TEXT,
     scope TEXT NOT NULL,
     uses INTEGER NOT NULL DEFAULT 0,
     max_uses INTEGER,

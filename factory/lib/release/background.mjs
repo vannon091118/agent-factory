@@ -87,6 +87,14 @@ async function backgroundCleanup(release) {
 // Release-Zeile; dieses Set ist der Prozessschutz gegen zwei Resumes im selben
 // Tick, kein zweiter Zustand.
 const running = new Set()
+const pending = new Set()
+
+// Test- und Shutdown-Cleanup braucht einen echten Join statt eines Sleeps:
+// sonst liest runBackgroundWork nach closeDb weiter und der Prozess endet mit
+// "database is not open", obwohl alle fachlichen Pruefungen gruen sind.
+export function backgroundSettled() {
+  return Promise.allSettled([...pending])
+}
 
 async function runBackgroundWork(id, trigger, release) {
   const results = await Promise.allSettled([
@@ -114,7 +122,9 @@ export function startBackgroundWork(id, trigger) {
   if (running.has(id)) return false
   running.add(id)
   setRelease(id, { background: JSON.stringify({ state: 'running', trigger, startedAt: nowIso() }) })
-  void runBackgroundWork(id, trigger, release).finally(() => running.delete(id))
+  const task = runBackgroundWork(id, trigger, release)
+  pending.add(task)
+  void task.finally(() => { running.delete(id); pending.delete(task) }).catch(() => {})
   return true
 }
 

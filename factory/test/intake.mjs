@@ -283,7 +283,7 @@ const post = (route, body) => call(route, {
   body: JSON.stringify(body),
 })
 const waitUp = async () => {
-  for (let i = 0; i < 600; i += 1) {
+  for (let i = 0; i < 120; i += 1) {
     try { if ((await fetch(base + '/api/health')).ok) return true } catch {}
     await sleep(100)
   }

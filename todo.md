@@ -17,7 +17,7 @@ Blöcke datieren auf den 07.12.2026.
 | Version | Meilenstein | Was im Code liegt | Beleg |
 |---|---|---|---|
 | `0.0.1` | Prerelease | Startpunkt vor der heutigen Serie | historischer Tag, kein Gate |
-| `0.0.2` | Session-Lifecycle & Chat | Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf pro Session | `npm run test:session-lifecycle` — 28/28 auf dem Branch |
+| `0.0.2` | Session-Lifecycle & Chat | Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf pro Session | `npm run test:session-lifecycle` — 29/29 auf dem Branch |
 | `0.0.3` | Factory_tool & Freigaben | Terminal nur nach Freigabe, Grants pro Session/Workspace/`commandKey`, Contract-Anträge, Publish-Block | `session-lifecycle` deckt Freigabe einmal/dauerhaft und Publish-Block ab |
 | `0.0.4` | Adaptive Reasoning-Stufe | Ledger, Stufe pro Job, Heuristik nur als Startwert, Overthinking-Strafe | `npm run test:reasoning` — 6/6 auf dem Branch |
 | `0.0.5` | Key-Pool | mehrere Keys je Provider, Cap 10, einzelne Keys löschen, leere Overlay-Zeile als Sperre; gelernte Key-Zustände werden nach jeder Änderung verworfen | `npm run test:key-pool` — grün; `test:models` 62/62 |
@@ -53,7 +53,7 @@ Blöcke datieren auf den 07.12.2026.
   würde die Service-Grenze und die Tests ohne DB brechen. Der Guard markiert
   seine Fehler, damit die Flow-Route Infrastrukturfehler nicht als 400
   verschluckt. Abnahme: `hierarchy` 48/48, `session-api` 38/38,
-  `session-lifecycle` 28/28, `release-local` 22/22, `intake` 54/54.
+  `session-lifecycle` 29/29, `release-local` 22/22, `intake` 54/54.
 - [x] **Session-API-Daemon und Release-Test räumen ihre Prozesse/Tempdaten auf.**
   Der Session-API-Daemon wird per Windows-`taskkill /T` bzw. POSIX-
   Prozessgruppe beendet; `release-local` wartet vor `closeDb` auf seine
@@ -89,7 +89,7 @@ Blöcke datieren auf den 07.12.2026.
 - [x] **Integrationsbranch verifizieren.** Im isolierten Worktree ab
   `1cd8b05` liefen die sechs geforderten Suiten grün: `session-api` 38/38,
   `release-local` 22/22, `hierarchy` 48/48, `intake` 54/54,
-  `session-lifecycle` 28/28, `docs-architektur` 57 Anker. Die sechs Suiten
+  `session-lifecycle` 29/29, `docs-architektur` 57 Anker. Die sechs Suiten
   liefen vor den beiden vollen Gates. Das Gate meldete danach zweimal
   hintereinander **362/362 PASS** (283 schneller Pool + 79 separiert),
   0 FAIL, 0 not_run, in 70,9 s und 69,4 s; nach jedem Lauf waren keine

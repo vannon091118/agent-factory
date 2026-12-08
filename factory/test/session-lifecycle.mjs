@@ -2,6 +2,7 @@
 // Isolierte DB; keine echten Workspace-Dateien, keine Modellaufrufe.
 import path from 'node:path'
 import { rm, mkdir } from 'node:fs/promises'
+import { existsSync, rmSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -123,6 +124,20 @@ try {
   ok('permission.once_executes', third.status === 'ok' && /factory/.test(third.stdout), `${third.status}:${String(third.stdout).trim()}`)
   const fourth = await tools.factoryTool({ action: 'run_command', command: 'echo factory' }, { sessionId: live.id, jobId: null })
   ok('permission.once_consumed', fourth.status === 'approval_required', fourth.status)
+
+  // Der commandKey bleibt die sichtbare Kurzform; die Freigabe selbst ist an
+  // den vollstaendigen normalisierten Befehl gebunden. Ein Grant fuer
+  // "echo exact" darf kein angehaengtes "touch" ausfuehren.
+  const marker = path.join(TMP, 'approval-bypass.marker')
+  rmSync(marker, { force: true })
+  const exact = await tools.factoryTool({ action: 'run_command', command: 'echo exact' }, { sessionId: live.id, jobId: null, workspaceRoot: TMP })
+  tools.decidePermission(exact.requestId, { decision: 'allow', scope: 'always' })
+  const exactRun = await tools.factoryTool({ action: 'run_command', command: 'echo exact' }, { sessionId: live.id, jobId: null, workspaceRoot: TMP })
+  const bypass = await tools.factoryTool({ action: 'run_command', command: 'echo exact ; touch approval-bypass.marker' }, { sessionId: live.id, jobId: null, workspaceRoot: TMP })
+  ok('permission.exact_command_bound',
+    exactRun.status === 'ok' && bypass.status === 'approval_required' && !existsSync(marker),
+    `${exactRun.status}/${bypass.status}/${existsSync(marker)}`)
+  if (bypass.requestId) tools.decidePermission(bypass.requestId, { decision: 'deny' })
 
   const publish = await tools.factoryTool({ action: 'run_command', command: 'git push origin main' }, { sessionId: live.id, jobId: null })
     .then(() => 'allowed').catch((error) => error.message)
