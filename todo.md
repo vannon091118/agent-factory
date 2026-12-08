@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
 Stand: **08.12.2026**, Basis **`e142d54`** (Squash von PR #69), WIP bis
-**`0.0.10e`**. Der Doku-Kanon `0.0.10` liegt in diesem Stand; die
+**`0.0.10j`**. Der Doku-Kanon `0.0.10` liegt in diesem Stand; die
 Versionsdetails stehen im [`CHANGELOG.md`](CHANGELOG.md).
 
 Dieses Dokument enthält **ausschließlich offene Arbeit**. Erledigtes steht im
