@@ -66,3 +66,8 @@ export {
 export { matchAndInjectSkillsForJob } from './skills/match.mjs'
 
 export { computeAgentWorkMetrics, listAgentComboStats, recordAgentWorkTelemetry } from './skill-telemetry.mjs'
+
+export {
+  SPECIALIZATION_CATALOGS,
+  detectWorkSpecialization,
+} from './skills/specializations.mjs'

@@ -19,6 +19,7 @@ export function missionFromRows(row, stages = stageRows(row.id)) {
     // ein Satz im Contract eines Jobs.
     scope: row.scope || '',
     acceptance: row.acceptance || '',
+    workShape: row.work_shape || 'standard',
     revision: Number(row.revision) || 1,
     replanPending: Number(row.replan_pending) === 1,
     state: row.state,
@@ -169,10 +170,16 @@ export async function reportStall(mission, stage, job) {
   })
 }
 
-export function missionSummary() {
-  const running = Number(get(`SELECT COUNT(*) AS n FROM missions WHERE state = 'running'`)?.n || 0)
-  const blocked = Number(get(`SELECT COUNT(*) AS n FROM missions WHERE state = 'blocked'`)?.n || 0)
-  const complete = Number(get(`SELECT COUNT(*) AS n FROM missions WHERE state = 'complete'`)?.n || 0)
-  const current = get(`SELECT * FROM missions ORDER BY updated_at DESC LIMIT 1`)
-  return { running, blocked, complete, current: current ? missionFromRows(current) : null }
+export function missionSummary(sessionId = '') {
+  // Eine Session ist ein Buero, kein globaler Eimer. Ohne sessionId bleibt
+  // die alte globale Sicht fuer Status/CLI; die UI fragt ihre Session.
+  const scope = String(sessionId || '').trim()
+  const where = scope ? ' WHERE session_id = ?' : ''
+  const args = scope ? [scope] : []
+  const count = (state) => Number(get(
+    `SELECT COUNT(*) AS n FROM missions${scope ? ' WHERE session_id = ? AND state = ?' : ' WHERE state = ?'}`,
+    ...(scope ? [scope, state] : [state]),
+  )?.n || 0)
+  const current = get(`SELECT * FROM missions${where} ORDER BY updated_at DESC LIMIT 1`, ...args)
+  return { running: count('running'), blocked: count('blocked'), complete: count('complete'), current: current ? missionFromRows(current) : null }
 }

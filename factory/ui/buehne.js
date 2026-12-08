@@ -101,8 +101,24 @@ export function createBuehne({ view, statusCache } = {}) {
     if (!force && now - lastIdentityPoll < IDENTITY_POLL_MS) return
     lastIdentityPoll = now
     try {
-      const data = await api('/api/identities')
-      identities = Array.isArray(data?.identities) ? data.identities : []
+      // Die Gilde ist die primaere Buehnenquelle; der Rollen-Pool bleibt der
+      // Fallback fuer Installationen ohne ausgewaehlte Modelle.
+      const guild = await api('/api/guild').catch(() => null)
+      const guildEntries = [
+        ...(Array.isArray(guild?.team) ? guild.team : []),
+        ...(!guild?.team?.length && Array.isArray(guild?.identities) ? guild.identities : []),
+      ].filter((entry) => entry?.latest?.stage || entry?.stage)
+      if (guildEntries.length) {
+        identities = guildEntries.map((entry) => ({
+          ...entry,
+          stageText: entry.stage || entry.stageText || '',
+          cap: 100,
+          pool: { total: entry.lines?.total || 0 },
+        }))
+      } else {
+        const data = await api('/api/identities')
+        identities = Array.isArray(data?.identities) ? data.identities : []
+      }
       const candidates = rotationCandidates()
       if (candidates.length) {
         rotateIndex %= candidates.length

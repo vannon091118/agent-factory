@@ -53,7 +53,13 @@ export function DockComposer({ store, onDockMeasure }) {
       return
     }
     try {
-      await store.submitJob({ role, task, context })
+      if (role === 'orchestrator') {
+        const message = [task, context ? `Kontext: ${context}` : ''].filter(Boolean).join('\n\n')
+        const result = await store.sendOrchestratorChat(message)
+        if (result?.lane === 'chat') store.setRailTab?.('chat')
+      } else {
+        await store.submitJob({ role, task, context })
+      }
       setTask('')
       setContext('')
     } catch (error) {
@@ -81,7 +87,7 @@ export function DockComposer({ store, onDockMeasure }) {
 
   const handleCloseSession = async () => {
     if (!selectedSessionId) { store.showToast('Keine Session ausgewaehlt'); return }
-    if (!globalThis.confirm?.('Session schliessen? Die Notizen bleiben erhalten.')) return
+    if (!globalThis.confirm?.('Session archivieren? Sie bleibt 30 Tage wiederherstellbar; die Notizen bleiben erhalten.')) return
     try {
       await store.closeActiveSession()
     } catch (error) {
@@ -104,7 +110,7 @@ export function DockComposer({ store, onDockMeasure }) {
     <div className="dock" ref={dockRef}>
       <nav className="tabs" aria-label="Bereiche">
         <a href="#p-net" onClick={() => store.setStageView?.('swarm')}>Schwarm</a>
-        <a href="#p-orch-chat" onClick={() => store.setRailTab('chat')}>Chat</a>
+        <a href="#p-orch-chat" onClick={() => store.setRailTab('chat')}>Büro</a>
         <a href="#p-ledger" onClick={() => store.setMonitorTab('ledger')}>Vorgänge</a>
         <a href="#p-board" onClick={() => store.setRailTab('mission')}>Forum</a>
         <a href="#p-trace" onClick={() => store.setMonitorTab('trace')}>Strom</a>
@@ -129,7 +135,7 @@ export function DockComposer({ store, onDockMeasure }) {
             className={'dock-nav-btn' + (activeRailTab === 'chat' ? ' on' : '')}
             onClick={() => store.setRailTab('chat')}
           >
-            Chat
+            Büro
           </button>
           <button
             type="button"
@@ -209,7 +215,7 @@ export function DockComposer({ store, onDockMeasure }) {
                 <option value="">ohne Session</option>
                 {sessions.map((s) => (
                   <option key={s.id} value={s.id}>
-                    {`${s.name}${s.project ? ' · ' + s.project : ''}${s.workspace ? ' · ' + s.workspace : ''} (${s.bytes}/${s.budgetBytes} B)${s.state === 'closed' ? ' · geschlossen' : ''}`}
+                    {`${s.name}${s.project ? ' · ' + s.project : ''}${s.workspace ? ' · ' + s.workspace : ''} (${s.bytes}/${s.budgetBytes} B)${s.state === 'active' ? '' : ` · Archiv (${s.daysLeft ?? 0} T)`}`}
                   </option>
                 ))}
               </select>
@@ -272,7 +278,7 @@ export function DockComposer({ store, onDockMeasure }) {
               >
                 Session
               </button>
-              <button className="ghost" type="button" id="close-session" onClick={handleCloseSession}>Schließen</button>
+              <button className="ghost" type="button" id="close-session" onClick={handleCloseSession}>Archivieren</button>
               <button className="ghost" type="button" id="swarm" onClick={handleSwarm}>Schwarm</button>
               <button
                 className="ghost"

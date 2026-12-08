@@ -6,6 +6,7 @@ import { computeAgentWorkMetrics, listAgentComboStats, recordAgentWorkTelemetry 
 import { DOMAIN_META } from './catalog.mjs'
 import { cleanPlainText, safeParse } from './shared.mjs'
 import { classifyWorkDomain, selectSkillSpec, computeWorkDifficulty, resolvePoolCapacity, roleAffinity, skillNextXpForLevel, defaultTriggersForSkill } from './classify.mjs'
+import { detectWorkSpecialization } from './specializations.mjs'
 import { hydrateSkillRow, hydrateImpulseRow, findFusionCandidates, performFusionTx, compactAgentSlots, recipeForPair, addXpToSkillRow } from './fusion.mjs'
 import { sanitizeAnimationSpec, defaultAnimationSpecForDomain, sanitizeSkillDirective, sanitizeSkillPromptLabel } from './sanitize.mjs'
 export function resolveAgentForWork(jobAgentId, role) {
@@ -204,7 +205,10 @@ export function syncSkillImpulses({ jobs: providedJobs = null, stages: providedS
       if (!jobId || String(job.job_kind || 'work') === 'skill_outjob' || telemetryJobIds.has(jobId)) continue
       const contract = safeParse(job.contract, null)
       const taskDomain = classifyWorkDomain({ task: job.task, context: job.context, contract, role: job.role })
-      const telemetry = recordAgentWorkTelemetry(job, { taskDomain })
+      const specialization = detectWorkSpecialization({
+        role: job.role, task: job.task, context: job.context, contract,
+      })?.id || ''
+      const telemetry = recordAgentWorkTelemetry(job, { taskDomain, specialization })
       if (telemetry?.inserted) {
         telemetryInserted += 1
         telemetryJobIds.add(jobId)
@@ -226,7 +230,7 @@ export function syncSkillImpulses({ jobs: providedJobs = null, stages: providedS
       const targetAgent = resolveAgentForWork(job.agent_id, job.role)
       const contract = safeParse(job.contract, null)
       const domain = classifyWorkDomain({ task: job.task, context: job.context, contract, role: job.role })
-      const spec = selectSkillSpec(domain, { task: job.task, context: job.context, contract })
+      const spec = selectSkillSpec(domain, { task: job.task, context: job.context, contract, role: job.role })
       const { difficulty, baseXp } = computeWorkDifficulty(job, { isStage: false })
       const createdAt = job.finished_at || job.created_at || nowIso()
 
@@ -256,7 +260,7 @@ export function syncSkillImpulses({ jobs: providedJobs = null, stages: providedS
       const targetAgent = resolveAgentForWork(job.agent_id, job.role)
       const contract = safeParse(job.contract, null)
       const domain = classifyWorkDomain({ task: job.task, context: job.context, contract, role: job.role, stage: st.stage })
-      const spec = selectSkillSpec(domain, { task: job.task, context: job.context, contract })
+      const spec = selectSkillSpec(domain, { task: job.task, context: job.context, contract, role: job.role })
       const { difficulty, baseXp } = computeWorkDifficulty(job, { isStage: true })
       const createdAt = st.updated_at || nowIso()
 
@@ -297,6 +301,7 @@ export function buildSkillPoolView(agentId, role, agentLevel = 1) {
     'SELECT * FROM skill_impulses WHERE agent_id = ? ORDER BY created_at DESC, id DESC LIMIT 12',
     agentId,
   ).map(hydrateImpulseRow)
+  const specialization = workMetrics.specialization || detectWorkSpecialization({ role })?.id || ''
 
   return {
     agentId,
@@ -307,6 +312,8 @@ export function buildSkillPoolView(agentId, role, agentLevel = 1) {
     autoFuse,
     fusionReady,
     workMetrics,
+    specialization,
+    skillFrequencyBoost: workMetrics.skillFrequencyBoost || 1,
     comboStats,
     preferredDirections: roleAffinity(role).preferred.map((d) => ({
       id: d,

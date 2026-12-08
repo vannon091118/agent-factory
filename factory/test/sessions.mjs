@@ -88,7 +88,9 @@ try {
   ok('session.retired_status', get("SELECT state FROM agent_status WHERE agent_id = ?", agent.id)?.state === 'retired', 'retired')
 
   const closed = closeSession(session.id)
-  ok('session.close', closed.state === 'closed', closed.state)
+  // Seit dem Archiv-Lifecycle schreibt closeSession den Zustand 'archived';
+  // 'closed' bleibt nur als lesbarer Altbestand erhalten.
+  ok('session.close', closed.state === 'archived', closed.state)
   closeDb()
 } catch (error) {
   failed += 1

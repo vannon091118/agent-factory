@@ -1,9 +1,10 @@
 // Provider-/Key-Domaene: Validierung, Persistenz ins Overlay, Reload und
 // Key-Test. HTTP-Origin und Response-Format bleiben in server.mjs; hier gibt
 // es nur die fachlichen Uebergaenge und ihre Fehlercodes.
-import { envSource, effectiveEnv, writeEnvValue, removeEnvValue } from './env.mjs'
+import { dataKeyList, envSource, effectiveEnv, removeEnvValue, writeEnvValue } from './env.mjs'
+import { keyParts, MAX_PROVIDER_KEYS } from './keys.mjs'
 import {
-  activeProviderId, getProvider, allKeyNames, modelIsValid, authHeaders, isRoutableModel, isTemplateModel,
+  activeProviderId, getProvider, providers, allKeyNames, modelIsValid, authHeaders, isRoutableModel, isTemplateModel,
   reloadProviders, templateModelIds,
 } from './providers.mjs'
 import { keyCount, keyValueFor, keyValue, reloadKeys, modelConfig } from './router.mjs'
@@ -204,23 +205,82 @@ export async function removeProviderModel(body = {}) {
   return { ...configView(), removed: true, model, template }
 }
 
+function providerForKey(name) {
+  return providers().find((p) => (p.keyEnv || []).includes(name)) || null
+}
+
+function overlayTotal(provider) {
+  return (provider?.keyEnv || []).reduce((n, keyName) => n + dataKeyList(keyName).length, 0)
+}
+
+// Sammel-Setzen bleibt fuer Rueckwaertskompatibilitaet, respektiert aber den
+// providerweiten Cap. Einzelne Keys laufen ueber addKey/removeKeyAt.
 export async function saveKey(body = {}) {
   const name = String(body.name || '')
   const value = String(body.value || '').trim()
   if (!allKeyNames().includes(name)) throw bad('Schluesselname nicht erlaubt')
   if (!VALUE_RE.test(value)) throw bad('Wert: 8-4096 Zeichen, keine Leerzeichen, keine Anfuehrungszeichen')
-  writeEnvValue(name, value)
-  reloadKeys()
-  await trace('config.key_set', { name, laenge: value.length })
+  const parts = keyParts(value, 1)
+  const target = providerForKey(name)
+  const others = target
+    ? target.keyEnv.filter((keyName) => keyName !== name).reduce((n, keyName) => n + dataKeyList(keyName).length, 0)
+    : 0
+  if (target && others + parts.length > MAX_PROVIDER_KEYS) {
+    throw conflict(`Maximal ${MAX_PROVIDER_KEYS} Keys pro Provider`)
+  }
+  writeEnvValue(name, parts.join(','))
+  reloadKeys(target?.id)
+  await trace('config.key_set', { name, laenge: value.length, anzahl: parts.length })
   return { ...configView(), saved: true, name }
+}
+
+export async function addKey(body = {}) {
+  const name = String(body.name || '')
+  const value = String(body.value || '').trim()
+  if (!allKeyNames().includes(name)) throw bad('Schluesselname nicht erlaubt')
+  if (value.includes(',')) throw bad('Ein Key pro Feld, keine Kommas')
+  if (!VALUE_RE.test(value)) throw bad('Wert: 8-4096 Zeichen, keine Leerzeichen, keine Anfuehrungszeichen')
+  const target = providerForKey(name)
+  if (!target) throw bad(`Schluessel ${name} gehoert zu keinem Provider`)
+  const parts = dataKeyList(name)
+  if (parts.includes(value)) throw conflict('Key ist bereits in der Liste')
+  if (overlayTotal(target) >= MAX_PROVIDER_KEYS) {
+    throw conflict(`Maximal ${MAX_PROVIDER_KEYS} Keys pro Provider`)
+  }
+  writeEnvValue(name, [...parts, value].join(','))
+  reloadKeys(target.id)
+  // Nie den Wert protokollieren: nur Name und neue Laenge.
+  await trace('config.key_added', { name, anzahl: parts.length + 1 })
+  return { ...configView(), saved: true, name }
+}
+
+export async function removeKeyAt(body = {}) {
+  const name = String(body.name || '')
+  const index = Number(body.index)
+  if (!allKeyNames().includes(name)) throw bad('Schluesselname nicht erlaubt')
+  if (!Number.isInteger(index) || index < 0) throw bad('Index ungueltig')
+  const parts = dataKeyList(name)
+  if (index >= parts.length) throw bad('Index ausserhalb der Overlay-Liste')
+  const target = providerForKey(name)
+  const rest = parts.filter((_, i) => i !== index)
+  // Leere Overlay-Zeile statt Loeschen: sonst wuerde ein Projekt-/Prozesswert
+  // wieder durchschlagen und "entfernt" waere eine Luege.
+  writeEnvValue(name, rest.join(','))
+  reloadKeys(target?.id)
+  await trace('config.key_removed_at', { name, index, anzahl: rest.length })
+  return { ...configView(), removed: true, name }
 }
 
 export async function deleteKey(name) {
   if (!allKeyNames().includes(name)) throw bad('Schluesselname nicht erlaubt')
-  const removed = removeEnvValue(name)
-  reloadKeys()
-  await trace('config.key_removed', { name, entfernt: removed.removed })
-  return { ...configView(), ...removed }
+  // Leere Overlay-Zeile statt Zeilenloeschung: sonst schlaegt ein Projekt-Key
+  // wieder durch und "Slot geleert" waere eine Luege. Die Datei bleibt die
+  // sichtbare, absichtliche Sperre.
+  writeEnvValue(name, '')
+  const target = providerForKey(name)
+  reloadKeys(target?.id)
+  await trace('config.key_removed', { name, entfernt: true })
+  return { ...configView(), name, removed: true }
 }
 
 export async function testProviderKey(body = {}) {

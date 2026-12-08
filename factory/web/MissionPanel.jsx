@@ -15,12 +15,20 @@ function fmtSpan(ms) {
   return Math.floor(m / 60) + ' h ' + (m % 60) + ' m'
 }
 
+function clip(value, max = 420) {
+  const text = String(value || '').replace(/\s+/g, ' ').trim()
+  return text.length > max ? text.slice(0, max - 1) + '…' : text
+}
+
 function missionJobId(mission, jobs) {
   const live = (job) => job && LIVE_STATES.includes(job.state)
   const stage = mission?.stages?.[Math.max(0, Number(mission.stageIndex) || 0)]
   const fromStage = stage?.jobId ? jobs.find((job) => job.id === stage.jobId) : null
   if (live(fromStage)) return fromStage.id
-  const lead = jobs.find((job) => job.role === 'orchestrator' && live(job))
+  // Nie den Orchestrator einer fremden Session als Fallback nehmen: senden
+  // und abbrechen wuerden sonst die falsche Mission treffen.
+  const lead = jobs.find((job) => job.role === 'orchestrator' && live(job)
+    && (!mission?.sessionId || job.sessionId === mission.sessionId))
   return lead?.id || ''
 }
 
@@ -35,6 +43,7 @@ export function MissionPanel({ store }) {
   const index = Math.min(Math.max(0, Number(current?.stageIndex) || 0), Math.max(0, total - 1))
   const reports = (current?.reports || []).slice(-10).reverse()
   const target = String(current?.goal || '').replace(/\s+/g, ' ').trim()
+  const goalLine = current ? (current.scope ? `${current.scope} — ${target}` : target) : ''
 
   const handleSend = async (e) => {
     e.preventDefault()
@@ -44,6 +53,15 @@ export function MissionPanel({ store }) {
     try {
       await store.sendMissionMessage(activeId, body)
       setMessage('')
+    } catch (error) {
+      store.showToast('Fehler: ' + error.message)
+    }
+  }
+
+  const handleResume = async () => {
+    if (!current?.id) return
+    try {
+      await store.resumeMission(current.id)
     } catch (error) {
       store.showToast('Fehler: ' + error.message)
     }
@@ -66,18 +84,18 @@ export function MissionPanel({ store }) {
         <span className="hint" id="mission-meta">
           {!current
             ? (missions ? `${missions.running || 0} laufen · ${missions.blocked || 0} blockiert` : 'keine Daten')
-            : `${current.state || '—'} · Revision ${current.revision || 1} · Stufe ${index + 1}/${total}${current.replanPending ? ' · Neuplanung läuft' : ''}`}
+            : `${current.state || '—'} · ${current.workShape || 'standard'} · Revision ${current.revision || 1} · Stufe ${index + 1}/${total}${current.replanPending ? ' · Neuplanung läuft' : ''}`}
         </span>
       </div>
       <div className="mission-body">
         <div
           className={'mission-goal' + (current?.state === 'blocked' ? ' bad' : '')}
           id="mission-goal"
-          title={current ? target : ''}
+          title={goalLine.slice(0, 2000)}
         >
           {!current
             ? 'Keine Mission. Ein Orchestrator-Auftrag startet eine.'
-            : (current.scope ? `${current.scope} — ${target}` : target)}
+            : clip(goalLine)}
         </div>
         {current && stages.length ? (
           <div className="mission-track" aria-label="Stufenfortschritt">
@@ -156,6 +174,9 @@ export function MissionPanel({ store }) {
           onChange={(e) => setMessage(e.target.value)}
         />
         <button className="primary" type="submit" id="mission-send" disabled={!activeId}>senden</button>
+        {current?.state === 'blocked' ? (
+          <button className="primary" type="button" id="mission-resume" onClick={handleResume}>fortsetzen</button>
+        ) : null}
         <button className="ghost" type="button" id="mission-cancel" disabled={!activeId} onClick={handleCancel}>abbrechen</button>
       </form>
     </section>

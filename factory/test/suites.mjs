@@ -65,9 +65,9 @@ export const EXPECTED = {
   events: 24,
   uiScheduler: 9,
   github: 30,
-  intake: 39,
-  releaseLocal: 17,
-  contractPlan: 25,
+  intake: 53,
+  releaseLocal: 21,
+  contractPlan: 26,
   weightsDecay: 16,
   pathsGuard: 17,
   projection: 13,
@@ -91,6 +91,10 @@ export const EXPECTED = {
   // `fuseAgentSkills` gegen echte Fixture-DB: Fusion, Ablehnungen, Zielschluessel,
   // Slot-Kompaktierung, Tabellenkonsistenz.
   skillsFusion: 20,
+  guild: 35,
+  reasoning: 6,
+  sessionLifecycle: 18,
+  skillsSpecialization: 3,
   patchesApi: 22,
   rotation: 9,
   docker: 8,
@@ -102,7 +106,7 @@ export const EXPECTED = {
   l4Selectors: 11,
   // 07.12.2026: 4 -> 16. Die neuen Pruefungen (Tastatur-Guard, Fokusziele,
   // Feldnamen, Toast-Ansage) laufen gegen den echten Code mit DOM-Stub.
-  uiIds: 21,
+  uiIds: 29,
   promptPlan: 12,
   routingPolicy: 8,
   routingMatrix: 7,
@@ -212,6 +216,16 @@ export const NATIVE_SUITES = [
   { key: 'mcpSchemas', script: 'mcp-schemas.mjs', expected: EXPECTED.mcpSchemas, timeoutMs: 60000, estMs: 251 },
   // Fusion gegen echte Fixture-SQLite: Pool, Slots, Ablehnungen, Konsistenz.
   { key: 'skillsFusion', script: 'skills-fusion.mjs', expected: EXPECTED.skillsFusion, timeoutMs: 60000, estMs: 201 },
+  // Gilde: Modell-/Provider-Identitaeten, XP-/Router-Team, CSV, Cap und Outjob.
+  // 18 s Laufzeit: zu teuer fuer das 60-s-Gate, deshalb Tiefenabnahme.
+  { key: 'guild', script: 'guild.mjs', expected: EXPECTED.guild, timeoutMs: 120000, estMs: 18000 },
+  // Spezialisierungs-Kataloge: Design/Engine/QA/Orchestrator/Atomizer/Compressor,
+  // Rollenwahl und Persistenz der Telemetrie-Felder. Kein Daemon, kein LLM.
+  { key: 'skillsSpecialization', script: 'skills-specialization.mjs', expected: EXPECTED.skillsSpecialization, timeoutMs: 60000, estMs: 150, gate: true },
+  // Reasoning-Ledger: Stufenwahl, Overthinking-Strafe, Capability-Gate.
+  { key: 'reasoning', script: 'reasoning.mjs', expected: EXPECTED.reasoning, timeoutMs: 120000, estMs: 9800 },
+  // Session-Lebenszyklus: Archiv/Purge/Chat, Freigaben, Publish-Block.
+  { key: 'sessionLifecycle', script: 'session-lifecycle.mjs', expected: EXPECTED.sessionLifecycle, timeoutMs: 120000, estMs: 8200 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.

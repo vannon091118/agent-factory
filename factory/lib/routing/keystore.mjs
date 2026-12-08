@@ -30,11 +30,24 @@ export function keyValueFor(providerId, index) {
   return poolFor(providerId)[index] || ''
 }
 
+// Gelernte Key-Stats haengen am Index (provider#key#n). Sobald sich die Liste
+// aendert, gehoeren sie zu einem anderen Key; deshalb werden sie beim Reload
+// geloescht statt falsch weiterzuleben.
+export function resetKeyStates(providerId) {
+  if (!providerId) return
+  if (cache?.keys) {
+    for (const id of Object.keys(cache.keys)) if (id.startsWith(`${providerId}#`)) delete cache.keys[id]
+  }
+  for (const id of [...persistPending.keys()]) if (id.startsWith(`${providerId}#`)) persistPending.delete(id)
+  tx(() => run('DELETE FROM routing WHERE key_id LIKE ?', `${providerId}#%`))
+}
+
 // Die UI schreibt ins Overlay; danach muessen alle Pools neu gelesen werden.
 // Die Arrays werden nicht ersetzt, damit laufende Aufrufer keinen alten Stand halten.
 export function reloadKeys(providerId) {
   if (providerId) pools.delete(providerId)
   else pools.clear()
+  resetKeyStates(providerId)
   return keyCount(activeProviderId())
 }
 

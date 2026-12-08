@@ -4,7 +4,7 @@ import path from 'node:path'
 import { existsSync, readFileSync } from 'node:fs'
 import { ROOT } from './store.mjs'
 import { effectiveEnv, resolveEnv, ENV_NAMES } from './env.mjs'
-import { keyParts } from './keys.mjs'
+import { keyParts, MAX_PROVIDER_KEYS } from './keys.mjs'
 import { resolveCapability } from './model-capabilities.mjs'
 import { cachedCapability } from './capability-cache.mjs'
 import { all, run, tx } from './db.mjs'
@@ -251,7 +251,7 @@ export function providerKeys(p, env = effectiveEnv()) {
       }
     }
   }
-  return [...new Set(out)].slice(0, 32)
+  return [...new Set(out)].slice(0, MAX_PROVIDER_KEYS)
 }
 
 // Ein Provider ist ein Routing-Kandidat, wenn er nicht ausgemustert ist und
@@ -268,7 +268,7 @@ export function providerStatus() {
   return providers().map((p) => {
     const keys = p.keyEnv.map((name) => {
       const resolved = resolveEnv(name)
-      const count = keyParts(resolved.value).length
+      const count = Math.min(MAX_PROVIDER_KEYS, keyParts(resolved.value).length)
       return { name, set: resolved.set, source: resolved.source, count }
     })
     const present = keys.filter((k) => k.set)

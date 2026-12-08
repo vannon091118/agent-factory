@@ -201,6 +201,29 @@ const READ_RESULT_TOOL_DEF = {
   },
 }
 
+// Die eine interne Fassade. Terminal ist darin kein Freifahrtschein: die
+// Ausfuehrung prueft eine persistierte Nutzerfreigabe (factory-tool.mjs).
+const FACTORY_TOOL_DEF = {
+  type: 'function',
+  function: {
+    name: 'factory_tool',
+    description: 'Interne Factory-Werkzeugfassade fuer Manager. Aktionen: workspace/permissions lesen, request_permission und request_contract_change beantragen, run_command nur mit sichtbarer Nutzerfreigabe ausfuehren. Veroeffentlichung (git commit/push/merge, gh pr) ist gesperrt und gehoert in den Release-Service. Nutze verstaendliche Sprache; technische Details bleiben in den Feldern.',
+    parameters: {
+      type: 'object',
+      properties: {
+        action: { type: 'string', enum: ['workspace', 'permissions', 'request_permission', 'run_command', 'request_contract_change', 'contract_requests', 'help'] },
+        command: { type: 'string', description: 'Nur run_command/request_permission: konkreter Befehl' },
+        reason: { type: 'string', description: 'Warum der Zugriff oder die Contract-Anpassung noetig ist' },
+        workspace: { type: 'string', description: 'Optionaler Workspace-Name' },
+        mission_id: { type: 'string', description: 'Optional bei request_contract_change' },
+        scope: { type: 'string', description: 'Optional bei request_contract_change: neuer Scope' },
+        acceptance: { type: 'string', description: 'Optional bei request_contract_change: neue Abnahme' },
+      },
+      required: ['action'],
+    },
+  },
+}
+
 export function toolDefsFor(role = '') {
   const roleName = String(role).toLowerCase()
   const defs = WRITE_ROLES.has(roleName) ? [...TOOL_DEFS, ...WRITE_TOOL_DEFS] : [...TOOL_DEFS]
@@ -241,6 +264,7 @@ export function toolDefsFor(role = '') {
     defs.push(REPAIR_TOOL_DEF)
     defs.push(REPORT_TOOL_DEF)
     defs.push(READ_RESULT_TOOL_DEF)
+    defs.push(FACTORY_TOOL_DEF)
   }
   return defs
 }

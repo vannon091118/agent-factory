@@ -13,7 +13,7 @@ import { releaseSummary } from '../release-service.mjs'
 
 // Feldnamen und Reihenfolge sind HTTP-Vertrag (server.mjs /api/status, UI).
 // Nichts hier umsortieren, nichts umbenennen, nichts weglassen.
-export function statusFor(state) {
+export function statusFor(state, sessionId = '') {
   const model = modelConfig()
   let host = ''
   try {
@@ -21,7 +21,12 @@ export function statusFor(state) {
   } catch {
     host = model.baseUrl
   }
-  const jobRows = all('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 50')
+  // Eine Session-Sicht muss auch die Jobs dieser Session liefern. Vorher wurde
+  // global auf 50 geschnitten und erst in der UI gefiltert: bei vielen Sessions
+  // war das Buero leer, obwohl die gewaehlte Session Arbeit hatte.
+  const jobRows = sessionId
+    ? all('SELECT * FROM jobs WHERE session_id = ? ORDER BY created_at DESC LIMIT 50', sessionId)
+    : all('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 50')
   const jobs = jobRows.map(jobFromRow)
   const rawJob = new Map(jobRows.map((row) => [row.id, row]))
   // Veraltet ist abgeleitet: Job-Revision < Mission-Revision. Keine Spalte,
@@ -36,7 +41,7 @@ export function statusFor(state) {
   )
   // Ein Block ohne Owner ist eine Anzeige, keine Eskalation. Solange B4 keinen
   // Schreiber hat, bleibt das Feld `null` und die UI sagt "nicht erfasst".
-  const missions = missionSummary()
+  const missions = missionSummary(sessionId)
   if (missions?.current?.id) {
     const esc = get(
       `SELECT id, cause, severity, owner, next_action, state FROM escalations
@@ -61,10 +66,14 @@ export function statusFor(state) {
   const agents = all('SELECT * FROM agents ORDER BY created_at ASC, rowid ASC').map(agentFromRow)
   // parentId wird fuer den Delegationsgraphen gebraucht: laufende und wartende
   // Manager sind sonst als Kante unsichtbar, obwohl der Baum sie kennt.
-  const runningJobs = all(`SELECT id, role, parent_id, started_at FROM jobs WHERE state = 'running' ORDER BY started_at ASC`)
-    .map((row) => ({ id: row.id, role: row.role, parentId: row.parent_id || null, startedAt: row.started_at }))
-  const waitingJobs = all(`SELECT id, role, parent_id, started_at FROM jobs WHERE state = 'waiting' ORDER BY started_at ASC`)
-    .map((row) => ({ id: row.id, role: row.role, parentId: row.parent_id || null, startedAt: row.started_at }))
+  const runningJobs = all(
+    `SELECT id, role, parent_id, started_at FROM jobs WHERE state = 'running'${sessionId ? ' AND session_id = ?' : ''} ORDER BY started_at ASC`,
+    ...(sessionId ? [sessionId] : []),
+  ).map((row) => ({ id: row.id, role: row.role, parentId: row.parent_id || null, startedAt: row.started_at }))
+  const waitingJobs = all(
+    `SELECT id, role, parent_id, started_at FROM jobs WHERE state = 'waiting'${sessionId ? ' AND session_id = ?' : ''} ORDER BY started_at ASC`,
+    ...(sessionId ? [sessionId] : []),
+  ).map((row) => ({ id: row.id, role: row.role, parentId: row.parent_id || null, startedAt: row.started_at }))
   let managerHeartbeatInfo = null
   try { managerHeartbeatInfo = JSON.parse(get(`SELECT value FROM meta WHERE key = 'manager_heartbeat'`)?.value || 'null') } catch {}
 

@@ -94,7 +94,7 @@ function weightedAverage(previous, samples, incoming) {
  * available evidence; efficiencyScore uses measured runtime, tokens, and trim.
  * Neither value changes XP. Cancellations and skill-outjobs are not evaluations.
  */
-export function recordAgentWorkTelemetry(job, { agentId = null, taskDomain = '', xpDelta = null } = {}) {
+export function recordAgentWorkTelemetry(job, { agentId = null, taskDomain = '', specialization = '', xpDelta = null } = {}) {
   if (!job?.id || String(job.job_kind || job.jobKind || 'work') === 'skill_outjob') return null
 
   const state = String(job.state || '').toLowerCase()
@@ -162,6 +162,7 @@ export function recordAgentWorkTelemetry(job, { agentId = null, taskDomain = '',
     const skillIds = [...new Set(activeSkills.map((skill) => skill.skillId).filter(Boolean))]
     const skillsetKey = skillKeys.length ? skillKeys.join('+') : 'none'
     const taskDomainValue = String(taskDomain || job.task_domain || job.taskDomain || '').trim()
+    const specializationValue = String(specialization || job.specialization || '').trim()
     const priorScores = all(
       'SELECT composite_score FROM agent_work_telemetry WHERE agent_id = ? ORDER BY created_at ASC, id ASC',
       targetAgentId,
@@ -172,12 +173,13 @@ export function recordAgentWorkTelemetry(job, { agentId = null, taskDomain = '',
 
     const insert = run(
       `INSERT OR IGNORE INTO agent_work_telemetry
-       (job_id, agent_id, role, task_domain, skillset_key, skill_ids,
+       (job_id, agent_id, role, specialization, task_domain, skillset_key, skill_ids,
         quality_score, efficiency_score, composite_score, xp_delta, tokens, duration_ms, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       String(job.id),
       targetAgentId,
       String(job.role || ''),
+      specializationValue,
       taskDomainValue,
       skillsetKey,
       JSON.stringify(skillIds),
@@ -309,6 +311,15 @@ export function computeAgentWorkMetrics(agentId, role = '') {
     trendState = trendDelta > 0.03 ? 'rising' : trendDelta < -0.03 ? 'declining' : 'flat'
   }
 
+  const lastRow = rows.at(-1)
+  const specialization = String(lastRow?.specialization || '')
+  const stagnating = trackedRuns >= 2 && (
+    trendState === 'declining' || (trendState === 'flat' && medianComposite < 0.5)
+  )
+  const skillFrequencyBoost = stagnating
+    ? Number((1 + Math.min(0.5, Math.abs(Math.min(0, trendDelta)) * 2)).toFixed(2))
+    : 1
+
   return {
     agentId: String(agentId || ''),
     role: String(role || ''),
@@ -319,8 +330,11 @@ export function computeAgentWorkMetrics(agentId, role = '') {
     recentAvgComposite,
     trendDelta,
     trendState,
-    lastJobId: rows.at(-1)?.job_id || null,
-    lastUpdatedAt: rows.at(-1)?.created_at || null,
+    stagnating,
+    skillFrequencyBoost,
+    specialization,
+    lastJobId: lastRow?.job_id || null,
+    lastUpdatedAt: lastRow?.created_at || null,
   }
 }
 
