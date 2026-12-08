@@ -27,6 +27,8 @@ process.env.FACTORY_WORKERS = '0'
 const git = (args, cwd = REPO) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim()
 
 let failed = 0
+let closeDb = null
+let allRows = null
 const ok = (name, condition, detail = '') => {
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
@@ -41,7 +43,10 @@ try {
   git(['commit', '-m', 'initial'])
 
   const { archiveSession, createSession } = await import('../lib/session-repo.mjs')
-  const { all, run } = await import('../lib/db.mjs')
+  const db = await import('../lib/db.mjs')
+  const { all, run } = db
+  allRows = all
+  closeDb = db.closeDb
   const releaseService = await import('../lib/release-service.mjs')
   const { runGitPush, snapshot, pushVerificationProblem } = await import('../lib/release/git.mjs')
   const { hasSuccessfulPush } = await import('../lib/release/markers.mjs')
@@ -173,8 +178,21 @@ try {
   failed += 1
   console.log(`FAIL  local.setup — ${error.stack || error.message}`)
 } finally {
-  // Windows: die offene SQLite-Verbindung kann das Loeschen blockieren.
-  try { await rm(TMP, { recursive: true, force: true }) } catch {}
+  // Windows: eine offene SQLite-Verbindung blockiert das Loeschen. Erst
+  // schliessen, dann mit kurzem Nachlauf entfernen; sonst bleibt der Testrest
+  // nach einem gruenen Lauf im Baum liegen.
+  // Release-Hintergrundarbeit kann nach dem letzten HTTP-Call noch laufen.
+  // Erst auf ihr Ende warten, dann die DB schliessen; sonst schreibt sie in
+  // eine geschlossene Verbindung und der Prozess endet mit einem Stacktrace.
+  for (let i = 0; i < 100; i++) {
+    const pending = allRows("SELECT 1 AS x FROM releases WHERE background LIKE '%\"state\":\"running\"%'")
+    if (!pending.length) break
+    await new Promise((resolve) => setTimeout(resolve, 25))
+  }
+  try { closeDb?.() } catch {}
+  for (let i = 0; i < 30; i++) {
+    try { await rm(TMP, { recursive: true, force: true }); break } catch { await new Promise((resolve) => setTimeout(resolve, 100)) }
+  }
 }
 
 if (failed) {

@@ -53,14 +53,21 @@ Blöcke datieren auf den 07.12.2026.
   würde die Service-Grenze und die Tests ohne DB brechen. Der Guard markiert
   seine Fehler, damit die Flow-Route Infrastrukturfehler nicht als 400
   verschluckt. Abnahme: `hierarchy` 48/48, `session-api` 38/38,
-  `session-lifecycle` 28/28, `release-local` 22/22, `intake` 53/53.
-- [ ] **Test-Runner hinterlässt keine Enkelprozesse.** Der Session-API-Daemon
-  wird jetzt per Windows-`taskkill /T` bzw. POSIX-Prozessgruppe beendet; zwei
-  aufeinanderfolgende Gate-Läufe hinterließen keine Prozesse oder
-  `.session-api`-Daten. Der generische Fall bleibt offen: Ein normal beendeter
-  Suite-Prozess kann Enkel ohne sicher zuordenbare Parent-PID hinterlassen;
-  dafür fehlt ein Windows Job Object oder ein nativer Wrapper. Das ist fehlende
-  Arbeit, keine Host-Grenze.
+  `session-lifecycle` 28/28, `release-local` 22/22, `intake` 54/54.
+- [x] **Session-API-Daemon und Release-Test räumen ihre Prozesse/Tempdaten auf.**
+  Der Session-API-Daemon wird per Windows-`taskkill /T` bzw. POSIX-
+  Prozessgruppe beendet; `release-local` wartet vor `closeDb` auf seine
+  Hintergrundarbeit und entfernt `.release-local` mit Retry. Beleg: zwei
+  aufeinanderfolgende isolierte Gate-Läufe **362/362 PASS**, 0 FAIL,
+  0 not_run (81,3 s / 69,0 s), danach keine `.session-api`-,
+  `.release-local`-, `.hierarchy`- oder `.intake`-Reste und keine isolierten
+  Node-Prozesse.
+- [ ] **Generischer Windows-Runner-Enkelprozess bleibt offen.** Ein normal
+  beendeter Suite-Prozess kann Enkel ohne sicher zuordenbare Parent-PID
+  hinterlassen; die Suiten beenden nur ihre eigenen bekannten Bäume. Dafür
+  fehlt ein Windows Job Object oder ein nativer Wrapper. Das ist fehlende
+  Arbeit, keine Host-Grenze: der Host kann Job Objects, der Runner nutzt sie
+  nicht.
 - [x] **Archivdatum nur noch aus einer Formatter-Quelle.** `fmtArchive()` in
   `factory/ui/format.js` speist Chronik und Session-Zeile; der lokale
   `archivedMeta()`-Duplikatpfad ist entfernt. `build:ui`, `l4-selectors`
@@ -68,28 +75,34 @@ Blöcke datieren auf den 07.12.2026.
 - [ ] **Echten Pointer-Pfad für Restore/Delete belegen.** DOM/API sind grün;
   der Preview-Pointer war auf diesem Host global wirkungslos. Ein echter
   Chromium-/Playwright-Lauf mit Mausklick und Screenshot fehlt. Das hängt an
-  der Preview-Umgebungsgrenze dieses Hosts, nicht an fehlender Produktlogik.
+  der Preview-Umgebungsgrenze dieses Hosts, nicht an fehlender Produktlogik;
+  die Handler selbst sind über die DOM-/API-Suiten belegt.
 
 
 ## P0 — Integration abschließen
 
-- [x] **Acht Merge-Konflikte echt auflösen, nicht seitenweise überschreiben.**
+- [x] **Drei Merge-Konflikte echt auflösen, nicht seitenweise überschreiben.**
   Server bleibt modular; Session-, Freigabe-, Contract- und Reasoning-Routen
   liegen in den Routenmodulen. Skill-Spezialisierungen liegen in
   `factory/lib/skills/*`, die Barrel-Datei bleibt schlank. Store, Doku-Anker,
   Suitenliste und Todo sind zusammengeführt.
-- [x] **Integrationsbranch verifizieren.** `test:docs`, `test:session-lifecycle`,
-  `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
-  `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
-  `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
-  **362/362 PASS** (283 schneller Pool + 79 separiert), 0 FAIL, 0 not_run.
-  Wandzeiten stehen im Messblock, nicht als Momentaufnahme hier.
-- [x] **Doku-Wahrheit nachziehen.** 119 Module, 45 UI-Module, 5 Einstiege;
-  Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
-- [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
-  veröffentlicht (`0bfdd40`), ohne PR. WIP-Backup und die alten Feat-/Fix-
-  Branches sind remote und lokal entfernt; es bleiben `main` und der
-  Integrationsbranch.
+- [x] **Integrationsbranch verifizieren.** Im isolierten Worktree ab
+  `1cd8b05` liefen die sechs geforderten Suiten grün: `session-api` 38/38,
+  `release-local` 22/22, `hierarchy` 48/48, `intake` 54/54,
+  `session-lifecycle` 28/28, `docs-architektur` 57 Anker. Danach meldete das
+  volle Gate zweimal hintereinander **362/362 PASS** (283 schneller Pool +
+  79 separiert), 0 FAIL, 0 not_run, in 81,3 s und 69,0 s. Die sechs Suiten
+  liefen zusätzlich nach dem zweiten Gate erneut; nur `intake` brauchte
+  wegen Host-Last die längere Daemon-Wartezeit.
+- [x] **Doku- und Testwahrheit nachziehen.** 119 Module, 45 UI-Module,
+  5 Einstiege, 57 Doku-Anker; `store.js` steht mit 1425 Zeilen im Dokument,
+  das Gate-Soll mit 79 separierten Checks. `release-local` und `intake`
+  warten auf Hintergrundarbeit bzw. Daemon-Start, statt Tempdaten oder
+  flackernde Verbindungen zu hinterlassen. Keine 107/43-Zahlen mehr.
+- [x] **Kein Push in diesem Abschluss.** Der Branch bleibt lokal;
+  `origin/integration/legacy-factory-migration-2026-12-07` steht auf
+  `92929cf`, der lokale Branch ist ahead. Der alte Push-Hinweis `0bfdd40` ist
+  Historie, kein Nachweis für diesen Merge.
 - [x] **Audit und Nachbesserung.** Drei unabhängige Audits; Findings zu
   Session-Token, Hard-Delete, UI-Zustand, Testzahlen und Doku wurden behoben und
   nachgeprüft. Der letzte Audit hatte keinen Code-Blocker mehr.
