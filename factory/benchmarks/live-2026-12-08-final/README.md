@@ -22,22 +22,21 @@ gegen einen Stub. Die Dateien sind die unveraenderte Ausgabe von
   gueltige Messung und werden nicht in die Statistik aufgenommen. Der
   Grund steht im PR: der Altstand hat fuer denselben Auftrag mehr
   Prompt-/Tool-Kontext und weicht haeufiger auf Delegation aus.
-- Die Datei `manager-probe/` enthaelt die frueheren fuenf Probe-Laeufe; sie
-  ist Rohbeleg, aber nicht die Endstatistik. `editor-probe/` ist ein
-  verworfener Zwischenaufbau ohne Tool-/Handoff-Stufe und geht ebenfalls
-  nicht in die Statistik ein.
 
 ## Kommando
 
 ```sh
 node factory/benchmark-live.mjs --port 8501 --run new-1
 node factory/benchmark-live.mjs --root /tmp/base-wt --port 8601 --run base-1
+# Rollenscharfer Tool-Defs-Vergleich (deterministisch, kein Netz):
+git worktree add --detach /tmp/base-prompt 3aa68d5
+node factory/benchmark-prompt.mjs --role team-lead --baseline /tmp/base-prompt
 ```
 
 Je Variante 20 **gueltige** Laeufe. Neu: 20/20 `complete`. Basis: 24
 Versuche, davon 23 `complete`; der eine `waiting`-Versuch bleibt in
 `base-attempts.jsonl`, die ersten 20 gueltigen Laeufe stehen in `base.jsonl`.
-`new.jsonl` und `base.jsonl` sind die Rohlogs; `new.err.log`/`base.err.log` enthalten nur Server-/Harness-Fehler.
+`new.jsonl` und `base.jsonl` sind die vollstaendigen Rohlogs; verworfene Versuche stehen in `base-attempts.jsonl`. `prompt-team-lead.txt` ist die unveraenderte Ausgabe des rollenscharfen Prompt-Vergleichs.
 Laeufe mit `state` ausserhalb `complete`/`complete_with_errors` oder mit
 `failed: true` werden nicht als Messung gezaehlt und sind unten ausgewiesen.
 
@@ -57,7 +56,9 @@ sind keine Messung.
 
 Beide 95%-Intervalle enthalten 0; die End-to-End-Differenz ist damit **nicht
 belegt**. Deterministisch belegt ist der Prompt-Aufbau aus
-`benchmark:prompt` (N=500): 2.100 auf 1.512 Bytes (−28,0 %) und 0,007 auf
-0,004 ms (−36,1 %); die JSON-Tool-Defs fuer `team-lead` schrumpfen von 6.601
-auf 5.441 Bytes (−17,6 %). Keine Zahl in diesem Ordner ist ein Versprechen
+`benchmark:prompt --role editor` (N=500): 2.100 auf 1.512 Bytes (−28,0 %).
+Rollenfest fuer den Live-Auftrag: `--role team-lead --baseline /tmp/base-prompt`
+(N=500) misst 6.770 auf 5.610 Bytes (−17,1 %); die Aufbauzeit liegt mit 1,3 %
+innerhalb des Rauschens und wird nicht als Verbesserung behauptet. Keine Zahl
+in diesem Ordner ist ein Versprechen
 ohne Log.

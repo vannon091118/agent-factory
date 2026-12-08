@@ -1,0 +1,20 @@
+
+Prompt-Vergleich, Rolle=team-lead, N=500
+| Variante | Tools | Prompt-Bytes | ms/Aufbau |
+| --- | ---: | ---: | ---: |
+| voll (work) | 11 | 5610 | 0.013 |
+| capability-gefiltert (plan) | 11 | 5610 | 0.013 |
+| Ersparnis | 0 Tools | 0.0 % | -4.7 % |
+| Basis /tmp/base-prompt (work) | 10 | 6770 | 0.013 |
+| Ersparnis gegen Basis | -1 Tools | 17.1 % | 2.5 % |
+
+Stufen aus echten Laeufen (/workspace/chats/ae49e11a894a15c1a00f9cab/factory/data/factory.db):
+| Stufe | Events | avg ms | max ms |
+| --- | ---: | ---: | ---: |
+| contract_resolve | 6 | 0.04 | 0.1 |
+| handoff | 2 | 0.23 | 0.26 |
+| prompt_build | 2 | 0.17 | 0.19 |
+| provider_call | 6 | 22.61 | 45.13 |
+| queue_wait | 2 | 132.5 | 233 |
+| tool | 6 | 0.97 | 1.95 |
+| validation | 6 | 0.21 | 0.49 |

@@ -24,7 +24,7 @@ Blöcke datieren auf den 07.12.2026.
 | `0.0.6` | Skill-Spezialisierungen | Design-/Engine-/QA-/Orchestrator-/Atomizer-/Compressor-Kataloge, Telemetrie, Sanitizer | `npm run test:skills-specialization` — 3/3 auf dem Branch |
 | `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool, `/api/guild` | `npm run test:guild` — 35/35; `test:progression` 27/27 |
 | `0.0.8` | Modularer Server | Routen in `server/routes/*`, Session-/Freigabe-/Contract-/Reasoning-Routen portiert, kein Monolith | Gate und statischer Import-Check auf dem Integrationsbranch |
-| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 123 Module, 45 UI-Module; Gate 374/374, Wandzeiten im Messblock |
+| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 123 Module, 45 UI-Module; Gate 376/376, Wandzeiten im Messblock |
 
 > Die Nachweise für `0.0.2` bis `0.0.6` wurden nach dem Integrationsmerge auf
 > dem Branch wiederholt: Session-Lifecycle, Reasoning, Key-Pool,
@@ -45,7 +45,7 @@ Blöcke datieren auf den 07.12.2026.
   `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
   `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
   `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
-  **374/374 PASS**. Wandzeiten stehen im Messblock, nicht als Momentaufnahme hier.
+  **376/376 PASS**. Wandzeiten stehen im Messblock, nicht als Momentaufnahme hier.
 - [x] **Doku-Wahrheit nachziehen.** 123 Module, 45 UI-Module, 8 Einstiege;
   Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
 - [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
@@ -62,7 +62,7 @@ Blöcke datieren auf den 07.12.2026.
   unter 60 s. Die drei schweren Kerntests (`mission`, `releaseLocal`,
   `progression`) laufen seit dem 08.12.2026 als **separierter** serieller
   Block danach, ohne Wanduhr, aber mit denselben Erwartungen und im selben
-  Gate. Auf Windows/FX-6300: **374/374 PASS, 0 FAIL, 0 not_run**; Wandzeiten
+  Gate. Auf Windows/FX-6300: **376/376 PASS, 0 FAIL, 0 not_run**; Wandzeiten
   und der separierte Anteil stehen ausschließlich im Messblock.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
@@ -188,6 +188,9 @@ Blöcke datieren auf den 07.12.2026.
   Median neu 28.431,5 ms / 11.525,5 Tokens gegen Basis 37.052,5 ms /
   13.092 Tokens; **beide 95%-CIs enthalten 0** (−2.510…19.255 ms;
   −853…13.728 Tokens) — End-to-End also ausdrücklich **nicht belegt**.
-  Deterministisch belegt: Prompt 2.100 → 1.512 Bytes (−28,0 %, N=500),
-  Tool-Defs 6.601 → 5.441 Bytes (−17,6 %). Der frühere 5-Lauf-Vergleich ist
+  Deterministisch belegt: `benchmark:prompt --role editor` 2.100 → 1.512 Bytes
+  (−28,0 %, N=500); `--role team-lead --baseline <3aa68d5>` 6.770 → 5.610
+  Bytes (−17,1 %). Die Aufbauzeit liegt bei `team-lead` mit 1,3 % innerhalb
+  des Rauschens und wird nicht als Verbesserung behauptet. Der frühere
+  5-Lauf-Vergleich ist
   ersetzt, nicht umgedeutet.

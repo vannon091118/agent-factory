@@ -222,30 +222,30 @@ importieren — sonst entstünde ein Zyklus:
 | `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:83` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:86` |
 | `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:87` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1376` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1382` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1393 Zeilen, aufgeteilt in 6 Blöcke:
+1399 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
 | `init()` | 89–180 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
 | `heartbeat()` | 185–210 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob(job)` | 235–1130 | 896 Zeilen Job-Lebenszyklus |
-| `pump()` | 1195–1371 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1376–1378 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1380–1393 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `runJob(job)` | 235–1136 | 902 Zeilen Job-Lebenszyklus |
+| `pump()` | 1201–1377 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1382–1384 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1386–1399 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
 `state.dynamicRoles` (`orchestrator.mjs:52–56`, gesetzt `:94/:96/:97`, gelesen
 `:246/:256`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **37 `await trace(…)`** innerhalb von 235–1130. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **37 `await trace(…)`** innerhalb von 235–1136. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
@@ -283,7 +283,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
 1. **Trace-Reihenfolge.** `lib/trace.mjs:34`; 54 Aufrufe in
-   `orchestrator.mjs:235–1130`. Der Trace ist der einzige Zeuge für
+   `orchestrator.mjs:235–1136`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/suites.mjs` bindet `e2e.mjs` über den Eintrag
    `{ key: 'e2e', … }` ein). Umsortieren ist eine
@@ -510,9 +510,11 @@ Damit ist die End-to-End-Verbesserung bei **Tokens und Dauer nicht belegt**:
 beide 95%-Intervalle enthalten 0, die Ausreisser (neue Laeufe mit 7–9 Calls,
 Basis bis 112,6 s) ziehen die Streuung auseinander. Die Tabelle behauptet
 deshalb keine Verbesserung. Deterministisch belegt ist dagegen der
-Prompt-Aufbau: `benchmark:prompt` (N=500) misst 2.100 auf 1.512 Bytes
-(−28,0 %) und 0,007 auf 0,004 ms pro Aufbau (−36,1 %); die JSON-Tool-Defs
-fuer `team-lead` schrumpfen von 6.601 auf 5.441 Bytes (−17,6 %). Diese
+Prompt-Aufbau: `benchmark:prompt --role editor` (N=500) misst 2.100 auf
+1.512 Bytes (−28,0 %); fuer `team-lead` misst
+`--role team-lead --baseline /tmp/base-prompt` 6.770 auf 5.610 Bytes
+(−17,1 %). Die Aufbauzeit-Differenz fuer `team-lead` (1,3 %) liegt innerhalb
+des Rauschens und ist keine behauptete Verbesserung. Diese
 Einsparung ist die Ursache des geringeren Prompt-Anteils, nicht ein
 behaupteter End-to-End-Sieg.
 

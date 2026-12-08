@@ -9,9 +9,14 @@ import { toolDefsFor, resolveCapabilities } from './lib/tools/defs.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 export const N = 500
-const sample = { system: 'Du bist die Editor-Rolle. Antworte mit CONTRACT.', user: 'Repariere die Status-Tabelle in factory/lib/llm/status.mjs.' }
+const SAMPLES = {
+  editor: { system: 'Du bist die Editor-Rolle. Antworte mit CONTRACT.', user: 'Repariere die Status-Tabelle in factory/lib/llm/status.mjs.' },
+  'team-lead': { system: 'Du bist Team-Lead. Koordiniere den Auftrag und antworte mit CONTRACT.', user: 'Pruefe den Kind-Job und liefere den Abschlussbericht.' },
+  orchestrator: { system: 'Du bist der Orchestrator. Antworte mit CONTRACT.', user: 'Pruefe die Queue und den naechsten Auftrag.' },
+}
+const sampleFor = (role) => SAMPLES[role] || SAMPLES.editor
 
-function measure(defs, iterations) {
+function measure(defs, iterations, sample = sampleFor('editor')) {
   // Median aus 7 Staffeln: ein einzelner Lauf ist bei ~10 µs reines Rauschen
   // und wuerde einen Vorher/Nachher-Vergleich zur Muenze werfen.
   const batches = []
@@ -27,15 +32,23 @@ function measure(defs, iterations) {
   return { bytes, ms: batches[Math.floor(batches.length / 2)], count: defs.length }
 }
 
-export function measurePrompt({ role = 'editor', iterations = N } = {}) {
-  const full = measure(toolDefsFor(role, { phase: 'work' }), iterations)
-  const filtered = measure(toolDefsFor(role, { contract: { status: 'planned', version: 2 } }), iterations)
-  return {
+export function measurePrompt({ role = 'editor', iterations = N, baselineTools = null, baselineLabel = null } = {}) {
+  const sample = sampleFor(role)
+  const full = measure(toolDefsFor(role, { phase: 'work' }), iterations, sample)
+  const filtered = measure(toolDefsFor(role, { contract: { status: 'planned', version: 2 } }), iterations, sample)
+  const result = {
     role, iterations, full, filtered,
     saving: (1 - filtered.bytes / full.bytes) * 100,
     timeSaving: (1 - filtered.ms / full.ms) * 100,
     capabilities: resolveCapabilities({ role, contract: { status: 'planned', version: 2 } }),
   }
+  if (Array.isArray(baselineTools)) {
+    const baseline = measure(baselineTools, iterations, sample)
+    result.baseline = { ...baseline, label: baselineLabel || null }
+    result.baselineSaving = (1 - full.bytes / baseline.bytes) * 100
+    result.baselineTimeSaving = (1 - full.ms / baseline.ms) * 100
+  }
+  return result
 }
 
 export function printPromptTable(result) {
@@ -45,11 +58,29 @@ export function printPromptTable(result) {
   console.log(`| voll (work) | ${result.full.count} | ${result.full.bytes} | ${result.full.ms.toFixed(3)} |`)
   console.log(`| capability-gefiltert (plan) | ${result.filtered.count} | ${result.filtered.bytes} | ${result.filtered.ms.toFixed(3)} |`)
   console.log(`| Ersparnis | ${result.full.count - result.filtered.count} Tools | ${result.saving.toFixed(1)} % | ${result.timeSaving.toFixed(1)} % |`)
+  if (result.baseline) {
+    console.log(`| Basis ${result.baseline.label || ''} (work) | ${result.baseline.count} | ${result.baseline.bytes} | ${result.baseline.ms.toFixed(3)} |`)
+    console.log(`| Ersparnis gegen Basis | ${result.baseline.count - result.full.count} Tools | ${result.baselineSaving.toFixed(1)} % | ${result.baselineTimeSaving.toFixed(1)} % |`)
+  }
 }
 
 const isCli = process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href
 if (isCli) {
-  printPromptTable(measurePrompt())
+  const arg = (name) => {
+    const index = process.argv.indexOf(name)
+    return index > -1 ? process.argv[index + 1] : null
+  }
+  const role = arg('--role') || 'editor'
+  let baselineTools = null
+  let baselineLabel = null
+  const baselineRoot = arg('--baseline')
+  if (baselineRoot) {
+    const root = path.resolve(process.cwd(), baselineRoot)
+    const mod = await import(pathToFileURL(path.join(root, 'factory', 'lib', 'tools', 'defs.mjs')).href)
+    baselineTools = mod.toolDefsFor(role, { phase: 'work' })
+    baselineLabel = baselineRoot
+  }
+  printPromptTable(measurePrompt({ role, baselineTools, baselineLabel }))
   const dbArg = process.argv.indexOf('--events')
   const dbFile = dbArg > -1 ? process.argv[dbArg + 1] : path.join(ROOT, 'factory', 'data', 'factory.db')
   if (!existsSync(dbFile)) {

@@ -256,13 +256,19 @@ async function runJob(job) {
     try {
       contractContext = loadContractCatalog(job.workspaceRoot)
     } catch (error) {
+      // Die Fehlerquelle ist der Projektvertrag, nicht der Factory-Fallback.
+      // Sonst behauptet `contract_resolve` bei einem kaputten
+      // `<workspace>/contracts/project.contract.json`, der Fallback sei die
+      // Quelle, und die eigentliche Datei verschwindet aus der Telemetrie.
+      const failedSource = error.source || error.sourcePath || 'contracts/project.contract.json'
       contractContext = {
         catalog: state.contractSchema,
-        source: 'factory/contracts/output.json',
-        schemaVersion: Number(state.contractSchema?.version) || 1,
+        source: failedSource,
+        schemaVersion: Number(error.schemaVersion ?? state.contractSchema?.version) || 0,
         fallback: true,
         error: error.message,
         errorCode: error.code || 'contract_invalid',
+        errorSource: failedSource,
       }
       await trace('contract.resolve_error', {
         jobId: job.id,
