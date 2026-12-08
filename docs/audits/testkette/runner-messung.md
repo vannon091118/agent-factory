@@ -154,15 +154,16 @@ Verzeichnis.
 
 Gemessen auf demselben Host mit `npm test`:
 
-Phase | ruhiger Lauf | unter Last (zwei Läufe)
+Phase | ruhiger Lauf | unter Last (drei Läufe)
 |---|---:|---:|
-| schneller Pool (Windows, 2 Starter) | ≈12,7 s (Differenz) | ≈18,1 s / ≈21,7 s (Differenz) |
-| separierter Block (seriell) | 48,6 s | 70,3 s / 76,6 s |
-| gesamt | **61,3 s** | **88,4 s / 98,3 s** |
+| schneller Pool (Windows, 2 Starter) | ≈12,7 s (Differenz) | ≈18,1 / 21,7 / 21,6 s (Differenz) |
+| separierter Block (seriell) | 48,6 s | 70,3 / 76,6 / 92,7 s |
+| gesamt | **61,3 s** | **88,4 / 98,3 / 114,3 s** |
 | `SUMMARY` | 361/361 PASS | 361/361 PASS, 0 FAIL, 0 not_run |
 
 Einzelzeiten des Blocks im ruhigen Lauf: `progression` 12,9 s, `releaseLocal`
-20,5 s, `mission` 15,1 s; unter Last 22,4/24,0/23,9 s bzw. 23,5/27,0/26,1 s.
+20,5 s, `mission` 15,1 s; unter Last 22,4/24,0/23,9 s, 23,5/27,0/26,1 s und
+18,4/56,5/17,8 s.
 Ein eigener `npm run test:separated`-Lauf brauchte 74,7 s und war 78/78 grün.
 Das
 60-s-Budget gilt jetzt ausdrücklich nur für den Pool;
