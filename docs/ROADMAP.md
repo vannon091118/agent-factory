@@ -101,6 +101,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10f` | Aufraeumen | Toter Ton, Zustandstafeln und doppelte Review-Belege entfernt (9,57 MB) |
 | `0.0.10g` | Aufraeumen | Review-Belege als Paletten-PNG, getrackter Baum unter 25 MB |
 | `0.0.10h` | Doku | Architektur-Anker fuer `verifyBundle` nach der Patcher-Haertung |
+| `0.0.10i` | Gate | Beweiskette gegen Baseline, Registry entdoppelt, Floor 1906/87 |
 
 ## Parallelität und Versions-Suffixe
 
