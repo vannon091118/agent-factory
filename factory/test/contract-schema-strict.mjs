@@ -51,12 +51,17 @@ check('uniqueItems prueft Duplikate', () => {
 check('multipleOf prueft ohne Fließkomma-Luege', () => {
   expectProblem({ type: 'number', multipleOf: 0.5 }, 1.2, 'Vielfaches')
   expectOk({ type: 'number', multipleOf: 0.5 }, 1.5, 'multipleOf')
+  // Divisor <= 0 ist ein ungueltiges Schema, kein "kein Vielfaches".
+  expectProblem({ type: 'number', multipleOf: 0 }, 1, 'multipleOf muss > 0 sein')
 })
 
-check('minProperties/maxProperties pruefen', () => {
+check('minProperties/maxProperties/additionalProperties pruefen', () => {
   expectProblem({ type: 'object', minProperties: 1 }, {}, 'minProperties')
   expectProblem({ type: 'object', maxProperties: 1 }, { a: 1, b: 2 }, 'maxProperties')
   expectOk({ type: 'object', minProperties: 1, maxProperties: 2 }, { a: 1 }, 'properties')
+  // Ohne `properties` ist bei additionalProperties:false jedes Feld unbekannt.
+  expectProblem({ type: 'object', additionalProperties: false }, { a: 1 }, 'unbekanntes Feld')
+  expectOk({ type: 'object', additionalProperties: false }, {}, 'leeres Objekt')
 })
 
 check('Anmerkungen bleiben erlaubt', () => {

@@ -118,6 +118,9 @@ export function validateJsonSchema(schema, value, root = schema, at = '$') {
     if (schema.exclusiveMinimum !== undefined && value <= schema.exclusiveMinimum) return `${at}: ${value} <= exclusiveMinimum ${schema.exclusiveMinimum}`
     if (schema.exclusiveMaximum !== undefined && value >= schema.exclusiveMaximum) return `${at}: ${value} >= exclusiveMaximum ${schema.exclusiveMaximum}`
     if (schema.multipleOf !== undefined) {
+      // Ein Divisor <= 0 ist kein gueltiges Schema. Das als "kein Vielfaches"
+      // zu melden, waere ein falscher Befund am falschen Objekt.
+      if (!(schema.multipleOf > 0)) return `${at}: multipleOf muss > 0 sein`
       const quotient = value / schema.multipleOf
       if (!Number.isFinite(quotient) || Math.abs(quotient - Math.round(quotient)) > 1e-9) {
         return `${at}: ${value} ist kein Vielfaches von ${schema.multipleOf}`
@@ -164,9 +167,14 @@ export function validateJsonSchema(schema, value, root = schema, at = '$') {
         if (problem) return problem
       }
     }
-    if (schema.additionalProperties === false && schema.properties) {
+    // `additionalProperties: false` heisst: ausser den deklarierten Feldern
+    // ist nichts erlaubt. Ohne `properties` ist damit jedes Feld unbekannt —
+    // ein Guard nur auf `schema.properties` wuerde hier still akzeptieren.
+    if (schema.additionalProperties === false) {
       for (const key of Object.keys(value)) {
-        if (!Object.prototype.hasOwnProperty.call(schema.properties, key)) return `${at}.${key}: unbekanntes Feld`
+        if (!schema.properties || !Object.prototype.hasOwnProperty.call(schema.properties, key)) {
+          return `${at}.${key}: unbekanntes Feld`
+        }
       }
     }
     if (schema.additionalProperties && typeof schema.additionalProperties === 'object') {
