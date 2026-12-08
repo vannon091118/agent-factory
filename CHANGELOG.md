@@ -18,6 +18,15 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10h — 2026-12-08 — Architektur-Anker nach der Patcher-Härtung
+
+- **Anker nachgezogen:** #73 hat `factory/lib/patcher/apply.mjs` um drei Zeilen
+  verschoben; `verifyBundle` steht jetzt in Zeile 160 statt 157. Die
+  Architektur-Tabelle, der Abschnitt zur Patch-Engine und der Sollanker in
+  `factory/test/docs-architektur.mjs` folgen dem Code. Vorher war der Doku-Lauf
+  auf `main` rot — nicht weil ein Test fehlschlug, sondern weil die Landkarte
+  veraltet war.
+
 ## 0.0.10g — 2026-12-08 — Review-Belege auf Paletten-PNG
 
 - **13 Screenshots neu kodiert:** `artifacts/ui-review/*.png` sind jetzt

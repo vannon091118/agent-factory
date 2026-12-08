@@ -100,6 +100,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10e` | Doku | Kapitel-Banner zeigen die Besetzung statt des Roboters |
 | `0.0.10f` | Aufraeumen | Toter Ton, Zustandstafeln und doppelte Review-Belege entfernt (9,57 MB) |
 | `0.0.10g` | Aufraeumen | Review-Belege als Paletten-PNG, getrackter Baum unter 25 MB |
+| `0.0.10h` | Doku | Architektur-Anker fuer `verifyBundle` nach der Patcher-Haertung |
 
 ## Parallelität und Versions-Suffixe
 
