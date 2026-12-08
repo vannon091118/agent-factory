@@ -187,10 +187,19 @@ const stub = http.createServer(async (req, res) => {
   const messages = parsed.messages || []
   const system = String(messages.find((message) => message.role === 'system')?.content || '')
   const text = messages.map((message) => typeof message.content === 'string' ? message.content : '').join('\n')
-  const role = /Du bist der Orchestrator/.test(system) ? 'orchestrator'
-    : /Du bist der Abteilungsmanager/.test(system) ? 'department-manager'
-      : /Du bist der Teamlead/.test(system) ? 'team-lead'
-        : /Du bist der Editor/.test(system) ? 'editor' : 'thinker'
+  // Die Rolle steht kanonisch im Contract-Reminder (P0, `role="..."`), den
+  // `contractReminder()` an jeden Systemprompt haengt. Der Satz im Rollenprofil
+  // ist P1 und darf durch ein Prompt-Budget gekuerzt werden. Vorher riet der
+  // Stub nur aus dem Profil-Satz und lieferte dann einen thinker-Contract an
+  // einen orchestrator-Job: der Delegationsloop endete mit Exit 95 statt mit
+  // dem erwarteten Deckel-Block. Gleiche Quelle wie `test/stub.mjs`.
+  const roleMatches = [...system.matchAll(/role="([a-z0-9-]+)"/g)]
+  const role = roleMatches.length
+    ? roleMatches[roleMatches.length - 1][1]
+    : /Du bist der Orchestrator/.test(system) ? 'orchestrator'
+      : /Du bist der Abteilungsmanager/.test(system) ? 'department-manager'
+        : /Du bist der Teamlead/.test(system) ? 'team-lead'
+          : /Du bist der Editor/.test(system) ? 'editor' : 'thinker'
   const resumed = text.includes('DELEGATIONS-RUNDE')
   const corrected = text.includes('Delegiere jetzt per dispatch_job')
   const afterTool = messages.some((message) => message.role === 'tool')
@@ -201,7 +210,16 @@ const stub = http.createServer(async (req, res) => {
   // Blocker halten einen Worker, bis der Test den Daemon abgeschossen hat.
   // 10 s reichen dafuer und lassen die Worker danach wieder frei, damit der
   // Delegationsdeckel-Test nicht an fehlender Kapazitaet scheitert.
-  if (text.includes('LOOP-BLOCKER') || (role === 'department-manager' && text.includes('LOOP-RESTART-A') && !afterTool)) {
+  // Rollenblind war hier der Fehler: der Blocker-Text steht auch im
+  // Session-Digest des Orchestrators (gemeinsame restartSession). Ohne die
+  // Rollenpruefung hielt der Stub damit jeden Job auf, der den Marker nur
+  // zitiert, und lieferte ihm anschliessend einen thinker-Contract.
+  // Blocker und A halten 10 s. Gemessen: 15 s und 30 s machen den Restart
+  // nicht gruener, sondern schlechter (der dritte Blocker startet unter Last
+  // erst, wenn der erste fertig ist), und 120 s laufen ins Zeitlimit. Der
+  // Rest-Race liegt an der Worker-Zuteilung, nicht an der Haltezeit.
+  if ((role === 'thinker' && text.includes('LOOP-BLOCKER'))
+    || (role === 'department-manager' && text.includes('LOOP-RESTART-A') && !afterTool)) {
     await hold(res, 10000)
   }
   // Genau der Fall, der frueher als invalid_contract endete: ein Manager
@@ -217,7 +235,7 @@ const stub = http.createServer(async (req, res) => {
   stubRequests.push({ role, resumed, corrected, afterTool })
 
   let message
-  if (text.includes('LOOP-BLOCKER')) {
+  if (role === 'thinker' && text.includes('LOOP-BLOCKER')) {
     message = {
       role: 'assistant',
       content: `Blocker beendet.\n\nCONTRACT:\n\`\`\`json\n${contractFor('thinker', 'LOOP-BLOCKER-OK')}\n\`\`\``,
@@ -425,7 +443,9 @@ const waitFor = async (url) => {
 }
 const waitJob = async (id) => {
   let last = null
-  for (let i = 0; i < 350; i++) {
+  // 70 s statt 35 s: ein gehaltener Kind-Slice (hold) plus Last im Pool
+  // braucht laenger als das alte Fenster, ohne dass Recovery kaputt waere.
+  for (let i = 0; i < 700; i++) {
     last = await json(`${BASE}/api/jobs/${id}`)
     if (!['running', 'queued', 'waiting'].includes(last.state)) return last
     await sleep(100)
@@ -442,7 +462,16 @@ const env = {
   FACTORY_RUN_SOURCE: 'delegation-loop',
   FACTORY_PROVIDER: 'nvidia',
   FACTORY_MODEL: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+  // Vier, nicht fuenf: drei Blocker + Root belegen den Pool. Der Root gibt
+  // beim Warten seinen Slot frei, dann startet A und B bleibt queued. Mit
+  // fuenf Arbeitern passt nach dem Warten auch B noch in den Pool und der
+  // Zustand "ein Kind laeuft, eines wartet" ist nicht herstellbar.
+  // Die CPU-Heuristik aus `capacityWorkers` wuerde die Zahl auf diesem Host
+  // (2 Kerne) je nach Nachbarlast auf 1-3 senken; dann startet nicht einmal
+  // der dritte Blocker. Der Schalter pinnt nur die Lastkomponente, nicht die
+  // Provider-Slots.
   FACTORY_WORKERS: '4',
+  FACTORY_WORKER_LOAD_CAP: '0',
   FACTORY_HEARTBEAT_MS: '500',
   FACTORY_MAX_DELEGATION_ROUNDS: '2',
   FACTORY_DELEGATION_WAIT_TIMEOUT_MS: '0',
@@ -587,14 +616,20 @@ try {
     post(`${BASE}/api/jobs`, { role: 'thinker', task: 'LOOP-BLOCKER-B: halte einen Worker.', sessionId: restartSession.id }),
     post(`${BASE}/api/jobs`, { role: 'thinker', task: 'LOOP-BLOCKER-C: halte einen Worker.', sessionId: restartSession.id }),
   ])
+  // Deadline statt Iterationen: unter paralleler Last kostet ein Status-Call
+  // mehr als die 100 ms Schlaf, deshalb mass ein fester Zaehler den Zufall.
   let blockersReady = false
-  for (let i = 0; i < 100; i++) {
+  let blockerStates = 'kein Status gelesen'
+  const blockersDeadline = Date.now() + 30000
+  while (Date.now() < blockersDeadline) {
     const live = await json(`${BASE}/api/status`)
     const rows = (live.jobs || []).filter((job) => job.task.includes('LOOP-BLOCKER-'))
+    blockerStates = rows.map((job) => `${job.id}:${job.state}`).join(',') || `${blockers.length} gepostet, 0 im Status`
     if (rows.length === 3 && rows.every((job) => job.state === 'running')) { blockersReady = true; break }
     await sleep(100)
   }
-  ok('loop.restart_blockers_ready', blockersReady, blockers.map((job) => job.id).join(','))
+  // Die IDs allein sagen nichts: bei Rot muss der Zustand im Log stehen.
+  ok('loop.restart_blockers_ready', blockersReady, blockerStates)
 
   const restart = await post(`${BASE}/api/jobs`, {
     role: 'orchestrator',
@@ -604,7 +639,12 @@ try {
   let beforeRestart = null
   let restartA = null
   let restartB = null
-  for (let i = 0; i < 150; i++) {
+  // Der Kill ist nur dann ein Recovery-Test, wenn der Root wirklich wartet.
+  // Unter Last braucht der Dispatch bis zum Wait deutlich laenger als 15 s;
+  // ein zu frueher Kill trifft einen "running"-Root und der Crash-Sweep macht
+  // daraus failed/99 — gemessen wurde dann der Abbruch, nicht die Recovery.
+  const beforeKillDeadline = Date.now() + 60000
+  while (Date.now() < beforeKillDeadline) {
     const live = await json(`${BASE}/api/status`)
     beforeRestart = (live.jobs || []).find((job) => job.id === restart.id)
     restartA = (live.jobs || []).find((job) => job.task.includes('LOOP-RESTART-A'))
@@ -668,7 +708,8 @@ try {
   // wenn sie terminal sind, hat der Deckel-Test die volle Kapazitaet; sonst
   // misst er Worker-Mangel statt Delegationsrunden.
   let blockersGone = false
-  for (let i = 0; i < 200; i++) {
+  const blockersGoneDeadline = Date.now() + 40000
+  while (Date.now() < blockersGoneDeadline) {
     const live = await json(`${BASE}/api/status`)
     const rows = (live.jobs || []).filter((job) => job.task.includes('LOOP-BLOCKER-'))
     if (rows.every((job) => !['running', 'queued', 'waiting'].includes(job.state))) { blockersGone = true; break }

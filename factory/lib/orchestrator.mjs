@@ -1206,7 +1206,7 @@ async function pump() {
     configured: config.workers ?? 3,
     freeSlots: capacity.freeSlots,
     keyCount: capacity.keyCount,
-    load: os.loadavg()[0],
+    load: config.workerLoadCap === false ? 0 : os.loadavg()[0],
     cpus: os.cpus().length,
   })
   const whitelist = Array.isArray(config.workerRoles) && config.workerRoles.length ? config.workerRoles : null
