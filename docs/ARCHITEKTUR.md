@@ -623,13 +623,16 @@ korrekt kein routbares Pool-Modell.
 Gemessener Lauf 2026-12-08 (`--db /tmp/s5.db`, 1 Job, 2 Provider-Aufrufe):
 Job **`state=complete`, exit 0** — der Stub liefert einen contract-konformen
 Board-Envelope, die Validierung bleibt unangetastet. Alle sieben Stufen haben
-Events: `queue_wait` 1/33 ms, `contract_resolve` 1/0,07 ms, `prompt_build`
-1/0,16 ms, `provider_call` 1/48,80 ms, `tool` 1/1,68 ms, `handoff` 1/0,22 ms,
-`validation` 1/0,41 ms — 7 Events, 7 davon mit Job **und** Session.
+Events: `queue_wait` 1/81 ms, `contract_resolve` 1/0,10 ms, `prompt_build`
+1/0,19 ms, `provider_call` 1/58,50 ms, `tool` 1/2,30 ms, `handoff` 1/0,31 ms,
+`validation` 1/0,47 ms — 7 Events, 7 davon mit Job **und** Session.
+Gesamtdauer Submit bis Terminal: 373 ms bei 142,87 ms Summe der Stufen;
+Provider-Verbrauch in diesem Lauf: 3445 Prompt- und 80 Completion-Tokens,
+gezählt aus den echten Request-Bodies am `chat()`-Aufrufpunkt.
 
 Abruf: Das Skript ruft `trace.stream(res, {since})` auf — dieselbe Funktion,
 die die SSE-Route `/api/events` und damit das UI nutzt — und parst die
-SSE-Frames. Ergebnis im selben Lauf: 25 Frames gelesen, **7 `stage.timing` für
+SSE-Frames. Ergebnis im selben Lauf: 23 Frames gelesen, **7 `stage.timing` für
 `stage-parent`**; die gedruckte Tabelle beruht auf diesen SSE-Events, nicht auf
 einer SQL-Abfrage. `res` ist der minimale Response-Ersatz (`writeHead`/`write`/
 `on('close')`), kein zweiter Event-Pfad.
