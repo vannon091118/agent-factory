@@ -18,6 +18,20 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10i — 2026-12-08 — Beweiskette und Registry-Wahrheit
+
+- **Gemessener Stand:** `test:deep` lief auf `cee3dd1d` mit 1784 PASS, 11 FAIL
+  und 26 not_run (Exit 1); auf dem Vor-`#73`-Baum `265b9a05` sind es 1769 PASS
+  bei denselben 11 Fehlern. `npm test` steht auf beiden Seiten 380/381 —
+  der eine Fehler ist `mission.release_ready`. `test:patches` 129 PASS,
+  `test:docs` 32 PASS.
+- **Registry entdoppelt:** `reasoning` stand zweimal in `EXPECTED` (18 und 6,
+  der letzte Wert gewann) und zweimal in `NATIVE_SUITES`. Jetzt ein Eintrag
+  mit Erwartung 18. Fuenf veraltete Erwartungen folgen dem gezaehlten Ist:
+  capabilities 38, intake 54, workspaceRegistry 36, controlPlaneE2e 14.
+- **Floor nachgezogen:** gate 11, deep 87, nativeSum 1906. Die CSV-Spalte
+  traegt dieselben Werte; kein Phantom-Fail mehr aus einer falschen Erwartung.
+
 ## 0.0.10h — 2026-12-08 — Architektur-Anker nach der Patcher-Härtung
 
 - **Anker nachgezogen:** #73 hat `factory/lib/patcher/apply.mjs` um drei Zeilen

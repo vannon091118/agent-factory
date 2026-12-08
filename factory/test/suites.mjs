@@ -39,7 +39,7 @@ export const EXPECTED = {
   jobInput: 18,
   releaseApprove: 13,
   sessionApi: 38,
-  capabilities: 37,
+  capabilities: 38,
   hierarchy: 48,
   sessions: 16,
   idleChannel: 44,
@@ -50,7 +50,7 @@ export const EXPECTED = {
   plan: 32,
   uiDrawer: 18,
   uiErrors: 7,
-  controlPlaneE2e: 13,
+  controlPlaneE2e: 14,
   schema: 8,
   contextLifecycle: 18,
   recovery: 18,
@@ -71,7 +71,7 @@ export const EXPECTED = {
   events: 26,
   uiScheduler: 13,
   github: 30,
-  intake: 53,
+  intake: 54,
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
@@ -79,7 +79,7 @@ export const EXPECTED = {
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
-  workspaceRegistry: 33,
+  workspaceRegistry: 36,
   projection: 13,
   performance: 17,
   progression: 27,
@@ -110,7 +110,6 @@ export const EXPECTED = {
   // Slot-Kompaktierung, Tabellenkonsistenz.
   skillsFusion: 20,
   guild: 35,
-  reasoning: 6,
   sessionLifecycle: 29,
   skillsSpecialization: 3,
   patchesApi: 22,
@@ -141,7 +140,7 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 11, deep: 88, nativeSum: 1888 }
+export const REGISTRY_MIN = { gate: 11, deep: 87, nativeSum: 1906 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -267,8 +266,6 @@ export const NATIVE_SUITES = [
   // Spezialisierungs-Kataloge: Design/Engine/QA/Orchestrator/Atomizer/Compressor,
   // Rollenwahl und Persistenz der Telemetrie-Felder. Kein Daemon, kein LLM.
   { key: 'skillsSpecialization', script: 'skills-specialization.mjs', expected: EXPECTED.skillsSpecialization, timeoutMs: 60000, estMs: 150, gate: true },
-  // Reasoning-Ledger: Stufenwahl, Overthinking-Strafe, Capability-Gate.
-  { key: 'reasoning', script: 'reasoning.mjs', expected: EXPECTED.reasoning, timeoutMs: 120000, estMs: 9800 },
   // Session-Lebenszyklus: Archiv/Purge/Chat, Freigaben, Publish-Block.
   { key: 'sessionLifecycle', script: 'session-lifecycle.mjs', expected: EXPECTED.sessionLifecycle, timeoutMs: 120000, estMs: 8200 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
