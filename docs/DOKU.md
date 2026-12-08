@@ -21,6 +21,7 @@ Pflichtreihenfolge: README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md
 | [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Anker, Zahlen) |
 | [`MILESTONES.md`](../MILESTONES.md) | Tiefenarchiv vor dem Changelog | eingefroren, nur Nachtrag | kein Gate, nur verlinkt |
 | [`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv) | datierte Kennzahlen | Pre-Commit-Sync | `metrics:sync` schreibt; `docs-kanon.mjs` prüft die Tabellenstruktur |
+| [`docs/banners/README.md`](banners/README.md) | Rezept der Raster-Grafiken im README | bei jeder neuen oder ersetzten Grafik | `docs/banners/build.mjs` (Format, Maße, README-Verweise) |
 
 ## Regeln
 

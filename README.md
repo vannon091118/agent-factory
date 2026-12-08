@@ -150,7 +150,7 @@ npm start
 Der Leitstand ist anschließend unter **http://127.0.0.1:7717** erreichbar. Der Daemon lässt sich auch im Vordergrund starten (`node factory/server.mjs`), der MCP-Server über stdio (`node factory/mcp.mjs`). Docker, Provider-Keys und alle Testkommandos stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#starten-und-docker).
 
 <p align="center">
-  <img src="docs/banners/05-start.svg" alt="Kapitel 05: Start und Käfig" width="100%">
+  <img src="docs/banners/05-start.webp" alt="Kapitel 05: Start und Käfig — Vannon sitzt mit Kopfhörern neben der geöffneten Serverluke, warmes Amberlicht, Kabel, Pflanzen und ein schlafender Kater" width="100%">
 </p>
 
 ## Was FACTORY nicht kann
@@ -165,7 +165,7 @@ FACTORY macht Abläufe nachvollziehbar und erzwingt definierte Übergänge. Sie 
 Die vollständige Liste und die Begründung stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#grenzen-und-betrieb).
 
 <p align="center">
-  <img src="docs/banners/07-grenzen.svg" alt="Kapitel 07: Grenzen" width="100%">
+  <img src="docs/banners/07-grenzen.webp" alt="Kapitel 07: Grenzen — Lillith steht im Regen hinter einer rot glühenden Grenzlinie vor dem verschlossenen Tor, magentafarbenes Gegenlicht" width="100%">
 </p>
 
 ## Wo liegt was
@@ -186,7 +186,7 @@ Die vollständige Liste und die Begründung stehen in der [Systembeschreibung](d
 - [Gewichtssystem](docs/weights.md) — welche Zahl was bedeutet und was nicht gewichtet ist.
 
 <p align="center">
-  <img src="docs/banners/08-orientierung.svg" alt="Kapitel 08: Orientierung" width="100%">
+  <img src="docs/banners/08-orientierung.webp" alt="Kapitel 08: Orientierung — Shinon zeigt auf einen Stadtplan an der Werkstattwand, teal-farbene Routenlinien, Ordner, Kaffeetasse und ein Kater" width="100%">
 </p>
 
 ---
