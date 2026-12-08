@@ -36,7 +36,7 @@ Fullscan des Systems mit disjunkten Sub-Agent-Scopes, Evil-Twin-Widerlegung und 
 | 7 | Maker/Ticker/Marker und Fokus | **8.00** | Formel, Schwellen, Zähler und Direktive getestet; Ausführung der Eskalation fehlt. |
 | 8 | Rivalität und dynamische Anpassung | **8.00** | Zwei Editoren, gepaarte Messläufe, stabile Paarung, Prompt-Direktive; nur Editoren. |
 | 9 | Testbarkeit und Belege | **8.75** | `npm test` 412/412 grün, Gilde 36/36, Relation 31/31 im Standardgate, Schema 8/8, Delegationsloop grün, e2e 80/80, Doku-Gates grün. `auth` 17/18 und `prompt-plan` sind vorbestehend rot (Basisvergleich). |
-| 10 | Doku, Betrieb und WIP-Transparenz | **8.50** | Architektur-Anker, Testmatrix, Changelog `0.0.10e`, Roadmap, DOKU-Landkarte und beide Audits nachgezogen. |
+| 10 | Doku, Betrieb und WIP-Transparenz | **8.50** | Architektur-Anker, Testmatrix, Changelog `0.0.10j`, Roadmap, DOKU-Landkarte und beide Audits nachgezogen. |
 
 **Gesamtwertung: 8.55 / 10.0** — Gesamturteil, kein arithmetisches Mittel. Die Lernschleife ist jetzt belegt; die Ausführung der Eskalation und der Live-Beleg fehlen weiterhin.
 
