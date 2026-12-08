@@ -41,7 +41,23 @@ const scheduler = createAnimationScheduler({
           : step.eventClass === 'job.accepted' || step.eventClass === 'job.delegated' ? 'm-queue' : 'm-running'
         pulseDomClass(document.querySelector('#' + metric), 'scheduler-counter-delta', step.durationMs)
       } else if (step.stepType === 'trace_highlight') {
-        for (const row of matching) pulseDomClass(row, 'scheduler-trace-highlight', step.durationMs)
+        // Die Event-Zeile wird vom Store oft erst nach dem Step gerendert.
+        // Ohne kurzen Nachlauf landet die Animation fuer stage.timing,
+        // validation, capability.* und handoff.prepared im Nichts, obwohl
+        // die Zeile Sekundenbruchteile spaeter im DOM steht.
+        let attempts = 0
+        const paintTrace = () => {
+          const currentRows = Array.from(document.querySelectorAll('#events [data-event-id]'))
+          const currentMatches = (step.sourceEventIds || [])
+            .map((id) => currentRows.find((row) => row.dataset.eventId === String(id)))
+            .filter(Boolean)
+          if (!currentMatches.length && attempts++ < 4) {
+            setTimeout(paintTrace, 120)
+            return
+          }
+          for (const row of currentMatches) pulseDomClass(row, 'scheduler-trace-highlight', step.durationMs)
+        }
+        paintTrace()
       } else if (step.stepType === 'pulse') {
         pulseDomClass(document.querySelector('#graph'), 'scheduler-stage-pulse', step.durationMs)
       }
