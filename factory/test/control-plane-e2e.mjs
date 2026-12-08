@@ -44,6 +44,9 @@ try {
     inboxRow?.kind === 'correction' && get('SELECT state FROM jobs WHERE id = ?', 'job-input')?.state === 'queued'
       && Boolean(get(`SELECT seq FROM events WHERE type = 'input.classified' LIMIT 1`)),
     `${inboxRow?.kind}/${get('SELECT state FROM jobs WHERE id = ?', 'job-input')?.state}`)
+  const persistedInput = all('SELECT role, body FROM session_messages WHERE session_id = ? ORDER BY created_at ASC, rowid ASC', session.id)
+    .find((row) => row.role === 'user' && row.body === 'Bitte korrigiere den Pfad.')
+  ok('control-plane.input_persisted_in_session', Boolean(persistedInput), persistedInput?.body || 'fehlt')
   const parked = await messageJob('job-input', { body: 'Entscheidung: A oder B?', kind: 'decision', source: 'user' })
   ok('control-plane.input_parks_decision',
     parked.parked === true && get('SELECT state FROM jobs WHERE id = ?', 'job-input')?.state === 'waiting',

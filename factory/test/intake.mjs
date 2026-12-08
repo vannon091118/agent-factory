@@ -167,6 +167,17 @@ ok('run.quick_enqueues_editor',
     && quickInput.sessionId === 'session-auto' && quickRun.job.id === 'job-1',
   `role=${quickInput.role}, session=${quickInput.sessionId}`)
 
+let metaSession = null
+let metaInput = null
+const metaRun = await runIntake({ task: 'fix typo', project: 'factory', workspace: 'W' }, {
+  createSession: (input) => { metaSession = input; return { id: 'session-meta' } },
+  enqueue: async (input) => { metaInput = input; return { id: 'job-meta', sessionId: input.sessionId } },
+})
+ok('run.quick_keeps_project_workspace',
+  metaRun.lane === 'quick' && metaSession?.project === 'factory' && metaSession?.workspace === 'W'
+    && metaInput?.workspace === 'W',
+  `project=${metaSession?.project}, workspace=${metaSession?.workspace}`)
+
 let inferredRole = null
 await runIntake({ task: 'teste die API' }, {
   enqueue: async (input) => { inferredRole = input.role; return { id: 'job-role' } },

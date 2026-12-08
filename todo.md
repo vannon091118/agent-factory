@@ -1,6 +1,6 @@
 # FACTORY — aktuelle Arbeit
 
-Stand: **08.12.2026**, Branch `integration/legacy-factory-migration-2026-12-07`.
+Stand: **08.12.2026**, Branch `integration/legacy-factory-migration-2026-12-07` nach dem Merge von `main` (#64).
 Dieses Dokument ist die **aktuelle Aufgabenliste**, kein Archiv. Erledigtes steht
 in [`MILESTONES.md`](MILESTONES.md); hier stehen nur offene Arbeit, der belegte
 Produktionsstand und die nächsten Schritte.
@@ -24,7 +24,7 @@ Blöcke datieren auf den 07.12.2026.
 | `0.0.6` | Skill-Spezialisierungen | Design-/Engine-/QA-/Orchestrator-/Atomizer-/Compressor-Kataloge, Telemetrie, Sanitizer | `npm run test:skills-specialization` — 3/3 auf dem Branch |
 | `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool, `/api/guild` | `npm run test:guild` — 35/35; `test:progression` 27/27 |
 | `0.0.8` | Modularer Server | Routen in `server/routes/*`, Session-/Freigabe-/Contract-/Reasoning-Routen portiert, kein Monolith | Gate und statischer Import-Check auf dem Integrationsbranch |
-| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 361/361 in 39–44 s |
+| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 362/362, Wandzeiten im Messblock |
 
 > Die Nachweise für `0.0.2` bis `0.0.6` wurden nach dem Integrationsmerge auf
 > dem Branch wiederholt: Session-Lifecycle, Reasoning, Key-Pool,
@@ -38,7 +38,8 @@ Blöcke datieren auf den 07.12.2026.
 
 > Scope: die offenen Audit-Punkte aus dem Session-/Workspace-Push. Die
 > P1/P2-Produktroadmap unten ist nicht Teil dieses Auftrags und bleibt offen.
-> Die Änderungen dieser Mission sind noch nicht committed oder gepusht.
+> Die Änderungen dieser Mission werden mit dem aufgelösten Merge lokal
+> committed; Push und PR sind nicht Teil dieses Auftrags.
 
 - [x] **Session-Lifecycle, Workspace-Registry und Push abschließen.** Archive,
   Restore, Delete, 30-Tage-Purge, sichtbare Fristen, Mission-/Job-Guards und
@@ -51,21 +52,24 @@ Blöcke datieren auf den 07.12.2026.
   `assertSessionObjectActive` auf der injizierten Session; ein DB-Re-Read
   würde die Service-Grenze und die Tests ohne DB brechen. Der Guard markiert
   seine Fehler, damit die Flow-Route Infrastrukturfehler nicht als 400
-  verschluckt.   Abnahme: `hierarchy` 48/48, `session-api` 38/38,
+  verschluckt. Abnahme: `hierarchy` 48/48, `session-api` 38/38,
   `session-lifecycle` 28/28, `release-local` 22/22, `intake` 53/53.
-- [ ] **Test-Runner hinterlässt keine Enkelprozesse.** Timeout killt den
-  Windows-Baum bereits; normal beendete Suiten dürfen keine Server/Stubs auf
-  Ports zurücklassen. Untersucht: Ein Post-Close-`taskkill /T` wäre wegen
-  PID-Reuse gefährlich, ein sauberer Fix braucht ein Windows Job Object oder
-  einen nativen Wrapper. Bleibt als eigener Infrastruktur-Task offen; der
-  beobachtete `test:separated`-Prozess kam aus einem anderen Worktree.
+- [ ] **Test-Runner hinterlässt keine Enkelprozesse.** Der Session-API-Daemon
+  wird jetzt per Windows-`taskkill /T` bzw. POSIX-Prozessgruppe beendet; zwei
+  aufeinanderfolgende Gate-Läufe hinterließen keine Prozesse oder
+  `.session-api`-Daten. Der generische Fall bleibt offen: Ein normal beendeter
+  Suite-Prozess kann Enkel ohne sicher zuordenbare Parent-PID hinterlassen;
+  dafür fehlt ein Windows Job Object oder ein nativer Wrapper. Das ist fehlende
+  Arbeit, keine Host-Grenze.
 - [x] **Archivdatum nur noch aus einer Formatter-Quelle.** `fmtArchive()` in
   `factory/ui/format.js` speist Chronik und Session-Zeile; der lokale
   `archivedMeta()`-Duplikatpfad ist entfernt. `build:ui`, `l4-selectors`
   12/12 und `ui-ids` 29/29 grün.
 - [ ] **Echten Pointer-Pfad für Restore/Delete belegen.** DOM/API sind grün;
-  der Preview-Pointer war auf diesem Host global wirkungslos. Ohne echten
-  Browser-Input bleibt das ausdrücklich offen.
+  der Preview-Pointer war auf diesem Host global wirkungslos. Ein echter
+  Chromium-/Playwright-Lauf mit Mausklick und Screenshot fehlt. Das hängt an
+  der Preview-Umgebungsgrenze dieses Hosts, nicht an fehlender Produktlogik.
+
 
 ## P0 — Integration abschließen
 
@@ -78,7 +82,8 @@ Blöcke datieren auf den 07.12.2026.
   `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
   `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
   `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
-  **362/362 PASS in 39–58 s**. Zahlen sind aus diesen Läufen, nicht aus dem WIP.
+  **362/362 PASS** (283 schneller Pool + 79 separiert), 0 FAIL, 0 not_run.
+  Wandzeiten stehen im Messblock, nicht als Momentaufnahme hier.
 - [x] **Doku-Wahrheit nachziehen.** 119 Module, 45 UI-Module, 5 Einstiege;
   Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
 - [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
@@ -91,9 +96,12 @@ Blöcke datieren auf den 07.12.2026.
 
 ## P0 — Gate-Budget: erledigt
 
-- [x] **Gate unter 60 Sekunden stabil.** Ursache war nicht das Budget, sondern
-  die 18-Sekunden-Gilde-Suite im Gate. Sie ist jetzt Tiefenabnahme; das Gate
-  läuft mit vier Workern in **39–58 s**, **362/362 PASS**, ohne `not_run`.
+- [x] **Gate stabil, ohne Zufallsrot durch den Host.** Der schnelle Pool bleibt
+  unter 60 s. Die drei schweren Kerntests (`mission`, `releaseLocal`,
+  `progression`) laufen seit dem 08.12.2026 als **separierter** serieller
+  Block danach, ohne Wanduhr, aber mit denselben Erwartungen und im selben
+  Gate. Erwartung nach dem Merge: **362/362 PASS, 0 FAIL, 0 not_run**;
+  Wandzeiten und der separierte Anteil stehen ausschließlich im Messblock.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
   `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.

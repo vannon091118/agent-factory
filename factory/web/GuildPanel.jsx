@@ -24,11 +24,11 @@ export function GuildPanel({ store }) {
     return (
       <div className="sb-section sb-guild">
         <div className="sb-head">
-          <span>GILDE</span>
+          <span>TEAM<small>Gilde</small></span>
           <span className="sb-guild-count">0</span>
         </div>
         <p className="sb-guild-empty">
-          Kein Modell im Pool. In der Rüstkammer Modelle auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.
+          Kein Modell im Pool. Unter „Modelle“ (Rüstkammer) auswählen, dann bekommt jedes Modell/Provider-Paar seine Identität.
         </p>
       </div>
     )

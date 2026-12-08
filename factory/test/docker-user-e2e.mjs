@@ -184,22 +184,24 @@ const CASES = [
         assert.ok(selectableRoles.includes('orchestrator'), `Schwarm-Auswahl ohne Orchestrator: ${selectableRoles.join(',')}`)
         await page.fill('#project', 'factory')
         await page.fill('#task', 'UI-E2E: pruefe Modellwahl und Routing im sichtbaren Leitstand.')
-        const posted = page.waitForResponse((response) => response.url().includes('/api/missions') && response.request().method() === 'POST', { timeout: 15000 })
+        const posted = page.waitForResponse((response) => response.url().endsWith('/api/intake') && response.request().method() === 'POST', { timeout: 15000 })
         await page.locator('#jobform button[type="submit"]').click()
         const created = await posted
-        assert.equal(created.status(), 201, `Mission-POST HTTP ${created.status()}`)
-        const mission = await created.json()
-        const job = mission.job
-        assert.ok(mission.mission.sessionId, 'Mission ohne automatisch angelegte Session')
-        const session = await ctx.json(`/api/sessions/${encodeURIComponent(mission.mission.sessionId)}`)
+        assert.equal(created.status(), 202, `Intake-POST HTTP ${created.status()}`)
+        const intake = await created.json()
+        assert.equal(intake.lane, 'quick', `Intake-Lane ${intake.lane}`)
+        const job = intake.job
+        assert.ok(job?.id, 'Intake ohne Job')
+        assert.ok(job.sessionId, 'Intake-Job ohne Session')
+        const session = await ctx.json(`/api/sessions/${encodeURIComponent(job.sessionId)}`)
         assert.equal(session.session.project, 'factory', `Session-Projekt ${session.session.project}`)
         // Die automatisch angelegte Session muss als ausgewaehlte Chat-Karte
         // sichtbar sein, nicht nur im Dropdown existieren.
-        await page.waitForFunction((sid) => Boolean(document.querySelector(`#chats [data-session="${sid}"]`)), mission.mission.sessionId, { timeout: 15000 })
+        await page.waitForFunction((sid) => Boolean(document.querySelector(`#chats [data-session="${sid}"]`)), job.sessionId, { timeout: 15000 })
         assert.equal(
-          await page.locator(`#chats [data-session="${mission.mission.sessionId}"]`).evaluate((el) => el.classList.contains('on')),
+          await page.locator(`#chats [data-session="${job.sessionId}"]`).evaluate((el) => el.classList.contains('on')),
           true,
-          'Session-Karte der Mission ist nicht ausgewaehlt',
+          'Session-Karte des Intake-Jobs ist nicht ausgewaehlt',
         )
         const done = await ctx.waitJob(job.id)
         if (ctx.live) {
@@ -228,7 +230,7 @@ const CASES = [
         await page.waitForFunction(() => document.querySelector('#events')?.textContent.includes('routing.model'), null, { timeout: 15000 })
         const stream = await page.locator('#events').innerText()
         assert.match(stream, /routing\.model/, 'Routing-Event fehlt im Strom')
-        assert.ok(responses.some((r) => r.url.endsWith('/api/missions') && r.method === 'POST' && r.status === 201), 'Kein sichtbarer Mission-POST im Netzwerk')
+        assert.ok(responses.some((r) => r.url.endsWith('/api/intake') && r.method === 'POST' && r.status === 202), 'Kein sichtbarer Intake-POST im Netzwerk')
         assert.ok(responses.some((r) => r.url.includes('/api/trace') && r.status === 200), 'Kein /api/trace-Netzwerkverkehr')
 
         // Der Schwarm-Knopf nimmt das Ziel aus dem sichtbaren Auftragsfeld,
@@ -319,7 +321,7 @@ const CASES = [
           response.url().endsWith('/api/sessions') && response.request().method() === 'POST', { timeout: 15000 })
         const missionPosted = page.waitForResponse((response) =>
           response.url().endsWith('/api/missions') && response.request().method() === 'POST', { timeout: 15000 })
-        await page.locator('#jobform button[type="submit"]').click()
+        await page.locator('#hierarchy').click()
         const sessionResponse = await sessionPosted
         assert.equal(sessionResponse.status(), 201, `Session-POST HTTP ${sessionResponse.status()}`)
         const sessionCreated = await sessionResponse.json()

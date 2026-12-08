@@ -170,3 +170,52 @@ und Suiten, keine Sichtprüfung. Grün gelaufen sind in dieser Runde
 Klassik-Doppel-ID-Fix). Eine erneute Sichtprüfung bei 375 px und 900 px bleibt
 offen und wird erst als „sichtgeprüft“ geführt, wenn sie in einem Browser
 lief.
+
+## Nachtrag 2026-12-08: ein Eingang, ehrliche Suche, sichtbare Grenzen
+
+Diese Runde räumt fünf Stellen auf, an denen die Oberfläche mehr versprach, als
+sie tat. Der gebaute Stand:
+
+- **Ein primärer Auftragseingang.** Dock und Büro rufen denselben
+  `sendOrchestratorChat`; `POST /api/intake/preview` liefert die Lane, und der
+  Knopf heißt danach „Frage senden“, „Job senden“ oder „Mission starten“.
+  Läuft in der gewählten Session ein Orchestrator, heißt er „Nachricht senden“;
+  dann geht die Nachricht an diesen Lauf. Die Lane-Vorschau entscheidet nur,
+  was ohne aktiven Manager passieren würde. Eine automatisch angelegte Session
+  übernimmt Projektlabel und Workspace aus der Eingabe.
+  Eine zweite Mission ist kein Nebeneffekt: der eigene Knopf „Neue Mission“
+  steht sichtbar unter der Eingabe und fragt nach, wenn bereits ein Lauf aktiv
+  ist.
+- **Forum-Suche über alle Antworten.** Der Index entsteht einmal pro
+  Board-Änderung aus Titel, Autor, Rollen und *jedem* Kommentar; die Suche
+  verlangt alle eingegebenen Wörter. Die Kopfzeile zählt die Treffer. Die alte
+  Grenze von drei Kommentaren ist weg.
+- **Scrollen folgt dem Leser.** Der Chat zieht nur nach, wenn der Feed ohnehin
+  höchstens 96 px vom Ende entfernt ist. Wer weiter oben liest, bleibt dort und
+  bekommt „↓ n neue Nachrichten“; ein Klick springt ans Ende. Ein Statuswechsel
+  des Orchestrators löst kein Scrollen mehr aus.
+- **Sidebar legt ihre Grenzen offen.** Projekte, Sessions und Archiv zeigen
+  weiterhin eine kurze Liste, aber mit „Alle anzeigen · n“ und einem sichtbaren
+  Zähler im Abschnittskopf. Keine Liste tut mehr so, als wäre sie vollständig.
+- **Funktionsname zuerst.** „Leitstand“ statt „Gildenhalle“, „Requests/Min“
+  statt „Schmiede-Atem“, „Modelle“ statt „Rüstkammer“, „Verlauf“ statt
+  „Veteranen“, „Projekte / Sessions / Archiv“ statt „Werkstatt / Kapitel /
+  Chronik“. Die Erzählung bleibt als Titel, Tooltip und zweite Zeile erhalten;
+  sie trägt die Orientierung nicht mehr allein.
+- **Session-ID bestimmt den Chat.** Joblisten, Delegationen, Berichte,
+  Nutzernachrichten und XP-/Skill-Ereignisse werden auf die gewählte Session
+  gefiltert. Ein Ereignis bleibt sichtbar, wenn seine Job-ID im geladenen
+  Fenster liegt oder seine Session-ID zur gewählten Session gehört; nur
+  Ereignisse ohne beides fallen weg. „Gesamtansicht“ ist ein eigener, nur
+  lesender Umschalter; sie lädt dafür einen globalen Status-Snapshot und
+  ersetzt den Session-Status nicht. Solange der erste Snapshot läuft, zeigt sie
+  einen Ladezustand statt eines leeren Direktkanals. Der Chat zeigt außerdem,
+  wenn er nur einen Ausschnitt der geladenen Läufe darstellt. Ohne Session
+  laufen Fragen direkt; ein Auftrag legt eine Session an, die der Chat übernimmt.
+
+**Grenze:** Geprüft sind `npm run build:ui`, `node factory/test/ui-ids.mjs`,
+`node factory/test/l4-selectors.mjs`, `npm run test:docs` und die reinen
+Ableitungen in `factory/web/panel-logic.js` sowie `node factory/test/panel-logic.mjs`
+(25 Prüfungen). Eine Sichtprüfung im Browser hat in
+dieser Runde nicht stattgefunden; Aussagen über Abstände und Umbruch sind damit
+nicht belegt.

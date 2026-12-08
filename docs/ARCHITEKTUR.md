@@ -62,6 +62,10 @@ war leer.
 | `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
 | `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
 
+Stand 08.12.2026 hat `factory/ui/store.js` 1365 Zeilen. Die 1135 in der Tabelle
+sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
+kommt aus Session-Chat, Intake-Vorschau und Scope-Filter.
+
 **Der UI-Schnitt hat im ersten Anlauf die Standardseite lahmgelegt.** `store.js`
 re-exportierte `resolveUiMode` und `visibleEvent` und benutzte beide im
 Closure-Koerper; ein Re-Export bindet keinen lokalen Namen, `createStore()` starb
@@ -219,7 +223,7 @@ importieren — sonst entstünde ein Zyklus:
 | `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:51` |
 | `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:86` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:89` |
-| `configureApi` | `lib/orchestrator/api.mjs:26` | `lib/orchestrator.mjs:90` |
+| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:90` |
 | `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1298` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
@@ -299,12 +303,17 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    `routingMatrix`, `routingDb`, `routingLive`, `editApproval`, `exitCodes`,
    `capabilities`, `hierarchy`, `sessions`, `skills`) —
    jede ohne `gate: true`. Die Gate-Summe wächst nur dort, wo es bewusst
-   entschieden wurde: `progression` läuft seit dem 07.12.2026 im 60-s-Gate
-   (27 Prüfungen; die gemessene Laufzeit steht ausschließlich im Messblock
+   entschieden wurde; seit dem 08.12.2026 sind die drei schweren Kerntests
+   `mission` (30), `releaseLocal` (21) und `progression` (27) **separiert**:
+   sie laufen bei jedem `npm test` nach dem 60-s-Pool seriell und ohne
+   Wanduhr, und ihre Ergebnisse zählen in dasselbe Gate. Der Grund ist der
+   Host, nicht die Assertion — auf einem langsamen Windows-Rechner kippen sie
+   im Pool an Prozessstarts und Wandzeit; die Mission war grün, aber zu
+   langsam, Release und Progression verloren ihre Kindprozesse. Die Laufzeit
+   steht ausschließlich im Messblock
    `docs/audits/testkette/runner-messung.md` — `estMs` in `suites.mjs` ist
-   eine Ordnungsschätzung für die Reihenfolge, kein Messwert), weil der
-   Skill-/XP-Pfad sonst
-   nur im Tiefenlauf blocken würde. Die Gate-Summe zählt ausschließlich, was
+   eine Ordnungsschätzung für die Reihenfolge, kein Messwert. Die Gate-Summe
+   zählt ausschließlich, was
    über `verify.mjs` läuft; `l4-selectors.mjs` und `ui-ids.mjs` startet
    `npm test` zusätzlich als Direktskripte, sie sind in der Summe **nicht**
    enthalten und dürfen nicht als „mehr nicht geprüft" gelesen werden.

@@ -3,13 +3,10 @@ import { fmtArchive } from '/ui/format.js'
 import { useStoreSelector } from './useStoreSelector.js'
 import { GuildPanel } from './GuildPanel.jsx'
 import { WorkspaceAdd } from './WorkspaceAdd.jsx'
+import { connectionLabel, truncationLabel } from './panel-logic.js'
 
-const CONN_TEXT = {
-  live: 'Schmiede bereit',
-  stale: 'Puls träge',
-  reconnecting: 'Rufe Wache …',
-  offline: 'Stille',
-}
+const PROJECT_CAP = 6
+const ACTIVE_CAP = 8
 
 function droppedFolderPath(event) {
   const transfer = event.dataTransfer
@@ -126,7 +123,7 @@ export function WorkspaceSidebar({ store }) {
   }, [workspaces, sessions, selectedWorkspace, projectLabel])
 
   const activeSessions = useMemo(
-    () => sessions.filter((s) => s.state === 'active').slice(0, 8),
+    () => sessions.filter((s) => s.state === 'active'),
     [sessions],
   )
   const archivedSessions = useMemo(
@@ -136,6 +133,21 @@ export function WorkspaceSidebar({ store }) {
     () => sessions.filter((s) => s.state !== 'active'),
     [sessions],
   )
+
+  const [expanded, setExpanded] = useState({ projects: false, active: false })
+  const visibleProjects = expanded.projects ? projectEntries : projectEntries.slice(0, PROJECT_CAP)
+  const visibleActive = expanded.active ? activeSessions : activeSessions.slice(0, ACTIVE_CAP)
+  const toggleList = (key) => setExpanded((prev) => ({ ...prev, [key]: !prev[key] }))
+  const moreButton = (key, total, cap) => (total > cap ? (
+    <button
+      type="button"
+      className="sb-more"
+      aria-expanded={expanded[key] ? 'true' : 'false'}
+      onClick={() => toggleList(key)}
+    >
+      {truncationLabel(expanded[key], total)}
+    </button>
+  ) : null)
 
   const [dragOver, setDragOver] = useState(false)
   const [addOpen, setAddOpen] = useState(false)
@@ -207,7 +219,7 @@ export function WorkspaceSidebar({ store }) {
       <div className="sidebar-scroll">
         <div className="sb-section">
           <div className="sb-head">
-            <span>WERKSTATT</span>
+            <span>PROJEKTE<small>Werkstatt · {projectEntries.length}</small></span>
             <button
               type="button"
               className="sb-plus"
@@ -234,7 +246,7 @@ export function WorkspaceSidebar({ store }) {
             <span>Workspace hinzufügen</span>
           </div>
           <div className="sb-list">
-            {projectEntries.map((entry) => (
+            {visibleProjects.map((entry) => (
               <div
                 key={entry.key}
                 className={'sb-item' + (entry.active ? ' is-active' : '') + (entry.disabled ? ' is-disabled' : '')}
@@ -271,6 +283,7 @@ export function WorkspaceSidebar({ store }) {
                 ) : null}
               </div>
             ))}
+            {moreButton('projects', projectEntries.length, PROJECT_CAP)}
           </div>
         </div>
 
@@ -278,7 +291,7 @@ export function WorkspaceSidebar({ store }) {
 
         <div className="sb-section">
           <div className="sb-head">
-            <span>KAPITEL</span>
+            <span>SESSIONS<small>Kapitel · {activeSessions.length}</small></span>
             <button
               type="button"
               className="sb-plus"
@@ -289,7 +302,7 @@ export function WorkspaceSidebar({ store }) {
             </button>
           </div>
           <div className="sb-list">
-            {activeSessions.length ? activeSessions.map((s) => {
+            {visibleActive.length ? visibleActive.map((s) => {
               const isSelected = s.id === selectedSessionId
               const isLive = liveSessionIds.has(s.id)
               const jobCount = Number(s.jobs || 0)
@@ -337,12 +350,13 @@ export function WorkspaceSidebar({ store }) {
             }) : (
               <div className="sb-empty">Keine aktive Session</div>
             )}
+            {moreButton('active', activeSessions.length, ACTIVE_CAP)}
           </div>
         </div>
 
         <div className="sb-section">
           <div className="sb-head">
-            <span>CHRONIK{archivedSessions.length ? ` · ${archivedSessions.length}` : ''}</span>
+            <span>ARCHIV<small>Chronik · {archivedSessions.length}</small></span>
           </div>
           <div className="sb-list">
             {archivedSessions.length ? archivedSessions.map((s) => {
@@ -430,13 +444,13 @@ export function WorkspaceSidebar({ store }) {
         className="sb-status-card"
         data-state={connState}
         onClick={() => store.openPerfDossier('sb-perf-open')}
-        title="Leistung & Qualitätsstufen öffnen"
+        title="Verbindung zum Daemon · Gilden-Puls · Leistung & Qualitätsstufen öffnen"
       >
         <div className="sb-status-left">
-          <span className="sb-status-kicker">Gilden-Puls</span>
+          <span className="sb-status-kicker">Verbindung</span>
           <span className="sb-status-val">
             <i className="sb-status-dot" aria-hidden="true" />
-            {CONN_TEXT[connState] || connState}
+            {connectionLabel(connState)}
           </span>
         </div>
         <div className="sb-signal" aria-hidden="true">

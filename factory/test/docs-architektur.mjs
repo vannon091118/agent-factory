@@ -358,7 +358,7 @@ const ANKER = [
   ['factory/lib/orchestrator/status.mjs', 17, 'modelConfig()'],
   ['factory/lib/trace.mjs', 34, 'export async function trace('],
   ['factory/lib/job-queue.mjs', 24, 'export function configureJobQueue('],
-  ['factory/lib/orchestrator/api.mjs', 26, 'export function configureApi('],
+  ['factory/lib/orchestrator/api.mjs', 27, 'export function configureApi('],
   ['factory/lib/patcher/apply.mjs', 14, 'export function applyBundle('],
   ['factory/lib/patcher/apply.mjs', 157, 'export function verifyBundle('],
   // suites.mjs wird ueber Inhaltsmarker verankert, nicht ueber Zeilennummern:

@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useStoreSelector } from './useStoreSelector.js'
+import { composeIntakeText, intakeActionHint, primaryActionLabel } from './panel-logic.js'
+import { findLiveOrchestrator } from '/ui/store-selectors.js'
 
 export function DockComposer({ store, onDockMeasure }) {
   const {
@@ -10,11 +12,15 @@ export function DockComposer({ store, onDockMeasure }) {
     selectedSessionId,
     selectedWorkspace,
     projectLabel,
+    jobs,
+    intakePreview,
   } = useStoreSelector(store, store.selectors.composer)
   const { activeRailTab, activeMonitorTab, stageView } = useStoreSelector(store, store.selectors.layout)
 
   const dockRef = useRef(null)
+  const busyRef = useRef(false)
   const [expanded, setExpanded] = useState(false)
+  const [busy, setBusy] = useState(false)
   const [task, setTask] = useState('')
   const [context, setContext] = useState('')
   const [role, setRole] = useState('orchestrator')
@@ -31,6 +37,15 @@ export function DockComposer({ store, onDockMeasure }) {
     }
   }, [selectableRoles, role])
 
+  // Dieselbe Vorschau wie im Chat: das Label sagt vor dem Absenden, ob der
+  // Text eine Antwort, ein Job oder eine Mission wird. Der Kontext gehört in
+  // die Vorschau, weil er mitgesendet wird und die Lane kippen kann.
+  const previewText = composeIntakeText(task, context)
+  useEffect(() => {
+    if (!isOrch) return
+    store.previewIntake?.(previewText)
+  }, [isOrch, previewText, store])
+
   useEffect(() => {
     onDockMeasure?.(dockRef.current)
     if (typeof ResizeObserver === 'function' && dockRef.current) {
@@ -42,46 +57,86 @@ export function DockComposer({ store, onDockMeasure }) {
   }, [onDockMeasure, expanded])
 
   const selectedSession = sessions.find((s) => s.id === selectedSessionId)
+  const liveOrch = isOrch ? findLiveOrchestrator(jobs, selectedSessionId) : null
+  const previewLane = intakePreview?.text === previewText ? intakePreview.lane : undefined
+  const actionLabel = isOrch ? primaryActionLabel({ lane: previewLane, live: Boolean(liveOrch) }) : 'Einreihen'
+  const laneHint = isOrch ? intakeActionHint(previewLane) : ''
   const usableWorkspaces = workspaces.filter((w) => w.available)
   const projectSuggestions = [...new Set(sessions.map((s) => String(s.project || '').trim()).filter(Boolean))]
 
   const handleJobSubmit = async (e) => {
     e.preventDefault()
+    if (busyRef.current) return
     if (!task.trim()) {
       store.showToast('Auftrag fehlt')
       document.getElementById('task')?.focus()
       return
     }
+    busyRef.current = true
+    setBusy(true)
     try {
       if (role === 'orchestrator') {
-        const message = [task, context ? `Kontext: ${context}` : ''].filter(Boolean).join('\n\n')
-        const result = await store.sendOrchestratorChat(message)
+        const result = await store.sendOrchestratorChat(previewText)
         if (result?.lane === 'chat') store.setRailTab?.('chat')
+        if (!result) return
       } else {
-        await store.submitJob({ role, task, context })
+        const created = await store.submitJob({ role, task, context })
+        if (!created) return
       }
       setTask('')
       setContext('')
     } catch (error) {
       store.showToast('Fehler: ' + error.message)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
     }
   }
 
   const handleSwarm = async () => {
+    if (busyRef.current) return
+    if (!task.trim()) {
+      store.showToast('Ziel in das Auftragsfeld schreiben')
+      document.getElementById('task')?.focus()
+      return
+    }
+    busyRef.current = true
+    setBusy(true)
     try {
       const started = await store.startSwarm({ goal: task, role: role || (isOrch ? 'orchestrator' : '') })
       if (started) setTask('')
     } catch (error) {
       store.showToast('Fehler: ' + error.message)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
     }
   }
 
+  // Der bewusste Zweiteingang: eine neue Mission, auch wenn bereits eine
+  // läuft. Der Kontext gehört mit, sonst startet sie blind.
   const handleHierarchy = async () => {
+    if (busyRef.current) return
+    const goal = composeIntakeText(task, context)
+    if (!goal) {
+      store.showToast('Ziel in das Auftragsfeld schreiben')
+      document.getElementById('task')?.focus()
+      return
+    }
+    if (liveOrch && !globalThis.confirm?.('In dieser Session läuft bereits ein Orchestrator. Trotzdem eine zweite Mission starten?')) return
+    busyRef.current = true
+    setBusy(true)
     try {
-      const started = await store.startMission({ goal: task })
-      if (started) setTask('')
+      const started = await store.startMission({ goal })
+      if (started) {
+        setTask('')
+        setContext('')
+      }
     } catch (error) {
       store.showToast('Fehler: ' + error.message)
+    } finally {
+      busyRef.current = false
+      setBusy(false)
     }
   }
 
@@ -180,13 +235,25 @@ export function DockComposer({ store, onDockMeasure }) {
             <div className="crow">
               <input
                 id="task"
-                placeholder="Schnellauftrag — / fokussiert"
+                placeholder={isOrch
+                  ? (liveOrch ? 'Nachricht an den laufenden Orchestrator …' : 'Auftrag, Frage oder Mission …')
+                  : 'Schnellauftrag — / fokussiert'}
                 autoComplete="off"
                 required
                 value={task}
                 onChange={(e) => setTask(e.target.value)}
               />
-              <button className="primary" type="submit">Einreihen</button>
+              <button
+                className="primary"
+                type="submit"
+                disabled={busy}
+                aria-busy={busy ? 'true' : 'false'}
+                title={isOrch
+                  ? (liveOrch ? 'Sendet eine Nachricht an den laufenden Orchestrator.' : 'Kuro entscheidet: Direktantwort, einzelner Job oder Mission.')
+                  : 'Reiht einen einzelnen Job ein.'}
+              >
+                {actionLabel}
+              </button>
               <button
                 className="ghost more"
                 type="button"
@@ -198,6 +265,27 @@ export function DockComposer({ store, onDockMeasure }) {
                 {expanded ? 'Weniger' : 'Optionen'}
               </button>
             </div>
+            {isOrch ? (
+              <div className="crow-secondary">
+                <span className="dock-mode">
+                  {liveOrch
+                    ? 'Laufende Mission · Sendet an den Orchestrator'
+                    : laneHint
+                      ? `Nächster Schritt: ${laneHint}`
+                      : 'Neuer Auftrag · Kuro entscheidet über die Lane'}
+                </span>
+                <button
+                  className="ghost dock-second-mission"
+                  type="button"
+                  id="hierarchy"
+                  disabled={busy}
+                  title="Startet bewusst eine zweite Mission — auch während eine läuft."
+                  onClick={handleHierarchy}
+                >
+                  Neue Mission
+                </button>
+              </div>
+            ) : null}
             <div className="cadv">
               <select
                 id="role"
@@ -280,16 +368,7 @@ export function DockComposer({ store, onDockMeasure }) {
                 Session
               </button>
               <button className="ghost" type="button" id="close-session" onClick={handleCloseSession}>Archivieren</button>
-              <button className="ghost" type="button" id="swarm" onClick={handleSwarm}>Schwarm</button>
-              <button
-                className="ghost"
-                type="button"
-                id="hierarchy"
-                title="Projektauftrag an den persistenten Orchestrator"
-                onClick={handleHierarchy}
-              >
-                {isOrch ? 'Orchestrator' : 'Mission'}
-              </button>
+              <button className="ghost" type="button" id="swarm" disabled={busy} onClick={handleSwarm}>Schwarm</button>
             </div>
           </form>
           <form id="boardform" onSubmit={handleBoardSubmit}>

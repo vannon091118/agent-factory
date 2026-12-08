@@ -422,6 +422,7 @@ Lillith steht für die adversariale Gegenprobe: Annahmen, Änderungen und Randbe
 ```bash
 npm test                              # schnelles Gate inklusive vorgeschaltetem Doku-Check
 npm run test:deep                     # ausführliche native Tiefenabnahme ohne E2E
+npm run test:separated                # Mission, lokales Release und Progression seriell
 npm run test:e2e                      # kontrollierter Browser-E2E-Lauf
 npm run test:deep:e2e                 # Tiefenabnahme mit ausdrücklich zugeschaltetem E2E
 npm run test:hooks                    # Rollen, Pfade, Werkzeuge und Guards
@@ -455,7 +456,7 @@ npm run pipeline:docker               # Container bauen, starten und Pipeline fa
 npm run hooks:install                 # lokalen Pre-Push-Hook aktivieren
 ```
 
-`npm test` fährt die Suiten mit `gate: true` aus `factory/test/suites.mjs`. Der Gate-Runner verwendet einen begrenzten Worker-Pool und benennt Zeitüberschreitungen als Fehler. Was nicht Teil des Gates ist, wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
+`npm test` fährt zuerst die Suiten mit `gate: true` aus `factory/test/suites.mjs` in einem begrenzten Worker-Pool (auf Windows standardmäßig zwei Starter, sonst vier). Danach laufen die als `separated` markierten Kerntests — Mission, lokales Release und Progression — seriell und ohne 60-Sekunden-Wanduhr; ihre Ergebnisse zählen in dasselbe Gate. `npm run test:separated` fährt genau diesen Block allein. Zeitüberschreitungen und ein gerissenes Pool-Budget werden namentlich als Fehler benannt. Was nicht Teil des Gates ist, wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
 
 `npm run test:deep` führt die ausführlichere native Tiefenabnahme aus. Die Workspace-Registry-Suite mit ihren 33 Checks ist dort als Deep-Teil registriert; das schnelle `npm test` bleibt unverändert. Browser-E2E ist davon getrennt und läuft über `npm run test:e2e`; mit `npm run test:deep:e2e` wird es ausdrücklich in die Tiefenabnahme aufgenommen. Docker-Nutzerfälle benötigen eine verfügbare Docker-Umgebung. Der Gewichts-Benchmark ist eine echte Probe und kein rein synthetischer Test. Die Messzahlen in `docs/audits/testkette/metrics.json` bleiben der dokumentierte Lauf vom 07.12.2026; der neue Deep-Teil verändert diesen historischen Lauf nicht.
 
