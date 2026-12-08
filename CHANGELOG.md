@@ -18,6 +18,19 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10g — 2026-12-08 — Review-Belege auf Paletten-PNG
+
+- **13 Screenshots neu kodiert:** `artifacts/ui-review/*.png` sind jetzt
+  Paletten-PNG mit 256 Farben (vorher 24 Bit). 9,25 MB werden zu 2,66 MB, die
+  Maße und die Dateinamen bleiben unverändert — jeder Verweis in
+  `docs/agent-assets/README.md` und `AUDIT-5.md` zeigt weiter auf dieselbe
+  Datei.
+- **Kein Belegverlust:** nichts gelöscht, nichts umbenannt, keine Aussage
+  angefasst. Stichprobe `31-prod-room.png` nach der Umkodierung visuell geprüft
+  (1440 × 960, kein sichtbares Banding im Leitstand-Grau).
+- **Gemessenes Ergebnis:** der getrackte Baum liegt jetzt bei ~22,6 MB
+  (vorher 29,2 MB) und damit unter der 25-MB-Marke; der Arbeitsbaum bei ~25 MB.
+
 ## 0.0.10f — 2026-12-08 — Ballast raus: 9,57 MB ohne Verlust
 
 - **Toter Ton:** `factory/Media/Audio/Rain_on_the_Page.mp3` (4,18 MB) ist
