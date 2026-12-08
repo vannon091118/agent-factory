@@ -74,7 +74,7 @@ export function createEventsClient({
     return true
   }
 
-  const deliverBatch = (list = []) => {
+  const deliverBatch = (list = [], { replay = false } = {}) => {
     // Der Vertragswiderspruch gilt fuer jeden Zustellweg, nicht nur fuer den
     // Stream: sonst liefert die HTTP-Recovery genau den Vertrag nach, den der
     // Client gerade abgelehnt hat.
@@ -87,8 +87,11 @@ export function createEventsClient({
     for (const ev of normalized) {
       if (!rememberId(ev.id)) continue
       if (ev.id > lastEventId) lastEventId = ev.id
-      delivered.push(ev)
-      onEvent?.(ev)
+      // Ein Nachladen ist keine neue Handlung. Das Feld bleibt additiv und
+      // wird nicht in SQLite geschrieben; es gilt nur fuer diese Zustellung.
+      const outbound = replay ? { ...ev, replay: true } : ev
+      delivered.push(outbound)
+      onEvent?.(outbound)
     }
     return delivered
   }
@@ -106,7 +109,7 @@ export function createEventsClient({
       // mehr fehlt. `length < limit` luegt bei einem vollen 2000er-Batch
       // (readEvents kappt jede Abfrage), der noch Tausende offen laesst.
       if (replayGap && (data?.events || []).length === 0) replayGap = null
-      const delivered = deliverBatch(data?.events || [])
+      const delivered = deliverBatch(data?.events || [], { replay: true })
       // `live` gehoert dem Stream, nicht dem Nachladen: eine erfolgreiche
       // HTTP-Recovery beweist nicht, dass die Live-Verbindung steht. Sonst
       // meldet die Anzeige "Live", waehrend der EventSource tot ist und der

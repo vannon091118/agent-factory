@@ -122,7 +122,11 @@ function planEntries(context, entries, parent = {}) {
   const pending = []
   const byKey = new Map()
   for (const entry of entries) {
-    const key = `${entry.role}\u0000${entry.task}\u0000${entry.replacesJobId || ''}`
+    // Dieselbe Identitaet wie der persistente Schluessel — inklusive Kontext.
+    // Vorher fehlte der Kontext nur hier: zwei Eintraege desselben Batches mit
+    // gleichem Task-Text, aber verschiedenem Auftragskontext (zwei Dateien)
+    // fielen zusammen, waehrend ein Replay sie korrekt getrennt haette.
+    const key = dedupeKeyFor(context.jobId, entry)
     if (byKey.has(key)) {
       const duplicate = byKey.get(key)
       resolved.push({ slot: duplicate.slot, deduped: true })

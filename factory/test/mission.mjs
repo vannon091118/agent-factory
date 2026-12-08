@@ -29,7 +29,7 @@ const { escalationProblem } = await import('../lib/domain/escalation.mjs')
 const { jobDetail } = await import('../lib/orchestrator/api.mjs')
 const { status } = await import('../lib/orchestrator.mjs')
 const { getRelease } = await import('../lib/release-service.mjs')
-const { resumeNote } = await import('../lib/orchestrator/manager.mjs')
+const { resumeNote, buildHandoff, renderHandoff, HANDOFF_VERSION } = await import('../lib/orchestrator/manager.mjs')
 
 const results = []
 const contractFor = (role = 'orchestrator') => JSON.stringify({
@@ -220,6 +220,24 @@ try {
   ok('escalation.readers',
     detail?.escalation?.owner === 'orchestrator' && shown?.owner === 'orchestrator',
     `${detail?.escalation?.owner}/${shown?.owner}`)
+  // Strukturierter Handoff: der Envelope traegt die Daten, der Text ist nur
+  // seine Darstellung. Der Test arbeitet ohne DB auf rekonstruierten Zeilen.
+  const handoffRows = [
+    { id: 'kid-1', role: 'editor', state: 'done', status: 'complete', exit: 0,
+      contract: JSON.stringify({ version: 2, summary: 'fertig', evidence: ['a.mjs:1'] }), result_preview: 'x'.repeat(2000) },
+    { id: 'kid-2', role: 'test-agent', state: 'failed', status: 'failed', exit: 3,
+      contract: JSON.stringify({ version: 1, summary: 'kaputt', evidence: [] }), result_preview: 'kurz' },
+  ]
+  const handoff = buildHandoff('parent-1', handoffRows, 8000)
+  ok('handoff.envelope', handoff.version === HANDOFF_VERSION && handoff.parentId === 'parent-1' && handoff.entries.length === 2, `v=${handoff.version} entries=${handoff.entries.length}`)
+  const first = handoff.entries[0]
+  ok('handoff.fields', first.jobId === 'kid-1' && first.role === 'editor' && first.status === 'complete' && first.exit === 0 && first.contractVersion === 2 && first.resultRef === 'job:kid-1' && first.evidence[0] === 'a.mjs:1', JSON.stringify({ ...first, result: undefined }))
+  ok('handoff.clipped', first.clipped === true && handoff.entries[1].clipped === false, `${first.clipped}/${handoff.entries[1].clipped}`)
+  const tight = buildHandoff('parent-1', handoffRows, 200)
+  ok('handoff.omitted', tight.entries.length === 1 && tight.entries[0].jobId === 'kid-2' && tight.omitted.length === 1 && renderHandoff(tight).includes('NICHT IM PROMPT'), `entries=${tight.entries.length}/omitted=${tight.omitted.length}`)
+  const rendered = renderHandoff(handoff)
+  ok('handoff.render', rendered.includes('[editor] kid-1') && rendered.includes('[test-agent] kid-2') && rendered.includes('exit 3'), rendered.slice(0, 80))
+  ok('handoff.empty', renderHandoff(buildHandoff('leer', [])) === '- keine terminalen Kind-Jobs', 'leer')
 } finally {
   await shutdown()
   rmSync(evidenceFile, { force: true })

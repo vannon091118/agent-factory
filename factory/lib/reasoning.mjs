@@ -1,6 +1,12 @@
 // Reasoning-Routing: Die Stufe wird nicht aus "mehr ist besser" abgeleitet,
-// sondern aus echten terminalen Jobs verglichen. Erst wenn eine Stufe genug
-// Stichproben hat, darf sie den heuristischen Startwert ueberstimmen.
+// sondern aus echten Jobs verglichen. Erst wenn eine Stufe genug Stichproben
+// hat, darf sie den heuristischen Startwert ueberstimmen.
+//
+// Uebernommen aus PR #60, aber ohne dessen Rueckbau: die Stichprobe besteht nur
+// aus Jobs, in denen eine Modellantwort zurueckkam (`SCORED_STATES`). Laufende
+// Jobs und solche, die an Transport, Auth oder Freigabe gestorben sind, fehlen —
+// ein laufender Job haette die Stufe, die er gerade benutzt, mit Qualitaet 0
+// belastet, und ein 401 auf `high` ist kein Beleg gegen `high`.
 import { all, run } from './db.mjs'
 import { classifyTask } from './routing-policy.mjs'
 import { usageTokens } from './job-ledger.mjs'
@@ -8,21 +14,29 @@ import { usageTokens } from './job-ledger.mjs'
 export const REASONING_EFFORTS = ['low', 'medium', 'high']
 const MIN_SAMPLES = 3
 const CACHE_MS = 5000
+// Nicht "terminal", sondern "es kam eine Modellantwort zurueck". Nur solche
+// Jobs sagen etwas ueber die Stufe aus: `failed` und `blocked` sterben oft an
+// Transport, Auth oder Freigabe — ein 401 auf `high` ist kein Beleg dafuer,
+// dass `high` nicht lohnt. `cancelled`, `retired` und `invalid_contract` fehlen
+// aus demselben Grund. Der Ledger bleibt die Wahrheit ueber "entschieden".
+const SCORED_STATES = "('complete', 'complete_with_errors')"
 let cache = { at: 0, rows: [] }
 
+// Fertig heisst fertig; ein zweiter Qualitaetsbegriff ("mit Warnungen") waere
+// eine Zahl ohne Quelle. `complete_with_errors` zaehlt als nicht erfuellt, weil
+// der Contract dann nicht stand.
 function qualityOf(row) {
-  if (String(row.status || '') === 'complete' || String(row.state || '') === 'complete') return 1
-  if (String(row.status || '') === 'complete_with_warnings') return 0.8
-  return 0
+  return String(row.status || '') === 'complete' || String(row.state || '') === 'complete' ? 1 : 0
 }
 
-function sampleRows({ provider = '', model = '' } = {}) {
+function sampleRows() {
   if (Date.now() - cache.at < CACHE_MS) return cache.rows
   const rows = all(
     `SELECT role, task, provider, model, reasoning_effort, state, status, started_at, finished_at, usage
        FROM jobs
       WHERE reasoning_effort IS NOT NULL AND reasoning_effort <> ''
         AND provider IS NOT NULL AND model IS NOT NULL
+        AND state IN ${SCORED_STATES}
       ORDER BY finished_at DESC LIMIT 400`,
   ).map((row) => ({
     role: row.role,
@@ -61,6 +75,32 @@ export function reasoningStats({ provider = '', model = '', scope = '' } = {}) {
   })).sort((a, b) => a.scope.localeCompare(b.scope) || a.provider.localeCompare(b.provider) || a.model.localeCompare(b.model) || a.effort.localeCompare(b.effort))
 }
 
+// Provider akzeptieren nicht jede Stufe: NVIDIA fuehrt fuer mehrere Modelle
+// `none|low|high` (kein `medium`), OpenAI erlaubt modelabhaengig bis `max`. Nennt
+// die Capability eine Liste, wird auf den naechsten kleineren erlaubten Wert
+// abgebildet — statt eine Stufe zu schicken, die der Provider mit 400 abweist.
+function clampEffort(effort, allowed) {
+  if (!Array.isArray(allowed) || !allowed.length || allowed.includes(effort)) return effort
+  // Nur nach unten abbilden, nie nach oben: eine hoehere Stufe kostet Tokens,
+  // und niemand hat sie beauftragt. Passt keine erlaubte Stufe unter die
+  // gewaehlte, bleibt das Feld leer — "unbekannt" statt geraten.
+  const index = REASONING_EFFORTS.indexOf(effort)
+  for (let i = index; i >= 0; i -= 1) if (allowed.includes(REASONING_EFFORTS[i])) return REASONING_EFFORTS[i]
+  return ''
+}
+
+// Verteilung der gesetzten Stufen. Ohne Leser war `jobs.reasoning_effort` ein
+// Tagebuch: `report-weights` nennt die Zahlen jetzt, damit "high wird seltener"
+// belegbar ist statt behauptet.
+export function reasoningMix() {
+  const mix = { low: 0, medium: 0, high: 0, other: 0 }
+  for (const row of sampleRows()) {
+    if (row.effort === 'low' || row.effort === 'medium' || row.effort === 'high') mix[row.effort] += 1
+    else mix.other += 1
+  }
+  return mix
+}
+
 // Nur als Startwert. Jede Stufe bleibt eine Hypothese, bis der Ledger sie
 // verglichen hat; ein unbekanntes Modell bekommt nicht "high" als Belohnung.
 export function heuristicEffort({ role = '', task = '', shape = '' } = {}) {
@@ -75,8 +115,15 @@ export function heuristicEffort({ role = '', task = '', shape = '' } = {}) {
   return 'medium'
 }
 
-export function chooseReasoningEffort({ role = '', task = '', shape = '', provider = '', model = '', supportsThinking = false } = {}) {
+export function chooseReasoningEffort({ role = '', task = '', shape = '', provider = '', model = '', supportsThinking = false, allowedEfforts = null } = {}) {
   if (!supportsThinking) return ''
+  // Ohne deklarierte Liste ist `none|low|high` die einzige belegte Menge: mehr
+  // Stufen dokumentieren die Provider nicht. `medium` waere geraten — und bei
+  // genau den Modellen ein 400, fuer die dieser Clamp existiert.
+  const allowed = Array.isArray(allowedEfforts) && allowedEfforts.length
+    ? allowedEfforts
+    : supportsThinking ? ['none', 'low', 'high'] : null
+  const clamped = (effort) => clampEffort(effort, allowed)
   const scope = classifyTask(role, task)
   const allRows = reasoningStats({ provider, model, scope })
   const byEffort = new Map()
@@ -91,16 +138,21 @@ export function chooseReasoningEffort({ role = '', task = '', shape = '', provid
     // Overthinking: high kostet mehr, liefert aber keinen messbaren Vorsprung.
     if (high && low && high.attempts >= MIN_SAMPLES && low.attempts >= MIN_SAMPLES
       && high.quality <= low.quality + 0.02 && high.avgTokens > low.avgTokens * 1.1) {
-      if (!medium || low.quality >= medium.quality - 0.02) return 'low'
-      return 'medium'
+      if (!medium || low.quality >= medium.quality - 0.02) return clamped('low')
+      return clamped('medium')
     }
-    return enough.sort((a, b) => b.utility - a.utility)[0].effort
+    return clamped(enough.sort((a, b) => b.utility - a.utility)[0].effort)
   }
-  return heuristicEffort({ role, task, shape })
+  return clamped(heuristicEffort({ role, task, shape }))
 }
 
+// Schreibt die tatsaechlich gesendete Stufe an den Job. Kein Cache-Reset: die
+// Stichprobe besteht nur aus Jobs mit Modellantwort, der gerade laufende Job kann sie
+// nicht veraendern — ein Reset wuerde nur 400 Zeilen pro Modellschritt neu lesen.
 export function recordReasoningChoice(jobId, effort) {
   if (!jobId || !effort) return
-  try { run('UPDATE jobs SET reasoning_effort = ? WHERE id = ?', effort, jobId) } catch {}
-  cache.at = 0
+  // Kein stiller catch: ein nicht geschriebener Beleg ist genau die Luege, die
+  // die Auswertung spaeter teuer macht. Eine fehlende `jobs`-Zeile ist kein
+  // Fehler (UPDATE trifft dann null Zeilen), eine kaputte DB ist einer.
+  run('UPDATE jobs SET reasoning_effort = ? WHERE id = ?', effort, jobId)
 }

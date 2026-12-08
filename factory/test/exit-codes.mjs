@@ -2,17 +2,10 @@
 // fest, damit 99 nicht wieder zum Sammelbecken fuer alles wird.
 import { readFileSync } from 'node:fs'
 import { JOB_EXIT, exitForError } from '../lib/job-exit.mjs'
+import { createRunner } from './harness.mjs'
 
-let failed = 0
-let checks = 0
-// Die Pruefungszahl kommt aus dem Zaehler, nicht aus einer hartkodierten Zahl:
-// eine gedruckte "10", die nicht mehr stimmt, ist eine Luege im Log.
-const ok = (name, condition, detail = '') => {
-  checks += 1
-  if (condition) { console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`); return }
-  failed += 1
-  console.error(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
-}
+// Bootstrap aus `harness.mjs`: Zähler, Format und Exit-Code an einer Stelle.
+const { ok, done } = createRunner()
 
 const codes = Object.entries(JOB_EXIT)
 ok('exit.codes_unique', new Set(codes.map(([, v]) => v)).size === codes.length, codes.map(([k, v]) => `${k}=${v}`).join(' '))
@@ -22,6 +15,11 @@ ok('exit.capacity_busy', exitForError(Object.assign(new Error('x'), { code: 'key
 ok('exit.context_overflow', exitForError(Object.assign(new Error('x'), { code: 'context_overflow' })) === 93)
 ok('exit.route_exhausted', exitForError(Object.assign(new Error('x'), { code: 'no_pool_model' })) === 94)
 ok('exit.unhandled', exitForError(new Error('irgendwas')) === 99)
+// Die drei neuen Fehlerklassen haben eigene Codes. Vorher waren sie im Ledger
+// von einem unbehandelten Crash nicht zu unterscheiden (alle 99).
+ok('exit.bad_request', exitForError(Object.assign(new Error('x'), { code: 'bad_request' })) === 89)
+ok('exit.provider_unavailable', exitForError(Object.assign(new Error('x'), { code: 'provider_unavailable' })) === 90)
+ok('exit.key_rejected', exitForError(Object.assign(new Error('x'), { code: 'key_rejected' })) === 91)
 ok('exit.unhandled_unknown_code', exitForError(Object.assign(new Error('x'), { code: 'provider_error' })) === 99)
 ok('exit.no_error_object', exitForError(null) === 99)
 
@@ -47,9 +45,4 @@ ok(
 )
 ok('exit.pump_uses_classifier', /const exit = exitForError\(error\)/.test(orchestrator))
 
-console.log(
-  failed === 0
-    ? `\nPASS  exit-codes (${checks} Pruefungen, 0 Fehler)`
-    : `\nFAIL  exit-codes (${checks} Pruefungen, ${failed} Fehler)`,
-)
-process.exit(failed === 0 ? 0 : 1)
+process.exit(done('exit-codes') ? 0 : 1)

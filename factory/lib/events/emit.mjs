@@ -8,6 +8,7 @@
 import { createHash } from 'node:crypto'
 import { run } from '../db.mjs'
 import { nowIso } from '../store.mjs'
+import { bus, eventEnvelope } from './bus.mjs'
 
 // Fachliche Identitaetstraeger, in fester Reihenfolge. Nur vorhandene und
 // nicht-leere Felder gehen ein; die Reihenfolge ist die Kanonisierung.
@@ -121,6 +122,12 @@ export function emitEvent(type, data = {}, options = {}) {
       pruneEvents(id - KEEP)
     } catch {}
   }
+  // Jedes persistierte Event ist auch ein Live-Event. Ein Bus-Listener darf
+  // die bereits geschriebene Zeile nicht rueckgaengig machen; deshalb bleibt
+  // der Broadcast best-effort und die Schreibnaht liefert weiter die Row.
+  try {
+    bus.emit('event', eventEnvelope({ id, t: at, type, data }))
+  } catch {}
   return { id, at, type, data, dedupeKey, correlationId }
 }
 
@@ -135,4 +142,19 @@ export function pruneEvents(upToSeq) {
     cutoff,
   )
   return Number(info?.changes || 0)
+}
+
+// Stufen-Zeitmessung: eine Form fuer alle Stufen, dieselbe events-Tabelle und
+// dieselbe Korrelation wie job.*/routing.*. Kein zweites Messsystem.
+export function emitStage(stage, ms, context = {}) {
+  const data = {
+    stage,
+    ms: Math.round(Number(ms) * 100) / 100,
+    jobId: context.jobId || null,
+    sessionId: context.sessionId || null,
+    role: context.role || null,
+    ...(context.extra || {}),
+  }
+  emitEvent('stage.timing', data, { correlationId: data.sessionId || data.jobId || `stage:${stage}` })
+  return data
 }

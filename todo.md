@@ -1,6 +1,6 @@
 # FACTORY — aktuelle Arbeit
 
-Stand: **08.12.2026**, `main` nach dem Merge von #64/#65 und der Repo-Bereinigung #67.
+Stand: **08.12.2026**, Branch `freebuff/ae49e11a894a15c1a00f9cab` (PR #63).
 Dieses Dokument ist die **aktuelle Aufgabenliste**, kein Archiv. Erledigtes steht
 in [`MILESTONES.md`](MILESTONES.md); hier stehen nur offene Arbeit, der belegte
 Produktionsstand und die nächsten Schritte.
@@ -24,7 +24,7 @@ Blöcke datieren auf den 07.12.2026.
 | `0.0.6` | Skill-Spezialisierungen | Design-/Engine-/QA-/Orchestrator-/Atomizer-/Compressor-Kataloge, Telemetrie, Sanitizer | `npm run test:skills-specialization` — 3/3 auf dem Branch |
 | `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool, `/api/guild` | `npm run test:guild` — 35/35; `test:progression` 27/27 |
 | `0.0.8` | Modularer Server | Routen in `server/routes/*`, Session-/Freigabe-/Contract-/Reasoning-Routen portiert, kein Monolith | Gate und statischer Import-Check auf dem Integrationsbranch |
-| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 119 Module, 45 UI-Module; Gate 362/362, Wandzeiten im Messblock |
+| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 124 Module, 45 UI-Module; Gate 378/378, Wandzeiten im Messblock |
 
 > Die Nachweise für `0.0.2` bis `0.0.6` wurden nach dem Integrationsmerge auf
 > dem Branch wiederholt: Session-Lifecycle, Reasoning, Key-Pool,
@@ -86,24 +86,17 @@ Blöcke datieren auf den 07.12.2026.
   liegen in den Routenmodulen. Skill-Spezialisierungen liegen in
   `factory/lib/skills/*`, die Barrel-Datei bleibt schlank. Store, Doku-Anker,
   Suitenliste und Todo sind zusammengeführt.
-- [x] **Integrationsbranch verifizieren.** Im isolierten Worktree ab
-  `1cd8b05` liefen die sechs geforderten Suiten grün: `session-api` 38/38,
-  `release-local` 22/22, `hierarchy` 48/48, `intake` 54/54,
-  `session-lifecycle` 29/29, `docs-architektur` 57 Anker. Die sechs Suiten
-  liefen vor den beiden vollen Gates. Das Gate meldete danach zweimal
-  hintereinander **362/362 PASS** (283 schneller Pool + 79 separiert),
-  0 FAIL, 0 not_run, in 70,9 s und 69,4 s; nach jedem Lauf waren keine
-  Prozesse oder Tempdaten übrig. Nur `intake` brauchte wegen Host-Last die
-  längere Daemon-Wartezeit.
-- [x] **Doku- und Testwahrheit nachziehen.** 119 Module, 45 UI-Module,
-  5 Einstiege, 57 Doku-Anker; `store.js` steht mit 1425 Zeilen im Dokument,
-  das Gate-Soll mit 79 separierten Checks. `release-local` und `intake`
-  warten auf Hintergrundarbeit bzw. Daemon-Start, statt Tempdaten oder
-  flackernde Verbindungen zu hinterlassen. Keine 107/43-Zahlen mehr.
-- [x] **Kein Push in diesem Abschluss.** Der Branch bleibt lokal;
-  `origin/integration/legacy-factory-migration-2026-12-07` steht auf
-  `92929cf`, der lokale Branch ist ahead. Der alte Push-Hinweis `0bfdd40` ist
-  Historie, kein Nachweis für diesen Merge.
+- [x] **Integrationsbranch verifizieren.** `test:docs`, `test:session-lifecycle`,
+  `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
+  `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
+  `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
+  **378/378 PASS**. Wandzeiten stehen im Messblock, nicht als Momentaufnahme hier.
+- [x] **Doku-Wahrheit nachziehen.** 124 Module, 45 UI-Module, 8 Einstiege;
+  Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
+- [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
+  veröffentlicht (`0bfdd40`), ohne PR. WIP-Backup und die alten Feat-/Fix-
+  Branches sind remote und lokal entfernt; es bleiben `main` und der
+  Integrationsbranch.
 - [x] **Audit und Nachbesserung.** Drei unabhängige Audits; Findings zu
   Session-Token, Hard-Delete, UI-Zustand, Testzahlen und Doku wurden behoben und
   nachgeprüft. Der letzte Audit hatte keinen Code-Blocker mehr.
@@ -114,8 +107,8 @@ Blöcke datieren auf den 07.12.2026.
   unter 60 s. Die drei schweren Kerntests (`mission`, `releaseLocal`,
   `progression`) laufen seit dem 08.12.2026 als **separierter** serieller
   Block danach, ohne Wanduhr, aber mit denselben Erwartungen und im selben
-  Gate. Erwartung nach dem Merge: **362/362 PASS, 0 FAIL, 0 not_run**;
-  Wandzeiten und der separierte Anteil stehen ausschließlich im Messblock.
+  Gate. Auf Windows/FX-6300: **378/378 PASS, 0 FAIL, 0 not_run**; Wandzeiten
+  und der separierte Anteil stehen ausschließlich im Messblock.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
   `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.
@@ -183,3 +176,66 @@ Blöcke datieren auf den 07.12.2026.
 - Kein `git commit`/`push` ohne vorherige Prüfung; Identität immer
   `VANNON091118 <vannon.fs1993@gmail.com>`, Body ausführlich, ohne
   `Generated`, `Co-Authored-By` oder Emoji.
+
+## WIP: Runtime-Auftrag (Capability, Contracts, Handoff, Messung)
+
+- [x] **Strukturierter Handoff (2026-12-08).** `buildHandoff`/`renderHandoff`/
+  `delegationHandoff` in `factory/lib/orchestrator/manager.mjs`;
+  `delegationReport` ist nur noch Renderer. Envelope trägt Status, Exit,
+  Contract-Version, `resultRef`, Evidenz, `clipped`, `omitted`; Event
+  `handoff.prepared` mit Mission-Korrelation. Tests in `factory/test/mission.mjs`
+  (36 Prüfungen, Sollwert in `suites.mjs`, `nativeSum` 1819).
+- [x] **Capability-Resolver (2026-12-08).** `resolveCapabilities` in
+  `factory/lib/tools/defs.mjs` liefert Rolle/Phase/Contract → sortierte
+  Tool-Menge; `toolDefsFor(role, {contract})` filtert den Prompt, `execTool`
+  prüft dieselbe Menge nach den Rollen-Guards und wirft `capability_denied`.
+  Phase aus `contract.phase`/`status`; Version läuft als Feld durch. Events
+  `capability.resolved` (Modellaufruf) und `capability.denied` (Sperre).
+  Tests: `factory/test/tool-calls.mjs`, 40 PASS-Zeilen.
+- [x] **Projekt-Contracts / JSON-Schema (2026-12-08).** `factory/lib/domain/project-contract.mjs`
+  findet `<workspace>/contracts/project.contract.json`, parst `schemaVersion`
+  und validiert gegen versionierte JSON-Schemas (v1/v2) ohne neue Dependency.
+  `orchestrator.mjs` liest keinen festen Pfad mehr; der Factory-Katalog ist nur
+  Fallback. `contract_resolve` nennt Quelle, Schema-Version und Fallback;
+  unbekannte Version, unbekanntes Schema und ungültige Daten sind getestete
+  Fehler. Fixtures: `factory/test/fixtures/contracts/project-a|project-b`;
+  `test:contract:plan` 36/36.
+- [x] **Parallele Reads (2026-12-08).** `factory/lib/llm/tool-calls.mjs` bündelt
+  unabhängige Reads, schreibt Ergebnisse in Call-Reihenfolge zurück und lässt
+  einen Read-Fehler die anderen nicht verlieren; Writes/Seiteneffekte sind eine
+  serielle Barriere. `test:tool-calls` 40 PASS-Zeilen.
+- [x] **Zeitmessung je Stufe (2026-12-08).** `emitStage` in
+  `lib/events/emit.mjs` schreibt `stage.timing` (job-/session-korreliert) für
+  `queue_wait`, `prompt_build`, `provider_call`, `tool`, `handoff`,
+  `contract_resolve`, `validation`. Benchmark `npm run benchmark:prompt`
+  (Prompt-Bytes/Aufbauzeit voll vs. gefiltert, N=500) und
+  `--events <db>` für die Stufen-Tabelle. Test: `tool-calls.mjs` (39 Zeilen).
+  Vollbeleg: `npm run benchmark:stages -- --db <pfad>` fährt einen echten Job
+  (pump/runJob, fetch-Stub am `chat()`-Aufrufpunkt). Lauf 2026-12-08: Job
+  `complete`/exit 0, alle sieben Stufen mit Events, Stufen-Tabelle aus dem
+  SSE/Replay-Pfad (`trace.stream`), Test `factory/test/stage-runtime.mjs`.
+- [x] **UI-Event-Klassen und L4-Pipeline (2026-12-08).** `stage.timing`,
+  `capability.resolved`, `capability.denied`, `handoff.prepared` und
+  `validation` sind eigene Klassen in `factory/ui/scheduler.js` und haben
+  unterscheidbare Choreografien; `validation` wird aus der Stage abgeleitet.
+  Der Standard-Leitstand `l4-boot.js` nutzt denselben Scheduler, filtert
+  `event.replay` und hat eigene CSS-Effekte in `theme-l4.css`. Der
+  Trace-Panel rendert `data-event-id`, damit `trace_highlight` den echten
+  Ereigniszeilen folgt. Scheduler-Test 13 PASS-Zeilen, inklusive
+  L4-Pipeline-Marker; Browser-Beleg: `ui-event-proof.png` mit
+  `l4-trace-highlight` an einer Live-Zeile.
+- [x] **Reallauf-Benchmark 20+20 (2026-12-08).** `factory/benchmark-live.mjs`
+  fährt je 20 gültige Läufe gegen echten Daemon/Provider, identischer Auftrag
+  und Limits, Altstand `3aa68d5` über `--root`. Neu: 20/20 `complete`, alle
+  sieben Stufen, SSE/Replay bis `job.end`; Basis: 24 Versuche, 23 `complete`,
+  erster `waiting`-Versuch ausgewiesen. Rohlogs:
+  `factory/benchmarks/live-2026-12-08-final/{new,base,base-attempts}.jsonl`.
+  Median neu 28.431,5 ms / 11.525,5 Tokens gegen Basis 37.052,5 ms /
+  13.092 Tokens; **beide 95%-CIs enthalten 0** (−2.510…19.255 ms;
+  −853…13.728 Tokens) — End-to-End also ausdrücklich **nicht belegt**.
+  Deterministisch belegt: `benchmark:prompt --role editor` 2.100 → 1.512 Bytes
+  (−28,0 %, N=500); `--role team-lead --baseline <3aa68d5>` 6.770 → 5.610
+  Bytes (−17,1 %). Die Aufbauzeit liegt bei `team-lead` mit 1,3 % innerhalb
+  des Rauschens und wird nicht als Verbesserung behauptet. Der frühere
+  5-Lauf-Vergleich ist
+  ersetzt, nicht umgedeutet.

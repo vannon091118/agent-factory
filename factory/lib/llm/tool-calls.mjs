@@ -25,6 +25,7 @@
 import { execTool } from '../tools.mjs'
 import { get } from '../db.mjs'
 import { trace } from '../trace.mjs'
+import { emitStage } from '../events/emit.mjs'
 
 // Grenze in **Bytes** (UTF-8), nicht in UTF-16-Zeichen. `TOOL_RESULT_LIMIT`
 // ist die Obergrenze der gesamten Tool-Nachricht, `TOOL_RESULT_PREVIEW_LIMIT`
@@ -84,8 +85,28 @@ function toolArgsErrorContent(raw) {
   return JSON.stringify(payload)
 }
 
-export async function runToolCalls(calls, { messages, role, jobId, sessionId, workspaceRoot, workspaceName, workspaceReadOnly }) {
-  for (const call of calls) {
+// Reine Leseoperationen duerfen innerhalb eines Modellschritts ueberlappen.
+// Writes, Tests, Dispatch und die interne Fassade bleiben seriell und sind
+// zugleich die Barriere zwischen zwei Read-Buendeln.
+export const PARALLEL_READ_TOOLS = Object.freeze(new Set([
+  'read_file',
+  'list_dir',
+  'search_code',
+  'read_session_note',
+  'read_job_result',
+]))
+
+export async function runToolCalls(calls, {
+  messages,
+  role,
+  jobId,
+  sessionId,
+  workspaceRoot,
+  workspaceName,
+  workspaceReadOnly,
+  executeTool = execTool,
+} = {}) {
+  const prepared = (Array.isArray(calls) ? calls : []).map((call) => {
     const name = call.function?.name
     const rawArgs = call.function?.arguments
     let args = {}
@@ -99,24 +120,10 @@ export async function runToolCalls(calls, { messages, role, jobId, sessionId, wo
     } catch {
       argsInvalid = true
     }
+    return { call, name, rawArgs, args, argsInvalid }
+  })
 
-    if (argsInvalid) {
-      await trace('tool.call', {
-        jobId,
-        role,
-        werkzeug: name,
-        ziel: '',
-        ok: false,
-        fehler: 'tool_arguments_not_json',
-      })
-      messages.push({
-        role: 'tool',
-        tool_call_id: call.id,
-        content: toolArgsErrorContent(rawArgs),
-      })
-      continue
-    }
-
+  const executeOne = async (item) => {
     // Die Schreibfreigabe kommt aus dem Job-Datensatz, nicht aus dem Modell:
     // ein Aufruf kann sich seine Freigabe nicht selbst mitbringen.
     let approvals = []
@@ -126,31 +133,86 @@ export async function runToolCalls(calls, { messages, role, jobId, sessionId, wo
         approvals = JSON.parse(row?.approvals || '[]')
       } catch { approvals = [] }
     }
-    let result
+    const toolStarted = performance.now()
     try {
-      result = await execTool(name, args, { role, jobId, sessionId, workspaceRoot, workspaceName, workspaceReadOnly, approvals })
+      const result = await executeTool(item.name, item.args, {
+        role, jobId, sessionId, workspaceRoot, workspaceName, workspaceReadOnly, approvals,
+      })
+      emitStage('tool', performance.now() - toolStarted, { jobId, sessionId, role, extra: { tool: item.name, ok: true } })
       await trace('tool.call', {
         jobId,
         role,
-        werkzeug: name,
-        ziel: args.path || args.pattern || '',
+        werkzeug: item.name,
+        ziel: item.args.path || item.args.pattern || '',
         ok: true,
       })
+      return result
     } catch (error) {
-      result = { fehler: error.message }
+      emitStage('tool', performance.now() - toolStarted, { jobId, sessionId, role, extra: { tool: item.name, ok: false } })
       await trace('tool.call', {
         jobId,
         role,
-        werkzeug: name,
-        ziel: args.path || args.pattern || '',
+        werkzeug: item.name,
+        ziel: item.args.path || item.args.pattern || '',
         ok: false,
         fehler: error.message,
       })
+      return { fehler: error.message }
     }
-    messages.push({
-      role: 'tool',
-      tool_call_id: call.id,
-      content: toolResultContent(result),
+  }
+
+  const invalidMessage = async (item) => {
+    await trace('tool.call', {
+      jobId,
+      role,
+      werkzeug: item.name,
+      ziel: '',
+      ok: false,
+      fehler: 'tool_arguments_not_json',
     })
+    return {
+      role: 'tool',
+      tool_call_id: item.call.id,
+      content: toolArgsErrorContent(item.rawArgs),
+    }
+  }
+
+  let index = 0
+  while (index < prepared.length) {
+    const item = prepared[index]
+    if (item.argsInvalid) {
+      messages.push(await invalidMessage(item))
+      index += 1
+      continue
+    }
+    // Nicht-Reads laufen einzeln und in Reihenfolge: sie sind die Barriere.
+    if (!PARALLEL_READ_TOOLS.has(item.name)) {
+      const result = await executeOne(item)
+      messages.push({
+        role: 'tool',
+        tool_call_id: item.call.id,
+        content: toolResultContent(result),
+      })
+      index += 1
+      continue
+    }
+
+    // Ein zusammenhaengendes Read-Buendel wird parallel ausgefuehrt; die
+    // Nachrichten werden danach in der urspruenglichen Call-Reihenfolge
+    // angehaengt. Ein Fehler eines Reads bleibt auf seine Nachricht begrenzt,
+    // weil executeOne ihn selbst in `{fehler}` uebersetzt.
+    const batch = []
+    while (index < prepared.length && !prepared[index].argsInvalid && PARALLEL_READ_TOOLS.has(prepared[index].name)) {
+      batch.push(prepared[index])
+      index += 1
+    }
+    const results = await Promise.all(batch.map((entry) => executeOne(entry)))
+    for (let i = 0; i < batch.length; i += 1) {
+      messages.push({
+        role: 'tool',
+        tool_call_id: batch[i].call.id,
+        content: toolResultContent(results[i]),
+      })
+    }
   }
 }

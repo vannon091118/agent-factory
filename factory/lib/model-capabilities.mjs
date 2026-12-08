@@ -13,6 +13,9 @@ export const CONSERVATIVE_CAPABILITY = Object.freeze({
   tokenCountMethod: 'utf8-bytes/3',
   bytesPerToken: 3,
   supportsThinking: null,
+  // Welche Reasoning-Stufen der Provider akzeptiert. Leer heisst unbekannt, nicht
+  // "jede". Ohne Liste gilt die Schnittmenge low|medium|high.
+  reasoningEfforts: null,
   embeddingDimensions: null,
   supportsRerank: null,
   maxBatchSize: null,
@@ -62,6 +65,7 @@ const METADATA_KEYS = {
   maxOutputTokens: ['maxOutputTokens', 'max_output_tokens', 'maxOutput', 'max_completion_tokens', 'max_tokens'],
   outputReservation: ['outputReservation', 'output_reservation'],
   supportsThinking: ['supportsThinking', 'supports_thinking', 'thinking'],
+  reasoningEfforts: ['reasoningEfforts', 'reasoning_efforts', 'reasoningOptions'],
   embeddingDimensions: ['embeddingDimensions', 'embedding_dimensions'],
   supportsRerank: ['supportsRerank', 'supports_rerank', 'rerank'],
   maxBatchSize: ['maxBatchSize', 'max_batch_size'],
@@ -185,6 +189,12 @@ export function resolveCapability(provider = {}, modelId = '', { metadata = null
 
   const supportsThinking = BOOL_OR_NULL(raw.supportsThinking)
   if (supportsThinking === null) unknownFields.push('supportsThinking')
+  // Erlaubte Stufen kommen aus dem Profil oder aus Provider-Metadaten; sie werden
+  // nie erfunden. Kein unknownField: eine fehlende Liste ist kein Defekt, sie
+  // bedeutet nur "Schnittmenge low|medium|high".
+  const reasoningEfforts = Array.isArray(raw.reasoningEfforts)
+    ? raw.reasoningEfforts.filter((value) => typeof value === 'string' && value.length <= 12).slice(0, 6)
+    : null
   const embeddingDimensions = POSITIVE_INT(raw.embeddingDimensions)
   if (embeddingDimensions === null) unknownFields.push('embeddingDimensions')
   const supportsRerank = BOOL_OR_NULL(raw.supportsRerank)
@@ -245,6 +255,7 @@ export function resolveCapability(provider = {}, modelId = '', { metadata = null
     tokenCountMethod,
     bytesPerToken,
     supportsThinking,
+    reasoningEfforts,
     embeddingDimensions,
     supportsRerank,
     maxBatchSize,

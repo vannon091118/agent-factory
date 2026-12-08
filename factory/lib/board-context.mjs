@@ -39,13 +39,16 @@ export function boardDigest(role = null) {
   return lines.join('\n')
 }
 
-export function routeUserPrompt(job, sessionText = '') {
+// Der teure Teil (Board-/Thread-Abfragen) wird einmal pro Job gebaut. Der
+// Session-Digest kommt erst danach dazu; frueher lief derselbe Board-Aufbau
+// zweimal pro Job, nur um die Session-Zeile an der richtigen Stelle
+// einzufuegen. Die Reihenfolge bleibt zeichengleich.
+export function routeUserPromptParts(job) {
   const parts = [`AUFTRAG:\n${job.task}`]
   if (job.context) parts.push(`KONTEXT:\n${job.context}`)
   if (job.workspace) {
     parts.push(`WORKSPACE (read-only): ${job.workspace} · Wurzel ${job.workspaceRoot || '(nicht aufgeloest)'}. Alle relativen Werkzeugpfade gelten gegen diesen Workspace.`)
   }
-  if (sessionText) parts.push(`SESSION-KONTEXT (persistiert, gewichtet, budgetiert):\n${sessionText}`)
   if (job.approvals?.length) parts.push(`FREIGABEN (Main-Agent):\n${job.approvals.join(', ')}`)
   parts.push(boardDigest(job.role))
   if (job.threadId) {
@@ -57,6 +60,17 @@ export function routeUserPrompt(job, sessionText = '') {
         .join('\n')
       parts.push(`BOARD-THREAD "${thread.title}" (${thread.id}):\n${comments}`)
     }
+  }
+  return parts
+}
+
+export function routeUserPrompt(job, sessionText = '', baseParts = null) {
+  const parts = Array.isArray(baseParts) ? [...baseParts] : routeUserPromptParts(job)
+  if (sessionText) {
+    // Vor Freigaben/Board einfuegen, wie im alten Aufbau. Die Marke ist stabil
+    // und kommt vom selben Producer, nicht aus einer zweiten Kopie der Liste.
+    const at = parts.findIndex((part) => part.startsWith('FREIGABEN (Main-Agent):') || part.startsWith('BOARD-PFLICHT'))
+    parts.splice(at < 0 ? parts.length : at, 0, `SESSION-KONTEXT (persistiert, gewichtet, budgetiert):\n${sessionText}`)
   }
   return parts.join('\n\n')
 }

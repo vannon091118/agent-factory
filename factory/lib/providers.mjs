@@ -234,6 +234,14 @@ export function normalizeBaseUrl(url) {
 
 // Eine Quelle fuer Pool, Status und Anzeige: Key-Namen plus NVIDIAs Altdatei.
 // Werte bleiben hier; nach aussen geht nur die Anzahl bzw. der Name.
+// Deployment-Secrets tragen oft den Anzeigenamen des Providers (`Nvidia`,
+// `Agnes`), nicht den Variablennamen aus `keyEnv`. Genau darum meldete der Router
+// `no_key`, obwohl in den Projektsettings ein Key lag — "Key tot" war in Wahrheit
+// "Key heisst anders". Gelesen wird der Alias NUR aus `process.env` (die
+// Deployment-Schicht), nicht aus `.env`/Overlay: eine Datei mit diesem Namen ist
+// ein Tippfehler und soll nicht stillschweigend als Schluessel gelten.
+const DEPLOY_KEY_ALIAS = { nvidia: 'Nvidia', agnes: 'Agnes' }
+
 export function providerKeys(p, env = effectiveEnv()) {
   if (!p) return []
   if (p.auth === 'none') return ['']
@@ -241,6 +249,14 @@ export function providerKeys(p, env = effectiveEnv()) {
   for (const name of p.keyEnv) {
     const value = Object.prototype.hasOwnProperty.call(env, name) ? env[name] : resolveEnv(name).value
     out.push(...keyParts(value, 9))
+  }
+  // Fallback, keine Ergaenzung: hat der Provider schon einen Key unter einem
+  // Namen aus `keyEnv`, gilt der Alias nicht. Sonst zoege die Umgebung des
+  // Ausfuehrers zusaetzliche Keys in jeden Testlauf, und eine Suite mit
+  // zwei Fixture-Keys saehe ploetzlich drei.
+  const alias = DEPLOY_KEY_ALIAS[p.id]
+  if (!out.length && alias && process.env[alias]) {
+    out.push(...keyParts(process.env[alias], 9))
   }
   if (p.id === 'nvidia' && env.AGENT_KEYS_FILE) {
     const full = path.resolve(ROOT, env.AGENT_KEYS_FILE)

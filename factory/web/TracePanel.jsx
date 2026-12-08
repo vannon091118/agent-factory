@@ -120,7 +120,7 @@ export function TracePanel({ store, stageBridge }) {
         getKey={(ev, idx) => (ev.id != null ? `ev-${ev.id}` : `ev-${ev.t || ''}-${ev.type || ''}-${idx}`)}
         empty={traceError ? <div className="row"><span className="meta">{traceError}</span></div> : null}
         renderItem={(ev) => (
-          <div className={'ev' + (ev._fresh ? ' fresh' : '')} data-kind={eventKind(ev.type)}>
+          <div className={'ev' + (ev._fresh ? ' fresh' : '')} data-kind={eventKind(ev.type)} data-event-id={ev.id != null ? String(ev.id) : undefined}>
             <span className="t">{String(ev.t || '').slice(11, 19)}</span>
             <span className="type">{ev.type}</span>
             <span className="msg">{eventDetail(ev)}</span>

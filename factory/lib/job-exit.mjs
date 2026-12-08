@@ -5,6 +5,9 @@
 //
 // Belegung (Aenderungen brauchen einen neuen Code, keine Umdeutung):
 //   3   Kapazitaet: kein Schluessel (`no_key`) oder alle gesperrt (`keys_busy`)
+//   91  Authentisierung: `key_rejected` — der Schluessel wird abgewiesen
+//   90  Provider nicht erreichbar: `provider_unavailable` (Netz, 5xx, kein JSON)
+//   89  Anfrage falsch: `bad_request` (400/404/422) — kein Retry, kein Cooldown
 //   93  Kontextbudget: `context_overflow` — der Prompt passt nicht mehr
 //   94  Route erschoepft: `no_pool_model` — kein routbarer Kandidat im Pool
 //   95  Contract ungueltig — BESTEHEND, nicht recyceln: `job-ledger.mjs:30` und
@@ -20,10 +23,17 @@
 //   99  unbehandelter Fehler — und derselbe Code bei der Crash-Recovery beim
 //       Daemon-Start (`orchestrator.mjs`), damit "abgebrochen" und "unerwartet"
 //       nicht wie Erfolg aussehen.
+import { CODE_EXITS, exitForCode } from './llm/status.mjs'
+
+// Die HTTP-Codes kommen aus `llm/status.mjs` — keine zweite Zahlenwahrheit.
+// Nur die Codes ohne HTTP-Status (Guard, Contract, Abbruch) stehen hier.
 export const JOB_EXIT = Object.freeze({
-  capacity: 3,
-  contextOverflow: 93,
-  routeExhausted: 94,
+  capacity: CODE_EXITS.no_key,
+  badRequest: CODE_EXITS.bad_request,
+  providerUnavailable: CODE_EXITS.provider_unavailable,
+  authRejected: CODE_EXITS.key_rejected,
+  contextOverflow: CODE_EXITS.context_overflow,
+  routeExhausted: CODE_EXITS.no_pool_model,
   contractInvalid: 95,
   blockedBeforeStart: 92,
   delegationLimit: 96,
@@ -35,15 +45,8 @@ export const JOB_EXIT = Object.freeze({
 // Klassifikation an genau einer Stelle. Der Aufrufer soll nicht raten, welche
 // error.code zu welchem Exit gehoert.
 export function exitForError(error) {
-  switch (error?.code) {
-    case 'no_key':
-    case 'keys_busy':
-      return JOB_EXIT.capacity
-    case 'context_overflow':
-      return JOB_EXIT.contextOverflow
-    case 'no_pool_model':
-      return JOB_EXIT.routeExhausted
-    default:
-      return JOB_EXIT.unexpected
-  }
+  // Kein zweites Mapping: die Tabelle in `llm/status.mjs` ist der Besitzer,
+  // hier wird nur gelesen. Vorher stand dieselbe Klassifikation zweimal im Baum
+  // (HTTP → Code, Code → Exit) und lief auseinander.
+  return exitForCode(error?.code)
 }

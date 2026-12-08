@@ -242,7 +242,7 @@ check('separated_marked_not_gate', () => {
 //    verschieben heisst nicht, eine Pruefung fallen zu lassen.
 check('separated_expectations_unchanged', () => {
   assert.equal(SEPARATED_SUITES.every((suite) => suite.expected === EXPECTED[suite.key]), true)
-  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 79)
+  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 85)
 })
 
 // y) Die Anti-Falschgruen-Regel der separierten Summary: gleiche PASS-Zahl ist

@@ -158,13 +158,14 @@ const animationScheduler = createAnimationScheduler({
       if (step.stepType === 'brief_flight') {
         pulseDomClass(agentNode || $('graph'), agentNode ? 'scheduler-agent-flight' : 'scheduler-stage-pulse', step.durationMs)
       } else if (step.stepType === 'agent_react') {
-        const reactionClass = step.eventClass === 'job.failed' ? 'scheduler-agent-bad'
-          : step.eventClass === 'routing.fallback' ? 'scheduler-agent-warn' : 'scheduler-agent-react'
+        const reactionClass = step.eventClass === 'job.failed' || step.eventClass === 'capability.denied' ? 'scheduler-agent-bad'
+          : step.eventClass === 'routing.fallback' || step.eventClass === 'handoff.prepared' ? 'scheduler-agent-warn'
+            : 'scheduler-agent-react'
         pulseDomClass(agentNode || $('graph'), agentNode ? reactionClass : 'scheduler-stage-pulse', step.durationMs)
       } else if (step.stepType === 'receipt_pip') {
         pulseDomClass(matchingRows[0] || $('m-pings'), matchingRows.length ? 'scheduler-receipt-pip' : 'scheduler-counter-delta', step.durationMs)
       } else if (step.stepType === 'counter_delta') {
-        const metricId = step.eventClass?.startsWith('message.') ? 'm-pings'
+        const metricId = step.eventClass?.startsWith('message.') || step.eventClass === 'handoff.prepared' ? 'm-pings'
           : (step.eventClass === 'job.accepted' || step.eventClass === 'job.delegated') ? 'm-queue' : 'm-running'
         pulseDomClass($(metricId), 'scheduler-counter-delta', step.durationMs)
       } else if (step.stepType === 'trace_highlight') {
@@ -299,7 +300,9 @@ function addEvent(ev, fresh) {
   // Historisches Start-Replay nicht als neue Animation abspielen.
   const eventTime = Date.parse(ev.t || '')
   const recentEnough = !Number.isFinite(eventTime) || Date.now() - eventTime <= 15000
-  if (fresh && recentEnough && !view.paused && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
+  // Replay ist Anzeige, keine neue Handlung: historische Frames duerfen die
+  // Buehne nicht erneut bespielen, auch wenn sie frisch zugestellt wurden.
+  if (fresh && !ev.replay && recentEnough && !view.paused && (typeof document === 'undefined' || document.visibilityState !== 'hidden')) {
     animationScheduler.enqueueEvent(ev)
   }
   const box = $('events')

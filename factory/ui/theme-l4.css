@@ -274,3 +274,55 @@
 @media (max-width: 899px) {
   .sb-github { min-height: 42px; }
 }
+
+/* L4 erbt die Laufzeit-Choreografien des Leitstands. Die Event-Klassen kommen
+   aus derselben scheduler.js; hier liegen nur die DOM-/SVG-Effekte. */
+#graph .agent.scheduler-agent-flight .ring, #graph .agent.scheduler-agent-react .ring {
+  stroke: var(--signal) !important; stroke-width: 2.8 !important;
+  filter: drop-shadow(0 0 8px rgba(215, 255, 63, .72)); animation: l4-agent-reaction 560ms ease-out both;
+}
+#graph .agent.scheduler-agent-warn .ring {
+  stroke: var(--warn) !important; stroke-width: 2.8 !important;
+  filter: drop-shadow(0 0 8px rgba(255, 184, 77, .68)); animation: l4-agent-reaction 560ms ease-out both;
+}
+#graph .agent.scheduler-agent-bad .ring {
+  stroke: var(--bad) !important; stroke-width: 3 !important;
+  filter: drop-shadow(0 0 9px rgba(255, 93, 93, .76)); animation: l4-agent-reaction 620ms ease-out both;
+}
+#graph.scheduler-stage-pulse { filter: drop-shadow(0 0 7px rgba(215, 255, 63, .28)); animation: l4-stage-pulse 520ms ease-out both; }
+#events [data-event-id].scheduler-trace-highlight { border-inline-start: 2px solid var(--signal); background: rgba(215, 255, 63, .075); animation: l4-trace-highlight 720ms ease-out both; }
+#events [data-event-id].scheduler-receipt-pip { border-inline-start: 2px solid var(--warn); background: rgba(255, 184, 77, .075); animation: l4-trace-highlight 520ms ease-out both; }
+#m-pings.scheduler-counter-delta, #m-queue.scheduler-counter-delta, #m-running.scheduler-counter-delta { color: var(--signal); animation: l4-counter-delta 440ms ease-out both; }
+@keyframes l4-agent-reaction { 0% { opacity: .65; } 42% { opacity: 1; } 100% { opacity: .9; } }
+@keyframes l4-stage-pulse { 0% { opacity: .82; } 45% { opacity: 1; } 100% { opacity: 1; } }
+@keyframes l4-trace-highlight { 0% { background-color: rgba(215, 255, 63, .16); } 100% { background-color: transparent; } }
+@keyframes l4-counter-delta { 0% { transform: scale(1); } 42% { transform: scale(1.09); } 100% { transform: scale(1); } }
+html[data-motion="reduced"] #graph .agent.scheduler-agent-flight .ring,
+html[data-motion="reduced"] #graph .agent.scheduler-agent-react .ring,
+html[data-motion="reduced"] #graph .agent.scheduler-agent-warn .ring,
+html[data-motion="reduced"] #graph .agent.scheduler-agent-bad .ring,
+html[data-motion="reduced"] #graph.scheduler-stage-pulse,
+html[data-motion="reduced"] #events [data-event-id].scheduler-trace-highlight,
+html[data-motion="reduced"] #events [data-event-id].scheduler-receipt-pip,
+html[data-motion="reduced"] #m-pings.scheduler-counter-delta,
+html[data-motion="reduced"] #m-queue.scheduler-counter-delta,
+html[data-motion="reduced"] #m-running.scheduler-counter-delta,
+html[data-performance="not"] #graph .agent.scheduler-agent-flight .ring,
+html[data-performance="not"] #graph .agent.scheduler-agent-react .ring,
+html[data-performance="not"] #graph .agent.scheduler-agent-warn .ring,
+html[data-performance="not"] #graph .agent.scheduler-agent-bad .ring,
+html[data-performance="not"] #graph.scheduler-stage-pulse,
+html[data-performance="not"] #events [data-event-id].scheduler-trace-highlight,
+html[data-performance="not"] #events [data-event-id].scheduler-receipt-pip,
+html[data-performance="not"] #m-pings.scheduler-counter-delta,
+html[data-performance="not"] #m-queue.scheduler-counter-delta,
+html[data-performance="not"] #m-running.scheduler-counter-delta { animation: none !important; filter: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #graph .agent.scheduler-agent-flight .ring, #graph .agent.scheduler-agent-react .ring,
+  #graph .agent.scheduler-agent-warn .ring, #graph .agent.scheduler-agent-bad .ring,
+  #graph.scheduler-stage-pulse, #events [data-event-id].scheduler-trace-highlight,
+  #events [data-event-id].scheduler-receipt-pip,
+  #m-pings.scheduler-counter-delta, #m-queue.scheduler-counter-delta, #m-running.scheduler-counter-delta {
+    animation: none !important; filter: none !important;
+  }
+}

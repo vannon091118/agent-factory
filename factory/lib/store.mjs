@@ -32,6 +32,10 @@ export async function readJson(file, fallback) {
 
 export const config = await readJson(path.join(FACTORY_DIR, 'config.json'), {})
 if (process.env.FACTORY_WORKERS) config.workers = Number(process.env.FACTORY_WORKERS)
+// Notaus fuer Messlaeufe: die CPU-Last des Hosts darf die konfigurierte
+// Worker-Zahl nicht senken, wenn der Lauf die Zahl selbst bestimmt. Default
+// bleibt die gemessene Kapazitaet; nur ein explizites 0 schaltet sie ab.
+if (process.env.FACTORY_WORKER_LOAD_CAP === '0') config.workerLoadCap = false
 if (process.env.FACTORY_RPM_LIMIT) config.rpmLimit = Number(process.env.FACTORY_RPM_LIMIT)
 if (process.env.FACTORY_SKILL_OUTJOB !== undefined) config.skillOutjob = process.env.FACTORY_SKILL_OUTJOB === '1' || process.env.FACTORY_SKILL_OUTJOB === 'true'
 if (process.env.FACTORY_HEARTBEAT_MS) config.heartbeatMs = Number(process.env.FACTORY_HEARTBEAT_MS)

@@ -191,6 +191,23 @@ run(
     ...(withRepair === 4 ? [] : [`Kinder=${withRepair}`]),
   ])
 
+  // Ein Batch, zwei Eintraege, gleicher Task-Text, verschiedener Kontext: der
+  // lokale Dedupe-Schluessel legte sie frueher zusammen, obwohl der persistente
+  // Schluessel den Kontext kennt. Zwei Dateien sind zwei Handoffs.
+  const beforeBatch = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-dispatch-parent'").n)
+  const batch = await dispatchJobs(context, {
+    jobs: [
+      { role: 'team-lead', task: 'Datei C anpassen', context: 'Datei C, oben' },
+      { role: 'team-lead', task: 'Datei C anpassen', context: 'Datei C, unten' },
+    ],
+  })
+  const afterBatch = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-dispatch-parent'").n)
+  check('dispatch.batch_context_is_identity', [
+    ...(batch.jobs?.length === 2 ? [] : [`jobs=${batch.jobs?.length}`]),
+    ...(new Set((batch.jobs || []).map((job) => job.id)).size === 2 ? [] : ['Batch lieferte dieselbe ID zweimal']),
+    ...(afterBatch === beforeBatch + 2 ? [] : [`Kinder ${beforeBatch} → ${afterBatch}`]),
+  ])
+
   let unique = null
   try {
     run(

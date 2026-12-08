@@ -6,12 +6,12 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 119 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 124 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 45 UI-Module unter `factory/ui/*.js`
-(dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 5 ausführbare
+(dazu `index.html`, `l4.html`, `theme.css` und `theme-l4.css`, die keine Module sind) und 8 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
-(`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs` und
-`report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
+(`server.mjs`, `mcp.mjs`, `patch.mjs`); `benchmark-weights.mjs`, `benchmark-prompt.mjs`,
+`benchmark-stages.mjs`, `benchmark-live.mjs` und `report-weights.mjs` sind Auswertungsskripte. Alle drei Zahlen misst
 `npm run test:docs` gegen den Baum.
 
 ## 1. Einstiegspunkte
@@ -119,7 +119,7 @@ für den verlorenen Weckruf. Das ist eine Nahtstelle, kein Rückimport der
 Domäne in ihren Aufrufer; `trace` und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 119 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 124 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **18 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -133,7 +133,7 @@ Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: `npm run
 test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
 
 Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
-`orchestrator.mjs` → 39 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
+`orchestrator.mjs` → 40 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
 Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 ## 3. Wer besitzt welche Wahrheit
@@ -147,7 +147,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert, über `input.unclassified` sichtbar und in `messageJob` (`orchestrator/api.mjs`) als Eskalation mit Owner und nächster Aktion angelegt, ein Fall je Nachricht (`cause` = `input_unclassified:<inboxId>`); Suite `inbox` 14/14 |
 | Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | ein offener Fall pro Mission und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion; belegt im Control-Plane-E2E 13/13 |
-| Migration/Backfill | `lib/db/migrate.mjs` | 199 Zeilen, `hasColumn`/`ensureColumn` |
+| Migration/Backfill | `lib/db/migrate.mjs` | 201 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
@@ -220,34 +220,34 @@ importieren — sonst entstünde ein Zyklus:
 
 | Hook | definiert | gesetzt |
 |---|---|---|
-| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:51` |
-| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:86` |
-| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:89` |
-| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:90` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1298` |
+| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:50` |
+| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:83` |
+| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:86` |
+| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:87` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1372` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1315 Zeilen, aufgeteilt in 6 Blöcke:
+1389 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
-| `init()` | 92–185 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 190–215 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob(job)` | 240–1056 | 817 Zeilen Job-Lebenszyklus |
-| `pump()` | 1121–1293 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1298–1300 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1302–1315 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `init()` | 89–180 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 185–210 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
+| `runJob(job)` | 235–1126 | 892 Zeilen Job-Lebenszyklus |
+| `pump()` | 1191–1367 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1372–1374 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1376–1389 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
-`state.dynamicRoles` (`orchestrator.mjs:55–59`, gesetzt `:95/:101/:102`, gelesen
+`state.dynamicRoles` (`orchestrator.mjs:52–56`, gesetzt `:94/:96/:97`, gelesen
 `:246/:256`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **36 `await trace(…)`** innerhalb von 240–1056. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **37 `await trace(…)`** innerhalb von 235–1126. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
@@ -284,13 +284,13 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
-1. **Trace-Reihenfolge.** `lib/trace.mjs:34`; 36 Aufrufe in
-   `orchestrator.mjs:240–1056`. Der Trace ist der einzige Zeuge für
+1. **Trace-Reihenfolge.** `lib/trace.mjs:31`; 54 Aufrufe in
+   `orchestrator.mjs:235–1126`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/suites.mjs` bindet `e2e.mjs` über den Eintrag
    `{ key: 'e2e', … }` ein). Umsortieren ist eine
    Verhaltensänderung.
-2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:54–58`. Ein Modul darf
+2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:52–56`. Ein Modul darf
    ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
@@ -446,6 +446,12 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   `store-selectors.js` hält `shallowEqual` und `computeVisibleWindow` aus dem
   Store heraus, damit der L4-Bundle keine zweite Store-Instanz zieht.
   `l4-selectors.js` leitet Briefe und Level-Aufstiege rein ab; `test:l4` prüft sie.
+  `l4-boot.js` benutzt denselben `scheduler.js` wie der Vanilla-Leitstand,
+  filtert `event.replay` und haengt die Laufzeitklassen (`stage.timing`,
+  `capability.resolved`, `capability.denied`, `handoff.prepared`, `validation`)
+  an echte DOM-/SVG-Knoten; `theme-l4.css` traegt die Effekte, `TracePanel.jsx`
+  die `data-event-id`-Zeilen. `test:ui-scheduler` prueft die Klassen und den
+  L4-Marker; der Live-Beleg liegt als `benchmarks/live-2026-12-08-final/ui-event-proof.png`.
 - **B-Übernahme.** `factory/contracts/stage-1..7`, `factory/shared/narrative.mjs`,
   B's `domain.mjs` (Superset), `factory/web/*`, `store.js`, `swarm-health.js`,
   `smart-router-scene.js`, `canvas-edges.js`, `webgl-room.js`. (Nachtrag
@@ -455,6 +461,69 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   `l4-projection.js`, `l4-team.js`, `l4-scene.js`, `l4-phases.js` und
   `l4-performance.js` halten B's API aus A's neueren Modulen heraus.
 - **Build.** `vite build` (Script `build:ui`), Ausgabe `factory/ui-dist/l4-app.js`
-  (531,29 kB, gzip 134,28 kB). Der Build ist kein Browser-Nachweis; die L4-Seite
-  wurde im Preview geöffnet, aber nicht vollständig durchgeklickt, und ein echtes
-  Level-Popup wurde nicht ausgelöst.
+  (565,43 kB, gzip 143,42 kB). Der Build ist kein Browser-Nachweis; die L4-Seite
+  wurde im Preview geoeffnet, ein echter Live-Job gestartet und die
+  `scheduler-trace-highlight`-Animation an der Ereigniszeile per Screenshot
+  belegt. Ein echtes Level-Popup wurde nicht ausgeloest.
+
+### 9.1 Projekt-Contracts und Runtime-Envelope
+
+Der Projekt-Adapter `factory/lib/domain/project-contract.mjs` sucht pro Workspace
+zuerst `<workspace>/contracts/project.contract.json`, liest `schemaVersion` und
+validiert den Katalog gegen das angegebene versionierte JSON-Schema
+(`./schemas/project.v1.schema.json` bzw. `v2`). Erst wenn keine Projektdatei
+existiert, faellt er auf den Factory-Katalog `factory/contracts/output.json`
+zurueck; Legacy-`contracts/output.json` wird ueber denselben Adapter als
+Katalog gelesen. Der Runtime-Envelope (`role`, `status`, `summary`, `evidence`,
+`board`) bleibt davon getrennt und wird in `contract.mjs` semantisch geprueft.
+`contract_resolve` traegt `source`, `schemaVersion`, `fallback` und
+`resolveError`; unbekannte Version, unbekanntes Schema und ungueltige Daten
+enden in einem eindeutigen Fehler. Fixtures mit zwei Projekten und
+verschiedenen Schema-Versionen: `factory/test/fixtures/contracts/project-a`
+(v1) und `project-b` (v2); `test:contract:plan` 36/36.
+
+### Reallaeufe mit Provider: 20 je Variante (2026-12-08)
+
+Auftrag (identisch in beiden Varianten, Definition in
+`factory/benchmark-live.mjs`): Rolle `team-lead`, Modell
+`nvidia/nemotron-3.5-lightning-30b-a3b`, ein bereits fertiger Kind-Job
+(`editor`) als Fixture in derselben DB. Der Auftrag verlangt genau einen
+`read_job_result`-Aufruf und keine Delegation; der Kind-Job ist Fixture, keine
+Modellleistung. Limits: 1 Worker, RPM 40, Contract-Retries 1. Basis:
+`/tmp/base-wt` auf `3aa68d5`. Kommando:
+`node factory/benchmark-live.mjs --port <port> --run <id>` bzw. mit
+`--root /tmp/base-wt`.
+
+Die Manager-Variante deckt alle sieben Stufen ab. Laeufe, die trotz Auftrag
+delegieren, enden im Altstand als `waiting` und sind keine Messung; das ist
+selbst ein Verhaltensunterschied des alten Prompts, keine nachtraegliche
+Bereinigung. Von 24 Basis-Versuchen waren 23 `complete`; die ersten 20
+gueltigen Laeufe stehen in `base.jsonl`, der `waiting`-Versuch in
+`base-attempts.jsonl`. Neu: 20/20 `complete`, alle sieben `stage.timing`-
+Stufen, SSE/Replay bis `job.end`; die Rohlogs liegen in
+`factory/benchmarks/live-2026-12-08-final/`.
+
+| Metrik | Neu Median (IQR, min–max) | Basis Median (IQR, min–max) | Median-Differenz | 95%-CI der Differenz | Ausserhalb der Streuung? |
+| --- | ---: | ---: | ---: | ---: | --- |
+| Dauer ms | 28.431,5 (20.657,5–40.173; 11.750–73.445) | 37.052,5 (29.009–46.512,5; 10.996–112.588) | 8.621,0 ms (−23,3 %) | [−2.510; 19.255] | nein |
+| Tokens | 11.525,5 (10.856,25–15.351,75; 9.871–45.383) | 13.092 (12.201–27.412,25; 10.084–45.034) | 1.566,5 (−12,0 %) | [−853; 13.728] | nein |
+
+Damit ist die End-to-End-Verbesserung bei **Tokens und Dauer nicht belegt**:
+beide 95%-Intervalle enthalten 0, die Ausreisser (neue Laeufe mit 7–9 Calls,
+Basis bis 112,6 s) ziehen die Streuung auseinander. Die Tabelle behauptet
+deshalb keine Verbesserung. Deterministisch belegt ist dagegen der
+Prompt-Aufbau: `benchmark:prompt --role editor` (N=500) misst 2.100 auf
+1.512 Bytes (−28,0 %); fuer `team-lead` misst
+`--role team-lead --baseline /tmp/base-prompt` 6.770 auf 5.610 Bytes
+(−17,1 %). Die Aufbauzeit-Differenz fuer `team-lead` (1,3 %) liegt innerhalb
+des Rauschens und ist keine behauptete Verbesserung. Diese
+Einsparung ist die Ursache des geringeren Prompt-Anteils, nicht ein
+behaupteter End-to-End-Sieg.
+
+Die Basis hat keine Stage-Instrumentierung. Fuer den neuen Stand sind alle
+sieben Stufen (Queue, Contract, Prompt, Provider, Tool, Handoff, Validierung)
+separat in den Rohlogs; `factory/test/stage-runtime.mjs` prueft denselben
+Pfad mit Provider-Stub (6/6 PASS-Zeilen, inklusive SSE/Replay). Der frueher
+hier dokumentierte 5-Lauf-Vergleich (Median 55.634 ms/35.768 Tokens gegen
+50.410 ms/37.020 Tokens) ist damit ersetzt und bleibt nur als Historie im
+PR-Text.

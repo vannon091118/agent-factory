@@ -23,6 +23,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const TMP = path.join(ROOT, 'factory', 'test', '.tool-calls-data')
 const WORK = path.join(ROOT, 'factory', 'test', 'tool-calls-tmp')
 
+
 await rm(TMP, { recursive: true, force: true })
 await rm(WORK, { recursive: true, force: true })
 await mkdir(TMP, { recursive: true })
@@ -162,6 +163,217 @@ const sliced = utf8Slice('😀'.repeat(10), 11)
 ok('tool_calls.preview_cut_keeps_utf8_valid',
   sliced === '😀😀' && !sliced.includes('\ufffd'),
   `len=${sliced.length} bytes=${Buffer.byteLength(sliced, 'utf8')}`)
+
+// --- 3. Capability-Resolver: Auswahl, Phase, serverseitige Sperre ----------
+const { resolveCapabilities, toolDefsFor } = await import('../lib/tools/defs.mjs')
+const { execTool } = await import('../lib/tools.mjs')
+
+const names = (role, options) => toolDefsFor(role, options).map((def) => def.function.name)
+const editorDefs = names('editor')
+const testerDefs = names('test-agent')
+const managerDefs = names('team-lead')
+ok('capabilities.editor_has_write_not_test',
+  editorDefs.includes('write_file') && !editorDefs.includes('run_test') && editorDefs.includes('read_file'),
+  editorDefs.join(','))
+ok('capabilities.roles_differ',
+  testerDefs.includes('run_test') && !testerDefs.includes('write_file') &&
+  managerDefs.includes('dispatch_jobs') && !managerDefs.includes('write_file'),
+  `tester=${testerDefs.length} manager=${managerDefs.length}`)
+
+const planCaps = resolveCapabilities({ role: 'editor', contract: { status: 'planned', version: 7 } })
+const workCaps = resolveCapabilities({ role: 'editor', contract: { status: 'in_progress', version: 7 } })
+const reviewCaps = resolveCapabilities({ role: 'editor', contract: { status: 'complete', version: 7 } })
+ok('capabilities.phase_grants_and_revokes',
+  planCaps.phase === 'plan' && !planCaps.tools.includes('write_file') &&
+  workCaps.phase === 'work' && workCaps.tools.includes('write_file') &&
+  reviewCaps.phase === 'review' && !reviewCaps.tools.includes('write_file'),
+  `${planCaps.phase}/${workCaps.phase}/${reviewCaps.phase}`)
+ok('capabilities.contract_version_passes_through',
+  planCaps.contractVersion === 7 && reviewCaps.contractVersion === 7,
+  `plan=${planCaps.contractVersion} review=${reviewCaps.contractVersion}`)
+const again = resolveCapabilities({ role: 'editor', contract: { status: 'in_progress', version: 7 } })
+ok('capabilities.deterministic',
+  JSON.stringify(again.tools) === JSON.stringify(workCaps.tools) &&
+  JSON.stringify(again.capabilities) === JSON.stringify(workCaps.capabilities),
+  again.tools.join(','))
+
+// Ohne Job keine Phase: Rolle allein entscheidet, wie bisher.
+let denied = null
+try {
+  await execTool('list_dir', {}, { role: 'editor', jobId: 'job-cap-review', workspaceRoot: ROOT })
+} catch (error) { denied = error }
+ok('capabilities.missing_job_defaults_to_work',
+  denied !== null && denied.code !== 'capability_denied',
+  denied ? denied.code || '-' : 'kein Fehler')
+
+// Mit Job-Contract: `planned` ist Plan, Testen faellt aus der Menge.
+const { run: runSql } = await import('../lib/db.mjs')
+runSql("INSERT OR REPLACE INTO jobs(id, role, task, state, created_at, contract) VALUES ('job-cap-review', 'test-agent', 'Capability-Phase', 'running', ?, ?)",
+  new Date().toISOString(), JSON.stringify({ status: 'planned', version: 4 }))
+let phaseDenied = null
+try {
+  await execTool('run_test', { suite: 'node-check', path: 'factory/test/tool-calls.mjs' }, { role: 'test-agent', jobId: 'job-cap-review', workspaceRoot: ROOT })
+} catch (error) { phaseDenied = error }
+ok('capabilities.server_denies_by_phase',
+  phaseDenied?.code === 'capability_denied' && /Phase plan/.test(phaseDenied.message),
+  phaseDenied ? `${phaseDenied.code}: ${phaseDenied.message.slice(0, 60)}` : 'kein Fehler')
+
+// Phasenwechsel am selben Job: in_progress gibt das Werkzeug wieder frei.
+runSql("UPDATE jobs SET contract = ? WHERE id = 'job-cap-review'", JSON.stringify({ status: 'in_progress', version: 4 }))
+let phaseAllowed = null
+try {
+  phaseAllowed = await execTool('run_test', { suite: 'node-check', path: 'factory/test/tool-calls.mjs' }, { role: 'test-agent', jobId: 'job-cap-review', workspaceRoot: ROOT })
+} catch (error) { phaseAllowed = error }
+ok('capabilities.phase_change_regrants_tool',
+  phaseAllowed !== null && phaseAllowed.code !== 'capability_denied',
+  phaseAllowed?.code || JSON.stringify(phaseAllowed)?.slice(0, 60))
+
+const deniedEvents = Number(get(
+  "SELECT count(*) AS n FROM events WHERE type = 'capability.denied' AND data LIKE '%job-cap-review%'",
+)?.n ?? 0)
+ok('capabilities.denial_is_a_runtime_event', deniedEvents >= 1, `events=${deniedEvents}`)
+
+let allowedReached = null
+try {
+  await execTool('write_file', {}, { role: 'editor', workspaceRoot: ROOT })
+} catch (error) { allowedReached = error }
+ok('capabilities.inside_set_reaches_handler',
+  allowedReached !== null && allowedReached.code !== 'capability_denied',
+  allowedReached ? allowedReached.code || allowedReached.message.slice(0, 40) : 'kein Fehler')
+
+
+
+// --- 4. Stufen-Messung: Werkzeug-Stufe als echtes Runtime-Event ------------
+const stageMessages = []
+await runToolCalls([call('call-stage', 'list_dir', JSON.stringify({ path: 'factory/lib' }))], {
+  messages: stageMessages, role: 'editor', jobId: 'job-stage-test', sessionId: 'session-stage-test', workspaceRoot: ROOT,
+})
+const stageRows = []
+for (let i = 1; i <= 20; i += 1) {
+  const row = get("SELECT data FROM events WHERE type = 'stage.timing' ORDER BY seq DESC LIMIT 1 OFFSET ?", i - 1)
+  if (!row) break
+  try { stageRows.push(JSON.parse(row.data)) } catch {}
+}
+const stageData = stageRows.find((row) => row.jobId === 'job-stage-test') || null
+ok('stages.tool_stage_emitted',
+  stageData?.stage === 'tool' && typeof stageData.ms === 'number' && stageData.ms >= 0 && stageData.tool === 'list_dir' && stageData.ok === true,
+  stageData ? `${stageData.stage} ${stageData.ms}ms ${stageData.tool}` : 'kein Event')
+ok('stages.correlated_to_job_and_session',
+  stageData?.jobId === 'job-stage-test' && stageData?.sessionId === 'session-stage-test',
+  `${stageData?.jobId}/${stageData?.sessionId}`)
+
+// Die Stufe muss nicht nur in SQLite stehen, sondern im selben Live-Bus wie
+// `trace` landen. Sonst sieht die UI sie erst als Replay und animiert nie.
+const { emitStage } = await import('../lib/events/emit.mjs')
+const { bus } = await import('../lib/events/bus.mjs')
+const liveEvents = []
+const onLive = (event) => liveEvents.push(event)
+bus.on('event', onLive)
+const liveStage = emitStage('validation', 1.5, { jobId: 'job-bus-test', sessionId: 'session-bus-test', role: 'editor' })
+await new Promise((resolve) => setImmediate(resolve))
+bus.off('event', onLive)
+ok('stages.persisted_stage_is_live_bus_event',
+  liveStage.stage === 'validation' &&
+  liveEvents.length === 1 &&
+  liveEvents[0].type === 'stage.timing' &&
+  liveEvents[0].jobId === 'job-bus-test' &&
+  liveEvents[0].sessionId === 'session-bus-test' &&
+  liveEvents[0].ms === 1.5,
+  `events=${liveEvents.length} type=${liveEvents[0]?.type}`)
+
+// --- 5. Parallele Reads, Write-Barriere und Call-Reihenfolge ----------------
+// Der Executor ist injizierbar, damit der Test Nebenlaeufigkeit messen kann,
+// ohne echte Dateisystem-Latenz zu raten. Produktionspfad bleibt execTool.
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const parallelOrder = []
+let activeReads = 0
+let maxActiveReads = 0
+const fakeExecute = async (name, args) => {
+  if (name === 'read_file') {
+    activeReads += 1
+    maxActiveReads = Math.max(maxActiveReads, activeReads)
+    parallelOrder.push(`read:start:${args.path}`)
+    await sleep(args.path === 'a' ? 50 : args.path === 'b' ? 40 : 30)
+    parallelOrder.push(`read:end:${args.path}`)
+    activeReads -= 1
+    if (args.path === 'boom') throw new Error('kaputt')
+    return { text: args.path }
+  }
+  if (name === 'write_file') {
+    if (activeReads !== 0) throw new Error(`write_started_with_${activeReads}_active_reads`)
+    parallelOrder.push('write:start')
+    await sleep(35)
+    parallelOrder.push('write:end')
+    return { ok: true }
+  }
+  throw new Error(`unerwartetes Werkzeug: ${name}`)
+}
+
+const parallelMessages = []
+await runToolCalls([
+  call('parallel-a', 'read_file', JSON.stringify({ path: 'a' })),
+  call('parallel-b', 'read_file', JSON.stringify({ path: 'b' })),
+  call('parallel-boom', 'read_file', JSON.stringify({ path: 'boom' })),
+  call('parallel-write', 'write_file', JSON.stringify({ path: 'x', content: 'y' })),
+  call('parallel-c', 'read_file', JSON.stringify({ path: 'c' })),
+  call('parallel-d', 'read_file', JSON.stringify({ path: 'd' })),
+], { messages: parallelMessages, role: 'editor', jobId: 'job-parallel', workspaceRoot: ROOT, executeTool: fakeExecute })
+
+ok('tool_calls.reads_overlap', maxActiveReads >= 2, `maxActiveReads=${maxActiveReads}`)
+ok('tool_calls.read_order_preserved',
+  parallelMessages.map((message) => message.tool_call_id).join(',') ===
+    'parallel-a,parallel-b,parallel-boom,parallel-write,parallel-c,parallel-d',
+  parallelMessages.map((message) => message.tool_call_id).join(','))
+const parallelPayloads = parallelMessages.map((message) => parse(message))
+ok('tool_calls.read_error_keeps_others',
+  parallelPayloads[0]?.text === 'a' && parallelPayloads[1]?.text === 'b' &&
+  parallelPayloads[2]?.fehler === 'kaputt' &&
+  parallelPayloads[4]?.text === 'c' && parallelPayloads[5]?.text === 'd' &&
+  parallelPayloads[3]?.ok === true,
+  JSON.stringify(parallelPayloads))
+const writeStart = parallelOrder.indexOf('write:start')
+const writeEnd = parallelOrder.indexOf('write:end')
+const firstBatchEnds = parallelOrder
+  .map((entry, index) => (entry.startsWith('read:end:') && ['a', 'b', 'boom'].includes(entry.split(':').pop()) ? index : -1))
+  .filter((index) => index >= 0)
+const secondBatchStarts = parallelOrder
+  .map((entry, index) => (entry.startsWith('read:start:') && ['c', 'd'].includes(entry.split(':').pop()) ? index : -1))
+  .filter((index) => index >= 0)
+ok('tool_calls.write_is_a_barrier',
+  writeStart > Math.max(...firstBatchEnds) && writeEnd < Math.min(...secondBatchStarts) && activeReads === 0,
+  parallelOrder.join(' -> '))
+
+// --- 6. Phase aus der tatsaechlichen Mission-Stage, nicht aus dem Contract --
+const { phaseForJob, phaseForStage } = await import('../lib/tools/job-phase.mjs')
+const { createSession } = await import('../lib/session-repo.mjs')
+const phaseSession = createSession({ name: 'Phase-Test', project: 'factory' })
+const phaseAt = new Date().toISOString()
+runSql("INSERT INTO missions(id, session_id, goal, state, stage, created_at, updated_at) VALUES ('mission-phase-test', ?, 'x', 'running', 'implement', ?, ?)", phaseSession.id, phaseAt, phaseAt)
+runSql("INSERT INTO jobs(id, role, task, state, created_at, mission_id, contract) VALUES ('job-mission-work', 'test-agent', 'x', 'running', ?, 'mission-phase-test', ?)", phaseAt, JSON.stringify({ status: 'complete', version: 1 }))
+ok('phases.mission_stage_beats_contract',
+  phaseForJob('job-mission-work') === 'work' &&
+  resolveCapabilities({ role: 'editor', phase: phaseForJob('job-mission-work'), contract: { status: 'complete' } }).phase === 'work',
+  `phase=${phaseForJob('job-mission-work')}`)
+runSql("UPDATE missions SET stage = 'plan' WHERE id = 'mission-phase-test'")
+ok('phases.plan_stage_wins',
+  phaseForJob('job-mission-work') === 'plan' &&
+  phaseForStage('adversarial-review') === 'review' && phaseForStage('harden') === 'work' && phaseForStage('push') === 'review',
+  `phase=${phaseForJob('job-mission-work')}`)
+let missionDenied = null
+try {
+  await execTool('run_test', { suite: 'node-check', path: 'factory/test/tool-calls.mjs' }, { role: 'test-agent', jobId: 'job-mission-work', workspaceRoot: ROOT })
+} catch (error) { missionDenied = error }
+ok('phases.server_denies_test_in_plan_stage',
+  missionDenied?.code === 'capability_denied' && missionDenied.phase === 'plan',
+  missionDenied ? `${missionDenied.code}: ${missionDenied.phase}` : 'kein Fehler')
+runSql("UPDATE missions SET stage = 'implement' WHERE id = 'mission-phase-test'")
+let missionAllowed = null
+try {
+  await execTool('run_test', { suite: 'node-check', path: 'factory/test/tool-calls.mjs' }, { role: 'test-agent', jobId: 'job-mission-work', workspaceRoot: ROOT })
+} catch (error) { missionAllowed = error }
+ok('phases.server_allows_test_in_work_stage',
+  missionAllowed !== null && missionAllowed.code !== 'capability_denied',
+  missionAllowed?.code || 'kein Fehler')
 
 console.log(`${failed ? 'FAIL' : 'PASS'}  toolCalls (${checks} Pruefungen, ${failed} Fehler)`)
 closeDb()

@@ -43,8 +43,8 @@ export const EXPECTED = {
   hierarchy: 48,
   sessions: 16,
   idleChannel: 44,
-  mission: 30,
-  jobContract: 17,
+  mission: 36,
+  jobContract: 18,
   outbox: 15,
   transitions: 15,
   plan: 32,
@@ -62,12 +62,12 @@ export const EXPECTED = {
   delegation: 39,
   patches: 67,
   graph: 37,
-  events: 24,
-  uiScheduler: 9,
+  events: 26,
+  uiScheduler: 13,
   github: 30,
   intake: 53,
   releaseLocal: 22,
-  contractPlan: 26,
+  contractPlan: 36,
   weightsDecay: 16,
   pathsGuard: 17,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
@@ -77,6 +77,13 @@ export const EXPECTED = {
   projection: 13,
   performance: 17,
   progression: 27,
+  // Reasoning-Stufe: Heuristik als Startwert, Ledger als Vergleich ueber
+  // Jobs mit Modellantwort (nicht "terminal"), Overthinking-Erkennung, laufender
+  // Job ist keine Stichprobe, Clamp nur nach unten.
+  reasoning: 18,
+  // 401/403 sind Key-Ablehnungen mit Providertext, 429 bleibt Limitpfad,
+  // Key-Rotation und Folgeroute muessen weiter funktionieren.
+  llmAuth: 18,
   skills: 39,
   // 17 `ok()` + Fusszeile, die bei dieser Suite mit `PASS` beginnt; dazu die
   // vier Transport-Pruefungen (Transportfehler verbraucht kein Tool-Budget).
@@ -89,7 +96,8 @@ export const EXPECTED = {
   // Kaputte Tool-Argumente werden benannt statt verschluckt, grosse Ergebnisse
   // kommen als `{truncated,bytes,preview}` statt als JSON-Schnitt; die Grenze
   // zaehlt Bytes, nicht UTF-16-Zeichen (Multibyte wird gekappt).
-  toolCalls: 19,
+  toolCalls: 40,
+  stageRuntime: 6,
   // MCP-Vertrag: Versionsecho, Paketversion, `instructions`, geschlossene Schemas.
   mcpSchemas: 16,
   // `fuseAgentSkills` gegen echte Fixture-DB: Fusion, Ablehnungen, Zielschluessel,
@@ -117,11 +125,18 @@ export const EXPECTED = {
   routingDb: 7,
   routingLive: 13,
   editApproval: 9,
-  exitCodes: 12,
+  exitCodes: 14,
+  statusTable: 22,
 }
 
 // Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
 // Gesamtsumme an einer Stelle berechnet wird und nicht in Prosa vier Zahlen hat.
+// Sollwert der Registry: EINE Stelle, aus der `verify.mjs` liest. Vorher stand
+// die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
+// Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
+// Absicht und in derselben Aenderung wie diese Zahl.
+export const REGISTRY_MIN = { gate: 11, deep: 85, nativeSum: 1870 }
+
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
 export const ROTATION_CASES = [
@@ -204,6 +219,13 @@ export const NATIVE_SUITES = [
   //     separiert: der Live-HTTP-Block startet einen Daemon und verliert ihn
   //     auf einem langsamen Windows-Host unter Pool-Last (kein Testfehler).
   { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000, estMs: 2962, separated: true },
+  // Reasoning: keine Heuristik ohne Ledger, keine Stichprobe aus laufenden
+  // Jobs, kein `reasoning_effort` an Modellen ohne Capability. Kein Netz.
+  //     07.12.2026 nachgemessen: 14 Pruefungen, unter 400 ms.
+  { key: 'reasoning', script: 'reasoning.mjs', expected: EXPECTED.reasoning, timeoutMs: 60000, estMs: 250 },
+  // Ein 401 darf nicht als `keys_busy` enden: der Providertext ("Invalid token")
+  // ist die einzige Auskunft, die ein toter Key hergibt. 429 bleibt Limitpfad.
+  { key: 'llmAuth', script: 'llm-auth-error.mjs', expected: EXPECTED.llmAuth, timeoutMs: 120000, estMs: 2600 },
   // Skill-Layer, deterministische Teile: Dateninvarianten (Domaenen, Animationen,
   // Rollen-Affinitaeten), Klassifikation/Katalogwahl, Schwierigkeit/XP/Slots,
   // Fusion-Vorfilter, Sanitizer und Outjob-Parser. Kein Daemon, kein LLM.
@@ -220,6 +242,9 @@ export const NATIVE_SUITES = [
   // Tool-Aufrufe: unparsebare Argumente fuehren zu keiner Ausfuehrung, grosse
   // Ergebnisse bleiben gueltiges JSON.
   { key: 'toolCalls', script: 'tool-calls.mjs', expected: EXPECTED.toolCalls, timeoutMs: 60000, estMs: 200 },
+  // Voller Job durch pump()/runJob mit Provider-Stub: alle sieben Stufen als
+  // stage.timing, Abruf ueber den SSE/Replay-Pfad, gruener Job-Status.
+  { key: 'stageRuntime', script: 'stage-runtime.mjs', expected: EXPECTED.stageRuntime, timeoutMs: 120000, estMs: 2500, lock: 'tmp-root' },
   // MCP ueber echtes stdio-JSON-RPC, ohne Daemon und ohne Netzzugriff.
   { key: 'mcpSchemas', script: 'mcp-schemas.mjs', expected: EXPECTED.mcpSchemas, timeoutMs: 60000, estMs: 251 },
   // Fusion gegen echte Fixture-SQLite: Pool, Slots, Ablehnungen, Konsistenz.
@@ -368,6 +393,7 @@ export const NATIVE_SUITES = [
   { key: 'editApproval', script: 'edit-approval.mjs', expected: EXPECTED.editApproval, timeoutMs: 60000, estMs: 528 },
   // Eine Zahl, eine Bedeutung: die Exit-Code-Zuordnung inklusive Crash-Recovery.
   { key: 'exitCodes', script: 'exit-codes.mjs', expected: EXPECTED.exitCodes, timeoutMs: 60000, estMs: 31 },
+  { key: 'statusTable', script: 'status-table.mjs', expected: EXPECTED.statusTable, timeoutMs: 60000, estMs: 40 },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.

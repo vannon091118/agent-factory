@@ -11,6 +11,8 @@ import {
 } from './paths.mjs'
 import { WRITE_ROLES } from './domain/hierarchy.mjs'
 import { preToolUse, postToolUse } from './hooks.mjs'
+import { contractOrNull, resolveCapabilities } from './tools/defs.mjs'
+import { phaseForJob } from './tools/job-phase.mjs'
 import { trace } from './trace.mjs'
 
 export { HIERARCHY } from './dispatch.mjs'
@@ -353,6 +355,39 @@ export async function execTool(name, args = {}, context = {}) {
       grund: pre.reason,
     })
     throw Object.assign(new Error(`Werkzeug ${name} blockiert (${pre.guard}): ${pre.reason}`), { code: 'hook_denied' })
+  }
+  // Serverseitige Capability-Pruefung nach den Rollen-Guards: die Guards
+  // liefern die spezifischeren Meldungen, diese Schicht prueft die Phase.
+  // Dieselbe Aufloesung wie fuer die Tool-Definitionen im Prompt, hier
+  // unumgehbar. Die Phase kommt aus der Mission-Stage des Jobs in der DB,
+  // nicht aus dem Aufrufkontext des Modells; ohne Mission aus dem Contract.
+  const jobRow = context.jobId
+    ? get('SELECT contract, mission_id FROM jobs WHERE id = ?', context.jobId)
+    : null
+  const jobContract = jobRow ? contractOrNull(jobRow.contract) : null
+  // Die Mission-Stage ist die tatsaechliche Arbeit; der gespeicherte Contract
+  // kann von einem frueheren Versuch stammen und darf die Phase nicht allein
+  // bestimmen. Keine Mission -> bisheriges Verhalten (Contract-Status).
+  const actualPhase = jobRow ? phaseForJob(jobRow) : null
+  const capability = resolveCapabilities({ role: context.role || '', phase: actualPhase || undefined, contract: jobContract })
+  if (!capability.tools.includes(name)) {
+    // Genau ein Event pro Ablehnung. Die fruehere Doppelung aus `trace` plus
+    // `emitEvent` erzeugte zwei Zeilen fuer denselben blockierten Aufruf und
+    // damit zwei UI-Animationen. `trace` schreibt und publiziert jetzt ueber
+    // denselben Bus.
+    await trace('capability.denied', {
+      tool: name,
+      werkzeug: name,
+      role: capability.role || null,
+      phase: capability.phase,
+      jobId: context.jobId || null,
+      contractVersion: capability.contractVersion,
+      erlaubt: capability.tools,
+    })
+    throw Object.assign(
+      new Error(`Werkzeug ${name} ist fuer Rolle ${capability.role || '-'} in Phase ${capability.phase} nicht freigegeben (${capability.reason})`),
+      { code: 'capability_denied', phase: capability.phase, capabilities: capability.tools },
+    )
   }
   try {
     const result = await runTool(name, args, context)

@@ -33,6 +33,7 @@ import { decideGate, excusedGapExit, gapPassFloor, gapReason, isCleanUnit, isExc
 import {
   EXPECTED,
   SELF_EXPECTED,
+  REGISTRY_MIN,
   ROTATION_CASES,
   ROTATION_EST_MS,
   ROTATION_SUITE,
@@ -179,9 +180,13 @@ const unitClean = new Map()
 // Chromium werden vor dem Lauf geprobt, nicht aus einem Fehlschlag geraten.
 const external = {
   gh: spawnSync('gh', ['--version'], { encoding: 'utf8' }).status === 0,
+  // Existenz ist keine Lauffaehigkeit: nach `npx playwright install chromium`
+  // liegt das Binary da und startet trotzdem nicht (fehlende Shared Libraries).
+  // Die Probe startet es deshalb einmal — sonst kippt der Tiefenlauf von
+  // "entschuldigt" auf "hart rot", sobald jemand den Download nachholt.
   chromium: spawnSync(process.execPath, ['--input-type=module', '-e',
-    "import { chromium } from '@playwright/test';import fs from 'node:fs';process.exit(fs.existsSync(chromium.executablePath()) ? 0 : 1)"],
-  { encoding: 'utf8', timeout: 30000 }).status === 0,
+    "import { chromium } from '@playwright/test';import { spawnSync } from 'node:child_process';const exe=chromium.executablePath();const probe=spawnSync(exe,['--version'],{encoding:'utf8',timeout:20000});process.exit(probe.status===0?0:1)"],
+  { encoding: 'utf8', timeout: 40000 }).status === 0,
 }
 // Die Gap-Wahrheit steht in `runner-gate.mjs` (`GAPS`); hier wird nur
 // abgefragt. Neue Luecken brauchen genau einen Tabelleneintrag.
@@ -557,6 +562,9 @@ const SUMMARY_TAIL = [
 const column = ([label, key]) => `${label}=${part(key, counts[key], EXPECTED[key])}`
 console.log(`SUMMARY  ${SUMMARY_COLUMNS.map(column).join(' ')}`)
 console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
+// Eine Formel, zwei Leser (SUMMARY und Registry-Waechter). Zwei Kopien laufen
+// auseinander, sobald jemand eine Suite umhaengt.
+const deepParts = NATIVE_SUITES.filter((suite) => !suite.gate).length + ROTATION_CASES.length + 1
 if (!deep && !dockerOnly) {
   const separatedGreen = SEPARATED_SUITES.filter((suite) => unitClean.get(suite.key) === true).length
   if (separatedOnly) {
@@ -587,6 +595,25 @@ const nativeExpected = dockerOnly ? allNativeExpected : [...units, ...separatedU
 // existierte (eine Suite, die abbricht, schreibt weniger PASS-Zeilen).
 const notRun = Math.max(0, nativeExpected - (counts.pass + counts.fail))
 console.log(`SUMMARY  native_expected=${nativeExpected} PASS=${counts.pass} FAIL=${counts.fail} not_run=${notRun}`)
+
+// Registry-Waechter: Eine Suite darf nicht dadurch verschwinden, dass sie aus
+// `suites.mjs` entfernt wird. PR #60 hat 21 Tiefen-Suiten gestrichen und blieb
+// gruen, weil das Gate nur `gate: true`-Teile faehrt. Der Sollwert ist der
+// gemessene Ist-Stand (07.12.2026: 80 native Suiten, davon 13 mit `gate: true`,
+// 67 Tiefen-Suiten + 9 Rotationsfaelle + 1), keine Schaetzung. Er sinkt nur mit
+// Absicht und dann in derselben Aenderung wie diese Zahl.
+const REGISTRY_FLOOR = REGISTRY_MIN
+// Eine Suite kann auch bestehen bleiben und nur weniger pruefen (`reasoning: 12`
+// auf `1` gesenkt waere sonst gruen). Deshalb der Sollwert der Summe, ohne Docker
+// und Leer-Katalog.
+const nativeSum = Object.entries(EXPECTED)
+  .filter(([key]) => key !== 'docker' && key !== 'empty')
+  .reduce((sum, [, value]) => sum + value, 0)
+const gateSuites = NATIVE_SUITES.filter((suite) => suite.gate).length
+if (gateSuites < REGISTRY_FLOOR.gate || deepParts < REGISTRY_FLOOR.deep || nativeSum !== REGISTRY_FLOOR.nativeSum) {
+  console.error(`FAIL  registry.shrunk — gate=${gateSuites}/${REGISTRY_FLOOR.gate} deep=${deepParts}/${REGISTRY_FLOOR.deep} erwartet=${nativeSum}/${REGISTRY_FLOOR.nativeSum}: eine Suite oder ihre Pruefungen sind verschwunden`)
+  failed = true
+}
 
 // Nur Teile, die in diesem Lauf dran waren, koennen zu kurz sein. Ein im Gate
 // absichtlich uebersprungener Tiefen-Teil ist kein Shortfall, sondern `skip`.

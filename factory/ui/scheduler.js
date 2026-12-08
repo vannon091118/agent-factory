@@ -14,6 +14,11 @@ export const EVENT_CLASSES = Object.freeze([
   'mission.stage',
   'routing.fallback',
   'release.gate',
+  'stage.timing',
+  'capability.resolved',
+  'capability.denied',
+  'handoff.prepared',
+  'validation',
   'status.change',
   'ambient.decor',
   'progression.level_up',
@@ -87,6 +92,31 @@ export const CHOREOGRAPHIES = Object.freeze({
     { type: 'pulse', delayMs: 160, durationMs: 680, reducedDurationMs: 300, color: 'var(--signal)' },
     { type: 'trace_highlight', delayMs: 240, durationMs: 750, reducedDurationMs: 340, color: 'var(--butter)' },
   ],
+  // Laufzeit-Telemetrie: kurz, technisch, am Job/Agenten verankert. Die
+  // Klassen sind absichtlich unterscheidbar, nicht vier Kopien von
+  // status.change.
+  'stage.timing': [
+    { type: 'pulse', delayMs: 0, durationMs: 360, reducedDurationMs: 160, color: 'var(--mint)' },
+    { type: 'trace_highlight', delayMs: 90, durationMs: 520, reducedDurationMs: 220, color: 'var(--mint)' },
+  ],
+  'capability.resolved': [
+    { type: 'counter_delta', delayMs: 0, durationMs: 300, reducedDurationMs: 140, color: 'var(--signal)' },
+    { type: 'trace_highlight', delayMs: 80, durationMs: 460, reducedDurationMs: 200, color: 'var(--signal)' },
+  ],
+  'capability.denied': [
+    { type: 'pulse', delayMs: 0, durationMs: 620, reducedDurationMs: 280, color: 'var(--bad)' },
+    { type: 'agent_react', delayMs: 110, durationMs: 560, reducedDurationMs: 260, color: 'var(--bad)' },
+    { type: 'trace_highlight', delayMs: 180, durationMs: 760, reducedDurationMs: 340, color: 'var(--bad)' },
+  ],
+  'handoff.prepared': [
+    { type: 'brief_flight', delayMs: 0, durationMs: 480, reducedDurationMs: 200, color: 'var(--warn)' },
+    { type: 'receipt_pip', delayMs: 150, durationMs: 420, reducedDurationMs: 200, color: 'var(--warn)' },
+    { type: 'trace_highlight', delayMs: 230, durationMs: 620, reducedDurationMs: 280, color: 'var(--warn)' },
+  ],
+  'validation': [
+    { type: 'pulse', delayMs: 0, durationMs: 420, reducedDurationMs: 190, color: 'var(--signal)' },
+    { type: 'trace_highlight', delayMs: 100, durationMs: 560, reducedDurationMs: 240, color: 'var(--signal)' },
+  ],
   'status.change': [
     { type: 'pulse', delayMs: 0, durationMs: 420, reducedDurationMs: 200, color: 'var(--paper)' },
   ],
@@ -109,11 +139,11 @@ export function stepTiming(step, { reducedMotion = false, tier = 'full', overloa
 }
 
 export function priorityForClass(eventClass) {
-  if (eventClass === 'job.failed') return PRIORITIES.critical
-  if (eventClass === 'job.completed' || eventClass === 'release.gate' || eventClass === 'mission.stage' || eventClass === 'progression.level_up') {
+  if (eventClass === 'job.failed' || eventClass === 'capability.denied') return PRIORITIES.critical
+  if (eventClass === 'job.completed' || eventClass === 'release.gate' || eventClass === 'mission.stage' || eventClass === 'progression.level_up' || eventClass === 'validation') {
     return PRIORITIES.completed
   }
-  if (eventClass === 'job.delegated' || eventClass === 'message.delivered' || eventClass === 'message.seen' || eventClass === 'message.answered') {
+  if (eventClass === 'job.delegated' || eventClass === 'message.delivered' || eventClass === 'message.seen' || eventClass === 'message.answered' || eventClass === 'handoff.prepared') {
     return PRIORITIES.communication
   }
   if (eventClass === 'ambient.decor') return PRIORITIES.ambient
@@ -195,6 +225,25 @@ export function classifyRuntimeEvent(ev = {}) {
   }
   if (type === 'progression.level_up') {
     return { eventClass: 'progression.level_up', targetKey: targetAgent || targetRole || 'agent', ...base }
+  }
+  if (type === 'stage.timing') {
+    const stage = String(ev.stage || '')
+    // `validation` ist die eigene Abnahme-Klasse; alle anderen Stufen bleiben
+    // `stage.timing`, damit die Spur nicht in sieben Einzelklassen zerfaellt.
+    const eventClass = stage === 'validation' ? 'validation' : 'stage.timing'
+    return { eventClass, targetKey: targetAgent || targetRole || base.jobId || stage || 'runtime', ...base }
+  }
+  if (type === 'capability.resolved') {
+    return { eventClass: 'capability.resolved', targetKey: targetAgent || targetRole || base.jobId || 'runtime', ...base }
+  }
+  if (type === 'capability.denied') {
+    return { eventClass: 'capability.denied', targetKey: targetAgent || targetRole || base.jobId || ev.tool || 'runtime', ...base }
+  }
+  if (type === 'handoff.prepared') {
+    return { eventClass: 'handoff.prepared', targetKey: targetAgent || targetRole || base.jobId || 'runtime', ...base }
+  }
+  if (type === 'validation') {
+    return { eventClass: 'validation', targetKey: targetAgent || targetRole || base.jobId || 'runtime', ...base }
   }
   if (type === 'ambient.decor') {
     return { eventClass: 'ambient.decor', targetKey: targetRole || 'studio', ...base }
@@ -449,6 +498,9 @@ export function createAnimationScheduler({
 
   const enqueueEvent = (ev) => {
     if (!ev) return null
+    // Replay ist Zustellung, keine neue Handlung. Der Filter sitzt hier und
+    // nicht nur im Boot-Code, damit keine zweite UI ihn vergessen kann.
+    if (ev.replay === true) return null
     return enqueue(classifyRuntimeEvent(ev))
   }
 

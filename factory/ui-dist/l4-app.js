@@ -14260,6 +14260,7 @@ function hn({ store: e, stageBridge: t }) {
 				renderItem: (e) => /* @__PURE__ */ (0, z.jsxs)("div", {
 					className: "ev" + (e._fresh ? " fresh" : ""),
 					"data-kind": We(e.type),
+					"data-event-id": e.id == null ? void 0 : String(e.id),
 					children: [
 						/* @__PURE__ */ (0, z.jsx)("span", {
 							className: "t",

@@ -5,14 +5,12 @@ import { readdirSync } from 'node:fs'
 import {
   config,
   ROOT,
-  WAREHOUSE,
   nowIso,
   newId,
-  readJson,
 } from './store.mjs'
 import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from './db.mjs'
 import { trace } from './trace.mjs'
-import { emitEvent } from './events/emit.mjs'
+import { emitEvent, emitStage } from './events/emit.mjs'
 import { raiseEscalation } from './escalations.mjs'
 import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
 import { chat } from './llm.mjs'
@@ -28,7 +26,7 @@ import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './r
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
 import { recordTurnIdentity } from './identities.mjs'
 import { recordGuildTurn } from './guild.mjs'
-import { boardDigest, routeUserPrompt, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
+import { boardDigest, routeUserPrompt, routeUserPromptParts, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
 import { ensureAgent, agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from './agent-repo.mjs'
 import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 import { boundWorkspace, sessionDigest, digestTracePayload, recordSessionNote, getSession } from './session-repo.mjs'
@@ -36,6 +34,7 @@ import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
 import { extractContract, extractContractResult, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
+import { contractFailureContext, loadContractCatalog } from './domain/project-contract.mjs'
 import { enqueueBatch, enqueue, configureJobQueue } from './job-queue.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
 import { transition } from './domain/transitions.mjs'
@@ -49,8 +48,6 @@ export { enqueueBatch, enqueue } from './job-queue.mjs'
 // Die Einreihung liegt in job-queue.mjs; der Worker-Pool bleibt hier. Diese
 // Hooks sind die einzige Verbindung zurueck, deshalb kein Zyklus.
 configureJobQueue({ pump, runId: () => state.runId, dynamicRoles: () => state.dynamicRoles })
-
-const CONTRACT_FILE = path.join(WAREHOUSE, 'contracts', 'output.json')
 
 const state = {
   contractSchema: null,
@@ -71,7 +68,7 @@ import { planSystemPrompt } from './weighting.mjs'
 import { JOB_EXIT, exitForError } from './job-exit.mjs'
 import { planContextRecovery } from './context-recovery.mjs'
 import {
-  delegationReport, resumeNote, wakeParent, maxDelegationRounds, markManagerIdle,
+  delegationHandoff, renderHandoff, resumeNote, wakeParent, maxDelegationRounds, markManagerIdle,
   inboxRows, inboxNote, inboxTextFrom, consumeInbox, childFailureReason,
   wakesManager, configureManager,
 } from './orchestrator/manager.mjs'
@@ -92,11 +89,9 @@ configureApi(state)
 export async function init() {
   const broken = integrity()
   if (broken) throw new Error(`Datenbank beschaedigt (${DB_FILE}): ${broken}`)
-  state.contractSchema = await readJson(CONTRACT_FILE, {
-    allowedStatus: [],
-    rolesWithFindings: [],
-    verdicts: [],
-  })
+  // Der Factory-Katalog ist der Fallback des Adapters, kein eigener zweiter
+  // Ladepfad. Projekt-Contracts werden pro Workspace erkannt und validiert.
+  state.contractSchema = loadContractCatalog(ROOT).catalog
   state.startedAt = nowIso()
   state.roleModes = Object.fromEntries(all('SELECT role, mode FROM role_modes').map((r) => [r.role, r.mode]))
   state.dynamicRoles = Object.fromEntries(all('SELECT role, prompt FROM role_extra').map((r) => [r.role, r.prompt]))
@@ -247,12 +242,33 @@ async function runJob(job) {
   let roleDef
   let agent = null
   let workspace = null
+  let contractContext
   try {
     // Die Session-Bindung wurde beim Enqueue validiert; hier wird sie erneut
     // aufgeloest, damit ein entfernter Mount nicht still auf /project faellt.
     workspace = job.workspace ? getWorkspace(job.workspace) : null
     job.workspaceRoot = workspace?.root || ROOT
     job.workspaceReadOnly = workspace?.readOnly === true
+    // Projekt-Contract aus dem tatsaechlichen Workspace, nicht aus dem
+    // Factory-Installationsverzeichnis. Ein ungueltiger Projektvertrag wird
+    // als Contract-Fehler sichtbar; er darf nicht still auf den Fallback
+    // zurueckfallen und den Job mit einer falschen Abnahme beenden.
+    try {
+      contractContext = loadContractCatalog(job.workspaceRoot)
+    } catch (error) {
+      // Die Fehlerquelle ist der Projektvertrag, nicht der Factory-Fallback.
+      // Der gemeinsame Helper haelt Quelle, angeforderte Schema-Version und
+      // Fehlercode auch fuer `contract_resolve` zusammen.
+      contractContext = contractFailureContext(error, state.contractSchema)
+      await trace('contract.resolve_error', {
+        jobId: job.id,
+        role: job.role,
+        workspace: job.workspace || null,
+        source: error.source || null,
+        code: error.code || null,
+        fehler: error.message,
+      })
+    }
     roleDef = await loadRole(job.role, mode, state.dynamicRoles)
     // Ein Resume gehoert zu derselben Manager-Instanz. Nicht irgendeinen
     // anderen idle Agenten der Rolle greifen, sonst wechselt der Manager
@@ -538,7 +554,10 @@ async function runJob(job) {
   const systemContent = `${systemPlan.text}\n\n${skillMetadataGuard}`
   const systemBytes = Buffer.byteLength(systemContent, 'utf8')
   const promptLimit = Math.max(512, hardLimit - systemBytes)
-  const basePrompt = routeUserPrompt(job, '')
+  // Board-/Thread-Kontext einmal bauen; der Session-Digest wird spaeter in
+  // dieselbe Parts-Liste eingesetzt. Kein zweiter DB-Aufbau pro Job.
+  const promptParts = routeUserPromptParts(job)
+  const basePrompt = routeUserPrompt(job, '', promptParts)
   const available = Math.max(0, promptLimit - Buffer.byteLength(basePrompt, 'utf8') - 64)
   // Der Digest wird pro Turn gegen das Modell-Input-Budget gekappt, ohne das
   // persistente Session-Budget zu zerkleinern. Ein kurzer Fallback auf ein
@@ -584,11 +603,16 @@ async function runJob(job) {
       })
     }
   }
-  const baseUserPrompt = routeUserPrompt(job, session?.text || '')
+  const promptStarted = performance.now()
+  const baseUserPrompt = routeUserPrompt(job, session?.text || '', promptParts)
   const combinedUserPrompt = skillInjection.injectedText
     ? `${baseUserPrompt}\n\n${skillInjection.injectedText}`
     : baseUserPrompt
   const prompt = fitPromptText(combinedUserPrompt, promptLimit)
+  emitStage('prompt_build', performance.now() - promptStarted, {
+    jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+    extra: { bytes: prompt.bytes, limit: promptLimit },
+  })
   // Resume-Bericht und Nutzernachrichten liegen im selben Budget. Frueher lief
   // die Overflow-Pruefung davor und der Bericht kam ungeprueft obendrauf.
   const remaining = Math.max(0, hardLimit - systemBytes - prompt.bytes)
@@ -606,11 +630,34 @@ async function runJob(job) {
     : null
   const inboxBytes = Buffer.byteLength(inboxFitted?.text || '', 'utf8')
   const reportBudget = Math.max(0, remaining - inboxBytes - 900)
+  // Der Handoff-Envelope entsteht fuer jede Manager-Runde, nicht erst im
+  // Resume-Fall: die Stufe ist damit auch im ersten Lauf messbar, und der
+  // Envelope ist die Quelle, aus der resumeNote() spaeter rendert.
+  let handoffBundle = null
+  if (MANAGER_ROLES.has(job.role)) {
+    const handoffStarted = performance.now()
+    handoffBundle = delegationHandoff(job.id, Math.max(0, reportBudget))
+    emitStage('handoff', performance.now() - handoffStarted, {
+      jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+      extra: { entries: handoffBundle.entries.length, omitted: handoffBundle.omitted.length, version: handoffBundle.version },
+    })
+  }
   let resumeText = null
   if (previousWait) {
     if (reportBudget > 400) {
+      // Der Handoff entsteht strukturiert in der Runtime und wird erst hier
+      // fuer den Prompt gerendert. Derselbe Envelope traegt Status, Version,
+      // Referenz und Evidenz; der Text ist Darstellung, keine Quelle.
+      const handoff = handoffBundle || delegationHandoff(job.id, reportBudget)
+      emitEvent('handoff.prepared', {
+        jobId: job.id,
+        version: handoff.version,
+        entries: handoff.entries.length,
+        omitted: handoff.omitted.length,
+        refs: handoff.entries.map((entry) => entry.resultRef),
+      }, { correlationId: job.mission_id || job.id })
       resumeText = fitPromptText(
-        resumeNote(Number(previousWait.rounds) || 0, delegationReport(job.id, reportBudget), missionCtx),
+        resumeNote(Number(previousWait.rounds) || 0, renderHandoff(handoff), missionCtx),
         reportBudget,
       ).text
     } else if (remaining > 200) {
@@ -688,6 +735,7 @@ async function runJob(job) {
 
   for (let attempt = 0; attempt <= Number(config.contractRetries || 1); attempt++) {
     let response
+    const providerStarted = performance.now()
     try {
       response = await chat({
       config,
@@ -701,6 +749,7 @@ async function runJob(job) {
       limitRpm: Number(config.rpmLimit || 40),
       role: job.role,
       jobId: job.id,
+      contract: job.contract || null,
       sessionId: job.sessionId || null,
       workspaceRoot: job.workspaceRoot || ROOT,
       workspaceName: job.workspace || null,
@@ -754,17 +803,38 @@ async function runJob(job) {
       throw error
     }
     result = response
+    emitStage('provider_call', performance.now() - providerStarted, {
+      jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+      extra: { provider: providerId, model: job.model || null },
+    })
     // Erst jetzt ist die Nachricht wirklich zugestellt: ein Modellaufruf hat
     // stattgefunden und der Prompt enthielt sie.
     if (inboxPendingRows.length) consumeInbox(inboxPendingRows)
     const extracted = extractContractResult(response.content)
     contract = extracted.contract
     const parseProblem = extracted.problem
-    const normalized = normalizeContract(contract, state.contractSchema)
+    const resolveStarted = performance.now()
+    const normalized = normalizeContract(contract, contractContext.catalog)
+    emitStage('contract_resolve', performance.now() - resolveStarted, {
+      jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+      extra: {
+        felder: normalized.length,
+        contractVersion: contract?.version ?? null,
+        source: contractContext.source,
+        schemaVersion: contractContext.schemaVersion,
+        fallback: contractContext.fallback,
+        resolveError: contractContext.error || null,
+      },
+    })
     if (normalized.length) {
       await trace('job.contract_normalized', { jobId: job.id, role: job.role, felder: normalized })
     }
-    contractError = parseProblem || validateContract(state.contractSchema, job.role, contract, agentStatuses())
+    const validateStarted = performance.now()
+    contractError = parseProblem || contractContext.error || validateContract(contractContext.catalog, job.role, contract, agentStatuses())
+    emitStage('validation', performance.now() - validateStarted, {
+      jobId: job.id, sessionId: job.sessionId || null, role: job.role,
+      extra: { ok: !contractError, problem: contractError || null },
+    })
     // Ein Manager, der ohne jeden Kind-Job "complete" meldet, hat nicht
     // orchestriert. Das ist ein Contract-Fehler und wird im selben Loop
     // korrigiert, nicht erst nach dem letzten Versuch entdeckt.
@@ -1132,7 +1202,7 @@ async function pump() {
     configured: config.workers ?? 3,
     freeSlots: capacity.freeSlots,
     keyCount: capacity.keyCount,
-    load: os.loadavg()[0],
+    load: config.workerLoadCap === false ? 0 : os.loadavg()[0],
     cpus: os.cpus().length,
   })
   const whitelist = Array.isArray(config.workerRoles) && config.workerRoles.length ? config.workerRoles : null
@@ -1223,6 +1293,10 @@ async function pump() {
       // queued und kommt im naechsten Takt dran — kein Exit 3.
       if (!acquireWorkspaceLock(row, { ttlMs: LEASE_MS })) continue
     // Zwei pump()-Aufrufe duerfen denselben Job nicht doppelt starten.
+    const queuedAt = Date.parse(row.queued_at || row.created_at || '')
+    if (Number.isFinite(queuedAt)) {
+      emitStage('queue_wait', Date.now() - queuedAt, { jobId: row.id, sessionId: row.session_id, extra: { role: row.role } })
+    }
     const claimed = transition(row.id, 'claim', { started_at: nowIso() }, { expectState: 'queued' })
     if (!claimed.changed) { releaseWorkspaceLock(row.id); continue }
     // Die Frist beginnt mit dem Claim, nicht mit dem ersten Modellaufruf: ein

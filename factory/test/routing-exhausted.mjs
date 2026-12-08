@@ -52,6 +52,11 @@ const env = {
   AGNES_API_KEY: '',
   AGNES_API_KEYS: '',
 }
+// Deployment-Aliase (`Agnes`, `Nvidia`) gehoeren nicht in einen Testlauf:
+// sonst haengt der Fall "keine Schluessel" an der Umgebung des Ausfuehrers und
+// endet als echter 401 statt als Kapazitaetsgrenze.
+delete env.Agnes
+delete env.Nvidia
 delete env.FACTORY_MODEL
 delete env.FACTORY_BASE_URL
 delete env.FACTORY_API_KEY

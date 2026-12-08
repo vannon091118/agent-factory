@@ -65,9 +65,12 @@
     "test:weights": "node factory/test/weights.mjs",
     "weights:report": "node factory/report-weights.mjs",
     "benchmark:weights": "node factory/benchmark-weights.mjs",
+    "benchmark:prompt": "node factory/benchmark-prompt.mjs",
+    "benchmark:stages": "node factory/benchmark-stages.mjs",
     "test:hooks": "node factory/test/hooks.mjs",
     "test:sessions": "node factory/test/capabilities.mjs && node factory/test/sessions.mjs && node factory/test/session-api.mjs",
     "test:progression": "node factory/test/progression.mjs",
+    "test:reasoning": "node factory/test/reasoning.mjs",
     "test:guild": "node factory/test/guild.mjs",
     "test:skills-specialization": "node factory/test/skills-specialization.mjs",
     "test:hierarchy": "node factory/test/hierarchy.mjs",
@@ -84,7 +87,6 @@
     "test:github": "node factory/test/github-connector.mjs",
     "test:intake": "node factory/test/intake.mjs",
     "test:session-lifecycle": "node factory/test/session-lifecycle.mjs",
-    "test:reasoning": "node factory/test/reasoning.mjs",
     "test:release:local": "node factory/test/release-local.mjs",
     "test:contract:plan": "node factory/test/contract-plan.mjs",
     "test:weights:decay": "node factory/test/weights-decay.mjs",
@@ -92,7 +94,8 @@
     "test:workspaces": "node factory/test/workspace-registry.mjs",
     "test:projection": "node factory/test/projection.mjs",
     "test:performance": "node factory/test/performance.mjs",
-    "test:scheduler": "node factory/test/scheduler.mjs"
+    "test:scheduler": "node factory/test/scheduler.mjs",
+    "benchmark:live": "node factory/benchmark-live.mjs"
   },
   "engines": {
     "node": ">=24.15.0"

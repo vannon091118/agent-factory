@@ -19,7 +19,7 @@ export const TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'read_file',
-      description: 'Liest eine Textdatei im Projekt (max 2 MB). Optional Zeilenfenster: offset ab 1, limit bis 400. Verweigerung: Pfad ausserhalb des Workspaces oder in einem gesperrten Baum (Secrets, .git, Runtime).',
+      description: 'Liest Textdatei (max 2 MB); offset/limit max 400.',
       parameters: {
         type: 'object',
         properties: {
@@ -35,7 +35,7 @@ export const TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'list_dir',
-      description: 'Listet Dateien und Ordner eines Verzeichnisses (max 300 Eintraege, sortiert). Verweigerung: Pfad ausserhalb des Workspaces oder in einem gesperrten Baum.',
+      description: 'Listet Verzeichnis (max 300, sortiert).',
       parameters: {
         type: 'object',
         properties: { path: { type: 'string', description: 'Pfad relativ zum Projektroot' } },
@@ -47,7 +47,7 @@ export const TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'search_code',
-      description: 'Sucht ein Textmuster rekursiv und liefert Pfad:Zeile mit Kontext (max 80 Treffer, Muster mindestens 2 Zeichen). Gesperrte Baeume werden nicht durchsucht; Symlinks nicht verfolgt.',
+      description: 'Sucht rekursiv (max 80 Treffer, Muster ab 2 Zeichen).',
       parameters: {
         type: 'object',
         properties: {
@@ -65,7 +65,7 @@ const WRITE_TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'write_file',
-      description: 'Schreibt eine Textdatei im Projekt (nur Editor, max 1 MB). Pfad relativ zum Projektroot. Verweigerung: fremde Rolle, read-only-Workspace, gesperrter Pfad oder Symlink als Ziel.',
+      description: 'Schreibt Textdatei (nur Editor, max 1 MB).',
       parameters: {
         type: 'object',
         properties: {
@@ -80,7 +80,7 @@ const WRITE_TOOL_DEFS = [
     type: 'function',
     function: {
       name: 'replace_in_file',
-      description: 'Ersetzt einen exakten Textabschnitt in einer Datei (nur Editor). oldString muss wortgleich vorkommen; bei mehr als einem Vorkommen ohne replaceAll wird abgelehnt. Verweigerung: fremde Rolle, read-only-Workspace, gesperrter Pfad, Symlink.',
+      description: 'Ersetzt exakten Text (nur Editor); oldString muss eindeutig sein.',
       parameters: {
         type: 'object',
         properties: {
@@ -99,7 +99,7 @@ const TEST_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'run_test',
-    description: 'Fuehrt nach Freigabe test-exec genau eine erlaubte Node-Pruefung aus: node-check (Syntax) oder node-test (Sandbox, Datei unter test/). Kein Shell, keine beliebigen Kommandos. Verweigerung: nur test-agent, nur mit test-exec-Freigabe, nur diese zwei Suites.',
+    description: 'Fuehrt node-check/node-test nach test-exec-Freigabe aus.',
     parameters: {
       type: 'object',
       properties: {
@@ -115,7 +115,7 @@ const RELEASE_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'release_job',
-    description: 'Gibt ein direktes Kind explizit frei (test-exec fuer test-agent, edit fuer die Schreibrolle oder test). Nur aktive Kinder derselben Session. Verweigerung: fremder Scope, falsche Rolle fuer den Scope, nicht-aktives oder fremdes Kind.',
+    description: 'Gibt direktes Kind frei (test-exec/edit/test).',
     parameters: {
       type: 'object',
       properties: {
@@ -132,7 +132,7 @@ const REPAIR_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'repair_job',
-    description: 'Legt fuer ein fehlgeschlagenes direktes Kind einen neuen Job mit replaces_job_id an. Kein stiller Retry; der Fehlversuch bleibt sichtbar. Verweigerung: kein direktes Kind, nicht fehlgeschlagen, andere Rolle oder fremde Session.',
+    description: 'Neuer Job fuer fehlgeschlagenes direktes Kind (replaces_job_id).',
     parameters: {
       type: 'object',
       properties: {
@@ -151,7 +151,7 @@ const REPORT_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'report_progress',
-    description: 'Zwischenbericht an den Nutzer, ohne den Job zu beenden. Schreibt in die laufende Mission (falls vorhanden) und sonst ins Forum. Nutze es, sobald ein Kind terminal ist, ein Blocker auftaucht oder du den Scope anpassen musst. kind=blocker ist ein Bericht, keine Eskalation: der Job laeuft weiter.',
+    description: 'Zwischenbericht ohne Job-Ende; kind=blocker eskaliert nicht.',
     parameters: {
       type: 'object',
       properties: {
@@ -169,7 +169,7 @@ const READ_NOTE_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'read_session_note',
-    description: 'Liest eine Session-Notiz vollstaendig, auch wenn sie aus dem Digest verdraengt und archiviert wurde. Mit offset/limit zeichenweise nachladbar (limit 500-20000, Default 4000). Verweigerung: Notiz unbekannt, keine Session am aufrufenden Job oder Notiz aus einer fremden Session.',
+    description: 'Liest Session-Notiz; offset/limit 500-20000.',
     parameters: {
       type: 'object',
       properties: {
@@ -188,7 +188,7 @@ const READ_RESULT_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'read_job_result',
-    description: 'Liest das vollstaendige Ergebnis eines Jobs im eigenen Auftragsbaum (bis 32 Ebenen, nicht nur direkte Kinder) statt der Vorschau. Mit offset/limit zeichenweise nachladbar (limit 500-20000, Default 12000). Verweigerung: Job unbekannt, kein Parent-Kontext oder Job ausserhalb des eigenen Auftragsbaums.',
+    description: 'Liest volles Job-Ergebnis (max 32 Ebenen).',
     parameters: {
       type: 'object',
       properties: {
@@ -201,13 +201,98 @@ const READ_RESULT_TOOL_DEF = {
   },
 }
 
+
+// ---------------------------------------------------------------------------
+// Capability-Resolver: Rolle + Phase + Contract -> erlaubte Werkzeugnamen.
+//
+// Eine Quelle fuer Prompt-Auswahl und serverseitige Pruefung. Die Rueckgabe
+// ist deterministisch (sortierte Namen), damit derselbe Eingang immer dieselbe
+// Menge ergibt. Der Contract selbst wandert nur als `contractVersion` durch;
+// seine Struktur bleibt Sache des Contract-Pfads (Runtime-Envelope getrennt).
+export const CAPABILITY_PHASES = ['plan', 'work', 'review']
+
+export const TOOL_CAPABILITY = {
+  read_file: 'read',
+  list_dir: 'read',
+  search_code: 'read',
+  read_session_note: 'read',
+  read_job_result: 'read',
+  write_file: 'write',
+  replace_in_file: 'write',
+  run_test: 'test',
+  dispatch_job: 'delegate',
+  dispatch_jobs: 'delegate',
+  release_job: 'delegate',
+  repair_job: 'delegate',
+  report_progress: 'delegate',
+  factory_tool: 'delegate',
+}
+
+// Phase schneidet, sie erweitert nicht: was die Rolle nicht hat, gibt keine
+// Phase dazu. `plan` heisst lesen und delegieren; `review` heisst lesen,
+// pruefen, berichten; Schreiben gibt es nur in `work`.
+const PHASE_CAPABILITIES = {
+  plan: ['read', 'delegate'],
+  work: ['read', 'write', 'test', 'delegate'],
+  review: ['read', 'test', 'delegate'],
+}
+
+const PLAN_STATUSES = new Set(['plan', 'planning', 'planned', 'draft'])
+const REVIEW_STATUSES = new Set(['review', 'reviewing', 'validated', 'verified', 'complete'])
+
+export function phaseForContract(contract) {
+  if (!contract || typeof contract !== 'object') return 'work'
+  const explicit = String(contract.phase || '').toLowerCase()
+  if (CAPABILITY_PHASES.includes(explicit)) return explicit
+  const status = String(contract.status || '').toLowerCase()
+  if (PLAN_STATUSES.has(status)) return 'plan'
+  if (REVIEW_STATUSES.has(status)) return 'review'
+  return 'work'
+}
+
+export function roleCapabilities(role = '') {
+  const roleName = String(role).toLowerCase()
+  const caps = new Set(['read'])
+  if (WRITE_ROLES.has(roleName)) caps.add('write')
+  if (roleName === 'test-agent') caps.add('test')
+  if (MANAGER_ROLES.has(roleName)) caps.add('delegate')
+  return caps
+}
+
+export function resolveCapabilities({ role = '', phase = null, contract = null } = {}) {
+  const resolvedPhase = CAPABILITY_PHASES.includes(String(phase || '').toLowerCase())
+    ? String(phase).toLowerCase()
+    : phaseForContract(contract)
+  const roleGranted = roleCapabilities(role)
+  const phaseGranted = PHASE_CAPABILITIES[resolvedPhase]
+  const capabilities = [...roleGranted].filter((cap) => phaseGranted.includes(cap)).sort()
+  const tools = Object.entries(TOOL_CAPABILITY)
+    .filter(([, cap]) => capabilities.includes(cap))
+    .map(([name]) => name)
+    .sort()
+  return {
+    role: String(role).toLowerCase(),
+    phase: resolvedPhase,
+    capabilities,
+    tools,
+    contractVersion: contract && typeof contract === 'object' ? (contract.version ?? null) : null,
+    reason: `rolle=${String(role).toLowerCase() || '-'};phase=${resolvedPhase}`,
+  }
+}
+
+export function toolDefsFor(role = '', options = {}) {
+  const allowed = new Set(resolveCapabilities({ role, ...options }).tools)
+  const all = buildToolDefs(role)
+  return all.filter((def) => allowed.has(def.function?.name))
+}
+
 // Die eine interne Fassade. Terminal ist darin kein Freifahrtschein: die
 // Ausfuehrung prueft eine persistierte Nutzerfreigabe (factory-tool.mjs).
 const FACTORY_TOOL_DEF = {
   type: 'function',
   function: {
     name: 'factory_tool',
-    description: 'Interne Factory-Werkzeugfassade fuer Manager. Aktionen: workspace/permissions lesen, request_permission und request_contract_change beantragen, run_command nur mit sichtbarer Nutzerfreigabe ausfuehren. Veroeffentlichung (git commit/push/merge, gh pr) ist gesperrt und gehoert in den Release-Service. Nutze verstaendliche Sprache; technische Details bleiben in den Feldern.',
+    description: 'Manager-Fassade: permissions/request/run_command mit Freigabe; git/gh gesperrt.',
     parameters: {
       type: 'object',
       properties: {
@@ -224,7 +309,7 @@ const FACTORY_TOOL_DEF = {
   },
 }
 
-export function toolDefsFor(role = '') {
+function buildToolDefs(role = '') {
   const roleName = String(role).toLowerCase()
   const defs = WRITE_ROLES.has(roleName) ? [...TOOL_DEFS, ...WRITE_TOOL_DEFS] : [...TOOL_DEFS]
   // Jede Rolle darf nachlesen, was aus ihrem Digest gefallen ist — nicht nur
@@ -236,7 +321,7 @@ export function toolDefsFor(role = '') {
       type: 'function',
       function: {
         name: 'dispatch_job',
-        description: `Legt einen untergeordneten Job in derselben Session an. Erlaubte direkte Rollen: ${HIERARCHY[roleName].join(', ')}. Jeder Auftrag braucht Ziel, Scope und pruefbare Abnahme. Nur delegieren, nicht selbst implementieren. Verweigerung: Rolle nicht direkt untergeordnet, Parent terminal oder abgebrochen, Session fehlt.`,
+        description: `Legt direkten Kind-Job an; Rollen: ${HIERARCHY[roleName].join(', ')}. Ziel, Scope, Abnahme noetig.`,
         parameters: JOB_INPUT_SCHEMA,
       },
     })
@@ -244,7 +329,7 @@ export function toolDefsFor(role = '') {
       type: 'function',
       function: {
         name: 'dispatch_jobs',
-        description: `Legt 1-12 untergeordnete Jobs atomar in derselben Session an. Erlaubte direkte Rollen: ${HIERARCHY[roleName].join(', ')}. Teile grosse Arbeit in Wellen statt in einen Riesenbatch: erst 3-6 unabhaengige Kinder mit je einem pruefbaren Ergebnis, Rest nach deren Abschluss. Ein ungueltiger Eintrag weist den ganzen Batch ab; nur delegieren, nicht selbst implementieren. Verweigerung: mehr als 12, Rolle nicht direkt untergeordnet, Parent terminal/abgebrochen, Session fehlt.`,
+        description: `Legt 1-12 Kind-Jobs atomar an; Rollen: ${HIERARCHY[roleName].join(', ')}.`,
         parameters: {
           type: 'object',
           properties: {
@@ -267,4 +352,14 @@ export function toolDefsFor(role = '') {
     defs.push(FACTORY_TOOL_DEF)
   }
   return defs
+}
+
+// Contract kommt als Objekt oder als JSON-String aus der Job-Zeile. Ein
+// kaputter String ist kein Grund fuer einen Deny: dann gilt die Rolle ohne
+// Contract-Phase (Work). Die Struktur bleibt beim Contract-Pfad, hier wird
+// nur `version`/`status`/`phase` gelesen.
+export function contractOrNull(raw) {
+  if (!raw) return null
+  if (typeof raw === 'object') return raw
+  try { return JSON.parse(raw) } catch { return null }
 }

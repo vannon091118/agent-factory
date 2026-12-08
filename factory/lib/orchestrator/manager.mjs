@@ -25,32 +25,63 @@ export function configureManager(next = {}) {
 
 // Nur terminale Kinder duerfen in den Resume-Prompt. Ein laufendes Kind ist
 // kein Ergebnis; der Manager bleibt dann weiter im Wartezustand.
-export function delegationReport(jobId, budget = 8000) {
-  const rows = directChildren(jobId).filter((row) => !['queued', 'running', 'waiting'].includes(row.state))
-  if (!rows.length) return '- keine terminalen Kind-Jobs'
-  const parts = []
+// Version des Uebergabe-Envelopes. Der Envelope ist Runtime-Sache und
+// projektunabhaengig; was in `result` steht, bleibt Sache von Contract und
+// Kind-Job. Aenderungen an Feldern hier ziehen eine neue Version nach sich.
+export const HANDOFF_VERSION = 1
+
+export function buildHandoff(jobId, rows = [], budget = 8000) {
+  const entries = []
   const omitted = []
   let total = 0
   for (const row of rows) {
     let contract = null
     try { contract = JSON.parse(row.contract || 'null') } catch {}
     const summary = String(contract?.summary || '').trim()
-    const body = String(row.result_preview || summary || '(kein Ergebnis)').trim()
-    const text = `[${row.role}] ${row.id} · ${row.state}/${row.status || '-'} · exit ${row.exit ?? '-'}\n${body.slice(0, 1600)}`
-    // Frueher: break bei 8000. Ab dem sechsten Kind fehlten dem Manager
-    // Ergebnisse ersatzlos, und der Bericht sah vollstaendig aus. Jetzt wird
-    // jedes ausgelassene Kind benannt und bleibt per read_job_result ladbar.
+    const body = String(row.result_preview || summary || '').trim()
+    // Der Envelope traegt die Daten, aus denen der Text entsteht: Referenz,
+    // Status, Contract-Version, Evidenz. `clipped` sagt ehrlich, dass der
+    // Volltext nur per read_job_result kommt.
+    const entry = {
+      jobId: row.id,
+      role: row.role,
+      state: row.state,
+      status: row.status ?? null,
+      exit: row.exit ?? null,
+      contractVersion: contract?.version ?? null,
+      resultRef: `job:${row.id}`,
+      evidence: Array.isArray(contract?.evidence) ? contract.evidence : [],
+      result: body.slice(0, 1600),
+      clipped: body.length > 1600,
+    }
+    const text = `[${row.role}] ${row.id} · ${row.state}/${row.status || '-'} · exit ${row.exit ?? '-'}\n${entry.result}`
     if (total + text.length > budget) {
       omitted.push(`${row.role}:${row.id}/${row.state}`)
       continue
     }
-    parts.push(text)
+    entry.inPrompt = true
+    entries.push(entry)
     total += text.length
   }
-  if (omitted.length) {
-    parts.push(`[${omitted.length} WEITERE ERGEBNISSE NICHT IM PROMPT: ${omitted.join(', ')} — vollstaendig per read_job_result abrufbar. Als offen behandeln, nicht als erledigt.]`)
+  return { version: HANDOFF_VERSION, parentId: jobId, entries, omitted }
+}
+
+export function renderHandoff(bundle) {
+  if (!bundle?.entries?.length && !bundle?.omitted?.length) return '- keine terminalen Kind-Jobs'
+  const parts = bundle.entries.map((entry) => `[${entry.role}] ${entry.jobId} · ${entry.state}/${entry.status || '-'} · exit ${entry.exit ?? '-'}\n${entry.result}`)
+  if (bundle.omitted?.length) {
+    parts.push(`[${bundle.omitted.length} WEITERE ERGEBNISSE NICHT IM PROMPT: ${bundle.omitted.join(', ')} — vollstaendig per read_job_result abrufbar. Als offen behandeln, nicht als erledigt.]`)
   }
   return parts.join('\n\n')
+}
+
+export function delegationHandoff(jobId, budget = 8000) {
+  const rows = directChildren(jobId).filter((row) => !['queued', 'running', 'waiting'].includes(row.state))
+  return buildHandoff(jobId, rows, budget)
+}
+
+export function delegationReport(jobId, budget = 8000) {
+  return renderHandoff(delegationHandoff(jobId, budget))
 }
 
 export function resumeNote(round, report, context = null) {
