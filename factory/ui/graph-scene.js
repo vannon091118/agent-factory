@@ -1,7 +1,8 @@
 // Szene der Graph-Ansicht: baut die SVG-Teile als reine Funktionen. Kein
 // Zustand, kein DOM — die Komposition in graph.js entscheidet, was gezeichnet
 // wird, und reicht Daten hinein. Markup, Klassen und Texte sind unveraendert.
-import { glyphFor, identity, roleBadgeIconMarkup } from '/ui/characters.js'
+import { glyphFor, identity } from '/ui/characters.js'
+import { assignPortraits, portraitById } from '/ui/cast.js'
 import { nodeStatus } from '/ui/scene.js'
 import { esc } from '/ui/core.js'
 import { fmtNum } from '/ui/format.js'
@@ -32,10 +33,8 @@ export function ownerPlate({ dy, mainPosts, currentJob }) {
     '<circle cx="86" cy="' + dy + '" r="34" fill="hsl(74 55% 12%)" stroke="hsl(74 70% 42%)" stroke-width="1.2"/>' +
     '<circle class="ring" cx="86" cy="' + dy + '" r="44" stroke="hsl(74 70% 55%)"/>' +
     '<text class="glyph" x="86" y="' + (dy + 4) + '" text-anchor="middle" fill="hsl(74 70% 80%)">OWN</text>' +
-    '<g class="role-badge-icon" transform="translate(60,' + (dy + 22) + ')">' +
-      '<circle cx="0" cy="0" r="9.5" fill="#1b140f" stroke="hsl(74 70% 55%)" stroke-width="1.4"/>' +
-      roleBadgeIconMarkup('orchestrator', 'hsl(74 70% 78%)') +
-    '</g>' +
+    '<defs><clipPath id="clip-owner"><circle cx="86" cy="' + dy + '" r="34"/></clipPath></defs>' +
+    '<image class="portrait" href="' + portraitById('vannon') + '" x="52" y="' + (dy - 34) + '" width="68" height="68" preserveAspectRatio="xMidYMid slice" clip-path="url(#clip-owner)"/>' +
     '<rect class="plate" x="10" y="' + (dy + 44) + '" width="152" height="52" rx="10"/>' +
     '<text class="plate-name" x="86" y="' + (dy + 62) + '" text-anchor="middle">orchestrator</text>' +
     '<text class="plate-role" x="86" y="' + (dy + 76) + '" text-anchor="middle">main · ' + mainPosts + ' beiträge</text>' +
@@ -172,11 +171,15 @@ export function renderAgentSkillStrip({ x, y, skillPool, activationMap = new Map
 
 export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningRoles, pingState, upEst, upTok, stroke, dur, dx, dy, progression = null, recentEvents = [] }) {
   const parts = []
+  // Ein Gesicht pro Instanz, nicht pro Rolle. Die Zuweisung laeuft ueber alle
+  // sichtbaren Knoten und ist bei gleicher Menge stabil; bei Kollision rueckt
+  // die ID auf den naechsten freien Poolplatz.
+  const portraits = assignPortraits(nodes.map((node) => ({ id: node.id, role: node.role })))
   nodes.forEach((agent) => {
     const role = agent.role
     // Kuro/Aoi sind Namen, keine zweite Knotenfarbe: der Tooltip nennt sie,
     // das sichtbare Label bleibt die Rolle. Zwei Instanzen teilen den Namen.
-    const person = identity(role)
+    const person = identity(role, portraits.get(String(agent.id)))
     const p = posOf.get(agent.id)
     const x = p.x, y = p.y
     // Der Zustand kommt aus scene.js: Buehne, Effektebene und Teamleiste
@@ -239,10 +242,6 @@ export function agentNodes({ nodes, posOf, view, currentJob, jobs, now, runningR
       '<text class="glyph" aria-hidden="true" x="' + x + '" y="' + (y + 4) + '" text-anchor="middle" fill="' + ring + '">' + esc(glyphFor(role)) + '</text>' +
       '<image class="portrait" href="' + person.portrait + '" x="' + (x - 30) + '" y="' + (y - 30) + '" width="60" height="60" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + clip + ')"/>' +
       '<circle class="ring" cx="' + x + '" cy="' + y + '" r="38" stroke="' + ring + '"/>' +
-      '<g class="role-badge-icon" transform="translate(' + (x - 25) + ',' + (y + 22) + ')">' +
-        '<circle cx="0" cy="0" r="9.5" fill="#1b140f" stroke="' + ring + '" stroke-width="1.4"/>' +
-        roleBadgeIconMarkup(role, ring) +
-      '</g>' +
       '<rect class="plate" x="' + (x - 76) + '" y="' + (y + 44) + '" width="152" height="52" rx="10"/>' +
       '<text class="plate-name" x="' + x + '" y="' + (y + 62) + '" text-anchor="middle">' + esc(doppelt ? person.name + ' · ' + agent.id.slice(-3) : person.name) + '</text>' +
       '<text class="plate-role" x="' + x + '" y="' + (y + 76) + '" text-anchor="middle">' + esc(role + (agent.owner && agent.owner !== 'main' ? ' · ' + agent.owner : '') + (agent.state === 'declared' ? ' · deklariert' : '')) + '</text>' +

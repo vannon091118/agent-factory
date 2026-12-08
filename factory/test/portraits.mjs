@@ -1,0 +1,134 @@
+// Prueft den Portrait-Pool, nicht die Bilder selbst: Abdeckung der Rollen,
+// Dateien vorhanden, und die Zusage, dass zwoelf Agenten zwoelf Gesichter
+// bekommen — auch wenn zwei dieselbe Rolle tragen.
+import { existsSync, readFileSync, statSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const UI_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui')
+// cast.js ist ein Browser-Modul ohne Imports; als data-URL geladen, egal ob das
+// Paket CJS oder ESM ist.
+const source = readFileSync(path.join(UI_DIR, 'cast.js'), 'utf8')
+const {
+  POOL,
+  ROLE_PORTRAIT,
+  CORE,
+  CAST,
+  assignPortraits,
+  portraitById,
+  portraitSrc,
+  nameFor,
+  PORTRAIT_MARKS,
+} = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
+const failures = []
+let passes = 0
+
+function ok(name, problems = [], note = '') {
+  if (problems.length === 0) {
+    passes += 1
+    console.log(`PASS  portraits.${name}${note ? ` — ${note}` : ''}`)
+    return
+  }
+  for (const problem of problems) failures.push(`${name}: ${problem}`)
+  console.log(`FAIL  portraits.${name} — ${problems.join('; ')}`)
+}
+
+// 1. Pool-Groesse und Eindeutigkeit ---------------------------------------
+ok('pool_size', POOL.length >= 30 ? [] : [`pool=${POOL.length}`], `${POOL.length} Plaetze`)
+ok('pool_unique', new Set(POOL).size === POOL.length
+  ? [] : [`${POOL.length - new Set(POOL).size} Doppelungen`])
+
+// 2. Jede aktive Rolle hat ein Gesicht ------------------------------------
+const roles = Object.keys(ROLE_PORTRAIT)
+ok('role_count', roles.length >= 28 ? [] : [`rollen=${roles.length}`], `${roles.length} Rollen`)
+ok('role_covered', roles.filter((role) => !POOL.includes(ROLE_PORTRAIT[role])),
+  'jede Rolle zeigt in den Pool')
+ok('core_present', CORE.filter((entry) => !POOL.includes(entry.id)).map((entry) => entry.id))
+ok('cast_nine', CAST.length === 9 ? [] : [`cast=${CAST.length}`], 'neun Teamplaetze')
+
+// 3. Dateien vorhanden und nicht leer -------------------------------------
+const missing = []
+const tiny = []
+for (const id of POOL) {
+  const file = path.join(UI_DIR, `agent-${id}.png`)
+  if (!existsSync(file)) missing.push(id)
+  else if (statSync(file).size < 5000) tiny.push(id)
+}
+ok('files_present', missing, missing.length ? '' : `${POOL.length} PNG`)
+ok('files_not_empty', tiny)
+ok('src_is_flat', POOL.filter((id) => !/^\/ui\/agent-[a-z0-9-]+\.png$/.test(portraitById(id))))
+ok('portraitsrc_role', portraitSrc('orchestrator') === portraitById(ROLE_PORTRAIT.orchestrator)
+  ? [] : ['Rolle und Pool-ID laufen auseinander'])
+
+// 4. Zwoelf Agenten, zwei mit derselben Rolle ------------------------------
+const board = [
+  ['a1', 'orchestrator'], ['a2', 'code-searcher'], ['a3', 'editor'],
+  ['a4', 'basher'], ['a5', 'code-searcher'], ['a6', 'gate'],
+  ['a7', 'static-analyst'], ['a8', 'test-agent'], ['a9', 'harvest'],
+  ['a10', 'synthesize'], ['a11', 'team-lead'], ['a12', 'atomizer'],
+]
+const faces = assignPortraits(board.map(([id, role]) => ({ id, role })))
+ok('board_twelve_unique', new Set(faces.values()).size === 12
+  ? [] : [`${new Set(faces.values()).size}/12`], '12/12 eigene Gesichter')
+ok('board_same_role_differs', faces.get('a2') !== faces.get('a5')
+  ? [] : ['code-searcher traegt zweimal dasselbe Gesicht'])
+ok('board_role_face', faces.get('a1') === 'shinon' && faces.get('a3') === 'lhytaria'
+  ? [] : [faces.get('a1'), faces.get('a3')], 'Rolle traegt ihr eigenes Gesicht')
+
+// 5. Gilde mit dreissig Identitaeten --------------------------------------
+const guild = Array.from({ length: 30 }, (_, index) => [`g${index + 1}`, roles[index % roles.length]])
+const guildFaces = assignPortraits(guild.map(([id, role]) => ({ id, role })))
+ok('guild_thirty_unique', new Set(guildFaces.values()).size === 30
+  ? [] : [`${new Set(guildFaces.values()).size}/30`], '30/30')
+
+// 6. Determinismus und Overflow -------------------------------------------
+const again = assignPortraits(board.map(([id, role]) => ({ id, role })))
+ok('deterministic', board.every(([id]) => again.get(id) === faces.get(id))
+  ? [] : board.filter(([id]) => again.get(id) !== faces.get(id)).map(([id]) => id))
+const overflow = assignPortraits(Array.from({ length: 34 }, (_, index) => ({ id: `o${index}`, role: 'basher' })))
+ok('overflow_degrades', new Set(overflow.values()).size === POOL.length
+  ? [] : [`${new Set(overflow.values()).size}/${POOL.length}`], 'mehr Agenten als Plaetze: Pool voll genutzt')
+
+// 7. Namen bleiben Laufzeit-Identitaeten ----------------------------------
+ok('names_seed', nameFor('orchestrator') === 'Kuro' && nameFor('editor') === 'Yui'
+  ? [] : [nameFor('orchestrator'), nameFor('editor')], 'Kuro/Yui unveraendert')
+
+// 8. Drei Merkmale pro Gesicht --------------------------------------------
+// Die Zusage dieser Runde: keine zwei Gesichter teilen mehr als ein Merkmal.
+// Fantasy-Gattung ja, bekannte Figur nein — der Archetyp ist eine Gattung,
+// kein Eigenname.
+const markIds = Object.keys(PORTRAIT_MARKS)
+ok('marks_cover', POOL.filter((id) => !PORTRAIT_MARKS[id]).map((id) => `fehlt: ${id}`)
+  .concat(markIds.filter((id) => !POOL.includes(id)).map((id) => `verwaist: ${id}`)))
+const badArchetype = markIds.filter((id) => {
+  const value = PORTRAIT_MARKS[id].archetype
+  return typeof value !== 'string' || value.trim().length < 3
+})
+ok('marks_archetype', badArchetype, `${markIds.length} Gattungen`)
+const badCount = markIds.filter((id) => !Array.isArray(PORTRAIT_MARKS[id].marks)
+  || PORTRAIT_MARKS[id].marks.length !== 3
+  || PORTRAIT_MARKS[id].marks.some((mark) => typeof mark !== 'string' || !mark.trim()))
+ok('marks_three', badCount, 'genau drei Merkmale je Gesicht')
+const archetypes = markIds.map((id) => PORTRAIT_MARKS[id].archetype.toLowerCase())
+ok('marks_archetype_unique', archetypes.length === new Set(archetypes).size
+  ? [] : archetypes.filter((value, index) => archetypes.indexOf(value) !== index))
+const triples = markIds.map((id) => [...PORTRAIT_MARKS[id].marks].map((mark) => mark.toLowerCase()).sort().join('|'))
+ok('marks_unique', triples.length === new Set(triples).size
+  ? [] : triples.filter((value, index) => triples.indexOf(value) !== index))
+// Kein Paar darf zwei Merkmale teilen. Ein gemeinsames Motiv (Brille, Kette)
+// ist erlaubt; zwei machen aus zwei Gesichtern eine Variante.
+const collisions = []
+for (let a = 0; a < markIds.length; a += 1) {
+  for (let b = a + 1; b < markIds.length; b += 1) {
+    const left = new Set(PORTRAIT_MARKS[markIds[a]].marks.map((mark) => mark.toLowerCase()))
+    const shared = PORTRAIT_MARKS[markIds[b]].marks.filter((mark) => left.has(mark.toLowerCase()))
+    if (shared.length > 1) collisions.push(`${markIds[a]}/${markIds[b]}: ${shared.join(', ')}`)
+  }
+}
+ok('marks_pairwise', collisions, 'kein Paar teilt mehr als ein Merkmal')
+
+console.log(`\n${failures.length === 0 ? 'Portrait-Pruefungen gruen' : 'Portrait-Pruefungen rot'} · ${passes} PASS, ${failures.length} FAIL`)
+if (failures.length) {
+  for (const failure of failures) console.error(`  · ${failure}`)
+  process.exit(1)
+}

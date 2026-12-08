@@ -1461,13 +1461,6 @@ main {
   0%, 100% { opacity: 0.72; }
   50% { opacity: 1; }
 }
-.role-badge-icon { transform-box: fill-box; transform-origin: center; transition: transform 0.22s ease; animation: role-float 4.6s ease-in-out var(--sway-delay, 0s) infinite; }
-.agent:hover .role-badge-icon,
-.agent.is-hovered .role-badge-icon { transform: scale(1.12); }
-@keyframes role-float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-1.5px); }
-}
 .status-dot-svg.live { animation: dot-live-pulse 1.8s ease-in-out infinite; }
 @keyframes dot-live-pulse {
   0%, 100% { opacity: 1; }
@@ -2918,7 +2911,6 @@ pre {
 [data-quality-tier="not"] .studio-atelier-ring,
 [data-quality-tier="not"] .studio-thermal-shimmer,
 [data-quality-tier="not"] .studio-dust,
-[data-quality-tier="not"] .role-badge-icon,
 [data-quality-tier="not"] .status-dot-svg,
 [data-quality-tier="not"] .core-orbit,
 [data-quality-tier="not"] .mission-step,
@@ -2941,7 +2933,6 @@ pre {
 [data-reduced-motion="true"] .studio-atelier-ring,
 [data-reduced-motion="true"] .studio-thermal-shimmer,
 [data-reduced-motion="true"] .studio-dust,
-[data-reduced-motion="true"] .role-badge-icon,
 [data-reduced-motion="true"] .status-dot-svg,
 [data-reduced-motion="true"] .core-orbit,
 [data-reduced-motion="true"] .mission-step,

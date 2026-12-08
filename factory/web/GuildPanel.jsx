@@ -1,9 +1,9 @@
 // Gilden-Panel in der Sidebar: sechs aktive Team-Slots plus der komplette
 // Model-Pool. Die Daten kommen ausschliesslich aus /api/guild; die Sidebar
 // erfindet weder Mitglieder noch Level.
-import React from 'react'
+import React, { useMemo } from 'react'
 import { useStoreSelector } from './useStoreSelector.js'
-import { GuildIcon } from './GuildIcon.jsx'
+import { assignPortraits, portraitById } from '/ui/cast.js'
 
 function shortLine(value, max = 78) {
   const text = String(value || '').replace(/\s+/g, ' ').trim()
@@ -18,6 +18,9 @@ export function GuildPanel({ store }) {
   const guild = useStoreSelector(store, (state) => state.guild)
   const pool = guild?.identities || []
   const team = guild?.team || []
+  // Jede Identitaet bekommt ein eigenes Gesicht; die Zuweisung laeuft ueber
+  // den ganzen Pool und ist bei gleicher Liste stabil.
+  const faces = useMemo(() => assignPortraits(pool.map((entry) => ({ id: entry.id, role: entry.role }))), [pool])
   if (!guild) return null
 
   if (!pool.length) {
@@ -53,7 +56,7 @@ export function GuildPanel({ store }) {
               member.latest?.status || member.idle || '',
             ].filter(Boolean).join('\n')}
           >
-            <span className="sb-guild-icon"><GuildIcon name={member.icon} size={15} /></span>
+            <span className="sb-guild-face"><img src={portraitById(faces.get(member.id) || 'runner')} alt="" width={17} height={17} loading="lazy" decoding="async" /></span>
             <span className="sb-guild-copy">
               <b>{member.name}</b>
               <small>{shortLine(member.roleLabel || member.role, 22)} · Lv {member.level}</small>
@@ -79,7 +82,7 @@ export function GuildPanel({ store }) {
                 entry.latest?.stage || entry.stage || '',
               ].filter(Boolean).join('\n')}
             >
-              <span className="sb-guild-icon"><GuildIcon name={entry.icon} size={14} /></span>
+              <span className="sb-guild-face"><img src={portraitById(faces.get(entry.id) || 'runner')} alt="" width={17} height={17} loading="lazy" decoding="async" /></span>
               <span className="sb-guild-copy">
                 <b>{entry.name}</b>
                 <small>{shortLine(entry.provider + ' / ' + entry.model, 30)}</small>

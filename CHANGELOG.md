@@ -18,7 +18,7 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
-## 0.0.10d — 2026-12-08 — Kapitel-Banner mit der Besetzung
+## 0.0.10e — 2026-12-08 — Kapitel-Banner mit der Besetzung
 
 - **Figuren statt Platzhalter:** Die drei Kapitel-Trenner zeigen jetzt die
   redaktionellen Figuren aus der Besetzung. Kapitel 05 gehört Vannon (Solo
@@ -35,8 +35,12 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   oder ein README-Verweis ohne Datei macht das Gate rot, statt still zu driften.
 - **Rezept dokumentiert:** `docs/banners/README.md` hält Familie, Maße,
   Overlay-Typografie, Export und Prüfkommando fest.
+- **Merge mit der Asset-Phase:** `graph.mjs` prüft seit #71 drei
+  Portrait-Prüfungen mehr (Pool, Rollengesicht, Eigentuemerplatte). Die
+  Erwartung in `suites.mjs` folgt dem (37 → 40, Registry-Summe 1870 → 1873);
+  ohne das war das Gate nach dem Merge rot, obwohl kein Test fehlschlug.
 
-## 0.0.10c — 2026-12-08 — Kapitel-Banner illustriert
+## 0.0.10d — 2026-12-08 — Kapitel-Banner illustriert
 
 - **Drei Kapitel-Trenner ersetzt:** `docs/banners/05-start.webp`,
   `07-grenzen.webp` und `08-orientierung.webp` sind Illustrationen im Stil von
@@ -53,6 +57,26 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   jetzt auf Existenz, Format und Maße geprüft, verwaiste Dateien fallen auf.
 - **Alte SVGs entfernt:** `05-start.svg`, `07-grenzen.svg` und
   `08-orientierung.svg` sind gelöscht — eine Bannerquelle, kein zweiter Stil.
+## 0.0.10c — 2026-12-08 — Agenten-Assets und Raumbühne
+
+- **Cast auf 30 Gesichter:** fünf Kernfiguren und 25 Rollengesichter in
+  `factory/ui/agent-*.png`, jedes mit eigener Gattung und genau drei Merkmalen
+  (`PORTRAIT_MARKS` in `factory/ui/cast.js`, Lesefassung
+  `docs/agent-assets/CAST.md`). Die neun `char-*.jpg` sind ersetzt und
+  gelöscht; Rollensiegel und Gilden-Icons als SVG-Kleinkram entfallen.
+- **Bühne als Raum:** sechs Situationen aus einem Grundbild
+  (`factory/ui/room-*.png`, 1280 × 720), 30 Rollen- und 30 Zustands-Freisteller
+  mit geteilter Alpha-Box, sechs Requisiten als eigene Ebenen. Das Labor
+  (`docs/agent-assets/lab.html`) wechselt mit gefederter Maske statt Farb-Fade.
+- **Leitstand verdrahtet:** `studio.js` legt `.studio-room` unter die SVG,
+  leitet die Situation aus lokaler Uhr und Job-Lauf ab und fällt auf die
+  gezeichneten Wäschen zurück, wenn das PNG fehlt (neuer Versuch nach 60 s).
+- **Zwei Suiten:** `test:portraits` (23 Prüfungen) und `test:scene`
+  (17 Prüfungen) prüfen Pool, Dateien, Alpha, Maße, Budget und die
+  Bühnenverdrahtung; die Bühnenbilder belegen Standbilder der laufenden
+  Runtime.
+- **Doku:** `docs/agent-assets/` mit README, CAST und den Audits 1–5;
+  die Systembeschreibung nennt Cast und Raum.
 
 ## 0.0.10b — 2026-12-08 — Tiefen-Gate erklärt, Docker optional
 

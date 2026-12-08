@@ -61,7 +61,7 @@ export const EXPECTED = {
   inbox: 14,
   delegation: 39,
   patches: 67,
-  graph: 37,
+  graph: 40,
   events: 26,
   uiScheduler: 13,
   github: 30,
@@ -135,7 +135,7 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 11, deep: 85, nativeSum: 1870 }
+export const REGISTRY_MIN = { gate: 11, deep: 85, nativeSum: 1873 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

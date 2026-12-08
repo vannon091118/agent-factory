@@ -15,12 +15,41 @@
 // Die Ebene wird nicht neu geschrieben, sondern gepflegt: ein Knoten, der
 // bleibt, bleibt im DOM und sein Licht weiter atmet. Das ist der ganze
 // Unterschied zwischen einem Diagramm und einem Raum, in dem jemand arbeitet.
+//
+// Der Raum selbst liegt als HTML unter der SVG (`.studio-room`): Knoten und
+// Kanten stehen darueber, das Bild darunter. Ein PNG, kein CSS-Verlauf — und
+// wenn das Bild fehlt, bleibt die gezeichnete Werkstatt stehen.
 import { slotOf, nodeStatus } from '/ui/scene.js'
 import { DAEMON, PROVIDER, W, H } from '/ui/graph-geometry.js'
 import { accentFor, nameFor } from '/ui/cast.js'
 import { BRIDGE_ROW, BRIDGE_STRIP } from '/ui/bridges.js'
 
 const SVGNS = 'http://www.w3.org/2000/svg'
+
+// Ein Buero, sechs Lichter. Die Kamera ist in allen sechs dieselbe, deshalb
+// funktioniert der gefederte Maskenwechsel; die Bilddateien liegen neben dem
+// UI und gehen durch dieselbe Allowlist wie die Module.
+export const ROOM_IDS = Object.freeze(['morning', 'midday', 'dusk', 'night', 'storm', 'deepnight'])
+
+// Die Situation folgt der Uhr und dem Lauf: nachts ist es Nacht, und eine
+// gescheiterte Arbeit innerhalb der letzten 90 Sekunden zieht das Wetter auf.
+// Kein Zufall — dieselbe Uhr und derselbe Lauf ergeben dieselbe Buehne.
+export function situationFor(now = new Date(), jobs = []) {
+  const at = now instanceof Date ? now.getTime() : Number(now) || Date.now()
+  const failedRecently = (jobs || []).some((job) => {
+    if (!job || !job.finishedAt) return false
+    const finished = new Date(job.finishedAt).getTime()
+    if (!Number.isFinite(finished)) return false
+    return at - finished < 90000 && job.exit !== undefined && job.exit !== null && Number(job.exit) !== 0
+  })
+  if (failedRecently) return 'storm'
+  const hour = new Date(at).getHours()
+  if (hour < 5) return 'deepnight'
+  if (hour < 10) return 'morning'
+  if (hour < 16) return 'midday'
+  if (hour < 20) return 'dusk'
+  return 'night'
+}
 
 function el(name, attrs) {
   const node = document.createElementNS(SVGNS, name)
@@ -97,6 +126,71 @@ export function createStudio() {
   const whispers = fx && fx.querySelector ? fx.querySelector('#fx-whispers') : null
   const bridgeLayer = svg && svg.querySelector ? svg.querySelector('#bridge-layer') : null
   const ready = !!(actors && parcels && whispers)
+
+  // Die Raumbuehne: ein Stapel unter der SVG. Sie wird beim Start einmal
+  // angelegt und danach nur noch umgehaengt — wie die Figuren stirbt sie
+  // nicht mit dem naechsten Graph-Render.
+  const netwrap = svg && svg.closest ? svg.closest('.netwrap') : null
+  let roomHost = null
+  let roomId = null
+  let roomRetryAt = 0
+  let roomWipe = null
+
+  function mountRoom() {
+    if (!netwrap || roomHost) return
+    roomHost = document.createElement('div')
+    roomHost.className = 'studio-room'
+    roomHost.setAttribute('aria-hidden', 'true')
+    netwrap.insertBefore(roomHost, netwrap.firstChild)
+  }
+
+  // Wechsel als gefederte Maske, nicht als Vollflaechen-Blende: das neue Bild
+  // laeuft von rechts herein, die alte Situation bleibt bis zum Ende darunter.
+  // Fehlt das PNG (404, kaputter Download), bleibt der gemalte Raum stehen.
+  function applyRoom(id, { instant = false } = {}) {
+    if (!roomHost || !id || roomId === id) return
+    // Nach einem Fehlschlag bleibt der gemalte Raum stehen und der naechste
+    // Versuch wartet eine Minute: ein einzelner Netzfehler darf die Buehne
+    // nicht fuer die ganze Sitzung auf den Rueckfall festnageln.
+    if (roomRetryAt && Date.now() < roomRetryAt) return
+    // Ein noch nicht geladenes Bild aus einem frueheren Wechsel verwerfen:
+    // sonst ueberholt ein spaeter fertiger Download den aktuellen Raum.
+    for (const layer of Array.from(roomHost.children)) {
+      if (!layer.classList.contains('on')) layer.remove()
+    }
+    clearTimeout(roomWipe)
+    const next = document.createElement('img')
+    next.className = 'studio-room-layer'
+    next.alt = ''
+    next.decoding = 'async'
+    const fail = () => {
+      if (next.parentNode !== roomHost) return
+      next.remove()
+      roomHost.replaceChildren()
+      roomHost.dataset.room = 'fallback'
+      if (svg.dataset) svg.dataset.room = 'fallback'
+      svg.classList.remove('studio-room-live')
+      roomId = null
+      roomRetryAt = Date.now() + 60000
+    }
+    next.addEventListener('load', () => {
+      if (next.parentNode !== roomHost) return
+      // Eine 200-Antwort mit HTML ist kein Bild: ohne Masse gilt sie als Fehler.
+      if (!next.naturalWidth) { fail(); return }
+      for (const layer of Array.from(roomHost.children)) if (layer !== next) layer.remove()
+      next.classList.add('on')
+      if (!instant) next.classList.add('wipe')
+      roomId = id
+      roomRetryAt = 0
+      roomHost.dataset.room = id
+      if (svg.dataset) svg.dataset.room = id
+      svg.classList.add('studio-room-live')
+      roomWipe = setTimeout(() => next.classList.remove('wipe'), 1150)
+    }, { once: true })
+    next.addEventListener('error', fail, { once: true })
+    next.src = '/ui/room-' + id + '.png'
+    roomHost.appendChild(next)
+  }
 
   // Der Fluester sucht sich einen Platz, der weder eine Figur noch deren
   // Namensschild, den Daemon, den Provider oder die Schluesselspur ueberdeckt.
@@ -189,6 +283,10 @@ export function createStudio() {
           '<stop offset="100%" stop-color="#ff9e3d" stop-opacity=".26"/>' +
         '</linearGradient>' +
       '</defs>' +
+      // Der gemalte Raum: Fallback, wenn kein Raum-PNG geladen ist. Sobald
+      // `#graph.studio-room-live` steht, blendet CSS diese Gruppe aus und das
+      // Foto traegt den Raum; Vignette und Staub bleiben darueber.
+      '<g class="studio-fallback">' +
       // Fensterlicht von links oben, Lampenschein ueber der Traube, kaltes
       // Maschinenlicht rechts. Drei Waesche, kein Bild.
       '<ellipse class="studio-wash window" cx="150" cy="120" rx="330" ry="260" fill="url(#studio-window)"/>' +
@@ -230,6 +328,7 @@ export function createStudio() {
         '<text class="cat-z b" x="-61" y="-45">z</text>' +
         '<text class="cat-z c" x="-74" y="-58">z</text>' +
       '</g></g>' +
+      '</g>' +
       // Die Vignette liegt ueber allem Raum, aber unter dem Schwarm.
       '<rect class="studio-vignette" x="0" y="0" width="1060" height="560" fill="url(#studio-vignette)"/>' +
       motes.join('')
@@ -475,10 +574,15 @@ export function createStudio() {
     mount() {
       if (!ready) return
       paintBackground()
+      mountRoom()
+      applyRoom(situationFor(), { instant: true })
     },
     // Bei jeder Abfrage: die lebenden Teile nachfuehren, nicht neu bauen.
     render(scene, whisper, bridges) {
       if (!ready) return
+      // Die Situation ist Inhalt, keine Dekoration: sie wechselt auch dann,
+      // wenn die Effekte aus sind oder der Tab verborgen war.
+      applyRoom(situationFor(new Date(), scene && scene.jobs))
       const visibility = typeof document === 'undefined' ? 'visible' : document.visibilityState
       if (!shouldPaintScene({ effects: svg?.dataset?.effects, visibility })) return
       paintActors(scene)

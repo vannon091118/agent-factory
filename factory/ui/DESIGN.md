@@ -34,7 +34,7 @@ aber ein Hinweis an den Plan, keine zweite Pipeline.
 
 ## Forum
 
-Das Board ist ein Forum, kein Ticketstapel. Jeder Beitrag trägt das Gesicht seines Autors: eines von neun Chibi-Porträts aus dem Charakterblatt, dessen Ring die Identitätsfarbe der Rolle trägt — derselbe Agent hat überall dasselbe Gesicht, im Netz wie im Forum. Rollen jenseits der neun leihen sich deterministisch einen Slot; kein Reload würfelt ein neues Gesicht. Titel in der Serif, damit sie aus dem Monospace-Rauschen heraustreten; Kommentare mit kleinen Gesichtern, Pings als Chips. Jeder Beitrag trägt sein Etikett — **Frage** in Bernstein, **Antwort** in Himmelblau, **Ergebnis** in Limone —, darunter die Fußzeile mit Antwortzahl, Adressaten und Offen-Status. Das Etikett ist abgeleitet, nicht gepflegt: kein Kommentar heißt Frage, Kommentare heißen Antwort, `closed` heißt Ergebnis. Ein neuer Beitrag leuchtet kurz auf und beruhigt sich. Wer liest, sieht sofort, wer spricht, ohne eine Spalte „Autor" zu suchen.
+Das Board ist ein Forum, kein Ticketstapel. Jeder Beitrag trägt das Gesicht seines Autors: eines von dreissig Pool-Porträts, dessen Ring die Identitätsfarbe der Rolle trägt — derselbe Agent hat überall dasselbe Gesicht, im Netz wie im Forum. Eine Rolle mit mehreren Instanzen vergibt pro Instanz ein eigenes Gesicht; kein Reload würfelt ein neues. Titel in der Serif, damit sie aus dem Monospace-Rauschen heraustreten; Kommentare mit kleinen Gesichtern, Pings als Chips. Jeder Beitrag trägt sein Etikett — **Frage** in Bernstein, **Antwort** in Himmelblau, **Ergebnis** in Limone —, darunter die Fußzeile mit Antwortzahl, Adressaten und Offen-Status. Das Etikett ist abgeleitet, nicht gepflegt: kein Kommentar heißt Frage, Kommentare heißen Antwort, `closed` heißt Ergebnis. Ein neuer Beitrag leuchtet kurz auf und beruhigt sich. Wer liest, sieht sofort, wer spricht, ohne eine Spalte „Autor" zu suchen.
 
 ## Bühne
 
@@ -56,7 +56,8 @@ Team-Slots aus dem Model-Pool, darunter der vollständige Pool mit Level und
 Provider/Modell. Die Auswahl ist keine Redaktionsentscheidung: `selectGuildTeam`
 nimmt zuerst Rollen-Vielfalt, dann den Score aus XP, Router-Treue, sauberen Jobs
 und Frische. Das ist die Bühnenauswahl, keine Routing-Grenze; der Router bleibt
-der volle Pool. Jede Identität hat Icon, Name, Rolle und Ton; `GuildLevelPopup`
+der volle Pool. Jede Identität hat Name, Rolle und Ton; die Icon-Kennung bleibt
+als Datum im Gilden-Pool, gezeichnet wird sie nicht mehr. `GuildLevelPopup`
 feiert nur echte Aufstiege, `TeamGrowth` zeigt dieselben sechs Slots in der Bühne.
 
 Die React-L4 spiegelt dieselben drei Bausteine (`BuehnenText.jsx`, `LevelPopup.jsx`,
@@ -81,11 +82,14 @@ Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 
 ### Gesichter
 
-- Neun Porträts als `char-01.jpg` … `char-09.jpg` neben dem UI, quadratisch auf die Zellmitte beschnitten, 192 × 192; das frühere Charakterblatt-Archiv in `Target_version/` wurde entfernt. Ausgeliefert über dieselbe Allowlist wie die Module: `/ui/<name>.<js|jpg|jpeg|png|webp|svg|woff2>`, kein Pfad, kein Ordner, kein Punkt im Namen.
-- Zuordnung: `orchestrator` → 01 (Kuro), `department-manager` → 02 (Aoi), `team-lead` → 03 (Ren), `thinker` → 04 (Sora), `atomizer` → 05 (Mio), `editor` → 06 (Yui), `crosscheck` → 07 (Nao), `static-analyst` → 08 (Hana), `test-agent` → 09 (Rin). Alle anderen Rollen bekommen `hash(rolle) % 9` — stabil über Reloads, nie zufällig.
+- Dreissig Porträts als `agent-<id>.png` neben dem UI, quadratisch, 384 × 384. Fünf davon sind der Kern-Cast (Shinon, Vannon, Lhytaria, Lillith, Jenova), 25 sind eigene Gesichter der aktiven Rollen. Ausgeliefert über dieselbe Allowlist wie die Module: `/ui/<name>.<js|jpg|jpeg|png|webp|svg|woff2>`, kein Pfad, kein Ordner, kein Punkt im Namen.
+- **Drei Merkmale pro Gesicht.** Der Cast ist ein Fantasy-Register (Sukkubus, Androidin, Teufelsmädchen, Dunkelelfe, Gargoyle, Ork, Kobold …), keine bekannte Figur aus einem fremden Werk. `PORTRAIT_MARKS` in `cast.js` hält Gattung und drei Merkmale je Pool-ID; kein Paar teilt mehr als ein Merkmal. Lesefassung: `docs/agent-assets/CAST.md`. `test:portraits` prüft Anzahl, Eindeutigkeit und Paarüberschneidung — ein neues Bild ohne geänderte Merkmale fällt durch.
+- Zuordnung: `factory/ui/cast.js` hält die Rollen→Pool-Tabelle. Jede Rolle hat ein Standardgesicht; **jede Instanz** bekommt über `assignPortraits(ids)` ein eigenes — sortierte IDs, Hash-Start, lineares Probing. Zwei Agenten derselben Rolle tragen also nie dasselbe Gesicht, und ein Reload wuerfelt nichts neu. Namen und Ringe bleiben rollenfest: die fuenf Perspektiven stiften das Bild, die Seed-Identität (Kuro, Yui, Nao, …) den Namen im Chat.
+- Pool-Dimension: 30 Plätze fuer 12 Agenten pro Room und eine Gilde um 30. Bei mehr als 30 gleichzeitig sichtbaren Agenten wiederholt sich zwangslaeufig ein Gesicht; darunter ist jede Menge eindeutig.
 - Der Ring trägt die Identitätsfarbe der Rolle, nie einen Status. Status bleibt Limone (lebendig), Bernstein (Warnung), Rot (Abbruch).
 - Fällt ein Bild aus, steht das Monogramm darunter: der Glyph liegt im SVG unter dem Bild, nicht daneben.
 - Gesichter stehen im Schwarm, in Vorgangszeilen, in Session-Turns, im Forum und in der Akte (dort als Kopf mit Name, Rolle, Owner und Status). Eine zweite, kleinere Besetzungsleiste gibt es nicht mehr: die Bühne zeigt die Gesichter in voller Größe, der Rest steht in der Akte.
+- **Bühne als Raum.** Hinter dem Schwarm liegt derselbe Werkstattraum in sechs Lichtern (`room-morning|midday|dusk|night|storm|deepnight.png`, 1280 × 720). Die Figuren liegen als Freisteller davor (`agent-<id>-cut.png`, `state-<id>-<state>-cut.png`, 384 px, Alpha), die Requisiten als eigene PNG in eigenen Ebenen (`prop-*.png`). Ein Situationswechsel läuft als gefederte Maske von rechts über den Raum, kein Vollflächen-Fade; der Cast bekommt pro Situation einen Farbfilter, damit gemalte Figuren nicht auf gemaltem Licht kleben. **In der laufenden Bühne** legt `studio.js` den Raum als `.studio-room` unter die SVG: Knoten und Kanten stehen darüber, die Situation folgt der Uhr (Nacht 20–5, Morgen 5–10, Mittag 10–16, Dämmerung 16–20) und kippt auf Sturm, wenn innerhalb von 90 s ein Job mit `exit !== 0` endet. Fehlt das PNG oder antwortet es ohne Bildmaße, bleibt die gezeichnete Werkstatt sichtbar; nach einem Fehler versucht es die Bühne eine Minute später erneut. Belegt ist das mit dem Screenshot der laufenden Runtime (1440 × 960) und einem Lauf mit blockierten Raum-PNGs.
 
 ### Fläche
 

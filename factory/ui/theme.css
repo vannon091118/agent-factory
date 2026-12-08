@@ -536,6 +536,52 @@ main[data-focus="chat"] {
   100% { opacity: 0; transform: translate(14px, -34px); }
 }
 
+/* --- Die Raumbuehne -----------------------------------------------------
+   Das Buero liegt als Bild unter der SVG: Knoten und Kanten stehen darueber,
+   der Raum darunter. Der gefederte Maskenwechsel laeuft in HTML, weil eine
+   Maske ueber 200 % Breite dort billiger ist als ein SVG-Filter pro Frame.
+   Fehlt das Bild, bleibt `#graph .studio-fallback` sichtbar — die gezeichnete
+   Werkstatt ist der Rueckfall, kein leerer Kasten. */
+.studio-room {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: #19100a;
+}
+.studio-room-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  opacity: 0;
+  transform: scale(1.005);
+}
+.studio-room-layer.on { opacity: 1; transform: scale(1); }
+.studio-room-layer.wipe {
+  opacity: 1;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 10%, #000 100%);
+  mask-image: linear-gradient(90deg, transparent 0, #000 10%, #000 100%);
+  -webkit-mask-size: 200% 100%;
+  mask-size: 200% 100%;
+  animation: studio-room-wipe 1150ms cubic-bezier(.45, 0, .2, 1) both;
+}
+@keyframes studio-room-wipe {
+  from { -webkit-mask-position: 100% 0; mask-position: 100% 0; transform: scale(1.04); }
+  to { -webkit-mask-position: 0 0; mask-position: 0 0; transform: scale(1); }
+}
+#graph .studio-fallback { transition: opacity .9s ease; }
+#graph.studio-room-live .studio-fallback { opacity: 0; }
+#graph[data-motion="reduced"] .studio-room-layer.wipe,
+#graph[data-effects="off"] .studio-room-layer.wipe { animation-duration: 1ms; }
+@media (prefers-reduced-motion: reduce) {
+  .studio-room-layer.wipe { animation-duration: 1ms; }
+}
+
+
 /* --- Die Figuren: Aura, Wartepfeil, Abschluss ---------------------------- */
 .fx-actor .fx-halo { fill: var(--accent, var(--signal)); opacity: 0; transition: opacity .5s ease; }
 .fx-actor.work .fx-halo { opacity: .13; }
@@ -888,14 +934,9 @@ html[data-performance="not"] #m-running.scheduler-counter-delta { animation: non
   }
 }
 
-/* Kleine Rollensiegel und offene Nachrichten: reine SVG-Details der Buehne. */
-.role-badge-icon { pointer-events: none; transform-box: fill-box; transform-origin: center; transition: transform 180ms ease; }
-.agent:hover .role-badge-icon { transform: scale(1.1); }
+/* Offene Nachrichten: reine SVG-Details der Buehne. */
 .forum-envelope { pointer-events: none; fill: #1b140f; stroke: var(--warn); stroke-width: 1.2; stroke-linejoin: round; }
 .forum-envelope path { fill: none; stroke: var(--warn); stroke-width: 1.15; stroke-linecap: round; stroke-linejoin: round; }
-@media (prefers-reduced-motion: reduce) {
-  .role-badge-icon { transition: none; }
-}
 
 /* Dynamische Delegations-Hierarchie in derselben SVG-Buehne. */
 .tier-guides { pointer-events: none; }
