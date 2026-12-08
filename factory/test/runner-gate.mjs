@@ -61,6 +61,13 @@ export function gapPassFloor(key, expected, external = {}) {
   return entry.floor(expected)
 }
 
+// Ein Teil ist nur sauber, wenn Ausfuehrung und Erwartung zusammenpassen.
+// `separated=3/3` darf nicht aus einer PASS-Zahl allein entstehen: eine Suite,
+// die alle PASS-Zeilen schreibt und danach mit Exit != 0 stirbt, ist rot.
+export function isCleanUnit({ status, error = null, timedOut = false, fail = 0, pass = 0, expected, hard = false, shortfall = false }) {
+  return status === 0 && !error && !timedOut && fail === 0 && pass === expected && !hard && !shortfall
+}
+
 export function decideGate({ failed, ranDocker, hardShortfalls = [], unexcused = [], hardExit = [], expectedMisses = [], budgetBreaches = [], envGaps = [] }) {
   if (!failed) return { failed: false, line: null }
 

@@ -58,9 +58,12 @@ Blöcke datieren auf den 07.12.2026.
 
 ## P0 — Gate-Budget: erledigt
 
-- [x] **Gate unter 60 Sekunden stabil.** Ursache war nicht das Budget, sondern
-  die 18-Sekunden-Gilde-Suite im Gate. Sie ist jetzt Tiefenabnahme; das Gate
-  läuft mit vier Workern in **39–44 s**, **361/361 PASS**, ohne `not_run`.
+- [x] **Gate stabil, ohne Zufallsrot durch den Host.** Der schnelle Pool bleibt
+  unter 60 s. Die drei schweren Kerntests (`mission`, `releaseLocal`,
+  `progression`) laufen seit dem 08.12.2026 als **separierter** serieller
+  Block danach, ohne Wanduhr, aber mit denselben Erwartungen und im selben
+  Gate. Auf Windows/FX-6300: **61,3 s gesamt, 361/361 PASS, 0 FAIL,
+  0 not_run**; der separierte Block allein: 48,6 s.
 - [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
   dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
   `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.

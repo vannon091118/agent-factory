@@ -20,6 +20,7 @@
     "pretest:native": "npm run test:docs",
     "test:native": "node factory/test/verify.mjs --docs-checked",
     "test:deep": "node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/verify.mjs --docs-checked --deep",
+    "test:separated": "node factory/test/verify.mjs --separated",
     "test:deep:e2e": "node factory/test/verify.mjs --docs-checked --deep --e2e",
     "test:e2e": "node factory/test/e2e.mjs",
     "test:exit-codes": "node factory/test/exit-codes.mjs",

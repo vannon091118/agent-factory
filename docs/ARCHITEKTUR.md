@@ -301,12 +301,17 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    `routingMatrix`, `routingDb`, `routingLive`, `editApproval`, `exitCodes`,
    `capabilities`, `hierarchy`, `sessions`, `skills`) —
    jede ohne `gate: true`. Die Gate-Summe wächst nur dort, wo es bewusst
-   entschieden wurde: `progression` läuft seit dem 07.12.2026 im 60-s-Gate
-   (27 Prüfungen; die gemessene Laufzeit steht ausschließlich im Messblock
+   entschieden wurde; seit dem 08.12.2026 sind die drei schweren Kerntests
+   `mission` (30), `releaseLocal` (21) und `progression` (27) **separiert**:
+   sie laufen bei jedem `npm test` nach dem 60-s-Pool seriell und ohne
+   Wanduhr, und ihre Ergebnisse zählen in dasselbe Gate. Der Grund ist der
+   Host, nicht die Assertion — auf einem langsamen Windows-Rechner kippen sie
+   im Pool an Prozessstarts und Wandzeit; die Mission war grün, aber zu
+   langsam, Release und Progression verloren ihre Kindprozesse. Die Laufzeit
+   steht ausschließlich im Messblock
    `docs/audits/testkette/runner-messung.md` — `estMs` in `suites.mjs` ist
-   eine Ordnungsschätzung für die Reihenfolge, kein Messwert), weil der
-   Skill-/XP-Pfad sonst
-   nur im Tiefenlauf blocken würde. Die Gate-Summe zählt ausschließlich, was
+   eine Ordnungsschätzung für die Reihenfolge, kein Messwert. Die Gate-Summe
+   zählt ausschließlich, was
    über `verify.mjs` läuft; `l4-selectors.mjs` und `ui-ids.mjs` startet
    `npm test` zusätzlich als Direktskripte, sie sind in der Summe **nicht**
    enthalten und dürfen nicht als „mehr nicht geprüft" gelesen werden.
