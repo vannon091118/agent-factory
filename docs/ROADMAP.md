@@ -98,6 +98,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10c` | Assets | 30 Porträts, Freisteller und Raumbühne im Leitstand |
 | `0.0.10d` | Doku | Kapitel-Banner illustriert, Banner-Check prüft Format und Maße |
 | `0.0.10e` | Doku | Kapitel-Banner zeigen die Besetzung statt des Roboters |
+| `0.0.10f` | Aufraeumen | Toter Ton, Zustandstafeln und doppelte Review-Belege entfernt (9,57 MB) |
 
 ## Parallelität und Versions-Suffixe
 
