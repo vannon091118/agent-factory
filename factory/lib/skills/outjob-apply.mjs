@@ -67,6 +67,7 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
     task: sourceRow.task,
     context: sourceRow.context,
     contract,
+    role: sourceRow.role,
   })
   const { difficulty, baseXp } = computeWorkDifficulty(sourceRow, { isStage: false })
   const parsed = parseSkillOutjobResponse(rawContent)

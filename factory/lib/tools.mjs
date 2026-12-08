@@ -144,6 +144,10 @@ async function resolveWritable(rel, root = ROOT) {
 // Der eigentliche Werkzeugkoerper. Oeffentlich ist nur execTool(), das die
 // internen Guards (PreToolUse/PostToolUse) fail-closed erzwingt.
 async function runTool(name, args = {}, context = {}) {
+  if (name === 'factory_tool') {
+    const { factoryTool } = await import('./factory-tool.mjs')
+    return factoryTool(args, context)
+  }
   if (name === 'dispatch_job' || name === 'dispatch_jobs') return dispatchJobs(context, args)
   if (name === 'report_progress') {
     const { reportProgress } = await import('./mission.mjs')

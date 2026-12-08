@@ -1695,3 +1695,35 @@ Baum gefahren und den Messblock über den vorgesehenen Weg regeneriert
   außerhalb des Repos (`~/.cache/ms-playwright`); Chromium-Existenz ist kein
   Beweis für Lauffähigkeit (`factory/test/responsive-ui.mjs:57` prüft nur die
   Existenz). Ein echter GitHub-Remote-Lauf bleibt unbelegt.
+
+## Dieser Auftrag: separierte Kerntests statt Zufallsrot (2026-12-08)
+
+Der Pre-Push-Lauf auf dem FX-6300 endete rot, obwohl die Assertions grün waren.
+Die Ursache stand im Log, nicht im Code: elf kleine Suiten starteten mit Exit
+`3221225794` (`0xC0000142`, `STATUS_DLL_INIT_FAILED`) und lebten 19–40 ms —
+Windows konnte unter Pool-Last keinen Node-Prozess mehr initialisieren. Dazu
+verloren `releaseLocal` (7/21) und `progression` (19/27) ihre Git- bzw.
+Daemon-Kindprozesse. `mission` war mit 30/30 grün, brauchte aber 56,9 s.
+
+- [x] **Drei schwere Kerntests markiert.** `mission` (30), `releaseLocal` (21)
+  und `progression` (27) tragen in `factory/test/suites.mjs` jetzt
+  `separated: true` statt `gate: true`. `verify.mjs` fährt sie nach dem
+  60-s-Pool **seriell und ohne Wanduhr**; ihre Ergebnisse zählen in dasselbe
+  Gate. `npm run test:separated` fährt genau diesen Block allein.
+- [x] **Der Pool bleibt ehrlich.** Er enthält weiter nur kurze, unabhängige
+  Teile und bleibt unter 60 s. Die Tiefenabnahme enthält die drei weiterhin;
+  die Gate-Probe prüft, dass sie weder im Pool liegen noch aus dem
+  Tiefenlauf verschwinden, und dass ihre Erwartungen unverändert sind.
+- [x] **Windows-Prozessstart getrennt behandelt.** Default 2 statt 4 Starter
+  unter Windows; ein leerer Prozessstart mit `0xC0000142` bekommt genau einen
+  zweiten Versuch. Ein roter Test oder Timeout wird nie wiederholt.
+- [x] **Abnahme auf diesem Host:** alle `npm test`-Läufe nach der Änderung,
+  jeder Exit 0 mit
+  **361/361 PASS, 0 FAIL, 0 not_run**; die Wand- und Einzelzeiten stehen
+  ausschließlich im Messblock `docs/audits/testkette/runner-messung.md`.
+  `npm run test:separated` lief 78/78; mit einer absichtlich veralteten Marke nennt der Lauf den
+  abgebrochenen Vorgänger und räumt die Marke danach auf. Der rohe Fehllauf
+  liegt als `docs/audits/testkette/prepush-2026-12-08-fx6300.log` im Repo,
+  nicht nur in einem Temp-Verzeichnis.
+- **Grenzen:** Docker-Abnahme und Browser-E2E sind nicht gelaufen; beide sind
+  eigene, manuelle Strecken und waren nie Teil dieses Gates.

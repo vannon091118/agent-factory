@@ -1,12 +1,11 @@
-import React, { useMemo } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useStoreSelector } from './useStoreSelector.js'
+import { GuildPanel } from './GuildPanel.jsx'
+import { connectionLabel, truncationLabel } from './panel-logic.js'
 
-const CONN_TEXT = {
-  live: 'Schmiede bereit',
-  stale: 'Puls träge',
-  reconnecting: 'Rufe Wache …',
-  offline: 'Stille',
-}
+const PROJECT_CAP = 6
+const ACTIVE_CAP = 8
+const ARCHIVE_CAP = 8
 
 function FolderIcon() {
   return (
@@ -90,17 +89,72 @@ export function WorkspaceSidebar({ store }) {
         active: !selectedWorkspace,
       })
     }
-    return items.slice(0, 6)
+    return items
   }, [workspaces, sessions, selectedWorkspace, projectLabel])
 
   const activeSessions = useMemo(
-    () => sessions.filter((s) => s.state !== 'closed').slice(0, 8),
+    () => sessions.filter((s) => s.state === 'active'),
     [sessions],
   )
   const archivedSessions = useMemo(
-    () => sessions.filter((s) => s.state === 'closed').slice(0, 6),
+    () => sessions.filter((s) => s.state !== 'active'),
     [sessions],
   )
+
+  const [expanded, setExpanded] = useState({ projects: false, active: false, archived: false })
+  const visibleProjects = expanded.projects ? projectEntries : projectEntries.slice(0, PROJECT_CAP)
+  const visibleActive = expanded.active ? activeSessions : activeSessions.slice(0, ACTIVE_CAP)
+  const visibleArchived = expanded.archived ? archivedSessions : archivedSessions.slice(0, ARCHIVE_CAP)
+  const toggleList = (key) => setExpanded((prev) => ({ ...prev, [key]: !prev[key] }))
+  const moreButton = (key, total, cap) => (total > cap ? (
+    <button
+      type="button"
+      className="sb-more"
+      aria-expanded={expanded[key] ? 'true' : 'false'}
+      onClick={() => toggleList(key)}
+    >
+      {truncationLabel(expanded[key], total)}
+    </button>
+  ) : null)
+
+  const [dragOver, setDragOver] = useState(false)
+  const bindWorkspaceByName = (rawName) => {
+    const name = String(rawName || '').trim()
+    if (!name) return false
+    const wanted = name.toLowerCase()
+    const found = workspaces.find((ws) => ws.available
+      && (String(ws.id).toLowerCase() === wanted || String(ws.label || '').toLowerCase() === wanted))
+    if (!found) {
+      store.showToast(`„${name}“ ist kein freigegebener Workspace. Der Browser darf keinen Host-Pfad verraten; trage den Ordner in FACTORY_WORKSPACES ein.`)
+      return false
+    }
+    store.setState({ selectedWorkspace: found.id, projectLabel: found.label || found.id })
+    store.showToast(`Workspace ${found.label || found.id} ausgewählt · ${found.readOnly ? 'read-only' : 'schreibbar'}`)
+    return true
+  }
+
+  const handleDrop = (event) => {
+    event.preventDefault()
+    setDragOver(false)
+    const item = event.dataTransfer?.items?.[0]
+    const entry = item?.webkitGetAsEntry?.()
+    const name = entry?.name || event.dataTransfer?.files?.[0]?.name || ''
+    bindWorkspaceByName(name)
+  }
+
+  const pickWorkspace = async () => {
+    if (typeof globalThis.showDirectoryPicker !== 'function') {
+      store.showToast('Dieser Browser hat keinen Ordnerdialog; nutze die Workspace-Auswahl im Composer.')
+      document.getElementById('workspace')?.focus()
+      return
+    }
+    try {
+      const handle = await globalThis.showDirectoryPicker({ mode: 'read' })
+      bindWorkspaceByName(handle?.name)
+    } catch (error) {
+      if (error?.name !== 'AbortError') store.showToast('Ordnerauswahl abgebrochen')
+    }
+  }
 
   const liveSessionIds = useMemo(() => {
     const set = new Set()
@@ -130,11 +184,11 @@ export function WorkspaceSidebar({ store }) {
   const selectEntry = (entry) => {
     if (entry.kind === 'workspace') {
       store.setState({ selectedWorkspace: entry.id })
-      const match = sessions.find((s) => s.workspace === entry.id && s.state !== 'closed')
+      const match = sessions.find((s) => s.workspace === entry.id && s.state === 'active')
       if (match) store.selectSession(match.id)
     } else if (entry.kind === 'project') {
       store.setState({ projectLabel: entry.id, selectedWorkspace: '' })
-      const match = sessions.find((s) => String(s.project || '').trim().toLowerCase() === entry.id.toLowerCase() && s.state !== 'closed')
+      const match = sessions.find((s) => String(s.project || '').trim().toLowerCase() === entry.id.toLowerCase() && s.state === 'active')
       if (match) store.selectSession(match.id)
     } else {
       store.setState({ selectedWorkspace: '' })
@@ -149,7 +203,7 @@ export function WorkspaceSidebar({ store }) {
       <div className="sidebar-scroll">
         <div className="sb-section">
           <div className="sb-head">
-            <span>WERKSTATT</span>
+            <span>PROJEKTE<small>Werkstatt · {projectEntries.length}</small></span>
             <button
               type="button"
               className="sb-plus"
@@ -159,8 +213,24 @@ export function WorkspaceSidebar({ store }) {
               +
             </button>
           </div>
+          <div
+            className={'sb-drop' + (dragOver ? ' is-over' : '')}
+            onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={handleDrop}
+            onClick={pickWorkspace}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickWorkspace() }
+            }}
+            title="Ordner hierher ziehen oder Explorer-Auswahl oeffnen"
+          >
+            <span className="sb-drop-icon" aria-hidden="true">＋</span>
+            <span>Workspace ablegen oder wählen</span>
+          </div>
           <div className="sb-list">
-            {projectEntries.map((entry) => (
+            {visibleProjects.map((entry) => (
               <button
                 key={entry.key}
                 type="button"
@@ -175,12 +245,15 @@ export function WorkspaceSidebar({ store }) {
                 {entry.active ? <span className="sb-spark" aria-hidden="true">✦</span> : null}
               </button>
             ))}
+            {moreButton('projects', projectEntries.length, PROJECT_CAP)}
           </div>
         </div>
 
+        <GuildPanel store={store} />
+
         <div className="sb-section">
           <div className="sb-head">
-            <span>KAPITEL</span>
+            <span>SESSIONS<small>Kapitel · {activeSessions.length}</small></span>
             <button
               type="button"
               className="sb-plus"
@@ -191,16 +264,23 @@ export function WorkspaceSidebar({ store }) {
             </button>
           </div>
           <div className="sb-list">
-            {activeSessions.length ? activeSessions.map((s) => {
+            {visibleActive.length ? visibleActive.map((s) => {
               const isSelected = s.id === selectedSessionId
               const isLive = liveSessionIds.has(s.id)
               const jobCount = Number(s.jobs || 0)
               return (
-                <button
+                <div
                   key={s.id}
-                  type="button"
                   className={'sb-item sb-session' + (isSelected ? ' is-active' : '') + (isLive ? ' is-live' : '')}
+                  role="button"
+                  tabIndex={0}
                   onClick={() => store.selectSession(s.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault()
+                      store.selectSession(s.id)
+                    }
+                  }}
                   title={`${s.name}${s.project ? ' · ' + s.project : ''}`}
                 >
                   <span className="sb-icon"><SessionIcon /></span>
@@ -215,35 +295,87 @@ export function WorkspaceSidebar({ store }) {
                       <i /><i /><i />
                     </span>
                   ) : null}
-                </button>
+                  <span className="sb-session-actions">
+                    <button
+                      type="button"
+                      className="sb-act"
+                      title="Session archivieren (30 Tage wiederherstellbar)"
+                      aria-label={`${s.name} archivieren`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        store.archiveActiveSession(s.id)
+                      }}
+                    >
+                      ⌄
+                    </button>
+                  </span>
+                </div>
               )
             }) : (
               <div className="sb-empty">Keine aktive Session</div>
             )}
+            {moreButton('active', activeSessions.length, ACTIVE_CAP)}
           </div>
         </div>
 
         <div className="sb-section">
           <div className="sb-head">
-            <span>CHRONIK</span>
+            <span>ARCHIV<small>Chronik · {archivedSessions.length}</small></span>
           </div>
           <div className="sb-list">
-            {archivedSessions.length ? archivedSessions.map((s) => (
-              <button
+            {visibleArchived.length ? visibleArchived.map((s) => (
+              <div
                 key={s.id}
-                type="button"
                 className={'sb-item sb-archiv' + (s.id === selectedSessionId ? ' is-active' : '')}
+                role="button"
+                tabIndex={0}
                 onClick={() => store.selectSession(s.id)}
-                title={`${s.name} (geschlossen)`}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    store.selectSession(s.id)
+                  }
+                }}
+                title={`${s.name} · ${s.purgeAfter ? `noch ${s.daysLeft} Tage wiederherstellbar` : 'archiviert'}`}
               >
                 <span className="sb-icon"><SessionIcon /></span>
                 <span className="sb-text">
                   <span className="sb-title">{s.name}</span>
+                  <span className="sb-sub">
+                    {s.purgeAfter ? `${s.daysLeft} Tage` : 'archiviert'}
+                  </span>
                 </span>
-              </button>
+                <span className="sb-session-actions">
+                  <button
+                    type="button"
+                    className="sb-act"
+                    title="Wiederherstellen"
+                    aria-label={`${s.name} wiederherstellen`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      store.restoreArchivedSession(s.id)
+                    }}
+                  >
+                    ↺
+                  </button>
+                  <button
+                    type="button"
+                    className="sb-act is-danger"
+                    title="Endgueltig loeschen (Workspace bleibt)"
+                    aria-label={`${s.name} endgueltig loeschen`}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      store.deleteArchivedSession(s.id)
+                    }}
+                  >
+                    ×
+                  </button>
+                </span>
+              </div>
             )) : (
               <div className="sb-empty">Archiv leer</div>
             )}
+            {moreButton('archived', archivedSessions.length, ARCHIVE_CAP)}
           </div>
         </div>
       </div>
@@ -268,13 +400,13 @@ export function WorkspaceSidebar({ store }) {
         className="sb-status-card"
         data-state={connState}
         onClick={() => store.openPerfDossier('sb-perf-open')}
-        title="Leistung & Qualitätsstufen öffnen"
+        title="Verbindung zum Daemon · Gilden-Puls · Leistung & Qualitätsstufen öffnen"
       >
         <div className="sb-status-left">
-          <span className="sb-status-kicker">Gilden-Puls</span>
+          <span className="sb-status-kicker">Verbindung</span>
           <span className="sb-status-val">
             <i className="sb-status-dot" aria-hidden="true" />
-            {CONN_TEXT[connState] || connState}
+            {connectionLabel(connState)}
           </span>
         </div>
         <div className="sb-signal" aria-hidden="true">

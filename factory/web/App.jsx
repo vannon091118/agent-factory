@@ -14,6 +14,7 @@ import { DockComposer } from './DockComposer.jsx'
 import { DrawerHost } from './DrawerHost.jsx'
 import { ReleaseModal } from './ReleaseModal.jsx'
 import { LevelPopup } from './LevelPopup.jsx'
+import { GuildLevelPopup } from './GuildLevelPopup.jsx'
 
 function ToastBar({ store }) {
   const toastState = useStoreSelector(store, store.selectors.toast)
@@ -106,7 +107,7 @@ export function App({ store, stageBridge }) {
               className={'rail-tab' + (activeRailTab === 'chat' ? ' on' : '')}
               onClick={() => store.setRailTab('chat')}
             >
-              Chat
+              Büro
             </button>
             <button
               type="button"
@@ -190,6 +191,7 @@ export function App({ store, stageBridge }) {
       <DrawerHost store={store} stageBridge={stageBridge} />
       <ReleaseModal store={store} />
       <LevelPopup store={store} />
+      <GuildLevelPopup store={store} />
       <ToastBar store={store} />
     </div>
   )

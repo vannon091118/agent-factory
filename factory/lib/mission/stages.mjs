@@ -2,6 +2,7 @@
 // Leser aus der DB; kein Lock, kein Missionszustand. Dieses Modul importiert
 // mission.mjs NICHT, damit der Lebenszyklus es ohne Zyklus benutzen kann.
 import { all } from '../db.mjs'
+import { shapeGuide } from '../intake/classify.mjs'
 
 export const MISSION_STAGES = [
   {
@@ -64,6 +65,7 @@ export function cutMarked(text, limit) {
 export function promptFor(mission, index, previous = []) {
   const stage = MISSION_STAGES[index]
   const roles = STAGE_ROLES[stage.id] || []
+  const shape = mission.work_shape || mission.workShape || 'standard'
   const history = previous.length
     ? previous.map((p) => `- ${p.stage}: ${cutMarked(String(p.result || ''), 4000)}`).join('\n')
     : '- keine Vorphase'
@@ -71,6 +73,7 @@ export function promptFor(mission, index, previous = []) {
     `AUTONOME MISSION ${mission.id} · STUFE ${index + 1}/${MISSION_STAGES.length}: ${stage.title}`,
     '',
     `CEO-ZIEL: ${mission.goal}`,
+    `ARBEITSFORM: ${shape} — ${shapeGuide(shape)}`,
     '',
     ...(mission.scope ? [`SCOPE (Revision ${mission.revision || 1}): ${mission.scope}`] : []),
     ...(mission.acceptance ? [`ABNAHME: ${mission.acceptance}`] : []),

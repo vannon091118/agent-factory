@@ -81,7 +81,7 @@ export const DEFAULT_IDENTITIES = Object.freeze([
 const STATUS_TEMPLATES = Object.freeze({
   trocken: ({ name, result, followUp }) => followUp
     ? `Hey, ich bin ${name}. Ich habe ${result}. Kannst du ${followUp}?`
-    : `Hey, ich bin ${name}. Ich habe ${result}. Der naechste Schritt liegt bei dir.`,
+    : `Hey, ich bin ${name}. Ich habe ${result}. Der nächste Schritt liegt bei dir.`,
   bestimmt: ({ name, result, followUp }) => followUp
     ? `${name} hier. ${result}. Du uebernimmst ${followUp}.`
     : `${name} hier. ${result}. Ich warte auf deine Freigabe.`,
@@ -98,28 +98,28 @@ const STATUS_TEMPLATES = Object.freeze({
     ? `Hey, ${name}. Ich habe ${result} sauber hingestellt. Kannst du ${followUp}?`
     : `Hey, ${name}. Ich habe ${result} sauber hingestellt. Die Bank ist frei.`,
   spoettisch: ({ name, result, followUp }) => followUp
-    ? `${name} hier. ${result} — kaum zu glauben. Uebernimmst du ${followUp}?`
+    ? `${name} hier. ${result} — kaum zu glauben. Übernimmst du ${followUp}?`
     : `${name} hier. ${result} — kaum zu glauben. Ich bin gespannt.`,
   ruhig: ({ name, result, followUp }) => followUp
-    ? `${name}. ${result}. Der naechste Schritt: ${followUp}.`
-    : `${name}. ${result}. Der naechste Schritt liegt bei dir.`,
+    ? `${name}. ${result}. Der nächste Schritt: ${followUp}.`
+    : `${name}. ${result}. Der nächste Schritt liegt bei dir.`,
   spielerisch: ({ name, result, followUp }) => followUp
     ? `Hey! ${name} hier, ich habe ${result}. Willst du ${followUp}?`
-    : `Hey! ${name} hier, ich habe ${result}. Was spielen wir als Naechstes?`,
+    : `Hey! ${name} hier, ich habe ${result}. Was spielen wir als Nächstes?`,
 })
 
 // Ton -> Buehnen-Text. Der Vertrag darf einen eigenen stageText tragen; ohne
 // ihn beschreibt die Buehne die Identitaet, nicht das Formular.
 const STAGE_TEMPLATES = Object.freeze({
   trocken: ({ name, summary }) => `${name} tritt vor: ${summary}`,
-  bestimmt: ({ name, summary }) => `${name} nimmt die Buehne: ${summary}`,
+  bestimmt: ({ name, summary }) => `${name} nimmt die Bühne: ${summary}`,
   knapp: ({ name, summary }) => `${name}: ${summary}`,
   neugierig: ({ name, summary }) => `${name} lehnt sich vor und sagt: ${summary}`,
   schnell: ({ name, summary }) => `${name} eilt herein: ${summary}`,
   handwerklich: ({ name, summary }) => `${name} stellt es auf die Bank: ${summary}`,
   spoettisch: ({ name, summary }) => `${name} hebt eine Augenbraue: ${summary}`,
   ruhig: ({ name, summary }) => `${name} sagt leise: ${summary}`,
-  spielerisch: ({ name, summary }) => `${name} springt auf die Buehne: ${summary}`,
+  spielerisch: ({ name, summary }) => `${name} springt auf die Bühne: ${summary}`,
 })
 
 function toneKey(tone) {
@@ -359,7 +359,7 @@ export function composeIdle({ name, tone } = {}) {
 
 export function composeStage({ name, tone, summary, stage = '' }) {
   const template = STAGE_TEMPLATES[toneKey(tone)]
-  const cleanSummary = cleanText(summary) || 'Der naechste Zug beginnt.'
+  const cleanSummary = cleanText(summary) || 'Der nächste Zug beginnt.'
   const label = cleanText(name) || 'Die Factory'
   return template({ name: label, summary: stage ? `${stage}: ${cleanSummary}` : cleanSummary })
 }

@@ -27,6 +27,7 @@ import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './mode
 import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
 import { recordTurnIdentity } from './identities.mjs'
+import { recordGuildTurn } from './guild.mjs'
 import { boardDigest, routeUserPrompt, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
 import { ensureAgent, agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from './agent-repo.mjs'
 import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
@@ -964,6 +965,15 @@ async function runJob(job) {
           stageText: contract.stageText || '',
           jobId: job.id,
         })
+        recordGuildTurn({
+          provider: result?.provider || providerId,
+          model: result?.model || model.id,
+          role: agent.role,
+          result: contract.summary || status,
+          followUp: contract.board?.handoff || '',
+          stageText: contract.stageText || '',
+          jobId: job.id,
+        })
       } catch {}
     }
   }
@@ -1333,8 +1343,8 @@ async function pump() {
 
 // Die Lese-Fassade liegt in orchestrator/status.mjs; hier bleibt nur der
 // Einstiegspunkt, damit der Export-Name und die Aufrufstelle unveraendert sind.
-export function status() {
-  return statusFor(state)
+export function status(sessionId = '') {
+  return statusFor(state, sessionId)
 }
 
 export async function shutdown() {

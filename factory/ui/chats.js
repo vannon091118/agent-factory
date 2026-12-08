@@ -77,7 +77,7 @@ export function createChats({ statusCache, refresh, openJob }) {
     const current = sel.value
     const options = [{ id: '', label: 'ohne Session' }, ...sessions.map((s) => ({
       id: s.id,
-      label: `${s.name}${s.project ? ' · ' + s.project : ''}${s.workspace ? ' · ' + s.workspace : ''} (${s.bytes}/${s.budgetBytes} B)${s.state === 'closed' ? ' · geschlossen' : ''}`,
+      label: `${s.name}${s.project ? ' · ' + s.project : ''}${s.workspace ? ' · ' + s.workspace : ''} (${s.bytes}/${s.budgetBytes} B)${['archived', 'closed'].includes(s.state) ? ' · archiviert' : ''}`,
     }))]
     const signature = options.map((o) => o.id + o.label).join('|')
     if (sel.dataset.signature !== signature) {
@@ -106,7 +106,7 @@ export function createChats({ statusCache, refresh, openJob }) {
     const current = $('session').value
     if (current) {
       const selected = sessionCache.find((s) => s.id === current)
-      if (selected?.state === 'closed') throw new Error('Session ist geschlossen')
+      if (['archived', 'closed'].includes(selected?.state)) throw new Error('Session ist archiviert')
       return current
     }
     const cleaned = String(task || '').replace(/\s+/g, ' ').trim()
@@ -143,7 +143,7 @@ export function createChats({ statusCache, refresh, openJob }) {
       const turns = turnsOf(s.id)
       const hidden = Math.max(0, Number(s.jobs || 0) - turns.length)
       return '<div class="chat' + (s.id === selected ? ' on' : '') + '" data-session="' + esc(s.id) + '" role="button" tabindex="0">' +
-        '<div class="chat-top"><span class="chat-name">' + esc(s.name) + '</span><span class="chat-meta">' + esc(s.state === 'closed' ? 'zu' : 'aktiv') + '</span></div>' +
+        '<div class="chat-top"><span class="chat-name">' + esc(s.name) + '</span><span class="chat-meta">' + esc(['archived', 'closed'].includes(s.state) ? 'archiviert' : 'aktiv') + '</span></div>' +
         '<div class="chat-meta">' + esc(s.project || 'ohne Projekt') + ' · ' + Number(s.jobs || 0) + ' Turns · ' + fmtTime(s.updatedAt) + '</div>' +
         (turns.length
           ? '<div class="chat-turns">' + turns.map((job) => '<div class="chat-turn" data-turn="' + esc(job.id) + '" role="button" tabindex="0">' +

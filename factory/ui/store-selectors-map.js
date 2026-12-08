@@ -70,6 +70,8 @@ export function buildSelectors() {
     selectedSessionId: s.selectedSessionId,
     selectedWorkspace: s.selectedWorkspace,
     projectLabel: s.projectLabel,
+    jobs: s.status?.jobs || [],
+    intakePreview: s.intakePreview || null,
   }),
   orchestratorChat: (s) => ({
     status: s.status,
@@ -82,6 +84,7 @@ export function buildSelectors() {
     entryMode: s.entryMode,
     optimisticChat: s.optimisticChat || [],
     progression: s.progression || null,
+    intakePreview: s.intakePreview || null,
   }),
   layout: (s) => ({
     activeRailTab: s.activeRailTab || 'chat',

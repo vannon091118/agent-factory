@@ -65,9 +65,9 @@ export const EXPECTED = {
   events: 24,
   uiScheduler: 9,
   github: 30,
-  intake: 39,
-  releaseLocal: 17,
-  contractPlan: 25,
+  intake: 53,
+  releaseLocal: 21,
+  contractPlan: 26,
   weightsDecay: 16,
   pathsGuard: 17,
   projection: 13,
@@ -99,6 +99,10 @@ export const EXPECTED = {
   // `fuseAgentSkills` gegen echte Fixture-DB: Fusion, Ablehnungen, Zielschluessel,
   // Slot-Kompaktierung, Tabellenkonsistenz.
   skillsFusion: 20,
+  guild: 35,
+  reasoning: 6,
+  sessionLifecycle: 18,
+  skillsSpecialization: 3,
   patchesApi: 22,
   rotation: 9,
   docker: 8,
@@ -110,7 +114,7 @@ export const EXPECTED = {
   l4Selectors: 11,
   // 07.12.2026: 4 -> 16. Die neuen Pruefungen (Tastatur-Guard, Fokusziele,
   // Feldnamen, Toast-Ansage) laufen gegen den echten Code mit DOM-Stub.
-  uiIds: 21,
+  uiIds: 29,
   promptPlan: 12,
   routingPolicy: 8,
   routingMatrix: 7,
@@ -127,7 +131,7 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 13, deep: 79, nativeSum: 1723 }
+export const REGISTRY_MIN = { gate: 11, deep: 85, nativeSum: 1794 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -205,8 +209,10 @@ export const NATIVE_SUITES = [
   { key: 'intake', script: 'intake.mjs', expected: EXPECTED.intake, timeoutMs: 120000, estMs: 9800 },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   // P4: persistente XP, Skill-Pool, Outjob-Anwendung, Telemetrie-Fixtures.
-  //     07.12.2026 nachgemessen: 2962 ms, 27/27 stabil — deshalb im 60-s-Gate.
-  { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000, estMs: 2962, gate: true },
+  //     07.12.2026 nachgemessen: 2962 ms, 27/27 stabil. Seit 08.12.2026
+  //     separiert: der Live-HTTP-Block startet einen Daemon und verliert ihn
+  //     auf einem langsamen Windows-Host unter Pool-Last (kein Testfehler).
+  { key: 'progression', script: 'progression.mjs', expected: EXPECTED.progression, timeoutMs: 240000, estMs: 2962, separated: true },
   // Reasoning: keine Heuristik ohne Ledger, keine Stichprobe aus laufenden
   // Jobs, kein `reasoning_effort` an Modellen ohne Capability. Kein Netz.
   //     07.12.2026 nachgemessen: 14 Pruefungen, unter 400 ms.
@@ -237,6 +243,16 @@ export const NATIVE_SUITES = [
   { key: 'mcpSchemas', script: 'mcp-schemas.mjs', expected: EXPECTED.mcpSchemas, timeoutMs: 60000, estMs: 251 },
   // Fusion gegen echte Fixture-SQLite: Pool, Slots, Ablehnungen, Konsistenz.
   { key: 'skillsFusion', script: 'skills-fusion.mjs', expected: EXPECTED.skillsFusion, timeoutMs: 60000, estMs: 201 },
+  // Gilde: Modell-/Provider-Identitaeten, XP-/Router-Team, CSV, Cap und Outjob.
+  // 18 s Laufzeit: zu teuer fuer das 60-s-Gate, deshalb Tiefenabnahme.
+  { key: 'guild', script: 'guild.mjs', expected: EXPECTED.guild, timeoutMs: 120000, estMs: 18000 },
+  // Spezialisierungs-Kataloge: Design/Engine/QA/Orchestrator/Atomizer/Compressor,
+  // Rollenwahl und Persistenz der Telemetrie-Felder. Kein Daemon, kein LLM.
+  { key: 'skillsSpecialization', script: 'skills-specialization.mjs', expected: EXPECTED.skillsSpecialization, timeoutMs: 60000, estMs: 150, gate: true },
+  // Reasoning-Ledger: Stufenwahl, Overthinking-Strafe, Capability-Gate.
+  { key: 'reasoning', script: 'reasoning.mjs', expected: EXPECTED.reasoning, timeoutMs: 120000, estMs: 9800 },
+  // Session-Lebenszyklus: Archiv/Purge/Chat, Freigaben, Publish-Block.
+  { key: 'sessionLifecycle', script: 'session-lifecycle.mjs', expected: EXPECTED.sessionLifecycle, timeoutMs: 120000, estMs: 8200 },
   // 1c. Dieselbe Schnittstelle durch den echten Daemon.
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
@@ -244,7 +260,9 @@ export const NATIVE_SUITES = [
   // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
   { key: 'release', script: 'releases.mjs', expected: EXPECTED.release, timeoutMs: 120000, estMs: 3029 },
   // Ohne Remote lokal abschliessen statt blockieren; ohne Repo weiter blocken.
-  { key: 'releaseLocal', script: 'release-local.mjs', expected: EXPECTED.releaseLocal, timeoutMs: 120000, estMs: 5000, gate: true },
+  //     Separiert: die Git-Kindprozesse sind unter Pool-Last auf Windows nicht
+  //     verlaesslich startbar (0xC0000142), und das ist kein Testergebnis.
+  { key: 'releaseLocal', script: 'release-local.mjs', expected: EXPECTED.releaseLocal, timeoutMs: 120000, estMs: 5000, separated: true },
   { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
   // 2b. Kopfleiste im echten Browser: Telefon- und Desktop-Breakpoint.
   //     Keine gemessene estMs: der Startwert 0 ist neutral, keine Behauptung.
@@ -310,8 +328,9 @@ export const NATIVE_SUITES = [
   { key: 'idleChannel', script: 'idle-channel.mjs', expected: EXPECTED.idleChannel, timeoutMs: 120000, estMs: 4543 },
   // 3t. Missionsstufen: Evidenz, Rollen-Gate und Abbruch.
   // Der Kern der Mission: Release-Gate, Stufen, Marker. War unter Windows nie
-  // startfaehig (`new URL(...).pathname`), jetzt 13,3 s und im Gate.
-  { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 13300, gate: true },
+  // startfaehig (`new URL(...).pathname`). Separiert, weil dieser Kern auf
+  // einem FX-6300 allein ~52 s braucht und die Pool-Last ihn kippt.
+  { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 13300, separated: true },
   // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
   { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 300000, estMs: 36958, lock: 'port-7814' },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
@@ -377,6 +396,18 @@ export const SELF_SUITES = [
   { key: 'run-all-self', script: 'run-all-self.mjs', expected: SELF_EXPECTED['run-all-self'], timeoutMs: 300000, estMs: 151, kind: 'self', gate: true },
 ]
 
+// Separierte Kerntests: dieselben harten Pruefungen wie das Gate, aber nicht
+// im 60-s-Pool. Der Pool ist fuer kurze, unabhaengige Teile gebaut; diese drei
+// brauchen einen eigenen Daemon bzw. Git-Baum und sind auf einem langsamen
+// Host (FX-6300, Windows, Desktop-Sitzung daneben) durch Prozessstart und
+// Wandzeit gefaehrdet. `verify.mjs` faehrt sie nach dem Pool **seriell und
+// ohne Wanduhr**. Sie tragen kein `gate: true`, laufen aber bei jedem
+// `npm test`; gruen ist der Push nur, wenn auch sie gruen sind.
+export const SEPARATED_SUITES = Object.freeze(
+  NATIVE_SUITES.filter((suite) => suite.separated === true),
+)
+export const SEPARATED_KEYS = Object.freeze(SEPARATED_SUITES.map((suite) => suite.key))
+
 // Ein Rotationsfall = ein eigener Prozess, eigener Env-Slot, eigener State.
 export const ROTATION_SUITE = {
   script: 'rotation.mjs',
@@ -394,12 +425,12 @@ export const DOCKER_EMPTY_SUITE = {
   passLine: /^PASS  docker_e2e\.docker-user-workspace-empty /m,
 }
 
-// Testzeit-Regel: `npm test` ist das Gate und bleibt unter 60 Sekunden. Nur
-// Suiten mit `gate: true` laufen dort; alles andere haengt an `--deep`
-// (`npm run test:deep`) und ist eine manuelle Abnahme. Ein Gate, das laenger
-// als eine Minute braucht, wird umgangen — deshalb ist die Zugehoerigkeit eine
-// Eigenschaft der Suite und keine Timeout-Frage. `verify.mjs` erzwingt beide
-// Deckel; ein Riss ist ein namentlicher FAIL (`GATE fail: testzeit`).
+// Testzeit-Regel: `npm test` ist das Gate. Der Pool mit `gate: true` bleibt
+// unter 60 Sekunden; die `separated`-Kerntests laufen direkt danach seriell
+// und ohne 60-s-Budget, weil ihre Kosten von Daemon-/Git-Starts und vom Host
+// abhaengen. Ein Riss im Pool ist weiter ein namentlicher FAIL
+// (`GATE fail: testzeit`). Keiner der separierten Teile darf still ausfallen:
+// ihre Ergebnisse zaehlen in dasselbe Gate und in dieselbe SUMMARY.
 export const GATE_SUITE_LIMIT_MS = 60000
 export const GATE_BUDGET_MS = 60000
 
@@ -412,8 +443,10 @@ export const GATE_BUDGET_MS = 60000
 export const E2E_KEY = 'e2e'
 
 // Eine Auswahl, drei Aussagen: das Gate nimmt nur `gate: true`; die
-// Tiefenabnahme nimmt alles ausser E2E; E2E kommt nur auf ausdruecklichen
-// Wunsch mit. Reine Funktion, damit die Probe sie ohne Prozessstart pruefen kann.
+// separierten Kerntests traegt `verify.mjs` danach als eigenen seriellen
+// Block nach; die Tiefenabnahme nimmt alles ausser E2E; E2E kommt nur auf
+// ausdruecklichen Wunsch mit. Reine Funktion, damit die Probe sie ohne
+// Prozessstart pruefen kann.
 export function selectSuites({ deep = false, e2e = false } = {}) {
   if (!deep) return NATIVE_SUITES.filter((suite) => suite.gate)
   return NATIVE_SUITES.filter((suite) => suite.key !== E2E_KEY || e2e)

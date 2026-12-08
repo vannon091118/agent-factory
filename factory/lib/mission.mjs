@@ -26,6 +26,7 @@ import { blockMission } from './mission/markers.mjs'
 import { withMissionLock } from './mission/lock.mjs'
 import { recordRevision } from './mission/plan.mjs'
 import { impactFor } from './inbox.mjs'
+import { classifyMissionShape } from './intake/classify.mjs'
 
 export { MISSION_STAGES } from './mission/stages.mjs'
 export { stageGate, treeState, evidenceRoot } from './mission/gate.mjs'
@@ -61,9 +62,11 @@ async function updateMissionScopeInner(id, input = {}) {
   const at = nowIso()
   // Revision in der Datenbank zaehlen, nicht im Speicher: zwei PATCHes duerfen
   // nicht dieselbe Revision schreiben.
+  // Eine neue Revision ist ein neuer Auftrag: die alte Arbeitsform darf nicht
+  // als Etikett auf einem groesseren Scope weiterleben.
   run(
-    'UPDATE missions SET scope = ?, acceptance = ?, revision = revision + 1, updated_at = ? WHERE id = ?',
-    scope, acceptance, at, id,
+    'UPDATE missions SET scope = ?, acceptance = ?, work_shape = ?, revision = revision + 1, updated_at = ? WHERE id = ?',
+    scope, acceptance, classifyMissionShape(scope), at, id,
   )
   const revision = Number(get('SELECT revision FROM missions WHERE id = ?', id)?.revision) || 1
   // Eine Revision ist eine Zeile in der Historie, nicht nur ein Zaehler: der
@@ -130,6 +133,10 @@ export async function startMission({ goal, sessionId } = {}) {
     // Goal-String liess sich weder anzeigen noch umsteuern.
     scope: String(goal || text).slice(0, 8000),
     acceptance: '',
+    // Der Auftrag bestimmt die Form. Der Plan entscheidet weiterhin, welche
+    // Stufen wirklich Arbeit haben; diese Marke macht die Proportionalitaet
+    // sichtbar und geht in jeden Stufenprompt.
+    work_shape: classifyMissionShape(text),
     revision: 1,
     state: 'running',
     stage: MISSION_STAGES[0].id,
@@ -138,9 +145,9 @@ export async function startMission({ goal, sessionId } = {}) {
     updated_at: at,
   }
   tx(() => {
-    run(`INSERT INTO missions(id, session_id, goal, scope, acceptance, revision, state, stage, stage_index, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      mission.id, mission.session_id, mission.goal, mission.scope, mission.acceptance, mission.revision,
+    run(`INSERT INTO missions(id, session_id, goal, scope, acceptance, work_shape, revision, state, stage, stage_index, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      mission.id, mission.session_id, mission.goal, mission.scope, mission.acceptance, mission.work_shape, mission.revision,
       mission.state, mission.stage, mission.stage_index, mission.created_at, mission.updated_at)
     for (const stage of MISSION_STAGES) {
       run(`INSERT INTO mission_stages(mission_id, stage, state, updated_at) VALUES (?, ?, 'pending', ?)`,

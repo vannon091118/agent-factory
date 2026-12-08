@@ -48,6 +48,54 @@ const ACTION_WORDS = /\b(?:fix(?:e|en|st|t)?|reparier(?:e|en|st|t)?|änder(?:e|n
 // keine Plauderei. Sie halten den kurzen Auftrag aus dem Chat.
 const INTENT_WORDS = /\b(bitte|soll\w*|muss|möchte|moechte|brauche)\b/i
 
+// Die Lane sagt, wie viel Struktur noetig ist. Die Rolle sagt, wer den
+// kurzen Auftrag zuerst anfassen soll. Beides ist eine Heuristik auf dem
+// Auftragstext, keine zweite Aufgabenplanung: der Agent darf im Job weiter
+// delegieren oder an eine andere Rolle verweisen.
+const TEST_INTENT = /\b(test(?:e|en|est|et)?|prüf(?:e|en|st|t)?|pruef(?:e|en|st|t)?|verifizier(?:e|en|st|t)?|review|abnahme|audit)\b/i
+const RESEARCH_INTENT = /\b(was steht|wie funktioniert|untersuche|untersuchen|analysiere|analysieren|finde|finden|suche|suchen|lies|lesen|zeig(?:e|en)?|wo ist|wo liegt)\b/i
+const EXPLICIT_RESEARCH = /\b(recherchier(?:e|en|st|t)?|recherche)\b/i
+const PLAN_INTENT = /\b(plane|planen|entwirf|entwerfen|konzipier(?:e|en|st|t)?|strategie|architektur)\b/i
+
+// Kleine, konkrete Aufgaben sollen nicht durch dieselbe Sieben-Stationen-
+// Maschine laufen wie ein Umbau. Die Form ist ein Hinweis an den Plan, keine
+// zweite Stufenwahrheit: die Runtime skippt weiterhin jede Stufe ohne Schritt.
+const DEEP_SHAPE = /\b(architektur|migration|migrier(?:e|en|st|t)?|refactor\w*|release|deploy\w*|komplett\w*|umfassend\w*|mehrere (?:systeme|module|dienste)|pipeline|mission)\b/i
+const SMALL_SHAPE = /\b(typo|klein\w*|eine datei|einzelne datei|kurz\w*|schnell\w*|umbenenn\w*|benenn\w*|kommentar)\b/i
+
+export function suggestRole(task) {
+  const text = String(task || '')
+  if (TEST_INTENT.test(text)) return 'test-agent'
+  if (EXPLICIT_RESEARCH.test(text)) return 'code-searcher'
+  if (PLAN_INTENT.test(text)) return 'thinker'
+  // Ein Dateiname allein macht noch keine Recherche: "fix typo in README"
+  // bleibt ein Editierauftrag, "was steht in README?" nicht.
+  if (ACTION_WORDS.test(text)) return 'editor'
+  if (RESEARCH_INTENT.test(text) || FILE_HINT.test(text)) return 'code-searcher'
+  return 'editor'
+}
+
+export function classifyMissionShape(task) {
+  const text = String(task || '')
+  if (DEEP_SHAPE.test(text)) return 'deep'
+  // Ein einzelnes Wort wie "klein" macht aus einer 14.000-Zeichen-Spezifikation
+  // keine kleine Aufgabe. Die Laenge ist die harte Grenze; das Signal darf
+  // nur innerhalb eines kurzen Auftrags nach unten ziehen.
+  if (text.length <= 280) return 'small'
+  if (text.length <= 600 && SMALL_SHAPE.test(text)) return 'small'
+  return 'standard'
+}
+
+export function shapeGuide(shape) {
+  if (shape === 'small') {
+    return 'Klein: 1-3 Schritte, keine kuenstliche Parallelitaet. Plan-Review und Haertung nur, wenn der Auftrag sie wirklich braucht; Endabnahme bleibt Pflicht.'
+  }
+  if (shape === 'deep') {
+    return 'Tief: Zerlege in belastbare, parallele Arbeitspakete; nutze Review und Haertung, wo Risiko oder Evidenz es verlangen. Keine Schritte als Dekoration.'
+  }
+  return 'Standard: 3-6 Schritte, Abhaengigkeiten statt Reihenfolge um der Reihenfolge willen; Review nur bei echtem Risiko.'
+}
+
 export function classifyLane({ task, context = '', mode = '', role = '' } = {}) {
   const text = String(task || '').trim()
   if (!text) throw badRequest('Auftrag fehlt')
@@ -60,28 +108,37 @@ export function classifyLane({ task, context = '', mode = '', role = '' } = {}) 
     if (chosen === 'chat' && (text.length > CHAT_MAX || lines > 5)) {
       throw badRequest(`chat ist fuer kurze Fragen (max ${CHAT_MAX} Zeichen, 5 Zeilen)`)
     }
-    return { lane: chosen, reason: 'explizit' }
+    return {
+      lane: chosen,
+      reason: 'explizit',
+      role: chosen === 'quick' ? suggestRole(text) : chosen === 'mission' ? 'orchestrator' : '',
+    }
   }
   if (String(role || '').trim().toLowerCase() === 'orchestrator') {
-    return { lane: 'mission', reason: 'Rolle orchestrator' }
+    return { lane: 'mission', reason: 'Rolle orchestrator', role: 'orchestrator' }
   }
   if (text.length > CHAT_MAX || lines > 5 || text.includes('```')) {
-    return { lane: 'mission', reason: 'Umfang braucht Stufen' }
+    return { lane: 'mission', reason: 'Umfang braucht Stufen', role: 'orchestrator' }
   }
   const strong = text.match(STRONG_MISSION)
-  if (strong) return { lane: 'mission', reason: `Schluesselwort: ${strong[0].toLowerCase()}` }
+  if (strong) return { lane: 'mission', reason: `Schluesselwort: ${strong[0].toLowerCase()}`, role: 'orchestrator' }
 
   const full = context ? `${text}\n${String(context)}` : text
-  if (FILE_HINT.test(full)) return { lane: 'quick', reason: 'Datei oder Code' }
+  if (FILE_HINT.test(full)) return { lane: 'quick', reason: 'Datei oder Code', role: suggestRole(text) }
 
-  if (text.endsWith('?') || QUESTION_WORDS.test(text)) return { lane: 'chat', reason: 'Frage' }
+  // "Recherchiere X" ist ein Auftrag, keine Plauderei: der Chat hat keine
+  // Werkzeuge und wuerde raten. Die Rolle ist code-searcher, nicht "researcher".
+  const research = text.match(EXPLICIT_RESEARCH)
+  if (research) return { lane: 'quick', reason: `Recherche (${research[0].toLowerCase()})`, role: suggestRole(text) }
+
+  if (text.endsWith('?') || QUESTION_WORDS.test(text)) return { lane: 'chat', reason: 'Frage', role: '' }
 
   const weak = text.match(WEAK_MISSION)
-  if (weak) return { lane: 'mission', reason: `Schluesselwort: ${weak[0].toLowerCase()}` }
+  if (weak) return { lane: 'mission', reason: `Schluesselwort: ${weak[0].toLowerCase()}`, role: 'orchestrator' }
 
   const action = text.match(ACTION_WORDS)
-  if (action) return { lane: 'quick', reason: `Auftrag (${action[0]})` }
-  if (INTENT_WORDS.test(text)) return { lane: 'quick', reason: 'Auftragsabsicht' }
+  if (action) return { lane: 'quick', reason: `Auftrag (${action[0]})`, role: suggestRole(text) }
+  if (INTENT_WORDS.test(text)) return { lane: 'quick', reason: 'Auftragsabsicht', role: suggestRole(text) }
 
-  return { lane: 'chat', reason: 'Nachricht ohne Auftrag' }
+  return { lane: 'chat', reason: 'Nachricht ohne Auftrag', role: '' }
 }

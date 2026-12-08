@@ -4,7 +4,7 @@ import path from 'node:path'
 import { existsSync, readFileSync, writeFileSync, renameSync, unlinkSync } from 'node:fs'
 import { DATA_DIR } from './db.mjs'
 import { ROOT, WAREHOUSE } from './store.mjs'
-import { keyParts } from './keys.mjs'
+import { keyParts, MAX_PROVIDER_KEYS } from './keys.mjs'
 
 export const PROJECT_ENV = path.join(WAREHOUSE, '.env')
 
@@ -101,12 +101,19 @@ export function envSource(name) {
   return resolveEnv(name).source
 }
 
+// Die Overlay-Sicht fuer add/remove: nur die Datei, die die UI schreiben darf.
+// Ein Prozesswert wird niemals in diese Liste kopiert; sonst wuerde ein
+// versehentliches "Key hinzufuegen" fremde Shell-Secrets auf Platte schreiben.
+export function dataKeyList(name) {
+  return keyParts(dataEnv()[name] ?? '')
+}
+
 export function envStatus(names = ENV_NAMES) {
   const data = dataEnv()
   const project = projectEnv()
   return names.map((name) => {
     const resolved = resolveEnv(name, { data, project })
-    const count = keyParts(resolved.value).length
+    const count = Math.min(MAX_PROVIDER_KEYS, keyParts(resolved.value).length)
     const shadowed = String((data[name] ?? project[name] ?? '')).trim()
     return {
       name,

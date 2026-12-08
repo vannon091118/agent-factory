@@ -4,8 +4,8 @@ import { shortTask } from '/ui/graph-geometry.js'
 import { phaseOfJob } from '/ui/l4-phases.js'
 import { Avatar } from './Avatar.jsx'
 import { useStoreSelector } from './useStoreSelector.js'
-
-const LIVE_STATES = new Set(['queued', 'running', 'waiting'])
+import { bumpUnread, composeIntakeText, intakeActionHint, isNearBottom, primaryActionLabel } from './panel-logic.js'
+import { findLiveOrchestrator, LIVE_JOB_STATES } from '/ui/store-selectors.js'
 
 const STARTER_PROMPTS = [
   'Status & offene Aufgaben im Projekt zusammenfassen',
@@ -28,30 +28,138 @@ export function OrchestratorChatPanel({ store }) {
     selectedSessionId,
     optimisticChat,
     progression,
+    intakePreview,
   } = useStoreSelector(store, store.selectors.orchestratorChat)
+  const { activeRailTab } = useStoreSelector(store, store.selectors.layout)
 
   const [draft, setDraft] = useState('')
   const [contextNote, setContextNote] = useState('')
   const [showContext, setShowContext] = useState(false)
   const [sending, setSending] = useState(false)
+  const [scopeAll, setScopeAll] = useState(false)
+  const [globalJobs, setGlobalJobs] = useState(null)
+  const [globalError, setGlobalError] = useState(false)
+  const [unread, setUnread] = useState(0)
+  const [approvals, setApprovals] = useState({ pending: [], grants: [], contracts: [] })
   const feedRef = useRef(null)
+  const stickRef = useRef(true)
+  const prevFeedLenRef = useRef(0)
+  const prevFeedScopeRef = useRef('')
+  // null ist ein laufender Ladevorgang, kein leerer Betrieb. Die Gesamtansicht
+  // darf während des ersten Snapshots nicht wie ein stiller Direktkanal
+  // aussehen; genau diese Täuschung war der Fehler.
+  const globalLoading = scopeAll && globalJobs === null && !globalError
+
+  const loadApprovals = async () => {
+    if (!selectedSessionId || scopeAll) { setApprovals({ pending: [], grants: [], contracts: [] }); return }
+    try {
+      const query = '?sessionId=' + encodeURIComponent(selectedSessionId)
+      const [perm, contract] = await Promise.all([
+        store.api('/api/permissions' + query).catch(() => ({ pending: [], grants: [] })),
+        store.api('/api/contract-requests' + query).catch(() => ({ requests: [] })),
+      ])
+      setApprovals({
+        pending: perm.pending || [],
+        grants: perm.grants || [],
+        contracts: (contract.requests || []).filter((entry) => entry.status === 'pending'),
+      })
+    } catch {}
+  }
+
+  useEffect(() => {
+    void loadApprovals()
+    if (!selectedSessionId) return undefined
+    const timer = setInterval(() => { void loadApprovals() }, 6000)
+    return () => clearInterval(timer)
+  }, [selectedSessionId, scopeAll])
+
+  const decide = async (id, decision, scope = 'once') => {
+    try {
+      await store.api('/api/permissions/' + encodeURIComponent(id) + '/decision', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision, scope }),
+      })
+      store.showToast(decision === 'allow' ? (scope === 'always' ? 'dauerhaft erlaubt' : 'einmal erlaubt') : 'abgelehnt')
+      await loadApprovals()
+    } catch (error) { store.showToast('Freigabe fehlgeschlagen: ' + error.message) }
+  }
+
+  const decideContract = async (id, decision) => {
+    try {
+      await store.api('/api/contract-requests/' + encodeURIComponent(id) + '/decision', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ decision }),
+      })
+      store.showToast(decision === 'allow' ? 'Arbeitsregel angepasst' : 'Anpassung abgelehnt')
+      await store.refreshAll()
+      await loadApprovals()
+    } catch (error) { store.showToast('Entscheidung fehlgeschlagen: ' + error.message) }
+  }
 
   const selectedSession = sessions.find((s) => s.id === selectedSessionId) || null
-  const orchJobs = useMemo(
-    () => jobs.filter((j) => j.role === 'orchestrator' && String(j.jobKind || 'work') !== 'skill_outjob').slice(0, 14).reverse(),
-    [jobs],
+  // Die Session-ID bestimmt die Datenbasis. Die Gesamtansicht ist ein
+  // ausdrücklich gewählter, nur lesender Sonderfall — kein stiller Fallback.
+  const scopeSessionId = scopeAll ? '' : selectedSessionId
+  // Die Gesamtansicht braucht einen echten globalen Status. Der normale
+  // Status ist serverseitig auf die gewählte Session gefiltert; ihn als
+  // „alle Sessions“ auszugeben wäre genau die Täuschung, die weg soll.
+  const sourceJobs = scopeAll ? (globalJobs || []) : jobs
+  const scopedJobs = useMemo(
+    () => (scopeSessionId ? sourceJobs.filter((j) => j.sessionId === scopeSessionId) : sourceJobs),
+    [sourceJobs, scopeSessionId],
   )
-  const standaloneJobs = useMemo(
-    () => jobs.filter((j) => j.role !== 'orchestrator' && !j.parentId && String(j.jobKind || 'work') !== 'skill_outjob').slice(0, 8).reverse(),
-    [jobs],
+  const scopedJobIds = useMemo(() => new Set(scopedJobs.map((j) => j.id)), [scopedJobs])
+  const eventInScope = (jobId, eventSessionId) => {
+    if (!scopeSessionId) return true
+    if (eventSessionId && String(eventSessionId) === scopeSessionId) return true
+    return Boolean(jobId && scopedJobIds.has(jobId))
+  }
+  const orchAll = useMemo(
+    () => scopedJobs.filter((j) => j.role === 'orchestrator' && String(j.jobKind || 'work') !== 'skill_outjob'),
+    [scopedJobs],
   )
+  const standaloneAll = useMemo(
+    () => scopedJobs.filter((j) => j.role !== 'orchestrator' && !j.parentId && String(j.jobKind || 'work') !== 'skill_outjob'),
+    [scopedJobs],
+  )
+  const orchJobs = useMemo(() => orchAll.slice(0, 14).reverse(), [orchAll])
+  const standaloneJobs = useMemo(() => standaloneAll.slice(0, 8).reverse(), [standaloneAll])
+  // Ohne Session gibt es keinen Adressaten. Die Gesamtansicht darf laufende
+  // Läufe zeigen, aber nicht als „mein Orchestrator“ ausgeben.
   const liveOrch = useMemo(
-    () => jobs.find((j) => j.role === 'orchestrator' && String(j.jobKind || 'work') !== 'skill_outjob' && LIVE_STATES.has(j.state)) || null,
-    [jobs],
+    () => findLiveOrchestrator(scopedJobs, scopeSessionId, { allowAny: scopeAll }),
+    [scopedJobs, scopeAll, scopeSessionId],
   )
-  const currentMission = missions?.current || null
+  // Bei gewählter Session liefert der Server missions.current genau dafür.
+  // In der Gesamtansicht wäre dieselbe Mission eine falsche Zuordnung.
+  const currentMission = !scopeAll && selectedSessionId && missions?.current && missions.current.sessionId === selectedSessionId
+    ? missions.current
+    : null
+  const presence = useMemo(() => {
+    if (globalLoading) return []
+    const byRole = new Map()
+    for (const job of scopedJobs) {
+      if (!LIVE_JOB_STATES.has(job.state) || String(job.jobKind || 'work') === 'skill_outjob') continue
+      if (!byRole.has(job.role)) byRole.set(job.role, job)
+    }
+    return [...byRole.values()].slice(0, 6)
+  }, [scopedJobs, globalLoading])
 
   const missionProgress = useMemo(() => {
+    if (scopeAll) {
+      return {
+        pct: 0,
+        label: liveOrch ? 'Aktiv' : 'Gesamtansicht',
+        goal: 'Gesamtansicht über alle Sessions — nur lesend. Für Aufträge eine Session wählen.',
+      }
+    }
+    if (!selectedSessionId) {
+      return {
+        pct: 0,
+        label: 'Gesamtansicht',
+        goal: 'Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session an.',
+      }
+    }
     if (!currentMission) return { pct: 0, label: 'Bereit', goal: 'Direktkanal zu Kuro bereit — Auftrag oder Frage senden.' }
     const stages = currentMission.stages || []
     const done = stages.filter((s) => s.state === 'complete').length
@@ -69,48 +177,49 @@ export function OrchestratorChatPanel({ store }) {
       label,
       goal: String(currentMission.goal || '').replace(/\s+/g, ' ').trim() || 'Mission aktiv',
     }
-  }, [currentMission])
+  }, [currentMission, scopeAll, liveOrch, selectedSessionId])
 
   // Kinder pro Orchestrator-Job gruppieren, damit Delegationen direkt im Chat mit eigenem Avatar erscheinen
   const childrenByParent = useMemo(() => {
     const map = new Map()
-    for (const j of jobs) {
+    for (const j of scopedJobs) {
       if (!j.parentId || String(j.jobKind || 'work') === 'skill_outjob') continue
       const arr = map.get(j.parentId) || []
       arr.push(j)
       map.set(j.parentId, arr)
     }
     return map
-  }, [jobs])
+  }, [scopedJobs])
 
   const outjobBySourceJob = useMemo(() => {
     const map = new Map()
-    for (const j of jobs) {
+    for (const j of scopedJobs) {
       if (String(j.jobKind || 'work') !== 'skill_outjob' || !j.sourceJobId) continue
       if (!map.has(j.sourceJobId)) map.set(j.sourceJobId, j)
     }
     return map
-  }, [jobs])
+  }, [scopedJobs])
 
   const impulseByJob = useMemo(() => {
     const map = new Map()
     for (const imp of progression?.recentImpulses || []) {
+      if (!eventInScope(imp?.jobId, imp?.sessionId)) continue
       if (imp?.jobId && !map.has(imp.jobId)) map.set(imp.jobId, imp)
     }
     for (const ev of [...recentEvents, ...events]) {
       if (!String(ev?.type || '').startsWith('skill.')) continue
       if (ev.type === 'skill.activated' || ev.type === 'skill.outjob.start' || ev.type === 'skill.outjob.queued') continue
       const p = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
-      if (p.jobId && p.summary && !map.has(p.jobId)) {
+      if (eventInScope(p.jobId, p.sessionId || ev.sessionId) && p.jobId && p.summary && !map.has(p.jobId)) {
         map.set(p.jobId, { jobId: p.jobId, summary: p.summary, action: ev.type.replace('skill.', ''), skillName: p.skillName })
       }
     }
     return map
-  }, [progression, recentEvents, events])
+  }, [progression, recentEvents, events, scopeSessionId, scopedJobIds])
 
   const activatedByJob = useMemo(() => {
     const map = new Map()
-    for (const j of jobs) {
+    for (const j of scopedJobs) {
       if (Array.isArray(j.activatedSkills) && j.activatedSkills.length) {
         map.set(j.id, j.activatedSkills)
       }
@@ -118,14 +227,14 @@ export function OrchestratorChatPanel({ store }) {
     for (const ev of [...recentEvents, ...events]) {
       if (ev?.type !== 'skill.activated') continue
       const p = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
-      if (!p.jobId || !p.skillName) continue
+      if (!eventInScope(p.jobId, p.sessionId || ev.sessionId) || !p.jobId || !p.skillName) continue
       const prev = map.get(p.jobId) || []
       if (!prev.some((x) => x.skillName === p.skillName)) {
         map.set(p.jobId, [...prev, p])
       }
     }
     return map
-  }, [jobs, recentEvents, events])
+  }, [scopedJobs, recentEvents, events, scopeSessionId, scopedJobIds])
 
   // Chronologische Nachrichtenliste aus echten Jobs, delegierten Fachagenten, Berichten und Benutzereingaben
   const messages = useMemo(() => {
@@ -148,12 +257,12 @@ export function OrchestratorChatPanel({ store }) {
       }
 
       const kids = childrenByParent.get(j.id) || []
-      const isLive = LIVE_STATES.has(j.state)
+      const isLive = LIVE_JOB_STATES.has(j.state)
       const summary = String(
         j.resultPreview ||
         j.contract?.summary ||
         j.error ||
-        (isLive ? 'Verstanden! Ich organisiere das Team und erstelle einen Plan.' : 'Auftrag abgeschlossen.'),
+        (isLive ? 'Koordiniert den Auftrag.' : 'Kein Ergebnisbericht.'),
       ).trim()
       const kuroLearn = !isLive ? impulseByJob.get(j.id) || null : null
       const kuroOutjob = outjobBySourceJob.get(j.id) || null
@@ -179,12 +288,13 @@ export function OrchestratorChatPanel({ store }) {
       // Delegierte Worker als echte Zwischenstimmen im Team-Chat zeigen
       for (const child of kids.slice(0, 4)) {
         const chId = identity(child.role)
+        // Die Aufgabe eines Kindes ist kein Ergebnis. Sie hier als "Antwort"
+        // anzuzeigen spiegelte den Nutzertext zurueck und sah wie ein Echo aus.
         const childText = String(
           child.resultPreview ||
           child.contract?.summary ||
           child.error ||
-          child.task ||
-          'Arbeitet an Teilaufgabe …',
+          (LIVE_JOB_STATES.has(child.state) ? 'Noch kein Zwischenbericht.' : 'Ohne Ergebnisbericht.'),
         ).trim()
         const childLearn = child.state === 'complete' ? impulseByJob.get(child.id) || null : null
         const childOutjob = outjobBySourceJob.get(child.id) || null
@@ -237,6 +347,7 @@ export function OrchestratorChatPanel({ store }) {
       seenEvIds.add(ev.id)
       const type = String(ev.type || '')
       const payload = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
+      if (type === 'user.message' && !eventInScope(payload.jobId || ev.jobId || null, payload.sessionId || ev.sessionId)) continue
       if (type === 'user.message' && (payload.body || payload.message || payload.text)) {
         const body = String(payload.body || payload.message || payload.text).trim()
         if (!body || seenUserKeys.has(body.toLowerCase())) continue
@@ -274,6 +385,7 @@ export function OrchestratorChatPanel({ store }) {
     const seenDialogueKeys = new Set()
     const pushXpDialogue = (d) => {
       if (!d || !d.dialogue) return
+      if (!eventInScope(d.jobId || d.refId || null, d.sessionId)) return
       const key = `${d.jobId || d.refId || ''}:${d.patternKey || ''}:${d.xpDelta || 0}`
       if (seenDialogueKeys.has(key)) return
       seenDialogueKeys.add(key)
@@ -313,10 +425,12 @@ export function OrchestratorChatPanel({ store }) {
           patternLabel: p.patternLabel,
           streak: p.streak,
           jobId: p.jobId || ev.jobId,
+          sessionId: p.sessionId || ev.sessionId || null,
           createdAt: ev.t,
         })
       } else if (t === 'skill.escalated' || t === 'skill.forgotten') {
         const p = ev.payload && typeof ev.payload === 'object' ? ev.payload : ev
+        if (!eventInScope(p.jobId || ev.jobId || null, p.sessionId || ev.sessionId)) continue
         const targetId = identity(p.role || 'editor')
         const isForgotten = t === 'skill.forgotten'
         items.push({
@@ -335,9 +449,25 @@ export function OrchestratorChatPanel({ store }) {
       }
     }
 
-    // Optimistische Benutzernachrichten
-    for (const opt of optimisticChat) {
+    // Optimistische Benutzernachrichten und direkte Kuro-Antworten. Die
+    // Antwort ist kein Job und wird deshalb nicht aus der Jobliste erfunden.
+    for (const opt of (scopeAll ? [] : optimisticChat)) {
       if (!opt?.body) continue
+      if (opt.who === 'kuro') {
+        items.push({
+          id: opt.id,
+          who: 'kuro',
+          role: 'orchestrator',
+          authorName: 'Kuro',
+          authorRole: 'Orchestrator',
+          tag: 'Direkt',
+          text: opt.body,
+          state: 'complete',
+          time: timeLabel(opt.createdAt),
+          sortKey: opt.createdAt || 'zzzz',
+        })
+        continue
+      }
       if (opt.status === 'sent' && seenUserKeys.has(opt.body.toLowerCase())) continue
       items.push({
         id: opt.id,
@@ -351,17 +481,99 @@ export function OrchestratorChatPanel({ store }) {
     }
 
     return items.sort((a, b) => String(a.sortKey).localeCompare(String(b.sortKey)))
-  }, [orchJobs, standaloneJobs, childrenByParent, outjobBySourceJob, activatedByJob, recentEvents, events, currentMission, optimisticChat, impulseByJob, progression])
+  }, [orchJobs, standaloneJobs, childrenByParent, outjobBySourceJob, activatedByJob, recentEvents, events, currentMission, optimisticChat, impulseByJob, progression, scopeSessionId, scopedJobIds, scopeAll])
 
+  const readOnlyScope = scopeAll && Boolean(selectedSessionId)
+  const previewText = composeIntakeText(draft, contextNote)
+  const previewLane = intakePreview?.text === previewText ? intakePreview.lane : undefined
+  const actionLabel = primaryActionLabel({ lane: previewLane, live: Boolean(liveOrch) })
+  const laneHint = intakeActionHint(previewLane)
+
+  const scrollFeedToBottom = () => {
+    const el = feedRef.current
+    if (!el) return
+    el.scrollTop = el.scrollHeight
+    stickRef.current = true
+    setUnread(0)
+  }
+
+  const handleFeedScroll = () => {
+    const near = isNearBottom(feedRef.current)
+    stickRef.current = near
+    if (near) setUnread(0)
+  }
+
+  // Nur nachziehen, wenn der Nutzer ohnehin am Ende liest. Wer mitten in
+  // einem älteren Bericht steckt, bleibt dort und bekommt einen Zähler.
   useEffect(() => {
     const el = feedRef.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [messages.length, liveOrch?.state])
+    if (!el) return
+    const scopeKey = `${selectedSessionId}|${scopeAll}`
+    const previousLength = prevFeedLenRef.current
+    const scopeChanged = prevFeedScopeRef.current !== scopeKey
+    prevFeedScopeRef.current = scopeKey
+    prevFeedLenRef.current = messages.length
+    if (scopeChanged) {
+      stickRef.current = true
+      setUnread(0)
+      el.scrollTop = el.scrollHeight
+      return
+    }
+    if (messages.length <= previousLength) return
+    const added = messages.length - previousLength
+    if (stickRef.current) {
+      el.scrollTop = el.scrollHeight
+    } else {
+      setUnread((count) => bumpUnread(count, added))
+    }
+  }, [messages.length, selectedSessionId, scopeAll])
+
+  useEffect(() => {
+    setScopeAll(false)
+    setUnread(0)
+  }, [selectedSessionId])
+
+  useEffect(() => {
+    if (!scopeAll) store.previewIntake?.(previewText)
+  }, [previewText, scopeAll, store])
+
+  // Echter globaler Status für die Gesamtansicht. Bewusst Polling statt SSE:
+  // der Snapshot ist ein Lesebild und darf den Session-Status nicht ersetzen.
+  useEffect(() => {
+    if (!scopeAll) {
+      setGlobalJobs(null)
+      setGlobalError(false)
+      return undefined
+    }
+    let alive = true
+    const load = () => {
+      store.api('/api/status')
+        .then((data) => {
+          if (!alive) return
+          setGlobalJobs(Array.isArray(data?.jobs) ? data.jobs : [])
+          setGlobalError(false)
+        })
+        .catch(() => { if (alive) setGlobalError(true) })
+    }
+    load()
+    const timer = setInterval(load, 5000)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [scopeAll, store])
+
+  // Beim Zurückwechseln in den Chat ist die Scrollposition im versteckten
+  // Panel verloren; dann gilt wieder „am Ende lesen“.
+  useEffect(() => {
+    if (activeRailTab !== 'chat') return
+    scrollFeedToBottom()
+  }, [activeRailTab])
 
   const submitMessage = async (textToSend) => {
     const clean = String(textToSend || '').trim()
-    if (!clean || sending) return
-    const payload = contextNote.trim() ? `${clean}\n\nKontext: ${contextNote.trim()}` : clean
+    if (!clean || sending || readOnlyScope) return
+    const payload = composeIntakeText(clean, contextNote)
     setSending(true)
     setDraft('')
     setContextNote('')
@@ -375,6 +587,7 @@ export function OrchestratorChatPanel({ store }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (readOnlyScope) return
     await submitMessage(draft)
   }
 
@@ -386,7 +599,7 @@ export function OrchestratorChatPanel({ store }) {
   }
 
   const handleCancel = async () => {
-    if (!liveOrch) return
+    if (!liveOrch || readOnlyScope) return
     if (!globalThis.confirm?.('Laufenden Orchestrator abbrechen?')) return
     try {
       await store.cancelMissionJob(liveOrch.id)
@@ -402,7 +615,7 @@ export function OrchestratorChatPanel({ store }) {
           <span className="orch-pin-star" aria-hidden="true">★</span>
           <h2 className="orch-pin-title">
             {currentMission
-              ? `Mission: ${currentMission.scope || shortTask(currentMission.goal, 26)}`
+              ? `Mission: ${shortTask(currentMission.scope || currentMission.goal, 80)}`
               : 'Orchestrator · Kuro'}
           </h2>
           <span
@@ -410,26 +623,89 @@ export function OrchestratorChatPanel({ store }) {
             id="orch-chat-status"
           >
             {liveOrch
-              ? `Aktiv · ${selectedSession ? shortTask(selectedSession.name, 14) : 'läuft'}`
+              ? `Aktiv · ${scopeAll || !selectedSession ? 'alle Sessions' : shortTask(selectedSession.name, 14)}`
               : missionProgress.label}
           </span>
-          {liveOrch ? (
+          {liveOrch && !readOnlyScope ? (
             <button className="ghost orch-stop-btn" type="button" onClick={handleCancel}>Stopp</button>
           ) : null}
         </div>
         <div className="orch-pin-goal" title={missionProgress.goal}>
-          Ziel: {missionProgress.goal}
+          Ziel: {shortTask(missionProgress.goal, 170)}
+        </div>
+        <div className="orch-scope-line">
+          <span className="orch-scope-kicker">Bereich</span>
+          {selectedSessionId ? (
+            <button
+              type="button"
+              className={'orch-scope-btn' + (scopeAll ? ' is-all' : '')}
+              onClick={() => setScopeAll((value) => !value)}
+              title={scopeAll
+                ? 'Zurück auf die gewählte Session'
+                : 'Alle Sessions anzeigen — lesend, ohne Aufträge zu starten'}
+            >
+              {scopeAll
+                ? 'Gesamtansicht · alle Sessions'
+                : `Session · ${shortTask(selectedSession?.name || 'gewählt', 30)}`}
+            </button>
+          ) : (
+            <>
+              <span className="orch-scope-static">Gesamtansicht · keine Session</span>
+              <button
+                type="button"
+                className="ghost orch-scope-btn"
+                onClick={() => {
+                  store.setRailTab('monitor')
+                  store.setMonitorTab('sessions')
+                }}
+              >
+                Session wählen
+              </button>
+            </>
+          )}
+          {readOnlyScope ? <span className="orch-scope-warn">nur lesend</span> : null}
+          {scopeAll && globalError ? <span className="orch-scope-warn">Status nicht lesbar — unvollständig</span> : null}
+        </div>
+        <div className="orch-presence" aria-label="Anwesende Agenten">
+          {presence.length ? presence.map((job) => {
+            const person = identity(job.role)
+            return (
+              <span className="orch-presence-chip" key={job.id} title={`${person.name} · ${job.task || job.role}`}>
+                <Avatar role={job.role} size={20} />
+                <b>{person.name}</b>
+                <em>{phaseOfJob(job).label}</em>
+              </span>
+            )
+          }) : (
+            <span className="orch-presence-empty">
+              {globalLoading
+                ? 'Status wird geladen …'
+                : scopeAll
+                  ? 'Keine laufenden Läufe in der Gesamtansicht'
+                  : 'Büro still · Kuro wartet auf den nächsten Auftrag'}
+            </span>
+          )}
         </div>
         <div className="orch-pin-track" aria-label={`Fortschritt ${missionProgress.pct}%`}>
           <i style={{ width: `${Math.max(currentMission ? 10 : 0, missionProgress.pct)}%` }} />
         </div>
       </div>
 
-      <div className="orch-feed" ref={feedRef} id="orch-feed">
-        {!messages.length ? (
+      <div className="orch-feed" ref={feedRef} id="orch-feed" onScroll={handleFeedScroll}>
+        {globalLoading ? (
+          <div className="orch-welcome" role="status">
+            <p className="orch-welcome-lead">Gesamtansicht wird geladen …</p>
+          </div>
+        ) : !messages.length && scopeAll ? (
           <div className="orch-welcome">
             <p className="orch-welcome-lead">
-              Direktkanal zu <strong>Kuro</strong>. Schreibe hier deinen Auftrag oder lenke eine laufende Mission um — Kuro zerlegt Aufgaben und reicht Briefe im Netzwerk weiter.
+              Keine geladenen Läufe in der Gesamtansicht. Wähle eine Session, um direkt mit Kuro zu sprechen.
+            </p>
+          </div>
+        ) : !messages.length ? (
+          <div className="orch-welcome">
+            <p className="orch-welcome-lead">
+              Direktkanal zu <strong>Kuro</strong>. Eine Frage wird direkt beantwortet, ein kleiner Auftrag geht als einzelner Job raus, und nur echter Strukturbedarf startet eine Mission. Kuro sagt dir, was er daraus macht.
             </p>
             <div className="orch-starters">
               {STARTER_PROMPTS.map((prompt) => (
@@ -500,13 +776,57 @@ export function OrchestratorChatPanel({ store }) {
         {liveOrch ? (
           <div className="orch-typing" aria-live="polite">
             <span className="orch-typing-dot" />
-            <span>Kuro arbeitet aktiv — Antworten erscheinen live</span>
+            <span>{readOnlyScope ? 'Laufende Läufe — die Gesamtansicht ist lesend' : 'Kuro arbeitet aktiv — Antworten erscheinen live'}</span>
+          </div>
+        ) : null}
+
+        {messages.length > 0 && (orchAll.length > orchJobs.length || standaloneAll.length > standaloneJobs.length) ? (
+          <div className="orch-feed-note">
+            Ausschnitt: {orchJobs.length} von {orchAll.length} Orchestrator-Läufen
+            {standaloneAll.length ? ` · ${standaloneJobs.length} von ${standaloneAll.length} Einzeljobs` : ''}
+            {' '}· ältere sind hier nicht geladen
           </div>
         ) : null}
       </div>
 
+      {unread > 0 ? (
+        <button type="button" className="orch-new-messages" onClick={scrollFeedToBottom}>
+          ↓ {unread} neue {unread === 1 ? 'Nachricht' : 'Nachrichten'}
+          <span>ans Ende springen</span>
+        </button>
+      ) : null}
+
       <form className="orch-compose" id="orch-chat-form" onSubmit={handleSubmit}>
-        {showContext ? (
+        {!scopeAll && (approvals.pending.length || approvals.contracts.length) ? (
+          <div className="orch-approvals">
+            {approvals.pending.map((entry) => (
+              <div key={entry.id} className="orch-approval">
+                <div className="orch-approval-head">
+                  <b>Zugriff nötig</b>
+                  <span>{entry.workspace || '/project'} · {entry.commandKey}</span>
+                </div>
+                <p>{entry.reason || 'Ich brauche diesen Befehl, um den nächsten Schritt auszuführen.'}</p>
+                <details><summary>Befehl anzeigen</summary><code>{entry.command}</code></details>
+                <div className="orch-approval-actions">
+                  <button type="button" className="primary" onClick={() => decide(entry.id, 'allow', 'once')}>Einmal erlauben</button>
+                  <button type="button" onClick={() => decide(entry.id, 'allow', 'always')}>Dauerhaft für {entry.commandKey}</button>
+                  <button type="button" className="danger" onClick={() => decide(entry.id, 'deny')}>Ablehnen</button>
+                </div>
+              </div>
+            ))}
+            {approvals.contracts.map((entry) => (
+              <div key={entry.id} className="orch-approval is-contract">
+                <div className="orch-approval-head"><b>Arbeitsregel anpassen?</b><span>{entry.impact?.workShape || 'Mission'}</span></div>
+                <p>{entry.reason}</p>
+                <div className="orch-approval-actions">
+                  <button type="button" className="primary" onClick={() => decideContract(entry.id, 'allow')}>Anpassung erlauben</button>
+                  <button type="button" className="danger" onClick={() => decideContract(entry.id, 'deny')}>Ablehnen</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : null}
+        {showContext && !readOnlyScope ? (
           <input
             type="text"
             className="orch-context-input"
@@ -519,35 +839,49 @@ export function OrchestratorChatPanel({ store }) {
           id="orch-chat-input"
           rows={2}
           maxLength={4000}
-          placeholder={liveOrch
-            ? 'Direkt an Kuro senden (Scope anpassen, nachfragen) …'
-            : 'Nachricht oder Auftrag …'}
+          placeholder={readOnlyScope
+            ? 'Gesamtansicht ist lesend — Session wählen …'
+            : liveOrch
+              ? 'Direkt an Kuro senden (Scope anpassen, nachfragen) …'
+              : selectedSessionId
+                ? 'Auftrag, Frage oder Mission …'
+                : 'Frage oder Auftrag ohne Session …'}
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={handleKeyDown}
+          disabled={readOnlyScope || (selectedSession?.state !== undefined && selectedSession.state !== 'active')}
         />
         <div className="orch-compose-bar">
-          <button
-            type="button"
-            className={'orch-ctx-btn' + (showContext ? ' on' : '')}
-            onClick={() => setShowContext((v) => !v)}
-          >
-            Kontext {showContext ? '▴' : '▾'}
-          </button>
+          {readOnlyScope ? null : (
+            <button
+              type="button"
+              className={'orch-ctx-btn' + (showContext ? ' on' : '')}
+              onClick={() => setShowContext((v) => !v)}
+            >
+              Kontext {showContext ? '▴' : '▾'}
+            </button>
+          )}
           <span className="orch-compose-hint">
-            {liveOrch ? 'Sendet direkt in die laufende Mission' : 'Enter startet · Shift+Enter Umbruch'}
+            {readOnlyScope
+              ? 'Gesamtansicht ist lesend — wähle eine Session'
+              : liveOrch
+                ? 'Sendet direkt in die laufende Mission'
+                : laneHint
+                  ? `Erwartet: ${laneHint} · Enter sendet`
+                  : 'Enter sendet · Shift+Enter Umbruch'}
           </span>
           <button
             className="primary orch-send-btn"
             type="submit"
             id="orch-chat-send"
-            disabled={sending || !draft.trim()}
-            aria-label={liveOrch ? 'Senden' : 'Starten'}
-            title={liveOrch ? 'Nachricht senden' : 'Auftrag starten'}
+            disabled={sending || !draft.trim() || readOnlyScope}
+            aria-label={actionLabel}
+            title={actionLabel}
           >
             <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
               <path d="M15.8 2.2 7.6 10.4M15.8 2.2l-4.6 13.6-3.6-5.4L2.2 6.8l13.6-4.6Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
+            <span>{actionLabel}</span>
           </button>
         </div>
       </form>

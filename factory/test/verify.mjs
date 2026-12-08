@@ -2,16 +2,17 @@
 // faehrt sie mit einem begrenzten Worker-Pool. Jeder Teil behaelt seine eigene
 // Erwartung; eine globale Summe besitzt die Teile nicht.
 //
-// Testzeit-Regel: `npm test` ist das **Gate** und bleibt unter 60 Sekunden.
-// Es laufen nur Suiten mit `gate: true` — jeder Teil mit eigenem Deckel, das
-// ganze Gate mit Gesamtbudget (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS` in
+// Testzeit-Regel: `npm test` ist das **Gate**. Der schnelle Pool mit
+// `gate: true` bleibt unter 60 Sekunden — jeder Teil mit eigenem Deckel, der
+// Pool mit Gesamtbudget (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS` in
 // `suites.mjs`). Ein gerissenes Budget ist ein namentlicher FAIL
-// (`GATE fail: testzeit`), kein stilles Kuerzen. Alles, was Daemon, echtes HTTP,
-// Git-Remotes oder Chromium braucht, ist die manuelle Tiefenabnahme
-// `npm run test:deep` (`--deep`): sie faehrt alle nativen Teile inklusive
-// Rotation und hat bewusst kein 60-s-Budget. Containerabnahme und
-// Gewichts-Benchmark sind ebenfalls manuell — das sind die einzigen Laeufe, die
-// laenger als 60 Sekunden dauern duerfen.
+// (`GATE fail: testzeit`), kein stilles Kuerzen. Danach laufen die als
+// `separated` markierten Kerntests **seriell und ohne Wanduhr** (Mission,
+// lokales Release, Progression): sie brauchen echte Daemons, Git-Baeume und
+// HTTP, und ihre Dauer haengt am Host, nicht an der Assertion. Ihre
+// Ergebnisse zaehlen in dasselbe Gate; `npm test` ist nur gruen, wenn beide
+// Bloecke gruen sind. `npm run test:separated` faehrt genau diesen Block
+// allein. Alles, was Chromium oder Docker braucht, bleibt manuelle Abnahme.
 //
 // Die Docker-Nutzerfaelle laufen ueber den eigenen Befehl
 // (`npm run test:docker:all`, hier `--docker`; `--docker-only` faehrt nur die
@@ -23,9 +24,12 @@
 // `suites.mjs` eine Sperre und laufen nie gleichzeitig. `--jobs 1` faehrt exakt
 // die alte Reihenfolge; `--jobs N` startet lange Teile zuerst.
 import { spawn, spawnSync } from 'node:child_process'
+import crypto from 'node:crypto'
+import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decideGate, excusedGapExit, gapPassFloor, gapReason, isExcusedGapFail } from './runner-gate.mjs'
+import { decideGate, excusedGapExit, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from './runner-gate.mjs'
 import {
   EXPECTED,
   SELF_EXPECTED,
@@ -38,6 +42,8 @@ import {
   DOCKER_EMPTY_SUITE,
   NATIVE_SUITES,
   SELF_SUITES,
+  SEPARATED_KEYS,
+  SEPARATED_SUITES,
   GATE_BUDGET_MS,
   GATE_SUITE_LIMIT_MS,
   selectSuites,
@@ -75,10 +81,15 @@ function intInRange(value, fallback, min, max) {
   return Math.min(max, parsed)
 }
 
-// 4 ist der gemessene Kompromiss: die Daemon-Gruppe war mit 4 Startern 2,27x
-// schneller und in drei von drei Laeufen identisch gruen
-// (`docs/audits/testkette/parallelsicherheit.md`).
-const jobs = intInRange(argValue('--jobs', process.env.FACTORY_TEST_JOBS || '4'), 4, 1, 16)
+// 4 ist der gemessene Kompromiss auf einem freien Rechner: die Daemon-Gruppe
+// war mit 4 Startern 2,27x schneller und in drei von drei Laeufen identisch
+// gruen (`docs/audits/testkette/parallelsicherheit.md`). Auf Windows ist der
+// Prozessstart der Flaschenhals: vier Node-Kinder gleichzeitig brachen auf
+// einem FX-6300 mit 0xC0000142 (STATUS_DLL_INIT_FAILED) ab, bevor eine Zeile
+// Testcode lief. Default dort 2; `--jobs`/`FACTORY_TEST_JOBS` bleibt die
+// ausdrueckliche Uebersteuerung.
+const defaultJobs = process.platform === 'win32' ? 2 : 4
+const jobs = intInRange(argValue('--jobs', process.env.FACTORY_TEST_JOBS || String(defaultJobs)), defaultJobs, 1, 16)
 
 // Das Gate haengt an einer Pro-Klon-Konfiguration. Ein Hinweis ist billiger
 // als ein stiller Ausfall: wer den Hook nicht installiert, erfaehrt es hier.
@@ -90,6 +101,43 @@ if (hookPath !== '.githooks') {
 let failed = false
 // Tiefenabnahme: ausdruecklich angefordert, nie Teil des 60-s-Gates.
 const deep = argv.includes('--deep') || process.env.FACTORY_TEST_DEEP === '1'
+const separatedFlag = argv.includes('--separated')
+const wantsDocker = argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
+const dockerOnly = argv.includes('--docker-only')
+if (separatedFlag && (deep || wantsDocker || dockerOnly)) {
+  console.error('`--separated` laesst sich nicht mit `--deep`, `--docker` oder `--docker-only` kombinieren.')
+  process.exit(1)
+}
+// Nur der separierte Block: `npm run test:separated`. Seriell, ohne Pool und
+// ohne Gesamtbudget; die Teile behalten ihre eigenen Timeouts.
+const separatedOnly = separatedFlag
+// Ein Lauf, der ohne SUMMARY endet, ist ein Befund. Die Marke liegt im
+// System-Temp (nicht im Baum) und wird nur bei normalem Ende entfernt; der
+// naechste Lauf nennt einen abgebrochenen Vorgaenger beim Namen, statt ihn als
+// frischen Start zu verkaufen. SIGKILL kann sie nicht aufraeumen — genau dann
+// ist die Warnung noetig.
+const runMode = separatedOnly ? 'separated' : deep ? 'deep' : 'gate'
+const markerPath = path.join(os.tmpdir(), `factory-test-${runMode}-${crypto.createHash('sha1').update(process.cwd()).digest('hex').slice(0, 12)}.json`)
+function claimRunMarker() {
+  try {
+    const previous = JSON.parse(fs.readFileSync(markerPath, 'utf8'))
+    let alive = false
+    if (Number.isInteger(previous.pid)) {
+      try { process.kill(previous.pid, 0); alive = true } catch {}
+    }
+    if (!alive) {
+      console.error(`Hinweis: voriger ${runMode}-Lauf (Start ${previous.startedAt || '?'}, PID ${previous.pid || '?'}) endete ohne SUMMARY — abgebrochen oder vom Host beendet.`)
+    }
+  } catch {}
+  try {
+    fs.writeFileSync(markerPath, JSON.stringify({ pid: process.pid, mode: runMode, startedAt: new Date().toISOString() }))
+  } catch {}
+}
+function releaseRunMarker() {
+  try { fs.unlinkSync(markerPath) } catch {}
+}
+claimRunMarker()
+process.on('exit', releaseRunMarker)
 // E2E ist eigene Abnahme: kontrollierter Benchmark (`npm run test:e2e`) oder
 // ein manueller Test-Turn, dessen Mitlesen das Log ist. In der Tiefenabnahme
 // laeuft er nur auf ausdruecklichen Wunsch.
@@ -100,9 +148,6 @@ if (e2eIncluded && !deep) {
 // Startzeit des Gates fuer das Gesamtbudget. Nur der Gate-Lauf wird gemessen.
 const START_MS = Date.now()
 const budgetBreaches = []
-const wantsDocker = argv.includes('--docker') || process.env.FACTORY_DOCKER_E2E === '1'
-// Nur die Containerabnahme fahren, ohne den nativen Block zu wiederholen.
-const dockerOnly = argv.includes('--docker-only')
 // Fuer die Zusammenfassung zaehlt jeder Docker-Modus, auch der reine.
 const ranDocker = wantsDocker || dockerOnly
 // Was in diesem Lauf absichtlich nicht dran war, heisst `skip` und nicht `0`:
@@ -124,6 +169,10 @@ const counts = {
   controlPlaneE2e: 0, events: 0, uiScheduler: 0, progression: 0,
   patches: 0, graph: 0, patchesApi: 0, rotation: 0, docker: 0, empty: 0, pass: 0, fail: 0,
 }
+// Ein Teil ist nur sauber, wenn Exit 0, kein FAIL, die erwartete PASS-Zahl und
+// kein harter bzw. Shortfall-Verdacht zusammenkommen. `separated=3/3` darf
+// nicht aus einer PASS-Zahl allein entstehen.
+const unitClean = new Map()
 
 // Umgebungsluecken sind keine Testfehler und Testfehler keine Umgebungsluecke.
 // Beides wird beim Namen genannt, statt die Zahl schoen zu rechnen: `gh` und
@@ -176,7 +225,7 @@ for (const [signal, code] of [['SIGINT', 130], ['SIGTERM', 143]]) {
   })
 }
 
-function runOne(unit) {
+function spawnOnce(unit) {
   return new Promise((resolve) => {
     const started = performance.now()
     const child = spawn(process.execPath, [path.join(here, unit.script)], {
@@ -206,11 +255,30 @@ function runOne(unit) {
   })
 }
 
+// Ein Prozessstart ist kein Testergebnis. Windows bricht unter Ressourcenlast
+// mit 0xC0000142 (STATUS_DLL_INIT_FAILED) ab, bevor das Kind eine Zeile Code
+// sieht. Genau dieser Fall — und nur er, mit leerer Ausgabe — bekommt einen
+// zweiten Versuch; ein roter Test oder ein Timeout wird nie wiederholt.
+// Windows liefert den Code je nach Node-Version vorzeichenbehaftet oder als
+// unsigned DWORD; beide Formen sind derselbe Prozessstart-Fehler.
+const RETRYABLE_SPAWN_STATUSES = new Set([3221225794, -1073741502])
+
+async function runOne(unit) {
+  const first = await spawnOnce(unit)
+  if (RETRYABLE_SPAWN_STATUSES.has(first.status) && !first.error && !first.stdout && !first.stderr) {
+    console.error(`Prozessstart ${unit.label} fehlgeschlagen (0xC0000142 STATUS_DLL_INIT_FAILED) — zweiter Versuch seriell`)
+    await new Promise((resolve) => setTimeout(resolve, 1000))
+    return { ...(await spawnOnce(unit)), retried: true }
+  }
+  return first
+}
+
 // Ausgabe je Kind wird gepuffert und als Block gedruckt: sonst schreiben vier
 // Prozesse gleichzeitig mitten in eine PASS-Zeile und das Gate parst Muell.
 function emit(unit, result) {
   const exit = result.timedOut ? 'timeout' : String(result.status)
-  process.stdout.write(`\n### ${unit.label} ${Math.round(result.ms)}ms exit=${exit}\n`)
+  const retry = result.retried ? ' retry=1' : ''
+  process.stdout.write(`\n### ${unit.label} ${Math.round(result.ms)}ms exit=${exit}${retry}\n`)
   if (result.stdout) process.stdout.write(result.stdout)
   if (result.stderr) process.stderr.write(result.stderr)
 }
@@ -321,6 +389,13 @@ function account(unit, result) {
   // Auch rot bleibt die tatsaechliche Zahl sichtbar: 18/20 ist eine Aussage,
   // 0/20 waere eine Luege ueber den Lauf.
   counts[unit.key] = pass
+  if (unit.kind === 'suite') {
+    unitClean.set(unit.key, isCleanUnit({
+      status: result.status, error: result.error, timedOut: result.timedOut,
+      fail, pass, expected: unit.expected,
+      hard: hardExit.has(unit.label), shortfall: expectedMisses.has(unit.key),
+    }))
+  }
 }
 
 // Begrenzter Pool. Eine benannte Sperre ist ein Mutex mit Kapazitaet 1: die
@@ -367,6 +442,11 @@ function schedule(units, limit) {
 // Teil nur im Gate; die Tiefenabnahme behaelt die grosszuegigeren Timeouts aus
 // `suites.mjs`, weil sie manuell gestartet wird.
 function nativeUnits() {
+  if (separatedOnly) {
+    return SEPARATED_SUITES.map((suite, index) => ({
+      ...suite, kind: 'suite', index, label: suite.key,
+    }))
+  }
   const picked = selectSuites({ deep, e2e: e2eIncluded })
   const suites = picked.map((suite, index) => ({
     ...suite,
@@ -393,17 +473,40 @@ function nativeUnits() {
 }
 
 const units = dockerOnly ? [] : nativeUnits()
-ranKeys = new Set(units.map((unit) => unit.key))
+if (separatedOnly && units.length === 0) {
+  console.error('Keine separierten Suiten markiert — `--separated` haette nichts zu fahren.')
+  process.exit(1)
+}
+// Der separierte Block laeuft nur im normalen Gate. In der Tiefenabnahme
+// stecken dieselben Suiten bereits im Pool; `--separated` faehrt sie allein.
+const separatedUnits = !dockerOnly && !deep && !separatedOnly
+  ? SEPARATED_SUITES.map((suite, index) => ({
+      ...suite, kind: 'suite', label: suite.key,
+      timeoutMs: suite.timeoutMs, index: units.length + index,
+    }))
+  : []
+ranKeys = new Set([...units, ...separatedUnits].map((unit) => unit.key))
 if (!dockerOnly) {
-  await runPool(schedule(units, jobs), jobs)
-  const gateMs = Date.now() - START_MS
-  if (!deep && gateMs > GATE_BUDGET_MS) {
-    // Kein Testfehler und keine Umgebungsluecke: das Gate ist zu langsam.
-    // Genau dieser Riss soll sichtbar werden, statt sich in Timeouts zu
-    // verstecken, die niemand mehr liest.
-    budgetBreaches.push(`testzeit (${Math.round(gateMs / 1000)} s > ${GATE_BUDGET_MS / 1000} s)`)
-    failed = true
-    console.error(`Gate-Budget ${GATE_BUDGET_MS / 1000} s gerissen (${Math.round(gateMs / 1000)} s) — zu langsame Teile gehoeren in die Tiefenabnahme (npm run test:deep)`)
+  if (separatedOnly) {
+    console.log(`SEPARAT  ${SEPARATED_KEYS.join(', ')} — seriell, ohne 60-s-Budget`)
+    await runPool(units, 1)
+  } else {
+    await runPool(schedule(units, jobs), jobs)
+    const gateMs = Date.now() - START_MS
+    if (!deep && gateMs > GATE_BUDGET_MS) {
+      // Kein Testfehler und keine Umgebungsluecke: der schnelle Pool ist zu
+      // langsam. Genau dieser Riss soll sichtbar werden, statt sich in
+      // Timeouts zu verstecken, die niemand mehr liest.
+      budgetBreaches.push(`testzeit (${Math.round(gateMs / 1000)} s > ${GATE_BUDGET_MS / 1000} s)`)
+      failed = true
+      console.error(`Gate-Budget ${GATE_BUDGET_MS / 1000} s gerissen (${Math.round(gateMs / 1000)} s) — zu langsame Teile gehoeren in den separierten Block oder in die Tiefenabnahme (npm run test:deep)`)
+    }
+    if (separatedUnits.length > 0) {
+      console.log(`\nSEPARAT  ${SEPARATED_KEYS.join(', ')} — eigener Block, seriell, ohne 60-s-Budget`)
+      const separatedStart = Date.now()
+      await runPool(separatedUnits, 1)
+      console.log(`SEPARAT  ${SEPARATED_KEYS.length} Teile in ${((Date.now() - separatedStart) / 1000).toFixed(1)}s · Ergebnisse zaehlen ins Gate`)
+    }
   }
 }
 
@@ -458,12 +561,19 @@ console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
 // auseinander, sobald jemand eine Suite umhaengt.
 const deepParts = NATIVE_SUITES.filter((suite) => !suite.gate).length + ROTATION_CASES.length + 1
 if (!deep && !dockerOnly) {
-  console.log(`SUMMARY  deep=skip (${deepParts} Teile nur mit \`npm run test:deep\`) · Gate ${GATE_SUITE_LIMIT_MS / 1000}s/Teil, ${GATE_BUDGET_MS / 1000}s gesamt`)
+  const separatedGreen = SEPARATED_SUITES.filter((suite) => unitClean.get(suite.key) === true).length
+  if (separatedOnly) {
+    console.log(`SUMMARY  separated=${separatedGreen}/${SEPARATED_SUITES.length} (${SEPARATED_KEYS.join(', ')}) · seriell, eigenes Timeout, kein 60-s-Deckel`)
+  } else {
+    const skipped = NATIVE_SUITES.filter((suite) => !suite.gate && !suite.separated).length + ROTATION_CASES.length + 1
+    console.log(`SUMMARY  deep=skip (${skipped} Teile nur mit \`npm run test:deep\`) · Pool ${GATE_SUITE_LIMIT_MS / 1000}s/Teil, ${GATE_BUDGET_MS / 1000}s gesamt · separiert ohne Deckel`)
+    console.log(`SUMMARY  separated=${separatedGreen}/${SEPARATED_SUITES.length} (${SEPARATED_KEYS.join(', ')}) · seriell, eigenes Timeout, zaehlen ins Gate`)
+  }
 }
 if (deep && !e2eIncluded) {
   console.log('SUMMARY  e2e nicht gefahren — eigene Abnahme: `npm run test:e2e` (kontrollierter Benchmark) oder ein manueller Test-Turn, dessen Log gelesen wird; `--e2e` nimmt ihn in den Tiefenlauf')
 }
-console.log(`SUMMARY  time=${((Date.now() - START_MS) / 1000).toFixed(1)}s mode=${deep ? 'deep' : 'gate'}${ranDocker ? '+docker' : ''}`)
+console.log(`SUMMARY  time=${((Date.now() - START_MS) / 1000).toFixed(1)}s mode=${runMode}${separatedUnits.length ? '+separated' : ''}${ranDocker ? '+docker' : ''}`)
 console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}` : 'skip'} empty=${ranDocker ? `${counts.empty}/${EXPECTED.empty}` : 'skip'} · Containerabnahme ${ranDocker ? 'gelaufen' : 'nicht gelaufen'}`)
 // Erwartete native Summe = alle Teile, die ohne Docker laufen, plus die zwei
 // Selbsttests. Docker und Leer-Katalog sind ein eigener Block (SKIP ohne
@@ -475,7 +585,7 @@ console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}`
 const allNativeExpected = Object.entries(EXPECTED)
   .filter(([key]) => key !== 'docker' && key !== 'empty')
   .reduce((sum, [, value]) => sum + value, 0) + Object.values(SELF_EXPECTED).reduce((sum, value) => sum + value, 0)
-const nativeExpected = dockerOnly ? allNativeExpected : units.reduce((sum, unit) => sum + unit.expected, 0)
+const nativeExpected = dockerOnly ? allNativeExpected : [...units, ...separatedUnits].reduce((sum, unit) => sum + unit.expected, 0)
 // `not_run` macht die Luecke sichtbar, die vorher nur als Zahlenungleichheit
 // existierte (eine Suite, die abbricht, schreibt weniger PASS-Zeilen).
 const notRun = Math.max(0, nativeExpected - (counts.pass + counts.fail))

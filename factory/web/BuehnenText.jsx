@@ -1,34 +1,41 @@
-// Live generierte Buehnen-Texte im React-L4-Leitstand. Die Wahrheit liegt in
-// /api/identities (SQLite + CSV-Export); hier wird nur rotiert, was da ist.
+// Live generierte Buehnen-Texte im React-L4-Leitstand. Zuerst liest die Buehne
+// die sechs Gilden-Identitaeten aus dem Store; ohne Modell-Pool faellt sie
+// einmalig auf die bestehenden Rollen-Identitaeten zurueck. Rotiert wird nur,
+// was da ist.
 import React, { useEffect, useMemo, useState } from 'react'
 import { api } from '/ui/core.js'
+import { useStoreSelector } from './useStoreSelector.js'
 
-const POLL_MS = 12000
 const ROTATE_MS = 8000
 
-export function BuehnenText() {
-  const [entries, setEntries] = useState([])
+export function BuehnenText({ store }) {
+  const guild = useStoreSelector(store, (s) => s.guild)
+  const [fallbackEntries, setFallbackEntries] = useState([])
   const [index, setIndex] = useState(0)
 
+  const guildEntries = useMemo(() => [
+    ...(Array.isArray(guild?.team) ? guild.team : []),
+    ...(!guild?.team?.length && Array.isArray(guild?.identities) ? guild.identities : []),
+  ].filter((entry) => entry?.latest?.stage || entry?.stage), [guild])
+
   useEffect(() => {
+    if (guildEntries.length) return undefined
     let alive = true
-    const load = async () => {
-      try {
-        const data = await api('/api/identities')
+    api('/api/identities')
+      .then((data) => {
         if (!alive) return
-        setEntries((Array.isArray(data?.identities) ? data.identities : [])
+        setFallbackEntries((Array.isArray(data?.identities) ? data.identities : [])
           .filter((entry) => entry?.latest?.stage || entry?.stageText))
-      } catch {
+      })
+      .catch(() => {
         // Ohne Endpunkt bleibt die Buehne leer statt zu luegen.
-      }
-    }
-    void load()
-    const poll = setInterval(load, POLL_MS)
+      })
     return () => {
       alive = false
-      clearInterval(poll)
     }
-  }, [])
+  }, [guildEntries.length])
+
+  const entries = guildEntries.length ? guildEntries : fallbackEntries
 
   useEffect(() => {
     if (entries.length < 2) return undefined
@@ -38,12 +45,15 @@ export function BuehnenText() {
 
   const entry = useMemo(() => entries[index % (entries.length || 1)] || null, [entries, index])
   const latest = entry?.latest || {}
-  const line = latest.stage || entry?.stageText || 'Die Bühne wartet auf den ersten Zug.'
+  const line = latest.stage || entry?.stage || entry?.stageText || 'Die Bühne wartet auf den ersten Zug.'
   const quote = latest.status || ''
+  const cap = guild?.cap || 100
   const meta = [
     entry?.name || entry?.role,
+    entry?.roleLabel || entry?.role || '',
+    entry?.level ? 'Lv ' + entry.level : '',
     entry?.toneLabel ? 'Ton: ' + entry.toneLabel : '',
-    'Pool ' + (entry?.pool?.total || 0) + '/' + (entry?.cap || 100),
+    entry?.lines ? 'Pool ' + (entry.lines.total || 0) + '/' + cap : '',
   ].filter(Boolean).join(' · ')
 
   return (

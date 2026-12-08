@@ -2,8 +2,8 @@
 // alte Fehler: Exit != 0, alle PASS-Zahlen stimmen, keine FAIL-Zeile, keine
 // Umgebungsluecke — das darf niemals "pass" werden.
 import assert from 'node:assert/strict'
-import { GAPS, decideGate, excusedGapExit, gapPassFloor, gapReason, isExcusedGapFail } from '../../../../factory/test/runner-gate.mjs'
-import { selectSuites } from '../../../../factory/test/suites.mjs'
+import { GAPS, decideGate, excusedGapExit, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from '../../../../factory/test/runner-gate.mjs'
+import { EXPECTED, SEPARATED_KEYS, SEPARATED_SUITES, selectSuites } from '../../../../factory/test/suites.mjs'
 
 let failed = false
 function check(name, fn) {
@@ -220,6 +220,44 @@ check('deep_without_e2e', () => {
   assert.equal(selectSuites({ deep: false }).some((suite) => suite.key === 'e2e'), false)
   assert.equal(selectSuites({ deep: true, e2e: true }).some((suite) => suite.key === 'e2e'), true)
   assert.equal(selectSuites({ deep: false, e2e: true }).every((suite) => suite.gate), true)
+})
+
+// w) Die separierten Kerntests sind markiert, aber nicht verschwunden: kein
+//    `gate: true`, im Tiefenlauf enthalten, mit eigenem Timeout. Genau diese
+//    Trennung verhindert, dass ein langsamer Host sie aus dem Push-Gate
+//    draengt, waehrend `verify.mjs` sie als eigenen Block faehrt.
+check('separated_marked_not_gate', () => {
+  const gateKeys = selectSuites({ deep: false }).map((suite) => suite.key)
+  const deepKeys = selectSuites({ deep: true }).map((suite) => suite.key)
+  assert.deepEqual([...SEPARATED_KEYS].sort(), ['mission', 'progression', 'releaseLocal'].sort())
+  assert.equal(SEPARATED_SUITES.every((suite) => suite.separated === true && !suite.gate), true)
+  for (const suite of SEPARATED_SUITES) {
+    assert.equal(gateKeys.includes(suite.key), false, `${suite.key} darf nicht im 60-s-Pool liegen`)
+    assert.equal(deepKeys.includes(suite.key), true, `${suite.key} muss im Tiefenlauf liegen`)
+    assert.equal(suite.timeoutMs >= 120000, true, `${suite.key} braucht ein eigenes, grosszuegiges Timeout`)
+  }
+})
+
+// x) Die Erwartungen der separierten Teile bleiben die Gate-Erwartungen:
+//    verschieben heisst nicht, eine Pruefung fallen zu lassen.
+check('separated_expectations_unchanged', () => {
+  assert.equal(SEPARATED_SUITES.every((suite) => suite.expected === EXPECTED[suite.key]), true)
+  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 84)
+})
+
+// y) Die Anti-Falschgruen-Regel der separierten Summary: gleiche PASS-Zahl ist
+//    kein gruener Lauf, wenn Exit, FAIL, Timeout oder ein Verdacht dagegen
+//    steht. Genau diese Regel traegt `separated=3/3`.
+check('clean_unit_contract', () => {
+  const clean = { status: 0, error: null, timedOut: false, fail: 0, pass: 30, expected: 30, hard: false, shortfall: false }
+  assert.equal(isCleanUnit(clean), true)
+  assert.equal(isCleanUnit({ ...clean, status: 1 }), false)
+  assert.equal(isCleanUnit({ ...clean, fail: 1 }), false)
+  assert.equal(isCleanUnit({ ...clean, pass: 29 }), false)
+  assert.equal(isCleanUnit({ ...clean, timedOut: true }), false)
+  assert.equal(isCleanUnit({ ...clean, error: new Error('spawn') }), false)
+  assert.equal(isCleanUnit({ ...clean, hard: true }), false)
+  assert.equal(isCleanUnit({ ...clean, shortfall: true }), false)
 })
 
 process.exitCode = failed ? 1 : 0

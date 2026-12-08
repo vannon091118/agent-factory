@@ -34,6 +34,10 @@ for (let index = 0; index < MISSION_STAGES.length; index += 1) {
   ok(`stageplan.roles_match_prompt:${stage.id}`, JSON.stringify(stage.roles) === JSON.stringify(listed), `plan=${JSON.stringify(stage.roles)} prompt=${JSON.stringify(listed)}`)
 }
 
+// (b2) Die Arbeitsform steht im Prompt und ist keine zweite Stufenliste.
+const shapedPrompt = promptFor({ id: 'contract-shape', goal: 'Kleine Aenderung', work_shape: 'small' }, 0)
+ok('stageplan.work_shape_in_prompt', shapedPrompt.includes('ARBEITSFORM: small') && /1-3 Schritte/.test(shapedPrompt))
+
 // (c) Jede der fuenf Rollen hat ein Template mit Scope und Abnahme.
 const roles = Object.keys(schema.requiredByRole)
 ok('roles.five', roles.length === 5, roles.join(', '))

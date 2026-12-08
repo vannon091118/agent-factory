@@ -19,6 +19,24 @@ export function shallowEqual(a, b) {
   return true
 }
 
+export const LIVE_JOB_STATES = new Set(['queued', 'running', 'waiting'])
+
+// Eine Regel für alle Panels: ein laufender Orchestrator ist nur dann der
+// Adressat einer Session, wenn Job, Rolle und Session zusammenpassen. Die
+// Skill-Schmiede-Outjobs sind keine Manager und dürfen den Chat nicht
+// übernehmen. `allowAny` ist ausschließlich für die lesende Gesamtansicht.
+export function findLiveOrchestrator(jobs, sessionId, { allowAny = false } = {}) {
+  const sid = String(sessionId || '')
+  if (!allowAny && !sid) return null
+  return (Array.isArray(jobs) ? jobs : []).find((job) =>
+    job &&
+    job.role === 'orchestrator' &&
+    String(job.jobKind || 'work') !== 'skill_outjob' &&
+    LIVE_JOB_STATES.has(job.state) &&
+    (allowAny || job.sessionId === sid)
+  ) || null
+}
+
 export function computeVisibleWindow({
   itemCount = 0,
   itemHeight = 44,

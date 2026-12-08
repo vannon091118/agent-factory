@@ -187,7 +187,9 @@ export async function agentRoutes({ req, res, url, route }) {
       if (!found) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
       if (found.state !== 'active') throw Object.assign(new Error('Session ist geschlossen'), { code: 'bad_request', feld: 'sessionId' })
     }
-    const result = await runIntake(body)
+    // Der Vertrag akzeptiert beide Schreibweisen; die Laufzeit bekommt genau
+    // eine, sonst landet ein snake_case-Auftrag in der falschen Session.
+    const result = await runIntake({ ...body, sessionId: sessionId === null ? null : String(sessionId) })
     json(res, result.lane === 'chat' ? 200 : 202, result)
     return true
   }

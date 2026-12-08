@@ -8,7 +8,10 @@ import {
   enqueue, enqueueBatch, job, releaseJob, messageJob, cancelJob, rolesList,
 } from '../../lib/orchestrator.mjs'
 import { trace } from '../../lib/trace.mjs'
-import { getSession, closeSession, sessionDigest, createSession } from '../../lib/session-repo.mjs'
+import {
+  ARCHIVE_RETENTION_DAYS, archiveSession, closeSession, deleteSession, getSession,
+  listSessionMessages, restoreSession, sessionDigest,
+} from '../../lib/session-repo.mjs'
 import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from '../../lib/mission.mjs'
 import { startSwarm } from '../../lib/swarm-service.mjs'
 import { activeProvider, modelIsValid } from '../../lib/providers.mjs'
@@ -22,6 +25,10 @@ import {
   applyBundle, configuredPatchRoot, listJournals, loadBundles, planBundle,
 } from '../../lib/patcher.mjs'
 import { clampCount } from '../../shared/domain.mjs'
+import {
+  decideContractRequest, decidePermission, listContractRequests, listGrants, listPermissions,
+} from '../../lib/factory-tool.mjs'
+import { reasoningStats } from '../../lib/reasoning.mjs'
 import { requireSameOrigin } from '../shared.mjs'
 
 // Job-Eingaben werden geprueft, bevor sie in die Queue gehen. Ohne diese
@@ -91,6 +98,56 @@ function findPatchBundle(root, id) {
 }
 
 export async function flowRoutes({ req, res, url, route }) {
+  // Retention und Chatverlauf gehoeren vor den generischen Session-Anker:
+  // `/api/sessions/retention` ist kein Session-Name und `/messages` ist kein
+  // Session-Detail.
+  if (route === '/api/sessions/retention' && req.method === 'GET') {
+    json(res, 200, { retentionDays: ARCHIVE_RETENTION_DAYS })
+    return true
+  }
+
+  if (route === '/api/permissions' && req.method === 'GET') {
+    const sessionId = url.searchParams.get('sessionId') || ''
+    json(res, 200, {
+      pending: listPermissions({ sessionId, status: 'pending' }),
+      grants: listGrants({ sessionId }),
+    })
+    return true
+  }
+
+  const permissionDecision = route.match(/^\/api\/permissions\/([^/]+)\/decision$/)
+  if (permissionDecision && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, decidePermission(decodeURIComponent(permissionDecision[1]), await bodyOf(req)))
+    return true
+  }
+
+  if (route === '/api/reasoning' && req.method === 'GET') {
+    json(res, 200, {
+      groups: reasoningStats({
+        provider: url.searchParams.get('provider') || '',
+        model: url.searchParams.get('model') || '',
+        scope: url.searchParams.get('scope') || '',
+      }),
+      rule: 'Stufen werden aus terminalen Jobs verglichen; unter 3 Stichproben gilt die Heuristik.',
+    })
+    return true
+  }
+
+  if (route === '/api/contract-requests' && req.method === 'GET') {
+    json(res, 200, {
+      requests: listContractRequests({ sessionId: url.searchParams.get('sessionId') || '' }),
+    })
+    return true
+  }
+
+  const contractDecision = route.match(/^\/api\/contract-requests\/([^/]+)\/decision$/)
+  if (contractDecision && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await decideContractRequest(decodeURIComponent(contractDecision[1]), await bodyOf(req)))
+    return true
+  }
+
   const sessionRoute = route.match(/^\/api\/sessions\/([^/]+)$/)
   if (sessionRoute && req.method === 'GET') {
     const session = getSession(decodeURIComponent(sessionRoute[1]))
@@ -106,6 +163,42 @@ export async function flowRoutes({ req, res, url, route }) {
   if (closeSessionRoute && req.method === 'POST') {
     requireSameOrigin(req)
     json(res, 200, closeSession(decodeURIComponent(closeSessionRoute[1])))
+    return true
+  }
+
+  const archiveRoute = route.match(/^\/api\/sessions\/([^/]+)\/archive$/)
+  if (archiveRoute && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, archiveSession(decodeURIComponent(archiveRoute[1])))
+    return true
+  }
+
+  const restoreRoute = route.match(/^\/api\/sessions\/([^/]+)\/restore$/)
+  if (restoreRoute && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, restoreSession(decodeURIComponent(restoreRoute[1])))
+    return true
+  }
+
+  const deleteSessionRoute = route.match(/^\/api\/sessions\/([^/]+)$/)
+  if (deleteSessionRoute && req.method === 'DELETE') {
+    requireSameOrigin(req)
+    json(res, 200, deleteSession(decodeURIComponent(deleteSessionRoute[1])))
+    return true
+  }
+
+  const messagesRoute = route.match(/^\/api\/sessions\/([^/]+)\/messages$/)
+  if (messagesRoute && req.method === 'GET') {
+    const id = decodeURIComponent(messagesRoute[1])
+    if (!getSession(id)) {
+      json(res, 404, { error: 'Session unbekannt' })
+      return true
+    }
+    json(res, 200, {
+      sessionId: id,
+      retentionDays: ARCHIVE_RETENTION_DAYS,
+      messages: listSessionMessages(id, clampCount(url.searchParams.get('limit'), 200, 1, 1000)),
+    })
     return true
   }
 

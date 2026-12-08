@@ -102,6 +102,14 @@ Eine Mission durchläuft derzeit diese fachlichen Stationen:
 
 Die konkrete Delegation kann tiefer oder breiter ausfallen. Die sieben Stationen beschreiben den Missionsablauf, keine künstliche Obergrenze für den Jobbaum.
 
+Der Direktkanal im Leitstand startet nicht mehr für jeden Satz eine Mission. Eine
+Frage bekommt eine Kuro-Antwort ohne Job, ein kurzer Auftrag wird als ein Job mit
+passender Rolle eingereiht, und nur ein Auftrag mit echtem Strukturbedarf startet
+eine Mission. Missionen tragen zusätzlich eine Arbeitsform (`small`, `standard`,
+`deep`), die in jedem Stufenprompt steht; welche Stufen wirklich laufen, entscheidet
+weiterhin der Plan. Der Chat-Tab heißt deshalb „Büro“ und zeigt die tatsächlich
+anwesenden Agenten aus laufenden Jobs, keine dekorative Besetzung.
+
 > **Szene 02 · Arbeitsteilung statt Agenten-Stau**
 >
 > Der Orchestrator erkennt Abhängigkeiten, schneidet den Auftrag in sinnvolle Arbeit und delegiert an Manager. Die Manager verteilen weiter, bis Spezialisten konkrete, ausführbare Aufgaben haben.
@@ -344,7 +352,7 @@ Testläufe erhalten eine bereinigte Workspace-Kopie ohne `.env`, Secrets, Git-Hi
 
 Die Oberfläche ist der operative Blick auf die Runtime. Sie ist kein separates Mockup und keine alternative Datenwelt. Der Leitstand liest denselben Daemon-Zustand, dieselben Jobs, Events, Sessions und Routing-Daten, die auch API und MCP verwenden.
 
-**Wie ein Auftrag eingeordnet wird:** Jeder Composer-Turn läuft durch `lib/intake/classify.mjs` — eine reine Leiter, kein Modell. Sie prüft in fester Reihenfolge: erzwungene Line, Orchestrator-Rolle, Umfang (mehr als 600 Zeichen, 5 Zeilen oder ein Codeblock), starkes Missionswort (Refactor, Migration, …), Datei- oder Code-Hinweis, Frage, schwaches Missionswort (Plan, Stufen, Agenten), Handlungsverb, Auftragsabsicht („bitte“, „soll“). Umfang, starke und schwache Missionswörter ergeben die siebenstufige Mission (`mission`), Datei/Handlung/Absicht einen einzelnen Job (`quick`); nur eine Frage oder eine Nachricht ohne Auftrag landet im Chat ohne Werkzeuge (`chat`). Die Entscheidung ist eine Regel, keine Prompt-Konvention — `test:intake` prüft sie.
+**Wie ein Auftrag eingeordnet wird:** Jeder neue Auftrag aus dem Composer läuft durch `lib/intake/classify.mjs` — eine reine Leiter, kein Modell. (Eine Nachricht an eine bereits laufende Mission geht durch dieselbe Vorschau, aber danach als Mission-Nachricht weiter; sie startet keine zweite Mission.) Sie prüft in fester Reihenfolge: erzwungene Line, Orchestrator-Rolle, Umfang (mehr als 600 Zeichen, 5 Zeilen oder ein Codeblock), starkes Missionswort (Refactor, Migration, …), Datei- oder Code-Hinweis, Frage, schwaches Missionswort (Plan, Stufen, Agenten), Handlungsverb, Auftragsabsicht („bitte“, „soll“). Umfang, starke und schwache Missionswörter ergeben die siebenstufige Mission (`mission`), Datei/Handlung/Absicht einen einzelnen Job (`quick`); nur eine Frage oder eine Nachricht ohne Auftrag landet im Chat ohne Werkzeuge (`chat`). Die Entscheidung ist eine Regel, keine Prompt-Konvention — `test:intake` prüft sie.
 
 Die Oberfläche fragt Status und Trace per Polling ab. Modellantworten streamen nicht Token für Token. Der Job läuft asynchron, du kannst ihm beim Arbeiten zusehen. Wie einem Drucker. Nur mit mehr Meinungen.
 
@@ -424,6 +432,7 @@ Lillith steht für die adversariale Gegenprobe: Annahmen, Änderungen und Randbe
 ```bash
 npm test                              # schnelles Gate inklusive vorgeschaltetem Doku-Check
 npm run test:deep                     # ausführliche native Tiefenabnahme ohne E2E
+npm run test:separated                # Mission, lokales Release und Progression seriell
 npm run test:e2e                      # kontrollierter Browser-E2E-Lauf
 npm run test:deep:e2e                 # Tiefenabnahme mit ausdrücklich zugeschaltetem E2E
 npm run test:hooks                    # Rollen, Pfade, Werkzeuge und Guards
@@ -443,6 +452,7 @@ npm run test:missions                 # Missionsstufen, Evidenz und Release-Gate
 npm run test:idle-channel             # Inbox, Wake, Abbruch und Scope-Revision
 npm run test:domain                   # Domänenregeln
 npm run test:identities               # Identitäten, Ton, Pool (Cap 100), CSV und Outjob
+npm run test:guild                    # Gilde, Team-Auswahl, Cap 100, CSV und Outjob (35)
 npm run test:l4                       # Brief-/Level-Ableitungen und Doppel-ID-Guard
 npm run test:patches                  # Patch-Engine, Graph und API
 npm run test:release                  # Release-Gate mit temporärem Git-Repo
@@ -454,7 +464,7 @@ npm run pipeline:docker               # Container bauen, starten und Pipeline fa
 npm run hooks:install                 # lokalen Pre-Push-Hook aktivieren
 ```
 
-`npm test` fährt die Suiten mit `gate: true` aus `factory/test/suites.mjs`. Der Gate-Runner verwendet einen begrenzten Worker-Pool und benennt Zeitüberschreitungen als Fehler. Was nicht Teil des Gates ist, wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
+`npm test` fährt zuerst die Suiten mit `gate: true` aus `factory/test/suites.mjs` in einem begrenzten Worker-Pool (auf Windows standardmäßig zwei Starter, sonst vier). Danach laufen die als `separated` markierten Kerntests — Mission, lokales Release und Progression — seriell und ohne 60-Sekunden-Wanduhr; ihre Ergebnisse zählen in dasselbe Gate. `npm run test:separated` fährt genau diesen Block allein. Zeitüberschreitungen und ein gerissenes Pool-Budget werden namentlich als Fehler benannt. Was nicht Teil des Gates ist, wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
 
 `npm run test:deep` führt die ausführlichere native Tiefenabnahme aus. Browser-E2E ist davon getrennt und läuft über `npm run test:e2e`; mit `npm run test:deep:e2e` wird es ausdrücklich in die Tiefenabnahme aufgenommen. Docker-Nutzerfälle benötigen eine verfügbare Docker-Umgebung. Der Gewichts-Benchmark ist eine echte Probe und kein rein synthetischer Test.
 
@@ -488,20 +498,38 @@ Der Vanilla-Leitstand zeigt das in `#p-net`: eine Bühnen-Karte mit wechselnden 
 Level-Popups bei echten Aufstiegen und Briefe aus Board-Kommentaren und Delegationen.
 Nichts davon ist Zufall; was leer ist, bleibt leer.
 
+Seit dem Gilden-Schnitt ist der Model-Pool keine bloße Liste: jedes Modell/Provider-Paar
+bekommt eine Identität mit ID, Name, Icon, Rolle, Ton und eigenen Skills. XP bleiben aus
+`progression_ledger` abgeleitet, der Router-Score aus `model_scores` — keine zweite
+Wahrheit. Pro Identität liegen höchstens 100 Bausteine; `compressGuildPool` verdichtet
+deterministisch, `runGuildOutjob` ist der eine optionale LLM-Aufruf. Das Team sind sechs
+Slots, gewählt aus Rollen-Vielfalt und einem Score aus XP, Router-Treue, sauberen Jobs
+und Frische. Das ist die Bühnenauswahl; eine Routing-Grenze ist damit nicht verbunden,
+der Router arbeitet weiter über den vollen Pool. `GET /api/guild` liefert Pool, Team und Skills in einem Abruf; die Sidebar
+zeigt beides, `TeamGrowth` dieselben sechs Slots auf der Bühne.
+
 Die React-L4 ist der Standard: `/` liefert `factory/ui/l4.html` und lädt
 `factory/ui-dist/l4-app.js`, gebaut aus `factory/web/*.jsx` mit Vite. Der klassische
 Leitstand bleibt unter `/klassik` (und `/index.html`) erreichbar — kein Rückbau,
-nur ein anderer Eingang. Der Build ist kein Browser-Nachweis; die mobile Ansicht
-wurde im Browser geprüft, die komplette Bedienung nicht durchgeklickt.
+nur ein anderer Eingang. Beide Shells teilen B's Optik: Cinzel, Plus Jakarta Sans
+und JetBrains Mono liegen lokal als WOFF2 und werden über `/ui/fonts.css` geladen;
+`theme-base.css` führt B's Tokens und Flächen, `theme.css` nur das klassische
+Raster. Der Build ist kein
+Browser-Nachweis; die mobile Ansicht wurde im Browser geprüft, die komplette
+Bedienung nicht durchgeklickt.
 
 ```bash
 npm start                 # 127.0.0.1:7717, Leitstand unter /
 npm run build:ui          # baut factory/ui-dist/l4-app.js
 npm run test:identities   # 25 Prüfungen: Seed, Ton, Pool, CSV, Outjob
+npm run test:guild        # 35 Prüfungen: Gilde, Team, Cap 100, CSV, Outjob
 ```
 
 API: `GET /api/identities`, `GET /api/identities/:role/pool`,
-`POST /api/identities/{compress,outjob,update}`.
+`POST /api/identities/{compress,outjob,update}`. Die Gilde liegt daneben:
+`GET /api/guild` (Pool, Team und Skills in einem Abruf), `GET /api/guild/:id/pool`,
+`POST /api/guild/{compress,outjob}`. `factory/data/guild-identities.csv` ist der
+Laufzeit-Export, kein getrackter Seed.
 
 <p align="center">
   <img src="docs/banners/07-grenzen.svg" alt="Kapitel 07: Grenzen" width="100%">
@@ -533,6 +561,7 @@ Kurz gesagt: FACTORY organisiert Agentenarbeit, hält Zustände fest, setzt Rech
 - [Das Leitstand-Design](factory/ui/DESIGN.md) — wie die Oberfläche gedacht ist.
 - [Die Stage-Contracts](factory/contracts/stage-1-plan.contract.md) — sieben Contracts mit dem Bühnen-Feld `stageText`.
 - [Die Bühnen-Identitäten](factory/identities.csv) — neun Rollen mit Ton, Idle-Satz und Stage-Text als getrackter Seed.
+- [Die Gilden-Logik](factory/lib/guild.mjs) — Model-Pool-Identitäten, Team-Auswahl, Cap 100 und Outjob.
 - [Die L4-Seite](factory/ui/l4.html) — die React-Bühne als Standard-Leitstand unter `/`, gebaut nach `factory/ui-dist/l4-app.js`.
 - [Der Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten. Ja, auch Roboter brauchen Handbücher.
 - [Der Acceptance-Contract](skill/acceptance-contract.md) — was ein Job abliefern muss, bevor er sich auf die Couch legt.

@@ -4,6 +4,7 @@ import { all, get, run } from '../db.mjs'
 import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { saveAgentStatus } from '../agent-state.mjs'
+import { purgeExpiredSessions } from '../session-repo.mjs'
 import { activeChildren, setJob } from './prompt.mjs'
 import { transition } from '../domain/transitions.mjs'
 import { dispatchPending } from '../events/dispatcher.mjs'
@@ -15,6 +16,9 @@ import {
   recentManagerActivity, wakeParent,
 } from './manager.mjs'
 export async function managerHeartbeat(lead, hooks = {}) {
+  // Die Archivfrist ist eine Lebenszyklus-Aufgabe, kein UI-Aufraeumen. Der
+  // Heartbeat laeuft auch dann, wenn niemand die Session-Liste oeffnet.
+  try { purgeExpiredSessions() } catch {}
   // Outbox zuerst: ein liegengelassenes job.end oder ein Neustart-Report wird
   // zugestellt, bevor der Tick den Zustand liest. Der Dispatcher ist bounded,
   // damit der Heartbeat nicht selbst zur Warteschlange wird.

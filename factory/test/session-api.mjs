@@ -272,31 +272,31 @@ try {
   ok('session.api.jobs_counted', after.session?.jobs >= 4, String(after.session?.jobs))
 
   const closed = await post(`${BASE}/api/sessions/${session.id}/close`, {})
-  ok('session.api.close', closed.state === 'closed', closed.state)
+  ok('session.api.close', closed.state === 'archived', closed.state)
   const rejectedJob = await fetch(`${BASE}/api/jobs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ role: 'thinker', task: 'darf nicht starten', sessionId: session.id }),
   })
-  ok('session.api.closed_rejects_job', rejectedJob.status === 400, `HTTP ${rejectedJob.status}`)
+  ok('session.api.archived_rejects_job', rejectedJob.status === 400, `HTTP ${rejectedJob.status}`)
   const rejectedSwarm = await fetch(`${BASE}/api/sessions/${session.id}/swarm`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ goal: 'darf nicht starten', collectors: 1, thinkers: 0, editors: 0, reviewers: 1 }),
   })
-  ok('session.api.closed_rejects_swarm', rejectedSwarm.status === 409, `HTTP ${rejectedSwarm.status}`)
+  ok('session.api.archived_rejects_swarm', rejectedSwarm.status === 409, `HTTP ${rejectedSwarm.status}`)
   const rejectedOrchestrator = await fetch(`${BASE}/api/sessions/${session.id}/swarm`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ goal: 'darf nicht als Orchestrator starten', role: 'orchestrator' }),
   })
-  ok('session.api.closed_rejects_orchestrator', rejectedOrchestrator.status === 409, `HTTP ${rejectedOrchestrator.status}`)
+  ok('session.api.archived_rejects_orchestrator', rejectedOrchestrator.status === 409, `HTTP ${rejectedOrchestrator.status}`)
   const malformedSwarm = await fetch(`${BASE}/api/sessions/${session.id}/swarm`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: '{',
   })
-  ok('session.api.closed_before_body', malformedSwarm.status === 409, `HTTP ${malformedSwarm.status}`)
+  ok('session.api.archived_before_body', malformedSwarm.status === 409, `HTTP ${malformedSwarm.status}`)
 } catch (error) {
   failed += 1
   console.error(`FAIL  session.api.lauf — ${error.message}`)

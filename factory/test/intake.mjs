@@ -25,7 +25,7 @@ await mkdir(TMP, { recursive: true })
 process.env.FACTORY_DB = path.join(TMP, 'intake.db')
 process.env.FACTORY_DATA_DIR = TMP
 
-const { classifyLane, LANES, CHAT_MAX, runIntake } = await import('../lib/intake.mjs')
+const { classifyLane, classifyMissionShape, LANES, CHAT_MAX, runIntake } = await import('../lib/intake.mjs')
 
 // --- 1. Klassifikation -------------------------------------------------------
 const lane = (input) => classifyLane(input).lane
@@ -99,6 +99,29 @@ ok('lane.codeblock_is_mission',
 ok('lane.orchestrator_is_mission',
   lane({ task: 'kleine Frage?', role: 'orchestrator' }) === 'mission')
 
+// Die Lane waehlt die Struktur, die Rolle den ersten Bearbeiter.
+ok('lane.role_tester',
+  classifyLane({ task: 'teste die API' }).role === 'test-agent',
+  classifyLane({ task: 'teste die API' }).role)
+ok('lane.role_code_searcher',
+  classifyLane({ task: 'was steht in config.json?' }).role === 'code-searcher',
+  classifyLane({ task: 'was steht in config.json?' }).role)
+ok('lane.research_has_registered_role',
+  classifyLane({ task: 'recherchiere die GitHub API' }).role === 'code-searcher',
+  classifyLane({ task: 'recherchiere die GitHub API' }).role)
+ok('lane.explicit_research_is_quick',
+  classifyLane({ task: 'recherchiere die GitHub API' }).lane === 'quick',
+  classifyLane({ task: 'recherchiere die GitHub API' }).lane)
+ok('lane.role_editor_for_edit',
+  classifyLane({ task: 'fix typo in README' }).role === 'editor',
+  classifyLane({ task: 'fix typo in README' }).role)
+ok('shape.refactor_deep', classifyMissionShape('Refactor die Auth-Schicht') === 'deep')
+ok('shape.rename_small', classifyMissionShape('Benenne die Variable um') === 'small')
+ok('shape.plain_standard', classifyMissionShape('x'.repeat(300)) === 'standard')
+ok('shape.long_with_kleine_is_not_small',
+  classifyMissionShape(('x kleine Entscheidung '.repeat(50))) === 'standard',
+  classifyMissionShape(('x kleine Entscheidung '.repeat(50))))
+
 // Kein Verb, keine Frage: eine Nachricht, kein Auftrag. Bis 600 Zeichen.
 ok('lane.description_is_chat',
   lane({ task: 'Ich habe heute einen ziemlich langen Tag hinter mir und wollte nur kurz wissen, wie es dem Projekt geht und ob irgendwas auffaellig ist.' }) === 'chat',
@@ -143,6 +166,24 @@ ok('run.quick_enqueues_editor',
   quickRun.lane === 'quick' && quickInput.role === 'editor' && quickInput.task === 'fix typo in README'
     && quickInput.sessionId === 'session-auto' && quickRun.job.id === 'job-1',
   `role=${quickInput.role}, session=${quickInput.sessionId}`)
+
+let metaSession = null
+let metaInput = null
+const metaRun = await runIntake({ task: 'fix typo', project: 'factory', workspace: 'W' }, {
+  createSession: (input) => { metaSession = input; return { id: 'session-meta' } },
+  enqueue: async (input) => { metaInput = input; return { id: 'job-meta', sessionId: input.sessionId } },
+})
+ok('run.quick_keeps_project_workspace',
+  metaRun.lane === 'quick' && metaSession?.project === 'factory' && metaSession?.workspace === 'W'
+    && metaInput?.workspace === 'W',
+  `project=${metaSession?.project}, workspace=${metaSession?.workspace}`)
+
+let inferredRole = null
+await runIntake({ task: 'teste die API' }, {
+  enqueue: async (input) => { inferredRole = input.role; return { id: 'job-role' } },
+  createSession: () => ({ id: 'session-role' }),
+})
+ok('run.quick_infers_test_role', inferredRole === 'test-agent', String(inferredRole))
 
 // Scheitert das Einreihen, bleibt keine leere aktive Session liegen.
 let closed = ''
@@ -286,6 +327,28 @@ try {
   ok('route.intake_mission',
     mission.status === 202 && mission.body.lane === 'mission' && missionStage === 'plan',
     `status=${mission.status}, stage=${missionStage}, body=${missionGet.text.slice(0, 160)}`)
+
+  // Status ist eine Session-Sicht, kein globaler Eimer.
+  const missionSession = mission.body.mission?.sessionId
+  const scopedStatus = missionSession ? await call('/api/status?sessionId=' + encodeURIComponent(missionSession)) : { body: {} }
+  ok('route.status_scoped_mission',
+    scopedStatus.status === 200 && scopedStatus.body.missions?.current?.id === mission.body.mission?.id,
+    `session=${missionSession}, current=${scopedStatus.body.missions?.current?.id}`)
+  const scopedJobs = scopedStatus.body.jobs || []
+  ok('route.status_scoped_jobs',
+    scopedJobs.length > 0 && scopedJobs.every((job) => job.sessionId === missionSession),
+    `${scopedJobs.length} Jobs, fremde=${scopedJobs.filter((job) => job.sessionId !== missionSession).length}`)
+  const badStatus = await call('/api/status?sessionId=gibt-es-nicht')
+  ok('route.status_rejects_unknown_session', badStatus.status === 404, `status=${badStatus.status}`)
+
+  // Der HTTP-Vertrag akzeptiert session_id; die Ausfuehrung darf es nicht
+  // wegwerfen und eine neue Session anlegen.
+  const snakeSession = await post('/api/sessions', { name: 'Snake-Intake', project: 'test' })
+  const snake = await post('/api/intake', { task: 'fix typo in README', mode: 'quick', session_id: snakeSession.body.id })
+  const snakeJob = snake.body.job?.id ? await call(`/api/jobs/${snake.body.job.id}`) : { body: {} }
+  ok('route.intake_accepts_snake_session',
+    snake.status === 202 && snakeJob.body.sessionId === snakeSession.body.id,
+    `session=${snakeSession.body.id}, jobSession=${snakeJob.body.sessionId}`)
 
   // Die Direktantwort: ein Modellcall, keine Werkzeuge, kein Job, keine Mission.
   const before = (await call('/api/status')).body?.jobs?.length ?? null

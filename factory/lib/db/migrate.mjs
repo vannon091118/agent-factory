@@ -48,6 +48,11 @@ ensureColumn('agent_skills', 'eval_samples INTEGER NOT NULL DEFAULT 0')
 // Scope ist ein Objekt mit Revision, nicht ein eingefrorener Satz im Prompt.
 ensureColumn('missions', 'scope TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('missions', 'acceptance TEXT NOT NULL DEFAULT \'\'')
+ensureColumn('missions', 'work_shape TEXT NOT NULL DEFAULT \'standard\'')
+// Die erste Shape-Heuristik machte aus jedem "klein" eine kleine Mission, auch
+// aus einer 14.000-Zeichen-Spezifikation. Die Ableitung ist korrigierbar;
+// eine lange Mission mit small ist nach der aktuellen Regel unmoeglich.
+db.exec("UPDATE missions SET work_shape = 'standard' WHERE work_shape = 'small' AND LENGTH(scope) > 600")
 ensureColumn('missions', 'revision INTEGER NOT NULL DEFAULT 1')
 ensureColumn('missions', 'stall_at TEXT')
 // Eine Scope-Aenderung verwirft die Arbeit unter der alten Revision. Das Flag
@@ -97,6 +102,28 @@ ensureColumn('missions', 'stage_step_id TEXT')
 ensureColumn('mission_stages', 'step_id TEXT')
 ensureColumn('sessions', 'workspace TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('sessions', 'release_armed INTEGER NOT NULL DEFAULT 0')
+ensureColumn('sessions', 'archived_at TEXT')
+ensureColumn('sessions', 'purge_after TEXT')
+ensureColumn('jobs', 'reasoning_effort TEXT')
+// Der Index darf erst nach der Spalte entstehen: schema.mjs laeuft auf einer
+// Bestandsdatei, in der purge_after noch fehlt.
+db.exec('CREATE INDEX IF NOT EXISTS sessions_purge ON sessions(purge_after)')
+// Skill-Telemetrie traegt die fachliche Spezialisierung getrennt von der
+// breiten task_domain. Bestandszeilen bleiben leer und werden beim naechsten
+// Lauf nachgezogen, statt rueckwirkend geraten zu werden.
+ensureColumn('agent_work_telemetry', 'specialization TEXT NOT NULL DEFAULT \'\'')
+// Altbestand: geschlossene Sessions waren faktisch ein Archiv ohne Frist.
+// Sie bekommen ab jetzt dieselben 30 Tage, statt beim ersten Start lautlos zu
+// verschwinden. Die Frist beginnt bei der Migration, nicht rueckdatiert.
+if (dbExisted) {
+  const now = new Date()
+  const at = now.toISOString()
+  const purge = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString()
+  db.prepare(`UPDATE sessions SET archived_at = COALESCE(archived_at, updated_at), purge_after = ?
+    WHERE state IN ('closed', 'archived') AND purge_after IS NULL`).run(purge)
+  // archived_at bleibt die historische Schliesszeit; nur die Frist ist neu.
+  db.prepare(`UPDATE sessions SET archived_at = COALESCE(archived_at, ?) WHERE state IN ('closed', 'archived')`).run(at)
+}
 ensureColumn('releases', 'head_sha TEXT')
 ensureColumn('releases', 'snapshot_hash TEXT')
 ensureColumn('releases', 'diff_truncated INTEGER NOT NULL DEFAULT 0')
