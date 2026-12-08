@@ -1,0 +1,53 @@
+# Doku-Kanon
+
+Diese Datei ist die Landkarte der Dokumentation. Sie sagt, welches Dokument
+welche Wahrheit besitzt, wann es geändert wird und welches Gate es prüft. Wer
+eine Aussage an zwei Stellen pflegt, hat bald zwei Wahrheiten — und die
+streiten sich dann vor Publikum.
+
+Pflichtreihenfolge: README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md → todo.md → CHANGELOG.md → docs/changelog/ARCHIV.md → docs/ARCHITEKTUR.md
+
+## Pflichtdokumente
+
+| Dokument | Wahrheit | Wann ändern | Gate |
+|---|---|---|---|
+| [`README.md`](../README.md) | Einstieg, Geschichte, FAQ, erster Start | nur wenn sich der Einstieg ändert | `docs-kanon.mjs` (Budget, FAQ, keine Zahlen) |
+| [`docs/DOKU.md`](DOKU.md) | Pflichtreihenfolge, Besitz und Lebenszyklus | bei jeder neuen Doku | dieses Gate |
+| [`docs/SYSTEMBESCHREIBUNG.md`](SYSTEMBESCHREIBUNG.md) | Mechanik, Tests, Bugfixes, Betrieb | bei technischer Änderung | `docs-kanon.mjs` (Pflichtabschnitte) |
+| [`docs/ROADMAP.md`](ROADMAP.md) | Zielbild, Etappen, Scope, Versionslinie | bei Etappen- oder Scope-Änderung | `docs-kanon.mjs` (Abschnitte, Version) |
+| [`todo.md`](../todo.md) | ausschließlich offene Arbeit | jeder Turn | `docs-kanon.mjs` (kein `[x]`) |
+| [`CHANGELOG.md`](../CHANGELOG.md) | abgeschlossene Arbeit je Version | je Version | `docs-kanon.mjs` (Cut, Version, Reihenfolge) |
+| [`docs/changelog/ARCHIV.md`](changelog/ARCHIV.md) | Changelog-Überlauf, persistent | beim Cut bei 300 Zeilen | `docs-kanon.mjs` (existiert, verlinkt) |
+| [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Anker, Zahlen) |
+| [`MILESTONES.md`](../MILESTONES.md) | Tiefenarchiv vor dem Changelog | eingefroren, nur Nachtrag | kein Gate, nur verlinkt |
+| [`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv) | datierte Kennzahlen | Pre-Commit-Sync | `metrics:sync` schreibt; `docs-kanon.mjs` prüft die Tabellenstruktur |
+
+## Regeln
+
+1. **Eine Wahrheit pro Thema.** Einstieg im README, Mechanik in der
+   Systembeschreibung, Struktur in der Architektur, Absicht in der Roadmap,
+   Historie im Changelog, Zahlen in der CSV. Kein Dokument wiederholt ein
+   anderes als Ersatz für einen Link.
+2. **Erledigt ist nicht offen.** Abgehakte Arbeit wandert im selben Turn aus
+   `todo.md` in `CHANGELOG.md`. `todo.md` enthält keinen einzigen Haken.
+3. **Cut bei 300 Zeilen.** Wächst `CHANGELOG.md` darüber, ziehen die ältesten
+   Versionen unverändert nach `docs/changelog/ARCHIV.md`. Das Archiv ist
+   persistent und wird nie gekürzt; der Changelog bleibt lesbar.
+4. **Versionen sind Anker.** Das Muster ist `x.y.zz`. Kollidieren zwei parallele
+   Arbeiten auf derselben Version, bekommt die spätere einen Suffix:
+   `0.0.10`, `0.0.10b`, `0.0.10c`. Der Suffix steht im Changelog und in der
+   Roadmap. Niemand renumeriert hinterher.
+5. **Kein GitHub Actions.** Auf dem Konto laufen keine Workflows; es gibt keine
+   CI-Datei und keine Aussage, die eine CI als Beleg behauptet. Der lokale
+   Gate-Lauf ist der Nachweis.
+6. **Die Architektur kommt zuletzt.** Sie beschreibt den Zustand, den alle
+   anderen Dokumente zusammen ergeben. Kollidieren zwei Beschreibungen, gewinnt
+   nicht die ältere und nicht die lautere, sondern die, die beide Zustände
+   widerspruchsfrei verbindet — integrativ, redundanzfrei, ohne angeklebten
+   Widerspruch.
+7. **README ist kein Handbuch.** Bugfixes, interne Details, Testmatrizen und
+   Kennzahlen gehören in die Systembeschreibung und in die CSV. Das README
+   erklärt den Einstieg und beantwortet Fragen; es wird deshalb seltener
+   angefasst.
+8. **Keine erfundene Doku.** Ein Abschnitt ohne prüfbaren Bezug ist Prosa. Wo
+   eine Zahl behauptet wird, steht sie in der CSV oder in einem Gate.

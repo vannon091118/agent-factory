@@ -1,9 +1,10 @@
 # MILESTONES — abgeschlossene Arbeit
 
-Stand: 2026-12-08. **Archiv, keine Aufgabenliste.** Dieses Dokument ist die
-retrospektive Roadmap: was wann abgeschlossen wurde, mit welchem Lauf es belegt
-war und welche Punkte damals offen blieben. Die handelbare Liste führt
-[`todo.md`](todo.md).
+Stand: 2026-12-08. **Tiefenarchiv, keine Aufgabenliste.** Dieses Dokument hält
+fest, was wann abgeschlossen wurde, mit welchem Lauf es belegt war und welche
+Punkte damals offen blieben. Die handelbare Liste führt [`todo.md`](todo.md),
+das Zielbild [`docs/ROADMAP.md`](docs/ROADMAP.md), die laufende Chronik
+[`CHANGELOG.md`](CHANGELOG.md).
 
 Quelle: `todo.md` vor dem Split vom 2026-12-06. Die Abschnitte sind byte-genau
 übernommen (Prüfsummen in [`docs/audits/testkette/milestones-split.md`](docs/audits/testkette/milestones-split.md)).
@@ -23,9 +24,55 @@ Liste in `todo.md`.
 - Doku aktualisiert: README (kein Mockup-Hero, kein Long-Path-Hinweis), DESIGN, MEMORY, post-commit-Rolle, UI-Analysen, Patch-Prompt.
 - Abnahme: `npm test` 362/362, 0 FAIL, 0 not_run, separiert 3/3.
 
+## Nachtrag 2026-12-08: Integrationsprüfung und Clean State
+
+Auftrag war zu prüfen, ob remote oder lokal noch unintegrierte Arbeit liegt,
+und sie gegebenenfalls zu integrieren. Ergebnis: nein. Jeder Ref-Inhalt steht in
+`main` (`de12614`); ein Merge der Alt-Spitzen war keine Integration, sondern
+eine Regression. Die handelbare Liste führt [`todo.md`](todo.md).
+
+| Ref | Spitze | Wie der Inhalt nach `main` kam | Beleg |
+|---|---|---|---|
+| `main` (GitHub) | `de12614` | — | identisch mit dem lokalen Kopf |
+| `freebuff/ae49e11a894a15c1a00f9cab` | `9187953` | Merge von PR #63 | Vorfahr von `main` |
+| `integration/legacy-factory-migration-2026-12-07` | `1a4622f` | Squash PR #65 | PR gemergt; Commit existiert in diesem Klon nicht, Inhalt nicht lokal gegengeprüft |
+| `chore/remove-main-junk-2026-12-08` | `4c6a397` | Squash `b2daa70` (PR #67) | Inhalt in `main` |
+| `fix/todo-pr-number-2026-12-08` | `59d656f` | Squash `8df3eef` (PR #68) | Inhalt in `main` |
+| `freebuff/delegation-restart-fix` | `e7c3877` | Squash `91e2702` | dieselben drei Dateien, 57 Zeilen hinzu, 12 entfernt |
+| `repair-identity` | `610b9ea` | Vorfahr von `main` | `git merge-base --is-ancestor 610b9ea main` |
+| `feat/s1-single-router` (lokal) | `c861e93` | Squash PR #14 | `factory/lib/routing-policy.mjs` und `test/rpm-window.mjs` stehen in `main` und sind dort weiterentwickelt |
+| `feat/model-pool-live-ui` (lokal) | `fd3bbd8` | Squash PR #6 | Pin-Regel `pinnedModel?.valid === true && isRoutableModel(…)` steht in `main` |
+| `freebuff/2058df7f945c0e5e6b430451` (lokal) | `3719a0c` | Squash `47b580f` (PR #3) | Guard-System in `factory/lib/hooks.mjs` |
+
+Belege:
+
+- Vorfahren von `main`: `9187953` und `610b9ea`, geprüft mit
+  `git merge-base --is-ancestor`.
+- Squash-Inhalte: `e7c3877` → `91e2702`; `c861e93` → Routing-Vertrag und
+  RPM-Fenster stehen in `main`; `fd3bbd8` → Pin-Regel
+  `pinnedModel?.valid === true && isRoutableModel(…)` steht in `main`;
+  `3719a0c` → Guard-System aus `47b580f`.
+- Merge-Probe: `git merge-tree --write-tree main <ref>` endet für `c861e93`,
+  `fd3bbd8` und `3719a0c` mit **Exit 1** und 143 / 34 / 53 Konfliktdateien; die
+  Bäume enthalten Konfliktmarker. Statistiken über solche Bäume sind keine
+  Merge-Prognose und werden hier nicht als Zahl behauptet.
+- `node factory/test/rpm-window.mjs` → Exit 0, **12 PASS**.
+- Clean State nach Freigabe des Inhabers: auf GitHub gelöscht wurden
+  `chore/remove-main-junk-2026-12-08`, `fix/todo-pr-number-2026-12-08`,
+  `freebuff/ae49e11a894a15c1a00f9cab`, `freebuff/delegation-restart-fix`,
+  `integration/legacy-factory-migration-2026-12-07` und `repair-identity`;
+  lokal `feat/s1-single-router`, `feat/model-pool-live-ui`, `repair` und
+  `freebuff/2058df7f945c0e5e6b430451`. Danach existiert auf GitHub nur noch
+  `main` (API-Abfrage). Lokal bleiben `main`, der Arbeitsbranch der Sitzung und
+  die Branches der anderen Chats: `freebuff/424b0bce…` und
+  `freebuff/ae49e11a…` sind in anderen Arbeitsbäumen ausgecheckt,
+  `freebuff/580b7932…` und `freebuff/f2ead217…` gehören zu früheren Sitzungen;
+  ihre Spitzen stehen vollständig in `main`.
+
 ## Inhalt
 
 - Nachtrag: Repo-Bereinigung (2026-12-08)
+- Nachtrag: Integrationsprüfung und Clean State (2026-12-08)
 - Dieser Auftrag: Testkette zerlegt und parallelisiert (2026-12-06)
 - Dieser Auftrag: Typografie und Polish
 - Dieser Auftrag: S4 — Job-Ledger als Score-Wahrheit

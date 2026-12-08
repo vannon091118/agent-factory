@@ -1,0 +1,3 @@
+# Generierte Dateien: eine Zeile pro Stand, damit ein Windows-Checkout keine
+# CRLF-Version erzeugt und jeder Sync nur die echte Aenderung zeigt.
+docs/metrics/factory-metrics.csv text eol=lf

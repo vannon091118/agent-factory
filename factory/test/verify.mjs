@@ -58,7 +58,7 @@ const argv = process.argv.slice(2)
 const docsChecked = argv.includes('--docs-checked') && process.env.npm_lifecycle_event && process.env.npm_config_ignore_scripts !== 'true'
 const allowEmptyLog = process.env.npm_lifecycle_event ? [] : ['--allow-empty-log']
 if (!docsChecked) {
-  for (const [script, args] of [['docs-architektur.mjs', []], ['docs-metrics.mjs', ['--check', ...allowEmptyLog]]]) {
+  for (const [script, args] of [['docs-architektur.mjs', []], ['docs-metrics.mjs', ['--check', ...allowEmptyLog]], ['docs-kanon.mjs', []]]) {
     const result = spawnSync(process.execPath, [path.join(here, script), ...args], { stdio: 'inherit' })
     if (result.status !== 0) {
       console.error(`Doku-Check ${script} rot — Lauf abgebrochen.`)

@@ -7,6 +7,8 @@
 //
 // Laeuft als vorgeschalteter Doku-Check in `factory/test/verify.mjs`, zaehlt
 // aber nicht in EXPECTED/SELF_EXPECTED; die feste Summe bleibt unberuehrt.
+// Die kanonischen Doku-Regeln (Pflichtdokumente, Todo/Changelog-Trennung,
+// README-Budget, Versionsmuster) prueft `factory/test/docs-kanon.mjs`.
 // Eigenstaendig: `npm run test:docs`.
 import fs from 'node:fs'
 import path from 'node:path'
@@ -220,7 +222,7 @@ if (!releaseRow) {
     }
   }
 }
-report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (392 + 337/173/100/128/31)')
+report('docs.release_sizes', releaseFaults, 'Release-Groessen stimmen (394 + 337/173/100/138/31)')
 
 // (c) Prosa-Groessen: Zeilen mit genau einem Pfad und genau einer
 // "N Zeilen"-Angabe. Mehrdeutige Zeilen (mehrere Pfade oder Zahlen) bleiben
