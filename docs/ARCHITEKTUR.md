@@ -642,6 +642,23 @@ Prompt-Tabelle (N=500, Median aus 7 Staffeln, Rolle `editor`): 3024 Bytes /
 weniger Prompt, 31,7 % weniger Aufbauzeit. Die Zeitangabe schwankt zwischen
 Läufen (CPU-Rauschen auf µs-Ebene); die Byte-Zahl ist die stabile Größe.
 
+### Reallauf mit Provider (nicht abgenommen)
+
+Mit den Deployment-Secrets `Nvidia`/`Agnes` lief am 2026-12-08 ein echter
+Daemon-Job (Port 7831, `nvidia/nemotron-3.5-lightning-30b-a3b`, Rolle
+`team-lead`, identische Aufgabe in altem und neuem Stand). Ergebnis: 35,7 s,
+**`complete_with_errors`, exit 96** — alle sieben Stufen traten als
+`stage.timing` auf (12 Events, 7 Typen), der SSE-Replay lieferte 9.296 Bytes
+inklusive `job.end` und 11 Stage-Frames; `queue_wait` lag außerhalb des
+Replay-Fensters. Der Abschluss scheiterte am Delegationslimit: das Modell rief
+trotz Anweisung `dispatch_job`/`dispatch_jobs` und `list_dir` mehrfach auf.
+Der Altstand (`3aa68d5`) brauchte mit derselben Aufgabe 141,7 s und endete
+`blocked`/exit 96, ohne Stage-Instrumentierung.
+
+Das ist **kein** sauberer Vorher-Nachher-Nachweis: Endzustand und Modellverhalten
+unterscheiden sich, ein Lauf je Variante reicht nicht. Die 74,8 % kürzere
+Gesamtdauer sind ein Einzelbefund, keine belastbare Produktionszahl.
+
 Prüfung: `factory/test/stage-runtime.mjs` fährt den Benchmark als Kindprozess
 und prüft Job-Status `complete`/exit 0, alle sieben Stufen mit Events > 0,
 den SSE/Replay-Abruf (`7 stage.timing` für die Job-ID) und die Prompt-Tabelle.
