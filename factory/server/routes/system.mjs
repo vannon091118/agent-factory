@@ -18,7 +18,8 @@ import {
 } from '../../lib/provider-settings.mjs'
 import { progressionSnapshot } from '../../lib/progression.mjs'
 import { recentSkillActivations } from '../../lib/skills.mjs'
-import { guildSnapshot } from '../../lib/guild.mjs'
+import { guildSnapshot, setGuildSelection } from '../../lib/guild.mjs'
+import { relationSnapshot } from '../../lib/relation.mjs'
 import { clampCount } from '../../shared/domain.mjs'
 
 export async function systemRoutes({ req, res, url, route }) {
@@ -105,9 +106,36 @@ export async function systemRoutes({ req, res, url, route }) {
   }
 
   // Gilde: eine Lese-Schnittstelle fuer das UI-Panel. Sie synchronisiert den
-  // Modellpool und liefert nur abgeleitete Fakten, keine Key-Werte.
+  // Modellpool und liefert nur abgeleitete Fakten, keine Key-Werte. `role` und
+  // `taskDomain` gewichten die Rangfolge fuer eine konkrete Aufgabe.
   if (route === '/api/guild' && req.method === 'GET') {
-    json(res, 200, guildSnapshot())
+    json(res, 200, guildSnapshot({
+      role: url.searchParams.get('role') || '',
+      taskDomain: url.searchParams.get('taskDomain') || '',
+    }))
+    return true
+  }
+
+  // Handwahl: Pin fuer eine Rolle setzen oder loesen. Die Automatik bleibt der
+  // Default; ein Pin verkleinert den Pool nicht.
+  if (route === '/api/guild/select' && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const selection = setGuildSelection({ role: body.role, identityId: body.identityId ?? null })
+    // Eine Handwahl aendert die Persona kuenftiger Jobs; ohne Trace ist sie
+    // spaeter nicht mehr belegbar.
+    await trace('guild.select', { role: selection.role, identityId: selection.identityId, mode: selection.mode })
+    json(res, 200, selection)
+    return true
+  }
+
+  // Belegte Beziehungen, Fokus und Rivalitaet einer Persona (read-only).
+  if (route === '/api/relation' && req.method === 'GET') {
+    const actorId = String(url.searchParams.get('actorId') || '').trim()
+    // Ein fehlender Pflichtparameter ist kein leerer Datensatz. Sonst sieht ein
+    // Tippfehler wie 'keine Evidenz' aus.
+    if (!actorId) throw Object.assign(new Error('actorId fehlt'), { code: 'bad_request', feld: 'actorId' })
+    json(res, 200, relationSnapshot(actorId))
     return true
   }
 

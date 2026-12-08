@@ -3,7 +3,7 @@
 import http from 'node:http'
 import path from 'node:path'
 import { spawn } from 'node:child_process'
-import { rm, mkdir, writeFile, symlink, readFile } from 'node:fs/promises'
+import { rm, mkdir, mkdtemp, writeFile, symlink, readFile } from 'node:fs/promises'
 import { existsSync } from 'node:fs'
 import { authHeaders, getProvider, providerModel } from '../lib/providers.mjs'
 import { execTool } from '../lib/tools.mjs'
@@ -11,8 +11,21 @@ import { fileURLToPath } from 'node:url'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const PORT = 7799
-const TMP = 'factory/test/.tmp'
+// Eigener Temp-Root pro Prozess: zwei parallele E2E-Laeufe duerfen sich weder
+// DB noch Workspace noch Symlink-Baum teilen.
+const TMP = await mkdtemp(path.join(ROOT, 'factory/test', '.tmp-'))
 const results = []
+
+// Host-Provider duerfen den Test nicht anfassen. Keys und Base-URLs aus der
+// Entwicklerumgebung werden entfernt; der Stub wird danach explizit gesetzt.
+function sanitizedEnv(overrides = {}) {
+  const env = { ...process.env }
+  for (const key of Object.keys(env)) {
+    if (/^(FACTORY_|AGENT_)/.test(key)) continue
+    if (/(_API_KEY|_API_KEYS|_BASE_URL)/.test(key)) delete env[key]
+  }
+  return { ...env, ...overrides }
+}
 
 const ok = (name, detail = '') => { results.push({ name, ok: true }); console.log(`PASS  ${name}${detail ? '  — ' + detail : ''}`) }
 const fail = (name, detail = '') => { results.push({ name, ok: false }); console.log(`FAIL  ${name}${detail ? '  — ' + detail : ''}`) }
@@ -21,7 +34,7 @@ const fail = (name, detail = '') => { results.push({ name, ok: false }); console
 // neuer Leaf darunter darf weder als Verzeichnis noch als Datei entstehen.
 // Der zweite Durchlauf nutzt denselben Editor-Pfad mit W-Read-only-Kontext.
 async function symlinkEscapeCheck() {
-  const base = path.join(ROOT, TMP, 'symlink-escape')
+  const base = path.join(TMP, 'symlink-escape')
   const writableRoot = path.join(base, 'writable-root')
   const readonlyRoot = path.join(base, 'readonly-root')
   const outside = path.join(base, 'outside')
@@ -262,14 +275,14 @@ async function json(url, options) {
 }
 
 async function main() {
-  await rm(path.join(ROOT, TMP), { recursive: true, force: true })
-  await mkdir(path.join(ROOT, TMP), { recursive: true })
+  await rm(TMP, { recursive: true, force: true })
+  await mkdir(TMP, { recursive: true })
   // Absichtlich unvollstaendige DB ohne jobs.provider und ohne agent_status:
   // der Start muss fehlende Spalten/Tabellen additiv ergaenzen, ohne eine
   // versionierte Migrationskette zu behaupten.
   {
     const { DatabaseSync } = await import('node:sqlite')
-    const legacy = new DatabaseSync(path.join(ROOT, TMP, 'factory.db'))
+    const legacy = new DatabaseSync(path.join(TMP, 'factory.db'))
     legacy.exec(`
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       INSERT INTO meta(key, value) VALUES ('schema', '1');
@@ -285,17 +298,16 @@ async function main() {
     `)
     legacy.close()
   }
-  const secretsDir = path.join(ROOT, TMP, 'secrets')
+  const secretsDir = path.join(TMP, 'secrets')
   await mkdir(secretsDir, { recursive: true })
   await writeFile(path.join(secretsDir, 'GROQ_API_KEY'), 'gsk_secret_test_123456789\n')
-  const keysFile = path.join(ROOT, TMP, 'keys.txt')
+  const keysFile = path.join(TMP, 'keys.txt')
   await writeFile(keysFile, 'nvapi-file-test-1234567890\n')
 
   await new Promise((r) => stub.listen(0, '127.0.0.1', r))
   const stubPort = stub.address().port
 
-  const env = {
-    ...process.env,
+  const env = sanitizedEnv({
     FACTORY_PORT: String(PORT),
     FACTORY_DB: `${TMP}/factory.db`,
     FACTORY_DATA_DIR: TMP,
@@ -309,20 +321,23 @@ async function main() {
     // muss einen festen Reason-Code liefern, keinen Host-Pfad und kein W.
     FACTORY_WORKSPACES: 'Missing=/definitely/not/a/workspace',
     LMSTUDIO_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
+    // Auch keyless Provider duerfen nur den Stub treffen. Der Secret-Ordner
+    // enthaelt absichtlich einen Dummy-Groq-Key; ohne diese Base-URL wuerde
+    // der Test die echte Groq-API anfragen (401) und die Umgebung mitpruefen.
+    AGNES_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
+    GROQ_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
     AGENT_KEYS: '',
     AGENT_KEYS_FILE: path.relative(ROOT, keysFile),
+    // Leere Prozessvariable blockiert das Overlay sichtbar (config.blocked_process),
+    // ohne selbst als Key zu zaehlen.
     NVIDIA_API_KEY: '',
-    NVIDIA_API_KEYS: '',
-    // Nur der Stub darf erreichbar sein: ein echter Key aus der Umgebung des
-    // Entwicklers macht fremde Provider routbar, und der Job landet dann
-    // nicht auf dem Stub, sondern im Netz. Explizit leer gewinnt.
-    AGNES_API_KEY: '',
-    AGNES_API_KEY_2: '',
-    OPENROUTER_API_KEY: '',
-    OPENROUTER_API_KEY_2: '',
+  })
+  for (const [key, value] of Object.entries(env)) {
+    if (!/_BASE_URL$/.test(key) || key.startsWith('FACTORY_') || !value) continue
+    if (!/^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(value)) {
+      throw new Error(`Nicht-Loopback-Provider-URL im E2E: ${key}=${value}`)
+    }
   }
-  delete env.NVIDIA_NIM_API_KEY
-  delete env.GROQ_API_KEY
 
   let log = ''
   const startDaemon = () => {
@@ -368,7 +383,7 @@ async function main() {
 
     {
       const { DatabaseSync } = await import('node:sqlite')
-      const migrated = new DatabaseSync(path.join(ROOT, TMP, 'factory.db'))
+      const migrated = new DatabaseSync(path.join(TMP, 'factory.db'))
       const columns = migrated.prepare('PRAGMA table_info(jobs)').all().map((c) => c.name)
       const version = migrated.prepare("SELECT value FROM meta WHERE key = 'schema'").get()?.value
       const statusTable = migrated.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'agent_status'").get()
@@ -741,8 +756,28 @@ async function main() {
     if (removed.entfernt && !(afterRemove.roles || []).includes('probe-swap')) ok('role.swap_remove', 'entfernt')
     else fail('role.swap_remove', JSON.stringify(afterRemove).slice(0, 200))
 
+    // Der Stub kann keyless Provider bedienen; fuer die Routing-Memory muss
+    // mindestens ein Job nachweislich ueber einen echten Key laufen. Deshalb
+    // ein expliziter Nvidia-Job, bevor der Key-Speicher geprueft wird.
+    await json(`${base}/api/config/provider`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'nvidia', model: 'nvidia/nemotron-3.5-super-vl-120b-a12b' }),
+    })
+    const memoryJob = await json(`${base}/api/jobs`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role: 'thinker', task: 'routing-memory: pruefe den Key-Speicher.', model: 'nvidia/nemotron-3.5-super-vl-120b-a12b' }),
+    })
+    for (let i = 0; i < 80; i += 1) {
+      const seen = await json(`${base}/api/jobs/${memoryJob.id}`)
+      if (seen.state !== 'running' && seen.state !== 'queued') break
+      await sleep(150)
+    }
     const routing = await json(`${base}/api/routing`)
-    const key = routing.keys[0]
+    // Nicht auf die Reihenfolge der Keys verlassen: irgendein benutzter Key
+    // muss RPM/LearnedLimit und Tokens tragen.
+    const key = routing.keys.find((entry) => Number(entry.ok) >= 1) || routing.keys[0]
     if (key && key.ok >= 1 && key.learnedLimit >= 1) ok('routing.memory', `${key.rpm}/${key.learnedLimit} rpm`)
     else fail('routing.memory', JSON.stringify(routing))
     if (key && key.tpm > 0) ok('routing.tpm', `${key.tpm} Tokens/min`)
@@ -1176,7 +1211,7 @@ async function main() {
     daemon.kill('SIGKILL')
     stub.close()
     await sleep(300)
-    await rm(path.join(ROOT, TMP), { recursive: true, force: true })
+    await rm(TMP, { recursive: true, force: true })
   }
 
   const failed = results.filter((r) => !r.ok).length
@@ -1186,10 +1221,9 @@ async function main() {
 
 async function fallbackCheck(stubPort) {
   const port = 7801
-  const dir = path.join(ROOT, TMP, 'fallback')
+  const dir = path.join(TMP, 'fallback')
   await mkdir(dir, { recursive: true })
-  const env = {
-    ...process.env,
+  const env = sanitizedEnv({
     FACTORY_PORT: String(port),
     FACTORY_DATA_DIR: dir,
     FACTORY_DB: path.join(dir, 'factory.db'),
@@ -1206,7 +1240,7 @@ async function fallbackCheck(stubPort) {
     MISTRAL_API_KEY: '',
     GROQ_API_KEY: '',
     FACTORY_RPM_LIMIT: '100',
-  }
+  })
   const child = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
     cwd: ROOT,
     env,
@@ -1260,10 +1294,9 @@ async function fallbackCheck(stubPort) {
 
 async function parallelCheck(stubPort) {
   const port = 7802
-  const dir = path.join(ROOT, TMP, 'parallel')
+  const dir = path.join(TMP, 'parallel')
   await mkdir(dir, { recursive: true })
-  const env = {
-    ...process.env,
+  const env = sanitizedEnv({
     FACTORY_PORT: String(port),
     FACTORY_DATA_DIR: dir,
     FACTORY_DB: path.join(dir, 'factory.db'),
@@ -1278,7 +1311,7 @@ async function parallelCheck(stubPort) {
     NVIDIA_API_KEYS: '',
     NVIDIA_NIM_API_KEY: '',
     GROQ_API_KEY: '',
-  }
+  })
   const child = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
     cwd: ROOT,
     env,

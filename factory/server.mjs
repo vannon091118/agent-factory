@@ -69,7 +69,10 @@ async function handle(req, res) {
   // oeffentliche Statuszahl. Auf einer exponierten Bindung gelten dieselben
   // Token-Regeln wie fuer Trace und Config.
   const sessionRead = route === '/api/sessions' || /^\/api\/sessions\/[^/]+(\/messages)?$/.test(route)
-  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || route === '/api/workspaces/browse' || identityRead || agentProgressionRead || githubRead || controlRead || sessionRead
+  // Gilde und Relation verraten Namen, Rollen, XP, Fehlerquoten, Fokus und
+  // Evidenz. Dieselbe Datenklasse wie /api/identities, also derselbe Token.
+  const guildRead = route === '/api/guild' || route === '/api/relation'
+  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || route === '/api/workspaces/browse' || identityRead || agentProgressionRead || githubRead || controlRead || sessionRead || guildRead
   if (!mutating && protectedRead) requireToken(req)
 
   const ctx = { req, res, url, route }
@@ -79,7 +82,7 @@ async function handle(req, res) {
   if (await flowRoutes(ctx)) return
   if (await githubRoutes(ctx)) return
 
-  json(res, 404, { error: 'Route unbekannt', route })
+  json(res, 404, { error: 'Route unbekannt', code: 'not_found', route, nextAction: 'Route pruefen' })
 }
 
 async function healthy() {

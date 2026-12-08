@@ -18,6 +18,71 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10j — 2026-12-08 — Adaptive Gilde, Relation Combo und Härtung
+
+**Adaptive Gilde und Relation Combo**
+
+- **Sitzplan statt Modellliste:** die Gilde startet mit 30 Personen (hart
+  gedeckelt bei 100), bis zu 12 davon bilden die Room-Mannschaft. Zusatzsitze
+  hängen an derselben Modell-/Provider-Wahrheit (`provider::model#n`), erben
+  aber eigene Rolle, Skills, XP und Kontext. Neue Modelle erweitern den Pool,
+  ohne bestehende Sitze umzubenennen.
+- **Messwert-Rangfolge:** neben XP, Router-Score, Verläßlichkeit und Frische
+  zählen gemessene Kompetenz (`agent_work_telemetry`), Kosten je Job und
+  bestätigte Fremdbefunde. Die Gewichte wachsen mit der Evidenzmenge und
+  liegen als `meta.guild_weights` offen; der Modell-Router bleibt unverändert.
+- **Auto- oder Handwahl:** `POST /api/guild/select` pinnt eine Persona je Rolle,
+  `null` gibt sie an die Automatik zurück. Die Automatik rotiert deterministisch
+  unter den besten vier Kandidaten, damit nicht Sitz 1 jede Messung bekommt.
+- **Relation Combo außerhalb der vier Slots:** `factory/lib/relation.mjs`
+  speichert belegbare Befunde (`relation_evidence`) je Prüfer, Maker und
+  Fehlerklasse. Fokus 0 = normal, ab 1 Export-Gegenprobe, ab 2 statische
+  Export-Analyse, ab 3 zwei Researcher plus Crosschecker. Phantom-Befunde
+  zählen nicht als bestätigt.
+- **Maker/Ticker/Marker und Kontext:** jeder terminale Turn schreibt
+  `agent_context_state` fort (Zusammenfassung, Lehren, Fokus, Schwelle,
+  Marker). Nach dem Turn entsteht Telemetrie sofort, nicht erst im Heartbeat.
+- **Editor-Rivalität:** genau zwei Editoren rivalisieren, gemessen aus
+  gepaarten Telemetrieläufen; die Paarung bleibt stabil und wechselt nur bei
+  echtem Vorsprung. Der Rivale steht im Prompt, nicht nur im Panel.
+- **API:** `/api/guild` gewichtet optional nach `role`/`taskDomain`,
+  `/api/guild/select` setzt Pins, `/api/relation?actorId=…` liefert Fokus,
+  Belege und Rivalität read-only.
+- **Tests:** `npm run test:relation` (28 Prüfungen) und die erweiterte
+  Gilden-Suite (36/36) belegen Sitzplan, Pin/Auto, Evidenz, Idempotenz,
+  Fokusformel, Marker, Kontext, Rivalität und Messwert-Rangfolge. Die
+  Doku-Anker und der Kanon sind nachgezogen.
+
+**Härtung: Contract-Findings, Token-Gate, UI-Handwahl**
+
+- **Kanonische Contract-Findings gelernt:** `problem`/`required_correction`
+  werden klassifiziert, `blockiert/wichtig/Hinweis` auf 4/3/1 gemappt, der Ort
+  `pfad:zeile` aus dem Problemtext gelesen und der geprüfte Job über
+  `reviewedJobId` auf die Maker-Persona aufgelöst. Ein bloßes `blockiert` ohne
+  Datei bleibt schwer, aber unbestätigt.
+- **Attribution ohne Raten:** `finding.role` ist kein Maker mehr; ein
+  Elternjob zählt nur, wenn er selbst eine Maker-Rolle hat. Der Teamlead erbt
+  keine Crosscheck-Befunde des Editors mehr.
+- **Gedächtnis ist untrusted:** Summary/Lehren laufen durch den
+  Prompt-Sanitizer, Statustoken werden verworfen, der Contract bleibt der
+  letzte Systemblock. Ein alter Turn kann den neuen Auftrag nicht mehr
+  überschreiben.
+- **Evidenz atomar:** `relation_evidence` + `agent_relation_stats` laufen in
+  einer Transaktion, `rejected` und `last_job_id` stehen in der Rohwahrheit;
+  doppeltes Finalisieren zählt keine Turns mehr.
+- **API-Gate geschlossen:** `/api/guild` und `/api/relation` verlangen das
+  Token auf exponierter Bindung; `stale_revision` ist 409, Rollen werden vor
+  dem Speichern getrimmt, `/api/relation` ohne `actorId` und `/api/intake`
+  ohne Session sind 400, Pin-Aktionen werden getract.
+- **UI-Handwahl:** Gilden-Panel mit Pin/Auto je Rolle, Fokus/Marker/Rivale,
+  ehrlichen Lade-/Fehlerzuständen, 12er-Teamgrenze und tastaturfähigen
+  Buttons; die Bühne zeigt nur das Team, nicht den 30er-Pool.
+- **Gate-Registry:** Gilde 36/36, Relation 31/31 (jetzt im Standardgate),
+  Reasoning 18 einmal registriert; `e2e` läuft mit eigenem Temp-Root und ohne
+  Host-Provider-Keys 80/80.
+- **Doku:** Architektur-Anker, Testmatrix, Audit 01 und das neue Phasen-Audit
+  02 sind nachgezogen.
+
 ## 0.0.10i — 2026-12-08 — Beweiskette und Registry-Wahrheit
 
 - **Gemessener Stand:** `test:deep` lief auf `cee3dd1d` mit 1784 PASS, 11 FAIL
@@ -172,59 +237,6 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   vereinigt Merge-Konflikte über Zeitstempel zu einer neuen Spalte.
 - **Version angeglichen:** `package.json` und Lockfile tragen die
   Doku-Version statt der alten `0.2.0`.
-
-## 0.0.9 — 2026-12-07 — Doku- und Testgate
-
-- Doku-Anker, Modulzählung, Gate-Suiten und Messblock eingeführt; `test:docs`
-  prüft Architekturangaben gegen den Baum.
-
-## 0.0.8 — 2026-12-07 — Modularer Server
-
-- Routen nach `factory/server/routes/*` portiert: Session, Freigaben, Contract,
-  Reasoning, System, Agenten, Flow. `server.mjs` ist Einstieg und Auth-Gate,
-  kein Monolith.
-- Exportlisten vor/nach dem Schnitt verglichen; Aufrufer unverändert.
-
-## 0.0.7 — 2026-12-07 — Gilde und Progression
-
-- Modell-/Provider-Identitäten, sechs Team-Slots, XP aus dem Ledger,
-  Gilden-Pool und `GET /api/guild`.
-- Probe: `npm run test:guild` 35/35, `test:progression` 27/27 auf dem Branch.
-
-## 0.0.6 — 2026-12-07 — Skill-Spezialisierungen
-
-- Design-, Engine-, QA-, Orchestrator-, Atomizer- und Compressor-Kataloge,
-  Telemetrie und Sanitizer.
-- Probe: `npm run test:skills-specialization` 3/3 auf dem Branch.
-
-## 0.0.5 — 2026-12-07 — Key-Pool
-
-- Mehrere Keys je Provider (Cap 10), einzelne Keys löschbar, leere
-  Overlay-Zeile als Sperre; gelernte Key-Zustände werden nach Änderungen
-  verworfen.
-- Probe: `npm run test:key-pool` grün, `test:models` 62/62.
-
-## 0.0.4 — 2026-12-07 — Adaptive Reasoning-Stufe
-
-- Ledger, Stufe je Job, Heuristik nur als Startwert, Overthinking-Strafe.
-- Probe: `npm run test:reasoning` 6/6 auf dem Branch.
-
-## 0.0.3 — 2026-12-07 — Factory-Tool und Freigaben
-
-- Terminal nur nach Freigabe; Grants pro Session, Workspace und `commandKey`;
-  Contract-Anträge und Publish-Block.
-- Probe: `session-lifecycle` deckt Freigabe einmal/dauerhaft und Publish-Block.
-
-## 0.0.2 — 2026-12-07 — Session-Lifecycle und Chat
-
-- Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf je
-  Session. Aktive Sessions werden zentral geprüft (`assertSessionActive`).
-- Probe: `npm run test:session-lifecycle` 29/29; `session-api` 38/38,
-  `hierarchy` 48/48, `intake` 54/54, `release-local` 22/22.
-
-## 0.0.1 — ohne Datum — Prerelease
-
-- Startpunkt vor der Serie. Kein Gate, nur der Tag.
 
 ## Nachtrag 2026-12-08 — Integrationsstand und Offenstands-Prüfung
 

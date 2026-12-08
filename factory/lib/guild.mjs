@@ -7,9 +7,10 @@
 // bleibt `progression_ledger`, die Wahrheit fuer Routing bleibt `model_scores`;
 // hier werden nur Identitaet, Linien und die Team-Auswahl persistiert.
 //
-// Kein Dauerlaeufer, kein Netz beim Lesen: `guildSnapshot()` synchronisiert
-// Ledger, Pool und Team und liefert danach die Projektion. Der optionale Outjob
-// ist genau ein LLM-Aufruf und ersetzt danach den Linien-Pool.
+// Kein Dauerlaeufer, kein blinder Vollsync beim Lesen: `guildSnapshot()`
+// synchronisiert Pool und Team, den Ledger nur wenn ein terminaler Job noch
+// keine Zeile hat. Der optionale Outjob ist genau ein LLM-Aufruf und ersetzt
+// danach den Linien-Pool.
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -21,9 +22,14 @@ import { modelScores } from './model-router.mjs'
 import { syncProgression, levelForXp, LEVEL_THRESHOLDS_BASE } from './progression.mjs'
 import { composeStage, composeStatus, parseIdentityOutjobResponse } from './identities.mjs'
 import { emitEvent } from './events/emit.mjs'
+import { refreshEditorRivalry, rivalryDirective, rivalryFor } from './relation.mjs'
 
+// GUILD_CAP ist die harte Decke, GUILD_TARGET die Groesse, mit der eine neue
+// Installation startet: 30 Personen, damit fuer jeden Scope geschultes
+// Personal da ist. TEAM_SIZE ist die Room-Mannschaft (maximal 12).
 export const GUILD_CAP = 100
-export const TEAM_SIZE = 6
+export const GUILD_TARGET = 30
+export const TEAM_SIZE = 12
 export const GUILD_LINE_KINDS = Object.freeze(['status', 'idle', 'stage'])
 export const GUILD_CSV_HEADER = 'id,identity_key,provider,model,name,icon,role,tone,skills,status_line,idle_line,stage_line,active,updated_at'
 
@@ -43,6 +49,15 @@ const TONE_KEYS = Object.freeze(['trocken', 'bestimmt', 'knapp', 'neugierig', 's
 const ROLE_IDS = Object.freeze([
   'orchestrator', 'department-manager', 'team-lead', 'thinker', 'atomizer',
   'editor', 'crosscheck', 'static-analyst', 'test-agent',
+])
+
+// Zusatzsitze decken auch die Runtime-Rollen ab, die kein eigenes Kernprofil
+// haben. Reihum, damit 30 Sitze nicht 30 Editoren werden.
+const SEAT_ROLES = Object.freeze([
+  'editor', 'crosscheck', 'static-analyst', 'test-agent', 'thinker', 'atomizer',
+  'orchestrator', 'department-manager', 'team-lead', 'code-researcher',
+  'editor', 'export-mapper', 'function-mapper', 'red-team', 'evil-twin',
+  'harden', 'preflight', 'gate', 'publish', 'basher',
 ])
 
 const ROLE_PROFILES = Object.freeze({
@@ -249,15 +264,65 @@ function toneKey(value) {
   return TONE_KEYS.includes(String(value || '')) ? String(value) : 'trocken'
 }
 
-export function identityKey(provider, model) {
+export function identityKey(provider, model, seat = 1) {
   const p = cleanText(provider)
   const m = cleanText(model)
-  return p && m ? `${p}::${m}` : ''
+  if (!p || !m) return ''
+  const index = Math.max(1, Math.min(GUILD_CAP, Math.floor(Number(seat) || 1)))
+  return index > 1 ? `${p}::${m}#${index}` : `${p}::${m}`
 }
 
-export function identityIdFor(provider, model) {
-  const key = identityKey(provider, model)
+export function identityIdFor(provider, model, seat = 1) {
+  const key = identityKey(provider, model, seat)
   return key ? `gld_${digest(key).slice(0, 12)}` : ''
+}
+
+/**
+ * Sitzplan: jedes Pool-Modell bekommt Sitz 1 (der alte, stabile Key), danach
+ * werden reihum weitere Sitze bis GUILD_TARGET angelegt. Der Plan ist rein
+ * aus Pool und Bestand abgeleitet; vorhandene Sitze behalten Key, Name und
+ * Rolle, auch wenn das Modell kurz aus dem Pool fiel.
+ */
+function seatPlan(existingRows = []) {
+  const poolModels = []
+  for (const provider of providers().filter((entry) => !entry.retired)) {
+    for (const model of provider.models || []) {
+      if (model.pool === true) poolModels.push({ provider, model })
+    }
+  }
+  if (!poolModels.length) return []
+  const maxSeat = new Map()
+  for (const row of existingRows) {
+    const base = `${row.provider}\u0000${row.model}`
+    maxSeat.set(base, Math.max(Number(row.seat) || 1, maxSeat.get(base) || 1))
+  }
+  const seats = []
+  // Bestehende Sitze zuerst uebernehmen: ein zweiter Sync darf keine neuen
+  // Sitznummern erfinden, sonst waechst die Gilde bei jedem Poll.
+  for (const { provider, model } of poolModels) {
+    const base = `${provider.id}\u0000${model.id}`
+    const highest = Math.max(1, maxSeat.get(base) || 1)
+    for (let seat = 1; seat <= highest; seat += 1) {
+      seats.push({
+        provider, model, seat,
+        seatRole: SEAT_ROLES[Math.max(0, seat - 2) % SEAT_ROLES.length],
+      })
+    }
+  }
+  let additions = 0
+  while (seats.length < GUILD_TARGET && additions < GUILD_CAP) {
+    const modelIndex = additions % poolModels.length
+    const { provider, model } = poolModels[modelIndex]
+    const base = `${provider.id}\u0000${model.id}`
+    const seat = (maxSeat.get(base) || 1) + 1
+    maxSeat.set(base, seat)
+    seats.push({
+      provider, model, seat,
+      seatRole: SEAT_ROLES[Math.max(0, seat - 2) % SEAT_ROLES.length],
+    })
+    additions += 1
+  }
+  return seats
 }
 
 function roleForHash(key) {
@@ -465,18 +530,20 @@ export function syncGuild() {
   const existing = new Map(existingRows.map((row) => [row.identity_key, row]))
   const taken = new Set(existingRows.map((row) => row.name))
   const dominant = dominantRoles()
+  const seats = seatPlan(existingRows)
   const seen = new Set()
   let created = 0
   let updated = 0
 
-  for (const provider of providers().filter((entry) => !entry.retired)) {
-    for (const model of provider.models || []) {
-      if (model.pool !== true) continue
-      const key = identityKey(provider.id, model.id)
+  for (const { provider, model, seat, seatRole } of seats) {
+      const baseKey = identityKey(provider.id, model.id)
+      const key = identityKey(provider.id, model.id, seat)
       if (!key) continue
       seen.add(key)
       const current = existing.get(key)
-      const role = dominant.get(key) || current?.role || roleForHash(key)
+      const role = seat === 1
+        ? (dominant.get(baseKey) || current?.role || roleForHash(baseKey))
+        : (current?.role || seatRole || roleForHash(key))
       const name = current?.name || nextName(key, taken)
       taken.add(name)
       const icon = current && GUILD_ICON_NAMES.includes(current.icon) ? current.icon : iconForHash(key)
@@ -486,7 +553,7 @@ export function syncGuild() {
 
       if (!current) {
         const row = {
-          id: identityIdFor(provider.id, model.id),
+          id: identityIdFor(provider.id, model.id, seat),
           identity_key: key,
           provider: provider.id,
           model: model.id,
@@ -494,6 +561,7 @@ export function syncGuild() {
           icon,
           role,
           tone,
+          seat,
           idle_line: '',
           stage_text: '',
           skills,
@@ -502,10 +570,10 @@ export function syncGuild() {
           updated_at: at,
         }
         run(
-          `INSERT INTO guild_identities(id, identity_key, provider, model, name, icon, role, tone, idle_line, stage_text, skills, active, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, 1, ?, ?)`,
+          `INSERT INTO guild_identities(id, identity_key, provider, model, name, icon, role, tone, seat, idle_line, stage_text, skills, active, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', '', ?, 1, ?, ?)`,
           row.id, row.identity_key, row.provider, row.model, row.name, row.icon,
-          row.role, row.tone, row.skills, row.created_at, row.updated_at,
+          row.role, row.tone, row.seat, row.skills, row.created_at, row.updated_at,
         )
         seedGuildLines(row)
         created += 1
@@ -611,7 +679,6 @@ export function syncGuild() {
           }
         }
       }
-    }
   }
 
   let archived = 0
@@ -635,26 +702,52 @@ function blankMetric() {
     cleanJobs: 0,
     warnJobs: 0,
     router: { attempts: 0, valid: 0, failures: 0, contractRejects: 0, score: 0, reliability: 0 },
+    competence: { samples: 0, quality: 0, efficiency: 0, composite: 0, domains: {} },
+    relation: { reported: 0, confirmed: 0, unconfirmed: 0, falseAlarms: 0 },
+    cost: { tokens: 0, perJob: 0 },
   }
 }
 
-function metricsForIdentities() {
+function medianOf(values) {
+  const list = values.map((value) => Number(value) || 0).sort((a, b) => a - b)
+  if (!list.length) return 0
+  const middle = Math.floor(list.length / 2)
+  return list.length % 2 ? list[middle] : (list[middle - 1] + list[middle]) / 2
+}
+
+/**
+ * Messwerte je Persona. Die Bindung laeuft ueber `jobs.guild_identity_id`;
+ * Altbestand ohne Bindung faellt auf Sitz 1 seines Modells zurueck. Die
+ * Modell-Router-Scores bleiben die des Modells — sie werden nicht in eine
+ * zweite Routing-Wahrheit umgerechnet.
+ */
+function metricsForIdentities(rows = []) {
   const out = new Map()
-  const at = (provider, model) => {
-    const key = identityKey(provider, model)
-    if (!key) return null
-    if (!out.has(key)) out.set(key, blankMetric())
-    return out.get(key)
+  const legacyByBase = new Map()
+  for (const row of rows) {
+    out.set(row.id, blankMetric())
+    if ((Number(row.seat) || 1) === 1) legacyByBase.set(identityKey(row.provider, row.model), row.id)
+  }
+  const metricFor = (row) => {
+    const id = row.guild_identity_id || legacyByBase.get(identityKey(row.provider, row.model))
+    return id ? out.get(id) || null : null
+  }
+  const composites = new Map()
+  const qualities = new Map()
+  const efficiencies = new Map()
+  const push = (map, key, value) => {
+    if (!map.has(key)) map.set(key, [])
+    map.get(key).push(value)
   }
 
   const jobs = all(
-    `SELECT provider, model, role, state, status, exit, usage, finished_at, contract_error
+    `SELECT id, provider, model, guild_identity_id, role, state, status, exit, usage, finished_at, contract_error
      FROM jobs
      WHERE provider IS NOT NULL AND model IS NOT NULL
        AND COALESCE(job_kind, 'work') != 'skill_outjob'`,
   )
   for (const job of jobs) {
-    const metric = at(job.provider, job.model)
+    const metric = metricFor(job)
     if (!metric) continue
     metric.jobs += 1
     if (job.state === 'complete' && Number(job.exit) === 0 && !job.contract_error) metric.completed += 1
@@ -667,34 +760,73 @@ function metricsForIdentities() {
   }
 
   const xpRows = all(
-    `SELECT j.provider, j.model, l.category, l.xp_delta
+    `SELECT j.provider, j.model, j.guild_identity_id, l.category, l.xp_delta
      FROM progression_ledger l
      JOIN jobs j ON j.id = l.ref_id
      WHERE l.xp_delta > 0 AND l.role = j.role
        AND l.category IN ('job_success', 'job_warn')`,
   )
   for (const row of xpRows) {
-    const metric = at(row.provider, row.model)
+    const metric = metricFor(row)
     if (!metric) continue
     metric.xp += Number(row.xp_delta) || 0
     if (row.category === 'job_success') metric.cleanJobs += 1
     if (row.category === 'job_warn') metric.warnJobs += 1
   }
 
-  for (const score of modelScores()) {
-    const metric = at(score.provider, score.model)
+  const telemetry = all(
+    `SELECT t.composite_score, t.quality_score, t.efficiency_score, t.task_domain,
+            j.provider, j.model, j.guild_identity_id
+     FROM agent_work_telemetry t
+     JOIN jobs j ON j.id = t.job_id`,
+  )
+  for (const row of telemetry) {
+    const metric = metricFor(row)
     if (!metric) continue
-    const attempts = Number(score.attempts) || 0
-    metric.router.attempts += attempts
-    metric.router.valid += Number(score.valid) || 0
-    metric.router.failures += Number(score.failures) || 0
-    metric.router.contractRejects += Number(score.contractRejects) || 0
-    metric.router.score += (Number(score.score) || 0) * attempts
+    const key = row.guild_identity_id || legacyByBase.get(identityKey(row.provider, row.model))
+    metric.competence.samples += 1
+    push(composites, key, row.composite_score)
+    push(qualities, key, row.quality_score)
+    push(efficiencies, key, row.efficiency_score)
+    if (row.task_domain) metric.competence.domains[row.task_domain] = (metric.competence.domains[row.task_domain] || 0) + 1
   }
-  for (const metric of out.values()) {
+
+  const relations = all(
+    `SELECT target_id, SUM(reported) AS reported, SUM(confirmed) AS confirmed,
+            SUM(false_alarms) AS false_alarms
+     FROM agent_relation_stats GROUP BY target_id`,
+  )
+  for (const row of relations) {
+    const metric = out.get(row.target_id)
+    if (!metric) continue
+    metric.relation.reported = Number(row.reported) || 0
+    metric.relation.confirmed = Number(row.confirmed) || 0
+    metric.relation.unconfirmed = Math.max(0, metric.relation.reported - metric.relation.confirmed)
+    metric.relation.falseAlarms = Number(row.false_alarms) || 0
+  }
+
+  for (const score of modelScores()) {
+    for (const row of rows) {
+      if (row.provider !== score.provider || row.model !== score.model) continue
+      const metric = out.get(row.id)
+      if (!metric) continue
+      const attempts = Number(score.attempts) || 0
+      metric.router.attempts += attempts
+      metric.router.valid += Number(score.valid) || 0
+      metric.router.failures += Number(score.failures) || 0
+      metric.router.contractRejects += Number(score.contractRejects) || 0
+      metric.router.score += (Number(score.score) || 0) * attempts
+    }
+  }
+  for (const [id, metric] of out) {
     const attempts = metric.router.attempts
     metric.router.score = attempts ? Number((metric.router.score / attempts).toFixed(4)) : 0
     metric.router.reliability = attempts ? Number((metric.router.valid / attempts).toFixed(4)) : 0
+    metric.competence.composite = Number(medianOf(composites.get(id) || []).toFixed(4))
+    metric.competence.quality = Number(medianOf(qualities.get(id) || []).toFixed(4))
+    metric.competence.efficiency = Number(medianOf(efficiencies.get(id) || []).toFixed(4))
+    metric.cost.tokens = metric.tokens
+    metric.cost.perJob = metric.jobs ? Math.round(metric.tokens / metric.jobs) : 0
   }
   return out
 }
@@ -704,17 +836,54 @@ function scorePart(value) {
 }
 
 /**
- * Reine Rangfolge ohne DB: XP, Router-Score, Verlaesslichkeit, saubere Jobs
- * und Frische. Die Gewichte stehen im API-Payload, damit die Team-Auswahl
- * nachpruefbar bleibt. Ohne Messdaten bleibt der Score 0; dann entscheidet
- * die stabile Identitaets-ID und die Rollen-Vielfalt, nicht ein Zufallsgenerator.
+ * Gewichte der Gilde. Der Router bleibt unveraendert; hier waechst nur der
+ * Anteil echter Arbeitsmessung (Kompetenz, Relation) mit der Evidenzmenge.
+ * Ohne Messdaten entscheiden XP/Router, mit Messdaten das Ergebnis.
  */
-export function rankGuild(identities) {
+export function guildWeights(identities = []) {
   const list = Array.isArray(identities) ? identities : []
+  const samples = list.reduce((sum, entry) => sum + Number(entry.competence?.samples || 0), 0)
+  const relationReported = list.reduce((sum, entry) => sum + Number(entry.relation?.reported || 0), 0)
+  const competence = Number((0.06 + Math.min(1, samples / 120) * 0.14).toFixed(4))
+  const relationRisk = Number((0.01 + Math.min(1, relationReported / 40) * 0.05).toFixed(4))
+  const efficiency = 0.04
+  const cost = 0.06
+  const base = { xp: 0.34, router: 0.22, reliability: 0.14, jobs: 0.08, fresh: 0.04 }
+  const scale = (1 - competence - relationRisk - efficiency - cost) / 0.82
+  return {
+    xp: Number((base.xp * scale).toFixed(4)),
+    router: Number((base.router * scale).toFixed(4)),
+    reliability: Number((base.reliability * scale).toFixed(4)),
+    jobs: Number((base.jobs * scale).toFixed(4)),
+    fresh: Number((base.fresh * scale).toFixed(4)),
+    competence,
+    efficiency,
+    cost,
+    relationRisk,
+    role: 0,
+    basis: { samples, relationReported, source: 'Evidenzmenge: Kompetenz/Relation wachsen, Router bleibt unveraendert' },
+  }
+}
+
+/**
+ * Rangfolge ohne DB. Neben XP/Router/Verlaesslichkeit/Frische zaehlen jetzt
+ * die gemessene Kompetenz, Effizienz (Kosten je Job) und das Risiko aus
+ * bestaetigten Fremdbefunden. `role` gewichtet die Passung fuer eine konkrete
+ * Aufgabe, ohne die Basisgewichte zu verfaelschen.
+ */
+export function rankGuild(identities, { weights = null, role = '', taskDomain = '' } = {}) {
+  const list = Array.isArray(identities) ? identities : []
+  const baseWeights = weights || guildWeights(list)
+  const use = { ...baseWeights }
+  if (role) {
+    for (const key of ['xp', 'router', 'reliability', 'jobs', 'fresh', 'competence', 'efficiency', 'cost', 'relationRisk']) {
+      use[key] = Number((Number(use[key] || 0) * 0.9).toFixed(4))
+    }
+    use.role = 0.1
+  }
   const maxXp = Math.max(1, ...list.map((entry) => Number(entry.xp) || 0))
   const maxCompleted = Math.max(1, ...list.map((entry) => Number(entry.stats?.completed) || 0))
   const freshCut = Date.now() - 14 * 24 * 60 * 60 * 1000
-  const weights = { xp: 0.45, router: 0.25, reliability: 0.15, jobs: 0.1, fresh: 0.05 }
   return list.map((entry) => {
     const xpNorm = scorePart((Number(entry.xp) || 0) / maxXp)
     const routerNorm = scorePart(entry.router?.score)
@@ -722,42 +891,88 @@ export function rankGuild(identities) {
     const jobsNorm = scorePart((Number(entry.stats?.completed) || 0) / maxCompleted)
     const last = Date.parse(entry.stats?.lastAt || '')
     const fresh = Number.isFinite(last) && last >= freshCut ? 1 : 0
+    const samples = Number(entry.competence?.samples) || 0
+    const competence = samples ? scorePart(entry.competence?.composite) : 0
+    const efficiency = samples ? scorePart(entry.competence?.efficiency) : 0
+    const perJob = Number(entry.cost?.perJob) || 0
+    const costScore = Number(entry.stats?.jobs) ? scorePart(1 - Math.min(1, perJob / 12000)) : 0.5
+    const relationRisk = scorePart((Number(entry.relation?.confirmed) || 0) / 4)
+    const roleFit = role ? (entry.role === role ? 1 : 0.35) : 0
+    const domainSamples = taskDomain ? Number(entry.competence?.domains?.[taskDomain] || 0) : 0
+    const taskBonus = taskDomain ? Math.min(0.06, domainSamples * 0.01) : 0
     const score = Number((
-      xpNorm * weights.xp +
-      routerNorm * weights.router +
-      reliability * weights.reliability +
-      jobsNorm * weights.jobs +
-      fresh * weights.fresh
+      xpNorm * use.xp +
+      routerNorm * use.router +
+      reliability * use.reliability +
+      jobsNorm * use.jobs +
+      fresh * use.fresh +
+      competence * use.competence +
+      efficiency * use.efficiency +
+      costScore * use.cost +
+      roleFit * (use.role || 0) +
+      taskBonus -
+      relationRisk * use.relationRisk
     ).toFixed(4))
     const parts = []
     if (entry.xp > 0) parts.push(`XP ${entry.xp}`)
     if (entry.router?.attempts > 0) parts.push(`Router ${entry.router.valid}/${entry.router.attempts} (${Math.round(reliability * 100)}%)`)
     if (entry.stats?.completed > 0) parts.push(`${entry.stats.completed} sauber`)
+    if (samples > 0) parts.push(`${samples} Messläufe · ${Math.round(competence * 100)}%`)
+    if (entry.relation?.confirmed > 0) parts.push(`${entry.relation.confirmed} bestätigte Befunde`)
+    if (role && entry.role === role) parts.push(`Rolle ${role}`)
     if (!parts.length) parts.push('Noch keine Messdaten · Rolle als Tie-Break')
     return {
       ...entry,
       score,
-      scoreParts: { xp: Number(xpNorm.toFixed(4)), router: Number(routerNorm.toFixed(4)), reliability, jobs: Number(jobsNorm.toFixed(4)), fresh },
+      scoreParts: {
+        xp: Number(xpNorm.toFixed(4)),
+        router: Number(routerNorm.toFixed(4)),
+        reliability,
+        jobs: Number(jobsNorm.toFixed(4)),
+        fresh,
+        competence: Number(competence.toFixed(4)),
+        efficiency: Number(efficiency.toFixed(4)),
+        cost: Number(costScore.toFixed(4)),
+        relationRisk: Number(relationRisk.toFixed(4)),
+        roleFit: Number(roleFit.toFixed(4)),
+        taskBonus: Number(taskBonus.toFixed(4)),
+      },
       reason: parts.join(' · '),
-      weights,
+      weights: use,
     }
   }).sort((a, b) => b.score - a.score || b.xp - a.xp || String(a.key).localeCompare(String(b.key)))
 }
 
-export function selectGuildTeam(ranked, size = TEAM_SIZE) {
+/**
+ * Room-Mannschaft: erst die Handwahl, dann je Rolle der Beste, dann auffuellen.
+ * Maximal TEAM_SIZE (12). Die frueheren sechs Slots waren eine Buehnenregel,
+ * keine Kapazitaetsgrenze.
+ */
+export function selectGuildTeam(ranked, sizeOrOptions = TEAM_SIZE) {
+  const options = sizeOrOptions && typeof sizeOrOptions === 'object'
+    ? sizeOrOptions
+    : { size: sizeOrOptions }
+  const size = Math.max(1, Math.min(TEAM_SIZE, Number(options.size) || TEAM_SIZE))
+  const pins = options.pins instanceof Map ? options.pins : new Map(Object.entries(options.pins || {}))
   const list = Array.isArray(ranked) ? ranked : []
   const selected = []
   const roles = new Set()
-  for (const entry of list) {
-    if (selected.length >= size) break
-    const role = String(entry.role || '')
-    if (!role || roles.has(role)) continue
+  const add = (entry) => {
+    if (!entry || selected.length >= size || selected.includes(entry)) return
     selected.push(entry)
-    roles.add(role)
+    if (entry.role) roles.add(entry.role)
+  }
+  for (const identityId of pins.values()) {
+    add(list.find((entry) => entry.id === identityId || entry.key === identityId))
   }
   for (const entry of list) {
     if (selected.length >= size) break
-    if (!selected.includes(entry)) selected.push(entry)
+    if (!entry.role || roles.has(entry.role)) continue
+    add(entry)
+  }
+  for (const entry of list) {
+    if (selected.length >= size) break
+    add(entry)
   }
   return selected.slice(0, size).map((entry, index) => ({ ...entry, slot: index + 1 }))
 }
@@ -824,19 +1039,31 @@ function persistTeam(team) {
  * Die eine Lese-Schnittstelle fuer UI und API. Sie synchronisiert den Pool,
  * ergaenzt Job-/Router-Fakten und waehlt genau sechs aktive Mitglieder.
  */
-export function guildSnapshot() {
-  ensureGuildTables()
-  let progressionSynced = true
-  try {
-    syncProgression()
-  } catch {
-    progressionSynced = false
-  }
-  const sync = syncGuild()
-  const rows = all('SELECT * FROM guild_identities WHERE active = 1 ORDER BY provider ASC, model ASC')
-  const metrics = metricsForIdentities()
-  const identities = rows.map((row) => {
-    const metric = metrics.get(row.identity_key) || blankMetric()
+function activeGuildRows() {
+  return all('SELECT * FROM guild_identities WHERE active = 1 ORDER BY provider ASC, model ASC, seat ASC')
+}
+
+function latestFocus(identityId) {
+  const row = get(
+    `SELECT focus, threshold, markers, maker_ticks, ticker_ticks, turns, summary, updated_at
+     FROM agent_context_state WHERE actor_id = ?`,
+    identityId,
+  )
+  return row ? {
+    focus: Number(row.focus) || 0,
+    threshold: Number(row.threshold) || 0.15,
+    markers: Number(row.markers) || 0,
+    makerTicks: Number(row.maker_ticks) || 0,
+    tickerTicks: Number(row.ticker_ticks) || 0,
+    turns: Number(row.turns) || 0,
+    summary: row.summary || '',
+    updatedAt: row.updated_at,
+  } : null
+}
+
+function projectIdentities(rows, metrics) {
+  return rows.map((row) => {
+    const metric = metrics.get(row.id) || blankMetric()
     const lvl = levelForXp(metric.xp, LEVEL_THRESHOLDS_BASE)
     const idle = latestGuildLine(row.id, 'idle') || row.idle_line || composeIdleFor(row.name, row.tone)
     const stage = latestGuildLine(row.id, 'stage') || row.stage_text || composeStage({
@@ -849,6 +1076,7 @@ export function guildSnapshot() {
       key: row.identity_key,
       provider: row.provider,
       model: row.model,
+      seat: Number(row.seat) || 1,
       name: row.name,
       icon: row.icon,
       role: row.role,
@@ -878,13 +1106,97 @@ export function guildSnapshot() {
         roles: metric.roles,
       },
       router: metric.router,
+      competence: metric.competence,
+      relation: metric.relation,
+      cost: metric.cost,
+      focus: latestFocus(row.id),
       active: true,
       updatedAt: row.updated_at,
     }
   })
-  const ranked = rankGuild(identities)
-  const team = selectGuildTeam(ranked)
+}
+
+/**
+ * Ein GET darf keinen kompletten Ledger-Sync fahren. Er braucht ihn nur, wenn
+ * ein terminaler Job noch keine Ledger-Zeile hat — der Normalfall nach einem
+ * Jobende ist bereits synchronisiert.
+ */
+function progressionNeedsSync() {
+  try {
+    return Boolean(get(
+      `SELECT 1 AS pending FROM jobs j
+       WHERE j.state IN ('complete', 'failed', 'cancelled', 'blocked')
+         AND COALESCE(j.job_kind, 'work') != 'skill_outjob'
+         AND NOT EXISTS (SELECT 1 FROM progression_ledger l WHERE l.source_key = 'job:' || j.id)
+       LIMIT 1`,
+    ))
+  } catch {
+    return false
+  }
+}
+
+function persistGuildWeights(weights) {
+  try {
+    const next = { ...weights, computedAt: nowIso() }
+    const before = get("SELECT value FROM meta WHERE key = 'guild_weights'")
+    if (before?.value) {
+      try {
+        const previous = JSON.parse(before.value)
+        const strip = (value) => JSON.stringify(Object.fromEntries(
+          Object.entries(value || {}).filter(([key]) => key !== 'computedAt'),
+        ))
+        if (strip(previous) === strip(next)) return
+      } catch {
+        // Kaputter Altbestand wird ueberschrieben, nicht als Vergleich benutzt.
+      }
+    }
+    run(
+      "INSERT INTO meta(key, value) VALUES ('guild_weights', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      JSON.stringify(next),
+    )
+  } catch {
+    // Die Gewichte sind eine abgeleitete Sicht; ein schreibgeschuetztes Meta
+    // darf den Snapshot nicht kippen.
+  }
+}
+
+/**
+ * Die eine Lese-Schnittstelle fuer UI und API. Sie synchronisiert den Pool,
+ * ergaenzt Job-/Router-/Telemetrie-Fakten und waehlt die Room-Mannschaft
+ * (maximal 12). Die Gewichte werden mit der Evidenzmenge nachgezogen; der
+ * Modell-Router selbst bleibt unveraendert.
+ */
+export function guildSnapshot({ role = '', taskDomain = '' } = {}) {
+  ensureGuildTables()
+  // Kein blinder Ledger-Vollsync in einem GET: nur wenn ein terminaler Job
+  // noch keine Ledger-Zeile hat. Der Normalfall ist am Jobende synchronisiert.
+  if (progressionNeedsSync()) {
+    try {
+      syncProgression()
+    } catch {
+      // Ein kaputter Ledger darf den Snapshot nicht kippen.
+    }
+  }
+  // Rollen- und Poolwechsel (Modell entfernt, neue Rolle dominant) muessen
+  // auch nach dem Erststart ankommen. `syncGuild` schreibt nur bei Aenderung.
+  const sync = syncGuild()
+  const rows = activeGuildRows()
+  const metrics = metricsForIdentities(rows)
+  const identities = projectIdentities(rows, metrics)
+  const weights = guildWeights(identities)
+  persistGuildWeights(weights)
+  const ranked = rankGuild(identities, { weights, role, taskDomain })
+  const pins = Object.fromEntries(
+    all('SELECT role, identity_id FROM guild_pins ORDER BY role').map((row) => [row.role, row.identity_id]),
+  )
+  const team = selectGuildTeam(ranked, { size: TEAM_SIZE, pins })
   const persisted = persistTeam(team)
+  const rivalry = refreshEditorRivalry(ranked)
+  const rivalryById = new Map()
+  if (rivalry) {
+    rivalryById.set(rivalry.a.id, { ...rivalry, me: 'a', rivalId: rivalry.b.id, rivalName: rivalry.b.name, wins: rivalry.a.wins, losses: rivalry.b.wins })
+    rivalryById.set(rivalry.b.id, { ...rivalry, me: 'b', rivalId: rivalry.a.id, rivalName: rivalry.a.name, wins: rivalry.b.wins, losses: rivalry.a.wins })
+  }
   const teamByKey = new Map(team.map((entry) => [entry.key, entry]))
   const output = ranked.map((entry) => {
     const member = teamByKey.get(entry.key)
@@ -893,6 +1205,8 @@ export function guildSnapshot() {
       team: Boolean(member),
       slot: member?.slot || null,
       reason: member?.reason || entry.reason,
+      pinnedRole: pins[entry.role] === entry.id,
+      rivalry: rivalryById.get(entry.id) || null,
     }
   })
   const teamOutput = team.map((entry) => ({
@@ -905,12 +1219,19 @@ export function guildSnapshot() {
   if (changed || !existsSync(GUILD_CSV)) syncGuildCsv()
   const linesTotal = output.reduce((sum, entry) => sum + Number(entry.lines?.total || 0), 0)
   const routerAttempts = output.reduce((sum, entry) => sum + Number(entry.router?.attempts || 0), 0)
+  const evidenceSamples = output.reduce((sum, entry) => sum + Number(entry.competence?.samples || 0), 0)
   return {
     ok: true,
     cap: GUILD_CAP,
+    target: GUILD_TARGET,
     teamSize: TEAM_SIZE,
     identities: output,
     team: teamOutput,
+    rivalry,
+    selection: {
+      mode: Object.keys(pins).length ? 'mixed' : 'auto',
+      pins,
+    },
     teamSignature: persisted.signature,
     pool: {
       total: output.length,
@@ -918,16 +1239,141 @@ export function guildSnapshot() {
       xpTotal: output.reduce((sum, entry) => sum + Number(entry.xp || 0), 0),
       linesTotal,
       routerAttempts,
+      evidenceSamples,
     },
     basis: {
-      progressionSynced,
-      weights: ranked[0]?.weights || { xp: 0.45, router: 0.25, reliability: 0.15, jobs: 0.1, fresh: 0.05 },
-      source: 'progression_ledger + model_scores + jobs',
+      weights,
+      source: 'progression_ledger + model_scores + jobs + agent_work_telemetry + agent_relation_stats',
       generatedAt: nowIso(),
       csv: 'guild-identities.csv',
     },
     updatedAt: nowIso(),
   }
+}
+
+/**
+ * Leichte Fassung fuer die Auswahl: keine Linien, Skills oder Buehnentexte.
+ * Die Auswahl laeuft bei jedem Jobstart; teure UI-Projektion gehoert in den
+ * Snapshot, nicht in den heissen Pfad.
+ */
+function measureIdentities(rows, metrics) {
+  return rows.map((row) => {
+    const metric = metrics.get(row.id) || blankMetric()
+    const lvl = levelForXp(metric.xp, LEVEL_THRESHOLDS_BASE)
+    return {
+      id: row.id,
+      key: row.identity_key,
+      provider: row.provider,
+      model: row.model,
+      seat: Number(row.seat) || 1,
+      name: row.name,
+      role: row.role,
+      roleLabel: profileFor(row.role).label,
+      xp: metric.xp,
+      level: lvl.level,
+      stats: {
+        jobs: metric.jobs,
+        completed: metric.completed,
+        failed: metric.failed,
+        tokens: metric.tokens,
+        lastAt: metric.lastAt,
+        roles: metric.roles,
+      },
+      router: metric.router,
+      competence: metric.competence,
+      relation: metric.relation,
+      cost: metric.cost,
+      reason: '',
+      active: true,
+    }
+  })
+}
+
+function selectableIdentity(entry, reason) {
+  return {
+    id: entry.id,
+    key: entry.key,
+    name: entry.name,
+    provider: entry.provider,
+    model: entry.model,
+    role: entry.role,
+    seat: Number(entry.seat) || 1,
+    score: entry.score,
+    reason: `${reason} · ${entry.reason}`,
+  }
+}
+
+/**
+ * Auto- oder Handwahl fuer einen Job. Ein Pin schlaegt alles; sonst wird die
+ * beste Rollen-Persona aus den naechsten vier Kandidaten deterministisch
+ * rotiert. Die Rotation ist die Exploration: ohne sie bekaeme Sitz 1 jeder
+ * Rolle jede Messung und der Rest des Pools bliebe ungeschult.
+ */
+export function selectGuildIdentityForRole(role, { taskDomain = '', jobId = '' } = {}) {
+  ensureGuildTables()
+  const wanted = String(role || '').trim()
+  if (!wanted) return null
+  const pin = get('SELECT identity_id FROM guild_pins WHERE role = ?', wanted)
+  const rows = activeGuildRows()
+  const metrics = metricsForIdentities(rows)
+  const identities = measureIdentities(rows, metrics)
+  if (pin?.identity_id) {
+    const pinned = identities.find((entry) => entry.id === pin.identity_id)
+    if (pinned) return selectableIdentity(pinned, 'manuell gepinnt')
+  }
+  const ranked = rankGuild(identities, { role: wanted, taskDomain })
+  const matching = ranked.filter((entry) => entry.role === wanted)
+  const pool = matching.length ? matching : ranked
+  if (!pool.length) return null
+  const best = Number(pool[0].score) || 0
+  const near = pool.filter((entry) => Number(entry.score) >= best - 0.12).slice(0, 4)
+  const picked = near[hashInt(`${jobId}:${wanted}:${taskDomain}`) % near.length]
+  return selectableIdentity(picked, matching.length ? 'beste Rolle' : 'bester Ersatz')
+}
+
+export function bindJobIdentity(jobId, identityId) {
+  const id = String(identityId || '').trim()
+  if (!jobId || !id) return null
+  run('UPDATE jobs SET guild_identity_id = ? WHERE id = ?', id, String(jobId))
+  return id
+}
+
+/**
+ * Handwahl: `identityId` setzt den Pin, `null` gibt die Rolle an die Automatik
+ * zurueck. Eine fremde Rolle wird abgelehnt statt still umgebogen.
+ */
+export function setGuildSelection({ role, identityId = null } = {}) {
+  ensureGuildTables()
+  const cleanRole = String(role || '').trim()
+  if (!cleanRole) throw Object.assign(new Error('role fehlt'), { code: 'bad_request', feld: 'role' })
+  const id = String(identityId || '').trim()
+  if (!id) {
+    run('DELETE FROM guild_pins WHERE role = ?', cleanRole)
+    return { role: cleanRole, identityId: null, mode: 'auto' }
+  }
+  const row = get('SELECT * FROM guild_identities WHERE id = ? AND active = 1', id)
+  if (!row) throw Object.assign(new Error(`Gilden-Identitaet unbekannt: ${id}`), { code: 'not_found', feld: 'identityId' })
+  if (row.role !== cleanRole) {
+    throw Object.assign(
+      new Error(`Identitaet ${row.name} ist ${row.role}, nicht ${cleanRole}`),
+      { code: 'bad_request', feld: 'identityId' },
+    )
+  }
+  run(
+    `INSERT INTO guild_pins(role, identity_id, updated_at) VALUES (?, ?, ?)
+     ON CONFLICT(role) DO UPDATE SET identity_id = excluded.identity_id, updated_at = excluded.updated_at`,
+    cleanRole, id, nowIso(),
+  )
+  return {
+    role: cleanRole,
+    identityId: id,
+    mode: 'manual',
+    identity: { id: row.id, name: row.name, role: row.role, seat: Number(row.seat) || 1 },
+  }
+}
+
+export function guildRivalryDirective(actorId) {
+  return rivalryDirective(actorId)
 }
 
 export function guildIdentityFor(idOrKey) {
@@ -955,16 +1401,28 @@ export function guildLinesFor(idOrKey) {
   }
 }
 
-export function recordGuildTurn({ provider, model, role, result, followUp = '', stageText = '', jobId = null } = {}) {
+function guildRowForTurn({ provider, model, role, identityId }) {
+  const explicit = String(identityId || '').trim()
+  if (explicit) {
+    const pinned = get('SELECT * FROM guild_identities WHERE id = ? AND active = 1', explicit)
+    if (pinned) return pinned
+  }
+  const key = identityKey(provider, model)
+  if (!key) return null
+  return get('SELECT * FROM guild_identities WHERE identity_key = ? AND active = 1 AND role = ?', key, String(role || '')) ||
+    get('SELECT * FROM guild_identities WHERE identity_key = ? AND active = 1 ORDER BY seat ASC LIMIT 1', key)
+}
+
+export function recordGuildTurn({ provider, model, role, identityId = null, result, followUp = '', stageText = '', jobId = null } = {}) {
   ensureGuildTables()
   const key = identityKey(provider, model)
   if (!key) return null
-  let row = get('SELECT * FROM guild_identities WHERE identity_key = ? AND active = 1', key)
+  let row = guildRowForTurn({ provider, model, role, identityId })
   if (!row) {
     // Headless-Turn vor dem ersten UI-Poll: Identitaet jetzt anlegen, statt
     // den Turn still zu verwerfen.
     syncGuild()
-    row = get('SELECT * FROM guild_identities WHERE identity_key = ? AND active = 1', key)
+    row = guildRowForTurn({ provider, model, role, identityId })
   }
   if (!row) return null
   const status = composeStatus({ name: row.name, tone: row.tone, result, followUp })
@@ -982,9 +1440,10 @@ export function recordGuildTurn({ provider, model, role, result, followUp = '', 
     idle, stage, nowIso(), row.id,
   )
   syncGuildCsv()
+  const turnKey = row.identity_key || key
   emitEvent('guild.turn', {
     id: row.id,
-    key,
+    key: turnKey,
     provider: row.provider,
     model: row.model,
     role: row.role,
@@ -993,10 +1452,10 @@ export function recordGuildTurn({ provider, model, role, result, followUp = '', 
     stage,
     jobId,
   }, {
-    dedupeKey: `evt:guild.turn:${digest(`${key}:${jobId || status}`)}`,
+    dedupeKey: `evt:guild.turn:${digest(`${turnKey}:${jobId || status}`)}`,
     correlationId: `guild:${row.id}`,
   })
-  return { id: row.id, key, status, idle, stage }
+  return { id: row.id, key: turnKey, status, idle, stage }
 }
 
 /**

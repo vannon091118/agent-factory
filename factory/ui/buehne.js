@@ -104,10 +104,11 @@ export function createBuehne({ view, statusCache } = {}) {
       // Die Gilde ist die primaere Buehnenquelle; der Rollen-Pool bleibt der
       // Fallback fuer Installationen ohne ausgewaehlte Modelle.
       const guild = await api('/api/guild').catch(() => null)
-      const guildEntries = [
-        ...(Array.isArray(guild?.team) ? guild.team : []),
-        ...(!guild?.team?.length && Array.isArray(guild?.identities) ? guild.identities : []),
-      ].filter((entry) => entry?.latest?.stage || entry?.stage)
+      // Nur das aktive Team (max. 12) kommt auf die Buehne. Der Pool ist
+      // Vorrat, keine Mannschaft; ohne Team greift der Rollen-Fallback.
+      const guildEntries = (Array.isArray(guild?.team) ? guild.team : [])
+        .slice(0, 12)
+        .filter((entry) => entry?.latest?.stage || entry?.stage)
       if (guildEntries.length) {
         identities = guildEntries.map((entry) => ({
           ...entry,

@@ -1,7 +1,7 @@
-// Live generierte Buehnen-Texte im React-L4-Leitstand. Zuerst liest die Buehne
-// die sechs Gilden-Identitaeten aus dem Store; ohne Modell-Pool faellt sie
-// einmalig auf die bestehenden Rollen-Identitaeten zurueck. Rotiert wird nur,
-// was da ist.
+// Live generierte Buehnen-Texte im React-L4-Leitstand. Die Buehne liest nur
+// das aktive Gilden-Team (maximal 12), nicht den ganzen Pool. Ohne Team faellt
+// sie einmalig auf die bestehenden Rollen-Identitaeten zurueck. Rotiert wird
+// nur, was da ist.
 import React, { useEffect, useMemo, useState } from 'react'
 import { api } from '/ui/core.js'
 import { useStoreSelector } from './useStoreSelector.js'
@@ -13,10 +13,9 @@ export function BuehnenText({ store }) {
   const [fallbackEntries, setFallbackEntries] = useState([])
   const [index, setIndex] = useState(0)
 
-  const guildEntries = useMemo(() => [
-    ...(Array.isArray(guild?.team) ? guild.team : []),
-    ...(!guild?.team?.length && Array.isArray(guild?.identities) ? guild.identities : []),
-  ].filter((entry) => entry?.latest?.stage || entry?.stage), [guild])
+  const guildEntries = useMemo(() => (Array.isArray(guild?.team) ? guild.team : [])
+    .slice(0, 12)
+    .filter((entry) => entry?.latest?.stage || entry?.stage), [guild])
 
   useEffect(() => {
     if (guildEntries.length) return undefined

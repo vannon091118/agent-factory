@@ -327,13 +327,34 @@ Delegationen. Was leer ist, bleibt leer.
 
 Seit dem Gilden-Schnitt ist der Model-Pool keine bloße Liste: jedes
 Modell/Provider-Paar bekommt eine Identität mit ID, Name, Icon, Rolle, Ton und
-eigenen Skills. XP bleiben aus `progression_ledger` abgeleitet, der Router-Score
-aus `model_scores` — keine zweite Wahrheit. Pro Identität liegen höchstens 100
-Bausteine; `compressGuildPool` verdichtet deterministisch, `runGuildOutjob` ist
-der eine optionale LLM-Aufruf. Das Team sind sechs Slots, gewählt aus
-Rollen-Vielfalt und einem Score aus XP, Router-Treue, sauberen Jobs und Frische.
-Eine Routing-Grenze ist damit nicht verbunden; der Router arbeitet weiter über
-den vollen Pool. `GET /api/guild` liefert Pool, Team und Skills in einem Abruf.
+eigenen Skills; Zusatzsitze (`…::modell#n`) geben dem Pool Personal für jede
+Rolle, ohne eine zweite Modell-Wahrheit zu erfinden. Eine neue Installation
+startet mit 30 Sitzen (Decke 100), der Room führt bis zu 12 davon. XP bleiben
+aus `progression_ledger` abgeleitet, der Router-Score aus `model_scores` — keine
+zweite Wahrheit. Pro Identität liegen höchstens 100 Bausteine;
+`compressGuildPool` verdichtet deterministisch, `runGuildOutjob` ist der eine
+optionale LLM-Aufruf.
+
+Die Rangfolge verbindet XP, Router-Treue, saubere Jobs und Frische mit
+gemessener Kompetenz (`agent_work_telemetry`), Kosten je Job und bestätigten
+Fremdbefunden; die Gewichte wachsen mit der Evidenzmenge
+(`meta.guild_weights`), der Modell-Router bleibt unverändert. `GET /api/guild`
+liefert Pool, Team, Rivalität und Gewichte; `POST /api/guild/select` pinnt eine
+Persona je Rolle, `null` gibt sie an die Automatik zurück. Jeder Job trägt seine
+Persona in `jobs.guild_identity_id`, damit Telemetrie und XP bei der richtigen
+Person landen statt beim ältesten Agenten der Rolle.
+
+Die Relation Combo (`factory/lib/relation.mjs`) liegt außerhalb der vier
+Skill-Slots: Prüfer speichern belegbare Befunde je genanntem oder über den
+Elternjob belegtem Maker und Fehlerklasse; ohne Nennung bleibt der Befund ohne
+Ziel. Der
+Fokus steigt mit bestätigter Quote und Schwere (0 normal, ab 1
+Export-Gegenprobe, ab 2 statische Export-Analyse, ab 3 zwei Researcher plus
+Crosschecker). Nach jedem terminalen Turn gehen Telemetrie und Evidenz sofort in
+die DB; der persistente Kontext (`agent_context_state`) hält Zusammenfassung,
+Lehren, Marker und Schwelle. Genau zwei Editoren rivalisieren aus gepaarten
+Messläufen, die Paarung wechselt nur bei echtem Vorsprung.
+`GET /api/relation?actorId=…` liest den Zustand, ohne ihn zu verändern.
 
 Die React-L4 ist der Standard: `/` liefert `factory/ui/l4.html` und lädt
 `factory/ui-dist/l4-app.js`, gebaut aus `factory/web/*.jsx` mit Vite. Der
@@ -436,6 +457,7 @@ npm run test:idle-channel             # Inbox, Wake, Abbruch, Scope-Revision
 npm run test:domain                   # Domänenregeln
 npm run test:identities               # Identitäten, Ton, Pool, CSV, Outjob
 npm run test:guild                    # Gilde, Team-Auswahl, Cap, CSV, Outjob
+npm run test:relation                 # Sitzplan, Pin/Auto, Evidenz, Fokus, Rivalitaet
 npm run test:l4                       # Brief-/Level-Ableitungen, Doppel-ID-Guard
 npm run test:portraits               # 30er-Porträtpool, Merkmale, Eindeutigkeit
 npm run test:scene                   # Räume, Freisteller, Requisiten, Bühnenverdrahtung

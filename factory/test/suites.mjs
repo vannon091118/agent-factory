@@ -109,7 +109,10 @@ export const EXPECTED = {
   // `fuseAgentSkills` gegen echte Fixture-DB: Fusion, Ablehnungen, Zielschluessel,
   // Slot-Kompaktierung, Tabellenkonsistenz.
   skillsFusion: 20,
-  guild: 35,
+  guild: 36,
+  // Adaptive Gilde: Sitzplan, Pin/Auto, Relation Combo, Fokus, Rivalitaet.
+  // 0,5 s gemessen: schnell genug fuer das Gate, Pflicht im Tiefenlauf.
+  relation: 31,
   sessionLifecycle: 29,
   skillsSpecialization: 3,
   patchesApi: 22,
@@ -140,7 +143,7 @@ export const EXPECTED = {
 // die Zahl zweimal im Baum (hier und als `REGISTRY_FLOOR`), jede legitime
 // Erwartungsaenderung musste zwei Dateien anfassen. Der Wert sinkt nur mit
 // Absicht und in derselben Aenderung wie diese Zahl.
-export const REGISTRY_MIN = { gate: 11, deep: 87, nativeSum: 1906 }
+export const REGISTRY_MIN = { gate: 12, deep: 87, nativeSum: 1938 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -263,6 +266,9 @@ export const NATIVE_SUITES = [
   // Gilde: Modell-/Provider-Identitaeten, XP-/Router-Team, CSV, Cap und Outjob.
   // 18 s Laufzeit: zu teuer fuer das 60-s-Gate, deshalb Tiefenabnahme.
   { key: 'guild', script: 'guild.mjs', expected: EXPECTED.guild, timeoutMs: 120000, estMs: 18000 },
+  // Adaptive Gilde/Relation: Pin/Auto, Evidenz, Fokus, Rivalitaet, Kontext.
+  // 0,5 s gemessen; gate:true, weil der Kern sonst in keinem Standardlauf haengt.
+  { key: 'relation', script: 'relation-guild.mjs', expected: EXPECTED.relation, timeoutMs: 120000, estMs: 500, gate: true },
   // Spezialisierungs-Kataloge: Design/Engine/QA/Orchestrator/Atomizer/Compressor,
   // Rollenwahl und Persistenz der Telemetrie-Felder. Kein Daemon, kein LLM.
   { key: 'skillsSpecialization', script: 'skills-specialization.mjs', expected: EXPECTED.skillsSpecialization, timeoutMs: 60000, estMs: 150, gate: true },

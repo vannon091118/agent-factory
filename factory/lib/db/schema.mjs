@@ -76,6 +76,9 @@ db.exec(`
     superseded_at TEXT,
     job_kind TEXT NOT NULL DEFAULT 'work',
     source_job_id TEXT,
+    -- Gebundene Gilden-Identitaet (Persona). Leer = Altbestand; die Gilde
+    -- ordnet solche Jobs der ersten Sitzreihe des Modells zu.
+    guild_identity_id TEXT,
     activated_skills TEXT NOT NULL DEFAULT '[]',
     skill_outjob INTEGER NOT NULL DEFAULT 0,
     -- Gemessene Reasoning-Stufe des tatsaechlichen Modellaufrufs. Leer heisst
@@ -725,6 +728,10 @@ db.exec(`
     idle_line TEXT NOT NULL DEFAULT '',
     stage_text TEXT NOT NULL DEFAULT '',
     skills TEXT NOT NULL DEFAULT '[]',
+    -- Mehrere Personen je Modell: Sitz 1 bleibt der alte Key, Sitze >1 haengen
+    -- #n an. Kontext und Fokus liegen in agent_context_state, nicht hier —
+    -- zwei Zustandsspalten fuer dieselbe Persona waeren eine zweite Wahrheit.
+    seat INTEGER NOT NULL DEFAULT 1,
     active INTEGER NOT NULL DEFAULT 1,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
@@ -752,6 +759,76 @@ db.exec(`
     router_attempts INTEGER NOT NULL DEFAULT 0,
     reason TEXT NOT NULL DEFAULT '',
     selected_at TEXT NOT NULL
+  );
+  -- Manuelle Rollenwahl schlaegt die Automatik, ohne den Pool zu verkleinern.
+  CREATE TABLE IF NOT EXISTS guild_pins (
+    role TEXT PRIMARY KEY,
+    identity_id TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  -- Belegte Agent-zu-Agent-Erfahrung: wer hat was bei wem gefunden, und war
+  -- der Befund belegbar? Append-only, die Aggregate sind abgeleitet.
+  CREATE TABLE IF NOT EXISTS relation_evidence (
+    id TEXT PRIMARY KEY,
+    dedupe_key TEXT NOT NULL UNIQUE,
+    job_id TEXT NOT NULL,
+    reviewer_id TEXT NOT NULL,
+    reviewer_role TEXT NOT NULL,
+    maker_id TEXT,
+    maker_role TEXT,
+    error_class TEXT NOT NULL,
+    severity INTEGER NOT NULL DEFAULT 1,
+    confirmed INTEGER NOT NULL DEFAULT 0,
+    rejected INTEGER NOT NULL DEFAULT 0,
+    file TEXT NOT NULL DEFAULT '',
+    evidence TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS relation_evidence_reviewer ON relation_evidence(reviewer_id, created_at);
+  CREATE INDEX IF NOT EXISTS relation_evidence_maker ON relation_evidence(maker_id, created_at);
+  CREATE TABLE IF NOT EXISTS agent_relation_stats (
+    observer_id TEXT NOT NULL,
+    target_id TEXT NOT NULL,
+    error_class TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT '',
+    reported INTEGER NOT NULL DEFAULT 0,
+    confirmed INTEGER NOT NULL DEFAULT 0,
+    false_alarms INTEGER NOT NULL DEFAULT 0,
+    severity_sum INTEGER NOT NULL DEFAULT 0,
+    last_job_id TEXT,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (observer_id, target_id, error_class)
+  );
+  CREATE INDEX IF NOT EXISTS agent_relation_stats_observer ON agent_relation_stats(observer_id, confirmed DESC);
+  CREATE INDEX IF NOT EXISTS agent_relation_stats_target ON agent_relation_stats(target_id, confirmed DESC);
+  -- Persistenter Kontext je Persona plus Maker/Ticker/Marker und Fokus-Schwelle.
+  CREATE TABLE IF NOT EXISTS agent_context_state (
+    actor_id TEXT PRIMARY KEY,
+    role TEXT NOT NULL DEFAULT '',
+    summary TEXT NOT NULL DEFAULT '',
+    lessons TEXT NOT NULL DEFAULT '[]',
+    context_state TEXT NOT NULL DEFAULT '{}',
+    focus REAL NOT NULL DEFAULT 0,
+    threshold REAL NOT NULL DEFAULT 0.15,
+    markers INTEGER NOT NULL DEFAULT 0,
+    maker_ticks INTEGER NOT NULL DEFAULT 0,
+    ticker_ticks INTEGER NOT NULL DEFAULT 0,
+    turns INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+  -- Genau ein Editor-Paar rivalisiert; die Paarung wird bei jedem Snapshot
+  -- gegen die Messwerte geprueft und nur bei echtem Vorsprung getauscht.
+  CREATE TABLE IF NOT EXISTS agent_rivalry (
+    role TEXT PRIMARY KEY,
+    a_id TEXT NOT NULL,
+    b_id TEXT NOT NULL,
+    rounds INTEGER NOT NULL DEFAULT 0,
+    a_wins INTEGER NOT NULL DEFAULT 0,
+    b_wins INTEGER NOT NULL DEFAULT 0,
+    a_score REAL NOT NULL DEFAULT 0,
+    b_score REAL NOT NULL DEFAULT 0,
+    last_job_id TEXT,
+    updated_at TEXT NOT NULL
   );
 `)
 
