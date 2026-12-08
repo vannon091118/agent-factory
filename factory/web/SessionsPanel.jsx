@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { fmtTime } from '/ui/format.js'
+import { fmtDate, fmtTime } from '/ui/format.js'
 import { sessionTurnState } from '/ui/domain.js'
 import { useStoreSelector } from './useStoreSelector.js'
 import { VirtualList } from './VirtualList.jsx'
@@ -64,7 +64,11 @@ export function SessionsPanel({ store }) {
             >
               <div className="chat-top">
                 <span className="chat-name">{s.name}</span>
-                <span className="chat-meta">{s.state === 'active' ? 'aktiv' : `Archiv · ${s.daysLeft ?? 0} T`}</span>
+                <span className="chat-meta">
+                  {s.state === 'active'
+                    ? 'aktiv'
+                    : `Archiv ${s.archivedAt ? fmtDate(s.archivedAt) : '?'} · ${s.purgeAfter ? `${s.daysLeft ?? 0} T` : 'ohne Frist'}`}
+                </span>
               </div>
               <div className="chat-meta">
                 {s.project || 'ohne Projekt'} · {Number(s.jobs || 0)} Turns · {fmtTime(s.updatedAt)}

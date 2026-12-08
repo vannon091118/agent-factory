@@ -13,6 +13,14 @@ export const fmtTime = (iso) => {
   return Number.isNaN(d.getTime()) ? iso : pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds())
 }
 
+// Archivdaten sind Kalenderdaten, keine Uhrzeiten. Ein nur relativer
+// "noch 23 Tage"-Hinweis versteckt, wann tatsaechlich archiviert wurde.
+export const fmtDate = (iso) => {
+  if (!iso) return '—'
+  const d = new Date(iso)
+  return Number.isNaN(d.getTime()) ? String(iso) : `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()}`
+}
+
 export const fmtNum = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n || 0))
 
 export function elapsed(iso) {

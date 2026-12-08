@@ -18,7 +18,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 170 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
+| `factory/server.mjs` | 184 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
 | `factory/mcp.mjs` | 410 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -30,7 +30,9 @@ Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
 Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:25`, `/api/runs`
 `factory/server/routes/system.mjs:36`, `/api/status`
-`factory/server/routes/system.mjs:41`, `/api/workspaces`
+`factory/server/routes/system.mjs:41`, `/api/workspaces` (GET) und die
+Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
+`DELETE /api/workspaces/:id`
 `factory/server/routes/system.mjs:50`, `/api/agents`
 `factory/server/routes/agents.mjs:19`/`:24`, `/api/patches`
 `factory/server/routes/flow.mjs:368`, `/api/routing`
@@ -42,7 +44,7 @@ Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:25`, `/api/runs`
 `factory/server/routes/agents.mjs:181`; GitHub-Konnektor ab
 `factory/server/routes/github.mjs:31`; L4-Build unter `/ui-dist/*` ab
 `factory/server/static.mjs:81`. Geschützte Lese-Routen inklusive
-Session-Digest und Chatverlauf: `factory/server.mjs:56`.
+Session-Digest und Chatverlauf: `factory/server.mjs:72`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.
@@ -155,7 +157,8 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Tool-Schemata | `lib/tools/defs.mjs` | `TOOL_DEFS`, `toolDefsFor` |
 | Tool-Ausführung + Pfad-Guards | `lib/tools.mjs` | `execTool`, `assertWritableReal` |
 | Werkzeugfreigaben (Factory_tool) | `lib/factory-tool.mjs` | `requestPermission`/`decidePermission`, dauerhafte Grants an Session + Workspace + `commandKey`, Contract-Anträge mit Nutzerentscheidung; Terminal nur nach Freigabe, Publish bleibt im Release-Service |
-| Session-Lebenszyklus | `lib/session-repo.mjs` | `archiveSession`/`restoreSession`/`deleteSession` mit 30-Tage-Frist, `session_messages` für den Direktkanal, `purgeExpiredSessions` beim Start und im Heartbeat; Workspace-Dateien bleiben unberührt |
+| Session-Lebenszyklus | `lib/session-repo.mjs` | `archiveSession`/`restoreSession`/`deleteSession` mit `archived_at` und `purge_after` (`expiresAt`) für 30 Tage, Reparatur alter `closed`-Zeilen, `session_messages` für den Direktkanal, `purgeExpiredSessions` beim Start, im Heartbeat und im stündlichen Daemon-Sweep, auch bei hängendem Legacy-Job; Workspace-Dateien bleiben unberührt |
+| Workspace-Registry | `lib/workspaces.mjs` | Env-Einträge plus persistierte UI-Registry in `meta`; `registerWorkspace` validiert absoluten Pfad, `realpath`, Verzeichnis, Wurzel, geschützten Pfad und Schreibfreigabe und lehnt doppelte reale Roots ab; `browseWorkspaceDirectories` liest asynchron; `removeWorkspace` entfernt nur Registry-Einträge; die Listen-API liefert keinen Root |
 | Reasoning-Stufe | `lib/reasoning.mjs` | LEDGER aus terminalen Ergebnissen, adaptive Auswahl erst ab drei Stichproben je Stufe, Overthinking-Strafe bei gleicher Qualität und mehr Tokens; `reasoning_effort` nur bei Modellen mit Thinking-Capability |
 | Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY`, `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
 | Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24` |

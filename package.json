@@ -88,6 +88,7 @@
     "test:contract:plan": "node factory/test/contract-plan.mjs",
     "test:weights:decay": "node factory/test/weights-decay.mjs",
     "test:paths": "node factory/test/paths-guard.mjs",
+    "test:workspaces": "node factory/test/workspace-registry.mjs",
     "test:projection": "node factory/test/projection.mjs",
     "test:performance": "node factory/test/performance.mjs",
     "test:scheduler": "node factory/test/scheduler.mjs"

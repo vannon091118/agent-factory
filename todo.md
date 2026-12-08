@@ -1,6 +1,6 @@
 # FACTORY — aktuelle Arbeit
 
-Stand: **07.12.2026**, Branch `integration/legacy-factory-migration-2026-12-07`.
+Stand: **08.12.2026**, Branch `integration/legacy-factory-migration-2026-12-07`.
 Dieses Dokument ist die **aktuelle Aufgabenliste**, kein Archiv. Erledigtes steht
 in [`MILESTONES.md`](MILESTONES.md); hier stehen nur offene Arbeit, der belegte
 Produktionsstand und die nächsten Schritte.
@@ -17,7 +17,7 @@ Blöcke datieren auf den 07.12.2026.
 | Version | Meilenstein | Was im Code liegt | Beleg |
 |---|---|---|---|
 | `0.0.1` | Prerelease | Startpunkt vor der heutigen Serie | historischer Tag, kein Gate |
-| `0.0.2` | Session-Lifecycle & Chat | Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf pro Session | `npm run test:session-lifecycle` — 22/22 auf dem Branch |
+| `0.0.2` | Session-Lifecycle & Chat | Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf pro Session | `npm run test:session-lifecycle` — 28/28 auf dem Branch |
 | `0.0.3` | Factory_tool & Freigaben | Terminal nur nach Freigabe, Grants pro Session/Workspace/`commandKey`, Contract-Anträge, Publish-Block | `session-lifecycle` deckt Freigabe einmal/dauerhaft und Publish-Block ab |
 | `0.0.4` | Adaptive Reasoning-Stufe | Ledger, Stufe pro Job, Heuristik nur als Startwert, Overthinking-Strafe | `npm run test:reasoning` — 6/6 auf dem Branch |
 | `0.0.5` | Key-Pool | mehrere Keys je Provider, Cap 10, einzelne Keys löschen, leere Overlay-Zeile als Sperre; gelernte Key-Zustände werden nach jeder Änderung verworfen | `npm run test:key-pool` — grün; `test:models` 62/62 |

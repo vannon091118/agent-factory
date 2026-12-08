@@ -38,7 +38,7 @@ export const EXPECTED = {
   missionMarkers: 16,
   jobInput: 18,
   releaseApprove: 13,
-  sessionApi: 32,
+  sessionApi: 36,
   capabilities: 37,
   hierarchy: 48,
   sessions: 16,
@@ -70,6 +70,10 @@ export const EXPECTED = {
   contractPlan: 26,
   weightsDecay: 16,
   pathsGuard: 17,
+  // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
+  // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
+  // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
+  workspaceRegistry: 31,
   projection: 13,
   performance: 17,
   progression: 27,
@@ -93,7 +97,7 @@ export const EXPECTED = {
   skillsFusion: 20,
   guild: 35,
   reasoning: 6,
-  sessionLifecycle: 18,
+  sessionLifecycle: 28,
   skillsSpecialization: 3,
   patchesApi: 22,
   rotation: 9,
@@ -103,7 +107,7 @@ export const EXPECTED = {
   // waren. Jede Zahl ist die gezaehlte Zahl der `^PASS `-Zeilen des Laufs
   // (Fusszeile zaehlt mit, so zaehlt `verify.mjs`), nicht geschaetzt.
   identities: 25,
-  l4Selectors: 11,
+  l4Selectors: 12,
   // 07.12.2026: 4 -> 16. Die neuen Pruefungen (Tastatur-Guard, Fokusziele,
   // Feldnamen, Toast-Ansage) laufen gegen den echten Code mit DOM-Stub.
   uiIds: 29,
@@ -173,6 +177,8 @@ export const NATIVE_SUITES = [
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
   { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, estMs: 200, gate: true },
+  // Workspace-Registry: Env/Registry, Duplikate, Symlinks, Browse-Autorisierung.
+  { key: 'workspaceRegistry', script: 'workspace-registry.mjs', expected: EXPECTED.workspaceRegistry, timeoutMs: 60000, estMs: 500 },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
   { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92, gate: true },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).

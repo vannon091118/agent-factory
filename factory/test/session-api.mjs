@@ -272,7 +272,9 @@ try {
   ok('session.api.jobs_counted', after.session?.jobs >= 4, String(after.session?.jobs))
 
   const closed = await post(`${BASE}/api/sessions/${session.id}/close`, {})
-  ok('session.api.close', closed.state === 'archived', closed.state)
+  ok('session.api.close',
+    closed.state === 'archived' && Boolean(closed.archivedAt) && Boolean(closed.expiresAt),
+    `${closed.state} · ${closed.archivedAt} · ${closed.expiresAt}`)
   const rejectedJob = await fetch(`${BASE}/api/jobs`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -297,6 +299,32 @@ try {
     body: '{',
   })
   ok('session.api.archived_before_body', malformedSwarm.status === 409, `HTTP ${malformedSwarm.status}`)
+  const rejectedMission = await fetch(`${BASE}/api/missions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ goal: 'darf als Archiv keine Mission starten', sessionId: session.id }),
+  })
+  const missionsAfter = await json(`${BASE}/api/missions`)
+  ok('session.api.archived_rejects_mission',
+    rejectedMission.status === 409 && !(missionsAfter.missions || []).some((entry) => entry.sessionId === session.id && entry.goal === 'darf als Archiv keine Mission starten'),
+    `HTTP ${rejectedMission.status}, missions=${(missionsAfter.missions || []).length}`)
+
+  // Der Lifecycle endet nicht beim Archivieren: Restore muss die Session
+  // wieder benutzbar machen, Delete muss sie samt Verlauf entfernen.
+  const restored = await post(`${BASE}/api/sessions/${session.id}/restore`, {})
+  ok('session.api.restore',
+    restored.state === 'active' && restored.archivedAt === null && restored.expiresAt === null,
+    `${restored.state} · ${restored.archivedAt} · ${restored.expiresAt}`)
+  const archivedAgain = await post(`${BASE}/api/sessions/${session.id}/archive`, {})
+  ok('session.api.archive',
+    archivedAgain.state === 'archived' && Boolean(archivedAgain.archivedAt) && Boolean(archivedAgain.expiresAt),
+    `${archivedAgain.state} · ${archivedAgain.expiresAt}`)
+  const deletedResponse = await fetch(`${BASE}/api/sessions/${session.id}`, { method: 'DELETE' })
+  const deletedBody = await deletedResponse.json().catch(() => ({}))
+  const goneResponse = await fetch(`${BASE}/api/sessions/${session.id}`)
+  ok('session.api.delete',
+    deletedResponse.status === 200 && deletedBody.deleted === true && goneResponse.status === 404,
+    `DELETE ${deletedResponse.status}, GET ${goneResponse.status}, deleted=${deletedBody.deleted}`)
 } catch (error) {
   failed += 1
   console.error(`FAIL  session.api.lauf — ${error.message}`)

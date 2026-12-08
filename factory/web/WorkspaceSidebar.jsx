@@ -1,12 +1,39 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
+import { fmtDate } from '/ui/format.js'
 import { useStoreSelector } from './useStoreSelector.js'
 import { GuildPanel } from './GuildPanel.jsx'
+import { WorkspaceAdd } from './WorkspaceAdd.jsx'
 
 const CONN_TEXT = {
   live: 'Schmiede bereit',
   stale: 'Puls träge',
   reconnecting: 'Rufe Wache …',
   offline: 'Stille',
+}
+
+function droppedFolderPath(event) {
+  const transfer = event.dataTransfer
+  if (!transfer) return ''
+  const uri = String(transfer.getData?.('text/uri-list') || '').split(/\r?\n/).find((line) => line.trim().startsWith('file:'))
+  if (uri) {
+    try {
+      const url = new URL(uri.trim())
+      let value = decodeURIComponent(url.pathname || '')
+      if (/^\/[A-Za-z]:\//.test(value)) value = value.slice(1)
+      if (url.host) value = `//${url.host}${value}`
+      return value
+    } catch {}
+  }
+  const plain = String(transfer.getData?.('text/plain') || '').trim()
+  if (/^(?:[A-Za-z]:[\\/]|\/)/.test(plain)) return plain
+  return ''
+}
+
+function droppedFolderName(event) {
+  const transfer = event.dataTransfer
+  if (!transfer) return ''
+  const item = transfer.items?.[0]
+  return String(item?.webkitGetAsEntry?.()?.name || transfer.files?.[0]?.name || '')
 }
 
 function FolderIcon() {
@@ -24,6 +51,17 @@ function SessionIcon() {
       <path d="M8 5v3l2 1.2" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   )
+}
+
+function archivedMeta(session) {
+  const archived = session.archivedAt ? `Archiviert ${fmtDate(session.archivedAt)}` : 'Archivdatum unbekannt'
+  const expiresAt = session.expiresAt || session.purgeAfter
+  const expires = expiresAt ? `löscht ${fmtDate(expiresAt)}` : 'keine Löschfrist'
+  const days = expiresAt && Number.isFinite(Number(session.daysLeft)) ? `${session.daysLeft} T` : ''
+  return {
+    title: `${archived} · ${expires}${days ? ` · ${days}` : ''}`,
+    sub: `${archived} · ${expires}${days ? ` · ${days}` : ''}`,
+  }
 }
 
 export function WorkspaceSidebar({ store }) {
@@ -62,6 +100,10 @@ export function WorkspaceSidebar({ store }) {
         label: ws.label || ws.id,
         meta: ws.available ? (ws.readOnly ? 'read-only' : 'schreibbar') : 'inaktiv',
         active: selectedWorkspace === ws.id,
+        source: ws.source || 'env',
+        removable: Boolean(ws.removable),
+        disabled: ws.available === false,
+        reason: ws.reason || '',
       })
     }
 
@@ -91,7 +133,7 @@ export function WorkspaceSidebar({ store }) {
         active: !selectedWorkspace,
       })
     }
-    return items.slice(0, 6)
+    return items
   }, [workspaces, sessions, selectedWorkspace, projectLabel])
 
   const activeSessions = useMemo(
@@ -99,47 +141,41 @@ export function WorkspaceSidebar({ store }) {
     [sessions],
   )
   const archivedSessions = useMemo(
-    () => sessions.filter((s) => s.state !== 'active').slice(0, 8),
+    // Die Chronik ist eine Verwaltungsliste, kein Teaser. Eine willkuerliche
+    // Acht-Eintraege-Grenze wuerde aeltere Archive vor Restore/Delete
+    // verstecken, obwohl die Frist weiterlaeuft.
+    () => sessions.filter((s) => s.state !== 'active'),
     [sessions],
   )
 
   const [dragOver, setDragOver] = useState(false)
-  const bindWorkspaceByName = (rawName) => {
-    const name = String(rawName || '').trim()
-    if (!name) return false
-    const wanted = name.toLowerCase()
-    const found = workspaces.find((ws) => ws.available
-      && (String(ws.id).toLowerCase() === wanted || String(ws.label || '').toLowerCase() === wanted))
-    if (!found) {
-      store.showToast(`„${name}“ ist kein freigegebener Workspace. Der Browser darf keinen Host-Pfad verraten; trage den Ordner in FACTORY_WORKSPACES ein.`)
-      return false
-    }
-    store.setState({ selectedWorkspace: found.id, projectLabel: found.label || found.id })
-    store.showToast(`Workspace ${found.label || found.id} ausgewählt · ${found.readOnly ? 'read-only' : 'schreibbar'}`)
-    return true
+  const [addOpen, setAddOpen] = useState(false)
+  const [addSeed, setAddSeed] = useState({ path: '', name: '', notice: '' })
+
+  useEffect(() => {
+    if (!selectedWorkspace || !workspaces.length) return
+    const bound = workspaces.find((ws) => ws.id === selectedWorkspace)
+    if (bound && bound.available !== false) return
+    store.setState({ selectedWorkspace: '', projectLabel: '' })
+  }, [workspaces, selectedWorkspace, store])
+
+  const openAdd = (seed = {}) => {
+    setAddSeed({ path: seed.path || '', name: seed.name || '', notice: seed.notice || '' })
+    setAddOpen(true)
   }
 
   const handleDrop = (event) => {
     event.preventDefault()
     setDragOver(false)
-    const item = event.dataTransfer?.items?.[0]
-    const entry = item?.webkitGetAsEntry?.()
-    const name = entry?.name || event.dataTransfer?.files?.[0]?.name || ''
-    bindWorkspaceByName(name)
-  }
-
-  const pickWorkspace = async () => {
-    if (typeof globalThis.showDirectoryPicker !== 'function') {
-      store.showToast('Dieser Browser hat keinen Ordnerdialog; nutze die Workspace-Auswahl im Composer.')
-      document.getElementById('workspace')?.focus()
-      return
-    }
-    try {
-      const handle = await globalThis.showDirectoryPicker({ mode: 'read' })
-      bindWorkspaceByName(handle?.name)
-    } catch (error) {
-      if (error?.name !== 'AbortError') store.showToast('Ordnerauswahl abgebrochen')
-    }
+    const path = droppedFolderPath(event)
+    const name = droppedFolderName(event)
+    openAdd({
+      path,
+      name,
+      notice: path
+        ? 'Ordner erkannt. Prüfe Pfad und Modus und bestätige die Registrierung.'
+        : 'Der Browser verrät beim Ziehen keinen absoluten Pfad. Wähle den Ordner im Baum; der Name ist bereits eingetragen.',
+    })
   }
 
   const liveSessionIds = useMemo(() => {
@@ -152,14 +188,6 @@ export function WorkspaceSidebar({ store }) {
     return set
   }, [jobs])
 
-  const focusNewProject = () => {
-    const btn = document.getElementById('composer-more')
-    if (btn && btn.getAttribute('aria-expanded') === 'false') btn.click()
-    requestAnimationFrame(() => {
-      document.getElementById('project')?.focus()
-    })
-  }
-
   const focusNewSession = () => {
     store.setMonitorTab('sessions')
     requestAnimationFrame(() => {
@@ -168,6 +196,7 @@ export function WorkspaceSidebar({ store }) {
   }
 
   const selectEntry = (entry) => {
+    if (entry.disabled) return
     if (entry.kind === 'workspace') {
       store.setState({ selectedWorkspace: entry.id })
       const match = sessions.find((s) => s.workspace === entry.id && s.state === 'active')
@@ -193,8 +222,8 @@ export function WorkspaceSidebar({ store }) {
             <button
               type="button"
               className="sb-plus"
-              title="Projekt oder Workspace festlegen"
-              onClick={focusNewProject}
+              title="Workspace hinzufügen"
+              onClick={() => openAdd()}
             >
               +
             </button>
@@ -204,32 +233,54 @@ export function WorkspaceSidebar({ store }) {
             onDragOver={(e) => { e.preventDefault(); setDragOver(true) }}
             onDragLeave={() => setDragOver(false)}
             onDrop={handleDrop}
-            onClick={pickWorkspace}
+            onClick={() => openAdd()}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickWorkspace() }
+              if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openAdd() }
             }}
-            title="Ordner hierher ziehen oder Explorer-Auswahl oeffnen"
+            title="Ordner hierher ziehen oder im Ordnerbaum wählen"
           >
             <span className="sb-drop-icon" aria-hidden="true">＋</span>
-            <span>Workspace ablegen oder wählen</span>
+            <span>Workspace hinzufügen</span>
           </div>
           <div className="sb-list">
             {projectEntries.map((entry) => (
-              <button
+              <div
                 key={entry.key}
-                type="button"
-                className={'sb-item' + (entry.active ? ' is-active' : '')}
-                onClick={() => selectEntry(entry)}
-                title={`${entry.label} (${entry.meta})`}
+                className={'sb-item' + (entry.active ? ' is-active' : '') + (entry.disabled ? ' is-disabled' : '')}
+                title={`${entry.label} (${entry.meta}${entry.reason ? ' · ' + entry.reason : ''})`}
               >
-                <span className="sb-icon"><FolderIcon /></span>
-                <span className="sb-text">
-                  <span className="sb-title">{entry.label}</span>
-                </span>
-                {entry.active ? <span className="sb-spark" aria-hidden="true">✦</span> : null}
-              </button>
+                <button
+                  type="button"
+                  className="sb-main"
+                  disabled={entry.disabled}
+                  aria-disabled={entry.disabled || undefined}
+                  onClick={() => selectEntry(entry)}
+                >
+                  <span className="sb-icon"><FolderIcon /></span>
+                  <span className="sb-text">
+                    <span className="sb-title">{entry.label}</span>
+                  </span>
+                  {entry.active ? <span className="sb-spark" aria-hidden="true">✦</span> : null}
+                </button>
+                {entry.removable ? (
+                  <span className="sb-session-actions">
+                    <button
+                      type="button"
+                      className="sb-act is-danger"
+                      title="Workspace aus der Registry entfernen (Ordner bleibt)"
+                      aria-label={`${entry.label} aus der Registry entfernen`}
+                      onClick={(e) => {
+                        e.stopPropagation()
+                        store.removeWorkspace(entry.id)
+                      }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ) : null}
+              </div>
             ))}
           </div>
         </div>
@@ -257,34 +308,32 @@ export function WorkspaceSidebar({ store }) {
                 <div
                   key={s.id}
                   className={'sb-item sb-session' + (isSelected ? ' is-active' : '') + (isLive ? ' is-live' : '')}
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => store.selectSession(s.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      store.selectSession(s.id)
-                    }
-                  }}
-                  title={`${s.name}${s.project ? ' · ' + s.project : ''}`}
                 >
-                  <span className="sb-icon"><SessionIcon /></span>
-                  <span className="sb-text">
-                    <span className="sb-title">{s.name}</span>
-                    <span className="sb-sub">
-                      {jobCount === 1 ? '1 Auftrag' : `${jobCount} Aufträge`}
+                  <button
+                    type="button"
+                    className="sb-main"
+                    onClick={() => store.selectSession(s.id)}
+                    title={`${s.name}${s.project ? ' · ' + s.project : ''}`}
+                    aria-current={isSelected ? 'true' : undefined}
+                  >
+                    <span className="sb-icon"><SessionIcon /></span>
+                    <span className="sb-text">
+                      <span className="sb-title">{s.name}</span>
+                      <span className="sb-sub">
+                        {jobCount === 1 ? '1 Auftrag' : `${jobCount} Aufträge`}
+                      </span>
                     </span>
-                  </span>
-                  {isLive ? (
-                    <span className="sb-bars" aria-hidden="true">
-                      <i /><i /><i />
-                    </span>
-                  ) : null}
+                    {isLive ? (
+                      <span className="sb-bars" aria-hidden="true">
+                        <i /><i /><i />
+                      </span>
+                    ) : null}
+                  </button>
                   <span className="sb-session-actions">
                     <button
                       type="button"
                       className="sb-act"
-                      title="Session archivieren (30 Tage wiederherstellbar)"
+                      title={`Session archivieren (${s.retentionDays || 30} Tage wiederherstellbar)`}
                       aria-label={`${s.name} archivieren`}
                       onClick={(e) => {
                         e.stopPropagation()
@@ -304,31 +353,31 @@ export function WorkspaceSidebar({ store }) {
 
         <div className="sb-section">
           <div className="sb-head">
-            <span>CHRONIK</span>
+            <span>CHRONIK{archivedSessions.length ? ` · ${archivedSessions.length}` : ''}</span>
           </div>
           <div className="sb-list">
-            {archivedSessions.length ? archivedSessions.map((s) => (
+            {archivedSessions.length ? archivedSessions.map((s) => {
+              const archive = archivedMeta(s)
+              return (
               <div
                 key={s.id}
                 className={'sb-item sb-archiv' + (s.id === selectedSessionId ? ' is-active' : '')}
-                role="button"
-                tabIndex={0}
-                onClick={() => store.selectSession(s.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault()
-                    store.selectSession(s.id)
-                  }
-                }}
-                title={`${s.name} · ${s.purgeAfter ? `noch ${s.daysLeft} Tage wiederherstellbar` : 'archiviert'}`}
               >
-                <span className="sb-icon"><SessionIcon /></span>
-                <span className="sb-text">
-                  <span className="sb-title">{s.name}</span>
-                  <span className="sb-sub">
-                    {s.purgeAfter ? `${s.daysLeft} Tage` : 'archiviert'}
+                <button
+                  type="button"
+                  className="sb-main"
+                  onClick={() => store.selectSession(s.id)}
+                  title={`${s.name} · ${archive.title}`}
+                  aria-current={s.id === selectedSessionId ? 'true' : undefined}
+                >
+                  <span className="sb-icon"><SessionIcon /></span>
+                  <span className="sb-text">
+                    <span className="sb-title">{s.name}</span>
+                    <span className="sb-sub">
+                      {archive.sub}
+                    </span>
                   </span>
-                </span>
+                </button>
                 <span className="sb-session-actions">
                   <button
                     type="button"
@@ -356,13 +405,22 @@ export function WorkspaceSidebar({ store }) {
                   </button>
                 </span>
               </div>
-            )) : (
+              )
+            }) : (
               <div className="sb-empty">Archiv leer</div>
             )}
           </div>
         </div>
       </div>
 
+      <WorkspaceAdd
+        store={store}
+        open={addOpen}
+        initialPath={addSeed.path}
+        initialName={addSeed.name}
+        notice={addSeed.notice}
+        onClose={() => setAddOpen(false)}
+      />
       <button
         type="button"
         id="sb-github-open"

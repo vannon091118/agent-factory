@@ -6,6 +6,7 @@ import { nowIso, newId } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { MISSION_STAGES, promptFor, stageRows, stageOutputs } from './stages.mjs'
 import { getMission } from './report.mjs'
+import { getSession } from '../session-repo.mjs'
 
 // Die Stufe ist eine ID, kein Array-Index. Der Index wird nur noch fuer die
 // Anzeige und den Prompt-Text abgeleitet; ein Replan mit anderer Zeilenzahl
@@ -15,6 +16,13 @@ export function stageIndexOf(stage) {
 }
 
 export async function enqueueStage(mission, stageId, stepId = null) {
+  // Letzte gemeinsame Sperre vor dem Job-Insert. Start, Resume, Scope-Patch
+  // und Heartbeat laufen alle hier durch; ein archivierter Zustand darf in
+  // keinem dieser Wege neue Arbeit erzeugen.
+  const session = mission?.session_id ? getSession(mission.session_id) : null
+  if (!session || session.state !== 'active') {
+    throw Object.assign(new Error('Session ist nicht aktiv; Stufe nicht eingeordnet'), { code: 'session_closed' })
+  }
   const index = stageIndexOf(stageId)
   if (index < 0) throw Object.assign(new Error(`Stufe unbekannt: ${stageId}`), { code: 'bad_request' })
   const stage = MISSION_STAGES[index]
