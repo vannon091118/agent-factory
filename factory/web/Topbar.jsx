@@ -3,10 +3,10 @@ import { clock } from '/ui/format.js'
 import { useStoreSelector } from './useStoreSelector.js'
 
 const CONN_LABELS = {
-  live: 'wach',
-  stale: 'träge',
-  reconnecting: 'rufe',
-  offline: 'stille',
+  live: 'live',
+  stale: 'veraltet',
+  reconnecting: 'verbinde',
+  offline: 'offline',
 }
 
 function activeJobsFrom(status = {}) {
@@ -40,7 +40,7 @@ export function Topbar({ store }) {
       <div className="brand">
         <span className={dotClass} id="dot" aria-hidden="true" />
         <span className="word">FACTORY</span>
-        <span className="sub">Gildenhalle</span>
+        <span className="sub" title="Gildenhalle">Leitstand</span>
       </div>
 
       <div className="kpistrip">
@@ -63,7 +63,7 @@ export function Topbar({ store }) {
           <span className="v" id="m-pings">{status?.board?.pings || 0}</span>
         </div>
         <div className="metric rpm">
-          <span className="k">Schmiede-Atem</span>
+          <span className="k" title="Schmiede-Atem">Requests/Min</span>
           <div className="rpmrow">
             <div className="bars" id="m-bars">
               {keys.length ? keys.map((k) => {
@@ -71,7 +71,7 @@ export function Topbar({ store }) {
                 const h = Math.max(3, Math.round(ratio * 26))
                 const cls = k.cooldownMs ? 'cool' : ratio > 0.7 ? 'warm' : 'hot'
                 return <span key={k.key} className={`bar ${cls}`} style={{ height: `${h}px` }} title={k.key} />
-              }) : <span className="k">keine Siegel</span>}
+              }) : <span className="k">keine Schlüssel</span>}
             </div>
             <span className="v sm num" id="m-rpm">{totalRpm}</span>
             <div className="spark">
@@ -82,7 +82,7 @@ export function Topbar({ store }) {
           </div>
         </div>
         <div className="metric model">
-          <span className="k">Stimme</span>
+          <span className="k" title="Stimme">Modell</span>
           <span className="v sm" id="m-model">{status?.modell || '—'}</span>
         </div>
       </div>

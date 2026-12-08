@@ -39,7 +39,7 @@ export function TeamGrowth({ store }) {
         ))}
         {!team.length ? (
           <div className="l4-tg-empty">
-            Kein Modell im Pool. Wähle in der Rüstkammer Modelle aus; die Gilde bildet daraus Identitäten.
+            Kein Modell im Pool. Unter „Modelle“ (Rüstkammer) auswählen; die Gilde bildet daraus Identitäten.
           </div>
         ) : null}
       </div>

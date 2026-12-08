@@ -355,7 +355,7 @@ export function StageIsland({ store, stageBridge }) {
         <div className="stage-hud-left">
           <div className="stage-title-pill">
             <span className="stage-title-dot" aria-hidden="true" />
-            <h2>{stageView === 'router' ? 'Pfad-Netzwerk' : 'Gilden-Bühne'}</h2>
+            <h2>{stageView === 'router' ? 'Pfad-Netzwerk' : 'Bühne'}</h2>
           </div>
           <StageViewSwitch store={store} stageView={stageView} />
         </div>
@@ -366,28 +366,31 @@ export function StageIsland({ store, stageBridge }) {
               className="ghost"
               id="config"
               type="button"
-              onClick={() => store.openConfigDossier(null, 'config').catch((err) => store.showToast('Rüstkammer nicht lesbar: ' + err.message))}
+              title="Rüstkammer: Provider und Modelle konfigurieren"
+              onClick={() => store.openConfigDossier(null, 'config').catch((err) => store.showToast('Modelle nicht lesbar: ' + err.message))}
             >
-              Rüstkammer
+              Modelle
             </button>
             <button
               className="ghost"
               id="hist"
               type="button"
-              onClick={() => store.openHistoryDossier('hist').catch((err) => store.showToast('Chronik nicht lesbar: ' + err.message))}
+              title="Veteranen: Chronik der Läufe"
+              onClick={() => store.openHistoryDossier('hist').catch((err) => store.showToast('Verlauf nicht lesbar: ' + err.message))}
             >
-              Veteranen
+              Verlauf
             </button>
             <button
               className="ghost"
               id="perf-open"
               type="button"
+              title="Puls: Leistung und Qualitätsstufen"
               onClick={() => store.openPerfDossier('perf-open')}
             >
-              Puls
+              Leistung
             </button>
           </div>
-          <span className="hint"><span id="net-hint">Schmiede ruht</span></span>
+          <span className="hint"><span id="net-hint">bereit</span></span>
         </div>
       </div>
       <div className={'stage-pane' + (stageView === 'swarm' ? '' : ' is-hidden')}>

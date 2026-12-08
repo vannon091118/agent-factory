@@ -250,10 +250,10 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
               strokeDasharray="4 4"
             />
             <text className="sr-node-title" x={848} y={SR_H / 2 - 4} textAnchor="middle">
-              Keine Siegel
+              Keine Schlüssel
             </text>
             <text className="sr-node-sub" x={848} y={SR_H / 2 + 14} textAnchor="middle">
-              Rüstkammer unbesetzt
+              Kein Modell im Pool
             </text>
           </g>
         )}
@@ -263,11 +263,11 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
 
   if (compact) {
     return (
-      <div className="sr-compact-wrap" id="smart-router-preview" aria-label="Pfad-Netz Vorschau">
+      <div className="sr-compact-wrap" id="smart-router-preview" aria-label="Routing-Vorschau">
         <div className="sr-head-bar">
           <div className="sr-pill-strip">
             <span className={`sr-pill${sr.live ? ' is-live' : ''}`}>
-              <b>{sr.strategy}</b> · {sr.totalRpm}/{sr.totalLimit} Atem
+              <b>{sr.strategy}</b> · {sr.totalRpm}/{sr.totalLimit} RPM
             </span>
             <span className="sr-pill">
               Stimme <b>{String(sr.activeModel || '—').split('/').pop().slice(0, 18)}</b>
@@ -275,7 +275,7 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
           </div>
           {onOpenFull ? (
             <button type="button" className="ghost" onClick={onOpenFull} id="open-router-stage">
-              bühnen-karte
+              große ansicht
             </button>
           ) : null}
         </div>
@@ -285,20 +285,20 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
   }
 
   return (
-    <div className="sr-wrap" id="smart-router-graph" aria-label="Detailliertes Pfad-Netzwerk">
+    <div className="sr-wrap" id="smart-router-graph" aria-label="Detailliertes Routing-Netzwerk">
       <div className="sr-head-bar">
         <div className="sr-pill-strip">
           <span className={`sr-pill${sr.live ? ' is-live' : ''}`}>
-            Wache <b>{sr.live ? 'Aktiv' : 'Ruht'}</b>
+            Router <b>{sr.live ? 'Aktiv' : 'Ruht'}</b>
           </span>
           <span className="sr-pill">
-            Pfad-Kunst <b>{sr.strategy}</b>
+            Strategie <b>{sr.strategy}</b>
           </span>
           <span className="sr-pill">
             Stimme <b>{sr.activeModel}</b>
           </span>
           <span className={`sr-pill${sr.coolingCount > 0 ? ' is-warn' : ''}`}>
-            Siegel <b>{sr.keysCount}</b> · Im Flug <b>{sr.totalInflight}</b> · {sr.totalRpm}/{sr.totalLimit} Atem
+            Schlüssel <b>{sr.keysCount}</b> · Im Flug <b>{sr.totalInflight}</b> · {sr.totalRpm}/{sr.totalLimit} RPM
           </span>
         </div>
       </div>
@@ -308,7 +308,7 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
       <div className="sr-footer-grid">
         <div className="sr-event-strip">
           <div className="sr-box-head">
-            <span>Lebende Pfad-Signale</span>
+            <span>Live-Signale</span>
             <span>{sr.events.length} Zeichen</span>
           </div>
           <div className="sr-stream-list">
@@ -321,8 +321,8 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
             )) : (
               <div className="sr-stream-row">
                 <span>--:--:--</span>
-                <span className="sr-ev-type">stille</span>
-                <span className="sr-ev-msg">Wache am Tor — nächste Pfad-Entscheidung erscheint live</span>
+                <span className="sr-ev-type">leer</span>
+                <span className="sr-ev-msg">Router bereit — nächste Entscheidung erscheint live</span>
               </div>
             )}
           </div>
@@ -330,14 +330,14 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
 
         <div className="sr-inspector">
           <div className="sr-box-head">
-            <span>Pfad-Inspektor</span>
+            <span>Router-Inspektor</span>
             <span>{selectedNode.kind}</span>
           </div>
           <div className="sr-kv">
             <span>Name</span><span>{selectedNode.title}</span>
             <span>Stand</span><span>{selectedNode.subtitle || '—'}</span>
-            <span>Kraft</span><span>{selectedNode.meta || `${selectedNode.capacity || 0} Atem-Grenze`}</span>
-            <span>Gilde-Werte</span><span>Umweg {sr.metrics.regret} · Abwehr {sr.metrics.rejects} · Verlust {sr.metrics.loss}</span>
+            <span>Auslastung</span><span>{selectedNode.meta || `${selectedNode.capacity || 0} RPM-Grenze`}</span>
+            <span>Routing-Werte</span><span>Umweg {sr.metrics.regret} · Abwehr {sr.metrics.rejects} · Verlust {sr.metrics.loss}</span>
           </div>
         </div>
       </div>

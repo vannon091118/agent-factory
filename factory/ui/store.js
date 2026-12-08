@@ -85,6 +85,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     },
     toast: { message: '', visible: false, seq: 0 },
     optimisticChat: [],
+    intakePreview: null,
     activeRailTab: 'chat',
     activeMonitorTab: 'ledger',
     stageView: 'swarm',
@@ -214,6 +215,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       // Ein Sessionwechsel darf nie den Verlauf der vorherigen Session als
       // eigenen ausgeben. Erst leeren, dann den echten Verlauf laden.
       optimisticChat: [],
+      intakePreview: null,
     })
     void loadChatHistory(id)
   }
@@ -639,20 +641,17 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   const submitJob = async ({ role, task, context = '' }) => {
     const cleanTask = String(task || '').trim()
     if (!cleanTask) { showToast('Auftrag fehlt'); return null }
+    if (role === 'orchestrator') {
+      showToast('Orchestrator-Aufträge laufen über den Chat oder „Neue Mission“')
+      return null
+    }
     const sessionId = await ensureSession({ task: cleanTask })
-    const useMission = role === 'orchestrator' && state.entryMode === 'orchestrator'
-    const created = useMission
-      ? await apiFn('/api/missions', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ goal: [cleanTask, context].filter(Boolean).join('\n\n'), sessionId, skillOutjob: true }),
-        })
-      : await apiFn('/api/jobs', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ role, task: cleanTask, context, sessionId, workspace: state.selectedWorkspace || '', skillOutjob: true }),
-        })
-    showToast((useMission ? 'Mission gestartet · ' : 'eingereiht · ') + (useMission ? created.job.id.slice(-10) : created.id.slice(-10)))
+    const created = await apiFn('/api/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ role, task: cleanTask, context, sessionId, workspace: state.selectedWorkspace || '', skillOutjob: true }),
+    })
+    showToast('eingereiht · ' + created.id.slice(-10))
     await refreshAll()
     return created
   }
@@ -851,15 +850,47 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     return next
   }
 
+  // Debounced Vorschau der Eingangsleiter. Sie startet nichts; sie sagt nur,
+  // welche der drei Aktionen der Text auslösen wird. Damit zeigen Dock und
+  // Chat dasselbe Label, statt zwei Semantiken zu erfinden.
+  let intakePreviewTimer = null
+  let intakePreviewSeq = 0
+  const previewIntake = (text) => {
+    const clean = String(text || '').trim()
+    intakePreviewSeq += 1
+    const seq = intakePreviewSeq
+    clearTimeout(intakePreviewTimer)
+    if (!clean) return
+    if (state.intakePreview?.text === clean) return
+    intakePreviewTimer = setTimeout(() => {
+      apiFn('/api/intake/preview', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ task: clean }),
+      })
+        .then((res) => {
+          if (seq !== intakePreviewSeq) return
+          setState({ intakePreview: { text: clean, lane: res?.lane || '', reason: res?.reason || '' } })
+        })
+        .catch(() => {
+          if (seq === intakePreviewSeq) setState({ intakePreview: null })
+        })
+    }, 220)
+  }
+
   const sendOrchestratorChat = async (text) => {
     const clean = String(text || '').trim()
     if (!clean) { showToast('Nachricht fehlt'); return null }
     const sid = String(state.selectedSessionId || '')
-    const jobs = (state.status?.jobs || []).filter((j) => !sid || j.sessionId === sid)
-    const liveOrch = jobs.find((j) => j.role === 'orchestrator' && ['queued', 'running', 'waiting'].includes(j.state))
+    // Ohne gewählte Session gibt es keinen „aktiven Orchestrator“. Sonst
+    // würde der Direktkanal eine fremde Session fernsteuern, obwohl die
+    // Oberfläche „neue Session“ verspricht.
+    const liveOrch = sid
+      ? (state.status?.jobs || []).find((j) => j.sessionId === sid && j.role === 'orchestrator' && ['queued', 'running', 'waiting'].includes(j.state)) || null
+      : null
     const currentMission = state.status?.missions?.current || null
     const blockedMission = Boolean(
-      !liveOrch && currentMission && currentMission.state === 'blocked' && (!sid || currentMission.sessionId === sid),
+      sid && !liveOrch && currentMission && currentMission.state === 'blocked' && currentMission.sessionId === sid,
     )
     const optId = 'opt-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6)
     const entry = {
@@ -871,7 +902,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       status: 'sending',
       jobId: liveOrch?.id || null,
     }
-    setState({ optimisticChat: [...state.optimisticChat.slice(-14), entry] })
+    setState({ optimisticChat: [...state.optimisticChat.slice(-199), entry] })
     try {
       let res = null
       if (liveOrch) {
@@ -907,11 +938,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
             body: JSON.stringify({ task: clean }),
           })
           if (preview.lane !== 'chat') {
-            setState({
-              optimisticChat: state.optimisticChat.map((m) => (m.id === optId
-                ? { ...m, status: 'error', error: 'Mission blockiert — erst im Missionspanel fortsetzen' }
-                : m)),
-            })
+            if (state.selectedSessionId === sid) {
+              setState({
+                optimisticChat: state.optimisticChat.map((m) => (m.id === optId
+                  ? { ...m, status: 'error', error: 'Mission blockiert — erst im Missionspanel fortsetzen' }
+                  : m)),
+              })
+            }
             showToast('Mission blockiert — erst im Missionspanel fortsetzen')
             return null
           }
@@ -922,6 +955,9 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
           body: JSON.stringify({ task: clean, sessionId: state.selectedSessionId || null }),
         })
       }
+      // Ein später Antwortschreibvorgang darf nie im Chat einer anderen
+      // Session landen, nur weil der Nutzer während des Requests gewechselt hat.
+      if (state.selectedSessionId !== sid) return res
       const createdJobId = res?.job?.id || res?.id || liveOrch?.id || null
       let nextChat = state.optimisticChat.map((m) => (m.id === optId ? { ...m, status: 'sent', jobId: createdJobId } : m))
       if (res?.lane === 'chat' && res.reply) {
@@ -935,14 +971,24 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
           lane: 'chat',
         }]
       }
-      setState({ optimisticChat: nextChat.slice(-16) })
+      setState({ optimisticChat: nextChat.slice(-200), intakePreview: null })
+      // Der Intake legt ohne Session eine an. Ohne Übernahme bliebe der Chat
+      // in der Gesamtansicht und der Auftrag wäre nicht dort, wo er entstand.
+      const createdSessionId = res?.sessionId || res?.mission?.sessionId || res?.job?.sessionId || null
+      if (!sid && createdSessionId) {
+        sessionTouched = true
+        setState({ selectedSessionId: createdSessionId })
+        void refreshAll().catch(() => {})
+      }
       if (res?.lane === 'quick') showToast('Kurzer Job eingereiht')
       if (res?.lane === 'mission') showToast('Mission gestartet')
       return res
     } catch (error) {
-      setState({
-        optimisticChat: state.optimisticChat.map((m) => (m.id === optId ? { ...m, status: 'error', error: error.message } : m)),
-      })
+      if (state.selectedSessionId === sid) {
+        setState({
+          optimisticChat: state.optimisticChat.map((m) => (m.id === optId ? { ...m, status: 'error', error: error.message } : m)),
+        })
+      }
       showToast('Fehler: ' + error.message)
       return null
     }
@@ -1299,6 +1345,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     setMonitorTab,
     setStageView,
     sendOrchestratorChat,
+    previewIntake,
     closeDrawer,
     openJobDossier,
     openAgentDossier,

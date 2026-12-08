@@ -61,6 +61,10 @@ war leer.
 | `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
 | `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
 
+Stand 08.12.2026 hat `factory/ui/store.js` 1372 Zeilen. Die 1135 in der Tabelle
+sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
+kommt aus Session-Chat, Intake-Vorschau und Scope-Filter.
+
 **Der UI-Schnitt hat im ersten Anlauf die Standardseite lahmgelegt.** `store.js`
 re-exportierte `resolveUiMode` und `visibleEvent` und benutzte beide im
 Closure-Koerper; ein Re-Export bindet keinen lokalen Namen, `createStore()` starb
