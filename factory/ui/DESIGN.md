@@ -75,13 +75,13 @@ statt die Seite zu verlängern.
 
 Diese Datei beschreibt den gebauten Stand, nicht eine Absicht.
 
-**Übernommen aus den Zielbildern:** Bühne mit Punktraster und Lichtwäschen, große Gesichter mit Namensschild und Statuswort, Sprechblase am neuesten Forenbeitrag, abgeleitete Foren-Etiketten, Beleg-Zustände, Schlüssel-Hops.
+**Übernommen aus den früheren Zielbildern (Archiv entfernt):** Bühne mit Punktraster und Lichtwäschen, große Gesichter mit Namensschild und Statuswort, Sprechblase am neuesten Forenbeitrag, abgeleitete Foren-Etiketten, Beleg-Zustände, Schlüssel-Hops.
 
-**Bewusst nicht übernommen:** 96-px-Porträts (diese Bühne hat 50 px und ein Raster daneben), `gentleBob` auf arbeitenden Figuren, Status-Pille auf dem Rahmen statt dritter Plattenzeile, frei schwebende Panels. Das ist ein Leitstand, keine 1:1-Kopie der Studio-Szene — die Zielbilder geben Atmosphäre und Signatur, nicht das Raster.
+**Bewusst nicht übernommen:** 96-px-Porträts (diese Bühne hat 50 px und ein Raster daneben), `gentleBob` auf arbeitenden Figuren, Status-Pille auf dem Rahmen statt dritter Plattenzeile, frei schwebende Panels. Das ist ein Leitstand, keine 1:1-Kopie der Studio-Szene — die früheren Zielbilder (Archiv entfernt) geben Atmosphäre und Signatur, nicht das Raster.
 
 ### Gesichter
 
-- Neun Porträts aus dem Charakterblatt in `Target_version/`, quadratisch auf die Zellmitte beschnitten, 192 × 192, als `char-01.jpg` … `char-09.jpg` neben dem UI. Ausgeliefert über dieselbe Allowlist wie die Module: `/ui/<name>.<js|jpg|jpeg|png|webp|svg|woff2>`, kein Pfad, kein Ordner, kein Punkt im Namen.
+- Neun Porträts als `char-01.jpg` … `char-09.jpg` neben dem UI, quadratisch auf die Zellmitte beschnitten, 192 × 192; das frühere Charakterblatt-Archiv in `Target_version/` wurde entfernt. Ausgeliefert über dieselbe Allowlist wie die Module: `/ui/<name>.<js|jpg|jpeg|png|webp|svg|woff2>`, kein Pfad, kein Ordner, kein Punkt im Namen.
 - Zuordnung: `orchestrator` → 01 (Kuro), `department-manager` → 02 (Aoi), `team-lead` → 03 (Ren), `thinker` → 04 (Sora), `atomizer` → 05 (Mio), `editor` → 06 (Yui), `crosscheck` → 07 (Nao), `static-analyst` → 08 (Hana), `test-agent` → 09 (Rin). Alle anderen Rollen bekommen `hash(rolle) % 9` — stabil über Reloads, nie zufällig.
 - Der Ring trägt die Identitätsfarbe der Rolle, nie einen Status. Status bleibt Limone (lebendig), Bernstein (Warnung), Rot (Abbruch).
 - Fällt ein Bild aus, steht das Monogramm darunter: der Glyph liegt im SVG unter dem Bild, nicht daneben.

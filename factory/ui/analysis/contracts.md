@@ -115,7 +115,7 @@ Alle übrigen bindet `factory/ui/app.js`; ein fehlendes ID ist ein stiller No-Op
 - `<b>` ist überall `--fw-2` + `--paper`; Zustand (`.pool-state`, `.badge`) steigt auf
   `--fs-label/--fw-2` und ist nie leiser als ein Hinweis (04-typography-ui.md:123).
 - Textkontrast ≥ 4,5:1; unter 10 px keine Information (04-typography-ui.md:134).
-- `Target_version/*` sind Archiv-Mockups, nicht ausgeliefert; keine Änderung dort (04:6; 04:149).
+- Das frühere `Target_version/*`-Archiv wurde am 2026-12-08 entfernt; es war nie ausgeliefert (04:6; 04:149).
 - Keine externen Fonts, keine neuen Farben ohne Ersatz (DESIGN.md „Nicht verhandelbar“).
 
 ### 7a. Umsetzung der Skala (Stand 2026-12-06)
@@ -167,7 +167,7 @@ rotation 9, self 5 + 2
 - Fremdschriften zur Laufzeit; der Leitstand läuft offline (DESIGN.md).
 - Neue Signalfarbe ohne Entfernen einer anderen (DESIGN.md).
 - `font-weight: 700/800` (04-typography-ui.md:13).
-- Änderungen an `Target_version/*` (04-typography-ui.md:149).
+- Wiederherstellung des entfernten `Target_version/*`-Archivs (04-typography-ui.md:149).
 - Assets mit Pfad, Punkt im Namen oder Unterordner unter `/ui/` (server.mjs:187–189).
 - Bestehende Test-Assertions löschen oder abschwächen; Anpassung nur als bewusste
   Vertragsänderung mit neuer, stärkerer Prüfung (04-typography-ui.md:188, A8).
@@ -182,4 +182,4 @@ rotation 9, self 5 + 2
 - `release-api.mjs` und `responsive-ui.mjs` brauchen Chromium; ohne installierte
   Playwright-Browser ist der native Lauf nicht vollständig (beide gelten dann als
   Umgebungslücke, nicht als grün).
-- `Target_version` ist von keiner Prüfung abgedeckt und ausdrücklich nicht Teil der Auslieferung.
+- Das entfernte `Target_version`-Archiv war von keiner Prüfung abgedeckt und nicht Teil der Auslieferung.

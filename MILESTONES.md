@@ -1,6 +1,6 @@
 # MILESTONES — abgeschlossene Arbeit
 
-Stand: 2026-12-06. **Archiv, keine Aufgabenliste.** Dieses Dokument ist die
+Stand: 2026-12-08. **Archiv, keine Aufgabenliste.** Dieses Dokument ist die
 retrospektive Roadmap: was wann abgeschlossen wurde, mit welchem Lauf es belegt
 war und welche Punkte damals offen blieben. Die handelbare Liste führt
 [`todo.md`](todo.md).
@@ -16,8 +16,16 @@ Liste in `todo.md`.
 > nicht belegt. Ältere Abschnitte nennen „vorbestehend“ — das ist der damalige
 > Stand, keine heutige Ursachenangabe.
 
+## Nachtrag 2026-12-08: Repo-Bereinigung
+
+- Entfernt aus `main`: `.bolt/memory.md`, `factory/kompression/` (historisches WWA-/Raylib-Archiv), `factory/ui/Target_version/` (Design-Mockups), `docs/audits/testkette/prepush-2026-12-08-fx6300.log` (generiertes Gate-Log) und der lokale Tool-Projektmarker (nicht getrackt).
+- `.gitignore` schuetzt die entfernten Pfade; `.dockerignore` fuehrt das Archiv nicht mehr.
+- Doku aktualisiert: README (kein Mockup-Hero, kein Long-Path-Hinweis), DESIGN, MEMORY, post-commit-Rolle, UI-Analysen, Patch-Prompt.
+- Abnahme: `npm test` 362/362, 0 FAIL, 0 not_run, separiert 3/3.
+
 ## Inhalt
 
+- Nachtrag: Repo-Bereinigung (2026-12-08)
 - Dieser Auftrag: Testkette zerlegt und parallelisiert (2026-12-06)
 - Dieser Auftrag: Typografie und Polish
 - Dieser Auftrag: S4 — Job-Ledger als Score-Wahrheit

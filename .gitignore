@@ -70,3 +70,12 @@ factory/test/.job-ledger/
 factory/test/.mission-markers-test/
 factory/test/.mission-orphan-test/
 factory/test/.cancel-ledger/
+
+# Tool- und Design-Archive: kein Quellstand.
+.bolt/
+.freebuff/
+factory/kompression/
+factory/ui/Target_version/
+
+# Generierte Audit-Logs: Laufzeit, kein Quellstand.
+docs/audits/testkette/*.log

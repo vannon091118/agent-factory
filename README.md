@@ -312,12 +312,6 @@ Für Browser-E2E-Tests wird Chromium einmalig installiert:
 npm run test:ui:install
 ```
 
-Unter Windows kann Git bei langen Dateinamen unter `factory/ui/Target_version/` eine entsprechende Konfiguration benötigen:
-
-```bash
-git config core.longpaths true
-```
-
 Provider-Keys gehören in lokale Konfiguration oder Secret-Dateien, nicht in Git.
 
 ### Docker-Betrieb
@@ -348,9 +342,7 @@ Die linke Sidebar ist die Workspace-Verwaltung, nicht nur eine Auswahlliste. Das
 
 Das visuelle Leitmotiv ist eine warme, dunkle Werkstatt. Espresso- und Walnusstöne bilden die Fläche; Papierweiß trägt Text und Daten. Limone markiert ausschließlich lebendige Zustände, Bernstein Warnungen und Rot Abbrüche. Typografie, Raster, Haarlinien und Animationen ordnen Informationen, statt sie dekorativ zu überlagern.
 
-<p align="center">
-  <img src="factory/ui/Target_version/FACTORY%20Leitstand_%20Neon-Dashboard.png" alt="FACTORY Leitstand: Agenten, Vorgänge und Betriebsinformationen" width="100%">
-</p>
+Die produktive Oberfläche liegt unter `factory/ui/`; die früheren Design-Mockups aus `Target_version/` sind nicht mehr Teil des Repos.
 
 ### Der Schwarm ist eine Arbeitsansicht
 
