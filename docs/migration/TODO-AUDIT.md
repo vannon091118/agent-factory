@@ -22,9 +22,9 @@ Begründung für die nächste Todo-Revision.
 | „Contract-Gate: `evidence:['x']` passiert“ | `evidenceProblem` lehnt `x` ab; `contract-gate` 30/30 | **falsch, erledigt** |
 | „neun Suiten mit 158 PASS außerhalb des Gates“ | neun genannte Suiten weiter außerhalb des Gates, aber Zahl/Status veraltet; `docs-architektur` ist Pretest und derzeit rot | **teilweise wahr, Zahl falsch** |
 
-## Neue, harte WIP-Regression (nicht in `todo.md`)
+## Neue, harte WIP-Regression (historisch, inzwischen behoben)
 
-**Blocker:** `applySchema()` führt `CREATE INDEX ... sessions(purge_after)` aus,
+**War ein P0-Blocker:** `applySchema()` führt `CREATE INDEX ... sessions(purge_after)` aus,
 bevor `migrate()` die Spalte auf einer Bestandsdatenbank anlegen kann. Dadurch
 startet ein Daemon mit alter DB nicht mehr:
 
@@ -43,11 +43,11 @@ Folgen:
 - `npm run test:routing` endet rot: `FAIL live.lauf — no such column: purge_after`.
 - `factory/test/routing-live.mjs` importiert `execTool` im Testprozess; damit
   wird die echte `factory/data/factory.db` geöffnet und die Migration scheitert.
-- Ein laufender Daemon auf `127.0.0.1:7717` (PID 9980) ist noch alt; ein
-  Neustart würde derzeit an derselben Stelle scheitern.
-- Der Index muss nach `ensureColumn('sessions', 'purge_after TEXT')` entstehen
-  oder in `migrate()` verschoben werden. Das ist ein **P0-Blocker** für die
-  Session-Archivierung und für jeden Daemon-Neustart.
+- Ein laufender Daemon auf `127.0.0.1:7717` (PID 9980) war alt; ein Neustart
+  scheiterte damals an derselben Stelle.
+- Der Index entsteht inzwischen nach `ensureColumn('sessions', 'purge_after TEXT')`
+  in `migrate()`; Session-Tests und der Gate-Lauf starten wieder mit Bestands-DBs.
+  Der Befund bleibt als Zeitdokument stehen, ist aber **kein offener Blocker**.
 
 ## Detailprüfung der angeforderten Punkte
 

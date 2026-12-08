@@ -51,14 +51,12 @@ Echte, belegte Funktionsluecken gibt es in vier Clustern:
 - **Alt:** `factory/lib/provider-settings.mjs`, `deleteKey` schreibt bewusst
   `writeEnvValue(name, '')`, damit ein Projekt-/Prozesswert nicht wieder
   durchschlaegt; Kommentar: „sonst waere entfernen eine Luege“.
-- **Aktuell:** `factory/lib/provider-settings.mjs`, `deleteKey` ruft
-  `removeEnvValue(name)` und entfernt die Zeile. Danach kann ein Wert aus
-  `.env`/Prozess wieder sichtbar und aktiv werden.
-- **Status:** **Regression.** Die Einzel-Key-Routen sind da, die Loeschsemantik
-  ist es nicht.
-- **Empfehlung:** `deleteKey` auf `writeEnvValue(name, '')` umstellen; Test:
-  Overlay-Key loeschen, Prozess-/Projektwert bleibt verdeckt, `source` ist
-  `data`/leer und nicht wieder `process`.
+- **Aktuell:** `factory/lib/provider-settings.mjs`, `deleteKey` schreibt wieder
+  `writeEnvValue(name, '')`; die leere Overlay-Zeile bleibt die Sperre. Ein
+  Projekt-/Prozesswert schlaegt nicht wieder durch.
+- **Status:** **portiert** (07.12.2026), `npm run test:key-pool` gruen.
+- **Empfehlung:** keine weitere Aenderung; die Einzel-Key-Routen bleiben die
+  einzige Bedienflaeche.
 
 ### 3. Key-Praezedenz: Overlay oder Prozess?
 
@@ -86,14 +84,11 @@ Echte, belegte Funktionsluecken gibt es in vier Clustern:
 
 - **Alt:** `factory/lib/keys.mjs` `MAX_PROVIDER_KEYS = 10`;
   `providerKeys` schneidet bei 10, `providerStatus` zeigt hoechstens 10.
-- **Aktuell:** `factory/lib/keys.mjs` hat weiterhin `MAX_PROVIDER_KEYS = 10`,
-  aber `factory/lib/providers.mjs` `providerKeys` schneidet bei **32**. Die UI
-  und `config-view` rechnen mit 10.
-- **Status:** **inkonsistent.** Ein NVIDIA-Key-File oder mehrere Slots koennen
-  mehr als 10 Keys in den Router bringen, obwohl die UI 10 als Grenze behauptet.
-- **Empfehlung:** `providerKeys` auf `MAX_PROVIDER_KEYS` umstellen; Test mit
-  11 Keys und NVIDIA-Datei. Wenn 32 gewollt ist, muss `MAX_PROVIDER_KEYS`
-  ueberall steigen und die UI-Texte mit.
+- **Aktuell:** `MAX_PROVIDER_KEYS` ist 10; `providerKeys` schneidet ebenfalls
+  bei `MAX_PROVIDER_KEYS`, UI und `config-view` rechnen mit derselben Zahl.
+- **Status:** **erledigt** (07.12.2026). Kein 32er-Cap mehr im Providerpfad.
+- **Empfehlung:** eine Zahl, eine Quelle; bei einer spaeteren Erhoehung muessen
+  Router, UI und Tests gemeinsam steigen.
 
 ### 5. Routing-State beim Key-Reload invalidieren
 
