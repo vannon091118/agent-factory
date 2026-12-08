@@ -1,9 +1,10 @@
 # MILESTONES — abgeschlossene Arbeit
 
-Stand: 2026-12-08. **Archiv, keine Aufgabenliste.** Dieses Dokument ist die
-retrospektive Roadmap: was wann abgeschlossen wurde, mit welchem Lauf es belegt
-war und welche Punkte damals offen blieben. Die handelbare Liste führt
-[`todo.md`](todo.md).
+Stand: 2026-12-08. **Tiefenarchiv, keine Aufgabenliste.** Dieses Dokument hält
+fest, was wann abgeschlossen wurde, mit welchem Lauf es belegt war und welche
+Punkte damals offen blieben. Die handelbare Liste führt [`todo.md`](todo.md),
+das Zielbild [`docs/ROADMAP.md`](docs/ROADMAP.md), die laufende Chronik
+[`CHANGELOG.md`](CHANGELOG.md).
 
 Quelle: `todo.md` vor dem Split vom 2026-12-06. Die Abschnitte sind byte-genau
 übernommen (Prüfsummen in [`docs/audits/testkette/milestones-split.md`](docs/audits/testkette/milestones-split.md)).

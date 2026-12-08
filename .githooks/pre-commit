@@ -1,0 +1,11 @@
+#!/bin/sh
+# Zahlenstand synchronisieren. Der Hook ist absichtlich nicht blockierend:
+# ein kaputter Zaehler darf keinen Commit verhindern. Das Skript hat einen
+# eigenen git-add-Timeout, wartet auf keine Sperre und beendet sich immer mit 0.
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd) || exit 0
+if command -v node >/dev/null 2>&1; then
+  node "$ROOT/factory/metrics/sync.mjs" --hook
+else
+  echo "metrics: node fehlt, CSV bleibt unveraendert" >&2
+fi
+exit 0

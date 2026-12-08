@@ -1,267 +1,114 @@
-# FACTORY — aktuelle Arbeit
+# FACTORY — offene Arbeit
 
-Stand: **08.12.2026**, `main` = **`de12614`** (Squash von PR #63, gemerged
-06:12Z UTC). Arbeitsbranch dieser Sitzung:
-`freebuff/f3f1a9387ac0e3d004f47093`; sein einziger Commit gegenüber `main` ist
-die Doku-Korrektur dieser Integrationsprüfung.
-Dieses Dokument ist die **aktuelle Aufgabenliste**, kein Archiv. Erledigtes steht
-in [`MILESTONES.md`](MILESTONES.md); hier stehen nur offene Arbeit, der belegte
-Produktionsstand und die nächsten Schritte.
+Stand: **08.12.2026**, Basis **`e142d54`** (Squash von PR #69). Der Doku-Kanon
+`0.0.10` liegt in diesem Stand; die Versionsdetails stehen im
+[`CHANGELOG.md`](CHANGELOG.md).
 
-Roadmap: **[docs/story/roadmap.svg](docs/story/roadmap.svg)**
+Dieses Dokument enthält **ausschließlich offene Arbeit**. Erledigtes steht im
+[`CHANGELOG.md`](CHANGELOG.md); die ausführliche Vorgeschichte im
+[`MILESTONES.md`](MILESTONES.md). Welches Dokument welche Wahrheit besitzt, sagt
+der [`docs/DOKU.md`](docs/DOKU.md). Das Zielbild und die Etappen stehen in der
+[`docs/ROADMAP.md`](docs/ROADMAP.md); P2 wird dort geführt und hier nicht
+dupliziert.
 
-## Versionslinie (retrospektiv)
+Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
+[`docs/audits/status/offene-arbeit-2026-12-08.md`](docs/audits/status/offene-arbeit-2026-12-08.md).
 
-Start war **`0.0.1 Prerelease`**. Jeder große Meilenstein, der nach dem
-Integrationsmerge im Produktionscode liegt, zählt **`+0.0.1`**. Die Reihenfolge
-ist der heutige Integrationsblock, nicht die Commit-Uhrzeit; alle genannten
-Blöcke datieren auf den 07.12.2026.
+## P0 — Gate und Integration
 
-| Version | Meilenstein | Was im Code liegt | Beleg |
-|---|---|---|---|
-| `0.0.1` | Prerelease | Startpunkt vor der heutigen Serie | historischer Tag, kein Gate |
-| `0.0.2` | Session-Lifecycle & Chat | Archiv, Restore, Delete, 30-Tage-Purge, `session_messages`, Verlauf pro Session | `npm run test:session-lifecycle` — 29/29 auf dem Branch |
-| `0.0.3` | Factory_tool & Freigaben | Terminal nur nach Freigabe, Grants pro Session/Workspace/`commandKey`, Contract-Anträge, Publish-Block | `session-lifecycle` deckt Freigabe einmal/dauerhaft und Publish-Block ab |
-| `0.0.4` | Adaptive Reasoning-Stufe | Ledger, Stufe pro Job, Heuristik nur als Startwert, Overthinking-Strafe | `npm run test:reasoning` — 6/6 auf dem Branch |
-| `0.0.5` | Key-Pool | mehrere Keys je Provider, Cap 10, einzelne Keys löschen, leere Overlay-Zeile als Sperre; gelernte Key-Zustände werden nach jeder Änderung verworfen | `npm run test:key-pool` — grün; `test:models` 62/62 |
-| `0.0.6` | Skill-Spezialisierungen | Design-/Engine-/QA-/Orchestrator-/Atomizer-/Compressor-Kataloge, Telemetrie, Sanitizer | `npm run test:skills-specialization` — 3/3 auf dem Branch |
-| `0.0.7` | Gilde & Progression | Modell-/Provider-Identitäten, sechs Team-Slots, XP aus Ledger, Gilden-Pool, `/api/guild` | `npm run test:guild` — 35/35; `test:progression` 27/27 |
-| `0.0.8` | Modularer Server | Routen in `server/routes/*`, Session-/Freigabe-/Contract-/Reasoning-Routen portiert, kein Monolith | Gate und statischer Import-Check auf dem Integrationsbranch |
-| `0.0.9` | Doku- & Testgate | Doku-Anker, Modulzählung, Gate-Suiten, Messblock | `npm run test:docs` grün: 124 Module, 45 UI-Module; Gate 378/378, Wandzeiten im Messblock |
-
-> Die Nachweise für `0.0.2` bis `0.0.6` wurden nach dem Integrationsmerge auf
-> dem Branch wiederholt: Session-Lifecycle, Reasoning, Key-Pool,
-> Skill-Spezialisierungen und Doku sind dort grün. Der Merge selbst hat zwei
-> Fehler offengelegt (fehlender `removeEnvValue`-Import, veraltete
-> `closed`-Erwartungen); beide sind behoben und die betroffenen Tests erneut
-> gelaufen. `0.0.9` beschreibt den gemessenen Integrationsstand, nicht den
-> alten `main`-Stand.
-
-## Mission 08.12.2026 — Audit-Rest abarbeiten
-
-> Scope: die offenen Audit-Punkte aus dem Session-/Workspace-Push. Die
-> P1/P2-Produktroadmap unten ist nicht Teil dieses Auftrags und bleibt offen.
-> Die Änderungen dieser Mission werden mit dem aufgelösten Merge lokal
-> committed; Push und PR sind nicht Teil dieses Auftrags.
-
-- [x] **Session-Lifecycle, Workspace-Registry und Push abschließen.** Archive,
-  Restore, Delete, 30-Tage-Purge, sichtbare Fristen, Mission-/Job-Guards und
-  die Workspace-Registry sind implementiert, getestet und auf dem Branch
-  veröffentlicht (`e7b0786`, `1ed5ba3`, `92929cf`).
-- [x] **Restliche Session-Aktivprüfungen zentralisieren.** `dispatch`,
-  `factory-tool`, `release-service`, Intake-Route und Flow-Validierung nutzen
-  jetzt `assertSessionActive`; Codes, Feldtexte und `feld: 'sessionId'` bleiben
-  kompatibel. `swarm-service` nutzt die objektbasierte Variante
-  `assertSessionObjectActive` auf der injizierten Session; ein DB-Re-Read
-  würde die Service-Grenze und die Tests ohne DB brechen. Der Guard markiert
-  seine Fehler, damit die Flow-Route Infrastrukturfehler nicht als 400
-  verschluckt. Abnahme: `hierarchy` 48/48, `session-api` 38/38,
-  `session-lifecycle` 29/29, `release-local` 22/22, `intake` 54/54.
-- [x] **Session-API-Daemon und Release-Test räumen ihre Prozesse/Tempdaten auf.**
-  Der Session-API-Daemon wird per Windows-`taskkill /T` bzw. POSIX-
-  Prozessgruppe beendet; `release-local` wartet vor `closeDb` auf seine
-  Hintergrundarbeit und entfernt `.release-local` mit Retry. Beleg: zwei
-  aufeinanderfolgende isolierte Gate-Läufe **362/362 PASS**, 0 FAIL,
-  0 not_run (81,3 s / 69,0 s), danach keine `.session-api`-,
-  `.release-local`-, `.hierarchy`- oder `.intake`-Reste und keine isolierten
-  Node-Prozesse.
-- [ ] **Generischer Windows-Runner-Enkelprozess bleibt offen.** Ein normal
-  beendeter Suite-Prozess kann Enkel ohne sicher zuordenbare Parent-PID
-  hinterlassen; die Suiten beenden nur ihre eigenen bekannten Bäume. Dafür
-  fehlt ein Windows Job Object oder ein nativer Wrapper. Das ist fehlende
-  Arbeit, keine Host-Grenze: der Host kann Job Objects, der Runner nutzt sie
-  nicht.
-- [x] **Archivdatum nur noch aus einer Formatter-Quelle.** `fmtArchive()` in
-  `factory/ui/format.js` speist Chronik und Session-Zeile; der lokale
-  `archivedMeta()`-Duplikatpfad ist entfernt. `build:ui`, `l4-selectors`
-  12/12 und `ui-ids` 29/29 grün.
-- [ ] **Echten Pointer-Pfad für Restore/Delete belegen.** DOM/API sind grün;
-  der Preview-Pointer war auf diesem Host global wirkungslos. Ein echter
-  Chromium-/Playwright-Lauf mit Mausklick und Screenshot fehlt. Das hängt an
-  der Preview-Umgebungsgrenze dieses Hosts, nicht an fehlender Produktlogik;
-  die Handler selbst sind über die DOM-/API-Suiten belegt.
-
-
-## P0 — Integration abschließen
-
-- [x] **Drei Merge-Konflikte echt auflösen, nicht seitenweise überschreiben.**
-  Server bleibt modular; Session-, Freigabe-, Contract- und Reasoning-Routen
-  liegen in den Routenmodulen. Skill-Spezialisierungen liegen in
-  `factory/lib/skills/*`, die Barrel-Datei bleibt schlank. Store, Doku-Anker,
-  Suitenliste und Todo sind zusammengeführt.
-- [x] **Integrationsbranch verifizieren.** `test:docs`, `test:session-lifecycle`,
-  `test:reasoning`, `test:key-pool`, `test:skills-specialization`, `test:guild`,
-  `test:contract:plan`, `test:intake`, `test:release:local`, `test:models`,
-  `test:sessions` und `build:ui` sind auf dem Branch gelaufen; das Gate meldet
-  **378/378 PASS**. Wandzeiten stehen im Messblock, nicht als Momentaufnahme hier.
-- [x] **Doku-Wahrheit nachziehen.** 124 Module, 45 UI-Module, 8 Einstiege;
-  Release-Größen und Server-Anker stimmen wieder. Keine 107/43-Zahlen mehr.
-- [x] **Atomar pushen.** Der Integrationsbranch wurde mit einem Push
-  veröffentlicht (`0bfdd40`), ohne PR. Die damalige Behauptung „WIP-Backup und
-  die alten Feat-/Fix-Branches sind remote und lokal entfernt“ war falsch. Die
-  Refs sind erst durch den Clean State vom 08.12.2026 wirklich weg; der
-  geprüfte Bestand steht im Archiv.
-- [x] **Audit und Nachbesserung.** Drei unabhängige Audits; Findings zu
-  Session-Token, Hard-Delete, UI-Zustand, Testzahlen und Doku wurden behoben und
-  nachgeprüft. Der letzte Audit hatte keinen Code-Blocker mehr.
-
-## P0 — Gate-Budget: erledigt
-
-- [x] **Gate stabil, ohne Zufallsrot durch den Host.** Der schnelle Pool bleibt
-  unter 60 s. Die drei schweren Kerntests (`mission`, `releaseLocal`,
-  `progression`) laufen seit dem 08.12.2026 als **separierter** serieller
-  Block danach, ohne Wanduhr, aber mit denselben Erwartungen und im selben
-  Gate. Auf Windows/FX-6300: **378/378 PASS, 0 FAIL, 0 not_run**; Wandzeiten
-  und der separierte Anteil stehen ausschließlich im Messblock.
-- [x] **Gate-Erwartungen und Suitenliste synchron.** Neue Suiten bleiben nur
-  dann im Gate, wenn ihre Laufzeit belegt ist; `guild` (18 s),
-  `session-lifecycle` und `reasoning` laufen in der Tiefenabnahme.
-
-## Integrationsprüfung 08.12.2026 — kein offener Merge-Rest
-
-Auftrag: prüfen, ob remote oder lokal noch unintegrierte Arbeit liegt, und sie
-gegebenenfalls integrieren. Ergebnis: **nein.** Jeder Ref-Inhalt steht in
-`main`. Die Alt-Spitzen sind teils Vorsquash-Commits (`c861e93`, `fd3bbd8`,
-`3719a0c`), teils Vorfahren von `main` (`9187953`, `610b9ea`).
-
-- **Kein Merge.** `git merge-tree --write-tree main <ref>` endet für alle drei
-  lokalen Alt-Refs mit **Exit 1** und 143 / 34 / 53 Konfliktdateien; die Bäume
-  tragen Konfliktmarker. Ein Merge wäre konfliktbehaftet und würde alte Doku-
-  und Monolith-Stände zurückbringen, keine Integration.
-- **RPM-Fenster belegt.** `node factory/test/rpm-window.mjs` → Exit 0,
-  **12 PASS**: die Wartezeit kommt aus dem 60-s-Fenster, der Deckel endet mit
-  Grund. Der in P1 genannte Fehler „5-s-Warteversuch, dann Exit 3“ ist damit im
-  Code erledigt; der Wellenfall über 100 Aufrufe/Minute bleibt ohne eigenen
-  Test und in P1 offen.
-- **Clean State.** Auf GitHub existiert nur noch `main` (`de12614`, per API
-  geprüft); sechs gemergte Branch-Refs und vier lokale Alt-Refs sind gelöscht.
-  Lokal bleiben `main`, der Arbeitsbranch dieser Sitzung und die Branches der
-  anderen Chats. Volle Tabelle, Belege und Löschliste stehen im Archiv:
-  [`MILESTONES.md`](MILESTONES.md), Nachtrag 2026-12-08.
+- [ ] **Tiefen-Gate (`npm run test:deep`, alle nativen Suiten) auf `main`
+  rot.** `prompt-plan` fällt an
+  `BASELINE_SHA256` (Exit 1, 10/1), `ui-errors` an transliterierten Umlauten
+  (Exit 1, 6/7); `responsive` prüft 15 Checks gegen `EXPECTED.responsive = 13`.
+  Abnahme: beide Suiten Exit 0, Sollwert = echte Zahl, `test:deep` grün.
+- [ ] **Registry-Floor zu niedrig.** `REGISTRY_MIN.deep = 85`, Ist 86
+  (`selectSuites({deep:true})`). Eine Tiefen-Suite darf verschwinden, ohne rot
+  zu werden. Abnahme: Floor = Ist plus Gleichheitsprobe im `gate-probe`.
+- [ ] **Patch-Crash und Parallelität.** `journal.json` wird nicht atomar
+  geschrieben, `rollbackJournal` nimmt kein Lock und prüft keinen Ist-Hash,
+  Temp-Reste überleben `SIGKILL`, es gibt keinen Zwei-Prozess-Test.
+- [ ] **S3-Vorbedingungen.** Keyless-Health fehlt (0 Treffer `health`/`probe`),
+  keylose Provider zählen einen synthetischen Leer-Key als Slot
+  (`providers.mjs:247`), `rebuildModelScores` läuft nur im Test, Recovery
+  schreibt keinen Score. Erst diese drei, dann S3.
+- [ ] **`safeEnv` bleibt Blacklist** (`factory-tool.mjs:122-131`):
+  `DATABASE_URL`, `FACTORY_*` und Proxy-Variablen erben in den Kindprozess.
+- [ ] **Skill-Injektion, Budget, Veto.** A2 (Injekt wird hinten angehängt und
+  zuerst gekürzt), A3 (Prompt-Budget default 0), A6 (`verdict:block` stoppt
+  nichts) sind offen; A1/A5 (Wirkungsnachweis) fehlen weiter.
+- [ ] **Skill-Eskalation.** `is_workstyle` und `agent_pattern_bias` fehlen;
+  `DrawerHost.jsx:268` liest ein Feld, das nie gesetzt wird.
+- [ ] **Pointer-Beleg Restore/Delete** fehlt. Die Logik ist da, aber
+  `deleteArchivedSession` hängt an `confirm` (`store.js:812`); ein Klick ohne
+  Dialog-Handler löscht nichts und belegt nichts.
+- [ ] **Windows-Runner-Enkel** bleibt offen (`verify.mjs:213-225` räumt nur bei
+  Timeout/Signal auf).
 
 ## P1 — Produkt offen
 
-- [ ] **S3: benannte Pools mit eigenem Gewicht je `(Pool, Modell)`.**
-  Heute gibt es keine benannten Pools mit eigenem Modellgewicht. Abnahme:
-  Schema, Router-Auswahl, API und ein deterministischer Test mit zwei Pools und
+- [ ] **S3: benannte Pools mit eigenem Gewicht je `(Pool, Modell)`.** Heute gibt
+  es keine benannten Pools mit eigenem Modellgewicht. Abnahme: Schema,
+  Router-Auswahl, API und ein deterministischer Test mit zwei Pools und
   unterschiedlichen Gewichten.
-- [ ] **`model_scores` zählt Provider-Versuche statt Job-Erfolge.**
-  Die Gilde liest daraus ihren Score, deshalb ist die Zahl heute keine
-  Job-Erfolgsquote. Erst die Zählung auf terminale Job-Ergebnisse umstellen,
-  danach Pool-UI und Kalibrierung darauf aufbauen.
-- [ ] **`prepareMissionRelease` blockiert den Event-Loop unter `missionLock`.**
-  `spawnSync('git', …)` läuft im Lock und kann mehrere 30-s-Timeouts
-  hintereinander blockieren, im `autonomous`-Modus inklusive `git push`.
-  Abnahme: Git-Aufruf aus dem Lock heraus oder asynchron mit Gesamtbudget; ein
-  Test belegt, dass der Lock während des Git-Laufs nicht den Event-Loop hält.
-- [ ] **RPM-Fenster bei legitimen Wellen über 100 Aufrufe/Minute.**
-  Nach einem 5-s-Warteversuch endet der Lauf mit Exit 3, obwohl das Fenster
-  60 s lang ist. Abnahme: eigener Test für eine Delegationswelle über 100
-  Aufrufe/Minute, die innerhalb des Fensters wartet statt abzubrechen.
+- [ ] **RPM-Fenster bei legitimen Wellen über 100 Aufrufe/Minute.** Die
+  Wartezeit selbst ist belegt (`rpm-window` 12/12, Fenster 60 s,
+  `keyWaitCapMs`), keine 5-s-Grenze mehr. Offen ist der Fall über **mehr als
+  ein** Fenster: pro `chat()` gibt es genau einen Warteversuch
+  (`llm.mjs:111,256,275-277`); danach endet der Lauf mit `keys_busy`/Exit 3.
+  Abnahme: Gesamtbudget statt eines Versuchs; Test mit 6 Jobs, cap 2, Fenster
+  2 s → alle `complete`.
 - [ ] **Embeddings und Vektorsuche fehlen.** Es gibt keine Embedding-Pipeline,
   keine Vektorsuche und kein Rerank. Nicht als erledigt markieren, solange nur
   Keyword- und Score-Routing existiert.
-- [ ] **Kein visueller Chromium-Nachweis.** UI-Build und DOM-Tests sind grün,
-  aber die Bühne, das Konfigurationsfenster und die mobilen Zustände wurden auf
-  diesem Host nicht im Browser gesehen. Chromium scheitert hier an
-  `libglib`; Abnahme bleibt ein echter Browserlauf mit Screenshot und
-  Interaktionsprotokoll.
-- [ ] **Crash- und Parallelitätsnachweise fehlen.** Kein Test killt den Prozess
-  per `SIGKILL` mitten im Rename und prüft die Journal-Reihenfolge; kein Test
-  startet zwei `apply`-Prozesse gleichzeitig auf demselben Root. Das Lock lehnt
-  den zweiten Lauf ab — mehr ist nicht belegt.
+- [ ] **Visueller Chromium-Nachweis nur teilweise.** Bühne und Live-Event-
+  Klassen sind per Screenshot belegt (`ui-event-proof.png`);
+  Konfigurationsfenster, mobile Zustände und Restore/Delete sind es nicht.
+  Chromium scheitert hier an `libglib`; Abnahme bleibt ein echter Browserlauf
+  mit Screenshot und Interaktionsprotokoll.
+- [ ] **Crash- und Parallelitätsnachweise fehlen.** Siehe P0; zusätzlich fehlt
+  der Zwei-Prozess-Test auf demselben Root.
 - [ ] **Skill-Live-Outjob nicht belegt.** Parser und Anwendung auf Fixtures sind
   getestet; `collectAgentSkillOutjobContext`, `buildSkillOutjobMessages` und
   `applyOutjobSkillResult` mit echtem Provider und echten Kosten fehlen als
   Live-Abnahme.
-- [ ] **Skill-Eskalation und Fehlermuster-Bias fehlen.** Der Altstand schmiedet
-  bei Stagnation/negativem XP Arbeitsweise-Skills (`is_workstyle`) und fuehrt
-  persistente `agent_pattern_bias`-Strafen samt Prompt-Injektion. Beides ist
-  bewusst nicht portiert und muss entweder als eigenes Paket kommen oder
-  ausdruecklich als „nicht gewollt“ gestrichen werden; es darf nicht aus dem
-  Dokument verschwinden.
 
-## P2 — Roadmap, ausdrücklich nicht beauftragt
+## In diesem Turn bemerkt, nicht erledigt
 
-- [ ] **Adaptive Compression und Embedding/Rerank** als zusammenhängender
-  Ausbau, erst nach Embedding-Pipeline und belastbarer Job-Erfolgsquote.
-- [ ] **Persistente Office-/Projektionsschicht** für Arbeitsstände, nicht nur
-  für laufende Jobs. Braucht ein eigenes Datenmodell und eine
-  Wiederherstellungsprobe.
-- [ ] **Echte Provider-Kalibrierung** der Gewichte und Reasoning-Stufen. Bis
-  dahin bleiben Stub- und Heuristik-Ergebnisse ausdrücklich keine
-  Qualitätsaussage über ein Modell.
+- [ ] **`MILESTONES.md` bleibt eine zweite Chronik.** Der Changelog ist jetzt
+  kanonisch; das Tiefenarchiv ist eingefroren und verlinkt, aber nicht
+  migriert. Eine Migration würde die historischen Abschnitte und ihre
+  Prüfsummen-Belege berühren — eigener Auftrag, nicht nebenbei.
+- [ ] **`docs/audits/testkette/ci-blocker.md` beschreibt einen gestrichenen
+  Pfad.** Das Audit vom 07.12. bleibt als historischer Beleg stehen; es sagt
+  aber nicht, dass CI inzwischen bewusst gestrichen ist. Entweder als
+  historisch markieren oder in `docs/audits/status/` überführen.
+- [ ] **Der Banner-Check deckt die neuen Bilder nicht.** `docs/banners/build.mjs
+  --check` prüft Hero, Kapitel-SVGs und Charakterbanner; `faq.jpg` und
+  `beweis.jpg` sind nur per README-Referenz vorhanden und werden nicht auf
+  Existenz geprüft.
+- [ ] **Voller `npm test`-Lauf fehlt für diesen Stand.** In diesem Turn lief nur
+  `npm run test:docs`; `npm test`, `test:deep` und Provider-Pfade sind nicht
+  erneut gefahren. Das Tiefen-Gate ist ohnehin rot (siehe P0). Docker ist
+  optional und kein Abnahmekriterium: `npm test` und `test:deep` überspringen
+  Containerfälle bewusst mit `SKIP`.
+- [ ] **`MILESTONES.md`-Kopf nennt das Dokument „retrospektive Roadmap“.** Die
+  Roadmap ist jetzt `docs/ROADMAP.md`; der Kopf muss noch auf „Tiefenarchiv“
+  umgestellt werden, ohne die historischen Abschnitte anzufassen.
+- [ ] **`package.json` und Lockfile tragen jetzt `0.0.10`.** Der Sprung von
+  `0.2.0` ist eine Angleichung an die dokumentierte Versionslinie, keine
+  veröffentlichte Version. Wer `0.2.0` erwartet hat, findet sie nirgends im
+  Changelog — das ist Absicht, aber es ist eine sichtbare Änderung.
 
 ## Arbeitsregeln für diesen Stand
 
 - Kein Haken ohne Lauf. Ein Build ist kein Browserbeweis, ein Stub kein
   Providerbeweis, ein Exit 0 kein Nachweis für ungetestete Pfade.
+- Docker ist optional. Kein Gate, keine Etappe und kein Punkt dieser Liste
+  verlangt einen Containerlauf; ohne Daemon bleibt die Abnahme `SKIP`.
 - Keine erfundene Aktivität in der UI. Was leer ist, bleibt leer.
 - Keine Secrets in Commits, Logs oder Markdown. NVIDIA-Zugänge bleiben in
   `.agents` beziehungsweise der lokalen Umgebung.
+- Erledigtes wandert im selben Turn nach `CHANGELOG.md`; hier bleibt kein `[x]`.
 - Kein `git commit`/`push` ohne vorherige Prüfung; Identität immer
   `VANNON091118 <vannon.fs1993@gmail.com>`, Body ausführlich, ohne
   `Generated`, `Co-Authored-By` oder Emoji.
-
-## WIP: Runtime-Auftrag (Capability, Contracts, Handoff, Messung)
-
-- [x] **Strukturierter Handoff (2026-12-08).** `buildHandoff`/`renderHandoff`/
-  `delegationHandoff` in `factory/lib/orchestrator/manager.mjs`;
-  `delegationReport` ist nur noch Renderer. Envelope trägt Status, Exit,
-  Contract-Version, `resultRef`, Evidenz, `clipped`, `omitted`; Event
-  `handoff.prepared` mit Mission-Korrelation. Tests in `factory/test/mission.mjs`
-  (36 Prüfungen, Sollwert in `suites.mjs`, `nativeSum` 1819).
-- [x] **Capability-Resolver (2026-12-08).** `resolveCapabilities` in
-  `factory/lib/tools/defs.mjs` liefert Rolle/Phase/Contract → sortierte
-  Tool-Menge; `toolDefsFor(role, {contract})` filtert den Prompt, `execTool`
-  prüft dieselbe Menge nach den Rollen-Guards und wirft `capability_denied`.
-  Phase aus `contract.phase`/`status`; Version läuft als Feld durch. Events
-  `capability.resolved` (Modellaufruf) und `capability.denied` (Sperre).
-  Tests: `factory/test/tool-calls.mjs`, 40 PASS-Zeilen.
-- [x] **Projekt-Contracts / JSON-Schema (2026-12-08).** `factory/lib/domain/project-contract.mjs`
-  findet `<workspace>/contracts/project.contract.json`, parst `schemaVersion`
-  und validiert gegen versionierte JSON-Schemas (v1/v2) ohne neue Dependency.
-  `orchestrator.mjs` liest keinen festen Pfad mehr; der Factory-Katalog ist nur
-  Fallback. `contract_resolve` nennt Quelle, Schema-Version und Fallback;
-  unbekannte Version, unbekanntes Schema und ungültige Daten sind getestete
-  Fehler. Fixtures: `factory/test/fixtures/contracts/project-a|project-b`;
-  `test:contract:plan` 36/36.
-- [x] **Parallele Reads (2026-12-08).** `factory/lib/llm/tool-calls.mjs` bündelt
-  unabhängige Reads, schreibt Ergebnisse in Call-Reihenfolge zurück und lässt
-  einen Read-Fehler die anderen nicht verlieren; Writes/Seiteneffekte sind eine
-  serielle Barriere. `test:tool-calls` 40 PASS-Zeilen.
-- [x] **Zeitmessung je Stufe (2026-12-08).** `emitStage` in
-  `lib/events/emit.mjs` schreibt `stage.timing` (job-/session-korreliert) für
-  `queue_wait`, `prompt_build`, `provider_call`, `tool`, `handoff`,
-  `contract_resolve`, `validation`. Benchmark `npm run benchmark:prompt`
-  (Prompt-Bytes/Aufbauzeit voll vs. gefiltert, N=500) und
-  `--events <db>` für die Stufen-Tabelle. Test: `tool-calls.mjs` (39 Zeilen).
-  Vollbeleg: `npm run benchmark:stages -- --db <pfad>` fährt einen echten Job
-  (pump/runJob, fetch-Stub am `chat()`-Aufrufpunkt). Lauf 2026-12-08: Job
-  `complete`/exit 0, alle sieben Stufen mit Events, Stufen-Tabelle aus dem
-  SSE/Replay-Pfad (`trace.stream`), Test `factory/test/stage-runtime.mjs`.
-- [x] **UI-Event-Klassen und L4-Pipeline (2026-12-08).** `stage.timing`,
-  `capability.resolved`, `capability.denied`, `handoff.prepared` und
-  `validation` sind eigene Klassen in `factory/ui/scheduler.js` und haben
-  unterscheidbare Choreografien; `validation` wird aus der Stage abgeleitet.
-  Der Standard-Leitstand `l4-boot.js` nutzt denselben Scheduler, filtert
-  `event.replay` und hat eigene CSS-Effekte in `theme-l4.css`. Der
-  Trace-Panel rendert `data-event-id`, damit `trace_highlight` den echten
-  Ereigniszeilen folgt. Scheduler-Test 13 PASS-Zeilen, inklusive
-  L4-Pipeline-Marker; Browser-Beleg: `ui-event-proof.png` mit
-  `l4-trace-highlight` an einer Live-Zeile.
-- [x] **Reallauf-Benchmark 20+20 (2026-12-08).** `factory/benchmark-live.mjs`
-  fährt je 20 gültige Läufe gegen echten Daemon/Provider, identischer Auftrag
-  und Limits, Altstand `3aa68d5` über `--root`. Neu: 20/20 `complete`, alle
-  sieben Stufen, SSE/Replay bis `job.end`; Basis: 24 Versuche, 23 `complete`,
-  erster `waiting`-Versuch ausgewiesen. Rohlogs:
-  `factory/benchmarks/live-2026-12-08-final/{new,base,base-attempts}.jsonl`.
-  Median neu 28.431,5 ms / 11.525,5 Tokens gegen Basis 37.052,5 ms /
-  13.092 Tokens; **beide 95%-CIs enthalten 0** (−2.510…19.255 ms;
-  −853…13.728 Tokens) — End-to-End also ausdrücklich **nicht belegt**.
-  Deterministisch belegt: `benchmark:prompt --role editor` 2.100 → 1.512 Bytes
-  (−28,0 %, N=500); `--role team-lead --baseline <3aa68d5>` 6.770 → 5.610
-  Bytes (−17,1 %). Die Aufbauzeit liegt bei `team-lead` mit 1,3 % innerhalb
-  des Rauschens und wird nicht als Verbesserung behauptet. Der frühere
-  5-Lauf-Vergleich ist
-  ersetzt, nicht umgedeutet.

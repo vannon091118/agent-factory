@@ -1,0 +1,109 @@
+# ROADMAP
+
+Das Zielbild und der Weg dorthin. Keine Aufgabenliste — die steht in
+[`todo.md`](../todo.md). Keine Historie — die steht im
+[`CHANGELOG.md`](../CHANGELOG.md). Diese Datei beantwortet drei Fragen: Wohin
+geht es, in welchen Etappen, und was ist ausdrücklich nicht Teil davon.
+
+Grafische Kurzfassung: [`docs/story/roadmap.svg`](story/roadmap.svg)
+
+## Zielbild
+
+FACTORY ist eine lokale Laufzeit, in der Agentenarbeit **nachweisbar** wird:
+Ein Auftrag wird angenommen, zerlegt, delegiert, ausgeführt, geprüft und gegen
+eine Abnahmebedingung entschieden. Der Betreiber gibt Ziel, Scope und Abnahme
+vor; die Runtime hält Zustände, Rechte, Contracts, Evidenz und Kosten fest.
+
+Das Zielbild ist erreicht, wenn:
+
+- kein Abschluss ohne Contract, Evidenz und offene Kindjobs gültig ist,
+- jede Änderung über einen nachvollziehbaren, wiederholbaren Pfad läuft,
+- Routing und Gewichte aus tatsächlichen Job-Ergebnissen abgeleitet sind,
+- ein Ausfall (Provider, Key, Prozess, Absturz) den Lauf dokumentiert und
+  fortsetzbar macht, statt ihn zu verschweigen,
+- die Dokumentation den Baum beschreibt, statt ihn zu besingen,
+- und ein neuer Betreiber in wenigen Minuten einen laufenden Leitstand hat,
+  ohne ein Handbuch zu studieren.
+
+## Etappen
+
+Die Reihenfolge ist Abhängigkeit, nicht Geschmack. Eine Etappe ist fertig, wenn
+ihre Abnahme läuft — nicht, wenn der Text geschrieben ist.
+
+| Etappe | Inhalt | Abnahme |
+|---|---|---|
+| **E0 · Doku-Kanon** | README als Einstieg, Systembeschreibung, Roadmap, Todo/Changelog getrennt, Architektur zuletzt | `npm run test:docs` grün; `todo.md` ohne Haken; Changelog ≤ 300 Zeilen |
+| **E1 · Tiefen-Gate grün** | `prompt-plan`, `ui-errors`, `responsive`-Sollwert und Registry-Floor reparieren | `npm run test:deep` Exit 0; Floor = Ist |
+| **E2 · Crash- und Parallelfestigkeit** | atomares Journal, Lock und Ist-Hash beim Rollback, Zwei-Prozess-Test | reproduzierbarer Kill-/Parallelfall ohne Restzustand |
+| **E3 · Pools und Vektoren** | benannte Pools mit eigenem Gewicht je `(Pool, Modell)`, Embedding-Pipeline, Vektorsuche, Rerank | deterministischer Zwei-Pool-Test; Suche mit belegtem Recall |
+| **E4 · Kalibrierung** | Gewichte und Reasoning-Stufen gegen echte Provider-Läufe kalibrieren | Messung mit Stichprobe und ausgewiesenem Konfidenzintervall |
+| **E5 · Arbeitsstände** | persistente Projektion für Arbeitsstände, adaptive Kompression | Wiederherstellungsprobe nach Neustart |
+
+E0 ist der aktuelle Anker. E1 ist der nächste Schritt, weil ein rotes
+Tiefen-Gate jede weitere Etappe zu einer Behauptung macht. Docker ist eine
+optionale Betriebsart: kein Gate und keine Etappen-Abnahme verlangt einen
+Containerlauf.
+
+## Scope
+
+### Drin
+
+- Lokaler Einzelplatzbetrieb mit SQLite und Loopback-Bindung.
+- Hierarchische Delegation mit persistierten Jobs, Contracts und Evidenz.
+- Adaptives Routing über mehrere Provider und getrennte Key-Pools.
+- Nachvollziehbare Struktur: Architektur-Anker, Zahlen-CSV, lokales Gate.
+- Docker als optionale Betriebsart; Containerfälle laufen nur auf ausdrückliche
+  Anforderung und sind kein Abnahmekriterium.
+- Eine Dokumentation, die den Ist-Zustand beschreibt und offene Arbeit ehrlich
+  als offen führt.
+
+### Draußen
+
+Diese Punkte sind bewusst nicht Teil der Roadmap. Sie kommen nicht „später
+automatisch“, sondern nur mit einem eigenen Auftrag und eigener Abnahme:
+
+- **SaaS und Mehrbenutzerbetrieb.** Die Runtime ist Einzelplatz; ein geteilter
+  Dienst braucht ein anderes Datenmodell, Auth und Betriebsmodell.
+- **Keine GitHub Actions und keine externe CI.** Auf dem Konto laufen keine Workflows.
+  Der lokale Lauf ist der Beleg; ein grüner Haken auf fremden Servern wäre ein
+  weiterer Status, kein Beweis.
+- **Modelltraining.** FACTORY routet und bewertet; es trainiert keine Modelle.
+- **Öffentliches Hosting.** Exponierte Bindings sind ein Betriebsfall mit
+  eigener Härtung, kein Standardzustand.
+- **Token-Streaming in die Oberfläche.** Der Jobfortschritt ist über Events und
+  Trace sichtbar; das reicht für die Arbeit.
+- **Universelle Shell für Modelljobs.** Rechte werden über Rollen und
+  Capabilities vergeben, nicht über gut formulierte Prompts.
+- **Automatische inhaltliche Wahrheitsprüfung.** Ein Contract prüft Struktur
+  und Pflichtfelder, nicht die Wahrheit jeder Aussage.
+
+## Versionshistorie
+
+Versionen sind Anker für abgeschlossene Pakete, keine Commit-Zähler. Die
+Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
+
+| Version | Etappe | Kurzfassung |
+|---|---|---|
+| `0.0.1` | Start | Prerelease vor der Serie, kein Gate |
+| `0.0.2` | Sessions | Archiv, Restore, Delete, Purge, Chatverlauf |
+| `0.0.3` | Freigaben | Terminal nur nach Grant, Contract-Anträge, Publish-Block |
+| `0.0.4` | Reasoning | Ledger, Stufe je Job, Overthinking-Strafe |
+| `0.0.5` | Key-Pool | mehrere Keys je Provider, Löschen, Overlay-Sperre |
+| `0.0.6` | Skills | Spezialisierungs-Kataloge, Telemetrie, Sanitizer |
+| `0.0.7` | Gilde | Modell-Identitäten, Team-Slots, XP, `/api/guild` |
+| `0.0.8` | Server | Routen modularisiert, kein Monolith |
+| `0.0.9` | Gate | Doku-Anker, Modulzahlen, Messblock |
+| `0.0.10` | Doku-Kanon | README-Einstieg, Systembeschreibung, Changelog, Roadmap, CSV, lokales Gate |
+| `0.0.10b` | Doku | Tiefen-Gate erklärt, Docker als optionale Abnahme |
+
+## Parallelität und Versions-Suffixe
+
+Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
+
+- Die Version bleibt der Anker: `x.y.zz`.
+- Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
+  `0.0.10`, `0.0.10b`, `0.0.10c`.
+- Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
+- Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
+  hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt
+  nicht für Ästhetik.
