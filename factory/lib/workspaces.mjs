@@ -294,6 +294,21 @@ export function removeWorkspace(name) {
   if (!current.some((entry) => entry.id === id)) {
     throw Object.assign(new Error('Workspace unbekannt'), { code: 'not_found' })
   }
+  // Eine Session bindet ihren Workspace beim Anlegen; enge Jobs erben ihn.
+  // Ein Registry-Eintrag darf deshalb nicht verschwinden, solange noch eine
+  // Session oder ein laufender/queued Job auf ihn zeigt. Sonst faellt der
+  // spaetere getWorkspace()-Lookup aus und der Job stirbt an der Bindung.
+  const boundSession = get('SELECT id FROM sessions WHERE workspace = ? LIMIT 1', id)
+  if (boundSession) {
+    throw conflict(`Workspace ${id} ist noch an Session ${boundSession.id} gebunden; erst Session loeschen`)
+  }
+  const activeJob = get(
+    "SELECT id FROM jobs WHERE workspace = ? AND state IN ('queued', 'running', 'waiting') LIMIT 1",
+    id,
+  )
+  if (activeJob) {
+    throw conflict(`Workspace ${id} wird noch von Job ${activeJob.id} verwendet; erst Job beenden`)
+  }
   const next = current.filter((entry) => entry.id !== id)
   run(
     `INSERT INTO meta(key, value) VALUES (?, ?)

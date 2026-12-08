@@ -144,10 +144,44 @@ ok('browse_rejects_relative_path', await rejects(() => browseWorkspaceDirectorie
 ok('browse_rejects_protected_path', await rejects(() => browseWorkspaceDirectories(path.join(ROOT, '.git')), /geschuetzter interner Pfad/))
 
 ok('env_entry_cannot_be_removed', throws(() => removeWorkspace('Env'), /Env-Workspaces/))
+
+// Eine Session bindet ihren Workspace; ein Registry-Loeschvorgang darf diese
+// Bindung nicht unterlaufen. Der Fall ist bewusst archived: auch ein spaeter
+// wiederhergestelltes Archiv braucht den Workspace noch.
+const { run } = await import('../lib/db.mjs')
+const now = new Date().toISOString()
+run(
+  `INSERT INTO sessions(id, name, project, state, workspace, created_at, updated_at)
+   VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  'session-workspace-guard', 'Workspace-Guard', 'factory', 'archived', 'Reg', now, now,
+)
+let sessionBlocked = null
+try { removeWorkspace('Reg') } catch (error) { sessionBlocked = error }
+ok('remove_blocked_by_session',
+  sessionBlocked?.code === 'conflict' && /Session/.test(sessionBlocked.message) && listWorkspaces().some((entry) => entry.id === 'Reg'),
+  sessionBlocked?.message || 'kein Fehler')
+run('DELETE FROM sessions WHERE id = ?', 'session-workspace-guard')
+
 ok('registry_entry_removed', removeWorkspace('Reg').removed === true && !listWorkspaces().some((entry) => entry.id === 'Reg'))
 ok('removed_folder_stays', fs.existsSync(regDir))
 ok('unknown_remove_rejected', throws(() => removeWorkspace('Unbekannt'), /unbekannt/))
 ok('registry_can_be_registered_again', registerWorkspace({ name: 'Reg', path: regDir, confirm: true }).id === 'Reg')
+
+// Ein noch nicht beendeter Job haelt den Workspace ebenfalls. Erst nach dem
+// terminalen Zustand darf der Eintrag verschwinden.
+run(
+  `INSERT INTO jobs(id, role, task, state, workspace, created_at)
+   VALUES (?, ?, ?, ?, ?, ?)`,
+  'job-workspace-guard', 'thinker', 'Workspace-Guard', 'queued', 'Reg', now,
+)
+let jobBlocked = null
+try { removeWorkspace('Reg') } catch (error) { jobBlocked = error }
+ok('remove_blocked_by_queued_job',
+  jobBlocked?.code === 'conflict' && /Job/.test(jobBlocked.message) && listWorkspaces().some((entry) => entry.id === 'Reg'),
+  jobBlocked?.message || 'kein Fehler')
+run("UPDATE jobs SET state = 'complete' WHERE id = ?", 'job-workspace-guard')
+ok('remove_after_job_terminal', removeWorkspace('Reg').removed === true)
+run('DELETE FROM jobs WHERE id = ?', 'job-workspace-guard')
 
 // Die Suite oeffnet die gemeinsame DB fuer die Registry. Erst schliessen, dann
 // Temp-Baum entfernen; unter Windows wuerde die offene SQLite-Datei sonst den
