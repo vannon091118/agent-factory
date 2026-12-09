@@ -18,11 +18,69 @@ der Gilden-Halle (`0.0.10n`) schließlich `0.0.10h`–`0.0.10f`, mit dem
 Werkzeug-Vorfilter (`0.0.10o`) dann `0.0.10i` und `0.0.10j`, mit dem
 Key-Pool-/Art-Director-Schnitt (`0.0.10p`) schließlich `0.0.10k`, mit dem
 GitHub-/Kontext-Schnitt (`0.0.11`) dann `0.0.10l`, mit den Werkberichten
-(`0.0.12`) schließlich `0.0.10m`. Die Einträge sind unverändert übernommen.
+(`0.0.12`) dann `0.0.10m`, mit der Bühne (`0.0.12b`) schließlich `0.0.10n`. Die
+Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.10n — 2026-12-08 — Gilden-Halle, Fähigkeits-Effekte, weniger Lärm
+
+**Der Anlass**
+
+Die Bühne war ruhig, aber nicht ruhig genug: sechs Namensschilder über sechs
+Gesichtern, fünf Knöpfe, vier Zähler, drei HUD-Karten — alles gleich laut. Und
+die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
+`0.0.10m` im Stylesheet standen.
+
+**Was gebaut ist**
+
+- **Bugfix Stufenübergang.** `.pn-node` hatte zwei `transition`-Zeilen. Die
+  zweite (`opacity`, `filter`) hat die erste mit `steps(28, end)` überschrieben —
+  der Übergang war nie aktiv. Jetzt steht die Zeile genau einmal, links und oben
+  laufen in 28 Mikroschritten über 900 ms.
+- **Figuren skalieren mit dem Schnitt.** `.pn-arena` ist ein Container; die
+  Gesichter nehmen `clamp(30px, 4,9cqw, 52px)`. Unter 760 px Bühnenbreite
+  verschwinden die Namensschilder und erscheinen nur für die gezeigte Figur —
+  ein Schild statt sechs, kein Stapel über einem 30-px-Gesicht.
+- **Kontext-Dim.** Zeigen oder Fokus setzt die anderen Figuren auf 45 % und
+  nimmt Plaketten, Kabel und Eigentümer zurück. Läuft ein Job, dunkelt der Raum
+  in 900 ms auf 86 % ab; die Figuren bekommen das Licht, nicht die Möbel.
+- **Gilden-Halle** (Knopf „Halle“ im Bühnenkopf): eigenes Fenster mit den vier
+  Perspektiven als Schattenriss. Ruhe = beinahe schwarz, Zeigen oder Auswahl =
+  Identitätsfarbe plus zweite Pose. Die Motive liegen als Freisteller unter
+  `/ui/guild-<figur>-<pose>.png` (Posen A und B, aus dem Manhwa-Kit und
+  derselben Figurensprache neu gezeichnet); das farbige Porträt steht als
+  Aktenbild daneben. Rechts: Identität, Rolle, Level, EP, Zustand, Skills,
+  Belege, weiteres Team. Tastatur ←/→, `Esc` schließt. Kein erfundener Cast:
+  nur die vier Figuren mit eigenem Motiv stehen an der Wand, alles andere ist
+  Register.
+- **Fähigkeits-Effekte auf der Bühne.** Neue SVG-Ebene `.pn-fx`:
+  Stufe 1 setzt die Form des Skills (`auraShape`) an den Anker der Figur, die
+  ihn aktiviert hat. Stufe 2 ergänzt Partikelorbit und zweiten Ring. Eine Fusion
+  (Secret Power) nimmt Farbe A und Form B, verdoppelt die Partikel und legt
+  einen Gravitationsring darunter. Farben, Formen und Dauer kommen aus
+  `animationSpec`; ohne Aktivierung bleibt die Bühne ruhig.
+- **Leiserer Bühnenkopf.** Unter 1220 px treten die vier Zustell-Zähler und der
+  Zustandshinweis zurück; sie sind Zusatzinfo, nicht Bühne.
+
+**Beleg**
+
+- `npm run build:ui` Exit 0 (611,8 kB / 155,9 kB gzip).
+- `npm test` grün, inklusive PNG-Manifest für die acht Gilden-Motive.
+- Sichtabnahme: `artifacts/ui-review/71-desktop-before-halle.png`,
+  `76-halle-v5.png` bis `83-halle-1440.png` (Halle bei 1440 und 1024 px,
+  Auswahl, Mitgliedsakte), `80-skill-fx.png` (Effekte Stufe 2 und Fusion),
+  `85-stage-final.png` (Bühne ohne Schilderstapel).
+- Die Klicks der Abnahme liefen über das DOM: der Vorschau-Tab nimmt echte
+  Zeiger- und Tastaturereignisse unregelmäßig an, wenn er nicht sichtbar ist.
+  Die Handler selbst sind geprüft (synthetisches `Escape` schließt, `←/→`
+  wechseln die Figur, ein Öffnen lädt die Gilde genau einmal).
+- Die Effekte liefen im Beleg mit einer echten, aber gealterten Aktivierung:
+  dafür war die 28-s-Grenze kurzzeitig hochgesetzt und danach zurückgenommen.
+  Im Normalbetrieb erscheint ein Effekt nur innerhalb von 28 s nach der
+  Aktivierung.
 
 ## 0.0.10 — 2026-12-08 — Doku-Kanon und Zahlen-CSV
 
