@@ -38,6 +38,11 @@ Verdichtung nachvollziehbar gespeichert wurde.
   Commit und offene PRs. `POST .../sync` ist der einzige schreibende
   Remote-Aufruf. `POST .../pulls` öffnet einen PR; Merge und Branch-Löschung
   sind nicht Teil des Konnektors.
+- **GitHub-Drawer als Arbeitsblatt:** Kontozeile mit OAuth- und gh-Status,
+  automatisch geladene Branch-Tabelle mit ahead/behind, Risiko und PR,
+  offene PRs mit Titel und Zielbranch, Worktrees/Vertrauen in einem
+  eingeklappten Bereich, QA-Plan mit sichtbarem Modellverdikt. PR-Titel
+  kommen aus einem Inline-Formular statt aus `window.prompt`.
 - **Optionale Git-QA:** `factory/lib/github/integration.mjs` plant höchstens
   drei Branches pro Welle, prüft Konflikte mit `git merge-tree` und arbeitet
   nur in Wegwerf-Worktrees. Ohne `factory_trusted=1` bleibt es beim Plan. Mit

@@ -90,9 +90,10 @@ Die sechs Regeln im Detail, inklusive Patchen, Kontextbudget und Skill-Lernen, s
 ## GitHub und die optionale Git-QA
 
 Der GitHub-Drawer verbindet per OAuth oder übernimmt eine lokale `gh`-Anmeldung.
-Danach zeigt er Branches mit ahead/behind, Diff-Dateien, Löschungen, letztem
-Commit und offenen PRs. Ein PR lässt sich aus der Übersicht öffnen; der
-Konnektor merged nicht und löscht keine Branches.
+Danach lädt er die Branch-Tabelle automatisch: ahead/behind, Diff-Dateien,
+Löschungen, letzter Commit und offene PRs mit Titel. Worktrees und Vertrauen
+liegen in einem eingeklappten Bereich; ein PR lässt sich aus der Übersicht
+öffnen. Der Konnektor merged nicht und löscht keine Branches.
 
 Die Git-QA-Pipeline ist **opt-in pro Repository**. Ohne „GitHub der Factory
 anvertrauen“ entsteht nur ein lesbarer Plan. Mit Opt-in prüft sie höchstens drei

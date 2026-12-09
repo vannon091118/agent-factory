@@ -199,7 +199,10 @@ Werte nicht nach: Topbar, Routing-Buehne und RoutesPanel lesen den Snapshot.
 `git fetch --prune origin`; nur `POST .../pulls` spricht die GitHub-PR-API an.
 Die Übersicht nennt pro Branch ahead/behind, geänderte und gelöschte Dateien,
 Konfliktstatus, letzten Commit und offenen PR. Ein lokaler Branch ohne
-`origin`-Gegenstück bleibt sichtbar, ist aber kein Pipeline-Material.
+`origin`-Gegenstück bleibt sichtbar, ist aber kein Pipeline-Material. Der
+L4-Drawer (`web/GithubPanel.jsx`, `ui/github.js`) lädt diese Übersicht beim
+Öffnen, trennt Konto, Repository, Branch-Tabelle, offene PRs und QA-Verdikt
+und öffnet PR-Titel in einem Inline-Formular statt in `window.prompt`.
 
 Die Pipeline in `lib/github/integration.mjs` ist pro Repository opt-in
 (`github_repos.factory_trusted`). Ohne Opt-in wird nur geplant. Mit Opt-in
