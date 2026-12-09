@@ -135,7 +135,7 @@ export const EXPECTED = {
   // Nachtrag 07.12.2026: Suiten, die bisher nur ueber ein npm-Skript erreichbar
   // waren. Jede Zahl ist die gezaehlte Zahl der `^PASS `-Zeilen des Laufs
   // (Fusszeile zaehlt mit, so zaehlt `verify.mjs`), nicht geschaetzt.
-  identities: 25,
+  identities: 27,
   // Legacy-Team: stabile Identitaet, Modellwechsel, Jobbindung, Retirement-Schutz.
   legacyTeam: 18,
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
@@ -165,7 +165,7 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-  // 09.12.2026: 18 Gate-Suiten, 84 Tiefen-Teile, 2059 native Checks (ohne Docker
+  // 09.12.2026: 18 Gate-Suiten, 84 Tiefen-Teile, 2061 native Checks (ohne Docker
   // und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
   // B3: fuenf Eskalationspruefungen in `mission` (Job-Idempotenz, leerer
   // Auftrag, leerer Bestand, einziger INSERT, kein Altname). B2: drei
@@ -178,7 +178,7 @@ export const EXPECTED = {
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 18, deep: 84, nativeSum: 2059 }
+export const REGISTRY_MIN = { gate: 18, deep: 84, nativeSum: 2061 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

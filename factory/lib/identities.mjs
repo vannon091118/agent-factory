@@ -1,9 +1,11 @@
 // Agenten-Identitaeten, Ton und Buehnen-Texte.
 //
 // Die Identitaet ist keine Prompt-Deko: Name, Ton und Idle-Satz liegen in
-// SQLite, damit Job-Abschluss, UI und Outjob dieselbe Quelle lesen. Daneben
-// steht ein CSV-Export (Seed: factory/identities.csv, Laufzeit:
-// factory/data/agent-identities.csv) — dieselbe Zeile, kein zweiter Zustand.
+// SQLite, damit Job-Abschluss, UI und Outjob dieselbe Quelle lesen. Die
+// Cast-Felder (Name, Ton, Akzent, Portraet, Perspektive) kommen aus
+// `factory/ui/cast.js`; diese Datei haelt nur die Prosa und die Persistenz.
+// Daneben steht ein CSV-Export (Seed: `factory/identities.csv`, erzeugt aus
+// derselben Quelle; Laufzeit: `factory/data/agent-identities.csv`).
 //
 // Der Pool ist gedeckelt (POOL_CAP). Die Kompression entdoppelt zuerst
 // deterministisch; der eine Outjob darf danach formulieren. Ein Outjob ohne
@@ -14,6 +16,7 @@ import path from 'node:path'
 import { all, get, run, tx } from './db.mjs'
 import { FACTORY_DIR, config, newId, nowIso } from './store.mjs'
 import { emitEvent } from './events/emit.mjs'
+import { CAST_ROLES, ROLE_CAST, SUPERSEDED_NAMES, canonicalRole, roleIdentity } from '../ui/cast.js'
 
 export const POOL_CAP = 100
 export const IDENTITY_KINDS = Object.freeze(['status', 'idle', 'stage'])
@@ -25,95 +28,93 @@ const DATA_DIR = process.env.FACTORY_DATA_DIR ? path.resolve(process.env.FACTORY
 const RUNTIME_CSV = path.join(DATA_DIR, 'agent-identities.csv')
 const MAX_LINE = 500
 
-// Die Besetzung. Die Namen kommen aus dem Charakterblatt; der Ton ist die
-// Stimme, die der Agent im Status-Dialog und im Idle-Satz traegt.
-export const DEFAULT_IDENTITIES = Object.freeze([
-  {
-    role: 'orchestrator', name: 'Kuro', tone: 'trocken',
+// Prosa je Rolle. Name und Ton stehen hier absichtlich NICHT: sie kommen aus
+// `roleIdentity()`. Diese Tabelle traegt nur, was die Figur in Ruhe und auf der
+// Buehne sagt. Alias-Zeilen behalten ihre eigene Laufzeithistorie.
+const IDENTITY_LINES = Object.freeze({
+  orchestrator: {
     idleLine: 'Die Buehne ist still. Ein guter Moment, um den naechsten Zug zu waehlen.',
-    stageText: 'Kuro tritt an die Kante der Buehne und mustert das Netz.',
+    stageText: 'Shinon tritt an die Kante der Buehne und mustert das Netz.',
   },
-  {
-    role: 'department-manager', name: 'Aoi', tone: 'bestimmt',
-    idleLine: 'Alles im Takt. Wenn du magst, plane ich den naechsten Schnitt.',
-    stageText: 'Aoi ordnet die Reihen, bevor der naechste Zug beginnt.',
-  },
-  {
-    role: 'team-lead', name: 'Ren', tone: 'knapp',
-    idleLine: 'Keine offenen Auftraege. Ich halte die Linie.',
-    stageText: 'Ren steht am Rand der Buehne und haelt die Linie.',
-  },
-  {
-    role: 'thinker', name: 'Sora', tone: 'neugierig',
-    idleLine: 'Ich sortiere noch einen Gedanken. Sag Bescheid, wenn du ihn brauchst.',
-    stageText: 'Sora zieht einen Faden durch das Netz und laesst ihn leuchten.',
-  },
-  {
-    role: 'atomizer', name: 'Mio', tone: 'schnell',
-    idleLine: 'Werkstuecke warten. Ich sortiere, bis du wieder da bist.',
-    stageText: 'Mio teilt ein Paket in handliche Stuecke und legt sie bereit.',
-  },
-  {
-    role: 'editor', name: 'Yui', tone: 'handwerklich',
-    idleLine: 'Die Werkbank ist aufgeraeumt. Der naechste Schnitt kann kommen.',
-    stageText: 'Yui setzt den letzten Schnitt und wischt die Spaehne von der Bank.',
-  },
-  {
-    role: 'crosscheck', name: 'Nao', tone: 'spoettisch',
-    idleLine: 'Ich habe nichts zu meckern. Das ist verdaechtig.',
-    stageText: 'Nao liest den Beleg zweimal und hebt eine Augenbraue.',
-  },
-  {
-    role: 'static-analyst', name: 'Hana', tone: 'ruhig',
-    idleLine: 'Die Messwerte sind ruhig. Ich behalte sie im Blick.',
-    stageText: 'Hana legt das Lineal an und misst, was alle anderen uebersehen.',
-  },
-  {
-    role: 'test-agent', name: 'Rin', tone: 'spielerisch',
-    idleLine: 'Kein Test laeuft gerade. Ich bin bereit fuer den naechsten.',
-    stageText: 'Rin klopft an den Pruefstand und wartet auf den ersten Lauf.',
-  },
-  {
-    role: 'main', name: 'Vannon', tone: 'handwerklich',
+  main: {
     idleLine: 'System ruht. Fehler und Vertraege halte ich im Blick.',
     stageText: 'Vannon prueft den Vertrag und wartet auf den naechsten kritischen Zug.',
   },
-  {
-    role: 'evil-twin', name: 'Lillith', tone: 'spoettisch',
+  editor: {
+    idleLine: 'Die Werkbank ist aufgeraeumt. Der naechste Schnitt kann kommen.',
+    stageText: 'Lhytaria setzt den letzten Schnitt und wischt die Spaehne von der Bank.',
+  },
+  'evil-twin': {
     idleLine: 'Ich pruefe gegen. Ton und Metrik sind meine Waffe.',
     stageText: 'Lillith liest den Beleg und dreht den Ton gegen die Metrik.',
   },
-  {
-    role: 'legacy-shinon', name: 'Shinon', tone: 'trocken',
-    idleLine: 'Ranglisten sind keine Meinungen. Zeig mir die Messwerte.',
-    stageText: 'Shinon legt die Rangliste auf den Tisch und markiert die erste Luege.',
-  },
-  {
-    role: 'legacy-vannon', name: 'Vannon', tone: 'handwerklich',
-    idleLine: 'Ein Vertrag ist erst fertig, wenn er ohne Ausrede gilt.',
-    stageText: 'Vannon zieht die Contract-Kante nach und prueft jede Ausnahme.',
-  },
-  {
-    role: 'legacy-lhytaria', name: 'Lhytaria', tone: 'bestimmt',
-    idleLine: 'Offjobs warten nicht. Sie bekommen ein Budget und einen Besitzer.',
-    stageText: 'Lhytaria teilt die Hintergrundarbeit auf und schliesst die offene Schleife.',
-  },
-  {
-    role: 'legacy-lillith', name: 'Lillith', tone: 'spoettisch',
-    idleLine: 'Sag den Satz. Ich drehe ihn gegen seine eigene Metrik.',
-    stageText: 'Lillith spiegelt die Behauptung und misst, was uebrig bleibt.',
-  },
-  {
-    role: 'legacy-jenova', name: 'Jenova', tone: 'trocken',
+  crosscheck: {
     idleLine: 'Zwei Aussagen sind noch kein Beweis. Zeig mir den Lauf.',
     stageText: 'Jenova liest zwei Spuren gegeneinander und sucht den Bruch.',
   },
-  {
-    role: 'art-director', name: 'Mira', tone: 'neugierig',
+  'department-manager': {
+    idleLine: 'Alles im Takt. Wenn du magst, plane ich den naechsten Schnitt.',
+    stageText: 'Aoi ordnet die Reihen, bevor der naechste Zug beginnt.',
+  },
+  'team-lead': {
+    idleLine: 'Keine offenen Auftraege. Ich halte die Linie.',
+    stageText: 'Ren steht am Rand der Buehne und haelt die Linie.',
+  },
+  thinker: {
+    idleLine: 'Ich sortiere noch einen Gedanken. Sag Bescheid, wenn du ihn brauchst.',
+    stageText: 'Sora zieht einen Faden durch das Netz und laesst ihn leuchten.',
+  },
+  atomizer: {
+    idleLine: 'Werkstuecke warten. Ich sortiere, bis du wieder da bist.',
+    stageText: 'Mio teilt ein Paket in handliche Stuecke und legt sie bereit.',
+  },
+  'static-analyst': {
+    idleLine: 'Die Messwerte sind ruhig. Ich behalte sie im Blick.',
+    stageText: 'Hana legt das Lineal an und misst, was alle anderen uebersehen.',
+  },
+  'test-agent': {
+    idleLine: 'Kein Test laeuft gerade. Ich bin bereit fuer den naechsten.',
+    stageText: 'Rin klopft an den Pruefstand und wartet auf den ersten Lauf.',
+  },
+  'art-director': {
     idleLine: 'Ich lese das Bild, nicht den Auftrag daneben. Zeig mir den Screenshot.',
     stageText: 'Mira legt das Bild auf die Buehne und sucht den ersten Bruch.',
   },
-])
+  'legacy-shinon': {
+    idleLine: 'Ranglisten sind keine Meinungen. Zeig mir die Messwerte.',
+    stageText: 'Shinon legt die Rangliste auf den Tisch und markiert die erste Luege.',
+  },
+  'legacy-vannon': {
+    idleLine: 'Ein Vertrag ist erst fertig, wenn er ohne Ausrede gilt.',
+    stageText: 'Vannon zieht die Contract-Kante nach und prueft jede Ausnahme.',
+  },
+  'legacy-lhytaria': {
+    idleLine: 'Offjobs warten nicht. Sie bekommen ein Budget und einen Besitzer.',
+    stageText: 'Lhytaria teilt die Hintergrundarbeit auf und schliesst die offene Schleife.',
+  },
+  'legacy-lillith': {
+    idleLine: 'Sag den Satz. Ich drehe ihn gegen seine eigene Metrik.',
+    stageText: 'Lillith spiegelt die Behauptung und misst, was uebrig bleibt.',
+  },
+  'legacy-jenova': {
+    idleLine: 'Zwei Aussagen sind noch kein Beweis. Zeig mir den Lauf.',
+    stageText: 'Jenova liest zwei Spuren gegeneinander und sucht den Bruch.',
+  },
+})
+
+// Die Besetzung. Name und Ton sind abgeleitet, nicht abgeschrieben: wer den
+// Cast aendert, aendert eine Zeile in `factory/ui/cast.js`.
+export const DEFAULT_IDENTITIES = Object.freeze(CAST_ROLES.map((role) => {
+  const identity = roleIdentity(role)
+  const lines = IDENTITY_LINES[role] || {}
+  return {
+    role,
+    name: identity.name,
+    tone: identity.tone,
+    idleLine: lines.idleLine || '',
+    stageText: lines.stageText || '',
+  }
+}))
 
 // Ton -> Status-Dialog. Der Satz traegt Name, Ergebnis und Folgetask; die
 // Formulierung ist die Stimme, nicht die Daten. Ohne Folgetask endet der Satz
@@ -182,7 +183,7 @@ function tokenSet(value) {
   return new Set(normalized(value).split(' ').filter(Boolean))
 }
 
-// Jaccard auf Woertern. 0.82 ist bewusst streng: "Kuro tritt vor" und "Kuro
+// Jaccard auf Woertern. 0.82 ist bewusst streng: "Shinon tritt vor" und "Shinon
 // tritt an die Kante" sind zwei Bilder, nicht zwei Kopien.
 function similarity(a, b) {
   const left = tokenSet(a)
@@ -352,15 +353,61 @@ function upsertIdentity(entry) {
   return clean
 }
 
+// Repariert einen bestehenden Datenbestand auf die Cast-Quelle: Name und Ton
+// werden ueberschrieben, Anzeigezeilen mit einem abgeloesten Namen (Kuro, Yui,
+// Nao) entfernt. Job- und Evidenzhistorie liegt nicht in `identity_lines` und
+// bleibt unangetastet.
+export function syncCastIdentities() {
+  ensureIdentityTables()
+  const repaired = []
+  tx(() => {
+    for (const role of CAST_ROLES) {
+      const identity = roleIdentity(role)
+      const lines = IDENTITY_LINES[role] || {}
+      const superseded = SUPERSEDED_NAMES[canonicalRole(role)] || []
+      const stale = (text) => superseded.some((name) => String(text || '').includes(name))
+      const current = get('SELECT * FROM agent_identities WHERE role = ?', role)
+      if (!current) {
+        upsertIdentity({
+          role,
+          name: identity.name,
+          tone: identity.tone,
+          idleLine: lines.idleLine || '',
+          stageText: lines.stageText || '',
+        })
+        repaired.push({ role, change: 'created' })
+        continue
+      }
+      const idle = stale(current.idle_line) ? (lines.idleLine || '') : current.idle_line
+      const stage = stale(current.stage_text) ? (lines.stageText || '') : current.stage_text
+      if (current.name !== identity.name || current.tone !== identity.tone
+        || idle !== current.idle_line || stage !== current.stage_text) {
+        run(
+          'UPDATE agent_identities SET name = ?, tone = ?, idle_line = ?, stage_text = ?, updated_at = ? WHERE role = ?',
+          identity.name, identity.tone, idle, stage, nowIso(), role,
+        )
+        repaired.push({ role, change: 'repaired' })
+      }
+      for (const name of superseded) {
+        const staleLines = all('SELECT id FROM identity_lines WHERE role = ? AND instr(text, ?) > 0', role, name)
+        for (const line of staleLines) run('DELETE FROM identity_lines WHERE id = ?', line.id)
+        if (staleLines.length) repaired.push({ role, change: 'lines', name, count: staleLines.length })
+      }
+    }
+  })
+  if (repaired.length) syncIdentityCsv()
+  return repaired
+}
+
 export function seedIdentities({ force = false } = {}) {
   ensureIdentityTables()
   const existing = get('SELECT COUNT(*) AS n FROM agent_identities')?.n || 0
-  if (existing > 0 && !force) return identitiesList()
-  const fromCsv = readIdentityCsv()
-  const seed = fromCsv.length ? fromCsv : DEFAULT_IDENTITIES
-  tx(() => {
-    for (const entry of seed) upsertIdentity(entry)
-  })
+  if (existing === 0 || force) {
+    tx(() => {
+      for (const entry of DEFAULT_IDENTITIES) upsertIdentity(entry)
+    })
+  }
+  syncCastIdentities()
   return identitiesList()
 }
 
@@ -381,10 +428,25 @@ export function updateIdentity(role, patch = {}) {
   ensureIdentityTables()
   const current = get('SELECT * FROM agent_identities WHERE role = ?', String(role || ''))
   if (!current) throw new Error(`Identitaet unbekannt: ${role}`)
+  // Name und Ton sind Teil des Casts, nicht ein Formularfeld. Ein zweiter Name
+  // in der Datenbank waere genau die Doppelwahrheit, die diese Quelle aufloest.
+  const cast = ROLE_CAST[canonicalRole(role)]
+  if (cast) {
+    if (patch.name !== undefined && cleanText(patch.name) !== cast.name) {
+      throw Object.assign(new Error(`Der Name ist Teil des Casts: ${role} heisst ${cast.name}.`), {
+        code: 'cast_locked', status: 409,
+      })
+    }
+    if (patch.tone !== undefined && cleanText(patch.tone) !== cast.tone) {
+      throw Object.assign(new Error(`Der Ton ist Teil des Casts: ${role} spricht ${cast.tone}.`), {
+        code: 'cast_locked', status: 409,
+      })
+    }
+  }
   const merged = {
     role: current.role,
-    name: patch.name !== undefined ? patch.name : current.name,
-    tone: patch.tone !== undefined ? patch.tone : current.tone,
+    name: cast ? cast.name : (patch.name !== undefined ? patch.name : current.name),
+    tone: cast ? cast.tone : (patch.tone !== undefined ? patch.tone : current.tone),
     idleLine: patch.idleLine !== undefined ? patch.idleLine : current.idle_line,
     stageText: patch.stageText !== undefined ? patch.stageText : current.stage_text,
   }

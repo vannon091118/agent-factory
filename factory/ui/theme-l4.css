@@ -1059,7 +1059,7 @@ html[data-performance="not"] #m-running.scheduler-counter-delta { animation: non
 .jr-profile p { margin: 5px 0 0; color: var(--muted); font: 500 11.5px/1.5 var(--sans); }
 .jr-profile-kicker { color: var(--faint); font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase; }
 
-/* Kuro · Lageplan: drei Schritte und eine ruhige Linie. */
+/* Shinon · Lageplan: drei Schritte und eine ruhige Linie. */
 .jr-route { display: flex; align-items: center; gap: 8px; margin: 9px 0 2px; }
 .jr-route-step { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 10.5px; white-space: nowrap; }
 .jr-route-step i {

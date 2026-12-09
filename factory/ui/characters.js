@@ -3,9 +3,9 @@
 // Knoten. Kein Math.random: derselbe Reload zeigt dieselbe Identitaet.
 import { accentFor, nameFor, portraitById, portraitSrc, slotFor } from '/ui/cast.js'
 
-// Monogramme, die aus dem Charakterblatt stammen: Kuro und Aoi behalten ihre
+// Monogramme, die aus dem Charakterblatt stammen: Shinon und Aoi behalten ihre
 // zwei Buchstaben, alle anderen Rollen nehmen die ersten zwei Zeichen.
-const GLYPH = { orchestrator: 'KR', 'department-manager': 'AO' }
+const GLYPH = { orchestrator: 'SH', 'department-manager': 'AO' }
 
 // `portraitId` kommt aus der Instanz-Zuweisung (cast.js assignPortraits).
 // Ohne Angabe traegt die Rolle ihr Standardgesicht; mit Angabe traegt die
@@ -15,7 +15,7 @@ export function identity(role, portraitId = null) {
   const compact = key.replace(/[^a-z0-9]/gi, '')
   return {
     role: key,
-    // Kuro und Aoi sind Namen, keine zweite Farbe. Alle anderen Rollen tragen
+    // Shinon und Aoi sind Namen, keine zweite Farbe. Alle anderen Rollen tragen
     // ihren eigenen Namen nur, wenn das Charakterblatt einen kennt.
     name: nameFor(key),
     glyph: GLYPH[key] || (compact.slice(0, 2) || '??').toUpperCase(),

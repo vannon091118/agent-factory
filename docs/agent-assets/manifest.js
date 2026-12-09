@@ -2,9 +2,28 @@
 // Produktion lesen dieselben Namen, Pfade und Rechtecke. Keine zweite Wahrheit
 // in CSS, JSX und Doku.
 //
-// Die fuenf Figuren sind redaktionelle Perspektiven, keine Runtime-Identitaeten
-// und keine Aliasnamen. Was ein Agent tun darf, entscheiden weiterhin
-// Rollenprofil, Capabilities und Job-Hierarchie.
+// Die fuenf Figuren sind der Kern-Cast aus `factory/ui/cast.js`. Name,
+// Perspektive und Akzent werden von dort gelesen, nicht hier abgeschrieben.
+// Was ein Agent tun darf, entscheiden weiterhin Rollenprofil, Capabilities und
+// Job-Hierarchie.
+import { CORE } from '../../factory/ui/cast.js'
+
+// Text unter dem Bild. Keine zweite Identitaet, nur die Buehnenzeile.
+const TAGLINE = Object.freeze({
+  shinon: 'Planung, Delegation, Überblick',
+  vannon: 'Richtung, Scope, Umsetzung',
+  lhytaria: 'Präzise Änderungen, Patch-Disziplin',
+  lillith: 'Adversariales Review, Risiko, Gegenprobe',
+  jenova: 'Unabhängiger Belegabgleich',
+})
+const PLATE = Object.freeze({
+  shinon: 'orchestrierung',
+  vannon: 'betreiber',
+  lhytaria: 'änderung',
+  lillith: 'gegenprobe',
+  jenova: 'beleg',
+})
+
 export const AGENT_ASSETS = Object.freeze({
   version: 1,
   generated: '2026-12-08',
@@ -19,49 +38,15 @@ export const AGENT_ASSETS = Object.freeze({
   sheets: Object.freeze({
     anim: Object.freeze({ cell: 160, columns: 4, rows: 2, gutter: 4, width: 660, height: 332 }),
   }),
-  agents: Object.freeze([
-    Object.freeze({
-      id: 'shinon',
-      name: 'Shinon',
-      perspective: 'Die Orchestratorin',
-      tagline: 'Planung, Delegation, Überblick',
-      accent: '#6ef7c8',
-      // Was auf der Buehne unter dem Bild steht. Kein Rollen-Alias, nur Text.
-      plate: 'orchestrierung',
-    }),
-    Object.freeze({
-      id: 'vannon',
-      name: 'Vannon',
-      perspective: 'Der Solo Developer',
-      tagline: 'Richtung, Scope, Umsetzung',
-      accent: '#ffae82',
-      plate: 'betreiber',
-    }),
-    Object.freeze({
-      id: 'lhytaria',
-      name: 'Lhytaria',
-      perspective: 'Die Edit-Expertin',
-      tagline: 'Präzise Änderungen, Patch-Disziplin',
-      accent: '#c29bff',
-      plate: 'änderung',
-    }),
-    Object.freeze({
-      id: 'lillith',
-      name: 'Lillith',
-      perspective: 'The Evil Rein',
-      tagline: 'Adversariales Review, Risiko, Gegenprobe',
-      accent: '#ff5cae',
-      plate: 'gegenprobe',
-    }),
-    Object.freeze({
-      id: 'jenova',
-      name: 'Jenova',
-      perspective: 'Die Zeugin mit zwei Blicken',
-      tagline: 'Unabhängiger Belegabgleich',
-      accent: '#78c8ff',
-      plate: 'beleg',
-    }),
-  ]),
+  agents: Object.freeze(CORE.map((entry) => Object.freeze({
+    id: entry.id,
+    name: entry.name,
+    perspective: entry.perspective,
+    tagline: TAGLINE[entry.id],
+    accent: entry.accent,
+    // Was auf der Buehne unter dem Bild steht. Kein Rollen-Alias, nur Text.
+    plate: PLATE[entry.id],
+  }))),
 })
 
 // Die sechs Zustaende sind die sechs Health-States der Runtime
