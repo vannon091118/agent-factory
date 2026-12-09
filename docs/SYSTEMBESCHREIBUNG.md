@@ -502,7 +502,7 @@ nur mit `--e2e` mit (`npm run test:deep:e2e`), Docker nie.
 Das Tiefen-Gate ist die **Abnahme für einen Release**, nicht der Befehl für
 jeden Zwischenstand: Es dauert länger, braucht Chromium für die UI-Teile und
 prüft die Registry-Untergrenze. Derzeit rot sind `prompt-plan` (Baseline-Hash),
-`ui-errors` (Umlaut-Transliteration) und `responsive` (Sollwert 13 gegen 15
+`ui-errors` (Umlaut-Transliteration) und `responsive` (Sollwert 9 gegen 8
 geschriebene Checks); die Belege und Abnahmebedingungen stehen in
 [`todo.md`](../todo.md).
 

@@ -14,12 +14,27 @@ Stand 2026-12-08: `0.0.1` bis `0.0.9` sind hier archiviert, weil der
 Changelog nach dem Merge die 300-Zeilen-Grenze überschritt. Beim UI-Overhaul
 (`0.0.10l`) sind zusätzlich `0.0.10b`–`0.0.10d` und die drei Nachträge vom
 08.12.2026 hierher gewandert, beim Bühnen-Fokus (`0.0.10m`) dann `0.0.10e`, mit
-der Gilden-Halle (`0.0.10n`) schließlich `0.0.10h`–`0.0.10f`.
+der Gilden-Halle (`0.0.10n`) schließlich `0.0.10h`–`0.0.10f`. Mit der
+Agenten-Matrix (`0.0.10o`) folgte `0.0.10i`.
 Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.10i — 2026-12-08 — Beweiskette und Registry-Wahrheit
+
+- **Gemessener Stand:** `test:deep` lief auf `cee3dd1d` mit 1784 PASS, 11 FAIL
+  und 26 not_run (Exit 1); auf dem Vor-`#73`-Baum `265b9a05` sind es 1769 PASS
+  bei denselben 11 Fehlern. `npm test` steht auf beiden Seiten 380/381 —
+  der eine Fehler ist `mission.release_ready`. `test:patches` 129 PASS,
+  `test:docs` 32 PASS.
+- **Registry entdoppelt:** `reasoning` stand zweimal in `EXPECTED` (18 und 6,
+  der letzte Wert gewann) und zweimal in `NATIVE_SUITES`. Jetzt ein Eintrag
+  mit Erwartung 18. Fuenf veraltete Erwartungen folgen dem gezaehlten Ist:
+  capabilities 38, intake 54, workspaceRegistry 36, controlPlaneE2e 14.
+- **Floor nachgezogen:** gate 11, deep 87, nativeSum 1906. Die CSV-Spalte
+  traegt dieselben Werte; kein Phantom-Fail mehr aus einer falschen Erwartung.
 
 ## 0.0.10 — 2026-12-08 — Doku-Kanon und Zahlen-CSV
 

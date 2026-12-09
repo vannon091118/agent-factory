@@ -5,17 +5,18 @@ welche Wahrheit besitzt, wann es geändert wird und welches Gate es prüft. Wer
 eine Aussage an zwei Stellen pflegt, hat bald zwei Wahrheiten — und die
 streiten sich dann vor Publikum.
 
-Pflichtreihenfolge: README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md → todo.md → CHANGELOG.md → docs/changelog/ARCHIV.md → docs/ARCHITEKTUR.md
+Pflichtreihenfolge: AGENTS.md → README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md → todo.md → CHANGELOG.md → docs/changelog/ARCHIV.md → docs/ARCHITEKTUR.md
 
 ## Pflichtdokumente
 
 | Dokument | Wahrheit | Wann ändern | Gate |
 |---|---|---|---|
+| [`AGENTS.md`](../AGENTS.md) | interne Regeln der Repo-Arbeit; kein Produktdokument, keine Runtime-Regel | bei Rollen-, Gate- oder Audit-Änderung | `docs-kanon.mjs` (Existenz, Verweis, lokale Links, Abschnittsverweise) |
 | [`README.md`](../README.md) | Einstieg, Geschichte, FAQ, erster Start | nur wenn sich der Einstieg ändert | `docs-kanon.mjs` (Budget, FAQ, keine Zahlen) |
 | [`docs/DOKU.md`](DOKU.md) | Pflichtreihenfolge, Besitz und Lebenszyklus | bei jeder neuen Doku | dieses Gate |
 | [`docs/SYSTEMBESCHREIBUNG.md`](SYSTEMBESCHREIBUNG.md) | Mechanik, Tests, Bugfixes, Betrieb | bei technischer Änderung | `docs-kanon.mjs` (Pflichtabschnitte) |
 | [`docs/ROADMAP.md`](ROADMAP.md) | Zielbild, Etappen, Scope, Versionslinie | bei Etappen- oder Scope-Änderung | `docs-kanon.mjs` (Abschnitte, Version) |
-| [`todo.md`](../todo.md) | ausschließlich offene Arbeit | jeder Turn | `docs-kanon.mjs` (kein `[x]`) |
+| [`todo.md`](../todo.md) | ausschließlich offene Arbeit | jeder Turn | `docs-kanon.mjs` (kein `[x]`, WIP-Anker) |
 | [`CHANGELOG.md`](../CHANGELOG.md) | abgeschlossene Arbeit je Version | je Version | `docs-kanon.mjs` (Cut, Version, Reihenfolge) |
 | [`docs/changelog/ARCHIV.md`](changelog/ARCHIV.md) | Changelog-Überlauf, persistent | beim Cut bei 300 Zeilen | `docs-kanon.mjs` (existiert, verlinkt) |
 | [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Anker, Zahlen) |
@@ -36,9 +37,11 @@ Pflichtreihenfolge: README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md
    Versionen unverändert nach `docs/changelog/ARCHIV.md`. Das Archiv ist
    persistent und wird nie gekürzt; der Changelog bleibt lesbar.
 4. **Versionen sind Anker.** Das Muster ist `x.y.zz`. Kollidieren zwei parallele
-   Arbeiten auf derselben Version, bekommt die spätere einen Suffix:
-   `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`. Der Suffix steht im Changelog und in der
-   Roadmap. Niemand renumeriert hinterher.
+   Arbeiten auf derselben Version, bekommt die spätere einen Suffix
+   (`0.0.10b`, `0.0.10c`, …). Die vollständige Kette bis zum letzten Anker
+   führt allein die Versionshistorie in
+   [`docs/ROADMAP.md`](ROADMAP.md); hier steht keine zweite Liste. Der Suffix
+   steht im Changelog und in der Roadmap. Niemand renumeriert hinterher.
 5. **Kein GitHub Actions.** Auf dem Konto laufen keine Workflows; es gibt keine
    CI-Datei und keine Aussage, die eine CI als Beleg behauptet. Der lokale
    Gate-Lauf ist der Nachweis.

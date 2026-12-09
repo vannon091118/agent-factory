@@ -1,8 +1,8 @@
 # FACTORY — offene Arbeit
 
-Stand: **08.12.2026**, Basis **`e142d54`** (Squash von PR #69), WIP bis
-**`0.0.10j`**. Der Doku-Kanon `0.0.10` liegt in diesem Stand; die
-Versionsdetails stehen im [`CHANGELOG.md`](CHANGELOG.md).
+Stand: **09.12.2026**, WIP bis **`0.0.10o`** (neuester Changelog-Anker;
+`npm run test:docs` prüft die Gleichheit). Der Doku-Kanon `0.0.10` liegt in
+diesem Stand; die Versionsdetails stehen im [`CHANGELOG.md`](CHANGELOG.md).
 
 Dieses Dokument enthält **ausschließlich offene Arbeit**. Erledigtes steht im
 [`CHANGELOG.md`](CHANGELOG.md); die ausführliche Vorgeschichte im
@@ -11,7 +11,8 @@ der [`docs/DOKU.md`](docs/DOKU.md). Das Zielbild und die Etappen stehen in der
 [`docs/ROADMAP.md`](docs/ROADMAP.md); P2 wird dort geführt und hier nicht
 dupliziert.
 
-Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
+Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`,
+Stand 08.12.2026, historisch):
 [`docs/audits/status/offene-arbeit-2026-12-08.md`](docs/audits/status/offene-arbeit-2026-12-08.md).
 
 ## P0 — Gate und Integration
@@ -19,11 +20,17 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
 - [ ] **Tiefen-Gate (`npm run test:deep`, alle nativen Suiten) auf `main`
   rot.** `prompt-plan` fällt an
   `BASELINE_SHA256` (Exit 1, 10/1), `ui-errors` an transliterierten Umlauten
-  (Exit 1, 6/7); `responsive` prüft 15 Checks gegen `EXPECTED.responsive = 13`.
-  Abnahme: beide Suiten Exit 0, Sollwert = echte Zahl, `test:deep` grün.
-- [ ] **Registry-Floor zu niedrig.** `REGISTRY_MIN.deep = 85`, Ist 86
-  (`selectSuites({deep:true})`). Eine Tiefen-Suite darf verschwinden, ohne rot
-  zu werden. Abnahme: Floor = Ist plus Gleichheitsprobe im `gate-probe`.
+  (Exit 1, 6/7); `responsive` schreibt 8 Checks gegen `EXPECTED.responsive = 9`.
+  Abnahme: alle drei Suiten Exit 0, Sollwert = echte Zahl, `test:deep` grün.
+- [ ] **Registry-Floor ohne Gleichheitsprobe.** `REGISTRY_MIN.deep` ist 86,
+  der Ist-Wert ebenfalls 86 (`selectSuites({deep:true})`). Der Wächter prüft
+  `deepParts < floor`: eine Suite kann nicht still verschwinden, aber der Floor
+  kann sinken, ohne dass ein Test rot wird. Abnahme: Floor = Ist plus
+  Gleichheitsprobe im `gate-probe`.
+- [ ] **`.agents/` ist nicht geschützt.** `AGENT_KEYS_FILE` löst auf
+  `.agents/…api-keys.txt` auf; `.gitignore` und der Release-Pfadschutz führen
+  den Pfad nicht. Abnahme: Pfad in `.gitignore`, im Release-Schutz und als
+  Sperrfall in `test:paths`, `npm test` grün.
 - [ ] **Patch-Crash und Parallelität.** `journal.json` wird nicht atomar
   geschrieben, `rollbackJournal` nimmt kein Lock und prüft keinen Ist-Hash,
   Temp-Reste überleben `SIGKILL`, es gibt keinen Zwei-Prozess-Test.
@@ -164,9 +171,6 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
   erneut gefahren. Das Tiefen-Gate ist ohnehin rot (siehe P0). Docker ist
   optional und kein Abnahmekriterium: `npm test` und `test:deep` überspringen
   Containerfälle bewusst mit `SKIP`.
-- [ ] **`MILESTONES.md`-Kopf nennt das Dokument „retrospektive Roadmap“.** Die
-  Roadmap ist jetzt `docs/ROADMAP.md`; der Kopf muss noch auf „Tiefenarchiv“
-  umgestellt werden, ohne die historischen Abschnitte anzufassen.
 - [ ] **`package.json` und Lockfile tragen jetzt `0.0.10`.** Der Sprung von
   `0.2.0` ist eine Angleichung an die dokumentierte Versionslinie, keine
   veröffentlichte Version. Wer `0.2.0` erwartet hat, findet sie nirgends im

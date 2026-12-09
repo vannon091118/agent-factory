@@ -29,6 +29,7 @@ const report = (name, faults, passDetail) => {
 }
 
 const PFLICHT = [
+  'AGENTS.md',
   'README.md',
   'docs/DOKU.md',
   'docs/SYSTEMBESCHREIBUNG.md',
@@ -40,7 +41,7 @@ const PFLICHT = [
   'docs/metrics/factory-metrics.csv',
 ]
 // Die Prosa-Dokumente, fuer die Links, CI-Aussagen und Versionsbezug gelten.
-const KANON = ['README.md', 'docs/DOKU.md', 'docs/SYSTEMBESCHREIBUNG.md', 'docs/ROADMAP.md', 'todo.md', 'CHANGELOG.md', 'docs/changelog/ARCHIV.md']
+const KANON = ['AGENTS.md', 'README.md', 'docs/DOKU.md', 'docs/SYSTEMBESCHREIBUNG.md', 'docs/ROADMAP.md', 'todo.md', 'CHANGELOG.md', 'docs/changelog/ARCHIV.md']
 // Ein Versionskopf ist ein Anker. Bindestrich statt Em-Dash macht ihn
 // unsichtbar — und damit jede Dublette und jede Reihenfolge gruen.
 const VERSION_HEAD = /^## (\d+\.\d+\.\d+[a-z]?) — (\d{4}-\d{2}-\d{2}|ohne Datum) — /gm
@@ -257,6 +258,28 @@ if (exists('docs/metrics/factory-metrics.csv')) {
   }
 }
 report('kanon.metrics_csv', csvFaults, `${csvRows} Kennzahlen, ${csvFaults.length ? '' : 'Spalten konsistent'}`)
+
+// --- 14. todo.md traegt den neuesten Versionsanker ----------------------
+// Der WIP-Kopf ist die Aussage, gegen die jeder Agent plant. Stand er noch
+// auf 0.0.10j, waehrend der Changelog 0.0.10n fuehrte, arbeitete der naechste
+// Agent gegen einen alten Stand. Der Kopf nennt den neuesten Anker; erfinden
+// darf er keinen.
+const todoHead = todo.split('\n').slice(0, 20).join('\n')
+const wip = /WIP bis[\s\S]{0,60}?`(\d+\.\d+\.\d+[a-z]?)`/.exec(todoHead)
+const todoAnchorFaults = []
+if (!wip) todoAnchorFaults.push('todo.md: Kopf ohne "WIP bis `x.y.zz`"')
+else if (newest && wip[1] !== newest) todoAnchorFaults.push(`todo.md nennt WIP ${wip[1]}, neuester Changelog-Anker ist ${newest}`)
+report('kanon.todo_anker', todoAnchorFaults, wip ? `WIP ${wip[1]} = Changelog` : '—')
+
+// --- 15. AGENTS.md verweist nur auf vorhandene Abschnitte ----------------
+// Die Datei ist ein Index mit \u00a7-Verweisen. Ein Verweis auf einen Abschnitt,
+// den es nicht gibt, schickt den naechsten Agenten ins Leere.
+const agentsText = exists('AGENTS.md') ? read('AGENTS.md') : ''
+const agentsHeadings = new Set([...agentsText.matchAll(/^## (\d+)\./gm)].map((match) => match[1]))
+const agentsRefs = [...new Set([...agentsText.matchAll(/\u00a7(\d+)/g)].map((match) => match[1]))]
+report('kanon.agents_abschnitte',
+  agentsRefs.filter((number) => !agentsHeadings.has(number)).map((number) => `AGENTS.md nennt \u00a7${number}, Abschnitt fehlt`),
+  `${agentsRefs.length} Abschnittsverweise`)
 
 if (failed) {
   console.error(`Doku-Kanon rot: ${failed} Pruefung(en). Die Dokumente widersprechen ihren Aufgaben.`)
