@@ -18,6 +18,27 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10p — 2026-12-09 — Identität, Floor, Prosa
+
+Die offenen Aufträge aus der Audit-Sammelakte sind abgearbeitet: Die Sperren
+greifen an der Wurzel, nicht am Sonderfall.
+
+- **Attribution:** `assertCleanAttribution` blockt `claude` und `freebuff`
+  zusätzlich zu `codebuff`, `co-authored-by` und `generated with`; drei
+  Testfälle in `releases.mjs` belegen das.
+- **Registry-Floor:** der `gate-probe` prüft Gate-Suiten, Tiefen-Teile und die
+  Summe der Erwartungen exakt gegen `REGISTRY_MIN`; Floor = Ist (86/1853).
+- **Prosa-Zahlen:** `docs-kanon.mjs` lehnt `EXPECTED.x = n` und
+  `REGISTRY_MIN.x = n` in `todo.md` und der Systembeschreibung ab; die Zahl
+  lebt in `suites.mjs`.
+- **`.agents`:** ganzes Verzeichnis in `.gitignore`, im Release-Diff und in
+  `PROTECTED_PATHS`; der Key-Pfad ist nicht mehr über einen Unterordner
+  erreichbar. Die zehn getrackten Laufzeitlogs bleiben offen.
+- **Audits:** A1 8.60, A2 9.20, A3 9.05, A4 8.55, A5 8.65, A6 9.25; kein
+  Blocker. Die Sammelakte steht unter `docs/audits/status/agents-2026-12-09.md`.
+
+Geprüft: `npm test` 376/376, `npm run test:docs` grün, `paths-guard` 19/19.
+
 ## 0.0.10o — 2026-12-09 — Agenten-Matrix
 
 Jeder Agent las eine andere Doku zuerst: `todo.md` führte `0.0.10j`, der
@@ -233,68 +254,3 @@ Punkte stehen im Phasenplan P2–P5 und in `todo.md`.
   Test-Temp-Wurzeln (4,5 MB) entfernt; alte Patch-Journale aus
   `.factory-patch/` gelöscht. Diese Pfade sind ignoriert und waren nie Teil des
   getrackten Baums.
-
-## 0.0.10j — 2026-12-08 — Adaptive Gilde, Relation Combo und Härtung
-
-**Adaptive Gilde und Relation Combo**
-
-- **Sitzplan statt Modellliste:** die Gilde startet mit 30 Personen (hart
-  gedeckelt bei 100), bis zu 12 davon bilden die Room-Mannschaft. Zusatzsitze
-  hängen an derselben Modell-/Provider-Wahrheit (`provider::model#n`), erben
-  aber eigene Rolle, Skills, XP und Kontext. Neue Modelle erweitern den Pool,
-  ohne bestehende Sitze umzubenennen.
-- **Messwert-Rangfolge:** neben XP, Router-Score, Verläßlichkeit und Frische
-  zählen gemessene Kompetenz (`agent_work_telemetry`), Kosten je Job und
-  bestätigte Fremdbefunde. Die Gewichte wachsen mit der Evidenzmenge und
-  liegen als `meta.guild_weights` offen; der Modell-Router bleibt unverändert.
-- **Auto- oder Handwahl:** `POST /api/guild/select` pinnt eine Persona je Rolle,
-  `null` gibt sie an die Automatik zurück. Die Automatik rotiert deterministisch
-  unter den besten vier Kandidaten, damit nicht Sitz 1 jede Messung bekommt.
-- **Relation Combo außerhalb der vier Slots:** `factory/lib/relation.mjs`
-  speichert belegbare Befunde (`relation_evidence`) je Prüfer, Maker und
-  Fehlerklasse. Fokus 0 = normal, ab 1 Export-Gegenprobe, ab 2 statische
-  Export-Analyse, ab 3 zwei Researcher plus Crosschecker. Phantom-Befunde
-  zählen nicht als bestätigt.
-- **Maker/Ticker/Marker und Kontext:** jeder terminale Turn schreibt
-  `agent_context_state` fort (Zusammenfassung, Lehren, Fokus, Schwelle,
-  Marker). Nach dem Turn entsteht Telemetrie sofort, nicht erst im Heartbeat.
-- **Editor-Rivalität:** genau zwei Editoren rivalisieren, gemessen aus
-  gepaarten Telemetrieläufen; die Paarung bleibt stabil und wechselt nur bei
-  echtem Vorsprung. Der Rivale steht im Prompt, nicht nur im Panel.
-- **API:** `/api/guild` gewichtet optional nach `role`/`taskDomain`,
-  `/api/guild/select` setzt Pins, `/api/relation?actorId=…` liefert Fokus,
-  Belege und Rivalität read-only.
-- **Tests:** `npm run test:relation` (28 Prüfungen) und die erweiterte
-  Gilden-Suite (36/36) belegen Sitzplan, Pin/Auto, Evidenz, Idempotenz,
-  Fokusformel, Marker, Kontext, Rivalität und Messwert-Rangfolge. Die
-  Doku-Anker und der Kanon sind nachgezogen.
-
-**Härtung: Contract-Findings, Token-Gate, UI-Handwahl**
-
-- **Kanonische Contract-Findings gelernt:** `problem`/`required_correction`
-  werden klassifiziert, `blockiert/wichtig/Hinweis` auf 4/3/1 gemappt, der Ort
-  `pfad:zeile` aus dem Problemtext gelesen und der geprüfte Job über
-  `reviewedJobId` auf die Maker-Persona aufgelöst. Ein bloßes `blockiert` ohne
-  Datei bleibt schwer, aber unbestätigt.
-- **Attribution ohne Raten:** `finding.role` ist kein Maker mehr; ein
-  Elternjob zählt nur, wenn er selbst eine Maker-Rolle hat. Der Teamlead erbt
-  keine Crosscheck-Befunde des Editors mehr.
-- **Gedächtnis ist untrusted:** Summary/Lehren laufen durch den
-  Prompt-Sanitizer, Statustoken werden verworfen, der Contract bleibt der
-  letzte Systemblock. Ein alter Turn kann den neuen Auftrag nicht mehr
-  überschreiben.
-- **Evidenz atomar:** `relation_evidence` + `agent_relation_stats` laufen in
-  einer Transaktion, `rejected` und `last_job_id` stehen in der Rohwahrheit;
-  doppeltes Finalisieren zählt keine Turns mehr.
-- **API-Gate geschlossen:** `/api/guild` und `/api/relation` verlangen das
-  Token auf exponierter Bindung; `stale_revision` ist 409, Rollen werden vor
-  dem Speichern getrimmt, `/api/relation` ohne `actorId` und `/api/intake`
-  ohne Session sind 400, Pin-Aktionen werden getract.
-- **UI-Handwahl:** Gilden-Panel mit Pin/Auto je Rolle, Fokus/Marker/Rivale,
-  ehrlichen Lade-/Fehlerzuständen, 12er-Teamgrenze und tastaturfähigen
-  Buttons; die Bühne zeigt nur das Team, nicht den 30er-Pool.
-- **Gate-Registry:** Gilde 36/36, Relation 31/31 (jetzt im Standardgate),
-  Reasoning 18 einmal registriert; `e2e` läuft mit eigenem Temp-Root und ohne
-  Host-Provider-Keys 80/80.
-- **Doku:** Architektur-Anker, Testmatrix, Audit 01 und das neue Phasen-Audit
-  02 sind nachgezogen.

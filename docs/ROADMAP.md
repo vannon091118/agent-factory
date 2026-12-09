@@ -108,6 +108,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10m` | Bühne zuerst | Fokus-Modus, Arena mit festem Schnittverhältnis, Plaketten-Bugfix, lesbarer Bühnen-Text |
 | `0.0.10n` | Gilde und Effekte | Gilden-Halle mit Schattenrissen und Posewechsel, Skill-Effekte Stufe 1/2 und Fusion, Kontext-Dim, Stufenübergang repariert |
 | `0.0.10o` | Doku | Agenten-Matrix als Index, WIP-Anker im Gate, keine zweite Versionsliste |
+| `0.0.10p` | Härtung | Attributionssperre, Floor-Gleichheitsprobe, Prosa-Zahlen-Gate, `.agents` gesperrt |
 
 ## Parallelität und Versions-Suffixe
 
@@ -115,7 +116,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt
