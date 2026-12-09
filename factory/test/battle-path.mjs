@@ -678,7 +678,50 @@ await check('runJob führt team_meeting über executeTeamMeetingJob aus (Pump)',
   assert.equal(executedBattleId, stored.id)
   assert.equal(stored.missionId, pumpStart.mission.id)
   assert.equal(mission.getMission(pumpStart.mission.id).stages.find((entry) => entry.stage === 'team-meeting').state, 'awaiting_approval')
-  await orch.shutdown()
+  // Der Pump bleibt fuer den Fehlerfall unten offen; dort wird dieselbe
+  // Instanz benutzt und erst am Ende geschlossen.
+})
+
+await check('Pump: Fehler im Team-Meeting-Handler laesst die Stage nicht running', async () => {
+  // Die 13:05-Variante: der Job scheitert, ohne dass der Battle-Executor
+  // markFailed erreicht. Der Job-Handler muss die Stage trotzdem auf failed
+  // setzen. Der Fehler wird ueber die vorhandene Testnaht ausgeloest; der
+  // Worker, der Queue-Weg und der DB-Zustand sind echt.
+  battleStore.configureBattleExecutor(async () => {
+    throw new Error('Battle-Ausfuehrung abgebrochen')
+  })
+  try {
+    run("UPDATE jobs SET state = 'cancelled' WHERE state IN ('queued', 'running')")
+    config.workers = 1
+    const failedStart = await mission.startMission({
+      goal: 'Refactor den Zombie-Pfad und starte ein Team-Meeting.',
+      sessionId: session.id,
+      catalog,
+      battle: true,
+      pins,
+    })
+    let row = null
+    for (let i = 0; i < 200; i += 1) {
+      row = get('SELECT state, exit, error FROM jobs WHERE id = ?', failedStart.job.id)
+      if (row && ['complete', 'failed'].includes(row.state)) break
+      await new Promise((resolve) => setTimeout(resolve, 10))
+    }
+    assert.equal(row?.state, 'failed')
+    assert.equal(row?.exit, 97)
+    const failedMission = mission.getMission(failedStart.mission.id)
+    assert.equal(failedMission.state, 'blocked')
+    assert.equal(failedMission.stage, 'team-meeting')
+    const stage = failedMission.stages.find((entry) => entry.stage === 'team-meeting')
+    assert.equal(stage.state, 'failed')
+    assert.match(String(stage.error), /Battle-Ausfuehrung abgebrochen/)
+    assert.equal(battleStore.battleForMission(failedStart.mission.id), null)
+    const trace = all("SELECT seq, type, data FROM events WHERE type IN ('battle.job.start','battle.job.error','battle.stage_error','job.end') ORDER BY seq")
+      .filter((event) => String(event.data).includes(failedStart.job.id))
+    assert.deepEqual(trace.map((event) => event.type), ['battle.job.start', 'battle.job.error', 'job.end'])
+  } finally {
+    battleStore.configureBattleExecutor(null)
+    await orch.shutdown()
+  }
 })
 
 console.log(failed ? `Battle-Pfad: ${failed} Pruefung(en) fehlgeschlagen.` : `Battle-Pfad: ${passed}/${passed} Pruefungen bestanden.`)

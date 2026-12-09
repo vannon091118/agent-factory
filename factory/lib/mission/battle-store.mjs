@@ -94,21 +94,36 @@ async function markAwaiting(battle, job) {
   })
 }
 
+// Der Fehler kann im Executor selbst oder davor entstehen (Import, Trace,
+// Testnaht). Beide Wege muessen dieselbe Endlage schreiben; sonst bleibt die
+// Stage nach einem Job-Fehler auf `running` — genau der 13:05-Zombie.
+// Die Operation ist idempotent: ein zweiter Aufruf meldet den Fehler nicht
+// erneut und ueberschreibt keine bereits getroffene Entscheidung.
 async function markFailed(missionId, job, error) {
-  if (!missionId) return
-  await withMissionLock(async () => {
+  if (!missionId) return false
+  return withMissionLock(async () => {
+    const stage = get(
+      "SELECT state FROM mission_stages WHERE mission_id = ? AND stage = 'team-meeting'",
+      missionId,
+    )
+    // awaiting_approval, approved, complete und vetoed sind Entscheidungen.
+    // Ein spaeter Fehler darf sie nicht nachtraeglich zu failed machen.
+    if (!stage || !['starting', 'running', 'failed'].includes(stage.state)) return false
     const at = nowIso()
     const text = String(error?.message || error || 'unbekannter Fehler').slice(0, 500)
     run(
       `UPDATE missions SET state = 'blocked', stage = 'team-meeting', stage_index = 0, stall_at = NULL, updated_at = ? WHERE id = ?`,
       at, missionId,
     )
-    run(
+    if (stage.state === 'failed') return true
+    const changed = run(
       `UPDATE mission_stages SET state = 'failed', job_id = COALESCE(job_id, ?), error = ?, updated_at = ?
-       WHERE mission_id = ? AND stage = 'team-meeting'`,
+       WHERE mission_id = ? AND stage = 'team-meeting' AND state IN ('starting', 'running')`,
       job?.id || null, text, at, missionId,
     )
+    if (!changed.changes) return false
     await reportStage(missionId, 'team-meeting', `Team-Meeting fehlgeschlagen: ${text}`, 'runtime', job?.id || null)
+    return true
   })
 }
 
@@ -160,6 +175,14 @@ export function configureBattleExecutor(fn) {
   battleExecutor = typeof fn === 'function' ? fn : executeTeamMeetingJob
 }
 
-export function executeConfiguredBattleJob(job, deps = {}) {
-  return battleExecutor(job, deps)
+export async function executeConfiguredBattleJob(job, deps = {}) {
+  try {
+    return await battleExecutor(job, deps)
+  } catch (error) {
+    // Diese Naht umschliesst auch einen Test- oder Importfehler, der den
+    // inneren catch von executeTeamMeetingJob nie erreicht. Die Stage darf
+    // nach einem Job-Fehler nicht auf running stehen bleiben.
+    await markFailed(missionIdOf(job), job, error)
+    throw error
+  }
 }
