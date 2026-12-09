@@ -1,20 +1,16 @@
 # FACTORY
 
-<p align="center">
-  <img src="docs/banners/hero.webp" alt="Agent Factory: Roboter arbeiten in einer warm beleuchteten Werkstatt zwischen Servern, Pflanzen und Hologrammen" width="100%">
-</p>
+<p align="center"><img src="docs/banners/hero.webp" alt="Agent Factory: Roboter arbeiten in einer warm beleuchteten Werkstatt zwischen Servern, Pflanzen und Hologrammen" width="100%"></p>
 
 <p align="center">
-  <strong>Agenten rein. Arbeit raus. Dazwischen: ein System, das jeden Schritt nachvollziehbar macht.</strong><br>
+  <strong>Ein Auftrag rein. Belege raus. Dazwischen: sieben Auftritte.</strong><br>
   <sub>Eine lokale Agenten-Runtime mit hierarchischer Delegation, persistentem Gedächtnis, adaptivem Modell-Routing und einem Leitstand, der den laufenden Betrieb sichtbar macht.</sub>
 </p>
 
 <details>
 <summary><strong>Kapitel 00 · Ein ganz normaler Morgen in der Stadt</strong></summary>
 
-<p align="center">
-  <img src="docs/story/agent-factory-city.webp" alt="Cozy Anime-Stadt bei Sonnenuntergang mit einer kleinen FACTORY-Werkstatt im lebendigen Stadtviertel" width="78%">
-</p>
+<p align="center"><img src="docs/story/agent-factory-city.webp" alt="Cozy Anime-Stadt bei Sonnenuntergang mit einer kleinen FACTORY-Werkstatt im lebendigen Stadtviertel" width="78%"></p>
 
 > Über den Dächern läuft die nächste große Zukunftsvision. Ein freundlicher Roboter verspricht, dass bald alles von selbst funktioniert.
 >
@@ -29,151 +25,126 @@
 </details>
 
 > [!IMPORTANT]
-> **FACTORY ist eine lokale Laufzeit für koordinierte Agentenarbeit.** Ein Auftrag wird angenommen, zerlegt, delegiert, ausgeführt, geprüft und anhand seiner Ergebnisse bewertet. Orchestrator, Manager und Spezialisten arbeiten nicht nur mit Rollenbeschreibungen: Werkzeugrechte, Job-Zustände, Contracts, Nachrichten, Routing-Entscheidungen und Evidenz werden durch die Runtime verwaltet.
+> **FACTORY ist eine lokale Laufzeit für koordinierte Agentenarbeit.** Ein Auftrag wird angenommen, zerlegt, delegiert, ausgeführt, geprüft und anhand seiner Ergebnisse bewertet. Werkzeugrechte, Job-Zustände, Contracts, Nachrichten, Routing-Entscheidungen und Evidenz gehören der Runtime, nicht dem Prompt.
 >
 > Standardadresse: `http://127.0.0.1:7717` · Persistenz: SQLite · Bedienung: Web-Leitstand, HTTP API und MCP über stdio.
 >
 > **Review-Agenten lesen zuerst die [Review Vector Matrix](0-REVIEW-VECTOR-MATRIX.md).** Sie ist der verbindliche Bewertungsmaßstab für jedes unabhängige Review. Einstieg für alle Agenten: [AGENTS.md](AGENTS.md).
 >
-> **Dieses README ist der Einstieg, nicht das Handbuch.** Mechanik und Tests stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md), Struktur in der [Architektur](docs/ARCHITEKTUR.md), Absicht in der [Roadmap](docs/ROADMAP.md), Zahlen in der [Zahlen-CSV](docs/metrics/factory-metrics.csv). Welches Dokument was besitzt, sagt der [Doku-Kanon](docs/DOKU.md).
+> **Dieses README ist die Bühne, nicht das Handbuch.** Mechanik und Tests stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md), Struktur in der [Architektur](docs/ARCHITEKTUR.md), Absicht in der [Roadmap](docs/ROADMAP.md), Zahlen in der [Zahlen-CSV](docs/metrics/factory-metrics.csv). Welches Dokument was besitzt, sagt der [Doku-Kanon](docs/DOKU.md).
 
-<p align="center">
-  <img src="docs/banners/characters/vannon.webp" alt="Vannon, Solo Developer. Menschlicher Betreiber, Richtung und Scope." width="100%">
-</p>
+## Die Bühne
 
-## Was FACTORY ist
+Fünf Bilder aus dem laufenden Leitstand, aufgenommen beim letzten Lauf. Keine Attrappen, keine nachträglich eingefügten Zahlen — der Stand der Version `0.0.12`, versioniert unter [docs/screenshots](docs/screenshots/README.md).
 
-FACTORY ist ein lokaler Agenten-Daemon mit hierarchischer Delegation und einem persistenten Betriebsmodell. Er verwaltet nicht bloß mehrere Chats. Er verwaltet Arbeit: Wer hat welchen Auftrag? Wer hat ihn delegiert? Welche Werkzeuge durfte der Agent benutzen? Welche Nachrichten sind angekommen? Was wurde verändert? Welche Prüfung ist tatsächlich gelaufen? Und worauf stützt sich der Abschluss?
+![Leitstand mit Bühne, Gilde, laufenden Vorgängen und Aktivität](docs/screenshots/v0.0.12/01-leitstand.png)
+*Der Leitstand am Morgen: Bühne, Gilde und was gerade läuft.*
 
-Der zentrale Unterschied liegt zwischen einer behaupteten Rolle und einer durchgesetzten Runtime-Regel. Ein Prompt kann einen Agenten bitten, nur zu lesen. Die Runtime kann ihm das Schreibwerkzeug entziehen. Ein Modell kann einen Job als erledigt bezeichnen. Die Runtime kann den Contract ablehnen, solange Kinder laufen oder Evidenz fehlt. Ein Retry kann einen neuen Versuch starten; er löscht nicht den alten Fehler aus der Historie.
+![Vorgangsliste mit Urteilen je Job](docs/screenshots/v0.0.12/02-vorgaenge.png)
+*Vorgänge mit Urteil — COMPLETE, BLOCKED, INVALID_CONTRACT, PARTIAL.*
 
-**Der Betreiber gibt Ziel und Abnahme vor. FACTORY organisiert den Arbeitsfluss und hält seine Zustände, Entscheidungen und Ergebnisse fest.**
+![Akte eines Jobs mit Contract, Capabilities und Auftrag](docs/screenshots/v0.0.12/03-akte.png)
+*Die Akte eines Jobs: Contract, Capabilities, Auftrag, Kontext.*
 
-> „Fertig“ ist ein Status, kein Beweis.
->
-> „Getestet“ braucht einen tatsächlichen Testlauf und dessen Ergebnis.
->
-> „Geändert“ braucht eine nachvollziehbare Änderung.
->
-> „Nicht möglich“ braucht einen Zustand und einen Grund, nicht bloß Funkstille.
+![Routing-Ansicht mit Pfad, Reward und Key-Pools](docs/screenshots/v0.0.12/04-routing.png)
+*Routing: Pfad, Reward, Endpoint und die Pools der Keys.*
 
-<p align="center">
-  <img src="docs/banners/characters/shinon.webp" alt="Shinon, Orchestratorin. Planung, Delegation und Überblick." width="100%">
-</p>
+![Ereignisstrom mit Zeitstempeln und Typen](docs/screenshots/v0.0.12/05-strom.png)
+*Der Strom: jedes Ereignis mit Zeitstempel und Typ.*
 
-## Ein Auftrag, sieben Stationen
+## Sieben Auftritte
 
-1. **Planung:** Auftrag, Zielzustand, Teilaufgaben und Abnahmekriterien werden strukturiert.
-2. **Plan-Review:** Ein unabhängiger Prüfschritt untersucht Annahmen, Abhängigkeiten und Lücken.
-3. **Implementierung:** Schreibberechtigte Agenten setzen freigegebene Änderungen um.
-4. **Review:** Änderungen und Ergebnisse werden gegen den Auftrag geprüft.
-5. **Härtung:** Findings werden bearbeitet und erneut geprüft.
-6. **Endabnahme:** Contracts, Tests und Evidenz entscheiden über den Missionszustand.
-7. **Release:** Git-Operationen laufen über den separaten Release-Service und brauchen die ausdrückliche Freigabe des Betreibers.
+*Die Bühne hat sieben Auftritte. Kein Stuhl bleibt leer, und keiner wird übersprungen.*
 
-Die konkrete Delegation kann tiefer oder breiter ausfallen. Die sieben Stationen beschreiben den Ablauf, keine künstliche Obergrenze für den Jobbaum.
+**Auftritt eins — die Planung.** *(Der Orchestrator klappt den Auftrag auf. Die Katze bleibt liegen.)* Der Auftrag wird zu Zielzustand, Teilaufgaben und Abnahmekriterien. Erst danach bewegt sich etwas.
 
-> **Szene 02 · Arbeitsteilung statt Agenten-Stau**
->
-> Der Orchestrator erkennt Abhängigkeiten, schneidet den Auftrag in sinnvolle Arbeit und delegiert an Manager. Die Manager verteilen weiter, bis Spezialisten konkrete, ausführbare Aufgaben haben.
->
-> „Wie viele Agenten brauchen wir?“
->
-> „Die, die der Auftrag sinnvoll beschäftigt. Nicht die, die auf einem Werbeplakat gut aussehen.“
+**Auftritt zwei — der Einwand.** *(Eine zweite Figur liest mit. Sie hat den Auftrag nicht geschrieben.)* Ein unabhängiger Prüfschritt sucht Annahmen, Abhängigkeiten und Lücken, bevor jemand Code anfasst.
 
-## Die Hausordnung, kurz
+**Auftritt drei — die Werkbank.** *(Licht über dem Editor. Wer nur lesen darf, tritt einen Schritt zurück.)* Schreibberechtigte Agenten setzen die freigegebenen Änderungen um. Die anderen prüfen, was daraus geworden ist.
 
-- **Lesen und Schreiben sind getrennte Rechte.** Researcher lesen, der Editor schreibt, der Test-Agent testet, Manager delegieren. Es gibt keine allgemeine Shell für Modelljobs.
-- **Ein Contract ist eine prüfbare Abschlussbedingung.** „Done“ beendet keine Diskussion; Contract, Evidenz und offene Kindjobs tun es.
-- **Fehler bleiben Teil der Historie.** Ein Reparaturjob referenziert den alten Job über `replaces_job_id`; er löscht ihn nicht.
+**Auftritt vier — die Gegenprobe.** *(Zwei Stühle, ein Tisch, ein Diff.)* Änderungen und Ergebnisse werden gegen den Auftrag geprüft, nicht gegen die gute Absicht.
+
+**Auftritt fünf — die Härtung.** *(Der Vorhang geht nicht zu, er geht enger.)* Findings werden bearbeitet und erneut geprüft. Ein Befund, der nur besprochen wurde, ist noch kein Befund.
+
+**Auftritt sechs — die Endabnahme.** *(Alle Belege liegen auf dem Tisch. Der Stempel fehlt noch.)* Contracts, Tests und Evidenz entscheiden über den Missionszustand. Solange Kindjobs laufen oder offene Fehler im Weg stehen, bleibt die Mission offen.
+
+**Auftritt sieben — die Übergabe.** *(Der Schlüssel wechselt den Besitzer, nicht die Verantwortung.)* Git-Operationen laufen über den separaten Release-Service und brauchen die ausdrückliche Freigabe des Betreibers.
+
+Die Delegation darf tiefer oder breiter ausfallen. Die sieben Auftritte beschreiben den Ablauf, keine künstliche Obergrenze für den Jobbaum.
+
+## Hausordnung in drei Sätzen
+
+*Drei Regeln, die nicht auf einem Plakat stehen, sondern in der Runtime.*
+
+- **Lesen und Schreiben sind getrennte Rechte.** *(Das Modell fragt. Die Runtime antwortet mit dem Werkzeugkasten.)* Ein Prompt kann um eine Schreibberechtigung bitten; bekommen hat es sie damit noch nicht.
+- **Ein Contract ist eine prüfbare Abschlussbedingung.** *(„Done“ ist ein Wort. Der Contract ist eine Prüfung.)* Rolle, Status, Summary, Evidence und Board-Felder werden geprüft, bevor ein Job als erledigt gilt.
+- **Fehler bleiben Teil der Historie.** *(Ein neuer Versuch ergänzt die Akte; er löscht sie nicht.)* Ein Reparaturjob referenziert den alten Job über `replaces_job_id`.
 
 Die sechs Regeln im Detail, inklusive Patchen, Kontextbudget und Skill-Lernen, stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#hausordnung).
 
+## Die Besetzung
+
+Fünf Figuren tragen die Fläche, neun Seed-Identitäten tragen die Arbeit. Die Figuren sind redaktionelle Perspektiven, keine Runtime-IDs: keine Capabilities, keine Jobs, keine Rechte. Was eine Instanz darf, entscheiden Rollenprofil, Capabilities und Job-Hierarchie — wo Figur und Seed dieselbe Rolle teilen, stiftet die Figur das Gesicht und der Seed den Namen im Chat.
+
+<p align="center"><img src="docs/banners/characters/vannon.webp" alt="Vannon, Solo Developer. Menschlicher Betreiber, Richtung und Scope." width="100%"></p>
+
+**Vannon** — der Betreiber. Steht an der **Werkbank** und prüft jede Ausnahme, statt sie zu übersehen. Sagt: „Ein Vertrag ist erst fertig, wenn er ohne Ausrede gilt.“
+
+<p align="center"><img src="docs/banners/characters/shinon.webp" alt="Shinon, Orchestratorin. Planung, Delegation und Überblick." width="100%"></p>
+
+**Shinon** — die Orchestratorin. Hält die **Lage** und den nächsten Zug, verteilt Arbeit, bevor sie sich staut. Sagt: „Ranglisten sind keine Meinungen. Zeig mir die Messwerte.“
+
+<p align="center"><img src="docs/banners/characters/lhytaria.webp" alt="Lhytaria, Edit-Expertin. Präzise Änderungen und Patch-Management." width="100%"></p>
+
+**Lhytaria** — die Edit-Expertin. Arbeitet im **Uhrwerk**, schneidet präzise und liest nach, was der Patch wirklich verändert hat. Sagt: „Offjobs warten nicht. Sie bekommen ein Budget und einen Besitzer.“
+
+<p align="center"><img src="docs/banners/characters/lillith.webp" alt="Lillith, The Evil Rein. Adversariales Review, Risikoprüfung und Fehlersuche." width="100%"></p>
+
+**Lillith** — der Einwand. Legt den Widerspruch auf den **Tisch** und misst, was von einer Behauptung übrig bleibt. Sagt: „Sag den Satz. Ich drehe ihn gegen seine eigene Metrik.“
+
+<p align="center"><img src="docs/banners/characters/jenova.webp" alt="Jenova, Crosscheckerin. Unabhängiger Abgleich von Behauptung, Testlauf und Artefakt." width="100%"></p>
+
+**Jenova** — die Gegenprobe. Prüft **Belege**, statt der plausibleren der zwei Spuren zu glauben. Sagt: „Zwei Aussagen sind noch kein Beweis. Zeig mir den Lauf.“
+
+Die Laufzeit führt neun eigene Seed-Identitäten: Kuro, Aoi, Ren, Sora, Mio, Yui, Nao, Hana und Rin — jeweils mit Rolle, Ton, Idle-Satz und Stage-Text in [`factory/identities.csv`](factory/identities.csv). Kuro, Yui und Nao teilen ihre Rolle mit Shinon, Lhytaria und Jenova: gleiche Rolle, anderer Name im Chat. Tiefer geht es in [`docs/agent-assets/CAST.md`](docs/agent-assets/CAST.md).
+
+## Zwischenberichte
+
+Die Sitzung wird voll. Bevor der Kontext reißt, verdichtet die Runtime ihn — und legt statt einer stillen Kürzung einen Bericht auf den Tisch. Kein zweiter Modellaufruf schreibt ihn: Ebene, Methode, Byte-Bilanz, Digest, Evidenz, Laufzeit und die Grenzen des Verdichtens sind die Buchhaltung der Kompression selbst.
+
+Ein Job-Ende öffnet nichts von allein; der Abschlussbericht wartet im Job-Drawer und im Archiv. Treffen mehrere Kompressionen gleichzeitig ein, wartet die nächste in der Queue. Ein Replay alter Ereignisse öffnet kein Fenster, und die Aushänge bleiben im Büro hängen, auch nach einem Neustart.
+
 ## GitHub und die optionale Git-QA
 
-Der GitHub-Drawer verbindet per OAuth oder übernimmt eine lokale `gh`-Anmeldung.
-Danach lädt er die Branch-Tabelle automatisch: ahead/behind, Diff-Dateien,
-Löschungen, letzter Commit und offene PRs mit Titel. Worktrees und Vertrauen
-liegen in einem eingeklappten Bereich; ein PR lässt sich aus der Übersicht
-öffnen. Der Konnektor merged nicht und löscht keine Branches.
+Der GitHub-Drawer zeigt zuerst nur: ahead, behind, Diffs, Löschungen, letzter Commit, offene PRs. Lesen ist der Anfang, nicht die Erlaubnis. Erst wenn der Betreiber einem Repository vertraut, darf die Pipeline arbeiten — höchstens drei Branches pro Welle in Wegwerf-Worktrees, der Quellbranch bleibt unangetastet.
 
-Die Git-QA-Pipeline ist **opt-in pro Repository**. Ohne „GitHub der Factory
-anvertrauen“ entsteht nur ein lesbarer Plan. Mit Opt-in prüft sie höchstens drei
-Branches parallel in Wegwerf-Worktrees, rebased gegen `origin/<default>` und
-pusht ausschließlich neue `factory/integration/<branch>`-Refs plus PRs.
-Vor Stufe 3 prüft ein Modell den Plan; ohne gültige Freigabe wird nicht
-gepusht. Konflikte und unklare Datenlöschung werden zur Team-Eskalation;
-`main` wird nie automatisch gemerged. Die Stufen 0–5 stehen in
-[`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md#git-qa-und-eskalationsstufen).
-
-<p align="center">
-  <img src="docs/banners/characters/lhytaria.webp" alt="Lhytaria, Edit-Expertin. Präzise Änderungen und Patch-Management." width="100%">
-</p>
-
-## Werk- und Zwischenberichte
-
-Bei jeder Kontextkompression öffnet sich ein Zwischenbericht mit einem kurzen
-Klang und einer blinkenden Meldung. Er zeigt die Verdichtung selbst: Ebene,
-Methode, Byte-Bilanz, Digest, Belege und Grenzen. Kein zweiter Modellaufruf,
-keine erfundene Zusammenfassung. Ein Job-Ende öffnet keinen Bericht
-automatisch; der Abschluss bleibt über das Job-Drawer und das Archiv erreichbar.
-
-Die fünf Hauptagenten haben je eine eigene Stimme, ein eigenes Rollenprofil und
-einen eigenen Aufbau: Shinon ordnet die **Lage** und den nächsten Zug, Vannon
-prüft und liefert auf der **Werkbank**, Lhytaria schneidet und liest im
-**Uhrwerk** nach, Lillith legt den **Einwand** auf den Tisch, Jenova prüft
-**Belege** und Gegenprobe. Rolle, Blick, Ausgabe und die Sätze, die ein Agent
-nicht sagt, stehen im Profil; die Stimme ist fest gebunden. Struktur, Klang und
-ein kurzer Zusatz bleiben wählbar. Fließtext nutzt Serif oder Sans, nie
-Technik-Monospace. Berichte bleiben im Büro als Aushang abrufbar, auch nach
-einem Neustart; bei mehreren gleichzeitigen Kompressionen wartet der nächste
-Bericht in einer Queue. Ein Replay alter Ereignisse öffnet kein Fenster.
+Gepusht wird ein neuer Ref `factory/integration/<branch>`, danach ein PR. Vor dem Push liest ein Modell den Plan und antwortet mit einem Urteil; fehlende Route, Zeitüberschreitung oder unlesbares Urteil gelten als Nein. Konflikte werden zur Team-Eskalation, nicht zur geratenen Auflösung. `main` wird nie automatisch gemerged, kein Remote-Branch gelöscht, kein fremder Branch force-gepusht. Der letzte Schritt bleibt beim Menschen. Die Stufen stehen in der [Architektur](docs/ARCHITEKTUR.md#git-qa-und-eskalationsstufen).
 
 ## FAQ
 
-<p align="center">
-  <img src="docs/banners/faq.jpg" alt="Ein Roboter erklärt an einer Tafel voller Fragezeichen die FACTORY-Grundlagen; eine Katze schläft daneben" width="100%">
-</p>
+<p align="center"><img src="docs/banners/faq.jpg" alt="Ein Roboter erklärt an einer Tafel voller Fragezeichen die FACTORY-Grundlagen; eine Katze schläft daneben" width="100%"></p>
 
-### Warum nicht einfach Tool XY?
+### Warum nicht einfach ein Chat oder ein Tool?
 
-Weil ein Chat mit einer Rollenbeschreibung noch keine Runtime ist. Wenn du eine Unterhaltung willst, nimm einen Chat — der ist dafür besser. Wenn du Arbeit mit Zustand, Rechten, Abnahmebedingungen und einer Historie willst, die einen Neustart überlebt, brauchst du etwas, das diese Zustände führt. FACTORY ist genau dieses Etwas und ausdrücklich kein Modell, kein Hosting und kein Allheilmittel. Die Systembeschreibung nennt die Grenzen; die Roadmap nennt das Zielbild.
+Weil ein Chat mit einer Rollenbeschreibung noch keine Runtime ist. Er vergisst, welche Werkzeuge erlaubt waren, sobald die Unterhaltung lang wird, und er kann „fertig“ sagen, ohne dass irgendwo ein Beleg liegt. FACTORY führt genau diese Zustände: Rechte, Contracts, offene Kindjobs, Nachrichten und Evidenz. Wenn du eine Unterhaltung willst, ist ein Chat die bessere Wahl. Wenn du Arbeit mit Zustand, Abnahmebedingung und einer Historie willst, die einen Neustart überlebt, brauchst du etwas, das diese Zustände führt.
 
 ### Und woher weiß ich, dass das stimmt?
 
-Aus diesem README: gar nicht. Prosa ist kein Beleg, auch keine gut formulierte. Der Beleg ist der lokale Lauf: `npm test`, die Architektur-Anker, die Evidenz unter `docs/audits/`, und die Zahlen-CSV mit ihrem datumsechten Stand. Das schnelle Gate ist der Einstieg; [die Tiefenabnahme](docs/SYSTEMBESCHREIBUNG.md#was-ist-das-tiefen-gate) ist derzeit rot und steht mit Beleg in [`todo.md`](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot — dafür gibt es das Gate. „Fertig“ bleibt ein Status; der Beweis ist eine andere Datei.
+Aus diesem Text gar nicht, denn Prosa ist kein Beleg. Der Beleg ist der lokale Lauf, die geprüften Architektur-Anker und die Evidenz unter `docs/audits/`. Die Tiefenabnahme ist derzeit nicht grün; was fehlt, steht mit Beleg in [todo.md](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot. „Fertig“ bleibt ein Status, der Beweis ist eine andere Datei.
+
+<p align="center"><img src="docs/banners/beweis.jpg" alt="Ein Roboter-Inspektor prüft gestempelte Papiere mit der Lupe; Beleg statt Behauptung" width="100%"></p>
 
 ### Beim Starten kommt ein Fehler — was mache ich falsch?
 
-Meistens eine der drei langweiligen Sachen: Node ist älter als 24.15, `npm install` fehlt, oder Port 7717 ist schon belegt. Prüfe `node --version`, installiere die Abhängigkeiten und schau in den Daemon-Log. Fehlt ein Provider-Key, startet die Runtime trotzdem — sie kann nur nichts routen. Wenn es danach noch rot ist: [`todo.md`](todo.md) lesen, nicht die README dreißigmal. Offene Fehler stehen dort mit Beleg, nicht als Betriebsgeheimnis.
-
-<p align="center">
-  <img src="docs/banners/beweis.jpg" alt="Ein Roboter-Inspektor prüft gestempelte Papiere mit der Lupe; Beleg statt Behauptung" width="100%">
-</p>
+Meistens eine der drei langweiligen Sachen: Node ist älter als 24.15, `npm install` fehlt, oder Port 7717 ist schon belegt. Prüfe `node --version`, installiere die Abhängigkeiten und starte den Daemon im Vordergrund, dann steht der Fehler im Log statt in einer leeren Seite. Fehlt ein Provider-Key, startet die Runtime trotzdem — sie kann nur nichts routen. Wenn es danach noch klemmt, lies [todo.md](todo.md) statt diesen Text zum fünfzehnten Mal.
 
 ### Warum gibt es keinen CI-Lauf?
 
-Weil auf dem Konto keine Actions laufen — der Zugang ist gesperrt, und ein Workflow, der beim Start scheitert, ist kein Qualitätsmerkmal. Also gibt es keine Workflow-Datei und keine Aussage, die eine CI als Beleg behauptet. Der lokale Gate-Lauf ist der Nachweis. Ein grüner Haken auf fremden Servern wäre auch nur ein weiterer Status.
-
-### Warum ist das README so kurz geworden?
-
-Weil ein Handbuch, das alles erklärt, irgendwann nichts mehr erklärt. Die Testmatrix, die Provider-Details und die Betriebsregeln stehen jetzt in der Systembeschreibung, die Struktur in der Architektur. Das README macht den Einstieg und beantwortet Fragen; deshalb muss es seltener angefasst werden. Der [Doku-Kanon](docs/DOKU.md) hält diese Aufteilung fest, und ein Gate prüft sie.
+Weil auf dem Konto keine Actions laufen. Ein Workflow, der beim Start scheitert, ist kein Qualitätsmerkmal, sondern eine rote Fläche ohne Aussage. Deshalb gibt es keine Workflow-Datei und keine Behauptung, die eine CI als Beleg ausgibt. Der lokale Lauf ist der Nachweis, und ein grüner Haken auf fremden Servern wäre auch nur ein weiterer Status.
 
 ### Kann ich das im Team betreiben?
 
-Nicht als geteilten Dienst. SQLite und Daemon sind für einen lokalen Betreiber ausgelegt; Auth, Mehrbenutzerbetrieb und Hosting sind ausdrücklich außerhalb des Scopes. Wer das ändern will, braucht einen eigenen Auftrag mit eigenem Datenmodell — nicht einen zweiten Key auf derselben Instanz.
-
-### Warum sehen die Agenten aus wie Anime-Figuren?
-
-Weil ein Leitstand aus grauen Rechtecken niemanden motiviert, Arbeit zu prüfen. Die Figuren sind redaktionelle Perspektiven, keine Runtime-IDs: Vannon steht für den Betreiber, Shinon für Orchestrierung, Lhytaria für präzise Änderungen, Lillith für adversariales Review, Jenova für unabhängigen Belegabgleich. Die Laufzeit besitzt neun eigene Seed-Identitäten — Kuro, Aoi, Ren, Sora, Mio, Yui, Nao, Hana und Rin. Welche Aufgaben und Werkzeuge eine Instanz erhält, bestimmen weiterhin Rollenprofil, Capabilities und Job-Hierarchie.
-
-<p align="center">
-  <img src="docs/banners/characters/lillith.webp" alt="Lillith, The Evil Rein. Adversariales Review, Risikoprüfung und Fehlersuche." width="100%">
-</p>
-
-<p align="center">
-  <img src="docs/banners/characters/jenova.webp" alt="Jenova, Crosscheckerin. Unabhängiger Abgleich von Behauptung, Testlauf und Artefakt." width="100%">
-</p>
+Nicht als geteilten Dienst. SQLite und Daemon sind für einen lokalen Betreiber ausgelegt, nicht als Mehrbenutzer-Datenbank. Anmeldung, Mehrbenutzerbetrieb und Hosting liegen ausdrücklich außerhalb des Scopes. Wer das ändern will, braucht einen eigenen Auftrag mit eigenem Datenmodell, nicht einen zweiten Key auf derselben Instanz. Bis dahin gilt: ein Rechner, ein Betreiber, ein Leitstand.
 
 ## Starten
 
@@ -185,11 +156,9 @@ npm install
 npm start
 ```
 
-Der Leitstand ist anschließend unter **http://127.0.0.1:7717** erreichbar. Der Daemon lässt sich auch im Vordergrund starten (`node factory/server.mjs`), der MCP-Server über stdio (`node factory/mcp.mjs`). Docker, Provider-Keys und alle Testkommandos stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#starten-und-docker).
+Der Leitstand ist anschließend unter **http://127.0.0.1:7717** erreichbar. Der Daemon lässt sich auch im Vordergrund starten (`node factory/server.mjs`), der MCP-Server über stdio (`node factory/mcp.mjs`). Docker, Provider-Keys und alle Testkommandos stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#starten-und-docker); Keys gehören in lokale Konfiguration, nie in Git.
 
-<p align="center">
-  <img src="docs/banners/05-start.webp" alt="Kapitel 05: Start und Käfig — Vannon sitzt mit Kopfhörern neben der geöffneten Serverluke, warmes Amberlicht, Kabel, Pflanzen und ein schlafender Kater" width="100%">
-</p>
+<p align="center"><img src="docs/banners/05-start.webp" alt="Kapitel 05: Start und Käfig — Vannon sitzt mit Kopfhörern neben der geöffneten Serverluke, warmes Amberlicht, Kabel, Pflanzen und ein schlafender Kater" width="100%"></p>
 
 ## Was FACTORY nicht kann
 
@@ -202,9 +171,7 @@ FACTORY macht Abläufe nachvollziehbar und erzwingt definierte Übergänge. Sie 
 
 Die vollständige Liste und die Begründung stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#grenzen-und-betrieb).
 
-<p align="center">
-  <img src="docs/banners/07-grenzen.webp" alt="Kapitel 07: Grenzen — Lillith steht im Regen hinter einer rot glühenden Grenzlinie vor dem verschlossenen Tor, magentafarbenes Gegenlicht" width="100%">
-</p>
+<p align="center"><img src="docs/banners/07-grenzen.webp" alt="Kapitel 07: Grenzen — Lillith steht im Regen hinter einer rot glühenden Grenzlinie vor dem verschlossenen Tor, magentafarbenes Gegenlicht" width="100%"></p>
 
 ## Wo liegt was
 
@@ -215,6 +182,8 @@ Die vollständige Liste und die Begründung stehen in der [Systembeschreibung](d
 - [Changelog](CHANGELOG.md) — abgeschlossene Arbeit je Version; Überlauf im [Archiv](docs/changelog/ARCHIV.md).
 - [Architektur](docs/ARCHITEKTUR.md) — Ist-Struktur mit geprüften Code-Ankern.
 - [Zahlen-CSV](docs/metrics/factory-metrics.csv) — datierte Kennzahlen, Aufbau in [docs/metrics](docs/metrics/README.md).
+- [Screenshots](docs/screenshots/README.md) — Versionierung und Aufnahmeregeln der Bühnenbilder.
+- [Review Vector Matrix](0-REVIEW-VECTOR-MATRIX.md) — Bewertungsmaßstab für unabhängige Reviews.
 - [Meilensteine](MILESTONES.md) — Tiefenarchiv der Aufträge vor dem Changelog.
 - [Runtime-Handbuch](factory/README.md) — API, MCP, Datenbank, Provider und Docker.
 - [Interne Hooks](factory/hooks/README.md) — wer was darf und wer besser die Finger davon lässt.
@@ -223,13 +192,11 @@ Die vollständige Liste und die Begründung stehen in der [Systembeschreibung](d
 - [Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten.
 - [Gewichtssystem](docs/weights.md) — welche Zahl was bedeutet und was nicht gewichtet ist.
 
-<p align="center">
-  <img src="docs/banners/08-orientierung.webp" alt="Kapitel 08: Orientierung — Shinon zeigt auf einen Stadtplan an der Werkstattwand, teal-farbene Routenlinien, Ordner, Kaffeetasse und ein Kater" width="100%">
-</p>
+<p align="center"><img src="docs/banners/08-orientierung.webp" alt="Kapitel 08: Orientierung — Shinon zeigt auf einen Stadtplan an der Werkstattwand, teal-farbene Routenlinien, Ordner, Kaffeetasse und ein Kater" width="100%"></p>
 
 ---
 
 <p align="center">
   <strong>FACTORY</strong><br>
-  <sub>Dein Agent sagt „fertig“. FACTORY fragt nach dem Zustand, dem Ergebnis und dem Beleg.</sub>
+  <sub>Der Agent sagt „fertig“. FACTORY fragt nach dem Zustand, dem Ergebnis und dem Beleg — und legt die Antwort dorthin, wo sie den nächsten Lauf übersteht.</sub>
 </p>
