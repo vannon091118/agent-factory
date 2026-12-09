@@ -14,6 +14,7 @@ factory/test/.release-local/
 factory/test/.idle-channel-test/
 factory/test/.hierarchy-test/
 factory/test/.session-api/
+factory/test/.routing-metrics/
 factory/test/.responsive-ui/
 factory/test/.github-connector/
 # Die Testdateien raeumen selbst auf; das hier ist der Schutz gegen einen

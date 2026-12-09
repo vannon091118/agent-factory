@@ -72,8 +72,15 @@ ok('board_twelve_unique', new Set(faces.values()).size === 12
   ? [] : [`${new Set(faces.values()).size}/12`], '12/12 eigene Gesichter')
 ok('board_same_role_differs', faces.get('a2') !== faces.get('a5')
   ? [] : ['code-searcher traegt zweimal dasselbe Gesicht'])
-ok('board_role_face', faces.get('a1') === 'shinon' && faces.get('a3') === 'lhytaria'
-  ? [] : [faces.get('a1'), faces.get('a3')], 'Rolle traegt ihr eigenes Gesicht')
+// Seit dem 09.12. leihen Projektrollen keine Legacy-Gesichter mehr: die fuenf
+// Figuren gehoeren den legacy-*-Rollen, Projektrollen tragen die neutrale
+// Reserve (`PROJECT_NEUTRAL`). Geprueft wird deshalb die Grenze, nicht die alte
+// Zuordnung — die Behauptung im Cast-Dokument ist diese Grenze.
+const LEGACY_FACES = ['shinon', 'vannon', 'lhytaria', 'lillith', 'jenova']
+const leaks = [['a1', faces.get('a1')], ['a3', faces.get('a3')]]
+  .filter(([, face]) => LEGACY_FACES.includes(face))
+  .map(([id, face]) => `${id} traegt ${face}`)
+ok('board_role_face', leaks, 'Projektrollen leihen keine Legacy-Gesichter')
 
 // 5. Gilde mit dreissig Identitaeten --------------------------------------
 const guild = Array.from({ length: 30 }, (_, index) => [`g${index + 1}`, roles[index % roles.length]])

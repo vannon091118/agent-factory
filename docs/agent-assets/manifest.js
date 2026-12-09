@@ -56,7 +56,7 @@ export const AGENT_ASSETS = Object.freeze({
     Object.freeze({
       id: 'jenova',
       name: 'Jenova',
-      perspective: 'Der Crosschecker',
+      perspective: 'Die Zeugin mit zwei Blicken',
       tagline: 'Unabhängiger Belegabgleich',
       accent: '#78c8ff',
       plate: 'beleg',

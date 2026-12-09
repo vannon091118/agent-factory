@@ -18,12 +18,43 @@ der Gilden-Halle (`0.0.10n`) schließlich `0.0.10h`–`0.0.10f`, mit dem
 Werkzeug-Vorfilter (`0.0.10o`) dann `0.0.10i` und `0.0.10j`, mit dem
 Key-Pool-/Art-Director-Schnitt (`0.0.10p`) schließlich `0.0.10k`, mit dem
 GitHub-/Kontext-Schnitt (`0.0.11`) dann `0.0.10l`, mit den Werkberichten
-(`0.0.12`) dann `0.0.10m`, mit der Bühne (`0.0.12b`) schließlich `0.0.10n`. Die
-Einträge sind unverändert übernommen.
+(`0.0.12`) dann `0.0.10m`, mit der Bühne (`0.0.12b`) dann `0.0.10n`, mit dem
+Jenova-Cast (`0.0.12c`) schließlich `0.0.10o`. Die Einträge sind unverändert
+übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.10o — 2026-12-08 — Werkzeug-Vorfilter: der Nutzer beschreibt, die Runtime übersetzt
+
+**Der Anlass**
+
+Kuro sollte eine Analyse der `main` machen. Der Direktkanal hat keine
+Werkzeuge, also antwortete er mit „Nenne mir einen Job“. Das ist die falsche
+Richtung: der Nutzer soll kein Kommando und keinen Job-Namen liefern müssen.
+Die Runtime filtert die Nachricht vor und der Orchestrator bestimmt, was läuft.
+
+**Was gebaut ist**
+
+- **Vorfilter** (`lib/intake/prefilter.mjs`): erkennt `git …`, `npm …`,
+  `node …`, `ls/find/grep/cat/…` und `curl/wget` und übersetzt sie in einen
+  Auftrag. Lesen und Suchen → kurzer Job an `code-searcher`; Test und Build →
+  `test-agent`; Git-Eingriffe → Mission an den Orchestrator. Kein rohes
+  Kommando geht an ein Chat-Modell.
+- **Lesende Git-Probe** (`lib/intake/runtime-probe.mjs`): `git status`, `log`,
+  `diff` und Verwandte führt die Runtime selbst aus — feste Allowlist, kein
+  Shell, 5-s-Zeitlimit, Ausgabedeckel. So endet `git status` nicht als Job bei
+  einer Rolle, die `.git` nicht lesen darf. Analysen der `main` bekommen den
+  Git-Zustand als Kontext mit.
+- **Recherche zählt als Arbeit.** `analysiere …`, `untersuche …`, `zeig …`
+  laufen als kurzer Job, auch wenn der Satz mit einem Fragezeichen endet. Der
+  Chat ohne Werkzeuge rät nicht mehr und fragt nicht mehr nach einem Job.
+- **Chat-Prompt** verbietet die Rückfrage nach Job, Rolle, Kommando oder
+  Werkzeugen. Braucht eine Aufgabe Werkzeuge, sagt Kuro in einem Satz, dass die
+  Runtime sie ausführt.
+- **Tests**: Klassifikation, Vorfilter und der Queue-Pfad sind abgedeckt
+  (`npm run test:intake`).
 
 ## 0.0.10n — 2026-12-08 — Gilden-Halle, Fähigkeits-Effekte, weniger Lärm
 

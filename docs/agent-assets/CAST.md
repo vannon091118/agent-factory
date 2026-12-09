@@ -1,11 +1,11 @@
 # Cast — 30 Gesichter, drei Merkmale je Figur
 
-Stand: **08.12.2026**. Quelle im Code: `PORTRAIT_MARKS` in
+Stand: **09.12.2026**. Quelle im Code: `PORTRAIT_MARKS` in
 [`factory/ui/cast.js`](../../factory/ui/cast.js). Diese Datei ist die
 Lesefassung; wer hier etwas ändert, ändert das Register mit.
 
 **Regel.** Jedes Gesicht ist eine *Gattung* — Sukkubus, Androidin,
-Teufelsmädchen, Dunkelelfe, Gargoyle, Ork, Kobold —, keine Figur aus einem
+Teufelsmädchen, Spiegelzeugin, Gargoyle, Ork, Kobold —, keine Figur aus einem
 fremden Werk. Jedes Gesicht trägt genau drei Merkmale, und kein Paar teilt mehr
 als eines davon. Ein abstraktes Muster ist kein Merkmal, ein bekannter
 Eigenname ist keine Referenz.
@@ -21,7 +21,7 @@ Geprüft von `node factory/test/portraits.mjs`: `marks_cover`, `marks_three`,
 | `vannon` | main (Eigentümerplatte) | Schmiedemeister | rußiges Stirnband | Schutzbrille im Haar | Hammer mit Funken |
 | `lhytaria` | editor | Uhrwerk-Androidin | Segmentnähte im Porzellangesicht | Messingzahnrad an der Schläfe | silberne Pinzette |
 | `lillith` | evil-twin | Teufelsmädchen | zwei rote Hörner | Spatenschwanz | einzelner Fangzahn |
-| `jenova` | crosscheck | Dunkelelfe | aschgraue Haut | spitze Ohren | Monokel an der Kette |
+| `jenova` | crosscheck | Spiegelzeugin | Silberhaar mit rosafarbenem Schimmer | Heterochromie aus Rot und Grau | rot-schwarze Reißverschlussjacke |
 
 ## Rollen
 
@@ -62,5 +62,23 @@ silberhaarige Anime-Gesichter mit fast derselben Frisur (`shinon`,
 Kopfhörern. Bei 60 px war das noch zu unterscheiden; im Kontaktbogen nicht.
 Alle 30 Bilder sind deshalb neu gezogen — nicht nachgebessert.
 
-Die Zustandsbilder in `states/` gehören weiterhin zur Vorrunde. Sie sind im
-Labor als Archiv markiert und nicht verdrahtet.
+Die Zustandsbilder in `states/` sind auf denselben Cast gezogen. Die Bühne
+nutzt die sechs Freisteller über `stateCutForPool`; das Animations-Sheet bleibt
+Vorschau im Asset-Labor.
+
+**Abgrenzung der Jenova-Referenz.** Das gelieferte Referenzblatt enthält neben
+der weiblichen Jenova eine männliche Figur im rot-schwarzen Mantel. Sie ist
+keiner Rolle zugeordnet und nicht in den Jenova-Cast übernommen; eine spätere
+Verwendung braucht einen eigenen Auftrag. Die weibliche Figur mit Silberhaar,
+Heterochromie und Reißverschlussjacke ist die Vorlage für Porträt und Zustände.
+
+**Rebuild.** Quelle und Ableitung liegen im Baum:
+`docs/agent-assets/raw/jenova-*.webp` sind die Vorlagen,
+`docs/agent-assets/build-jenova.py` schreibt Porträt, sechs Zustände, Doku-Bilder,
+Sheet und Banner, `docs/agent-assets/quantize-jenova.mjs` quantisiert die PNGs.
+Ausführen aus dem Repo-Root:
+
+```bash
+python docs/agent-assets/build-jenova.py
+node docs/agent-assets/quantize-jenova.mjs
+```

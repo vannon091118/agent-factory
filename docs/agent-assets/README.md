@@ -1,14 +1,13 @@
 # Agenten-Assets — Paket und Vorschau
 
-Stand: **08.12.2026**. Fünf Kernfiguren und 25 Rollenporträts (Pool: 30) im
-Fantasy-Register, **drei Merkmale je Gesicht**, sechs Zustände je Kernfigur
-(Archiv der Vorrunde), zwei echte Animations-Sheets.
+Stand: **09.12.2026**. Fünf Kernfiguren und 25 Rollenporträts (Pool: 30) im
+Fantasy-Register, **drei Merkmale je Gesicht**, sechs Zustände je Kernfigur,
+zwei echte Animations-Sheets.
 
-> **Verdrahtet sind die Porträts.** `factory/ui/cast.js` hält Pool und Zuweisung;
-> Bühne, Forum, Akte, Teamleisten und Gilde lesen `portraitSrc` und
-> `assignPortraits`. Die **Zustandsbilder und Sheets** sind weiterhin Vorschau,
-> nicht verdrahtet: die Bühne zeichnet das Idle-Porträt, den Zustand tragen Ring,
-> Punkt und Statuswort.
+> **Verdrahtet sind Porträts und Zustände.** `factory/ui/cast.js` hält Pool und
+> Zuweisung; Bühne, Forum, Akte, Teamleisten und Gilde lesen `portraitSrc` und
+> `assignPortraits`. Die Bühne liest die sechs Freisteller über
+> `stateCutForPool`; die Sheets bleiben Vorschau im Asset-Labor.
 >
 > Die fünf Figuren sind laut [`README.md`](../../README.md) Erzählperspektiven,
 > keine Runtime-Identitäten. Die Laufzeit führt neun Seed-Identitäten (Kuro, Aoi,
@@ -16,9 +15,9 @@ Fantasy-Register, **drei Merkmale je Gesicht**, sechs Zustände je Kernfigur
 > zweiten Namen im Chat.
 >
 > **Die Zustandsbilder sind im neuen Cast gezogen.** `states/` zeigt dieselben
-> Gesichter wie der Pool; Idle ist das Produktionsporträt, die anderen fünf
-> Zustände sind eigene Fassungen derselben Figur. Das Animations-Sheet ist daraus
-> neu gebaut. Die Bühnen-Assets (Räume, Freisteller, Requisiten) liegen daneben
+> Gesichter wie der Pool; Idle ist die ruhige Fassung, die anderen fünf Zustände
+> sind eigene Fassungen derselben Figur. Das Animations-Sheet ist daraus neu
+> gebaut. Die Bühnen-Assets (Räume, Freisteller, Requisiten) liegen daneben
 > in `factory/ui/` und sind im Labor verdrahtet.
 
 ## Was hier liegt
@@ -170,9 +169,12 @@ laufenden Runtime: 1280 × 720 nativ, `data-room` gesetzt, Rückfall-Ebene auf
 `artifacts/ui-review/31-prod-room.png`, `32-prod-room-stage.png`,
 `33-prod-room-fallback.png`.
 
-**Ein Ausschnitt pro Figur.** Alle sechs Zustände einer Figur teilen sich dieselbe
-Alpha-Bounding-Box (Union über die sechs Fassungen). Sonst springt der Kopf beim
-Zustandswechsel. Idle ist das Produktionsporträt selbst.
+**Ein Ausschnitt pro Figur.** Alle sechs Zustände liegen auf derselben 384er-
+Bühne und sind unten bündig; die Alpha-Bounding-Box darf um wenige Pixel
+differieren, weil die gelieferten Gesichter unterschiedlich breit sind. Idle ist
+normalerweise das Produktionsporträt selbst; Jenova ist die Ausnahme: Ihr
+Porträt zeigt die offene Heterochromie, der Idle-Cut die geschlossene Fassung
+aus dem Referenzblatt.
 
 **Requisiten sind eigene Ebenen.** Nichts, was sich bewegen soll, ist in den
 Hintergrund eingebacken: die Hängelampe schwingt, der Farn wiegt sich, Papiere
@@ -189,16 +191,18 @@ node docs/agent-assets/scene-build.mjs --cast /tmp/agentgen3 --states /tmp/emo \
 
 `scene-build.mjs` ruft den Python-Schritt für alle Bilder auf, schneidet dann
 mit `sharp` auf Maß, baut die Zustandsbilder in `states/` neu und schreibt die
-Freisteller nach `factory/ui/`. Gleiches Rohmaterial, gleiche Dateien; die
-Rohbilder bleiben ungetrackt. `npm run test:scene` prüft Alpha, Maße, Budget,
-dass das Labor die Dateien referenziert **und** dass `studio.js` die
-Raumebene, alle sechs Situationen und den Fehlerpfad verdrahtet hat.
+Freisteller nach `factory/ui/`. Gleiches Rohmaterial, gleiche Dateien. Für den
+allgemeinen Cast bleiben die Rohbilder ungetrackt; die vier Jenova-Referenzen
+liegen bewusst unter `docs/agent-assets/raw/`, damit der Rebuild reproduzierbar
+ist. `npm run test:scene` prüft Alpha, Maße, Budget, dass das Labor die Dateien
+referenziert **und** dass `studio.js` die Raumebene, alle sechs Situationen und
+den Fehlerpfad verdrahtet hat.
 
 ## Rollen-Pool
 
 30 Porträts, 384 px, `factory/ui/agent-<id>.png`: fünf Kernfiguren und 25 eigene
 Rollengesichter. Der Cast ist ein **Fantasy-Register** — Sukkubus-Orchestratorin,
-Schmiedemeister, Uhrwerk-Androidin, Teufelsmädchen, Dunkelelfe, Gargoyle, Ork,
+Schmiedemeister, Uhrwerk-Androidin, Teufelsmädchen, Spiegelzeugin, Gargoyle, Ork,
 Kobold —, keine Figur aus einem fremden Werk. Jede Figur hat eine eigene
 Silhouette und **genau drei Merkmale**; kein Paar teilt mehr als eines davon.
 Die Welt bleibt dieselbe: warmes Werkstattlicht, gedämpfte Olive- und

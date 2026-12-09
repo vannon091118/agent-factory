@@ -22,6 +22,34 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 **Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
+## 0.0.12c — 2026-12-09 — Jenova im neuen Cast: Porträt, sechs Zustände, Freisteller
+
+**Der Anlass**
+
+Jenova war die letzte Dunkelelfe im Register. Das Referenzblatt zeigt eine
+andere Figur: Silberhaar mit rosafarbenem Schimmer, Heterochromie aus Rot und
+Grau, rot-schwarze Reißverschlussjacke. Ein Gesicht im Cast, das nicht zum Bild
+passt, ist ein Widerspruch, den jedes Porträt sichtbar macht.
+
+**Was jetzt im Baum liegt**
+
+- `jenova` ist eine **Spiegelzeugin**. Die drei Merkmale in `PORTRAIT_MARKS`,
+  in `docs/agent-assets/CAST.md` und in `factory/identities.csv` sind
+  nachgezogen, ebenso Perspektive und Stimme in `factory/ui/cast.js` und
+  `factory/ui/job-report.js`.
+- Porträt, sechs Zustände, sechs Freisteller, Sheet und Banner sind neu gezogen
+  und auf denselben Cast gebracht. Die Bühne liest die Freisteller über
+  `stateCutForPool` — die Zustände sind verdrahtet, nicht mehr Vorschau.
+- Quelle und Ableitung liegen im Baum: `docs/agent-assets/raw/jenova-*.webp`,
+  `build-jenova.py`, `quantize-jenova.mjs`. Der Rebuild ist wiederholbar.
+- Die männliche Figur aus dem Referenzblatt ist bewusst nicht übernommen und in
+  `CAST.md` abgegrenzt.
+- `test:portraits` prüft die Grenze neu: Projektrollen leihen keine
+  Legacy-Gesichter. Vorher stand dort die alte Zuordnung und war rot.
+- `factory/test/.routing-metrics/` ist als Laufzeit-Ordner ignoriert.
+
+Gemessen: `npm test` 437/437 PASS, `node factory/test/portraits.mjs` 23/23.
+
 ## 0.0.12b — 2026-12-09 — Die Bühne: README als Auftritt, Screenshots mit Version
 
 **Der Anlass**
@@ -242,33 +270,3 @@ Die Bühne zeichnet höchstens sechs Key-Karten; bei mehr Keys nennt die Kopfzei
 „N (6 im Bild)“, und das RoutesPanel listet weiterhin alle. `config.workers`
 bleibt die Obergrenze des Schedulers — mehr Keys erhöhen das freie Budget, nicht
 stillschweigend die konfigurierte Worker-Zahl.
-
-## 0.0.10o — 2026-12-08 — Werkzeug-Vorfilter: der Nutzer beschreibt, die Runtime übersetzt
-
-**Der Anlass**
-
-Kuro sollte eine Analyse der `main` machen. Der Direktkanal hat keine
-Werkzeuge, also antwortete er mit „Nenne mir einen Job“. Das ist die falsche
-Richtung: der Nutzer soll kein Kommando und keinen Job-Namen liefern müssen.
-Die Runtime filtert die Nachricht vor und der Orchestrator bestimmt, was läuft.
-
-**Was gebaut ist**
-
-- **Vorfilter** (`lib/intake/prefilter.mjs`): erkennt `git …`, `npm …`,
-  `node …`, `ls/find/grep/cat/…` und `curl/wget` und übersetzt sie in einen
-  Auftrag. Lesen und Suchen → kurzer Job an `code-searcher`; Test und Build →
-  `test-agent`; Git-Eingriffe → Mission an den Orchestrator. Kein rohes
-  Kommando geht an ein Chat-Modell.
-- **Lesende Git-Probe** (`lib/intake/runtime-probe.mjs`): `git status`, `log`,
-  `diff` und Verwandte führt die Runtime selbst aus — feste Allowlist, kein
-  Shell, 5-s-Zeitlimit, Ausgabedeckel. So endet `git status` nicht als Job bei
-  einer Rolle, die `.git` nicht lesen darf. Analysen der `main` bekommen den
-  Git-Zustand als Kontext mit.
-- **Recherche zählt als Arbeit.** `analysiere …`, `untersuche …`, `zeig …`
-  laufen als kurzer Job, auch wenn der Satz mit einem Fragezeichen endet. Der
-  Chat ohne Werkzeuge rät nicht mehr und fragt nicht mehr nach einem Job.
-- **Chat-Prompt** verbietet die Rückfrage nach Job, Rolle, Kommando oder
-  Werkzeugen. Braucht eine Aufgabe Werkzeuge, sagt Kuro in einem Satz, dass die
-  Runtime sie ausführt.
-- **Tests**: Klassifikation, Vorfilter und der Queue-Pfad sind abgedeckt
-  (`npm run test:intake`).
