@@ -109,7 +109,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10n` | Gilde und Effekte | Gilden-Halle mit Schattenrissen und Posewechsel, Skill-Effekte Stufe 1/2 und Fusion, Kontext-Dim, Stufenübergang repariert |
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
-| `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
 
 ## Parallelität und Versions-Suffixe
 

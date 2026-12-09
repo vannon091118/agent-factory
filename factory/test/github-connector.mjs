@@ -235,6 +235,19 @@ try { await integration.startIntegrationRun(run.id, { fetchImpl: pullFetch }) } 
 ok('qa.trust_gate', trustError === 'github_trust_required' && run.state === 'planned', `code=${trustError}, state=${run.state}`)
 integration.trustRepo(repo.id, true)
 ok('qa.trust_persisted', integration.repoTrust(repo.id) === true)
+let reviewedPlan = null
+let reviewError = ''
+try {
+  await integration.startIntegrationRun(run.id, {
+    fetchImpl: pullFetch,
+    reviewFn: async (planned) => { reviewedPlan = planned; return { approved: false, reason: 'Testverweigerung' } },
+  })
+} catch (error) { reviewError = error.code }
+const denied = integration.getIntegrationRun(run.id)
+ok('qa.model_review_gate', reviewError === 'github_review_required' && reviewedPlan?.id === run.id,
+  `code=${reviewError}, reviewed=${Boolean(reviewedPlan)}`)
+ok('qa.model_review_stored', denied.state === 'needs_review' && denied.review?.reason === 'Testverweigerung',
+  `state=${denied.state}, reason=${denied.review?.reason || ''}`)
 integration.trustRepo(repo.id, false)
 
 let captured = null

@@ -69,7 +69,7 @@ export const EXPECTED = {
   graph: 13,
   events: 26,
   uiScheduler: 13,
-  github: 40,
+  github: 42,
   intake: 95,
   releaseLocal: 22,
   contractPlan: 36,
@@ -151,9 +151,9 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-// 09.12.2026: 14 Gate-Suiten, 86 Tiefen-Teile, 1932 Checks (ohne Docker und
+// 09.12.2026: 14 Gate-Suiten, 86 Tiefen-Teile, 1934 Checks (ohne Docker und
 // Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
-export const REGISTRY_MIN = { gate: 14, deep: 86, nativeSum: 1932 }
+export const REGISTRY_MIN = { gate: 14, deep: 86, nativeSum: 1934 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

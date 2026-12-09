@@ -753,6 +753,10 @@ db.exec(`
     state TEXT NOT NULL DEFAULT 'planned',
     max_parallel INTEGER NOT NULL DEFAULT 3,
     plan TEXT NOT NULL DEFAULT '{}',
+    -- Modellgestuetzte Pruefung vor Stufe 3. Leer = noch nicht geprueft;
+    -- ein Plan ohne diese Zeile darf nicht automatisch pushen.
+    review TEXT NOT NULL DEFAULT '{}',
+    reviewed_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );

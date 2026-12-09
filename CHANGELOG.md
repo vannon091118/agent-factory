@@ -42,8 +42,10 @@ Verdichtung nachvollziehbar gespeichert wurde.
   drei Branches pro Welle, prüft Konflikte mit `git merge-tree` und arbeitet
   nur in Wegwerf-Worktrees. Ohne `factory_trusted=1` bleibt es beim Plan. Mit
   Opt-in entsteht nur `factory/integration/<branch>` plus PR; `main` wird nie
-  gemerged, fremde Branches nie force-gepusht. Konflikte und Datenlöschung
-  erzeugen eine Team-Eskalation, keine geratene Auflösung.
+  gemerged, fremde Branches nie force-gepusht. Vor Stufe 3 prüft ein Modell
+  den Plan; fehlende Route oder ungültiges JSON gelten als Ablehnung. Stufe
+  4/5 und ein Konflikt erzeugen eine Team-Eskalation, keine geratene Auflösung.
+  Eine Dateilöschung allein blockiert nicht, weil `main` unangetastet bleibt.
 - **Vier Git-QA-Agenten:** `git-scout`, `git-rebaser`, `git-conflict-thinker`
   und `git-integrator` haben stabile Keys, eigene Rollenprompts, ein
   gemeinsames Git-QA-Skillset und Porträts aus dem bestehenden Cast.
@@ -70,8 +72,9 @@ Verdichtung nachvollziehbar gespeichert wurde.
 
 **Geprüft**
 
-- `factory/test/github-connector.mjs`: 40/40 (OAuth, gh-Status,
-  Branch-Übersicht, Konflikt, PR-Request, Trust-Gate und Planwellen).
+- `factory/test/github-connector.mjs`: 42/42 (OAuth, gh-Status,
+  Branch-Übersicht, Konflikt, PR-Request, Trust-Gate, Planwellen und
+  Modellprüfung vor Stufe 3; eine Ablehnung wird gespeichert, kein Push).
 - `factory/test/intake.mjs`: 95/95 (Vorfilter, Runtime-Git, Chat-Guard,
   HTTP-Pfad).
 - `factory/test/context-compression.mjs`: 14/14 (0/1-Schalter, Buchhaltung,
@@ -81,13 +84,13 @@ Verdichtung nachvollziehbar gespeichert wurde.
 - `factory/test/routing-policy.mjs`: Warmstart-Prior geprüft.
 - `factory/test/docs-architektur.mjs`, `docs-kanon.mjs` und `docs-metrics.mjs`
   grün.
-- Registry-Floor auf Ist: 14 Gate-Suiten, 86 Tiefen-Teile, 1932 Checks. Die
+- Registry-Floor auf Ist: 14 Gate-Suiten, 86 Tiefen-Teile, 1934 Checks. Die
   Summe wird auf Gleichheit geprueft; eine gestrichene Suite oder ein gesenkter
   Sollwert wird rot.
 - `npm run build:ui`, `test:l4`, `test:guild`, `test:identities` grün.
-- **Nicht gebaut:** automatischer Merge, Force-Push auf Hauptbranches,
-  Branch-Löschung und eine Modellprüfung vor Stufe 3. Der Plan und die
-  PR-Erzeugung sind vorhanden; die letzte Entscheidung bleibt beim Menschen.
+- **Nicht gebaut:** automatischer Merge, Force-Push auf Hauptbranches und
+  Branch-Löschung. Der Plan, die Modellprüfung und die PR-Erzeugung sind
+  vorhanden; die letzte Entscheidung bleibt beim Menschen.
 
 ## 0.0.10p — 2026-12-08 — Key-Pool sagt die Wahrheit, Art-Director liest Bilder
 

@@ -14486,8 +14486,8 @@ function ln(e, t) {
 		"Push+PR",
 		"Merge/Force/Löschen",
 		"Datenverlust unklar"
-	];
-	e.innerHTML = "<p class=\"meta\">" + w(t.state) + " · Basis " + w(t.baseBranch) + " · max " + w(t.maxParallel) + " parallel</p>" + (t.branches || []).map((e) => "<div class=\"hist-row\"><b>" + w(e.branch) + "</b><span class=\"meta\">" + w(e.ahead) + " ahead · " + w(e.changed_files) + " Datei(en) · Stufe " + w(e.risk_level) + " " + w(n[Number(e.risk_level)] || "?") + " · " + w(e.state) + (e.pr_number ? " · PR #" + w(e.pr_number) : "") + "</span></div>").join("");
+	], r = t.review && t.review.reason ? "<p class=\"meta\">Modellprüfung: " + w(t.review.approved ? "freigegeben" : "nicht freigegeben") + " · " + w(t.review.reason) + "</p>" : "<p class=\"meta\">Modellprüfung steht aus.</p>";
+	e.innerHTML = "<p class=\"meta\">" + w(t.state) + " · Basis " + w(t.baseBranch) + " · max " + w(t.maxParallel) + " parallel</p>" + r + (t.branches || []).map((e) => "<div class=\"hist-row\"><b>" + w(e.branch) + "</b><span class=\"meta\">" + w(e.ahead) + " ahead · " + w(e.changed_files) + " Datei(en) · Stufe " + w(e.risk_level) + " " + w(n[Number(e.risk_level)] || "?") + " · " + w(e.state) + (e.pr_number ? " · PR #" + w(e.pr_number) : "") + "</span></div>").join("");
 }
 function un(e, t) {
 	if (!e) return;
@@ -14600,13 +14600,27 @@ async function pn() {
 				});
 				t.dataset.runId = e.run.id, ln(t.querySelector(".gh-plan-out"), e.run), k("QA-Plan erstellt");
 			} else if (e.target.closest(".gh-run")) {
-				if (!window.confirm("Git-QA jetzt ausführen? Es werden nur neue Integrationsbranches gepusht, nie main geändert.")) return;
-				let e = await M("/api/github/integration/" + encodeURIComponent(t.dataset.runId || "") + "/start", {
+				let e = t.dataset.runId || "";
+				if (!e) {
+					k("Erst QA-Plan erstellen");
+					return;
+				}
+				let n = await M("/api/github/integration/" + encodeURIComponent(e) + "/review", {
 					method: "POST",
 					headers: tn,
 					body: "{}"
 				});
-				ln(t.querySelector(".gh-plan-out"), e.run), k("Git-QA: " + e.run.state);
+				if (ln(t.querySelector(".gh-plan-out"), n.run), n.run.state !== "approved") {
+					N(Error(n.run.review?.reason || "Modellprüfung nicht bestanden"), "Git-QA-Prüfung");
+					return;
+				}
+				if (!window.confirm("Git-QA jetzt ausführen? Es werden nur neue Integrationsbranches gepusht, nie main geändert.")) return;
+				let r = await M("/api/github/integration/" + encodeURIComponent(e) + "/start", {
+					method: "POST",
+					headers: tn,
+					body: "{}"
+				});
+				ln(t.querySelector(".gh-plan-out"), r.run), k("Git-QA: " + r.run.state);
 			} else if (e.target.closest(".gh-pr")) {
 				let r = e.target.closest(".gh-pr"), i = r.dataset.branch || "", a = r.dataset.base || "", o = window.prompt("PR-Titel für " + i, "Integration: " + i);
 				if (!o) return;

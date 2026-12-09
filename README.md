@@ -98,8 +98,9 @@ Die Git-QA-Pipeline ist **opt-in pro Repository**. Ohne „GitHub der Factory
 anvertrauen“ entsteht nur ein lesbarer Plan. Mit Opt-in prüft sie höchstens drei
 Branches parallel in Wegwerf-Worktrees, rebased gegen `origin/<default>` und
 pusht ausschließlich neue `factory/integration/<branch>`-Refs plus PRs.
-Konflikte und Datenlöschung werden zur Team-Eskalation; `main` wird nie
-automatisch gemerged. Die Stufen 0–5 stehen in
+Vor Stufe 3 prüft ein Modell den Plan; ohne gültige Freigabe wird nicht
+gepusht. Konflikte und unklare Datenlöschung werden zur Team-Eskalation;
+`main` wird nie automatisch gemerged. Die Stufen 0–5 stehen in
 [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md#git-qa-und-eskalationsstufen).
 
 <p align="center">

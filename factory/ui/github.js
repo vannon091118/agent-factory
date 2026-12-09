@@ -92,8 +92,12 @@ function paintPlan(container, run) {
     return
   }
   const labels = ['Lesen', 'Analyse', 'Rebase', 'Push+PR', 'Merge/Force/Löschen', 'Datenverlust unklar']
+  const review = run.review && run.review.reason
+    ? '<p class="meta">Modellprüfung: ' + esc(run.review.approved ? 'freigegeben' : 'nicht freigegeben') +
+      ' · ' + esc(run.review.reason) + '</p>'
+    : '<p class="meta">Modellprüfung steht aus.</p>'
   container.innerHTML = '<p class="meta">' + esc(run.state) + ' · Basis ' + esc(run.baseBranch) +
-    ' · max ' + esc(run.maxParallel) + ' parallel</p>' +
+    ' · max ' + esc(run.maxParallel) + ' parallel</p>' + review +
     (run.branches || []).map((row) =>
       '<div class="hist-row">' +
         '<b>' + esc(row.branch) + '</b>' +
@@ -244,8 +248,18 @@ export async function wireGithub() {
         paintPlan(row.querySelector('.gh-plan-out'), data.run)
         toast('QA-Plan erstellt')
       } else if (event.target.closest('.gh-run')) {
+        const runId = row.dataset.runId || ''
+        if (!runId) { toast('Erst QA-Plan erstellen'); return }
+        const checked = await api('/api/github/integration/' + encodeURIComponent(runId) + '/review', {
+          method: 'POST', headers: JSON_HEADERS, body: '{}',
+        })
+        paintPlan(row.querySelector('.gh-plan-out'), checked.run)
+        if (checked.run.state !== 'approved') {
+          showError(new Error(checked.run.review?.reason || 'Modellprüfung nicht bestanden'), 'Git-QA-Prüfung')
+          return
+        }
         if (!window.confirm('Git-QA jetzt ausführen? Es werden nur neue Integrationsbranches gepusht, nie main geändert.')) return
-        const data = await api('/api/github/integration/' + encodeURIComponent(row.dataset.runId || '') + '/start', {
+        const data = await api('/api/github/integration/' + encodeURIComponent(runId) + '/start', {
           method: 'POST', headers: JSON_HEADERS, body: '{}',
         })
         paintPlan(row.querySelector('.gh-plan-out'), data.run)

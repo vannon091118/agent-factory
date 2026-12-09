@@ -142,9 +142,6 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
 
 ## GitHub und Git-QA (offen)
 
-- [ ] **Stufe-3-Prüfung vor dem Push fehlt.** Der Plan und die PR-Erzeugung
-  laufen, aber eine Modellprüfung vor `factory/integration/<branch>` ist nicht
-  verdrahtet. Abnahme: Stufe-3-Branch mit Modell-Review und sichtbarem Verdikt.
 - [ ] **GitHub-Panel und Session-Bericht ohne Browserbeleg.** Branch-Tabelle,
   PR-Knopf, gh-Import und `/api/sessions/:id/report` sind per Suite bzw. HTTP
   geprüft, aber nicht im Browser geklickt. Abnahme: Screenshot plus
