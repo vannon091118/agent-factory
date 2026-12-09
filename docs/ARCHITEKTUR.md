@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 141 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 139 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -75,12 +75,6 @@ unveraendert re-exportiert; keine Signatur, keine Logik, kein Verhalten
 geaendert. Die verschobenen Bloecke sind zeilengleich, nur der Datei-Header
 und die Importpfade sind neu.
 
-**B5b (09.12.2026): `runJob`/`pump` mit Kontext.** Der Job-Kern liegt in
-`lib/orchestrator/job-core.mjs`, der Zustand in `lib/orchestrator/state.mjs`.
-`createJobCore({ state, work })` ist die neue Naht; die Funktionskoerper und
-die Trace-Reihenfolge sind unveraendert, die Exporte von `orchestrator.mjs`
-sind namensgleich. Das ist eine Kontext-Extraktion, keine reine Verschiebung.
-
 **Der UI-Schnitt hat im ersten Anlauf die Standardseite lahmgelegt.** `store.js`
 re-exportierte `resolveUiMode` und `visibleEvent` und benutzte beide im
 Closure-Koerper; ein Re-Export bindet keinen lokalen Namen, `createStore()` starb
@@ -114,7 +108,7 @@ bräuchte einen expliziten Zustandscontainer und damit eine Verhaltensänderung.
 ```
 Einstieg      server.mjs · mcp.mjs · patch.mjs · lib/intake.mjs (Lane-Front, von server.mjs gerufen)
                  │
-Orchestrierung  lib/orchestrator.mjs  ── orchestration/{api,manager,heartbeat,prompt,role-mode,status,job-core,state}
+Orchestrierung  lib/orchestrator.mjs  ── orchestration/{api,manager,heartbeat,prompt,role-mode,status}
                  │
 Dienste         lib/{mission,release-service,patcher,llm,swarm-service,self-repair}.mjs · lib/self-repair/test-exec.mjs · lib/github/{oauth,api,store,service}.mjs
                  │
@@ -135,7 +129,7 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 141 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 139 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **31 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -152,7 +146,7 @@ Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: `npm run
 test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
 
 Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
-`orchestrator.mjs` → 45 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
+`orchestrator.mjs` → 43 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
 Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 ## 3. Wer besitzt welche Wahrheit
@@ -332,38 +326,36 @@ importieren — sonst entstünde ein Zyklus:
 
 | Hook | definiert | gesetzt |
 |---|---|---|
-| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:64` |
-| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:83` |
-| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:86` |
-| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:87` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:262` |
+| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:55` |
+| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:88` |
+| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:91` |
+| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:92` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1660` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
-## 5. Job-Kern und Lifecycle: `orchestrator.mjs` + `orchestrator/job-core.mjs`
+## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-**6 Blöcke** insgesamt. `orchestrator.mjs` hat 279 Zeilen, aufgeteilt in 4
-Lifecycle-Blöcke; `job-core.mjs` hat 1451 Zeilen, aufgeteilt in 2 Job-Blöcke.
+1680 Zeilen, aufgeteilt in 6 Blöcke:
 
-| Block | Zeilen | Datei | Umfang |
-|---|---|---|---|
-| `init()` | 89–203 | `factory/lib/orchestrator.mjs` | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 208–233 | `factory/lib/orchestrator.mjs` | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `status()` | 262–264 | `factory/lib/orchestrator.mjs` | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 266–279 | `factory/lib/orchestrator.mjs` | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
-| `runJob(job)` | 53–1094 | `factory/lib/orchestrator/job-core.mjs` | Job-Lebenszyklus |
-| `pump()` | 1268–1448 | `factory/lib/orchestrator/job-core.mjs` | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| Block | Zeilen | Umfang |
+|---|---|---|
+| `init()` | 94–208 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 213–238 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
+| `runJob(job)` | 263–1304 | 1042 Zeilen Job-Lebenszyklus |
+| `pump()` | 1478–1658 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1663–1665 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1667–1680 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
-**B5b (09.12.2026): `runJob` und `pump` sind heraus.** Der Schnitt ist keine
-reine Verschiebung: `createJobCore({ state, work })` übergibt den gemeinsamen
-Zustand als Kontext; `orchestrator.mjs` behält Bootstrap, Heartbeat, Status und
-Shutdown. `state.mjs` hält den einen Zustand, damit beide Teile dieselbe
-Instanz sehen. Die Funktionskörper und die Reihenfolge der `await trace`-Aufrufe
-sind unverändert; die Exportliste von `orchestrator.mjs` ist vor/nach verglichen
-und namensgleich. `runJob` nutzt `state.contractSchema` / `state.roleModes` /
-`state.dynamicRoles` jetzt über den Parameter statt über den Modulumfang;
-darunter bleiben **45 `await trace(…)`** in `job-core.mjs:53–1094`.
+**Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
+teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
+`state.dynamicRoles` (`orchestrator.mjs:54–58`, gesetzt `:96/:98/:99`, gelesen
+`:249/:270/:280`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
+`releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
+`consumeInbox` u. a.), darunter **45 `await trace(…)`** innerhalb von 263–1304. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
+Umbau mit eigener Baseline, kein Refactor.
 
 ### Baseline vor dem Prompt-Umbau (gemessen, nicht behauptet)
 
@@ -398,13 +390,13 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
-1. **Trace-Reihenfolge.** `lib/trace.mjs:31`; 45 Aufrufe im
-   `runJob`-Block `job-core.mjs:53–1094`, 62 im ganzen Kern. Der Trace ist der einzige Zeuge für
+1. **Trace-Reihenfolge.** `lib/trace.mjs:31`; 54 Aufrufe in
+   `orchestrator.mjs:242–1132`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/suites.mjs` bindet `e2e.mjs` über den Eintrag
    `{ key: 'e2e', … }` ein). Umsortieren ist eine
    Verhaltensänderung.
-2. **Geteilter Orchestrator-Zustand.** `orchestrator/state.mjs:6–15`. Ein Modul darf
+2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:56–60`. Ein Modul darf
    ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
@@ -445,9 +437,8 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    Inhalt von `edit.path`). 24 von 28 Vor-Ankern existieren nach der
    Modularisierung nicht mehr; `verify --all` prüft Anwesenheit, nicht
    Replaybarkeit. Details im README-Abschnitt „Atomare Patch-Schnittstelle".
-8. **`runJob` bleibt eine Funktion.** Er liegt seit B5b in
-   `job-core.mjs:53–1094`; der Zustand kommt als Kontext. Ein weiterer Schnitt
-   ist ein eigener Auftrag mit eigener Baseline.
+8. **`runJob` bleibt 263–1304.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
+   Auftrag mit eigener Baseline.
 
 ### 6.1 Job-Exit-Codes — eine Zahl, eine Bedeutung
 
@@ -484,7 +475,7 @@ Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE
 
 ### 6.3 Kontext-Recovery vor Exit 93
 
-Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis: `npm run test:context-recovery` (9 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 als `contextRecovery` in `factory/test/suites.mjs` (erwartet 10 PASS-Zeilen inklusive Fusszeile) und laeuft im Tiefenlauf, nicht im Gate. Der Anker `recovery.pump_wired` prueft die echte Kette statt einer Zeilenform: `planContextRecovery`, den Trace `context.recovery`, `transition(job.id, 'requeue', { context: recovery.context })` (`job-core.mjs:1390`) und das darauffolgende `job.state = 'queued'` (`:1398`) — in dieser Reihenfolge, damit der Nachweis nicht still falsch-negativ wird.
+Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis: `npm run test:context-recovery` (9 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 als `contextRecovery` in `factory/test/suites.mjs` (erwartet 10 PASS-Zeilen inklusive Fusszeile) und laeuft im Tiefenlauf, nicht im Gate. Der Anker `recovery.pump_wired` prueft die echte Kette statt einer Zeilenform: `planContextRecovery`, den Trace `context.recovery`, `transition(job.id, 'requeue', { context: recovery.context })` (`orchestrator.mjs:1241`) und das darauffolgende `job.state = 'queued'` (`:1249`) — in dieser Reihenfolge, damit der Nachweis nicht still falsch-negativ wird.
 
 ## 7. Änderungsregeln für den nächsten Umbau
 

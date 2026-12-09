@@ -258,13 +258,12 @@ report('docs.orchestrator_size',
 const blockFaults = []
 let blocksChecked = 0
 for (const row of doc.split('\n')) {
-  const match = /^\|\s*`([A-Za-z]+)\([^)]*\)`\s*\|\s*(\d+)[–-](\d+)\s*\|\s*`([^`]+\.mjs)`\s*\|/.exec(row)
+  const match = /^\|\s*`([A-Za-z]+)\([^)]*\)`\s*\|\s*(\d+)[–-](\d+)\s*\|/.exec(row)
   if (!match) continue
-  const [, name, startRaw, endRaw, file] = match
+  const [, name, startRaw, endRaw] = match
   const start = Number(startRaw)
   const end = Number(endRaw)
-  const rel = resolveRef(file)
-  if (!rel) { blockFaults.push(`${file}: Datei fehlt`); continue }
+  const rel = 'factory/lib/orchestrator.mjs'
   const startLine = lineAt(rel, start)
   const endLine = lineAt(rel, end)
   if (!new RegExp(`function ${name}\\s*\\(`).test(startLine)) {
@@ -302,8 +301,6 @@ report('docs.orchestrator_blocks', blocksChecked >= 4 ? blockFaults : [...blockF
 // Zeile, die es noch gibt, aber inzwischen etwas anderes enthaelt, ist keine
 // gueltige Referenz.
 const ORCH = 'factory/lib/orchestrator.mjs'
-const JOB_CORE = 'factory/lib/orchestrator/job-core.mjs'
-const STATE = 'factory/lib/orchestrator/state.mjs'
 const SERVER = 'factory/server.mjs'
 // Seit der Modularisierung (07.12.2026) liegen die Routen nicht mehr in
 // `server.mjs` (152 Zeilen Einstieg), sondern in `factory/server/routes/*`.
@@ -340,30 +337,29 @@ const ANKER = [
   [ROUTER, 133, 'export function providerCapacity'],
   [ROUTER, 187, 'export async function pickKey'],
   [ROUTER, 264, 'export async function observe'],
-  [ORCH, 64, 'configureJobQueue({'],
-  [STATE, 6, 'export const state = {'],
-  [STATE, 7, 'contractSchema:'],
-  [STATE, 9, 'dynamicRoles:'],
-  [STATE, 10, 'roleModes:'],
-  [ORCH, 83, 'configureManager({'],
-  [ORCH, 86, 'configureRoleMode(state)'],
-  [ORCH, 87, 'configureApi(state)'],
-  [ORCH, 89, 'export async function init()'],
-  [ORCH, 94, 'state.contractSchema'],
-  [ORCH, 96, 'state.roleModes'],
-  [ORCH, 97, 'state.dynamicRoles'],
-  [ORCH, 207, 'Denker/Atomizer'],
-  [ORCH, 208, 'function heartbeat()'],
-  [ORCH, 82, 'Zyklus'],
-  [JOB_CORE, 53, 'async function runJob(job)'],
-  [STATE, 10, 'roleModes:'],
-  [JOB_CORE, 1268, 'async function pump()'],
-  [ORCH, 10, "} from './store.mjs'"],
-  [ORCH, 260, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
-  [ORCH, 262, "export function status(sessionId = '')"],
-  [ORCH, 266, 'export async function shutdown()'],
-  [JOB_CORE, 1099, 'async function runTeamMeetingJob(job, deps = {})'],
-  [JOB_CORE, 1214, 'function jobRunnableProblem(job = {})'],
+  [ORCH, 55, 'configureJobQueue({'],
+  [ORCH, 57, 'const state = {'],
+  [ORCH, 58, 'contractSchema:'],
+  [ORCH, 60, 'dynamicRoles:'],
+  [ORCH, 61, 'roleModes:'],
+  [ORCH, 88, 'configureManager({'],
+  [ORCH, 91, 'configureRoleMode(state)'],
+  [ORCH, 92, 'configureApi(state)'],
+  [ORCH, 94, 'export async function init()'],
+  [ORCH, 99, 'state.contractSchema'],
+  [ORCH, 101, 'state.roleModes'],
+  [ORCH, 102, 'state.dynamicRoles'],
+  [ORCH, 212, 'Denker/Atomizer'],
+  [ORCH, 213, 'function heartbeat()'],
+  [ORCH, 54, 'Zyklus'],
+  [ORCH, 263, 'async function runJob(job)'],
+  [ORCH, 101, 'state.roleModes'],
+  [ORCH, 102, 'state.dynamicRoles'],
+  [ORCH, 4, '}'],
+  [ORCH, 1478, 'async function pump()'],
+  [ORCH, 1661, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
+  [ORCH, 1663, "export function status(sessionId = '')"],
+  [ORCH, 1667, 'export async function shutdown()'],
   ['factory/lib/orchestrator/status.mjs', 15, 'Nichts hier umsortieren'],
   ['factory/lib/orchestrator/status.mjs', 16, "export function statusFor(state, sessionId = '')"],
   ['factory/lib/orchestrator/status.mjs', 17, 'modelConfig()'],
@@ -453,11 +449,10 @@ report('docs.anchor_sweep', swept >= 20 ? sweepFaults : [...sweepFaults, 'zu wen
 // Die Grenzen kommen aus der Blocktabelle im Dokument, nicht aus einer
 // zweiten Konstanten im Check. Eine Grenze an zwei Stellen ist genau der
 // Fehler, den dieses Skript verhindern soll.
-const runJobRow = /^\|\s*`runJob\([^)]*\)`\s*\|\s*(\d+)[–-](\d+)\s*\|\s*`([^`]+\.mjs)`\s*\|/m.exec(doc)
+const runJobRow = /^\|\s*`runJob\([^)]*\)`\s*\|\s*(\d+)[–-](\d+)\s*\|/m.exec(doc)
 const runJobStart = runJobRow ? Number(runJobRow[1]) : 0
 const runJobEnd = runJobRow ? Number(runJobRow[2]) : 0
-const runJobRel = runJobRow ? resolveRef(runJobRow[3]) : null
-const runJob = runJobRow && runJobRel ? source(runJobRel).split('\n').slice(runJobStart - 1, runJobEnd) : []
+const runJob = runJobRow ? source(ORCH).split('\n').slice(runJobStart - 1, runJobEnd) : []
 const traceCalls = runJob.filter((line) => /await trace\(/.test(line)).length
 const traceClaim = claim(/(\d+)\s+`await trace/)
 report('docs.runjob_traces',

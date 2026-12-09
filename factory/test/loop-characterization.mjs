@@ -1,6 +1,6 @@
-// Charakterisierung des heutigen Loop-Zustands. Gate-Teil `loopChar` in
-// `factory/test/suites.mjs`; keine Verhaltensänderung: der Test pinnt, was
-// heute gilt, damit der Umbau einen Vergleichspunkt hat.
+// Charakterisierung des heutigen Loop-Zustands. Kein Gate-Test, keine
+// Verhaltensänderung: der Test pinnt, was heute gilt, damit der Umbau einen
+// Vergleichspunkt hat.
 //
 // Gepinnt werden: Zustandsautomat, CAS, Wake-Idempotenz, Eskalations-Idempotenz,
 // Dispatch-Guards und die Missionsstufen. Nicht gepinnt: echte Modellaufrufe,

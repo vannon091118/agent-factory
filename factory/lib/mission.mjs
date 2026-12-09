@@ -199,6 +199,14 @@ export async function startMission({
   })
   if (battle) {
     try {
+      // Vor dem Enqueue auf running: der Pump kann den Job sofort starten und
+      // ihn noch vor dem Rueckweg scheitern lassen. Ein spaeteres "running"
+      // wuerde den failed-Marker ueberschreiben — der Zombie: Job failed,
+      // Stage running.
+      run(
+        `UPDATE mission_stages SET state = 'running', updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'starting'`,
+        nowIso(), mission.id,
+      )
       const job = await (deps.enqueueTeamMeeting || enqueueTeamMeeting)({
         catalog,
         pins: battlePins,
@@ -212,11 +220,13 @@ export async function startMission({
         deps,
       })
       if (!job) throw new Error('Team-Meeting wurde nicht eingeordnet')
-      run(
-        `UPDATE mission_stages SET state = 'running', job_id = ?, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting'`,
+      const linked = run(
+        `UPDATE mission_stages SET job_id = ?, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'running'`,
         job.id, nowIso(), mission.id,
       )
-      await reportStage(mission.id, 'team-meeting', `Team-Meeting ${job.id} eingeordnet; fuenf Modelle gepinnt.`, 'runtime', job.id)
+      if (linked.changes) {
+        await reportStage(mission.id, 'team-meeting', `Team-Meeting ${job.id} eingeordnet; fuenf Modelle gepinnt.`, 'runtime', job.id)
+      }
       return { mission: getMission(mission.id), job }
     } catch (error) {
       const failedAt = nowIso()
@@ -446,23 +456,38 @@ async function retryTeamMeetingInner(missionId, deps) {
   if (!payload?.catalog || !Array.isArray(payload.pins)) {
     throw badRequest('Kontext ohne Katalog oder Pins')
   }
-  const job = await (deps.enqueueTeamMeeting || enqueueTeamMeeting)({
-    catalog: payload.catalog,
-    pins: payload.pins,
-    missionId,
-    revision: Number(mission.revision) || 1,
-    sessionId: mission.session_id,
-    workspace: '',
-    parentId: null,
-    acceptance: '',
-    config: deps.config || config,
-    deps,
-  })
   run(
-    "UPDATE mission_stages SET state = 'running', job_id = ?, error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting'",
+    "UPDATE mission_stages SET state = 'running', error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'failed'",
+    nowIso(), missionId,
+  )
+  let job = null
+  try {
+    job = await (deps.enqueueTeamMeeting || enqueueTeamMeeting)({
+      catalog: payload.catalog,
+      pins: payload.pins,
+      missionId,
+      revision: Number(mission.revision) || 1,
+      sessionId: mission.session_id,
+      workspace: '',
+      parentId: null,
+      acceptance: '',
+      config: deps.config || config,
+      deps,
+    })
+  } catch (error) {
+    run(
+      "UPDATE mission_stages SET state = 'failed', error = ?, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'running'",
+      String(error?.message || error).slice(0, 500), nowIso(), missionId,
+    )
+    throw error
+  }
+  const linked = run(
+    "UPDATE mission_stages SET job_id = ?, error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'running'",
     job.id, nowIso(), missionId,
   )
-  await reportStage(missionId, 'team-meeting', `Team-Meeting ${job.id} erneut eingeordnet.`, 'runtime', job.id)
+  if (linked.changes) {
+    await reportStage(missionId, 'team-meeting', `Team-Meeting ${job.id} erneut eingeordnet.`, 'runtime', job.id)
+  }
   return { mission: getMission(missionId), job }
 }
 

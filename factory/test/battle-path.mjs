@@ -6,6 +6,7 @@
 // ein Fake-Battle. Er beweist Verdrahtung und Gates, nicht die Qualitaet echter
 // Modellantworten und nicht die Verfuegbarkeit eines echten Modellpools.
 import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -16,6 +17,15 @@ process.env.FACTORY_DB = path.join(dir, 'battle-path.db')
 // Kein Worker soll den team_meeting-Job zwischen Enqueue und dem direkten
 // runTeamMeetingJob-Aufruf claimen. Der Test prueft den Jobkoerper, nicht pump.
 process.env.FACTORY_WORKERS = '0'
+// Der feste End-to-End-Fall spricht ausschliesslich mit dem lokalen Stub.
+// Die Werte sind Dummy-Keys; kein echter Provider-Call verlaesst den Prozess.
+const STUB_PORT = 7810
+const STUB_BASE = `http://127.0.0.1:${STUB_PORT}/v1`
+process.env.AGNES_API_KEY = 'battle-path-stub-only-key'
+process.env.AGNES_BASE_URL = STUB_BASE
+process.env.NVIDIA_BASE_URL = STUB_BASE
+process.env.FACTORY_BASE_URL = STUB_BASE
+process.env.STUB_DELAY_MS = '10'
 
 const q = await import('../lib/intake/question-catalog.mjs')
 const catalogStore = await import('../lib/intake/catalog-store.mjs')
@@ -26,7 +36,7 @@ const intake = await import('../lib/intake.mjs')
 const sessions = await import('../lib/session-repo.mjs')
 const orch = await import('../lib/orchestrator.mjs')
 const { config } = await import('../lib/store.mjs')
-const { get, run } = await import('../lib/db.mjs')
+const { all, get, run } = await import('../lib/db.mjs')
 const { statusFor } = await import('../lib/http.mjs')
 
 let failed = 0
@@ -177,6 +187,37 @@ await check('Battle-Input traegt den decayten Rivalitaets-Bias je Rolle und Frag
   assert.ok(votePayload.rivalry.questions.some((entry) => entry.questionKey === q1.key && entry.bias === 0.4))
   assert.ok(!votePayload.rivalry.questions.some((entry) => entry.questionKey === q2.key))
   assert.ok(relation.selfVoteBlocked(actorId, actorId))
+
+  // Ein Pin traegt nur Identitaet und Capability. Die Route muss trotzdem die
+  // Provider-baseUrl, auth und headers erhalten; sonst stirbt der echte Call
+  // an undefined/chat/completions. Der Fake-Chat prueft die Route, nicht das Netz.
+  const realRoutes = [
+    { provider: 'agnes', model: 'agnes-2.5-flash' },
+    { provider: 'agnes', model: 'agnes-2.0-flash' },
+    { provider: 'nvidia', model: 'nvidia/nemotron-3.5-super-vl-120b-a12b' },
+    { provider: 'nvidia', model: 'nvidia/nemotron-3.5-lightning-30b-a3b' },
+    { provider: 'openrouter', model: 'nvidia/nemotron-3.5-lightning:free' },
+  ]
+  const realPins = pins.map((pin, index) => {
+    const next = { ...pin, provider: realRoutes[index].provider, model: realRoutes[index].model, fingerprint: '' }
+    next.fingerprint = battle.fingerprintFor(next)
+    return next
+  })
+  assert.equal(battle.validatePins(realPins).ok, true)
+  const routeCalls = []
+  const routeChat = async (args) => {
+    routeCalls.push({ role: args.role, route: args.routes[0] })
+    return chat(args)
+  }
+  const routed = await battle.runBattle({
+    catalog,
+    pins: realPins,
+    deps: { chat: routeChat, config: { rpmLimit: 40 }, trace: async () => {} },
+  })
+  assert.equal(routed.answerCalls, 5)
+  assert.equal(routeCalls.length, 10)
+  assert.ok(routeCalls.every(({ route }) => typeof route.model.baseUrl === 'string' && route.model.baseUrl.length > 0))
+  assert.ok(routeCalls.every(({ route }) => ['bearer', 'x-api-key', 'none'].includes(route.model.auth)))
 })
 
 function makeBattle(missionId) {
@@ -231,6 +272,51 @@ await check('startMission startet den Battle-Job und blockiert die Mission', asy
   assert.equal(battle.validatePins(pins).ok, true)
   const duplicateModel = pins.map((pin, index) => (index === 1 ? { ...pin, model: pins[0].model } : pin))
   assert.equal(battle.validatePins(duplicateModel).ok, false)
+
+  // Ein Job kann scheitern, bevor der Enqueue-Aufruf zurueckkommt. Der
+  // failed-Marker aus markFailed darf danach nicht wieder auf running
+  // ueberschrieben werden. Der Text ist der reale Stub-Repro-Fehler.
+  const fastError = 'Battle ungueltig: answer:thinker — leere Antwort'
+  const fast = await mission.startMission({
+    goal: 'Schneller Battle-Fehler vor dem Enqueue-Rueckweg.',
+    sessionId: session.id,
+    catalog,
+    battle: true,
+    pins,
+    deps: {
+      enqueueTeamMeeting: async ({ missionId }) => {
+        run(
+          `INSERT INTO jobs(id, role, task, context, job_kind, state, status, exit, error, mission_id, revision, created_at, finished_at)
+           VALUES ('job-fast-fail', 'thinker', 'team meeting', ?, 'team_meeting', 'failed', 'failed', 97, ?, ?, 1, ?, ?)`,
+          JSON.stringify({ battle: { catalog, pins } }), fastError, missionId,
+          new Date().toISOString(), new Date().toISOString(),
+        )
+        run(
+          "UPDATE mission_stages SET state = 'failed', job_id = 'job-fast-fail', error = ?, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting'",
+          fastError, new Date().toISOString(), missionId,
+        )
+        return { id: 'job-fast-fail', missionId, jobKind: 'team_meeting' }
+      },
+    },
+  })
+  assert.equal(fast.mission.stages.find((entry) => entry.stage === 'team-meeting').state, 'failed')
+  assert.equal(fast.mission.stages.find((entry) => entry.stage === 'team-meeting').error, fastError)
+
+  // Derselbe Fehler auf dem Retry-Pfad: der Wiederanlauf darf den failed-Marker
+  // nicht durch ein unbedingtes running ersetzen.
+  const retry = await mission.retryTeamMeeting(fast.mission.id, {
+    deps: {
+      enqueueTeamMeeting: async ({ missionId }) => {
+        run(
+          "UPDATE mission_stages SET state = 'failed', job_id = 'job-fast-fail', error = ?, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting'",
+          fastError, new Date().toISOString(), missionId,
+        )
+        return { id: 'job-fast-fail', missionId, jobKind: 'team_meeting' }
+      },
+    },
+  })
+  assert.equal(retry.mission.stages.find((entry) => entry.stage === 'team-meeting').state, 'failed')
+  assert.equal(retry.mission.stages.find((entry) => entry.stage === 'team-meeting').error, fastError)
 })
 
 await check('runTeamMeetingJob persistiert das Battle und wartet auf Freigabe', async () => {
@@ -434,6 +520,123 @@ await check('Zwei gleichzeitige Freigaben erzeugen einen Plan-Job', async () => 
   ])
   assert.equal(a.job?.id, b.job?.id)
   assert.equal(get("SELECT COUNT(*) AS n FROM jobs WHERE mission_id = ? AND role = 'orchestrator'", raceStart.mission.id).n, 1)
+})
+
+await check('Echter 5-Rollen-Battle: Stub 7810, Job-Exit 0, Trace ohne Fehler', async () => {
+  let stub = null
+  let stubLog = ''
+  let stubErr = ''
+  try {
+    stub = spawn(process.execPath, [path.join('factory', 'test', 'stub.mjs')], {
+      cwd: process.cwd(),
+      env: { ...process.env, STUB_PORT: String(STUB_PORT), STUB_DELAY_MS: '10' },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    stub.stderr.on('data', (chunk) => { stubErr += String(chunk) })
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(`Stub 7810 startet nicht: ${stubErr}`)), 10000)
+      const onExit = (code, signal) => {
+        clearTimeout(timer)
+        reject(new Error(`Stub 7810 endet vor dem Test: ${code}/${signal} ${stubErr}`))
+      }
+      stub.once('exit', onExit)
+      stub.stdout.on('data', (chunk) => {
+        stubLog += String(chunk)
+        if (stubLog.includes('stub:')) {
+          clearTimeout(timer)
+          stub.off('exit', onExit)
+          resolve()
+        }
+      })
+    })
+
+    const stubModels = Array.from({ length: 5 }, (_, index) => ({
+      id: `battle-stub-model-${index}`,
+      capability: {
+        declared: true,
+        trust: 'local-policy',
+        source: 'catalog:manual',
+        contextWindow: 64000,
+        maxInputTokens: 50000,
+        maxOutputTokens: 8000,
+        outputReservation: 8000,
+      },
+    }))
+    const chooseStubRoute = () => ({
+      scope: 'battle',
+      routes: stubModels.map((model) => ({ providerId: 'agnes', model, score: 1 })),
+    })
+    const { pins: stubPins } = await battle.planBattlePins({
+      catalog,
+      deps: { chooseRoute: chooseStubRoute, learnedVectorFor },
+    })
+    assert.equal(new Set(stubPins.map((pin) => pin.model)).size, 5)
+    assert.equal(new Set(stubPins.map((pin) => pin.fingerprint)).size, 5)
+    assert.equal(battle.validatePins(stubPins).ok, true)
+
+    const started = await mission.startMission({
+      goal: 'Echter 5-Rollen-Battle gegen den lokalen Stub.',
+      sessionId: session.id,
+      catalog,
+      battle: true,
+      pins: stubPins,
+    })
+    // Die Route wird nicht nachgebaut: die echte chat()-Funktion bekommt die
+    // Route und ruft den Stub. Der Wrapper merkt sie sich nur fuer die Probe.
+    const realChat = (await import('../lib/llm.mjs')).chat
+    const capturedRoutes = []
+    const captureChat = async (args) => {
+      capturedRoutes.push(...(args.routes || []))
+      return realChat(args)
+    }
+    await orch.runTeamMeetingJob(started.job, { chat: captureChat })
+    assert.equal(capturedRoutes.length, 10)
+    assert.ok(capturedRoutes.every((route) => typeof route.model.baseUrl === 'string' && route.model.baseUrl.length > 0))
+    assert.ok(capturedRoutes.every((route) => route.model.baseUrl === STUB_BASE))
+    assert.ok(capturedRoutes.every((route) => ['bearer', 'x-api-key', 'none'].includes(route.model.auth)))
+
+    const job = get('SELECT state, exit, error FROM jobs WHERE id = ?', started.job.id)
+    assert.equal(job.state, 'complete')
+    assert.equal(job.exit, 0)
+    assert.equal(job.error, null)
+    const stage = mission.getMission(started.mission.id).stages.find((entry) => entry.stage === 'team-meeting')
+    assert.equal(stage.state, 'awaiting_approval')
+    const stored = battleStore.battleForMission(started.mission.id)
+    assert.ok(stored)
+    assert.equal(stored.answers.length, 5)
+    assert.equal(stored.vote.ballots.length, 5)
+    assert.equal(stored.status, 'awaiting_approval')
+    assert.equal(battle.validateBattle(stored).ok, true)
+
+    // Die Trace-Reihenfolge des echten Jobs. Ein battle.job.error oder
+    // llm.fehler in diesem Filter ist ein Fehlschlag, kein Detail.
+    const trace = all("SELECT seq, type, data FROM events WHERE type IN ('battle.job.start','battle.complete','job.end','battle.job.error','llm.fehler','contract.resolve_error') ORDER BY seq")
+      .filter((event) => String(event.data).includes(started.job.id) || String(event.data).includes(started.mission.id))
+    assert.deepEqual(trace.map((event) => event.type), ['battle.job.start', 'battle.complete', 'job.end'])
+
+    // Warten, bis die Stub-Zeilen aus dem Pipe vollstaendig da sind.
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    const stubLines = stubLog.split(/\r?\n/).filter((line) => line.startsWith('stub-battle'))
+    assert.equal(stubLines.filter((line) => line.startsWith('stub-battle answer')).length, 5)
+    assert.equal(stubLines.filter((line) => line.startsWith('stub-battle vote')).length, 5)
+    for (const role of battle.BATTLE_PANEL.map((panel) => panel.role)) {
+      const answer = stubLines.find((line) => line.startsWith(`stub-battle answer role=${role} `))
+      const vote = stubLines.find((line) => line.startsWith(`stub-battle vote role=${role} `))
+      assert.ok(answer, `Antwort fehlt fuer ${role}: ${stubLog}`)
+      assert.ok(vote, `Stimme fehlt fuer ${role}: ${stubLog}`)
+      assert.match(answer, /mode=STUB-MODE=/)
+      assert.match(answer, /status=200/)
+      assert.match(answer, /body=\{"selections":\[/)
+      assert.match(vote, /mode=STUB-MODE=/)
+      assert.match(vote, /status=200/)
+      assert.match(vote, /body=\{"vote":"approve"/)
+    }
+  } finally {
+    if (stub && stub.exitCode === null) {
+      stub.kill('SIGTERM')
+      await new Promise((resolve) => stub.once('exit', resolve))
+    }
+  }
 })
 
 await check('runJob führt team_meeting über executeTeamMeetingJob aus (Pump)', async () => {

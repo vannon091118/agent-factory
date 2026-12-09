@@ -184,10 +184,7 @@ ok('autonomy.release_stays_manual',
 const queueSource = readFileSync(path.join(ROOT, 'factory', 'lib', 'job-queue.mjs'), 'utf8')
 const kindMatch = queueSource.match(/const JOB_KINDS = new Set\(\[([^\]]*)\]\)/)
 const kinds = kindMatch ? kindMatch[1].split(',').map((item) => item.trim().replace(/^'|'$/g, '')) : []
-const orchestratorSource = [
-  readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator.mjs'), 'utf8'),
-  readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'job-core.mjs'), 'utf8'),
-].join('\n')
+const orchestratorSource = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator.mjs'), 'utf8')
 ok('autonomy.no_second_backjob',
   kinds.length === 4 && kinds.includes('skill_outjob') && !kinds.some((kind) => /autonom/i.test(kind)) &&
   !/jobKind:\s*'autonom/i.test(orchestratorSource) &&

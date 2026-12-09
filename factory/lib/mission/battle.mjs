@@ -13,6 +13,7 @@
 import { createHash } from 'node:crypto'
 import { badRequest, conflict } from '../domain/errors.mjs'
 import { declareCapability } from '../model-capabilities.mjs'
+import { activeProviderId, getProvider, providerModel } from '../providers.mjs'
 import { VECTOR_DIMENSIONS } from '../routing-policy.mjs'
 import { assertCatalogApproved, validateCatalog, voteQuestions } from '../intake/question-catalog.mjs'
 
@@ -265,15 +266,29 @@ function pinMatchErrors(pins, answers = [], ballots = []) {
 }
 
 function routeForPin(pin) {
-  return {
-    providerId: pin.provider,
-    model: {
-      id: pin.model,
-      capability: pin.capabilities,
-      contextWindow: pin.capabilities.contextWindow,
-      maxTokens: pin.capabilities.maxOutputTokens,
-    },
-  }
+  // Der Pin traegt nur Identitaet und Capability. Die Route braucht aber
+  // baseUrl, auth und headers aus der Provider-Registry; ohne sie endet jeder
+  // echte Battle-Call bei `undefined/chat/completions` und wird als Netzfehler
+  // gemeldet. Testpins mit unbekanntem Modell bleiben synthetisch, aber ohne
+  // erfundene URL; echte Pins werden vollstaendig aufgeloest.
+  const provider = getProvider(pin.provider)
+  const resolved = provider
+    ? providerModel(provider, pin.model, undefined, String(pin.provider) === activeProviderId())
+    : null
+  const model = resolved?.valid === true && resolved.id === pin.model
+    ? resolved
+    : {
+        id: pin.model,
+        provider: pin.provider,
+        capability: pin.capabilities,
+        contextWindow: pin.capabilities.contextWindow,
+        maxTokens: pin.capabilities.maxOutputTokens,
+        baseUrl: resolved?.baseUrl || provider?.baseUrl || '',
+        auth: resolved?.auth || provider?.auth || 'bearer',
+        headers: resolved?.headers || provider?.headers || {},
+        supportsTools: resolved?.supportsTools ?? (provider?.supportsTools !== false),
+      }
+  return { providerId: pin.provider, model }
 }
 
 async function routerDeps(deps = {}) {
