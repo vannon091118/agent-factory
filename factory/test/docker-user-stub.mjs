@@ -106,8 +106,8 @@ const server = http.createServer(async (req, res) => {
           name: 'dispatch_jobs',
           arguments: JSON.stringify({
             jobs: [
-              { role: 'department-manager', task: 'BATCH-TOOL-CHILD-A: pruefe Session und Routing.' },
-              { role: 'department-manager', task: 'BATCH-TOOL-CHILD-B: pruefe Board und Contract.' },
+              { role: 'department-manager', task: 'BATCH-TOOL-CHILD-A: pruefe Session und Routing.', acceptance: 'Session und Routing sind mit Trace belegt.' },
+              { role: 'department-manager', task: 'BATCH-TOOL-CHILD-B: pruefe Board und Contract.', acceptance: 'Board und Contract sind mit Trace belegt.' },
             ],
             context: `Elternrolle ${role}; atomarer Docker-Batch.`,
           }),

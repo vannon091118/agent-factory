@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 131 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 132 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -120,9 +120,9 @@ für den verlorenen Weckruf. Das ist eine Nahtstelle, kein Rückimport der
 Domäne in ihren Aufrufer; `trace` und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 131 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 132 Knoten.
 
-Nach oben geht es ausschließlich zur Laufzeit: **18 dynamische
+Nach oben geht es ausschließlich zur Laufzeit: **21 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
 `mission.mjs`, `self-repair.mjs` und `mission/schedule.mjs` holen den
 Orchestrator, `tools.mjs` die Mission und `session-repo.mjs`,
@@ -218,7 +218,7 @@ Ausgabe und Sätze, die der Agent nicht sagt:
 | `main` | Vannon · System-Maintainer | Werkbank | Vertrag und Werkbank | Fehlerbild, Ursache, Auswirkung, Freigabe, Issue-Meldung |
 | `editor` | Lhytaria · Die Edit-Expertin | Uhrwerk | Änderung und Nachprüfung | Änderung, Grund, Nachprüfung, Teststatus, Übergabe |
 | `evil-twin` | Lillith · Evil Twin / Porsa | Rote Revision | Risiko und Gegenbeleg | Gegenposition, Annahmen, Gegenbelege, billigster Test, Urteil |
-| `crosscheck` | Jenova · Der Crosschecker | Prüfblatt | Beleg und Gegenprobe | Befund, Widersprüche, Lücken, Risiken, nächste Klärung |
+| `crosscheck` | Jenova · Die Crosscheckerin | Prüfblatt | Beleg und Gegenprobe | Befund, Widersprüche, Lücken, Risiken, nächste Klärung |
 
 Die Stimme ist kein Regler: der verantwortliche Agent gibt den Ton vor. Der
 Leser wählt weiterhin Struktur (Kurzbericht, Chronik, Bulletin), Klang und

@@ -96,7 +96,36 @@ Was jetzt anders ist:
 - `test:auth` 17/18. `auth.denied_writes_not_persisted` ist auf HEAD dokumentiert rot (`docs/audits/relation/02-polish-haertung.md:57`).
 - `test:exhausted` lokal rot, aber nicht durch diese Aenderung: `factory/.env` liefert einen Agnes-Key (`AGNES_API_KEY_2`), den der Test nicht leert. Der Trace zeigt `routing.pick`, `routing.done` und `tool.call` in einem Lauf, der „kein Schluessel" pruefen soll. Die Aenderung erzeugt keinen Key.
 
-## 8. Kleinste Reparatur, in dieser Reihenfolge
+## 8. Phase 2 — Abnahme durch die Kette (2026-12-09)
+
+- `JOB_INPUT_SCHEMA` kennt `acceptance` und verlangt es. `entriesFrom` reicht es durch. Ein Dispatch ohne Abnahme wird mit klarem Text abgewiesen (`dispatch.mjs`).
+- `job-queue.mjs` verlangt eine Abnahme fuer delegierende Managerjobs. Die Kopplung an `mission.acceptance` ist weg; der Check kann jetzt feuern.
+- Ein gekuerzter Auftrag nennt die Kuerzung statt still zu schneiden.
+- `board-context.mjs` rendert `ABNAHME:`. `stages.mjs` und `schedule.mjs` geben den Plan-Schritt weiter (`PLAN-SCHRITT`, `ZWECK`, `ERWARTETES ERGEBNIS`, `ABNAHME`). Der Schritt gewinnt, die Mission ist der Fallback.
+- `contract.mjs` liest `minLength` aus `contracts/output.json`. `acceptance: "ok"` faellt durch.
+- `gate.mjs` liest `verdict` und `findings`. `manager.mjs` (Handoff v2) gibt beides strukturiert weiter und zaehlt `block` als Kindfehler. `self-repair.mjs` startet Reparaturen aus `required_correction`.
+
+Ergebnis der Tests: `test:job-input`, `test:delegation` (im Gate), `test:gate`, `test:contract-schema`, `test:progression`, `test:missions` gruen. `test:contract-advance` lokal rot, weil es einen Live-Provider braucht (`fetch failed`).
+
+## 9. Phase 3 — Lilith und Vergleichsartefakt (2026-12-09)
+
+- `hierarchy.mjs`: `evil-twin` ist Kind von `department-manager` und `team-lead` und hat eine eigene Ebene mit drei Lesekindern. Erst dadurch steht die Rolle in `MANAGER_ROLES` und bekommt das Dispatch-Werkzeug.
+- `stages.mjs`: `plan-review` heisst jetzt Falsifizierung und laeuft mit `evil-twin`, `red-team` und `static-analyst`.
+- `contracts/output.json`: `evil-twin` steht in `rolesWithFindings`. Erst damit kann die Rolle ein Urteil abgeben.
+- `hooks.mjs`: `write_comparison_artifact` ist im Guard bekannt.
+- `advance.mjs`: der Plan wird erst nach `plan-review` uebernommen. Ein `block` schreibt `mission.falsification_block`, setzt `replan_pending` und schickt die offenen Punkte ueber die bestehende Stufenhistorie zurueck. Zwei Runden, dann stoppt die Mission.
+- Schalter: `planFalsification` in `factory/config.json`. `false` schaltet die Replan-Schleife ab. Ein `block` bleibt trotzdem ein Befund — die Luege waere, ihn zu ignorieren.
+- `mission/artifact.mjs`: temporaeres Vergleichsartefakt unter `factory/workspaces/tmp/artifacts/<jobId>/<slug>.md`, Werkzeug `write_comparison_artifact` nur fuer `red-team`, `crosscheck`, `evil-twin`. Der Baum ist in `.gitignore`.
+
+### Zurueckgestellt: Tempo
+
+Der Plan nannte Speed-Gewicht, Latenz bei der Key-Wahl und Streaming. Nicht gebaut, mit Grund:
+
+- Die Latenz steht in der Key-Wahl schon als zweites Sortierkriterium (`candidates.sort`).
+- Ein hoeheres Speed-Gewicht und ein Modell-Deckel aendern die Rangfolge fuer alle Rollen. Ohne 30-Job-Messung waere das geraten. Messbasis liegt mit `npm run audit:latency` bereit.
+- Streaming aendert den Provider-Vertrag in `llm/request.mjs` und die Antwortauswertung in `llm.mjs`. Das ist ein eigener Auftrag, kein Beifang.
+
+## 10. Kleinste Reparatur, in dieser Reihenfolge
 
 1. `acceptance` in `JOB_INPUT_SCHEMA` aufnehmen (`tools/defs.mjs:6-15`) und in `entriesFrom` durchreichen (`dispatch.mjs:18-38`).
 2. `acceptance` im Worker-Prompt rendern (`board-context.mjs:47-50`).

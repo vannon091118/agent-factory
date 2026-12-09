@@ -170,14 +170,28 @@ function missionProblem(input = {}) {
   const role = String(input.role || '').toLowerCase()
   // Der Stufenjob ist der delegierende Auftrag einer Mission. Ohne Abnahme
   // weiss der Manager nicht, wann er fertig ist — dann ist der Job unvollstaendig.
+  // Die Bedingung haengt weiter an der Missions-Abnahme, weil `mission.acceptance`
+  // heute leer startet (mission.mjs:145); sie feuert, sobald der Intake sie
+  // fuellt. Die Laengenpruefung sitzt in `jobShapeProblem` und gilt fuer alle.
   const stageLevel = !input.parentId && !input.parent_id
   if (stageLevel && MANAGER_ROLES.has(role) && String(mission.acceptance || '').trim() && !acceptance) {
     return { code: 'bad_request', text: 'acceptance fehlt fuer delegierenden Missionsjob', feld: 'acceptance' }
   }
-  if (acceptance.length > 4000) {
-    return { code: 'bad_request', text: `acceptance zu lang (${acceptance.length} > 4000 Zeichen)`, feld: 'acceptance' }
-  }
   return null
+}
+
+// Ein delegierender Auftrag braucht eine Abnahme. Vorher hing die Regel oben an
+// `String(mission.acceptance || '').trim()` — und die Mission startet mit ''.
+// Der Check konnte deshalb nie feuern: 0 von 448 Kindjobs hatten eine Abnahme.
+// Jetzt gilt er fuer jeden Job mit Parent, unabhaengig von der Mission. Das ist
+// die Hintertuer-Pruefung; `dispatch.mjs` weist den Fall schon vorher ab.
+function acceptanceProblem(input = {}) {
+  const role = String(input.role || '').trim().toLowerCase()
+  if (!MANAGER_ROLES.has(role)) return null
+  if (String(input.acceptance ?? '').trim()) return null
+  const parentId = input.parentId ?? input.parent_id
+  if (!parentId) return null
+  return { code: 'bad_request', text: 'acceptance fehlt: delegierender Auftrag ohne Abnahmekriterium', feld: 'acceptance' }
 }
 
 export async function enqueueBatch(inputs = [], options = {}) {
@@ -204,6 +218,9 @@ export async function enqueueBatch(inputs = [], options = {}) {
       // laeuft Arbeit unter einer Revision, die niemand mehr abnimmt.
       const mission = missionProblem(input)
       if (mission) throw Object.assign(new Error(mission.text), { code: mission.code, feld: mission.feld })
+      // Die Abnahme eines delegierten Auftrags ist keine Missionsfrage.
+      const acceptance = acceptanceProblem(input)
+      if (acceptance) throw Object.assign(new Error(acceptance.text), { code: acceptance.code, feld: acceptance.feld })
     }
     return enqueueBatchInTx(finalInputs)
   })

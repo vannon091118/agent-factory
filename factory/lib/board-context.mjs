@@ -43,8 +43,28 @@ export function boardDigest(role = null) {
 // Session-Digest kommt erst danach dazu; frueher lief derselbe Board-Aufbau
 // zweimal pro Job, nur um die Session-Zeile an der richtigen Stelle
 // einzufuegen. Die Reihenfolge bleibt zeichengleich.
+// Die Abnahme ist die einzige Zeile, gegen die der Empfaenger pruefen kann.
+// Bis Phase 2 stand sie nur in der Spalte `jobs.acceptance` und in keinem
+// Prompt: jedes Review urteilte damit gegen nichts und nannte den Auftrag
+// folgerichtig "nicht konkret genug". Der Wert kommt vom Job, sonst aus der
+// Zeile — der Aufrufer reicht nicht immer das volle Objekt durch.
+function acceptanceOf(job) {
+  const direct = String(job?.acceptance ?? '').trim()
+  if (direct) return direct
+  if (!job?.id) return ''
+  try {
+    return String(get('SELECT acceptance FROM jobs WHERE id = ?', job.id)?.acceptance || '').trim()
+  } catch {
+    return ''
+  }
+}
+
 export function routeUserPromptParts(job) {
   const parts = [`AUFTRAG:\n${job.task}`]
+  // Direkt nach dem Auftrag: was zu tun ist, dann woran es gemessen wird.
+  // Kein leerer Block — ohne Abnahme bleibt der Prompt wie vorher.
+  const acceptance = acceptanceOf(job)
+  if (acceptance) parts.push(`ABNAHME:\n${acceptance}`)
   if (job.context) parts.push(`KONTEXT:\n${job.context}`)
   if (job.workspace) {
     parts.push(`WORKSPACE (read-only): ${job.workspace} · Wurzel ${job.workspaceRoot || '(nicht aufgeloest)'}. Alle relativen Werkzeugpfade gelten gegen diesen Workspace.`)

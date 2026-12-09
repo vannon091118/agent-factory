@@ -12,8 +12,8 @@ export const MISSION_STAGES = [
   },
   {
     id: 'plan-review',
-    title: 'Adversarialer Plan-Review',
-    instruction: 'Lass den Plan adversarial prüfen: Annahmen, Risiken, fehlende Abnahme. Delegiere an einen Abteilungsmanager; kein Code.',
+    title: 'Falsifizierung des Plans (Lilith)',
+    instruction: 'Bevor der Plan angenommen wird, falsifiziert `evil-twin` ihn gegen die Vision: Welche Annahme ist unbelegt? Welcher Schritt hat keine pruefbare Abnahme? Welcher Punkt ist nicht konkret genug, um ihn zu delegieren? Delegiere an einen Abteilungsmanager und dieser an `evil-twin`; red-team und static-analyst pruefen zusaetzlich. Das Urteil gehoert in den Contract als `verdict` mit `findings` (severity, problem, required_correction). `verdict: block` haelt den Plan auf: die offenen Punkte gehen als neue Planungsrunde zurueck. Kein Code in dieser Stufe.',
   },
   {
     id: 'implement',
@@ -47,7 +47,7 @@ export const MISSION_STAGES = [
 // Stufen; jetzt steht die Rollenabsicht im Prompt und der Graph kann sie tragen.
 const STAGE_ROLES = {
   plan: ['thinker', 'atomizer'],
-  'plan-review': ['red-team', 'static-analyst'],
+  'plan-review': ['evil-twin', 'red-team', 'static-analyst'],
   implement: ['code-researcher', 'code-searcher', 'editor', 'crosscheck', 'test-agent'],
   'adversarial-review': ['red-team', 'static-analyst', 'crosscheck'],
   harden: ['editor', 'test-agent', 'static-analyst'],
@@ -62,10 +62,16 @@ export function cutMarked(text, limit) {
   return `${text.slice(0, limit)}\n[… ${text.length - limit} Zeichen gekuerzt; vollstaendig in jobs.result]`
 }
 
-export function promptFor(mission, index, previous = []) {
+// `step` ist der Plandatensatz dieser Stufe (mission_steps). Bis Phase 2 wurde
+// er nach dem Plan geschrieben und nie gelesen: `expected_result` und
+// `acceptance` standen 18/18 in der Tabelle und in keinem Prompt. Der Schritt
+// gewinnt gegen die Mission — er ist die konkrete Abnahme dieser Stufe; die
+// Mission ist der Fallback, wenn der Plan keinen Schritt nennt.
+export function promptFor(mission, index, previous = [], step = null) {
   const stage = MISSION_STAGES[index]
   const roles = STAGE_ROLES[stage.id] || []
   const shape = mission.work_shape || mission.workShape || 'standard'
+  const acceptance = String(step?.acceptance || mission.acceptance || '').trim()
   const history = previous.length
     ? previous.map((p) => `- ${p.stage}: ${cutMarked(String(p.result || ''), 4000)}`).join('\n')
     : '- keine Vorphase'
@@ -76,7 +82,10 @@ export function promptFor(mission, index, previous = []) {
     `ARBEITSFORM: ${shape} — ${shapeGuide(shape)}`,
     '',
     ...(mission.scope ? [`SCOPE (Revision ${mission.revision || 1}): ${mission.scope}`] : []),
-    ...(mission.acceptance ? [`ABNAHME: ${mission.acceptance}`] : []),
+    ...(step?.title ? [`PLAN-SCHRITT: ${step.title}`] : []),
+    ...(step?.purpose ? [`ZWECK: ${step.purpose}`] : []),
+    ...(step?.expected_result ? [`ERWARTETES ERGEBNIS: ${step.expected_result}`] : []),
+    ...(acceptance ? [`ABNAHME: ${acceptance}`] : []),
     '',
     `AUFTRAG DIESER STUFE: ${stage.instruction}`,
     '',

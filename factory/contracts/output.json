@@ -13,7 +13,8 @@
   ],
   "rolesWithFindings": [
     "red-team",
-    "crosscheck"
+    "crosscheck",
+    "evil-twin"
   ],
   "verdicts": [
     "pass",
@@ -43,7 +44,7 @@
     },
     {
       "id": "plan-review",
-      "roles": ["red-team", "static-analyst"],
+      "roles": ["evil-twin", "red-team", "static-analyst"],
       "purpose": "Plan adversarial auf Annahmen, Risiken und fehlende Abnahme prüfen."
     },
     {

@@ -12,7 +12,7 @@ process.env.FACTORY_WORKERS = '0'
 
 const { evidenceProblem, validateContract, extractContractResult } = await import('../lib/domain/contract.mjs')
 const { stageGate, treeState } = await import('../lib/mission.mjs')
-const { run, closeDb } = await import('../lib/db.mjs')
+const { run, get, closeDb } = await import('../lib/db.mjs')
 
 const results = []
 const ok = (name, condition, detail = '') => {
@@ -66,12 +66,42 @@ try {
   const parse = extractContractResult('CONTRACT:\n```json\n{"role":"orchestrator",\n```\n')
   ok('contract.parse_names_position', parse.contract === null && /Position/.test(parse.problem), String(parse.problem))
 
+  // `minLength` steht in contracts/output.json und wurde nie gelesen. Ein
+  // acceptance: "ok" bestand jede Pruefung, weil nur auf Wahrheitswert getestet
+  // wurde. Geprueft wird die Zahl, nicht ihr Fehlen.
+  const minSchema = {
+    version: 1,
+    allowedStatus: ['complete', 'blocked'],
+    boardStates: ['done', 'idle'],
+    requiredByRole: {
+      orchestrator: {
+        scope: { type: 'string', minLength: 40 },
+        acceptance: { type: 'string', minLength: 40 },
+      },
+    },
+  }
+  const longScope = 'Nur der Gate-Test, mit Scope, Grenzen und Abnahme in einem Satz.'
+  const shortAcceptance = validateContract(minSchema, 'orchestrator', contract({ scope: longScope, acceptance: 'ok' }), [])
+  ok('contract.minlength_rejected', /acceptance zu kurz/.test(String(shortAcceptance)) && /mindestens 40/.test(String(shortAcceptance)), String(shortAcceptance))
+  ok('contract.minlength_accepts_long_value', validateContract(minSchema, 'orchestrator', contract({ scope: longScope, acceptance: 'Jede Pruefung hat einen Beleg mit Datei und Zeile.' }), []) === null, String(validateContract(minSchema, 'orchestrator', contract({ scope: longScope, acceptance: 'Jede Pruefung hat einen Beleg mit Datei und Zeile.' }), [])))
+
   ok('stage.evidence_placeholder_rejected', String(stageGate(job({ evidence: ['x'] }), 'implement', workspace)).includes('Evidenz'), String(stageGate(job({ evidence: ['x'] }), 'implement', workspace)))
   ok('stage.evidence_valid_accepted', stageGate(job(), 'implement', workspace) === null)
   ok('stage.final_gate_warning_rejected', stageGate(job({ status: 'complete_with_warnings' }), 'final-gate', workspace) === 'Endabnahme darf keine Warnungen als Pass verkaufen')
   ok('stage.harden_warning_rejected', /keine Abnahme/.test(String(stageGate(job({ status: 'complete_with_warnings' }), 'harden', workspace))), String(stageGate(job({ status: 'complete_with_warnings' }), 'harden', workspace)))
   ok('stage.no_root_blocks_evidence', /kein Arbeitsbaum/.test(String(stageGate(job(), 'implement', null))), String(stageGate(job(), 'implement', null)))
   ok('stage.plan_needs_no_evidence', stageGate(job({ evidence: [] }), 'plan', workspace) === null)
+
+  // Ein `block` ist ein Urteil, kein Status: der Job ist complete, die Abnahme
+  // nicht. Vorher las niemand das Feld — 16 blockierende Crosschecks waren
+  // folgenlos.
+  const blockContract = {
+    verdict: 'block',
+    findings: [{ id: 'F1', severity: 'high', problem: 'Auftrag ohne Datei', required_correction: 'Scope mit Dateien und Abnahme schreiben' }],
+  }
+  const stageBlocked = stageGate(job(blockContract), 'final-gate', workspace)
+  ok('stage.verdict_block_rejected', /^Verdict block: 1 offener Befund/.test(String(stageBlocked)), String(stageBlocked))
+  ok('stage.verdict_pass_not_blocked', stageGate(job({ verdict: 'pass' }), 'final-gate', workspace) === null, String(stageGate(job({ verdict: 'pass' }), 'final-gate', workspace)))
 
   const at = new Date().toISOString()
   const insert = (id, role, state, exit, extra = {}) => run(
@@ -142,6 +172,58 @@ try {
     contract: JSON.stringify(contract({ role: 'department-manager' })),
   })
   ok('tree.repair_still_counts_as_done', treeState('gate-repair-root', 'final-gate').failed === 0, 'replaces_job_id bleibt Reparatur')
+
+  // Stufe 2: das Urteil im Baum und im Handoff.
+  insert('gate-verdict-root', 'orchestrator', 'running', null)
+  insert('gate-verdict-block', 'crosscheck', 'complete', 0, {
+    parent: 'gate-verdict-root',
+    contract: JSON.stringify(contract({ role: 'crosscheck', ...blockContract })),
+  })
+  const blockedTree = treeState('gate-verdict-root', 'plan')
+  ok('tree.verdict_block_fails', blockedTree.gateFailed === 1, `gateFailed=${blockedTree.gateFailed}`)
+
+  insert('gate-notes-root', 'orchestrator', 'running', null)
+  insert('gate-notes-child', 'department-manager', 'complete', 0, {
+    parent: 'gate-notes-root',
+    contract: JSON.stringify(contract({ role: 'department-manager', verdict: 'pass_with_notes' })),
+  })
+  const notesTree = treeState('gate-notes-root', 'plan')
+  ok('tree.verdict_notes_visible', notesTree.gateFailed === 0 && notesTree.warned === 1, JSON.stringify(notesTree))
+
+  const { buildHandoff, renderHandoff } = await import('../lib/orchestrator/manager.mjs')
+  const bundle = buildHandoff('gate-verdict-root', [{
+    id: 'gate-verdict-block',
+    role: 'crosscheck',
+    state: 'complete',
+    status: 'complete',
+    exit: 0,
+    result_preview: 'Review-Ergebnis',
+    contract: JSON.stringify(contract({ role: 'crosscheck', ...blockContract })),
+  }])
+  const handoffEntry = bundle.entries[0] || {}
+  ok('handoff.keeps_verdict', handoffEntry.verdict === 'block' && handoffEntry.blocking === true && handoffEntry.findings?.[0]?.required_correction === 'Scope mit Dateien und Abnahme schreiben', JSON.stringify(handoffEntry).slice(0, 200))
+  ok('handoff.renders_verdict', /VERDICT: block/.test(renderHandoff(bundle)), renderHandoff(bundle).slice(0, 160))
+
+  // Der Rueckweg: ein blockierender Befund wird als Reparaturjob eingeordnet,
+  // mit `replaces_job_id` auf den blockierten Job. Genau einer pro Block.
+  const { createSession } = await import('../lib/session-repo.mjs')
+  const { queueBlockedRepairs } = await import('../lib/self-repair.mjs')
+  const session = createSession({ name: 'Gate-Repair-Loop' })
+  run(
+    `INSERT INTO jobs(id, role, task, state, contract, session_id, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    'gate-loop-root', 'team-lead', 'Gate-Loop', 'waiting', null, session.id, at,
+  )
+  insert('gate-loop-child', 'crosscheck', 'complete', 0, {
+    parent: 'gate-loop-root',
+    contract: JSON.stringify(contract({ role: 'crosscheck', ...blockContract })),
+  })
+  const repair = await queueBlockedRepairs('gate-loop-root')
+  ok('loop.blocking_verdict_creates_repair', Boolean(repair?.id), String(repair?.id || repair))
+  const repRow = repair?.id ? get('SELECT parent_id, replaces_job_id, role, task FROM jobs WHERE id = ?', repair.id) : null
+  ok('loop.repair_points_at_blocked_child', repRow?.parent_id === 'gate-loop-root' && repRow?.replaces_job_id === 'gate-loop-child', JSON.stringify(repRow))
+  ok('loop.repair_task_names_the_fix', /Scope mit Dateien und Abnahme schreiben/.test(String(repRow?.task || '')), String(repRow?.task || '').slice(0, 120))
+  ok('loop.one_repair_per_block', (await queueBlockedRepairs('gate-loop-root')) === null)
 } finally {
   // Ohne Close haelt SQLite die Datei; unter Windows/OneDrive scheitert das
   // Loeschen dann mit EBUSY, und das Gate wird zufaellig rot.
