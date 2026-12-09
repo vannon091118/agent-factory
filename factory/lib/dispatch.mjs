@@ -14,11 +14,22 @@ export { HIERARCHY, MANAGER_ROLES } from './domain/hierarchy.mjs'
 const MAX_CHILDREN = 12
 const MAX_TASK = 8000
 const MAX_CONTEXT = 20000
+const MAX_ACCEPTANCE = 4000
+
+// Ein gekuerzter Auftrag ist kein vollstaendiger Auftrag: das Kind muss sehen,
+// dass Information fehlt. Vorher wurde bei 8000/20000 still abgeschnitten, und
+// niemand konnte wissen, ob der Auftrag zu Ende gedacht war.
+function cut(value, max, label) {
+  const text = String(value ?? '')
+  if (text.length <= max) return text
+  const removed = text.length - max
+  return `${text.slice(0, max)}\n\n[gekuerzt: ${removed} Zeichen entfernt (${label})]`
+}
 
 function entriesFrom(args = {}) {
   const raw = Array.isArray(args.jobs)
     ? args.jobs
-    : [{ role: args.role, task: args.task, context: args.context, replaces_job_id: args.replaces_job_id }]
+    : [{ role: args.role, task: args.task, acceptance: args.acceptance, context: args.context, replaces_job_id: args.replaces_job_id }]
   if (!raw.length) throw new Error('dispatch_jobs braucht mindestens einen Job')
   if (raw.length > MAX_CHILDREN) throw new Error(`dispatch: maximal ${MAX_CHILDREN} Kinder pro Job`)
   return raw.map((entry, index) => {
@@ -30,20 +41,31 @@ function entriesFrom(args = {}) {
     if (!task) throw new Error(`dispatch_jobs: task fehlt bei Eintrag ${index + 1}`)
     return {
       role,
-      task: task.slice(0, MAX_TASK),
-      context: String(entry.context ?? args.context ?? '').slice(0, MAX_CONTEXT),
+      task: cut(task, MAX_TASK, 'task'),
+      // Die Abnahme ist der Teil des Auftrags, an dem das Kind gemessen wird.
+      // Ohne sie prueft jede spaetere Ebene gegen nichts — das war der Befund:
+      // 0 von 448 Kindjobs hatten eine Abnahme.
+      acceptance: cut(String(entry.acceptance ?? '').trim(), MAX_ACCEPTANCE, 'acceptance'),
+      context: cut(String(entry.context ?? args.context ?? ''), MAX_CONTEXT, 'context'),
       replacesJobId: String(entry.replaces_job_id ?? '').trim() || null,
     }
   })
 }
 
 function validateEntries(managerRole, entries) {
-  for (const entry of entries) {
+  entries.forEach((entry, index) => {
     if (!entry.role) throw new Error('dispatch_jobs: role fehlt')
     if (!HIERARCHY[managerRole].includes(entry.role)) {
       throw new Error(`Rolle ${managerRole} darf nicht an ${entry.role} delegieren`)
     }
-  }
+    // Ein Kind ohne Abnahme ist kein Auftrag, sondern eine Hoffnung. Der Fehler
+    // kommt vor dem ersten Insert, damit kein halber Batch entsteht.
+    // Ausnahme ist die Reparatur: sie haengt ueber `replaces_job_id` an einem
+    // bestehenden Auftrag und erbt dessen Abnahme (siehe inheritAcceptance).
+    if (!entry.acceptance && !entry.replacesJobId) {
+      throw new Error(`dispatch_jobs: acceptance fehlt bei Eintrag ${index + 1} — jedes Kind braucht ein pruefbares Abnahmekriterium (woran ist der Auftrag erfuellt?)`)
+    }
+  })
 }
 
 function validateReplacements(context, entries) {
@@ -175,12 +197,24 @@ function planEntries(context, entries, parent = {}) {
   return { resolved, pending }
 }
 
+// Eine Reparatur ist derselbe Auftrag mit engerem Scope. Ohne eigenes
+// Kriterium gilt die Abnahme des Jobs, den sie ersetzt — nicht "keine".
+// Ein neues Kriterium setzt der Aufrufer selbst; das gewinnt.
+function inheritAcceptance(entries) {
+  for (const entry of entries) {
+    if (entry.acceptance || !entry.replacesJobId) continue
+    const old = get('SELECT acceptance FROM jobs WHERE id = ?', entry.replacesJobId)
+    if (old?.acceptance) entry.acceptance = String(old.acceptance)
+  }
+}
+
 export async function dispatchJobs(context = {}, args = {}) {
   const managerRole = String(context.role || '').toLowerCase()
   if (!MANAGER_ROLES.has(managerRole)) {
     throw new Error('dispatch ist nur fuer Managerrollen erlaubt')
   }
   const entries = entriesFrom(args)
+  inheritAcceptance(entries)
   validateEntries(managerRole, entries)
 
   const { enqueueBatch } = await import('./orchestrator.mjs')

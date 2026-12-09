@@ -62,6 +62,10 @@ jeden Agenten, ein manueller Ton-Regler und Fließtext, der zu technisch wirkte.
 - **Latenz-Audit:** `factory/tools/latency-audit.mjs` liest die Live-DB
   read-only und schreibt `artifacts/latency-audit.json` sowie `.md` mit
   Provider-Mittelwerten, Ausreißern und verschwendeten Calls.
+- **Abnahme durch die Kette:** `acceptance` ist jetzt Pflicht im Dispatch und
+  im Werkzeugschema. Der Worker-Prompt zeigt den Wert, der Plan-Schritt hat
+  Vorrang vor der Mission, und der tote Gate-Check in `job-queue.mjs` feuert
+  auch ohne Missions-Abnahme. Ein gekürzter Auftrag nennt die Kürzung.
 
 **Geprüft**
 
@@ -71,7 +75,7 @@ jeden Agenten, ein manueller Ton-Regler und Fließtext, der zu technisch wirkte.
 - `node factory/test/context-compression.mjs`: 16/16, darunter die Form des
   Zwischenberichts aus `compressionReport`.
 - `npm run build:ui`: grün, 680,06 kB.
-- `npm test`: 408/408, `npm run test:docs` grün.
+- `npm test`: 414/414, `npm run test:docs` grün.
 
 ## 0.0.11 — 2026-12-09 — GitHub-Branches, PRs und optionale Git-QA; Kontextkompression
 

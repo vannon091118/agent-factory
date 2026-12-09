@@ -13,6 +13,10 @@ export const WRITE_TOOLS = new Set(['write_file', 'replace_in_file'])
 // berichtet dem Nutzer und liest das vollstaendige Kind-Ergebnis, auch wenn es
 // nicht in sein Prompt-Budget gepasst hat.
 export const MANAGER_TOOLS = new Set(['dispatch_job', 'dispatch_jobs', 'release_job', 'repair_job', 'report_progress', 'read_job_result'])
+// Der Falsifizierer (`evil-twin`/Lilith) ist eine eigene Ebene in
+// `domain/hierarchy.mjs` und damit Teil von MANAGER_ROLES: er muss offene
+// Punkte zurueckschicken koennen. Eine zweite Werkzeugliste waere eine zweite
+// Wahrheit ueber dieselbe Frage.
 export const TEST_TOOLS = new Set(['run_test'])
 // Factory_tool ist die interne Fassade; Manager duerfen sie aufrufen, aber ein
 // Terminalbefehl darin braucht eine persistierte Nutzerfreigabe.
@@ -20,7 +24,12 @@ export const FACTORY_TOOLS = new Set(['factory_tool'])
 // Nachlesen verdraengter Notizen ist Lesen, nicht Fuehren: jede Rolle darf es,
 // die Session-Grenze prueft der Handler.
 export const READ_SESSION_TOOLS = new Set(['read_session_note'])
-export const KNOWN_TOOLS = new Set([...READ_TOOLS, ...WRITE_TOOLS, ...MANAGER_TOOLS, ...TEST_TOOLS, ...READ_SESSION_TOOLS, ...FACTORY_TOOLS])
+// Das Vergleichsartefakt der Falsifizierung ist ein Schreibziel ohne
+// `write`-Recht: nur die Rollen aus `ARTIFACT_ROLES` erhalten es, und der
+// Handler begrenzt Pfad und Groesse. Ein unbekanntes Werkzeug waere ein Deny
+// fuer die Rolle, die es braucht.
+export const ARTIFACT_TOOLS = new Set(['write_comparison_artifact'])
+export const KNOWN_TOOLS = new Set([...READ_TOOLS, ...WRITE_TOOLS, ...MANAGER_TOOLS, ...TEST_TOOLS, ...READ_SESSION_TOOLS, ...ARTIFACT_TOOLS, ...FACTORY_TOOLS])
 // search_code ist bewusst pfadlos: der rekursive Walker prueft die
 // geschuetzten Pfade selbst. Nur Werkzeuge mit einem konkreten Ziel brauchen
 // die Pfadgrenze.

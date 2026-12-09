@@ -251,8 +251,8 @@ const stub = http.createServer(async (req, res) => {
           name: 'dispatch_jobs',
           arguments: JSON.stringify({
             jobs: [
-              { role: 'department-manager', task: 'LOOP-RESTART-A: laeuft ueber den Neustart.' },
-              { role: 'department-manager', task: 'LOOP-RESTART-B: bleibt beim Neustart queued.' },
+              { role: 'department-manager', task: 'LOOP-RESTART-A: laeuft ueber den Neustart.', acceptance: 'A ist abgenommen, wenn der Job nach dem Neustart terminal ist.' },
+              { role: 'department-manager', task: 'LOOP-RESTART-B: bleibt beim Neustart queued.', acceptance: 'B ist abgenommen, wenn er queued bleibt und spaeter laeuft.' },
             ],
             context: 'Neustart-Test: A laeuft, B wartet auf einen freien Worker.',
           }),
@@ -276,6 +276,7 @@ const stub = http.createServer(async (req, res) => {
                 jobs: failedIds.map((id, index) => ({
                   role: 'department-manager',
                   task: `LOOP-RESTART-C${index + 1}: repariere den abgebrochenen Slice.`,
+                  acceptance: 'Reparatur ist abgenommen, wenn der Slice terminal gruen ist.',
                   context: 'Neustart-Test: den abgebrochenen Slice explizit ersetzen.',
                   replaces_job_id: id,
                 })),
@@ -304,7 +305,7 @@ const stub = http.createServer(async (req, res) => {
         type: 'function',
         function: {
           name: 'dispatch_job',
-          arguments: JSON.stringify({ role: 'department-manager', task: 'LOOP-LIMIT-A: erste Runde.' }),
+          arguments: JSON.stringify({ role: 'department-manager', task: 'LOOP-LIMIT-A: erste Runde.', acceptance: 'Erste Runde ist abgenommen, wenn sie terminal endet.' }),
         },
       }],
     }
@@ -319,7 +320,7 @@ const stub = http.createServer(async (req, res) => {
           type: 'function',
           function: {
             name: 'dispatch_job',
-            arguments: JSON.stringify({ role: 'department-manager', task: `LOOP-LIMIT-${suffix}: Runde ${limitResumes + 1}.` }),
+            arguments: JSON.stringify({ role: 'department-manager', task: `LOOP-LIMIT-${suffix}: Runde ${limitResumes + 1}.`, acceptance: 'Jede Runde ist abgenommen, wenn sie terminal endet.' }),
           },
         }],
       }
@@ -340,8 +341,8 @@ const stub = http.createServer(async (req, res) => {
           name: 'dispatch_jobs',
           arguments: JSON.stringify({
             jobs: [
-              { role: 'department-manager', task: 'LOOP-MASK-A: unabhaengiger Slice A.', context: 'STUB-MODE=MASK-A' },
-              { role: 'department-manager', task: 'LOOP-MASK-B: unabhaengiger Slice B.', context: 'STUB-MODE=MASK-B' },
+              { role: 'department-manager', task: 'LOOP-MASK-A: unabhaengiger Slice A.', acceptance: 'Slice A ist abgenommen, wenn er unabhaengig terminal ist.', context: 'STUB-MODE=MASK-A' },
+              { role: 'department-manager', task: 'LOOP-MASK-B: unabhaengiger Slice B.', acceptance: 'Slice B ist abgenommen, wenn er unabhaengig terminal ist.', context: 'STUB-MODE=MASK-B' },
             ],
             context: 'Zwei unabhaengige Slices; keine Reparaturbindung.',
           }),
@@ -361,6 +362,7 @@ const stub = http.createServer(async (req, res) => {
           arguments: JSON.stringify({
             role: 'department-manager',
             task: 'LOOP-REPAIR-GOOD: repariere den negativen Pfad.',
+            acceptance: 'Reparatur ist abgenommen, wenn der Pfad gruen endet.',
             context: 'STUB-MODE=REPAIR-GOOD; der erste Versuch ist blockiert.',
             replaces_job_id: failedChildId,
           }),

@@ -146,8 +146,8 @@ run(
 {
   const { dispatchJobs } = await import('../lib/dispatch.mjs')
   const context = { jobId: 'job-dispatch-parent', sessionId: 'session-dispatch', role: 'department-manager' }
-  const first = await dispatchJobs(context, { role: 'team-lead', task: 'Datei A anpassen' })
-  const replay = await dispatchJobs(context, { role: 'team-lead', task: 'Datei A anpassen' })
+  const first = await dispatchJobs(context, { role: 'team-lead', task: 'Datei A anpassen', acceptance: 'Datei A ist angepasst, wenn der Test gruen ist.' })
+  const replay = await dispatchJobs(context, { role: 'team-lead', task: 'Datei A anpassen', acceptance: 'Datei A ist angepasst, wenn der Test gruen ist.' })
   const childCount = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-dispatch-parent'").n)
   const row = get('SELECT dedupe_key FROM jobs WHERE id = ?', first.id)
   check('dispatch.replay_same_child', [
@@ -157,7 +157,7 @@ run(
     ...(String(row?.dedupe_key || '').startsWith('dispatch:') ? [] : [`dedupe_key=${row?.dedupe_key}`]),
   ])
 
-  const other = await dispatchJobs(context, { role: 'team-lead', task: 'Datei B anpassen' })
+  const other = await dispatchJobs(context, { role: 'team-lead', task: 'Datei B anpassen', acceptance: 'Datei B ist angepasst, wenn der Test gruen ist.' })
   const after = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-dispatch-parent'").n)
   check('dispatch.different_task_new_child', [
     ...(other.id !== first.id ? [] : ['neue Aufgabe lieferte dasselbe Kind']),
@@ -169,6 +169,7 @@ run(
   const otherContext = await dispatchJobs(context, {
     role: 'team-lead',
     task: 'Datei A anpassen',
+    acceptance: 'Zweiter Abschnitt ist abgenommen, wenn der Test gruen ist.',
     context: 'Datei A, zweiter Abschnitt',
   })
   const withContext = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-dispatch-parent'").n)
@@ -182,6 +183,7 @@ run(
   const repair = await dispatchJobs(context, {
     role: 'team-lead',
     task: 'Datei A anpassen',
+    acceptance: 'Reparatur ist abgenommen, wenn der Job terminal gruen ist.',
     replaces_job_id: first.id,
   })
   const withRepair = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-dispatch-parent'").n)
@@ -197,8 +199,8 @@ run(
   const beforeBatch = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-dispatch-parent'").n)
   const batch = await dispatchJobs(context, {
     jobs: [
-      { role: 'team-lead', task: 'Datei C anpassen', context: 'Datei C, oben' },
-      { role: 'team-lead', task: 'Datei C anpassen', context: 'Datei C, unten' },
+      { role: 'team-lead', task: 'Datei C anpassen', acceptance: 'Oberer Abschnitt ist abgenommen.', context: 'Datei C, oben' },
+      { role: 'team-lead', task: 'Datei C anpassen', acceptance: 'Unterer Abschnitt ist abgenommen.', context: 'Datei C, unten' },
     ],
   })
   const afterBatch = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-dispatch-parent'").n)

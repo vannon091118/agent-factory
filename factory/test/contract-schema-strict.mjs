@@ -64,6 +64,12 @@ check('minProperties/maxProperties/additionalProperties pruefen', () => {
   expectOk({ type: 'object', additionalProperties: false }, {}, 'leeres Objekt')
 })
 
+check('minLength prueft die Laenge wirklich', () => {
+  const tooShort = validateJsonSchema({ type: 'string', minLength: 5 }, 'ok')
+  if (!tooShort) throw new Error('erwartet: Fehler fuer zu kurzen String, erhalten: null')
+  expectOk({ type: 'string', minLength: 2 }, 'ok', 'minLength')
+})
+
 check('Anmerkungen bleiben erlaubt', () => {
   expectOk({
     $schema: 'http://json-schema.org/draft-07/schema#',

@@ -3,7 +3,7 @@
 import { all } from '../db.mjs'
 import { getSession } from '../session-repo.mjs'
 import { getWorkspace } from '../workspaces.mjs'
-import { evidenceProblem } from '../domain/contract.mjs'
+import { blockingFindings, evidenceProblem } from '../domain/contract.mjs'
 
 const SCOPE_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead', 'thinker', 'atomizer'])
 // Ab diesen Stufen ist eine Kind-Warnung keine Abnahme mehr: sie schlaegt nach
@@ -70,6 +70,18 @@ export function treeState(jobId, stage = null, root = null) {
     return false
   }
   const failed = failedRows.filter((row) => !supersededBranch(row)).length
+  // Ein `block` ist ein Urteil, kein Status: der Job ist `complete`, die
+  // Abnahme nicht. Vorher zaehlte nur Zustand und Exit, und 16 blockierende
+  // Crosschecks von 32 waren folgenlos.
+  const verdictOf = (row) => {
+    let contract = null
+    try { contract = JSON.parse(row.contract || 'null') } catch { contract = null }
+    return String(contract?.verdict || '').toLowerCase()
+  }
+  // `pass_with_notes` ist kein Pass ohne Notiz. Es blockt nicht (dafuer gibt es
+  // `block`), ist aber gezaehlt und damit sichtbar statt still.
+  const warned = rows.filter((row) => !supersededBranch(row) &&
+    row.state === 'complete' && verdictOf(row) === 'pass_with_notes').length
   // Wer delegiert, muss Scope und Abnahme definieren — nicht nur die
   // SCOPE_ROLES. Ein Blatt (developer, qa) braucht beides laut Schema nicht;
   // das ist Absicht und in mission.child_role_gate festgehalten.
@@ -81,6 +93,7 @@ export function treeState(jobId, stage = null, root = null) {
     try { contract = JSON.parse(r.contract || 'null') } catch {}
     if (!contract || !['complete', 'complete_with_warnings'].includes(contract.status)) return true
     if (contract.role !== r.role) return true
+    if (blockingFindings(contract).length) return true
     if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') return true
     // Kinder belegen ihre Arbeit genauso: eine Phantasie-Evidenz im Kind ist
     // kein gruener Baum. Ab denselben Stufen wie beim Stufenjob.
@@ -96,7 +109,7 @@ export function treeState(jobId, stage = null, root = null) {
     if (!SCOPE_ROLES.has(r.role) && !delegating.has(r.id)) return false
     return !String(contract.scope || '').trim() || !String(contract.acceptance || '').trim()
   }).length
-  return { active, failed, gateFailed, total: rows.length }
+  return { active, failed, gateFailed, warned, total: rows.length }
 }
 
 export function stageGate(job, stage, root = null) {
@@ -105,6 +118,13 @@ export function stageGate(job, stage, root = null) {
   if (!contract) return 'Contract fehlt'
   if (!['complete', 'complete_with_warnings'].includes(contract.status)) return `Contract-Status ${contract.status} ist keine Abnahme`
   if (contract.role !== job.role) return `Contract-Rolle ${contract.role} passt nicht zu ${job.role}`
+  // Falsifizierung vor der Abnahme: ein blockierender Befund ist der Grund,
+  // warum die Stufe stehen bleibt — nicht Prosa im Ergebnis.
+  const blocking = blockingFindings(contract)
+  if (blocking.length) {
+    const first = blocking[0].required_correction || blocking[0].problem
+    return `Verdict block: ${blocking.length} offener Befund — ${first}`
+  }
   if (EVIDENCE_STAGES.has(stage)) {
     const problem = evidenceProblem(contract, root)
     if (problem) return problem

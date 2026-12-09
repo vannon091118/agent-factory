@@ -7,11 +7,14 @@ const JOB_INPUT_SCHEMA = {
   type: 'object',
   properties: {
     role: { type: 'string', description: 'Direkt untergeordnete Rolle' },
-    task: { type: 'string', description: 'Konkreter Auftrag mit Scope und Abnahme' },
+    task: { type: 'string', description: 'Konkreter Auftrag mit Ziel und Scope (was, wo, bis wann)' },
+    // Die Abnahme ist Pflicht, nicht Prosa: ohne sie prueft jede spaetere
+    // Ebene gegen nichts. Der Handler weist einen Auftrag ohne Abnahme ab.
+    acceptance: { type: 'string', description: 'Pruefbares Abnahmekriterium: mindestens ein Satz, woran das Ergebnis gemessen wird (Datei, Befehl, Ausgabe, Zustand)' },
     context: { type: 'string', description: 'Optionaler, knapper Eingangskontext' },
     replaces_job_id: { type: 'string', description: 'Optional: ID eines frueheren fehlgeschlagenen direkten Kind-Jobs, den dieser Job repariert' },
   },
-  required: ['role', 'task'],
+  required: ['role', 'task', 'acceptance'],
 }
 
 export const TOOL_DEFS = [
@@ -182,6 +185,26 @@ const READ_NOTE_TOOL_DEF = {
   },
 }
 
+// Der Gegenbeleg zum Plan: ein offener Punkt braucht etwas, das man gegen den
+// Plan halten kann. Ein Zwischenbericht ist Prosa; dieses Artefakt ist eine
+// Datei mit Pfad, die der Vergleich nennen kann.
+const ARTIFACT_TOOL_DEF = {
+  type: 'function',
+  function: {
+    name: 'write_comparison_artifact',
+    description: 'Schreibt ein temporaeres Vergleichsartefakt (max 200 kB) fuer die Falsifizierung; gleicher Slug ueberschreibt.',
+    parameters: {
+      type: 'object',
+      properties: {
+        title: { type: 'string', description: 'Kurzer Titel des Vergleichs' },
+        body: { type: 'string', description: 'Der Vergleich selbst: offener Punkt, Gegenbeleg, Fundstelle' },
+        slug: { type: 'string', description: 'Optional: Dateiname ohne Endung; gleicher Slug ueberschreibt statt zu duplizieren' },
+      },
+      required: ['title', 'body'],
+    },
+  },
+}
+
 // Das vollstaendige Ergebnis eines Kindes bleibt ladbar, auch wenn es nicht in
 // das Prompt-Budget gepasst hat. Kein stiller Informationsverlust.
 const READ_RESULT_TOOL_DEF = {
@@ -211,7 +234,13 @@ const READ_RESULT_TOOL_DEF = {
 // seine Struktur bleibt Sache des Contract-Pfads (Runtime-Envelope getrennt).
 export const CAPABILITY_PHASES = ['plan', 'work', 'review']
 
+// Ein Vergleichsartefakt schreibt eine Datei, ist aber kein Schreibrecht am
+// Workspace: kein Editor, kein `write`-Capability. Es ist ein eigener Beleg fuer
+// die Falsifizierung und existiert nur fuer die Rollen, die widerlegen.
+export const ARTIFACT_ROLES = new Set(['red-team', 'crosscheck', 'evil-twin'])
+
 export const TOOL_CAPABILITY = {
+  write_comparison_artifact: 'artifact',
   read_file: 'read',
   list_dir: 'read',
   search_code: 'read',
@@ -231,10 +260,13 @@ export const TOOL_CAPABILITY = {
 // Phase schneidet, sie erweitert nicht: was die Rolle nicht hat, gibt keine
 // Phase dazu. `plan` heisst lesen und delegieren; `review` heisst lesen,
 // pruefen, berichten; Schreiben gibt es nur in `work`.
+// `artifact` steht in `work` und `review`: ein Review ohne Contract landet in
+// `work` (Default), und genau dort wird falsifiziert. `plan` bleibt frei davon —
+// ein Plan belegt sich nicht selbst.
 const PHASE_CAPABILITIES = {
   plan: ['read', 'delegate'],
-  work: ['read', 'write', 'test', 'delegate'],
-  review: ['read', 'test', 'delegate'],
+  work: ['read', 'write', 'test', 'delegate', 'artifact'],
+  review: ['read', 'test', 'delegate', 'artifact'],
 }
 
 const PLAN_STATUSES = new Set(['plan', 'planning', 'planned', 'draft'])
@@ -256,6 +288,7 @@ export function roleCapabilities(role = '') {
   if (WRITE_ROLES.has(roleName)) caps.add('write')
   if (roleName === 'test-agent') caps.add('test')
   if (MANAGER_ROLES.has(roleName)) caps.add('delegate')
+  if (ARTIFACT_ROLES.has(roleName)) caps.add('artifact')
   return caps
 }
 
@@ -316,12 +349,13 @@ function buildToolDefs(role = '') {
   // Manager. Die Session-Pruefung sitzt im Handler, nicht in der Rollenliste.
   defs.push(READ_NOTE_TOOL_DEF)
   if (roleName === 'test-agent') defs.push(TEST_TOOL_DEF)
+  if (ARTIFACT_ROLES.has(roleName)) defs.push(ARTIFACT_TOOL_DEF)
   if (MANAGER_ROLES.has(roleName)) {
     defs.push({
       type: 'function',
       function: {
         name: 'dispatch_job',
-        description: `Legt direkten Kind-Job an; Rollen: ${HIERARCHY[roleName].join(', ')}. Ziel, Scope, Abnahme noetig.`,
+        description: `Legt direkten Kind-Job an; Rollen: ${HIERARCHY[roleName].join(', ')}. Pflicht: Ziel, Scope und Abnahme (acceptance) — ein Auftrag ohne pruefbares Kriterium wird abgewiesen.`,
         parameters: JOB_INPUT_SCHEMA,
       },
     })

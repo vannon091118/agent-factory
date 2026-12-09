@@ -95,7 +95,7 @@ try {
   const { dispatchJobs } = await import('../lib/dispatch.mjs')
   await rejects('cancel.no_dispatch_after_cancel', () => dispatchJobs(
     { jobId: 'job-cancelled-parent', sessionId: session.id, role: 'team-lead' },
-    { jobs: [{ role: 'editor', task: 'darf nicht entstehen' }] },
+    { jobs: [{ role: 'editor', task: 'darf nicht entstehen', acceptance: 'Kein Kind nach Abbruch.' }] },
   ), 'abgebrochen')
   ok(
     'cancel.no_orphan_child',

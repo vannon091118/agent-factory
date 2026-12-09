@@ -54,6 +54,15 @@ try {
   ok('hierarchy.batch_prompt', prompts.every((text) => text.includes('dispatch_jobs')), 'Rollen-Prompts nennen dispatch_jobs')
   const managers = await Promise.all(['orchestrator', 'department-manager', 'team-lead'].map((role) => toolDefsFor(role).map((tool) => tool.function.name)))
   ok('hierarchy.self_repair_tools', managers.every((names) => names.includes('release_job') && names.includes('repair_job')), JSON.stringify(managers))
+  // Phase 3: Lilith ist erreichbar. Vorher stand `evil-twin` in keiner Ebene,
+  // also durfte kein Manager ihn beauftragen und er selbst niemanden.
+  ok('hierarchy.evil_twin_child',
+    HIERARCHY['department-manager'].includes('evil-twin') && HIERARCHY['team-lead'].includes('evil-twin'),
+    JSON.stringify({ departmentManager: HIERARCHY['department-manager'], teamLead: HIERARCHY['team-lead'] }))
+  const evilTools = toolDefsFor('evil-twin').map((tool) => tool.function.name)
+  ok('hierarchy.evil_twin_delegates',
+    evilTools.includes('dispatch_job') && evilTools.includes('dispatch_jobs') && evilTools.includes('write_comparison_artifact'),
+    JSON.stringify(evilTools))
   const writableRoot = path.join(TMP, 'writable')
   await mkdir(writableRoot, { recursive: true })
   const previousWorkspaces = process.env.FACTORY_WORKSPACES
@@ -76,6 +85,7 @@ try {
   const child = await execTool('dispatch_job', {
     role: 'department-manager',
     task: 'Abteilung Entwicklung: pruefe die Session-API.',
+    acceptance: 'Session-API belegt: jeder Endpunkt mit Datei:Zeile, offene Punkte benannt.',
   }, { role: 'orchestrator', jobId: 'job-parent', sessionId: session.id })
   ok('hierarchy.dispatch', child.role === 'department-manager' && child.parentId === 'job-parent', JSON.stringify(child))
   const row = get('SELECT role, parent_id, session_id FROM jobs WHERE id = ?', child.id)
@@ -108,8 +118,26 @@ try {
   const duplicate = await execTool('dispatch_job', {
     role: 'department-manager',
     task: 'Abteilung Entwicklung: pruefe die Session-API.',
+    acceptance: 'Session-API belegt: jeder Endpunkt mit Datei:Zeile, offene Punkte benannt.',
   }, { role: 'orchestrator', jobId: 'job-parent', sessionId: session.id })
   ok('hierarchy.dedupe', duplicate.id === child.id && duplicate.deduped === true, JSON.stringify(duplicate))
+
+  // Der Falsifizierer schickt einen offenen Punkt zurueck. Das ist die Probe
+  // dafuer, dass die Rolle nicht nur im Prompt existiert.
+  run(
+    `INSERT INTO jobs(id, role, task, state, created_at, session_id)
+     VALUES ('job-lilith', 'evil-twin', 'Falsifiziere den Plan', 'running', ?, ?)`,
+    new Date().toISOString(),
+    session.id,
+  )
+  const lilithChild = await execTool('dispatch_job', {
+    role: 'code-researcher',
+    task: 'Belege die Annahme A des Plans mit einer Fundstelle.',
+    acceptance: 'Fundstelle oder Gegenbeleg mit Datei:Zeile genannt.',
+  }, { role: 'evil-twin', jobId: 'job-lilith', sessionId: session.id })
+  ok('hierarchy.lilith_dispatches',
+    lilithChild.role === 'code-researcher' && lilithChild.parentId === 'job-lilith',
+    JSON.stringify(lilithChild))
 
   run(
     `INSERT INTO jobs(id, role, task, state, created_at, session_id)
@@ -119,8 +147,8 @@ try {
   )
   const batchArgs = {
     jobs: [
-      { role: 'department-manager', task: 'Batch-Abteilung A.' },
-      { role: 'department-manager', task: 'Batch-Abteilung B.' },
+      { role: 'department-manager', task: 'Batch-Abteilung A.', acceptance: 'Abteilung A ist belegt abgenommen.' },
+      { role: 'department-manager', task: 'Batch-Abteilung B.', acceptance: 'Abteilung B ist belegt abgenommen.' },
     ],
   }
   const batch = await execTool('dispatch_jobs', batchArgs, { role: 'orchestrator', jobId: 'job-batch-parent', sessionId: session.id })
@@ -133,8 +161,8 @@ try {
   const beforeRejected = Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', 'job-batch-parent')?.n || 0)
   await rejects('hierarchy.batch_reject_atomic', () => execTool('dispatch_jobs', {
     jobs: [
-      { role: 'department-manager', task: 'darf nicht halb landen' },
-      { role: 'editor', task: 'falsche Ebene' },
+      { role: 'department-manager', task: 'darf nicht halb landen', acceptance: 'Nichts landet halb.' },
+      { role: 'editor', task: 'falsche Ebene', acceptance: 'Falsche Ebene darf nicht landen.' },
     ],
   }, { role: 'orchestrator', jobId: 'job-batch-parent', sessionId: session.id }), 'nicht an editor')
   const afterRejected = Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', 'job-batch-parent')?.n || 0)
@@ -148,7 +176,7 @@ try {
     new Date().toISOString(),
     session.id,
   )
-  await rejects('hierarchy.batch_parent_role', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'falsche Parent-Rolle' }] }, { role: 'orchestrator', jobId: 'job-role-parent', sessionId: session.id }), 'Parent-Rolle')
+  await rejects('hierarchy.batch_parent_role', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'falsche Parent-Rolle', acceptance: 'Parent-Rolle ist belegt.' }] }, { role: 'orchestrator', jobId: 'job-role-parent', sessionId: session.id }), 'Parent-Rolle')
 
   run(
     `INSERT INTO jobs(id, role, task, state, created_at, session_id)
@@ -158,8 +186,8 @@ try {
   )
   const dupeBatch = await execTool('dispatch_jobs', {
     jobs: [
-      { role: 'department-manager', task: 'gleicher Batch-Eintrag' },
-      { role: 'department-manager', task: 'gleicher Batch-Eintrag' },
+      { role: 'department-manager', task: 'gleicher Batch-Eintrag', acceptance: 'Gleicher Eintrag, eine Abnahme.' },
+      { role: 'department-manager', task: 'gleicher Batch-Eintrag', acceptance: 'Gleicher Eintrag, eine Abnahme.' },
     ],
   }, { role: 'orchestrator', jobId: 'job-dupe-parent', sessionId: session.id })
   ok('hierarchy.batch_duplicate_metadata', dupeBatch.created === 1 && dupeBatch.jobs[0].deduped === false && dupeBatch.jobs[1].deduped === true && dupeBatch.jobs[0].id === dupeBatch.jobs[1].id, JSON.stringify(dupeBatch))
@@ -171,7 +199,7 @@ try {
     session.id,
   )
   const makeParallelBatch = (prefix) => ({
-    jobs: Array.from({ length: 7 }, (_, index) => ({ role: 'department-manager', task: `${prefix}-${index}` })),
+    jobs: Array.from({ length: 7 }, (_, index) => ({ role: 'department-manager', task: `${prefix}-${index}`, acceptance: 'Slice ist abgenommen, wenn er ohne Rueckfrage pruefbar ist.' })),
   })
   const parallel = await Promise.allSettled([
     execTool('dispatch_jobs', makeParallelBatch('parallel-a'), { role: 'orchestrator', jobId: 'job-parallel-parent', sessionId: session.id }),
@@ -196,9 +224,9 @@ try {
       session.id,
     )
   }
-  const capOk = await execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'cap-11' }] }, { role: 'orchestrator', jobId: 'job-cap-parent', sessionId: session.id })
+  const capOk = await execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'cap-11', acceptance: 'Cap-Grenze exakt belegt.' }] }, { role: 'orchestrator', jobId: 'job-cap-parent', sessionId: session.id })
   ok('hierarchy.batch_cap_exact', capOk.created === 1 && Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', 'job-cap-parent')?.n) === 12, JSON.stringify(capOk))
-  await rejects('hierarchy.batch_cap_reject', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'cap-12' }] }, { role: 'orchestrator', jobId: 'job-cap-parent', sessionId: session.id }), 'maximal 12')
+  await rejects('hierarchy.batch_cap_reject', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'cap-12', acceptance: 'Cap-Grenze haelt.' }] }, { role: 'orchestrator', jobId: 'job-cap-parent', sessionId: session.id }), 'maximal 12')
   ok('hierarchy.batch_cap_unchanged', Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', 'job-cap-parent')?.n) === 12)
 
   run(
@@ -214,8 +242,8 @@ try {
   try {
     await rejects('hierarchy.batch_rollback', () => execTool('dispatch_jobs', {
       jobs: [
-        { role: 'department-manager', task: 'trigger-rollback-first' },
-        { role: 'department-manager', task: 'trigger-rollback-second' },
+        { role: 'department-manager', task: 'trigger-rollback-first', acceptance: 'Rollback laesst keine Zeile zurueck.' },
+        { role: 'department-manager', task: 'trigger-rollback-second', acceptance: 'Rollback laesst keine Zeile zurueck.' },
       ],
     }, { role: 'orchestrator', jobId: 'job-rollback-parent', sessionId: session.id }), 'hierarchy rollback')
   } finally {
@@ -237,8 +265,8 @@ try {
     new Date().toISOString(),
     closedSession.id,
   )
-  await rejects('hierarchy.batch_closed_session', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'darf nicht in geschlossene Session' }] }, { role: 'orchestrator', jobId: 'job-closed-parent', sessionId: closedSession.id }), 'Session ist geschlossen')
-  await rejects('hierarchy.batch_closed_dedupe', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'schon vorhanden' }] }, { role: 'orchestrator', jobId: 'job-closed-parent', sessionId: closedSession.id }), 'Session ist geschlossen')
+  await rejects('hierarchy.batch_closed_session', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'darf nicht in geschlossene Session', acceptance: 'Geschlossene Session bleibt zu.' }] }, { role: 'orchestrator', jobId: 'job-closed-parent', sessionId: closedSession.id }), 'Session ist geschlossen')
+  await rejects('hierarchy.batch_closed_dedupe', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'schon vorhanden', acceptance: 'Geschlossene Session bleibt zu.' }] }, { role: 'orchestrator', jobId: 'job-closed-parent', sessionId: closedSession.id }), 'Session ist geschlossen')
 
   run(
     `INSERT INTO jobs(id, role, task, state, created_at, session_id)
@@ -246,17 +274,19 @@ try {
     new Date().toISOString(),
     session.id,
   )
-  await rejects('hierarchy.batch_terminal_parent', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'darf nicht an terminalen Parent' }] }, { role: 'orchestrator', jobId: 'job-terminal-parent', sessionId: session.id }), 'nicht aktiv')
+  await rejects('hierarchy.batch_terminal_parent', () => execTool('dispatch_jobs', { jobs: [{ role: 'department-manager', task: 'darf nicht an terminalen Parent', acceptance: 'Terminaler Parent nimmt nichts an.' }] }, { role: 'orchestrator', jobId: 'job-terminal-parent', sessionId: session.id }), 'nicht aktiv')
 
   const team = await execTool('dispatch_job', {
     role: 'team-lead',
     task: 'Team Edit: kleiner Slice.',
+    acceptance: 'Slice ist abgenommen, wenn der Test gruen ist.',
   }, { role: 'department-manager', jobId: child.id, sessionId: session.id })
   ok('hierarchy.second_level', team.parentId === child.id, team.id)
 
   const qa = await execTool('dispatch_job', {
     role: 'test-agent',
     task: 'QA-Slice: pruefe die freigegebene Sandbox.',
+    acceptance: 'QA ist abgenommen, wenn die Suite mit Exit 0 endet.',
   }, { role: 'team-lead', jobId: team.id, sessionId: session.id })
   await rejects('hierarchy.release_not_direct', () => execTool('release_job', { job_id: qa.id, scope: 'test-exec' }, { role: 'department-manager', jobId: child.id, sessionId: session.id }), 'nur direkte Kinder')
   const released = await execTool('release_job', { job_id: qa.id, scope: 'test-exec', note: 'QA freigegeben' }, { role: 'team-lead', jobId: team.id, sessionId: session.id })
@@ -271,23 +301,26 @@ try {
     session.id,
     team.id,
   )
-  const repaired = await execTool('repair_job', { job_id: 'job-broken-qa', task: 'QA-Slice erneut, mit engerem Scope.' }, { role: 'team-lead', jobId: team.id, sessionId: session.id })
+  const repaired = await execTool('repair_job', { job_id: 'job-broken-qa', task: 'QA-Slice erneut, mit engerem Scope.', acceptance: 'QA ist abgenommen, wenn die Suite mit Exit 0 endet.' }, { role: 'team-lead', jobId: team.id, sessionId: session.id })
   ok('hierarchy.repair_child', repaired.replacesJobId === 'job-broken-qa' && repaired.role === 'test-agent' && get('SELECT replaces_job_id FROM jobs WHERE id = ?', repaired.id)?.replaces_job_id === 'job-broken-qa', JSON.stringify(repaired))
   await rejects('hierarchy.repair_not_failed', () => execTool('repair_job', { job_id: qa.id }, { role: 'team-lead', jobId: team.id, sessionId: session.id }), 'nicht fehlgeschlagen')
 
   await rejects('hierarchy.reject_skip', () => execTool('dispatch_job', {
     role: 'editor',
     task: 'darf nicht direkt',
+    acceptance: 'Direkter Sprung ist abgelehnt.',
   }, { role: 'orchestrator', jobId: 'job-parent', sessionId: session.id }), 'nicht an editor')
 
   await rejects('hierarchy.reject_unknown', () => execTool('dispatch_job', {
     role: 'ceo',
     task: 'gibt es nicht',
+    acceptance: 'Unbekannte Rolle ist abgelehnt.',
   }, { role: 'team-lead', jobId: child.id, sessionId: session.id }), 'nicht an ceo')
 
   await rejects('hierarchy.reject_without_session', () => execTool('dispatch_job', {
     role: 'team-lead',
     task: 'ohne Session',
+    acceptance: 'Ohne Session entsteht nichts.',
   }, { role: 'department-manager', jobId: child.id }), 'Session')
 
   await shutdown()

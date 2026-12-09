@@ -30,6 +30,9 @@ const { jobDetail } = await import('../lib/orchestrator/api.mjs')
 const { status } = await import('../lib/orchestrator.mjs')
 const { getRelease } = await import('../lib/release-service.mjs')
 const { resumeNote, buildHandoff, renderHandoff, HANDOFF_VERSION } = await import('../lib/orchestrator/manager.mjs')
+const { promptFor } = await import('../lib/mission/stages.mjs')
+const { routeUserPromptParts } = await import('../lib/board-context.mjs')
+const { config } = await import('../lib/store.mjs')
 
 const results = []
 const contractFor = (role = 'orchestrator') => JSON.stringify({
@@ -53,6 +56,30 @@ try {
   ok('mission.start', started.mission.state === 'running' && started.mission.stage === 'plan', `${started.mission.stage}/${started.mission.stages.length}`)
   ok('mission.prompt', started.job.task.includes('Lead Developer') && started.job.task.includes('STUFE 1/7') && started.job.task.includes('CEO-ZIEL'), started.job.task.slice(0, 80).replace(/\n/g, ' '))
   ok('mission.stages', started.mission.stages.length === MISSION_STAGES.length, String(started.mission.stages.length))
+
+  // Phase 2: Die Abnahme muss im Prompt stehen. Vorher lag sie nur in der
+  // Spalte und jedes Review urteilte gegen nichts.
+  const stepPrompt = promptFor(
+    { id: 'mission-step', goal: 'Ziel mit Plan', scope: 'Enger Scope', acceptance: 'Mission-Abnahme', work_shape: 'standard' },
+    0, [],
+    { id: 'implement:api', title: 'API bauen', purpose: 'Endpunkt liefern', expected_result: 'GET /x liefert 200', acceptance: 'Test deckt 200 und 404' },
+  )
+  ok('mission.step_prompt',
+    stepPrompt.includes('PLAN-SCHRITT: API bauen') && stepPrompt.includes('ERWARTETES ERGEBNIS: GET /x liefert 200'),
+    stepPrompt.split('\n').find((line) => line.startsWith('PLAN-SCHRITT')) || 'fehlt')
+  ok('mission.step_acceptance_wins',
+    stepPrompt.includes('ABNAHME: Test deckt 200 und 404') && !stepPrompt.includes('Mission-Abnahme'),
+    'Schritt schlaegt Mission, keine Dublette')
+  const fallbackPrompt = promptFor({ id: 'mission-fallback', goal: 'Ziel', acceptance: 'Mission-Abnahme' }, 0, [])
+  ok('mission.acceptance_fallback', fallbackPrompt.includes('ABNAHME: Mission-Abnahme'), 'Mission als Fallback')
+  const leanPrompt = promptFor({ id: 'mission-lean', goal: 'Ziel' }, 0, [])
+  ok('mission.no_empty_acceptance', !leanPrompt.includes('ABNAHME:'), 'kein leerer Block')
+  const workerParts = routeUserPromptParts({ task: 'Baue X', acceptance: 'Die Antwort nennt Datei und Zeile.', role: 'editor' }).join('\n\n')
+  ok('mission.worker_prompt_acceptance',
+    workerParts.includes('ABNAHME:\nDie Antwort nennt Datei und Zeile.'),
+    'Abnahme im Worker-Prompt')
+  const workerLean = routeUserPromptParts({ task: 'Baue X', role: 'editor' }).join('\n\n')
+  ok('mission.worker_prompt_no_empty', !workerLean.includes('ABNAHME:'), 'ohne Abnahme unveraendert')
 
   let current = started.job
   // Ein noch laufendes Kind darf die Stufe nicht weiterziehen.
@@ -238,6 +265,65 @@ try {
   const rendered = renderHandoff(handoff)
   ok('handoff.render', rendered.includes('[editor] kid-1') && rendered.includes('[test-agent] kid-2') && rendered.includes('exit 3'), rendered.slice(0, 80))
   ok('handoff.empty', renderHandoff(buildHandoff('leer', [])) === '- keine terminalen Kind-Jobs', 'leer')
+  // Phase 3: Falsifizierung vor der Abnahme. Ein blockierender Plan-Review
+  // haelt den Plan auf und schickt die offenen Punkte in eine neue Planrunde.
+  const falsSession = sessionFor('Falsifizierung')
+  const fals = await startMission({ goal: 'Mission mit blockiertem Plan.', sessionId: falsSession.id })
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), fals.job.id)
+  await advanceMissions()
+  let falsNow = getMission(fals.mission.id)
+  ok('falsification.review_reached', falsNow.stage === 'plan-review', falsNow.stage)
+  const reviewStage = falsNow.stages.find((stage) => stage.stage === 'plan-review')
+  const blockingContract = JSON.stringify({
+    role: 'orchestrator',
+    status: 'complete',
+    summary: 'Plan nicht dispatchfaehig',
+    evidence: ['factory/test/mission.mjs:1'],
+    scope: 'Nur der Falsifizierungstest.',
+    acceptance: 'Der Plan ist gegen die Vision geprueft.',
+    verdict: 'block',
+    findings: [{
+      id: 'f1',
+      severity: 'high',
+      problem: 'Schritt 2 hat keine Abnahme',
+      required_correction: 'Schritt 2 braucht ein pruefbares Kriterium',
+    }],
+  })
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, blockingContract, new Date().toISOString(), reviewStage.jobId)
+  await advanceMissions()
+  falsNow = getMission(fals.mission.id)
+  const falsRow = get('SELECT replan_pending FROM missions WHERE id = ?', fals.mission.id)
+  const falsTrace = get("SELECT COUNT(*) AS n FROM events WHERE type = 'mission.falsification_block'")
+  const planRow = get("SELECT state FROM mission_stages WHERE mission_id = ? AND stage = 'plan'", fals.mission.id)
+  // Der Plan wurde nicht angenommen (keine mission_steps) und die Mission steht
+  // wieder in der Planung: genau eine Runde, kein Dispatch gegen den Plan.
+  const falsSteps = get('SELECT COUNT(*) AS n FROM mission_steps WHERE mission_id = ?', fals.mission.id)
+  ok('falsification.block_holds_plan',
+    falsNow.stage === 'plan' && falsNow.state === 'running' && Number(falsRow?.replan_pending) === 1 &&
+      Number(falsTrace?.n) === 1 && Number(falsSteps?.n) === 0 && planRow?.state !== 'complete',
+    `${falsNow.stage}/${falsNow.state}/${falsRow?.replan_pending}/${falsTrace?.n}/${planRow?.state}/steps=${falsSteps?.n}`)
+
+  // Der Schalter schaltet das Gate ab, ohne dass Code neu geschrieben wird.
+  config.planFalsification = false
+  try {
+    const offSession = sessionFor('Falsifizierung aus')
+    const off = await startMission({ goal: 'Mission ohne Falsifizierungs-Gate.', sessionId: offSession.id })
+    run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, contractFor(), new Date().toISOString(), off.job.id)
+    await advanceMissions()
+    const offReview = getMission(off.mission.id).stages.find((stage) => stage.stage === 'plan-review')
+    run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`, blockingContract, new Date().toISOString(), offReview.jobId)
+    await advanceMissions()
+    const offNow = getMission(off.mission.id)
+    // Ohne Schalter gibt es keine zweite Planungsrunde: der blockierende Review
+    // bleibt ein Stufenfehler (Phase-2-Gate) und die Mission stoppt sichtbar.
+    // Der Schalter schaltet die Schleife ab, nicht die Wahrheit ueber `block`.
+    const offRow = get('SELECT replan_pending FROM missions WHERE id = ?', off.mission.id)
+    ok('falsification.switch_off_no_replan',
+      offNow.stage === 'plan-review' && offNow.state === 'blocked' && Number(offRow?.replan_pending) === 0,
+      `${offNow.stage}/${offNow.state}/${offRow?.replan_pending}`)
+  } finally {
+    config.planFalsification = true
+  }
 } finally {
   await shutdown()
   rmSync(evidenceFile, { force: true })

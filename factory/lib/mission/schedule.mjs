@@ -5,6 +5,7 @@ import { run, tx } from '../db.mjs'
 import { nowIso, newId } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { MISSION_STAGES, promptFor, stageRows, stageOutputs } from './stages.mjs'
+import { planSteps } from './plan.mjs'
 import { getMission } from './report.mjs'
 import { assertSessionActive } from '../session-repo.mjs'
 
@@ -31,6 +32,12 @@ export async function enqueueStage(mission, stageId, stepId = null) {
   const previous = stageRows(mission.id)
     .filter((s) => s.state === 'complete' && s.job_id)
     .map((s) => ({ stage: s.stage, result: stageOutputs(s.job_id) }))
+  // Der Plandatensatz dieser Stufe. Die ID liegt schon seit dem Plan in
+  // `missions.stage_step_id`; gelesen wurde sie bis Phase 2 nie. Ohne Treffer
+  // verhaelt sich der Prompt wie vorher — kein erfundener Schritt.
+  const step = stepId
+    ? (planSteps(mission)?.steps || []).find((entry) => entry.id === stepId) || null
+    : null
   const at = nowIso()
   // Die Job-ID entsteht VOR dem Insert. Damit steht sie im selben Commit wie
   // state='starting'; ein Crash zwischen beiden Schritten hinterlaesst eine
@@ -49,14 +56,17 @@ export async function enqueueStage(mission, stageId, stepId = null) {
   const job = await enqueue({
     id: jobId,
     role: 'orchestrator',
-    task: promptFor(mission, index, previous),
+    task: promptFor(mission, index, previous, step),
     context: `Mission ${mission.id}; Stufe ${index + 1}/${MISSION_STAGES.length}.`,
     sessionId: mission.session_id,
     // Die Stufe traegt die Revision, unter der sie abgenommen wird. Ohne diese
     // Bindung kann ein Scope-Wechsel alte Arbeit nicht als alt erkennen.
     missionId: mission.id,
     revision: Number(mission.revision) || 1,
-    acceptance: String(mission.acceptance || ''),
+    // Dieselbe Rangfolge wie im Prompt: der Schritt ist die konkrete Abnahme
+    // dieser Stufe, die Mission der Fallback. Der Worker-Prompt rendert diesen
+    // Wert (`board-context.mjs`), statt ihn nur zu speichern.
+    acceptance: String(step?.acceptance || mission.acceptance || ''),
   })
   run(`UPDATE mission_stages SET state = 'running', error = NULL, updated_at = ? WHERE mission_id = ? AND stage = ?`,
     nowIso(), mission.id, stage.id)

@@ -8,6 +8,7 @@ import { trace } from '../trace.mjs'
 import { saveAgentStatus } from '../agent-state.mjs'
 import { missionContextForJob } from '../mission.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob } from '../domain/hierarchy.mjs'
+import { blockingFindings } from '../domain/contract.mjs'
 import { activeChildren, directChildren, setJob, waitRowFor } from './prompt.mjs'
 import { transition } from '../domain/transitions.mjs'
 
@@ -28,7 +29,38 @@ export function configureManager(next = {}) {
 // Version des Uebergabe-Envelopes. Der Envelope ist Runtime-Sache und
 // projektunabhaengig; was in `result` steht, bleibt Sache von Contract und
 // Kind-Job. Aenderungen an Feldern hier ziehen eine neue Version nach sich.
-export const HANDOFF_VERSION = 1
+export const HANDOFF_VERSION = 2
+
+const MAX_HANDOFF_FINDINGS = 8
+
+// Ein Urteil ist ein Ergebnis, keine Fussnote. Vorher fielen `verdict` und
+// `findings` genau hier heraus, und ein `block` erreichte den Parent nur als
+// abgeschnittene Prosa. Die Felder kommen aus `contracts/output.json`; die
+// Leseregel fuer `block` steht in `domain/contract.mjs`.
+function entryVerdict(contract) {
+  const verdict = String(contract?.verdict || '').toLowerCase()
+  return verdict || null
+}
+
+function entryFindings(contract) {
+  const list = Array.isArray(contract?.findings) ? contract.findings : []
+  return list.slice(0, MAX_HANDOFF_FINDINGS).map((finding) => ({
+    id: String(finding?.id ?? ''),
+    severity: String(finding?.severity ?? ''),
+    problem: String(finding?.problem ?? '').slice(0, 240),
+    required_correction: String(finding?.required_correction ?? '').slice(0, 240),
+  }))
+}
+
+function verdictLine(entry) {
+  if (!entry?.verdict) return ''
+  if (!entry.blocking) return `\nVERDICT: ${entry.verdict}`
+  const fixes = (entry.findings || [])
+    .map((finding) => finding.required_correction || finding.problem)
+    .filter(Boolean)
+  const text = fixes.length ? fixes.join(' | ') : 'kein Befundtext'
+  return `\nVERDICT: block · ${fixes.length} offene(r) Punkt(e): ${text.slice(0, 400)}`
+}
 
 export function buildHandoff(jobId, rows = [], budget = 8000) {
   const entries = []
@@ -53,8 +85,11 @@ export function buildHandoff(jobId, rows = [], budget = 8000) {
       evidence: Array.isArray(contract?.evidence) ? contract.evidence : [],
       result: body.slice(0, 1600),
       clipped: body.length > 1600,
+      verdict: entryVerdict(contract),
+      findings: entryFindings(contract),
+      blocking: blockingFindings(contract).length > 0,
     }
-    const text = `[${row.role}] ${row.id} · ${row.state}/${row.status || '-'} · exit ${row.exit ?? '-'}\n${entry.result}`
+    const text = `[${row.role}] ${row.id} · ${row.state}/${row.status || '-'} · exit ${row.exit ?? '-'}\n${entry.result}${verdictLine(entry)}`
     if (total + text.length > budget) {
       omitted.push(`${row.role}:${row.id}/${row.state}`)
       continue
@@ -68,7 +103,7 @@ export function buildHandoff(jobId, rows = [], budget = 8000) {
 
 export function renderHandoff(bundle) {
   if (!bundle?.entries?.length && !bundle?.omitted?.length) return '- keine terminalen Kind-Jobs'
-  const parts = bundle.entries.map((entry) => `[${entry.role}] ${entry.jobId} · ${entry.state}/${entry.status || '-'} · exit ${entry.exit ?? '-'}\n${entry.result}`)
+  const parts = bundle.entries.map((entry) => `[${entry.role}] ${entry.jobId} · ${entry.state}/${entry.status || '-'} · exit ${entry.exit ?? '-'}\n${entry.result}${verdictLine(entry)}`)
   if (bundle.omitted?.length) {
     parts.push(`[${bundle.omitted.length} WEITERE ERGEBNISSE NICHT IM PROMPT: ${bundle.omitted.join(', ')} — vollstaendig per read_job_result abrufbar. Als offen behandeln, nicht als erledigt.]`)
   }
@@ -105,6 +140,29 @@ export async function wakeParent(parentId, source = 'child_end') {
   const parent = get('SELECT id, role, state, agent_id FROM jobs WHERE id = ?', parentId)
   if (!parent || parent.state !== 'waiting') return false
   if (activeChildren(parentId).length) return false
+  // Ein blockierender Review ist kein Ergebnis, das man nur noch einmal liest.
+  // Bevor der Manager aufwacht, geht genau eine Reparatur zurueck in die Queue.
+  // Der Parent bleibt `waiting`; sein naechster Resume sieht das Ergebnis der
+  // Reparatur. Ohne diesen Schritt war `block` eine Notiz im Prompt.
+  try {
+    const { queueBlockedRepairs } = await import('../self-repair.mjs')
+    const repair = await queueBlockedRepairs(parentId, { source })
+    if (repair) {
+      await trace('manager.repair_queued', {
+        jobId: parentId,
+        role: parent.role,
+        repariert: repair.id,
+        ersetzt: repair.replacesJobId || null,
+        quelle: source,
+      })
+      setImmediate(hooks.pump)
+      return false
+    }
+  } catch (error) {
+    // Eine geplatzte Reparatur darf den Resume nicht verhindern; sie ist
+    // sichtbar, nicht still.
+    await trace('manager.repair_error', { jobId: parentId, fehler: error.message })
+  }
   const claimed = transition(parentId, 'resume', { status: null, error: null }, { expectState: 'waiting' })
   if (!claimed.changed) return false
   const agent = parent.agent_id ? get('SELECT * FROM agents WHERE id = ?', parent.agent_id) : null
@@ -229,11 +287,33 @@ export function effectiveFailures(rows) {
   ))
 }
 
+// Ein blockierender Review ist ein Fehlschlag mit Exit 0. `state`/`exit`
+// allein sagen darueber nichts aus, deshalb zaehlt das Urteil mit — sonst
+// beendet der Parent sich als `complete`, obwohl sein Pruefer `block` sagte.
+function blockingChildren(rows) {
+  const replaced = new Set(rows.map((row) => String(row.replaces_job_id || '')).filter(Boolean))
+  return rows.filter((row) => {
+    if (replaced.has(row.id)) return false
+    let contract = null
+    try { contract = JSON.parse(row.contract || 'null') } catch { contract = null }
+    return blockingFindings(contract).length > 0
+  })
+}
+
 export function childFailureReason(jobId) {
   const rows = directChildren(jobId)
   const failed = effectiveFailures(rows)
-  if (!failed.length) return null
-  return `${failed.length} Kind-Job(s) nicht erfolgreich: ${failed.map((row) => `${row.role}:${row.id}/${row.state || row.exit}`).join(', ')}`
+  const failedIds = new Set(failed.map((row) => row.id))
+  const blocked = blockingChildren(rows).filter((row) => !failedIds.has(row.id))
+  if (!failed.length && !blocked.length) return null
+  const parts = []
+  if (failed.length) {
+    parts.push(`${failed.length} Kind-Job(s) nicht erfolgreich: ${failed.map((row) => `${row.role}:${row.id}/${row.state || row.exit}`).join(', ')}`)
+  }
+  if (blocked.length) {
+    parts.push(`${blocked.length} blockierte Abnahme(n): ${blocked.map((row) => `${row.role}:${row.id}/block`).join(', ')}`)
+  }
+  return parts.join(' · ')
 }
 
 // Der Heartbeat ist der Keepalive des Managers, kein zweiter LLM-Loop. Er

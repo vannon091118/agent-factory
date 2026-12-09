@@ -29,7 +29,7 @@ export const EXPECTED = {
   cooldown: 8,
   ledger: 11,
   contractAdvance: 8,
-  gate: 30,
+  gate: 42,
   exhausted: 8,
   missionOrphan: 10,
   cancelLedger: 8,
@@ -43,10 +43,10 @@ export const EXPECTED = {
   releaseApprove: 13,
   sessionApi: 38,
   capabilities: 38,
-  hierarchy: 48,
+  hierarchy: 51,
   sessions: 16,
   idleChannel: 44,
-  mission: 36,
+  mission: 45,
   jobContract: 18,
   outbox: 15,
   transitions: 15,
@@ -157,7 +157,7 @@ export const EXPECTED = {
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
 // 09.12.2026: 14 Gate-Suiten, 86 Tiefen-Teile, 1960 Checks (ohne Docker und
 // Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
-export const REGISTRY_MIN = { gate: 14, deep: 86, nativeSum: 1960 }
+export const REGISTRY_MIN = { gate: 14, deep: 86, nativeSum: 1984 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

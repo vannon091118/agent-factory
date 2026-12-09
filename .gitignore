@@ -59,6 +59,8 @@ patches/*.zip
 # Laufzeit-Workspace der Edit-Suite (nur .gitkeep bleibt getrackt).
 factory/workspaces/edit/*
 !factory/workspaces/edit/.gitkeep
+# Temporäre Vergleichsartefakte der Falsifizierung (write_comparison_artifact).
+factory/workspaces/tmp/
 .env
 
 # Lokaler Arbeitsplan der Control Plane: Arbeitsstand, kein Quellstand.

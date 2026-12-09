@@ -127,6 +127,13 @@ export function validateContract(schema, role, contract, statuses = []) {
   for (const key of Object.keys(required)) {
     if (key === 'template') continue
     if (typeof contract[key] !== 'string' || !contract[key].trim()) return `${key} fehlt`
+    // `minLength` stand in `contracts/output.json` und wurde nie gelesen: ein
+    // `acceptance: "ok"` bestand jede Pruefung, weil nur auf Wahrheitswert
+    // getestet wurde. Jetzt entscheidet die deklarierte Zahl, nicht ihr Fehlen.
+    const minLength = Number(required[key]?.minLength)
+    if (Number.isFinite(minLength) && minLength > 1 && contract[key].trim().length < minLength) {
+      return `${key} zu kurz: ${contract[key].trim().length} Zeichen, mindestens ${minLength} (Feld: ${key})`
+    }
   }
   // Das Rollen-Template ist der Beispielvertrag dieser Rolle. Fehlt darin
   // scope oder acceptance, ist die Vorlage selbst ungueltig — der Fehler
@@ -160,6 +167,32 @@ export function validateContract(schema, role, contract, statuses = []) {
     if (issue) return issue
   }
   return null
+}
+
+// Ein Urteil ist erst dann eine Sperre, wenn es eine Stelle gibt, die es liest.
+// `verdict` und `findings` sind im Katalog deklariert (`contracts/output.json`),
+// wurden aber nur als Feldart geprueft. Diese Funktion ist die eine Stelle, an
+// der "block" bedeutet: keine Abnahme. Gate, Handoff und Reparaturpfad lesen
+// sie, damit nicht drei Module ihre eigene Meinung zu `block` bilden.
+//
+// Ein Befund ohne `required_correction` ist trotzdem ein Block: der Grund ist
+// dann die Zusammenfassung des Reviews. Erfunden wird kein Severity-Vokabular,
+// weil der Katalog keins deklariert.
+export function blockingFindings(contract) {
+  if (String(contract?.verdict || '').toLowerCase() !== 'block') return []
+  const findings = Array.isArray(contract?.findings) ? contract.findings : []
+  const withFix = findings
+    .filter((finding) => finding && typeof finding === 'object')
+    .map((finding) => ({
+      id: String(finding.id ?? ''),
+      severity: String(finding.severity ?? ''),
+      problem: String(finding.problem ?? '').slice(0, 400),
+      required_correction: String(finding.required_correction ?? '').slice(0, 400),
+    }))
+    .filter((finding) => finding.problem || finding.required_correction)
+  if (withFix.length) return withFix
+  const fallback = String(contract?.summary || 'Abnahme blockiert').slice(0, 400)
+  return [{ id: '', severity: '', problem: fallback, required_correction: fallback }]
 }
 
 // Evidenz ist ein Beleg, kein Platzhalter. Jeder Eintrag ist "datei:zeile"

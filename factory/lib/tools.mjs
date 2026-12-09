@@ -224,6 +224,20 @@ async function runTool(name, args = {}, context = {}) {
       text: clip(slice, limit),
     }
   }
+  if (name === 'write_comparison_artifact') {
+    const { writeComparisonArtifact } = await import('./mission/artifact.mjs')
+    // Die Job-ID kommt aus dem Kontext, nicht aus dem Argument: ein Modell darf
+    // kein Artefakt in einen fremden Job schreiben. Gleiche Regel wie bei
+    // `read_session_note`.
+    if (!context.jobId) throw new Error('write_comparison_artifact braucht einen Job-Kontext')
+    return writeComparisonArtifact({
+      jobId: context.jobId,
+      role: context.role || '',
+      title: args.title,
+      body: args.body,
+      slug: args.slug,
+    })
+  }
   if (name === 'run_test') return runApprovedTest(args, context)
   if (name === 'release_job') return releaseChild(args, context)
   if (name === 'repair_job') return repairChild(args, context)
