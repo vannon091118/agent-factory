@@ -37,6 +37,11 @@ export function renderTestNumbers(m) {
   ].join('\n')
 }
 
+// Ein Windows-Checkout liefert CRLF; der erzeugte Block nutzt LF. Der Inhalt
+// ist derselbe, deshalb vergleicht `--check` ohne Zeilenendungen. Vorher war
+// die Pruefung auf jedem CRLF-Baum rot, ohne dass eine Zahl falsch war.
+const eolFree = (text) => String(text).replace(/\r\n/g, '\n')
+
 function replaceBlock(doc, block) {
   const start = doc.indexOf(START)
   const end = doc.indexOf(END, start + START.length)
@@ -65,7 +70,7 @@ function main() {
       continue
     }
     const current = doc.slice(start, end + END.length)
-    if (current !== block) {
+    if (eolFree(current) !== eolFree(block)) {
       console.error(`FAIL  ${rel}: Testzahlen sind veraltet; npm run docs:numbers`)
       faults += 1
     } else {
