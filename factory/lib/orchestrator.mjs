@@ -11,7 +11,7 @@ import {
 import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from './db.mjs'
 import { trace } from './trace.mjs'
 import { emitEvent, emitStage } from './events/emit.mjs'
-import { raiseEscalation } from './escalations.mjs'
+import { escalate } from './escalations.mjs'
 import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
 import { chat } from './llm.mjs'
 import { flushRouting, modelConfig, providerCapacity, rpmLimitFor } from './router.mjs'
@@ -73,11 +73,11 @@ import { planSystemPrompt } from './weighting.mjs'
 import { JOB_EXIT, exitForError } from './job-exit.mjs'
 import { planContextRecovery } from './context-recovery.mjs'
 import {
-  delegationHandoff, renderHandoff, resumeNote, wakeParent, maxDelegationRounds, markManagerIdle,
+  delegationHandoff, renderHandoff, resumeNote, maxDelegationRounds, markManagerIdle,
   inboxRows, inboxNote, inboxTextFrom, consumeInbox, childFailureReason,
   wakesManager, configureManager,
 } from './orchestrator/manager.mjs'
-import { managerHeartbeat } from './orchestrator/heartbeat.mjs'
+import { dispatchOutbox, managerHeartbeat } from './orchestrator/heartbeat.mjs'
 import { LEASE_MS, claimLease, reconcile, releaseLease, renewLease } from './orchestrator/recovery.mjs'
 import { adjustRole, configureRoleMode } from './orchestrator/role-mode.mjs'
 export { inboxRows, inboxNote, wakesManager } from './orchestrator/manager.mjs'
@@ -162,9 +162,12 @@ export async function init() {
       continue
     }
     if (!activeChildren(wait.job_id).length) {
-      await wakeParent(wait.job_id, 'restart')
+      // Recovery ueber die Outbox, kein zweiter direkter Weckpfad. Der
+      // Zeitstempel macht den Neustart zu einem eigenen Vorgang.
+      await trace('manager.wait', { jobId: wait.job_id, step: `restart:${nowIso()}` })
     }
   }
+  await dispatchOutbox()
 
   const lead = ensureAgent('orchestrator')
   await trace('orchestrator.persistent', { agentId: lead.id, role: lead.role, entry: 'B' })
@@ -388,7 +391,6 @@ async function runJob(job) {
         await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: reportError.message })
       }
     }
-    await wakeParent(job.parentId, 'child_end')
     job.state = 'failed'
     job.exit = JOB_EXIT.jobError
     job.error = error.message
@@ -1069,8 +1071,10 @@ async function runJob(job) {
       kinder: active.map((child) => `${child.role}:${child.id}`),
     })
     // Race: Das letzte Kind kann zwischen Contract und Wartezustand fertig
-    // geworden sein. Dann sofort wecken statt auf den Heartbeat zu warten.
-    await wakeParent(job.id, 'child_end')
+    // geworden sein. Der Wait ist jetzt persistiert; der Handler der Outbox
+    // sieht ihn und weckt nur, wenn kein aktives Kind mehr da ist.
+    await trace('manager.wait', { jobId: job.id, role: job.role, step: nextRound })
+    await dispatchOutbox()
     return { ...job, state: 'waiting', status: 'waiting', contract, contractError, usage: waitUsage, finishedAt: null }
   } else if (step.action === 'reject_complete') {
     contractError = childFailure
@@ -1282,9 +1286,8 @@ async function runJob(job) {
     await commentOnThread(job.threadId, job.role, (result?.content || '').slice(0, 4000) || '(leer)')
   }
 
-  // Der Eltern-Manager wartet ohne Worker. Erst jetzt ist sein direktes Kind
-  // terminal; der Heartbeat ist der Fallback, wenn dieser Event verloren geht.
-  await wakeParent(job.parentId, 'child_end')
+  // Den Weckruf liefert das `job.end`-Event aus der Outbox. Ein direkter
+  // wakeParent hier waere der zweite Pfad, den B2 entfernt.
 
   return {
     ...job,
@@ -1376,7 +1379,7 @@ export async function runTeamMeetingJob(job, deps = {}) {
         await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: error.message })
       }
     }
-    await wakeParent(job.parentId, 'child_end')
+    await trace('job.end', { jobId: job.id, role: job.role, status: 'complete', exit: 0 })
     return { ...job, state: 'complete', status: 'complete', exit: 0, contract, result: resultJson, finishedAt }
   } catch (error) {
     const finishedAt = nowIso()
@@ -1405,7 +1408,7 @@ export async function runTeamMeetingJob(job, deps = {}) {
         await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: reportError.message })
       }
     }
-    await wakeParent(job.parentId, 'child_end')
+    await trace('job.end', { jobId: job.id, role: job.role, status: 'failed', exit: JOB_EXIT.jobError })
     job.state = 'failed'
     job.exit = JOB_EXIT.jobError
     job.error = error.message
@@ -1453,28 +1456,23 @@ async function blockQueuedJob(row, reason, traceType) {
   })
   try {
     const cause = `job_blocked_unsafe:${row.id}:${reason}`
-    const already = get(
-      `SELECT id FROM escalations WHERE state = 'open' AND cause = ? AND COALESCE(job_id, '') = ?`,
+    // Der Schreiber ist idempotent pro (Job, Ursache); ein zweiter Pump-Lauf
+    // erzeugt keinen zweiten offenen Fall.
+    escalate({
+      missionId: row.mission_id || null,
+      jobId: row.id,
       cause,
-      row.id,
-    )
-    if (!already) {
-      raiseEscalation({
-        missionId: row.mission_id || null,
-        jobId: row.id,
-        cause,
-        evidence: JSON.stringify({ reason, role: row.role, state: row.state, revision: row.revision ?? null }),
-        owner: 'orchestrator',
-        nextAction: `Job ${row.role} (${row.id}) pruefen: ${reason}`,
-      })
-    }
+      evidence: JSON.stringify({ reason, role: row.role, state: row.state, revision: row.revision ?? null }),
+      owner: 'orchestrator',
+      nextAction: `Job ${row.role} (${row.id}) pruefen: ${reason}`,
+    })
   } catch (escalationError) {
     await trace('escalation.failed', {
       jobId: row.id,
       fehler: String(escalationError?.message || escalationError).slice(0, 300),
     })
   }
-  void wakeParent(row.parent_id, 'child_end')
+  await trace('job.end', { jobId: row.id, role: row.role, status: 'blocked', exit: JOB_EXIT.blockedBeforeStart })
 }
 
 async function pump() {
@@ -1509,7 +1507,7 @@ async function pump() {
         for (const job of blocked) {
           transition(job.id, 'block', { exit: JOB_EXIT.blockedBeforeStart, error: `Rolle ${job.role} ist nicht in config.workerRoles`, finished_at: nowIso() })
           trace('queue.whitelist_blocked', { jobId: job.id, role: job.role })
-          void wakeParent(job.parent_id, 'child_end')
+          await trace('job.end', { jobId: job.id, role: job.role, status: 'blocked', exit: JOB_EXIT.blockedBeforeStart })
         }
       }
       break
@@ -1540,33 +1538,27 @@ async function pump() {
         // zweiten offenen Fall erzeugen, auch wenn der Job keine Mission hat.
         try {
           const cause = `job_blocked_unsafe:${row.id}:${unsafe}`
-          const already = get(
-            `SELECT id FROM escalations WHERE state = 'open' AND cause = ? AND COALESCE(job_id, '') = ?`,
+          // Derselbe Fall, dieselbe Identitaet: der Schreiber dedupliziert.
+          escalate({
+            missionId: row.mission_id || null,
+            jobId: row.id,
             cause,
-            row.id,
-          )
-          if (!already) {
-            raiseEscalation({
-              missionId: row.mission_id || null,
-              jobId: row.id,
-              cause,
-              evidence: JSON.stringify({
-                reason: unsafe,
-                role: row.role,
-                state: row.state,
-                revision: row.revision ?? null,
-              }),
-              owner: 'orchestrator',
-              nextAction: `Job ${row.role} (${row.id}) pruefen: ${unsafe}`,
-            })
-          }
+            evidence: JSON.stringify({
+              reason: unsafe,
+              role: row.role,
+              state: row.state,
+              revision: row.revision ?? null,
+            }),
+            owner: 'orchestrator',
+            nextAction: `Job ${row.role} (${row.id}) pruefen: ${unsafe}`,
+          })
         } catch (escalationError) {
           await trace('escalation.failed', {
             jobId: row.id,
             fehler: String(escalationError?.message || escalationError).slice(0, 300),
           })
         }
-        void wakeParent(row.parent_id, 'child_end')
+        await trace('job.end', { jobId: row.id, role: row.role, status: 'blocked', exit: JOB_EXIT.blockedBeforeStart })
       }
       continue
     }
@@ -1645,7 +1637,7 @@ async function pump() {
             await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: reportError.message })
           }
         }
-        await wakeParent(job.parentId, 'child_end')
+        // Der Weckruf laeuft ueber das `job.end`-Event; kein direkter Pfad.
       } finally {
         // Egal wie der Lauf endet: die Frist und der Workspace-Lock gehoeren
         // nicht mehr diesem Prozess.

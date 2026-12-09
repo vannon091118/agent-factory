@@ -1,13 +1,17 @@
-// Die Handler der Outbox. Bewusst wenige, und keiner erfindet Zustand:
+// Die Handler der Outbox. Ein Wake-Pfad, kein zweiter daneben:
 //
-// - `job.end` ist das Sicherheitsnetz fuer einen verlorenen Weckruf. Der
-//   schnelle Pfad (runJob -> wakeParent) und der Heartbeat bleiben die
-//   Primaerquelle; hier wird nur ein Job eingesammelt, dessen Ende laenger
-//   zurueckliegt und dessen Parent immer noch wartet. Ohne die Altersgrenze
-//   wuerde der Handler dem Heartbeat die Provenienz wegziehen und in Tests
-//   (und im Betrieb) als zweiter Wecker auftreten.
+// - `job.end` weckt den wartenden Parent, sobald das Kind terminal ist. Der
+//   fruehere Fast Path in `runJob` ist entfallen; der Heartbeat taktet nicht
+//   mehr jeden wartenden Manager, sondern stellt nur noch diese Outbox zu.
+// - `manager.wait` deckt das Rennen ab: der Manager geht erst nach dem Ende
+//   des letzten Kindes in `waiting`. Der Handler sieht den persistierten
+//   Zustand und weckt nur, wenn kein aktives Kind mehr da ist.
 // - `daemon.recover` zaehlt nach einem Neustart, was tatsaechlich noch laeuft.
 //   Es schreibt keinen Job-Zustand; das ist B6 (Reconciliation).
+//
+// Jeder Handler ist idempotent: `wakeParent` ist ein CAS auf `waiting`.
+// Der Dispatcher garantiert mindestens einmal; `dedupe_key` und der CAS
+// verhindern die zweite Wirkung.
 //
 // Board-Pings haben absichtlich keinen Handler: sie werden ueber den
 // Activity-Cursor zugestellt (siehe manager.drainBoardWakes). Zwei Wege fuer
@@ -18,24 +22,31 @@ import { trace } from '../trace.mjs'
 import { wakeParent } from '../orchestrator/manager.mjs'
 import { registerHandler } from './dispatcher.mjs'
 
-// Ein Job-Ende, das aelter ist als das hier, gilt als "Weckruf verloren".
-// Darunter hat der Heartbeat den Parent laengst selbst geweckt.
-export const ORPHAN_WAKE_MS = 60_000
+// Ein Wake zaehlt nur, wenn er wirklich `resume` ausgeloest hat. Der Zaehler
+// gehoert dem Aufrufer (Heartbeat) und ist kein zweiter Zustand: er landet nur
+// in der Heartbeat-Info.
+async function wakeOnce(jobId, source, ctx) {
+  if (!jobId) return { skipped: 'kein jobId' }
+  const woken = await wakeParent(jobId, source)
+  if (woken && ctx?.wakeCounter) ctx.wakeCounter.count += 1
+  return { woken }
+}
 
-registerHandler('job.end', async (event) => {
+registerHandler('job.end', async (event, ctx) => {
   const jobId = event.data?.jobId
   if (!jobId) return { skipped: 'kein jobId' }
-  const job = get('SELECT id, parent_id, state, finished_at FROM jobs WHERE id = ?', jobId)
+  const job = get('SELECT id, parent_id FROM jobs WHERE id = ?', jobId)
   if (!job) return { skipped: 'job unbekannt' }
   if (!job.parent_id) return { skipped: 'wurzel' }
-  const parent = get('SELECT id, state FROM jobs WHERE id = ?', job.parent_id)
-  if (!parent || parent.state !== 'waiting') return { skipped: 'parent nicht wartend' }
-  const finished = job.finished_at ? new Date(job.finished_at).getTime() : 0
-  if (finished && Date.now() - finished < ORPHAN_WAKE_MS) {
-    return { skipped: 'frisch — Heartbeat ist zustaendig' }
-  }
-  const woken = await wakeParent(job.parent_id, 'event.job.end')
-  return { woken }
+  // `wakeParent` prueft Parent-Zustand, aktive Kinder und den CAS. Der Handler
+  // entscheidet nichts zweites.
+  return wakeOnce(job.parent_id, 'event.job.end', ctx)
+})
+
+registerHandler('manager.wait', async (event, ctx) => {
+  const jobId = event.data?.jobId
+  if (!jobId) return { skipped: 'kein jobId' }
+  return wakeOnce(jobId, 'event.manager.wait', ctx)
 })
 
 registerHandler('daemon.recover', async (event) => {

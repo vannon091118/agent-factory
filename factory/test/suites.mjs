@@ -47,8 +47,8 @@ export const EXPECTED = {
   hierarchy: 51,
   sessions: 16,
   idleChannel: 44,
-  mission: 47,
-  jobContract: 18,
+  mission: 52,
+  jobContract: 22,
   outbox: 15,
   transitions: 15,
   plan: 32,
@@ -70,7 +70,7 @@ export const EXPECTED = {
   // werden geprueft, die echte v1-Fixture bleibt gruen.
   contractSchema: 10,
   graph: 13,
-  events: 26,
+  events: 29,
   uiScheduler: 13,
   github: 44,
   intake: 95,
@@ -102,6 +102,8 @@ export const EXPECTED = {
   // P8-B1: LoopContext + pure decideStep. Decision Table ohne DB, Netz oder
   // Modell; der Delegationstest faehrt denselben Pfad mit echter DB.
   loopDecide: 18,
+  // P0: Zustandsautomat, CAS, Wake, Eskalation, Dispatch-Guards und Missionsstufen.
+  loopChar: 21,
   // 17 `ok()` + Fusszeile, die bei dieser Suite mit `PASS` beginnt; dazu die
   // vier Transport-Pruefungen (Transportfehler verbraucht kein Tool-Budget).
   llmBudget: 23,
@@ -163,14 +165,20 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-  // 09.12.2026: 17 Gate-Suiten, 84 Tiefen-Teile, 2026 native Checks (ohne Docker
+  // 09.12.2026: 18 Gate-Suiten, 84 Tiefen-Teile, 2059 native Checks (ohne Docker
   // und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
+  // B3: fuenf Eskalationspruefungen in `mission` (Job-Idempotenz, leerer
+  // Auftrag, leerer Bestand, einziger INSERT, kein Altname). B2: drei
+  // Crash-/Dedupe-Pruefungen in `events` (Restart, zweiter Lauf, Replay). B4:
+  // vier Kind-Pfad-Pruefungen in `jobContract` (direkter Insert, drei Ebenen,
+  // Max-12, blockierte Reparatur). P0: `loop-characterization` mit 21 Checks
+  // ist jetzt Gate-Teil `loopChar`, kein loser `node`-Aufruf mehr.
 // Zwei Tiefen-Teile sind entfallen, nicht verschoben: `ui-drawer` und
 // `ui-errors` importierten nach der React-Migration `ui/drawer.js` und
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 17, deep: 84, nativeSum: 2026 }
+export const REGISTRY_MIN = { gate: 18, deep: 84, nativeSum: 2059 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -284,6 +292,10 @@ export const NATIVE_SUITES = [
   // P8-B1: LoopContext + pure decideStep. Reine Tabelle, kein Daemon; der
   // Delegationstest (`npm run test:delegation`) faehrt den echten Wake-Pfad.
   { key: 'loopDecide', script: 'loop-decide.mjs', expected: EXPECTED.loopDecide, timeoutMs: 60000, estMs: 50, gate: true },
+  // P0: Der Charakterisierungstest ist kein loser `node`-Aufruf mehr. Er pinnt
+  // Zustandsautomat, CAS, Wake, Eskalation, Dispatch-Guards und Missionsstufen
+  // auf einer echten Temp-DB; kein Netz, kein LLM.
+  { key: 'loopChar', script: 'loop-characterization.mjs', expected: EXPECTED.loopChar, timeoutMs: 60000, estMs: 100, gate: true },
   // LLM-Kontextbudget: Prompt-Groesse in UTF-8-Bytes statt UTF-16-Laenge,
   // frische Messung vor jeder Routing-Entscheidung, Tool-Ergebnis waechst den
   // Prompt. Kein Netz, kein Provider.

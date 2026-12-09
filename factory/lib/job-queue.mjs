@@ -217,6 +217,13 @@ export async function enqueueBatch(inputs = [], options = {}) {
     // ist nur die Tuer bewacht, nicht das Haus. Die Session-Existenz bleibt
     // Sache der Tuer: intern gibt es Mission-Sessions.
     for (const input of (Array.isArray(finalInputs) ? finalInputs : [finalInputs])) {
+      // Ein Kind entsteht nur ueber dispatchJobs. Der Pfad validiert Parent,
+      // Rolle, Abnahme, Dedupe und Max-12 in einer Transaktion; ein direkter
+      // `parentId`-Insert umginge genau diese Pruefungen.
+      const parentId = input?.parentId ?? input?.parent_id
+      if (parentId && !options.allowChildren) {
+        throw Object.assign(new Error('Kind-Jobs entstehen nur ueber dispatchJobs'), { code: 'bad_request', feld: 'parentId' })
+      }
       const problem = jobShapeProblem(input)
       if (problem) throw Object.assign(new Error(problem.text), { code: 'bad_request', feld: problem.feld })
       const legacy = legacyTargetProblem(input)

@@ -243,10 +243,11 @@ check('separated_marked_not_gate', () => {
 //    Die Summe ist die Gate-Erwartung und wandert nur nach oben: am 09.12.2026
 //    kamen in `mission` neun Pruefungen dazu (Abnahme durch die Kette und
 //    Lilith vor der Plan-Abnahme, 85 -> 94) und zwei weitere fuer den
-//    Mission-404-Pfad (94 -> 96). Keine Suite verliess den Block.
+//    Mission-404-Pfad (94 -> 96). B3 ergaenzt fuenf Eskalationspruefungen
+//    (96 -> 101). Keine Suite verliess den Block.
 check('separated_expectations_unchanged', () => {
   assert.equal(SEPARATED_SUITES.every((suite) => suite.expected === EXPECTED[suite.key]), true)
-  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 96)
+  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 101)
 })
 
 // y) Die Anti-Falschgruen-Regel der separierten Summary: gleiche PASS-Zahl ist

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 // Unter Windows liefert `new URL(...).pathname` einen Pfad mit fuehrendem
@@ -25,7 +25,7 @@ const { createSession, closeSession } = await import('../lib/session-repo.mjs')
 const { startMission, advanceMissions, getMission, MISSION_STAGES } = await import('../lib/mission.mjs')
 const { get, run } = await import('../lib/db.mjs')
 const { statusFor } = await import('../lib/http.mjs')
-const { raiseEscalation } = await import('../lib/escalations.mjs')
+const { escalate } = await import('../lib/escalations.mjs')
 const { escalationProblem } = await import('../lib/domain/escalation.mjs')
 const { jobDetail } = await import('../lib/orchestrator/api.mjs')
 const { status } = await import('../lib/orchestrator.mjs')
@@ -230,12 +230,75 @@ try {
   ok('escalation.cause_stage',
     String(esc?.cause || '') === `mission_blocked:${blockedStage}`,
     String(esc?.cause || ''))
-  const again = raiseEscalation({ missionId: sixth.mission.id, cause: `mission_blocked:${blockedStage}`, evidence: 'replay', owner: 'orchestrator', nextAction: 'egal' })
+  const again = escalate({ missionId: sixth.mission.id, cause: `mission_blocked:${blockedStage}`, evidence: 'replay', owner: 'orchestrator', nextAction: 'egal' })
   const openCount = Number(get(`SELECT COUNT(*) AS n FROM escalations WHERE mission_id = ? AND state = 'open'`, sixth.mission.id)?.n || 0)
   ok('escalation.idempotent', again.created === false && openCount === 1, `created=${again.created}/offen=${openCount}`)
+  // B3: Der Schreiber dedupliziert auch ohne Mission ueber die Job-ID. Der
+  // frueher doppelte SELECT im Orchestrator ist entfallen.
+  const jobOnly = {
+    jobId: 'job-escalation-idempotent',
+    cause: 'job_only_case',
+    evidence: '{"job":"job-escalation-idempotent"}',
+    owner: 'orchestrator',
+    nextAction: 'Job pruefen',
+  }
+  const jobFirst = escalate(jobOnly)
+  const jobSecond = escalate({ ...jobOnly, nextAction: 'andere Formulierung' })
+  const jobOpen = Number(get(
+    `SELECT COUNT(*) AS n FROM escalations WHERE job_id = ? AND cause = ? AND state = 'open'`,
+    jobOnly.jobId,
+    jobOnly.cause,
+  )?.n || 0)
+  ok('escalation.idempotent_job',
+    jobFirst.created === true && jobSecond.created === false &&
+    jobFirst.escalation.id === jobSecond.escalation.id && jobOpen === 1,
+    `created=${jobFirst.created}/${jobSecond.created} offen=${jobOpen}`)
+
+  // Ein leerer Auftrag ist kein Fall. Der Schreiber validiert vor dem INSERT;
+  // der Test prueft die Ablehnung und die unveraenderte Zeilenzahl.
+  const beforeInvalid = Number(get(`SELECT COUNT(*) AS n FROM escalations`)?.n || 0)
+  let invalidAction = null
+  try {
+    escalate({ jobId: 'job-invalid-action', cause: 'invalid_action', evidence: 'e', owner: 'orchestrator', next_action: '   ' })
+  } catch (error) {
+    invalidAction = error
+  }
+  const afterInvalid = Number(get(`SELECT COUNT(*) AS n FROM escalations`)?.n || 0)
+  ok('escalation.rejects_empty_action',
+    invalidAction?.code === 'escalation_invalid' && invalidAction.feld === 'next_action' &&
+    afterInvalid === beforeInvalid,
+    `${invalidAction?.code || 'kein Fehler'}/${invalidAction?.feld || '-'} rows=${beforeInvalid}->${afterInvalid}`)
+
+  // Keine Zeile ohne Traeger. Geprueft wird der persistierte Bestand, nicht
+  // nur der Validator.
+  const emptyCases = Number(get(
+    `SELECT COUNT(*) AS n FROM escalations WHERE TRIM(owner) = '' OR TRIM(next_action) = ''`,
+  )?.n || 0)
+  ok('escalation.no_empty_owner_action', emptyCases === 0, `leere Faelle=${emptyCases}`)
+
+  // Der einzige INSERT liegt im Schreiber. Ein zweiter Schreibpfad wuerde
+  // hier sofort auffallen.
+  const libFiles = []
+  const walkLib = (dir) => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) walkLib(full)
+      else if (entry.name.endsWith('.mjs')) libFiles.push(full)
+    }
+  }
+  walkLib(path.join(repoRoot, 'factory', 'lib'))
+  const insertFiles = libFiles.filter((file) => readFileSync(file, 'utf8').includes('INSERT INTO escalations'))
+  ok('escalation.single_writer',
+    insertFiles.length === 1 && insertFiles[0].endsWith(path.join('lib', 'escalations.mjs')),
+    insertFiles.map((file) => path.relative(repoRoot, file)).join(', ') || 'kein INSERT')
+
+  // Der alte Name darf nicht als zweiter Pfad stehen bleiben.
+  const legacyFiles = libFiles.filter((file) => readFileSync(file, 'utf8').includes('raiseEscalation'))
+  ok('escalation.no_legacy_writer', legacyFiles.length === 0,
+    legacyFiles.map((file) => path.relative(repoRoot, file)).join(', ') || 'kein Altname')
   // Nach `resume` und erneutem Block in einer anderen Stage ist das ein neuer
   // Fall, kein Duplikat: die Stage steht in der Ursache.
-  const nextStage = raiseEscalation({
+  const nextStage = escalate({
     missionId: sixth.mission.id,
     cause: `mission_blocked:${blockedStage}-naechste`,
     evidence: JSON.stringify({ stage: `${blockedStage}-naechste` }),

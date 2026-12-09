@@ -16,7 +16,7 @@ process.env.FACTORY_DB = path.join(dir, 'loop.db')
 const { get, run, closeDb } = await import('../lib/db.mjs')
 const { JOB_STATES, TERMINAL_JOB_STATES, canTransition, transition } = await import('../lib/domain/transitions.mjs')
 const { configureManager, wakeParent } = await import('../lib/orchestrator/manager.mjs')
-const { raiseEscalation, resolveEscalation } = await import('../lib/escalations.mjs')
+const { escalate, resolveEscalation } = await import('../lib/escalations.mjs')
 const { dispatchJobs } = await import('../lib/dispatch.mjs')
 const { MISSION_STAGES } = await import('../lib/mission/stages.mjs')
 
@@ -90,8 +90,8 @@ const escalationInput = {
   owner: 'orchestrator',
   nextAction: 'pruefen',
 }
-const first = raiseEscalation(escalationInput)
-const second = raiseEscalation(escalationInput)
+const first = escalate(escalationInput)
+const second = escalate(escalationInput)
 ok('escalation.idempotent_per_mission',
   first.created === true && second.created === false &&
   first.escalation.id === second.escalation.id,
@@ -105,7 +105,7 @@ ok('escalation.resolve_cas',
 
 let invalid = null
 try {
-  raiseEscalation({ cause: 'x', evidence: '', owner: 'o', nextAction: 'n' })
+  escalate({ cause: 'x', evidence: '', owner: 'o', nextAction: 'n' })
 } catch (error) {
   invalid = error
 }

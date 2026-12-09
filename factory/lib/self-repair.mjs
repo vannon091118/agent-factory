@@ -211,31 +211,16 @@ export async function releaseChild(args = {}, context = {}) {
 }
 
 // Ein blockierender Review ("verdict: block") ist `complete`, nicht `failed`.
-// `dispatch.validateReplacements` akzeptiert als Vorgaenger nur `isFailedJob`;
-// deshalb laeuft genau dieser Fall ueber die Queue. Dieselben Felder, dieselbe
-// Kennung: `replaces_job_id` zeigt auf den blockierten Job, der Reparaturjob
-// haengt unter demselben Parent. Kein zweites Reparatur-Vokabular.
+// `dispatch.validateReplacements` akzeptiert beide Faelle als Vorgaenger;
+// deshalb laeuft jede Reparatur ueber denselben Kind-Pfad. Dieselben Felder,
+// dieselbe Kennung: `replaces_job_id` zeigt auf den blockierten Job, der
+// Reparaturjob haengt unter demselben Parent. Kein zweites Reparatur-Vokabular.
 async function createRepair(target, context, text) {
-  if (isFailedJob(target)) {
-    const job = await dispatchJobs(context, {
-      role: target.role,
-      task: text.task,
-      context: text.context,
-      replaces_job_id: target.id,
-    })
-    return { ...job, replacesJobId: target.id }
-  }
-  const parent = get('SELECT id, role, session_id, mission_id, revision FROM jobs WHERE id = ?', context.jobId)
-  const { enqueue } = await import('./job-queue.mjs')
-  const job = await enqueue({
+  const job = await dispatchJobs(context, {
     role: target.role,
     task: text.task,
     context: text.context,
-    sessionId: context.sessionId,
-    parentId: context.jobId,
-    replacesJobId: target.id,
-    missionId: parent?.mission_id || null,
-    revision: parent?.mission_id ? Number(parent.revision) || 1 : null,
+    replaces_job_id: target.id,
   })
   return { ...job, replacesJobId: target.id }
 }
@@ -280,7 +265,7 @@ export async function queueBlockedRepairs(parentId, { source = 'child_end' } = {
     ...fixes.map((fix, index) => `${index + 1}. ${fix}`),
     'Punkte, die du nicht beheben kannst, bleiben offen und werden benannt — nicht als erledigt gefuehrt.',
   ].join('\n').slice(0, 8000)
-  const job = await createRepair(child, { jobId: parentId, role: parent.role, sessionId: parent.session_id }, {
+  const job = await createRepair(child, { jobId: parentId, role: parent.role, sessionId: parent.session_id, allowWaiting: true }, {
     task,
     context: [`Blockierter Vorgaenger ${child.id}.`, 'Befunde:', ...fixes.map((fix) => `- ${fix}`)].join('\n').slice(0, 20000),
   })

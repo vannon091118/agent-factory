@@ -9,6 +9,12 @@
 `escalations.mjs`, `domain/escalation.mjs`, `self-repair.mjs`, `db/schema.mjs`, `db/connection.mjs`.
 **Snapshot:** `debf27a5` laut Auftrag. Der Hash wurde nicht per Git geprüft, weil Git ausgeschlossen war.
 
+**Nachtrag 09.12.2026 (B2/B3/B4):** Der Snapshot unten ist historisch. Aktuell
+gibt es einen Kind-End-Wake über die Outbox (`job.end`/`manager.wait`),
+Heartbeat nur für Timeout und Neustart; Reparaturen laufen über `dispatchJobs`;
+`escalate` ist der einzige Eskalationsschreiber und pro Mission+cause bzw.
+Job+cause idempotent. Maßgeblich ist `docs/ARCHITEKTUR.md`.
+
 ---
 
 ## 1. Zustandsautomat
@@ -121,14 +127,13 @@ bleibt.
 ## 4. Eskalation — drei Bedeutungen, ein Gate
 
 ### 4.1 Tabelle `escalations` (Mensch entscheidet)
-- Schreiber: `lib/escalations.mjs:54` `raiseEscalation`, `:108` `resolveEscalation`.
+- Schreiber: `lib/escalations.mjs:64` `escalate`, `:123` `resolveEscalation`.
 - Pflichtfelder: `cause`, `evidence`, `owner`, `nextAction`; `severity` ist
   `low|normal|high|critical`. Ohne diese Felder wirft der Schreiber
   `escalation_invalid` (`domain/escalation.mjs:10`).
-- Idempotenz: **nur mit `missionId`** — derselbe offene Fall
-  `(mission_id, cause)` wird zurückgegeben (`created: false`). Ohne Mission
-  legt jeder Aufruf eine neue Zeile an; die Aufrufer im Orchestrator prüfen
-  deshalb zusätzlich per `SELECT` auf `(cause, job_id)`.
+- Idempotenz: pro `(mission_id, cause)` oder `(job_id, cause)`; der offene
+  Fall wird zurückgegeben (`created: false`). `escalate` ist der einzige
+  Schreiber; die manuellen Doppel-SELECTs im Orchestrator sind entfallen.
 - Auflösen ist ein CAS auf `state='open'`; ein zweiter Aufruf ändert nichts.
 - Event: `escalation.open` in derselben Transaktion wie der Fall.
 
@@ -217,11 +222,11 @@ die Mission weiter, sobald der Baum terminal ist.
 
 ## 7. PoC-Stellen und Widersprüche
 
-1. **Zwölf Wake-Aufrufer.** Drei Pfade (Fast Path, Outbox, Heartbeat) sind
-   Absicht, aber sie sind nicht als ein Pfad modelliert. Wer einen entfernt,
-   ohne den verlorenen Fall zu testen, baut einen schlafenden Manager.
-2. **Drei Eskalationsbedeutungen** plus Missions-Gate. Kein gemeinsamer
-   Schreiber, keine gemeinsame Sprache.
+1. **Zwölf Wake-Aufrufer (erledigt in B2).** Der aktuelle Pfad ist in
+   `docs/ARCHITEKTUR.md` und im Crash-Test `events.crash_*` belegt; die
+   Outbox ist primär, der Heartbeat nur Timeout/Neustart.
+2. **Drei Eskalationsbedeutungen (erledigt in B3).** `escalate` ist der
+   gemeinsame Schreiber, pro Mission+cause bzw. Job+cause idempotent.
 3. **Vier Identitätsdarstellungen:** `main`/Eigentümerplatte,
    `legacy-*`-Agenten, `guild_identities`, `identities` (Kuro/Yui/Nao).
    Der Loop adressiert Rollen, nicht Identitäten.
@@ -238,8 +243,9 @@ die Mission weiter, sobald der Baum terminal ist.
 
 ## 8. Charakterisierungstest
 
-Datei: `factory/test/loop-characterization.mjs`. Kein Teil von `suites.mjs`,
-kein Gate-Eintrag. Läuft direkt mit `node`.
+Datei: `factory/test/loop-characterization.mjs`. Seit 09.12.2026 Gate-Teil
+`loopChar` in `factory/test/suites.mjs` (21/21). Vorher lief er nur direkt mit
+`node`; die Lücke ist geschlossen.
 
 Er pinnt:
 - die neun Zustände und sechs terminalen Zustände,
@@ -249,7 +255,7 @@ Er pinnt:
   `illegal_transition`,
 - `wakeParent`: aktives Kind blockt, terminales Kind weckt genau einmal,
   zweiter Aufruf ist ein No-op,
-- `raiseEscalation`: idempotent pro Mission, `resolveEscalation` ist CAS,
+- `escalate`: idempotent pro Mission oder Job, `resolveEscalation` ist CAS,
   fehlende Evidenz wird abgelehnt,
 - `dispatchJobs`: nur Managerrollen, `acceptance` ist Pflicht,
 - die sieben Missionsstufen und die Plan-Review-Rolle.
