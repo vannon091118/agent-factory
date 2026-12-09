@@ -33,12 +33,21 @@ export const CORE = Object.freeze([
 // Rollen mit eigenem Portraet. Der Schluessel ist die Job-Rolle, der Wert die
 // Pool-ID. Jede aktive Rolle aus factory/jobs/*.json steht hier; `runner` ist
 // der Reserveplatz fuer volle Boards.
+// Die fuenf Legacy-Gesichter gehoeren ab jetzt den Legacy-Rollen
+// (legacy-*). Projektrollen duerfen sie nicht mehr leihen. Bis eigene
+// Portraets existieren, tragen diese fuenf Rollen die neutrale Reserve.
+const PROJECT_NEUTRAL = 'runner'
 export const ROLE_PORTRAIT = Object.freeze({
-  orchestrator: 'shinon',
-  main: 'vannon',
-  editor: 'lhytaria',
-  'evil-twin': 'lillith',
-  crosscheck: 'jenova',
+  orchestrator: PROJECT_NEUTRAL,
+  main: PROJECT_NEUTRAL,
+  editor: PROJECT_NEUTRAL,
+  'evil-twin': PROJECT_NEUTRAL,
+  crosscheck: PROJECT_NEUTRAL,
+  'legacy-shinon': 'shinon',
+  'legacy-vannon': 'vannon',
+  'legacy-lhytaria': 'lhytaria',
+  'legacy-lillith': 'lillith',
+  'legacy-jenova': 'jenova',
   'department-manager': 'department-manager',
   'team-lead': 'team-lead',
   thinker: 'thinker',
@@ -63,16 +72,20 @@ export const ROLE_PORTRAIT = Object.freeze({
   reason: 'reason',
   'red-team': 'red-team',
   synthesize: 'synthesize',
+  'git-scout': 'code-searcher',
+  'git-rebaser': 'basher',
+  'git-conflict-thinker': 'reason',
+  'git-integrator': 'post-commit',
 })
 
 // Die sichtbare Reihenfolge des Pools. Zuerst der Kern-Cast, dann die Rollen.
-export const POOL = Object.freeze([
+export const POOL = Object.freeze([...new Set([
   ...CORE.map((entry) => entry.id),
   ...Object.entries(ROLE_PORTRAIT)
     .filter(([, id]) => !CORE.some((entry) => entry.id === id))
     .map(([, id]) => id),
   'runner',
-])
+])])
 
 // Drei Merkmale pro Gesicht. Wer ein Bild neu zieht, aendert hier die Merkmale
 // mit — nicht stillschweigend das PNG. Die Texte beschreiben, was im Bild
@@ -140,6 +153,10 @@ const ROLE_ACCENT = Object.freeze({
   reason: '#b79ae0',
   'red-team': '#ff7a6e',
   synthesize: '#6ae0c0',
+  'git-scout': '#8ae0a8',
+  'git-rebaser': '#d98c6a',
+  'git-conflict-thinker': '#b79ae0',
+  'git-integrator': '#c9a77a',
   runner: '#c9b8a0',
 })
 
@@ -157,6 +174,11 @@ const CAST_NAMES = Object.freeze({
   crosscheck: 'Nao',
   'static-analyst': 'Hana',
   'test-agent': 'Rin',
+  'legacy-shinon': 'Shinon',
+  'legacy-vannon': 'Vannon',
+  'legacy-lhytaria': 'Lhytaria',
+  'legacy-lillith': 'Lillith',
+  'legacy-jenova': 'Jenova',
 })
 
 // Neun feste Rollenplaetze fuer Team- und Wachstumsleisten. Reihenfolge und

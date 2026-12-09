@@ -69,8 +69,8 @@ export const EXPECTED = {
   graph: 13,
   events: 26,
   uiScheduler: 13,
-  github: 30,
-  intake: 54,
+  github: 40,
+  intake: 95,
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
@@ -122,12 +122,16 @@ export const EXPECTED = {
   // waren. Jede Zahl ist die gezaehlte Zahl der `^PASS `-Zeilen des Laufs
   // (Fusszeile zaehlt mit, so zaehlt `verify.mjs`), nicht geschaetzt.
   identities: 25,
+  // Legacy-Team: stabile Identitaet, Modellwechsel, Jobbindung, Retirement-Schutz.
+  legacyTeam: 18,
+  // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
+  compression: 14,
   l4Selectors: 12,
   // 08.12.2026: ersetzt die ID-Pruefungen des entfernten Klassikers. Prueft
   // Einstieg, PNG-Manifest, Registry-Vertrag und Shell ohne Panel-Kenntnis.
   uiModules: 25,
   promptPlan: 12,
-  routingPolicy: 8,
+  routingPolicy: 9,
   routingMatrix: 7,
   routingDb: 7,
   routingLive: 13,
@@ -147,7 +151,9 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-export const REGISTRY_MIN = { gate: 12, deep: 86, nativeSum: 1848 }
+// 09.12.2026: 14 Gate-Suiten, 86 Tiefen-Teile, 1932 Checks (ohne Docker und
+// Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
+export const REGISTRY_MIN = { gate: 14, deep: 86, nativeSum: 1932 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -392,6 +398,10 @@ export const NATIVE_SUITES = [
   //     festen Port 7804, deshalb die Sperre.
   // Idempotenter CSV-Export, Ton-Templates und Status-Dialog der neun Rollen.
   { key: 'identities', script: 'identities.mjs', expected: EXPECTED.identities, timeoutMs: 60000, estMs: 865 },
+  // Legacy-Team und Kompression: eigene Temp-DB, kein Netz, kein LLM. Die zwei
+  // schnellen Suiten sichern Identitaet, Jobbindung und die Verdichtungsbuchhaltung.
+  { key: 'legacyTeam', script: 'legacy-team.mjs', expected: EXPECTED.legacyTeam, timeoutMs: 60000, estMs: 250, gate: true },
+  { key: 'compression', script: 'context-compression.mjs', expected: EXPECTED.compression, timeoutMs: 60000, estMs: 250, gate: true },
   // L4-Buehne: Selektoren, Level-Popup und Briefe gegen den DOM-Shim.
   { key: 'l4Selectors', script: 'l4-selectors.mjs', expected: EXPECTED.l4Selectors, timeoutMs: 60000, estMs: 63 },
   // Stabile IDs: Klassik-Leitstand und L4 duerfen sich nicht doppeln.

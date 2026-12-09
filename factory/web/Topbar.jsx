@@ -23,6 +23,7 @@ export function Topbar({ store }) {
   const liveAll = activeJobsFrom(status)
   const keys = routing?.keys || []
   const totalRpm = keys.reduce((sum, k) => sum + k.rpm, 0)
+  const expectedLimit = Math.max(Number(routing?.expectedLimit || 0), Number(routing?.rpmLimit || 0) * keys.length)
   const maxSpark = Math.max(1, ...(rpmHist.length ? rpmHist : [1]))
   const sparkPoints = rpmHist.map((v, i) =>
     `${(i * (128 / Math.max(1, rpmHist.length - 1))).toFixed(1)},${(26 - (v / maxSpark) * 22).toFixed(1)}`,
@@ -39,8 +40,16 @@ export function Topbar({ store }) {
 
       <div className="kpistrip">
         <div className="metric">
-          <span className="k">Wartend</span>
+          <span className="k">Warteschlange</span>
           <span className="v" id="m-queue">{status?.queue || 0}</span>
+        </div>
+        <div className="metric" title={`${status?.blockedJobs || 0} blockierte Jobs`}>
+          <span className="k">Blockiert</span>
+          <span className="v sm" id="m-blocked">{status?.blockedMissions || 0}</span>
+        </div>
+        <div className="metric" title="Offene Entscheidungen und Eskalationen">
+          <span className="k">Entscheidung</span>
+          <span className="v sm" id="m-escalation">{status?.openEscalations || 0}</span>
         </div>
         <div className="metric wide">
           <span className="k">Im Werk</span>
@@ -53,11 +62,13 @@ export function Topbar({ store }) {
           </span>
         </div>
         <div className="metric">
-          <span className="k">Rufe</span>
+          <span className="k">Board-Pings</span>
           <span className="v" id="m-pings">{status?.board?.pings || 0}</span>
         </div>
         <div className="metric rpm">
-          <span className="k" title="Schmiede-Atem">Requests/Min</span>
+          <span className="k" title={routing?.endpoint ? `Endpoint ${routing.endpoint}` : 'Schmiede-Atem'}>
+            Requests/Min · {keys.length} Keys
+          </span>
           <div className="rpmrow">
             <div className="bars" id="m-bars">
               {keys.length ? keys.map((k) => {
@@ -67,7 +78,9 @@ export function Topbar({ store }) {
                 return <span key={k.key} className={`bar ${cls}`} style={{ height: `${h}px` }} title={k.key} />
               }) : <span className="k">keine Schlüssel</span>}
             </div>
-            <span className="v sm num" id="m-rpm">{totalRpm}</span>
+            <span className="v sm num" id="m-rpm" title={`live ${totalRpm} / erwartet ${expectedLimit}`}>
+              {totalRpm}/{expectedLimit}
+            </span>
             <div className="spark">
               <svg id="spark" viewBox="0 0 128 28" preserveAspectRatio="none" aria-hidden="true">
                 <polyline points={sparkPoints} />

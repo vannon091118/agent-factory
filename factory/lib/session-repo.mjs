@@ -68,6 +68,11 @@ function sessionFromRow(row) {
       : null,
     budgetBytes: Number(row.budget_bytes),
     skillOutjob: Number(row.skill_outjob || 0) === 1,
+    compression: {
+      enabled: Number(row.compress_enabled ?? 1) !== 0,
+      status: Number(row.compress_enabled ?? 1) !== 0 ? 1 : 0,
+      budgetBytes: Number(row.compress_budget_bytes) || Number(row.budget_bytes) || 64000,
+    },
     bytes: Number(notes?.bytes || 0),
     notes: Number(notes?.n || 0),
     jobs: Number(jobs?.n || 0),
@@ -241,6 +246,8 @@ export function deleteSession(id, { force = false } = {}) {
   const deleted = tx(() => {
     run('DELETE FROM session_messages WHERE session_id = ?', id)
     run('DELETE FROM session_notes WHERE session_id = ?', id)
+    run('DELETE FROM context_compressions WHERE session_id = ?', id)
+    run('DELETE FROM session_reports WHERE session_id = ?', id)
     run('DELETE FROM job_inbox WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
     run('DELETE FROM job_waits WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
     run('DELETE FROM agent_work_telemetry WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)

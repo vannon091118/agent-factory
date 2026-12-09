@@ -107,6 +107,9 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10l` | UI-Overhaul | Legacy-Leitstand entfernt, Registry-Shell, PNG-Bühne, Bühnenschnitte der Räume |
 | `0.0.10m` | Bühne zuerst | Fokus-Modus, Arena mit festem Schnittverhältnis, Plaketten-Bugfix, lesbarer Bühnen-Text |
 | `0.0.10n` | Gilde und Effekte | Gilden-Halle mit Schattenrissen und Posewechsel, Skill-Effekte Stufe 1/2 und Fusion, Kontext-Dim, Stufenübergang repariert |
+| `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
+| `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
+| `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
 
 ## Parallelität und Versions-Suffixe
 
@@ -114,7 +117,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt

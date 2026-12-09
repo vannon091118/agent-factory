@@ -18,6 +18,159 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.11 — 2026-12-09 — GitHub-Branches, PRs und optionale Git-QA; Kontextkompression
+
+**Der Anlass**
+
+GitHub war ein Verbindungsdialog mit Worktrees, aber ohne Branch-Wahrheit:
+keine Ahead/Behind-Zahlen, keine PR-Übersicht und keine sichere Antwort auf
+"welche Branch darf zuerst?" Die OAuth-App fehlte zusätzlich, obwohl `gh` lokal
+längst angemeldet war. Parallel wuchs der Kontext jedes Jobs, ohne dass eine
+Verdichtung nachvollziehbar gespeichert wurde.
+
+**Was gebaut ist**
+
+- **gh-Import:** `POST /api/github/connect/gh` übernimmt die lokale
+  `gh auth token`-Sitzung serverseitig. Der Token bleibt in SQLite; die UI sieht
+  nur Login und Status. OAuth bleibt der zweite Weg.
+- **Branch- und Diff-Übersicht:** `GET /api/github/repos/:id/overview` liest
+  lokale und `origin`-Branches, ahead/behind, Dateien, Löschungen, letzten
+  Commit und offene PRs. `POST .../sync` ist der einzige schreibende
+  Remote-Aufruf. `POST .../pulls` öffnet einen PR; Merge und Branch-Löschung
+  sind nicht Teil des Konnektors.
+- **Optionale Git-QA:** `factory/lib/github/integration.mjs` plant höchstens
+  drei Branches pro Welle, prüft Konflikte mit `git merge-tree` und arbeitet
+  nur in Wegwerf-Worktrees. Ohne `factory_trusted=1` bleibt es beim Plan. Mit
+  Opt-in entsteht nur `factory/integration/<branch>` plus PR; `main` wird nie
+  gemerged, fremde Branches nie force-gepusht. Konflikte und Datenlöschung
+  erzeugen eine Team-Eskalation, keine geratene Auflösung.
+- **Vier Git-QA-Agenten:** `git-scout`, `git-rebaser`, `git-conflict-thinker`
+  und `git-integrator` haben stabile Keys, eigene Rollenprompts, ein
+  gemeinsames Git-QA-Skillset und Porträts aus dem bestehenden Cast.
+- **Legacy-Team als Runtime-Identität:** Shinon, Vannon, Lhytaria, Lillith und
+  Jenova sind fünf echte Agentenzeilen mit stabilem `agent_key` und
+  `team = 'legacy'` statt reiner UI-Rollen. Ein Modellwechsel hängt nur die
+  Ausführungsbindung um; Spawn und Retirement sind gesperrt. Systemjobs tragen
+  `target_agent_key` und `job_kind = 'legacy_system'`; ein Projektjob kann
+  keinen Legacy-Agenten greifen, und die HTTP-Tür lehnt solche Jobs ab.
+- **Warmstart im Ranking:** Ein neues Modell desselben Providers erbt den
+  gemessenen Vektor seines Scopes statt bei 0,5 zu beginnen; die eigene
+  Exploration sinkt auf 0,02. Das ersetzt keine Messung, verhindert aber, dass
+  vorhandene Erfahrung bei jedem Modellwechsel wegfällt.
+- **LLM-Call-Audit:** `factory/tools/llm-call-audit.mjs` liest die Live-DB
+  read-only und schreibt `artifacts/llm-call-audit.json` sowie `.md` mit
+  Provider-/Modellverteilung, fehlenden Usage-Daten, leeren Contracts und
+  Routing-Ausfällen. Der Audit ist Diagnose, keine zweite Wahrheit.
+- **Kontextkompression:** Sessions haben einen harten 0/1-Schalter. Der
+  Agenten-Level verdichtet vor einem Modellwechsel nach API-Fehler, der
+  Turn-Level vor einer Orchestrationsrunde, der Session-Level erzeugt einen
+  wachsenden HTML-Projektbericht. Jede Verdichtung wird mit Level, Methode,
+  Budget, Vorher/Nachher, Ergebnis und Job in `context_compressions` gebucht;
+  Löschen der Session löscht ihre Verdichtungen und Berichte mit.
+
+**Geprüft**
+
+- `factory/test/github-connector.mjs`: 40/40 (OAuth, gh-Status,
+  Branch-Übersicht, Konflikt, PR-Request, Trust-Gate und Planwellen).
+- `factory/test/intake.mjs`: 95/95 (Vorfilter, Runtime-Git, Chat-Guard,
+  HTTP-Pfad).
+- `factory/test/context-compression.mjs`: 14/14 (0/1-Schalter, Buchhaltung,
+  Bericht, Session-Löschung).
+- `factory/test/legacy-team.mjs`: 18/18 (stabile Legacy- und
+  Git-QA-Agenten, Modellwechsel, Jobbindung, Sperren).
+- `factory/test/routing-policy.mjs`: Warmstart-Prior geprüft.
+- `factory/test/docs-architektur.mjs`, `docs-kanon.mjs` und `docs-metrics.mjs`
+  grün.
+- Registry-Floor auf Ist: 14 Gate-Suiten, 86 Tiefen-Teile, 1932 Checks. Die
+  Summe wird auf Gleichheit geprueft; eine gestrichene Suite oder ein gesenkter
+  Sollwert wird rot.
+- `npm run build:ui`, `test:l4`, `test:guild`, `test:identities` grün.
+- **Nicht gebaut:** automatischer Merge, Force-Push auf Hauptbranches,
+  Branch-Löschung und eine Modellprüfung vor Stufe 3. Der Plan und die
+  PR-Erzeugung sind vorhanden; die letzte Entscheidung bleibt beim Menschen.
+
+## 0.0.10p — 2026-12-08 — Key-Pool sagt die Wahrheit, Art-Director liest Bilder
+
+**Der Anlass**
+
+Die UI zeigte „Schlüssel 2“ und `9/80 RPM`, obwohl sieben Keys im Overlay lagen.
+Der Router las nur die Gewinner-Schicht: ein Prozesswert mit zwei Keys verdeckte
+das Overlay. Die RPM-Grenze war zusätzlich auf 40 gedeckelt, obwohl der Provider
+20 meldet. Und ein Bildleser war keine feste Rolle.
+
+**Was gebaut ist**
+
+- **Key-Pool vereinigt alle Schichten** (`lib/providers.mjs`): Prozess, Overlay,
+  Projekt und Secret werden zusammengeführt, dedupliziert und auf zehn gedeckelt.
+  Ein bewusst leerer Prozesswert bleibt eine Sperre. `envStatus` zeigt dieselbe
+  Zahl, nicht nur den Gewinner.
+- **Echte RPM-Werte** (`lib/router.mjs`): `rpmLimitFor` liefert den
+  Capability-Wert (Agnes: 20) statt eines 40er-Deckels. Der Snapshot meldet
+  `rpmLimit`, `expectedLimit` (Keys × RPM), `endpoint`, `freeSlots`,
+  `keyCount` und den Vision-Pool. Die Key-Karte nutzt dieselbe effektive Grenze
+  wie `pickKey`.
+- **Live-Anzeige** (`Topbar`, `SmartRouterGraph`, `RoutesPanel`,
+  `ui/smart-router-scene.js`): Requests/Min zeigt live/erwartet, die Bühne nennt
+  Keys, freie parallele Slots, Endpoint und das Vision-Modell. Keine UI-Formel
+  `40 + Keys`; alle Werte kommen aus `/api/routing`.
+- **Art-Director als feste Vision-Rolle** (`roles/art-director.txt`,
+  `lib/guild.mjs`, `lib/model-router.mjs`, `lib/agent-repo.mjs`):
+  `chooseRoute` filtert für `art-director` auf `isVisionModel`; ein Textmodell
+  ist kein Ersatzkandidat. Der Agent wird beim Start angelegt und bei einem
+  neuen Vision-Modell umgehängt. Im aktuellen Pool liest
+  `nvidia/nemotron-3.5-super-vl-120b-a12b`; fehlt ein Vision-Modell, bleibt das
+  Modell sichtbar `null` statt still ein Textmodell.
+- **Mehr Keys, mehr Budget:** `freeSlots` und `keyCount` stehen im Snapshot und
+  in der Bühne. Der Scheduler nutzt sie bereits als Deckel; die Anzeige macht
+  sichtbar, wie viel Parallelität und Offjob-Budget tatsächlich frei ist.
+
+**Nachweis**
+
+- `/api/routing` liefert live 7 Keys, `rpmLimit 20`, `expectedLimit 140`,
+  `endpoint https://apihub.agnes-ai.com`, `freeSlots 138` und
+  `vision.artDirector nvidia/nemotron-3.5-super-vl-120b-a12b`.
+- `/api/agents` enthält `art-director` mit genau diesem Vision-Modell.
+- `node factory/test/docs-architektur.mjs` grün (128 Module, 25 UI-Module).
+- `node factory/test/key-pool.mjs`, `model-pool.mjs` und `guild.mjs` grün.
+- `npm run build:ui` grün.
+
+**Grenze**
+
+Die Bühne zeichnet höchstens sechs Key-Karten; bei mehr Keys nennt die Kopfzeile
+„N (6 im Bild)“, und das RoutesPanel listet weiterhin alle. `config.workers`
+bleibt die Obergrenze des Schedulers — mehr Keys erhöhen das freie Budget, nicht
+stillschweigend die konfigurierte Worker-Zahl.
+
+## 0.0.10o — 2026-12-08 — Werkzeug-Vorfilter: der Nutzer beschreibt, die Runtime übersetzt
+
+**Der Anlass**
+
+Kuro sollte eine Analyse der `main` machen. Der Direktkanal hat keine
+Werkzeuge, also antwortete er mit „Nenne mir einen Job“. Das ist die falsche
+Richtung: der Nutzer soll kein Kommando und keinen Job-Namen liefern müssen.
+Die Runtime filtert die Nachricht vor und der Orchestrator bestimmt, was läuft.
+
+**Was gebaut ist**
+
+- **Vorfilter** (`lib/intake/prefilter.mjs`): erkennt `git …`, `npm …`,
+  `node …`, `ls/find/grep/cat/…` und `curl/wget` und übersetzt sie in einen
+  Auftrag. Lesen und Suchen → kurzer Job an `code-searcher`; Test und Build →
+  `test-agent`; Git-Eingriffe → Mission an den Orchestrator. Kein rohes
+  Kommando geht an ein Chat-Modell.
+- **Lesende Git-Probe** (`lib/intake/runtime-probe.mjs`): `git status`, `log`,
+  `diff` und Verwandte führt die Runtime selbst aus — feste Allowlist, kein
+  Shell, 5-s-Zeitlimit, Ausgabedeckel. So endet `git status` nicht als Job bei
+  einer Rolle, die `.git` nicht lesen darf. Analysen der `main` bekommen den
+  Git-Zustand als Kontext mit.
+- **Recherche zählt als Arbeit.** `analysiere …`, `untersuche …`, `zeig …`
+  laufen als kurzer Job, auch wenn der Satz mit einem Fragezeichen endet. Der
+  Chat ohne Werkzeuge rät nicht mehr und fragt nicht mehr nach einem Job.
+- **Chat-Prompt** verbietet die Rückfrage nach Job, Rolle, Kommando oder
+  Werkzeugen. Braucht eine Aufgabe Werkzeuge, sagt Kuro in einem Satz, dass die
+  Runtime sie ausführt.
+- **Tests**: Klassifikation, Vorfilter und der Queue-Pfad sind abgedeckt
+  (`npm run test:intake`).
+
 ## 0.0.10n — 2026-12-08 — Gilden-Halle, Fähigkeits-Effekte, weniger Lärm
 
 **Der Anlass**
@@ -123,176 +276,3 @@ Briefmarken, und der Bühnen-Text wuchs zum Plakat.
 
 Kein Klick-Durchlauf der Overlays; die Chromium-Suiten (`responsive`,
 `release-api`) liefen in dieser Runde nicht.
-
-## 0.0.10l — 2026-12-08 — Ein Leitstand, eine Bühne, PNGs als Wahrheit
-
-**Der Anlass**
-
-Zwei UI-Stände (Vanilla-Leitstand unter `/klassik`, React-L4 unter `/`) teilten
-sich denselben Store, aber nicht dieselbe Bühne: der Klassiker verwaltete Raum-,
-Requisiten- und Figuren-PNGs als Ebenen, die L4 zeichnete denselben Schwarm über
-den Vanilla-SVG-Renderer und zeigte kein einziges Bühnenbild. Wer eine Ansicht
-änderte, änderte eine von zwei Hälften — und die PNG-Ebenen, Animationen und
-Ansichten liefen auseinander.
-
-**Was entfernt ist**
-
-- 23 klassische UI-Dateien: `index.html`, `app.js`, `panels.js`, `boot.js`,
-  `theme.css`, `studio.js`, `webgl-room.js`, `graph.js`, `graph-scene.js`,
-  `scene.js`, `canvas-edges.js`, `bridges.js`, `buehne.js`, `drawer.js`,
-  `chats.js`, `jobtable.js`, `jobform.js`, `team.js`, `history.js`, `release.js`,
-  `ambient.js`, `projection.js`, `performance.js`.
-- `/klassik` und `/index.html` liefern `302 → /`; `/ui.js` und `/ui.css` sind 404.
-- Tests, die nur diese Dateien prüften: `ui-ids.mjs` (29), `model-pool-ui.mjs`
-  (35), `scene.mjs`; npm-Skripte `test:models:ui` und `test:scene`.
-- `graph.mjs`, `projection.mjs` und `performance.mjs` prüften `graph.js`,
-  `projection.js` und `performance.js`; sie laufen jetzt gegen `l4-scene.js`,
-  `l4-projection.js` und `l4-performance.js` (13, 10 und 9 Prüfungen statt 40,
-  13 und 17). `progression.mjs` prüft den Teamstreifen über `l4-team.js` statt
-  über das gelöschte `team.js`.
-
-**Was gebaut ist**
-
-- `factory/web/ui/registry.js` plus `panels.jsx`: die Shell (`App.jsx`) kennt
-  keine Panels mehr, nur Bereiche; doppelte IDs und unbekannte Bereiche werfen.
-- `factory/web/ui/assets.js`: eine Pfadwahrheit für Räume, Requisiten, Porträts
-  und Zustandsbilder samt Uhr-, Sturm- und Fallback-Regel.
-- `factory/web/ui/stage/`: `RoomStage.jsx` (Raum, Requisiten, Wipe) und
-  `SwarmStage.jsx` (Figuren mit Porträt/Zustandsbild, Ring, Namensschild,
-  Statuswort, Owner, Daemon/Provider, SVG-Kanten).
-- Sechs fehlende Bühnenschnitte `room-<situation>-stage.png` (1060×560) aus den
-  16:9-Räumen, reproduzierbar über `npm run assets:rooms`.
-- `factory/test/ui-modules.mjs` (25 Prüfungen): ein Einstieg, Manifest-Dateien
-  vorhanden, Registry-Vertrag, keine hängenden Legacy-Importe, Porträtpool.
-- `responsive-ui.mjs` und `release-api.mjs` prüfen den einen Einstieg statt
-  `/klassik`; `e2e`, `docker-user-e2e` und `paths-guard` ziehen mit.
-- Doku: `docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`,
-  `docs/audits/ui/02-phasenplan-rework.md`, `factory/ui/DESIGN.md` neu,
-  Architektur und Systembeschreibung nachgezogen.
-
-**Beleg**
-
-`npm run build:ui` Exit 0 (`l4-app.js` 593,77 kB / 151,73 kB gzip);
-`ui-modules` 25/25, `l4-selectors` 12/12, `panel-logic`, `paths-guard`,
-`portraits`, `gate-probe` Exit 0. Daemon frisch gestartet (PID 11576),
-`/api/health` 200, `/` = `l4.html`, `/klassik` 302. Sichtprüfung der Bühne im
-Preview: `artifacts/ui-review/42-rework-desktop.png`.
-
-**Nicht belegt**
-
-Kein Klick-Durchlauf für Drawer, Release-Fenster, Level-Popup und
-Gilden-Handwahl. Die 25 Rollen ohne Zustandsbilder zeigen weiterhin ihr Porträt.
-Chromium-Suiten hängen an einer lokalen Playwright-Installation. Die offenen
-Punkte stehen im Phasenplan P2–P5 und in `todo.md`.
-
-## 0.0.10k — 2026-12-08 — Aufraeumen: tote Kanten statt zweiter Wahrheiten
-
-**Was raus ist**
-
-- **`factory/test/pipeline-run.mjs` entfernt.** Die Datei war weder in
-  `package.json` noch in `suites.mjs` registriert; ihr eigener Kopf sagt
-  „Nicht im Runner und weiterhin ohne Aufrufer“. Ein Test, den kein Runner
-  fährt, ist kein Nachweis, sondern eine Datei mit PASS-Zeilen.
-- **`factory/README.txt` entfernt.** 85 Zeilen Werkbank-README, parallel zu
-  `factory/README.md` gepflegt und dabei stehen geblieben: es nannte weiter
-  `keyWaitMs` 5000 statt 60000. Zwei Wahrheiten zu einer Sache sind eine zu viel.
-- **`patches/` entfernt.** Die drei Einmal-Skripte aus dem Cozy-Runtime-Umbau
-  (06.12.), ihr `kanon.mjs`, der Prompt-Entwurf und eine im Browser gespeicherte
-  HTML-Kopie (`… (1).html`) beschrieben Änderungen an Code, den es so nicht mehr
-  gibt. Die Patch-Engine selbst bleibt unangetastet: sie nimmt JSON-Bundles,
-  keine Node-Skripte.
-
-**Was ausdrücklich stehen bleibt, weil es geprüft wird**
-
-- `docs/audits/testkette/experimente/gate-probe.mjs` ist trotz Ordnername ein
-  Gate: `npm test` und `npm run test:deep` fahren es. Die Messwert-JSONs daneben
-  sind in `parallelsicherheit.md` zitiert.
-- `factory/benchmarks/live-2026-12-08-final/` und `artifacts/ui-review/` sind
-  Belege (Architektur, Audit 4, Changelog), keine Deko.
-- `docs/evidence/` bleibt unangetastet: dort liegt offene Arbeit, nicht Abfall.
-
-**Plattenhygiene ohne Git-Wirkung**
-
-- Drei lokale Schlüssel-Screenshots (1,7 MB) und sieben abgebrochene
-  Test-Temp-Wurzeln (4,5 MB) entfernt; alte Patch-Journale aus
-  `.factory-patch/` gelöscht. Diese Pfade sind ignoriert und waren nie Teil des
-  getrackten Baums.
-
-## 0.0.10j — 2026-12-08 — Adaptive Gilde, Relation Combo und Härtung
-
-**Adaptive Gilde und Relation Combo**
-
-- **Sitzplan statt Modellliste:** die Gilde startet mit 30 Personen (hart
-  gedeckelt bei 100), bis zu 12 davon bilden die Room-Mannschaft. Zusatzsitze
-  hängen an derselben Modell-/Provider-Wahrheit (`provider::model#n`), erben
-  aber eigene Rolle, Skills, XP und Kontext. Neue Modelle erweitern den Pool,
-  ohne bestehende Sitze umzubenennen.
-- **Messwert-Rangfolge:** neben XP, Router-Score, Verläßlichkeit und Frische
-  zählen gemessene Kompetenz (`agent_work_telemetry`), Kosten je Job und
-  bestätigte Fremdbefunde. Die Gewichte wachsen mit der Evidenzmenge und
-  liegen als `meta.guild_weights` offen; der Modell-Router bleibt unverändert.
-- **Auto- oder Handwahl:** `POST /api/guild/select` pinnt eine Persona je Rolle,
-  `null` gibt sie an die Automatik zurück. Die Automatik rotiert deterministisch
-  unter den besten vier Kandidaten, damit nicht Sitz 1 jede Messung bekommt.
-- **Relation Combo außerhalb der vier Slots:** `factory/lib/relation.mjs`
-  speichert belegbare Befunde (`relation_evidence`) je Prüfer, Maker und
-  Fehlerklasse. Fokus 0 = normal, ab 1 Export-Gegenprobe, ab 2 statische
-  Export-Analyse, ab 3 zwei Researcher plus Crosschecker. Phantom-Befunde
-  zählen nicht als bestätigt.
-- **Maker/Ticker/Marker und Kontext:** jeder terminale Turn schreibt
-  `agent_context_state` fort (Zusammenfassung, Lehren, Fokus, Schwelle,
-  Marker). Nach dem Turn entsteht Telemetrie sofort, nicht erst im Heartbeat.
-- **Editor-Rivalität:** genau zwei Editoren rivalisieren, gemessen aus
-  gepaarten Telemetrieläufen; die Paarung bleibt stabil und wechselt nur bei
-  echtem Vorsprung. Der Rivale steht im Prompt, nicht nur im Panel.
-- **API:** `/api/guild` gewichtet optional nach `role`/`taskDomain`,
-  `/api/guild/select` setzt Pins, `/api/relation?actorId=…` liefert Fokus,
-  Belege und Rivalität read-only.
-- **Tests:** `npm run test:relation` (28 Prüfungen) und die erweiterte
-  Gilden-Suite (36/36) belegen Sitzplan, Pin/Auto, Evidenz, Idempotenz,
-  Fokusformel, Marker, Kontext, Rivalität und Messwert-Rangfolge. Die
-  Doku-Anker und der Kanon sind nachgezogen.
-
-**Härtung: Contract-Findings, Token-Gate, UI-Handwahl**
-
-- **Kanonische Contract-Findings gelernt:** `problem`/`required_correction`
-  werden klassifiziert, `blockiert/wichtig/Hinweis` auf 4/3/1 gemappt, der Ort
-  `pfad:zeile` aus dem Problemtext gelesen und der geprüfte Job über
-  `reviewedJobId` auf die Maker-Persona aufgelöst. Ein bloßes `blockiert` ohne
-  Datei bleibt schwer, aber unbestätigt.
-- **Attribution ohne Raten:** `finding.role` ist kein Maker mehr; ein
-  Elternjob zählt nur, wenn er selbst eine Maker-Rolle hat. Der Teamlead erbt
-  keine Crosscheck-Befunde des Editors mehr.
-- **Gedächtnis ist untrusted:** Summary/Lehren laufen durch den
-  Prompt-Sanitizer, Statustoken werden verworfen, der Contract bleibt der
-  letzte Systemblock. Ein alter Turn kann den neuen Auftrag nicht mehr
-  überschreiben.
-- **Evidenz atomar:** `relation_evidence` + `agent_relation_stats` laufen in
-  einer Transaktion, `rejected` und `last_job_id` stehen in der Rohwahrheit;
-  doppeltes Finalisieren zählt keine Turns mehr.
-- **API-Gate geschlossen:** `/api/guild` und `/api/relation` verlangen das
-  Token auf exponierter Bindung; `stale_revision` ist 409, Rollen werden vor
-  dem Speichern getrimmt, `/api/relation` ohne `actorId` und `/api/intake`
-  ohne Session sind 400, Pin-Aktionen werden getract.
-- **UI-Handwahl:** Gilden-Panel mit Pin/Auto je Rolle, Fokus/Marker/Rivale,
-  ehrlichen Lade-/Fehlerzuständen, 12er-Teamgrenze und tastaturfähigen
-  Buttons; die Bühne zeigt nur das Team, nicht den 30er-Pool.
-- **Gate-Registry:** Gilde 36/36, Relation 31/31 (jetzt im Standardgate),
-  Reasoning 18 einmal registriert; `e2e` läuft mit eigenem Temp-Root und ohne
-  Host-Provider-Keys 80/80.
-- **Doku:** Architektur-Anker, Testmatrix, Audit 01 und das neue Phasen-Audit
-  02 sind nachgezogen.
-
-## 0.0.10i — 2026-12-08 — Beweiskette und Registry-Wahrheit
-
-- **Gemessener Stand:** `test:deep` lief auf `cee3dd1d` mit 1784 PASS, 11 FAIL
-  und 26 not_run (Exit 1); auf dem Vor-`#73`-Baum `265b9a05` sind es 1769 PASS
-  bei denselben 11 Fehlern. `npm test` steht auf beiden Seiten 380/381 —
-  der eine Fehler ist `mission.release_ready`. `test:patches` 129 PASS,
-  `test:docs` 32 PASS.
-- **Registry entdoppelt:** `reasoning` stand zweimal in `EXPECTED` (18 und 6,
-  der letzte Wert gewann) und zweimal in `NATIVE_SUITES`. Jetzt ein Eintrag
-  mit Erwartung 18. Fuenf veraltete Erwartungen folgen dem gezaehlten Ist:
-  capabilities 38, intake 54, workspaceRegistry 36, controlPlaneE2e 14.
-- **Floor nachgezogen:** gate 11, deep 87, nativeSum 1906. Die CSV-Spalte
-  traegt dieselben Werte; kein Phantom-Fail mehr aus einer falschen Erwartung.

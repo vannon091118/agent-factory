@@ -3,7 +3,7 @@
 import path from 'node:path'
 import { existsSync, readFileSync } from 'node:fs'
 import { ROOT } from './store.mjs'
-import { effectiveEnv, resolveEnv, ENV_NAMES } from './env.mjs'
+import { dataEnv, effectiveEnv, projectEnv, resolveEnv, ENV_NAMES } from './env.mjs'
 import { keyParts, MAX_PROVIDER_KEYS } from './keys.mjs'
 import { resolveCapability } from './model-capabilities.mjs'
 import { cachedCapability } from './capability-cache.mjs'
@@ -242,13 +242,29 @@ export function normalizeBaseUrl(url) {
 // ein Tippfehler und soll nicht stillschweigend als Schluessel gelten.
 const DEPLOY_KEY_ALIAS = { nvidia: 'Nvidia', agnes: 'Agnes' }
 
+// Eine Key-Liste kommt aus ALLEN Schichten, nicht nur aus der Gewinner-Schicht.
+// Die UI schreibt ins Overlay; ein Prozesswert mit zwei Keys darf die vier
+// zusaetzlich registrierten nicht unsichtbar machen. Eine bewusst leere
+// Prozessvariable bleibt eine Sperre: dann liefert der Slot keine Keys.
+function keyLayers(name, env) {
+  if (Object.prototype.hasOwnProperty.call(process.env, name) && String(process.env[name] ?? '') === '') return []
+  const values = []
+  if (Object.prototype.hasOwnProperty.call(env, name)) values.push(env[name])
+  const data = dataEnv()
+  if (Object.prototype.hasOwnProperty.call(data, name)) values.push(data[name])
+  const project = projectEnv()
+  if (Object.prototype.hasOwnProperty.call(project, name)) values.push(project[name])
+  const resolved = resolveEnv(name)
+  if (resolved.set) values.push(resolved.value)
+  return values
+}
+
 export function providerKeys(p, env = effectiveEnv()) {
   if (!p) return []
   if (p.auth === 'none') return ['']
   const out = []
   for (const name of p.keyEnv) {
-    const value = Object.prototype.hasOwnProperty.call(env, name) ? env[name] : resolveEnv(name).value
-    out.push(...keyParts(value, 9))
+    for (const value of keyLayers(name, env)) out.push(...keyParts(value, 9))
   }
   // Fallback, keine Ergaenzung: hat der Provider schon einen Key unter einem
   // Namen aus `keyEnv`, gilt der Alias nicht. Sonst zoege die Umgebung des

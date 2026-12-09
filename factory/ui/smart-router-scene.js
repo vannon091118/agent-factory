@@ -76,6 +76,13 @@ export function buildSmartRouterScene(
   const totalRpm = keys.reduce((s, k) => s + Number(k.rpm || 0), 0)
   const totalTpm = keys.reduce((s, k) => s + Number(k.tpm || 0), 0)
   const totalLimit = Math.max(1, keys.reduce((s, k) => s + Number(k.learnedLimit || 0), 0))
+  // Erwartung und Endpoint kommen aus dem Router-Snapshot, nicht aus einer
+  // Formel in der UI. `expectedLimit` ist Key-Anzahl x echtes Provider-RPM.
+  const rpmLimit = Math.max(1, Number(safeRouting.rpmLimit || Math.round(totalLimit / Math.max(1, keys.length)) || totalLimit))
+  const expectedLimit = Math.max(1, Number(safeRouting.expectedLimit || keys.length * rpmLimit || totalLimit))
+  const endpoint = String(safeRouting.endpoint || '—')
+  const freeSlots = Math.max(0, Number(safeRouting.freeSlots || 0))
+  const artDirector = safeRouting.vision?.artDirector || null
   const totalInflight = keys.reduce((s, k) => s + Number(k.inflight || 0), 0)
   const coolingCount = keys.filter((k) => Number(k.cooldownMs || 0) > 0).length
   const live = Boolean(currentJob || recentJob || totalInflight > 0)
@@ -262,9 +269,15 @@ export function buildSmartRouterScene(
     totalRpm,
     totalTpm,
     totalLimit,
+    expectedLimit,
+    rpmLimit,
+    endpoint,
+    freeSlots,
+    artDirector,
     totalInflight,
     coolingCount,
     keysCount: keys.length,
+    keysShown: shownKeys.length,
     providersCount: providers.length,
     metrics: metricInfo,
     classifierNode,

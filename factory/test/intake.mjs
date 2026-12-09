@@ -25,7 +25,7 @@ await mkdir(TMP, { recursive: true })
 process.env.FACTORY_DB = path.join(TMP, 'intake.db')
 process.env.FACTORY_DATA_DIR = TMP
 
-const { classifyLane, classifyMissionShape, LANES, CHAT_MAX, runIntake } = await import('../lib/intake.mjs')
+const { classifyLane, classifyMissionShape, LANES, CHAT_MAX, runIntake, guardDirectReply } = await import('../lib/intake.mjs')
 
 // --- 1. Klassifikation -------------------------------------------------------
 const lane = (input) => classifyLane(input).lane
@@ -137,6 +137,110 @@ const atLimit = 'a'.repeat(CHAT_MAX)
 ok('lane.limit_600_is_chat', lane({ task: atLimit }) === 'chat' && lane({ task: `${atLimit}a` }) === 'mission',
   `600=${lane({ task: atLimit })}, 601=${lane({ task: `${atLimit}a` })}`)
 
+// --- 1b. Werkzeug-Vorfilter --------------------------------------------------
+// Der Nutzer tippt seine Sprache. Die Runtime uebersetzt Kommandos, bevor der
+// Chat sie sieht. Der Chat hat keine Werkzeuge und darf nie nach einem Job
+// oder Kommando fragen.
+const { prefilter } = await import('../lib/intake/prefilter.mjs')
+
+ok('prefilter.plain_text_unchanged',
+  prefilter('Was ist 2+2?').text === 'Was ist 2+2?' && prefilter('Was ist 2+2?').intent === null)
+ok('prefilter.git_status_is_read',
+  prefilter('git status').intent === 'git' && prefilter('git status').lane === 'quick'
+    && prefilter('git status').role === 'code-searcher', prefilter('git status').text)
+ok('prefilter.git_push_is_mission',
+  prefilter('git push origin main').intent === 'git' && prefilter('git push origin main').lane === 'mission'
+    && prefilter('git push origin main').role === 'orchestrator')
+ok('prefilter.bare_pull_is_mission',
+  prefilter('pull main').intent === 'git' && prefilter('pull main').lane === 'mission',
+  prefilter('pull main').text)
+ok('prefilter.npm_test_is_test_agent',
+  prefilter('npm test').intent === 'test' && prefilter('npm test').lane === 'quick'
+    && prefilter('npm test').role === 'test-agent')
+ok('prefilter.npm_build_is_test_agent',
+  prefilter('npm run build').intent === 'build' && prefilter('npm run build').role === 'test-agent')
+ok('prefilter.read_command_is_code_searcher',
+  prefilter('cat factory/config.json').intent === 'read' && prefilter('cat factory/config.json').lane === 'quick'
+    && prefilter('cat factory/config.json').role === 'code-searcher')
+
+ok('lane.analysis_is_quick',
+  lane({ task: 'analysiere nach einem pull der main' }) === 'quick',
+  reason({ task: 'analysiere nach einem pull der main' }))
+ok('lane.analysis_role_is_research',
+  classifyLane({ task: 'analysiere nach einem pull der main' }).role === 'code-searcher',
+  classifyLane({ task: 'analysiere nach einem pull der main' }).role)
+ok('lane.analysis_before_question',
+  lane({ task: 'Kannst du analysieren, was in der main kaputt ist?' }) === 'quick',
+  reason({ task: 'Kannst du analysieren, was in der main kaputt ist?' }))
+ok('lane.git_status_is_quick', lane({ task: 'git status' }) === 'quick', reason({ task: 'git status' }))
+ok('lane.git_push_is_mission', lane({ task: 'git push origin main' }) === 'mission', reason({ task: 'git push origin main' }))
+ok('lane.npm_test_is_quick', lane({ task: 'npm test' }) === 'quick', reason({ task: 'npm test' }))
+ok('lane.raw_command_is_rewritten',
+  classifyLane({ task: 'git status' }).task.startsWith('Lies den Git-Zustand')
+    && classifyLane({ task: 'git status' }).task !== 'git status',
+  classifyLane({ task: 'git status' }).task)
+
+// Der Modelltext darf die Regel nicht aushebeln: keine Rückfrage nach Job,
+// Rolle oder Kommando. Die Runtime ersetzt solche Sätze.
+const guarded = guardDirectReply('Nenne mir einen Job mit dem Auftrag, die main zu analysieren.')
+ok('chat.no_job_request',
+  guarded.includes('entscheidet die Runtime') && !/nenne mir einen job/i.test(guarded), guarded)
+ok('chat.plain_reply_kept', guardDirectReply('Paris.') === 'Paris.')
+ok('chat.guard_ignores_normal_sentence',
+  guardDirectReply('Ich habe keine Werkzeuge und sehe keine Dateien.') === 'Ich habe keine Werkzeuge und sehe keine Dateien.')
+ok('chat.guard_keeps_role_question',
+  guardDirectReply('Welche Rolle spielt der Router?') === 'Welche Rolle spielt der Router?')
+ok('chat.guard_keeps_role_request',
+  guardDirectReply('Bitte nenne mir die Rolle des Orchestrators.') === 'Bitte nenne mir die Rolle des Orchestrators.')
+ok('chat.guard_keeps_job_statement',
+  guardDirectReply('Ich brauche einen Job.') === 'Ich brauche einen Job.'
+    && guardDirectReply('Welchen Job empfiehlst du?') === 'Welchen Job empfiehlst du?')
+ok('chat.guard_strips_only_offending_sentence',
+  guardDirectReply('Ich habe keine Werkzeuge. Nenne mir einen Job.') === 'Ich habe keine Werkzeuge.')
+
+// Keine falschen Jobs aus Prosa und Fragen. Ein Kommando steht am Anfang;
+// "Cat ist ein Tier" ist keine Dateioperation, "git status?" keine Arbeit.
+ok('lane.prose_cat_is_chat', lane({ task: 'Cat ist ein Tier.' }) === 'chat', reason({ task: 'Cat ist ein Tier.' }))
+ok('lane.prose_more_is_chat', lane({ task: 'More details bitte.' }) === 'chat', reason({ task: 'More details bitte.' }))
+ok('lane.prose_head_is_chat', lane({ task: 'Head of the team ist Vannon.' }) === 'chat', reason({ task: 'Head of the team ist Vannon.' }))
+ok('lane.git_question_is_chat', lane({ task: 'Wie funktioniert git status?' }) === 'chat', reason({ task: 'Wie funktioniert git status?' }))
+ok('lane.git_compare_is_chat',
+  lane({ task: 'Erkläre mir den Unterschied zwischen git pull und git fetch.' }) === 'chat',
+  reason({ task: 'Erkläre mir den Unterschied zwischen git pull und git fetch.' }))
+ok('lane.npm_question_is_chat', lane({ task: 'Was macht npm test?' }) === 'chat', reason({ task: 'Was macht npm test?' }))
+ok('lane.mission_question_is_chat',
+  lane({ task: 'Was ist der Status der Mission?' }) === 'chat',
+  reason({ task: 'Was ist der Status der Mission?' }))
+ok('lane.bare_git_needs_target',
+  lane({ task: 'push the button' }) !== 'mission' && lane({ task: 'switch to dark mode' }) === 'chat',
+  `push=${lane({ task: 'push the button' })}, switch=${lane({ task: 'switch to dark mode' })}`)
+ok('lane.bare_git_command_ok', lane({ task: 'push origin main' }) === 'mission' && lane({ task: 'pull' }) === 'mission')
+ok('lane.polite_edit_is_quick', lane({ task: 'Bitte die Datei anpassen' }) === 'quick', reason({ task: 'Bitte die Datei anpassen' }))
+ok('prefilter.read_task_names_command',
+  prefilter('ls -la').text.includes('`ls -la`') && prefilter('grep -n foo a.mjs').text.includes('`grep -n foo a.mjs`'),
+  prefilter('ls -la').text)
+
+const { gitArgs, isReadOnlyGit } = await import('../lib/intake/runtime-probe.mjs')
+ok('probe.read_allowlist',
+  isReadOnlyGit('git status') && isReadOnlyGit('git log -1') && !isReadOnlyGit('git push')
+    && !isReadOnlyGit('git status; rm -rf /') && !isReadOnlyGit('git log --output x'),
+  `status=${isReadOnlyGit('git status')}, push=${isReadOnlyGit('git push')}`)
+ok('probe.rejects_writes',
+  !isReadOnlyGit('git branch -D main') && !isReadOnlyGit('git tag -d v1')
+    && !isReadOnlyGit('git remote add evil https://x') && !isReadOnlyGit('git log --output=pwn.log')
+    && !isReadOnlyGit('git branch feature-x'),
+  `branch=${isReadOnlyGit('git branch -D main')}, tag=${isReadOnlyGit('git tag -d v1')}, remote=${isReadOnlyGit('git remote add evil https://x')}`)
+ok('probe.reads_still_allowed',
+  isReadOnlyGit('git branch --show-current') && isReadOnlyGit('git remote -v')
+    && isReadOnlyGit('git tag --list') && isReadOnlyGit('git diff --stat'),
+  `branch=${isReadOnlyGit('git branch --show-current')}, remote=${isReadOnlyGit('git remote -v')}`)
+ok('probe.args_without_shell', JSON.stringify(gitArgs('git log -1 --oneline')) === JSON.stringify(['log', '-1', '--oneline']))
+ok('lane.branch_delete_is_mission',
+  lane({ task: 'git branch -D main' }) === 'mission' && lane({ task: 'git tag -d v1' }) === 'mission'
+    && lane({ task: 'git remote add evil https://x' }) === 'mission',
+  `branch=${lane({ task: 'git branch -D main' })}, tag=${lane({ task: 'git tag -d v1' })}`)
+ok('lane.branch_list_is_quick', lane({ task: 'git branch --show-current' }) === 'quick')
+
 ok('lane.context_keyword_does_not_flip',
   lane({ task: 'Was ist 2+2?', context: 'Der Plan ist wichtig.' }) === 'chat',
   reason({ task: 'Was ist 2+2?', context: 'Der Plan ist wichtig.' }))
@@ -166,6 +270,35 @@ ok('run.quick_enqueues_editor',
   quickRun.lane === 'quick' && quickInput.role === 'editor' && quickInput.task === 'fix typo in README'
     && quickInput.sessionId === 'session-auto' && quickRun.job.id === 'job-1',
   `role=${quickInput.role}, session=${quickInput.sessionId}`)
+
+let filteredInput = null
+await runIntake({ task: 'cat factory/config.json' }, {
+  enqueue: async (input) => { filteredInput = input; return { id: 'job-filter' } },
+  createSession: () => ({ id: 'session-filter' }),
+})
+ok('run.quick_enqueues_filtered_task',
+  filteredInput?.role === 'code-searcher' && filteredInput.task.startsWith('Lies mit `cat factory/config.json`')
+    && filteredInput.task !== 'cat factory/config.json',
+  `role=${filteredInput?.role}, task=${filteredInput?.task}`)
+
+let probeEnqueued = 0
+const probeRun = await runIntake({ task: 'git status' }, {
+  probe: async () => ({ ok: true, reply: 'git status\n\n```\nclean\n```' }),
+  enqueue: async () => { probeEnqueued += 1; return { id: 'job-probe' } },
+})
+ok('run.runtime_git_answers',
+  probeRun.lane === 'chat' && probeRun.runtime === true && probeRun.reply.includes('clean') && probeEnqueued === 0,
+  `lane=${probeRun.lane}, runtime=${probeRun.runtime}, enqueued=${probeEnqueued}`)
+
+let ctxInput = null
+await runIntake({ task: 'analysiere die main' }, {
+  enqueue: async (input) => { ctxInput = input; return { id: 'job-ctx' } },
+  createSession: () => ({ id: 'session-ctx' }),
+  gitContext: async () => 'git status --short\n M factory/a.mjs',
+})
+ok('run.quick_adds_git_context',
+  ctxInput?.context.includes('Runtime-Kontext') && ctxInput.context.includes('M factory/a.mjs'),
+  `context=${ctxInput?.context}`)
 
 let metaSession = null
 let metaInput = null

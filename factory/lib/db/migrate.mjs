@@ -31,6 +31,43 @@ ensureColumn('jobs', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
 // Gemessene Reasoning-Stufe je Job; leer = unbekannt/nicht unterstuetzt.
 ensureColumn('jobs', 'reasoning_effort TEXT')
 ensureColumn('sessions', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
+// Kontextkompression ist ein Session-Schalter (0/1) mit eigenem Budget.
+// Bestands-Sessions sind standardmaessig an; 0 bleibt eine bewusste Ausnahme.
+ensureColumn('sessions', 'compress_enabled INTEGER NOT NULL DEFAULT 1')
+ensureColumn('sessions', 'compress_budget_bytes INTEGER NOT NULL DEFAULT 0')
+// GitHub: Vertrauen ist ein Opt-in je Repository, keine Eigenschaft der
+// Verbindung. Bestandsrepos starten ohne Automatik.
+ensureColumn('github_repos', 'factory_trusted INTEGER NOT NULL DEFAULT 0')
+db.exec(`
+  CREATE TABLE IF NOT EXISTS github_integration_runs (
+    id TEXT PRIMARY KEY,
+    repo_id TEXT NOT NULL,
+    base_branch TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'planned',
+    max_parallel INTEGER NOT NULL DEFAULT 3,
+    plan TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS github_integration_runs_repo ON github_integration_runs(repo_id, created_at);
+  CREATE TABLE IF NOT EXISTS github_integration_branches (
+    run_id TEXT NOT NULL,
+    branch TEXT NOT NULL,
+    head TEXT NOT NULL DEFAULT '',
+    ahead INTEGER NOT NULL DEFAULT 0,
+    behind INTEGER NOT NULL DEFAULT 0,
+    changed_files INTEGER NOT NULL DEFAULT 0,
+    deleted_files INTEGER NOT NULL DEFAULT 0,
+    conflict INTEGER NOT NULL DEFAULT 0,
+    risk_level INTEGER NOT NULL DEFAULT 0,
+    action TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT 'pending',
+    pr_number INTEGER,
+    error TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, branch)
+  );
+`)
 ensureColumn('tool_grants', 'command_exact TEXT')
 // Der Index darf erst nach der Spalte entstehen: Bestands-DBs ohne
 // command_exact wuerden sonst schon beim Schema-Import mit "no such column"
@@ -203,6 +240,19 @@ ensureColumn('releases', 'snapshot_hash TEXT')
 ensureColumn('releases', 'diff_truncated INTEGER NOT NULL DEFAULT 0')
 ensureColumn('agents', 'model TEXT')
 ensureColumn('agents', 'provider TEXT')
+// Identitaet, Team und Modell sind getrennte Konzepte. Bestandszeilen bleiben
+// Projektagenten ohne stabilen Key; die Migration erfindet keine Identitaet.
+ensureColumn('agents', 'agent_key TEXT')
+ensureColumn("agents", "team TEXT NOT NULL DEFAULT 'project'")
+ensureColumn('agents', 'updated_at TEXT')
+ensureColumn('jobs', 'target_agent_key TEXT')
+ensureColumn('guild_identities', 'agent_id TEXT')
+db.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS agents_agent_key ON agents(agent_key) WHERE agent_key IS NOT NULL;
+  CREATE INDEX IF NOT EXISTS agents_team ON agents(team, state);
+  CREATE INDEX IF NOT EXISTS jobs_target_agent ON jobs(target_agent_key);
+  CREATE INDEX IF NOT EXISTS guild_identities_agent ON guild_identities(agent_id);
+`)
 ensureColumn('runs', 'outcome TEXT')
 ensureColumn('model_scores', 'peak_tokens INTEGER NOT NULL DEFAULT 0')
 // S4: Anzahl Jobs ohne gueltigen Contract je (Scope, Provider, Modell). Die

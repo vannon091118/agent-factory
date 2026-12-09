@@ -1,6 +1,6 @@
 {
   "name": "agent-factory",
-  "version": "0.0.10",
+  "version": "0.0.11",
   "private": true,
   "type": "module",
   "description": "Lokaler Agenten-Daemon mit SQLite-Persistenz, MCP und read-only Containerbetrieb.",
@@ -9,6 +9,8 @@
     "build:ui": "vite build",
     "dev:ui": "vite",
     "test:identities": "node factory/test/identities.mjs",
+    "test:compression": "node factory/test/context-compression.mjs",
+    "test:legacy": "node factory/test/legacy-team.mjs",
     "test:l4": "node factory/test/l4-selectors.mjs && node factory/test/ui-modules.mjs && node factory/test/panel-logic.mjs",
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",

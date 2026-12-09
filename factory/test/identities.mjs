@@ -21,7 +21,7 @@ const has = (text, needle) => String(text || '').includes(needle)
 
 // 1. Seed aus der kanonischen CSV ------------------------------------------
 const csv = readIdentityCsv()
-check('seed.csv_has_nine', csv.length === 9 ? [] : [`csv=${csv.length}`], `${csv.length} Zeilen`)
+check('seed.csv_has_fifteen', csv.length === 15 ? [] : [`csv=${csv.length}`], `${csv.length} Zeilen`)
 
 const seeded = seedIdentities()
 const kuro = seeded.find((entry) => entry.role === 'orchestrator')
@@ -105,7 +105,7 @@ check('identity.unknown_null', identityFor('gibt-es-nicht') === null ? [] : ['un
 
 // 10. Kein zweiter Zustand: Liste und Einzelzugriff stimmen ----------------
 const list = identitiesList()
-check('identities.list', list.length === 9 ? [] : [`liste=${list.length}`])
+check('identities.list', list.length === 15 ? [] : [`liste=${list.length}`])
 
 const failed = results.filter((entry) => !entry.ok)
 for (const entry of results) {

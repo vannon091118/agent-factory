@@ -57,6 +57,49 @@ export async function repoInfo(fullName, { token, fetchImpl } = {}) {
 
 // Eine Seite reicht fuer die UI nicht: 100 Repos sind schnell erreicht. Fuenf
 // Seiten sind die Obergrenze; wer mehr hat, sucht im Browser.
+function cleanPull(pull) {
+  return {
+    number: Number(pull?.number) || 0,
+    title: String(pull?.title || ''),
+    state: String(pull?.state || ''),
+    draft: Boolean(pull?.draft),
+    htmlUrl: String(pull?.html_url || ''),
+    head: String(pull?.head?.ref || ''),
+    base: String(pull?.base?.ref || ''),
+    updatedAt: pull?.updated_at ? String(pull.updated_at) : null,
+  }
+}
+
+// Open PRs are the remote truth for the branch table. One page is enough for
+// this UI; the cap is explicit so nobody mistakes a truncated list for all PRs.
+export async function listPulls(fullName, { token, state = 'open', fetchImpl, pages = 2 } = {}) {
+  const out = []
+  const safeState = ['open', 'closed', 'all'].includes(String(state)) ? String(state) : 'open'
+  for (let page = 1; page <= pages; page += 1) {
+    const batch = await githubRequest(`/repos/${fullName}/pulls?state=${safeState}&per_page=100&page=${page}`, { token, fetchImpl })
+    if (!Array.isArray(batch) || !batch.length) break
+    out.push(...batch.map(cleanPull))
+    if (batch.length < 100) break
+  }
+  return out.slice(0, 200)
+}
+
+export async function createPullRequest(fullName, { token, head, base, title, body = '', draft = false, fetchImpl } = {}) {
+  const pull = await githubRequest(`/repos/${fullName}/pulls`, {
+    token,
+    fetchImpl,
+    method: 'POST',
+    body: {
+      title: String(title || '').trim(),
+      head: String(head || '').trim(),
+      base: String(base || '').trim(),
+      body: String(body || ''),
+      draft: Boolean(draft),
+    },
+  })
+  return cleanPull(pull)
+}
+
 export async function listRepos({ token, fetchImpl, pages = 5 } = {}) {
   const out = []
   let truncated = false

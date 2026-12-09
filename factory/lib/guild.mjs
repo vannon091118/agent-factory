@@ -19,8 +19,9 @@ import { FACTORY_DIR, ROOT, config, newId, nowIso } from './store.mjs'
 import { GUILD_ICON_NAMES } from '../shared/guild-icons.mjs'
 import { providers } from './providers.mjs'
 import { modelScores } from './model-router.mjs'
+import { isVisionModel } from './model-capabilities.mjs'
 import { syncProgression, levelForXp, LEVEL_THRESHOLDS_BASE } from './progression.mjs'
-import { composeStage, composeStatus, parseIdentityOutjobResponse } from './identities.mjs'
+import { composeStage, composeStatus, identityFor, parseIdentityOutjobResponse } from './identities.mjs'
 import { emitEvent } from './events/emit.mjs'
 import { refreshEditorRivalry, rivalryDirective, rivalryFor } from './relation.mjs'
 
@@ -149,6 +150,16 @@ const ROLE_PROFILES = Object.freeze({
       { key: 'gegenprobe', name: 'Gegenprobe', icon: 'flask', domain: 'porsa' },
     ],
   },
+  // Der Art-Director ist die feste Vision-Rolle der Buehne. Sein Modell kommt
+  // ausschliesslich aus dem Vision-Pool; ein Textmodell ist hier kein Ersatz.
+  'art-director': {
+    label: 'Art-Director',
+    skills: [
+      { key: 'bildlesen', name: 'Bildlesen', icon: 'eye', domain: 'vision' },
+      { key: 'stil', name: 'Stilrichtung', icon: 'lens', domain: 'vision' },
+      { key: 'bildkritik', name: 'Bildkritik', icon: 'quill', domain: 'vision' },
+    ],
+  },
 })
 
 // Die neun Profile oben tragen die Kernrollen. Jede andere Runtime-Rolle
@@ -158,6 +169,7 @@ const ROLE_PROFILES = Object.freeze({
 const ROLE_LABELS = Object.freeze({
   main: 'System-Maintainer',
   'evil-twin': 'Porsa',
+  'art-director': 'Art-Director',
   basher: 'Ausführer',
   'code-researcher': 'Code-Recherche',
   'code-searcher': 'Code-Suche',
@@ -379,7 +391,7 @@ function skillDefsFor(role, provider, model) {
   if (model?.priceIn !== null && model?.priceIn !== undefined && Number(model.priceIn) <= 1) add(TRAIT_SKILLS.cheap)
   if (/(code|coder|dev|swe)/.test(modelId)) add(TRAIT_SKILLS.code)
   if (/(reason|think|o1|r1|deep)/.test(modelId)) add(TRAIT_SKILLS.reasoning)
-  if (/(vision|vl|image|multimodal)/.test(modelId)) add(TRAIT_SKILLS.vision)
+  if (isVisionModel(model)) add(TRAIT_SKILLS.vision)
   if (['ollama', 'lmstudio'].includes(provider)) add(TRAIT_SKILLS.local)
   if (model?.capabilities?.supportsTools !== false) add(TRAIT_SKILLS.tools)
   return out.slice(0, 6)
@@ -1237,6 +1249,34 @@ export function guildSnapshot({ role = '', taskDomain = '' } = {}) {
   const linesTotal = output.reduce((sum, entry) => sum + Number(entry.lines?.total || 0), 0)
   const routerAttempts = output.reduce((sum, entry) => sum + Number(entry.router?.attempts || 0), 0)
   const evidenceSamples = output.reduce((sum, entry) => sum + Number(entry.competence?.samples || 0), 0)
+  // Die fuenf Legacy-Agenten sind keine Modellsitze. Sie kommen aus der
+  // Agentenregistrierung und werden getrennt von den 30 Projektplaetzen
+  // ausgeliefert; die UI darf sie nicht ueber eine Rolle suchen.
+  const legacy = all(
+    `SELECT id, agent_key, team, role, state, model, provider, jobs, tokens, created_at, updated_at
+     FROM agents WHERE team = 'legacy' AND state != 'retired'
+     ORDER BY created_at ASC, rowid ASC`,
+  ).map((row) => {
+    const identity = identityFor(row.role)
+    const status = get('SELECT state, summary FROM agent_status WHERE agent_id = ?', row.id)
+    return {
+      id: row.id,
+      agentKey: row.agent_key,
+      team: 'legacy',
+      name: identity?.name || row.role,
+      role: row.role,
+      roleLabel: 'Legacy-Systemauftrag',
+      model: row.model || null,
+      provider: row.provider || null,
+      state: row.state,
+      status: status?.summary || '',
+      statusState: status?.state || null,
+      jobs: Number(row.jobs || 0),
+      tokens: Number(row.tokens || 0),
+      createdAt: row.created_at,
+      updatedAt: row.updated_at || null,
+    }
+  })
   return {
     ok: true,
     cap: GUILD_CAP,
@@ -1244,6 +1284,8 @@ export function guildSnapshot({ role = '', taskDomain = '' } = {}) {
     teamSize: TEAM_SIZE,
     identities: output,
     team: teamOutput,
+    legacy,
+    legacyCount: legacy.length,
     rivalry,
     selection: {
       mode: Object.keys(pins).length ? 'mixed' : 'auto',

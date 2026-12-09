@@ -211,6 +211,26 @@
   background: linear-gradient(176deg, var(--gh-accent) 0%, color-mix(in srgb, var(--gh-accent) 46%, #150d09) 58%, #140d09 100%);
 }
 .gh-fig.is-empty .gh-sil { background: #13100e; }
+.gh-sil-missing {
+  display: grid;
+  place-items: center;
+  background: repeating-linear-gradient(135deg, #17110d 0 8px, #1e1712 8px 16px);
+  border: 1px dashed color-mix(in srgb, var(--gh-accent) 38%, #3a2c22);
+  color: var(--faint);
+  font: 500 9px/1.2 var(--mono, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  transform: none !important;
+}
+.gh-photo-missing {
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--hair);
+  color: var(--faint);
+  font: 500 8px/1.2 var(--mono, monospace);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
 .gh-fig.is-empty:hover .gh-sil,
 .gh-fig.is-empty.is-on .gh-sil {
   background: linear-gradient(178deg, color-mix(in srgb, var(--gh-accent) 26%, #2a201a) 0%, #150f0b 80%);

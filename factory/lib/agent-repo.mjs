@@ -9,13 +9,150 @@ import { saveAgentStatus } from './agent-state.mjs'
 import { chooseRoute } from './model-router.mjs'
 
 function spawnRoute(role) {
-  const selected = chooseRoute({ role, task: 'spawn', config, reserve: false })
+  let selected = null
+  try {
+    selected = chooseRoute({ role, task: 'spawn', config, reserve: false })
+  } catch {
+    // Kein Modell ist ein sichtbarer Blockierzustand, kein Grund, den Agenten
+    // gar nicht erst anzulegen. Der Jobstart prueft die Route erneut.
+  }
   return selected
     ? { model: selected.model.id, provider: selected.providerId }
     : { model: null, provider: null }
 }
 
+// Die fuenf Legacy-Identitaeten sind Runtime-Agenten, keine UI-Rollen. Der Key
+// bleibt ueber Modellwechsel und Neustarts stabil; das Modell ist nur die
+// aktuelle Ausfuehrungsbindung.
+export const LEGACY_TEAM = Object.freeze([
+  { key: 'legacy-shinon', role: 'legacy-shinon', name: 'Shinon' },
+  { key: 'legacy-vannon', role: 'legacy-vannon', name: 'Vannon' },
+  { key: 'legacy-lhytaria', role: 'legacy-lhytaria', name: 'Lhytaria' },
+  { key: 'legacy-lillith', role: 'legacy-lillith', name: 'Lillith' },
+  { key: 'legacy-jenova', role: 'legacy-jenova', name: 'Jenova' },
+])
+
+// The Git-QA specialists are real runtime rows, not a second pool of model
+// seats. Their stable keys keep their skills and evidence attached when the
+// execution model changes. They are created only for the optional pipeline.
+export const GIT_QA_TEAM = Object.freeze([
+  { key: 'git-qa-scout', role: 'git-scout', name: 'Git-Scout' },
+  { key: 'git-qa-rebaser', role: 'git-rebaser', name: 'Git-Rebaser' },
+  { key: 'git-qa-conflict', role: 'git-conflict-thinker', name: 'Konfliktplaner' },
+  { key: 'git-qa-integrator', role: 'git-integrator', name: 'Git-Integrator' },
+])
+
+export function isGitQaRole(role) {
+  return GIT_QA_TEAM.some((entry) => entry.role === String(role || '').trim().toLowerCase())
+}
+
+function gitQaAgent(spec) {
+  let row = get('SELECT * FROM agents WHERE agent_key = ?', spec.key)
+  if (!row) {
+    const route = spawnRoute(spec.role)
+    const agent = insertAgent(spec.role, 'main', route.model, route.provider, {
+      agentKey: spec.key, team: 'gitqa',
+    })
+    row = get('SELECT * FROM agents WHERE id = ?', agent.id)
+  }
+  const route = row.model && row.provider ? null : spawnRoute(spec.role)
+  run(
+    `UPDATE agents
+     SET role = ?, team = 'gitqa', state = 'active', retired_at = NULL,
+         model = COALESCE(model, ?), provider = COALESCE(provider, ?), updated_at = ?
+     WHERE id = ?`,
+    spec.role, route?.model || null, route?.provider || null, nowIso(), row.id,
+  )
+  row = get('SELECT * FROM agents WHERE id = ?', row.id)
+  return agentFromRow(row)
+}
+
+export function ensureGitQaTeam() {
+  return GIT_QA_TEAM.map((spec) => {
+    const agent = gitQaAgent(spec)
+    saveAgentStatus(agent, {
+      state: 'idle',
+      summary: `${spec.name} wartet auf einen Git-QA-Plan.`,
+      openTasks: '[]',
+      knownIssues: '[]',
+      checked: '[]',
+      handoff: 'Nur lesen, planen und im isolierten Worktree pruefen.',
+    })
+    return get('SELECT * FROM agents WHERE agent_key = ?', spec.key) || agent
+  }).filter(Boolean)
+}
+
+export function isLegacyRole(role) {
+  return LEGACY_TEAM.some((entry) => entry.role === String(role || '').trim().toLowerCase())
+}
+
+export function legacyAgentByKey(agentKey) {
+  const key = String(agentKey || '').trim()
+  if (!key) return null
+  return get('SELECT * FROM agents WHERE agent_key = ? AND team = ?', key, 'legacy') || null
+}
+
+// Einmal beim Start: fehlende Zeilen anlegen, bestehende nie pensionieren.
+// Ist kein Modell verfuegbar, bleibt die Identitaet sichtbar blockiert; ein
+// Legacy-Job scheitert dann vor dem Modellaufruf statt mit einem stillen
+// Textmodell zu laufen.
+export function ensureLegacyTeam(owner = 'main') {
+  const created = []
+  for (const spec of LEGACY_TEAM) {
+    let row = legacyAgentByKey(spec.key)
+    if (!row) {
+      const route = spawnRoute(spec.role)
+      const agent = insertAgent(spec.role, owner, route.model, route.provider, {
+        agentKey: spec.key, team: 'legacy',
+      })
+      row = get('SELECT * FROM agents WHERE id = ?', agent.id)
+      created.push(spec.key)
+    }
+    const route = row.model && row.provider ? null : spawnRoute(spec.role)
+    run(
+      `UPDATE agents
+       SET role = ?, team = 'legacy', state = 'active', retired_at = NULL,
+           model = COALESCE(model, ?), provider = COALESCE(provider, ?),
+           updated_at = ?
+       WHERE id = ?`,
+      spec.role,
+      route?.model || null,
+      route?.provider || null,
+      nowIso(),
+      row.id,
+    )
+    row = get('SELECT * FROM agents WHERE id = ?', row.id)
+    const agent = agentFromRow(row)
+    const status = get('SELECT state FROM agent_status WHERE agent_id = ?', agent.id)
+    if (!agent.model) {
+      saveAgentStatus(agent, {
+        state: 'blocked',
+        summary: 'Kein Ausfuehrungsmodell im Pool; Legacy-Jobs warten auf eine Route.',
+        openTasks: '[]',
+        knownIssues: JSON.stringify(['Kein Modell fuer diese Rolle']),
+        checked: '[]',
+        handoff: 'Identitaet bleibt; Jobstart erst mit gueltiger Modellroute.',
+      })
+    } else if (created.includes(spec.key) || status?.state === 'blocked') {
+      saveAgentStatus(agent, {
+        state: 'idle',
+        summary: `Legacy-Agent ${spec.name} ist dauerhaft registriert.`,
+        openTasks: '[]',
+        knownIssues: '[]',
+        checked: '[]',
+        handoff: 'Wartet auf einen spezialisierten Systemauftrag.',
+      })
+    }
+  }
+  return LEGACY_TEAM.map((spec) => legacyAgentByKey(spec.key)).filter(Boolean)
+}
+
 export function ensureAgent(role, owner = 'main', exclusive = false) {
+  if (isLegacyRole(role)) {
+    throw Object.assign(new Error(`Legacy-Rolle nur ueber target_agent_key: ${role}`), { code: 'legacy_guard' })
+  }
+  const qaSpec = GIT_QA_TEAM.find((entry) => entry.role === String(role || '').trim().toLowerCase())
+  if (qaSpec) return gitQaAgent(qaSpec)
   const active = role === 'orchestrator'
     ? get(
         `SELECT * FROM agents WHERE role = 'orchestrator' AND state = 'active'
@@ -33,7 +170,19 @@ export function ensureAgent(role, owner = 'main', exclusive = false) {
         role,
         'active',
       )
-  if (active) return agentFromRow(active)
+  if (active) {
+    // Der Art-Director ist eine feste Vision-Rolle. Liegt inzwischen ein
+    // anderes Vision-Modell im Pool, wird der Sitz umgehaengt; ein einmal
+    // gewaehltes Textmodell bleibt nicht fuer immer stehen.
+    if (role === 'art-director') {
+      const next = spawnRoute(role)
+      if (next.model && (active.model !== next.model || active.provider !== next.provider)) {
+        run('UPDATE agents SET model = ?, provider = ? WHERE id = ?', next.model, next.provider, active.id)
+        return agentFromRow({ ...active, model: next.model, provider: next.provider })
+      }
+    }
+    return agentFromRow(active)
+  }
   const route = spawnRoute(role)
   const created = insertAgent(role, owner, route.model, route.provider)
   if (role === 'orchestrator') {
@@ -49,13 +198,17 @@ export function ensureAgent(role, owner = 'main', exclusive = false) {
   return created
 }
 
-export function insertAgent(role, owner = 'main', model = null, provider = null) {
+export function insertAgent(role, owner = 'main', model = null, provider = null, { agentKey = null, team = 'project' } = {}) {
+  const at = nowIso()
   const agent = {
     id: newId('agent'),
+    agentKey,
+    team,
     role,
     owner,
     state: 'active',
-    createdAt: nowIso(),
+    createdAt: at,
+    updatedAt: at,
     retiredAt: null,
     jobs: 0,
     tokens: 0,
@@ -63,12 +216,16 @@ export function insertAgent(role, owner = 'main', model = null, provider = null)
     provider,
   }
   run(
-    'INSERT INTO agents(id, role, owner, state, created_at, model, provider) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    `INSERT INTO agents(id, agent_key, team, role, owner, state, created_at, updated_at, model, provider)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     agent.id,
+    agentKey,
+    team,
     role,
     owner,
     'active',
-    agent.createdAt,
+    at,
+    at,
     model,
     provider,
   )
@@ -92,6 +249,9 @@ export function agentsList() {
 // Agent-Swap: neue Instanz uebernimmt die Rolle, die alte bleibt in der Historie.
 export async function spawnAgentIn({ role, owner = 'main', parallel = false } = {}, dynamicRoles = {}) {
   const name = String(role || '').trim().toLowerCase()
+  if (isLegacyRole(name)) {
+    throw Object.assign(new Error(`Legacy-Agenten werden nicht geswappt: ${name}`), { code: 'legacy_guard' })
+  }
   const known = await listRoles(dynamicRoles)
   if (!known.includes(name)) {
     throw Object.assign(new Error(`Rolle unbekannt: ${name}`), { code: 'unknown_role' })
@@ -144,6 +304,9 @@ export async function spawnAgentIn({ role, owner = 'main', parallel = false } = 
 export async function retireAgentIn(id) {
   const row = get('SELECT * FROM agents WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Agent unbekannt'), { code: 'not_found' })
+  if (row.team === 'legacy') {
+    throw Object.assign(new Error('Legacy-Agenten koennen nicht pensioniert werden'), { code: 'legacy_guard' })
+  }
   if (row.state === 'retired') return agentFromRow(row)
   run('UPDATE agents SET state = ?, retired_at = ? WHERE id = ?', 'retired', nowIso(), id)
   saveAgentStatus(agentFromRow(row), {

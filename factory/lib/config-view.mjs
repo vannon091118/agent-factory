@@ -2,7 +2,7 @@
 import { activeProvider, providerStatus, allKeyNames } from './providers.mjs'
 import { dataKeyList, envSource, envStatus, envFileLabel } from './env.mjs'
 import { MAX_PROVIDER_KEYS } from './keys.mjs'
-import { modelConfig } from './router.mjs'
+import { modelConfig, rpmLimitFor } from './router.mjs'
 import { config } from './store.mjs'
 
 export function configView() {
@@ -18,10 +18,16 @@ export function configView() {
   // total ist die Overlay-Summe ueber alle Key-Slots eines Providers. Sie ist
   // die Zahl, gegen die add/save pruefen; effective bleibt die tatsaechliche
   // Routing-Sicht (Prozess gewinnt).
-  const providerViews = providers.map((entry) => ({
-    ...entry,
-    total: Math.min(MAX_PROVIDER_KEYS, (entry.keyEnv || []).reduce((sum, keyName) => sum + dataKeyList(keyName).length, 0)),
-  }))
+  const providerViews = providers.map((entry) => {
+    const rpmLimit = rpmLimitFor(entry.id, 40)
+    const effective = Math.max(0, Number(entry.keyCount) || 0)
+    return {
+      ...entry,
+      total: Math.min(MAX_PROVIDER_KEYS, (entry.keyEnv || []).reduce((sum, keyName) => sum + dataKeyList(keyName).length, 0)),
+      rpmLimit,
+      expectedLimit: effective * rpmLimit,
+    }
+  })
   const keys = envStatus(allKeyNames()).map((entry) => ({
     ...entry,
     overlayCount: dataKeyList(entry.name).length,
@@ -48,6 +54,8 @@ export function configView() {
     modelValid: model.valid,
     modelRequested: model.requested,
     routeStrategy: String(process.env.FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread'),
+    expectedLimit: Math.max(0, Number(p.keyCount) || 0) * rpmLimitFor(p.id, 40),
+    rpmLimit: rpmLimitFor(p.id, 40),
     baseUrlHost: host,
     envFile: envFileLabel(),
     keys,

@@ -90,15 +90,15 @@ export function takeState(state) {
 }
 
 export function listRepos() {
-  return all('SELECT id, full_name, default_branch, local_path, connected_at FROM github_repos ORDER BY full_name')
+  return all('SELECT id, full_name, default_branch, local_path, factory_trusted, connected_at FROM github_repos ORDER BY full_name')
 }
 
 export function findRepo(fullName) {
-  return get('SELECT id, full_name, default_branch, local_path, connected_at FROM github_repos WHERE lower(full_name) = lower(?)', String(fullName || '').trim()) || null
+  return get('SELECT id, full_name, default_branch, local_path, factory_trusted, connected_at FROM github_repos WHERE lower(full_name) = lower(?)', String(fullName || '').trim()) || null
 }
 
 export function repoById(id) {
-  const repo = get('SELECT id, full_name, default_branch, local_path, connected_at FROM github_repos WHERE id = ?', String(id || ''))
+  const repo = get('SELECT id, full_name, default_branch, local_path, factory_trusted, connected_at FROM github_repos WHERE id = ?', String(id || ''))
   if (!repo) throw notFound('Repository ist nicht verbunden')
   return repo
 }
@@ -113,8 +113,8 @@ export function saveRepo({ fullName, defaultBranch, localPath }) {
     run('UPDATE github_repos SET default_branch = ? WHERE id = ?', branch, existing.id)
     return repoById(existing.id)
   }
-  const id = newId()
-  run('INSERT INTO github_repos (id, full_name, default_branch, local_path, connected_at) VALUES (?, ?, ?, ?, ?)',
+    const id = newId('repo')
+  run('INSERT INTO github_repos(id, full_name, default_branch, local_path, connected_at) VALUES (?, ?, ?, ?, ?)',
     id, name, branch, localPath, nowIso())
   return repoById(id)
 }

@@ -113,14 +113,23 @@ export function envStatus(names = ENV_NAMES) {
   const project = projectEnv()
   return names.map((name) => {
     const resolved = resolveEnv(name, { data, project })
-    const count = Math.min(MAX_PROVIDER_KEYS, keyParts(resolved.value).length)
     const shadowed = String((data[name] ?? project[name] ?? '')).trim()
+    const blocked = resolved.source === 'process' && !resolved.set && Boolean(shadowed)
+    // Die UI zeigt den echten Pool, nicht nur die Gewinner-Schicht: Overlay,
+    // Projekt und Prozess werden vereinigt. Ein leerer Prozesswert bleibt die
+    // sichtbare Sperre und liefert bewusst null Keys.
+    const values = blocked
+      ? []
+      : [process.env[name], data[name], project[name], resolved.value]
+        .map((value) => String(value ?? '').trim())
+        .filter(Boolean)
+    const count = Math.min(MAX_PROVIDER_KEYS, new Set(keyParts(values.join(','))).size)
     return {
       name,
       source: resolved.source,
-      set: resolved.set,
+      set: !blocked && count > 0,
       count,
-      blocked: resolved.source === 'process' && !resolved.set && Boolean(shadowed),
+      blocked,
     }
   })
 }

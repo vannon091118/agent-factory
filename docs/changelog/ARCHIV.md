@@ -14,7 +14,10 @@ Stand 2026-12-08: `0.0.1` bis `0.0.9` sind hier archiviert, weil der
 Changelog nach dem Merge die 300-Zeilen-Grenze überschritt. Beim UI-Overhaul
 (`0.0.10l`) sind zusätzlich `0.0.10b`–`0.0.10d` und die drei Nachträge vom
 08.12.2026 hierher gewandert, beim Bühnen-Fokus (`0.0.10m`) dann `0.0.10e`, mit
-der Gilden-Halle (`0.0.10n`) schließlich `0.0.10h`–`0.0.10f`.
+der Gilden-Halle (`0.0.10n`) schließlich `0.0.10h`–`0.0.10f`, mit dem
+Werkzeug-Vorfilter (`0.0.10o`) dann `0.0.10i` und `0.0.10j`, mit dem
+Key-Pool-/Art-Director-Schnitt (`0.0.10p`) schließlich `0.0.10k`, mit dem
+GitHub-/Kontext-Schnitt (`0.0.11`) dann `0.0.10l`.
 Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
@@ -274,3 +277,178 @@ den Changelog-Überlauf auf.
   gelockert. Die Prüfungen bleiben grün; der Banner- und Doku-Check sehen die
   Löschungen, weil sie auf Existenz und Verweise prüfen.
 
+
+## 0.0.10i — 2026-12-08 — Beweiskette und Registry-Wahrheit
+
+- **Gemessener Stand:** `test:deep` lief auf `cee3dd1d` mit 1784 PASS, 11 FAIL
+  und 26 not_run (Exit 1); auf dem Vor-`#73`-Baum `265b9a05` sind es 1769 PASS
+  bei denselben 11 Fehlern. `npm test` steht auf beiden Seiten 380/381 —
+  der eine Fehler ist `mission.release_ready`. `test:patches` 129 PASS,
+  `test:docs` 32 PASS.
+- **Registry entdoppelt:** `reasoning` stand zweimal in `EXPECTED` (18 und 6,
+  der letzte Wert gewann) und zweimal in `NATIVE_SUITES`. Jetzt ein Eintrag
+  mit Erwartung 18. Fuenf veraltete Erwartungen folgen dem gezaehlten Ist:
+  capabilities 38, intake 54, workspaceRegistry 36, controlPlaneE2e 14.
+- **Floor nachgezogen:** gate 11, deep 87, nativeSum 1906. Die CSV-Spalte
+  traegt dieselben Werte; kein Phantom-Fail mehr aus einer falschen Erwartung.
+
+## 0.0.10j — 2026-12-08 — Adaptive Gilde, Relation Combo und Härtung
+
+**Adaptive Gilde und Relation Combo**
+
+- **Sitzplan statt Modellliste:** die Gilde startet mit 30 Personen (hart
+  gedeckelt bei 100), bis zu 12 davon bilden die Room-Mannschaft. Zusatzsitze
+  hängen an derselben Modell-/Provider-Wahrheit (`provider::model#n`), erben
+  aber eigene Rolle, Skills, XP und Kontext. Neue Modelle erweitern den Pool,
+  ohne bestehende Sitze umzubenennen.
+- **Messwert-Rangfolge:** neben XP, Router-Score, Verläßlichkeit und Frische
+  zählen gemessene Kompetenz (`agent_work_telemetry`), Kosten je Job und
+  bestätigte Fremdbefunde. Die Gewichte wachsen mit der Evidenzmenge und
+  liegen als `meta.guild_weights` offen; der Modell-Router bleibt unverändert.
+- **Auto- oder Handwahl:** `POST /api/guild/select` pinnt eine Persona je Rolle,
+  `null` gibt sie an die Automatik zurück. Die Automatik rotiert deterministisch
+  unter den besten vier Kandidaten, damit nicht Sitz 1 jede Messung bekommt.
+- **Relation Combo außerhalb der vier Slots:** `factory/lib/relation.mjs`
+  speichert belegbare Befunde (`relation_evidence`) je Prüfer, Maker und
+  Fehlerklasse. Fokus 0 = normal, ab 1 Export-Gegenprobe, ab 2 statische
+  Export-Analyse, ab 3 zwei Researcher plus Crosschecker. Phantom-Befunde
+  zählen nicht als bestätigt.
+- **Maker/Ticker/Marker und Kontext:** jeder terminale Turn schreibt
+  `agent_context_state` fort (Zusammenfassung, Lehren, Fokus, Schwelle,
+  Marker). Nach dem Turn entsteht Telemetrie sofort, nicht erst im Heartbeat.
+- **Editor-Rivalität:** genau zwei Editoren rivalisieren, gemessen aus
+  gepaarten Telemetrieläufen; die Paarung bleibt stabil und wechselt nur bei
+  echtem Vorsprung. Der Rivale steht im Prompt, nicht nur im Panel.
+- **API:** `/api/guild` gewichtet optional nach `role`/`taskDomain`,
+  `/api/guild/select` setzt Pins, `/api/relation?actorId=…` liefert Fokus,
+  Belege und Rivalität read-only.
+- **Tests:** `npm run test:relation` (28 Prüfungen) und die erweiterte
+  Gilden-Suite (36/36) belegen Sitzplan, Pin/Auto, Evidenz, Idempotenz,
+  Fokusformel, Marker, Kontext, Rivalität und Messwert-Rangfolge. Die
+  Doku-Anker und der Kanon sind nachgezogen.
+
+**Härtung: Contract-Findings, Token-Gate, UI-Handwahl**
+
+- **Kanonische Contract-Findings gelernt:** `problem`/`required_correction`
+  werden klassifiziert, `blockiert/wichtig/Hinweis` auf 4/3/1 gemappt, der Ort
+  `pfad:zeile` aus dem Problemtext gelesen und der geprüfte Job über
+  `reviewedJobId` auf die Maker-Persona aufgelöst. Ein bloßes `blockiert` ohne
+  Datei bleibt schwer, aber unbestätigt.
+- **Attribution ohne Raten:** `finding.role` ist kein Maker mehr; ein
+  Elternjob zählt nur, wenn er selbst eine Maker-Rolle hat. Der Teamlead erbt
+  keine Crosscheck-Befunde des Editors mehr.
+- **Gedächtnis ist untrusted:** Summary/Lehren laufen durch den
+  Prompt-Sanitizer, Statustoken werden verworfen, der Contract bleibt der
+  letzte Systemblock. Ein alter Turn kann den neuen Auftrag nicht mehr
+  überschreiben.
+- **Evidenz atomar:** `relation_evidence` + `agent_relation_stats` laufen in
+  einer Transaktion, `rejected` und `last_job_id` stehen in der Rohwahrheit;
+  doppeltes Finalisieren zählt keine Turns mehr.
+- **API-Gate geschlossen:** `/api/guild` und `/api/relation` verlangen das
+  Token auf exponierter Bindung; `stale_revision` ist 409, Rollen werden vor
+  dem Speichern getrimmt, `/api/relation` ohne `actorId` und `/api/intake`
+  ohne Session sind 400, Pin-Aktionen werden getract.
+- **UI-Handwahl:** Gilden-Panel mit Pin/Auto je Rolle, Fokus/Marker/Rivale,
+  ehrlichen Lade-/Fehlerzuständen, 12er-Teamgrenze und tastaturfähigen
+  Buttons; die Bühne zeigt nur das Team, nicht den 30er-Pool.
+- **Gate-Registry:** Gilde 36/36, Relation 31/31 (jetzt im Standardgate),
+  Reasoning 18 einmal registriert; `e2e` läuft mit eigenem Temp-Root und ohne
+  Host-Provider-Keys 80/80.
+- **Doku:** Architektur-Anker, Testmatrix, Audit 01 und das neue Phasen-Audit
+  02 sind nachgezogen.
+
+
+## 0.0.10k — 2026-12-08 — Aufraeumen: tote Kanten statt zweiter Wahrheiten
+
+**Was raus ist**
+
+- **`factory/test/pipeline-run.mjs` entfernt.** Die Datei war weder in
+  `package.json` noch in `suites.mjs` registriert; ihr eigener Kopf sagt
+  „Nicht im Runner und weiterhin ohne Aufrufer“. Ein Test, den kein Runner
+  fährt, ist kein Nachweis, sondern eine Datei mit PASS-Zeilen.
+- **`factory/README.txt` entfernt.** 85 Zeilen Werkbank-README, parallel zu
+  `factory/README.md` gepflegt und dabei stehen geblieben: es nannte weiter
+  `keyWaitMs` 5000 statt 60000. Zwei Wahrheiten zu einer Sache sind eine zu viel.
+- **`patches/` entfernt.** Die drei Einmal-Skripte aus dem Cozy-Runtime-Umbau
+  (06.12.), ihr `kanon.mjs`, der Prompt-Entwurf und eine im Browser gespeicherte
+  HTML-Kopie (`… (1).html`) beschrieben Änderungen an Code, den es so nicht mehr
+  gibt. Die Patch-Engine selbst bleibt unangetastet: sie nimmt JSON-Bundles,
+  keine Node-Skripte.
+
+**Was ausdrücklich stehen bleibt, weil es geprüft wird**
+
+- `docs/audits/testkette/experimente/gate-probe.mjs` ist trotz Ordnername ein
+  Gate: `npm test` und `npm run test:deep` fahren es. Die Messwert-JSONs daneben
+  sind in `parallelsicherheit.md` zitiert.
+- `factory/benchmarks/live-2026-12-08-final/` und `artifacts/ui-review/` sind
+  Belege (Architektur, Audit 4, Changelog), keine Deko.
+- `docs/evidence/` bleibt unangetastet: dort liegt offene Arbeit, nicht Abfall.
+
+**Plattenhygiene ohne Git-Wirkung**
+
+- Drei lokale Schlüssel-Screenshots (1,7 MB) und sieben abgebrochene
+  Test-Temp-Wurzeln (4,5 MB) entfernt; alte Patch-Journale aus
+  `.factory-patch/` gelöscht. Diese Pfade sind ignoriert und waren nie Teil des
+  getrackten Baums.
+
+
+## 0.0.10l — 2026-12-08 — Ein Leitstand, eine Bühne, PNGs als Wahrheit
+
+**Der Anlass**
+
+Zwei UI-Stände (Vanilla-Leitstand unter `/klassik`, React-L4 unter `/`) teilten
+sich denselben Store, aber nicht dieselbe Bühne: der Klassiker verwaltete Raum-,
+Requisiten- und Figuren-PNGs als Ebenen, die L4 zeichnete denselben Schwarm über
+den Vanilla-SVG-Renderer und zeigte kein einziges Bühnenbild. Wer eine Ansicht
+änderte, änderte eine von zwei Hälften — und die PNG-Ebenen, Animationen und
+Ansichten liefen auseinander.
+
+**Was entfernt ist**
+
+- 23 klassische UI-Dateien: `index.html`, `app.js`, `panels.js`, `boot.js`,
+  `theme.css`, `studio.js`, `webgl-room.js`, `graph.js`, `graph-scene.js`,
+  `scene.js`, `canvas-edges.js`, `bridges.js`, `buehne.js`, `drawer.js`,
+  `chats.js`, `jobtable.js`, `jobform.js`, `team.js`, `history.js`, `release.js`,
+  `ambient.js`, `projection.js`, `performance.js`.
+- `/klassik` und `/index.html` liefern `302 → /`; `/ui.js` und `/ui.css` sind 404.
+- Tests, die nur diese Dateien prüften: `ui-ids.mjs` (29), `model-pool-ui.mjs`
+  (35), `scene.mjs`; npm-Skripte `test:models:ui` und `test:scene`.
+- `graph.mjs`, `projection.mjs` und `performance.mjs` prüften `graph.js`,
+  `projection.js` und `performance.js`; sie laufen jetzt gegen `l4-scene.js`,
+  `l4-projection.js` und `l4-performance.js` (13, 10 und 9 Prüfungen statt 40,
+  13 und 17). `progression.mjs` prüft den Teamstreifen über `l4-team.js` statt
+  über das gelöschte `team.js`.
+
+**Was gebaut ist**
+
+- `factory/web/ui/registry.js` plus `panels.jsx`: die Shell (`App.jsx`) kennt
+  keine Panels mehr, nur Bereiche; doppelte IDs und unbekannte Bereiche werfen.
+- `factory/web/ui/assets.js`: eine Pfadwahrheit für Räume, Requisiten, Porträts
+  und Zustandsbilder samt Uhr-, Sturm- und Fallback-Regel.
+- `factory/web/ui/stage/`: `RoomStage.jsx` (Raum, Requisiten, Wipe) und
+  `SwarmStage.jsx` (Figuren mit Porträt/Zustandsbild, Ring, Namensschild,
+  Statuswort, Owner, Daemon/Provider, SVG-Kanten).
+- Sechs fehlende Bühnenschnitte `room-<situation>-stage.png` (1060×560) aus den
+  16:9-Räumen, reproduzierbar über `npm run assets:rooms`.
+- `factory/test/ui-modules.mjs` (25 Prüfungen): ein Einstieg, Manifest-Dateien
+  vorhanden, Registry-Vertrag, keine hängenden Legacy-Importe, Porträtpool.
+- `responsive-ui.mjs` und `release-api.mjs` prüfen den einen Einstieg statt
+  `/klassik`; `e2e`, `docker-user-e2e` und `paths-guard` ziehen mit.
+- Doku: `docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`,
+  `docs/audits/ui/02-phasenplan-rework.md`, `factory/ui/DESIGN.md` neu,
+  Architektur und Systembeschreibung nachgezogen.
+
+**Beleg**
+
+`npm run build:ui` Exit 0 (`l4-app.js` 593,77 kB / 151,73 kB gzip);
+`ui-modules` 25/25, `l4-selectors` 12/12, `panel-logic`, `paths-guard`,
+`portraits`, `gate-probe` Exit 0. Daemon frisch gestartet (PID 11576),
+`/api/health` 200, `/` = `l4.html`, `/klassik` 302. Sichtprüfung der Bühne im
+Preview: `artifacts/ui-review/42-rework-desktop.png`.
+
+**Nicht belegt**
+
+Kein Klick-Durchlauf für Drawer, Release-Fenster, Level-Popup und
+Gilden-Handwahl. Die 25 Rollen ohne Zustandsbilder zeigen weiterhin ihr Porträt.
+Chromium-Suiten hängen an einer lokalen Playwright-Installation. Die offenen
+Punkte stehen im Phasenplan P2–P5 und in `todo.md`.

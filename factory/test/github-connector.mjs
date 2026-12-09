@@ -187,6 +187,71 @@ try { await service.removeWorktree(repo.id, outsideDir, { root: ghRoot }) } catc
 let outsideKept = false
 try { await access(path.join(outsideDir, 'bleibt.txt')); outsideKept = true } catch {}
 ok('worktree.remove_is_bounded', outside === 'conflict' && outsideKept, `code=${outside}, datei=${outsideKept}`)
+// --- 3b. Branch-Uebersicht, PR und QA-Plan --------------------------------
+const work = repaired.local_path
+await git(['checkout', 'main'], work)
+await git(['checkout', '-b', 'feature/clean'], work)
+await writeFile(path.join(work, 'clean.txt'), 'clean branch\n')
+await git(['add', 'clean.txt'], work)
+await git(['-c', 'user.email=test@example.invalid', '-c', 'user.name=Test', 'commit', '-q', '-m', 'clean feature'], work)
+await git(['push', '-q', 'origin', 'feature/clean'], work)
+
+await git(['checkout', '-b', 'feature/conflict'], work)
+await writeFile(path.join(work, 'README.md'), '# konflikt-zweig\n')
+await git(['add', 'README.md'], work)
+await git(['-c', 'user.email=test@example.invalid', '-c', 'user.name=Test', 'commit', '-q', '-m', 'conflict feature'], work)
+await git(['push', '-q', 'origin', 'feature/conflict'], work)
+await git(['checkout', 'main'], work)
+await writeFile(path.join(work, 'README.md'), '# main moved\n')
+await git(['add', 'README.md'], work)
+await git(['-c', 'user.email=test@example.invalid', '-c', 'user.name=Test', 'commit', '-q', '-m', 'main moved'], work)
+await git(['push', '-q', 'origin', 'main'], work)
+
+await service.syncRepo(repo.id)
+const pullFetch = async () => new Response(JSON.stringify([{
+  number: 12, title: 'Clean feature', state: 'open', html_url: 'https://example.invalid/pull/12',
+  head: { ref: 'feature/clean' }, base: { ref: 'main' }, updated_at: '2026-12-09T00:00:00Z',
+}]), { status: 200, headers: { 'content-type': 'application/json' } })
+const overview = await service.branchOverview(repo.id, { token: 'gho_test', fetchImpl: pullFetch })
+const cleanRow = overview.branches.find((row) => row.name === 'feature/clean')
+const conflictRow = overview.branches.find((row) => row.name === 'feature/conflict')
+ok('overview.branch_rows', Boolean(cleanRow) && Boolean(conflictRow), overview.branches.map((row) => row.name).join(','))
+ok('overview.ahead_behind', cleanRow?.ahead === 1 && cleanRow?.behind === 1 && conflictRow?.ahead >= 1 && conflictRow?.behind === 1,
+  JSON.stringify({ clean: [cleanRow?.ahead, cleanRow?.behind], conflict: [conflictRow?.ahead, conflictRow?.behind] }))
+ok('overview.conflict_detected', conflictRow?.conflict === true, `conflict=${conflictRow?.conflict}`)
+ok('overview.pull_mapped', cleanRow?.pull?.number === 12, `pr=${cleanRow?.pull?.number}`)
+ok('overview.no_write', !('fetch' in overview), 'overview shape is read-only')
+
+const integration = await import('../lib/github/integration.mjs')
+const plan = await integration.buildIntegrationPlan(repo.id, { fetchImpl: pullFetch })
+ok('qa.plan_max_parallel', plan.maxParallel === 3 && plan.waves.every((wave) => wave.length <= 3),
+  JSON.stringify(plan.waves))
+ok('qa.plan_conflict_risk', plan.branches.some((row) => row.branch === 'feature/conflict' && row.riskLevel === 2),
+  JSON.stringify(plan.branches.map((row) => [row.branch, row.riskLevel])))
+
+const run = await integration.createIntegrationRun(repo.id, { fetchImpl: pullFetch })
+let trustError = ''
+try { await integration.startIntegrationRun(run.id, { fetchImpl: pullFetch }) } catch (error) { trustError = error.code }
+ok('qa.trust_gate', trustError === 'github_trust_required' && run.state === 'planned', `code=${trustError}, state=${run.state}`)
+integration.trustRepo(repo.id, true)
+ok('qa.trust_persisted', integration.repoTrust(repo.id) === true)
+integration.trustRepo(repo.id, false)
+
+let captured = null
+const prFetch = async (url, init) => {
+  captured = { url: String(url), body: JSON.parse(init.body) }
+  return new Response(JSON.stringify({
+    number: 13, title: 'Review', state: 'open', html_url: 'https://example.invalid/pull/13',
+    head: { ref: 'feature/clean' }, base: { ref: 'main' }, updated_at: '2026-12-09T00:00:00Z',
+  }), { status: 201, headers: { 'content-type': 'application/json' } })
+}
+const createdPull = await service.createPullRequest(repo.id, {
+  head: 'feature/clean', base: 'main', title: 'Review', token: 'gho_test', fetchImpl: prFetch,
+})
+ok('pr.request_shape',
+  createdPull.number === 13 && captured?.body?.head === 'feature/clean' && captured?.body?.base === 'main' && captured?.body?.title === 'Review',
+  JSON.stringify(captured))
+
 const exposed = service.connectedRepos()[0]
 ok('store.connected_repos_hide_host_paths',
   !('clone' in exposed) && !('worktreesRoot' in exposed),
@@ -251,6 +316,7 @@ const waitForServer = async () => {
 
 try {
   const up = await waitForServer()
+  if (!up) console.log('SERVERLOG\n' + log.slice(-2000))
   ok('api.server_up', up, up ? `port ${port}` : log.slice(-400))
   const status = await call('/api/github/status')
   ok('api.status_unconnected',

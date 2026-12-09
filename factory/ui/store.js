@@ -1046,8 +1046,18 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         // Läuft in der Session ein Orchestrator, ist er der Adressat — auch
         // für eine Frage. Die Lane-Vorschau entscheidet nur, was ohne
         // laufenden Lauf passieren würde; sie darf den Nutzertext nicht am
-        // aktiven Manager vorbeischicken.
-        res = await sendMissionMessage(liveOrch.id, clean)
+        // aktiven Manager vorbeischicken. Der Vorfilter läuft trotzdem: rohe
+        // Tool-Kommandos werden vorher in einen Auftrag übersetzt.
+        let filtered = clean
+        try {
+          const preview = await apiFn('/api/intake/preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ task: clean }),
+          })
+          filtered = preview?.task || clean
+        } catch {}
+        res = await sendMissionMessage(liveOrch.id, filtered)
       } else {
         // Der Direktkanal ist keine zweite Missionsmaschine: die Eingangsleiter
         // entscheidet, ob Kuro antwortet, ein kurzer Job laeuft oder eine

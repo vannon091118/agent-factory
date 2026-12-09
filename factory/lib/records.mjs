@@ -28,6 +28,7 @@ export const jobFromRow = (row) =>
         parentId: row.parent_id || null,
         replacesJobId: row.replaces_job_id || null,
         jobKind: row.job_kind || 'work',
+        targetAgentKey: row.target_agent_key || null,
         guildIdentityId: row.guild_identity_id || null,
         sourceJobId: row.source_job_id || null,
         skillOutjob: Number(row.skill_outjob || 0) === 1,
@@ -57,10 +58,13 @@ export const agentFromRow = (row) =>
   row
     ? {
         id: row.id,
+        agentKey: row.agent_key || null,
+        team: row.team || 'project',
         role: row.role,
         owner: row.owner,
         state: row.state,
         createdAt: row.created_at,
+        updatedAt: row.updated_at || null,
         retiredAt: row.retired_at,
         jobs: row.jobs,
         tokens: row.tokens,

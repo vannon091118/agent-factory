@@ -174,8 +174,15 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   `meta.heartbeat`, prüft die Queue, hält die persistente Rolle `orchestrator` aktiv und
   schiebt autonome Missionen weiter. Denker und Atomizer bleiben optionale Rollen mit
   eigenem Modell. Unter Default B ist der Orchestrator der einzige UI-Einstieg.
+- **Art-Director**: `art-director` (Mira) ist die feste Vision-Rolle. `chooseRoute`
+  filtert für sie auf `isVisionModel`; ein Textmodell ist kein Ersatzkandidat.
+  Der Agent wird beim Start angelegt und bei einem neuen Vision-Modell umgehängt.
+  Im aktuellen Pool liest `nvidia/nemotron-3.5-super-vl-120b-a12b`.
 - **Routing**: Key-Leases mit RPM-Fenster, Cooldown und gelernter Grenze (429 senkt sie,
-  Erfolg an der Grenze hebt sie vorsichtig). Nach außen nur `provider#key#n`. Beim Spawn wählt
+  Erfolg an der Grenze hebt sie vorsichtig). Der Key-Pool ist die Vereinigung aus
+  Prozess, Overlay, Projekt und Secret (dedupliziert, Deckel zehn); ein bewusst
+  leerer Prozesswert bleibt eine sichtbare Sperre. Das RPM-Limit kommt aus der
+  Capability (Agnes 20), nicht aus einem 40er-Deckel. Nach außen nur `provider#key#n`. Beim Spawn wählt
   der Smart Router ein Modell aus **allen** konfigurierten Modellen und verteilt parallele
   Agenten auf getrennte Provider-/Modell-Routen;
   RPM/TPM bleiben providerweit gemeinsam, damit mehrere Modelle desselben Keys den Pool
@@ -333,7 +340,7 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
 | `POST /api/patches/plan` | `{id}` — vollstaendiger Plan ohne Schreibzugriff, inklusive `fingerprint` |
 | `POST /api/patches/apply` | `{id, plan}` — wendet genau den geplanten Stand an; abweichender Fingerabdruck → `409 stale_plan` |
 | `GET /api/events` | SSE-Livestream |
-| `GET /api/routing` | RPM, gelerntes Limit, Cooldown, Latenz je Key |
+| `GET /api/routing` | RPM, effektives Limit, Cooldown, Latenz je Key; dazu Endpoint, `expectedLimit`, `freeSlots` und der Vision-Pool |
 | `GET /api/workspaces` | erlaubte Workspaces aus Env und UI-Registry; nur Name/Label/Modus/Quelle, kein Host-Pfad |
 | `GET /api/workspaces/browse?path=` | Ordnerbaum für die explizite Auswahl; liefert Verzeichnisnamen, keine Dateien |
 | `POST /api/workspaces` | `{name, path, readOnly, confirm, confirmWritable?}` — realpath-validierte Registrierung; Default read-only |
@@ -373,6 +380,14 @@ Der Composer fährt nicht mehr jede Anfrage durch die siebenstufige Mission.
 | `chat` | eine Modellantwort, kein Job, keine Mission, **keine Werkzeuge** | Frage (auch „Was ist der Plan?“) oder Nachricht ohne Auftrag bis 600 Zeichen; auch „Hi“/„Danke“ |
 | `quick` | ein einzelner Job (Default `editor`), kein Manager-Baum | Handlung (Verb, auch Imperativ) oder Dateibezug bis 600 Zeichen |
 | `mission` | die bestehende Mission mit Plan, Review, Härtung, Gate | > 600 Zeichen, > 5 Zeilen, Codeblock, starkes Wort (Refactor, Migration, Release, Audit …) oder schwaches Wort im Aussagesatz (Plan, Stufen, Agenten …) |
+
+Vor der Leiter sitzt der **Werkzeug-Vorfilter** (`lib/intake/prefilter.mjs`).
+Er erkennt rohe Kommandos (`git status`, `npm test`, `cat datei`, `curl url`)
+und übersetzt sie in einen Auftrag, bevor ein Modell sie sieht. Lesen und
+Suchen gehen als kurzer Job an `code-searcher`; Test und Build an `test-agent`;
+Git-Eingriffe (`git pull`, `git push`, …) als Mission an den Orchestrator, der
+Freigaben und Reihenfolge bestimmt. Der Nutzer muss also nie ein Kommando oder
+einen Job-Namen nennen — er beschreibt, was er will.
 
 Im React-Leitstand teilen sich Dock und Büro denselben Eingang: beide rufen
 `sendOrchestratorChat`, und `POST /api/intake/preview` liefert das Label
@@ -441,6 +456,12 @@ Konfiguration (Prozess, Overlay-Datei oder Docker-Secret):
 `GITHUB_OAUTH_SCOPES` (Default `read:user repo`). Ohne Client-ID/Secret
 antwortet `POST /api/github/oauth/start` mit 409 statt mit einer toten URL.
 
+Wer keine OAuth-App anlegen will, nutzt `POST /api/github/connect/gh`; der
+Daemon liest die lokale `gh auth token`-Sitzung per `execFile` (ohne Shell),
+prueft sie mit `whoami` und speichert sie serverseitig. Der Token erscheint
+weder in der Antwort noch im Trace. `GET /api/github/status` nennt nur, ob gh
+verfuegbar ist.
+
 Ablauf: `POST /api/github/oauth/start` liefert die Authorize-URL, GitHub
 schickt den Browser auf den Callback, der den Code serverseitig tauscht. Der
 State ist Single-Use und läuft nach zehn Minuten ab. Danach klont
@@ -464,6 +485,25 @@ Worktrees entstehen mit `git worktree add` unter
 Verzeichnisse. `DELETE .../worktrees?path=` entfernt nur Pfade innerhalb
 dieses Verzeichnisses; `DELETE .../repos/:id?remove=1` räumt Klon **und**
 Worktree-Verzeichnis.
+
+### Branch-, Diff- und PR-Übersicht
+
+`POST .../sync` ist der einzige Remote-Schreibpfad (`git fetch --prune`).
+`GET .../overview` liest danach lokal: Basis, ahead/behind, geänderte und
+gelöschte Dateien, Konfliktstatus, letzten Commit und offene PRs. `POST
+.../pulls` öffnet einen PR; der Konnektor merged nicht und löscht keine
+Branches. Ein lokaler Branch ohne `origin`-Gegenstück bleibt sichtbar, ist
+aber kein Git-QA-Material.
+
+### Optionale Git-QA
+
+Die Pipeline ist pro Repository opt-in (`factory_trusted`). Ohne Opt-in bleibt
+sie beim Plan. Mit Opt-in rebased sie höchstens drei Branches pro Welle in
+Wegwerf-Worktrees und pusht nur neue `factory/integration/<branch>`-Refs plus
+PRs. `main` wird nie gemerged, kein fremder Branch force-gepusht. Konflikt und
+Datenlöschung blockieren und erzeugen eine Team-Eskalation. Die vier Agenten
+`git-scout`, `git-rebaser`, `git-conflict-thinker` und `git-integrator` haben
+stabile Keys im Team `gitqa`.
 
 ## Atomare Patch-Schnittstelle
 

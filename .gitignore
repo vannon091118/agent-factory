@@ -15,6 +15,7 @@ factory/test/.idle-channel-test/
 factory/test/.hierarchy-test/
 factory/test/.session-api/
 factory/test/.responsive-ui/
+factory/test/.github-connector/
 # Die Testdateien raeumen selbst auf; das hier ist der Schutz gegen einen
 # abgebrochenen Lauf, nicht die Loesung.
 
