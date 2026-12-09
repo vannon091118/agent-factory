@@ -30,6 +30,8 @@ Das Doku-Gate verlangte sie als Frischequelle.
   bleiben lokal; `docs-metrics --check` braucht keine Rohlogs mehr.
 - Historische Berichte markieren ihre Log-Namen als lokale Artefakte;
   `runner-messung.md` nennt den neuen Weg.
+- **Beleg:** Die Release-Suite endet auf dem Eltern-Commit `7aa0de9` mit
+  demselben `release.branch_binding`-FAIL (Exit 1, `gh` fehlt).
 - `npm test` 376/376, `test:docs` grün, `paths-guard` 19/19, `gate-probe` grün.
 
 ## 0.0.10p — 2026-12-09 — Identität, Floor, Prosa
