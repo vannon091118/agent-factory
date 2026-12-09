@@ -5,12 +5,13 @@ welche Wahrheit besitzt, wann es geändert wird und welches Gate es prüft. Wer
 eine Aussage an zwei Stellen pflegt, hat bald zwei Wahrheiten — und die
 streiten sich dann vor Publikum.
 
-Pflichtreihenfolge: README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md → todo.md → CHANGELOG.md → docs/changelog/ARCHIV.md → docs/ARCHITEKTUR.md
+Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md → todo.md → CHANGELOG.md → docs/changelog/ARCHIV.md → docs/ARCHITEKTUR.md
 
 ## Pflichtdokumente
 
 | Dokument | Wahrheit | Wann ändern | Gate |
 |---|---|---|---|
+| [`0-REVIEW-VECTOR-MATRIX.md`](../0-REVIEW-VECTOR-MATRIX.md) | Bewertungsmodell für jedes unabhängige Review: Analyse-Gate, Vektoren, Evidenz, Priorität | nur wenn sich die Bewertungsregel ändert | keins (Regelwerk, kein Messartefakt) |
 | [`README.md`](../README.md) | Einstieg, Geschichte, FAQ, erster Start | nur wenn sich der Einstieg ändert | `docs-kanon.mjs` (Budget, FAQ, keine Zahlen) |
 | [`docs/DOKU.md`](DOKU.md) | Pflichtreihenfolge, Besitz und Lebenszyklus | bei jeder neuen Doku | dieses Gate |
 | [`docs/SYSTEMBESCHREIBUNG.md`](SYSTEMBESCHREIBUNG.md) | Mechanik, Tests, Bugfixes, Betrieb | bei technischer Änderung | `docs-kanon.mjs` (Pflichtabschnitte) |

@@ -33,6 +33,8 @@
 >
 > Standardadresse: `http://127.0.0.1:7717` · Persistenz: SQLite · Bedienung: Web-Leitstand, HTTP API und MCP über stdio.
 >
+> **Review-Agenten lesen zuerst die [Review Vector Matrix](0-REVIEW-VECTOR-MATRIX.md).** Sie ist der verbindliche Bewertungsmaßstab für jedes unabhängige Review. Einstieg für alle Agenten: [AGENTS.md](AGENTS.md).
+>
 > **Dieses README ist der Einstieg, nicht das Handbuch.** Mechanik und Tests stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md), Struktur in der [Architektur](docs/ARCHITEKTUR.md), Absicht in der [Roadmap](docs/ROADMAP.md), Zahlen in der [Zahlen-CSV](docs/metrics/factory-metrics.csv). Welches Dokument was besitzt, sagt der [Doku-Kanon](docs/DOKU.md).
 
 <p align="center">
@@ -170,7 +172,7 @@ Weil ein Leitstand aus grauen Rechtecken niemanden motiviert, Arbeit zu prüfen.
 </p>
 
 <p align="center">
-  <img src="docs/banners/characters/jenova.webp" alt="Jenova, Crosschecker. Unabhängiger Abgleich von Behauptung, Testlauf und Artefakt." width="100%">
+  <img src="docs/banners/characters/jenova.webp" alt="Jenova, Crosscheckerin. Unabhängiger Abgleich von Behauptung, Testlauf und Artefakt." width="100%">
 </p>
 
 ## Starten
