@@ -274,7 +274,7 @@ statt einer zufälligen Neusortierung. Eine aktive Rolle ohne konkrete Instanz
 wird nicht still als echte Instanz ausgegeben. Dreißig Charakterporträts geben
 den Kernrollen und jeder aktiven Rolle ein eigenes Gesicht; zwei Instanzen
 derselben Rolle teilen keines. Der Cast ist ein Fantasy-Register — Sukkubus,
-Androidin, Teufelsmädchen, Dunkelelfe, Gargoyle, Ork, Kobold —, keine Figur aus
+Androidin, Teufelsmädchen, Spiegelzeugin, Gargoyle, Ork, Kobold —, keine Figur aus
 einem fremden Werk, und jedes Gesicht trägt genau drei Merkmale, die kein
 zweites teilt (`PORTRAIT_MARKS` in `factory/ui/cast.js`, Lesefassung
 `docs/agent-assets/CAST.md`). Die Zuordnung ist deterministisch. Fällt ein Bild

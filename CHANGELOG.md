@@ -22,6 +22,31 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 **Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
+## 0.0.12d — 2026-12-09 — Kopfachse für Jenova, ehrliche Doku, schärfere Prüfung
+
+**Der Anlass**
+
+Das Audit des Cast-Schnitts fand drei Dinge: der Kopf sprang beim
+Zustandswechsel um bis zu 39 Pixel, zwei Sätze in der Doku waren falsch, und
+`sharp` fehlte in der `package.json`, obwohl der Rebuild es braucht.
+
+**Was jetzt im Baum liegt**
+
+- `normalize_set` in `build-jenova.py` gibt Porträt und sechs Zuständen einen
+  gemeinsamen Maßstab und dieselbe x-Position für die Kopfdrittelmitte
+  (gemessen: 191–192 px statt 180–219).
+- `sharp` steht in den `devDependencies`; der Quantisierungsschritt läuft auf
+  einem frischen Klon. Das Banner bricht ab, wenn keine Schrift gefunden wird,
+  statt still ohne Untertitel zu bauen.
+- `test:portraits` prüft alle fünf Projektrollen statt zwei Stichproben und
+  hält die Perspektive in `cast.js`, `job-report.js` und `manifest.js`
+  zusammen (25/25).
+- Doku richtiggestellt: Idle ist **nicht** das Produktionsporträt, das
+  Referenzblatt trägt zwei Jackenvarianten, und `SYSTEMBESCHREIBUNG.md` nennt
+  wieder die richtige Gattung.
+
+Gemessen: `npm test` 437/437 PASS, `node factory/test/portraits.mjs` 25/25.
+
 ## 0.0.12c — 2026-12-09 — Jenova im neuen Cast: Porträt, sechs Zustände, Freisteller
 
 **Der Anlass**

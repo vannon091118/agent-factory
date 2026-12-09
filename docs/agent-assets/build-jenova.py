@@ -27,15 +27,37 @@ def trim(im):
     return im.crop(box) if box else im
 
 
-def contain_bottom(im, size=SIZE):
-    im = trim(im)
-    w, h = im.size
-    scale = min(size / w, size / h)
-    nw, nh = max(1, round(w * scale)), max(1, round(h * scale))
-    resized = im.resize((nw, nh), Image.LANCZOS)
-    canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
-    canvas.alpha_composite(resized, ((size - nw) // 2, size - nh))
-    return canvas
+def head_center_x(im):
+    """Mitte des oberen Drittels, gewichtet nach sichtbaren Pixeln."""
+    alpha = np.asarray(im.getchannel('A')) > 8
+    rows = np.nonzero(alpha.any(axis=1))[0]
+    top = rows.min()
+    height = rows.max() - top + 1
+    band = alpha[top:top + max(1, int(height * 0.35))]
+    return float(np.nonzero(band)[1].mean())
+
+
+def normalize_set(images, size=SIZE):
+    """Ein Massstab und eine Kopfachse fuer den ganzen Satz.
+
+    Vorher bekam jedes Bild seinen eigenen Massstab, weil `contain_bottom`
+    jeden Ausschnitt einzeln auf die 384er-Box zog. Der Kopf sprang dadurch
+    beim Zustandswechsel um bis zu 39 px und 13 % Breite. Jetzt gilt der
+    kleinste gemeinsame Massstab, und die Kopfdrittelmitte liegt auf
+    derselben x-Position.
+    """
+    trimmed = [trim(im) for im in images]
+    scale = min(min(size / im.width, size / im.height) for im in trimmed)
+    out = []
+    for im in trimmed:
+        nw, nh = max(1, round(im.width * scale)), max(1, round(im.height * scale))
+        resized = im.resize((nw, nh), Image.LANCZOS)
+        canvas = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+        x = int(round(size / 2 - head_center_x(im) * scale))
+        x = min(max(x, 0), size - nw)
+        canvas.paste(resized, (x, size - nh), resized)
+        out.append(canvas)
+    return out
 
 
 def border_flood(candidate):
@@ -123,7 +145,21 @@ ref = trim(Image.open(REF).convert('RGBA'))
 # Keep head and upper chest, not the whole 537 px torso.
 cw, ch = ref.width, min(ref.height, round(ref.width * 1.2))
 ref = ref.crop((0, 0, cw, ch))
-master = contain_bottom(ref)
+
+# 2. The four supplied expressions. `remove_gray` keys only the flat plate.
+# Portraet und Gesichter werden zusammen normalisiert: ein Massstab, eine
+# Kopfachse. Die Erosion gegen den grauen Schatten passiert nach dem Skalieren.
+sheet = Image.open(SHEET).convert('RGBA')
+boxes = [
+    (12, 64, 318, 494),
+    (350, 64, 656, 494),
+    (700, 64, 1006, 494),
+    (1050, 64, 1366, 494),
+]
+master, *faces = normalize_set([ref, *(remove_gray(sheet.crop(box)) for box in boxes)])
+for face in faces:
+    face.putalpha(face.getchannel('A').filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(0.6)))
+
 # Close tiny transparent pinholes inside the supplied alpha; keep the real
 # silhouette and its soft edge.
 master_alpha = np.asarray(master.getchannel('A'))
@@ -136,21 +172,7 @@ full = background()
 full.alpha_composite(master)
 full.convert('RGB').save(CUT_DIR / 'agent-jenova.png', optimize=True)
 
-# 2. Four supplied expressions. Key only the flat plate, not silver hair or
-# grey irises. The soft drop shadow is removed by a 3 px alpha erosion after
-# the crop is scaled; that leaves no holes and no grey strip.
-sheet = Image.open(SHEET).convert('RGBA')
-boxes = [
-    (12, 64, 318, 494),
-    (350, 64, 656, 494),
-    (700, 64, 1006, 494),
-    (1050, 64, 1366, 494),
-]
-faces = []
-for box in boxes:
-    face = contain_bottom(remove_gray(sheet.crop(box)))
-    face.putalpha(face.getchannel('A').filter(ImageFilter.MinFilter(7)).filter(ImageFilter.GaussianBlur(0.6)))
-    faces.append(face)
+
 
 # 3. Six runtime states. The sheet already carries the red and black jacket
 # variants; reuse them with a clear grade.
@@ -213,8 +235,10 @@ font_path = next((p for p in [
     'C:/Windows/Fonts/arialbi.ttf',
     '/usr/share/fonts/truetype/dejavu/DejaVuSans-BoldOblique.ttf',
 ] if Path(p).exists()), None)
-if font_path:
-    sub.text((31, 40), 'The Crosscheckerin', font=ImageFont.truetype(font_path, 12), fill=(205, 225, 245, 255))
+# Kein stiller Ausfall: ein Banner ohne Untertitel ist ein anderes Bild.
+if font_path is None:
+    raise SystemExit('Banner-Schrift fehlt: arialbi.ttf oder DejaVuSans-BoldOblique.ttf')
+sub.text((31, 40), 'Die Crosscheckerin', font=ImageFont.truetype(font_path, 12), fill=(205, 225, 245, 255))
 banner_rgba.convert('RGB').save(ROOT / 'docs/banners/characters/jenova.webp', 'WEBP', quality=92, method=6)
 
 print('portrait', master.size)

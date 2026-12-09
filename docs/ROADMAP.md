@@ -110,6 +110,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.12d` | Kopfachse und ehrliche Doku | Ein Maßstab und eine Kopfachse für Porträt und sechs Jenova-Zustände; `sharp` in den `devDependencies`; harter Abbruch bei fehlender Banner-Schrift; `test:portraits` prüft alle fünf Projektrollen und die Perspektive in drei Dateien; Doku zu Idle und Jackenvarianten richtiggestellt |
 | `0.0.12c` | Jenova als Spiegelzeugin | Porträt, sechs Zustände, sechs Freisteller, Sheet und Banner neu gezogen; drei Merkmale in `PORTRAIT_MARKS`, `CAST.md` und `identities.csv` nachgezogen; Zustände über `stateCutForPool` verdrahtet; Rohvorlagen, `build-jenova.py` und `quantize-jenova.mjs` im Baum; `test:portraits` prüft die Legacy-Grenze |
 | `0.0.12b` | Die Bühne: README als Auftritt | README als Bühne mit sieben Auftritten, Besetzung und FAQ; fünf echte Leitstand-Aufnahmen unter `docs/screenshots/v0.0.12/` mit Versionierungsvertrag und eigenem Gate; Review-Matrix als Einstieg mit eigenem Doku-Check; Ruleset behält die PR-Pflicht, verliert aber die `update`-Blockade |
 | `0.0.12` | Werk- und Zwischenberichte | Zwischenbericht an jeder Kompression mit Digest, Evidenz und Queue; fünf Rollenprofile (Shinon, Vannon, Lhytaria, Lillith, Jenova) mit eigenem Layout, Schwerpunkt, Ausgabe und lesbarer Typografie; abgelehnte Schlüssel parking mit Providertext; Abnahmekriterium durch Dispatch, Mission und Worker-Prompt |
@@ -120,7 +121,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt
