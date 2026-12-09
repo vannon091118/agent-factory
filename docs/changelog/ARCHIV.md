@@ -19,12 +19,64 @@ Werkzeug-Vorfilter (`0.0.10o`) dann `0.0.10i` und `0.0.10j`, mit dem
 Key-Pool-/Art-Director-Schnitt (`0.0.10p`) schließlich `0.0.10k`, mit dem
 GitHub-/Kontext-Schnitt (`0.0.11`) dann `0.0.10l`, mit den Werkberichten
 (`0.0.12`) dann `0.0.10m`, mit der Bühne (`0.0.12b`) dann `0.0.10n`, mit dem
-Jenova-Cast (`0.0.12c`) schließlich `0.0.10o`. Die Einträge sind unverändert
-übernommen.
+Jenova-Cast (`0.0.12c`) dann `0.0.10o`, mit der Werkstatt-Palette (`0.0.12e`) schließlich
+`0.0.10p`. Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.10p — 2026-12-08 — Key-Pool sagt die Wahrheit, Art-Director liest Bilder
+
+**Der Anlass**
+
+Die UI zeigte „Schlüssel 2“ und `9/80 RPM`, obwohl sieben Keys im Overlay lagen.
+Der Router las nur die Gewinner-Schicht: ein Prozesswert mit zwei Keys verdeckte
+das Overlay. Die RPM-Grenze war zusätzlich auf 40 gedeckelt, obwohl der Provider
+20 meldet. Und ein Bildleser war keine feste Rolle.
+
+**Was gebaut ist**
+
+- **Key-Pool vereinigt alle Schichten** (`lib/providers.mjs`): Prozess, Overlay,
+  Projekt und Secret werden zusammengeführt, dedupliziert und auf zehn gedeckelt.
+  Ein bewusst leerer Prozesswert bleibt eine Sperre. `envStatus` zeigt dieselbe
+  Zahl, nicht nur den Gewinner.
+- **Echte RPM-Werte** (`lib/router.mjs`): `rpmLimitFor` liefert den
+  Capability-Wert (Agnes: 20) statt eines 40er-Deckels. Der Snapshot meldet
+  `rpmLimit`, `expectedLimit` (Keys × RPM), `endpoint`, `freeSlots`,
+  `keyCount` und den Vision-Pool. Die Key-Karte nutzt dieselbe effektive Grenze
+  wie `pickKey`.
+- **Live-Anzeige** (`Topbar`, `SmartRouterGraph`, `RoutesPanel`,
+  `ui/smart-router-scene.js`): Requests/Min zeigt live/erwartet, die Bühne nennt
+  Keys, freie parallele Slots, Endpoint und das Vision-Modell. Keine UI-Formel
+  `40 + Keys`; alle Werte kommen aus `/api/routing`.
+- **Art-Director als feste Vision-Rolle** (`roles/art-director.txt`,
+  `lib/guild.mjs`, `lib/model-router.mjs`, `lib/agent-repo.mjs`):
+  `chooseRoute` filtert für `art-director` auf `isVisionModel`; ein Textmodell
+  ist kein Ersatzkandidat. Der Agent wird beim Start angelegt und bei einem
+  neuen Vision-Modell umgehängt. Im aktuellen Pool liest
+  `nvidia/nemotron-3.5-super-vl-120b-a12b`; fehlt ein Vision-Modell, bleibt das
+  Modell sichtbar `null` statt still ein Textmodell.
+- **Mehr Keys, mehr Budget:** `freeSlots` und `keyCount` stehen im Snapshot und
+  in der Bühne. Der Scheduler nutzt sie bereits als Deckel; die Anzeige macht
+  sichtbar, wie viel Parallelität und Offjob-Budget tatsächlich frei ist.
+
+**Nachweis**
+
+- `/api/routing` liefert live 7 Keys, `rpmLimit 20`, `expectedLimit 140`,
+  `endpoint https://apihub.agnes-ai.com`, `freeSlots 138` und
+  `vision.artDirector nvidia/nemotron-3.5-super-vl-120b-a12b`.
+- `/api/agents` enthält `art-director` mit genau diesem Vision-Modell.
+- `node factory/test/docs-architektur.mjs` grün (128 Module, 25 UI-Module).
+- `node factory/test/key-pool.mjs`, `model-pool.mjs` und `guild.mjs` grün.
+- `npm run build:ui` grün.
+
+**Grenze**
+
+Die Bühne zeichnet höchstens sechs Key-Karten; bei mehr Keys nennt die Kopfzeile
+„N (6 im Bild)“, und das RoutesPanel listet weiterhin alle. `config.workers`
+bleibt die Obergrenze des Schedulers — mehr Keys erhöhen das freie Budget, nicht
+stillschweigend die konfigurierte Worker-Zahl.
 
 ## 0.0.10o — 2026-12-08 — Werkzeug-Vorfilter: der Nutzer beschreibt, die Runtime übersetzt
 

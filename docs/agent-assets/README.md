@@ -220,7 +220,10 @@ Schmiedemeister, Uhrwerk-Androidin, Teufelsmädchen, Spiegelzeugin, Gargoyle, Or
 Kobold —, keine Figur aus einem fremden Werk. Jede Figur hat eine eigene
 Silhouette und **genau drei Merkmale**; kein Paar teilt mehr als eines davon.
 Die Welt bleibt dieselbe: warmes Werkstattlicht, gedämpfte Olive- und
-Bernsteintöne, ein Signal-Grün.
+Bernsteintöne, ein Signal-Grün. Jenova ist keine Ausnahme — ihr Hintergrund
+kommt aus demselben Verlauf in `docs/agent-assets/build-jenova.py` (Ocker,
+warme Lampe oben links, Vignette), damit sie auf Akte, Board und Gildenliste
+neben den anderen steht und nicht davor.
 
 Die Merkmale stehen als Daten in `PORTRAIT_MARKS` (`factory/ui/cast.js`) und als
 Lesefassung in [`CAST.md`](CAST.md). Wer ein Bild neu zieht, ändert die Merkmale

@@ -117,26 +117,34 @@ def grade(im, color=1.0, brightness=1.0, contrast=1.0, overlay=None, opacity=0.0
 
 
 def background(size=SIZE):
+    """Warmes Werkstattlicht wie im uebrigen Cast.
+
+    Die frueheren zwei Lampen (rot und kalt) ergaben einen Magenta-Stich:
+    Ringmittel (61, 28, 38), Gruen weit unter Rot. Der Cast liegt bei
+    (55-71, 49-63, 37-49), also Ocker mit Gruen nahe Rot. Diese Fassung zieht
+    den Verlauf von (58, 54, 40) nach (30, 28, 24), legt eine warme Lampe oben
+    links darueber und haelt den Rest flach. Fester Seed, kein Zufall.
+    """
     y, x = np.mgrid[0:size, 0:size].astype(np.float32)
-    t = (x + y) / (2 * (size - 1))
-    left = np.array([48, 10, 18], dtype=np.float32)
-    right = np.array([8, 10, 15], dtype=np.float32)
+    t = np.clip((x + 0.55 * y) / (1.55 * (size - 1)), 0, 1)
+    left = np.array([58, 54, 40], dtype=np.float32)
+    right = np.array([30, 28, 24], dtype=np.float32)
     arr = left * (1 - t[..., None]) + right * t[..., None]
-    # Two lamps: one red, one cold. They sit behind the figure, never in front.
-    for cx, cy, radius, color, strength in [(72, 96, 125, (180, 24, 42), 0.38), (322, 270, 150, (32, 104, 142), 0.28)]:
+    # Eine warme Lampe oben links, eine gedaempfte Fuellung unten rechts.
+    # Beide liegen hinter der Figur, nie davor.
+    for cx, cy, radius, color, strength in [(64, 74, 150, (126, 104, 70), 0.30), (318, 300, 160, (34, 34, 30), 0.25)]:
         d = np.sqrt((x - cx) ** 2 + (y - cy) ** 2) / radius
         glow = np.clip(1 - d, 0, 1)[..., None] ** 2
         arr = arr * (1 - glow * strength) + np.array(color, dtype=np.float32) * glow * strength
-    # Faint paper grid and scan lines: the check sheet under the portrait.
-    for step in range(24, size, 24):
-        arr[:, step] = arr[:, step] * 0.94 + np.array([122, 130, 140]) * 0.06
-        arr[step, :] = arr[step, :] * 0.94 + np.array([122, 130, 140]) * 0.06
+    # Holzmaserung: flache horizontale Baender. Kein Raster, keine Scanlines.
+    grain = 0.5 + 0.5 * np.sin(y * 0.32 + np.sin(x * 0.018) * 2.2)
+    arr *= 1 + 0.045 * (grain[..., None] - 0.5)
     rng = np.random.default_rng(1209)
-    arr += rng.normal(0, 3.2, (size, size, 1))
-    # Vignette.
+    arr += rng.normal(0, 2.4, (size, size, 1))
+    # Vignette, schwacher als vorher: das Licht soll bleiben, wo es faellt.
     cx = cy = (size - 1) / 2
     d = np.sqrt((x - cx) ** 2 + (y - cy) ** 2) / (size * 0.72)
-    arr *= np.clip(1.08 - 0.28 * d[..., None] ** 2, 0, 1)
+    arr *= np.clip(1.06 - 0.22 * d[..., None] ** 2, 0, 1)
     return Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), 'RGB').convert('RGBA')
 
 
