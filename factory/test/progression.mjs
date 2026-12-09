@@ -491,9 +491,13 @@ const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')
 })
 
 let up = false
-for (let i = 0; i < 60 && !up; i += 1) {
+for (let i = 0; i < 120 && !up; i += 1) {
   try { up = (await fetch(`${BASE}/api/health`)).ok } catch {}
-  if (!up) await new Promise((r) => setTimeout(r, 150))
+  if (!up) await new Promise((r) => setTimeout(r, 250))
+}
+if (!up) {
+  server.kill('SIGKILL')
+  throw new Error(`Testserver auf ${BASE} nach 30s nicht bereit (stdio ist unterdrueckt).`)
 }
 
 try {
