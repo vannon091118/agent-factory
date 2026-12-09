@@ -6,6 +6,7 @@ import { activeProvider, activeProviderId, getProvider, providerModel, providers
 import { contextFitsCapability } from './model-capabilities.mjs'
 import { fresh, keyId, memory, persist, poolFor } from './routing/keystore.mjs'
 import { routingMetrics } from './routing/metrics.mjs'
+import { config } from './store.mjs'
 
 // Pool-Zustand, Key-Lesen und die P0-Metriken liegen in eigenen Modulen.
 // Diese Re-Exporte halten die oeffentliche Flaeche des Routers unveraendert.
@@ -96,6 +97,9 @@ export async function routingSnapshot(providerId = activeProviderId()) {
       inflight: s.inflight || 0,
       learnedLimit: Math.max(1, Math.min(rpmLimitFor(providerId, 40), Number(s.learnedLimit) || rpmLimitFor(providerId, 40))), // dieselbe Grenze wie pickKey
       cooldownMs: Math.max(0, s.cooldownUntil - Date.now()),
+      // Die UI muss "abgelehnt" von "ausgelastet" unterscheiden koennen: ein
+      // Key im 3-s-Cooldown ist wieder da, ein abgelehnter nicht.
+      authRejected: Boolean(s.authRejected),
       latency: Math.round(s.latency),
       ok: s.ok,
       err: s.err,
@@ -160,7 +164,9 @@ export function providerCapacity(providerId = activeProviderId(), limit = 40) {
     const cap = Math.max(1, Math.min(limit, s.learnedLimit || limit))
     const used = s.rpm.length + (s.inflight || 0)
     inUse += used
-    freeSlots += Math.max(0, cap - used)
+    // Ein abgelehnter Schluessel liefert keine freien Slots. Sonst bewertet der
+    // Router einen toten Key wie einen freien und schickt Arbeit in einen 401.
+    freeSlots += s.authRejected ? 0 : Math.max(0, cap - used)
     if (s.cooldownUntil > now) cooldown += 1
   }
   const total = keys.length * Math.max(1, limit)
@@ -208,6 +214,10 @@ export async function pickKey(limit, providerId = activeProviderId()) {
     const s = m.keys[keyId(providerId, i)]
     prune(s)
     const cap = Math.max(1, Math.min(limit, s.learnedLimit || limit))
+    // 401/403 sind eine Aussage ueber den Schluessel, nicht ueber das Fenster.
+    // Der 1500-ms-Cooldown fragte denselben toten Key alle 1,5 s erneut: live
+    // am 09.12.2026 waren 364 Calls auf zwei Keys zu 100 % 401.
+    if (s.authRejected) continue
     if (s.cooldownUntil > now) continue
     if (inflightLimit > 0 && (s.inflight || 0) >= inflightLimit) continue
     // Inflight zaehlt mit: sonst greifen drei parallele Jobs alle auf denselben
@@ -216,9 +226,25 @@ export async function pickKey(limit, providerId = activeProviderId()) {
     candidates.push({ index: i, rpm: s.rpm.length, latency: s.latency })
   }
   if (!candidates.length) {
+    // Alle Schluessel abgelehnt ist keine Kapazitaetsfrage. Der Aufrufer bekommt
+    // die Ablehnung mit Providertext (Exit 91), nicht `keys_busy` (Exit 3) —
+    // sonst sieht ein toter Key aus wie ein volles Fenster.
+    const rejected = keys
+      .map((_, index) => m.keys[keyId(providerId, index)].authRejected)
+      .filter(Boolean)
+    if (rejected.length === keys.length) {
+      const last = rejected[rejected.length - 1]
+      throw Object.assign(
+        new Error(`alle Schluessel abgelehnt (HTTP ${last.status}${last.reason ? `: ${last.reason}` : ''})`),
+        { code: 'key_rejected', status: last.status, body: last.reason || '' },
+      )
+    }
     const capFor = (state) => Math.max(1, Math.min(limit, state.learnedLimit || limit))
     const freeAt = keys.reduce((earliest, _, index) => {
       const state = m.keys[keyId(providerId, index)]
+      // Ein abgelehnter Schluessel wird nie frei: er darf die Wartezeit der
+      // uebrigen nicht bestimmen.
+      if (state.authRejected) return earliest
       const cooldownAt = state.cooldownUntil > now ? state.cooldownUntil : keyFreeAt(state, capFor(state), now)
       return Math.min(earliest, cooldownAt)
     }, Number.POSITIVE_INFINITY)
@@ -235,7 +261,7 @@ export async function pickKey(limit, providerId = activeProviderId()) {
   return chosen
 }
 
-export async function observe(providerId, index, { status, ms, limit, tokens, park = true }) {
+export async function observe(providerId, index, { status, ms, limit, tokens, park = true, body = '' }) {
   const m = memory(limit, providerId)
   const s = m.keys[keyId(providerId, index)]
   if (!s) return
@@ -246,7 +272,14 @@ export async function observe(providerId, index, { status, ms, limit, tokens, pa
     s.tokens = [...(s.tokens || []).filter((t) => t.at > now - WINDOW_MS), { at: now, n: tokens }]
   }
   prune(s)
-  if (status === 429) {
+  if (status === 401 || status === 403) {
+    s.err += 1
+    // Der Providertext ist die einzige Auskunft, die ein abgelehnter Schluessel
+    // hergibt. Er bleibt im Zustand, damit `pickKey` ihn spaeter nennen kann.
+    // Kein Cooldown: 1500 ms hiessen, denselben toten Key alle 1,5 s erneut zu
+    // fragen. Die Sperre endet mit `reloadKeys()`.
+    s.authRejected = { at: now, status, reason: String(body || '').slice(0, 300) }
+  } else if (status === 429) {
     s.err += 1
     // Gelernte Grenze: bei 429 liegt das echte Limit niedriger als angenommen.
     s.learnedLimit = Math.max(1, Math.min(s.learnedLimit, s.rpm.length))
@@ -263,7 +296,7 @@ export async function observe(providerId, index, { status, ms, limit, tokens, pa
     // in Cooldown zu laufen und dieselbe Ablehnung dreimal zu zaehlen.
     if (park) s.cooldownUntil = now + 1500
   }
-  persist(keyId(providerId, index), s, status === 429)
+  persist(keyId(providerId, index), s, status === 429 || status === 401 || status === 403)
 }
 
 export function modelConfig(wanted, providerId) {
@@ -302,7 +335,10 @@ function routingMeta(providerId, keyCount, limit) {
   return {
     providerName: provider?.name || providerId,
     endpoint,
-    strategy: String(process.env.FACTORY_ROUTE_STRATEGY || 'spread'),
+    // Dieselbe Aufloesung wie model-router.mjs: eine Anzeige, die den
+    // Config-Wert ignoriert, meldet 'spread', waehrend der Router 'pinned'
+    // faehrt. Das war eine Luege im Dashboard, keine Anzeige-Vorliebe.
+    strategy: String(process.env.FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread'),
     rpmLimit: limit,
     expectedLimit: keyCount * limit,
     keyCount,

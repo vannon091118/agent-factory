@@ -17,8 +17,8 @@ Changelog nach dem Merge die 300-Zeilen-Grenze überschritt. Beim UI-Overhaul
 der Gilden-Halle (`0.0.10n`) schließlich `0.0.10h`–`0.0.10f`, mit dem
 Werkzeug-Vorfilter (`0.0.10o`) dann `0.0.10i` und `0.0.10j`, mit dem
 Key-Pool-/Art-Director-Schnitt (`0.0.10p`) schließlich `0.0.10k`, mit dem
-GitHub-/Kontext-Schnitt (`0.0.11`) dann `0.0.10l`.
-Die Einträge sind unverändert übernommen.
+GitHub-/Kontext-Schnitt (`0.0.11`) dann `0.0.10l`, mit den Werkberichten
+(`0.0.12`) schließlich `0.0.10m`. Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
@@ -452,3 +452,52 @@ Kein Klick-Durchlauf für Drawer, Release-Fenster, Level-Popup und
 Gilden-Handwahl. Die 25 Rollen ohne Zustandsbilder zeigen weiterhin ihr Porträt.
 Chromium-Suiten hängen an einer lokalen Playwright-Installation. Die offenen
 Punkte stehen im Phasenplan P2–P5 und in `todo.md`.
+
+## 0.0.10m — 2026-12-08 — Bühne zuerst: Fokus, Arena, ehrliche Plaketten
+
+**Der Anlass**
+
+Die Bühne war das größte Panel, aber nicht das wichtigste: zwei Seitenleisten,
+sechs Kennzahlen und vier HUD-Karten teilten sich die Aufmerksamkeit mit ihr.
+Im ersten Fokus-Versuch zeigte sich der eigentliche Fehler: dieselben
+Prozentpositionen auf einer 1400-px-Fläche ergaben ein leeres Wohnzimmer mit
+Briefmarken, und der Bühnen-Text wuchs zum Plakat.
+
+**Was gebaut ist**
+
+- Fokus-Modus (`F` oder der Knopf im Bühnenkopf): Register und Monitor treten
+  aus dem Raster, die Bühne füllt die Breite, die Kopfzeile behält Marke,
+  Wartend, Im Werk und Rufe. `Esc` verlässt den Fokus. Übergang 260 ms,
+  abgeschaltet bei `prefers-reduced-motion`.
+- `.pn-arena`: Die Bühne hält das Verhältnis ihrer Fassung (1060 × 560).
+  Figuren, Kanten und Plaketten bleiben an ihrem Platz, statt bei breiten
+  Panels auseinandergezogen zu werden. Der Raum liegt zusätzlich unscharf
+  hinter der Arena, damit kein schwarzer Kasten entsteht.
+- **Bugfix:** Daemon- und Provider-Plakette hatten nie eine Position —
+  `DAEMON`/`PROVIDER` liefern `dx/dy` bzw. `px/py`, die Komponente las `x/y`,
+  also `NaN`. Sie klebten bei 0,0 und wurden am oberen Rand abgeschnitten.
+  Jetzt geklemmt (6–94 % / 14–86 %), sichtbar, mit RPM statt abgeschnittenem
+  Modellnamen (Modell im Titel und in der Kopfzeile).
+- Bühnen-Text: Sans statt Caps-Serif, 13,5 px, zwei Zeilen, 88 Zeichen Breite.
+  Ein Auftragstext ist Lesetext, kein Titel.
+- **Stotternde Bühne behoben.** Der Bühnen-Text stand im Fluss und wuchs mit
+  jeder neuen Zeile: die Bühne fiel von 462 auf 288 px, während niemand etwas
+  tat — im Forum-Tab sichtbar als Zucken. Er ist jetzt eine Karte über der
+  Bühne (`position: absolute`, max. 34 % Höhe, eigener Scroll), die Komposition
+  behält ihre Höhe. Messung: 15 s inklusive Tab-Wechsel, 0 Resize-Ereignisse,
+  konstant 461 px.
+- **Figuren gleiten statt zu springen.** `.pn-node`, `.pn-owner` und
+  `.pn-service` wechseln ihre Position in 28 Stufen über 900 ms (ein
+  Mikroschritt pro Frame), bei `prefers-reduced-motion` ohne Übergang. Die
+  untere Figurenzone ist auf 72 % begrenzt und hält die Sprechzone frei.
+
+**Beleg**
+
+`npm run build:ui` Exit 0; `ui-modules` 25/25; Sichtabnahme im Preview:
+`artifacts/ui-review/54-plates-fixed.png` (Normalzustand) und
+`artifacts/ui-review/56-focus-text.png` (Fokus).
+
+**Nicht belegt**
+
+Kein Klick-Durchlauf der Overlays; die Chromium-Suiten (`responsive`,
+`release-api`) liefen in dieser Runde nicht.

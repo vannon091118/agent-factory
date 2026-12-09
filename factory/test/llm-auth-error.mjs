@@ -44,6 +44,10 @@ try {
       entry.cooldownUntil = 0
       entry.rpm = []
       entry.inflight = 0
+      // Eine 401-Sperre bleibt bis `reloadKeys()` stehen. Ohne diese Zeile
+      // traegt die Ablehnung aus Fall 1 in Fall 4 und 429 endet als
+      // `key_rejected`, obwohl der Key nur limitiert ist.
+      entry.authRejected = null
     }
   }
 

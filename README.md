@@ -108,6 +108,25 @@ gepusht. Konflikte und unklare Datenlöschung werden zur Team-Eskalation;
   <img src="docs/banners/characters/lhytaria.webp" alt="Lhytaria, Edit-Expertin. Präzise Änderungen und Patch-Management." width="100%">
 </p>
 
+## Werk- und Zwischenberichte
+
+Bei jeder Kontextkompression öffnet sich ein Zwischenbericht mit einem kurzen
+Klang und einer blinkenden Meldung. Er zeigt die Verdichtung selbst: Ebene,
+Methode, Byte-Bilanz, Digest, Belege und Grenzen. Kein zweiter Modellaufruf,
+keine erfundene Zusammenfassung. Ein Job-Ende öffnet keinen Bericht
+automatisch; der Abschluss bleibt über das Job-Drawer und das Archiv erreichbar.
+
+Die fünf Hauptagenten haben je eine eigene Stimme, ein eigenes Rollenprofil und
+einen eigenen Aufbau: Shinon ordnet die **Lage** und den nächsten Zug, Vannon
+prüft und liefert auf der **Werkbank**, Lhytaria schneidet und liest im
+**Uhrwerk** nach, Lillith legt den **Einwand** auf den Tisch, Jenova prüft
+**Belege** und Gegenprobe. Rolle, Blick, Ausgabe und die Sätze, die ein Agent
+nicht sagt, stehen im Profil; die Stimme ist fest gebunden. Struktur, Klang und
+ein kurzer Zusatz bleiben wählbar. Fließtext nutzt Serif oder Sans, nie
+Technik-Monospace. Berichte bleiben im Büro als Aushang abrufbar, auch nach
+einem Neustart; bei mehreren gleichzeitigen Kompressionen wartet der nächste
+Bericht in einer Queue. Ein Replay alter Ereignisse öffnet kein Fenster.
+
 ## FAQ
 
 <p align="center">

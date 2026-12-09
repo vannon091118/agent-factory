@@ -3,6 +3,9 @@
 // Score-Ledger und Gewichte liegen in ./scoring/ und werden hier re-exportiert.
 import { all } from './db.mjs'
 import { effectiveEnv } from './env.mjs'
+// `config as storeConfig`: in chooseRoute heisst der Parameter `config` — dort
+// gewinnt bewusst der Aufrufer. Die Datei selbst liest die Projektdatei.
+import { config as storeConfig } from './store.mjs'
 import { activeProviderId, getProvider, isRoutableModel, providerModel, providers, routableModels, routableProvider } from './providers.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
 import { capabilityInputBytes, isVisionModel } from './model-capabilities.mjs'
@@ -57,7 +60,10 @@ export function chooseRoute({
   // Verhalten wieder her; ein Job-Modell pinnt immer.
   const envModel = String(effectiveEnv().FACTORY_MODEL || '').trim()
   const jobModel = String(model || '').trim()
-  const strategy = String(process.env.FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread')
+  // effectiveEnv, nicht process.env: die UI schreibt die Strategie ins Overlay.
+  // Mit process.env allein war der Schreiber wirkungslos, obwohl /api/config
+  // danach den neuen Wert anzeigte — Anzeige und Routing haetten sich getrennt.
+  const strategy = String(effectiveEnv().FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread')
   const pinnedStrategy = strategy === 'pinned'
   const wantedModel = jobModel || (pinnedStrategy ? envModel : '')
   const preferredModelEnv = wantedModel ? '' : envModel
@@ -187,6 +193,53 @@ export function releaseRoute(selection) {
   try {
     selection?.release?.()
   } catch {}
+}
+
+// Der Pool ist keine Zeile, sondern die Summe der Katalogzeilen mit pool=1
+// ueber ALLE Provider. Diese Ansicht macht ihn zum ersten Mal als Ganzes
+// lesbar: vorher zeigte jede Ansicht nur den aktiven Provider, und
+// "provideruebergreifend verteilt" war eine Behauptung ohne Zahl.
+// Gezaehlt wird getrennt: `enabled` ist, was der Router wirklich sieht;
+// `pool` schliesst pausierte (Gewicht 0) und stale Modelle mit ein.
+export function poolView() {
+  const models = []
+  for (const provider of providers().filter((entry) => !entry.retired)) {
+    for (const model of provider.models || []) {
+      if (model.pool !== true) continue
+      models.push({
+        provider: provider.id,
+        providerName: provider.name,
+        model: model.id,
+        weight: Number(model.weight ?? 1),
+        free: Boolean(model.free),
+        pool: true,
+        stale: model.stale === true,
+        enabled: isRoutableModel(model),
+      })
+    }
+  }
+  models.sort((a, b) => a.provider.localeCompare(b.provider) || a.model.localeCompare(b.model))
+  const byProvider = new Map()
+  for (const entry of models) {
+    const row = byProvider.get(entry.provider) || { provider: entry.provider, providerName: entry.providerName, models: 0, enabled: 0, free: 0 }
+    row.models += 1
+    if (entry.enabled) row.enabled += 1
+    if (entry.free) row.free += 1
+    byProvider.set(entry.provider, row)
+  }
+  const perProvider = [...byProvider.values()]
+  return {
+    models,
+    providers: perProvider,
+    totals: {
+      models: models.length,
+      enabled: models.filter((entry) => entry.enabled).length,
+      free: models.filter((entry) => entry.free).length,
+      stale: models.filter((entry) => entry.stale).length,
+      providers: perProvider.length,
+      strategy: String(effectiveEnv().FACTORY_ROUTE_STRATEGY || storeConfig.routeStrategy || 'spread'),
+    },
+  }
 }
 
 // Die oeffentliche Flaeche bleibt an dieser Datei haengen, damit kein Aufrufer

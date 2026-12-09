@@ -55,7 +55,7 @@ process.env.OPENROUTER_BASE_URL = `http://127.0.0.1:${port}/openrouter/v1`
 try {
   const { upsertCatalogModel } = await import('../lib/model-catalog.mjs')
   const { getProvider, providerModel, reloadProviders } = await import('../lib/providers.mjs')
-  const { observe, reloadKeys } = await import('../lib/router.mjs')
+  const { observe, pickKey, reloadKeys, keyCount } = await import('../lib/router.mjs')
   const { chat } = await import('../lib/llm.mjs')
   const { tail } = await import('../lib/trace.mjs')
 
@@ -69,8 +69,13 @@ try {
 
   const agnesRoute = { providerId: 'agnes', model: providerModel(getProvider('agnes'), hosted, undefined, false) }
   const secondRoute = { providerId: 'openrouter', model: providerModel(getProvider('openrouter'), second, undefined, false) }
+  // "Kein Schluessel frei" heisst: alle Schluessel der Route, nicht der erste.
+  // Eine Projekt-`.env` kann einen zweiten Key beisteuern; ein Test, der nur
+  // Index 0 parkt, prueft dann eine andere Lage als seine Behauptung.
   const cooldown = async (provider) => {
-    await observe(provider, 0, { status: 500, ms: 20, limit: 100 })
+    for (let i = 0; i < keyCount(provider); i += 1) {
+      await observe(provider, i, { status: 500, ms: 20, limit: 100 })
+    }
   }
 
   // 1. Zwei Routen, die erste im Cooldown: der Versuch geht weiter, statt zu sterben.
@@ -126,6 +131,46 @@ try {
     bounded = error
   }
   ok('cooldown.bounded', bounded?.code === 'keys_busy' && /gesperrt/.test(String(bounded?.message || '')), JSON.stringify({ code: bounded?.code || null, message: String(bounded?.message || '').slice(0, 80) }))
+
+  // 4. Ein 401 ist eine Sperre, kein 1,5-s-Cooldown. Vorher kam derselbe tote
+  //    Schluessel alle 1,5 s wieder (live am 09.12.2026: 364 Leerlauf-Calls auf
+  //    zwei Keys mit 100 % 401, Body "Invalid JWT serialization").
+  //    Gerechnet wird mit der echten Poolgroesse: eine Projekt-`.env` kann einen
+  //    zweiten Key beisteuern, und die Sperre gilt pro Schluessel.
+  const poolSize = keyCount('agnes')
+  const rejectBody = '{"detail":"Invalid JWT serialization: Missing dot delimiter(s)"}'
+  await observe('agnes', 0, { status: 401, ms: 20, limit: 100, body: rejectBody })
+  const picks = []
+  for (let i = 0; i < poolSize; i += 1) {
+    try { picks.push(await pickKey(100, 'agnes')) } catch { break }
+  }
+  ok('auth.401_blocks_the_key', poolSize > 0 && !picks.includes(0), `picks=${picks.join(',')} von ${poolSize}`)
+
+  // Alle Schluessel abgelehnt: die Ablehnung ist der Fehler (Exit 91), nicht ein
+  // volles Fenster (Exit 3). Der Providertext bleibt erhalten.
+  for (let i = 0; i < poolSize; i += 1) {
+    await observe('agnes', i, { status: 401, ms: 20, limit: 100, body: rejectBody })
+  }
+  let blocked = null
+  try { await pickKey(100, 'agnes') } catch (error) { blocked = error }
+  ok('auth.all_rejected_is_key_rejected',
+    blocked?.code === 'key_rejected' && blocked?.status === 401 && /Invalid JWT/.test(String(blocked?.message || '')),
+    `${blocked?.code} · ${String(blocked?.message || '').slice(0, 60)}`)
+
+  // 5. `reloadKeys` ist der dokumentierte Weg zurueck: ein reparierter Schluessel
+  //    ist nach dem Reload wieder waehlbar.
+  reloadKeys('agnes')
+  let revived = null
+  try { revived = await pickKey(100, 'agnes') } catch (error) { revived = error }
+  ok('auth.reload_revives_the_key', typeof revived === 'number', `pick=${revived}`)
+
+  // 6. 429 bleibt der Limitpfad: kurzer Cooldown, `keys_busy`, keine Sperre.
+  for (let i = 0; i < poolSize; i += 1) {
+    await observe('agnes', i, { status: 429, ms: 20, limit: 100 })
+  }
+  let limited = null
+  try { await pickKey(100, 'agnes') } catch (error) { limited = error }
+  ok('auth.429_stays_keys_busy', limited?.code === 'keys_busy', `${limited?.code} · ${String(limited?.message || '').slice(0, 50)}`)
 } finally {
   const { closeDb } = await import('../lib/db.mjs')
   closeDb()

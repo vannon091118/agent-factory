@@ -83,6 +83,18 @@ function JobDossier({ job, store }) {
   return (
     <>
       <DossierHead role={job.role} owner="" state={String(job.status || job.state)} />
+      {['complete', 'blocked', 'failed', 'cancelled'].includes(String(job.state || job.status)) ? (
+        <div className="job-report-open-row">
+          <button
+            type="button"
+            className="ghost job-report-open"
+            id="job-report-open"
+            onClick={() => store.openJobReport?.(job.id)?.catch?.(() => {})}
+          >
+            Werkbericht öffnen
+          </button>
+        </div>
+      ) : null}
       <div className="kv">
         {rows.map(([k, v]) => (
           <React.Fragment key={k}>

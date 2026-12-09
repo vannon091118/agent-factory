@@ -191,6 +191,16 @@ function riskMeta(branch) {
   return { label: 'leer', state: 'is-muted', level: 1 }
 }
 
+function pullBadge(pull) {
+  if (!pull) return ''
+  if (pull.merged) return '<span class="gh-pill is-muted">PR #' + esc(pull.number) + ' merged</span>'
+  if (pull.state === 'open') {
+    return '<a class="gh-pr-link" href="' + esc(pull.htmlUrl) + '" target="_blank" rel="noopener">PR #' +
+      esc(pull.number) + ' <span aria-hidden="true">↗</span></a>'
+  }
+  return '<span class="gh-pill is-muted">PR #' + esc(pull.number) + ' closed</span>'
+}
+
 function paintOverview(container, data) {
   if (!container) return
   if (!data || !Array.isArray(data.branches)) {
@@ -199,14 +209,16 @@ function paintOverview(container, data) {
   }
   const branches = data.branches
   const pulls = data.pulls || []
+  const openPulls = pulls.filter((pull) => pull.state === 'open')
   const rows = branches.map((branch) => {
     const risk = riskMeta(branch)
     const pull = branch.pull
-      ? '<a class="gh-pr-link" href="' + esc(branch.pull.htmlUrl) + '" target="_blank" rel="noopener">PR #' +
-          esc(branch.pull.number) + ' <span aria-hidden="true">↗</span></a>'
+      ? pullBadge(branch.pull)
       : branch.isBase
         ? '<span class="gh-empty">Baseline</span>'
-        : '<button class="ghost gh-pr" data-branch="' + esc(branch.name) + '" data-base="' + esc(data.baseBranch) + '">PR</button>'
+        : Number(branch.ahead) > 0
+          ? '<button class="ghost gh-pr" data-branch="' + esc(branch.name) + '" data-base="' + esc(data.baseBranch) + '">PR</button>'
+          : '<span class="gh-empty">kein PR</span>'
     return '<div class="gh-branch-row' + (branch.isBase ? ' is-base' : '') + '">' +
       '<div class="gh-branch-main">' +
         '<span class="gh-branch-mark" aria-hidden="true">' + (branch.worktree ? '◉' : '⌁') + '</span>' +
@@ -224,19 +236,21 @@ function paintOverview(container, data) {
       '<div class="gh-row-action">' + pull + '</div>' +
     '</div>'
   }).join('')
-  const pullList = pulls.length
+  const pullList = openPulls.length
     ? '<div class="gh-pull-list"><div class="gh-kicker">Offene Pull Requests</div>' +
-        pulls.map((pull) => '<a class="gh-pull-row" href="' + esc(pull.htmlUrl) + '" target="_blank" rel="noopener">' +
+        openPulls.map((pull) => '<a class="gh-pull-row" href="' + esc(pull.htmlUrl) + '" target="_blank" rel="noopener">' +
           '<span>#' + esc(pull.number) + '</span>' +
           '<b title="' + esc(pull.title) + '">' + esc(pull.title || 'ohne Titel') + '</b>' +
           '<small>' + esc(pull.head) + ' → ' + esc(pull.base) + '</small>' +
           '<span class="gh-pull-open" aria-hidden="true">↗</span>' +
         '</a>').join('') + '</div>'
     : ''
+  const branchLabel = branches.length === 1 ? 'Branch' : 'Branches'
+  const pullLabel = openPulls.length === 1 ? 'offener PR' : 'offene PRs'
   container.innerHTML =
     '<div class="gh-section-head">' +
       '<div>' + kicker('Branches & Pull Requests') +
-        '<strong>' + esc(branches.length) + ' Branch(es) · ' + esc(pulls.length) + ' offene PR(s)</strong></div>' +
+        '<strong>' + esc(branches.length) + ' ' + branchLabel + ' · ' + esc(openPulls.length) + ' ' + pullLabel + '</strong></div>' +
       pill('max ' + esc(data.maxParallel || 3) + ' parallel') +
     '</div>' +
     '<div class="gh-branch-table" role="table" aria-label="Branches">' +
@@ -245,6 +259,15 @@ function paintOverview(container, data) {
       '</div>' +
       (rows || '<p class="gh-empty">Keine Branches.</p>') +
     '</div>' + pullList
+}
+
+const RUN_STATE_LABELS = {
+  planned: 'Geplant', approved: 'Freigegeben', needs_review: 'Prüfung nötig',
+  blocked: 'Blockiert', running: 'Läuft', complete: 'Fertig', partial: 'Teilweise', skipped: 'Übersprungen',
+}
+
+function runStateLabel(state) {
+  return RUN_STATE_LABELS[state] || state || 'Unbekannt'
 }
 
 function planState(state) {
@@ -264,15 +287,21 @@ function paintPlan(container, run) {
     if (start) { start.disabled = true; start.textContent = 'Prüfen & starten' }
     return
   }
+  const blocked = (run.branches || []).some((row) => Number(row.risk_level) >= 4)
   if (start) {
     const closed = ['complete', 'partial', 'blocked', 'running'].includes(run.state)
-    start.disabled = closed
-    start.textContent = closed ? 'Lauf beendet' : run.state === 'approved' ? 'Starten' : 'Prüfen & starten'
+    start.disabled = closed || blocked
+    start.textContent = blocked ? 'Blockiert' : closed ? 'Lauf beendet' : run.state === 'approved' ? 'Starten' : 'Prüfen & starten'
+    start.title = blocked ? 'Stufe 4/5 blockiert. Das Team entscheidet.' : ''
   }
+  const blockedReview = Number(run.review?.level) >= 4
+  const reviewTitle = blockedReview
+    ? 'Teamentscheidung nötig'
+    : run.review?.approved ? 'Modellprüfung freigegeben' : 'Modellprüfung nicht freigegeben'
   const review = run.review && run.review.reason
     ? '<div class="gh-review ' + (run.review.approved ? 'is-ready' : 'is-danger') + '">' +
         '<span class="gh-review-mark" aria-hidden="true">' + (run.review.approved ? '✓' : '!') + '</span>' +
-        '<div><b>Modellprüfung ' + (run.review.approved ? 'freigegeben' : 'nicht freigegeben') + '</b>' +
+        '<div><b>' + esc(reviewTitle) + '</b>' +
           '<span>' + esc(run.review.reason) + '</span></div>' +
       '</div>'
     : '<div class="gh-review is-warn"><span class="gh-review-mark" aria-hidden="true">…</span>' +
@@ -281,7 +310,7 @@ function paintPlan(container, run) {
     const level = Number(row.risk_level) || 0
     return '<div class="gh-plan-row">' +
       '<div class="gh-plan-branch"><b title="' + esc(row.branch) + '">' + esc(row.branch) + '</b>' +
-        '<small>' + esc(row.ahead) + ' ahead · ' + esc(row.changed_files) + ' Datei(en) · ' + esc(row.state) + '</small></div>' +
+        '<small>' + esc(row.ahead) + ' ahead · ' + esc(row.changed_files) + ' Datei(en) · ' + esc(runStateLabel(row.state)) + '</small></div>' +
       '<span class="gh-pill ' + (RISK_CLASSES[level] || 'is-muted') + '">Stufe ' + esc(level) + ' · ' +
         esc(RISK_LABELS[level] || '?') + '</span>' +
       (row.pr_number ? '<span class="gh-pr-link">PR #' + esc(row.pr_number) + '</span>' : '') +
@@ -289,12 +318,29 @@ function paintPlan(container, run) {
   }).join('')
   container.innerHTML =
     '<div class="gh-plan-head">' +
-      '<span class="gh-pill ' + planState(run.state) + '">' + esc(run.state) + '</span>' +
+      '<span class="gh-pill ' + planState(run.state) + '">' + esc(runStateLabel(run.state)) + '</span>' +
       '<span>Basis ' + esc(run.baseBranch) + ' · max ' + esc(run.maxParallel) + ' parallel</span>' +
     '</div>' +
     review +
     '<div class="gh-plan-list">' + rows + '</div>' +
     (run.branches?.length ? '' : '<p class="gh-empty">Keine remote Branches im Plan.</p>')
+}
+
+async function loadPlan(row) {
+  const box = row?.querySelector('.gh-plan-out')
+  if (!box) return
+  try {
+    const data = await api('/api/github/repos/' + encodeURIComponent(row.dataset.id) + '/integration/latest')
+    if (data.run) {
+      row.dataset.runId = data.run.id
+      paintPlan(box, data.run)
+    } else {
+      paintPlan(box, null)
+    }
+  } catch (error) {
+    paintPlan(box, null)
+    showError(error, 'Git-QA-Plan')
+  }
 }
 
 async function loadOverview(row) {
@@ -304,6 +350,7 @@ async function loadOverview(row) {
   try {
     const data = await api('/api/github/repos/' + encodeURIComponent(row.dataset.id) + '/overview')
     paintOverview(box, data)
+    if (!row.dataset.runId) await loadPlan(row)
   } catch (error) {
     box.innerHTML = '<p class="gh-empty">Branch-Daten nicht lesbar.</p>'
     showError(error, 'GitHub-Übersicht')
@@ -478,7 +525,7 @@ export async function wireGithub() {
         })
         paintPlan(row.querySelector('.gh-plan-out'), data.run)
         await loadOverview(row)
-        toast('Git-QA: ' + data.run.state)
+        toast('Git-QA: ' + runStateLabel(data.run.state))
       } else if (event.target.closest('.gh-pr')) {
         const button = event.target.closest('.gh-pr')
         openPrComposer(row, button.dataset.branch || '', button.dataset.base || '', button)

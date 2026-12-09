@@ -18,11 +18,15 @@ export const EXPECTED = {
   releaseApi: 9,
   responsive: 9,
   e2e: 80,
-  models: 62,
+  // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
+  // Strategie-Endpunkt (3), /api/pool (1).
+  models: 70,
   weights: 41,
   fallback: 6,
   keyless: 7,
-  cooldown: 4,
+  // 4 Cooldown-Faelle + 4 Sperr-Faelle (401 blockt, 401 meldet key_rejected,
+  // reloadKeys gibt frei, 429 bleibt keys_busy).
+  cooldown: 8,
   ledger: 11,
   contractAdvance: 8,
   gate: 30,
@@ -69,7 +73,7 @@ export const EXPECTED = {
   graph: 13,
   events: 26,
   uiScheduler: 13,
-  github: 43,
+  github: 44,
   intake: 95,
   releaseLocal: 22,
   contractPlan: 36,
@@ -125,11 +129,11 @@ export const EXPECTED = {
   // Legacy-Team: stabile Identitaet, Modellwechsel, Jobbindung, Retirement-Schutz.
   legacyTeam: 18,
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
-  compression: 14,
+  compression: 16,
   l4Selectors: 12,
   // 08.12.2026: ersetzt die ID-Pruefungen des entfernten Klassikers. Prueft
   // Einstieg, PNG-Manifest, Registry-Vertrag und Shell ohne Panel-Kenntnis.
-  uiModules: 25,
+  uiModules: 35,
   promptPlan: 12,
   routingPolicy: 9,
   routingMatrix: 7,
@@ -151,9 +155,9 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-// 09.12.2026: 14 Gate-Suiten, 86 Tiefen-Teile, 1935 Checks (ohne Docker und
+// 09.12.2026: 14 Gate-Suiten, 86 Tiefen-Teile, 1960 Checks (ohne Docker und
 // Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
-export const REGISTRY_MIN = { gate: 14, deep: 86, nativeSum: 1935 }
+export const REGISTRY_MIN = { gate: 14, deep: 86, nativeSum: 1960 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

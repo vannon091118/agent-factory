@@ -63,6 +63,11 @@ export const fresh = (limit) => ({
   tokens: [],
   inflight: 0,
   cooldownUntil: 0,
+  // 401/403: eine Aussage ueber den Schluessel, nicht ueber ein Zeitfenster.
+  // Ein Cooldown laeuft ab, eine Ablehnung nicht. Der Wert bleibt stehen, bis
+  // `reloadKeys()` die routing-Zeile loescht — das ist der dokumentierte Weg,
+  // einen reparierten Key wieder aufzunehmen.
+  authRejected: null,
   latency: 900,
   ok: 0,
   err: 0,
@@ -90,6 +95,11 @@ export function memory(limit, providerId) {
     if (!Array.isArray(entry.tokens)) entry.tokens = []
     if (!Number.isFinite(entry.inflight)) entry.inflight = 0
     if (!Number.isFinite(entry.learnedLimit) || entry.learnedLimit <= 0) entry.learnedLimit = limit
+    // Alte Zeilen kennen das Feld nicht. Nur ein Objekt mit Zeitstempel ist
+    // eine Ablehnung; alles andere (fehlt, null, kaputt) blockt keinen Key.
+    if (!entry.authRejected || typeof entry.authRejected !== 'object' || !Number.isFinite(Number(entry.authRejected.at))) {
+      entry.authRejected = null
+    }
   }
   return cache
 }
@@ -100,7 +110,9 @@ export const PERSIST_DELAY_MS = 400
 
 function persistedState(entry) {
   // Inflight ist Prozesszustand: eine persistierte Zahl wuerde nach einem
-  // Neustart Slots blockieren, die niemand mehr haelt.
+  // Neustart Slots blockieren, die niemand mehr haelt. `authRejected` gehoert
+  // dagegen in die Zeile: ein Neustart darf einen bekannten toten Key nicht
+  // wieder probieren. Geloescht wird er nur ueber `reloadKeys()`.
   return JSON.stringify({ ...entry, inflight: 0, rpm: entry.rpm, tokens: entry.tokens })
 }
 

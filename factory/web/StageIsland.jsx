@@ -257,7 +257,7 @@ export function StageIsland({ store, stageBridge, stages = [], focus = false, on
               className="ghost"
               id="config"
               type="button"
-              title="Modelle: Provider und Modelle konfigurieren"
+              title="Modelle: Provider, Modelle und Schlüssel konfigurieren"
               onClick={() => store.openConfigDossier(null, 'config').catch((err) => store.showToast('Modelle nicht lesbar: ' + err.message))}
             >
               Modelle

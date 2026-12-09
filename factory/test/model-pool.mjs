@@ -155,7 +155,7 @@ try {
   } = await import('../lib/model-catalog.mjs')
   const { getProvider, modelIsValid, providerModel, reloadProviders } = await import('../lib/providers.mjs')
   const { reloadKeys } = await import('../lib/router.mjs')
-  const { chooseRoute } = await import('../lib/model-router.mjs')
+  const { chooseRoute, poolView } = await import('../lib/model-router.mjs')
 
   const parsed = parseModelPayload({
     data: [
@@ -237,6 +237,19 @@ try {
   delete process.env.FACTORY_MODEL
   ok('pool.env_pin_requires_pool', envPinnedCandidate === null, JSON.stringify({ winner: envPinnedCandidate?.model?.id || null }))
 
+  // (a) config.json ist die zweite Quelle: ohne Env-Wert entscheidet
+  // routeStrategy aus der Projektdatei. Ein Test-Modell aus dem Pool, das NICHT
+  // der Spread-Sieger ist, macht den Unterschied sichtbar statt behauptet.
+  delete process.env.FACTORY_ROUTE_STRATEGY
+  const pinnedTarget = getProvider('agnes').models.find((model) =>
+    model.pool === true && model.id !== 'acme/free-chat' && Number(model.weight) > 0 && model.stale !== true)
+  process.env.FACTORY_MODEL = pinnedTarget?.id || ''
+  const cfgPinned = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: { routeStrategy: 'pinned' } })
+  const cfgSpread = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: { routeStrategy: 'spread' } })
+  delete process.env.FACTORY_MODEL
+  ok('pool.config_strategy_pinned', Boolean(pinnedTarget) && cfgPinned?.model?.id === pinnedTarget.id, JSON.stringify({ target: pinnedTarget?.id || null, winner: cfgPinned?.model?.id || null }))
+  ok('pool.config_strategy_spread', cfgSpread?.model?.id === 'acme/free-chat', cfgSpread?.model?.id || 'kein Sieger')
+
   process.env.FACTORY_MODEL = 'agnes-2.5-flash'
   const preferred = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
   delete process.env.FACTORY_MODEL
@@ -270,6 +283,18 @@ try {
   reloadProviders()
   const selectedPool = chooseRoute({ role: 'editor', providerId: 'lmstudio', contextBytes: 0, config: {} })
   ok('pool.empty_pool_after_selection', selectedPool?.model?.id === 'local/candidate-chat', selectedPool?.model?.id || 'kein Sieger')
+
+  // (d) Der Pool als eine Liste ueber alle Provider. Hier liegen Pool-Zeilen
+  // bei agnes und lmstudio; eine Ansicht, die nur den aktiven Provider kennt,
+  // wuerde eine der beiden Zeilen verschweigen.
+  const crossPool = poolView()
+  const crossProviders = new Set(crossPool.models.map((entry) => entry.provider))
+  ok('pool.view_multi_provider', crossProviders.size >= 2 && crossPool.totals.models === crossPool.models.length && crossPool.totals.providers === crossProviders.size && crossPool.totals.enabled > 0, JSON.stringify({ totals: crossPool.totals, providers: [...crossProviders] }))
+  ok('pool.view_fields', crossPool.models.every((entry) =>
+    typeof entry.provider === 'string' && typeof entry.model === 'string' &&
+    Number.isFinite(entry.weight) && typeof entry.free === 'boolean' &&
+    entry.pool === true && typeof entry.stale === 'boolean' && typeof entry.enabled === 'boolean'),
+  JSON.stringify(crossPool.models[0] || {}))
 
   // S1: Ein Provider mit ausschliesslich pausierten Modellen liefert keine
   // Route. Es gibt keinen zweiten Auswahlpfad mehr, der ihn doch einsetzt.
@@ -319,7 +344,6 @@ try {
     // haelt den Stub auch nach "aktivieren" und ueber den Neustart stabil.
     NVIDIA_BASE_URL: `http://127.0.0.1:${stubPort}/v1`,
     FACTORY_PROVIDER: 'nvidia',
-    FACTORY_ROUTE_STRATEGY: 'spread',
     // Der Scan nimmt jeden Provider mit Key; ohne Agnes-Key bleibt der Stub
     // allein, statt dass ein Schalter die Isolation erledigt.
     AGNES_API_KEY: '',
@@ -336,6 +360,9 @@ try {
   // das Overlay. Der Test will die UI-Semantik pruefen, also muss die Variable
   // wirklich fehlen, nicht leer sein.
   delete daemonEnv.FACTORY_MODEL
+  // Die Strategie muss der Test setzen koennen: ein Prozesswert schlaegt das
+  // Overlay und wuerde den POST wirkungslos machen.
+  delete daemonEnv.FACTORY_ROUTE_STRATEGY
   const startDaemon = () => {
     const child = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
       cwd: ROOT,
@@ -382,6 +409,20 @@ try {
     const templateCandidate = find(fetched.data, TEMPLATE_MODEL)
     ok('pool.http_fetch_template_candidate', templateCandidate?.pool === false && templateCandidate?.enabled === false && templateCandidate?.free === false, JSON.stringify({ pool: templateCandidate?.pool, enabled: templateCandidate?.enabled }))
     ok('pool.http_route_strategy', fetched.data.routeStrategy === 'spread', String(fetched.data.routeStrategy))
+
+    // (b) Eine unbekannte Strategie ist ein Nutzungsfehler, kein stiller Default.
+    const badStrategy = await post('/api/config/strategy', { strategy: 'chaos' })
+    ok('pool.http_strategy_rejects', badStrategy.status === 400 && /Strategie/.test(String(badStrategy.data?.error || '')), JSON.stringify({ status: badStrategy.status, error: badStrategy.data?.error }))
+    // (c) Der Schalter wirkt: Overlay schreiben, /api/config liest ihn zurueck.
+    const pinnedStrategy = await post('/api/config/strategy', { strategy: 'pinned' })
+    const pinnedCfg = await json('/api/config')
+    ok('pool.http_strategy_saved', pinnedStrategy.status === 200 && pinnedStrategy.data.saved === true && pinnedStrategy.data.strategy === 'pinned' && pinnedCfg.data.routeStrategy === 'pinned', JSON.stringify({ status: pinnedStrategy.status, saved: pinnedStrategy.data.saved, strategy: pinnedStrategy.data.strategy, read: pinnedCfg.data.routeStrategy }))
+    const spreadAgain = await post('/api/config/strategy', { strategy: 'spread' })
+    ok('pool.http_strategy_restore', spreadAgain.status === 200 && spreadAgain.data.routeStrategy === 'spread', String(spreadAgain.data.routeStrategy))
+    // Die Pool-Sicht ist eine echte Liste ueber alle Provider, nicht nur der
+    // aktive Provider aus /api/config.
+    const poolApi = await json('/api/pool')
+    ok('pool.http_pool_view', poolApi.status === 200 && Array.isArray(poolApi.data.models) && poolApi.data.totals?.models === poolApi.data.models.length && typeof poolApi.data.totals?.strategy === 'string', JSON.stringify(poolApi.data.totals || {}))
 
     // Die Nutzerauswahl: erst "+ Pool" macht das Modell routbar.
     const pooled = await post('/api/config/models', { provider: 'nvidia', model: 'pool/free-chat', pool: true })

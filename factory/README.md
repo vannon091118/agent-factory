@@ -778,7 +778,11 @@ eigene DB und einen freien Port bekommt; Sperren verhindern Kollisionen
 (`e2e`+`patch-api` teilen eine Temp-Wurzel, `delegation-loop`+`release-api`
 beide Port 7814). Der Volllauf-Messstand steht im
 [Messblock](../docs/audits/testkette/runner-messung.md) bzw. in
-[`metrics.json`](../docs/audits/testkette/metrics.json). Nur der separierte
+[`metrics.json`](../docs/audits/testkette/metrics.json).
+
+<!-- testnumbers:start -->
+**Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+<!-- testnumbers:end --> Nur der separierte
 Block, die Tiefenabnahme, die Containerabnahme und der Gewichts-Benchmark
 dürfen länger als 60 s laufen. Die Docker-Fälle laufen nur mit
 `--docker` bzw. `FACTORY_DOCKER_E2E=1` (`npm run test:docker:all`, wenn Docker da ist)

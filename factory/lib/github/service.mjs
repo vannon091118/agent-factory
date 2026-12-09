@@ -160,9 +160,15 @@ export async function branchOverview(id, { token = connectionToken(), fetchImpl 
   const worktrees = await currentWorktrees(repo)
   let pulls = []
   if (token) {
-    try { pulls = await listPulls(repo.full_name, { token, fetchImpl }) } catch { pulls = [] }
+    // All states: a merged PR is still the history of a branch. The table
+    // prefers the open PR, but must not offer a second PR for a merged head.
+    try { pulls = await listPulls(repo.full_name, { token, fetchImpl, state: 'all' }) } catch { pulls = [] }
   }
-  const pullByHead = new Map(pulls.map((pull) => [pull.head, pull]))
+  const pullByHead = new Map()
+  for (const pull of pulls) {
+    const known = pullByHead.get(pull.head)
+    if (!known || (pull.state === 'open' && known.state !== 'open')) pullByHead.set(pull.head, pull)
+  }
   const rows = []
   for (const entry of [...branches.values()].sort((a, b) => a.name.localeCompare(b.name)).slice(0, 100)) {
     const ref = entry.hasLocal ? entry.name : `origin/${entry.name}`

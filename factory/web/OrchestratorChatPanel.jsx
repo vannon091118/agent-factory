@@ -3,6 +3,7 @@ import { identity } from '/ui/characters.js'
 import { shortTask } from '/ui/graph-geometry.js'
 import { phaseOfJob } from '/ui/l4-phases.js'
 import { Avatar } from './Avatar.jsx'
+import { ReportShelf } from './ReportShelf.jsx'
 import { useStoreSelector } from './useStoreSelector.js'
 import { bumpUnread, composeIntakeText, intakeActionHint, isNearBottom, primaryActionLabel } from './panel-logic.js'
 import { findLiveOrchestrator, LIVE_JOB_STATES } from '/ui/store-selectors.js'
@@ -690,6 +691,8 @@ export function OrchestratorChatPanel({ store }) {
           <i style={{ width: `${Math.max(currentMission ? 10 : 0, missionProgress.pct)}%` }} />
         </div>
       </div>
+
+      <ReportShelf store={store} />
 
       <div className="orch-feed" ref={feedRef} id="orch-feed" onScroll={handleFeedScroll}>
         {globalLoading ? (

@@ -95,7 +95,10 @@ function driftFaults(m) {
         walk(path.join(dir, entry.name), next)
       } else if (entry.name.endsWith('.md') && next !== 'MILESTONES.md') {
         files += 1
-        read(next).split('\n').forEach((line, index) => {
+        // Generierte Bloecke tragen die Messzahlen absichtlich. Sie sind die
+        // Quelle des Blocks, kein handgeschriebener Drift.
+        const body = read(next).replace(/<!-- test(?:numbers|metrics):start -->[\s\S]*?<!-- test(?:numbers|metrics):end -->/g, '')
+        body.split('\n').forEach((line, index) => {
           for (const pattern of patterns) {
             if (line.includes(pattern)) faults.push(`${next}:${index + 1} enthaelt "${pattern}" — aktuelle Zahl gehoert in den Messblock`)
           }

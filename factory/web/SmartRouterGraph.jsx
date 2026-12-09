@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { shallowEqual } from '/ui/store-selectors.js'
 import { buildSmartRouterScene, SR_H, SR_W } from '/ui/smart-router-scene.js'
 import { useStoreSelector } from './useStoreSelector.js'
@@ -9,12 +9,13 @@ function cubicPath(x1, y1, x2, y2) {
 }
 
 export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) {
-  const { routing, recentRoutingEvents, recentEvents, status, qualityTier, reducedMotion } = useStoreSelector(
+  const { routing, recentRoutingEvents, recentEvents, status, qualityTier, reducedMotion, focusKey } = useStoreSelector(
     store,
     store.selectors.routes,
     shallowEqual,
   )
   const [selectedId, setSelectedId] = useState('gate')
+  const [hoveredKeyId, setHoveredKeyId] = useState(null)
 
   const allRoutingEvents = useMemo(() => {
     if (recentRoutingEvents?.length) return recentRoutingEvents
@@ -35,6 +36,11 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
     [sr],
   )
   const selectedNode = allNodes.find((n) => n.id === selectedId) || sr.gateNode
+  const hoveredKey = sr.keyNodes.find((node) => node.id === hoveredKeyId) || null
+
+  useEffect(() => {
+    if (focusKey) setSelectedId('key:' + focusKey)
+  }, [focusKey])
 
   const renderSvg = () => (
     <div className="sr-svg-stage">
@@ -194,8 +200,15 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
           return (
             <g
               key={kn.id}
-              className={`sr-node${selectedNode.id === kn.id ? ' is-selected' : ''}`}
+              className={`sr-node${selectedNode.id === kn.id ? ' is-selected' : ''}${hoveredKeyId === kn.id ? ' is-hovered' : ''}`}
               onClick={() => setSelectedId(kn.id)}
+              onPointerEnter={() => setHoveredKeyId(kn.id)}
+              onPointerLeave={() => setHoveredKeyId(null)}
+              onFocus={() => setHoveredKeyId(kn.id)}
+              onBlur={() => setHoveredKeyId(null)}
+              tabIndex={0}
+              role="button"
+              aria-label={`Schlüssel ${kn.keyId}: ${kn.rpm}/${kn.learnedLimit} RPM, ${kn.latency} ms`}
             >
               <rect
                 x={kn.x - kn.w / 2}
@@ -257,6 +270,20 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
             </text>
           </g>
         )}
+        {hoveredKey ? (
+          <g
+            className="sr-key-preview"
+            transform={`translate(${hoveredKey.x - hoveredKey.w / 2}, ${hoveredKey.y + 36 > SR_H - 92 ? hoveredKey.y - 92 : hoveredKey.y + 36})`}
+            pointerEvents="none"
+            aria-hidden="true"
+          >
+            <rect width={hoveredKey.w} height="82" rx="10" fill="rgba(18, 12, 8, 0.98)" stroke={hoveredKey.color} strokeWidth="1.2" />
+            <text className="sr-key-preview-kicker" x="12" y="17">SCHLÜSSEL · LIVE</text>
+            <text className="sr-key-preview-title" x="12" y="35">{hoveredKey.keyId}</text>
+            <text className="sr-key-preview-sub" x="12" y="51">{`${hoveredKey.rpm}/${hoveredKey.learnedLimit} RPM · ${hoveredKey.latency} ms`}</text>
+            <text className="sr-key-preview-sub" x="12" y="66">{hoveredKey.cooldownMs ? `Ruhezeit ${Math.round(hoveredKey.cooldownMs / 1000)} s` : `Fluss · ${hoveredKey.inflight} im Flug`}</text>
+          </g>
+        ) : null}
       </svg>
     </div>
   )

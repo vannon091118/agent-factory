@@ -1,6 +1,6 @@
 // Eine Ansicht fuer UI/API: Provider, Modell, Base und Key-Zahlen.
 import { activeProvider, providerStatus, allKeyNames } from './providers.mjs'
-import { dataKeyList, envSource, envStatus, envFileLabel } from './env.mjs'
+import { dataKeyList, effectiveEnv, envSource, envStatus, envFileLabel } from './env.mjs'
 import { MAX_PROVIDER_KEYS } from './keys.mjs'
 import { modelConfig, rpmLimitFor } from './router.mjs'
 import { config } from './store.mjs'
@@ -53,7 +53,10 @@ export function configView() {
     model: model.id,
     modelValid: model.valid,
     modelRequested: model.requested,
-    routeStrategy: String(process.env.FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread'),
+    // effectiveEnv statt process.env: der Schalter lebt im Overlay, das die UI
+    // schreibt. Sonst zeigte die Konfiguration 'spread', waehrend der Router
+    // laengst 'pinned' liest — oder umgekehrt.
+    routeStrategy: String(effectiveEnv().FACTORY_ROUTE_STRATEGY || config.routeStrategy || 'spread'),
     expectedLimit: Math.max(0, Number(p.keyCount) || 0) * rpmLimitFor(p.id, 40),
     rpmLimit: rpmLimitFor(p.id, 40),
     baseUrlHost: host,

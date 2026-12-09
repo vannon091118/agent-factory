@@ -1,0 +1,173 @@
+{
+  "generatedAt": "2026-12-09T04:46:04.298Z",
+  "database": "C:\\Users\\vanno\\OneDrive\\Desktop\\Agent factory\\factory\\data\\factory.db",
+  "mode": "read-only",
+  "latency": {
+    "source": "events.type='routing.done' -> data.ms, data.provider, data.modell, data.tokens",
+    "calls": 4874,
+    "p50": 4296,
+    "p90": 24050,
+    "max": 118583,
+    "over20s": 620,
+    "byModel": [
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "calls": 548,
+        "p50": 11806,
+        "p90": 44306,
+        "max": 116348,
+        "over20s": 175,
+        "over20sShare": 31.9,
+        "tokensPerSecond": 2067
+      },
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "calls": 49,
+        "p50": 9676,
+        "p90": 61198,
+        "max": 109390,
+        "over20s": 15,
+        "over20sShare": 30.6,
+        "tokensPerSecond": 1454
+      },
+      {
+        "provider": "agnes",
+        "model": "agnes-2.5-flash",
+        "calls": 1025,
+        "p50": 5850,
+        "p90": 22232,
+        "max": 111154,
+        "over20s": 121,
+        "over20sShare": 11.8,
+        "tokensPerSecond": 3459
+      },
+      {
+        "provider": "openrouter",
+        "model": "nvidia/nemotron-3.5-lightning:free",
+        "calls": 101,
+        "p50": 4851,
+        "p90": 20094,
+        "max": 64252,
+        "over20s": 11,
+        "over20sShare": 10.9,
+        "tokensPerSecond": 4787
+      },
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3-ultra-550b-a55b",
+        "calls": 944,
+        "p50": 4348,
+        "p90": 36569,
+        "max": 118583,
+        "over20s": 193,
+        "over20sShare": 20.4,
+        "tokensPerSecond": 3742
+      },
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "calls": 519,
+        "p50": 3112,
+        "p90": 28330,
+        "max": 84794,
+        "over20s": 75,
+        "over20sShare": 14.5,
+        "tokensPerSecond": 5517
+      },
+      {
+        "provider": "agnes",
+        "model": "agnes-3.0-flash",
+        "calls": 1688,
+        "p50": 2451,
+        "p90": 10921,
+        "max": 80216,
+        "over20s": 30,
+        "over20sShare": 1.8,
+        "tokensPerSecond": 7187
+      }
+    ]
+  },
+  "rotation": {
+    "source": "events.type='routing.rotation' -> data.provider, data.status, data.key; Nenner: events.type='routing.pick'",
+    "total": 448,
+    "picks": 5421,
+    "shareOfPicks": 8.3,
+    "byProvider": {
+      "nvidia": 416,
+      "openrouter": 24,
+      "agnes": 8
+    },
+    "byStatus": {
+      "401": 415,
+      "429": 33
+    },
+    "byKey": {
+      "nvidia#key#2": 139,
+      "nvidia#key#3": 139,
+      "nvidia#key#1": 137,
+      "openrouter#key#0": 24,
+      "agnes#key#1": 5,
+      "agnes#key#0": 3,
+      "nvidia#key#0": 1
+    },
+    "keys401": {
+      "nvidia#key#2": {
+        "rotations401": 139
+      },
+      "nvidia#key#3": {
+        "rotations401": 139
+      },
+      "nvidia#key#1": {
+        "rotations401": 137
+      }
+    }
+  },
+  "steps": {
+    "source": "events.type='routing.pick' -> data.jobId",
+    "jobs": 582,
+    "picks": 5389,
+    "mean": 9.3,
+    "histogram": {
+      "1": 17,
+      "2-3": 114,
+      "4-6": 118,
+      "7-10": 180,
+      "11+": 153
+    }
+  },
+  "vagueness": {
+    "source": "jobs.result, jobs.result_preview gegen /konkret|vage|unklar|praezis|mehrdeutig|unkonkret|nachfrag|clarif|spezifizier/i; Gegenprobe jobs.contract_error, jobs.error",
+    "jobs": 487,
+    "matched": 101,
+    "matchedShare": 20.7,
+    "inErrorFields": 0,
+    "inErrorFieldsShare": 0
+  },
+  "acceptance": {
+    "source": "jobs.acceptance, jobs.role, jobs.parent_id; missions.acceptance",
+    "jobs": {
+      "total": 487,
+      "withAcceptance": 0
+    },
+    "manager": {
+      "roles": [
+        "orchestrator",
+        "department-manager",
+        "team-lead"
+      ],
+      "total": 146,
+      "withAcceptance": 0
+    },
+    "child": {
+      "total": 448,
+      "withAcceptance": 0
+    },
+    "missions": {
+      "total": 19,
+      "withAcceptance": 0
+    }
+  },
+  "notes": []
+}

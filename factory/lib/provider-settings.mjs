@@ -19,6 +19,34 @@ import { badRequest as bad, conflict } from './domain/errors.mjs'
 const VALUE_RE = /^[A-Za-z0-9._:/+=,-]{8,4096}$/
 let keyTestRunning = false
 
+// Zwei Strategien, mehr nicht. `spread` nutzt den Pool aller Provider,
+// `pinned` haelt FACTORY_MODEL im aktiven Provider. Eine dritte Variante waere
+// eine Behauptung ohne Routing-Pfad; deshalb wird sie abgelehnt, nicht geduldet.
+export const ROUTE_STRATEGIES = Object.freeze(['spread', 'pinned'])
+
+// Der Schalter war bisher nur lesbar: model-router und config-view lasen ihn,
+// geschrieben hat ihn niemand. Die UI konnte den provideruebergreifenden Pool
+// damit nicht wirklich umschalten.
+export async function setRouteStrategy(body = {}) {
+  const strategy = String(body.strategy || '').trim().toLowerCase()
+  if (!ROUTE_STRATEGIES.includes(strategy)) {
+    throw bad(`Router-Strategie unbekannt: ${strategy || '(leer)'} — erlaubt: ${ROUTE_STRATEGIES.join(', ')}`)
+  }
+  writeEnvValue('FACTORY_ROUTE_STRATEGY', strategy)
+  reloadProviders()
+  await trace('config.route_strategy', { strategy })
+  const view = configView()
+  // Ein gesetzter Prozesswert gewinnt gegen das Overlay. Das ist dieselbe
+  // Shell-Semantik wie bei FACTORY_PROVIDER; sie wird benannt, nicht versteckt.
+  const processValue = String(process.env.FACTORY_ROUTE_STRATEGY || '')
+  return {
+    ...view,
+    saved: true,
+    strategy: view.routeStrategy,
+    blocked: Boolean(processValue) && processValue !== strategy,
+  }
+}
+
 async function discoverLocalModel(provider) {
   const base = modelConfig(undefined, provider.id).baseUrl
   if (!base) throw bad(`${provider.name}: Base-URL fehlt`)

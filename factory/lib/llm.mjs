@@ -378,7 +378,16 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     // Klassifikation, kein zweites Exit-Mapping.
     const rule = classifyStatus(status)
     if (rule.kind === 'auth' || rule.kind === 'limit') {
-      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, park: rule.park })
+      // Der Providertext geht mit in den Key-Zustand: ohne ihn nennt `pickKey`
+      // beim naechsten Mal nur "HTTP 401" und nicht "Invalid JWT". Ein Limit
+      // hat keinen Keytext — dort bleibt es leer.
+      await observe(route.providerId, keyIndex, {
+        status,
+        ms: Date.now() - started,
+        limit: limitRpm,
+        park: rule.park,
+        body: rule.kind === 'limit' ? '' : rawBody.slice(0, 300),
+      })
       failedAttempt(route, status, started)
       // Den Providertext sichern: er ist die einzige Auskunft, die ein toter
       // Key hergibt. 429 hat keinen Keytext — dort bleibt es beim Limitpfad.

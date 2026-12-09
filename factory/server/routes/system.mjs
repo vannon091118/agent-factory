@@ -8,18 +8,19 @@ import { stream, tail, trace } from '../../lib/trace.mjs'
 import { routingSnapshot } from '../../lib/router.mjs'
 import { envSource } from '../../lib/env.mjs'
 import { activeProviderId, providerStatus } from '../../lib/providers.mjs'
-import { modelScores } from '../../lib/model-router.mjs'
+import { modelScores, poolView } from '../../lib/model-router.mjs'
 import { createSession, getSession, listSessions } from '../../lib/session-repo.mjs'
 import { capabilitySnapshot, refreshCapabilityMetadata } from '../../lib/capability-store.mjs'
 import { configView } from '../../lib/config-view.mjs'
 import { browseWorkspaceDirectories, listWorkspaces, registerWorkspace, removeWorkspace } from '../../lib/workspaces.mjs'
 import {
-  addKey, deleteKey, fetchProviderModels, removeKeyAt, removeProviderModel, saveKey, saveProviderModel, setProvider, testProviderKey,
+  addKey, deleteKey, fetchProviderModels, removeKeyAt, removeProviderModel, saveKey, saveProviderModel, setProvider, setRouteStrategy, testProviderKey,
 } from '../../lib/provider-settings.mjs'
 import { progressionSnapshot } from '../../lib/progression.mjs'
 import { recentSkillActivations } from '../../lib/skills.mjs'
 import { guildSnapshot, setGuildSelection } from '../../lib/guild.mjs'
 import { relationSnapshot } from '../../lib/relation.mjs'
+import { compressionReport } from '../../lib/context-compression.mjs'
 import { clampCount } from '../../shared/domain.mjs'
 
 export async function systemRoutes({ req, res, url, route }) {
@@ -161,6 +162,16 @@ export async function systemRoutes({ req, res, url, route }) {
     return true
   }
 
+  // Zwischenbericht an genau der Kompression, nicht am Job-Ende. Die
+  // Buchhaltung bleibt die eine Quelle; die UI rendert daraus den Aushang.
+  const compressionRoute = route.match(/^\/api\/compressions\/([^/]+)$/)
+  if (compressionRoute && req.method === 'GET') {
+    const found = compressionReport(decodeURIComponent(compressionRoute[1]))
+    if (!found) throw Object.assign(new Error('Kompression unbekannt'), { code: 'not_found', feld: 'compressionId' })
+    json(res, 200, found)
+    return true
+  }
+
   if (route === '/api/events' && req.method === 'GET') {
     const headerSince = Number(req.headers['last-event-id'] || 0) || 0
     const querySince = Number(url.searchParams.get('since') || 0) || 0
@@ -267,6 +278,23 @@ export async function systemRoutes({ req, res, url, route }) {
     const removed = removeWorkspace(decodeURIComponent(workspaceDrop[1]))
     await trace('workspace.remove', { id: removed.id })
     json(res, 200, removed)
+    return true
+  }
+
+  // Router-Strategie: spread (Pool aller Provider) oder pinned (FACTORY_MODEL).
+  // Hier am Ende, damit die Zeilenanker der bestehenden Routen in
+  // docs/ARCHITEKTUR.md nicht umziehen: eine neue Route ist kein Umzug.
+  if (route === '/api/config/strategy' && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await setRouteStrategy(await bodyOf(req)))
+    return true
+  }
+
+  // Der provideruebergreifende Pool als eine Liste. Die Konfiguration zeigt
+  // immer nur den aktiven Provider; ohne diese Sicht ist "spread" nicht
+  // nachpruefbar, sondern nur behauptet.
+  if (route === '/api/pool' && req.method === 'GET') {
+    json(res, 200, poolView())
     return true
   }
 

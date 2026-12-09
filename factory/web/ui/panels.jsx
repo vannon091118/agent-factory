@@ -8,11 +8,11 @@ import { MissionPanel } from '../MissionPanel.jsx'
 import { BoardPanel } from '../BoardPanel.jsx'
 import { LedgerPanel } from '../LedgerPanel.jsx'
 import { TracePanel } from '../TracePanel.jsx'
-import { RoutesPanel } from '../RoutesPanel.jsx'
 import { DockComposer } from '../DockComposer.jsx'
 import { DrawerHost } from '../DrawerHost.jsx'
 import { ReleaseModal } from '../ReleaseModal.jsx'
 import { LevelPopup } from '../LevelPopup.jsx'
+import { JobReportPopup } from '../JobReportPopup.jsx'
 import { GuildLevelPopup } from '../GuildLevelPopup.jsx'
 import { SmartRouterGraph } from '../SmartRouterGraph.jsx'
 import { SwarmStage } from './stage/SwarmStage.jsx'
@@ -84,13 +84,6 @@ export function createUi() {
     mount: ({ store, stageBridge }) => <TracePanel store={store} stageBridge={stageBridge} />,
   })
   ui.add('monitor', {
-    id: 'routes',
-    label: 'Schlüssel',
-    order: 30,
-    anchor: 'p-routes',
-    mount: ({ store }) => <RoutesPanel store={store} />,
-  })
-  ui.add('monitor', {
     id: 'sessions',
     label: 'Sessions',
     order: 40,
@@ -115,6 +108,7 @@ export function createUi() {
   ui.add('overlay', { id: 'release', order: 20, mount: ({ store }) => <ReleaseModal store={store} /> })
   ui.add('overlay', { id: 'level', order: 30, mount: ({ store }) => <LevelPopup store={store} /> })
   ui.add('overlay', { id: 'guild-level', order: 40, mount: ({ store }) => <GuildLevelPopup store={store} /> })
+  ui.add('overlay', { id: 'report', order: 45, mount: ({ store }) => <JobReportPopup store={store} /> })
   ui.add('overlay', { id: 'toast', order: 50, mount: ({ store }) => <ToastBar store={store} /> })
 
   return ui

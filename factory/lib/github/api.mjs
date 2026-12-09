@@ -62,6 +62,7 @@ function cleanPull(pull) {
     number: Number(pull?.number) || 0,
     title: String(pull?.title || ''),
     state: String(pull?.state || ''),
+    merged: Boolean(pull?.merged_at),
     draft: Boolean(pull?.draft),
     htmlUrl: String(pull?.html_url || ''),
     head: String(pull?.head?.ref || ''),

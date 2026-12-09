@@ -230,6 +230,8 @@ ok('qa.plan_conflict_risk', plan.branches.some((row) => row.branch === 'feature/
   JSON.stringify(plan.branches.map((row) => [row.branch, row.riskLevel])))
 
 const run = await integration.createIntegrationRun(repo.id, { fetchImpl: pullFetch })
+ok('qa.latest_run', integration.latestIntegrationRun(repo.id)?.id === run.id,
+  `latest=${integration.latestIntegrationRun(repo.id)?.id || '—'}`)
 let trustError = ''
 try { await integration.startIntegrationRun(run.id, { fetchImpl: pullFetch }) } catch (error) { trustError = error.code }
 ok('qa.trust_gate', trustError === 'github_trust_required' && run.state === 'planned', `code=${trustError}, state=${run.state}`)

@@ -18,6 +18,61 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+<!-- testnumbers:start -->
+**Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+<!-- testnumbers:end -->
+
+## 0.0.12 — 2026-12-09 — Werk- und Zwischenberichte; fünf Rollenprofile
+
+**Der Anlass**
+
+Ein Job endete mit Status und Ergebnis, aber ohne lesbaren Abschluss im Büro.
+Die vorhandene Oberfläche zeigte Daten, keine Haltung: derselbe Bericht für
+jeden Agenten, ein manueller Ton-Regler und Fließtext, der zu technisch wirkte.
+
+**Was gebaut ist**
+
+- **Zwischenbericht an jeder Kompression:** `compression.applied` öffnet den
+  Bericht. `factory/ui/job-report.js` baut ihn deterministisch aus
+  `context_compressions.detail.digest`, Evidenz, Grenzen und Laufzeit; kein
+  zweiter LLM-Aufruf. Das Popup zeigt Ebene, Methode, Byte-Bilanz und den
+  Digest mit erhaltenen Zeilen. `job.end` öffnet keinen Bericht automatisch;
+  der Abschluss bleibt über das Job-Drawer und das Archiv abrufbar.
+- **Fünf Rollenprofile statt eines Reglers:** Shinon (`orchestrator`) ordnet
+  als Lageplan, Vannon (`main`) prüft und liefert als Werkbank, Lhytaria
+  (`editor`) schneidet und liest als Uhrwerk nach, Lillith (`evil-twin`)
+  zweifelt als rote Revision, Jenova (`crosscheck`) prüft als Prüfblatt. Jedes
+  Profil nennt Rolle, Blick, Ausgabe und Sätze, die es nicht sagt; Porträts
+  kommen aus dem Kern-Cast. Layout, Papier, Reihenfolge und Schwerpunkt sind
+  unterschiedlich; die Stimme ist fest, Struktur, Klang und Notiz bleiben
+  wählbar. Fließtext nutzt Serif oder Sans, kein Mono.
+- **Queue und Büro-Ablage:** Gleichzeitige Zwischenberichte warten in einer
+  Queue. Nur frische SSE-Ereignisse öffnen automatisch; Replay öffnet nichts.
+  Berichte liegen lokal unter `factory.jobReports.v1` und bleiben als
+  Shelf-Karten im Büro abrufbar. Alte Einträge bleiben lesbar.
+- **Schlüssel und Routing:** Der separate Schlüssel-Tab ist entfallen. Die
+  Schlüsselverwaltung liegt im Drawer „Modelle & Schlüssel“, der Strom zeigt
+  Key-Miniaturen, und die Routing-Bühne öffnet beim Hover die Key-Vorschau.
+  Taste `5` wechselt auf die Routing-Bühne; der ungenutzte `RoutesPanel` ist aus
+  der Navigation entfernt.
+- **Key-Ablehnung statt Warteschleife:** Ein 401 oder 403 parkt den Schlüssel
+  mit dem Providertext. Der nächste Aufruf nennt den Grund statt `HTTP 401`;
+  erst `reloadKeys()` gibt ihn wieder frei. Die Routing-Strategie kommt aus dem
+  Overlay, damit Anzeige und Router denselben Wert lesen.
+- **Latenz-Audit:** `factory/tools/latency-audit.mjs` liest die Live-DB
+  read-only und schreibt `artifacts/latency-audit.json` sowie `.md` mit
+  Provider-Mittelwerten, Ausreißern und verschwendeten Calls.
+
+**Geprüft**
+
+- `node factory/test/ui-modules.mjs`: 35/35, darunter fünf kanonische
+  Rollenprofile, der Zwischenbericht bei jeder Kompression und ein eigener
+  Typografie-Check (kein Mono im Bericht).
+- `node factory/test/context-compression.mjs`: 16/16, darunter die Form des
+  Zwischenberichts aus `compressionReport`.
+- `npm run build:ui`: grün, 680,06 kB.
+- `npm test`: 408/408, `npm run test:docs` grün.
+
 ## 0.0.11 — 2026-12-09 — GitHub-Branches, PRs und optionale Git-QA; Kontextkompression
 
 **Der Anlass**
@@ -77,7 +132,7 @@ Verdichtung nachvollziehbar gespeichert wurde.
 
 **Geprüft**
 
-- `factory/test/github-connector.mjs`: 43/43 (OAuth, gh-Status,
+- `factory/test/github-connector.mjs`: 44/44 (OAuth, gh-Status,
   Branch-Übersicht, Konflikt, PR-Request, Trust-Gate, Planwellen,
   Modellprüfung vor Stufe 3 und ein State-Guard gegen den zweiten Push).
 - `factory/test/intake.mjs`: 95/95 (Vorfilter, Runtime-Git, Chat-Guard,
@@ -89,7 +144,7 @@ Verdichtung nachvollziehbar gespeichert wurde.
 - `factory/test/routing-policy.mjs`: Warmstart-Prior geprüft.
 - `factory/test/docs-architektur.mjs`, `docs-kanon.mjs` und `docs-metrics.mjs`
   grün.
-- Registry-Floor auf Ist: 14 Gate-Suiten, 86 Tiefen-Teile, 1935 Checks. Die
+- Registry-Floor auf Ist: 14 Gate-Suiten, 86 Tiefen-Teile, 1936 Checks. Die
   Summe wird auf Gleichheit geprueft; eine gestrichene Suite oder ein gesenkter
   Sollwert wird rot.
 - `npm run build:ui`, `test:l4`, `test:guild`, `test:identities` grün.
@@ -235,52 +290,3 @@ die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
   dafür war die 28-s-Grenze kurzzeitig hochgesetzt und danach zurückgenommen.
   Im Normalbetrieb erscheint ein Effekt nur innerhalb von 28 s nach der
   Aktivierung.
-
-## 0.0.10m — 2026-12-08 — Bühne zuerst: Fokus, Arena, ehrliche Plaketten
-
-**Der Anlass**
-
-Die Bühne war das größte Panel, aber nicht das wichtigste: zwei Seitenleisten,
-sechs Kennzahlen und vier HUD-Karten teilten sich die Aufmerksamkeit mit ihr.
-Im ersten Fokus-Versuch zeigte sich der eigentliche Fehler: dieselben
-Prozentpositionen auf einer 1400-px-Fläche ergaben ein leeres Wohnzimmer mit
-Briefmarken, und der Bühnen-Text wuchs zum Plakat.
-
-**Was gebaut ist**
-
-- Fokus-Modus (`F` oder der Knopf im Bühnenkopf): Register und Monitor treten
-  aus dem Raster, die Bühne füllt die Breite, die Kopfzeile behält Marke,
-  Wartend, Im Werk und Rufe. `Esc` verlässt den Fokus. Übergang 260 ms,
-  abgeschaltet bei `prefers-reduced-motion`.
-- `.pn-arena`: Die Bühne hält das Verhältnis ihrer Fassung (1060 × 560).
-  Figuren, Kanten und Plaketten bleiben an ihrem Platz, statt bei breiten
-  Panels auseinandergezogen zu werden. Der Raum liegt zusätzlich unscharf
-  hinter der Arena, damit kein schwarzer Kasten entsteht.
-- **Bugfix:** Daemon- und Provider-Plakette hatten nie eine Position —
-  `DAEMON`/`PROVIDER` liefern `dx/dy` bzw. `px/py`, die Komponente las `x/y`,
-  also `NaN`. Sie klebten bei 0,0 und wurden am oberen Rand abgeschnitten.
-  Jetzt geklemmt (6–94 % / 14–86 %), sichtbar, mit RPM statt abgeschnittenem
-  Modellnamen (Modell im Titel und in der Kopfzeile).
-- Bühnen-Text: Sans statt Caps-Serif, 13,5 px, zwei Zeilen, 88 Zeichen Breite.
-  Ein Auftragstext ist Lesetext, kein Titel.
-- **Stotternde Bühne behoben.** Der Bühnen-Text stand im Fluss und wuchs mit
-  jeder neuen Zeile: die Bühne fiel von 462 auf 288 px, während niemand etwas
-  tat — im Forum-Tab sichtbar als Zucken. Er ist jetzt eine Karte über der
-  Bühne (`position: absolute`, max. 34 % Höhe, eigener Scroll), die Komposition
-  behält ihre Höhe. Messung: 15 s inklusive Tab-Wechsel, 0 Resize-Ereignisse,
-  konstant 461 px.
-- **Figuren gleiten statt zu springen.** `.pn-node`, `.pn-owner` und
-  `.pn-service` wechseln ihre Position in 28 Stufen über 900 ms (ein
-  Mikroschritt pro Frame), bei `prefers-reduced-motion` ohne Übergang. Die
-  untere Figurenzone ist auf 72 % begrenzt und hält die Sprechzone frei.
-
-**Beleg**
-
-`npm run build:ui` Exit 0; `ui-modules` 25/25; Sichtabnahme im Preview:
-`artifacts/ui-review/54-plates-fixed.png` (Normalzustand) und
-`artifacts/ui-review/56-focus-text.png` (Fokus).
-
-**Nicht belegt**
-
-Kein Klick-Durchlauf der Overlays; die Chromium-Suiten (`responsive`,
-`release-api`) liefen in dieser Runde nicht.

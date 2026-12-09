@@ -59,6 +59,7 @@ export function buildSelectors() {
     recentEvents: s.recentEvents || [],
     status: s.status,
     stageView: s.stageView || 'swarm',
+    focusKey: s.focusKey || null,
     qualityTier: s.qualityTier,
     reducedMotion: s.reducedMotion,
   }),
@@ -92,6 +93,8 @@ export function buildSelectors() {
     stageView: s.stageView || 'swarm',
   }),
   drawer: (s) => s.drawer,
+  report: (s) => s.report,
+  reportArchive: (s) => s.reportArchive || [],
   release: (s) => s.release,
   toast: (s) => s.toast,
   }

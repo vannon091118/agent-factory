@@ -7,6 +7,17 @@ import { normalizeSnapshot, diffSnapshots } from '/ui/l4-projection.js'
 import { deriveTeamSlots } from '/ui/l4-team.js'
 import { findLiveOrchestrator } from '/ui/store-selectors.js'
 import { resolveIdleDialog } from '/ui/idle-dialog.js'
+import {
+  MAX_REPORT_ARCHIVE,
+  agentProfileFor,
+  normalizeReportSettings,
+  reportArchiveFromStorage,
+  reportSettingsFromStorage,
+  reportStatusLabel,
+  reportStatusTone,
+  reportSummary,
+  reportTitle,
+} from '/ui/job-report.js'
 
 // Re-Exporte binden lokal nichts. Die beiden Namen werden im Closure-Koerper
 // benutzt (uiMode-Zeile 25, pushEvent-Filter, Trace-Filter) und brauchen daher
@@ -38,6 +49,11 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   let lastSpark = 0
   let toastTimer = null
   let toastSeq = 0
+  let reportRequestSeq = 0
+  const reportedReportKeys = new Set()
+  const reportStorage = (() => {
+    try { return env?.localStorage || null } catch { return null }
+  })()
 
   let state = {
     uiMode: resolveUiMode(env),
@@ -97,6 +113,18 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       returnToId: null,
     },
     toast: { message: '', visible: false, seq: 0 },
+    report: {
+      open: false,
+      loading: false,
+      error: null,
+      job: null,
+      kind: 'job',
+      id: null,
+      queue: [],
+      returnToId: null,
+      settings: reportSettingsFromStorage(reportStorage),
+    },
+    reportArchive: reportArchiveFromStorage(reportStorage),
     optimisticChat: [],
     intakePreview: null,
     activeRailTab: 'chat',
@@ -683,11 +711,22 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       patch.routing = nextRouting
       patch.recentRoutingEvents = [nextRouting.lastEvent, ...(state.recentRoutingEvents || [])].slice(0, 24)
     }
-    if (!statusTouched && !progTouched && !routingTouched) return state
+    // Ein Zwischenbericht gehoert an die Kompression, nicht an das Job-Ende.
+    // Replay ist Anzeige, keine neue Handlung; `reportedReportKeys` verhindert
+    // doppelte Fenster, wenn dasselbe Ereignis erneut zugestellt wird.
+    const compressionId = ev.compressionId || payload.compressionId || null
+    const maybeReportCompression = () => {
+      if (!ev.replay && type === 'compression.applied' && compressionId) requestInterimReport(compressionId)
+    }
+    if (!statusTouched && !progTouched && !routingTouched) {
+      maybeReportCompression()
+      return state
+    }
     if (statusTouched || progTouched) {
       patch.teamSlots = deriveTeamSlots(nextStatus, state.board, nextProg)
     }
     setState(patch)
+    maybeReportCompression()
     return state
   }
 
@@ -977,7 +1016,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   }
 
   const setMonitorTab = (subTab) => {
-    const next = ['ledger', 'trace', 'routes', 'sessions'].includes(subTab) ? subTab : 'ledger'
+    const next = ['ledger', 'trace', 'sessions'].includes(subTab) ? subTab : 'ledger'
     setState({ activeRailTab: 'monitor', activeMonitorTab: next })
     return next
   }
@@ -1148,6 +1187,166 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       focusKey: job.key || null,
       drawer: { open: true, kind: 'job', title: job.role + ' · ' + job.id.slice(-10), payload: job, returnToId },
     })
+  }
+
+  const persistReportArchive = (entries) => {
+    try { reportStorage?.setItem?.('factory.jobReports.v1', JSON.stringify(entries)) } catch {}
+  }
+
+  const reportSnapshot = (job) => {
+    const copy = { ...(job || {}) }
+    if (typeof copy.result === 'string') copy.result = copy.result.slice(0, 6000)
+    if (typeof copy.resultPreview === 'string') copy.resultPreview = copy.resultPreview.slice(0, 3000)
+    return copy
+  }
+
+  const reportEntryKey = (entry) => `${entry.kind || 'job'}:${entry.id}`
+  const normalizeReportEntry = (entry) => typeof entry === 'string'
+    ? { kind: 'job', id: entry }
+    : { kind: entry?.kind === 'compression' ? 'compression' : 'job', id: String(entry?.id || '') }
+
+  const rememberReport = (job) => {
+    const isCompression = Boolean(job?.compression)
+    const profile = agentProfileFor(job?.role)
+    const entry = {
+      id: isCompression ? `compression:${job.compression.id}` : String(job?.id || ''),
+      kind: isCompression ? 'compression' : 'job',
+      reportId: isCompression ? job.compression.id : job?.id || '',
+      title: isCompression ? `Zwischenbericht · ${job.compression.levelLabel || 'Verdichtung'}` : reportTitle(job),
+      role: job?.role || 'agent',
+      portraitRole: profile.portraitRole || job?.role || 'agent',
+      profileId: profile.id,
+      agentName: profile.name,
+      aspect: profile.aspect,
+      layout: profile.layout,
+      levelLabel: isCompression ? job.compression.levelLabel || '' : '',
+      statusLabel: isCompression ? 'Zwischenstand' : reportStatusLabel(job),
+      statusTone: isCompression ? 'info' : reportStatusTone(job),
+      summary: isCompression ? job.compression.summary || reportSummary(job) : reportSummary(job),
+      model: job?.model || '',
+      finishedAt: job?.finishedAt || null,
+      createdAt: job?.createdAt || null,
+      job: reportSnapshot(job),
+    }
+    const next = [entry, ...(state.reportArchive || []).filter((row) => row.id !== entry.id)]
+      .slice(0, MAX_REPORT_ARCHIVE)
+    persistReportArchive(next)
+    return next
+  }
+
+  const loadReport = async (input, returnToId = null) => {
+    const entry = normalizeReportEntry(input)
+    if (!entry.id) return null
+    const seq = ++reportRequestSeq
+    setState({
+      report: {
+        ...state.report,
+        open: true,
+        loading: true,
+        error: null,
+        job: null,
+        kind: entry.kind,
+        id: entry.id,
+        returnToId: returnToId || null,
+      },
+    })
+    try {
+      const job = entry.kind === 'compression'
+        ? await apiFn('/api/compressions/' + encodeURIComponent(entry.id))
+        : await apiFn('/api/jobs/' + encodeURIComponent(entry.id))
+      if (seq !== reportRequestSeq) return state
+      const kind = job?.compression ? 'compression' : 'job'
+      const archive = rememberReport(job)
+      setState({
+        report: { ...state.report, open: true, loading: false, job, error: null, kind, id: kind === 'compression' ? job.compression.id : job.id },
+        reportArchive: archive,
+      })
+      return job
+    } catch (error) {
+      if (seq !== reportRequestSeq) return null
+      setState({
+        report: {
+          ...state.report,
+          open: true,
+          loading: false,
+          job: null,
+          error: `${entry.kind === 'compression' ? 'Zwischenbericht' : 'Bericht'} nicht lesbar: ${error.message}`,
+        },
+      })
+      return null
+    }
+  }
+
+  const openJobReport = (id, returnToId = null) => {
+    if (!id) return null
+    return loadReport({ kind: 'job', id: String(id) }, returnToId)
+  }
+
+  const openInterimReport = (id, returnToId = null) => {
+    if (!id) return null
+    return loadReport({ kind: 'compression', id: String(id) }, returnToId)
+  }
+
+  // Automatischer Weg: kein Bericht darf verloren gehen, wenn zwei
+  // Kompressionen gleichzeitig eintreffen. Der naechste wartet in der Schlange.
+  const enqueueReport = (input) => {
+    const entry = normalizeReportEntry(input)
+    if (!entry.id) return null
+    const key = reportEntryKey(entry)
+    if (reportedReportKeys.has(key)) return null
+    reportedReportKeys.add(key)
+    if (state.report.open) {
+      if (state.report.kind === entry.kind && String(state.report.id) === String(entry.id)) return null
+      const queue = (state.report.queue || []).map(normalizeReportEntry)
+      if (!queue.some((row) => reportEntryKey(row) === key)) {
+        setState({ report: { ...state.report, queue: [...queue, entry] } })
+      }
+      return null
+    }
+    return loadReport(entry)
+  }
+
+  const requestJobReport = (id) => enqueueReport({ kind: 'job', id })
+  const requestInterimReport = (id) => enqueueReport({ kind: 'compression', id })
+
+  const closeJobReport = () => {
+    const queue = (state.report.queue || []).map(normalizeReportEntry)
+    if (queue.length) {
+      const [next, ...rest] = queue
+      setState({ report: { ...state.report, queue: rest, job: null, loading: true, error: null, kind: next.kind, id: next.id } })
+      void loadReport(next)
+      return
+    }
+    setState({
+      report: { ...state.report, open: false, loading: false, job: null, error: null, kind: 'job', id: null, returnToId: null },
+    })
+  }
+
+  const openArchivedReport = (id) => {
+    const entry = (state.reportArchive || []).find((row) => row.id === id)
+    if (!entry?.job) { showToast('Bericht nicht gefunden'); return null }
+    reportRequestSeq += 1
+    const kind = entry.kind || (entry.job.compression ? 'compression' : 'job')
+    setState({
+      report: {
+        ...state.report,
+        open: true,
+        loading: false,
+        error: null,
+        job: entry.job,
+        kind,
+        id: entry.reportId || entry.id,
+        returnToId: null,
+      },
+    })
+    return entry.job
+  }
+
+  const setReportSettings = (patch = {}) => {
+    const settings = normalizeReportSettings({ ...state.report.settings, ...patch })
+    try { reportStorage?.setItem?.('factory.jobReportSettings.v1', JSON.stringify(settings)) } catch {}
+    setState({ report: { ...state.report, settings } })
+    return settings
   }
 
   const openAgentDossier = async (id, returnToId = null) => {
@@ -1504,6 +1703,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     previewIntake,
     closeDrawer,
     openJobDossier,
+    openJobReport,
+    requestJobReport,
+    openInterimReport,
+    requestInterimReport,
+    closeJobReport,
+    openArchivedReport,
+    setReportSettings,
     openAgentDossier,
     fuseAgentSkills,
     toggleAgentAutoFuse,

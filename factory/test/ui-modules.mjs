@@ -133,7 +133,7 @@ const railIds = [...panels.matchAll(/ui\.add\('rail',\s*\{\s*id: '([a-z-]+)'/g)]
 const monitorIds = [...panels.matchAll(/ui\.add\('monitor',\s*\{\s*id: '([a-z-]+)'/g)].map((match) => match[1])
 ok('ui.registry_covers_store_tabs',
   ['chat', 'mission', 'monitor'].every((id) => railIds.includes(id)) &&
-  ['ledger', 'trace', 'routes', 'sessions'].every((id) => monitorIds.includes(id)),
+  ['ledger', 'trace', 'sessions'].every((id) => monitorIds.includes(id)),
   `rail=${railIds.join(',')} · monitor=${monitorIds.join(',')}`)
 const stages = [...panels.matchAll(/ui\.add\('stage',\s*\{\s*id: '([a-z-]+)'/g)].map((match) => match[1])
 ok('ui.registry_covers_stage_views', ['swarm', 'router'].every((id) => stages.includes(id)), stages.join(','))
@@ -159,6 +159,83 @@ ok('ui.stage_has_no_second_renderer',
 const { POOL } = await import('../ui/cast.js')
 const missingFaces = POOL.filter((id) => !exists(`factory/ui/agent-${id}.png`) || !exists(`factory/ui/agent-${id}-cut.png`))
 ok('ui.portraits_complete', missingFaces.length === 0, missingFaces.join(', ') || `${POOL.length} IDs`)
+
+// --- 9. Werkbericht: Ton, Struktur und saubere Prosa -------------------
+const { AGENT_REPORT_PROFILES, MAIN_REPORT_PROFILES, agentProfileFor, buildJobReport, normalizeReportSettings } = await import('../ui/job-report.js')
+const reportFixture = {
+  id: 'job-report-test', role: 'editor', state: 'complete', status: 'complete', exit: 0,
+  task: 'Die Datei factory/lib/status.mjs prüfen', model: 'test/model',
+  createdAt: '2026-12-09T10:00:00.000Z', finishedAt: '2026-12-09T10:02:30.000Z',
+  contract: {
+    role: 'editor', status: 'complete', summary: 'Die Datei ist geprüft und die Ausgabe stimmt.',
+    evidence: ['factory/lib/status.mjs:1'], acceptance: 'Die Ausgabe stimmt.',
+    board: { checked: ['orchestrator'], knownIssues: [] },
+  },
+  usage: { prompt_tokens: 120, completion_tokens: 30 },
+}
+const report = buildJobReport(reportFixture, { tone: 'sachlich', structure: 'chronik', note: 'Kurz an das Team.' })
+ok('ui.report_has_tone_and_structure',
+  report.settings.tone === 'knapp' && report.sections.some((section) => section.id === 'auftrag') &&
+  report.sections.some((section) => section.id === 'belege') && report.sections.some((section) => section.id === 'notiz'),
+  report.sections.map((section) => section.id).join(','))
+ok('ui.report_has_five_agent_profiles',
+  MAIN_REPORT_PROFILES.length === 5 &&
+  new Set(MAIN_REPORT_PROFILES.map((profile) => profile.layout)).size === 5 &&
+  new Set(MAIN_REPORT_PROFILES.map((profile) => profile.aspect)).size === 5 &&
+  ['orchestrator', 'main', 'editor', 'evil-twin', 'crosscheck'].every((role) => AGENT_REPORT_PROFILES[role]),
+  MAIN_REPORT_PROFILES.map((profile) => `${profile.name}:${profile.layout}`).join(' · '))
+const canonical = { orchestrator: 'Shinon', main: 'Vannon', editor: 'Lhytaria', 'evil-twin': 'Lillith', crosscheck: 'Jenova' }
+ok('ui.report_profiles_are_canonical',
+  MAIN_REPORT_PROFILES.every((profile) => canonical[profile.id] === profile.name) &&
+  MAIN_REPORT_PROFILES.every((profile) => profile.roleTitle && profile.perspective && String(profile.portraitRole || '').startsWith('legacy-')) &&
+  MAIN_REPORT_PROFILES.every((profile) => Array.isArray(profile.outputs) && profile.outputs.length >= 3 && Array.isArray(profile.neverSay) && profile.neverSay.length >= 1) &&
+  AGENT_REPORT_PROFILES['legacy-shinon'] === undefined && agentProfileFor('legacy-lhytaria').id === 'editor',
+  MAIN_REPORT_PROFILES.map((profile) => `${profile.name}:${profile.roleTitle}:${profile.portraitRole}`).join(' · '))
+const roleReports = ['orchestrator', 'main', 'editor', 'evil-twin', 'crosscheck'].map((role) => buildJobReport({ ...reportFixture, id: 'job-' + role, role }, { structure: 'bulletin' }))
+ok('ui.report_voice_follows_the_agent',
+  roleReports.every((entry) => entry.settings.tone === entry.profile.tone && entry.lead.includes(entry.name)) &&
+  report.name === 'Lhytaria' && report.profileId === 'editor' && report.lead.includes('Lhytaria'),
+  roleReports.map((entry) => `${entry.name}:${entry.voice}`).join(' · '))
+ok('ui.report_layouts_are_distinct',
+  roleReports.every((entry) => entry.layout === entry.profile.layout && entry.sections.some((section) => section.id.startsWith('fokus-'))),
+  roleReports.map((entry) => `${entry.name}:${entry.layout}:${entry.sections.map((section) => section.id).join('/')}`).join(' · '))
+const reportPopup = read('factory/web/JobReportPopup.jsx')
+ok('ui.report_typography_not_technical',
+  !/var\(--mono\)|monospace|font-mono/i.test(reportPopup) &&
+  themeL4.includes('.jr-window.is-layout-uhrwerk .jr-section p') &&
+  themeL4.includes('font-family: var(--serif)') &&
+  themeL4.includes('.jr-window.is-layout-pruefblatt .jr-hero h2'),
+  'Fließtext in Serif/Sans, kein Mono im Bericht')
+const interimReport = buildJobReport({
+  ...reportFixture, id: 'job-interim-test', role: 'main', state: 'running', status: 'running', exit: null,
+  compression: {
+    id: 'compression-test', level: 'agent', levelLabel: 'Agent', method: 'evidence-sieve',
+    beforeBytes: 2400, afterBytes: 900, savedBytes: 1500, reason: 'turn_round',
+    digest: '[KONTEXT VERDICHTET · Agent · evidence-sieve]\n3 ältere Nachrichten zusammengefasst.\nBelege und Entscheidungen:\n- factory/lib/status.mjs:1\n- exit 0',
+    evidence: ['factory/lib/status.mjs:1'], summary: 'Der Kontext wurde für die nächste Runde verdichtet.',
+  },
+}, { structure: 'chronik' })
+ok('ui.interim_report_at_every_compression',
+  interimReport.kind === 'compression' && interimReport.compressionId === 'compression-test' &&
+  interimReport.sections.some((section) => section.id === 'verlauf' && section.body.includes('\n')) &&
+  interimReport.sections.some((section) => section.id === 'fokus-main') &&
+  interimReport.statusLabel.includes('Zwischenstand') && interimReport.stamp === 'Zwischenstand' &&
+  buildJobReport(interimReport.job, { structure: 'bulletin' }).sections.some((section) => section.id === 'verlauf'),
+  interimReport.sections.map((section) => section.id).join(','))
+const vannonBlocked = buildJobReport({
+  ...reportFixture, role: 'main', state: 'blocked', status: 'blocked', exit: 1,
+  contract: { ...reportFixture.contract, acceptance: '' },
+})
+ok('ui.vannon_stamp_follows_acceptance',
+  vannonBlocked.stamp === 'Nicht abgenommen',
+  `blockiert:${vannonBlocked.stamp}`)
+ok('ui.report_writes_clean_sentences',
+  /\.$/.test(report.lead) && /\.$/.test(report.quote) && !report.lead.includes('CONTRACT') && !report.lead.includes('{'),
+  report.lead.slice(0, 90))
+ok('ui.report_normalizes_settings',
+  normalizeReportSettings({ tone: 'unbekannt', structure: 'auch-neu', note: '  zu   lang  ' }).tone === 'sachlich' &&
+  normalizeReportSettings({ note: '  zu   lang  ' }).note === 'zu lang',
+  'Fallback sachlich, Notiz normalisiert')
 
 if (failed) {
   console.log(`UI-Struktur rot: ${failed} von ${checks} FAIL`)

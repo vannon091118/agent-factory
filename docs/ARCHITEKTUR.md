@@ -7,7 +7,7 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 Zählbasis: 131 Module unter `factory/lib/**` (DFS über alle relativen
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 25 UI-Module unter `factory/ui/*.js`
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -29,18 +29,18 @@ nur flache Dateinamen — `factory/server/static.mjs:52`:
 UI-Module flach in `factory/ui/`** (`store.js`, `l4-scene.js`, `cast.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
 
-Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:25`, `/api/runs`
-`factory/server/routes/system.mjs:36`, `/api/status`
-`factory/server/routes/system.mjs:41`, `/api/workspaces` (GET) und die
+Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:27`, `/api/runs`
+`factory/server/routes/system.mjs:38`, `/api/status`
+`factory/server/routes/system.mjs:43`, `/api/workspaces` (GET) und die
 Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
-`DELETE /api/workspaces/:id` `factory/server/routes/system.mjs:50`,
+`DELETE /api/workspaces/:id` `factory/server/routes/system.mjs:52`,
 `/api/agents` `factory/server/routes/agents.mjs:19`/`:24`, `/api/patches`
 `factory/server/routes/flow.mjs:376`, `/api/routing`
-`factory/server/routes/system.mjs:64`, `/api/model-scores`
-`factory/server/routes/system.mjs:69`, `/api/capabilities`
-`factory/server/routes/system.mjs:84`, `/api/sessions`
-`factory/server/routes/system.mjs:97`, `/api/guild`
-`factory/server/routes/system.mjs:110`; Intake (Lane-Wahl)
+`factory/server/routes/system.mjs:65`, `/api/model-scores`
+`factory/server/routes/system.mjs:70`, `/api/capabilities`
+`factory/server/routes/system.mjs:85`, `/api/sessions`
+`factory/server/routes/system.mjs:98`, `/api/guild`
+`factory/server/routes/system.mjs:112`; Intake (Lane-Wahl)
 `factory/server/routes/agents.mjs:181`; GitHub-Konnektor ab
 `factory/server/routes/github.mjs:31`; L4-Build unter `/ui-dist/*` ab
 `factory/server/static.mjs:81`. Geschützte Lese-Routen inklusive
@@ -63,9 +63,10 @@ war leer.
 | `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
 | `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
 
-Stand 08.12.2026 hat `factory/ui/store.js` 1529 Zeilen. Die 1135 in der Tabelle
+Stand 09.12.2026 hat `factory/ui/store.js` 1735 Zeilen. Die 1135 in der Tabelle
 sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
-kommt aus Session-Chat, Intake-Vorschau und Scope-Filter.
+kommt aus Session-Chat, Intake-Vorschau, Scope-Filter und der lokalen
+Werkbericht-Ablage.
 
 **Der UI-Schnitt hat im ersten Anlauf die Standardseite lahmgelegt.** `store.js`
 re-exportierte `resolveUiMode` und `visibleEvent` und benutzte beide im
@@ -152,11 +153,11 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
 | P0-Metriken | `lib/routing/metrics.mjs` | `routingMetrics`, 72 Zeilen |
-| Key-Wahl + 429/Cooldown | `lib/router.mjs` | `rpmLimitFor:107`, `providerCapacity:127`, `pickKey:179`, `observe:236` |
+| Key-Wahl + 429/Cooldown | `lib/router.mjs` | `rpmLimitFor:111`, `providerCapacity:133`, `pickKey:187`, `observe:264` |
 | Gewichte (Vektor) | `lib/routing-policy.mjs` | `DEFAULT_WEIGHTS`, `SCOPE_WEIGHTS`, `resolveWeights`, `rankCandidates` |
 | Gewichts-Override aus `meta` | `lib/scoring/weights.mjs` | `weightsFor` einziger Export |
 | Modell-Scores (EWMA) | `lib/scoring/ledger.mjs` | `recordModelOutcome`, `loadScores`, `modelScores` |
-| Routenwahl | `lib/model-router.mjs` | `chooseRoute`, 196 Zeilen |
+| Routenwahl | `lib/model-router.mjs` | `chooseRoute`, `poolView`, 249 Zeilen |
 | Tool-Schemata | `lib/tools/defs.mjs` | `TOOL_DEFS`, `toolDefsFor` |
 | Tool-Ausführung + Pfad-Guards | `lib/tools.mjs` | `execTool`, `assertWritableReal` |
 | Werkzeugfreigaben (Factory_tool) | `lib/factory-tool.mjs` | `requestPermission`/`decidePermission`, dauerhafte Grants an Session + Workspace + `commandKey`, Contract-Anträge mit Nutzerentscheidung; Terminal nur nach Freigabe, Publish bleibt im Release-Service |
@@ -192,6 +193,40 @@ wenn weder Capability noch Provider einen Wert liefern, gilt der Fallback 40.
 `routingSnapshot` liefert daraus `rpmLimit`, `expectedLimit = Key-Anzahl ×
 rpmLimit`, `endpoint`, `freeSlots` und den Vision-Pool. Die UI rechnet diese
 Werte nicht nach: Topbar, Routing-Buehne und RoutesPanel lesen den Snapshot.
+
+### Werk- und Zwischenberichte an jeder Kompression (09.12.2026)
+
+Jede Kontextkompression erzeugt einen Zwischenbericht, ohne einen zweiten
+Modellaufruf. `factory/ui/job-report.js` liest `compression.detail.digest`,
+Evidenz, Byte-Bilanz und Laufzeit und baut daraus Prosa, Fakten und Abschnitte.
+Der Store triggert nur bei frischen `compression.applied`-Ereignissen; ein
+Replay öffnet kein Fenster. `job.end` öffnet keinen Bericht automatisch, der
+Abschlussbericht bleibt über Job-Drawer und Archiv erreichbar. Treffen mehrere
+Kompressionen gleichzeitig ein, wartet die nächste in einer Queue. Berichte
+werden lokal unter `factory.jobReports.v1` abgelegt und bleiben als
+Shelf-Karten im Büro sichtbar. Die Buchhaltung bleibt in
+`context_compressions`; `GET /api/compressions/:id` liefert dieselbe Zeile als
+Bericht, statt ein zweites HTML-Duplikat zu erzeugen.
+
+Die fünf Hauptagenten schreiben nicht mit derselben Stimme. Das Profil kommt
+aus `AGENT_REPORT_PROFILES`, ist an die Rolle gebunden und nennt Rolle, Blick,
+Ausgabe und Sätze, die der Agent nicht sagt:
+
+| Rolle | Figur | Aufbau | Schwerpunkt | Ausgabe |
+|---|---|---|---|---|
+| `orchestrator` | Shinon · Die Orchestratorin | Lageplan | Lage und Entscheidung | Ziel, Scope, Abdeckung, Batches, Risiken, Abnahme |
+| `main` | Vannon · System-Maintainer | Werkbank | Vertrag und Werkbank | Fehlerbild, Ursache, Auswirkung, Freigabe, Issue-Meldung |
+| `editor` | Lhytaria · Die Edit-Expertin | Uhrwerk | Änderung und Nachprüfung | Änderung, Grund, Nachprüfung, Teststatus, Übergabe |
+| `evil-twin` | Lillith · Evil Twin / Porsa | Rote Revision | Risiko und Gegenbeleg | Gegenposition, Annahmen, Gegenbelege, billigster Test, Urteil |
+| `crosscheck` | Jenova · Der Crosschecker | Prüfblatt | Beleg und Gegenprobe | Befund, Widersprüche, Lücken, Risiken, nächste Klärung |
+
+Die Stimme ist kein Regler: der verantwortliche Agent gibt den Ton vor. Der
+Leser wählt weiterhin Struktur (Kurzbericht, Chronik, Bulletin), Klang und
+einen kurzen Zusatz. Die Layouts unterscheiden sich in Reihenfolge, Papier,
+Akzent und Aufhänger, nicht nur in der Farbe. Fließtext bleibt Serif oder
+Sans; Monospace bleibt den technischen Trace-Ansichten vorbehalten. Popup und
+Archiv liegen in `factory/web/JobReportPopup.jsx` und
+`factory/web/ReportShelf.jsx`.
 
 ### Git-QA und Eskalationsstufen
 
@@ -366,7 +401,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    Live-Outjob-Pfad mit echtem Modellaufruf bewusst nicht geprüft wird.
 5. **Flache UI-Dateinamen.** `factory/server/static.mjs:52`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
-6. **429-/P2-Doktrin.** `router.mjs:24/40/51/65/80/107/129/181/238`:
+6. **429-/P2-Doktrin.** `router.mjs:31/41/52/66/81/111/133/187/264`:
    Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,
    `providerCapacity`, `pickKey`, `observe`. `failures === 0` plus
    Fallback-Trace, Modell-Limit, inflight pro Key und RPM-Override sind
@@ -385,7 +420,7 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 
 | Code | Bedeutung | Erzeuger |
 |---|---|---|
-| 3 | Kapazität: kein Schlüssel, alle gesperrt | `router.mjs:184` (`no_key`), `:204/:230` (`keys_busy`) |
+| 3 | Kapazität: kein Schlüssel, alle gesperrt | `router.mjs:190` (`no_key`), `:210/:256` (`keys_busy`) |
 | 93 | Kontextbudget gesprengt | `orchestrator.mjs` `context_overflow` |
 | 94 | Route erschöpft, kein routbarer Kandidat | `orchestrator.mjs` `no_pool_model` |
 | 95 | Contract ungültig | `orchestrator.mjs` `contractError`; gezählt von `job-ledger.mjs:30`, `metrics.mjs:20` |

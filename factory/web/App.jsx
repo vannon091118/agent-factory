@@ -74,8 +74,8 @@ export function App({ store, stageBridge }) {
         store.setMonitorTab('trace')
         requestAnimationFrame(() => document.getElementById('p-trace')?.scrollIntoView({ block: 'start' }))
       } else if (e.key === '5') {
-        store.setMonitorTab('routes')
-        requestAnimationFrame(() => document.getElementById('p-routes')?.scrollIntoView({ block: 'start' }))
+        store.setStageView?.('router')
+        requestAnimationFrame(() => document.getElementById('p-net')?.scrollIntoView({ block: 'start' }))
       }
     }
     const onResize = () => syncDockHeight()

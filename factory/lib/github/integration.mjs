@@ -138,14 +138,23 @@ export async function reviewIntegrationRun(id, { reviewFn = modelReview } = {}) 
   }
   const risks = runRow.branches.map((row) => Number(row.risk_level) || 0)
   const maxRisk = risks.length ? Math.max(...risks) : 0
-  if (maxRisk >= 5) {
-    escalateBlocked(runRow)
-    run('UPDATE github_integration_runs SET state = ?, updated_at = ? WHERE id = ?', 'blocked', nowIso(), id)
-    return getIntegrationRun(id)
-  }
   if (maxRisk >= 4) {
     escalateBlocked(runRow)
-    run('UPDATE github_integration_runs SET state = ?, updated_at = ? WHERE id = ?', 'needs_review', nowIso(), id)
+    const branches = runRow.branches.filter((row) => Number(row.risk_level) >= 4).map((row) => row.branch)
+    const level = maxRisk >= 5 ? 5 : 4
+    const review = {
+      approved: false,
+      reason: level >= 5
+        ? 'Stufe 5: Datenverlust und Konflikt sind zusammen nicht eindeutig. Das Team muss die Richtung entscheiden.'
+        : 'Stufe 4: Merge, Force oder Loeschen ist nicht automatisch erlaubt. Das Team muss die Aktion freigeben.',
+      risks: branches.map((branch) => 'blocked:' + branch),
+      level,
+    }
+    run(
+      'UPDATE github_integration_runs SET state = ?, review = ?, reviewed_at = ?, updated_at = ? WHERE id = ?',
+      level >= 5 ? 'blocked' : 'needs_review',
+      JSON.stringify(review).slice(0, 20000), nowIso(), nowIso(), id,
+    )
     return getIntegrationRun(id)
   }
   let review = { approved: true, reason: 'Stufen 0-2 sind lokal und ohne Push', risks: [] }
@@ -172,18 +181,19 @@ export async function reviewIntegrationRun(id, { reviewFn = modelReview } = {}) 
 
 function branchRow(runId, branch, plan) {
   const risk = riskForBranch(branch)
-  const state = risk >= 5 ? 'blocked' : risk === 2 ? 'needs_team' : risk >= 4 ? 'needs_review' : 'planned'
+  const ahead = Number(branch.ahead) || 0
+  const state = risk >= 5 ? 'blocked' : risk === 2 ? 'needs_team' : risk >= 4 ? 'needs_review' : ahead === 0 ? 'skipped' : 'planned'
   return {
     runId,
     branch: branch.name,
     head: branch.head || '',
-    ahead: Number(branch.ahead) || 0,
+    ahead,
     behind: Number(branch.behind) || 0,
     changedFiles: Number(branch.changedFiles) || 0,
     deletedFiles: Number(branch.deletedFiles) || 0,
     conflict: branch.conflict ? 1 : 0,
     riskLevel: risk,
-    action: risk >= 4 ? 'block' : branch.conflict ? 'conflict-review' : 'rebase+pr',
+    action: risk >= 4 ? 'block' : branch.conflict ? 'conflict-review' : ahead === 0 ? 'skip' : 'rebase+pr',
     state,
     prNumber: null,
     error: '',
@@ -198,7 +208,7 @@ export async function buildIntegrationPlan(repoId, { maxParallel = 3, token, fet
   const overview = await branchOverview(repoId, { token, fetchImpl })
   // Local-only branches cannot be rebased from origin/<branch>. They stay in
   // the overview, but the pipeline plan only contains remote material.
-  const candidates = overview.branches.filter((branch) => !branch.isBase && branch.hasRemote)
+  const candidates = overview.branches.filter((branch) => !branch.isBase && branch.hasRemote && Number(branch.ahead) > 0)
   const planned = candidates.map((branch) => branchRow('', branch, 'plan'))
   // Clean work first, then conflicts. The order is deterministic: repository
   // owners can read it, and the push sequence is not a side effect of SQL.
@@ -240,7 +250,12 @@ export async function createIntegrationRun(repoId, { maxParallel = 3, token, fet
       )
     }
   })
-  return getIntegrationRun(id)
+  const created = getIntegrationRun(id)
+  // Stufe 4/5 braucht keine Modellroute: die Entscheidung ist bereits klar
+  // blockiert. Das Verdikt wird sofort gespeichert, damit die UI den Grund
+  // zeigt, statt „Prüfung steht aus“ neben einem toten Startknopf zu stellen.
+  if (plan.branches.some((row) => row.riskLevel >= 4)) return reviewIntegrationRun(id)
+  return created
 }
 
 function mapRun(row) {
@@ -264,6 +279,14 @@ function mapRun(row) {
 
 export function getIntegrationRun(id) {
   return mapRun(get('SELECT * FROM github_integration_runs WHERE id = ?', String(id || '')))
+}
+
+export function latestIntegrationRun(repoId) {
+  const row = get(
+    'SELECT * FROM github_integration_runs WHERE repo_id = ? ORDER BY created_at DESC, id DESC LIMIT 1',
+    String(repoId || ''),
+  )
+  return mapRun(row)
 }
 
 async function git(args, cwd, { allowFailure = false, timeoutMs = 120000 } = {}) {
@@ -293,6 +316,9 @@ function setBranch(runId, branch, patch) {
 }
 
 async function prepareBranch({ run, repo, branch, token, fetchImpl }) {
+  if (Number(branch.ahead) <= 0) {
+    return { branch: branch.branch, state: 'skipped', error: 'Keine Commits gegen die Basis' }
+  }
   if (branch.risk_level >= 4) {
     return { branch: branch.branch, state: 'needs_review', error: 'Merge/Force/Loeschen ist nicht automatisch erlaubt' }
   }
@@ -378,7 +404,7 @@ export async function startIntegrationRun(id, { token, fetchImpl, reviewFn = mod
         error: String(result.error || '').slice(0, 1000),
         ...(result.prNumber ? { pr_number: result.prNumber } : {}),
       })
-      if (result.state !== 'complete') failed += 1
+      if (!['complete', 'skipped'].includes(result.state)) failed += 1
       return result
     }))
     await trace('github.qa.wave', { runId: runRow.id, wave, results: results.filter(Boolean) })

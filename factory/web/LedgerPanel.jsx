@@ -81,7 +81,7 @@ export function LedgerPanel({ store }) {
         }}
       />
       <div className="hints">
-        <b>1</b> Netz · <b>c</b> Chat · <b>2</b> Vorgänge · <b>3</b> Forum · <b>4</b> Strom · <b>5</b> Schlüssel · <b>/</b> Auftrag · <b>p</b> Pause · <b>r</b> Neu
+        <b>1</b> Netz · <b>c</b> Chat · <b>2</b> Vorgänge · <b>3</b> Forum · <b>4</b> Strom · <b>5</b> Routing · <b>/</b> Auftrag · <b>p</b> Pause · <b>r</b> Neu
       </div>
     </section>
   )

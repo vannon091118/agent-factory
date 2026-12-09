@@ -77,6 +77,8 @@ factory/test/.cancel-ledger/
 .freebuff/
 factory/kompression/
 factory/ui/Target_version/
+artifacts/ui-review/tmp/
+artifacts/ui-review/guild-src/
 
 # Generierte Audit-Logs: Laufzeit, kein Quellstand.
 docs/audits/testkette/*.log

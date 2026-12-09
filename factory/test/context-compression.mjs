@@ -12,7 +12,7 @@ const { all, get, closeDb } = await import('../lib/db.mjs')
 const { createSession, deleteSession } = await import('../lib/session-repo.mjs')
 const {
   compressionStatus, setCompressionEnabled, compressMessages,
-  appendSessionReport, sessionReportHtml, compressionStats,
+  appendSessionReport, sessionReportHtml, compressionStats, compressionReport,
 } = await import('../lib/context-compression.mjs')
 
 const checks = []
@@ -51,6 +51,9 @@ check('compression.method', Boolean(row?.method) && row.level === 'agent', JSON.
 check('compression.evidence_kept', /factory\/lib\/llm\.mjs/.test(row?.result || '') && /context overflow/.test(row?.result || ''), String(row?.result || '').slice(0, 1200))
 check('compression.digest', messages.some((m) => /KONTEXT VERDICHTET/.test(String(m.content || ''))), 'digest missing')
 check('compression.status_1', compressionStatus(session.id).status === 1, 'status not enabled')
+const interim = compressionReport(row.id)
+check('compression.report_shape', Boolean(interim?.compression?.id === row.id && interim.compression.evidence.length && interim.compression.digest && interim.summary), JSON.stringify(interim?.compression || null).slice(0, 500))
+check('compression.report_unknown', compressionReport('gibt-es-nicht') === null, 'unknown compression must be null')
 
 const report = appendSessionReport({
   sessionId: session.id,

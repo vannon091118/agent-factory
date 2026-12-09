@@ -12,7 +12,7 @@ import {
   branchOverview, connectRepo, connectedRepos, createPullRequest, listWorktrees,
   addWorktree, removeWorktree, removeRepoFiles, syncRepo,
 } from '../../lib/github/service.mjs'
-import { createIntegrationRun, getIntegrationRun, reviewIntegrationRun, startIntegrationRun, trustRepo } from '../../lib/github/integration.mjs'
+import { createIntegrationRun, getIntegrationRun, latestIntegrationRun, reviewIntegrationRun, startIntegrationRun, trustRepo } from '../../lib/github/integration.mjs'
 
 // Mini-Seite fuer den OAuth-Redirect. Zwei kontrollierte Strings, aber der
 // Fehlertext kann von GitHub kommen — deshalb wird escaped.
@@ -147,6 +147,12 @@ export async function githubRoutes({ req, res, url, route }) {
   if (githubTrust && req.method === 'POST') {
     const body = await bodyOf(req)
     json(res, 200, { repo: trustRepo(decodeURIComponent(githubTrust[1]), body.trusted === true) })
+    return true
+  }
+
+  const githubLatestRun = route.match(/^\/api\/github\/repos\/([^/]+)\/integration\/latest$/)
+  if (githubLatestRun && req.method === 'GET') {
+    json(res, 200, { run: latestIntegrationRun(decodeURIComponent(githubLatestRun[1])) })
     return true
   }
 

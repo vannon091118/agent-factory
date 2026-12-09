@@ -246,6 +246,11 @@ export async function compressMessages(messages, {
       droppedMessages: compacted.old.length,
       evidenceLines: evidenceFrom(compacted.old).length,
       originalMessages,
+      // Der Zwischenbericht ist der Verdichtungs-Digest plus die Belege, die
+      // im Kontext bleiben. Er wird nicht aus dem Modell neu erzeugt: genau
+      // diese Zeilen sind der Stand, den der naechste Schritt sieht.
+      digest: compacted.digest || '',
+      evidence: evidenceFrom(compacted.old),
       status: 1,
     },
     result: resultText,
@@ -323,6 +328,71 @@ export function compressionStats(sessionId) {
     byMethod[row.method] = (byMethod[row.method] || 0) + 1
   }
   return { total: rows.length, savedBytes, byLevel, byMethod }
+}
+
+// Ein Zwischenbericht ist kein zweiter Job-Bericht. Er beschreibt genau den
+// Punkt, an dem alter Kontext zusammengefuehrt wurde: Ebene, Methode, Belege,
+// Grenzen und der Digest, mit dem der naechste Schritt weiterarbeitet.
+// Die Zeile bleibt in `context_compressions`; ein eigenes HTML-Duplikat waere
+// eine zweite Wahrheit und wuerde bei jeder Verdichtung weiter wachsen.
+export function compressionReport(id) {
+  const compressionId = String(id || '').trim()
+  if (!compressionId) return null
+  const row = get('SELECT * FROM context_compressions WHERE id = ?', compressionId)
+  if (!row) return null
+  const job = row.job_id ? get('SELECT * FROM jobs WHERE id = ?', row.job_id) : null
+  const agent = row.agent_id ? get('SELECT * FROM agents WHERE id = ?', row.agent_id) : null
+  let detail = {}
+  try { detail = JSON.parse(row.detail || '{}') || {} } catch { detail = {} }
+  const spec = COMPRESSION_LEVELS[row.level] || null
+  const levelLabel = spec?.label || String(row.level || 'Zwischenstand')
+  const digest = String(detail.digest || '')
+  const digestLines = digest.split(/\r?\n/).map(cleanLine).filter(Boolean)
+  const digestSummary = digestLines.find((line) =>
+    !line.startsWith('[') && !line.startsWith('-') && !line.startsWith('Die vollständigen')) || ''
+  const droppedMessages = Number(detail.droppedMessages || 0)
+  const evidence = Array.isArray(detail.evidence)
+    ? detail.evidence.map((line) => clipped(line, 260)).filter(Boolean).slice(0, 8)
+    : digestLines.filter((line) => line.startsWith('- ')).map((line) => clipped(line.slice(2), 260)).slice(0, 8)
+  const summary = clipped(
+    digestSummary || (droppedMessages
+      ? `${droppedMessages} ältere Nachricht(en) wurden für die nächste Runde zusammengeführt.`
+      : `${Number(row.before_bytes) || 0} B Kontext wurden auf ${Number(row.after_bytes) || 0} B verdichtet.`),
+    520,
+  )
+  const role = job?.role || agent?.role || 'agent'
+  return {
+    id: job?.id || `compression-${row.id}`,
+    compressionId: row.id,
+    role,
+    sessionId: row.session_id,
+    agentId: row.agent_id || agent?.id || null,
+    state: job?.state || 'running',
+    status: 'running',
+    task: job?.task || `Zwischenbericht bei ${levelLabel}`,
+    summary,
+    model: job?.model || '',
+    provider: job?.provider || '',
+    createdAt: row.created_at,
+    finishedAt: row.created_at,
+    compression: {
+      id: row.id,
+      level: row.level,
+      levelLabel,
+      method: row.method,
+      reason: row.reason || '',
+      beforeBytes: Number(row.before_bytes) || 0,
+      afterBytes: Number(row.after_bytes) || 0,
+      savedBytes: Number(row.saved_bytes) || 0,
+      budgetBytes: Number(detail.budgetBytes) || 0,
+      keptRecent: Number(detail.keptRecent) || 0,
+      droppedMessages,
+      digest,
+      evidence,
+      summary,
+      createdAt: row.created_at,
+    },
+  }
 }
 
 // ---------------------------------------------------------------------------

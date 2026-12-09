@@ -170,7 +170,7 @@ export function DockComposer({ store, onDockMeasure }) {
         <a href="#p-ledger" onClick={() => store.setMonitorTab('ledger')}>Vorgänge</a>
         <a href="#p-board" onClick={() => store.setRailTab('mission')}>Forum</a>
         <a href="#p-trace" onClick={() => store.setMonitorTab('trace')}>Strom</a>
-        <a href="#p-routes" onClick={() => store.setMonitorTab('routes')}>Schlüssel</a>
+        <a href="#p-net" onClick={() => store.setStageView?.('router')}>Routing</a>
       </nav>
 
       <div className="dock-bar">
@@ -216,10 +216,10 @@ export function DockComposer({ store, onDockMeasure }) {
           </button>
           <button
             type="button"
-            className={'dock-nav-btn' + (activeRailTab === 'monitor' && activeMonitorTab === 'routes' ? ' on' : '')}
-            onClick={() => store.setMonitorTab('routes')}
+            className={'dock-nav-btn' + (stageView === 'router' ? ' on' : '')}
+            onClick={() => store.setStageView?.('router')}
           >
-            Schlüssel
+            Routing
           </button>
           <button
             type="button"

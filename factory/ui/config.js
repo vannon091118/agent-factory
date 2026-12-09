@@ -31,6 +31,14 @@ function weightOf(model) {
 export async function openConfig(focusProvider) {
   try {
     const cfg = await api('/api/config')
+    // Der Pool ueber alle Provider. Ein Fehler hier darf die Konfiguration
+    // nicht unbrauchbar machen: die aktive Provider-Ansicht bleibt lesbar.
+    const pool = await api('/api/pool').catch(() => null)
+    const strategy = String(cfg.routeStrategy || 'spread')
+    const poolLine = pool?.totals
+      ? 'Pool gesamt: ' + pool.totals.enabled + ' / ' + pool.totals.models + ' Modelle routbar · ' +
+        pool.totals.providers + ' Provider · ' + pool.totals.free + ' free'
+      : 'Pool gesamt: nicht lesbar'
     const providers = cfg.providers || []
     const selected = providers.find((p) => p.id === (focusProvider || cfg.provider?.id)) || providers[0] || {}
     const models = selected.models || []
@@ -170,7 +178,7 @@ export async function openConfig(focusProvider) {
       paintModelList()
       bindPool()
     }
-    $('drawer-title').textContent = 'Konfiguration'
+    $('drawer-title').textContent = 'Modelle & Schlüssel'
     $('drawer-body').innerHTML =
       '<div class="kv">' +
         '<span>Provider</span><span>' + esc(selected.name || '—') + (selected.free ? ' · free' : '') + '</span>' +
@@ -198,7 +206,13 @@ export async function openConfig(focusProvider) {
         '<div class="cfgrow"><button class="primary" id="cfg-models-fetch"' + (selected.retired ? ' disabled' : '') + '>Modelle laden (live)</button>' +
         '<span class="meta" id="cfg-pool-count">' + esc(String(models.length)) + ' im Katalog</span></div>' +
         '<p class="meta">Fetch fragt die echte <code>/models</code>-API ab und füllt nur „verfügbar“. In den Pool kommt ein Modell erst über <b>+ Pool</b>. Gewicht 0 pausiert, 1 ist neutral, 10 ist maximal <b>+0.27</b> Score — kein Faktor 10. Geroutet wird nur, was im Pool liegt und Gewicht &gt; 0 hat. Preise erscheinen, wenn der Provider sie liefert; free ist eine eigene Kategorie.</p>' +
-        '<p class="meta">Router: ' + esc(cfg.routeStrategy || 'spread') + ' · das Modell oben ist Präferenz; ein Job-Modell pinnt weiterhin</p>' +
+        '<div class="cfgrow"><label class="meta" for="cfg-strategy">Router</label>' +
+        '<select id="cfg-strategy" aria-label="Router-Strategie">' +
+          '<option value="spread"' + (strategy === 'spread' ? ' selected' : '') + '>spread — Pool aller Provider</option>' +
+          '<option value="pinned"' + (strategy === 'pinned' ? ' selected' : '') + '>pinned — FACTORY_MODEL im aktiven Provider</option>' +
+        '</select></div>' +
+        '<p class="meta">spread verteilt auf den Pool aller Provider. pinned hält das Modell oben. Ein Job-Modell pinnt weiterhin.</p>' +
+        '<p class="meta" id="cfg-pool-cross">' + esc(poolLine) + '</p>' +
         '<div class="cfg-add">' +
           '<div class="pool-group-label">Modell manuell hinzufügen</div>' +
           '<input id="cfg-new-model" placeholder="Modell-ID (vendor/model oder model:free)" autocomplete="off">' +
@@ -210,7 +224,8 @@ export async function openConfig(focusProvider) {
         '<div id="cfg-pool-list" class="pool-list"></div>' +
       '</div>' +
       githubSection() +
-      '<h2>Schlüssel</h2>' +
+      '<h2 id="model-keys">Schlüssel</h2>' +
+      '<p class="meta">Schlüssel gehören zum Modellbestand: hier setzen, testen und entfernen. Der Strom zeigt nur Key-Ereignisse als Miniatur; die Vorschau liegt in der Routing-Bühne.</p>' +
       '<div class="hist">' + cfg.keys.map((k) =>
         '<div class="hist-row"><b>' + esc(k.name) + '</b><span>' + (k.set ? 'gesetzt' : k.blocked ? 'blockiert' : 'leer') + '</span><span>' +
         esc(k.source || '—') + '</span><span>' + esc(String(k.count)) + '</span></div>').join('') + '</div>' +
@@ -245,6 +260,25 @@ export async function openConfig(focusProvider) {
         openConfig(provider)
       } catch (error) {
         showError(error, 'Provider')
+      }
+    })
+    // Die Strategie ist ein echter Routing-Schalter, keine Anzeige. Sie wird
+    // ins Overlay geschrieben; ein gesetzter Prozesswert gewinnt und wird im
+    // Toast benannt, statt still ignoriert zu werden.
+    $('cfg-strategy').addEventListener('change', async () => {
+      const wanted = $('cfg-strategy').value
+      try {
+        const result = await api('/api/config/strategy', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ strategy: wanted }),
+        })
+        toast(result.blocked
+          ? 'Overlay geschrieben, aber Prozesswert aktiv: ' + result.strategy
+          : 'Router: ' + result.strategy)
+        openConfig(selected.id)
+      } catch (error) {
+        showError(error, 'Router-Strategie')
       }
     })
     $('cfg-models-fetch').addEventListener('click', async () => {

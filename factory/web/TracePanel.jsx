@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react'
+import React, { useCallback, useMemo, useState } from 'react'
 import { eventKind, narrateTraceEvent } from '/ui/domain.js'
 import { useStoreSelector } from './useStoreSelector.js'
 import { VirtualList } from './VirtualList.jsx'
@@ -17,11 +17,27 @@ function eventDetail(ev) {
   return narrateTraceEvent(ev)
 }
 
+function keyFactOf(ev) {
+  const type = String(ev?.type || '')
+  if (!type.startsWith('routing.') && !type.startsWith('llm.')) return null
+  const payload = ev?.payload && typeof ev.payload === 'object' ? ev.payload : ev
+  const key = payload?.key || payload?.keyId || ev?.key
+  if (!key) return null
+  return {
+    key: String(key),
+    model: String(payload?.model || payload?.modell || ev?.model || ''),
+    status: payload?.status ?? null,
+    at: ev?.t || '',
+    type,
+  }
+}
+
 export function TracePanel({ store, stageBridge }) {
   const { events, filter, paused, connection, lastEventId, traceError } = useStoreSelector(store, store.selectors.trace)
   const [scrollLocked, setScrollLocked] = useState(false)
   const [heldCount, setHeldCount] = useState(0)
   const [jumpSeq, setJumpSeq] = useState(0)
+  const latestKey = useMemo(() => (events || []).map(keyFactOf).find(Boolean) || null, [events])
 
   const connState = connection?.state || 'reconnecting'
   const showGap = connState !== 'live'
@@ -86,6 +102,23 @@ export function TracePanel({ store, stageBridge }) {
           {paused ? 'läuft weiter' : 'pausieren'}
         </button>
       </div>
+      {latestKey ? (
+        <button
+          type="button"
+          className="trace-key-float"
+          title={`${latestKey.key} · ${latestKey.model || 'Modell offen'} · ${latestKey.type}`}
+          onPointerEnter={() => store.setState({ focusKey: latestKey.key })}
+          onPointerLeave={() => store.setState({ focusKey: null })}
+          onClick={() => {
+            store.setStageView?.('router')
+            store.setState({ focusKey: latestKey.key })
+          }}
+        >
+          <span className="trace-key-kicker">SCHLÜSSEL</span>
+          <b>{latestKey.key.length > 18 ? latestKey.key.slice(0, 17) + '…' : latestKey.key}</b>
+          <small>{latestKey.model ? latestKey.model.split('/').pop().slice(0, 20) : 'Routing'}</small>
+        </button>
+      ) : null}
       <div className="ev head" aria-hidden="true">
         <span className="t">Zeit</span>
         <span className="type">Typ</span>
