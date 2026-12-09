@@ -281,6 +281,21 @@ report('kanon.agents_abschnitte',
   agentsRefs.filter((number) => !agentsHeadings.has(number)).map((number) => `AGENTS.md nennt \u00a7${number}, Abschnitt fehlt`),
   `${agentsRefs.length} Abschnittsverweise`)
 
+// --- 16. Keine Gate-Zahlen in Prosa -------------------------------------
+// `EXPECTED.responsive = 9` in todo.md oder in der Systembeschreibung ist eine
+// zweite Wahrheit: Sie altert beim ersten Testumbau und niemand merkt es. Die
+// Zahl lebt in `suites.mjs`; Prosa nennt hoechstens den Gate-Namen.
+const gateNumberFaults = []
+for (const rel of ['todo.md', 'docs/SYSTEMBESCHREIBUNG.md']) {
+  if (!exists(rel)) continue
+  lines(rel).forEach((line, index) => {
+    if (/EXPECTED\.[A-Za-z]+\s*=\s*\d+/.test(line) || /REGISTRY_MIN\.[A-Za-z]+[^.\n]{0,20}?\b\d+\b/.test(line)) {
+      gateNumberFaults.push(`${rel}:${index + 1} nennt eine Gate-Zahl in Prosa`)
+    }
+  })
+}
+report('kanon.keine_gate_zahlen', gateNumberFaults, 'Zahlen nur in suites.mjs und CSV')
+
 if (failed) {
   console.error(`Doku-Kanon rot: ${failed} Pruefung(en). Die Dokumente widersprechen ihren Aufgaben.`)
   process.exit(1)

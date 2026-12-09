@@ -20,13 +20,11 @@ Stand 08.12.2026, historisch):
 - [ ] **Tiefen-Gate (`npm run test:deep`, alle nativen Suiten) auf `main`
   rot.** `prompt-plan` fällt an
   `BASELINE_SHA256` (Exit 1, 10/1), `ui-errors` an transliterierten Umlauten
-  (Exit 1, 6/7); `responsive` schreibt 8 Checks gegen `EXPECTED.responsive = 9`.
+  (Exit 1, 6/7); `responsive` weicht vom Sollwert in `suites.mjs` ab.
   Abnahme: alle drei Suiten Exit 0, Sollwert = echte Zahl, `test:deep` grün.
-- [ ] **Registry-Floor ohne Gleichheitsprobe.** `REGISTRY_MIN.deep` ist 86,
-  der Ist-Wert ebenfalls 86 (`selectSuites({deep:true})`). Der Wächter prüft
-  `deepParts < floor`: eine Suite kann nicht still verschwinden, aber der Floor
-  kann sinken, ohne dass ein Test rot wird. Abnahme: Floor = Ist plus
-  Gleichheitsprobe im `gate-probe`.
+- [ ] **Registry-Floor ohne Gleichheitsprobe.** `REGISTRY_MIN` steht auf dem
+  Ist-Wert, aber der Wächter prüft nur `<`: der Floor kann sinken, ohne dass
+  ein Test rot wird. Abnahme: Gleichheitsprobe im `gate-probe`.
 - [ ] **`.agents/` ist nicht geschützt.** `AGENT_KEYS_FILE` löst auf
   `.agents/…api-keys.txt` auf; `.gitignore` und der Release-Pfadschutz führen
   den Pfad nicht. Abnahme: Pfad in `.gitignore`, im Release-Schutz und als
