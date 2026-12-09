@@ -104,9 +104,9 @@ export const DEFAULT_IDENTITIES = Object.freeze([
     stageText: 'Lillith spiegelt die Behauptung und misst, was uebrig bleibt.',
   },
   {
-    role: 'legacy-jenova', name: 'Jenova', tone: 'ruhig',
-    idleLine: 'Muster sind nur dann wahr, wenn sie den naechsten Lauf ueberleben.',
-    stageText: 'Jenova verbindet zwei Spuren und prueft, ob die Kausalitaet haelt.',
+    role: 'legacy-jenova', name: 'Jenova', tone: 'trocken',
+    idleLine: 'Zwei Aussagen sind noch kein Beweis. Zeig mir den Lauf.',
+    stageText: 'Jenova liest zwei Spuren gegeneinander und sucht den Bruch.',
   },
   {
     role: 'art-director', name: 'Mira', tone: 'neugierig',

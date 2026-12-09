@@ -13,7 +13,7 @@
 // dieselbe Welt: warme Werkstatt, ein Signal-Gruen, ruhige Palette.
 //
 // Fantasy-Register, keine Zitate: jede Figur ist eine Gattung (Sukkubus,
-// Androidin, Teufelsmaedchen, Dunkelelfe, Gargoyle, Ork, Kobold ...), keine
+// Androidin, Teufelsmaedchen, Spiegelzeugin, Gargoyle, Ork, Kobold ...), keine
 // bekannte Figur aus einem fremden Werk. Jedes Gesicht traegt genau drei
 // Merkmale, und kein Paar teilt mehr als eines davon — das ist die Abnahme,
 // nicht der Geschmack. `PORTRAIT_MARKS` ist die Quelle; `test:portraits`
@@ -27,7 +27,7 @@ export const CORE = Object.freeze([
   { id: 'vannon', role: 'main', name: 'Vannon', accent: '#ffae82', perspective: 'Der Solo Developer' },
   { id: 'lhytaria', role: 'editor', name: 'Lhytaria', accent: '#c29bff', perspective: 'Die Edit-Expertin' },
   { id: 'lillith', role: 'evil-twin', name: 'Lillith', accent: '#ff5cae', perspective: 'The Evil Rein' },
-  { id: 'jenova', role: 'crosscheck', name: 'Jenova', accent: '#78c8ff', perspective: 'Der Crosschecker' },
+  { id: 'jenova', role: 'crosscheck', name: 'Jenova', accent: '#78c8ff', perspective: 'Die Zeugin mit zwei Blicken' },
 ])
 
 // Rollen mit eigenem Portraet. Der Schluessel ist die Job-Rolle, der Wert die
@@ -95,7 +95,7 @@ export const PORTRAIT_MARKS = Object.freeze({
   vannon: { archetype: 'Schmiedemeister', marks: ['rußiges Stirnband', 'Schutzbrille im Haar', 'Hammer mit Funken'] },
   lhytaria: { archetype: 'Uhrwerk-Androidin', marks: ['Segmentnähte im Porzellangesicht', 'Messingzahnrad an der Schläfe', 'silberne Pinzette'] },
   lillith: { archetype: 'Teufelsmädchen', marks: ['zwei rote Hörner', 'Spatenschwanz', 'einzelner Fangzahn'] },
-  jenova: { archetype: 'Dunkelelfe', marks: ['aschgraue Haut', 'spitze Ohren', 'Monokel an der Kette'] },
+  jenova: { archetype: 'Spiegelzeugin', marks: ['Silberhaar mit rosafarbenem Schimmer', 'Heterochromie aus Rot und Grau', 'rot-schwarze Reißverschlussjacke'] },
   'department-manager': { archetype: 'Drachenblut-Quartiermeisterin', marks: ['Drachenschuppen-Schulter', 'bernsteinfarbene Augen', 'Buch am Gürtel'] },
   'team-lead': { archetype: 'Zwergen-Feldwebel', marks: ['Kupferbart mit Ringen', 'Signalpfeife im Mundwinkel', 'eiserner Halsreif'] },
   thinker: { archetype: 'Orakel', marks: ['milchige Augen', 'Mondsichel-Reif', 'schwebende Tintentropfen'] },

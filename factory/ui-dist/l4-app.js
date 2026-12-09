@@ -9131,7 +9131,7 @@ var ne = Object.freeze([
 		role: "crosscheck",
 		name: "Jenova",
 		accent: "#78c8ff",
-		perspective: "Der Crosschecker"
+		perspective: "Die Zeugin mit zwei Blicken"
 	}
 ]), re = "runner", ie = Object.freeze({
 	orchestrator: re,
@@ -9211,11 +9211,11 @@ Object.freeze({
 		]
 	},
 	jenova: {
-		archetype: "Dunkelelfe",
+		archetype: "Spiegelzeugin",
 		marks: [
-			"aschgraue Haut",
-			"spitze Ohren",
-			"Monokel an der Kette"
+			"Silberhaar mit rosafarbenem Schimmer",
+			"Heterochromie aus Rot und Grau",
+			"rot-schwarze Reißverschlussjacke"
 		]
 	},
 	"department-manager": {
@@ -11295,15 +11295,15 @@ var ht = Object.freeze([
 		id: "crosscheck",
 		role: "crosscheck",
 		name: "Jenova",
-		roleTitle: "Der Crosschecker",
-		perspective: "Der Crosschecker",
+		roleTitle: "Die Crosscheckerin",
+		perspective: "Die Zeugin mit zwei Blicken",
 		aliases: ["legacy-jenova"],
 		portraitRole: "legacy-jenova",
 		aspect: "Beleg und Gegenprobe",
 		priority: "Beweis vor Behauptung",
 		layout: "pruefblatt",
 		tone: "sachlich",
-		voice: "trocken, prüfend, unbestechlich",
+		voice: "misstrauisch, doppelspurig, prüfend",
 		kicker: "Prüfblatt",
 		paperLabel: "Prüfblatt",
 		stamp: "Gegengeprüft",
@@ -11319,9 +11319,10 @@ var ht = Object.freeze([
 		neverSay: [
 			"vertrau mir",
 			"passt schon",
-			"offensichtlich"
+			"offensichtlich",
+			"ich erinnere mich genau"
 		],
-		intro: (e, t) => `${e} hat gegengeprüft: „${t}“ ist beendet, der Befund liegt vor.`,
+		intro: (e, t) => `${e} hat zwei Spuren gegengeprüft: „${t}“ ist beendet, der Befund liegt vor.`,
 		interim: (e, t) => `${e} hat den Zwischenstand gegengeprüft: ${t}.`,
 		interimFocus: ({ evidence: e }) => `Geprüft: ${e.length} Beleg${e.length === 1 ? "" : "e"} im Zwischenstand. Was nicht darunter steht, ist nicht belegt.`,
 		focus: ({ evidence: e, acceptance: t, issues: n }) => {
