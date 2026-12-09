@@ -22,7 +22,10 @@ export function RoutesPanel({ store }) {
     <section className="panel routes" id="p-routes">
       <div className="phead">
         <h2>Routing &amp; Grenzen</h2>
-        <span className="hint">{routing?.strategy || 'verteilt'} · RPM / Grenze</span>
+        <span className="hint" title={routing?.endpoint || ''}>
+          {routing?.strategy || 'verteilt'} · {keys.length} Keys · erwartet {routing?.expectedLimit || 0} RPM
+          {routing?.endpoint ? ` · ${String(routing.endpoint).replace(/^https?:\/\//, '')}` : ''}
+        </span>
       </div>
       <SmartRouterGraph
         store={store}

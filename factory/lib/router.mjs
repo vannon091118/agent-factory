@@ -1,8 +1,8 @@
 // Smart-Routing: Schluessel mit RPM-Gedaechtnis, Cooldown und gelernter Grenze.
 // Kein Key-Wert verlaesst diesen Prozess: nach aussen geht nur provider#key#n.
 // Jeder Provider hat seinen eigenen Pool; ein laufender Job bleibt auf seinem Pool.
-import { effectiveEnv } from './env.mjs'
-import { activeProvider, activeProviderId, getProvider, providerModel } from './providers.mjs'
+import { isVisionModel } from './model-capabilities.mjs'
+import { activeProvider, activeProviderId, getProvider, providerModel, providers } from './providers.mjs'
 import { contextFitsCapability } from './model-capabilities.mjs'
 import { fresh, keyId, memory, persist, poolFor } from './routing/keystore.mjs'
 import { routingMetrics } from './routing/metrics.mjs'
@@ -82,9 +82,9 @@ function waitFrom(freeAt, now) {
 }
 
 export async function routingSnapshot(providerId = activeProviderId()) {
-  const m = memory(Number(effectiveEnv().FACTORY_RPM_LIMIT || 40), providerId)
+  const m = memory(rpmLimitFor(providerId, 40), providerId)
   const keys = poolFor(providerId).map((_, i) => {
-    const s = m.keys[keyId(providerId, i)] || fresh(40)
+    const s = m.keys[keyId(providerId, i)] || fresh(rpmLimitFor(providerId, 40))
     prune(s)
     const cutoff = Date.now() - WINDOW_MS
     s.tokens = (s.tokens || []).filter((t) => t.at > cutoff)
@@ -94,14 +94,14 @@ export async function routingSnapshot(providerId = activeProviderId()) {
       rpm: s.rpm.length,
       tpm: s.tokens.reduce((n, t) => n + t.n, 0),
       inflight: s.inflight || 0,
-      learnedLimit: s.learnedLimit,
+      learnedLimit: Math.max(1, Math.min(rpmLimitFor(providerId, 40), Number(s.learnedLimit) || rpmLimitFor(providerId, 40))), // dieselbe Grenze wie pickKey
       cooldownMs: Math.max(0, s.cooldownUntil - Date.now()),
       latency: Math.round(s.latency),
       ok: s.ok,
       err: s.err,
     }
   })
-  return { provider: providerId, keys, metrics: routingMetrics() }
+  return { ...routingMeta(providerId, keys.length, rpmLimitFor(providerId, 40)), provider: providerId, keys, metrics: routingMetrics() }
 }
 
 export function rpmLimitFor(providerId = activeProviderId(), fallback = 40) {
@@ -118,7 +118,9 @@ export function rpmLimitFor(providerId = activeProviderId(), fallback = 40) {
   // bleibt ein Sicherheitsdeckel, kein behaupteter Provider-Wert.
   const capabilityLimit = Number(capability?.rpmLimit || 0)
   const configured = capabilityLimit > 0 ? capabilityLimit : Number(provider?.rpmLimit || 0)
-  return Math.max(1, Math.min(Number(fallback) || 40, configured > 0 ? configured : Number(fallback) || 40))
+  // Ein bekannter Provider-Wert ist die echte Grenze, kein Deckel auf 40. Der
+  // Fallback greift nur, wenn weder Capability noch Provider etwas liefern.
+  return configured > 0 ? Math.max(1, configured) : Math.max(1, Number(fallback) || 40)
 }
 
 // Freie Slots je Provider. Die Route waehlt nicht nur nach Key-Anzahl, sondern
@@ -280,4 +282,33 @@ export function contextFits(model, bytes) {
   const capability = model?.capability
   if (capability) return contextFitsCapability(capability, bytes)
   return Number(bytes) <= Number(model?.contextWindow || 0) * 4
+}
+
+// Die UI liest hier den echten Zustand: Endpoint, erwartetes Limit aus
+// Key-Anzahl x Provider-RPM, freie Slots fuer Parallelitaet und den
+// Vision-Pool fuer den Art-Director. Keine Zahl in der UI wird geschaetzt.
+function routingMeta(providerId, keyCount, limit) {
+  const provider = getProvider(providerId)
+  const model = modelConfig(undefined, providerId)
+  let endpoint = String(model.baseUrl || '')
+  try { endpoint = new URL(endpoint).origin } catch {}
+  const capacity = providerCapacity(providerId, limit)
+  const visionPool = []
+  for (const p of providers().filter((entry) => !entry.retired)) {
+    for (const m of p.models || []) {
+      if (m.pool === true && isVisionModel(m)) visionPool.push({ provider: p.id, providerName: p.name, model: m.id })
+    }
+  }
+  return {
+    providerName: provider?.name || providerId,
+    endpoint,
+    strategy: String(process.env.FACTORY_ROUTE_STRATEGY || 'spread'),
+    rpmLimit: limit,
+    expectedLimit: keyCount * limit,
+    keyCount,
+    freeSlots: capacity.freeSlots,
+    inUse: capacity.inUse,
+    utilization: capacity.utilization,
+    vision: { pool: visionPool, artDirector: visionPool[0] || null },
+  }
 }

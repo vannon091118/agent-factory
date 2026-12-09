@@ -88,6 +88,10 @@ function driftFaults(m) {
       const next = rel ? `${rel}/${entry.name}` : entry.name
       if (entry.isDirectory()) {
         if (entry.name.startsWith('.') || entry.name === 'node_modules' || next === 'docs/audits' || next === 'docs/evidence') continue
+        // Laufzeit-Klone und Worktrees gehoeren nicht zum Dokumentenbaum.
+        // Sonst macht ein verbundenes Repository die Doku-Messung rot, obwohl
+        // dort nur fremde Markdown-Dateien liegen.
+        if (next === 'factory/data' || next.startsWith('factory/data/')) continue
         walk(path.join(dir, entry.name), next)
       } else if (entry.name.endsWith('.md') && next !== 'MILESTONES.md') {
         files += 1

@@ -5,7 +5,7 @@ import { all } from './db.mjs'
 import { effectiveEnv } from './env.mjs'
 import { activeProviderId, getProvider, isRoutableModel, providerModel, providers, routableModels, routableProvider } from './providers.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
-import { capabilityInputBytes } from './model-capabilities.mjs'
+import { capabilityInputBytes, isVisionModel } from './model-capabilities.mjs'
 import { classifyTask, rankCandidates, scoreKey } from './routing-policy.mjs'
 import { loadScoresCached } from './scoring/ledger.mjs'
 import { weightsFor } from './scoring/weights.mjs'
@@ -73,6 +73,9 @@ export function chooseRoute({
   const spread = !wantedModel && !explicitProvider && !pinnedStrategy && configuredProviders.length > 0
   const ids = [...new Set([active, ...(spread ? configuredProviders : [])])].filter((id) => id && !exclude.includes(id))
   const scope = classifyTask(role, task)
+  // Der Art-Director liest Bilder. Ein Textmodell ist fuer diese Rolle kein
+  // gueltiger Kandidat, auch wenn es den Task sonst gewinnen wuerde.
+  const visionOnly = String(role || '').toLowerCase() === 'art-director'
   const scores = loadScoresCached(scope)
   const running = runningByRoute()
   const agentLoad = activeAgentByRoute()
@@ -118,6 +121,7 @@ export function chooseRoute({
     for (const modelId of modelIds) {
       const selected = providerModel(provider, modelId, undefined, id === envActive)
       if (!selected.id) continue
+      if (visionOnly && !isVisionModel(selected)) continue
       // Capability-Registry statt einer zweiten Kontextformel: der Kandidat
       // muss den Input nach Abzug der Output-Reservierung wirklich aufnehmen
       // koennen. Ein unbekannter/abgelaufener Wert ist konservativ, nie Infinity.

@@ -15,6 +15,7 @@
 // "Klein" ist damit keine Zeichenzahl, sondern "keine Absicht, etwas zu
 // aendern". Die Reihenfolge ist die Logik; jede Sprosse hat einen Test.
 import { badRequest } from '../domain/errors.mjs'
+import { prefilter } from './prefilter.mjs'
 
 export const LANES = Object.freeze(['chat', 'quick', 'mission'])
 
@@ -25,7 +26,7 @@ export const CHAT_MAX = 600
 // Stark: der Auftrag braucht fast immer mehrere Schritte, Rollen oder eine
 // Abnahme. Diese Woerter schlagen sogar eine Frage — "Refactor die
 // Auth-Schicht?" ist ein Auftrag mit Fragezeichen, kein Chat.
-const STRONG_MISSION = /\b(mission|pipeline|mehrschritt\w*|refactor\w*|migrat\w*|deploy\w*|release|audit|architektur|schwarm|umfassend\w*)\b/i
+const STRONG_MISSION = /\b(pipeline|mehrschritt\w*|refactor\w*|migrat\w*|deploy\w*|release|audit|architektur|schwarm|umfassend\w*)\b/i
 
 // Schwach: nur im Aussagesatz ein Missionssignal. "Was ist der Plan fuer
 // morgen?" ist eine Frage, "Erstelle einen Plan" ein Auftrag.
@@ -42,19 +43,18 @@ const QUESTION_WORDS = /^(was|wer|wie|warum|wieso|weshalb|welche[srn]?|wo|wann|k
 // waere ("bau" in "Baum", "start" in "Start"); der Imperativ ohne Endung
 // ("Mach das Fenster zu") bleibt erlaubt. Eine deutsche Morphologie ist das
 // nicht — eine Heuristik mit bekannten Kanten, keine Grammatik.
-const ACTION_WORDS = /\b(?:fix(?:e|en|st|t)?|reparier(?:e|en|st|t)?|änder(?:e|n|st|t)?|aender(?:e|n|st|t)?|change|rename|update|aktualisier(?:e|en|st|t)?|setz(?:e|en|st|t)?|ergänz(?:e|en|st|t)?|ergaenz(?:e|en|st|t)?|add|hinzufüg(?:e|en|st|t)?|hinzufueg(?:e|en|st|t)?|entfern(?:e|en|st|t)?|lösch(?:e|en|st|t)?|loesch(?:e|en|st|t)?|schreib(?:e|en|st|t)?|bau(?:e|en|st|t)?|implementier(?:e|en|st|t)?|installier(?:e|en|st|t)?|start(?:e|en|st|et|est)|stopp(?:e|en|st|t)?|prüf(?:e|en|st|t)?|pruef(?:e|en|st|t)?|test(?:e|en|st|t)?|commit|push|benenn(?:e|en|st|t)?|umbenenn(?:e|en|st|t)?|verschieb(?:e|en|st|t)?|korrigier(?:e|en|st|t)?|mach(?:e|en|st|t)?|beheb(?:e|en|st|t)?|erstell(?:e|en|st|t)?|füg(?:e|en|st|t)?|fueg(?:e|en|st|t)?|öffne(?:n|st|t)?|oeffne(?:n|st|t)?|schließ(?:e|en|st|t)?|schliess(?:e|en|st|t)?|speicher(?:e|n|st|t)?|lad(?:e|en|st|t)?|send(?:e|en|st|t)?|schick(?:e|en|st|t)?|lies|nimm)\b/i
+const ACTION_WORDS = /\b(?:fix(?:e|en|st|t)?|reparier(?:e|en|st|t)?|änder(?:e|n|st|t)?|aender(?:e|n|st|t)?|change|rename|update|pull|anpass(?:e|en|st|t)?|bearbeit(?:e|en|st|t)?|optimier(?:e|en|st|t)?|verbesser(?:e|n|st|t)?|erweiter(?:e|n|st|t)?|aktualisier(?:e|en|st|t)?|setz(?:e|en|st|t)?|ergänz(?:e|en|st|t)?|ergaenz(?:e|en|st|t)?|add|hinzufüg(?:e|en|st|t)?|hinzufueg(?:e|en|st|t)?|entfern(?:e|en|st|t)?|lösch(?:e|en|st|t)?|loesch(?:e|en|st|t)?|schreib(?:e|en|st|t)?|bau(?:e|en|st|t)?|implementier(?:e|en|st|t)?|installier(?:e|en|st|t)?|start(?:e|en|st|et|est)|stopp(?:e|en|st|t)?|prüf(?:e|en|st|t)?|pruef(?:e|en|st|t)?|test(?:e|en|st|t)?|commit|push|benenn(?:e|en|st|t)?|umbenenn(?:e|en|st|t)?|verschieb(?:e|en|st|t)?|korrigier(?:e|en|st|t)?|mach(?:e|en|st|t)?|beheb(?:e|en|st|t)?|erstell(?:e|en|st|t)?|füg(?:e|en|st|t)?|fueg(?:e|en|st|t)?|öffne(?:n|st|t)?|oeffne(?:n|st|t)?|schließ(?:e|en|st|t)?|schliess(?:e|en|st|t)?|speicher(?:e|n|st|t)?|lad(?:e|en|st|t)?|send(?:e|en|st|t)?|schick(?:e|en|st|t)?|lies|nimm)\b/i
 
 // Auftragsabsicht ohne Imperativ: "bitte", "soll", "muss" sind keine Frage und
 // keine Plauderei. Sie halten den kurzen Auftrag aus dem Chat.
-const INTENT_WORDS = /\b(bitte|soll\w*|muss|möchte|moechte|brauche)\b/i
+const INTENT_WORDS = /\b(soll\w*|muss|möchte|moechte|brauche)\b/i
 
 // Die Lane sagt, wie viel Struktur noetig ist. Die Rolle sagt, wer den
 // kurzen Auftrag zuerst anfassen soll. Beides ist eine Heuristik auf dem
 // Auftragstext, keine zweite Aufgabenplanung: der Agent darf im Job weiter
 // delegieren oder an eine andere Rolle verweisen.
 const TEST_INTENT = /\b(test(?:e|en|est|et)?|prüf(?:e|en|st|t)?|pruef(?:e|en|st|t)?|verifizier(?:e|en|st|t)?|review|abnahme|audit)\b/i
-const RESEARCH_INTENT = /\b(was steht|wie funktioniert|untersuche|untersuchen|analysiere|analysieren|finde|finden|suche|suchen|lies|lesen|zeig(?:e|en)?|wo ist|wo liegt)\b/i
-const EXPLICIT_RESEARCH = /\b(recherchier(?:e|en|st|t)?|recherche)\b/i
+const RESEARCH_INTENT = /\b(was steht|untersuche|untersuchen|analysiere|analysieren|recherchier(?:e|en|st|t)?|recherche|finde|finden|suche|suchen|lies|lesen|zeig(?:e|en)?|wo ist|wo liegt)\b/i
 const PLAN_INTENT = /\b(plane|planen|entwirf|entwerfen|konzipier(?:e|en|st|t)?|strategie|architektur)\b/i
 
 // Kleine, konkrete Aufgaben sollen nicht durch dieselbe Sieben-Stationen-
@@ -66,12 +66,13 @@ const SMALL_SHAPE = /\b(typo|klein\w*|eine datei|einzelne datei|kurz\w*|schnell\
 export function suggestRole(task) {
   const text = String(task || '')
   if (TEST_INTENT.test(text)) return 'test-agent'
-  if (EXPLICIT_RESEARCH.test(text)) return 'code-searcher'
   if (PLAN_INTENT.test(text)) return 'thinker'
   // Ein Dateiname allein macht noch keine Recherche: "fix typo in README"
-  // bleibt ein Editierauftrag, "was steht in README?" nicht.
-  if (ACTION_WORDS.test(text)) return 'editor'
+  // bleibt ein Editierauftrag, "was steht in README?" nicht. Die Recherche
+  // steht vor dem Verb: "analysiere nach einem pull" ist zuerst Lesen, auch
+  // wenn "pull" als Handlung im Satz steht.
   if (RESEARCH_INTENT.test(text) || FILE_HINT.test(text)) return 'code-searcher'
+  if (ACTION_WORDS.test(text)) return 'editor'
   return 'editor'
 }
 
@@ -97,7 +98,10 @@ export function shapeGuide(shape) {
 }
 
 export function classifyLane({ task, context = '', mode = '', role = '' } = {}) {
-  const text = String(task || '').trim()
+  // Der Vorfilter uebersetzt Tool-Syntax in einen Auftrag. Der Text, den die
+  // Leiter danach liest, enthaelt kein rohes Kommando mehr.
+  const pre = prefilter(task)
+  const text = pre.text
   if (!text) throw badRequest('Auftrag fehlt')
   const lines = text.split('\n').length
   const chosen = String(mode || '').trim().toLowerCase()
@@ -112,33 +116,43 @@ export function classifyLane({ task, context = '', mode = '', role = '' } = {}) 
       lane: chosen,
       reason: 'explizit',
       role: chosen === 'quick' ? suggestRole(text) : chosen === 'mission' ? 'orchestrator' : '',
+      task: text,
+      intent: pre.intent,
+      command: pre.command,
     }
   }
   if (String(role || '').trim().toLowerCase() === 'orchestrator') {
-    return { lane: 'mission', reason: 'Rolle orchestrator', role: 'orchestrator' }
+    return { lane: 'mission', reason: 'Rolle orchestrator', role: 'orchestrator', task: text, intent: pre.intent, command: pre.command }
   }
   if (text.length > CHAT_MAX || lines > 5 || text.includes('```')) {
-    return { lane: 'mission', reason: 'Umfang braucht Stufen', role: 'orchestrator' }
+    return { lane: 'mission', reason: 'Umfang braucht Stufen', role: 'orchestrator', task: text }
   }
   const strong = text.match(STRONG_MISSION)
-  if (strong) return { lane: 'mission', reason: `Schluesselwort: ${strong[0].toLowerCase()}`, role: 'orchestrator' }
+  if (strong) return { lane: 'mission', reason: `Schluesselwort: ${strong[0].toLowerCase()}`, role: 'orchestrator', task: text }
+
+  // Der Vorfilter hat ein Kommando erkannt. Diese Entscheidung steht vor der
+  // Chat-Frage: "git status" ist ein Auftrag, kein Satz zum Plaudern.
+  if (pre.lane) {
+    return { lane: pre.lane, reason: pre.reason, role: pre.role, task: pre.text, intent: pre.intent, command: pre.command }
+  }
 
   const full = context ? `${text}\n${String(context)}` : text
-  if (FILE_HINT.test(full)) return { lane: 'quick', reason: 'Datei oder Code', role: suggestRole(text) }
+  if (FILE_HINT.test(full)) return { lane: 'quick', reason: 'Datei oder Code', role: suggestRole(text), task: text }
 
-  // "Recherchiere X" ist ein Auftrag, keine Plauderei: der Chat hat keine
-  // Werkzeuge und wuerde raten. Die Rolle ist code-searcher, nicht "researcher".
-  const research = text.match(EXPLICIT_RESEARCH)
-  if (research) return { lane: 'quick', reason: `Recherche (${research[0].toLowerCase()})`, role: suggestRole(text) }
+  // Recherche braucht Werkzeuge, auch als Frage formuliert. "Analysiere die
+  // main" und "Kannst du analysieren, was..." sind kein Chat: der Chat sieht
+  // keine Dateien und wuerde raten oder den Nutzer nach einem Job fragen.
+  const researchIntent = text.match(RESEARCH_INTENT)
+  if (researchIntent) return { lane: 'quick', reason: `Recherche (${researchIntent[0].toLowerCase()})`, role: suggestRole(text), task: text }
 
-  if (text.endsWith('?') || QUESTION_WORDS.test(text)) return { lane: 'chat', reason: 'Frage', role: '' }
+  if (text.endsWith('?') || QUESTION_WORDS.test(text)) return { lane: 'chat', reason: 'Frage', role: '', task: text }
 
   const weak = text.match(WEAK_MISSION)
-  if (weak) return { lane: 'mission', reason: `Schluesselwort: ${weak[0].toLowerCase()}`, role: 'orchestrator' }
+  if (weak) return { lane: 'mission', reason: `Schluesselwort: ${weak[0].toLowerCase()}`, role: 'orchestrator', task: text }
 
   const action = text.match(ACTION_WORDS)
-  if (action) return { lane: 'quick', reason: `Auftrag (${action[0]})`, role: suggestRole(text) }
-  if (INTENT_WORDS.test(text)) return { lane: 'quick', reason: 'Auftragsabsicht', role: suggestRole(text) }
+  if (action) return { lane: 'quick', reason: `Auftrag (${action[0]})`, role: suggestRole(text), task: text }
+  if (INTENT_WORDS.test(text)) return { lane: 'quick', reason: 'Auftragsabsicht', role: suggestRole(text), task: text }
 
-  return { lane: 'chat', reason: 'Nachricht ohne Auftrag', role: '' }
+  return { lane: 'chat', reason: 'Nachricht ohne Auftrag', role: '', task: text }
 }

@@ -28,7 +28,11 @@ export function configureJobQueue(hooks = {}) {
   return runtime
 }
 
-function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null, jobKind = 'work', sourceJobId = null, skillOutjob = null }) {
+function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null, jobKind = null, job_kind = null, targetAgentKey = null, target_agent_key = null, sourceJobId = null, skillOutjob = null }) {
+  // HTTP und interne Aufrufer benutzen beide Schreibweisen. Normalisieren
+  // genau hier, damit Pruefung und Insert nie verschiedene Ziele sehen.
+  const cleanKind = String(jobKind ?? job_kind ?? 'work')
+  const cleanTarget = String(targetAgentKey ?? target_agent_key ?? '').trim()
   // Die Rolle wird genau hier normalisiert. Eine Tuerpruefung mit trim und ein
   // ungetrimmter Insert waeren zwei Wahrheiten; ' editor ' stirbt sonst erst
   // beim Laden des Rollenprofils.
@@ -85,14 +89,50 @@ function queuedJob({ id = null, role, task, context = '', model, threadId = null
     dedupeKey: dedupeKey ? String(dedupeKey).slice(0, 200) : null,
     // Ein Batch ist eine Adresse fuer "diese Welle", kein eigener Job-Zustand.
     batchId: batchId ? String(batchId) : null,
-    jobKind: String(jobKind || 'work') === 'skill_outjob' ? 'skill_outjob' : 'work',
+    jobKind: cleanKind === 'skill_outjob'
+      ? 'skill_outjob'
+      : cleanKind === 'legacy_system' ? 'legacy_system' : 'work',
+    targetAgentKey: cleanTarget || null,
     sourceJobId: sourceJobId ? String(sourceJobId) : null,
-    skillOutjob: String(jobKind || 'work') === 'skill_outjob' ? 0 : (skillOutjob === null || skillOutjob === undefined ? (sessionSkillOutjob ? 1 : 0) : (skillOutjob ? 1 : 0)),
+    skillOutjob: cleanKind === 'skill_outjob' ? 0 : (skillOutjob === null || skillOutjob === undefined ? (sessionSkillOutjob ? 1 : 0) : (skillOutjob ? 1 : 0)),
     threadId,
     state: 'queued',
     createdAt: nowIso(),
   }
+  if (job.targetAgentKey && job.jobKind !== 'legacy_system') {
+    throw Object.assign(new Error('target_agent_key ist nur fuer legacy_system erlaubt'), { code: 'bad_request', feld: 'targetAgentKey' })
+  }
   return job
+}
+
+// Ein Legacy-Ziel ist kein Freitext: der Key muss zu einer aktiven
+// Legacy-Identitaet gehoeren und die Rolle muss passen. Ein Projektjob darf
+// niemals einen Legacy-Agenten greifen.
+function legacyTargetProblem(input = {}) {
+  const key = String(input.targetAgentKey ?? input.target_agent_key ?? '').trim()
+  const kind = String(input.jobKind ?? input.job_kind ?? 'work')
+  const role = String(input.role || '').trim().toLowerCase()
+  const legacyRole = role.startsWith('legacy-')
+  if (!key) {
+    if (kind === 'legacy_system' || legacyRole) {
+      return { code: 'bad_request', text: 'targetAgentKey fehlt fuer Legacy-Systemjob', feld: 'targetAgentKey' }
+    }
+    return null
+  }
+  if (kind !== 'legacy_system') {
+    return { code: 'bad_request', text: 'targetAgentKey ist nur fuer legacy_system erlaubt', feld: 'targetAgentKey' }
+  }
+  const target = get('SELECT agent_key, role, team, state FROM agents WHERE agent_key = ?', key)
+  if (!target || target.team !== 'legacy') {
+    return { code: 'bad_request', text: `Legacy-Ziel unbekannt: ${key}`, feld: 'targetAgentKey' }
+  }
+  if (target.state !== 'active') {
+    return { code: 'bad_request', text: `Legacy-Ziel nicht aktiv: ${key}`, feld: 'targetAgentKey' }
+  }
+  if (target.role !== role) {
+    return { code: 'bad_request', text: `Rolle ${role} passt nicht zu ${key} (${target.role})`, feld: 'role' }
+  }
+  return null
 }
 
 // Unbekannte Rollen kosten keinen Worker-Slot: sie werden vor der Transaktion
@@ -158,6 +198,8 @@ export async function enqueueBatch(inputs = [], options = {}) {
     for (const input of (Array.isArray(finalInputs) ? finalInputs : [finalInputs])) {
       const problem = jobShapeProblem(input)
       if (problem) throw Object.assign(new Error(problem.text), { code: 'bad_request', feld: problem.feld })
+      const legacy = legacyTargetProblem(input)
+      if (legacy) throw Object.assign(new Error(legacy.text), { code: legacy.code, feld: legacy.feld })
       // Missionsbindung und Revision sind Pflicht, nicht Empfehlung: sonst
       // laeuft Arbeit unter einer Revision, die niemand mehr abnimmt.
       const mission = missionProblem(input)
@@ -194,8 +236,8 @@ function enqueueBatchInTx(inputs = []) {
   const jobs = list.map((input) => queuedJob({ ...(input || {}), batchId: input?.batchId || batchId }))
   for (const job of jobs) {
     run(
-      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id, mission_id, revision, acceptance, dedupe_key, batch_id, job_kind, source_job_id, skill_outjob)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO jobs(id, run_id, role, task, context, model, thread_id, state, created_at, approvals, session_id, parent_id, workspace, replaces_job_id, mission_id, revision, acceptance, dedupe_key, batch_id, job_kind, target_agent_key, source_job_id, skill_outjob)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       job.id,
       runtime.runId(),
       job.role,
@@ -215,6 +257,7 @@ function enqueueBatchInTx(inputs = []) {
       job.dedupeKey,
       job.batchId,
       job.jobKind,
+      job.targetAgentKey,
       job.sourceJobId,
       job.skillOutjob,
     )

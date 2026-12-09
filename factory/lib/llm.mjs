@@ -10,6 +10,7 @@ import { buildRequest, usageTokens } from './llm/request.mjs'
 import { runToolCalls } from './llm/tool-calls.mjs'
 import { chatResult } from './llm/result.mjs'
 import { chooseReasoningEffort, recordReasoningChoice } from './reasoning.mjs'
+import { compressTurnMessages, maybeCompressOnModelSwitch } from './context-compression.mjs'
 import { badRequest, keyRejected, keysBusy, providerDown } from './llm/errors.mjs'
 import { SERVER_RULE, attemptBudget, classifyStatus } from './llm/status.mjs'
 
@@ -45,7 +46,7 @@ const FINAL_PROMPT = [
 // Versuchen ohne eine einzige Modellantwort ist der Provider kaputt, nicht der
 // Auftrag: dann bricht der Aufruf mit `provider_unavailable` ab, statt ein
 // leeres Ergebnis mit „Budget erschoepft" zu liefern.
-export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, contract = null, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
+export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, agentId = null, contract = null, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
   // maxSteps: 0 ist ein gueltiger Auftrag — genau ein Completion ohne
   // Werkzeuge. Vorher fiel die 0 auf den Config-Default zurueck, und die
   // Direktantwort bekam sechs Tool-Runden plus Abschlussfloskel.
@@ -143,7 +144,29 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       : []),
   ]
 
-  const advance = createAdvance({ routes, state, jobId, role })
+  const rawAdvance = createAdvance({ routes, state, jobId, role })
+  // Vor jedem Wechsel auf eine andere Route wird der Kompressionsstatus der
+  // Session gelesen: 0 = nicht anfassen, 1 = Agentenkontext verdichten. Das
+  // passiert nur, wenn tatsaechlich ein naechstes Modell existiert. Der
+  // Statuscheck und die Buchhaltung liegen in context-compression.mjs.
+  const advance = async (from, reason) => {
+    const next = routes[state.routeIndex + 1]
+    if (next) {
+      try {
+        await maybeCompressOnModelSwitch({
+          messages, sessionId, jobId, agentId, role,
+          model: next.model, reason: String(reason || 'model_switch'),
+        })
+      } catch (error) {
+        // Eine fehlgeschlagene Verdichtung darf den Wechsel nicht verhindern.
+        await trace('compression.error', {
+          jobId, role, sessionId: sessionId || null,
+          wechsel: reason || null, fehler: error.message,
+        })
+      }
+    }
+    return rawAdvance(from, reason)
+  }
 
   let step = 1
   let finalAsked = false
@@ -217,6 +240,20 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       }
     }
     const route = routes[state.routeIndex]
+    // Turn-Ebene: erst verdichten, dann messen. Die Turn-Schwelle liegt unter
+    // der Agent-Schwelle; ein kurzer Prompt wird nicht angefasst. Der Status
+    // der Session entscheidet, ob das ueberhaupt passieren darf.
+    try {
+      await compressTurnMessages({
+        messages, sessionId, jobId, agentId, role,
+        model: route.model, reason: 'turn_round',
+      })
+    } catch (error) {
+      await trace('compression.error', {
+        jobId, role, sessionId: sessionId || null,
+        ebene: 'turn', fehler: error.message,
+      })
+    }
     // Frisch messen, nicht die Anfangshoehe: die Routing-Entscheidung gilt dem
     // Prompt, der jetzt rausgeht — mit allen Tool-Ergebnissen darin. Dieselbe
     // Zahl geht als `requestBytes` in den Request und in die Telemetrie.

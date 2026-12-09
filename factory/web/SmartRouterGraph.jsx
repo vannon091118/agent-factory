@@ -266,8 +266,11 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
       <div className="sr-compact-wrap" id="smart-router-preview" aria-label="Routing-Vorschau">
         <div className="sr-head-bar">
           <div className="sr-pill-strip">
-            <span className={`sr-pill${sr.live ? ' is-live' : ''}`}>
-              <b>{sr.strategy}</b> · {sr.totalRpm}/{sr.totalLimit} RPM
+            <span className={`sr-pill${sr.live ? ' is-live' : ''}`} title="Live / erwartet aus Key-Anzahl x Provider-RPM">
+              <b>{sr.strategy}</b> · {sr.totalRpm}/{sr.expectedLimit} RPM
+            </span>
+            <span className="sr-pill">
+              {sr.keysCount} Keys · frei <b>{sr.freeSlots}</b>
             </span>
             <span className="sr-pill">
               Stimme <b>{String(sr.activeModel || '—').split('/').pop().slice(0, 18)}</b>
@@ -297,8 +300,17 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
           <span className="sr-pill">
             Stimme <b>{sr.activeModel}</b>
           </span>
-          <span className={`sr-pill${sr.coolingCount > 0 ? ' is-warn' : ''}`}>
-            Schlüssel <b>{sr.keysCount}</b> · Im Flug <b>{sr.totalInflight}</b> · {sr.totalRpm}/{sr.totalLimit} RPM
+          <span className={`sr-pill${sr.coolingCount > 0 ? ' is-warn' : ''}`} title={sr.endpoint}>
+            Schlüssel <b>{sr.keysCount}</b>{sr.keysShown < sr.keysCount ? ` (${sr.keysShown} im Bild)` : ''} · Im Flug <b>{sr.totalInflight}</b> · {sr.totalRpm}/{sr.expectedLimit} RPM
+          </span>
+          <span className="sr-pill" title="Freie Slots fuer parallele Jobs und Offjobs">
+            Parallel <b>{sr.freeSlots}</b> frei
+          </span>
+          <span className="sr-pill" title={sr.endpoint}>
+            Endpunkt <b>{sr.endpoint.replace(/^https?:\/\//, '').slice(0, 24)}</b>
+          </span>
+          <span className="sr-pill" title="Festes Vision-Modell fuer den Art-Director">
+            Vision <b>{sr.artDirector ? String(sr.artDirector.model).split('/').pop().slice(0, 20) : 'kein Pool-Modell'}</b>
           </span>
         </div>
       </div>
@@ -337,6 +349,9 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
             <span>Name</span><span>{selectedNode.title}</span>
             <span>Stand</span><span>{selectedNode.subtitle || '—'}</span>
             <span>Auslastung</span><span>{selectedNode.meta || `${selectedNode.capacity || 0} RPM-Grenze`}</span>
+            <span>Erwartet</span><span>{sr.expectedLimit} RPM · {sr.keysCount} Keys × {sr.rpmLimit}</span>
+            <span>Endpoint</span><span title={sr.endpoint}>{sr.endpoint}</span>
+            <span>Vision</span><span>{sr.artDirector ? `${sr.artDirector.model} · ${sr.artDirector.providerName || sr.artDirector.provider}` : 'kein Vision-Modell im Pool'}</span>
             <span>Routing-Werte</span><span>Umweg {sr.metrics.regret} · Abwehr {sr.metrics.rejects} · Verlust {sr.metrics.loss}</span>
           </div>
         </div>

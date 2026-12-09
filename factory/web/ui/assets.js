@@ -97,6 +97,12 @@ export function stateCutForPool(poolId, state = 'idle') {
 // die Halle faerbt sie als Maske, nicht als Bild. Die Posen stammen aus dem
 // Manhwa-Kit (a) und derselben Figurensprache (b), nicht aus einem zweiten Cast.
 export const GUILD_FIGURES = Object.freeze(['shinon', 'vannon', 'lhytaria', 'lillith'])
+
+// Jenova hat einen Runtime-Agenten, aber noch keinen Gilden-Riss. Die Halle
+// zeigt fuer sie einen ehrlichen Platzhalter statt eines geliehenen Gesichts.
+export function hasGuildArt(id) {
+  return GUILD_FIGURES.includes(String(id))
+}
 export const GUILD_POSES = Object.freeze(['a', 'b'])
 
 // Bilder werden eine Stunde lang aus dem Cache bedient. Wer eine Pose neu

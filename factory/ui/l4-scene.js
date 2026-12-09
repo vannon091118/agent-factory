@@ -155,6 +155,11 @@ export function buildScene(status = {}, routing = {}, board = { threads: [] }, v
     now,
     connection: conn,
     cooling,
+    blocked: {
+      missions: Number(safeStatus.blockedMissions || 0),
+      jobs: Number(safeStatus.blockedJobs || 0),
+      escalations: Number(safeStatus.openEscalations || 0),
+    },
   })
 
   const mission = safeStatus.missions?.current || null

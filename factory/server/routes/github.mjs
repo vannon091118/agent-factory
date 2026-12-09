@@ -7,9 +7,12 @@ import {
   putState, takeState, saveConnection, dropConnection, connection, connectionToken, removeRepo, repoById,
 } from '../../lib/github/store.mjs'
 import { whoami, listRepos as githubListRepos } from '../../lib/github/api.mjs'
+import { ghStatus, ghToken } from '../../lib/github/gh.mjs'
 import {
-  connectRepo, connectedRepos, listWorktrees, addWorktree, removeWorktree, removeRepoFiles,
+  branchOverview, connectRepo, connectedRepos, createPullRequest, listWorktrees,
+  addWorktree, removeWorktree, removeRepoFiles, syncRepo,
 } from '../../lib/github/service.mjs'
+import { createIntegrationRun, getIntegrationRun, startIntegrationRun, trustRepo } from '../../lib/github/integration.mjs'
 
 // Mini-Seite fuer den OAuth-Redirect. Zwei kontrollierte Strings, aber der
 // Fehlertext kann von GitHub kommen — deshalb wird escaped.
@@ -31,6 +34,7 @@ export async function githubRoutes({ req, res, url, route }) {
   if (route === '/api/github/status' && req.method === 'GET') {
     const cfg = oauthConfig(PORT)
     const conn = connection()
+    const gh = await ghStatus()
     json(res, 200, {
       configured: cfg.configured,
       redirectUri: cfg.redirectUri,
@@ -38,6 +42,21 @@ export async function githubRoutes({ req, res, url, route }) {
       connected: Boolean(conn),
       login: conn?.login || null,
       connectedAt: conn?.connected_at || null,
+      gh: { available: gh.available, login: gh.login },
+      repos: connectedRepos(),
+    })
+    return true
+  }
+
+  // The CLI already has a local OAuth session. Import it server-side so the
+  // browser never sees a token and no OAuth app has to be registered first.
+  if (route === '/api/github/connect/gh' && req.method === 'POST') {
+    const token = await ghToken()
+    const user = await whoami({ token })
+    saveConnection({ login: user.login || 'github-cli', token, scopes: 'gh-cli' })
+    json(res, 200, {
+      connected: true,
+      login: user.login || 'github-cli',
       repos: connectedRepos(),
     })
     return true
@@ -101,6 +120,54 @@ export async function githubRoutes({ req, res, url, route }) {
     const body = await bodyOf(req)
     const repo = await connectRepo(body.fullName)
     json(res, 200, { repo, repos: connectedRepos() })
+    return true
+  }
+
+  const githubOverview = route.match(/^\/api\/github\/repos\/([^/]+)\/overview$/)
+  if (githubOverview && req.method === 'GET') {
+    json(res, 200, await branchOverview(decodeURIComponent(githubOverview[1])))
+    return true
+  }
+
+  const githubSync = route.match(/^\/api\/github\/repos\/([^/]+)\/sync$/)
+  if (githubSync && req.method === 'POST') {
+    json(res, 200, await syncRepo(decodeURIComponent(githubSync[1])))
+    return true
+  }
+
+  const githubPulls = route.match(/^\/api\/github\/repos\/([^/]+)\/pulls$/)
+  if (githubPulls && req.method === 'POST') {
+    const body = await bodyOf(req)
+    const pull = await createPullRequest(decodeURIComponent(githubPulls[1]), body)
+    json(res, 201, { pull })
+    return true
+  }
+
+  const githubTrust = route.match(/^\/api\/github\/repos\/([^/]+)\/trust$/)
+  if (githubTrust && req.method === 'POST') {
+    const body = await bodyOf(req)
+    json(res, 200, { repo: trustRepo(decodeURIComponent(githubTrust[1]), body.trusted === true) })
+    return true
+  }
+
+  const githubPlan = route.match(/^\/api\/github\/repos\/([^/]+)\/integration\/plan$/)
+  if (githubPlan && req.method === 'POST') {
+    const body = await bodyOf(req)
+    json(res, 201, { run: await createIntegrationRun(decodeURIComponent(githubPlan[1]), { maxParallel: body.maxParallel }) })
+    return true
+  }
+
+  const githubRun = route.match(/^\/api\/github\/integration\/([^/]+)$/)
+  if (githubRun && req.method === 'GET') {
+    const run = getIntegrationRun(decodeURIComponent(githubRun[1]))
+    if (!run) throw Object.assign(new Error('Git-QA-Lauf unbekannt'), { code: 'not_found' })
+    json(res, 200, run)
+    return true
+  }
+
+  const githubRunStart = route.match(/^\/api\/github\/integration\/([^/]+)\/start$/)
+  if (githubRunStart && req.method === 'POST') {
+    json(res, 202, { run: await startIntegrationRun(decodeURIComponent(githubRunStart[1])) })
     return true
   }
 

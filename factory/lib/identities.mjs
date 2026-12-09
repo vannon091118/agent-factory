@@ -83,6 +83,36 @@ export const DEFAULT_IDENTITIES = Object.freeze([
     idleLine: 'Ich pruefe gegen. Ton und Metrik sind meine Waffe.',
     stageText: 'Lillith liest den Beleg und dreht den Ton gegen die Metrik.',
   },
+  {
+    role: 'legacy-shinon', name: 'Shinon', tone: 'trocken',
+    idleLine: 'Ranglisten sind keine Meinungen. Zeig mir die Messwerte.',
+    stageText: 'Shinon legt die Rangliste auf den Tisch und markiert die erste Luege.',
+  },
+  {
+    role: 'legacy-vannon', name: 'Vannon', tone: 'handwerklich',
+    idleLine: 'Ein Vertrag ist erst fertig, wenn er ohne Ausrede gilt.',
+    stageText: 'Vannon zieht die Contract-Kante nach und prueft jede Ausnahme.',
+  },
+  {
+    role: 'legacy-lhytaria', name: 'Lhytaria', tone: 'bestimmt',
+    idleLine: 'Offjobs warten nicht. Sie bekommen ein Budget und einen Besitzer.',
+    stageText: 'Lhytaria teilt die Hintergrundarbeit auf und schliesst die offene Schleife.',
+  },
+  {
+    role: 'legacy-lillith', name: 'Lillith', tone: 'spoettisch',
+    idleLine: 'Sag den Satz. Ich drehe ihn gegen seine eigene Metrik.',
+    stageText: 'Lillith spiegelt die Behauptung und misst, was uebrig bleibt.',
+  },
+  {
+    role: 'legacy-jenova', name: 'Jenova', tone: 'ruhig',
+    idleLine: 'Muster sind nur dann wahr, wenn sie den naechsten Lauf ueberleben.',
+    stageText: 'Jenova verbindet zwei Spuren und prueft, ob die Kausalitaet haelt.',
+  },
+  {
+    role: 'art-director', name: 'Mira', tone: 'neugierig',
+    idleLine: 'Ich lese das Bild, nicht den Auftrag daneben. Zeig mir den Screenshot.',
+    stageText: 'Mira legt das Bild auf die Buehne und sucht den ersten Bruch.',
+  },
 ])
 
 // Ton -> Status-Dialog. Der Satz traegt Name, Ergebnis und Folgetask; die
@@ -332,6 +362,19 @@ export function seedIdentities({ force = false } = {}) {
     for (const entry of seed) upsertIdentity(entry)
   })
   return identitiesList()
+}
+
+// Eine vorhandene Datenbank bekommt neue Kern-Identitaeten nicht ueber
+// `seedIdentities` (das seedet nur eine leere Tabelle). Diese Funktion ergaenzt
+// genau eine Rolle, ohne bestehende Linien oder Namen zu ueberschreiben.
+export function ensureIdentity(role) {
+  ensureIdentityTables()
+  const id = String(role || '').trim()
+  if (!id) return null
+  const existing = get('SELECT * FROM agent_identities WHERE role = ?', id)
+  if (existing) return existing
+  const seed = DEFAULT_IDENTITIES.find((entry) => entry.role === id)
+  return seed ? upsertIdentity(seed) : null
 }
 
 export function updateIdentity(role, patch = {}) {

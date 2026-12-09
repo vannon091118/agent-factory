@@ -72,6 +72,15 @@ export const SPECIALIZATION_CATALOGS = Object.freeze({
       { key: 'learning-transfer', name: 'Lern-Transfer', shortLabel: 'Transfer', icon: '★', domain: 'release', origin: 'Distill · Lernen', keywords: ['learn', 'distill', 'self-improvement', 'note', 'retro'], directive: 'Formuliere wiederverwendbare Lehren nur aus beobachteten Laeufen, nicht aus Vermutungen.' },
     ],
   },
+  'git-qa': {
+    id: 'git-qa', label: 'Git-QA (Branch & Integration)', defaultDomain: 'release',
+    coreSkills: [
+      { key: 'branch-inventory', name: 'Branch-Inventar', shortLabel: 'Branch', icon: '⎇', domain: 'release', origin: 'Git-QA · Inventar', keywords: ['branch', 'ahead', 'behind', 'diff', 'commit'], directive: 'Lies Branch, Basis, ahead/behind, Dateien und Loeschungen, bevor du einen Plan baust.' },
+      { key: 'rebase-safety', name: 'Rebase-Sicherheit', shortLabel: 'Rebase', icon: '⤺', domain: 'release', origin: 'Git-QA · Rebase', keywords: ['rebase', 'worktree', 'conflict', 'abort'], directive: 'Arbeite nur im Wegwerf-Worktree; bei Konflikt abbrechen, nicht raten.' },
+      { key: 'conflict-triage', name: 'Konflikt-Triage', shortLabel: 'Konflikt', icon: '⚑', domain: 'review', origin: 'Git-QA · Konflikt', keywords: ['conflict', 'merge', 'deleted', 'semantic'], directive: 'Trenne Format- von Semantikkonflikten und markiere Datenverlust als Eskalation.' },
+      { key: 'integration-order', name: 'Integrations-Reihenfolge', shortLabel: 'Order', icon: '⇥', domain: 'release', origin: 'Git-QA · Reihenfolge', keywords: ['order', 'wave', 'push', 'pr', 'parallel'], directive: 'Bilde Wellen von hoechstens drei Branches und prüfe jede gegen die aktuelle Basis.' },
+    ],
+  },
 })
 
 export function detectWorkSpecialization({ role = '', task = '', context = '', contract = null } = {}) {
@@ -98,5 +107,6 @@ export function detectWorkSpecialization({ role = '', task = '', context = '', c
   if (r === 'atomizer') return SPECIALIZATION_CATALOGS['atomizer-role']
   if (r === 'compress' || r === 'compressor' || r === 'kontext') return SPECIALIZATION_CATALOGS['compress-role']
   if (r === 'distill' || r === 'harvest' || r === 'synthesize') return SPECIALIZATION_CATALOGS['distill-role']
+  if (['git-scout', 'git-rebaser', 'git-conflict-thinker', 'git-integrator'].includes(r)) return SPECIALIZATION_CATALOGS['git-qa']
   return null
 }

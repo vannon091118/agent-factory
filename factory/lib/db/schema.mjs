@@ -2,6 +2,11 @@
 // verschoben: Reihenfolge und Spalten sind Vertrag, hier wird nichts sortiert.
 
 export function applySchema(db) {
+// Eine Transaktion statt eines Commits pro DDL: auf Windows kostet jeder
+// FULL-Sync spuerbar Zeit, und ein halb angelegtes Schema ist kein gueltiger
+// Zwischenzustand. CREATE INDEX IF NOT EXISTS bleibt idempotent.
+db.exec('BEGIN')
+try {
 db.exec(`
   CREATE TABLE IF NOT EXISTS meta (
     key TEXT PRIMARY KEY,
@@ -17,15 +22,23 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS agents (
     id TEXT PRIMARY KEY,
+    -- Stabile Runtime-Identitaet. Die Rolle ist ein Profil, das Modell nur
+    -- die aktuelle Ausfuehrungsbindung. Ein Modellwechsel darf diese Zeile
+    -- nicht ersetzen.
+    agent_key TEXT,
+    team TEXT NOT NULL DEFAULT 'project',
     role TEXT NOT NULL,
     owner TEXT NOT NULL,
     state TEXT NOT NULL,
     created_at TEXT NOT NULL,
+    updated_at TEXT,
     retired_at TEXT,
     jobs INTEGER NOT NULL DEFAULT 0,
     tokens INTEGER NOT NULL DEFAULT 0
   );
   CREATE INDEX IF NOT EXISTS agents_role ON agents(role, state);
+  -- agent_key/team indices werden in migrate.mjs nach den additiven Spalten
+  -- angelegt. Auf einer Bestands-DB existieren sie hier noch nicht.
   CREATE TABLE IF NOT EXISTS jobs (
     id TEXT PRIMARY KEY,
     run_id TEXT REFERENCES runs(id),
@@ -75,6 +88,9 @@ db.exec(`
     superseded_by INTEGER,
     superseded_at TEXT,
     job_kind TEXT NOT NULL DEFAULT 'work',
+    -- Harte Bindung fuer Systemauftraege der Legacy-Agenten. Nur die Runtime
+    -- darf solche Jobs erzeugen; der Zielkey wird vor dem Lauf validiert.
+    target_agent_key TEXT,
     source_job_id TEXT,
     -- Gebundene Gilden-Identitaet (Persona). Leer = Altbestand; die Gilde
     -- ordnet solche Jobs der ersten Sitzreihe des Modells zu.
@@ -240,6 +256,10 @@ db.exec(`
     state TEXT NOT NULL DEFAULT 'active',
     budget_bytes INTEGER NOT NULL DEFAULT 64000,
     skill_outjob INTEGER NOT NULL DEFAULT 0,
+    -- 0 = Kontextkompression aus, 1 = an. Der Status wird vor jedem
+    -- Modellwechsel gelesen; ein Job darf die Entscheidung nicht raten.
+    compress_enabled INTEGER NOT NULL DEFAULT 1,
+    compress_budget_bytes INTEGER NOT NULL DEFAULT 0,
     -- Archiv ist ein zeitlich begrenzter Zustand, kein zweiter Projektordner.
     -- purge_after ist die einzige Loeschfrist; sie wird beim Archivieren aus
     -- ARCHIVE_RETENTION_DAYS berechnet und ueberlebt jeden Neustart.
@@ -277,6 +297,39 @@ db.exec(`
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS session_messages_session ON session_messages(session_id, created_at);
+  -- Jede Verdichtung ist Buchhaltung, kein fluechtiger Log: Level, Methode,
+  -- Budget, Vorher/Nachher und das verdichtete Ergebnis bleiben an der Session.
+  CREATE TABLE IF NOT EXISTS context_compressions (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    job_id TEXT,
+    agent_id TEXT,
+    level TEXT NOT NULL,
+    method TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    status INTEGER NOT NULL DEFAULT 1,
+    before_bytes INTEGER NOT NULL DEFAULT 0,
+    after_bytes INTEGER NOT NULL DEFAULT 0,
+    saved_bytes INTEGER NOT NULL DEFAULT 0,
+    detail TEXT NOT NULL DEFAULT '{}',
+    result TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS context_compressions_session ON context_compressions(session_id, level, created_at);
+  CREATE INDEX IF NOT EXISTS context_compressions_job ON context_compressions(job_id, created_at);
+  -- Ein abgeschlossener oder abgebrochener Lauf erweitert den Projektbericht.
+  -- Die HTML-Sektion liegt in SQLite und wird mit der Session geloescht.
+  CREATE TABLE IF NOT EXISTS session_reports (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    job_id TEXT,
+    seq INTEGER NOT NULL DEFAULT 1,
+    title TEXT NOT NULL,
+    html TEXT NOT NULL,
+    summary TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS session_reports_session ON session_reports(session_id, seq);
   -- Freigaben sind persistiert, weil eine Zustimmung den Prozess und den Job
   -- ueberleben muss. command_key ist der sichtbare Geltungsbereich, nicht
   -- eine Behauptung des Modells.
@@ -686,7 +739,40 @@ db.exec(`
     full_name TEXT NOT NULL UNIQUE,
     default_branch TEXT NOT NULL,
     local_path TEXT NOT NULL,
+    -- Opt-in: nur dieses Repository darf die Git-QA-Pipeline automatisch
+    -- ausfuehren. Die Verbindung allein ist keine Erlaubnis fuer Pushes.
+    factory_trusted INTEGER NOT NULL DEFAULT 0,
     connected_at TEXT NOT NULL
+  );
+  -- Eine QA-Runde ist ein Plan plus Ausfuehrungszustand. Der Plan wird vor
+  -- jedem Push gespeichert; ein Neustart verliert keine Branch-Reihenfolge.
+  CREATE TABLE IF NOT EXISTS github_integration_runs (
+    id TEXT PRIMARY KEY,
+    repo_id TEXT NOT NULL,
+    base_branch TEXT NOT NULL,
+    state TEXT NOT NULL DEFAULT 'planned',
+    max_parallel INTEGER NOT NULL DEFAULT 3,
+    plan TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS github_integration_runs_repo ON github_integration_runs(repo_id, created_at);
+  CREATE TABLE IF NOT EXISTS github_integration_branches (
+    run_id TEXT NOT NULL,
+    branch TEXT NOT NULL,
+    head TEXT NOT NULL DEFAULT '',
+    ahead INTEGER NOT NULL DEFAULT 0,
+    behind INTEGER NOT NULL DEFAULT 0,
+    changed_files INTEGER NOT NULL DEFAULT 0,
+    deleted_files INTEGER NOT NULL DEFAULT 0,
+    conflict INTEGER NOT NULL DEFAULT 0,
+    risk_level INTEGER NOT NULL DEFAULT 0,
+    action TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT 'pending',
+    pr_number INTEGER,
+    error TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (run_id, branch)
   );
   -- Identitaeten: Name, Ton und Idle-Satz sind Zustand, kein Prompt-Text.
   -- Der Pool (identity_lines) ist auf POOL_CAP gedeckelt; die Kompression
@@ -712,13 +798,15 @@ db.exec(`
   );
   CREATE UNIQUE INDEX IF NOT EXISTS identity_lines_dedupe ON identity_lines(dedupe_key);
   CREATE INDEX IF NOT EXISTS identity_lines_role ON identity_lines(role, kind, created_at);
-  -- Gilden-Identitaeten: eine Zeile pro Modell/Provider-Kombination. XP und
+      -- Gilden-Identitaeten: eine Zeile pro Modell/Provider-Kombination. XP und
   -- Router-Score werden NICHT hier dupliziert; sie bleiben aus
   -- progression_ledger/model_scores ableitbar. active archiviert entfernte
-  -- Pool-Modelle, statt ihre Linien zu loeschen.
+  -- Pool-Modelle, statt ihre Linien zu loeschen. Die Spalte agent_id verbindet den
+  -- Modellsitz mit der stabilen Runtime-Identitaet; das Modell bleibt Binding.
   CREATE TABLE IF NOT EXISTS guild_identities (
     id TEXT PRIMARY KEY,
     identity_key TEXT NOT NULL UNIQUE,
+    agent_id TEXT,
     provider TEXT NOT NULL,
     model TEXT NOT NULL,
     name TEXT NOT NULL,
@@ -845,5 +933,9 @@ try {
     'Bitte Duplikate je Scope entfernen, sonst koennen zwei Laeufe denselben Scope beanspruchen.',
   )
 }
-
+db.exec('COMMIT')
+} catch (error) {
+  try { db.exec('ROLLBACK') } catch {}
+  throw error
+}
 }

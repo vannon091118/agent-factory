@@ -64,6 +64,11 @@ export function statusFor(state, sessionId = '') {
      FROM receipts`,
   )
   const agents = all('SELECT * FROM agents ORDER BY created_at ASC, rowid ASC').map(agentFromRow)
+  // Blockierte Arbeit ist kein Queue-Eintrag. Sie braucht eigene Zahlen, sonst
+  // meldet die Oberflaeche Ruhe, waehrend Missionen auf eine Entscheidung warten.
+  const blockedMissions = get(`SELECT COUNT(*) AS n FROM missions WHERE state = 'blocked'`).n
+  const blockedJobs = get(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'blocked'`).n
+  const openEscalations = get(`SELECT COUNT(*) AS n FROM escalations WHERE state != 'resolved'`).n
   // parentId wird fuer den Delegationsgraphen gebraucht: laufende und wartende
   // Manager sind sonst als Kante unsichtbar, obwohl der Baum sie kennt.
   const runningJobs = all(
@@ -103,6 +108,9 @@ export function statusFor(state, sessionId = '') {
     waitingJobs,
     managerHeartbeat: managerHeartbeatInfo,
     queue: get(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'queued'`).n,
+    blockedMissions,
+    blockedJobs,
+    openEscalations,
     jobs: jobs.map((j) => ({
       id: j.id,
       role: j.role,
@@ -130,6 +138,8 @@ export function statusFor(state, sessionId = '') {
       finishedAt: j.finishedAt || null,
       threadId: j.threadId || null,
       agentId: j.agentId || null,
+      targetAgentKey: j.targetAgentKey || null,
+      guildIdentityId: j.guildIdentityId || null,
       key: j.key || null,
       tokens: j.usage?.prompt_tokens || 0,
       completion: j.usage?.completion_tokens || 0,

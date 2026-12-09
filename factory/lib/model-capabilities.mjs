@@ -289,6 +289,18 @@ export function contextFitsCapability(capability, bytes) {
   return used <= capabilityInputBytes(capability)
 }
 
+// Vision ist eine Faehigkeit, kein Modellname. Ein Provider-Metadatensatz darf
+// sie explizit melden; sonst erkennt die ID bekannte VL-/Vision-Familien.
+// Diese eine Regel gilt fuer Gilde, Router und Art-Director.
+export function isVisionModel(model) {
+  const id = String(model?.id || model?.model || model || '').toLowerCase()
+  const capability = model?.capability || model?.capabilities || {}
+  if (capability.vision === true || capability.supportsVision === true) return true
+  const modalities = capability.modalities || capability.inputModalities || capability.input
+  if (Array.isArray(modalities) && modalities.some((entry) => /image|vision/i.test(String(entry)))) return true
+  return /(vision|(^|[-_/])vl([-_/]|$)|image|multimodal)/.test(id)
+}
+
 // Fuer Tests und einen spaeteren echten /models-Abgleich: ein Payload kann
 // mehrere Modelle enthalten, ohne dass die Registry die uebrigen Profile
 // ueberschreibt.

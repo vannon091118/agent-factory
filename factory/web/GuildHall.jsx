@@ -5,14 +5,13 @@
 // rechts, nicht auf der Figur.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { CORE } from '/ui/cast.js'
-import { GUILD_FIGURES, guildFigureSrc, guildPhotoSrc } from './ui/assets.js'
+import { guildFigureSrc, guildPhotoSrc, hasGuildArt } from './ui/assets.js'
 import { useStoreSelector } from './useStoreSelector.js'
 
-// Nur die vier Perspektiven mit eigenem Motiv stehen an der Wand. Eine
-// fuenfte Figur mit geliehenem Schattenriss waere eine Luege im Bild.
-const FIGURES = GUILD_FIGURES
-  .map((id) => CORE.find((entry) => entry.id === id))
-  .filter(Boolean)
+// Alle fuenf Perspektiven stehen an der Wand. Fehlt fuer eine Figur noch das
+// Motiv, zeigt die Halle einen sichtbaren Platzhalter statt eines geliehenen
+// Gesichts.
+const FIGURES = CORE
 
 // Die fuenf Kernfiguren sind dauerhafte Legacy-Agenten mit eigenem
 // Spezialauftrag. Sie sind nicht "leer", auch wenn kein Pool-Modell auf
@@ -34,39 +33,48 @@ function shortText(value, max = 190) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text
 }
 
-function findMember(guild, role) {
-  const team = Array.isArray(guild?.team) ? guild.team : []
-  return team.find((member) => member.role === role) || null
+function findLegacy(guild, core) {
+  const list = Array.isArray(guild?.legacy) ? guild.legacy : []
+  return list.find((member) => member.agentKey === `legacy-${core.id}`)
+    || list.find((member) => member.name === core.name)
+    || null
 }
 
 function Figure({ core, member, index, selected, onSelect }) {
   const empty = !member
+  const art = hasGuildArt(core.id)
   return (
     <button
       type="button"
       className={'gh-fig' + (selected ? ' is-on' : '') + (empty ? ' is-empty' : '')}
       style={{ '--gh-accent': core.accent }}
       aria-pressed={selected}
-      aria-label={`${core.name}, ${core.perspective}${member ? `, ${member.name}, Level ${member.level}` : `, Legacy-Agent: ${legacyLabel(core)}`}`}
+      aria-label={`${core.name}, ${core.perspective}${member ? `, ${member.agentKey}` : ', kein Runtime-Agent'}`}
       onClick={() => onSelect(index)}
       onFocus={() => onSelect(index)}
       data-role={core.role}
     >
       <span className="gh-figure" aria-hidden="true">
-        <span
-          className="gh-sil gh-pose-a"
-          style={{ WebkitMaskImage: `url("${guildFigureSrc(core.id, 'a')}")`, maskImage: `url("${guildFigureSrc(core.id, 'a')}")` }}
-        />
-        <span
-          className="gh-sil gh-pose-b"
-          style={{ WebkitMaskImage: `url("${guildFigureSrc(core.id, 'b')}")`, maskImage: `url("${guildFigureSrc(core.id, 'b')}")` }}
-        />
+        {art ? (
+          <>
+            <span
+              className="gh-sil gh-pose-a"
+              style={{ WebkitMaskImage: `url("${guildFigureSrc(core.id, 'a')}")`, maskImage: `url("${guildFigureSrc(core.id, 'a')}")` }}
+            />
+            <span
+              className="gh-sil gh-pose-b"
+              style={{ WebkitMaskImage: `url("${guildFigureSrc(core.id, 'b')}")`, maskImage: `url("${guildFigureSrc(core.id, 'b')}")` }}
+            />
+          </>
+        ) : (
+          <span className="gh-sil gh-sil-missing">Bild fehlt</span>
+        )}
       </span>
       <span className="gh-plate">
         <b>{core.name}</b>
         <span className="gh-plate-role">{core.perspective}</span>
         <span className="gh-plate-id">
-          {member ? `${member.name} · Lv ${member.level}` : `Legacy · ${legacyLabel(core)}`}
+          {member ? member.agentKey : 'Kein Runtime-Agent'}
         </span>
       </span>
     </button>
@@ -123,7 +131,7 @@ export function GuildHall({ store, open, onClose }) {
   }, [open, store])
 
   const members = useMemo(
-    () => FIGURES.map((core) => ({ core, member: findMember(guild, core.role) })),
+    () => FIGURES.map((core) => ({ core, member: findLegacy(guild, core) })),
     [guild],
   )
   if (!open) return null
@@ -133,6 +141,7 @@ export function GuildHall({ store, open, onClose }) {
   const others = (guild?.team || []).filter((entry) => entry.role !== active?.core.role).slice(0, 10)
   const poolCount = Array.isArray(guild?.identities) ? guild.identities.length : 0
   const teamSize = Number(guild?.teamSize) || 12
+  const legacyCount = Array.isArray(guild?.legacy) ? guild.legacy.length : 0
 
   return (
     <div
@@ -151,10 +160,10 @@ export function GuildHall({ store, open, onClose }) {
         <header className="gh-head">
           <div className="gh-head-title">
             <span className="gh-kicker">Gilde</span>
-            <b>Die vier Perspektiven</b>
+            <b>Die fünf Perspektiven</b>
           </div>
           <span className="gh-count">
-            {guild ? `Team ${(guild.team || []).length}/${teamSize} · Pool ${poolCount}` : 'wird geladen'}
+            {guild ? `Legacy ${legacyCount}/5 · Projektteam ${(guild.team || []).length}/${teamSize} · Pool ${poolCount}` : 'wird geladen'}
           </span>
           <button type="button" className="gh-close ghost" onClick={onClose} aria-label="Gilde schließen">
             schließen
@@ -186,7 +195,9 @@ export function GuildHall({ store, open, onClose }) {
           <aside className="gh-detail" aria-live="polite">
             <span className="gh-kicker">Gewählt</span>
             <div className="gh-id-head">
-              <img className="gh-photo" src={guildPhotoSrc(active?.core.id)} alt="" draggable="false" />
+              {hasGuildArt(active?.core.id)
+                ? <img className="gh-photo" src={guildPhotoSrc(active?.core.id)} alt="" draggable="false" />
+                : <span className="gh-photo gh-photo-missing">Bild fehlt</span>}
               <div className="gh-id-copy">
                 <h3>{active?.core.name}</h3>
                 <p className="gh-perspective">{active?.core.perspective}</p>
@@ -198,40 +209,42 @@ export function GuildHall({ store, open, onClose }) {
                 <div className="gh-identity">
                   <b>{member.name}</b>
                   <span>{member.roleLabel || member.role}</span>
-                  <span className="gh-model">{member.provider} / {member.model}</span>
+                  <span className="gh-model">{member.provider || '—'} / {member.model || 'kein Modell'}</span>
                 </div>
-                <div className="gh-xp">
-                  <div className="gh-xp-head">
-                    <span>Level {member.level}</span>
-                    <span>{member.xp} / {member.nextThreshold ?? '—'} EP</span>
+                {member.level !== undefined ? (
+                  <div className="gh-xp">
+                    <div className="gh-xp-head">
+                      <span>Level {member.level}</span>
+                      <span>{member.xp} / {member.nextThreshold ?? '—'} EP</span>
+                    </div>
+                    <div className="gh-xp-bar" aria-hidden="true">
+                      <i style={{ width: `${Math.max(2, Math.min(100, Number(member.progressPct) || 0))}%` }} />
+                    </div>
                   </div>
-                  <div className="gh-xp-bar" aria-hidden="true">
-                    <i style={{ width: `${Math.max(2, Math.min(100, Number(member.progressPct) || 0))}%` }} />
-                  </div>
-                </div>
+                ) : null}
                 <h4>Zustand</h4>
-                <p className="gh-state">{shortText(member.latest?.status || member.latest?.stage || member.idle || 'ruht', 240)}</p>
+                <p className="gh-state">{shortText(member.status || member.statusState || 'ruht', 240)}</p>
                 <h4>Skills</h4>
                 <SkillRows skills={member.skills} />
                 <h4>Belege</h4>
                 <dl className="gh-stats">
-                  <div><dt>Aufträge</dt><dd>{member.stats?.jobs || 0}</dd></div>
-                  <div><dt>sauber</dt><dd>{member.stats?.completed || 0}</dd></div>
-                  <div><dt>gescheitert</dt><dd>{member.stats?.failed || 0}</dd></div>
-                  <div><dt>Router</dt><dd>{member.router?.valid || 0}/{member.router?.attempts || 0}</dd></div>
+                  <div><dt>Aufträge</dt><dd>{member.stats?.jobs ?? member.jobs ?? 0}</dd></div>
+                  <div><dt>sauber</dt><dd>{member.stats ? member.stats.completed : 'nicht erfasst'}</dd></div>
+                  <div><dt>gescheitert</dt><dd>{member.stats ? member.stats.failed : 'nicht erfasst'}</dd></div>
+                  <div><dt>Identität</dt><dd>{member.agentKey || member.id}</dd></div>
                 </dl>
               </>
             ) : (
               <p className="gh-note">
-                Legacy-Agent. Diese Figur ist dauerhaft besetzt und arbeitet unabhaengig vom Modell-Pool:
-                {` ${legacyLabel(active?.core)}`}. Pool-Modelle koennen zusaetzlich auf der Rolle sitzen,
-                wenn sie fuer den Auftrag passen.
+                Kein Runtime-Agent. Diese Figur hat noch keine Zeile in der Agentenregistrierung.
+                {` ${legacyLabel(active?.core)}`} ist der vorgesehene Systemauftrag, nicht der Nachweis,
+                dass er schon laeuft.
               </p>
             )}
 
             {others.length ? (
               <>
-                <h4>Weiteres Team</h4>
+                <h4>Projektteam</h4>
                 <ul className="gh-others">
                   {others.map((entry) => (
                     <li key={entry.id}>

@@ -238,7 +238,7 @@ export function StageIsland({ store, stageBridge, stages = [], focus = false, on
               className="ghost"
               id="guild-open"
               type="button"
-              title="Gilden-Halle: die vier Perspektiven als Schattenriss, mit Posewechsel"
+              title="Gilden-Halle: fünf Perspektiven; fehlende Motive sind als Platzhalter markiert"
               onClick={() => setGuildOpen(true)}
             >
               Halle

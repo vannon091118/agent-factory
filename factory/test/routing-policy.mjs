@@ -89,6 +89,26 @@ assert.ok(Math.abs(uniformScore - mean) < 1e-12, `${uniformScore} != ${mean}`)
 assert.ok(uniformScore >= 0 && uniformScore <= 1, `ausserhalb [0,1]: ${uniformScore}`)
 console.log(`PASS  routing.base_uniform_mean — ${uniformScore.toFixed(6)}`)
 
+// Warmstart: ein neues Modell desselben Providers erbt den gemessenen Vektor
+// statt bei 0.5 zu beginnen. Die eigene Exploration bleibt kleiner.
+const warm = rankCandidates([
+  { ...base, model: { id: 'measured', contextWindow: 131072, free: false } },
+  { ...base, model: { id: 'fresh', contextWindow: 131072, free: false } },
+], {
+  scope: 'planning',
+  scores: {
+    'planning|nvidia|measured': {
+      attempts: 4, failures: 0, totalTokens: 4000,
+      vector: { quality: 0.95, reliability: 0.9, speed: 0.8, efficiency: 0.7, availability: 0.9, contractValidity: 0.9 },
+    },
+  },
+})
+const fresh = warm.find((candidate) => candidate.model.id === 'fresh')
+assert.ok(fresh?.reasons.warmStart, 'fresh model did not use the provider prior')
+assert.ok(fresh.reasons.vector.quality >= 0.9, `fresh quality ${fresh.reasons.vector.quality}`)
+assert.ok(fresh.reasons.exploration === 0.02, `fresh exploration ${fresh.reasons.exploration}`)
+console.log(`PASS  routing.warm_start — quality ${fresh.reasons.vector.quality}`)
+
 // Dieselbe Rangfolge mit einfachen und doppelten Scope-Gewichten.
 const twoScores = {
   'planning|nvidia|model-a': {

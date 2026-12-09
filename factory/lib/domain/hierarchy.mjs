@@ -13,7 +13,8 @@ export const HIERARCHY = {
   orchestrator: ['department-manager', 'thinker', 'atomizer'],
   'department-manager': ['team-lead', 'red-team', 'static-analyst'],
   'team-lead': ['code-researcher', 'code-searcher', 'editor', 'crosscheck',
-    'test-agent', 'static-analyst', 'compress'],
+    'test-agent', 'static-analyst', 'compress',
+    'git-scout', 'git-rebaser', 'git-conflict-thinker', 'git-integrator'],
 }
 
 export const MANAGER_ROLES = new Set(Object.keys(HIERARCHY))

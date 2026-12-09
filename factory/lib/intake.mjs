@@ -18,6 +18,7 @@ import { appendSessionMessage, closeSession, createSession } from './session-rep
 import { trace } from './trace.mjs'
 import { conflict } from './domain/errors.mjs'
 import { classifyLane } from './intake/classify.mjs'
+import { gitContext, probeGit } from './intake/runtime-probe.mjs'
 
 export { CHAT_MAX, LANES, classifyLane, classifyMissionShape, shapeGuide, suggestRole } from './intake/classify.mjs'
 
@@ -25,9 +26,27 @@ const CHAT_SYSTEM = [
   'Du bist Kuro, der Orchestrator der Factory. Der Nutzer spricht im Direktkanal mit dir, nicht mit einem Job.',
   'Antworte in der Sprache der Frage, knapp und konkret. Kein Contract, kein JSON, keine Rollenfloskel.',
   'Du hast in diesem Modus keine Werkzeuge und siehst keine Dateien. Was du nicht weisst, sagst du; rate nicht.',
+  'Die Runtime filtert jede Nachricht vor: braucht sie Werkzeuge, Dateien oder einen Git-Eingriff, laeuft sie automatisch als kurzer Job oder Mission. Der Nutzer muss keinen Job benennen und kein Kommando liefern.',
+  'Bitte den Nutzer nie, einen Job, eine Rolle, ein Kommando oder Werkzeuge zu nennen. Frage nie nach internen Schritten. Wenn eine Aufgabe Werkzeuge braucht, sage in einem Satz, dass die Runtime sie als Job ausfuehrt.',
   'Kleine Aufgaben nennt die Runtime als kurzen Job, grosse als Mission. Du musst keine Struktur vortaeuschen.',
-  'Fuer Arbeit am Code verweist du auf einen Auftrag — der laeuft als kurzer Job oder Mission.',
 ].join(' ')
+
+// Ein Modell darf die Regel nicht mit einem Satz aushebeln. Fragt die Antwort
+// nach Job, Rolle oder Kommando, ersetzt die Runtime den Satz. Der Nutzer
+// beschreibt das Ziel; die Entscheidung liegt bei der Runtime.
+// Nur die Aufforderung, einen Job oder ein Kommando zu liefern, ist tabu.
+// "Welche Rolle spielt der Router?" ist eine normale Frage und bleibt stehen.
+const JOB_REQUEST = /(?:nenne|sag|gib)\b[^.?!\n]{0,60}\b(?:job|kommando|befehl)\b/i
+const JOB_GUARD_REPLY = 'Das entscheidet die Runtime. Beschreibe kurz das Ziel — sie startet den passenden Job oder die Mission. Du musst keinen Job-Namen und kein Kommando nennen.'
+
+export function guardDirectReply(reply) {
+  const text = String(reply || '').trim()
+  if (!text) return text
+  if (!JOB_REQUEST.test(text)) return text
+  // Nur den offending Satz entfernen. Der Rest der Antwort bleibt nutzbar.
+  const kept = text.split(/(?<=[.!?])\s+/).filter((sentence) => !JOB_REQUEST.test(sentence))
+  return kept.length ? kept.join(' ') : JOB_GUARD_REPLY
+}
 
 // Eine Modellantwort ohne Werkzeugschleife. Der Key-Router und die
 // Provider-Fallbacks bleiben dieselben wie im Job; nur die Stufen entfallen.
@@ -49,7 +68,7 @@ async function answerDirect({ task, context, sessionId }) {
     jobId: null,
     sessionId: sessionId || null,
   })
-  const reply = String(response.content || '').trim()
+  const reply = guardDirectReply(response.content)
   if (!reply) throw conflict('Modell lieferte eine leere Direktantwort')
   const ms = Date.now() - started
   await trace('intake.answered', { ms, model: response.model, provider: response.provider, zeichen: reply.length })
@@ -60,7 +79,11 @@ async function answerDirect({ task, context, sessionId }) {
 // soll ohne Modell, Queue und Mission pruefbar sein.
 export async function runIntake(input = {}, deps = {}) {
   const decision = classifyLane(input)
-  const task = String(input.task || '').trim()
+  // Der Vorfilter hat den Text eventuell in einen Auftrag uebersetzt. Ab hier
+  // gilt die gefilterte Fassung: kein rohes Kommando geht an Job oder Modell.
+  // Der Verlauf behaelt den Originaltext des Nutzers.
+  const originalTask = String(input.task || '').trim()
+  const task = String(decision.task || originalTask).trim()
   const context = String(input.context || '').trim()
   const sessionId = input.sessionId || null
   const project = String(input.project || '').trim().slice(0, 240)
@@ -71,6 +94,32 @@ export async function runIntake(input = {}, deps = {}) {
     zeichen: task.length,
     sessionId,
   })
+
+  // Lesende Git-Befehle beantwortet die Runtime selbst. Ein Job an
+  // code-searcher waere eine Sackgasse: die Rolle darf `.git` nicht lesen.
+  if (decision.intent === 'git' && decision.lane === 'quick') {
+    const probe = await (deps.probe || probeGit)(decision.command)
+    if (probe?.reply) {
+      const persist = deps.appendSessionMessage || appendSessionMessage
+      if (sessionId) {
+        try {
+          persist({ sessionId, role: 'user', body: originalTask, meta: { lane: 'runtime', context, command: decision.command } })
+          persist({
+            sessionId,
+            role: 'assistant',
+            body: probe.reply,
+            meta: { lane: 'runtime', command: decision.command, ok: probe.ok },
+          })
+        } catch (error) {
+          // Die Antwort ist wichtiger als der Verlauf: sie geht raus, der
+          // Schreibfehler wird protokolliert statt verschluckt.
+          await trace('intake.runtime_persist_error', { error: error?.message || String(error) })
+        }
+      }
+      await trace('intake.runtime_git', { command: decision.command, ok: probe.ok })
+      return { lane: 'chat', reason: decision.reason, reply: probe.reply, runtime: true, command: decision.command, ok: probe.ok }
+    }
+  }
 
   if (decision.lane === 'chat') {
     // Der Direktkanal gehoert zur Session. Beide Nachrichten werden vor der
@@ -110,17 +159,25 @@ export async function runIntake(input = {}, deps = {}) {
     }
   }
 
+  // Eine Analyse der main braucht den Git-Zustand als Kontext. Drei lesende
+  // Befehle, feste Allowlist; der Agent bekommt sie als Rahmen, nicht als
+  // eigenen Auftrag.
+  let runtimeContext = ''
+  if (decision.lane === 'quick' && decision.role === 'code-searcher' && /\b(main|master|branch|git|pull|push|commit|repo|repository)\b/i.test(task)) {
+    try { runtimeContext = await (deps.gitContext || gitContext)() } catch {}
+  }
+
   if (decision.lane === 'quick') {
     const job = await withSession((wantedSession) => (deps.enqueue || enqueue)({
       // Die Lane hat bereits eine passende Rolle vorgeschlagen; ein explizit
       // gesetzter role-Wert des Nutzers gewinnt weiterhin.
       role: String(input.role || '').trim() || decision.role || 'editor',
       task,
-      context,
+      context: [context, runtimeContext ? `Runtime-Kontext (git, read-only):\n${runtimeContext}` : ''].filter(Boolean).join('\n\n'),
       sessionId: wantedSession,
       workspace,
     }))
-    return { lane: 'quick', reason: decision.reason, job }
+    return { lane: 'quick', reason: decision.reason, job, runtimeContext: runtimeContext || undefined }
   }
 
   const started = await withSession((wantedSession) => (deps.startMission || startMission)({

@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **08.12.2026**, Basis **`e142d54`** (Squash von PR #69), WIP bis
-**`0.0.10j`**. Der Doku-Kanon `0.0.10` liegt in diesem Stand; die
+Stand: **09.12.2026**, Basis **`404044a`** (L4-Rework und Integration), WIP bis
+**`0.0.11`**. Der Doku-Kanon `0.0.10` liegt in diesem Stand; die
 Versionsdetails stehen im [`CHANGELOG.md`](CHANGELOG.md).
 
 Dieses Dokument enthält **ausschließlich offene Arbeit**. Erledigtes steht im
@@ -21,9 +21,6 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
   `BASELINE_SHA256` (Exit 1, 10/1), `ui-errors` an transliterierten Umlauten
   (Exit 1, 6/7); `responsive` prüft 15 Checks gegen `EXPECTED.responsive = 13`.
   Abnahme: beide Suiten Exit 0, Sollwert = echte Zahl, `test:deep` grün.
-- [ ] **Registry-Floor zu niedrig.** `REGISTRY_MIN.deep = 85`, Ist 86
-  (`selectSuites({deep:true})`). Eine Tiefen-Suite darf verschwinden, ohne rot
-  zu werden. Abnahme: Floor = Ist plus Gleichheitsprobe im `gate-probe`.
 - [ ] **Patch-Crash und Parallelität.** `journal.json` wird nicht atomar
   geschrieben, `rollbackJournal` nimmt kein Lock und prüft keinen Ist-Hash,
   Temp-Reste überleben `SIGKILL`, es gibt keinen Zwei-Prozess-Test.
@@ -142,6 +139,20 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
   bevor sie jemand für gültig hält.
 - [ ] **Historische Audits markieren.** `docs/audits/weights/04-typography-ui.md`
   beschreibt `theme.css` und `index.html`; beide existieren nicht mehr.
+
+## GitHub und Git-QA (offen)
+
+- [ ] **Stufe-3-Prüfung vor dem Push fehlt.** Der Plan und die PR-Erzeugung
+  laufen, aber eine Modellprüfung vor `factory/integration/<branch>` ist nicht
+  verdrahtet. Abnahme: Stufe-3-Branch mit Modell-Review und sichtbarem Verdikt.
+- [ ] **GitHub-Panel und Session-Bericht ohne Browserbeleg.** Branch-Tabelle,
+  PR-Knopf, gh-Import und `/api/sessions/:id/report` sind per Suite bzw. HTTP
+  geprüft, aber nicht im Browser geklickt. Abnahme: Screenshot plus
+  Interaktionsprotokoll für Desktop und Telefon.
+- [ ] **Legacy-Systemjob ohne Live-Provider-Lauf.** Identität, Jobbindung und
+  Sperren sind gegen eine Temp-DB belegt; ein echter Legacy-Job mit Provider,
+  Contract und Kosten fehlt. Abnahme: ein `legacy_system`-Job auf einer
+  Vision-/Textroute mit Trace und Ergebnis.
 
 ## In diesem Turn bemerkt, nicht erledigt
 

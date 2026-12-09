@@ -11,6 +11,7 @@ export function githubSection() {
       '<div class="cfgrow"><span class="meta" id="gh-status">Status wird geladen …</span></div>' +
       '<div class="cfgrow">' +
         '<button class="primary" id="gh-connect">GitHub verbinden</button>' +
+        '<button id="gh-import" title="Lokale gh-Anmeldung serverseitig übernehmen">Mit gh verbinden</button>' +
         '<button id="gh-refresh">aktualisieren</button>' +
         '<button class="ghost" id="gh-logout">trennen</button>' +
       '</div>' +
@@ -29,8 +30,17 @@ function repoRow(repo) {
       '<input class="gh-branch" placeholder="Branch für Worktree" autocomplete="off">' +
       '<button class="gh-add">Worktree</button>' +
       '<button class="gh-list">anzeigen</button>' +
+      '<button class="gh-sync">sync</button>' +
+      '<button class="gh-overview-btn">Branches/PRs</button>' +
+    '</div>' +
+    '<label class="meta"><input type="checkbox" class="gh-trust"' + (repo.factoryTrusted ? ' checked' : '') + '> GitHub der Factory anvertrauen</label>' +
+    '<div class="cfgrow">' +
+      '<button class="gh-plan">QA-Plan</button>' +
+      '<button class="gh-run">Pipeline starten</button>' +
     '</div>' +
     '<div class="meta gh-wt"></div>' +
+    '<div class="gh-overview"></div>' +
+    '<div class="gh-plan-out"></div>' +
   '</div>'
 }
 
@@ -52,16 +62,68 @@ function paintWorktrees(container, worktrees) {
 function paintStatus(status) {
   const line = $('gh-status')
   if (!line) return
-  line.textContent = !status.configured
-    ? 'OAuth nicht konfiguriert: GITHUB_CLIENT_ID und GITHUB_CLIENT_SECRET fehlen'
-    : status.connected ? 'verbunden als ' + status.login : 'nicht verbunden'
-  // Ohne Client-ID/Secret waere der Klick ein leeres Popup plus Fehlertext.
-  // Der Zustand steht schon in der Statuszeile; der Knopf ist dann tot.
+  const ghReady = status.gh?.available === true
+  line.textContent = status.connected
+    ? 'verbunden als ' + status.login
+    : status.configured
+      ? 'nicht verbunden'
+      : ghReady
+        ? 'OAuth nicht konfiguriert; lokale gh-Anmeldung verfügbar'
+        : 'nicht verbunden: OAuth fehlt und gh ist nicht angemeldet'
   $('gh-connect').disabled = status.connected || !status.configured
+  $('gh-import').disabled = status.connected || !ghReady
   $('gh-logout').disabled = !status.connected
-  $('gh-refresh').disabled = !status.configured && !status.connected
+  $('gh-refresh').disabled = !status.configured && !status.connected && !ghReady
   $('gh-repos').innerHTML = (status.repos || []).map(repoRow).join('') ||
     '<p class="meta">Kein Repository verbunden.</p>'
+}
+
+function riskLabel(branch) {
+  if (branch.isBase) return 'Basis'
+  if (branch.deletedFiles > 0) return 'Datenlöschung'
+  if (branch.conflict) return 'Konflikt'
+  return branch.ahead > 0 ? 'bereit' : 'leer'
+}
+
+function paintPlan(container, run) {
+  if (!container) return
+  if (!run) {
+    container.innerHTML = '<p class="meta">Kein QA-Plan.</p>'
+    return
+  }
+  const labels = ['Lesen', 'Analyse', 'Rebase', 'Push+PR', 'Merge/Force/Löschen', 'Datenverlust unklar']
+  container.innerHTML = '<p class="meta">' + esc(run.state) + ' · Basis ' + esc(run.baseBranch) +
+    ' · max ' + esc(run.maxParallel) + ' parallel</p>' +
+    (run.branches || []).map((row) =>
+      '<div class="hist-row">' +
+        '<b>' + esc(row.branch) + '</b>' +
+        '<span class="meta">' + esc(row.ahead) + ' ahead · ' + esc(row.changed_files) +
+          ' Datei(en) · Stufe ' + esc(row.risk_level) + ' ' + esc(labels[Number(row.risk_level)] || '?') +
+          ' · ' + esc(row.state) + (row.pr_number ? ' · PR #' + esc(row.pr_number) : '') + '</span>' +
+      '</div>').join('')
+}
+
+function paintOverview(container, data) {
+  if (!container) return
+  if (!data || !Array.isArray(data.branches)) {
+    container.innerHTML = '<p class="meta">Keine Branch-Daten.</p>'
+    return
+  }
+  const pullLine = (pull) => pull
+    ? '<a href="' + esc(pull.htmlUrl) + '" target="_blank" rel="noopener">PR #' + esc(pull.number) + '</a>'
+    : '—'
+  container.innerHTML =
+    '<p class="meta">' + esc(data.fullName) + ' · Basis ' + esc(data.baseBranch) +
+      ' · max ' + esc(data.maxParallel || 3) + ' parallel</p>' +
+    '<div class="hist-row gh-branch-head"><b>Branch</b><span class="meta">ahead / behind · Dateien · Risiko · PR</span></div>' +
+    data.branches.map((branch) =>
+      '<div class="hist-row gh-branch-row">' +
+        '<b>' + esc(branch.name) + (branch.worktree ? ' · Worktree' : '') + '</b>' +
+        '<span class="meta">' + esc(branch.ahead) + ' / ' + esc(branch.behind) +
+          ' · ' + esc(branch.changedFiles) + ' Datei(en)' +
+          ' · ' + esc(riskLabel(branch)) + ' · ' + pullLine(branch.pull) + '</span>' +
+        (branch.isBase ? '' : '<button class="gh-pr" data-branch="' + esc(branch.name) + '" data-base="' + esc(data.baseBranch) + '">PR</button>') +
+      '</div>').join('') || '<p class="meta">Keine Branches.</p>'
 }
 
 async function refresh() {
@@ -111,6 +173,16 @@ export async function wireGithub() {
       showError(error, 'GitHub verbinden')
     }
   })
+  $('gh-import').addEventListener('click', async () => {
+    try {
+      const data = await api('/api/github/connect/gh', { method: 'POST', headers: JSON_HEADERS, body: '{}' })
+      toast('gh verbunden als ' + (data.login || 'github'))
+      await refresh()
+      await loadAvailable()
+    } catch (error) {
+      showError(error, 'gh verbinden')
+    }
+  })
   $('gh-refresh').addEventListener('click', async () => {
     await refresh()
     await loadAvailable()
@@ -123,6 +195,22 @@ export async function wireGithub() {
       toast('GitHub getrennt')
     } catch (error) {
       showError(error, 'GitHub trennen')
+    }
+  })
+
+  repos.addEventListener('change', async (event) => {
+    const box = event.target.closest('.gh-trust')
+    if (!box) return
+    const row = box.closest('.gh-repo')
+    try {
+      await api('/api/github/repos/' + encodeURIComponent(row.dataset.id) + '/trust', {
+        method: 'POST', headers: JSON_HEADERS,
+        body: JSON.stringify({ trusted: box.checked }),
+      })
+      toast(box.checked ? 'Git-QA vertraut diesem Repository' : 'Git-QA bleibt read-only')
+    } catch (error) {
+      box.checked = !box.checked
+      showError(error, 'Git-QA-Vertrauen')
     }
   })
 
@@ -140,6 +228,41 @@ export async function wireGithub() {
       } else if (event.target.closest('.gh-list')) {
         const data = await api('/api/github/repos/' + encodeURIComponent(id) + '/worktrees')
         paintWorktrees(row.querySelector('.gh-wt'), data.worktrees)
+      } else if (event.target.closest('.gh-sync')) {
+        await api('/api/github/repos/' + encodeURIComponent(id) + '/sync',
+          { method: 'POST', headers: JSON_HEADERS, body: '{}' })
+        const data = await api('/api/github/repos/' + encodeURIComponent(id) + '/overview')
+        paintOverview(row.querySelector('.gh-overview'), data)
+        toast('Branches synchronisiert')
+      } else if (event.target.closest('.gh-overview-btn')) {
+        const data = await api('/api/github/repos/' + encodeURIComponent(id) + '/overview')
+        paintOverview(row.querySelector('.gh-overview'), data)
+      } else if (event.target.closest('.gh-plan')) {
+        const data = await api('/api/github/repos/' + encodeURIComponent(id) + '/integration/plan',
+          { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ maxParallel: 3 }) })
+        row.dataset.runId = data.run.id
+        paintPlan(row.querySelector('.gh-plan-out'), data.run)
+        toast('QA-Plan erstellt')
+      } else if (event.target.closest('.gh-run')) {
+        if (!window.confirm('Git-QA jetzt ausführen? Es werden nur neue Integrationsbranches gepusht, nie main geändert.')) return
+        const data = await api('/api/github/integration/' + encodeURIComponent(row.dataset.runId || '') + '/start', {
+          method: 'POST', headers: JSON_HEADERS, body: '{}',
+        })
+        paintPlan(row.querySelector('.gh-plan-out'), data.run)
+        toast('Git-QA: ' + data.run.state)
+      } else if (event.target.closest('.gh-pr')) {
+        const button = event.target.closest('.gh-pr')
+        const head = button.dataset.branch || ''
+        const base = button.dataset.base || ''
+        const title = window.prompt('PR-Titel für ' + head, 'Integration: ' + head)
+        if (!title) return
+        const data = await api('/api/github/repos/' + encodeURIComponent(id) + '/pulls', {
+          method: 'POST', headers: JSON_HEADERS,
+          body: JSON.stringify({ head, base, title, body: 'Erstellt aus der Factory-Branch-Übersicht.' }),
+        })
+        toast('PR #' + data.pull.number + ' erstellt')
+        const overview = await api('/api/github/repos/' + encodeURIComponent(id) + '/overview')
+        paintOverview(row.querySelector('.gh-overview'), overview)
       } else if (event.target.closest('.gh-remove')) {
         const target = event.target.closest('.gh-remove').dataset.path
         await api('/api/github/repos/' + encodeURIComponent(id) + '/worktrees?path=' + encodeURIComponent(target),

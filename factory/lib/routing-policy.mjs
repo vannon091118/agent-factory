@@ -146,13 +146,36 @@ export function scoreKey(scope, providerId, modelId) {
 // Kontext passt, Modell erlaubt). Diese Funktion gewichtet nur noch.
 export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, weights = DEFAULT_WEIGHTS } = {}) {
   const out = []
+  // Warmstart je Provider und Scope: ein neues Modell erbt den gelernten
+  // Vektor seiner Geschwister, statt bei jedem Kaltstart mit 0.5 zu beginnen.
+  // Das ersetzt keine eigene Messung; es verhindert nur, dass Erfahrung, die
+  // fuer den Provider bereits vorliegt, bei jedem neuen Modell wegfaellt.
+  const priors = {}
+  for (const [key, value] of Object.entries(scores || {})) {
+    const [scoreScope, providerId] = String(key).split('|')
+    if (scoreScope !== scope || !providerId) continue
+    const attempts = Number(value?.attempts || 0)
+    if (attempts < 2) continue
+    const vector = normalizeVector(value?.vector)
+    const entry = priors[providerId] || { n: 0, total: Object.fromEntries(VECTOR_DIMENSIONS.map((dimension) => [dimension, 0])) }
+    entry.n += 1
+    for (const dimension of VECTOR_DIMENSIONS) entry.total[dimension] += vector[dimension]
+    priors[providerId] = entry
+  }
+  for (const entry of Object.values(priors)) {
+    const n = Math.max(1, entry.n)
+    for (const dimension of VECTOR_DIMENSIONS) entry.total[dimension] /= n
+  }
   for (const candidate of candidates || []) {
     if (!candidate?.providerId || !candidate?.model?.id) continue
     const key = scoreKey(scope, candidate.providerId, candidate.model.id)
     const learned = scores[key] || null
-    const vector = normalizeVector(learned?.vector)
-    const quality = vectorScore(vector, weights)
     const attempts = Number(learned?.attempts || 0)
+    const prior = attempts === 0 ? priors[candidate.providerId] : null
+    const vector = normalizeVector(prior ? prior.total : learned?.vector)
+    const quality = vectorScore(vector, weights)
+    const warmStart = Boolean(prior && prior.n > 0)
+    const exploration = attempts === 0 ? (warmStart ? 0.02 : 0.06) : 0
     const freeSlots = Math.max(0, Number(candidate.freeSlots) || 0)
     const keyCount = Math.max(1, Number(candidate.keyCount) || 1)
     const capacity = freeSlots / (freeSlots + 1)
@@ -166,7 +189,6 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
     const rawWeight = Number(candidate.model.weight)
     const weight = Number.isFinite(rawWeight) ? Math.max(0, Math.min(10, rawWeight)) : 1
     const weightBonus = preferenceBonus(weight)
-    const exploration = attempts === 0 ? 0.06 : 0
     const preferredBonus = candidate.preferred ? 0.04 : 0
     // Token-Hot-Peak und Fehlerdruck wirken auf den NAECHSTEN Turn, nicht erst
     // im Dashboard: hohe Durchschnittslast und viele Fehlschlaege senken den Score.
@@ -196,6 +218,8 @@ export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, 
         weight,
         weightBonus,
         exploration,
+        warmStart,
+        priorSamples: prior?.n || 0,
         preferredBonus,
       },
     })

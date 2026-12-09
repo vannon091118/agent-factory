@@ -141,14 +141,23 @@ export function summarizeSwarmHealth(nodes = [], ctx = {}) {
   const connState = ctx.connection?.state || 'live'
   const cooling = Boolean(ctx.cooling)
 
+  const blockedMissions = Math.max(0, Number(ctx.blocked?.missions || 0))
+  const blockedJobs = Math.max(0, Number(ctx.blocked?.jobs || 0))
+  // Die Buehne zeigt zuerst blockierte Missionen. Nur wenn keine Mission
+  // blockiert ist, aber Jobs haengen, nennt sie die Jobs.
+  const blocked = blockedMissions || blockedJobs
   let overall = 'nominal'
-  let overallLabel = 'Stabil'
+  let overallLabel = 'Bühne ruhig'
   let overallColor = 'var(--mint)'
 
   if (connState === 'offline' || counts.failed > 0) {
     overall = 'critical'
     overallLabel = counts.failed > 0 ? `${counts.failed} Fehler` : 'Offline'
     overallColor = 'var(--bad)'
+  } else if (blocked > 0) {
+    overall = 'degraded'
+    overallLabel = `${blocked} blockiert`
+    overallColor = 'var(--warn)'
   } else if (counts.waiting > 0 || cooling || connState === 'stale') {
     overall = 'degraded'
     overallLabel = counts.waiting > 0 ? `${counts.waiting} wartet` : cooling ? 'Cooldown' : 'Veraltet'
@@ -160,8 +169,10 @@ export function summarizeSwarmHealth(nodes = [], ctx = {}) {
   }
 
   let score = 100
-  if (counts.total > 0) {
-    const penalty = (counts.failed * 35) + (counts.waiting * 12) + (cooling ? 10 : 0) + (connState === 'offline' ? 40 : connState === 'stale' ? 15 : 0)
+  // Blockierte Arbeit senkt den Score auch dann, wenn die Buehne noch keine
+  // Knoten hat. Sonst widerspricht "100 %" dem Label "blockiert".
+  if (counts.total > 0 || blocked > 0) {
+    const penalty = (counts.failed * 35) + (counts.waiting * 12) + (blocked * 8) + (cooling ? 10 : 0) + (connState === 'offline' ? 40 : connState === 'stale' ? 15 : 0)
     score = Math.max(0, Math.min(100, Math.round(100 - penalty / Math.max(1, counts.total > 2 ? Math.sqrt(counts.total) : 1))))
   } else if (connState === 'offline') {
     score = 0

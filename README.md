@@ -87,6 +87,21 @@ Die konkrete Delegation kann tiefer oder breiter ausfallen. Die sieben Stationen
 
 Die sechs Regeln im Detail, inklusive Patchen, Kontextbudget und Skill-Lernen, stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#hausordnung).
 
+## GitHub und die optionale Git-QA
+
+Der GitHub-Drawer verbindet per OAuth oder übernimmt eine lokale `gh`-Anmeldung.
+Danach zeigt er Branches mit ahead/behind, Diff-Dateien, Löschungen, letztem
+Commit und offenen PRs. Ein PR lässt sich aus der Übersicht öffnen; der
+Konnektor merged nicht und löscht keine Branches.
+
+Die Git-QA-Pipeline ist **opt-in pro Repository**. Ohne „GitHub der Factory
+anvertrauen“ entsteht nur ein lesbarer Plan. Mit Opt-in prüft sie höchstens drei
+Branches parallel in Wegwerf-Worktrees, rebased gegen `origin/<default>` und
+pusht ausschließlich neue `factory/integration/<branch>`-Refs plus PRs.
+Konflikte und Datenlöschung werden zur Team-Eskalation; `main` wird nie
+automatisch gemerged. Die Stufen 0–5 stehen in
+[`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md#git-qa-und-eskalationsstufen).
+
 <p align="center">
   <img src="docs/banners/characters/lhytaria.webp" alt="Lhytaria, Edit-Expertin. Präzise Änderungen und Patch-Management." width="100%">
 </p>

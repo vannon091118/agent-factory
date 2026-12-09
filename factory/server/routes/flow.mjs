@@ -13,6 +13,7 @@ import {
   listSessionMessages, restoreSession, sessionDigest,
 } from '../../lib/session-repo.mjs'
 import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from '../../lib/mission.mjs'
+import { sessionReportHtml } from '../../lib/context-compression.mjs'
 import { startSwarm } from '../../lib/swarm-service.mjs'
 import { activeProvider, modelIsValid } from '../../lib/providers.mjs'
 import { badRequest as bad } from '../../lib/domain/errors.mjs'
@@ -202,6 +203,16 @@ export async function flowRoutes({ req, res, url, route }) {
     return true
   }
 
+  const reportRoute = route.match(/^\/api\/sessions\/([^/]+)\/report$/)
+  if (reportRoute && req.method === 'GET') {
+    const id = decodeURIComponent(reportRoute[1])
+    const html = sessionReportHtml(id)
+    if (!html) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found', feld: 'sessionId' })
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+    res.end(html)
+    return true
+  }
+
   const swarmRoute = route.match(/^\/api\/sessions\/([^/]+)\/swarm$/)
   if (swarmRoute && req.method === 'POST') {
     requireSameOrigin(req)
@@ -215,6 +226,11 @@ export async function flowRoutes({ req, res, url, route }) {
     const problem = jobInputProblem(body)
     if (problem) {
       throw Object.assign(new Error(problem.text), { code: problem.code || 'bad_request', feld: problem.feld })
+    }
+    // Legacy-Systemjobs gehoeren dem Runtime-Dispatcher. Ein HTTP-Client darf
+    // sie nicht anlegen, auch nicht mit gueltigem targetAgentKey.
+    if (body.jobKind === 'legacy_system' || body.job_kind === 'legacy_system') {
+      throw Object.assign(new Error('Legacy-Systemjobs sind nicht ueber die HTTP-Tuer erlaubt'), { code: 'bad_request', feld: 'jobKind' })
     }
     // Rollenpruefung liegt in `ensureKnownRoles` (Queue) und liefert dort
     // `feld: 'role'`. Eine zweite Liste in der Route waere eine zweite Wahrheit.

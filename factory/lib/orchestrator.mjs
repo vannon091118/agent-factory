@@ -24,13 +24,16 @@ import { capabilityInputBytes } from './model-capabilities.mjs'
 import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './model-router.mjs'
 import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
-import { recordTurnIdentity } from './identities.mjs'
+import { ensureIdentity, recordTurnIdentity } from './identities.mjs'
 import { bindJobIdentity, guildRivalryDirective, recordGuildTurn, selectGuildIdentityForRole } from './guild.mjs'
 import { contextDirective, finalizeTurn } from './relation.mjs'
 import { boardDigest, routeUserPrompt, routeUserPromptParts, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
-import { ensureAgent, agentsList as agentsListIn, retireAgentIn, spawnAgentIn } from './agent-repo.mjs'
+import {
+  ensureAgent, ensureLegacyTeam, ensureGitQaTeam, legacyAgentByKey, agentsList as agentsListIn, retireAgentIn, spawnAgentIn, LEGACY_TEAM,
+} from './agent-repo.mjs'
 import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 import { boundWorkspace, sessionDigest, digestTracePayload, recordSessionNote, getSession } from './session-repo.mjs'
+import { appendSessionReport, maybeCompressOnModelSwitch } from './context-compression.mjs'
 import { getWorkspace } from './workspaces.mjs'
 import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
 import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
@@ -164,6 +167,26 @@ export async function init() {
 
   const lead = ensureAgent('orchestrator')
   await trace('orchestrator.persistent', { agentId: lead.id, role: lead.role, entry: 'B' })
+  // Die Vision-Rolle steht ab dem Start auf der Buehne. Ohne Vision-Modell im
+  // Pool bleibt `model` null; die UI zeigt dann eine sichtbare Luecke statt
+  // eines stillen Textmodells.
+  ensureIdentity('art-director')
+  const director = ensureAgent('art-director')
+  await trace('art_director.persistent', { agentId: director.id, model: director.model || null, vision: Boolean(director.model) })
+  // Die fuenf Legacy-Identitaeten stehen ab dem Start in derselben
+  // Agentenregistrierung. Sie werden nie pensioniert; das Modell bleibt eine
+  // austauschbare Ausfuehrungsbindung.
+  for (const spec of LEGACY_TEAM) ensureIdentity(spec.role)
+  const legacyTeam = ensureLegacyTeam()
+  await trace('legacy.team', {
+    agents: legacyTeam.map((row) => ({ id: row.id, key: row.agent_key, role: row.role, model: row.model || null })),
+  })
+  // Die vier Git-QA-Spezialisten existieren nur fuer die optionale Pipeline.
+  // Sie sind trotzdem echte Agenten mit stabilem Key und eigenem Skillset.
+  const gitQaTeam = ensureGitQaTeam()
+  await trace('gitqa.team', {
+    agents: gitQaTeam.map((row) => ({ id: row.id, key: row.agent_key, role: row.role, model: row.model || null })),
+  })
   const resumedReleases = await resumeReleaseBackground()
   if (resumedReleases) await trace('release.background_resume', { releases: resumedReleases })
   const interrupted = recoverInterruptedReleases()
@@ -236,6 +259,7 @@ function heartbeatHooks() {
 async function runJob(job) {
   const startedMs = Date.now()
   const isSkillOutjob = String(job.jobKind || 'work') === 'skill_outjob'
+  const isLegacyJob = String(job.jobKind || 'work') === 'legacy_system'
   const previousWait = isSkillOutjob ? null : waitRowFor(job.id)
   const resumed = Boolean(previousWait)
   job.startedAt = nowIso()
@@ -277,11 +301,34 @@ async function runJob(job) {
     const sourceAgentId = isSkillOutjob && job.sourceJobId
       ? get('SELECT agent_id FROM jobs WHERE id = ?', job.sourceJobId)?.agent_id
       : null
-    const preferredAgentId = resumed && job.agentId ? job.agentId : sourceAgentId
-    const previousAgent = preferredAgentId
-      ? get(isSkillOutjob ? 'SELECT * FROM agents WHERE id = ?' : `SELECT * FROM agents WHERE id = ? AND state = 'active'`, preferredAgentId)
-      : null
-    agent = previousAgent ? agentFromRow(previousAgent) : ensureAgent(job.role, 'main', true)
+    if (isLegacyJob) {
+      const targetKey = String(job.targetAgentKey || '').trim()
+      if (!targetKey) {
+        throw Object.assign(new Error('Legacy-Systemjob ohne target_agent_key'), { code: 'legacy_target_missing' })
+      }
+      const target = legacyAgentByKey(targetKey)
+      if (!target) {
+        throw Object.assign(new Error(`Legacy-Ziel unbekannt: ${targetKey}`), { code: 'legacy_target_unknown' })
+      }
+      // Die Zeile kann sich seit dem Enqueue geaendert haben. Rolle und Team
+      // werden beim Start erneut geprueft, nicht nur der Key.
+      if (target.team !== 'legacy' || target.role !== job.role) {
+        throw Object.assign(new Error(`Legacy-Ziel passt nicht zur Rolle: ${targetKey} / ${job.role}`), { code: 'legacy_target_mismatch' })
+      }
+      if (target.state !== 'active') {
+        throw Object.assign(new Error(`Legacy-Ziel nicht aktiv: ${targetKey}`), { code: 'legacy_retired' })
+      }
+      if (!target.model) {
+        throw Object.assign(new Error(`Legacy-Ziel ohne Modellroute: ${targetKey}`), { code: 'legacy_no_route' })
+      }
+      agent = agentFromRow(target)
+    } else {
+      const preferredAgentId = resumed && job.agentId ? job.agentId : sourceAgentId
+      const previousAgent = preferredAgentId
+        ? get(isSkillOutjob ? 'SELECT * FROM agents WHERE id = ?' : `SELECT * FROM agents WHERE id = ? AND state = 'active'`, preferredAgentId)
+        : null
+      agent = previousAgent ? agentFromRow(previousAgent) : ensureAgent(job.role, 'main', true)
+    }
     job.agentId = agent.id
     run('UPDATE jobs SET agent_id = ? WHERE id = ?', agent.id, job.id)
     // Persona-Bindung: die Gilde waehlt aus ihrem Pool die beste Persona fuer
@@ -289,7 +336,7 @@ async function runJob(job) {
     // beim Router; hier wird nur festgehalten, WER den Job verantwortet.
     // Ein Resume bleibt bei seiner Persona; sonst wechselt mitten im Auftrag
     // die Verantwortung und die Telemetrie landet bei einem anderen Namen.
-    if (!isSkillOutjob && !job.guildIdentityId) {
+    if (!isSkillOutjob && !isLegacyJob && !job.guildIdentityId) {
       const taskDomain = classifyWorkDomain({ task: job.task, context: job.context, role: job.role })
       const identity = selectGuildIdentityForRole(job.role, { taskDomain, jobId: job.id })
       if (identity) {
@@ -300,6 +347,12 @@ async function runJob(job) {
           name: identity.name, seat: identity.seat, score: identity.score,
         })
       }
+    }
+    if (isLegacyJob) {
+      await trace('legacy.job', {
+        jobId: job.id, agentKey: job.targetAgentKey || null, agentId: agent.id,
+        role: job.role, model: job.model || null,
+      })
     }
     // Resume und Skill-Outjob sind keine neuen normalen Auftraege fuer den Agent-Zaehler.
     if (!resumed && !isSkillOutjob) run('UPDATE agents SET jobs = jobs + 1 WHERE id = ?', agent.id)
@@ -319,6 +372,18 @@ async function runJob(job) {
     transition(job.id, 'finish', { state: 'failed', exit: JOB_EXIT.jobError, error: error.message, finished_at: finished })
     clearWait(job.id)
     await trace('job.end', { jobId: job.id, role: job.role, status: 'failed', exit: JOB_EXIT.jobError, fehler: error.message })
+    if (job.sessionId && job.jobKind !== 'skill_outjob') {
+      try {
+        await appendSessionReport({
+          sessionId: job.sessionId, job,
+          status: 'failed', exit: JOB_EXIT.jobError,
+          provider: job.provider || null, model: job.model || null,
+          error: error.message,
+        })
+      } catch (reportError) {
+        await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: reportError.message })
+      }
+    }
     await wakeParent(job.parentId, 'child_end')
     job.state = 'failed'
     job.exit = JOB_EXIT.jobError
@@ -465,7 +530,7 @@ async function runJob(job) {
       response = await chat({
         config, messages: outjobMessages, model: job.model, providerId, allowGlobalBase,
         routes: activeRoutes, fallbackReason: 'no_key', maxSteps: 1,
-        limitRpm: Number(config.rpmLimit || 40), role: job.role, jobId: job.id,
+        limitRpm: Number(config.rpmLimit || 40), role: job.role, jobId: job.id, agentId: agent.id,
         sessionId: job.sessionId || null, workspaceRoot: job.workspaceRoot || ROOT,
         workspaceName: job.workspace || null, workspaceReadOnly: true,
       })
@@ -780,6 +845,7 @@ async function runJob(job) {
       limitRpm: Number(config.rpmLimit || 40),
       role: job.role,
       jobId: job.id,
+      agentId: agent.id,
       contract: job.contract || null,
       sessionId: job.sessionId || null,
       workspaceRoot: job.workspaceRoot || ROOT,
@@ -892,6 +958,22 @@ async function runJob(job) {
       if (remaining.length && remaining.length < before) {
         activeRoutes = remaining
         routeReason = 'contract_advance'
+        try {
+          await maybeCompressOnModelSwitch({
+            messages,
+            sessionId: job.sessionId || null,
+            jobId: job.id,
+            agentId: agent?.id || null,
+            role: job.role,
+            model: activeRoutes[0].model,
+            reason: 'contract_advance',
+          })
+        } catch (compressionError) {
+          await trace('compression.error', {
+            jobId: job.id, role: job.role, sessionId: job.sessionId || null,
+            wechsel: 'contract_advance', fehler: compressionError.message,
+          })
+        }
         await trace('routing.contract_advance', {
           jobId: job.id,
           role: job.role,
@@ -1176,6 +1258,21 @@ async function runJob(job) {
     } catch (error) {
       await trace('session.note_error', { jobId: job.id, sessionId: job.sessionId, fehler: error.message })
     }
+    try {
+      await appendSessionReport({
+        sessionId: job.sessionId,
+        job: { ...job, state: jobState, status },
+        contract,
+        status,
+        exit,
+        provider: result?.provider || providerId,
+        model: result?.model || model.id,
+        usage,
+        error: contractError || '',
+      })
+    } catch (error) {
+      await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: error.message })
+    }
   }
 
   if (job.threadId) {
@@ -1421,6 +1518,16 @@ async function pump() {
           exit,
           fehler: error.message,
         })
+        if (job.sessionId && job.jobKind !== 'skill_outjob') {
+          try {
+            await appendSessionReport({
+              sessionId: job.sessionId, job,
+              status: 'failed', exit, error: error.message,
+            })
+          } catch (reportError) {
+            await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: reportError.message })
+          }
+        }
         await wakeParent(job.parentId, 'child_end')
       } finally {
         // Egal wie der Lauf endet: die Frist und der Workspace-Lock gehoeren
