@@ -7,7 +7,5 @@
   "notRun": 23,
   "gate": "pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt)",
   "rotation": "9/9",
-  "baselineMs": 214000,
-  "sourceLog": "docs/audits/testkette/merge-verify.log",
-  "sourceTime": "docs/audits/testkette/merge-verify.time"
+  "baselineMs": 214000
 }

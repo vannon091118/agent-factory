@@ -18,6 +18,20 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   Gibt es keinen belegbaren Tag, steht dort ausdrücklich `ohne Datum` statt
   einer erfundenen Zahl.
 
+## 0.0.10q — 2026-12-09 — Metrikquelle ohne getrackte Rohlogs
+
+Zehn Laufzeitlogs lagen im Baum, obwohl `.gitignore` sie als Laufzeit führt.
+Das Doku-Gate verlangte sie als Frischequelle.
+
+- `metrics.json` ist die getrackte Quelle der Messzahlen; der Messblock wird
+  daraus erzeugt. `--from-log` importiert nur noch einen lokalen Rohlauf
+  (`--log`/`--time`, Standard `runner-current.*`).
+- Zehn `*.log` und zwei `*.time` sind enttrackt und ignoriert. Die Rohlogs
+  bleiben lokal; `docs-metrics --check` braucht keine Rohlogs mehr.
+- Historische Berichte markieren ihre Log-Namen als lokale Artefakte;
+  `runner-messung.md` nennt den neuen Weg.
+- `npm test` 376/376, `test:docs` grün, `paths-guard` 19/19, `gate-probe` grün.
+
 ## 0.0.10p — 2026-12-09 — Identität, Floor, Prosa
 
 Die offenen Aufträge aus der Audit-Sammelakte sind abgearbeitet: Die Sperren

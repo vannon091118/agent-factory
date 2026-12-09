@@ -3,8 +3,9 @@
 Stand: 2026-12-06. Scope: `factory/test/**`, `package.json`, `.githooks/pre-push`.
 Methode: statische Hazard-Analyse plus Messläufe. Jede Aussage trägt eine
 Referenz `pfad:zeile`; was nur aus dem Code folgt und nicht gleichzeitig
-ausgeführt wurde, ist als **statisch** markiert. Die Rohlogs und
-Messwertdateien liegen unter `docs/audits/testkette/experimente/`.
+ausgeführt wurde, ist als **statisch** markiert. Die Messwertdateien liegen
+unter `docs/audits/testkette/experimente/`; die genannten Rohlogs sind lokale
+Artefakte und seit 09.12.2026 nicht im Baum.
 
 Kurzfassung: Die Kette ist **nicht** grundsätzlich seriell. Sie hat drei echte
 geteilte Ressourcen — das Verzeichnis `factory/test/.tmp`, den TCP-Port 7814

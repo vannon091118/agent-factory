@@ -7,7 +7,8 @@ Zeilen), `factory/test/suites.mjs` (187 Zeilen) gegen
 Suiten-Dateien sind unverändert (`git status` nennt nur `verify.mjs` und die neue
 `suites.mjs`). Beweise: `baseline-verify.log`, `runner-sequential.log`,
 `runner-hardened-parallel.log`, `runner-gate-parallel.log`,
-`runner-gate2-parallel.log`, `runner-final.log`, `runner-messung.md`.
+`runner-gate2-parallel.log`, `runner-final.log`, `runner-messung.md`. Die
+Rohlogs sind lokale Artefakte und seit 09.12.2026 nicht im Baum.
 
 ## Urteil
 

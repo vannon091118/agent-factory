@@ -1,7 +1,8 @@
 # Gate-Härtung nach Audit 1
 
 Stand: 06.12.2026, dieser Arbeitsbaum. Belege sind die genannten Dateien und
-Läufe; nichts hier ist aus dem Kopf.
+Läufe; nichts hier ist aus dem Kopf. Die genannten Rohlogs sind lokale
+Artefakte und seit 09.12.2026 nicht im Baum.
 
 ## Befund
 
@@ -62,13 +63,13 @@ wenn keine externe Voraussetzung fehlte.
   fail (der alte Bug); Docker-Lauf → nie heruntergestuft; `GAPS`-Form und
   Eindeutigkeit, `gapReason`, `isExcusedGapFail` und der responsive-Vertrag.
 - Voller Lauf `node factory/test/verify.mjs --jobs 4`:
-  `docs/audits/testkette/runner-gate-parallel.log`, **84.185 ms**, 43
+  `runner-gate-parallel.log` (lokal), **84.185 ms**, 43
   Einheiten, `SUMMARY native_expected=771 PASS=756 FAIL=4 not_run=11`,
   `GATE fail: mission, mission.release_ready, mission.release_evidence`,
   Exit 1. `diff` der SUMMARY-Zeilen gegen
-  `docs/audits/testkette/baseline-verify.log`: identisch.
+  `baseline-verify.log` (lokal): identisch.
 - `npm run test:docs`: Exit 0, Log
-  `docs/audits/testkette/test-docs-nach-gate.log`.
+  `test-docs-nach-gate.log` (lokal).
 - `node --check` für alle geänderten Dateien: ok.
 
 ## Nachtrag nach Audit 2: der Self-Pfad
@@ -96,7 +97,7 @@ zählt außerdem `fail !== 0` jetzt als Fehler, nicht nur eine falsche Summary.
   Läuft mit **16/16 PASS**, Exit 0 (Stand Audit 2; nach der Gap-Tabelle
   20/20, siehe Nachtrag unten).
 
-**Lauf:** `docs/audits/testkette/runner-gate2-parallel.log`, **83.697 ms**,
+**Lauf:** `runner-gate2-parallel.log` (lokal), **83.697 ms**,
 43 Einheiten, `SUMMARY native_expected=771 PASS=756 FAIL=4 not_run=11`,
 `GATE fail: mission, mission.release_ready, mission.release_evidence`,
 Exit 1. `npm run test:docs`: Exit 0.

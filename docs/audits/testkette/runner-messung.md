@@ -3,18 +3,22 @@
 Stand: 06.12.2026, Node v24.22.1, `npm ci` aus diesem Lockfile, dieser Arbeitsbaum
 (`ef9e6f3` plus Arbeitsstand). Dateistand des 80.647-ms-Laufs (historisch):
 `verify.mjs` **392**, `suites.mjs` **188**, `runner-gate.mjs` **53** Zeilen. Alle Zeiten sind Wanduhr,
-alle Totals aus den `SUMMARY`-Zeilen der angegebenen Logs. Es wurde nichts
-geschätzt und nichts gerundet außer der Anzeige in Sekunden. `runner-final.log`
-ist der unveränderliche Beleg des 80.647-ms-Laufs; ein künftiger Lauf bekommt
-eine neue Logdatei, damit die Tabellenzeile nicht auf einen anderen Lauf zeigt.
-Für einen neuen Lauf zuerst `sourceLog`/`sourceTime` in `metrics.json` auf die
-neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
+alle Totals aus den `SUMMARY`-Zeilen der angegebenen Läufe. Es wurde nichts
+geschätzt und nichts gerundet außer der Anzeige in Sekunden. Die Rohlogs sind
+lokale Laufartefakte: `docs/audits/testkette/*.log` und `*.time` sind ignoriert,
+die Dateien sind nicht im Baum. Die getrackte Quelle der aktuellen Zahlen ist
+`metrics.json`; der Block darunter wird daraus erzeugt. Ein neuer Lauf schreibt
+`runner-current.log` und `runner-current.time`, dann liest
+`npm run docs:metrics` beide Dateien.
 
 <!-- testmetrics:start -->
 **Aktueller Messstand (2026-12-07):** 31.755 ms · native_expected=1564 PASS=1538 FAIL=3 not_run=23 · rotation=9/9 · GATE pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt) · 214.000 ms → 31.755 ms (6,74×).
 <!-- testmetrics:end -->
 
 ## 1. Ergebnis
+
+Die Spalte „Log“ nennt den damaligen Rohlauf; die Datei ist lokal und nicht im
+Baum.
 
 | Lauf | Kommando | Wandzeit | `SUMMARY` | Exit | Log |
 |---|---|---:|---|---:|---|
@@ -30,11 +34,11 @@ neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
 | Neuer Treiber, 6 Worker | `node factory/test/verify.mjs --jobs 6` | nicht gestoppt | identisch | 1 | — |
 | Nach Merge von main (`bb93235`), vor PR #46 | `node factory/test/verify.mjs --jobs 4` | **75.534 ms** | `native_expected=779 PASS=756 FAIL=5 not_run=18` | 1 | `merge-verify.log` |
 
-Rohlogs sind kuratiert: aufbewahrt werden Baseline, sequenzieller Lauf, Härtung,
-Gate-Fix, Audit-2-Fix, der finale Lauf und der `test:docs`-Lauf. Die übrigen Wiederholungen sind in
-dieser Tabelle mit ihren Totals belegt; ihre Rohdateien waren redundant und wurden
-verworfen. Das senkt den Belegbestand von 98 Dateien/1,1 MB auf die tatsächlich
-zitierten Läufe.
+Rohlogs waren kuratiert: Baseline, sequenzieller Lauf, Härtung, Gate-Fix,
+Audit-2-Fix, finaler Lauf und `test:docs`-Lauf lagen im Baum. Am 09.12.2026
+wurden alle Rohlogs enttrackt; sie sind lokale Artefakte und nicht mehr Teil des
+Baums. Die Tabelle bleibt der Beleg mit ihren Totals. Das senkte damals den
+Belegbestand von 98 Dateien/1,1 MB auf die tatsächlich zitierten Läufe.
 
 **Speedup:** Die aktuelle Spanne und der aktuelle Lauf stehen im Messblock oben;
 die Tabelle nennt die einzelnen Läufe. Unabhängige Audits maßen zusätzlich
@@ -44,10 +48,11 @@ die Tabelle nennt die einzelnen Läufe. Unabhängige Audits maßen zusätzlich
 2026-12-07 endet mit `GATE    fail: modelsUi, releaseLock, routingMetrics, uiErrors,
 progression, releaseApi, …` — die vollständige Liste steht in `metrics.json`.
 
-**Hinweis zur Quelle (2026-12-07):** `merge-verify.log` und `merge-verify.time` sind
-die Quelle des Messblocks und werden bei jeder Neumessung überschrieben. Die Zeile
-„Nach Merge von main (`bb93235`)“ ist der damalige Messstand; ihr Rohlog ist durch
-den Lauf vom 2026-12-07 ersetzt.
+**Hinweis zur Quelle (2026-12-07, Nachtrag 09.12.2026):** `merge-verify.log` und
+`merge-verify.time` waren die Quelle des Messblocks. Beide sind enttrackt; die
+getrackte Quelle ist jetzt `metrics.json`. Die Zeile „Nach Merge von main
+(`bb93235`)“ ist der damalige Messstand; ihr Rohlog ist durch den Lauf vom
+2026-12-07 ersetzt.
 
 Die Suite-Zeiten im sequenziellen Lauf sind die Summe der `### <suite> <ms>ms`-
 Kopfzeilen; sie ist mit 212,3 s praktisch deckungsgleich mit den 214 s der alten

@@ -456,4 +456,4 @@ Eigene Läufe dieser Nachprüfung (ohne Netz, ohne `node_modules`):
 `gate: "fail: mission, mission.release_ready, mission.release_evidence"` und
 `PASS=756 FAIL=5 not_run=18`. `node factory/test/mission.mjs` läuft am 2026-12-07
 **30/30 grün** — der Messblock ist damit überholt und braucht einen neuen
-`docs:metrics --from-log`-Lauf aus `docs/audits/testkette/`.
+`docs:metrics --from-log --log <datei> --time <datei>`-Lauf.

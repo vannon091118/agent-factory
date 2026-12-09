@@ -6,7 +6,8 @@ Freigabe). Ablauf: LEAD plant → A prüft adversarial → LEAD korrigiert → B
 unabhängig → LEAD reicht B unverändert an A → A prüft erneut. Kein Testlauf in
 diesem Loop; Belege sind der vorhandene 80.647-ms-Lauf
 (`runner-final.log`, `runner-final.time`), die 16/16-Gate-Probe und statische
-Prüfungen.
+Prüfungen. Die Rohlogs sind lokale Artefakte und seit 09.12.2026 nicht im Baum;
+die getrackte Quelle ist `docs/audits/testkette/metrics.json`.
 
 ## LEAD-Plan
 
@@ -112,8 +113,7 @@ committeten Bericht, nicht an einem weiteren Testlauf. Kein Test gestartet.
   (Bearer und token, roh und gestrippt); Repo-URL fehlt. Kein Push, kein PR,
   kein Merge versucht.
 
-Belege: `docs/audits/testkette/runner-final.log`,
-`docs/audits/testkette/runner-final.time`,
-`docs/audits/testkette/experimente/gate-probe.mjs` (16/16, Lauf vom 06.12.2026),
+Belege: `runner-final.log` und `runner-final.time` (beide lokal, nicht im
+Baum), `docs/audits/testkette/experimente/gate-probe.mjs` (16/16, Lauf vom 06.12.2026),
 `git show d63ad75 -- factory/test/suites.mjs`,
 `git show a33a7c7:todo.md`.

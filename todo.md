@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **09.12.2026**, WIP bis **`0.0.10p`** (neuester Changelog-Anker;
+Stand: **09.12.2026**, WIP bis **`0.0.10q`** (neuester Changelog-Anker;
 `npm run test:docs` prüft die Gleichheit). Der Doku-Kanon `0.0.10` liegt in
 diesem Stand; die Versionsdetails stehen im [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -143,12 +143,6 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
 
 ## In diesem Turn bemerkt, nicht erledigt
 
-- [ ] **Zehn Laufzeitlogs sind getrackt, obwohl `.gitignore` sie als Laufzeit
-  führt.** `docs/audits/testkette/*.log` steht dort als „kein Quellstand“, die
-  Dateien liegen aber im Baum — und `factory/test/docs-metrics.mjs` liest
-  `runner-final.log` als Quelle. Sie lassen sich deshalb nicht einfach
-  untracken. Abnahme: Metrik-Quelle auf eine getrackte, geprüfte Datei legen,
-  danach die Logs aus dem Baum nehmen und `docs-metrics` grün halten.
 - [ ] **`MILESTONES.md` bleibt eine zweite Chronik.** Der Changelog ist jetzt
   kanonisch; das Tiefenarchiv ist eingefroren und verlinkt, aber nicht
   migriert. Eine Migration würde die historischen Abschnitte und ihre

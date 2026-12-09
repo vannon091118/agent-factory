@@ -80,3 +80,4 @@ factory/ui/Target_version/
 
 # Generierte Audit-Logs: Laufzeit, kein Quellstand.
 docs/audits/testkette/*.log
+docs/audits/testkette/*.time

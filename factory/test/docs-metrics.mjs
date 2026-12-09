@@ -1,10 +1,11 @@
 // Eine Quelle fuer die aktuellen Messzahlen der Testkette.
 //
-// `metrics.json` ist die Quelle; `runner-messung.md` enthaelt genau einen
-// generierten Block. `--check` prueft Quelle, Block, Frische und doppelte
-// Zahlen in den aktuellen Markdown-Dateien. `--from-log` parst die Rohlogs
-// und schreibt Quelle + Block. Evidenz (`docs/audits/**`, `docs/evidence/**`)
-// und das Archiv (`MILESTONES.md`) sind ausgenommen.
+// `metrics.json` ist die getrackte, gepruefte Quelle; `runner-messung.md`
+// enthaelt genau einen generierten Block. `--check` prueft Quelle, Block und
+// doppelte Zahlen in den aktuellen Markdown-Dateien. `--from-log` importiert
+// einen lokalen Rohlauf (`--log`/`--time`); die Rohlogs sind
+// Laufzeitartefakte, ignoriert und nicht im Baum. Evidenz (`docs/audits/**`,
+// `docs/evidence/**`) und das Archiv (`MILESTONES.md`) sind ausgenommen.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -14,12 +15,11 @@ const root = path.resolve(here, '../..')
 const abs = (rel) => path.join(root, rel)
 const read = (rel) => fs.readFileSync(abs(rel), 'utf8')
 const exists = (rel) => fs.existsSync(abs(rel))
-const stat = (rel) => fs.statSync(abs(rel))
 
 const METRICS = 'docs/audits/testkette/metrics.json'
 const MESSUNG = 'docs/audits/testkette/runner-messung.md'
-const TIME = 'docs/audits/testkette/runner-final.time'
-const LOG = 'docs/audits/testkette/runner-final.log'
+const LOCAL_TIME = 'docs/audits/testkette/runner-current.time'
+const LOCAL_LOG = 'docs/audits/testkette/runner-current.log'
 const START = '<!-- testmetrics:start -->'
 const END = '<!-- testmetrics:end -->'
 const BASELINE_DEFAULT_MS = 214000
@@ -40,7 +40,7 @@ function loadMetrics() {
   } catch (error) {
     throw new Error(`${METRICS}: kein gueltiges JSON (${error.message})`)
   }
-  for (const key of ['measuredAt', 'gate', 'rotation', 'sourceLog', 'sourceTime']) if (typeof m[key] !== 'string' || !m[key]) throw new Error(`${METRICS}: ${key} fehlt`)
+  for (const key of ['measuredAt', 'gate', 'rotation']) if (typeof m[key] !== 'string' || !m[key]) throw new Error(`${METRICS}: ${key} fehlt`)
   for (const key of ['wallMs', 'nativeExpected', 'pass', 'fail', 'notRun', 'baselineMs']) if (!Number.isFinite(m[key])) throw new Error(`${METRICS}: ${key} ist keine Zahl`)
   if (!/^\d{4}-\d{2}-\d{2}$/.test(m.measuredAt) || !/^\d+\/\d+$/.test(m.rotation) || m.wallMs <= 0 || m.baselineMs <= 0) throw new Error(`${METRICS}: Datum/Rotation/Groesse ungueltig`)
   if (m.pass + m.fail + m.notRun !== m.nativeExpected) throw new Error(`${METRICS}: PASS+FAIL+not_run != native_expected`)
@@ -103,25 +103,7 @@ function driftFaults(m) {
   return { faults, files }
 }
 
-function freshnessFaults(m, allowEmptyLog) {
-  const faults = []
-  for (const rel of [m.sourceLog, m.sourceTime]) {
-    if (!exists(rel)) {
-      faults.push(`${rel} fehlt`)
-      continue
-    }
-    const source = stat(rel)
-    // `node verify.mjs > runner-final.log` leert die Datei vor dem Lauf.
-    if (rel === m.sourceLog && source.size === 0) {
-      if (!allowEmptyLog) faults.push(`${rel} ist leer; npm run docs:metrics`)
-      continue
-    }
-    if (source.mtimeMs > stat(METRICS).mtimeMs) faults.push(`${rel} ist neuer als ${METRICS}; npm run docs:metrics`)
-  }
-  return faults
-}
-
-function checkMode(allowEmptyLog) {
+function checkMode() {
   let m
   try {
     m = loadMetrics()
@@ -134,7 +116,6 @@ function checkMode(allowEmptyLog) {
   // obwohl er Zeichen fuer Zeichen stimmt.
   const block = (readBlock(read(MESSUNG)) || '').replace(/\r\n/g, '\n')
   report('metrics.block', block === render(m) ? [] : [`${MESSUNG}: Messblock ist veraltet; npm run docs:metrics`])
-  report('metrics.freshness', freshnessFaults(m, allowEmptyLog))
   const { faults, files } = driftFaults(m)
   report('metrics.no_drift', faults, `${files} Markdown-Dateien ohne die geprueften aktuellen Messzahlen`)
 }
@@ -168,11 +149,16 @@ function parseLog(text) {
   }
 }
 
+function argValue(name) {
+  const index = process.argv.indexOf(name)
+  return index >= 0 ? process.argv[index + 1] : null
+}
+
 function fromLogMode() {
   try {
     const old = storedMetrics() || {}
-    const sourceLog = old.sourceLog || LOG
-    const sourceTime = old.sourceTime || TIME
+    const sourceLog = argValue('--log') || LOCAL_LOG
+    const sourceTime = argValue('--time') || LOCAL_TIME
     if (!exists(sourceLog) || !exists(sourceTime)) throw new Error(`${sourceLog} oder ${sourceTime} fehlt`)
     const time = parseTime(read(sourceTime))
     const log = parseLog(read(sourceLog))
@@ -191,8 +177,6 @@ function fromLogMode() {
       gate: log.gate,
       rotation: log.rotation,
       baselineMs: Number.isFinite(old.baselineMs) ? old.baselineMs : BASELINE_DEFAULT_MS,
-      sourceLog,
-      sourceTime,
     }
     const doc = read(MESSUNG)
     const next = replaceBlock(doc, render(m))
@@ -206,10 +190,9 @@ function fromLogMode() {
 }
 
 const arg = process.argv[2]
-const allowEmptyLog = process.argv.includes('--allow-empty-log')
 if (arg === '--from-log') fromLogMode()
-else if (!arg || arg === '--check') checkMode(allowEmptyLog)
+else if (!arg || arg === '--check') checkMode()
 else {
-  console.error('Aufruf: node factory/test/docs-metrics.mjs [--from-log|--check [--allow-empty-log]]')
+  console.error('Aufruf: node factory/test/docs-metrics.mjs [--check] | --from-log [--log <datei>] [--time <datei>]')
   process.exit(1)
 }

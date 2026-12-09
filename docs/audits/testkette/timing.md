@@ -1,7 +1,8 @@
 # Testkette: Einzelzeiten (Ist-Stand)
 
 Stand: 2026-12-06, Arbeitsbaum `ef9e6f3` (unverändert), Node v24.22.1, Abhängigkeiten
-per `npm ci` aus `package-lock.json`.
+per `npm ci` aus `package-lock.json`. Das genannte Rohlog ist ein lokales
+Artefakt und seit 09.12.2026 nicht im Baum.
 
 Methode: `timing-harness.mjs` startet jede Einheit **einzeln und sequentiell** mit
 `spawnSync(process.execPath, [skript])` und demselben Timeout wie `verify.mjs`.
@@ -124,7 +125,7 @@ Verteilung der 43 Einheiten: 5 unter 1 s,
    zwei Wiederholungen am unveränderten Baum. `mission.release_ready`
    (`blocked/blocked/blocked`) und `mission.release_evidence` (7 Schritte, 0 Dateien).
    Das widerspricht dem Doku-Stand „`mission` 20/20“ in `todo.md`; die Doku ist an
-   dieser Stelle überholt. Rohlog: `docs/audits/testkette/mission-fails.log`.
+   dieser Stelle überholt. Rohlog: `mission-fails.log` (lokal).
 2. **`capabilities` ist außerhalb der Pflichtkette rot:** 34 PASS / 3 FAIL, Exit 1,
    in zwei Läufen identisch: `capability.expired_fallback`,
    `capability.expired_no_infinity`, `capability.expired_visible_field`. Die Suite
