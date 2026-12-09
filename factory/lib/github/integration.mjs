@@ -9,9 +9,11 @@ import path from 'node:path'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { DATA_DIR, all, get, run, tx } from '../db.mjs'
-import { newId, nowIso } from '../store.mjs'
+import { config, newId, nowIso } from '../store.mjs'
 import { raiseEscalation } from '../escalations.mjs'
 import { trace } from '../trace.mjs'
+import { chooseRoute } from '../model-router.mjs'
+import { chat } from '../llm.mjs'
 import { repoById, repoSlug, worktreeSlug } from './store.mjs'
 import { branchOverview, createPullRequest, syncRepo } from './service.mjs'
 
@@ -32,8 +34,10 @@ export function riskSpec(level) {
 
 export function riskForBranch(branch) {
   if (branch.isBase) return 0
+  // A deletion in a feature branch is not a factory deletion: main stays
+  // untouched and a human decides the PR. It only blocks when the direction is
+  // unclear because the branch also conflicts with the baseline.
   if (Number(branch.deletedFiles) > 0 && branch.conflict) return 5
-  if (Number(branch.deletedFiles) > 0) return 4
   if (branch.conflict) return 2
   if (Number(branch.ahead) > 0) return 3
   return 1
@@ -47,6 +51,123 @@ export function trustRepo(repoId, trusted) {
 
 export function repoTrust(repoId) {
   return Number(repoById(repoId).factory_trusted || 0) === 1
+}
+
+// Stage 3 (push + PR) gets a model review before anything leaves the machine.
+// The review is not an "accept all": it must return a JSON verdict, and a
+// timeout, a missing route or malformed JSON is a rejection. Stages 0-2 stay
+// local; stages 4-5 never auto-approve.
+export async function modelReview(run) {
+  const task = [
+    'Pruefe den folgenden Git-QA-Plan vor einem Push.',
+    'Quellbranches duerfen beliebige gueltige Git-Namen haben. Gepusht wird nur der neue Zielbranch factory/integration/<branch>; danach wird ein PR gegen die Basis geoeffnet.',
+    'Ein Push in einen neuen Integrationsbranch und ein PR loeschen keine Daten. main bleibt unveraendert.',
+    'Blockiere nur, wenn der Push selbst unvermeidbar Daten loescht oder die Richtung trotz Kontext unklar ist. Ein Konflikt allein ist kein Datenverlust.',
+    'Antworte ausschliesslich mit JSON: {"approved":boolean,"reason":"...","risks":["..."]}.',
+    JSON.stringify({ base: run.baseBranch, branches: run.branches.map((row) => ({
+      source: row.branch, target: `factory/integration/${row.branch}`,
+      ahead: row.ahead, behind: row.behind, changedFiles: row.changedFiles,
+      deletedFiles: row.deletedFiles, conflict: Boolean(row.conflict), risk: row.risk_level,
+    })) }),
+  ].join('\n')
+  let selection = null
+  try {
+    selection = chooseRoute({ role: 'git-integrator', task, config, reserve: false })
+  } catch {
+    selection = null
+  }
+  if (!selection) return { approved: false, reason: 'Keine Modellroute fuer die Git-QA-Pruefung', risks: ['no_model_route'] }
+  const response = await chat({
+    config,
+    messages: [
+      { role: 'system', content: 'Du bist der Git-Integrator. Du pruefst Plaene, keine Diffs. Du erfindest keine Befunde. Antworte nur als JSON.' },
+      { role: 'user', content: task },
+    ],
+    model: selection.model.id,
+    providerId: selection.providerId,
+    routes: selection.routes,
+    maxSteps: 0,
+    limitRpm: Number(config.rpmLimit || 40),
+    role: 'git-integrator',
+    jobId: null,
+    sessionId: null,
+    contract: null,
+  })
+  const match = String(response?.content || '').match(/\{[\s\S]*\}/)
+  if (!match) return { approved: false, reason: 'Modellpruefung lieferte kein JSON', risks: ['invalid_review'] }
+  let verdict
+  try { verdict = JSON.parse(match[0]) } catch { return { approved: false, reason: 'Modellpruefung lieferte kein gueltiges JSON', risks: ['invalid_review'] } }
+  return {
+    approved: verdict.approved === true,
+    reason: String(verdict.reason || '').slice(0, 2000),
+    risks: Array.isArray(verdict.risks) ? verdict.risks.slice(0, 20).map((risk) => String(risk).slice(0, 300)) : [],
+    provider: response.provider || selection.providerId,
+    model: response.model || selection.model.id,
+  }
+}
+
+function escalateBlocked(runRow) {
+  for (const row of runRow.branches.filter((branch) => Number(branch.risk_level) >= 4)) {
+    try {
+      raiseEscalation({
+        cause: `github.qa_blocked:${runRow.id}:${row.branch}`,
+        evidence: JSON.stringify({
+          runId: runRow.id, repo: runRow.plan?.fullName || runRow.repoId, branch: row.branch,
+          riskLevel: row.risk_level, deletedFiles: row.deleted_files, conflict: Boolean(row.conflict),
+        }),
+        severity: 'high',
+        owner: 'team',
+        nextAction: `Frag das Team: Branch ${row.branch} gegen ${runRow.baseBranch} pruefen. Ohne Teamfreigabe kein Push und kein Reset.`,
+      })
+    } catch (error) {
+      trace('github.qa.escalation_error', { runId: runRow.id, branch: row.branch, error: error.message })
+    }
+  }
+}
+
+export async function reviewIntegrationRun(id, { reviewFn = modelReview } = {}) {
+  const runRow = getIntegrationRun(id)
+  if (!runRow) throw Object.assign(new Error('Git-QA-Lauf unbekannt'), { code: 'not_found' })
+  // Nur vor dem Start pruefen. Ein laufender oder abgeschlossener Lauf darf
+  // nicht per Review wieder auf approved springen und ein zweites Mal pushen.
+  if (!['planned', 'approved', 'needs_review'].includes(runRow.state)) {
+    throw Object.assign(
+      new Error(`Git-QA-Lauf ist im Zustand ${runRow.state} und kann nicht geprueft werden`),
+      { code: 'conflict' },
+    )
+  }
+  const risks = runRow.branches.map((row) => Number(row.risk_level) || 0)
+  const maxRisk = risks.length ? Math.max(...risks) : 0
+  if (maxRisk >= 5) {
+    escalateBlocked(runRow)
+    run('UPDATE github_integration_runs SET state = ?, updated_at = ? WHERE id = ?', 'blocked', nowIso(), id)
+    return getIntegrationRun(id)
+  }
+  if (maxRisk >= 4) {
+    escalateBlocked(runRow)
+    run('UPDATE github_integration_runs SET state = ?, updated_at = ? WHERE id = ?', 'needs_review', nowIso(), id)
+    return getIntegrationRun(id)
+  }
+  let review = { approved: true, reason: 'Stufen 0-2 sind lokal und ohne Push', risks: [] }
+  if (maxRisk === 3) {
+    try {
+      review = await reviewFn(runRow)
+    } catch (error) {
+      review = { approved: false, reason: `Modellpruefung fehlgeschlagen: ${String(error.message || error).slice(0, 500)}`, risks: ['review_error'] }
+    }
+  }
+  const approved = review?.approved === true
+  run(
+    'UPDATE github_integration_runs SET state = ?, review = ?, reviewed_at = ?, updated_at = ? WHERE id = ?',
+    approved ? 'approved' : 'needs_review',
+    JSON.stringify(review || {}).slice(0, 20000), nowIso(), nowIso(), id,
+  )
+  await trace('github.qa.review', {
+    runId: id, approved, maxRisk,
+    reason: String(review?.reason || '').slice(0, 300),
+    provider: review?.provider || null, model: review?.model || null,
+  })
+  return getIntegrationRun(id)
 }
 
 function branchRow(runId, branch, plan) {
@@ -133,6 +254,8 @@ function mapRun(row) {
     state: row.state,
     maxParallel: Number(row.max_parallel),
     plan,
+    review: (() => { try { return JSON.parse(row.review || '{}') } catch { return {} } })(),
+    reviewedAt: row.reviewed_at || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     branches: all('SELECT * FROM github_integration_branches WHERE run_id = ? ORDER BY risk_level, branch', row.id),
@@ -209,39 +332,48 @@ async function prepareBranch({ run, repo, branch, token, fetchImpl }) {
 
 // Execution is opt-in at the repository level. The original branch is never
 // touched; a new integration branch is the only thing pushed.
-export async function startIntegrationRun(id, { token, fetchImpl } = {}) {
-  const run = getIntegrationRun(id)
-  if (!run) throw Object.assign(new Error('Git-QA-Lauf unbekannt'), { code: 'not_found' })
-  const repo = repoById(run.repoId)
+export async function startIntegrationRun(id, { token, fetchImpl, reviewFn = modelReview } = {}) {
+  let runRow = getIntegrationRun(id)
+  if (!runRow) throw Object.assign(new Error('Git-QA-Lauf unbekannt'), { code: 'not_found' })
+  const repo = repoById(runRow.repoId)
   if (Number(repo.factory_trusted || 0) !== 1) {
     throw Object.assign(new Error('GitHub ist diesem Repository nicht anvertraut; Plan bleibt read-only'), { code: 'github_trust_required' })
   }
-  if (run.state !== 'planned') throw Object.assign(new Error('Lauf ist nicht mehr im Planstatus'), { code: 'conflict' })
+  if (!['planned', 'approved', 'needs_review'].includes(runRow.state)) {
+    throw Object.assign(new Error('Lauf ist nicht mehr im Planstatus'), { code: 'conflict' })
+  }
+  if (runRow.state !== 'approved') {
+    runRow = await reviewIntegrationRun(id, { reviewFn })
+    if (runRow.state !== 'approved') {
+      const reason = runRow.review?.reason || 'Modellpruefung nicht bestanden'
+      throw Object.assign(new Error(`Git-QA nicht freigegeben: ${reason}`), { code: 'github_review_required' })
+    }
+  }
   run('UPDATE github_integration_runs SET state = ?, updated_at = ? WHERE id = ?', 'running', nowIso(), id)
-  const byBranch = new Map(run.branches.map((row) => [row.branch, row]))
-  const waves = Array.isArray(run.plan?.waves) && run.plan.waves.length
-    ? run.plan.waves
-    : [run.branches.map((row) => row.branch)]
+  const byBranch = new Map(runRow.branches.map((row) => [row.branch, row]))
+  const waves = Array.isArray(runRow.plan?.waves) && runRow.plan.waves.length
+    ? runRow.plan.waves
+    : [runRow.branches.map((row) => row.branch)]
   let failed = 0
   for (const wave of waves) {
     const results = await Promise.all(wave.slice(0, 3).map(async (name) => {
       const row = byBranch.get(name)
       if (!row) return null
-      const result = await prepareBranch({ run, repo, branch: row, token, fetchImpl })
+      const result = await prepareBranch({ run: runRow, repo, branch: row, token, fetchImpl })
       if (result.state === 'needs_team') {
         try {
           raiseEscalation({
-            cause: `github.qa_conflict:${run.id}:${name}`,
-            evidence: JSON.stringify({ runId: run.id, repo: repo.full_name, branch: name, error: result.error }),
+            cause: `github.qa_conflict:${runRow.id}:${name}`,
+            evidence: JSON.stringify({ runId: runRow.id, repo: repo.full_name, branch: name, error: result.error }),
             severity: 'high',
             owner: 'team',
-            nextAction: `Branch ${name} gegen ${run.baseBranch} pruefen; Konflikt manuell oder per Team-Modell aufloesen.`,
+            nextAction: `Branch ${name} gegen ${runRow.baseBranch} pruefen; Konflikt manuell oder per Team-Modell aufloesen.`,
           })
         } catch (error) {
-          await trace('github.qa.escalation_error', { runId: run.id, branch: name, error: error.message })
+          await trace('github.qa.escalation_error', { runId: runRow.id, branch: name, error: error.message })
         }
       }
-      setBranch(run.id, name, {
+      setBranch(runRow.id, name, {
         state: result.state,
         error: String(result.error || '').slice(0, 1000),
         ...(result.prNumber ? { pr_number: result.prNumber } : {}),
@@ -249,7 +381,7 @@ export async function startIntegrationRun(id, { token, fetchImpl } = {}) {
       if (result.state !== 'complete') failed += 1
       return result
     }))
-    await trace('github.qa.wave', { runId: run.id, wave, results: results.filter(Boolean) })
+    await trace('github.qa.wave', { runId: runRow.id, wave, results: results.filter(Boolean) })
   }
   const final = failed ? 'partial' : 'complete'
   run('UPDATE github_integration_runs SET state = ?, updated_at = ? WHERE id = ?', final, nowIso(), id)

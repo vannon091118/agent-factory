@@ -90,16 +90,18 @@ Die sechs Regeln im Detail, inklusive Patchen, Kontextbudget und Skill-Lernen, s
 ## GitHub und die optionale Git-QA
 
 Der GitHub-Drawer verbindet per OAuth oder übernimmt eine lokale `gh`-Anmeldung.
-Danach zeigt er Branches mit ahead/behind, Diff-Dateien, Löschungen, letztem
-Commit und offenen PRs. Ein PR lässt sich aus der Übersicht öffnen; der
-Konnektor merged nicht und löscht keine Branches.
+Danach lädt er die Branch-Tabelle automatisch: ahead/behind, Diff-Dateien,
+Löschungen, letzter Commit und offene PRs mit Titel. Worktrees und Vertrauen
+liegen in einem eingeklappten Bereich; ein PR lässt sich aus der Übersicht
+öffnen. Der Konnektor merged nicht und löscht keine Branches.
 
 Die Git-QA-Pipeline ist **opt-in pro Repository**. Ohne „GitHub der Factory
 anvertrauen“ entsteht nur ein lesbarer Plan. Mit Opt-in prüft sie höchstens drei
 Branches parallel in Wegwerf-Worktrees, rebased gegen `origin/<default>` und
 pusht ausschließlich neue `factory/integration/<branch>`-Refs plus PRs.
-Konflikte und Datenlöschung werden zur Team-Eskalation; `main` wird nie
-automatisch gemerged. Die Stufen 0–5 stehen in
+Vor Stufe 3 prüft ein Modell den Plan; ohne gültige Freigabe wird nicht
+gepusht. Konflikte und unklare Datenlöschung werden zur Team-Eskalation;
+`main` wird nie automatisch gemerged. Die Stufen 0–5 stehen in
 [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md#git-qa-und-eskalationsstufen).
 
 <p align="center">

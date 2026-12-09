@@ -10,7 +10,8 @@ export function GithubPanel({ store }) {
   useEffect(() => {
     const node = host.current
     if (!node) return undefined
-    node.innerHTML = githubSection()
+    // Der Drawer traegt den Titel bereits; die Sektion beginnt mit dem Status.
+    node.innerHTML = githubSection({ heading: false })
     void wireGithub().catch((error) => {
       store.showToast?.('GitHub nicht lesbar: ' + (error?.message || error))
     })

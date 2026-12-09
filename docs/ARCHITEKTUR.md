@@ -140,14 +140,14 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 941 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 945 Zeilen |
 | Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge |
 | Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission; keine DB, kein Netz |
 | Job-Eingabe (B4.1) | `lib/domain/job-input.mjs` | `JOB_TASK_MAX`/`JOB_CONTEXT_MAX` und `jobShapeProblem`; dieselbe Prüfung für HTTP und `enqueueBatch`; `test:job-input` 18/18 |
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert, über `input.unclassified` sichtbar und in `messageJob` (`orchestrator/api.mjs`) als Eskalation mit Owner und nächster Aktion angelegt, ein Fall je Nachricht (`cause` = `input_unclassified:<inboxId>`); Suite `inbox` 14/14 |
 | Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | ein offener Fall pro Mission und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion; belegt im Control-Plane-E2E 13/13 |
-| Migration/Backfill | `lib/db/migrate.mjs` | 320 Zeilen, `hasColumn`/`ensureColumn` |
+| Migration/Backfill | `lib/db/migrate.mjs` | 324 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
@@ -199,7 +199,10 @@ Werte nicht nach: Topbar, Routing-Buehne und RoutesPanel lesen den Snapshot.
 `git fetch --prune origin`; nur `POST .../pulls` spricht die GitHub-PR-API an.
 Die Übersicht nennt pro Branch ahead/behind, geänderte und gelöschte Dateien,
 Konfliktstatus, letzten Commit und offenen PR. Ein lokaler Branch ohne
-`origin`-Gegenstück bleibt sichtbar, ist aber kein Pipeline-Material.
+`origin`-Gegenstück bleibt sichtbar, ist aber kein Pipeline-Material. Der
+L4-Drawer (`web/GithubPanel.jsx`, `ui/github.js`) lädt diese Übersicht beim
+Öffnen, trennt Konto, Repository, Branch-Tabelle, offene PRs und QA-Verdikt
+und öffnet PR-Titel in einem Inline-Formular statt in `window.prompt`.
 
 Die Pipeline in `lib/github/integration.mjs` ist pro Repository opt-in
 (`github_repos.factory_trusted`). Ohne Opt-in wird nur geplant. Mit Opt-in
@@ -211,11 +214,16 @@ fremder Branch force-gepusht.
 
 Die sechs Stufen sind: 0 lesen, 1 analysieren, 2 Rebase im Wegwerf-Worktree,
 3 Integrationsbranch + PR, 4 Merge/Force/Löschen (nie automatisch) und
-5 unvermeidbarer Datenverlust mit unklarer Richtung. Stufe 4/5 blockieren;
-Stufe 5 und jeder Konflikt erzeugen eine Team-Eskalation (`owner: team`),
-keine geratene Auflösung. Die vier Git-QA-Agenten (`git-scout`,
-`git-rebaser`, `git-conflict-thinker`, `git-integrator`) haben stabile Keys
-im Team `gitqa`, eigene Rollenprompts und das Skillset `git-qa`.
+5 unvermeidbarer Datenverlust mit unklarer Richtung. Vor Stufe 3 prüft ein
+Modell den Plan und antwortet als JSON mit `approved`; fehlende Route,
+Zeitüberschreitung oder ungültiges JSON gelten als Ablehnung. Stufe 4/5
+blockieren; Stufe 5 und jeder Konflikt erzeugen eine Team-Eskalation
+(`owner: team`), keine geratene Auflösung. Eine Dateilöschung im Quellbranch
+ist allein kein Datenverlust: `main` bleibt unangetastet, der PR wartet auf
+den Menschen. Erst Löschung plus Konflikt ergibt Stufe 5. Die vier
+Git-QA-Agenten (`git-scout`, `git-rebaser`, `git-conflict-thinker`,
+`git-integrator`) haben stabile Keys im Team `gitqa`, eigene Rollenprompts
+und das Skillset `git-qa`.
 
 ### Kontextkompression
 

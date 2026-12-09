@@ -235,6 +235,30 @@ try { await integration.startIntegrationRun(run.id, { fetchImpl: pullFetch }) } 
 ok('qa.trust_gate', trustError === 'github_trust_required' && run.state === 'planned', `code=${trustError}, state=${run.state}`)
 integration.trustRepo(repo.id, true)
 ok('qa.trust_persisted', integration.repoTrust(repo.id) === true)
+let reviewedPlan = null
+let reviewError = ''
+try {
+  await integration.startIntegrationRun(run.id, {
+    fetchImpl: pullFetch,
+    reviewFn: async (planned) => { reviewedPlan = planned; return { approved: false, reason: 'Testverweigerung' } },
+  })
+} catch (error) { reviewError = error.code }
+const denied = integration.getIntegrationRun(run.id)
+ok('qa.model_review_gate', reviewError === 'github_review_required' && reviewedPlan?.id === run.id,
+  `code=${reviewError}, reviewed=${Boolean(reviewedPlan)}`)
+ok('qa.model_review_stored', denied.state === 'needs_review' && denied.review?.reason === 'Testverweigerung',
+  `state=${denied.state}, reason=${denied.review?.reason || ''}`)
+// Ein abgeschlossener Lauf darf nicht per Review wieder auf approved springen;
+// sonst waere ein zweiter Push auf factory/integration/<branch> moeglich.
+const { run: sqlRun } = await import('../lib/db.mjs')
+sqlRun("UPDATE github_integration_runs SET state = 'complete' WHERE id = ?", run.id)
+let replayError = ''
+try {
+  await integration.reviewIntegrationRun(run.id, { reviewFn: async () => ({ approved: true, reason: 'Replay' }) })
+} catch (error) { replayError = error.code }
+const afterReplay = integration.getIntegrationRun(run.id)
+ok('qa.review_state_guard', replayError === 'conflict' && afterReplay.state === 'complete',
+  `code=${replayError}, state=${afterReplay.state}`)
 integration.trustRepo(repo.id, false)
 
 let captured = null

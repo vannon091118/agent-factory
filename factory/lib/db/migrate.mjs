@@ -46,6 +46,8 @@ db.exec(`
     state TEXT NOT NULL DEFAULT 'planned',
     max_parallel INTEGER NOT NULL DEFAULT 3,
     plan TEXT NOT NULL DEFAULT '{}',
+    review TEXT NOT NULL DEFAULT '{}',
+    reviewed_at TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
@@ -197,6 +199,8 @@ db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS identity_lines_dedupe ON identity_lines(dedupe_key);
   CREATE INDEX IF NOT EXISTS identity_lines_role ON identity_lines(role, kind, created_at);
 `)
+ensureColumn('github_integration_runs', 'review TEXT NOT NULL DEFAULT \'{}\'')
+ensureColumn('github_integration_runs', 'reviewed_at TEXT')
 ensureColumn('mission_stages', 'report TEXT NOT NULL DEFAULT \'\'')
 ensureColumn('mission_stages', 'started_at TEXT')
 // B1b: Die Stufe eines Planschritts ist Zustand, keine Ableitung aus dem
