@@ -4,6 +4,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { AGENT_ASSETS } from '../../docs/agent-assets/manifest.js'
 
 const UI_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui')
 // cast.js ist ein Browser-Modul ohne Imports; als data-URL geladen, egal ob das
@@ -73,14 +74,28 @@ ok('board_twelve_unique', new Set(faces.values()).size === 12
 ok('board_same_role_differs', faces.get('a2') !== faces.get('a5')
   ? [] : ['code-searcher traegt zweimal dasselbe Gesicht'])
 // Seit dem 09.12. leihen Projektrollen keine Legacy-Gesichter mehr: die fuenf
-// Figuren gehoeren den legacy-*-Rollen, Projektrollen tragen die neutrale
-// Reserve (`PROJECT_NEUTRAL`). Geprueft wird deshalb die Grenze, nicht die alte
-// Zuordnung — die Behauptung im Cast-Dokument ist diese Grenze.
+// Figuren gehoeren den legacy-*-Rollen, die fuenf Projektrollen tragen die
+// neutrale Reserve (`PROJECT_NEUTRAL` in cast.js). Geprueft werden alle fuenf,
+// nicht zwei Stichproben — eine Umbenennung von `crosscheck` soll auffallen.
 const LEGACY_FACES = ['shinon', 'vannon', 'lhytaria', 'lillith', 'jenova']
-const leaks = [['a1', faces.get('a1')], ['a3', faces.get('a3')]]
-  .filter(([, face]) => LEGACY_FACES.includes(face))
-  .map(([id, face]) => `${id} traegt ${face}`)
-ok('board_role_face', leaks, 'Projektrollen leihen keine Legacy-Gesichter')
+const PROJECT_ROLES = ['orchestrator', 'main', 'editor', 'evil-twin', 'crosscheck']
+const projectFaces = assignPortraits(PROJECT_ROLES.map((role) => ({ id: role, role })))
+const leaks = PROJECT_ROLES
+  .filter((role) => LEGACY_FACES.includes(projectFaces.get(role)))
+  .map((role) => `${role} traegt ${projectFaces.get(role)}`)
+ok('project_neutral_face', leaks, `${PROJECT_ROLES.length} Projektrollen ohne Legacy-Gesicht`)
+
+// 9. Die Perspektive hat drei Besitzer -------------------------------------
+// `CORE` in cast.js, das Bericht-Profil in job-report.js und das Manifest in
+// docs/agent-assets/manifest.js nennen dieselbe Zeile. Eine Umbenennung, die
+// eine Datei vergisst, ist genau die Drift, die hier auffallen soll.
+const jenovaPerspective = CORE.find((entry) => entry.id === 'jenova').perspective
+const manifestPerspective = AGENT_ASSETS.agents.find((entry) => entry.id === 'jenova')?.perspective
+ok('perspective_manifest', manifestPerspective === jenovaPerspective
+  ? [] : [String(manifestPerspective)], 'Manifest nennt dieselbe Perspektive')
+const reportSource = readFileSync(path.join(UI_DIR, 'job-report.js'), 'utf8')
+ok('perspective_job_report', reportSource.includes(`perspective: '${jenovaPerspective}'`)
+  ? [] : ['job-report.js nennt eine andere Perspektive'], 'Bericht nennt dieselbe Perspektive')
 
 // 5. Gilde mit dreissig Identitaeten --------------------------------------
 const guild = Array.from({ length: 30 }, (_, index) => [`g${index + 1}`, roles[index % roles.length]])

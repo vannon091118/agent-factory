@@ -170,11 +170,21 @@ laufenden Runtime: 1280 × 720 nativ, `data-room` gesetzt, Rückfall-Ebene auf
 `33-prod-room-fallback.png`.
 
 **Ein Ausschnitt pro Figur.** Alle sechs Zustände liegen auf derselben 384er-
-Bühne und sind unten bündig; die Alpha-Bounding-Box darf um wenige Pixel
-differieren, weil die gelieferten Gesichter unterschiedlich breit sind. Idle ist
-normalerweise das Produktionsporträt selbst; Jenova ist die Ausnahme: Ihr
-Porträt zeigt die offene Heterochromie, der Idle-Cut die geschlossene Fassung
-aus dem Referenzblatt.
+Bühne und sind unten bündig. Porträt und Zustände eines Satzes teilen einen
+Maßstab (das kleinste, das alle fasst) und eine Kopfachse: die Kopfdrittelmitte
+liegt auf derselben x-Position, damit der Kopf beim Zustandswechsel nicht
+seitlich springt. Die Breite des Kopfdrittels bleibt Motivsache der Vorlage und
+darf um wenige Prozent abweichen. Jeder
+Zustand ist eine eigene Fassung; Idle ist **nicht** das Produktionsporträt,
+sondern die ruhige Variante aus dem Referenzblatt. Bei Jenova fällt der
+Unterschied am deutlichsten aus: das Porträt zeigt die offene Heterochromie,
+der Idle-Cut die geschlossene Fassung.
+
+**Zwei Jacken, eine Figur.** Das gelieferte Blatt zeigt dieselbe Figur in einer
+roten und einer schwarzen Jacke. Porträt, Idle und Done tragen rot, Active,
+Review, Waiting und Failed tragen schwarz. Die drei Merkmale beschreiben das
+Gesicht, nicht das Kleidungsstück; wer die Jacke als Merkmal liest, liest
+falsch.
 
 **Requisiten sind eigene Ebenen.** Nichts, was sich bewegen soll, ist in den
 Hintergrund eingebacken: die Hängelampe schwingt, der Farn wiegt sich, Papiere
@@ -197,6 +207,10 @@ liegen bewusst unter `docs/agent-assets/raw/`, damit der Rebuild reproduzierbar
 ist. `npm run test:scene` prüft Alpha, Maße, Budget, dass das Labor die Dateien
 referenziert **und** dass `studio.js` die Raumebene, alle sechs Situationen und
 den Fehlerpfad verdrahtet hat.
+
+Beide Jenova-Schritte brauchen ihre Werkzeuge: `build-jenova.py` Pillow und
+NumPy, `quantize-jenova.mjs` `sharp`. `sharp` steht in den `devDependencies`;
+fehlt es, bricht der Schritt ab, statt unquantisierte Bilder zu lassen.
 
 ## Rollen-Pool
 
