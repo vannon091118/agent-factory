@@ -24,6 +24,7 @@ const { init, shutdown } = await import('../lib/orchestrator.mjs')
 const { createSession, closeSession } = await import('../lib/session-repo.mjs')
 const { startMission, advanceMissions, getMission, MISSION_STAGES } = await import('../lib/mission.mjs')
 const { get, run } = await import('../lib/db.mjs')
+const { statusFor } = await import('../lib/http.mjs')
 const { raiseEscalation } = await import('../lib/escalations.mjs')
 const { escalationProblem } = await import('../lib/domain/escalation.mjs')
 const { jobDetail } = await import('../lib/orchestrator/api.mjs')
@@ -56,6 +57,16 @@ try {
   ok('mission.start', started.mission.state === 'running' && started.mission.stage === 'plan', `${started.mission.stage}/${started.mission.stages.length}`)
   ok('mission.prompt', started.job.task.includes('Lead Developer') && started.job.task.includes('STUFE 1/7') && started.job.task.includes('CEO-ZIEL'), started.job.task.slice(0, 80).replace(/\n/g, ' '))
   ok('mission.stages', started.mission.stages.length === MISSION_STAGES.length, String(started.mission.stages.length))
+  // Ein unbekannter Datensatz ist kein Serverfehler. `missionFromRows` wertete
+  // `stageRows(row.id)` als Vorgabewert aus, bevor der Null-Check lief;
+  // `GET /api/missions/<unbekannt>` endete deshalb als 500 mit
+  // "Cannot read properties of null (reading 'id')".
+  ok('mission.unknown_id_is_null', getMission('mission-gibt-es-nicht') === null, String(getMission('mission-gibt-es-nicht')))
+  ok(
+    'mission.unknown_id_maps_404',
+    statusFor(Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })) === 404,
+    String(statusFor(Object.assign(new Error('Mission unbekannt'), { code: 'not_found' }))),
+  )
 
   // Phase 2: Die Abnahme muss im Prompt stehen. Vorher lag sie nur in der
   // Spalte und jedes Review urteilte gegen nichts.

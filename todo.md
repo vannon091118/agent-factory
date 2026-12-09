@@ -16,11 +16,30 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
 
 ## P0 — Gate und Integration
 
-- [ ] **Tiefen-Gate (`npm run test:deep`, alle nativen Suiten) auf `main`
-  rot.** `prompt-plan` fällt an
-  `BASELINE_SHA256` (Exit 1, 10/1), `ui-errors` an transliterierten Umlauten
-  (Exit 1, 6/7); `responsive` prüft 15 Checks gegen `EXPECTED.responsive = 13`.
-  Abnahme: beide Suiten Exit 0, Sollwert = echte Zahl, `test:deep` grün.
+- [ ] **Tiefen-Gate (`npm run test:deep`, alle nativen Suiten) auf `main` noch
+  nicht grün.** Am 09.12. behoben: `prompt-plan` (Baseline auf 39 Rollen
+  nachgezogen, 11 Prüfungen grün) und die zwei toten Suiten `ui-drawer` und
+  `ui-errors` (importierten nach der React-Migration gelöschte `drawer.js` und
+  `panels.js`, 18 + 7 Checks kamen nie zur ersten Assertion) sowie
+  `routing-metrics` (prüft jetzt `web/RoutesPanel.jsx` statt der gelöschten
+  `ui/index.html`) und `hooks` (34 Projektrollen mit Vorlage, Legacy-Rollen
+  bewusst ohne). Offen: `responsive` prüft 15 Checks gegen
+  `EXPECTED.responsive = 13`, und ein vollständiger `test:deep`-Lauf mit
+  Chromium und echtem Provider fehlt. Abnahme: `test:deep` Exit 0, Sollwert =
+  echte Zahl.
+- [ ] **Leserecht auf exponierter Bindung.** Zwölf GET-Routen antworten ohne
+  Token mit 200 (`status`, `missions`, `releases`, `patches`, `providers`,
+  `workspaces`, `board`, `routing`, `model-scores`, `capabilities`, `agents`,
+  `runs`); nur `config`, `trace`, `sessions`, `guild`, `identities` prüfen.
+  Abnahme: `auth.read_default` bindet `0.0.0.0`, jede GET-Route ohne Token
+  erwartet 401/403, mit Token nicht.
+- [ ] **`GET /api/missions/<unbekannt>` liefert 500 statt 404.**
+  `missionFromRows(null)` dereferenziert `null` (`reading 'id'`), bevor die
+  Route ihr `not_found` werfen kann. Abnahme: 404 mit `code: not_found`, Test
+  in `mission`.
+- [ ] **`auth.denied_writes_not_persisted`.** Der Test liest `GET /api/sessions`
+  anonym; seit dem Token-Gate kommt 403 zurück, `sessions=0` statt 2. Der Test
+  muss den Token mitgeben, die Aussage bleibt. Abnahme: `auth` 18/18.
 - [ ] **Patch-Crash und Parallelität.** `journal.json` wird nicht atomar
   geschrieben, `rollbackJournal` nimmt kein Lock und prüft keinen Ist-Hash,
   Temp-Reste überleben `SIGKILL`, es gibt keinen Zwei-Prozess-Test.

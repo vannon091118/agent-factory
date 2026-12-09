@@ -123,7 +123,15 @@ try {
   const jobDir = path.join(ROOT, 'factory', 'jobs')
   const roleDir = path.join(ROOT, 'factory', 'roles')
   const jobFiles = (await readdir(jobDir)).filter((name) => name.endsWith('.json')).sort()
-  const roleFiles = (await readdir(roleDir)).filter((name) => name.endsWith('.txt')).map((name) => name.replace(/\.txt$/, '')).sort()
+  const allRoles = (await readdir(roleDir)).filter((name) => name.endsWith('.txt')).map((name) => name.replace(/\.txt$/, '')).sort()
+  // Legacy-Identitaeten sind Systemjobs, keine Projektauftraege. `legacyTargetProblem`
+  // in `job-queue.mjs` verlangt fuer sie `targetAgentKey` (jobKind `legacy_system`,
+  // aktiver Agent der Team-Linie `legacy`, passende Rolle). Eine Vorlage aus
+  // role/task/context kann das nicht ausdruecken, und ein Projektjob darf einen
+  // Legacy-Agenten nie greifen. Eine erfundene Vorlage waere hier der Fehler,
+  // nicht die Luecke: der Sollwert ist die Menge der Projektrollen.
+  const systemRoles = allRoles.filter((name) => name.startsWith('legacy-'))
+  const roleFiles = allRoles.filter((name) => !name.startsWith('legacy-'))
   const templates = []
   const templatePayloads = []
   let templatesValid = true
@@ -138,12 +146,15 @@ try {
     const keys = Object.keys(data).sort().join(',')
     if (keys !== 'context,role,task') templatesValid = false
     if (!data.role || !data.task || typeof data.context !== 'string') templatesValid = false
-    if (data.role && !roleFiles.includes(data.role)) templatesValid = false
+    // Eine Vorlage fuer eine Systemrolle ist ungueltig, nicht nur unbedeutend.
+    if (data.role && (!roleFiles.includes(data.role) || systemRoles.includes(data.role))) templatesValid = false
     templates.push(data.role)
     templatePayloads.push(data)
   }
   ok('job_templates_payload', templatesValid, `${jobFiles.length} Dateien, ${templates.length} valide`)
-  ok('job_templates_cover_roles', templates.slice().sort().join(',') === roleFiles.join(','), `${templates.length} Templates / ${roleFiles.length} Rollen`)
+  ok('job_templates_cover_roles',
+    templates.slice().sort().join(',') === roleFiles.join(',') && templates.every((role) => !systemRoles.includes(role)),
+    `${templates.length} Templates / ${roleFiles.length} Projektrollen (${systemRoles.length} Legacy-Systemrollen bewusst ohne Vorlage)`)
   let enqueued = 0
   for (const payload of templatePayloads) {
     const job = await enqueue(payload)

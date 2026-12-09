@@ -258,6 +258,21 @@ if (exists('docs/metrics/factory-metrics.csv')) {
 }
 report('kanon.metrics_csv', csvFaults, `${csvRows} Kennzahlen, ${csvFaults.length ? '' : 'Spalten konsistent'}`)
 
+// --- 14. Der Review-Einstieg ist nicht leer und bleibt der Einstieg ------
+// Das Regelwerk steht alphabetisch vorne und wird von jedem Review-Agenten
+// zuerst gelesen. Ein leeres, umbenanntes oder halb geloeschtes Dokument macht
+// diese Zusage still falsch. Geprueft wird der Name, der Einstiegsblock und die
+// Zahl der Bewertungsvektoren — nicht die Prosa dazwischen.
+const matrix = exists('0-REVIEW-VECTOR-MATRIX.md') ? read('0-REVIEW-VECTOR-MATRIX.md') : ''
+const matrixFaults = []
+if (!matrix.trim()) matrixFaults.push('0-REVIEW-VECTOR-MATRIX.md: fehlt oder ist leer')
+if (!/^# Review Vector Matrix/m.test(matrix)) matrixFaults.push('0-REVIEW-VECTOR-MATRIX.md: Kopf ist nicht "# Review Vector Matrix"')
+if (!/EINSTIEG — FÜR JEDEN REVIEW-AGENTEN ZUERST/.test(matrix)) matrixFaults.push('0-REVIEW-VECTOR-MATRIX.md: Einstiegsblock fehlt')
+const VECTORS = ['V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9', 'V10']
+const missingVectors = VECTORS.filter((id) => !new RegExp(`\\|\\s*${id}\\s*\\|`).test(matrix))
+if (missingVectors.length) matrixFaults.push(`0-REVIEW-VECTOR-MATRIX.md: Vektoren fehlen: ${missingVectors.join(', ')}`)
+report('kanon.review_einstieg', matrixFaults, 'Kopf, Einstiegsblock und 10 Vektoren')
+
 if (failed) {
   console.error(`Doku-Kanon rot: ${failed} Pruefung(en). Die Dokumente widersprechen ihren Aufgaben.`)
   process.exit(1)

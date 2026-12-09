@@ -33,7 +33,7 @@ ihre Abnahme läuft — nicht, wenn der Text geschrieben ist.
 | Etappe | Inhalt | Abnahme |
 |---|---|---|
 | **E0 · Doku-Kanon** | README als Einstieg, Systembeschreibung, Roadmap, Todo/Changelog getrennt, Architektur zuletzt | `npm run test:docs` grün; `todo.md` ohne Haken; Changelog ≤ 300 Zeilen |
-| **E1 · Tiefen-Gate grün** | `prompt-plan`, `ui-errors`, `responsive`-Sollwert und Registry-Floor reparieren | `npm run test:deep` Exit 0; Floor = Ist |
+| **E1 · Tiefen-Gate grün** | `prompt-plan`, `ui-drawer`, `ui-errors`, `routing-metrics`, `hooks`, `auth` und den `responsive`-Sollwert reparieren; Registry-Floor = Ist | `npm run test:deep` Exit 0; Floor = Ist |
 | **E2 · Crash- und Parallelfestigkeit** | atomares Journal, Lock und Ist-Hash beim Rollback, Zwei-Prozess-Test | reproduzierbarer Kill-/Parallelfall ohne Restzustand |
 | **E3 · Pools und Vektoren** | benannte Pools mit eigenem Gewicht je `(Pool, Modell)`, Embedding-Pipeline, Vektorsuche, Rerank | deterministischer Zwei-Pool-Test; Suche mit belegtem Recall |
 | **E4 · Kalibrierung** | Gewichte und Reasoning-Stufen gegen echte Provider-Läufe kalibrieren | Messung mit Stichprobe und ausgewiesenem Konfidenzintervall |

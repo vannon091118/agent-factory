@@ -13,8 +13,17 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // geaendert (doppelte Contract-Belehrung in roles/orchestrator.txt entfernt),
 // der alte Hash war seither stale. Der Mechanik-Beweis bleibt scharf:
 // planned.text === legacyPrompt (unbudgeted_identical) fuer jede Rolle.
-const BASELINE_SHA256 = '76504d329d8e7d680829ec0c8389c4d6f94690c54f7db983c6542644f33c1b85'
-const BASELINE_ROLES = 28
+// 2026-12-09 nachgezogen: elf Rollen sind seit dem letzten Hash dazugekommen
+// (art-director, main, fuenf git-*, fuenf legacy-*), deshalb 28 -> 39 Rollen und
+// ein neuer Hash. Geaendert hat sich der Rollenumfang, nicht die Mechanik: der
+// Beweis `planned.text === legacyPrompt` bleibt fuer jede Rolle scharf.
+// 2026-12-09 nachgezogen: die fuenf Review-Rollen (gate, crosscheck, red-team,
+// evil-twin, static-analyst) nennen jetzt in der ersten Zeile nach dem
+// Skillinhalt den Bewertungsmassstab `0-REVIEW-VECTOR-MATRIX.md`. Geaendert hat
+// sich der Rollentext, nicht die Mechanik: `prompt.unbudgeted_identical` bleibt
+// fuer jede Rolle scharf.
+const BASELINE_SHA256 = 'e9efe9b7c46265b1e3594f03e4e80a20758f74822f315a632855d6f9a31c3236'
+const BASELINE_ROLES = 39
 const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
 const ROOT = '/tmp/ws'
 

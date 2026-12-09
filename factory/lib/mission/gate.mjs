@@ -9,6 +9,21 @@ const SCOPE_ROLES = new Set(['orchestrator', 'department-manager', 'team-lead', 
 // Ab diesen Stufen ist eine Kind-Warnung keine Abnahme mehr: sie schlaegt nach
 // oben durch, statt eine Ebene tiefer zu verschwinden.
 const WARNING_STRICT_STAGES = new Set(['harden', 'final-gate'])
+// Offene Befunde sind Arbeit, keine Notiz. Ab `harden` ist ein Contract mit
+// `findings` keine Abnahme mehr, auch wenn das Urteil nicht `block` lautet:
+// `pass_with_notes` heisst "Hinweise", nicht "erledigt". `block` wirkt schon
+// vorher ueber `blockingFindings`; diese Regel deckt den Rest ab.
+const FINDINGS_STRICT_STAGES = new Set(['harden', 'final-gate'])
+
+function openFindings(contract) {
+  return (Array.isArray(contract?.findings) ? contract.findings : [])
+    .filter((finding) => finding && typeof finding === 'object')
+    .map((finding) => ({
+      problem: String(finding.problem ?? ''),
+      required_correction: String(finding.required_correction ?? ''),
+    }))
+    .filter((finding) => finding.problem || finding.required_correction)
+}
 const EVIDENCE_STAGES = new Set(['implement', 'adversarial-review', 'harden', 'final-gate'])
 // Wer delegiert, muss delegieren. Der Stufenjob (orchestrator) plant und
 // prueft selbst und ist ausgenommen; Abteilungs- und Teamleitung ohne ein
@@ -94,6 +109,7 @@ export function treeState(jobId, stage = null, root = null) {
     if (!contract || !['complete', 'complete_with_warnings'].includes(contract.status)) return true
     if (contract.role !== r.role) return true
     if (blockingFindings(contract).length) return true
+    if (FINDINGS_STRICT_STAGES.has(stage) && openFindings(contract).length) return true
     if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') return true
     // Kinder belegen ihre Arbeit genauso: eine Phantasie-Evidenz im Kind ist
     // kein gruener Baum. Ab denselben Stufen wie beim Stufenjob.
@@ -124,6 +140,15 @@ export function stageGate(job, stage, root = null) {
   if (blocking.length) {
     const first = blocking[0].required_correction || blocking[0].problem
     return `Verdict block: ${blocking.length} offener Befund — ${first}`
+  }
+  // Ab `harden` ist auch ein einzelner offener Befund keine Abnahme. Davor
+  // bleibt er sichtbar, ohne die Stufe anzuhalten.
+  if (FINDINGS_STRICT_STAGES.has(stage)) {
+    const open = openFindings(contract)
+    if (open.length) {
+      const first = open[0].required_correction || open[0].problem
+      return `${open.length} offener Befund ab ${stage} — ${first}`
+    }
   }
   if (EVIDENCE_STAGES.has(stage)) {
     const problem = evidenceProblem(contract, root)

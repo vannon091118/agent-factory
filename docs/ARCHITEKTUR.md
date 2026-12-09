@@ -19,7 +19,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 187 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
+| `factory/server.mjs` | 176 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
 | `factory/mcp.mjs` | 410 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -43,8 +43,8 @@ Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
 `factory/server/routes/system.mjs:112`; Intake (Lane-Wahl)
 `factory/server/routes/agents.mjs:181`; GitHub-Konnektor ab
 `factory/server/routes/github.mjs:31`; L4-Build unter `/ui-dist/*` ab
-`factory/server/static.mjs:81`. Geschützte Lese-Routen inklusive
-Session-Digest und Chatverlauf: `factory/server.mjs:72`.
+`factory/server/static.mjs:81`. Jede `/api/*`-Route inklusive Session-Digest und
+Chatverlauf verlangt den Token: `factory/server.mjs:62`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.
@@ -525,7 +525,9 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   bei `complete` und `complete_with_errors`.
 - **HTTP.** `GET /api/identities`, `GET /api/identities/:role/pool`,
   `POST /api/identities/compress`, `POST /api/identities/outjob`,
-  `POST /api/identities/update`; `identityRead` liegt in `protectedRead`.
+  `POST /api/identities/update`. Eine Regel statt einer Leseliste: jede
+  `/api/*`-Route verlangt den Token, frei bleiben nur `/api/health` und der
+  OAuth-Callback (`factory/server.mjs:61`).
 - **Ein Einstieg.** Seit dem 08.12.2026 gibt es nur noch `/`. `factory/server/static.mjs`
   liefert dort `factory/ui/l4.html`; `/klassik` und `/index.html` sind ein 302 auf `/`.
   Der zweite (Vanilla-)Leitstand samt `app.js`, `studio.js`, `graph.js` und

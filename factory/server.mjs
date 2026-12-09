@@ -42,38 +42,27 @@ async function handle(req, res) {
   const url = new URL(req.url, `http://${HOST}:${PORT}`)
   const route = url.pathname
 
-  // Eine Stelle fuer alle mutierenden API-Routen. Ein einzelner vergessener
-  // Handler ist damit kein offenes Fenster mehr.
+  // Eine Wand, keine Liste. Auf einer exponierten Bindung gilt der Token fuer
+  // JEDE /api-Route. Vorher schuetzte eine Aufzaehlung einzelner Leserouten;
+  // zwoelf Tueren standen offen (status, missions, releases, patches,
+  // providers, workspaces, board, routing, model-scores, capabilities, agents,
+  // runs). Eine Liste, die man ergaenzen muss, ist eine Liste, die man
+  // vergisst. Lesen ist nicht harmlos: Missionen tragen Ziele, Releases Diff
+  // und Evidenz, Workspaces Dateisystem-Wurzeln.
+  //
+  // Zwei Ausnahmen, beide begruendet:
+  //   /api/health             der Healthcheck und das Start-Warten brauchen ihn;
+  //   /api/github/oauth/callback  kommt als Browser-Redirect von GitHub und kann
+  //                           keinen Header setzen (auf Loopback ohnehin frei).
+  // `requireToken` ist auf Loopback ein No-op (TOKEN_ENFORCED), die lokale UI
+  // bleibt also unveraendert bedienbar.
   const mutating = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS'
-  if (mutating && route.startsWith('/api/')) {
-    // Token zuerst: ohne gueltiges Token wird nichts gelesen, nichts geparst,
-    // nichts geschrieben. Der Origin-Guard bleibt als zweite Wand bestehen.
+  const publicApi = route === '/api/health' || route === '/api/github/oauth/callback'
+  if (route.startsWith('/api/') && !publicApi) {
     requireToken(req)
-    requireSameOrigin(req)
+    // Der Origin-Guard bleibt als zweite Wand fuer alles, was schreibt.
+    if (mutating) requireSameOrigin(req)
   }
-  // Lesen ist nicht automatisch harmlos: Trace, Events und Progression zeigen
-  // gespeicherte Betriebs- und Agentendaten; /api/config zeigt Key-Namen.
-  // Auf exponierter Bindung gilt der Token fuer diese Lese-Routen. /api/health bleibt
-  // frei, sonst kann kein Healthcheck und kein Start-Warten funktionieren.
-  const agentProgressionRead = route.startsWith('/api/agents/') && route.endsWith('/progression') && !route.slice(12, -12).includes('/')
-  // GitHub-Daten (Login, Repo-Liste) gehoeren auf einer exponierten Bindung
-  // hinter den Token. Der OAuth-Callback kommt als Browser-Redirect von
-  // GitHub und kann keinen Token setzen; auf Loopback bleibt er ohnehin frei.
-  const githubRead = route.startsWith('/api/github/') && !route.startsWith('/api/github/oauth/callback')
-  const identityRead = route === '/api/identities' || (route.startsWith('/api/identities/') && route.endsWith('/pool'))
-  // Freigaben, Contract-Antraege und Reasoning-Statistik verraten Kommandos,
-  // Workspace-Grenzen und Modellverhalten. Sie sind keine oeffentlichen
-  // Statuszahlen und gehoeren auf einer exponierten Bindung hinter den Token.
-  const controlRead = route === '/api/permissions' || route === '/api/contract-requests' || route === '/api/reasoning'
-  // Session-Digest und Chatverlauf sind personenbezogene Arbeit, keine
-  // oeffentliche Statuszahl. Auf einer exponierten Bindung gelten dieselben
-  // Token-Regeln wie fuer Trace und Config.
-  const sessionRead = route === '/api/sessions' || /^\/api\/sessions\/[^/]+(\/messages)?$/.test(route)
-  // Gilde und Relation verraten Namen, Rollen, XP, Fehlerquoten, Fokus und
-  // Evidenz. Dieselbe Datenklasse wie /api/identities, also derselbe Token.
-  const guildRead = route === '/api/guild' || route === '/api/relation'
-  const protectedRead = route === '/api/trace' || route === '/api/events' || route === '/api/config' || route === '/api/progression' || route === '/api/skills/activations' || route === '/api/workspaces/browse' || identityRead || agentProgressionRead || githubRead || controlRead || sessionRead || guildRead
-  if (!mutating && protectedRead) requireToken(req)
 
   const ctx = { req, res, url, route }
   if (await serveStatic(ctx)) return

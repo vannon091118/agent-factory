@@ -119,12 +119,36 @@ function findGrant({ sessionId, workspace = '', commandExact }) {
     ORDER BY CASE scope WHEN 'always' THEN 0 ELSE 1 END, created_at DESC LIMIT 1`, sessionId, commandExact, workspace, nowIso())
 }
 
-function safeEnv() {
-  const env = { ...process.env }
-  for (const key of Object.keys(env)) {
-    if (!/KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL/i.test(key)) continue
-    if (['PATH', 'HOME', 'USERPROFILE', 'SYSTEMROOT', 'COMSPEC', 'TEMP', 'TMP'].includes(key)) continue
-    delete env[key]
+// Whitelist statt Blacklist. Vorher erbte das Kind alles, was die Woerter
+// KEY|TOKEN|SECRET nicht im Namen trug: DATABASE_URL, FACTORY_*, *_PROXY und
+// jeder Provider ohne eines dieser Woerter. Eine Blacklist sperrt nur, was
+// jemand vorher erraten hat; eine Whitelist erbt nur, was ein Befehl zum
+// Starten braucht. Diese Liste ist die einzige Quelle — kein zweiter Filter.
+const SAFE_ENV_NAMES = Object.freeze([
+  'PATH',
+  // Windows loest ueber COMSPEC/PATHEXT die ausfuehrbare Datei auf. Beides
+  // bleibt, weil `bash -lc` dort sonst kein Kommando findet; es traegt keinen
+  // Wert, sondern nur die Endungsliste.
+  'COMSPEC',
+  'PATHEXT',
+  'HOME',
+  'USERPROFILE',
+  'SYSTEMROOT',
+  'TEMP',
+  'TMP',
+  'LANG',
+  'TERM',
+])
+const SAFE_ENV_PREFIXES = Object.freeze(['LC_'])
+
+// `source` ist nur fuer den Test da; im Betrieb ist es `process.env`.
+export function safeEnv(source = process.env) {
+  const env = {}
+  for (const [name, value] of Object.entries(source || {})) {
+    if (value === undefined) continue
+    if (SAFE_ENV_NAMES.includes(name) || SAFE_ENV_PREFIXES.some((prefix) => name.startsWith(prefix))) {
+      env[name] = value
+    }
   }
   return env
 }
