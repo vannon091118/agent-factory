@@ -15,6 +15,7 @@
   "sessionBudgetBytes": 64000,
   "sessionContextBytes": 16000,
   "heartbeatMs": 30000,
+  "autonomy": 1,
   "contractRetries": 2,
   "maxDelegationRounds": 10,
   "missionStageStallMs": 1200000,

@@ -12,7 +12,11 @@ import {
   ARCHIVE_RETENTION_DAYS, archiveSession, assertSessionActive, closeSession, deleteSession, getSession,
   listSessionMessages, restoreSession, sessionDigest,
 } from '../../lib/session-repo.mjs'
-import { startMission, missionsList, getMission, updateMissionScope, resumeMission } from '../../lib/mission.mjs'
+import {
+  startMission, missionsList, getMission, updateMissionScope, resumeMission,
+  approveBattleForMission, vetoBattleForMission, reopenBattleForMission, retryTeamMeeting,
+} from '../../lib/mission.mjs'
+import { battleForMission, getBattle } from '../../lib/mission/battle-store.mjs'
 import { sessionReportHtml } from '../../lib/context-compression.mjs'
 import { startSwarm } from '../../lib/swarm-service.mjs'
 import { activeProvider, modelIsValid } from '../../lib/providers.mjs'
@@ -292,6 +296,52 @@ export async function flowRoutes({ req, res, url, route }) {
   if (mission && req.method === 'GET') {
     const found = getMission(decodeURIComponent(mission[1]))
     if (!found) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
+    json(res, 200, found)
+    return true
+  }
+
+  // Das Battle ist der Vorlauf der Mission. Der Lesezugriff ist getrennt vom
+  // Missionsdetail; die Entscheidung startet nur nach dem Gate den Plan-Job.
+  const missionRetry = route.match(/^\/api\/missions\/([^/]+)\/team-meeting\/retry$/)
+  if (missionRetry && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await retryTeamMeeting(decodeURIComponent(missionRetry[1])))
+    return true
+  }
+
+  const missionBattle = route.match(/^\/api\/missions\/([^/]+)\/battle$/)
+  if (missionBattle && req.method === 'GET') {
+    const found = battleForMission(decodeURIComponent(missionBattle[1]))
+    if (!found) throw Object.assign(new Error('Mission hat kein Battle'), { code: 'not_found', feld: 'battleId' })
+    json(res, 200, found)
+    return true
+  }
+
+  const battleApprove = route.match(/^\/api\/battles\/([^/]+)\/approve$/)
+  if (battleApprove && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await approveBattleForMission(decodeURIComponent(battleApprove[1]), await bodyOf(req)))
+    return true
+  }
+
+  const battleVeto = route.match(/^\/api\/battles\/([^/]+)\/veto$/)
+  if (battleVeto && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await vetoBattleForMission(decodeURIComponent(battleVeto[1]), await bodyOf(req)))
+    return true
+  }
+
+  const battleReopen = route.match(/^\/api\/battles\/([^/]+)\/reopen$/)
+  if (battleReopen && req.method === 'POST') {
+    requireSameOrigin(req)
+    json(res, 200, await reopenBattleForMission(decodeURIComponent(battleReopen[1])))
+    return true
+  }
+
+  const battleDetail = route.match(/^\/api\/battles\/([^/]+)$/)
+  if (battleDetail && req.method === 'GET') {
+    const found = getBattle(decodeURIComponent(battleDetail[1]))
+    if (!found) throw Object.assign(new Error('Battle unbekannt'), { code: 'not_found', feld: 'battleId' })
     json(res, 200, found)
     return true
   }

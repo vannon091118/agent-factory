@@ -6,7 +6,7 @@ import {
   config,
   ROOT,
   nowIso,
-  newId,
+  newId, autonomyPolicy,
 } from './store.mjs'
 import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from './db.mjs'
 import { trace } from './trace.mjs'
@@ -45,6 +45,7 @@ import { transition } from './domain/transitions.mjs'
 import { statusFor } from './orchestrator/status.mjs'
 import { applyOutjobSkillResult, buildSkillOutjobMessages, classifyWorkDomain, collectAgentSkillOutjobContext, matchAndInjectSkillsForJob, recordAgentWorkTelemetry } from './skills.mjs'
 import { syncProgression } from './progression.mjs'
+import { decideStep } from './loop.mjs'
 export { extractContract, normalizeCheckedRoles } from './domain/contract.mjs'
 export { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
 export { enqueueBatch, enqueue } from './job-queue.mjs'
@@ -67,7 +68,7 @@ const state = {
 
 const work = { active: 0 }
 
-import { setJob, waitRowFor, clearWait, directChildren, activeChildren, hasAnyChild, trimContext, fitPromptText } from './orchestrator/prompt.mjs'
+import { setJob, waitRowFor, clearWait, directChildren, activeChildren, trimContext, fitPromptText } from './orchestrator/prompt.mjs'
 import { planSystemPrompt } from './weighting.mjs'
 import { JOB_EXIT, exitForError } from './job-exit.mjs'
 import { planContextRecovery } from './context-recovery.mjs'
@@ -258,6 +259,9 @@ function heartbeatHooks() {
 
 async function runJob(job) {
   const startedMs = Date.now()
+  // Ein Team-Meeting ist kein Denker-Prompt. Es fuehrt genau das Battle aus
+  // und endet; der Plan-Job startet erst nach der Nutzer-Freigabe.
+  if (String(job.jobKind || 'work') === 'team_meeting') return runTeamMeetingJob(job)
   const isSkillOutjob = String(job.jobKind || 'work') === 'skill_outjob'
   const isLegacyJob = String(job.jobKind || 'work') === 'legacy_system'
   const previousWait = isSkillOutjob ? null : waitRowFor(job.id)
@@ -549,7 +553,7 @@ async function runJob(job) {
     const sourceRow = job.sourceJobId ? get('SELECT * FROM jobs WHERE id = ?', job.sourceJobId) : null
     const outjobResult = sourceRow ? applyOutjobSkillResult({
       outjob: { ...job, finishedAt }, sourceJob: sourceRow, agentId: agent.id,
-      rawContent: response?.content || '',
+      rawContent: response?.content || '', allowFusion: autonomyPolicy.fusion,
     }) : null
     const contract = { role: job.role, status: 'complete', summary: outjobResult?.summary || 'Skill-Outjob abgeschlossen', evidence: [] }
     transition(job.id, 'finish', {
@@ -927,17 +931,17 @@ async function runJob(job) {
       await trace('job.contract_normalized', { jobId: job.id, role: job.role, felder: normalized })
     }
     const validateStarted = performance.now()
-    contractError = parseProblem || contractContext.error || validateContract(contractContext.catalog, job.role, contract, agentStatuses())
+    const childRoles = directChildren(job.id).map((child) => child.role)
+    // Ein Manager, der ohne jeden Kind-Job "complete" meldet, hat nicht
+    // orchestriert. Dieser Fehler hat Vorrang vor dem Board-Check; sonst
+    // meldet die unbekannte checked-Rolle zuerst und der Retry bekommt den
+    // falschen Auftrag.
+    const noChild = MANAGER_ROLES.has(job.role) && ['complete', 'complete_with_warnings'].includes(contract?.status) && !childRoles.length
+    contractError = parseProblem || contractContext.error || (noChild ? `${job.role} hat keinen Kind-Job delegiert` : validateContract(contractContext.catalog, job.role, contract, agentStatuses(), childRoles))
     emitStage('validation', performance.now() - validateStarted, {
       jobId: job.id, sessionId: job.sessionId || null, role: job.role,
       extra: { ok: !contractError, problem: contractError || null },
     })
-    // Ein Manager, der ohne jeden Kind-Job "complete" meldet, hat nicht
-    // orchestriert. Das ist ein Contract-Fehler und wird im selben Loop
-    // korrigiert, nicht erst nach dem letzten Versuch entdeckt.
-    if (!contractError && MANAGER_ROLES.has(job.role) && ['complete', 'complete_with_warnings'].includes(contract?.status) && !hasAnyChild(job.id)) {
-      contractError = `${job.role} hat keinen Kind-Job delegiert`
-    }
     if (!contractError) break
     await trace('job.contract', {
       jobId: job.id,
@@ -1016,61 +1020,60 @@ async function runJob(job) {
   // Er gibt den Worker frei, geht auf idle und wird vom Heartbeat (oder direkt
   // nach dem letzten Kind-Ende) mit den Ergebnissen wieder geweckt.
   const active = MANAGER_ROLES.has(job.role) ? activeChildren(job.id) : []
-  if (active.length) {
-    const round = Number(previousWait?.rounds) || 0
-    const limit = maxDelegationRounds()
-    if (round >= limit) {
-      contractError = `${job.role} hat das Delegationslimit von ${limit} Runden erreicht; ${active.length} Kind-Job(s) sind noch aktiv`
-      await trace('manager.delegation_limit', { jobId: job.id, role: job.role, runde: round, limit, aktiv: active.map((child) => child.id) })
-    } else {
-      const nextRound = round + 1
-      const at = nowIso()
-      const waitUsage = result?.usage || null
-      const waitTokens = (waitUsage?.prompt_tokens || 0) + (waitUsage?.completion_tokens || 0)
-      run(
-        `INSERT INTO job_waits(job_id, rounds, waiting_at, updated_at) VALUES (?, ?, ?, ?)
-         ON CONFLICT(job_id) DO UPDATE SET rounds = excluded.rounds, updated_at = excluded.updated_at`,
-        job.id, nextRound, at, at,
-      )
-      transition(job.id, 'wait', {
-        status: 'waiting',
-        exit: null,
-        error: null,
-        finished_at: null,
-        contract: contract ? JSON.stringify(contract) : null,
-        contract_error: contractError,
-        result: result?.content || '',
-        result_preview: (result?.content || '').slice(0, 4000),
-        model: result?.model || model.id,
-        provider: result?.provider || providerId,
-        usage: waitUsage ? JSON.stringify(waitUsage) : null,
-        key_id: result?.key || null,
-      })
-      if (agent) {
-        run('UPDATE agents SET tokens = tokens + ? WHERE id = ?', waitTokens, agent.id)
-        markManagerIdle(agent, job.id, nextRound, active)
-      }
-      await trace('job.waiting', {
-        jobId: job.id,
-        role: job.role,
-        agentId: agent?.id || null,
-        runde: nextRound,
-        limit,
-        kinder: active.map((child) => `${child.role}:${child.id}`),
-      })
-      // Race: Das letzte Kind kann zwischen Contract und Wartezustand fertig
-      // geworden sein. Dann sofort wecken statt auf den Heartbeat zu warten.
-      await wakeParent(job.id, 'child_end')
-      return { ...job, state: 'waiting', status: 'waiting', contract, contractError, usage: waitUsage, finishedAt: null }
+  const round = Number(previousWait?.rounds) || 0
+  const limit = maxDelegationRounds()
+  const completeStatus = ['complete', 'complete_with_warnings'].includes(contract?.status)
+  // Den Kind-Fehler nur lesen, wenn der Manager ohne aktive Kinder abschliesst.
+  const childFailure = MANAGER_ROLES.has(job.role) && !active.length && !contractError && completeStatus ? childFailureReason(job.id) : null
+  const step = decideStep({
+    kind: 'manager', manager: MANAGER_ROLES.has(job.role), activeChildren: active.length, rounds: round,
+    maxRounds: limit, contractStatus: contract?.status, contractError: Boolean(contractError), childFailure,
+  })
+  if (step.action === 'block_rounds') {
+    contractError = `${job.role} hat das Delegationslimit von ${limit} Runden erreicht; ${active.length} Kind-Job(s) sind noch aktiv`
+    await trace('manager.delegation_limit', { jobId: job.id, role: job.role, runde: round, limit, aktiv: active.map((child) => child.id) })
+  } else if (step.action === 'wait') {
+    const nextRound = round + 1
+    const at = nowIso()
+    const waitUsage = result?.usage || null
+    const waitTokens = (waitUsage?.prompt_tokens || 0) + (waitUsage?.completion_tokens || 0)
+    run(
+      `INSERT INTO job_waits(job_id, rounds, waiting_at, updated_at) VALUES (?, ?, ?, ?)
+       ON CONFLICT(job_id) DO UPDATE SET rounds = excluded.rounds, updated_at = excluded.updated_at`,
+      job.id, nextRound, at, at,
+    )
+    transition(job.id, 'wait', {
+      status: 'waiting',
+      exit: null,
+      error: null,
+      finished_at: null,
+      contract: contract ? JSON.stringify(contract) : null,
+      contract_error: contractError,
+      result: result?.content || '',
+      result_preview: (result?.content || '').slice(0, 4000),
+      model: result?.model || model.id,
+      provider: result?.provider || providerId,
+      usage: waitUsage ? JSON.stringify(waitUsage) : null,
+      key_id: result?.key || null,
+    })
+    if (agent) {
+      run('UPDATE agents SET tokens = tokens + ? WHERE id = ?', waitTokens, agent.id)
+      markManagerIdle(agent, job.id, nextRound, active)
     }
-  }
-
-  // "Complete" ueber einem fehlgeschlagenen direkten Kind ist keine Abnahme.
-  // Der Manager hatte im Resume die Ergebnisse; wenn er sie ignoriert, wird
-  // der Contract abgelehnt. Blockierte/teilweise Manager duerfen das melden.
-  if (!contractError && MANAGER_ROLES.has(job.role) && ['complete', 'complete_with_warnings'].includes(contract?.status)) {
-    const failure = childFailureReason(job.id)
-    if (failure) contractError = failure
+    await trace('job.waiting', {
+      jobId: job.id,
+      role: job.role,
+      agentId: agent?.id || null,
+      runde: nextRound,
+      limit,
+      kinder: active.map((child) => `${child.role}:${child.id}`),
+    })
+    // Race: Das letzte Kind kann zwischen Contract und Wartezustand fertig
+    // geworden sein. Dann sofort wecken statt auf den Heartbeat zu warten.
+    await wakeParent(job.id, 'child_end')
+    return { ...job, state: 'waiting', status: 'waiting', contract, contractError, usage: waitUsage, finishedAt: null }
+  } else if (step.action === 'reject_complete') {
+    contractError = childFailure
   }
 
   const finishedAt = nowIso()
@@ -1294,6 +1297,120 @@ async function runJob(job) {
     usage,
     key: result?.key || null,
     finishedAt,
+  }
+}
+
+// Team-Meeting-Job: Battle ausfuehren, persistieren und als Job abschliessen.
+// Die Mission bleibt blockiert; `approveBattleForMission` ist der einzige Weg
+// zum Plan-Job. Kein Agent, kein Rollen-Contract, kein Folgejob.
+export async function runTeamMeetingJob(job, deps = {}) {
+  const startedAt = nowIso()
+  job.startedAt = startedAt
+  transition(job.id, 'start', { started_at: startedAt })
+  await trace('battle.job.start', {
+    jobId: job.id,
+    missionId: job.missionId || job.mission_id || null,
+  })
+  try {
+    const { executeConfiguredBattleJob } = await import('./mission/battle-store.mjs')
+    const result = await executeConfiguredBattleJob(job, deps)
+    const battle = result.battle
+    const finishedAt = nowIso()
+    const summary = `Team-Meeting ${battle.id}: ${battle.vote.outcome}; ${battle.answers.length} Antworten, ${battle.vote.ballots.length} Stimmen; Nutzer-Freigabe offen.`
+    const contract = {
+      role: job.role,
+      status: 'complete',
+      summary,
+      evidence: [`battle:${battle.id}`, `catalog:${battle.catalogId}`],
+      scope: `Battle ${battle.id}`,
+      acceptance: 'Battle gespeichert; Nutzer-Freigabe offen.',
+      board: {
+        state: 'done',
+        summary,
+        openTasks: [],
+        knownIssues: [],
+        checked: [job.role],
+        handoff: '',
+      },
+    }
+    const resultJson = JSON.stringify({
+      battleId: battle.id,
+      status: battle.status,
+      outcome: battle.vote.outcome,
+      fingerprints: battle.pins.map((pin) => pin.fingerprint),
+    })
+    transition(job.id, 'finish', {
+      state: 'complete',
+      status: 'complete',
+      exit: 0,
+      finished_at: finishedAt,
+      contract: JSON.stringify(contract),
+      contract_error: null,
+      result: resultJson,
+      result_preview: summary.slice(0, 4000),
+      context_bytes: Buffer.byteLength(String(job.context || ''), 'utf8'),
+      context_window: 0,
+    })
+    clearWait(job.id)
+    await trace('battle.job.end', {
+      jobId: job.id,
+      battleId: battle.id,
+      missionId: battle.missionId,
+      outcome: battle.vote.outcome,
+      status: battle.status,
+    })
+    if (job.sessionId) {
+      try {
+        await appendSessionReport({
+          sessionId: job.sessionId,
+          job: { ...job, state: 'complete', status: 'complete' },
+          contract,
+          status: 'complete',
+          exit: 0,
+          provider: null,
+          model: null,
+          usage: null,
+          error: '',
+        })
+      } catch (error) {
+        await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: error.message })
+      }
+    }
+    await wakeParent(job.parentId, 'child_end')
+    return { ...job, state: 'complete', status: 'complete', exit: 0, contract, result: resultJson, finishedAt }
+  } catch (error) {
+    const finishedAt = nowIso()
+    transition(job.id, 'finish', {
+      state: 'failed',
+      exit: JOB_EXIT.jobError,
+      error: error.message,
+      finished_at: finishedAt,
+    })
+    clearWait(job.id)
+    await trace('battle.job.error', { jobId: job.id, fehler: error.message })
+    if (job.sessionId) {
+      try {
+        await appendSessionReport({
+          sessionId: job.sessionId,
+          job: { ...job, state: 'failed', status: 'failed' },
+          contract: null,
+          status: 'failed',
+          exit: JOB_EXIT.jobError,
+          provider: null,
+          model: null,
+          usage: null,
+          error: error.message,
+        })
+      } catch (reportError) {
+        await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: reportError.message })
+      }
+    }
+    await wakeParent(job.parentId, 'child_end')
+    job.state = 'failed'
+    job.exit = JOB_EXIT.jobError
+    job.error = error.message
+    job.finishedAt = finishedAt
+    return job
   }
 }
 

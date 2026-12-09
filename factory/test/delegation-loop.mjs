@@ -401,6 +401,10 @@ const stub = http.createServer(async (req, res) => {
           arguments: JSON.stringify({
             role: nextRole,
             task: marker,
+            // `acceptance` ist Pflicht; ohne sie lehnt dispatch_jobs ab und der
+            // Stub liefert einen Contract ohne Kind. Der Test will die Kette,
+            // nicht den Eingabefehler.
+            acceptance: 'Das Kind ist abgenommen, wenn es terminal ist.',
             context: nextRole === 'department-manager' && text.includes('LOOP-REPAIR')
               ? 'STUB-MODE=REPAIR-BAD; Elternrolle orchestrator.'
               : `Elternrolle ${role}; Delegationsloop.`,

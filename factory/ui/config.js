@@ -344,7 +344,7 @@ export async function openConfig(focusProvider) {
       })
       $('cfg-key-hint').textContent = total >= 10
         ? 'Maximal 10 Keys pro Provider (' + count + ' in diesem Slot). Entferne zuerst einen Key.'
-        : count + ' Overlay-Key(s) in diesem Slot · ' + total + ' / 10 pro Provider · ein Key pro Feld, keine Kommas.'
+        : count + ' Overlay-Key(s) in diesem Slot · ' + total + ' / 10 pro Provider · ein Key pro Feld; gespeichert wird eine kommagetrennte Liste (z. B. fuenf Agnes-Keys in einem Slot).'
       $('cfg-add').disabled = total >= 10
     }
     renderKeyList()

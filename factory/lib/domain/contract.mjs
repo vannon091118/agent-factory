@@ -82,7 +82,7 @@ export function extractContract(text) {
   return extractContractResult(text).contract
 }
 
-export function validateContract(schema, role, contract, statuses = []) {
+export function validateContract(schema, role, contract, statuses = [], childRoles = []) {
   if (!contract || typeof contract !== 'object') return 'CONTRACT-Block fehlt oder ist kein JSON'
   // Der Runtime-Envelope traegt die Katalogversion des Projekts. Der Katalog
   // selbst wurde bereits vom Projekt-Adapter (`project-contract.mjs`) gegen
@@ -114,7 +114,10 @@ export function validateContract(schema, role, contract, statuses = []) {
     if (!Array.isArray(board[key])) return `board.${key} fehlt (Array)`
   }
   board.checked = normalizeCheckedRoles(board.checked)
-  const knownRoles = new Set(['orchestrator', ...statuses.map((s) => s.role)])
+  // Direkte Kind-Rollen sind bekannt, auch wenn ihr Status noch nicht
+  // geschrieben wurde. Sonst verliert ein Manager den Contract-Check gegen den
+  // Start seines Kindes — ein Rennen, kein inhaltlicher Fehler.
+  const knownRoles = new Set(['orchestrator', ...statuses.map((s) => s.role), ...childRoles])
   knownRoles.add(role)
   const unknownCheck = board.checked.find((entry) => typeof entry !== 'string' || !knownRoles.has(entry))
   if (unknownCheck !== undefined) return `board.checked nennt unbekannte Rolle: ${unknownCheck}`

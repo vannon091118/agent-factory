@@ -8,6 +8,8 @@ import {
 import { trace } from '../../lib/trace.mjs'
 import { assertSessionActive } from '../../lib/session-repo.mjs'
 import { classifyLane, runIntake } from '../../lib/intake.mjs'
+import { answerCatalogQuestion, approveCatalogById, catalogView, loadCatalog } from '../../lib/intake/catalog-store.mjs'
+import { startMissionFromCatalog } from '../../lib/mission.mjs'
 import { agentProgression } from '../../lib/progression.mjs'
 import { fuseAgentSkills, setAgentAutoFuse } from '../../lib/skills.mjs'
 import {
@@ -204,6 +206,40 @@ export async function agentRoutes({ req, res, url, route }) {
     // eine, sonst landet ein snake_case-Auftrag in der falschen Session.
     const result = await runIntake({ ...body, sessionId: sessionId === null ? null : String(sessionId) })
     json(res, result.lane === 'chat' ? 200 : 202, result)
+    return true
+  }
+
+  // Der Katalog ist die Freigabe vor dem Battle-Pfad. Ein Entwurf kann
+  // beantwortet werden; erst `approve` startet die Mission und den Battle-Job.
+  const catalogMatch = route.match(/^\/api\/catalogs\/([^/]+)$/)
+  if (catalogMatch && req.method === 'GET') {
+    const stored = loadCatalog(decodeURIComponent(catalogMatch[1]))
+    if (!stored) throw Object.assign(new Error('Fragenkatalog unbekannt'), { code: 'not_found', feld: 'catalogId' })
+    json(res, 200, catalogView(stored))
+    return true
+  }
+
+  const catalogAnswer = route.match(/^\/api\/catalogs\/([^/]+)\/answer$/)
+  if (catalogAnswer && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const stored = answerCatalogQuestion(
+      decodeURIComponent(catalogAnswer[1]),
+      body.questionId ?? body.question_id,
+      body.optionIds ?? body.option_ids,
+    )
+    json(res, 200, catalogView(stored))
+    return true
+  }
+
+  const catalogApprove = route.match(/^\/api\/catalogs\/([^/]+)\/approve$/)
+  if (catalogApprove && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const id = decodeURIComponent(catalogApprove[1])
+    const approved = approveCatalogById(id, body)
+    const started = await startMissionFromCatalog(id)
+    json(res, 201, { ...started, catalog: catalogView(approved) })
     return true
   }
 

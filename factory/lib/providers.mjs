@@ -26,6 +26,16 @@ export function routableModels(provider) {
   return (provider?.models || []).filter(isRoutableModel)
 }
 
+// Familie ist eine Lesesicht, keine Routing-Einheit: abgeleitet aus dem ersten
+// Namensteil der Modell-ID, ohne Vendor-Pfad und ohne Version. Sie wird nie
+// gespeichert, gewichtet oder geroutet; sie gruppiert nur die Anzeige.
+export function modelFamily(modelId) {
+  const id = String(modelId || '').trim().toLowerCase()
+  if (!id) return ''
+  const name = id.slice(id.lastIndexOf('/') + 1).replace(/:.*$/, '')
+  return name.split(/[-_.]/).find(Boolean) || ''
+}
+
 // Ein Katalog-Eintrag aus der DB traegt Preis, Free-Status, Pool-Auswahl und
 // Routing-Gewicht. `enabled` ist nur die abgeleitete Lesesicht derselben Regel;
 // Entscheidungen laufen ueber isRoutableModel(). Nur fuer Modelle ausserhalb des
@@ -325,6 +335,7 @@ export function providerStatus() {
       defaultModel: p.defaultModel,
       models: p.models.map((model) => ({
         ...model,
+        family: modelFamily(model.id),
         capability: capabilityFor(p, model.id),
       })),
       capability: defaultCapability,

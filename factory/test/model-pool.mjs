@@ -153,9 +153,25 @@ try {
   const {
     catalogModel, mergeFetchedModels, parseModelPayload, payloadLooksComplete, removeFromPool, upsertCatalogModel,
   } = await import('../lib/model-catalog.mjs')
-  const { getProvider, modelIsValid, providerModel, reloadProviders } = await import('../lib/providers.mjs')
-  const { reloadKeys } = await import('../lib/router.mjs')
+  const { getProvider, modelIsValid, providerModel, providerStatus, reloadProviders } = await import('../lib/providers.mjs')
+  const { keyCount, keyValueFor, reloadKeys } = await import('../lib/router.mjs')
   const { chooseRoute, poolView } = await import('../lib/model-router.mjs')
+
+  // P6: Fuenf Agnes-Keys in EINEM kommagetrennten Slot. Der Pool ist die
+  // Liste, nicht der erste Wert; die Reihenfolge bleibt erhalten. Danach
+  // zurueck auf die Fixture, damit die Routing-Pruefungen dieselbe Kapazitaet
+  // sehen.
+  const agnesKey = process.env.AGNES_API_KEY
+  const fiveKeys = ['agnes-pool-key-1', 'agnes-pool-key-2', 'agnes-pool-key-3', 'agnes-pool-key-4', 'agnes-pool-key-5']
+  process.env.AGNES_API_KEY = fiveKeys.join(',')
+  process.env.AGNES_API_KEY_2 = ''
+  reloadKeys('agnes')
+  ok('pool.keys_five_comma_list',
+    keyCount('agnes') >= fiveKeys.length && fiveKeys.every((key, index) => keyValueFor('agnes', index) === key),
+    JSON.stringify({ count: keyCount('agnes'), positions: fiveKeys.length }))
+  process.env.AGNES_API_KEY = agnesKey
+  delete process.env.AGNES_API_KEY_2
+  reloadKeys('agnes')
 
   const parsed = parseModelPayload({
     data: [
@@ -295,6 +311,20 @@ try {
     Number.isFinite(entry.weight) && typeof entry.free === 'boolean' &&
     entry.pool === true && typeof entry.stale === 'boolean' && typeof entry.enabled === 'boolean'),
   JSON.stringify(crossPool.models[0] || {}))
+
+  // P6: Familie ist eine abgeleitete Lesesicht, kein Routing-Feld und keine
+  // Spalte. Zwei OpenRouter-Modelle teilen die Familie `nemotron`.
+  const openrouterModels = providerStatus().find((provider) => provider.id === 'openrouter')?.models || []
+  const nemotron = openrouterModels.filter((model) => model.family === 'nemotron')
+  ok('pool.family_view',
+    nemotron.length >= 2 &&
+    crossPool.models.every((entry) => typeof entry.family === 'string' && entry.family.length > 0) &&
+    crossPool.totals.families === crossPool.families.length,
+    JSON.stringify({ nemotron: nemotron.map((model) => model.id), families: crossPool.totals.families }))
+  const viewOnly = providerModel(getProvider('openrouter'), 'nvidia/nemotron-3.5-super-vl:free', {}, false)
+  ok('pool.family_not_routing',
+    viewOnly.id === 'nvidia/nemotron-3.5-super-vl:free' && !Object.prototype.hasOwnProperty.call(viewOnly, 'family'),
+    JSON.stringify({ model: viewOnly.id, family: viewOnly.family ?? null }))
 
   // S1: Ein Provider mit ausschliesslich pausierten Modellen liefert keine
   // Route. Es gibt keinen zweiten Auswahlpfad mehr, der ihn doch einsetzt.

@@ -336,15 +336,28 @@ await runIntake({ task: 'fix typo', role: 'test-agent' }, {
 })
 ok('run.quick_keeps_role', roleInput.role === 'test-agent', `role=${roleInput.role}`)
 
-let missionInput = null
+let catalogBuildInput = null
+let savedCatalogInput = null
 const missionRun = await runIntake({ task: 'Refactor die Auth-Schicht', context: 'Zusatz' }, {
-  startMission: async (input) => { missionInput = input; return { mission: { id: 'm-1' }, job: { id: 'j-1' } } },
+  buildCatalog: (input) => {
+    catalogBuildInput = input
+    return { id: 'cat-1', status: 'draft', questions: [] }
+  },
+  saveCatalog: (input) => {
+    savedCatalogInput = input
+    return { id: 'cat-1', ...input }
+  },
   createSession: () => ({ id: 'session-mission' }),
   enqueue: async () => { throw new Error('quick haette nicht laufen duerfen') },
   answer: async () => { throw new Error('chat haette nicht laufen duerfen') },
 })
-ok('run.mission_goal_joins_context',
-  missionRun.lane === 'mission' && missionInput.goal === 'Refactor die Auth-Schicht\n\nZusatz' && missionRun.mission.id === 'm-1',
+ok('run.mission_catalog_waits_for_approval',
+  missionRun.lane === 'mission' && missionRun.catalogId === 'cat-1'
+    && missionRun.requiresApproval === true && missionRun.mission === undefined
+    && savedCatalogInput?.goal === 'Refactor die Auth-Schicht\n\nZusatz'
+    && savedCatalogInput?.sessionId === 'session-mission'
+    && catalogBuildInput?.context === 'Zusatz'
+    && catalogBuildInput?.mode === undefined,
   missionRun.reason)
 
 // --- 3. End-to-End: Preview und Ausfuehrung ueber den echten Daemon ----------
@@ -455,22 +468,25 @@ try {
     `status=${quick.status}, role=${quickJob.body.role}, mission=${quickJob.body.missionId}`)
 
   const mission = await post('/api/intake', { task: 'Refactor die Auth-Schicht', mode: 'mission' })
-  const missionGet = mission.body.mission?.id ? await call(`/api/missions/${mission.body.mission.id}`) : { body: {} }
-  const missionStage = missionGet.body?.stage || missionGet.body?.mission?.stage
-  ok('route.intake_mission',
-    mission.status === 202 && mission.body.lane === 'mission' && missionStage === 'plan',
-    `status=${mission.status}, stage=${missionStage}, body=${missionGet.text.slice(0, 160)}`)
+  const missionCatalogId = mission.body.catalogId
+  const catalogGet = missionCatalogId ? await call(`/api/catalogs/${encodeURIComponent(missionCatalogId)}`) : { body: {} }
+  ok('route.intake_mission_requires_approval',
+    mission.status === 202 && mission.body.lane === 'mission' && mission.body.requiresApproval === true
+      && mission.body.catalog?.status === 'draft' && !mission.body.mission
+      && catalogGet.status === 200 && catalogGet.body.id === missionCatalogId,
+    `status=${mission.status}, catalog=${missionCatalogId}, catalogStatus=${catalogGet.body?.status}`)
+  const approveEmpty = await post(`/api/catalogs/${encodeURIComponent(missionCatalogId)}/approve`, {})
+  ok('route.catalog_approve_requires_answers',
+    approveEmpty.status === 400 && approveEmpty.body.code === 'catalog_unanswered',
+    `status=${approveEmpty.status}, code=${approveEmpty.body.code}`)
 
   // Status ist eine Session-Sicht, kein globaler Eimer.
-  const missionSession = mission.body.mission?.sessionId
+  const missionSession = mission.body.catalog?.sessionId
   const scopedStatus = missionSession ? await call('/api/status?sessionId=' + encodeURIComponent(missionSession)) : { body: {} }
-  ok('route.status_scoped_mission',
-    scopedStatus.status === 200 && scopedStatus.body.missions?.current?.id === mission.body.mission?.id,
-    `session=${missionSession}, current=${scopedStatus.body.missions?.current?.id}`)
   const scopedJobs = scopedStatus.body.jobs || []
-  ok('route.status_scoped_jobs',
-    scopedJobs.length > 0 && scopedJobs.every((job) => job.sessionId === missionSession),
-    `${scopedJobs.length} Jobs, fremde=${scopedJobs.filter((job) => job.sessionId !== missionSession).length}`)
+  ok('route.status_scoped_catalog',
+    scopedStatus.status === 200 && scopedJobs.every((job) => job.sessionId === missionSession),
+    `session=${missionSession}, jobs=${scopedJobs.length}`)
   const badStatus = await call('/api/status?sessionId=gibt-es-nicht')
   ok('route.status_rejects_unknown_session', badStatus.status === 404, `status=${badStatus.status}`)
 

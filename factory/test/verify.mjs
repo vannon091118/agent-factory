@@ -556,7 +556,7 @@ const SUMMARY_TAIL = [
   ['sessionApi', 'sessionApi'], ['idle', 'idleChannel'], ['mission', 'mission'], ['delegation', 'delegation'],
   ['jobContract', 'jobContract'], ['outbox', 'outbox'], ['transitions', 'transitions'], ['plan', 'plan'],
   ['inbox', 'inbox'], ['context', 'contextLifecycle'], ['recovery', 'recovery'], ['scheduler', 'scheduler'],
-  ['pumpGuard', 'pumpGuard'], ['schema', 'schema'],
+  ['pumpGuard', 'pumpGuard'], ['battlePath', 'battlePath'], ['schema', 'schema'],
   ['controlE2e', 'controlPlaneE2e'], ['uiScheduler', 'uiScheduler'], ['progression', 'progression'],
 ]
 const column = ([label, key]) => `${label}=${part(key, counts[key], EXPECTED[key])}`

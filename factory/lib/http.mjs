@@ -63,6 +63,10 @@ const STATUS_BY_CODE = {
   stale_revision: 409,
   session_closed: 409, forbidden: 403, not_found: 404, conflict: 409, release_blocked: 409,
   unknown_role: 404, job_terminal: 409, cancelled: 409,
+  // Katalog und Battle sind Nutzungsfehler, keine Serverfehler. Ohne diese
+  // Zuordnung sieht der Nutzer beim Klick auf "Freigeben" einen 500er.
+  catalog_unanswered: 400, catalog_invalid: 400, catalog_not_approved: 409,
+  battle_invalid: 400, battle_not_cleared: 409, battle_vetoed: 409, battle_rejected: 409,
   // Patches: Nutzung verweigert (409), Konflikt/Lock/veralteter Plan (409),
   // kaputter Pfad oder Bundle (400).
   patch_disabled: 409, patch_conflict: 409, stale_plan: 409, patch_locked: 409,

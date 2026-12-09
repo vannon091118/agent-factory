@@ -17,6 +17,24 @@ export const FACTORY_DIR = path.join(ROOT, 'factory')
 // alte Baeume: wer die alte Runtime will, soll sie selbst mitbringen.
 export const WAREHOUSE = FACTORY_DIR
 
+// Autonomie in drei Stufen. Die Stufe steuert nur, was die Runtime ohne Klick
+// nachschiebt. Sie baut keinen zweiten Job: alle Stufen benutzen denselben
+// `skill_outjob` und denselben Sanitizer. Das Release bleibt davon unberuehrt.
+//   1 = manuell (Default): Outjob nur auf Klick, keine Fusion
+//   2 = lernen: Outjob startet nach sauberer Arbeit, nur create/upgrade
+//   3 = fusion: wie 2, zusaetzlich Fusion (create/upgrade/fuse)
+export const AUTONOMY_LEVELS = Object.freeze({
+  1: Object.freeze({ level: 1, key: 'manuell', label: 'Manuell', automatic: false, fusion: false }),
+  2: Object.freeze({ level: 2, key: 'lernen', label: 'Lernen', automatic: true, fusion: false }),
+  3: Object.freeze({ level: 3, key: 'fusion', label: 'Fusion', automatic: true, fusion: true }),
+})
+
+// Unbekannte Werte fallen auf Stufe 1 zurueck, nie auf die hoechste.
+export function normalizeAutonomy(value) {
+  const level = Number(value)
+  return Number.isInteger(level) && AUTONOMY_LEVELS[level] ? level : 1
+}
+
 export const nowIso = () => new Date().toISOString()
 
 export const newId = (prefix) =>
@@ -37,7 +55,16 @@ if (process.env.FACTORY_WORKERS) config.workers = Number(process.env.FACTORY_WOR
 // bleibt die gemessene Kapazitaet; nur ein explizites 0 schaltet sie ab.
 if (process.env.FACTORY_WORKER_LOAD_CAP === '0') config.workerLoadCap = false
 if (process.env.FACTORY_RPM_LIMIT) config.rpmLimit = Number(process.env.FACTORY_RPM_LIMIT)
-if (process.env.FACTORY_SKILL_OUTJOB !== undefined) config.skillOutjob = process.env.FACTORY_SKILL_OUTJOB === '1' || process.env.FACTORY_SKILL_OUTJOB === 'true'
+config.autonomy = normalizeAutonomy(
+  process.env.FACTORY_AUTONOMY !== undefined ? process.env.FACTORY_AUTONOMY : config.autonomy,
+)
+export const autonomyPolicy = AUTONOMY_LEVELS[config.autonomy]
+// Der automatische Outjob folgt der Stufe. Ein explizites FACTORY_SKILL_OUTJOB
+// bleibt ein harter Override, auch gegen die Stufe.
+const outjobEnv = process.env.FACTORY_SKILL_OUTJOB
+config.skillOutjob = outjobEnv === undefined
+  ? autonomyPolicy.automatic
+  : outjobEnv === '1' || outjobEnv === 'true'
 if (process.env.FACTORY_HEARTBEAT_MS) config.heartbeatMs = Number(process.env.FACTORY_HEARTBEAT_MS)
 if (process.env.FACTORY_MAX_DELEGATION_ROUNDS) config.maxDelegationRounds = Number(process.env.FACTORY_MAX_DELEGATION_ROUNDS)
 // Prompt-Budget in Tokens (Bytes/4). Ungesetzt heisst unbegrenzt: der

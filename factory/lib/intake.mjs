@@ -13,7 +13,8 @@ import { chat } from './llm.mjs'
 import { chooseRoute } from './model-router.mjs'
 import { config } from './store.mjs'
 import { enqueue } from './orchestrator.mjs'
-import { startMission } from './mission.mjs'
+import { buildQuestionCatalog } from './intake/question-catalog.mjs'
+import { catalogView, saveCatalogDraft } from './intake/catalog-store.mjs'
 import { appendSessionMessage, closeSession, createSession } from './session-repo.mjs'
 import { trace } from './trace.mjs'
 import { conflict } from './domain/errors.mjs'
@@ -180,9 +181,28 @@ export async function runIntake(input = {}, deps = {}) {
     return { lane: 'quick', reason: decision.reason, job, runtimeContext: runtimeContext || undefined }
   }
 
-  const started = await withSession((wantedSession) => (deps.startMission || startMission)({
-    goal: [task, context].filter(Boolean).join('\n\n'),
+  // Die Mission startet nicht mehr direkt. Erst ein freigegebener Katalog
+  // darf den Battle-Pfad oeffnen; ein Entwurf kann keinen Job ausloesen.
+  const goal = [task, context].filter(Boolean).join('\n\n')
+  const catalog = (deps.buildCatalog || buildQuestionCatalog)({
+    task, context, mode: input.mode, role: input.role,
+  })
+  if (catalog.status !== 'draft') {
+    throw conflict('Mission ohne freigabepflichtigen Fragenkatalog')
+  }
+  const stored = await withSession((wantedSession) => (deps.saveCatalog || saveCatalogDraft)({
+    catalog,
     sessionId: wantedSession,
+    goal,
+    context,
+    workspace,
   }))
-  return { lane: 'mission', reason: decision.reason, ...started }
+  if (!stored) throw conflict('Fragenkatalog konnte nicht gespeichert werden')
+  return {
+    lane: 'mission',
+    reason: decision.reason,
+    catalog: catalogView(stored),
+    catalogId: stored.id,
+    requiresApproval: true,
+  }
 }

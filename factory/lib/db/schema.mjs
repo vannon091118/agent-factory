@@ -449,6 +449,35 @@ db.exec(`
     PRIMARY KEY (mission_id, stage)
   );
   CREATE INDEX IF NOT EXISTS missions_state ON missions(state, updated_at);
+  -- Der Fragenkatalog ist ein Entwurf, bis der Nutzer ihn freigibt. Die
+  -- JSON-Zeile bleibt die Wahrheit; die Spalten sind nur Adresse und Status.
+  CREATE TABLE IF NOT EXISTS question_catalogs (
+    id TEXT PRIMARY KEY,
+    session_id TEXT NOT NULL,
+    goal TEXT NOT NULL,
+    context TEXT NOT NULL DEFAULT '',
+    workspace TEXT NOT NULL DEFAULT '',
+    catalog_json TEXT NOT NULL,
+    status TEXT NOT NULL,
+    mission_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS question_catalogs_session ON question_catalogs(session_id, created_at);
+  -- Ein Battle ist ein persistierter Entwurf, kein Job-Ergebnis. Ohne
+  -- Freigabe bleibt der Folgejob zu; die Zeile ueberlebt einen Neustart.
+  CREATE TABLE IF NOT EXISTS battles (
+    id TEXT PRIMARY KEY,
+    mission_id TEXT,
+    session_id TEXT,
+    catalog_id TEXT NOT NULL,
+    job_id TEXT,
+    status TEXT NOT NULL,
+    battle_json TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS battles_mission ON battles(mission_id, created_at);
   -- Zwischenberichte sind ein eigener Strom, keine Contract-Beigabe. Sie
   -- bleiben abrufbar, auch wenn die Stage laengst terminal ist.
   CREATE TABLE IF NOT EXISTS mission_reports (
@@ -908,8 +937,8 @@ db.exec(`
     turns INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL
   );
-  -- Genau ein Editor-Paar rivalisiert; die Paarung wird bei jedem Snapshot
-  -- gegen die Messwerte geprueft und nur bei echtem Vorsprung getauscht.
+  -- Eine Rivalitaet je Rolle; die Paarung wird bei jedem Snapshot gegen die
+  -- Messwerte geprueft und nur bei echtem Vorsprung getauscht.
   CREATE TABLE IF NOT EXISTS agent_rivalry (
     role TEXT PRIMARY KEY,
     a_id TEXT NOT NULL,
@@ -922,6 +951,20 @@ db.exec(`
     last_job_id TEXT,
     updated_at TEXT NOT NULL
   );
+  -- Bias-Puffer je Rolle und Frage. agent_rivalry traegt die Paarung,
+  -- diese Tabelle nur die gelernte Neigung. Der Schluessel * markiert den
+  -- Zustand der Rolle: open = 1 heisst, es gibt (noch) keine Paarung.
+  CREATE TABLE IF NOT EXISTS agent_rivalry_bias (
+    role TEXT NOT NULL,
+    question_key TEXT NOT NULL,
+    rival_id TEXT NOT NULL DEFAULT '',
+    bias REAL NOT NULL DEFAULT 0,
+    decay REAL NOT NULL DEFAULT 0.5,
+    open INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (role, question_key)
+  );
+  CREATE INDEX IF NOT EXISTS agent_rivalry_bias_role ON agent_rivalry_bias(role, open);
 `)
 
 // Ein Release ist pro Scope eindeutig. Neue Datenbanken haben das UNIQUE schon in

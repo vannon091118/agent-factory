@@ -11,6 +11,7 @@ import { HIERARCHY, MANAGER_ROLES, isFailedJob } from '../domain/hierarchy.mjs'
 import { blockingFindings } from '../domain/contract.mjs'
 import { activeChildren, directChildren, setJob, waitRowFor } from './prompt.mjs'
 import { transition } from '../domain/transitions.mjs'
+import { decideStep } from '../loop.mjs'
 
 const hooks = {
   pump: () => {},
@@ -138,8 +139,9 @@ export function resumeNote(round, report, context = null) {
 export async function wakeParent(parentId, source = 'child_end') {
   if (!parentId) return false
   const parent = get('SELECT id, role, state, agent_id FROM jobs WHERE id = ?', parentId)
-  if (!parent || parent.state !== 'waiting') return false
-  if (activeChildren(parentId).length) return false
+  const active = parent?.state === 'waiting' ? activeChildren(parentId) : []
+  const step = decideStep({ kind: 'wake', parentState: parent?.state || null, activeChildren: active.length })
+  if (step.action !== 'resume') return false
   // Ein blockierender Review ist kein Ergebnis, das man nur noch einmal liest.
   // Bevor der Manager aufwacht, geht genau eine Reparatur zurueck in die Queue.
   // Der Parent bleibt `waiting`; sein naechster Resume sieht das Ergebnis der

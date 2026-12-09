@@ -19,8 +19,9 @@ export const EXPECTED = {
   responsive: 9,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
-  // Strategie-Endpunkt (3), /api/pool (1).
-  models: 70,
+  // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
+  // Familie als View, Familie nicht im Routing-Modell (3).
+  models: 73,
   weights: 41,
   fallback: 6,
   keyless: 7,
@@ -73,6 +74,9 @@ export const EXPECTED = {
   uiScheduler: 13,
   github: 44,
   intake: 95,
+  // Battle-Pfad: Katalog -> Pflichtantworten -> Freigabe -> blockierte
+  // Mission -> team_meeting durch runJob/pump -> Battle -> Nutzer-Freigabe.
+  battlePath: 15,
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
@@ -92,6 +96,12 @@ export const EXPECTED = {
   // Key-Rotation und Folgeroute muessen weiter funktionieren.
   llmAuth: 18,
   skills: 39,
+  // P7: drei Autonomie-Stufen, Default 1, Outjob-Zaun, Fusion erst auf Stufe 3,
+  // Release bleibt manuell, kein zweiter Job-Kind.
+  autonomy: 16,
+  // P8-B1: LoopContext + pure decideStep. Decision Table ohne DB, Netz oder
+  // Modell; der Delegationstest faehrt denselben Pfad mit echter DB.
+  loopDecide: 18,
   // 17 `ok()` + Fusszeile, die bei dieser Suite mit `PASS` beginnt; dazu die
   // vier Transport-Pruefungen (Transportfehler verbraucht kein Tool-Budget).
   llmBudget: 23,
@@ -113,7 +123,7 @@ export const EXPECTED = {
   guild: 36,
   // Adaptive Gilde: Sitzplan, Pin/Auto, Relation Combo, Fokus, Rivalitaet.
   // 0,5 s gemessen: schnell genug fuer das Gate, Pflicht im Tiefenlauf.
-  relation: 31,
+  relation: 38,
   sessionLifecycle: 29,
   skillsSpecialization: 3,
   patchesApi: 22,
@@ -153,14 +163,14 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-// 09.12.2026: 14 Gate-Suiten, 84 Tiefen-Teile, 1959 native Checks (ohne Docker
-// und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
+  // 09.12.2026: 17 Gate-Suiten, 84 Tiefen-Teile, 2026 native Checks (ohne Docker
+  // und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
 // Zwei Tiefen-Teile sind entfallen, nicht verschoben: `ui-drawer` und
 // `ui-errors` importierten nach der React-Migration `ui/drawer.js` und
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 14, deep: 84, nativeSum: 1967 }
+export const REGISTRY_MIN = { gate: 17, deep: 84, nativeSum: 2026 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -244,6 +254,11 @@ export const NATIVE_SUITES = [
   // gegen den lokalen Provider-Stub (kein Job, keine Tools, keine Mission).
   //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).
   { key: 'intake', script: 'intake.mjs', expected: EXPECTED.intake, timeoutMs: 120000, estMs: 9800 },
+  // Battle-Pfad: der echte Worker-Pfad. Die Suite startet eine blockierte
+  // Mission, laesst den team_meeting-Job durch runJob/pump laufen und prueft,
+  // dass executeTeamMeetingJob das Battle persistiert. Gate, weil der Pfad
+  // nicht nur in einem npm-Skript leben darf.
+  { key: 'battlePath', script: 'battle-path.mjs', expected: EXPECTED.battlePath, timeoutMs: 60000, estMs: 0, gate: true },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   // P4: persistente XP, Skill-Pool, Outjob-Anwendung, Telemetrie-Fixtures.
   //     07.12.2026 nachgemessen: 2962 ms, 27/27 stabil. Seit 08.12.2026
@@ -262,6 +277,13 @@ export const NATIVE_SUITES = [
   // Fusion-Vorfilter, Sanitizer und Outjob-Parser. Kein Daemon, kein LLM.
   //     07.12.2026 nachgemessen: 136 ms. Der Live-Outjob-Pfad bleibt draussen.
   { key: 'skills', script: 'skills.mjs', expected: EXPECTED.skills, timeoutMs: 60000, estMs: 136 },
+  // P7: Autonomie in drei Stufen. Default 1 = manuell; Stufe 2 startet den
+  // vorhandenen `skill_outjob`, Stufe 3 erlaubt zusaetzlich Fusion. Kein neuer
+  // Job-Kind, derselbe Sanitizer, Release bleibt manuell.
+  { key: 'autonomy', script: 'autonomy.mjs', expected: EXPECTED.autonomy, timeoutMs: 60000, estMs: 1500, gate: true },
+  // P8-B1: LoopContext + pure decideStep. Reine Tabelle, kein Daemon; der
+  // Delegationstest (`npm run test:delegation`) faehrt den echten Wake-Pfad.
+  { key: 'loopDecide', script: 'loop-decide.mjs', expected: EXPECTED.loopDecide, timeoutMs: 60000, estMs: 50, gate: true },
   // LLM-Kontextbudget: Prompt-Groesse in UTF-8-Bytes statt UTF-16-Laenge,
   // frische Messung vor jeder Routing-Entscheidung, Tool-Ergebnis waechst den
   // Prompt. Kein Netz, kein Provider.
