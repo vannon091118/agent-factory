@@ -553,7 +553,7 @@ const SUMMARY_COLUMNS = [
   ['graph', 'graph'], ['events', 'events'], ['patchesApi', 'patchesApi'], ['rotation', 'rotation'],
 ]
 const SUMMARY_TAIL = [
-  ['sessionApi', 'sessionApi'], ['idle', 'idleChannel'], ['mission', 'mission'], ['delegation', 'delegation'],
+  ['sessionApi', 'sessionApi'], ['idle', 'idleChannel'], ['mission', 'mission'], ['loopChar', 'loopChar'], ['delegation', 'delegation'],
   ['jobContract', 'jobContract'], ['outbox', 'outbox'], ['transitions', 'transitions'], ['plan', 'plan'],
   ['inbox', 'inbox'], ['context', 'contextLifecycle'], ['recovery', 'recovery'], ['scheduler', 'scheduler'],
   ['pumpGuard', 'pumpGuard'], ['battlePath', 'battlePath'], ['schema', 'schema'],
