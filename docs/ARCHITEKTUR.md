@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 138 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 139 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -68,6 +68,13 @@ sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
 kommt aus Session-Chat, Intake-Vorschau, Scope-Filter und der lokalen
 Werkbericht-Ablage.
 
+**B5 (09.12.2026): `self-repair` move-only geteilt.** `lib/self-repair.mjs`
+behaelt Freigabe und Reparatur; die Test-Sandbox (`run_test`) liegt in
+`lib/self-repair/test-exec.mjs`. `runApprovedTest` wird aus `self-repair.mjs`
+unveraendert re-exportiert; keine Signatur, keine Logik, kein Verhalten
+geaendert. Die verschobenen Bloecke sind zeilengleich, nur der Datei-Header
+und die Importpfade sind neu.
+
 **Der UI-Schnitt hat im ersten Anlauf die Standardseite lahmgelegt.** `store.js`
 re-exportierte `resolveUiMode` und `visibleEvent` und benutzte beide im
 Closure-Koerper; ein Re-Export bindet keinen lokalen Namen, `createStore()` starb
@@ -103,7 +110,7 @@ Einstieg      server.mjs · mcp.mjs · patch.mjs · lib/intake.mjs (Lane-Front, 
                  │
 Orchestrierung  lib/orchestrator.mjs  ── orchestration/{api,manager,heartbeat,prompt,role-mode,status}
                  │
-Dienste         lib/{mission,release-service,patcher,llm,swarm-service,self-repair}.mjs · lib/github/{oauth,api,store,service}.mjs
+Dienste         lib/{mission,release-service,patcher,llm,swarm-service,self-repair}.mjs · lib/self-repair/test-exec.mjs · lib/github/{oauth,api,store,service}.mjs
                  │
 Domäne          lib/{router,model-router,tools,job-queue,job-ledger,routing-policy,weighting,
                     model-catalog,model-capabilities,providers,provider-settings,capability-*,
@@ -122,7 +129,7 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 138 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 139 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **31 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -459,7 +466,7 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 | Scope | Rolle | Wirkung |
 |---|---|---|
 | `test` | jede Rolle | allgemeine Freigabe, landet im Board-Kontext des Jobs |
-| `test-exec` | nur `test-agent` | ohne diesen Scope fuehrt `run_test` nichts aus (`self-repair.mjs`), auch nicht im Sandkasten |
+| `test-exec` | nur `test-agent` | ohne diesen Scope fuehrt `run_test` nichts aus (`self-repair/test-exec.mjs`), auch nicht im Sandkasten |
 | `edit` | nur `editor` (`WRITE_ROLES`) | Schreibfreigabe des Editor-Jobs; erteilbar per `POST /api/jobs/:id/release {scope:"edit"}` und ueber das Manager-Tool `release_job` |
 
 Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE_SCOPES`, Rollenpruefung pro Scope, `UPDATE jobs SET approvals`, Trace `job.release`. Beim Einreihen filtert `job-queue.mjs` dieselben Scopes — ein Client kann sich Schreib- oder Testfreigabe nicht selbst mitgeben.

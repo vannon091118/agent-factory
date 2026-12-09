@@ -9,11 +9,13 @@
 `escalations.mjs`, `domain/escalation.mjs`, `self-repair.mjs`, `db/schema.mjs`, `db/connection.mjs`.
 **Snapshot:** `debf27a5` laut Auftrag. Der Hash wurde nicht per Git geprüft, weil Git ausgeschlossen war.
 
-**Nachtrag 09.12.2026 (B2/B3/B4):** Der Snapshot unten ist historisch. Aktuell
+**Nachtrag 09.12.2026 (B2/B3/B4/B5):** Der Snapshot unten ist historisch. Aktuell
 gibt es einen Kind-End-Wake über die Outbox (`job.end`/`manager.wait`),
 Heartbeat nur für Timeout und Neustart; Reparaturen laufen über `dispatchJobs`;
 `escalate` ist der einzige Eskalationsschreiber und pro Mission+cause bzw.
-Job+cause idempotent. Maßgeblich ist `docs/ARCHITEKTUR.md`.
+Job+cause idempotent. B5 hat die Test-Sandbox aus `self-repair.mjs` nach
+`self-repair/test-exec.mjs` verschoben; die Reparatur bleibt, reine Verschiebung.
+Maßgeblich ist `docs/ARCHITEKTUR.md`.
 
 ---
 
