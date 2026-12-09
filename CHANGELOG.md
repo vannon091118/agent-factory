@@ -72,9 +72,9 @@ Verdichtung nachvollziehbar gespeichert wurde.
 
 **Geprüft**
 
-- `factory/test/github-connector.mjs`: 42/42 (OAuth, gh-Status,
-  Branch-Übersicht, Konflikt, PR-Request, Trust-Gate, Planwellen und
-  Modellprüfung vor Stufe 3; eine Ablehnung wird gespeichert, kein Push).
+- `factory/test/github-connector.mjs`: 43/43 (OAuth, gh-Status,
+  Branch-Übersicht, Konflikt, PR-Request, Trust-Gate, Planwellen,
+  Modellprüfung vor Stufe 3 und ein State-Guard gegen den zweiten Push).
 - `factory/test/intake.mjs`: 95/95 (Vorfilter, Runtime-Git, Chat-Guard,
   HTTP-Pfad).
 - `factory/test/context-compression.mjs`: 14/14 (0/1-Schalter, Buchhaltung,
@@ -84,7 +84,7 @@ Verdichtung nachvollziehbar gespeichert wurde.
 - `factory/test/routing-policy.mjs`: Warmstart-Prior geprüft.
 - `factory/test/docs-architektur.mjs`, `docs-kanon.mjs` und `docs-metrics.mjs`
   grün.
-- Registry-Floor auf Ist: 14 Gate-Suiten, 86 Tiefen-Teile, 1934 Checks. Die
+- Registry-Floor auf Ist: 14 Gate-Suiten, 86 Tiefen-Teile, 1935 Checks. Die
   Summe wird auf Gleichheit geprueft; eine gestrichene Suite oder ein gesenkter
   Sollwert wird rot.
 - `npm run build:ui`, `test:l4`, `test:guild`, `test:identities` grün.

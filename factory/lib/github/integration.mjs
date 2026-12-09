@@ -128,6 +128,14 @@ function escalateBlocked(runRow) {
 export async function reviewIntegrationRun(id, { reviewFn = modelReview } = {}) {
   const runRow = getIntegrationRun(id)
   if (!runRow) throw Object.assign(new Error('Git-QA-Lauf unbekannt'), { code: 'not_found' })
+  // Nur vor dem Start pruefen. Ein laufender oder abgeschlossener Lauf darf
+  // nicht per Review wieder auf approved springen und ein zweites Mal pushen.
+  if (!['planned', 'approved', 'needs_review'].includes(runRow.state)) {
+    throw Object.assign(
+      new Error(`Git-QA-Lauf ist im Zustand ${runRow.state} und kann nicht geprueft werden`),
+      { code: 'conflict' },
+    )
+  }
   const risks = runRow.branches.map((row) => Number(row.risk_level) || 0)
   const maxRisk = risks.length ? Math.max(...risks) : 0
   if (maxRisk >= 5) {
