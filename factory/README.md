@@ -500,8 +500,11 @@ aber kein Git-QA-Material.
 Die Pipeline ist pro Repository opt-in (`factory_trusted`). Ohne Opt-in bleibt
 sie beim Plan. Mit Opt-in rebased sie höchstens drei Branches pro Welle in
 Wegwerf-Worktrees und pusht nur neue `factory/integration/<branch>`-Refs plus
-PRs. `main` wird nie gemerged, kein fremder Branch force-gepusht. Konflikt und
-Datenlöschung blockieren und erzeugen eine Team-Eskalation. Die vier Agenten
+PRs. `main` wird nie gemerged, kein fremder Branch force-gepusht. Vor Stufe 3
+prüft ein Modell den Plan; ohne gültige Freigabe wird nicht gepusht. Ein
+Konflikt und eine Löschung mit unklarer Richtung blockieren und erzeugen eine
+Team-Eskalation. Eine Dateilöschung allein blockiert nicht, weil `main`
+unangetastet bleibt. Die vier Agenten
 `git-scout`, `git-rebaser`, `git-conflict-thinker` und `git-integrator` haben
 stabile Keys im Team `gitqa`.
 
