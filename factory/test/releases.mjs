@@ -25,6 +25,21 @@ const ok = (name, condition, detail = '') => {
   else { failed += 1; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`) }
 }
 
+// Die Attributionssperre ist eine Identitaetsregel, keine Stilfrage. Sie muss
+// auch die Kurzformen und den Werkzeugnamen treffen, nicht nur den langen
+// Trailer.
+const { assertCleanAttribution } = await import('../lib/domain/release.mjs')
+for (const [suffix, text] of [
+  ['freebuff', 'Co-authored-by: freebuff'],
+  ['claude', 'Generated with Claude'],
+  ['claude_code', 'Co-authored-by: Claude Code'],
+]) {
+  let blocked = null
+  try { assertCleanAttribution(text) } catch (error) { blocked = error }
+  ok(`release.attribution_${suffix}`, Boolean(blocked) && /verbotene Attribution/.test(blocked.message),
+    blocked ? 'blockiert' : 'nicht blockiert')
+}
+
 try {
   git(['init', '-b', 'main'])
   git(['config', 'user.name', 'Release Test'])

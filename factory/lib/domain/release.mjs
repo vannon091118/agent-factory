@@ -63,7 +63,7 @@ export function commitMessageGuard(message) {
 }
 
 export function assertCleanAttribution(text, label = 'Text') {
-  if (/co-authored-by|generated with|codebuff|claude code/i.test(String(text || ''))) {
+  if (/co-authored-by|generated with|codebuff|claude|freebuff/i.test(String(text || ''))) {
     throw new Error(`${label} enthaelt verbotene Attribution`)
   }
   return String(text || '')

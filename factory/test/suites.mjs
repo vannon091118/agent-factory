@@ -14,7 +14,7 @@
 export const EXPECTED = {
   hooks: 49,
   domain: 14,
-  release: 20,
+  release: 23,
   releaseApi: 9,
   responsive: 9,
   e2e: 80,
@@ -147,7 +147,7 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-export const REGISTRY_MIN = { gate: 12, deep: 86, nativeSum: 1848 }
+export const REGISTRY_MIN = { gate: 12, deep: 86, nativeSum: 1851 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
