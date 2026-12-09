@@ -74,7 +74,7 @@ export const EXPECTED = {
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
-  pathsGuard: 17,
+  pathsGuard: 19,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -147,7 +147,7 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-export const REGISTRY_MIN = { gate: 12, deep: 86, nativeSum: 1851 }
+export const REGISTRY_MIN = { gate: 12, deep: 86, nativeSum: 1853 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

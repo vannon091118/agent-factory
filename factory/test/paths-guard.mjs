@@ -65,6 +65,13 @@ ok('paths.deny_tool_defs_with_reason', Boolean(defs) && /tools\/defs\.mjs/.test(
 const env = await denied('read_file', '.env', /gesperrt/)
 ok('paths.deny_env_with_reason', Boolean(env) && /\.env/.test(env), env || 'nicht blockiert')
 
+// Der Key-Pfad liegt unter `.agents`; die fruehere Ausnahme fuer einen
+// Unterordner liess den Rest des Verzeichnisses offen.
+ok('paths.agents_blocked',
+  isProtectedPath('.agents') && isProtectedPath('.agents/api-keys.txt'), '.agents')
+const agents = await denied('read_file', '.agents/api-keys.txt', /gesperrt/)
+ok('paths.deny_agents_with_reason', Boolean(agents), agents || 'nicht blockiert')
+
 const outside = await denied('write_file', '../ausserhalb.txt', /ausserhalb/)
 ok('paths.deny_outside', Boolean(outside), outside || 'nicht blockiert')
 

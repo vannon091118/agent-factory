@@ -48,7 +48,7 @@ export function isForbiddenReleasePath(input) {
   const path = String(input || '').replace(/\\/g, '/').replace(/^\.\//, '')
   if (!path) return true
   if (/(^|\/)\.env(\.|$)/i.test(path) && !/\.env\.example$/i.test(path)) return true
-  if (/(^|\/)(secrets?|node_modules|\.git|\.freebuff)(\/|$)/i.test(path)) return true
+  if (/(^|\/)(secrets?|node_modules|\.git|\.freebuff|\.agents)(\/|$)/i.test(path)) return true
   if (/(^|\/)(factory\/data|factory\/test\/\.tmp)(\/|$)/i.test(path)) return true
   if (/(^|\/)\.factory-release(-tmp)?(\/|$)/i.test(path)) return true
   return false

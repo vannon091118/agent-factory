@@ -74,6 +74,7 @@ factory/test/.cancel-ledger/
 # Tool- und Design-Archive: kein Quellstand.
 .bolt/
 .freebuff/
+.agents/
 factory/kompression/
 factory/ui/Target_version/
 

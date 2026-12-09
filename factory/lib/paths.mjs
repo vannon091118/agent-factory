@@ -10,7 +10,7 @@ import { ROOT } from './store.mjs'
 export const PROTECTED_PATHS = Object.freeze([
   // `.env`-Varianten deckt isEnvFile() ab; hier stehen nur die Pfade, die
   // kein Dateiname allein ausdrueckt.
-  '.agents/.cloud-attachments',
+  '.agents',
   // Historie und Guard-Evidenz sind kein Modell-Eingang.
   '.git',
   'factory/state',
