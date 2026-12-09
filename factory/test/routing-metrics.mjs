@@ -151,31 +151,23 @@ try {
     c.contractRejectRate?.value === 0.4 && c.contractRejectRate?.samples === 5 && c.window?.jobs === 5,
     JSON.stringify({ reject: c.contractRejectRate, window: c.window }))
 
-  // Die UI muss die Zahlen zeigen, nicht nur der Endpunkt. Geprueft wird die
-  // ausgelieferte Quelle: Container im HTML, Labels und n/a-Pfad im Panel.
-  const html = await readFile(path.join(ROOT, 'factory', 'ui', 'index.html'), 'utf8')
-  const panels = await readFile(path.join(ROOT, 'factory', 'ui', 'panels.js'), 'utf8')
-  ok('metrics.ui_container', /id="metrics"/.test(html))
-  ok('metrics.ui_labels', ['Regret', 'Contract-Rejects', 'Kontextverlust'].every((label) => panels.includes(label)) && panels.includes("'n/a'"),
+  // Die UI muss die Zahlen zeigen, nicht nur der Endpunkt. Die Panel-Quelle ist
+  // nach der React-Migration `web/RoutesPanel.jsx`; `ui/index.html` und
+  // `ui/panels.js` gibt es nicht mehr, der Test zeigte ins Leere und starb am
+  // Import. Geprueft wird die ausgelieferte Quelle, nicht ein Nachbau.
+  const panel = await readFile(path.join(ROOT, 'factory', 'web', 'RoutesPanel.jsx'), 'utf8')
+  ok('metrics.ui_container', /id="metrics"/.test(panel) && /metrics\[key\]/.test(panel),
+    'Container und Zugriff im RoutesPanel')
+  ok('metrics.ui_labels', ['Regret', 'Contract-Rejects', 'Kontextverlust'].every((label) => panel.includes(label)) && panel.includes("'n/a'"),
     'Labels + n/a im Routing-Panel')
-  // Zwei synthetische Pfade, zwei Aussagen: ein laufender Job ohne Instanz darf
-  // 'active' tragen (die Rolle arbeitet), eine deklarierte Rolle ohne Agent nicht.
-  // Geprueft wird der roles-Zweig, nicht die ganze Datei.
-  // Der Zweig wanderte mit dem UI-Split von `graph.js` nach `scene.js`; die
-  // L4-Buehne rechnet dieselbe Wahrheit in `l4-scene.js`. Beide Quellen werden
-  // geprueft, sonst zeigt der Test ins Leere, sobald die Szene erneut umzieht.
-  const sceneSources = await Promise.all(
-    ['scene.js', 'l4-scene.js'].map((file) => readFile(path.join(ROOT, 'factory', 'ui', file), 'utf8')),
-  )
-  const declaredBranches = sceneSources
-    .map((src) => /for \(const role of roles\)[\s\S]{0,80}?nodes\.push\(\{[^}]*\}\)/.exec(src))
-    .filter(Boolean)
-  ok('metrics.ui_no_fake_active',
-    declaredBranches.length === sceneSources.length &&
-    declaredBranches.every((branch) => /state: 'declared'/.test(branch[0]) && !/state: 'active'/.test(branch[0])),
-    declaredBranches.length
-      ? declaredBranches.map((branch) => branch[0].slice(0, 100)).join(' | ')
-      : 'roles-Zweig nicht gefunden')
+  // Die alte Pruefung verglich den `declared`-Zweig der geloeschten Buehne. Ihre
+  // Aussage bleibt, nur an der neuen Quelle: die UI erfindet keinen Wert und
+  // keine Stufe. Ohne Spur steht `n/a`, die Stufe kommt aus `/api/routing`.
+  ok('metrics.ui_no_fake_level',
+    /if \(!samples \|\| value === null \|\| value === undefined\) return 'n\/a'/.test(panel) &&
+    /metric\.level \|\| 'unknown'/.test(panel) &&
+    !/level\s*=\s*(?:value|Number\(value\))\s*[<>]/.test(panel),
+    'n/a ohne Spur, Stufe aus dem Server')
 } finally {
   daemon.kill('SIGTERM')
   await sleep(300)

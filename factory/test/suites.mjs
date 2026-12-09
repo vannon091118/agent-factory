@@ -29,7 +29,7 @@ export const EXPECTED = {
   cooldown: 8,
   ledger: 11,
   contractAdvance: 8,
-  gate: 42,
+  gate: 48,
   exhausted: 8,
   missionOrphan: 10,
   cancelLedger: 8,
@@ -46,13 +46,11 @@ export const EXPECTED = {
   hierarchy: 51,
   sessions: 16,
   idleChannel: 44,
-  mission: 45,
+  mission: 47,
   jobContract: 18,
   outbox: 15,
   transitions: 15,
   plan: 32,
-  uiDrawer: 18,
-  uiErrors: 7,
   controlPlaneE2e: 14,
   schema: 8,
   contextLifecycle: 18,
@@ -155,9 +153,14 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-// 09.12.2026: 14 Gate-Suiten, 86 Tiefen-Teile, 1960 Checks (ohne Docker und
-// Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
-export const REGISTRY_MIN = { gate: 14, deep: 86, nativeSum: 1984 }
+// 09.12.2026: 14 Gate-Suiten, 84 Tiefen-Teile, 1959 native Checks (ohne Docker
+// und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
+// Zwei Tiefen-Teile sind entfallen, nicht verschoben: `ui-drawer` und
+// `ui-errors` importierten nach der React-Migration `ui/drawer.js` und
+// `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
+// Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
+// Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
+export const REGISTRY_MIN = { gate: 14, deep: 84, nativeSum: 1967 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -386,8 +389,7 @@ export const NATIVE_SUITES = [
   { key: 'scheduler', script: 'scheduler.mjs', expected: EXPECTED.scheduler, timeoutMs: 120000, estMs: 1200 },
   // 4e. Schema-Freeze und UI-Fehlerpfad ohne Browser.
   { key: 'schema', script: 'schema-freeze.mjs', expected: EXPECTED.schema, timeoutMs: 120000, estMs: 800 },
-  { key: 'uiDrawer', script: 'ui-drawer.mjs', expected: EXPECTED.uiDrawer, timeoutMs: 60000, estMs: 500 },
-  { key: 'uiErrors', script: 'ui-errors.mjs', expected: EXPECTED.uiErrors, timeoutMs: 60000, estMs: 400 },
+  ,
   // 4f. Control Plane Ende-zu-Ende auf der echten DB: Klassifikation, Replan,
   //     parallele Zweige, Eskalation, Recovery, verifizierter Abschluss.
   { key: 'controlPlaneE2e', script: 'control-plane-e2e.mjs', expected: EXPECTED.controlPlaneE2e, timeoutMs: 120000, estMs: 1600 },

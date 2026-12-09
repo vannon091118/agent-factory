@@ -350,7 +350,7 @@ Elternjob belegtem Maker und Fehlerklasse; ohne Nennung bleibt der Befund ohne
 Ziel. Der
 Fokus steigt mit bestätigter Quote und Schwere (0 normal, ab 1
 Export-Gegenprobe, ab 2 statische Export-Analyse, ab 3 zwei Researcher plus
-Crosschecker). Nach jedem terminalen Turn gehen Telemetrie und Evidenz sofort in
+Crosscheckerin). Nach jedem terminalen Turn gehen Telemetrie und Evidenz sofort in
 die DB; der persistente Kontext (`agent_context_state`) hält Zusammenfassung,
 Lehren, Marker und Schwelle. Genau zwei Editoren rivalisieren aus gepaarten
 Messläufen, die Paarung wechselt nur bei echtem Vorsprung.
@@ -494,17 +494,15 @@ wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
 
 `npm run test:deep` ist derselbe Runner mit `--deep`: Er fährt **alle**
 registrierten nativen Suiten, also die Gate-Teile plus die langsameren
-Tiefen-Teile (`prompt-plan`, `ui-errors`, `responsive`, Registry, Rotation und
-die Selbsttests). Die als `separated` markierten Kerntests stecken dort bereits
+Tiefen-Teile (`prompt-plan`, `responsive`, `hooks`, `auth`, Registry, Rotation
+und die Selbsttests). Die als `separated` markierten Kerntests stecken dort bereits
 im Pool; der 60-Sekunden-Deckel des Alltagsgates gilt nicht. Browser-E2E läuft
 nur mit `--e2e` mit (`npm run test:deep:e2e`), Docker nie.
 
 Das Tiefen-Gate ist die **Abnahme für einen Release**, nicht der Befehl für
 jeden Zwischenstand: Es dauert länger, braucht Chromium für die UI-Teile und
-prüft die Registry-Untergrenze. Derzeit rot sind `prompt-plan` (Baseline-Hash),
-`ui-errors` (Umlaut-Transliteration) und `responsive` (Sollwert 13 gegen 15
-geschriebene Checks); die Belege und Abnahmebedingungen stehen in
-[`todo.md`](../todo.md).
+prüft die Registry-Untergrenze. Welche Teile rot sind, steht namentlich in
+[`todo.md`](../todo.md); ein grüner Gate-Lauf ersetzt den Tiefenlauf nicht.
 
 ### Docker ist optional
 

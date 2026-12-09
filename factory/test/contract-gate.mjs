@@ -102,6 +102,21 @@ try {
   const stageBlocked = stageGate(job(blockContract), 'final-gate', workspace)
   ok('stage.verdict_block_rejected', /^Verdict block: 1 offener Befund/.test(String(stageBlocked)), String(stageBlocked))
   ok('stage.verdict_pass_not_blocked', stageGate(job({ verdict: 'pass' }), 'final-gate', workspace) === null, String(stageGate(job({ verdict: 'pass' }), 'final-gate', workspace)))
+  // Ab der ersten Review-Stufe gilt: ein blockendes Urteil ist keine Abnahme.
+  // `status: complete` macht daraus keinen Pass — vorher las nur `plan-review`
+  // das Feld, alle spaeteren Stufen hätten den Block durchgewinkt.
+  const reviewBlocked = stageGate(job(blockContract), 'adversarial-review', workspace)
+  ok('stage.review_block_rejected', /^Verdict block:/.test(String(reviewBlocked)), String(reviewBlocked))
+  // Ein einzelner offener Befund ist ab `harden` keine Abnahme mehr, davor
+  // schon. Die Regel ist stufenabhaengig, nicht global.
+  const notesWithFindings = {
+    verdict: 'pass_with_notes',
+    findings: [{ id: 'N1', severity: 'medium', problem: 'Kante ungetestet', required_correction: 'Test fuer die Kante schreiben' }],
+  }
+  const hardenOpen = stageGate(job(notesWithFindings), 'harden', workspace)
+  ok('stage.harden_open_findings_rejected', /offener Befund/.test(String(hardenOpen)), String(hardenOpen))
+  ok('stage.review_open_findings_allowed', stageGate(job(notesWithFindings), 'adversarial-review', workspace) === null, String(stageGate(job(notesWithFindings), 'adversarial-review', workspace)))
+  ok('stage.harden_without_findings_passes', stageGate(job({ verdict: 'pass_with_notes' }), 'harden', workspace) === null, String(stageGate(job({ verdict: 'pass_with_notes' }), 'harden', workspace)))
 
   const at = new Date().toISOString()
   const insert = (id, role, state, exit, extra = {}) => run(
@@ -189,6 +204,16 @@ try {
   })
   const notesTree = treeState('gate-notes-root', 'plan')
   ok('tree.verdict_notes_visible', notesTree.gateFailed === 0 && notesTree.warned === 1, JSON.stringify(notesTree))
+
+  insert('gate-open-root', 'orchestrator', 'running', null)
+  insert('gate-open-child', 'crosscheck', 'complete', 0, {
+    parent: 'gate-open-root',
+    contract: JSON.stringify(contract({ role: 'crosscheck', ...notesWithFindings })),
+  })
+  const openHarden = treeState('gate-open-root', 'harden', workspace)
+  const openReview = treeState('gate-open-root', 'adversarial-review', workspace)
+  ok('tree.open_findings_block_harden', openHarden.gateFailed === 1, `gateFailed=${openHarden.gateFailed}`)
+  ok('tree.open_findings_open_at_review', openReview.gateFailed === 0, `gateFailed=${openReview.gateFailed}`)
 
   const { buildHandoff, renderHandoff } = await import('../lib/orchestrator/manager.mjs')
   const bundle = buildHandoff('gate-verdict-root', [{

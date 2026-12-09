@@ -138,7 +138,9 @@ const header = await sessions(base, { 'x-factory-token': TOKEN })
 ok('auth.header_token_accepted', header.status === 200 || header.status === 201,
   `status=${header.status} · id=${String(header.body.id || '').slice(-6)}`)
 
-const listed = await call(`${base}/api/sessions`)
+// Der Lese-Token gilt seit dem 09.12.2026 fuer jede /api-Route, also auch fuer
+// die Liste selbst. Die Aussage bleibt: zwei Schreibvorgaenge, zwei Sessions.
+const listed = await call(`${base}/api/sessions`, { headers: { Authorization: `Bearer ${TOKEN}` } })
 const created = (listed.body.sessions || []).filter((entry) => entry.name === 'auth-probe').length
 ok('auth.denied_writes_not_persisted', created === 2, `sessions=${created} (2 erwartet: Bearer + Header)`)
 

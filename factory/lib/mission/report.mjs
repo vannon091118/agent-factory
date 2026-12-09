@@ -5,8 +5,13 @@ import { config, nowIso, newId } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { MISSION_STAGES, stageRows } from './stages.mjs'
 
-export function missionFromRows(row, stages = stageRows(row.id)) {
+// Der Vorgabewert `stageRows(row.id)` wurde ausgewertet, BEVOR der Null-Check
+// lief. Ein unbekannter Datensatz war damit kein 404, sondern
+// "Cannot read properties of null (reading 'id')" als 500. Die Stufen werden
+// jetzt erst nach dem Null-Check geladen.
+export function missionFromRows(row, stages = null) {
   if (!row) return null
+  const stageList = stages || stageRows(row.id)
   const reports = all(
     'SELECT * FROM mission_reports WHERE mission_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 20',
     row.id,
@@ -28,7 +33,7 @@ export function missionFromRows(row, stages = stageRows(row.id)) {
     // abgeleitet, damit eine alte stage_index-Zahl die Akte nicht beluegt.
     stageIndex: Math.max(0, MISSION_STAGES.findIndex((entry) => entry.id === row.stage)),
     stageStepId: row.stage_step_id || null,
-    stages: stages.map((s) => {
+    stages: stageList.map((s) => {
       const started = s.started_at ? new Date(s.started_at).getTime() : 0
       const ended = s.updated_at ? new Date(s.updated_at).getTime() : 0
       const terminal = ['complete', 'blocked', 'failed'].includes(s.state)
