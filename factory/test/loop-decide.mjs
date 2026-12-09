@@ -90,7 +90,10 @@ ok('loopDecide.decision_is_pure',
   `${first.action}/${second.action}`)
 
 const loopSource = readFileSync(path.join(ROOT, 'factory', 'lib', 'loop.mjs'), 'utf8')
-const orchestrator = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator.mjs'), 'utf8')
+const orchestrator = [
+  readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator.mjs'), 'utf8'),
+  readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'job-core.mjs'), 'utf8'),
+].join('\n')
 const manager = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'manager.mjs'), 'utf8')
 ok('loopDecide.module_has_no_imports',
   !/^import\s/m.test(loopSource) && !/\bfrom\s+'/m.test(loopSource),
@@ -100,6 +103,6 @@ ok('loopDecide.wired_in_loop',
   /step\.action === 'block_rounds'/.test(orchestrator) &&
   /decideStep\(\{ kind: 'wake'/.test(manager) &&
   /step\.action !== 'resume'/.test(manager),
-  'orchestrator.mjs und manager.mjs entscheiden ueber decideStep')
+  'orchestrator.mjs, job-core.mjs und manager.mjs entscheiden ueber decideStep')
 
 process.exit(done('loopDecide') ? 0 : 1)

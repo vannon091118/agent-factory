@@ -15,7 +15,11 @@ Heartbeat nur für Timeout und Neustart; Reparaturen laufen über `dispatchJobs`
 `escalate` ist der einzige Eskalationsschreiber und pro Mission+cause bzw.
 Job+cause idempotent. B5 hat die Test-Sandbox aus `self-repair.mjs` nach
 `self-repair/test-exec.mjs` verschoben; die Reparatur bleibt, reine Verschiebung.
-Maßgeblich ist `docs/ARCHITEKTUR.md`.
+B5b hat `runJob`/`pump` nach `orchestrator/job-core.mjs` gezogen und den
+Zustand nach `orchestrator/state.mjs`; `createJobCore({ state, work })` ist der
+Kontext. Das ist keine reine Verschiebung, die Funktionskörper und die
+Trace-Reihenfolge sind unverändert, die Exporte von `orchestrator.mjs` sind
+namensgleich. Maßgeblich ist `docs/ARCHITEKTUR.md`.
 
 ---
 
@@ -98,12 +102,12 @@ Alle Weckrufe gehen durch `wakeParent(parentId, source)` in
 
 | # | Quelle | Call | Auslöser |
 |---:|---|---|---|
-| 1 | `orchestrator.mjs` `runJob` | `wakeParent(job.parentId, 'child_end')` | Kind terminal (Normalfall) |
-| 2 | `orchestrator.mjs` `runJob` | `wakeParent(job.id, 'child_end')` | Race: letztes Kind endet vor dem Wartezustand |
-| 3 | `orchestrator.mjs` `runJob` catch | `wakeParent(job.parentId, 'child_end')` | Job ist mit Fehler beendet |
-| 4 | `orchestrator.mjs` `blockQueuedJob` | `wakeParent(row.parent_id, 'child_end')` | Job vor dem Start blockiert |
-| 5 | `orchestrator.mjs` `pump` | `wakeParent(row.parent_id, 'child_end')` | Unsafe-Job blockiert |
-| 6 | `orchestrator.mjs` `pump` | `wakeParent(job.parent_id, 'child_end')` | Whitelist blockiert eine Rolle |
+| 1 | `orchestrator/job-core.mjs` `runJob` | `wakeParent(job.parentId, 'child_end')` | Kind terminal (Normalfall) |
+| 2 | `orchestrator/job-core.mjs` `runJob` | `wakeParent(job.id, 'child_end')` | Race: letztes Kind endet vor dem Wartezustand |
+| 3 | `orchestrator/job-core.mjs` `runJob` catch | `wakeParent(job.parentId, 'child_end')` | Job ist mit Fehler beendet |
+| 4 | `orchestrator/job-core.mjs` `blockQueuedJob` | `wakeParent(row.parent_id, 'child_end')` | Job vor dem Start blockiert |
+| 5 | `orchestrator/job-core.mjs` `pump` | `wakeParent(row.parent_id, 'child_end')` | Unsafe-Job blockiert |
+| 6 | `orchestrator/job-core.mjs` `pump` | `wakeParent(job.parent_id, 'child_end')` | Whitelist blockiert eine Rolle |
 | 7 | `orchestrator.mjs` `init` | `wakeParent(wait.job_id, 'restart')` | Neustart mit wartendem Parent |
 | 8 | `events/handlers.mjs:37` | `wakeParent(job.parent_id, 'event.job.end')` | Outbox-Zustellung `job.end` |
 | 9 | `orchestrator/heartbeat.mjs:63` | `wakeParent(job.parent_id, 'timeout')` | Delegations-Wartezeit überschritten |
@@ -190,7 +194,7 @@ danebenstellen.
 - Dedupe über `task + context + replaces_job_id`,
 - Insert atomar über `enqueueBatch`, danach `pump`.
 
-**Manager-Abschluss** (`orchestrator.mjs`):
+**Manager-Abschluss** (`orchestrator/job-core.mjs`):
 - aktive Kinder → `wait`,
 - keine aktiven Kinder, aber ein fehlgeschlagenes direktes Kind →
   `childFailureReason` lehnt `complete` ab,
@@ -273,5 +277,6 @@ Timing, Queue-Reihenfolge.
 - Kein Refactor, kein Barrel, kein Split.
 - Keine neue Tabelle, keine neue Route, keine neue Rolle.
 - Kein Git, kein Commit, kein Push.
-- Keine Änderung an `orchestrator.mjs`, `guild.mjs`, `relation.mjs`,
-  `transitions.mjs` oder `mission/stages.mjs`.
+- P0 selbst ändert `orchestrator.mjs`, `guild.mjs`, `relation.mjs`,
+  `transitions.mjs` oder `mission/stages.mjs` nicht. B5b hat `orchestrator.mjs`
+  bewusst angefasst: `runJob`/`pump` liegen jetzt in `orchestrator/job-core.mjs`.
