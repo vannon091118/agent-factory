@@ -63,7 +63,7 @@ war leer.
 | `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
 | `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
 
-Stand 09.12.2026 hat `factory/ui/store.js` 1735 Zeilen. Die 1135 in der Tabelle
+Stand 09.12.2026 hat `factory/ui/store.js` 1736 Zeilen. Die 1135 in der Tabelle
 sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
 kommt aus Session-Chat, Intake-Vorschau, Scope-Filter und der lokalen
 Werkbericht-Ablage.
@@ -249,7 +249,7 @@ Ausgabe und Sätze, die der Agent nicht sagt:
 | `orchestrator` | Shinon · Die Orchestratorin | Lageplan | Lage und Entscheidung | Ziel, Scope, Abdeckung, Batches, Risiken, Abnahme |
 | `main` | Vannon · System-Maintainer | Werkbank | Vertrag und Werkbank | Fehlerbild, Ursache, Auswirkung, Freigabe, Issue-Meldung |
 | `editor` | Lhytaria · Die Edit-Expertin | Uhrwerk | Änderung und Nachprüfung | Änderung, Grund, Nachprüfung, Teststatus, Übergabe |
-| `evil-twin` | Lillith · Evil Twin / Porsa | Rote Revision | Risiko und Gegenbeleg | Gegenposition, Annahmen, Gegenbelege, billigster Test, Urteil |
+| `evil-twin` | Lillith · Der Evil Twin | Rote Revision | Risiko und Gegenbeleg | Gegenposition, Annahmen, Gegenbelege, billigster Test, Urteil |
 | `crosscheck` | Jenova · Die Crosscheckerin | Prüfblatt | Beleg und Gegenprobe | Befund, Widersprüche, Lücken, Risiken, nächste Klärung |
 
 Die Stimme ist kein Regler: der verantwortliche Agent gibt den Ton vor. Der
@@ -336,22 +336,22 @@ importieren — sonst entstünde ein Zyklus:
 | `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:83` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:86` |
 | `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:87` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:262` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:265` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Job-Kern und Lifecycle: `orchestrator.mjs` + `orchestrator/job-core.mjs`
 
-**6 Blöcke** insgesamt. `orchestrator.mjs` hat 279 Zeilen, aufgeteilt in 4
+**6 Blöcke** insgesamt. `orchestrator.mjs` hat 282 Zeilen, aufgeteilt in 4
 Lifecycle-Blöcke; `job-core.mjs` hat 1451 Zeilen, aufgeteilt in 2 Job-Blöcke.
 
 | Block | Zeilen | Datei | Umfang |
 |---|---|---|---|
-| `init()` | 89–203 | `factory/lib/orchestrator.mjs` | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 208–233 | `factory/lib/orchestrator.mjs` | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `status()` | 262–264 | `factory/lib/orchestrator.mjs` | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 266–279 | `factory/lib/orchestrator.mjs` | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `init()` | 89–206 | `factory/lib/orchestrator.mjs` | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 211–236 | `factory/lib/orchestrator.mjs` | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
+| `status()` | 265–267 | `factory/lib/orchestrator.mjs` | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 269–282 | `factory/lib/orchestrator.mjs` | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 | `runJob(job)` | 53–1094 | `factory/lib/orchestrator/job-core.mjs` | Job-Lebenszyklus |
 | `pump()` | 1268–1448 | `factory/lib/orchestrator/job-core.mjs` | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
 
@@ -537,11 +537,18 @@ ausdrücklich nicht als Fakt geführt:
 Seit dem Identitäts-Schnitt ist die Bühne keine Dekoration: jeder abgeschlossene
 Turn schreibt eine Zeile, und der Leitstand zeigt sie.
 
-- **Wahrheit.** SQLite-Tabellen `agent_identities` und `identity_lines`
-  (`lib/db/schema.mjs`), Seed `factory/identities.csv` (zehn Rollen), Laufzeit-Export
-  `factory/data/agent-identities.csv` (gitignored). `lib/identities.mjs` hält
-  Ton-Templates, Status-Dialog (`hey <Name> …`), Idle-Satz, Stage-Composer,
-  `POOL_CAP = 100`, `compressPool` und `runIdentityOutjob`.
+- **Wahrheit.** `factory/ui/cast.js` ist die einzige Cast-Quelle: je Rolle Name,
+  Ton, Akzent, Porträt und Perspektive (`roleIdentity()`). SQLite-Tabellen
+  `agent_identities` und `identity_lines` (`lib/db/schema.mjs`) leiten daraus ab;
+  `factory/identities.csv` (17 Rollen, erzeugt von `npm run cast:csv`) ist ein
+  Spiegel, der Laufzeit-Export liegt in `factory/data/agent-identities.csv`
+  (gitignored). `lib/identities.mjs` hält nur die Prosa, Ton-Templates,
+  Status-Dialog (`hey <Name> …`), Idle-Satz, Stage-Composer, `POOL_CAP = 100`,
+  `compressPool` und `runIdentityOutjob`. Existiert eine ältere Zeile mit „Kuro“,
+  „Yui“ oder „Nao“, repariert `syncCastIdentities()` Name, Ton und Anzeigezeilen
+  beim Start; `POST /api/identities/update` lehnt Name und Ton mit `cast_locked`
+  ab, Prosa bleibt editierbar. Ein Durchlauf, der Widersprüche hart fängt:
+  `node factory/test/cast-consistency.mjs`.
 - **Art-Director.** `art-director` ist die feste Vision-Rolle (Mira). `chooseRoute`
   filtert fuer sie auf `isVisionModel`; ein Textmodell ist kein Ersatzkandidat.
   Das Modell kommt aus dem Vision-Pool des Snapshots (`vision.artDirector`), im
@@ -554,7 +561,9 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   nur die Modellbindung um. `jobs.target_agent_key` plus
   `job_kind = 'legacy_system'` bindet Systemauftraege hart an einen Key;
   Projektjobs und die HTTP-Tuer koennen keinen Legacy-Agenten greifen, Spawn
-  und Retirement liefern `legacy_guard`.
+  und Retirement liefern `legacy_guard`. `legacy-*` ist ein Alias derselben
+  Person: derselbe Name, dasselbe Porträt, dieselbe Perspektive wie die
+  Kernrolle; die eigene Zeile trägt nur Laufzeithistorie.
 - **Contract.** `normalizeContract` akzeptiert optionales `stageText` (höchstens
   280 Zeichen); `orchestrator.mjs` ruft `recordTurnIdentity` nach `saveAgentStatus`
   bei `complete` und `complete_with_errors`.
