@@ -22,6 +22,32 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 **Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
+## 0.0.12e — 2026-12-09 — Jenova steht in derselben Werkstatt
+
+**Der Anlass**
+
+Jenovas Hintergrund war magenta: Ringmittel (61, 28, 38), Grün 33 Punkte unter
+Rot. Der übrige Cast liegt bei (55–71, 49–63, 37–49), also Ocker mit Grün nahe
+Rot. Auf Akte, Board und Gildenliste sah sie ausgeschnitten und aufgeklebt aus.
+
+**Was jetzt im Baum liegt**
+
+- `background()` in `build-jenova.py` zieht denselben warmen Verlauf wie der
+  Cast: (58, 54, 40) nach (30, 28, 24), warme Lampe oben links, Holzmaserung
+  statt Papierraster, mildere Vignette.
+- Gemessen nach dem Rebuild: Ecke oben links (53, 48, 36), oben rechts
+  (34, 32, 25). Der Cast liegt bei (50, 51, 38) und (36, 35, 27).
+- Die sieben Freisteller sind byte-identisch geblieben (sha256 vor und nach dem
+  Rebuild gleich): Maßstab, Kopfachse (191–192 px) und Kopfdrittelbreite
+  (224–251 px) haben sich nicht bewegt. Nur der Hintergrund ist neu.
+- Zwei Läufe hintereinander erzeugen dieselben neun Dateien: Porträt, sechs
+  Zustände, Sheet und Banner.
+- Der Banner-Build bricht ab, wenn keine Schrift gefunden wird, statt still
+  einen Untertitel zu lassen.
+
+Gemessen: `npm test` 437/437, `npm run test:docs` grün,
+`node factory/test/portraits.mjs` 25/25.
+
 ## 0.0.12d — 2026-12-09 — Kopfachse für Jenova, ehrliche Doku, schärfere Prüfung
 
 **Der Anlass**
@@ -243,55 +269,3 @@ Verdichtung nachvollziehbar gespeichert wurde.
 - **Nicht gebaut:** automatischer Merge, Force-Push auf Hauptbranches und
   Branch-Löschung. Der Plan, die Modellprüfung und die PR-Erzeugung sind
   vorhanden; die letzte Entscheidung bleibt beim Menschen.
-
-## 0.0.10p — 2026-12-08 — Key-Pool sagt die Wahrheit, Art-Director liest Bilder
-
-**Der Anlass**
-
-Die UI zeigte „Schlüssel 2“ und `9/80 RPM`, obwohl sieben Keys im Overlay lagen.
-Der Router las nur die Gewinner-Schicht: ein Prozesswert mit zwei Keys verdeckte
-das Overlay. Die RPM-Grenze war zusätzlich auf 40 gedeckelt, obwohl der Provider
-20 meldet. Und ein Bildleser war keine feste Rolle.
-
-**Was gebaut ist**
-
-- **Key-Pool vereinigt alle Schichten** (`lib/providers.mjs`): Prozess, Overlay,
-  Projekt und Secret werden zusammengeführt, dedupliziert und auf zehn gedeckelt.
-  Ein bewusst leerer Prozesswert bleibt eine Sperre. `envStatus` zeigt dieselbe
-  Zahl, nicht nur den Gewinner.
-- **Echte RPM-Werte** (`lib/router.mjs`): `rpmLimitFor` liefert den
-  Capability-Wert (Agnes: 20) statt eines 40er-Deckels. Der Snapshot meldet
-  `rpmLimit`, `expectedLimit` (Keys × RPM), `endpoint`, `freeSlots`,
-  `keyCount` und den Vision-Pool. Die Key-Karte nutzt dieselbe effektive Grenze
-  wie `pickKey`.
-- **Live-Anzeige** (`Topbar`, `SmartRouterGraph`, `RoutesPanel`,
-  `ui/smart-router-scene.js`): Requests/Min zeigt live/erwartet, die Bühne nennt
-  Keys, freie parallele Slots, Endpoint und das Vision-Modell. Keine UI-Formel
-  `40 + Keys`; alle Werte kommen aus `/api/routing`.
-- **Art-Director als feste Vision-Rolle** (`roles/art-director.txt`,
-  `lib/guild.mjs`, `lib/model-router.mjs`, `lib/agent-repo.mjs`):
-  `chooseRoute` filtert für `art-director` auf `isVisionModel`; ein Textmodell
-  ist kein Ersatzkandidat. Der Agent wird beim Start angelegt und bei einem
-  neuen Vision-Modell umgehängt. Im aktuellen Pool liest
-  `nvidia/nemotron-3.5-super-vl-120b-a12b`; fehlt ein Vision-Modell, bleibt das
-  Modell sichtbar `null` statt still ein Textmodell.
-- **Mehr Keys, mehr Budget:** `freeSlots` und `keyCount` stehen im Snapshot und
-  in der Bühne. Der Scheduler nutzt sie bereits als Deckel; die Anzeige macht
-  sichtbar, wie viel Parallelität und Offjob-Budget tatsächlich frei ist.
-
-**Nachweis**
-
-- `/api/routing` liefert live 7 Keys, `rpmLimit 20`, `expectedLimit 140`,
-  `endpoint https://apihub.agnes-ai.com`, `freeSlots 138` und
-  `vision.artDirector nvidia/nemotron-3.5-super-vl-120b-a12b`.
-- `/api/agents` enthält `art-director` mit genau diesem Vision-Modell.
-- `node factory/test/docs-architektur.mjs` grün (128 Module, 25 UI-Module).
-- `node factory/test/key-pool.mjs`, `model-pool.mjs` und `guild.mjs` grün.
-- `npm run build:ui` grün.
-
-**Grenze**
-
-Die Bühne zeichnet höchstens sechs Key-Karten; bei mehr Keys nennt die Kopfzeile
-„N (6 im Bild)“, und das RoutesPanel listet weiterhin alle. `config.workers`
-bleibt die Obergrenze des Schedulers — mehr Keys erhöhen das freie Budget, nicht
-stillschweigend die konfigurierte Worker-Zahl.
