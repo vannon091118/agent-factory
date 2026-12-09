@@ -3,7 +3,7 @@
 // Umgebungsluecke — das darf niemals "pass" werden.
 import assert from 'node:assert/strict'
 import { GAPS, decideGate, excusedGapExit, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from '../../../../factory/test/runner-gate.mjs'
-import { EXPECTED, SEPARATED_KEYS, SEPARATED_SUITES, selectSuites } from '../../../../factory/test/suites.mjs'
+import { EXPECTED, NATIVE_SUITES, REGISTRY_MIN, ROTATION_CASES, SEPARATED_KEYS, SEPARATED_SUITES, selectSuites } from '../../../../factory/test/suites.mjs'
 
 let failed = false
 function check(name, fn) {
@@ -258,6 +258,21 @@ check('clean_unit_contract', () => {
   assert.equal(isCleanUnit({ ...clean, error: new Error('spawn') }), false)
   assert.equal(isCleanUnit({ ...clean, hard: true }), false)
   assert.equal(isCleanUnit({ ...clean, shortfall: true }), false)
+})
+
+// z) Der Floor ist der gemessene Ist-Stand, keine Schaetzung. Gate-Suiten,
+//    Tiefen-Teile plus Rotation und Sammel-Suite sowie die Summe der
+//    Erwartungen muessen exakt passen. Vorher konnte der Floor unter den Ist
+//    sinken, ohne dass ein Test rot wurde.
+check('registry_floor_is_actual', () => {
+  const gateSuites = NATIVE_SUITES.filter((suite) => suite.gate).length
+  const deepParts = NATIVE_SUITES.filter((suite) => !suite.gate).length + ROTATION_CASES.length + 1
+  const nativeSum = Object.entries(EXPECTED)
+    .filter(([key]) => key !== 'docker' && key !== 'empty')
+    .reduce((sum, [, value]) => sum + value, 0)
+  assert.equal(gateSuites, REGISTRY_MIN.gate)
+  assert.equal(deepParts, REGISTRY_MIN.deep)
+  assert.equal(nativeSum, REGISTRY_MIN.nativeSum)
 })
 
 process.exitCode = failed ? 1 : 0
