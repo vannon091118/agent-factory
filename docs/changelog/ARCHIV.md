@@ -24,12 +24,113 @@ Jenova-Cast (`0.0.12c`) dann `0.0.10o`, mit der Werkstatt-Palette (`0.0.12e`) sc
 hierher gewandert. Mit dem Doku-Schnitt (`0.0.13b`) ist `0.0.12` gefolgt,
 mit den Testzahlen (`0.0.13c`) dann `0.0.12g`, `0.0.12e` und `0.0.12d`, weil
 jeder neue Eintrag den Changelog wieder über 300 Zeilen gehoben hätte. Mit dem
-Tiefenabnahme-Eintrag (`0.0.13d`) ist `0.0.12b` gefolgt. Die Einträge sind
-unverändert übernommen.
+Tiefenabnahme-Eintrag (`0.0.13d`) ist `0.0.12b` gefolgt. Mit der
+Integrationsreihe `0.0.15` sind `0.0.13` und `0.0.12c` hierher gewandert. Die
+Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.13 — 2026-12-10 — Integration Phase 1: Battle, Forum, Cast, Optik, Cleanup, Browser
+
+**Der Anlass**
+
+Sechs Arbeiten lagen fertig in getrennten Branches und Arbeitsbäumen: die
+Battle-Route, die Forum-Chronik, der Cast, die Optik, der Deadcode-Cleanup und
+der Browser-Helfer. Keine Stelle hatte sie zusammen geprueft. Jeder Zweig war
+fuer sich gruen — das ist keine Aussage ueber den Baum, in dem sie sich
+gegenseitig ueberschreiben.
+
+**Was jetzt im Baum liegt**
+
+- **Battle** (Basis `4776aa5`): Battle-Route loest `baseUrl`, Auth und Header
+  aus der Provider-Registry; ein Fehler im Team-Meeting setzt die Stage
+  idempotent auf `failed`, ohne getroffene Entscheidungen anzufassen;
+  `battlePath` 17/17 im Gate.
+- **Forum-Chronik:** jedes Ereignis hoechstens ein Post, jeder Fakt hoechstens
+  ein Post (`event_seq` und `fact_key` unique). Ein Schreiber in
+  `lib/forum/scribe.mjs`, Bauformen in `lib/forum/voice.mjs`,
+  `GET /api/forum` mit Cursor. Stumm bleiben Battle, pensionierter Agent,
+  Board-Pings, Skill-Outjob und Team-Meeting.
+- **Cast:** `factory/ui/cast.js` ist die einzige Quelle fuer Name, Ton, Akzent,
+  Portraet und Perspektive. `legacy-*` ist dieselbe Person unter einem
+  Laufzeit-Alias; `LEGACY_ALIAS` wird abgeleitet, nicht gepflegt. Das BUNDLE
+  `factory/ui-dist/l4-app.js` ist nach dem Merge neu gebaut (682,85 kB).
+- **Optik:** eine warme Haarlinie statt fuenf Fremdakzente, aktive Registerkarte
+  als Papierflaeche mit Limonenmarke, Forum-Karten mit 12/11 px, Kennzahlen als
+  Scrollstreifen unter 1100 px, Buehnen-Tiefe aus der Zeigerlage (aus bei
+  `prefers-reduced-motion` und `qualityTier === 'not'`).
+- **Deadcode:** 24 Exporte ohne Leser, `shared/narrative.mjs` und tote Importe
+  entfernt (521 Zeilen in 28 Dateien). `resolveEscalation` und `castEntry`
+  bleiben, weil sie Leser haben.
+- **Ein Browser:** `factory/test/browser.mjs` ist die einzige Stelle mit
+  `chromium.launch`. Ziel und Token kommen aus `FACTORY_URL`,
+  `FACTORY_PREVIEW_URL`, `pid.json` oder einem eigenen Testdaemon; `proveTarget`
+  prueft Health, Status und Einstieg, bevor Chromium startet.
+
+**Was die Integration geklaert hat**
+
+- Zaehlwerke einmal am Ende gemessen statt pro Branch summiert: 141 Module,
+  19 Gate-Suiten, 74 Tiefen-Teile, `nativeSum` 2081, `orchestrator.mjs` 1682
+  Zeilen, `manager.mjs` 25 Exporte.
+- Die Cast-Doku beschrieb einen geteilten Orchestrator
+  (`orchestrator/job-core.mjs`, `orchestrator/state.mjs`), den die Basis nicht
+  mehr hat. Die Basis gewinnt; die Anker sind neu gemessen.
+- `docs/plans/leitstand.md` ist in Systembeschreibung und Architektur
+  aufgegangen und geloescht: ein Plan in der Doku ist Wahrheit, ein Plan im
+  Branch ist ein Zettel.
+
+**Geprueft**
+
+- `npm test`: 534/534 PASS, drei Laeufe (134 s, 129 s, 133 s Wandzeit; Gate
+  81 s, 74 s, 81 s).
+- `npm run test:docs` gruen: 141 Module, 57 Anker, 9 Pflichtdokumente.
+- `forum` 13/13, `outbox` 15/15, `cast-consistency` 13/13, `identities` 27/27,
+  `portraits` 26, `ui-modules` 35/35, `l4-selectors` 12, `panel-logic` 25/25.
+- `npm run build:ui`: Exit 0.
+
+**Die Zeitgrenze ist jetzt ehrlich**
+
+`GATE_BUDGET_MS` stand auf 60 s, waehrend das Gate auf dieser Maschine 74-81 s
+braucht. Drei Messungen, Faktor 2 auf den schlechtesten Wert, 30-s-Raster,
+Minimum 240 s: die Grenze steht auf **240 s**. Ein gerissenes Budget ist ein
+Befund, kein Grund fuer `--no-verify`.
+
+**Offen, nicht behoben**
+
+- Docker-E2E klickt weiter den geloeschten Vanilla-Leitstand; die Faelle brechen
+  an der Wartestelle ab.
+- Ein Clip bei 900 px (`.phead .hint`) ist aelter als diese Integration.
+- Browser- und Docker-Nachweise fehlen auf dieser Maschine (`UNVERIFIED`).
+
+## 0.0.12c — 2026-12-09 — Jenova im neuen Cast: Porträt, sechs Zustände, Freisteller
+
+**Der Anlass**
+
+Jenova war die letzte Dunkelelfe im Register. Das Referenzblatt zeigt eine
+andere Figur: Silberhaar mit rosafarbenem Schimmer, Heterochromie aus Rot und
+Grau, rot-schwarze Reißverschlussjacke. Ein Gesicht im Cast, das nicht zum Bild
+passt, ist ein Widerspruch, den jedes Porträt sichtbar macht.
+
+**Was jetzt im Baum liegt**
+
+- `jenova` ist eine **Spiegelzeugin**. Die drei Merkmale in `PORTRAIT_MARKS`,
+  in `docs/agent-assets/CAST.md` und in `factory/identities.csv` sind
+  nachgezogen, ebenso Perspektive und Stimme in `factory/ui/cast.js` und
+  `factory/ui/job-report.js`.
+- Porträt, sechs Zustände, sechs Freisteller, Sheet und Banner sind neu gezogen
+  und auf denselben Cast gebracht. Die Bühne liest die Freisteller über
+  `stateCutForPool` — die Zustände sind verdrahtet, nicht mehr Vorschau.
+- Quelle und Ableitung liegen im Baum: `docs/agent-assets/raw/jenova-*.webp`,
+  `build-jenova.py`, `quantize-jenova.mjs`. Der Rebuild ist wiederholbar.
+- Die männliche Figur aus dem Referenzblatt ist bewusst nicht übernommen und in
+  `CAST.md` abgegrenzt.
+- `test:portraits` prüft die Grenze neu: Projektrollen leihen keine
+  Legacy-Gesichter. Vorher stand dort die alte Zuordnung und war rot.
+- `factory/test/.routing-metrics/` ist als Laufzeit-Ordner ignoriert.
+
+Gemessen: `npm test` 437/437 PASS, `node factory/test/portraits.mjs` 23/23.
 
 ## 0.0.12b — 2026-12-09 — Die Bühne: README als Auftritt, Screenshots mit Version
 

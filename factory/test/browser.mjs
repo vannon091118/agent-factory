@@ -23,7 +23,14 @@ import path from 'node:path'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
+import { applyBrowserLibs } from '../tools/browser-libs.mjs'
 import { freePort, startDaemon } from './daemon-fixture.mjs'
+
+// Fehlende Systembibliotheken sind der Grund, warum dieser Start auf einer
+// nackten Kiste mit `libglib-2.0.so.0: cannot open shared object file` stirbt.
+// `npm run test:ui:libs` legt sie im Baum ab; hier werden sie eingebunden,
+// bevor Chromium startet. Ist nichts eingerichtet, aendert sich nichts.
+applyBrowserLibs()
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 // Der eine Einstieg. `/` liefert l4.html, `/klassik` ist nur ein Redirect.

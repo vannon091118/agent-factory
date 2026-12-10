@@ -20,7 +20,8 @@ import {
 } from './orchestrator/scheduler.mjs'
 import { activeProviderId } from './providers.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
-import { chooseRoute, recordJobOutcome, releaseRoute } from './model-router.mjs'
+import { chooseRoute, recordJobOutcome, releaseRoute, reviewSubmission } from './model-router.mjs'
+import { independenceProofFor, isReviewRole } from './review-independence.mjs'
 import { jobFromRow, agentFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
 import { ensureIdentity, recordTurnIdentity, syncCastIdentities } from './identities.mjs'
@@ -414,6 +415,7 @@ async function runJob(job) {
   const boundModel = resumed ? (job.model || '') : ''
   const routeInput = {
     role: job.role,
+    jobId: job.id,
     task: job.task,
     model: job.model || '',
     preferredModel: agent?.model || '',
@@ -922,6 +924,14 @@ async function runJob(job) {
     if (inboxPendingRows.length) consumeInbox(inboxPendingRows)
     const extracted = extractContractResult(response.content)
     contract = extracted.contract
+    // Fremdpruefung: den Nachweis schreibt die Runtime, nicht das Modell. Ein
+    // Pruefer kann nicht belegen, wer ihn zugewiesen hat. Fehlt der Nachweis,
+    // weist `validateContract` den Contract ab; fehlende Diversitaet ist ein
+    // Vermerk im Contract, kein Abbruch.
+    if (contract && isReviewRole(job.role)) {
+      contract.independence = independenceProofFor({ reviewerModel: response.model || job.model, reviewerProvider: response.provider || providerId, submission: reviewSubmission(job.id) })
+      await trace('review.independence', { jobId: job.id, ...contract.independence })
+    }
     const parseProblem = extracted.problem
     const resolveStarted = performance.now()
     const normalized = normalizeContract(contract, contractContext.catalog)

@@ -53,6 +53,23 @@ check('compression.digest', messages.some((m) => /KONTEXT VERDICHTET/.test(Strin
 check('compression.status_1', compressionStatus(session.id).status === 1, 'status not enabled')
 const interim = compressionReport(row.id)
 check('compression.report_shape', Boolean(interim?.compression?.id === row.id && interim.compression.evidence.length && interim.compression.digest && interim.summary), JSON.stringify(interim?.compression || null).slice(0, 500))
+// Neuer Anspruch: reine Verdichtung ohne Substanz loest keinen Bericht aus.
+// Die Testnachrichten enthalten einen Fehler (context overflow), also
+// failed_check; hasSubstance muss im Code gesetzt sein.
+check('compression.substance_failed_check', interim.compression.hasSubstance === true && interim.compression.substanceReasons.includes('failed_check'), JSON.stringify(interim.compression.substanceReasons))
+const calmMessages = [
+  { role: 'system', content: 'Du bist ein Agent.' },
+  { role: 'assistant', content: 'Ich lese eine Datei und fasse sie zusammen.' },
+  { role: 'tool', content: 'Der Inhalt wurde gelesen und ist unauffällig. ' + 'q'.repeat(1800) },
+  { role: 'assistant', content: 'Weiter geht es mit dem nächsten Schritt.' },
+  { role: 'tool', content: 'Noch ein ruhiger Zwischenschritt ohne Befund. ' + 'r'.repeat(1800) },
+  { role: 'assistant', content: 'Alles läuft weiter.' },
+  { role: 'user', content: 'Bitte weiter.' },
+]
+const calm = await compressMessages(calmMessages, {
+  sessionId: session.id, jobId: 'job-compress-1', level: 'agent', inputBytes: 2000, force: true,
+})
+check('compression.no_substance_no_report', calm.compressed === true && calm.hasSubstance !== true, JSON.stringify({ compressed: calm.compressed, hasSubstance: calm.hasSubstance, reasons: calm.substanceReasons }))
 check('compression.report_unknown', compressionReport('gibt-es-nicht') === null, 'unknown compression must be null')
 
 const report = appendSessionReport({
@@ -64,7 +81,8 @@ const report = appendSessionReport({
 check('report.inserted', Number(report?.seq) === 1, JSON.stringify(report))
 const html = sessionReportHtml(session.id)
 check('report.html', /Projekt-Report/.test(html) && /RUNDE 1/.test(html) && /Kompression/.test(html), 'report sections missing')
-check('report.stats', compressionStats(session.id).total === 1, JSON.stringify(compressionStats(session.id)))
+// Zwei Verdichtungen in der Buchhaltung (erste mit Substanz, zweite ruhig ohne).
+check('report.stats', compressionStats(session.id).total === 2, JSON.stringify(compressionStats(session.id)))
 
 deleteSession(session.id, { force: true })
 check('compression.session_delete', all('SELECT * FROM context_compressions WHERE session_id = ?', session.id).length === 0, 'compression orphan after delete')

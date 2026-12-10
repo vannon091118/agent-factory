@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 142 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 164 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -63,7 +63,7 @@ war leer.
 | `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
 | `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
 
-Stand 10.12.2026 hat `factory/ui/store.js` 1745 Zeilen. Die 1135 in der Tabelle
+Stand 10.12.2026 hat `factory/ui/store.js` 1755 Zeilen. Die 1135 in der Tabelle
 sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
 kommt aus Session-Chat, Intake-Vorschau, Scope-Filter und der lokalen
 Werkbericht-Ablage.
@@ -129,7 +129,7 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 142 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 164 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **32 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -137,7 +137,7 @@ Nach oben geht es ausschließlich zur Laufzeit: **32 dynamische
 Orchestrator, `tools.mjs` die Mission und `session-repo.mjs`,
 `release/markers.mjs` die Mission, `mission/markers.mjs` und
 `mission/report.mjs` das Board-Repo, `mission/advance.mjs` den Release-Dienst;
-`identities.mjs` und `guild.mjs` holen `llm.mjs`, `model-router.mjs` und
+`identities.mjs` und `guild/outjob.mjs` holen `llm.mjs`, `model-router.mjs` und
 `domain/errors.mjs` für Outjob und Atomizer-Split; `factory-tool.mjs` holt `mission.mjs`;
 `intake/question-catalog.mjs` holt `llm.mjs`, `model-router.mjs` und
 `store.mjs` für den Thinker-Call; `mission/battle.mjs` holt dieselben drei
@@ -147,14 +147,65 @@ Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: `npm run
 test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
 
 Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
-`orchestrator.mjs` → 43 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
+`orchestrator.mjs` → 44 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
 Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
+
+### Wo der Gilden-Code liegt (Schnitt vom 10.12.2026)
+
+`lib/guild.mjs` ist nur noch Fassade: gleiche Exportnamen, Körper in
+`lib/guild/*`. Jeder Block wurde zeilengleich verschoben, kein Verhalten
+geändert. Die Zeilenzahlen prüft `docs.sizes` gegen den Baum.
+
+| Modul | Zeilen | Inhalt |
+|---|---|---|
+| `factory/lib/guild.mjs` | 39 | Fassade: Re-Exporte, `guildRivalryDirective`, `guildIconNames` |
+| `factory/lib/guild/base.mjs` | 60 | Konstanten, Datenpfad, Text-Helfer (`cleanText`, `digest`, `similarity`) |
+| `factory/lib/guild/cast.mjs` | 318 | Rollenprofile, Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
+| `factory/lib/guild/lines.mjs` | 182 | Zeilenpool, CSV-Export, deterministische Kompression |
+| `factory/lib/guild/pool.mjs` | 255 | Sitzplan, dominante Rollen, `syncGuild` |
+| `factory/lib/guild/ranking.mjs` | 357 | Messwerte, Gewichte, Rangfolge, Teamwahl |
+| `factory/lib/guild/selection.mjs` | 91 | Auswahl je Rolle, Pin, Job-Bindung |
+| `factory/lib/guild/snapshot.mjs` | 314 | Projektion für UI/API, Team-Persistenz, `guildSnapshot` |
+| `factory/lib/guild/turn.mjs` | 68 | `recordGuildTurn` |
+| `factory/lib/guild/outjob.mjs` | 147 | Outjob-Texte, LLM-Aufruf, `atomizeGoal` |
+
+### Wo die DDL liegt (Schnitt vom 10.12.2026)
+
+`lib/db/schema.mjs` hält nur noch `applySchema`: Transaktion, Reihenfolge und
+der Release-Index. Die Statements liegen als Textblöcke in `lib/db/ddl/*`;
+sie werden in derselben Reihenfolge zu einem `db.exec` verkettet. Jeder Block
+ist zeilengleich aus der alten Datei gezogen.
+
+| Modul | Zeilen | Inhalt |
+|---|---|---|
+| `factory/lib/db/ddl/core.mjs` | 382 | meta, runs, agents, jobs, sessions, Permissionen, Routing |
+| `factory/lib/db/ddl/events.mjs` | 33 | `events`, `agent_status` |
+| `factory/lib/db/ddl/mission.mjs` | 198 | Missions, Stages, Releases, Steps, Batches, Locks, Recoveries |
+| `factory/lib/db/ddl/skills.mjs` | 152 | `progression_ledger`, Skills, Telemetrie, Combos |
+| `factory/lib/db/ddl/github.mjs` | 64 | GitHub-Verbindung, Repos, Integration-Runs, Branches |
+| `factory/lib/db/ddl/guild.mjs` | 243 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
+
+### Wo die Relation liegt (Schnitt vom 10.12.2026)
+
+`lib/relation.mjs` behält die Lese-Fassade (`relationComboForAgent`,
+`relationSnapshot`) und re-exportiert den Rest aus `lib/relation/*`. Jeder
+Block ist zeilengleich verschoben; die Reihenfolge der Kanten läuft nur nach
+unten (base → focus → evidence → turn).
+
+| Modul | Zeilen | Inhalt |
+|---|---|---|
+| `factory/lib/relation.mjs` | 140 | Fassade: Combo, Snapshot, Re-Exporte |
+| `factory/lib/relation/base.mjs` | 230 | Rollen, Fehlerklassen, Befundklassifikation, Akteure, Erinnerungstext |
+| `factory/lib/relation/focus.mjs` | 165 | Kontextzustand, Fokus, Eskalation, `contextDirective` |
+| `factory/lib/relation/evidence.mjs` | 151 | `agent_relation_stats`, `recordRelationEvidence`, `relationStatsFor` |
+| `factory/lib/relation/rivalry.mjs` | 317 | Rivalität aus gepaarten Telemetrieläufen, Bias-Puffer mit Decay |
+| `factory/lib/relation/turn.mjs` | 76 | `lessonFromContract`, `finalizeTurn` |
 
 ## 3. Wer besitzt welche Wahrheit
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 1068 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export; DDL-Text in `lib/db/ddl/*` (sechs Bloecke) |
 | Forum-Chronik | `lib/forum/scribe.mjs` + `lib/forum/voice.mjs` | `writeForumPost` ist der einzige `INSERT INTO forum_posts`; `event_seq` und `fact_key` sind unique, also hoechstens ein Post je Ereignis und je Fakt; `forumChronology` liest mit Cursor; Route `GET /api/forum`; Suite `forum` 13/13 |
 | Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge |
 | Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission; keine DB, kein Netz |
@@ -171,7 +222,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Gewichte (Vektor) | `lib/routing-policy.mjs` | `DEFAULT_WEIGHTS`, `SCOPE_WEIGHTS`, `resolveWeights`, `rankCandidates` |
 | Gewichts-Override aus `meta` | `lib/scoring/weights.mjs` | `weightsFor` einziger Export |
 | Modell-Scores (EWMA) | `lib/scoring/ledger.mjs` | `recordModelOutcome`, `loadScores`, `modelScores` |
-| Routenwahl | `lib/model-router.mjs` | `chooseRoute`, `poolView`, `families` als View, 271 Zeilen |
+| Routenwahl | `lib/model-router.mjs` | `chooseRoute`, `poolView`, `families` als View, 288 Zeilen |
 | Tool-Schemata | `lib/tools/defs.mjs` | `TOOL_DEFS`, `toolDefsFor` |
 | Tool-Ausführung + Pfad-Guards | `lib/tools.mjs` + `lib/paths.mjs` | `execTool`, `assertWritableReal`; `WRITE_PROTECTED_PATHS` sperrt den Werkzeug-/Freigabekern, die Missionslogik (`lib/mission.mjs`, `lib/mission/`, inklusive Plan, Gate und Abbruch) und die Gewichtung (`lib/weighting.mjs`) gegen Agenten-Schreibzugriff — wer die Grenze umschreibt, hebt die Grenze auf |
 | Werkzeugfreigaben (Factory_tool) | `lib/factory-tool.mjs` | `requestPermission`/`decidePermission`, dauerhafte Grants an Session + Workspace + `commandKey`, Contract-Anträge mit Nutzerentscheidung; Terminal nur nach Freigabe, Publish bleibt im Release-Service |
@@ -194,8 +245,8 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Event-Outbox | `lib/events/{emit,dispatcher,handlers}.mjs` | `dedupe_key` + `correlation_id`; `processing` ist eine Lease, Retry über `next_at`; Handler idempotent; `job.end`/`manager.wait` sind der einzige Kind-End-Wake, `dispatchOutbox` für Wait und Neustart; `test:events` 29/29 |
 | Kind-Pfad/Delegation | `lib/dispatch.mjs` + `lib/self-repair.mjs` | `dispatchJobs` ist der einzige Pfad für Kind-Jobs: `acceptance`, `dedupe_key`, `parent_id`, max. 12 Kinder, atomarer Batch; blockierte Reviews laufen als Reparatur über denselben Pfad; `enqueueBatch` weist direkte `parentId`-Inserts ab; `test:jobContract` 22/22 |
 | Skill-Telemetrie | `lib/skill-telemetry.mjs` | bewertet terminale Jobs, aggregiert Skill-Qualität und verfolgt bewährte Kombinationen; ändert weder XP-Ledger noch Skill-Bestand |
-| Gilde (adaptiv) | `lib/guild.mjs` | 30 Sitze als Startgröße (hart gedeckelt bei 100), bis zu 12 Personen je Room, Persona-Bindung je Job (`jobs.guild_identity_id`); Rangfolge aus XP, Router-Score, Verläßlichkeit, gemessener Kompetenz, Kosten je Job und bestätigten Fremdbefunden |
-| Relation Combo | `lib/relation.mjs` | belegte Agent-zu-Agent-Erfahrung (`relation_evidence`), Maker/Ticker/Marker, Fokus-Schwelle und Eskalation 0–3; persistenter Kontext je Persona; Rivalität je Rolle aus gepaarten Telemetrieläufen, Bias-Puffer je Rolle/Frage mit Decay, im Battle-Input gelesen; ersetzt keine Skill-Slots und kein XP-Ledger |
+| Gilde (adaptiv) | `factory/lib/guild.mjs` | 30 Sitze als Startgröße (hart gedeckelt bei 100), bis zu 12 Personen je Room, Persona-Bindung je Job (`jobs.guild_identity_id`); Rangfolge aus XP, Router-Score, Verläßlichkeit, gemessener Kompetenz, Kosten je Job und bestätigten Fremdbefunden |
+| Relation Combo | `lib/relation.mjs` + `lib/relation/*` | belegte Agent-zu-Agent-Erfahrung (`relation_evidence`), Maker/Ticker/Marker, Fokus-Schwelle und Eskalation 0–3; persistenter Kontext je Persona; Rivalität je Rolle aus gepaarten Telemetrieläufen, Bias-Puffer je Rolle/Frage mit Decay, im Battle-Input gelesen; ersetzt keine Skill-Slots und kein XP-Ledger |
 | Progression (XP) | `lib/progression.mjs` | `progression_ledger` ist append-only, `source_key` macht den Replay-Sync idempotent. Zwei Zahlen mit zwei Rechenwegen: `swarm.totalXp` summiert **alle** Ledger-Zeilen (`:400`), `xp` je Agent summiert nur dessen Zeilen plus die rollenweiten Buchungen ohne `agent_id` (`:382–386`). Mehrere Agenten einer Rolle zählen die gemeinsamen Rollenbuchungen je Spalte mit, die Agentensumme ist also **keine** Partition von `swarm.totalXp`; maßgeblich ist die Ledger-Summe. `test:progression` prüft die API gegen die SQL-Summe des Ledgers |
 | UI-Zustand | `factory/ui/store.js` | Ein Store, eine Wahrheit; die Projektion (`l4-projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab. Die Shell `factory/web/App.jsx` kennt keine Panels, nur Registry-Bereiche (`factory/web/ui/registry.js`, `panels.jsx`); die Bühne (`factory/web/ui/stage/`) zeichnet PNG-Raum, Requisiten und Figuren |
 
@@ -356,34 +407,34 @@ importieren — sonst entstünde ein Zyklus:
 
 | Hook | definiert | gesetzt |
 |---|---|---|
-| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:54` |
-| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 25 Exporten) | `lib/orchestrator.mjs:87` |
-| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:90` |
-| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:91` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1698` |
+| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:55` |
+| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 25 Exporten) | `lib/orchestrator.mjs:88` |
+| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:91` |
+| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:92` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1708` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1715 Zeilen, aufgeteilt in 6 Blöcke:
+1725 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
-| `init()` | 93–210 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 215–240 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob()` | 265–1311 | 1042 Zeilen Job-Lebenszyklus |
-| `pump()` | 1505–1693 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1698–1700 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1702–1715 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `init()` | 94–211 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 216–241 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
+| `runJob()` | 266–1321 | 1056 Zeilen Job-Lebenszyklus |
+| `pump()` | 1515–1703 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1708–1710 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1712–1725 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
-`state.dynamicRoles` (`orchestrator.mjs:53–57`, gesetzt `:95/:97/:98`, gelesen
-`:248/:269/:279`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
+`state.dynamicRoles` (`orchestrator.mjs:54–58`, gesetzt `:99/:101/:102`, gelesen
+`:106/:281/:302`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **45 `await trace(…)`** innerhalb von 262–1303. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **46 `await trace(…)`** innerhalb von 266–1321. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
@@ -427,13 +478,13 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
-1. **Trace-Reihenfolge.** `lib/trace.mjs:31`; 54 Aufrufe in
-   `orchestrator.mjs:241–1131`. Der Trace ist der einzige Zeuge für
+1. **Trace-Reihenfolge.** `lib/trace.mjs:31`; 46 Aufrufe in
+   `orchestrator.mjs:266–1321`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/suites.mjs` bindet `e2e.mjs` über den Eintrag
    `{ key: 'e2e', … }` ein). Umsortieren ist eine
    Verhaltensänderung.
-2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:55–59`. Ein Modul darf
+2. **Geteilter Orchestrator-Zustand.** `orchestrator.mjs:56–60`. Ein Modul darf
    ihn nur über die Hooks aus Abschnitt 4 sehen, nie per Import.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
@@ -516,7 +567,7 @@ Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE
 
 ### 6.3 Kontext-Recovery vor Exit 93
 
-Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis: `npm run test:context-recovery` (9 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 als `contextRecovery` in `factory/test/suites.mjs` (erwartet 10 PASS-Zeilen inklusive Fusszeile) und laeuft im Tiefenlauf, nicht im Gate. Der Anker `recovery.pump_wired` prueft die echte Kette statt einer Zeilenform: `planContextRecovery`, den Trace `context.recovery`, `transition(job.id, 'requeue', { context: recovery.context })` (`orchestrator.mjs:1240`) und das darauffolgende `job.state = 'queued'` (`:1248`) — in dieser Reihenfolge, damit der Nachweis nicht still falsch-negativ wird.
+Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis: `npm run test:context-recovery` (9 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 als `contextRecovery` in `factory/test/suites.mjs` (erwartet 10 PASS-Zeilen inklusive Fusszeile) und laeuft im Tiefenlauf, nicht im Gate. Der Anker `recovery.pump_wired` prueft die echte Kette statt einer Zeilenform: `planContextRecovery`, den Trace `context.recovery`, `transition(job.id, 'requeue', { context: recovery.context })` (`orchestrator.mjs:1637`) und das darauffolgende `job.state = 'queued'` (`:1645`) — in dieser Reihenfolge, damit der Nachweis nicht still falsch-negativ wird.
 
 ## 7. Änderungsregeln für den nächsten Umbau
 
@@ -558,9 +609,16 @@ ausdrücklich nicht als Fakt geführt:
 - **Release gegen GitHub.** Am 10.12.2026 liefert `npm run test:deep`
   `release 19/20` und `releaseApi 9/12`; die Fehlzeilen sind `release.branch_binding`
   (`gh` fehlt) und `release.api.lauf` (Chromium fehlt). Das sind
-  **Umgebungslücken**, keine bestandenen Prüfungen: Chromium liegt nicht im
-  Repo, es ist nur vorhanden, wo `npm run test:ui:install` gelaufen ist. Ein
-  bestandener Release-API-Lauf bleibt unbelegt.
+  **Umgebungslücken**, keine bestandenen Prüfungen: Chromium und `gh` liegen
+  nicht im Repo. Beide Lücken sind mit `npm run test:ui:libs` schließbar — das
+  Skript holt die Chromium-Bibliotheken nach `factory/test/.browser-libs` und
+  `gh` nach `~/.local/bin`, ohne root und ohne Systeminstallation; der Renderer
+  braucht zusätzlich `npm run test:ui:install`. Ein bestandener Release-API-Lauf
+  bleibt bis zur Messung nach dem Einrichten unbelegt.
+- **Release gegen GitHub (Wahrheitsgehalt).** Die Release-Teile prüfen die
+  Sperren, den lokalen Push und den PR-Pfad gegen ein temporäres Repo, nicht
+  einen echten PR gegen GitHub: es gibt keinen Push auf ein fremdes Repository
+  und keinen Check-Run.
 - **GitHub-Checks.** Auf dem gemergten Stand existieren keine Check-Runs
   (`total_count = 0`). Ein grüner Haken ist damit nicht belegt.
 
@@ -621,7 +679,9 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   `wireGithub`), `l4-performance.js` liefert die echte Qualitäts-/Puls-Messung.
   `store-selectors.js` hält `shallowEqual` und `computeVisibleWindow` aus dem
   Store heraus, damit der L4-Bundle keine zweite Store-Instanz zieht.
-  `l4-selectors.js` leitet Briefe und Level-Aufstiege rein ab; `test:l4` prüft sie.
+  `l4-selectors.js` leitet Briefe, Level-Aufstiege und den Bühnen-Dialog rein ab
+  (`deriveDialogues`, `readingMs`, `colorForIdentity`); `test:l4` und `test:dialog`
+  prüfen sie.
   `l4-boot.js` benutzt den gemeinsamen `scheduler.js`,
   filtert `event.replay` und haengt die Laufzeitklassen (`stage.timing`,
   `capability.resolved`, `capability.denied`, `handoff.prepared`, `validation`)

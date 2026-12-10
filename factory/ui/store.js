@@ -721,12 +721,15 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       patch.routing = nextRouting
       patch.recentRoutingEvents = [nextRouting.lastEvent, ...(state.recentRoutingEvents || [])].slice(0, 24)
     }
-    // Ein Zwischenbericht gehoert an die Kompression, nicht an das Job-Ende.
+    // Ein Zwischenbericht gehoert zur Substanz, nicht zur Verdichtung.
+    // `compression.applied` traegt `hasSubstance` aus dem Server (Code-
+    // Pruefung in report-substance.mjs). Ohne Substanz kein Fenster.
     // Replay ist Anzeige, keine neue Handlung; `reportedReportKeys` verhindert
     // doppelte Fenster, wenn dasselbe Ereignis erneut zugestellt wird.
     const compressionId = ev.compressionId || payload.compressionId || null
+    const hasSubstance = ev.hasSubstance === true || payload.hasSubstance === true
     const maybeReportCompression = () => {
-      if (!ev.replay && type === 'compression.applied' && compressionId) requestInterimReport(compressionId)
+      if (!ev.replay && type === 'compression.applied' && compressionId && hasSubstance) requestInterimReport(compressionId)
     }
     if (!statusTouched && !progTouched && !routingTouched) {
       maybeReportCompression()
@@ -1222,7 +1225,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       id: isCompression ? `compression:${job.compression.id}` : String(job?.id || ''),
       kind: isCompression ? 'compression' : 'job',
       reportId: isCompression ? job.compression.id : job?.id || '',
-      title: isCompression ? `Zwischenbericht · ${job.compression.levelLabel || 'Verdichtung'}` : reportTitle(job),
+      title: isCompression ? `Zwischenbericht von ${profile.name}` : reportTitle(job),
       role: job?.role || 'agent',
       portraitRole: profile.portraitRole || job?.role || 'agent',
       profileId: profile.id,
@@ -1230,7 +1233,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       aspect: profile.aspect,
       layout: profile.layout,
       levelLabel: isCompression ? job.compression.levelLabel || '' : '',
-      statusLabel: isCompression ? 'Zwischenstand' : reportStatusLabel(job),
+      statusLabel: isCompression ? (job.compression.substanceReasons?.includes('failed_check') ? 'Prüfung gekippt' : job.compression.substanceReasons?.includes('hindrance') ? 'Hindernis erkannt' : job.compression.substanceReasons?.includes('acceptance') ? 'Abnahme erreicht' : job.compression.substanceReasons?.includes('decision') ? 'Entscheidung gefallen' : job.compression.substanceReasons?.includes('finding') ? 'Neuer Befund' : 'Im Lauf geprüft') : reportStatusLabel(job),
       statusTone: isCompression ? 'info' : reportStatusTone(job),
       summary: isCompression ? job.compression.summary || reportSummary(job) : reportSummary(job),
       model: job?.model || '',
@@ -1265,6 +1268,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         ? await apiFn('/api/compressions/' + encodeURIComponent(entry.id))
         : await apiFn('/api/jobs/' + encodeURIComponent(entry.id))
       if (seq !== reportRequestSeq) return state
+      // Substanz-Gate auch beim Laden: eine reine Verdichtung oeffnet kein
+      // Fenster, auch wenn sie jemand direkt anfordert. Die Zeile bleibt
+      // ueber /api/compressions lesbar (Buchhaltung), nur nicht als Bericht.
+      if (job?.compression && job.compression.hasSubstance === false) {
+        setState({ report: { ...state.report, open: false, loading: false, job: null, error: null, kind: 'job', id: null, returnToId: null } })
+        return null
+      }
       const kind = job?.compression ? 'compression' : 'job'
       const archive = rememberReport(job)
       setState({

@@ -27,6 +27,7 @@
 // Zweiter Lauf auf derselben DB legt nichts doppelt an.
 
 import { all, closeDb, DB_FILE, get } from '../lib/db.mjs'
+import { MODE, isProduction } from '../shared/runtime-mode.mjs'
 import { providers, reloadProviders } from '../lib/providers.mjs'
 import { upsertCatalogModel } from '../lib/model-catalog.mjs'
 import { identitiesList, personasList, seedIdentities } from '../lib/identities.mjs'
@@ -92,7 +93,15 @@ function seedGuild() {
 }
 
 function main() {
-  say(`bootstrap: db=${DB_FILE}`)
+  say(`bootstrap: mode=${MODE} db=${DB_FILE}`)
+  // Seed ist Entwicklungswerkzeug: Katalog, Cast, Gilde und Team sind der
+  // Startbestand einer Werkbank, nicht der einer ausgelieferten Installation.
+  // Wer wirklich bootstrappen will, sagt es — ein stiller Lauf in Produktion
+  // waere ein Datenbestand, den niemand angefordert hat.
+  if (isProduction && process.env.FACTORY_BOOTSTRAP_ALLOW_PRODUCTION !== '1') {
+    console.error('bootstrap: Produktionsmodus — verweigert. Setze FACTORY_BOOTSTRAP_ALLOW_PRODUCTION=1, wenn dieser Bestand gewollt ist.')
+    return 1
+  }
   const catalog = seedCatalog()
   // Der Provider-Cache haelt die Modelle; nach dem Schreiben muss er neu lesen,
   // sonst sieht die Gilde im selben Prozess noch den leeren Pool.

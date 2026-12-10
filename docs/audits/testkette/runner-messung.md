@@ -11,7 +11,7 @@ Für einen neuen Lauf zuerst `sourceLog`/`sourceTime` in `metrics.json` auf die
 neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
 
 <!-- testmetrics:start -->
-**Aktueller Messstand (2026-12-10):** 31.555 ms · native_expected=548 PASS=548 FAIL=0 not_run=0 · rotation=9/9 · GATE gate pass (548/548, Exit 0); Docker, Browser und Provider-Tiefenlauf sind nicht Teil des Gates; Rotation 9/9 im Tiefenlauf der Abnahme #98 · 214.000 ms → 31.555 ms (6,78×).
+**Aktueller Messstand (2026-12-10):** 167.800 ms · native_expected=2158 PASS=2158 FAIL=0 not_run=0 · rotation=9/9 · GATE pass · 214.000 ms → 167.800 ms (1,28×).
 <!-- testmetrics:end -->
 
 ## 1. Ergebnis
