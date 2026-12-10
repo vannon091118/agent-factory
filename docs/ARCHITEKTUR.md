@@ -578,11 +578,11 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   an echte DOM-/SVG-Knoten; `theme-l4.css` traegt die Effekte, `TracePanel.jsx`
   die `data-event-id`-Zeilen. `test:ui-scheduler` prueft die Klassen und den
   L4-Marker; der Live-Beleg liegt als `benchmarks/live-2026-12-08-final/ui-event-proof.png`.
-- **B-Übernahme.** `factory/contracts/stage-1..7`, `factory/shared/narrative.mjs`,
-  B's `domain.mjs` (Superset), `factory/web/*`, `store.js`, `swarm-health.js`,
+- **B-Übernahme.** `factory/contracts/stage-1..7`, B's `domain.mjs` (Superset), `factory/web/*`, `store.js`, `swarm-health.js`,
   `smart-router-scene.js`. `canvas-edges.js` und `webgl-room.js` sind mit dem
   klassischen Leitstand entfallen; eine übernommene Datei ohne Importeur war
-  toter Code, kein Feature. Die L4-Varianten
+  toter Code, kein Feature. `factory/shared/narrative.mjs` ist am 10.12.2026
+  entfallen: reiner Re-Export, null Importeure. Die L4-Varianten
   `l4-projection.js`, `l4-team.js`, `l4-scene.js`, `l4-phases.js` und
   `l4-performance.js` halten B's API aus A's neueren Modulen heraus.
 - **Build.** `vite build` (Script `build:ui`), Ausgabe `factory/ui-dist/l4-app.js`
