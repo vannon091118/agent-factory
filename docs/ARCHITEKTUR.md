@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 148 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 154 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -129,7 +129,7 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 148 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 154 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **31 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -168,11 +168,27 @@ geändert. Die Zeilenzahlen prüft `docs.sizes` gegen den Baum.
 | `factory/lib/guild/turn.mjs` | 68 | `recordGuildTurn` |
 | `factory/lib/guild/outjob.mjs` | 147 | Outjob-Texte, LLM-Aufruf, `atomizeGoal` |
 
+### Wo die DDL liegt (Schnitt vom 10.12.2026)
+
+`lib/db/schema.mjs` hält nur noch `applySchema`: Transaktion, Reihenfolge und
+der Release-Index. Die Statements liegen als Textblöcke in `lib/db/ddl/*`;
+sie werden in derselben Reihenfolge zu einem `db.exec` verkettet. Jeder Block
+ist zeilengleich aus der alten Datei gezogen.
+
+| Modul | Zeilen | Inhalt |
+|---|---|---|
+| `factory/lib/db/ddl/core.mjs` | 382 | meta, runs, agents, jobs, sessions, Permissionen, Routing |
+| `factory/lib/db/ddl/events.mjs` | 33 | `events`, `agent_status` |
+| `factory/lib/db/ddl/mission.mjs` | 198 | Missions, Stages, Releases, Steps, Batches, Locks, Recoveries |
+| `factory/lib/db/ddl/skills.mjs` | 152 | `progression_ledger`, Skills, Telemetrie, Combos |
+| `factory/lib/db/ddl/github.mjs` | 64 | GitHub-Verbindung, Repos, Integration-Runs, Branches |
+| `factory/lib/db/ddl/guild.mjs` | 164 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
+
 ## 3. Wer besitzt welche Wahrheit
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 988 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 43 Zeilen; DDL-Text in `lib/db/ddl/*` |
 | Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge |
 | Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission; keine DB, kein Netz |
 | Job-Eingabe (B4.1) | `lib/domain/job-input.mjs` | `JOB_TASK_MAX`/`JOB_CONTEXT_MAX` und `jobShapeProblem`; dieselbe Prüfung für HTTP und `enqueueBatch`; `test:job-input` 18/18 |
