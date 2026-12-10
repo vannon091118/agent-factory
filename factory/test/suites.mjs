@@ -77,7 +77,9 @@ export const EXPECTED = {
   graph: 13,
   events: 29,
   uiScheduler: 13,
-  github: 44,
+  // 44 + 3: ein Wellen-Deckel fuer Plan, Meldung und Ausfuehrung; eine
+  // gespeicherte Welle wird in Deckel-Stuecke geteilt, kein Branch faellt weg.
+  github: 47,
   // Eskalation: entstehen, lesbar, ueber die Route schliessen, idempotent,
   // fremde Origin abweisen. Eigene Temp-DB und eigener Daemon.
   escalationClose: 9,
@@ -200,7 +202,7 @@ export const EXPECTED = {
 // Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
 // P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
 // ohne docker und empty, nicht uebernommen.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2114 }
+export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2117 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

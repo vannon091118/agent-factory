@@ -201,6 +201,16 @@ await writeFile(path.join(work, 'README.md'), '# konflikt-zweig\n')
 await git(['add', 'README.md'], work)
 await git(['-c', 'user.email=test@example.invalid', '-c', 'user.name=Test', 'commit', '-q', '-m', 'conflict feature'], work)
 await git(['push', '-q', 'origin', 'feature/conflict'], work)
+// Drei weitere saubere Branches: fuenf Kandidaten, damit ein Deckel von 3
+// ueberhaupt greifen kann.
+for (const name of ['feature/extra-1', 'feature/extra-2', 'feature/extra-3']) {
+  await git(['checkout', 'main'], work)
+  await git(['checkout', '-b', name], work)
+  await writeFile(path.join(work, `${name.split('/')[1]}.txt`), `${name}\n`)
+  await git(['add', '.'], work)
+  await git(['-c', 'user.email=test@example.invalid', '-c', 'user.name=Test', 'commit', '-q', '-m', name], work)
+  await git(['push', '-q', 'origin', name], work)
+}
 await git(['checkout', 'main'], work)
 await writeFile(path.join(work, 'README.md'), '# main moved\n')
 await git(['add', 'README.md'], work)
@@ -226,6 +236,20 @@ const integration = await import('../lib/github/integration.mjs')
 const plan = await integration.buildIntegrationPlan(repo.id, { fetchImpl: pullFetch })
 ok('qa.plan_max_parallel', plan.maxParallel === 3 && plan.waves.every((wave) => wave.length <= 3),
   JSON.stringify(plan.waves))
+// Eine Zahl fuer Plan, Meldung und Ausfuehrung: rohes `maxParallel` 7 wird auf
+// 3 gedeckelt, geschnitten wird mit dem Deckel, und kein Branch faellt aus der
+// Welle. Fuenf Kandidaten ergeben 3 + 2.
+const cappedPlan = await integration.buildIntegrationPlan(repo.id, { fetchImpl: pullFetch, maxParallel: 7 })
+const cappedFlat = cappedPlan.waves.flat()
+ok('qa.wave_cap_single_source',
+  cappedPlan.maxParallel === 3 && cappedFlat.length === cappedPlan.branches.length &&
+  cappedFlat.length === 5 && cappedPlan.waves.map((wave) => wave.length).join(',') === '3,2',
+  JSON.stringify({ max: cappedPlan.maxParallel, waves: cappedPlan.waves.map((wave) => wave.length), planned: cappedPlan.branches.length }))
+const foreignWave = integration.waveSegments(['a', 'b', 'c', 'd', 'e'], 3)
+ok('qa.wave_segments_keep_all',
+  foreignWave.length === 2 && foreignWave.every((segment) => segment.length <= 3) &&
+  foreignWave.flat().length === 5 && integration.waveSegments(['a', 'b', 'c', 'd', 'e'], 7).flat().length === 5,
+  JSON.stringify(foreignWave))
 ok('qa.plan_conflict_risk', plan.branches.some((row) => row.branch === 'feature/conflict' && row.riskLevel === 2),
   JSON.stringify(plan.branches.map((row) => [row.branch, row.riskLevel])))
 
@@ -237,6 +261,22 @@ try { await integration.startIntegrationRun(run.id, { fetchImpl: pullFetch }) } 
 ok('qa.trust_gate', trustError === 'github_trust_required' && run.state === 'planned', `code=${trustError}, state=${run.state}`)
 integration.trustRepo(repo.id, true)
 ok('qa.trust_persisted', integration.repoTrust(repo.id) === true)
+// Ausfuehrung: jeder geplante Branch bekommt eine Zustandszeile, auch in der
+// zweiten Welle. Gemeldete Zahl (fuenf) und ausgeuebte Zahl sind gleich.
+// Der Klon braucht eine Committer-Identitaet: `git rebase` schreibt Commits,
+// und die Identitaet des Testrechners ist keine Eigenschaft der Pipeline.
+await git(['config', 'user.email', 'test@example.invalid'], repaired.local_path)
+await git(['config', 'user.name', 'Test'], repaired.local_path)
+const execRun = await integration.createIntegrationRun(repo.id, { fetchImpl: pullFetch, maxParallel: 7 })
+const execDone = await integration.startIntegrationRun(execRun.id, {
+  fetchImpl: pullFetch,
+  reviewFn: async () => ({ approved: true, reason: 'Testfreigabe' }),
+})
+const touched = execDone.branches.filter((row) => row.state !== 'planned').length
+ok('qa.wave_executes_every_planned_branch',
+  execDone.plan.maxParallel === 3 && execDone.plan.branches.length === 5 && touched === 5 &&
+  execDone.branches.some((row) => row.state === 'complete') && execDone.branches.some((row) => row.state === 'needs_team'),
+  JSON.stringify({ max: execDone.plan.maxParallel, planned: execDone.plan.branches.length, touched, states: execDone.branches.map((row) => row.branch + ':' + row.state + ':' + row.error) }))
 let reviewedPlan = null
 let reviewError = ''
 try {
