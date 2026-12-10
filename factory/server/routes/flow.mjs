@@ -34,6 +34,7 @@ import {
   decideContractRequest, decidePermission, listContractRequests, listGrants, listPermissions,
 } from '../../lib/factory-tool.mjs'
 import { reasoningStats } from '../../lib/reasoning.mjs'
+import { listEscalations, resolveEscalation } from '../../lib/escalations.mjs'
 import { requireSameOrigin } from '../shared.mjs'
 
 // Job-Eingaben werden geprueft, bevor sie in die Queue gehen. Ohne diese
@@ -278,6 +279,39 @@ export async function flowRoutes({ req, res, url, route }) {
   if (jobCancel && req.method === 'POST') {
     requireSameOrigin(req)
     json(res, 200, await cancelJob(decodeURIComponent(jobCancel[1]), await bodyOf(req)))
+    return true
+  }
+
+  // Eskalationen sind Zustaende, keine Logzeilen: sie brauchen einen Lesepfad
+  // und einen Schliesspfad. Bis hierher hatte `resolveEscalation` keinen
+  // Aufrufer im Produktivcode und der Status zeigt nur die Zahl.
+  if (route === '/api/escalations' && req.method === 'GET') {
+    json(res, 200, {
+      escalations: listEscalations({
+        state: url.searchParams.get('state') || 'open',
+        limit: clampCount(url.searchParams.get('limit'), 50, 1, 200),
+      }),
+    })
+    return true
+  }
+
+  const escalationResolve = route.match(/^\/api\/escalations\/([^/]+)\/resolve$/)
+  if (escalationResolve && req.method === 'POST') {
+    requireSameOrigin(req)
+    const body = await bodyOf(req)
+    const id = decodeURIComponent(escalationResolve[1])
+    const result = resolveEscalation(id)
+    if (!result.escalation) throw Object.assign(new Error('Eskalation unbekannt'), { code: 'not_found' })
+    // Doppeltes Schliessen ist kein Fehler, sondern dieselbe Aussage. Der Trace
+    // traegt `changed`, damit ein zweiter Aufruf nicht wie ein neuer Abschluss
+    // aussieht.
+    await trace('escalation.resolve', {
+      escalationId: result.escalation.id,
+      cause: result.escalation.cause,
+      changed: result.changed,
+      by: String(body.resolvedBy || 'operator').slice(0, 120),
+    })
+    json(res, 200, result)
     return true
   }
 

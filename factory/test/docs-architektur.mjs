@@ -320,7 +320,8 @@ const ANKER = [
   [SRV_SYSTEM, 52, "route === '/api/workspaces'"],
   [SRV_AGENTS, 21, "route === '/api/agents' && req.method === 'GET'"],
   [SRV_AGENTS, 26, "route === '/api/agents' && req.method === 'POST'"],
-  [SRV_FLOW, 426, "route === '/api/patches'"],
+  // 460 statt 426: die Eskalations-Routen (GET/Schliessen) stehen davor.
+  [SRV_FLOW, 460, "route === '/api/patches'"],
   [SRV_SYSTEM, 65, "route === '/api/routing'"],
   [SRV_SYSTEM, 70, "route === '/api/model-scores'"],
   [SRV_SYSTEM, 85, "route === '/api/capabilities'"],

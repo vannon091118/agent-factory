@@ -441,6 +441,15 @@ try {
       await sleep(150)
     }
     ok('pool.http_pin_requires_pool', pinnedOutside.status === 202 && pinnedOutsideDone.data?.state === 'failed' && /Pool-Modell/.test(pinnedOutsideDone.data?.error || ''), JSON.stringify({ state: pinnedOutsideDone.data?.state, error: pinnedOutsideDone.data?.error }))
+    // Leerer Pool: `/api/config` und `/api/pool` zaehlen dieselbe Null. Die
+    // Drawer-Zeile liest `poolTotals` aus `/api/config` (eine Quelle).
+    const emptyCfg = await json('/api/config')
+    const emptyPool = await json('/api/pool')
+    ok('pool.http_empty_counts_agree',
+      emptyCfg.data.poolTotals?.models === 0 && emptyCfg.data.poolTotals?.activeProviderPool === 0 &&
+      emptyPool.data.totals?.models === emptyCfg.data.poolTotals?.models &&
+      emptyPool.data.totals?.enabled === emptyCfg.data.poolTotals?.enabled,
+      JSON.stringify({ config: emptyCfg.data.poolTotals, pool: emptyPool.data.totals }))
     const templateCandidate = find(fetched.data, TEMPLATE_MODEL)
     ok('pool.http_fetch_template_candidate', templateCandidate?.pool === false && templateCandidate?.enabled === false && templateCandidate?.free === false, JSON.stringify({ pool: templateCandidate?.pool, enabled: templateCandidate?.enabled }))
     ok('pool.http_route_strategy', fetched.data.routeStrategy === 'spread', String(fetched.data.routeStrategy))
@@ -464,6 +473,17 @@ try {
     const pooledFree = find(pooled.data, 'pool/free-chat')
     ok('pool.http_pool_add', pooled.status === 200 && pooled.data.saved === true && pooled.data.pool === true && pooledFree?.pool === true && pooledFree?.enabled === true && pooledFree?.weight === 1, JSON.stringify({ saved: pooled.data.saved, pool: pooled.data.pool, model: pooledFree?.pool, enabled: pooledFree?.enabled }))
 
+    // Gefuellter Pool: dieselbe Zahl in beiden Antworten, und der aktive
+    // Provider-Anteil entspricht den Modellen mit `pool: true`.
+    const filledCfg = await json('/api/config')
+    const filledPool = await json('/api/pool')
+    const filledActive = (filledCfg.data.provider?.models || []).filter((model) => model.pool === true).length
+    ok('pool.http_filled_counts_agree',
+      filledCfg.data.poolTotals?.models === filledPool.data.totals?.models &&
+      filledCfg.data.poolTotals?.enabled === filledPool.data.totals?.enabled &&
+      filledCfg.data.poolTotals?.models >= 1 &&
+      filledCfg.data.poolTotals?.activeProviderPool === filledActive,
+      JSON.stringify({ config: filledCfg.data.poolTotals, pool: filledPool.data.totals, active: filledActive }))
     const weighted = await post('/api/config/models', { provider: 'nvidia', model: 'pool/free-chat', weight: 4 })
     ok('pool.http_weight_saved', weighted.status === 200 && find(weighted.data, 'pool/free-chat')?.weight === 4)
 
