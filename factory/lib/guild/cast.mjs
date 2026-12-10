@@ -29,6 +29,9 @@ const SEAT_ROLES = Object.freeze([
   'orchestrator', 'department-manager', 'team-lead', 'code-researcher',
   'editor', 'export-mapper', 'function-mapper', 'red-team', 'evil-twin',
   'harden', 'basher',
+  // Reserveplatz fuer volle Boards. Seit `0.0.13l` eine echte Rolle: Datei,
+  // Manager im Baum (`team-lead`) und ein Sitz statt eines blossen Bildes.
+  'runner',
 ])
 
 const ROLE_PROFILES = Object.freeze({

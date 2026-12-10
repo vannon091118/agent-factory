@@ -66,6 +66,9 @@ const NAMED = Object.freeze({
   'static-analyst': { name: 'Hana', tone: 'ruhig' },
   'test-agent': { name: 'Rin', tone: 'spielerisch' },
   'art-director': { name: 'Mira', tone: 'neugierig' },
+  // Reserveplatz. Seit `0.0.13l` eine Rolle mit Datei, Manager und Sitz; vorher
+  // war `runner` nur ein Bild ohne Auftraggeber.
+  runner: { name: 'Fenn', tone: 'ruhig' },
 })
 
 // Alias-Zeilen: eigene Laufzeitrollen (Agent, Jobs, Skills, Evidenz), die auf
@@ -181,6 +184,7 @@ const ROLE_PORTRAIT_EXTRA = Object.freeze({
   'git-rebaser': 'basher',
   'git-conflict-thinker': 'reason',
   'git-integrator': 'post-commit',
+  runner: 'runner',
 })
 
 // Kernrollen tragen ihr eigenes Gesicht, `legacy-*` traegt dasselbe. Keine

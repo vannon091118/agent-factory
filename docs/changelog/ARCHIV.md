@@ -35,11 +35,89 @@ selbst hierher gewandert. Mit dem Waechter fuer feste Testports (`0.0.13j`)
 ist `0.0.13g` gefolgt.
 Mit der messbaren Qualitaet (`0.0.13g`) ist `0.0.13b` gefolgt.
 Mit der einen Quelle fuer Rollen (`0.0.13k`) ist `0.0.13h` gefolgt.
+Mit dem geprueften Vertrag und dem typisierten Netzfehler (`0.0.13l`) ist
+`0.0.13i` gefolgt.
 Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.13i — 2026-12-10 — Der Tiefenlauf sagt jetzt die Wahrheit
+
+**Der Anlass**
+
+Der Tiefenlauf war viermal rot, und keiner der vier Gründe hatte mit dem Code
+zu tun: kein `gh`, kein Chromium, kein Vite-Build. Statt eines ehrlichen
+„nicht geprüft" gab es dafür eine Zeile `GATE pass_with_environment_gaps` — ein
+grüner Haken für einen Lauf mit vier nie gestarteten Teilen. Dazu ein Test, der
+an der Wanduhr hing: `rpm.cap_exit_3` scheiterte einmal mit 9049 ms statt
+8000 ms, weil der Host unter Last stand, nicht weil das Verhalten falsch war.
+
+**Was jetzt im Baum steht**
+
+- **Sonden statt Ausreden** (`factory/test/probes.mjs`): `gh --version`, ein
+  echter Chromium-Start mit leerem Kontext, `process.platform`. Jede Sonde
+  liefert `ok`, `command`, `detail` und `missing`. `suites.mjs` trägt je Suite
+  ein `requires` (`gh`, `chromium`, `posix`); `verify.mjs` fragt die Sonde vor
+  dem Start. Fehlt das Werkzeug, ist es `skip` mit Grund und Sonde. Ist es da
+  und die Suite scheitert, ist es `fail`. Werkzeug da, aber kaputt: ebenfalls
+  `fail`, kein Skip.
+- **`release` braucht kein `gh` mehr** (`factory/lib/release/git.mjs`): die
+  Branch-Bindung wird geprüft, *bevor* `ghAvailable()` gefragt wird. Vorher kam
+  `gh fehlt` vor der Bindung — ein falscher Branch wurde als fehlende Umgebung
+  gemeldet. Jetzt laufen alle 20 Prüfungen ohne `gh`; die Suite wird nicht mehr
+  übersprungen und die Abdeckung ist größer als vorher, nicht kleiner.
+- **Vier Zahlen statt einer** (`factory/lib/run-summary.mjs`): `pass`, `fail`,
+  `skip`, `not_run`, dazu `run=complete|incomplete`. `verify.mjs` schreibt
+  `SUMMARY  status …` und `SUMMARY  skips=… ;` ein Lauf mit Skip endet mit
+  `GATE incomplete` und Exit 1. `decideGate` hat keinen Downgrade mehr: eine
+  fehlende Umgebung ist ein Skip, kein grüner Lauf.
+- **Keine Messung aus einem halben Lauf**
+  (`factory/tools/metrics-record.mjs`): `metrics.json` wird nur bei
+  `fail = 0` **und** `skip = 0` **und** `not_run = 0` ersetzt. Sonst bleibt der
+  alte Stand, und daneben entsteht
+  `docs/metrics/testrun-<datum>-incomplete.md` mit Datum, Zahlen und
+  Skip-Liste. `docs-metrics --from-log` verweigert ein Log ohne Statuszeile
+  oder mit Skips.
+- **Eine Uhr, die der Test stellt** (`factory/lib/routing/window.mjs`):
+  `keyFreeAt`, `waitFrom` und `rpmPlan` bekommen `now` übergeben und lesen
+  keine Uhr. Der Router liest `Date.now()` einmal pro Entscheidung.
+  `factory/test/rpm-clock.mjs` schiebt die Zeit selbst vor (21 Prüfungen,
+  Freigabe, Wartezeit, Deckel, 20-mal dieselbe Antwort). `rpm-window.mjs` prüft
+  danach nur noch, dass der Daemon die Rechnung benutzt; der Deckel-Fall läuft
+  mit einem Fenster, das den Test überdauert, statt mit 5 s.
+- **Register**: `runSummary` (13) und `rpmClock` (21) sind Gate-Suiten;
+  `REGISTRY_MIN` steht auf 33 Gate-Suiten und 2398 nativen Prüfungen.
+
+**Was ausdrücklich nicht passiert ist**
+
+- Keine Suite abgeschaltet, keine Schwelle gesenkt, kein `try/catch` um einen
+  Fehler, der ein Fehler ist.
+- Keine Änderung an Levelkurve, XP, Preisen oder Gewichtung in `ranking.mjs`.
+- Der rote Tiefenlauf wird **nicht** adoptiert: `metrics.json` bleibt auf dem
+  letzten vollständigen Stand.
+
+**Geprüft**
+
+- `npm test`: Exit 0, `pass=814 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass`.
+- `npm run test:docs`: Exit 0 (175 Module, 26 UI-Module, 50 Anker).
+- `npm run test:deep`: Exit 1, **ehrlich unvollständig**:
+  `native_expected=2289 PASS=2255 FAIL=29 skip=4 not_run=5`,
+  `GATE fail: sessionApi, delegation`. Die vier Skips nennen ihre Sonde:
+  `Playwright ist nicht installiert (npm ci)` für `releaseApi`, `responsive`,
+  `releaseLock`, `poolUi`. Die 25 FAILs in `sessionApi` und `delegation`
+  (`Provider nicht erreichbar (netz)`) sind nicht von dieser Änderung: sie
+  reproduzieren auf `b7bc1cd` in einem eigenen Worktree identisch.
+- `rpm-window.mjs` zwanzigmal hintereinander: 20 von 20 Exit 0, 0 Abweichungen.
+
+**Was offen bleibt**
+
+- Voller Tiefenlauf auf einem Host mit `gh` und Chromium (siehe `todo.md`).
+- Echte Provider-Kalibrierung für `rho_max`; die Override-Tabelle bleibt leer.
+- Die Sichtprüfung der Risikozeile im Gilden-Panel macht der Auftraggeber.
+
 
 ## 0.0.13h — 2026-12-10 — Risiko sichtbar, Tail gemessen, Kalibrierung als Werkzeug
 

@@ -19,12 +19,70 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.342 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.342 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.365 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.365 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
+
+## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
+
+**Drei Behauptungen, drei Belege**
+
+- **`purpose` war im Vertrag Pflicht und im Pruefer unbekannt.**
+  `contracts/output.json` fuehrt `plan.step.purpose`; `planProblem` prueft
+  `id`, `title`, `depends_on`, `expected_result`, `acceptance`. Ein
+  Plan-Schritt ohne Zweck bestand jede Abnahme. Jetzt liest der Pruefer die
+  Feldliste aus dem Katalog: `planStepFields()`. Ein neues Feld im Vertrag ist
+  damit sofort Pflicht — belegt mit einem erfundenen Feld `rollback`.
+- **Der Test rief echt nach draussen.** `refreshCapabilityMetadata` nimmt den
+  Transport als Parameter (`fetchImpl`), die Route gab ihn aber nicht her und
+  der Fehler kam als nacktes 500 `fetch failed` an. Reproduziert: ALT
+  `message="fetch failed"`, `code` leer; NEU `code=capabilities.unreachable`,
+  `message="NVIDIA NIM: /models nicht erreichbar (ENETUNREACH)"`. Die Route
+  uebersetzt: 502 fuer `capabilities.unreachable` und `provider_error`, 409
+  `no_key`, 404 `not_found`, 400 `bad_request`. Unbekannte Fehler bleiben 500.
+  In `session-api` haengen 36 Pruefungen an diesem Aufruf (`post()` brach ab).
+- **`runner` stand nur in Listen.** Die Cast-Tabelle war gestrichen, in der UI
+  war `runner` aber Reserveplatz, Portraet und Rueckfall. Jetzt ist `runner`
+  eine Rolle: `factory/roles/runner.txt`, Manager `team-lead`, Gilden-Sitz,
+  Identitaet `Fenn`, Zeile in `identities.csv` und `CAST.md`.
+
+**Weitere Vertragsluecken, gleicher Weg**
+
+- `findingFields` war Vokabular, niemand prueft es. Neu: `findingRequired:
+  ["problem"]` im Katalog, geprueft in `validateContract` (`findings[i].problem
+  fehlt`).
+- `required` wird generisch gelesen: ein neues Pflichtfeld im Katalog ist
+  sofort Pflicht, statt bis zum naechsten Handgriff Dekoration zu sein.
+- `planStages` und `stagePlan[].id` sind zwei Listen derselben Stufen; die
+  Suite vergleicht beide.
+- Die Zeilenzahlen in `prompt-plan.mjs` und `identities.mjs` fuehrten 39 bzw.
+  17 als Zahl. Jetzt: 40 Rollen (neuer Rollentext) und `DEFAULT_IDENTITIES.length`
+  statt einer Kopie.
+
+**Neue Gate-Suiten**
+
+- `contract-fields` (11): `purpose` fehlt/leer/gesetzt, jedes Katalogfeld
+  geprueft, neues Feld geprueft, Befund ohne Problem, zwei Stufenlisten.
+- `external-roles` (9): alle vier externen Rollen haben Dateien und keinen
+  Manager, `dispatch_job` weist sie ab, `factory_enqueue` (MCP) und
+  `POST /api/jobs` nehmen sie oben an, eine Rolle ohne Datei wird mit 400
+  `feld: role` abgewiesen. Gate 35 -> 37, nativeSum 2415 -> 2435.
+
+**Geprueft**
+
+- `npm test`: Exit 0, `pass=851 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass`.
+- `npm run test:docs`: Exit 0. `npm run test:deep`: Exit 0, `run=complete`,
+  `GATE pass`, kein Skip; `metrics.json` aus diesem Lauf adoptiert.
+- Zur Entscheidung Sonde: **keine**. Der Stub-Transport deckt den Store
+  (`capabilities.mjs`, ENETUNREACH), der geschlossene Port deckt die Route
+  (`session-api`, `lmstudio` -> 502 `capabilities.unreachable`).
+
+**Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
+keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.
 
 ## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
 
@@ -176,78 +234,3 @@ gab es nicht.
 - Echte Provider-Kalibrierung `rho_max` (mindestens 30 gebuchte Fälle je
   Provider). Steht mit Beleg in `todo.md`.
 - Docker-Fälle (`docker=skip`, `empty=skip`) bleiben eigene Abnahme.
-
-## 0.0.13i — 2026-12-10 — Der Tiefenlauf sagt jetzt die Wahrheit
-
-**Der Anlass**
-
-Der Tiefenlauf war viermal rot, und keiner der vier Gründe hatte mit dem Code
-zu tun: kein `gh`, kein Chromium, kein Vite-Build. Statt eines ehrlichen
-„nicht geprüft" gab es dafür eine Zeile `GATE pass_with_environment_gaps` — ein
-grüner Haken für einen Lauf mit vier nie gestarteten Teilen. Dazu ein Test, der
-an der Wanduhr hing: `rpm.cap_exit_3` scheiterte einmal mit 9049 ms statt
-8000 ms, weil der Host unter Last stand, nicht weil das Verhalten falsch war.
-
-**Was jetzt im Baum steht**
-
-- **Sonden statt Ausreden** (`factory/test/probes.mjs`): `gh --version`, ein
-  echter Chromium-Start mit leerem Kontext, `process.platform`. Jede Sonde
-  liefert `ok`, `command`, `detail` und `missing`. `suites.mjs` trägt je Suite
-  ein `requires` (`gh`, `chromium`, `posix`); `verify.mjs` fragt die Sonde vor
-  dem Start. Fehlt das Werkzeug, ist es `skip` mit Grund und Sonde. Ist es da
-  und die Suite scheitert, ist es `fail`. Werkzeug da, aber kaputt: ebenfalls
-  `fail`, kein Skip.
-- **`release` braucht kein `gh` mehr** (`factory/lib/release/git.mjs`): die
-  Branch-Bindung wird geprüft, *bevor* `ghAvailable()` gefragt wird. Vorher kam
-  `gh fehlt` vor der Bindung — ein falscher Branch wurde als fehlende Umgebung
-  gemeldet. Jetzt laufen alle 20 Prüfungen ohne `gh`; die Suite wird nicht mehr
-  übersprungen und die Abdeckung ist größer als vorher, nicht kleiner.
-- **Vier Zahlen statt einer** (`factory/lib/run-summary.mjs`): `pass`, `fail`,
-  `skip`, `not_run`, dazu `run=complete|incomplete`. `verify.mjs` schreibt
-  `SUMMARY  status …` und `SUMMARY  skips=… ;` ein Lauf mit Skip endet mit
-  `GATE incomplete` und Exit 1. `decideGate` hat keinen Downgrade mehr: eine
-  fehlende Umgebung ist ein Skip, kein grüner Lauf.
-- **Keine Messung aus einem halben Lauf**
-  (`factory/tools/metrics-record.mjs`): `metrics.json` wird nur bei
-  `fail = 0` **und** `skip = 0` **und** `not_run = 0` ersetzt. Sonst bleibt der
-  alte Stand, und daneben entsteht
-  `docs/metrics/testrun-<datum>-incomplete.md` mit Datum, Zahlen und
-  Skip-Liste. `docs-metrics --from-log` verweigert ein Log ohne Statuszeile
-  oder mit Skips.
-- **Eine Uhr, die der Test stellt** (`factory/lib/routing/window.mjs`):
-  `keyFreeAt`, `waitFrom` und `rpmPlan` bekommen `now` übergeben und lesen
-  keine Uhr. Der Router liest `Date.now()` einmal pro Entscheidung.
-  `factory/test/rpm-clock.mjs` schiebt die Zeit selbst vor (21 Prüfungen,
-  Freigabe, Wartezeit, Deckel, 20-mal dieselbe Antwort). `rpm-window.mjs` prüft
-  danach nur noch, dass der Daemon die Rechnung benutzt; der Deckel-Fall läuft
-  mit einem Fenster, das den Test überdauert, statt mit 5 s.
-- **Register**: `runSummary` (13) und `rpmClock` (21) sind Gate-Suiten;
-  `REGISTRY_MIN` steht auf 33 Gate-Suiten und 2398 nativen Prüfungen.
-
-**Was ausdrücklich nicht passiert ist**
-
-- Keine Suite abgeschaltet, keine Schwelle gesenkt, kein `try/catch` um einen
-  Fehler, der ein Fehler ist.
-- Keine Änderung an Levelkurve, XP, Preisen oder Gewichtung in `ranking.mjs`.
-- Der rote Tiefenlauf wird **nicht** adoptiert: `metrics.json` bleibt auf dem
-  letzten vollständigen Stand.
-
-**Geprüft**
-
-- `npm test`: Exit 0, `pass=814 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass`.
-- `npm run test:docs`: Exit 0 (175 Module, 26 UI-Module, 50 Anker).
-- `npm run test:deep`: Exit 1, **ehrlich unvollständig**:
-  `native_expected=2289 PASS=2255 FAIL=29 skip=4 not_run=5`,
-  `GATE fail: sessionApi, delegation`. Die vier Skips nennen ihre Sonde:
-  `Playwright ist nicht installiert (npm ci)` für `releaseApi`, `responsive`,
-  `releaseLock`, `poolUi`. Die 25 FAILs in `sessionApi` und `delegation`
-  (`Provider nicht erreichbar (netz)`) sind nicht von dieser Änderung: sie
-  reproduzieren auf `b7bc1cd` in einem eigenen Worktree identisch.
-- `rpm-window.mjs` zwanzigmal hintereinander: 20 von 20 Exit 0, 0 Abweichungen.
-
-**Was offen bleibt**
-
-- Voller Tiefenlauf auf einem Host mit `gh` und Chromium (siehe `todo.md`).
-- Echte Provider-Kalibrierung für `rho_max`; die Override-Tabelle bleibt leer.
-- Die Sichtprüfung der Risikozeile im Gilden-Panel macht der Auftraggeber.

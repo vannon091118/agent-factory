@@ -27,7 +27,11 @@ export const HIERARCHY = {
     'test-agent', 'static-analyst', 'compress', 'evil-twin',
     'git-scout', 'git-rebaser', 'git-conflict-thinker', 'git-integrator',
     'basher', 'harden', 'distill', 'harvest', 'kontext', 'reason',
-    'synthesize', 'file-picker', 'export-mapper', 'function-mapper'],
+    'synthesize', 'file-picker', 'export-mapper', 'function-mapper',
+    // Reserveplatz: ein einzelner Auftrag, wenn keine Fachrolle passt. Die
+    // Rolle stand vorher nur als Portraet-Reserve in der UI (`cast.js`) und
+    // hatte weder Datei noch Manager; damit war sie ein Name in einer Liste.
+    'runner'],
   // Lillith schickt gefundene Punkte zurueck. Sie ist eine eigene Ebene, weil
   // sie delegieren muss und `MANAGER_ROLES` genau das steuert: Werkzeugmenge,
   // Dispatch-Pruefung und Handoff lesen dieselbe Menge. Kinder sind bewusst
