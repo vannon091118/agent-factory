@@ -1,5 +1,11 @@
 # Audit — Agenten-Assets (Phase 1: Paket + Vorschau)
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: **08.12.2026**. Scope des Auftrags: fünf Figuren mit Zustandsbildern,
 Sheets und Animations-Sheets versorgen, SVG-Kleinkram aus der UI entfernen, alles
 vor der Produktionsverdrahtung in einer Vorschau zeigen.

@@ -53,12 +53,25 @@ function ServicePlate({ x, y, kind, label, detail, title }) {
   // schneidet der Arenarand sie an — sichtbar als halbe Zeile am oberen Rand.
   // Und ohne echte Koordinaten landen sie bei 0,0: `DAEMON`/`PROVIDER` tragen
   // dx/dy bzw. px/py, nicht x/y.
-  const left = Math.min(94, Math.max(6, (Number(x) / W) * 100))
-  const top = Math.min(86, Math.max(14, (Number(y) / H) * 100))
+  //
+  // Die Klammer allein reicht nicht: die Plakette ist zentriert und etwa 60 px
+  // breit. Bei 900 px sind das 18 % der 334-px-Arena, also lief sie bei 86 %
+  // rechts 4 % heraus (gemessen: `.pn-arena` 347 px Inhalt in 334 px). Am Rand
+  // wird deshalb mit der Kante statt mit der Mitte verankert.
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+  const cx = clamp((Number(x) / W) * 100, 0, 100)
+  const cy = clamp((Number(y) / H) * 100, 0, 100)
+  const alignX = cx > 78 ? 'right' : cx < 22 ? 'left' : 'center'
+  const alignY = cy > 74 ? 'bottom' : cy < 26 ? 'top' : 'center'
+  const place = {}
+  if (alignX === 'right') place.right = `${100 - cx}%`
+  else place.left = `${cx}%`
+  if (alignY === 'bottom') place.bottom = `${100 - cy}%`
+  else place.top = `${cy}%`
   return (
     <div
-      className={'pn-service is-' + kind}
-      style={{ left: `${left}%`, top: `${top}%` }}
+      className={'pn-service is-' + kind + ' is-x-' + alignX + ' is-y-' + alignY}
+      style={place}
       aria-label={title ? `${label}: ${detail} (${title})` : `${label}: ${detail}`}
       title={title || undefined}
     >
@@ -206,9 +219,13 @@ export function SwarmStage({ store, stageBridge }) {
         }) : null}
       </svg>
 
+      {/* Die Plakette ist 104 px breit und sitzt bei 5,47 % der Breite. Auf
+          einer 358-px-Arena ragt sie ohne Klammer links heraus (gemessen:
+          17 px bei 74 px Breite). Die Klammer haelt sie mit ihrer halben
+          Breite im Bild. */}
       <div
         className="pn-owner"
-        style={{ left: percent(owner.x, W), top: stageTop(owner.y, H) }}
+        style={{ left: `clamp(52px, ${percent(owner.x, W)}, calc(100% - 52px))`, top: stageTop(owner.y, H) }}
       >
         <span className="pn-owner-face" aria-hidden="true">
           <img src={identity('orchestrator').portrait} alt="" draggable="false" />

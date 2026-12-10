@@ -1,5 +1,11 @@
 # Skill-Audit 01 — Echtheit, EP-Mechanik, Wirkung, Fusion, Autonomie
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Read-only Research am Arbeitsbaum vom 2026-12-07 (HEAD `c2602d2`). Kein Quellcode
 geändert, kein Live-Modellaufruf, keine Provider-Messung. Alle Aussagen mit
 Pfad:Zeile; Schätzungen sind als Schätzung markiert.

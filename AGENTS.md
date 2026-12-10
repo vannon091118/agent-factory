@@ -10,29 +10,17 @@ Wer einen Review startet, liest die Matrix vor der ersten Bewertung.
 
 | Agent | Einstieg | Hinweis |
 |---|---|---|
-| Buffy | diese Datei | Projektvorgabe; Freebuff lädt sie nicht automatisch |
 | Claude | `CLAUDE.md` | Claude Code liest `CLAUDE.md` automatisch |
 | Codex | diese Datei | `AGENTS.md` ist die Konvention |
 | jeder weitere Agent | diese Datei | gleiche Regeln, keine Ausnahme |
 
-## Review-Rollen im Baum
+## Besetzung und Rollen
 
-Diese Rollen bewerten im Betrieb. Ihre Prompts nennen die Matrix in der ersten
-Zeile nach dem Skillinhalt; `factory/test/prompt-plan.mjs` hält den Prompt-Stand.
+Welche Rolle, Figur und Identität zusammengehören, besitzt
+[`docs/agent-assets/CAST.md`](docs/agent-assets/CAST.md). Die Runtime-Liste steht in
+[`factory/identities.csv`](factory/identities.csv). Diese Datei wiederholt beides nicht.
 
-| Rolle | Figur | Aufgabe |
-|---|---|---|
-| `crosscheck` | Jenova | Gegenprüfung, Spiegel der Aussagen |
-| `evil-twin` | Lillith | Falsifizierung vor der Plan-Abnahme |
-| `gate` | Torwächter | Abnahme gegen den Contract |
-| `red-team` | Schattenassassine | adversarialer Angriff auf Annahmen |
-| `static-analyst` | Runenleserin | statische Analyse und Belegprüfung |
+## Welches Dokument was besitzt
 
-Vollständige Besetzung: [`docs/agent-assets/CAST.md`](docs/agent-assets/CAST.md).
-
-## Pflichtdokumente
-
-1. [`0-REVIEW-VECTOR-MATRIX.md`](0-REVIEW-VECTOR-MATRIX.md) — Bewertung
-2. [`docs/SYSTEMBESCHREIBUNG.md`](docs/SYSTEMBESCHREIBUNG.md) — Mechanik und Tests
-3. [`docs/ARCHITEKTUR.md`](docs/ARCHITEKTUR.md) — Ist-Zustand des Codes
-4. [`docs/DOKU.md`](docs/DOKU.md) — welches Dokument was besitzt
+[`docs/DOKU.md`](docs/DOKU.md) ist die Landkarte: Besitz, Änderungsanlass und Gate
+je Dokument. Sie ist für jeden Agenten die erste Pflichtlektüre nach der Matrix.

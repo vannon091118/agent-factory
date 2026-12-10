@@ -1,5 +1,11 @@
 # Audit Phase 1 — Gewichtssystem, Editor-Schnitt
 
+> **Historisch, Stand 2026-12-07, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: 2026-12-06. Sechs parallele Research-Agenten (Routing, Kontext,
 Skills/Prompts, Typografie/UI, Vektor-Retrieval, Eskalation) haben den
 Bestand gelesen; dieser Audit bewertet den daraus gebauten Schnitt, nicht die

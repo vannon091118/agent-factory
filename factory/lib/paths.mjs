@@ -43,6 +43,11 @@ export const WRITE_PROTECTED_PATHS = Object.freeze([
   'factory/lib/domain/hierarchy.mjs',
   'factory/lib/hooks.mjs',
   'factory/lib/llm.mjs',
+  // Die Missionslogik ist die Abbruchbedingung des Laufs: Gate, Stufen und
+  // Plan entscheiden, wann ein Job stoppt. Wer sie umschreibt, hebt die
+  // Grenze auf, die ihn prueft — dieselbe Regel wie bei `factory/lib/tools`.
+  'factory/lib/mission.mjs',
+  'factory/lib/mission',
   'factory/lib/orchestrator.mjs',
   'factory/lib/paths.mjs',
   'factory/lib/release-service.mjs',
@@ -51,6 +56,10 @@ export const WRITE_PROTECTED_PATHS = Object.freeze([
   // Die Werkzeugdefinitionen sind die Faehigkeitsgrenze selbst: wer sie
   // umschreibt, kann Rollen Werkzeuge geben, die der Guard nicht kennt.
   'factory/lib/tools',
+  // Die Gewichtung rechnet die Skalen, nach denen Rollen und Notizen bewertet
+  // werden. Ein Job mit Schreibrecht darf seine eigene Bewertung nicht
+  // umdefinieren.
+  'factory/lib/weighting.mjs',
   'factory/roles',
   'factory/server.mjs',
   'skill',

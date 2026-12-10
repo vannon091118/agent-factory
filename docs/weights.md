@@ -5,8 +5,9 @@ Testausgabe und keine Codezeile; es sagt, welche Zahl was bedeutet, wie man
 sieht, dass eine Änderung geholfen hat, und was ausdrücklich nicht gewichtet
 ist.
 
-Stand: 2026-12-07. Weicht dieser Stand vom Code ab, ist der Code die Wahrheit
-und dieses Dokument der Fehler.
+Stand: 2026-12-10, geprüft gegen den Baum auf `main` @ `0.0.13` (`cb495df`).
+Weicht dieser Stand vom Code ab, ist der Code die Wahrheit und dieses Dokument
+der Fehler.
 
 ## P0 — Vision
 
@@ -35,7 +36,7 @@ Zahlenzoo mit getrennten Käfigen.
 | `pool` | Präferenz | 0–10 | 1 | `provider_models.weight` | `preferenceBonus()` |
 | `note` | Vertrauen | 0–1 | 0.5 | `session_notes.weight` | `noteScore()` |
 | `promptTier` | Budgetanteil | 0–1 | 0 | `promptPlan()` | `promptPlan()` |
-| `typography` | Schnittstufe | 400–600 | 400 | `theme.css` | `--fw-1..3` |
+| `typography` | Schnittstufe | 400–600 | 400 | `theme-base.css` | `--fw-1..3` |
 
 Die Registry steht in `factory/lib/weighting.mjs` (`WEIGHT_SCALES`). Wer eine
 neue Gewichtung einführt, trägt sie dort ein; ohne Eintrag existiert sie für
@@ -128,8 +129,8 @@ Schwellen stehen in `ESCALATION` und werden von `escalationLevel()` gelesen:
 - `weight_history` (SQLite): jede echte Präferenzänderung wird append-only
   protokolliert. Ohne diese Zeitreihe gäbe es kein Vorher/Nachher.
 - Session-Digest nutzt `noteScore` und meldet `droppedHigh`.
-- Pool-Gewicht in der UI ehrlich beschriftet; `/ui/weights.js` liefert
-  dieselbe Definition in den Browser, keine Kopie.
+- Pool-Gewicht in der UI ehrlich beschriftet (`5 · +0.12`, `1 · neutral`,
+  `0 · aus`) und aus derselben Antwort gelesen, die auch der Router sieht.
 - Typografie: drei Schnitt-Tokens (`--fw-1..3`), `<b>`-Regeln vereinheitlicht,
   Kontrast von `#5f615c`/`#6d6f68` auf `--dim` angehoben.
 - Prompt-Verträge korrigiert: Atomizer-Platzhalter wurde literal injiziert,
@@ -141,27 +142,21 @@ Schwellen stehen in `ESCALATION` und werden von `escalationLevel()` gelesen:
 ```bash
 npm run test:weights      # 41 deterministische Prüfungen
 npm run test:sessions     # Digest-Rang und Budget
-npm run test:models:ui    # ehrliches Label im Drawer
+npm run test:pool-ui      # ehrliches Label im Modelle-Drawer
 npm run test:routing      # unveränderte Rangfolge
 npm run weights:report    # echter Report auf der lokalen DB
 npm run benchmark:weights -- --yes   # drei serielle Proben, echter Provider
 ```
 
-Der volle `npm test` läuft am 06.12.2026 mit dem parallelen Runner (4 Worker).
-Den aktuellen Stand (Wandzeit, Totals, Gate, Rotation) nennt der
+Den letzten Messstand (Wandzeit, Totals, Gate, Rotation) nennt der
 [Messblock](audits/testkette/runner-messung.md), maschinenlesbar in
-[`metrics.json`](audits/testkette/metrics.json). Die 214 s des seriellen Laufs
-sind die historische Baseline. Der Gate-String dieses Messstands lautet
-`fail: mission, mission.release_ready, mission.release_evidence`. Die damals
-genannte Ursache „kein Git-Remote" ist überholt: ohne Remote wird der Push als
-`skipped` verbucht, statt die Mission zu blockieren
-(`factory/lib/release-service.mjs:302`: „Kein Git-Remote konfiguriert; lokal
-abgeschlossen"). Ein Lauf mit echtem GitHub-Remote bleibt unbelegt; `gh` und
-Chromium fehlen in dieser Umgebung und bleiben geprobte Umgebungslücken.
-Der frühere 429-Verdacht war eine veraltete Testannahme (siehe
-`MILESTONES.md`). Gesamtzahlen stehen nur im Messblock; der Gewichtsteil meldet
-`weights=41/41` (`EXPECTED.weights` in `factory/test/suites.mjs`).
-Messung und Logs: `docs/audits/testkette/runner-messung.md`.
+[`metrics.json`](audits/testkette/metrics.json). Diese Datei ist der Besitzer
+der Testzahlen; dieses Dokument nennt keinen eigenen Gesamtstand und keine
+eigene Gate-Zeile. Die 214 s des seriellen Laufs sind die historische Baseline.
+Der Gewichtsteil meldet `weights=41/41` (`EXPECTED.weights` in
+`factory/test/suites.mjs`). Ein Lauf mit echtem GitHub-Remote bleibt unbelegt:
+`gh` und Chromium fehlen in dieser Umgebung und bleiben geprobte
+Umgebungslücken.
 
 ### Benchmark (echter Lauf, 2026-12-06)
 
@@ -202,8 +197,11 @@ Code. Nachweis: `docs/benchmarks/weights-benchmark.md` und `.json`.
   kaputtes Modell wird nicht für N Minuten gesperrt.
 - **Keine Lese-API für verworfene Notizen.** `droppedHigh` zählt sie, man
   kann sie aber nicht nachladen.
-- **`promptPlan` ist nicht im Rollenaufbau.** Der Report zeigt, was ein
-  Budget kürzen würde; der Prompt wird noch nicht gekürzt.
+- **`promptPlan` ist im Rollenaufbau** — seit PR #26: `planSystemPrompt()`
+  (`factory/lib/weighting.mjs`) gibt den Plan an den Rollenaufbau,
+  `orchestrator.mjs:643` reicht `config.promptBudgetTokens || 0` hinein. Ohne
+  gesetztes Budget kürzt der Plan nichts; die Auswahl greift erst mit
+  `FACTORY_PROMPT_BUDGET_TOKENS`.
 - **Keine Embeddings/Vektorsuche.** `embeddingDimensions` ist deklariert,
   alle Provider-Profile stehen auf `null`. Das ist Roadmap, kein Feature.
 - **Kein visueller Typografie-Nachweis.** In dieser Umgebung fehlt Chromium;
@@ -224,16 +222,14 @@ Code. Nachweis: `docs/benchmarks/weights-benchmark.md` und `.json`.
 Ein PR zum Gewichtssystem ist erst freigabefähig, wenn:
 
 - `npm run test:weights` grün ist und die Zahl in `verify.mjs` stimmt;
-- `test:sessions`, `test:routing` und `test:models:ui` grün sind;
+- `test:sessions`, `test:routing` und `test:pool-ui` grün sind;
 - der Report auf einer echten DB mindestens eine Kennzahl liefert, die vorher
   nicht sichtbar war (Regret, Reject-Rate oder Gewichtswirkung);
 - keine Behauptung „verbessert“ ohne `minSamplesMet: true` im Report steht;
 - die offenen Punkte oben nicht als erledigt verkauft werden.
 
-Der letzte Audit (Research-Phase, sechs Bereiche) vergab 5.35–8.55 von 10.
-Schwächste Kategorie war durchgehend **Messbarkeit** (2.5–3.5). Genau die
-adressiert dieser Schnitt; die Bewertung selbst bleibt Aufgabe des nächsten
-Audits, nicht dieses Dokuments.
+Die Bewertung dieses Schnitts ist Aufgabe eines Audits, nicht dieses Dokuments.
+Hier steht nur, was der Code tut und was er nicht tut.
 
 ## Verbraucher der Kennzahlen (Stand P2)
 

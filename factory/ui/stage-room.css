@@ -75,7 +75,10 @@
   transform: scale(1.05);
 }
 
-.pn-room { position: absolute; inset: 0; z-index: 0; }
+/* `overflow: hidden` haelt die Tiefen-Skalierung des Raum-Bildes
+   (`scale(1.012)`) im Kasten. Ohne sie zaehlte die Arena 2-4 px Ueberlauf
+   (gemessen bei 390, 900 und 1440 px), obwohl das Bild by design 1,2 % blutet. */
+.pn-room { position: absolute; inset: 0; z-index: 0; overflow: hidden; }
 .pn-room-img {
   position: absolute;
   inset: 0;
@@ -110,11 +113,15 @@
 
 .pn-room-props { position: absolute; inset: 0; pointer-events: none; }
 .pn-room-props img { position: absolute; object-fit: contain; opacity: 0.92; }
-.pn-room-props .is-pendant { left: 58%; top: -3%; height: 30%; transform-origin: 50% 0; animation: pn-sway 7.5s ease-in-out infinite; }
-.pn-room-props .is-fern { left: 3%; bottom: -2%; height: 26%; animation: pn-sway 9s ease-in-out infinite reverse; }
+/* Requisiten liegen vollstaendig im Bild. Gemessen bei 390, 900 und 1440 px:
+   Haengelampe top -3,16 %, Farn bottom 102,15 %, Werkzeugkiste bottom 101 %.
+   Die Arena haelt immer 1060/560, also sitzt der Ausschnitt in jedem Breakpoint
+   gleich; nur die Klammer war falsch. */
+.pn-room-props .is-pendant { left: 58%; top: 0.5%; height: 30%; transform-origin: 50% 0; animation: pn-sway 7.5s ease-in-out infinite; }
+.pn-room-props .is-fern { left: 3%; bottom: 0.5%; height: 26%; animation: pn-sway 9s ease-in-out infinite reverse; }
 .pn-room-props .is-papers { left: 68%; bottom: 30%; height: 9%; animation: pn-bob 6s ease-in-out infinite; }
 .pn-room-props .is-mug { left: 75%; bottom: 31%; height: 7%; animation: pn-bob 5s ease-in-out infinite 0.6s; }
-.pn-room-props .is-toolbox { left: 21%; bottom: -1%; height: 13%; }
+.pn-room-props .is-toolbox { left: 21%; bottom: 0.5%; height: 13%; }
 @keyframes pn-sway { 0%, 100% { transform: rotate(-0.7deg); } 50% { transform: rotate(0.9deg); } }
 @keyframes pn-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 
@@ -153,7 +160,13 @@
   border: 1px solid var(--hair);
   border-radius: 12px;
   box-shadow: var(--shadow-panel);
-  width: 74px;
+  /* 74 px reichten fuer "ORCHESTRATOR" in 11 px nicht: die Zeile war 90 px
+     breit und stand 8 px links und rechts ausserhalb der Plakette (gemessen
+     bei 390 und 900 px). 90 px reichten fuer den vollen Text noch nicht —
+     12 Zeichen JetBrains Mono 11 px plus Sperrung brauchen 87 px, der Innen-
+     raum ist Breite minus 14 px Polster. 104 px sind die ehrliche Breite des
+     Wortes, nicht eine Wunschbreite. */
+  width: 104px;
 }
 .pn-owner-face {
   width: 34px; height: 34px;
@@ -163,10 +176,10 @@
   flex: 0 0 auto;
 }
 .pn-owner-face img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pn-owner-copy { display: grid; justify-items: center; gap: 0; min-width: 0; text-align: center; }
-.pn-owner-copy b { font-family: var(--sans); font-size: 10.5px; font-weight: var(--fw-3); letter-spacing: 0.02em; color: var(--paper); line-height: 1.2; }
-.pn-owner-copy i { font-family: var(--mono); font-style: normal; font-size: 8px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
-.pn-owner-copy em { font-family: var(--sans); font-style: italic; font-size: 8.5px; color: var(--muted); line-height: 1.2; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-owner-copy { display: grid; justify-items: center; gap: 0; min-width: 0; max-width: 100%; text-align: center; }
+.pn-owner-copy b { font-family: var(--sans); font-size: var(--fs-data); font-weight: var(--fw-3); letter-spacing: 0.02em; color: var(--paper); line-height: 1.2; }
+.pn-owner-copy i { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); letter-spacing: 0.03em; text-transform: uppercase; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-owner-copy em { font-family: var(--sans); font-style: italic; font-size: var(--fs-label); color: var(--muted); line-height: 1.2; max-width: 64px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .pn-node {
   position: absolute;
@@ -245,9 +258,9 @@
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(6px);
 }
-.pn-plate b { font-family: var(--sans); font-size: 11px; font-weight: var(--fw-3); color: var(--paper); line-height: 1.2; }
-.pn-plate i { font-family: var(--mono); font-style: normal; font-size: 9px; letter-spacing: 0.06em; color: var(--dim); max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pn-word { font-family: var(--mono); font-style: normal; font-size: 8.5px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--dim); }
+.pn-plate b { font-family: var(--sans); font-size: var(--fs-data); font-weight: var(--fw-3); color: var(--paper); line-height: 1.2; }
+.pn-plate i { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--dim); max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-word { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
 .pn-word.is-running { color: var(--signal); }
 .pn-word.is-verifying { color: var(--sky); }
 .pn-word.is-waiting { color: var(--warn); }
@@ -257,6 +270,8 @@
 .pn-service {
   position: absolute;
   z-index: 3;
+  /* Zentriert am Knoten; am Rand haengt die Plakette mit ihrer Kante
+     (`.is-x-right` u.a.), damit sie nicht aus der Arena laeuft. */
   transform: translate(-50%, -50%);
   transition: left 900ms steps(28, end), top 900ms steps(28, end);
   display: grid;
@@ -268,8 +283,24 @@
   border-radius: 10px;
   max-width: 30%;
 }
-.pn-service b { font-family: var(--mono); font-size: 9.5px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--paper); }
-.pn-service i { font-family: var(--mono); font-style: normal; font-size: 9px; color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Zwei Plaketten, ein Eck: Daemon sitzt bei 75,5 %, Provider bei 92 % der
+   Breite — beide auf halber Hoehe. Auf einer engen Buehne ist eine 90-px-
+   Plakette 25 % der Breite; dann deckt die Provider-Plakette die Daemon-
+   Plakette zu (gemessen bei 390/900 px: 3696/3933 px² Ueberdeckung, bei
+   1440 px 0). Die Anker bleiben, die Plaketten ruecken auf engen Buehnen
+   auseinander. `!important` ist hier berechtigt: die Position kommt als
+   Inline-Style aus der Szene, und die ist auf schmalen Arenen zu dicht. */
+@container (max-width: 620px) {
+  .pn-service.is-daemon { top: 26% !important; bottom: auto !important; }
+  .pn-service.is-provider { top: 68% !important; bottom: auto !important; }
+}
+
+.pn-service.is-x-left, .pn-service.is-x-right { transform: translateY(-50%); }
+.pn-service.is-y-top, .pn-service.is-y-bottom { transform: translateX(-50%); }
+.pn-service.is-x-left.is-y-top, .pn-service.is-x-left.is-y-bottom,
+.pn-service.is-x-right.is-y-top, .pn-service.is-x-right.is-y-bottom { transform: none; }
+.pn-service b { font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper); }
+.pn-service i { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pn-service-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); margin: 0 auto 2px; }
 .pn-service.is-provider .pn-service-dot { background: var(--sky); }
 
@@ -279,8 +310,8 @@
   top: 9px;
   z-index: 5;
   font-family: var(--mono);
-  font-size: 9px;
-  letter-spacing: 0.16em;
+  font-size: var(--fs-label);
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--muted);
   background: rgba(16, 10, 6, 0.7);
@@ -302,20 +333,25 @@
 }
 
 /* Enge Buehne: das Namensschild waere ein Stapel aus drei Zeilen ueber einem
-   Gesicht von 30 px. Es erscheint nur fuer die Figur, die man gerade zeigt. */
+   Gesicht von 30 px. Der Name bleibt trotzdem stehen — eine Figur ohne
+   Beschriftung ist ein Bilderrätsel. Zurueck tritt nur das Zustandswort, und
+   das kommt bei Zeiger oder Fokus zurueck.
+   Vorher: bei 900 und 1440 px (Buehne 746 px) war die Plakette 6/6 versteckt,
+   also nur per Hover zu sehen. */
 @container (max-width: 760px) {
-  .pn-plate { display: none; }
+  .pn-plate { padding: 2px 6px 3px; max-width: 132px; }
+  .pn-plate .pn-word { display: none; }
   .pn-node:hover .pn-plate,
   .pn-node.is-hover .pn-plate,
   .pn-node:focus-visible .pn-plate,
   .pn-node.is-focus .pn-plate {
-    display: flex;
-    position: absolute;
-    top: calc(100% + 3px);
-    left: 50%;
-    transform: translateX(-50%);
     z-index: 6;
+    max-width: 160px;
   }
+  .pn-node:hover .pn-plate .pn-word,
+  .pn-node.is-hover .pn-plate .pn-word,
+  .pn-node:focus-visible .pn-plate .pn-word,
+  .pn-node.is-focus .pn-plate .pn-word { display: inline; }
 }
 
 /* Kontext-Dim: ein gezeigter Knoten ist die Ausnahme, nicht die Regel.

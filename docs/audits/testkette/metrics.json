@@ -1,13 +1,13 @@
 {
-  "measuredAt": "2026-12-07",
-  "wallMs": 31755,
-  "nativeExpected": 1564,
-  "pass": 1538,
-  "fail": 3,
-  "notRun": 23,
-  "gate": "pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt)",
+  "measuredAt": "2026-12-10",
+  "wallMs": 31555,
+  "nativeExpected": 548,
+  "pass": 548,
+  "fail": 0,
+  "notRun": 0,
+  "gate": "gate pass (548/548, Exit 0); Docker, Browser und Provider-Tiefenlauf sind nicht Teil des Gates; Rotation 9/9 im Tiefenlauf der Abnahme #98",
   "rotation": "9/9",
   "baselineMs": 214000,
-  "sourceLog": "docs/audits/testkette/merge-verify.log",
-  "sourceTime": "docs/audits/testkette/merge-verify.time"
+  "sourceLog": "docs/metrics/testrun-2026-12-10.log",
+  "sourceTime": "docs/metrics/testrun-2026-12-10.time"
 }

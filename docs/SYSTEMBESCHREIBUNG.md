@@ -25,8 +25,12 @@ Die Standardrechte folgen dem Rollenprofil:
 Es gibt keine allgemeine Shell für Modelljobs. Git-Operationen laufen über den
 separaten Release-Service. Interne Hooks kontrollieren Rollen, Pfade, Symlinks
 und Freigaben; geschützt sind Secrets, Datenbank, State, Git-Metadaten und
-Runtime-Dateien. Ein Modell kann sich keine Rechte durch eine überzeugende
-Prompt-Formulierung verschaffen.
+Runtime-Dateien. Zum Werkzeug-/Freigabekern gehören auch die Missionslogik
+(`lib/mission.mjs`, `lib/mission/` mit Plan, Gate und Abbruch) und die
+Gewichtung (`lib/weighting.mjs`): ein Agent mit Schreibrecht kann sie nicht
+überschreiben, ein Schreibversuch wird mit Pfad und Grund abgewiesen. Ein
+Modell kann sich keine Rechte durch eine überzeugende Prompt-Formulierung
+verschaffen.
 
 ### 2. Patchen ist ein eigener Betreiberpfad
 
@@ -307,14 +311,12 @@ zweites teilt (`PORTRAIT_MARKS` in `factory/ui/cast.js`, Lesefassung
 aus, bleibt das Monogramm sichtbar. Identitätsfarbe und Statusfarbe sind
 getrennte Signale.
 
-Der Raum liegt als eigene HTML-Ebene unter dem Graphen: `studio.js` hängt
-`.studio-room` vor die SVG, Knoten und Kanten stehen darüber. Die Situation
-folgt der lokalen Uhr (Morgen 5–10, Mittag 10–16, Dämmerung 16–20, Nacht 20–5,
-davor Nachtschicht) und kippt auf Sturm, sobald ein Job mit `exit !== 0` in den
-letzten 90 Sekunden endet; dieselbe Uhr und derselbe Lauf ergeben dieselbe
-Bühne. Fehlt `room-<situation>.png` oder antwortet der Server ohne Bildmaße,
-bleiben die drei gezeichneten Wäschen, Fenster, Lampe und Katze sichtbar, und
-die Bühne versucht es nach 60 Sekunden erneut.
+Der Raum ist eine Bildebene der L4-Bühne (`factory/web/ui/stage/RoomStage.jsx`),
+keine zweite HTML-Ebene: der Vanilla-Leitstand mit `studio.js`, `.studio-room`
+und den gezeichneten Wäschen ist gelöscht. Die Pfadwahrheit für Räume,
+Requisiten und Porträts ist `factory/web/ui/assets.js`; die Situationen sind
+Einträge daraus (`deepnight` heißt in der Anzeige „Nachtschicht“). Fehlt ein
+Raumbild, bleibt die Figurenebene sichtbar — ein Ausweichbild gibt es nicht.
 
 Das Board ist als Forum gestaltet. Beiträge tragen Autor, Rollenidentität,
 Kommentare, Pings, Adressaten und Offen-Status; die Etiketten Frage, Antwort und
@@ -547,11 +549,12 @@ Die Testkette trennt schnelle deterministische Gates, ausführliche native
 Prüfungen, Browser-E2E, Docker-Fälle und echte Gewichts-Benchmarks. Ein
 einzelnes grünes Kommando ist kein Beweis für alle Betriebsarten.
 
-**Zeitbudget.** `GATE_BUDGET_MS` ist gemessen, nicht geraten: drei Läufe von
-`npm test` am Integrationsstand `0.0.13` ergaben 81 s, 74 s und 81 s Gate-Zeit
-bei 534/534 PASS (Wandzeit 134 s, 129 s, 133 s). Die Grenze ist der doppelte
-schlechteste Wert, auf das nächste 30-s-Raster gehoben, mindestens 240 s — also
-**240 s**. Die per-Teil-Grenze bleibt 60 s. Ein gerissenes Budget endet als
+**Zeitbudget.** `GATE_BUDGET_MS` steht auf **240 s**
+(`factory/test/suites.mjs:557`) und ist gemessen, nicht geraten: die Grenze ist
+der doppelte schlechteste Gate-Wert, auf das nächste 30-s-Raster gehoben,
+mindestens 240 s. Die Herleitung mit den drei Einzelmessungen steht im
+[`CHANGELOG.md`](../CHANGELOG.md) unter `0.0.13`; den heutigen Gate-Lauf nennt
+die CSV, nicht dieser Absatz. Die per-Teil-Grenze bleibt 60 s. Ein gerissenes Budget endet als
 namentlicher `FAIL` (`GATE fail: testzeit`) und wird nicht mit `--no-verify`
 umgangen: wer die Grenze umgeht, hat keinen Nachweis, sondern eine Ausrede.
 
@@ -707,8 +710,9 @@ nacheinander wiederholen.
 ## Technische Nachträge
 
 Belege für behobene Fehler und bewusst gezogene Grenzen. Die vollständigen
-Auftragsberichte stehen in [`MILESTONES.md`](../MILESTONES.md), die Audits unter
-`docs/audits/`.
+Auftragsberichte stehen in [`MILESTONES.md`](../MILESTONES.md). Die
+Phasen-Audits unter `docs/audits/` sind historische Belege mit Datum, keine
+Pflichtwahrheit; was daraus offen bleibt, steht in `todo.md`.
 
 - **Merge-Fehler 2026-12-08:** fehlender `removeEnvValue`-Import und veraltete
   `closed`-Erwartungen; beide behoben, betroffene Suiten erneut gelaufen.

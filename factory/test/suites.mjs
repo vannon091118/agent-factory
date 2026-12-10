@@ -102,7 +102,7 @@ export const EXPECTED = {
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
-  pathsGuard: 17,
+  pathsGuard: 21,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -232,7 +232,7 @@ export const EXPECTED = {
 // `contractSchema` 10 -> 11 und `identities` 36 -> 41, zusammen +6. Die beiden
 // Aenderungen addieren sich, sie ueberschreiben sich nicht: 2126 + 6 + 20 =
 // 2152. Beide Sollwerte stehen oben in EXPECTED, die Summe ist nachgerechnet.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2152 }
+export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2156 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

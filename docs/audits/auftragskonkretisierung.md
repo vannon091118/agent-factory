@@ -1,5 +1,11 @@
 # Audit: Auftragskonkretisierung und Provider-Pool
 
+> **Historisch, Stand 2026-12-09, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: 2026-12-09. Read-only Analyse. Kein Code geaendert.
 Quellen: Code unter `factory/lib`, Live-DB `factory/data/factory.db` (487 Jobs, 4779 Provider-Calls).
 
