@@ -173,9 +173,12 @@ const reportFixture = {
   },
   usage: { prompt_tokens: 120, completion_tokens: 30 },
 }
-const report = buildJobReport(reportFixture, { tone: 'sachlich', structure: 'chronik', note: 'Kurz an das Team.' })
+const report = buildJobReport(reportFixture, { tone: 'sachlich', note: 'Kurz an das Team.' })
+// Neuer Anspruch: keine Struktur-Auswahl mehr. Eine feste Fassung in der
+// Stimme des Agenten (Lhytaria: knapp), Abschnitte ergebnis/fokus/belege/notiz.
 ok('ui.report_has_tone_and_structure',
-  report.settings.tone === 'knapp' && report.sections.some((section) => section.id === 'auftrag') &&
+  report.settings.tone === 'knapp' && !('structure' in report.settings) &&
+  report.sections.some((section) => section.id === 'ergebnis' || section.id === 'verlauf') &&
   report.sections.some((section) => section.id === 'belege') && report.sections.some((section) => section.id === 'notiz'),
   report.sections.map((section) => section.id).join(','))
 ok('ui.report_has_five_agent_profiles',
@@ -188,10 +191,10 @@ const canonical = { orchestrator: 'Shinon', main: 'Vannon', editor: 'Lhytaria', 
 ok('ui.report_profiles_are_canonical',
   MAIN_REPORT_PROFILES.every((profile) => canonical[profile.id] === profile.name) &&
   MAIN_REPORT_PROFILES.every((profile) => profile.roleTitle && profile.perspective && profile.portraitRole === profile.role) &&
-  MAIN_REPORT_PROFILES.every((profile) => Array.isArray(profile.outputs) && profile.outputs.length >= 3 && Array.isArray(profile.neverSay) && profile.neverSay.length >= 1) &&
+  MAIN_REPORT_PROFILES.every((profile) => profile.image && !profile.outputs && !profile.neverSay) &&
   AGENT_REPORT_PROFILES['legacy-shinon'] === undefined && agentProfileFor('legacy-lhytaria').id === 'editor',
   MAIN_REPORT_PROFILES.map((profile) => `${profile.name}:${profile.roleTitle}:${profile.portraitRole}`).join(' · '))
-const roleReports = ['orchestrator', 'main', 'editor', 'evil-twin', 'crosscheck'].map((role) => buildJobReport({ ...reportFixture, id: 'job-' + role, role }, { structure: 'bulletin' }))
+const roleReports = ['orchestrator', 'main', 'editor', 'evil-twin', 'crosscheck'].map((role) => buildJobReport({ ...reportFixture, id: 'job-' + role, role }))
 ok('ui.report_voice_follows_the_agent',
   roleReports.every((entry) => entry.settings.tone === entry.profile.tone && entry.lead.includes(entry.name)) &&
   report.name === 'Lhytaria' && report.profileId === 'editor' && report.lead.includes('Lhytaria'),
@@ -206,22 +209,45 @@ ok('ui.report_typography_not_technical',
   themeL4.includes('font-family: var(--serif)') &&
   themeL4.includes('.jr-window.is-layout-pruefblatt .jr-hero h2'),
   'Fließtext in Serif/Sans, kein Mono im Bericht')
-const interimReport = buildJobReport({
-  ...reportFixture, id: 'job-interim-test', role: 'main', state: 'running', status: 'running', exit: null,
+const interimFixture = buildJobReport({
+  ...reportFixture, id: 'job-interim-test', role: 'evil-twin', state: 'running', status: 'running', exit: null,
   compression: {
     id: 'compression-test', level: 'agent', levelLabel: 'Agent', method: 'evidence-sieve',
-    beforeBytes: 2400, afterBytes: 900, savedBytes: 1500, reason: 'turn_round',
-    digest: '[KONTEXT VERDICHTET · Agent · evidence-sieve]\n3 ältere Nachrichten zusammengefasst.\nBelege und Entscheidungen:\n- factory/lib/status.mjs:1\n- exit 0',
+    beforeBytes: 2400, afterBytes: 900, savedBytes: 1500, reason: 'turn_round', hasSubstance: true,
+    substanceReasons: ['failed_check'],
+    substanceLines: ['Die Prüfung ist gekippt, weil ein Zugang mit fehlender Berechtigung abgewiesen wurde.'],
+    digest: '[KONTEXT VERDICHTET · Agent · evidence-sieve]\n3 ältere Nachrichten zusammengefasst.\nBelege und Entscheidungen:\n- factory/lib/status.mjs:1',
     evidence: ['factory/lib/status.mjs:1'], summary: 'Der Kontext wurde für die nächste Runde verdichtet.',
   },
-}, { structure: 'chronik' })
+})
+// Neuer Anspruch: kein Bericht an jeder Kompression, keine Zähler/Pfade,
+// Haltung vom Berichterstatter (Lillith verwirft die bequeme Richtung).
 ok('ui.interim_report_at_every_compression',
-  interimReport.kind === 'compression' && interimReport.compressionId === 'compression-test' &&
-  interimReport.sections.some((section) => section.id === 'verlauf' && section.body.includes('\n')) &&
-  interimReport.sections.some((section) => section.id === 'fokus-main') &&
-  interimReport.statusLabel.includes('Zwischenstand') && interimReport.stamp === 'Zwischenstand' &&
-  buildJobReport(interimReport.job, { structure: 'bulletin' }).sections.some((section) => section.id === 'verlauf'),
-  interimReport.sections.map((section) => section.id).join(','))
+  interimFixture.kind === 'compression' && interimFixture.compressionId === 'compression-test' &&
+  interimFixture.hasSubstance === true &&
+  interimFixture.sections.some((section) => section.id === 'verlauf' && section.body.includes('Prüfung ist gekippt')) &&
+  interimFixture.sections.some((section) => section.id === 'fokus-evil-twin') &&
+  interimFixture.stamp === 'Prüfung gekippt' &&
+  !/factory\/|\d+\s*Beleg|Ausgabe:|\d[\d.,]*\s*kB/.test(JSON.stringify(interimFixture.sections)) &&
+  buildJobReport(interimFixture.job).sections.some((section) => section.id === 'verlauf'),
+  interimFixture.sections.map((section) => section.id).join(',') + ' :: ' + interimFixture.lead.slice(0, 80))
+const jenovaInterim = buildJobReport({
+  ...reportFixture, id: 'job-jenova-test', role: 'crosscheck', state: 'running', status: 'running', exit: null,
+  compression: {
+    id: 'compression-jenova', level: 'turn', levelLabel: 'Turn', hasSubstance: true,
+    substanceReasons: ['acceptance'],
+    substanceLines: ['Die Abnahme ist erreicht und durch Belege gedeckt.'],
+    digest: '', evidence: [], summary: '',
+  },
+})
+ok('ui.jenova_voice_doubts_unbacked_claim',
+  jenovaInterim.name === 'Jenova' && jenovaInterim.lead.includes('Zeugenstand') &&
+  jenovaInterim.sections.some((s) => s.id.startsWith('fokus-') && /anzweifeln|nicht belegt/.test(s.body || '')),
+  jenovaInterim.lead.slice(0, 100))
+ok('ui.no_sixth_voice',
+  agentProfileFor('team-lead').id === 'orchestrator' && agentProfileFor('agent').id === 'main' &&
+  agentProfileFor('unbekannt').id === 'main',
+  'Unbekannte Rollen erben eine der fuenf Stimmen, keine Werkstatt-Stimme')
 const vannonBlocked = buildJobReport({
   ...reportFixture, role: 'main', state: 'blocked', status: 'blocked', exit: 1,
   contract: { ...reportFixture.contract, acceptance: '' },
@@ -234,8 +260,14 @@ ok('ui.report_writes_clean_sentences',
   report.lead.slice(0, 90))
 ok('ui.report_normalizes_settings',
   normalizeReportSettings({ tone: 'unbekannt', structure: 'auch-neu', note: '  zu   lang  ' }).tone === 'sachlich' &&
+  !('structure' in normalizeReportSettings({ structure: 'auch-neu' })) &&
   normalizeReportSettings({ note: '  zu   lang  ' }).note === 'zu lang',
-  'Fallback sachlich, Notiz normalisiert')
+  'Fallback sachlich, Struktur ignoriert, Notiz normalisiert')
+ok('ui.report_no_menu_or_palette',
+  !read('factory/web/JobReportPopup.jsx').includes('REPORT_STRUCTURES') &&
+  !read('factory/web/JobReportPopup.jsx').includes('Ausgabe:') &&
+  !read('factory/web/ReportShelf.jsx').includes('bei jeder Verdichtung'),
+  'Kein Struktur-Menue, keine Ausgabe-Palette, kein Verdichtungs-Automatismus')
 
 if (failed) {
   console.log(`UI-Struktur rot: ${failed} von ${checks} FAIL`)

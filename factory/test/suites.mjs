@@ -170,7 +170,7 @@ export const EXPECTED = {
   // Legacy-Team: stabile Identitaet, Modellwechsel, Jobbindung, Retirement-Schutz.
   legacyTeam: 18,
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
-  compression: 16,
+  compression: 18, // +2 Substanzpruefungen (failed_check hat Substanz, ruhige Verdichtung nicht)
   l4Selectors: 12,
   // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
   // Board-/Event-Zeilen, Deckel, TTL und zwei Namensebenen. Kein Browser.
@@ -247,9 +247,11 @@ export const EXPECTED = {
 // 10.12.2026, Fremdpruefung: `reviewIndependence` (11) laeuft im Gate,
 // deshalb Gate 21 -> 22 und nativeSum 2184 -> 2195.
 // 10.12.2026, Buehnen-Dialog: `stageDialog` (31) laeuft im Gate,
-// deshalb Gate 22 -> 23 und nativeSum 2195 -> 2226. `deep` bleibt 84: alle drei
-// neuen Suiten sind Gate-Teile und verschieben keinen Tiefen-Eintrag.
-export const REGISTRY_MIN = { gate: 23, deep: 84, nativeSum: 2226 }
+// deshalb Gate 22 -> 23 und nativeSum 2195 -> 2226.
+// 10.12.2026, Zwischenberichte: `compression` 16 -> 18 (zwei
+// Substanzpruefungen), nativeSum 2226 -> 2228. `deep` bleibt 84: alle neuen
+// Teile liegen im Gate und verschieben keinen Tiefen-Eintrag.
+export const REGISTRY_MIN = { gate: 23, deep: 84, nativeSum: 2228 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
