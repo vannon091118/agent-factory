@@ -74,6 +74,13 @@ factory/test/.job-ledger/
 factory/test/.mission-markers-test/
 factory/test/.mission-orphan-test/
 factory/test/.cancel-ledger/
+factory/test/.auth-read/
+# 10.12.2026 aus einem vollen Tiefenlauf nachgetragen: drei Suiten legen ihre
+# Temp-Wurzel an und raeumen sie nur im Gutfall weg. Gefunden mit
+# `git status --porcelain` direkt nach `node factory/test/verify.mjs --deep`.
+factory/test/.release-lock/
+factory/test/.rpm-window/
+factory/test/.model-pool-api-test/
 
 # Tool- und Design-Archive: kein Quellstand.
 .bolt/
@@ -85,3 +92,17 @@ artifacts/ui-review/guild-src/
 
 # Generierte Audit-Logs: Laufzeit, kein Quellstand.
 docs/audits/testkette/*.log
+# Ausnahme: diese zehn Runner-Logs sind Zitate, kein Abfall. Sie stehen in
+# gate-haertung.md, review-runner.md, runner-messung.md, parallelsicherheit.md
+# und timing.md als Beleg. Eine Ignore-Regel, die getrackte Evidenz fuer
+# Laufzeit erklaert, ist eine zweite Wahrheit — genau die soll dieser Baum
+# nicht haben. Neue Laeufe schreiben weiter unter den ignorierten Namen.
+!docs/audits/testkette/baseline-verify.log
+!docs/audits/testkette/merge-verify.log
+!docs/audits/testkette/mission-fails.log
+!docs/audits/testkette/runner-final.log
+!docs/audits/testkette/runner-sequential.log
+!docs/audits/testkette/runner-gate-parallel.log
+!docs/audits/testkette/runner-gate2-parallel.log
+!docs/audits/testkette/runner-hardened-parallel.log
+!docs/audits/testkette/test-docs-nach-gate.log

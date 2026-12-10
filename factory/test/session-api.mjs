@@ -50,7 +50,7 @@ const stub = http.createServer(async (req, res) => {
             id: 'session-api-1',
             type: 'function',
             function: delegation
-              ? { name: 'dispatch_job', arguments: JSON.stringify({ role: nextRole, task: `Delegation von ${role}: pruefe die Session-API.` }) }
+              ? { name: 'dispatch_job', arguments: JSON.stringify({ role: nextRole, task: `Delegation von ${role}: pruefe die Session-API. role="${nextRole}"`, acceptance: `${nextRole} liefert einen Contract mit Status complete und mindestens einem Evidenz-Eintrag.` }) }
               : { name: 'read_file', arguments: JSON.stringify({ path: 'factory/config.json' }) },
           }],
         },

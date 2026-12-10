@@ -150,6 +150,10 @@ ok('tools.read_file_too_large_names_alternative',
   Boolean(hugeError) && /search_code/.test(String(hugeError.message)),
   hugeError ? hugeError.message : 'kein Fehler geworfen')
 
+// Windows haelt eine offene SQLite-Datei im Baum gesperrt. Erst schliessen,
+// dann den Temp-Baum entfernen; sonst stirbt die Suite nach dem letzten PASS
+// an EBUSY und das Gate sieht 19/20 statt 20/20.
+try { (await import('../lib/db.mjs')).closeDb() } catch {}
 await rm(TMP, { recursive: true, force: true })
 // Der Footer zaehlte vorher ein Literal (14) — eine Pruefung mehr und er log.
 console.log(`PASS  tools (${checks} Pruefungen, ${failed} Fehler)`)
