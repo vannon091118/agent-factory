@@ -149,8 +149,11 @@ export async function fetchProviderModels(body = {}) {
   }
   let payload = null
   try { payload = await response.json() } catch {}
-  const discovered = parseModelPayload(payload)
-  if (!discovered.length) throw bad(`${provider.name}: /models liefert keine Modelle`)
+  const discovered = parseModelPayload(payload, { providerId: provider.id })
+  if (!discovered.length) {
+    if (provider.id === 'agnes') throw bad(`${provider.name}: /models liefert keine Flash-Modelle`)
+    throw bad(`${provider.name}: /models liefert keine Modelle`)
+  }
   // Paginierte Antworten duerfen nicht die nicht gelieferten Seiten als stale
   // abschalten; Template-Modelle sind ohnehin nicht stale-faehig.
   const merged = mergeFetchedModels(provider.id, discovered, {
@@ -167,13 +170,14 @@ export async function fetchProviderModels(body = {}) {
     added: merged.added,
     updated: merged.updated,
     stale: merged.stale,
+    rejected: merged.rejected,
     pool: inPool,
   })
   return {
     ...configView(),
     fetched: {
       provider: provider.id, total: merged.total, added: merged.added, updated: merged.updated,
-      stale: merged.stale, pool: inPool, at: merged.at,
+      stale: merged.stale, rejected: merged.rejected, pool: inPool, at: merged.at,
     },
   }
 }

@@ -14,6 +14,7 @@ import { createHash } from 'node:crypto'
 import { badRequest, conflict } from '../domain/errors.mjs'
 import { declareCapability } from '../model-capabilities.mjs'
 import { activeProviderId, getProvider, providerModel } from '../providers.mjs'
+import { isAgnesFlashModel } from '../model-policy.mjs'
 import { VECTOR_DIMENSIONS } from '../routing-policy.mjs'
 import { assertCatalogApproved, validateCatalog, voteQuestions } from '../intake/question-catalog.mjs'
 
@@ -185,11 +186,19 @@ export function fingerprintFor(pin = {}) {
 }
 
 function makePin({ panel, provider, model, capability, learned }) {
+  const providerId = String(provider || '')
+  const modelId = String(model?.id || model || '')
+  // Ein Pin ist die letzte Tuer vor dem Modellaufruf. Die Regel steht auch
+  // hier, nicht nur im Katalog: ein gemischter Router-Input darf nie als
+  // Non-Flash-Agnes-Pin durchrutschen.
+  if (providerId === 'agnes' && !isAgnesFlashModel(modelId)) {
+    throw invalid('pins', `Agnes nur Flash-Modelle: ${modelId || '(leer)'}`)
+  }
   const pin = {
     role: panel.role,
     lens: panel.lens,
-    provider: String(provider || ''),
-    model: String(model?.id || model || ''),
+    provider: providerId,
+    model: modelId,
     capabilities: declareCapability(capability),
     learned: learnedPrint(learned),
     fingerprint: '',
@@ -220,10 +229,14 @@ export function validatePins(pins) {
     else if (roles.has(role)) errors.push(`Rolle ${role} doppelt`)
     else roles.add(role)
     const model = String(pin.model || '')
+    const provider = String(pin.provider || '')
     if (!model) errors.push(`${role || 'Pin'}: model fehlt`)
     else if (models.has(model)) errors.push(`Modell ${model} doppelt`)
     else models.add(model)
-    if (!String(pin.provider || '')) errors.push(`${role || 'Pin'}: provider fehlt`)
+    if (!provider) errors.push(`${role || 'Pin'}: provider fehlt`)
+    if (provider === 'agnes' && !isAgnesFlashModel(model)) {
+      errors.push(`${role || 'Pin'}: Agnes nur Flash-Modelle, nicht ${model || '(leer)'}`)
+    }
     if (pin.capabilities?.declared !== true) {
       errors.push(`${role || 'Pin'}: capabilities nicht als deklariert markiert`)
     }
@@ -315,7 +328,11 @@ export async function planBattlePins({ catalog, task = null, config = {}, deps =
   for (const panel of BATTLE_PANEL) {
     const selection = chooseRoute({ role: panel.role, task: text, config })
     const routes = selection?.routes || []
-    const route = routes.find((entry) => entry?.model?.id && !used.has(entry.model.id))
+    // Gemischter Input: eine Non-Flash-Agnes-Route wird uebersprungen, nicht
+    // in einen Pin geschrieben. Reicht der Rest nicht fuer fuenf Modelle,
+    // bleibt der harte Fehler.
+    const route = routes.find((entry) => entry?.model?.id && !used.has(entry.model.id) &&
+      !(entry.providerId === 'agnes' && !isAgnesFlashModel(entry.model.id)))
     if (!route) {
       throw conflict(`Kein eigenes Modell fuer ${panel.role}; ${used.size} von ${BATTLE_OF} Modellen belegt`)
     }
