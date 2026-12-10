@@ -172,6 +172,9 @@ export const EXPECTED = {
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
   compression: 16,
   l4Selectors: 12,
+  // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
+  // Board-/Event-Zeilen, Deckel, TTL und zwei Namensebenen. Kein Browser.
+  stageDialog: 31,
   // 08.12.2026: ersetzt die ID-Pruefungen des entfernten Klassikers. Prueft
   // Einstieg, PNG-Manifest, Registry-Vertrag und Shell ohne Panel-Kenntnis.
   uiModules: 35,
@@ -236,15 +239,17 @@ export const EXPECTED = {
 // `safeEnv` (11) und `authRead` (9) in die Registry gehoert haben. Die Summe
 // ist die Summe der EXPECTED-Eintraege ohne docker und empty, nachgerechnet
 // und nicht uebernommen; die Gate-Zahl bleibt 20, die Untergrenze deep 84.
-// 10.12.2026, Merge mit der Tiefenabnahme (#98): deren Nachzaehlung hebt
-// `contractSchema` 10 -> 11 und `identities` 36 -> 41, zusammen +6.
-// 10.12.2026, Modustrennung: die Suite `runtimeMode` ist die 21. Gate-Suite und
-// traegt 28 Pruefungen bei. Nachgerechnet ueber EXPECTED ohne docker und empty
-// (2165 - 9 = 2156) plus 28 = 2184, Gate-Suiten 20 + 1 = 21, deep bleibt 84.
-// 10.12.2026, Fremdpruefung: `reviewIndependence` (11 Checks) laeuft im Gate,
-// deshalb Gate 21 -> 22 und nativeSum 2184 -> 2195. Die Tiefen-Zahl bleibt 84:
-// `deepParts` zaehlt nur Nicht-Gate-Teile plus Rotation und Selbsttest.
-export const REGISTRY_MIN = { gate: 22, deep: 84, nativeSum: 2195 }
+// 10.12.2026, Merge mit der Tiefenabnahme (#98): `contractSchema` 10 -> 11 und
+// `identities` 36 -> 41, zusammen +6.
+// 10.12.2026, Modustrennung: `runtimeMode` ist die 21. Gate-Suite und traegt 28
+// Pruefungen bei. Nachgerechnet ueber EXPECTED ohne docker und empty
+// (2165 - 9 = 2156) plus 28 = 2184.
+// 10.12.2026, Fremdpruefung: `reviewIndependence` (11) laeuft im Gate,
+// deshalb Gate 21 -> 22 und nativeSum 2184 -> 2195.
+// 10.12.2026, Buehnen-Dialog: `stageDialog` (31) laeuft im Gate,
+// deshalb Gate 22 -> 23 und nativeSum 2195 -> 2226. `deep` bleibt 84: alle drei
+// neuen Suiten sind Gate-Teile und verschieben keinen Tiefen-Eintrag.
+export const REGISTRY_MIN = { gate: 23, deep: 84, nativeSum: 2226 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -316,6 +321,9 @@ export const NATIVE_SUITES = [
   { key: 'contractSchema', script: 'contract-schema-strict.mjs', expected: EXPECTED.contractSchema, timeoutMs: 60000, estMs: 60 },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
+  // Buehnen-Dialog: reine Ableitung, kein DOM und kein Timer. Gate, weil die
+  // Dauerformel und die Farbzuordnung sonst nur in einem npm-Skript leben.
+  { key: 'stageDialog', script: 'stage-dialog.mjs', expected: EXPECTED.stageDialog, timeoutMs: 60000, estMs: 80, gate: true },
   // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
   { key: 'projection', script: 'projection.mjs', expected: EXPECTED.projection, timeoutMs: 60000, estMs: 300, gate: true },
   // Performance: Profilentscheidung, reduzierte Dauer, Mal-Guard.

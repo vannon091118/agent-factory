@@ -679,7 +679,9 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   `wireGithub`), `l4-performance.js` liefert die echte Qualitäts-/Puls-Messung.
   `store-selectors.js` hält `shallowEqual` und `computeVisibleWindow` aus dem
   Store heraus, damit der L4-Bundle keine zweite Store-Instanz zieht.
-  `l4-selectors.js` leitet Briefe und Level-Aufstiege rein ab; `test:l4` prüft sie.
+  `l4-selectors.js` leitet Briefe, Level-Aufstiege und den Bühnen-Dialog rein ab
+  (`deriveDialogues`, `readingMs`, `colorForIdentity`); `test:l4` und `test:dialog`
+  prüfen sie.
   `l4-boot.js` benutzt den gemeinsamen `scheduler.js`,
   filtert `event.replay` und haengt die Laufzeitklassen (`stage.timing`,
   `capability.resolved`, `capability.denied`, `handoff.prepared`, `validation`)

@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { shallowEqual } from '/ui/store-selectors.js'
 import { buildScene } from '/ui/l4-scene.js'
 import { identity } from '/ui/characters.js'
-import { assignPortraits } from '/ui/cast.js'
+import { assignPortraits, canonicalRole } from '/ui/cast.js'
 import { H, W } from '/ui/graph-geometry.js'
 import { HEALTH_STATES } from '/ui/swarm-health.js'
 import { SITUATION_META, roomSrc, situationFor, stateCutForPool } from '../assets.js'
@@ -251,6 +251,8 @@ export function SwarmStage({ store, stageBridge }) {
             type="button"
             className={'pn-node' + (dimmed ? ' is-dim' : '') + (focused ? ' is-focus' : '') + (hovered === node.id ? ' is-hover' : '')}
             data-agent={node.id}
+            data-role={node.role}
+            data-cast={canonicalRole(node.role)}
             data-state={state}
             style={{ left: percent(scene.posOf.get(node.id).x, W), top: stageTop(scene.posOf.get(node.id).y, H), '--ring': ident.accent }}
             onClick={() => openAgent(node.id)}
