@@ -2,6 +2,7 @@
 // Haelt exakt eine Zustandswahrheit fuer Topbar, Buehne, Panels, Drawer,
 // Freigaben und SSE-Events (ausschliesslich React-L4-Laufzeit).
 import { api } from '/ui/core.js'
+import { nameFor } from '/ui/cast.js'
 import { buildSelectors } from '/ui/store-selectors-map.js'
 import { normalizeSnapshot, diffSnapshots } from '/ui/l4-projection.js'
 import { deriveTeamSlots } from '/ui/l4-team.js'
@@ -132,6 +133,10 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     stageView: 'swarm',
     recentRoutingEvents: [],
     boardLoaded: false,
+    // `false` heisst: noch keine Antwort war da. Die Oberflaeche zeigt dann
+    // eine Ladeflaeche, nicht die Zahl 0 — eine 0 ist eine Aussage ueber die
+    // Lage, "noch nicht gelesen" ist eine andere.
+    booted: false,
   }
 
   const listeners = new Set()
@@ -228,13 +233,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       if (state.selectedSessionId !== sid) return []
       const messages = (data.messages || []).map((msg) => ({
         id: msg.id,
-        who: msg.role === 'user' ? 'user' : 'kuro',
+        who: msg.role === 'user' ? 'user' : 'orchestrator',
         role: msg.role === 'user' ? 'user' : 'orchestrator',
         body: msg.body,
         text: msg.body,
         createdAt: msg.createdAt,
         time: String(msg.createdAt || '').slice(11, 16) || 'jetzt',
-        authorName: msg.role === 'user' ? 'Du' : 'Kuro',
+        authorName: msg.role === 'user' ? 'Du' : nameFor('orchestrator'),
         lane: msg.meta?.lane || null,
         status: 'sent',
         persisted: true,
@@ -303,6 +308,10 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     boardFetched = false,
   } = {}) => {
     const previousSessionId = state.selectedSessionId
+    // Eine beantwortete Statusabfrage, egal ob leer oder voll, beendet den
+    // Ladezustand. Ein Fehler kommt hier nicht an: `Promise.all` in
+    // `refreshAll` bricht vorher ab, der Ladezustand bleibt stehen.
+    const booted = true
     const sessions = sessionData ? (sessionData.sessions || []) : state.sessions
     const workspaces = workspaceData ? (workspaceData.workspaces || []) : state.workspaces
     const roles = roleData ? (roleData.roles || []) : state.roles
@@ -392,6 +401,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       projectionHints,
       projectionBatchKey,
       rpmHist,
+      booted,
       boardLoaded: state.boardLoaded || boardFetched,
       drawer: nextDrawer,
     })
@@ -1099,7 +1109,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         res = await sendMissionMessage(liveOrch.id, filtered)
       } else {
         // Der Direktkanal ist keine zweite Missionsmaschine: die Eingangsleiter
-        // entscheidet, ob Kuro antwortet, ein kurzer Job laeuft oder eine
+        // entscheidet, ob der Orchestrator antwortet, ein kurzer Job laeuft oder eine
         // Mission startet. Die UI zeigt die Entscheidung nur an. Eine Frage
         // darf auch bei blockierter Mission beantwortet werden; nur Arbeit
         // wuerde einen zweiten Baum starten und wird deshalb abgewiesen.
@@ -1139,8 +1149,8 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       let nextChat = (getState().optimisticChat || []).map((m) => (m.id === optId ? { ...m, status: 'sent', jobId: createdJobId } : m))
       if (res?.lane === 'chat' && res.reply) {
         nextChat = [...nextChat, {
-          id: 'kuro-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-          who: 'kuro',
+          id: 'orchestrator-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+          who: 'orchestrator',
           role: 'orchestrator',
           body: String(res.reply),
           createdAt: new Date().toISOString(),

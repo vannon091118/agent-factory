@@ -1,6 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useStoreSelector } from './useStoreSelector.js'
 import { composeIntakeText, intakeActionHint, primaryActionLabel } from './panel-logic.js'
+import { nameFor } from '/ui/cast.js'
+
+const ORCHESTRATOR_NAME = nameFor('orchestrator')
 import { findLiveOrchestrator } from '/ui/store-selectors.js'
 
 export function DockComposer({ store, onDockMeasure }) {
@@ -60,7 +63,7 @@ export function DockComposer({ store, onDockMeasure }) {
   const liveOrch = isOrch ? findLiveOrchestrator(jobs, selectedSessionId) : null
   const previewLane = intakePreview?.text === previewText ? intakePreview.lane : undefined
   const actionLabel = isOrch ? primaryActionLabel({ lane: previewLane, live: Boolean(liveOrch) }) : 'Einreihen'
-  const laneHint = isOrch ? intakeActionHint(previewLane) : ''
+  const laneHint = isOrch ? intakeActionHint(previewLane, ORCHESTRATOR_NAME) : ''
   const usableWorkspaces = workspaces.filter((w) => w.available)
   const projectSuggestions = [...new Set(sessions.map((s) => String(s.project || '').trim()).filter(Boolean))]
 
@@ -249,7 +252,7 @@ export function DockComposer({ store, onDockMeasure }) {
                 disabled={busy}
                 aria-busy={busy ? 'true' : 'false'}
                 title={isOrch
-                  ? (liveOrch ? 'Sendet eine Nachricht an den laufenden Orchestrator.' : 'Kuro entscheidet: Direktantwort, einzelner Job oder Mission.')
+                  ? (liveOrch ? 'Sendet eine Nachricht an den laufenden Orchestrator.' : `${ORCHESTRATOR_NAME} entscheidet: Direktantwort, einzelner Job oder Mission.`)
                   : 'Reiht einen einzelnen Job ein.'}
               >
                 {actionLabel}
@@ -272,7 +275,7 @@ export function DockComposer({ store, onDockMeasure }) {
                     ? 'Laufende Mission · Sendet an den Orchestrator'
                     : laneHint
                       ? `Nächster Schritt: ${laneHint}`
-                      : 'Neuer Auftrag · Kuro entscheidet über die Lane'}
+                      : `Neuer Auftrag · ${ORCHESTRATOR_NAME} entscheidet über die Lane`}
                 </span>
                 <button
                   className="ghost dock-second-mission"

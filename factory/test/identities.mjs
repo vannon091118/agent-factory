@@ -1,8 +1,9 @@
 // Identitaeten: CSV-Seed, Ton, Status-Dialog, Idle-Satz, Buehnen-Text, Cap und
 // Kompression. Eigene Temp-DB, kein Netz, kein Provider.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'factory-identities-'))
 process.env.FACTORY_DATA_DIR = dir
@@ -16,32 +17,61 @@ const {
   seedIdentities, seedPersonas, updateIdentity,
 } = await import('../lib/identities.mjs')
 const { closeDb, get, run } = await import('../lib/db.mjs')
+const { roleIdentity } = await import('../ui/cast.js')
+const { MISSION_STAGES } = await import('../lib/mission/stages.mjs')
 
 const results = []
 const check = (name, faults, detail = '') => results.push({ name, ok: faults.length === 0, faults, detail })
 const has = (text, needle) => String(text || '').includes(needle)
 
-// 1. Seed aus der kanonischen CSV ------------------------------------------
+// 1. Seed aus der Cast-Quelle, CSV als Spiegel ------------------------------
 const csv = readIdentityCsv()
-check('seed.csv_has_fifteen', csv.length === 15 ? [] : [`csv=${csv.length}`], `${csv.length} Zeilen`)
+check('seed.csv_rows', csv.length === 17 ? [] : [`csv=${csv.length}`], `${csv.length} Zeilen`)
 
 const seeded = seedIdentities()
-const kuro = seeded.find((entry) => entry.role === 'orchestrator')
-check('seed.kuro', kuro && kuro.name === 'Kuro' && kuro.tone === 'trocken'
-  ? [] : [`kuro=${JSON.stringify(kuro)}`], kuro ? `${kuro.name}/${kuro.tone}` : 'fehlt')
+const shinon = seeded.find((entry) => entry.role === 'orchestrator')
+check('seed.shinon', shinon && shinon.name === 'Shinon' && shinon.tone === 'trocken'
+  ? [] : [`shinon=${JSON.stringify(shinon)}`], shinon ? `${shinon.name}/${shinon.tone}` : 'fehlt')
 check('seed.all_named', seeded.every((entry) => entry.name && entry.tone)
   ? [] : seeded.filter((entry) => !entry.name || !entry.tone).map((entry) => entry.role))
 
+// 1a. Eine Person, ein Name: die Alias-Rolle erbt den Namen der Kernrolle.
+const twin = roleIdentity('evil-twin')
+const twinAlias = roleIdentity('legacy-lillith')
+check('seed.one_name_per_person',
+  twin.name === 'Lillith' && twinAlias.name === twin.name &&
+  identityFor('evil-twin')?.name === twin.name && identityFor('legacy-lillith')?.name === twin.name
+    ? [] : [JSON.stringify({ twin, twinAlias })],
+  'evil-twin und legacy-lillith, ein Name')
+
+// Der Name ist ueberall `Lillith`. Ein einzelnes l ist ein Tippfehler, kein
+// zweiter Charakter; der Scan laeuft ueber den Quellbaum, nicht ueber Prosa.
+const typoFiles = []
+const walkSources = (root) => {
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const full = path.join(root, entry.name)
+    if (entry.isDirectory()) walkSources(full)
+    else if (/\.(mjs|js|json|csv)$/.test(entry.name) && /\bLilith\b/.test(readFileSync(full, 'utf8'))) typoFiles.push(full)
+  }
+}
+walkSources(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib'))
+check('seed.name_spelled_lillith', typoFiles.length === 0 ? [] : typoFiles, typoFiles.join(', '))
+check('seed.stage_title_named_lillith',
+  MISSION_STAGES.find((stage) => stage.id === 'plan-review')?.title.includes('Lillith')
+    ? [] : [MISSION_STAGES.find((stage) => stage.id === 'plan-review')?.title || 'fehlt'])
+
 // 1b. Persona-Schicht (P9): Existenz ist keine Arbeitserlaubnis -------------
 const personas = seedPersonas()
-const shinon = personaById('shinon')
+// Der Auto-Merge hat hier eine zweite `shinon`-Konstante erzeugt (Identitaets-
+// zeile oben, Persona hier). Eigener Name, damit die Datei ueberhaupt parst.
+const shinonPersona = personaById('shinon')
 check('persona.seeded',
-  CAST_PERSONAS.length === 1 && personas.length === 1 && shinon?.name === 'Shinon' &&
-  shinon?.role === 'orchestrator' && shinon?.active === true &&
-  identityFor('orchestrator')?.name === 'Kuro' &&
+  CAST_PERSONAS.length === 1 && personas.length === 1 && shinonPersona?.name === 'Shinon' &&
+  shinonPersona?.role === 'orchestrator' && shinonPersona?.active === true &&
+  identityFor('orchestrator')?.name === 'Shinon' &&
   identityFor('orchestrator')?.persona?.name === 'Shinon'
-    ? [] : [JSON.stringify({ personas, shinon, identity: identityFor('orchestrator') })],
-  'eine Figur, Name Shinon; Rolle bleibt Kuro')
+    ? [] : [JSON.stringify({ personas, shinonPersona, identity: identityFor('orchestrator') })],
+  'eine Figur, Name Shinon; kein zweiter Name')
 check('persona.no_default_permit',
   canPersonaWork('shinon', 'orchestrator').reason === 'no_permit'
     ? [] : [JSON.stringify(canPersonaWork('shinon', 'orchestrator'))],
@@ -115,12 +145,12 @@ try {
 check('persona.orphan_skill_guard', orphanRejected ? [] : ['Orphan-Skill wurde akzeptiert'])
 
 // 2. Ton formt den Dialog, die Daten bleiben ------------------------------
-const dry = composeStatus({ name: 'Kuro', tone: 'trocken', result: 'die Tests sind gruen', followUp: 'den Push freigeben' })
-const warm = composeStatus({ name: 'Yui', tone: 'handwerklich', result: 'die Tests sind gruen', followUp: 'den Push freigeben' })
-check('status.content', has(dry, 'Kuro') && has(dry, 'die Tests sind gruen') && has(dry, 'den Push freigeben') ? [] : [dry])
+const dry = composeStatus({ name: 'Shinon', tone: 'trocken', result: 'die Tests sind gruen', followUp: 'den Push freigeben' })
+const warm = composeStatus({ name: 'Lhytaria', tone: 'bestimmt', result: 'die Tests sind gruen', followUp: 'den Push freigeben' })
+check('status.content', has(dry, 'Shinon') && has(dry, 'die Tests sind gruen') && has(dry, 'den Push freigeben') ? [] : [dry])
 check('status.tone_differs', dry !== warm ? [] : ['beide Toene liefern denselben Satz'])
-const noFollow = composeStatus({ name: 'Nao', tone: 'spoettisch', result: 'der Pool ist leer' })
-check('status.no_followup', has(noFollow, 'Nao') && has(noFollow, 'der Pool ist leer') ? [] : [noFollow])
+const noFollow = composeStatus({ name: 'Jenova', tone: 'trocken', result: 'der Pool ist leer' })
+check('status.no_followup', has(noFollow, 'Jenova') && has(noFollow, 'der Pool ist leer') ? [] : [noFollow])
 
 // 3. Idle-Satz und Buehnen-Text --------------------------------------------
 const idle = composeIdle({ name: 'Sora', tone: 'neugierig' })
@@ -133,11 +163,11 @@ const turn = recordTurnIdentity({
   role: 'editor',
   result: 'die Tests sind gruen',
   followUp: 'den Push freigeben',
-  stageText: 'Yui legt den Meissel an und tritt zurueck.',
+  stageText: 'Lhytaria legt den Meissel an und tritt zurueck.',
   jobId: 'job-test-1',
 })
-check('turn.composed', turn && has(turn.status, 'Yui') && has(turn.status, 'die Tests sind gruen') ? [] : [JSON.stringify(turn)])
-check('turn.stage_from_contract', turn?.stage === 'Yui legt den Meissel an und tritt zurueck.' ? [] : [turn?.stage])
+check('turn.composed', turn && has(turn.status, 'Lhytaria') && has(turn.status, 'die Tests sind gruen') ? [] : [JSON.stringify(turn)])
+check('turn.stage_from_contract', turn?.stage === 'Lhytaria legt den Meissel an und tritt zurueck.' ? [] : [turn?.stage])
 const editorPool = identityPool('editor')
 check('turn.pool_has_three', ['status', 'idle', 'stage'].every((kind) => editorPool.some((line) => line.kind === kind))
   ? [] : editorPool.map((line) => line.kind))
@@ -147,7 +177,7 @@ recordTurnIdentity({
   role: 'editor',
   result: 'die Tests sind gruen',
   followUp: 'den Push freigeben',
-  stageText: 'Yui legt den Meissel an und tritt zurueck.',
+  stageText: 'Lhytaria legt den Meissel an und tritt zurueck.',
   jobId: 'job-test-2',
 })
 const afterRepeat = identityPool('editor').length
@@ -155,7 +185,7 @@ check('turn.dedupe', afterRepeat === editorPool.length ? [] : [`vorher=${editorP
 
 // 6. Cap 100 und deterministische Kompression ------------------------------
 for (let i = 0; i < 130; i += 1) {
-  recordLine({ role: 'editor', kind: 'stage', text: `Yui testet die Variante ${i} mit einem eigenen Satz.`, tone: 'handwerklich' })
+  recordLine({ role: 'editor', kind: 'stage', text: `Lhytaria testet die Variante ${i} mit einem eigenen Satz.`, tone: 'bestimmt' })
 }
 const beforeCompress = identityPool('editor').length
 check('pool.cap', beforeCompress <= POOL_CAP ? [] : [`pool=${beforeCompress}`], `${beforeCompress} Zeilen`)
@@ -168,28 +198,34 @@ check('pool.after_compress', identityPool('editor').length <= POOL_CAP ? [] : ['
 const exportFile = path.join(dir, 'agent-identities.csv')
 check('csv.export_exists', existsSync(exportFile) ? [] : [exportFile])
 const exported = existsSync(exportFile) ? readFileSync(exportFile, 'utf8') : ''
-check('csv.export_content', has(exported, 'Kuro') && has(exported, 'orchestrator') ? [] : [exported.slice(0, 80)])
+check('csv.export_content', has(exported, 'Shinon') && has(exported, 'orchestrator') ? [] : [exported.slice(0, 80)])
 check('csv.header', exported.startsWith('role,name,tone,idle_line,stage_text') ? [] : [exported.slice(0, 40)])
 
 // 8. Outjob-Parsing und Anwendung -----------------------------------------
-const parsed = parseIdentityOutjobResponse('```json\n{"lines":[{"kind":"status","text":"Hey, ich bin Yui."},{"kind":"idle","text":"Die Bank ist frei."},{"kind":"stage","text":"Yui tritt vor."}]}\n```')
+const parsed = parseIdentityOutjobResponse('```json\n{"lines":[{"kind":"status","text":"Hey, ich bin Lhytaria."},{"kind":"idle","text":"Die Bank ist frei."},{"kind":"stage","text":"Lhytaria tritt vor."}]}\n```')
 check('outjob.parse', parsed.length === 3 && parsed[0].kind === 'status' ? [] : [JSON.stringify(parsed)])
 let parseFailed = false
 try { parseIdentityOutjobResponse('kein json') } catch { parseFailed = true }
 check('outjob.parse_rejects', parseFailed ? [] : ['kaputtes JSON akzeptiert'])
-const applied = applyIdentityOutjob('editor', '{"lines":[{"kind":"status","text":"Hey, ich bin Yui."},{"kind":"idle","text":"Die Bank ist frei."},{"kind":"stage","text":"Yui tritt vor."}]}')
+const applied = applyIdentityOutjob('editor', '{"lines":[{"kind":"status","text":"Hey, ich bin Lhytaria."},{"kind":"idle","text":"Die Bank ist frei."},{"kind":"stage","text":"Lhytaria tritt vor."}]}')
 check('outjob.apply', applied.lines === 3 && identityPool('editor').length === 3 ? [] : [JSON.stringify(applied)])
 
-// 9. Ton-Update landet in Identitaet und CSV ------------------------------
-const updated = updateIdentity('editor', { tone: 'knapp' })
-check('identity.update_tone', updated.tone === 'knapp' ? [] : [updated.tone])
+// 9. Cast-Felder sind gesperrt, Prosa bleibt editierbar --------------------
+let lockedTone = false
+try { updateIdentity('editor', { tone: 'knapp' }) } catch (error) { lockedTone = error.code === 'cast_locked' }
+check('identity.cast_locked_tone', lockedTone ? [] : ['Ton liess sich ueberschreiben'])
+let lockedName = false
+try { updateIdentity('orchestrator', { name: 'Kuro' }) } catch (error) { lockedName = error.code === 'cast_locked' }
+check('identity.cast_locked_name', lockedName ? [] : ['Name liess sich ueberschreiben'])
+const updated = updateIdentity('editor', { idleLine: 'Die Bank ist frei.' })
+check('identity.update_prose', updated.idleLine === 'Die Bank ist frei.' ? [] : [updated.idleLine])
 const afterUpdate = readFileSync(exportFile, 'utf8')
-check('identity.csv_after_update', has(afterUpdate, 'editor,Yui,knapp') ? [] : [afterUpdate.split('\n').find((line) => line.startsWith('editor')) || ''])
+check('identity.csv_after_update', has(afterUpdate, 'editor,Lhytaria,bestimmt') ? [] : [afterUpdate.split('\n').find((line) => line.startsWith('editor')) || ''])
 check('identity.unknown_null', identityFor('gibt-es-nicht') === null ? [] : ['unbekannte Rolle liefert eine Zeile'])
 
 // 10. Kein zweiter Zustand: Liste und Einzelzugriff stimmen ----------------
 const list = identitiesList()
-check('identities.list', list.length === 15 ? [] : [`liste=${list.length}`])
+check('identities.list', list.length === 17 ? [] : [`liste=${list.length}`])
 
 const failed = results.filter((entry) => !entry.ok)
 for (const entry of results) {

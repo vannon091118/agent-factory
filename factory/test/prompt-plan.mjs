@@ -22,15 +22,7 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // Skillinhalt den Bewertungsmassstab `0-REVIEW-VECTOR-MATRIX.md`. Geaendert hat
 // sich der Rollentext, nicht die Mechanik: `prompt.unbudgeted_identical` bleibt
 // fuer jede Rolle scharf.
-// 2026-12-10: der eingetragene Hash `e9efe9b7…` war NIE der Hash des
-// 39-Rollen-Stands. Gemessen liefert derselbe Baum auf `0bc8858` (vor dem
-// Merge) und auf `2699166` (nach dem Merge) `7a6c4bd5…`; die Zahl wurde also
-// nicht durch den Merge falsch, sie war es vorher schon. Der Grund, warum das
-// niemandem auffiel: die Suite hing in keinem Gate. `prompt.unbudgeted_identical`
-// war in beiden Laeufen fuer alle 39 Rollen gruen — die Mechanik trug, nur die
-// Schaetzung oben nicht. Der Wert ist jetzt der gemessene; wer Rollentexte
-// aendert, zieht ihn im selben Commit nach und schreibt hier, welche Rolle.
-const BASELINE_SHA256 = '7a6c4bd5aa11208404e512cfe1c4dec89444e0b0850d7c918b4cf19c3f796bb6'
+const BASELINE_SHA256 = 'e9efe9b7c46265b1e3594f03e4e80a20758f74822f315a632855d6f9a31c3236'
 const BASELINE_ROLES = 39
 const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
 const ROOT = '/tmp/ws'

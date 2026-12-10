@@ -39,8 +39,8 @@
   --r-input: 10px;
   --r-pill: 999px;
 
-  --pad: 12px;
-  --gap: 12px;
+  --pad: 14px;
+  --gap: 14px;
   --dock-h: 150px;
 
   --fw-1: 400;
@@ -50,7 +50,11 @@
   /* Typo-Skala. Sechs Textstufen plus eine SVG-Mikrostufe; jede Groesse im
      Blatt kommt von hier, damit die Hierarchie an einer Stelle steht. */
   --fs-micro: 9.5px;   /* nur SVG: Rollenzeile, Sprechblasen-Kopf */
-  --fs-label: 10px;    /* kleinste HTML-Information: Etikett, Badge, Hinweis */
+  /* Kleinste HTML-Information. 10 px waren gemessen zu klein: bei 390, 900
+     und 1440 px lagen 65-74 sichtbare Textknoten darunter, kleinster Wert
+     8 px (Buehnen- und Gildenplaketten). Die Untergrenze fuer echtes HTML ist
+     jetzt 11 px; darunter bleibt nur SVG-Mikro. */
+  --fs-label: 11px;
   --fs-data: 11px;     /* Datenzeilen, Metadaten, Strom */
   --fs-body: 12.5px;   /* Fliesstext, Eingaben */
   --fs-lead: 15px;     /* Serif-Zwischenschritt, Panel-Untertitel */
@@ -66,7 +70,7 @@
   --num-tabular: tabular-nums;
 
   --rim-warm: inset 0 1px 0 rgba(255, 238, 214, 0.08);
-  --shadow-panel: 0 22px 46px -30px rgba(0, 0, 0, 0.9), var(--rim-warm);
+  --shadow-panel: 0 26px 52px -32px rgba(0, 0, 0, 0.92), 0 2px 0 rgba(255, 238, 214, 0.03), var(--rim-warm);
   --shadow-lift: 0 34px 90px -30px rgba(0, 0, 0, 0.85), var(--rim-warm);
 }
 
@@ -267,6 +271,33 @@ button.primary {
 }
 button.primary:hover { background: #e4ff6d; color: #14180a; }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Ladezustand. Null ist eine Aussage ("es ist nichts da"), Skeleton ist die
+   Wahrheit ("es ist noch nicht gelesen"). Bis der erste Status da ist, tragen
+   Kennzahlen und Missionskopf diese Flaeche statt einer 0. */
+.skel {
+  display: inline-block;
+  width: 1.7em;
+  height: 0.82em;
+  border-radius: 4px;
+  vertical-align: -0.06em;
+  background: linear-gradient(90deg, rgba(246, 240, 231, 0.06), rgba(246, 240, 231, 0.18), rgba(246, 240, 231, 0.06));
+  background-size: 200% 100%;
+  animation: skel-sweep 1.4s linear infinite;
+}
+.skel.is-wide { width: 6.5em; }
+@keyframes skel-sweep {
+  0% { background-position: 120% 0; }
+  100% { background-position: -20% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel { animation: none; }
+}
+
+/* WCAG 2.2 (2.5.8): kein Ziel unter 24 x 24. Die Zeilenknoepfe der Sidebar
+   lagen bei 17 x 14 und 22 x 22 — mit der Maus egal, mit dem Finger nicht. */
+.sb-plus, .sb-act, .stage-view-btn, .sh-filter-reset, .sh-chip, .chip { min-width: 24px; min-height: 24px; }
+.sb-main, summary { min-height: 24px; }
 
 input, select, textarea {
   background: rgba(8, 6, 4, 0.55);
@@ -826,7 +857,7 @@ main {
 }
 .sh-filter-reset {
   padding: 2px 7px;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   border-radius: 5px;
   border: 1px solid var(--hair);
   background: rgba(246, 232, 210, 0.08);
@@ -940,6 +971,16 @@ main {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Die Live-Aktivitaet ist ein Satz, kein Etikett: die Karte ist 236 px breit
+   und der Satz 292 px lang (gemessen bei 1440 px). Zwei Zeilen statt
+   Abschneiden, der Tooltip bleibt unveraendert. */
+.la-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
 .la-bars {
   display: flex;
   align-items: flex-end;
@@ -974,11 +1015,12 @@ main {
 .rail-nav {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 5px;
-  padding: 5px;
-  border-radius: 14px;
+  gap: 6px;
+  padding: 6px;
+  border-radius: 15px;
   border: 1px solid var(--hair);
-  background: rgba(20, 13, 9, 0.94);
+  background: rgba(18, 12, 8, 0.92);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 214, 0.05);
   flex: none;
 }
 .rail-tab {
@@ -986,7 +1028,8 @@ main {
   border-radius: 9px;
   background: rgba(34, 23, 16, 0.72);
   color: var(--muted);
-  padding: 7px 10px;
+  position: relative;
+  padding: 8px 10px 10px;
   font-size: var(--fs-data);
   letter-spacing: 0.02em;
   text-transform: none;
@@ -996,13 +1039,25 @@ main {
   text-overflow: ellipsis;
   transition: background 0.22s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.24s ease, transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.rail-tab:hover { color: var(--paper); background: rgba(49, 34, 23, 0.9); transform: translateY(-1px); }
+.rail-tab:hover { color: var(--paper); background: rgba(58, 40, 27, 0.92); border-color: rgba(246, 232, 210, 0.16); transform: translateY(-1px); }
 .rail-tab.on {
-  color: #151808;
-  background: var(--signal);
-  border-color: var(--signal);
+  color: var(--paper);
+  background: linear-gradient(180deg, rgba(246, 240, 231, 0.15), rgba(246, 240, 231, 0.05));
+  border-color: rgba(246, 232, 210, 0.34);
   font-weight: var(--fw-3);
-  box-shadow: 0 6px 18px -6px rgba(215, 255, 63, 0.6);
+  box-shadow: inset 0 1px 0 rgba(255, 238, 214, 0.16), 0 8px 18px -14px #000;
+}
+/* Die Marke traegt die Auswahl, nicht die Flaeche: Limone bleibt fuer Lebendiges. */
+.rail-tab.on::after {
+  content: "";
+  position: absolute;
+  left: 16%;
+  right: 16%;
+  bottom: 3px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--signal);
+  opacity: 0.8;
 }
 .monitor-subnav {
   display: flex;
@@ -1025,9 +1080,10 @@ main {
 }
 .monitor-subtab:hover { color: var(--paper); border-color: var(--hair-strong); }
 .monitor-subtab.on {
-  color: var(--signal);
-  border-color: rgba(215, 255, 63, 0.45);
-  background: rgba(215, 255, 63, 0.12);
+  color: var(--paper);
+  border-color: rgba(246, 232, 210, 0.28);
+  background: rgba(246, 240, 231, 0.07);
+  box-shadow: inset 0 -2px 0 rgba(220, 255, 74, 0.55);
 }
 .rail-pane, .monitor-pane {
   flex: 1;
@@ -1376,36 +1432,36 @@ main {
   border-bottom-color: var(--hair);
 }
 .orch-chat {
-  border-color: rgba(255, 210, 130, 0.24);
+  border-color: var(--hair);
   background:
     radial-gradient(420px 260px at 85% 0%, rgba(255, 210, 130, 0.09), transparent 68%),
     linear-gradient(180deg, rgba(38, 26, 16, 0.95), rgba(19, 13, 8, 0.98));
 }
-.orch-chat::before { background: linear-gradient(90deg, transparent, rgba(255, 227, 145, 0.34), transparent); }
+.orch-chat::before { background: linear-gradient(90deg, transparent, rgba(255, 238, 214, 0.22), transparent); }
 
-.chats { grid-area: chats; border-color: rgba(255, 162, 199, 0.22); }
-.chats::before { background: linear-gradient(90deg, transparent, rgba(255, 162, 199, 0.3), transparent); }
+.chats { grid-area: chats; border-color: var(--hair); }
+.chats::before { background: linear-gradient(90deg, transparent, rgba(255, 238, 214, 0.18), transparent); }
 
-.mission { grid-area: mission; border-color: rgba(199, 163, 255, 0.22); }
-.mission::before { background: linear-gradient(90deg, transparent, rgba(199, 163, 255, 0.32), transparent); }
+.mission { grid-area: mission; border-color: var(--hair); }
+.mission::before { background: linear-gradient(90deg, transparent, rgba(255, 238, 214, 0.18), transparent); }
 
 .ledger { grid-area: ledger; }
-.ledger::before { background: linear-gradient(90deg, transparent, rgba(246, 232, 210, 0.26), transparent); }
+.ledger::before { background: linear-gradient(90deg, transparent, rgba(255, 238, 214, 0.18), transparent); }
 
-.board { grid-area: board; border-color: rgba(110, 247, 200, 0.22); }
-.board::before { background: linear-gradient(90deg, transparent, rgba(110, 247, 200, 0.3), transparent); }
+.board { grid-area: board; border-color: var(--hair); }
+.board::before { background: linear-gradient(90deg, transparent, rgba(255, 238, 214, 0.2), transparent); }
 
 .trace {
   grid-area: trace;
-  border-color: rgba(121, 204, 255, 0.22);
+  border-color: var(--hair);
   background:
-    radial-gradient(420px 240px at 88% 0%, rgba(121, 204, 255, 0.07), transparent 68%),
+    radial-gradient(420px 240px at 88% 0%, rgba(255, 212, 152, 0.06), transparent 68%),
     linear-gradient(180deg, rgba(31, 23, 17, 0.95), rgba(16, 12, 9, 0.98));
 }
-.trace::before { background: linear-gradient(90deg, transparent, rgba(121, 204, 255, 0.32), transparent); }
+.trace::before { background: linear-gradient(90deg, transparent, rgba(255, 238, 214, 0.18), transparent); }
 
-.routes { grid-area: routes; border-color: rgba(255, 178, 135, 0.22); }
-.routes::before { background: linear-gradient(90deg, transparent, rgba(255, 178, 135, 0.3), transparent); }
+.routes { grid-area: routes; border-color: var(--hair); }
+.routes::before { background: linear-gradient(90deg, transparent, rgba(255, 238, 214, 0.18), transparent); }
 
 .phead {
   display: flex; align-items: center; gap: 12px;
@@ -1435,11 +1491,25 @@ main {
   text-decoration: none;
 }
 .phead .hint { margin-left: auto; display: flex; gap: 10px; align-items: center; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Der Missionshinweis ist ein Satz, kein Etikett. Bei 900 px ist er 259 px
+   breit und stand in 207 px: "Revision 1 · Stufe 2/4" war abgeschnitten. Ab
+   900 px darf ein Panelkopf deshalb umbrechen. Die Buehnenleiste bleibt eine
+   Zeile — sie ist ein Werkzeugkasten, kein Fliesstext. */
+@media (min-width: 900px) {
+  .phead { flex-wrap: wrap; row-gap: 4px; }
+  .phead .hint { white-space: normal; overflow-wrap: anywhere; }
+}
 .pact { display: flex; gap: 6px; }
+/* Fuenf Knoepfe sind bei 900 px breiter als die Buehnenspalte. Ohne Umbruch
+   lief "Leistung" unter den Panelrand (gemessen: #p-net 346 px Inhalt in
+   334 px Kasten). */
+@media (max-width: 1240px) {
+  .pact { flex-wrap: wrap; }
+}
 .chips { display: flex; gap: 5px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
-.chip { border: 1px solid var(--hair); background: none; color: var(--dim); padding: 3px 9px; border-radius: 5px; }
-.chip:hover { color: var(--paper); border-color: var(--hair-strong); }
-.chip.on { color: var(--void); background: var(--paper); border-color: var(--paper); }
+.chip { border: 1px solid transparent; background: none; color: var(--dim); padding: 4px 9px; border-radius: 7px; transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease; }
+.chip:hover { color: var(--paper); background: rgba(246, 240, 231, 0.06); border-color: rgba(246, 232, 210, 0.2); }
+.chip.on { color: var(--paper); background: rgba(246, 240, 231, 0.14); border-color: rgba(246, 232, 210, 0.34); box-shadow: inset 0 1px 0 rgba(255, 238, 214, 0.12); }
 
 .label { display: block; margin-bottom: 2px; }
 
@@ -1697,7 +1767,7 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   cursor: pointer;
   transition: background 0.16s ease;
 }
-#jobs .row:hover, #keys .row:hover { background: rgba(239, 233, 222, 0.04); }
+#jobs .row:hover, #keys .row:hover { background: rgba(255, 226, 186, 0.05); }
 #jobs .row:last-child, #keys .row:last-child { border-bottom: 0; }
 #jobs .row .who { display: flex; align-items: center; gap: 7px; min-width: 0; }
 #jobs .row .who .role { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: 0.03em; }
@@ -1728,50 +1798,56 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
+  gap: 9px 10px;
+  padding: 10px 14px 11px;
   border-bottom: 1px solid var(--hair2);
-  background: rgba(16, 11, 8, 0.62);
+  background: linear-gradient(180deg, rgba(24, 16, 11, 0.72), rgba(15, 10, 7, 0.5));
   flex-wrap: wrap;
   flex: none;
 }
 .board-filters {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--hair2);
+  border-radius: 11px;
+  background: rgba(10, 7, 5, 0.34);
   flex-wrap: wrap;
 }
 .board-filters .chip {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 4px 8px;
+  padding: 5px 9px;
   font-size: var(--fs-label);
+  border-radius: 8px;
 }
 .board-chip-n {
   font-variant-numeric: var(--num-tabular);
   opacity: 0.72;
-  font-size: 10px;
+  font-size: var(--fs-label);
 }
 .board-search-wrap {
   position: relative;
-  flex: 1 1 160px;
-  max-width: 240px;
-  min-width: 130px;
+  flex: 1 1 100%;
+  max-width: none;
+  min-width: 0;
 }
 .board-search {
   width: 100%;
-  padding: 5px 24px 5px 9px;
-  border-radius: 6px;
+  padding: 7px 26px 7px 11px;
+  border-radius: 9px;
   border: 1px solid var(--hair);
-  background: rgba(12, 8, 6, 0.78);
+  background: rgba(10, 7, 5, 0.7);
   color: var(--paper);
   font-size: var(--fs-data);
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
 }
 .board-search::placeholder { color: var(--faint); }
 .board-search-clear {
   position: absolute;
-  right: 5px;
+  right: 7px;
   top: 50%;
   transform: translateY(-50%);
   border: 0;
@@ -1792,8 +1868,8 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 14px;
+  gap: 9px;
+  padding: 9px 14px;
   border: 0;
   background: transparent;
   color: var(--dim);
@@ -1819,20 +1895,25 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   text-transform: uppercase;
 }
 .board-status-dots {
-  display: flex;
+  /* Die Rollenpillen waren eine Vorschau, die in der schmalen Spalte mitten
+     im Wort endete. Der Zaehler und der Aufklapp-Pfeil bleiben; die Namen
+     stehen vollstaendig in der aufgeklappten Liste. */
+  display: none;
   align-items: center;
-  gap: 4px;
-  flex-wrap: wrap;
+  gap: 5px;
+  flex-wrap: nowrap;
   flex: 1;
   min-width: 0;
   overflow: hidden;
+  mask-image: linear-gradient(90deg, #000 0 86%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0 86%, transparent 100%);
 }
 .board-role-pill {
-  padding: 1px 6px;
+  padding: 2px 7px;
   border-radius: 4px;
   border: 1px solid var(--hair2);
   background: rgba(239, 233, 222, 0.04);
-  font-size: 10px;
+  font-size: var(--fs-label);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1848,19 +1929,19 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
 }
 .board-status-chevron {
   margin-left: auto;
-  font-size: 9px;
+  font-size: var(--fs-label);
   color: var(--faint);
 }
 .board-status-list {
   border-top: 1px dashed var(--hair2);
-  max-height: 180px;
+  max-height: 220px;
   overflow: auto;
 }
 
 .statusline {
   border-bottom: 1px solid var(--hair2);
   background: rgba(16, 12, 9, 0.55);
-  padding: 7px 14px;
+  padding: 8px 14px;
   font-size: var(--fs-data);
   color: var(--dim);
   display: flex;
@@ -1874,7 +1955,7 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   padding: 1px 5px;
   border-radius: 4px;
   border: 1px solid var(--hair);
-  font-size: 10px;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -1884,32 +1965,37 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
 .thread {
   border: 0;
   border-bottom: 1px solid var(--hair2);
-  border-left: 3px solid transparent;
+  border-left: 2px solid transparent;
   border-radius: 0;
-  background: transparent;
-  padding: 11px 14px 10px 12px;
+  background: linear-gradient(180deg, rgba(246, 236, 222, 0.016), transparent 62%);
+  padding: 12px 16px 11px 15px;
   margin: 0;
   cursor: pointer;
   position: relative;
-  transition: background 0.16s ease, border-color 0.16s ease;
+  transition: background 0.18s ease, border-color 0.18s ease, transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
 }
 .thread.is-frage { border-left-color: rgba(255, 184, 77, 0.72); }
 .thread.is-antwort { border-left-color: rgba(159, 212, 255, 0.72); }
 .thread.is-ergebnis { border-left-color: rgba(215, 255, 63, 0.65); }
 .thread.is-empty { cursor: default; border-left-color: transparent; }
 .thread:last-child { border-bottom: 0; }
-.thread:not(.is-empty):hover { background: rgba(239, 233, 222, 0.045); }
+.thread:not(.is-empty):hover {
+  background: rgba(255, 226, 186, 0.055);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px -28px rgba(0, 0, 0, 0.95), inset 0 1px 0 rgba(255, 238, 214, 0.05);
+  z-index: 1;
+}
 .thread-tag {
   margin-left: auto;
   font: var(--fw-3) var(--fs-label) var(--sans); letter-spacing: 0.1em; text-transform: uppercase;
-  padding: 2px 6px; border: 1px solid rgba(255, 184, 77, 0.28); border-radius: 4px;
+  padding: 3px 7px; border: 1px solid rgba(255, 184, 77, 0.28); border-radius: 5px;
   background: rgba(255, 184, 77, 0.08);
   color: var(--warn);
 }
 .thread-tag.antwort {
-  color: #9fd4ff;
-  border-color: rgba(159, 212, 255, 0.3);
-  background: rgba(159, 212, 255, 0.08);
+  color: #e2d5c2;
+  border-color: rgba(226, 213, 194, 0.3);
+  background: rgba(226, 213, 194, 0.07);
 }
 .thread-tag.ergebnis {
   color: var(--signal);
@@ -1922,8 +2008,8 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   color: var(--paper);
 }
 .thread-foot {
-  display: flex; gap: 8px; align-items: center;
-  margin-top: 8px; padding-top: 6px; border-top: 1px dashed var(--hair2);
+  display: flex; gap: 10px; align-items: center;
+  margin-top: 9px; padding-top: 7px; border-top: 1px solid var(--hair2);
   font-size: var(--fs-label); color: var(--faint); letter-spacing: 0.06em; text-transform: uppercase;
 }
 .thread-foot .open { margin-left: auto; color: var(--warn); }
@@ -1935,8 +2021,8 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
 }
 .thread .who { display: flex; align-items: center; gap: 8px; }
 .thread h3 {
-  margin: 7px 0 4px;
-  font: var(--fw-2) var(--fs-title)/var(--lh-snug) var(--serif);
+  margin: 8px 0 6px;
+  font: var(--fw-2) var(--fs-title)/1.28 var(--serif);
   letter-spacing: 0.005em;
   color: var(--paper);
   display: -webkit-box;
@@ -1947,20 +2033,21 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
 .thread .meta { color: var(--faint); font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; }
 .thread .comment { margin-top: 6px; }
 .thread-latest-comment {
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: rgba(14, 10, 7, 0.56);
-  border: 1px solid rgba(239, 233, 222, 0.08);
+  padding: 8px 11px 8px 12px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, rgba(246, 240, 231, 0.055), rgba(246, 240, 231, 0.03));
+  border: 1px solid rgba(246, 232, 210, 0.08);
+  border-left: 2px solid rgba(255, 214, 160, 0.3);
 }
 .thread-latest-comment .txt {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: var(--fs-data);
-  line-height: 1.4;
+  gap: 4px;
+  font-size: 11.5px;
+  line-height: 1.42;
 }
 .thread-more-replies {
-  font-size: 10px;
+  font-size: var(--fs-label);
   color: var(--faint);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -2012,8 +2099,8 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
 .receipt-strip {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px 12px;
-  margin-top: 7px;
+  gap: 6px 14px;
+  margin-top: 9px;
 }
 .ping {
   display: inline-flex; align-items: center; gap: 5px;
@@ -2066,7 +2153,7 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
 }
-.mission-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-height: 0; overflow: visible; }
+.mission-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-height: 0; flex: none; align-content: start; overflow: visible; }
 .mission-col { display: flex; flex-direction: column; gap: 3px; min-height: 0; padding-top: 6px; border-top: 1px solid var(--hair2); }
 .mission-col:first-child { padding-top: 0; border-top: 0; }
 .mission-stages, .mission-reports { overflow: visible; min-height: 0; }
@@ -3219,7 +3306,7 @@ pre {
   gap: 2px;
 }
 .skill-telem-cell span {
-  font-size: 10px;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--dim);
@@ -3239,7 +3326,7 @@ pre {
   border: 1px solid rgba(255, 184, 77, 0.42);
   background: rgba(255, 184, 77, 0.12);
   color: var(--warn);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   font-weight: var(--fw-2);
   flex: none;
 }
@@ -3417,7 +3504,7 @@ pre {
   background: rgba(56, 189, 248, 0.16);
   color: #7dd3fc;
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: var(--fs-label);
 }
 .skill-trigger-row {
   display: flex;
@@ -3431,7 +3518,7 @@ pre {
   border: 1px solid rgba(239, 233, 222, 0.14);
   background: rgba(255, 255, 255, 0.04);
   color: var(--dim);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
 }
 .skill-card.is-activated {
@@ -3482,7 +3569,7 @@ pre {
   border-radius: 4px;
   background: rgba(168, 85, 247, 0.18);
   color: #e9d5ff;
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
 }
 .ledger-act-tag {
@@ -3491,7 +3578,7 @@ pre {
   border-radius: 4px;
   background: rgba(56, 189, 248, 0.16);
   color: #bae6fd;
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
 }
 .ledger-step-tag {
@@ -3501,7 +3588,7 @@ pre {
   border: 1px solid rgba(239, 233, 222, 0.16);
   background: rgba(239, 233, 222, 0.05);
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
 }
 .ledger-learn-line {
@@ -3539,7 +3626,7 @@ pre {
   border: 1px solid rgba(215, 255, 63, 0.28);
   background: rgba(215, 255, 63, 0.08);
   color: var(--signal);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -3709,7 +3796,7 @@ pre {
   white-space: nowrap;
 }
 .aht-role {
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--dim);
@@ -3719,7 +3806,7 @@ pre {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
+  font-size: var(--fs-label);
   color: var(--muted);
 }
 .aht-health i {
@@ -3736,12 +3823,12 @@ pre {
   border: 1px solid rgba(255, 227, 145, 0.34);
   background: rgba(255, 227, 145, 0.1);
   color: var(--butter);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   font-variant-numeric: var(--num-tabular);
   white-space: nowrap;
 }
 .aht-section-label {
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--signal);
@@ -3783,7 +3870,7 @@ pre {
 }
 .aht-task-item.is-waiting .aht-task-dot { background: var(--warn); }
 .aht-task-phase {
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   color: var(--muted);
   font-variant-numeric: var(--num-tabular);
 }
@@ -3808,10 +3895,10 @@ pre {
   border: 1px solid rgba(121, 204, 255, 0.38);
   background: rgba(121, 204, 255, 0.12);
   color: #bae6fd;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
 }
 .aht-more {
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   color: var(--dim);
   padding-left: 2px;
 }
@@ -3825,14 +3912,14 @@ pre {
   gap: 4px;
 }
 .aht-standby-badge {
-  font-size: 10px;
+  font-size: var(--fs-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--mint);
   font-weight: var(--fw-2);
 }
 .aht-recent {
-  font-size: 10.5px;
+  font-size: var(--fs-label);
   line-height: 1.35;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -3852,7 +3939,7 @@ pre {
   border: 1px solid var(--hair);
   background: rgba(14, 9, 6, 0.6);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
 }
 .aht-pill.is-ping {
   border-color: rgba(255, 190, 85, 0.45);
@@ -3860,7 +3947,7 @@ pre {
 }
 .aht-cta {
   margin-left: auto;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--dim);
@@ -3874,7 +3961,7 @@ pre {
   border: 1px solid rgba(121, 204, 255, 0.35);
   background: rgba(121, 204, 255, 0.11);
   color: var(--sky);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   margin-left: 6px;
@@ -4079,6 +4166,21 @@ pre {
 
 @media (max-width: 1100px) {
   .sr-footer-grid { grid-template-columns: 1fr; }
+  /* Die Kennzahlen duerfen nicht in die Nachbarspalte schreiben: lieber ein
+     eigener Scrollstreifen als ueberlappende Etiketten. */
+  .kpistrip { overflow-x: auto; scrollbar-width: none; }
+  .kpistrip::-webkit-scrollbar { display: none; }
+  .kpistrip .metric { flex: none; }
+}
+
+/* Der Kennzahlenstreifen scrollt, aber ohne Balken sieht ein halbes Wort wie
+   ein Layoutfehler aus ("IN W…" bei 390 px). Der weiche Rand sagt: hier geht
+   es weiter. Nur als Hinweis, kein Inhalt verschwindet still. */
+@media (max-width: 1100px) {
+  .kpistrip {
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 34px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 34px), transparent 100%);
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .sr-edge.is-flow, .sr-edge.is-idle, .studio-cat.breathing, .agent.expr-sleeping, .stage-pane, .rail-pane, .monitor-pane { animation: none !important; }
@@ -4221,7 +4323,7 @@ code {
   gap: 3px;
 }
 .aht-bias-item {
-  font-size: 10px;
+  font-size: var(--fs-label);
   color: #ffd5d2;
 }
 .aht-meta {
@@ -4230,7 +4332,7 @@ code {
   border: 1px solid var(--hair);
   background: rgba(14, 9, 6, 0.6);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
 }
 .aht-skill-tag {
   padding: 1px 6px;
@@ -4238,7 +4340,7 @@ code {
   border: 1px solid rgba(121, 204, 255, 0.34);
   background: rgba(121, 204, 255, 0.12);
   color: #bae6fd;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
 }
 
 .orch-bubble.is-xp-penalty {

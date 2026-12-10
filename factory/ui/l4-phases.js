@@ -1,12 +1,3 @@
-// Fuenf kanonische Jobphasen. Eine Quelle fuer Ledger, Tabelle und Buehne.
-export const JOB_PHASES = Object.freeze([
-  { id: 'queued', label: 'eingereiht', order: 0 },
-  { id: 'running', label: 'laeuft', order: 1 },
-  { id: 'waiting', label: 'wartet', order: 2 },
-  { id: 'verifying', label: 'pruefung', order: 3 },
-  { id: 'terminal', label: 'abgeschlossen', order: 4 },
-])
-
 export function phaseOfJob(job) {
   if (!job || typeof job !== 'object') {
     return { id: 'queued', label: 'eingereiht', order: 0, outcome: 'unknown' }

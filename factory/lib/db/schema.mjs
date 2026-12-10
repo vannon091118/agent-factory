@@ -997,6 +997,33 @@ db.exec(`
     PRIMARY KEY (role, question_key)
   );
   CREATE INDEX IF NOT EXISTS agent_rivalry_bias_role ON agent_rivalry_bias(role, open);
+  -- Forum-Chronik: jeder Post haengt an genau einem Ereignis. event_seq ist
+  -- unique, damit ein Ereignis hoechstens einen Post ergibt; fact_key ist
+  -- unique, damit derselbe Fakt aus einem zweiten Ereignis keinen zweiten Post
+  -- ergibt. Kein Post ohne Ereignisbezug.
+  CREATE TABLE IF NOT EXISTS forum_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_key TEXT NOT NULL UNIQUE,
+    event_seq INTEGER NOT NULL UNIQUE,
+    fact_key TEXT NOT NULL UNIQUE,
+    event_type TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    actor_id TEXT NOT NULL,
+    actor_kind TEXT NOT NULL,
+    actor_name TEXT NOT NULL,
+    actor_role TEXT NOT NULL,
+    tone TEXT NOT NULL DEFAULT '',
+    body TEXT NOT NULL,
+    job_id TEXT,
+    mission_id TEXT,
+    stage TEXT,
+    rival_id TEXT,
+    occurred_at TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    meta TEXT NOT NULL DEFAULT '{}'
+  );
+  CREATE INDEX IF NOT EXISTS forum_posts_order ON forum_posts(occurred_at DESC, id DESC);
+  CREATE INDEX IF NOT EXISTS forum_posts_actor ON forum_posts(actor_id, occurred_at DESC);
 
   -- Kein Orphan-Skill: ein Skill ohne Agent ist kein Lernen, sondern eine
   -- Zeile ohne Besitzer. Der Guard sitzt in der DB, damit auch ein direkter

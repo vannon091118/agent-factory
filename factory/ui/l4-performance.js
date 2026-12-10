@@ -239,20 +239,3 @@ export function renderPerformanceMarkup(snap) {
         '<button class="' + (s.mode === m ? 'primary' : 'ghost') + ' perf-mode" data-mode="' + esc(m) + '" type="button">' + esc(m) + '</button>').join('') +
     '</div></div>'
 }
-
-export function openPerformancePanel(guard, onTierChange) {
-  const paint = () => {
-    $('drawer-title').textContent = 'Leistung & Qualitätsstufen'
-    $('drawer-body').innerHTML = renderPerformanceMarkup(guard.snapshot())
-    $('drawer').classList.add('open')
-    $('drawer').setAttribute('aria-hidden', 'false')
-    $('drawer-body').querySelectorAll('.perf-mode').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        guard.setMode(btn.getAttribute('data-mode'))
-        onTierChange?.(guard.snapshot())
-        paint()
-      })
-    })
-  }
-  paint()
-}

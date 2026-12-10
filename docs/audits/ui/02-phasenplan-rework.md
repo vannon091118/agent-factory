@@ -119,6 +119,29 @@ Dabei fiel ein echter Fehler auf: `diffSnapshots` reichte jeden Snapshot mit
 jetzt alles, was nicht vollständig normalisiert ist.
 `npm test` läuft mit 374/374 grün (113 s).
 
+## P6 — Lebendiger Leitstand, Phase 1 (erledigt 09.12.2026)
+
+**Ziel:** Optik und Interaktion, kein neuer Fließtext. Branch `lebendig/ui`,
+Worktree `../agent-factory-ui`, Basis `edad0dc`; `ui-dist` unangetastet.
+
+- Forum: Karten mit Luft, Notizkarte für die letzte Antwort, Segmentfilter,
+  Suchfeld mit eigener Zeile und Fokusring, Hover mit zwei Schattenebenen.
+- Shell: eine warme Haarlinie statt fünf Fremdakzente; Auswahl über
+  Papierfläche und Limonenmarke statt Limonenvollfläche; Kennzahlen ab 1100 px
+  als Scrollstreifen.
+- Verlauf: gleicher Zeilenrhythmus, gleiche warme Fläche.
+- Bühne: Ebenen-Tiefe 2–8 px mit 700 ms Nachlauf, aus bei `not` und
+  `prefers-reduced-motion`.
+- Mission: `.mission-grid` behält seine Höhe, kein Text liegt mehr übereinander.
+- `BoardPanel`: `itemHeight` von 156 auf die gemessene Obergrenze (252/288)
+  gezogen; variable Kartenhöhen bleiben offen.
+
+**Abnahme:** 0 Clips und 0 Überlappungen bei 1440 px, 1 bekannter Clip bei
+900 px (Missions-Hinweis, vorher schon da); Tiefe bei `full` belegt und bei
+`not` auf 0 gegengeprüft; `npm test` und `npm run test:docs` grün.
+Beleg: [04-phase-1-optik.md](04-phase-1-optik.md). Richtung für Phase 2:
+[03-posts-aus-ereignissen.md](03-posts-aus-ereignissen.md).
+
 ## Nicht Teil dieses Overhauls
 
 - Kein neues Farbsystem, keine neuen Schriften, kein Hell/Dunkel-Umschalter.

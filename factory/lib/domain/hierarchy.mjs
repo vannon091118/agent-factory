@@ -9,7 +9,7 @@
 // Bewusst NICHT enthalten: gate/preflight/publish/harden. Diese Rollen sagen in
 // ihrem Profil "kein Ausfuehrungswerkzeug"; sie brauchen ein externes Protokoll
 // als Eingabe und wuerden im Baum per Definition blocked zurueckgeben.
-// `evil-twin` ist der Falsifizierer (Lilith). Bis Phase 3 stand er in keiner
+// `evil-twin` ist der Falsifizierer (Lillith). Bis Phase 3 stand er in keiner
 // Liste: eine Mission konnte "adversarial pruefen" verlangen, aber kein Manager
 // durfte ihn beauftragen. Er haengt an beiden Ebenen, weil der Plan-Review auf
 // Abteilungs- und auf Teamleiterebene stattfinden kann.
@@ -19,7 +19,7 @@ export const HIERARCHY = {
   'team-lead': ['code-researcher', 'code-searcher', 'editor', 'crosscheck',
     'test-agent', 'static-analyst', 'compress', 'evil-twin',
     'git-scout', 'git-rebaser', 'git-conflict-thinker', 'git-integrator'],
-  // Lilith schickt gefundene Punkte zurueck. Sie ist eine eigene Ebene, weil
+  // Lillith schickt gefundene Punkte zurueck. Sie ist eine eigene Ebene, weil
   // sie delegieren muss und `MANAGER_ROLES` genau das steuert: Werkzeugmenge,
   // Dispatch-Pruefung und Handoff lesen dieselbe Menge. Kinder sind bewusst
   // nur lesende und pruefende Rollen — ein Falsifizierer, der selbst editiert,

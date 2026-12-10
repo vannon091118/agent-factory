@@ -1,5 +1,11 @@
 # PR-Review 60 — „Session-Lebenszyklus, Werkzeugfreigaben und adaptive Reasoning-Stufe“
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Read-only Prüfung am 2026-12-07. Kein Merge, kein Push, kein Commit, kein Review-Kommentar
 auf GitHub. Grundlage: PR-Metadaten, `FETCH_HEAD` des Head-Branches, lokaler Merge-Test,
 Gate-Lauf im PR-Baum **und** auf `main`.

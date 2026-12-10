@@ -1,5 +1,11 @@
 # Kontext-Gewichtung: Notizen, Digest, Kompression, Tokenbudgets
 
+> **Historisch, Stand 2026-12-06, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Phase: Research (read-only), Bereich 02 von 06.
 Repo-Stand: 2026-12-06, Branch `freebuff/c8d34f2db26444a2097a3358`.
 Alle Aussagen mit `file:line`. Was nicht existiert, steht ausdrücklich als **existiert nicht** da.

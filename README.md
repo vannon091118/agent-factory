@@ -25,9 +25,7 @@
 </details>
 
 > [!IMPORTANT]
-> **FACTORY ist eine lokale Laufzeit für koordinierte Agentenarbeit.** Ein Auftrag wird angenommen, zerlegt, delegiert, ausgeführt, geprüft und anhand seiner Ergebnisse bewertet. Werkzeugrechte, Job-Zustände, Contracts, Nachrichten, Routing-Entscheidungen und Evidenz gehören der Runtime, nicht dem Prompt.
->
-> Standardadresse: `http://127.0.0.1:7717` · Persistenz: SQLite · Bedienung: Web-Leitstand, HTTP API und MCP über stdio.
+> **FACTORY ist eine lokale Laufzeit für koordinierte Agentenarbeit.** Ein Auftrag wird angenommen, zerlegt, delegiert, ausgeführt, geprüft und anhand seiner Ergebnisse bewertet.
 >
 > **Review-Agenten lesen zuerst die [Review Vector Matrix](0-REVIEW-VECTOR-MATRIX.md).** Sie ist der verbindliche Bewertungsmaßstab für jedes unabhängige Review. Einstieg für alle Agenten: [AGENTS.md](AGENTS.md).
 >
@@ -35,22 +33,10 @@
 
 ## Die Bühne
 
-Fünf Bilder aus dem laufenden Leitstand, aufgenommen beim letzten Lauf. Keine Attrappen, keine nachträglich eingefügten Zahlen — der Stand der Version `0.0.12`, versioniert unter [docs/screenshots](docs/screenshots/README.md).
+Aufnahmen des Leitstands, versioniert je Version unter [docs/screenshots](docs/screenshots/README.md). Aufnahmeregeln, Herkunft und Reihenfolge der Bilder stehen dort.
 
-![Leitstand mit Bühne, Gilde, laufenden Vorgängen und Aktivität](docs/screenshots/v0.0.12/01-leitstand.png)
-*Der Leitstand am Morgen: Bühne, Gilde und was gerade läuft.*
-
-![Vorgangsliste mit Urteilen je Job](docs/screenshots/v0.0.12/02-vorgaenge.png)
-*Vorgänge mit Urteil — COMPLETE, BLOCKED, INVALID_CONTRACT, PARTIAL.*
-
-![Akte eines Jobs mit Contract, Capabilities und Auftrag](docs/screenshots/v0.0.12/03-akte.png)
-*Die Akte eines Jobs: Contract, Capabilities, Auftrag, Kontext.*
-
-![Routing-Ansicht mit Pfad, Reward und Key-Pools](docs/screenshots/v0.0.12/04-routing.png)
-*Routing: Pfad, Reward, Endpoint und die Pools der Keys.*
-
-![Ereignisstrom mit Zeitstempeln und Typen](docs/screenshots/v0.0.12/05-strom.png)
-*Der Strom: jedes Ereignis mit Zeitstempel und Typ.*
+![Der Leitstand mit Bühne, Cast und Büro](docs/screenshots/v0.0.13/01-leitstand.png)
+*Der Leitstand: Bühne, Cast und Büro in einer Aufnahme.*
 
 ## Sieben Auftritte
 
@@ -66,25 +52,25 @@ Fünf Bilder aus dem laufenden Leitstand, aufgenommen beim letzten Lauf. Keine A
 
 **Auftritt fünf — die Härtung.** *(Der Vorhang geht nicht zu, er geht enger.)* Findings werden bearbeitet und erneut geprüft. Ein Befund, der nur besprochen wurde, ist noch kein Befund.
 
-**Auftritt sechs — die Endabnahme.** *(Alle Belege liegen auf dem Tisch. Der Stempel fehlt noch.)* Contracts, Tests und Evidenz entscheiden über den Missionszustand. Solange Kindjobs laufen oder offene Fehler im Weg stehen, bleibt die Mission offen.
+**Auftritt sechs — die Endabnahme.** *(Alle Belege liegen auf dem Tisch. Der Stempel fehlt noch.)* Der Missionszustand fällt nicht durch Auftrittsluft, sondern durch den Contract.
 
-**Auftritt sieben — die Übergabe.** *(Der Schlüssel wechselt den Besitzer, nicht die Verantwortung.)* Git-Operationen laufen über den separaten Release-Service und brauchen die ausdrückliche Freigabe des Betreibers.
+**Auftritt sieben — die Übergabe.** *(Der Schlüssel wechselt den Besitzer, nicht die Verantwortung.)* Der letzte Schritt bleibt beim Menschen.
 
 Die Delegation darf tiefer oder breiter ausfallen. Die sieben Auftritte beschreiben den Ablauf, keine künstliche Obergrenze für den Jobbaum.
+
+Wie diese Auftritte technisch aussehen — Rechte, Contract-Prüfung, Missionszustand, Release-Pfad — steht in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md).
 
 ## Hausordnung in drei Sätzen
 
 *Drei Regeln, die nicht auf einem Plakat stehen, sondern in der Runtime.*
 
-- **Lesen und Schreiben sind getrennte Rechte.** *(Das Modell fragt. Die Runtime antwortet mit dem Werkzeugkasten.)* Ein Prompt kann um eine Schreibberechtigung bitten; bekommen hat es sie damit noch nicht.
-- **Ein Contract ist eine prüfbare Abschlussbedingung.** *(„Done“ ist ein Wort. Der Contract ist eine Prüfung.)* Rolle, Status, Summary, Evidence und Board-Felder werden geprüft, bevor ein Job als erledigt gilt.
-- **Fehler bleiben Teil der Historie.** *(Ein neuer Versuch ergänzt die Akte; er löscht sie nicht.)* Ein Reparaturjob referenziert den alten Job über `replaces_job_id`.
+Lesen und Schreiben sind getrennte Rechte. Ein Contract ist eine prüfbare Abschlussbedingung. Fehler bleiben Teil der Historie.
 
 Die sechs Regeln im Detail, inklusive Patchen, Kontextbudget und Skill-Lernen, stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#hausordnung).
 
 ## Die Besetzung
 
-Fünf Figuren tragen die Fläche, neun Seed-Identitäten tragen die Arbeit. Die Figuren sind redaktionelle Perspektiven, keine Runtime-IDs: keine Capabilities, keine Jobs, keine Rechte. Was eine Instanz darf, entscheiden Rollenprofil, Capabilities und Job-Hierarchie — wo Figur und Seed dieselbe Rolle teilen, stiftet die Figur das Gesicht und der Seed den Namen im Chat.
+Die Figuren sind redaktionelle Perspektiven, keine Runtime-IDs: keine Capabilities, keine Jobs, keine Rechte. Welche Rolle, welcher Name und welche Identität zusammengehören, steht in [`docs/agent-assets/CAST.md`](docs/agent-assets/CAST.md) und in [`factory/identities.csv`](factory/identities.csv).
 
 <p align="center"><img src="docs/banners/characters/vannon.webp" alt="Vannon, Solo Developer. Menschlicher Betreiber, Richtung und Scope." width="100%"></p>
 
@@ -106,19 +92,17 @@ Fünf Figuren tragen die Fläche, neun Seed-Identitäten tragen die Arbeit. Die 
 
 **Jenova** — die Gegenprobe. Prüft **Belege**, statt der plausibleren der zwei Spuren zu glauben. Sagt: „Zwei Aussagen sind noch kein Beweis. Zeig mir den Lauf.“
 
-Die Laufzeit führt neun eigene Seed-Identitäten: Kuro, Aoi, Ren, Sora, Mio, Yui, Nao, Hana und Rin — jeweils mit Rolle, Ton, Idle-Satz und Stage-Text in [`factory/identities.csv`](factory/identities.csv). Kuro, Yui und Nao teilen ihre Rolle mit Shinon, Lhytaria und Jenova: gleiche Rolle, anderer Name im Chat. Tiefer geht es in [`docs/agent-assets/CAST.md`](docs/agent-assets/CAST.md).
-
 ## Zwischenberichte
 
-Die Sitzung wird voll. Bevor der Kontext reißt, verdichtet die Runtime ihn — und legt statt einer stillen Kürzung einen Bericht auf den Tisch. Kein zweiter Modellaufruf schreibt ihn: Ebene, Methode, Byte-Bilanz, Digest, Evidenz, Laufzeit und die Grenzen des Verdichtens sind die Buchhaltung der Kompression selbst.
+Die Sitzung wird voll. Bevor der Kontext reißt, verdichtet die Runtime ihn — und legt statt einer stillen Kürzung einen Bericht auf den Tisch.
 
-Ein Job-Ende öffnet nichts von allein; der Abschlussbericht wartet im Job-Drawer und im Archiv. Treffen mehrere Kompressionen gleichzeitig ein, wartet die nächste in der Queue. Ein Replay alter Ereignisse öffnet kein Fenster, und die Aushänge bleiben im Büro hängen, auch nach einem Neustart.
+Was der Bericht enthält, wann er öffnet und was er nach einem Neustart noch weiß, steht in der [Architektur](docs/ARCHITEKTUR.md).
 
 ## GitHub und die optionale Git-QA
 
-Der GitHub-Drawer zeigt zuerst nur: ahead, behind, Diffs, Löschungen, letzter Commit, offene PRs. Lesen ist der Anfang, nicht die Erlaubnis. Erst wenn der Betreiber einem Repository vertraut, darf die Pipeline arbeiten — höchstens drei Branches pro Welle in Wegwerf-Worktrees, der Quellbranch bleibt unangetastet.
+Der GitHub-Drawer zeigt zuerst nur: ahead, behind, Diffs, Löschungen, letzter Commit, offene PRs. Lesen ist der Anfang, nicht die Erlaubnis.
 
-Gepusht wird ein neuer Ref `factory/integration/<branch>`, danach ein PR. Vor dem Push liest ein Modell den Plan und antwortet mit einem Urteil; fehlende Route, Zeitüberschreitung oder unlesbares Urteil gelten als Nein. Konflikte werden zur Team-Eskalation, nicht zur geratenen Auflösung. `main` wird nie automatisch gemerged, kein Remote-Branch gelöscht, kein fremder Branch force-gepusht. Der letzte Schritt bleibt beim Menschen. Die Stufen stehen in der [Architektur](docs/ARCHITEKTUR.md#git-qa-und-eskalationsstufen).
+Wie aus Lesen eine Welle wird, wer sie freigibt und wo sie stoppt, steht in der [Architektur](docs/ARCHITEKTUR.md#git-qa-und-eskalationsstufen).
 
 ## FAQ
 
@@ -130,21 +114,21 @@ Weil ein Chat mit einer Rollenbeschreibung noch keine Runtime ist. Er vergisst, 
 
 ### Und woher weiß ich, dass das stimmt?
 
-Aus diesem Text gar nicht, denn Prosa ist kein Beleg. Der Beleg ist der lokale Lauf, die geprüften Architektur-Anker und die Evidenz unter `docs/audits/`. Die Tiefenabnahme ist derzeit nicht grün; was fehlt, steht mit Beleg in [todo.md](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot. „Fertig“ bleibt ein Status, der Beweis ist eine andere Datei.
+Aus diesem Text gar nicht, denn Prosa ist kein Beleg. Der Beleg ist der lokale Lauf, die geprüften Architektur-Anker und die Evidenz unter `docs/audits/`. Was offen ist, steht mit Beleg in [todo.md](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot. „Fertig“ bleibt ein Status, der Beweis ist eine andere Datei.
 
 <p align="center"><img src="docs/banners/beweis.jpg" alt="Ein Roboter-Inspektor prüft gestempelte Papiere mit der Lupe; Beleg statt Behauptung" width="100%"></p>
 
 ### Beim Starten kommt ein Fehler — was mache ich falsch?
 
-Meistens eine der drei langweiligen Sachen: Node ist älter als 24.15, `npm install` fehlt, oder Port 7717 ist schon belegt. Prüfe `node --version`, installiere die Abhängigkeiten und starte den Daemon im Vordergrund, dann steht der Fehler im Log statt in einer leeren Seite. Fehlt ein Provider-Key, startet die Runtime trotzdem — sie kann nur nichts routen. Wenn es danach noch klemmt, lies [todo.md](todo.md) statt diesen Text zum fünfzehnten Mal.
+Meistens eine der langweiligen Sachen: Node zu alt, Abhängigkeiten nicht installiert, Adresse schon belegt. Prüfe die Voraussetzungen und starte im Vordergrund, dann steht der Fehler im Log statt in einer leeren Seite. Fehlt ein Provider-Key, startet die Runtime trotzdem — sie kann nur nichts routen. Die Reihenfolge und alle Flags stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#starten-und-docker). Wenn es danach noch klemmt, lies [todo.md](todo.md) statt diesen Text zum fünfzehnten Mal.
 
 ### Warum gibt es keinen CI-Lauf?
 
-Weil auf dem Konto keine Actions laufen. Ein Workflow, der beim Start scheitert, ist kein Qualitätsmerkmal, sondern eine rote Fläche ohne Aussage. Deshalb gibt es keine Workflow-Datei und keine Behauptung, die eine CI als Beleg ausgibt. Der lokale Lauf ist der Nachweis, und ein grüner Haken auf fremden Servern wäre auch nur ein weiterer Status.
+Weil auf dem Konto keine Actions laufen. Ein Workflow, der beim Start scheitert, ist kein Qualitätsmerkmal, sondern eine rote Fläche ohne Aussage. Deshalb gibt es keine Workflow-Datei und keine Behauptung, die eine CI als Beleg ausgibt. Der lokale Lauf ist der Nachweis. Die Begründung steht in der [Roadmap](docs/ROADMAP.md).
 
 ### Kann ich das im Team betreiben?
 
-Nicht als geteilten Dienst. SQLite und Daemon sind für einen lokalen Betreiber ausgelegt, nicht als Mehrbenutzer-Datenbank. Anmeldung, Mehrbenutzerbetrieb und Hosting liegen ausdrücklich außerhalb des Scopes. Wer das ändern will, braucht einen eigenen Auftrag mit eigenem Datenmodell, nicht einen zweiten Key auf derselben Instanz. Bis dahin gilt: ein Rechner, ein Betreiber, ein Leitstand.
+Nicht als geteilten Dienst. Wer das ändern will, braucht einen eigenen Auftrag mit eigenem Datenmodell und eigener Härtung, nicht einen zweiten Key auf derselben Instanz. Der Scope steht in der [Roadmap](docs/ROADMAP.md); die Grenzen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#grenzen-und-betrieb).
 
 ## Starten
 
@@ -156,7 +140,7 @@ npm install
 npm start
 ```
 
-Der Leitstand ist anschließend unter **http://127.0.0.1:7717** erreichbar. Der Daemon lässt sich auch im Vordergrund starten (`node factory/server.mjs`), der MCP-Server über stdio (`node factory/mcp.mjs`). Docker, Provider-Keys und alle Testkommandos stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#starten-und-docker); Keys gehören in lokale Konfiguration, nie in Git.
+Docker, Provider-Keys, Daemon-Flags und alle Testkommandos stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#starten-und-docker); Keys gehören in lokale Konfiguration, nie in Git.
 
 <p align="center"><img src="docs/banners/05-start.webp" alt="Kapitel 05: Start und Käfig — Vannon sitzt mit Kopfhörern neben der geöffneten Serverluke, warmes Amberlicht, Kabel, Pflanzen und ein schlafender Kater" width="100%"></p>
 
@@ -164,33 +148,19 @@ Der Leitstand ist anschließend unter **http://127.0.0.1:7717** erreichbar. Der 
 
 FACTORY macht Abläufe nachvollziehbar und erzwingt definierte Übergänge. Sie kann nicht jede inhaltliche Behauptung eines Modells automatisch verifizieren.
 
-- **Einzelplatz, Loopback:** kein Mehrbenutzerbetrieb, keine öffentliche Freigabe ohne eigene Härtung.
-- **Keine inhaltliche Wahrheit:** ein valider Contract bestätigt Struktur, nicht die Wahrheit jeder Aussage.
-- **Keine Provider-Garantie:** Keys, Quoten und Modellverfügbarkeit ändern sich außerhalb der Runtime.
-- **Keine Crash-Atomizität:** die Patch-Engine rollt gewöhnliche Fehler zurück, nicht jeden beliebigen Dateisystemzustand.
-
 Die vollständige Liste und die Begründung stehen in der [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md#grenzen-und-betrieb).
 
 <p align="center"><img src="docs/banners/07-grenzen.webp" alt="Kapitel 07: Grenzen — Lillith steht im Regen hinter einer rot glühenden Grenzlinie vor dem verschlossenen Tor, magentafarbenes Gegenlicht" width="100%"></p>
 
 ## Wo liegt was
 
-- [Doku-Kanon](docs/DOKU.md) — welches Dokument welche Wahrheit besitzt und wann es geändert wird.
-- [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md) — Mechanik, Router, Betrieb, Tests, technische Nachträge.
+- [Doku-Kanon](docs/DOKU.md) — welches Dokument welche Wahrheit besitzt; vollständige Landkarte.
+- [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md) — Mechanik, Router, Betrieb, Tests.
+- [Architektur](docs/ARCHITEKTUR.md) — Ist-Struktur mit geprüften Code-Ankern.
 - [Roadmap](docs/ROADMAP.md) — Zielbild, Etappen, Scope und Versionslinie.
 - [Offene Arbeit](todo.md) — ausschließlich offene Punkte, mit Beleg.
-- [Changelog](CHANGELOG.md) — abgeschlossene Arbeit je Version; Überlauf im [Archiv](docs/changelog/ARCHIV.md).
-- [Architektur](docs/ARCHITEKTUR.md) — Ist-Struktur mit geprüften Code-Ankern.
-- [Zahlen-CSV](docs/metrics/factory-metrics.csv) — datierte Kennzahlen, Aufbau in [docs/metrics](docs/metrics/README.md).
-- [Screenshots](docs/screenshots/README.md) — Versionierung und Aufnahmeregeln der Bühnenbilder.
+- [Changelog](CHANGELOG.md) — abgeschlossene Arbeit je Version.
 - [Review Vector Matrix](0-REVIEW-VECTOR-MATRIX.md) — Bewertungsmaßstab für unabhängige Reviews.
-- [Meilensteine](MILESTONES.md) — Tiefenarchiv der Aufträge vor dem Changelog.
-- [Runtime-Handbuch](factory/README.md) — API, MCP, Datenbank, Provider und Docker.
-- [Interne Hooks](factory/hooks/README.md) — wer was darf und wer besser die Finger davon lässt.
-- [Leitstand-Design](factory/ui/DESIGN.md) — wie die Oberfläche gedacht ist.
-- [Bühnen-Identitäten](factory/identities.csv) — neun Rollen mit Ton, Idle-Satz und Stage-Text.
-- [Factory-Skill](skill/factory-daemon/SKILL.md) — Bedienungsanleitung für Agenten.
-- [Gewichtssystem](docs/weights.md) — welche Zahl was bedeutet und was nicht gewichtet ist.
 
 <p align="center"><img src="docs/banners/08-orientierung.webp" alt="Kapitel 08: Orientierung — Shinon zeigt auf einen Stadtplan an der Werkstattwand, teal-farbene Routenlinien, Ordner, Kaffeetasse und ein Kater" width="100%"></p>
 

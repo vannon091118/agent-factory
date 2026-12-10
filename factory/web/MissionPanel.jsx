@@ -33,7 +33,7 @@ function missionJobId(mission, jobs) {
 }
 
 export function MissionPanel({ store }) {
-  const { missions, jobs, progression } = useStoreSelector(store, store.selectors.mission)
+  const { missions, jobs, progression, booted } = useStoreSelector(store, store.selectors.mission)
   const [message, setMessage] = useState('')
 
   const current = missions?.current || null
@@ -82,9 +82,11 @@ export function MissionPanel({ store }) {
       <div className="phead">
         <h2>Mission</h2>
         <span className="hint" id="mission-meta">
-          {!current
-            ? (missions ? `${missions.running || 0} laufen · ${missions.blocked || 0} blockiert` : 'keine Daten')
-            : `${current.state || '—'} · ${current.workShape || 'standard'} · Revision ${current.revision || 1} · Stufe ${index + 1}/${total}${current.replanPending ? ' · Neuplanung läuft' : ''}`}
+          {!booted
+            ? <span className="skel is-wide" role="status" aria-label="Mission wird geladen" />
+            : !current
+              ? `${missions?.running || 0} laufen · ${missions?.blocked || 0} blockiert`
+              : `${current.state || '—'} · ${current.workShape || 'standard'} · Revision ${current.revision || 1} · Stufe ${index + 1}/${total}${current.replanPending ? ' · Neuplanung läuft' : ''}`}
         </span>
       </div>
       <div className="mission-body">
@@ -93,9 +95,11 @@ export function MissionPanel({ store }) {
           id="mission-goal"
           title={goalLine.slice(0, 2000)}
         >
-          {!current
-            ? 'Keine Mission. Ein Orchestrator-Auftrag startet eine.'
-            : clip(goalLine)}
+          {!booted
+            ? <span className="skel is-wide" role="status" aria-label="Mission wird geladen" />
+            : !current
+              ? 'Keine Mission. Ein Orchestrator-Auftrag startet eine.'
+              : clip(goalLine)}
         </div>
         {current && stages.length ? (
           <div className="mission-track" aria-label="Stufenfortschritt">
@@ -116,6 +120,7 @@ export function MissionPanel({ store }) {
           <div className="mission-col">
             <div className="label">Stufen</div>
             <div className="mission-stages" id="mission-stages">
+              {!booted ? <div className="mission-empty"><span className="skel is-wide" role="status" aria-label="Stufen werden geladen" /></div> : null}
               {!current ? null : stages.length ? stages.map((stage, idx) => {
                 const state = String(stage.state || 'pending')
                 const badgeCls = BADGE_STATES.has(state) ? state : state === 'complete_with_errors' ? 'failed' : ''

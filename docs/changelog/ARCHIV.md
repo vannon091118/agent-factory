@@ -20,12 +20,86 @@ Key-Pool-/Art-Director-Schnitt (`0.0.10p`) schließlich `0.0.10k`, mit dem
 GitHub-/Kontext-Schnitt (`0.0.11`) dann `0.0.10l`, mit den Werkberichten
 (`0.0.12`) dann `0.0.10m`, mit der Bühne (`0.0.12b`) dann `0.0.10n`, mit dem
 Jenova-Cast (`0.0.12c`) dann `0.0.10o`, mit der Werkstatt-Palette (`0.0.12e`) schließlich
-`0.0.10p`, mit der Merge-Prüfung (`0.0.12f`) dann `0.0.11`. Die Einträge sind
+`0.0.10p`. Mit der Integration Phase 1 (`0.0.13`) ist dann `0.0.11`
+hierher gewandert. Mit dem Doku-Schnitt (`0.0.13b`) ist `0.0.12` gefolgt,
+mit den Testzahlen (`0.0.13c`) dann `0.0.12g`, `0.0.12e` und `0.0.12d`, weil
+jeder neue Eintrag den Changelog wieder über 300 Zeilen gehoben hätte. Mit dem
+Tiefenabnahme-Eintrag (`0.0.13d`) ist `0.0.12b` gefolgt, mit der versionierten
+Messquelle (`0.0.13g`) dann `0.0.12f` und `0.0.12c`. Die Einträge sind
 unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.12f — 2026-12-10 — Merge-Prüfung: drei Waisen ins Gate, Baseline ehrlich
+
+**Der Anlass**
+
+PR #95 kam extern gemergt auf `main` (`2699166`). Ein unabhängiger Lauf gegen
+genau diesen Stand fand drei Suiten, die nie im Gate hingen, und einen
+Prompt-Baseline-Hash, der schon vor dem Merge nicht zum 39-Rollen-Stand passte.
+
+**Was jetzt im Baum liegt**
+
+- `prompt-plan` steht auf dem gemessenen Hash `7a6c4bd5…`. Der alte Wert
+  `e9efe9b7…` war nie der Hash des 39-Rollen-Stands: derselbe Baum liefert auf
+  `0bc8858` (vor dem Merge) und auf `2699166` denselben Ist-Hash. Die Mechanik
+  (`planned.text === legacyPrompt`) war in beiden Läufen für alle 39 Rollen grün.
+- `authReadDefault` (9 Prüfungen), `safeEnv` (11) und `promptPlan` (12) sind
+  Gate-Suiten. Die ersten zwei standen in keiner Registry, die dritte nur im
+  Tiefenlauf. Deshalb konnte ein falscher Hash monatelang grün aussehen.
+- `EXPECTED.responsive` von 9 auf 8: die Suite schreibt acht `ok()`-Zeilen; die
+  9 stammte aus der entfernten Klassiker-Fassung.
+- Registry auf Ist: 22 Gate-Suiten, 83 Tiefen-Teile, 2106 native Checks. `deep`
+  sinkt, weil `verify.mjs` die Nicht-Gate-Teile zählt und drei Suiten ins Gate
+  wechseln; kein Teil ist verschwunden.
+
+**Geprüft**
+
+- `npm test` Exit 0, 567/567, `npm run test:docs` Exit 0.
+- `prompt-plan` Exit 0 (11 Prüfungen), `auth-read-default` Exit 0 (44
+  GET-Routen, 2 Ausnahmen), `safe-env` Exit 0 (11), `agnes-flash` 14/14,
+  `battle-path` 17/17, `identities` 36/36, `auth-routes` 18/18,
+  `patch-crash` 5/5, `intake` und `model-pool` grün.
+- `GET /api/missions/unbekannt`, `/api/catalogs/unbekannt` und
+  `/api/jobs/unbekannt` antworten 404 mit `code: not_found`.
+- `responsive-ui` **nicht gelaufen**: Chromium startet hier nicht
+  (`libglib-2.0.so.0` fehlt, kein root). Sollwert 8 ist gezählt, nicht gemessen.
+
+**Offen**
+
+- Keine Zuweisung ruft `assertPersonaCanWork`; die Arbeitserlaubnis der Persona
+  ist Datenmodell ohne Türe (siehe `todo.md`).
+- Ein voller `test:deep`-Lauf fehlt weiter.
+
+## 0.0.12c — 2026-12-09 — Jenova im neuen Cast: Porträt, sechs Zustände, Freisteller
+
+**Der Anlass**
+
+Jenova war die letzte Dunkelelfe im Register. Das Referenzblatt zeigt eine
+andere Figur: Silberhaar mit rosafarbenem Schimmer, Heterochromie aus Rot und
+Grau, rot-schwarze Reißverschlussjacke. Ein Gesicht im Cast, das nicht zum Bild
+passt, ist ein Widerspruch, den jedes Porträt sichtbar macht.
+
+**Was jetzt im Baum liegt**
+
+- `jenova` ist eine **Spiegelzeugin**. Die drei Merkmale in `PORTRAIT_MARKS`,
+  in `docs/agent-assets/CAST.md` und in `factory/identities.csv` sind
+  nachgezogen, ebenso Perspektive und Stimme in `factory/ui/cast.js` und
+  `factory/ui/job-report.js`.
+- Porträt, sechs Zustände, sechs Freisteller, Sheet und Banner sind neu gezogen
+  und auf denselben Cast gebracht. Die Bühne liest die Freisteller über
+  `stateCutForPool` — die Zustände sind verdrahtet, nicht mehr Vorschau.
+- Quelle und Ableitung liegen im Baum: `docs/agent-assets/raw/jenova-*.webp`,
+  `build-jenova.py`, `quantize-jenova.mjs`. Der Rebuild ist wiederholbar.
+- Die männliche Figur aus dem Referenzblatt ist bewusst nicht übernommen und in
+  `CAST.md` abgegrenzt.
+- `test:portraits` prüft die Grenze neu: Projektrollen leihen keine
+  Legacy-Gesichter. Vorher stand dort die alte Zuordnung und war rot.
+- `factory/test/.routing-metrics/` ist als Laufzeit-Ordner ignoriert.
+
+Gemessen: `npm test` 437/437 PASS, `node factory/test/portraits.mjs` 23/23.
 
 ## 0.0.11 — 2026-12-09 — GitHub-Branches, PRs und optionale Git-QA; Kontextkompression
 

@@ -17,10 +17,16 @@
 // Activity-Cursor zugestellt (siehe manager.drainBoardWakes). Zwei Wege fuer
 // dieselbe Zustellung waeren genau die parallele Wahrheit, die der Plan
 // verbietet. Sie werden vom Dispatcher als `ignored` geschlossen.
+//
+// Die Forum-Chronik haengt als zweiter Handler an denselben Ereignissen. Sie
+// liest nur und schreibt hoechstens einen Post je Ereignis; fehlt die
+// Datenlage, entsteht keiner. Der eine Schreibpfad liegt in
+// `lib/forum/scribe.mjs`.
 import { all, get } from '../db.mjs'
 import { trace } from '../trace.mjs'
 import { wakeParent } from '../orchestrator/manager.mjs'
 import { registerHandler } from './dispatcher.mjs'
+import { registerForumHandlers } from '../forum/scribe.mjs'
 
 // Ein Wake zaehlt nur, wenn er wirklich `resume` ausgeloest hat. Der Zaehler
 // gehoert dem Aufrufer (Heartbeat) und ist kein zweiter Zustand: er landet nur
@@ -60,3 +66,7 @@ registerHandler('daemon.recover', async (event) => {
   })
   return { running, waiting }
 })
+
+// Zuletzt: die Forum-Handler kommen zu den bestehenden dazu, sie ersetzen
+// keinen Wake-Pfad.
+registerForumHandlers()

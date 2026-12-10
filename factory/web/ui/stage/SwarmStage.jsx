@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { shallowEqual } from '/ui/store-selectors.js'
 import { buildScene } from '/ui/l4-scene.js'
 import { identity } from '/ui/characters.js'
@@ -53,12 +53,25 @@ function ServicePlate({ x, y, kind, label, detail, title }) {
   // schneidet der Arenarand sie an — sichtbar als halbe Zeile am oberen Rand.
   // Und ohne echte Koordinaten landen sie bei 0,0: `DAEMON`/`PROVIDER` tragen
   // dx/dy bzw. px/py, nicht x/y.
-  const left = Math.min(94, Math.max(6, (Number(x) / W) * 100))
-  const top = Math.min(86, Math.max(14, (Number(y) / H) * 100))
+  //
+  // Die Klammer allein reicht nicht: die Plakette ist zentriert und etwa 60 px
+  // breit. Bei 900 px sind das 18 % der 334-px-Arena, also lief sie bei 86 %
+  // rechts 4 % heraus (gemessen: `.pn-arena` 347 px Inhalt in 334 px). Am Rand
+  // wird deshalb mit der Kante statt mit der Mitte verankert.
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value))
+  const cx = clamp((Number(x) / W) * 100, 0, 100)
+  const cy = clamp((Number(y) / H) * 100, 0, 100)
+  const alignX = cx > 78 ? 'right' : cx < 22 ? 'left' : 'center'
+  const alignY = cy > 74 ? 'bottom' : cy < 26 ? 'top' : 'center'
+  const place = {}
+  if (alignX === 'right') place.right = `${100 - cx}%`
+  else place.left = `${cx}%`
+  if (alignY === 'bottom') place.bottom = `${100 - cy}%`
+  else place.top = `${cy}%`
   return (
     <div
-      className={'pn-service is-' + kind}
-      style={{ left: `${left}%`, top: `${top}%` }}
+      className={'pn-service is-' + kind + ' is-x-' + alignX + ' is-y-' + alignY}
+      style={place}
       aria-label={title ? `${label}: ${detail} (${title})` : `${label}: ${detail}`}
       title={title || undefined}
     >
@@ -80,6 +93,43 @@ export function SwarmStage({ store, stageBridge }) {
   // Wer gezeigt wird, ist die Ausnahme. Der Rest tritt zurueck, statt mit
   // sechs gleich lauten Namensschildern um dieselbe Aufmerksamkeit zu ringen.
   const [hovered, setHovered] = useState(null)
+  const stageRef = useRef(null)
+  const depthFrame = useRef(0)
+  const depthNext = useRef({ x: 0, y: 0 })
+  // Tiefe ist Ansicht, nicht Datenlage: hoechstens +/-1 aus der Zeigerlage,
+  // ein Frame pro Bewegung, kein Zustand im Store.
+  const setDepth = (x, y) => {
+    const el = stageRef.current
+    if (!el?.style?.setProperty) return
+    el.style.setProperty('--pn-dx', x.toFixed(3))
+    el.style.setProperty('--pn-dy', y.toFixed(3))
+  }
+  const onStagePointer = (event) => {
+    if (view.reducedMotion || view.qualityTier === 'not') return
+    const rect = event.currentTarget.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    depthNext.current = {
+      x: ((event.clientX - rect.left) / rect.width - 0.5) * 2,
+      y: ((event.clientY - rect.top) / rect.height - 0.5) * 2,
+    }
+    if (depthFrame.current) return
+    depthFrame.current = requestAnimationFrame(() => {
+      depthFrame.current = 0
+      setDepth(depthNext.current.x, depthNext.current.y)
+    })
+  }
+  const resetStageDepth = () => {
+    if (depthFrame.current) cancelAnimationFrame(depthFrame.current)
+    depthFrame.current = 0
+    depthNext.current = { x: 0, y: 0 }
+    setDepth(0, 0)
+  }
+  useEffect(() => {
+    if (view.reducedMotion || view.qualityTier === 'not') resetStageDepth()
+  }, [view.reducedMotion, view.qualityTier])
+  useEffect(() => () => {
+    if (depthFrame.current) cancelAnimationFrame(depthFrame.current)
+  }, [])
 
   useEffect(() => {
     setView(store.selectors.stage(store.getState()))
@@ -116,7 +166,11 @@ export function SwarmStage({ store, stageBridge }) {
 
   return (
     <div
+      ref={stageRef}
       className="pn-stage"
+      onPointerMove={onStagePointer}
+      onPointerLeave={resetStageDepth}
+      onPointerCancel={resetStageDepth}
       data-room-state={situation}
       data-nodes={nodes.length}
       data-hover={hovered || undefined}
@@ -165,9 +219,13 @@ export function SwarmStage({ store, stageBridge }) {
         }) : null}
       </svg>
 
+      {/* Die Plakette ist 104 px breit und sitzt bei 5,47 % der Breite. Auf
+          einer 358-px-Arena ragt sie ohne Klammer links heraus (gemessen:
+          17 px bei 74 px Breite). Die Klammer haelt sie mit ihrer halben
+          Breite im Bild. */}
       <div
         className="pn-owner"
-        style={{ left: percent(owner.x, W), top: stageTop(owner.y, H) }}
+        style={{ left: `clamp(52px, ${percent(owner.x, W)}, calc(100% - 52px))`, top: stageTop(owner.y, H) }}
       >
         <span className="pn-owner-face" aria-hidden="true">
           <img src={identity('orchestrator').portrait} alt="" draggable="false" />

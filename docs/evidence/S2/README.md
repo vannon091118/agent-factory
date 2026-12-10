@@ -4,6 +4,10 @@ Stand: 2026-12-06. Alle Läufe auf dem Arbeitsstand dieses Branches, ohne echte
 Provider-Credentials (lokale Stubs). Rohlogs sind die unveränderten Ausgaben der
 Kommandos; `checksums.sha256` bindet sie.
 
+**Nachgemessen:** 2026-12-10 · **Status:** belegt. `sha256sum -c checksums.sha256`
+laeuft im Ordner ohne Fehler durch (13/13 Dateien, Exit 0). Kein Log wurde
+angefasst; diese README steht nicht in der Pruefsummenliste.
+
 ## Was bewiesen wird
 
 | Datei | Kommando | Ergebnis | Beweis |

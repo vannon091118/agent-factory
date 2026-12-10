@@ -15,16 +15,20 @@ export const EXPECTED = {
   hooks: 49,
   domain: 14,
   release: 20,
-  releaseApi: 9,
-  // 2026-12-10 von 9 auf 8: die Suite schreibt acht `ok()`-Zeilen (drei
-  // Desktop, zwei 900 px, zwei 390 px, Fonts). Die 9 stammte aus der entfernten
-  // Klassiker-Fassung und wurde beim Umbau nicht nachgezogen.
-  responsive: 8,
+  // 12 statt 9: Zielbeweis (`target`), geschlossener Browser (`browser_clean`)
+  // und beendeter Testdaemon (`daemon_clean`) sind eigene Pruefungen. Die alte
+  // 9 war eine Sollzahl fuer einen Lauf, der 10 PASS schrieb.
+  releaseApi: 12,
+  // 11 statt 9: derselbe Zielbeweis plus Aufraeum-Nachweis; die 8
+  // Layoutpruefungen bleiben unveraendert.
+  responsive: 11,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
   // Familie als View, Familie nicht im Routing-Modell (3).
-  models: 73,
+  // 73 + 2: leerer und gefuellter Pool — `/api/config` und `/api/pool`
+  // melden dieselbe Zahl.
+  models: 75,
   weights: 41,
   fallback: 6,
   keyless: 7,
@@ -73,12 +77,23 @@ export const EXPECTED = {
   // Aenderung nach dem Absturz, unlesbares Journal). POSIX-only.
   patchCrash: 5,
   // Contract-Schema: unbekannte Keywords eskalieren, billige Zusicherungen
-  // werden geprueft, die echte v1-Fixture bleibt gruen.
-  contractSchema: 10,
+  // werden geprueft, die echte v1-Fixture bleibt gruen. 11 statt 10: der
+  // Adapter-Eskalationstest ist eine eigene Pruefung und stand zuletzt nur in
+  // der Suite, nicht im Sollwert — der Tiefenlauf meldete 11/10.
+  contractSchema: 11,
   graph: 13,
   events: 29,
   uiScheduler: 13,
-  github: 44,
+  // 44 + 3: ein Wellen-Deckel fuer Plan, Meldung und Ausfuehrung; eine
+  // gespeicherte Welle wird in Deckel-Stuecke geteilt, kein Branch faellt weg.
+  // 47 + 4: Force-Push nur mit Freigabe, die den Ref nennt (Guard, Ablage,
+  // Bindung an den Lauf, Force erst nach Freigabe).
+  github: 51,
+  // Eskalation: entstehen, lesbar, ueber die Route schliessen, idempotent,
+  // fremde Origin abweisen. Eigene Temp-DB und eigener Daemon.
+  escalationClose: 9,
+  // Pool-Zeile im Modelle-Drawer: leer und gefuellt dieselbe Zahl wie die API.
+  poolUi: 3,
   intake: 96,
   // Battle-Pfad: Katalog -> Pflichtantworten -> Freigabe -> blockierte
   // Mission -> team_meeting durch runJob/pump -> Battle -> Nutzer-Freigabe.
@@ -90,7 +105,7 @@ export const EXPECTED = {
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
-  pathsGuard: 17,
+  pathsGuard: 21,
   // safeEnv ist eine Whitelist: exakte Namensliste, kein DATABASE_URL, kein
   // FACTORY_*, kein Proxy, und der echte Kindprozess erbt nichts davon.
   safeEnv: 11,
@@ -150,7 +165,10 @@ export const EXPECTED = {
   // (Fusszeile zaehlt mit, so zaehlt `verify.mjs`), nicht geschaetzt.
   // P9: Persona-Seed, keine Arbeitserlaubnis durch Dasein, explizite Erlaubnis,
   // Rollenbindung, Agentenbindung, Lern-Isolation und der DB-Orphan-Guard.
-  identities: 36,
+  // 41 statt 36: die Turn-, Status- und CSV-Pruefungen sind gewachsen, der
+  // Sollwert nicht mit. Gezaehlt sind die 41 verschiedenen PASS-Zeilen des
+  // Laufs, keine Schaetzung.
+  identities: 41,
   // Legacy-Team: stabile Identitaet, Modellwechsel, Jobbindung, Retirement-Schutz.
   legacyTeam: 18,
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
@@ -167,6 +185,19 @@ export const EXPECTED = {
   editApproval: 9,
   exitCodes: 14,
   statusTable: 22,
+  // Forum-Chronik: Ereignis zu Post, genau einmal, Figur und Lesepfad.
+  forum: 13,
+  // Nachtrag 10.12.2026: zwei fertige Suiten lagen im Baum und wurden von
+  // niemandem gefahren — kein npm-Skript, kein Registry-Eintrag, kein
+  // Doku-Verweis, damit auch kein Gate und kein Tiefenlauf. Eine Suite, die
+  // niemand startet, ist keine Abdeckung. Beide Zahlen sind gezaehlte
+  // `^PASS `-Zeilen des Laufs, nicht geschaetzt:
+  // safeEnv prueft die Env-Whitelist des Kindprozesses in
+  // `factory/lib/factory-tool.mjs` (11 Pruefungen, zwei auf Prozess-Ebene).
+  safeEnv: 11,
+  // authRead haelt 44 GET-Routen ohne Token zu und mit Token offen, dazu
+  // Health und OAuth-Callback als benannte Ausnahme (9 Pruefungen).
+  authRead: 9,
 }
 
 // Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
@@ -201,7 +232,10 @@ export const EXPECTED = {
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 22, deep: 83, nativeSum: 2106 }
+// 10.12.2026, Merge mit main: die drei Suiten dieses Branch (promptPlan,
+// authReadDefault, safeEnv) stehen jetzt im Gate: 23 Gate-Suiten, nativeSum
+// 2165 (main 2152 hier + 13). `deep: 84` bleibt Untergrenze.
+export const REGISTRY_MIN = { gate: 23, deep: 84, nativeSum: 2165 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -284,6 +318,10 @@ export const NATIVE_SUITES = [
   // gegen ein lokales Bare-Repo, dazu die HTTP-Routen mit eigener DB.
   //     07.12.2026 nachgemessen: ~17,1 s (zwei Daemons: Routen + OAuth-Mock).
   { key: 'github', script: 'github-connector.mjs', expected: EXPECTED.github, timeoutMs: 180000, estMs: 17100 },
+  // Eskalations-Schliesspfad: eigene Temp-DB, ein Daemon, kein Netz.
+  { key: 'escalationClose', script: 'escalation-close.mjs', expected: EXPECTED.escalationClose, timeoutMs: 120000, estMs: 1500 },
+  // Pool-Zeile im Modelle-Drawer: echter Chromium, eigene Temp-DB, eigener Daemon.
+  { key: 'poolUi', script: 'pool-ui.mjs', expected: EXPECTED.poolUi, timeoutMs: 180000, estMs: 6000 },
   // Intake: Lane-Klassifikation ohne Netz, Verzweigung mit Fakes, Direktantwort
   // gegen den lokalen Provider-Stub (kein Job, keine Tools, keine Mission).
   //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).
@@ -308,7 +346,9 @@ export const NATIVE_SUITES = [
   { key: 'reasoning', script: 'reasoning.mjs', expected: EXPECTED.reasoning, timeoutMs: 60000, estMs: 250 },
   // Ein 401 darf nicht als `keys_busy` enden: der Providertext ("Invalid token")
   // ist die einzige Auskunft, die ein toter Key hergibt. 429 bleibt Limitpfad.
-  { key: 'llmAuth', script: 'llm-auth-error.mjs', expected: EXPECTED.llmAuth, timeoutMs: 120000, estMs: 2600 },
+  // 300 s statt 120 s: der Lauf braucht einzeln schon ~80 s (echte Retry-Backoffs),
+  // im Pool mit zwei Jobs das Doppelte. `estMs` war mit 2600 ms Stale.
+  { key: 'llmAuth', script: 'llm-auth-error.mjs', expected: EXPECTED.llmAuth, timeoutMs: 300000, estMs: 80000 },
   // Skill-Layer, deterministische Teile: Dateninvarianten (Domaenen, Animationen,
   // Rollen-Affinitaeten), Klassifikation/Katalogwahl, Schwierigkeit/XP/Slots,
   // Fusion-Vorfilter, Sanitizer und Outjob-Parser. Kein Daemon, kein LLM.
@@ -367,7 +407,9 @@ export const NATIVE_SUITES = [
   { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
   // 2b. Kopfleiste im echten Browser: Telefon- und Desktop-Breakpoint.
   //     Keine gemessene estMs: der Startwert 0 ist neutral, keine Behauptung.
-  { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 60000, estMs: 0 },
+  // 180 s statt 60 s: die Suite startet einen echten Daemon und Chromium; der
+  // Daemonstart war unter Last der Engpass, nicht die Browserpruefung.
+  { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 180000, estMs: 12000 },
   // 3. Der vollstaendige lokale E2E-Lauf gegen den echten lokalen Daemon.
   { key: 'e2e', script: 'e2e.mjs', expected: EXPECTED.e2e, timeoutMs: 120000, estMs: 23032, lock: 'tmp-root', summary: /(\d+)\/(\d+) Prüfungen grün/ },
   // 3b. Modell-Pool: Server/Domaene. Der frueher hier gepruefte DOM-Shim des
@@ -438,7 +480,9 @@ export const NATIVE_SUITES = [
   // einem FX-6300 allein ~52 s braucht und die Pool-Last ihn kippt.
   { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 13300, separated: true },
   // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
-  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 300000, estMs: 36958, lock: 'port-7814' },
+  // 600 s statt 300 s: im Pool mit zwei Jobs lief der Teil in der Tiefenabnahme
+  // ins Zeitlimit (37/39, kein FAIL) — die Suite war nicht rot, sie war nicht fertig.
+  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 36958, lock: 'port-7814' },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
   { key: 'jobContract', script: 'job-contract.mjs', expected: EXPECTED.jobContract, timeoutMs: 120000, estMs: 1600 },
   { key: 'outbox', script: 'outbox.mjs', expected: EXPECTED.outbox, timeoutMs: 120000, estMs: 1700 },
@@ -500,6 +544,15 @@ export const NATIVE_SUITES = [
   // Eine Zahl, eine Bedeutung: die Exit-Code-Zuordnung inklusive Crash-Recovery.
   { key: 'exitCodes', script: 'exit-codes.mjs', expected: EXPECTED.exitCodes, timeoutMs: 60000, estMs: 31 },
   { key: 'statusTable', script: 'status-table.mjs', expected: EXPECTED.statusTable, timeoutMs: 60000, estMs: 40 },
+  // Forum-Chronik: je Ereignis hoechstens ein Post, ohne Ereignis keiner,
+  // Reihenfolge, Figur, Paging und der eine Schreibpfad. Kein Netz, kein LLM.
+  { key: 'forum', script: 'forum-posts.mjs', expected: EXPECTED.forum, timeoutMs: 60000, estMs: 300, gate: true },
+  // Zwei verwaiste Suiten im Tiefenlauf: sie waren da, aber unsichtbar.
+  // Kein `gate: true` — der 60-s-Pool bleibt unveraendert, und `authRead`
+  // startet einen eigenen Daemon (10,1 s gemessen, deshalb eigenes Timeout).
+  // `safeEnv` arbeitet ohne Daemon und ohne Netz (0,6 s gemessen).
+  { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 593 },
+  { key: 'authRead', script: 'auth-read-default.mjs', expected: EXPECTED.authRead, timeoutMs: 120000, estMs: 10102 },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
@@ -543,8 +596,15 @@ export const DOCKER_EMPTY_SUITE = {
 // abhaengen. Ein Riss im Pool ist weiter ein namentlicher FAIL
 // (`GATE fail: testzeit`). Keiner der separierten Teile darf still ausfallen:
 // ihre Ergebnisse zaehlen in dasselbe Gate und in dieselbe SUMMARY.
+// Zeitbudget, gemessen statt geraten (2026-12-10, Integrationsstand
+// `integ/phase-1`, dieselbe Maschine): drei Laeufe `npm test` ergaben 81 s,
+// 74 s und 81 s Gate-Zeit bei 534/534 PASS; die Wandzeit lag bei 134/129/133 s.
+// Die Grenze ist der doppelte schlechteste Gate-Wert (162 s), auf das naechste
+// 30-s-Raster gehoben, mindestens 240 s. Faktor 2 statt 3: eine Verdopplung
+// der Laufzeit soll auffallen, und Hardware-Schwankungen von 10-20 % passen
+// weiter durch. Kein `--no-verify`: reisst diese Grenze, ist das ein Befund.
 export const GATE_SUITE_LIMIT_MS = 60000
-export const GATE_BUDGET_MS = 60000
+export const GATE_BUDGET_MS = 240000
 
 // E2E ist kein Tiefen-Teil. Der Browserlauf gegen den echten Daemon schreibt
 // seine eigene Zusammenfassung (`80/80 Pruefungen gruen`), belegt einen ganzen

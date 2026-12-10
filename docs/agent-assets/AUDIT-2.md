@@ -1,5 +1,11 @@
 # Audit — Agenten-Assets (Phase 2: Porträt-Pool verdrahtet)
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: **08.12.2026**. Scope: die fünf Perspektiven ersetzen die neun
 Platzhalter, jede aktive Rolle bekommt ein eigenes Gesicht, der Pool muss
 12 Agenten pro Room und eine Gilde um 30 ohne Doppelung tragen. Keine

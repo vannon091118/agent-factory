@@ -14,8 +14,8 @@ import { escalate } from '../escalations.mjs'
 import { trace } from '../trace.mjs'
 import { chooseRoute } from '../model-router.mjs'
 import { chat } from '../llm.mjs'
-import { repoById, repoSlug, worktreeSlug } from './store.mjs'
-import { branchOverview, createPullRequest, syncRepo } from './service.mjs'
+import { repoById, worktreeSlug } from './store.mjs'
+import { branchOverview, createPullRequest } from './service.mjs'
 
 const execFileAsync = promisify(execFile)
 
@@ -202,9 +202,31 @@ function branchRow(runId, branch, plan) {
   }
 }
 
+// Ein Deckel, eine Zahl. Vorher schnitt der Plan mit dem rohen `maxParallel`,
+// meldete `min(3, …)` und die Ausfuehrung nahm `slice(0, 3)`: eine Welle konnte
+// Branches enthalten, die nie einen Worktree bekamen, und die gemeldete Zahl
+// war nicht die ausgefuehrte.
+export const PARALLEL_CAP = 3
+
+export function parallelCap(value) {
+  const number = Number(value)
+  return Math.max(1, Math.min(PARALLEL_CAP, Number.isFinite(number) && number > 0 ? number : PARALLEL_CAP))
+}
+
+// Eine gespeicherte Welle kann aus einem alten Plan laenger als der Deckel
+// sein. Sie wird dann in Deckel-Stuecke geteilt; kein Branch faellt weg.
+export function waveSegments(wave, cap = PARALLEL_CAP) {
+  const rows = Array.isArray(wave) ? wave : []
+  const size = parallelCap(cap)
+  const segments = []
+  for (let i = 0; i < rows.length; i += size) segments.push(rows.slice(i, i + size))
+  return segments
+}
+
 // A plan is a snapshot, not a promise that the remote still looks the same.
 // Each branch gets its own row so a later execution cannot silently drop one.
 export async function buildIntegrationPlan(repoId, { maxParallel = 3, token, fetchImpl } = {}) {
+  const parallel = parallelCap(maxParallel)
   const overview = await branchOverview(repoId, { token, fetchImpl })
   // Local-only branches cannot be rebased from origin/<branch>. They stay in
   // the overview, but the pipeline plan only contains remote material.
@@ -214,12 +236,12 @@ export async function buildIntegrationPlan(repoId, { maxParallel = 3, token, fet
   // owners can read it, and the push sequence is not a side effect of SQL.
   planned.sort((a, b) => a.riskLevel - b.riskLevel || b.ahead - a.ahead || a.branch.localeCompare(b.branch))
   const waves = []
-  for (let i = 0; i < planned.length; i += maxParallel) waves.push(planned.slice(i, i + maxParallel).map((row) => row.branch))
+  for (let i = 0; i < planned.length; i += parallel) waves.push(planned.slice(i, i + parallel).map((row) => row.branch))
   return {
     repoId: overview.repoId,
     fullName: overview.fullName,
     baseBranch: overview.baseBranch,
-    maxParallel: Math.max(1, Math.min(3, Number(maxParallel) || 3)),
+    maxParallel: parallel,
     branches: planned,
     waves,
     blocked: planned.filter((row) => row.riskLevel >= 4).map((row) => row.branch),
@@ -315,7 +337,55 @@ function setBranch(runId, branch, patch) {
     ...values, nowIso(), runId, branch)
 }
 
-async function prepareBranch({ run, repo, branch, token, fetchImpl }) {
+// Welche Integrations-Refs existieren schon auf dem Remote? Ein zweiter Lauf
+// wuerde sie ueberschreiben; das ist ein Force-Push und braucht Zustimmung.
+async function remoteIntegrationRefs(runRow, repo) {
+  const names = runRow.branches.map((row) => `factory/integration/${row.branch}`)
+  if (!names.length) return []
+  const result = await git(['ls-remote', '--heads', 'origin', ...names], repo.local_path, { allowFailure: true })
+  if (!result.ok) return []
+  const existing = new Set()
+  for (const line of String(result.stdout || '').split('\n')) {
+    const ref = line.split('\t')[1] || ''
+    if (ref.startsWith('refs/heads/')) existing.add(ref.slice('refs/heads/'.length))
+  }
+  return names.filter((name) => existing.has(name))
+}
+
+// Die Zustimmung nennt den zu ueberschreibenden Remote-Branch im Klartext.
+// Sie liegt im Review desselben Laufs, damit ein zweiter Lauf sie nicht erbt.
+export function approveForcePush(id, { branch, approvedBy = '' } = {}) {
+  const runRow = getIntegrationRun(id)
+  if (!runRow) throw Object.assign(new Error('Git-QA-Lauf unbekannt'), { code: 'not_found' })
+  if (!['planned', 'approved', 'needs_review', 'needs_approval'].includes(runRow.state)) {
+    throw Object.assign(
+      new Error(`Git-QA-Lauf ist im Zustand ${runRow.state}; Force-Freigabe nicht mehr moeglich`),
+      { code: 'conflict' },
+    )
+  }
+  const wanted = String(branch || '').trim()
+  const allowed = runRow.branches.map((row) => `factory/integration/${row.branch}`)
+  if (!allowed.includes(wanted)) {
+    throw Object.assign(
+      new Error(`Branch ${wanted || '(leer)'} gehoert nicht zu diesem Lauf`),
+      { code: 'bad_request', allowed },
+    )
+  }
+  const review = { ...(runRow.review || {}) }
+  const forcePush = Array.isArray(review.forcePush) ? review.forcePush.slice() : []
+  if (!forcePush.includes(wanted)) forcePush.push(wanted)
+  review.forcePush = forcePush
+  review.forcePushBy = String(approvedBy || '').trim() || 'operator'
+  review.forcePushAt = nowIso()
+  // Der Modell-Review bleibt das Urteil; die Zustimmung schaltet nur den
+  // Force-Teil frei. Ist der Lauf noch nicht modellfreigegeben, bleibt er es.
+  const state = runRow.state === 'needs_approval' && review.approved === true ? 'approved' : runRow.state
+  run('UPDATE github_integration_runs SET state = ?, review = ?, updated_at = ? WHERE id = ?',
+    state, JSON.stringify(review).slice(0, 20000), nowIso(), id)
+  return getIntegrationRun(id)
+}
+
+async function prepareBranch({ run, repo, branch, token, fetchImpl, forceBranches = [] }) {
   if (Number(branch.ahead) <= 0) {
     return { branch: branch.branch, state: 'skipped', error: 'Keine Commits gegen die Basis' }
   }
@@ -329,18 +399,32 @@ async function prepareBranch({ run, repo, branch, token, fetchImpl }) {
   const integrationBranch = `factory/integration/${branch.branch}`
   const added = await git(['worktree', 'add', '--detach', temp, `origin/${branch.branch}`], repo.local_path, { allowFailure: true })
   if (!added.ok) return { branch: branch.branch, state: 'failed', error: added.stderr || 'Worktree konnte nicht angelegt werden' }
-  let rebase = await git(['rebase', `origin/${run.base_branch}`], temp, { allowFailure: true })
+  // `getIntegrationRun` liefert camelCase; die Zeile aus SQL traegt snake_case.
+  // Vorher stand hier nur `run.base_branch` — die Ausfuehrung rebaste gegen
+  // `origin/undefined` und meldete das als Konflikt.
+  const base = run.baseBranch || run.base_branch
+  let rebase = await git(['rebase', `origin/${base}`], temp, { allowFailure: true })
   if (!rebase.ok) {
     await git(['rebase', '--abort'], temp, { allowFailure: true })
     await git(['worktree', 'remove', '--force', temp], repo.local_path, { allowFailure: true })
-    return { branch: branch.branch, state: 'needs_team', error: 'Rebase-Konflikt; Worktree abgebrochen' }
+    return { branch: branch.branch, state: 'needs_team', error: `Rebase-Konflikt; Worktree abgebrochen: ${String(rebase.stderr || rebase.stdout || '').slice(0, 300)}` }
   }
   const checkout = await git(['checkout', '-B', integrationBranch], temp, { allowFailure: true })
   if (!checkout.ok) {
     await git(['worktree', 'remove', '--force', temp], repo.local_path, { allowFailure: true })
     return { branch: branch.branch, state: 'failed', error: checkout.stderr || 'Integrationsbranch konnte nicht angelegt werden' }
   }
-  const push = await git(['push', '--force-with-lease', 'origin', `HEAD:refs/heads/${integrationBranch}`], temp, { allowFailure: true })
+  // Standard ist ein normaler Push. Force ueberschreibt einen vorhandenen
+  // Remote-Branch und laeuft nur, wenn `approveForcePush` genau diesen Ref
+  // namentlich freigegeben hat.
+  const force = forceBranches.includes(integrationBranch)
+  const push = await git(
+    force
+      ? ['push', '--force-with-lease', 'origin', `HEAD:refs/heads/${integrationBranch}`]
+      : ['push', 'origin', `HEAD:refs/heads/${integrationBranch}`],
+    temp,
+    { allowFailure: true },
+  )
   await git(['worktree', 'remove', '--force', temp], repo.local_path, { allowFailure: true })
   if (!push.ok) return { branch: branch.branch, state: 'failed', error: push.stderr || 'Push abgelehnt' }
   let pr = null
@@ -375,39 +459,63 @@ export async function startIntegrationRun(id, { token, fetchImpl, reviewFn = mod
       throw Object.assign(new Error(`Git-QA nicht freigegeben: ${reason}`), { code: 'github_review_required' })
     }
   }
+  // Force ist verboten, solange nicht `approveForcePush` den Ref namentlich
+  // freigegeben hat. Die Pruefung steht vor dem Start: kein Branch bekommt
+  // einen Worktree, kein Push passiert, und der Zustand ist sichtbar.
+  const forceBranches = Array.isArray(runRow.review?.forcePush) ? runRow.review.forcePush : []
+  const pending = (await remoteIntegrationRefs(runRow, repo)).filter((name) => !forceBranches.includes(name))
+  if (pending.length) {
+    const list = pending.map((name) => `origin/${name}`).join(', ')
+    const review = {
+      ...(runRow.review || {}),
+      reason: `Force-Push braucht Zustimmung: ${list} existiert bereits. Freigabe je Branch per POST /api/github/integration/${id}/force.`,
+      needsApproval: pending,
+    }
+    run('UPDATE github_integration_runs SET state = ?, review = ?, updated_at = ? WHERE id = ?',
+      'needs_approval', JSON.stringify(review).slice(0, 20000), nowIso(), id)
+    throw Object.assign(
+      new Error(`Force-Push nicht freigegeben: ${list}`),
+      { code: 'github_force_approval_required', branches: pending },
+    )
+  }
   run('UPDATE github_integration_runs SET state = ?, updated_at = ? WHERE id = ?', 'running', nowIso(), id)
   const byBranch = new Map(runRow.branches.map((row) => [row.branch, row]))
   const waves = Array.isArray(runRow.plan?.waves) && runRow.plan.waves.length
     ? runRow.plan.waves
     : [runRow.branches.map((row) => row.branch)]
+  // Dieselbe Grenze wie im Plan. Ein alter Plan mit laengeren Wellen wird in
+  // Deckel-Stuecke geteilt; es gibt keinen stillen Schnitt mehr.
+  const cap = parallelCap(runRow.plan?.maxParallel ?? runRow.maxParallel)
   let failed = 0
   for (const wave of waves) {
-    const results = await Promise.all(wave.slice(0, 3).map(async (name) => {
-      const row = byBranch.get(name)
-      if (!row) return null
-      const result = await prepareBranch({ run: runRow, repo, branch: row, token, fetchImpl })
-      if (result.state === 'needs_team') {
-        try {
-          escalate({
-            cause: `github.qa_conflict:${runRow.id}:${name}`,
-            evidence: JSON.stringify({ runId: runRow.id, repo: repo.full_name, branch: name, error: result.error }),
-            severity: 'high',
-            owner: 'team',
-            nextAction: `Branch ${name} gegen ${runRow.baseBranch} pruefen; Konflikt manuell oder per Team-Modell aufloesen.`,
-          })
-        } catch (error) {
-          await trace('github.qa.escalation_error', { runId: runRow.id, branch: name, error: error.message })
+    for (const segment of waveSegments(wave, cap)) {
+      const results = await Promise.all(segment.map(async (name) => {
+        const row = byBranch.get(name)
+        if (!row) return null
+        const result = await prepareBranch({ run: runRow, repo, branch: row, token, fetchImpl, forceBranches })
+        if (result.state === 'needs_team') {
+          try {
+            escalate({
+              cause: `github.qa_conflict:${runRow.id}:${name}`,
+              evidence: JSON.stringify({ runId: runRow.id, repo: repo.full_name, branch: name, error: result.error }),
+              severity: 'high',
+              owner: 'team',
+              nextAction: `Branch ${name} gegen ${runRow.baseBranch} pruefen; Konflikt manuell oder per Team-Modell aufloesen.`,
+            })
+          } catch (error) {
+            await trace('github.qa.escalation_error', { runId: runRow.id, branch: name, error: error.message })
+          }
         }
-      }
-      setBranch(runRow.id, name, {
-        state: result.state,
-        error: String(result.error || '').slice(0, 1000),
-        ...(result.prNumber ? { pr_number: result.prNumber } : {}),
-      })
-      if (!['complete', 'skipped'].includes(result.state)) failed += 1
-      return result
-    }))
-    await trace('github.qa.wave', { runId: runRow.id, wave, results: results.filter(Boolean) })
+        setBranch(runRow.id, name, {
+          state: result.state,
+          error: String(result.error || '').slice(0, 1000),
+          ...(result.prNumber ? { pr_number: result.prNumber } : {}),
+        })
+        if (!['complete', 'skipped'].includes(result.state)) failed += 1
+        return result
+      }))
+      await trace('github.qa.wave', { runId: runRow.id, segment, results: results.filter(Boolean) })
+    }
   }
   const final = failed ? 'partial' : 'complete'
   run('UPDATE github_integration_runs SET state = ?, updated_at = ? WHERE id = ?', final, nowIso(), id)

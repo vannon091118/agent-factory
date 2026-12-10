@@ -1,0 +1,75 @@
+{
+  "hinweis": "Diese Liste ist die Bindung der UI-Review-Bilder. Nur hier gelistete PNGs sind Belege; jede Zeile nennt die Dokumente, die das Bild fuehren. Der Check (docs/banners/build.mjs, im Gate `npm run test:docs`) schlaegt an, wenn eine gelistete Datei fehlt, wenn ein Bild im Ordner steht, das hier nicht steht, oder wenn ein genanntes Dokument den Dateinamen nicht mehr enthaelt. Wer ein Bild aufnimmt oder loescht, aendert Liste und artifacts/ui-review/README.md im selben Commit.",
+  "belege": [
+    {
+      "datei": "31-prod-room.png",
+      "zweck": "Raum-PNG in der laufenden Runtime, 1280x720, data-room=deepnight",
+      "belegt": ["docs/agent-assets/README.md", "docs/agent-assets/AUDIT-5.md"]
+    },
+    {
+      "datei": "31-room-morning-final.png",
+      "zweck": "Morgen-Situation der Buehne nach der Umstellung auf Raum-PNG",
+      "belegt": ["docs/changelog/ARCHIV.md"]
+    },
+    {
+      "datei": "32-prod-room-stage.png",
+      "zweck": "Buehnenschnitt 1060x560, Ausschnitt wie im Browser",
+      "belegt": ["docs/agent-assets/README.md", "docs/agent-assets/AUDIT-5.md"]
+    },
+    {
+      "datei": "33-prod-room-fallback.png",
+      "zweck": "Rueckfall, wenn das Raum-PNG nicht laedt (data-room=fallback)",
+      "belegt": ["docs/agent-assets/README.md", "docs/agent-assets/AUDIT-5.md"]
+    },
+    {
+      "datei": "34-prod-room-fallback-full.png",
+      "zweck": "Rueckfall ueber die volle Flaeche; AUDIT-5 nennt es als Kurzform 34-...-full.png, deshalb steht der volle Name hier",
+      "belegt": ["artifacts/ui-review/README.md"]
+    },
+    {
+      "datei": "40-rework-stage.png",
+      "zweck": "Buehne nach dem UI-Rework, Telefonbreite",
+      "belegt": ["docs/audits/ui/01-bestandsaufnahme-2026-12-08.md"]
+    },
+    {
+      "datei": "42-rework-desktop.png",
+      "zweck": "Buehne nach dem UI-Rework, 1440x900",
+      "belegt": ["docs/audits/ui/01-bestandsaufnahme-2026-12-08.md", "docs/ARCHITEKTUR.md"]
+    },
+    {
+      "datei": "54-plates-fixed.png",
+      "zweck": "Schriftplatten im Normalzustand nach dem Fix",
+      "belegt": ["docs/changelog/ARCHIV.md"]
+    },
+    {
+      "datei": "56-focus-text.png",
+      "zweck": "Focus-Modus mit sichtbarem Buehnentext",
+      "belegt": ["docs/changelog/ARCHIV.md"]
+    },
+    {
+      "datei": "71-desktop-before-halle.png",
+      "zweck": "Desktop vor der Halle, Vergleichsstand",
+      "belegt": ["docs/changelog/ARCHIV.md"]
+    },
+    {
+      "datei": "76-halle-v5.png",
+      "zweck": "Halle, Fassung 5 der Bildserie",
+      "belegt": ["docs/changelog/ARCHIV.md"]
+    },
+    {
+      "datei": "80-skill-fx.png",
+      "zweck": "Skill-Effekt auf der Buehne",
+      "belegt": ["docs/changelog/ARCHIV.md"]
+    },
+    {
+      "datei": "83-halle-1440.png",
+      "zweck": "Halle bei 1440 Pixel Breite",
+      "belegt": ["docs/changelog/ARCHIV.md"]
+    },
+    {
+      "datei": "85-stage-final.png",
+      "zweck": "Buehne, finaler Stand der Serie",
+      "belegt": ["docs/changelog/ARCHIV.md"]
+    }
+  ]
+}

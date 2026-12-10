@@ -25,8 +25,12 @@ Die Standardrechte folgen dem Rollenprofil:
 Es gibt keine allgemeine Shell für Modelljobs. Git-Operationen laufen über den
 separaten Release-Service. Interne Hooks kontrollieren Rollen, Pfade, Symlinks
 und Freigaben; geschützt sind Secrets, Datenbank, State, Git-Metadaten und
-Runtime-Dateien. Ein Modell kann sich keine Rechte durch eine überzeugende
-Prompt-Formulierung verschaffen.
+Runtime-Dateien. Zum Werkzeug-/Freigabekern gehören auch die Missionslogik
+(`lib/mission.mjs`, `lib/mission/` mit Plan, Gate und Abbruch) und die
+Gewichtung (`lib/weighting.mjs`): ein Agent mit Schreibrecht kann sie nicht
+überschreiben, ein Schreibversuch wird mit Pfad und Grund abgewiesen. Ein
+Modell kann sich keine Rechte durch eine überzeugende Prompt-Formulierung
+verschaffen.
 
 ### 2. Patchen ist ein eigener Betreiberpfad
 
@@ -307,14 +311,12 @@ zweites teilt (`PORTRAIT_MARKS` in `factory/ui/cast.js`, Lesefassung
 aus, bleibt das Monogramm sichtbar. Identitätsfarbe und Statusfarbe sind
 getrennte Signale.
 
-Der Raum liegt als eigene HTML-Ebene unter dem Graphen: `studio.js` hängt
-`.studio-room` vor die SVG, Knoten und Kanten stehen darüber. Die Situation
-folgt der lokalen Uhr (Morgen 5–10, Mittag 10–16, Dämmerung 16–20, Nacht 20–5,
-davor Nachtschicht) und kippt auf Sturm, sobald ein Job mit `exit !== 0` in den
-letzten 90 Sekunden endet; dieselbe Uhr und derselbe Lauf ergeben dieselbe
-Bühne. Fehlt `room-<situation>.png` oder antwortet der Server ohne Bildmaße,
-bleiben die drei gezeichneten Wäschen, Fenster, Lampe und Katze sichtbar, und
-die Bühne versucht es nach 60 Sekunden erneut.
+Der Raum ist eine Bildebene der L4-Bühne (`factory/web/ui/stage/RoomStage.jsx`),
+keine zweite HTML-Ebene: der Vanilla-Leitstand mit `studio.js`, `.studio-room`
+und den gezeichneten Wäschen ist gelöscht. Die Pfadwahrheit für Räume,
+Requisiten und Porträts ist `factory/web/ui/assets.js`; die Situationen sind
+Einträge daraus (`deepnight` heißt in der Anzeige „Nachtschicht“). Fehlt ein
+Raumbild, bleibt die Figurenebene sichtbar — ein Ausweichbild gibt es nicht.
 
 Das Board ist als Forum gestaltet. Beiträge tragen Autor, Rollenidentität,
 Kommentare, Pings, Adressaten und Offen-Status; die Etiketten Frage, Antwort und
@@ -337,13 +339,51 @@ statt einen Host-Pfad zu erfinden. Env-Workspaces aus `FACTORY_WORKSPACES`
 bleiben unveränderlich, registrierte Workspaces lassen sich entfernen. Der
 Schreibmodus ist standardmäßig aus und muss separat bestätigt werden.
 
+### Forum-Chronik der Figuren
+
+Das Forum zeigt, was im Baum tatsächlich passiert ist, in der Stimme der Figur,
+die es getan hat. Der Weg ist einbahnig: Ereignis zuerst, Post danach. Ohne
+Ereignis entsteht kein Text.
+
+- **Anlass.** Der Dispatcher der Outbox hält je Ereignistyp eine Liste von
+  Handlern. An `job.end` hängt neben dem Weckruf die Chronik; dazu kommen
+  `mission.blocked`, `mission.falsification_block`, `relation.evidence`,
+  `agent.spawn` und `progression.level_up`.
+- **Abbildung.** Ein beendeter Job mit Exit 0 ergibt `erledigt`, sonst
+  `verloren` mit Exit und Fehlertext. Eine blockierte oder falsifizierte
+  Missionsstufe ergibt `ueberrascht`, ein Befund gegen den eigenen Rivalen
+  `stichelei`, ein Spawn mit Vorgänger `zurueckgekehrt`, eine neue Stufe
+  `gestiegen`.
+- **Stumm bleibt:** ein Battle (kein belegbarer Einzelautor), ein pensionierter
+  Agent, Board-Pings, Skill-Outjobs und Team-Meetings, Jobs ohne auflösbare
+  Figur und Ereignisse ohne Pflichtfakt.
+- **Figur.** Zuerst die Gilde am Job (`jobs.guild_identity_id`), sonst der
+  Agent (`agent_id` → `agents.role` → `agent_identities`). Keine Figur, kein
+  Post.
+- **Ein Schreiber.** `lib/forum/scribe.mjs` schreibt; `event_seq` ist unique,
+  damit eine zweite Zustellung desselben Ereignisses keinen zweiten Post
+  ergibt, `fact_key` ist unique, damit derselbe Fakt aus einem zweiten Ereignis
+  keinen zweiten Post ergibt. Die Texte baut `lib/forum/voice.mjs`
+  deterministisch aus den Fakten, ohne Zufallspool.
+- **Lesen.** `GET /api/forum` liefert neueste zuerst, Standard 30, Deckel 100,
+  Cursor als `at|id`, optional gefiltert nach Figur. `total` zählt immer alle
+  Posts, auch bei gesetztem Figurenfilter.
+- **Grenzen.** Ein Battle ist ein Team-Meeting mit fünf Panel-Rollen und ohne
+  Einzelautor, deshalb kein Post. Rivalität ist eine Tabelle
+  (`agent_rivalry`), kein Ereignis; Sticheleien hängen deshalb an
+  `relation.evidence` und nur gegen den eingetragenen Rivalen. Ein
+  fehlgeschlagener Schreibvorgang landet als `forum.post_error` im Trace und
+  zieht die Outbox nicht in den Retry.
+
 ## Bühne, Identitäten und L4-UI
 
 Jeder abgeschlossene Turn bekommt eine Identitätszeile. Der Contract trägt
 optional `stageText` (höchstens 280 Zeichen); der Orchestrator schreibt sie
-zusammen mit Status-Dialog und Idle-Satz in SQLite. `factory/identities.csv` ist
-der getrackte Seed für neun Rollen, `factory/data/agent-identities.csv` der
-Laufzeit-Export. Pro Rolle sammelt sich ein Pool aus maximal 100 Bausteinen;
+zusammen mit Status-Dialog und Idle-Satz in SQLite. `factory/ui/cast.js` ist die
+einzige Cast-Quelle (Name, Ton, Akzent, Porträt, Perspektive); `factory/identities.csv`
+ist der getrackte Spiegel für 17 Rollen, `factory/data/agent-identities.csv` der
+Laufzeit-Export. `legacy-*` ist dieselbe Person unter einem Laufzeit-Alias, kein
+zweiter Name. Pro Rolle sammelt sich ein Pool aus maximal 100 Bausteinen;
 `POST /api/identities/compress` und `POST /api/identities/outjob` verdichten ihn
 in einem LLM-Aufruf — Redundanz runter, Variation rauf, Nutzerton bleibt.
 
@@ -437,9 +477,50 @@ node factory/server.mjs            # Vordergrund
 node factory/mcp.mjs               # MCP über stdio
 ```
 
+### Von null bis laufender Leitstand
+
+Eine neue Datenbank startet leer: kein Modell im Pool, keine Gilde, kein Team,
+keine Persona. `npm run bootstrap` legt idempotent an, was der Leitstand
+braucht: Katalog aus `factory/providers/index.json`, Personas und Cast, Gilde
+und Team. Forum, Missionen und Jobs bleiben leer; es gibt keinen Backfill.
+
+```bash
+npm install
+npm run bootstrap    # Katalog, Cast, Gilde, Team; zweiter Lauf legt nichts doppelt an
+npm start            # Daemon auf 127.0.0.1:7717
+```
+
+Prüfen, ob die Installation steht:
+
+```bash
+curl -s http://127.0.0.1:7717/api/pool     # Modelle und Provider belegt
+curl -s http://127.0.0.1:7717/api/guild    # Identitaeten und Team belegt
+curl -s http://127.0.0.1:7717/api/forum    # total 0, kein Backfill
+```
+
+Vorhandene Katalogzeilen fasst der Befehl nicht an: eine Pause (Gewicht 0), ein
+Entfernen aus dem Pool oder ein eigener Fetch bleibt die Entscheidung des
+Betreibers. Fehlt nach dem Lauf Pool, Gilde, Team oder Persona, endet der
+Befehl mit Exit 1 und nennt den leeren Teil.
+
 Für Browser-E2E wird Chromium einmalig installiert:
-`npm run test:ui:install`. Provider-Keys gehören in lokale Konfiguration oder
-Secret-Dateien, nicht in Git.
+`npm run test:ui:install`. Danach fehlen auf einer nackten Kiste trotzdem die
+Systembibliotheken, und der Start stirbt mit `error while loading shared
+libraries: libglib-2.0.so.0`. `npm run test:ui:libs` schließt diese Lücke ohne
+root: es lädt die Pakete als `.deb`, entpackt sie nach
+`factory/test/.browser-libs` und hängt das Verzeichnis per `LD_LIBRARY_PATH`
+und `FONTCONFIG_FILE` ein. Die Suiten importieren denselben Helfer
+(`factory/tools/browser-libs.mjs`), ein zweiter Lauf liest nur und ändert
+nichts. Fehlt `apt-get` oder schlägt der Download fehl, endet das Skript mit
+Exit 1 und nennt die fehlende Bibliothek — es täuscht keinen grünen Lauf vor.
+Dasselbe Skript legt `gh` nach `~/.local/bin` (offizielles Release-Tarball,
+Probe ist `gh --version`; zweiter Lauf geht nicht ins Netz). Ohne `gh` kommt
+`release.branch_binding` nie an seine Prüfung: die Suite scheitert vorher am
+fehlenden Werkzeug, und das Ergebnis sieht wie eine Umgebungslücke aus, obwohl
+eine Prüfung fehlt. Das Schreiben von `fonts.conf` passiert nur in der
+Einrichtung; der Testpfad liest und schreibt nie.
+Provider-Keys gehören in lokale Konfiguration oder Secret-Dateien, nicht in
+Git.
 
 Docker:
 
@@ -467,6 +548,15 @@ Bindings verlangen einen Token, Wildcard-Bindings werden abgewiesen.
 Die Testkette trennt schnelle deterministische Gates, ausführliche native
 Prüfungen, Browser-E2E, Docker-Fälle und echte Gewichts-Benchmarks. Ein
 einzelnes grünes Kommando ist kein Beweis für alle Betriebsarten.
+
+**Zeitbudget.** `GATE_BUDGET_MS` steht auf **240 s**
+(`factory/test/suites.mjs:557`) und ist gemessen, nicht geraten: die Grenze ist
+der doppelte schlechteste Gate-Wert, auf das nächste 30-s-Raster gehoben,
+mindestens 240 s. Die Herleitung mit den drei Einzelmessungen steht im
+[`CHANGELOG.md`](../CHANGELOG.md) unter `0.0.13`; den heutigen Gate-Lauf nennt
+die CSV, nicht dieser Absatz. Die per-Teil-Grenze bleibt 60 s. Ein gerissenes Budget endet als
+namentlicher `FAIL` (`GATE fail: testzeit`) und wird nicht mit `--no-verify`
+umgangen: wer die Grenze umgeht, hat keinen Nachweis, sondern eine Ausrede.
 
 ```bash
 npm test                              # schnelles Gate inklusive Doku-Check
@@ -502,6 +592,7 @@ npm run test:patches                  # Patch-Engine, Graph und API
 npm run test:release                  # Release-Gate mit temporärem Git-Repo
 npm run test:release:api              # Daemon und Chromium
 npm run test:ui:responsive            # responsive UI-Prüfung
+npm run test:ui:libs                  # Browser-Bibliotheken und gh ohne root bereitstellen
 npm run test:docker                   # rotierender Docker-Fall
 npm run test:docker:all               # alle Docker-Fälle
 npm run pipeline:docker               # Container bauen, starten, Pipeline fahren
@@ -530,6 +621,36 @@ Das Tiefen-Gate ist die **Abnahme für einen Release**, nicht der Befehl für
 jeden Zwischenstand: Es dauert länger, braucht Chromium für die UI-Teile und
 prüft die Registry-Untergrenze. Welche Teile rot sind, steht namentlich in
 [`todo.md`](../todo.md); ein grüner Gate-Lauf ersetzt den Tiefenlauf nicht.
+
+### Ein Browser, ein Ziel
+
+Alle Browser-Tests teilen sich einen Helfer: `factory/test/browser.mjs`. Er
+liefert Ziel und Browser — und er beweist das Ziel, bevor der erste Klick
+passiert.
+
+- **Adresse und Token aus einer Quelle.** Reihenfolge: `FACTORY_URL` (mit
+  `FACTORY_TOKEN`), dann `FACTORY_PREVIEW_URL` als ausdrückliche
+  Dev-/Preview-Origin, dann der laufende Daemon aus `pid.json` neben der DB,
+  dann ein eigener Testdaemon auf freiem Port mit eigenem Datenverzeichnis. Was
+  benutzt wurde, steht als Zeile im Log. Eine Preview gilt nur, wenn sie auch
+  die API beantwortet; einen zweiten Pfad zur selben Seite baut der Test nicht.
+- **Drei Beweise vor dem Start.** `GET /api/health` muss `ok:true` liefern, mit
+  gesetztem Token muss `GET /api/status` 200 antworten, und `/` muss den
+  L4-Einstieg `/ui/l4-boot.js` ausliefern. Jeder Fehlschlag bricht ab, bevor
+  Chromium startet: kein leerer Screenshot, keine stille grüne Null.
+- **Headless ist Standard.** Sichtbar nur mit `--headed` (oder
+  `FACTORY_TEST_HEADED=1`), und dann mit demselben bewiesenen Ziel.
+- **Aufräumen zählt.** Browser und Kontext schließen im `finally`; ein weiterhin
+  verbundener Browser ist ein Fehlschlag. Die Suiten melden `browser_clean`,
+  `daemon_clean` und die Zahl der Waisen.
+- **Token-Grenze.** Die Oberfläche sendet keinen Token; der Test schickt ihn per
+  Header an `fetch`/XHR. Der Live-Strom läuft über `EventSource`, und das kann
+  keine Header tragen: mit erzwungenem Token bleibt der Strom tot. Ein eigener
+  Testdaemon startet deshalb loopback-only und ohne Tokenzwang.
+
+Eine Suite mit eigenem Fixture nimmt nur einen eigenen Testdaemon
+(`ownOnly`): `test:release:api` seedet eine Release-Zeile in ihre DB und lehnt
+`FACTORY_URL` ab, weil sie sonst eine andere DB prüfte als ihr Fixture.
 
 ### Docker ist optional
 
@@ -589,8 +710,9 @@ nacheinander wiederholen.
 ## Technische Nachträge
 
 Belege für behobene Fehler und bewusst gezogene Grenzen. Die vollständigen
-Auftragsberichte stehen in [`MILESTONES.md`](../MILESTONES.md), die Audits unter
-`docs/audits/`.
+Auftragsberichte stehen in [`MILESTONES.md`](../MILESTONES.md). Die
+Phasen-Audits unter `docs/audits/` sind historische Belege mit Datum, keine
+Pflichtwahrheit; was daraus offen bleibt, steht in `todo.md`.
 
 - **Merge-Fehler 2026-12-08:** fehlender `removeEnvValue`-Import und veraltete
   `closed`-Erwartungen; beide behoben, betroffene Suiten erneut gelaufen.

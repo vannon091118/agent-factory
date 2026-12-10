@@ -1,5 +1,11 @@
 # Historische Zielversion: `factory_cozy_anime_office_studio_feed.html`
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Historische Quelle: `factory/ui/Target_version/factory_cozy_anime_office_studio_feed.html` (2 321 Zeilen, standalone); das Archiv wurde am 2026-12-08 aus main entfernt.
 Diese Notiz beschreibt, was dort funktioniert und was für die Haupt-UI taugt — keine Änderung an der Datei.
 

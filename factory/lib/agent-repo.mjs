@@ -7,6 +7,7 @@ import { emitEvent } from './events/emit.mjs'
 import { agentFromRow, agentStatusFromRow } from './records.mjs'
 import { saveAgentStatus } from './agent-state.mjs'
 import { chooseRoute } from './model-router.mjs'
+import { LEGACY_ALIAS, roleIdentity } from '../ui/cast.js'
 
 function spawnRoute(role) {
   let selected = null
@@ -23,14 +24,15 @@ function spawnRoute(role) {
 
 // Die fuenf Legacy-Identitaeten sind Runtime-Agenten, keine UI-Rollen. Der Key
 // bleibt ueber Modellwechsel und Neustarts stabil; das Modell ist nur die
-// aktuelle Ausfuehrungsbindung.
-export const LEGACY_TEAM = Object.freeze([
-  { key: 'legacy-shinon', role: 'legacy-shinon', name: 'Shinon' },
-  { key: 'legacy-vannon', role: 'legacy-vannon', name: 'Vannon' },
-  { key: 'legacy-lhytaria', role: 'legacy-lhytaria', name: 'Lhytaria' },
-  { key: 'legacy-lillith', role: 'legacy-lillith', name: 'Lillith' },
-  { key: 'legacy-jenova', role: 'legacy-jenova', name: 'Jenova' },
-])
+// aktuelle Ausfuehrungsbindung. Name und Portraet kommen aus der Cast-Quelle:
+// `legacy-shinon` ist dieselbe Person wie `orchestrator`, nur eine eigene
+// Laufzeitzeile mit eigener Historie.
+export const LEGACY_TEAM = Object.freeze(Object.entries(LEGACY_ALIAS).map(([role, coreRole]) => ({
+  key: role,
+  role,
+  coreRole,
+  name: roleIdentity(role).name,
+})))
 
 // The Git-QA specialists are real runtime rows, not a second pool of model
 // seats. Their stable keys keep their skills and evidence attached when the
@@ -41,10 +43,6 @@ export const GIT_QA_TEAM = Object.freeze([
   { key: 'git-qa-conflict', role: 'git-conflict-thinker', name: 'Konfliktplaner' },
   { key: 'git-qa-integrator', role: 'git-integrator', name: 'Git-Integrator' },
 ])
-
-export function isGitQaRole(role) {
-  return GIT_QA_TEAM.some((entry) => entry.role === String(role || '').trim().toLowerCase())
-}
 
 function gitQaAgent(spec) {
   let row = get('SELECT * FROM agents WHERE agent_key = ?', spec.key)

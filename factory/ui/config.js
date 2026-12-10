@@ -30,15 +30,12 @@ function weightOf(model) {
 
 export async function openConfig(focusProvider) {
   try {
+    // Eine Zahl, eine Quelle: `/api/config` liefert `poolTotals` aus derselben
+    // Zaehlung wie `/api/pool`. Die Zeile wird in `paintPool()` bei jeder
+    // Aenderung neu geschrieben; vorher stand sie einmal beim Oeffnen im DOM
+    // und log danach weiter "0 / 0", waehrend die Liste "1 im Pool" zeigte.
     const cfg = await api('/api/config')
-    // Der Pool ueber alle Provider. Ein Fehler hier darf die Konfiguration
-    // nicht unbrauchbar machen: die aktive Provider-Ansicht bleibt lesbar.
-    const pool = await api('/api/pool').catch(() => null)
     const strategy = String(cfg.routeStrategy || 'spread')
-    const poolLine = pool?.totals
-      ? 'Pool gesamt: ' + pool.totals.enabled + ' / ' + pool.totals.models + ' Modelle routbar · ' +
-        pool.totals.providers + ' Provider · ' + pool.totals.free + ' free'
-      : 'Pool gesamt: nicht lesbar'
     const providers = cfg.providers || []
     const selected = providers.find((p) => p.id === (focusProvider || cfg.provider?.id)) || providers[0] || {}
     const models = selected.models || []
@@ -91,7 +88,19 @@ export async function openConfig(focusProvider) {
           : '<div class="meta">nichts</div>') +
         '</section>'
     }
-    const state = { models, filter: '' }
+    const state = { models, filter: '', poolTotals: cfg.poolTotals || null }
+    // Die Zeile nennt bei gefuelltem Pool zusaetzlich den Anteil des aktiven
+    // Providers. So widersprechen sich Kopfzahl und Abschnitt nicht, wenn
+    // mehrere Provider Modelle beitragen.
+    const poolCrossLine = (totals, providerName) => {
+      if (!totals) return 'Pool gesamt: nicht lesbar'
+      const head = 'Pool gesamt: ' + totals.enabled + ' / ' + totals.models + ' Modelle routbar · ' +
+        totals.providers + ' Provider · ' + totals.free + ' free'
+      if (!totals.models) {
+        return head + ' — kein Modell im Pool; geroutet wird nichts, bis ein Modell über + Pool aufgenommen ist.'
+      }
+      return head + ' · davon ' + (totals.activeProviderPool ?? 0) + ' in ' + (providerName || totals.activeProvider || 'diesem Provider')
+    }
     const providerModels = (view) => ((view.providers || []).find((p) => p.id === selected.id) || {}).models || []
     const matchesFilter = (model) => {
       const query = state.filter.trim().toLowerCase()
@@ -109,6 +118,7 @@ export async function openConfig(focusProvider) {
       try {
         const result = await request('/api/config/models', payload)
         state.models = providerModels(result)
+        state.poolTotals = result.poolTotals || state.poolTotals
         paintPool()
         toast(message)
         return true
@@ -151,6 +161,7 @@ export async function openConfig(focusProvider) {
           try {
             const result = await request('/api/config/models/remove', { model })
             state.models = providerModels(result)
+            state.poolTotals = result.poolTotals || state.poolTotals
             paintPool()
             toast('aus dem Pool: ' + model)
           } catch (error) {
@@ -175,6 +186,10 @@ export async function openConfig(focusProvider) {
         poolSection('available', 'verfügbar', candidates.filter(matchesFilter))
       const freeCount = state.models.filter((model) => model.free).length
       $('cfg-pool-count').textContent = poolModels.length + ' im Pool · ' + candidates.length + ' verfügbar · ' + freeCount + ' free'
+      // Dieselbe Frische wie die Liste: die Kopfzeile wird aus demselben
+      // Antwortkoerper geschrieben wie die Zeile darunter.
+      const cross = $('cfg-pool-cross')
+      if (cross) cross.textContent = poolCrossLine(state.poolTotals, selected.name)
       paintModelList()
       bindPool()
     }
@@ -212,7 +227,7 @@ export async function openConfig(focusProvider) {
           '<option value="pinned"' + (strategy === 'pinned' ? ' selected' : '') + '>pinned — FACTORY_MODEL im aktiven Provider</option>' +
         '</select></div>' +
         '<p class="meta">spread verteilt auf den Pool aller Provider. pinned hält das Modell oben. Ein Job-Modell pinnt weiterhin.</p>' +
-        '<p class="meta" id="cfg-pool-cross">' + esc(poolLine) + '</p>' +
+        '<p class="meta" id="cfg-pool-cross">' + esc(poolCrossLine(state.poolTotals, selected.name)) + '</p>' +
         '<div class="cfg-add">' +
           '<div class="pool-group-label">Modell manuell hinzufügen</div>' +
           '<input id="cfg-new-model" placeholder="Modell-ID (vendor/model oder model:free)" autocomplete="off">' +

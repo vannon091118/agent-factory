@@ -222,3 +222,29 @@ eine Spalte, die Bühne behält ihre Fläche, das Dock klebt unten.
 - Limone bleibt ein Kontingent: eine neue Signalfarbe verlangt, eine andere zu entfernen.
 - Kein zweiter Renderer für dieselbe Szene. Wer die Bühne ändert, ändert
   `stage/` und `assets.js` — nicht eine parallele Kopie.
+
+### Lebendiger Leitstand (09.12.2026)
+
+Phase 1 hat die Fläche beruhigt, nicht neu gebaut. Was jetzt gilt:
+
+- **Eine warme Kante.** Alle Panels tragen dieselbe Haarlinie; die früheren
+  Farbakzente pro Ansicht (Mint, Lavendel, Sakura, Sky, Pfirsich) sind weg.
+  Identitätsfarben bleiben an Avataren, Ringen und Figuren, Statusfarben an
+  Badges.
+- **Auswahl ist Papier, nicht Limone.** `rail-tab.on` und `chip.on` tragen eine
+  Papierfläche mit warmer Kante; die aktive Registerkarte zusätzlich eine
+  2-px-Limonenmarke. Limone bleibt dem Lebendigen vorbehalten.
+- **Forum-Rhythmus.** Karten atmen (12/11 px), der letzte Kommentar ist eine
+  eingelassene Notizkarte mit warmer linker Kante, Hover hebt 1 px mit zwei
+  Schattenebenen. Die Rollenpillen im zugeklappten Team-Status entfallen; die
+  Namen stehen vollständig in der aufgeklappten Liste.
+- **Tiefe.** Raum, Requisiten, Kabel und Rückwand verschieben sich gegenläufig
+  um 2–8 px zur Zeigerlage (700 ms). Die Figuren bleiben stehen. Aus bei
+  `prefers-reduced-motion` und `qualityTier === 'not'`.
+- **Kennzahlen.** Unter 1100 px sind sie ein horizontaler Scrollstreifen, keine
+  überlappenden Etiketten.
+- **Mission.** `.mission-grid` behält seine Höhe; der Body scrollt, statt Stufen
+  und Berichte übereinanderzulegen.
+
+Offen: `ui-dist` neu bauen, variable Kartenhöhen in `VirtualList`, mehr Platz
+für das Forum (Rail-Komposition). Beleg: `docs/audits/ui/04-phase-1-optik.md`.

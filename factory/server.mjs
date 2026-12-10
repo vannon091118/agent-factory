@@ -13,7 +13,7 @@ import { syncCapabilityRegistry } from './lib/capability-store.mjs'
 import { purgeExpiredSessions } from './lib/session-repo.mjs'
 import { json, statusFor } from './lib/http.mjs'
 import {
-  PORT, HOST, TOKEN, EXPOSED_BIND, TOKEN_ENFORCED, ALLOW_INSECURE_BIND,
+  PORT, HOST, TOKEN, EXPOSED_BIND, ALLOW_INSECURE_BIND,
   pidFile, dbLabel, requireToken, requireSameOrigin,
 } from './server/shared.mjs'
 import { serveStatic } from './server/static.mjs'
@@ -157,6 +157,14 @@ if (EXPOSED_BIND && !TOKEN && ALLOW_INSECURE_BIND) {
   console.warn(`factory: WARNUNG ${HOST}:${PORT} ohne Token (FACTORY_ALLOW_INSECURE_BIND=1) — nur fuer Tests.`)
 }
 
+// Node schliesst eine ungenutzte Keep-Alive-Verbindung nach 5 s. Jeder Client,
+// der laenger als 5 s zwischen zwei Aufrufen wartet (langsamer Host, langer
+// Job), greift dann auf einen Socket, den der Server schon abgebaut hat, und
+// bekommt `fetch failed`/ECONNRESET statt einer Antwort. 65 s ist der Wert, den
+// Node fuer hinter Proxies empfiehlt; die Verbindung lebt laenger als jedes
+// plausible Client-Intervall und der Server baut sie geordnet ab.
+server.keepAliveTimeout = 65000
+server.headersTimeout = 66000
 server.listen(PORT, HOST, async () => {
   await writeFile(pidFile(), `${JSON.stringify({ pid: process.pid, port: PORT, host: HOST, seit: new Date().toISOString() })}\n`, 'utf8')
   await trace('http.listen', { host: HOST, port: PORT, db: dbLabel() })
