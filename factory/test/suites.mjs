@@ -176,6 +176,17 @@ export const EXPECTED = {
   statusTable: 22,
   // Forum-Chronik: Ereignis zu Post, genau einmal, Figur und Lesepfad.
   forum: 13,
+  // Nachtrag 10.12.2026: zwei fertige Suiten lagen im Baum und wurden von
+  // niemandem gefahren — kein npm-Skript, kein Registry-Eintrag, kein
+  // Doku-Verweis, damit auch kein Gate und kein Tiefenlauf. Eine Suite, die
+  // niemand startet, ist keine Abdeckung. Beide Zahlen sind gezaehlte
+  // `^PASS `-Zeilen des Laufs, nicht geschaetzt:
+  // safeEnv prueft die Env-Whitelist des Kindprozesses in
+  // `factory/lib/factory-tool.mjs` (11 Pruefungen, zwei auf Prozess-Ebene).
+  safeEnv: 11,
+  // authRead haelt 44 GET-Routen ohne Token zu und mit Token offen, dazu
+  // Health und OAuth-Callback als benannte Ausnahme (9 Pruefungen).
+  authRead: 9,
 }
 
 // Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
@@ -208,7 +219,11 @@ export const EXPECTED = {
 // Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
 // P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
 // ohne docker und empty, nicht uebernommen.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2126 }
+// 10.12.2026: nativeSum 2126 -> 2146, weil die zwei verwaisten Suiten
+// `safeEnv` (11) und `authRead` (9) in die Registry gehoert haben. Die Summe
+// ist die Summe der EXPECTED-Eintraege ohne docker und empty, nachgerechnet
+// und nicht uebernommen; die Gate-Zahl bleibt 20, die Untergrenze deep 84.
+export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2146 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -503,6 +518,12 @@ export const NATIVE_SUITES = [
   // Forum-Chronik: je Ereignis hoechstens ein Post, ohne Ereignis keiner,
   // Reihenfolge, Figur, Paging und der eine Schreibpfad. Kein Netz, kein LLM.
   { key: 'forum', script: 'forum-posts.mjs', expected: EXPECTED.forum, timeoutMs: 60000, estMs: 300, gate: true },
+  // Zwei verwaiste Suiten im Tiefenlauf: sie waren da, aber unsichtbar.
+  // Kein `gate: true` — der 60-s-Pool bleibt unveraendert, und `authRead`
+  // startet einen eigenen Daemon (10,1 s gemessen, deshalb eigenes Timeout).
+  // `safeEnv` arbeitet ohne Daemon und ohne Netz (0,6 s gemessen).
+  { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 593 },
+  { key: 'authRead', script: 'auth-read-default.mjs', expected: EXPECTED.authRead, timeoutMs: 120000, estMs: 10102 },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
