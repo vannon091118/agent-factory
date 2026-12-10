@@ -29,7 +29,9 @@ jeder neue Eintrag den Changelog wieder über 300 Zeilen gehoben hätte. Mit dem
 Tiefenabnahme-Eintrag (`0.0.13d`) ist `0.0.12b` gefolgt. Mit der
 Integrationsreihe `0.0.15` sind `0.0.13` und `0.0.12c` hierher gewandert. Die
 Einträge sind unverändert übernommen.
-Mit der versionierten Messquelle (`0.0.13f`) ist `0.0.12f` gefolgt.
+Mit der versionierten Messquelle (`0.0.13f`) ist `0.0.12f` gefolgt. Mit dem
+fremden Daemon und dem vollstaendigen Tiefenlauf (`0.0.13j`) ist `0.0.13f`
+selbst hierher gewandert.
 Mit der messbaren Qualitaet (`0.0.13g`) ist `0.0.13b` gefolgt.
 Die Einträge sind unverändert übernommen.
 
@@ -1120,3 +1122,29 @@ Briefmarken, und der Bühnen-Text wuchs zum Plakat.
 
 Kein Klick-Durchlauf der Overlays; die Chromium-Suiten (`responsive`,
 `release-api`) liefen in dieser Runde nicht.
+
+## 0.0.13f — 2026-12-10 — Messquelle versioniert, drei Waisen ins Gate
+
+**Der Anlass**
+
+Die Messzahlen des Gates kamen aus einem Log, das in `.gitignore` als Laufzeit
+stand; `docs-metrics` pruefte damit einen Block gegen sich selbst. Drei Suiten
+standen in keiner Registry oder nur im Tiefenlauf, und die Prompt-Baseline trug
+einen Hash, der nie zum 39-Rollen-Stand gehoerte.
+
+**Was jetzt im Baum steht**
+
+- `metrics.source_tracked` prueft `metrics.json`, `sourceLog` und `sourceTime`
+  gegen `git ls-files`: eine Messquelle, die nicht im Baum steht, ist keine
+  Messung. Fehlt `.git`, entfaellt die Pruefung statt falsch rot zu werden.
+- `promptPlan`, `authReadDefault` und `safeEnv` sind Gate-Suiten. Die Registry
+  steht auf 23 Gate-Suiten und 2165 nativen Pruefungen, nachgerechnet aus
+  `EXPECTED`.
+- `docs/audits/testkette/ci-blocker.md` ist als historisch markiert; die
+  Branches liegen als Reihenfolge mit Konfliktdateien und Abnahme vor.
+
+**Geprueft**
+
+- `npm test` Exit 0, `npm run test:docs` Exit 0, `metrics.source_tracked` PASS.
+- Die Details der Vorgeschichte stehen in
+  dieser Datei unter `0.0.12f`.

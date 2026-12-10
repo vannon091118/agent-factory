@@ -52,15 +52,17 @@ Gemessen, nicht behauptet:
   CSV, nicht hier.
 - `npm run test:docs` — Exit 0 (175 Module, 26 UI-Module, 8 Einstiege, 50
   Anker, Doku-Kanon grün). E0 ist damit abgenommen.
-- `npm run test:deep` — Exit 1, **unvollständig und so gemeldet**:
-  `native_expected=2289 PASS=2255 FAIL=29 skip=4 not_run=5`,
-  `GATE fail: sessionApi, delegation`. Die vier Skips sind
-  `releaseApi`, `responsive`, `releaseLock` und `poolUi`; die Sonde nennt
-  `Playwright ist nicht installiert (npm ci)` als Grund. Die 25 FAILs in
-  `sessionApi` und `delegation` (`Provider nicht erreichbar (netz)`)
-  reproduzieren auf `b7bc1cd` identisch und sind damit keine Folge der
-  Änderung, aber ein offener Befund dieses Hosts. `metrics.json` bleibt auf dem
-  letzten vollständigen Stand.
+- `npm run test:deep` — Exit 0, **vollständig**: kein FAIL, kein Skip, kein
+  `not_run`, `run=complete`, `GATE pass`. `metrics.json` ist aus diesem Lauf
+  adoptiert; die Zahlen und die Wandzeit stehen im Messblock, nicht hier. Die 25 `netz`-FAILs in
+  `sessionApi` und `delegation` hatten eine Ursache: die Suiten hielten jede
+  `200` auf dem festen Port für den eigenen Daemon, ein fremder Rest-Daemon
+  beantwortete den Health-Poll und jeder Job starb am toten Stub. Der Wächter
+  (`factory/test/lib/daemon-identity.mjs`) prüft Port und PID vor dem Lauf;
+  Reproduktion und Beleg stehen im Changelog `0.0.13j`. Chromium und `gh`
+  liegen ohne root im Nutzerbereich, die vier vorher übersprungenen Suiten
+  liefen echt (`releaseApi` 12/12, `responsive` 11/11, `releaseLock` 10/10,
+  `poolUi` 3/3).
 - Etappen E2 bis E5 sind unverändert offen. Keine von ihnen ist mit diesem
   Stand begonnen.
 
@@ -130,6 +132,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.13j` | Fremder Daemon erkannt, Tiefenlauf vollständig | `factory/test/lib/daemon-identity.mjs` prüft Port und PID: `portHold` vor dem Start, `assureOwnDaemon` nach dem Health-Poll in `session-api`, `delegation-loop`, `routing-live`, `contract-advance`, `release-lock` und `events-pipeline`. Ein fremder Daemon ist ein namentlicher FAIL statt neun `netz`-Sammelfehler; FAIL-Details nennen `done.error`. Chromium und `gh` ohne root eingerichtet (44 Pakete, `gh 2.106.1`), die vier Chromium-Suiten liefen echt; `test:deep` Exit 0 mit `run=complete` und ohne Skip, `metrics.json` adoptiert |
 | `0.0.13i` | Ehrlicher Tiefenlauf | Jede Suite mit Werkzeugbedarf trägt `requires` und wird vor dem Start geprobt (`probes.mjs`); fehlt das Werkzeug, ist es `skip` mit Sonde, ist es da und die Suite scheitert, `fail`. Vier Zahlen (`pass/fail/skip/not_run`) plus `run=complete|incomplete`, `GATE incomplete` statt `pass_with_environment_gaps`; `metrics.json` nur aus vollständigen Läufen, sonst Bericht daneben. RPM-Fenster gegen injizierte Uhr (`routing/window.mjs`, 20 Läufe ohne Abweichung), `release` läuft ohne `gh` (Bindung vor Werkzeug) |
 | `0.0.13h` | Risiko sichtbar, Tail gemessen, Kalibrierwerkzeug | Risikowerte stehen in der Teamzeile (`CVaR 15 % · Wilson 49 % · n 24`, bei zu kleiner Stichprobe `zu wenig Messungen (5/36)`), der Tail-Beweis läuft über 40 gebuchte Zeilen durch den echten Pfad, `CVAR_MIN_SAMPLES` steigt von 20 auf gemessene 36 (`analytics-tail.mjs`, `cvar-sample-size.mjs`), Gamma-Kalibrierung ist ein Werkzeug mit Mindestfallzahl 30 statt einer Zahl; keine Levelkurve, keine Preise |
 | `0.0.13g` | Messbare Qualität und Kontext | Qualität aus Signalen statt aus sieben if-Zweigen (`skill-quality.mjs`, Signale in `quality_signals`), CVaR und Wilson-Untergrenze als lesbares Risiko (`analytics/risk.mjs`), Kontextgüte Gamma aus Atomposition und Formatflags (`analytics/context-gamma.mjs`); drei Gate-Suiten, keine Levelkurve, keine Preise |

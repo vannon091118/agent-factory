@@ -19,12 +19,69 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.201 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.201 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.325 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.325 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
+
+## 0.0.13j — 2026-12-10 — Ein fremder Daemon ist kein Umgebungsfall
+
+**Der Anlass**
+
+Der Tiefenlauf meldete 29 rote Prüfungen: 20 in `delegation`, 9 in
+`sessionApi` — alle als `Provider nicht erreichbar (netz)` gegen einen lokalen
+Stub. `loop.stub_used` zählte dabei **null** Modellaufrufe: der Stub war da und
+erreichbar, nur sprach niemand mit ihm. Ursache: `session-api.mjs` und
+`delegation-loop.mjs` binden feste Ports (7806, 7814) und die Suiten hielten
+jede `200` auf `/api/health` für ihren eigenen Daemon. Stand dort der Rest eines
+abgebrochenen Laufs mit totem Stub, antwortete die API mit 200 und jeder Job
+starb an `netz` — ein Fehler, der niemandem gehörte und deshalb allen gehörte.
+
+**Was jetzt im Baum steht**
+
+- **Der eigene Daemon ist der eigene** (`factory/test/lib/daemon-identity.mjs`):
+  `portHold(port)` belegt den Port vor dem Start, `assureOwnDaemon(base, pid)`
+  vergleicht die `pid` aus `/api/health` mit dem gestarteten Kind. Ein fremder
+  Daemon wird mit Port, fremder PID und DB benannt; aus einem fremden Prozess
+  werden nicht neun Sammelfehler aus `netz`.
+- **Wächter statt Vermutung**: Port-Sonde vor dem Start und PID-Abgleich danach
+  in `session-api` und `delegation-loop`; PID-Abgleich nach dem Health-Poll in
+  `routing-live`, `contract-advance`, `release-lock` und `events-pipeline`.
+  `release-api` hatte den `ownOnly`-Zaun bereits.
+- **Der echte Fehler steht im Detail**: `job_complete` und `root_terminal`
+  nennen `done.error` statt nur `failed/90`.
+- **Chromium und `gh` ohne root**: `npx playwright install chromium` und
+  `node factory/tools/browser-libs.mjs --deep` holen 44 Pakete nach
+  `factory/test/.browser-libs` und `gh 2.106.1` nach `~/.local/bin`; die
+  Startprobe meldet `Google Chrome for Testing 156.0.8078.4`. Kein `apt`,
+  kein root, kein Systemverzeichnis beschrieben.
+
+**Geprüft**
+
+- Reproduktion vor dem Fix: fremder Daemon auf 7806 gegen `session-api` →
+  24 PASS/9 FAIL, Zeilen identisch mit dem Tiefenlauf; Port frei → 38/38.
+  Fremder Daemon auf 7814 gegen `delegation-loop` → `FAIL loop.port`; Port frei
+  → 39/39. `routing-live` 13/13, `contract-advance` 8/8, `events-pipeline`
+  29/29 unverändert grün.
+- Die vier vorher übersprungenen Suiten liefen echt: `releaseApi` 12/12,
+  `responsive` 11/11, `releaseLock` 10/10, `poolUi` 3/3.
+- `npm run test:deep` — Exit 0, `run=complete`, `GATE pass`, kein Skip und
+  kein `not_run`. Die Zahlen und die Wandzeit stehen im Messblock und in
+  `docs/audits/testkette/metrics.json`; der Lauf hat `metrics.json` adoptiert.
+
+**Was ausdrücklich nicht passiert ist**
+
+- Keine Suite abgeschaltet, keine Schwelle gesenkt, kein Test gelöscht, kein
+  `try/catch` um einen echten Fehler.
+- Keine Änderung an Levelkurve, XP, Preisen oder Gewichtung.
+
+**Was offen bleibt**
+
+- Echte Provider-Kalibrierung `rho_max` (mindestens 30 gebuchte Fälle je
+  Provider). Steht mit Beleg in `todo.md`.
+- Docker-Fälle (`docker=skip`, `empty=skip`) bleiben eigene Abnahme.
 
 ## 0.0.13i — 2026-12-10 — Der Tiefenlauf sagt jetzt die Wahrheit
 
@@ -234,29 +291,3 @@ Position eines kritischen Abschnitts noch eine Formatveränderung.
 - Gamma-Kalibrierung je Provider (Default 0.03 ist eine Setzung).
 - Die Mindeststichprobe 20 für CVaR ist gesetzt, nicht gemessen.
 - Der volle Tiefenlauf mit `gh` und Chromium fehlt weiter (siehe `todo.md`).
-
-## 0.0.13f — 2026-12-10 — Messquelle versioniert, drei Waisen ins Gate
-
-**Der Anlass**
-
-Die Messzahlen des Gates kamen aus einem Log, das in `.gitignore` als Laufzeit
-stand; `docs-metrics` pruefte damit einen Block gegen sich selbst. Drei Suiten
-standen in keiner Registry oder nur im Tiefenlauf, und die Prompt-Baseline trug
-einen Hash, der nie zum 39-Rollen-Stand gehoerte.
-
-**Was jetzt im Baum steht**
-
-- `metrics.source_tracked` prueft `metrics.json`, `sourceLog` und `sourceTime`
-  gegen `git ls-files`: eine Messquelle, die nicht im Baum steht, ist keine
-  Messung. Fehlt `.git`, entfaellt die Pruefung statt falsch rot zu werden.
-- `promptPlan`, `authReadDefault` und `safeEnv` sind Gate-Suiten. Die Registry
-  steht auf 23 Gate-Suiten und 2165 nativen Pruefungen, nachgerechnet aus
-  `EXPECTED`.
-- `docs/audits/testkette/ci-blocker.md` ist als historisch markiert; die
-  Branches liegen als Reihenfolge mit Konfliktdateien und Abnahme vor.
-
-**Geprueft**
-
-- `npm test` Exit 0, `npm run test:docs` Exit 0, `metrics.source_tracked` PASS.
-- Die Details der Vorgeschichte stehen in
-  [`docs/changelog/ARCHIV.md`](docs/changelog/ARCHIV.md) unter `0.0.12f`.

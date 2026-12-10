@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13h`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13j`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -22,13 +22,6 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Provider mindestens 30 gebuchte Fälle mit `context_atoms`, dann ein
   Schätzwert mit Fallzahl und RMSE im Kommentar der Tabelle.
 
-- [ ] **Voller Tiefenlauf mit `gh` und Chromium fehlt weiter.** Der Lauf endet
-  am 10.12.2026 mit `GATE incomplete: skip=4` — die Sonden belegen, warum:
-  `gh` fehlt, Chromium startet nicht, also werden `releaseApi`, `responsive`,
-  `releaseLock` und `poolUi` übersprungen statt rot zu werden. Das ist der
-  ehrliche Zustand, aber keine vollständige Abnahme. Abnahme: Sonde grün,
-  `GATE pass`, `run=complete`, erst dann ersetzt der Lauf `metrics.json`.
-  Chromium: `npm run test:ui:install` und `npm run test:ui:libs`.
 - [ ] **S3-Vorbedingungen ungeprüft.** Keyless-Health, Slot-Zählung ohne Key und
   Score-Rebuild außerhalb des Tests sind am 10.12.2026 **nicht** geprüft
   (`UNVERIFIED`); der frühere Zeilenanker `providers.mjs:247` ist falsch und
