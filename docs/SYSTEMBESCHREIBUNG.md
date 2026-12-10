@@ -25,8 +25,12 @@ Die Standardrechte folgen dem Rollenprofil:
 Es gibt keine allgemeine Shell für Modelljobs. Git-Operationen laufen über den
 separaten Release-Service. Interne Hooks kontrollieren Rollen, Pfade, Symlinks
 und Freigaben; geschützt sind Secrets, Datenbank, State, Git-Metadaten und
-Runtime-Dateien. Ein Modell kann sich keine Rechte durch eine überzeugende
-Prompt-Formulierung verschaffen.
+Runtime-Dateien. Zum Werkzeug-/Freigabekern gehören auch die Missionslogik
+(`lib/mission.mjs`, `lib/mission/` mit Plan, Gate und Abbruch) und die
+Gewichtung (`lib/weighting.mjs`): ein Agent mit Schreibrecht kann sie nicht
+überschreiben, ein Schreibversuch wird mit Pfad und Grund abgewiesen. Ein
+Modell kann sich keine Rechte durch eine überzeugende Prompt-Formulierung
+verschaffen.
 
 ### 2. Patchen ist ein eigener Betreiberpfad
 

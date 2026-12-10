@@ -100,7 +100,9 @@ export const EXPECTED = {
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
-  pathsGuard: 17,
+  // 17 + 4: Schreibversuch auf Missionsgate, Gewichtung und Missionswurzel
+  // wird abgewiesen; eine normale Zieldatei bleibt erlaubt.
+  pathsGuard: 21,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -204,11 +206,12 @@ export const EXPECTED = {
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-// 10.12.2026, gemessen nach dem Merge mit main: 20 Gate-Suiten und 2105 native
-// Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
-// P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
-// ohne docker und empty, nicht uebernommen.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2126 }
+  // 10.12.2026, gemessen nach dem Merge mit main: 20 Gate-Suiten und 2105 native
+  // Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
+  // P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
+  // ohne docker und empty, nicht uebernommen. Die vier Pfadpruefungen fuer
+  // Missionsgate, Gewichtung und die normale Gegenprobe heben 2126 auf 2130.
+export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2130 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
