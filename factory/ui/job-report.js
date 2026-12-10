@@ -6,21 +6,14 @@
 // verantwortet – nicht von einem Stil-Regler.
 // Diese Datei ist frei von React und DOM, damit `test:l4` sie ohne Browser
 // pruefen kann.
-import { accentFor, aliasesFor, nameFor, portraitSrc, roleIdentity, toneForReport } from '/ui/cast.js'
+import { accentFor, aliasesFor, canonicalRole, nameFor, portraitSrc, roleIdentity, toneForReport } from '/ui/cast.js'
 
 export const REPORT_ARCHIVE_KEY = 'factory.jobReports.v1'
 export const REPORT_SETTINGS_KEY = 'factory.jobReportSettings.v1'
 export const MAX_REPORT_ARCHIVE = 24
 
-export const REPORT_STRUCTURES = Object.freeze([
-  { id: 'kurz', label: 'Kurzbericht', hint: 'Ergebnis, Eckdaten, Belege' },
-  { id: 'chronik', label: 'Chronik', hint: 'Auftrag, Verlauf, Ergebnis, Belege' },
-  { id: 'bulletin', label: 'Bulletin', hint: 'Meldung mit klaren Punkten' },
-])
-
 export const DEFAULT_REPORT_SETTINGS = Object.freeze({
   tone: 'sachlich',
-  structure: 'kurz',
   note: '',
   sound: true,
 })
@@ -51,11 +44,14 @@ export const AGENT_REPORT_PROFILES = Object.freeze({
     layout: 'lageplan', voice: 'bestimmt, knapp, ordnend',
     kicker: 'Lageplan', paperLabel: 'Lagebericht', stamp: 'Faden gehalten',
     resultTitle: 'Die Lage', focusTitle: 'Der nächste Zug',
-    outputs: ['Ziel und Scope', 'Abdeckungsbereiche', 'Batches', 'Risiken', 'Abnahme'],
-    neverSay: ['Wir schauen mal', 'fertig ohne Abnahme', 'ich habe selbst implementiert'],
-    intro: (name, task) => `${name} hat den Faden wieder in der Hand: „${task}“ ist durch.`,
-    interim: (name, level) => `${name} hält den Faden: Beim ${level} wurde der Kontext zusammengeführt.`,
-    interimFocus: () => 'Der Zwischenstand hält die Lage. Die Entscheidung ist noch offen; der nächste Schritt gehört in den laufenden Lauf.',
+    image: 'die Halle, in der alle Fäden zusammenlaufen',
+    intro: (name, task) => `${name} steht in der Halle und hält die Fäden zusammen: \u201e${task}\u201c ist durch, und der nächste Zug wird aus der Lage heraus bestimmt, nicht aus dem Kalender.`,
+    interim: (name) => `${name} hält den Faden in der Halle, auch wenn der Kontext an einer Stelle gekürzt wurde.`,
+    interimFocus: ({ reasons }) => reasons.includes('decision')
+      ? 'Eine Entscheidung ist gefallen, und sie trägt den nächsten Zug. Was sie kostet, wird erst sichtbar, wenn die Delegation sie wirklich umsetzt.'
+      : reasons.includes('hindrance')
+        ? 'Ein Hindernis steht im Weg, und es hilft nichts, so zu tun, als wäre die Halle frei. Der Schnitt gehört hierher, nicht ans Ende.'
+        : 'Die Lage hat sich bewegt, und ich lege den nächsten Schritt offen auf den Tisch, statt ihn im Hintergrund zu verschieben.',
     focus: ({ status, acceptance, issues }) => {
       if (status === 'failed' || status === 'blocked') return 'Der Lauf ist nicht durchgekommen. Die Akte nennt den Status; die Entscheidung bleibt beim Team.'
       if (!acceptance) return 'Eine Abnahme steht nicht in der Akte. Das ist keine Kleinigkeit: ohne sie ist „fertig“ nur ein Wort.'
@@ -64,23 +60,26 @@ export const AGENT_REPORT_PROFILES = Object.freeze({
   }),
   main: Object.freeze({
     id: 'main', role: 'main',
-    roleTitle: 'System-Maintainer',
+    roleTitle: 'Der Solo Developer',
     ...castProfile('main'),
     aliases: aliasesFor('main'),
     aspect: 'Vertrag und Werkbank', priority: 'Prüfen, freigeben, liefern',
     layout: 'werkbank', voice: 'handwerklich, direkt, knapp',
     kicker: 'Werkbank', paperLabel: 'Werkbankzettel', stamp: 'Geliefert',
     resultTitle: 'Was auf der Bank liegt', focusTitle: 'Der nächste Handgriff',
-    outputs: ['Fehlerbild', 'Ursache', 'Auswirkung', 'Freigabestatus', 'Issue-Meldung'],
-    neverSay: ['fertig ohne Freigabe', 'getestet ohne Testlauf', 'alles im Griff'],
-    intro: (name, task) => `${name} legt es auf die Bank: „${task}“ ist geprüft, aber noch nicht automatisch abgenommen.`,
-    interim: (name, level) => `${name} hat den Zwischenstand auf die Werkbank gelegt: ${level}.`,
-    interimFocus: () => 'Das ist eine Lieferung an den Kontext, nicht an den Kunden. Der Lauf ist noch nicht fertig.',
+    image: 'die Werkbank mit dem Prüfstand daneben',
+    intro: (name, task) => `${name} legt es auf die Werkbank: \u201e${task}\u201c ist geprüft, aber noch nicht automatisch abgenommen. Was auf der Bank liegt, wird nicht schöngeredet.`,
+    interim: (name) => `${name} hat auf der Werkbank Platz gemacht, damit die Arbeit weitergehen kann.`,
+    interimFocus: ({ reasons }) => reasons.includes('failed_check')
+      ? 'Am Prüfstand ist etwas gekippt, und das muss man nicht erklären, man muss es beheben. Ich halte den Fehler offen, bis er weg ist.'
+      : reasons.includes('acceptance')
+        ? 'Die Abnahme ist erreicht, und sie zählt nur, weil ein Beleg darunter steht. Ohne den wäre das Stück nur behauptet.'
+        : 'Der Kontext ist kürzer geworden, die Arbeit nicht. Was auf der Bank bleibt, muss den nächsten Handgriff tragen.',
     focus: ({ evidence, issues, status, acceptance }) => {
       if (status === 'failed' || status === 'blocked') return 'Die Lieferung ist nicht rausgegangen. Kein schöner Abschluss, aber ein ehrlicher.'
       if (!acceptance) return 'Keine Abnahme in der Akte. Dann ist das hier eine Bank, kein Versand.'
       if (!evidence.length) return 'Es gibt keinen Beleg im Contract. Die Lieferung steht, der Beweis fehlt.'
-      return `Im Contract stehen ${evidence.length} Beleg${evidence.length === 1 ? '' : 'e'}. ${issues.length ? 'Offene Punkte sind notiert und nicht weggeredet.' : 'Keine offenen Punkte im Contract.'}`
+      return `Was auf der Bank liegt, hat einen Beleg darunter. ${issues.length ? 'Offene Punkte bleiben liegen und werden nicht weggeredet.' : 'Kein offener Punkt liegt daneben.'}`
     },
   }),
   editor: Object.freeze({
@@ -92,11 +91,12 @@ export const AGENT_REPORT_PROFILES = Object.freeze({
     layout: 'uhrwerk', voice: 'bestimmt, trocken, gemessen',
     kicker: 'Uhrwerk', paperLabel: 'Messblatt', stamp: 'Nachgelesen',
     resultTitle: 'Der Schnitt', focusTitle: 'Die Naht',
-    outputs: ['Änderung (Pfad)', 'Grund', 'Nachprüfung', 'Teststatus', 'Übergabe'],
-    neverSay: ['getestet ohne Testlauf', 'alles geprüft', 'das klingt schön'],
+    image: 'das Uhrwerk mit der Naht, die nachgelesen wird',
     intro: (name, task) => `${name} hat den Schnitt gesetzt: „${task}“. Die Naht ist nachgelesen.`,
-    interim: (name, level) => `${name} hat den Zwischenstand geschärft: ${level}.`,
-    interimFocus: () => 'Die Form ist jetzt kürzer. Ob der Inhalt trägt, entscheidet der nächste Lauf, nicht diese Zusammenfassung.',
+    interim: (name) => `${name} hat die Naht nachgeschnitten, damit der Stoff wieder sauber liegt.`,
+    interimFocus: ({ reasons }) => reasons.includes('finding')
+      ? 'Ein neuer Befund hat den Schnitt verändert. Ich schreibe ihn so auf, dass man ihn nachmessen kann, statt ihn zu behaupten.'
+      : 'Die Form ist kürzer geworden. Ob der Inhalt trägt, entscheidet der nächste Lauf, nicht diese Zusammenfassung.',
     focus: ({ acceptance, evidence }) => {
       if (!acceptance) return 'Die Abnahme fehlt. Ohne sie bleibt die Änderung eine Behauptung mit guter Typografie.'
       return `Die Abnahme lautet: ${acceptance}${evidence.length ? ' Die Belege stehen darunter, nicht im Kleingedruckten.' : ''}`
@@ -104,18 +104,21 @@ export const AGENT_REPORT_PROFILES = Object.freeze({
   }),
   'evil-twin': Object.freeze({
     id: 'evil-twin', role: 'evil-twin',
-    roleTitle: 'Der Evil Twin',
+    roleTitle: 'The Evil Rein',
     ...castProfile('evil-twin'),
     aliases: aliasesFor('evil-twin'),
     aspect: 'Risiko und Gegenbeleg', priority: 'Gegenposition vor Ergebnis',
     layout: 'revue', voice: 'schneidend, trocken, präzise',
     kicker: 'Rote Revision', paperLabel: 'Revisionszettel', stamp: 'Zerlegt',
     resultTitle: 'Der Einwand', focusTitle: 'Was brechen kann',
-    outputs: ['Gegenposition', 'Annahmen', 'Gegenbelege', 'billigster Test', 'Urteil'],
-    neverSay: ['sieht gut aus', 'keine Risiken', 'vertrau mir'],
+    image: 'der Prüfstand, auf dem jede Behauptung zuerst bricht',
     intro: (name, task) => `${name} hat den Entwurf noch einmal auf den Tisch gelegt: „${task}“ ist durch, aber nicht ungeprüft.`,
-    interim: (name, level) => `${name} hat den Zwischenstand zerlegt: ${level}.`,
-    interimFocus: () => 'Eine Kompression ist kein Beweis. Sie kann Belege verlieren, wenn niemand sie nachliest.',
+    interim: (name) => `${name} hat den Zwischenstand auf dem Prüfstand zerlegt, statt ihn abzunicken.`,
+    interimFocus: ({ reasons }) => reasons.includes('hindrance')
+      ? 'Hier steht das Hindernis, und ich verwerfe die bequeme Richtung. Wer jetzt einfach weitermacht, baut über den Riss hinweg.'
+      : reasons.includes('failed_check')
+        ? 'Die Prüfung ist gekippt. Das ist kein Schönheitsfehler am Rand, das ist der Punkt, an dem die Behauptung fallen muss.'
+        : 'Eine Verdichtung ist kein Beweis. Sie kann Belege verlieren, wenn niemand sie nachliest, also lese ich nach.',
     focus: ({ issues }) => {
       if (!issues.length) return 'Kein belegter Einwand im Contract. Das ist kein Freispruch; es heißt nur, dass niemand einen Gegenbeleg eingetragen hat.'
       return `Der Einwand steht: ${issues.slice(0, 3).join(' · ')}.`
@@ -123,45 +126,50 @@ export const AGENT_REPORT_PROFILES = Object.freeze({
   }),
   crosscheck: Object.freeze({
     id: 'crosscheck', role: 'crosscheck',
-    roleTitle: 'Die Crosscheckerin',
+    roleTitle: 'Die Zeugin mit zwei Blicken',
     ...castProfile('crosscheck'),
     aliases: aliasesFor('crosscheck'),
     aspect: 'Beleg und Gegenprobe', priority: 'Beweis vor Behauptung',
     layout: 'pruefblatt', voice: 'misstrauisch, doppelspurig, prüfend',
     kicker: 'Prüfblatt', paperLabel: 'Prüfblatt', stamp: 'Gegengeprüft',
     resultTitle: 'Befund', focusTitle: 'Gegenprobe',
-    outputs: ['Befund', 'Widersprüche', 'Lücken', 'Risiken', 'nächste Klärung'],
-    neverSay: ['vertrau mir', 'passt schon', 'offensichtlich', 'ich erinnere mich genau'],
+    image: 'der Zeugenstand mit zwei Spuren, die nebeneinander liegen',
     intro: (name, task) => `${name} hat zwei Spuren gegengeprüft: „${task}“ ist beendet, der Befund liegt vor.`,
-    interim: (name, level) => `${name} hat den Zwischenstand gegengeprüft: ${level}.`,
-    interimFocus: ({ evidence }) => `Geprüft: ${evidence.length} Beleg${evidence.length === 1 ? '' : 'e'} im Zwischenstand. Was nicht darunter steht, ist nicht belegt.`,
+    interim: (name) => `${name} hat im Zeugenstand abgeglichen, was die Verdichtung behauptet und was die Belege hergeben.`,
+    interimFocus: ({ reasons }) => reasons.includes('acceptance')
+      ? 'Die Abnahme steht im Protokoll, weil ein Beleg darunter liegt. Was ohne Beleg wäre, würde ich anzweifeln, und sei es noch so plausibel.'
+      : 'Was nicht unter dem Befund steht, ist nicht belegt. Zwei Aussagen sind noch kein Beweis, auch wenn sie gleich klingen.',
     focus: ({ evidence, acceptance, issues }) => {
-      const count = evidence.length
-      const base = count
-        ? `${count} Beleg${count === 1 ? '' : 'e'} im Contract.`
-        : 'Kein Beleg im Contract. Damit ist der Befund nicht gedeckt.'
-      return `${base}${acceptance ? ` Abnahme: ${acceptance}` : ' Eine Abnahme fehlt.'}${issues.length ? ` Offene Hinweise: ${issues.length}.` : ''}`
+      const base = evidence.length
+        ? 'Unter dem Befund liegt ein Beleg, und das ist die ganze Stärke dieser Spur.'
+        : 'Kein Beleg liegt darunter. Damit ist der Befund nicht gedeckt, so sauber er auch formuliert ist.'
+      return `${base}${acceptance ? ` Die Abnahme lautet, dass ${acceptance}` : ' Eine Abnahme fehlt, und sie fehlt nicht aus Versehen.'}${issues.length ? ' Offene Hinweise stehen noch im Protokoll und werden nicht still gestrichen.' : ''}`
     },
   }),
 })
 
 export const MAIN_REPORT_PROFILES = Object.freeze(Object.values(AGENT_REPORT_PROFILES))
 
-const FALLBACK_PROFILE = Object.freeze({
-  id: 'generic', role: 'agent', name: 'Die Werkstatt',
-  roleTitle: 'Agent der Werkstatt', perspective: 'Die Werkstatt',
-  aliases: [], portraitRole: 'runner',
-  aspect: 'Ausführung und Ergebnis', priority: 'sauber abschließen',
-  layout: 'notiz', tone: 'sachlich', voice: 'sachlich, knapp',
-  kicker: 'Werkbericht', paperLabel: 'Werkbericht', stamp: 'Abgelegt',
-  resultTitle: 'Ergebnis', focusTitle: 'Was bleibt',
-  outputs: ['Ergebnis', 'Belege', 'offene Punkte'],
-  neverSay: ['unbelegte Fertigmeldung'],
-  intro: (name, task) => `${name} hat den Auftrag „${task}“ beendet.`,
-  interim: (name, level) => `${name} hat den Zwischenstand gesichert: ${level}.`,
-  interimFocus: () => 'Der Zwischenstand ist eine Zwischenrechnung, kein Abschluss.',
-  focus: ({ evidence, issues }) => `${evidence.length ? `${evidence.length} Belege im Contract.` : 'Kein Beleg im Contract.'}${issues.length ? ' Offene Hinweise bleiben stehen.' : ''}`,
+// Nur die fünf Kernstimmen schreiben Berichte. Rollen ausserhalb des Kerns
+// werden auf die naechstliegende Kernstimme abgebildet, statt eine sechste
+// Stimme zu erfinden.
+const FALLBACK_VOICE = Object.freeze({
+  'department-manager': 'orchestrator',
+  'team-lead': 'orchestrator',
+  thinker: 'editor',
+  atomizer: 'main',
+  'static-analyst': 'main',
+  'test-agent': 'crosscheck',
+  'art-director': 'editor',
+  runner: 'main',
+  agent: 'main',
 })
+
+function fallbackProfileFor(role) {
+  const key = String(role || '').toLowerCase()
+  const voice = FALLBACK_VOICE[key] || 'main'
+  return AGENT_REPORT_PROFILES[voice]
+}
 
 const STATUS_WORDS = Object.freeze({
   complete: 'abgeschlossen',
@@ -176,16 +184,22 @@ const STATUS_WORDS = Object.freeze({
 })
 
 export function agentProfileFor(role) {
+  const canonical = canonicalRole(role)
+  if (AGENT_REPORT_PROFILES[canonical]) return AGENT_REPORT_PROFILES[canonical]
   const key = String(role || '').toLowerCase()
   if (AGENT_REPORT_PROFILES[key]) return AGENT_REPORT_PROFILES[key]
   for (const profile of MAIN_REPORT_PROFILES) {
     if (Array.isArray(profile.aliases) && profile.aliases.includes(key)) return profile
   }
-  return FALLBACK_PROFILE
+  return fallbackProfileFor(role)
 }
 
+// Die fuenf Stimmen in Cast-Reihenfolge. Kein sechster Name, kein Menue.
+export const REPORT_VOICES = Object.freeze(
+  MAIN_REPORT_PROFILES.map((profile) => profile.id),
+)
+
 function reportStamp(profile, job, status, acceptance) {
-  if (job.compression) return 'Zwischenstand'
   if (profile.id === 'main') {
     if (status === 'failed' || status === 'blocked' || status === 'cancelled') return 'Nicht abgenommen'
     return acceptance ? 'Geliefert' : 'Nicht abgenommen'
@@ -194,14 +208,12 @@ function reportStamp(profile, job, status, acceptance) {
 }
 
 export function normalizeReportSettings(input = {}) {
-  const structures = new Set(REPORT_STRUCTURES.map((entry) => entry.id))
   const tones = new Set(['sachlich', 'knapp', 'warm', 'sarkastisch'])
   return {
     // `tone` bleibt im gespeicherten Vertrag, wird aber beim Bauen von der
-    // Stimme des Agenten überschrieben. So bleiben alte lokale Einstellungen
-    // lesbar, ohne den Agenten zu übertönen.
+    // Stimme des Agenten ueberschrieben. `structure` aus alten Einstellungen
+    // wird gelesen und ignoriert: es gibt keine Auswahl mehr.
     tone: tones.has(input.tone) ? input.tone : DEFAULT_REPORT_SETTINGS.tone,
-    structure: structures.has(input.structure) ? input.structure : DEFAULT_REPORT_SETTINGS.structure,
     note: String(input.note || '').replace(/\s+/g, ' ').trim().slice(0, 320),
     sound: input.sound === undefined ? DEFAULT_REPORT_SETTINGS.sound : Boolean(input.sound),
   }
@@ -278,19 +290,48 @@ export function cleanProse(value, max = 900) {
   return cutAtSentence(cleanMarkdown(value).replace(/\s+/g, ' '), max)
 }
 
-// Der Digest lebt von seinen Zeilen: Beleg, Beleg, Grenze. Ihn in einen
-// einzigen Absatz zu quetschen macht den Zwischenbericht unlesbar.
-function cleanDigest(value, max = 2400) {
-  const readable = Object.entries(METHOD_WORDS).reduce(
-    (text, [raw, label]) => text.replaceAll(raw, label),
-    cleanMarkdown(value),
-  )
-  return readable
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean)
-    .join('\n')
-    .slice(0, max)
+// Berichte zeigen keine Codeteile, Dateipfade oder Zähler. Was nur aus
+// Pfad, Zeilennummer oder Ziffern besteht, fällt heraus; was sonst als
+// Satz steht, bleibt als Satz stehen.
+const PATH_TOKEN = /(?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+(?:\.\w+)?(?::\d+)?/g
+const BOOKKEEPING_LINE = /KONTEXT VERDICHTET|aeltere Nachricht\(en\)|ältere Nachrichten|zusammengefasst\s*\(|Tool-Ergebnis|Assistant-Antwort|\b\d[\d.,]*\s*(?:kB|B|Bytes?)\b|evidence-sieve|tail-window|contract-anchor|insight-report/i
+
+function stripCodeTokens(text) {
+  return String(text || '')
+    .replace(/`[^`]*`/g, ' ')
+    .replace(PATH_TOKEN, ' ')
+    .replace(/\b[a-zA-Z_][\w]*\(/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+function proseLine(text) {
+  const clean = stripCodeTokens(cleanProse(text, 260))
+  if (!clean || BOOKKEEPING_LINE.test(clean)) return ''
+  if (clean.length < 12) return ''
+  // reine Zahlen-/Symbolzeilen sind keine Aussage
+  if (!/[A-Za-zÄÖÜäöüß]{4,}/.test(clean)) return ''
+  return sentence(clean)
+}
+
+function substanceText(compression = {}) {
+  const lines = [
+    ...(Array.isArray(compression.substanceLines) ? compression.substanceLines : []),
+    ...(Array.isArray(compression.evidence) ? compression.evidence : []),
+  ]
+  const out = []
+  for (const line of lines) {
+    const p = proseLine(line)
+    if (!p) continue
+    // Nahezu gleiche Saetze (substanceLines + evidence) nur einmal zeigen.
+    const key = p.slice(0, 60)
+    if (out.some((prev) => prev.startsWith(key) || p.startsWith(prev.slice(0, 60)))) continue
+    out.push(p)
+    if (out.length >= 4) break
+  }
+  if (out.length) return out.join(' ')
+  // Kein belegter Satz im Verdichteten: ehrlich schweigen, statt Zähler zu zeigen.
+  return 'Im Verdichteten liegt kein belegter Satz, der einen Bericht tragen würde. Der Lauf geht weiter, und was wichtig wurde, wird an seinem Ort berichtet.'
 }
 
 function sentence(value) {
@@ -326,7 +367,10 @@ export function reportSummary(job = {}) {
 }
 
 export function reportTitle(job = {}) {
-  if (job.compression) return `Zwischenbericht · ${job.compression.levelLabel || 'Verdichtung'}`
+  if (job.compression) {
+    const profile = agentProfileFor(job.role)
+    return `Zwischenbericht von ${profile.name}`
+  }
   return shortTask(job.task || job.title || 'Auftrag ohne Titel')
 }
 
@@ -343,44 +387,19 @@ export function reportDuration(job = {}) {
   return `${hours} h ${String(minutes % 60).padStart(2, '0')} min`
 }
 
-function formatBytes(value) {
-  const bytes = Math.max(0, Number(value) || 0)
-  if (bytes < 1024) return `${bytes} B`
-  return `${(bytes / 1024).toFixed(1).replace('.', ',')} kB`
+function compressionFacts() {
+  // Byte-Bilanz, Ebene und Methode sind Buchhaltung (`context_compressions`).
+  // Sie gehören nicht als Überschrift in einen Bericht.
+  return []
 }
 
-const METHOD_WORDS = Object.freeze({
-  'evidence-sieve': 'Belegsieb',
-  'contract-anchor': 'Vertragsanchor',
-  'tail-window': 'Endfenster',
-})
-const REASON_WORDS = Object.freeze({
-  turn_round: 'Rundenwechsel',
-  model_switch: 'Modellwechsel',
-  contract_advance: 'Vertragswechsel',
-  agent: 'Agentenlauf',
-  manual: 'manuell',
-})
-
-function methodLabel(value) {
-  return METHOD_WORDS[String(value || '')] || value || 'nicht erfasst'
-}
-
-function reasonLabel(value) {
-  return REASON_WORDS[String(value || '')] || value || 'nächste Runde'
-}
-
-function compressionFacts(job = {}) {
-  const compression = job.compression || {}
-  return [
-    { label: 'Ebene', value: compression.levelLabel || 'Zwischenstand' },
-    { label: 'Methode', value: methodLabel(compression.method) },
-    { label: 'Vorher', value: formatBytes(compression.beforeBytes) },
-    { label: 'Nachher', value: formatBytes(compression.afterBytes) },
-    { label: 'Gespart', value: formatBytes(compression.savedBytes) },
-    { label: 'Grund', value: cleanProse(reasonLabel(compression.reason), 120) },
-    { label: 'Auftrag', value: shortTask(job.task || 'Zwischenstand', 90) },
-  ]
+function interimStamp(reasons = []) {
+  if (reasons.includes('failed_check')) return 'Prüfung gekippt'
+  if (reasons.includes('hindrance')) return 'Hindernis erkannt'
+  if (reasons.includes('acceptance')) return 'Abnahme erreicht'
+  if (reasons.includes('decision')) return 'Entscheidung gefallen'
+  if (reasons.includes('finding')) return 'Neuer Befund'
+  return 'Im Lauf geprüft'
 }
 
 function reportFacts(job = {}) {
@@ -389,10 +408,7 @@ function reportFacts(job = {}) {
   const facts = [
     { label: 'Status', value: reportStatusLabel(job) },
     { label: 'Dauer', value: reportDuration(job) },
-    { label: 'Modell', value: job.model || 'nicht erfasst' },
   ]
-  const tokens = Number(job.usage?.prompt_tokens || 0) + Number(job.usage?.completion_tokens || 0)
-  if (tokens > 0) facts.push({ label: 'Tokens', value: `${tokens.toLocaleString('de-DE')} · ${Number(job.usage?.prompt_tokens || 0).toLocaleString('de-DE')} rein / ${Number(job.usage?.completion_tokens || 0).toLocaleString('de-DE')} raus` })
   if (job.finishedAt) {
     const date = new Date(job.finishedAt)
     if (!Number.isNaN(date.getTime())) {
@@ -405,13 +421,10 @@ function reportFacts(job = {}) {
 
 function reportEvidence(job = {}) {
   if (job.compression) {
-    const listed = Array.isArray(job.compression.evidence) ? job.compression.evidence : []
-    const fromDigest = String(job.compression.digest || '')
-      .split(/\r?\n/)
-      .filter((line) => line.startsWith('- '))
-      .map((line) => line.slice(2))
-    return [...fromDigest, ...listed]
-      .map((item) => cleanProse(item, 220))
+    const listed = Array.isArray(job.compression.substanceLines) ? job.compression.substanceLines : []
+    const rawListed = Array.isArray(job.compression.evidence) ? job.compression.evidence : []
+    return [...listed, ...rawListed]
+      .map((item) => proseLine(item))
       .filter((item, index, all) => item && !all.slice(0, index).some((prev) => (
         prev === item || prev.startsWith(item) || item.startsWith(prev)
       )))
@@ -420,7 +433,7 @@ function reportEvidence(job = {}) {
   const contract = parseContract(job)
   const list = []
   const add = (value) => {
-    const text = cleanProse(value, 220)
+    const text = proseLine(value)
     if (text && !list.includes(text)) list.push(text)
   }
   for (const item of Array.isArray(contract.evidence) ? contract.evidence : []) add(item)
@@ -439,48 +452,23 @@ function reportIssues(job = {}) {
 }
 
 function profileOrder(profile, settings, sections) {
-  const { result, facts, evidence, note, interim } = sections
-  // Der Digest ist der Grund des Zwischenberichts. Er darf nicht von der
-  // gewaehlten Struktur verschluckt werden; sonst zeigt der Bericht nur den
-  // Auftrag und schweigt ueber das, was tatsaechlich zusammengefuehrt wurde.
-  const digestSection = interim
-    ? { id: 'verlauf', title: 'Was zusammengeführt wurde', body: sections.digest }
-    : null
-  if (settings.structure === 'chronik') {
-    return [
-      { id: 'auftrag', title: interim ? 'Auftrag im Lauf' : 'Auftrag', body: sections.task },
-      digestSection || { id: 'verlauf', title: 'Verlauf', body: null, facts },
-      ...(interim ? [] : [result]),
-      { id: `fokus-${profile.id}`, title: profile.focusTitle, body: sections.focus },
-      evidence,
-      note,
-    ]
-  }
-  if (settings.structure === 'bulletin') {
-    return [
-      { id: `fokus-${profile.id}`, title: profile.focusTitle, body: sections.focus },
-      result,
-      digestSection,
-      { id: 'eckdaten', title: interim ? 'Eckdaten der Verdichtung' : 'Was zählt', facts },
-      evidence,
-      note,
-    ]
-  }
+  // Eine feste Fassung, vom Berichterstatter geschrieben. Keine Auswahl,
+  // keine austauschbaren Gerippe. Beim Zwischenbericht steht die Substanz
+  // bereits im Verlauf; ein zweiter Beleg-Abschnitt würde sie wiederholen.
+  const { result, evidence, note, interim } = sections
   return [
-    result,
+    interim ? { id: 'verlauf', title: profile.resultTitle, body: sections.digest } : result,
     { id: `fokus-${profile.id}`, title: profile.focusTitle, body: sections.focus },
-    digestSection,
-    { id: 'eckdaten', title: interim ? 'Eckdaten der Verdichtung' : 'Eckdaten', facts },
-    evidence,
+    interim ? null : evidence,
     note,
-  ]
+  ].filter(Boolean)
 }
 
 export function buildJobReport(job = {}, settingsInput = {}) {
   const profile = agentProfileFor(job.role)
   const inputSettings = normalizeReportSettings(settingsInput)
-  // Die Stimme ist kein Regler: der Agent, der den Lauf verantwortet, gibt
-  // den Ton vor. Die Struktur darf der Leser wählen.
+  // Die Stimme ist kein Regler und keine Auswahl: der Agent, der den Lauf
+  // verantwortet, schreibt. Alte Structure-Einstellungen werden ignoriert.
   const settings = { ...inputSettings, tone: profile.tone }
   const compression = job.compression || null
   const interim = Boolean(compression)
@@ -493,35 +481,37 @@ export function buildJobReport(job = {}, settingsInput = {}) {
   const issues = reportIssues(job)
   const acceptance = cleanProse(contract.acceptance, 180)
   const name = profile.name || nameFor(job.role || 'agent')
+  const substanceReasons = interim && Array.isArray(compression.substanceReasons)
+    ? compression.substanceReasons : []
   const intro = interim
-    ? profile.interim(name, compression.levelLabel || 'Kompression')
+    ? profile.interim(name)
     : profile.intro(name, task)
   const warning = interim
-    ? ' Das ist ein Zwischenstand, kein Abschluss; der Lauf geht weiter.'
+    ? ''
     : toneValue === 'bad'
       ? ` Der Lauf ist nicht sauber durchgekommen; der Status lautet „${reportStatusLabel(job)}“.`
       : toneValue === 'warn'
         ? ' Der Lauf ist abgeschlossen, aber es gibt offene Hinweise.'
         : ''
   const lead = sentence(`${intro}${warning}`.replace(/\s+/g, ' ').trim())
-  const quote = sentence(cleanProse(summary, 210))
   const focus = interim
-    ? profile.interimFocus({ evidence, compression, summary })
+    ? profile.interimFocus({ evidence, compression, summary, reasons: substanceReasons })
     : profile.focus({ status, acceptance, evidence, issues, summary })
+  const quote = interim ? sentence(cleanProse(focus, 240)) : sentence(cleanProse(summary, 210))
   const facts = reportFacts(job)
-  const resultTitle = interim ? 'Zwischenstand' : profile.resultTitle
-  const resultSection = { id: 'ergebnis', title: resultTitle, body: sentence(summary) }
+  const resultTitle = profile.resultTitle
+  const resultSection = interim ? null : { id: 'ergebnis', title: resultTitle, body: sentence(stripCodeTokens(summary)) }
   const sections = profileOrder(profile, settings, {
     task: sentence(task),
     result: resultSection,
     facts,
     focus: sentence(focus),
     interim,
-    digest: interim ? cleanDigest(compression.digest || summary, 2400) : null,
+    digest: interim ? substanceText(compression) : null,
     evidence: evidence.length ? {
       id: 'belege',
-      title: interim ? 'Belege im Zwischenstand' : 'Belege',
-      bullets: evidence,
+      title: 'Was belegt ist',
+      body: evidence.join(' '),
     } : null,
     note: inputSettings.note ? { id: 'notiz', title: 'Zusatz aus dem Büro', body: inputSettings.note } : null,
   }).filter(Boolean)
@@ -539,13 +529,14 @@ export function buildJobReport(job = {}, settingsInput = {}) {
     aspect: profile.aspect,
     priority: profile.priority,
     voice: profile.voice,
-    stamp: reportStamp(profile, job, status, acceptance),
+    stamp: interim ? interimStamp(substanceReasons) : reportStamp(profile, job, status, acceptance),
+    hasSubstance: interim ? compression.hasSubstance === true : false,
+    substanceReasons,
     paperLabel: interim ? 'Zwischenbericht' : profile.paperLabel,
     accent: accentFor(job.role || 'agent'),
     roleTitle: profile.roleTitle || profile.aspect,
     perspective: profile.perspective || profile.aspect,
-    outputs: Array.isArray(profile.outputs) ? profile.outputs : [],
-    neverSay: Array.isArray(profile.neverSay) ? profile.neverSay : [],
+    image: profile.image || '',
     avatarRole: profile.portraitRole || job.role || 'agent',
     portrait: portraitSrc(profile.portraitRole || job.role || 'agent'),
     kicker: profile.kicker,
@@ -554,7 +545,7 @@ export function buildJobReport(job = {}, settingsInput = {}) {
     lead,
     quote,
     status,
-    statusLabel: interim ? `Zwischenstand · ${compression.levelLabel || 'Kompression'}` : reportStatusLabel(job),
+    statusLabel: interim ? interimStamp(substanceReasons) : reportStatusLabel(job),
     statusTone: toneValue,
     facts,
     evidence,
@@ -574,7 +565,6 @@ export function reportToPlainText(report) {
   const role = [
     `${report.name} · ${report.roleTitle || report.aspect}`,
     report.perspective && report.perspective !== report.roleTitle ? `Blick: ${report.perspective}` : '',
-    report.outputs?.length ? `Ausgabe: ${report.outputs.join(' · ')}` : '',
   ].filter(Boolean)
   const lines = [`${report.kicker}: ${report.title}`, ...role, '', report.lead]
   for (const section of report.sections || []) {

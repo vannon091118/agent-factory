@@ -246,37 +246,54 @@ antworten live mit HTTP 401; `/models` antwortet auch mit ungueltigem Token 200
 und ist kein Key-Beweis. Ein gueltiger Flash-Key als Projekt-Secret `Agnes`
 fehlt. Das ist eine Secret-/Nutzer-Lücke, keine Code-Aufgabe.
 
-### Werk- und Zwischenberichte an jeder Kompression (09.12.2026)
+### Werk- und Zwischenberichte nur bei Substanz (09.12.2026, Umbau)
 
-Jede Kontextkompression erzeugt einen Zwischenbericht, ohne einen zweiten
-Modellaufruf. `factory/ui/job-report.js` liest `compression.detail.digest`,
-Evidenz, Byte-Bilanz und Laufzeit und baut daraus Prosa, Fakten und Abschnitte.
-Der Store triggert nur bei frischen `compression.applied`-Ereignissen; ein
-Replay öffnet kein Fenster. `job.end` öffnet keinen Bericht automatisch, der
-Abschlussbericht bleibt über Job-Drawer und Archiv erreichbar. Treffen mehrere
-Kompressionen gleichzeitig ein, wartet die nächste in einer Queue. Berichte
-werden lokal unter `factory.jobReports.v1` abgelegt und bleiben als
-Shelf-Karten im Büro sichtbar. Die Buchhaltung bleibt in
-`context_compressions`; `GET /api/compressions/:id` liefert dieselbe Zeile als
-Bericht, statt ein zweites HTML-Duplikat zu erzeugen.
+Eine Kontextkompression allein erzeugt **keinen** Zwischenbericht mehr.
+Sie bleibt Buchhaltung: kleineres Fenster, Digest im Kontext, Zeile in
+`context_compressions`, Trace `compression.applied`. Ein Zwischenbericht
+entsteht erst, wenn im Verdichteten Substanz liegt – eine Entscheidung,
+ein neuer Befund, ein Hindernis, eine gekippte Prüfung oder eine Abnahme.
+Geprüft wird das im Code, nicht als Prompt-Bitte:
+`factory/lib/report-substance.mjs` (`assessCompressionSubstance`) klassifiziert
+Evidenz- und Digest-Zeilen; das Ergebnis (`hasSubstance`, `substanceReasons`,
+`substanceLines`) wird in der Kompressionszeile gespeichert und im Trace
+ausgegeben. Der Store (`factory/ui/store.js`) öffnet ein Fenster nur bei
+frischen `compression.applied`-Ereignissen mit `hasSubstance === true`;
+ein Replay öffnet kein Fenster, und `loadReport` weist eine Kompression ohne
+Substanz auch bei direkter Anforderung ab. `GET /api/compressions/:id` bleibt
+lesbar (Buchhaltung), ist aber kein automatischer Bericht mehr. `job.end`
+öffnet keinen Bericht automatisch; der Abschlussbericht bleibt über
+Job-Drawer und Archiv erreichbar. Treffen mehrere substanzhaltige Berichte
+gleichzeitig ein, wartet der nächste in einer Queue. Berichte werden lokal
+unter `factory.jobReports.v1` abgelegt und bleiben als Shelf-Karten im Büro
+sichtbar.
 
-Die fünf Hauptagenten schreiben nicht mit derselben Stimme. Das Profil kommt
-aus `AGENT_REPORT_PROFILES`, ist an die Rolle gebunden und nennt Rolle, Blick,
-Ausgabe und Sätze, die der Agent nicht sagt:
+Nur die fünf Kernstimmen schreiben Berichte. Name, Perspektive, Porträt und
+Ton kommen aus `factory/ui/cast.js` (`CORE`, `roleIdentity`, `toneForReport`)
+und `factory/lib/identities.mjs` – keine zweite Wahrheit. Rollen außerhalb
+des Kerns erben die nächstliegende Kernstimme (`agentProfileFor` in
+`factory/ui/job-report.js`); es gibt keine sechste „Werkstatt"-Stimme mehr.
 
-| Rolle | Figur | Aufbau | Schwerpunkt | Ausgabe |
+| Rolle | Figur | Aufbau | Schwerpunkt | Bild für die Lage |
 |---|---|---|---|---|
-| `orchestrator` | Shinon · Die Orchestratorin | Lageplan | Lage und Entscheidung | Ziel, Scope, Abdeckung, Batches, Risiken, Abnahme |
-| `main` | Vannon · System-Maintainer | Werkbank | Vertrag und Werkbank | Fehlerbild, Ursache, Auswirkung, Freigabe, Issue-Meldung |
-| `editor` | Lhytaria · Die Edit-Expertin | Uhrwerk | Änderung und Nachprüfung | Änderung, Grund, Nachprüfung, Teststatus, Übergabe |
-| `evil-twin` | Lillith · Der Evil Twin | Rote Revision | Risiko und Gegenbeleg | Gegenposition, Annahmen, Gegenbelege, billigster Test, Urteil |
-| `crosscheck` | Jenova · Die Crosscheckerin | Prüfblatt | Beleg und Gegenprobe | Befund, Widersprüche, Lücken, Risiken, nächste Klärung |
+| `orchestrator` | Shinon · Die Orchestratorin | Lageplan | Lage und Entscheidung | die Halle, in der alle Fäden zusammenlaufen |
+| `main` | Vannon · Der Solo Developer | Werkbank | Vertrag und Werkbank | die Werkbank mit dem Prüfstand daneben |
+| `editor` | Lhytaria · Die Edit-Expertin | Uhrwerk | Änderung und Nachprüfung | das Uhrwerk mit der Naht, die nachgelesen wird |
+| `evil-twin` | Lillith · The Evil Rein | Rote Revision | Risiko und Gegenbeleg | der Prüfstand, auf dem jede Behauptung zuerst bricht |
+| `crosscheck` | Jenova · Die Zeugin mit zwei Blicken | Prüfblatt | Beleg und Gegenprobe | der Zeugenstand mit zwei Spuren |
 
-Die Stimme ist kein Regler: der verantwortliche Agent gibt den Ton vor. Der
-Leser wählt weiterhin Struktur (Kurzbericht, Chronik, Bulletin), Klang und
-einen kurzen Zusatz. Die Layouts unterscheiden sich in Reihenfolge, Papier,
-Akzent und Aufhänger, nicht nur in der Farbe. Fließtext bleibt Serif oder
-Sans; Monospace bleibt den technischen Trace-Ansichten vorbehalten. Popup und
+Der Bericht ist Fließtext in Bildsprache: ganze Sätze, ein Bild für die Lage,
+Haltung vom Berichterstatter (Lillith darf eine Richtung verwerfen, Jenova
+einen Beleg anzweifeln, Shinon einen Schnitt vorschlagen). Keine Codeteile,
+keine Dateipfade, keine Funktionsnamen, keine Zähler (keine Byte-Bilanzen,
+keine Nachrichtenzähler, keine „Ausgabe:"-Palette). Zahlen nur, wo sie eine
+Aussage tragen, und dann in Worten. Es gibt keine Optionspalette: kein
+Struktur-Menü (Kurzbericht/Chronik/Bulletin gestrichen), kein Ton-Regler –
+eine Fassung, vom Berichterstatter verfasst. Alte `structure`-Einstellungen
+werden gelesen und ignoriert. Im Overlay (`factory/web/JobReportPopup.jsx`)
+stehen keine Zähler-Köpfe („Eckdaten der Verdichtung", „Was zählt") mehr;
+`ProfilePanel` wiederholt kein Gerippe. Fließtext bleibt Serif oder Sans;
+Monospace bleibt den technischen Trace-Ansichten vorbehalten. Popup und
 Archiv liegen in `factory/web/JobReportPopup.jsx` und
 `factory/web/ReportShelf.jsx`.
 

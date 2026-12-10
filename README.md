@@ -117,9 +117,9 @@ Die Laufzeit führt neun eigene Seed-Identitäten: Kuro, Aoi, Ren, Sora, Mio, Yu
 
 ## Zwischenberichte
 
-Die Sitzung wird voll. Bevor der Kontext reißt, verdichtet die Runtime ihn — und legt statt einer stillen Kürzung einen Bericht auf den Tisch. Kein zweiter Modellaufruf schreibt ihn: Ebene, Methode, Byte-Bilanz, Digest, Evidenz, Laufzeit und die Grenzen des Verdichtens sind die Buchhaltung der Kompression selbst.
+Die Sitzung wird voll. Bevor der Kontext reißt, verdichtet die Runtime ihn — die Verdichtung selbst ist Buchhaltung und öffnet kein Fenster. Ein Zwischenbericht kommt erst, wenn im Verdichteten Substanz liegt: eine Entscheidung, ein neuer Befund, ein Hindernis, eine gekippte Prüfung oder eine Abnahme. Geprüft wird das im Code (`factory/lib/report-substance.mjs`), nicht als Bitte im Prompt. Kein zweiter Modellaufruf schreibt ihn: belegte Zeilen, Evidenz und Contract sind die Akte, aus der die Stimme des verantwortlichen Agenten — Shinon, Vannon, Lhytaria, Lillith oder Jenova — in Fließtext und Bildsprache berichtet, mit Haltung statt Nacherzählung. Keine Zähler, keine Pfade, keine Auswahl: eine Fassung vom Berichterstatter.
 
-Ein Job-Ende öffnet nichts von allein; der Abschlussbericht wartet im Job-Drawer und im Archiv. Treffen mehrere Kompressionen gleichzeitig ein, wartet die nächste in der Queue. Ein Replay alter Ereignisse öffnet kein Fenster, und die Aushänge bleiben im Büro hängen, auch nach einem Neustart.
+Ein Job-Ende öffnet nichts von allein; der Abschlussbericht wartet im Job-Drawer und im Archiv. Treffen mehrere substanzhaltige Berichte gleichzeitig ein, wartet der nächste in der Queue. Ein Replay alter Ereignisse öffnet kein Fenster, und die Aushänge bleiben im Büro hängen, auch nach einem Neustart.
 
 ## GitHub und die optionale Git-QA
 
