@@ -131,9 +131,12 @@ check('gap_no_fail', () => {
 })
 
 // m) Chromium-Fail der Release-API ist entschuldigt, ein fremder nicht.
+// Seit der ehrlichen Chromium-Sonde ist der Grund praezise: nur fehlende
+// Systembibliotheken entschuldigen. `chromium: false` ohne `chromiumLibs` heisst
+// "Browser kaputt oder nicht installiert" und bleibt ein harter Fehler.
 check('gap_api_exact', () => {
-  assert.equal(excusedGapExit('releaseApi', ['release.api.lauf'], { gh: true, chromium: false }), true)
-  assert.equal(excusedGapExit('releaseApi', ['release.api.lauf', 'release.api.other'], { gh: true, chromium: false }), false)
+  assert.equal(excusedGapExit('releaseApi', ['release.api.lauf'], { gh: true, chromiumLibs: true }), true)
+  assert.equal(excusedGapExit('releaseApi', ['release.api.lauf', 'release.api.other'], { gh: true, chromiumLibs: true }), false)
 })
 
 // n) Ein harter Exit in einer Gap-Suite blockt den Downgrade.
@@ -166,7 +169,7 @@ check('gap_pass_floor_short', () => {
 
 // q) Eine Tabelle ist die einzige Wahrheit; Keys und FAIL-Namen sind eindeutig.
 check('gap_table_single_source', () => {
-  assert.deepEqual(GAPS.map((entry) => entry.key), ['release', 'releaseApi', 'responsive', 'patchCrash'])
+  assert.deepEqual(GAPS.map((entry) => entry.key), ['release', 'releaseApi', 'responsive', 'releaseLock', 'patchCrash'])
   assert.equal(new Set(GAPS.map((entry) => entry.failName)).size, GAPS.length)
   assert.equal(Object.isFrozen(GAPS), true)
   assert.ok(GAPS.every((entry) => typeof entry.missing === 'function' && entry.reason))
@@ -174,10 +177,15 @@ check('gap_table_single_source', () => {
 
 // r) Die Tabelle liefert den Grund nur, wenn die Voraussetzung wirklich fehlt.
 check('gap_reason_table', () => {
+  const LIBS = 'Chromium startet nicht: Systembibliotheken fehlen (`npm run test:ui:libs`)'
   assert.equal(gapReason('release', { gh: false, chromium: true }), 'gh fehlt')
-  assert.equal(gapReason('releaseApi', { gh: true, chromium: false }), 'Chromium/Playwright fehlt')
-  assert.equal(gapReason('responsive', { gh: true, chromium: false }), 'Chromium/Playwright fehlt')
+  assert.equal(gapReason('releaseApi', { gh: true, chromiumLibs: true }), LIBS)
+  assert.equal(gapReason('responsive', { gh: true, chromiumLibs: true }), LIBS)
+  assert.equal(gapReason('releaseLock', { gh: true, chromiumLibs: true }), LIBS)
   assert.equal(gapReason('releaseApi', { gh: true, chromium: true }), null)
+  // Fehlt Chromium selbst, gibt es keinen Grund und keine Entschuldigung.
+  assert.equal(gapReason('releaseApi', { gh: true, chromium: false, chromiumLibs: false }), null)
+  assert.equal(gapReason('responsive', { chromium: false, chromiumLibs: false }), null)
   assert.equal(gapReason('unknown', { gh: false, chromium: false }), null)
   // Die Plattform-Luecke der Crash-Probe: nur ein ausdrueckliches `posix:false`
   // belegt sie. Ohne den Fakt (undefined) bleibt sie unentschuldigt.
@@ -199,17 +207,18 @@ check('gap_clean_skip', () => {
 check('gap_fail_table', () => {
   assert.equal(isExcusedGapFail('release.branch_binding', { gh: false, chromium: true }), true)
   assert.equal(isExcusedGapFail('release.branch_binding', { gh: true, chromium: true }), false)
-  assert.equal(isExcusedGapFail('release.api.lauf', { gh: true, chromium: false }), true)
-  assert.equal(isExcusedGapFail('responsive.chromium', { gh: true, chromium: false }), true)
-  assert.equal(isExcusedGapFail('responsive.chromium', { gh: true, chromium: true }), false)
+  assert.equal(isExcusedGapFail('release.api.lauf', { gh: true, chromiumLibs: true }), true)
+  assert.equal(isExcusedGapFail('responsive.lauf', { gh: true, chromiumLibs: true }), true)
+  assert.equal(isExcusedGapFail('responsive.lauf', { gh: true, chromium: true }), false)
+  assert.equal(isExcusedGapFail('release.health_responsive', { chromiumLibs: true }), true)
   assert.equal(isExcusedGapFail('release.other', { gh: false, chromium: false }), false)
 })
 
 // t) Responsive hat denselben exakten FAIL-Vertrag wie die anderen Gaps.
 check('gap_responsive_exact', () => {
-  assert.equal(excusedGapExit('responsive', ['responsive.chromium'], { chromium: false }), true)
-  assert.equal(excusedGapExit('responsive', ['responsive.chromium', 'responsive.other'], { chromium: false }), false)
-  assert.equal(gapPassFloor('releaseApi', 3, { chromium: false }), null)
+  assert.equal(excusedGapExit('responsive', ['responsive.lauf'], { chromiumLibs: true }), true)
+  assert.equal(excusedGapExit('responsive', ['responsive.lauf', 'responsive.other'], { chromiumLibs: true }), false)
+  assert.equal(gapPassFloor('releaseApi', 3, { chromiumLibs: true }), null)
 })
 
 // u) Budgetriss ist kein Umgebungsfall: auch mit belegter Luecke bleibt das

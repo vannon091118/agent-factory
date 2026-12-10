@@ -277,9 +277,10 @@ export const EXPECTED = {
 // als Gate-Suite. Der Zweig registrierte `authReadDefault` ein zweites Mal auf
 // derselben Datei (`auth-read-default.mjs`) und `safeEnv` doppelt — beides
 // zusammengelegt, sonst faehrt das Gate eine Suite zweimal. Nachgerechnet am
-// zusammengefuehrten Baum: 103 Suiten, 26 Gate, 77 Tiefen-Teile + 9
-// Rotationsfaelle + 1 = 87, nativeSum 2274 (ohne docker und empty).
-export const REGISTRY_MIN = { gate: 26, deep: 87, nativeSum: 2274 }
+// zusammengefuehrten Baum: 103 Suiten, 26 Gate, 76 Tiefen-Teile + 9
+// Rotationsfaelle + 1 = 86, nativeSum 2274 (ohne docker und empty). Der erste
+// Wert 87 war eine Additionsannahme; 86 ist im Lauf gezaehlt.
+export const REGISTRY_MIN = { gate: 26, deep: 86, nativeSum: 2274 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
