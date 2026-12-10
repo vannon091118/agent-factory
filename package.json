@@ -6,6 +6,7 @@
   "description": "Lokaler Agenten-Daemon mit SQLite-Persistenz, MCP und read-only Containerbetrieb.",
   "scripts": {
     "start": "node factory/server.mjs --ensure",
+    "bootstrap": "node factory/tools/bootstrap.mjs",
     "build:ui": "vite build",
     "dev:ui": "vite",
     "test:identities": "node factory/test/identities.mjs",

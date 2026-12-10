@@ -475,6 +475,32 @@ node factory/server.mjs            # Vordergrund
 node factory/mcp.mjs               # MCP über stdio
 ```
 
+### Von null bis laufender Leitstand
+
+Eine neue Datenbank startet leer: kein Modell im Pool, keine Gilde, kein Team,
+keine Persona. `npm run bootstrap` legt idempotent an, was der Leitstand
+braucht: Katalog aus `factory/providers/index.json`, Personas und Cast, Gilde
+und Team. Forum, Missionen und Jobs bleiben leer; es gibt keinen Backfill.
+
+```bash
+npm install
+npm run bootstrap    # Katalog, Cast, Gilde, Team; zweiter Lauf legt nichts doppelt an
+npm start            # Daemon auf 127.0.0.1:7717
+```
+
+Prüfen, ob die Installation steht:
+
+```bash
+curl -s http://127.0.0.1:7717/api/pool     # Modelle und Provider belegt
+curl -s http://127.0.0.1:7717/api/guild    # Identitaeten und Team belegt
+curl -s http://127.0.0.1:7717/api/forum    # total 0, kein Backfill
+```
+
+Vorhandene Katalogzeilen fasst der Befehl nicht an: eine Pause (Gewicht 0), ein
+Entfernen aus dem Pool oder ein eigener Fetch bleibt die Entscheidung des
+Betreibers. Fehlt nach dem Lauf Pool, Gilde, Team oder Persona, endet der
+Befehl mit Exit 1 und nennt den leeren Teil.
+
 Für Browser-E2E wird Chromium einmalig installiert:
 `npm run test:ui:install`. Provider-Keys gehören in lokale Konfiguration oder
 Secret-Dateien, nicht in Git.
