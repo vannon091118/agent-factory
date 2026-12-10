@@ -5,8 +5,9 @@
 import { get, run } from '../db.mjs'
 import { newId, nowIso } from '../store.mjs'
 import { badRequest } from '../domain/errors.mjs'
+import { matchIntent } from '../chat/intent.mjs'
 import {
-  answerQuestion, approveCatalog, parseCatalog, validateCatalog,
+  answerQuestion, approveCatalog, parseCatalog, reopenCatalog, validateCatalog,
 } from './question-catalog.mjs'
 
 function missing(id) {
@@ -111,6 +112,71 @@ export function approveCatalogById(id, { by = 'user', at = null } = {}) {
   }
   const approved = approveCatalog(stored.catalog, { by, at })
   return saveRow(stored, approved)
+}
+
+// Muster der Katalogfreigabe. Sie stehen hier, weil hier die Freigabe erteilt
+// wird: "passt so" und "abnehmen" sind hier ein Ja, anderswo nicht.
+// "widerruf" gibt den Katalog zurueck in den Entwurf — das Gate schliesst sofort.
+export const CATALOG_CHAT_PATTERNS = Object.freeze({
+  deny: /\b(nein|abgelehnt|nicht freigeben|verwerfen|stopp|abbrechen)\b/,
+  defer: /\b(spaeter|nachher|warte|moment|nicht jetzt)\b/,
+  revoke: /\b(widerruf\w*|zuruecknehmen|entzieh\w*|wieder oeffnen|reopen)\b/,
+  approve: /\b(ja|ok|passt|abnehmen|abgenommen|freigeben|freigabe|gut so|einverstanden)\b/,
+  start: /\b(mach|los|bau|beginn|starte|implementier\w*|editier\w*|pruefe\w*)\b/,
+})
+
+export function catalogIntentFromChat(text) {
+  return matchIntent(text, CATALOG_CHAT_PATTERNS)
+}
+
+/**
+ * Chat-Freigabe des Katalogs. Traegt nur die Absicht; die Wertung (Freigabe,
+ * Ablehnung, Aufschub, Widerruf) passiert hier, weil der Katalog die Folge
+ * dieser Entscheidung besitzt.
+ */
+export function decideCatalogFromChat(id, text, { by = 'user' } = {}) {
+  const intent = catalogIntentFromChat(text)
+  if (!intent.kind) return null
+  const stored = loadCatalog(id)
+  if (!stored) throw missing(id)
+  if (intent.kind === 'defer') {
+    return { kind: 'defer', stored, reply: 'Der Katalog bleibt Entwurf. Die Fragen stehen unveraendert.' }
+  }
+  if (intent.kind === 'deny') {
+    return { kind: 'deny', stored, reply: 'Nicht freigegeben. Der Katalog bleibt Entwurf; es startet kein Lauf.' }
+  }
+  if (intent.kind === 'revoke') {
+    if (stored.catalog.status !== 'approved') {
+      return { kind: 'revoke', stored, reply: 'Der Katalog ist schon Entwurf; es gibt nichts zu widerrufen.' }
+    }
+    const next = reopenCatalog(stored.catalog, { by: `${by}-chat` })
+    const saved = saveRow(stored, next)
+    return { kind: 'revoke', stored: saved, reply: 'Freigabe widerrufen: der Katalog ist wieder Entwurf. Es startet kein Lauf.' }
+  }
+  // approve/start: die Wertung ist die bestehende Freigabe, keine zweite.
+  try {
+    const approved = approveCatalogById(id, { by: `${by}-chat` })
+    return { kind: intent.kind, stored: approved, reply: 'Fragenkatalog freigegeben. Der Lauf kann starten.' }
+  } catch (error) {
+    if (error?.code === 'catalog_unanswered') {
+      return {
+        kind: intent.kind,
+        stored,
+        reply: `Noch nicht freigegeben: ${error.message}. Beantworte die Fragen, dann sage erneut "ja".`,
+      }
+    }
+    throw error
+  }
+}
+
+/** Der juengste Entwurf einer Session: die eine offene Frage vor dem Lauf. */
+export function latestDraftCatalog(sessionId) {
+  if (!sessionId) return null
+  const row = get(
+    "SELECT id FROM question_catalogs WHERE session_id = ? AND status = 'draft' ORDER BY created_at DESC LIMIT 1",
+    String(sessionId),
+  )
+  return row ? loadCatalog(row.id) : null
 }
 
 export function markCatalogMission(id, missionId) {
