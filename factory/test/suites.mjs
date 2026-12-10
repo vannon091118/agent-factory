@@ -12,7 +12,12 @@
 // Erwartete PASS-Zahl je Teil. Kein gemeinsamer Deckel: ein Teil darf nicht rot
 // werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
 export const EXPECTED = {
-  hooks: 49,
+  // 49 + 22: Git-Filter gegen die Shell. Jeder neue Fall zeigt, was der Filter
+  // liest und was `/bin/sh -lc` daraus macht (`g""it`, `g''it`, `g\it`,
+  // `git${IFS}push`, Zeilenfortsetzung, Gross-/Kleinschreibung, `sudo git`,
+  // `env git push`, `x; git push`, `sh -c '...'`, `$(git push)`), dazu die
+  // Gegenprobe fuer Text, den die Shell nicht als Git ausfuehrt.
+  hooks: 71,
   // Modustrennung: 28 Pruefungen, jede gegen einen laufenden Daemon oder seine
   // Ausgabe. Vier Prozesse (zwei Verweigerungen, Entwicklung, Produktion) plus
   // zwei reine Ableitungen; kein Container, weil ohne Docker kein Beleg existiert.
@@ -324,7 +329,9 @@ export const EXPECTED = {
 // Gate-Suite ist kein eigener Tiefen-Teil, sie laeuft dort mit.
 // 10.12.2026, eine Quelle fuer Rollen: `catalogDrift` (11) ist die 35.
 // Gate-Suite. Gate 34 -> 35, nativeSum 2404 -> 2415. `deep` bleibt 86.
-export const REGISTRY_MIN = { gate: 35, deep: 86, nativeSum: 2415 }
+// 10.12.2026, Git-Filter gegen die Shell: `hooks` 49 -> 71 (+22 Pruefungen),
+// nativeSum 2415 -> 2437. Gate bleibt 35, `deep` bleibt 86: keine neue Suite.
+export const REGISTRY_MIN = { gate: 35, deep: 86, nativeSum: 2437 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
