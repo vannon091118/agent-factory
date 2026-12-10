@@ -1,7 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **10.12.2026**, Basis `main` @ `0.0.13` (`cb495df`), Doku-Schnitt
-`0.0.13b`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13g`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -12,6 +11,16 @@ noch als grün. Punkte, deren Behauptung der Code widerlegt hat, sind aus dieser
 Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 
 ## P0 — Gate und Integration
+
+- [ ] **Gamma-Kalibrierung je Provider fehlt.** `GAMMA_RHO_MAX = 0.03` ist eine
+  Setzung, `GAMMA_PROVIDER_RHO_MAX` ist leer. Beleg: `factory/lib/analytics/context-gamma.mjs`.
+  Abnahme: ein Lauf mit mindestens zwei Providern, der `rho_max` aus
+  gemessenen Prompt-Fällen schätzt; bis dahin bleibt die Tabelle leer.
+- [ ] **CVaR-Mindeststichprobe ist gesetzt, nicht gemessen.**
+  `CVAR_MIN_SAMPLES = 20` trennt „ein Job" von „einer Verteilung", ist aber
+  selbst keine Messung. Beleg: `factory/lib/analytics/risk.mjs`. Abnahme:
+  Verteilung der Tail-Streuung über echte Agentenläufe, daraus eine belegte
+  Untergrenze statt einer runden Zahl.
 
 - [ ] **Voller Tiefenlauf mit Provider, `gh` und Chromium fehlt.** Ohne diese
   drei ist der Tiefenlauf nicht vollständig; `test:deep` selbst endet am

@@ -123,9 +123,18 @@ export const SKILLS_SQL = `
     quality_score REAL NOT NULL DEFAULT 0.5,
     efficiency_score REAL NOT NULL DEFAULT 0.5,
     composite_score REAL NOT NULL DEFAULT 0.5,
+    -- Die Signale, aus denen quality_score entstand: Contract, Evidence-Anzahl,
+    -- Evidence-Arten, Nachweis zum Auftrag, Warnung, Contract-Fehler. Ohne sie
+    -- waere der Wert eine Behauptung ohne Beleg.
+    quality_signals TEXT NOT NULL DEFAULT '{}',
     xp_delta INTEGER NOT NULL DEFAULT 0,
     tokens INTEGER NOT NULL DEFAULT 0,
     duration_ms INTEGER NOT NULL DEFAULT 0,
+    -- Kontextguete: kritische Abschnitte mit Position und Formatflags sowie das
+    -- daraus gerechnete Gamma. Leer, solange kein Prompt gebaut wurde.
+    context_atoms TEXT NOT NULL DEFAULT '[]',
+    context_gamma REAL,
+    context_gamma_reason TEXT NOT NULL DEFAULT '',
     created_at TEXT NOT NULL
   );
   CREATE INDEX IF NOT EXISTS agent_work_telemetry_agent ON agent_work_telemetry(agent_id, created_at);

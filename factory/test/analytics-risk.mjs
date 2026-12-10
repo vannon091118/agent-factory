@@ -1,0 +1,101 @@
+// Abnahme der Risikokennzahlen: CVaR (schlechtester Tail der Qualitaet) und
+// Wilson-Untergrenze (plausible Erfolgsquote) aus echten Zeilen. Dazu der
+// Nachweis, dass die gewichtete Summe in `rankGuild` beide Werte nicht liest.
+import path from 'node:path'
+import { mkdtempSync, rmSync } from 'node:fs'
+import os from 'node:os'
+
+const TMP = mkdtempSync(path.join(os.tmpdir(), 'factory-risk-'))
+process.env.FACTORY_DATA_DIR = TMP
+process.env.FACTORY_DB = path.join(TMP, 'risk.db')
+
+let checks = 0
+let failed = 0
+const ok = (name, condition, detail = '') => {
+  checks += 1
+  if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
+  else {
+    failed += 1
+    console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`)
+  }
+}
+
+const {
+  CVAR_ALPHA,
+  CVAR_MIN_SAMPLES,
+  WILSON_Z,
+  cvarLowerTail,
+  wilsonLower,
+  riskFromScores,
+  agentRisk,
+} = await import('../lib/analytics/risk.mjs')
+const { run, closeDb } = await import('../lib/db.mjs')
+const { blankMetric, rankGuild } = await import('../lib/guild/ranking.mjs')
+
+const twenty = [0.10, 0.20, 0.20, 0.30, 0.40, 0.45, 0.50, 0.55, 0.60, 0.62, 0.70, 0.72, 0.75, 0.80, 0.82, 0.85, 0.90, 0.92, 0.95, 1.00]
+
+try {
+  // --- 1. CVaR ------------------------------------------------------------
+  ok('risk.cvar_constants', CVAR_ALPHA === 0.10 && CVAR_MIN_SAMPLES === 20 && WILSON_Z === 1.96)
+  const cvar = cvarLowerTail(twenty)
+  // 20 Zeilen, alpha 0.10 -> Tail 2, Mittel der zwei schlechtesten (0.10, 0.20).
+  ok('risk.cvar_lower_tail', cvar.value === 0.15 && cvar.tail === 2 && cvar.n === 20 && cvar.reason === null, `wert=${cvar.value}, tail=${cvar.tail}`)
+  ok('risk.cvar_below_median', cvar.value < 0.62, `${cvar.value} < Median 0.62`)
+  const small = cvarLowerTail(twenty.slice(0, 5))
+  ok('risk.cvar_min_samples_null', small.value === null && /n=5/.test(small.reason || ''), small.reason || 'ohne Grund')
+  const dirty = cvarLowerTail([...twenty, null, 'x', Number.NaN])
+  ok('risk.cvar_ignores_noise', dirty.value === 0.15 && dirty.n === 20, `n=${dirty.n}`)
+  ok('risk.cvar_empty', cvarLowerTail([]).value === null && cvarLowerTail([]).reason === 'n=0 < 20')
+
+  // --- 2. Wilson ---------------------------------------------------------
+  const solid = wilsonLower(10, 0)
+  ok('risk.wilson_bounds', solid.value !== null && solid.value > 0.5 && solid.value < 1 && solid.n === 10 && solid.rate === 1, `wert=${solid.value}`)
+  const thin = wilsonLower(8, 2)
+  ok('risk.wilson_below_rate', thin.value < thin.rate && thin.rate === 0.8, `${thin.value} < ${thin.rate}`)
+  ok('risk.wilson_more_success_higher', wilsonLower(9, 2).value > thin.value, `${wilsonLower(9, 2).value} > ${thin.value}`)
+  const none = wilsonLower(0, 0)
+  ok('risk.wilson_empty_null', none.value === null && Boolean(none.reason), none.reason || 'ohne Grund')
+  const bundle = riskFromScores({ scores: twenty, completed: 8, failed: 2 })
+  ok('risk.bundle', bundle.cvar.value === 0.15 && bundle.wilson.value === thin.value)
+
+  // --- 3. Schnittstelle: blankMetric und Rangfolge ------------------------
+  const blank = blankMetric()
+  ok('risk.blank_metric_exposes_null', blank.risk.cvar === null && blank.risk.wilson === null &&
+    /Messl/.test(blank.risk.cvarReason) && Boolean(blank.risk.wilsonReason), blank.risk.wilsonReason)
+
+  const entries = [
+    { key: 'a', id: 'a', xp: 100, stats: { completed: 10, jobs: 10 }, router: { score: 0.8, attempts: 10, reliability: 0.9 }, competence: { samples: 20, composite: 0.8, efficiency: 0.7 }, relation: { confirmed: 0 }, cost: { perJob: 1000 }, role: 'editor' },
+    { key: 'b', id: 'b', xp: 100, stats: { completed: 10, jobs: 10 }, router: { score: 0.8, attempts: 10, reliability: 0.9 }, competence: { samples: 20, composite: 0.8, efficiency: 0.7 }, relation: { confirmed: 0 }, cost: { perJob: 1000 }, role: 'editor' },
+  ]
+  const withRisk = rankGuild(entries.map((entry) => ({ ...entry, risk: { cvar: 0.1, wilson: 0.9 } })))
+  const withoutRisk = rankGuild(entries)
+  ok('risk.rank_exposes', withRisk.every((entry) => entry.risk && entry.risk.cvar === 0.1))
+  ok('risk.weighted_sum_untouched',
+    withRisk.every((entry, index) => entry.score === withoutRisk[index].score),
+    `${withRisk.map((entry) => entry.score).join(',')}`)
+
+  // --- 4. Echte Zeilen je agent_id ---------------------------------------
+  const now = new Date().toISOString()
+  run("INSERT INTO agents (id, role, owner, state, jobs, tokens, created_at) VALUES ('ag-risk', 'editor', 'test', 'active', 0, 0, ?)", now)
+  run("INSERT INTO guild_identities (id, identity_key, agent_id, provider, model, name, icon, role, seat, created_at, updated_at) VALUES ('gid-risk', 'k-risk', 'ag-risk', 'test', 'm1', 'Testa', '*', 'editor', 1, ?, ?)", now, now)
+  for (let index = 0; index < 20; index += 1) {
+    run("INSERT INTO agent_work_telemetry (job_id, agent_id, role, quality_score, created_at) VALUES (?, 'ag-risk', 'editor', ?, ?)", `job-r-${index}`, twenty[index], now)
+  }
+  for (let index = 0; index < 8; index += 1) {
+    run("INSERT INTO jobs (id, role, task, provider, model, guild_identity_id, state, status, exit, created_at) VALUES (?, 'editor', 'auftrag', 'test', 'm1', 'gid-risk', 'complete', 'complete', 0, ?)", `job-ok-${index}`, now)
+  }
+  for (let index = 0; index < 2; index += 1) {
+    run("INSERT INTO jobs (id, role, task, provider, model, guild_identity_id, state, status, exit, created_at) VALUES (?, 'editor', 'auftrag', 'test', 'm1', 'gid-risk', 'failed', 'failed', 1, ?)", `job-bad-${index}`, now)
+  }
+  const real = agentRisk('ag-risk')
+  ok('risk.agent_from_rows', real.cvar.value === 0.15 && real.wilson.value === thin.value && real.completed === 8 && real.failed === 2,
+    `cvar=${real.cvar.value}, wilson=${real.wilson.value}, ${real.completed}/${real.failed}`)
+  const empty = agentRisk('ag-unknown')
+  ok('risk.agent_unknown_null', empty.cvar.value === null && empty.wilson.value === null)
+} finally {
+  closeDb()
+  try { rmSync(TMP, { recursive: true, force: true }) } catch {}
+}
+
+console.log(`${failed ? 'FAIL' : 'PASS'}  analytics-risk (${checks} Pruefungen, ${failed} Fehler)`)
+process.exitCode = failed ? 1 : 0

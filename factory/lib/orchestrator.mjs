@@ -70,6 +70,7 @@ const work = { active: 0 }
 
 import { setJob, waitRowFor, clearWait, directChildren, activeChildren, trimContext, fitPromptText } from './orchestrator/prompt.mjs'
 import { planSystemPrompt } from './weighting.mjs'
+import { contextSectionsForPrompt, recordContextSections } from './analytics/context-gamma.mjs'
 import { JOB_EXIT, exitForError } from './job-exit.mjs'
 import { planContextRecovery } from './context-recovery.mjs'
 import {
@@ -728,6 +729,19 @@ async function runJob(job) {
   // die Overflow-Pruefung davor und der Bericht kam ungeprueft obendrauf.
   const remaining = Math.max(0, hardLimit - systemBytes - prompt.bytes)
   const missionCtx = missionContextForJob(job.id)
+  // Kontextguete messbar machen: kritische Abschnitte im fertigen Prompt
+  // verorten (Position, Formatflags) und fuer die Telemetrie dieses Jobs
+  // ablegen. Mechanisch, ohne Modell; ein Abschnitt, der nicht im Prompt steht,
+  // wird als fehlend gezaehlt statt an einer Wunschposition verbucht.
+  const contextSections = contextSectionsForPrompt({
+    task: job.task || '',
+    goal: missionCtx?.goal || '',
+    acceptance: job.acceptance || '',
+    promptText: `${systemContent}\n${prompt.text}`,
+    provider: model?.provider || '',
+  })
+  job.contextSections = contextSections
+  recordContextSections(job.id, contextSections)
   // Noch nicht konsumieren: erst wenn ein Modellaufruf wirklich stattgefunden
   // hat, gilt die Nachricht als zugestellt. Sonst ist sie bei context_overflow
   // oder route_failed weg, ohne je gelesen worden zu sein.

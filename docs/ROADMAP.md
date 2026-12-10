@@ -126,6 +126,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.13g` | Messbare Qualität und Kontext | Qualität aus Signalen statt aus sieben if-Zweigen (`skill-quality.mjs`, Signale in `quality_signals`), CVaR und Wilson-Untergrenze als lesbares Risiko (`analytics/risk.mjs`), Kontextgüte Gamma aus Atomposition und Formatflags (`analytics/context-gamma.mjs`); drei Gate-Suiten, keine Levelkurve, keine Preise |
 | `0.0.13f` | Gate-Quelle und Branches | `docs-metrics` prüft, dass die Messquelle versioniert ist; `.gitignore` benennt die getrackten Audit-Logs als eingefrorene Zitate; die fünf Branches haben eine Reihenfolge mit Konfliktdateien, Befehlen und Abnahme; `ci-blocker.md` ist historisch markiert |
 | `0.0.12f` | Merge-Prüfung | Drei Suiten aus dem Abseits ins Gate geholt (`promptPlan`, `authReadDefault`, `safeEnv`), Prompt-Baseline auf den gemessenen Hash gestellt (der alte Wert war schon vor dem Merge falsch), `EXPECTED.responsive` 9 → 8, Registry 22/83/2106; Persona- und Agnes-Politik in der Architektur nachgetragen |
 | `0.0.12e` | Jenova in der Werkstatt | Hintergrund in `build-jenova.py` auf denselben warmen Verlauf wie der Cast gezogen; Freisteller byte-identisch, Kopfachse und Kopfdrittelbreite unverändert; zwei Läufe erzeugen dieselben neun Dateien; Banner bricht bei fehlender Schrift ab |
@@ -140,7 +141,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12f`, `0.0.12g`, `0.0.13`, `0.0.13b`, `0.0.13c`, `0.0.13d`, `0.0.13e`, `0.0.13f`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12f`, `0.0.12g`, `0.0.13`, `0.0.13b`, `0.0.13c`, `0.0.13d`, `0.0.13e`, `0.0.13f`, `0.0.13g`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt

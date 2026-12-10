@@ -550,6 +550,61 @@ Docker begrenzt den Containerprozess, nicht den Host vor Prozessen, denen der
 Betreiber selbst Schreibrechte gibt. Standardbindung ist Loopback; exponierte
 Bindings verlangen einen Token, Wildcard-Bindings werden abgewiesen.
 
+## Qualität, Risiko und Kontextgüte
+
+Drei Größen waren vorher Theater: die „Qualität" eines Jobs, das Risiko einer
+Persona und die Güte eines Prompts. Jede hat jetzt eine Formel über Signale,
+die der Job selbst liefert.
+
+**Qualität** (`factory/lib/skill-quality.mjs`).
+`agent_work_telemetry.quality_score` entsteht nicht mehr aus sieben
+if-Zweigen, sondern aus dem Job-Zustand (clean, warn, blocked,
+Contract-Fehler, sonst), der Contract-Gültigkeit und -Struktur
+(role/status/summary), der Anzahl der Evidence-Einträge, der Vielfalt der
+Evidence-Arten (path, command, test, claim, object) und daraus, ob ein
+Nachweis einen Pfad oder Begriff des Auftrags nennt. Jeder Anteil ist eine
+exportierte Konstante mit Kommentar; die Signale werden als `quality_signals`
+neben dem Wert gebucht. Monotonie gilt je Zustand: gleicher Zustand mit mehr
+belegter Evidenz ergibt nie einen kleineren Wert. Ein reicher Warn-Job darf
+über einem leeren Clean-Job liegen — der Zustand allein ist die schlechtere
+Aussage.
+
+**Kein Backfill.** Zeilen von vor dieser Änderung behalten ihren Wert. Die
+alten Signale (Evidence-Arten, Nachweis zum Auftrag) stehen in keiner Spalte;
+sie wären nur teilweise über `jobs.contract` und gekürzte Vorschauen
+rekonstruierbar. Eine rückwirkende Neubewertung wäre eine Schätzung, keine
+Messung, und findet deshalb nicht statt.
+
+**Risiko** (`factory/lib/analytics/risk.mjs`). Zwei Kennzahlen, zwei Fragen:
+CVaR zum Niveau 0.10 über `quality_score` je Agent (wie schlecht sind die
+schlechtesten zehn Prozent?) und Wilson-Untergrenze mit z = 1.96 aus
+`completed`/`failed` (welche Quote ist bei dieser Stichprobe noch plausibel?).
+Unter 20 Messläufen liefert CVaR `null` plus Grund statt einer Zahl. Beide
+Werte stehen als `risk` in Rangliste und Snapshot; die gewichtete Summe in
+`guild/ranking.mjs` liest sie nicht und bleibt unverändert.
+
+**Kosten bleiben Token, nicht Geld.** Es gibt keine Preistabelle und keinen
+Euro-Wert, weder in der Rangliste noch in der Doku.
+
+**Kontextgüte Gamma** (`factory/lib/analytics/context-gamma.mjs`). Der
+Prompt-Bauer verortet je kritischem Abschnitt (Auftrag, Ziel, Abnahme) den
+`atom_id`, die Position `position_x` als 0..1 relativ zur Promptlänge und die
+`format_flags` (Whitespace zusammengezogen, Casing geändert). Diese Zeilen
+stehen in `agent_work_telemetry` (`context_atoms`, `context_gamma`,
+`context_gamma_reason`).
+
+```
+Gamma = exp(-sum(prioritaet * rho(position_x) * tau(format_flags)))
+rho(x) = rho_max * 4x(1-x)
+tau(f) = 1 + 0.5 * whitespace_geaendert + 0.25 * casing_geaendert
+```
+
+`rho_max` ist konfigurierbar, Default 0.03. Ein Override je Provider ist
+vorgesehen, aber die Tabelle ist leer: es gibt keinen Kalibrierlauf, also
+keinen belegten providerspezifischen Wert. **Offene Kalibrierung.** Ein
+Abschnitt, der nicht im Prompt steht, bekommt keine Wunschposition; er zählt
+als fehlend, und ohne einen gefundenen Abschnitt ist Gamma `null` mit Grund.
+
 ## Tests und Nachweise
 
 Die Testkette trennt schnelle deterministische Gates, ausführliche native

@@ -2,6 +2,7 @@
 // Bloecke sind zeilengleich verschoben; nur Importe und Exportliste sind neu.
 
 import { all, get } from '../db.mjs'
+import { cvarLowerTail, wilsonLower } from '../analytics/risk.mjs'
 import { modelScores } from '../model-router.mjs'
 import { LEVEL_THRESHOLDS_BASE, levelForXp } from '../progression.mjs'
 import { TEAM_SIZE, parseJson } from './base.mjs'
@@ -22,6 +23,14 @@ function blankMetric() {
     competence: { samples: 0, quality: 0, efficiency: 0, composite: 0, domains: {} },
     relation: { reported: 0, confirmed: 0, unconfirmed: 0, falseAlarms: 0, lastAt: null },
     cost: { tokens: 0, perJob: 0 },
+    // Risiko aus echten Zeilen: schlechtester Tail der Qualitaet (CVaR) und
+    // Wilson-Untergrenze der Erfolgsquote. Null plus Grund, solange die
+    // Stichprobe fehlt. Beide Werte werden nur gelesen, nicht gewichtet.
+    risk: {
+      cvar: null, cvarReason: 'keine Messläufe', cvarSamples: 0, cvarTail: 0, cvarAlpha: 0.10,
+      wilson: null, wilsonReason: 'keine abgeschlossenen oder fehlgeschlagenen Jobs',
+      wilsonSamples: 0, successRate: null,
+    },
   }
 }
 
@@ -145,6 +154,23 @@ function metricsForIdentities(rows = []) {
     metric.competence.efficiency = Number(medianOf(efficiencies.get(id) || []).toFixed(4))
     metric.cost.tokens = metric.tokens
     metric.cost.perJob = metric.jobs ? Math.round(metric.tokens / metric.jobs) : 0
+    // CVaR ueber die Qualitaetszeilen dieses Sitzplatzes (eine Identitaet traegt
+    // genau einen Agenten, also ist das dieselbe Bezugsgroesse wie agent_id),
+    // Wilson aus den gezaehlten completed/failed. Die gewichtete Summe in
+    // `rankGuild` liest diese Felder nicht.
+    const cvar = cvarLowerTail(qualities.get(id) || [])
+    const wilson = wilsonLower(metric.completed, metric.failed)
+    metric.risk = {
+      cvar: cvar.value,
+      cvarReason: cvar.reason,
+      cvarSamples: cvar.n,
+      cvarTail: cvar.tail,
+      cvarAlpha: cvar.alpha,
+      wilson: wilson.value,
+      wilsonReason: wilson.reason,
+      wilsonSamples: wilson.n,
+      successRate: wilson.rate,
+    }
   }
   return out
 }

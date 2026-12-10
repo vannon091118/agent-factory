@@ -252,7 +252,14 @@ const telemetrySkillCountBefore = Number(get('SELECT COUNT(*) AS n FROM agent_sk
 const telemetryJob = (id, startedAt, finishedAt, promptTokens) => ({
   id, job_kind: 'work', agent_id: telemetryAgentId, role: 'editor',
   state: 'complete', status: 'complete', exit: 0,
-  contract: JSON.stringify({ ok: true, evidence: [{ kind: 'test', ref: id }] }),
+  // Vollstaendiger Contract mit Nachweis am Auftrag: die abgestufte Bewertung
+  // (10.12.2026) misst Contract-Struktur, Evidence-Anzahl und Evidence-Art
+  // getrennt. Ein Contract ohne role/status/summary ist kein voller Nachweis.
+  task: 'Baue factory/lib/progression.mjs aus und pruefe test/progression.mjs.',
+  contract: JSON.stringify({
+    role: 'editor', status: 'complete', summary: 'Layout umgesetzt.',
+    evidence: [{ kind: 'test', ref: id }, 'factory/lib/progression.mjs:1'],
+  }),
   usage: JSON.stringify({ prompt_tokens: promptTokens, completion_tokens: 420 }),
   result_preview: 'Responsive UI implementation completed with verified layout and regression evidence.',
   activated_skills: JSON.stringify(telemetrySkills),
@@ -283,10 +290,15 @@ const telemetryOutjob = recordAgentWorkTelemetry({
 }, { agentId: telemetryAgentId })
 const telemetrySkillRows = all('SELECT * FROM agent_skills WHERE agent_id = ?', telemetryAgentId)
 const telemetryLedgerAfter = Number(get('SELECT COUNT(*) AS n FROM progression_ledger')?.n || 0)
+// Die Schwelle folgt der abgestuften Bewertung: 0.9 war der Deckel des alten
+// Eimers (0.82 + Contract + Evidence). Geprueft wird jetzt zusaetzlich, dass
+// die Signale selbst stimmen — ein hoher Wert ohne Nachweis waere keine Evidenz.
+const telemetrySignals = JSON.parse(telemetryOne?.quality_signals || '{}')
 ok('progression.telemetry_records_evidence_for_terminal_work',
-  telemetryOne?.inserted === true && telemetryOne.quality_score >= 0.9 &&
+  telemetryOne?.inserted === true && telemetryOne.quality_score >= 0.75 &&
+  telemetrySignals.proof === true && telemetrySignals.evidenceCount === 2 &&
   telemetryOne.composite_score >= 0.6 && JSON.parse(telemetryOne.skill_ids || '[]').length === 2,
-  `quality=${telemetryOne?.quality_score}, composite=${telemetryOne?.composite_score}, skills=${JSON.parse(telemetryOne?.skill_ids || '[]').length}`)
+  `quality=${telemetryOne?.quality_score}, proof=${telemetrySignals.proof}, composite=${telemetryOne?.composite_score}, skills=${JSON.parse(telemetryOne?.skill_ids || '[]').length}`)
 ok('progression.telemetry_replay_is_idempotent_and_tracks_combinations',
   telemetryOneReplay?.inserted === false && telemetryTwo?.inserted === true &&
   telemetryMetrics.trackedRuns === 2 && telemetryCombos[0]?.samples === 2,

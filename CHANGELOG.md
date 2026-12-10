@@ -26,6 +26,71 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13g — 2026-12-10 — Messbare Qualität, messbarer Kontext
+
+**Der Anlass**
+
+Die „Qualität" eines Jobs war ein Eimer aus sieben if-Zweigen: 0.82 clean,
++0.10 Contract, +0.06 Evidence, 0.46 warn, 0.20 blocked, 0.12 Contract-Fehler,
+0.08 Rest. Auf dieser Basis war jede Risikorechnung Theater, denn ein Job ohne
+Contract war nur ein bisschen schlechter als ein sauberer. Die Kontextgüte
+eines Prompts war gar nicht messbar: `agent_work_telemetry` kannte weder die
+Position eines kritischen Abschnitts noch eine Formatveränderung.
+
+**Was jetzt im Baum steht**
+
+- `factory/lib/skill-quality.mjs`: abgestufte Bewertung aus Signalen. Zustand
+  (clean/warn/blocked/Contract-Fehler/sonst), Contract-Gültigkeit und
+  -Struktur (role/status/summary), Anzahl der Evidence-Einträge, Vielfalt der
+  Evidence-Arten (path/command/test/claim/object) und ob ein Nachweis einen
+  Pfad oder Begriff des Auftrags nennt. Jeder Anteil ist eine Konstante mit
+  Kommentar; die Signale werden als `quality_signals` neben dem Wert gebucht.
+  Monotonie ist getestet: gleicher Zustand mit mehr Evidenz ergibt nie einen
+  kleineren Wert.
+- `factory/lib/analytics/risk.mjs`: CVaR zum Niveau 0.10 über
+  `quality_score` je Agent (Mindeststichprobe 20, darunter `null` plus Grund)
+  und Wilson-Untergrenze (z = 1.96) aus `completed`/`failed`. Beides steht als
+  `risk` in der Rangliste und im Snapshot; die gewichtete Summe liest es nicht.
+- `factory/lib/analytics/context-gamma.mjs`: der Prompt-Bauer verortet je
+  kritischem Abschnitt `atom_id`, `position_x` (0..1 relativ zur Promptlänge)
+  und `format_flags` (Whitespace zusammengezogen, Casing geändert). Gamma =
+  exp(-Σ priorität · rho(position) · tau(format)) mit rho(x) = rho_max·4x(1-x)
+  und rho_max = 0.03, je Provider überschreibbar. Der Override ist leer: keine
+  Kalibrierung ohne Messung.
+- `agent_work_telemetry` trägt vier neue Spalten (`quality_signals`,
+  `context_atoms`, `context_gamma`, `context_gamma_reason`), im DDL für frische
+  Datenbanken und in `db/migrate.mjs` für Bestandsdateien.
+- Drei Gate-Suiten: `skill-quality.mjs`, `analytics-risk.mjs`,
+  `context-gamma.mjs`. Registry 29 Gate-Suiten, native Summe 2343
+  (`REGISTRY_MIN`, im Gate geprüft).
+
+**Was ausdrücklich nicht passiert ist**
+
+- Kein Backfill. Bestandszeilen behalten ihren Wert; die alten Signale stehen in
+  keiner Spalte und wären nur teilweise aus `jobs.contract` rekonstruierbar.
+  Eine rückwirkende Neubewertung wäre eine Schätzung, keine Messung.
+- Keine Levelkurve geändert, kein negativer XP, kein SPRT/BOCPD.
+- Keine Preistabelle. Kosten bleiben Token, nicht Geld.
+- Keine providerspezifischen Gamma-Werte erfunden; das ist offene Kalibrierung
+  und steht so in `todo.md` und in der Systembeschreibung.
+
+**Geprüft**
+
+- `npm test`: Exit 0, 759 von 759, inklusive der drei neuen Suiten.
+- `npm run test:docs`: Exit 0 (Architektur-Anker, Kanon, Kennzahlen).
+- `npm run test:deep`: **rot in dieser Umgebung**, 2243 PASS, 4 FAIL, 23 nicht
+  gelaufen. Die FAILs sind Umgebungsgrenzen, nicht dieser Umbau:
+  `release.branch_binding` (kein `gh`), `releaseApi`, `responsive`, `poolUi`
+  (kein Chromium, kein Vite-Build). `metrics.json` bleibt deshalb auf dem
+  letzten grünen Messstand; der rote Lauf ist verworfen, nicht übernommen.
+  Die drei neuen Suiten laufen auch im Tiefenlauf grün.
+
+**Was offen bleibt**
+
+- Gamma-Kalibrierung je Provider (Default 0.03 ist eine Setzung).
+- Die Mindeststichprobe 20 für CVaR ist gesetzt, nicht gemessen.
+- Der volle Tiefenlauf mit `gh` und Chromium fehlt weiter (siehe `todo.md`).
+
 ## 0.0.13f — 2026-12-10 — Messquelle versioniert, drei Waisen ins Gate
 
 **Der Anlass**
@@ -190,79 +255,3 @@ aus der offenen Liste raus; die Belegquelle der Zahlen ist getauscht.
 
 - Die Rotation hängt an Fall 2 (siehe `todo.md`).
 - Browser, `gh`, Docker und Provider fehlen weiter in dieser Umgebung.
-
-## 0.0.13b — 2026-12-10 — Doku-Schnitt: eine Wahrheit je Thema
-
-**Der Anlass**
-
-Drei Dokumente beschrieben Zustände, die der Baum nicht mehr hatte: ein
-gelöschtes Modul als Bühnen-Ebene, einen Exit-Code als „nicht gemappt“, drei
-verschiedene Byte-Zahlen für dasselbe Bundle, eine Testsumme aus der Zeit vor
-PR #97. Wer zwei Fassungen einer Zahl pflegt, hat zwei Wahrheiten — und eine
-davon ist falsch.
-
-**Was falsch war, mit Beleg**
-
-| Behauptung | Beleg | Befund |
-|---|---|---|
-| `provider_unavailable` ist nicht gemappt und fällt auf 99 (`docs/ARCHITEKTUR.md` §6.1) | `factory/lib/job-exit.mjs:33`, `factory/lib/llm/status.mjs:65` | falsch: Code **90**; auch 89, 91 und 92 fehlten in der Tabelle |
-| Die Bühne hängt `studio.js` und `.studio-room` vor die SVG (`docs/SYSTEMBESCHREIBUNG.md`) | `factory/ui/studio.js` existiert nicht | falsch: der Vanilla-Leitstand ist gelöscht |
-| `npm run test:models:ui` prüft das Pool-Label (`docs/weights.md`, zwei Stellen) | `package.json` | Skript existiert nicht; richtig ist `test:pool-ui` |
-| Das Typografie-Gewicht gehört `theme.css` (`docs/weights.md`) | `factory/ui/theme.css` fehlt | falsch: `theme-base.css`, dort 11-mal `--fw-1` |
-| `promptPlan` ist nicht im Rollenaufbau (`docs/weights.md`) | `planSystemPrompt` in `factory/lib/weighting.mjs`, `orchestrator.mjs:643` | falsch: seit PR #26 verdrahtet |
-| Bundle 594,04 kB, 682,85 kB und ein CSV-Wert | `docs/metrics/factory-metrics.csv` | drei Zahlen, ein Besitzer: die CSV |
-| Gate 534/534 bei 81 s je Lauf (`docs/SYSTEMBESCHREIBUNG.md`, CHANGELOG `0.0.13`) | `npm test` am 10.12.2026 | 548/548 in unter einer Minute; der alte Wert ist der Stand vor PR #97 |
-| `release 0/20` und `releaseApi 0/18` fallen aus (`docs/ARCHITEKTUR.md` §8) | `npm run test:deep` am 10.12.2026 | 19/20 und 9/12; nur `gh` und Chromium fehlen |
-| `GET /api/missions/<unbekannt>` liefert 500 (`todo.md`) | `factory/lib/mission/report.mjs:16`, `factory/server/routes/flow.mjs:332` | falsch: Null-Check ist da, die Route wirft `not_found` |
-| Zwölf GET-Routen antworten ohne Token (`todo.md`) | `factory/server.mjs:60-62`, `node factory/test/auth-routes.mjs` | falsch: 18/18 grün, frei bleiben nur Health und OAuth-Callback |
-| `safeEnv` ist eine Blacklist (`todo.md`) | `factory/lib/factory-tool.mjs:126` | falsch: `SAFE_ENV_NAMES` ist eine Whitelist |
-| Patch-Journal ohne Lock, ohne Ist-Hash, ohne Zwei-Prozess-Test (`todo.md`) | `factory/lib/patcher/journal.mjs:24`, `node factory/test/patch-crash.mjs` | 5/5 grün: Lock mit Stale-Übernahme, Hash-Vergleich, SIGKILL im Kindprozess |
-| `package.json` und Lockfile tragen `0.0.10` (`todo.md`) | `package.json`, `package-lock.json` | falsch: `0.0.13`; das Lockfile hing auf `0.0.12` und ist jetzt nachgezogen |
-
-**Was jetzt im Baum liegt**
-
-- `docs/ARCHITEKTUR.md`: Exit-Tabelle vollständig (3, 89 bis 99) mit Quelle je
-  Code; Stand-Zeile auf `main` @ `0.0.13`; Bundle-Bytes raus (die CSV ist
-  Besitzer); Gate-Zahlen der Kerntests raus (die Registry ist Besitzer); der
-  Baseline-Absatz trägt jetzt „rot am 10.12.2026“ statt einer Zusage.
-- `docs/SYSTEMBESCHREIBUNG.md`: Raum-Absatz auf `RoomStage.jsx` und `assets.js`
-  umgestellt; Zeitbudget ohne fremde Testsumme; Audit-Verweis als Beleg mit
-  Datum statt als Pflichtwahrheit.
-- `docs/weights.md`: falsche Skripte und Dateien korrigiert, Stand datiert,
-  fremder Messstand und Audit-Note entfernt.
-- `docs/ROADMAP.md`: Etappen am Ist-Stand (E0 abgenommen, E1 mit den echten
-  roten Punkten), Version `0.0.13b` in Historie und Suffixliste.
-- `docs/DOKU.md`: Audit-Überlauf als historischer Beleg, zwei neue Regeln
-  („Audit ist Beleg“, „Zahlen haben einen Besitzer“); der Einzelverweis auf
-  eine Audit-Datei ist entfernt, weil er den Audit-Schnitt nicht überlebt
-  hätte.
-- `todo.md`: nur offene Punkte, jeder mit Belegstelle; die widerlegten
-  P0-Punkte sind raus, doppelte Einträge (Docker-E2E, `test:assets`)
-  zusammengeführt.
-- `package-lock.json`: Version auf `0.0.13` wie `package.json`.
-
-**Geprüft**
-
-- `npm test`: 548 von 548 grün, Exit 0, `time=31.6s`.
-- `npm run test:docs`: Exit 0 (142 Module, 26 UI-Module, 8 Einstiege, 57
-  Anker, Doku-Kanon grün).
-- `npm run test:deep`: Exit 1 — 2053 erwartet, 1971 PASS, 20 FAIL, 62 nicht
-  gelaufen. Die FAILs stehen namentlich in `todo.md`.
-- `node factory/test/auth-routes.mjs`: 18/18, Exit 0.
-  `node factory/test/patch-crash.mjs`: 5/5, Exit 0.
-- `git status --porcelain` vor dem Commit leer.
-
-**Was offen bleibt**
-
-- `prompt.baseline_sha256` ist rot: 39 Rollen gegen eine Baseline aus 28.
-- Der Testzahlen-Block oben kommt aus `docs/audits/testkette/metrics.json` und
-  steht dort auf dem Tiefenstand vom 07.12.2026. Er ist nicht der Gate-Stand,
-  sondern der native Tiefenstand, und wird mit `npm run docs:metrics` erneuert.
-- Docker, `gh` und Chromium fehlen in dieser Umgebung; Container-, Release- und
-  Browserfälle sind `UNVERIFIED`.
-
-**Geschnitten**
-
-`CHANGELOG.md` wäre mit diesem Eintrag über 300 Zeilen gewachsen; `0.0.12` ist
-unverändert nach [`docs/changelog/ARCHIV.md`](docs/changelog/ARCHIV.md)
-gewandert.
