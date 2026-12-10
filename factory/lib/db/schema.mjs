@@ -831,6 +831,38 @@ db.exec(`
   );
   CREATE UNIQUE INDEX IF NOT EXISTS identity_lines_dedupe ON identity_lines(dedupe_key);
   CREATE INDEX IF NOT EXISTS identity_lines_role ON identity_lines(role, kind, created_at);
+  -- Persona-Schicht ueber Projektrollen. Die Persona ist die erzaehlte
+  -- Identitaet; die Rolle bleibt das Rollenprofil. Die blosse Existenz einer
+  -- Persona vergibt keine Arbeit: Arbeit braucht eine Zeile in
+  -- persona_work_permits und eine Agentenbindung.
+  CREATE TABLE IF NOT EXISTS personas (
+    id TEXT PRIMARY KEY,
+    role TEXT NOT NULL,
+    name TEXT NOT NULL,
+    asset_id TEXT NOT NULL,
+    accent TEXT NOT NULL DEFAULT '',
+    active INTEGER NOT NULL DEFAULT 1,
+    agent_id TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS personas_asset ON personas(asset_id);
+  CREATE INDEX IF NOT EXISTS personas_role ON personas(role, active);
+  CREATE UNIQUE INDEX IF NOT EXISTS personas_agent ON personas(agent_id) WHERE agent_id IS NOT NULL;
+  -- Die Arbeitserlaubnis ist ein eigener, widerrufbarer Datensatz. Ein Cast-
+  -- Eintrag oder ein Asset ist keine Erlaubnis; ohne diese Zeile bleibt die
+  -- Persona auf der Bank.
+  CREATE TABLE IF NOT EXISTS persona_work_permits (
+    persona_id TEXT NOT NULL,
+    role TEXT NOT NULL,
+    granted_by TEXT NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    granted_at TEXT NOT NULL,
+    revoked_at TEXT,
+    expires_at TEXT,
+    PRIMARY KEY (persona_id, role)
+  );
+  CREATE INDEX IF NOT EXISTS persona_work_permits_live ON persona_work_permits(revoked_at, expires_at);
       -- Gilden-Identitaeten: eine Zeile pro Modell/Provider-Kombination. XP und
   -- Router-Score werden NICHT hier dupliziert; sie bleiben aus
   -- progression_ledger/model_scores ableitbar. active archiviert entfernte
@@ -965,6 +997,27 @@ db.exec(`
     PRIMARY KEY (role, question_key)
   );
   CREATE INDEX IF NOT EXISTS agent_rivalry_bias_role ON agent_rivalry_bias(role, open);
+
+  -- Kein Orphan-Skill: ein Skill ohne Agent ist kein Lernen, sondern eine
+  -- Zeile ohne Besitzer. Der Guard sitzt in der DB, damit auch ein direkter
+  -- Insert ihn nicht umgehen kann. Beim Entfernen eines Agenten gehen seine
+  -- Lernartefakte mit; die Persona bleibt, verliert aber die Bindung.
+  CREATE TRIGGER IF NOT EXISTS agent_skills_require_agent
+  BEFORE INSERT ON agent_skills
+  FOR EACH ROW
+  WHEN NOT EXISTS (SELECT 1 FROM agents WHERE id = NEW.agent_id)
+  BEGIN
+    SELECT RAISE(ABORT, 'agent_skills: agent_id unbekannt');
+  END;
+  CREATE TRIGGER IF NOT EXISTS agents_delete_skills
+  AFTER DELETE ON agents
+  FOR EACH ROW
+  BEGIN
+    DELETE FROM agent_skills WHERE agent_id = OLD.id;
+    DELETE FROM skill_impulses WHERE agent_id = OLD.id;
+    UPDATE personas SET agent_id = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
+     WHERE agent_id = OLD.id;
+  END;
 `)
 
 // Ein Release ist pro Scope eindeutig. Neue Datenbanken haben das UNIQUE schon in

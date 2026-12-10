@@ -18,6 +18,22 @@ import { emitEvent } from './events/emit.mjs'
 export const POOL_CAP = 100
 export const IDENTITY_KINDS = Object.freeze(['status', 'idle', 'stage'])
 
+// P9: Die Cast-Persona. Genau eine Figur in dieser Runde; die Liste ist die
+// Code-Wahrheit und wird beim Identitaets-Seed idempotent in `personas`
+// gespiegelt. Hier wird keine Arbeitserlaubnis vergeben: die Persona existiert
+// durch den Cast, arbeiten darf sie erst mit einer Zeile in
+// persona_work_permits und einer Agentenbindung.
+export const CAST_PERSONAS = Object.freeze([
+  Object.freeze({
+    id: 'shinon',
+    role: 'orchestrator',
+    name: 'Shinon',
+    assetId: 'shinon',
+    accent: '#6ef7c8',
+    perspective: 'Die Orchestratorin',
+  }),
+])
+
 const SEED_CSV = path.join(FACTORY_DIR, 'identities.csv')
 // Der Export gehoert neben die Datenbank, nicht in den Quellbaum: Tests mit
 // eigenem FACTORY_DATA_DIR schreiben damit nicht in die echte Datenablage.
@@ -301,6 +317,10 @@ function identityRow(row) {
   return {
     role: row.role,
     name: row.name,
+    // Die Rollen-Identitaet bleibt der bestehende Name (Kuro). Die Persona
+    // liegt als Schicht darueber und traegt den Cast-Namen (Shinon); beide
+    // werden getrennt gelesen, damit ein Cast nicht still den Chat umbenennt.
+    persona: personaRow(get('SELECT * FROM personas WHERE role = ? ORDER BY id LIMIT 1', row.role)),
     tone: row.tone,
     toneLabel: toneKey(row.tone),
     idleLine: row.idle_line,
@@ -320,6 +340,242 @@ export function identitiesList() {
 export function identityFor(role) {
   ensureIdentityTables()
   return identityRow(get('SELECT * FROM agent_identities WHERE role = ?', String(role || '')))
+}
+
+// --- Persona-Schicht (P9) --------------------------------------------------
+
+function personaError(code, message, feld = '') {
+  const error = new Error(message)
+  error.code = code
+  if (feld) error.feld = feld
+  return error
+}
+
+function personaRow(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    role: row.role,
+    name: row.name,
+    assetId: row.asset_id,
+    accent: row.accent,
+    active: Number(row.active) === 1,
+    agentId: row.agent_id || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function workPermitRow(row) {
+  if (!row) return null
+  return {
+    personaId: row.persona_id,
+    role: row.role,
+    grantedBy: row.granted_by,
+    reason: row.reason,
+    grantedAt: row.granted_at,
+    revokedAt: row.revoked_at || null,
+    expiresAt: row.expires_at || null,
+  }
+}
+
+export function personasList() {
+  return all('SELECT * FROM personas ORDER BY id').map(personaRow)
+}
+
+export function personaById(id) {
+  return personaRow(get('SELECT * FROM personas WHERE id = ?', String(id || '')))
+}
+
+export function personasForRole(role) {
+  return all('SELECT * FROM personas WHERE role = ? ORDER BY id', String(role || '')).map(personaRow)
+}
+
+// Idempotent und ohne Erlaubnis: der Seed legt die Figur an, nicht ihren
+// Arbeitsplatz. Eine bestehende Agentenbindung wird nicht ueberschrieben.
+export function seedPersonas() {
+  const at = nowIso()
+  tx(() => {
+    for (const persona of CAST_PERSONAS) {
+      run(
+        `INSERT INTO personas(id, role, name, asset_id, accent, active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           role = excluded.role,
+           name = excluded.name,
+           asset_id = excluded.asset_id,
+           accent = excluded.accent,
+           updated_at = excluded.updated_at
+         WHERE personas.role <> excluded.role
+            OR personas.name <> excluded.name
+            OR personas.asset_id <> excluded.asset_id
+            OR personas.accent <> excluded.accent`,
+        persona.id, persona.role, persona.name, persona.assetId, persona.accent, at, at,
+      )
+    }
+  })
+  return personasList()
+}
+
+// Die Erlaubnis ist bewusst ein eigener Datensatz. `grantedBy` ist Pflicht:
+// ein Cast-Asset kann sich nicht selbst freigeben.
+export function grantPersonaWorkPermit({ personaId, role = null, grantedBy, reason = '', expiresAt = null } = {}) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  const targetRole = cleanText(role || persona.role)
+  if (targetRole !== persona.role) {
+    throw personaError('persona_role_mismatch', `Persona ${persona.id} ist an Rolle ${persona.role} gebunden, nicht an ${targetRole}`, 'role')
+  }
+  const by = cleanText(grantedBy)
+  if (!by) throw personaError('permit_grantor_required', 'Arbeitserlaubnis braucht einen Freigeber', 'grantedBy')
+  run(
+    `INSERT INTO persona_work_permits(persona_id, role, granted_by, reason, granted_at, revoked_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, NULL, ?)
+     ON CONFLICT(persona_id, role) DO UPDATE SET
+       granted_by = excluded.granted_by,
+       reason = excluded.reason,
+       granted_at = excluded.granted_at,
+       revoked_at = NULL,
+       expires_at = excluded.expires_at`,
+    persona.id, targetRole, by, cleanText(reason), nowIso(), expiresAt ? cleanText(expiresAt) : null,
+  )
+  return workPermitFor(persona.id, targetRole)
+}
+
+export function revokePersonaWorkPermit(personaId, role = null) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  const targetRole = cleanText(role || persona.role)
+  const current = get(
+    'SELECT * FROM persona_work_permits WHERE persona_id = ? AND role = ?',
+    persona.id, targetRole,
+  )
+  if (!current) return { changed: false, reason: 'unknown_permit', permit: null }
+  if (current.revoked_at) return { changed: false, reason: 'already_revoked', permit: workPermitRow(current) }
+  run('UPDATE persona_work_permits SET revoked_at = ? WHERE persona_id = ? AND role = ?', nowIso(), persona.id, targetRole)
+  return {
+    changed: true,
+    reason: 'revoked',
+    permit: workPermitRow(get('SELECT * FROM persona_work_permits WHERE persona_id = ? AND role = ?', persona.id, targetRole)),
+  }
+}
+
+export function workPermitFor(personaId, role = null) {
+  const persona = personaById(personaId)
+  if (!persona) return { allowed: false, reason: 'unknown_persona', permit: null }
+  const targetRole = cleanText(role || persona.role)
+  const permit = workPermitRow(get(
+    'SELECT * FROM persona_work_permits WHERE persona_id = ? AND role = ?',
+    persona.id, targetRole,
+  ))
+  if (!permit) return { allowed: false, reason: 'no_permit', permit: null }
+  if (permit.revokedAt) return { allowed: false, reason: 'revoked', permit }
+  if (permit.expiresAt) {
+    const expires = Date.parse(permit.expiresAt)
+    if (!Number.isFinite(expires) || expires <= Date.now()) {
+      return { allowed: false, reason: 'expired', permit }
+    }
+  }
+  return { allowed: true, reason: 'granted', permit }
+}
+
+// Diese Funktion ist der Pfad, den jede spaetere Zuweisung rufen muss. Sie
+// prueft Persona, Aktivierung, Rollenbindung und die explizite Erlaubnis.
+export function canPersonaWork(personaId, role = null) {
+  const persona = personaById(personaId)
+  if (!persona) return { allowed: false, reason: 'unknown_persona', persona: null }
+  if (!persona.active) return { allowed: false, reason: 'inactive_persona', persona }
+  if (role && cleanText(role) !== persona.role) {
+    return { allowed: false, reason: 'role_mismatch', persona }
+  }
+  return { ...workPermitFor(persona.id, persona.role), persona }
+}
+
+export function assertPersonaCanWork(personaId, role = null) {
+  const result = canPersonaWork(personaId, role)
+  if (!result.allowed) {
+    throw personaError(
+      'persona_work_denied',
+      `Persona ${personaId} darf nicht arbeiten: ${result.reason}`,
+      'workPermit',
+    )
+  }
+  return result
+}
+
+// Die Bindung ist der einzige Weg von einer Persona zu einem Runtime-Agenten.
+// Ohne Erlaubnis gibt es keine Bindung; ohne Agenten gibt es kein Lernen.
+export function bindPersonaAgent(personaId, agentId) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  assertPersonaCanWork(persona.id, persona.role)
+  const agent = get('SELECT id, role FROM agents WHERE id = ?', cleanText(agentId))
+  if (!agent) throw personaError('persona_agent_unknown', `Agent unbekannt: ${agentId}`, 'agentId')
+  if (agent.role !== persona.role) {
+    throw personaError('persona_agent_role_mismatch', `Agent ${agent.id} hat Rolle ${agent.role}, Persona braucht ${persona.role}`, 'agentId')
+  }
+  const other = get('SELECT id FROM personas WHERE agent_id = ? AND id <> ?', agent.id, persona.id)
+  if (other) throw personaError('persona_agent_already_bound', `Agent ${agent.id} ist bereits an ${other.id} gebunden`, 'agentId')
+  if (persona.agentId && persona.agentId !== agent.id) {
+    throw personaError('persona_already_bound', `Persona ${persona.id} ist bereits an ${persona.agentId} gebunden`, 'agentId')
+  }
+  run('UPDATE personas SET agent_id = ?, updated_at = ? WHERE id = ?', agent.id, nowIso(), persona.id)
+  return personaById(persona.id)
+}
+
+export function unbindPersonaAgent(personaId) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  run('UPDATE personas SET agent_id = NULL, updated_at = ? WHERE id = ?', nowIso(), persona.id)
+  return personaById(persona.id)
+}
+
+// Lernen bleibt am Agenten und damit an genau einer Persona. Kein Rollen-
+// Query, kein gemeinsamer Skill-Pool: zwei Personas mit zwei Agenten sehen
+// jeweils nur ihre eigenen Zeilen.
+export function personaLearningScope(personaId) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  const agentId = persona.agentId
+  const rows = agentId
+    ? all(
+      `SELECT id, agent_id, skill_key, name, level, xp, slot_index
+         FROM agent_skills WHERE agent_id = ? ORDER BY slot_index ASC, created_at ASC`,
+      agentId,
+    )
+    : []
+  return {
+    personaId: persona.id,
+    role: persona.role,
+    agentId,
+    skills: rows.map((row) => ({
+      id: row.id,
+      agentId: row.agent_id,
+      skillKey: row.skill_key,
+      name: row.name,
+      level: Number(row.level) || 0,
+      xp: Number(row.xp) || 0,
+      slot: Number(row.slot_index) || 0,
+    })),
+    isolated: Boolean(agentId) && rows.every((row) => row.agent_id === agentId),
+  }
+}
+
+// Ein Skill darf nur der Persona zugerechnet werden, deren Agent ihn besitzt.
+// Das ist die Schreibgrenze gegen fremde Lernstände.
+export function assertPersonaSkillOwner(personaId, skillId) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  const skill = get('SELECT id, agent_id FROM agent_skills WHERE id = ?', cleanText(skillId))
+  if (!skill) throw personaError('persona_skill_unknown', `Skill unbekannt: ${skillId}`, 'skillId')
+  if (!persona.agentId || skill.agent_id !== persona.agentId) {
+    throw personaError(
+      'persona_skill_scope',
+      `Skill ${skill.id} gehoert Agent ${skill.agent_id}, Persona ${persona.id} ist an ${persona.agentId || 'keinen Agenten'} gebunden`,
+      'skillId',
+    )
+  }
+  return true
 }
 
 export function identityPool(role) {
@@ -354,6 +610,7 @@ function upsertIdentity(entry) {
 
 export function seedIdentities({ force = false } = {}) {
   ensureIdentityTables()
+  seedPersonas()
   const existing = get('SELECT COUNT(*) AS n FROM agent_identities')?.n || 0
   if (existing > 0 && !force) return identitiesList()
   const fromCsv = readIdentityCsv()

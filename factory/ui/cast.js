@@ -30,6 +30,30 @@ export const CORE = Object.freeze([
   { id: 'jenova', role: 'crosscheck', name: 'Jenova', accent: '#78c8ff', perspective: 'Die Zeugin mit zwei Blicken' },
 ])
 
+// P9: Avatar-Persona. Nur eine Figur traegt Zustandsbilder; alle anderen
+// Rollen bleiben beim Portraet. Der Name kommt aus CORE, nicht aus einer
+// zweiten Tabelle im Browser. `legacy-shinon` zeigt dieselbe Figur, weil das
+// die Rolle des bestehenden Legacy-Agenten ist.
+const CORE_BY_ID = new Map(CORE.map((entry) => [entry.id, entry]))
+function avatarPersona(role, coreId) {
+  const entry = CORE_BY_ID.get(coreId)
+  return Object.freeze({
+    id: entry.id,
+    role,
+    name: entry.name,
+    accent: entry.accent,
+    perspective: entry.perspective,
+  })
+}
+export const AVATAR_PERSONAS = Object.freeze({
+  orchestrator: avatarPersona('orchestrator', 'shinon'),
+  'legacy-shinon': avatarPersona('legacy-shinon', 'shinon'),
+})
+
+export function avatarPersonaFor(role) {
+  return AVATAR_PERSONAS[String(role || '')] || null
+}
+
 // Rollen mit eigenem Portraet. Der Schluessel ist die Job-Rolle, der Wert die
 // Pool-ID. Jede aktive Rolle aus factory/jobs/*.json steht hier; `runner` ist
 // der Reserveplatz fuer volle Boards.
