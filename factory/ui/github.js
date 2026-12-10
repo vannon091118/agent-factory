@@ -263,6 +263,7 @@ function paintOverview(container, data) {
 
 const RUN_STATE_LABELS = {
   planned: 'Geplant', approved: 'Freigegeben', needs_review: 'Prüfung nötig',
+  needs_approval: 'Force-Freigabe nötig',
   blocked: 'Blockiert', running: 'Läuft', complete: 'Fertig', partial: 'Teilweise', skipped: 'Übersprungen',
 }
 
@@ -272,7 +273,7 @@ function runStateLabel(state) {
 
 function planState(state) {
   if (state === 'approved') return 'is-ready'
-  if (state === 'needs_review' || state === 'planned') return 'is-warn'
+  if (state === 'needs_review' || state === 'planned' || state === 'needs_approval') return 'is-warn'
   if (state === 'blocked' || state === 'partial') return 'is-danger'
   if (state === 'complete' || state === 'running') return 'is-live'
   return 'is-muted'

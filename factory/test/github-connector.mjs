@@ -237,6 +237,59 @@ try { await integration.startIntegrationRun(run.id, { fetchImpl: pullFetch }) } 
 ok('qa.trust_gate', trustError === 'github_trust_required' && run.state === 'planned', `code=${trustError}, state=${run.state}`)
 integration.trustRepo(repo.id, true)
 ok('qa.trust_persisted', integration.repoTrust(repo.id) === true)
+
+// --- 3c. Force-Push nur mit namentlicher Zustimmung -----------------------
+// Ein vorhandener Integrations-Ref auf dem Remote wird beim naechsten Lauf
+// ueberschrieben. Das ist Force und braucht eine Zustimmung, die genau diesen
+// Ref nennt. Ohne sie: kein Worktree, kein Push, Zustand `needs_approval`.
+await git(['push', '-q', 'origin', 'main:refs/heads/factory/integration/feature/clean'], work)
+// `git rebase` schreibt Commits; der Klon braucht eine Identitaet, die nicht
+// von der Konfiguration des Testrechners abhaengt.
+await git(['config', 'user.email', 'test@example.invalid'], repaired.local_path)
+await git(['config', 'user.name', 'Test'], repaired.local_path)
+const remoteRefs = async () => {
+  const { stdout } = await git(['ls-remote', '--heads', 'origin', 'refs/heads/factory/integration/*'], repaired.local_path)
+  return Object.fromEntries(String(stdout).trim().split('\n').filter(Boolean).map((line) => {
+    const [hash, ref] = line.split('\t')
+    return [ref.replace('refs/heads/', ''), hash]
+  }))
+}
+const beforeForce = await remoteRefs()
+let forceError = null
+const forceRun = await integration.createIntegrationRun(repo.id, { fetchImpl: pullFetch })
+try {
+  await integration.startIntegrationRun(forceRun.id, {
+    fetchImpl: pullFetch,
+    reviewFn: async () => ({ approved: true, reason: 'Testfreigabe' }),
+  })
+} catch (error) { forceError = error }
+const blockedRun = integration.getIntegrationRun(forceRun.id)
+const afterBlocked = await remoteRefs()
+ok('qa.force_requires_named_approval',
+  forceError?.code === 'github_force_approval_required' && blockedRun.state === 'needs_approval' &&
+  /origin\/factory\/integration\/feature\/clean/.test(String(forceError.message)) &&
+  blockedRun.branches.every((row) => ['planned', 'needs_team', 'needs_review', 'skipped'].includes(row.state)) &&
+  JSON.stringify(beforeForce) === JSON.stringify(afterBlocked),
+  JSON.stringify({ code: forceError?.code, state: blockedRun.state, message: forceError?.message, untouched: JSON.stringify(beforeForce) === JSON.stringify(afterBlocked) }))
+let approvedRun = blockedRun
+for (const ref of blockedRun.review?.needsApproval || []) {
+  approvedRun = integration.approveForcePush(forceRun.id, { branch: ref, approvedBy: 'operator-test' })
+}
+ok('qa.force_approval_stored',
+  approvedRun.state === 'approved' &&
+  (blockedRun.review?.needsApproval || []).length === 1 &&
+  approvedRun.review.forcePush.includes('factory/integration/feature/clean') &&
+  approvedRun.review.forcePushBy === 'operator-test',
+  JSON.stringify({ state: approvedRun.state, forcePush: approvedRun.review?.forcePush }))
+let foreignApproval = ''
+try { integration.approveForcePush(forceRun.id, { branch: 'factory/integration/fremd' }) } catch (error) { foreignApproval = error.code }
+ok('qa.force_approval_bounded', foreignApproval === 'bad_request', `code=${foreignApproval}`)
+const forced = await integration.startIntegrationRun(forceRun.id, { fetchImpl: pullFetch })
+const afterForce = await remoteRefs()
+ok('qa.force_push_runs_after_approval',
+  forced.state === 'partial' && forced.branches.find((row) => row.branch === 'feature/clean')?.state === 'complete' &&
+  afterForce['factory/integration/feature/clean'] !== beforeForce['factory/integration/feature/clean'],
+  JSON.stringify({ state: forced.state, vorher: beforeForce['factory/integration/feature/clean'], nachher: afterForce['factory/integration/feature/clean'] }))
 let reviewedPlan = null
 let reviewError = ''
 try {
