@@ -12,6 +12,7 @@
     "test:compression": "node factory/test/context-compression.mjs",
     "test:legacy": "node factory/test/legacy-team.mjs",
     "test:l4": "node factory/test/l4-selectors.mjs && node factory/test/ui-modules.mjs && node factory/test/panel-logic.mjs",
+    "test:forum": "node factory/test/forum-posts.mjs",
     "daemon": "node factory/server.mjs",
     "mcp": "node factory/mcp.mjs",
     "pretest": "npm run test:docs",

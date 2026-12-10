@@ -4,6 +4,7 @@
 import { all, get, run, tx } from './db.mjs'
 import { nowIso } from './store.mjs'
 import { buildSkillPoolView, recentSkillActivations, recentSkillImpulses, syncSkillImpulses } from './skills.mjs'
+import { emitEvent } from './events/emit.mjs'
 
 export const XP_RULES = Object.freeze({
   job_success: Object.freeze({ xp: 25, label: 'Auftrag sauber abgeschlossen' }),
@@ -115,6 +116,59 @@ function buildEventLookup() {
     }
   }
   return { jobEndSeq, missionStageSeq, boardAnswerSeq }
+}
+
+// Ein Stufen-Aufstieg ist ein Fakt, kein UI-Effekt. Er wird dort geschrieben,
+// wo die XP gebucht werden: an der Ledger-Zeile, die die Schwelle reisst. Der
+// Zeitstempel ist die Zeit dieser Zeile, der Schluessel macht den Sync
+// idempotent. Ohne Agenten-Zeile gibt es keinen Aufstieg und kein Ereignis.
+function publishLevelUps() {
+  const rows = all(
+    'SELECT id, source_key, agent_id, role, xp_delta, created_at FROM progression_ledger ORDER BY created_at ASC, id ASC',
+  )
+  if (!rows.length) return 0
+  const totalJobs = Number(get("SELECT COUNT(*) AS n FROM jobs WHERE COALESCE(job_kind, 'work') != 'skill_outjob' AND state IN ('complete', 'failed', 'cancelled', 'blocked')")?.n || 0)
+  const xpByRole = new Map()
+  for (const row of rows) {
+    xpByRole.set(row.role, (xpByRole.get(row.role) || 0) + Number(row.xp_delta || 0))
+  }
+  const positive = [...xpByRole.values()].filter((value) => value > 0).sort((a, b) => a - b)
+  const medianRoleXp = positive.length ? positive[Math.floor(positive.length / 2)] : 0
+  const thresholds = calibrateLevelThresholds({ sampleJobs: totalJobs, medianRoleXp }).thresholds
+  const agents = all('SELECT id, role FROM agents ORDER BY created_at ASC, rowid ASC')
+  let written = 0
+  for (const agent of agents) {
+    // Dieselbe Rechnung wie die Snapshot-Sicht: eigene Zeilen plus die
+    // rollenweiten Buchungen ohne agent_id.
+    const series = rows
+      .filter((row) => row.agent_id === agent.id || (!row.agent_id && row.role === agent.role))
+      .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)) || a.id - b.id)
+    let xp = 0
+    let level = 1
+    for (const entry of series) {
+      xp += Number(entry.xp_delta || 0)
+      const reached = levelForXp(xp, thresholds).level
+      while (level < reached) {
+        level += 1
+        const key = `evt:progression.level_up:${agent.id}:${level}`
+        if (get('SELECT seq FROM events WHERE dedupe_key = ? LIMIT 1', key)) continue
+        emitEvent('progression.level_up', {
+          agentId: agent.id,
+          role: agent.role,
+          level,
+          xp,
+          sourceKey: entry.source_key,
+          ledgerId: entry.id,
+        }, {
+          at: entry.created_at,
+          dedupeKey: key,
+          correlationId: `agent:${agent.id}`,
+        })
+        written += 1
+      }
+    }
+  }
+  return written
 }
 
 export function syncProgression() {
@@ -282,8 +336,9 @@ export function syncProgression() {
     }
   })
 
+  const levelUps = publishLevelUps()
   const skillSync = syncSkillImpulses({ jobs, stages, endEvents: jobEndSeq })
-  return { inserted, skillImpulsesInserted: skillSync.inserted, skillTelemetryInserted: skillSync.telemetryInserted, skillImpulses: skillSync.impulses }
+  return { inserted, levelUps, skillImpulsesInserted: skillSync.inserted, skillTelemetryInserted: skillSync.telemetryInserted, skillImpulses: skillSync.impulses }
 }
 
 function summarizeEntries(entries, thresholds) {

@@ -152,6 +152,8 @@ export const EXPECTED = {
   editApproval: 9,
   exitCodes: 14,
   statusTable: 22,
+  // Forum-Chronik: Ereignis zu Post, genau einmal, Figur und Lesepfad.
+  forum: 13,
 }
 
 // Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
@@ -178,7 +180,7 @@ export const EXPECTED = {
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 18, deep: 84, nativeSum: 2059 }
+export const REGISTRY_MIN = { gate: 19, deep: 84, nativeSum: 2072 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -463,6 +465,9 @@ export const NATIVE_SUITES = [
   // Eine Zahl, eine Bedeutung: die Exit-Code-Zuordnung inklusive Crash-Recovery.
   { key: 'exitCodes', script: 'exit-codes.mjs', expected: EXPECTED.exitCodes, timeoutMs: 60000, estMs: 31 },
   { key: 'statusTable', script: 'status-table.mjs', expected: EXPECTED.statusTable, timeoutMs: 60000, estMs: 40 },
+  // Forum-Chronik: je Ereignis hoechstens ein Post, ohne Ereignis keiner,
+  // Reihenfolge, Figur, Paging und der eine Schreibpfad. Kein Netz, kein LLM.
+  { key: 'forum', script: 'forum-posts.mjs', expected: EXPECTED.forum, timeoutMs: 60000, estMs: 300, gate: true },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
