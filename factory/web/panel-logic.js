@@ -84,3 +84,51 @@ export function truncationLabel(expanded, total) {
   if (!expanded) return `Alle anzeigen · ${total}`
   return 'Weniger anzeigen'
 }
+
+// Risikokennzahlen als Text. Eine fehlende Zahl ist keine Null: bei zu kleiner
+// Stichprobe steht die Zahl der Messungen gegen die Mindestmenge da, und der
+// Prozentwert erscheint gar nicht. Prozente sind ganzzahlig, damit keine
+// Nachkommastelle eine Genauigkeit vortaeuscht, die die Stichprobe nicht hat.
+const WILSON_EMPTY = 'keine abgeschlossenen oder fehlgeschlagenen Jobs'
+
+function percentLabel(value) {
+  // `Number(null)` ist 0. Ein fehlender Wert darf deshalb niemals als Messwert
+  // durchrutschen; nur echte Zahlen ergeben einen Prozenttext.
+  if (value === null || value === undefined || value === '') return null
+  const number = Number(value)
+  return Number.isFinite(number) ? `${Math.round(number * 100)} %` : null
+}
+
+export function formatRisk(risk) {
+  if (!risk || typeof risk !== 'object') {
+    return {
+      text: 'Risiko nicht gemessen',
+      title: 'Der Snapshot liefert für diese Identität keine Risikowerte.',
+      measured: false,
+      cvar: null,
+      wilsonLower: null,
+      samples: 0,
+    }
+  }
+  // Fallback 36: der gemessene Mindestwert aus `analytics/risk.mjs`. Ein alter
+  // Snapshot ohne das Feld soll nicht ploetzlich eine kleinere Schwelle zeigen.
+  const minSamples = Math.max(1, Number(risk.cvarMinSamples) || 36)
+  const samples = Math.max(0, Number(risk.cvarSamples) || 0)
+  const cvar = percentLabel(risk.cvar)
+  const wilson = percentLabel(risk.wilsonLower)
+  const cvarText = cvar || `zu wenig Messungen (${samples}/${minSamples})`
+  const wilsonText = wilson || (String(risk.wilsonReason || '') === WILSON_EMPTY ? 'keine Jobs' : 'zu wenig Jobs')
+  const title = [
+    `CVaR (schlechtester Tail, ${Math.round(Number(risk.cvarAlpha || 0.1) * 100)} %): ${cvar || risk.cvarReason || 'zu wenig Messungen'}`,
+    `Wilson-Untergrenze: ${wilson || risk.wilsonReason || 'zu wenig Jobs'}`,
+    `Messungen: ${samples} (Mindestmenge ${minSamples})`,
+  ].join('\n')
+  return {
+    text: `CVaR ${cvarText} · Wilson ${wilsonText} · n ${samples}`,
+    title,
+    measured: Boolean(cvar || wilson),
+    cvar: risk.cvar,
+    wilsonLower: risk.wilsonLower,
+    samples,
+  }
+}

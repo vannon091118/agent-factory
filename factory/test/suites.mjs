@@ -133,6 +133,12 @@ export const EXPECTED = {
   // CVaR und Wilson aus echten Zeilen, Mindeststichprobe, Rangfolge liest die
   // Werte nicht in die gewichtete Summe.
   analyticsRisk: 17,
+  // Tail gegen Median ueber 40 gebuchte Zeilen durch den echten Pfad: CVaR
+  // deutlich unter dem Median, Wilson unter der rohen Quote, Tail gemischt.
+  analyticsTail: 10,
+  // Kalibrierwerkzeug: Mindestfallzahl, Verweigerung, Rueckgewinn eines
+  // bekannten rho, Override-Tabelle bleibt leer.
+  gammaCalibration: 11,
   // Kontextguete: Position, Formatflags, U-Kurve, echte Spalten, ehrliches null.
   contextGamma: 30,
   // P7: drei Autonomie-Stufen, Default 1, Outjob-Zaun, Fusion erst auf Stufe 3,
@@ -292,7 +298,10 @@ export const EXPECTED = {
 // `analyticsRisk` (17) und `contextGamma` (30) laufen im Gate. Gate 26 -> 29,
 // nativeSum 2274 -> 2343 (nachgerechnet ueber EXPECTED ohne docker und empty).
 // `deep` bleibt 86: kein neuer Nicht-Gate-Teil.
-export const REGISTRY_MIN = { gate: 29, deep: 86, nativeSum: 2343 }
+// 10.12.2026, Risiko sichtbar und Tail gemessen: `analyticsTail` (10) und
+// `gammaCalibration` (11) laufen im Gate. Gate 29 -> 31, nativeSum
+// 2343 -> 2364 (nachgerechnet ueber EXPECTED ohne docker und empty).
+export const REGISTRY_MIN = { gate: 31, deep: 86, nativeSum: 2364 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -422,6 +431,11 @@ export const NATIVE_SUITES = [
   { key: 'skillQuality', script: 'skill-quality.mjs', expected: EXPECTED.skillQuality, timeoutMs: 60000, estMs: 200, gate: true },
   // CVaR (Tail 0.10) und Wilson-Untergrenze: nur rechnen, nur lesen.
   { key: 'analyticsRisk', script: 'analytics-risk.mjs', expected: EXPECTED.analyticsRisk, timeoutMs: 60000, estMs: 200, gate: true },
+  // Tail-Beweis: CVaR gegen Median, Wilson gegen rohe Quote, gemischter Tail.
+  { key: 'analyticsTail', script: 'analytics-tail.mjs', expected: EXPECTED.analyticsTail, timeoutMs: 60000, estMs: 250, gate: true },
+  // Kalibrierwerkzeug fuer rho_max: misst, verweigert unter der Fallzahl,
+  // schreibt keine Overrides.
+  { key: 'gammaCalibration', script: 'gamma-calibration.mjs', expected: EXPECTED.gammaCalibration, timeoutMs: 60000, estMs: 300, gate: true },
   // Kontextguete Gamma: Abschnitte, Position, Formatflags, Spalten, Ablage.
   { key: 'contextGamma', script: 'context-gamma.mjs', expected: EXPECTED.contextGamma, timeoutMs: 60000, estMs: 250, gate: true },
   // P7: Autonomie in drei Stufen. Default 1 = manuell; Stufe 2 startet den

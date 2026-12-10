@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13g`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13h`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -12,15 +12,15 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 
 ## P0 — Gate und Integration
 
-- [ ] **Gamma-Kalibrierung je Provider fehlt.** `GAMMA_RHO_MAX = 0.03` ist eine
-  Setzung, `GAMMA_PROVIDER_RHO_MAX` ist leer. Beleg: `factory/lib/analytics/context-gamma.mjs`.
-  Abnahme: ein Lauf mit mindestens zwei Providern, der `rho_max` aus
-  gemessenen Prompt-Fällen schätzt; bis dahin bleibt die Tabelle leer.
-- [ ] **CVaR-Mindeststichprobe ist gesetzt, nicht gemessen.**
-  `CVAR_MIN_SAMPLES = 20` trennt „ein Job" von „einer Verteilung", ist aber
-  selbst keine Messung. Beleg: `factory/lib/analytics/risk.mjs`. Abnahme:
-  Verteilung der Tail-Streuung über echte Agentenläufe, daraus eine belegte
-  Untergrenze statt einer runden Zahl.
+- [ ] **Echte Provider-Kalibrierung fehlt weiter.** Das Werkzeug ist da
+  (`factory/tools/gamma-calibration.mjs`, Mindestfallzahl
+  `GAMMA_CALIBRATION_MIN_CASES = 30`), die Override-Tabelle
+  `GAMMA_PROVIDER_RHO_MAX` bleibt leer. Beleg für beides:
+  `factory/test/gamma-calibration.mjs`. Hier nicht möglich, weil ohne API-Key
+  kein echter Prompt-Fall durch einen Provider läuft: die Fabrik liefert nur
+  simulierte Jobs, und ein simulierter Fall ist keine Messung. Abnahme: je
+  Provider mindestens 30 gebuchte Fälle mit `context_atoms`, dann ein
+  Schätzwert mit Fallzahl und RMSE im Kommentar der Tabelle.
 
 - [ ] **Voller Tiefenlauf mit Provider, `gh` und Chromium fehlt.** Ohne diese
   drei ist der Tiefenlauf nicht vollständig; `test:deep` selbst endet am

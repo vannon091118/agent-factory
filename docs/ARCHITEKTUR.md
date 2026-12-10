@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 172 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 173 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -129,7 +129,7 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 172 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 173 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **32 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -163,7 +163,7 @@ geändert. Die Zeilenzahlen prüft `docs.sizes` gegen den Baum.
 | `factory/lib/guild/cast.mjs` | 318 | Rollenprofile, Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
 | `factory/lib/guild/lines.mjs` | 182 | Zeilenpool, CSV-Export, deterministische Kompression |
 | `factory/lib/guild/pool.mjs` | 255 | Sitzplan, dominante Rollen, `syncGuild` |
-| `factory/lib/guild/ranking.mjs` | 383 | Messwerte, Gewichte, Rangfolge, Teamwahl |
+| `factory/lib/guild/ranking.mjs` | 387 | Messwerte, Gewichte, Rangfolge, Teamwahl |
 | `factory/lib/guild/selection.mjs` | 91 | Auswahl je Rolle, Pin, Job-Bindung |
 | `factory/lib/guild/snapshot.mjs` | 314 | Projektion für UI/API, Team-Persistenz, `guildSnapshot` |
 | `factory/lib/guild/turn.mjs` | 68 | `recordGuildTurn` |

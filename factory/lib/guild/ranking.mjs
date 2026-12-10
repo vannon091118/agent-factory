@@ -2,7 +2,7 @@
 // Bloecke sind zeilengleich verschoben; nur Importe und Exportliste sind neu.
 
 import { all, get } from '../db.mjs'
-import { cvarLowerTail, wilsonLower } from '../analytics/risk.mjs'
+import { CVAR_MIN_SAMPLES, cvarLowerTail, wilsonLower } from '../analytics/risk.mjs'
 import { modelScores } from '../model-router.mjs'
 import { LEVEL_THRESHOLDS_BASE, levelForXp } from '../progression.mjs'
 import { TEAM_SIZE, parseJson } from './base.mjs'
@@ -27,8 +27,9 @@ function blankMetric() {
     // Wilson-Untergrenze der Erfolgsquote. Null plus Grund, solange die
     // Stichprobe fehlt. Beide Werte werden nur gelesen, nicht gewichtet.
     risk: {
-      cvar: null, cvarReason: 'keine Messläufe', cvarSamples: 0, cvarTail: 0, cvarAlpha: 0.10,
-      wilson: null, wilsonReason: 'keine abgeschlossenen oder fehlgeschlagenen Jobs',
+      cvar: null, cvarReason: 'keine Messläufe', cvarSamples: 0, cvarTail: 0,
+      cvarAlpha: 0.10, cvarMinSamples: CVAR_MIN_SAMPLES,
+      wilsonLower: null, wilsonReason: 'keine abgeschlossenen oder fehlgeschlagenen Jobs',
       wilsonSamples: 0, successRate: null,
     },
   }
@@ -166,7 +167,10 @@ function metricsForIdentities(rows = []) {
       cvarSamples: cvar.n,
       cvarTail: cvar.tail,
       cvarAlpha: cvar.alpha,
-      wilson: wilson.value,
+      // Die Mindeststichprobe steht in der Antwort, damit die Oberflaeche
+      // "n/20" schreiben kann, ohne die Zahl aus einem Grundtext zu raten.
+      cvarMinSamples: CVAR_MIN_SAMPLES,
+      wilsonLower: wilson.value,
       wilsonReason: wilson.reason,
       wilsonSamples: wilson.n,
       successRate: wilson.rate,

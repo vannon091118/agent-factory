@@ -5,6 +5,7 @@ import {
   bumpUnread,
   composeIntakeText,
   connectionLabel,
+  formatRisk,
   intakeActionHint,
   isNearBottom,
   matchesAllTokensLower,
@@ -55,5 +56,39 @@ check('conn.kurz', () => assert.equal(connectionLabel('live', { short: true }), 
 check('conn.lang', () => assert.equal(connectionLabel('live'), 'Verbunden'))
 check('conn.leer', () => assert.equal(connectionLabel('', { short: true }), 'rufe'))
 check('conn.unbekannt', () => assert.equal(connectionLabel('wartet'), 'wartet'))
+
+// Risiko in der Teamzeile: eine fehlende Zahl ist kein Messwert. Bei zu kleiner
+// Stichprobe steht die Menge gegen die Mindestmenge, niemals "0 %".
+check('risiko.zu_wenig', () => {
+  const risk = formatRisk({
+    cvar: null, cvarReason: 'n=5 < 36', cvarSamples: 5, cvarMinSamples: 36,
+    wilsonLower: null, wilsonReason: 'keine abgeschlossenen oder fehlgeschlagenen Jobs', wilsonSamples: 0,
+  })
+  assert.match(risk.text, /zu wenig Messungen \(5\/36\)/)
+  assert.doesNotMatch(risk.text, /0 %/)
+  assert.equal(risk.measured, false)
+})
+check('risiko.messwert', () => {
+  const risk = formatRisk({ cvar: 0.1543, cvarSamples: 24, cvarMinSamples: 36, cvarAlpha: 0.1, wilsonLower: 0.4902, wilsonReason: null, wilsonSamples: 10 })
+  assert.match(risk.text, /CVaR 15 %/)
+  assert.match(risk.text, /Wilson 49 %/)
+  assert.match(risk.text, /n 24/)
+})
+check('risiko.wilson_leer', () => {
+  const risk = formatRisk({ cvar: 0.2, cvarSamples: 21, cvarMinSamples: 36, wilsonLower: null, wilsonReason: 'keine abgeschlossenen oder fehlgeschlagenen Jobs', wilsonSamples: 0 })
+  assert.match(risk.text, /Wilson keine Jobs/)
+})
+check('risiko.ohne_wert', () => assert.equal(formatRisk(null).text, 'Risiko nicht gemessen'))
+check('risiko.keine_nachkommastellen', () => {
+  const texts = [
+    formatRisk({ cvar: null, cvarSamples: 5, cvarMinSamples: 20, wilsonLower: null }).text,
+    formatRisk({ cvar: 0.1543, cvarSamples: 24, cvarMinSamples: 36, wilsonLower: 0.4902 }).text,
+  ]
+  for (const text of texts) assert.doesNotMatch(text, /\d+[.,]\d/)
+})
+check('risiko.titel_nennt_grund', () => {
+  const risk = formatRisk({ cvar: null, cvarReason: 'n=3 < 36', cvarSamples: 3, cvarMinSamples: 36, wilsonLower: null, wilsonReason: 'keine abgeschlossenen oder fehlgeschlagenen Jobs' })
+  assert.match(risk.title, /n=3 < 36/)
+})
 
 console.log(`panel-logic: ${checks.length} Prüfungen grün`)

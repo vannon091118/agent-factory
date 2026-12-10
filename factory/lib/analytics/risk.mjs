@@ -17,14 +17,28 @@ import { all } from '../db.mjs'
 export const CVAR_ALPHA = 0.10
 
 /**
- * Mindeststichprobe fuer CVaR. Unter 20 Messlaeufen beschreibt der schlechteste
- * Tail einen einzelnen Job, nicht die Verteilung. Die Zahl ist eine Setzung,
- * keine Messung; sie steht hier, damit sie pruefbar ist.
+ * Mindeststichprobe fuer CVaR. Der Wert kommt aus einer Messung, nicht aus
+ * einem Gefuehl: `factory/tools/cvar-sample-size.mjs` bucht eine gemischte
+ * Reihe durch den echten Pfad und misst, ab welchem n der Tail sich um weniger
+ * als `CVAR_STABILITY_EPSILON` bewegt. Ergebnis 36 bei 40 Zeilen (Tabelle in
+ * `docs/audits/analytics/cvar-stichprobe.md`). Die frueheren 20 waren eine
+ * Setzung und fuer diese Mischung zu klein: der Tail besteht bei 10 % aus vier
+ * Zeilen, und ein einzelner schlechter Lauf verschiebt ihn um mehr als einen
+ * Prozentpunkt. Aendert sich die Mischung, laeuft das Werkzeug neu und diese
+ * Zahl folgt ihm; sie ist eine Messung mit Datum, keine Wahrheit.
  */
-export const CVAR_MIN_SAMPLES = 20
+export const CVAR_MIN_SAMPLES = 36
 
 /** z der Wilson-Untergrenze (95 % einseitig). */
 export const WILSON_Z = 1.96
+
+/**
+ * Ab welcher Aenderung gilt der Tail als stabil? 0.01 ist eine Setzung, keine
+ * Messung: ein Prozentpunkt Sprung im schlechtesten Tail ist die Schwelle, ab
+ * der ein neuer Messlauf die Aussage noch verschiebt. Der Wert ist bewusst
+ * klein und benannt, damit `cvarStability` und die Doku dieselbe Zahl nennen.
+ */
+export const CVAR_STABILITY_EPSILON = 0.01
 
 const clamp01 = (value) => Math.max(0, Math.min(1, Number(value) || 0))
 const round4 = (value) => Number(Number(value).toFixed(4))
@@ -73,6 +87,37 @@ export function wilsonLower(completed, failed, { z = WILSON_Z } = {}) {
     z: zed,
     reason: null,
   }
+}
+
+/**
+ * Tail-Streuung ueber die wachsende Stichprobe: fuer jedes n der CVaR der
+ * ersten n Zeilen und die Aenderung zum vorherigen n. `stableFrom` ist das
+ * kleinste n, ab dem jede weitere Aenderung unter `epsilon` bleibt; null,
+ * solange die Reihe bis zum Ende schwankt.
+ */
+export function cvarStability(scores, { epsilon = CVAR_STABILITY_EPSILON, minSamples = CVAR_MIN_SAMPLES } = {}) {
+  const list = Array.isArray(scores) ? scores : []
+  const limit = Math.max(0, Number(epsilon) || CVAR_STABILITY_EPSILON)
+  const rows = []
+  let previous = null
+  for (let index = 1; index <= list.length; index += 1) {
+    const cvar = cvarLowerTail(list.slice(0, index), { minSamples })
+    const delta = previous === null || cvar.value === null || previous === null
+      ? null
+      : Math.abs(cvar.value - previous)
+    if (cvar.value !== null) previous = cvar.value
+    rows.push({ n: index, cvar: cvar.value, delta, enough: cvar.value !== null, reason: cvar.reason })
+  }
+  const measured = rows.filter((row) => row.enough)
+  let stableFrom = null
+  for (let index = 0; index < measured.length; index += 1) {
+    const rest = measured.slice(index + 1)
+    if (rest.length && rest.every((row) => row.delta !== null && row.delta < limit)) {
+      stableFrom = measured[index].n
+      break
+    }
+  }
+  return { rows, measured, stableFrom, epsilon: limit, minSamples }
 }
 
 /** Beide Kennzahlen aus bereits gelesenen Zeilen. */
