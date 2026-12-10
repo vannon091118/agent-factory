@@ -116,10 +116,6 @@ export function delegationHandoff(jobId, budget = 8000) {
   return buildHandoff(jobId, rows, budget)
 }
 
-export function delegationReport(jobId, budget = 8000) {
-  return renderHandoff(delegationHandoff(jobId, budget))
-}
-
 export function resumeNote(round, report, context = null) {
   // Auftrag, Scope und Abnahme stehen VOR dem Bericht. Vorher standen sie
   // dahinter und flogen bei einem 8000-Zeichen-Bericht zuerst raus — genau die
@@ -419,14 +415,6 @@ export function pendingBoardWake() {
 export function setPendingBoardWake(value) {
   if (!value) return writePendingList([])
   writePendingList(Array.isArray(value) ? value : [value])
-}
-
-export function appendPendingBoardWake(item) {
-  if (!item?.seq) return
-  const list = pendingBoardWakes()
-  if (list.some((entry) => entry.seq === item.seq)) return
-  list.push(item)
-  writePendingList(list)
 }
 
 // Zustellung aller adressierten Board-Pings eines Batches. Der Aufrufer gibt

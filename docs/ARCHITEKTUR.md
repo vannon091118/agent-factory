@@ -327,7 +327,7 @@ importieren — sonst entstünde ein Zyklus:
 | Hook | definiert | gesetzt |
 |---|---|---|
 | `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:54` |
-| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:87` |
+| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 25 Exporten) | `lib/orchestrator.mjs:87` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:90` |
 | `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:91` |
 | `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1659` |

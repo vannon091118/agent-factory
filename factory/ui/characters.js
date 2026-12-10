@@ -23,8 +23,3 @@ export function identity(role, portraitId = null) {
     portrait: portraitId ? portraitById(portraitId) : portraitSrc(key),
   }
 }
-
-export function glyphFor(role) {
-  return identity(role).glyph
-}
-
