@@ -62,7 +62,9 @@ export function resolveWeights(scope, stored = null) {
   return weights
 }
 
-const ROLE_CLASSES = {
+// Rollenklasse je Rolle. Der Drift-Test prueft, dass jeder Schluessel eine
+// Rollendatei besitzt; ein Phantom-Schluessel faellt dort auf.
+export const ROLE_CLASSES = {
   thinker: 'planning',
   atomizer: 'planning',
   reason: 'planning',
@@ -78,7 +80,8 @@ const ROLE_CLASSES = {
   editor: 'coding',
   harden: 'coding',
   basher: 'coding',
-  test: 'test',
+  // `test` war ein Schluessel ohne Rollendatei. Die Rolle heisst `test-agent`;
+  // ein Phantom-Schluessel faellt im Drift-Test auf und ist hier entfernt.
   'test-agent': 'test',
   preflight: 'test',
   gate: 'review',

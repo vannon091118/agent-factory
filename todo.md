@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13j`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13k`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -11,6 +11,17 @@ noch als grün. Punkte, deren Behauptung der Code widerlegt hat, sind aus dieser
 Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 
 ## P0 — Gate und Integration
+
+- [ ] **`factory_enqueue` prueft die Rolle nur gegen die Rollendateien.**
+  `listRoles` kennt Datei-Rollen und dynamische Rollen, `HIERARCHY` regelt nur
+  die Delegation (`dispatch_job`). Die vier externen Rollen sind damit als
+  Top-Level-Job erreichbar und als Kind-Job nicht — gewollt, aber nirgends
+  getestet. Abnahme: ein Test, der `factory_enqueue` mit `gate` als Top-Level
+  gruen und `dispatch_job` mit `gate` als Kind rot zeigt.
+- [ ] **`runner` ist aus der Cast-Tabelle entfernt, nicht ersetzt.** Die Zeile
+  war eine "Reserve" ohne Rollendatei, ohne Sitz und ohne Portraet. Wer den
+  Namen behalten will, braucht zuerst eine Rolle. `UNVERIFIED`: ob eine
+  UI-Stelle den Namen `runner` anzeigt — im Code kein Treffer gefunden.
 
 - [ ] **Echte Provider-Kalibrierung fehlt weiter.** Das Werkzeug ist da
   (`factory/tools/gamma-calibration.mjs`, Mindestfallzahl

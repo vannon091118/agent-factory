@@ -6,19 +6,28 @@
 // ohne dass eine Pruefrolle erreichbar war. Die Ebenen bleiben hart, aber jede
 // Ebene bekommt die Spezialisten, fuer die sie gebaut ist.
 //
-// Bewusst NICHT enthalten: gate/preflight/publish/harden. Diese Rollen sagen in
-// ihrem Profil "kein Ausfuehrungswerkzeug"; sie brauchen ein externes Protokoll
-// als Eingabe und wuerden im Baum per Definition blocked zurueckgeben.
+// Bewusst NICHT im Baum: gate/preflight/post-commit/publish. Diese Rollen sagen
+// in ihrem Profil "kein Ausfuehrungswerkzeug"; sie brauchen ein externes
+// Protokoll als Eingabe und wuerden im Baum per Definition blocked
+// zurueckgeben. Sie stehen mit Grund in `EXTERNAL_ROLES`.
+//
+// Jede andere Rollendatei hat einen Auftraggeber. Vorher waren 21 von 39 Rollen
+// unerreichbar — darunter alle fuenf Legacy-Charaktere, `main` und
+// `art-director`, also Figuren mit Portraet ohne Manager. Der Drift-Test
+// (`factory/test/catalog-drift.mjs`) haelt diese Zusage fest.
 // `evil-twin` ist der Falsifizierer (Lillith). Bis Phase 3 stand er in keiner
 // Liste: eine Mission konnte "adversarial pruefen" verlangen, aber kein Manager
 // durfte ihn beauftragen. Er haengt an beiden Ebenen, weil der Plan-Review auf
 // Abteilungs- und auf Teamleiterebene stattfinden kann.
 export const HIERARCHY = {
-  orchestrator: ['department-manager', 'thinker', 'atomizer'],
-  'department-manager': ['team-lead', 'red-team', 'static-analyst', 'evil-twin'],
+  orchestrator: ['department-manager', 'thinker', 'atomizer', 'main', 'art-director'],
+  'department-manager': ['team-lead', 'red-team', 'static-analyst', 'evil-twin',
+    'legacy-shinon', 'legacy-vannon', 'legacy-lhytaria', 'legacy-lillith', 'legacy-jenova'],
   'team-lead': ['code-researcher', 'code-searcher', 'editor', 'crosscheck',
     'test-agent', 'static-analyst', 'compress', 'evil-twin',
-    'git-scout', 'git-rebaser', 'git-conflict-thinker', 'git-integrator'],
+    'git-scout', 'git-rebaser', 'git-conflict-thinker', 'git-integrator',
+    'basher', 'harden', 'distill', 'harvest', 'kontext', 'reason',
+    'synthesize', 'file-picker', 'export-mapper', 'function-mapper'],
   // Lillith schickt gefundene Punkte zurueck. Sie ist eine eigene Ebene, weil
   // sie delegieren muss und `MANAGER_ROLES` genau das steuert: Werkzeugmenge,
   // Dispatch-Pruefung und Handoff lesen dieselbe Menge. Kinder sind bewusst
@@ -28,6 +37,19 @@ export const HIERARCHY = {
 }
 
 export const MANAGER_ROLES = new Set(Object.keys(HIERARCHY))
+
+// Rollen mit Rollendatei, aber ohne Auftraggeber im Baum. Sie brauchen ein
+// externes Protokoll als Eingabe (Freigabe, CI, Publish) und wuerden im Baum
+// per Definition `blocked` zurueckgeben. Sie sind hier ausdruecklich benannt,
+// damit der Drift-Test sie von einer vergessenen Rolle unterscheiden kann:
+// jede Rollendatei ist entweder erreichbar oder steht mit Grund in dieser
+// Liste. Kein Sitz, kein Portraet, kein Manager.
+export const EXTERNAL_ROLES = Object.freeze({
+  gate: 'Endabnahme gegen ein externes Gate-Protokoll; kein Ausfuehrungswerkzeug',
+  preflight: 'Rechte-Preflight vor Stufe 1; liest ein externes Rechtemodell',
+  'post-commit': 'laeuft nach einem Commit, den die Fabrik nicht selbst erzeugt',
+  publish: 'Veroeffentlichung nur mit ausdruecklicher Freigabe und Remote',
+})
 
 // Schreiben ist keine allgemeine Modellfaehigkeit. Der optionale IDE-Adapter
 // (Mensch) laeuft separat und ist hier bewusst nicht enthalten.

@@ -20,11 +20,15 @@ const ROLE_IDS = Object.freeze([
 
 // Zusatzsitze decken auch die Runtime-Rollen ab, die kein eigenes Kernprofil
 // haben. Reihum, damit 30 Sitze nicht 30 Editoren werden.
+// Nur Rollen mit Auftraggeber im Baum. `gate`, `preflight` und `publish` sind
+// externe Rollen (`EXTERNAL_ROLES` in `domain/hierarchy.mjs`): ein Sitz ohne
+// Manager waere ein Charakter ohne Auftrag. `harden` ist seit dem Rollen-Schnitt
+// dispatchbar und bleibt.
 const SEAT_ROLES = Object.freeze([
   'editor', 'crosscheck', 'static-analyst', 'test-agent', 'thinker', 'atomizer',
   'orchestrator', 'department-manager', 'team-lead', 'code-researcher',
   'editor', 'export-mapper', 'function-mapper', 'red-team', 'evil-twin',
-  'harden', 'preflight', 'gate', 'publish', 'basher',
+  'harden', 'basher',
 ])
 
 const ROLE_PROFILES = Object.freeze({

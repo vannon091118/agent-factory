@@ -4,11 +4,11 @@
 import { createHash } from 'node:crypto'
 import { get } from '../db.mjs'
 import { isUnsafeSkillPromptText } from '../skills/sanitize.mjs'
+import { REVIEW_ROLE_SET } from '../role-truth.mjs'
 
-export const REVIEW_ROLES = Object.freeze(new Set([
-  'crosscheck', 'gate', 'red-team', 'evil-twin', 'static-analyst',
-  'preflight', 'post-commit', 'harden', 'test-agent',
-]))
+// Keine eigene Liste: die Pruefrollen stehen in `lib/role-truth.mjs`. Hier
+// bleibt nur die Form, die die Buchfuehrung braucht (ein Set).
+export const REVIEW_ROLES = REVIEW_ROLE_SET
 
 export const MAKER_ROLES = Object.freeze(new Set([
   'editor', 'basher', 'harden', 'publish', 'post-commit', 'atomizer', 'orchestrator',

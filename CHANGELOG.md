@@ -19,12 +19,89 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.331 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.331 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.342 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.342 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
+
+## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
+
+**Der Anlass**
+
+Eine Fremdpruefung behauptete, dieselbe Menge werde an mehreren Stellen von
+Hand gefuehrt. Geprueft, nicht geglaubt — und in drei von vier Punkten bestaetigt:
+
+- **Drei Pruefrollen-Listen.** `relation/base.mjs` fuehrte neun Rollen,
+  `review-independence.mjs` sechs, `contracts/output.json` vier. `reviewer` und
+  `auditor` standen nur in der zweiten Liste: keine Rollendatei, kein Sitz,
+  keine Identitaet. Dieselbe Rolle war je nach Leser Pruefer oder nicht.
+- **21 von 39 Rollen ohne Auftraggeber.** Der Baum hatte 18 erreichbare Rollen;
+  unerreichbar waren unter anderem alle fuenf Legacy-Charaktere, `main` und
+  `art-director` — Figuren mit Portraet und ohne Manager.
+- **MCP-Beschreibung falsch.** `factory_enqueue` sagte "sequenziell, ein
+  Worker". Der Daemon arbeitet mit `config.workers` (Default 3), gesenkt durch
+  freie Provider-Slots und CPU-Last (`capacityWorkers`).
+- **Der Pfad in der Behauptung war falsch:** `factory/lib/hierarchy.mjs` gibt es
+  nicht; die Tabelle steht in `factory/lib/domain/hierarchy.mjs`.
+
+**Was jetzt im Baum steht**
+
+- **Eine Quelle** (`factory/lib/role-truth.mjs`): neun Pruefrollen, jede mit
+  Rollendatei. `relation/base.mjs` und `review-independence.mjs` lesen daraus;
+  `contracts/output.json` fuehrt die Liste leer und nennt die Quelle. Damit
+  sagen `isReviewRole` (`model-router.mjs`, `orchestrator.mjs`) und die
+  Buchfuehrung (`relation.mjs`, `relation/evidence.mjs`) dasselbe.
+- **Jede Rolle hat einen Auftraggeber oder einen Grund.** 17 Rollen sind in den
+  Baum gehaengt (`main`, `art-director` an den Orchestrator; die fuenf
+  Legacy-Charaktere an den Abteilungsmanager; `basher`, `harden`, `distill`,
+  `harvest`, `kontext`, `reason`, `synthesize`, `file-picker`, `export-mapper`,
+  `function-mapper` an den Teamlead). `gate`, `preflight`, `post-commit` und
+  `publish` stehen mit Grund in `EXTERNAL_ROLES`: sie brauchen ein externes
+  Protokoll und wuerden im Baum `blocked` liefern. 39 = 35 erreichbar + 4 extern.
+- **Sitze ohne Manager entfernt** (`guild/cast.mjs`): `gate`, `preflight` und
+  `publish` haben keinen Gilden-Sitz mehr. 17 Sitze, 17 Charaktere.
+- **Phantom-Rolle entfernt** (`routing-policy.mjs`): `ROLE_CLASSES` fuehrte
+  `test` ohne Rollendatei; die Rolle heisst `test-agent`.
+- **Der Drift-Test** (`factory/test/catalog-drift.mjs`, Gate-Suite
+  `catalogDrift`, 11 Pruefungen) vergleicht Rollendateien, `HIERARCHY`,
+  `EXTERNAL_ROLES`, Pruefrollen, `contracts/output.json`, Charaktere, Sitze,
+  Cast-Tabelle, Rollenklassen und Spezialisierungen. Vier Pruefungen bauen
+  absichtlich eine Abweichung ein und verlangen, dass sie mit Ort und Rolle
+  benannt wird. Er hat sofort zwei eigene Funde gemacht: den Phantom-Schluessel
+  `test` in `ROLE_CLASSES` und die Cast-Zeile `runner` ohne Rollendatei.
+- **MCP** beschreibt den Default: bis zu `workers` Jobs gleichzeitig (Default 3).
+- **`.mailmap`**: alle Autoren-Schreibweisen zeigen auf
+  `VANNON091118 <vannon.fs1993@gmail.com>`. Vorher zaehlte `git shortlog -sne`
+  fuenf Identitaeten (294/194/4/2/2), jetzt eine (496). Keine Historie
+  umgeschrieben, kein Force-Push.
+
+**Zur Umgehung `factory_enqueue`**
+
+`factory_enqueue` und `POST /api/jobs` pruefen die Rolle gegen die Rollendateien
+(`listRoles`), nicht gegen `HIERARCHY`. Der Baum regelt die **Delegation**
+(`dispatch_job`), nicht den Einstieg. Die vier externen Rollen sind damit als
+Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht.
+
+**Geprueft**
+
+- `npm test` — Exit 0, `pass=831 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass`.
+- `npm run test:docs` — Exit 0.
+- `npm run test:deep` — Exit 0, `run=complete`, `GATE pass`, kein Skip;
+  `metrics.json` aus diesem Lauf adoptiert.
+- `catalog-drift.mjs` 11/11, davon vier absichtliche Abweichungen erkannt.
+- `hierarchy` 51/51, `guild` 36/36, `review-independence` 11/11,
+  `contract-gate` 48/48, `contract-plan` 36/36, `contract-schema` 11/11,
+  `routing-policy` 9 Pruefungen, `mcp-schemas` 16/16 unveraendert gruen.
+
+**Was ausdruecklich nicht passiert ist**
+
+- Keine Historie umgeschrieben, kein Force-Push, keine Suite abgeschaltet,
+  keine Schwelle gesenkt, kein Charakter geloescht, der in einem Ablauf
+  gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
+- Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
 
 ## 0.0.13j — 2026-12-10 — Ein fremder Daemon ist kein Umgebungsfall
 
@@ -174,72 +251,3 @@ an der Wanduhr hing: `rpm.cap_exit_3` scheiterte einmal mit 9049 ms statt
 - Voller Tiefenlauf auf einem Host mit `gh` und Chromium (siehe `todo.md`).
 - Echte Provider-Kalibrierung für `rho_max`; die Override-Tabelle bleibt leer.
 - Die Sichtprüfung der Risikozeile im Gilden-Panel macht der Auftraggeber.
-
-## 0.0.13h — 2026-12-10 — Risiko sichtbar, Tail gemessen, Kalibrierung als Werkzeug
-
-**Der Anlass**
-
-Der Snapshot lieferte `risk` seit `0.0.13g`, die Oberfläche zeigte nichts davon.
-Ein Wert, den niemand sieht, ist keine Kennzahl. Dazu zwei Zahlen ohne Beleg:
-`CVAR_MIN_SAMPLES = 20` war eine runde Setzung, und für `rho_max` gab es eine
-leere Override-Tabelle, aber keinen Weg, sie zu füllen.
-
-**Was jetzt im Baum steht**
-
-- **Risiko in der Teamzeile** (`factory/web/TeamGrowth.jsx`, `panel-logic.js`):
-  `CVaR 15 % · Wilson 49 % · n 24` unter Name und Rolle, an derselben Stelle, an
-  der Rang und Gilden-Score schon stehen. Kein neues Panel, keine neue Seite.
-  Fehlt die Stichprobe, steht der Grund als Text da: `CVaR zu wenig Messungen
-  (5/36)`, `Wilson keine Jobs` — nie `0 %`, nie ein leeres Feld, nie `–`. Prozente
-  sind ganzzahlig; `Number(null)` ist 0, deshalb wird `null` ausdrücklich als
-  fehlend behandelt. Das Risk-Objekt trägt dafür `wilsonLower` (vorher `wilson`)
-  und `cvarMinSamples` mit.
-- **Tail-Beweis** (`factory/test/analytics-tail.mjs`): 40 Zeilen durch den echten
-  Buchungspfad (`recordAgentWorkTelemetry`), nicht per INSERT — gesperrt ohne
-  Contract, gesperrt mit Contract-Feldern, fehlgeschlagen, dazu gute Läufe mit
-  einem und mit vier Evidence-Einträgen. Ergebnis: `cvar = 0.095` gegen
-  `median = 0.92`, Wilson-Untergrenze `0.5981` gegen rohe Quote `0.75`,
-  Tail = 4 von 40. Synthetische Läufe durch den echten Pfad; das steht im
-  Testkopf, und die Zahl steht im Audit, nicht als Betriebsmessung in der Doku.
-- **Mindeststichprobe gemessen** (`factory/tools/cvar-sample-size.mjs`,
-  `docs/audits/analytics/cvar-stichprobe.md`): 40 gemischte Läufe, je n der
-  Abstand zum vorherigen `cvar`, Schwelle `CVAR_STABILITY_EPSILON = 0.01`. Stabil
-  ab n = 36. `CVAR_MIN_SAMPLES` folgt der Messung (20 → 36); die Formel ist
-  unberührt, die gewichtete Summe liest den Wert weiter nicht. Die Tabelle wird
-  vom Werkzeug erzeugt, nicht abgeschrieben.
-- **Gamma-Kalibrierung als Werkzeug** (`factory/lib/analytics/gamma-calibration.mjs`,
-  `factory/tools/gamma-calibration.mjs`): zieht `atom_id`, `position_x` und
-  `format_flags` je Provider aus der Telemetrie und schätzt `rho_max` als die
-  Stelle im Raster 0 … 0.2, an der Gamma den gebuchten `quality_score` am besten
-  trifft. Ausgabe mit Fallzahl, RMSE, SSE. Unter
-  `GAMMA_CALIBRATION_MIN_CASES = 30` Fällen `null` mit Grund. Die Override-Tabelle
-  `GAMMA_PROVIDER_RHO_MAX` bleibt leer; das Werkzeug schreibt nie hinein.
-- **Register**: zwei neue Gate-Suiten (`analyticsTail`, `gammaCalibration`),
-  `REGISTRY_MIN` steht auf 31 Gate-Suiten und 2364 nativen Prüfungen.
-
-**Was ausdrücklich nicht passiert ist**
-
-- Keine Levelkurve geändert, kein negativer XP, kein SPRT/BOCPD, keine Preise,
-  keine Gewichtung in `guild/ranking.mjs`.
-- Kein Backfill. Bestandszeilen behalten ihren Wert.
-- Keine Kalibrierung behauptet: der Lauf gegen den Bestand fand keine Provider
-  mit gemessenen Abschnitten, also bleibt der Default 0.03.
-- Keine Zahlen in der Doku, die nicht aus einem Lauf kommen.
-
-**Geprüft**
-
-- `npm test`: Exit 0, 780 von 780, inklusive der neuen Gate-Teile.
-- `npm run test:docs`: Exit 0 (173 Module, 26 UI-Module, 8 Einstiege, Anker grün).
-- `npm run test:deep`: **rot in dieser Umgebung**, 2264 PASS, 4 FAIL, 23 nicht
-  gelaufen (erwartet 2291). Die vier FAILs sind Umgebungsgrenzen, nicht dieser
-  Umbau: `release.branch_binding` (kein `gh`), `releaseApi`, `responsive` und
-  `poolUi` (kein Chromium, kein Vite-Build). `metrics.json` bleibt deshalb auf
-  dem letzten grünen Stand; der rote Lauf ist verworfen, nicht übernommen.
-
-**Was offen bleibt**
-
-- Der volle Tiefenlauf mit `gh` und Chromium (siehe `todo.md`).
-- Die echte Provider-Kalibrierung: je Provider 30 gebuchte Fälle aus echten
-  Modell-Läufen; ohne API-Key gibt es sie hier nicht.
-- Die Schwelle 36 liegt am Rand der 40er-Messung. Mehr Zeilen können sie
-  verschieben; dann läuft das Werkzeug neu und die Konstante folgt ihm.

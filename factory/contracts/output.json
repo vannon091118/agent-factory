@@ -4,10 +4,10 @@
   "marker": "CONTRACT",
   "roleField": "role",
   "reviewIndependence": {
-    "roles": ["crosscheck", "red-team", "static-analyst", "evil-twin"],
+    "roles": [],
     "proofField": "independence",
     "requiredFields": ["reviewerModel", "reviewerProvider", "submitterModel", "submitterProvider"],
-    "note": "Pflichtnachweis der Fremdpruefung. Die Runtime schreibt das Feld (factory/lib/review-independence.mjs); ohne es ist der Contract ungueltig."
+    "note": "Pflichtnachweis der Fremdpruefung. Die Runtime schreibt das Feld (factory/lib/review-independence.mjs); ohne es ist der Contract ungueltig. Die Rollenliste steht in factory/lib/role-truth.mjs und ist hier absichtlich leer: eine zweite Fassung waere ein zweiter Stand."
   },
   "allowedStatus": [
     "complete",
@@ -22,6 +22,7 @@
     "crosscheck",
     "evil-twin"
   ],
+  "rolesWithFindingsNote": "Teilmenge der Pruefrollen aus factory/lib/role-truth.mjs; der Drift-Test prueft die Teilmengen-Beziehung.",
   "verdicts": [
     "pass",
     "pass_with_notes",
