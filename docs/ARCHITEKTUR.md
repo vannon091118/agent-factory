@@ -35,7 +35,7 @@ Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:27`, `/api/runs`
 Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
 `DELETE /api/workspaces/:id` `factory/server/routes/system.mjs:52`,
 `/api/agents` `factory/server/routes/agents.mjs:19`/`:24`, `/api/patches`
-`factory/server/routes/flow.mjs:376`, `/api/routing`
+`factory/server/routes/flow.mjs:410`, `/api/routing`
 `factory/server/routes/system.mjs:65`, `/api/model-scores`
 `factory/server/routes/system.mjs:70`, `/api/capabilities`
 `factory/server/routes/system.mjs:85`, `/api/sessions`
@@ -161,7 +161,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Job-Eingabe (B4.1) | `lib/domain/job-input.mjs` | `JOB_TASK_MAX`/`JOB_CONTEXT_MAX` und `jobShapeProblem`; dieselbe Prüfung für HTTP und `enqueueBatch`; `test:job-input` 18/18 |
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert, über `input.unclassified` sichtbar und in `messageJob` (`orchestrator/api.mjs`) als Eskalation mit Owner und nächster Aktion angelegt, ein Fall je Nachricht (`cause` = `input_unclassified:<inboxId>`); Suite `inbox` 14/14 |
-| Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | `escalate` ist der einzige Schreiber: ein offener Fall pro Mission oder Job und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion; belegt in Suite `mission` 52/52 und Control-Plane-E2E 14/14 |
+| Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | `escalate` ist der einzige Schreiber: ein offener Fall pro Mission oder Job und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion. Lesen per `GET /api/escalations`, schließen per `POST /api/escalations/:id/resolve` (CAS auf `open`, doppeltes Schließen idempotent, fremde Origin abgewiesen); belegt in Suite `mission` 52/52, Control-Plane-E2E 14/14 und `escalation-close` 9/9 |
 | Migration/Backfill | `lib/db/migrate.mjs` | 324 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
