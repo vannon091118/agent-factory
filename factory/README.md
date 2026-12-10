@@ -795,7 +795,7 @@ beide Port 7814). Der Volllauf-Messstand steht im
 [`metrics.json`](../docs/audits/testkette/metrics.json).
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.366 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.366 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.388 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.388 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end --> Nur der separierte
 Block, die Tiefenabnahme, die Containerabnahme und der Gewichts-Benchmark
 dürfen länger als 60 s laufen. Die Docker-Fälle laufen nur mit

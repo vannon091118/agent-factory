@@ -19,12 +19,36 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.366 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.366 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.388 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.388 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
+
+## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
+
+**Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)
+war nicht drin. Jetzt ist `main` gemergt (kein Rebase, kein Force-Push):
+`factory/test/suites.mjs` fuehrt `EXPECTED.hooks` mit **71** aus #121 (22 neue
+Shell-Faelle), nicht mit den alten 49.
+
+**Zwei Kollisionen, beide von Hand aufgeloest.** Git hat `suites.mjs`
+textlich sauber zusammengefuehrt; kollidiert hat der Inhalt:
+
+| Stelle | vorher (Zweig) | #121 / `main` | jetzt |
+|---|---|---|---|
+| `EXPECTED.hooks` | 49 | 71 | **71** (von `main`) |
+| `REGISTRY_MIN.nativeSum` | 2439 | 2438 (stale) | **2461** (gemessen) |
+
+`main` hat `EXPECTED.hooks` auf 71 gezogen, `nativeSum` aber bei 2438 gelassen.
+Der Waechter meldet dort 2460 gemessen gegen 2438 erwartet. Hier steht die
+Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
+(Shell-Faelle) = 2461. Kein Deckel, keine Senkung.
+
+**Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
+2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
+`factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
 
 ## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
 
@@ -202,76 +226,3 @@ Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht
   gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
 - Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
 
-## 0.0.13j — 2026-12-10 — Ein fremder Daemon ist kein Umgebungsfall
-
-**Der Anlass**
-
-Der Tiefenlauf meldete 29 rote Prüfungen: 20 in `delegation`, 9 in
-`sessionApi` — alle als `Provider nicht erreichbar (netz)` gegen einen lokalen
-Stub. `loop.stub_used` zählte dabei **null** Modellaufrufe: der Stub war da und
-erreichbar, nur sprach niemand mit ihm. Ursache: `session-api.mjs` und
-`delegation-loop.mjs` binden feste Ports (7806, 7814) und die Suiten hielten
-jede `200` auf `/api/health` für ihren eigenen Daemon. Stand dort der Rest eines
-abgebrochenen Laufs mit totem Stub, antwortete die API mit 200 und jeder Job
-starb an `netz` — ein Fehler, der niemandem gehörte und deshalb allen gehörte.
-
-**Die Praemisse im Auftrag war falsch.** Es waren nicht "25 `netz`-FAILs plus 4
-andere": der Lauf schrieb 29 rote Zeilen, 9 in `sessionApi` und 20 in
-`delegation`, und alle haengen an derselben Ursache. Eine eigene Klasse "4"
-gab es nicht.
-
-**Was jetzt im Baum steht**
-
-- **Der eigene Daemon ist der eigene** (`factory/test/lib/daemon-identity.mjs`):
-  `portHold(port)` belegt den Port vor dem Start, `assureOwnDaemon(base, pid)`
-  vergleicht die `pid` aus `/api/health` mit dem gestarteten Kind. Ein fremder
-  Daemon wird mit Port, fremder PID und DB benannt; aus einem fremden Prozess
-  werden nicht neun Sammelfehler aus `netz`.
-- **Wächter statt Vermutung**: Port-Sonde vor dem Start und PID-Abgleich danach
-  in `session-api` und `delegation-loop`; PID-Abgleich nach dem Health-Poll in
-  `routing-live`, `contract-advance`, `release-lock` und `events-pipeline`.
-  `release-api` hatte den `ownOnly`-Zaun bereits.
-- **Der echte Fehler steht im Detail**: `job_complete` und `root_terminal`
-  nennen `done.error` statt nur `failed/90`.
-- **Der Waechter prueft sich selbst** (`factory/test/daemon-identity.mjs`, 6
-  Pruefungen, Gate-Suite `daemonIdentity`): Port frei, Port belegt, eigener
-  Daemon, fremder Daemon, kein Daemon. Ohne diese Faelle waere "fremder Daemon
-  erkannt" eine Behauptung.
-- **Ein Wurf ist eine Zeile, kein Stacktrace** (`events-pipeline.mjs`): der
-  Waechter steht im `try`, ein neuer `catch` schreibt `FAIL events.lauf`, das
-  `finally` raeumt den Server ab. Vorher lief ein Wurf am Cleanup vorbei.
-- **Chromium und `gh` ohne root**: `npx playwright install chromium` und
-  `node factory/tools/browser-libs.mjs --deep` holen 44 Pakete nach
-  `factory/test/.browser-libs` und `gh 2.106.1` nach `~/.local/bin`; die
-  Startprobe meldet `Google Chrome for Testing 156.0.8078.4`. Kein `apt`,
-  kein root, kein Systemverzeichnis beschrieben.
-
-**Geprüft**
-
-- Reproduktion vor dem Fix: fremder Daemon auf 7806 gegen `session-api` →
-  24 PASS/9 FAIL, Zeilen identisch mit dem Tiefenlauf; Port frei → 38/38.
-  Fremder Daemon auf 7814 gegen `delegation-loop` → `FAIL loop.port`; Port frei
-  → 39/39. `routing-live` 13/13, `contract-advance` 8/8, `events-pipeline`
-  29/29 unverändert grün.
-- Die vier vorher übersprungenen Suiten liefen echt: `releaseApi` 12/12,
-  `responsive` 11/11, `releaseLock` 10/10, `poolUi` 3/3.
-- `npm run test:deep` — Exit 0, `run=complete`, `GATE pass`, kein Skip und
-  kein `not_run`. Die Zahlen und die Wandzeit stehen im Messblock und in
-  `docs/audits/testkette/metrics.json`; der Lauf hat `metrics.json` adoptiert.
-- **Ein Befund bleibt offen und wird nicht weggerechnet:** `routingLive`
-  scheiterte in einem Pool-Lauf an `live.fallback` (12/13, Job blieb auf der
-  gedrosselten Nvidia-Route), in drei Einzellaeufen danach 13/13 und im zweiten
-  vollstaendigen Tiefenlauf gruen. Der Fall ist nicht behoben, sondern beobachtet:
-  die Assertion haengt am 429-Pfad des Stubs, nicht an dieser Aenderung.
-
-**Was ausdrücklich nicht passiert ist**
-
-- Keine Suite abgeschaltet, keine Schwelle gesenkt, kein Test gelöscht, kein
-  `try/catch` um einen echten Fehler.
-- Keine Änderung an Levelkurve, XP, Preisen oder Gewichtung.
-
-**Was offen bleibt**
-
-- Echte Provider-Kalibrierung `rho_max` (mindestens 30 gebuchte Fälle je
-  Provider). Steht mit Beleg in `todo.md`.
-- Docker-Fälle (`docker=skip`, `empty=skip`) bleiben eigene Abnahme.

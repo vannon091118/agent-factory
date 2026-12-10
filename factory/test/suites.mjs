@@ -12,7 +12,12 @@
 // Erwartete PASS-Zahl je Teil. Kein gemeinsamer Deckel: ein Teil darf nicht rot
 // werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
 export const EXPECTED = {
-  hooks: 49,
+  // 49 + 22: Git-Filter gegen die Shell. Jeder neue Fall zeigt, was der Filter
+  // liest und was `/bin/sh -lc` daraus macht (`g""it`, `g''it`, `g\it`,
+  // `git${IFS}push`, Zeilenfortsetzung, Gross-/Kleinschreibung, `sudo git`,
+  // `env git push`, `x; git push`, `sh -c '...'`, `$(git push)`), dazu die
+  // Gegenprobe fuer Text, den die Shell nicht als Git ausfuehrt.
+  hooks: 71,
   // Modustrennung: 28 Pruefungen, jede gegen einen laufenden Daemon oder seine
   // Ausgabe. Vier Prozesse (zwei Verweigerungen, Entwicklung, Produktion) plus
   // zwei reine Ableitungen; kein Container, weil ohne Docker kein Beleg existiert.
@@ -336,7 +341,12 @@ export const EXPECTED = {
 // 10.12.2026, Nachtrag: `contractFields` 11 -> 12 (Cache-Invalidierung des
 // Katalogs) und `portraits` 31 -> 33 (Sitzordnung traegt das Rollengesicht,
 // kein Sitz teilt ein Gesicht). nativeSum 2439.
-export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2439 }
+// 10.12.2026, Merge von #121 (`e46106b`): `hooks` 49 -> 71 (+22 Shell-Faelle).
+// #121 hat den Durchsatz in `EXPECTED.hooks` nachgezogen, `nativeSum` aber bei
+// 2438 gelassen — auf `main` meldet der Waechter damit 2460 gemessen gegen
+// 2438 erwartet. Hier steht die gemessene Summe: 2439 + 22 = 2461. Kein
+// Deckel, keine Senkung; die Zahl kommt aus dem Gate-Lauf nach dem Merge.
+export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2461 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

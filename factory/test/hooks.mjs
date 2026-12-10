@@ -2,7 +2,7 @@
 // Job-Template-Payloads und der optionale IDE-Adapter. Kein Modell, kein Docker.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
+import { chmod, mkdtemp, mkdir, readFile, readdir, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -217,6 +217,58 @@ try {
   ok('adapter_blocks_git', runAdapter('run_terminal_command', { command: 'git push origin main' }).status === 2)
   ok('adapter_blocks_git_options', runAdapter('run_terminal_command', { command: 'git -c user.name=x push origin main' }).status === 2)
   ok('adapter_blocks_shell_git', runAdapter('run_terminal_command', { command: 'sh -c "git push origin main"' }).status === 2)
+
+  // 27+ Git-Filter gegen die Shell: der Filter verglich rohen Text, die Shell
+  // wertet Text aus. `g""it push` war fuer den Filter kein Git und fuer
+  // `/bin/sh -lc` genau `git push`. Jeder Fall unten zeigt beides: was der
+  // Filter liest und was die Shell daraus macht. Der Platzhalter-`git` im PATH
+  // gibt nur argv aus — es wird nichts gepusht.
+  const { gitPublishVerb } = await import('../lib/hooks.mjs')
+  const shellPath = process.env.FACTORY_SHELL || (process.platform === 'win32' ? 'bash' : '/bin/sh')
+  const shimDir = path.join(work, 'shim')
+  await mkdir(shimDir, { recursive: true })
+  await writeFile(path.join(shimDir, 'git'), '#!/bin/sh\nprintf "%s\\n" "$*"\n', 'utf8')
+  await chmod(path.join(shimDir, 'git'), 0o755)
+  // Die Probe laeuft nur dort, wo die Shell auch die des Werkzeugs ist; unter
+  // Windows ist `sh` nicht gesetzt und die Probe waere eine Behauptung.
+  const shellArgv = process.platform === 'win32' ? () => 'windows: keine sh-Probe' : (command) => {
+    const run = spawnSync(shellPath, ['-lc', command], {
+      encoding: 'utf8',
+      env: { ...process.env, PATH: `${shimDir}:/usr/bin:/bin` },
+    })
+    return (run.stdout || '').trim().replace(/\n/g, ' | ') || `(kein git) status=${run.status}`
+  }
+  const verbCase = (name, command, expected) => {
+    const verb = gitPublishVerb(command)
+    ok(name, verb === expected, `${JSON.stringify(command)} -> filter=${JSON.stringify(verb)} shell=${JSON.stringify(shellArgv(command))}`)
+  }
+
+  verbCase('verb_quotes_double', 'g""it push origin main', 'push')
+  verbCase('verb_quotes_single', "g''it push origin main", 'push')
+  verbCase('verb_backslash_name', 'g\\it push origin main', 'push')
+  verbCase('verb_line_continuation', 'git pu\\\nsh origin main', 'push')
+  verbCase('verb_ifs', 'git${IFS}push origin main', 'push')
+  verbCase('verb_backslash_space', 'git\\ push origin main', 'push')
+  verbCase('verb_case', 'GIT PUSH origin main', 'push')
+  verbCase('verb_github_quoted', 'g""h pr create --title x', 'pr')
+  verbCase('verb_sudo_git', 'sudo git push origin main', 'push')
+  verbCase('verb_env_git', 'env git push origin main', 'push')
+  verbCase('verb_chain', 'printf x; g""it push origin main', 'push')
+  verbCase('verb_sh_c', 'sh -c \'g""it push\'', 'push')
+  verbCase('verb_substitution', 'echo $(git push)', 'push')
+  verbCase('verb_git_options', 'git -c user.name=x push origin main', 'push')
+
+  // Gegenprobe: Text, den die Shell nicht als Git ausfuehrt, bleibt erlaubt.
+  verbCase('no_verb_quoted_text', 'echo "git push"', '')
+  verbCase('no_verb_grep', 'grep -rn "git push" docs', '')
+  verbCase('no_verb_git_read', 'git log --oneline -5', '')
+  verbCase('no_verb_git_status', 'git status --short', '')
+  verbCase('no_verb_gh_read', 'gh pr view 12', '')
+
+  ok('adapter_blocks_quoted_git', runAdapter('run_terminal_command', { command: 'g""it push origin main' }).status === 2,
+    `status=${runAdapter('run_terminal_command', { command: 'g""it push origin main' }).status}`)
+  ok('adapter_blocks_single_quoted_git', runAdapter('run_terminal_command', { command: "g''it push origin main" }).status === 2)
+  ok('adapter_allows_quoted_text', runAdapter('run_terminal_command', { command: 'echo "git push"' }).status === 0)
 } finally {
   await rm(work, { recursive: true, force: true }).catch(() => {})
   for (const suffix of ['', '-wal', '-shm']) {
