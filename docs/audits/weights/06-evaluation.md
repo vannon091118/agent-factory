@@ -1,5 +1,11 @@
 # Gewichte-Audit 06 — Evaluation, Eskalation, Beweise
 
+> **Historisch, Stand 2026-12-07, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Read-only Recherche, Stand 2026-12-06. Keine Datei außer diesem Bericht geändert, kein Testlauf gestartet.
 Alle Aussagen mit Pfad:Zeile; wo nur Prosa gilt, steht das ausdrücklich dabei.
 

@@ -1,5 +1,11 @@
 # Gewichtssystem — Teil 4: Typografie & UI-Gewichte
 
+> **Historisch, Stand 2026-12-07, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 **Phase:** Research (read-only). **Stand:** 2026-12-06.
 **Quelle:** `factory/ui/theme.css`, `factory/ui/index.html`, `factory/ui/*.js`, `factory/test/model-pool-ui.mjs`.
 **Nicht im Scope:** `factory/ui/Target_version/*` — Archiv-Mockups, nicht ausgeliefert. Sie werden nur als Drift-Beleg erwähnt, nie als Ist-Zustand.

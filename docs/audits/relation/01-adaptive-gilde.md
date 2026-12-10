@@ -1,5 +1,11 @@
 # Audit 01 — Adaptive Gilde und Relation Combo
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 **Datum:** 2026-12-08
 **Basis:** Arbeitsstand dieses Turns (Basis-Commit `5a1146e`, additive Änderungen)
 **Prüfart:** Quellcode, Schema, Tests, Doku-Gates. Kein Live-Provider-Lauf, kein Browser.

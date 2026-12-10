@@ -1,0 +1,17 @@
+# Metrik-Quelle des Messblocks in runner-messung.md — getrackter Auszug, kein Laufzeitlog.
+#
+# Vorher las `factory/test/docs-metrics.mjs --from-log` die Rohlogs
+# `docs/audits/testkette/merge-verify.log` und `merge-verify.time`. Beide sind
+# Laufzeit (`.gitignore`: `docs/audits/testkette/*.log`) und werden nicht mehr
+# getrackt. Dieses File traegt genau die Zeilen, die der Parser braucht, im
+# selben Format. Es ist kein neuer Lauf und keine neue Messung.
+#
+# Rohlog (vollstaendig, nur in der Historie):
+#   git show cb495df:docs/audits/testkette/merge-verify.log
+#   git show cb495df:docs/audits/testkette/merge-verify.time
+#
+# Datum: 2026-12-07
+wall_ms=31755
+SUMMARY  native_expected=1564 PASS=1538 FAIL=3 not_run=23
+GATE    pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt)
+rotation=9/9

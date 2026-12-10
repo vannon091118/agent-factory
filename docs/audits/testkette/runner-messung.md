@@ -44,10 +44,18 @@ die Tabelle nennt die einzelnen Läufe. Unabhängige Audits maßen zusätzlich
 2026-12-07 endet mit `GATE    fail: modelsUi, releaseLock, routingMetrics, uiErrors,
 progression, releaseApi, …` — die vollständige Liste steht in `metrics.json`.
 
-**Hinweis zur Quelle (2026-12-07):** `merge-verify.log` und `merge-verify.time` sind
-die Quelle des Messblocks und werden bei jeder Neumessung überschrieben. Die Zeile
-„Nach Merge von main (`bb93235`)“ ist der damalige Messstand; ihr Rohlog ist durch
-den Lauf vom 2026-12-07 ersetzt.
+**Hinweis zur Quelle (2026-12-10):** Quelle des Messblocks ist
+`docs/audits/testkette/beleg/metrik-quelle.txt` — ein getrackter Auszug mit genau
+den Zeilen, die `factory/test/docs-metrics.mjs` parst (`# Datum:`, `wall_ms=`,
+`SUMMARY`, `GATE`, `rotation`). Die Rohlogs (`merge-verify.log`, `merge-verify.time`,
+`runner-final.log`, `baseline-verify.log`, `runner-sequential.log`,
+`runner-hardened-parallel.log`, `runner-gate-parallel.log`,
+`runner-gate2-parallel.log`, `mission-fails.log`, `test-docs-final.log`,
+`test-docs-nach-gate.log`) sind Laufzeit, stehen in `.gitignore` und sind seit
+`cb495df` nicht mehr getrackt; vollständig nachlesbar mit
+`git show cb495df:docs/audits/testkette/<name>`. Die Zeile „Nach Merge von main
+(`bb93235`)“ ist der damalige Messstand; ihr Rohlog war durch den Lauf vom
+2026-12-07 ersetzt worden, bevor die Logs aus dem Baum fielen.
 
 Die Suite-Zeiten im sequenziellen Lauf sind die Summe der `### <suite> <ms>ms`-
 Kopfzeilen; sie ist mit 212,3 s praktisch deckungsgleich mit den 214 s der alten

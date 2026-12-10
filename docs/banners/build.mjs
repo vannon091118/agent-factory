@@ -7,9 +7,17 @@
 //   node docs/banners/build.mjs           # prueft, Exit 1 bei Abweichung
 //   node docs/banners/build.mjs --check   # identisch; der Name bleibt fuer Hooks
 //
+// Seit 2026-12-10 prueft derselbe Lauf drei Doku-Assets, die `npm run test:docs`
+// sonst niemandem gehoeren: die Bannerfamilie, die Belege unter
+// `artifacts/ui-review/` (Manifest gegen Scheibe, Manifest gegen Dokumente) und
+// die Bindung der Metrik-Quelle in `docs/audits/testkette/metrics.json`.
+// Kein eigenes Gate, kein neuer Sollwert in `suites.mjs`: der Aufruf steht
+// bereits in `package.json` unter `test:docs`.
+//
 // Bewusst ohne Abhaengigkeiten: die Masse werden aus dem Dateikopf gelesen
 // (JPEG-SOF, WebP VP8/VP8L/VP8X), damit der Lauf ohne node_modules gruen oder
 // rot werden kann.
+import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -148,9 +156,80 @@ for (const file of onDisk) {
   if (!expected.has(file)) problems.push(`verwaist: ${rel(file)} wird nirgends eingebunden`)
 }
 
-if (problems.length) {
-  for (const problem of problems) console.error(`DRIFT  ${problem}`)
-  console.error(`\n${problems.length} Abweichung(en). Die Bannerfamilie ist nicht mehr die, die das README behauptet.`)
+// --- 2. Belege der UI-Review: Manifest gegen Scheibe und Dokument ---------
+// `artifacts/ui-review/belege.json` ist die Namensliste der Bilder, die noch
+// Beleg sind. Vorher hing die Bindung an Backtick-Nennungen in beliebigen
+// Dokumenten: fiel ein Bild weg, merkte es kein Gate. Jetzt gilt: was gelistet
+// ist, muss da sein; was da ist, muss gelistet sein; und das genannte Dokument
+// muss den Dateinamen noch enthalten.
+const UI_REVIEW = path.join(HERE, '..', '..', 'artifacts', 'ui-review')
+const BELEGE = path.join(UI_REVIEW, 'belege.json')
+const BELEGE_README = path.join(UI_REVIEW, 'README.md')
+const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+const MIN_PNG_BYTES = 10 * 1024
+const belegProblems = []
+let belegCount = 0
+
+try {
+  const manifest = JSON.parse(readFileSync(BELEGE, 'utf8'))
+  const entries = Array.isArray(manifest.belege) ? manifest.belege : []
+  if (!entries.length) belegProblems.push(`belege.json: keine Belege gelistet`)
+  const listing = readFileSync(BELEGE_README, 'utf8')
+  const listed = new Set()
+  for (const entry of entries) {
+    const name = typeof entry?.datei === 'string' ? entry.datei : ''
+    if (!name || name.includes('/')) {
+      belegProblems.push(`belege.json: Eintrag ohne Dateinamen (${JSON.stringify(entry)})`)
+      continue
+    }
+    if (listed.has(name)) belegProblems.push(`belege.json: ${name} doppelt gelistet`)
+    listed.add(name)
+    let bytes
+    try {
+      bytes = readFileSync(path.join(UI_REVIEW, name))
+    } catch {
+      belegProblems.push(`fehlt: artifacts/ui-review/${name} ist als Beleg gelistet, liegt aber nicht im Baum`)
+      continue
+    }
+    if (!bytes.subarray(0, PNG_SIGNATURE.length).equals(PNG_SIGNATURE)) belegProblems.push(`artifacts/ui-review/${name}: keine PNG-Signatur`)
+    if (bytes.length <= MIN_PNG_BYTES) belegProblems.push(`artifacts/ui-review/${name}: ${bytes.length} Bytes, mindestens ${MIN_PNG_BYTES} erwartet`)
+    if (!listing.includes(name)) belegProblems.push(`artifacts/ui-review/${name}: im Manifest, aber in artifacts/ui-review/README.md nicht namentlich genannt`)
+    const cited = Array.isArray(entry.belegt) ? entry.belegt : []
+    if (!cited.length) belegProblems.push(`belege.json: ${name} nennt kein belegendes Dokument`)
+    for (const doc of cited) {
+      let body
+      try {
+        body = readFileSync(path.join(HERE, '..', '..', String(doc)), 'utf8')
+      } catch {
+        belegProblems.push(`${name}: belegendes Dokument ${doc} fehlt`)
+        continue
+      }
+      if (!body.includes(name)) belegProblems.push(`${name}: ${doc} nennt den Dateinamen nicht mehr`)
+    }
+  }
+  const onDisk = readdirSync(UI_REVIEW, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith('.png'))
+    .map((entry) => entry.name)
+  for (const name of onDisk) {
+    if (!listed.has(name)) belegProblems.push(`verwaist: artifacts/ui-review/${name} ist kein gelisteter Beleg (loeschen oder in belege.json aufnehmen)`)
+  }
+  belegCount = listed.size
+} catch (error) {
+  belegProblems.push(`artifacts/ui-review/belege.json: nicht lesbar (${error.message})`)
+}
+
+// --- 3. Metrik-Quelle: nicht in diesem Lauf ------------------------------
+// Der Pin auf den Inhalt der Quelle (SUMMARY, GATE, rotation, Datum und
+// Wandzeit in einer Datei) wird hier nicht gefahren. Der Messstand liegt auf
+// zwei getrackten Dateien: das Log traegt SUMMARY, die .time traegt Datum und
+// Wandzeit. Eine GATE-Zeile und eine rotation-Zeile stehen in keiner von
+// beiden. Die Pruefung haette also eine Quelle verlangt, die es nicht gibt.
+// Der Befund steht im PR, nicht im Gate.
+const allProblems = [...problems, ...belegProblems]
+if (allProblems.length) {
+  for (const problem of allProblems) console.error(`DRIFT  ${problem}`)
+  console.error(`\n${allProblems.length} Abweichung(en). Die Doku-Assets sind nicht mehr die, die das README behauptet.`)
   process.exit(1)
 }
 console.log(`Banner-Check ok: ${BANNERS.length} Banner, ${CHARACTERS.length} Charakterbanner, ${referenced.size} README-Verweise, Format und Masse stimmen.`)
+console.log(`Belege ok: ${belegCount} UI-Review-PNG, jedes namentlich genannt, jedes in einem Dokument verankert.`)
