@@ -401,14 +401,13 @@ try {
   stub.closeAllConnections?.()
   await new Promise((resolve) => stub.close(resolve))
   stubClosed = true
-  const stillListening = Boolean(stub.listening)
   const closedProvider = await postRaw(`${BASE}/api/capabilities/refresh`, { provider: 'nvidia' })
   ok('session.api.capabilities_unreachable_typed',
     closedProvider.status === 502 &&
     closedProvider.body?.code === 'capabilities.unreachable' &&
     closedProvider.body?.error !== 'fetch failed' &&
     /nicht erreichbar/.test(String(closedProvider.body?.error || '')),
-    `HTTP ${closedProvider.status} · ${closedProvider.body?.code || 'kein Code'} · ${closedProvider.body?.error || ''} · zu=${!stillListening} · ${JSON.stringify(closedProvider.body).slice(0, 200)}`)
+    `HTTP ${closedProvider.status} · ${closedProvider.body?.code || 'kein Code'} · ${closedProvider.body?.error || ''}`)
 } catch (error) {
   failed += 1
   console.error(`FAIL  session.api.lauf — ${error.message}`)

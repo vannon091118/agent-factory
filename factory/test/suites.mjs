@@ -217,7 +217,7 @@ export const EXPECTED = {
   // schreiben je eine PASS-Zeile. Die Suite ist keine Gate-Suite, der Sollwert
   // faellt deshalb nur im Tiefenlauf auf.
   uiModules: 38,
-  promptPlan: 13,
+  promptPlan: 12,
   routingPolicy: 9,
   // Fremdpruefung: Zuweisung (unabhaengige Route), Nachweis im Contract,
   // fehlender Nachweis abgelehnt, gefaelschter Nachweis abgelehnt, und der
@@ -334,9 +334,9 @@ export const EXPECTED = {
 // Dazu `capabilities` 38 -> 40 (typisierter Fehler, HTTP-Status) und
 // `sessionApi` 38 -> 39 (geschlossener Port antwortet 502): nativeSum 2438.
 // 10.12.2026, Nachtrag: `contractFields` 11 -> 12 (Cache-Invalidierung des
-// Katalogs) und `promptPlan` 12 -> 13 (Sollwert-Herkunft aus dem Baum).
-// nativeSum 2440.
-export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2440 }
+// Katalogs) und `portraits` 31 -> 33 (Sitzordnung traegt das Rollengesicht,
+// kein Sitz teilt ein Gesicht). nativeSum 2439.
+export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2439 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

@@ -10252,7 +10252,7 @@ function at({ store: e }) {
 								}),
 								/* @__PURE__ */ (0, V.jsxs)("span", {
 									className: "sb-guild-copy",
-									children: [/* @__PURE__ */ (0, V.jsx)("b", { children: t.name }), /* @__PURE__ */ (0, V.jsx)("small", { children: tt(t.provider + " / " + t.model, 30) })]
+									children: [/* @__PURE__ */ (0, V.jsx)("b", { children: t.name }), /* @__PURE__ */ (0, V.jsx)("small", { children: tt((t.roleLabel || t.role) + " · " + t.provider + " / " + t.model, 34) })]
 								}),
 								/* @__PURE__ */ (0, V.jsxs)("span", {
 									className: "sb-guild-actions",

@@ -19,7 +19,7 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.367 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.367 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.366 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.366 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
@@ -55,10 +55,15 @@ von Hand.
   antwortet `502 capabilities.unreachable` mit `ECONNREFUSED` auf einem Port,
   den die Suite selbst hielt.
 - **`planStepFields` ist im Prozess invalidierbar.** Der Katalog-Cache hing an
-  nichts; jetzt an Pfad, Groesse und mtime. `plan.catalog_cache_invalidates`
-  schreibt den Katalog um und liest die neue Feldliste im selben Lauf.
+  nichts; jetzt an Pfad, Groesse und mtime (Nanosekunden).
+  `plan.catalog_cache_invalidates` schreibt den Katalog um und liest die neue
+  Feldliste im selben Lauf.
+- **Die Pool-Zeile nennt jetzt die Rolle.** Vorher stand dort nur Provider und
+  Modell; die Rolle lag im Tooltip, „jeder Sitz mit Rolle“ war im Bild also
+  nicht belegt. `portraits` prueft zusaetzlich, dass der niedrigste Sitz je
+  Rolle das Rollengesicht traegt und kein Sitz ein Gesicht teilt (33).
 
-Gate 37 Suiten, 853/853, `GATE pass`; `test:deep` 2367/2367, `run=complete`.
+Gate 37 Suiten, 852/852, `GATE pass`; `test:deep` 2366/2366, `run=complete`.
 `factory/lib/hooks.mjs` und `factory-tool.mjs` bleiben unberuehrt (fremde
 Arbeit auf `fix/git-filter-tokens`).
 

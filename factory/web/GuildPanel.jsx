@@ -187,7 +187,7 @@ export function GuildPanel({ store }) {
                 <span className="sb-guild-face"><img src={portraitById(faces.get(entry.id) || 'runner')} alt="" width={17} height={17} loading="lazy" decoding="async" /></span>
                 <span className="sb-guild-copy">
                   <b>{entry.name}</b>
-                  <small>{shortLine(entry.provider + ' / ' + entry.model, 30)}</small>
+                  <small>{shortLine((entry.roleLabel || entry.role) + ' · ' + entry.provider + ' / ' + entry.model, 34)}</small>
                 </span>
                 <span className="sb-guild-actions">
                   <span className="sb-guild-state">{entry.team ? 'Team' : `Lv ${entry.level}`}</span>

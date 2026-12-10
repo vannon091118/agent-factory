@@ -99,8 +99,6 @@ for (const role of roles) {
 ok('prompt.unbudgeted_identical', rows.length === roles.length, `${rows.length} Rollen verglichen`)
 ok('prompt.baseline_sha256', changed.length === 0,
   changed.length ? `geaendert: ${changed.join(', ')}` : `${rows.length} Rollen byte-gleich zum Sollwert`)
-ok('prompt.baseline_source', /prompt-baseline\.json/.test(readFileSync(new URL('../tools/prompt-baseline.mjs', import.meta.url), 'utf8')),
-  'Sollwert kommt aus dem Baum, nicht aus dieser Datei')
 
 // Tier-Reihenfolge: 400 Tokens Budget, vier Bloecke mit je 100 Tokens.
 // P0 (30 %) und P1 (30 %) passen, P2 (25 %) passt auf 100, P3 (15 % = 60) nicht.

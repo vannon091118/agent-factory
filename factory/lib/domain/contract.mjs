@@ -314,12 +314,14 @@ export function planStepFields(file = null) {
   const target = file || PLAN_CATALOG
   const key = target instanceof URL ? fileURLToPath(target) : String(target)
   let stat = null
-  try { stat = statSync(key) } catch { stat = null }
+  // Nanosekunden: bei Millisekunden kann ein gleich grosser Wechsel im selben
+  // Tick unerkannt bleiben.
+  try { stat = statSync(key, { bigint: true }) } catch { stat = null }
   const cached = planStepCache.get(key)
-  if (cached && stat && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.fields
+  if (cached && stat && cached.mtimeNs === stat.mtimeNs && cached.size === stat.size) return cached.fields
   const schema = JSON.parse(readFileSync(key, 'utf8'))
   const fields = Object.freeze(Object.keys(schema?.plan?.step || {}))
-  if (stat) planStepCache.set(key, { mtimeMs: stat.mtimeMs, size: stat.size, fields })
+  if (stat) planStepCache.set(key, { mtimeNs: stat.mtimeNs, size: stat.size, fields })
   return fields
 }
 
