@@ -3,6 +3,7 @@
 // hereingereicht, damit dieses Modul ohne DB und ohne Seiteneffekte testbar ist.
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { reviewIndependenceProblem } from '../review-independence.mjs'
 
 export function statusToExit(status) {
   if (status === 'complete' || status === 'complete_with_warnings') return 0
@@ -169,6 +170,11 @@ export function validateContract(schema, role, contract, statuses = [], childRol
     const issue = planProblem(contract.plan, schema.planStages || [])
     if (issue) return issue
   }
+  // Fremdpruefung ist Pflicht, nicht Prosa: fehlt der Nachweis der Runtime,
+  // ist der Contract ungueltig (Exit 95). Der Vermerk bei fehlender Diversitaet
+  // bleibt ein Vermerk — er blockt nicht, er steht im Contract.
+  const independence = reviewIndependenceProblem(schema, role, contract)
+  if (independence) return independence
   return null
 }
 

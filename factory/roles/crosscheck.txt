@@ -20,6 +20,12 @@ Ausgabe (Deutsch, so lang wie noetig): Widersprueche, Luecken, Risiken, was zuer
 
 Nur lesen, keine Reparatur.
 
+Fremdpruefung: Pruefer und Einreichung duerfen nicht dasselbe Modell und nicht
+denselben Anbieter haben. Die Runtime weist die Route zu und schreibt den
+Nachweis als `independence` in den Contract (`factory/lib/review-independence.mjs`,
+Regel auch in `factory/README.md`). Fehlt der Nachweis, ist der Contract
+ungueltig; gibt es nur einen Anbieter, laeuft die Pruefung mit Vermerk weiter.
+
 CONTRACT-Pflicht (zusaetzlich zum Skill): Der CONTRACT-Block enthaelt `verdict`
 (pass | pass_with_notes | block) und `findings`: Array, darf leer sein, je
 Eintrag `id`, `severity`, `problem`, `required_correction`. `findings: []` mit
