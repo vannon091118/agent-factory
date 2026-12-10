@@ -48,14 +48,6 @@ export function getEscalation(id) {
   return rowToEscalation(get('SELECT * FROM escalations WHERE id = ?', id))
 }
 
-export function listEscalations({ state = 'open', limit = 50 } = {}) {
-  const capped = Math.max(1, Math.min(200, Number(limit) || 50))
-  const rows = state === 'all'
-    ? all('SELECT * FROM escalations ORDER BY created_at DESC LIMIT ?', capped)
-    : all('SELECT * FROM escalations WHERE state = ? ORDER BY created_at DESC LIMIT ?', state, capped)
-  return rows.map(rowToEscalation)
-}
-
 // `escalate` ist der einzige Schreiber. Idempotent ist derselbe offene Fall
 // (Mission + Ursache, sonst Job + Ursache); die Identitaet wird hier entschieden,
 // nicht in jedem Aufrufer mit einer zweiten SELECT-Abfrage. `created` sagt dem

@@ -15,8 +15,13 @@ export const EXPECTED = {
   hooks: 49,
   domain: 14,
   release: 20,
-  releaseApi: 9,
-  responsive: 9,
+  // 12 statt 9: Zielbeweis (`target`), geschlossener Browser (`browser_clean`)
+  // und beendeter Testdaemon (`daemon_clean`) sind eigene Pruefungen. Die alte
+  // 9 war eine Sollzahl fuer einen Lauf, der 10 PASS schrieb.
+  releaseApi: 12,
+  // 11 statt 9: derselbe Zielbeweis plus Aufraeum-Nachweis; die 8
+  // Layoutpruefungen bleiben unveraendert.
+  responsive: 11,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
@@ -158,6 +163,8 @@ export const EXPECTED = {
   editApproval: 9,
   exitCodes: 14,
   statusTable: 22,
+  // Forum-Chronik: Ereignis zu Post, genau einmal, Figur und Lesepfad.
+  forum: 13,
 }
 
 // Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
@@ -186,7 +193,11 @@ export const EXPECTED = {
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 19, deep: 84, nativeSum: 2087 }
+// 10.12.2026, gemessen nach dem Merge mit main: 20 Gate-Suiten und 2105 native
+// Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
+// P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
+// ohne docker und empty, nicht uebernommen.
+export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2105 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -474,6 +485,9 @@ export const NATIVE_SUITES = [
   // Eine Zahl, eine Bedeutung: die Exit-Code-Zuordnung inklusive Crash-Recovery.
   { key: 'exitCodes', script: 'exit-codes.mjs', expected: EXPECTED.exitCodes, timeoutMs: 60000, estMs: 31 },
   { key: 'statusTable', script: 'status-table.mjs', expected: EXPECTED.statusTable, timeoutMs: 60000, estMs: 40 },
+  // Forum-Chronik: je Ereignis hoechstens ein Post, ohne Ereignis keiner,
+  // Reihenfolge, Figur, Paging und der eine Schreibpfad. Kein Netz, kein LLM.
+  { key: 'forum', script: 'forum-posts.mjs', expected: EXPECTED.forum, timeoutMs: 60000, estMs: 300, gate: true },
 ]
 
 // Die beiden Selbsttests: Runner-Semantik, keine Fachlogik.
@@ -517,8 +531,15 @@ export const DOCKER_EMPTY_SUITE = {
 // abhaengen. Ein Riss im Pool ist weiter ein namentlicher FAIL
 // (`GATE fail: testzeit`). Keiner der separierten Teile darf still ausfallen:
 // ihre Ergebnisse zaehlen in dasselbe Gate und in dieselbe SUMMARY.
+// Zeitbudget, gemessen statt geraten (2026-12-10, Integrationsstand
+// `integ/phase-1`, dieselbe Maschine): drei Laeufe `npm test` ergaben 81 s,
+// 74 s und 81 s Gate-Zeit bei 534/534 PASS; die Wandzeit lag bei 134/129/133 s.
+// Die Grenze ist der doppelte schlechteste Gate-Wert (162 s), auf das naechste
+// 30-s-Raster gehoben, mindestens 240 s. Faktor 2 statt 3: eine Verdopplung
+// der Laufzeit soll auffallen, und Hardware-Schwankungen von 10-20 % passen
+// weiter durch. Kein `--no-verify`: reisst diese Grenze, ist das ein Befund.
 export const GATE_SUITE_LIMIT_MS = 60000
-export const GATE_BUDGET_MS = 60000
+export const GATE_BUDGET_MS = 240000
 
 // E2E ist kein Tiefen-Teil. Der Browserlauf gegen den echten Daemon schreibt
 // seine eigene Zusammenfassung (`80/80 Pruefungen gruen`), belegt einen ganzen

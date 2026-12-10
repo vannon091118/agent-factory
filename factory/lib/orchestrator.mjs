@@ -1,46 +1,45 @@
 // Orchestrator: Queue (bis zu config.workers parallel), Vertragspruefung,
 // Rollen-Anpassung, Board und Heartbeat. Eine Datenbank, kein Fremdprojekt.
 import path from 'node:path'
-import { readdirSync } from 'node:fs'
 import {
   config,
   ROOT,
   nowIso,
-  newId, autonomyPolicy,
+  autonomyPolicy,
 } from './store.mjs'
 import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from './db.mjs'
 import { trace } from './trace.mjs'
 import { emitEvent, emitStage } from './events/emit.mjs'
 import { escalate } from './escalations.mjs'
-import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
+import { loadRole, contractReminder, listRoles } from './roles.mjs'
 import { chat } from './llm.mjs'
 import { flushRouting, modelConfig, providerCapacity, rpmLimitFor } from './router.mjs'
 import os from 'node:os'
 import {
   acquireWorkspaceLock, candidateProblem, capacityWorkers, nextCandidate, releaseWorkspaceLock,
 } from './orchestrator/scheduler.mjs'
-import { activeProvider, activeProviderId } from './providers.mjs'
+import { activeProviderId } from './providers.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
-import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './model-router.mjs'
-import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './records.mjs'
+import { chooseRoute, recordJobOutcome, releaseRoute } from './model-router.mjs'
+import { jobFromRow, agentFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
-import { ensureIdentity, recordTurnIdentity } from './identities.mjs'
+import { ensureIdentity, recordTurnIdentity, syncCastIdentities } from './identities.mjs'
 import { bindJobIdentity, guildRivalryDirective, recordGuildTurn, selectGuildIdentityForRole } from './guild.mjs'
 import { contextDirective, finalizeTurn } from './relation.mjs'
-import { boardDigest, routeUserPrompt, routeUserPromptParts, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
+import { routeUserPrompt, routeUserPromptParts, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
 import {
-  ensureAgent, ensureLegacyTeam, ensureGitQaTeam, legacyAgentByKey, agentsList as agentsListIn, retireAgentIn, spawnAgentIn, LEGACY_TEAM,
+  ensureAgent, ensureLegacyTeam, ensureGitQaTeam, legacyAgentByKey, LEGACY_TEAM,
 } from './agent-repo.mjs'
-import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
-import { boundWorkspace, sessionDigest, digestTracePayload, recordSessionNote, getSession } from './session-repo.mjs'
+import { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
+import { sessionDigest, digestTracePayload, recordSessionNote } from './session-repo.mjs'
 import { appendSessionReport, maybeCompressOnModelSwitch } from './context-compression.mjs'
 import { getWorkspace } from './workspaces.mjs'
-import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
-import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
+import { advanceMissions, missionContextForJob } from './mission.mjs'
+import { advanceReleases, recoverInterruptedReleases, resumeReleaseBackground } from './release-service.mjs'
 import { extractContract, extractContractResult, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
 import { contractFailureContext, loadContractCatalog } from './domain/project-contract.mjs'
 import { enqueueBatch, enqueue, configureJobQueue } from './job-queue.mjs'
-import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
+import { MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 import { transition } from './domain/transitions.mjs'
 import { statusFor } from './orchestrator/status.mjs'
 import { applyOutjobSkillResult, buildSkillOutjobMessages, classifyWorkDomain, collectAgentSkillOutjobContext, matchAndInjectSkillsForJob, recordAgentWorkTelemetry } from './skills.mjs'
@@ -171,6 +170,9 @@ export async function init() {
 
   const lead = ensureAgent('orchestrator')
   await trace('orchestrator.persistent', { agentId: lead.id, role: lead.role, entry: 'B' })
+  // Ein bestehender Datenbestand traegt noch den alten Namen (Kuro, Yui, Nao).
+  // Die Reparatur zieht ihn auf die Cast-Quelle, bevor die Buehne liest.
+  syncCastIdentities()
   // Die Vision-Rolle steht ab dem Start auf der Buehne. Ohne Vision-Modell im
   // Pool bleibt `model` null; die UI zeigt dann eine sichtbare Luecke statt
   // eines stillen Textmodells.

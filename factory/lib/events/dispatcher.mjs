@@ -7,8 +7,10 @@
 // gelesen wird, wenn jemand zufaellig hinschaut.
 //
 // Vertrag:
-// - Ein Handler ist idempotent. Der Dispatcher garantiert nur "mindestens
-//   einmal"; die Wirkung darf nicht doppelt passieren.
+// - Ein Typ kann mehrere idempotente Handler haben (etwa `job.end`: Wake und
+//   Forum-Chronik). Sie laufen in der Reihenfolge ihrer Registrierung; der
+//   Dispatcher garantiert nur "mindestens einmal"; die Wirkung darf nicht
+//   doppelt passieren.
 // - `processing` ist eine Lease, kein Endzustand. Ein Prozess, der zwischen
 //   Claim und Erfolg stirbt, hinterlaesst eine abgelaufene Lease, die beim
 //   naechsten Lauf wieder `new` wird.
@@ -27,12 +29,10 @@ const handlers = new Map()
 export function registerHandler(type, fn) {
   if (typeof type !== 'string' || !type.trim()) throw new Error('Event-Typ fehlt')
   if (typeof fn !== 'function') throw new Error(`Handler fuer ${type} ist keine Funktion`)
-  handlers.set(type, fn)
+  const list = handlers.get(type) || []
+  if (!list.includes(fn)) list.push(fn)
+  handlers.set(type, list)
   return fn
-}
-
-export function registeredTypes() {
-  return [...handlers.keys()]
 }
 
 export function resetHandlers() {
@@ -77,7 +77,7 @@ export async function dispatchPending({ limit = 20, ctx = {} } = {}) {
   const ignored = ignoreUnhandled()
 
   const rows = all(
-    `SELECT seq, type, data, attempts, dedupe_key FROM events
+    `SELECT seq, at, type, data, attempts, dedupe_key FROM events
       WHERE status IN ('new', 'retry') AND (next_at IS NULL OR next_at <= ?)
       ORDER BY seq ASC LIMIT ?`,
     at,
@@ -115,19 +115,24 @@ export async function dispatchPending({ limit = 20, ctx = {} } = {}) {
     }
     result.claimed += 1
 
-    const handler = handlers.get(row.type)
-    if (!handler) {
+    const list = handlers.get(row.type)
+    if (!list || !list.length) {
       run(`UPDATE events SET status = 'ignored', next_at = NULL WHERE seq = ?`, row.seq)
       result.ignored += 1
       continue
     }
 
     const attempts = Number(row.attempts || 0) + 1
+    const event = {
+      seq: Number(row.seq),
+      at: String(row.at || ''),
+      type: row.type,
+      data: parseData(row.data),
+      attempts,
+      dedupeKey: row.dedupe_key || null,
+    }
     try {
-      await handler(
-        { seq: Number(row.seq), type: row.type, data: parseData(row.data), attempts, dedupeKey: row.dedupe_key || null },
-        ctx,
-      )
+      for (const handler of list) await handler(event, ctx)
       run(`UPDATE events SET status = 'done', handler = ?, next_at = NULL WHERE seq = ?`, row.type, row.seq)
       result.done += 1
     } catch (error) {

@@ -20,11 +20,12 @@ import { trace } from './trace.mjs'
 import { conflict } from './domain/errors.mjs'
 import { classifyLane } from './intake/classify.mjs'
 import { gitContext, probeGit } from './intake/runtime-probe.mjs'
+import { nameFor } from '../ui/cast.js'
 
 export { CHAT_MAX, LANES, classifyLane, classifyMissionShape, shapeGuide, suggestRole } from './intake/classify.mjs'
 
 const CHAT_SYSTEM = [
-  'Du bist Kuro, der Orchestrator der Factory. Der Nutzer spricht im Direktkanal mit dir, nicht mit einem Job.',
+  `Du bist ${nameFor('orchestrator')}, der Orchestrator der Factory. Der Nutzer spricht im Direktkanal mit dir, nicht mit einem Job.`,
   'Antworte in der Sprache der Frage, knapp und konkret. Kein Contract, kein JSON, keine Rollenfloskel.',
   'Du hast in diesem Modus keine Werkzeuge und siehst keine Dateien. Was du nicht weisst, sagst du; rate nicht.',
   'Die Runtime filtert jede Nachricht vor: braucht sie Werkzeuge, Dateien oder einen Git-Eingriff, laeuft sie automatisch als kurzer Job oder Mission. Der Nutzer muss keinen Job benennen und kein Kommando liefern.',

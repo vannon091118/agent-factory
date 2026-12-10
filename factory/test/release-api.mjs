@@ -3,18 +3,24 @@
 // die Buehne im echten Browser. Die frueheren Klick-Pfade des Vanilla-Modals
 // gehoeren zu Code, den es nicht mehr gibt; das React-Release-Fenster hat eine
 // eigene Abnahme und steht in `todo.md` als offener Punkt.
+//
+// Ziel und Browser kommen aus `browser.mjs`: erst Health, Token und L4-Einstieg
+// beweisen, dann starten. Ohne lebenden Daemon bricht der Lauf vor dem
+// Browserstart ab — eine leere Seite ist kein Testfall.
+//
+// Diese Suite seedet eine Release-Zeile in ihre eigene DB. Sie nimmt deshalb
+// nur einen eigenen Testdaemon (`ownOnly`): ein fremder Daemon haette eine
+// andere DB, und dann prueften `config` und `status` etwas anderes als das
+// Fixture. Der Abbruch ist ehrlicher als ein gruener Haken auf fremdem Stand.
 import path from 'node:path'
-import { spawn } from 'node:child_process'
 import { mkdir, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
-import { chromium } from '@playwright/test'
+import { browserStats, openBrowser, resolveTarget } from './browser.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.release-api')
-const PORT = 7814
-const BASE = `http://127.0.0.1:${PORT}`
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 let failed = 0
+let target = null
 let browser = null
 const ok = (name, condition, detail = '') => {
   if (condition) console.log(`PASS  ${name}${detail ? ` — ${detail}` : ''}`)
@@ -34,29 +40,11 @@ run(
   'diff --git a/app.txt b/app.txt\n+hello', 'app.txt | 1 +', new Date().toISOString(), new Date().toISOString(),
 )
 closeDb()
-const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], {
-  cwd: ROOT,
-  env: {
-    ...process.env,
-    FACTORY_PORT: String(PORT),
-    FACTORY_DATA_DIR: TMP,
-    FACTORY_DB: path.join(TMP, 'factory.db'),
-    FACTORY_WORKERS: '0',
-    FACTORY_RELEASE_ROOT: TMP,
-  },
-  stdio: 'ignore',
-})
 
 try {
-  let healthy = false
-  for (let i = 0; i < 50; i += 1) {
-    try {
-      if ((await fetch(`${BASE}/api/health`)).ok) { healthy = true; break }
-    } catch {}
-    await sleep(100)
-  }
-  ok('release.api.daemon', healthy, healthy ? `port ${PORT}` : 'kein Health')
-  if (!healthy) throw new Error('Daemon nicht erreichbar')
+  target = await resolveTarget({ suite: 'release.api', dataDir: TMP, ownOnly: true })
+  ok('release.api.target', true, target.detail)
+  const BASE = target.apiUrl
 
   const config = await (await fetch(`${BASE}/api/releases/config`)).json()
   ok('release.api.config', config.mode === 'manual' && config.tone === 'sachlich', `${config.mode}/${config.tone}`)
@@ -76,9 +64,9 @@ try {
   const stageCss = await fetch(`${BASE}/ui/stage-room.css`)
   ok('release.api.stage_css', stageCss.ok && (stageCss.headers.get('content-type') || '').includes('text/css'), stageCss.headers.get('content-type'))
 
-  browser = await chromium.launch({ headless: true })
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
-  await page.goto(`${BASE}/`, { waitUntil: 'domcontentloaded' })
+  browser = await openBrowser({ uiUrl: target.uiUrl, apiUrl: target.apiUrl, token: target.token, suite: 'release.api', proven: true })
+  const page = await browser.newPage({ width: 1440, height: 900 })
+  await page.goto(`${target.uiUrl}/`, { waitUntil: 'domcontentloaded' })
   await page.waitForSelector('.rail-tab', { timeout: 10000 })
   const railTabs = await page.locator('.rail-tab').count()
   ok('release.api.l4_shell', railTabs >= 3, `${railTabs} Register`)
@@ -100,10 +88,28 @@ try {
   failed += 1
   console.error(`FAIL  release.api.lauf — ${error.message}`)
 } finally {
-  if (browser) await browser.close().catch(() => {})
-  const exited = new Promise((resolve) => server.once('exit', resolve))
-  server.kill()
-  await Promise.race([exited, sleep(2000)])
+  if (browser) {
+    try {
+      await browser.close()
+      ok('release.api.browser_clean', true, `${browserStats().closed}/${browserStats().browsers} geschlossen, Waisen ${browserStats().forced}`)
+    } catch (error) {
+      ok('release.api.browser_clean', false, error.message)
+    }
+  } else {
+    ok('release.api.browser_clean', true, 'kein Browser gestartet')
+  }
+  if (target?.source === 'spawned') {
+    try {
+      await target.stop()
+      ok('release.api.daemon_clean', true, `${browserStats().daemonsStopped}/${browserStats().daemons} beendet, Waisen ${browserStats().daemonsForced}`)
+    } catch (error) {
+      ok('release.api.daemon_clean', false, error.message)
+    }
+  } else if (target) {
+    ok('release.api.daemon_clean', true, `fremdes Ziel (${target.source}), nichts zu beenden`)
+  } else {
+    ok('release.api.daemon_clean', false, 'kein Ziel aufgeloest')
+  }
   await rm(TMP, { recursive: true, force: true }).catch(() => {})
 }
 

@@ -6,6 +6,9 @@ import { Avatar } from './Avatar.jsx'
 import { ReportShelf } from './ReportShelf.jsx'
 import { useStoreSelector } from './useStoreSelector.js'
 import { bumpUnread, composeIntakeText, intakeActionHint, isNearBottom, primaryActionLabel } from './panel-logic.js'
+import { nameFor } from '/ui/cast.js'
+
+const ORCHESTRATOR_NAME = nameFor('orchestrator')
 import { findLiveOrchestrator, LIVE_JOB_STATES } from '/ui/store-selectors.js'
 
 const STARTER_PROMPTS = [
@@ -161,7 +164,7 @@ export function OrchestratorChatPanel({ store }) {
         goal: 'Keine Session gewählt — Fragen laufen direkt, Aufträge legen eine Session an.',
       }
     }
-    if (!currentMission) return { pct: 0, label: 'Bereit', goal: 'Direktkanal zu Kuro bereit — Auftrag oder Frage senden.' }
+    if (!currentMission) return { pct: 0, label: 'Bereit', goal: `Direktkanal zu ${ORCHESTRATOR_NAME} bereit — Auftrag oder Frage senden.` }
     const stages = currentMission.stages || []
     const done = stages.filter((s) => s.state === 'complete').length
     const running = stages.some((s) => s.state === 'running')
@@ -265,20 +268,20 @@ export function OrchestratorChatPanel({ store }) {
         j.error ||
         (isLive ? 'Koordiniert den Auftrag.' : 'Kein Ergebnisbericht.'),
       ).trim()
-      const kuroLearn = !isLive ? impulseByJob.get(j.id) || null : null
-      const kuroOutjob = outjobBySourceJob.get(j.id) || null
-      const kuroActs = activatedByJob.get(j.id) || []
+      const orchLearn = !isLive ? impulseByJob.get(j.id) || null : null
+      const orchOutjob = outjobBySourceJob.get(j.id) || null
+      const orchActs = activatedByJob.get(j.id) || []
 
         items.push({
         id: `k-${j.id}`,
-        who: 'kuro',
+        who: 'orchestrator',
         role: 'orchestrator',
-        authorName: 'Kuro',
+        authorName: ORCHESTRATOR_NAME,
         authorRole: 'Orchestrator',
         tag: phaseOfJob(j).label,
         text: summary,
-        learningNote: kuroLearn?.summary || (kuroOutjob?.state === 'running' ? '⚒ Skill-Schmiede Outjob läuft…' : null),
-        activatedSkills: kuroActs,
+        learningNote: orchLearn?.summary || (orchOutjob?.state === 'running' ? '⚒ Skill-Schmiede Outjob läuft…' : null),
+        activatedSkills: orchActs,
         state: j.state || 'queued',
         exit: j.exit,
         time: timeLabel(j.finishedAt || j.createdAt),
@@ -370,9 +373,9 @@ export function OrchestratorChatPanel({ store }) {
       if (!rep?.body) continue
       items.push({
         id: `rep-${rep.id || rep.createdAt || rep.stage}`,
-        who: 'kuro',
+        who: 'orchestrator',
         role: 'orchestrator',
-        authorName: 'Kuro',
+        authorName: ORCHESTRATOR_NAME,
         authorRole: 'Orchestrator',
         text: rep.body,
         tag: rep.stage ? `Stufe ${rep.stage}` : 'Bericht',
@@ -396,9 +399,9 @@ export function OrchestratorChatPanel({ store }) {
       const speakerId = identity(speakerRole)
       items.push({
         id: `xpd-${d.id || key}`,
-        who: speakerRole === 'orchestrator' ? 'kuro' : 'agent',
+        who: speakerRole === 'orchestrator' ? 'orchestrator' : 'agent',
         role: speakerRole,
-        authorName: isPenalty ? 'Kuro' : targetId.name,
+        authorName: isPenalty ? ORCHESTRATOR_NAME : targetId.name,
         authorRole: isPenalty ? `Rüge an ${targetId.name}` : speakerId.role,
         tag: isPenalty ? `${d.xpDelta} XP` : `+${d.xpDelta} Bonus-XP`,
         text: d.dialogue,
@@ -436,9 +439,9 @@ export function OrchestratorChatPanel({ store }) {
         const isForgotten = t === 'skill.forgotten'
         items.push({
           id: `ske-${ev.id}`,
-          who: isForgotten ? 'kuro' : 'agent',
+          who: isForgotten ? 'orchestrator' : 'agent',
           role: isForgotten ? 'orchestrator' : (p.role || 'editor'),
-          authorName: isForgotten ? 'Kuro' : targetId.name,
+          authorName: isForgotten ? ORCHESTRATOR_NAME : targetId.name,
           authorRole: isForgotten ? `Skill-Prüfung · ${targetId.name}` : targetId.role,
           tag: isForgotten ? 'Skill vergessen' : 'Skill-Eskalation',
           text: p.summary || `${targetId.name}: ${p.skillName || 'Skill'}`,
@@ -450,16 +453,16 @@ export function OrchestratorChatPanel({ store }) {
       }
     }
 
-    // Optimistische Benutzernachrichten und direkte Kuro-Antworten. Die
+    // Optimistische Benutzernachrichten und direkte Orchestrator-Antworten. Die
     // Antwort ist kein Job und wird deshalb nicht aus der Jobliste erfunden.
     for (const opt of (scopeAll ? [] : optimisticChat)) {
       if (!opt?.body) continue
-      if (opt.who === 'kuro') {
+      if (opt.who === 'orchestrator') {
         items.push({
           id: opt.id,
-          who: 'kuro',
+          who: 'orchestrator',
           role: 'orchestrator',
-          authorName: 'Kuro',
+          authorName: ORCHESTRATOR_NAME,
           authorRole: 'Orchestrator',
           tag: 'Direkt',
           text: opt.body,
@@ -488,7 +491,7 @@ export function OrchestratorChatPanel({ store }) {
   const previewText = composeIntakeText(draft, contextNote)
   const previewLane = intakePreview?.text === previewText ? intakePreview.lane : undefined
   const actionLabel = primaryActionLabel({ lane: previewLane, live: Boolean(liveOrch) })
-  const laneHint = intakeActionHint(previewLane)
+  const laneHint = intakeActionHint(previewLane, ORCHESTRATOR_NAME)
 
   const scrollFeedToBottom = () => {
     const el = feedRef.current
@@ -617,7 +620,7 @@ export function OrchestratorChatPanel({ store }) {
           <h2 className="orch-pin-title">
             {currentMission
               ? `Mission: ${shortTask(currentMission.scope || currentMission.goal, 80)}`
-              : 'Orchestrator · Kuro'}
+              : `Orchestrator · ${ORCHESTRATOR_NAME}`}
           </h2>
           <span
             className={'orch-pin-badge' + (currentMission?.state === 'blocked' ? ' is-bad' : liveOrch ? ' is-live' : '')}
@@ -683,7 +686,7 @@ export function OrchestratorChatPanel({ store }) {
                 ? 'Status wird geladen …'
                 : scopeAll
                   ? 'Keine laufenden Läufe in der Gesamtansicht'
-                  : 'Büro still · Kuro wartet auf den nächsten Auftrag'}
+                  : `Büro still · ${ORCHESTRATOR_NAME} wartet auf den nächsten Auftrag`}
             </span>
           )}
         </div>
@@ -702,13 +705,13 @@ export function OrchestratorChatPanel({ store }) {
         ) : !messages.length && scopeAll ? (
           <div className="orch-welcome">
             <p className="orch-welcome-lead">
-              Keine geladenen Läufe in der Gesamtansicht. Wähle eine Session, um direkt mit Kuro zu sprechen.
+              Keine geladenen Läufe in der Gesamtansicht. Wähle eine Session, um direkt mit {ORCHESTRATOR_NAME} zu sprechen.
             </p>
           </div>
         ) : !messages.length ? (
           <div className="orch-welcome">
             <p className="orch-welcome-lead">
-              Direktkanal zu <strong>Kuro</strong>. Eine Frage wird direkt beantwortet, ein kleiner Auftrag geht als einzelner Job raus, und nur echter Strukturbedarf startet eine Mission. Kuro sagt dir, was er daraus macht.
+              Direktkanal zu <strong>{ORCHESTRATOR_NAME}</strong>. Eine Frage wird direkt beantwortet, ein kleiner Auftrag geht als einzelner Job raus, und nur echter Strukturbedarf startet eine Mission. {ORCHESTRATOR_NAME} sagt dir, was er daraus macht.
             </p>
             <div className="orch-starters">
               {STARTER_PROMPTS.map((prompt) => (
@@ -779,7 +782,7 @@ export function OrchestratorChatPanel({ store }) {
         {liveOrch ? (
           <div className="orch-typing" aria-live="polite">
             <span className="orch-typing-dot" />
-            <span>{readOnlyScope ? 'Laufende Läufe — die Gesamtansicht ist lesend' : 'Kuro arbeitet aktiv — Antworten erscheinen live'}</span>
+            <span>{readOnlyScope ? 'Laufende Läufe — die Gesamtansicht ist lesend' : `${ORCHESTRATOR_NAME} arbeitet aktiv — Antworten erscheinen live`}</span>
           </div>
         ) : null}
 
@@ -845,7 +848,7 @@ export function OrchestratorChatPanel({ store }) {
           placeholder={readOnlyScope
             ? 'Gesamtansicht ist lesend — Session wählen …'
             : liveOrch
-              ? 'Direkt an Kuro senden (Scope anpassen, nachfragen) …'
+              ? `Direkt an ${ORCHESTRATOR_NAME} senden (Scope anpassen, nachfragen) …`
               : selectedSessionId
                 ? 'Auftrag, Frage oder Mission …'
                 : 'Frage oder Auftrag ohne Session …'}

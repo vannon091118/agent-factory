@@ -13,7 +13,7 @@ import { syncCapabilityRegistry } from './lib/capability-store.mjs'
 import { purgeExpiredSessions } from './lib/session-repo.mjs'
 import { json, statusFor } from './lib/http.mjs'
 import {
-  PORT, HOST, TOKEN, EXPOSED_BIND, TOKEN_ENFORCED, ALLOW_INSECURE_BIND,
+  PORT, HOST, TOKEN, EXPOSED_BIND, ALLOW_INSECURE_BIND,
   pidFile, dbLabel, requireToken, requireSameOrigin,
 } from './server/shared.mjs'
 import { serveStatic } from './server/static.mjs'

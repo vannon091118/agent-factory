@@ -27,8 +27,12 @@ const board = {
 }
 const letters = deriveLetters(board, [])
 ok('l4.letters_from_board', letters.length === 1 && letters[0].kind === 'note', `count=${letters.length}`)
+// `from` ist ein Anzeigename, keine Kennung. Der gespeicherte Autor `kuro`
+// loest auf denselben Eintrag auf wie die Rolle und zeigt deshalb Shinon —
+// ein alter Rollenwert bricht nicht, aber er bringt auch keinen zweiten Namen
+// zurueck.
 ok('l4.letter_route_and_text',
-  letters[0].from === 'kuro' && letters[0].to === 'Yui' &&
+  letters[0].from === 'Shinon' && letters[0].to === 'Lhytaria' &&
   letters[0].text.startsWith('Ein echter Brief'),
   `${letters[0].from} → ${letters[0].to}`)
 ok('l4.letter_key_stable', deriveLetters(board, [])[0].key === letters[0].key)
@@ -38,7 +42,7 @@ ok('l4.letter_key_changes_with_comment',
 const delegated = deriveLetters({ threads: [] }, [{ id: 'ev-1', type: 'job.delegated', role: 'editor', task: 'Prüfe die mobile Ansicht.' }])
 ok('l4.letter_from_delegation',
   delegated.length === 1 && delegated[0].kind === 'order' &&
-  delegated[0].from === 'Orchestrator' && delegated[0].to === 'Yui',
+  delegated[0].from === 'Orchestrator' && delegated[0].to === 'Lhytaria',
   `${delegated[0]?.from} → ${delegated[0]?.to}`)
 ok('l4.letter_ignores_other_events', deriveLetters({ threads: [] }, [{ id: 'ev-2', type: 'job.running', role: 'editor' }]).length === 0)
 ok('l4.letter_short_text', shortText('x'.repeat(200)).length === 110 && shortText('  a\n b  ') === 'a b')

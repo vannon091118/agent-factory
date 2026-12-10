@@ -5,7 +5,7 @@ import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { saveAgentStatus } from '../agent-state.mjs'
 import { purgeExpiredSessions } from '../session-repo.mjs'
-import { activeChildren, setJob } from './prompt.mjs'
+import { activeChildren } from './prompt.mjs'
 import { transition } from '../domain/transitions.mjs'
 import { dispatchPending } from '../events/dispatcher.mjs'
 // Registriert die Handler (job.end, daemon.recover). Import mit Nebenwirkung,

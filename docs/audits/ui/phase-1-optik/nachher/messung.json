@@ -1,0 +1,601 @@
+{
+  "phase": "nachher",
+  "base": "http://127.0.0.1:7823",
+  "bundle": "C:/Windows/TEMP/af-ui-phase1/dist/l4-app.js",
+  "at": "2026-12-10T00:09:58.732Z",
+  "extra": {
+    "depthGuard": {
+      "tier": "not",
+      "dx": "0.000",
+      "dy": "0.000",
+      "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+      "props": "matrix(1, 0, 0, 1, 0, 0)"
+    }
+  },
+  "result": {
+    "wide": {
+      "leitstand-1440": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          261,
+          174,
+          746,
+          442
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "0.000",
+          "dy": "0.000",
+          "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+          "props": "matrix(1, 0, 0, 1, 0, 0)",
+          "wires": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      },
+      "buehne-1440-mitte": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          261,
+          174,
+          746,
+          442
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "0.000",
+          "dy": "0.000",
+          "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+          "props": "matrix(1, 0, 0, 1, 0, 0)",
+          "wires": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      },
+      "buehne-1440-rand": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          261,
+          174,
+          746,
+          442
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "0.000",
+          "dy": "0.000",
+          "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+          "props": "matrix(1, 0, 0, 1, 0, 0)",
+          "wires": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      },
+      "forum-1440-top": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          248,
+          248,
+          232,
+          248,
+          248,
+          232,
+          232,
+          248,
+          248,
+          232,
+          248,
+          247
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 34,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          261,
+          174,
+          746,
+          442
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "0.000",
+          "dy": "0.000",
+          "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+          "props": "matrix(1, 0, 0, 1, 0, 0)",
+          "wires": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      },
+      "forum-1440-hover": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          248,
+          248,
+          232,
+          248,
+          248,
+          232,
+          232,
+          248,
+          248,
+          232,
+          248,
+          247
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 34,
+          "scrollTop": 291
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          261,
+          174,
+          746,
+          442
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "0.000",
+          "dy": "0.000",
+          "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+          "props": "matrix(1, 0, 0, 1, 0, 0)",
+          "wires": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      },
+      "forum-1440-scrolled": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          248,
+          248,
+          232,
+          248,
+          248,
+          232,
+          232,
+          248,
+          248,
+          232,
+          248,
+          247
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 34,
+          "scrollTop": 260
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          261,
+          174,
+          746,
+          442
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "0.000",
+          "dy": "0.000",
+          "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+          "props": "matrix(1, 0, 0, 1, 0, 0)",
+          "wires": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      },
+      "verlauf-1440": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          261,
+          174,
+          746,
+          442
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "0.000",
+          "dy": "0.000",
+          "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+          "props": "matrix(1, 0, 0, 1, 0, 0)",
+          "wires": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      },
+      "buehne-1440-mitte-voll": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          261,
+          174,
+          746,
+          442
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "0.000",
+          "dy": "0.000",
+          "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+          "props": "matrix(1, 0, 0, 1, 0, 0)",
+          "wires": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      },
+      "buehne-1440-rand-voll": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          261,
+          174,
+          746,
+          442
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "-0.930",
+          "dy": "-0.882",
+          "room": "matrix(1.012, 0, 0, 1.012, 2.79, 2.646)",
+          "props": "matrix(1, 0, 0, 1, 4.65, 4.41)",
+          "wires": "matrix(1, 0, 0, 1, 1.86, 1.764)"
+        }
+      }
+    },
+    "narrow": {
+      "forum-900-top": {
+        "viewport": [
+          900,
+          844
+        ],
+        "docWidth": [
+          900,
+          900
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [
+          {
+            "sel": ".phead .hint",
+            "i": 1,
+            "text": "blocked · small · Revision 1 · Stufe 1/7",
+            "box": [
+              663,
+              183,
+              207,
+              15
+            ],
+            "client": [
+              207,
+              15
+            ],
+            "scroll": [
+              256,
+              15
+            ]
+          }
+        ],
+        "overlaps": [],
+        "threadHeights": [
+          281,
+          281,
+          264,
+          281,
+          281,
+          264,
+          264,
+          281,
+          281,
+          264,
+          281,
+          280
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 34,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          213,
+          159,
+          334,
+          266
+        ],
+        "reducedMotion": false,
+        "fonts": true,
+        "depth": {
+          "dx": "0",
+          "dy": "0",
+          "room": "matrix(1.012, 0, 0, 1.012, 0, 0)",
+          "props": "matrix(1, 0, 0, 1, 0, 0)",
+          "wires": "matrix(1, 0, 0, 1, 0, 0)"
+        }
+      }
+    }
+  }
+}

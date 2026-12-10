@@ -133,6 +133,14 @@ Beleg und Reihenfolge: [`docs/audits/ui/02-phasenplan-rework.md`](docs/audits/ui
 Bestand: [`docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`](docs/audits/ui/01-bestandsaufnahme-2026-12-08.md).
 Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
 
+- [ ] **Docker-E2E klickt den gelöschten Vanilla-Leitstand.** `#jobform`,
+  `#drawer`, `#filters` und `#chats` existieren seit dem UI-Overhaul nicht
+  mehr; die Fälle brechen jetzt an der Wartestelle ab statt eine leere Seite
+  zu fotografieren. Abnahme: Selektoren der L4-UI, Fälle laufen mit Docker
+  und echtem Provider.
+- [ ] **Ein Clip bei 900 px.** `.phead .hint` (Missions-Hinweis) schneidet bei
+  900×844 ab. Der Befund ist älter als die Integration `0.0.13`; Beleg:
+  `docs/audits/ui/phase-1-optik/{vorher,nachher}/messung.json`.
 - [ ] **Drawer in Overlay-Einträge zerlegen.** `DrawerHost.jsx` (813 Zeilen)
   trägt sieben Ansichten in einem Monolithen. Abnahme: jede Ansicht ein eigener
   Registry-Eintrag, `ui-modules` grün, geöffnete Akte unverändert.
@@ -172,6 +180,14 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
 
 ## In diesem Turn bemerkt, nicht erledigt
 
+- [ ] **Docker-E2E-Fälle klicken den gelöschten Klassiker.**
+  `docker-user-e2e.mjs` und `docker-empty-workspace-e2e.mjs` warten auf
+  `#jobform`, `#drawer`, `#filters` und `#chats` — das Vanilla-Panel, das die
+  L4-Phase entfernt hat. Seit dem gemeinsamen Zielbeweis brechen sie an der
+  Wartestelle klar ab, statt eine leere Seite zu screenshotten; umgestellt sind
+  sie nicht. Abnahme: je Fall ein grüner Lauf gegen die L4-Shell mit echten
+  Selektoren, ohne Docker nicht prüfbar.
+
 - [ ] **Zehn Laufzeitlogs sind getrackt, obwohl `.gitignore` sie als Laufzeit
   führt.** `docs/audits/testkette/*.log` steht dort als „kein Quellstand“, die
   Dateien liegen aber im Baum — und `factory/test/docs-metrics.mjs` liest
@@ -198,6 +214,11 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
   `0.2.0` ist eine Angleichung an die dokumentierte Versionslinie, keine
   veröffentlichte Version. Wer `0.2.0` erwartet hat, findet sie nirgends im
   Changelog — das ist Absicht, aber es ist eine sichtbare Änderung.
+
+- [ ] **`VirtualList` mit variablen Kartenhöhen.** `BoardPanel` rechnet jetzt
+  mit der gemessenen Obergrenze (252/288 px), nicht mit der echten Höhe je
+  Karte. Abnahme: höhengenaue Vermessung oder feste Kartenhöhe ohne Textverlust,
+  Test mit mehr als 30 Threads.
 
 ## Arbeitsregeln für diesen Stand
 

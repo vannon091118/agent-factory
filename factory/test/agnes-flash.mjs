@@ -11,7 +11,7 @@ process.env.FACTORY_DATA_DIR = dir
 process.env.FACTORY_DB = path.join(dir, 'agnes-flash.db')
 process.env.FACTORY_WORKERS = '0'
 
-const { all, run } = await import('../lib/db.mjs')
+const { all, closeDb, run } = await import('../lib/db.mjs')
 const { getProvider, modelIsValid, reloadProviders } = await import('../lib/providers.mjs')
 const {
   catalogModel, mergeFetchedModels, parseModelPayload, upsertCatalogModel,
@@ -204,4 +204,8 @@ if (failed > 0) {
 } else {
   console.log(`SUMMARY agnes-flash — ${passed} Pruefungen, 0 FAIL`)
 }
+// Die Datenbank zuerst schliessen. Unter Windows haelt ein offenes
+// SQLite-Handle die Datei fest, und `rmSync` scheitert mit EPERM — der Test war
+// damit auf jedem Windows-Checkout rot, unabhaengig von seinem Ergebnis.
+closeDb()
 rmSync(dir, { recursive: true, force: true })

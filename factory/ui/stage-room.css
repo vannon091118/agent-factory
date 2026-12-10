@@ -16,6 +16,34 @@
 }
 .netwrap:has(.pn-stage) { min-height: 210px; }
 
+/* Ebenen-Tiefe statt Parallax-Zirkus: der Raum traegt die Bewegung, die
+   Figuren bleiben stehen. Die Werte setzt SwarmStage aus der Zeigerlage;
+   ohne Zeiger, ohne Bewegung oder bei Qualitaetsstufe `not` bleiben sie 0. */
+.pn-stage {
+  --pn-dx: 0;
+  --pn-dy: 0;
+  --pn-ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.pn-stage-bleed {
+  transform: translate3d(calc(var(--pn-dx) * 8px), calc(var(--pn-dy) * 8px), 0) scale(1.02);
+  transition: transform 700ms var(--pn-ease);
+}
+.pn-room-img {
+  transform: translate3d(calc(var(--pn-dx) * -3px), calc(var(--pn-dy) * -3px), 0) scale(1.012);
+  transition: transform 700ms var(--pn-ease);
+}
+.pn-room-props {
+  transform: translate3d(calc(var(--pn-dx) * -5px), calc(var(--pn-dy) * -5px), 0);
+  transition: transform 700ms var(--pn-ease);
+}
+.pn-wires {
+  transform: translate3d(calc(var(--pn-dx) * -2px), calc(var(--pn-dy) * -2px), 0);
+  transition: transform 700ms var(--pn-ease);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pn-stage-bleed, .pn-room-img, .pn-room-props, .pn-wires { transform: none; transition: none; }
+}
+
 /* Die Arena haelt das Verhaeltnis der Buehnenfassung. Ohne sie werden Figuren
    und Kanten bei breiten Panels auseinandergezogen: dieselben Prozentwerte auf
    einer 1400-px-Flaeche ergeben ein leeres Wohnzimmer mit Briefmarken. */
@@ -28,7 +56,7 @@
   max-height: 100%;
   overflow: hidden;
   border-radius: 12px;
-  box-shadow: 0 26px 60px -34px #000;
+  box-shadow: 0 30px 70px -36px #000, inset 0 0 90px rgba(255, 178, 108, 0.05), 0 0 0 1px rgba(255, 232, 198, 0.05);
   /* Die Figuren skalieren mit dem Schnitt, nicht mit dem Panel: sonst sind
      sie auf 500 px Buehnenbreite groesser als der Raum und ueberdecken sich. */
   container-type: inline-size;
