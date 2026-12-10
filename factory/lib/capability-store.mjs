@@ -194,11 +194,32 @@ export async function refreshCapabilityMetadata(providerId, { fetchImpl = fetch,
   const model = providerModel(provider, undefined, undefined, false)
   const base = String(model.baseUrl || '').replace(/\/+$/, '')
   if (!base) throw Object.assign(new Error(`${provider.name}: Base-URL fehlt`), { code: 'bad_request' })
-  const response = await fetchImpl(`${base}/models`, {
-    headers: { ...authHeaders(provider.auth, keys[0] || '') },
-    signal: AbortSignal.timeout(timeoutMs),
-  })
-  if (!response.ok) throw Object.assign(new Error(`${provider.name}: /models HTTP ${response.status}`), { code: 'provider_error' })
+  // Ein Netzfehler ist ein Befund, kein 500 mit "fetch failed". `fetchImpl`
+  // bleibt injizierbar (Tests geben einen Stub-Transport), der Produktionspfad
+  // nutzt fetch. Der Fehler wird typisiert, damit die Route ihn uebersetzen
+  // kann, statt ihn als internen Fehler zu verkleiden.
+  let response
+  try {
+    response = await fetchImpl(`${base}/models`, {
+      headers: { ...authHeaders(provider.auth, keys[0] || '') },
+      signal: AbortSignal.timeout(timeoutMs),
+    })
+  } catch (error) {
+    const reason = String(error?.cause?.code || error?.code || error?.name || 'ohne Grund')
+    throw Object.assign(new Error(`${provider.name}: /models nicht erreichbar (${reason})`), {
+      code: 'capabilities.unreachable',
+      provider: provider.id,
+      reason,
+      cause: error,
+    })
+  }
+  if (!response.ok) {
+    throw Object.assign(new Error(`${provider.name}: /models HTTP ${response.status}`), {
+      code: 'provider_error',
+      provider: provider.id,
+      status: response.status,
+    })
+  }
   const payload = await response.json()
   const list = Array.isArray(payload?.data) ? payload.data
     : Array.isArray(payload?.models) ? payload.models

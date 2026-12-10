@@ -103,9 +103,46 @@ export function validateContract(schema, role, contract, statuses = [], childRol
   }
   if (!contract.summary) return 'summary fehlt'
   if (!Array.isArray(contract.evidence)) return 'evidence fehlt'
+  // Pflichtfelder, die oben schon eine eigene, genauere Meldung haben, werden
+  // hier uebersprungen. Alles andere aus `required` wird generisch geprueft:
+  // ein neues Feld im Katalog ist damit sofort Pflicht, statt bis zum naechsten
+  // vergessenen Handgriff Dekoration zu bleiben.
+  const EXPLICIT = new Set(['role', 'status', 'summary', 'evidence', 'board'])
+  for (const [key, spec] of Object.entries(schema.required || {})) {
+    if (EXPLICIT.has(key)) continue
+    const value = contract[key]
+    const type = String(spec?.type || 'string')
+    if (type === 'array') {
+      if (!Array.isArray(value)) return `${key} fehlt (Array erwartet)`
+      const min = Number(spec?.minItems)
+      if (Number.isFinite(min) && value.length < min) return `${key} zu kurz: ${value.length} Eintraege, mindestens ${min} (Feld: ${key})`
+      continue
+    }
+    if (type === 'object') {
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return `${key} fehlt (Objekt erwartet)`
+      continue
+    }
+    if (typeof value !== 'string' || !value.trim()) return `${key} fehlt`
+    const minLength = Number(spec?.minLength)
+    if (Number.isFinite(minLength) && minLength > 1 && value.trim().length < minLength) {
+      return `${key} zu kurz: ${value.trim().length} Zeichen, mindestens ${minLength} (Feld: ${key})`
+    }
+  }
   if (schema.rolesWithFindings?.includes(role)) {
     if (!schema.verdicts?.includes(contract.verdict)) return 'verdict fehlt'
     if (!Array.isArray(contract.findings)) return 'findings fehlt'
+    // `findingFields` im Katalog ist ein Vokabular (id, severity, problem,
+    // required_correction). `findingRequired` sagt, was jeder Befund tragen
+    // MUSS. Ein Befund ohne Aussage ist keine Feststellung, sondern ein
+    // Platzhalter — und Platzhalter haben in einer Abnahme nichts zu suchen.
+    const required = Array.isArray(schema.findingRequired) ? schema.findingRequired : ['problem']
+    for (let i = 0; i < contract.findings.length; i += 1) {
+      const finding = contract.findings[i]
+      if (!finding || typeof finding !== 'object' || Array.isArray(finding)) return `findings[${i}] ist kein Objekt`
+      for (const key of required) {
+        if (typeof finding[key] !== 'string' || !finding[key].trim()) return `findings[${i}].${key} fehlt`
+      }
+    }
   }
   const board = contract.board
   if (!board || typeof board !== 'object' || Array.isArray(board)) return 'board fehlt'
@@ -262,7 +299,21 @@ export function evidenceProblem(contract, root = null) {
 // maschinenpruefbar sein, sonst ist "dynamischer Plan" nur ein Etikett.
 // Schritt-IDs duerfen eine Stufe als Praefix tragen (`implement:api`); ohne
 // Praefix gehoert der Schritt zur Implementierung.
-export function planProblem(plan, stageIds = []) {
+// Die Pflichtfelder eines Plan-Schritts stehen im Katalog (`plan.step`).
+// `purpose` stand dort seit immer und wurde nie gelesen: ein Plan-Schritt ohne
+// Zweck bestand jede Pruefung, weil der Pruefer seine eigene, kuerzere Liste
+// fuehrte. Diese Funktion liest den Katalog, damit ein neues Feld im Vertrag
+// nicht wieder stillschweigend ungeprueft bleibt.
+let planStepCache = null
+export function planStepFields() {
+  if (!planStepCache) {
+    const schema = JSON.parse(readFileSync(new URL('../../contracts/output.json', import.meta.url), 'utf8'))
+    planStepCache = Object.freeze(Object.keys(schema?.plan?.step || {}))
+  }
+  return planStepCache
+}
+
+export function planProblem(plan, stageIds = [], stepFields = planStepFields()) {
   if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return 'plan fehlt (Objekt mit steps erwartet)'
   const steps = plan.steps
   if (!Array.isArray(steps) || !steps.length) return 'plan.steps fehlt (nichtleeres Array erwartet)'
@@ -279,6 +330,18 @@ export function planProblem(plan, stageIds = []) {
     if (!Array.isArray(step.depends_on)) return `${at}.depends_on fehlt (Array erwartet, ggf. [])`
     if (typeof step.expected_result !== 'string' || !step.expected_result.trim()) return `${at}.expected_result fehlt (pruefbares Ergebnis erwartet)`
     if (typeof step.acceptance !== 'string' || !step.acceptance.trim()) return `${at}.acceptance fehlt`
+    // Danach entscheidet der Katalog, nicht diese Datei: jedes Feld, das
+    // `contracts/output.json` als Schritt-Feld nennt, muss einen Wert tragen.
+    for (const key of stepFields) {
+      if (key === 'depends_on') continue
+      if (key === 'purpose') {
+        if (typeof step.purpose !== 'string' || !step.purpose.trim()) {
+          return `${at}.purpose fehlt (Zweck des Schritts erwartet, Feld: purpose)`
+        }
+        continue
+      }
+      if (typeof step[key] !== 'string' || !step[key].trim()) return `${at}.${key} fehlt (Feld: ${key})`
+    }
     const prefix = id.includes(':') ? id.slice(0, id.indexOf(':')) : null
     if (prefix && known.size && !known.has(prefix)) {
       return `${at}.id "${id}": Stufe "${prefix}" ist unbekannt (erwartet: ${[...known].join(', ')})`

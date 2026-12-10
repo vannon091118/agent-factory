@@ -278,6 +278,35 @@ try {
   ok('capability.metadata_discovered_local', discovered.updated.length === 1 && discoveredModel.capability.contextWindow === 16384 && discoveredModel.capability.outputReservation === 1024, JSON.stringify({ updated: discovered.updated.length, ctx: discoveredModel.capability.contextWindow, reserve: discoveredModel.capability.outputReservation }))
   syncCapabilityRegistry({ now: new Date('2026-12-05T12:00:00.000Z') })
   ok('capability.discovered_survives_sync', capabilitySnapshot({ provider: 'lmstudio', model: 'local-discovered' }).length === 1)
+
+  // Ohne Ausgang endet der Abruf nicht als rohes `fetch failed`: der Transport
+  // ist injizierbar (hier ein Stub mit ENETUNREACH), der Fehler ist typisiert
+  // und nennt Provider und Grund. Die Route uebersetzt ihn (502).
+  let unreachable = null
+  try {
+    await refreshCapabilityMetadata('ollama', {
+      fetchImpl: async () => {
+        const error = new TypeError('fetch failed')
+        error.cause = { code: 'ENETUNREACH' }
+        throw error
+      },
+    })
+  } catch (error) { unreachable = error }
+  ok('capability.unreachable_typed',
+    unreachable?.code === 'capabilities.unreachable' &&
+    /nicht erreichbar \(ENETUNREACH\)/.test(unreachable.message) &&
+    unreachable.message !== 'fetch failed',
+    `${unreachable?.code} · ${unreachable?.message}`)
+
+  let httpStatus = null
+  try {
+    await refreshCapabilityMetadata('ollama', {
+      fetchImpl: async () => ({ ok: false, status: 503, json: async () => ({}) }),
+    })
+  } catch (error) { httpStatus = error }
+  ok('capability.provider_error_typed',
+    httpStatus?.code === 'provider_error' && httpStatus?.status === 503 && /HTTP 503/.test(httpStatus.message),
+    `${httpStatus?.code} · ${httpStatus?.message}`)
   ok('capability.persisted_unknowns', JSON.stringify(groqRow.unknownFields).includes('supportsThinking') && groqRow.trust === 'declared')
   const { run: updateRow } = await import('../lib/db.mjs')
   updateRow(

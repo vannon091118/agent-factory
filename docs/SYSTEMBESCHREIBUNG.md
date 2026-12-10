@@ -659,6 +659,33 @@ das ein `fail` ohne Ausrede. Die fruehere Zeile
 `GATE pass_with_environment_gaps` ist entfallen: sie machte aus vier nie
 gelaufenen Teilen einen gruenen Lauf.
 
+**Der Vertrag wird gegen den Pruefer gehalten, nicht gegen die Doku.**
+`contracts/output.json` fuehrt `plan.step.purpose` als Pflichtfeld eines
+Plan-Schritts; `planProblem` in `lib/domain/contract.mjs` prueft `id`, `title`,
+`depends_on`, `expected_result` und `acceptance`. Ein Schritt ohne Zweck bestand
+also jede Abnahme. Jetzt liest der Pruefer die Feldliste aus dem Katalog
+(`planStepFields()`); ein neues Feld im Vertrag ist damit sofort Pflicht, ohne
+Handgriff im Code. Dasselbe fuer Befunde (`findingRequired: ["problem"]`) und
+fuer `required`: ein Pflichtfeld, das der Katalog nennt, wird generisch geprueft.
+`factory/test/contract-fields.mjs` prueft die Regel, nicht das eine Feld — auch
+mit einem erfundenen Feld `rollback`.
+
+**Ein Netzfehler ist ein Befund, kein 500.** `refreshCapabilityMetadata` nimmt
+den Transport als Parameter (`fetchImpl`). Fehlt der Ausgang, warf der alte Pfad
+`TypeError: fetch failed` ohne Code; die Route antwortete 500, und `session-api`
+brach an dieser Stelle ab — 36 Pruefungen liefen nie. Jetzt ist der Fehler
+typisiert (`capabilities.unreachable` mit Provider und Grund, `provider_error`
+mit HTTP-Status), die Route uebersetzt ihn in 502/409/404/400 mit `error` und
+`code`, und der Store bleibt ueber einen Stub-Transport testbar. Eine Sonde
+braucht es nicht: der Stub deckt den Store, ein geschlossener lokaler Port deckt
+die Route.
+
+**Extern heisst: kein Kind-Job.** `gate`, `preflight`, `post-commit` und
+`publish` stehen mit Grund in `EXTERNAL_ROLES`. `factory/test/external-roles.mjs`
+belegt beide Haelften: `factory_enqueue` und `POST /api/jobs` nehmen sie oben an
+(Rolle existiert als Datei), `dispatch_job` weist sie als Kind ab, und eine
+Rolle ohne Datei wird oben mit 400 `feld: role` abgewiesen.
+
 **Eine Rolle, eine Quelle.** Wer prueft, stand vorher an drei Stellen: neun
 Rollen in `lib/relation/base.mjs`, sechs in `lib/review-independence.mjs` (davon
 `reviewer` und `auditor` ohne Rollendatei), vier im Vertrag

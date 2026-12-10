@@ -32,8 +32,11 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // zusammengefuehrten Baum ist der gemessene Hash `38761ba9…` — der Wert aus der
 // Integrationsreihe, nicht der des Zweigs. Die Suite liegt jetzt im Gate,
 // deshalb faellt ein veralteter Sollwert sofort auf.
-const BASELINE_SHA256 = '38761ba9ba9d2144cd655deb3ac4cffbd002f726e3bb2b127caeafe9a1134afc'
-const BASELINE_ROLES = 39
+// 10.12.2026, `0.0.13l`: `runner` ist eine Rolle mit Datei geworden (vorher
+// nur ein Portraet-Reserveplatz ohne Manager). Ein neuer Rollentext aendert
+// Anzahl und Hash; der Sollwert ist neu gemessen, nicht abgesenkt.
+const BASELINE_SHA256 = '878dab4b8179c87a5ae27ce17789e6c99e5e5db6a7a64a0f1f703b77ff5d3f78'
+const BASELINE_ROLES = 40
 const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
 const ROOT = '/tmp/ws'
 

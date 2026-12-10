@@ -37,10 +37,10 @@ Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
 `/api/agents` `factory/server/routes/agents.mjs:19`/`:24`, `/api/patches`
 `factory/server/routes/flow.mjs:410`, `/api/routing`
 `factory/server/routes/system.mjs:65`, `/api/model-scores`
-`factory/server/routes/system.mjs:70`, `/api/capabilities`
-`factory/server/routes/system.mjs:85`, `/api/sessions`
-`factory/server/routes/system.mjs:98`, `/api/guild`
-`factory/server/routes/system.mjs:112`; Intake (Lane-Wahl)
+`factory/server/routes/system.mjs:104`, `/api/capabilities`
+`factory/server/routes/system.mjs:117`, `/api/sessions`
+`factory/server/routes/system.mjs:131`, `/api/guild`
+`factory/server/routes/system.mjs:145`; Intake (Lane-Wahl)
 `factory/server/routes/agents.mjs:181`; GitHub-Konnektor ab
 `factory/server/routes/github.mjs:31`; L4-Build unter `/ui-dist/*` ab
 `factory/server/static.mjs:81`. Jede `/api/*`-Route inklusive Session-Digest und
@@ -160,7 +160,7 @@ geändert. Die Zeilenzahlen prüft `docs.sizes` gegen den Baum.
 |---|---|---|
 | `factory/lib/guild.mjs` | 39 | Fassade: Re-Exporte, `guildRivalryDirective`, `guildIconNames` |
 | `factory/lib/guild/base.mjs` | 60 | Konstanten, Datenpfad, Text-Helfer (`cleanText`, `digest`, `similarity`) |
-| `factory/lib/guild/cast.mjs` | 322 | Rollenprofile, Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
+| `factory/lib/guild/cast.mjs` | 325 | Rollenprofile, Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
 | `factory/lib/guild/lines.mjs` | 182 | Zeilenpool, CSV-Export, deterministische Kompression |
 | `factory/lib/guild/pool.mjs` | 255 | Sitzplan, dominante Rollen, `syncGuild` |
 | `factory/lib/guild/ranking.mjs` | 387 | Messwerte, Gewichte, Rangfolge, Teamwahl |
@@ -230,6 +230,9 @@ unten (base → focus → evidence → turn).
 | Workspace-Registry | `lib/workspaces.mjs` | Env-Einträge plus persistierte UI-Registry in `meta`; `registerWorkspace` validiert absoluten Pfad, `realpath`, Verzeichnis, Wurzel, geschützten Pfad und Schreibfreigabe und lehnt doppelte reale Roots ab; `browseWorkspaceDirectories` liest asynchron; `removeWorkspace` entfernt nur Registry-Einträge; die Listen-API liefert keinen Root |
 | Reasoning-Stufe | `lib/reasoning.mjs` | LEDGER aus terminalen Ergebnissen, adaptive Auswahl erst ab drei Stichproben je Stufe, Overthinking-Strafe bei gleicher Qualität und mehr Tokens; `reasoning_effort` nur bei Modellen mit Thinking-Capability |
 | Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY` (4 Manager, 35 erreichbare Rollen), `EXTERNAL_ROLES` (4 Rollen mit Grund), `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
+| Vertrag gegen Pruefer | `lib/domain/contract.mjs` | `planProblem` liest die Schritt-Felder aus `contracts/output.json` (`planStepFields`), `validateContract` prueft `findingRequired` und liest `required` generisch; Suite `contractFields` 11 |
+| Capability-Abruf | `lib/capability-store.mjs` + `server/routes/system.mjs` | `refreshCapabilityMetadata(providerId, { fetchImpl })`; Fehler typisiert (`capabilities.unreachable`, `provider_error`), Route antwortet 502/409/404/400 mit `code` statt 500; Suite `capabilities` (Stub-Transport) und `session-api` (geschlossener Port) |
+| Externe Rollen | `lib/domain/hierarchy.mjs` + `test/external-roles.mjs` | `EXTERNAL_ROLES` (gate, preflight, post-commit, publish): als Top-Level-Job erreichbar, als Kind-Job abgewiesen; Rolle ohne Datei -> 400 `feld: role` |
 | Pruefrollen (eine Quelle) | `lib/role-truth.mjs` | `REVIEW_ROLES` (9, jede mit Rollendatei), `isReviewRole`; gelesen von `relation/base.mjs`, `review-independence.mjs`, `model-router.mjs`, `orchestrator.mjs`; `contracts/output.json` fuehrt die Liste leer |
 | Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24`; Job-Arten `work`, `skill_outjob`, `legacy_system`, `team_meeting` |
 | Job-Zustand (Transition-Guard) | `lib/domain/transitions.mjs` | `transition` ist der einzige Schreiber: CAS auf `(state, state_version)`; terminale Zustände werden nicht wiederbelebt; Suite `transitions` 15/15 |

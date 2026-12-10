@@ -26,7 +26,10 @@ const has = (text, needle) => String(text || '').includes(needle)
 
 // 1. Seed aus der Cast-Quelle, CSV als Spiegel ------------------------------
 const csv = readIdentityCsv()
-check('seed.csv_rows', csv.length === 17 ? [] : [`csv=${csv.length}`], `${csv.length} Zeilen`)
+// Die CSV ist der Spiegel der Cast-Quelle, nicht eine eigene Liste. Vorher stand
+// hier die Zahl 17: eine Kopie, die bei jeder neuen Rolle falsch war.
+const { DEFAULT_IDENTITIES } = await import('../lib/identities.mjs')
+check('seed.csv_rows', csv.length === DEFAULT_IDENTITIES.length ? [] : [`csv=${csv.length} cast=${DEFAULT_IDENTITIES.length}`], `${csv.length} Zeilen, ${DEFAULT_IDENTITIES.length} im Cast`)
 
 const seeded = seedIdentities()
 const shinon = seeded.find((entry) => entry.role === 'orchestrator')
@@ -225,7 +228,7 @@ check('identity.unknown_null', identityFor('gibt-es-nicht') === null ? [] : ['un
 
 // 10. Kein zweiter Zustand: Liste und Einzelzugriff stimmen ----------------
 const list = identitiesList()
-check('identities.list', list.length === 17 ? [] : [`liste=${list.length}`])
+check('identities.list', list.length === DEFAULT_IDENTITIES.length ? [] : [`liste=${list.length} cast=${DEFAULT_IDENTITIES.length}`])
 
 const failed = results.filter((entry) => !entry.ok)
 for (const entry of results) {

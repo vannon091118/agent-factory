@@ -76,9 +76,28 @@ export async function systemRoutes({ req, res, url, route }) {
     requireSameOrigin(req)
     const body = await bodyOf(req)
     const providerId = String(body.provider || activeProviderId())
-    const result = await refreshCapabilityMetadata(providerId)
-    await trace('capabilities.refresh', { provider: providerId, updated: result.updated.length, skipped: result.skipped.length })
-    json(res, 200, result)
+    // Ein Provider ohne Netz ist kein interner Fehler. Die Route uebersetzt den
+    // typisierten Fehler in einen definierten Status mit lesbarer Meldung;
+    // ein nacktes 500 "fetch failed" sagt dem Client nichts und verdeckt, dass
+    // die Anfrage selbst in Ordnung war. Unbekannte Fehler bleiben 500.
+    const STATUS = {
+      'capabilities.unreachable': 502,
+      provider_error: 502,
+      no_key: 409,
+      not_found: 404,
+      bad_request: 400,
+    }
+    try {
+      const result = await refreshCapabilityMetadata(providerId)
+      await trace('capabilities.refresh', { provider: providerId, updated: result.updated.length, skipped: result.skipped.length })
+      json(res, 200, result)
+    } catch (error) {
+      const code = String(error?.code || '')
+      const status = STATUS[code]
+      if (!status) throw error
+      await trace('capabilities.refresh_failed', { provider: providerId, code, grund: String(error.message || '').slice(0, 200) })
+      json(res, status, { error: String(error.message || code), code, provider: providerId })
+    }
     return true
   }
 

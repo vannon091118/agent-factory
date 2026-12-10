@@ -36,6 +36,7 @@ eine eigene Laufzeitzeile für Skills, Jobs und Evidenz. Geprüft von
 | `static-analyst` | Hana | ruhig | — |
 | `test-agent` | Rin | spielerisch | — |
 | `art-director` | Mira | neugierig | — |
+| `runner` | Fenn | ruhig | — |
 | `legacy-shinon` | Shinon | trocken | Die Orchestratorin |
 | `legacy-vannon` | Vannon | handwerklich | Der Solo Developer |
 | `legacy-lhytaria` | Lhytaria | bestimmt | Die Edit-Expertin |
@@ -79,6 +80,7 @@ eine eigene Laufzeitzeile für Skills, Jobs und Evidenz. Geprüft von
 | `publish` | publish | Herold | Federhut | Messingtrompete | Wappenrock mit grünem Zeichen |
 | `reason` | reason | Vampirgelehrter | hoher Stehkragen | blasse Haut | Kelch mit dunklem Rot |
 | `red-team` | red-team | Schattenassassine | rote Halbmaske | zwei Dolche | zerrissener roter Schal |
+| `runner` | runner | Kobold-Bote | große Fledermausohren | Ledertasche über der Brust | geschuppte Unterarme |
 | `synthesize` | synthesize | Chimärenbeschwörerin | verschiedenfarbige Augen | zwei schwebende Leuchtkugeln | genähter Lederkragen |
 
 ## Was die Runde ersetzt hat

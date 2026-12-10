@@ -116,6 +116,17 @@ const post = (url, body) => json(url, {
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify(body),
 })
+// Fuer Faelle, deren Antwort auch ein Fehler sein darf: der Status ist Teil
+// des Ergebnisses, nicht ein Abbruch. Sonst stirbt die ganze Suite an einer
+// erwartbaren Antwort und 36 spaetere Pruefungen laufen nie.
+const postRaw = async (url, body) => {
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  return { status: response.status, body: await response.json().catch(() => ({})) }
+}
 const waitFor = async (url) => {
   for (let i = 0; i < 300; i++) {
     try { if ((await fetch(url)).ok) return true } catch {}
@@ -186,8 +197,27 @@ try {
   const capabilityApi = await json(`${BASE}/api/capabilities`)
   const nvidiaCapability = capabilityApi.capabilities?.find((entry) => entry.provider === 'nvidia')
   ok('session.api.capabilities', capabilityApi.capabilities?.length >= 12 && nvidiaCapability?.trust === 'declared' && nvidiaCapability?.maxInputTokens > 0, `${capabilityApi.capabilities?.length} Rows · ${nvidiaCapability?.trust}`)
-  const capabilityRefresh = await post(`${BASE}/api/capabilities/refresh`, { provider: 'nvidia' })
-  ok('session.api.capabilities_refresh', capabilityRefresh.provider === 'nvidia' && Array.isArray(capabilityRefresh.updated) && Array.isArray(capabilityRefresh.skipped), `updated=${capabilityRefresh.updated?.length} skipped=${capabilityRefresh.skipped?.length}`)
+  // Der Abruf geht echt zu einem Provider nach draussen. In einer Umgebung ohne
+  // Ausgang war die Antwort ein 500 `fetch failed` — und `post()` brach ab, 36
+  // Pruefungen liefen nie. Beide definierten Antworten sind zulaessig: 200 mit
+  // Ergebnis oder 502 mit `capabilities.unreachable`. Ein nacktes 500 ist es
+  // nicht, und genau das prueft die Bedingung.
+  const capabilityRefresh = await postRaw(`${BASE}/api/capabilities/refresh`, { provider: 'nvidia' })
+  const refreshOk = capabilityRefresh.body || {}
+  ok('session.api.capabilities_refresh',
+    (capabilityRefresh.status === 200 && refreshOk.provider === 'nvidia' && Array.isArray(refreshOk.updated) && Array.isArray(refreshOk.skipped))
+    || (capabilityRefresh.status === 502 && refreshOk.code === 'capabilities.unreachable'),
+    `HTTP ${capabilityRefresh.status} · ${refreshOk.code || `updated=${refreshOk.updated?.length} skipped=${refreshOk.skipped?.length}`}`)
+
+  // Und der Fehlerpfad selbst: ein Provider, dessen Port niemand bedient
+  // (lmstudio, 127.0.0.1:1234), antwortet definiert statt mit 500.
+  const closedProvider = await postRaw(`${BASE}/api/capabilities/refresh`, { provider: 'lmstudio' })
+  ok('session.api.capabilities_unreachable_typed',
+    closedProvider.status === 502 &&
+    closedProvider.body?.code === 'capabilities.unreachable' &&
+    closedProvider.body?.error !== 'fetch failed' &&
+    /nicht erreichbar/.test(String(closedProvider.body?.error || '')),
+    `HTTP ${closedProvider.status} · ${closedProvider.body?.code || 'kein Code'} · ${closedProvider.body?.error || ''}`)
 
   const session = await post(`${BASE}/api/sessions`, { name: 'API-Beweis', project: 'factory' })
   ok('session.api.create', session.id?.startsWith('session-') && session.project === 'factory', session.id)
