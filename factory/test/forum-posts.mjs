@@ -307,7 +307,9 @@ seedJob({ id: 'job-bbb2222', guildId: 'g-b', startedAt: started, finishedAt: fin
     .filter((file) => String(file).endsWith('.mjs'))
     .map((file) => String(file).split(path.sep).join('/'))
     .filter((file) => file !== 'forum/scribe.mjs')
-    .filter((file) => readFileSync(path.join(lib, file), 'utf8').includes('INSERT INTO forum_posts'))
+    // Auch `INSERT OR IGNORE` ist ein direkter Schreibpfad. Die alte Suche nach
+    // dem blossen "INSERT INTO" haette genau den echten Schreiber verfehlt.
+    .filter((file) => /INSERT\s+(OR\s+IGNORE\s+)?INTO\s+forum_posts/.test(readFileSync(path.join(lib, file), 'utf8')))
   const naive = all('SELECT COUNT(*) AS n FROM forum_posts WHERE event_seq IS NULL')?.[0]?.n || 0
   const orphan = all(
     'SELECT COUNT(*) AS n FROM forum_posts p LEFT JOIN events e ON e.seq = p.event_seq WHERE e.seq IS NULL',
