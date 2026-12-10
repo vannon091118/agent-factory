@@ -1,5 +1,11 @@
 # Design-Quelle: `factory_warm_studio_living_agent_workspace.html`
 
+> **Historisch, Stand 2026-12-06, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 2433 Zeilen, standalone (CSS 10–916, HTML 917–1063, JS 1064–2432). Demo-Datei mit erfundenen Agenten (Kuro, Mia, Camilla, Ren, Sora) und fester Szene, kein Live-Anschluss außer einem optionalen `fetch('/api/status')`.
 
 ## Tokens (aus `:root`)

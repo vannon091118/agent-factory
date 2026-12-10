@@ -1,5 +1,11 @@
 # Gewichtung 05 — Vektorisierung, Embeddings, Retrieval
 
+> **Historisch, Stand 2026-12-06, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: 2026-12-06. Read-only Recherche am Baum `/workspace/chats/c8d34f2db26444a2097a3358`.
 Alle Aussagen unten sind am Code geprüft; nicht vorhandene Dinge sind ausdrücklich als
 „existiert nicht" markiert.

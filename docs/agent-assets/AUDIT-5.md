@@ -1,5 +1,11 @@
 # Audit — Agenten-Assets (Phase 5: Raumbühne in der laufenden UI)
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: **08.12.2026**. Scope: die braune Fläche der **laufenden** Bühne durch
 `room-<situation>.png` ersetzen, Knoten und Kanten darüber, Rückfall auf die
 bisherigen SVG-Wäschen, wenn das Bild fehlt — und ein Screenshot der laufenden

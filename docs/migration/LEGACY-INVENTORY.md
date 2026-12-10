@@ -1,5 +1,11 @@
 # Legacy-Inventar: `Google-test-repo-factory--main` gegen aktuellen Stand
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: 2026-12-07, ~23:25. Rein lesende Analyse. Keine `.env`, keine Datenbank,
 keine Secrets gelesen. Das Alt-Repo ist kein Git-Repository (kein `.git`), also
 wurde der Ordner statisch verglichen. Ausgeschlossen: `node_modules`, `.git`,

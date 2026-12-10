@@ -1,5 +1,11 @@
 # Phase 1 — Optik und Interaktion (09.12.2026)
 
+> **Historisch, Stand 2026-12-09, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Branch `lebendig/ui`, Worktree `../agent-factory-ui`, Basis
 `freebuff/e0c27791562812722dc38e03` (`edad0dc`). Kein Merge, kein PR; `ui-dist`
 ist in diesem Branch unangetastet.

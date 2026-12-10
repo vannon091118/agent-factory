@@ -1,5 +1,14 @@
 # Gate-Härtung nach Audit 1
 
+> **Historisch, Stand 2026-12-06, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`. Die Rohlogs der zitierten Läufe sind
+> Laufzeit und nicht mehr getrackt; die geprüften Kernzeilen stehen in
+> `docs/audits/testkette/beleg/metrik-quelle.txt` und in der Historie (`cb495df`).
+
+
 Stand: 06.12.2026, dieser Arbeitsbaum. Belege sind die genannten Dateien und
 Läufe; nichts hier ist aus dem Kopf.
 

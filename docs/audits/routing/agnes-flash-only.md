@@ -38,6 +38,13 @@ Die Gate-Suite `agnesFlash` ist in `factory/test/suites.mjs` eingetragen. Der
 Registry-Sollwert steigt von 2072 auf 2086 native Checks, Gate von 18 auf 19
 Suiten.
 
+**Nachtrag 2026-12-10 (Paket 3, nachgemessen):** Die Zahlen dieses Absatzes
+beschreiben den Stand des Audittags, nicht den heutigen Baum. `npm test` auf
+`cb495df` meldet `native_expected=548 PASS=548 FAIL=0`, `time=28.7s`; die
+Registry-Sollwerte sind inzwischen auf 548 native Checks nachgezogen. Der
+Befund selbst (Flash-only an jeder Tuer) ist davon unberuehrt und weiterhin
+Teil des Gates.
+
 Grep-Beleg fuer Config und Doku: Die Musterpruefung findet ausserhalb der
 Test-Fixture keine Non-Flash-Agnes-Modell-ID. Die Test-Fixture braucht genau
 eine solche ID, um die Ablehnung zu beweisen.

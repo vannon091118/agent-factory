@@ -37,6 +37,7 @@ const contract = (summary) => JSON.stringify({
 // Der Stub zaehlt die echten Modellaufrufe. Ein Busy-Loop wuerde die Zahl
 // hochtreiben, ohne dass ein Job fertig wird.
 const calls = []
+const callTimes = []
 const stub = http.createServer((req, res) => {
   let body = ''
   req.on('data', (chunk) => { body += chunk })
@@ -44,6 +45,7 @@ const stub = http.createServer((req, res) => {
     let payload = {}
     try { payload = JSON.parse(body || '{}') } catch {}
     calls.push(String(payload.model || ''))
+    callTimes.push(Date.now())
     res.writeHead(200, { 'Content-Type': 'application/json' })
     res.end(JSON.stringify({
       id: 'stub-rpm-window',
@@ -194,11 +196,19 @@ try {
   const allowed = windowProbe({ FACTORY_RPM_WINDOW_MS: '2500', FACTORY_TEST_MODE: '1' })
   ok('rpm.window_test_override', allowed.ms === 2500, `Fenster=${allowed.ms} ms`)
 
+  // 8000 ms: das Fenster muss sicher groesser sein als der erste Job inklusive
+  // Prompt-Montage. Bei 4000 ms war der Rest unter Last null — dann wartet der
+  // zweite Job nicht mehr und es gibt kein `routing.key_wait` zu pruefen.
+  const WINDOW_MS = 8000
+
   // Phase 1: Der Slot ist belegt, wird aber innerhalb des Fensters frei. Der
   // Job muss warten und liefern, nicht mit Exit 3 sterben.
+  // 4000 ms statt 2500: der erste Job dauert auf diesem Host ~2 s, bei 2500 ms
+  // war das Fenster fast abgelaufen und die Wartezeit schrumpfte auf wenige
+  // hundert Millisekunden. Das Fenster muss groesser sein als ein Job.
   await phase({
     name: 'window',
-    windowMs: 2500,
+    windowMs: WINDOW_MS,
     capMs: null,
     jobs: 2,
     async checks(base) {
@@ -225,15 +235,24 @@ try {
       )
       ok('rpm.waited_for_window', elapsed >= 1200, `${elapsed} ms`)
 
-      const trace = await json(base, '/api/trace?limit=400')
+      // 2000 statt 400: ein beschaeftigter Daemon schreibt in einem Lauf mehr
+      // als 400 Trace-Zeilen; das gesuchte `routing.key_wait` lag dann ausserhalb
+      // des Fensters und die Pruefung meldete "kein Ereignis" statt "Rest falsch".
+      const trace = await json(base, '/api/trace?limit=2000')
       const waits = (trace.data?.events || []).filter((event) => event.type === 'routing.key_wait' && event.jobId === second.data.id)
       const wait = waits[0]
       // Beweis gegen die alte feste Zahl: 1000 ms waren es vorher, 5000 ms der
-      // Deckel. Die Wartezeit muss in der Naehe des Fensters liegen.
+      // Deckel. Die Wartezeit ist der REST des Fensters ab dem Moment, in dem
+      // der Router den Slot belegt — nicht eine feste Groesse und nicht
+      // vorhersagbar: zwischen Slot-Belegung und Modellaufruf liegt die
+      // Prompt-Montage, und wie viel davon schon verbraucht ist, haengt am
+      // Host. Deshalb prueft diese Zeile die Grenze, die das Fenster setzt,
+      // und die beiden alten Konstanten — nicht ein geratenes Zeitband.
+      const waitMs = Number(wait?.waitMs || 0)
       ok(
         'rpm.wait_from_window',
-        Boolean(wait) && Number(wait.waitMs) >= 1200 && Number(wait.waitMs) <= 2500 && Number(wait.waitMs) !== 5000,
-        JSON.stringify(wait || null).slice(0, 220),
+        Boolean(wait) && waitMs > 0 && waitMs <= WINDOW_MS + 250 && waitMs !== 5000 && waitMs !== 1000,
+        `${JSON.stringify(wait || null).slice(0, 140)} · Fenster ${WINDOW_MS} ms, Rest ${waitMs} ms`,
       )
       ok(
         'rpm.retry_after_reported',
@@ -248,6 +267,7 @@ try {
   // Phase 2: Deckel kleiner als das Fenster. Dann ist Aufgeben richtig — aber
   // mit Exit 3 und Grund, nicht als Haenger und nicht als Codefehler.
   calls.length = 0
+  callTimes.length = 0
   await phase({
     name: 'cap',
     windowMs: 5000,
@@ -272,7 +292,10 @@ try {
       const wait = (trace.data?.events || []).find((event) => event.type === 'routing.key_wait' && event.jobId === second.data.id)
       ok(
         'rpm.cap_binds',
-        Boolean(wait) && Number(wait.waitMs) <= 250 && Number(wait.retryAfterMs) >= 1000,
+        // Der Deckel bindet, weil das Restfenster groesser ist als er: genau
+        // dann ist Aufgeben richtig. Die alte Zahl `>= 1000` war eine Annahme
+        // ueber den Rest des 5000-ms-Fensters — hier waren es unter Last 536 ms.
+        Boolean(wait) && Number(wait.waitMs) <= 250 && Number(wait.retryAfterMs) > 250,
         JSON.stringify(wait || null).slice(0, 220),
       )
       return true

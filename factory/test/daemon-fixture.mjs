@@ -40,16 +40,26 @@ export async function startDaemon({ root, dataDir, name = 'daemon', env = {}, at
   const base = `http://127.0.0.1:${daemonPort}`
   const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 
-  async function ready() {
-    for (let attempt = 0; attempt < attempts; attempt += 1) {
+  // Bereitschaft nach Zeit, nicht nach Versuchen: `attempts` war ein Zaehler
+  // (80 x ~500 ms = 40 s) und damit eine Annahme ueber die Startgeschwindigkeit.
+  // Auf einem langsamen Dateisystem (OneDrive) braucht ein Kind mehr als 40 s
+  // bis zum ersten Health-Antwort; der Zaehler war dann der Fehler, nicht der
+  // Daemon. `attempts` bleibt als Parametername erhalten und wirkt als Deckel.
+  async function ready({ timeoutMs = 120000 } = {}) {
+    const deadline = Date.now() + timeoutMs
+    for (let attempt = 0; attempt < attempts || Date.now() < deadline; attempt += 1) {
       if (child.exitCode !== null || child.signalCode !== null) break
       try {
-        const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(400) })
+        const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(2000) })
         if (response.ok) return true
       } catch {}
+      if (Date.now() >= deadline) break
       await sleep(100)
     }
-    throw new Error(`Daemon ${name} nicht bereit: ${log.slice(-800)}`)
+    // Ohne Exit-Code ist ein leerer Log nicht zu deuten: `Daemon nicht bereit`
+    // hiess bisher nur, dass 80 Health-Abrufe scheiterten — nicht, ob das Kind
+    // abstuerzte oder nie antwortete.
+    throw new Error(`Daemon ${name} nicht bereit: exit=${child.exitCode} signal=${child.signalCode} log=${JSON.stringify(log.slice(-800))}`)
   }
 
   async function stop() {

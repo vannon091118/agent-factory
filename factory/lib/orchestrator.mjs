@@ -1671,6 +1671,14 @@ async function pump() {
         releaseLease(job.id)
         releaseWorkspaceLock(job.id)
         work.active -= 1
+        // Der Weckruf eines wartenden Managers liegt als `job.end` in der
+        // Outbox (handlers.mjs). Zugestellt wurde sie bisher nur beim Init,
+        // beim Wechsel eines Managers nach `waiting` und im Heartbeat — also
+        // im 30-Sekunden-Takt. Damit stieg eine Delegationskette nur eine
+        // Stufe pro Takt: vier Ebenen waren zwei Minuten Wartezeit. Jetzt
+        // wird die Outbox direkt nach dem Job-Ende geleert; der Heartbeat
+        // bleibt das Sicherheitsnetz fuer verpasste Zustaellungen.
+        void dispatchOutbox().catch((error) => trace('event.dispatch_error', { fehler: error.message }).catch(() => {}))
         // Der letzte Job eines Sessions-Loops soll die Freigabe sofort
         // vorbereiten, nicht erst beim naechsten 30s-Heartbeat.
         void advanceReleases().catch((error) => trace('release.advance_error', { error: error.message }).catch(() => {}))
