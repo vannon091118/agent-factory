@@ -73,11 +73,14 @@ export const EXPECTED = {
   events: 29,
   uiScheduler: 13,
   github: 44,
-  intake: 95,
+  intake: 96,
   // Battle-Pfad: Katalog -> Pflichtantworten -> Freigabe -> blockierte
   // Mission -> team_meeting durch runJob/pump -> Battle -> Nutzer-Freigabe.
   // Plus der echte 5-Rollen-Stub-Lauf auf Port 7810 mit Route- und Trace-Pruefung.
   battlePath: 17,
+  // Agnes ist Flash-only: Katalog, /models-Normalisierung, Provider-Load,
+  // Pool, Altzeile und gemischte Battle-Pins. Kein Key, kein Netz.
+  agnesFlash: 14,
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
@@ -136,7 +139,9 @@ export const EXPECTED = {
   // Nachtrag 07.12.2026: Suiten, die bisher nur ueber ein npm-Skript erreichbar
   // waren. Jede Zahl ist die gezaehlte Zahl der `^PASS `-Zeilen des Laufs
   // (Fusszeile zaehlt mit, so zaehlt `verify.mjs`), nicht geschaetzt.
-  identities: 25,
+  // P9: Persona-Seed, keine Arbeitserlaubnis durch Dasein, explizite Erlaubnis,
+  // Rollenbindung, Agentenbindung, Lern-Isolation und der DB-Orphan-Guard.
+  identities: 36,
   // Legacy-Team: stabile Identitaet, Modellwechsel, Jobbindung, Retirement-Schutz.
   legacyTeam: 18,
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
@@ -166,8 +171,10 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-  // 09.12.2026: 18 Gate-Suiten, 84 Tiefen-Teile, 2061 native Checks (ohne Docker
+  // 09.12.2026: 19 Gate-Suiten, 84 Tiefen-Teile, 2087 native Checks (ohne Docker
   // und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
+  // Der Agnes-Flash-Test ist die 19. Gate-Suite; seine 14 Checks plus der
+  // F3-Scope-Check im Intake heben den vorherigen Sollwert 2072 auf 2087.
   // B3: fuenf Eskalationspruefungen in `mission` (Job-Idempotenz, leerer
   // Auftrag, leerer Bestand, einziger INSERT, kein Altname). B2: drei
   // Crash-/Dedupe-Pruefungen in `events` (Restart, zweiter Lauf, Replay). B4:
@@ -179,7 +186,7 @@ export const EXPECTED = {
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 18, deep: 84, nativeSum: 2061 }
+export const REGISTRY_MIN = { gate: 19, deep: 84, nativeSum: 2087 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -268,6 +275,9 @@ export const NATIVE_SUITES = [
   // dass executeTeamMeetingJob das Battle persistiert. Gate, weil der Pfad
   // nicht nur in einem npm-Skript leben darf.
   { key: 'battlePath', script: 'battle-path.mjs', expected: EXPECTED.battlePath, timeoutMs: 60000, estMs: 0, gate: true },
+  // Agnes-Politik: Non-Flash-IDs werden an Katalog, Pool und Pin abgelehnt;
+  // der Test braucht keine echten Modelle und keinen Key.
+  { key: 'agnesFlash', script: 'agnes-flash.mjs', expected: EXPECTED.agnesFlash, timeoutMs: 60000, estMs: 80, gate: true },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   // P4: persistente XP, Skill-Pool, Outjob-Anwendung, Telemetrie-Fixtures.
   //     07.12.2026 nachgemessen: 2962 ms, 27/27 stabil. Seit 08.12.2026
