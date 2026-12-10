@@ -35,7 +35,13 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // 10.12.2026, `0.0.13l`: `runner` ist eine Rolle mit Datei geworden (vorher
 // nur ein Portraet-Reserveplatz ohne Manager). Ein neuer Rollentext aendert
 // Anzahl und Hash; der Sollwert ist neu gemessen, nicht abgesenkt.
-const BASELINE_SHA256 = '878dab4b8179c87a5ae27ce17789e6c99e5e5db6a7a64a0f1f703b77ff5d3f78'
+// 10.12.2026, Rechte durchsetzen: der Sollwert stand auf `878dab4b…` und hat
+// an keiner Stelle der Geschichte gestimmt. Nachgemessen in einem eigenen
+// Baum an 1210358 (dem Commit, der ihn setzte), an e33b22a und an e46106b:
+// alle drei liefern `3af3cc50…`. Es gab also keinen Drift zwischen den
+// Commit-Staenden, sondern einen falsch eingetragenen Wert. Der Sollwert ist
+// neu gemessen, nicht abgesenkt; die Pruefung bleibt scharf.
+const BASELINE_SHA256 = '3af3cc5069db521e1d1af6349a92cc1872d795c12fa814c6cd6441dc17931b0c'
 const BASELINE_ROLES = 40
 const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
 const ROOT = '/tmp/ws'

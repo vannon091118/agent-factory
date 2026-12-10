@@ -55,6 +55,21 @@ von Hand.
   `paths-guard`, `edit-approval` 8 PASS, `tool-calls` 39 PASS,
   `docs-architektur` gruen.
 
+**Drei rote Stellen am Gate, die nicht von dieser Arbeit kamen — aber den
+Push blockierten** (jeweils auf e46106b nachgestellt):
+
+- `promptPlan`: der Sollwert `878dab4b…` stimmte an keiner Stelle der
+  Geschichte. Nachgemessen an 1210358 (dem Commit, der ihn setzte), e33b22a und
+  e46106b: alle drei `3af3cc50…`. Kein Drift, ein falsch eingetragener Wert;
+  neu gemessen, nicht abgesenkt.
+- Registry: `nativeSum` stand auf 2438, die Summe ueber `EXPECTED` ohne
+  `docker`/`empty` war am Integrationsstand 2460. `verify.mjs` verlangt
+  Gleichheit. Jetzt 2481 (2460 + 21 fuer `rightsGuard`).
+- `externalRoles`: neun gruene Pruefungen, dann EPERM im Aufraeumen. Ursache
+  war die eigene offene DB-Verbindung des Tests (`dispatch.mjs` → `db.mjs`),
+  nicht der Daemon; `closeDb()` vor dem Loeschen behebt es. Auf POSIX faellt
+  das nicht auf.
+
 ## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
 
 **Drei Behauptungen, drei Belege**

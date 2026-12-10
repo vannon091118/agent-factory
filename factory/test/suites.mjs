@@ -343,10 +343,14 @@ export const EXPECTED = {
 // Dazu `capabilities` 38 -> 40 (typisierter Fehler, HTTP-Status) und
 // `sessionApi` 38 -> 39 (geschlossener Port antwortet 502): nativeSum 2438.
 // 10.12.2026, Rechte durchsetzen: `rightsGuard` (21) laeuft im Tiefenlauf,
-// nicht im Gate. `deep` 86 -> 87, nativeSum 2438 -> 2459. Die Gate-Zahl bleibt
-// 37: der Guard ist kein 60-Sekunden-Teil, und die Suite oeffnet ihre eigene
-// Temp-DB wie `preflight`.
-export const REGISTRY_MIN = { gate: 37, deep: 87, nativeSum: 2459 }
+// nicht im Gate. `deep` 86 -> 87. Die Gate-Zahl bleibt 37: der Guard ist kein
+// 60-Sekunden-Teil, und die Suite oeffnet ihre eigene Temp-DB wie `preflight`.
+// Der Sollwert `nativeSum` stand auf 2438 und war schon vor dieser Arbeit um 22
+// zu niedrig: die Summe ueber EXPECTED ohne `docker`/`empty` war am
+// Integrationsstand e46106b 2460 (gemessen, nicht geschaetzt). `verify.mjs`
+// verlangt Gleichheit, nicht eine Untergrenze — deshalb ist der Wert jetzt
+// 2460 + 21 = 2481.
+export const REGISTRY_MIN = { gate: 37, deep: 87, nativeSum: 2481 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
