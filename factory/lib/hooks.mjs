@@ -13,7 +13,7 @@ export const WRITE_TOOLS = new Set(['write_file', 'replace_in_file'])
 // berichtet dem Nutzer und liest das vollstaendige Kind-Ergebnis, auch wenn es
 // nicht in sein Prompt-Budget gepasst hat.
 export const MANAGER_TOOLS = new Set(['dispatch_job', 'dispatch_jobs', 'release_job', 'repair_job', 'report_progress', 'read_job_result'])
-// Der Falsifizierer (`evil-twin`/Lilith) ist eine eigene Ebene in
+// Der Falsifizierer (`evil-twin`/Lillith) ist eine eigene Ebene in
 // `domain/hierarchy.mjs` und damit Teil von MANAGER_ROLES: er muss offene
 // Punkte zurueckschicken koennen. Eine zweite Werkzeugliste waere eine zweite
 // Wahrheit ueber dieselbe Frage.

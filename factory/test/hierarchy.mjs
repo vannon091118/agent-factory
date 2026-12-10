@@ -54,7 +54,7 @@ try {
   ok('hierarchy.batch_prompt', prompts.every((text) => text.includes('dispatch_jobs')), 'Rollen-Prompts nennen dispatch_jobs')
   const managers = await Promise.all(['orchestrator', 'department-manager', 'team-lead'].map((role) => toolDefsFor(role).map((tool) => tool.function.name)))
   ok('hierarchy.self_repair_tools', managers.every((names) => names.includes('release_job') && names.includes('repair_job')), JSON.stringify(managers))
-  // Phase 3: Lilith ist erreichbar. Vorher stand `evil-twin` in keiner Ebene,
+  // Phase 3: Lillith ist erreichbar. Vorher stand `evil-twin` in keiner Ebene,
   // also durfte kein Manager ihn beauftragen und er selbst niemanden.
   ok('hierarchy.evil_twin_child',
     HIERARCHY['department-manager'].includes('evil-twin') && HIERARCHY['team-lead'].includes('evil-twin'),

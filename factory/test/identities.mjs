@@ -1,8 +1,9 @@
 // Identitaeten: CSV-Seed, Ton, Status-Dialog, Idle-Satz, Buehnen-Text, Cap und
 // Kompression. Eigene Temp-DB, kein Netz, kein Provider.
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 const dir = mkdtempSync(path.join(tmpdir(), 'factory-identities-'))
 process.env.FACTORY_DATA_DIR = dir
@@ -16,6 +17,8 @@ const {
   seedIdentities, seedPersonas, updateIdentity,
 } = await import('../lib/identities.mjs')
 const { closeDb, get, run } = await import('../lib/db.mjs')
+const { roleIdentity } = await import('../ui/cast.js')
+const { MISSION_STAGES } = await import('../lib/mission/stages.mjs')
 
 const results = []
 const check = (name, faults, detail = '') => results.push({ name, ok: faults.length === 0, faults, detail })
@@ -31,6 +34,31 @@ check('seed.shinon', shinon && shinon.name === 'Shinon' && shinon.tone === 'troc
   ? [] : [`shinon=${JSON.stringify(shinon)}`], shinon ? `${shinon.name}/${shinon.tone}` : 'fehlt')
 check('seed.all_named', seeded.every((entry) => entry.name && entry.tone)
   ? [] : seeded.filter((entry) => !entry.name || !entry.tone).map((entry) => entry.role))
+
+// 1a. Eine Person, ein Name: die Alias-Rolle erbt den Namen der Kernrolle.
+const twin = roleIdentity('evil-twin')
+const twinAlias = roleIdentity('legacy-lillith')
+check('seed.one_name_per_person',
+  twin.name === 'Lillith' && twinAlias.name === twin.name &&
+  identityFor('evil-twin')?.name === twin.name && identityFor('legacy-lillith')?.name === twin.name
+    ? [] : [JSON.stringify({ twin, twinAlias })],
+  'evil-twin und legacy-lillith, ein Name')
+
+// Der Name ist ueberall `Lillith`. Ein einzelnes l ist ein Tippfehler, kein
+// zweiter Charakter; der Scan laeuft ueber den Quellbaum, nicht ueber Prosa.
+const typoFiles = []
+const walkSources = (root) => {
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const full = path.join(root, entry.name)
+    if (entry.isDirectory()) walkSources(full)
+    else if (/\.(mjs|js|json|csv)$/.test(entry.name) && /\bLilith\b/.test(readFileSync(full, 'utf8'))) typoFiles.push(full)
+  }
+}
+walkSources(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'lib'))
+check('seed.name_spelled_lillith', typoFiles.length === 0 ? [] : typoFiles, typoFiles.join(', '))
+check('seed.stage_title_named_lillith',
+  MISSION_STAGES.find((stage) => stage.id === 'plan-review')?.title.includes('Lillith')
+    ? [] : [MISSION_STAGES.find((stage) => stage.id === 'plan-review')?.title || 'fehlt'])
 
 // 1b. Persona-Schicht (P9): Existenz ist keine Arbeitserlaubnis -------------
 const personas = seedPersonas()
