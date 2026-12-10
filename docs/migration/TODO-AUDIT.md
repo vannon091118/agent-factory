@@ -1,5 +1,11 @@
 # TODO-Audit gegen den echten Code
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 > **Historischer Stand 2026-12-07.** Das Audit prüfte damals eine `todo.md`,
 > die es so nicht mehr gibt. Die CI-Zeilen sind seit dem 08.12.2026 überholt:
 > die Workflow-Dateien sind entfernt, GitHub Actions ist gestrichen. Gültig ist

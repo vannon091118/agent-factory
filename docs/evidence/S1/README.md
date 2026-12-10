@@ -4,6 +4,12 @@
 S1-Arbeitsbaum, aus dem dieser Ordner stammt. **Umgebung:** Node `v24.22.1`, kein Netz,
 keine echten Provider-Keys — alle Modellantworten kommen von einem lokalen HTTP-Stub.
 
+**Nachgemessen:** 2026-12-10 · **Status:** belegt. `sha256sum -c checksums.sha256`
+laeuft im Ordner ohne Fehler durch (15/15 Dateien, Exit 0). Eine Ausnahme von
+"unveraendert": diese README steht selbst in der Liste, ihre Pruefsumme wurde
+nach dem Setzen dieser Zeile neu berechnet. Alle Rohlogs und API-Dumps sind
+byte-gleich geblieben.
+
 ## Was hier belegt wird
 
 S1 verlangt: **eine** Kandidatenquelle, **eine** Rangfolge, Fallback über die Router-Kette,

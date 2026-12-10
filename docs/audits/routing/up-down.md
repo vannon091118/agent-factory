@@ -1,5 +1,11 @@
 # Richtungsaudit UP→DOWN gegen DOWN→UP
 
+> **Historisch, Stand 2026-12-07, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Datum 2026-12-06, Branch `feat/s1-single-router`. Zwei Agenten pro Sequenz, Agent B
 (Evil Twin) nach jeder Sequenz gegen Agent A. Read-only, keine Änderungen während der
 Analyse. Die zwei danach beauftragten Reparaturen sind unten als erledigt markiert.

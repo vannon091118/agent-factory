@@ -1,5 +1,11 @@
 # Phase Research — Skills, Rollen-Prompts, Job-Templates als gewichtete Token-Kosten
 
+> **Historisch, Stand 2026-12-06, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Read-only. Kein Quellcode geändert, kein Commit. Messung am Arbeitsbaum vom 2026-12-06.
 
 ## 0. Methode und Grenzen

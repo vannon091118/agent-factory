@@ -1,5 +1,11 @@
 # Audit — Agenten-Assets (Phase 3: Fantasy-Cast, drei Merkmale)
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: **08.12.2026**. Scope: redundante Gesichter entfernen, jedes neue Gesicht
 mit drei eigenen Merkmalen, Fantasy-Referenzen statt bekannter Figuren —
 Sukkubus-Orchestratorin, Teufelsmädchen als Evil Twin, Androidin als Editorin,

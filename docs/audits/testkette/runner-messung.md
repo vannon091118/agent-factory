@@ -11,7 +11,7 @@ Für einen neuen Lauf zuerst `sourceLog`/`sourceTime` in `metrics.json` auf die
 neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
 
 <!-- testmetrics:start -->
-**Aktueller Messstand (2026-12-07):** 31.755 ms · native_expected=1564 PASS=1538 FAIL=3 not_run=23 · rotation=9/9 · GATE pass_with_environment_gaps: release (gh fehlt), releaseApi (Chromium/Playwright fehlt), responsive (Chromium/Playwright fehlt) · 214.000 ms → 31.755 ms (6,74×).
+**Aktueller Messstand (2026-12-10):** 31.555 ms · native_expected=548 PASS=548 FAIL=0 not_run=0 · rotation=9/9 · GATE gate pass (548/548, Exit 0); Docker, Browser und Provider-Tiefenlauf sind nicht Teil des Gates; Rotation 9/9 im Tiefenlauf der Abnahme #98 · 214.000 ms → 31.555 ms (6,78×).
 <!-- testmetrics:end -->
 
 ## 1. Ergebnis
@@ -44,10 +44,18 @@ die Tabelle nennt die einzelnen Läufe. Unabhängige Audits maßen zusätzlich
 2026-12-07 endet mit `GATE    fail: modelsUi, releaseLock, routingMetrics, uiErrors,
 progression, releaseApi, …` — die vollständige Liste steht in `metrics.json`.
 
-**Hinweis zur Quelle (2026-12-07):** `merge-verify.log` und `merge-verify.time` sind
-die Quelle des Messblocks und werden bei jeder Neumessung überschrieben. Die Zeile
-„Nach Merge von main (`bb93235`)“ ist der damalige Messstand; ihr Rohlog ist durch
-den Lauf vom 2026-12-07 ersetzt.
+**Hinweis zur Quelle (2026-12-10):** Quelle des Messblocks ist
+`docs/audits/testkette/beleg/metrik-quelle.txt` — ein getrackter Auszug mit genau
+den Zeilen, die `factory/test/docs-metrics.mjs` parst (`# Datum:`, `wall_ms=`,
+`SUMMARY`, `GATE`, `rotation`). Die Rohlogs (`merge-verify.log`, `merge-verify.time`,
+`runner-final.log`, `baseline-verify.log`, `runner-sequential.log`,
+`runner-hardened-parallel.log`, `runner-gate-parallel.log`,
+`runner-gate2-parallel.log`, `mission-fails.log`, `test-docs-final.log`,
+`test-docs-nach-gate.log`) sind Laufzeit, stehen in `.gitignore` und sind seit
+`cb495df` nicht mehr getrackt; vollständig nachlesbar mit
+`git show cb495df:docs/audits/testkette/<name>`. Die Zeile „Nach Merge von main
+(`bb93235`)“ ist der damalige Messstand; ihr Rohlog war durch den Lauf vom
+2026-12-07 ersetzt worden, bevor die Logs aus dem Baum fielen.
 
 Die Suite-Zeiten im sequenziellen Lauf sind die Summe der `### <suite> <ms>ms`-
 Kopfzeilen; sie ist mit 212,3 s praktisch deckungsgleich mit den 214 s der alten

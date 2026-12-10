@@ -1,5 +1,14 @@
 # CI-Blocker: GitHub Actions startet in diesem Repo keinen Job
 
+> **Historisch, Stand 2026-12-07, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`. Die Rohlogs der zitierten Läufe sind
+> Laufzeit und nicht mehr getrackt; die geprüften Kernzeilen stehen in
+> `docs/audits/testkette/beleg/metrik-quelle.txt` und in der Historie (`cb495df`).
+
+
 Stand 2026-12-07. Belegt über die GitHub-REST-API, nicht geschätzt.
 
 ## Befund

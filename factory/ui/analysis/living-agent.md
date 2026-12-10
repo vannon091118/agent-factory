@@ -1,5 +1,11 @@
 # Living Agent Workspace — A/B-Analyse
 
+> **Historisch, Stand 2026-12-06, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Quellen (nur gelesen, nicht verändert):
 - **A** `factory_the_living_agent_workspace.html` — 2.127 Zeilen, 66 KB
 - **B** `factory_the_living_agent_workspace_cozy_anime.html` — 1.591 Zeilen, 45 KB
