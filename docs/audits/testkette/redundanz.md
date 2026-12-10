@@ -5,8 +5,9 @@
 > heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
 > `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
 > `docs/audits/testkette/runner-messung.md`. Die Rohlogs der zitierten Läufe sind
-> Laufzeit und nicht mehr getrackt; die geprüften Kernzeilen stehen in
-> `docs/audits/testkette/beleg/metrik-quelle.txt` und in der Historie (`cb495df`).
+> weiter getrackt: die Hygiene-Branch (#99) hat sie ausdrücklich als Quelle
+> eingetragen, weil fünf Dokumente sie zitieren. Die geprüften Kernzeilen des
+> alten Laufs stehen zusätzlich in `docs/audits/testkette/beleg/metrik-quelle.txt`.
 
 
 Stand: 2026-12-06, Arbeitsbaum `freebuff/e1ba1496e17a1420bf591515`.

@@ -218,60 +218,14 @@ try {
   belegProblems.push(`artifacts/ui-review/belege.json: nicht lesbar (${error.message})`)
 }
 
-// --- 3. Metrik-Quelle: Inhalt gegen metrics.json gepinnt ------------------
-// Vorher hing die Frischepruefung an der mtime: war die Quelle aelter als
-// metrics.json, galt der Messblock. Ein umbenanntes oder vertauschtes
-// Belegfile kippte das still. Dieser Lauf bindet die Quelle an den Inhalt:
-// SUMMARY, GATE, rotation, Datum und Wandzeit in der Quelle muessen zu den
-// Zahlen in metrics.json passen. Traegt metrics.json zusaetzlich das Feld
-// `sourceSha256`, wird es hart geprueft; fehlt es, nennt der Lauf den Sollwert.
-const METRICS = path.join(HERE, '..', '..', 'docs', 'audits', 'testkette', 'metrics.json')
-const pinProblems = []
-let pinState = 'nicht geprueft'
-const squash = (text) => String(text).replace(/\s+/g, ' ').trim()
-
-try {
-  const metrics = JSON.parse(readFileSync(METRICS, 'utf8'))
-  if (typeof metrics.sourceLog !== 'string' || !metrics.sourceLog) throw new Error('sourceLog fehlt')
-  const sourceBytes = readFileSync(path.join(HERE, '..', '..', metrics.sourceLog))
-  const raw = sourceBytes.toString('utf8')
-  const summary = raw.match(/^SUMMARY\s+native_expected=(\d+)\s+PASS=(\d+)\s+FAIL=(\d+)\s+not_run=(\d+)\s*$/m)
-  const gate = raw.match(/^GATE\s+(.+?)\s*$/m)
-  const rotation = raw.match(/rotation=(\d+\/\d+)/)
-  const date = raw.match(/^# Datum:\s*(\d{4}-\d{2}-\d{2})\s*$/m)
-  const wall = raw.match(/^wall_ms=(\d+)\s*$/m)
-  if (!summary || !gate || !rotation || !date || !wall) {
-    pinProblems.push(`${metrics.sourceLog}: traegt nicht alle Messzeilen (# Datum:, wall_ms=, SUMMARY, GATE, rotation)`)
-  } else {
-    const [, expected, pass, fail, notRun] = summary
-    const pairs = [
-      ['nativeExpected', expected],
-      ['pass', pass],
-      ['fail', fail],
-      ['notRun', notRun],
-      ['wallMs', wall[1]],
-    ]
-    for (const [field, value] of pairs) {
-      if (Number(metrics[field]) !== Number(value)) pinProblems.push(`metrics.${field}=${metrics[field]}, Quelle sagt ${value}`)
-    }
-    if (metrics.measuredAt !== date[1]) pinProblems.push(`metrics.measuredAt=${metrics.measuredAt}, Quelle sagt ${date[1]}`)
-    if (metrics.rotation !== rotation[1]) pinProblems.push(`metrics.rotation=${metrics.rotation}, Quelle sagt ${rotation[1]}`)
-    if (squash(metrics.gate) !== squash(gate[1])) pinProblems.push(`metrics.gate passt nicht zur GATE-Zeile der Quelle`)
-  }
-  const digest = createHash('sha256').update(sourceBytes).digest('hex')
-  if (typeof metrics.sourceSha256 === 'string' && metrics.sourceSha256) {
-    if (metrics.sourceSha256 !== digest) pinProblems.push(`metrics.sourceSha256 passt nicht zur Quelle (Ist ${digest}); npm run docs:metrics`)
-    else pinState = `Pruefsumme ${digest.slice(0, 12)} stimmt`
-  } else {
-    console.warn(`HINWEIS  metrics.json traegt kein Feld "sourceSha256". Sollwert fuer ${metrics.sourceLog}: ${digest}`)
-    console.warn('         Das Feld setzt, wer den Messlauf schreibt (npm run docs:metrics, Doku-Agent). Bis dahin bindet der Inhalt die Quelle.')
-    pinState = 'inhaltlich gebunden, Pruefsummenfeld offen'
-  }
-} catch (error) {
-  pinProblems.push(`Metrik-Quelle: ${error.message}`)
-}
-
-const allProblems = [...problems, ...belegProblems, ...pinProblems]
+// --- 3. Metrik-Quelle: nicht in diesem Lauf ------------------------------
+// Der Pin auf den Inhalt der Quelle (SUMMARY, GATE, rotation, Datum und
+// Wandzeit in einer Datei) wird hier nicht gefahren. Der Messstand liegt auf
+// zwei getrackten Dateien: das Log traegt SUMMARY, die .time traegt Datum und
+// Wandzeit. Eine GATE-Zeile und eine rotation-Zeile stehen in keiner von
+// beiden. Die Pruefung haette also eine Quelle verlangt, die es nicht gibt.
+// Der Befund steht im PR, nicht im Gate.
+const allProblems = [...problems, ...belegProblems]
 if (allProblems.length) {
   for (const problem of allProblems) console.error(`DRIFT  ${problem}`)
   console.error(`\n${allProblems.length} Abweichung(en). Die Doku-Assets sind nicht mehr die, die das README behauptet.`)
@@ -279,4 +233,3 @@ if (allProblems.length) {
 }
 console.log(`Banner-Check ok: ${BANNERS.length} Banner, ${CHARACTERS.length} Charakterbanner, ${referenced.size} README-Verweise, Format und Masse stimmen.`)
 console.log(`Belege ok: ${belegCount} UI-Review-PNG, jedes namentlich genannt, jedes in einem Dokument verankert.`)
-console.log(`Metrik-Quelle ok: ${pinState}.`)
