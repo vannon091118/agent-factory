@@ -160,7 +160,7 @@ geändert. Die Zeilenzahlen prüft `docs.sizes` gegen den Baum.
 |---|---|---|
 | `factory/lib/guild.mjs` | 39 | Fassade: Re-Exporte, `guildRivalryDirective`, `guildIconNames` |
 | `factory/lib/guild/base.mjs` | 60 | Konstanten, Datenpfad, Text-Helfer (`cleanText`, `digest`, `similarity`) |
-| `factory/lib/guild/cast.mjs` | 325 | Rollenprofile, Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
+| `factory/lib/guild/cast.mjs` | 335 | Rollenprofile (inkl. `runner`/Reserve), Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
 | `factory/lib/guild/lines.mjs` | 182 | Zeilenpool, CSV-Export, deterministische Kompression |
 | `factory/lib/guild/pool.mjs` | 255 | Sitzplan, dominante Rollen, `syncGuild` |
 | `factory/lib/guild/ranking.mjs` | 387 | Messwerte, Gewichte, Rangfolge, Teamwahl |

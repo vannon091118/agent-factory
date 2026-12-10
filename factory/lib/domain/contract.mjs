@@ -3,6 +3,7 @@
 // hereingereicht, damit dieses Modul ohne DB und ohne Seiteneffekte testbar ist.
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { reviewIndependenceProblem } from '../review-independence.mjs'
 
 export function statusToExit(status) {
@@ -304,13 +305,22 @@ export function evidenceProblem(contract, root = null) {
 // Zweck bestand jede Pruefung, weil der Pruefer seine eigene, kuerzere Liste
 // fuehrte. Diese Funktion liest den Katalog, damit ein neues Feld im Vertrag
 // nicht wieder stillschweigend ungeprueft bleibt.
-let planStepCache = null
-export function planStepFields() {
-  if (!planStepCache) {
-    const schema = JSON.parse(readFileSync(new URL('../../contracts/output.json', import.meta.url), 'utf8'))
-    planStepCache = Object.freeze(Object.keys(schema?.plan?.step || {}))
-  }
-  return planStepCache
+// Der Cache haengt an Pfad, Groesse und mtime. Aendert sich die Datei im
+// laufenden Prozess (Projekt-Katalog, Test, Hot-Reload), wird neu gelesen —
+// ein einmal gelesener Katalog waere sonst bis zum Neustart die Wahrheit.
+const planStepCache = new Map()
+const PLAN_CATALOG = new URL('../../contracts/output.json', import.meta.url)
+export function planStepFields(file = null) {
+  const target = file || PLAN_CATALOG
+  const key = target instanceof URL ? fileURLToPath(target) : String(target)
+  let stat = null
+  try { stat = statSync(key) } catch { stat = null }
+  const cached = planStepCache.get(key)
+  if (cached && stat && cached.mtimeMs === stat.mtimeMs && cached.size === stat.size) return cached.fields
+  const schema = JSON.parse(readFileSync(key, 'utf8'))
+  const fields = Object.freeze(Object.keys(schema?.plan?.step || {}))
+  if (stat) planStepCache.set(key, { mtimeMs: stat.mtimeMs, size: stat.size, fields })
+  return fields
 }
 
 export function planProblem(plan, stageIds = [], stepFields = planStepFields()) {

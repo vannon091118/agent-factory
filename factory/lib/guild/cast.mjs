@@ -59,6 +59,16 @@ const ROLE_PROFILES = Object.freeze({
       { key: 'fokus', name: 'Fokus', icon: 'lens', domain: 'führung' },
     ],
   },
+  // Reserveplatz: vorher hatte die Rolle nur ein Bild und keine Beschriftung,
+  // im Panel stand der nackte Rollenname `runner`.
+  runner: {
+    label: 'Reserve',
+    skills: [
+      { key: 'reserve', name: 'Reserve', icon: 'compass', domain: 'handwerk' },
+      { key: 'einzelauftrag', name: 'Einzelauftrag', icon: 'quill', domain: 'handwerk' },
+      { key: 'aushilfe', name: 'Aushilfe', icon: 'bolt', domain: 'handwerk' },
+    ],
+  },
   thinker: {
     label: 'Denker',
     skills: [

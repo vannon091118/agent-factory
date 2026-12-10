@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13l`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13m`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -11,13 +11,6 @@ noch als grün. Punkte, deren Behauptung der Code widerlegt hat, sind aus dieser
 Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 
 ## P0 — Gate und Integration
-
-- [ ] **`prompt-plan` fuehrt einen Sollwert-Hash, den ein neuer Rollentext
-  aendert.** Der Hash ist keine Schwelle, sondern eine Momentaufnahme; er wird
-  bei jeder neuen Rolle von Hand nachgezogen (zuletzt 39 -> 40 in `0.0.13l`).
-  Abnahme: eine Regel, die den Hash aus dem Baum berechnet und nur bei
-  ausdruecklicher Freigabe (z. B. eigener Commit mit Grund) fortschreibt —
-  heute ist der Sollwert eine Zahl, die man versehentlich mitziehen kann.
 
 - [ ] **Echte Provider-Kalibrierung fehlt weiter.** Das Werkzeug ist da
   (`factory/tools/gamma-calibration.mjs`, Mindestfallzahl

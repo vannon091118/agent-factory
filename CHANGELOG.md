@@ -19,12 +19,48 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.365 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.365 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.367 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.367 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
+
+## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
+
+**Vier Auflagen aus dem Audit, vier Belege**
+
+- **Das Gilden-Panel ist mit echtem Daemon angesehen.** Wegwerf-DB, ein
+  Pool-Modell: 30 Sitze, 17 Rollen. Jeder Sitz traegt Rolle und Portraet, kein
+  Sitz ist leer, und 30 Sitze haben 30 verschiedene Namen und 30 verschiedene
+  Bilder. `runner` sitzt auf Sitz 19 (`Zephiel`, `/ui/agent-runner.png`).
+  Belege: `docs/audits/ui/2026-12-10-1210358-guild-panel.png`,
+  `…-guild-full.png`, `…-runner-seat.png`.
+- **Zwei Sitze trugen das falsche Gesicht — in der Datenschicht.**
+  `assignPortraits` sortierte nach Identitaets-ID. Damit bekam eine zweite
+  Instanz derselben Rolle das Rollengesicht, und der niedrigste Sitz bekam ein
+  fremdes. Jetzt sortiert die Zuweisung nach Sitz. Die Rolle `runner` hatte
+  ausserdem kein Profil und zeigte den nackten Rollennamen; sie hat jetzt das
+  Profil `Reserve`.
+- **`prompt-plan` rechnet den Sollwert aus dem Baum.** Anzahl und Hash standen
+  als Handwert im Test (zuletzt 40 Rollen, `878dab4b…`). Jetzt liegt der
+  Sollwert je Rolle in `factory/test/prompt-baseline.json`, berechnet von
+  `factory/tools/prompt-baseline.mjs` (`npm run prompt:baseline`); ein
+  Fehlschlag nennt die Rolle statt einer Zahl.
+- **Der 502-Test nimmt keinen fremden Port mehr.** Er lief gegen `lmstudio`
+  (127.0.0.1:1234). Bei geschlossenem Port holte er in Wahrheit die echten
+  `/models` von `api.nvidia.com` — der Endpunkt ist oeffentlich, der Test
+  bewies also nichts. Jetzt zeigt `NVIDIA_BASE_URL` auf den Stub der Suite;
+  die Suite schliesst den Stub, kappt alle Verbindungen, und die Route
+  antwortet `502 capabilities.unreachable` mit `ECONNREFUSED` auf einem Port,
+  den die Suite selbst hielt.
+- **`planStepFields` ist im Prozess invalidierbar.** Der Katalog-Cache hing an
+  nichts; jetzt an Pfad, Groesse und mtime. `plan.catalog_cache_invalidates`
+  schreibt den Katalog um und liest die neue Feldliste im selben Lauf.
+
+Gate 37 Suiten, 853/853, `GATE pass`; `test:deep` 2367/2367, `run=complete`.
+`factory/lib/hooks.mjs` und `factory-tool.mjs` bleiben unberuehrt (fremde
+Arbeit auf `fix/git-filter-tokens`).
 
 ## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
 
