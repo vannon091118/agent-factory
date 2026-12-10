@@ -52,3 +52,22 @@ gegen den Kanon oben, prüft die README-Verweise und meldet verwaiste Dateien.
 Er braucht keine Abhängigkeiten und läuft in `npm run test:docs` mit: ein Bild,
 das still Format oder Größe wechselt, macht das Doku-Gate rot. Genau dafür ist
 er da — nicht als Dekoration.
+
+## Was derselbe Lauf seit 2026-12-10 zusätzlich prüft
+
+Zwei Doku-Assets hatten kein Gate. Sie hängen jetzt am selben Aufruf, damit kein
+neues Gate und kein neuer Sollwert in `suites.mjs` nötig wird:
+
+1. **UI-Review-Belege.** `artifacts/ui-review/belege.json` nennt jedes Bild, das
+   noch Beleg ist; `artifacts/ui-review/README.md` nennt dieselben Namen in einer
+   Tabelle. Der Lauf prüft: jede gelistete Datei existiert und ist ein echtes
+   PNG über 10 KB, jeder Eintrag steht namentlich im README, jedes dort genannte
+   Dokument enthält den Dateinamen weiterhin, und im Ordner liegt kein PNG, das
+   nicht gelistet ist. Vorher hing das an bloßen Backtick-Nennungen — fiel ein
+   Bild weg, merkte es niemand.
+2. **Metrik-Quelle.** `docs/audits/testkette/metrics.json` muss zu der Datei
+   passen, auf die `sourceLog` zeigt: `SUMMARY`, `GATE`, `rotation`, `# Datum:`
+   und `wall_ms=` werden zeichenweise verglichen. Ein umbenanntes oder
+   vertauschtes Belegfile kippt damit nicht mehr still. Das Feld
+   `sourceSha256` prüft zusätzlich die Prüfsumme, sobald es gesetzt ist; die
+   Spezifikation und der Setzer stehen in `docs/audits/testkette/beleg/README.md`.

@@ -1,5 +1,11 @@
 # Weight-Audit 01 — Model Routing & Scoring
 
+> **Historisch, Stand 2026-12-07, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 **Phase:** Research (read-only). **Datum:** 2026-12-06.
 **Scope:** `factory/lib/model-router.mjs`, `factory/lib/routing-policy.mjs`,
 `factory/lib/model-catalog.mjs`, `factory/lib/router.mjs`, `factory/lib/llm.mjs`,

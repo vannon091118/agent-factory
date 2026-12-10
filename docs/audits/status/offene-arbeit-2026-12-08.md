@@ -1,5 +1,11 @@
 # Offenstands-Prüfung 08.12.2026 — was wirklich offen ist
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Read-only. Kein Quellcode geändert, kein Commit, kein Push, kein Provider-Aufruf.
 Grundlage: `main` = `e142d54` (Squash von PR #69), Arbeitsbaum clean. Sechs
 unabhängige Sub-Agenten haben je einen Slice gegen den Baum geprüft; die

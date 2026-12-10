@@ -328,6 +328,10 @@ try {
   failed += 1
   console.error(`FAIL  hierarchy.lauf — ${error.stack || error.message}`)
 } finally {
+  // shutdown() schliesst die DB nur auf dem Erfolgspfad. Bricht der Lauf
+  // vorher ab (etwa in der Sandbox-Kopie), haelt Windows die Datei gesperrt,
+  // der Aufraeumschritt stirbt an EBUSY und der eigentliche Fehler ist weg.
+  try { (await import('../lib/db.mjs')).closeDb() } catch {}
   await rm(TMP, { recursive: true, force: true })
 }
 

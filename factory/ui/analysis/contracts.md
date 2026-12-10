@@ -1,5 +1,18 @@
 # Verträge der Leitstand-UI
 
+> **Historisch, Stand 2026-12-06, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+>
+> **Diese Datei beschreibt einen Stand, den der Baum nicht mehr hat.** Der
+> klassische Leitstand (`factory/ui/index.html`, `theme.css`, `/ui.js`,
+> `/klassik`) wurde am 2026-12-08 entfernt; die IDs, Routen und Verträge unten
+> sind damit Geschichte, nicht Vertrag. Kein Satz hier ist auf den heutigen
+> L4-Leitstand anwendbar. Bestand und Ablösung stehen in
+> `docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`.
+
 **Stand:** 2026-12-06. **Art:** Bestandsaufnahme, keine Empfehlung. Jede Zeile ist belegt.
 **Quellen:** `factory/server.mjs`, `factory/ui/index.html`, `factory/ui/config.js`, `factory/test/*.mjs`,
 `factory/contracts/*`, `docs/audits/weights/04-typography-ui.md`, `factory/ui/DESIGN.md`, `RTK.md`.

@@ -62,6 +62,23 @@ ok('paths.deny_hooks_with_reason', Boolean(hooks) && /freebuff-hooks\.mjs/.test(
 const defs = await denied('write_file', 'factory/lib/tools/defs.mjs', /schreibgeschuetzt/)
 ok('paths.deny_tool_defs_with_reason', Boolean(defs) && /tools\/defs\.mjs/.test(defs), defs || 'nicht blockiert')
 
+// Missionslogik und Gewichtung sind die Grenze, die den Lauf prueft. Ein
+// Schreibversuch des Editors muss mit Pfad und Grund scheitern, nicht erst
+// daran, dass zufaellig niemand die Datei anfasst.
+const missionGate = await denied('write_file', 'factory/lib/mission/gate.mjs', /schreibgeschuetzt/)
+ok('paths.deny_mission_gate_with_reason', Boolean(missionGate) && /mission\/gate\.mjs/.test(missionGate), missionGate || 'nicht blockiert')
+
+const weighting = await denied('write_file', 'factory/lib/weighting.mjs', /schreibgeschuetzt/)
+ok('paths.deny_weighting_with_reason', Boolean(weighting) && /weighting\.mjs/.test(weighting), weighting || 'nicht blockiert')
+
+const missionRoot = await denied('write_file', 'factory/lib/mission.mjs', /schreibgeschuetzt/)
+ok('paths.deny_mission_root_with_reason', Boolean(missionRoot) && /mission\.mjs/.test(missionRoot), missionRoot || 'nicht blockiert')
+
+// Die Gegenprobe: derselbe Editor mit derselben Freigabe schreibt eine normale
+// Zieldatei. Ohne sie waere der Test nur eine Liste gegen sich selbst.
+const allowedTarget = await guard('write_file', 'factory/lib/intake.mjs')
+ok('paths.allow_normal_target', allowedTarget.allow === true, allowedTarget.allow ? 'erlaubt' : allowedTarget.reason || 'blockiert')
+
 const env = await denied('read_file', '.env', /gesperrt/)
 ok('paths.deny_env_with_reason', Boolean(env) && /\.env/.test(env), env || 'nicht blockiert')
 

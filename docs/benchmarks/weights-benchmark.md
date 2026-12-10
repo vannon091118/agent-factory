@@ -1,5 +1,11 @@
 # Gewichts-Benchmark
 
+> **Historisch, Stand 2026-12-06, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: 2026-12-06T06:43:18.737Z
 
 Drei Proben à 2 Jobs, seriell, Cap 60s pro Job, echter Provider nvidia.

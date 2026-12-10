@@ -1,5 +1,11 @@
 # Audit — Agenten-Assets (Phase 4: Raumbühne, Freisteller, Requisiten)
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Stand: **08.12.2026**. Scope: Porträts freistellen, den Brown der Bühne durch
 **einen** Raum in **5–6 Situationen** ersetzen, Übergänge ohne harte Kante
 (kein reiner Farb-Fade), zusätzliche PNG mit Alpha für Requisiten, die im Raum

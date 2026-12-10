@@ -31,6 +31,13 @@ export const GAPS = Object.freeze([
   gap('release', 'gh fehlt', ({ gh }) => !gh, 'release.branch_binding', (expected) => expected - 1),
   gap('releaseApi', 'Chromium/Playwright fehlt', ({ chromium }) => !chromium, 'release.api.lauf'),
   gap('responsive', 'Chromium/Playwright fehlt', ({ chromium }) => !chromium, 'responsive.chromium'),
+  // SIGKILL ist kein Windows-Signal. Die Crash-Probe sagt das selbst (`SKIP`)
+  // und endet sauber mit 0 PASS. Ohne diesen Eintrag waere der Tiefenlauf auf
+  // Windows strukturell rot — nicht wegen des Codes, sondern wegen des Hosts.
+  // `posix === false` statt `!posix`: ohne ausdruecklichen Plattform-Fakt ist
+  // die Luecke NICHT belegt. Sonst entschuldigt jeder Aufrufer ohne `posix`
+  // einen echten Ausfall der Crash-Probe.
+  gap('patchCrash', 'SIGKILL/SIGTERM nur auf POSIX', ({ posix }) => posix === false, 'patch.crash_sigkill'),
 ])
 
 const gapForKey = (key) => GAPS.find((entry) => entry.key === key)
@@ -59,6 +66,15 @@ export function gapPassFloor(key, expected, external = {}) {
   const entry = gapForKey(key)
   if (!entry || !entry.missing(external) || typeof entry.floor !== 'function') return null
   return entry.floor(expected)
+}
+
+// Eine belegte Luecke entschuldigt auch einen sauberen Ausfall: die Suite
+// nennt ihre Plattform per `SKIP` und schreibt keine einzige PASS-Zeile
+// (`patch-crash` auf Windows). Ein roter Lauf oder ein stiller Ausfall ohne
+// diese Zeile bleibt hart — der SKIP-Text ist die Bedingung, nicht die 0.
+export function gapCleanSkip(key, external = {}) {
+  const entry = gapForKey(key)
+  return entry && entry.missing(external) ? /^SKIP /m : null
 }
 
 // Ein Teil ist nur sauber, wenn Ausfuehrung und Erwartung zusammenpassen.

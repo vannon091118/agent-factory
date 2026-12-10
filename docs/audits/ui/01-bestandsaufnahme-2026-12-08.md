@@ -1,5 +1,11 @@
 # UI-Bestandsaufnahme — Stand 08.12.2026
 
+> **Historisch, Stand 2026-12-08, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`.
+
 Beleg, keine Absichtserklärung. Alle Zahlen sind aus dem Baum gezählt, nicht
 geschätzt. Der Anlass: zwei parallele UI-Stände (Vanilla-Leitstand + React-L4)
 hatten PNG-Ebenen, Animationen und Ansichten durcheinandergebracht. Diese
