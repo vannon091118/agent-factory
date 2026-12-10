@@ -640,13 +640,44 @@ Prüfungen, Browser-E2E, Docker-Fälle und echte Gewichts-Benchmarks. Ein
 einzelnes grünes Kommando ist kein Beweis für alle Betriebsarten.
 
 **Zeitbudget.** `GATE_BUDGET_MS` steht auf **240 s**
-(`factory/test/suites.mjs:557`) und ist gemessen, nicht geraten: die Grenze ist
+(`factory/test/suites.mjs:714`) und ist gemessen, nicht geraten: die Grenze ist
 der doppelte schlechteste Gate-Wert, auf das nächste 30-s-Raster gehoben,
 mindestens 240 s. Die Herleitung mit den drei Einzelmessungen steht im
 [`CHANGELOG.md`](../CHANGELOG.md) unter `0.0.13`; den heutigen Gate-Lauf nennt
 die CSV, nicht dieser Absatz. Die per-Teil-Grenze bleibt 60 s. Ein gerissenes Budget endet als
 namentlicher `FAIL` (`GATE fail: testzeit`) und wird nicht mit `--no-verify`
 umgangen: wer die Grenze umgeht, hat keinen Nachweis, sondern eine Ausrede.
+
+**Werkzeuge werden geprobt, nicht geraten.** Jede Suite, die ein Werkzeug
+braucht, traegt in `factory/test/suites.mjs` ein `requires`: `gh`, `chromium`
+oder `posix`. `factory/test/probes.mjs` fuehrt die Sonde vor dem Start aus:
+`gh --version` fuer die CLI, ein echter Chromium-Start mit leerem Kontext fuer
+den Browser, `process.platform` fuer POSIX-Signale. Jede Sonde liefert `ok`,
+`command` und `detail`. Fehlt das Werkzeug, wird die Suite nicht gestartet und
+zaehlt als `skip` mit Grund und Sonde; ist es da und die Suite scheitert, ist
+das ein `fail` ohne Ausrede. Die fruehere Zeile
+`GATE pass_with_environment_gaps` ist entfallen: sie machte aus vier nie
+gelaufenen Teilen einen gruenen Lauf.
+
+**Vier Zustaende, vier Zahlen.** Der Lauf schreibt
+`SUMMARY  status pass=… fail=… skip=… not_run=… run=complete|incomplete` und
+`SUMMARY  skips=…` mit jedem Grund. `factory/lib/run-summary.mjs` ist die
+einzige Ableitung; `verify.mjs`, `tools/metrics-record.mjs` und
+`test/docs-metrics.mjs` lesen dieselbe Zeile. Ein Lauf mit `skip > 0` oder
+`not_run > 0` ist `incomplete`, endet mit Exit 1 und ersetzt **keine** Messung:
+`metrics.json` bleibt stehen, stattdessen entsteht
+`docs/metrics/testrun-<datum>-incomplete.md` mit Datum, Zahlen und Skip-Liste.
+`docs-metrics --from-log` verweigert ein Log ohne diese Zeile oder mit Skips.
+Damit kann ein halber Lauf nicht mehr als Messstand in die Doku wandern.
+
+**Eine Uhr, die der Test stellt.** Das RPM-Fenster rechnet in
+`factory/lib/routing/window.mjs`; `keyFreeAt`, `waitFrom` und `rpmPlan`
+bekommen den Zeitpunkt uebergeben und lesen selbst keine Uhr. Der Router liest
+`Date.now()` genau einmal pro Entscheidung. `factory/test/rpm-clock.mjs` schiebt
+die Zeit selbst vor und prueft Freigabe, Wartezeit und Deckel gegen die
+injizierte Zeit; der Integrationstest `rpm-window.mjs` prueft danach nur noch,
+dass der Daemon die Rechnung benutzt, und benutzt fuer den Deckel-Fall ein
+Fenster, das den Test ueberdauert.
 
 ```bash
 npm test                              # schnelles Gate inklusive Doku-Check

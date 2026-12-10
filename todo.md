@@ -22,11 +22,13 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Provider mindestens 30 gebuchte Fälle mit `context_atoms`, dann ein
   Schätzwert mit Fallzahl und RMSE im Kommentar der Tabelle.
 
-- [ ] **Voller Tiefenlauf mit Provider, `gh` und Chromium fehlt.** Ohne diese
-  drei ist der Tiefenlauf nicht vollständig; `test:deep` selbst endet am
-  10.12.2026 mit Exit 0. Chromium: `npm run test:ui:install`
-  (Pfad `…/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome` fehlt am
-  10.12.2026). Abnahme: Exit 0 dokumentiert, Sollwerte = Ist.
+- [ ] **Voller Tiefenlauf mit `gh` und Chromium fehlt weiter.** Der Lauf endet
+  am 10.12.2026 mit `GATE incomplete: skip=4` — die Sonden belegen, warum:
+  `gh` fehlt, Chromium startet nicht, also werden `releaseApi`, `responsive`,
+  `releaseLock` und `poolUi` übersprungen statt rot zu werden. Das ist der
+  ehrliche Zustand, aber keine vollständige Abnahme. Abnahme: Sonde grün,
+  `GATE pass`, `run=complete`, erst dann ersetzt der Lauf `metrics.json`.
+  Chromium: `npm run test:ui:install` und `npm run test:ui:libs`.
 - [ ] **S3-Vorbedingungen ungeprüft.** Keyless-Health, Slot-Zählung ohne Key und
   Score-Rebuild außerhalb des Tests sind am 10.12.2026 **nicht** geprüft
   (`UNVERIFIED`); der frühere Zeilenanker `providers.mjs:247` ist falsch und

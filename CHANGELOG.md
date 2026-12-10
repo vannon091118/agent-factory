@@ -26,6 +26,81 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13i — 2026-12-10 — Der Tiefenlauf sagt jetzt die Wahrheit
+
+**Der Anlass**
+
+Der Tiefenlauf war viermal rot, und keiner der vier Gründe hatte mit dem Code
+zu tun: kein `gh`, kein Chromium, kein Vite-Build. Statt eines ehrlichen
+„nicht geprüft" gab es dafür eine Zeile `GATE pass_with_environment_gaps` — ein
+grüner Haken für einen Lauf mit vier nie gestarteten Teilen. Dazu ein Test, der
+an der Wanduhr hing: `rpm.cap_exit_3` scheiterte einmal mit 9049 ms statt
+8000 ms, weil der Host unter Last stand, nicht weil das Verhalten falsch war.
+
+**Was jetzt im Baum steht**
+
+- **Sonden statt Ausreden** (`factory/test/probes.mjs`): `gh --version`, ein
+  echter Chromium-Start mit leerem Kontext, `process.platform`. Jede Sonde
+  liefert `ok`, `command`, `detail` und `missing`. `suites.mjs` trägt je Suite
+  ein `requires` (`gh`, `chromium`, `posix`); `verify.mjs` fragt die Sonde vor
+  dem Start. Fehlt das Werkzeug, ist es `skip` mit Grund und Sonde. Ist es da
+  und die Suite scheitert, ist es `fail`. Werkzeug da, aber kaputt: ebenfalls
+  `fail`, kein Skip.
+- **`release` braucht kein `gh` mehr** (`factory/lib/release/git.mjs`): die
+  Branch-Bindung wird geprüft, *bevor* `ghAvailable()` gefragt wird. Vorher kam
+  `gh fehlt` vor der Bindung — ein falscher Branch wurde als fehlende Umgebung
+  gemeldet. Jetzt laufen alle 20 Prüfungen ohne `gh`; die Suite wird nicht mehr
+  übersprungen und die Abdeckung ist größer als vorher, nicht kleiner.
+- **Vier Zahlen statt einer** (`factory/lib/run-summary.mjs`): `pass`, `fail`,
+  `skip`, `not_run`, dazu `run=complete|incomplete`. `verify.mjs` schreibt
+  `SUMMARY  status …` und `SUMMARY  skips=… ;` ein Lauf mit Skip endet mit
+  `GATE incomplete` und Exit 1. `decideGate` hat keinen Downgrade mehr: eine
+  fehlende Umgebung ist ein Skip, kein grüner Lauf.
+- **Keine Messung aus einem halben Lauf**
+  (`factory/tools/metrics-record.mjs`): `metrics.json` wird nur bei
+  `fail = 0` **und** `skip = 0` **und** `not_run = 0` ersetzt. Sonst bleibt der
+  alte Stand, und daneben entsteht
+  `docs/metrics/testrun-<datum>-incomplete.md` mit Datum, Zahlen und
+  Skip-Liste. `docs-metrics --from-log` verweigert ein Log ohne Statuszeile
+  oder mit Skips.
+- **Eine Uhr, die der Test stellt** (`factory/lib/routing/window.mjs`):
+  `keyFreeAt`, `waitFrom` und `rpmPlan` bekommen `now` übergeben und lesen
+  keine Uhr. Der Router liest `Date.now()` einmal pro Entscheidung.
+  `factory/test/rpm-clock.mjs` schiebt die Zeit selbst vor (21 Prüfungen,
+  Freigabe, Wartezeit, Deckel, 20-mal dieselbe Antwort). `rpm-window.mjs` prüft
+  danach nur noch, dass der Daemon die Rechnung benutzt; der Deckel-Fall läuft
+  mit einem Fenster, das den Test überdauert, statt mit 5 s.
+- **Register**: `runSummary` (13) und `rpmClock` (21) sind Gate-Suiten;
+  `REGISTRY_MIN` steht auf 33 Gate-Suiten und 2398 nativen Prüfungen.
+
+**Was ausdrücklich nicht passiert ist**
+
+- Keine Suite abgeschaltet, keine Schwelle gesenkt, kein `try/catch` um einen
+  Fehler, der ein Fehler ist.
+- Keine Änderung an Levelkurve, XP, Preisen oder Gewichtung in `ranking.mjs`.
+- Der rote Tiefenlauf wird **nicht** adoptiert: `metrics.json` bleibt auf dem
+  letzten vollständigen Stand.
+
+**Geprüft**
+
+- `npm test`: Exit 0, `pass=814 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass`.
+- `npm run test:docs`: Exit 0 (175 Module, 26 UI-Module, 50 Anker).
+- `npm run test:deep`: Exit 1, **ehrlich unvollständig**:
+  `native_expected=2289 PASS=2255 FAIL=29 skip=4 not_run=5`,
+  `GATE fail: sessionApi, delegation`. Die vier Skips nennen ihre Sonde:
+  `Playwright ist nicht installiert (npm ci)` für `releaseApi`, `responsive`,
+  `releaseLock`, `poolUi`. Die 25 FAILs in `sessionApi` und `delegation`
+  (`Provider nicht erreichbar (netz)`) sind nicht von dieser Änderung: sie
+  reproduzieren auf `b7bc1cd` in einem eigenen Worktree identisch.
+- `rpm-window.mjs` zwanzigmal hintereinander: 20 von 20 Exit 0, 0 Abweichungen.
+
+**Was offen bleibt**
+
+- Voller Tiefenlauf auf einem Host mit `gh` und Chromium (siehe `todo.md`).
+- Echte Provider-Kalibrierung für `rho_max`; die Override-Tabelle bleibt leer.
+- Die Sichtprüfung der Risikozeile im Gilden-Panel macht der Auftraggeber.
+
 ## 0.0.13h — 2026-12-10 — Risiko sichtbar, Tail gemessen, Kalibrierung als Werkzeug
 
 **Der Anlass**
@@ -185,95 +260,3 @@ einen Hash, der nie zum 39-Rollen-Stand gehoerte.
 - `npm test` Exit 0, `npm run test:docs` Exit 0, `metrics.source_tracked` PASS.
 - Die Details der Vorgeschichte stehen in
   [`docs/changelog/ARCHIV.md`](docs/changelog/ARCHIV.md) unter `0.0.12f`.
-
-## 0.0.13e — 2026-12-10 — Integration: alle offenen Zweige auf main
-
-**Der Anlass**
-
-Sieben Zweige standen offen und keiner war auf `main`: Werkzeug fuer Chromium
-und `gh` ohne root, Modustrennung, zwei Rotationsfaelle, die Fremdpruefung,
-der Schnitt der drei Monolithen, die Buehnen-Dialoge und die Zwischenberichte
-(#102). Jeder einzelne war gruen auf seinem Stand; zusammen waren sie es
-nicht, weil vier von ihnen dieselben Sollwerte, dieselben Doku-Abschnitte und
-dieselben Build-Artefakte beanspruchten.
-
-**Reihenfolge und Entscheidungen**
-
-- `fix/chromium-gh-no-root` zuerst: es ist die Obermenge von
-  `fix/chromium-browser-libs` (je Datei nur Zuwachs, `gh-bin.mjs` zusaetzlich).
-  Zwei Zweige zu stapeln haette dieselbe Datei zweimal erfunden; der kleinere
-  ist als Teilmenge belegt und nicht separat gemergt.
-- `freebuff/baa5cda…` (Modustrennung) danach: neue Gate-Suite `runtimeMode`.
-- `freebuff/3269438a…` (Rotation): `hierarchy-dedupe-second-level` prueft jetzt
-  die Pflicht-Abnahme, `429-fallback-persisted` fängt den Poll-Timeout. Im
-  Konflikt um `rotation-429.mjs` gilt main, weil dort echte Fehler weiter
-  geworfen werden und nicht jede Ausnahme als verpasster Versuch zaehlt.
-- `freebuff/cc16159e…` (Fremdpruefung): Zuweisung und Nachweis getrennt, neue
-  Gate-Suite `reviewIndependence`.
-- `cut/monolithen`: Relation in fuenf, DDL in sechs, Gilde in neun Module. Die
-  Dateien bleiben Fassade, kein Aufrufer aendert sich. Was main waehrenddessen
-  an Verhalten aenderte, ist in die neuen Module portiert, nicht verworfen:
-  `tx()` um `syncGuild`, „Die Gegenprobe“ statt „Porsa“, `forum_posts`,
-  `personas`, `persona_work_permits` und die zwei Trigger.
-- `freebuff/3b3a904d…` (Buehnen-Dialoge): zwei Sprecher, Brief, Reduced-Motion;
-  neue Gate-Suite `stageDialog`.
-- `feat/berichte-stimmen` (#102): Zwischenbericht nur bei Substanz, geprueft in
-  `lib/report-substance.mjs`; die README-Aussage der Verdichtung folgt der
-  spaeteren Entscheidung.
-- `freebuff/7240634cf6c28b8cccfd62d3` bleibt draussen: Inhalt ist ueber die
-  `-r2`-Zweige schon auf main.
-
-**Was dabei geradegezogen wurde**
-
-- `factory/test/suites.mjs` fuehrt weiter den einen Sollwert. Jede neue Suite
-  ist nachgerechnet ueber `EXPECTED` ohne Docker und Leer-Katalog, nicht
-  uebernommen; drei Zweige rechneten von einem Stand vor der Tiefenabnahme.
-- `factory/ui-dist/l4-app.js` ist nach jedem UI-Zweig mit `npm run build:ui`
-  neu gebaut und nicht zeilenweise gemischt.
-- Die Messkette ist geschlossen: `verify.mjs` endet jetzt in jedem Lauf mit
-  einer `GATE`-Zeile und im Tiefenlauf mit dem Rotationsstand. Vorher existierte
-  auf einem gruenen Lauf keine dieser Zeilen, deshalb konnte
-  `docs-metrics.mjs --from-log` keinen Lauf einlesen — der dokumentierte Weg
-  zur Messquelle war tot.
-- `docs/ARCHITEKTUR.md` nennt nach dem letzten Merge die gemessene Zaehlbasis
-  (164 Module, 0 Zyklen) und die Groessen der geschnittenen Module.
-
-**Grenzen**
-
-- Chromium und `gh` sind in dieser Umgebung nicht eingerichtet; `release`,
-  `releaseApi` und `responsive` bleiben Umgebungsglauben, nicht Beleg. Der Weg
-  dafuer ist `npm run test:ui:libs`.
-- Docker laeuft nicht und bleibt `SKIP`; kein Gate verlangt es.
-
-## 0.0.13d — 2026-12-10 — Tiefenabnahme als Wahrheit übernommen
-
-**Der Anlass**
-
-Dieser Doku-Schnitt entstand vor der Tiefenabnahme (#98) und beschrieb
-deren roten Stand als aktuellen: `test:deep` Exit 1 mit
-`native_expected=2053 PASS=1971 FAIL=20 not_run=62`, Rotation bei Fall 2
-blockiert. Nach dem Merge gilt der gemessene Stand der Abnahme.
-
-**Was jetzt gilt**
-
-- `npm run test:deep` endet mit Exit 0: `native_expected=2059 PASS=2054
-  FAIL=0 not_run=5`, `GATE pass_with_environment_gaps: patchCrash`. Die fünf
-  nicht gelaufenen Prüfungen sind die SIGKILL-Fälle von `patchCrash`; Windows
-  kann kein POSIX-Signal senden, die Suite meldet das selbst per `SKIP`.
-- Die Rotation ist nicht mehr blockiert. Der Fall `hierarchy-dedupe-second-level` war rot,
-  weil der Stub `acceptance` nicht mitschickte; die Abnahme hat die Ursache
-  behoben, nicht den Zähler.
-- `metrics.json` führt den Rotationsstand auf dem Wert des Tiefenlaufs und nennt die Quelle im
-  `gate`-Feld. Wandzeit und PASS-Zahl bleiben der Gate-Lauf vom 10.12.2026,
-  der in `docs/metrics/testrun-2026-12-10.log` getrackt ist.
-- Drei P0-Punkte sind aus [`todo.md`](todo.md) entfernt, weil der Lauf sie
-  widerlegt: die rote `prompt.baseline_sha256` (`prompt-plan` 11/11, Exit 0
-  auf diesem Baum), die fehlende Trennung von Umgebung und Befund (kein
-  FAIL mehr im Tiefenlauf) und die blockierte Rotation.
-
-**Grenzen**
-
-- Der Tiefenlauf lief auf Windows. `patchCrash` bleibt dort ungeprüft; auf
-  POSIX muss er seine fünf Prüfungen liefern.
-- `e2e`, `docker` und `empty` sind nicht Teil des Tiefenlaufs und haben
-  eigene Kommandos.
