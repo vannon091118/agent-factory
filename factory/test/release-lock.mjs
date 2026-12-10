@@ -10,6 +10,7 @@ import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, rm, writeFile, chmod } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { assureOwnDaemon } from './lib/daemon-identity.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.release-lock')
@@ -200,6 +201,10 @@ try {
   const healthy = await waitFor(`${BASE}/api/health`)
   ok('release.daemon_health', healthy, `Port ${PORT}`)
   if (!healthy) throw new Error(`Daemon nicht erreichbar:\n${first.log.slice(-2000)}`)
+  // Ein fremder Daemon auf dem festen Port haette eine andere DB: Health allein
+  // ist kein Beweis, die PID des Kindes ist einer.
+  const own = await assureOwnDaemon(BASE, first.proc.pid)
+  if (!own.ok) throw new Error(own.reason)
 
   const seeded = await post(`${BASE}/api/config/models`, { provider: 'agnes', model: 'agnes-2.0-flash', pool: true })
   const session = await post(`${BASE}/api/sessions`, { name: 'Release-Lock', project: 'factory' })

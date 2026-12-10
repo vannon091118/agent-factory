@@ -7,6 +7,7 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { assureOwnDaemon } from './lib/daemon-identity.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.routing-live')
@@ -164,6 +165,9 @@ daemon.stderr.on('data', (data) => (daemonLog += data))
 
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-2000)}`)
+  // 200 auf `/api/health` beweist nicht, dass der eigene Kindprozess antwortet.
+  const own = await assureOwnDaemon(BASE, daemon.pid)
+  if (!own.ok) throw new Error(own.reason)
   // Der Spread-Test waehlt seine drei Provider-Modelle explizit in den Pool;
   // Template-Modelle sind Kandidaten, keine stille Routing-Auswahl.
   for (const [provider, model] of [

@@ -491,7 +491,14 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
    `factory/server/routes/system.mjs:40` und der UI.
-4. **Gate-Erwartungen.** `factory/test/suites.mjs` (`EXPECTED` und
+4. **Daemon-Identität.** `factory/test/lib/daemon-identity.mjs`. Ein fester
+   Testport (7806 in `session-api`, 7814 in `delegation-loop`, 7804, 7821,
+   7826, 7827) gehört der Suite: `portHold` belegt ihn vor dem Start,
+   `assureOwnDaemon` vergleicht die `pid` aus `/api/health` mit dem gestarteten
+   Kind. Vorher galt jede `200` als Beweis; ein fremder Daemon mit totem Stub
+   machte aus einem Umgebungsrest 25 `netz`-FAILs, die niemandem gehörten.
+   Ein fremder Prozess ist jetzt ein namentlicher FAIL mit Port, PID und DB.
+5. **Gate-Erwartungen.** `factory/test/suites.mjs` (`EXPECTED` und
    `SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
    senkt, um grün zu werden, hat nichts repariert. Seit dem 07.12.2026 stehen
    auch die Suiten im Tiefenlauf, die vorher nur über ein npm-Skript erreichbar
@@ -608,15 +615,16 @@ ausdrücklich nicht als Fakt geführt:
   Drawers ist mit dem Klassiker entfallen.
 - **Container-Betrieb.** Docker-Fälle laufen nicht: `docker=skip`,
   `empty=skip`, acht Fälle ohne Artefakt.
-- **Release gegen GitHub.** Am 10.12.2026 liefert `npm run test:deep`
-  `release 19/20` und `releaseApi 9/12`; die Fehlzeilen sind `release.branch_binding`
-  (`gh` fehlt) und `release.api.lauf` (Chromium fehlt). Das sind
-  **Umgebungslücken**, keine bestandenen Prüfungen: Chromium und `gh` liegen
-  nicht im Repo. Beide Lücken sind mit `npm run test:ui:libs` schließbar — das
-  Skript holt die Chromium-Bibliotheken nach `factory/test/.browser-libs` und
-  `gh` nach `~/.local/bin`, ohne root und ohne Systeminstallation; der Renderer
-  braucht zusätzlich `npm run test:ui:install`. Ein bestandener Release-API-Lauf
-  bleibt bis zur Messung nach dem Einrichten unbelegt.
+- **Release gegen GitHub.** Am 10.12.2026 liefert `npm run test:deep` mit
+eingerichteter Umgebung `release 20/20` und `releaseApi 12/12`, dazu
+`responsive 11/11`, `releaseLock 10/10` und `poolUi 3/3`. Die Werkzeuge liegen
+im Nutzerbereich, nicht im Repo: `npm run test:ui:libs` holt die
+Chromium-Bibliotheken nach `factory/test/.browser-libs` und `gh` nach
+`~/.local/bin`, ohne root und ohne Systeminstallation; der Browser selbst kommt
+aus `npm run test:ui:install` (`Google Chrome for Testing 156.0.8078.4`). Die
+Sonde vor dem Lauf ist damit grün, es gibt keinen Skip mehr. Ein echter PR
+gegen ein fremdes Repository und ein Check-Run bleiben außerhalb dieses
+Laufs — die Suiten prüfen den Pfad, nicht GitHubs Antwort.
 - **Release gegen GitHub (Wahrheitsgehalt).** Die Release-Teile prüfen die
   Sperren, den lokalen Push und den PR-Pfad gegen ein temporäres Repo, nicht
   einen echten PR gegen GitHub: es gibt keinen Push auf ein fremdes Repository

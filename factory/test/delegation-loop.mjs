@@ -9,6 +9,7 @@ import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
+import { assureOwnDaemon, portHold } from './lib/daemon-identity.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -515,10 +516,24 @@ async function stopDaemon() {
   await Promise.race([exited, sleep(3000)])
   daemon = null
 }
+// Der feste Port 7814 gehoert dieser Suite. Ein fremder Prozess darauf ist kein
+// Umgebungsfall, sondern ein nicht durchgefuehrter Test: die Kette haette gegen
+// einen unbekannten Daemon gemessen und jeder Job waere mit
+// `Provider nicht erreichbar (netz)` gestorben, ohne dass der Stub einen
+// einzigen Aufruf sieht.
+const held = await portHold(PORT)
+if (held) {
+  console.log(`FAIL  loop.port — ${held}; die Suite startet keinen zweiten Daemon auf einem fremden Port.`)
+  process.exit(1)
+}
 startDaemon()
 
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-3000)}`)
+  // Die PID aus `/api/health` muss das gestartete Kind sein. Sonst lief die
+  // Kette gegen einen fremden Daemon und der eigene Stub blieb stumm.
+  const own = await assureOwnDaemon(BASE, daemon.pid)
+  if (!own.ok) throw new Error(own.reason)
 
   // FACTORY_MODEL ist seit S1 Praeferenz, kein Pool-Eintrag. Ohne diesen Seed
   // routet kein Job und die Kette stirbt vor dem ersten Delegationsschritt
@@ -537,7 +552,7 @@ try {
   ok('loop.api_start', started.jobs?.length === 1 && started.jobs[0]?.role === 'orchestrator', JSON.stringify(started.jobs?.map((job) => job.role)))
 
   const root = await waitJob(started.jobs[0].id)
-  ok('loop.root_terminal', root.state === 'complete' && root.exit === 0, `${root.state}/${root.exit} ${root.contractError || ''}`)
+  ok('loop.root_terminal', root.state === 'complete' && root.exit === 0, `${root.state}/${root.exit} ${root.contractError || root.error || ''}`)
   ok('loop.root_resumed', String(root.result || '').includes('LOOP-RESUME-OK'), String(root.result || '').slice(-120).replace(/\n/g, ' '))
 
   const trace = await json(`${BASE}/api/trace?limit=1000`)

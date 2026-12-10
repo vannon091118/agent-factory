@@ -9,6 +9,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { writeFileSync } from 'node:fs'
 import { mkdir, rm } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { assureOwnDaemon } from './lib/daemon-identity.mjs'
 import { register } from 'node:module'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -101,8 +102,16 @@ for (let i = 0; i < 60 && !up; i += 1) {
   if (!up) await new Promise((r) => setTimeout(r, 150))
 }
 ok('events.server_ready', up)
-
 try {
+  // `up` sagt nur, dass jemand antwortet. Der Server auf dem festen Port muss
+  // das gestartete Kind sein, sonst laeuft die Pipeline gegen eine fremde DB.
+  // Der Wurf steht INNERHALB des Blocks: nur so laeuft `stopServer()` im
+  // `finally` und die Zeile ist ein `FAIL` statt eines Stacktrace.
+  if (up) {
+    const own = await assureOwnDaemon(BASE, server.pid)
+    if (!own.ok) throw new Error(own.reason)
+  }
+
   // Echte Trace-Eintraege ueber /api/board + /api/jobs erzeugen.
   const bRes = await fetch(`${BASE}/api/board`, {
     method: 'POST',
@@ -155,6 +164,9 @@ try {
     !sseText.includes(`id: ${firstId}\n`))
 
 
+} catch (error) {
+  failed += 1
+  console.error(`FAIL  events.lauf — ${error.message}`)
 } finally {
   await stopServer()
 }

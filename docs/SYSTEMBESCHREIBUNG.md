@@ -659,6 +659,18 @@ das ein `fail` ohne Ausrede. Die fruehere Zeile
 `GATE pass_with_environment_gaps` ist entfallen: sie machte aus vier nie
 gelaufenen Teilen einen gruenen Lauf.
 
+**Der eigene Daemon ist der eigene.** Ein fester Testport gehoert der Suite,
+nicht dem Prozess, der zufaellig darauf lauscht. `factory/test/lib/daemon-identity.mjs`
+belegt den Port vor dem Start (`portHold`) und vergleicht nach dem Health-Poll
+die `pid` aus `/api/health` mit dem gestarteten Kind (`assureOwnDaemon`).
+`session-api`, `delegation-loop`, `routing-live`, `contract-advance`,
+`release-lock` und `events-pipeline` benutzen den Waechter; `release-api` hatte
+den `ownOnly`-Zaun schon. Der Grund steht im Changelog `0.0.13j`: ein fremder
+Rest-Daemon mit totem Stub antwortete mit 200, die Suiten hielten ihn fuer ihren
+eigenen, und 25 Jobs starben mit `Provider nicht erreichbar (netz)`, waehrend
+der eigene Stub null Aufrufe zaehlte. Heute ist das ein FAIL mit Port, fremder
+PID und DB.
+
 **Vier Zustaende, vier Zahlen.** Der Lauf schreibt
 `SUMMARY  status pass=… fail=… skip=… not_run=… run=complete|incomplete` und
 `SUMMARY  skips=…` mit jedem Grund. `factory/lib/run-summary.mjs` ist die
