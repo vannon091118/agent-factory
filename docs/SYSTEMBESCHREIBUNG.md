@@ -288,7 +288,14 @@ Rollen-Registry:
 - Tatsächliche Delegationsbeziehungen werden aus `parentId` abgeleitet und
   getrennt von Forum-Verbindungen gezeichnet.
 - Forum-Kanten zeigen den Nachrichtenstatus: zugestellt, abgerufen, gelesen oder
-  beantwortet; der neueste relevante Beitrag kann als Sprechblase erscheinen.
+  beantwortet. Sprechblasen sind Dialoge: `deriveDialogues` ordnet echte
+  Board-Kommentare, `board.*`-/`job.delegated`-Ereignisse, Gilden-Status oder den
+  Idle-Dialog nach Zeitfenstern; bei zwei Stimmen antwortet die eine der anderen.
+  Die Blase trägt zwei Namensebenen (Gilden-Identität und Cast-Figur), ihre Farbe
+  kommt aus einem stabilen Hash des Gilden-Keys. Die Einblenddauer ist
+  `2000 ms + 60 ms * Zeichen` und auf 4–12 s geklemmt; danach fliegt die Blase als
+  Brief über die Routing-Linie zum Empfänger. `prefers-reduced-motion` springt
+  ohne Flug, `stage-dialog.mjs` prüft Formel, Farbe und Wechsel ohne Browser.
 - Provider und Key-Pools liegen am anderen Ende; Schlüssel-Hops zeigen
   RPM-Zustand, Inflight und Cooldown, TPM und Latenz stehen in Tooltip und
   Schlüssel-Panel.

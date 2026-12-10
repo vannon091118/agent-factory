@@ -163,6 +163,9 @@ export const EXPECTED = {
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
   compression: 16,
   l4Selectors: 12,
+  // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
+  // Board-/Event-Zeilen, Deckel, TTL und zwei Namensebenen. Kein Browser.
+  stageDialog: 30,
   // 08.12.2026: ersetzt die ID-Pruefungen des entfernten Klassikers. Prueft
   // Einstieg, PNG-Manifest, Registry-Vertrag und Shell ohne Panel-Kenntnis.
   uiModules: 35,
@@ -208,7 +211,7 @@ export const EXPECTED = {
 // Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
 // P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
 // ohne docker und empty, nicht uebernommen.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2126 }
+export const REGISTRY_MIN = { gate: 21, deep: 84, nativeSum: 2156 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -277,6 +280,9 @@ export const NATIVE_SUITES = [
   { key: 'contractSchema', script: 'contract-schema-strict.mjs', expected: EXPECTED.contractSchema, timeoutMs: 60000, estMs: 60 },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
+  // Buehnen-Dialog: reine Ableitung, kein DOM und kein Timer. Gate, weil die
+  // Dauerformel und die Farbzuordnung sonst nur in einem npm-Skript leben.
+  { key: 'stageDialog', script: 'stage-dialog.mjs', expected: EXPECTED.stageDialog, timeoutMs: 60000, estMs: 80, gate: true },
   // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
   { key: 'projection', script: 'projection.mjs', expected: EXPECTED.projection, timeoutMs: 60000, estMs: 300, gate: true },
   // Performance: Profilentscheidung, reduzierte Dauer, Mal-Guard.

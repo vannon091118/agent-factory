@@ -22,6 +22,14 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 **Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
+## 0.0.13b — 2026-12-10 — Bühnen-Dialog
+
+`deriveDialogues` (`factory/ui/l4-selectors.js`) baut Wechsel aus Board-Kommentaren, Events, Gilden-Status und Idle-Dialog; Text und Empfänger kommen aus der Quelle. `readingMs` ist die benannte Formel (2 s + 60 ms/Zeichen, 4–12 s). `colorForIdentity`
+hasht den Gilden-Key (FNV-1a), nie die Array-Reihenfolge. `BuehnenText.jsx` zeigt
+Gilden-Name und Cast-Figur getrennt, spielt einen Turn nach dem anderen, schrumpft die
+Blase und schickt den Brief über die Routing-Linie; `prefers-reduced-motion` springt
+ohne Flug. `stage-dialog.mjs` prüft Formel, Farbe, Wechsel, Deckel und TTL ohne Browser.
+
 ## 0.0.13 — 2026-12-10 — Integration Phase 1: Battle, Forum, Cast, Optik, Cleanup, Browser
 
 **Der Anlass**

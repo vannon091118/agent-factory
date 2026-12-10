@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **09.12.2026**, Basis **`404044a`** (L4-Rework und Integration), WIP bis
-**`0.0.12`**. Der Doku-Kanon `0.0.10` liegt in diesem Stand; die
+Stand: **10.12.2026**, Basis **`cb495df`** (Integration Phase 1), WIP bis
+**`0.0.13b`**. Der Doku-Kanon `0.0.10` liegt in diesem Stand; die
 Versionsdetails stehen im [`CHANGELOG.md`](CHANGELOG.md).
 
 Dieses Dokument enthält **ausschließlich offene Arbeit**. Erledigtes steht im
