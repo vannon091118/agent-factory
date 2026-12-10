@@ -23,7 +23,7 @@ import path from 'node:path'
 import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
-import { applyBrowserLibs } from '../tools/browser-libs.mjs'
+import { applyBrowserLibs, missingLibs } from '../tools/browser-libs.mjs'
 import { freePort, startDaemon } from './daemon-fixture.mjs'
 
 // Fehlende Systembibliotheken sind der Grund, warum dieser Start auf einer
@@ -291,7 +291,16 @@ export async function openBrowser({ uiUrl, apiUrl = uiUrl, token = '', headed = 
   try {
     browser = await chromium.launch({ headless: !headed })
   } catch (error) {
-    throw new TargetError(`[${suite}] Chromium startet nicht: ${error.message.split('\n')[0]}. Einmalig \`npm run test:ui:install\` ausfuehren.`)
+    // Fehlen nur Systembibliotheken, ist das kein Testergebnis, sondern eine
+    // Umgebungsluecke mit einem konkreten Befehl. Der Lauf endet sauber mit
+    // einer `SKIP`-Zeile; `verify.mjs` entscheidet ueber `GAPS`, ob das zaehlt.
+    // Ein fehlendes Binary oder ein anderer Startfehler bleibt ein Fehler.
+    const missing = missingLibs([chromium.executablePath()])
+    if (missing.length > 0) {
+      console.log(`SKIP  ${suite}.chromium — Chromium startet nicht: Systembibliotheken fehlen (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ', …' : ''}). Einmalig \`npm run test:ui:libs\` ausfuehren.`)
+      process.exit(0)
+    }
+    throw new TargetError(`[${suite}] Chromium startet nicht: ${error.message.split('\n')[0]}. Fehlt der Browser: \`npm run test:ui:install\`; fehlen Bibliotheken: \`npm run test:ui:libs\`.`)
   }
   stats.browsers += 1
   const context = await browser.newContext({

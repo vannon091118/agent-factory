@@ -38,6 +38,10 @@ export const GAPS = Object.freeze([
   // `release-lock` probt die Buehne im selben Browser; derselbe Grund, derselbe
   // Hinweis, aber ein eigener FAIL-Name.
   gap('releaseLock', 'Chromium startet nicht: Systembibliotheken fehlen (`npm run test:ui:libs`)', ({ chromiumLibs }) => chromiumLibs === true, 'release.health_responsive'),
+  // `pool-ui` bricht ohne FAIL-Zeile ab: `openBrowser` beendet den Prozess mit
+  // `SKIP`, sobald nur Bibliotheken fehlen. Der Key muss hier stehen, sonst ist
+  // der saubere Ausfall ein Shortfall.
+  gap('poolUi', 'Chromium startet nicht: Systembibliotheken fehlen (`npm run test:ui:libs`)', ({ chromiumLibs }) => chromiumLibs === true, 'pool.ui.lauf'),
   // SIGKILL ist kein Windows-Signal. Die Crash-Probe sagt das selbst (`SKIP`)
   // und endet sauber mit 0 PASS. Ohne diesen Eintrag waere der Tiefenlauf auf
   // Windows strukturell rot — nicht wegen des Codes, sondern wegen des Hosts.
