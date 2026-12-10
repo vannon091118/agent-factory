@@ -169,7 +169,7 @@ check('gap_pass_floor_short', () => {
 
 // q) Eine Tabelle ist die einzige Wahrheit; Keys und FAIL-Namen sind eindeutig.
 check('gap_table_single_source', () => {
-  assert.deepEqual(GAPS.map((entry) => entry.key), ['release', 'releaseApi', 'responsive', 'releaseLock', 'patchCrash'])
+  assert.deepEqual(GAPS.map((entry) => entry.key), ['release', 'releaseApi', 'responsive', 'releaseLock', 'poolUi', 'patchCrash'])
   assert.equal(new Set(GAPS.map((entry) => entry.failName)).size, GAPS.length)
   assert.equal(Object.isFrozen(GAPS), true)
   assert.ok(GAPS.every((entry) => typeof entry.missing === 'function' && entry.reason))
@@ -182,6 +182,8 @@ check('gap_reason_table', () => {
   assert.equal(gapReason('releaseApi', { gh: true, chromiumLibs: true }), LIBS)
   assert.equal(gapReason('responsive', { gh: true, chromiumLibs: true }), LIBS)
   assert.equal(gapReason('releaseLock', { gh: true, chromiumLibs: true }), LIBS)
+  assert.equal(gapReason('poolUi', { chromiumLibs: true }), LIBS)
+  assert.equal(gapReason('poolUi', { chromium: false, chromiumLibs: false }), null)
   assert.equal(gapReason('releaseApi', { gh: true, chromium: true }), null)
   // Fehlt Chromium selbst, gibt es keinen Grund und keine Entschuldigung.
   assert.equal(gapReason('releaseApi', { gh: true, chromium: false, chromiumLibs: false }), null)
