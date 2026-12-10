@@ -35,6 +35,9 @@ factory/secrets/*
 !factory/secrets/.gitkeep
 !factory/secrets/.gitignore
 
+# Entpackte Browser-Bibliotheken (`npm run test:ui:libs`): Laufzeit, kein Quellstand.
+factory/test/.browser-libs/
+
 # installierte Testabhaengigkeiten
 node_modules/
 

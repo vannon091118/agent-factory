@@ -558,9 +558,16 @@ ausdrücklich nicht als Fakt geführt:
 - **Release gegen GitHub.** Am 10.12.2026 liefert `npm run test:deep`
   `release 19/20` und `releaseApi 9/12`; die Fehlzeilen sind `release.branch_binding`
   (`gh` fehlt) und `release.api.lauf` (Chromium fehlt). Das sind
-  **Umgebungslücken**, keine bestandenen Prüfungen: Chromium liegt nicht im
-  Repo, es ist nur vorhanden, wo `npm run test:ui:install` gelaufen ist. Ein
-  bestandener Release-API-Lauf bleibt unbelegt.
+  **Umgebungslücken**, keine bestandenen Prüfungen: Chromium und `gh` liegen
+  nicht im Repo. Beide Lücken sind mit `npm run test:ui:libs` schließbar — das
+  Skript holt die Chromium-Bibliotheken nach `factory/test/.browser-libs` und
+  `gh` nach `~/.local/bin`, ohne root und ohne Systeminstallation; der Renderer
+  braucht zusätzlich `npm run test:ui:install`. Ein bestandener Release-API-Lauf
+  bleibt bis zur Messung nach dem Einrichten unbelegt.
+- **Release gegen GitHub (Wahrheitsgehalt).** Die Release-Teile prüfen die
+  Sperren, den lokalen Push und den PR-Pfad gegen ein temporäres Repo, nicht
+  einen echten PR gegen GitHub: es gibt keinen Push auf ein fremdes Repository
+  und keinen Check-Run.
 - **GitHub-Checks.** Auf dem gemergten Stand existieren keine Check-Runs
   (`total_count = 0`). Ein grüner Haken ist damit nicht belegt.
 
