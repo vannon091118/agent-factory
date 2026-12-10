@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 139 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 148 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -129,7 +129,7 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 139 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 148 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **31 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -137,7 +137,7 @@ Nach oben geht es ausschließlich zur Laufzeit: **31 dynamische
 Orchestrator, `tools.mjs` die Mission und `session-repo.mjs`,
 `release/markers.mjs` die Mission, `mission/markers.mjs` und
 `mission/report.mjs` das Board-Repo, `mission/advance.mjs` den Release-Dienst;
-`identities.mjs` und `guild.mjs` holen `llm.mjs`, `model-router.mjs` und
+`identities.mjs` und `guild/outjob.mjs` holen `llm.mjs`, `model-router.mjs` und
 `domain/errors.mjs` für Outjob und Atomizer-Split; `factory-tool.mjs` holt `mission.mjs`;
 `intake/question-catalog.mjs` holt `llm.mjs`, `model-router.mjs` und
 `store.mjs` für den Thinker-Call; `mission/battle.mjs` holt dieselben drei
@@ -148,6 +148,25 @@ test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
 Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
 `orchestrator.mjs` → 43 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
 Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
+
+### Wo der Gilden-Code liegt (Schnitt vom 10.12.2026)
+
+`lib/guild.mjs` ist nur noch Fassade: gleiche Exportnamen, Körper in
+`lib/guild/*`. Jeder Block wurde zeilengleich verschoben, kein Verhalten
+geändert. Die Zeilenzahlen prüft `docs.sizes` gegen den Baum.
+
+| Modul | Zeilen | Inhalt |
+|---|---|---|
+| `factory/lib/guild.mjs` | 39 | Fassade: Re-Exporte, `guildRivalryDirective`, `guildIconNames` |
+| `factory/lib/guild/base.mjs` | 60 | Konstanten, Datenpfad, Text-Helfer (`cleanText`, `digest`, `similarity`) |
+| `factory/lib/guild/cast.mjs` | 319 | Rollenprofile, Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
+| `factory/lib/guild/lines.mjs` | 182 | Zeilenpool, CSV-Export, deterministische Kompression |
+| `factory/lib/guild/pool.mjs` | 247 | Sitzplan, dominante Rollen, `syncGuild` |
+| `factory/lib/guild/ranking.mjs` | 357 | Messwerte, Gewichte, Rangfolge, Teamwahl |
+| `factory/lib/guild/selection.mjs` | 91 | Auswahl je Rolle, Pin, Job-Bindung |
+| `factory/lib/guild/snapshot.mjs` | 314 | Projektion für UI/API, Team-Persistenz, `guildSnapshot` |
+| `factory/lib/guild/turn.mjs` | 68 | `recordGuildTurn` |
+| `factory/lib/guild/outjob.mjs` | 147 | Outjob-Texte, LLM-Aufruf, `atomizeGoal` |
 
 ## 3. Wer besitzt welche Wahrheit
 
@@ -192,7 +211,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Event-Outbox | `lib/events/{emit,dispatcher,handlers}.mjs` | `dedupe_key` + `correlation_id`; `processing` ist eine Lease, Retry über `next_at`; Handler idempotent; `job.end`/`manager.wait` sind der einzige Kind-End-Wake, `dispatchOutbox` für Wait und Neustart; `test:events` 29/29 |
 | Kind-Pfad/Delegation | `lib/dispatch.mjs` + `lib/self-repair.mjs` | `dispatchJobs` ist der einzige Pfad für Kind-Jobs: `acceptance`, `dedupe_key`, `parent_id`, max. 12 Kinder, atomarer Batch; blockierte Reviews laufen als Reparatur über denselben Pfad; `enqueueBatch` weist direkte `parentId`-Inserts ab; `test:jobContract` 22/22 |
 | Skill-Telemetrie | `lib/skill-telemetry.mjs` | bewertet terminale Jobs, aggregiert Skill-Qualität und verfolgt bewährte Kombinationen; ändert weder XP-Ledger noch Skill-Bestand |
-| Gilde (adaptiv) | `lib/guild.mjs` | 30 Sitze als Startgröße (hart gedeckelt bei 100), bis zu 12 Personen je Room, Persona-Bindung je Job (`jobs.guild_identity_id`); Rangfolge aus XP, Router-Score, Verläßlichkeit, gemessener Kompetenz, Kosten je Job und bestätigten Fremdbefunden |
+| Gilde (adaptiv) | `factory/lib/guild.mjs` | 30 Sitze als Startgröße (hart gedeckelt bei 100), bis zu 12 Personen je Room, Persona-Bindung je Job (`jobs.guild_identity_id`); Rangfolge aus XP, Router-Score, Verläßlichkeit, gemessener Kompetenz, Kosten je Job und bestätigten Fremdbefunden |
 | Relation Combo | `lib/relation.mjs` | belegte Agent-zu-Agent-Erfahrung (`relation_evidence`), Maker/Ticker/Marker, Fokus-Schwelle und Eskalation 0–3; persistenter Kontext je Persona; Rivalität je Rolle aus gepaarten Telemetrieläufen, Bias-Puffer je Rolle/Frage mit Decay, im Battle-Input gelesen; ersetzt keine Skill-Slots und kein XP-Ledger |
 | Progression (XP) | `lib/progression.mjs` | `progression_ledger` ist append-only, `source_key` macht den Replay-Sync idempotent. Zwei Zahlen mit zwei Rechenwegen: `swarm.totalXp` summiert **alle** Ledger-Zeilen (`:400`), `xp` je Agent summiert nur dessen Zeilen plus die rollenweiten Buchungen ohne `agent_id` (`:382–386`). Mehrere Agenten einer Rolle zählen die gemeinsamen Rollenbuchungen je Spalte mit, die Agentensumme ist also **keine** Partition von `swarm.totalXp`; maßgeblich ist die Ledger-Summe. `test:progression` prüft die API gegen die SQL-Summe des Ledgers |
 | UI-Zustand | `factory/ui/store.js` | Ein Store, eine Wahrheit; die Projektion (`l4-projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab. Die Shell `factory/web/App.jsx` kennt keine Panels, nur Registry-Bereiche (`factory/web/ui/registry.js`, `panels.jsx`); die Bühne (`factory/web/ui/stage/`) zeichnet PNG-Raum, Requisiten und Figuren |
