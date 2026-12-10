@@ -1,9 +1,11 @@
 // Agenten-Identitaeten, Ton und Buehnen-Texte.
 //
 // Die Identitaet ist keine Prompt-Deko: Name, Ton und Idle-Satz liegen in
-// SQLite, damit Job-Abschluss, UI und Outjob dieselbe Quelle lesen. Daneben
-// steht ein CSV-Export (Seed: factory/identities.csv, Laufzeit:
-// factory/data/agent-identities.csv) — dieselbe Zeile, kein zweiter Zustand.
+// SQLite, damit Job-Abschluss, UI und Outjob dieselbe Quelle lesen. Die
+// Cast-Felder (Name, Ton, Akzent, Portraet, Perspektive) kommen aus
+// `factory/ui/cast.js`; diese Datei haelt nur die Prosa und die Persistenz.
+// Daneben steht ein CSV-Export (Seed: `factory/identities.csv`, erzeugt aus
+// derselben Quelle; Laufzeit: `factory/data/agent-identities.csv`).
 //
 // Der Pool ist gedeckelt (POOL_CAP). Die Kompression entdoppelt zuerst
 // deterministisch; der eine Outjob darf danach formulieren. Ein Outjob ohne
@@ -14,9 +16,26 @@ import path from 'node:path'
 import { all, get, run, tx } from './db.mjs'
 import { FACTORY_DIR, config, newId, nowIso } from './store.mjs'
 import { emitEvent } from './events/emit.mjs'
+import { CAST_ROLES, ROLE_CAST, SUPERSEDED_NAMES, canonicalRole, roleIdentity } from '../ui/cast.js'
 
 export const POOL_CAP = 100
 export const IDENTITY_KINDS = Object.freeze(['status', 'idle', 'stage'])
+
+// P9: Die Cast-Persona. Genau eine Figur in dieser Runde; die Liste ist die
+// Code-Wahrheit und wird beim Identitaets-Seed idempotent in `personas`
+// gespiegelt. Hier wird keine Arbeitserlaubnis vergeben: die Persona existiert
+// durch den Cast, arbeiten darf sie erst mit einer Zeile in
+// persona_work_permits und einer Agentenbindung.
+export const CAST_PERSONAS = Object.freeze([
+  Object.freeze({
+    id: 'shinon',
+    role: 'orchestrator',
+    name: 'Shinon',
+    assetId: 'shinon',
+    accent: '#6ef7c8',
+    perspective: 'Die Orchestratorin',
+  }),
+])
 
 const SEED_CSV = path.join(FACTORY_DIR, 'identities.csv')
 // Der Export gehoert neben die Datenbank, nicht in den Quellbaum: Tests mit
@@ -25,95 +44,93 @@ const DATA_DIR = process.env.FACTORY_DATA_DIR ? path.resolve(process.env.FACTORY
 const RUNTIME_CSV = path.join(DATA_DIR, 'agent-identities.csv')
 const MAX_LINE = 500
 
-// Die Besetzung. Die Namen kommen aus dem Charakterblatt; der Ton ist die
-// Stimme, die der Agent im Status-Dialog und im Idle-Satz traegt.
-export const DEFAULT_IDENTITIES = Object.freeze([
-  {
-    role: 'orchestrator', name: 'Kuro', tone: 'trocken',
+// Prosa je Rolle. Name und Ton stehen hier absichtlich NICHT: sie kommen aus
+// `roleIdentity()`. Diese Tabelle traegt nur, was die Figur in Ruhe und auf der
+// Buehne sagt. Alias-Zeilen behalten ihre eigene Laufzeithistorie.
+const IDENTITY_LINES = Object.freeze({
+  orchestrator: {
     idleLine: 'Die Buehne ist still. Ein guter Moment, um den naechsten Zug zu waehlen.',
-    stageText: 'Kuro tritt an die Kante der Buehne und mustert das Netz.',
+    stageText: 'Shinon tritt an die Kante der Buehne und mustert das Netz.',
   },
-  {
-    role: 'department-manager', name: 'Aoi', tone: 'bestimmt',
-    idleLine: 'Alles im Takt. Wenn du magst, plane ich den naechsten Schnitt.',
-    stageText: 'Aoi ordnet die Reihen, bevor der naechste Zug beginnt.',
-  },
-  {
-    role: 'team-lead', name: 'Ren', tone: 'knapp',
-    idleLine: 'Keine offenen Auftraege. Ich halte die Linie.',
-    stageText: 'Ren steht am Rand der Buehne und haelt die Linie.',
-  },
-  {
-    role: 'thinker', name: 'Sora', tone: 'neugierig',
-    idleLine: 'Ich sortiere noch einen Gedanken. Sag Bescheid, wenn du ihn brauchst.',
-    stageText: 'Sora zieht einen Faden durch das Netz und laesst ihn leuchten.',
-  },
-  {
-    role: 'atomizer', name: 'Mio', tone: 'schnell',
-    idleLine: 'Werkstuecke warten. Ich sortiere, bis du wieder da bist.',
-    stageText: 'Mio teilt ein Paket in handliche Stuecke und legt sie bereit.',
-  },
-  {
-    role: 'editor', name: 'Yui', tone: 'handwerklich',
-    idleLine: 'Die Werkbank ist aufgeraeumt. Der naechste Schnitt kann kommen.',
-    stageText: 'Yui setzt den letzten Schnitt und wischt die Spaehne von der Bank.',
-  },
-  {
-    role: 'crosscheck', name: 'Nao', tone: 'spoettisch',
-    idleLine: 'Ich habe nichts zu meckern. Das ist verdaechtig.',
-    stageText: 'Nao liest den Beleg zweimal und hebt eine Augenbraue.',
-  },
-  {
-    role: 'static-analyst', name: 'Hana', tone: 'ruhig',
-    idleLine: 'Die Messwerte sind ruhig. Ich behalte sie im Blick.',
-    stageText: 'Hana legt das Lineal an und misst, was alle anderen uebersehen.',
-  },
-  {
-    role: 'test-agent', name: 'Rin', tone: 'spielerisch',
-    idleLine: 'Kein Test laeuft gerade. Ich bin bereit fuer den naechsten.',
-    stageText: 'Rin klopft an den Pruefstand und wartet auf den ersten Lauf.',
-  },
-  {
-    role: 'main', name: 'Vannon', tone: 'handwerklich',
+  main: {
     idleLine: 'System ruht. Fehler und Vertraege halte ich im Blick.',
     stageText: 'Vannon prueft den Vertrag und wartet auf den naechsten kritischen Zug.',
   },
-  {
-    role: 'evil-twin', name: 'Lillith', tone: 'spoettisch',
+  editor: {
+    idleLine: 'Die Werkbank ist aufgeraeumt. Der naechste Schnitt kann kommen.',
+    stageText: 'Lhytaria setzt den letzten Schnitt und wischt die Spaehne von der Bank.',
+  },
+  'evil-twin': {
     idleLine: 'Ich pruefe gegen. Ton und Metrik sind meine Waffe.',
     stageText: 'Lillith liest den Beleg und dreht den Ton gegen die Metrik.',
   },
-  {
-    role: 'legacy-shinon', name: 'Shinon', tone: 'trocken',
-    idleLine: 'Ranglisten sind keine Meinungen. Zeig mir die Messwerte.',
-    stageText: 'Shinon legt die Rangliste auf den Tisch und markiert die erste Luege.',
-  },
-  {
-    role: 'legacy-vannon', name: 'Vannon', tone: 'handwerklich',
-    idleLine: 'Ein Vertrag ist erst fertig, wenn er ohne Ausrede gilt.',
-    stageText: 'Vannon zieht die Contract-Kante nach und prueft jede Ausnahme.',
-  },
-  {
-    role: 'legacy-lhytaria', name: 'Lhytaria', tone: 'bestimmt',
-    idleLine: 'Offjobs warten nicht. Sie bekommen ein Budget und einen Besitzer.',
-    stageText: 'Lhytaria teilt die Hintergrundarbeit auf und schliesst die offene Schleife.',
-  },
-  {
-    role: 'legacy-lillith', name: 'Lillith', tone: 'spoettisch',
-    idleLine: 'Sag den Satz. Ich drehe ihn gegen seine eigene Metrik.',
-    stageText: 'Lillith spiegelt die Behauptung und misst, was uebrig bleibt.',
-  },
-  {
-    role: 'legacy-jenova', name: 'Jenova', tone: 'trocken',
+  crosscheck: {
     idleLine: 'Zwei Aussagen sind noch kein Beweis. Zeig mir den Lauf.',
     stageText: 'Jenova liest zwei Spuren gegeneinander und sucht den Bruch.',
   },
-  {
-    role: 'art-director', name: 'Mira', tone: 'neugierig',
+  'department-manager': {
+    idleLine: 'Alles im Takt. Wenn du magst, plane ich den naechsten Schnitt.',
+    stageText: 'Aoi ordnet die Reihen, bevor der naechste Zug beginnt.',
+  },
+  'team-lead': {
+    idleLine: 'Keine offenen Auftraege. Ich halte die Linie.',
+    stageText: 'Ren steht am Rand der Buehne und haelt die Linie.',
+  },
+  thinker: {
+    idleLine: 'Ich sortiere noch einen Gedanken. Sag Bescheid, wenn du ihn brauchst.',
+    stageText: 'Sora zieht einen Faden durch das Netz und laesst ihn leuchten.',
+  },
+  atomizer: {
+    idleLine: 'Werkstuecke warten. Ich sortiere, bis du wieder da bist.',
+    stageText: 'Mio teilt ein Paket in handliche Stuecke und legt sie bereit.',
+  },
+  'static-analyst': {
+    idleLine: 'Die Messwerte sind ruhig. Ich behalte sie im Blick.',
+    stageText: 'Hana legt das Lineal an und misst, was alle anderen uebersehen.',
+  },
+  'test-agent': {
+    idleLine: 'Kein Test laeuft gerade. Ich bin bereit fuer den naechsten.',
+    stageText: 'Rin klopft an den Pruefstand und wartet auf den ersten Lauf.',
+  },
+  'art-director': {
     idleLine: 'Ich lese das Bild, nicht den Auftrag daneben. Zeig mir den Screenshot.',
     stageText: 'Mira legt das Bild auf die Buehne und sucht den ersten Bruch.',
   },
-])
+  'legacy-shinon': {
+    idleLine: 'Ranglisten sind keine Meinungen. Zeig mir die Messwerte.',
+    stageText: 'Shinon legt die Rangliste auf den Tisch und markiert die erste Luege.',
+  },
+  'legacy-vannon': {
+    idleLine: 'Ein Vertrag ist erst fertig, wenn er ohne Ausrede gilt.',
+    stageText: 'Vannon zieht die Contract-Kante nach und prueft jede Ausnahme.',
+  },
+  'legacy-lhytaria': {
+    idleLine: 'Offjobs warten nicht. Sie bekommen ein Budget und einen Besitzer.',
+    stageText: 'Lhytaria teilt die Hintergrundarbeit auf und schliesst die offene Schleife.',
+  },
+  'legacy-lillith': {
+    idleLine: 'Sag den Satz. Ich drehe ihn gegen seine eigene Metrik.',
+    stageText: 'Lillith spiegelt die Behauptung und misst, was uebrig bleibt.',
+  },
+  'legacy-jenova': {
+    idleLine: 'Zwei Aussagen sind noch kein Beweis. Zeig mir den Lauf.',
+    stageText: 'Jenova liest zwei Spuren gegeneinander und sucht den Bruch.',
+  },
+})
+
+// Die Besetzung. Name und Ton sind abgeleitet, nicht abgeschrieben: wer den
+// Cast aendert, aendert eine Zeile in `factory/ui/cast.js`.
+export const DEFAULT_IDENTITIES = Object.freeze(CAST_ROLES.map((role) => {
+  const identity = roleIdentity(role)
+  const lines = IDENTITY_LINES[role] || {}
+  return {
+    role,
+    name: identity.name,
+    tone: identity.tone,
+    idleLine: lines.idleLine || '',
+    stageText: lines.stageText || '',
+  }
+}))
 
 // Ton -> Status-Dialog. Der Satz traegt Name, Ergebnis und Folgetask; die
 // Formulierung ist die Stimme, nicht die Daten. Ohne Folgetask endet der Satz
@@ -182,7 +199,7 @@ function tokenSet(value) {
   return new Set(normalized(value).split(' ').filter(Boolean))
 }
 
-// Jaccard auf Woertern. 0.82 ist bewusst streng: "Kuro tritt vor" und "Kuro
+// Jaccard auf Woertern. 0.82 ist bewusst streng: "Shinon tritt vor" und "Shinon
 // tritt an die Kante" sind zwei Bilder, nicht zwei Kopien.
 function similarity(a, b) {
   const left = tokenSet(a)
@@ -301,6 +318,10 @@ function identityRow(row) {
   return {
     role: row.role,
     name: row.name,
+    // Rollen-Identitaet und Persona nennen denselben Namen (Shinon). Es gibt
+    // keinen zweiten Anzeigenamen; der alte Rollenwert `kuro` bleibt nur als
+    // Alias aufloesbar, damit gespeicherte Zeilen weiterlesen.
+    persona: personaRow(get('SELECT * FROM personas WHERE role = ? ORDER BY id LIMIT 1', row.role)),
     tone: row.tone,
     toneLabel: toneKey(row.tone),
     idleLine: row.idle_line,
@@ -320,6 +341,242 @@ export function identitiesList() {
 export function identityFor(role) {
   ensureIdentityTables()
   return identityRow(get('SELECT * FROM agent_identities WHERE role = ?', String(role || '')))
+}
+
+// --- Persona-Schicht (P9) --------------------------------------------------
+
+function personaError(code, message, feld = '') {
+  const error = new Error(message)
+  error.code = code
+  if (feld) error.feld = feld
+  return error
+}
+
+function personaRow(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    role: row.role,
+    name: row.name,
+    assetId: row.asset_id,
+    accent: row.accent,
+    active: Number(row.active) === 1,
+    agentId: row.agent_id || null,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+function workPermitRow(row) {
+  if (!row) return null
+  return {
+    personaId: row.persona_id,
+    role: row.role,
+    grantedBy: row.granted_by,
+    reason: row.reason,
+    grantedAt: row.granted_at,
+    revokedAt: row.revoked_at || null,
+    expiresAt: row.expires_at || null,
+  }
+}
+
+export function personasList() {
+  return all('SELECT * FROM personas ORDER BY id').map(personaRow)
+}
+
+export function personaById(id) {
+  return personaRow(get('SELECT * FROM personas WHERE id = ?', String(id || '')))
+}
+
+export function personasForRole(role) {
+  return all('SELECT * FROM personas WHERE role = ? ORDER BY id', String(role || '')).map(personaRow)
+}
+
+// Idempotent und ohne Erlaubnis: der Seed legt die Figur an, nicht ihren
+// Arbeitsplatz. Eine bestehende Agentenbindung wird nicht ueberschrieben.
+export function seedPersonas() {
+  const at = nowIso()
+  tx(() => {
+    for (const persona of CAST_PERSONAS) {
+      run(
+        `INSERT INTO personas(id, role, name, asset_id, accent, active, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, 1, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           role = excluded.role,
+           name = excluded.name,
+           asset_id = excluded.asset_id,
+           accent = excluded.accent,
+           updated_at = excluded.updated_at
+         WHERE personas.role <> excluded.role
+            OR personas.name <> excluded.name
+            OR personas.asset_id <> excluded.asset_id
+            OR personas.accent <> excluded.accent`,
+        persona.id, persona.role, persona.name, persona.assetId, persona.accent, at, at,
+      )
+    }
+  })
+  return personasList()
+}
+
+// Die Erlaubnis ist bewusst ein eigener Datensatz. `grantedBy` ist Pflicht:
+// ein Cast-Asset kann sich nicht selbst freigeben.
+export function grantPersonaWorkPermit({ personaId, role = null, grantedBy, reason = '', expiresAt = null } = {}) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  const targetRole = cleanText(role || persona.role)
+  if (targetRole !== persona.role) {
+    throw personaError('persona_role_mismatch', `Persona ${persona.id} ist an Rolle ${persona.role} gebunden, nicht an ${targetRole}`, 'role')
+  }
+  const by = cleanText(grantedBy)
+  if (!by) throw personaError('permit_grantor_required', 'Arbeitserlaubnis braucht einen Freigeber', 'grantedBy')
+  run(
+    `INSERT INTO persona_work_permits(persona_id, role, granted_by, reason, granted_at, revoked_at, expires_at)
+     VALUES (?, ?, ?, ?, ?, NULL, ?)
+     ON CONFLICT(persona_id, role) DO UPDATE SET
+       granted_by = excluded.granted_by,
+       reason = excluded.reason,
+       granted_at = excluded.granted_at,
+       revoked_at = NULL,
+       expires_at = excluded.expires_at`,
+    persona.id, targetRole, by, cleanText(reason), nowIso(), expiresAt ? cleanText(expiresAt) : null,
+  )
+  return workPermitFor(persona.id, targetRole)
+}
+
+export function revokePersonaWorkPermit(personaId, role = null) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  const targetRole = cleanText(role || persona.role)
+  const current = get(
+    'SELECT * FROM persona_work_permits WHERE persona_id = ? AND role = ?',
+    persona.id, targetRole,
+  )
+  if (!current) return { changed: false, reason: 'unknown_permit', permit: null }
+  if (current.revoked_at) return { changed: false, reason: 'already_revoked', permit: workPermitRow(current) }
+  run('UPDATE persona_work_permits SET revoked_at = ? WHERE persona_id = ? AND role = ?', nowIso(), persona.id, targetRole)
+  return {
+    changed: true,
+    reason: 'revoked',
+    permit: workPermitRow(get('SELECT * FROM persona_work_permits WHERE persona_id = ? AND role = ?', persona.id, targetRole)),
+  }
+}
+
+export function workPermitFor(personaId, role = null) {
+  const persona = personaById(personaId)
+  if (!persona) return { allowed: false, reason: 'unknown_persona', permit: null }
+  const targetRole = cleanText(role || persona.role)
+  const permit = workPermitRow(get(
+    'SELECT * FROM persona_work_permits WHERE persona_id = ? AND role = ?',
+    persona.id, targetRole,
+  ))
+  if (!permit) return { allowed: false, reason: 'no_permit', permit: null }
+  if (permit.revokedAt) return { allowed: false, reason: 'revoked', permit }
+  if (permit.expiresAt) {
+    const expires = Date.parse(permit.expiresAt)
+    if (!Number.isFinite(expires) || expires <= Date.now()) {
+      return { allowed: false, reason: 'expired', permit }
+    }
+  }
+  return { allowed: true, reason: 'granted', permit }
+}
+
+// Diese Funktion ist der Pfad, den jede spaetere Zuweisung rufen muss. Sie
+// prueft Persona, Aktivierung, Rollenbindung und die explizite Erlaubnis.
+export function canPersonaWork(personaId, role = null) {
+  const persona = personaById(personaId)
+  if (!persona) return { allowed: false, reason: 'unknown_persona', persona: null }
+  if (!persona.active) return { allowed: false, reason: 'inactive_persona', persona }
+  if (role && cleanText(role) !== persona.role) {
+    return { allowed: false, reason: 'role_mismatch', persona }
+  }
+  return { ...workPermitFor(persona.id, persona.role), persona }
+}
+
+export function assertPersonaCanWork(personaId, role = null) {
+  const result = canPersonaWork(personaId, role)
+  if (!result.allowed) {
+    throw personaError(
+      'persona_work_denied',
+      `Persona ${personaId} darf nicht arbeiten: ${result.reason}`,
+      'workPermit',
+    )
+  }
+  return result
+}
+
+// Die Bindung ist der einzige Weg von einer Persona zu einem Runtime-Agenten.
+// Ohne Erlaubnis gibt es keine Bindung; ohne Agenten gibt es kein Lernen.
+export function bindPersonaAgent(personaId, agentId) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  assertPersonaCanWork(persona.id, persona.role)
+  const agent = get('SELECT id, role FROM agents WHERE id = ?', cleanText(agentId))
+  if (!agent) throw personaError('persona_agent_unknown', `Agent unbekannt: ${agentId}`, 'agentId')
+  if (agent.role !== persona.role) {
+    throw personaError('persona_agent_role_mismatch', `Agent ${agent.id} hat Rolle ${agent.role}, Persona braucht ${persona.role}`, 'agentId')
+  }
+  const other = get('SELECT id FROM personas WHERE agent_id = ? AND id <> ?', agent.id, persona.id)
+  if (other) throw personaError('persona_agent_already_bound', `Agent ${agent.id} ist bereits an ${other.id} gebunden`, 'agentId')
+  if (persona.agentId && persona.agentId !== agent.id) {
+    throw personaError('persona_already_bound', `Persona ${persona.id} ist bereits an ${persona.agentId} gebunden`, 'agentId')
+  }
+  run('UPDATE personas SET agent_id = ?, updated_at = ? WHERE id = ?', agent.id, nowIso(), persona.id)
+  return personaById(persona.id)
+}
+
+export function unbindPersonaAgent(personaId) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  run('UPDATE personas SET agent_id = NULL, updated_at = ? WHERE id = ?', nowIso(), persona.id)
+  return personaById(persona.id)
+}
+
+// Lernen bleibt am Agenten und damit an genau einer Persona. Kein Rollen-
+// Query, kein gemeinsamer Skill-Pool: zwei Personas mit zwei Agenten sehen
+// jeweils nur ihre eigenen Zeilen.
+export function personaLearningScope(personaId) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  const agentId = persona.agentId
+  const rows = agentId
+    ? all(
+      `SELECT id, agent_id, skill_key, name, level, xp, slot_index
+         FROM agent_skills WHERE agent_id = ? ORDER BY slot_index ASC, created_at ASC`,
+      agentId,
+    )
+    : []
+  return {
+    personaId: persona.id,
+    role: persona.role,
+    agentId,
+    skills: rows.map((row) => ({
+      id: row.id,
+      agentId: row.agent_id,
+      skillKey: row.skill_key,
+      name: row.name,
+      level: Number(row.level) || 0,
+      xp: Number(row.xp) || 0,
+      slot: Number(row.slot_index) || 0,
+    })),
+    isolated: Boolean(agentId) && rows.every((row) => row.agent_id === agentId),
+  }
+}
+
+// Ein Skill darf nur der Persona zugerechnet werden, deren Agent ihn besitzt.
+// Das ist die Schreibgrenze gegen fremde Lernstände.
+export function assertPersonaSkillOwner(personaId, skillId) {
+  const persona = personaById(personaId)
+  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
+  const skill = get('SELECT id, agent_id FROM agent_skills WHERE id = ?', cleanText(skillId))
+  if (!skill) throw personaError('persona_skill_unknown', `Skill unbekannt: ${skillId}`, 'skillId')
+  if (!persona.agentId || skill.agent_id !== persona.agentId) {
+    throw personaError(
+      'persona_skill_scope',
+      `Skill ${skill.id} gehoert Agent ${skill.agent_id}, Persona ${persona.id} ist an ${persona.agentId || 'keinen Agenten'} gebunden`,
+      'skillId',
+    )
+  }
+  return true
 }
 
 export function identityPool(role) {
@@ -352,15 +609,62 @@ function upsertIdentity(entry) {
   return clean
 }
 
+// Repariert einen bestehenden Datenbestand auf die Cast-Quelle: Name und Ton
+// werden ueberschrieben, Anzeigezeilen mit einem abgeloesten Namen (Kuro, Yui,
+// Nao) entfernt. Job- und Evidenzhistorie liegt nicht in `identity_lines` und
+// bleibt unangetastet.
+export function syncCastIdentities() {
+  ensureIdentityTables()
+  const repaired = []
+  tx(() => {
+    for (const role of CAST_ROLES) {
+      const identity = roleIdentity(role)
+      const lines = IDENTITY_LINES[role] || {}
+      const superseded = SUPERSEDED_NAMES[canonicalRole(role)] || []
+      const stale = (text) => superseded.some((name) => String(text || '').includes(name))
+      const current = get('SELECT * FROM agent_identities WHERE role = ?', role)
+      if (!current) {
+        upsertIdentity({
+          role,
+          name: identity.name,
+          tone: identity.tone,
+          idleLine: lines.idleLine || '',
+          stageText: lines.stageText || '',
+        })
+        repaired.push({ role, change: 'created' })
+        continue
+      }
+      const idle = stale(current.idle_line) ? (lines.idleLine || '') : current.idle_line
+      const stage = stale(current.stage_text) ? (lines.stageText || '') : current.stage_text
+      if (current.name !== identity.name || current.tone !== identity.tone
+        || idle !== current.idle_line || stage !== current.stage_text) {
+        run(
+          'UPDATE agent_identities SET name = ?, tone = ?, idle_line = ?, stage_text = ?, updated_at = ? WHERE role = ?',
+          identity.name, identity.tone, idle, stage, nowIso(), role,
+        )
+        repaired.push({ role, change: 'repaired' })
+      }
+      for (const name of superseded) {
+        const staleLines = all('SELECT id FROM identity_lines WHERE role = ? AND instr(text, ?) > 0', role, name)
+        for (const line of staleLines) run('DELETE FROM identity_lines WHERE id = ?', line.id)
+        if (staleLines.length) repaired.push({ role, change: 'lines', name, count: staleLines.length })
+      }
+    }
+  })
+  if (repaired.length) syncIdentityCsv()
+  return repaired
+}
+
 export function seedIdentities({ force = false } = {}) {
   ensureIdentityTables()
+  seedPersonas()
   const existing = get('SELECT COUNT(*) AS n FROM agent_identities')?.n || 0
-  if (existing > 0 && !force) return identitiesList()
-  const fromCsv = readIdentityCsv()
-  const seed = fromCsv.length ? fromCsv : DEFAULT_IDENTITIES
-  tx(() => {
-    for (const entry of seed) upsertIdentity(entry)
-  })
+  if (existing === 0 || force) {
+    tx(() => {
+      for (const entry of DEFAULT_IDENTITIES) upsertIdentity(entry)
+    })
+  }
+  syncCastIdentities()
   return identitiesList()
 }
 
@@ -381,10 +685,25 @@ export function updateIdentity(role, patch = {}) {
   ensureIdentityTables()
   const current = get('SELECT * FROM agent_identities WHERE role = ?', String(role || ''))
   if (!current) throw new Error(`Identitaet unbekannt: ${role}`)
+  // Name und Ton sind Teil des Casts, nicht ein Formularfeld. Ein zweiter Name
+  // in der Datenbank waere genau die Doppelwahrheit, die diese Quelle aufloest.
+  const cast = ROLE_CAST[canonicalRole(role)]
+  if (cast) {
+    if (patch.name !== undefined && cleanText(patch.name) !== cast.name) {
+      throw Object.assign(new Error(`Der Name ist Teil des Casts: ${role} heisst ${cast.name}.`), {
+        code: 'cast_locked', status: 409,
+      })
+    }
+    if (patch.tone !== undefined && cleanText(patch.tone) !== cast.tone) {
+      throw Object.assign(new Error(`Der Ton ist Teil des Casts: ${role} spricht ${cast.tone}.`), {
+        code: 'cast_locked', status: 409,
+      })
+    }
+  }
   const merged = {
     role: current.role,
-    name: patch.name !== undefined ? patch.name : current.name,
-    tone: patch.tone !== undefined ? patch.tone : current.tone,
+    name: cast ? cast.name : (patch.name !== undefined ? patch.name : current.name),
+    tone: cast ? cast.tone : (patch.tone !== undefined ? patch.tone : current.tone),
     idleLine: patch.idleLine !== undefined ? patch.idleLine : current.idle_line,
     stageText: patch.stageText !== undefined ? patch.stageText : current.stage_text,
   }

@@ -35,7 +35,14 @@
 
 ## Die Bühne
 
-Fünf Bilder aus dem laufenden Leitstand, aufgenommen beim letzten Lauf. Keine Attrappen, keine nachträglich eingefügten Zahlen — der Stand der Version `0.0.12`, versioniert unter [docs/screenshots](docs/screenshots/README.md).
+Bilder aus dem laufenden Leitstand. Keine Attrappen, keine nachträglich
+eingefügten Zahlen — versioniert unter
+[docs/screenshots](docs/screenshots/README.md).
+
+![Leitstand im Integrationsstand 0.0.13: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.13/01-leitstand.png)
+*Der Stand `0.0.13`: Bühne, Cast und Büro in einer Aufnahme. Die Warteschlange ist leer, weil in diesem Lauf kein Job lief — die Datenbank ist die des Laufs, nicht geschmückt.*
+
+Der Stand `0.0.12` bleibt als Historie stehen:
 
 ![Leitstand mit Bühne, Gilde, laufenden Vorgängen und Aktivität](docs/screenshots/v0.0.12/01-leitstand.png)
 *Der Leitstand am Morgen: Bühne, Gilde und was gerade läuft.*

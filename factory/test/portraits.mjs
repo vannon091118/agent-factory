@@ -4,7 +4,9 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AGENT_ASSETS } from '../../docs/agent-assets/manifest.js'
+import {
+  AGENT_ASSETS, AVATAR_AGENT_ID, avatarFallbackSrc, avatarStateSrc,
+} from '../../docs/agent-assets/manifest.js'
 
 const UI_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui')
 // cast.js ist ein Browser-Modul ohne Imports; als data-URL geladen, egal ob das
@@ -15,10 +17,14 @@ const {
   ROLE_PORTRAIT,
   CORE,
   CAST,
+  LEGACY_ALIAS,
   assignPortraits,
+  avatarPersonaFor,
+  AVATAR_PERSONAS,
   portraitById,
   portraitSrc,
   nameFor,
+  roleIdentity,
   PORTRAIT_MARKS,
 } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`)
 const failures = []
@@ -73,17 +79,23 @@ ok('board_twelve_unique', new Set(faces.values()).size === 12
   ? [] : [`${new Set(faces.values()).size}/12`], '12/12 eigene Gesichter')
 ok('board_same_role_differs', faces.get('a2') !== faces.get('a5')
   ? [] : ['code-searcher traegt zweimal dasselbe Gesicht'])
-// Seit dem 09.12. leihen Projektrollen keine Legacy-Gesichter mehr: die fuenf
-// Figuren gehoeren den legacy-*-Rollen, die fuenf Projektrollen tragen die
-// neutrale Reserve (`PROJECT_NEUTRAL` in cast.js). Geprueft werden alle fuenf,
+// Seit dem 10.12. traegt jede Kernrolle ihr eigenes Gesicht, und `legacy-*`
+// traegt dasselbe: eine Person, zwei Laufzeitzeilen. Geprueft werden alle fuenf,
 // nicht zwei Stichproben — eine Umbenennung von `crosscheck` soll auffallen.
-const LEGACY_FACES = ['shinon', 'vannon', 'lhytaria', 'lillith', 'jenova']
-const PROJECT_ROLES = ['orchestrator', 'main', 'editor', 'evil-twin', 'crosscheck']
-const projectFaces = assignPortraits(PROJECT_ROLES.map((role) => ({ id: role, role })))
-const leaks = PROJECT_ROLES
-  .filter((role) => LEGACY_FACES.includes(projectFaces.get(role)))
-  .map((role) => `${role} traegt ${projectFaces.get(role)}`)
-ok('project_neutral_face', leaks, `${PROJECT_ROLES.length} Projektrollen ohne Legacy-Gesicht`)
+const coreFaces = CORE
+  .filter((entry) => ROLE_PORTRAIT[entry.role] !== entry.id)
+  .map((entry) => `${entry.role}->${ROLE_PORTRAIT[entry.role]}`)
+ok('core_owns_face', coreFaces, `${CORE.length} Kerngesichter`)
+const aliasFaults = []
+for (const [alias, role] of Object.entries(LEGACY_ALIAS)) {
+  const left = roleIdentity(alias)
+  const right = roleIdentity(role)
+  if (!left.legacy) aliasFaults.push(`${alias}: legacy=false`)
+  for (const key of ['name', 'tone', 'portrait', 'perspective']) {
+    if (left[key] !== right[key]) aliasFaults.push(`${alias}.${key}`)
+  }
+}
+ok('alias_same_identity', aliasFaults, `${Object.keys(LEGACY_ALIAS).length} Aliasse`)
 
 // 9. Die Perspektive hat drei Besitzer -------------------------------------
 // `CORE` in cast.js, das Bericht-Profil in job-report.js und das Manifest in
@@ -94,8 +106,42 @@ const manifestPerspective = AGENT_ASSETS.agents.find((entry) => entry.id === 'je
 ok('perspective_manifest', manifestPerspective === jenovaPerspective
   ? [] : [String(manifestPerspective)], 'Manifest nennt dieselbe Perspektive')
 const reportSource = readFileSync(path.join(UI_DIR, 'job-report.js'), 'utf8')
-ok('perspective_job_report', reportSource.includes(`perspective: '${jenovaPerspective}'`)
-  ? [] : ['job-report.js nennt eine andere Perspektive'], 'Bericht nennt dieselbe Perspektive')
+ok('report_uses_source', reportSource.includes('roleIdentity(') && reportSource.includes('castProfile(')
+  ? [] : ['job-report.js leitet Name und Perspektive nicht aus cast.js ab'], 'Bericht liest die Quelle')
+
+// 9b. P9: Eine Figur, ein Name in Identitaet, Cast, Manifest und Avatar.
+// Der Avatar liest den Namen aus dem Manifest und die Rolle aus cast.js; die
+// Zeichenkette steht deshalb nicht ein viertes Mal im JSX.
+const shinonAvatar = avatarPersonaFor('orchestrator')
+const shinonManifest = AGENT_ASSETS.agents.find((entry) => entry.id === AVATAR_AGENT_ID)
+const identitySource = readFileSync(
+  path.resolve(UI_DIR, '..', 'lib', 'identities.mjs'), 'utf8',
+)
+const identityName = identitySource.match(/id: 'shinon',[\s\S]{0,80}?name: '([^']+)'/)?.[1] || null
+const avatarSource = readFileSync(path.join(UI_DIR, '..', 'web', 'Avatar.jsx'), 'utf8')
+const names = [shinonAvatar?.name, shinonManifest?.name, identityName]
+ok('avatar_name_sources',
+  names.every((name) => name === 'Shinon') && avatarSource.includes('Shinon')
+    ? [] : [names.map((name) => String(name)).join('/')],
+  'Identitaet, Cast, Manifest und Avatar nennen Shinon')
+ok('avatar_one_figure',
+  AVATAR_PERSONAS && new Set(Object.values(AVATAR_PERSONAS).map((entry) => entry.id)).size === 1 &&
+  shinonManifest?.avatar?.stateMachine === true
+    ? [] : ['mehr als eine Avatar-Figur oder State-Machine fehlt'])
+ok('avatar_state_mapping',
+  avatarStateSrc('shinon', 'active') === '/ui/state-shinon-active-cut.png' &&
+  avatarStateSrc('shinon', 'quatsch') === '/ui/state-shinon-idle-cut.png' &&
+  avatarStateSrc('vannon', 'idle') === null
+    ? [] : ['Zustands-Mapping liefert den falschen Pfad'])
+ok('avatar_assets_present',
+  existsSync(path.join(UI_DIR, 'state-shinon-active-cut.png')) &&
+  existsSync(path.join(UI_DIR, 'agent-shinon.png')) &&
+  avatarFallbackSrc('shinon') === '/ui/agent-shinon.png'
+    ? [] : ['Zustands- oder Fallback-Bild fehlt'])
+ok('avatar_asset_only',
+  avatarSource.includes('avatarStateSrc') && avatarSource.includes('onError') &&
+  avatarSource.includes('portraitSrc') && !/\bfetch\s*\(/.test(avatarSource)
+    ? [] : ['Avatar holt Daten oder hat keinen img-Fallback'], 'kein Fetch, img-Fallback')
 
 // 5. Gilde mit dreissig Identitaeten --------------------------------------
 const guild = Array.from({ length: 30 }, (_, index) => [`g${index + 1}`, roles[index % roles.length]])
@@ -111,9 +157,10 @@ const overflow = assignPortraits(Array.from({ length: 34 }, (_, index) => ({ id:
 ok('overflow_degrades', new Set(overflow.values()).size === POOL.length
   ? [] : [`${new Set(overflow.values()).size}/${POOL.length}`], 'mehr Agenten als Plaetze: Pool voll genutzt')
 
-// 7. Namen bleiben Laufzeit-Identitaeten ----------------------------------
-ok('names_seed', nameFor('orchestrator') === 'Kuro' && nameFor('editor') === 'Yui'
-  ? [] : [nameFor('orchestrator'), nameFor('editor')], 'Kuro/Yui unveraendert')
+// 7. Namen kommen aus der Cast-Quelle, der Alias traegt denselben ----------
+ok('names_seed', nameFor('orchestrator') === 'Shinon' && nameFor('editor') === 'Lhytaria'
+  && nameFor('legacy-shinon') === 'Shinon'
+  ? [] : [nameFor('orchestrator'), nameFor('editor'), nameFor('legacy-shinon')], 'Shinon/Lhytaria')
 
 // 8. Drei Merkmale pro Gesicht --------------------------------------------
 // Die Zusage dieser Runde: keine zwei Gesichter teilen mehr als ein Merkmal.

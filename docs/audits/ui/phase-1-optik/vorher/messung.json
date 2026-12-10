@@ -1,0 +1,424 @@
+{
+  "phase": "vorher",
+  "base": "http://127.0.0.1:7823",
+  "bundle": null,
+  "at": "2026-12-09T23:57:50.164Z",
+  "result": {
+    "wide": {
+      "leitstand-1440": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          257,
+          172,
+          754,
+          446
+        ],
+        "reducedMotion": false,
+        "fonts": true
+      },
+      "buehne-1440-mitte": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          257,
+          172,
+          754,
+          446
+        ],
+        "reducedMotion": false,
+        "fonts": true
+      },
+      "buehne-1440-rand": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          257,
+          172,
+          754,
+          446
+        ],
+        "reducedMotion": false,
+        "fonts": true
+      },
+      "forum-1440-top": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          216,
+          216,
+          201,
+          216,
+          216,
+          201,
+          201,
+          216,
+          216,
+          201,
+          216,
+          215
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 80,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          257,
+          172,
+          754,
+          446
+        ],
+        "reducedMotion": false,
+        "fonts": true
+      },
+      "forum-1440-hover": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          216,
+          216,
+          201,
+          216,
+          216,
+          201,
+          201,
+          216,
+          216,
+          201,
+          216,
+          215
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 80,
+          "scrollTop": 286
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          257,
+          172,
+          754,
+          446
+        ],
+        "reducedMotion": false,
+        "fonts": true
+      },
+      "forum-1440-scrolled": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          216,
+          216,
+          201,
+          216,
+          216,
+          201,
+          201,
+          216,
+          216,
+          201,
+          216,
+          215
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 80,
+          "scrollTop": 260
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          257,
+          172,
+          754,
+          446
+        ],
+        "reducedMotion": false,
+        "fonts": true
+      },
+      "verlauf-1440": {
+        "viewport": [
+          1440,
+          900
+        ],
+        "docWidth": [
+          1440,
+          1440
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [],
+        "overlaps": [],
+        "threadHeights": [
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 0,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          257,
+          172,
+          754,
+          446
+        ],
+        "reducedMotion": false,
+        "fonts": true
+      }
+    },
+    "narrow": {
+      "forum-900-top": {
+        "viewport": [
+          900,
+          844
+        ],
+        "docWidth": [
+          900,
+          900
+        ],
+        "bodyOverflow": "hidden",
+        "clipped": [
+          {
+            "sel": ".phead .hint",
+            "i": 1,
+            "text": "blocked · small · Revision 1 · Stufe 1/7",
+            "box": [
+              665,
+              190,
+              207,
+              15
+            ],
+            "client": [
+              207,
+              15
+            ],
+            "scroll": [
+              256,
+              15
+            ]
+          }
+        ],
+        "overlaps": [],
+        "threadHeights": [
+          247,
+          247,
+          232,
+          247,
+          247,
+          232,
+          232,
+          247,
+          247,
+          232,
+          247,
+          246
+        ],
+        "threadCount": 12,
+        "threadIds": [
+          "thread-mxfn1924-49d1b0",
+          "thread-mxfkysrh-f46411",
+          "thread-mxfjw2vf-2572f3"
+        ],
+        "virtual": {
+          "active": "0",
+          "total": "12",
+          "header": 149,
+          "scrollTop": 0
+        },
+        "room": "deepnight",
+        "roomState": "deepnight",
+        "stageBox": [
+          209,
+          172,
+          342,
+          255
+        ],
+        "reducedMotion": false,
+        "fonts": true
+      }
+    }
+  }
+}

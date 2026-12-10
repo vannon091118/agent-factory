@@ -24,7 +24,7 @@ import { isVisionModel } from './model-capabilities.mjs'
 import { syncProgression, levelForXp, LEVEL_THRESHOLDS_BASE } from './progression.mjs'
 import { composeStage, composeStatus, identityFor, parseIdentityOutjobResponse } from './identities.mjs'
 import { emitEvent } from './events/emit.mjs'
-import { refreshRivalries, rivalryDirective, rivalryFor } from './relation.mjs'
+import { refreshRivalries, rivalryDirective } from './relation.mjs'
 
 // GUILD_CAP ist die harte Decke, GUILD_TARGET die Groesse, mit der eine neue
 // Installation startet: 30 Personen, damit fuer jeden Scope geschultes
@@ -144,11 +144,11 @@ const ROLE_PROFILES = Object.freeze({
     ],
   },
   'evil-twin': {
-    label: 'Porsa',
+    label: 'Die Gegenprobe',
     skills: [
-      { key: 'invers', name: 'Inverser Dialog', icon: 'quill', domain: 'porsa' },
-      { key: 'tonmetrik', name: 'Ton-zu-Metrik', icon: 'lens', domain: 'porsa' },
-      { key: 'gegenprobe', name: 'Gegenprobe', icon: 'flask', domain: 'porsa' },
+      { key: 'invers', name: 'Inverser Dialog', icon: 'quill', domain: 'gegenprobe' },
+      { key: 'tonmetrik', name: 'Ton-zu-Metrik', icon: 'lens', domain: 'gegenprobe' },
+      { key: 'gegenprobe', name: 'Gegenprobe', icon: 'flask', domain: 'gegenprobe' },
     ],
   },
   // Der Art-Director ist die feste Vision-Rolle der Buehne. Sein Modell kommt
@@ -169,7 +169,6 @@ const ROLE_PROFILES = Object.freeze({
 // Delegierer. Das war falsch, nicht bloss unscharf.
 const ROLE_LABELS = Object.freeze({
   main: 'System-Maintainer',
-  'evil-twin': 'Porsa',
   'art-director': 'Art-Director',
   basher: 'Ausführer',
   'code-researcher': 'Code-Recherche',
@@ -564,7 +563,15 @@ export function syncGuild() {
   const seen = new Set()
   let created = 0
   let updated = 0
+  let archived = 0
 
+  // Eine Transaktion fuer den ganzen Sync. Eine frische Gilde legt bis zu
+  // GUILD_TARGET Identitaeten mit je drei Seed-Zeilen an. Jede Zeile einzeln
+  // committet heisst mit `synchronous = FULL`: ein fsync pro Zeile, alles auf
+  // dem Event-Loop des Daemons. Gemessen auf diesem Host: ~6 s Blockade, in
+  // der kein HTTP-Client bedient wird — Node schliesst dabei sogar die
+  // keep-alive-Verbindung eines wartenden Lesers. Ein Commit statt neunzig.
+  tx(() => {
   for (const { provider, model, seat, seatRole } of seats) {
       const baseKey = identityKey(provider.id, model.id)
       const key = identityKey(provider.id, model.id, seat)
@@ -711,12 +718,12 @@ export function syncGuild() {
       }
   }
 
-  let archived = 0
   for (const row of existingRows) {
     if (row.active !== 1 || seen.has(row.identity_key)) continue
     run('UPDATE guild_identities SET active = 0, updated_at = ? WHERE id = ?', nowIso(), row.id)
     archived += 1
   }
+  })
   return { created, updated, archived, active: seen.size, total: existingRows.length + created }
 }
 

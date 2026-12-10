@@ -569,10 +569,6 @@ export function readSessionNote(id, { sessionId = null } = {}) {
   return row
 }
 
-export function sessionCount() {
-  return Number(get('SELECT COUNT(*) AS n FROM sessions')?.n || 0)
-}
-
 // Der Direktkanal ist Verlauf, kein Prompt-Digest: er wird vollstaendig und in
 // Reihenfolge geliefert. meta traegt Lane/Modell/Usage als JSON, damit die UI
 // spaeter dieselbe Nachricht zeigen kann, ohne sie neu zu erfinden.

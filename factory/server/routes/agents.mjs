@@ -127,7 +127,13 @@ export async function agentRoutes({ req, res, url, route }) {
 
   if (route === '/api/identities/update' && req.method === 'POST') {
     const body = await bodyOf(req)
-    json(res, 200, { identity: updateIdentity(body.role, body) })
+    try {
+      json(res, 200, { identity: updateIdentity(body.role, body) })
+    } catch (error) {
+      // Name und Ton sind Cast-Felder. Ein Umbenennen waere eine zweite Wahrheit
+      // ueber dieselbe Person; die Route sagt das, statt still zu ignorieren.
+      json(res, Number(error?.status) || 409, { error: error?.message || 'Identitaet gesperrt', code: error?.code || 'cast_locked' })
+    }
     return true
   }
 

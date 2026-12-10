@@ -298,5 +298,19 @@ export async function systemRoutes({ req, res, url, route }) {
     return true
   }
 
+  // Forum-Chronik der Figuren: neueste zuerst, gedeckelt, mit Cursor. Die
+  // Route steht wie die anderen Neuzugaenge am Ende, damit die Zeilenanker der
+  // bestehenden Routen in docs/ARCHITEKTUR.md nicht umziehen. Der Import ist
+  // lazy: die Datei wird nur geladen, wenn jemand liest.
+  if (route === '/api/forum' && req.method === 'GET') {
+    const { forumChronology } = await import('../../lib/forum/scribe.mjs')
+    json(res, 200, forumChronology({
+      limit: url.searchParams.get('limit'),
+      cursor: url.searchParams.get('cursor'),
+      actorId: url.searchParams.get('actorId') || null,
+    }))
+    return true
+  }
+
   return false
 }

@@ -3,9 +3,10 @@
 // Erwartung; eine globale Summe besitzt die Teile nicht.
 //
 // Testzeit-Regel: `npm test` ist das **Gate**. Der schnelle Pool mit
-// `gate: true` bleibt unter 60 Sekunden — jeder Teil mit eigenem Deckel, der
-// Pool mit Gesamtbudget (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS` in
-// `suites.mjs`). Ein gerissenes Budget ist ein namentlicher FAIL
+// `gate: true` bleibt im Gesamtbudget (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS`
+// in `suites.mjs`); das Budget ist gemessen, nicht geraten — 240 s gegen 81 s
+// schlechtesten Messwert auf dieser Maschine. Reisst es, ist das ein Befund
+// und kein Grund fuer `--no-verify`. Ein gerissenes Budget ist ein namentlicher FAIL
 // (`GATE fail: testzeit`), kein stilles Kuerzen. Danach laufen die als
 // `separated` markierten Kerntests **seriell und ohne Wanduhr** (Mission,
 // lokales Release, Progression): sie brauchen echte Daemons, Git-Baeume und
@@ -29,7 +30,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decideGate, excusedGapExit, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from './runner-gate.mjs'
+import { decideGate, excusedGapExit, gapCleanSkip, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from './runner-gate.mjs'
 import {
   EXPECTED,
   SELF_EXPECTED,
@@ -180,6 +181,9 @@ const unitClean = new Map()
 // Chromium werden vor dem Lauf geprobt, nicht aus einem Fehlschlag geraten.
 const external = {
   gh: spawnSync('gh', ['--version'], { encoding: 'utf8' }).status === 0,
+  // Plattform als Umgebungsfakt: SIGKILL gibt es auf Windows nicht, und eine
+  // Suite, die das ehrlich als SKIP meldet, ist keine rote Pruefung.
+  posix: process.platform !== 'win32',
   // Existenz ist keine Lauffaehigkeit: nach `npx playwright install chromium`
   // liegt das Binary da und startet trotzdem nicht (fehlende Shared Libraries).
   // Die Probe startet es deshalb einmal — sonst kippt der Tiefenlauf von
@@ -389,7 +393,11 @@ function account(unit, result) {
     // Dasselbe gilt, wenn neben dem belegten FAIL eine weitere Pruefung fehlt
     // (`release` 18/20 mit branch_binding): die Untergrenze ist 19.
     const floor = gapPassFloor(unit.key, unit.expected, external)
-    if (!gapFor(unit.key) || fail === 0 || (floor !== null && pass < floor)) expectedMisses.add(unit.key)
+    // Belegte Umgebungsluecke mit sauberem Ausfall: die Suite schreibt SKIP und
+    // keine PASS-Zeile. Ein FAIL oder ein Ausfall ohne SKIP bleibt hart.
+    const skipPattern = gapCleanSkip(unit.key, external)
+    const cleanSkip = Boolean(skipPattern) && fail === 0 && skipPattern.test(output)
+    if (!cleanSkip && (!gapFor(unit.key) || fail === 0 || (floor !== null && pass < floor))) expectedMisses.add(unit.key)
   }
   // Auch rot bleibt die tatsaechliche Zahl sichtbar: 18/20 ist eine Aussage,
   // 0/20 waere eine Luege ueber den Lauf.

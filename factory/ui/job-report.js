@@ -6,7 +6,7 @@
 // verantwortet – nicht von einem Stil-Regler.
 // Diese Datei ist frei von React und DOM, damit `test:l4` sie ohne Browser
 // pruefen kann.
-import { accentFor, nameFor, portraitSrc } from '/ui/cast.js'
+import { accentFor, aliasesFor, nameFor, portraitSrc, roleIdentity, toneForReport } from '/ui/cast.js'
 
 export const REPORT_ARCHIVE_KEY = 'factory.jobReports.v1'
 export const REPORT_SETTINGS_KEY = 'factory.jobReportSettings.v1'
@@ -28,15 +28,27 @@ export const DEFAULT_REPORT_SETTINGS = Object.freeze({
 // Die fünf Hauptagenten. Jeder hat einen anderen Blick auf dasselbe Projekt:
 // Shinon ordnet, Vannon prüft und liefert, Lhytaria schneidet und liest nach,
 // Lillith zweifelt, Jenova prüft den Beleg. Layout, Stimme und Schwerpunkt
-// sind absichtlich nicht austauschbar. Die Namen kommen aus dem Kern-Cast;
-// die Laufzeitnamen der Chat-Seeds bleiben davon getrennt.
+// sind absichtlich nicht austauschbar. Name, Perspektive, Porträt und Ton
+// kommen aus `roleIdentity()` in cast.js — dieselbe Quelle wie Chat und Bühne.
+// Die Profile halten nur noch Layout und Prosa.
+function castProfile(role) {
+  const identity = roleIdentity(role)
+  return {
+    name: identity.name,
+    perspective: identity.perspective || identity.name,
+    portraitRole: identity.canonicalRole,
+    tone: toneForReport(role),
+  }
+}
+
 export const AGENT_REPORT_PROFILES = Object.freeze({
   orchestrator: Object.freeze({
-    id: 'orchestrator', role: 'orchestrator', name: 'Shinon',
-    roleTitle: 'Die Orchestratorin', perspective: 'Die Orchestratorin',
-    aliases: ['legacy-shinon'], portraitRole: 'legacy-shinon',
+    id: 'orchestrator', role: 'orchestrator',
+    roleTitle: 'Die Orchestratorin',
+    ...castProfile('orchestrator'),
+    aliases: aliasesFor('orchestrator'),
     aspect: 'Lage und Entscheidung', priority: 'Zusammenhang vor Tempo',
-    layout: 'lageplan', tone: 'sachlich', voice: 'bestimmt, knapp, ordnend',
+    layout: 'lageplan', voice: 'bestimmt, knapp, ordnend',
     kicker: 'Lageplan', paperLabel: 'Lagebericht', stamp: 'Faden gehalten',
     resultTitle: 'Die Lage', focusTitle: 'Der nächste Zug',
     outputs: ['Ziel und Scope', 'Abdeckungsbereiche', 'Batches', 'Risiken', 'Abnahme'],
@@ -51,11 +63,12 @@ export const AGENT_REPORT_PROFILES = Object.freeze({
     },
   }),
   main: Object.freeze({
-    id: 'main', role: 'main', name: 'Vannon',
-    roleTitle: 'System-Maintainer', perspective: 'Der Solo Developer',
-    aliases: ['legacy-vannon'], portraitRole: 'legacy-vannon',
+    id: 'main', role: 'main',
+    roleTitle: 'System-Maintainer',
+    ...castProfile('main'),
+    aliases: aliasesFor('main'),
     aspect: 'Vertrag und Werkbank', priority: 'Prüfen, freigeben, liefern',
-    layout: 'werkbank', tone: 'warm', voice: 'handwerklich, direkt, knapp',
+    layout: 'werkbank', voice: 'handwerklich, direkt, knapp',
     kicker: 'Werkbank', paperLabel: 'Werkbankzettel', stamp: 'Geliefert',
     resultTitle: 'Was auf der Bank liegt', focusTitle: 'Der nächste Handgriff',
     outputs: ['Fehlerbild', 'Ursache', 'Auswirkung', 'Freigabestatus', 'Issue-Meldung'],
@@ -71,11 +84,12 @@ export const AGENT_REPORT_PROFILES = Object.freeze({
     },
   }),
   editor: Object.freeze({
-    id: 'editor', role: 'editor', name: 'Lhytaria',
-    roleTitle: 'Die Edit-Expertin', perspective: 'Die Edit-Expertin',
-    aliases: ['legacy-lhytaria'], portraitRole: 'legacy-lhytaria',
+    id: 'editor', role: 'editor',
+    roleTitle: 'Die Edit-Expertin',
+    ...castProfile('editor'),
+    aliases: aliasesFor('editor'),
     aspect: 'Änderung und Nachprüfung', priority: 'Nachlesen vor Behaupten',
-    layout: 'uhrwerk', tone: 'knapp', voice: 'bestimmt, trocken, gemessen',
+    layout: 'uhrwerk', voice: 'bestimmt, trocken, gemessen',
     kicker: 'Uhrwerk', paperLabel: 'Messblatt', stamp: 'Nachgelesen',
     resultTitle: 'Der Schnitt', focusTitle: 'Die Naht',
     outputs: ['Änderung (Pfad)', 'Grund', 'Nachprüfung', 'Teststatus', 'Übergabe'],
@@ -89,11 +103,12 @@ export const AGENT_REPORT_PROFILES = Object.freeze({
     },
   }),
   'evil-twin': Object.freeze({
-    id: 'evil-twin', role: 'evil-twin', name: 'Lillith',
-    roleTitle: 'Evil Twin · Porsa', perspective: 'The Evil Rein',
-    aliases: ['legacy-lillith'], portraitRole: 'legacy-lillith',
+    id: 'evil-twin', role: 'evil-twin',
+    roleTitle: 'Der Evil Twin',
+    ...castProfile('evil-twin'),
+    aliases: aliasesFor('evil-twin'),
     aspect: 'Risiko und Gegenbeleg', priority: 'Gegenposition vor Ergebnis',
-    layout: 'revue', tone: 'sarkastisch', voice: 'schneidend, trocken, präzise',
+    layout: 'revue', voice: 'schneidend, trocken, präzise',
     kicker: 'Rote Revision', paperLabel: 'Revisionszettel', stamp: 'Zerlegt',
     resultTitle: 'Der Einwand', focusTitle: 'Was brechen kann',
     outputs: ['Gegenposition', 'Annahmen', 'Gegenbelege', 'billigster Test', 'Urteil'],
@@ -107,11 +122,12 @@ export const AGENT_REPORT_PROFILES = Object.freeze({
     },
   }),
   crosscheck: Object.freeze({
-    id: 'crosscheck', role: 'crosscheck', name: 'Jenova',
-    roleTitle: 'Die Crosscheckerin', perspective: 'Die Zeugin mit zwei Blicken',
-    aliases: ['legacy-jenova'], portraitRole: 'legacy-jenova',
+    id: 'crosscheck', role: 'crosscheck',
+    roleTitle: 'Die Crosscheckerin',
+    ...castProfile('crosscheck'),
+    aliases: aliasesFor('crosscheck'),
     aspect: 'Beleg und Gegenprobe', priority: 'Beweis vor Behauptung',
-    layout: 'pruefblatt', tone: 'sachlich', voice: 'misstrauisch, doppelspurig, prüfend',
+    layout: 'pruefblatt', voice: 'misstrauisch, doppelspurig, prüfend',
     kicker: 'Prüfblatt', paperLabel: 'Prüfblatt', stamp: 'Gegengeprüft',
     resultTitle: 'Befund', focusTitle: 'Gegenprobe',
     outputs: ['Befund', 'Widersprüche', 'Lücken', 'Risiken', 'nächste Klärung'],

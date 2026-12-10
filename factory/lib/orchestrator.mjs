@@ -1,46 +1,45 @@
 // Orchestrator: Queue (bis zu config.workers parallel), Vertragspruefung,
 // Rollen-Anpassung, Board und Heartbeat. Eine Datenbank, kein Fremdprojekt.
 import path from 'node:path'
-import { readdirSync } from 'node:fs'
 import {
   config,
   ROOT,
   nowIso,
-  newId, autonomyPolicy,
+  autonomyPolicy,
 } from './store.mjs'
 import { all, get, run, tx, DB_FILE, startRun, endRun, closeDb, integrity } from './db.mjs'
 import { trace } from './trace.mjs'
 import { emitEvent, emitStage } from './events/emit.mjs'
 import { escalate } from './escalations.mjs'
-import { loadRole, contractReminder, listRoles, roleTemplate } from './roles.mjs'
+import { loadRole, contractReminder, listRoles } from './roles.mjs'
 import { chat } from './llm.mjs'
 import { flushRouting, modelConfig, providerCapacity, rpmLimitFor } from './router.mjs'
 import os from 'node:os'
 import {
   acquireWorkspaceLock, candidateProblem, capacityWorkers, nextCandidate, releaseWorkspaceLock,
 } from './orchestrator/scheduler.mjs'
-import { activeProvider, activeProviderId } from './providers.mjs'
+import { activeProviderId } from './providers.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
-import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './model-router.mjs'
-import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './records.mjs'
+import { chooseRoute, recordJobOutcome, releaseRoute } from './model-router.mjs'
+import { jobFromRow, agentFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
-import { ensureIdentity, recordTurnIdentity } from './identities.mjs'
+import { ensureIdentity, recordTurnIdentity, syncCastIdentities } from './identities.mjs'
 import { bindJobIdentity, guildRivalryDirective, recordGuildTurn, selectGuildIdentityForRole } from './guild.mjs'
 import { contextDirective, finalizeTurn } from './relation.mjs'
-import { boardDigest, routeUserPrompt, routeUserPromptParts, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
+import { routeUserPrompt, routeUserPromptParts, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
 import {
-  ensureAgent, ensureLegacyTeam, ensureGitQaTeam, legacyAgentByKey, agentsList as agentsListIn, retireAgentIn, spawnAgentIn, LEGACY_TEAM,
+  ensureAgent, ensureLegacyTeam, ensureGitQaTeam, legacyAgentByKey, LEGACY_TEAM,
 } from './agent-repo.mjs'
-import { boardPostIn, commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
-import { boundWorkspace, sessionDigest, digestTracePayload, recordSessionNote, getSession } from './session-repo.mjs'
+import { commentOnThread, fetchThread, readThread, closeThread, threads } from './board-repo.mjs'
+import { sessionDigest, digestTracePayload, recordSessionNote } from './session-repo.mjs'
 import { appendSessionReport, maybeCompressOnModelSwitch } from './context-compression.mjs'
 import { getWorkspace } from './workspaces.mjs'
-import { advanceMissions, missionSummary, missionContextForJob } from './mission.mjs'
-import { advanceReleases, recoverInterruptedReleases, releaseSummary, resumeReleaseBackground } from './release-service.mjs'
+import { advanceMissions, missionContextForJob } from './mission.mjs'
+import { advanceReleases, recoverInterruptedReleases, resumeReleaseBackground } from './release-service.mjs'
 import { extractContract, extractContractResult, normalizeContract, validateContract, normalizeCheckedRoles, statusToExit } from './domain/contract.mjs'
 import { contractFailureContext, loadContractCatalog } from './domain/project-contract.mjs'
 import { enqueueBatch, enqueue, configureJobQueue } from './job-queue.mjs'
-import { HIERARCHY, MANAGER_ROLES, isFailedJob, isTerminalState } from './domain/hierarchy.mjs'
+import { MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 import { transition } from './domain/transitions.mjs'
 import { statusFor } from './orchestrator/status.mjs'
 import { applyOutjobSkillResult, buildSkillOutjobMessages, classifyWorkDomain, collectAgentSkillOutjobContext, matchAndInjectSkillsForJob, recordAgentWorkTelemetry } from './skills.mjs'
@@ -171,6 +170,9 @@ export async function init() {
 
   const lead = ensureAgent('orchestrator')
   await trace('orchestrator.persistent', { agentId: lead.id, role: lead.role, entry: 'B' })
+  // Ein bestehender Datenbestand traegt noch den alten Namen (Kuro, Yui, Nao).
+  // Die Reparatur zieht ihn auf die Cast-Quelle, bevor die Buehne liest.
+  syncCastIdentities()
   // Die Vision-Rolle steht ab dem Start auf der Buehne. Ohne Vision-Modell im
   // Pool bleibt `model` null; die UI zeigt dann eine sichtbare Luecke statt
   // eines stillen Textmodells.
@@ -262,11 +264,16 @@ function heartbeatHooks() {
 
 async function runJob(job) {
   const startedMs = Date.now()
+  // Die Art kommt aus dem Queue-Mapper (`jobKind`) oder, bei einem direkten
+  // Aufruf mit DB-Zeile, aus `job_kind`. Beide Formen werden getrimmt und
+  // gleich behandelt; sonst rutscht ein team_meeting in den Agenten-Setup-Pfad
+  // und endet dort als Exit 97 ohne Battle.
+  const jobKind = String(job.jobKind ?? job.job_kind ?? 'work').trim()
   // Ein Team-Meeting ist kein Denker-Prompt. Es fuehrt genau das Battle aus
   // und endet; der Plan-Job startet erst nach der Nutzer-Freigabe.
-  if (String(job.jobKind || 'work') === 'team_meeting') return runTeamMeetingJob(job)
-  const isSkillOutjob = String(job.jobKind || 'work') === 'skill_outjob'
-  const isLegacyJob = String(job.jobKind || 'work') === 'legacy_system'
+  if (jobKind === 'team_meeting') return runTeamMeetingJob(job)
+  const isSkillOutjob = jobKind === 'skill_outjob'
+  const isLegacyJob = jobKind === 'legacy_system'
   const previousWait = isSkillOutjob ? null : waitRowFor(job.id)
   const resumed = Boolean(previousWait)
   job.startedAt = nowIso()
@@ -1309,12 +1316,15 @@ async function runJob(job) {
 export async function runTeamMeetingJob(job, deps = {}) {
   const startedAt = nowIso()
   job.startedAt = startedAt
-  transition(job.id, 'start', { started_at: startedAt })
-  await trace('battle.job.start', {
-    jobId: job.id,
-    missionId: job.missionId || job.mission_id || null,
-  })
+  // Auch Start-Trace und Import liegen im Schutzblock. Sonst kann ein Fehler
+  // vor dem Battle-Executor den Job zwar failed machen, die Stage aber auf
+  // running lassen — genau der 13:05-Zombie.
   try {
+    transition(job.id, 'start', { started_at: startedAt })
+    await trace('battle.job.start', {
+      jobId: job.id,
+      missionId: job.missionId || job.mission_id || null,
+    })
     const { executeConfiguredBattleJob } = await import('./mission/battle-store.mjs')
     const result = await executeConfiguredBattleJob(job, deps)
     const battle = result.battle
@@ -1383,14 +1393,31 @@ export async function runTeamMeetingJob(job, deps = {}) {
     return { ...job, state: 'complete', status: 'complete', exit: 0, contract, result: resultJson, finishedAt }
   } catch (error) {
     const finishedAt = nowIso()
+    // Ein Providerfehler bleibt ein Providerfehler. Vorher wurde jeder Fehler
+    // im Battle-Koerper zu Exit 97; ein 401 sah damit wie ein Setup-Fehler aus.
+    // Klassifizierte Provider-/Vertragsfehler behalten ihren Code; ein
+    // unklassifizierter Fehler im Job-Koerper bleibt der bekannte Body-Fehler.
+    // Eine leere/ungueltige Modellantwort ist ein Contract-Fehler (95), kein
+    // "unerwarteter" 99er.
+    const exit = error?.code === 'battle_invalid'
+      ? JOB_EXIT.contractInvalid
+      : error?.code ? exitForError(error) : JOB_EXIT.jobError
     transition(job.id, 'finish', {
       state: 'failed',
-      exit: JOB_EXIT.jobError,
+      exit,
       error: error.message,
       finished_at: finishedAt,
     })
     clearWait(job.id)
-    await trace('battle.job.error', { jobId: job.id, fehler: error.message })
+    // Der Executor markiert seine eigenen Fehler. Dieser Aufruf deckt die
+    // Fehler davor (Start, Trace, Import) und ist fuer den Rest idempotent.
+    try {
+      const { failTeamMeetingStage } = await import('./mission/battle-store.mjs')
+      await failTeamMeetingStage(job.missionId || job.mission_id || null, job, error)
+    } catch (stageError) {
+      await trace('battle.stage_error', { jobId: job.id, fehler: stageError.message })
+    }
+    await trace('battle.job.error', { jobId: job.id, fehler: error.message, exit })
     if (job.sessionId) {
       try {
         await appendSessionReport({
@@ -1398,7 +1425,7 @@ export async function runTeamMeetingJob(job, deps = {}) {
           job: { ...job, state: 'failed', status: 'failed' },
           contract: null,
           status: 'failed',
-          exit: JOB_EXIT.jobError,
+          exit,
           provider: null,
           model: null,
           usage: null,
@@ -1408,9 +1435,9 @@ export async function runTeamMeetingJob(job, deps = {}) {
         await trace('session.report_error', { jobId: job.id, sessionId: job.sessionId, fehler: reportError.message })
       }
     }
-    await trace('job.end', { jobId: job.id, role: job.role, status: 'failed', exit: JOB_EXIT.jobError })
+    await trace('job.end', { jobId: job.id, role: job.role, status: 'failed', exit })
     job.state = 'failed'
-    job.exit = JOB_EXIT.jobError
+    job.exit = exit
     job.error = error.message
     job.finishedAt = finishedAt
     return job
@@ -1644,6 +1671,14 @@ async function pump() {
         releaseLease(job.id)
         releaseWorkspaceLock(job.id)
         work.active -= 1
+        // Der Weckruf eines wartenden Managers liegt als `job.end` in der
+        // Outbox (handlers.mjs). Zugestellt wurde sie bisher nur beim Init,
+        // beim Wechsel eines Managers nach `waiting` und im Heartbeat — also
+        // im 30-Sekunden-Takt. Damit stieg eine Delegationskette nur eine
+        // Stufe pro Takt: vier Ebenen waren zwei Minuten Wartezeit. Jetzt
+        // wird die Outbox direkt nach dem Job-Ende geleert; der Heartbeat
+        // bleibt das Sicherheitsnetz fuer verpasste Zustaellungen.
+        void dispatchOutbox().catch((error) => trace('event.dispatch_error', { fehler: error.message }).catch(() => {}))
         // Der letzte Job eines Sessions-Loops soll die Freigabe sofort
         // vorbereiten, nicht erst beim naechsten 30s-Heartbeat.
         void advanceReleases().catch((error) => trace('release.advance_error', { error: error.message }).catch(() => {}))

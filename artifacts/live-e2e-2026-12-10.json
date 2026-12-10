@@ -1,0 +1,202 @@
+{
+  "generated_at": "2026-12-10T00:41:00.272Z",
+  "run": "live-e2e-2026-12-10",
+  "provider": "nvidia",
+  "agnes": {
+    "requested": "nur flash",
+    "chat_http": 401,
+    "used": false,
+    "note": "Agnes-Key wird fuer /chat/completions abgelehnt; /models akzeptiert jedes nichtleere Token."
+  },
+  "models": [
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "fingerprint": "a69251bde0030b8d2a2a2a0d6ba93905b8ef8787ee5c845aa1c13a3003aa18e1"
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "fingerprint": "6fff7b4970b6ad97bbedc741397a77c473046dc06efd6ce079a616e7f48ed39d"
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      "fingerprint": "776e8ab28398874006c9cfcdf255afca15c7ca2ccc1dbdade604e2f45a1b0632"
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "fingerprint": "68aa9435ad8b5c0b30623d3bd7aa4fb15d090a20d8ad87043a6ed8a91b09e639"
+    },
+    {
+      "provider": "nvidia",
+      "model": "stepfun-ai/step-5-preview",
+      "fingerprint": "ef074f28a2e5ee89992ae93cd7dccd3fa649e4b1ae82be6cebfa034889c675dd"
+    }
+  ],
+  "job": {
+    "id": "job-mxgtowxm-fcbd26",
+    "role": "thinker",
+    "job_kind": "team_meeting",
+    "state": "complete",
+    "status": "complete",
+    "exit": 0,
+    "error": null,
+    "acceptance": "Abnahme: Tests und Build.",
+    "created_at": "2026-12-10T00:32:37.306Z",
+    "finished_at": "2026-12-10T00:34:44.953Z"
+  },
+  "plan_job": {
+    "id": "job-mxgtrny9-6d932a",
+    "role": "orchestrator",
+    "job_kind": "work",
+    "state": "queued",
+    "status": null,
+    "exit": null,
+    "error": null,
+    "acceptance": "Abnahme: Tests und Build.",
+    "created_at": "2026-12-10T00:34:45.654Z",
+    "finished_at": null
+  },
+  "mission_before_release": {
+    "state": "blocked",
+    "stage": "team-meeting",
+    "acceptance": "Abnahme: Tests und Build."
+  },
+  "mission_after_release": {
+    "state": "running",
+    "stage": "plan"
+  },
+  "stages": [
+    {
+      "stage": "plan",
+      "state": "running",
+      "job_id": "job-mxgtrny9-6d932a",
+      "error": null
+    },
+    {
+      "stage": "plan-review",
+      "state": "pending",
+      "job_id": null,
+      "error": null
+    },
+    {
+      "stage": "implement",
+      "state": "pending",
+      "job_id": null,
+      "error": null
+    },
+    {
+      "stage": "adversarial-review",
+      "state": "pending",
+      "job_id": null,
+      "error": null
+    },
+    {
+      "stage": "harden",
+      "state": "pending",
+      "job_id": null,
+      "error": null
+    },
+    {
+      "stage": "final-gate",
+      "state": "pending",
+      "job_id": null,
+      "error": null
+    },
+    {
+      "stage": "push",
+      "state": "pending",
+      "job_id": null,
+      "error": null
+    },
+    {
+      "stage": "team-meeting",
+      "state": "complete",
+      "job_id": "job-mxgtowxm-fcbd26",
+      "error": null
+    }
+  ],
+  "battle": {
+    "id": "battle_33a9e2a71973",
+    "status": "approved",
+    "catalog_id": "cat_d6e9780d99",
+    "answers": [
+      {
+        "role": "thinker",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "selections": 6
+      },
+      {
+        "role": "evil-twin",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "selections": 6
+      },
+      {
+        "role": "red-team",
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "selections": 6
+      },
+      {
+        "role": "static-analyst",
+        "model": "nvidia/nemotron-3-ultra-550b-a55b",
+        "selections": 6
+      },
+      {
+        "role": "crosscheck",
+        "model": "stepfun-ai/step-5-preview",
+        "selections": 6
+      }
+    ],
+    "protocol": {
+      "questions": 6,
+      "agreement": 5,
+      "differences": 1
+    },
+    "vote": {
+      "of": 5,
+      "approve": 5,
+      "reject": 0,
+      "abstain": 0,
+      "outcome": "approved",
+      "tie": false,
+      "ballots": [
+        {
+          "role": "thinker",
+          "vote": "approve",
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b"
+        },
+        {
+          "role": "evil-twin",
+          "vote": "approve",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b"
+        },
+        {
+          "role": "red-team",
+          "vote": "approve",
+          "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"
+        },
+        {
+          "role": "static-analyst",
+          "vote": "approve",
+          "model": "nvidia/nemotron-3-ultra-550b-a55b"
+        },
+        {
+          "role": "crosscheck",
+          "vote": "approve",
+          "model": "stepfun-ai/step-5-preview"
+        }
+      ]
+    },
+    "approval": {
+      "decision": "approve",
+      "by": "user",
+      "at": "2026-12-10T00:34:45.612Z",
+      "note": "Live-E2E Freigabe",
+      "override": false
+    }
+  },
+  "running_jobs": 0,
+  "evidence_db": "/tmp/factory-live-e2e-p1KCB0/live.db"
+}

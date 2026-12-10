@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { shallowEqual } from '/ui/store-selectors.js'
 import { buildScene } from '/ui/l4-scene.js'
 import { identity } from '/ui/characters.js'
@@ -80,6 +80,43 @@ export function SwarmStage({ store, stageBridge }) {
   // Wer gezeigt wird, ist die Ausnahme. Der Rest tritt zurueck, statt mit
   // sechs gleich lauten Namensschildern um dieselbe Aufmerksamkeit zu ringen.
   const [hovered, setHovered] = useState(null)
+  const stageRef = useRef(null)
+  const depthFrame = useRef(0)
+  const depthNext = useRef({ x: 0, y: 0 })
+  // Tiefe ist Ansicht, nicht Datenlage: hoechstens +/-1 aus der Zeigerlage,
+  // ein Frame pro Bewegung, kein Zustand im Store.
+  const setDepth = (x, y) => {
+    const el = stageRef.current
+    if (!el?.style?.setProperty) return
+    el.style.setProperty('--pn-dx', x.toFixed(3))
+    el.style.setProperty('--pn-dy', y.toFixed(3))
+  }
+  const onStagePointer = (event) => {
+    if (view.reducedMotion || view.qualityTier === 'not') return
+    const rect = event.currentTarget.getBoundingClientRect()
+    if (!rect.width || !rect.height) return
+    depthNext.current = {
+      x: ((event.clientX - rect.left) / rect.width - 0.5) * 2,
+      y: ((event.clientY - rect.top) / rect.height - 0.5) * 2,
+    }
+    if (depthFrame.current) return
+    depthFrame.current = requestAnimationFrame(() => {
+      depthFrame.current = 0
+      setDepth(depthNext.current.x, depthNext.current.y)
+    })
+  }
+  const resetStageDepth = () => {
+    if (depthFrame.current) cancelAnimationFrame(depthFrame.current)
+    depthFrame.current = 0
+    depthNext.current = { x: 0, y: 0 }
+    setDepth(0, 0)
+  }
+  useEffect(() => {
+    if (view.reducedMotion || view.qualityTier === 'not') resetStageDepth()
+  }, [view.reducedMotion, view.qualityTier])
+  useEffect(() => () => {
+    if (depthFrame.current) cancelAnimationFrame(depthFrame.current)
+  }, [])
 
   useEffect(() => {
     setView(store.selectors.stage(store.getState()))
@@ -116,7 +153,11 @@ export function SwarmStage({ store, stageBridge }) {
 
   return (
     <div
+      ref={stageRef}
       className="pn-stage"
+      onPointerMove={onStagePointer}
+      onPointerLeave={resetStageDepth}
+      onPointerCancel={resetStageDepth}
       data-room-state={situation}
       data-nodes={nodes.length}
       data-hover={hovered || undefined}

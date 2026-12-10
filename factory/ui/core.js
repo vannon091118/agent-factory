@@ -3,20 +3,6 @@ export const $ = (id) => document.getElementById(id)
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 
-// Retry-Verdrahtung als reine Funktion: der Test kann echte Events ausloesen,
-// statt einen Quelltext-Regex zu glauben.
-export function wireRetry(el, again) {
-  if (!el) return
-  el.style.cursor = 'pointer'
-  el.title = 'Status neu laden'
-  el.setAttribute?.('role', 'button')
-  el.setAttribute?.('tabindex', '0')
-  el.addEventListener('click', again)
-  el.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter' || event.key === ' ') { event.preventDefault?.(); again() }
-  })
-}
-
 // Ein Toast ist keine Anzeige, sondern eine Zusage: "du hast das gesehen".
 // Vorher: ein Slot, feste 2400 ms, gleicher Text = gar keine erneute Ansage.
 // Jetzt: Dauer nach Laenge, Fehler mit dringender Rolle, und derselbe Text

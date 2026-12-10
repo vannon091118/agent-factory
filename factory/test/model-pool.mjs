@@ -23,6 +23,7 @@ await mkdir(OLD, { recursive: true })
 process.env.FACTORY_DATA_DIR = path.relative(ROOT, TMP)
 process.env.FACTORY_DB = path.relative(ROOT, path.join(TMP, 'factory.db'))
 process.env.AGNES_API_KEY = 'agnes-model-pool-test-1234'
+process.env.OPENAI_API_KEY = 'custom-model-pool-test-1234'
 delete process.env.FACTORY_MODEL
 
 let failed = 0
@@ -194,100 +195,104 @@ try {
   const templateFree = openrouter.models.find((model) => model.id.endsWith(':free'))
   ok('pool.template_free', Boolean(templateFree) && templateFree.free === true, templateFree?.id || 'kein :free-Modell')
 
-  // Der Kern: ein Fetch fuellt den Katalog, er waehlt nichts aus.
-  mergeFetchedModels('agnes', parsed)
-  const fetchedFree = catalogModel('agnes', 'acme/free-chat')
+  // Der Kern: ein Fetch fuellt den Katalog, er waehlt nichts aus. Die
+  // synthetischen IDs gehoeren zu `custom`, nicht zu Agnes: Agnes ist
+  // Flash-only und wuerde einen fremden Pfad zu Recht ablehnen.
+  mergeFetchedModels('custom', parsed)
+  const fetchedFree = catalogModel('custom', 'acme/free-chat')
   ok('pool.fetch_is_candidate', fetchedFree?.pool === 0 && fetchedFree?.enabled === 0 && fetchedFree.weight === 1, JSON.stringify({ pool: fetchedFree?.pool, enabled: fetchedFree?.enabled, weight: fetchedFree?.weight }))
   reloadProviders()
-  const catalogFree = getProvider('agnes').models.find((model) => model.id === 'acme/free-chat')
+  const catalogFree = getProvider('custom').models.find((model) => model.id === 'acme/free-chat')
   ok('pool.candidate_not_in_pool', catalogFree?.pool === false && catalogFree?.enabled === false && catalogFree?.free === true, JSON.stringify({ pool: catalogFree?.pool, enabled: catalogFree?.enabled }))
-  ok('pool.candidate_allowlisted', modelIsValid(getProvider('agnes'), 'acme/free-chat'), 'bekannt, aber nicht automatisch geroutet')
-  ok('pool.unknown_still_rejected', !modelIsValid(getProvider('agnes'), 'not/in-the-pool'))
+  ok('pool.candidate_allowlisted', modelIsValid(getProvider('custom'), 'acme/free-chat'), 'bekannt, aber nicht automatisch geroutet')
+  ok('pool.unknown_still_rejected', !modelIsValid(getProvider('nvidia'), 'not/in-the-pool'))
 
   // Free ist keine Einbahnstrasse: gemeldete Preise stufen zurueck.
-  mergeFetchedModels('agnes', parseModelPayload({ data: [{ id: 'acme/price-change', pricing: { prompt: '0', completion: '0' } }] }))
-  const freeRow = catalogModel('agnes', 'acme/price-change')
-  mergeFetchedModels('agnes', parseModelPayload({ data: [{ id: 'acme/price-change', pricing: { prompt: '0.0000005', completion: '0.000001' } }] }))
-  const paidRow = catalogModel('agnes', 'acme/price-change')
+  mergeFetchedModels('custom', parseModelPayload({ data: [{ id: 'acme/price-change', pricing: { prompt: '0', completion: '0' } }] }))
+  const freeRow = catalogModel('custom', 'acme/price-change')
+  mergeFetchedModels('custom', parseModelPayload({ data: [{ id: 'acme/price-change', pricing: { prompt: '0.0000005', completion: '0.000001' } }] }))
+  const paidRow = catalogModel('custom', 'acme/price-change')
   ok('pool.free_downgrade', freeRow?.free === 1 && paidRow?.free === 0 && paidRow.price_in === 0.5, JSON.stringify({ before: freeRow?.free, after: paidRow?.free, priceIn: paidRow?.price_in }))
 
   // Eine paginierte Antwort darf nichts als stale abschalten. Erst der Fetch
   // legt den Katalog-Eintrag an, danach die Nutzerauswahl.
-  mergeFetchedModels('agnes', parseModelPayload({ data: [{ id: 'acme/page-chat' }] }))
-  upsertCatalogModel('agnes', { model: 'acme/page-chat', pool: true })
-  mergeFetchedModels('agnes', parseModelPayload({ data: [{ id: 'acme/page-chat' }] }))
-  mergeFetchedModels('agnes', [], { markStale: false })
-  const pageRow = catalogModel('agnes', 'acme/page-chat')
-  mergeFetchedModels('agnes', [], { markStale: true })
-  const pageStale = catalogModel('agnes', 'acme/page-chat')
+  mergeFetchedModels('custom', parseModelPayload({ data: [{ id: 'acme/page-chat' }] }))
+  upsertCatalogModel('custom', { model: 'acme/page-chat', pool: true })
+  mergeFetchedModels('custom', parseModelPayload({ data: [{ id: 'acme/page-chat' }] }))
+  mergeFetchedModels('custom', [], { markStale: false })
+  const pageRow = catalogModel('custom', 'acme/page-chat')
+  mergeFetchedModels('custom', [], { markStale: true })
+  const pageStale = catalogModel('custom', 'acme/page-chat')
   ok('pool.pagination_no_stale', pageRow?.stale === 0 && pageRow.enabled === 1 && pageRow.pool === 1)
   ok('pool.mark_stale', pageStale?.stale === 1 && pageStale.enabled === 0 && pageStale.pool === 1, JSON.stringify({ stale: pageStale?.stale, enabled: pageStale?.enabled, pool: pageStale?.pool }))
 
   // Auswahl per Gewicht, Allowlist und Capability-Provenienz.
-  upsertCatalogModel('agnes', { model: 'acme/free-chat', contextWindow: 262144, weight: 10, free: true, priceIn: 0, priceOut: 0 })
-  upsertCatalogModel('agnes', { model: 'acme/disabled-chat', weight: 0 })
+  upsertCatalogModel('custom', { model: 'acme/free-chat', contextWindow: 262144, weight: 10, free: true, priceIn: 0, priceOut: 0 })
+  upsertCatalogModel('custom', { model: 'acme/disabled-chat', weight: 0 })
   reloadProviders()
-  const agnes = getProvider('agnes')
-  ok('pool.weight_selects', agnes.models.some((model) => model.id === 'acme/free-chat' && model.weight === 10 && model.pool === true), String(agnes.models.length))
-  ok('pool.weight_zero_not_pooled', !agnes.models.some((model) => model.id === 'acme/disabled-chat' && model.pool === true), 'Gewicht 0 allein waehlt nichts aus')
-  const configured = providerModel(agnes, 'acme/free-chat', {}, false)
+  const generic = getProvider('custom')
+  ok('pool.weight_selects', generic.models.some((model) => model.id === 'acme/free-chat' && model.weight === 10 && model.pool === true), String(generic.models.length))
+  ok('pool.weight_zero_not_pooled', !generic.models.some((model) => model.id === 'acme/disabled-chat' && model.pool === true), 'Gewicht 0 allein waehlt nichts aus')
+  const configured = providerModel(generic, 'acme/free-chat', {}, false)
   ok('pool.model_fields', configured.id === 'acme/free-chat' && configured.weight === 10 && configured.modelFree === true && configured.contextWindow === 262144, JSON.stringify({ weight: configured.weight, free: configured.modelFree, ctx: configured.contextWindow }))
   ok('pool.catalog_capability_provenance', configured.capability.source === 'catalog:manual' && configured.capability.trust === 'local-policy', `${configured.capability.source}/${configured.capability.trust}`)
-  const unknownCatalog = upsertCatalogModel('agnes', { model: 'acme/unknown-ctx' })
+  const unknownCatalog = upsertCatalogModel('custom', { model: 'acme/unknown-ctx' })
   reloadProviders()
-  const unknownCfg = providerModel(getProvider('agnes'), unknownCatalog.model, {}, false)
+  const unknownCfg = providerModel(getProvider('custom'), unknownCatalog.model, {}, false)
   ok('pool.catalog_no_provider_context_inheritance', unknownCfg.capability.contextWindow === 32768 && unknownCfg.capability.unknownFields.includes('contextWindow') && unknownCfg.capability.trust === 'local-policy', JSON.stringify({ ctx: unknownCfg.capability.contextWindow, trust: unknownCfg.capability.trust }))
 
-  reloadKeys('agnes')
-  const winner = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  reloadKeys('custom')
+  const winner = chooseRoute({ role: 'editor', providerId: 'custom', contextBytes: 0, config: {} })
   ok('pool.router_weight_wins', winner?.model?.id === 'acme/free-chat', winner?.model?.id || 'kein Sieger')
   ok('pool.router_candidates_excluded', !winner?.alternatives?.some((entry) => entry.model === 'acme/paid-chat') && winner?.model?.id !== 'acme/paid-chat', 'Katalog-Kandidat ohne Pool liegt nicht im Ranking')
-  const pinnedCandidate = chooseRoute({ role: 'editor', providerId: 'agnes', model: 'acme/paid-chat', contextBytes: 0, config: {} })
+  const pinnedCandidate = chooseRoute({ role: 'editor', providerId: 'custom', model: 'acme/paid-chat', contextBytes: 0, config: {} })
   ok('pool.pin_requires_pool', pinnedCandidate === null, JSON.stringify({ winner: pinnedCandidate?.model?.id || null }))
-  const invalidPinnedCandidate = chooseRoute({ role: 'editor', providerId: 'agnes', model: 'acme/does-not-exist', contextBytes: 0, config: {} })
+  const invalidPinnedCandidate = chooseRoute({ role: 'editor', providerId: 'custom', model: 'acme/does-not-exist', contextBytes: 0, config: {} })
   ok('pool.invalid_pin_requires_pool', invalidPinnedCandidate === null, JSON.stringify({ winner: invalidPinnedCandidate?.model?.id || null }))
   process.env.FACTORY_ROUTE_STRATEGY = 'pinned'
   process.env.FACTORY_MODEL = 'acme/paid-chat'
-  const envPinnedCandidate = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  const envPinnedCandidate = chooseRoute({ role: 'editor', providerId: 'custom', contextBytes: 0, config: {} })
   delete process.env.FACTORY_ROUTE_STRATEGY
   delete process.env.FACTORY_MODEL
   ok('pool.env_pin_requires_pool', envPinnedCandidate === null, JSON.stringify({ winner: envPinnedCandidate?.model?.id || null }))
 
   // (a) config.json ist die zweite Quelle: ohne Env-Wert entscheidet
-  // routeStrategy aus der Projektdatei. Ein Test-Modell aus dem Pool, das NICHT
-  // der Spread-Sieger ist, macht den Unterschied sichtbar statt behauptet.
+  // routeStrategy aus der Projektdatei. Ein zweites gesundes Pool-Modell macht
+  // den Unterschied zwischen pinned und spread sichtbar statt behauptet.
   delete process.env.FACTORY_ROUTE_STRATEGY
-  const pinnedTarget = getProvider('agnes').models.find((model) =>
+  upsertCatalogModel('custom', { model: 'acme/pinned-chat', pool: true, contextWindow: 65536 })
+  reloadProviders()
+  const pinnedTarget = getProvider('custom').models.find((model) =>
     model.pool === true && model.id !== 'acme/free-chat' && Number(model.weight) > 0 && model.stale !== true)
   process.env.FACTORY_MODEL = pinnedTarget?.id || ''
-  const cfgPinned = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: { routeStrategy: 'pinned' } })
-  const cfgSpread = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: { routeStrategy: 'spread' } })
+  const cfgPinned = chooseRoute({ role: 'editor', providerId: 'custom', contextBytes: 0, config: { routeStrategy: 'pinned' } })
+  const cfgSpread = chooseRoute({ role: 'editor', providerId: 'custom', contextBytes: 0, config: { routeStrategy: 'spread' } })
   delete process.env.FACTORY_MODEL
   ok('pool.config_strategy_pinned', Boolean(pinnedTarget) && cfgPinned?.model?.id === pinnedTarget.id, JSON.stringify({ target: pinnedTarget?.id || null, winner: cfgPinned?.model?.id || null }))
   ok('pool.config_strategy_spread', cfgSpread?.model?.id === 'acme/free-chat', cfgSpread?.model?.id || 'kein Sieger')
 
-  process.env.FACTORY_MODEL = 'agnes-2.5-flash'
-  const preferred = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  process.env.FACTORY_MODEL = 'acme/paid-chat'
+  const preferred = chooseRoute({ role: 'editor', providerId: 'custom', contextBytes: 0, config: {} })
   delete process.env.FACTORY_MODEL
   ok('pool.env_model_is_preference', preferred?.model?.id === 'acme/free-chat', preferred?.model?.id || 'kein Sieger')
 
-  upsertCatalogModel('agnes', { model: 'acme/free-chat', weight: 0 })
+  upsertCatalogModel('custom', { model: 'acme/free-chat', weight: 0 })
   reloadProviders()
-  const zero = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
-  const paused = catalogModel('agnes', 'acme/free-chat')
+  const zero = chooseRoute({ role: 'editor', providerId: 'custom', contextBytes: 0, config: {} })
+  const paused = catalogModel('custom', 'acme/free-chat')
   ok('pool.weight_zero_pauses', zero?.model?.id !== 'acme/free-chat' && paused?.pool === 1 && paused.enabled === 0, JSON.stringify({ winner: zero?.model?.id, pool: paused?.pool, enabled: paused?.enabled }))
 
   // Re-Add eines pausierten Modells startet wieder mit Gewicht 1.
-  const readded = upsertCatalogModel('agnes', { model: 'acme/free-chat', pool: true })
+  const readded = upsertCatalogModel('custom', { model: 'acme/free-chat', pool: true })
   ok('pool.readd_resets_pause', readded.pool === 1 && readded.enabled === 1 && readded.weight === 1, JSON.stringify({ pool: readded.pool, enabled: readded.enabled, weight: readded.weight }))
 
   // Entfernen nimmt aus dem Pool, nicht aus dem Katalog.
-  const removed = removeFromPool('agnes', 'acme/free-chat')
+  const removed = removeFromPool('custom', 'acme/free-chat')
   reloadProviders()
-  const afterRemove = getProvider('agnes').models.find((model) => model.id === 'acme/free-chat')
+  const afterRemove = getProvider('custom').models.find((model) => model.id === 'acme/free-chat')
   ok('pool.remove_from_pool', removed.removed === true && removed.row.pool === 0 && removed.row.enabled === 0, JSON.stringify({ pool: removed.row?.pool, enabled: removed.row?.enabled }))
   ok('pool.removed_stays_catalog', Boolean(afterRemove) && afterRemove.pool === false && afterRemove.priceIn === 0 && afterRemove.contextWindow === 262144, JSON.stringify({ pool: afterRemove?.pool, priceIn: afterRemove?.priceIn }))
-  const afterRemoveRoute = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  const afterRemoveRoute = chooseRoute({ role: 'editor', providerId: 'custom', contextBytes: 0, config: {} })
   ok('pool.removed_not_routed', afterRemoveRoute?.model?.id !== 'acme/free-chat', afterRemoveRoute?.model?.id || 'kein Sieger')
 
   // Ohne Pool-Auswahl gibt es keine Route, auch nicht ueber ein Default-Modell.
@@ -301,7 +306,7 @@ try {
   ok('pool.empty_pool_after_selection', selectedPool?.model?.id === 'local/candidate-chat', selectedPool?.model?.id || 'kein Sieger')
 
   // (d) Der Pool als eine Liste ueber alle Provider. Hier liegen Pool-Zeilen
-  // bei agnes und lmstudio; eine Ansicht, die nur den aktiven Provider kennt,
+  // bei custom und lmstudio; eine Ansicht, die nur den aktiven Provider kennt,
   // wuerde eine der beiden Zeilen verschweigen.
   const crossPool = poolView()
   const crossProviders = new Set(crossPool.models.map((entry) => entry.provider))
@@ -328,9 +333,9 @@ try {
 
   // S1: Ein Provider mit ausschliesslich pausierten Modellen liefert keine
   // Route. Es gibt keinen zweiten Auswahlpfad mehr, der ihn doch einsetzt.
-  for (const model of getProvider('agnes').models) upsertCatalogModel('agnes', { model: model.id, weight: 0 })
+  for (const model of getProvider('custom').models) upsertCatalogModel('custom', { model: model.id, weight: 0 })
   reloadProviders()
-  const pausedPool = chooseRoute({ role: 'editor', providerId: 'agnes', contextBytes: 0, config: {} })
+  const pausedPool = chooseRoute({ role: 'editor', providerId: 'custom', contextBytes: 0, config: {} })
   ok('pool.paused_pool_no_route', pausedPool === null, JSON.stringify({ winner: pausedPool?.model?.id || null }))
 
   const { closeDb } = await import('../lib/db.mjs')
@@ -436,6 +441,15 @@ try {
       await sleep(150)
     }
     ok('pool.http_pin_requires_pool', pinnedOutside.status === 202 && pinnedOutsideDone.data?.state === 'failed' && /Pool-Modell/.test(pinnedOutsideDone.data?.error || ''), JSON.stringify({ state: pinnedOutsideDone.data?.state, error: pinnedOutsideDone.data?.error }))
+    // Leerer Pool: `/api/config` und `/api/pool` zaehlen dieselbe Null. Die
+    // Drawer-Zeile liest `poolTotals` aus `/api/config` (eine Quelle).
+    const emptyCfg = await json('/api/config')
+    const emptyPool = await json('/api/pool')
+    ok('pool.http_empty_counts_agree',
+      emptyCfg.data.poolTotals?.models === 0 && emptyCfg.data.poolTotals?.activeProviderPool === 0 &&
+      emptyPool.data.totals?.models === emptyCfg.data.poolTotals?.models &&
+      emptyPool.data.totals?.enabled === emptyCfg.data.poolTotals?.enabled,
+      JSON.stringify({ config: emptyCfg.data.poolTotals, pool: emptyPool.data.totals }))
     const templateCandidate = find(fetched.data, TEMPLATE_MODEL)
     ok('pool.http_fetch_template_candidate', templateCandidate?.pool === false && templateCandidate?.enabled === false && templateCandidate?.free === false, JSON.stringify({ pool: templateCandidate?.pool, enabled: templateCandidate?.enabled }))
     ok('pool.http_route_strategy', fetched.data.routeStrategy === 'spread', String(fetched.data.routeStrategy))
@@ -459,6 +473,17 @@ try {
     const pooledFree = find(pooled.data, 'pool/free-chat')
     ok('pool.http_pool_add', pooled.status === 200 && pooled.data.saved === true && pooled.data.pool === true && pooledFree?.pool === true && pooledFree?.enabled === true && pooledFree?.weight === 1, JSON.stringify({ saved: pooled.data.saved, pool: pooled.data.pool, model: pooledFree?.pool, enabled: pooledFree?.enabled }))
 
+    // Gefuellter Pool: dieselbe Zahl in beiden Antworten, und der aktive
+    // Provider-Anteil entspricht den Modellen mit `pool: true`.
+    const filledCfg = await json('/api/config')
+    const filledPool = await json('/api/pool')
+    const filledActive = (filledCfg.data.provider?.models || []).filter((model) => model.pool === true).length
+    ok('pool.http_filled_counts_agree',
+      filledCfg.data.poolTotals?.models === filledPool.data.totals?.models &&
+      filledCfg.data.poolTotals?.enabled === filledPool.data.totals?.enabled &&
+      filledCfg.data.poolTotals?.models >= 1 &&
+      filledCfg.data.poolTotals?.activeProviderPool === filledActive,
+      JSON.stringify({ config: filledCfg.data.poolTotals, pool: filledPool.data.totals, active: filledActive }))
     const weighted = await post('/api/config/models', { provider: 'nvidia', model: 'pool/free-chat', weight: 4 })
     ok('pool.http_weight_saved', weighted.status === 200 && find(weighted.data, 'pool/free-chat')?.weight === 4)
 
