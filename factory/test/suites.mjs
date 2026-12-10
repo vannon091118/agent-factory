@@ -177,7 +177,11 @@ export const EXPECTED = {
   stageDialog: 31,
   // 08.12.2026: ersetzt die ID-Pruefungen des entfernten Klassikers. Prueft
   // Einstieg, PNG-Manifest, Registry-Vertrag und Shell ohne Panel-Kenntnis.
-  uiModules: 35,
+  // 35 -> 38, gemessen im Tiefenlauf vom 10.12.2026: die drei neuen
+  // Bericht-Pruefungen (fuenf Stimmen, kanonische Profile, Layout je Rolle)
+  // schreiben je eine PASS-Zeile. Die Suite ist keine Gate-Suite, der Sollwert
+  // faellt deshalb nur im Tiefenlauf auf.
+  uiModules: 38,
   promptPlan: 12,
   routingPolicy: 9,
   // Fremdpruefung: Zuweisung (unabhaengige Route), Nachweis im Contract,
@@ -251,7 +255,9 @@ export const EXPECTED = {
 // 10.12.2026, Zwischenberichte: `compression` 16 -> 18 (zwei
 // Substanzpruefungen), nativeSum 2226 -> 2228. `deep` bleibt 84: alle neuen
 // Teile liegen im Gate und verschieben keinen Tiefen-Eintrag.
-export const REGISTRY_MIN = { gate: 23, deep: 84, nativeSum: 2228 }
+// 10.12.2026, Tiefenlauf: `uiModules` 35 -> 38 (drei Bericht-Pruefungen),
+// nativeSum 2228 -> 2231. Gemessen, nicht geschaetzt.
+export const REGISTRY_MIN = { gate: 23, deep: 84, nativeSum: 2231 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
