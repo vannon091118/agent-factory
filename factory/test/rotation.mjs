@@ -93,12 +93,14 @@ const CASES = [
       const { execTool } = await import('../lib/tools.mjs')
       const session = createSession({ name: 'Rotation Hierarchie', project: 'factory' })
       run(`INSERT INTO jobs(id, role, task, state, created_at, session_id) VALUES ('job-rot-parent', 'orchestrator', 'Rotation', 'running', ?, ?)`, new Date().toISOString(), session.id)
-      const args = { role: 'department-manager', task: 'Abteilung Rotation.' }
+      // acceptance ist seit der Dispatch-Haertung Pflicht: ein Kind ohne
+      // pruefbare Abnahme wird abgelehnt, bevor irgendetwas geschrieben wird.
+      const args = { role: 'department-manager', task: 'Abteilung Rotation.', acceptance: 'Die Abteilung liefert einen Contract mit Status complete.' }
       const child = await execTool('dispatch_job', args, { role: 'orchestrator', jobId: 'job-rot-parent', sessionId: session.id })
       const duplicate = await execTool('dispatch_job', args, { role: 'orchestrator', jobId: 'job-rot-parent', sessionId: session.id })
       assert.equal(duplicate.id, child.id, 'Dedupe fehlt')
       assert.equal(get('SELECT parent_id FROM jobs WHERE id = ?', child.id)?.parent_id, 'job-rot-parent')
-      const grandchild = await execTool('dispatch_job', { role: 'team-lead', task: 'Team Rotation.' }, { role: 'department-manager', jobId: child.id, sessionId: session.id })
+      const grandchild = await execTool('dispatch_job', { role: 'team-lead', task: 'Team Rotation.', acceptance: 'Das Team liefert einen Contract mit Status complete.' }, { role: 'department-manager', jobId: child.id, sessionId: session.id })
       assert.ok(grandchild.id.startsWith('job-'), 'zweite Ebene fehlt')
       assert.equal(get('SELECT parent_id FROM jobs WHERE id = ?', grandchild.id)?.parent_id, child.id, 'Großkind hängt nicht am Kind')
       return `child=${child.id.slice(-6)} dedupe=${duplicate.deduped} depth=2`
