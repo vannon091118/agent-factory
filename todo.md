@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **09.12.2026**, Basis **`404044a`** (L4-Rework und Integration), WIP bis
+Stand: **10.12.2026**, Basis **`2699166`** (Merge PR #95), WIP bis
 **`0.0.12`**. Der Doku-Kanon `0.0.10` liegt in diesem Stand; die
 Versionsdetails stehen im [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -16,39 +16,31 @@ Vollbeleg der Offenstands-Prüfung (sechs read-only Slices gegen `e142d54`):
 
 ## P0 — Gate und Integration
 
-- [ ] **Tiefen-Gate (`npm run test:deep`, alle nativen Suiten) auf `main` noch
-  nicht grün.** Am 09.12. behoben: `prompt-plan` (Baseline auf 39 Rollen
-  nachgezogen, 11 Prüfungen grün) und die zwei toten Suiten `ui-drawer` und
-  `ui-errors` (importierten nach der React-Migration gelöschte `drawer.js` und
-  `panels.js`, 18 + 7 Checks kamen nie zur ersten Assertion) sowie
-  `routing-metrics` (prüft jetzt `web/RoutesPanel.jsx` statt der gelöschten
-  `ui/index.html`) und `hooks` (34 Projektrollen mit Vorlage, Legacy-Rollen
-  bewusst ohne). Offen: `responsive` prüft 15 Checks gegen
-  `EXPECTED.responsive = 13`, und ein vollständiger `test:deep`-Lauf mit
-  Chromium und echtem Provider fehlt. Abnahme: `test:deep` Exit 0, Sollwert =
-  echte Zahl.
-- [ ] **Leserecht auf exponierter Bindung.** Zwölf GET-Routen antworten ohne
-  Token mit 200 (`status`, `missions`, `releases`, `patches`, `providers`,
-  `workspaces`, `board`, `routing`, `model-scores`, `capabilities`, `agents`,
-  `runs`); nur `config`, `trace`, `sessions`, `guild`, `identities` prüfen.
-  Abnahme: `auth.read_default` bindet `0.0.0.0`, jede GET-Route ohne Token
-  erwartet 401/403, mit Token nicht.
-- [ ] **`GET /api/missions/<unbekannt>` liefert 500 statt 404.**
-  `missionFromRows(null)` dereferenziert `null` (`reading 'id'`), bevor die
-  Route ihr `not_found` werfen kann. Abnahme: 404 mit `code: not_found`, Test
-  in `mission`.
-- [ ] **`auth.denied_writes_not_persisted`.** Der Test liest `GET /api/sessions`
-  anonym; seit dem Token-Gate kommt 403 zurück, `sessions=0` statt 2. Der Test
-  muss den Token mitgeben, die Aussage bleibt. Abnahme: `auth` 18/18.
-- [ ] **Patch-Crash und Parallelität.** `journal.json` wird nicht atomar
-  geschrieben, `rollbackJournal` nimmt kein Lock und prüft keinen Ist-Hash,
-  Temp-Reste überleben `SIGKILL`, es gibt keinen Zwei-Prozess-Test.
+- [ ] **Tiefen-Gate (`npm run test:deep`) auf `main` nicht gelaufen.** Am 10.12.
+  lief das Gate mit 22 Suiten (567/567, Exit 0); 83 Teile hängen nur im
+  Tiefenlauf. Einzeln gefahren und grün: `agnes-flash` 14/14, `battle-path`
+  17/17, `identities` 36/36, `auth-routes` 18/18, `patch-crash` 5/5, `intake`,
+  `model-pool`. Offen: ein vollständiger Lauf mit Chromium und echtem Provider.
+  Abnahme: `test:deep` Exit 0, Sollwert = echte Zahl.
+- [ ] **`responsive` ist unbewiesen.** Die Suite braucht Chromium; hier startet
+  es nicht (`libglib-2.0.so.0` fehlt, kein root). Der Sollwert steht seit 10.12.
+  auf 8 (gezählte Assertions in der Suite), gemessen ist er nicht. Abnahme: Lauf
+  auf einem Host mit Chromium, Exit 0.
+- [ ] **Arbeitserlaubnis der Persona hat keine Türe.** `canPersonaWork` und
+  `assertPersonaCanWork` (`identities.mjs:497-509`) sind der vorgesehene
+  Prüfpfad; außerhalb von `identities.mjs` ruft sie niemand. Ein Job ohne
+  Erlaubnis fällt heute nicht auf, weil kein Pfad Personas für Arbeit auswählt.
+  Abnahme: die Zuweisung ruft `assertPersonaCanWork`, ein Test weist einen Job
+  ohne Erlaubnis ab.
+- [ ] **Patch-Crash und Parallelität (Rest).** `patch-crash` 5/5 deckt SIGKILL
+  zwischen zwei Writes, fremde Änderung und unlesbares Journal. Offen: zwei
+  echte `apply`-Prozesse auf demselben Root (genau ein `applied`, ein
+  `patch_locked`), Lock und Ist-Hash in `rollbackJournal`, keine Temp-Reste.
+  Nicht in diesem Turn geprüft, deshalb weiter offen.
 - [ ] **S3-Vorbedingungen.** Keyless-Health fehlt (0 Treffer `health`/`probe`),
   keylose Provider zählen einen synthetischen Leer-Key als Slot
   (`providers.mjs:247`), `rebuildModelScores` läuft nur im Test, Recovery
   schreibt keinen Score. Erst diese drei, dann S3.
-- [ ] **`safeEnv` bleibt Blacklist** (`factory-tool.mjs:122-131`):
-  `DATABASE_URL`, `FACTORY_*` und Proxy-Variablen erben in den Kindprozess.
 - [ ] **Skill-Injektion, Budget, Veto.** A2 (Injekt wird hinten angehängt und
   zuerst gekürzt), A3 (Prompt-Budget default 0), A6 (`verdict:block` stoppt
   nichts) sind offen; A1/A5 (Wirkungsnachweis) fehlen weiter.
@@ -198,6 +190,23 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
   `0.2.0` ist eine Angleichung an die dokumentierte Versionslinie, keine
   veröffentlichte Version. Wer `0.2.0` erwartet hat, findet sie nirgends im
   Changelog — das ist Absicht, aber es ist eine sichtbare Änderung.
+
+## Branches ohne PR (Stand 10.12.2026)
+
+Fünf Remote-Branches, alle auf einem Stand **vor** dem Merge (`4776aa5` bzw.
+`edad0dce`), keiner mit offenem PR. Inhalt, Basis und Einordnung:
+[`docs/audits/status/2026-12-10-merge-pruefung.md`](docs/audits/status/2026-12-10-merge-pruefung.md).
+
+- [ ] `cleanup/nullrisiko` und `cut/monolithen` in **eine** Branch „struktur“
+  zusammenführen: beide verhaltensneutral, gleiche Basis, gleiche Abnahme
+  (Gate grün, Exporte unverändert).
+- [ ] `e2e/preview-first` rebasen und zuerst stellen: ein Chromium-Einstieg
+  statt sieben, mit `proveTarget` vor dem ersten Klick. Kollidiert mit
+  `factory/test/suites.mjs` (Registry-Sollwerte zusammenführen).
+- [ ] `experiment/rpm-baseline` verwerfen; die Messung als Beleg in den
+  RPM-Punkt übernehmen, die CSV getrennt und neu erzeugen.
+- [ ] `lebendig/leitstand` als Produkt-Feature auf `main` rebasen und reviewen;
+  enthält den `progression.level_up`-Pfad, den die UI schon erwartet.
 
 ## Arbeitsregeln für diesen Stand
 

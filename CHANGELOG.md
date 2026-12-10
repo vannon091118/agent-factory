@@ -22,6 +22,47 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 **Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
+## 0.0.12f — 2026-12-10 — Merge-Prüfung: drei Waisen ins Gate, Baseline ehrlich
+
+**Der Anlass**
+
+PR #95 kam extern gemergt auf `main` (`2699166`). Ein unabhängiger Lauf gegen
+genau diesen Stand fand drei Suiten, die nie im Gate hingen, und einen
+Prompt-Baseline-Hash, der schon vor dem Merge nicht zum 39-Rollen-Stand passte.
+
+**Was jetzt im Baum liegt**
+
+- `prompt-plan` steht auf dem gemessenen Hash `7a6c4bd5…`. Der alte Wert
+  `e9efe9b7…` war nie der Hash des 39-Rollen-Stands: derselbe Baum liefert auf
+  `0bc8858` (vor dem Merge) und auf `2699166` denselben Ist-Hash. Die Mechanik
+  (`planned.text === legacyPrompt`) war in beiden Läufen für alle 39 Rollen grün.
+- `authReadDefault` (9 Prüfungen), `safeEnv` (11) und `promptPlan` (12) sind
+  Gate-Suiten. Die ersten zwei standen in keiner Registry, die dritte nur im
+  Tiefenlauf. Deshalb konnte ein falscher Hash monatelang grün aussehen.
+- `EXPECTED.responsive` von 9 auf 8: die Suite schreibt acht `ok()`-Zeilen; die
+  9 stammte aus der entfernten Klassiker-Fassung.
+- Registry auf Ist: 22 Gate-Suiten, 83 Tiefen-Teile, 2106 native Checks. `deep`
+  sinkt, weil `verify.mjs` die Nicht-Gate-Teile zählt und drei Suiten ins Gate
+  wechseln; kein Teil ist verschwunden.
+
+**Geprüft**
+
+- `npm test` Exit 0, 567/567, `npm run test:docs` Exit 0.
+- `prompt-plan` Exit 0 (11 Prüfungen), `auth-read-default` Exit 0 (44
+  GET-Routen, 2 Ausnahmen), `safe-env` Exit 0 (11), `agnes-flash` 14/14,
+  `battle-path` 17/17, `identities` 36/36, `auth-routes` 18/18,
+  `patch-crash` 5/5, `intake` und `model-pool` grün.
+- `GET /api/missions/unbekannt`, `/api/catalogs/unbekannt` und
+  `/api/jobs/unbekannt` antworten 404 mit `code: not_found`.
+- `responsive-ui` **nicht gelaufen**: Chromium startet hier nicht
+  (`libglib-2.0.so.0` fehlt, kein root). Sollwert 8 ist gezählt, nicht gemessen.
+
+**Offen**
+
+- Keine Zuweisung ruft `assertPersonaCanWork`; die Arbeitserlaubnis der Persona
+  ist Datenmodell ohne Türe (siehe `todo.md`).
+- Ein voller `test:deep`-Lauf fehlt weiter.
+
 ## 0.0.12e — 2026-12-09 — Jenova steht in derselben Werkstatt
 
 **Der Anlass**
@@ -190,82 +231,3 @@ jeden Agenten, ein manueller Ton-Regler und Fließtext, der zu technisch wirkte.
   Zwischenberichts aus `compressionReport`.
 - `npm run build:ui`: grün, 680,06 kB.
 - `npm test`: 414/414, `npm run test:docs` grün.
-
-## 0.0.11 — 2026-12-09 — GitHub-Branches, PRs und optionale Git-QA; Kontextkompression
-
-**Der Anlass**
-
-GitHub war ein Verbindungsdialog mit Worktrees, aber ohne Branch-Wahrheit:
-keine Ahead/Behind-Zahlen, keine PR-Übersicht und keine sichere Antwort auf
-"welche Branch darf zuerst?" Die OAuth-App fehlte zusätzlich, obwohl `gh` lokal
-längst angemeldet war. Parallel wuchs der Kontext jedes Jobs, ohne dass eine
-Verdichtung nachvollziehbar gespeichert wurde.
-
-**Was gebaut ist**
-
-- **gh-Import:** `POST /api/github/connect/gh` übernimmt die lokale
-  `gh auth token`-Sitzung serverseitig. Der Token bleibt in SQLite; die UI sieht
-  nur Login und Status. OAuth bleibt der zweite Weg.
-- **Branch- und Diff-Übersicht:** `GET /api/github/repos/:id/overview` liest
-  lokale und `origin`-Branches, ahead/behind, Dateien, Löschungen, letzten
-  Commit und offene PRs. `POST .../sync` ist der einzige schreibende
-  Remote-Aufruf. `POST .../pulls` öffnet einen PR; Merge und Branch-Löschung
-  sind nicht Teil des Konnektors.
-- **GitHub-Drawer als Arbeitsblatt:** Kontozeile mit OAuth- und gh-Status,
-  automatisch geladene Branch-Tabelle mit ahead/behind, Risiko und PR,
-  offene PRs mit Titel und Zielbranch, Worktrees/Vertrauen in einem
-  eingeklappten Bereich, QA-Plan mit sichtbarem Modellverdikt. PR-Titel
-  kommen aus einem Inline-Formular statt aus `window.prompt`.
-- **Optionale Git-QA:** `factory/lib/github/integration.mjs` plant höchstens
-  drei Branches pro Welle, prüft Konflikte mit `git merge-tree` und arbeitet
-  nur in Wegwerf-Worktrees. Ohne `factory_trusted=1` bleibt es beim Plan. Mit
-  Opt-in entsteht nur `factory/integration/<branch>` plus PR; `main` wird nie
-  gemerged, fremde Branches nie force-gepusht. Vor Stufe 3 prüft ein Modell
-  den Plan; fehlende Route oder ungültiges JSON gelten als Ablehnung. Stufe
-  4/5 und ein Konflikt erzeugen eine Team-Eskalation, keine geratene Auflösung.
-  Eine Dateilöschung allein blockiert nicht, weil `main` unangetastet bleibt.
-- **Vier Git-QA-Agenten:** `git-scout`, `git-rebaser`, `git-conflict-thinker`
-  und `git-integrator` haben stabile Keys, eigene Rollenprompts, ein
-  gemeinsames Git-QA-Skillset und Porträts aus dem bestehenden Cast.
-- **Legacy-Team als Runtime-Identität:** Shinon, Vannon, Lhytaria, Lillith und
-  Jenova sind fünf echte Agentenzeilen mit stabilem `agent_key` und
-  `team = 'legacy'` statt reiner UI-Rollen. Ein Modellwechsel hängt nur die
-  Ausführungsbindung um; Spawn und Retirement sind gesperrt. Systemjobs tragen
-  `target_agent_key` und `job_kind = 'legacy_system'`; ein Projektjob kann
-  keinen Legacy-Agenten greifen, und die HTTP-Tür lehnt solche Jobs ab.
-- **Warmstart im Ranking:** Ein neues Modell desselben Providers erbt den
-  gemessenen Vektor seines Scopes statt bei 0,5 zu beginnen; die eigene
-  Exploration sinkt auf 0,02. Das ersetzt keine Messung, verhindert aber, dass
-  vorhandene Erfahrung bei jedem Modellwechsel wegfällt.
-- **LLM-Call-Audit:** `factory/tools/llm-call-audit.mjs` liest die Live-DB
-  read-only und schreibt `artifacts/llm-call-audit.json` sowie `.md` mit
-  Provider-/Modellverteilung, fehlenden Usage-Daten, leeren Contracts und
-  Routing-Ausfällen. Der Audit ist Diagnose, keine zweite Wahrheit.
-- **Kontextkompression:** Sessions haben einen harten 0/1-Schalter. Der
-  Agenten-Level verdichtet vor einem Modellwechsel nach API-Fehler, der
-  Turn-Level vor einer Orchestrationsrunde, der Session-Level erzeugt einen
-  wachsenden HTML-Projektbericht. Jede Verdichtung wird mit Level, Methode,
-  Budget, Vorher/Nachher, Ergebnis und Job in `context_compressions` gebucht;
-  Löschen der Session löscht ihre Verdichtungen und Berichte mit.
-
-**Geprüft**
-
-- `factory/test/github-connector.mjs`: 44/44 (OAuth, gh-Status,
-  Branch-Übersicht, Konflikt, PR-Request, Trust-Gate, Planwellen,
-  Modellprüfung vor Stufe 3 und ein State-Guard gegen den zweiten Push).
-- `factory/test/intake.mjs`: 95/95 (Vorfilter, Runtime-Git, Chat-Guard,
-  HTTP-Pfad).
-- `factory/test/context-compression.mjs`: 14/14 (0/1-Schalter, Buchhaltung,
-  Bericht, Session-Löschung).
-- `factory/test/legacy-team.mjs`: 18/18 (stabile Legacy- und
-  Git-QA-Agenten, Modellwechsel, Jobbindung, Sperren).
-- `factory/test/routing-policy.mjs`: Warmstart-Prior geprüft.
-- `factory/test/docs-architektur.mjs`, `docs-kanon.mjs` und `docs-metrics.mjs`
-  grün.
-- Registry-Floor auf Ist: 14 Gate-Suiten, 86 Tiefen-Teile, 1936 Checks. Die
-  Summe wird auf Gleichheit geprueft; eine gestrichene Suite oder ein gesenkter
-  Sollwert wird rot.
-- `npm run build:ui`, `test:l4`, `test:guild`, `test:identities` grün.
-- **Nicht gebaut:** automatischer Merge, Force-Push auf Hauptbranches und
-  Branch-Löschung. Der Plan, die Modellprüfung und die PR-Erzeugung sind
-  vorhanden; die letzte Entscheidung bleibt beim Menschen.
