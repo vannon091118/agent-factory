@@ -8,16 +8,24 @@ import net from 'node:net'
 import http from 'node:http'
 import { spawn, execFile } from 'node:child_process'
 import { promisify } from 'node:util'
+import { mkdtempSync } from 'node:fs'
 import { rm, mkdir, writeFile, access } from 'node:fs/promises'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const execFileAsync = promisify(execFile)
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.github-connector')
-// Eigene DB, bevor irgendein lib-Modul sie oeffnet.
-const UNIT_DB = path.join(os.tmpdir(), `github-connector-${process.pid}.db`)
+// Eigene DB in einem eigenen Prozessordner, bevor irgendein lib-Modul sie
+// oeffnet. Vorher lag die DB direkt in `os.tmpdir()`, und `FACTORY_DATA_DIR`
+// war damit das geteilte `/tmp`. Der Konnektor legt seine QA-Worktrees unter
+// `<DATA_DIR>/github/qa/...` ab; wo `/tmp/github` einem anderen Benutzer
+// gehoert, scheitert dann jeder Worktree mit EACCES und der Tiefenlauf ist rot,
+// ohne dass am Code etwas falsch waere. Ein Ordner je Prozess nimmt dem Lauf
+// diese Abhaengigkeit — zwei Laeufe auf einem Host stoeren sich nicht mehr.
+const UNIT_DIR = mkdtempSync(path.join(os.tmpdir(), 'factory-github-connector-'))
+const UNIT_DB = path.join(UNIT_DIR, 'unit.db')
 process.env.FACTORY_DB = UNIT_DB
-process.env.FACTORY_DATA_DIR = path.dirname(UNIT_DB)
+process.env.FACTORY_DATA_DIR = UNIT_DIR
 
 let failed = 0
 const ok = (name, condition, detail = '') => {
@@ -576,9 +584,8 @@ try {
   mockDaemon.kill()
 }
 
-for (const suffix of ['', '-wal', '-shm']) {
-  await rm(`${UNIT_DB}${suffix}`, { force: true }).catch(() => {})
-}
+// DB, WAL und der QA-Ordner des Konnektors liegen im eigenen Prozessordner.
+await rm(UNIT_DIR, { recursive: true, force: true }).catch(() => {})
 // Klone, Bare-Repo und Daemon-DB sind Wegwerfmaterial; der Test hinterlaesst
 // keinen Workspace im Baum.
 await rm(TMP, { recursive: true, force: true }).catch(() => {})
