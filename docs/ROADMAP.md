@@ -32,17 +32,31 @@ ihre Abnahme läuft — nicht, wenn der Text geschrieben ist.
 
 | Etappe | Inhalt | Abnahme |
 |---|---|---|
-| **E0 · Doku-Kanon** | README als Einstieg, Systembeschreibung, Roadmap, Todo/Changelog getrennt, Architektur zuletzt | `npm run test:docs` grün; `todo.md` ohne Haken; Changelog ≤ 300 Zeilen |
-| **E1 · Tiefen-Gate grün** | `prompt-plan`, `ui-drawer`, `ui-errors`, `routing-metrics`, `hooks`, `auth` und den `responsive`-Sollwert reparieren; Registry-Floor = Ist | `npm run test:deep` Exit 0; Floor = Ist |
+| **E0 · Doku-Kanon** *(erledigt 10.12.2026)* | README als Einstieg, Systembeschreibung, Roadmap, Todo/Changelog getrennt, Architektur zuletzt | `npm run test:docs` grün; `todo.md` ohne Haken; Changelog ≤ 300 Zeilen |
+| **E1 · Tiefen-Gate grün** | `prompt.baseline_sha256` nachziehen; Umgebungsfälle als `SKIP` statt `FAIL` melden; Provider-, `gh`- und Chromium-Lauf nachholen; Registry-Floor = Ist | `npm run test:deep` Exit 0; Floor = Ist |
 | **E2 · Crash- und Parallelfestigkeit** | atomares Journal, Lock und Ist-Hash beim Rollback, Zwei-Prozess-Test | reproduzierbarer Kill-/Parallelfall ohne Restzustand |
 | **E3 · Pools und Vektoren** | benannte Pools mit eigenem Gewicht je `(Pool, Modell)`, Embedding-Pipeline, Vektorsuche, Rerank | deterministischer Zwei-Pool-Test; Suche mit belegtem Recall |
 | **E4 · Kalibrierung** | Gewichte und Reasoning-Stufen gegen echte Provider-Läufe kalibrieren | Messung mit Stichprobe und ausgewiesenem Konfidenzintervall |
 | **E5 · Arbeitsstände** | persistente Projektion für Arbeitsstände, adaptive Kompression | Wiederherstellungsprobe nach Neustart |
 
-E0 ist der aktuelle Anker. E1 ist der nächste Schritt, weil ein rotes
-Tiefen-Gate jede weitere Etappe zu einer Behauptung macht. Docker ist eine
-optionale Betriebsart: kein Gate und keine Etappen-Abnahme verlangt einen
-Containerlauf.
+E1 ist der aktuelle Anker, weil ein rotes Tiefen-Gate jede weitere Etappe zu
+einer Behauptung macht. Docker ist eine optionale Betriebsart: kein Gate und
+keine Etappen-Abnahme verlangt einen Containerlauf.
+
+### Ist-Stand am 10.12.2026
+
+Gemessen, nicht behauptet:
+
+- `npm test` — Exit 0, 548 von 548 Prüfungen grün, `time=31.6s`. Das schnelle
+  Gate steht.
+- `npm run test:docs` — Exit 0 (142 Module, 26 UI-Module, 8 Einstiege, 57
+  Anker, Doku-Kanon grün). E0 ist damit abgenommen.
+- `npm run test:deep` — Exit 1: 2053 erwartet, 1971 grün, 20 rot, 62 nicht
+  gelaufen. Ein Fehler ist ein Befund im Code (`prompt.baseline_sha256`, 39
+  Rollen gegen eine Baseline aus 28), die übrigen sind Umgebungslücken: kein
+  Provider, kein `gh`, kein Chromium. Die Namen stehen in [`todo.md`](../todo.md).
+- Etappen E2 bis E5 sind unverändert offen. Keine von ihnen ist mit diesem
+  Stand begonnen.
 
 ## Scope
 
@@ -110,6 +124,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.13b` | Doku-Schnitt | Eine Wahrheit je Thema: Exit-Codes vollständig, gelöschte Module aus der Prosa, falsche npm-Skripte und Dateien korrigiert, `todo.md` nur mit Belegen, Lockfile auf `0.0.13` |
 | `0.0.13` | Integration Phase 1 | Battle-Route und Stage-Zustand, Forum-Chronik (ein Schreiber, `event_seq`/`fact_key` unique), eine Cast-Quelle mit abgeleitetem Alias, Optik-Phase 1, 24 Exporte Deadcode entfernt, ein Browser-Helfer mit Zielbeweis; Zaehlwerke am Integrationsstand gemessen (141 Module, 2081 Checks); Zeitgrenze auf 240 s |
 | `0.0.12g` | Forum-Chronik | Ereignis zu Post in der Stimme der Figur; ein Schreiber in `lib/forum/scribe.mjs`, Bauformen in `lib/forum/voice.mjs`; Handler-Liste je Ereignistyp in der Outbox; `progression.level_up` als echter Schreiber; `GET /api/forum`; Suite `forum` 13/13 |
 | `0.0.12e` | Jenova in der Werkstatt | Hintergrund in `build-jenova.py` auf denselben warmen Verlauf wie der Cast gezogen; Freisteller byte-identisch, Kopfachse und Kopfdrittelbreite unverändert; zwei Läufe erzeugen dieselben neun Dateien; Banner bricht bei fehlender Schrift ab |
@@ -124,7 +139,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12g`, `0.0.13`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12g`, `0.0.13`, `0.0.13b`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt

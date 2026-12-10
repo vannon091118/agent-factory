@@ -22,8 +22,7 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → README.md → docs/SYSTEMBESCH
 | [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Anker, Zahlen) |
 | [`MILESTONES.md`](../MILESTONES.md) | Tiefenarchiv vor dem Changelog | eingefroren, nur Nachtrag | kein Gate, nur verlinkt |
 | [`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv) | datierte Kennzahlen | Pre-Commit-Sync | `metrics:sync` schreibt; `docs-kanon.mjs` prüft die Tabellenstruktur |
-| [`docs/audits/**`](audits/) | Phasen-Audits: Beleg, keine Pflichtwahrheit | am Ende jeder Phase | kein Gate; offene Arbeit gehört nach `todo.md` |
-| [`docs/audits/ui/03-posts-aus-ereignissen.md`](audits/ui/03-posts-aus-ereignissen.md) | Richtung für Phase 2: welche echten Ereignisse einen Agenten-Post tragen | bei Änderung der Post-Quelle | kein Gate; Belege sind `events.type` und `receipts` |
+| [`docs/audits/**`](audits/) | Phasen-Audits: Beleg mit Datum, keine Pflichtwahrheit | eingefroren, nur Nachtrag oder Markierung „historisch“ | kein Gate; offene Arbeit gehört nach `todo.md` |
 | [`docs/banners/README.md`](banners/README.md) | Rezept der Raster-Grafiken im README | bei jeder neuen oder ersetzten Grafik | `docs/banners/build.mjs` (Format, Maße, README-Verweise) |
 
 ## Regeln
@@ -55,3 +54,14 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → README.md → docs/SYSTEMBESCH
    angefasst.
 8. **Keine erfundene Doku.** Ein Abschnitt ohne prüfbaren Bezug ist Prosa. Wo
    eine Zahl behauptet wird, steht sie in der CSV oder in einem Gate.
+9. **Ein Audit ist ein Beleg, keine Wahrheit.** Eine Aussage aus
+   `docs/audits/**` gilt für den Tag, an dem sie gemessen wurde. Sobald sie in
+   Changelog oder `todo.md` steht, ist die Audit-Datei historisch; niemand
+   pflegt sie nach. Ausnahme sind die Messquellen, die ein Gate liest:
+   `docs/audits/testkette/metrics.json`, `runner-messung.md` und die beiden
+   `merge-verify`-Dateien. Sie bleiben liegen, bis das Gate eine neue Quelle
+   bekommt.
+10. **Zahlen haben einen Besitzer.** Testsummen gehören in den Messblock,
+   Struktur- und Größenzahlen in die CSV, Abnahmeschwellen in
+   `factory/test/suites.mjs`. Ein Dokument, das eine dieser Zahlen selbst
+   führt, ist die zweite Wahrheit — und wird auf einen Verweis gekürzt.

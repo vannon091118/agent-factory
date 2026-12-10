@@ -21,12 +21,95 @@ GitHub-/Kontext-Schnitt (`0.0.11`) dann `0.0.10l`, mit den Werkberichten
 (`0.0.12`) dann `0.0.10m`, mit der Bühne (`0.0.12b`) dann `0.0.10n`, mit dem
 Jenova-Cast (`0.0.12c`) dann `0.0.10o`, mit der Werkstatt-Palette (`0.0.12e`) schließlich
 `0.0.10p`. Mit der Integration Phase 1 (`0.0.13`) ist dann `0.0.11`
-hierher gewandert, weil der neue Eintrag den Changelog über 300 Zeilen
-gehoben hätte. Die Einträge sind unverändert übernommen.
+hierher gewandert, mit dem Doku-Schnitt (`0.0.13b`) schließlich `0.0.12`, weil
+der neue Eintrag den Changelog wieder über 300 Zeilen gehoben hätte. Die
+Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.12g — 2026-12-10 — Forum-Chronik: Ereignis zu Post
+
+**Der Anlass**
+
+Das Forum im Leitstand hatte Verbindungen und Sprechblasen, aber keinen Satz,
+der aus einem echten Abschluss entstand. Ein Text ohne Ereignis wäre erfunden —
+also gibt es keinen.
+
+**Was jetzt im Baum liegt**
+
+- `lib/forum/scribe.mjs` ist der einzige Schreiber von `forum_posts` und der
+  Lesepfad `forumChronology` (`GET /api/forum`, neueste zuerst, Cursor `at|id`,
+  Standard 30, Deckel 100).
+- `lib/forum/voice.mjs` baut den Text deterministisch aus den Fakten: je Art
+  und Tonlage eine Bauform, kein Zufallspool.
+- Die Outbox haelt je Ereignistyp eine Handler-Liste; `job.end` weckt den
+  Parent und schreibt zugleich den Post. Dazu `mission.blocked`,
+  `mission.falsification_block`, `relation.evidence` und `agent.spawn`.
+- `progression.level_up` ist ein echter Ereignisschreiber an der XP-Buchung
+  geworden (`evt:progression.level_up:<agent>:<level>`, Zeit der Ledger-Zeile).
+- `event_seq` und `fact_key` sind unique: ein Ereignis und ein Fakt ergeben
+  hoechstens einen Post. Battle, pensionierter Agent, Board-Ping,
+  Skill-Outjob und Team-Meeting bleiben stumm, ebenso Jobs ohne Figur.
+
+Gemessen am 2026-12-10: `npm test` 532/532 in 89,0 s (native_expected 532),
+`npm run test:docs` gruen, `node factory/test/forum-posts.mjs` 13/13.
+
+## 0.0.12 — 2026-12-09 — Werk- und Zwischenberichte; fünf Rollenprofile
+
+**Der Anlass**
+
+Ein Job endete mit Status und Ergebnis, aber ohne lesbaren Abschluss im Büro.
+Die vorhandene Oberfläche zeigte Daten, keine Haltung: derselbe Bericht für
+jeden Agenten, ein manueller Ton-Regler und Fließtext, der zu technisch wirkte.
+
+**Was gebaut ist**
+
+- **Zwischenbericht an jeder Kompression:** `compression.applied` öffnet den
+  Bericht. `factory/ui/job-report.js` baut ihn deterministisch aus
+  `context_compressions.detail.digest`, Evidenz, Grenzen und Laufzeit; kein
+  zweiter LLM-Aufruf. Das Popup zeigt Ebene, Methode, Byte-Bilanz und den
+  Digest mit erhaltenen Zeilen. `job.end` öffnet keinen Bericht automatisch;
+  der Abschluss bleibt über das Job-Drawer und das Archiv abrufbar.
+- **Fünf Rollenprofile statt eines Reglers:** Shinon (`orchestrator`) ordnet
+  als Lageplan, Vannon (`main`) prüft und liefert als Werkbank, Lhytaria
+  (`editor`) schneidet und liest als Uhrwerk nach, Lillith (`evil-twin`)
+  zweifelt als rote Revision, Jenova (`crosscheck`) prüft als Prüfblatt. Jedes
+  Profil nennt Rolle, Blick, Ausgabe und Sätze, die es nicht sagt; Porträts
+  kommen aus dem Kern-Cast. Layout, Papier, Reihenfolge und Schwerpunkt sind
+  unterschiedlich; die Stimme ist fest, Struktur, Klang und Notiz bleiben
+  wählbar. Fließtext nutzt Serif oder Sans, kein Mono.
+- **Queue und Büro-Ablage:** Gleichzeitige Zwischenberichte warten in einer
+  Queue. Nur frische SSE-Ereignisse öffnen automatisch; Replay öffnet nichts.
+  Berichte liegen lokal unter `factory.jobReports.v1` und bleiben als
+  Shelf-Karten im Büro abrufbar. Alte Einträge bleiben lesbar.
+- **Schlüssel und Routing:** Der separate Schlüssel-Tab ist entfallen. Die
+  Schlüsselverwaltung liegt im Drawer „Modelle & Schlüssel“, der Strom zeigt
+  Key-Miniaturen, und die Routing-Bühne öffnet beim Hover die Key-Vorschau.
+  Taste `5` wechselt auf die Routing-Bühne; der ungenutzte `RoutesPanel` ist aus
+  der Navigation entfernt.
+- **Key-Ablehnung statt Warteschleife:** Ein 401 oder 403 parkt den Schlüssel
+  mit dem Providertext. Der nächste Aufruf nennt den Grund statt `HTTP 401`;
+  erst `reloadKeys()` gibt ihn wieder frei. Die Routing-Strategie kommt aus dem
+  Overlay, damit Anzeige und Router denselben Wert lesen.
+- **Latenz-Audit:** `factory/tools/latency-audit.mjs` liest die Live-DB
+  read-only und schreibt `artifacts/latency-audit.json` sowie `.md` mit
+  Provider-Mittelwerten, Ausreißern und verschwendeten Calls.
+- **Abnahme durch die Kette:** `acceptance` ist jetzt Pflicht im Dispatch und
+  im Werkzeugschema. Der Worker-Prompt zeigt den Wert, der Plan-Schritt hat
+  Vorrang vor der Mission, und der tote Gate-Check in `job-queue.mjs` feuert
+  auch ohne Missions-Abnahme. Ein gekürzter Auftrag nennt die Kürzung.
+
+**Geprüft**
+
+- `node factory/test/ui-modules.mjs`: 35/35, darunter fünf kanonische
+  Rollenprofile, der Zwischenbericht bei jeder Kompression und ein eigener
+  Typografie-Check (kein Mono im Bericht).
+- `node factory/test/context-compression.mjs`: 16/16, darunter die Form des
+  Zwischenberichts aus `compressionReport`.
+- `npm run build:ui`: grün, 680,06 kB.
+- `npm test`: 414/414, `npm run test:docs` grün.
 
 ## 0.0.11 — 2026-12-09 — GitHub-Branches, PRs und optionale Git-QA; Kontextkompression
 
