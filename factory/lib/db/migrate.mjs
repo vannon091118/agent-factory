@@ -10,6 +10,29 @@ function ensureColumn(table, definition) {
   const column = definition.split(' ')[0]
   if (!hasColumn(table, column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`)
 }
+// Der Rechte-Preflight eines Laufs. Bestands-Missionen haben keinen; der
+// Prompt bleibt dann wie vorher, statt eine Erlaubnis zu erfinden.
+ensureColumn('missions', "rights TEXT NOT NULL DEFAULT ''")
+// Rechte-Ablage: auch fuer Bestands-Datenbanken, deren Schema aelter ist als
+// diese Tabelle. Idempotent wie alle Migrationen hier.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS mission_rights (
+    id TEXT PRIMARY KEY,
+    mission_id TEXT,
+    session_id TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    paths TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'preflight',
+    reason TEXT NOT NULL DEFAULT '',
+    decided_by TEXT,
+    decided_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS mission_rights_mission ON mission_rights(mission_id, status);
+  CREATE INDEX IF NOT EXISTS mission_rights_session ON mission_rights(session_id, status);
+`)
 ensureColumn('jobs', 'result_preview TEXT')
 ensureColumn('jobs', 'provider TEXT')
 ensureColumn('jobs', 'approvals TEXT NOT NULL DEFAULT \'[]\'')

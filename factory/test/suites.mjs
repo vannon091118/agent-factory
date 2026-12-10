@@ -59,6 +59,9 @@ export const EXPECTED = {
   sessions: 16,
   idleChannel: 44,
   mission: 52,
+  // Rechte-Preflight vor Stufe 1: Ableitung je Werkzeug und Pfadbereich,
+  // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
+  preflight: 43,
   jobContract: 22,
   outbox: 15,
   transitions: 15,
@@ -257,7 +260,11 @@ export const EXPECTED = {
 // Teile liegen im Gate und verschieben keinen Tiefen-Eintrag.
 // 10.12.2026, Tiefenlauf: `uiModules` 35 -> 38 (drei Bericht-Pruefungen),
 // nativeSum 2228 -> 2231. Gemessen, nicht geschaetzt.
-export const REGISTRY_MIN = { gate: 23, deep: 84, nativeSum: 2231 }
+// 10.12.2026, Rechte-Preflight (#107): die Suite `preflight` (43 PASS-Zeilen:
+// 42 Pruefungen plus Fusszeile) war gebaut, aber nicht registriert. Sie laeuft
+// im Gate, deshalb Gate 23 -> 24 und nativeSum 2231 -> 2274. `deep` bleibt 84:
+// kein neuer Tiefen-Eintrag.
+export const REGISTRY_MIN = { gate: 24, deep: 84, nativeSum: 2274 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -554,6 +561,12 @@ export const NATIVE_SUITES = [
   // im Contract, Ein-Anbieter-Fall als Vermerk. Gate, weil die Regel sonst nur
   // in einem npm-Skript lebte. Kein Netz, eigener Temp-Baum.
   { key: 'reviewIndependence', script: 'review-independence.mjs', expected: EXPECTED.reviewIndependence, timeoutMs: 60000, gate: true },
+  // Rechte-Preflight: Rechte sind ein Fakt des Auftrags, keine Verhandlung.
+  // 43 PASS-Zeilen: 42 Pruefungen plus die Fusszeile der Suite in eigener
+  // Temp-DB, kein Netz. Der Vorher/Nachher-Vergleich (`preflight-compare.mjs`)
+  // bleibt ein Nachweis-Werkzeug und keine Suite, weil er Prompt und Ablauf
+  // vergleicht und nichts am Lauf behauptet.
+  { key: 'preflight', script: 'preflight.mjs', expected: EXPECTED.preflight, timeoutMs: 60000, gate: true },
   // Matrix: derselbe Fall durch alle Schichten (Policy, DB, Router).
   { key: 'routingMatrix', script: 'routing-matrix.mjs', expected: EXPECTED.routingMatrix, timeoutMs: 60000, estMs: 47 },
   // Persistenz der Router-Entscheidung, inklusive Fallback-Spur.

@@ -5,6 +5,7 @@ import { all } from '../db.mjs'
 import { shapeGuide } from '../intake/classify.mjs'
 import { splitMechanical } from '../atomizer.mjs'
 import { BATTLE_STAGE } from './battle.mjs'
+import { preflightBlock } from './preflight.mjs'
 
 export { BATTLE_STAGE } from './battle.mjs'
 
@@ -112,11 +113,16 @@ export function promptFor(mission, index, previous = [], step = null) {
     'Der Atomizer darf nur mit Budget semantisch ergänzen. Ohne Budget bleibt die Zerlegung offen.',
     '',
   ]
+  // Rechte stehen als Zustand direkt nach dem Ziel: bevor der Agent ueber
+  // Aufgaben nachdenkt, weiss er, womit er arbeiten darf. Fehlt der Preflight
+  // (Altbestand), bleibt der Prompt wie vorher — keine erfundene Erlaubnis.
+  const rights = preflightBlock(mission.rights)
   return [
     `AUTONOME MISSION ${mission.id} · STUFE ${index + 1}/${MISSION_STAGES.length}: ${stage.title}`,
     '',
     `CEO-ZIEL: ${mission.goal}`,
     `ARBEITSFORM: ${shape} — ${shapeGuide(shape)}`,
+    ...(rights ? ['', rights] : []),
     '',
     ...(mission.scope ? [`SCOPE (Revision ${mission.revision || 1}): ${mission.scope}`] : []),
     ...(step?.title ? [`PLAN-SCHRITT: ${step.title}`] : []),

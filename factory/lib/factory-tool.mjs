@@ -7,6 +7,7 @@ import { getWorkspace } from './workspaces.mjs'
 import { assertSessionActive } from './session-repo.mjs'
 import { gitPublishVerb } from './hooks.mjs'
 import { trace } from './trace.mjs'
+import { matchIntent } from './chat/intent.mjs'
 
 export const FACTORY_ACTIONS = new Set([
   'workspace', 'permissions', 'request_permission', 'run_command',
@@ -110,6 +111,65 @@ export function decidePermission(id, { decision = '', scope = 'once' } = {}) {
     grant = listGrants({ sessionId: request.session_id }).find((entry) => entry.id === grantId) || null
   }
   return { request: view({ ...request, status: allow ? 'allowed' : 'denied', decision: allow ? grantScope : 'deny', decided_at: at }), grant }
+}
+
+// Muster der Terminalfreigabe. Sie stehen hier, weil hier die Freigabe
+// erteilt wird; der Chat entscheidet damit dieselbe Frage wie das Fenster.
+// "immer" ist eine Dauerfreigabe und wird ausdruecklich verlangt.
+export const PERMISSION_CHAT_PATTERNS = Object.freeze({
+  // "nicht" allein ist kein Nein: "nicht jetzt" ist ein Aufschub. Ein Nein
+  // braucht das Wort oder eine eindeutige Formulierung.
+  deny: /\b(nein|nicht erlaubt|nicht freigeben|abgelehnt|verweigert|verboten|stopp|abbrechen)\b/,
+  defer: /\b(spaeter|nachher|warte|moment|nicht jetzt)\b/,
+  approve: /\b(ja|ok|erlaubt|erlaube|freigabe|freigegeben|genehmigt|darfst|darf|einmalig)\b/,
+  start: /\b(mach|los|weiter|ausfuehren|fuehr aus|leg los)\b/,
+  always: /\b(immer|dauerhaft|ab jetzt|jedes mal|generell)\b/,
+})
+
+export function permissionIntentFromChat(text) {
+  return matchIntent(text, PERMISSION_CHAT_PATTERNS)
+}
+
+/**
+ * Chat-Entscheidung einer Terminalfreigabe. Ohne eindeutige Adresse entscheidet
+ * die Runtime nichts: "ja" auf zwei offene Fragen ist keine Antwort.
+ */
+export function decidePermissionFromChat({ sessionId, text, requestId = null } = {}) {
+  const intent = permissionIntentFromChat(text)
+  if (!intent.kind) return null
+  const pending = listPermissions({ sessionId, status: 'pending' })
+  if (!pending.length) return null
+  const target = requestId
+    ? pending.find((entry) => entry.id === requestId) || null
+    : pending.length === 1 ? pending[0] : null
+  if (!target) {
+    return {
+      kind: intent.kind,
+      requestId: null,
+      reply: `Es sind ${pending.length} Freigaben offen (${pending.map((entry) => entry.commandKey).join(', ')}). Welche meinst du? Ich entscheide keine ohne Adresse.`,
+    }
+  }
+  if (intent.kind === 'defer') {
+    return {
+      kind: 'defer',
+      requestId: target.id,
+      reply: `Nicht entschieden. „${target.commandKey}“ bleibt offen; ich frage nicht erneut.`,
+    }
+  }
+  if (intent.kind === 'revoke') {
+    return { kind: 'revoke', requestId: target.id, reply: 'Widerrufen wird eine erteilte Freigabe, keine offene Frage. Die offene Freigabe entscheidest du mit ja oder nein.' }
+  }
+  const allow = intent.kind === 'approve' || intent.kind === 'start'
+  const scope = intent.kind === 'always' ? 'always' : 'once'
+  const result = decidePermission(target.id, { decision: allow ? 'allow' : 'deny', scope })
+  return {
+    kind: allow ? 'allow' : 'deny',
+    requestId: target.id,
+    granted: result.grant,
+    reply: allow
+      ? `Freigegeben${scope === 'always' ? ' (dauerhaft)' : ' (einmalig)'}: „${target.commandKey}“. Ich führe den Befehl beim nächsten Versuch aus.`
+      : `Abgelehnt: „${target.commandKey}“ wird nicht ausgeführt.`,
+  }
 }
 
 function findGrant({ sessionId, workspace = '', commandExact }) {

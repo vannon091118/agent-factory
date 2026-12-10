@@ -19,7 +19,7 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.158 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.158 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.201 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.201 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den

@@ -20,6 +20,7 @@ import { trace } from './trace.mjs'
 import { conflict } from './domain/errors.mjs'
 import { classifyLane } from './intake/classify.mjs'
 import { gitContext, probeGit } from './intake/runtime-probe.mjs'
+import { decideChatIntents } from './chat/decisions.mjs'
 import { nameFor } from '../ui/cast.js'
 
 export { CHAT_MAX, LANES, classifyLane, classifyMissionShape, shapeGuide, suggestRole } from './intake/classify.mjs'
@@ -80,6 +81,37 @@ async function answerDirect({ task, context, sessionId }) {
 // Fuehrt die gewaehlte Line aus. `deps` existiert fuer Tests: die Verzweigung
 // soll ohne Modell, Queue und Mission pruefbar sein.
 export async function runIntake(input = {}, deps = {}) {
+  const rawTask = String(input.task || '').trim()
+  const sessionId = input.sessionId || null
+  // Der Chat ist der Ort der Entscheidung. Ein "ja" oder "nein" auf eine
+  // offene Rechte- oder Terminalfrage entscheidet sie hier — vor jeder Lane.
+  // Sonst wuerde aus "mach" nach einer Rueckfrage ein neuer Job.
+  if (sessionId && rawTask) {
+    try {
+      const decided = await (deps.decideIntents || decideChatIntents)({ sessionId, text: rawTask })
+      if (decided) {
+        const persist = deps.appendSessionMessage || appendSessionMessage
+        try {
+          persist({ sessionId, role: 'user', body: rawTask, meta: { lane: 'decision', scope: decided.scope, kind: decided.kind } })
+          persist({ sessionId, role: 'assistant', body: decided.reply, meta: { lane: 'decision', scope: decided.scope, kind: decided.kind } })
+        } catch (error) {
+          await trace('intake.decision_persist_error', { error: error?.message || String(error) })
+        }
+        await trace('intake.decision', { sessionId, scope: decided.scope, kind: decided.kind })
+        return {
+          lane: 'chat',
+          reason: `Entscheidung (${decided.kind})`,
+          reply: decided.reply,
+          decision: { scope: decided.scope, kind: decided.kind },
+          runtime: true,
+        }
+      }
+    } catch (error) {
+      // Ein Fehler in der Entscheidung darf den Chat nicht blockieren. Er wird
+      // protokolliert; der Text laeuft danach durch die normale Lane.
+      await trace('intake.decision_error', { error: error?.message || String(error) })
+    }
+  }
   const decision = classifyLane(input)
   // Der Vorfilter hat den Text eventuell in einen Auftrag uebersetzt. Ab hier
   // gilt die gefilterte Fassung: kein rohes Kommando geht an Job oder Modell.
@@ -87,7 +119,6 @@ export async function runIntake(input = {}, deps = {}) {
   const originalTask = String(input.task || '').trim()
   const task = String(decision.task || originalTask).trim()
   const context = String(input.context || '').trim()
-  const sessionId = input.sessionId || null
   const project = String(input.project || '').trim().slice(0, 240)
   const workspace = String(input.workspace || '').trim()
   await trace('intake.lane', {

@@ -166,7 +166,7 @@ const counts = {
   fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0,
   exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0,
   auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0,
-  releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, delegation: 0,
+  releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, preflight: 0, delegation: 0,
   jobContract: 0, outbox: 0, transitions: 0, plan: 0,
   schema: 0, contextLifecycle: 0, recovery: 0, scheduler: 0, pumpGuard: 0, inbox: 0,
   controlPlaneE2e: 0, events: 0, uiScheduler: 0, progression: 0,

@@ -11,7 +11,7 @@ Für einen neuen Lauf zuerst `sourceLog`/`sourceTime` in `metrics.json` auf die
 neue Logdatei zeigen lassen, dann `npm run docs:metrics`.
 
 <!-- testmetrics:start -->
-**Aktueller Messstand (2026-12-10):** 167.800 ms · native_expected=2158 PASS=2158 FAIL=0 not_run=0 · rotation=9/9 · GATE pass · 214.000 ms → 167.800 ms (1,28×).
+**Aktueller Messstand (2026-12-10):** 175.607 ms · native_expected=2201 PASS=2201 FAIL=0 not_run=0 · rotation=9/9 · GATE pass · 214.000 ms → 175.607 ms (1,22×).
 <!-- testmetrics:end -->
 
 ## 1. Ergebnis
