@@ -10,7 +10,9 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-08: `0.0.1` bis `0.0.9` sind hier archiviert, weil der
+Stand 2026-12-10: `0.0.13c` ist hier archiviert, weil `0.0.13h` den Changelog
+über die 300-Zeilen-Grenze schob. Vorher, Stand 2026-12-08: `0.0.1` bis `0.0.9`
+sind hier archiviert, weil der
 Changelog nach dem Merge die 300-Zeilen-Grenze überschritt. Beim UI-Overhaul
 (`0.0.10l`) sind zusätzlich `0.0.10b`–`0.0.10d` und die drei Nachträge vom
 08.12.2026 hierher gewandert, beim Bühnen-Fokus (`0.0.10m`) dann `0.0.10e`, mit
@@ -34,6 +36,54 @@ Die Einträge sind unverändert übernommen.
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.13c — 2026-12-10 — Testzahlen: eine Quelle, ein echter Lauf
+
+**Der Anlass**
+
+Zwei Wahrheiten: `metrics.json` trug den Tiefenstand vom 07.12.2026, und der
+Baum behauptete ihn weiter in `CHANGELOG.md` und in `factory/README.md`,
+obwohl `npm test` längst grün war. Ein alter Lauf, der sich selbst zitiert,
+ist keine Messung, sondern ein Echo.
+
+**Was jetzt gilt**
+
+- Ein Lauf am 10.12.2026, `npm test` mit Exit 0: native_expected 548, FAIL 0,
+  not_run 0, Wandzeit rund 34 Sekunden (Gate 32,6 s). Keine Zahl aus einem
+  alten Log, keine geschätzte Zahl; die Sekunden stehen im Messblock.
+- Die Quelle ist getrackt: `docs/metrics/testrun-2026-12-10.log` und
+  `docs/metrics/testrun-2026-12-10.time`. Die zehn `*.log` unter
+  `docs/audits/testkette/` sind als Quelle abgelöst und werden von keinem Gate
+  mehr gelesen.
+- `metrics.json` steht auf `2026-12-10`; `docs/audits/testkette/runner-messung.md`
+  trägt den Block aus diesem Lauf; `CHANGELOG.md` und `factory/README.md` sind
+  mit `npm run docs:numbers` nachgezogen, die CSV mit `npm run metrics:sync`.
+- Die Rotation steht ehrlich auf 1 von 9: der Zähler bleibt bei Fall 2
+  (`hierarchy-dedupe-second-level`) stehen, weil der Fall deterministisch rot
+  ist — `dispatch_jobs: acceptance fehlt bei Eintrag 1`. Sieben Fälle sind
+  deshalb am 10.12.2026 nie gelaufen. Das ist ein Befund, kein
+  Umgebungsfehler, und steht in `todo.md`.
+
+**Nebenbei geradegezogen**
+
+- Die Wahrheits-Tabelle in `docs/ARCHITEKTUR.md` nannte weiter die alte
+  Exit-Liste; sie verweist jetzt auf 6.1, wo die vollständige Belegung steht.
+- Zwei Punkte aus `todo.md` sind mit dem Audit-Schnitt `935de73` erledigt (die
+getrackten Laufzeitlogs und die historische Markierung der Audits) und sind
+aus der offenen Liste raus; die Belegquelle der Zahlen ist getauscht.
+
+**Geprüft**
+
+- `npm test`: Exit 0, 548 von 548 grün.
+- `npm run test:docs`: Exit 0; `docs-metrics --check` und `doc-numbers --check`
+  Exit 0.
+- Der alte Tiefenwert steht im Kanon nicht mehr; er lebt nur noch in der
+  datierten Historie der CSV und im alten Audit-Log.
+
+**Offen**
+
+- Die Rotation hängt an Fall 2 (siehe `todo.md`).
+- Browser, `gh`, Docker und Provider fehlen weiter in dieser Umgebung.
 
 ## 0.0.13b — 2026-12-10 — Doku-Schnitt: eine Wahrheit je Thema
 

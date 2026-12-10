@@ -26,6 +26,75 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13h — 2026-12-10 — Risiko sichtbar, Tail gemessen, Kalibrierung als Werkzeug
+
+**Der Anlass**
+
+Der Snapshot lieferte `risk` seit `0.0.13g`, die Oberfläche zeigte nichts davon.
+Ein Wert, den niemand sieht, ist keine Kennzahl. Dazu zwei Zahlen ohne Beleg:
+`CVAR_MIN_SAMPLES = 20` war eine runde Setzung, und für `rho_max` gab es eine
+leere Override-Tabelle, aber keinen Weg, sie zu füllen.
+
+**Was jetzt im Baum steht**
+
+- **Risiko in der Teamzeile** (`factory/web/TeamGrowth.jsx`, `panel-logic.js`):
+  `CVaR 15 % · Wilson 49 % · n 24` unter Name und Rolle, an derselben Stelle, an
+  der Rang und Gilden-Score schon stehen. Kein neues Panel, keine neue Seite.
+  Fehlt die Stichprobe, steht der Grund als Text da: `CVaR zu wenig Messungen
+  (5/36)`, `Wilson keine Jobs` — nie `0 %`, nie ein leeres Feld, nie `–`. Prozente
+  sind ganzzahlig; `Number(null)` ist 0, deshalb wird `null` ausdrücklich als
+  fehlend behandelt. Das Risk-Objekt trägt dafür `wilsonLower` (vorher `wilson`)
+  und `cvarMinSamples` mit.
+- **Tail-Beweis** (`factory/test/analytics-tail.mjs`): 40 Zeilen durch den echten
+  Buchungspfad (`recordAgentWorkTelemetry`), nicht per INSERT — gesperrt ohne
+  Contract, gesperrt mit Contract-Feldern, fehlgeschlagen, dazu gute Läufe mit
+  einem und mit vier Evidence-Einträgen. Ergebnis: `cvar = 0.095` gegen
+  `median = 0.92`, Wilson-Untergrenze `0.5981` gegen rohe Quote `0.75`,
+  Tail = 4 von 40. Synthetische Läufe durch den echten Pfad; das steht im
+  Testkopf, und die Zahl steht im Audit, nicht als Betriebsmessung in der Doku.
+- **Mindeststichprobe gemessen** (`factory/tools/cvar-sample-size.mjs`,
+  `docs/audits/analytics/cvar-stichprobe.md`): 40 gemischte Läufe, je n der
+  Abstand zum vorherigen `cvar`, Schwelle `CVAR_STABILITY_EPSILON = 0.01`. Stabil
+  ab n = 36. `CVAR_MIN_SAMPLES` folgt der Messung (20 → 36); die Formel ist
+  unberührt, die gewichtete Summe liest den Wert weiter nicht. Die Tabelle wird
+  vom Werkzeug erzeugt, nicht abgeschrieben.
+- **Gamma-Kalibrierung als Werkzeug** (`factory/lib/analytics/gamma-calibration.mjs`,
+  `factory/tools/gamma-calibration.mjs`): zieht `atom_id`, `position_x` und
+  `format_flags` je Provider aus der Telemetrie und schätzt `rho_max` als die
+  Stelle im Raster 0 … 0.2, an der Gamma den gebuchten `quality_score` am besten
+  trifft. Ausgabe mit Fallzahl, RMSE, SSE. Unter
+  `GAMMA_CALIBRATION_MIN_CASES = 30` Fällen `null` mit Grund. Die Override-Tabelle
+  `GAMMA_PROVIDER_RHO_MAX` bleibt leer; das Werkzeug schreibt nie hinein.
+- **Register**: zwei neue Gate-Suiten (`analyticsTail`, `gammaCalibration`),
+  `REGISTRY_MIN` steht auf 31 Gate-Suiten und 2364 nativen Prüfungen.
+
+**Was ausdrücklich nicht passiert ist**
+
+- Keine Levelkurve geändert, kein negativer XP, kein SPRT/BOCPD, keine Preise,
+  keine Gewichtung in `guild/ranking.mjs`.
+- Kein Backfill. Bestandszeilen behalten ihren Wert.
+- Keine Kalibrierung behauptet: der Lauf gegen den Bestand fand keine Provider
+  mit gemessenen Abschnitten, also bleibt der Default 0.03.
+- Keine Zahlen in der Doku, die nicht aus einem Lauf kommen.
+
+**Geprüft**
+
+- `npm test`: Exit 0, 780 von 780, inklusive der neuen Gate-Teile.
+- `npm run test:docs`: Exit 0 (173 Module, 26 UI-Module, 8 Einstiege, Anker grün).
+- `npm run test:deep`: **rot in dieser Umgebung**, 2264 PASS, 4 FAIL, 23 nicht
+  gelaufen (erwartet 2291). Die vier FAILs sind Umgebungsgrenzen, nicht dieser
+  Umbau: `release.branch_binding` (kein `gh`), `releaseApi`, `responsive` und
+  `poolUi` (kein Chromium, kein Vite-Build). `metrics.json` bleibt deshalb auf
+  dem letzten grünen Stand; der rote Lauf ist verworfen, nicht übernommen.
+
+**Was offen bleibt**
+
+- Der volle Tiefenlauf mit `gh` und Chromium (siehe `todo.md`).
+- Die echte Provider-Kalibrierung: je Provider 30 gebuchte Fälle aus echten
+  Modell-Läufen; ohne API-Key gibt es sie hier nicht.
+- Die Schwelle 36 liegt am Rand der 40er-Messung. Mehr Zeilen können sie
+  verschieben; dann läuft das Werkzeug neu und die Konstante folgt ihm.
+
 ## 0.0.13g — 2026-12-10 — Messbare Qualität, messbarer Kontext
 
 **Der Anlass**
@@ -208,50 +277,3 @@ blockiert. Nach dem Merge gilt der gemessene Stand der Abnahme.
   POSIX muss er seine fünf Prüfungen liefern.
 - `e2e`, `docker` und `empty` sind nicht Teil des Tiefenlaufs und haben
   eigene Kommandos.
-## 0.0.13c — 2026-12-10 — Testzahlen: eine Quelle, ein echter Lauf
-
-**Der Anlass**
-
-Zwei Wahrheiten: `metrics.json` trug den Tiefenstand vom 07.12.2026, und der
-Baum behauptete ihn weiter in `CHANGELOG.md` und in `factory/README.md`,
-obwohl `npm test` längst grün war. Ein alter Lauf, der sich selbst zitiert,
-ist keine Messung, sondern ein Echo.
-
-**Was jetzt gilt**
-
-- Ein Lauf am 10.12.2026, `npm test` mit Exit 0: native_expected 548, FAIL 0,
-  not_run 0, Wandzeit rund 34 Sekunden (Gate 32,6 s). Keine Zahl aus einem
-  alten Log, keine geschätzte Zahl; die Sekunden stehen im Messblock.
-- Die Quelle ist getrackt: `docs/metrics/testrun-2026-12-10.log` und
-  `docs/metrics/testrun-2026-12-10.time`. Die zehn `*.log` unter
-  `docs/audits/testkette/` sind als Quelle abgelöst und werden von keinem Gate
-  mehr gelesen.
-- `metrics.json` steht auf `2026-12-10`; `docs/audits/testkette/runner-messung.md`
-  trägt den Block aus diesem Lauf; `CHANGELOG.md` und `factory/README.md` sind
-  mit `npm run docs:numbers` nachgezogen, die CSV mit `npm run metrics:sync`.
-- Die Rotation steht ehrlich auf 1 von 9: der Zähler bleibt bei Fall 2
-  (`hierarchy-dedupe-second-level`) stehen, weil der Fall deterministisch rot
-  ist — `dispatch_jobs: acceptance fehlt bei Eintrag 1`. Sieben Fälle sind
-  deshalb am 10.12.2026 nie gelaufen. Das ist ein Befund, kein
-  Umgebungsfehler, und steht in `todo.md`.
-
-**Nebenbei geradegezogen**
-
-- Die Wahrheits-Tabelle in `docs/ARCHITEKTUR.md` nannte weiter die alte
-  Exit-Liste; sie verweist jetzt auf 6.1, wo die vollständige Belegung steht.
-- Zwei Punkte aus `todo.md` sind mit dem Audit-Schnitt `935de73` erledigt (die
-getrackten Laufzeitlogs und die historische Markierung der Audits) und sind
-aus der offenen Liste raus; die Belegquelle der Zahlen ist getauscht.
-
-**Geprüft**
-
-- `npm test`: Exit 0, 548 von 548 grün.
-- `npm run test:docs`: Exit 0; `docs-metrics --check` und `doc-numbers --check`
-  Exit 0.
-- Der alte Tiefenwert steht im Kanon nicht mehr; er lebt nur noch in der
-  datierten Historie der CSV und im alten Audit-Log.
-
-**Offen**
-
-- Die Rotation hängt an Fall 2 (siehe `todo.md`).
-- Browser, `gh`, Docker und Provider fehlen weiter in dieser Umgebung.

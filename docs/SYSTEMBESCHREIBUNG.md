@@ -579,9 +579,24 @@ Messung, und findet deshalb nicht statt.
 CVaR zum Niveau 0.10 über `quality_score` je Agent (wie schlecht sind die
 schlechtesten zehn Prozent?) und Wilson-Untergrenze mit z = 1.96 aus
 `completed`/`failed` (welche Quote ist bei dieser Stichprobe noch plausibel?).
-Unter 20 Messläufen liefert CVaR `null` plus Grund statt einer Zahl. Beide
-Werte stehen als `risk` in Rangliste und Snapshot; die gewichtete Summe in
+Unter `CVAR_MIN_SAMPLES = 36` Messläufen liefert CVaR `null` plus Grund statt
+einer Zahl. Die 36 sind gemessen, nicht gerundet: `factory/tools/cvar-sample-size.mjs`
+bucht 40 gemischte Läufe durch den echten Pfad und misst je n, wie weit sich der
+Tail beim nächsten Lauf bewegt; stabil wird er ab n = 36 bei einer Schwelle von
+`CVAR_STABILITY_EPSILON = 0.01`. Die Tabelle mit dem erzeugenden Lauf steht in
+[`docs/audits/analytics/cvar-stichprobe.md`](audits/analytics/cvar-stichprobe.md).
+Die früheren 20 waren eine Setzung und für diese Mischung zu klein. Beide Werte
+stehen als `risk` in Rangliste und Snapshot; die gewichtete Summe in
 `guild/ranking.mjs` liest sie nicht und bleibt unverändert.
+
+**Risiko in der Oberfläche.** Wo eine Persona mit Rang und Score steht (Teamliste
+im Gilden-Panel, `factory/web/TeamGrowth.jsx`), steht eine Zeile darunter:
+`CVaR 15 % · Wilson 49 % · n 24`. Fehlt die Stichprobe, steht dort der Grund statt
+einer Zahl: `CVaR zu wenig Messungen (5/36)`. Prozente sind ganzzahlig, damit
+keine Nachkommastelle eine Genauigkeit vortäuscht, die die Stichprobe nicht hat;
+`Number(null)` ist 0, deshalb wird ein fehlender Wert ausdrücklich als fehlend
+behandelt und nicht als Messwert gerendert. Der Titel der Zeile nennt Tail-Niveau,
+Mindestmenge und den vollen Grund.
 
 **Kosten bleiben Token, nicht Geld.** Es gibt keine Preistabelle und keinen
 Euro-Wert, weder in der Rangliste noch in der Doku.
@@ -600,10 +615,23 @@ tau(f) = 1 + 0.5 * whitespace_geaendert + 0.25 * casing_geaendert
 ```
 
 `rho_max` ist konfigurierbar, Default 0.03. Ein Override je Provider ist
-vorgesehen, aber die Tabelle ist leer: es gibt keinen Kalibrierlauf, also
-keinen belegten providerspezifischen Wert. **Offene Kalibrierung.** Ein
-Abschnitt, der nicht im Prompt steht, bekommt keine Wunschposition; er zählt
-als fehlend, und ohne einen gefundenen Abschnitt ist Gamma `null` mit Grund.
+vorgesehen, aber die Tabelle bleibt leer: es gibt keinen Kalibrierlauf mit
+echten Provider-Antworten, also keinen belegten providerspezifischen Wert.
+**Offene Kalibrierung.**
+
+Das Messwerkzeug dafür steht: `factory/tools/gamma-calibration.mjs` zieht aus
+`agent_work_telemetry` je Provider die Fälle mit `context_atoms`, also
+`atom_id`, `position_x` und `format_flags`, und schätzt `rho_max` als die
+Stelle im Raster 0 … 0.2, an der Gamma den gebuchten `quality_score` am besten
+trifft (kleinste Fehlerquadratsumme, Modellannahme im Modul dokumentiert).
+Ausgegeben werden Fallzahl, Schätzwert, RMSE und SSE. Unter
+`GAMMA_CALIBRATION_MIN_CASES = 30` Fällen ist der Schätzwert `null` mit Grund —
+drei Zeilen sind keine Kalibrierung. Das Werkzeug schreibt nie in die Tabelle;
+ein gemessener Wert wird von Hand eingetragen, mit Fallzahl im Kommentar.
+
+Ein Abschnitt, der nicht im Prompt steht, bekommt keine Wunschposition; er
+zählt als fehlend, und ohne einen gefundenen Abschnitt ist Gamma `null` mit
+Grund.
 
 ## Tests und Nachweise
 
