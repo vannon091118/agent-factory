@@ -157,6 +157,14 @@ if (EXPOSED_BIND && !TOKEN && ALLOW_INSECURE_BIND) {
   console.warn(`factory: WARNUNG ${HOST}:${PORT} ohne Token (FACTORY_ALLOW_INSECURE_BIND=1) — nur fuer Tests.`)
 }
 
+// Node schliesst eine ungenutzte Keep-Alive-Verbindung nach 5 s. Jeder Client,
+// der laenger als 5 s zwischen zwei Aufrufen wartet (langsamer Host, langer
+// Job), greift dann auf einen Socket, den der Server schon abgebaut hat, und
+// bekommt `fetch failed`/ECONNRESET statt einer Antwort. 65 s ist der Wert, den
+// Node fuer hinter Proxies empfiehlt; die Verbindung lebt laenger als jedes
+// plausible Client-Intervall und der Server baut sie geordnet ab.
+server.keepAliveTimeout = 65000
+server.headersTimeout = 66000
 server.listen(PORT, HOST, async () => {
   await writeFile(pidFile(), `${JSON.stringify({ pid: process.pid, port: PORT, host: HOST, seit: new Date().toISOString() })}\n`, 'utf8')
   await trace('http.listen', { host: HOST, port: PORT, db: dbLabel() })

@@ -2,7 +2,7 @@
 // alte Fehler: Exit != 0, alle PASS-Zahlen stimmen, keine FAIL-Zeile, keine
 // Umgebungsluecke — das darf niemals "pass" werden.
 import assert from 'node:assert/strict'
-import { GAPS, decideGate, excusedGapExit, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from '../../../../factory/test/runner-gate.mjs'
+import { GAPS, decideGate, excusedGapExit, gapCleanSkip, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from '../../../../factory/test/runner-gate.mjs'
 import { EXPECTED, SEPARATED_KEYS, SEPARATED_SUITES, selectSuites } from '../../../../factory/test/suites.mjs'
 
 let failed = false
@@ -166,7 +166,7 @@ check('gap_pass_floor_short', () => {
 
 // q) Eine Tabelle ist die einzige Wahrheit; Keys und FAIL-Namen sind eindeutig.
 check('gap_table_single_source', () => {
-  assert.deepEqual(GAPS.map((entry) => entry.key), ['release', 'releaseApi', 'responsive'])
+  assert.deepEqual(GAPS.map((entry) => entry.key), ['release', 'releaseApi', 'responsive', 'patchCrash'])
   assert.equal(new Set(GAPS.map((entry) => entry.failName)).size, GAPS.length)
   assert.equal(Object.isFrozen(GAPS), true)
   assert.ok(GAPS.every((entry) => typeof entry.missing === 'function' && entry.reason))
@@ -179,6 +179,20 @@ check('gap_reason_table', () => {
   assert.equal(gapReason('responsive', { gh: true, chromium: false }), 'Chromium/Playwright fehlt')
   assert.equal(gapReason('releaseApi', { gh: true, chromium: true }), null)
   assert.equal(gapReason('unknown', { gh: false, chromium: false }), null)
+  // Die Plattform-Luecke der Crash-Probe: nur ein ausdrueckliches `posix:false`
+  // belegt sie. Ohne den Fakt (undefined) bleibt sie unentschuldigt.
+  assert.equal(gapReason('patchCrash', { posix: false }), 'SIGKILL/SIGTERM nur auf POSIX')
+  assert.equal(gapReason('patchCrash', { posix: true }), null)
+  assert.equal(gapReason('patchCrash', {}), null)
+})
+
+// a2) Eine Luecke mit sauberem Ausfall entschuldigt nur, wenn die Suite ihren
+// Ausfall selbst als `SKIP` benennt. Ein stiller Nulllauf bleibt hart.
+check('gap_clean_skip', () => {
+  assert.ok(gapCleanSkip('patchCrash', { posix: false })?.test('SKIP patch-crash: SIGKILL-Abbruch ist auf Windows kein POSIX-Signal'))
+  assert.equal(gapCleanSkip('patchCrash', { posix: false })?.test('PASS  irgendwas'), false)
+  assert.equal(gapCleanSkip('patchCrash', { posix: true }), null)
+  assert.equal(gapCleanSkip('unknown', { posix: false }), null)
 })
 
 // s) FAIL-Namen werden nur bei fehlender Voraussetzung entschuldigt.
