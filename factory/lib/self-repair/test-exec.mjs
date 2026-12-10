@@ -62,6 +62,11 @@ async function copyWorkspace(root, target) {
       const rel = path.relative(root, source).split(path.sep).join('/')
       if (!rel) return true
       if (isCopySkipped(rel)) return false
+      // Eine lebende SQLite-Datei gehoert nicht in die Sandbox: sie ist
+      // gesperrt (Windows: EBUSY beim Kopieren — passiert an der parallelen
+      // Suite-DB `factory/test/.edit-approval`) und sie traegt Daten aus einem
+      // fremden Lauf. Die Sandbox hat keine Datenbank.
+      if (/\.(db|db-shm|db-wal)$/i.test(rel)) return false
       try {
         if ((await lstat(source)).isSymbolicLink()) return false
       } catch {

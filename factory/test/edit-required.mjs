@@ -48,7 +48,11 @@ try {
 
   // Die Freigabe darf nicht vom Modell kommen: sie wird aus der Job-Zeile gelesen.
   const calls = readFileSync(new URL('../lib/llm/tool-calls.mjs', import.meta.url), 'utf8')
-  ok('edit.approval_from_db', /SELECT approvals FROM jobs WHERE id = \?/.test(calls) && /let approvals = \[\]/.test(calls) && /approvals \}/.test(calls), 'tool-calls.mjs liest approvals aus jobs und gibt sie als Kontext weiter')
+  // Die dritte Zusicherung hing an der alten Einzeiler-Form des Kontextobjekts
+  // (`..., approvals }`). Seit das Objekt mehrzeilig ist, war der Test rot,
+  // obwohl der Pfad stimmt: aus der Job-Zeile lesen, an executeTool weitergeben.
+  // Geprueft wird die Weitergabe, nicht die Zeilenumbrueche.
+  ok('edit.approval_from_db', /SELECT approvals FROM jobs WHERE id = \?/.test(calls) && /let approvals = \[\]/.test(calls) && /executeTool\([\s\S]{0,400}?approvals/.test(calls), 'tool-calls.mjs liest approvals aus jobs und gibt sie als Kontext weiter')
   ok('edit.scope_bound_to_editor', RELEASE_SCOPES.has('edit') && !RELEASE_SCOPES.has('write'), [...RELEASE_SCOPES].join(','))
 } finally {
   await rm(root, { recursive: true, force: true })

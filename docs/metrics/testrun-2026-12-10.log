@@ -1,0 +1,795 @@
+
+> agent-factory@0.0.13 pretest
+> npm run test:docs
+
+
+> agent-factory@0.0.13 test:docs
+> node factory/test/docs-architektur.mjs && node factory/test/docs-metrics.mjs --check && node factory/metrics/doc-numbers.mjs --check && node factory/test/docs-kanon.mjs && node docs/banners/build.mjs && node factory/test/screenshot-manifest.mjs
+
+PASS  docs.module_count — 142 Module
+PASS  docs.ui_modules — 26 UI-Module
+PASS  docs.entries — 8 Einstiege: benchmark-live.mjs, benchmark-prompt.mjs, benchmark-stages.mjs, benchmark-weights.mjs, mcp.mjs, patch.mjs, report-weights.mjs, server.mjs
+PASS  docs.imports_resolve — 142 Module, keine toten Importe
+PASS  docs.import_cycles — 142 Knoten, 0 statische Zyklen
+PASS  docs.dynamic_imports — 32 dynamische Lazy-Kanten
+PASS  docs.orchestrator_edges — 43 statische Ziele in orchestrator.mjs
+PASS  docs.sizes — 3 Groessenangaben
+PASS  docs.release_sizes — Release-Groessen stimmen (394 + 337/173/100/138/31)
+PASS  docs.size_prose — 7 Prosa-Groessenangaben
+PASS  docs.orchestrator_size — 1707 Zeilen orchestrator.mjs
+PASS  docs.orchestrator_blocks — 6 Bloecke mit Start, Ende und Anzahl
+PASS  docs.anchors — 57 Anker mit Sollinhalt (4 davon Inhaltsmarker ohne Zeilenbezug)
+PASS  docs.anchor_sweep — 49 Anker im Text loesen auf
+PASS  docs.runjob_traces — 45 Trace-Aufrufe in runJob 265–1311
+Doku-Anker gruen: docs/ARCHITEKTUR.md passt zum Baum (142 Module, 26 UI-Module, 8 Einstiege).
+PASS  metrics.source — 34.341 ms, PASS=548 FAIL=0 not_run=0, rotation=1/9
+PASS  metrics.block
+PASS  metrics.freshness
+PASS  metrics.no_drift — 71 Markdown-Dateien ohne die geprueften aktuellen Messzahlen
+PASS  CHANGELOG.md: Testzahlen aus docs/audits/testkette/metrics.json
+PASS  factory/README.md: Testzahlen aus docs/audits/testkette/metrics.json
+PASS  kanon.pflichtdokumente — 9 Pflichtdokumente vorhanden
+PASS  kanon.doku_karte — 9 Pflichtdokumente in der Landkarte
+PASS  kanon.readme_budget — 209 Zeilen (Budget 240)
+PASS  kanon.readme_faq — FAQ mit Fragen als "### …?"
+PASS  kanon.system_abschnitte — 4 Pflichtabschnitte
+PASS  kanon.todo_offen — keine Haken, offene Punkte vorhanden
+PASS  kanon.changelog_budget — 5 Versionen, 286 Zeilen
+PASS  kanon.version — 0.0.13c (Basis 0.0.13) = package.json
+PASS  kanon.roadmap — 5 Pflichtabschnitte, Scope getrennt
+PASS  kanon.architektur_zuletzt — Architektur steht am Ende der Pflichtreihenfolge
+PASS  kanon.keine_ci — keine Workflow-Datei, keine CI-Behauptung
+PASS  kanon.verweise — 78 lokale Links, 47 npm-Kommandos
+PASS  kanon.metrics_csv — 146 Kennzahlen, Spalten konsistent
+PASS  kanon.review_einstieg — Kopf, Einstiegsblock und 10 Vektoren
+Doku-Kanon gruen: 9 Pflichtdokumente, README 209 Zeilen, Changelog 5 Versionen.
+Banner-Check ok: 6 Banner, 5 Charakterbanner, 11 README-Verweise, Format und Masse stimmen.
+PASS  screenshots.folder — docs/screenshots/v0.0.13 mit 1 Datei(en)
+PASS  screenshots.namen — 1 Datei(en) im Muster
+PASS  screenshots.nummern — 01–01, lueckenlos
+PASS  screenshots.dateien — Signatur und Groesse stimmen
+PASS  screenshots.verweis — 1 Verweis(e) auf v0.0.13
+PASS  screenshots.verweise_aufloesbar — 6 Verweis(e) im README
+
+Screenshot-Manifest gruen: v0.0.13, 1 Bild(er), 1 Verweis(e) im README.
+
+> agent-factory@0.0.13 test
+> node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/l4-selectors.mjs && node factory/test/ui-modules.mjs && node factory/test/panel-logic.mjs && node factory/test/cast-consistency.mjs && node factory/test/verify.mjs --docs-checked
+
+PASS  gate.hooks_shortfall_with_exit
+PASS  gate.exit_without_fail_line
+PASS  gate.environment_gap_only
+PASS  gate.clean_run
+PASS  gate.no_reason_is_not_a_pass
+PASS  gate.docker_never_downgraded
+PASS  gate.self_shortfall_with_gap
+PASS  gate.self_clean
+PASS  gate.expected_miss_with_gap
+PASS  gate.gap_fail_exact
+PASS  gate.gap_fail_extra
+PASS  gate.gap_no_fail
+PASS  gate.gap_api_exact
+PASS  gate.gap_suite_hard_exit
+PASS  gate.gap_pass_floor_exact
+PASS  gate.gap_pass_floor_short
+PASS  gate.gap_table_single_source
+PASS  gate.gap_reason_table
+PASS  gate.gap_fail_table
+PASS  gate.gap_responsive_exact
+PASS  gate.budget_breach_is_fatal
+PASS  gate.deep_without_e2e
+PASS  gate.separated_marked_not_gate
+PASS  gate.separated_expectations_unchanged
+PASS  gate.clean_unit_contract
+PASS  l4.letters_from_board — count=1
+PASS  l4.letter_route_and_text — Shinon → Lhytaria
+PASS  l4.letter_key_stable
+PASS  l4.letter_key_changes_with_comment
+PASS  l4.letter_from_delegation — Orchestrator → Lhytaria
+PASS  l4.letter_ignores_other_events
+PASS  l4.letter_short_text
+PASS  l4.level_first_snapshot_does_not_pop
+PASS  l4.level_real_raise
+PASS  l4.level_same_snapshot_does_not_pop
+PASS  l4.level_drop_does_not_pop
+PASS  l4.store_stale_selection_cleared — {"selected":"","chat":0}
+L4-Ableitungen gruen
+PASS  ui.legacy_removed — 23 Dateien entfernt
+PASS  ui.no_dangling_ui_imports — 26 Module geprueft
+PASS  ui.single_html_entry — l4.html
+PASS  ui.html_links_fonts_and_theme — fonts.css + theme-l4.css + l4-boot.js
+PASS  ui.theme_chain — theme-base + stage-room
+PASS  ui.stage_assets_present — 59 Dateien
+PASS  ui.stage_assets_complete — 6 Situationen · 5 Requisiten · 59 Pfade
+PASS  ui.room_stage_size — 1060x560
+PASS  ui.situation_follows_clock — 5 Uhrzeiten
+PASS  ui.situation_storm_only_recent — storm/midday
+PASS  ui.situation_normalizes_unknown — morning
+PASS  ui.registry_orders_by_order — a,b,group
+PASS  ui.registry_rejects_duplicate_id — doppelte id wirft
+PASS  ui.registry_rejects_unknown_area — fremder Bereich wirft
+PASS  ui.registry_requires_mount — Panel ohne mount wirft
+PASS  ui.registry_single_slot — Topbar einmal setzbar
+PASS  ui.shell_uses_registry — App.jsx liest rail/stage/overlay aus der Registry
+PASS  ui.shell_has_no_hardcoded_panels — keine Panel-Importe in der Shell
+PASS  ui.registry_covers_store_tabs — rail=chat,mission,monitor · monitor=ledger,trace,sessions
+PASS  ui.registry_covers_stage_views — swarm,router
+PASS  ui.stage_host_is_generic — StageIsland mountet den Registry-Eintrag
+PASS  ui.stage_renders_room_png — Raum, Requisiten, Wipe
+PASS  ui.stage_renders_faces — Gesichter + Zustandsbild + Namensschild
+PASS  ui.stage_has_no_second_renderer — kein Studio/WebGL-Pfad
+PASS  ui.portraits_complete — 30 IDs
+PASS  ui.report_has_tone_and_structure — auftrag,verlauf,ergebnis,fokus-editor,belege,notiz
+PASS  ui.report_has_five_agent_profiles — Shinon:lageplan · Vannon:werkbank · Lhytaria:uhrwerk · Lillith:revue · Jenova:pruefblatt
+PASS  ui.report_profiles_are_canonical — Shinon:Die Orchestratorin:orchestrator · Vannon:System-Maintainer:main · Lhytaria:Die Edit-Expertin:editor · Lillith:Der Evil Twin:evil-twin · Jenova:Die Crosscheckerin:crosscheck
+PASS  ui.report_voice_follows_the_agent — Shinon:bestimmt, knapp, ordnend · Vannon:handwerklich, direkt, knapp · Lhytaria:bestimmt, trocken, gemessen · Lillith:schneidend, trocken, präzise · Jenova:misstrauisch, doppelspurig, prüfend
+PASS  ui.report_layouts_are_distinct — Shinon:lageplan:fokus-orchestrator/ergebnis/eckdaten/belege · Vannon:werkbank:fokus-main/ergebnis/eckdaten/belege · Lhytaria:uhrwerk:fokus-editor/ergebnis/eckdaten/belege · Lillith:revue:fokus-evil-twin/ergebnis/eckdaten/belege · Jenova:pruefblatt:fokus-crosscheck/ergebnis/eckdaten/belege
+PASS  ui.report_typography_not_technical — Fließtext in Serif/Sans, kein Mono im Bericht
+PASS  ui.interim_report_at_every_compression — auftrag,verlauf,fokus-main,belege
+PASS  ui.vannon_stamp_follows_acceptance — blockiert:Nicht abgenommen
+PASS  ui.report_writes_clean_sentences — Lhytaria hat den Schnitt gesetzt: „Die Datei factory/lib/status.mjs prüfen“. Die Naht ist 
+PASS  ui.report_normalizes_settings — Fallback sachlich, Notiz normalisiert
+UI-Struktur gruen (35 Pruefungen)
+panel-logic: 25 Prüfungen grün
+PASS  cast.roles.one_name — 17 Rollen
+PASS  cast.roles.core_five — Shinon, Vannon, Lhytaria, Lillith, Jenova
+PASS  cast.alias.same_identity — 5 Aliasse
+PASS  cast.alias.legacy_team — Shinon, Vannon, Lhytaria, Lillith, Jenova
+PASS  cast.roles.no_borrow — 7 Nebenrollen
+PASS  cast.db.seeded_names — 17 Zeilen
+PASS  cast.db.repair_old_name — Kuro -> Shinon
+PASS  cast.db.no_second_name — 17 Zeilen
+PASS  cast.ui.report_follows_source — 5 Profile
+PASS  cast.ui.manifest_follows_source — 5 Agenten
+PASS  cast.csv.mirrors_source — 17 Zeilen
+PASS  cast.docs.cast_table — 17 Doku-Zeilen
+PASS  cast.ui.no_old_name — 8 Dateien
+
+Cast: 13/13 PASS
+Hinweis: Pre-Push-Gate nicht aktiv — `npm run hooks:install` setzt es.
+
+### performance 126ms exit=0
+PASS  performance.tiers_are_fixed — full,spar,not,reduced-motion
+PASS  performance.hardware_is_read — cores=4, mem=8
+PASS  performance.reduced_motion_is_detected — reduced=true, hidden=true
+PASS  performance.reduced_motion_wins_the_tier — Systemeinstellung schlägt Hardware
+PASS  performance.weak_machine_gets_spar — 2 Kerne oder 2 GB → spar
+PASS  performance.strong_machine_gets_full — 8 Kerne / 16 GB → full
+PASS  performance.guard_starts_in_auto — mode=auto, tier=full
+PASS  performance.manual_mode_switches_and_notifies — changes=2, last=spar
+PASS  performance.guard_stops_without_throw — stop ist idempotent
+Performance-Pruefungen gruen
+
+### contractPlan 72ms exit=0
+PASS  stageplan.ids_match_runtime — ["plan","plan-review","implement","adversarial-review","harden","final-gate","push"]
+PASS  stageplan.planstages_are_ids — ["plan","plan-review","implement","adversarial-review","harden","final-gate","push"]
+PASS  stageplan.every_stage_has_purpose
+PASS  stageplan.roles_match_prompt:plan — plan=["thinker","atomizer"] prompt=["thinker","atomizer"]
+PASS  stageplan.roles_match_prompt:plan-review — plan=["evil-twin","red-team","static-analyst"] prompt=["evil-twin","red-team","static-analyst"]
+PASS  stageplan.roles_match_prompt:implement — plan=["code-researcher","code-searcher","editor","crosscheck","test-agent"] prompt=["code-researcher","code-searcher","editor","crosscheck","test-agent"]
+PASS  stageplan.roles_match_prompt:adversarial-review — plan=["red-team","static-analyst","crosscheck"] prompt=["red-team","static-analyst","crosscheck"]
+PASS  stageplan.roles_match_prompt:harden — plan=["editor","test-agent","static-analyst"] prompt=["editor","test-agent","static-analyst"]
+PASS  stageplan.roles_match_prompt:final-gate — plan=["crosscheck","static-analyst"] prompt=["crosscheck","static-analyst"]
+PASS  stageplan.roles_match_prompt:push — plan=[] prompt=[]
+PASS  stageplan.work_shape_in_prompt
+PASS  roles.five — orchestrator, department-manager, team-lead, thinker, atomizer
+PASS  role.template:orchestrator
+PASS  role.template:department-manager
+PASS  role.template:team-lead
+PASS  role.template:thinker
+PASS  role.template:atomizer
+PASS  role.template_valid:orchestrator — null
+PASS  role.template_valid:department-manager — null
+PASS  role.template_valid:team-lead — null
+PASS  role.template_valid:thinker — null
+PASS  role.template_valid:atomizer — null
+PASS  role.template_missing_acceptance_rejected — Rollen-Template fuer thinker ohne acceptance
+PASS  role.template_empty_scope_rejected — Rollen-Template fuer thinker ohne scope
+PASS  role.template_unknown_is_null
+PASS  role.scope_still_required — scope fehlt
+PASS  project_contracts.discovered_v1 — factory/test/fixtures/contracts/project-a/contracts/project.contract.json v1
+PASS  project_contracts.discovered_v2 — factory/test/fixtures/contracts/project-b/contracts/project.contract.json v2
+PASS  project_contracts.runtime_accepts_v2 — null
+PASS  project_contracts.runtime_rejects_version_drift — Contract-Version 1, erwartet 2
+PASS  project_contracts.versions_are_distinct — A=1 B=2
+PASS  project_contracts.unknown_version_rejected — Contract factory/test/fixtures/contracts/project-unknown-version/contracts/project.contract.json: Schema-Version 99 ist unbekannt (unterstuetzt: 1, 2)
+PASS  project_contracts.failure_context_names_project_source — factory/test/fixtures/contracts/project-unknown-version/contracts/project.contract.json v99 contract_schema_version_unknown
+PASS  project_contracts.invalid_catalog_rejected — Contract factory/test/fixtures/contracts/project-invalid/contracts/project.contract.json: $.allowedStatus: erwartet array, erhalten string (Schema ./schemas/project.v1.schema.json)
+PASS  project_contracts.missing_schema_rejected — Contract factory/test/fixtures/contracts/project-missing-schema/contracts/project.contract.json: Schema fehlt: ./schemas/fehlt.schema.json
+PASS  project_contracts.factory_is_fallback — factory/contracts/output.json v1
+
+Contract-Plan-Pruefungen: 36/36 gruen
+
+### projection 31ms exit=0
+PASS  projection.empty_snapshot_is_shaped — jobs=0, threads=0
+PASS  projection.job_defaults_and_task_fallback — state=queued, task=Zieltext
+PASS  projection.mission_revision_defaults — stage=2, revision=1
+PASS  projection.key_numbers_are_numbers — rpm=7
+PASS  projection.threads_count_comments_and_pings — comments=1
+PASS  projection.added_job_becomes_a_hint — added=j1
+PASS  projection.hints_are_ui_only — kind=projection-hint
+PASS  projection.finished_job_is_reported_once — finished=j1
+PASS  projection.state_change_is_a_hint — changed=j1
+PASS  projection.no_change_no_hints — hints=0
+Projektions-Pruefungen gruen
+
+### autonomy 1694ms exit=0
+PASS  autonomy.levels_three — 1:manuell 2:lernen 3:fusion
+PASS  autonomy.levels_staged — 1=false/false 2=true/false 3=true/true
+PASS  autonomy.default_is_one — level=1 outjob=false
+PASS  autonomy.normalize_clamps — 0->1 4->1 2.5->1 '2'->2
+PASS  autonomy.config_file_has_one — config.json autonomy=1
+PASS  autonomy.env_level_two
+PASS  autonomy.env_level_three
+PASS  autonomy.env_invalid_falls_back
+PASS  autonomy.env_outjob_override_hard
+PASS  autonomy.prompt_level_one_blocks_fusion — Stufe 1 nennt die Grenze, der Zaun bleibt
+PASS  autonomy.prompt_level_three_allows_fusion — Stufe 3 erlaubt Fusion, der Zaun bleibt
+PASS  autonomy.fusion_needs_level_three — action=fused pool=1 secret=1
+PASS  autonomy.fence_applies_without_fusion — action=learned secret=0 name=Design-System & Hierarchie
+PASS  autonomy.release_stays_manual — mode=manual policy=manuell
+PASS  autonomy.no_second_backjob — kinds=work,skill_outjob,legacy_system,team_meeting
+PASS  autonomy.orchestrator_passes_level — Laufzeit setzt die Grenze; der Bibliotheks-Default bleibt der manuelle Aufruf
+
+OK    autonomy (16 Pruefungen, 0 Fehler)
+
+### gate 2301ms exit=0
+PASS  evidence.word_rejected — Evidenz-Eintrag ist kein datei:zeile: x
+PASS  evidence.line_accepted
+PASS  evidence.missing_file_rejected — Evidenz-Datei fehlt: fehlt.txt
+PASS  evidence.object_accepted
+PASS  evidence.escape_rejected — Evidenz-Pfad verlaesst den Arbeitsbaum: ../aussen.txt
+PASS  evidence.no_root_rejected — Evidenz nicht pruefbar: kein Arbeitsbaum
+PASS  evidence.line_required — Evidenz-Eintrag ist kein datei:zeile: beleg.txt
+PASS  evidence.object_line_required — Evidenz-Eintrag ohne Zeile: beleg.txt
+PASS  evidence.symlink_escape_rejected — Evidenz-Pfad verlaesst den Arbeitsbaum: link.txt
+PASS  evidence.directory_rejected — Evidenz ist keine Datei: ordner
+PASS  evidence.line_beyond_file_rejected — Evidenz-Zeile 99999 liegt ausserhalb von beleg.txt (4 Zeilen)
+PASS  evidence.range_beyond_file_rejected — Evidenz-Zeile 99 liegt ausserhalb von beleg.txt (4 Zeilen)
+PASS  contract.status_names_actual_and_allowed — status ungueltig: "fertig" (Feld: status, erlaubt: complete, blocked)
+PASS  contract.parse_names_position — Freitext nach CONTRACT: ist kein JSON (Position unbekannt): Unexpected token '`', "```json
+{""... is not valid JSON
+PASS  contract.minlength_rejected — acceptance zu kurz: 2 Zeichen, mindestens 40 (Feld: acceptance)
+PASS  contract.minlength_accepts_long_value — null
+PASS  stage.evidence_placeholder_rejected — Evidenz-Eintrag ist kein datei:zeile: x
+PASS  stage.evidence_valid_accepted
+PASS  stage.final_gate_warning_rejected
+PASS  stage.harden_warning_rejected — Warnungen sind ab harden keine Abnahme
+PASS  stage.no_root_blocks_evidence — Evidenz nicht pruefbar: kein Arbeitsbaum
+PASS  stage.plan_needs_no_evidence
+PASS  stage.verdict_block_rejected — Verdict block: 1 offener Befund — Scope mit Dateien und Abnahme schreiben
+PASS  stage.verdict_pass_not_blocked — null
+PASS  stage.review_block_rejected — Verdict block: 1 offener Befund — Scope mit Dateien und Abnahme schreiben
+PASS  stage.harden_open_findings_rejected — 1 offener Befund ab harden — Test fuer die Kante schreiben
+PASS  stage.review_open_findings_allowed — null
+PASS  stage.harden_without_findings_passes — null
+PASS  tree.warning_blocks_final_gate — gateFailed=1
+PASS  tree.child_evidence_valid_accepted — gateFailed=0
+PASS  tree.warning_ignored_before_acceptance — gateFailed=0
+PASS  tree.leaf_without_scope_allowed — Blatt braucht laut Schema kein scope/acceptance
+PASS  tree.leaf_with_evidence_no_scope_accepted — Blatt mit Beleg, ohne scope/acceptance
+PASS  tree.leaf_without_evidence_rejected — Evidence-Pflicht gilt auch für Blätter
+PASS  tree.delegating_role_needs_scope — gateFailed=1
+PASS  tree.child_fake_evidence_rejected — gateFailed=1
+PASS  tree.child_fake_evidence_open_at_plan — plan verlangt keine Evidenz
+PASS  tree.repair_still_counts_as_done — replaces_job_id bleibt Reparatur
+PASS  tree.verdict_block_fails — gateFailed=1
+PASS  tree.verdict_notes_visible — {"active":0,"failed":0,"gateFailed":0,"warned":1,"total":1}
+PASS  tree.open_findings_block_harden — gateFailed=1
+PASS  tree.open_findings_open_at_review — gateFailed=0
+PASS  handoff.keeps_verdict — {"jobId":"gate-verdict-block","role":"crosscheck","state":"complete","status":"complete","exit":0,"contractVersion":null,"resultRef":"job:gate-verdict-block","evidence":["beleg.txt:1"],"result":"Revie
+PASS  handoff.renders_verdict — [crosscheck] gate-verdict-block · complete/complete · exit 0
+Review-Ergebnis
+VERDICT: block · 1 offene(r) Punkt(e): Scope mit Dateien und Abnahme schreiben
+PASS  loop.blocking_verdict_creates_repair — job-mxh1j2z5-eebf91
+PASS  loop.repair_points_at_blocked_child — {"parent_id":"gate-loop-root","replaces_job_id":"gate-loop-child","role":"crosscheck","task":"Reparatur der blockierten Abnahme gate-loop-child (crosscheck).\nDer Review hat den Auftrag mit `verdict: block` abgelehnt. Behebe genau die offenen Punkte und liefere einen neuen Contract mit Evidenz.\n1. Scope mit Dateien und Abnahme schreiben\nPunkte, die du nicht beheben kannst, bleiben offen und werden benannt — nicht als erledigt gefuehrt."}
+PASS  loop.repair_task_names_the_fix — Reparatur der blockierten Abnahme gate-loop-child (crosscheck).
+Der Review hat den Auftrag mit `verdict: block` abgelehn
+PASS  loop.one_repair_per_block
+
+Contract-Gate-Pruefungen: 48/48 gruen
+
+### compression 1293ms exit=0
+PASS  compression.session_default_on
+PASS  compression.off_skips
+PASS  compression.off_no_row
+PASS  compression.applied
+PASS  compression.row
+PASS  compression.method
+PASS  compression.evidence_kept
+PASS  compression.digest
+PASS  compression.status_1
+PASS  compression.report_shape
+PASS  compression.report_unknown
+PASS  report.inserted
+PASS  report.html
+PASS  report.stats
+PASS  compression.session_delete
+PASS  report.session_delete
+
+16/16 checks passed
+
+### pathsGuard 49ms exit=0
+PASS  paths.protected_present — 7
+PASS  paths.write_present — 26
+PASS  paths.protected_all_block
+PASS  paths.write_all_block
+PASS  paths.normal_open
+PASS  paths.read_vs_write
+PASS  paths.ui_read_only
+PASS  paths.tool_defs_write_only
+PASS  paths.copy_covers_protected
+PASS  paths.env_variants
+PASS  paths.deny_contract_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/contracts/output.json
+PASS  paths.deny_hooks_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/hooks/freebuff-hooks.mjs
+PASS  paths.deny_tool_defs_with_reason — Runtime-Datei ist schreibgeschuetzt: factory/lib/tools/defs.mjs
+PASS  paths.deny_env_with_reason — Pfad ist gesperrt: .env
+PASS  paths.deny_outside — Pfad ausserhalb des Workspaces: ../ausserhalb.txt
+PASS  paths.allow_editor_workspace — erlaubt
+PASS  paths.allow_read_runtime — erlaubt
+Pfad-Guard gruen
+
+### weightsDecay 33ms exit=0
+PASS  decay.entry_present — decided
+PASS  decay.state_decided — decided
+PASS  decay.decision_pointer — docs/entscheidungen/decay-r7.md
+PASS  decay.file_exists — docs/entscheidungen/decay-r7.md
+PASS  decay.gap_states_read_time — Notizgewicht bleibt stabil; Rezenz/Evidenz nur im Lese-Rang (noteScore), kein Schreib-Decay
+PASS  decay.doc_date
+PASS  decay.doc_decision_section
+PASS  decay.doc_no_persistent_decay
+PASS  decay.doc_review_condition
+PASS  decay.doc_measurement_not_feeling
+PASS  decay.decided_have_files — docs/entscheidungen/decay-r7.md
+PASS  decay.states_known — connected,connected,partial,decided,missing,connected,connected,partial,connected,missing
+PASS  decay.read_time_rank_exists — 0.9 > 0.825
+PASS  decay.half_life_documented — 604800000
+PASS  decay.report_prints_decision
+PASS  decay.report_keeps_state — Zustand bleibt sichtbar
+Decay-Entscheidung gruen
+
+### run-all-self 130ms exit=0
+PASS  run_all.e2e_red_rotation_runs — Exit 1, beide Marker vorhanden
+PASS  run_all.failure_exit — Gesamt-Exit ist nicht null
+      Schichten: Kindprozesse + Abbruchsemantik + Standard-Runner
+
+### skillsSpecialization 625ms exit=0
+PASS  skills.specialization_editor_design_vs_engine — design=canvas-svg-precision, engine=engine-tick-determinism
+PASS  skills.specialization_role_catalogs
+PASS  skills.telemetry_persists_specialization_and_exposes_ui_fields — row=design-editor, metrics=design-editor, boost=1
+skills-specialization: alle Pruefungen gruen
+
+### forum 4340ms exit=0
+PASS  forum.no_event_no_post — 0 Posts ohne Ereignis
+PASS  forum.post_from_job_end — 1 Posts, Art erledigt, Figur Yui
+PASS  forum.no_figure_no_post — 0 Posts ohne Figur
+PASS  forum.same_event_one_post — 1 Posts aus zwei Zustellungen
+PASS  forum.same_fact_one_post — 0 Posts aus zwei Fakt-Ereignissen
+PASS  forum.order_newest_first — zurueckgekehrt@2026-12-08T12:00:00.000Z | ueberrascht@2026-12-08T11:00:00.000Z | erledigt@2026-12-08T10:00:00.000Z
+PASS  forum.actor_matches_job
+PASS  forum.paging_no_gap — Seiten 2/2, gesamt 4
+PASS  forum.body_has_fact
+PASS  forum.failed_kind — verloren: Job ddd4444 ist mit Exit 1 ausgefallen: Provider weg. Ich uebernehme den Nachweis.
+PASS  forum.rival_only — fremd 0, Rivale 1, Ren: 1 belegte Befund in Job eee6666. Sachlich bleibt es trotzdem.
+PASS  forum.level_up_once — 1 Ereignisse, 1 Posts, Stufe 2 erreicht, 70 XP. Applaus ist optional.
+PASS  forum.single_writer — direkte Schreiber: keine, ohne Ereignis: 0, verwaist: 0
+
+OK    Forum-Chronik (13 Pruefungen, 0 Fehler)
+
+### graph 80ms exit=0
+PASS  scene.empty_world_is_not_a_crash — nodes=0, pairs=0
+PASS  scene.six_figures_max — nodes=6, pos=6
+PASS  scene.running_role_gets_a_node — node=role-editor, current=j1
+PASS  scene.focus_point_is_normalized — focus=0.283/0.768
+PASS  scene.board_builds_one_pair — pairs=editor|thinker
+PASS  scene.open_ping_wins — ping=open
+PASS  scene.main_is_not_a_figure — pairs=0, mainPosts=1
+PASS  scene.delegation_links_parent_and_child — delegations=1
+PASS  scene.delegation_task_is_short — task=Prüfe die Kante
+PASS  scene.ratio_uses_learned_limits — rpm=20/40 ratio=0.5
+PASS  scene.cooldown_marks_the_load — stroke=var(--bad)
+PASS  scene.mission_is_passed_through — mission=m1
+PASS  scene.signature_reacts_to_mission — gleiche Eingabe, gleiche Signatur; neue Mission, neue Signatur
+Bühnen-Pruefungen gruen
+
+### legacyTeam 3152ms exit=0
+PASS  legacy.count
+PASS  legacy.keys
+PASS  legacy.team
+PASS  legacy.names
+PASS  legacy.snapshot
+PASS  legacy.snapshot_names
+PASS  gitqa.count
+PASS  gitqa.keys
+PASS  gitqa.stable_agent
+PASS  legacy.stable_ids
+PASS  legacy.model_survives
+PASS  legacy.blocked_recovers
+PASS  legacy.no_spawn
+PASS  legacy.no_retire
+PASS  legacy.job_binding
+PASS  legacy.snake_binding
+PASS  legacy.project_cannot_target
+PASS  legacy.target_required
+
+18/18 checks passed
+
+### loopChar 1295ms exit=0
+PASS  states.count — queued,running,waiting,complete,failed,blocked,cancelled,complete_with_errors,retired
+PASS  states.terminal — complete,failed,blocked,cancelled,complete_with_errors,retired
+PASS  edge.claim
+PASS  edge.claim_rejects_running
+PASS  edge.wait_resume
+PASS  edge.cancel_rejects_running
+PASS  edge.finish
+PASS  cas.stale_version — stale_version
+PASS  cas.claim_once — {"changed":true,"state":"running","from":"queued","version":2,"event":"claim","reason":"ok"}
+PASS  cas.second_claim_rejected — illegal_transition
+PASS  wake.blocked_by_active_child — woke=false
+PASS  wake.resumes_once — woke=true
+PASS  wake.idempotent — woke=false
+PASS  escalation.idempotent_per_mission — first=true second=false
+PASS  escalation.resolve_cas — first=true second=false
+PASS  escalation.evidence_required — escalation_invalid/evidence
+PASS  dispatch.manager_only — dispatch ist nur fuer Managerrollen erlaubt
+PASS  dispatch.acceptance_required — dispatch_jobs: acceptance fehlt bei Eintrag 1 — jedes Kind braucht ein pruefbares Abnahmekriterium (woran ist der Auftrag erfuellt?)
+PASS  stages.count_and_order — plan,plan-review,implement,adversarial-review,harden,final-gate,push
+PASS  stages.plan_review_is_evil_twin — plan-review nennt evil-twin
+PASS  stages.push_requires_release — push nennt Freigabe
+
+Loop-Charakterisierung: 21/21 PASS
+
+### weights 49ms exit=0
+PASS  weights.scales_present — vector,pool,note,promptTier,typography
+PASS  weights.scales_unique — vector,pool,note,promptTier,typography
+PASS  weights.scales_ranges
+PASS  weights.preference_neutral — 0
+PASS  weights.preference_max — 0.27
+PASS  weights.preference_negative — -0.015
+PASS  weights.preference_clamped — 0.27
+PASS  weights.label_neutral — 1 · neutral
+PASS  weights.label_positive — 5 · +0.12
+PASS  weights.label_negative — 0.5 · −0.01
+PASS  weights.label_off — aus
+PASS  weights.note_weight_dominates
+PASS  weights.note_recency — 0.75 > 0.6077
+PASS  weights.note_evidence
+PASS  weights.note_bounded
+PASS  weights.tiers_sum — 0.35+0.35+0.3
+PASS  weights.plan_includes — {"P0":10,"P1":10,"P2":20}
+PASS  weights.plan_order — p0,p1,p3,p2
+PASS  weights.plan_unknown_tier_capped — [{"id":"alt","tier":"P2","tokens":20,"priority":0,"index":0,"reason":"budget"}]
+PASS  weights.no_p3_tier — P0,P1,P2
+PASS  weights.plan_used_bound — 40/200
+PASS  weights.tokens_estimate — 101
+PASS  weights.escalation_ok
+PASS  weights.escalation_warn
+PASS  weights.escalation_escalate
+PASS  weights.escalation_fail
+PASS  weights.escalation_unknown
+PASS  weights.coverage_ids — 10 Punkte
+PASS  weights.regret_zero
+PASS  weights.regret_half — 0.5
+PASS  weights.reject_rate
+PASS  weights.context_loss — 0.3333
+PASS  weights.context_loss_no_events
+PASS  weights.context_loss_event_shape — 0.5
+PASS  weights.escalation_consumers — contractRejectRate:report-weights + job-ledger (contractValidity) routeRegret:report-weights contextLossRate:report-weights (session.digest) noteDropHigh:report-weights errorPressure:null contractRetries:null promptBudgetUse:report-weights
+PASS  weights.coverage_pool_history — Bonus korrekt; weight_history schreibt jede Aenderung (model-catalog) und der Report liest sie
+PASS  weights.no_false_llm_claim
+PASS  weights.tokens_per_job
+PASS  weights.impact_insufficient
+PASS  weights.impact_delta — {"successRate":0.5,"tokensPct":0}
+PASS  weights.impact_tokens — 0
+Gewichts-Pruefungen gruen
+
+### loopDecide 36ms exit=0
+PASS  loopDecide.actions_closed — ignore,wait,resume,block_rounds,reject_complete,finish
+PASS  loopDecide.context_normalized — 2/0/0
+PASS  loopDecide.context_rejects_unknown_kind — LoopContext: unbekannte Art "quatsch"
+PASS  loopDecide.wake_unknown_parent
+PASS  loopDecide.wake_not_waiting
+PASS  loopDecide.wake_active_children
+PASS  loopDecide.wake_resume
+PASS  loopDecide.manager_non_manager
+PASS  loopDecide.manager_waits
+PASS  loopDecide.manager_round_limit
+PASS  loopDecide.manager_zero_limit
+PASS  loopDecide.manager_rejects_complete_over_failure
+PASS  loopDecide.manager_complete_without_failure
+PASS  loopDecide.manager_contract_error_skips_reject
+PASS  loopDecide.manager_blocked_status_finishes
+PASS  loopDecide.decision_is_pure — reject_complete/reject_complete
+PASS  loopDecide.module_has_no_imports — loop.mjs ist reine Funktion
+PASS  loopDecide.wired_in_loop — orchestrator.mjs und manager.mjs entscheiden ueber decideStep
+
+OK    loopDecide (18 Pruefungen, 0 Fehler)
+
+### domain 35ms exit=0
+PASS  domain.clamp
+PASS  domain.job_state
+PASS  domain.event_kind
+PASS  domain.session_turn
+PASS  domain.wants_orchestrator
+PASS  domain.swarm_policy — {"collectors":2,"thinkers":0,"editors":1,"reviewers":2}
+PASS  domain.swarm_tasks — ["code-researcher","code-researcher","editor","crosscheck","crosscheck"]
+PASS  domain.swarm_caps
+PASS  domain.extract_fenced
+PASS  domain.normalize_roles
+PASS  domain.validate
+PASS  domain.validate_rejects
+PASS  domain.normalize_contract
+PASS  domain.exit
+Domaenen-Pruefungen gruen
+
+### agnesFlash 1142ms exit=0
+PASS  agnes.flash_predicate_accepts — agnes-2.5-flash, agnes-3.0-flash
+PASS  agnes.flash_predicate_rejects — pro, nackt, video, gemischt, fremd
+PASS  agnes.catalog_rejects_pro — Agnes akzeptiert nur Flash-Modelle (agnes-<version>-flash): agnes-3.0-pro
+PASS  agnes.parse_drops_pro — agnes-2.5-flash, agnes-3.0-flash
+PASS  agnes.merge_drops_pro — {"rejected":1,"total":2}
+PASS  agnes.legacy_pro_purged — keine Non-Flash-Zeile im Katalog
+PASS  agnes.template_only_flash — agnes-2.5-flash, agnes-2.0-flash, agnes-1.5-flash
+PASS  agnes.provider_load_only_flash — agnes-2.5-flash, agnes-2.0-flash, agnes-1.5-flash, agnes-3.0-flash
+PASS  agnes.pool_only_flash — agnes-2.5-flash, agnes-3.0-flash
+PASS  agnes.legacy_pro_hidden — agnes-2.5-flash, agnes-2.0-flash, agnes-1.5-flash, agnes-3.0-flash
+PASS  agnes.legacy_pro_not_routable — kein Pin, keine Route
+PASS  agnes.plan_mixed_skips_pro — agnes/agnes-2.5-flash, nvidia/nvidia/test-a, nvidia/nvidia/test-b, nvidia/nvidia/test-c, nvidia/nvidia/test-d
+PASS  agnes.pins_reject_pro — thinker: Agnes nur Flash-Modelle, nicht agnes-3.0-pro
+PASS  agnes.job_rejects_pro — Battle ungueltig: pins — thinker: Agnes nur Flash-Modelle, nicht agnes-3.0-pro
+SUMMARY agnes-flash — 14 Pruefungen, 0 FAIL
+
+### patches 4052ms exit=0
+PASS  plan.status_clean — clean
+PASS  plan.does_not_write
+PASS  plan.fingerprint_stable
+PASS  fingerprint.accepted — applied
+PASS  apply.status_applied
+PASS  apply.verify_ok — [{"path":"x.txt","ok":true,"reason":""}]
+PASS  apply.second_is_already — already
+PASS  apply.second_writes_nothing
+PASS  insert.idempotent_single — inserted=1
+PASS  hash.wrong_sha_conflict — stand_abweichend
+PASS  hash.apply_blocked_no_write
+PASS  anchor.missing
+PASS  anchor.ambiguous — anker_2x_statt_1x
+PASS  partial.detected — teilweise_angewendet
+PASS  path.traversal — path_blocked/path_blocked
+PASS  path.absolute — path_blocked/path_blocked
+PASS  path.windows_absolute — path_blocked/path_blocked
+PASS  path.git — path_blocked/path_blocked
+PASS  path.env — path_blocked/path_blocked
+PASS  path.node_modules — path_blocked/path_blocked
+PASS  path.secrets — path_blocked/path_blocked
+PASS  path.no_write
+PASS  path.case_data — Factory/Data/state.db
+PASS  path.case_secrets — FACTORY/SECRETS/key
+PASS  path.case_state — FACTORY/STATE/x
+PASS  path.case_env — .ENV
+PASS  path.ads — factory/ui/x.js:ads
+PASS  path.device_con — CON
+PASS  path.device_nul — a/NUL.txt
+PASS  path.trailing_dot — trail./x
+PASS  path.case_no_write
+PASS  path.symlink_escape_plan
+PASS  path.symlink_escape_apply
+PASS  path.symlink_outside_untouched
+PASS  toctou.refused — patch_conflict
+PASS  toctou.file1_rolled_back — "EINS\n"
+PASS  toctou.foreign_change_kept — "FREMD\n"
+PASS  errors.no_host_path_load — Patch-Verzeichnis fehlt
+PASS  errors.no_host_path_plan — Patch-Root nicht erreichbar
+PASS  rollback.failed_code — patch_failed
+PASS  rollback.file1_restored
+PASS  rollback.file2_restored
+PASS  rollback.journal_state — rolled_back
+PASS  rollback.no_temp_left
+PASS  lock.fresh_blocked — patch_locked
+PASS  lock.fresh_no_write
+PASS  lock.stale_taken — applied
+PASS  lock.released
+PASS  journal.rollback_restores — Z1->Z0/rolled_back
+PASS  create.applied
+PASS  create.second_already
+PASS  create.conflict_existing — datei_existiert_abweichend
+PASS  crlf.hit
+PASS  crlf.preserved — "a\r\nB\r\n"
+PASS  eol.mixed_refused
+PASS  eol.mixed_no_write
+PASS  sha.eol_lf — clean/applied
+PASS  sha.eol_crlf — clean/applied
+PASS  series.plan_naive_conflict
+PASS  series.plan_sequential — clean,clean
+PASS  verify.after_manual_false — nicht_angewendet
+PASS  fingerprint.stale_refused — stale_plan
+PASS  fingerprint.stale_no_write
+PASS  load.broken_json
+PASS  load.invalid_id
+PASS  bundles.real_three — 001-cozy-runtime,002-routing-gewichte,003-routing-hotpath
+PASS  bundles.real_shape
+Patch-Prüfungen grün
+
+### relation 9672ms exit=0
+PASS  guild.target — 30 Sitze
+PASS  guild.identities
+PASS  guild.team_cap
+PASS  guild.seats
+PASS  guild.weights
+PASS  guild.role_candidates
+PASS  selection.pin
+PASS  selection.wrong_role_rejected
+PASS  selection.auto
+PASS  selection.explores_pool
+PASS  relation.classify
+PASS  relation.evidence
+PASS  relation.idempotent
+PASS  relation.stats
+PASS  relation.combo_escalates
+PASS  relation.combo_counts
+PASS  relation.focus_formula
+PASS  marker.maker
+PASS  marker.reviewer
+PASS  relation.canonical_finding
+PASS  relation.canonical_persisted
+PASS  relation.unattributed_no_blame
+PASS  relation.no_phantom
+PASS  context.persistent
+PASS  context.status_token_filtered
+PASS  rivalry.pair
+PASS  rivalry.marked
+PASS  rivalry.generalized
+PASS  ranking.measured_competence
+PASS  ranking.rivalry_exposed
+PASS  ranking.weights_adapt
+PASS  rivalry.guild_exposed
+PASS  rivalry.bias_per_question
+PASS  rivalry.bias_decay
+PASS  rivalry.self_vote_blocked
+PASS  rivalry.missing_pair_open
+PASS  risk.decay
+PASS  job.identity_bound
+
+Gilde/Relation: 38/38 PASS
+
+### battlePath 10145ms exit=0
+PASS  Battle-Input traegt den decayten Rivalitaets-Bias je Rolle und Frage
+PASS  startMission startet den Battle-Job und blockiert die Mission
+PASS  runTeamMeetingJob persistiert das Battle und wartet auf Freigabe
+PASS  approveBattleForMission startet genau den Plan-Job
+PASS  runIntake liefert einen Katalogentwurf statt einer Mission
+PASS  Katalog-Persistenz: Antworten, Freigabe, einmaliger Start
+PASS  Veto verhindert den Plan-Job, Reopen oeffnet nur die Entscheidung
+PASS  Veto nach freigegebenem Plan ist zu spaet
+PASS  Kataloge aus zwei Sessions kollidieren nicht
+PASS  Ein Claim ohne Mission wird mit derselben ID fortgesetzt
+PASS  Zwei gleichzeitige Katalogstarts legen eine Mission an
+PASS  Ungueltiger Team-Meeting-Kontext markiert die Stufe als failed
+PASS  Erwartete Katalog- und Battle-Fehler sind 4xx, nicht 500
+PASS  Zwei gleichzeitige Freigaben erzeugen einen Plan-Job
+PASS  Echter 5-Rollen-Battle: Stub 7810, Job-Exit 0, Trace ohne Fehler
+PASS  runJob führt team_meeting über executeTeamMeetingJob aus (Pump)
+PASS  Pump: Fehler im Team-Meeting-Handler laesst die Stage nicht running
+Battle-Pfad: 17/17 Pruefungen bestanden.
+
+SEPARAT  progression, releaseLocal, mission — eigener Block, seriell, ohne 60-s-Budget
+
+### progression 5936ms exit=0
+PASS  progression.calibration_adapts_to_history — rich=0/85/240/480
+PASS  progression.skill_domain_prefers_task_evidence_over_stage — API bleibt Backend, UI bleibt Frontend, generische Implementierung nutzt den Stufen-Fallback
+PASS  progression.xp_rules_exact — editor=72 XP (Lvl 2), orchestrator=53 XP (Lvl 2)
+PASS  progression.failures_zero_xp_with_history — thinkerXP=0, history=2
+PASS  progression.replay_protection_idempotent — inserted1=10, inserted2=0, totalXp=125
+PASS  progression.milestones_and_event_refs — edMilestones=first_clean_job,full_receipt_chain,mission_contributor
+PASS  progression.mission_stages_require_successful_jobs — verified=mission_stage:mis-1:implement
+PASS  progression.calibration_counts_terminal_jobs_only — sampleJobs=6
+PASS  progression.agent_detail_lookup
+PASS  progression.skill_pool_impulses_and_failure_guard — editor=2/4, thinker=0, impulses=4
+PASS  progression.skill_activation_is_persisted_and_injected — activations=1, injectedBytes=596
+PASS  progression.telemetry_records_evidence_for_terminal_work — quality=0.98, composite=0.9614, skills=2
+PASS  progression.telemetry_replay_is_idempotent_and_tracks_combinations — runs=2, comboSamples=2
+PASS  progression.telemetry_rolls_quality_into_skills — skills=2, combos=1
+PASS  progression.telemetry_excludes_cancellations_and_outjobs_without_xp_or_pruning — ledger=10, skills=2
+PASS  progression.skill_outjob_crafts_directive_triggers_and_animation — action=learned, preset=prism-wave, triggers=10
+PASS  progression.skill_prompt_metadata_is_sanitized_before_injection — gespeicherte Namen und Direktiven koennen weder Prompt-Overrides noch Zugangsdaten-/Shell-Abfragen in Folgejobs tragen
+PASS  progression.skill_outjob_fusion_only_accepts_curated_candidates — action=learned, remaining=skill-fusion-guard-1,skill-fusion-guard-2,skill-fusion-guard-3,skill-mxh1jf5e-281e99
+PASS  progression.skill_outjobs_do_not_award_normal_xp — before=72, after=72
+PASS  progression.http_endpoints_and_poll_idempotency — totalXp=150, expected=150, missStatus=404
+PASS  progression.skill_outjob_http_queue_and_idempotency — status=202, kind=skill_outjob, repeated=true
+PASS  progression.skill_activation_http_read — activations=1
+PASS  progression.skill_fusion_and_autofuse_endpoints — secret=UI-Meisterschaft, used=2/4
+PASS  progression.ui_team_slots_carry_level — slots=9, editorLevel=4, xp=380
+PASS  progression.ui_agent_dossier_shows_evidence — Team-Level/XP und belegte Agentenakte sichtbar
+PASS  progression.ui_skill_pool_and_fx_markup — Pool-Metriken, Autofuse und Effektform im Markup
+PASS  progression.ui_activation_map_for_running_job — activations=2
+Progressions-Pruefungen gruen
+
+### releaseLocal 2006ms exit=0
+PASS  remote.mismatch_blocked — ungleiche SHAs
+PASS  remote.unverified_not_success — ok ohne verified zaehlt nicht
+PASS  local.snapshot_repo — true/null/true
+PASS  local.snapshot_no_error
+PASS  local.session_complete — complete/kein Fehler
+PASS  local.session_push_skipped — {"action":"push","status":"skipped","at":"2026-12-10T04:12:22.690Z","reason":"Kein Git-Remote konfiguriert; lokal abgeschlossen"}
+PASS  local.session_committed — 5c6ed579/true
+PASS  local.tree_clean — sauber
+PASS  local.commit_count — 2
+PASS  local.archived_session_blocked — session_closed/Session ist geschlossen
+PASS  local.mission_complete — complete/mission-local
+PASS  local.mission_push_skipped — {"action":"push","status":"skipped","at":"2026-12-10T04:12:23.113Z","reason":"Kein Git-Remote konfiguriert; lokal abgeschlossen"}
+PASS  local.mission_state_complete — complete/push
+PASS  local.push_stage_complete — complete
+PASS  local.blocked_stays_blocked — release=complete, mission=blocked
+PASS  local.no_blocked_trace — 0 blocked-Events
+PASS  local.complete_traced — 3 complete-Events
+PASS  local.approve_idempotent — complete
+PASS  local.push_still_guarded — Kein Git-Remote konfiguriert
+PASS  remote.push_verified — {"status":"ok","verified":true,"remoteSha":"d8fecbc8"}
+PASS  remote.ref_matches_head — d8fecbc8 = d8fecbc8
+PASS  local.no_repo_blocked — blocked/Kein Git-Repository: /workspace/chats/d64e4ebf30b756b710ed7659/factory/test/.release-local/kein-repo
+Release-Pfad gruen (lokal ohne Remote, Push mit verifiziertem Remote-SHA)
+
+### mission 5692ms exit=0
+PASS  mission.start — plan/7
+PASS  mission.prompt — AUTONOME MISSION mission-mxh1jkx3-bffd32 · STUFE 1/7: Planung  CEO-ZIEL: Baue ei
+PASS  mission.stages — 7
+PASS  mission.unknown_id_is_null — null
+PASS  mission.unknown_id_maps_404 — 404
+PASS  mission.step_prompt — PLAN-SCHRITT: API bauen
+PASS  mission.step_acceptance_wins — Schritt schlaegt Mission, keine Dublette
+PASS  mission.acceptance_fallback — Mission als Fallback
+PASS  mission.no_empty_acceptance — kein leerer Block
+PASS  mission.worker_prompt_acceptance — Abnahme im Worker-Prompt
+PASS  mission.worker_prompt_no_empty — ohne Abnahme unveraendert
+PASS  mission.wait_for_child — plan
+PASS  mission.child_done_advances — plan-review
+PASS  mission.stage_handoff — Kind-Ergebnis im Prompt
+PASS  mission.resume_scope_before_report — scope@130 report@169
+PASS  mission.advance_2 — implement/running
+PASS  mission.advance_3 — adversarial-review/running
+PASS  mission.advance_4 — harden/running
+PASS  mission.advance_5 — final-gate/running
+PASS  mission.release_ready — awaiting_release/awaiting_release/ready
+PASS  mission.release_evidence — Fertig: 7 Schritte · 11 Dateien · Evidenz: factory/test/mission.mjs:1, factory/test/missio
+PASS  mission.no_fake_push — kein publish-Job
+PASS  mission.session_closed_blocks — blocked/blocked
+PASS  mission.child_failure_blocks — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 1, Gatefehler 0, ok)
+PASS  mission.contract_gate — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 0, Gatefehler 0, Contract fehlt)
+PASS  mission.role_gate — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 0, Gatefehler 0, Contract-Rolle thinker passt nicht zu orchestrator)
+PASS  mission.blocked_child_blocks — blocked/Stufe plan fehlgeschlagen (Job exit 0, Baumfehler 1, Gatefehler 0, ok)
+PASS  mission.repair_advances — running/plan-review
+PASS  mission.child_role_gate — running/plan-review/null
+PASS  escalation.block_open — mission_blocked:plan/high
+PASS  escalation.owner_action — orchestrator/Stufe plan erneut ausfuehren oder Scope anpassen (Revision 1)
+PASS  escalation.evidence_stage — {"stage":"plan","revision":1,"fehler":"Stufe plan fehlgeschlagen (Job exit 0, Ba
+PASS  escalation.board_entry — Threads=1
+PASS  escalation.cause_stage — mission_blocked:plan
+PASS  escalation.idempotent — created=false/offen=1
+PASS  escalation.idempotent_job — created=true/false offen=1
+PASS  escalation.rejects_empty_action — escalation_invalid/next_action rows=6->6
+PASS  escalation.no_empty_owner_action — leere Faelle=0
+PASS  escalation.single_writer — factory/lib/escalations.mjs
+PASS  escalation.no_legacy_writer — kein Altname
+PASS  escalation.per_stage_case — created=true/offen=2
+PASS  escalation.requires_owner — evidence/owner/next_action
+PASS  escalation.readers — orchestrator/orchestrator
+PASS  handoff.envelope — v=2 entries=2
+PASS  handoff.fields — {"jobId":"kid-1","role":"editor","state":"done","status":"complete","exit":0,"contractVersion":2,"resultRef":"job:kid-1","evidence":["a.mjs:1"],"clipped":true,"verdict":null,"findings":[],"blocking":false,"inPrompt":true}
+PASS  handoff.clipped — true/false
+PASS  handoff.omitted — entries=1/omitted=1
+PASS  handoff.render — [editor] kid-1 · done/complete · exit 0
+xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+PASS  handoff.empty — leer
+PASS  falsification.review_reached — plan-review
+PASS  falsification.block_holds_plan — plan/running/1/1/pending/steps=0
+PASS  falsification.switch_off_no_replan — plan-review/blocked/0
+
+52/52 Missionspruefungen gruen
+SEPARAT  3 Teile in 13.6s · Ergebnisse zaehlen ins Gate
+SKIP  docker_e2e — eigene Abnahme: `npm run test:docker:all` (lokal, nichts erzwingt sie)
+SUMMARY  domain=14/14 release=skip releaseApi=skip e2e=skip models=skip weights=41/41 fallback=skip keyless=skip cooldown=skip ledger=skip advance=skip gate=48/48 exhausted=skip orphan=skip cancel=skip provenance=skip releaseLock=skip auth=skip metrics=skip rpm=skip markers=skip jobInput=skip releaseApprove=skip patches=67/67 graph=13/13 events=skip patchesApi=skip rotation=skip
+SUMMARY  sessionApi=skip idle=skip mission=52/52 loopChar=21/21 delegation=skip jobContract=skip outbox=skip transitions=skip plan=skip inbox=skip context=skip recovery=skip scheduler=skip pumpGuard=skip battlePath=17/17 schema=skip controlE2e=skip uiScheduler=skip progression=27/27
+SUMMARY  deep=skip (83 Teile nur mit `npm run test:deep`) · Pool 60s/Teil, 240s gesamt · separiert ohne Deckel
+SUMMARY  separated=3/3 (progression, releaseLocal, mission) · seriell, eigenes Timeout, zaehlen ins Gate
+SUMMARY  time=30.0s mode=gate+separated
+SUMMARY  docker=skip empty=skip · Containerabnahme nicht gelaufen
+SUMMARY  native_expected=548 PASS=548 FAIL=0 not_run=0

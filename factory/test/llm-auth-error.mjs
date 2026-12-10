@@ -222,13 +222,24 @@ try {
   // hat: `Nvidia`, `Agnes`. Der Router liest sie nur, wenn der Name in `keyEnv`
   // steht; sonst ist ein hinterlegter Key unsichtbar und alles meldet `no_key`.
   const { providerKeys, getProvider: prov } = await import('../lib/providers.mjs')
-  const savedNv = process.env.NVIDIA_API_KEY
-  delete process.env.NVIDIA_API_KEY
+  // Der Alias gilt nur, wenn KEIN anderer Key-Name einen Wert liefert
+  // (providers.mjs). Eine Shell mit NVIDIA_NIM_API_KEY oder AGENT_KEYS kippt
+  // den Beweis, ohne dass der Code falsch waere. Deshalb werden alle
+  // Key-Namen des Providers fuer die Dauer der Pruefung stillgelegt und
+  // danach zurueckgegeben.
+  const keyNames = [...new Set([...prov('nvidia').keyEnv, 'Nvidia'])]
+  const savedKeys = new Map(keyNames.map((name) => [name, process.env[name]]))
+  for (const name of keyNames) delete process.env[name]
   process.env.Nvidia = 'nvapi-alias'
   const aliasKeys = providerKeys(prov('nvidia'), {})
   const withName = providerKeys(prov('nvidia'), { NVIDIA_API_KEY: 'nvapi-named' })
-  delete process.env.Nvidia
-  process.env.NVIDIA_API_KEY = savedNv
+  process.env.Nvidia = savedKeys.get('Nvidia')
+  if (process.env.Nvidia === undefined) delete process.env.Nvidia
+  for (const name of keyNames) {
+    if (name === 'Nvidia') continue
+    if (savedKeys.get(name) === undefined) delete process.env[name]
+    else process.env[name] = savedKeys.get(name)
+  }
   ok('keys.settings_alias_is_read',
     aliasKeys.includes('nvapi-alias') &&
       !withName.includes('nvapi-alias') && withName.includes('nvapi-named'),
