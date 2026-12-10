@@ -75,6 +75,12 @@ factory/test/.mission-markers-test/
 factory/test/.mission-orphan-test/
 factory/test/.cancel-ledger/
 factory/test/.auth-read/
+# 10.12.2026 aus einem vollen Tiefenlauf nachgetragen: drei Suiten legen ihre
+# Temp-Wurzel an und raeumen sie nur im Gutfall weg. Gefunden mit
+# `git status --porcelain` direkt nach `node factory/test/verify.mjs --deep`.
+factory/test/.release-lock/
+factory/test/.rpm-window/
+factory/test/.model-pool-api-test/
 
 # Tool- und Design-Archive: kein Quellstand.
 .bolt/
