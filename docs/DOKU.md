@@ -23,6 +23,7 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → README.md → docs/SYSTEMBESCH
 | [`MILESTONES.md`](../MILESTONES.md) | Tiefenarchiv vor dem Changelog | eingefroren, nur Nachtrag | kein Gate, nur verlinkt |
 | [`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv) | datierte Kennzahlen | Pre-Commit-Sync | `metrics:sync` schreibt; `docs-kanon.mjs` prüft die Tabellenstruktur |
 | [`docs/audits/**`](audits/) | Phasen-Audits: Beleg, keine Pflichtwahrheit | am Ende jeder Phase | kein Gate; offene Arbeit gehört nach `todo.md` |
+| [`docs/audits/ui/03-posts-aus-ereignissen.md`](audits/ui/03-posts-aus-ereignissen.md) | Richtung für Phase 2: welche echten Ereignisse einen Agenten-Post tragen | bei Änderung der Post-Quelle | kein Gate; Belege sind `events.type` und `receipts` |
 | [`docs/banners/README.md`](banners/README.md) | Rezept der Raster-Grafiken im README | bei jeder neuen oder ersetzten Grafik | `docs/banners/build.mjs` (Format, Maße, README-Verweise) |
 
 ## Regeln

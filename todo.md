@@ -133,6 +133,13 @@ Beleg und Reihenfolge: [`docs/audits/ui/02-phasenplan-rework.md`](docs/audits/ui
 Bestand: [`docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`](docs/audits/ui/01-bestandsaufnahme-2026-12-08.md).
 Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
 
+- [ ] **Phase 2: Agenten-Posts aus der echten Ereigniskette.** Das Forum wird
+  heute von `board-repo.mjs` und System-Threads geschrieben, nicht aus dem
+  Lauf. Abnahme: ein Post je Figur und Vorgang aus `job.queued`, `job.start`,
+  `job.end`, `mission.blocked`, `capability.denied` und den `board.*`-Events;
+  kein Post ohne Ereignis, kein erfundener Text, Replay erzeugt nichts.
+  Richtung und Quellen: [`docs/audits/ui/03-posts-aus-ereignissen.md`](docs/audits/ui/03-posts-aus-ereignissen.md).
+
 - [ ] **Drawer in Overlay-Einträge zerlegen.** `DrawerHost.jsx` (813 Zeilen)
   trägt sieben Ansichten in einem Monolithen. Abnahme: jede Ansicht ein eigener
   Registry-Eintrag, `ui-modules` grün, geöffnete Akte unverändert.
@@ -198,6 +205,14 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
   `0.2.0` ist eine Angleichung an die dokumentierte Versionslinie, keine
   veröffentlichte Version. Wer `0.2.0` erwartet hat, findet sie nirgends im
   Changelog — das ist Absicht, aber es ist eine sichtbare Änderung.
+
+- [ ] **`ui-dist` nach dem Merge neu bauen.** Der Branch `lebendig/ui`
+  ändert JSX, aber `factory/ui-dist/**` war tabu. Abnahme: `npm run build:ui`
+  auf dem gemergten Stand, Bundle im Browser geladen, Forum und Bühne unverändert.
+- [ ] **`VirtualList` mit variablen Kartenhöhen.** `BoardPanel` rechnet jetzt
+  mit der gemessenen Obergrenze (252/288 px), nicht mit der echten Höhe je
+  Karte. Abnahme: höhengenaue Vermessung oder feste Kartenhöhe ohne Textverlust,
+  Test mit mehr als 30 Threads.
 
 ## Arbeitsregeln für diesen Stand
 
