@@ -1,8 +1,8 @@
 {
   "measuredAt": "2026-12-10",
-  "wallMs": 70917,
-  "nativeExpected": 2342,
-  "pass": 2342,
+  "wallMs": 71203,
+  "nativeExpected": 2365,
+  "pass": 2365,
   "fail": 0,
   "notRun": 0,
   "gate": "pass",

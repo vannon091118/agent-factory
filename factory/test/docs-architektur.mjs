@@ -327,8 +327,10 @@ const ANKER = [
   [SRV_FLOW, 460, "route === '/api/patches'"],
   [SRV_SYSTEM, 65, "route === '/api/routing'"],
   [SRV_SYSTEM, 70, "route === '/api/model-scores'"],
-  [SRV_SYSTEM, 85, "route === '/api/capabilities'"],
-  [SRV_SYSTEM, 98, "route === '/api/sessions'"],
+  // +19 Zeilen: die Capability-Route uebersetzt typisierte Fehler (502/409/400)
+  // statt 500, der Zustandsblock wuchs entsprechend.
+  [SRV_SYSTEM, 104, "route === '/api/capabilities'"],
+  [SRV_SYSTEM, 117, "route === '/api/sessions'"],
   // Zeilennummern nach dem 09.12.2026 (+1 durch den `config`-Import,
   // +401-Sperre). Die Nummern sind der Sollinhalt, nicht die Wahrheit selbst:
   // wer router.mjs umsortiert, zieht diese Tabelle mit.
