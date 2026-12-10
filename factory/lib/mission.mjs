@@ -34,6 +34,8 @@ import { enqueueStage } from './mission/schedule.mjs'
 import { blockMission } from './mission/markers.mjs'
 import { withMissionLock } from './mission/lock.mjs'
 import { recordRevision } from './mission/plan.mjs'
+import { buildPreflight } from './mission/preflight.mjs'
+import { applyPreflight, listRights, refreshRightsPrompt } from './mission/rights.mjs'
 import { impactFor } from './inbox.mjs'
 import { classifyMissionShape } from './intake/classify.mjs'
 
@@ -87,6 +89,21 @@ async function updateMissionScopeInner(id, input = {}) {
   // Eine Revision ist eine Zeile in der Historie, nicht nur ein Zaehler: der
   // alte Plan bleibt unter seiner Revision lesbar.
   recordRevision(id, { revision, scope, acceptance, author: 'user' })
+  // Neue Revision, neue Rechtepruefung: der Preflight wird nachgezogen, bevor
+  // die naechste Stufe eingeordnet wird. Erteilte Freigaben bleiben bestehen.
+  applyPreflight({
+    missionId: id,
+    sessionId: mission.sessionId,
+    preflight: buildPreflight({
+      goal: mission.goal,
+      scope,
+      role: 'orchestrator',
+      approvals: [],
+      catalog: null,
+      prior: listRights({ missionId: id }),
+    }),
+  })
+  refreshRightsPrompt(id)
   // Impact vor dem Umbau festhalten: betroffen ist, was unter der alten
   // Revision arbeitet. Die Liste bleibt sichtbar, auch wenn der aktive Job
   // gleich abgebrochen wird — veraltete Ergebnisse werden markiert, nicht
@@ -213,6 +230,21 @@ export async function startMission({
         mission.id, at)
     }
   })
+  // Rechte-Preflight: vor der ersten Stufe steht fest, welche Werkzeuge in
+  // welchen Pfaden gelten. Deterministisch, ohne Modell; was fehlt, ist genau
+  // eine Frage — und bis zur Antwort im Lauf nicht verfuegbar.
+  applyPreflight({
+    missionId: mission.id,
+    sessionId: session.id,
+    preflight: buildPreflight({
+      goal: mission.goal,
+      scope: mission.scope,
+      role: 'orchestrator',
+      approvals: [],
+      catalog,
+      prior: [],
+    }),
+  })
   if (battle) {
     try {
       // Vor dem Enqueue auf running: der Pump kann den Job sofort starten und
@@ -261,7 +293,10 @@ export async function startMission({
     }
   }
   try {
-    return await enqueueStage(mission, MISSION_STAGES[0].id)
+    // Der Prompt liest den Preflight aus der Zeile; der In-Memory-Datensatz von
+    // eben kennt ihn noch nicht.
+    const fresh = get('SELECT * FROM missions WHERE id = ?', mission.id) || mission
+    return await enqueueStage(fresh, MISSION_STAGES[0].id)
   } catch (error) {
     // enqueueStage bumpt den Stand, bevor es einreiht. Der Marker braucht den
     // aktuellen Stand, sonst greift sein CAS nicht und die Mission bleibt
@@ -552,7 +587,23 @@ async function resumeMissionInner(id, input = {}) {
   })
   const note = String(input.note || '').trim()
   if (note) await reportStage(row.id, stage.id, note, 'user', null)
-  const { mission, job } = await enqueueStage(row, stage.id, row.stage_step_id || null)
+  // Eine neue Runde ist ein neuer Auftrag: die Rechte werden nachgezogen, ohne
+  // eine erteilte Freigabe still zu loeschen (granted bleibt granted).
+  applyPreflight({
+    missionId: row.id,
+    sessionId: row.session_id,
+    preflight: buildPreflight({
+      goal: row.goal,
+      scope: row.scope || row.goal,
+      role: 'orchestrator',
+      approvals: [],
+      catalog: null,
+      prior: listRights({ missionId: row.id }),
+    }),
+  })
+  refreshRightsPrompt(row.id)
+  const fresh = get('SELECT * FROM missions WHERE id = ?', row.id) || row
+  const { mission, job } = await enqueueStage(fresh, stage.id, row.stage_step_id || null)
   await trace('mission.resumed', { missionId: row.id, stage: stage.id, jobId: job.id, note: note ? note.slice(0, 200) : null })
   return { mission, job }
 }

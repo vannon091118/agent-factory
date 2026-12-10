@@ -427,6 +427,9 @@ db.exec(`
     -- Proportionalitaet des Auftrags: small/standard/deep. Die Runtime nutzt
     -- sie als Prompt-Hinweis; die Stufenwahrheit bleibt der Plan.
     work_shape TEXT NOT NULL DEFAULT 'standard',
+    -- Rechte-Preflight des Laufs als JSON (erlaubt/gesperrt/offen). Der Wert
+    -- entsteht vor Stufe 1 und ist danach ein Fakt des Auftrags, keine Frage.
+    rights TEXT NOT NULL DEFAULT '',
     revision INTEGER NOT NULL DEFAULT 1,
     stall_at TEXT,
     replan_pending INTEGER NOT NULL DEFAULT 0,
@@ -436,6 +439,25 @@ db.exec(`
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
   );
+  -- Rechte je Werkzeug und Pfadbereich. Eine Freigabe wird hier zur
+  -- Erlaubnis, eine Ablehnung zur Sperre; beides ist widerrufbar. Die Zeilen
+  -- sind die Wahrheit, missions.rights ist der daraus gerenderte Prompt.
+  CREATE TABLE IF NOT EXISTS mission_rights (
+    id TEXT PRIMARY KEY,
+    mission_id TEXT,
+    session_id TEXT NOT NULL,
+    tool TEXT NOT NULL,
+    paths TEXT NOT NULL DEFAULT '[]',
+    status TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'preflight',
+    reason TEXT NOT NULL DEFAULT '',
+    decided_by TEXT,
+    decided_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS mission_rights_mission ON mission_rights(mission_id, status);
+  CREATE INDEX IF NOT EXISTS mission_rights_session ON mission_rights(session_id, status);
   CREATE TABLE IF NOT EXISTS mission_stages (
     mission_id TEXT NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
     stage TEXT NOT NULL,

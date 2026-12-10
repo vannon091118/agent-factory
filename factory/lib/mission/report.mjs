@@ -25,6 +25,17 @@ export function missionFromRows(row, stages = null) {
     scope: row.scope || '',
     acceptance: row.acceptance || '',
     workShape: row.work_shape || 'standard',
+    // Der Rechte-Preflight ist Teil der Akte: er entscheidet, was der Lauf
+    // darf, und bleibt damit auch fuer Bericht und Widerruf lesbar.
+    rights: (() => {
+      if (!row.rights) return null
+      try {
+        const parsed = JSON.parse(String(row.rights))
+        return parsed && typeof parsed === 'object' ? parsed : null
+      } catch {
+        return null
+      }
+    })(),
     revision: Number(row.revision) || 1,
     replanPending: Number(row.replan_pending) === 1,
     state: row.state,
