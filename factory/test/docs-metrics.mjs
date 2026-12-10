@@ -5,8 +5,14 @@
 // Zahlen in den aktuellen Markdown-Dateien. `--from-log` parst die Rohlogs
 // und schreibt Quelle + Block. Evidenz (`docs/audits/**`, `docs/evidence/**`)
 // und das Archiv (`MILESTONES.md`) sind ausgenommen.
+//
+// Die Quelle muss versioniert sein: ein Log, das nur im Arbeitsbaum liegt, ist
+// fuer jeden anderen Klon keine Messung, sondern eine Behauptung.
+// `metrics.source_tracked` prueft `metrics.json`, `sourceLog` und `sourceTime`
+// gegen `git ls-files`.
 import fs from 'node:fs'
 import path from 'node:path'
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -128,6 +134,21 @@ function freshnessFaults(m, allowEmptyLog) {
   return faults
 }
 
+// Messzahlen brauchen eine Quelle, die im Baum steht. `.git` fehlt in einem
+// Export ohne Historie; dort entfaellt die Pruefung, statt falsch rot zu werden.
+function trackedFaults(m) {
+  if (!exists('.git')) return { faults: [], detail: 'kein .git — Pruefung entfaellt' }
+  const faults = []
+  for (const rel of [METRICS, m.sourceLog, m.sourceTime]) {
+    try {
+      execFileSync('git', ['ls-files', '--error-unmatch', '--', rel], { cwd: root, stdio: 'pipe' })
+    } catch {
+      faults.push(`${rel} ist nicht versioniert — eine Messquelle muss im Baum stehen`)
+    }
+  }
+  return { faults }
+}
+
 function checkMode(allowEmptyLog) {
   let m
   try {
@@ -142,6 +163,8 @@ function checkMode(allowEmptyLog) {
   const block = (readBlock(read(MESSUNG)) || '').replace(/\r\n/g, '\n')
   report('metrics.block', block === render(m) ? [] : [`${MESSUNG}: Messblock ist veraltet; npm run docs:metrics`])
   report('metrics.freshness', freshnessFaults(m, allowEmptyLog))
+  const tracked = trackedFaults(m)
+  report('metrics.source_tracked', tracked.faults, tracked.detail || `${m.sourceLog}, ${m.sourceTime}, ${METRICS} versioniert`)
   const { faults, files } = driftFaults(m)
   report('metrics.no_drift', faults, `${files} Markdown-Dateien ohne die geprueften aktuellen Messzahlen`)
 }
