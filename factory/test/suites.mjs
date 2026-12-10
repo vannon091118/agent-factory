@@ -13,6 +13,10 @@
 // werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
 export const EXPECTED = {
   hooks: 49,
+  // Modustrennung: 28 Pruefungen, jede gegen einen laufenden Daemon oder seine
+  // Ausgabe. Vier Prozesse (zwei Verweigerungen, Entwicklung, Produktion) plus
+  // zwei reine Ableitungen; kein Container, weil ohne Docker kein Beleg existiert.
+  runtimeMode: 28,
   domain: 14,
   release: 20,
   // 12 statt 9: Zielbeweis (`target`), geschlossener Browser (`browser_clean`)
@@ -166,13 +170,24 @@ export const EXPECTED = {
   // Legacy-Team: stabile Identitaet, Modellwechsel, Jobbindung, Retirement-Schutz.
   legacyTeam: 18,
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
-  compression: 16,
+  compression: 18, // +2 Substanzpruefungen (failed_check hat Substanz, ruhige Verdichtung nicht)
   l4Selectors: 12,
+  // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
+  // Board-/Event-Zeilen, Deckel, TTL und zwei Namensebenen. Kein Browser.
+  stageDialog: 31,
   // 08.12.2026: ersetzt die ID-Pruefungen des entfernten Klassikers. Prueft
   // Einstieg, PNG-Manifest, Registry-Vertrag und Shell ohne Panel-Kenntnis.
-  uiModules: 35,
+  // 35 -> 38, gemessen im Tiefenlauf vom 10.12.2026: die drei neuen
+  // Bericht-Pruefungen (fuenf Stimmen, kanonische Profile, Layout je Rolle)
+  // schreiben je eine PASS-Zeile. Die Suite ist keine Gate-Suite, der Sollwert
+  // faellt deshalb nur im Tiefenlauf auf.
+  uiModules: 38,
   promptPlan: 12,
   routingPolicy: 9,
+  // Fremdpruefung: Zuweisung (unabhaengige Route), Nachweis im Contract,
+  // fehlender Nachweis abgelehnt, gefaelschter Nachweis abgelehnt, und der
+  // Ein-Anbieter-Fall als Vermerk statt Fehler. 11 gezaehlte `^PASS `-Zeilen.
+  reviewIndependence: 11,
   routingMatrix: 7,
   routingDb: 7,
   routingLive: 13,
@@ -228,11 +243,21 @@ export const EXPECTED = {
 // `safeEnv` (11) und `authRead` (9) in die Registry gehoert haben. Die Summe
 // ist die Summe der EXPECTED-Eintraege ohne docker und empty, nachgerechnet
 // und nicht uebernommen; die Gate-Zahl bleibt 20, die Untergrenze deep 84.
-// 10.12.2026, Merge mit der Tiefenabnahme (#98): deren Nachzaehlung hebt
-// `contractSchema` 10 -> 11 und `identities` 36 -> 41, zusammen +6. Die beiden
-// Aenderungen addieren sich, sie ueberschreiben sich nicht: 2126 + 6 + 20 =
-// 2152. Beide Sollwerte stehen oben in EXPECTED, die Summe ist nachgerechnet.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2156 }
+// 10.12.2026, Merge mit der Tiefenabnahme (#98): `contractSchema` 10 -> 11 und
+// `identities` 36 -> 41, zusammen +6.
+// 10.12.2026, Modustrennung: `runtimeMode` ist die 21. Gate-Suite und traegt 28
+// Pruefungen bei. Nachgerechnet ueber EXPECTED ohne docker und empty
+// (2165 - 9 = 2156) plus 28 = 2184.
+// 10.12.2026, Fremdpruefung: `reviewIndependence` (11) laeuft im Gate,
+// deshalb Gate 21 -> 22 und nativeSum 2184 -> 2195.
+// 10.12.2026, Buehnen-Dialog: `stageDialog` (31) laeuft im Gate,
+// deshalb Gate 22 -> 23 und nativeSum 2195 -> 2226.
+// 10.12.2026, Zwischenberichte: `compression` 16 -> 18 (zwei
+// Substanzpruefungen), nativeSum 2226 -> 2228. `deep` bleibt 84: alle neuen
+// Teile liegen im Gate und verschieben keinen Tiefen-Eintrag.
+// 10.12.2026, Tiefenlauf: `uiModules` 35 -> 38 (drei Bericht-Pruefungen),
+// nativeSum 2228 -> 2231. Gemessen, nicht geschaetzt.
+export const REGISTRY_MIN = { gate: 23, deep: 84, nativeSum: 2231 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -286,9 +311,12 @@ export const ROTATION_EST_MS = {
 export const NATIVE_SUITES = [
   // 1. Interne Guards und Rollenrechte.
   { key: 'hooks', script: 'hooks.mjs', expected: EXPECTED.hooks, timeoutMs: 60000, estMs: 2286 },
+  // Modus: Entwicklung und Produktion starten, Unterschiede messen statt
+  // behaupten. Gate, weil ein Modus ohne Pruefung nur ein neuer Name ist.
+  { key: 'runtimeMode', script: 'runtime-mode.mjs', expected: EXPECTED.runtimeMode, timeoutMs: 120000, estMs: 9000, gate: true },
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
-  { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, estMs: 200, gate: true },
+  { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, gate: true },
   // Workspace-Registry: Env/Registry, Duplikate, Symlinks, Browse-Autorisierung.
   { key: 'workspaceRegistry', script: 'workspace-registry.mjs', expected: EXPECTED.workspaceRegistry, timeoutMs: 60000, estMs: 500 },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
@@ -301,6 +329,9 @@ export const NATIVE_SUITES = [
   { key: 'contractSchema', script: 'contract-schema-strict.mjs', expected: EXPECTED.contractSchema, timeoutMs: 60000, estMs: 60 },
   // 1bb. Graph gegen den echten UI-Quelltext (DOM-Shim, kein Browser).
   { key: 'graph', script: 'graph.mjs', expected: EXPECTED.graph, timeoutMs: 120000, estMs: 95, gate: true },
+  // Buehnen-Dialog: reine Ableitung, kein DOM und kein Timer. Gate, weil die
+  // Dauerformel und die Farbzuordnung sonst nur in einem npm-Skript leben.
+  { key: 'stageDialog', script: 'stage-dialog.mjs', expected: EXPECTED.stageDialog, timeoutMs: 60000, estMs: 80, gate: true },
   // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
   { key: 'projection', script: 'projection.mjs', expected: EXPECTED.projection, timeoutMs: 60000, estMs: 300, gate: true },
   // Performance: Profilentscheidung, reduzierte Dauer, Mal-Guard.
@@ -412,7 +443,7 @@ export const NATIVE_SUITES = [
   // 3c. Gewichtsskalen, Prompt-Budget, Eskalation und Kennzahlen: rein.
   { key: 'weights', script: 'weights.mjs', expected: EXPECTED.weights, timeoutMs: 60000, estMs: 69, gate: true },
   // Decay-Entscheidung: Coverage-Eintrag, ADR-Datei, Report-Darstellung.
-  { key: 'weightsDecay', script: 'weights-decay.mjs', expected: EXPECTED.weightsDecay, timeoutMs: 60000, estMs: 200, gate: true },
+  { key: 'weightsDecay', script: 'weights-decay.mjs', expected: EXPECTED.weightsDecay, timeoutMs: 60000, gate: true },
   // 3d. S1: Eine Rangfolge.
   { key: 'fallback', script: 'routing-fallback.mjs', expected: EXPECTED.fallback, timeoutMs: 60000, estMs: 1435 },
   // 3e. S2: keylose Provider; A2: Cooldown beendet den Versuch nicht.
@@ -519,6 +550,10 @@ export const NATIVE_SUITES = [
   { key: 'promptPlan', script: 'prompt-plan.mjs', expected: EXPECTED.promptPlan, timeoutMs: 60000, estMs: 51 },
   // S1: eine Rangfolge, Pins, Gewicht und Ausschlussgruende.
   { key: 'routingPolicy', script: 'routing-policy.mjs', expected: EXPECTED.routingPolicy, timeoutMs: 60000, estMs: 29 },
+  // Fremdpruefung: eigener Pruefer (anderer Anbieter, anderes Modell), Nachweis
+  // im Contract, Ein-Anbieter-Fall als Vermerk. Gate, weil die Regel sonst nur
+  // in einem npm-Skript lebte. Kein Netz, eigener Temp-Baum.
+  { key: 'reviewIndependence', script: 'review-independence.mjs', expected: EXPECTED.reviewIndependence, timeoutMs: 60000, gate: true },
   // Matrix: derselbe Fall durch alle Schichten (Policy, DB, Router).
   { key: 'routingMatrix', script: 'routing-matrix.mjs', expected: EXPECTED.routingMatrix, timeoutMs: 60000, estMs: 47 },
   // Persistenz der Router-Entscheidung, inklusive Fallback-Spur.

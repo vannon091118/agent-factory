@@ -126,6 +126,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.13e` | Integration | Sechs offene Zweige auf `main` zusammengefuehrt: Chromium/`gh` ohne root, Modustrennung, Rotation, Fremdpruefung, Monolithen-Schnitt, Buehnen-Dialoge, Zwischenberichte (#102); Sollwerte nachgerechnet, Build-Artefakte neu gebaut, Messkette mit `GATE`-Zeile geschlossen |
 | `0.0.13d` | Zahlen | Tiefenabnahme als Wahrheit: `test:deep` Exit 0 bei 2059/2054/0/5, Rotation nicht mehr blockiert, drei widerlegte P0-Punkte aus `todo.md` entfernt |
 | `0.0.13c` | Zahlen | Testzahlen aus einem echten Lauf vom 10.12.2026 (548 im Gate), getrackte Quelle unter `docs/metrics/`, Rotation ehrlich bei Fall 2 blockiert |
 | `0.0.13b` | Doku-Schnitt | Eine Wahrheit je Thema: Exit-Codes vollständig, gelöschte Module aus der Prosa, falsche npm-Skripte und Dateien korrigiert, `todo.md` nur mit Belegen, Lockfile auf `0.0.13` |
@@ -143,7 +144,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12g`, `0.0.13`, `0.0.13b`, `0.0.13c`, `0.0.13d`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12g`, `0.0.13`, `0.0.13b`, `0.0.13c`, `0.0.13d`, `0.0.13e`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt

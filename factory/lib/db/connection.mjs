@@ -4,7 +4,7 @@
 // Ein Schreiber (der Daemon), kein JSON-Dateizoo, keine halben Zustände.
 import path from 'node:path'
 import { existsSync, mkdirSync } from 'node:fs'
-import { ROOT } from '../store.mjs'
+import { resolveDataPaths } from '../../shared/runtime-mode.mjs'
 
 // node:sqlite ist ab Node 22.13 ohne Flag verfuegbar, bleibt dort aber
 // Active Development. Node 24.15+ fuehrt die API als Release Candidate.
@@ -18,13 +18,13 @@ if (!Number.isInteger(nodeMajor) || !Number.isInteger(nodeMinor) ||
 }
 const { DatabaseSync } = await import('node:sqlite')
 
-export const DATA_DIR = process.env.FACTORY_DATA_DIR
-  ? path.resolve(ROOT, process.env.FACTORY_DATA_DIR)
-  : path.join(ROOT, 'factory', 'data')
-
-export const DB_FILE = process.env.FACTORY_DB
-  ? path.resolve(ROOT, process.env.FACTORY_DB)
-  : path.join(DATA_DIR, 'factory.db')
+// Der Datenort ist der sichtbarste Unterschied zwischen den Modi: Entwicklung
+// schreibt in den Baum, Produktion nur in ein ausdruecklich gesetztes
+// Verzeichnis. `resolveDataPaths` ist die eine Regel dafuer; der Pfad wird
+// gegen ROOT aufgeloest, unabhaengig vom Arbeitsverzeichnis des Prozesses.
+const { dataDir, dbFile } = resolveDataPaths(process.env)
+export const DATA_DIR = dataDir
+export const DB_FILE = dbFile
 
 mkdirSync(path.dirname(DB_FILE), { recursive: true })
 

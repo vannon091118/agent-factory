@@ -15,6 +15,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { all, get, run, tx } from './db.mjs'
 import { FACTORY_DIR, config, newId, nowIso } from './store.mjs'
+import { resolveDataPaths } from '../shared/runtime-mode.mjs'
 import { emitEvent } from './events/emit.mjs'
 import { CAST_ROLES, ROLE_CAST, SUPERSEDED_NAMES, canonicalRole, roleIdentity } from '../ui/cast.js'
 
@@ -40,7 +41,10 @@ export const CAST_PERSONAS = Object.freeze([
 const SEED_CSV = path.join(FACTORY_DIR, 'identities.csv')
 // Der Export gehoert neben die Datenbank, nicht in den Quellbaum: Tests mit
 // eigenem FACTORY_DATA_DIR schreiben damit nicht in die echte Datenablage.
-const DATA_DIR = process.env.FACTORY_DATA_DIR ? path.resolve(process.env.FACTORY_DATA_DIR) : path.join(FACTORY_DIR, 'data')
+// Dieselbe Regel wie die Datenbank: gegen ROOT aufgeloest, nicht gegen das
+// Arbeitsverzeichnis. Sonst schriebe derselbe Start den CSV-Export woanders hin
+// als die DB, sobald der Prozess aus einem anderen Ordner startet.
+const DATA_DIR = resolveDataPaths(process.env).dataDir
 const RUNTIME_CSV = path.join(DATA_DIR, 'agent-identities.csv')
 const MAX_LINE = 500
 

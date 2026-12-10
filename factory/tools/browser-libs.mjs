@@ -359,6 +359,11 @@ export function ensureBrowserLibs({ log = console.log } = {}) {
     applyBrowserLibs()
     const after = missingLibs(binaries)
     if (after.length === 0) {
+      // Die Schrift-Konfiguration entsteht erst jetzt: beim Lauf oben gab es
+      // `usr/share/fonts` noch nicht, also war `fonts.conf` nicht schreibbar.
+      // Ohne diesen zweiten Aufruf stirbt der Renderer beim ersten Text.
+      const fonts = fontConfigFile()
+      if (fonts) log(`[browser-libs] fonts.conf: ${fonts}`)
       const dirs = browserLibDirs()
       return {
         ok: true, changed: true, binaries, missingBefore: before, missingAfter: [],

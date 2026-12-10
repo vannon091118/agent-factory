@@ -3,6 +3,12 @@
   "format": "markdown+fenced-json",
   "marker": "CONTRACT",
   "roleField": "role",
+  "reviewIndependence": {
+    "roles": ["crosscheck", "red-team", "static-analyst", "evil-twin"],
+    "proofField": "independence",
+    "requiredFields": ["reviewerModel", "reviewerProvider", "submitterModel", "submitterProvider"],
+    "note": "Pflichtnachweis der Fremdpruefung. Die Runtime schreibt das Feld (factory/lib/review-independence.mjs); ohne es ist der Contract ungueltig."
+  },
   "allowedStatus": [
     "complete",
     "complete_with_warnings",

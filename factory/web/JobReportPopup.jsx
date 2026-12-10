@@ -1,6 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
-  REPORT_STRUCTURES,
   buildJobReport,
   playReportChime,
   reportToPlainText,
@@ -64,16 +63,7 @@ function Section({ section }) {
     <section className="jr-section">
       <h3>{section.title}</h3>
       {section.body ? <p className={section.id === 'verlauf' ? 'jr-digest' : undefined}>{section.body}</p> : null}
-      {Array.isArray(section.facts) && section.facts.length ? (
-        <dl className="jr-facts">
-          {section.facts.map((fact) => (
-            <React.Fragment key={fact.label}>
-              <dt>{fact.label}</dt>
-              <dd>{fact.value}</dd>
-            </React.Fragment>
-          ))}
-        </dl>
-      ) : null}
+      {null}
       {Array.isArray(section.bullets) && section.bullets.length ? (
         <ul className="jr-bullets">
           {section.bullets.map((bullet, index) => <li key={bullet + index}>{bullet}</li>)}
@@ -91,107 +81,13 @@ function acceptanceOf(model) {
   return model.facts.find((fact) => fact.label === 'Abnahme')?.value || ''
 }
 
-function bytesShort(value) {
-  const bytes = Math.max(0, Number(value) || 0)
-  return bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1).replace('.', ',')} kB`
-}
-
-// Jeder Hauptagent bekommt einen anderen Aushang. Das ist keine Farbvariante:
-// Der Aufbau folgt dem, was dieser Agent im Projekt zuerst ansieht.
+// Die Stimme steht im Bericht selbst. Das Panel wiederholt weder Zähler
+// noch Byte-Bilanzen; es zeigt nur die Haltung des Berichters, wenn sie
+// nicht schon im Text steht.
 function ProfilePanel({ model }) {
   const focus = focusBody(model)
-  const acceptance = acceptanceOf(model)
-  if (model.layout === 'lageplan') {
-    return (
-      <div className="jr-profile jr-profile-lageplan">
-        <div className="jr-profile-kicker">Schwerpunkt · {model.priority}</div>
-        <div className="jr-route" aria-label="Lage in drei Schritten">
-          <span className="jr-route-step"><i>1</i>Auftrag</span>
-          <span className="jr-route-line" aria-hidden="true" />
-          <span className="jr-route-step is-now"><i>2</i>{model.focusTitle}</span>
-          <span className="jr-route-line" aria-hidden="true" />
-          <span className="jr-route-step"><i>3</i>Belege</span>
-        </div>
-        <p>{focus}</p>
-      </div>
-    )
-  }
-  if (model.layout === 'werkbank') {
-    return (
-      <div className="jr-profile jr-profile-werkbank">
-        <span className="jr-stamp">{model.stamp}</span>
-        <div>
-          <div className="jr-profile-kicker">Schwerpunkt · {model.priority}</div>
-          <p>{focus}</p>
-        </div>
-        <div className="jr-delivery">
-          <b>{model.evidence.length}</b>
-          <span>{model.kind === 'compression' ? 'Belege im Zwischenstand' : 'Belege im Contract'}</span>
-        </div>
-      </div>
-    )
-  }
-  if (model.layout === 'uhrwerk') {
-    return (
-      <div className="jr-profile jr-profile-uhrwerk">
-        <div className="jr-margin-note">
-          <span>Nachgelesen</span>
-          <p>{focus}</p>
-        </div>
-        <div className="jr-uhrwerk-mark" aria-hidden="true">◷</div>
-      </div>
-    )
-  }
-  if (model.layout === 'revue') {
-    return (
-      <div className="jr-profile jr-profile-revue">
-        <div className="jr-objection-head">
-          <span className="jr-objection-mark" aria-hidden="true">!</span>
-          <b>{model.focusTitle}</b>
-          <span>{model.priority}</span>
-        </div>
-        {model.issues.length ? (
-          <ul className="jr-objection-list">
-            {model.issues.slice(0, 4).map((issue, index) => <li key={issue + index}>{issue}</li>)}
-          </ul>
-        ) : <p>{focus}</p>}
-      </div>
-    )
-  }
-  if (model.layout === 'pruefblatt') {
-    const compression = model.compression
-    return (
-      <div className="jr-profile jr-profile-pruefblatt">
-        <div className="jr-profile-kicker">Gegenprobe · {model.priority}</div>
-        <div className="jr-checks">
-          <div className={model.evidence.length ? 'is-ok' : 'is-bad'}>
-            <i aria-hidden="true">{model.evidence.length ? '✓' : '!'}</i>
-            <span>Belege</span>
-            <b>{model.evidence.length ? `${model.evidence.length} im ${model.kind === 'compression' ? 'Zwischenstand' : 'Contract'}` : 'fehlen'}</b>
-          </div>
-          {compression ? (
-            <div className={compression.savedBytes > 0 ? 'is-ok' : 'is-bad'}>
-              <i aria-hidden="true">{compression.savedBytes > 0 ? '↓' : '!'}</i>
-              <span>Verdichtung</span>
-              <b>{bytesShort(compression.beforeBytes)} → {bytesShort(compression.afterBytes)}</b>
-            </div>
-          ) : (
-            <div className={acceptance ? 'is-ok' : 'is-bad'}>
-              <i aria-hidden="true">{acceptance ? '✓' : '!'}</i>
-              <span>Abnahme</span>
-              <b>{acceptance ? 'notiert' : 'fehlt'}</b>
-            </div>
-          )}
-          <div className={model.issues.length ? 'is-warn' : 'is-ok'}>
-            <i aria-hidden="true">{model.issues.length ? '•' : '✓'}</i>
-            <span>Offene Punkte</span>
-            <b>{model.issues.length || 'keine'}</b>
-          </div>
-        </div>
-        <p>{focus}</p>
-      </div>
-    )
-  }
+  if (!focus) return null
+  // Der Fokus steht bereits als Abschnitt im Bericht. Kein zweites Gerippe.
   return null
 }
 
@@ -349,16 +245,7 @@ export function JobReportPopup({ store }) {
                   <b>{model.name}</b>
                   <small>{model.voice} · fest vom Agenten</small>
                 </div>
-                <label>
-                  <span>Struktur</span>
-                  <select
-                    id="job-report-structure"
-                    value={settings.structure || 'kurz'}
-                    onChange={(event) => store.setReportSettings({ structure: event.target.value })}
-                  >
-                    {REPORT_STRUCTURES.map((structure) => <option key={structure.id} value={structure.id}>{structure.label}</option>)}
-                  </select>
-                </label>
+                <span className="jr-voice-note">Eine Fassung vom Berichterstatter, ohne Auswahl.</span>
                 <label className="jr-sound">
                   <input
                     type="checkbox"
@@ -370,7 +257,7 @@ export function JobReportPopup({ store }) {
               </div>
 
               <label className="jr-note">
-                <span>Zusatz für diese Ausgabe <em>optional</em></span>
+                <span>Anmerkung aus dem Büro <em>optional</em></span>
                 <textarea
                   id="job-report-note"
                   maxLength={320}
@@ -387,16 +274,15 @@ export function JobReportPopup({ store }) {
               <div className="jr-role-profile">
                 <span>Rolle</span>
                 <b>{model.roleTitle || model.aspect}</b>
-                <small>Blick: {model.aspect}{model.outputs?.length ? ` · Ausgabe: ${model.outputs.join(' · ')}` : ''}</small>
-                {model.neverSay?.length ? (
-                  <small className="jr-never">Nicht sagen: „{model.neverSay.join('“ · „')}“</small>
+                {model.perspective && model.perspective !== (model.roleTitle || model.aspect) ? (
+                  <small>{model.perspective}</small>
                 ) : null}
               </div>
 
               <div className={`jr-sheet is-${model.layout}`}>
                 <div className="jr-sheet-head">
                   <span>{model.paperLabel} · {model.name}</span>
-                  <span>{isInterim ? 'Verdichtung' : 'Bericht'} {String(isInterim ? model.compressionId : model.jobId || '').slice(-8) || '—'}</span>
+                  <span>{isInterim ? 'Zwischenbericht' : 'Werkbericht'}</span>
                 </div>
                 {model.lead ? <p className="jr-lead">{model.lead}</p> : null}
                 <div className="jr-sections">
@@ -412,7 +298,7 @@ export function JobReportPopup({ store }) {
               </div>
 
               <footer className="jr-footer">
-                <span className="jr-shelf-note">Im Büro abgelegt · {isInterim ? 'Zwischenstand bleibt sichtbar' : 'bleibt als Aushang sichtbar'}</span>
+                <span className="jr-shelf-note">Im Büro abgelegt · {isInterim ? 'bleibt als Aushang sichtbar' : 'bleibt als Aushang sichtbar'}</span>
                 <div className="jr-footer-actions">
                   <button type="button" className="ghost" onClick={copy}>{copied ? 'kopiert' : 'Text kopieren'}</button>
                   <button type="button" className="primary" onClick={close}>
