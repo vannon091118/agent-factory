@@ -7,6 +7,7 @@ import { contextFitsCapability } from './model-capabilities.mjs'
 import { fresh, keyId, memory, persist, poolFor } from './routing/keystore.mjs'
 import { routingMetrics } from './routing/metrics.mjs'
 import { config } from './store.mjs'
+import { isProduction } from '../shared/runtime-mode.mjs'
 
 // Pool-Zustand, Key-Lesen und die P0-Metriken liegen in eigenen Modulen.
 // Diese Re-Exporte halten die oeffentliche Flaeche des Routers unveraendert.
@@ -16,16 +17,15 @@ export { routingMetrics } from './routing/metrics.mjs'
 // Das RPM-Fenster ist eine gleitende Minute. Der Wert ist fuer Tests
 // uebersteuerbar, weil ein Beweis sonst 60 s dauern muesste; im Betrieb bleibt
 // er bei 60000. Eine Wartezeit, die nicht aus diesem Fenster kommt, ist geraten.
-//
 // Der Schalter darf das Fenster nur verkuerzen, wenn der Prozess als Test laeuft:
 // eine falsch gesetzte Env im Betrieb wuerde die Provider-Limits real verletzen
 // (zu viele Aufrufe -> 429). Deshalb keine stille Uebernahme, sondern 60 s plus
-// laute Warnung. Kein Throw: ein laufender Daemon darf nicht an einem Tippfehler
-// in der Env sterben.
+// laute Warnung. Produktion schaltet den Testhaken ab; kein Throw, weil ein
+// laufender Daemon nicht an einem Tippfehler in der Env sterben darf.
 const DEFAULT_WINDOW_MS = 60000
 
 function testMode(env = process.env) {
-  return env.FACTORY_TEST_MODE === '1' || env.NODE_ENV === 'test'
+  return !isProduction && (env.FACTORY_TEST_MODE === '1' || env.NODE_ENV === 'test')
 }
 
 export function resolveWindowMs(env = process.env) {

@@ -13,6 +13,10 @@
 // werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
 export const EXPECTED = {
   hooks: 49,
+  // Modustrennung: 28 Pruefungen, jede gegen einen laufenden Daemon oder seine
+  // Ausgabe. Vier Prozesse (zwei Verweigerungen, Entwicklung, Produktion) plus
+  // zwei reine Ableitungen; kein Container, weil ohne Docker kein Beleg existiert.
+  runtimeMode: 28,
   domain: 14,
   release: 20,
   // 12 statt 9: Zielbeweis (`target`), geschlossener Browser (`browser_clean`)
@@ -229,10 +233,11 @@ export const EXPECTED = {
 // ist die Summe der EXPECTED-Eintraege ohne docker und empty, nachgerechnet
 // und nicht uebernommen; die Gate-Zahl bleibt 20, die Untergrenze deep 84.
 // 10.12.2026, Merge mit der Tiefenabnahme (#98): deren Nachzaehlung hebt
-// `contractSchema` 10 -> 11 und `identities` 36 -> 41, zusammen +6. Die beiden
-// Aenderungen addieren sich, sie ueberschreiben sich nicht: 2126 + 6 + 20 =
-// 2152. Beide Sollwerte stehen oben in EXPECTED, die Summe ist nachgerechnet.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2156 }
+// `contractSchema` 10 -> 11 und `identities` 36 -> 41, zusammen +6.
+// 10.12.2026, Modustrennung: die Suite `runtimeMode` ist die 21. Gate-Suite und
+// traegt 28 Pruefungen bei. Nachgerechnet ueber EXPECTED ohne docker und empty
+// (2165 - 9 = 2156) plus 28 = 2184, Gate-Suiten 20 + 1 = 21, deep bleibt 84.
+export const REGISTRY_MIN = { gate: 21, deep: 84, nativeSum: 2184 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -286,6 +291,9 @@ export const ROTATION_EST_MS = {
 export const NATIVE_SUITES = [
   // 1. Interne Guards und Rollenrechte.
   { key: 'hooks', script: 'hooks.mjs', expected: EXPECTED.hooks, timeoutMs: 60000, estMs: 2286 },
+  // Modus: Entwicklung und Produktion starten, Unterschiede messen statt
+  // behaupten. Gate, weil ein Modus ohne Pruefung nur ein neuer Name ist.
+  { key: 'runtimeMode', script: 'runtime-mode.mjs', expected: EXPECTED.runtimeMode, timeoutMs: 120000, estMs: 9000, gate: true },
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
   { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, estMs: 200, gate: true },

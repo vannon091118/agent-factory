@@ -5,6 +5,7 @@ import path from 'node:path'
 import { timingSafeEqual } from 'node:crypto'
 import { config, ROOT } from '../lib/store.mjs'
 import { dbInfo } from '../lib/db.mjs'
+import { insecureBindAllowed } from '../shared/runtime-mode.mjs'
 
 export const PORT = Number(process.env.FACTORY_PORT || process.env.PORT || config.port || 7717)
 export const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
@@ -27,8 +28,9 @@ export const EXPOSED_BIND = !LOOPBACK_HOSTS.has(String(HOST))
 const TOKEN_REQUIRED = String(process.env.FACTORY_TOKEN_REQUIRED || '') === '1'
 export const TOKEN_ENFORCED = Boolean(TOKEN) && (EXPOSED_BIND || TOKEN_REQUIRED)
 // Test-Ausnahme, absichtlich laut und nicht still: nur fuer Suiten, die einen
-// exponierten Bind brauchen, ohne Auth zu testen.
-export const ALLOW_INSECURE_BIND = String(process.env.FACTORY_ALLOW_INSECURE_BIND || '') === '1'
+// exponierten Bind brauchen, ohne Auth zu testen. In Produktion ist sie
+// stumm: ein offener Bind ist dort ein offenes Schreibrecht, kein Testkomfort.
+export const ALLOW_INSECURE_BIND = insecureBindAllowed()
 
 // Pfade relativ zu diesem Modul: es liegt in factory/server/, die Assets
 // weiterhin in factory/ui/ und factory/lib/. Die URLs bleiben absolut, damit
