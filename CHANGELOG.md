@@ -22,6 +22,56 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 **Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
+## 0.0.12g — 2026-12-10 — Messquelle versioniert, Branches integrierbar gemacht
+
+**Der Anlass**
+
+Die Messzahlen des Gates kamen aus `merge-verify.log`, einer Datei, die in
+`.gitignore` als Laufzeit stand. Ein Check konnte das nicht bemerken: fiel die
+Quelle aus dem Baum, prüfte `docs-metrics` nur noch einen Block gegen sich
+selbst. Dazu lagen fünf Remote-Branches ohne PR auf einem Stand vor dem Merge,
+und `todo.md` führte Punkte als offen, die längst erledigt waren.
+
+**Was jetzt im Baum steht**
+
+- `factory/test/docs-metrics.mjs` prüft mit `metrics.source_tracked`, dass
+  `metrics.json`, `sourceLog` und `sourceTime` in `git ls-files` stehen. Ohne
+  `.git` (Export ohne Historie) entfällt die Prüfung, statt falsch rot zu
+  werden.
+- `.gitignore`: die Regel für `docs/audits/testkette/*.log` sagt jetzt, was sie
+  wirklich meint. Neue Läufe bleiben Laufzeit; die zehn getrackten Logs sind
+  eingefrorene Zitate der Audits und bleiben im Baum. Sie zu untracken hätte
+  `review-gate.md`, `review-runner.md`, `gate-haertung.md`,
+  `parallelsicherheit.md` und `timing.md` auf tote Pfade zeigen lassen.
+- `docs/audits/status/2026-12-10-branches-integration.md` legt die fünf Branches
+  in eine Reihenfolge und nennt je Branch die Konfliktdateien aus einer
+  `merge-tree`-Simulation, die genauen Befehle und die Abnahme. Kein Ref wurde
+  angefasst, nichts gemergt, nichts gelöscht.
+- `docs/audits/testkette/ci-blocker.md` ist als historischer Beleg markiert: CI
+  ist bewusst gestrichen, die Datei erklärt nur noch das Warum.
+- `todo.md`: der Branch-Abschnitt verweist auf die neue Datei, vier erledigte
+  oder falsche Punkte sind raus (Logs, `ci-blocker`, `npm test`-Gesamtlauf,
+  `MILESTONES.md`-Kopf, Version `0.0.10`) — der Kopf von `MILESTONES.md` sagte
+  schon vorher „Tiefenarchiv“, die Sorge war unbegründet.
+
+**Läufe**
+
+| Lauf | Exit | Befund |
+|---|---|---|
+| `npm ci` | 0 | 27 Pakete |
+| `node factory/test/docs-metrics.mjs --check` | 0 | 5 PASS, inklusive neue Prüfung `metrics.source_tracked` |
+| `npm test` | 0 | `native_expected=567 PASS=567 FAIL=0 not_run=0`, `time=36.8s` |
+| `npm run test:docs` | 0 | als `pretest` von `npm test`, Anker und Messblock grün |
+
+**Grenzen**
+
+- `npm run test:deep` (83 Teile) und `responsive-ui` bleiben ungelaufen: kein
+  root, `libglib-2.0.so.0` fehlt. `responsive` ist `UNVERIFIED`, nicht grün.
+- Die Merge-Simulation ersetzt keinen Rebase. Nach jedem Schritt in der neuen
+  Datei gilt: echter Lauf, echter Sollwert.
+- Die Persona-Arbeitserlaubnis (`assertPersonaCanWork`) bleibt ohne Aufrufer und
+  wartet auf eine Produktentscheidung.
+
 ## 0.0.12f — 2026-12-10 — Merge-Prüfung: drei Waisen ins Gate, Baseline ehrlich
 
 **Der Anlass**

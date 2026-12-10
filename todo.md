@@ -164,49 +164,34 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
 
 ## In diesem Turn bemerkt, nicht erledigt
 
-- [ ] **Zehn Laufzeitlogs sind getrackt, obwohl `.gitignore` sie als Laufzeit
-  führt.** `docs/audits/testkette/*.log` steht dort als „kein Quellstand“, die
-  Dateien liegen aber im Baum — und `factory/test/docs-metrics.mjs` liest
-  `runner-final.log` als Quelle. Sie lassen sich deshalb nicht einfach
-  untracken. Abnahme: Metrik-Quelle auf eine getrackte, geprüfte Datei legen,
-  danach die Logs aus dem Baum nehmen und `docs-metrics` grün halten.
 - [ ] **`MILESTONES.md` bleibt eine zweite Chronik.** Der Changelog ist jetzt
   kanonisch; das Tiefenarchiv ist eingefroren und verlinkt, aber nicht
   migriert. Eine Migration würde die historischen Abschnitte und ihre
   Prüfsummen-Belege berühren — eigener Auftrag, nicht nebenbei.
-- [ ] **`docs/audits/testkette/ci-blocker.md` beschreibt einen gestrichenen
-  Pfad.** Das Audit vom 07.12. bleibt als historischer Beleg stehen; es sagt
-  aber nicht, dass CI inzwischen bewusst gestrichen ist. Entweder als
-  historisch markieren oder in `docs/audits/status/` überführen.
-- [ ] **Voller `npm test`-Lauf fehlt für diesen Stand.** In diesem Turn lief nur
-  `npm run test:docs`; `npm test`, `test:deep` und Provider-Pfade sind nicht
-  erneut gefahren. Das Tiefen-Gate ist ohnehin rot (siehe P0). Docker ist
-  optional und kein Abnahmekriterium: `npm test` und `test:deep` überspringen
-  Containerfälle bewusst mit `SKIP`.
-- [ ] **`MILESTONES.md`-Kopf nennt das Dokument „retrospektive Roadmap“.** Die
-  Roadmap ist jetzt `docs/ROADMAP.md`; der Kopf muss noch auf „Tiefenarchiv“
-  umgestellt werden, ohne die historischen Abschnitte anzufassen.
-- [ ] **`package.json` und Lockfile tragen jetzt `0.0.10`.** Der Sprung von
-  `0.2.0` ist eine Angleichung an die dokumentierte Versionslinie, keine
-  veröffentlichte Version. Wer `0.2.0` erwartet hat, findet sie nirgends im
-  Changelog — das ist Absicht, aber es ist eine sichtbare Änderung.
 
 ## Branches ohne PR (Stand 10.12.2026)
 
 Fünf Remote-Branches, alle auf einem Stand **vor** dem Merge (`4776aa5` bzw.
-`edad0dce`), keiner mit offenem PR. Inhalt, Basis und Einordnung:
-[`docs/audits/status/2026-12-10-merge-pruefung.md`](docs/audits/status/2026-12-10-merge-pruefung.md).
+`edad0dce`), keiner mit offenem PR. Einordnung: Belegstand in
+[`docs/audits/status/2026-12-10-merge-pruefung.md`](docs/audits/status/2026-12-10-merge-pruefung.md);
+Reihenfolge, Konfliktdateien aus einer `merge-tree`-Simulation und die genauen
+Befehle in
+[`docs/audits/status/2026-12-10-branches-integration.md`](docs/audits/status/2026-12-10-branches-integration.md).
+Wer integriert, entscheidet der Inhaber; dieser Baum merged nichts.
 
-- [ ] `cleanup/nullrisiko` und `cut/monolithen` in **eine** Branch „struktur“
-  zusammenführen: beide verhaltensneutral, gleiche Basis, gleiche Abnahme
-  (Gate grün, Exporte unverändert).
-- [ ] `e2e/preview-first` rebasen und zuerst stellen: ein Chromium-Einstieg
-  statt sieben, mit `proveTarget` vor dem ersten Klick. Kollidiert mit
-  `factory/test/suites.mjs` (Registry-Sollwerte zusammenführen).
-- [ ] `experiment/rpm-baseline` verwerfen; die Messung als Beleg in den
-  RPM-Punkt übernehmen, die CSV getrennt und neu erzeugen.
-- [ ] `lebendig/leitstand` als Produkt-Feature auf `main` rebasen und reviewen;
-  enthält den `progression.level_up`-Pfad, den die UI schon erwartet.
+Reihenfolge und je Branch die eine Aktion:
+
+1. [ ] `e2e/preview-first` rebasen und zuerst stellen: ein Chromium-Einstieg
+   statt sieben, mit `proveTarget` vor dem ersten Klick. Ein Konflikt:
+   `factory/test/suites.mjs` (von `main` die Sollwerte 22/83/2106 behalten).
+2. [ ] `cleanup/nullrisiko` und `cut/monolithen` in **eine** Branch
+   „struktur/integration“ legen: beide verhaltensneutral, gleiche Basis, ein
+   Konflikt in `factory/lib/guild.mjs`.
+3. [ ] `experiment/rpm-baseline` verwerfen, nachdem Werkzeug und Messbericht
+   übernommen und die CSV neu erzeugt ist; die Zahlen in den RPM-Punkt.
+4. [ ] `lebendig/leitstand` als Produkt-Feature auf `main` rebasen und
+   reviewen; drei Konflikte (`schema.mjs`, `suites.mjs`, `ARCHITEKTUR.md`),
+   enthält den `progression.level_up`-Pfad, den die UI schon erwartet.
 
 ## Arbeitsregeln für diesen Stand
 
