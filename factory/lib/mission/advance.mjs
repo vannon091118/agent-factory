@@ -132,7 +132,7 @@ async function adoptPlanFromJob(mission, job) {
   }
 }
 
-// Falsifizierung vor der Abnahme. `evil-twin` (Lilith) liefert `verdict` und
+// Falsifizierung vor der Abnahme. `evil-twin` (Lillith) liefert `verdict` und
 // `findings` im Contract; `blockingFindings` ist die eine Stelle, die "block"
 // als Sperre liest. Ohne Schalter laeuft alles wie vor Phase 3 — ein Gate, das
 // die Produktion lahmlegt, waere kein Fortschritt.

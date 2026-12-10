@@ -16,7 +16,7 @@ export const MISSION_STAGES = [
   },
   {
     id: 'plan-review',
-    title: 'Falsifizierung des Plans (Lilith)',
+    title: 'Falsifizierung des Plans (Lillith)',
     instruction: 'Bevor der Plan angenommen wird, falsifiziert `evil-twin` ihn gegen die Vision: Welche Annahme ist unbelegt? Welcher Schritt hat keine pruefbare Abnahme? Welcher Punkt ist nicht konkret genug, um ihn zu delegieren? Delegiere an einen Abteilungsmanager und dieser an `evil-twin`; red-team und static-analyst pruefen zusaetzlich. Das Urteil gehoert in den Contract als `verdict` mit `findings` (severity, problem, required_correction). `verdict: block` haelt den Plan auf: die offenen Punkte gehen als neue Planungsrunde zurueck. Kein Code in dieser Stufe.',
   },
   {
