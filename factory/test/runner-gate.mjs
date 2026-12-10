@@ -19,12 +19,75 @@
 // ist kein Umgebungsfall, sondern eine Luecke.
 // `budgetBreaches` sind gerissene Zeitbudgets. Das ist kein Testfehler und keine
 // Umgebungsluecke: das Gate ist dann zu langsam fuer `npm test`.
+//
+// `checkRegistry` bewacht die Registry (`suites.mjs`) und trennt die Richtung:
+// unter dem Soll ist ein Verlust (Gate rot, `registry.shrunk`), ueber dem Soll
+// ist der Sollwert veraltet (Lauf bleibt gruen, eine Warnzeile). Bis zum
+// 10.12.2026 war beides derselbe Fehler: `nativeSum !== floor`. Damit wurde ein
+// Baum, der eine Pruefung dazubekommt, mit dem Text "verschwunden" rot — genau
+// das passierte auf `main` mit 2460 gemessenen gegen 2438 erwartete Pruefungen.
 
 // Ein Teil ist nur sauber, wenn Ausfuehrung und Erwartung zusammenpassen.
 // `separated=3/3` darf nicht aus einer PASS-Zahl allein entstehen: eine Suite,
 // die alle PASS-Zeilen schreibt und danach mit Exit != 0 stirbt, ist rot.
 export function isCleanUnit({ status, error = null, timedOut = false, fail = 0, pass = 0, expected, hard = false, shortfall = false }) {
   return status === 0 && !error && !timedOut && fail === 0 && pass === expected && !hard && !shortfall
+}
+
+/**
+ * Der gemessene Registry-Stand aus den Daten. Eine Formel fuer beide Leser:
+ * `verify.mjs` (Waechter) und `factory/tools/registry-record.mjs` (Sollwert).
+ * Docker und Leer-Katalog laufen in einem eigenen Block und zaehlen nicht mit.
+ */
+export function measureRegistry({ EXPECTED = {}, NATIVE_SUITES = [], ROTATION_CASES = [] } = {}) {
+  const nativeSum = Object.entries(EXPECTED)
+    .filter(([key]) => key !== 'docker' && key !== 'empty')
+    .reduce((sum, [, value]) => sum + value, 0)
+  return {
+    gate: NATIVE_SUITES.filter((suite) => suite.gate).length,
+    deep: NATIVE_SUITES.filter((suite) => !suite.gate).length + ROTATION_CASES.length + 1,
+    nativeSum,
+  }
+}
+
+/**
+ * Richtung trennen: `gate`/`deep` sind Untergrenzen (Suiten bzw. Teile), die
+ * Summe ist ebenfalls eine Untergrenze — aber je Pruefung, nicht je Suite.
+ *
+ *   unter dem Soll   echter Verlust -> `failed: true`, Zeile `registry.shrunk`
+ *   ueber dem Soll   Sollwert veraltet -> `failed: false`, Zeile `registry.stale`
+ *
+ * Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Welche Suite einen
+ * Verlust traegt, ist deshalb nur mittelbar bestimmbar; der Text nennt den
+ * Hinweis, der ohne die Einzelzahl tragfaehig ist.
+ */
+export function checkRegistry(measured, floor) {
+  const losses = []
+  const stale = []
+  const unit = (key, delta) => (key === 'nativeSum'
+    ? (delta === 1 ? 'Prüfung' : 'Prüfungen')
+    : key === 'gate' ? (delta === 1 ? 'Suite' : 'Suiten') : 'Teile')
+
+  for (const key of ['gate', 'deep', 'nativeSum']) {
+    const delta = measured[key] - floor[key]
+    if (delta < 0) losses.push(`${key} ${measured[key]} unter Soll ${floor[key]} (−${-delta} ${unit(key, -delta)})`)
+    else if (delta > 0) stale.push(`${key} ${measured[key]} über Soll ${floor[key]} (+${delta} ${unit(key, delta)})`)
+  }
+
+  const warnLines = stale.map((line) => `WARN  registry.stale — ${line}: der Sollwert ist veraltet, nachziehen mit \`npm run registry:record\``)
+
+  if (!losses.length) return { failed: false, failLine: null, warnLines }
+
+  // Der Hinweis ohne Einzelzahlen: faellt nur die Summe, prueft eine vorhandene
+  // Suite weniger. Faellt auch `gate` oder `deep`, fehlt ein Registry-Eintrag.
+  const hint = losses.every((line) => line.startsWith('nativeSum'))
+    ? 'nur die Summe fällt, also prüft eine vorhandene Suite weniger'
+    : 'auch die Suitenzahl fällt, also fehlt ein Registry-Eintrag'
+  return {
+    failed: true,
+    failLine: `registry.shrunk — ${losses.join(', ')}: eine Suite oder ihre Prüfungen sind verschwunden (${hint}; die Registry führt keine Prüfzahl je Suite)`,
+    warnLines,
+  }
 }
 
 /** Die Skip-Liste als ein Satz, damit die GATE-Zeile lesbar bleibt. */

@@ -6,7 +6,7 @@
 // dafuer die Zeile `GATE pass_with_environment_gaps`; sie machte aus vier nie
 // gelaufenen Teilen einen gruenen Lauf. Jetzt ist die Antwort `incomplete`.
 import assert from 'node:assert/strict'
-import { decideGate, describeSkips, isCleanUnit } from '../../../../factory/test/runner-gate.mjs'
+import { checkRegistry, decideGate, describeSkips, isCleanUnit, measureRegistry } from '../../../../factory/test/runner-gate.mjs'
 import { classifyRun } from '../../../../factory/lib/run-summary.mjs'
 import { EXPECTED, NATIVE_SUITES, SEPARATED_KEYS, SEPARATED_SUITES, selectSuites } from '../../../../factory/test/suites.mjs'
 
@@ -174,6 +174,44 @@ check('clean_unit_contract', () => {
   assert.equal(isCleanUnit({ ...clean, error: new Error('spawn') }), false)
   assert.equal(isCleanUnit({ ...clean, hard: true }), false)
   assert.equal(isCleanUnit({ ...clean, shortfall: true }), false)
+})
+
+// q) Unter dem Soll ist ein Verlust: rot, Text `registry.shrunk`, die Differenz
+//    in Pruefungen steht dabei. Faellt die Suitenzahl mit, nennt die Zeile sie.
+check('registry_shortfall_is_red', () => {
+  const floor = { gate: 37, deep: 86, nativeSum: 2461 }
+  const result = checkRegistry({ gate: 37, deep: 86, nativeSum: 2455 }, floor)
+  assert.equal(result.failed, true)
+  assert.match(result.failLine, /^registry\.shrunk/)
+  assert.match(result.failLine, /6 Prüfungen/)
+  assert.match(result.failLine, /vorhandene Suite weniger/)
+  assert.equal(result.warnLines.length, 0)
+  const suites = checkRegistry({ gate: 36, deep: 86, nativeSum: 2461 }, floor)
+  assert.equal(suites.failed, true)
+  assert.match(suites.failLine, /gate 36 unter Soll 37 \(−1 Suite\)/)
+  assert.match(suites.failLine, /Registry-Eintrag/)
+})
+
+// r) Ueber dem Soll ist nichts verschwunden: der Lauf bleibt gruen, der Sollwert
+//    ist veraltet. Die Warnzeile nennt alte und neue Zahl.
+check('registry_growth_warns_only', () => {
+  const floor = { gate: 37, deep: 86, nativeSum: 2461 }
+  const grown = checkRegistry({ gate: 37, deep: 86, nativeSum: 2470 }, floor)
+  assert.equal(grown.failed, false)
+  assert.equal(grown.failLine, null)
+  assert.equal(grown.warnLines.length, 1)
+  assert.match(grown.warnLines[0], /^WARN {2}registry\.stale/)
+  assert.match(grown.warnLines[0], /nativeSum 2470 über Soll 2461 \(\+9 Prüfungen\)/)
+  assert.match(grown.warnLines[0], /npm run registry:record/)
+  const both = checkRegistry({ gate: 38, deep: 87, nativeSum: 2461 }, floor)
+  assert.equal(both.failed, false)
+  assert.equal(both.warnLines.length, 2)
+  const exact = checkRegistry(floor, floor)
+  assert.equal(exact.failed, false)
+  assert.deepEqual(exact.warnLines, [])
+  // Dieselbe Formel, die der Waechter misst: Docker und Leer-Katalog zaehlen nicht.
+  const measured = measureRegistry({ EXPECTED: { a: 3, docker: 8, empty: 1 }, NATIVE_SUITES: [{ gate: true }, { gate: false }], ROTATION_CASES: ['x'] })
+  assert.deepEqual(measured, { gate: 1, deep: 3, nativeSum: 3 })
 })
 
 process.exitCode = failed ? 1 : 0
