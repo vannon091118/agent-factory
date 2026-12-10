@@ -9,7 +9,7 @@ import { saveAgentStatus } from '../agent-state.mjs'
 import { missionContextForJob } from '../mission.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob } from '../domain/hierarchy.mjs'
 import { blockingFindings } from '../domain/contract.mjs'
-import { activeChildren, directChildren, setJob, waitRowFor } from './prompt.mjs'
+import { activeChildren, directChildren, waitRowFor } from './prompt.mjs'
 import { transition } from '../domain/transitions.mjs'
 import { decideStep } from '../loop.mjs'
 

@@ -14,8 +14,8 @@ import { escalate } from '../escalations.mjs'
 import { trace } from '../trace.mjs'
 import { chooseRoute } from '../model-router.mjs'
 import { chat } from '../llm.mjs'
-import { repoById, repoSlug, worktreeSlug } from './store.mjs'
-import { branchOverview, createPullRequest, syncRepo } from './service.mjs'
+import { repoById, worktreeSlug } from './store.mjs'
+import { branchOverview, createPullRequest } from './service.mjs'
 
 const execFileAsync = promisify(execFile)
 

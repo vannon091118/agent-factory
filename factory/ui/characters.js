@@ -1,7 +1,7 @@
 // Stabile Rollen-Identitaet, unabhaengig von der Agenten-Instanz. Zwei
 // Instanzen derselben Rolle teilen Gesicht und Glyph, bleiben aber getrennte
 // Knoten. Kein Math.random: derselbe Reload zeigt dieselbe Identitaet.
-import { accentFor, nameFor, portraitById, portraitSrc, slotFor } from '/ui/cast.js'
+import { accentFor, nameFor, portraitById, portraitSrc } from '/ui/cast.js'
 
 // Monogramme, die aus dem Charakterblatt stammen: Kuro und Aoi behalten ihre
 // zwei Buchstaben, alle anderen Rollen nehmen die ersten zwei Zeichen.
