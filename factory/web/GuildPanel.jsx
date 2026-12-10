@@ -80,7 +80,7 @@ export function GuildPanel({ store }) {
   const teamSize = Number(guild?.teamSize) || 12
   // Jede Identitaet bekommt ein eigenes Gesicht; die Zuweisung laeuft ueber
   // den ganzen Pool und ist bei gleicher Liste stabil.
-  const faces = useMemo(() => assignPortraits(pool.map((entry) => ({ id: entry.id, role: entry.role }))), [pool])
+  const faces = useMemo(() => assignPortraits(pool.map((entry) => ({ id: entry.id, role: entry.role, seat: entry.seat }))), [pool])
   // Fokus nur fuer das sichtbare Team und die aktiven Pins laden, nicht fuer
   // alle 30 Pool-Zeilen. Das sind hoechstens 12 Requests.
   const watchIds = useMemo(() => {
@@ -187,7 +187,7 @@ export function GuildPanel({ store }) {
                 <span className="sb-guild-face"><img src={portraitById(faces.get(entry.id) || 'runner')} alt="" width={17} height={17} loading="lazy" decoding="async" /></span>
                 <span className="sb-guild-copy">
                   <b>{entry.name}</b>
-                  <small>{shortLine(entry.provider + ' / ' + entry.model, 30)}</small>
+                  <small>{shortLine((entry.roleLabel || entry.role) + ' · ' + entry.provider + ' / ' + entry.model, 34)}</small>
                 </span>
                 <span className="sb-guild-actions">
                   <span className="sb-guild-state">{entry.team ? 'Team' : `Lv ${entry.level}`}</span>

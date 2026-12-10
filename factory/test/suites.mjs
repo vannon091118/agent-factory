@@ -151,7 +151,7 @@ export const EXPECTED = {
   catalogDrift: 11,
   // Vertrag gegen Pruefer: jedes Pflichtfeld aus `contracts/output.json` hat
   // eine Pruefung. `purpose` fehlte; die Regel gilt auch fuer neue Felder.
-  contractFields: 11,
+  contractFields: 12,
   // Externe Rollen: als Auftrag erreichbar, als Kind-Job abgewiesen.
   externalRoles: 9,
   // Tail gegen Median ueber 40 gebuchte Zeilen durch den echten Pfad: CVaR
@@ -338,7 +338,15 @@ export const EXPECTED = {
 // sind die 36. und 37. Gate-Suite. Gate 35 -> 37, nativeSum 2415 -> 2435.
 // Dazu `capabilities` 38 -> 40 (typisierter Fehler, HTTP-Status) und
 // `sessionApi` 38 -> 39 (geschlossener Port antwortet 502): nativeSum 2438.
-export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2438 }
+// 10.12.2026, Nachtrag: `contractFields` 11 -> 12 (Cache-Invalidierung des
+// Katalogs) und `portraits` 31 -> 33 (Sitzordnung traegt das Rollengesicht,
+// kein Sitz teilt ein Gesicht). nativeSum 2439.
+// 10.12.2026, Merge von #121 (`e46106b`): `hooks` 49 -> 71 (+22 Shell-Faelle).
+// #121 hat den Durchsatz in `EXPECTED.hooks` nachgezogen, `nativeSum` aber bei
+// 2438 gelassen — auf `main` meldet der Waechter damit 2460 gemessen gegen
+// 2438 erwartet. Hier steht die gemessene Summe: 2439 + 22 = 2461. Kein
+// Deckel, keine Senkung; die Zahl kommt aus dem Gate-Lauf nach dem Merge.
+export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2461 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

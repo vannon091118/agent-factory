@@ -3,7 +3,8 @@
 // Katalog und wurde nie gelesen — ein Plan-Schritt ohne Zweck bestand jede
 // Abnahme. Diese Suite prueft die Regel, nicht nur das eine Feld: sie baut die
 // Schritt-Felder aus dem Katalog und verlangt fuer jedes ein FAIL.
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { planProblem, planStepFields, validateContract } from '../lib/domain/contract.mjs'
@@ -58,6 +59,19 @@ const extended = planProblem(plan(), stages, [...fields, 'rollback'])
 ok('plan.new_catalog_field_enforced',
   typeof extended === 'string' && extended.includes('rollback'),
   extended || 'neues Feld blieb ungeprueft')
+
+// Der Katalog-Cache darf nicht bis zum Prozessende gelten: aendert sich die
+// Datei im laufenden Prozess, muss der naechste Aufruf die neue Liste lesen.
+const tmp = mkdtempSync(path.join(os.tmpdir(), 'catalog-'))
+const catalogFile = path.join(tmp, 'output.json')
+writeFileSync(catalogFile, JSON.stringify({ ...SCHEMA, plan: { ...SCHEMA.plan, step: { ...SCHEMA.plan.step, rollback: 'string' } } }))
+const firstRead = planStepFields(catalogFile)
+writeFileSync(catalogFile, JSON.stringify({ ...SCHEMA, plan: { ...SCHEMA.plan, step: { ...SCHEMA.plan.step, rollback: 'string', retry: 'string' } } }))
+const secondRead = planStepFields(catalogFile)
+ok('plan.catalog_cache_invalidates',
+  firstRead.includes('rollback') && !firstRead.includes('retry') && secondRead.includes('retry'),
+  `${firstRead.length} -> ${secondRead.length} Felder`)
+rmSync(tmp, { recursive: true, force: true })
 
 const unknownStage = planProblem({ steps: [step({ id: 'deploy:api' })] }, stages)
 ok('plan.stage_prefix_known',

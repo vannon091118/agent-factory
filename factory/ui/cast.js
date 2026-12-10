@@ -364,6 +364,10 @@ export function castEntry(role) {
 // Rollengesicht, jede weitere weicht deterministisch auf einen freien Platz aus.
 // Derselbe Agent behaelt sein Gesicht ueber Reloads, und keine zwei sichtbaren
 // Agenten teilen sich eines, solange der Pool reicht.
+//
+// Reihenfolge ist der Sitz, nicht der Hash der Identitaets-ID: sortiert man nach
+// `gld_…`, bekam eine zweite Instanz derselben Rolle das Rollengesicht und der
+// niedrigste Sitz ein fremdes. Sichtbar war das ein Sitz mit falschem Portraet.
 export function assignPortraits(agents = []) {
   const taken = new Set()
   const assignment = new Map()
@@ -372,11 +376,12 @@ export function assignPortraits(agents = []) {
   for (const entry of agents) {
     const id = typeof entry === 'string' ? entry : String(entry?.id ?? '')
     const role = typeof entry === 'string' ? '' : String(entry?.role ?? '')
+    const seat = typeof entry === 'string' ? 0 : Number(entry?.seat) || 0
     if (!id || seen.has(id)) continue
     seen.add(id)
-    ordered.push({ id, role })
+    ordered.push({ id, role, seat })
   }
-  ordered.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+  ordered.sort((a, b) => (a.seat - b.seat) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
 
   // Durchlauf 1: das Rollengesicht, wenn es noch frei ist.
   const rest = []

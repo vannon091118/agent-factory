@@ -32,12 +32,13 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // zusammengefuehrten Baum ist der gemessene Hash `38761ba9…` — der Wert aus der
 // Integrationsreihe, nicht der des Zweigs. Die Suite liegt jetzt im Gate,
 // deshalb faellt ein veralteter Sollwert sofort auf.
-// 10.12.2026, `0.0.13l`: `runner` ist eine Rolle mit Datei geworden (vorher
-// nur ein Portraet-Reserveplatz ohne Manager). Ein neuer Rollentext aendert
-// Anzahl und Hash; der Sollwert ist neu gemessen, nicht abgesenkt.
-const BASELINE_SHA256 = '878dab4b8179c87a5ae27ce17789e6c99e5e5db6a7a64a0f1f703b77ff5d3f78'
-const BASELINE_ROLES = 40
-const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
+// 10.12.2026: Anzahl und Hash standen hier als Handwert und wurden bei jeder
+// neuen Rolle nachgetragen. Jetzt liegt der Sollwert als Tabelle je Rolle in
+// `prompt-baseline.json`; berechnet wird sie von
+// `factory/tools/prompt-baseline.mjs` (`npm run prompt:baseline -- --grund …`).
+// Ein Fehlschlag nennt die Rolle, nicht nur eine Zahl.
+import { BASELINE_TASK, readBaseline } from '../tools/prompt-baseline.mjs'
+const TASK = BASELINE_TASK
 const ROOT = '/tmp/ws'
 
 let failed = 0
@@ -65,9 +66,14 @@ const legacyPrompt = (def, role) => `${def.text
   .replaceAll('{{hinweis}}', '')}\n${contractReminder(role)}`
 
 const roles = await listRoles()
-ok('prompt.baseline_scope', roles.length === BASELINE_ROLES, `${roles.length} Rollen`)
+const baselineRoles = readBaseline().roles || {}
+const baselineNames = Object.keys(baselineRoles)
+ok('prompt.baseline_scope',
+  roles.length === baselineNames.length && roles.every((role) => Boolean(baselineRoles[role])),
+  `${roles.length} Rollen, Sollwert ${baselineNames.length}`)
 
 const rows = []
+const changed = []
 for (const role of roles) {
   const def = await loadRole(role, 'normal', {})
   const contractText = contractReminder(role)
@@ -79,13 +85,20 @@ for (const role of roles) {
     workspaceRoot: ROOT,
   })
   const legacy = legacyPrompt(def, role)
-  rows.push(`${role}\u0000${Buffer.byteLength(planned.text, 'utf8')}\u0000${sha(planned.text)}`)
+  const bytes = Buffer.byteLength(planned.text, 'utf8')
+  const digest = sha(planned.text)
+  rows.push(`${role}\u0000${bytes}\u0000${digest}`)
+  const entry = baselineRoles[role]
+  if (!entry || entry.bytes !== bytes || entry.sha256 !== digest) {
+    changed.push(`${role} (${bytes} B statt ${entry?.bytes ?? '—'} B)`)
+  }
   if (planned.text !== legacy) {
-    ok(`prompt.unbudgeted_identical[${role}]`, false, `${Buffer.byteLength(planned.text, 'utf8')} B statt ${Buffer.byteLength(legacy, 'utf8')} B`)
+    ok(`prompt.unbudgeted_identical[${role}]`, false, `${bytes} B statt ${Buffer.byteLength(legacy, 'utf8')} B`)
   }
 }
 ok('prompt.unbudgeted_identical', rows.length === roles.length, `${rows.length} Rollen verglichen`)
-ok('prompt.baseline_sha256', sha(rows.join('\n')) === BASELINE_SHA256, sha(rows.join('\n')))
+ok('prompt.baseline_sha256', changed.length === 0,
+  changed.length ? `geaendert: ${changed.join(', ')}` : `${rows.length} Rollen byte-gleich zum Sollwert`)
 
 // Tier-Reihenfolge: 400 Tokens Budget, vier Bloecke mit je 100 Tokens.
 // P0 (30 %) und P1 (30 %) passen, P2 (25 %) passt auf 100, P3 (15 % = 60) nicht.
