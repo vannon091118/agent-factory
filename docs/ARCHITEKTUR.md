@@ -555,12 +555,17 @@ ausdrücklich nicht als Fakt geführt:
   Drawers ist mit dem Klassiker entfallen.
 - **Container-Betrieb.** Docker-Fälle laufen nicht: `docker=skip`,
   `empty=skip`, acht Fälle ohne Artefakt.
-- **Release gegen GitHub.** Am 10.12.2026 liefert `npm run test:deep`
-  `release 19/20` und `releaseApi 9/12`; die Fehlzeilen sind `release.branch_binding`
-  (`gh` fehlt) und `release.api.lauf` (Chromium fehlt). Das sind
-  **Umgebungslücken**, keine bestandenen Prüfungen: Chromium liegt nicht im
-  Repo, es ist nur vorhanden, wo `npm run test:ui:install` gelaufen ist. Ein
-  bestandener Release-API-Lauf bleibt unbelegt.
+- **Release gegen GitHub.** Die Release-Teile pruefen Sperren, lokalen Push
+  und PR-Pfad gegen ein temporaeres Repo; es gibt keinen Push auf ein
+  fremdes Repository und keinen Check-Run.
+- **Ohne root messbar.** `npm run test:ui:libs` legt die Chromium-Bibliotheken
+  nach `factory/test/.browser-libs` (gitignoriert) und `gh` nach
+  `~/.local/bin`; nichts davon landet im System. Auf dieser Einrichtung
+  meldet der Branch `release 20/20`, `releaseApi 12/12` und
+  `responsive 11/11`, kein Overflow bei 1440, 900 und 390 px. Fehlt die
+  Einrichtung, bleiben `release.branch_binding` (`gh` fehlt) und
+  `release.api.lauf` (Chromium fehlt) **Umgebungsluecken**, am 10.12.2026
+  gemessen als `release 19/20` und `releaseApi 9/12`.
 - **GitHub-Checks.** Auf dem gemergten Stand existieren keine Check-Runs
   (`total_count = 0`). Ein grüner Haken ist damit nicht belegt.
 

@@ -504,8 +504,23 @@ Betreibers. Fehlt nach dem Lauf Pool, Gilde, Team oder Persona, endet der
 Befehl mit Exit 1 und nennt den leeren Teil.
 
 Für Browser-E2E wird Chromium einmalig installiert:
-`npm run test:ui:install`. Provider-Keys gehören in lokale Konfiguration oder
-Secret-Dateien, nicht in Git.
+`npm run test:ui:install`. Danach fehlen auf einer nackten Kiste trotzdem die
+Systembibliotheken, und der Start stirbt mit `error while loading shared
+libraries: libglib-2.0.so.0`. `npm run test:ui:libs` schließt diese Lücke ohne
+root: es lädt die Pakete als `.deb`, entpackt sie nach
+`factory/test/.browser-libs` und hängt das Verzeichnis per `LD_LIBRARY_PATH`
+und `FONTCONFIG_FILE` ein. Die Suiten importieren denselben Helfer
+(`factory/tools/browser-libs.mjs`), ein zweiter Lauf liest nur und ändert
+nichts. Fehlt `apt-get` oder schlägt der Download fehl, endet das Skript mit
+Exit 1 und nennt die fehlende Bibliothek — es täuscht keinen grünen Lauf vor.
+Dasselbe Skript legt `gh` nach `~/.local/bin` (offizielles Release-Tarball,
+Probe ist `gh --version`; zweiter Lauf geht nicht ins Netz). Ohne `gh` kommt
+`release.branch_binding` nie an seine Prüfung: die Suite scheitert vorher am
+fehlenden Werkzeug, und das Ergebnis sieht wie eine Umgebungslücke aus, obwohl
+eine Prüfung fehlt. Das Schreiben von `fonts.conf` passiert nur in der
+Einrichtung; der Testpfad liest und schreibt nie.
+Provider-Keys gehören in lokale Konfiguration oder Secret-Dateien, nicht in
+Git.
 
 Docker:
 
@@ -577,6 +592,7 @@ npm run test:patches                  # Patch-Engine, Graph und API
 npm run test:release                  # Release-Gate mit temporärem Git-Repo
 npm run test:release:api              # Daemon und Chromium
 npm run test:ui:responsive            # responsive UI-Prüfung
+npm run test:ui:libs                  # Browser-Bibliotheken und gh ohne root bereitstellen
 npm run test:docker                   # rotierender Docker-Fall
 npm run test:docker:all               # alle Docker-Fälle
 npm run pipeline:docker               # Container bauen, starten, Pipeline fahren

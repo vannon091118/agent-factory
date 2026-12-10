@@ -31,6 +31,8 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { decideGate, excusedGapExit, gapCleanSkip, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from './runner-gate.mjs'
+import { applyBrowserLibs } from '../tools/browser-libs.mjs'
+import { applyGhPath } from '../tools/gh-bin.mjs'
 import {
   EXPECTED,
   SELF_EXPECTED,
@@ -179,6 +181,13 @@ const unitClean = new Map()
 // Umgebungsluecken sind keine Testfehler und Testfehler keine Umgebungsluecke.
 // Beides wird beim Namen genannt, statt die Zahl schoen zu rechnen: `gh` und
 // Chromium werden vor dem Lauf geprobt, nicht aus einem Fehlschlag geraten.
+// Die Chromium-Probe unten erbt die Umgebung dieses Prozesses. Ohne diesen
+// Aufruf startet der Kopf dort ohne die entpackten Bibliotheken und die Suite
+// bleibt "Umgebungsluecke", obwohl `npm run test:ui:libs` sie geschlossen hat.
+applyBrowserLibs()
+// `gh` liegt nach `npm run test:ui:libs` in `~/.local/bin`. Ohne diesen Pfad
+// waere die Sonde falsch-negativ und `release` bliebe "Umgebungsluecke".
+applyGhPath()
 const external = {
   gh: spawnSync('gh', ['--version'], { encoding: 'utf8' }).status === 0,
   // Plattform als Umgebungsfakt: SIGKILL gibt es auf Windows nicht, und eine
