@@ -134,14 +134,25 @@ export async function run429Fallback({ root, dataDir, breakFallback = false }) {
     if (!queuedResponse.ok) throw new Error(`429-Job HTTP ${queuedResponse.status}: ${(await queuedResponse.text()).slice(0, 300)}`)
     const queued = await queuedResponse.json()
 
+    // Daemon und Queue laufen im selben Prozess mit einem Worker: waehrend des
+    // 429-Fallbacks antwortet der Lesepfad schon mal mehrere Sekunden nicht.
+    // Ein abgebrochener Einzelabruf ist deshalb kein Testergebnis, sondern ein
+    // belegter Zustand. Die Schleife hat ein eigenes Wandzeit-Budget; die
+    // Endpruefung unten bleibt hart, ein wirklich haengender Job faellt durch.
     let job = null
-    for (let attempt = 0; attempt < 200; attempt += 1) {
-      const response = await fetch(`${base}/api/jobs/${encodeURIComponent(queued.id)}`, { signal: AbortSignal.timeout(1000) })
-      job = await response.json()
-      if (job.state !== 'running' && job.state !== 'queued') break
+    let pollErrors = 0
+    const deadline = Date.now() + 60000
+    while (Date.now() < deadline) {
+      try {
+        const response = await fetch(`${base}/api/jobs/${encodeURIComponent(queued.id)}`, { signal: AbortSignal.timeout(5000) })
+        job = await response.json()
+      } catch {
+        pollErrors += 1
+      }
+      if (job && job.state !== 'running' && job.state !== 'queued') break
       await sleep(100)
     }
-    if (!job || job.state === 'running' || job.state === 'queued') throw new Error(`429-Job haengt: ${JSON.stringify(job)?.slice(0, 300)}`)
+    if (!job || job.state === 'running' || job.state === 'queued') throw new Error(`429-Job haengt nach 60 s: ${JSON.stringify(job)?.slice(0, 300)} pollErrors=${pollErrors} LOG=${log().slice(-500)}`)
     if (job.state !== 'complete' || job.exit !== 0) throw new Error(`429-Job nicht complete: ${job.state}/${job.exit} ${job.error || job.contractError || ''} ${(job.resultPreview || '').slice(0, 500)} LOG=${log().slice(-500)}`)
     if (job.provider !== 'agnes') throw new Error(`Fallback nicht persistiert: ${job.provider}/${job.model}`)
     if (!String(job.model || '').includes('agnes')) throw new Error(`Agnes-Modell nicht persistiert: ${job.model}`)

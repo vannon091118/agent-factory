@@ -93,12 +93,28 @@ const CASES = [
       const { execTool } = await import('../lib/tools.mjs')
       const session = createSession({ name: 'Rotation Hierarchie', project: 'factory' })
       run(`INSERT INTO jobs(id, role, task, state, created_at, session_id) VALUES ('job-rot-parent', 'orchestrator', 'Rotation', 'running', ?, ?)`, new Date().toISOString(), session.id)
-      const args = { role: 'department-manager', task: 'Abteilung Rotation.' }
+      // Seit 3530769 ist die Abnahme Pflicht (dispatch.mjs, validateEntries).
+      // Dieser Fall stammt aus der Zeit davor und rief ohne `acceptance`; er
+      // scheiterte deshalb an der Pflichtpruefung und nie an der Hierarchie.
+      const args = {
+        role: 'department-manager',
+        task: 'Abteilung Rotation.',
+        acceptance: 'Kind haengt am Parent, Grosskind am Kind, Replay legt kein zweites Kind an.',
+      }
+      // Der leere Aufruf ist die Gegenprobe: die Pflicht muss greifen, bevor
+      // irgendeine Zeile entsteht. Ein gruener Pfad ohne diese Probe wuerde
+      // eine fehlende Abnahme nur verschweigen.
+      const missing = await execTool('dispatch_job', { role: 'department-manager', task: 'Abteilung Rotation.' }, { role: 'orchestrator', jobId: 'job-rot-parent', sessionId: session.id })
+        .then(() => '', (error) => String(error?.message || error))
+      assert.match(missing, /acceptance fehlt/, `Pflicht-Abnahme greift nicht: ${missing || 'Aufruf wurde angenommen'}`)
+      assert.equal(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', 'job-rot-parent')?.n, 0, 'abgelehnter Aufruf hat trotzdem ein Kind geschrieben')
       const child = await execTool('dispatch_job', args, { role: 'orchestrator', jobId: 'job-rot-parent', sessionId: session.id })
+      assert.equal(get('SELECT acceptance FROM jobs WHERE id = ?', child.id)?.acceptance, args.acceptance, 'Abnahme fehlt am Kind')
       const duplicate = await execTool('dispatch_job', args, { role: 'orchestrator', jobId: 'job-rot-parent', sessionId: session.id })
       assert.equal(duplicate.id, child.id, 'Dedupe fehlt')
+      assert.equal(duplicate.deduped, true, 'Replay wurde nicht als Dedupe gemeldet')
       assert.equal(get('SELECT parent_id FROM jobs WHERE id = ?', child.id)?.parent_id, 'job-rot-parent')
-      const grandchild = await execTool('dispatch_job', { role: 'team-lead', task: 'Team Rotation.' }, { role: 'department-manager', jobId: child.id, sessionId: session.id })
+      const grandchild = await execTool('dispatch_job', { role: 'team-lead', task: 'Team Rotation.', acceptance: 'Teamauftrag steht unter dem Abteilungsjob.' }, { role: 'department-manager', jobId: child.id, sessionId: session.id })
       assert.ok(grandchild.id.startsWith('job-'), 'zweite Ebene fehlt')
       assert.equal(get('SELECT parent_id FROM jobs WHERE id = ?', grandchild.id)?.parent_id, child.id, 'Großkind hängt nicht am Kind')
       return `child=${child.id.slice(-6)} dedupe=${duplicate.deduped} depth=2`

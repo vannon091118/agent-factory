@@ -22,6 +22,15 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 **Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
+## 0.0.13b — 2026-12-10 — Rotation komplett: Abnahme im Fall, Poll-Budget im 429-Fall
+
+`rotation.hierarchy-dedupe-second-level` schickte `dispatch_job` ohne
+`acceptance` und scheiterte seit `3530769` an der Pflichtpruefung; er belegt
+jetzt die Ablehnung ohne Abnahme und liest sie am Kind zurueck.
+`rotation.429-fallback-persisted` wertete einen GET ueber 1 s als Abbruch,
+obwohl der eine Worker den Job fuehrt: Der Poll faengt den Timeout (5 s,
+60 s Budget), der Endzustand bleibt hart. Neun Laeufe PASS, `npm test` exit 0.
+
 ## 0.0.13 — 2026-12-10 — Integration Phase 1: Battle, Forum, Cast, Optik, Cleanup, Browser
 
 **Der Anlass**
