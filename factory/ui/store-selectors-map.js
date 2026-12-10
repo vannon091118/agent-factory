@@ -8,6 +8,9 @@ export function buildSelectors() {
     routing: s.routing,
     rpmHist: s.rpmHist,
     connection: s.connection,
+    // `false` bis die erste Antwort da ist: die Kennzahlen zeigen dann eine
+    // Ladeflaeche statt einer erfundenen Null.
+    booted: Boolean(s.booted),
   }),
   stage: (s) => ({
     status: s.status,
@@ -35,6 +38,9 @@ export function buildSelectors() {
     missions: s.status?.missions || null,
     jobs: s.status?.jobs || [],
     progression: s.progression || null,
+    // Ohne dieses Feld kann der Missionskopf "keine Mission" nicht von "noch
+    // nicht gelesen" unterscheiden — beides ist `null`.
+    booted: Boolean(s.booted),
   }),
   ledger: (s) => ({
     jobs: s.status?.jobs || [],
