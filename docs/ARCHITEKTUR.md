@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 176 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 177 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -129,9 +129,9 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 176 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 177 Knoten.
 
-Nach oben geht es ausschließlich zur Laufzeit: **32 dynamische
+Nach oben geht es ausschließlich zur Laufzeit: **33 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
 `mission.mjs`, `self-repair.mjs` und `mission/schedule.mjs` holen den
 Orchestrator, `tools.mjs` die Mission und `session-repo.mjs`,
@@ -582,6 +582,14 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE_SCOPES`, Rollenpruefung pro Scope, `UPDATE jobs SET approvals`, Trace `job.release`. Beim Einreihen filtert `job-queue.mjs` dieselben Scopes — ein Client kann sich Schreib- oder Testfreigabe nicht selbst mitgeben.
 
 **`edit` ist Pflicht, nicht Kuer.** `write_file` und `replace_in_file` verlangen den Scope `edit` im Job-Datensatz; der Guard `schreibfreigabe` (`lib/hooks.mjs`) liest ihn aus `jobs.approvals` ueber `lib/llm/tool-calls.mjs` — ein Modellaufruf kann sich seine Freigabe nicht selbst mitbringen. Rolle (`WRITE_ROLES`) und `workspaceReadOnly` bleiben vorgelagert: `edit` hebt keine der beiden Grenzen auf. Ausgenommen ist allein der IDE-Host (`role: 'host'` mit `hostAdapter: true`), der keinen Job-Kontext hat. Nachweis: `npm run test:edit-required` (12 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 in `factory/test/suites.mjs` (`editRequired`, erwartet 13 PASS-Zeilen inklusive Fusszeile) und laeuft damit im Tiefenlauf — nicht im 60-Sekunden-Gate.
+
+### 6.2a Rechte des Auftrags als Grenze
+
+Der Preflight (#107) schreibt die Rechte eines Laufs als Fakt in den Prompt und als Zeile in `mission_rights`. Erzwungen werden sie seit dem 10.12.2026 im Guard `rechte-preflight` (`lib/hooks.mjs`, letzter Pre-Guard): je Aufruf liest er die Mission des Jobs (`jobs.mission_id`, sonst `context.missionId`), die Zeilen aus `mission_rights` und — falls keine Zeilen existieren — den Prompt-Block aus `missions.rights`. Das Werkzeug braucht eine `granted`-Zeile seiner Klasse; `write`, `test` und `artifact` brauchen zusaetzlich einen Pfad im erlaubten Bereich (`lib/mission/tool-rights.mjs`, Verzeichnis, `*`/`**`-Muster oder konkrete Datei). `pending`, `denied` und `revoked` sind Deny mit Grund im Trace `hook.deny`.
+
+Die Rangfolge der Entscheidung steht genau einmal: `revoked` vor `granted` vor `pending` vor `denied` (`RIGHT_PRIORITY`). Prompt-Renderer und Guard lesen dieselbe Funktion; vorher galt im Prompt die freundlichste Zeile, und ein Widerruf verschwand, sobald ein neuer Preflight eine `granted`-Zeile nachlegte. `applyPreflight` gibt ein widerrufenes Recht deshalb nicht zurueck — `resume` und Scope-Revision sind keine verdeckte Wiedereinschaltung.
+
+Fail-closed, aber ohne Bestand zu brechen: ein Job ohne Mission oder eine Mission ohne Rechteblock behaelt das bisherige Verhalten und wird einmal je Auftrag als `hook.rights_absent` markiert. Ein Job mit Mission-ID ohne Missionszeile ist eine unklare Bindung und wird verweigert. Ein Recht hebt keine andere Grenze auf: Rolle, Pfadgrenze und `edit`-Freigabe kommen vorher, das Deny nennt also weiterhin deren Grund. Lesen traegt bewusst keinen Pfadbereich — der Bereich im Leserecht beschreibt die Arbeitsflaeche, nicht den Lesezaun; der bleibt `PROTECTED_PATHS`. Nachweis: `factory/test/rights-guard.mjs` (`rightsGuard`, 21 PASS-Zeilen inklusive Fusszeile, Tiefenlauf).
 
 ### 6.3 Kontext-Recovery vor Exit 93
 

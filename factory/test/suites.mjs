@@ -69,6 +69,10 @@ export const EXPECTED = {
   // Rechte-Preflight vor Stufe 1: Ableitung je Werkzeug und Pfadbereich,
   // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
   preflight: 43,
+  // Rechte als Grenze: der Guard `rechte-preflight` je Werkzeugklasse —
+  // erlaubt, gesperrt, widerrufen, ohne Rechteblock. 20 Pruefungen plus
+  // Fusszeile.
+  rightsGuard: 21,
   jobContract: 22,
   outbox: 15,
   transitions: 15,
@@ -338,7 +342,11 @@ export const EXPECTED = {
 // sind die 36. und 37. Gate-Suite. Gate 35 -> 37, nativeSum 2415 -> 2435.
 // Dazu `capabilities` 38 -> 40 (typisierter Fehler, HTTP-Status) und
 // `sessionApi` 38 -> 39 (geschlossener Port antwortet 502): nativeSum 2438.
-export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2438 }
+// 10.12.2026, Rechte durchsetzen: `rightsGuard` (21) laeuft im Tiefenlauf,
+// nicht im Gate. `deep` 86 -> 87, nativeSum 2438 -> 2459. Die Gate-Zahl bleibt
+// 37: der Guard ist kein 60-Sekunden-Teil, und die Suite oeffnet ihre eigene
+// Temp-DB wie `preflight`.
+export const REGISTRY_MIN = { gate: 37, deep: 87, nativeSum: 2459 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -680,6 +688,10 @@ export const NATIVE_SUITES = [
   // bleibt ein Nachweis-Werkzeug und keine Suite, weil er Prompt und Ablauf
   // vergleicht und nichts am Lauf behauptet.
   { key: 'preflight', script: 'preflight.mjs', expected: EXPECTED.preflight, timeoutMs: 60000, gate: true },
+  // Dieselben Rechte, aber als Grenze: der Guard entscheidet je Werkzeugklasse,
+  // ein Widerruf greift im laufenden Lauf, Altbestand bleibt erlaubt und wird
+  // als `rights_absent` markiert.
+  { key: 'rightsGuard', script: 'rights-guard.mjs', expected: EXPECTED.rightsGuard, timeoutMs: 60000, estMs: 400 },
   // Matrix: derselbe Fall durch alle Schichten (Policy, DB, Router).
   { key: 'routingMatrix', script: 'routing-matrix.mjs', expected: EXPECTED.routingMatrix, timeoutMs: 60000, estMs: 47 },
   // Persistenz der Router-Entscheidung, inklusive Fallback-Spur.

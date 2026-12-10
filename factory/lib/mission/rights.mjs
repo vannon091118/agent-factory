@@ -10,6 +10,7 @@ import { newId, nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { matchIntent } from '../chat/intent.mjs'
 import { parsePreflight } from './preflight.mjs'
+import { decisiveRight } from './tool-rights.mjs'
 
 export const RIGHT_STATUSES = Object.freeze(['granted', 'pending', 'denied', 'revoked'])
 
@@ -99,13 +100,15 @@ function rebuildPrompt(missionId) {
     allowed: [], denied: [], pending: [], questions: [],
   }
   const rows = all('SELECT * FROM mission_rights WHERE mission_id = ? ORDER BY created_at ASC', String(missionId))
-  // Ein Werkzeug hat genau eine gueltige Entscheidung. Die freundlichste gilt:
-  // eine Freigabe ueberschreibt die alte Sperre, ein Widerruf die Freigabe.
-  const PRIORITY = { granted: 5, pending: 4, denied: 3, revoked: 2 }
+  // Ein Werkzeug hat genau eine gueltige Entscheidung. Die Rangfolge steht in
+  // `tool-rights.mjs` und wird auch vom Werkzeug-Guard gelesen: ein Widerruf
+  // schlaegt eine alte Freigabe. Zwei Rangfolgen waeren zwei Wahrheiten — hier
+  // galt vorher die freundlichste Zeile, und ein widerrufenes Recht stand im
+  // Prompt wieder als erlaubt, sobald eine neue Preflight-Zeile dazukam.
   const byTool = new Map()
-  for (const row of rows) {
-    const current = byTool.get(row.tool)
-    if (!current || (PRIORITY[row.status] || 0) >= (PRIORITY[current.status] || 0)) byTool.set(row.tool, row)
+  for (const tool of new Set(rows.map((row) => row.tool))) {
+    const row = decisiveRight(rows, tool)
+    if (row) byTool.set(tool, row)
   }
   const decidedTools = new Set(byTool.keys())
   const allowed = (preflight.allowed || []).filter((entry) => !decidedTools.has(entry.tool))
@@ -159,14 +162,20 @@ function questionFor(row) {
 export function applyPreflight({ missionId, sessionId, preflight } = {}) {
   if (!missionId || !sessionId || !preflight) return []
   const existing = new Set(listRights({ missionId }).map((entry) => `${entry.tool}:${entry.status}`))
+  // Ein Widerruf ist eine Entscheidung des Nutzers, keine Heuristik. Ein neuer
+  // Preflight (resume, Scope-Revision) darf ihn nicht zuruecknehmen, sonst war
+  // der Widerruf nur eine Pause.
+  const revokedTools = new Set(listRights({ missionId, status: 'revoked' }).map((entry) => entry.tool))
   const created = []
   tx(() => {
     for (const entry of preflight.allowed || []) {
       if (existing.has(`${entry.tool}:granted`)) continue
+      if (revokedTools.has(entry.tool)) continue
       created.push(insertRow({ missionId, sessionId, entry, status: 'granted', source: entry.source || 'preflight' }))
     }
     for (const entry of preflight.pending || []) {
       if (existing.has(`${entry.tool}:pending`)) continue
+      if (revokedTools.has(entry.tool)) continue
       created.push(insertRow({ missionId, sessionId, entry, status: 'pending', source: 'preflight', reason: entry.reason || 'Freigabe fehlt' }))
     }
     for (const entry of preflight.denied || []) {
