@@ -133,13 +133,14 @@ Beleg und Reihenfolge: [`docs/audits/ui/02-phasenplan-rework.md`](docs/audits/ui
 Bestand: [`docs/audits/ui/01-bestandsaufnahme-2026-12-08.md`](docs/audits/ui/01-bestandsaufnahme-2026-12-08.md).
 Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
 
-- [ ] **Phase 2: Agenten-Posts aus der echten Ereigniskette.** Das Forum wird
-  heute von `board-repo.mjs` und System-Threads geschrieben, nicht aus dem
-  Lauf. Abnahme: ein Post je Figur und Vorgang aus `job.queued`, `job.start`,
-  `job.end`, `mission.blocked`, `capability.denied` und den `board.*`-Events;
-  kein Post ohne Ereignis, kein erfundener Text, Replay erzeugt nichts.
-  Richtung und Quellen: [`docs/audits/ui/03-posts-aus-ereignissen.md`](docs/audits/ui/03-posts-aus-ereignissen.md).
-
+- [ ] **Docker-E2E klickt den gelöschten Vanilla-Leitstand.** `#jobform`,
+  `#drawer`, `#filters` und `#chats` existieren seit dem UI-Overhaul nicht
+  mehr; die Fälle brechen jetzt an der Wartestelle ab statt eine leere Seite
+  zu fotografieren. Abnahme: Selektoren der L4-UI, Fälle laufen mit Docker
+  und echtem Provider.
+- [ ] **Ein Clip bei 900 px.** `.phead .hint` (Missions-Hinweis) schneidet bei
+  900×844 ab. Der Befund ist älter als die Integration `0.0.13`; Beleg:
+  `docs/audits/ui/phase-1-optik/{vorher,nachher}/messung.json`.
 - [ ] **Drawer in Overlay-Einträge zerlegen.** `DrawerHost.jsx` (813 Zeilen)
   trägt sieben Ansichten in einem Monolithen. Abnahme: jede Ansicht ein eigener
   Registry-Eintrag, `ui-modules` grün, geöffnete Akte unverändert.
@@ -214,9 +215,6 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
   veröffentlichte Version. Wer `0.2.0` erwartet hat, findet sie nirgends im
   Changelog — das ist Absicht, aber es ist eine sichtbare Änderung.
 
-- [ ] **`ui-dist` nach dem Merge neu bauen.** Der Branch `lebendig/ui`
-  ändert JSX, aber `factory/ui-dist/**` war tabu. Abnahme: `npm run build:ui`
-  auf dem gemergten Stand, Bundle im Browser geladen, Forum und Bühne unverändert.
 - [ ] **`VirtualList` mit variablen Kartenhöhen.** `BoardPanel` rechnet jetzt
   mit der gemessenen Obergrenze (252/288 px), nicht mit der echten Höhe je
   Karte. Abnahme: höhengenaue Vermessung oder feste Kartenhöhe ohne Textverlust,

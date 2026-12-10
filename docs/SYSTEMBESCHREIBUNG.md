@@ -364,7 +364,14 @@ Ereignis entsteht kein Text.
   keinen zweiten Post ergibt. Die Texte baut `lib/forum/voice.mjs`
   deterministisch aus den Fakten, ohne Zufallspool.
 - **Lesen.** `GET /api/forum` liefert neueste zuerst, Standard 30, Deckel 100,
-  Cursor als `at|id`, optional gefiltert nach Figur.
+  Cursor als `at|id`, optional gefiltert nach Figur. `total` zählt immer alle
+  Posts, auch bei gesetztem Figurenfilter.
+- **Grenzen.** Ein Battle ist ein Team-Meeting mit fünf Panel-Rollen und ohne
+  Einzelautor, deshalb kein Post. Rivalität ist eine Tabelle
+  (`agent_rivalry`), kein Ereignis; Sticheleien hängen deshalb an
+  `relation.evidence` und nur gegen den eingetragenen Rivalen. Ein
+  fehlgeschlagener Schreibvorgang landet als `forum.post_error` im Trace und
+  zieht die Outbox nicht in den Retry.
 
 ## Bühne, Identitäten und L4-UI
 
@@ -498,6 +505,14 @@ Bindings verlangen einen Token, Wildcard-Bindings werden abgewiesen.
 Die Testkette trennt schnelle deterministische Gates, ausführliche native
 Prüfungen, Browser-E2E, Docker-Fälle und echte Gewichts-Benchmarks. Ein
 einzelnes grünes Kommando ist kein Beweis für alle Betriebsarten.
+
+**Zeitbudget.** `GATE_BUDGET_MS` ist gemessen, nicht geraten: drei Läufe von
+`npm test` am Integrationsstand `0.0.13` ergaben 81 s, 74 s und 81 s Gate-Zeit
+bei 534/534 PASS (Wandzeit 134 s, 129 s, 133 s). Die Grenze ist der doppelte
+schlechteste Wert, auf das nächste 30-s-Raster gehoben, mindestens 240 s — also
+**240 s**. Die per-Teil-Grenze bleibt 60 s. Ein gerissenes Budget endet als
+namentlicher `FAIL` (`GATE fail: testzeit`) und wird nicht mit `--no-verify`
+umgangen: wer die Grenze umgeht, hat keinen Nachweis, sondern eine Ausrede.
 
 ```bash
 npm test                              # schnelles Gate inklusive Doku-Check
