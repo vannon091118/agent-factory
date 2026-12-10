@@ -1,5 +1,14 @@
 # Testkette — Redundanzanalyse
 
+> **Historisch, Stand 2026-12-06, nicht nachgemessen.** Dieses Dokument beschreibt den
+> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
+> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
+> `docs/audits/testkette/runner-messung.md`. Die Rohlogs der zitierten Läufe sind
+> Laufzeit und nicht mehr getrackt; die geprüften Kernzeilen stehen in
+> `docs/audits/testkette/beleg/metrik-quelle.txt` und in der Historie (`cb495df`).
+
+
 Stand: 2026-12-06, Arbeitsbaum `freebuff/e1ba1496e17a1420bf591515`.
 Scope: `factory/test/**`, `package.json`, `README.md`, `todo.md`. Keine Quellcode-Änderung.
 Jede Zahl unten ist am Baum gezählt; jede Behauptung trägt `pfad:zeile` oder ist als
