@@ -10,8 +10,8 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-10: `0.0.13c` ist hier archiviert, weil `0.0.13h` den Changelog
-über die 300-Zeilen-Grenze schob. Vorher, Stand 2026-12-08: `0.0.1` bis `0.0.9`
+Stand 2026-12-10: `0.0.13e`, `0.0.13d` und `0.0.13c` sind hier archiviert, weil
+`0.0.13h` und `0.0.13i` den Changelog über die 300-Zeilen-Grenze schoben. Vorher, Stand 2026-12-08: `0.0.1` bis `0.0.9`
 sind hier archiviert, weil der
 Changelog nach dem Merge die 300-Zeilen-Grenze überschritt. Beim UI-Overhaul
 (`0.0.10l`) sind zusätzlich `0.0.10b`–`0.0.10d` und die drei Nachträge vom
@@ -36,6 +36,98 @@ Die Einträge sind unverändert übernommen.
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.13e — 2026-12-10 — Integration: alle offenen Zweige auf main
+
+**Der Anlass**
+
+Sieben Zweige standen offen und keiner war auf `main`: Werkzeug fuer Chromium
+und `gh` ohne root, Modustrennung, zwei Rotationsfaelle, die Fremdpruefung,
+der Schnitt der drei Monolithen, die Buehnen-Dialoge und die Zwischenberichte
+(#102). Jeder einzelne war gruen auf seinem Stand; zusammen waren sie es
+nicht, weil vier von ihnen dieselben Sollwerte, dieselben Doku-Abschnitte und
+dieselben Build-Artefakte beanspruchten.
+
+**Reihenfolge und Entscheidungen**
+
+- `fix/chromium-gh-no-root` zuerst: es ist die Obermenge von
+  `fix/chromium-browser-libs` (je Datei nur Zuwachs, `gh-bin.mjs` zusaetzlich).
+  Zwei Zweige zu stapeln haette dieselbe Datei zweimal erfunden; der kleinere
+  ist als Teilmenge belegt und nicht separat gemergt.
+- `freebuff/baa5cda…` (Modustrennung) danach: neue Gate-Suite `runtimeMode`.
+- `freebuff/3269438a…` (Rotation): `hierarchy-dedupe-second-level` prueft jetzt
+  die Pflicht-Abnahme, `429-fallback-persisted` fängt den Poll-Timeout. Im
+  Konflikt um `rotation-429.mjs` gilt main, weil dort echte Fehler weiter
+  geworfen werden und nicht jede Ausnahme als verpasster Versuch zaehlt.
+- `freebuff/cc16159e…` (Fremdpruefung): Zuweisung und Nachweis getrennt, neue
+  Gate-Suite `reviewIndependence`.
+- `cut/monolithen`: Relation in fuenf, DDL in sechs, Gilde in neun Module. Die
+  Dateien bleiben Fassade, kein Aufrufer aendert sich. Was main waehrenddessen
+  an Verhalten aenderte, ist in die neuen Module portiert, nicht verworfen:
+  `tx()` um `syncGuild`, „Die Gegenprobe“ statt „Porsa“, `forum_posts`,
+  `personas`, `persona_work_permits` und die zwei Trigger.
+- `freebuff/3b3a904d…` (Buehnen-Dialoge): zwei Sprecher, Brief, Reduced-Motion;
+  neue Gate-Suite `stageDialog`.
+- `feat/berichte-stimmen` (#102): Zwischenbericht nur bei Substanz, geprueft in
+  `lib/report-substance.mjs`; die README-Aussage der Verdichtung folgt der
+  spaeteren Entscheidung.
+- `freebuff/7240634cf6c28b8cccfd62d3` bleibt draussen: Inhalt ist ueber die
+  `-r2`-Zweige schon auf main.
+
+**Was dabei geradegezogen wurde**
+
+- `factory/test/suites.mjs` fuehrt weiter den einen Sollwert. Jede neue Suite
+  ist nachgerechnet ueber `EXPECTED` ohne Docker und Leer-Katalog, nicht
+  uebernommen; drei Zweige rechneten von einem Stand vor der Tiefenabnahme.
+- `factory/ui-dist/l4-app.js` ist nach jedem UI-Zweig mit `npm run build:ui`
+  neu gebaut und nicht zeilenweise gemischt.
+- Die Messkette ist geschlossen: `verify.mjs` endet jetzt in jedem Lauf mit
+  einer `GATE`-Zeile und im Tiefenlauf mit dem Rotationsstand. Vorher existierte
+  auf einem gruenen Lauf keine dieser Zeilen, deshalb konnte
+  `docs-metrics.mjs --from-log` keinen Lauf einlesen — der dokumentierte Weg
+  zur Messquelle war tot.
+- `docs/ARCHITEKTUR.md` nennt nach dem letzten Merge die gemessene Zaehlbasis
+  (164 Module, 0 Zyklen) und die Groessen der geschnittenen Module.
+
+**Grenzen**
+
+- Chromium und `gh` sind in dieser Umgebung nicht eingerichtet; `release`,
+  `releaseApi` und `responsive` bleiben Umgebungsglauben, nicht Beleg. Der Weg
+  dafuer ist `npm run test:ui:libs`.
+- Docker laeuft nicht und bleibt `SKIP`; kein Gate verlangt es.
+
+## 0.0.13d — 2026-12-10 — Tiefenabnahme als Wahrheit übernommen
+
+**Der Anlass**
+
+Dieser Doku-Schnitt entstand vor der Tiefenabnahme (#98) und beschrieb
+deren roten Stand als aktuellen: `test:deep` Exit 1 mit
+`native_expected=2053 PASS=1971 FAIL=20 not_run=62`, Rotation bei Fall 2
+blockiert. Nach dem Merge gilt der gemessene Stand der Abnahme.
+
+**Was jetzt gilt**
+
+- `npm run test:deep` endet mit Exit 0: `native_expected=2059 PASS=2054
+  FAIL=0 not_run=5`, `GATE pass_with_environment_gaps: patchCrash`. Die fünf
+  nicht gelaufenen Prüfungen sind die SIGKILL-Fälle von `patchCrash`; Windows
+  kann kein POSIX-Signal senden, die Suite meldet das selbst per `SKIP`.
+- Die Rotation ist nicht mehr blockiert. Der Fall `hierarchy-dedupe-second-level` war rot,
+  weil der Stub `acceptance` nicht mitschickte; die Abnahme hat die Ursache
+  behoben, nicht den Zähler.
+- `metrics.json` führt den Rotationsstand auf dem Wert des Tiefenlaufs und nennt die Quelle im
+  `gate`-Feld. Wandzeit und PASS-Zahl bleiben der Gate-Lauf vom 10.12.2026,
+  der in `docs/metrics/testrun-2026-12-10.log` getrackt ist.
+- Drei P0-Punkte sind aus [`todo.md`](../../todo.md) entfernt, weil der Lauf sie
+  widerlegt: die rote `prompt.baseline_sha256` (`prompt-plan` 11/11, Exit 0
+  auf diesem Baum), die fehlende Trennung von Umgebung und Befund (kein
+  FAIL mehr im Tiefenlauf) und die blockierte Rotation.
+
+**Grenzen**
+
+- Der Tiefenlauf lief auf Windows. `patchCrash` bleibt dort ungeprüft; auf
+  POSIX muss er seine fünf Prüfungen liefern.
+- `e2e`, `docker` und `empty` sind nicht Teil des Tiefenlaufs und haben
+  eigene Kommandos.
 
 ## 0.0.13c — 2026-12-10 — Testzahlen: eine Quelle, ein echter Lauf
 

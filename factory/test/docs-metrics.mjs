@@ -204,6 +204,9 @@ function parseLog(text) {
   const summary = text.match(/^SUMMARY\s+native_expected=(\d+)\s+PASS=(\d+)\s+FAIL=(\d+)\s+not_run=(\d+)\s*$/m)
   const gate = text.match(/^GATE\s+(.+?)\s*$/m)
   const rotation = text.match(/rotation=(\d+\/\d+)/)
+  // Ein Lauf mit Skips ist keine Messung. Die Zeile stammt aus
+  // `lib/run-summary.mjs`; alte Logs haben sie nicht und bleiben unvollstaendig.
+  const status = text.match(/^SUMMARY {2}status pass=(\d+) fail=(\d+) skip=(\d+) not_run=(\d+) run=(complete|incomplete)\s*$/m)
   return {
     nativeExpected: summary ? Number(summary[1]) : null,
     pass: summary ? Number(summary[2]) : null,
@@ -211,6 +214,8 @@ function parseLog(text) {
     notRun: summary ? Number(summary[4]) : null,
     gate: gate ? gate[1].replace(/\s+/g, ' ').trim() : null,
     rotation: rotation ? rotation[1] : null,
+    skip: status ? Number(status[3]) : null,
+    complete: status ? status[5] === 'complete' : null,
   }
 }
 
@@ -225,6 +230,11 @@ function fromLogMode() {
     if (!time.wallMs || !time.measuredAt) throw new Error(`${sourceTime}: wall_ms/Datum fehlt`)
     if (log.pass === null || log.fail === null || log.notRun === null || !log.nativeExpected) throw new Error(`${sourceLog}: SUMMARY unlesbar`)
     if (!log.gate || !log.rotation) throw new Error(`${sourceLog}: GATE/rotation fehlt`)
+    // Nur ein vollstaendiger Lauf ohne Skip ist eine Messung. Ein Log mit Skips
+    // haette sonst eine PASS-Zahl, die vier nie gelaufene Teile nicht enthaelt,
+    // und die Doku wuerde sie als Messstand uebernehmen.
+    if (log.skip === null) throw new Error(`${sourceLog}: keine STATUS-Zeile (pass/fail/skip/not_run) — Lauf nicht einordenbar`)
+    if (!log.complete || log.skip > 0) throw new Error(`${sourceLog}: Lauf unvollstaendig (skip=${log.skip}) — keine Messung`)
     const failLines = (read(sourceLog).match(/^FAIL  /gm) || []).length
     if (failLines !== log.fail) throw new Error(`${sourceLog}: SUMMARY FAIL=${log.fail}, aber ${failLines} FAIL-Zeilen`)
     const m = {

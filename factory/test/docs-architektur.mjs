@@ -309,6 +309,9 @@ const SRV_SYSTEM = 'factory/server/routes/system.mjs'
 const SRV_AGENTS = 'factory/server/routes/agents.mjs'
 const SRV_FLOW = 'factory/server/routes/flow.mjs'
 const ROUTER = 'factory/lib/router.mjs'
+// Seit dem 10.12. liegt die Fensterrechnung in einem eigenen Modul: Freigabe,
+// Wartezeit und Deckel bekommen den Zeitpunkt uebergeben und lesen keine Uhr.
+const WINDOW = 'factory/lib/routing/window.mjs'
 const ANKER = [
   // Seit dem 09.12. eine Regel statt einer Leseliste: jede /api/*-Route
   // verlangt den Token, frei sind nur Health und der OAuth-Callback.
@@ -329,15 +332,17 @@ const ANKER = [
   // Zeilennummern nach dem 09.12.2026 (+1 durch den `config`-Import,
   // +401-Sperre). Die Nummern sind der Sollinhalt, nicht die Wahrheit selbst:
   // wer router.mjs umsortiert, zieht diese Tabelle mit.
-  [ROUTER, 25, 'DEFAULT_WINDOW_MS'],
-  [ROUTER, 25, 'WINDOW_MS'],
-  [ROUTER, 52, 'function keyFreeAt'],
-  [ROUTER, 66, 'function tpmFreeAt'],
-  [ROUTER, 81, 'function waitFrom'],
-  [ROUTER, 111, 'export function rpmLimitFor'],
-  [ROUTER, 133, 'export function providerCapacity'],
-  [ROUTER, 187, 'export async function pickKey'],
-  [ROUTER, 264, 'export async function observe'],
+  [WINDOW, 6, 'export const DEFAULT_WINDOW_MS'],
+  [WINDOW, 19, 'export function resolveWindowMs'],
+  [WINDOW, 41, 'export function keyFreeAt'],
+  [WINDOW, 56, 'export function waitFrom'],
+  [WINDOW, 65, 'export function rpmPlan'],
+  [ROUTER, 29, 'const WINDOW_MS = resolveWindowMs()'],
+  [ROUTER, 38, 'function tpmFreeAt'],
+  [ROUTER, 77, 'export function rpmLimitFor'],
+  [ROUTER, 99, 'export function providerCapacity'],
+  [ROUTER, 153, 'export async function pickKey'],
+  [ROUTER, 230, 'export async function observe'],
   [ORCH, 55, 'configureJobQueue({'],
   [ORCH, 57, 'const state = {'],
   [ORCH, 58, 'contractSchema:'],

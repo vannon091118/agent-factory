@@ -8,57 +8,29 @@ import { fresh, keyId, memory, persist, poolFor } from './routing/keystore.mjs'
 import { routingMetrics } from './routing/metrics.mjs'
 import { config } from './store.mjs'
 import { isProduction } from '../shared/runtime-mode.mjs'
+import { keyFreeAt, pruneRpm, resolveWindowMs as resolveWindowMsPure, waitFrom } from './routing/window.mjs'
 
 // Pool-Zustand, Key-Lesen und die P0-Metriken liegen in eigenen Modulen.
 // Diese Re-Exporte halten die oeffentliche Flaeche des Routers unveraendert.
 export { flushRouting, keyCount, keyId, keyValue, keyValueFor, loadKeys, reloadKeys } from './routing/keystore.mjs'
 export { routingMetrics } from './routing/metrics.mjs'
 
-// Das RPM-Fenster ist eine gleitende Minute. Der Wert ist fuer Tests
-// uebersteuerbar, weil ein Beweis sonst 60 s dauern muesste; im Betrieb bleibt
-// er bei 60000. Eine Wartezeit, die nicht aus diesem Fenster kommt, ist geraten.
-// Der Schalter darf das Fenster nur verkuerzen, wenn der Prozess als Test laeuft:
-// eine falsch gesetzte Env im Betrieb wuerde die Provider-Limits real verletzen
-// (zu viele Aufrufe -> 429). Deshalb keine stille Uebernahme, sondern 60 s plus
-// laute Warnung. Produktion schaltet den Testhaken ab; kein Throw, weil ein
-// laufender Daemon nicht an einem Tippfehler in der Env sterben darf.
-const DEFAULT_WINDOW_MS = 60000
-
-function testMode(env = process.env) {
-  return !isProduction && (env.FACTORY_TEST_MODE === '1' || env.NODE_ENV === 'test')
-}
-
+// Das RPM-Fenster ist eine gleitende Minute. Die reine Rechnung (Freigabe,
+// Wartezeit, Deckel) steht in `routing/window.mjs` und bekommt den Zeitpunkt
+// uebergeben; hier wird die Uhr genau einmal gelesen. Ein Test setzt den
+// Zeitpunkt selbst, statt auf die Uhr des Hosts zu warten.
+// Der Laufzeitmodus entscheidet, ob der Testhaken scharf ist. Die reine
+// Funktion kennt den Modus nicht; hier wird er einmal eingesetzt, damit ein
+// Aufrufer (und der Modustest) dieselbe Antwort bekommt wie der Router.
 export function resolveWindowMs(env = process.env) {
-  const raw = Number(env.FACTORY_RPM_WINDOW_MS)
-  if (!Number.isFinite(raw) || raw <= 0) return DEFAULT_WINDOW_MS
-  if (!testMode(env) && raw < DEFAULT_WINDOW_MS) {
-    console.error(`[routing] FACTORY_RPM_WINDOW_MS=${raw} ignoriert: Testmodus fehlt (FACTORY_TEST_MODE=1), RPM-Fenster bleibt ${DEFAULT_WINDOW_MS} ms`)
-    return DEFAULT_WINDOW_MS
-  }
-  return Math.max(1000, raw)
+  return resolveWindowMsPure(env, { production: isProduction })
 }
 
 const WINDOW_MS = resolveWindowMs()
 
 export const rpmWindowMs = () => WINDOW_MS
 function prune(entry) {
-  const cutoff = Date.now() - WINDOW_MS
-  entry.rpm = entry.rpm.filter((t) => t > cutoff)
-}
-
-// Wann ist dieser Schluessel wieder frei? `busy: true` allein hilft dem Aufrufer
-// nicht: nach 5 s ist derselbe Slot in einem 60-s-Fenster immer noch belegt, und
-// der Job stirbt mit Exit 3, obwohl der Key nach 12 s freigegeben wird.
-function keyFreeAt(state, cap, now) {
-  if ((state.inflight || 0) > 0 && state.rpm.length < cap) {
-    // Laufender Aufruf belegt den Slot; er endet oder laeuft in den Timeout.
-    return now + 1000
-  }
-  if (state.rpm.length < cap) return now
-  const sorted = state.rpm.slice().sort((a, b) => a - b)
-  const overflow = Math.max(1, state.rpm.length - cap + 1)
-  const oldest = sorted[Math.min(overflow, sorted.length) - 1]
-  return (oldest || now) + WINDOW_MS
+  entry.rpm = pruneRpm(entry.rpm, Date.now(), WINDOW_MS)
 }
 
 // Bei vollgelaufenem TPM-Limit zaehlt nicht der aelteste Call, sondern der
@@ -74,12 +46,6 @@ function tpmFreeAt(states, tpmLimit, now) {
     if (used < tpmLimit) return token.at + WINDOW_MS
   }
   return now + WINDOW_MS
-}
-
-// Keine Wartezeit ohne Grenze: mindestens ein kurzer Versatz (kein Busy-Loop),
-// hoechstens ein volles Fenster (laenger kann kein Slot frei werden).
-function waitFrom(freeAt, now) {
-  return Math.max(250, Math.min(WINDOW_MS, freeAt - now))
 }
 
 export async function routingSnapshot(providerId = activeProviderId()) {
@@ -206,7 +172,7 @@ export async function pickKey(limit, providerId = activeProviderId()) {
   // gestartet; der naechste Versuch wartet auf das gleitende Minutenfenster.
   if (tpmLimit > 0 && tpmUsed >= tpmLimit) {
     const stateList = keys.map((_, index) => m.keys[keyId(providerId, index)])
-    const waitMs = waitFrom(tpmFreeAt(stateList, tpmLimit, now), now)
+    const waitMs = waitFrom(tpmFreeAt(stateList, tpmLimit, now), now, WINDOW_MS)
     throw Object.assign(new Error(`TPM-Limit erreicht (${tpmUsed}/${tpmLimit})`), { code: 'keys_busy', waitMs })
   }
   const candidates = []
@@ -245,10 +211,10 @@ export async function pickKey(limit, providerId = activeProviderId()) {
       // Ein abgelehnter Schluessel wird nie frei: er darf die Wartezeit der
       // uebrigen nicht bestimmen.
       if (state.authRejected) return earliest
-      const cooldownAt = state.cooldownUntil > now ? state.cooldownUntil : keyFreeAt(state, capFor(state), now)
+      const cooldownAt = state.cooldownUntil > now ? state.cooldownUntil : keyFreeAt(state, capFor(state), now, WINDOW_MS)
       return Math.min(earliest, cooldownAt)
     }, Number.POSITIVE_INFINITY)
-    const waitMs = waitFrom(freeAt, now)
+    const waitMs = waitFrom(freeAt, now, WINDOW_MS)
     const detail = keys.map((_, index) => {
       const state = m.keys[keyId(providerId, index)]
       return `${keyId(providerId, index)}=rpm:${state.rpm.length},inflight:${state.inflight || 0},cap:${capFor(state)},cool:${Math.max(0, state.cooldownUntil - now)}`

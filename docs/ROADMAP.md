@@ -47,16 +47,20 @@ keine Etappen-Abnahme verlangt einen Containerlauf.
 
 Gemessen, nicht behauptet:
 
-- `npm test` — Exit 0, 548 von 548 Prüfungen grün. Das schnelle Gate steht;
-  Messtand, Quelle und Wandzeit stehen im Messblock und in der CSV, nicht hier.
-- `npm run test:docs` — Exit 0 (142 Module, 26 UI-Module, 8 Einstiege, 57
+- `npm test` — Exit 0, `pass=814 fail=0 skip=0 not_run=0`, `run=complete`.
+  Der Messstand (Quelle, Wandzeit, native Summe) steht im Messblock und in der
+  CSV, nicht hier.
+- `npm run test:docs` — Exit 0 (175 Module, 26 UI-Module, 8 Einstiege, 50
   Anker, Doku-Kanon grün). E0 ist damit abgenommen.
-- `npm run test:deep` — Exit 0: `native_expected=2059 PASS=2054 FAIL=0
-  not_run=5`, `GATE pass_with_environment_gaps: patchCrash`. Die fünf nicht
-  gelaufenen Prüfungen sind die SIGKILL-Fälle von `patchCrash`; Windows kann
-  kein POSIX-Signal senden, die Suite meldet das selbst per `SKIP`. Die Lücke
-  ist in der Gap-Tabelle belegt und wird nur mit dieser SKIP-Zeile entschuldigt.
-  Beleg: Abnahme #98, Lauf vom 10.12.2026.
+- `npm run test:deep` — Exit 1, **unvollständig und so gemeldet**:
+  `native_expected=2289 PASS=2255 FAIL=29 skip=4 not_run=5`,
+  `GATE fail: sessionApi, delegation`. Die vier Skips sind
+  `releaseApi`, `responsive`, `releaseLock` und `poolUi`; die Sonde nennt
+  `Playwright ist nicht installiert (npm ci)` als Grund. Die 25 FAILs in
+  `sessionApi` und `delegation` (`Provider nicht erreichbar (netz)`)
+  reproduzieren auf `b7bc1cd` identisch und sind damit keine Folge der
+  Änderung, aber ein offener Befund dieses Hosts. `metrics.json` bleibt auf dem
+  letzten vollständigen Stand.
 - Etappen E2 bis E5 sind unverändert offen. Keine von ihnen ist mit diesem
   Stand begonnen.
 
@@ -126,6 +130,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.13i` | Ehrlicher Tiefenlauf | Jede Suite mit Werkzeugbedarf trägt `requires` und wird vor dem Start geprobt (`probes.mjs`); fehlt das Werkzeug, ist es `skip` mit Sonde, ist es da und die Suite scheitert, `fail`. Vier Zahlen (`pass/fail/skip/not_run`) plus `run=complete|incomplete`, `GATE incomplete` statt `pass_with_environment_gaps`; `metrics.json` nur aus vollständigen Läufen, sonst Bericht daneben. RPM-Fenster gegen injizierte Uhr (`routing/window.mjs`, 20 Läufe ohne Abweichung), `release` läuft ohne `gh` (Bindung vor Werkzeug) |
 | `0.0.13h` | Risiko sichtbar, Tail gemessen, Kalibrierwerkzeug | Risikowerte stehen in der Teamzeile (`CVaR 15 % · Wilson 49 % · n 24`, bei zu kleiner Stichprobe `zu wenig Messungen (5/36)`), der Tail-Beweis läuft über 40 gebuchte Zeilen durch den echten Pfad, `CVAR_MIN_SAMPLES` steigt von 20 auf gemessene 36 (`analytics-tail.mjs`, `cvar-sample-size.mjs`), Gamma-Kalibrierung ist ein Werkzeug mit Mindestfallzahl 30 statt einer Zahl; keine Levelkurve, keine Preise |
 | `0.0.13g` | Messbare Qualität und Kontext | Qualität aus Signalen statt aus sieben if-Zweigen (`skill-quality.mjs`, Signale in `quality_signals`), CVaR und Wilson-Untergrenze als lesbares Risiko (`analytics/risk.mjs`), Kontextgüte Gamma aus Atomposition und Formatflags (`analytics/context-gamma.mjs`); drei Gate-Suiten, keine Levelkurve, keine Preise |
 | `0.0.13f` | Gate-Quelle und Branches | `docs-metrics` prüft, dass die Messquelle versioniert ist; `.gitignore` benennt die getrackten Audit-Logs als eingefrorene Zitate; die fünf Branches haben eine Reihenfolge mit Konfliktdateien, Befehlen und Abnahme; `ci-blocker.md` ist historisch markiert |
@@ -142,7 +147,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12f`, `0.0.12g`, `0.0.13`, `0.0.13b`, `0.0.13c`, `0.0.13d`, `0.0.13e`, `0.0.13f`, `0.0.13g`, `0.0.13h`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12f`, `0.0.12g`, `0.0.13`, `0.0.13b`, `0.0.13c`, `0.0.13d`, `0.0.13e`, `0.0.13f`, `0.0.13g`, `0.0.13h`, `0.0.13i`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt

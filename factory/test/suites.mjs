@@ -133,6 +133,10 @@ export const EXPECTED = {
   // CVaR und Wilson aus echten Zeilen, Mindeststichprobe, Rangfolge liest die
   // Werte nicht in die gewichtete Summe.
   analyticsRisk: 17,
+  // Lauf-Wahrheit: pass/fail/skip/not_run, adoptierbar nur ohne Skip.
+  runSummary: 13,
+  // RPM-Fenster gegen injizierte Zeit: Freigabe, Wartezeit, Deckel, 20 Laeufe.
+  rpmClock: 21,
   // Tail gegen Median ueber 40 gebuchte Zeilen durch den echten Pfad: CVaR
   // deutlich unter dem Median, Wilson unter der rohen Quote, Tail gemischt.
   analyticsTail: 10,
@@ -301,7 +305,9 @@ export const EXPECTED = {
 // 10.12.2026, Risiko sichtbar und Tail gemessen: `analyticsTail` (10) und
 // `gammaCalibration` (11) laufen im Gate. Gate 29 -> 31, nativeSum
 // 2343 -> 2364 (nachgerechnet ueber EXPECTED ohne docker und empty).
-export const REGISTRY_MIN = { gate: 31, deep: 86, nativeSum: 2364 }
+// 10.12.2026, ehrlicher Tiefenlauf: `runSummary` (13) und `rpmClock` (21)
+// laufen im Gate. Gate 31 -> 33, nativeSum 2364 -> 2398.
+export const REGISTRY_MIN = { gate: 33, deep: 86, nativeSum: 2398 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -370,7 +376,8 @@ export const NATIVE_SUITES = [
   { key: 'patches', script: 'patches.mjs', expected: EXPECTED.patches, timeoutMs: 120000, estMs: 92, gate: true },
   // Crash-/Parallelprobe: das Kind stirbt nach dem ersten Schreibvorgang per
   // SIGKILL; der Elternprozess prueft Journal, Rollback und Lock-Uebernahme.
-  { key: 'patchCrash', script: 'patch-crash.mjs', expected: EXPECTED.patchCrash, timeoutMs: 60000, estMs: 120 },
+  // SIGKILL gibt es auf Windows nicht: die Plattform ist der Beleg, kein Fehler.
+  { key: 'patchCrash', script: 'patch-crash.mjs', expected: EXPECTED.patchCrash, timeoutMs: 60000, estMs: 120, requires: 'posix' },
   // Contract-Schema: fail-closed bei nicht unterstuetzten Keywords, echte
   // Pruefung fuer uniqueItems/multipleOf/minProperties, Fixture bleibt gruen.
   { key: 'contractSchema', script: 'contract-schema-strict.mjs', expected: EXPECTED.contractSchema, timeoutMs: 60000, estMs: 60 },
@@ -393,7 +400,7 @@ export const NATIVE_SUITES = [
   // Eskalations-Schliesspfad: eigene Temp-DB, ein Daemon, kein Netz.
   { key: 'escalationClose', script: 'escalation-close.mjs', expected: EXPECTED.escalationClose, timeoutMs: 120000, estMs: 1500 },
   // Pool-Zeile im Modelle-Drawer: echter Chromium, eigene Temp-DB, eigener Daemon.
-  { key: 'poolUi', script: 'pool-ui.mjs', expected: EXPECTED.poolUi, timeoutMs: 180000, estMs: 6000 },
+  { key: 'poolUi', script: 'pool-ui.mjs', expected: EXPECTED.poolUi, timeoutMs: 180000, estMs: 6000, requires: 'chromium' },
   // Intake: Lane-Klassifikation ohne Netz, Verzweigung mit Fakes, Direktantwort
   // gegen den lokalen Provider-Stub (kein Job, keine Tools, keine Mission).
   //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).
@@ -436,6 +443,10 @@ export const NATIVE_SUITES = [
   // Kalibrierwerkzeug fuer rho_max: misst, verweigert unter der Fallzahl,
   // schreibt keine Overrides.
   { key: 'gammaCalibration', script: 'gamma-calibration.mjs', expected: EXPECTED.gammaCalibration, timeoutMs: 60000, estMs: 300, gate: true },
+  // Lauf-Wahrheit als reine Rechnung: ein Skip ist nicht gruen.
+  { key: 'runSummary', script: 'run-summary.mjs', expected: EXPECTED.runSummary, timeoutMs: 60000, estMs: 60, gate: true },
+  // RPM-Fenster gegen injizierte Zeit statt gegen die Uhr des Hosts.
+  { key: 'rpmClock', script: 'rpm-clock.mjs', expected: EXPECTED.rpmClock, timeoutMs: 60000, estMs: 60, gate: true },
   // Kontextguete Gamma: Abschnitte, Position, Formatflags, Spalten, Ablage.
   { key: 'contextGamma', script: 'context-gamma.mjs', expected: EXPECTED.contextGamma, timeoutMs: 60000, estMs: 250, gate: true },
   // P7: Autonomie in drei Stufen. Default 1 = manuell; Stufe 2 startet den
@@ -483,17 +494,20 @@ export const NATIVE_SUITES = [
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
   { key: 'domain', script: 'domain.mjs', expected: EXPECTED.domain, timeoutMs: 60000, estMs: 35, gate: true },
   // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
+  // Braucht kein `gh`: die Branch-Bindung wird vor dem Werkzeug geprueft, die
+  // PR-Pfade scheitern ohne `gh` mit `release_blocked` und genau das erwartet
+  // die Suite. Kein Skip, kein Werkzeugzwang.
   { key: 'release', script: 'releases.mjs', expected: EXPECTED.release, timeoutMs: 120000, estMs: 3029 },
   // Ohne Remote lokal abschliessen statt blockieren; ohne Repo weiter blocken.
   //     Separiert: die Git-Kindprozesse sind unter Pool-Last auf Windows nicht
   //     verlaesslich startbar (0xC0000142), und das ist kein Testergebnis.
   { key: 'releaseLocal', script: 'release-local.mjs', expected: EXPECTED.releaseLocal, timeoutMs: 120000, estMs: 5000, separated: true },
-  { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
+  { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814', requires: 'chromium' },
   // 2b. Kopfleiste im echten Browser: Telefon- und Desktop-Breakpoint.
   //     Keine gemessene estMs: der Startwert 0 ist neutral, keine Behauptung.
   // 180 s statt 60 s: die Suite startet einen echten Daemon und Chromium; der
   // Daemonstart war unter Last der Engpass, nicht die Browserpruefung.
-  { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 180000, estMs: 12000 },
+  { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 180000, estMs: 12000, requires: 'chromium' },
   // 3. Der vollstaendige lokale E2E-Lauf gegen den echten lokalen Daemon.
   { key: 'e2e', script: 'e2e.mjs', expected: EXPECTED.e2e, timeoutMs: 120000, estMs: 23032, lock: 'tmp-root', summary: /(\d+)\/(\d+) Prüfungen grün/ },
   // 3b. Modell-Pool: Server/Domaene. Der frueher hier gepruefte DOM-Shim des
@@ -525,7 +539,7 @@ export const NATIVE_SUITES = [
   // 3k. Provenienz: der Trace nennt den echten Grund.
   { key: 'routeProvenance', script: 'route-provenance.mjs', expected: EXPECTED.routeProvenance, timeoutMs: 180000, estMs: 3902 },
   // 3l. Release-Snapshot ohne spawnSync: Health antwortet, Budget bricht ab.
-  { key: 'releaseLock', script: 'release-lock.mjs', expected: EXPECTED.releaseLock, timeoutMs: 240000, estMs: 10670 },
+  { key: 'releaseLock', script: 'release-lock.mjs', expected: EXPECTED.releaseLock, timeoutMs: 240000, estMs: 10670, requires: 'chromium' },
   // 3m. Auth-Pflicht: exponierte Bindung ohne Token startet nicht.
   { key: 'auth', script: 'auth-routes.mjs', expected: EXPECTED.auth, timeoutMs: 180000, estMs: 6031 },
   // 3m2. Leserecht als Standard. Die Suite stand seit dem Umbau im Baum, aber
