@@ -331,12 +331,17 @@ export async function browseWorkspaceDirectories(inputPath = '') {
   try {
     // Netz- und OneDrive-Pfade duerfen den Daemon-Eventloop nicht blockieren.
     real = await fsp.realpath(requested)
-    if (!(await fsp.stat(real)).isDirectory()) throw badRequest('Pfad ist kein Verzeichnis', 'path')
-  } catch (error) {
-    if (error?.code === 'bad_request') throw error
+  } catch {
     throw badRequest('Ordner ist nicht erreichbar', 'path')
   }
+  // Die Schutzpruefung steht vor der Typ-Pruefung: ein geschuetzter Pfad ist
+  // geschuetzt, gleich ob Verzeichnis oder Datei. In einem Git-Worktree ist
+  // `.git` eine Datei; vorher hiess die Absage dort "Pfad ist kein
+  // Verzeichnis", und die Schutzgrenze war an ihrer Antwort nicht erkennbar.
   if (isAbsoluteProtectedPath(real)) throw badRequest('Ordner ist ein geschuetzter interner Pfad', 'path')
+  let directory = false
+  try { directory = (await fsp.stat(real)).isDirectory() } catch {}
+  if (!directory) throw badRequest('Pfad ist kein Verzeichnis', 'path')
   let dirents = []
   try {
     dirents = await fsp.readdir(real, { withFileTypes: true })

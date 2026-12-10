@@ -107,7 +107,10 @@ const refused = startDaemon('refused', {
   FACTORY_HOST: '0.0.0.0',
   FACTORY_PORT: String(refusedPort),
 })
-for (let i = 0; i < 60 && refused.exited === null; i++) await sleep(100)
+// Warten, bis das Kind den Start verweigert hat: die Zusage ist "Exit ungleich 0",
+// nicht "innerhalb von 6 s". Unter Last braucht ein Node-Kind auf OneDrive
+// allein fuer die Modulaufladung laenger als die alten 6 s.
+for (let i = 0; i < 600 && refused.exited === null; i++) await sleep(100)
 ok('auth.bind_without_token_refused', refused.exited !== null && refused.exited !== 0,
   `exit=${refused.exited} · ${refused.log.trim().split('\n').pop() || ''}`)
 ok('auth.refusal_names_token', /FACTORY_TOKEN/.test(refused.log),

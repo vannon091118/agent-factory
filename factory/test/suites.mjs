@@ -74,8 +74,10 @@ export const EXPECTED = {
   // Aenderung nach dem Absturz, unlesbares Journal). POSIX-only.
   patchCrash: 5,
   // Contract-Schema: unbekannte Keywords eskalieren, billige Zusicherungen
-  // werden geprueft, die echte v1-Fixture bleibt gruen.
-  contractSchema: 10,
+  // werden geprueft, die echte v1-Fixture bleibt gruen. 11 statt 10: der
+  // Adapter-Eskalationstest ist eine eigene Pruefung und stand zuletzt nur in
+  // der Suite, nicht im Sollwert — der Tiefenlauf meldete 11/10.
+  contractSchema: 11,
   graph: 13,
   events: 29,
   uiScheduler: 13,
@@ -157,7 +159,10 @@ export const EXPECTED = {
   // (Fusszeile zaehlt mit, so zaehlt `verify.mjs`), nicht geschaetzt.
   // P9: Persona-Seed, keine Arbeitserlaubnis durch Dasein, explizite Erlaubnis,
   // Rollenbindung, Agentenbindung, Lern-Isolation und der DB-Orphan-Guard.
-  identities: 36,
+  // 41 statt 36: die Turn-, Status- und CSV-Pruefungen sind gewachsen, der
+  // Sollwert nicht mit. Gezaehlt sind die 41 verschiedenen PASS-Zeilen des
+  // Laufs, keine Schaetzung.
+  identities: 41,
   // Legacy-Team: stabile Identitaet, Modellwechsel, Jobbindung, Retirement-Schutz.
   legacyTeam: 18,
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
@@ -208,7 +213,7 @@ export const EXPECTED = {
 // Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
 // P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
 // ohne docker und empty, nicht uebernommen.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2126 }
+export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2132 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -316,7 +321,9 @@ export const NATIVE_SUITES = [
   { key: 'reasoning', script: 'reasoning.mjs', expected: EXPECTED.reasoning, timeoutMs: 60000, estMs: 250 },
   // Ein 401 darf nicht als `keys_busy` enden: der Providertext ("Invalid token")
   // ist die einzige Auskunft, die ein toter Key hergibt. 429 bleibt Limitpfad.
-  { key: 'llmAuth', script: 'llm-auth-error.mjs', expected: EXPECTED.llmAuth, timeoutMs: 120000, estMs: 2600 },
+  // 300 s statt 120 s: der Lauf braucht einzeln schon ~80 s (echte Retry-Backoffs),
+  // im Pool mit zwei Jobs das Doppelte. `estMs` war mit 2600 ms Stale.
+  { key: 'llmAuth', script: 'llm-auth-error.mjs', expected: EXPECTED.llmAuth, timeoutMs: 300000, estMs: 80000 },
   // Skill-Layer, deterministische Teile: Dateninvarianten (Domaenen, Animationen,
   // Rollen-Affinitaeten), Klassifikation/Katalogwahl, Schwierigkeit/XP/Slots,
   // Fusion-Vorfilter, Sanitizer und Outjob-Parser. Kein Daemon, kein LLM.
@@ -375,7 +382,9 @@ export const NATIVE_SUITES = [
   { key: 'releaseApi', script: 'release-api.mjs', expected: EXPECTED.releaseApi, timeoutMs: 60000, estMs: 4186, lock: 'port-7814' },
   // 2b. Kopfleiste im echten Browser: Telefon- und Desktop-Breakpoint.
   //     Keine gemessene estMs: der Startwert 0 ist neutral, keine Behauptung.
-  { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 60000, estMs: 0 },
+  // 180 s statt 60 s: die Suite startet einen echten Daemon und Chromium; der
+  // Daemonstart war unter Last der Engpass, nicht die Browserpruefung.
+  { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 180000, estMs: 12000 },
   // 3. Der vollstaendige lokale E2E-Lauf gegen den echten lokalen Daemon.
   { key: 'e2e', script: 'e2e.mjs', expected: EXPECTED.e2e, timeoutMs: 120000, estMs: 23032, lock: 'tmp-root', summary: /(\d+)\/(\d+) Prüfungen grün/ },
   // 3b. Modell-Pool: Server/Domaene. Der frueher hier gepruefte DOM-Shim des
@@ -441,7 +450,9 @@ export const NATIVE_SUITES = [
   // einem FX-6300 allein ~52 s braucht und die Pool-Last ihn kippt.
   { key: 'mission', script: 'mission.mjs', expected: EXPECTED.mission, timeoutMs: 120000, estMs: 13300, separated: true },
   // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
-  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 300000, estMs: 36958, lock: 'port-7814' },
+  // 600 s statt 300 s: im Pool mit zwei Jobs lief der Teil in der Tiefenabnahme
+  // ins Zeitlimit (37/39, kein FAIL) — die Suite war nicht rot, sie war nicht fertig.
+  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 36958, lock: 'port-7814' },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
   { key: 'jobContract', script: 'job-contract.mjs', expected: EXPECTED.jobContract, timeoutMs: 120000, estMs: 1600 },
   { key: 'outbox', script: 'outbox.mjs', expected: EXPECTED.outbox, timeoutMs: 120000, estMs: 1700 },
