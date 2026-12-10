@@ -26,6 +26,32 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13f — 2026-12-10 — Messquelle versioniert, drei Waisen ins Gate
+
+**Der Anlass**
+
+Die Messzahlen des Gates kamen aus einem Log, das in `.gitignore` als Laufzeit
+stand; `docs-metrics` pruefte damit einen Block gegen sich selbst. Drei Suiten
+standen in keiner Registry oder nur im Tiefenlauf, und die Prompt-Baseline trug
+einen Hash, der nie zum 39-Rollen-Stand gehoerte.
+
+**Was jetzt im Baum steht**
+
+- `metrics.source_tracked` prueft `metrics.json`, `sourceLog` und `sourceTime`
+  gegen `git ls-files`: eine Messquelle, die nicht im Baum steht, ist keine
+  Messung. Fehlt `.git`, entfaellt die Pruefung statt falsch rot zu werden.
+- `promptPlan`, `authReadDefault` und `safeEnv` sind Gate-Suiten. Die Registry
+  steht auf 23 Gate-Suiten und 2165 nativen Pruefungen, nachgerechnet aus
+  `EXPECTED`.
+- `docs/audits/testkette/ci-blocker.md` ist als historisch markiert; die
+  Branches liegen als Reihenfolge mit Konfliktdateien und Abnahme vor.
+
+**Geprueft**
+
+- `npm test` Exit 0, `npm run test:docs` Exit 0, `metrics.source_tracked` PASS.
+- Die Details der Vorgeschichte stehen in
+  [`docs/changelog/ARCHIV.md`](docs/changelog/ARCHIV.md) unter `0.0.12f`.
+
 ## 0.0.13e — 2026-12-10 — Integration: alle offenen Zweige auf main
 
 **Der Anlass**

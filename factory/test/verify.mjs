@@ -31,7 +31,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { decideGate, excusedGapExit, gapCleanSkip, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from './runner-gate.mjs'
-import { applyBrowserLibs } from '../tools/browser-libs.mjs'
+import { applyBrowserLibs, missingLibs } from '../tools/browser-libs.mjs'
 import { applyGhPath } from '../tools/gh-bin.mjs'
 import {
   EXPECTED,
@@ -188,18 +188,57 @@ applyBrowserLibs()
 // `gh` liegt nach `npm run test:ui:libs` in `~/.local/bin`. Ohne diesen Pfad
 // waere die Sonde falsch-negativ und `release` bliebe "Umgebungsluecke".
 applyGhPath()
+// Chromium wird gestartet, nicht befragt. `chromium --version` antwortet auch
+// dann noch, wenn der Browser wegen fehlender Shared Libraries keinen Kontext
+// aufmacht — die alte Sonde log deshalb und liess den Tiefenlauf hart rot werden.
+//
+// Drei Ausgaenge, drei Bedeutungen:
+//   0 gestartet, leerer Kontext, geschlossen
+//   3 Binary fehlt                                 -> Fehler, keine Ausrede
+//   4 Start scheitert, aber nur Libs fehlen        -> Umgebungsfall mit Hinweis
+//   5 Start scheitert aus einem anderen Grund      -> Fehler
+function probeChromium() {
+  const script = [
+    "import fs from 'node:fs'",
+    "import { chromium } from '@playwright/test'",
+    "let exe = ''",
+    "try { exe = chromium.executablePath() } catch { process.exit(3) }",
+    "if (!exe || !fs.existsSync(exe)) process.exit(3)",
+    'try {',
+    '  const browser = await chromium.launch()',
+    '  const page = await browser.newPage()',
+    "  await page.setContent('<!doctype html><title>probe</title>')",
+    '  await browser.close()',
+    '  process.exit(0)',
+    '} catch (error) {',
+    '  console.log(exe)',
+    "  console.error(String((error && error.message) || error).slice(0, 300))",
+    '  process.exit(4)',
+    '}',
+  ].join('\n')
+  const probe = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 60000 })
+  if (probe.status === 0) return { ok: true, libs: false, missing: [] }
+  if (probe.status !== 4) return { ok: false, libs: false, missing: [] }
+  // Der Start ist gescheitert. Jetzt zaehlt `ldd`, welche Sonames der Loader
+  // nicht aufloest — nicht die Existenz des Binary und nicht die Fehlermeldung
+  // von Playwright, die nur "browser has been closed" sagt.
+  const exe = String(probe.stdout || '').trim().split('\n').filter(Boolean).pop()
+  const missing = exe && fs.existsSync(exe) ? missingLibs([exe]) : []
+  // `ok` bleibt falsch: ein Browser, der keinen Kontext aufmacht, ist nicht
+  // lauffaehig. `libs` sagt, warum — und nur dieser Fall ist eine Umgebungsluecke.
+  return { ok: false, libs: missing.length > 0, missing }
+}
+const chromiumProbe = probeChromium()
 const external = {
   gh: spawnSync('gh', ['--version'], { encoding: 'utf8' }).status === 0,
   // Plattform als Umgebungsfakt: SIGKILL gibt es auf Windows nicht, und eine
   // Suite, die das ehrlich als SKIP meldet, ist keine rote Pruefung.
   posix: process.platform !== 'win32',
-  // Existenz ist keine Lauffaehigkeit: nach `npx playwright install chromium`
-  // liegt das Binary da und startet trotzdem nicht (fehlende Shared Libraries).
-  // Die Probe startet es deshalb einmal — sonst kippt der Tiefenlauf von
-  // "entschuldigt" auf "hart rot", sobald jemand den Download nachholt.
-  chromium: spawnSync(process.execPath, ['--input-type=module', '-e',
-    "import { chromium } from '@playwright/test';import { spawnSync } from 'node:child_process';const exe=chromium.executablePath();const probe=spawnSync(exe,['--version'],{encoding:'utf8',timeout:20000});process.exit(probe.status===0?0:1)"],
-  { encoding: 'utf8', timeout: 40000 }).status === 0,
+  // Lauffaehigkeit statt Existenz. `chromium` ist nur wahr, wenn ein echter
+  // leerer Kontext aufging; `chromiumLibs` trennt die fehlenden
+  // Systembibliotheken von einem kaputten Browser (der bleibt ein Fehler).
+  chromium: chromiumProbe.ok,
+  chromiumLibs: chromiumProbe.libs,
 }
 // Die Gap-Wahrheit steht in `runner-gate.mjs` (`GAPS`); hier wird nur
 // abgefragt. Neue Luecken brauchen genau einen Tabelleneintrag.
@@ -620,8 +659,8 @@ if (deep) console.log(`SUMMARY  rotation=${counts.rotation}/${ROTATION_CASES.len
 // Registry-Waechter: Eine Suite darf nicht dadurch verschwinden, dass sie aus
 // `suites.mjs` entfernt wird. PR #60 hat 21 Tiefen-Suiten gestrichen und blieb
 // gruen, weil das Gate nur `gate: true`-Teile faehrt. Der Sollwert ist der
-// gemessene Ist-Stand (07.12.2026: 80 native Suiten, davon 13 mit `gate: true`,
-// 67 Tiefen-Suiten + 9 Rotationsfaelle + 1), keine Schaetzung. Er sinkt nur mit
+// gemessene Ist-Stand (10.12.2026: 95 native Suiten, davon 22 mit `gate: true`,
+// 73 Nicht-Gate-Teile + 9 Rotationsfaelle + 1), keine Schaetzung. Er sinkt nur mit
 // Absicht und dann in derselben Aenderung wie diese Zahl.
 const REGISTRY_FLOOR = REGISTRY_MIN
 // Eine Suite kann auch bestehen bleiben und nur weniger pruefen (`reasoning: 12`
