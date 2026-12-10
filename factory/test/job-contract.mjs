@@ -221,6 +221,117 @@ run(
     unique = error
   }
   check('dispatch.unique_index', unique ? [] : ['zweiter Job mit gleichem dedupe_key wurde akzeptiert'])
+
+  // Kein zweiter Kind-Pfad: ein direkter Insert mit parentId wird abgewiesen.
+  const directChild = await rejected(enqueue({
+    role: 'editor', task: 'Kind ohne Dispatch', sessionId: 'session-dispatch', parentId: 'job-dispatch-parent',
+  }))
+  check('dispatch.single_child_path', [
+    ...(directChild ? [] : ['direkter Kind-Job wurde eingereiht']),
+    ...(directChild?.feld === 'parentId' ? [] : [`feld=${directChild?.feld}`]),
+    ...(/nur ueber dispatchJobs/.test(String(directChild?.message || '')) ? [] : [`message=${directChild?.message}`]),
+  ])
+
+  // Replay ueber drei Ebenen: jede Ebene liefert beim zweiten Aufruf dasselbe
+  // Kind, und jede Ebene hat genau ein Kind in der DB.
+  run(
+    `INSERT INTO jobs(id, role, task, state, created_at, session_id)
+     VALUES ('job-replay-root', 'orchestrator', 'Replay-Wurzel', 'running', ?, 'session-dispatch')`,
+    at,
+  )
+  const replay1 = await dispatchJobs(
+    { role: 'orchestrator', jobId: 'job-replay-root', sessionId: 'session-dispatch' },
+    { role: 'department-manager', task: 'Replay eins', acceptance: 'Ebene eins ist abgenommen.' },
+  )
+  const replay1b = await dispatchJobs(
+    { role: 'orchestrator', jobId: 'job-replay-root', sessionId: 'session-dispatch' },
+    { role: 'department-manager', task: 'Replay eins', acceptance: 'Ebene eins ist abgenommen.' },
+  )
+  const replay2 = await dispatchJobs(
+    { role: 'department-manager', jobId: replay1.id, sessionId: 'session-dispatch' },
+    { role: 'team-lead', task: 'Replay zwei', acceptance: 'Ebene zwei ist abgenommen.' },
+  )
+  const replay2b = await dispatchJobs(
+    { role: 'department-manager', jobId: replay1.id, sessionId: 'session-dispatch' },
+    { role: 'team-lead', task: 'Replay zwei', acceptance: 'Ebene zwei ist abgenommen.' },
+  )
+  const replay3 = await dispatchJobs(
+    { role: 'team-lead', jobId: replay2.id, sessionId: 'session-dispatch' },
+    { role: 'editor', task: 'Replay drei', acceptance: 'Ebene drei ist abgenommen.' },
+  )
+  const replay3b = await dispatchJobs(
+    { role: 'team-lead', jobId: replay2.id, sessionId: 'session-dispatch' },
+    { role: 'editor', task: 'Replay drei', acceptance: 'Ebene drei ist abgenommen.' },
+  )
+  const childrenOf = (id) => Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', id).n)
+  check('dispatch.replay_three_levels', [
+    ...(replay1b.id === replay1.id && replay1b.deduped === true ? [] : ['Ebene 1 dedupe fehlt']),
+    ...(replay2b.id === replay2.id && replay2b.deduped === true ? [] : ['Ebene 2 dedupe fehlt']),
+    ...(replay3b.id === replay3.id && replay3b.deduped === true ? [] : ['Ebene 3 dedupe fehlt']),
+    ...(childrenOf('job-replay-root') === 1 ? [] : [`Wurzel-Kinder=${childrenOf('job-replay-root')}`]),
+    ...(childrenOf(replay1.id) === 1 ? [] : [`Ebene-1-Kinder=${childrenOf(replay1.id)}`]),
+    ...(childrenOf(replay2.id) === 1 ? [] : [`Ebene-2-Kinder=${childrenOf(replay2.id)}`]),
+  ])
+
+  // Maximal 12 Kinder pro Parent, auch wenn der Batch selbst zwoelf ist.
+  run(
+    `INSERT INTO jobs(id, role, task, state, created_at, session_id)
+     VALUES ('job-max-parent', 'department-manager', 'Max-Eltern', 'running', ?, 'session-dispatch')`,
+    at,
+  )
+  const twelve = await dispatchJobs(
+    { role: 'department-manager', jobId: 'job-max-parent', sessionId: 'session-dispatch' },
+    { jobs: Array.from({ length: 12 }, (_, index) => ({
+      role: 'team-lead', task: `Max ${index}`, acceptance: `Abnahme ${index}`,
+    })) },
+  )
+  const overflow = await rejected(dispatchJobs(
+    { role: 'department-manager', jobId: 'job-max-parent', sessionId: 'session-dispatch' },
+    { role: 'team-lead', task: 'Max 13', acceptance: 'Abnahme 13' },
+  ))
+  check('dispatch.max_twelve', [
+    ...(twelve.count === 12 && twelve.created === 12 ? [] : [`count=${twelve.count} created=${twelve.created}`]),
+    ...(overflow && /maximal 12 Kinder/.test(String(overflow.message || '')) ? [] : [`overflow=${overflow?.message || 'kein Fehler'}`]),
+    ...(Number(get("SELECT COUNT(*) AS n FROM jobs WHERE parent_id = 'job-max-parent'").n) === 12 ? [] : ['mehr als 12 Kinder in der DB']),
+  ])
+
+  // Ein blockierender Review ist complete, nicht failed. Die Reparatur laeuft
+  // ueber dispatchJobs, erbt die Abnahme und wird beim zweiten Lauf dedupliziert.
+  const { queueBlockedRepairs } = await import('../lib/self-repair.mjs')
+  run(
+    `INSERT INTO jobs(id, role, task, state, created_at, session_id)
+     VALUES ('job-blocked-parent', 'team-lead', 'Blockiert-Eltern', 'running', ?, 'session-dispatch')`,
+    at,
+  )
+  const blockedTarget = await dispatchJobs(
+    { role: 'team-lead', jobId: 'job-blocked-parent', sessionId: 'session-dispatch' },
+    { role: 'editor', task: 'Blockierte Arbeit', acceptance: 'Der Test ist gruen.' },
+  )
+  run(
+    `UPDATE jobs SET state = 'complete', exit = 0, contract = ? WHERE id = ?`,
+    JSON.stringify({
+      role: 'editor', status: 'complete', summary: 'Test rot', verdict: 'block',
+      findings: [{ id: 'F1', severity: 'major', problem: 'Test rot', required_correction: 'Test reparieren' }],
+      evidence: [], board: { state: 'blocked', summary: 'rot', openTasks: [], knownIssues: [], checked: [], handoff: '' },
+      scope: 'x', acceptance: 'Der Test ist gruen.',
+    }),
+    blockedTarget.id,
+  )
+  run("UPDATE jobs SET state = 'waiting' WHERE id = 'job-blocked-parent'")
+  const blockedRepair = await queueBlockedRepairs('job-blocked-parent', { source: 'test' })
+  const blockedRepairAgain = await queueBlockedRepairs('job-blocked-parent', { source: 'test' })
+  const blockedRepairRow = blockedRepair?.id
+    ? get('SELECT parent_id, replaces_job_id, acceptance, dedupe_key, state FROM jobs WHERE id = ?', blockedRepair.id)
+    : null
+  check('dispatch.blocked_repair_via_dispatch', [
+    ...(blockedRepair?.id ? [] : ['keine Reparatur angelegt']),
+    ...(blockedRepairRow?.parent_id === 'job-blocked-parent' ? [] : [`parent=${blockedRepairRow?.parent_id}`]),
+    ...(blockedRepairRow?.replaces_job_id === blockedTarget.id ? [] : [`ersetzt=${blockedRepairRow?.replaces_job_id}`]),
+    ...(blockedRepairRow?.acceptance === 'Der Test ist gruen.' ? [] : [`acceptance=${blockedRepairRow?.acceptance}`]),
+    ...(String(blockedRepairRow?.dedupe_key || '').startsWith('dispatch:') ? [] : [`dedupe_key=${blockedRepairRow?.dedupe_key}`]),
+    ...(blockedRepairAgain === null ? [] : ['zweiter Lauf legte eine Reparatur an']),
+    ...(Number(get('SELECT COUNT(*) AS n FROM jobs WHERE replaces_job_id = ?', blockedTarget.id).n) === 1 ? [] : ['mehr als eine Reparatur']),
+  ])
 }
 
 // --- 7. Null-Kind-Regel im Gate (nur echte Missionsbaeume) ----------------

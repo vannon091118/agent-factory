@@ -6,7 +6,7 @@ import { get, run, tx } from '../db.mjs'
 import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { DEFAULT_OWNER } from '../domain/escalation.mjs'
-import { raiseEscalation } from '../escalations.mjs'
+import { escalate } from '../escalations.mjs'
 import { stageIndexOf } from './schedule.mjs'
 
 export async function completeMission(mission, stage) {
@@ -106,7 +106,7 @@ export async function blockMission(mission, stage, error) {
   let created = false
   let escalation = null
   try {
-    const raised = raiseEscalation({
+    const raised = escalate({
       missionId: mission.id,
       jobId: stageJobId,
       // Die Stage gehoert in die Ursache: derselbe Block in derselben Stage ist

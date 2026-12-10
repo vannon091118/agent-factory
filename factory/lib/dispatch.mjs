@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto'
 import { get } from './db.mjs'
 import { assertSessionActive } from './session-repo.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
+import { blockingFindings } from './domain/contract.mjs'
 
 // Eine Quelle fuer HIERARCHY/MANAGER_ROLES: dispatch.mjs, der Orchestrator und
 // die internen Hooks importieren dieselbe reine Tabelle.
@@ -71,15 +72,20 @@ function validateEntries(managerRole, entries) {
 function validateReplacements(context, entries) {
   for (const entry of entries) {
     if (!entry.replacesJobId) continue
-    const old = get('SELECT id, role, parent_id, state, exit FROM jobs WHERE id = ?', entry.replacesJobId)
+    const old = get('SELECT id, role, parent_id, state, exit, contract FROM jobs WHERE id = ?', entry.replacesJobId)
     if (!old || old.parent_id !== context.jobId) {
       throw new Error(`dispatch: replaces_job_id ${entry.replacesJobId} ist kein direktes Kind dieses Jobs`)
     }
     if (old.role !== entry.role) {
       throw new Error(`dispatch: replaces_job_id ${old.id} hat Rolle ${old.role}, der Reparaturjob ${entry.role}`)
     }
-    if (!isFailedJob(old)) {
-      throw new Error(`dispatch: replaces_job_id ${old.id} ist nicht fehlgeschlagen (${old.state}/${old.exit ?? '-'})`)
+    let oldContract = null
+    try { oldContract = JSON.parse(old.contract || 'null') } catch { oldContract = null }
+    // Ein blockierender Review ist `complete`, nicht `failed`. Er ist trotzdem
+    // ein Reparaturgrund; sonst haette genau dieser Fall einen zweiten
+    // Kind-Pfad an dispatch vorbei gebraucht.
+    if (!isFailedJob(old) && !blockingFindings(oldContract).length) {
+      throw new Error(`dispatch: replaces_job_id ${old.id} ist weder fehlgeschlagen noch blockiert (${old.state}/${old.exit ?? '-'})`)
     }
   }
 }
@@ -95,7 +101,12 @@ function checkParent(context) {
   if (String(parent.session_id || '') !== String(context.sessionId)) {
     throw new Error('dispatch: Parent-Job gehoert nicht zu dieser Session')
   }
-  if (!['queued', 'running'].includes(parent.state)) {
+  // Ein wartender Manager darf genau eine Sache: die Reparatur eines
+  // blockierten Kindes. `allowWaiting` setzt nur der interne Reparaturpfad,
+  // nie ein Modell-Tool.
+  const active = ['queued', 'running'].includes(parent.state) ||
+    (context.allowWaiting === true && parent.state === 'waiting')
+  if (!active) {
     throw new Error(`dispatch: Parent-Job ist nicht aktiv (${parent.state})`)
   }
   // Ein abgebrochener Manager darf in seinem letzten Schritt keine neuen
@@ -125,15 +136,17 @@ function resultFor(existing, sessionId) {
 }
 
 // Der Dedupe-Schluessel ist die Identitaet eines Handoffs: derselbe Parent,
-// dieselbe Rolle, dieselbe Aufgabe (der Schritt) und dieselbe Reparatur-ID.
-// Step/Deps haben im Dispatch-Eingang heute kein eigenes Feld; sie zu erfinden
-// waere eine zweite Wahrheit. `task` ist die vorhandene Schritt-Identitaet.
+// dieselbe Rolle, dieselbe Aufgabe (der Schritt), dieselbe Abnahme und
+// dieselbe Reparatur-ID. Step/Deps haben im Dispatch-Eingang heute kein
+// eigenes Feld; sie zu erfinden waere eine zweite Wahrheit. `task` ist die
+// vorhandene Schritt-Identitaet.
 function dedupeKeyFor(parentId, entry) {
-  // `context` gehoert in die Identitaet: zwei Kinder mit demselben Task-Text,
-  // aber unterschiedlichem Auftragskontext (z. B. zwei Dateien) sind nicht
-  // derselbe Handoff. Ohne ihn verschluckt ein Replay echte Arbeit.
+  // `context` und `acceptance` gehoeren in die Identitaet: zwei Kinder mit
+  // demselben Task-Text, aber unterschiedlichem Auftragskontext oder anderer
+  // Abnahme sind nicht derselbe Handoff. Ohne sie verschluckt ein Replay echte
+  // Arbeit oder liefert ein Kind gegen das falsche Kriterium.
   const digest = createHash('sha1')
-    .update(`${entry.task}\u0000${entry.context || ''}\u0000${entry.replacesJobId || ''}`)
+    .update(`${entry.task}\u0000${entry.acceptance || ''}\u0000${entry.context || ''}\u0000${entry.replacesJobId || ''}`)
     .digest('hex')
     .slice(0, 20)
   return `dispatch:${parentId}:${entry.role}:${digest}`
@@ -220,6 +233,9 @@ export async function dispatchJobs(context = {}, args = {}) {
   const { enqueueBatch } = await import('./orchestrator.mjs')
   let planned = null
   const created = await enqueueBatch([], {
+    // Nur dieser Pfad darf Kind-Jobs anlegen. Der Guard in enqueueBatch
+    // weist jeden direkten `parentId`-Insert ab, auch aus einem Tool.
+    allowChildren: true,
     guard: () => {
       // Parent, Dedupe, Max-12 und Inserts laufen in derselben Transaktion.
       const parent = checkParent(context)

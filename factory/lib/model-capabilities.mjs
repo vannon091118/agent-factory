@@ -4,6 +4,17 @@
 // bleibt sichtbar als solcher markiert (trust/source/unknownFields).
 const DEFAULT_PROFILE_TTL_MS = 30 * 24 * 60 * 60 * 1000
 
+// Ein Battle-Pin friert den deklarierten Capability-Stand ein. `declared` ist
+// die Markierung fuer genau diesen Pin, kein neuer Trust-Wert: `trust` und
+// `source` bleiben sichtbar, damit ein konservativer Default nicht als
+// Deklaration des Providers gilt.
+export function declareCapability(capability) {
+  return {
+    ...(capability && typeof capability === 'object' && !Array.isArray(capability) ? capability : {}),
+    declared: true,
+  }
+}
+
 export const CONSERVATIVE_CAPABILITY = Object.freeze({
   contextWindow: 32768,
   maxInputTokens: 24576,

@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 132 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 140 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -68,6 +68,13 @@ sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
 kommt aus Session-Chat, Intake-Vorschau, Scope-Filter und der lokalen
 Werkbericht-Ablage.
 
+**B5 (09.12.2026): `self-repair` move-only geteilt.** `lib/self-repair.mjs`
+behaelt Freigabe und Reparatur; die Test-Sandbox (`run_test`) liegt in
+`lib/self-repair/test-exec.mjs`. `runApprovedTest` wird aus `self-repair.mjs`
+unveraendert re-exportiert; keine Signatur, keine Logik, kein Verhalten
+geaendert. Die verschobenen Bloecke sind zeilengleich, nur der Datei-Header
+und die Importpfade sind neu.
+
 **Der UI-Schnitt hat im ersten Anlauf die Standardseite lahmgelegt.** `store.js`
 re-exportierte `resolveUiMode` und `visibleEvent` und benutzte beide im
 Closure-Koerper; ein Re-Export bindet keinen lokalen Namen, `createStore()` starb
@@ -103,12 +110,12 @@ Einstieg      server.mjs · mcp.mjs · patch.mjs · lib/intake.mjs (Lane-Front, 
                  │
 Orchestrierung  lib/orchestrator.mjs  ── orchestration/{api,manager,heartbeat,prompt,role-mode,status}
                  │
-Dienste         lib/{mission,release-service,patcher,llm,swarm-service,self-repair}.mjs · lib/github/{oauth,api,store,service}.mjs
+Dienste         lib/{mission,release-service,patcher,llm,swarm-service,self-repair}.mjs · lib/self-repair/test-exec.mjs · lib/github/{oauth,api,store,service}.mjs
                  │
 Domäne          lib/{router,model-router,tools,job-queue,job-ledger,routing-policy,weighting,
                     model-catalog,model-capabilities,providers,provider-settings,capability-*,
                     session-repo,workspaces,agent-repo,board-repo,board-context,agent-state,
-                    env,config-view,keycheck,metrics,hooks,dispatch,records,roles,
+                    env,config-view,keycheck,metrics,hooks,dispatch,loop,records,roles,
                     inbox,escalations} · lib/domain/{transitions,inbox,escalation}
                  │
 Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.mjs · lib/trace.mjs · lib/events/{emit,dispatcher,handlers}.mjs
@@ -116,38 +123,44 @@ Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.m
 
 Statische Kanten laufen nach unten — mit einer bewussten Ausnahme: der
 Event-Handler `lib/events/handlers.mjs` holt `orchestration/manager.mjs`
-für den verlorenen Weckruf. Das ist eine Nahtstelle, kein Rückimport der
-Domäne in ihren Aufrufer; `trace` und `emit` liegen beide in der Persistenz.
+für den Wake-Pfad. `job.end` und `manager.wait` werden über die Outbox
+zugestellt; der Heartbeat weckt nur noch bei Timeout und nach einem Neustart.
+Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
+und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 132 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 140 Knoten.
 
-Nach oben geht es ausschließlich zur Laufzeit: **21 dynamische
+Nach oben geht es ausschließlich zur Laufzeit: **32 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
 `mission.mjs`, `self-repair.mjs` und `mission/schedule.mjs` holen den
 Orchestrator, `tools.mjs` die Mission und `session-repo.mjs`,
 `release/markers.mjs` die Mission, `mission/markers.mjs` und
 `mission/report.mjs` das Board-Repo, `mission/advance.mjs` den Release-Dienst;
 `identities.mjs` und `guild.mjs` holen `llm.mjs`, `model-router.mjs` und
-`domain/errors.mjs` für den Outjob; `factory-tool.mjs` holt `mission.mjs`.
+`domain/errors.mjs` für Outjob und Atomizer-Split; `factory-tool.mjs` holt `mission.mjs`;
+`intake/question-catalog.mjs` holt `llm.mjs`, `model-router.mjs` und
+`store.mjs` für den Thinker-Call; `mission/battle.mjs` holt dieselben drei
+plus `trace.mjs`, `job-queue.mjs` und `relation.mjs` für den Battle- und Folgejob-Pfad;
+`orchestrator.mjs` holt `mission/battle-store.mjs` im Team-Meeting-Pfad.
 Das sind Lazy-Brüche gegen den statischen Zyklus, kein Freibrief: `npm run
 test:docs` zählt statische Zyklen und dynamische Kanten getrennt.
 
 Kantenzahl der schwersten Knoten (statische Kanten, inklusive `import './…'`):
-`orchestrator.mjs` → 42 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
+`orchestrator.mjs` → 43 Ziele, `server.mjs` → 22, `mission.mjs` → 7 eigene
 Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 
 ## 3. Wer besitzt welche Wahrheit
 
 | Wahrheit | Datei | Beleg |
 |---|---|---|
-| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 945 Zeilen |
+| Schema (DDL) | `lib/db/schema.mjs` | `applySchema` einziger Export, 1041 Zeilen |
 | Eingang | `lib/intake.mjs` | Lane-Ausführung (Session, Queue/Mission, Direktantwort); `chat` ist ein Completion ohne Werkzeuge |
 | Eingangsregel | `lib/intake/classify.mjs` | reine Leiter chat/quick/mission; keine DB, kein Netz |
 | Job-Eingabe (B4.1) | `lib/domain/job-input.mjs` | `JOB_TASK_MAX`/`JOB_CONTEXT_MAX` und `jobShapeProblem`; dieselbe Prüfung für HTTP und `enqueueBatch`; `test:job-input` 18/18 |
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert, über `input.unclassified` sichtbar und in `messageJob` (`orchestrator/api.mjs`) als Eskalation mit Owner und nächster Aktion angelegt, ein Fall je Nachricht (`cause` = `input_unclassified:<inboxId>`); Suite `inbox` 14/14 |
-| Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | ein offener Fall pro Mission und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion; belegt im Control-Plane-E2E 13/13 |
+| Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | `escalate` ist der einzige Schreiber: ein offener Fall pro Mission oder Job und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion; belegt in Suite `mission` 52/52 und Control-Plane-E2E 14/14 |
 | Migration/Backfill | `lib/db/migrate.mjs` | 324 Zeilen, `hasColumn`/`ensureColumn` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
@@ -157,7 +170,7 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Gewichte (Vektor) | `lib/routing-policy.mjs` | `DEFAULT_WEIGHTS`, `SCOPE_WEIGHTS`, `resolveWeights`, `rankCandidates` |
 | Gewichts-Override aus `meta` | `lib/scoring/weights.mjs` | `weightsFor` einziger Export |
 | Modell-Scores (EWMA) | `lib/scoring/ledger.mjs` | `recordModelOutcome`, `loadScores`, `modelScores` |
-| Routenwahl | `lib/model-router.mjs` | `chooseRoute`, `poolView`, 249 Zeilen |
+| Routenwahl | `lib/model-router.mjs` | `chooseRoute`, `poolView`, `families` als View, 271 Zeilen |
 | Tool-Schemata | `lib/tools/defs.mjs` | `TOOL_DEFS`, `toolDefsFor` |
 | Tool-Ausführung + Pfad-Guards | `lib/tools.mjs` | `execTool`, `assertWritableReal` |
 | Werkzeugfreigaben (Factory_tool) | `lib/factory-tool.mjs` | `requestPermission`/`decidePermission`, dauerhafte Grants an Session + Workspace + `commandKey`, Contract-Anträge mit Nutzerentscheidung; Terminal nur nach Freigabe, Publish bleibt im Release-Service |
@@ -165,19 +178,23 @@ Untermodule plus 6 Fremdmodule, `model-router.mjs` → 8.
 | Workspace-Registry | `lib/workspaces.mjs` | Env-Einträge plus persistierte UI-Registry in `meta`; `registerWorkspace` validiert absoluten Pfad, `realpath`, Verzeichnis, Wurzel, geschützten Pfad und Schreibfreigabe und lehnt doppelte reale Roots ab; `browseWorkspaceDirectories` liest asynchron; `removeWorkspace` entfernt nur Registry-Einträge; die Listen-API liefert keinen Root |
 | Reasoning-Stufe | `lib/reasoning.mjs` | LEDGER aus terminalen Ergebnissen, adaptive Auswahl erst ab drei Stichproben je Stufe, Overthinking-Strafe bei gleicher Qualität und mehr Tokens; `reasoning_effort` nur bei Modellen mit Thinking-Capability |
 | Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY`, `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
-| Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24` |
+| Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24`; Job-Arten `work`, `skill_outjob`, `legacy_system`, `team_meeting` |
 | Job-Zustand (Transition-Guard) | `lib/domain/transitions.mjs` | `transition` ist der einzige Schreiber: CAS auf `(state, state_version)`; terminale Zustände werden nicht wiederbelebt; Suite `transitions` 15/15 |
+| Delegations-Loop | `lib/loop.mjs` | `createLoopContext` + `decideStep`: reine Decision Table für Wake-Guard, Manager-Wait und Rundenlimit; Orchestrator und Manager liefern nur Daten; Suite `loopDecide` 18/18 |
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
+| Team-Meeting/Battle (optional) | `lib/intake/question-catalog.mjs` + `lib/intake/catalog-store.mjs` + `lib/mission/battle.mjs` + `lib/mission/battle-store.mjs` + `lib/mission/stages.mjs` | Katalogentwurf mit Pflichtfragen wird persistiert; `catalogView` liefert nur `id`, `goal`, `missionId`, `status`, `catalog` und Zeitstempel, keinen Session-, Workspace- oder Rohkontext; `POST /api/catalogs/:id/approve` startet erst nach Antworten und Freigabe eine blockierte Mission und den Job `team_meeting`; `runJob` führt das Battle aus und speichert es in `battles`; fünf unabhängige Antworten auf den freigegebenen Fragenkatalog, je eigenes gepinntes Modell mit SHA-256-Fingerprint aus Modell, Provider, deklarierter Capability und gelerntem Vektor; Overlay mit n/5 und Differenzen, fünf Stimmen, Nutzer-Veto und -Freigabe; `approveBattleForMission` ruft `releaseBattleJobs` als einzigen Folgepfad auf und ordnet den Plan-Job ein; Veto/Reopen bleiben vor dem Plan-Job; ein fehlgeschlagenes Team-Meeting ist ueber `POST /api/missions/:id/team-meeting/retry` wiederholbar, ein Claim ohne Mission wird mit derselben Missions-ID fortgesetzt; eigener `job_kind = 'team_meeting'`; die Mission uebernimmt die Abnahme aus der Katalog-Pflichtfrage `acceptance`, ein Battle ohne Abnahme startet nicht; ein Fehler vor oder im Battle-Executor setzt die Stage `failed` und den Job terminal `failed`, statt `blocked` + `running` zu hinterlassen; ein Providerfehler im Battle behaelt seinen Exit (91), eine ungueltige Modellantwort endet als Contract-Fehler 95 |
+| Atomizer-Split | `lib/atomizer.mjs` + `lib/guild.mjs` (`atomizeGoal`) + `lib/mission/stages.mjs` (Plan) | mechanisch deterministisch (Listen, Dateien, Sätze) ohne Modell; semantisch nur mit Budget und nur wenn mechanisch nicht reicht; der Plan-Prompt trägt den mechanischen Split |
 | Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 394 + 337/173/100/138/31 Zeilen |
 | GitHub-Konnektor | `lib/github/{oauth,gh,api,store,service,integration}.mjs` | OAuth-Code-Tausch und lokaler gh-Import, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees, Branch-/Diff-Übersicht, PR-Erzeugung und optionale Git-QA; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:160` |
 | LLM-Aufruf | `lib/llm.mjs` | Exporte `chat` und `promptBytesOf` (UTF-8-Promptgröße, eine Quelle für Routing-Entscheidung und Telemetrie); `maxSteps: 0` = ein Completion ohne Werkzeuge. Zeilenzahl hier bewusst nicht gepinnt — sie wandert mit jedem Edit und war zuletzt schon falsch; die übrigen Zeilenzahlen in diesem Dokument sind maschinell geprüft (`docs.sizes`, `docs.orchestrator_size`) |
 | Job-Exit-Codes | `lib/job-exit.mjs` | `JOB_EXIT`, `exitForError` — 3/93/94/95/96/97/98/99, siehe 6.1 |
 | Trace | `lib/trace.mjs` | `trace:13` |
-| Event-Outbox | `lib/events/{emit,dispatcher,handlers}.mjs` | `dedupe_key` + `correlation_id`; `processing` ist eine Lease, Retry über `next_at`; Handler idempotent; `test:events` 24/24 |
+| Event-Outbox | `lib/events/{emit,dispatcher,handlers}.mjs` | `dedupe_key` + `correlation_id`; `processing` ist eine Lease, Retry über `next_at`; Handler idempotent; `job.end`/`manager.wait` sind der einzige Kind-End-Wake, `dispatchOutbox` für Wait und Neustart; `test:events` 29/29 |
+| Kind-Pfad/Delegation | `lib/dispatch.mjs` + `lib/self-repair.mjs` | `dispatchJobs` ist der einzige Pfad für Kind-Jobs: `acceptance`, `dedupe_key`, `parent_id`, max. 12 Kinder, atomarer Batch; blockierte Reviews laufen als Reparatur über denselben Pfad; `enqueueBatch` weist direkte `parentId`-Inserts ab; `test:jobContract` 22/22 |
 | Skill-Telemetrie | `lib/skill-telemetry.mjs` | bewertet terminale Jobs, aggregiert Skill-Qualität und verfolgt bewährte Kombinationen; ändert weder XP-Ledger noch Skill-Bestand |
 | Gilde (adaptiv) | `lib/guild.mjs` | 30 Sitze als Startgröße (hart gedeckelt bei 100), bis zu 12 Personen je Room, Persona-Bindung je Job (`jobs.guild_identity_id`); Rangfolge aus XP, Router-Score, Verläßlichkeit, gemessener Kompetenz, Kosten je Job und bestätigten Fremdbefunden |
-| Relation Combo | `lib/relation.mjs` | belegte Agent-zu-Agent-Erfahrung (`relation_evidence`), Maker/Ticker/Marker, Fokus-Schwelle und Eskalation 0–3; persistenter Kontext je Persona; Editor-Rivalität aus gepaarten Telemetrieläufen; ersetzt keine Skill-Slots und kein XP-Ledger |
+| Relation Combo | `lib/relation.mjs` | belegte Agent-zu-Agent-Erfahrung (`relation_evidence`), Maker/Ticker/Marker, Fokus-Schwelle und Eskalation 0–3; persistenter Kontext je Persona; Rivalität je Rolle aus gepaarten Telemetrieläufen, Bias-Puffer je Rolle/Frage mit Decay, im Battle-Input gelesen; ersetzt keine Skill-Slots und kein XP-Ledger |
 | Progression (XP) | `lib/progression.mjs` | `progression_ledger` ist append-only, `source_key` macht den Replay-Sync idempotent. Zwei Zahlen mit zwei Rechenwegen: `swarm.totalXp` summiert **alle** Ledger-Zeilen (`:400`), `xp` je Agent summiert nur dessen Zeilen plus die rollenweiten Buchungen ohne `agent_id` (`:382–386`). Mehrere Agenten einer Rolle zählen die gemeinsamen Rollenbuchungen je Spalte mit, die Agentensumme ist also **keine** Partition von `swarm.totalXp`; maßgeblich ist die Ledger-Summe. `test:progression` prüft die API gegen die SQL-Summe des Ledgers |
 | UI-Zustand | `factory/ui/store.js` | Ein Store, eine Wahrheit; die Projektion (`l4-projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab. Die Shell `factory/web/App.jsx` kennt keine Panels, nur Registry-Bereiche (`factory/web/ui/registry.js`, `panels.jsx`); die Bühne (`factory/web/ui/stage/`) zeichnet PNG-Raum, Requisiten und Figuren |
 
@@ -193,6 +210,31 @@ wenn weder Capability noch Provider einen Wert liefern, gilt der Fallback 40.
 `routingSnapshot` liefert daraus `rpmLimit`, `expectedLimit = Key-Anzahl ×
 rpmLimit`, `endpoint`, `freeSlots` und den Vision-Pool. Die UI rechnet diese
 Werte nicht nach: Topbar, Routing-Buehne und RoutesPanel lesen den Snapshot.
+
+### Familie als View, Latenz als Grenze (09.12.2026)
+
+`modelFamily()` leitet die Familie aus dem ersten Namensteil der Modell-ID ab
+(`agnes-2.5-flash` → `agnes`, `nvidia/nemotron-3.5-super-vl:free` → `nemotron`).
+`providerStatus()` und `poolView()` zeigen sie; `poolView().families` gruppiert
+den Pool. Sie ist keine Spalte, kein Kandidat und kein Score — das Routing
+bleibt unveraendert. Latenz ist kein Term in `rankCandidates()`: `pickKey()`
+nutzt die gemessene Key-Latenz nur als Tiebreaker nach dem RPM-Fenster. Das ist
+die bekannte Grenze, nicht ein zweiter Rangwert.
+
+### Agnes ist Flash-only (10.12.2026)
+
+`factory/lib/model-policy.mjs` ist die eine Regel: Eine Agnes-Modell-ID muss
+`agnes-<version>-flash` sein. `model-catalog.mjs` weist jede andere ID beim
+Schreiben ab und verwirft sie bei `/models`; `providers.mjs` blendet Altzeilen
+aus, `model-router.mjs` haelt sie aus `poolView()` und dem Routing, `battle.mjs`
+weist sie als Pin ab und ueberspringt sie in `planBattlePins`. Der Agnes-Anteil
+des Pools und jedes Battle-Pins ist damit ausschliesslich Flash. Die Gate-Suite
+`agnesFlash` prueft 14 Faelle, inklusive gemischtem Router-Input.
+
+Offen ist der Key, nicht der Code: `agnes-2.5-flash` und `agnes-3.0-flash`
+antworten live mit HTTP 401; `/models` antwortet auch mit ungueltigem Token 200
+und ist kein Key-Beweis. Ein gueltiger Flash-Key als Projekt-Secret `Agnes`
+fehlt. Das ist eine Secret-/Nutzer-Lücke, keine Code-Aufgabe.
 
 ### Werk- und Zwischenberichte an jeder Kompression (09.12.2026)
 
@@ -300,34 +342,34 @@ importieren — sonst entstünde ein Zyklus:
 
 | Hook | definiert | gesetzt |
 |---|---|---|
-| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:50` |
-| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:83` |
-| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:86` |
-| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:87` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1372` |
+| `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:55` |
+| `configureManager` | `lib/orchestrator/manager.mjs` (erster von 20 Exporten) | `lib/orchestrator.mjs:88` |
+| `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:91` |
+| `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:92` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1678` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1571 Zeilen, aufgeteilt in 6 Blöcke:
+1705 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
-| `init()` | 93–204 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
-| `heartbeat()` | 209–234 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob(job)` | 259–1298 | 1040 Zeilen Job-Lebenszyklus |
-| `pump()` | 1363–1549 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1554–1556 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1558–1571 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `init()` | 94–208 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
+| `heartbeat()` | 213–238 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
+| `runJob(job)` | 263–1309 | 1047 Zeilen Job-Lebenszyklus |
+| `pump()` | 1503–1683 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1688–1690 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1692–1705 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
-`state.dynamicRoles` (`orchestrator.mjs:53–57`, gesetzt `:95/:97/:98`, gelesen
-`:248/:269/:279`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
+`state.dynamicRoles` (`orchestrator.mjs:54–58`, gesetzt `:96/:98/:99`, gelesen
+`:249/:270/:280`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **44 `await trace(…)`** innerhalb von 259–1298. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **45 `await trace(…)`** innerhalb von 263–1309. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 
@@ -365,7 +407,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 ## 6. Verträge, die ein Umbau nicht brechen darf
 
 1. **Trace-Reihenfolge.** `lib/trace.mjs:31`; 54 Aufrufe in
-   `orchestrator.mjs:241–1132`. Der Trace ist der einzige Zeuge für
+   `orchestrator.mjs:242–1132`. Der Trace ist der einzige Zeuge für
    Job-Übergänge — Provenienz- und e2e-Suiten lesen ihn
    (`factory/test/suites.mjs` bindet `e2e.mjs` über den Eintrag
    `{ key: 'e2e', … }` ein). Umsortieren ist eine
@@ -411,7 +453,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    Inhalt von `edit.path`). 24 von 28 Vor-Ankern existieren nach der
    Modularisierung nicht mehr; `verify --all` prüft Anwesenheit, nicht
    Replaybarkeit. Details im README-Abschnitt „Atomare Patch-Schnittstelle".
-8. **`runJob` bleibt 259–1298.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
+8. **`runJob` bleibt 263–1309.** Siehe Abschnitt 5. Ein Schnitt ist ein eigener
    Auftrag mit eigener Baseline.
 
 ### 6.1 Job-Exit-Codes — eine Zahl, eine Bedeutung
@@ -440,7 +482,7 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 | Scope | Rolle | Wirkung |
 |---|---|---|
 | `test` | jede Rolle | allgemeine Freigabe, landet im Board-Kontext des Jobs |
-| `test-exec` | nur `test-agent` | ohne diesen Scope fuehrt `run_test` nichts aus (`self-repair.mjs`), auch nicht im Sandkasten |
+| `test-exec` | nur `test-agent` | ohne diesen Scope fuehrt `run_test` nichts aus (`self-repair/test-exec.mjs`), auch nicht im Sandkasten |
 | `edit` | nur `editor` (`WRITE_ROLES`) | Schreibfreigabe des Editor-Jobs; erteilbar per `POST /api/jobs/:id/release {scope:"edit"}` und ueber das Manager-Tool `release_job` |
 
 Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE_SCOPES`, Rollenpruefung pro Scope, `UPDATE jobs SET approvals`, Trace `job.release`. Beim Einreihen filtert `job-queue.mjs` dieselben Scopes — ein Client kann sich Schreib- oder Testfreigabe nicht selbst mitgeben.

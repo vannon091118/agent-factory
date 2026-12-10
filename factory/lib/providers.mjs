@@ -8,6 +8,7 @@ import { keyParts, MAX_PROVIDER_KEYS } from './keys.mjs'
 import { resolveCapability } from './model-capabilities.mjs'
 import { cachedCapability } from './capability-cache.mjs'
 import { all, run, tx } from './db.mjs'
+import { isAgnesFlashModel } from './model-policy.mjs'
 import { catalogRows, isFreeModelId, upsertCatalogModel } from './model-catalog.mjs'
 
 const FILE = path.join(ROOT, 'factory', 'providers', 'index.json')
@@ -24,6 +25,16 @@ export function isRoutableModel(model) {
 
 export function routableModels(provider) {
   return (provider?.models || []).filter(isRoutableModel)
+}
+
+// Familie ist eine Lesesicht, keine Routing-Einheit: abgeleitet aus dem ersten
+// Namensteil der Modell-ID, ohne Vendor-Pfad und ohne Version. Sie wird nie
+// gespeichert, gewichtet oder geroutet; sie gruppiert nur die Anzeige.
+export function modelFamily(modelId) {
+  const id = String(modelId || '').trim().toLowerCase()
+  if (!id) return ''
+  const name = id.slice(id.lastIndexOf('/') + 1).replace(/:.*$/, '')
+  return name.split(/[-_.]/).find(Boolean) || ''
 }
 
 // Ein Katalog-Eintrag aus der DB traegt Preis, Free-Status, Pool-Auswahl und
@@ -83,7 +94,10 @@ function catalogModel(row) {
 }
 
 function applyCatalog(provider) {
+  // Auch eine alte DB-Zeile ist kein Agnes-Modell, wenn sie nicht Flash ist.
+  // Der Load ist die letzte gemeinsame Tuer fuer Status, Pool und Router.
   const rows = catalogRows(provider.id)
+    .filter((row) => provider.id !== 'agnes' || isAgnesFlashModel(row.model))
   const byModel = new Map(rows.map((row) => [row.model, row]))
   const seen = new Set()
   const models = provider.models.map((model) => {
@@ -157,31 +171,40 @@ function load() {
   }
   cache = raw
     .filter((p) => p && typeof p.id === 'string' && p.id)
-    .map((p) => ({
-      id: p.id,
-      name: p.name || p.id,
-      baseUrl: p.baseUrl || '',
-      defaultModel: p.defaultModel || '',
-      models: Array.isArray(p.models)
+    .map((p) => {
+      const models = Array.isArray(p.models)
         ? p.models.filter((m) => m && m.id).map((m) => ({
             ...m,
             capabilities: m.capabilities && typeof m.capabilities === 'object' ? m.capabilities : {},
           }))
-        : [],
-      keyEnv: Array.isArray(p.keyEnv) ? p.keyEnv.filter(Boolean) : [],
-      auth: AUTH_STYLES.has(p.auth) ? p.auth : 'bearer',
-      supportsTools: p.supportsTools !== false,
-      free: Boolean(p.free),
-      maxTokens: Number(p.maxTokens) || 8192,
-      contextWindow: Number(p.contextWindow) || 32768,
-      rpmLimit: Number(p.rpmLimit) || 0,
-      capabilities: p.capabilities && typeof p.capabilities === 'object' ? p.capabilities : {},
-      docs: p.docs || '',
-      notes: p.notes || '',
-      retired: Boolean(p.retired),
-      allowAnyModel: Boolean(p.allowAnyModel),
-      headers: cleanHeaders(p.headers),
-    }))
+        : []
+      const allowedModels = p.id === 'agnes'
+        ? models.filter((model) => isAgnesFlashModel(model.id))
+        : models
+      const defaultModel = p.id === 'agnes'
+        ? (isAgnesFlashModel(p.defaultModel) ? p.defaultModel : allowedModels[0]?.id || '')
+        : p.defaultModel || ''
+      return {
+        id: p.id,
+        name: p.name || p.id,
+        baseUrl: p.baseUrl || '',
+        defaultModel,
+        models: allowedModels,
+        keyEnv: Array.isArray(p.keyEnv) ? p.keyEnv.filter(Boolean) : [],
+        auth: AUTH_STYLES.has(p.auth) ? p.auth : 'bearer',
+        supportsTools: p.supportsTools !== false,
+        free: Boolean(p.free),
+        maxTokens: Number(p.maxTokens) || 8192,
+        contextWindow: Number(p.contextWindow) || 32768,
+        rpmLimit: Number(p.rpmLimit) || 0,
+        capabilities: p.capabilities && typeof p.capabilities === 'object' ? p.capabilities : {},
+        docs: p.docs || '',
+        notes: p.notes || '',
+        retired: Boolean(p.retired),
+        allowAnyModel: Boolean(p.allowAnyModel),
+        headers: cleanHeaders(p.headers),
+      }
+    })
   // Vor dem Overlay festhalten, was wirklich im Template steht: diese IDs
   // bleiben als Template-Modelle erkennbar (Free-Kategorie, Stale-Schutz);
   // Pool und Entfernen laufen fuer alle ueber denselben Katalog.
@@ -325,6 +348,7 @@ export function providerStatus() {
       defaultModel: p.defaultModel,
       models: p.models.map((model) => ({
         ...model,
+        family: modelFamily(model.id),
         capability: capabilityFor(p, model.id),
       })),
       capability: defaultCapability,
@@ -349,6 +373,9 @@ export function providerStatus() {
 export function modelIsValid(provider, id) {
   if (!provider || provider.retired) return false
   if (!id) return false
+  // Die Provider-Politik schlaegt allowAnyModel und den Template-Pool. Eine
+  // Non-Flash-Agnes-ID ist auch dann ungueltig, wenn sie im Katalog liegt.
+  if (provider.id === 'agnes' && !isAgnesFlashModel(id)) return false
   if (provider.allowAnyModel || !provider.models.length) return true
   return provider.models.some((model) => model.id === id)
 }
@@ -356,7 +383,8 @@ export function modelIsValid(provider, id) {
 export function providerModel(provider, wanted, env = effectiveEnv(), allowGlobalBase = true) {
   const p = provider || activeProvider()
   const models = p.models.length ? p.models : []
-  const fallback = p.defaultModel || models[0]?.id || ''
+  const defaultModel = p.id === 'agnes' && !isAgnesFlashModel(p.defaultModel) ? '' : p.defaultModel
+  const fallback = defaultModel || models.find((model) => p.id !== 'agnes' || isAgnesFlashModel(model.id))?.id || ''
   const scopedModel = env[`${p.id.toUpperCase().replace(/-/g, '_')}_MODEL`]
   const requested = String(wanted || env.FACTORY_MODEL || scopedModel || fallback || '')
   const valid = modelIsValid(p, requested)

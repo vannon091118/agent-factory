@@ -18,12 +18,13 @@ import { all, get, run, tx } from './db.mjs'
 import { FACTORY_DIR, ROOT, config, newId, nowIso } from './store.mjs'
 import { GUILD_ICON_NAMES } from '../shared/guild-icons.mjs'
 import { providers } from './providers.mjs'
+import { splitGoal } from './atomizer.mjs'
 import { modelScores } from './model-router.mjs'
 import { isVisionModel } from './model-capabilities.mjs'
 import { syncProgression, levelForXp, LEVEL_THRESHOLDS_BASE } from './progression.mjs'
 import { composeStage, composeStatus, identityFor, parseIdentityOutjobResponse } from './identities.mjs'
 import { emitEvent } from './events/emit.mjs'
-import { refreshEditorRivalry, rivalryDirective, rivalryFor } from './relation.mjs'
+import { refreshRivalries, rivalryDirective, rivalryFor } from './relation.mjs'
 
 // GUILD_CAP ist die harte Decke, GUILD_TARGET die Groesse, mit der eine neue
 // Installation startet: 30 Personen, damit fuer jeden Scope geschultes
@@ -732,7 +733,7 @@ function blankMetric() {
     warnJobs: 0,
     router: { attempts: 0, valid: 0, failures: 0, contractRejects: 0, score: 0, reliability: 0 },
     competence: { samples: 0, quality: 0, efficiency: 0, composite: 0, domains: {} },
-    relation: { reported: 0, confirmed: 0, unconfirmed: 0, falseAlarms: 0 },
+    relation: { reported: 0, confirmed: 0, unconfirmed: 0, falseAlarms: 0, lastAt: null },
     cost: { tokens: 0, perJob: 0 },
   }
 }
@@ -822,7 +823,7 @@ function metricsForIdentities(rows = []) {
 
   const relations = all(
     `SELECT target_id, SUM(reported) AS reported, SUM(confirmed) AS confirmed,
-            SUM(false_alarms) AS false_alarms
+            SUM(false_alarms) AS false_alarms, MAX(updated_at) AS last_at
      FROM agent_relation_stats GROUP BY target_id`,
   )
   for (const row of relations) {
@@ -832,6 +833,7 @@ function metricsForIdentities(rows = []) {
     metric.relation.confirmed = Number(row.confirmed) || 0
     metric.relation.unconfirmed = Math.max(0, metric.relation.reported - metric.relation.confirmed)
     metric.relation.falseAlarms = Number(row.false_alarms) || 0
+    metric.relation.lastAt = row.last_at || null
   }
 
   for (const score of modelScores()) {
@@ -862,6 +864,27 @@ function metricsForIdentities(rows = []) {
 
 function scorePart(value) {
   return Math.max(0, Math.min(1, Number(value) || 0))
+}
+
+const RELATION_RISK_HALF_LIFE_DAYS = 30
+
+/**
+ * Bestaetigte Fremdbefunde verlieren mit der Zeit an Gewicht. Der Faktor
+ * halbiert sich alle 30 Tage; ohne Datum bleibt der alte Wert stehen, statt
+ * eine Frische zu erfinden. `confirmed` ist die Anzahl, nicht die Quote.
+ */
+export function decayedRelationRisk(confirmed, lastAt = null, now = Date.now()) {
+  const count = Math.max(0, Number(confirmed) || 0)
+  if (!count) return 0
+  const updated = lastAt instanceof Date ? lastAt.getTime() : Date.parse(lastAt || '')
+  const at = now instanceof Date ? now.getTime()
+    : typeof now === 'number' ? now
+      : now ? Date.parse(now) : Date.now()
+  const ageDays = Number.isFinite(updated) && Number.isFinite(at)
+    ? Math.max(0, (at - updated) / 86400000)
+    : 0
+  const factor = Math.pow(0.5, ageDays / RELATION_RISK_HALF_LIFE_DAYS)
+  return Number(Math.max(0, Math.min(1, (count * factor) / 4)).toFixed(4))
 }
 
 /**
@@ -925,7 +948,7 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
     const efficiency = samples ? scorePart(entry.competence?.efficiency) : 0
     const perJob = Number(entry.cost?.perJob) || 0
     const costScore = Number(entry.stats?.jobs) ? scorePart(1 - Math.min(1, perJob / 12000)) : 0.5
-    const relationRisk = scorePart((Number(entry.relation?.confirmed) || 0) / 4)
+    const relationRisk = decayedRelationRisk(entry.relation?.confirmed, entry.relation?.lastAt)
     const roleFit = role ? (entry.role === role ? 1 : 0.35) : 0
     const domainSamples = taskDomain ? Number(entry.competence?.domains?.[taskDomain] || 0) : 0
     const taskBonus = taskDomain ? Math.min(0.06, domainSamples * 0.01) : 0
@@ -1220,11 +1243,12 @@ export function guildSnapshot({ role = '', taskDomain = '' } = {}) {
   )
   const team = selectGuildTeam(ranked, { size: TEAM_SIZE, pins })
   const persisted = persistTeam(team)
-  const rivalry = refreshEditorRivalry(ranked)
+  const rivalries = refreshRivalries(ranked)
+  const rivalry = rivalries.find((entry) => entry.role === 'editor') || rivalries[0] || null
   const rivalryById = new Map()
-  if (rivalry) {
-    rivalryById.set(rivalry.a.id, { ...rivalry, me: 'a', rivalId: rivalry.b.id, rivalName: rivalry.b.name, wins: rivalry.a.wins, losses: rivalry.b.wins })
-    rivalryById.set(rivalry.b.id, { ...rivalry, me: 'b', rivalId: rivalry.a.id, rivalName: rivalry.a.name, wins: rivalry.b.wins, losses: rivalry.a.wins })
+  for (const pair of rivalries) {
+    rivalryById.set(pair.a.id, { ...pair, me: 'a', rivalId: pair.b.id, rivalName: pair.b.name, wins: pair.a.wins, losses: pair.b.wins })
+    rivalryById.set(pair.b.id, { ...pair, me: 'b', rivalId: pair.a.id, rivalName: pair.a.name, wins: pair.b.wins, losses: pair.a.wins })
   }
   const teamByKey = new Map(team.map((entry) => [entry.key, entry]))
   const output = ranked.map((entry) => {
@@ -1287,6 +1311,7 @@ export function guildSnapshot({ role = '', taskDomain = '' } = {}) {
     legacy,
     legacyCount: legacy.length,
     rivalry,
+    rivalries,
     selection: {
       mode: Object.keys(pins).length ? 'mixed' : 'auto',
       pins,
@@ -1634,14 +1659,19 @@ export function applyGuildOutjob(idOrKey, raw = '') {
 
 // Ein Outjob, kein Dauerlaeufer. Ohne Route gibt es einen klaren Fehler statt
 // eines stillen Fallbacks auf einen anderen Provider.
-export async function runGuildOutjob(idOrKey) {
-  const { messages, count, identity } = guildOutjobMessages(idOrKey)
-  if (count < 2) throw Object.assign(new Error('Pool ist zu klein fuer einen Outjob'), { code: 'bad_request' })
+async function loadLlmDeps() {
   const [{ chat }, { chooseRoute }, { badRequest }] = await Promise.all([
     import('./llm.mjs'),
     import('./model-router.mjs'),
     import('./domain/errors.mjs'),
   ])
+  return { chat, chooseRoute, badRequest }
+}
+
+export async function runGuildOutjob(idOrKey) {
+  const { messages, count, identity } = guildOutjobMessages(idOrKey)
+  if (count < 2) throw Object.assign(new Error('Pool ist zu klein fuer einen Outjob'), { code: 'bad_request' })
+  const { chat, chooseRoute, badRequest } = await loadLlmDeps()
   const selection = chooseRoute({
     role: 'orchestrator',
     task: `Gilden-Identitaet ${identity.name} komprimieren`,
@@ -1659,6 +1689,35 @@ export async function runGuildOutjob(idOrKey) {
   })
   const applied = applyGuildOutjob(identity.id, String(response.content || ''))
   return { ...applied, model: response.model || null, provider: response.provider || null }
+}
+
+// Der Atomizer ist zweischichtig: `splitGoal` prueft mechanisch ohne Modell.
+// Nur wenn das nicht reicht und ein Budget da ist, laedt der semantische
+// Adapter `chat` und den Router. Das Runtime-Modul bleibt frei von LLM und DB.
+export async function atomizeGoal({
+  goal, context = '', budget = null, config: settings = config, deps = {},
+} = {}) {
+  const semantic = deps.semantic || (async ({ messages }) => {
+    const { chat, chooseRoute } = await loadLlmDeps()
+    const selection = chooseRoute({
+      role: 'atomizer',
+      task: String(goal || ''),
+      config: settings,
+    })
+    const routes = selection?.routes || []
+    if (!routes.length) {
+      throw Object.assign(new Error('Kein Modell fuer den Atomizer'), { code: 'bad_request' })
+    }
+    return chat({
+      config: settings,
+      messages,
+      routes,
+      role: 'atomizer',
+      maxSteps: 0,
+      limitRpm: Number(settings.rpmLimit || 40),
+    })
+  })
+  return splitGoal({ goal, context, budget, semantic, maxSteps: deps.maxSteps })
 }
 
 // Test- und UI-Hilfe: Icon-Namen bleiben in einer Quelle, auch wenn die

@@ -144,6 +144,9 @@ export function scoreKey(scope, providerId, modelId) {
 
 // Kandidaten muessen bereits alle harten Filter bestanden haben (Key vorhanden,
 // Kontext passt, Modell erlaubt). Diese Funktion gewichtet nur noch.
+// Latenz ist bewusst kein Term dieser Rangfolge: gemessen wird sie je Key, und
+// `pickKey` (router.mjs) nutzt sie nur als Tiebreaker nach dem RPM-Fenster.
+// Ein Modell-Latenzterm waere eine zweite, ungemessene Zahl. Bekannte Grenze.
 export function rankCandidates(candidates, { scope, scores = {}, assigned = {}, weights = DEFAULT_WEIGHTS } = {}) {
   const out = []
   // Warmstart je Provider und Scope: ein neues Modell erbt den gelernten

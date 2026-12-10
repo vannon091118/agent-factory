@@ -56,6 +56,12 @@ Evidence und Board-Felder; das aktuelle Schema steht auf Version 1. Ein Manager
 kann die Mission nicht als erledigt markieren, solange Kindjobs laufen oder
 offene Fehler dem Abschluss entgegenstehen.
 
+Ob ein Manager wartet, weiterläuft, das Rundenlimit trifft oder einen Abschluss
+über fehlgeschlagenen Kindern ablehnt, entscheidet `decideStep` in
+`lib/loop.mjs`. Die Funktion ist rein: Zustand, aktive Kinder, Runde und
+Kind-Fehler hinein, Aktion hinaus. Orchestrator und Manager liefern die Daten;
+die Decision Table ist ohne Daemon prüfbar.
+
 Ein valider Contract bestätigt Struktur und Pflichtfelder. Er beweist nicht,
 dass jede inhaltliche Aussage wahr ist. Dafür braucht es Diffs, Testergebnisse
 und Gegenprüfungen.
@@ -93,6 +99,22 @@ Erzeugung global über `FACTORY_SKILL_OUTJOB=1` oder pro Session über
 `skillOutjob: true` aktivieren. Die manuelle Route lautet
 `POST /api/jobs/:jobId/skill-outjob`; `{"force":true}` stößt einen bereits
 erledigten Outjob bewusst erneut an.
+
+Die Automatisierung ist in drei Stufen geteilt (`autonomy` in
+`factory/config.json`, Default 1):
+
+1. `1` — manuell: kein automatischer Outjob, im Outjob keine Fusion.
+2. `2` — lernen: nach einem sauberen Job startet der vorhandene
+   `skill_outjob` selbst; er legt Skills an und verbessert sie, fusioniert aber
+   nicht.
+3. `3` — fusion: wie 2, im Outjob zusätzlich Fusion erlaubt.
+
+Alle Stufen benutzen denselben `skill_outjob` und denselben Sanitizer; die
+Stufe baut keinen zweiten Hintergrund-Job. `FACTORY_AUTONOMY=1|2|3` und ein
+explizites `FACTORY_SKILL_OUTJOB=1|0` überschreiben die Datei. Ein Session-Flag
+oder ein Agenten-Schalter bleibt eine bewusste Einzelentscheidung. Das Release
+ist davon getrennt: `release.mode` bleibt standardmäßig `manual`, die Stufe
+pusht nichts.
 
 ## Model Router und Provider
 
@@ -176,8 +198,12 @@ später vergleichen kann.
 
 ### Key-Pools, Limits, Fehlerklassen
 
-Provider-Key-Variablen akzeptieren kommagetrennte Listen. Bei mehreren Keys
-berücksichtigt die Auswahl Calls im gleitenden Zeitfenster und die Latenz. Keys
+Provider-Key-Variablen akzeptieren kommagetrennte Listen; fünf Agnes-Keys
+laufen zum Beispiel in `AGNES_API_KEY`. Bei mehreren Keys berücksichtigt die
+Auswahl Calls im gleitenden Zeitfenster und die Latenz. Die Latenz ist dort ein
+Tiebreaker zwischen Keys; die Modell-Rangfolge (`rankCandidates`) hat keinen
+Latenzterm. Familien (`modelFamily`) sind nur eine abgeleitete Anzeige-Gruppe,
+kein Routing-Feld. Keys
 am RPM- oder Inflight-Limit sowie im Cooldown werden nicht neu belegt; ein
 einzelner laufender Call schließt einen Key nicht grundsätzlich aus.
 
@@ -352,8 +378,9 @@ Fokus steigt mit bestätigter Quote und Schwere (0 normal, ab 1
 Export-Gegenprobe, ab 2 statische Export-Analyse, ab 3 zwei Researcher plus
 Crosscheckerin). Nach jedem terminalen Turn gehen Telemetrie und Evidenz sofort in
 die DB; der persistente Kontext (`agent_context_state`) hält Zusammenfassung,
-Lehren, Marker und Schwelle. Genau zwei Editoren rivalisieren aus gepaarten
-Messläufen, die Paarung wechselt nur bei echtem Vorsprung.
+Lehren, Marker und Schwelle. Jede Rolle rivalisiert aus gepaarten Messläufen, die Paarung wechselt nur
+bei echtem Vorsprung; das decayte Gewicht je Rolle und Frage geht in die
+Antwort- und Vote-Eingabe des Team-Meetings.
 `GET /api/relation?actorId=…` liest den Zustand, ohne ihn zu verändern.
 
 Es gibt **einen** Einstieg: `/` liefert `factory/ui/l4.html` und lädt

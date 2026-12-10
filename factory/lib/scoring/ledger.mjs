@@ -36,6 +36,41 @@ export function loadScores(scope) {
   return out
 }
 
+// Der gelernte Vektor eines Modells fuer einen Scope. Reine Lesefunktion: der
+// Battle-Pin braucht genau diesen Vektor, ohne den ganzen Score-Katalog zu
+// laden. Fehlt eine Zeile, bleibt der neutrale Default sichtbar.
+export function learnedVectorFor({ scope, provider, model } = {}) {
+  const fallback = normalizeVector(DEFAULT_VECTOR)
+  if (!scope || !provider || !model) {
+    return {
+      scope: scope || '',
+      vector: fallback,
+      attempts: 0,
+      valid: 0,
+      failures: 0,
+      score: Number(vectorScore(fallback).toFixed(6)),
+    }
+  }
+  const row = get(
+    'SELECT vector, attempts, valid, failures FROM model_scores WHERE scope = ? AND provider = ? AND model = ?',
+    scope, provider, model,
+  )
+  let vector = fallback
+  try {
+    vector = normalizeVector(JSON.parse(row?.vector || '{}'))
+  } catch {
+    vector = fallback
+  }
+  return {
+    scope,
+    vector,
+    attempts: Number(row?.attempts) || 0,
+    valid: Number(row?.valid) || 0,
+    failures: Number(row?.failures) || 0,
+    score: Number(vectorScore(vector).toFixed(6)),
+  }
+}
+
 const SCORE_CACHE_MS = 1000
 const scoreCache = new Map()
 

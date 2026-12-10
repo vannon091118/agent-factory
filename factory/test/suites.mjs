@@ -19,8 +19,9 @@ export const EXPECTED = {
   responsive: 9,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
-  // Strategie-Endpunkt (3), /api/pool (1).
-  models: 70,
+  // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
+  // Familie als View, Familie nicht im Routing-Modell (3).
+  models: 73,
   weights: 41,
   fallback: 6,
   keyless: 7,
@@ -46,8 +47,8 @@ export const EXPECTED = {
   hierarchy: 51,
   sessions: 16,
   idleChannel: 44,
-  mission: 47,
-  jobContract: 18,
+  mission: 52,
+  jobContract: 22,
   outbox: 15,
   transitions: 15,
   plan: 32,
@@ -69,10 +70,17 @@ export const EXPECTED = {
   // werden geprueft, die echte v1-Fixture bleibt gruen.
   contractSchema: 10,
   graph: 13,
-  events: 26,
+  events: 29,
   uiScheduler: 13,
   github: 44,
-  intake: 95,
+  intake: 96,
+  // Battle-Pfad: Katalog -> Pflichtantworten -> Freigabe -> blockierte
+  // Mission -> team_meeting durch runJob/pump -> Battle -> Nutzer-Freigabe.
+  // Plus der echte 5-Rollen-Stub-Lauf auf Port 7810 mit Route- und Trace-Pruefung.
+  battlePath: 17,
+  // Agnes ist Flash-only: Katalog, /models-Normalisierung, Provider-Load,
+  // Pool, Altzeile und gemischte Battle-Pins. Kein Key, kein Netz.
+  agnesFlash: 14,
   releaseLocal: 22,
   contractPlan: 36,
   weightsDecay: 16,
@@ -92,6 +100,14 @@ export const EXPECTED = {
   // Key-Rotation und Folgeroute muessen weiter funktionieren.
   llmAuth: 18,
   skills: 39,
+  // P7: drei Autonomie-Stufen, Default 1, Outjob-Zaun, Fusion erst auf Stufe 3,
+  // Release bleibt manuell, kein zweiter Job-Kind.
+  autonomy: 16,
+  // P8-B1: LoopContext + pure decideStep. Decision Table ohne DB, Netz oder
+  // Modell; der Delegationstest faehrt denselben Pfad mit echter DB.
+  loopDecide: 18,
+  // P0: Zustandsautomat, CAS, Wake, Eskalation, Dispatch-Guards und Missionsstufen.
+  loopChar: 21,
   // 17 `ok()` + Fusszeile, die bei dieser Suite mit `PASS` beginnt; dazu die
   // vier Transport-Pruefungen (Transportfehler verbraucht kein Tool-Budget).
   llmBudget: 23,
@@ -113,7 +129,7 @@ export const EXPECTED = {
   guild: 36,
   // Adaptive Gilde: Sitzplan, Pin/Auto, Relation Combo, Fokus, Rivalitaet.
   // 0,5 s gemessen: schnell genug fuer das Gate, Pflicht im Tiefenlauf.
-  relation: 31,
+  relation: 38,
   sessionLifecycle: 29,
   skillsSpecialization: 3,
   patchesApi: 22,
@@ -123,7 +139,9 @@ export const EXPECTED = {
   // Nachtrag 07.12.2026: Suiten, die bisher nur ueber ein npm-Skript erreichbar
   // waren. Jede Zahl ist die gezaehlte Zahl der `^PASS `-Zeilen des Laufs
   // (Fusszeile zaehlt mit, so zaehlt `verify.mjs`), nicht geschaetzt.
-  identities: 25,
+  // P9: Persona-Seed, keine Arbeitserlaubnis durch Dasein, explizite Erlaubnis,
+  // Rollenbindung, Agentenbindung, Lern-Isolation und der DB-Orphan-Guard.
+  identities: 36,
   // Legacy-Team: stabile Identitaet, Modellwechsel, Jobbindung, Retirement-Schutz.
   legacyTeam: 18,
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
@@ -153,14 +171,22 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-// 09.12.2026: 14 Gate-Suiten, 84 Tiefen-Teile, 1959 native Checks (ohne Docker
-// und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
+  // 09.12.2026: 19 Gate-Suiten, 84 Tiefen-Teile, 2087 native Checks (ohne Docker
+  // und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
+  // Der Agnes-Flash-Test ist die 19. Gate-Suite; seine 14 Checks plus der
+  // F3-Scope-Check im Intake heben den vorherigen Sollwert 2072 auf 2087.
+  // B3: fuenf Eskalationspruefungen in `mission` (Job-Idempotenz, leerer
+  // Auftrag, leerer Bestand, einziger INSERT, kein Altname). B2: drei
+  // Crash-/Dedupe-Pruefungen in `events` (Restart, zweiter Lauf, Replay). B4:
+  // vier Kind-Pfad-Pruefungen in `jobContract` (direkter Insert, drei Ebenen,
+  // Max-12, blockierte Reparatur). P0: `loop-characterization` mit 21 Checks
+  // ist jetzt Gate-Teil `loopChar`, kein loser `node`-Aufruf mehr.
 // Zwei Tiefen-Teile sind entfallen, nicht verschoben: `ui-drawer` und
 // `ui-errors` importierten nach der React-Migration `ui/drawer.js` und
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 14, deep: 84, nativeSum: 1967 }
+export const REGISTRY_MIN = { gate: 19, deep: 84, nativeSum: 2087 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -244,6 +270,14 @@ export const NATIVE_SUITES = [
   // gegen den lokalen Provider-Stub (kein Job, keine Tools, keine Mission).
   //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).
   { key: 'intake', script: 'intake.mjs', expected: EXPECTED.intake, timeoutMs: 120000, estMs: 9800 },
+  // Battle-Pfad: der echte Worker-Pfad. Die Suite startet eine blockierte
+  // Mission, laesst den team_meeting-Job durch runJob/pump laufen und prueft,
+  // dass executeTeamMeetingJob das Battle persistiert. Gate, weil der Pfad
+  // nicht nur in einem npm-Skript leben darf.
+  { key: 'battlePath', script: 'battle-path.mjs', expected: EXPECTED.battlePath, timeoutMs: 60000, estMs: 0, gate: true },
+  // Agnes-Politik: Non-Flash-IDs werden an Katalog, Pool und Pin abgelehnt;
+  // der Test braucht keine echten Modelle und keinen Key.
+  { key: 'agnesFlash', script: 'agnes-flash.mjs', expected: EXPECTED.agnesFlash, timeoutMs: 60000, estMs: 80, gate: true },
   // P4: persistente XP aus terminalen Ergebnissen, Belegketten und Mission-Stufen.
   // P4: persistente XP, Skill-Pool, Outjob-Anwendung, Telemetrie-Fixtures.
   //     07.12.2026 nachgemessen: 2962 ms, 27/27 stabil. Seit 08.12.2026
@@ -262,6 +296,17 @@ export const NATIVE_SUITES = [
   // Fusion-Vorfilter, Sanitizer und Outjob-Parser. Kein Daemon, kein LLM.
   //     07.12.2026 nachgemessen: 136 ms. Der Live-Outjob-Pfad bleibt draussen.
   { key: 'skills', script: 'skills.mjs', expected: EXPECTED.skills, timeoutMs: 60000, estMs: 136 },
+  // P7: Autonomie in drei Stufen. Default 1 = manuell; Stufe 2 startet den
+  // vorhandenen `skill_outjob`, Stufe 3 erlaubt zusaetzlich Fusion. Kein neuer
+  // Job-Kind, derselbe Sanitizer, Release bleibt manuell.
+  { key: 'autonomy', script: 'autonomy.mjs', expected: EXPECTED.autonomy, timeoutMs: 60000, estMs: 1500, gate: true },
+  // P8-B1: LoopContext + pure decideStep. Reine Tabelle, kein Daemon; der
+  // Delegationstest (`npm run test:delegation`) faehrt den echten Wake-Pfad.
+  { key: 'loopDecide', script: 'loop-decide.mjs', expected: EXPECTED.loopDecide, timeoutMs: 60000, estMs: 50, gate: true },
+  // P0: Der Charakterisierungstest ist kein loser `node`-Aufruf mehr. Er pinnt
+  // Zustandsautomat, CAS, Wake, Eskalation, Dispatch-Guards und Missionsstufen
+  // auf einer echten Temp-DB; kein Netz, kein LLM.
+  { key: 'loopChar', script: 'loop-characterization.mjs', expected: EXPECTED.loopChar, timeoutMs: 60000, estMs: 100, gate: true },
   // LLM-Kontextbudget: Prompt-Groesse in UTF-8-Bytes statt UTF-16-Laenge,
   // frische Messung vor jeder Routing-Entscheidung, Tool-Ergebnis waechst den
   // Prompt. Kein Netz, kein Provider.

@@ -1,7 +1,7 @@
-// Eskalationen persistieren: ein offener Fall pro Mission und Ursache.
+// Eskalationen persistieren: ein offener Fall pro Mission oder Job und Ursache.
 //
 // Die Tabelle `escalations` existierte seit dem Schema-Freeze, hatte aber
-// keinen Schreiber — die Akte zeigte immer `null`. Hier ist der einzige
+// keinen Schreiber — die Akte zeigte immer `null`. `escalate` ist der einzige
 // Schreibpfad; er validiert ueber `domain/escalation.mjs`, damit kein Fall
 // ohne Owner oder naechste Aktion entsteht.
 import { all, get, run, tx } from './db.mjs'
@@ -35,6 +35,15 @@ export function openEscalationFor(missionId, cause) {
   ))
 }
 
+export function openEscalationForJob(jobId, cause) {
+  return rowToEscalation(get(
+    `SELECT * FROM escalations WHERE job_id = ? AND cause = ? AND state = 'open'
+     ORDER BY created_at DESC LIMIT 1`,
+    jobId,
+    cause,
+  ))
+}
+
 export function getEscalation(id) {
   return rowToEscalation(get('SELECT * FROM escalations WHERE id = ?', id))
 }
@@ -47,11 +56,12 @@ export function listEscalations({ state = 'open', limit = 50 } = {}) {
   return rows.map(rowToEscalation)
 }
 
-// `raiseEscalation` ist idempotent: derselbe offene Fall (Mission + Ursache)
-// wird zurueckgegeben, statt einen zweiten zu erzeugen. `created` sagt dem
+// `escalate` ist der einzige Schreiber. Idempotent ist derselbe offene Fall
+// (Mission + Ursache, sonst Job + Ursache); die Identitaet wird hier entschieden,
+// nicht in jedem Aufrufer mit einer zweiten SELECT-Abfrage. `created` sagt dem
 // Aufrufer, ob er den Board-Eintrag schreiben darf — sonst entstuende bei
 // jedem erneuten Block ein zweiter Thread.
-export function raiseEscalation({
+export function escalate({
   missionId = null,
   jobId = null,
   cause,
@@ -59,9 +69,12 @@ export function raiseEscalation({
   severity = 'normal',
   owner = DEFAULT_OWNER,
   nextAction,
+  next_action,
   at = nowIso(),
 } = {}) {
-  const problem = escalationProblem({ cause, evidence, owner, nextAction, severity })
+  // Snake_case ist der gespeicherte Vertrag, camelCase bleibt Eingabe-Alias.
+  const action = next_action ?? nextAction
+  const problem = escalationProblem({ cause, evidence, owner, nextAction: action, severity })
   if (problem) {
     throw Object.assign(new Error(`escalation: ${problem} fehlt`), {
       code: 'escalation_invalid',
@@ -69,10 +82,12 @@ export function raiseEscalation({
     })
   }
   const key = cause
-  if (missionId) {
-    const existing = openEscalationFor(missionId, key)
-    if (existing) return { escalation: existing, created: false }
-  }
+  const existing = missionId
+    ? openEscalationFor(missionId, key)
+    : jobId
+      ? openEscalationForJob(jobId, key)
+      : null
+  if (existing) return { escalation: existing, created: false }
   const id = newId('esc')
   const cleanSeverity = escalationSeverity(severity)
   tx(() => {
@@ -86,7 +101,7 @@ export function raiseEscalation({
       String(evidence || '').slice(0, 2000),
       cleanSeverity,
       String(owner).trim(),
-      String(nextAction).trim(),
+      String(action).trim(),
       at,
     )
     // Ein Fall ist ein Zustand, das Event ist die Zustellung an den Rest des

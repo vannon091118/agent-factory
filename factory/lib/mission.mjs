@@ -14,11 +14,20 @@
 //   mission/advance.mjs   Heartbeat, Neuplanung, Release-Intents
 //   mission/lock.mjs      das gemeinsame Lock-Singleton
 import { get, run, tx } from './db.mjs'
-import { nowIso, newId } from './store.mjs'
+import { config, nowIso, newId } from './store.mjs'
 import { assertSessionActive } from './session-repo.mjs'
 import { trace } from './trace.mjs'
 import { armSessionRelease } from './release-service.mjs'
 import { isTerminalState } from './domain/hierarchy.mjs'
+import { badRequest } from './domain/errors.mjs'
+import { assertCatalogApproved } from './intake/question-catalog.mjs'
+import {
+  approveBattle, enqueueTeamMeeting, planBattlePins, releaseBattleJobs, reopenBattle, vetoBattle,
+} from './mission/battle.mjs'
+import { getBattle, saveBattle } from './mission/battle-store.mjs'
+import {
+  claimCatalogStart, loadCatalog, markCatalogMission, releaseCatalogClaim,
+} from './intake/catalog-store.mjs'
 import { MISSION_STAGES } from './mission/stages.mjs'
 import { getMission, reportStage } from './mission/report.mjs'
 import { enqueueStage } from './mission/schedule.mjs'
@@ -123,7 +132,21 @@ async function updateMissionScopeInner(id, input = {}) {
 
 // Neue Mission: Planen, nicht selbst implementieren. Der erste Job gehört dem
 // persistenten Orchestrator; die weiteren Stufen startet der Heartbeat.
-export async function startMission({ goal, sessionId } = {}) {
+// Die Abnahme steht im freigegebenen Katalog als Pflichtfrage. Sie ist damit
+// kein Prosa-Fallback, sondern die Entscheidung des Nutzers. Ohne sie darf ein
+// Battle nicht starten; der Job wuerde sonst ohne pruefbares Kriterium laufen.
+export function acceptanceFromCatalog(catalog) {
+  const question = (catalog?.questions || []).find((entry) => entry?.key === 'acceptance')
+  const ids = Array.isArray(question?.answer) ? question.answer : []
+  const labels = ids
+    .map((id) => question.options?.find((option) => option.id === id)?.label)
+    .filter(Boolean)
+  return labels.length ? `Abnahme: ${labels.join('; ')}.` : ''
+}
+
+export async function startMission({
+  goal, sessionId, catalog = null, battle = false, pins = null, missionId = null, acceptance = '', deps = {},
+} = {}) {
   const text = String(goal || '').trim()
   if (!text) throw Object.assign(new Error('Ziel fehlt'), { code: 'invalid_mission' })
   // 'archived' ist keine Arbeitsfreigabe. Der Guard sitzt vor dem Insert;
@@ -134,22 +157,44 @@ export async function startMission({ goal, sessionId } = {}) {
     archivedMessage: 'Session ist archiviert',
   })
   armSessionRelease(session.id)
+  if (battle) {
+    if (!catalog) throw badRequest('Battle braucht einen freigegebenen Fragenkatalog')
+    if (catalog.lane !== 'mission') throw badRequest('Battle braucht einen Missionskatalog')
+    assertCatalogApproved(catalog)
+  }
+  const missionAcceptance = String(acceptance || acceptanceFromCatalog(catalog) || '').trim().slice(0, 4000)
+  if (battle && !missionAcceptance) {
+    throw badRequest('Battle braucht eine Abnahme aus dem freigegebenen Katalog')
+  }
+  const pinPlan = battle
+    ? (pins ? { pins } : await (deps.planBattlePins || planBattlePins)({
+        catalog,
+        config: deps.config || config,
+        deps,
+      }))
+    : null
+  const battlePins = pinPlan?.pins || null
   const at = nowIso()
   const mission = {
-    id: newId('mission'),
+    // Der Katalogstart claimt die ID vor dem Insert. So kann ein zweiter
+    // Aufruf keine zweite Mission fuer denselben Katalog anlegen.
+    id: missionId || newId('mission'),
     session_id: session.id,
     goal: text.slice(0, 12000),
     // Der Scope ist ein eigenes, versioniertes Feld. Ein eingefrorener
     // Goal-String liess sich weder anzeigen noch umsteuern.
     scope: String(goal || text).slice(0, 8000),
-    acceptance: '',
+    acceptance: missionAcceptance,
     // Der Auftrag bestimmt die Form. Der Plan entscheidet weiterhin, welche
     // Stufen wirklich Arbeit haben; diese Marke macht die Proportionalitaet
     // sichtbar und geht in jeden Stufenprompt.
     work_shape: classifyMissionShape(text),
     revision: 1,
-    state: 'running',
-    stage: MISSION_STAGES[0].id,
+    // Ein Battle ist ein Vorlauf, keine Stufe der Sieben-Stufen-Folge. Die
+    // Mission wartet blockiert; `advanceMissions` fasst sie deshalb nicht an,
+    // bis die Nutzer-Freigabe den Plan-Job einordnet.
+    state: battle ? 'blocked' : 'running',
+    stage: battle ? 'team-meeting' : MISSION_STAGES[0].id,
     stage_index: 0,
     created_at: at,
     updated_at: at,
@@ -163,7 +208,58 @@ export async function startMission({ goal, sessionId } = {}) {
       run(`INSERT INTO mission_stages(mission_id, stage, state, updated_at) VALUES (?, ?, 'pending', ?)`,
         mission.id, stage.id, at)
     }
+    if (battle) {
+      run(`INSERT INTO mission_stages(mission_id, stage, state, updated_at) VALUES (?, 'team-meeting', 'starting', ?)`,
+        mission.id, at)
+    }
   })
+  if (battle) {
+    try {
+      // Vor dem Enqueue auf running: der Pump kann den Job sofort starten und
+      // ihn noch vor dem Rueckweg scheitern lassen. Ein spaeteres "running"
+      // wuerde den failed-Marker ueberschreiben — der Zombie: Job failed,
+      // Stage running.
+      run(
+        `UPDATE mission_stages SET state = 'running', updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'starting'`,
+        nowIso(), mission.id,
+      )
+      const job = await (deps.enqueueTeamMeeting || enqueueTeamMeeting)({
+        catalog,
+        pins: battlePins,
+        missionId: mission.id,
+        revision: 1,
+        sessionId: session.id,
+        workspace: session.workspace || '',
+        parentId: null,
+        acceptance: mission.acceptance || missionAcceptance,
+        config: deps.config || config,
+        deps,
+      })
+      if (!job) throw new Error('Team-Meeting wurde nicht eingeordnet')
+      const linked = run(
+        `UPDATE mission_stages SET job_id = ?, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'running'`,
+        job.id, nowIso(), mission.id,
+      )
+      if (linked.changes) {
+        await reportStage(mission.id, 'team-meeting', `Team-Meeting ${job.id} eingeordnet; fuenf Modelle gepinnt.`, 'runtime', job.id)
+      }
+      return { mission: getMission(mission.id), job }
+    } catch (error) {
+      const failedAt = nowIso()
+      const textError = String(error?.message || error).slice(0, 500)
+      run(`UPDATE missions SET state = 'blocked', stage = 'team-meeting', updated_at = ? WHERE id = ?`, failedAt, mission.id)
+      run(
+        `UPDATE mission_stages SET state = 'failed', error = ?, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting'`,
+        textError, failedAt, mission.id,
+      )
+      await reportStage(mission.id, 'team-meeting', `Start fehlgeschlagen: ${textError}`, 'runtime', null)
+      // Der Katalog soll auch einen fehlgeschlagenen Start verfolgen koennen.
+      // Sonst legt ein Retry eine zweite Mission fuer denselben Katalog an.
+      error.missionId = mission.id
+      error.catalogId = catalog?.id || null
+      throw error
+    }
+  }
   try {
     return await enqueueStage(mission, MISSION_STAGES[0].id)
   } catch (error) {
@@ -174,6 +270,245 @@ export async function startMission({ goal, sessionId } = {}) {
     await blockMission(fresh, MISSION_STAGES[0].id, `Start fehlgeschlagen: ${error.message}`)
     throw error
   }
+}
+
+// Der freigegebene Katalog ist der Startpunkt des Battle-Pfads. Die Mission
+// entsteht erst hier, nicht beim Intake; ein Entwurf kann deshalb keinen Job
+// ausloesen. Derselbe Katalog startet hoechstens eine Mission.
+export async function startMissionFromCatalog(catalogId, { deps = {} } = {}) {
+  return withMissionLock(() => startMissionFromCatalogInner(catalogId, { deps }))
+}
+
+async function startMissionFromCatalogInner(catalogId, { deps }) {
+  const stored = loadCatalog(catalogId)
+  if (!stored) throw Object.assign(new Error('Fragenkatalog unbekannt'), { code: 'not_found', feld: 'catalogId' })
+  const existingFor = (missionId) => {
+    const mission = getMission(missionId)
+    if (!mission) return null
+    const job = get(
+      "SELECT * FROM jobs WHERE mission_id = ? AND job_kind = 'team_meeting' ORDER BY created_at DESC LIMIT 1",
+      missionId,
+    ) || null
+    return { mission, job, catalog: stored.catalog, existing: true }
+  }
+  const begin = async (missionId) => {
+    let started
+    try {
+      started = await startMission({
+        goal: stored.goal,
+        sessionId: stored.sessionId,
+        catalog: stored.catalog,
+        battle: true,
+        missionId,
+        acceptance: acceptanceFromCatalog(stored.catalog),
+        deps,
+      })
+    } catch (error) {
+      if (error.missionId) markCatalogMission(catalogId, error.missionId)
+      else releaseCatalogClaim(catalogId, missionId)
+      throw error
+    }
+    markCatalogMission(catalogId, started.mission.id)
+    return { ...started, catalog: stored.catalog }
+  }
+  if (stored.missionId) {
+    const existing = existingFor(stored.missionId)
+    if (existing) return existing
+    // Ein Claim ohne Mission ist ein abgebrochener Start, kein Freibrief fuer
+    // eine zweite Mission. Dieselbe ID wird weiterverwendet; der Insert ist
+    // damit idempotent gegen den abgebrochenen Versuch.
+    return begin(stored.missionId)
+  }
+  if (stored.catalog.lane !== 'mission') throw badRequest('Nur ein Missionskatalog kann starten')
+  assertCatalogApproved(stored.catalog)
+  const missionId = newId('mission')
+  const claim = claimCatalogStart(catalogId, missionId)
+  if (!claim.claimed) {
+    const current = claim.stored || loadCatalog(catalogId)
+    if (current?.missionId) {
+      const existing = existingFor(current.missionId)
+      if (existing) return existing
+    }
+    throw Object.assign(new Error('Katalogstart laeuft bereits'), { code: 'conflict' })
+  }
+  return begin(missionId)
+}
+
+// Freigabe eines gespeicherten Battles. Erst `releaseBattleJobs` darf den
+// Plan-Job einordnen; ein Veto oder eine fehlende Freigabe ruft die Queue nie.
+export async function approveBattleForMission(battleId, options = {}, deps = {}) {
+  return withMissionLock(() => approveBattleForMissionInner(battleId, options, deps))
+}
+
+async function approveBattleForMissionInner(battleId, options, deps) {
+  const stored = getBattle(battleId)
+  if (!stored) throw Object.assign(new Error('Battle unbekannt'), { code: 'not_found', feld: 'battleId' })
+  if (!stored.missionId) throw badRequest('Battle hat keine Mission')
+  const approved = approveBattle(stored, options)
+  saveBattle(approved)
+  const mission = get('SELECT * FROM missions WHERE id = ?', approved.missionId)
+  if (!mission) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found', feld: 'missionId' })
+  const plan = get("SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = 'plan'", approved.missionId)
+  if (plan?.job_id) {
+    return {
+      battle: approved,
+      mission: getMission(approved.missionId),
+      job: get('SELECT * FROM jobs WHERE id = ?', plan.job_id) || null,
+      existing: true,
+    }
+  }
+  if (mission.state !== 'blocked' || mission.stage !== 'team-meeting') {
+    return { battle: approved, mission: getMission(approved.missionId), job: null }
+  }
+  const result = await releaseBattleJobs(approved, async () => {
+    const started = await (deps.enqueueStage || enqueueStage)(mission, 'plan')
+    run(
+      "UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting'",
+      nowIso(), approved.missionId,
+    )
+    return { battle: approved, ...started }
+  })
+  await trace('battle.approved', {
+    battleId,
+    missionId: approved.missionId,
+    jobId: result?.job?.id || null,
+  })
+  // Die Stage wurde nach `enqueueStage` auf complete gesetzt. Der von dort
+  // zurueckgegebene Mission-Snapshot ist davor entstanden; die Antwort muss
+  // den tatsaechlichen DB-Stand tragen, nicht den alten `awaiting_approval`.
+  return { ...result, mission: getMission(approved.missionId) }
+}
+
+// Ein Veto bleibt ein Veto: kein Plan-Job, keine stille Freigabe. Die Mission
+// bleibt blockiert, bis der Nutzer sie neu oeffnet und erneut entscheidet.
+export async function vetoBattleForMission(battleId, options = {}) {
+  return withMissionLock(() => vetoBattleForMissionInner(battleId, options))
+}
+
+async function vetoBattleForMissionInner(battleId, options) {
+  const stored = getBattle(battleId)
+  if (!stored) throw Object.assign(new Error('Battle unbekannt'), { code: 'not_found', feld: 'battleId' })
+  if (stored.missionId) {
+    const mission = get('SELECT state, stage FROM missions WHERE id = ?', stored.missionId)
+    const plan = get("SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = 'plan'", stored.missionId)
+    if (plan?.job_id || mission?.state !== 'blocked' || mission?.stage !== 'team-meeting') {
+      throw badRequest('Battle ist bereits freigegeben; Veto ist zu spaet')
+    }
+  }
+  const vetoed = vetoBattle(stored, options)
+  saveBattle(vetoed)
+  if (vetoed.missionId) {
+    const at = nowIso()
+    run(
+      "UPDATE missions SET state = 'blocked', stage = 'team-meeting', stage_index = 0, updated_at = ? WHERE id = ?",
+      at, vetoed.missionId,
+    )
+    run(
+      "UPDATE mission_stages SET state = 'vetoed', updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting'",
+      at, vetoed.missionId,
+    )
+    await reportStage(vetoed.missionId, 'team-meeting', `Nutzer-Veto: ${options.note || 'ohne Notiz'}`, 'user', null)
+  }
+  return { battle: vetoed, mission: vetoed.missionId ? getMission(vetoed.missionId) : null }
+}
+
+// Eine Entscheidung zuruecknehmen: der Job bleibt zu, die Mission wartet.
+export async function reopenBattleForMission(battleId) {
+  return withMissionLock(() => reopenBattleForMissionInner(battleId))
+}
+
+async function reopenBattleForMissionInner(battleId) {
+  const stored = getBattle(battleId)
+  if (!stored) throw Object.assign(new Error('Battle unbekannt'), { code: 'not_found', feld: 'battleId' })
+  if (stored.missionId) {
+    const mission = get('SELECT state, stage FROM missions WHERE id = ?', stored.missionId)
+    const plan = get("SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = 'plan'", stored.missionId)
+    if (plan?.job_id || mission?.state !== 'blocked' || mission?.stage !== 'team-meeting') {
+      throw badRequest('Battle ist bereits freigegeben; Wiedereroeffnen ist zu spaet')
+    }
+  }
+  const reopened = reopenBattle(stored)
+  saveBattle(reopened)
+  if (reopened.missionId) {
+    const at = nowIso()
+    run(
+      "UPDATE missions SET state = 'blocked', stage = 'team-meeting', stage_index = 0, updated_at = ? WHERE id = ?",
+      at, reopened.missionId,
+    )
+    run(
+      "UPDATE mission_stages SET state = 'awaiting_approval', updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting'",
+      at, reopened.missionId,
+    )
+    await reportStage(reopened.missionId, 'team-meeting', 'Battle wieder geoeffnet; wartet auf Nutzer-Freigabe.', 'user', null)
+  }
+  return { battle: reopened, mission: reopened.missionId ? getMission(reopened.missionId) : null }
+}
+
+// Ein fehlgeschlagenes Team-Meeting ist kein Endzustand. Der Kontext des
+// letzten Jobs traegt Katalog und Pins; ein neuer Job laeuft durch denselben
+// Worker-Pfad. Die Mission bleibt blockiert, bis das Battle freigegeben ist.
+export async function retryTeamMeeting(missionId, { deps = {} } = {}) {
+  return withMissionLock(() => retryTeamMeetingInner(missionId, deps))
+}
+
+async function retryTeamMeetingInner(missionId, deps) {
+  const mission = get('SELECT * FROM missions WHERE id = ?', missionId)
+  if (!mission) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found', feld: 'missionId' })
+  if (mission.state !== 'blocked' || mission.stage !== 'team-meeting') {
+    throw badRequest('Mission wartet nicht auf ein Team-Meeting')
+  }
+  const stage = get(
+    "SELECT * FROM mission_stages WHERE mission_id = ? AND stage = 'team-meeting'",
+    missionId,
+  )
+  if (!stage || stage.state !== 'failed') throw badRequest('Kein fehlgeschlagenes Team-Meeting')
+  const failed = get(
+    "SELECT * FROM jobs WHERE mission_id = ? AND job_kind = 'team_meeting' ORDER BY created_at DESC LIMIT 1",
+    missionId,
+  )
+  if (!failed) throw badRequest('Kein Team-Meeting-Job zum Wiederholen')
+  let payload = null
+  try {
+    payload = JSON.parse(String(failed.context || '{}'))?.battle || null
+  } catch {
+    throw badRequest('Kontext des fehlgeschlagenen Team-Meetings ist kein JSON')
+  }
+  if (!payload?.catalog || !Array.isArray(payload.pins)) {
+    throw badRequest('Kontext ohne Katalog oder Pins')
+  }
+  run(
+    "UPDATE mission_stages SET state = 'running', error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'failed'",
+    nowIso(), missionId,
+  )
+  let job = null
+  try {
+    job = await (deps.enqueueTeamMeeting || enqueueTeamMeeting)({
+      catalog: payload.catalog,
+      pins: payload.pins,
+      missionId,
+      revision: Number(mission.revision) || 1,
+      sessionId: mission.session_id,
+      workspace: '',
+      parentId: null,
+      acceptance: mission.acceptance || acceptanceFromCatalog(payload.catalog),
+      config: deps.config || config,
+      deps,
+    })
+  } catch (error) {
+    run(
+      "UPDATE mission_stages SET state = 'failed', error = ?, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'running'",
+      String(error?.message || error).slice(0, 500), nowIso(), missionId,
+    )
+    throw error
+  }
+  const linked = run(
+    "UPDATE mission_stages SET job_id = ?, error = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'running'",
+    job.id, nowIso(), missionId,
+  )
+  if (linked.changes) {
+    await reportStage(missionId, 'team-meeting', `Team-Meeting ${job.id} erneut eingeordnet.`, 'runtime', job.id)
+  }
+  return { mission: getMission(missionId), job }
 }
 
 // Ein blockierter Lauf ist kein Endzustand. Resume reiht dieselbe Stufe mit

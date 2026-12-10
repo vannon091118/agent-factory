@@ -4,6 +4,7 @@
 // Routing-Gewicht. Kein Netz, keine Provider-Keys in diesem Modul.
 import { all, get, run, tx } from './db.mjs'
 import { newId, nowIso } from './store.mjs'
+import { assertAgnesModel, isAgnesFlashModel } from './model-policy.mjs'
 
 export const DEFAULT_WEIGHT = 1
 export const MAX_WEIGHT = 10
@@ -89,7 +90,7 @@ function modelFromPayload(entry) {
  * Normalisiert eine echte /models-Antwort. Akzeptiert `data`, `models` oder
  * eine nackte Liste; unbekannte Felder werden ignoriert, nicht erfunden.
  */
-export function parseModelPayload(payload) {
+export function parseModelPayload(payload, { providerId = '' } = {}) {
   const list = Array.isArray(payload?.data)
     ? payload.data
     : Array.isArray(payload?.models)
@@ -100,6 +101,8 @@ export function parseModelPayload(payload) {
   const out = new Map()
   for (const entry of list) {
     const model = modelFromPayload(entry)
+    // Der Provider entscheidet schon beim Einsammeln, nicht erst im Pool.
+    if (model && providerId === 'agnes' && !isAgnesFlashModel(model.model)) continue
     if (model) out.set(model.model, model)
   }
   return [...out.values()]
@@ -142,6 +145,7 @@ export function catalogModel(providerId, modelId) {
 export function upsertCatalogModel(providerId, input = {}) {
   const model = String(input.model || input.id || '').trim()
   if (!ID_RE.test(model)) throw bad('Modell-ID ungueltig')
+  assertAgnesModel(providerId, model)
   const existing = catalogModel(providerId, model)
   const at = nowIso()
   let source = String(input.source || existing?.source || 'manual')
@@ -255,12 +259,20 @@ export function mergeFetchedModels(providerId, models, {
   let added = 0
   let updated = 0
   let stale = 0
+  let rejected = 0
   const seen = new Set()
   const templates = new Set(templateModels)
+  const agnes = providerId === 'agnes'
   tx(() => {
     for (const model of models || []) {
       const id = String(model?.model || model?.id || '').trim()
       if (!ID_RE.test(id)) continue
+      // Ein /models-Fetch darf keine Pro-/Non-Flash-Zeile in den Agnes-Katalog
+      // legen. Die Ablehnung ist sichtbar gezaehlt, nicht still verschluckt.
+      if (agnes && !isAgnesFlashModel(id)) {
+        rejected += 1
+        continue
+      }
       seen.add(id)
       const existing = catalogModel(providerId, id)
       if (existing) updated += 1
@@ -294,6 +306,16 @@ export function mergeFetchedModels(providerId, models, {
         now,
       )
     }
+    // Altbestand aus der Zeit vor der Regel: eine Non-Flash-Zeile kann auch
+    // ohne neuen Fetch nicht im Pool bleiben. Sie wird entfernt, nicht nur
+    // ausgeblendet.
+    if (agnes) {
+      for (const row of all("SELECT model FROM provider_models WHERE provider = 'agnes'")) {
+        if (!isAgnesFlashModel(row.model)) {
+          run('DELETE FROM provider_models WHERE provider = ? AND model = ?', providerId, row.model)
+        }
+      }
+    }
     if (markStale) {
       // /models ist die aktuelle Wahrheit des Providers. Ein Pool-Modell, das
       // nicht mehr gemeldet wird, bleibt sichtbar, wird aber deaktiviert statt
@@ -317,5 +339,5 @@ export function mergeFetchedModels(providerId, models, {
       providerId,
     )
   })
-  return { total: (models || []).length, added, updated, stale, markStale, at: now }
+  return { total: (models || []).length - rejected, added, updated, stale, rejected, markStale, at: now }
 }

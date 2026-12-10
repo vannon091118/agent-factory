@@ -1,5 +1,5 @@
-// Heartbeat des Managers: Keepalive, Wake und Warte-Timeout. Er bekommt seine
-// Ausgaenge explizit, damit manager.mjs nicht zurueckimportieren muss.
+// Heartbeat des Managers: Keepalive, Outbox-Zustellung und Warte-Timeout. Er
+// ist kein zweiter Wecker; der einzige Kind-End-Wake liegt in der Outbox.
 import { all, get, run } from '../db.mjs'
 import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
@@ -15,6 +15,13 @@ import {
   boardWakeText, delegationWaitTimeoutMs, drainBoardWakes, markManagerIdle, pendingBoardWake,
   recentManagerActivity, wakeParent,
 } from './manager.mjs'
+
+// Ein begrenzter Outbox-Lauf fuer Aufrufer, die den Weckruf nicht bis zum
+// naechsten Heartbeat liegen lassen wollen (Manager-Wait, Init-Recovery).
+export async function dispatchOutbox(ctx = {}) {
+  return dispatchPending({ limit: 200, ctx })
+}
+
 export async function managerHeartbeat(lead, hooks = {}) {
   // Die Archivfrist ist eine Lebenszyklus-Aufgabe, kein UI-Aufraeumen. Der
   // Heartbeat laeuft auch dann, wenn niemand die Session-Liste oeffnet.
@@ -22,7 +29,8 @@ export async function managerHeartbeat(lead, hooks = {}) {
   // Outbox zuerst: ein liegengelassenes job.end oder ein Neustart-Report wird
   // zugestellt, bevor der Tick den Zustand liest. Der Dispatcher ist bounded,
   // damit der Heartbeat nicht selbst zur Warteschlange wird.
-  await dispatchPending({ limit: 20, ctx: { messageJob: hooks.messageJob, enqueue: hooks.enqueue, lead } })
+  const wakeCounter = { count: 0 }
+  await dispatchPending({ limit: 20, ctx: { messageJob: hooks.messageJob, enqueue: hooks.enqueue, lead, wakeCounter } })
 
   const activity = recentManagerActivity()
   const waiting = all(
@@ -30,7 +38,7 @@ export async function managerHeartbeat(lead, hooks = {}) {
        JOIN job_waits w ON w.job_id = j.id
       WHERE j.state = 'waiting' ORDER BY j.created_at ASC`,
   )
-  let woken = 0
+  let woken = wakeCounter.count
   let timedOut = 0
   for (const job of waiting) {
     const active = activeChildren(job.id)
@@ -72,10 +80,6 @@ export async function managerHeartbeat(lead, hooks = {}) {
         markManagerIdle(agent, job.id, job.rounds)
       }
     }
-    // Der Wake haengt nicht am Event-Cursor: ein bereits konsumiertes
-    // job.end darf einen terminalen Kind-Baum nicht fuer immer schlafen
-    // lassen. Der Cursor dient der Anzeige, nicht der Korrektheit.
-    if (await wakeParent(job.id, 'heartbeat')) woken += 1
   }
 
   // Board-Wakes: ALLE adressierten Pings des Batches, nicht nur der erste.

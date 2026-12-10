@@ -10,7 +10,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { DATA_DIR, all, get, run, tx } from '../db.mjs'
 import { config, newId, nowIso } from '../store.mjs'
-import { raiseEscalation } from '../escalations.mjs'
+import { escalate } from '../escalations.mjs'
 import { trace } from '../trace.mjs'
 import { chooseRoute } from '../model-router.mjs'
 import { chat } from '../llm.mjs'
@@ -109,7 +109,7 @@ export async function modelReview(run) {
 function escalateBlocked(runRow) {
   for (const row of runRow.branches.filter((branch) => Number(branch.risk_level) >= 4)) {
     try {
-      raiseEscalation({
+      escalate({
         cause: `github.qa_blocked:${runRow.id}:${row.branch}`,
         evidence: JSON.stringify({
           runId: runRow.id, repo: runRow.plan?.fullName || runRow.repoId, branch: row.branch,
@@ -388,7 +388,7 @@ export async function startIntegrationRun(id, { token, fetchImpl, reviewFn = mod
       const result = await prepareBranch({ run: runRow, repo, branch: row, token, fetchImpl })
       if (result.state === 'needs_team') {
         try {
-          raiseEscalation({
+          escalate({
             cause: `github.qa_conflict:${runRow.id}:${name}`,
             evidence: JSON.stringify({ runId: runRow.id, repo: repo.full_name, branch: name, error: result.error }),
             severity: 'high',

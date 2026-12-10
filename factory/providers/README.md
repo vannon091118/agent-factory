@@ -105,10 +105,34 @@ Template-URL für genau diesen Provider; `FACTORY_BASE_URL` bleibt der globale O
 - `lmstudio` hat kein universelles Default-Modell: Der Server holt beim Aktivieren
   `${baseUrl}/models` und nimmt das erste geladene Modell. `ollama` macht das nur, wenn
   `defaultModel` bewusst leer bleibt.
-- `agnes` ist der Kontext-Fallback: `agnes-2.5-flash` hat 512K Kontext, beide Slots
-  (`AGNES_API_KEY`, `AGNES_API_KEY_2`) landen im selben Pool. Free/default-RPM ist
-  dynamisch und liegt laut oeffentlicher Referenz bei 30 public / ~20 effektiv; das
-  Template behauptet kein festes Unlimited-Limit.
+- **Agnes ist Flash-only.** Nur Modell-IDs im Muster
+  `agnes-<version>-flash` sind Katalog-, Pool- und Battle-Pin-faehig. Der
+  Katalog-Schreibpfad weist alles andere mit `bad_request` ab, der
+  `/models`-Fetch verwirft es vor dem Merge, der Provider-Load blendet Altzeilen aus,
+  `poolView()`/Routing ueberspringen sie, und `planBattlePins`/`validatePins`
+  erzeugen daraus nie einen Pin. `factory/lib/model-policy.mjs` ist die eine
+  Regel; `npm test` fuehrt die Gate-Suite `agnesFlash` mit 14 Checks.
+  `agnes-2.5-flash` hat 512K Kontext. Bis zu zehn Keys pro Provider laufen als
+  kommagetrennte Liste; fuenf passen in `AGNES_API_KEY`, `AGNES_API_KEY_2` ist
+  ein zweiter Slot fuer denselben Pool. Free/default-RPM ist dynamisch und liegt
+  laut oeffentlicher Referenz bei 30 public / ~20 effektiv; das Template
+  behauptet kein festes Unlimited-Limit.
+- **Agnes-Key offen:** Der vorhandene Key antwortet fuer `agnes-2.5-flash` und
+  `agnes-3.0-flash` live mit HTTP 401; `/models` antwortet auch auf ein
+  ungueltiges Token mit 200 und beweist keinen Key. Ein gueltiger Flash-Key als
+  Projekt-Secret `Agnes` fehlt. Das ist eine Secret-/Nutzer-Lücke, keine
+  Code-Aufgabe.
+- `openrouter` hat zwei Free-Template-Modelle: `nvidia/nemotron-3.5-lightning:free`
+  und `nvidia/nemotron-3.5-super-vl:free`. Beide sind Kandidaten, keine stille
+  Auswahl; geroutet wird nur ein Modell mit `pool: 1` und Gewicht > 0.
+- **Familie ist eine View.** `modelFamily()` leitet sie aus dem ersten Namensteil
+  der Modell-ID ab (z. B. `agnes-2.5-flash` und `agnes-2.0-flash` → `agnes`).
+  Sie steht in `providerStatus()` und `poolView()`, wird aber nie gespeichert,
+  gewichtet oder geroutet.
+- **Latenz ist eine bekannte Grenze.** `pickKey()` nutzt die gemessene
+  Key-Latenz als Tiebreaker nach dem RPM-Fenster. `rankCandidates()` hat keinen
+  Modell-Latenzterm; die Rangfolge kennt nur Qualitaet, Last, Tokens, Fehler und
+  Gewicht. Ein Latenzterm waere eine zweite, ungemessene Zahl.
 - `availability` ist `keyless`, `key`, `missing` oder `retired`; bei `keyless` sagt das
   Template nur, dass kein Key nötig ist, nicht dass der lokale Endpunkt gerade läuft.
 - `custom` ist der einzige Eintrag ohne sinnvolle Base-URL im Template: die URL kommt

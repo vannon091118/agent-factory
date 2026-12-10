@@ -78,7 +78,7 @@ try {
   )
   const wakeData = wakeEvent ? JSON.parse(wakeEvent.data) : {}
   ok('loop.heartbeat_wake', get('SELECT state FROM jobs WHERE id = ?', parentId)?.state === 'queued' && secondBeat.woken >= 1, `state=${get('SELECT state FROM jobs WHERE id = ?', parentId)?.state} woken=${secondBeat.woken}`)
-  ok('loop.wake_reason', wakeData.quelle === 'heartbeat' && wakeData.agentId === manager.id, JSON.stringify(wakeData))
+  ok('loop.wake_reason', wakeData.quelle === 'event.job.end' && wakeData.agentId === manager.id, JSON.stringify(wakeData))
   ok('loop.agent_awake', get('SELECT state FROM agent_status WHERE agent_id = ?', manager.id)?.state === 'working', get('SELECT summary FROM agent_status WHERE agent_id = ?', manager.id)?.summary)
   ok('loop.wait_row_kept', Boolean(get('SELECT 1 AS x FROM job_waits WHERE job_id = ?', parentId)), 'Resume-Kontext bleibt bis zum finalen Contract')
 
@@ -401,6 +401,10 @@ const stub = http.createServer(async (req, res) => {
           arguments: JSON.stringify({
             role: nextRole,
             task: marker,
+            // `acceptance` ist Pflicht; ohne sie lehnt dispatch_jobs ab und der
+            // Stub liefert einen Contract ohne Kind. Der Test will die Kette,
+            // nicht den Eingabefehler.
+            acceptance: 'Das Kind ist abgenommen, wenn es terminal ist.',
             context: nextRole === 'department-manager' && text.includes('LOOP-REPAIR')
               ? 'STUB-MODE=REPAIR-BAD; Elternrolle orchestrator.'
               : `Elternrolle ${role}; Delegationsloop.`,
@@ -704,7 +708,7 @@ try {
   ok('loop.restart_complete', restartDone.state === 'complete' && restartDone.exit === 0 && String(restartDone.result || '').includes('LOOP-RESTART-OK'), `${restartDone.state}/${restartDone.exit} ${restartDone.error || restartDone.contractError || restartDone.status}`)
   const restartTrace = await json(`${BASE}/api/trace?limit=1500`)
   const restartWake = (restartTrace.events || []).filter((event) => event.type === 'manager.wake' && event.jobId === restart.id).at(-1)
-  ok('loop.restart_wake', restartWake && restartWake.agentId === rootAgentId && ['child_end', 'heartbeat'].includes(restartWake.quelle), JSON.stringify(restartWake || null))
+  ok('loop.restart_wake', restartWake && restartWake.agentId === rootAgentId && ['event.job.end', 'event.manager.wait'].includes(restartWake.quelle), JSON.stringify(restartWake || null))
 
   // Nach dem Neustart laufen die Blocker erneut und halten wieder Worker. Erst
   // wenn sie terminal sind, hat der Deckel-Test die volle Kapazitaet; sonst

@@ -5,9 +5,10 @@ import http from 'node:http'
 import { EventEmitter } from 'node:events'
 import os from 'node:os'
 import path from 'node:path'
-import { spawn } from 'node:child_process'
+import { spawn, spawnSync } from 'node:child_process'
+import { writeFileSync } from 'node:fs'
 import { mkdir, rm } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { register } from 'node:module'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
@@ -33,6 +34,12 @@ const ok = (name, cond, detail = '') => {
 register(new URL('./ui-app-loader.mjs', import.meta.url))
 const { normalizeEventEnvelope, createEventsClient, EVENT_SCHEMA_VERSION: CLIENT_SCHEMA_VERSION } = await import('../ui/events-client.js')
 const { eventEnvelope, EVENT_SCHEMA_VERSION, trace, stream } = await import('../lib/trace.mjs')
+const { get } = await import('../lib/db.mjs')
+const { dispatchPending } = await import('../lib/events/dispatcher.mjs')
+const { dedupeKeyFor } = await import('../lib/events/emit.mjs')
+// Der echte Handler ist der Beweis: nicht ein Test-Handler, sondern der Pfad,
+// den der Daemon nach einem Neustart faehrt.
+await import('../lib/events/handlers.mjs')
 
 // Server und Client fuehren die Version getrennt (der Client kann das lib-Modul
 // im Browser nicht importieren). Auseinanderlaufen faellt hier auf.
@@ -445,6 +452,59 @@ ok('events.reconnect_ready_clears_gap',
   gapBeforeReady === 5000 && afterReady.truncated === null && afterReady.state === 'live',
   `vor ready=${gapBeforeReady}, nach ready=${afterReady.truncated}/${afterReady.state}`)
 truncClient.stop()
+
+// --- 3. Crash-Restart: Kind endet, Prozess stirbt, Outbox weckt einmal -----
+// Der Kindprozess schreibt Parent, Kind und `job.end` und beendet sich. Der
+// Testprozess hat die DB nie im selben Prozess geschrieben; er liest nur den
+// persistierten Stand. Das ist der Neustart, nicht ein zweiter Aufruf im
+// selben Speicher.
+const crashScript = path.join(os.tmpdir(), `wake-crash-child-${process.pid}.mjs`)
+const crashParent = 'wake-parent'
+const crashChild = 'wake-child'
+writeFileSync(crashScript, `
+import { run, closeDb } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'factory/lib/db.mjs')).href)}
+import { emitEvent } from ${JSON.stringify(pathToFileURL(path.join(ROOT, 'factory/lib/events/emit.mjs')).href)}
+const now = new Date().toISOString()
+run('INSERT INTO jobs(id, role, task, state, created_at, started_at) VALUES (?, ?, ?, ?, ?, ?)', '${crashParent}', 'department-manager', 'Crash-Parent', 'waiting', now, now)
+run('INSERT INTO jobs(id, role, task, state, created_at, started_at, finished_at, parent_id, exit) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', '${crashChild}', 'team-lead', 'Crash-Kind', 'complete', now, now, now, '${crashParent}', 0)
+emitEvent('job.end', { jobId: '${crashChild}', role: 'team-lead', status: 'complete', exit: 0 })
+closeDb()
+`)
+const crash = spawnSync(process.execPath, [crashScript], {
+  cwd: ROOT,
+  env: { ...process.env, FACTORY_DB: UNIT_DB },
+  encoding: 'utf8',
+})
+const wakeCount = () => Number(get(
+  `SELECT COUNT(*) AS n FROM events WHERE type = 'manager.wake' AND json_extract(data, '$.jobId') = ?`,
+  crashParent,
+)?.n || 0)
+const before = get('SELECT state FROM jobs WHERE id = ?', crashParent)?.state
+const firstEvent = get(
+  `SELECT seq, dedupe_key, status FROM events
+    WHERE type = 'job.end' AND json_extract(data, '$.jobId') = ? ORDER BY seq ASC LIMIT 1`,
+  crashChild,
+)
+await dispatchPending({ limit: 50 })
+const firstAfter = get('SELECT status FROM events WHERE seq = ?', firstEvent.seq)
+const after = get('SELECT state FROM jobs WHERE id = ?', crashParent)?.state
+ok('events.crash_restart_wakes_once',
+  crash.status === 0 && before === 'waiting' && after === 'queued' && wakeCount() === 1,
+  `${crash.status} ${before}->${after} wakes=${wakeCount()} ${String(crash.stderr || '').slice(0, 80)}`)
+await dispatchPending({ limit: 50 })
+ok('events.crash_second_dispatch_no_wake', wakeCount() === 1 && get('SELECT state FROM jobs WHERE id = ?', crashParent)?.state === 'queued',
+  `wakes=${wakeCount()}`)
+// Ein Replay schreibt dieselbe fachliche Identitaet. Der Dispatcher schliesst
+// die zweite Zeile als Duplikat; der Handler wird nicht erneut aufgerufen.
+const replay = await trace('job.end', { jobId: crashChild, role: 'team-lead', status: 'complete', exit: 0 })
+const replayRow = get('SELECT seq, status FROM events WHERE type = ? AND seq = ?', 'job.end', replay.id)
+await dispatchPending({ limit: 50 })
+const replayAfter = get('SELECT status FROM events WHERE seq = ?', replayRow.seq)
+ok('events.crash_dedupe_blocks_second_wake',
+  firstAfter?.status === 'done' && replayRow?.status === 'new' && replayAfter?.status === 'ignored' && wakeCount() === 1 &&
+  firstEvent?.dedupe_key === dedupeKeyFor('job.end', { jobId: crashChild, role: 'team-lead', status: 'complete', exit: 0 }),
+  `first=${firstAfter?.status}/${firstEvent?.dedupe_key || '-'} replay=${replayAfter?.status || '-'} wakes=${wakeCount()}`)
+await rm(crashScript, { force: true }).catch(() => {})
 
 for (const suffix of ['', '-wal', '-shm']) {
   await rm(`${UNIT_DB}${suffix}`, { force: true }).catch(() => {})

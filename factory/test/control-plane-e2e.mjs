@@ -28,7 +28,7 @@ try {
   const { messageJob } = await import('../lib/orchestrator/api.mjs')
   const { transition } = await import('../lib/domain/transitions.mjs')
   const { reconcile } = await import('../lib/orchestrator/recovery.mjs')
-  const { raiseEscalation } = await import('../lib/escalations.mjs')
+  const { escalate } = await import('../lib/escalations.mjs')
 
   const session = createSession({ name: 'Control-Plane-E2E', project: 'factory' })
 
@@ -83,7 +83,7 @@ try {
     `A=${get('SELECT state FROM jobs WHERE id = ?', 'branch-a')?.state} B=${get('SELECT state FROM jobs WHERE id = ?', 'branch-b')?.state}`)
 
   // 4. Eskalation: Ursache, Evidenz, Owner, naechste Aktion — persistiert.
-  const escalation = raiseEscalation({
+  const escalation = escalate({
     missionId,
     jobId: 'branch-a',
     cause: 'control_plane_e2e:blocked',

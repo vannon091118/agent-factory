@@ -1006,9 +1006,12 @@ gibt er normale XP. Standardmäßig ist die automatische Auslösung **aus**:
 ein fertiger Agentenauftrag kann bewusst über **„Skill aus letzter Arbeit
 veredeln“** im Agenten-Drawer an die Skill-Schmiede geschickt werden.
 
-Optional kann die automatische Erzeugung pro erfolgreichem Auftrag global mit
-`FACTORY_SKILL_OUTJOB=1` oder pro Session mit `skillOutjob: true` aktiviert
-werden. Die manuelle Route lautet
+Die Automatisierung hat drei Stufen (`autonomy` in `factory/config.json`,
+Default 1): Stufe 1 ist manuell, Stufe 2 startet den vorhandenen Outjob nach
+einem sauberen Auftrag, Stufe 3 erlaubt darin zusätzlich Fusion. Alle Stufen
+nutzen denselben Outjob und denselben Sanitizer; das Release bleibt manuell.
+Ein explizites `FACTORY_SKILL_OUTJOB=1` oder ein Session-Flag `skillOutjob: true`
+überschreibt die Stufe. Die manuelle Route lautet
 `POST /api/jobs/:jobId/skill-outjob`; sie akzeptiert `{"force":true}`, um
 einen bereits abgeschlossenen Skill-Outjob bewusst erneut anzustoßen. Eine
 laufende oder bereits erledigte Outjob-Anfrage wird ohne `force` nicht

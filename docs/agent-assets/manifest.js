@@ -28,6 +28,10 @@ export const AGENT_ASSETS = Object.freeze({
       accent: '#6ef7c8',
       // Was auf der Buehne unter dem Bild steht. Kein Rollen-Alias, nur Text.
       plate: 'orchestrierung',
+      // P9: Avatar-Asset, keine Runtime-Rolle. Nur diese Figur hat einen
+      // Zustandsbranch; der Zustand kommt aus AGENT_STATES, nicht aus einem
+      // zweiten Enum.
+      avatar: Object.freeze({ role: 'orchestrator', stateMachine: true }),
     }),
     Object.freeze({
       id: 'vannon',
@@ -177,6 +181,23 @@ export function agentById(id) {
 
 export function stateSrc(agentId, stateId) {
   return `states/${agentId}-${stateId}.png`
+}
+
+// Der Avatar liest die bereits ausgelieferten Zustands-Freisteller aus
+// factory/ui. `stateSrc` bleibt der Pfad des Asset-Labors; diese Funktion ist
+// die schmale Bruecke fuer genau eine Figur. Unbekannte Agenten bekommen
+// `null`, damit der Aufrufer auf das Portraet zurueckfaellt.
+export const AVATAR_AGENT_ID = 'shinon'
+
+export function avatarStateSrc(agentId, stateId) {
+  if (String(agentId || '') !== AVATAR_AGENT_ID) return null
+  const known = AGENT_STATES.some((state) => state.id === stateId)
+  const id = known ? String(stateId) : 'idle'
+  return `/ui/state-${AVATAR_AGENT_ID}-${id}-cut.png`
+}
+
+export function avatarFallbackSrc(agentId = AVATAR_AGENT_ID) {
+  return `/ui/agent-${String(agentId || AVATAR_AGENT_ID)}.png`
 }
 
 export function sheetSrc(agentId, kind) {

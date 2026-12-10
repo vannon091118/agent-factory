@@ -4,7 +4,9 @@
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { AGENT_ASSETS } from '../../docs/agent-assets/manifest.js'
+import {
+  AGENT_ASSETS, AVATAR_AGENT_ID, avatarFallbackSrc, avatarStateSrc,
+} from '../../docs/agent-assets/manifest.js'
 
 const UI_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'ui')
 // cast.js ist ein Browser-Modul ohne Imports; als data-URL geladen, egal ob das
@@ -16,6 +18,8 @@ const {
   CORE,
   CAST,
   assignPortraits,
+  avatarPersonaFor,
+  AVATAR_PERSONAS,
   portraitById,
   portraitSrc,
   nameFor,
@@ -96,6 +100,40 @@ ok('perspective_manifest', manifestPerspective === jenovaPerspective
 const reportSource = readFileSync(path.join(UI_DIR, 'job-report.js'), 'utf8')
 ok('perspective_job_report', reportSource.includes(`perspective: '${jenovaPerspective}'`)
   ? [] : ['job-report.js nennt eine andere Perspektive'], 'Bericht nennt dieselbe Perspektive')
+
+// 9b. P9: Eine Figur, ein Name in Identitaet, Cast, Manifest und Avatar.
+// Der Avatar liest den Namen aus dem Manifest und die Rolle aus cast.js; die
+// Zeichenkette steht deshalb nicht ein viertes Mal im JSX.
+const shinonAvatar = avatarPersonaFor('orchestrator')
+const shinonManifest = AGENT_ASSETS.agents.find((entry) => entry.id === AVATAR_AGENT_ID)
+const identitySource = readFileSync(
+  path.resolve(UI_DIR, '..', 'lib', 'identities.mjs'), 'utf8',
+)
+const identityName = identitySource.match(/id: 'shinon',[\s\S]{0,80}?name: '([^']+)'/)?.[1] || null
+const avatarSource = readFileSync(path.join(UI_DIR, '..', 'web', 'Avatar.jsx'), 'utf8')
+const names = [shinonAvatar?.name, shinonManifest?.name, identityName]
+ok('avatar_name_sources',
+  names.every((name) => name === 'Shinon') && avatarSource.includes('Shinon')
+    ? [] : [names.map((name) => String(name)).join('/')],
+  'Identitaet, Cast, Manifest und Avatar nennen Shinon')
+ok('avatar_one_figure',
+  AVATAR_PERSONAS && new Set(Object.values(AVATAR_PERSONAS).map((entry) => entry.id)).size === 1 &&
+  shinonManifest?.avatar?.stateMachine === true
+    ? [] : ['mehr als eine Avatar-Figur oder State-Machine fehlt'])
+ok('avatar_state_mapping',
+  avatarStateSrc('shinon', 'active') === '/ui/state-shinon-active-cut.png' &&
+  avatarStateSrc('shinon', 'quatsch') === '/ui/state-shinon-idle-cut.png' &&
+  avatarStateSrc('vannon', 'idle') === null
+    ? [] : ['Zustands-Mapping liefert den falschen Pfad'])
+ok('avatar_assets_present',
+  existsSync(path.join(UI_DIR, 'state-shinon-active-cut.png')) &&
+  existsSync(path.join(UI_DIR, 'agent-shinon.png')) &&
+  avatarFallbackSrc('shinon') === '/ui/agent-shinon.png'
+    ? [] : ['Zustands- oder Fallback-Bild fehlt'])
+ok('avatar_asset_only',
+  avatarSource.includes('avatarStateSrc') && avatarSource.includes('onError') &&
+  avatarSource.includes('portraitSrc') && !/\bfetch\s*\(/.test(avatarSource)
+    ? [] : ['Avatar holt Daten oder hat keinen img-Fallback'], 'kein Fetch, img-Fallback')
 
 // 5. Gilde mit dreissig Identitaeten --------------------------------------
 const guild = Array.from({ length: 30 }, (_, index) => [`g${index + 1}`, roles[index % roles.length]])

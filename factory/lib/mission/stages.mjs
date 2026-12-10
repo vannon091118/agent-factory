@@ -3,12 +3,16 @@
 // mission.mjs NICHT, damit der Lebenszyklus es ohne Zyklus benutzen kann.
 import { all } from '../db.mjs'
 import { shapeGuide } from '../intake/classify.mjs'
+import { splitMechanical } from '../atomizer.mjs'
+import { BATTLE_STAGE } from './battle.mjs'
+
+export { BATTLE_STAGE } from './battle.mjs'
 
 export const MISSION_STAGES = [
   {
     id: 'plan',
     title: 'Planung',
-    instruction: 'Zerlege das Ziel in prüfbare Arbeitspakete. Delegiere die Planung an einen Abteilungsmanager. Kein Code, kein Edit. Liefere den Plan zusätzlich maschinenlesbar im Contract als `plan.steps[]`: id (mit Stufen-Präfix, z.B. `implement:api`), title, purpose, depends_on[] (IDs), expected_result, acceptance. Ohne Plan läuft die alte Sieben-Stufen-Folge.',
+    instruction: 'Zerlege das Ziel zuerst mechanisch mit der Runtime (`atomizer.mjs`): explizite Listen, Dateien und belegte Sätze. Nur wenn die Runtime keine belastbare Zerlegung liefert, darf der Atomizer semantisch ergänzen — nur mit Budget. Delegiere die Planung an einen Abteilungsmanager. Kein Code, kein Edit. Liefere den Plan zusätzlich maschinenlesbar im Contract als `plan.steps[]`: id (mit Stufen-Präfix, z.B. `implement:api`), title, purpose, depends_on[] (IDs), expected_result, acceptance. Ohne Plan läuft die alte Sieben-Stufen-Folge.',
   },
   {
     id: 'plan-review',
@@ -42,10 +46,24 @@ export const MISSION_STAGES = [
   },
 ]
 
+// Das Team-Meeting ist ein optionaler Vorlauf, kein achter Pflichtschritt.
+// Die sieben Stufen und ihre Indizes bleiben stabil; ein Aufrufer, der den
+// Battle will, startet ihn ueber `missionStartStage({ battle: true })` und
+// `buildTeamMeetingJob` aus `battle.mjs`. `promptFor` bleibt fuer die
+// Pflichtstufen zustaendig.
+export function optionalStartStages({ battle = false } = {}) {
+  return battle ? [BATTLE_STAGE] : []
+}
+
+export function missionStartStage({ battle = false } = {}) {
+  return battle ? BATTLE_STAGE : MISSION_STAGES[0]
+}
+
 // Welche Spezialisten eine Stufe tatsaechlich braucht. Vorher war das nur ein
 // Satz Prosa ("adversarial pruefen") bei identischer Rollenmenge fuer alle
 // Stufen; jetzt steht die Rollenabsicht im Prompt und der Graph kann sie tragen.
 const STAGE_ROLES = {
+  'team-meeting': BATTLE_STAGE.panel,
   plan: ['thinker', 'atomizer'],
   'plan-review': ['evil-twin', 'red-team', 'static-analyst'],
   implement: ['code-researcher', 'code-searcher', 'editor', 'crosscheck', 'test-agent'],
@@ -75,6 +93,25 @@ export function promptFor(mission, index, previous = [], step = null) {
   const history = previous.length
     ? previous.map((p) => `- ${p.stage}: ${cutMarked(String(p.result || ''), 4000)}`).join('\n')
     : '- keine Vorphase'
+  // Die Plan-Stufe bekommt den mechanischen Split der Runtime als Startpunkt.
+  // Das ist kein Modellaufruf; die semantische Ergaenzung bleibt dem Atomizer
+  // mit Budget vorbehalten.
+  const mechanical = stage.id === 'plan'
+    ? splitMechanical(mission.goal, { context: mission.scope })
+    : null
+  const splitLines = !mechanical ? [] : mechanical.ok ? [
+    '',
+    'MECHANISCHER SPLIT DER RUNTIME (deterministisch, ohne Modell):',
+    ...mechanical.steps.map((step) => `- ${step.id}: ${step.title}${step.depends_on.length ? ` (nach ${step.depends_on.join(', ')})` : ''}`),
+    `Herkunft: ${mechanical.confidence}. Nutze diesen Split, wenn er das Ziel abdeckt.`,
+    'Nur wenn er nachweislich nicht reicht, darf der Atomizer semantisch ergänzen — nur mit Budget.',
+    '',
+  ] : [
+    '',
+    `MECHANISCHER SPLIT: keine belastbare Zerlegung (${mechanical.reason}).`,
+    'Der Atomizer darf nur mit Budget semantisch ergänzen. Ohne Budget bleibt die Zerlegung offen.',
+    '',
+  ]
   return [
     `AUTONOME MISSION ${mission.id} · STUFE ${index + 1}/${MISSION_STAGES.length}: ${stage.title}`,
     '',
@@ -89,6 +126,7 @@ export function promptFor(mission, index, previous = [], step = null) {
     '',
     `AUFTRAG DIESER STUFE: ${stage.instruction}`,
     '',
+    ...splitLines,
     'Du bist der Lead Developer und Projektmanager. Du löst nichts selbst: du delegierst per dispatch_job (einzeln) oder dispatch_jobs (1–12 Jobs atomar) an einen Abteilungsmanager; dieser delegiert an Teamleads; Teamleads an Entwickler/QA.',
     `Rollen fuer diese Stufe (ueber die Ebenen): ${roles.length ? roles.join(', ') : 'keine (Gate-Stufe)'}.`,
     'Pflicht: scope und acceptance im Contract. Die Stufe ist erst fertig, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist.',

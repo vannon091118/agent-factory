@@ -13,13 +13,14 @@ const { run, get, closeDb } = await import('../lib/db.mjs')
 const { upsertCatalogModel } = await import('../lib/model-catalog.mjs')
 const { reloadProviders } = await import('../lib/providers.mjs')
 const {
-  GUILD_TARGET, TEAM_SIZE, bindJobIdentity, guildSnapshot, guildWeights,
-  selectGuildIdentityForRole, setGuildSelection, syncGuild,
+  GUILD_TARGET, TEAM_SIZE, bindJobIdentity, decayedRelationRisk, guildSnapshot,
+  guildWeights, rankGuild, selectGuildIdentityForRole, setGuildSelection, syncGuild,
 } = await import('../lib/guild.mjs')
 const {
   classifyFindingError, computeFocus, contextDirective, escalationForFocus,
-  recordRelationEvidence, refreshEditorRivalry, relationComboForAgent,
-  relationStatsFor, rivalryDirective, rivalryFor, updateAgentContextState,
+  recordRelationEvidence, refreshEditorRivalry, refreshRivalry, relationComboForAgent,
+  relationStatsFor, rivalryBiasFor, rivalryDirective, rivalryFor, selfVoteBlocked,
+  setRivalryBias, updateAgentContextState,
 } = await import('../lib/relation.mjs')
 
 const results = []
@@ -223,19 +224,19 @@ check('context.status_token_filtered', contextDirective(reviewer.id).includes('L
   ? ['Statustoken leakt in den Prompt'] : [])
 
 // --- Editor-Rivalitaet aus echten Messlaeufen ------------------------------
-function insertMeasured(identity, index, composite) {
+function insertMeasured(identity, index, composite, role = 'editor') {
   const jobId = `rival-${identity.id}-${index}`
   run(
     `INSERT INTO jobs(id, role, task, provider, model, guild_identity_id, state, status, exit, created_at, finished_at, job_kind)
-     VALUES (?, 'editor', 'Rivalenlauf', ?, ?, ?, 'complete', 'complete', 0, ?, ?, 'work')`,
-    jobId, identity.provider, identity.model, identity.id, at, at,
+     VALUES (?, ?, 'Rivalenlauf', ?, ?, ?, 'complete', 'complete', 0, ?, ?, 'work')`,
+    jobId, role, identity.provider, identity.model, identity.id, at, at,
   )
   run(
     `INSERT INTO agent_work_telemetry
      (job_id, agent_id, role, specialization, task_domain, skillset_key, skill_ids,
       quality_score, efficiency_score, composite_score, xp_delta, tokens, duration_ms, created_at)
-     VALUES (?, ?, 'editor', 'code-editor', 'coding', 'none', '[]', ?, ?, ?, 10, 800, 1200, ?)`,
-    jobId, identity.id, composite, composite, composite, at,
+     VALUES (?, ?, ?, 'code-editor', 'coding', 'none', '[]', ?, ?, ?, 10, 800, 1200, ?)`,
+    jobId, identity.id, role, composite, composite, composite, at,
   )
 }
 for (let index = 0; index < 5; index += 1) insertMeasured(editors[0], index, 0.82)
@@ -249,6 +250,17 @@ check('rivalry.marked', rivalInfo && rivalInfo.rounds === 5 &&
   has(rivalryDirective(rivalry.a.id), 'Rivale') && has(rivalryDirective(rivalry.b.id), 'Rivale')
   ? [] : [JSON.stringify(rivalInfo)])
 
+// --- Rivalitaet gilt fuer alle Rollen --------------------------------------
+const crossA = reviewers[0]
+const crossB = reviewers[1]
+for (let index = 0; index < 4; index += 1) insertMeasured(crossA, index, 0.78, 'crosscheck')
+for (let index = 0; index < 4; index += 1) insertMeasured(crossB, index, 0.61, 'crosscheck')
+const crossRivalry = refreshRivalry('crosscheck')
+check('rivalry.generalized', crossRivalry?.role === 'crosscheck' && crossRivalry.rounds === 4 &&
+  rivalryFor(crossA.id)?.role === 'crosscheck' &&
+  has(rivalryDirective(crossA.id), 'Rivale')
+  ? [] : [JSON.stringify({ crossRivalry, forA: rivalryFor(crossA.id) })])
+
 const measured = guildSnapshot()
 const best = measured.identities.find((entry) => entry.id === editors[0].id)
 const second = measured.identities.find((entry) => entry.id === editors[1].id)
@@ -259,6 +271,69 @@ check('ranking.rivalry_exposed', measured.rivalry && measured.rivalry.rounds ===
   ? [] : [JSON.stringify(measured.rivalry)])
 check('ranking.weights_adapt', guildWeights(measured.identities).competence > guildWeights([]).competence
   ? [] : [JSON.stringify({ measured: guildWeights(measured.identities).competence, empty: guildWeights([]).competence })])
+const crossEntry = measured.identities.find((entry) => entry.id === crossA.id)
+check('rivalry.guild_exposed', crossEntry?.rivalry?.role === 'crosscheck' &&
+  Array.isArray(measured.rivalries) && measured.rivalries.some((entry) => entry.role === 'crosscheck')
+  ? [] : [JSON.stringify({ cross: crossEntry?.rivalry, roles: measured.rivalries?.map((entry) => entry.role) })])
+
+const biasAt = new Date().toISOString()
+setRivalryBias({ role: 'crosscheck', questionKey: 'q-export', actorId: crossA.id, rivalId: crossB.id, bias: 0.8, decay: 0.5, now: biasAt })
+const biasNow = rivalryBiasFor({ role: 'crosscheck', questionKey: 'q-export', actorId: crossA.id, rivalId: crossB.id, now: biasAt })
+check('rivalry.bias_per_question', biasNow?.bias === 0.8 && biasNow.effective === 0.8 && biasNow.open === false
+  ? [] : [JSON.stringify(biasNow)])
+const biasOld = rivalryBiasFor({
+  role: 'crosscheck', questionKey: 'q-export', actorId: crossA.id, rivalId: crossB.id,
+  now: new Date(Date.parse(biasAt) + 30 * 86400000).toISOString(),
+})
+check('rivalry.bias_decay', biasOld?.decay === 0.5 && biasOld.effective === 0.4
+  ? [] : [JSON.stringify(biasOld)])
+let selfVoteRejected = false
+try {
+  setRivalryBias({ role: 'crosscheck', questionKey: 'q-self', actorId: crossA.id, rivalId: crossA.id, bias: 0.9 })
+} catch (error) {
+  selfVoteRejected = error.code === 'bad_request' && /Selbst-Vote/.test(error.message)
+}
+const selfRead = rivalryBiasFor({ role: 'crosscheck', questionKey: 'q-export', actorId: crossA.id, rivalId: crossA.id, now: biasAt })
+check('rivalry.self_vote_blocked', selfVoteRejected && selfVoteBlocked(crossA.id, crossA.id) &&
+  !selfVoteBlocked(crossA.id, crossB.id) && selfRead?.blocked === true && selfRead.effective === 0
+  ? [] : [JSON.stringify({ selfVoteRejected, selfRead })])
+
+run(
+  `INSERT INTO agent_rivalry(role, a_id, b_id, rounds, a_wins, b_wins, a_score, b_score, last_job_id, updated_at)
+   VALUES ('thinker', 'think-a', 'think-b', 1, 1, 0, 0.5, 0.4, NULL, ?)
+   ON CONFLICT(role) DO UPDATE SET a_id = 'think-a', b_id = 'think-b'`,
+  at,
+)
+const openPair = refreshRivalry('thinker')
+const kept = get("SELECT * FROM agent_rivalry WHERE role = 'thinker'")
+const openRow = get("SELECT * FROM agent_rivalry_bias WHERE role = 'thinker' AND question_key = '*'")
+const openBias = rivalryBiasFor({ role: 'thinker', questionKey: 'q-open' })
+check('rivalry.missing_pair_open', openPair === null && kept?.a_id === 'think-a' &&
+  Number(openRow?.open) === 1 && openBias?.open === true && openBias.bias === 0
+  ? [] : [JSON.stringify({ openPair, kept, openRow, openBias })])
+
+const riskNow = '2026-12-09T00:00:00.000Z'
+const riskOld = '2026-06-01T00:00:00.000Z'
+const recentRisk = decayedRelationRisk(4, riskNow, riskNow)
+const fadedRisk = decayedRelationRisk(4, riskOld, riskNow)
+const riskBase = {
+  id: 'risk', key: 'risk', role: 'editor', xp: 0,
+  router: { attempts: 0, valid: 0, reliability: 0, score: 0 },
+  stats: { completed: 0, jobs: 0, lastAt: null },
+  competence: { samples: 0 },
+  cost: { perJob: 0 },
+  relation: { reported: 1, confirmed: 4, lastAt: null },
+}
+const riskRanked = rankGuild([
+  { ...riskBase, id: 'risk-old', key: 'risk-old', relation: { ...riskBase.relation, lastAt: riskOld } },
+  { ...riskBase, id: 'risk-new', key: 'risk-new', relation: { ...riskBase.relation, lastAt: riskNow } },
+], { weights: guildWeights([]) })
+const riskOldEntry = riskRanked.find((entry) => entry.id === 'risk-old')
+const riskNewEntry = riskRanked.find((entry) => entry.id === 'risk-new')
+check('risk.decay', fadedRisk < recentRisk && recentRisk === 1 &&
+  riskOldEntry.scoreParts.relationRisk < riskNewEntry.scoreParts.relationRisk &&
+  riskOldEntry.score > riskNewEntry.score
+  ? [] : [JSON.stringify({ recentRisk, fadedRisk, old: riskOldEntry?.scoreParts, new: riskNewEntry?.scoreParts })])
 
 // --- Persona-Bindung am Job ------------------------------------------------
 run(

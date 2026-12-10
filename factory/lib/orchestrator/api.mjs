@@ -18,7 +18,7 @@ import { enqueue } from '../job-queue.mjs'
 import { clearWait } from './prompt.mjs'
 import { transition } from '../domain/transitions.mjs'
 import { classifyForJob } from '../inbox.mjs'
-import { raiseEscalation } from '../escalations.mjs'
+import { escalate } from '../escalations.mjs'
 import { wakeParent } from './manager.mjs'
 import { appendSessionMessage } from '../session-repo.mjs'
 
@@ -82,7 +82,7 @@ export async function messageJob(id, input = {}) {
   }
   let parked = false
   if (!written.classified && written.created) {
-    raiseEscalation({
+    escalate({
       missionId: row.mission_id || null,
       jobId: id,
       // Pro Nachricht, nicht pro Mission: zwei unklare Eingaben sind zwei
@@ -166,6 +166,7 @@ export async function cancelJob(id, input = {}) {
       if (!cancelled.changed) continue
       clearWait(current.id)
       ledgerIds.push(current.id)
+      await trace('job.end', { jobId: current.id, role: current.role, status: 'cancelled', exit: 98 })
     }
     await trace(current.id === id ? 'job.cancel' : 'job.cancel_child', {
       jobId: current.id,
@@ -187,7 +188,6 @@ export async function cancelJob(id, input = {}) {
       await trace('routing.score_error', { jobId: ledgerId, role, fehler: error.message })
     }
   }
-  await wakeParent(row.parent_id, 'child_end')
   return jobFromRow(get('SELECT * FROM jobs WHERE id = ?', id))
 }
 

@@ -6,7 +6,8 @@ import { effectiveEnv } from './env.mjs'
 // `config as storeConfig`: in chooseRoute heisst der Parameter `config` — dort
 // gewinnt bewusst der Aufrufer. Die Datei selbst liest die Projektdatei.
 import { config as storeConfig } from './store.mjs'
-import { activeProviderId, getProvider, isRoutableModel, providerModel, providers, routableModels, routableProvider } from './providers.mjs'
+import { activeProviderId, getProvider, isRoutableModel, modelFamily, providerModel, providers, routableModels, routableProvider } from './providers.mjs'
+import { isAgnesFlashModel } from './model-policy.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
 import { capabilityInputBytes, isVisionModel } from './model-capabilities.mjs'
 import { classifyTask, rankCandidates, scoreKey } from './routing-policy.mjs'
@@ -125,6 +126,9 @@ export function chooseRoute({
       ? (pinnedModel?.valid === true && isRoutableModel(pinnedModel) ? [pinnedModel.id] : [])
       : [...new Set(routableModels(provider).filter((m) => m && m.id).map((m) => m.id))]
     for (const modelId of modelIds) {
+      // Der Provider-Load filtert bereits; diese Tuer bleibt trotzdem zu,
+      // damit ein direkter Katalog-/Pin-Pfad nie eine Non-Flash-Agnes-ID routet.
+      if (id === 'agnes' && !isAgnesFlashModel(modelId)) continue
       const selected = providerModel(provider, modelId, undefined, id === envActive)
       if (!selected.id) continue
       if (visionOnly && !isVisionModel(selected)) continue
@@ -206,10 +210,12 @@ export function poolView() {
   for (const provider of providers().filter((entry) => !entry.retired)) {
     for (const model of provider.models || []) {
       if (model.pool !== true) continue
+      if (provider.id === 'agnes' && !isAgnesFlashModel(model.id)) continue
       models.push({
         provider: provider.id,
         providerName: provider.name,
         model: model.id,
+        family: modelFamily(model.id),
         weight: Number(model.weight ?? 1),
         free: Boolean(model.free),
         pool: true,
@@ -228,15 +234,31 @@ export function poolView() {
     byProvider.set(entry.provider, row)
   }
   const perProvider = [...byProvider.values()]
+  // Familie ist auch hier nur eine Gruppierung der Lesesicht: kein Feld in
+  // `provider_models`, kein Kandidat, kein Score. Zwei Modelle teilen sie,
+  // weil ihre IDs denselben ersten Namensteil tragen.
+  const byFamily = new Map()
+  for (const entry of models) {
+    const row = byFamily.get(entry.family) || { family: entry.family, models: 0, enabled: 0, providers: new Set() }
+    row.models += 1
+    if (entry.enabled) row.enabled += 1
+    row.providers.add(entry.provider)
+    byFamily.set(entry.family, row)
+  }
+  const families = [...byFamily.values()]
+    .map((row) => ({ family: row.family, models: row.models, enabled: row.enabled, providers: row.providers.size }))
+    .sort((a, b) => a.family.localeCompare(b.family))
   return {
     models,
     providers: perProvider,
+    families,
     totals: {
       models: models.length,
       enabled: models.filter((entry) => entry.enabled).length,
       free: models.filter((entry) => entry.free).length,
       stale: models.filter((entry) => entry.stale).length,
       providers: perProvider.length,
+      families: families.length,
       strategy: String(effectiveEnv().FACTORY_ROUTE_STRATEGY || storeConfig.routeStrategy || 'spread'),
     },
   }
@@ -244,6 +266,6 @@ export function poolView() {
 
 // Die oeffentliche Flaeche bleibt an dieser Datei haengen, damit kein Aufrufer
 // seinen Import aendern muss.
-export { loadScores, recordModelOutcome, recordJobOutcome, refreshModelScore, rebuildModelScores, modelScores } from './scoring/ledger.mjs'
+export { loadScores, learnedVectorFor, recordModelOutcome, recordJobOutcome, refreshModelScore, rebuildModelScores, modelScores } from './scoring/ledger.mjs'
 export { weightsFor } from './scoring/weights.mjs'
 export { classifyTask, scoreKey }

@@ -1,6 +1,7 @@
 // Kontext und Prompt fuer den Skill-Outjob: welche Arbeit, welcher Agent,
 // welche vorhandenen Skills — plus der Nachrichtenaufbau an das Modell.
 import { all, get } from '../db.mjs'
+import { autonomyPolicy } from '../store.mjs'
 import { DOMAIN_META } from './catalog.mjs'
 import { cleanPlainText, safeParse } from './shared.mjs'
 import { hydrateSkillRow } from './fusion.mjs'
@@ -98,6 +99,8 @@ export function buildSkillOutjobMessages(ctx) {
     '- Farben als 6-stelliges Hex (#rrggbb), durationMs zwischen 700 und 4500, particleCount zwischen 2 und 8, intensity zwischen 1 und 3.',
     '- triggers: 3 bis 8 präzise deutsche/englische Schlüsselwörter (kleingeschrieben), bei denen zukünftige Tasks diesen Skill automatisch aktivieren sollen.',
     '- directive: 1–2 kurze Handlungsanweisungen (max 240 Zeichen), die beim Skill-Injekt in den Prompt eingeblendet werden.',
+    `- Autonomie-Stufe ${autonomyPolicy.level} (${autonomyPolicy.key}): ${autonomyPolicy.fusion ? 'create, upgrade und fuse sind erlaubt.' : 'nur create und upgrade sind erlaubt; fuse ist gesperrt.'}`,
+    '- Die Stufe ist fest. Erhoehe oder umgehe sie nicht.',
   ].join('\n')
 
   const poolSummary = (ctx.skillPool?.skills || []).map((s) => ({
@@ -115,6 +118,13 @@ export function buildSkillOutjobMessages(ctx) {
 
   const payload = {
     sqliteSnapshot: {
+      autonomy: {
+        level: autonomyPolicy.level,
+        key: autonomyPolicy.key,
+        label: autonomyPolicy.label,
+        automatic: autonomyPolicy.automatic,
+        fusion: autonomyPolicy.fusion,
+      },
       agent: ctx.agent,
       poolCapacity: {
         used: ctx.skillPool?.used || 0,
@@ -150,7 +160,7 @@ export function buildSkillOutjobMessages(ctx) {
       usage: ctx.sourceJob.usage,
     },
     requiredJsonSchema: {
-      action: 'create | upgrade | fuse',
+      action: autonomyPolicy.fusion ? 'create | upgrade | fuse' : 'create | upgrade',
       skill: {
         key: 'kebab-case-slug',
         name: 'Prägnanter Skill-Name (max 36 Zeichen)',
@@ -172,7 +182,7 @@ export function buildSkillOutjobMessages(ctx) {
         trailStyle: 'orbit',
         label: 'Effekt-Titel',
       },
-      fuseIds: ['optional_wenn_action_fuse'],
+      fuseIds: autonomyPolicy.fusion ? ['optional_wenn_action_fuse'] : [],
     },
   }
 

@@ -46,7 +46,7 @@ export function slugifySkillKey(value, fallback = 'skill-fokus') {
   return slug || fallback
 }
 
-export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentId = null, rawContent = '' } = {}) {
+export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentId = null, rawContent = '', allowFusion = true } = {}) {
   const sourceRow = sourceJob?.id
     ? (get('SELECT * FROM jobs WHERE id = ?', sourceJob.id) || sourceJob)
     : null
@@ -114,8 +114,9 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
 
     let currentRows = all('SELECT * FROM agent_skills WHERE agent_id = ? ORDER BY slot_index ASC', targetAgent.id)
 
-    // 1. Model-triggered Fusion ("Secret Power")
-    if (requestedAction === 'fuse' && currentRows.length >= 2) {
+    // 1. Model-triggered Fusion ("Secret Power"). Nur Stufe 3 erlaubt sie;
+    // der Aufrufer setzt die Grenze, der Modelltext kann sie nicht heben.
+    if (requestedAction === 'fuse' && allowFusion && currentRows.length >= 2) {
       const candidates = findFusionCandidates(currentRows)
       const requestedIds = Array.isArray(parsed?.fuseIds) ? [...new Set(parsed.fuseIds.map(String))] : []
       const requestedSignature = requestedIds.slice().sort().join('|')
@@ -225,7 +226,7 @@ export function applyOutjobSkillResult({ outjob = null, sourceJob = null, agentI
 
     // 3. Auto-fuse if full & enabled before inserting new skill
     let autoFused = null
-    if (currentRows.length >= capacity && autoFuse) {
+    if (currentRows.length >= capacity && autoFuse && allowFusion) {
       const candidates = findFusionCandidates(currentRows)
       if (candidates.length) {
         autoFused = performFusionTx(targetAgent.id, sourceRow.role, candidates[0], {

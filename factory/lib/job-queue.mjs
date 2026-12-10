@@ -28,6 +28,11 @@ export function configureJobQueue(hooks = {}) {
   return runtime
 }
 
+// Die erlaubten Job-Arten. Vorher kollabierte alles ausser skill_outjob und
+// legacy_system auf 'work'; ein team_meeting waere damit unsichtbar gewesen.
+// Die Liste ist die eine Wahrheit fuer die Einreihung, nicht ein Enum in der DB.
+const JOB_KINDS = new Set(['work', 'skill_outjob', 'legacy_system', 'team_meeting'])
+
 function queuedJob({ id = null, role, task, context = '', model, threadId = null, approvals = [], sessionId = null, parentId = null, workspace = '', replacesJobId = null, missionId = null, revision = null, acceptance = '', dedupeKey = null, batchId = null, jobKind = null, job_kind = null, targetAgentKey = null, target_agent_key = null, sourceJobId = null, skillOutjob = null }) {
   // HTTP und interne Aufrufer benutzen beide Schreibweisen. Normalisieren
   // genau hier, damit Pruefung und Insert nie verschiedene Ziele sehen.
@@ -89,12 +94,14 @@ function queuedJob({ id = null, role, task, context = '', model, threadId = null
     dedupeKey: dedupeKey ? String(dedupeKey).slice(0, 200) : null,
     // Ein Batch ist eine Adresse fuer "diese Welle", kein eigener Job-Zustand.
     batchId: batchId ? String(batchId) : null,
-    jobKind: cleanKind === 'skill_outjob'
-      ? 'skill_outjob'
-      : cleanKind === 'legacy_system' ? 'legacy_system' : 'work',
+    jobKind: JOB_KINDS.has(cleanKind) ? cleanKind : 'work',
     targetAgentKey: cleanTarget || null,
     sourceJobId: sourceJobId ? String(sourceJobId) : null,
-    skillOutjob: cleanKind === 'skill_outjob' ? 0 : (skillOutjob === null || skillOutjob === undefined ? (sessionSkillOutjob ? 1 : 0) : (skillOutjob ? 1 : 0)),
+    // Ein Team-Meeting ist kein Skill-Outjob. Es darf die Session-Automatik
+    // nicht erben, sonst startet nach dem Battle ein zweiter Lernjob.
+    skillOutjob: cleanKind === 'skill_outjob' || cleanKind === 'team_meeting'
+      ? 0
+      : (skillOutjob === null || skillOutjob === undefined ? (sessionSkillOutjob ? 1 : 0) : (skillOutjob ? 1 : 0)),
     threadId,
     state: 'queued',
     createdAt: nowIso(),
@@ -210,6 +217,13 @@ export async function enqueueBatch(inputs = [], options = {}) {
     // ist nur die Tuer bewacht, nicht das Haus. Die Session-Existenz bleibt
     // Sache der Tuer: intern gibt es Mission-Sessions.
     for (const input of (Array.isArray(finalInputs) ? finalInputs : [finalInputs])) {
+      // Ein Kind entsteht nur ueber dispatchJobs. Der Pfad validiert Parent,
+      // Rolle, Abnahme, Dedupe und Max-12 in einer Transaktion; ein direkter
+      // `parentId`-Insert umginge genau diese Pruefungen.
+      const parentId = input?.parentId ?? input?.parent_id
+      if (parentId && !options.allowChildren) {
+        throw Object.assign(new Error('Kind-Jobs entstehen nur ueber dispatchJobs'), { code: 'bad_request', feld: 'parentId' })
+      }
       const problem = jobShapeProblem(input)
       if (problem) throw Object.assign(new Error(problem.text), { code: 'bad_request', feld: problem.feld })
       const legacy = legacyTargetProblem(input)

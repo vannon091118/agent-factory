@@ -27,6 +27,12 @@ export const jobFromRow = (row) =>
         workspace: row.workspace || '',
         parentId: row.parent_id || null,
         replacesJobId: row.replaces_job_id || null,
+        // Der Team-Meeting-Pfad und der normale Missionsjob lesen die
+        // Missionsbindung. Sie darf nicht nur in der DB-Zeile existieren.
+        missionId: row.mission_id || null,
+        mission_id: row.mission_id || null,
+        revision: row.revision ?? null,
+        acceptance: row.acceptance || '',
         jobKind: row.job_kind || 'work',
         targetAgentKey: row.target_agent_key || null,
         guildIdentityId: row.guild_identity_id || null,
