@@ -277,6 +277,64 @@ ok('qa.wave_executes_every_planned_branch',
   execDone.plan.maxParallel === 3 && execDone.plan.branches.length === 5 && touched === 5 &&
   execDone.branches.some((row) => row.state === 'complete') && execDone.branches.some((row) => row.state === 'needs_team'),
   JSON.stringify({ max: execDone.plan.maxParallel, planned: execDone.plan.branches.length, touched, states: execDone.branches.map((row) => row.branch + ':' + row.state + ':' + row.error) }))
+// --- 3c. Force-Push nur mit namentlicher Zustimmung -----------------------
+// Ein vorhandener Integrations-Ref auf dem Remote wird beim naechsten Lauf
+// ueberschrieben. Das ist Force und braucht eine Zustimmung, die genau diesen
+// Ref nennt. Ohne sie: kein Worktree, kein Push, Zustand `needs_approval`.
+// `git rebase` schreibt Commits; der Klon braucht eine Identitaet, die nicht
+// von der Konfiguration des Testrechners abhaengt.
+await git(['config', 'user.email', 'test@example.invalid'], repaired.local_path)
+await git(['config', 'user.name', 'Test'], repaired.local_path)
+const remoteRefs = async () => {
+  const { stdout } = await git(['ls-remote', '--heads', 'origin', 'refs/heads/factory/integration/*'], repaired.local_path)
+  return Object.fromEntries(String(stdout).trim().split('\n').filter(Boolean).map((line) => {
+    const [hash, ref] = line.split('\t')
+    return [ref.replace('refs/heads/', ''), hash]
+  }))
+}
+// Der Wellen-Block oben hat Integrations-Refs auf dem Remote hinterlassen.
+// Der Force-Block macht eine Aussage ueber den Guard und nicht ueber die
+// Vorgeschichte des Testremotes: erst raeumen, dann genau einen Ref anlegen.
+for (const ref of Object.keys(await remoteRefs())) {
+  await git(['push', '-q', 'origin', '--delete', ref], work)
+}
+await git(['push', '-q', 'origin', 'main:refs/heads/factory/integration/feature/clean'], work)
+const beforeForce = await remoteRefs()
+let forceError = null
+const forceRun = await integration.createIntegrationRun(repo.id, { fetchImpl: pullFetch })
+try {
+  await integration.startIntegrationRun(forceRun.id, {
+    fetchImpl: pullFetch,
+    reviewFn: async () => ({ approved: true, reason: 'Testfreigabe' }),
+  })
+} catch (error) { forceError = error }
+const blockedRun = integration.getIntegrationRun(forceRun.id)
+const afterBlocked = await remoteRefs()
+ok('qa.force_requires_named_approval',
+  forceError?.code === 'github_force_approval_required' && blockedRun.state === 'needs_approval' &&
+  /origin\/factory\/integration\/feature\/clean/.test(String(forceError.message)) &&
+  blockedRun.branches.every((row) => ['planned', 'needs_team', 'needs_review', 'skipped'].includes(row.state)) &&
+  JSON.stringify(beforeForce) === JSON.stringify(afterBlocked),
+  JSON.stringify({ code: forceError?.code, state: blockedRun.state, message: forceError?.message, untouched: JSON.stringify(beforeForce) === JSON.stringify(afterBlocked) }))
+let approvedRun = blockedRun
+for (const ref of blockedRun.review?.needsApproval || []) {
+  approvedRun = integration.approveForcePush(forceRun.id, { branch: ref, approvedBy: 'operator-test' })
+}
+ok('qa.force_approval_stored',
+  approvedRun.state === 'approved' &&
+  (blockedRun.review?.needsApproval || []).length === 1 &&
+  approvedRun.review.forcePush.includes('factory/integration/feature/clean') &&
+  approvedRun.review.forcePushBy === 'operator-test',
+  JSON.stringify({ state: approvedRun.state, forcePush: approvedRun.review?.forcePush }))
+let foreignApproval = ''
+try { integration.approveForcePush(forceRun.id, { branch: 'factory/integration/fremd' }) } catch (error) { foreignApproval = error.code }
+ok('qa.force_approval_bounded', foreignApproval === 'bad_request', `code=${foreignApproval}`)
+const forced = await integration.startIntegrationRun(forceRun.id, { fetchImpl: pullFetch })
+const afterForce = await remoteRefs()
+ok('qa.force_push_runs_after_approval',
+  forced.state === 'partial' && forced.branches.find((row) => row.branch === 'feature/clean')?.state === 'complete' &&
+  afterForce['factory/integration/feature/clean'] !== beforeForce['factory/integration/feature/clean'],
+  JSON.stringify({ state: forced.state, vorher: beforeForce['factory/integration/feature/clean'], nachher: afterForce['factory/integration/feature/clean'] }))
 let reviewedPlan = null
 let reviewError = ''
 try {

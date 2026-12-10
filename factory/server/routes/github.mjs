@@ -12,7 +12,10 @@ import {
   branchOverview, connectRepo, connectedRepos, createPullRequest, listWorktrees,
   addWorktree, removeWorktree, removeRepoFiles, syncRepo,
 } from '../../lib/github/service.mjs'
-import { createIntegrationRun, getIntegrationRun, latestIntegrationRun, reviewIntegrationRun, startIntegrationRun, trustRepo } from '../../lib/github/integration.mjs'
+import {
+  approveForcePush, createIntegrationRun, getIntegrationRun, latestIntegrationRun,
+  reviewIntegrationRun, startIntegrationRun, trustRepo,
+} from '../../lib/github/integration.mjs'
 
 // Mini-Seite fuer den OAuth-Redirect. Zwei kontrollierte Strings, aber der
 // Fehlertext kann von GitHub kommen — deshalb wird escaped.
@@ -180,6 +183,20 @@ export async function githubRoutes({ req, res, url, route }) {
   const githubRunStart = route.match(/^\/api\/github\/integration\/([^/]+)\/start$/)
   if (githubRunStart && req.method === 'POST') {
     json(res, 202, { run: await startIntegrationRun(decodeURIComponent(githubRunStart[1])) })
+    return true
+  }
+
+  // Force-Push ist eine ausdrueckliche Entscheidung: der Body nennt den
+  // Remote-Branch, der ueberschrieben werden soll. Ohne diesen Eintrag pusht
+  // der Lauf nicht mit `--force-with-lease` (siehe `startIntegrationRun`).
+  const githubRunForce = route.match(/^\/api\/github\/integration\/([^/]+)\/force$/)
+  if (githubRunForce && req.method === 'POST') {
+    const body = await bodyOf(req)
+    json(res, 200, {
+      run: approveForcePush(decodeURIComponent(githubRunForce[1]), {
+        branch: body.branch, approvedBy: body.approvedBy,
+      }),
+    })
     return true
   }
 

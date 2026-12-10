@@ -285,10 +285,14 @@ und öffnet PR-Titel in einem Inline-Formular statt in `window.prompt`.
 Die Pipeline in `lib/github/integration.mjs` ist pro Repository opt-in
 (`github_repos.factory_trusted`). Ohne Opt-in wird nur geplant. Mit Opt-in
 laufen höchstens drei Branches pro Welle in Wegwerf-Worktrees; der Quellbranch
-bleibt unangetastet. Gepusht wird ausschließlich ein neuer Ref
-`factory/integration/<branch>` mit `--force-with-lease`, danach wird ein PR
-geöffnet. `main` wird nie gemerged, kein Remote-Branch gelöscht und kein
-fremder Branch force-gepusht.
+bleibt unangetastet. Gepusht wird ausschließlich der Ref
+`factory/integration/<branch>`: normal, solange er neu ist; mit
+`--force-with-lease` nur, wenn ein vorhandener Remote-Ref vorher namentlich
+freigegeben wurde (`POST /api/github/integration/:id/force` mit `branch`).
+Fehlt diese Zustimmung, bleibt der Lauf in `needs_approval`, nennt
+`origin/factory/integration/<branch>` im Klartext und startet keinen Branch.
+Danach wird ein PR geöffnet. `main` wird nie gemerged, kein Remote-Branch
+gelöscht und kein fremder Branch force-gepusht.
 
 Die sechs Stufen sind: 0 lesen, 1 analysieren, 2 Rebase im Wegwerf-Worktree,
 3 Integrationsbranch + PR, 4 Merge/Force/Löschen (nie automatisch) und

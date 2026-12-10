@@ -9798,7 +9798,7 @@ function Ke(e, t) {
 function qe(e, t) {
 	return e ? "Weniger anzeigen" : `Alle anzeigen · ${t}`;
 }
-// ../../../../OneDrive/Desktop/Agent factory/node_modules/react/cjs/react-jsx-runtime.production.js
+// node_modules/react/cjs/react-jsx-runtime.production.js
 var Je = /* @__PURE__ */ o(((e) => {
 	var t = Symbol.for("react.transitional.element"), n = Symbol.for("react.fragment");
 	function r(e, n, r) {
@@ -14811,6 +14811,7 @@ var xr = {
 	planned: "Geplant",
 	approved: "Freigegeben",
 	needs_review: "Prüfung nötig",
+	needs_approval: "Force-Freigabe nötig",
 	blocked: "Blockiert",
 	running: "Läuft",
 	complete: "Fertig",
@@ -14821,7 +14822,7 @@ function Sr(e) {
 	return xr[e] || e || "Unbekannt";
 }
 function Cr(e) {
-	return e === "approved" ? "is-ready" : e === "needs_review" || e === "planned" ? "is-warn" : e === "blocked" || e === "partial" ? "is-danger" : e === "complete" || e === "running" ? "is-live" : "is-muted";
+	return e === "approved" ? "is-ready" : e === "needs_review" || e === "planned" || e === "needs_approval" ? "is-warn" : e === "blocked" || e === "partial" ? "is-danger" : e === "complete" || e === "running" ? "is-live" : "is-muted";
 }
 function wr(e, t) {
 	if (!e) return;

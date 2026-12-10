@@ -337,7 +337,55 @@ function setBranch(runId, branch, patch) {
     ...values, nowIso(), runId, branch)
 }
 
-async function prepareBranch({ run, repo, branch, token, fetchImpl }) {
+// Welche Integrations-Refs existieren schon auf dem Remote? Ein zweiter Lauf
+// wuerde sie ueberschreiben; das ist ein Force-Push und braucht Zustimmung.
+async function remoteIntegrationRefs(runRow, repo) {
+  const names = runRow.branches.map((row) => `factory/integration/${row.branch}`)
+  if (!names.length) return []
+  const result = await git(['ls-remote', '--heads', 'origin', ...names], repo.local_path, { allowFailure: true })
+  if (!result.ok) return []
+  const existing = new Set()
+  for (const line of String(result.stdout || '').split('\n')) {
+    const ref = line.split('\t')[1] || ''
+    if (ref.startsWith('refs/heads/')) existing.add(ref.slice('refs/heads/'.length))
+  }
+  return names.filter((name) => existing.has(name))
+}
+
+// Die Zustimmung nennt den zu ueberschreibenden Remote-Branch im Klartext.
+// Sie liegt im Review desselben Laufs, damit ein zweiter Lauf sie nicht erbt.
+export function approveForcePush(id, { branch, approvedBy = '' } = {}) {
+  const runRow = getIntegrationRun(id)
+  if (!runRow) throw Object.assign(new Error('Git-QA-Lauf unbekannt'), { code: 'not_found' })
+  if (!['planned', 'approved', 'needs_review', 'needs_approval'].includes(runRow.state)) {
+    throw Object.assign(
+      new Error(`Git-QA-Lauf ist im Zustand ${runRow.state}; Force-Freigabe nicht mehr moeglich`),
+      { code: 'conflict' },
+    )
+  }
+  const wanted = String(branch || '').trim()
+  const allowed = runRow.branches.map((row) => `factory/integration/${row.branch}`)
+  if (!allowed.includes(wanted)) {
+    throw Object.assign(
+      new Error(`Branch ${wanted || '(leer)'} gehoert nicht zu diesem Lauf`),
+      { code: 'bad_request', allowed },
+    )
+  }
+  const review = { ...(runRow.review || {}) }
+  const forcePush = Array.isArray(review.forcePush) ? review.forcePush.slice() : []
+  if (!forcePush.includes(wanted)) forcePush.push(wanted)
+  review.forcePush = forcePush
+  review.forcePushBy = String(approvedBy || '').trim() || 'operator'
+  review.forcePushAt = nowIso()
+  // Der Modell-Review bleibt das Urteil; die Zustimmung schaltet nur den
+  // Force-Teil frei. Ist der Lauf noch nicht modellfreigegeben, bleibt er es.
+  const state = runRow.state === 'needs_approval' && review.approved === true ? 'approved' : runRow.state
+  run('UPDATE github_integration_runs SET state = ?, review = ?, updated_at = ? WHERE id = ?',
+    state, JSON.stringify(review).slice(0, 20000), nowIso(), id)
+  return getIntegrationRun(id)
+}
+
+async function prepareBranch({ run, repo, branch, token, fetchImpl, forceBranches = [] }) {
   if (Number(branch.ahead) <= 0) {
     return { branch: branch.branch, state: 'skipped', error: 'Keine Commits gegen die Basis' }
   }
@@ -366,7 +414,17 @@ async function prepareBranch({ run, repo, branch, token, fetchImpl }) {
     await git(['worktree', 'remove', '--force', temp], repo.local_path, { allowFailure: true })
     return { branch: branch.branch, state: 'failed', error: checkout.stderr || 'Integrationsbranch konnte nicht angelegt werden' }
   }
-  const push = await git(['push', '--force-with-lease', 'origin', `HEAD:refs/heads/${integrationBranch}`], temp, { allowFailure: true })
+  // Standard ist ein normaler Push. Force ueberschreibt einen vorhandenen
+  // Remote-Branch und laeuft nur, wenn `approveForcePush` genau diesen Ref
+  // namentlich freigegeben hat.
+  const force = forceBranches.includes(integrationBranch)
+  const push = await git(
+    force
+      ? ['push', '--force-with-lease', 'origin', `HEAD:refs/heads/${integrationBranch}`]
+      : ['push', 'origin', `HEAD:refs/heads/${integrationBranch}`],
+    temp,
+    { allowFailure: true },
+  )
   await git(['worktree', 'remove', '--force', temp], repo.local_path, { allowFailure: true })
   if (!push.ok) return { branch: branch.branch, state: 'failed', error: push.stderr || 'Push abgelehnt' }
   let pr = null
@@ -401,6 +459,25 @@ export async function startIntegrationRun(id, { token, fetchImpl, reviewFn = mod
       throw Object.assign(new Error(`Git-QA nicht freigegeben: ${reason}`), { code: 'github_review_required' })
     }
   }
+  // Force ist verboten, solange nicht `approveForcePush` den Ref namentlich
+  // freigegeben hat. Die Pruefung steht vor dem Start: kein Branch bekommt
+  // einen Worktree, kein Push passiert, und der Zustand ist sichtbar.
+  const forceBranches = Array.isArray(runRow.review?.forcePush) ? runRow.review.forcePush : []
+  const pending = (await remoteIntegrationRefs(runRow, repo)).filter((name) => !forceBranches.includes(name))
+  if (pending.length) {
+    const list = pending.map((name) => `origin/${name}`).join(', ')
+    const review = {
+      ...(runRow.review || {}),
+      reason: `Force-Push braucht Zustimmung: ${list} existiert bereits. Freigabe je Branch per POST /api/github/integration/${id}/force.`,
+      needsApproval: pending,
+    }
+    run('UPDATE github_integration_runs SET state = ?, review = ?, updated_at = ? WHERE id = ?',
+      'needs_approval', JSON.stringify(review).slice(0, 20000), nowIso(), id)
+    throw Object.assign(
+      new Error(`Force-Push nicht freigegeben: ${list}`),
+      { code: 'github_force_approval_required', branches: pending },
+    )
+  }
   run('UPDATE github_integration_runs SET state = ?, updated_at = ? WHERE id = ?', 'running', nowIso(), id)
   const byBranch = new Map(runRow.branches.map((row) => [row.branch, row]))
   const waves = Array.isArray(runRow.plan?.waves) && runRow.plan.waves.length
@@ -415,7 +492,7 @@ export async function startIntegrationRun(id, { token, fetchImpl, reviewFn = mod
       const results = await Promise.all(segment.map(async (name) => {
         const row = byBranch.get(name)
         if (!row) return null
-        const result = await prepareBranch({ run: runRow, repo, branch: row, token, fetchImpl })
+        const result = await prepareBranch({ run: runRow, repo, branch: row, token, fetchImpl, forceBranches })
         if (result.state === 'needs_team') {
           try {
             escalate({
