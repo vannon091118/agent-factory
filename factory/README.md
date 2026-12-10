@@ -195,6 +195,20 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   Kandidaten; ein gebundener Job bekommt die ungebundene Router-Rangfolge als Kette.
   Jeder Wechsel steht als `routing.fallback` im Trace; Provider und Modell des Ergebnisses
   werden am Job gespeichert.
+- **Fremdpruefung**: Ein Review-Job (`crosscheck`, `red-team`, `static-analyst`,
+  `evil-twin`) bekommt von der Runtime eine Route auf einem anderen Anbieter **und**
+  einem anderen Modell als die Einreichung. Einreichung heisst: der Parent, seine
+  Nicht-Review-Geschwister und alle frueheren Jobs derselben Mission. Die Zuweisung
+  entscheidet `chooseRoute({ jobId })` in `factory/lib/model-router.mjs`; die Regel
+  steht einmal in `factory/lib/review-independence.mjs` und ist damit Runtime-Zwang,
+  keine Bitte im Prompt. Pinned und expliziter Provider bleiben Kandidaten, aber nur
+  solange sie unabhaengig sind. Gibt es nur einen Anbieter oder nur eine unabhaengige
+  Route oder gar keine Einreichung (freier Schwarm-Slice), laeuft der Job weiter:
+  der Contract traegt `independence.note` (`single_provider`,
+  `no_independent_candidate`, `no_submission`) und der Trace `review.independence`.
+  Den Nachweis schreibt die Runtime in den Contract: `independence.reviewerModel`,
+  `.reviewerProvider`, `.submitterModel`, `.submitterProvider`, `.diverse`. Fehlt er,
+  weist `validateContract` den Contract als ungueltig ab (Exit 95).
 - **Capability-Registry**: Jedes Provider-/Modell-Profil in
   `factory/providers/index.json` trägt Context, Output-Reservierung, Tokenizer-
   Methode, Thinking-, Embedding-/Rerank-Fähigkeit, Batch-/RPM-/TPM-/Inflight-

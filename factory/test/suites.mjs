@@ -177,6 +177,10 @@ export const EXPECTED = {
   uiModules: 35,
   promptPlan: 12,
   routingPolicy: 9,
+  // Fremdpruefung: Zuweisung (unabhaengige Route), Nachweis im Contract,
+  // fehlender Nachweis abgelehnt, gefaelschter Nachweis abgelehnt, und der
+  // Ein-Anbieter-Fall als Vermerk statt Fehler. 11 gezaehlte `^PASS `-Zeilen.
+  reviewIndependence: 11,
   routingMatrix: 7,
   routingDb: 7,
   routingLive: 13,
@@ -237,7 +241,10 @@ export const EXPECTED = {
 // 10.12.2026, Modustrennung: die Suite `runtimeMode` ist die 21. Gate-Suite und
 // traegt 28 Pruefungen bei. Nachgerechnet ueber EXPECTED ohne docker und empty
 // (2165 - 9 = 2156) plus 28 = 2184, Gate-Suiten 20 + 1 = 21, deep bleibt 84.
-export const REGISTRY_MIN = { gate: 21, deep: 84, nativeSum: 2184 }
+// 10.12.2026, Fremdpruefung: `reviewIndependence` (11 Checks) laeuft im Gate,
+// deshalb Gate 21 -> 22 und nativeSum 2184 -> 2195. Die Tiefen-Zahl bleibt 84:
+// `deepParts` zaehlt nur Nicht-Gate-Teile plus Rotation und Selbsttest.
+export const REGISTRY_MIN = { gate: 22, deep: 84, nativeSum: 2195 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -296,7 +303,7 @@ export const NATIVE_SUITES = [
   { key: 'runtimeMode', script: 'runtime-mode.mjs', expected: EXPECTED.runtimeMode, timeoutMs: 120000, estMs: 9000, gate: true },
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
-  { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, estMs: 200, gate: true },
+  { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, gate: true },
   // Workspace-Registry: Env/Registry, Duplikate, Symlinks, Browse-Autorisierung.
   { key: 'workspaceRegistry', script: 'workspace-registry.mjs', expected: EXPECTED.workspaceRegistry, timeoutMs: 60000, estMs: 500 },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
@@ -420,7 +427,7 @@ export const NATIVE_SUITES = [
   // 3c. Gewichtsskalen, Prompt-Budget, Eskalation und Kennzahlen: rein.
   { key: 'weights', script: 'weights.mjs', expected: EXPECTED.weights, timeoutMs: 60000, estMs: 69, gate: true },
   // Decay-Entscheidung: Coverage-Eintrag, ADR-Datei, Report-Darstellung.
-  { key: 'weightsDecay', script: 'weights-decay.mjs', expected: EXPECTED.weightsDecay, timeoutMs: 60000, estMs: 200, gate: true },
+  { key: 'weightsDecay', script: 'weights-decay.mjs', expected: EXPECTED.weightsDecay, timeoutMs: 60000, gate: true },
   // 3d. S1: Eine Rangfolge.
   { key: 'fallback', script: 'routing-fallback.mjs', expected: EXPECTED.fallback, timeoutMs: 60000, estMs: 1435 },
   // 3e. S2: keylose Provider; A2: Cooldown beendet den Versuch nicht.
@@ -527,6 +534,10 @@ export const NATIVE_SUITES = [
   { key: 'promptPlan', script: 'prompt-plan.mjs', expected: EXPECTED.promptPlan, timeoutMs: 60000, estMs: 51 },
   // S1: eine Rangfolge, Pins, Gewicht und Ausschlussgruende.
   { key: 'routingPolicy', script: 'routing-policy.mjs', expected: EXPECTED.routingPolicy, timeoutMs: 60000, estMs: 29 },
+  // Fremdpruefung: eigener Pruefer (anderer Anbieter, anderes Modell), Nachweis
+  // im Contract, Ein-Anbieter-Fall als Vermerk. Gate, weil die Regel sonst nur
+  // in einem npm-Skript lebte. Kein Netz, eigener Temp-Baum.
+  { key: 'reviewIndependence', script: 'review-independence.mjs', expected: EXPECTED.reviewIndependence, timeoutMs: 60000, gate: true },
   // Matrix: derselbe Fall durch alle Schichten (Policy, DB, Router).
   { key: 'routingMatrix', script: 'routing-matrix.mjs', expected: EXPECTED.routingMatrix, timeoutMs: 60000, estMs: 47 },
   // Persistenz der Router-Entscheidung, inklusive Fallback-Spur.
