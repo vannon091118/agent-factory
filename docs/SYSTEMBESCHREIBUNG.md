@@ -562,6 +562,36 @@ jeden Zwischenstand: Es dauert länger, braucht Chromium für die UI-Teile und
 prüft die Registry-Untergrenze. Welche Teile rot sind, steht namentlich in
 [`todo.md`](../todo.md); ein grüner Gate-Lauf ersetzt den Tiefenlauf nicht.
 
+### Ein Browser, ein Ziel
+
+Alle Browser-Tests teilen sich einen Helfer: `factory/test/browser.mjs`. Er
+liefert Ziel und Browser — und er beweist das Ziel, bevor der erste Klick
+passiert.
+
+- **Adresse und Token aus einer Quelle.** Reihenfolge: `FACTORY_URL` (mit
+  `FACTORY_TOKEN`), dann `FACTORY_PREVIEW_URL` als ausdrückliche
+  Dev-/Preview-Origin, dann der laufende Daemon aus `pid.json` neben der DB,
+  dann ein eigener Testdaemon auf freiem Port mit eigenem Datenverzeichnis. Was
+  benutzt wurde, steht als Zeile im Log. Eine Preview gilt nur, wenn sie auch
+  die API beantwortet; einen zweiten Pfad zur selben Seite baut der Test nicht.
+- **Drei Beweise vor dem Start.** `GET /api/health` muss `ok:true` liefern, mit
+  gesetztem Token muss `GET /api/status` 200 antworten, und `/` muss den
+  L4-Einstieg `/ui/l4-boot.js` ausliefern. Jeder Fehlschlag bricht ab, bevor
+  Chromium startet: kein leerer Screenshot, keine stille grüne Null.
+- **Headless ist Standard.** Sichtbar nur mit `--headed` (oder
+  `FACTORY_TEST_HEADED=1`), und dann mit demselben bewiesenen Ziel.
+- **Aufräumen zählt.** Browser und Kontext schließen im `finally`; ein weiterhin
+  verbundener Browser ist ein Fehlschlag. Die Suiten melden `browser_clean`,
+  `daemon_clean` und die Zahl der Waisen.
+- **Token-Grenze.** Die Oberfläche sendet keinen Token; der Test schickt ihn per
+  Header an `fetch`/XHR. Der Live-Strom läuft über `EventSource`, und das kann
+  keine Header tragen: mit erzwungenem Token bleibt der Strom tot. Ein eigener
+  Testdaemon startet deshalb loopback-only und ohne Tokenzwang.
+
+Eine Suite mit eigenem Fixture nimmt nur einen eigenen Testdaemon
+(`ownOnly`): `test:release:api` seedet eine Release-Zeile in ihre DB und lehnt
+`FACTORY_URL` ab, weil sie sonst eine andere DB prüfte als ihr Fixture.
+
 ### Docker ist optional
 
 Docker-Fälle sind eine eigene Abnahme (`npm run test:docker:all` bzw.

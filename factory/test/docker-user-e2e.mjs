@@ -11,7 +11,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { createHash } from 'node:crypto'
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { chromium } from '@playwright/test'
+import { openBrowser, requireChromium } from './browser.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..', '..')
@@ -151,13 +151,10 @@ const CASES = [
     id: 'docker-user-ui-router',
     label: 'Neuer Nutzerfall: Session und Job über die sichtbare UI, Routing/Modell im Drawer und Strom',
     async run(ctx) {
-      let browser
-      try {
-        browser = await chromium.launch({ headless: true })
-      } catch (error) {
-        throw new Error(`Playwright-Browser fehlt: ${error.message}. Einmalig \`npm run test:ui:install\` ausfuehren.`)
-      }
-      const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+      // Ein Ziel, ein Browser: Health, Token und L4-Einstieg sind bewiesen,
+      // bevor der erste Klick passiert. Headless ist Standard.
+      const browser = await openBrowser({ uiUrl: ctx.base, apiUrl: ctx.base, token: ctx.token, suite: 'docker-user-e2e' })
+      const page = await browser.newPage({ width: 1440, height: 1000 })
       const consoleErrors = []
       const responses = []
       page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
@@ -268,8 +265,8 @@ const CASES = [
     id: 'docker-user-workspace-selection',
     label: 'Workspace W per Auswahl im Composer binden und im Job-Drawer nachweisen',
     async run(ctx) {
-      const browser = await chromium.launch({ headless: true })
-      const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+      const browser = await openBrowser({ uiUrl: ctx.base, apiUrl: ctx.base, token: ctx.token, suite: 'docker-user-e2e' })
+      const page = await browser.newPage({ width: 1440, height: 1000 })
       const consoleErrors = []
       const responses = []
       page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
@@ -486,13 +483,10 @@ const CASES = [
       const detail = await ctx.json(`/api/sessions/${encodeURIComponent(session.id)}`)
       assert.ok(detail.session.jobs >= 2, `Session-Jobs ${detail.session.jobs}`)
 
-      let browser
-      try {
-        browser = await chromium.launch({ headless: true })
-      } catch (error) {
-        throw new Error(`Playwright-Browser fehlt: ${error.message}. Einmalig \`npm run test:ui:install\` ausfuehren.`)
-      }
-      const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+      // Ein Ziel, ein Browser: Health, Token und L4-Einstieg sind bewiesen,
+      // bevor der erste Klick passiert. Headless ist Standard.
+      const browser = await openBrowser({ uiUrl: ctx.base, apiUrl: ctx.base, token: ctx.token, suite: 'docker-user-e2e' })
+      const page = await browser.newPage({ width: 1440, height: 1000 })
       const consoleErrors = []
       page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
       try {
@@ -607,13 +601,10 @@ const CASES = [
 
       // Dieselben Entscheidungen muessen im sichtbaren Routing-Strom stehen;
       // nicht nur im API-JSON, sondern als UI-Ereignis mit Grund.
-      let browser
-      try {
-        browser = await chromium.launch({ headless: true })
-      } catch (error) {
-        throw new Error(`Playwright-Browser fehlt: ${error.message}. Einmalig \`npm run test:ui:install\` ausfuehren.`)
-      }
-      const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } })
+      // Ein Ziel, ein Browser: Health, Token und L4-Einstieg sind bewiesen,
+      // bevor der erste Klick passiert. Headless ist Standard.
+      const browser = await openBrowser({ uiUrl: ctx.base, apiUrl: ctx.base, token: ctx.token, suite: 'docker-user-e2e' })
+      const page = await browser.newPage({ width: 1440, height: 1000 })
       const consoleErrors = []
       page.on('console', (msg) => { if (msg.type() === 'error') consoleErrors.push(msg.text()) })
       try {
@@ -680,12 +671,13 @@ function freePort() {
   })
 }
 
+// Chromium wird vor dem Stackstart geprueft: ein fehlender Browser ist eine
+// Umgebungsluecke, kein Docker-Fehler.
 function assertBrowser() {
   try {
-    const executable = chromium.executablePath()
-    if (!existsSync(executable)) throw new Error(`nicht gefunden: ${executable}`)
+    requireChromium()
   } catch (error) {
-    throw new Error(`Playwright-Chromium fehlt (${error.message}). Vor dem Docker-Build \`npm run test:ui:install\` ausfuehren.`)
+    throw new Error(`${error.message} Vor dem Docker-Build \`npm run test:ui:install\` ausfuehren.`)
   }
 }
 
@@ -1001,6 +993,9 @@ ${providerBlock}
     const headers = { Origin: base }
     const ctx = {
       base,
+      // Derselbe Token, den der Stack bekommt; der Browser traegt ihn per
+      // Header. Die UI selbst sendet keinen.
+      token: String(process.env.FACTORY_TOKEN || '').trim(),
       live: LIVE,
       expectedProvider: LIVE ? 'nvidia' : 'lmstudio',
       expectedModel: LIVE ? LIVE_MODEL : 'docker-stub-model',

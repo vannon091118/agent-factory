@@ -9,7 +9,7 @@ import { spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { chromium } from '@playwright/test'
+import { openBrowser, requireChromium } from './browser.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..', '..')
@@ -69,10 +69,9 @@ async function waitHealth(base) {
 
 function assertBrowser() {
   try {
-    const executable = chromium.executablePath()
-    if (!existsSync(executable)) throw new Error(`nicht gefunden: ${executable}`)
+    requireChromium()
   } catch (error) {
-    throw new Error(`Playwright-Chromium fehlt (${error.message}). Vor dem Docker-Test \`npm run test:ui:install\` ausfuehren.`)
+    throw new Error(`${error.message} Vor dem Docker-Test \`npm run test:ui:install\` ausfuehren.`)
   }
 }
 
@@ -162,7 +161,9 @@ async function main() {
     assert.doesNotMatch(JSON.stringify(workspaces), /\/workspaces\/|\/home\/|\\workspaces\\/, 'API leakt einen Workspace-Root')
     assert.ok(!JSON.stringify(workspaces).includes('W'), 'API bietet ohne Konfiguration ein W an')
 
-    browser = await chromium.launch({ headless: true })
+    // Erst das Ziel beweisen, dann der Browser. Ohne lebenden Daemon bricht der
+    // Lauf ab, statt eine leere Seite zu pruefen.
+    browser = await openBrowser({ uiUrl: base, apiUrl: base, token: String(process.env.FACTORY_TOKEN || '').trim(), suite: 'docker-empty-e2e' })
     const page = await browser.newPage()
     await page.goto(base, { waitUntil: 'domcontentloaded', timeout: 20000 })
     await page.waitForSelector('#jobform', { timeout: 10000 })

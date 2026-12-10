@@ -179,6 +179,14 @@ Der klassische Leitstand ist entfernt; die Punkte hier sind der Rest des Umbaus.
 
 ## In diesem Turn bemerkt, nicht erledigt
 
+- [ ] **Docker-E2E-Fälle klicken den gelöschten Klassiker.**
+  `docker-user-e2e.mjs` und `docker-empty-workspace-e2e.mjs` warten auf
+  `#jobform`, `#drawer`, `#filters` und `#chats` — das Vanilla-Panel, das die
+  L4-Phase entfernt hat. Seit dem gemeinsamen Zielbeweis brechen sie an der
+  Wartestelle klar ab, statt eine leere Seite zu screenshotten; umgestellt sind
+  sie nicht. Abnahme: je Fall ein grüner Lauf gegen die L4-Shell mit echten
+  Selektoren, ohne Docker nicht prüfbar.
+
 - [ ] **Zehn Laufzeitlogs sind getrackt, obwohl `.gitignore` sie als Laufzeit
   führt.** `docs/audits/testkette/*.log` steht dort als „kein Quellstand“, die
   Dateien liegen aber im Baum — und `factory/test/docs-metrics.mjs` liest
