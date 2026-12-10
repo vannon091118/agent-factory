@@ -13,6 +13,10 @@
 // werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
 export const EXPECTED = {
   hooks: 49,
+  // Modustrennung: 28 Pruefungen, jede gegen einen laufenden Daemon oder seine
+  // Ausgabe. Vier Prozesse (zwei Verweigerungen, Entwicklung, Produktion) plus
+  // zwei reine Ableitungen; kein Container, weil ohne Docker kein Beleg existiert.
+  runtimeMode: 28,
   domain: 14,
   release: 20,
   // 12 statt 9: Zielbeweis (`target`), geschlossener Browser (`browser_clean`)
@@ -208,7 +212,10 @@ export const EXPECTED = {
 // Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
 // P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
 // ohne docker und empty, nicht uebernommen.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2126 }
+// 10.12.2026: der Modustest ist die 21. Gate-Suite. 2126 native Checks plus
+// seine 28 (gemessen, nicht geschaetzt) ergeben 2154. `deep` bleibt 84: der
+// Teil liegt im Gate und verschiebt keinen Tiefen-Eintrag.
+export const REGISTRY_MIN = { gate: 21, deep: 84, nativeSum: 2154 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -262,6 +269,9 @@ export const ROTATION_EST_MS = {
 export const NATIVE_SUITES = [
   // 1. Interne Guards und Rollenrechte.
   { key: 'hooks', script: 'hooks.mjs', expected: EXPECTED.hooks, timeoutMs: 60000, estMs: 2286 },
+  // Modus: Entwicklung und Produktion starten, Unterschiede messen statt
+  // behaupten. Gate, weil ein Modus ohne Pruefung nur ein neuer Name ist.
+  { key: 'runtimeMode', script: 'runtime-mode.mjs', expected: EXPECTED.runtimeMode, timeoutMs: 120000, estMs: 9000, gate: true },
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
   { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, estMs: 200, gate: true },

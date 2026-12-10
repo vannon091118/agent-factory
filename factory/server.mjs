@@ -1,7 +1,8 @@
-// Daemon: HTTP-API, Live-Stream und Web-Oberflaeche auf 127.0.0.1.
-// Der Router liegt in server/: shared.mjs (Bindung, Token, Same-Origin),
-// static.mjs (Assets) und routes/{system,agents,flow,github}.mjs. Hier stehen
-// nur Bootstrap, die Auth-Gates und die Reihenfolge der Gruppen.
+// Daemon: HTTP-API, Live-Stream und Web-Oberflaeche. Der Modus kommt aus
+// shared/runtime-mode.mjs; hier stehen nur Bootstrap, Auth-Gates, CORS,
+// Fehlerform und die Reihenfolge der Routengruppen. Der Router liegt in
+// server/: shared.mjs (Bindung, Token, Same-Origin), static.mjs (Assets)
+// und routes/{system,agents,flow,github}.mjs.
 import http from 'node:http'
 import { writeFile, unlink } from 'node:fs/promises'
 import { spawn } from 'node:child_process'
@@ -12,6 +13,9 @@ import { trace } from './lib/trace.mjs'
 import { syncCapabilityRegistry } from './lib/capability-store.mjs'
 import { purgeExpiredSessions } from './lib/session-repo.mjs'
 import { json, statusFor } from './lib/http.mjs'
+import {
+  corsFor, errorPayload, isInternalPayload, isProduction, MODE, bindHint,
+} from './shared/runtime-mode.mjs'
 import {
   PORT, HOST, TOKEN, EXPOSED_BIND, ALLOW_INSECURE_BIND,
   pidFile, dbLabel, requireToken, requireSameOrigin,
@@ -49,13 +53,9 @@ async function handle(req, res) {
   // runs). Eine Liste, die man ergaenzen muss, ist eine Liste, die man
   // vergisst. Lesen ist nicht harmlos: Missionen tragen Ziele, Releases Diff
   // und Evidenz, Workspaces Dateisystem-Wurzeln.
-  //
-  // Zwei Ausnahmen, beide begruendet:
-  //   /api/health             der Healthcheck und das Start-Warten brauchen ihn;
-  //   /api/github/oauth/callback  kommt als Browser-Redirect von GitHub und kann
-  //                           keinen Header setzen (auf Loopback ohnehin frei).
-  // `requireToken` ist auf Loopback ein No-op (TOKEN_ENFORCED), die lokale UI
-  // bleibt also unveraendert bedienbar.
+  // Zwei Ausnahmen: /api/health (Healthcheck, Start-Warten) und der
+  // GitHub-OAuth-Callback (Browser-Redirect, kann keinen Header setzen; auf
+  // Loopback ohnehin frei). `requireToken` ist auf Loopback ein No-op.
   const mutating = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS'
   const publicApi = route === '/api/health' || route === '/api/github/oauth/callback'
   if (route.startsWith('/api/') && !publicApi) {
@@ -111,9 +111,8 @@ if (process.argv.includes('--ensure')) {
 }
 
 await init()
-// Die Archivfrist ist persistiert; dieser Lauf setzt sie beim Start durch und
-// nicht erst, wenn jemand die Session-Liste oeffnet. Ein Fehler darf den
-// Daemon nicht blockieren, der naechste Heartbeat oder Sweep versucht es erneut.
+// Die Archivfrist ist persistiert; dieser Lauf setzt sie beim Start durch, nicht
+// erst beim Oeffnen der Liste. Ein Fehler blockiert den Daemon nicht.
 await sweepArchives('startup')
 archiveSweep = setInterval(() => { void sweepArchives('interval') }, ARCHIVE_SWEEP_MS)
 archiveSweep.unref?.()
@@ -127,29 +126,30 @@ try {
   await trace('capabilities.sync_error', { error: error.message })
 }
 const server = http.createServer((req, res) => {
+  // CORS nur in Entwicklung (runtime-mode.mjs); Produktion antwortet hier nicht.
+  const cors = corsFor(req.headers.origin)
+  if (cors) for (const [name, value] of Object.entries(cors)) res.setHeader(name, value)
+  if (cors && req.method === 'OPTIONS') { res.writeHead(204).end(); return }
   handle(req, res).catch((error) => {
     const code = statusFor(error)
-    // `feld` nennt das abgelehnte Eingabefeld, damit ein Client nicht raten muss,
-    // welcher Teil seines Bodys falsch war. Fehlt es, bleibt das Format wie vorher.
-    const payload = { error: error.message, code: error.code || null }
-    if (error.feld) payload.feld = error.feld
-    // Additiv: wenn der Fehler die naechste Aktion offensichtlich kennt (Feld
-    // oder not_found), reist sie mit. Kein bestehendes Feld wird umbenannt.
-    const nextAction = error.nextAction || (error.feld
-      ? `Feld "${error.feld}" korrigieren`
-      : error.code === 'not_found' ? 'ID oder Route pruefen' : null)
-    if (nextAction) payload.nextAction = nextAction
+    // 4xx ist Vertrag und bleibt lesbar; 5xx verliert in Produktion den Text.
+    const payload = errorPayload(error, code)
+    if (!isInternalPayload(payload) && error.feld) payload.feld = error.feld
+    // Additiv: kennt der Fehler die naechste Aktion, reist sie mit; nichts wird umbenannt.
+    const nextAction = error.nextAction || (error.feld ? `Feld "${error.feld}" korrigieren` : error.code === 'not_found' ? 'ID oder Route pruefen' : null)
+    if (nextAction && !isInternalPayload(payload)) payload.nextAction = nextAction
+    // Produktion: der echte Grund steht im Log, nicht in der Antwort.
+    if (isInternalPayload(payload)) console.error(`factory: ${req.method} ${req.url} -> 500 ${error.message}`)
     json(res, code, payload)
   })
 })
 
-// Fail-closed: ein exponierter Bind ohne Token ist ein offenes Schreibrecht
-// fuer jeden im Netz. Lieber kein Start als ein stiller. Die Test-Ausnahme
-// muss explizit gesetzt und im Log sichtbar sein.
+// Fail-closed: ein exponierter Bind ohne Token ist ein offenes Schreibrecht fuer
+// jeden im Netz. Die Test-Ausnahme gilt nur in Entwicklung, nicht in Produktion.
 if (EXPOSED_BIND && !TOKEN && !ALLOW_INSECURE_BIND) {
   console.error(
     `factory: Bindung ${HOST}:${PORT} ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. `
-    + 'Setze FACTORY_TOKEN (Bearer/x-factory-token) oder, ausschliesslich fuer Tests, FACTORY_ALLOW_INSECURE_BIND=1.',
+    + `Setze FACTORY_TOKEN (Bearer/x-factory-token) ${bindHint()}`,
   )
   process.exit(1)
 }
@@ -158,9 +158,9 @@ if (EXPOSED_BIND && !TOKEN && ALLOW_INSECURE_BIND) {
 }
 
 server.listen(PORT, HOST, async () => {
-  await writeFile(pidFile(), `${JSON.stringify({ pid: process.pid, port: PORT, host: HOST, seit: new Date().toISOString() })}\n`, 'utf8')
-  await trace('http.listen', { host: HOST, port: PORT, db: dbLabel() })
-  console.log(`factory daemon: http://${HOST}:${PORT}  db=${dbLabel()}`)
+  await writeFile(pidFile(), `${JSON.stringify({ pid: process.pid, port: PORT, host: HOST, mode: MODE, seit: new Date().toISOString() })}\n`, 'utf8')
+  await trace('http.listen', { host: HOST, port: PORT, mode: MODE, db: dbLabel() })
+  console.log(`factory daemon [${MODE}]: http://${HOST}:${PORT}  db=${dbLabel()}${isProduction ? '' : '  (Entwicklung)'}`)
 })
 
 for (const sig of ['SIGINT', 'SIGTERM']) {
