@@ -127,6 +127,14 @@ export const EXPECTED = {
   // Key-Rotation und Folgeroute muessen weiter funktionieren.
   llmAuth: 18,
   skills: 39,
+  // Abgestufte Qualitaet: Konstanten, Monotonie ueber 16 Reihen, Evidence-Art,
+  // Nachweis zum Auftrag, echte Telemetrie-Zeile, kein Rewrite von Bestand.
+  skillQuality: 22,
+  // CVaR und Wilson aus echten Zeilen, Mindeststichprobe, Rangfolge liest die
+  // Werte nicht in die gewichtete Summe.
+  analyticsRisk: 17,
+  // Kontextguete: Position, Formatflags, U-Kurve, echte Spalten, ehrliches null.
+  contextGamma: 30,
   // P7: drei Autonomie-Stufen, Default 1, Outjob-Zaun, Fusion erst auf Stufe 3,
   // Release bleibt manuell, kein zweiter Job-Kind.
   autonomy: 16,
@@ -280,7 +288,11 @@ export const EXPECTED = {
 // zusammengefuehrten Baum: 103 Suiten, 26 Gate, 76 Tiefen-Teile + 9
 // Rotationsfaelle + 1 = 86, nativeSum 2274 (ohne docker und empty). Der erste
 // Wert 87 war eine Additionsannahme; 86 ist im Lauf gezaehlt.
-export const REGISTRY_MIN = { gate: 26, deep: 86, nativeSum: 2274 }
+// 10.12.2026, Messbare Qualitaet und Kontext: `skillQuality` (21),
+// `analyticsRisk` (17) und `contextGamma` (30) laufen im Gate. Gate 26 -> 29,
+// nativeSum 2274 -> 2343 (nachgerechnet ueber EXPECTED ohne docker und empty).
+// `deep` bleibt 86: kein neuer Nicht-Gate-Teil.
+export const REGISTRY_MIN = { gate: 29, deep: 86, nativeSum: 2343 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -405,6 +417,13 @@ export const NATIVE_SUITES = [
   // Fusion-Vorfilter, Sanitizer und Outjob-Parser. Kein Daemon, kein LLM.
   //     07.12.2026 nachgemessen: 136 ms. Der Live-Outjob-Pfad bleibt draussen.
   { key: 'skills', script: 'skills.mjs', expected: EXPECTED.skills, timeoutMs: 60000, estMs: 136 },
+  // Qualitaet ist ein abgestufter Wert aus Contract, Evidence, Nachweis,
+  // Warnung und Contract-Fehler. Reine Formel plus echte Telemetrie-Zeile.
+  { key: 'skillQuality', script: 'skill-quality.mjs', expected: EXPECTED.skillQuality, timeoutMs: 60000, estMs: 200, gate: true },
+  // CVaR (Tail 0.10) und Wilson-Untergrenze: nur rechnen, nur lesen.
+  { key: 'analyticsRisk', script: 'analytics-risk.mjs', expected: EXPECTED.analyticsRisk, timeoutMs: 60000, estMs: 200, gate: true },
+  // Kontextguete Gamma: Abschnitte, Position, Formatflags, Spalten, Ablage.
+  { key: 'contextGamma', script: 'context-gamma.mjs', expected: EXPECTED.contextGamma, timeoutMs: 60000, estMs: 250, gate: true },
   // P7: Autonomie in drei Stufen. Default 1 = manuell; Stufe 2 startet den
   // vorhandenen `skill_outjob`, Stufe 3 erlaubt zusaetzlich Fusion. Kein neuer
   // Job-Kind, derselbe Sanitizer, Release bleibt manuell.

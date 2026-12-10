@@ -250,6 +250,13 @@ db.exec('CREATE INDEX IF NOT EXISTS sessions_purge ON sessions(purge_after)')
 // breiten task_domain. Bestandszeilen bleiben leer und werden beim naechsten
 // Lauf nachgezogen, statt rueckwirkend geraten zu werden.
 ensureColumn('agent_work_telemetry', 'specialization TEXT NOT NULL DEFAULT \'\'')
+// Abgestufte Qualitaet und messbarer Kontext. Bestandszeilen behalten ihren
+// alten Wert und bekommen die Signale NICHT rueckwirkend: was nicht gebucht
+// wurde, wird nicht erfunden. Neue Zeilen tragen ihre Signale selbst.
+ensureColumn('agent_work_telemetry', "quality_signals TEXT NOT NULL DEFAULT '{}'")
+ensureColumn('agent_work_telemetry', "context_atoms TEXT NOT NULL DEFAULT '[]'")
+ensureColumn('agent_work_telemetry', 'context_gamma REAL')
+ensureColumn('agent_work_telemetry', "context_gamma_reason TEXT NOT NULL DEFAULT ''")
 // Altbestand: geschlossene Sessions waren faktisch ein Archiv ohne Frist.
 // Sie bekommen ab jetzt dieselben 30 Tage, statt beim ersten Start lautlos zu
 // verschwinden. Die Frist beginnt bei der Migration, nicht rueckdatiert.

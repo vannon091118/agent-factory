@@ -3,6 +3,8 @@
 // It deliberately does not award XP, subtract XP, delete skills, or mutate the
 // existing progression ledger: telemetry is evidence, not a second reward system.
 import { all, get, run, tx } from './db.mjs'
+import { qualityForJob } from './skill-quality.mjs'
+import { takeContextSections } from './analytics/context-gamma.mjs'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0))
 const asNumber = (value, fallback = 0) => {
@@ -114,30 +116,14 @@ export function recordAgentWorkTelemetry(job, { agentId = null, taskDomain = '',
     const usage = parseJson(job.usage, {}) || {}
     const tokens = Math.max(0, asNumber(usage.prompt_tokens)) + Math.max(0, asNumber(usage.completion_tokens))
     const durationMs = durationFor(job)
-    const contract = parseJson(job.contract, null)
     const contractError = Boolean(job.contract_error || job.contractError || exit === 95)
-    const hasContract = Boolean(contract && typeof contract === 'object' && !Array.isArray(contract) && !contractError)
-    const evidenceCount = Array.isArray(contract?.evidence) ? contract.evidence.length : 0
-    const resultText = String(job.result_preview || job.resultPreview || job.result || '')
-
-    const clean = state === 'complete' && exit === 0 && !contractError && status !== 'complete_with_errors'
-    const warning = status === 'complete_with_errors' || state === 'complete_with_errors'
-    const blocked = state === 'blocked' || exit === 96
-
-    let qualityScore = 0.08
-    if (clean) {
-      qualityScore = 0.82
-      if (hasContract) qualityScore += 0.10
-      if (evidenceCount > 0) qualityScore += 0.06
-      else if (resultText.trim().length >= 80) qualityScore += 0.02
-    } else if (warning) {
-      qualityScore = 0.46
-    } else if (blocked) {
-      qualityScore = 0.20
-    } else if (contractError) {
-      qualityScore = 0.12
-    }
-    qualityScore = Number(clamp(qualityScore, 0, 1).toFixed(4))
+    // Abgestufte Qualitaet statt Eimer: Contract-Gueltigkeit, Contract-Struktur,
+    // Anzahl und Art der Evidence, Nachweis zum Auftrag, Warnung und
+    // Contract-Fehler sind getrennte Signale (`lib/skill-quality.mjs`). Die
+    // Signale werden mitgebucht, damit jeder Wert nachpruefbar bleibt.
+    const quality = qualityForJob({ ...job, state, status, exit, contractError })
+    const qualityScore = quality.score
+    const clean = quality.signals.state === 'clean'
 
     const durationScore = durationMs > 0
       ? clamp(1 - (durationMs / 90000) * 0.45, 0.2, 1)
@@ -170,12 +156,24 @@ export function recordAgentWorkTelemetry(job, { agentId = null, taskDomain = '',
     const baselineMedian = priorScores.length ? median(priorScores) : 0.62
     const impactDelta = clamp(compositeScore - baselineMedian, -0.5, 0.5)
     const createdAt = job.finished_at || job.finishedAt || job.created_at || job.createdAt || new Date().toISOString()
+    // Der Prompt-Bauer hat die Abschnitte im selben Prozess abgelegt. Fehlt die
+    // Ablage, bleibt Gamma leer und der Grund nennt warum — keine 1.0 als
+    // Ersatz fuer eine Messung, die nie stattfand.
+    const contextPayload = job.contextSections || takeContextSections(String(job.id))
+    const contextAtoms = Array.isArray(contextPayload?.sections) ? contextPayload.sections : []
+    const contextGamma = Number.isFinite(Number(contextPayload?.gamma?.value))
+      ? Number(contextPayload.gamma.value)
+      : null
+    const contextGammaReason = contextGamma === null
+      ? String(contextPayload?.gamma?.reason || 'kein Prompt-Bau fuer diesen Job')
+      : ''
 
     const insert = run(
       `INSERT OR IGNORE INTO agent_work_telemetry
        (job_id, agent_id, role, specialization, task_domain, skillset_key, skill_ids,
-        quality_score, efficiency_score, composite_score, xp_delta, tokens, duration_ms, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        quality_score, quality_signals, efficiency_score, composite_score, xp_delta, tokens, duration_ms,
+        context_atoms, context_gamma, context_gamma_reason, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       String(job.id),
       targetAgentId,
       String(job.role || ''),
@@ -184,11 +182,15 @@ export function recordAgentWorkTelemetry(job, { agentId = null, taskDomain = '',
       skillsetKey,
       JSON.stringify(skillIds),
       qualityScore,
+      JSON.stringify(quality.signals),
       efficiencyScore,
       compositeScore,
       resolvedXpDelta,
       tokens,
       durationMs,
+      JSON.stringify(contextAtoms),
+      contextGamma,
+      contextGammaReason,
       createdAt,
     )
     if (!insert.changes) {
