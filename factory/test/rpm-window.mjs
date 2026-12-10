@@ -266,11 +266,18 @@ try {
 
   // Phase 2: Deckel kleiner als das Fenster. Dann ist Aufgeben richtig — aber
   // mit Exit 3 und Grund, nicht als Haenger und nicht als Codefehler.
+  //
+  // 300 s statt 5 s: bei 5 s hing der Fall an der Uhr. War der Host langsam,
+  // lief der erste Job ueber die Fenstergrenze, der Slot wurde frei und der
+  // zweite Job endete `complete` — der Test wurde rot, ohne dass sich das
+  // Verhalten geaendert hatte. Ein Fenster, das den Test ueberdauert, macht die
+  // Aussage deterministisch; die Zeitrechnung selbst prueft `rpm-clock.mjs`
+  // gegen eine injizierte Uhr.
   calls.length = 0
   callTimes.length = 0
   await phase({
     name: 'cap',
-    windowMs: 5000,
+    windowMs: 300000,
     capMs: 250,
     jobs: 2,
     async checks(base) {

@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 173 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 175 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -129,7 +129,7 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 173 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 175 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **32 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -218,7 +218,7 @@ unten (base → focus → evidence → turn).
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
 | P0-Metriken | `lib/routing/metrics.mjs` | `routingMetrics`, 72 Zeilen |
-| Key-Wahl + 429/Cooldown | `lib/router.mjs` | `rpmLimitFor:111`, `providerCapacity:133`, `pickKey:187`, `observe:264` |
+| Key-Wahl + 429/Cooldown | `lib/router.mjs` + `lib/routing/window.mjs` | `rpmLimitFor:77`, `providerCapacity:99`, `pickKey:153`, `observe:230`; Fenster/Deckel in `window.mjs` (`keyFreeAt:41`, `waitFrom:56`, `rpmPlan:65`) |
 | Gewichte (Vektor) | `lib/routing-policy.mjs` | `DEFAULT_WEIGHTS`, `SCOPE_WEIGHTS`, `resolveWeights`, `rankCandidates` |
 | Gewichts-Override aus `meta` | `lib/scoring/weights.mjs` | `weightsFor` einziger Export |
 | Modell-Scores (EWMA) | `lib/scoring/ledger.mjs` | `recordModelOutcome`, `loadScores`, `modelScores` |
@@ -236,7 +236,7 @@ unten (base → focus → evidence → turn).
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
 | Team-Meeting/Battle (optional) | `lib/intake/question-catalog.mjs` + `lib/intake/catalog-store.mjs` + `lib/mission/battle.mjs` + `lib/mission/battle-store.mjs` + `lib/mission/stages.mjs` | Katalogentwurf mit Pflichtfragen wird persistiert; `catalogView` liefert nur `id`, `goal`, `missionId`, `status`, `catalog` und Zeitstempel, keinen Session-, Workspace- oder Rohkontext; `POST /api/catalogs/:id/approve` startet erst nach Antworten und Freigabe eine blockierte Mission und den Job `team_meeting`; `runJob` führt das Battle aus und speichert es in `battles`; fünf unabhängige Antworten auf den freigegebenen Fragenkatalog, je eigenes gepinntes Modell mit SHA-256-Fingerprint aus Modell, Provider, deklarierter Capability und gelerntem Vektor; Overlay mit n/5 und Differenzen, fünf Stimmen, Nutzer-Veto und -Freigabe; `approveBattleForMission` ruft `releaseBattleJobs` als einzigen Folgepfad auf und ordnet den Plan-Job ein; Veto/Reopen bleiben vor dem Plan-Job; ein fehlgeschlagenes Team-Meeting ist ueber `POST /api/missions/:id/team-meeting/retry` wiederholbar, ein Claim ohne Mission wird mit derselben Missions-ID fortgesetzt; eigener `job_kind = 'team_meeting'`; die Mission uebernimmt die Abnahme aus der Katalog-Pflichtfrage `acceptance`, ein Battle ohne Abnahme startet nicht; ein Fehler vor oder im Battle-Executor setzt die Stage `failed` und den Job terminal `failed`, statt `blocked` + `running` zu hinterlassen; ein Providerfehler im Battle behaelt seinen Exit (91), eine ungueltige Modellantwort endet als Contract-Fehler 95 |
 | Atomizer-Split | `lib/atomizer.mjs` + `lib/guild.mjs` (`atomizeGoal`) + `lib/mission/stages.mjs` (Plan) | mechanisch deterministisch (Listen, Dateien, Sätze) ohne Modell; semantisch nur mit Budget und nur wenn mechanisch nicht reicht; der Plan-Prompt trägt den mechanischen Split |
-| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 394 + 337/173/100/138/31 Zeilen |
+| Release-Orchestrierung | `lib/release-service.mjs` + `lib/release/{git,store,markers,background,common}.mjs` | 394 + 345/173/100/138/31 Zeilen |
 | GitHub-Konnektor | `lib/github/{oauth,gh,api,store,service,integration}.mjs` | OAuth-Code-Tausch und lokaler gh-Import, REST-Aufrufe, Verbindungen/Repos, Klone + Worktrees, Branch-/Diff-Übersicht, PR-Erzeugung und optionale Git-QA; Token nur in der DB |
 | Patch-Engine | `lib/patcher.mjs` + `lib/patcher/*` | `applyBundle` in `patcher/apply.mjs:14`, `verifyBundle` in `:160` |
 | LLM-Aufruf | `lib/llm.mjs` | Exporte `chat` und `promptBytesOf` (UTF-8-Promptgröße, eine Quelle für Routing-Entscheidung und Telemetrie); `maxSteps: 0` = ein Completion ohne Werkzeuge. Zeilenzahl hier bewusst nicht gepinnt — sie wandert mit jedem Edit und war zuletzt schon falsch; die übrigen Zeilenzahlen in diesem Dokument sind maschinell geprüft (`docs.sizes`, `docs.orchestrator_size`) |
@@ -517,7 +517,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    Live-Outjob-Pfad mit echtem Modellaufruf bewusst nicht geprüft wird.
 5. **Flache UI-Dateinamen.** `factory/server/static.mjs:52`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
-6. **429-/P2-Doktrin.** `router.mjs:31/41/52/66/81/111/133/187/264`:
+6. **429-/P2-Doktrin.** `router.mjs:29/38/77/99/153/230` und `routing/window.mjs:19/41/56/65`:
    Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,
    `providerCapacity`, `pickKey`, `observe`. `failures === 0` plus
    Fallback-Trace, Modell-Limit, inflight pro Key und RPM-Override sind

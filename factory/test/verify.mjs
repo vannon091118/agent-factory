@@ -30,8 +30,10 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decideGate, excusedGapExit, gapCleanSkip, gapPassFloor, gapReason, isCleanUnit, isExcusedGapFail } from './runner-gate.mjs'
-import { applyBrowserLibs, missingLibs } from '../tools/browser-libs.mjs'
+import { decideGate, isCleanUnit } from './runner-gate.mjs'
+import { classifyRun } from '../lib/run-summary.mjs'
+import { probes } from './probes.mjs'
+import { applyBrowserLibs } from '../tools/browser-libs.mjs'
 import { applyGhPath } from '../tools/gh-bin.mjs'
 import {
   EXPECTED,
@@ -188,62 +190,34 @@ applyBrowserLibs()
 // `gh` liegt nach `npm run test:ui:libs` in `~/.local/bin`. Ohne diesen Pfad
 // waere die Sonde falsch-negativ und `release` bliebe "Umgebungsluecke".
 applyGhPath()
-// Chromium wird gestartet, nicht befragt. `chromium --version` antwortet auch
-// dann noch, wenn der Browser wegen fehlender Shared Libraries keinen Kontext
-// aufmacht — die alte Sonde log deshalb und liess den Tiefenlauf hart rot werden.
-//
-// Drei Ausgaenge, drei Bedeutungen:
-//   0 gestartet, leerer Kontext, geschlossen
-//   3 Binary fehlt                                 -> Fehler, keine Ausrede
-//   4 Start scheitert, aber nur Libs fehlen        -> Umgebungsfall mit Hinweis
-//   5 Start scheitert aus einem anderen Grund      -> Fehler
-function probeChromium() {
-  const script = [
-    "import fs from 'node:fs'",
-    "import { chromium } from '@playwright/test'",
-    "let exe = ''",
-    "try { exe = chromium.executablePath() } catch { process.exit(3) }",
-    "if (!exe || !fs.existsSync(exe)) process.exit(3)",
-    'try {',
-    '  const browser = await chromium.launch()',
-    '  const page = await browser.newPage()',
-    "  await page.setContent('<!doctype html><title>probe</title>')",
-    '  await browser.close()',
-    '  process.exit(0)',
-    '} catch (error) {',
-    '  console.log(exe)',
-    "  console.error(String((error && error.message) || error).slice(0, 300))",
-    '  process.exit(4)',
-    '}',
-  ].join('\n')
-  const probe = spawnSync(process.execPath, ['--input-type=module', '-e', script], { encoding: 'utf8', timeout: 60000 })
-  if (probe.status === 0) return { ok: true, libs: false, missing: [] }
-  if (probe.status !== 4) return { ok: false, libs: false, missing: [] }
-  // Der Start ist gescheitert. Jetzt zaehlt `ldd`, welche Sonames der Loader
-  // nicht aufloest — nicht die Existenz des Binary und nicht die Fehlermeldung
-  // von Playwright, die nur "browser has been closed" sagt.
-  const exe = String(probe.stdout || '').trim().split('\n').filter(Boolean).pop()
-  const missing = exe && fs.existsSync(exe) ? missingLibs([exe]) : []
-  // `ok` bleibt falsch: ein Browser, der keinen Kontext aufmacht, ist nicht
-  // lauffaehig. `libs` sagt, warum — und nur dieser Fall ist eine Umgebungsluecke.
-  return { ok: false, libs: missing.length > 0, missing }
+// Werkzeuge werden geprobt, nicht aus einem Fehlschlag geraten. Jede Sonde
+// liefert `ok`, `command` und `detail`; eine fehlende Umgebung wird als SKIP
+// gezaehlt, eine vorhandene Umgebung, die trotzdem scheitert, als FAIL.
+applyBrowserLibs()
+// `gh` liegt nach `npm run test:ui:libs` in `~/.local/bin`. Ohne diesen Pfad
+// waere die Sonde falsch-negativ und `release` bliebe ein falscher Skip.
+applyGhPath()
+const probed = probes()
+const tool = (name) => probed[name] || { ok: true, command: name, detail: 'keine Sonde', missing: false }
+// Ein Skip braucht eine benannte, ausgefuehrte Sonde. `requires` in
+// `suites.mjs` nennt genau ein Werkzeug; fehlt es, wird die Suite nicht
+// gestartet und nicht als PASS gezaehlt. Ist das Werkzeug da, aber kaputt
+// (`missing: false`, `ok: false`), ist das kein Skip, sondern ein Fehler: eine
+// defekte Umgebung ist kein Umgebungsfall.
+function skipFor(unit) {
+  if (!unit.requires) return null
+  const probe = tool(unit.requires)
+  if (probe.ok) return null
+  if (probe.missing === false) {
+    return { hard: true, key: unit.key, reason: `${unit.requires} ist da, funktioniert aber nicht: ${probe.detail}`, command: probe.command }
+  }
+  return { key: unit.key, reason: `${unit.requires} fehlt: ${probe.detail}`, command: probe.command }
 }
-const chromiumProbe = probeChromium()
-const external = {
-  gh: spawnSync('gh', ['--version'], { encoding: 'utf8' }).status === 0,
-  // Plattform als Umgebungsfakt: SIGKILL gibt es auf Windows nicht, und eine
-  // Suite, die das ehrlich als SKIP meldet, ist keine rote Pruefung.
-  posix: process.platform !== 'win32',
-  // Lauffaehigkeit statt Existenz. `chromium` ist nur wahr, wenn ein echter
-  // leerer Kontext aufging; `chromiumLibs` trennt die fehlenden
-  // Systembibliotheken von einem kaputten Browser (der bleibt ein Fehler).
-  chromium: chromiumProbe.ok,
-  chromiumLibs: chromiumProbe.libs,
-}
-// Die Gap-Wahrheit steht in `runner-gate.mjs` (`GAPS`); hier wird nur
-// abgefragt. Neue Luecken brauchen genau einen Tabelleneintrag.
-const gapFor = (key) => gapReason(key, external)
 const failNames = new Set()
+// Ein Lauf zaehlt Skip und nicht_gelaufen getrennt. Beides ist nicht gruen:
+// die Frueher-Einordnung "Umgebungsluecke -> GATE pass_with_environment_gaps"
+// versteckte, dass vier Teile nie gelaufen sind.
+const skips = []
 // Ausfuehrungsfehler ohne belegte Umgebungsluecke. Getrennt von `failed`, weil
 // nur diese Menge darueber entscheidet, ob heruntergestuft werden darf.
 const hardExit = new Set()
@@ -364,12 +338,10 @@ function account(unit, result) {
   if (result.timedOut) {
     console.error(`Verifikation ${unit.label}: Zeitlimit ${unit.timeoutMs} ms ueberschritten`)
   }
-  // Ein Exit != 0 ist nur dann eine Umgebungsluecke, wenn die Gap-Tabelle sie
-  // fuer genau diesen Key belegt UND jeder FAIL zu dieser Luecke gehoert. Ein
-  // Abbruch ohne FAIL-Zeile oder ein zusaetzlicher Fehlschlag ist hart — auch
-  // wenn alle PASS-Zahlen zufaellig stimmen.
-  const excused = excusedGapExit(unit.key, unitFails, external)
-  if (result.error || result.timedOut || (!excused && (unitFails.length > 0 || result.status !== 0))) {
+  // Ist das Werkzeug da, gibt es keine Ausrede: ein FAIL oder ein Exit != 0
+  // ist ein Fehler. Fehlende Werkzeuge werden vor dem Start als SKIP erkannt
+  // (`skipFor`) und kommen hier gar nicht an.
+  if (result.error || result.timedOut || unitFails.length > 0 || result.status !== 0) {
     hardExit.add(unit.label)
     // `decideGate` kehrt bei `failed=false` sofort zurueck. Ein harter Exit
     // muss deshalb auch dann `failed` setzen, wenn die Suite mit 0 endet.
@@ -392,7 +364,7 @@ function account(unit, result) {
     if (pass !== unit.expected || fail !== 0) {
       console.error(`Verifikation ${unit.label}: erwartet ${unit.expected} PASS, war ${pass} PASS/${fail} FAIL`)
       failed = true
-      if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+      expectedMisses.add(unit.key)
     }
     return
   }
@@ -402,7 +374,7 @@ function account(unit, result) {
     if (pass !== 1 || fail !== 0 || !seen) {
       console.error(`Verifikation docker ${unit.caseId}: kein gruener, ausgeführter Fall`)
       failed = true
-      if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+      expectedMisses.add(unit.key)
     } else {
       counts.docker += 1
     }
@@ -413,7 +385,7 @@ function account(unit, result) {
     if (pass !== unit.expected || fail !== 0 || !unit.passLine.test(result.stdout)) {
       console.error('Verifikation docker empty: Leer-Katalog nicht grün')
       failed = true
-      if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+      expectedMisses.add(unit.key)
     } else {
       counts.empty = 1
     }
@@ -427,7 +399,7 @@ function account(unit, result) {
     if (fail !== 0 || !summary || summary[1] !== String(unit.expected) || summary[1] !== summary[2]) {
       console.error(`Verifikation ${unit.label}: erwartet ${unit.expected}/${unit.expected}, war ${summary ? `${summary[1]}/${summary[2]}` : 'keine Summe'}${fail ? `, ${fail} FAIL` : ''}`)
       failed = true
-      if (!gapFor(unit.key)) expectedMisses.add(unit.key)
+      expectedMisses.add(unit.key)
     }
     counts[unit.key] = summary ? Number(summary[1]) : 0
     return
@@ -436,16 +408,9 @@ function account(unit, result) {
   if (pass !== unit.expected || fail !== 0) {
     console.error(`Verifikation ${unit.key}: erwartet ${unit.expected} PASS, war ${pass} PASS/${fail} FAIL`)
     failed = true
-    // Eine Gap-Suite ohne jede FAIL-Zeile ist nicht entschuldigt: dann fehlt
-    // eine Pruefung still, statt an der belegten Umgebungsluecke zu scheitern.
-    // Dasselbe gilt, wenn neben dem belegten FAIL eine weitere Pruefung fehlt
-    // (`release` 18/20 mit branch_binding): die Untergrenze ist 19.
-    const floor = gapPassFloor(unit.key, unit.expected, external)
-    // Belegte Umgebungsluecke mit sauberem Ausfall: die Suite schreibt SKIP und
-    // keine PASS-Zeile. Ein FAIL oder ein Ausfall ohne SKIP bleibt hart.
-    const skipPattern = gapCleanSkip(unit.key, external)
-    const cleanSkip = Boolean(skipPattern) && fail === 0 && skipPattern.test(output)
-    if (!cleanSkip && (!gapFor(unit.key) || fail === 0 || (floor !== null && pass < floor))) expectedMisses.add(unit.key)
+    // Jede Abweichung von der Erwartung ist ein Befund. Eine fehlende Zeile
+    // ist keine Umgebungsluecke: Umgebungen werden vor dem Start geprobt.
+    expectedMisses.add(unit.key)
   }
   // Auch rot bleibt die tatsaechliche Zahl sichtbar: 18/20 ist eine Aussage,
   // 0/20 waere eine Luege ueber den Lauf.
@@ -476,6 +441,20 @@ function runPool(units, limit) {
       queue.splice(i, 1)
       i -= 1
       if (unit.lock) locks.add(unit.lock)
+      const skip = skipFor(unit)
+      if (skip) {
+        if (unit.lock) locks.delete(unit.lock)
+        if (skip.hard) {
+          // Werkzeug vorhanden, aber kaputt: kein Skip, sondern ein Fehler.
+          failed = true
+          hardExit.add(unit.label)
+          process.stdout.write(`\n### ${unit.label} tool_fault\nFAIL  ${unit.key}.werkzeug — ${skip.reason} (Sonde: ${skip.command})\n`)
+        } else {
+          skips.push(skip)
+          process.stdout.write(`\n### ${unit.label} skip\nSKIP  ${unit.key} — ${skip.reason} (Sonde: ${skip.command})\n`)
+        }
+        continue
+      }
       activeCount += 1
       runOne(unit).then((result) => {
         activeCount -= 1
@@ -646,11 +625,21 @@ console.log(`SUMMARY  docker=${ranDocker ? `${counts.docker}/${EXPECTED.docker}`
 const allNativeExpected = Object.entries(EXPECTED)
   .filter(([key]) => key !== 'docker' && key !== 'empty')
   .reduce((sum, [, value]) => sum + value, 0) + Object.values(SELF_EXPECTED).reduce((sum, value) => sum + value, 0)
-const nativeExpected = dockerOnly ? allNativeExpected : [...units, ...separatedUnits].reduce((sum, unit) => sum + unit.expected, 0)
+// Uebersprungene Teile zaehlen nicht in die erwartete Summe: sie sind weder
+// gelaufen noch "nicht gelaufen", sie sind `skip` mit Grund.
+const skippedKeys = new Set(skips.map((entry) => entry.key))
+const nativeExpected = dockerOnly ? allNativeExpected : [...units, ...separatedUnits]
+  .filter((unit) => !skippedKeys.has(unit.key))
+  .reduce((sum, unit) => sum + unit.expected, 0)
 // `not_run` macht die Luecke sichtbar, die vorher nur als Zahlenungleichheit
 // existierte (eine Suite, die abbricht, schreibt weniger PASS-Zeilen).
 const notRun = Math.max(0, nativeExpected - (counts.pass + counts.fail))
 console.log(`SUMMARY  native_expected=${nativeExpected} PASS=${counts.pass} FAIL=${counts.fail} not_run=${notRun}`)
+// Die Zeile, die den Unterschied traegt: ein Lauf mit Skip ist nicht gruen und
+// nicht vollstaendig. `run-summary.mjs` ist die einzige Ableitung.
+const status = classifyRun({ pass: counts.pass, fail: counts.fail, skip: skips.length, notRun, skips })
+console.log(status.statusLine)
+if (status.skipLine) console.log(status.skipLine)
 // Rotationsstand als eigene Zeile: der Wert existiert nur im Tiefenlauf und
 // gehoert in denselben Messblock wie die native Summe. Im Gate ist er `skip`
 // und keine Zahl — eine erfundene 0 waere schlimmer als kein Wert.
@@ -678,14 +667,11 @@ if (gateSuites < REGISTRY_FLOOR.gate || deepParts < REGISTRY_FLOOR.deep || nativ
 // Nur Teile, die in diesem Lauf dran waren, koennen zu kurz sein. Ein im Gate
 // absichtlich uebersprungener Tiefen-Teil ist kein Shortfall, sondern `skip`.
 const shortfalls = Object.keys(EXPECTED).filter((key) => key !== 'docker' && key !== 'empty' &&
-  ranKeys.has(key) && Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
-const envGaps = shortfalls.filter((key) => gapFor(key)).map((key) => `${key} (${gapFor(key)})`)
-const hardShortfalls = shortfalls.filter((key) => !gapFor(key))
-const unexcused = [...failNames].filter((name) => !isExcusedGapFail(name, external))
+  ranKeys.has(key) && !skippedKeys.has(key) && Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
 const decision = decideGate({
-  failed, ranDocker, hardShortfalls, unexcused,
+  failed, ranDocker, skipCount: skips.length, notRun, skips,
+  hardShortfalls: shortfalls,
   hardExit: [...hardExit], expectedMisses: [...expectedMisses], budgetBreaches,
-  envGaps,
 })
 // Jeder Lauf endet mit genau einer GATE-Zeile, auch der gruene. Ohne sie kann
 // `docs-metrics.mjs --from-log` keinen Lauf einlesen und die Messkette bricht

@@ -17,6 +17,7 @@ import { spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { parseRunStatus } from '../lib/run-summary.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const abs = (rel) => path.join(ROOT, rel)
@@ -24,6 +25,11 @@ const date = new Date()
 const stamp = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 const LOG = `docs/metrics/testrun-${stamp}.log`
 const TIME = `docs/metrics/testrun-${stamp}.time`
+// Ein Lauf mit Skips oder Fehlern ist keine Messung. Er bekommt seinen Bericht
+// daneben, mit Datum und Skip-Liste; `metrics.json` bleibt unberuehrt. Genau
+// diese Trennung verhindert, dass ein halber Lauf als Messstand in die Doku
+// wandert.
+const REPORT = `docs/metrics/testrun-${stamp}-incomplete.md`
 
 function run(args, { capture = null } = {}) {
   return new Promise((resolve) => {
@@ -49,8 +55,56 @@ const wallMs = measured.wallMs
 // Fehllauf. `docs:metrics` prueft GATE und schreibt nur einen gruenen Stand.
 fs.writeFileSync(abs(TIME), `# Datum: ${stamp}\nwall_ms=${wallMs}\n`)
 
+const logText = fs.existsSync(abs(LOG)) ? fs.readFileSync(abs(LOG), 'utf8') : ''
+const status = parseRunStatus(logText)
+
+// Die Statuszeile ist Pflicht. Ein Log ohne sie ist nicht einordenbar, und ein
+// nicht einordenbarer Lauf darf keine Messung ersetzen.
+function writeReport(reason) {
+  const lines = [
+    `# Tiefenlauf ${stamp} — nicht adoptiert`,
+    '',
+    `Grund: ${reason}`,
+    '',
+    `- Exit: ${measured.code}`,
+    `- Wandzeit: ${wallMs} ms`,
+    `- pass: ${status.pass === null ? 'unbekannt' : status.pass}`,
+    `- fail: ${status.fail === null ? 'unbekannt' : status.fail}`,
+    `- skip: ${status.skip === null ? 'unbekannt' : status.skip}`,
+    `- not_run: ${status.notRun === null ? 'unbekannt' : status.notRun}`,
+    `- vollstaendig: ${status.complete === null ? 'unbekannt' : status.complete ? 'ja' : 'nein'}`,
+    '',
+    '## Skips',
+    '',
+    ...(status.skips.length
+      ? status.skips.map((entry) => `- \`${entry.key}\`: ${entry.reason || 'ohne Grund'}`)
+      : ['- keine (der Lauf ist aus einem anderen Grund unvollstaendig)']),
+    '',
+    '## Was das bedeutet',
+    '',
+    '`docs/audits/testkette/metrics.json` bleibt auf dem letzten vollstaendigen',
+    'Stand. Dieser Bericht ist der Beleg fuer den Lauf, nicht die Messung.',
+    'Roh-Log: `' + LOG + '`, Zeitmarke: `' + TIME + '`.',
+    '',
+  ]
+  fs.writeFileSync(abs(REPORT), `${lines.join('\n')}\n`)
+  console.error(`[metrics:record] ${reason} — Bericht: ${REPORT}; metrics.json unveraendert.`)
+}
+
+if (status.pass === null) {
+  writeReport('Der Lauf hat keine STATUS-Zeile geschrieben')
+  process.exit(measured.code || 1)
+}
+if (status.fail > 0) {
+  writeReport(`${status.fail} FAIL — ein roter Lauf ist keine Messung`)
+  process.exit(measured.code || 1)
+}
+if (!status.complete) {
+  writeReport(`${status.skip} Skip / ${status.notRun} nicht gelaufen — ein unvollstaendiger Lauf ist keine Messung`)
+  process.exit(measured.code || 1)
+}
 if (measured.code !== 0) {
-  console.error(`[metrics:record] Lauf rot (Exit ${measured.code}); ${LOG} und ${TIME} bleiben als Beleg stehen, metrics.json wird nicht angefasst.`)
+  writeReport(`Exit ${measured.code} ohne FAIL — unerwartet`)
   process.exit(measured.code)
 }
 
@@ -59,4 +113,7 @@ if (metrics.code !== 0) process.exit(metrics.code)
 const numbers = await run(['factory/metrics/doc-numbers.mjs', '--write'])
 if (numbers.code !== 0) process.exit(numbers.code)
 
+// Ein alter Bericht von heute wuerde sonst neben einer gueltigen Messung
+// stehenbleiben und wie ein aktueller Befund aussehen.
+if (fs.existsSync(abs(REPORT))) fs.rmSync(abs(REPORT))
 console.log(`[metrics:record] Quelle ${LOG} (${wallMs} ms) -> docs/audits/testkette/metrics.json und Doku-Zahlen.`)

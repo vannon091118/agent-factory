@@ -256,12 +256,17 @@ export async function ghAvailable() {
 }
 
 export async function runGhPr(release) {
-  if (!await ghAvailable()) throw blocked('GitHub CLI (gh) ist nicht installiert; PR nicht ausgefuehrt')
+  // Reihenfolge ist Teil der Aussage: erst der Zustand, den der Baum selbst
+  // beantworten kann, dann das Werkzeug. Vorher kam `gh fehlt` vor der
+  // Branch-Bindung — ein falscher Branch wurde als fehlende Umgebung gemeldet,
+  // und auf einem Host ohne `gh` war die Bindung nicht pruefbar, obwohl sie es
+  // ohne das Werkzeug ist.
   const snap = await snapshot()
   if (!snap.repo || !snap.remoteUrl) throw blocked('Kein Git-Remote fuer PR')
   if (!release.branch || snap.branch !== release.branch) throw blocked(`Branch hat sich seit der Freigabe geaendert (${release.branch || '?'} -> ${snap.branch}); bitte neu vorbereiten`)
   if (release.remote && snap.remote !== release.remote) throw blocked('Remote hat sich seit der Freigabe geaendert; bitte neu vorbereiten')
   if (release.branch === release.base) throw blocked(`PR braucht einen Arbeitsbranch, nicht ${release.branch}`)
+  if (!await ghAvailable()) throw blocked('GitHub CLI (gh) ist nicht installiert; PR nicht ausgefuehrt')
   const title = `Release ${release.id.slice(-8)}: ${release.evidence}`.slice(0, 120)
   const body = [
     `## Release \`${release.id}\``,
@@ -303,7 +308,7 @@ export async function runGhPr(release) {
 }
 
 export async function runGhMerge(release) {
-  if (!await ghAvailable()) throw blocked('GitHub CLI (gh) ist nicht installiert; Merge nicht ausgefuehrt')
+  // Derselbe Grundsatz wie bei `runGhPr`: Zustand vor Werkzeug.
   if (!release.pr_url) throw blocked('Merge braucht einen PR')
   let text = ''
   try {
@@ -313,6 +318,9 @@ export async function runGhMerge(release) {
     })
     text = `${merged.stdout || ''}\n${merged.stderr || ''}`.trim()
   } catch (error) {
+    // Ein fehlendes Binary ist keine Aussage ueber den PR: eigener Grund,
+    // damit die Meldung nicht wie ein abgelehnter Merge aussieht.
+    if (error.code === 'ENOENT') throw blocked('GitHub CLI (gh) ist nicht installiert; Merge nicht ausgefuehrt')
     text = `${error.stdout || ''}\n${error.stderr || ''}`.trim()
     throw blocked(`gh pr merge: ${text || error.message || 'Fehler'}`)
   }
