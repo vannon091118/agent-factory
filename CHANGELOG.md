@@ -22,6 +22,60 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 **Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
+## 0.0.12f — 2026-12-10 — Ein Browser, ein bewiesenes Ziel
+
+**Der Anlass**
+
+Sieben Stellen starteten ihren eigenen Chromium: `release-api.mjs:79`,
+`responsive-ui.mjs:127`, `docker-user-e2e.mjs` an vier Stellen und
+`docker-empty-workspace-e2e.mjs:165`. Keine setzte ein Ziel, keine ein Token,
+keine prüfte vorher, ob der Daemon überhaupt antwortet. Ein toter Port oder ein
+401 endete als leere Seite mit grünem Haken, und der nächste Lauf meldete
+„Chromium wurde nicht richtig beendet“.
+
+**Was jetzt im Baum liegt**
+
+- `factory/test/browser.mjs` ist die **einzige** Stelle mit `chromium.launch`.
+  `resolveTarget` liefert Adresse und Token aus einer Quelle, in fester
+  Reihenfolge: `FACTORY_URL` (mit `FACTORY_TOKEN`), dann `FACTORY_PREVIEW_URL`,
+  dann der laufende Daemon aus `pid.json` (PID lebt, Port antwortet), dann ein
+  eigener Testdaemon auf freiem Port mit eigenem Datenverzeichnis. Was benutzt
+  wurde, steht als Zeile im Log.
+- `proveTarget` prüft drei Dinge vor dem ersten Klick: `GET /api/health` mit
+  `ok:true`, `GET /api/status` mit dem Token (200), und `/` liefert den
+  L4-Einstieg `/ui/l4-boot.js`. Jeder Fehlschlag bricht ab, bevor Chromium
+  startet.
+- Headless ist Standard; `--headed` (oder `FACTORY_TEST_HEADED=1`) zeigt das
+  Fenster mit demselben Ziel und demselben Token.
+- `close()` schließt Kontext und Browser und prüft `isConnected()`; ein
+  verbundener Browser ist ein Fehlschlag. Die Suiten melden `browser_clean`,
+  `daemon_clean` und die Zahl der Waisen.
+- Der Token geht per Header an `fetch`/XHR. Der Live-Strom läuft über
+  `EventSource`, das keine Header tragen kann; der eigene Testdaemon startet
+  deshalb loopback-only und ohne Tokenzwang. Lieber eine benannte Grenze als ein
+  grüner Test, der lügt.
+- `release-api` nimmt nur einen eigenen Testdaemon (`ownOnly`): sie seedet eine
+  Release-Zeile in ihre DB, ein fremdes Ziel hätte eine andere DB. `responsive`
+  nimmt Ziel und Token aus der Umgebung und ist damit der Env-Beleg.
+- Docker-Suiten sind umgestellt (ein Ziel, Token, echter Abschluss). Ihre
+  Selektoren (`#jobform`, `#drawer`, `#filters`) bleiben unverändert; sie klicken
+  den gelöschten Klassiker und stehen als Befund in `todo.md`.
+- `suites.mjs`: `releaseApi` 12, `responsive` 11, `nativeSum` 2066. Die alten
+  Sollzahlen (je neun) standen gegen tatsächlich zehn und acht PASS-Zeilen —
+  Drift, keine Messung.
+
+**Der Beleg**
+
+- `node factory/test/release-api.mjs` → 12 PASS, Exit 0.
+- `node factory/test/responsive-ui.mjs` → 11 PASS, Exit 0.
+- `FACTORY_URL=http://127.0.0.1:1 node factory/test/responsive-ui.mjs` → Exit 1,
+  „kein Ziel … Abbruch vor dem Browserstart“, `browser_clean — kein Browser
+  gestartet`.
+- Falscher `FACTORY_TOKEN` gegen einen Daemon mit `FACTORY_TOKEN_REQUIRED=1` →
+  Exit 1, „Token passt nicht … /api/status antwortet HTTP 403“.
+- Richtiger Token gegen denselben Daemon → 11/11 grün, Zielzeile nennt
+  `Quelle env:FACTORY_URL` und `/api/status 200 mit Token`.
+
 ## 0.0.12e — 2026-12-09 — Jenova steht in derselben Werkstatt
 
 **Der Anlass**
@@ -190,82 +244,3 @@ jeden Agenten, ein manueller Ton-Regler und Fließtext, der zu technisch wirkte.
   Zwischenberichts aus `compressionReport`.
 - `npm run build:ui`: grün, 680,06 kB.
 - `npm test`: 414/414, `npm run test:docs` grün.
-
-## 0.0.11 — 2026-12-09 — GitHub-Branches, PRs und optionale Git-QA; Kontextkompression
-
-**Der Anlass**
-
-GitHub war ein Verbindungsdialog mit Worktrees, aber ohne Branch-Wahrheit:
-keine Ahead/Behind-Zahlen, keine PR-Übersicht und keine sichere Antwort auf
-"welche Branch darf zuerst?" Die OAuth-App fehlte zusätzlich, obwohl `gh` lokal
-längst angemeldet war. Parallel wuchs der Kontext jedes Jobs, ohne dass eine
-Verdichtung nachvollziehbar gespeichert wurde.
-
-**Was gebaut ist**
-
-- **gh-Import:** `POST /api/github/connect/gh` übernimmt die lokale
-  `gh auth token`-Sitzung serverseitig. Der Token bleibt in SQLite; die UI sieht
-  nur Login und Status. OAuth bleibt der zweite Weg.
-- **Branch- und Diff-Übersicht:** `GET /api/github/repos/:id/overview` liest
-  lokale und `origin`-Branches, ahead/behind, Dateien, Löschungen, letzten
-  Commit und offene PRs. `POST .../sync` ist der einzige schreibende
-  Remote-Aufruf. `POST .../pulls` öffnet einen PR; Merge und Branch-Löschung
-  sind nicht Teil des Konnektors.
-- **GitHub-Drawer als Arbeitsblatt:** Kontozeile mit OAuth- und gh-Status,
-  automatisch geladene Branch-Tabelle mit ahead/behind, Risiko und PR,
-  offene PRs mit Titel und Zielbranch, Worktrees/Vertrauen in einem
-  eingeklappten Bereich, QA-Plan mit sichtbarem Modellverdikt. PR-Titel
-  kommen aus einem Inline-Formular statt aus `window.prompt`.
-- **Optionale Git-QA:** `factory/lib/github/integration.mjs` plant höchstens
-  drei Branches pro Welle, prüft Konflikte mit `git merge-tree` und arbeitet
-  nur in Wegwerf-Worktrees. Ohne `factory_trusted=1` bleibt es beim Plan. Mit
-  Opt-in entsteht nur `factory/integration/<branch>` plus PR; `main` wird nie
-  gemerged, fremde Branches nie force-gepusht. Vor Stufe 3 prüft ein Modell
-  den Plan; fehlende Route oder ungültiges JSON gelten als Ablehnung. Stufe
-  4/5 und ein Konflikt erzeugen eine Team-Eskalation, keine geratene Auflösung.
-  Eine Dateilöschung allein blockiert nicht, weil `main` unangetastet bleibt.
-- **Vier Git-QA-Agenten:** `git-scout`, `git-rebaser`, `git-conflict-thinker`
-  und `git-integrator` haben stabile Keys, eigene Rollenprompts, ein
-  gemeinsames Git-QA-Skillset und Porträts aus dem bestehenden Cast.
-- **Legacy-Team als Runtime-Identität:** Shinon, Vannon, Lhytaria, Lillith und
-  Jenova sind fünf echte Agentenzeilen mit stabilem `agent_key` und
-  `team = 'legacy'` statt reiner UI-Rollen. Ein Modellwechsel hängt nur die
-  Ausführungsbindung um; Spawn und Retirement sind gesperrt. Systemjobs tragen
-  `target_agent_key` und `job_kind = 'legacy_system'`; ein Projektjob kann
-  keinen Legacy-Agenten greifen, und die HTTP-Tür lehnt solche Jobs ab.
-- **Warmstart im Ranking:** Ein neues Modell desselben Providers erbt den
-  gemessenen Vektor seines Scopes statt bei 0,5 zu beginnen; die eigene
-  Exploration sinkt auf 0,02. Das ersetzt keine Messung, verhindert aber, dass
-  vorhandene Erfahrung bei jedem Modellwechsel wegfällt.
-- **LLM-Call-Audit:** `factory/tools/llm-call-audit.mjs` liest die Live-DB
-  read-only und schreibt `artifacts/llm-call-audit.json` sowie `.md` mit
-  Provider-/Modellverteilung, fehlenden Usage-Daten, leeren Contracts und
-  Routing-Ausfällen. Der Audit ist Diagnose, keine zweite Wahrheit.
-- **Kontextkompression:** Sessions haben einen harten 0/1-Schalter. Der
-  Agenten-Level verdichtet vor einem Modellwechsel nach API-Fehler, der
-  Turn-Level vor einer Orchestrationsrunde, der Session-Level erzeugt einen
-  wachsenden HTML-Projektbericht. Jede Verdichtung wird mit Level, Methode,
-  Budget, Vorher/Nachher, Ergebnis und Job in `context_compressions` gebucht;
-  Löschen der Session löscht ihre Verdichtungen und Berichte mit.
-
-**Geprüft**
-
-- `factory/test/github-connector.mjs`: 44/44 (OAuth, gh-Status,
-  Branch-Übersicht, Konflikt, PR-Request, Trust-Gate, Planwellen,
-  Modellprüfung vor Stufe 3 und ein State-Guard gegen den zweiten Push).
-- `factory/test/intake.mjs`: 95/95 (Vorfilter, Runtime-Git, Chat-Guard,
-  HTTP-Pfad).
-- `factory/test/context-compression.mjs`: 14/14 (0/1-Schalter, Buchhaltung,
-  Bericht, Session-Löschung).
-- `factory/test/legacy-team.mjs`: 18/18 (stabile Legacy- und
-  Git-QA-Agenten, Modellwechsel, Jobbindung, Sperren).
-- `factory/test/routing-policy.mjs`: Warmstart-Prior geprüft.
-- `factory/test/docs-architektur.mjs`, `docs-kanon.mjs` und `docs-metrics.mjs`
-  grün.
-- Registry-Floor auf Ist: 14 Gate-Suiten, 86 Tiefen-Teile, 1936 Checks. Die
-  Summe wird auf Gleichheit geprueft; eine gestrichene Suite oder ein gesenkter
-  Sollwert wird rot.
-- `npm run build:ui`, `test:l4`, `test:guild`, `test:identities` grün.
-- **Nicht gebaut:** automatischer Merge, Force-Push auf Hauptbranches und
-  Branch-Löschung. Der Plan, die Modellprüfung und die PR-Erzeugung sind
-  vorhanden; die letzte Entscheidung bleibt beim Menschen.

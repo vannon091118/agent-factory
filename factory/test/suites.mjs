@@ -15,8 +15,13 @@ export const EXPECTED = {
   hooks: 49,
   domain: 14,
   release: 20,
-  releaseApi: 9,
-  responsive: 9,
+  // 12 statt 9: Zielbeweis (`target`), geschlossener Browser (`browser_clean`)
+  // und beendeter Testdaemon (`daemon_clean`) sind eigene Pruefungen. Die alte
+  // 9 war eine Sollzahl fuer einen Lauf, der 10 PASS schrieb.
+  releaseApi: 12,
+  // 11 statt 9: derselbe Zielbeweis plus Aufraeum-Nachweis; die 8
+  // Layoutpruefungen bleiben unveraendert.
+  responsive: 11,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
@@ -179,7 +184,9 @@ export const EXPECTED = {
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 18, deep: 84, nativeSum: 2061 }
+// nativeSum 2066: 2061 plus fuenf neue Pruefungen (release-api +3, responsive +2).
+// Der Wert sinkt nur mit Absicht und in derselben Aenderung wie diese Zahl.
+export const REGISTRY_MIN = { gate: 18, deep: 84, nativeSum: 2066 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
