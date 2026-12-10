@@ -5,6 +5,7 @@ import path from 'node:path'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdir, rm } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { assureOwnDaemon, portHold } from './lib/daemon-identity.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.session-api')
@@ -19,6 +20,15 @@ const ok = (name, condition, detail = '') => {
 
 await rm(TMP, { recursive: true, force: true })
 await mkdir(TMP, { recursive: true })
+
+// Der Port gehoert dieser Suite. Ist er belegt, liegt dort ein fremder Prozess:
+// ein Start gegen ihn waere kein Test, sondern ein Vergleich mit einem
+// Unbekannten. Deshalb ein namentlicher FAIL statt neun Sammelfehler.
+const held = await portHold(PORT)
+if (held) {
+  console.log(`FAIL  session.api.port — ${held}; die Suite startet keinen zweiten Daemon auf einem fremden Port.`)
+  process.exit(1)
+}
 
 const stub = http.createServer(async (req, res) => {
   let raw = ''
@@ -157,6 +167,11 @@ daemon.stderr.on('data', (data) => (daemonLog += data))
 
 try {
   if (!(await waitFor(`${BASE}/api/health`))) throw new Error(`Daemon nicht erreichbar:\n${daemonLog.slice(-3000)}`)
+  // 200 auf `/api/health` beweist nur, dass irgendwer antwortet. Ohne diesen
+  // Vergleich lief die Suite gegen einen fremden Daemon weiter und jeder Job
+  // starb mit `Provider nicht erreichbar (netz)`.
+  const own = await assureOwnDaemon(BASE, daemon.pid)
+  if (!own.ok) throw new Error(own.reason)
 
   // Seit S1 ist FACTORY_MODEL nur noch Praeferenz; ohne Pool-Eintrag gibt es
   // keinen routbaren Kandidaten und jeder Job stirbt mit Exit 94 (Route erschoepft). Das Modell
@@ -193,7 +208,7 @@ try {
   ok('session.api.job_session', job.sessionId === session.id, job.id)
 
   const done = await waitJob(job.id)
-  ok('session.api.job_complete', done.state === 'complete' && done.exit === 0, `${done.state}/${done.exit} ${done.contractError || ''}`)
+  ok('session.api.job_complete', done.state === 'complete' && done.exit === 0, `${done.state}/${done.exit} ${done.contractError || done.error || ''}`)
 
   const detail = await json(`${BASE}/api/sessions/${session.id}`)
   ok('session.api.note', detail.session?.notes >= 1, JSON.stringify({ notes: detail.session?.notes, bytes: detail.session?.bytes }))

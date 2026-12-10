@@ -7,6 +7,7 @@ import path from 'node:path'
 import { spawn } from 'node:child_process'
 import { rm, mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { assureOwnDaemon } from './lib/daemon-identity.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const TMP = path.join(ROOT, 'factory', 'test', '.contract-advance')
@@ -115,6 +116,10 @@ try {
   const healthy = await waitFor('/api/health')
   ok('advance.daemon_health', healthy, `port ${PORT}`)
   if (!healthy) throw new Error(`Daemon startet nicht:\n${log.slice(-1500)}`)
+  // Die PID aus `/api/health` muss das gestartete Kind sein; sonst misst der
+  // Test einen fremden Daemon auf dem festen Port.
+  const own = await assureOwnDaemon(BASE, daemon.pid)
+  if (!own.ok) throw new Error(own.reason)
 
   // Beide Kandidaten sind Pool-Modelle; das kaputte Modell steht durch das
   // Gewicht vorne, damit der Advance-Beweis nicht vom Zufall abhaengt.

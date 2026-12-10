@@ -307,6 +307,12 @@ export const EXPECTED = {
 // 2343 -> 2364 (nachgerechnet ueber EXPECTED ohne docker und empty).
 // 10.12.2026, ehrlicher Tiefenlauf: `runSummary` (13) und `rpmClock` (21)
 // laufen im Gate. Gate 31 -> 33, nativeSum 2364 -> 2398.
+// 10.12.2026, fremder Daemon und vollstaendiger Tiefenlauf: `responsive`,
+// `releaseApi`, `releaseLock` und `poolUi` laufen mit eingerichteter Umgebung
+// (Chromium und `gh` im Nutzerbereich, kein root) echt; die Sollzahlen 12, 11,
+// 10 und 3 standen schon in `EXPECTED`. Kein Sollwert aendert sich, deshalb
+// bleibt `REGISTRY_MIN` stehen. Die Port-/PID-Sonde fuer feste Testports steht
+// in `lib/daemon-identity.mjs` und ist kein eigener Testfall.
 export const REGISTRY_MIN = { gate: 33, deep: 86, nativeSum: 2398 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
