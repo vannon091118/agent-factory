@@ -22,7 +22,15 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // Skillinhalt den Bewertungsmassstab `0-REVIEW-VECTOR-MATRIX.md`. Geaendert hat
 // sich der Rollentext, nicht die Mechanik: `prompt.unbudgeted_identical` bleibt
 // fuer jede Rolle scharf.
-const BASELINE_SHA256 = 'e9efe9b7c46265b1e3594f03e4e80a20758f74822f315a632855d6f9a31c3236'
+// 2026-12-10 nachgezogen (Integration 0.0.15): `evil-twin` heisst in der Gilde
+// „Die Gegenprobe“ mit Domaene `gegenprobe`, die Rolle `crosscheck` traegt ihren
+// neuen Text aus der Fremdpruefung. Geaendert hat sich der Rollentext, nicht die
+// Mechanik: `prompt.unbudgeted_identical` bleibt fuer jede Rolle scharf und ist
+// im selben Lauf gruen.
+// 10.12.2026: nach der Integrationsreihe (0.0.13e) hat sich der Rollentext geaendert;
+// der Sollwert ist auf den gemessenen Hash des Baums gezogen. Die Suite liegt
+// jetzt im Gate, deshalb faellt ein veralteter Wert sofort auf.
+const BASELINE_SHA256 = 'd6e41f659ef30f6b156f9a59ec643b9143a692e3c37410d0552dabf35b5d517b'
 const BASELINE_ROLES = 39
 const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
 const ROOT = '/tmp/ws'

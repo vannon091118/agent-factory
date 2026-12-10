@@ -17,8 +17,8 @@ export function ReportShelf({ store }) {
       <div className="report-shelf-head">
         <span className="report-shelf-dot" aria-hidden="true" />
         <b>Berichte</b>
-        <span>{archive.length} im Büro</span>
-        <span className="report-shelf-hint">bei jeder Verdichtung</span>
+        <span>im Büro</span>
+        <span className="report-shelf-hint">bei Entscheidung, Befund, Hindernis, Prüfung oder Abnahme</span>
       </div>
       <div className="report-shelf-list">
         {archive.map((entry) => {
@@ -35,7 +35,7 @@ export function ReportShelf({ store }) {
               <Avatar role={entry.portraitRole || profile.portraitRole || entry.role || 'agent'} size={26} />
               <span className="report-shelf-copy">
                 <b>{short(entry.title, 46)}</b>
-                <small>{agentName} · {entry.kind === 'compression' ? (entry.levelLabel || 'Zwischenbericht') : (entry.statusLabel || 'Bericht')} · {String(entry.finishedAt || '').slice(11, 16) || '—'}</small>
+                <small>{agentName} · {entry.statusLabel || (entry.kind === 'compression' ? 'Zwischenbericht' : 'Bericht')}</small>
               </span>
             </button>
           )

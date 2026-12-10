@@ -20,7 +20,6 @@ const root = path.resolve(here, '../..')
 const abs = (rel) => path.join(root, rel)
 const read = (rel) => fs.readFileSync(abs(rel), 'utf8')
 const exists = (rel) => fs.existsSync(abs(rel))
-const stat = (rel) => fs.statSync(abs(rel))
 
 const METRICS = 'docs/audits/testkette/metrics.json'
 const MESSUNG = 'docs/audits/testkette/runner-messung.md'
@@ -116,20 +115,37 @@ function driftFaults(m) {
   return { faults, files }
 }
 
+// Frische heisst: die Quelle nennt dieselben Zahlen wie die Quelle der Wahrheit.
+// Ein mtime-Vergleich war hier falsch: jeder `git clone` und jeder Checkout
+// schreibt die Dateien in Baum-Reihenfolge, `docs/metrics/*` landet damit
+// zwangslaeufig nach `docs/audits/testkette/metrics.json` — der Lauf war auf
+// einem frischen Klon rot, obwohl Quelle und Messung uebereinstimmten. Der
+// Inhaltsvergleich ist strenger: er faellt auch dann auf, wenn jemand die
+// Messdatei anfasst, ohne die Quelle zu erneuern.
 function freshnessFaults(m, allowEmptyLog) {
   const faults = []
-  for (const rel of [m.sourceLog, m.sourceTime]) {
-    if (!exists(rel)) {
-      faults.push(`${rel} fehlt`)
-      continue
-    }
-    const source = stat(rel)
-    // `node verify.mjs > runner-final.log` leert die Datei vor dem Lauf.
-    if (rel === m.sourceLog && source.size === 0) {
-      if (!allowEmptyLog) faults.push(`${rel} ist leer; npm run docs:metrics`)
-      continue
-    }
-    if (source.mtimeMs > stat(METRICS).mtimeMs) faults.push(`${rel} ist neuer als ${METRICS}; npm run docs:metrics`)
+  for (const rel of [m.sourceLog, m.sourceTime]) if (!exists(rel)) faults.push(`${rel} fehlt`)
+  if (faults.length) return faults
+  const text = read(m.sourceLog)
+  // `node verify.mjs > runner-final.log` leert die Datei vor dem Lauf.
+  if (!text.trim()) {
+    if (!allowEmptyLog) faults.push(`${m.sourceLog} ist leer; npm run docs:metrics`)
+    return faults
+  }
+  const log = parseLog(text)
+  const time = parseTime(read(m.sourceTime))
+  const shown = (value) => (value === null || value === undefined ? '—' : value)
+  if (log.nativeExpected !== m.nativeExpected || log.pass !== m.pass || log.fail !== m.fail || log.notRun !== m.notRun) {
+    faults.push(`${m.sourceLog} nennt ${shown(log.nativeExpected)}/${shown(log.pass)}/${shown(log.fail)}/${shown(log.notRun)}, ${METRICS} fuehrt ${m.nativeExpected}/${m.pass}/${m.fail}/${m.notRun}; npm run docs:metrics`)
+  }
+  if (time.wallMs !== m.wallMs || time.measuredAt !== m.measuredAt) {
+    faults.push(`${m.sourceTime} nennt wall_ms=${shown(time.wallMs)} am ${shown(time.measuredAt)}, ${METRICS} fuehrt ${m.wallMs} am ${m.measuredAt}; npm run docs:metrics`)
+  }
+  if (log.rotation && log.rotation !== m.rotation) {
+    faults.push(`${m.sourceLog} nennt rotation=${log.rotation}, ${METRICS} fuehrt rotation=${m.rotation}; npm run docs:metrics`)
+  }
+  if (log.gate && log.gate !== m.gate) {
+    faults.push(`${m.sourceLog} nennt GATE ${log.gate}, ${METRICS} fuehrt GATE ${m.gate}; npm run docs:metrics`)
   }
   return faults
 }
