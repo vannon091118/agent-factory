@@ -48,6 +48,8 @@ export const EXPECTED = {
   routeProvenance: 8,
   releaseLock: 10,
   auth: 18,
+  // Leserecht als Standard: jede der 44 GET-Routen ohne Token zu, mit Token
+  // auf; dazu Health/OAuth als benannte Ausnahmen und die Wand vor dem Routing.
   routingMetrics: 12,
   rpmWindow: 12,
   missionMarkers: 16,
@@ -223,10 +225,16 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-  // 09.12.2026: 19 Gate-Suiten, 84 Tiefen-Teile, 2087 native Checks (ohne Docker
+  // 10.12.2026: 22 Gate-Suiten, 83 Tiefen-Teile, 2106 native Checks (ohne Docker
   // und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
-  // Der Agnes-Flash-Test ist die 19. Gate-Suite; seine 14 Checks plus der
-  // F3-Scope-Check im Intake heben den vorherigen Sollwert 2072 auf 2087.
+  // Drei Suiten sind neu im Gate (`promptPlan`, `authReadDefault`, `safeEnv`);
+  // sie standen im Baum, aber in keiner Registry, und `promptPlan` trug deshalb
+  // einen Hash, der nie zum 39-Rollen-Stand passte. `responsive` faellt von 9
+  // auf 8: der alte Sollwert stammte aus der entfernten Klassiker-Fassung.
+  // `deep` sinkt von 84 auf 83, weil `verify.mjs` die NICHT-Gate-Teile zaehlt:
+  // drei Suiten wechseln ins Gate, zwei kommen neu dazu — 74 - 3 + 2 = 73,
+  // plus neun Rotationsfaelle plus eins = 83. Kein Teil ist verschwunden; die
+  // Tiefenabnahme faehrt die Gate-Teile weiter mit.
   // B3: fuenf Eskalationspruefungen in `mission` (Job-Idempotenz, leerer
   // Auftrag, leerer Bestand, einziger INSERT, kein Altname). B2: drei
   // Crash-/Dedupe-Pruefungen in `events` (Restart, zweiter Lauf, Replay). B4:
@@ -264,7 +272,14 @@ export const EXPECTED = {
 // 42 Pruefungen plus Fusszeile) war gebaut, aber nicht registriert. Sie laeuft
 // im Gate, deshalb Gate 23 -> 24 und nativeSum 2231 -> 2274. `deep` bleibt 84:
 // kein neuer Tiefen-Eintrag.
-export const REGISTRY_MIN = { gate: 24, deep: 84, nativeSum: 2274 }
+// 10.12.2026, Merge des Messquellen-Zweigs: `safeEnv` (11) und `authRead` (9)
+// waren dort schon registriert; neu ist `promptPlan` (12) im Gate und `safeEnv`
+// als Gate-Suite. Der Zweig registrierte `authReadDefault` ein zweites Mal auf
+// derselben Datei (`auth-read-default.mjs`) und `safeEnv` doppelt — beides
+// zusammengelegt, sonst faehrt das Gate eine Suite zweimal. Nachgerechnet am
+// zusammengefuehrten Baum: 103 Suiten, 26 Gate, 77 Tiefen-Teile + 9
+// Rotationsfaelle + 1 = 87, nativeSum 2274 (ohne docker und empty).
+export const REGISTRY_MIN = { gate: 26, deep: 87, nativeSum: 2274 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -324,6 +339,9 @@ export const NATIVE_SUITES = [
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
   { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, gate: true },
+  // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
+  // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
+  { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },
   // Workspace-Registry: Env/Registry, Duplikate, Symlinks, Browse-Autorisierung.
   { key: 'workspaceRegistry', script: 'workspace-registry.mjs', expected: EXPECTED.workspaceRegistry, timeoutMs: 60000, estMs: 500 },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
@@ -476,6 +494,10 @@ export const NATIVE_SUITES = [
   { key: 'releaseLock', script: 'release-lock.mjs', expected: EXPECTED.releaseLock, timeoutMs: 240000, estMs: 10670 },
   // 3m. Auth-Pflicht: exponierte Bindung ohne Token startet nicht.
   { key: 'auth', script: 'auth-routes.mjs', expected: EXPECTED.auth, timeoutMs: 180000, estMs: 6031 },
+  // 3m2. Leserecht als Standard. Die Suite stand seit dem Umbau im Baum, aber
+  // in keiner Registry: sie lief weder im Gate noch im Tiefenlauf. Sie startet
+  // einen eigenen Daemon auf freiem Port, braucht keinen Provider und keinen
+  // Key und haelt damit die Umkehrung der zwoelf offenen GET-Routen fest.
   // 3n. Kennzahlen in /api/routing.
   { key: 'routingMetrics', script: 'routing-metrics.mjs', expected: EXPECTED.routingMetrics, timeoutMs: 180000, estMs: 8560 },
   // 3o. RPM-Fenster: die Wartezeit kommt aus dem gleitenden Fenster.
@@ -554,7 +576,10 @@ export const NATIVE_SUITES = [
   //     Modularisierungs-Fix inklusive echtem createStore()-Boot).
   { key: 'uiModules', script: 'ui-modules.mjs', expected: EXPECTED.uiModules, timeoutMs: 60000, estMs: 120 },
   // Plan-Karten: Scope, Abnahme und Resume-Prompt vor dem Bericht.
-  { key: 'promptPlan', script: 'prompt-plan.mjs', expected: EXPECTED.promptPlan, timeoutMs: 60000, estMs: 51 },
+  // Prompt-Plan: Byte-Gleichheit ohne Budget, P3 faellt zuerst, P0 nie. Seit
+  // 2026-12-10 Gate-Teil; vorher lief die Suite nur im Tiefenlauf und trug
+  // deshalb einen Baseline-Hash, der schon vor dem Merge nicht stimmte.
+  { key: 'promptPlan', script: 'prompt-plan.mjs', expected: EXPECTED.promptPlan, timeoutMs: 60000, estMs: 51, gate: true },
   // S1: eine Rangfolge, Pins, Gewicht und Ausschlussgruende.
   { key: 'routingPolicy', script: 'routing-policy.mjs', expected: EXPECTED.routingPolicy, timeoutMs: 60000, estMs: 29 },
   // Fremdpruefung: eigener Pruefer (anderer Anbieter, anderes Modell), Nachweis
@@ -581,11 +606,11 @@ export const NATIVE_SUITES = [
   // Forum-Chronik: je Ereignis hoechstens ein Post, ohne Ereignis keiner,
   // Reihenfolge, Figur, Paging und der eine Schreibpfad. Kein Netz, kein LLM.
   { key: 'forum', script: 'forum-posts.mjs', expected: EXPECTED.forum, timeoutMs: 60000, estMs: 300, gate: true },
-  // Zwei verwaiste Suiten im Tiefenlauf: sie waren da, aber unsichtbar.
-  // Kein `gate: true` — der 60-s-Pool bleibt unveraendert, und `authRead`
+  // Eine verwaiste Suite im Tiefenlauf: `authRead` war da, aber unsichtbar.
+  // Kein `gate: true` — der 60-s-Pool bleibt unveraendert, und die Suite
   // startet einen eigenen Daemon (10,1 s gemessen, deshalb eigenes Timeout).
-  // `safeEnv` arbeitet ohne Daemon und ohne Netz (0,6 s gemessen).
-  { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 593 },
+  // `safeEnv` steht als Gate-Suite oben und laeuft ohne Daemon und Netz
+  // (0,6 s gemessen); hier nicht ein zweites Mal registriert.
   { key: 'authRead', script: 'auth-read-default.mjs', expected: EXPECTED.authRead, timeoutMs: 120000, estMs: 10102 },
 ]
 

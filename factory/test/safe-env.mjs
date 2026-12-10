@@ -99,7 +99,12 @@ try {
   ok('safeenv.child_has_path', Boolean(gesehen.PATH), String(gesehen.PATH || '').slice(0, 60))
   ok('safeenv.child_no_database_url', !('DATABASE_URL' in gesehen), String(gesehen.DATABASE_URL || 'fehlt'))
   ok('safeenv.child_no_factory_db', !('FACTORY_DB' in gesehen), String(gesehen.FACTORY_DB || 'fehlt'))
+  // Praefixe zaehlen wie in der Whitelist selbst: `LC_` ist eine Regel, kein
+  // Einzelname. Git setzt in seiner Umgebung `LC_CTYPE`; ein Test, der nur
+  // Literale kennt, wird dort rot, obwohl nichts durchgelassen wurde, was die
+  // Whitelist verbietet.
   const fremd = Object.keys(gesehen).filter((name) => !ERWARTET.includes(name) &&
+    !name.startsWith('LC_') &&
     !(process.platform === 'win32' && WINDOWS_SYSTEM.includes(name)))
   ok('safeenv.child_only_whitelist', fremd.length === 0, fremd.join(',') || 'nur Whitelist')
 } finally {

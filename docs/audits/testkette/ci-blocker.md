@@ -1,13 +1,16 @@
 # CI-Blocker: GitHub Actions startet in diesem Repo keinen Job
 
-> **Historisch, Stand 2026-12-07, nicht nachgemessen.** Dieses Dokument beschreibt den
-> Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und keine Aussage über
-> heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
+> **Historisch, Stand 2026-12-07, nicht nachgemessen.** Dieses Dokument
+> beschreibt den Baum zu diesem Datum. Es ist Beleg der damaligen Arbeit und
+> keine Aussage über heute; was heute gilt, steht in `docs/ARCHITEKTUR.md`,
 > `docs/SYSTEMBESCHREIBUNG.md` und im Messblock von
-> `docs/audits/testkette/runner-messung.md`. Die Rohlogs der zitierten Läufe sind
-> Laufzeit und nicht mehr getrackt; die geprüften Kernzeilen stehen in
-> `docs/audits/testkette/beleg/metrik-quelle.txt` und in der Historie (`cb495df`).
-
+> `docs/audits/testkette/runner-messung.md`.
+>
+> Seit dem Doku-Kanon gilt: kein GitHub Actions, keine Workflow-Datei, der
+> lokale Gate-Lauf ist der Nachweis (`docs/DOKU.md`, Regel 5). Der Befund
+> erklärt, **warum** so entschieden wurde — er beschreibt keinen offenen
+> Punkt und wird von keinem Gate gelesen. Die damals genannten
+> Workflow-Pfade (`.github/workflows/`) existieren nicht mehr.
 
 Stand 2026-12-07. Belegt über die GitHub-REST-API, nicht geschätzt.
 

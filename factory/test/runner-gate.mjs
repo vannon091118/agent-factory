@@ -29,8 +29,15 @@ const gap = (key, reason, missing, failName, floor = null) =>
 
 export const GAPS = Object.freeze([
   gap('release', 'gh fehlt', ({ gh }) => !gh, 'release.branch_binding', (expected) => expected - 1),
-  gap('releaseApi', 'Chromium/Playwright fehlt', ({ chromium }) => !chromium, 'release.api.lauf'),
-  gap('responsive', 'Chromium/Playwright fehlt', ({ chromium }) => !chromium, 'responsive.chromium'),
+  // Nur fehlende Systembibliotheken sind eine Umgebungsluecke, und der Grund
+  // nennt den Befehl, der sie schliesst. Ein Browser, der ohne diese Ursache
+  // nicht startet — oder gar kein Binary hat — bleibt ein harter Fehler und
+  // wird hier nicht entschuldigt.
+  gap('releaseApi', 'Chromium startet nicht: Systembibliotheken fehlen (`npm run test:ui:libs`)', ({ chromiumLibs }) => chromiumLibs === true, 'release.api.lauf'),
+  gap('responsive', 'Chromium startet nicht: Systembibliotheken fehlen (`npm run test:ui:libs`)', ({ chromiumLibs }) => chromiumLibs === true, 'responsive.lauf'),
+  // `release-lock` probt die Buehne im selben Browser; derselbe Grund, derselbe
+  // Hinweis, aber ein eigener FAIL-Name.
+  gap('releaseLock', 'Chromium startet nicht: Systembibliotheken fehlen (`npm run test:ui:libs`)', ({ chromiumLibs }) => chromiumLibs === true, 'release.health_responsive'),
   // SIGKILL ist kein Windows-Signal. Die Crash-Probe sagt das selbst (`SKIP`)
   // und endet sauber mit 0 PASS. Ohne diesen Eintrag waere der Tiefenlauf auf
   // Windows strukturell rot — nicht wegen des Codes, sondern wegen des Hosts.

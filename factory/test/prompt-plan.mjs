@@ -27,7 +27,10 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // neuen Text aus der Fremdpruefung. Geaendert hat sich der Rollentext, nicht die
 // Mechanik: `prompt.unbudgeted_identical` bleibt fuer jede Rolle scharf und ist
 // im selben Lauf gruen.
-const BASELINE_SHA256 = '38761ba9ba9d2144cd655deb3ac4cffbd002f726e3bb2b127caeafe9a1134afc'
+// 10.12.2026: nach der Integrationsreihe (0.0.13e) hat sich der Rollentext geaendert;
+// der Sollwert ist auf den gemessenen Hash des Baums gezogen. Die Suite liegt
+// jetzt im Gate, deshalb faellt ein veralteter Wert sofort auf.
+const BASELINE_SHA256 = 'd6e41f659ef30f6b156f9a59ec643b9143a692e3c37410d0552dabf35b5d517b'
 const BASELINE_ROLES = 39
 const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
 const ROOT = '/tmp/ws'

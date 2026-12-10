@@ -93,7 +93,11 @@ factory/ui/Target_version/
 artifacts/ui-review/tmp/
 artifacts/ui-review/guild-src/
 
-# Generierte Audit-Logs: Laufzeit, kein Quellstand.
+# Generierte Audit-Logs: neue Laeufe bleiben Laufzeit und werden nicht mehr
+# eingecheckt. Die zehn vor dem 10.12.2026 getrackten Logs sind eingefrorene
+# Zitate aus `docs/audits/testkette/*.md`; sie stehen im Baum, weil die Audits
+# auf sie zeigen. Fuer getrackte Dateien gilt diese Regel nicht, sie schuetzt
+# nur vor dem naechsten versehentlichen `git add`.
 docs/audits/testkette/*.log
 # Ausnahme: diese zehn Runner-Logs sind Zitate, kein Abfall. Sie stehen in
 # gate-haertung.md, review-runner.md, runner-messung.md, parallelsicherheit.md
