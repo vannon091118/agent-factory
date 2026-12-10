@@ -425,6 +425,19 @@
 .l4-tg-row em[data-activity="working"] { color: var(--signal); }
 .l4-tg-row em[data-activity="waiting"] { color: var(--warn); }
 .l4-tg-row.is-guild { grid-template-columns: minmax(132px, 1fr) 38px 56px 30px; }
+.l4-tg-id {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.l4-tg-risk {
+  display: block;
+  color: var(--faint);
+  font-size: var(--fs-label);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .sb-guild-face {
   display: grid;
   place-items: center;

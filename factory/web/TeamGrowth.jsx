@@ -3,6 +3,7 @@
 // Mitglieder; ein Fetch-Fehler ist kein leerer Pool.
 import React, { useMemo } from 'react'
 import { useStoreSelector } from './useStoreSelector.js'
+import { formatRisk } from './panel-logic.js'
 import { assignPortraits, portraitById } from '/ui/cast.js'
 
 function skillNames(entry) {
@@ -45,14 +46,20 @@ export function TeamGrowth({ store }) {
         ) : null}
         {team.map((member) => {
           const score = Math.round(Number(member.score || 0) * 100)
+          // Risiko steht in derselben Zeile wie Rang und Score: CVaR und
+          // Wilson-Untergrenze, bei zu kleiner Stichprobe der Grund statt 0.
+          const risk = formatRisk(member.risk)
           const detail = [member.reason, skillNames(member) ? `Skills: ${skillNames(member)}` : '', member.latest?.status]
             .filter(Boolean).join('\n')
           return (
             <div className="l4-tg-row is-guild" key={member.id} title={detail}>
               <span className="l4-tg-name">
                 <img className="l4-tg-face" src={portraitById(faces.get(member.id) || 'runner')} alt="" width={15} height={15} loading="lazy" decoding="async" />
-                <b>{member.name}</b>
-                <small>{member.roleLabel || member.role}</small>
+                <span className="l4-tg-id">
+                  <b>{member.name}</b>
+                  <small>{member.roleLabel || member.role}</small>
+                  <small className="l4-tg-risk" title={risk.title}>{risk.text}</small>
+                </span>
               </span>
               <span>Lv {member.level || 1}</span>
               <span>{member.xp || 0} EP</span>
