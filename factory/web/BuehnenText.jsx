@@ -194,7 +194,8 @@ export function BuehnenText({ store }) {
       if (token !== playToken.current) return
       if (!start || !target) { finish(); return }
       if (reduced) {
-        setDispatching(false)
+        // Die Blase bleibt klein, bis der Sprung vorbei ist. Sonst steht sie
+        // waehrend des Briefs wieder in voller Groesse daneben.
         setFlight({
           jump: true,
           from: start,
@@ -207,7 +208,6 @@ export function BuehnenText({ store }) {
         later(finish, JUMP_MS)
         return
       }
-      setDispatching(false)
       setFlight({
         jump: false,
         from: start,

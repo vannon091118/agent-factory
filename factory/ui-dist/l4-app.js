@@ -19456,7 +19456,7 @@ function Oa({ store: e }) {
 		return D(() => {
 			e === E.current && v(!0);
 		}, Math.max(0, t - wa)), D(() => {
-			e === E.current && (!i || !r ? o() : n ? (v(!1), b({
+			e === E.current && (!i || !r ? o() : n ? (b({
 				jump: !0,
 				from: i,
 				to: r,
@@ -19464,7 +19464,7 @@ function Oa({ store: e }) {
 				text: f.text,
 				fromName: f.speaker,
 				toName: f.toName
-			}), D(o, Ea)) : (v(!1), b({
+			}), D(o, Ea)) : (b({
 				jump: !1,
 				from: i,
 				to: r,
