@@ -144,12 +144,12 @@ export function releaseCatalogClaim(id, missionId) {
 
 export function catalogView(stored) {
   if (!stored) return null
+  // F3: Die Katalogansicht traegt nur den fachlichen Inhalt. Session,
+  // Workspace und Rohkontext bleiben in der gespeicherten Zeile; sie sind
+  // Scope der Ausfuehrung, kein Teil des Katalogs.
   return {
     id: stored.id,
-    sessionId: stored.sessionId,
     goal: stored.goal,
-    context: stored.context,
-    workspace: stored.workspace,
     missionId: stored.missionId,
     status: stored.catalog.status,
     catalog: stored.catalog,

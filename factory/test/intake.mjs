@@ -467,7 +467,9 @@ try {
       && !quickJob.body.missionId,
     `status=${quick.status}, role=${quickJob.body.role}, mission=${quickJob.body.missionId}`)
 
-  const mission = await post('/api/intake', { task: 'Refactor die Auth-Schicht', mode: 'mission' })
+  const missionSessionCreate = await post('/api/sessions', { name: 'Mission Intake', project: 'test' })
+  const missionSession = missionSessionCreate.body.id
+  const mission = await post('/api/intake', { task: 'Refactor die Auth-Schicht', mode: 'mission', sessionId: missionSession })
   const missionCatalogId = mission.body.catalogId
   const catalogGet = missionCatalogId ? await call(`/api/catalogs/${encodeURIComponent(missionCatalogId)}`) : { body: {} }
   ok('route.intake_mission_requires_approval',
@@ -475,14 +477,18 @@ try {
       && mission.body.catalog?.status === 'draft' && !mission.body.mission
       && catalogGet.status === 200 && catalogGet.body.id === missionCatalogId,
     `status=${mission.status}, catalog=${missionCatalogId}, catalogStatus=${catalogGet.body?.status}`)
+  // F3: Die Katalogansicht ist fachlicher Inhalt, kein Ausfuehrungs-Scope.
+  const leakedScope = ['sessionId', 'workspace', 'context'].filter((key) =>
+    Object.hasOwn(mission.body.catalog || {}, key) || Object.hasOwn(catalogGet.body || {}, key))
+  ok('route.catalog_hides_scope', leakedScope.length === 0, leakedScope.join(', ') || 'keine Leckfelder')
   const approveEmpty = await post(`/api/catalogs/${encodeURIComponent(missionCatalogId)}/approve`, {})
   ok('route.catalog_approve_requires_answers',
     approveEmpty.status === 400 && approveEmpty.body.code === 'catalog_unanswered',
     `status=${approveEmpty.status}, code=${approveEmpty.body.code}`)
 
-  // Status ist eine Session-Sicht, kein globaler Eimer.
-  const missionSession = mission.body.catalog?.sessionId
-  const scopedStatus = missionSession ? await call('/api/status?sessionId=' + encodeURIComponent(missionSession)) : { body: {} }
+  // Status ist eine Session-Sicht, kein globaler Eimer. Die Session kommt aus
+  // der Anlage, nicht aus dem Katalog: der Katalog gibt keinen Scope zurueck.
+  const scopedStatus = await call('/api/status?sessionId=' + encodeURIComponent(missionSession))
   const scopedJobs = scopedStatus.body.jobs || []
   ok('route.status_scoped_catalog',
     scopedStatus.status === 200 && scopedJobs.every((job) => job.sessionId === missionSession),
