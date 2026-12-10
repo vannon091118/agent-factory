@@ -12,7 +12,12 @@
 // Erwartete PASS-Zahl je Teil. Kein gemeinsamer Deckel: ein Teil darf nicht rot
 // werden, weil ein anderer mehr oder weniger Pruefungen schreibt.
 export const EXPECTED = {
-  hooks: 49,
+  // 49 + 22: Git-Filter gegen die Shell. Jeder neue Fall zeigt, was der Filter
+  // liest und was `/bin/sh -lc` daraus macht (`g""it`, `g''it`, `g\it`,
+  // `git${IFS}push`, Zeilenfortsetzung, Gross-/Kleinschreibung, `sudo git`,
+  // `env git push`, `x; git push`, `sh -c '...'`, `$(git push)`), dazu die
+  // Gegenprobe fuer Text, den die Shell nicht als Git ausfuehrt.
+  hooks: 71,
   // Modustrennung: 28 Pruefungen, jede gegen einen laufenden Daemon oder seine
   // Ausgabe. Vier Prozesse (zwei Verweigerungen, Entwicklung, Produktion) plus
   // zwei reine Ableitungen; kein Container, weil ohne Docker kein Beleg existiert.
@@ -280,7 +285,9 @@ export const EXPECTED = {
 // zusammengefuehrten Baum: 103 Suiten, 26 Gate, 76 Tiefen-Teile + 9
 // Rotationsfaelle + 1 = 86, nativeSum 2274 (ohne docker und empty). Der erste
 // Wert 87 war eine Additionsannahme; 86 ist im Lauf gezaehlt.
-export const REGISTRY_MIN = { gate: 26, deep: 86, nativeSum: 2274 }
+// 10.12.2026, Git-Filter gegen die Shell: `hooks` 49 -> 71 (+22 Pruefungen),
+// nativeSum 2274 -> 2296. Gate bleibt 26, `deep` bleibt 86: keine neue Suite.
+export const REGISTRY_MIN = { gate: 26, deep: 86, nativeSum: 2296 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

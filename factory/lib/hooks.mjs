@@ -173,31 +173,261 @@ export async function postToolUse(event = {}) {
 
 // Terminal-Grenze fuer den IDE-Adapter: Veroeffentlichen nur mit explizitem
 // Release-GO. Der Daemon selbst ruft Git ausschliesslich im Release-Service.
-export function gitPublishVerb(command) {
-  // Segmentweise und tokenbasiert: `git -c user.name=x push` ist derselbe
-  // Veroeffentlichungsbefehl wie `git push`. Ein Deny ist hier billiger als
-  // eine zu clevere Regex.
-  const segments = String(command || '').split(/&&|\|\||;|\|/)
-  for (const segment of segments) {
-    const tokens = segment.trim().split(/\s+/).filter(Boolean)
-    if (!tokens.length) continue
-    const executable = (token) => /(^|[\\/])(git|git\.exe|gh|gh\.exe)["']?$/.test(token)
-    if (tokens.some(executable)) {
-      if (tokens.some((token) => /^git(\.exe)?["']?$/i.test(token) || /[\\/]git(\.exe)?["']?$/i.test(token))) {
-        if (tokens.some((token) => token === 'commit')) return 'commit'
-        if (tokens.some((token) => token === 'push')) return 'push'
-        if (tokens.some((token) => token === 'merge')) return 'merge'
+//
+// Der Filter liest nicht den rohen String, sondern das, was die Shell aus dem
+// String macht: `g""it push` ist fuer einen Zeichenvergleich kein Git, fuer
+// `/bin/sh -lc` aber genau `git push`. Die Aufloesung steht direkt darunter;
+// hier bleibt nur die Frage, ob ein aufgeloestes Wort Git oder `gh` ist.
+const OPERATOR_CHARS = new Set([';', '&', '|', '(', ')'])
+
+/**
+ * Zerlegt eine Shell-Zeile in Woerter und Operatoren, so wie die Shell sie
+ * sieht: Anfuehrungszeichen (einfach, doppelt) entfernt, Backslash aufgeloest,
+ * Zeilenfortsetzung zusammengezogen, `$IFS`/`${IFS}` als Feldschluss. Jeder
+ * Eintrag ist `{ type: 'word' | 'op', value }`. Kein Ersatz fuer die Shell:
+ * Parameter-, Kommando- und Arithmetiksubstitution loest diese Funktion nicht
+ * auf, sie bleibt bei allem Unklaren konservativ.
+ */
+export function shellWords(command) {
+  const text = String(command ?? '')
+  const tokens = []
+  let word = ''
+  let open = false
+  let quote = ''
+  const flush = () => {
+    if (!open) return
+    tokens.push({ type: 'word', value: word })
+    word = ''
+    open = false
+  }
+
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]
+
+    if (quote === "'") {
+      if (ch === "'") quote = ''
+      else word += ch
+      continue
+    }
+
+    if (quote === '"') {
+      if (ch === '"') {
+        quote = ''
+        continue
       }
-      if (tokens.some((token) => /[\\/]?gh(\.exe)?["']?$/i.test(token)) && tokens.includes('pr') && tokens.some((token) => token === 'create' || token === 'merge')) {
-        return 'pr'
+      if (ch === '\\') {
+        const next = text[i + 1]
+        // In doppelten Anfuehrungszeichen verliert der Backslash nur vor
+        // $ ` " \ und Zeilenende seine Bedeutung.
+        if (next === undefined) {
+          word += ch
+          continue
+        }
+        if (next === '\n') {
+          i += 1
+          continue
+        }
+        if ('$`"\\'.includes(next)) {
+          word += next
+          i += 1
+          continue
+        }
+        word += ch
+        continue
+      }
+      word += ch
+      continue
+    }
+
+    if (ch === '\\') {
+      const next = text[i + 1]
+      // Backslash am Zeilenende ist eine Zeilenfortsetzung: beide Zeichen
+      // verschwinden, das Wort waechst zusammen.
+      if (next === '\n') {
+        i += 1
+        continue
+      }
+      if (next === undefined) {
+        word += ch
+        open = true
+        continue
+      }
+      word += next
+      open = true
+      i += 1
+      continue
+    }
+
+    if (ch === "'" || ch === '"') {
+      quote = ch
+      open = true
+      continue
+    }
+
+    // $IFS und ${IFS} sind der Feldtrenner der Shell, kein Text.
+    if (ch === '$' && (text.startsWith('${IFS}', i) || text.startsWith('$IFS', i))) {
+      flush()
+      i += text.startsWith('${IFS}', i) ? 5 : 3
+      continue
+    }
+
+    if (ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r') {
+      flush()
+      continue
+    }
+
+    if (OPERATOR_CHARS.has(ch)) {
+      flush()
+      let op = ch
+      while (text[i + 1] === ch) {
+        op += ch
+        i += 1
+      }
+      tokens.push({ type: 'op', value: op })
+      continue
+    }
+
+    word += ch
+    open = true
+  }
+
+  flush()
+  return tokens
+}
+
+/**
+ * Die Befehle einer Zeile: jeder Operator (`;`, `;;`, `&`, `&&`, `|`, `||`,
+ * Klammern) beginnt einen neuen Abschnitt. Ein Abschnitt ist eine Wortliste.
+ */
+export function shellSegments(command) {
+  const segments = []
+  let current = []
+  for (const token of shellWords(command)) {
+    if (token.type === 'op') {
+      segments.push(current)
+      current = []
+      continue
+    }
+    current.push(token.value)
+  }
+  segments.push(current)
+  return segments
+}
+
+const PUBLISH_SUBCOMMANDS = new Set(['push', 'commit', 'merge'])
+const SHELL_NAMES = new Set(['sh', 'bash', 'zsh', 'dash', 'ksh', 'ash', 'busybox'])
+// Ein Skript in einem Skript ist endlich tief. Mehr als vier Verpackungen
+// (`sudo sh -c "sh -c ..."`) sind kein Befehl mehr, sondern ein Spiel.
+const MAX_SHELL_DEPTH = 4
+
+function programName(word) {
+  // Eine Kommandosubstitution im Wort loest die Shell vor dem Start auf:
+  // `git$(echo) push` ist `git push`. Fuer den Namensvergleich faellt sie weg.
+  const bare = String(word ?? '').replace(/\$\([^)]*\)|`[^`]*`/g, '')
+  const base = bare.split(/[\\/]/).pop() || ''
+  return base.toLowerCase().replace(/\.exe$/, '')
+}
+
+// Kommandosubstitution laeuft vor dem Befehl, der sie enthaelt: `$(git push)`
+// ist ein Publish, auch wenn das erste Wort `echo` heisst.
+function substitutionsOf(text) {
+  const source = String(text ?? '')
+  const found = []
+  for (let i = 0; i < source.length; i += 1) {
+    if (source[i] === '`') {
+      const end = source.indexOf('`', i + 1)
+      if (end > i) {
+        found.push(source.slice(i + 1, end))
+        i = end
+      }
+      continue
+    }
+    if (source[i] === '$' && source[i + 1] === '(') {
+      let depth = 0
+      for (let j = i + 1; j < source.length; j += 1) {
+        if (source[j] === '(') depth += 1
+        else if (source[j] === ')') {
+          depth -= 1
+          if (depth === 0) {
+            found.push(source.slice(i + 2, j))
+            i = j
+            break
+          }
+        }
       }
     }
   }
-  // Letzte Klammer: `sh -c "git push"`, `bash -lc 'gh pr merge'` und
-  // aehnliche Verpackungen, in denen das erste Token nicht git/gh ist.
-  const text = String(command || '')
-  const fallback = text.match(/\bgit(?:\.exe)?\b[^\n;&|]*\b(push|commit|merge)\b/i)
-  if (fallback) return fallback[1].toLowerCase()
-  if (/\bgh(?:\.exe)?\b[^\n;&|]*\bpr\b[^\n;&|]*\b(create|merge)\b/i.test(text)) return 'pr'
+  return found
+}
+
+function verbOfSegment(words, depth) {
+  if (!words.length) return ''
+  const names = words.map(programName)
+
+  // `git\ push` ist fuer die Shell ein Programm namens `git push` und damit
+  // kein Publish. Der Filter hat es vorher gesperrt, und ein Filter, der
+  // ploetzlich mehr durchlaesst als gestern, ist keine Verbesserung. Gesperrt
+  // bleibt nur die Kommandoposition: `echo "git push"` ist Text, kein Befehl.
+  const commandWord = words[0].trim().split(/\s+/)
+  if (commandWord.length > 1 && programName(commandWord[0]) === 'git') {
+    const glued = commandWord.slice(1).map((part) => part.toLowerCase())
+      .find((part) => PUBLISH_SUBCOMMANDS.has(part))
+    if (glued) return glued
+  }
+
+  // `git -c user.name=x push` ist derselbe Veroeffentlichungsbefehl wie
+  // `git push`; `sudo git push` und `env git push` ebenso.
+  const gitAt = names.indexOf('git')
+  if (gitAt >= 0) {
+    const verb = words.slice(gitAt + 1).map((word) => word.toLowerCase())
+      .find((word) => PUBLISH_SUBCOMMANDS.has(word))
+    if (verb) return verb
+  }
+
+  const ghAt = names.indexOf('gh')
+  if (ghAt >= 0) {
+    const args = words.slice(ghAt + 1).map((word) => word.toLowerCase())
+    if (args.includes('pr') && (args.includes('create') || args.includes('merge'))) return 'pr'
+  }
+
+  if (depth >= MAX_SHELL_DEPTH) return ''
+
+  // `sh -c '...'`, `bash -lc "..."`: der Skripttext ist ausfuehrbarer Text.
+  // Ihn als Argument zu behandeln waere die Luecke, die der Filter schliessen
+  // soll.
+  if (SHELL_NAMES.has(names[0])) {
+    const flag = words.findIndex((word, index) => index > 0 && /^-[a-z]*c[a-z]*$/i.test(word))
+    if (flag > 0 && words[flag + 1] !== undefined) {
+      const nested = publishVerbOf(words[flag + 1], depth + 1)
+      if (nested) return nested
+    }
+  }
+
+  if (names[0] === 'eval') {
+    const nested = publishVerbOf(words.slice(1).join(' '), depth + 1)
+    if (nested) return nested
+  }
+
   return ''
+}
+
+function publishVerbOf(text, depth = 0) {
+  if (depth > MAX_SHELL_DEPTH) return ''
+  for (const segment of shellSegments(text)) {
+    const verb = verbOfSegment(segment, depth)
+    if (verb) return verb
+  }
+  for (const inner of substitutionsOf(text)) {
+    const verb = publishVerbOf(inner, depth + 1)
+    if (verb) return verb
+  }
+  return ''
+}
+
+/**
+ * Das Veroeffentlichungsverb eines Befehls, oder `''`. Geprueft werden die
+ * Woerter, die die Shell bildet — nicht der Text, den jemand getippt hat.
+ */
+export function gitPublishVerb(command) {
+  return publishVerbOf(String(command || ''))
 }
