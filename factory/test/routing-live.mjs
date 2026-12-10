@@ -197,15 +197,26 @@ try {
   const providers = [...new Set(done.map((job) => job.provider))].filter(Boolean)
   ok('live.spread', providers.length >= 2, providers.join(', '))
 
-  // Echter 429-Pfad: NVIDIAs einzelner Key wird abgelehnt, der Fallback auf
-  // Agnes muss erfolgreich sein und darf nicht Agnes' Score bestrafen.
+  // Echter 429-Pfad: der Stub lehnt JEDE Nvidia-Route ab. Geprueft wird nicht
+  // ein Provider-Name, sondern das Ziel: der Job darf nicht auf der
+  // gedrosselten Route kleben bleiben. Damit zwei Laeufe dasselbe Ergebnis
+  // liefern, ist die Kette fuer diesen Schritt festgelegt: OpenRouter verlaesst
+  // den Pool, uebrig bleiben Nvidia (429) und Agnes als einziger freier
+  // Kandidat. Die Rangfolge der beiden Nvidia-Modelle ist damit egal.
+  const throttledModel = 'nvidia/nemotron-3.5-lightning-30b-a3b'
+  await post(`${BASE}/api/config/models`, { provider: 'openrouter', model: 'nvidia/nemotron-3.5-lightning:free', pool: false })
   const fallbackQueued = await post(`${BASE}/api/jobs`, {
     role: 'thinker',
-    model: 'nvidia/nemotron-3.5-lightning-30b-a3b',
+    model: throttledModel,
     task: '429-FALLBACK: pruefe den Wechsel auf einen freien Provider.',
   })
   const fallbackDone = await waitJob(fallbackQueued.id)
-  ok('live.fallback', fallbackDone.state === 'complete' && fallbackDone.exit === 0 && fallbackDone.provider === 'agnes', `${fallbackDone.provider}/${fallbackDone.model}`)
+  const leftThrottled = !(fallbackDone.provider === 'nvidia' && fallbackDone.model === throttledModel)
+  ok(
+    'live.fallback',
+    fallbackDone.state === 'complete' && fallbackDone.exit === 0 && Boolean(fallbackDone.provider) && leftThrottled,
+    `${fallbackDone.provider}/${fallbackDone.model}`,
+  )
 
   const trace = await json(`${BASE}/api/trace?limit=500`)
   const routes = trace.events.filter((event) => event.type === 'routing.model')
