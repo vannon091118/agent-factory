@@ -80,7 +80,6 @@ eine eigene Laufzeitzeile für Skills, Jobs und Evidenz. Geprüft von
 | `reason` | reason | Vampirgelehrter | hoher Stehkragen | blasse Haut | Kelch mit dunklem Rot |
 | `red-team` | red-team | Schattenassassine | rote Halbmaske | zwei Dolche | zerrissener roter Schal |
 | `synthesize` | synthesize | Chimärenbeschwörerin | verschiedenfarbige Augen | zwei schwebende Leuchtkugeln | genähter Lederkragen |
-| `runner` | Reserve | Kobold-Bote | große Fledermausohren | Ledertasche über der Brust | geschuppte Unterarme |
 
 ## Was die Runde ersetzt hat
 

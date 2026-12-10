@@ -659,6 +659,34 @@ das ein `fail` ohne Ausrede. Die fruehere Zeile
 `GATE pass_with_environment_gaps` ist entfallen: sie machte aus vier nie
 gelaufenen Teilen einen gruenen Lauf.
 
+**Eine Rolle, eine Quelle.** Wer prueft, stand vorher an drei Stellen: neun
+Rollen in `lib/relation/base.mjs`, sechs in `lib/review-independence.mjs` (davon
+`reviewer` und `auditor` ohne Rollendatei), vier im Vertrag
+`contracts/output.json`. Dieselbe Rolle war damit je nach Leser Pruefer oder
+nicht. Jetzt fuehrt `factory/lib/role-truth.mjs` die Liste (neun Rollen, jede mit
+Datei); `relation/base.mjs` und `review-independence.mjs` lesen daraus, der
+Vertrag nennt keine eigene Fassung mehr. `isReviewRole` in `model-router.mjs`
+und `orchestrator.mjs` und die Buchfuehrung in `relation.mjs` und
+`relation/evidence.mjs` sagen damit dasselbe.
+
+**Jede Rolle hat einen Auftraggeber oder einen Grund.** Von 39 Rollendateien
+waren 21 ohne Manager im Baum — darunter alle fuenf Legacy-Charaktere, `main`
+und `art-director`, also Figuren mit Portraet ohne Auftrag. 17 Rollen haengen
+jetzt im Baum (`main` und `art-director` am Orchestrator, die Legacy-Rollen am
+Abteilungsmanager, die Recherche- und Werkzeugrollen am Teamlead). `gate`,
+`preflight`, `post-commit` und `publish` stehen mit Grund in `EXTERNAL_ROLES`:
+sie brauchen ein externes Protokoll und wuerden im Baum `blocked` liefern. Sie
+haben keinen Gilden-Sitz mehr. 39 = 35 erreichbar + 4 extern.
+
+**Der Drift-Test zaehlt.** `factory/test/catalog-drift.mjs` (Gate-Suite
+`catalogDrift`, 11 Pruefungen) vergleicht Rollendateien, `HIERARCHY`,
+`EXTERNAL_ROLES`, Pruefrollen, Vertrag, Charaktere, Gilden-Sitze, Cast-Tabelle,
+Rollenklassen und Spezialisierungen. Vier Pruefungen bauen absichtlich eine
+Abweichung ein — eine Rolle aus dem Baum entfernt, eine Phantom-Rolle in den
+Baum, ein Sitz ohne Datei, eine zweite Pruefrollenliste im Vertrag — und
+verlangen, dass sie mit Ort und Rolle benannt wird. Ohne diese vier waere "0
+Abweichungen" nur eine Behauptung ueber eine Funktion, die immer 0 liefert.
+
 **Der eigene Daemon ist der eigene.** Ein fester Testport gehoert der Suite,
 nicht dem Prozess, der zufaellig darauf lauscht. `factory/test/lib/daemon-identity.mjs`
 belegt den Port vor dem Start (`portHold`) und vergleicht nach dem Health-Poll

@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 175 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 176 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -20,7 +20,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 | Datei | Zeilen | Rolle |
 |---|---|---|
 | `factory/server.mjs` | 184 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
-| `factory/mcp.mjs` | 410 | MCP-Werkzeuge über stdio |
+| `factory/mcp.mjs` | 415 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
@@ -129,7 +129,7 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 175 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 176 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **32 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -160,7 +160,7 @@ geändert. Die Zeilenzahlen prüft `docs.sizes` gegen den Baum.
 |---|---|---|
 | `factory/lib/guild.mjs` | 39 | Fassade: Re-Exporte, `guildRivalryDirective`, `guildIconNames` |
 | `factory/lib/guild/base.mjs` | 60 | Konstanten, Datenpfad, Text-Helfer (`cleanText`, `digest`, `similarity`) |
-| `factory/lib/guild/cast.mjs` | 318 | Rollenprofile, Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
+| `factory/lib/guild/cast.mjs` | 322 | Rollenprofile, Namen/Ton/Icons, Skill-Definitionen, `identityKey` |
 | `factory/lib/guild/lines.mjs` | 182 | Zeilenpool, CSV-Export, deterministische Kompression |
 | `factory/lib/guild/pool.mjs` | 255 | Sitzplan, dominante Rollen, `syncGuild` |
 | `factory/lib/guild/ranking.mjs` | 387 | Messwerte, Gewichte, Rangfolge, Teamwahl |
@@ -229,7 +229,8 @@ unten (base → focus → evidence → turn).
 | Session-Lebenszyklus | `lib/session-repo.mjs` | `archiveSession`/`restoreSession`/`deleteSession` mit `archived_at` und `purge_after` (`expiresAt`) für 30 Tage, Reparatur alter `closed`-Zeilen, `session_messages` für den Direktkanal, `purgeExpiredSessions` beim Start, im Heartbeat und im stündlichen Daemon-Sweep, auch bei hängendem Legacy-Job; Workspace-Dateien bleiben unberührt |
 | Workspace-Registry | `lib/workspaces.mjs` | Env-Einträge plus persistierte UI-Registry in `meta`; `registerWorkspace` validiert absoluten Pfad, `realpath`, Verzeichnis, Wurzel, geschützten Pfad und Schreibfreigabe und lehnt doppelte reale Roots ab; `browseWorkspaceDirectories` liest asynchron; `removeWorkspace` entfernt nur Registry-Einträge; die Listen-API liefert keinen Root |
 | Reasoning-Stufe | `lib/reasoning.mjs` | LEDGER aus terminalen Ergebnissen, adaptive Auswahl erst ab drei Stichproben je Stufe, Overthinking-Strafe bei gleicher Qualität und mehr Tokens; `reasoning_effort` nur bei Modellen mit Thinking-Capability |
-| Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY`, `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
+| Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY` (4 Manager, 35 erreichbare Rollen), `EXTERNAL_ROLES` (4 Rollen mit Grund), `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
+| Pruefrollen (eine Quelle) | `lib/role-truth.mjs` | `REVIEW_ROLES` (9, jede mit Rollendatei), `isReviewRole`; gelesen von `relation/base.mjs`, `review-independence.mjs`, `model-router.mjs`, `orchestrator.mjs`; `contracts/output.json` fuehrt die Liste leer |
 | Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24`; Job-Arten `work`, `skill_outjob`, `legacy_system`, `team_meeting` |
 | Job-Zustand (Transition-Guard) | `lib/domain/transitions.mjs` | `transition` ist der einzige Schreiber: CAS auf `(state, state_version)`; terminale Zustände werden nicht wiederbelebt; Suite `transitions` 15/15 |
 | Delegations-Loop | `lib/loop.mjs` | `createLoopContext` + `decideStep`: reine Decision Table für Wake-Guard, Manager-Wait und Rundenlimit; Orchestrator und Manager liefern nur Daten; Suite `loopDecide` 18/18 |
@@ -491,14 +492,19 @@ rot, sobald Behauptung und Code auseinanderlaufen.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
    `factory/server/routes/system.mjs:40` und der UI.
-4. **Daemon-Identität.** `factory/test/lib/daemon-identity.mjs`. Ein fester
+4. **Katalog-Drift.** `factory/test/catalog-drift.mjs`. Eine Menge, vier
+   Buecher: Rollendateien, `HIERARCHY`/`EXTERNAL_ROLES`, Pruefrollen, Vertrag,
+   Charaktere, Gilden-Sitze, Cast-Tabelle, Rollenklassen und Spezialisierungen.
+   Die Prueffunktion `driftProblems` ist rein; vier Faelle schieben eine
+   absichtliche Abweichung hinein und verlangen Ort und Rolle im FAIL.
+5. **Daemon-Identität.** `factory/test/lib/daemon-identity.mjs`. Ein fester
    Testport (7806 in `session-api`, 7814 in `delegation-loop`, 7804, 7821,
    7826, 7827) gehört der Suite: `portHold` belegt ihn vor dem Start,
    `assureOwnDaemon` vergleicht die `pid` aus `/api/health` mit dem gestarteten
    Kind. Vorher galt jede `200` als Beweis; ein fremder Daemon mit totem Stub
    machte aus einem Umgebungsrest 25 `netz`-FAILs, die niemandem gehörten.
    Ein fremder Prozess ist jetzt ein namentlicher FAIL mit Port, PID und DB.
-5. **Gate-Erwartungen.** `factory/test/suites.mjs` (`EXPECTED` und
+6. **Gate-Erwartungen.** `factory/test/suites.mjs` (`EXPECTED` und
    `SELF_EXPECTED`). Diese Zahlen sind die Abnahmeschwelle. Wer sie
    senkt, um grün zu werden, hat nichts repariert. Seit dem 07.12.2026 stehen
    auch die Suiten im Tiefenlauf, die vorher nur über ein npm-Skript erreichbar

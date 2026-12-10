@@ -1,0 +1,7 @@
+# Eine Identitaet fuer das Log. Keine Historie umgeschrieben, kein Force-Push:
+# `git shortlog -sne` und `git log --use-mailmap` lesen diese Datei, die Commits
+# bleiben unveraendert.
+VANNON091118 <vannon.fs1993@gmail.com> <Schneider.felix1993@gmail.com>
+VANNON091118 <vannon.fs1993@gmail.com> <171514434+vannon091118@users.noreply.github.com>
+VANNON091118 <vannon.fs1993@gmail.com> <schneider.felix1993@gmail.com>
+VANNON091118 <vannon.fs1993@gmail.com> <vannon@example.com>

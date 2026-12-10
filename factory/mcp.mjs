@@ -17,7 +17,12 @@ const RAW_TOOLS = [
   },
   {
     name: 'factory_enqueue',
-    description: 'Stellt einen Agentenjob in die Queue (sequenziell, ein Worker).',
+    // Der Daemon arbeitet parallel: `config.workers` (Default 3) ist die
+    // Obergrenze, freie Provider-Slots und CPU-Last koennen sie senken
+    // (`capacityWorkers` in `orchestrator/scheduler.mjs`). Die alte Zeile
+    // "sequenziell, ein Worker" war falsch und wurde von Clients als Prompt
+    // gelesen.
+    description: 'Stellt einen Agentenjob in die Queue. Der Daemon arbeitet mit bis zu `workers` Jobs gleichzeitig (Default 3); freie Provider-Slots und CPU-Last koennen die Zahl senken.',
     inputSchema: {
       type: 'object',
       properties: {

@@ -83,6 +83,15 @@ export const SPECIALIZATION_CATALOGS = Object.freeze({
   },
 })
 
+// Rollen mit eigener Spezialisierung. Der Drift-Test prueft, dass jede davon
+// eine Rollendatei besitzt. `compressor` ist ein Alias in der Erkennung, keine
+// Rolle, und steht deshalb nicht in dieser Liste.
+export const SPECIALIZATION_ROLES = Object.freeze([
+  'editor', 'orchestrator', 'department-manager', 'team-lead', 'atomizer',
+  'compress', 'kontext', 'distill', 'harvest', 'synthesize',
+  'git-scout', 'git-rebaser', 'git-conflict-thinker', 'git-integrator',
+])
+
 export function detectWorkSpecialization({ role = '', task = '', context = '', contract = null } = {}) {
   const r = String(role || '').toLowerCase()
   const contractText = contract && typeof contract === 'object'

@@ -9,19 +9,19 @@
 // Dieses Modul bleibt ohne DB und ohne Seiteneffekt: die reinen Funktionen
 // liest auch `domain/contract.mjs` beim Laden. Wer Zeilen braucht, reicht die
 // DB-Fassade herein (`submissionRoutesFor`).
-export const PROOF_FIELD = 'independence'
+import { REVIEW_ROLES, isReviewRole } from './role-truth.mjs'
 
-// Rollen, die fremde Arbeit abnehmen. Eine neue Pruefrolle gehoert hierher und
-// in den Katalog (`contracts/output.json`), nicht in einen zweiten Prompt.
-export const REVIEW_ROLES = Object.freeze(['crosscheck', 'red-team', 'static-analyst', 'evil-twin', 'reviewer', 'auditor'])
+// Rollen, die fremde Arbeit abnehmen. Die Liste steht in `lib/role-truth.mjs`;
+// hier wird sie nur gelesen. `reviewer` und `auditor` sind entfallen: sie
+// hatten keine Rollendatei, keinen Sitz und keinen Auftraggeber.
+export { REVIEW_ROLES, isReviewRole }
+
+export const PROOF_FIELD = 'independence'
 
 // Die vier Felder, ohne die der Nachweis nichts belegt: wer geprueft hat
 // (Modell und Anbieter) und wer eingereicht hat.
 export const PROOF_FIELDS = Object.freeze(['reviewerModel', 'reviewerProvider', 'submitterModel', 'submitterProvider'])
 
-export function isReviewRole(role) {
-  return REVIEW_ROLES.includes(String(role || '').trim().toLowerCase())
-}
 
 // Einreichung ist Arbeit, keine Meinung. Der Pruefer selbst und andere
 // Pruefer zaehlen nicht: zwei Reviewer bestaetigen sich nicht gegenseitig als

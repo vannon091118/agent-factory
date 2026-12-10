@@ -140,6 +140,10 @@ export const EXPECTED = {
   // Der Waechter, der einen fremden Daemon erkennt, prueft sich selbst: Port
   // frei, Port belegt, eigener Daemon, fremder Daemon, kein Daemon.
   daemonIdentity: 6,
+  // Eine Menge, vier Buecher: Rollendateien, HIERARCHY, Vertrag, Sitze,
+  // Rollenklassen und Spezialisierungen nennen dieselbe Menge. Vier der zehn
+  // Pruefungen sind absichtlich eingebaute Abweichungen: der Test muss zaehlen.
+  catalogDrift: 11,
   // Tail gegen Median ueber 40 gebuchte Zeilen durch den echten Pfad: CVaR
   // deutlich unter dem Median, Wilson unter der rohen Quote, Tail gemischt.
   analyticsTail: 10,
@@ -318,7 +322,9 @@ export const EXPECTED = {
 // 10.12.2026, der Waechter prueft sich selbst: `daemonIdentity` (6) ist die
 // 34. Gate-Suite. Gate 33 -> 34, nativeSum 2398 -> 2404. `deep` bleibt 86: eine
 // Gate-Suite ist kein eigener Tiefen-Teil, sie laeuft dort mit.
-export const REGISTRY_MIN = { gate: 34, deep: 86, nativeSum: 2404 }
+// 10.12.2026, eine Quelle fuer Rollen: `catalogDrift` (11) ist die 35.
+// Gate-Suite. Gate 34 -> 35, nativeSum 2404 -> 2415. `deep` bleibt 86.
+export const REGISTRY_MIN = { gate: 35, deep: 86, nativeSum: 2415 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -462,6 +468,9 @@ export const NATIVE_SUITES = [
   // beweisbar sein: ohne diese sechs Pruefungen ist "fremder Daemon erkannt"
   // eine Behauptung. Kein Daemon, kein Netz; zwei lokale HTTP-Server.
   { key: 'daemonIdentity', script: 'daemon-identity.mjs', expected: EXPECTED.daemonIdentity, timeoutMs: 60000, estMs: 80, gate: true },
+  // Katalog-Drift: Rollendateien, HIERARCHY, Pruefrollen, Vertrag, Gilden-Sitze
+  // und Rollenklassen muessen dieselbe Menge nennen. Kein Daemon, kein Netz.
+  { key: 'catalogDrift', script: 'catalog-drift.mjs', expected: EXPECTED.catalogDrift, timeoutMs: 60000, estMs: 60, gate: true },
   // Kontextguete Gamma: Abschnitte, Position, Formatflags, Spalten, Ablage.
   { key: 'contextGamma', script: 'context-gamma.mjs', expected: EXPECTED.contextGamma, timeoutMs: 60000, estMs: 250, gate: true },
   // P7: Autonomie in drei Stufen. Default 1 = manuell; Stufe 2 startet den
