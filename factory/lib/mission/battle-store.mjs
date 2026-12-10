@@ -100,6 +100,10 @@ async function markAwaiting(battle, job) {
 // Die Operation ist idempotent: ein zweiter Aufruf meldet den Fehler nicht
 // erneut und ueberschreibt keine bereits getroffene Entscheidung.
 async function markFailed(missionId, job, error) {
+  return markFailedInner(missionId, job, error)
+}
+
+async function markFailedInner(missionId, job, error) {
   if (!missionId) return false
   return withMissionLock(async () => {
     const stage = get(
@@ -133,6 +137,12 @@ async function markFailed(missionId, job, error) {
  * die Mission bleibt bis zur Nutzer-Freigabe blockiert. Kein normaler
  * Denker-Prompt, kein Agent-Contract.
  */
+// Oeffentliche Naht fuer den Job-Handler: ein Fehler vor dem Executor muss
+// dieselbe Endlage schreiben wie ein Fehler im Executor.
+export async function failTeamMeetingStage(missionId, job, error) {
+  return markFailed(missionId, job, error)
+}
+
 export async function executeTeamMeetingJob(job, deps = {}) {
   const missionId = missionIdOf(job)
   try {

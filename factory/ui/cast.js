@@ -68,9 +68,20 @@ const NAMED = Object.freeze({
   'art-director': { name: 'Mira', tone: 'neugierig' },
 })
 
+// Alias-Zeilen: eigene Laufzeitrollen (Agent, Jobs, Skills, Evidenz), die auf
+// denselben Eintrag zeigen. Nur diese bekommen eine Identitaetszeile und einen
+// Legacy-Agenten.
 export const LEGACY_ALIAS = Object.freeze(Object.fromEntries(
   CORE.flatMap((entry) => (entry.aliases || []).map((alias) => [alias, entry.role])),
 ))
+
+// Alte gespeicherte Rollenwerte, die nur aufgeloest werden. Kein eigener
+// Eintrag: `kuro` ist ein Wert in der Datenbank, keine zweite Person, keine
+// zweite Identitaetszeile und kein zusaetzlicher Legacy-Agent. Angezeigt wird
+// Shinon. Waere er in `LEGACY_ALIAS`, wuerde aus dem fuenfkoepfigen Legacy-Team
+// ein sechskoepfiges — genau die Doppelperson, die hier nicht entstehen soll.
+const LEGACY_ROLE_VALUES = Object.freeze({ kuro: 'orchestrator' })
+const RESOLVE_ALIAS = Object.freeze({ ...LEGACY_ALIAS, ...LEGACY_ROLE_VALUES })
 
 const ROLE_ACCENT = Object.freeze({
   'department-manager': '#a58cff',
@@ -269,7 +280,7 @@ function hashOf(value) {
 // `legacy-shinon` -> `orchestrator`. Unbekannte Rollen bleiben, wie sie sind.
 export function canonicalRole(role) {
   const key = String(role || '').trim().toLowerCase()
-  return LEGACY_ALIAS[key] || key
+  return RESOLVE_ALIAS[key] || key
 }
 
 // Derselbe Rollenname ergibt denselben Slot. Kein Math.random: ein Reload
@@ -390,3 +401,27 @@ export function assignPortraits(agents = []) {
   }
   return assignment
 }
+
+// P9: Avatar-Zustandsbranch. Vorher stand hier eine eigene Persona-Tabelle mit
+// Name, Akzent und Perspektive — also eine zweite Wahrheit neben CORE. Diese
+// Felder kommen jetzt aus derselben Quelle (CORE -> ROLE_CAST -> roleIdentity).
+// Was von P9 bleibt: genau eine Figur traegt Zustandsbilder, alle anderen
+// Rollen bleiben beim Portraet, und `legacy-shinon` zeigt dieselbe Figur.
+const AVATAR_ROLES = Object.freeze(['orchestrator', 'legacy-shinon'])
+
+export function avatarPersonaFor(role) {
+  const raw = String(role || '')
+  if (!AVATAR_ROLES.includes(raw)) return null
+  const identity = roleIdentity(raw)
+  return Object.freeze({
+    id: identity.portrait,
+    role: raw,
+    name: identity.name,
+    accent: identity.accent,
+    perspective: identity.perspective,
+  })
+}
+
+export const AVATAR_PERSONAS = Object.freeze(Object.fromEntries(
+  AVATAR_ROLES.map((role) => [role, avatarPersonaFor(role)]),
+))

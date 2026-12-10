@@ -132,8 +132,20 @@ async function updateMissionScopeInner(id, input = {}) {
 
 // Neue Mission: Planen, nicht selbst implementieren. Der erste Job gehört dem
 // persistenten Orchestrator; die weiteren Stufen startet der Heartbeat.
+// Die Abnahme steht im freigegebenen Katalog als Pflichtfrage. Sie ist damit
+// kein Prosa-Fallback, sondern die Entscheidung des Nutzers. Ohne sie darf ein
+// Battle nicht starten; der Job wuerde sonst ohne pruefbares Kriterium laufen.
+export function acceptanceFromCatalog(catalog) {
+  const question = (catalog?.questions || []).find((entry) => entry?.key === 'acceptance')
+  const ids = Array.isArray(question?.answer) ? question.answer : []
+  const labels = ids
+    .map((id) => question.options?.find((option) => option.id === id)?.label)
+    .filter(Boolean)
+  return labels.length ? `Abnahme: ${labels.join('; ')}.` : ''
+}
+
 export async function startMission({
-  goal, sessionId, catalog = null, battle = false, pins = null, missionId = null, deps = {},
+  goal, sessionId, catalog = null, battle = false, pins = null, missionId = null, acceptance = '', deps = {},
 } = {}) {
   const text = String(goal || '').trim()
   if (!text) throw Object.assign(new Error('Ziel fehlt'), { code: 'invalid_mission' })
@@ -149,6 +161,10 @@ export async function startMission({
     if (!catalog) throw badRequest('Battle braucht einen freigegebenen Fragenkatalog')
     if (catalog.lane !== 'mission') throw badRequest('Battle braucht einen Missionskatalog')
     assertCatalogApproved(catalog)
+  }
+  const missionAcceptance = String(acceptance || acceptanceFromCatalog(catalog) || '').trim().slice(0, 4000)
+  if (battle && !missionAcceptance) {
+    throw badRequest('Battle braucht eine Abnahme aus dem freigegebenen Katalog')
   }
   const pinPlan = battle
     ? (pins ? { pins } : await (deps.planBattlePins || planBattlePins)({
@@ -168,7 +184,7 @@ export async function startMission({
     // Der Scope ist ein eigenes, versioniertes Feld. Ein eingefrorener
     // Goal-String liess sich weder anzeigen noch umsteuern.
     scope: String(goal || text).slice(0, 8000),
-    acceptance: '',
+    acceptance: missionAcceptance,
     // Der Auftrag bestimmt die Form. Der Plan entscheidet weiterhin, welche
     // Stufen wirklich Arbeit haben; diese Marke macht die Proportionalitaet
     // sichtbar und geht in jeden Stufenprompt.
@@ -215,7 +231,7 @@ export async function startMission({
         sessionId: session.id,
         workspace: session.workspace || '',
         parentId: null,
-        acceptance: '',
+        acceptance: mission.acceptance || missionAcceptance,
         config: deps.config || config,
         deps,
       })
@@ -284,6 +300,7 @@ async function startMissionFromCatalogInner(catalogId, { deps }) {
         catalog: stored.catalog,
         battle: true,
         missionId,
+        acceptance: acceptanceFromCatalog(stored.catalog),
         deps,
       })
     } catch (error) {
@@ -356,7 +373,10 @@ async function approveBattleForMissionInner(battleId, options, deps) {
     missionId: approved.missionId,
     jobId: result?.job?.id || null,
   })
-  return result
+  // Die Stage wurde nach `enqueueStage` auf complete gesetzt. Der von dort
+  // zurueckgegebene Mission-Snapshot ist davor entstanden; die Antwort muss
+  // den tatsaechlichen DB-Stand tragen, nicht den alten `awaiting_approval`.
+  return { ...result, mission: getMission(approved.missionId) }
 }
 
 // Ein Veto bleibt ein Veto: kein Plan-Job, keine stille Freigabe. Die Mission
@@ -470,7 +490,7 @@ async function retryTeamMeetingInner(missionId, deps) {
       sessionId: mission.session_id,
       workspace: '',
       parentId: null,
-      acceptance: '',
+      acceptance: mission.acceptance || acceptanceFromCatalog(payload.catalog),
       config: deps.config || config,
       deps,
     })

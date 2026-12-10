@@ -6,7 +6,7 @@
 // Perspektive und Akzent werden von dort gelesen, nicht hier abgeschrieben.
 // Was ein Agent tun darf, entscheiden weiterhin Rollenprofil, Capabilities und
 // Job-Hierarchie.
-import { CORE } from '../../factory/ui/cast.js'
+import { AVATAR_PERSONAS, CORE } from '../../factory/ui/cast.js'
 
 // Text unter dem Bild. Keine zweite Identitaet, nur die Buehnenzeile.
 const TAGLINE = Object.freeze({
@@ -46,6 +46,13 @@ export const AGENT_ASSETS = Object.freeze({
     accent: entry.accent,
     // Was auf der Buehne unter dem Bild steht. Kein Rollen-Alias, nur Text.
     plate: PLATE[entry.id],
+    // P9: Avatar-Asset, keine Runtime-Rolle. Nur die Figur, die in cast.js
+    // einen Avatar-Zustandsbranch hat, traegt dieses Feld; der Zustand kommt
+    // aus AGENT_STATES, nicht aus einem zweiten Enum. Wer das Flag bekommt,
+    // entscheidet `AVATAR_PERSONAS` — nicht diese Datei.
+    ...(AVATAR_PERSONAS[entry.role]
+      ? { avatar: Object.freeze({ role: entry.role, stateMachine: true }) }
+      : {}),
   }))),
 })
 
@@ -156,8 +163,31 @@ export function stateById(id) {
   return AGENT_STATES.find((state) => state.id === id) || AGENT_STATES[0]
 }
 
+// P9: der Avatar liest die Figur aus dem Manifest, nicht aus einem zweiten
+// Satz Namen im JSX. Der Rueckfall auf den ersten Eintrag bleibt bestehen.
+export function agentById(id) {
+  return AGENT_ASSETS.agents.find((agent) => agent.id === id) || AGENT_ASSETS.agents[0]
+}
+
 export function stateSrc(agentId, stateId) {
   return `states/${agentId}-${stateId}.png`
+}
+
+// Der Avatar liest die bereits ausgelieferten Zustands-Freisteller aus
+// factory/ui. `stateSrc` bleibt der Pfad des Asset-Labors; diese Funktion ist
+// die schmale Bruecke fuer genau eine Figur. Unbekannte Agenten bekommen
+// `null`, damit der Aufrufer auf das Portraet zurueckfaellt.
+export const AVATAR_AGENT_ID = 'shinon'
+
+export function avatarStateSrc(agentId, stateId) {
+  if (String(agentId || '') !== AVATAR_AGENT_ID) return null
+  const known = AGENT_STATES.some((state) => state.id === stateId)
+  const id = known ? String(stateId) : 'idle'
+  return `/ui/state-${AVATAR_AGENT_ID}-${id}-cut.png`
+}
+
+export function avatarFallbackSrc(agentId = AVATAR_AGENT_ID) {
+  return `/ui/agent-${String(agentId || AVATAR_AGENT_ID)}.png`
 }
 
 export function sheetSrc(agentId, kind) {

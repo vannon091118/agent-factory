@@ -9,11 +9,13 @@ process.env.FACTORY_DATA_DIR = dir
 process.env.FACTORY_DB = path.join(dir, 'identities.db')
 
 const {
-  POOL_CAP, applyIdentityOutjob, compressPool, composeIdle, composeStage, composeStatus,
-  identityFor, identityPool, identitiesList, parseIdentityOutjobResponse, readIdentityCsv,
-  recordLine, recordTurnIdentity, seedIdentities, updateIdentity,
+  CAST_PERSONAS, POOL_CAP, applyIdentityOutjob, assertPersonaSkillOwner, bindPersonaAgent,
+  canPersonaWork, compressPool, composeIdle, composeStage, composeStatus, grantPersonaWorkPermit,
+  identityFor, identityPool, identitiesList, parseIdentityOutjobResponse, personaById,
+  personaLearningScope, readIdentityCsv, recordLine, recordTurnIdentity, revokePersonaWorkPermit,
+  seedIdentities, seedPersonas, updateIdentity,
 } = await import('../lib/identities.mjs')
-const { closeDb } = await import('../lib/db.mjs')
+const { closeDb, get, run } = await import('../lib/db.mjs')
 
 const results = []
 const check = (name, faults, detail = '') => results.push({ name, ok: faults.length === 0, faults, detail })
@@ -29,6 +31,90 @@ check('seed.shinon', shinon && shinon.name === 'Shinon' && shinon.tone === 'troc
   ? [] : [`shinon=${JSON.stringify(shinon)}`], shinon ? `${shinon.name}/${shinon.tone}` : 'fehlt')
 check('seed.all_named', seeded.every((entry) => entry.name && entry.tone)
   ? [] : seeded.filter((entry) => !entry.name || !entry.tone).map((entry) => entry.role))
+
+// 1b. Persona-Schicht (P9): Existenz ist keine Arbeitserlaubnis -------------
+const personas = seedPersonas()
+// Der Auto-Merge hat hier eine zweite `shinon`-Konstante erzeugt (Identitaets-
+// zeile oben, Persona hier). Eigener Name, damit die Datei ueberhaupt parst.
+const shinonPersona = personaById('shinon')
+check('persona.seeded',
+  CAST_PERSONAS.length === 1 && personas.length === 1 && shinonPersona?.name === 'Shinon' &&
+  shinonPersona?.role === 'orchestrator' && shinonPersona?.active === true &&
+  identityFor('orchestrator')?.name === 'Shinon' &&
+  identityFor('orchestrator')?.persona?.name === 'Shinon'
+    ? [] : [JSON.stringify({ personas, shinonPersona, identity: identityFor('orchestrator') })],
+  'eine Figur, Name Shinon; kein zweiter Name')
+check('persona.no_default_permit',
+  canPersonaWork('shinon', 'orchestrator').reason === 'no_permit'
+    ? [] : [JSON.stringify(canPersonaWork('shinon', 'orchestrator'))],
+  'Cast allein vergibt keine Arbeit')
+let deniedBind = null
+try { bindPersonaAgent('shinon', 'agent-persona-a') } catch (error) { deniedBind = error }
+check('persona.bind_requires_permit',
+  deniedBind?.code === 'persona_work_denied' ? [] : [deniedBind?.code || 'kein Fehler'])
+const granted = grantPersonaWorkPermit({
+  personaId: 'shinon', grantedBy: 'Felix', reason: 'P9 Abnahme',
+})
+check('persona.permit_explicit',
+  granted.allowed === true && granted.permit?.grantedBy === 'Felix'
+    ? [] : [JSON.stringify(granted)])
+check('persona.permit_role_bound',
+  canPersonaWork('shinon', 'editor').reason === 'role_mismatch'
+    ? [] : [JSON.stringify(canPersonaWork('shinon', 'editor'))])
+run('INSERT INTO agents(id, role, owner, state, created_at) VALUES (?, ?, ?, ?, ?)',
+  'agent-persona-a', 'orchestrator', 'test', 'active', new Date().toISOString())
+const bound = bindPersonaAgent('shinon', 'agent-persona-a')
+check('persona.agent_bound',
+  bound?.agentId === 'agent-persona-a' ? [] : [JSON.stringify(bound)])
+
+// Zweite Persona nur als Isolationsfixture: gleiche Rolle, eigener Agent,
+// eigener Lernstand. Kein Cast-Eintrag, keine automatische Erlaubnis.
+const fixtureAt = new Date().toISOString()
+run(
+  `INSERT INTO personas(id, role, name, asset_id, accent, active, created_at, updated_at)
+   VALUES (?, ?, ?, ?, ?, 1, ?, ?)`,
+  'shinon-test', 'orchestrator', 'Shinon Test', 'shinon-test', '#6ef7c8', fixtureAt, fixtureAt,
+)
+grantPersonaWorkPermit({ personaId: 'shinon-test', grantedBy: 'test', reason: 'Isolation' })
+run('INSERT INTO agents(id, role, owner, state, created_at) VALUES (?, ?, ?, ?, ?)',
+  'agent-persona-b', 'orchestrator', 'test', 'active', fixtureAt)
+bindPersonaAgent('shinon-test', 'agent-persona-b')
+const addSkill = (id, agentId, key) => run(
+  `INSERT INTO agent_skills
+   (id, agent_id, role, skill_key, name, short_label, icon, domain, origin_work,
+    level, xp, next_xp, is_secret_power, power_value, fused_from, slot_index, created_at, updated_at)
+   VALUES (?, ?, 'orchestrator', ?, ?, ?, '◆', 'test', 'fixture', 1, 0, 30, 0, 10, '[]', 0, ?, ?)`,
+  id, agentId, key, key, key.slice(0, 12), fixtureAt, fixtureAt,
+)
+addSkill('skill-persona-a', 'agent-persona-a', 'persona-a-skill')
+addSkill('skill-persona-b', 'agent-persona-b', 'persona-b-skill')
+const scopeA = personaLearningScope('shinon')
+const scopeB = personaLearningScope('shinon-test')
+check('persona.learning_isolated',
+  scopeA.isolated && scopeB.isolated && scopeA.skills.length === 1 && scopeB.skills.length === 1 &&
+  scopeA.skills[0].skillKey === 'persona-a-skill' && scopeB.skills[0].skillKey === 'persona-b-skill'
+    ? [] : [JSON.stringify({ scopeA, scopeB })])
+let crossSkill = null
+try { assertPersonaSkillOwner('shinon', 'skill-persona-b') } catch (error) { crossSkill = error }
+check('persona.skill_scope_guard',
+  crossSkill?.code === 'persona_skill_scope' ? [] : [crossSkill?.code || 'kein Fehler'])
+const revoked = revokePersonaWorkPermit('shinon')
+check('persona.revoked',
+  revoked.changed === true && canPersonaWork('shinon', 'orchestrator').reason === 'revoked'
+    ? [] : [JSON.stringify({ revoked, after: canPersonaWork('shinon', 'orchestrator') })])
+const orphanSkills = Number(get(
+  'SELECT COUNT(*) AS n FROM agent_skills WHERE agent_id NOT IN (SELECT id FROM agents)',
+).n)
+check('persona.no_orphan_skill', orphanSkills === 0 ? [] : [`orphan=${orphanSkills}`])
+let orphanRejected = false
+try {
+  run(
+    `INSERT INTO agent_skills(id, agent_id, role, skill_key, name, short_label, domain, origin_work, created_at, updated_at)
+     VALUES ('skill-orphan', 'agent-does-not-exist', 'editor', 'orphan', 'Orphan', 'Orphan', 'test', 'fixture', ?, ?)`,
+    fixtureAt, fixtureAt,
+  )
+} catch { orphanRejected = true }
+check('persona.orphan_skill_guard', orphanRejected ? [] : ['Orphan-Skill wurde akzeptiert'])
 
 // 2. Ton formt den Dialog, die Daten bleiben ------------------------------
 const dry = composeStatus({ name: 'Shinon', tone: 'trocken', result: 'die Tests sind gruen', followUp: 'den Push freigeben' })

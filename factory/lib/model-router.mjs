@@ -7,6 +7,7 @@ import { effectiveEnv } from './env.mjs'
 // gewinnt bewusst der Aufrufer. Die Datei selbst liest die Projektdatei.
 import { config as storeConfig } from './store.mjs'
 import { activeProviderId, getProvider, isRoutableModel, modelFamily, providerModel, providers, routableModels, routableProvider } from './providers.mjs'
+import { isAgnesFlashModel } from './model-policy.mjs'
 import { keyCount, providerCapacity, rpmLimitFor } from './router.mjs'
 import { capabilityInputBytes, isVisionModel } from './model-capabilities.mjs'
 import { classifyTask, rankCandidates, scoreKey } from './routing-policy.mjs'
@@ -125,6 +126,9 @@ export function chooseRoute({
       ? (pinnedModel?.valid === true && isRoutableModel(pinnedModel) ? [pinnedModel.id] : [])
       : [...new Set(routableModels(provider).filter((m) => m && m.id).map((m) => m.id))]
     for (const modelId of modelIds) {
+      // Der Provider-Load filtert bereits; diese Tuer bleibt trotzdem zu,
+      // damit ein direkter Katalog-/Pin-Pfad nie eine Non-Flash-Agnes-ID routet.
+      if (id === 'agnes' && !isAgnesFlashModel(modelId)) continue
       const selected = providerModel(provider, modelId, undefined, id === envActive)
       if (!selected.id) continue
       if (visionOnly && !isVisionModel(selected)) continue
@@ -206,6 +210,7 @@ export function poolView() {
   for (const provider of providers().filter((entry) => !entry.retired)) {
     for (const model of provider.models || []) {
       if (model.pool !== true) continue
+      if (provider.id === 'agnes' && !isAgnesFlashModel(model.id)) continue
       models.push({
         provider: provider.id,
         providerName: provider.name,
