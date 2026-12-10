@@ -101,6 +101,7 @@
     "demo": "node factory/test/demo.mjs",
     "test:events": "node factory/test/events-pipeline.mjs",
     "test:github": "node factory/test/github-connector.mjs",
+    "test:pool-ui": "node factory/test/pool-ui.mjs",
     "test:intake": "node factory/test/intake.mjs",
     "test:session-lifecycle": "node factory/test/session-lifecycle.mjs",
     "test:release:local": "node factory/test/release-local.mjs",

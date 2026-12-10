@@ -9798,7 +9798,7 @@ function Ke(e, t) {
 function qe(e, t) {
 	return e ? "Weniger anzeigen" : `Alle anzeigen · ${t}`;
 }
-// ../../../../OneDrive/Desktop/Agent factory/node_modules/react/cjs/react-jsx-runtime.production.js
+// node_modules/react/cjs/react-jsx-runtime.production.js
 var Je = /* @__PURE__ */ o(((e) => {
 	var t = Symbol.for("react.transitional.element"), n = Symbol.for("react.fragment");
 	function r(e, n, r) {
@@ -15063,53 +15063,58 @@ function Pr(e) {
 }
 async function Fr(e) {
 	try {
-		let t = await M("/api/config"), n = await M("/api/pool").catch(() => null), r = String(t.routeStrategy || "spread"), i = n?.totals ? "Pool gesamt: " + n.totals.enabled + " / " + n.totals.models + " Modelle routbar · " + n.totals.providers + " Provider · " + n.totals.free + " free" : "Pool gesamt: nicht lesbar", a = t.providers || [], o = a.find((n) => n.id === (e || t.provider?.id)) || a[0] || {}, s = o.models || [], c = (t.provider?.id === o.id ? t.model : o.defaultModel) || s[0]?.id || "", l = s.find((e) => e.id === c)?.contextWindow, u = o.id === t.provider?.id && t.provider?.baseUrl || o.baseUrl, d = [...new Set(o.keyEnv || [])], f = (o.keyEnv || []).find((e) => t.keys.some((t) => t.name === e && t.set)) || "", p = d.includes(jr) ? jr : f, m = "<option value=\"\"" + (p ? "" : " selected") + ">ohne Key (lokal)</option>" + d.map((e) => {
+		let t = await M("/api/config"), n = String(t.routeStrategy || "spread"), r = t.providers || [], i = r.find((n) => n.id === (e || t.provider?.id)) || r[0] || {}, a = i.models || [], o = (t.provider?.id === i.id ? t.model : i.defaultModel) || a[0]?.id || "", s = a.find((e) => e.id === o)?.contextWindow, c = i.id === t.provider?.id && t.provider?.baseUrl || i.baseUrl, l = [...new Set(i.keyEnv || [])], u = (i.keyEnv || []).find((e) => t.keys.some((t) => t.name === e && t.set)) || "", d = l.includes(jr) ? jr : u, f = "<option value=\"\"" + (d ? "" : " selected") + ">ohne Key (lokal)</option>" + l.map((e) => {
 			let n = t.keys.find((t) => t.name === e) || {
 				name: e,
 				set: !1,
 				count: 0
 			};
-			return "<option value=\"" + w(e) + "\"" + (e === p ? " selected" : "") + ">" + w(e) + " · " + (n.set ? w(n.source || "gesetzt") : "leer") + "</option>";
-		}).join(""), h = (e, t) => {
+			return "<option value=\"" + w(e) + "\"" + (e === d ? " selected" : "") + ">" + w(e) + " · " + (n.set ? w(n.source || "gesetzt") : "leer") + "</option>";
+		}).join(""), p = (e, t) => {
 			let n = Pr(e), r = e.stale === !0, i = r || n <= 0, a = or(n), o = t ? r ? "stale" : a.off ? "aus" : a.label : "—", s = e.contextWindow ? e.contextWindow + " ctx" : "ctx n/a";
 			return "<div class=\"pool-row" + (t && i ? " is-off" : "") + "\" data-id=\"" + w(e.id) + "\" data-pool=\"" + (t ? "1" : "0") + "\"><span class=\"pool-main\"><b class=\"pool-id\" title=\"" + w(e.id) + "\">" + w(e.id) + "</b><span class=\"pool-meta\">" + w(Nr(e)) + " · " + w(s) + "</span></span><span class=\"pool-state" + (r ? " is-stale" : i ? " is-off" : "") + "\"" + (r ? " title=\"vom Provider nicht mehr gemeldet; + Pool mit Gewicht reaktiviert\"" : "") + ">" + w(o) + "</span><span class=\"pool-act\">" + (t ? "<input class=\"pool-weight\" data-model=\"" + w(e.id) + "\" type=\"number\" min=\"0\" max=\"10\" step=\"0.5\" value=\"" + w(String(n)) + "\" aria-label=\"Gewicht " + w(e.id) + "\"><button class=\"ghost pool-remove\" data-model=\"" + w(e.id) + "\" title=\"aus dem Pool nehmen\">×</button>" : "<button class=\"ghost pool-add\" data-model=\"" + w(e.id) + "\" title=\"in den Pool aufnehmen\">+ Pool</button>") + "</span></div>";
-		}, g = (e, t, n) => n.length ? "<div class=\"cfg-pool-group\" data-section=\"" + e + "\" data-group=\"" + w(t) + "\"><div class=\"pool-group-label\">" + w(t) + " · " + n.length + "</div>" + n.map((t) => h(t, e === "pool")).join("") + "</div>" : "", _ = (e, t, n) => {
+		}, m = (e, t, n) => n.length ? "<div class=\"cfg-pool-group\" data-section=\"" + e + "\" data-group=\"" + w(t) + "\"><div class=\"pool-group-label\">" + w(t) + " · " + n.length + "</div>" + n.map((t) => p(t, e === "pool")).join("") + "</div>" : "", h = (e, t, n) => {
 			let r = n.filter((e) => e.free), i = n.filter((e) => !e.free);
-			return "<section class=\"pool-section\" data-section=\"" + e + "\"><h3 class=\"pool-title\">" + w(t) + " <span>" + n.length + "</span></h3>" + (n.length ? g(e, "free", r) + g(e, "bezahlt / Preis unbekannt", i) : "<div class=\"meta\">nichts</div>") + "</section>";
-		}, v = {
-			models: s,
-			filter: ""
-		}, y = (e) => ((e.providers || []).find((e) => e.id === o.id) || {}).models || [], b = (e) => {
-			let t = v.filter.trim().toLowerCase();
+			return "<section class=\"pool-section\" data-section=\"" + e + "\"><h3 class=\"pool-title\">" + w(t) + " <span>" + n.length + "</span></h3>" + (n.length ? m(e, "free", r) + m(e, "bezahlt / Preis unbekannt", i) : "<div class=\"meta\">nichts</div>") + "</section>";
+		}, g = {
+			models: a,
+			filter: "",
+			poolTotals: t.poolTotals || null
+		}, _ = (e, t) => {
+			if (!e) return "Pool gesamt: nicht lesbar";
+			let n = "Pool gesamt: " + e.enabled + " / " + e.models + " Modelle routbar · " + e.providers + " Provider · " + e.free + " free";
+			return e.models ? n + " · davon " + (e.activeProviderPool ?? 0) + " in " + (t || e.activeProvider || "diesem Provider") : n + " — kein Modell im Pool; geroutet wird nichts, bis ein Modell über + Pool aufgenommen ist.";
+		}, v = (e) => ((e.providers || []).find((e) => e.id === i.id) || {}).models || [], y = (e) => {
+			let t = g.filter.trim().toLowerCase();
 			return !t || e.id.toLowerCase().includes(t) || Nr(e).toLowerCase().includes(t) || e.free && "free".includes(t);
-		}, x = (e, t) => M(e, {
+		}, b = (e, t) => M(e, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({
-				provider: o.id,
+				provider: i.id,
 				...t
 			})
-		}), S = async (e, t) => {
+		}), x = async (e, t) => {
 			try {
-				let n = await x("/api/config/models", e);
-				return v.models = y(n), D(), k(t), !0;
+				let n = await b("/api/config/models", e);
+				return g.models = v(n), g.poolTotals = n.poolTotals || g.poolTotals, E(), k(t), !0;
 			} catch (e) {
 				return N(e, "Modell"), !1;
 			}
 		};
-		function T() {
+		function S() {
 			document.querySelectorAll(".pool-weight").forEach((e) => {
 				e.addEventListener("change", async () => {
 					let t = e.getAttribute("data-model"), n = e.value.trim(), r = /^\d+(\.\d+)?$/.test(n) ? Number(n) : NaN;
-					!Number.isFinite(r) || r < 0 || r > 10 ? (e.value = String(Pr(v.models.find((e) => e.id === t))), k("Gewicht unverändert (0–10): " + t)) : await S({
+					!Number.isFinite(r) || r < 0 || r > 10 ? (e.value = String(Pr(g.models.find((e) => e.id === t))), k("Gewicht unverändert (0–10): " + t)) : await x({
 						model: t,
 						weight: r
-					}, "Gewicht gespeichert: " + t) || (e.value = String(Pr(v.models.find((e) => e.id === t))));
+					}, "Gewicht gespeichert: " + t) || (e.value = String(Pr(g.models.find((e) => e.id === t))));
 				});
 			}), document.querySelectorAll(".pool-add").forEach((e) => {
 				e.addEventListener("click", async () => {
 					let t = e.getAttribute("data-model");
-					await S({
+					await x({
 						model: t,
 						pool: !0
 					}, "im Pool: " + t);
@@ -15118,29 +15123,31 @@ async function Fr(e) {
 				e.addEventListener("click", async () => {
 					let t = e.getAttribute("data-model");
 					try {
-						let e = await x("/api/config/models/remove", { model: t });
-						v.models = y(e), D(), k("aus dem Pool: " + t);
+						let e = await b("/api/config/models/remove", { model: t });
+						g.models = v(e), g.poolTotals = e.poolTotals || g.poolTotals, E(), k("aus dem Pool: " + t);
 					} catch (e) {
 						N(e, "Entfernen");
 					}
 				});
 			});
 		}
-		function E() {
+		function T() {
 			let e = C("cfg-model-list");
-			e && (e.innerHTML = v.models.map((e) => {
+			e && (e.innerHTML = g.models.map((e) => {
 				let t = [Nr(e), e.contextWindow ? e.contextWindow + " ctx" : ""].filter(Boolean).join(" · ");
 				return "<option value=\"" + w(e.id) + "\">" + w(t) + "</option>";
 			}).join(""));
 		}
-		function D() {
-			let e = v.models.filter((e) => e.pool === !0), t = v.models.filter((e) => e.pool !== !0);
-			C("cfg-pool-list").innerHTML = _("pool", "im Pool", e.filter(b)) + _("available", "verfügbar", t.filter(b));
-			let n = v.models.filter((e) => e.free).length;
-			C("cfg-pool-count").textContent = e.length + " im Pool · " + t.length + " verfügbar · " + n + " free", E(), T();
+		function E() {
+			let e = g.models.filter((e) => e.pool === !0), t = g.models.filter((e) => e.pool !== !0);
+			C("cfg-pool-list").innerHTML = h("pool", "im Pool", e.filter(y)) + h("available", "verfügbar", t.filter(y));
+			let n = g.models.filter((e) => e.free).length;
+			C("cfg-pool-count").textContent = e.length + " im Pool · " + t.length + " verfügbar · " + n + " free";
+			let r = C("cfg-pool-cross");
+			r && (r.textContent = _(g.poolTotals, i.name)), T(), S();
 		}
-		C("drawer-title").textContent = "Modelle & Schlüssel", C("drawer-body").innerHTML = "<div class=\"kv\"><span>Provider</span><span>" + w(o.name || "—") + (o.free ? " · free" : "") + "</span><span>Modell</span><span>" + w(c) + "</span><span>Endpunkt</span><span>" + w(t.baseUrlHost) + "</span><span>Keys aktiv</span><span>" + w(String(t.effective)) + "</span><span>Overlay</span><span>" + w(t.envFile) + "</span></div><h2>Provider</h2><div class=\"cfgbox\"><select id=\"cfg-provider\" aria-label=\"Provider\">" + a.map((e) => "<option value=\"" + w(e.id) + "\"" + (e.id === o.id ? " selected" : "") + (e.retired ? " disabled" : "") + ">" + w(e.name) + (e.retired ? " · retired" : e.auth === "none" ? " · lokal" : e.available ? " · Key" : " · kein Key") + "</option>").join("") + "</select><input id=\"cfg-model\" list=\"cfg-model-list\" value=\"" + w(c) + "\" placeholder=\"Modell-ID\"><datalist id=\"cfg-model-list\"></datalist><input id=\"cfg-base\" value=\"" + w(u || "") + "\" placeholder=\"Base-URL (nur custom)\"" + (o.id === "custom" ? "" : " readonly") + "><div class=\"cfgrow\"><button class=\"primary\" id=\"cfg-provider-save\"" + (o.retired ? " disabled" : "") + ">aktivieren</button></div><div class=\"meta\">" + (o.retired ? "retired, nicht aktivierbar" : o.auth === "none" ? "lokal, kein Key nötig · Erreichbarkeit ungeprüft" : o.available ? "Key vorhanden" : "kein Key hinterlegt") + " · " + (o.free ? "free tier" : "kostenpflichtig") + " · " + w(String(l ?? o.contextWindow ?? "?")) + " ctx" + (o.source ? " · Quelle " + w(o.source) : "") + "</div><div class=\"meta\">" + w(o.notes || "") + "</div>" + (t.modelValid === !1 && o.id === t.provider?.id ? "<div class=\"meta\">Modell nicht im Pool; aktiv ist " + w(t.model) + "</div>" : "") + "</div><h2>Modell-Pool</h2><div class=\"cfgbox\"><div class=\"cfgrow\"><button class=\"primary\" id=\"cfg-models-fetch\"" + (o.retired ? " disabled" : "") + ">Modelle laden (live)</button><span class=\"meta\" id=\"cfg-pool-count\">" + w(String(s.length)) + " im Katalog</span></div><p class=\"meta\">Fetch fragt die echte <code>/models</code>-API ab und füllt nur „verfügbar“. In den Pool kommt ein Modell erst über <b>+ Pool</b>. Gewicht 0 pausiert, 1 ist neutral, 10 ist maximal <b>+0.27</b> Score — kein Faktor 10. Geroutet wird nur, was im Pool liegt und Gewicht &gt; 0 hat. Preise erscheinen, wenn der Provider sie liefert; free ist eine eigene Kategorie.</p><div class=\"cfgrow\"><label class=\"meta\" for=\"cfg-strategy\">Router</label><select id=\"cfg-strategy\" aria-label=\"Router-Strategie\"><option value=\"spread\"" + (r === "spread" ? " selected" : "") + ">spread — Pool aller Provider</option><option value=\"pinned\"" + (r === "pinned" ? " selected" : "") + ">pinned — FACTORY_MODEL im aktiven Provider</option></select></div><p class=\"meta\">spread verteilt auf den Pool aller Provider. pinned hält das Modell oben. Ein Job-Modell pinnt weiterhin.</p><p class=\"meta\" id=\"cfg-pool-cross\">" + w(i) + "</p><div class=\"cfg-add\"><div class=\"pool-group-label\">Modell manuell hinzufügen</div><input id=\"cfg-new-model\" placeholder=\"Modell-ID (vendor/model oder model:free)\" autocomplete=\"off\"><input id=\"cfg-new-ctx\" type=\"number\" min=\"1\" placeholder=\"Kontextfenster (optional)\"><label class=\"meta\"><input id=\"cfg-new-free\" type=\"checkbox\"> free</label><div class=\"cfgrow\"><button class=\"ghost\" id=\"cfg-model-add\">hinzufügen</button></div></div><input id=\"cfg-model-filter\" placeholder=\"Pool filtern (ID, Preis, free)\" autocomplete=\"off\"><div id=\"cfg-pool-list\" class=\"pool-list\"></div></div>" + pr() + "<h2 id=\"model-keys\">Schlüssel</h2><p class=\"meta\">Schlüssel gehören zum Modellbestand: hier setzen, testen und entfernen. Der Strom zeigt nur Key-Ereignisse als Miniatur; die Vorschau liegt in der Routing-Bühne.</p><div class=\"hist\">" + t.keys.map((e) => "<div class=\"hist-row\"><b>" + w(e.name) + "</b><span>" + (e.set ? "gesetzt" : e.blocked ? "blockiert" : "leer") + "</span><span>" + w(e.source || "—") + "</span><span>" + w(String(e.count)) + "</span></div>").join("") + "</div><h2>Setzen</h2><div class=\"cfgbox\"><select id=\"cfg-name\" aria-label=\"Schlüsselname\">" + m + "</select><div id=\"cfg-key-list\" class=\"key-list\"></div><input id=\"cfg-value\" type=\"password\" autocomplete=\"off\" placeholder=\"Ein Key pro Feld\"><div class=\"cfgrow\"><button class=\"primary\" id=\"cfg-add\">+ ADD</button><button class=\"ghost\" id=\"cfg-test\">testen</button><button class=\"ghost\" id=\"cfg-del\">Slot leeren</button></div><div class=\"meta\" id=\"cfg-key-hint\"></div><pre id=\"cfg-out\" class=\"meta\"></pre></div><div class=\"meta\" style=\"margin-top:10px\">Chips zeigen die Overlay-Liste, nicht fremde Prozess-/Projektwerte. Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprueft und nicht gespeichert. Werte werden nie angezeigt.</div>", C("drawer").classList.add("open"), C("drawer").setAttribute("aria-hidden", "false"), D();
-		let O = C("cfg-out");
+		C("drawer-title").textContent = "Modelle & Schlüssel", C("drawer-body").innerHTML = "<div class=\"kv\"><span>Provider</span><span>" + w(i.name || "—") + (i.free ? " · free" : "") + "</span><span>Modell</span><span>" + w(o) + "</span><span>Endpunkt</span><span>" + w(t.baseUrlHost) + "</span><span>Keys aktiv</span><span>" + w(String(t.effective)) + "</span><span>Overlay</span><span>" + w(t.envFile) + "</span></div><h2>Provider</h2><div class=\"cfgbox\"><select id=\"cfg-provider\" aria-label=\"Provider\">" + r.map((e) => "<option value=\"" + w(e.id) + "\"" + (e.id === i.id ? " selected" : "") + (e.retired ? " disabled" : "") + ">" + w(e.name) + (e.retired ? " · retired" : e.auth === "none" ? " · lokal" : e.available ? " · Key" : " · kein Key") + "</option>").join("") + "</select><input id=\"cfg-model\" list=\"cfg-model-list\" value=\"" + w(o) + "\" placeholder=\"Modell-ID\"><datalist id=\"cfg-model-list\"></datalist><input id=\"cfg-base\" value=\"" + w(c || "") + "\" placeholder=\"Base-URL (nur custom)\"" + (i.id === "custom" ? "" : " readonly") + "><div class=\"cfgrow\"><button class=\"primary\" id=\"cfg-provider-save\"" + (i.retired ? " disabled" : "") + ">aktivieren</button></div><div class=\"meta\">" + (i.retired ? "retired, nicht aktivierbar" : i.auth === "none" ? "lokal, kein Key nötig · Erreichbarkeit ungeprüft" : i.available ? "Key vorhanden" : "kein Key hinterlegt") + " · " + (i.free ? "free tier" : "kostenpflichtig") + " · " + w(String(s ?? i.contextWindow ?? "?")) + " ctx" + (i.source ? " · Quelle " + w(i.source) : "") + "</div><div class=\"meta\">" + w(i.notes || "") + "</div>" + (t.modelValid === !1 && i.id === t.provider?.id ? "<div class=\"meta\">Modell nicht im Pool; aktiv ist " + w(t.model) + "</div>" : "") + "</div><h2>Modell-Pool</h2><div class=\"cfgbox\"><div class=\"cfgrow\"><button class=\"primary\" id=\"cfg-models-fetch\"" + (i.retired ? " disabled" : "") + ">Modelle laden (live)</button><span class=\"meta\" id=\"cfg-pool-count\">" + w(String(a.length)) + " im Katalog</span></div><p class=\"meta\">Fetch fragt die echte <code>/models</code>-API ab und füllt nur „verfügbar“. In den Pool kommt ein Modell erst über <b>+ Pool</b>. Gewicht 0 pausiert, 1 ist neutral, 10 ist maximal <b>+0.27</b> Score — kein Faktor 10. Geroutet wird nur, was im Pool liegt und Gewicht &gt; 0 hat. Preise erscheinen, wenn der Provider sie liefert; free ist eine eigene Kategorie.</p><div class=\"cfgrow\"><label class=\"meta\" for=\"cfg-strategy\">Router</label><select id=\"cfg-strategy\" aria-label=\"Router-Strategie\"><option value=\"spread\"" + (n === "spread" ? " selected" : "") + ">spread — Pool aller Provider</option><option value=\"pinned\"" + (n === "pinned" ? " selected" : "") + ">pinned — FACTORY_MODEL im aktiven Provider</option></select></div><p class=\"meta\">spread verteilt auf den Pool aller Provider. pinned hält das Modell oben. Ein Job-Modell pinnt weiterhin.</p><p class=\"meta\" id=\"cfg-pool-cross\">" + w(_(g.poolTotals, i.name)) + "</p><div class=\"cfg-add\"><div class=\"pool-group-label\">Modell manuell hinzufügen</div><input id=\"cfg-new-model\" placeholder=\"Modell-ID (vendor/model oder model:free)\" autocomplete=\"off\"><input id=\"cfg-new-ctx\" type=\"number\" min=\"1\" placeholder=\"Kontextfenster (optional)\"><label class=\"meta\"><input id=\"cfg-new-free\" type=\"checkbox\"> free</label><div class=\"cfgrow\"><button class=\"ghost\" id=\"cfg-model-add\">hinzufügen</button></div></div><input id=\"cfg-model-filter\" placeholder=\"Pool filtern (ID, Preis, free)\" autocomplete=\"off\"><div id=\"cfg-pool-list\" class=\"pool-list\"></div></div>" + pr() + "<h2 id=\"model-keys\">Schlüssel</h2><p class=\"meta\">Schlüssel gehören zum Modellbestand: hier setzen, testen und entfernen. Der Strom zeigt nur Key-Ereignisse als Miniatur; die Vorschau liegt in der Routing-Bühne.</p><div class=\"hist\">" + t.keys.map((e) => "<div class=\"hist-row\"><b>" + w(e.name) + "</b><span>" + (e.set ? "gesetzt" : e.blocked ? "blockiert" : "leer") + "</span><span>" + w(e.source || "—") + "</span><span>" + w(String(e.count)) + "</span></div>").join("") + "</div><h2>Setzen</h2><div class=\"cfgbox\"><select id=\"cfg-name\" aria-label=\"Schlüsselname\">" + f + "</select><div id=\"cfg-key-list\" class=\"key-list\"></div><input id=\"cfg-value\" type=\"password\" autocomplete=\"off\" placeholder=\"Ein Key pro Feld\"><div class=\"cfgrow\"><button class=\"primary\" id=\"cfg-add\">+ ADD</button><button class=\"ghost\" id=\"cfg-test\">testen</button><button class=\"ghost\" id=\"cfg-del\">Slot leeren</button></div><div class=\"meta\" id=\"cfg-key-hint\"></div><pre id=\"cfg-out\" class=\"meta\"></pre></div><div class=\"meta\" style=\"margin-top:10px\">Chips zeigen die Overlay-Liste, nicht fremde Prozess-/Projektwerte. Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprueft und nicht gespeichert. Werte werden nie angezeigt.</div>", C("drawer").classList.add("open"), C("drawer").setAttribute("aria-hidden", "false"), E();
+		let D = C("cfg-out");
 		C("cfg-provider").addEventListener("change", () => Fr(C("cfg-provider").value)), C("cfg-provider-save").addEventListener("click", async () => {
 			let e = C("cfg-provider").value, t = C("cfg-model").value.trim(), n = C("cfg-base").value.trim();
 			try {
@@ -15165,7 +15172,7 @@ async function Fr(e) {
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify({ strategy: e })
 				});
-				k(t.blocked ? "Overlay geschrieben, aber Prozesswert aktiv: " + t.strategy : "Router: " + t.strategy), Fr(o.id);
+				k(t.blocked ? "Overlay geschrieben, aber Prozesswert aktiv: " + t.strategy : "Router: " + t.strategy), Fr(i.id);
 			} catch (e) {
 				N(e, "Router-Strategie");
 			}
@@ -15173,8 +15180,8 @@ async function Fr(e) {
 			let e = C("cfg-models-fetch");
 			e.disabled = !0, e.textContent = "lade /models …";
 			try {
-				let e = await x("/api/config/models/fetch");
-				v.models = y(e), D();
+				let e = await b("/api/config/models/fetch");
+				g.models = v(e), E();
 				let t = e.fetched, n = t.stale ? ", " + t.stale + " stale" : "";
 				k("Live: " + t.total + " gemeldet (" + t.added + " neu, " + t.updated + " aktualisiert" + n + ") · " + t.pool + " im Pool");
 			} catch (e) {
@@ -15189,21 +15196,21 @@ async function Fr(e) {
 				return;
 			}
 			let t = Number(C("cfg-new-ctx").value);
-			await S({
+			await x({
 				model: e,
 				pool: !0,
 				...Number.isFinite(t) && t > 0 ? { contextWindow: t } : {},
 				free: C("cfg-new-free").checked
 			}, "im Pool: " + e) && (C("cfg-new-model").value = "");
 		}), C("cfg-model-filter").addEventListener("input", () => {
-			v.filter = C("cfg-model-filter").value, D();
+			g.filter = C("cfg-model-filter").value, E();
 		});
-		let A = () => {
+		let O = () => {
 			let e = C("cfg-name").value;
 			jr = e;
-			let n = (t.keys || []).find((t) => t.name === e) || {}, r = Number(n.overlayCount || 0), i = Math.min(10, Number(o.total || 0)), a = C("cfg-key-list"), s = [];
+			let n = (t.keys || []).find((t) => t.name === e) || {}, r = Number(n.overlayCount || 0), a = Math.min(10, Number(i.total || 0)), o = C("cfg-key-list"), s = [];
 			for (let e = 0; e < r; e += 1) s.push("<span class=\"key-chip\">Key " + (e + 1) + "<button type=\"button\" data-key-remove=\"" + e + "\" title=\"Key " + (e + 1) + " aus dem Overlay entfernen\">×</button></span>");
-			r || s.push("<span class=\"key-chip empty\">keine Overlay-Keys</span>"), a.innerHTML = s.join(""), a.querySelectorAll("[data-key-remove]").forEach((t) => {
+			r || s.push("<span class=\"key-chip empty\">keine Overlay-Keys</span>"), o.innerHTML = s.join(""), o.querySelectorAll("[data-key-remove]").forEach((t) => {
 				t.addEventListener("click", async () => {
 					let n = Number(t.getAttribute("data-key-remove"));
 					if (e) try {
@@ -15214,14 +15221,14 @@ async function Fr(e) {
 								name: e,
 								index: n
 							})
-						}), jr = e, k("Key " + (n + 1) + " aus dem Overlay entfernt: " + e), Fr(o.id);
+						}), jr = e, k("Key " + (n + 1) + " aus dem Overlay entfernt: " + e), Fr(i.id);
 					} catch (e) {
 						N(e, "Key entfernen");
 					}
 				});
-			}), C("cfg-key-hint").textContent = i >= 10 ? "Maximal 10 Keys pro Provider (" + r + " in diesem Slot). Entferne zuerst einen Key." : r + " Overlay-Key(s) in diesem Slot · " + i + " / 10 pro Provider · ein Key pro Feld; gespeichert wird eine kommagetrennte Liste (z. B. fuenf Agnes-Keys in einem Slot).", C("cfg-add").disabled = i >= 10;
+			}), C("cfg-key-hint").textContent = a >= 10 ? "Maximal 10 Keys pro Provider (" + r + " in diesem Slot). Entferne zuerst einen Key." : r + " Overlay-Key(s) in diesem Slot · " + a + " / 10 pro Provider · ein Key pro Feld; gespeichert wird eine kommagetrennte Liste (z. B. fuenf Agnes-Keys in einem Slot).", C("cfg-add").disabled = a >= 10;
 		};
-		A(), C("cfg-name").addEventListener("change", A), C("cfg-add").addEventListener("click", async () => {
+		O(), C("cfg-name").addEventListener("change", O), C("cfg-add").addEventListener("click", async () => {
 			let e = C("cfg-name").value;
 			if (!e) {
 				k("Kein Key-Name ausgewählt");
@@ -15237,17 +15244,17 @@ async function Fr(e) {
 						name: e,
 						value: t
 					})
-				}), C("cfg-value").value = "", jr = e, k("hinzugefuegt: " + e), Fr(o.id);
+				}), C("cfg-value").value = "", jr = e, k("hinzugefuegt: " + e), Fr(i.id);
 			} catch (e) {
 				N(e, "Key hinzufuegen");
 			}
 		}), C("cfg-test").addEventListener("click", async () => {
 			let e = C("cfg-name").value;
-			O.textContent = "teste " + e + " …";
+			D.textContent = "teste " + e + " …";
 			try {
 				let t = C("cfg-value").value.trim(), n = {
 					name: e,
-					provider: o.id,
+					provider: i.id,
 					model: C("cfg-model").value.trim()
 				};
 				t && (n.value = t);
@@ -15256,9 +15263,9 @@ async function Fr(e) {
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify(n)
 				});
-				O.textContent = "Verdikt: " + r.verdict + (r.source ? " (" + r.source + ")" : "") + "\n" + r.checks.map((e) => e.check + "  " + (e.status || "—") + "  " + e.ms + "ms  " + (e.ok ? "ok" : "FEHLER") + "  " + (e.detail || "")).join("\n");
+				D.textContent = "Verdikt: " + r.verdict + (r.source ? " (" + r.source + ")" : "") + "\n" + r.checks.map((e) => e.check + "  " + (e.status || "—") + "  " + e.ms + "ms  " + (e.ok ? "ok" : "FEHLER") + "  " + (e.detail || "")).join("\n");
 			} catch (e) {
-				O.textContent = "Test: " + e.message;
+				D.textContent = "Test: " + e.message;
 			}
 		}), C("cfg-del").addEventListener("click", async () => {
 			let e = C("cfg-name").value;

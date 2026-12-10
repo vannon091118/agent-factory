@@ -26,7 +26,9 @@ export const EXPECTED = {
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
   // Familie als View, Familie nicht im Routing-Modell (3).
-  models: 73,
+  // 73 + 2: leerer und gefuellter Pool — `/api/config` und `/api/pool`
+  // melden dieselbe Zahl.
+  models: 75,
   weights: 41,
   fallback: 6,
   keyless: 7,
@@ -78,6 +80,8 @@ export const EXPECTED = {
   events: 29,
   uiScheduler: 13,
   github: 44,
+  // Pool-Zeile im Modelle-Drawer: leer und gefuellt dieselbe Zahl wie die API.
+  poolUi: 3,
   intake: 96,
   // Battle-Pfad: Katalog -> Pflichtantworten -> Freigabe -> blockierte
   // Mission -> team_meeting durch runJob/pump -> Battle -> Nutzer-Freigabe.
@@ -277,6 +281,8 @@ export const NATIVE_SUITES = [
   // gegen ein lokales Bare-Repo, dazu die HTTP-Routen mit eigener DB.
   //     07.12.2026 nachgemessen: ~17,1 s (zwei Daemons: Routen + OAuth-Mock).
   { key: 'github', script: 'github-connector.mjs', expected: EXPECTED.github, timeoutMs: 180000, estMs: 17100 },
+  // Pool-Zeile im Modelle-Drawer: echter Chromium, eigene Temp-DB, eigener Daemon.
+  { key: 'poolUi', script: 'pool-ui.mjs', expected: EXPECTED.poolUi, timeoutMs: 180000, estMs: 6000 },
   // Intake: Lane-Klassifikation ohne Netz, Verzweigung mit Fakes, Direktantwort
   // gegen den lokalen Provider-Stub (kein Job, keine Tools, keine Mission).
   //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).
