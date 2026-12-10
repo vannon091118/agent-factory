@@ -26,7 +26,9 @@ export const EXPECTED = {
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
   // Familie als View, Familie nicht im Routing-Modell (3).
-  models: 73,
+  // 73 + 2: leerer und gefuellter Pool — `/api/config` und `/api/pool`
+  // melden dieselbe Zahl.
+  models: 75,
   weights: 41,
   fallback: 6,
   keyless: 7,
@@ -85,6 +87,8 @@ export const EXPECTED = {
   // Eskalation: entstehen, lesbar, ueber die Route schliessen, idempotent,
   // fremde Origin abweisen. Eigene Temp-DB und eigener Daemon.
   escalationClose: 9,
+  // Pool-Zeile im Modelle-Drawer: leer und gefuellt dieselbe Zahl wie die API.
+  poolUi: 3,
   intake: 96,
   // Battle-Pfad: Katalog -> Pflichtantworten -> Freigabe -> blockierte
   // Mission -> team_meeting durch runJob/pump -> Battle -> Nutzer-Freigabe.
@@ -204,7 +208,7 @@ export const EXPECTED = {
 // Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
 // P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
 // ohne docker und empty, nicht uebernommen.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2121 }
+export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2126 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -286,6 +290,8 @@ export const NATIVE_SUITES = [
   { key: 'github', script: 'github-connector.mjs', expected: EXPECTED.github, timeoutMs: 180000, estMs: 17100 },
   // Eskalations-Schliesspfad: eigene Temp-DB, ein Daemon, kein Netz.
   { key: 'escalationClose', script: 'escalation-close.mjs', expected: EXPECTED.escalationClose, timeoutMs: 120000, estMs: 1500 },
+  // Pool-Zeile im Modelle-Drawer: echter Chromium, eigene Temp-DB, eigener Daemon.
+  { key: 'poolUi', script: 'pool-ui.mjs', expected: EXPECTED.poolUi, timeoutMs: 180000, estMs: 6000 },
   // Intake: Lane-Klassifikation ohne Netz, Verzweigung mit Fakes, Direktantwort
   // gegen den lokalen Provider-Stub (kein Job, keine Tools, keine Mission).
   //     07.12.2026 nachgemessen: ~9,8 s (Daemon-Start plus Provider-Stub).

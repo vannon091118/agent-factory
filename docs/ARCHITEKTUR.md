@@ -222,6 +222,15 @@ bleibt unveraendert. Latenz ist kein Term in `rankCandidates()`: `pickKey()`
 nutzt die gemessene Key-Latenz nur als Tiebreaker nach dem RPM-Fenster. Das ist
 die bekannte Grenze, nicht ein zweiter Rangwert.
 
+### Pool-Zahl im Drawer (10.12.2026)
+
+`GET /api/config` liefert `poolTotals` aus derselben Zählung wie `/api/pool`
+(`poolView().totals` plus `activeProviderPool` für den aktiven Provider). Der
+Modelle-Drawer schreibt Kopfzeile und Abschnitt in `paintPool()` aus dieser
+Antwort; nach `+ Pool`, Gewicht oder Entfernen wird beides neu gesetzt. Vorher
+stand die Kopfzeile einmal beim Öffnen im DOM und zeigte nach einer Aufnahme
+weiter „Pool gesamt: 0 / 0“, während die Liste „1 im Pool“ sagte.
+
 ### Agnes ist Flash-only (10.12.2026)
 
 `factory/lib/model-policy.mjs` ist die eine Regel: Eine Agnes-Modell-ID muss

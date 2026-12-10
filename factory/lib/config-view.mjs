@@ -1,5 +1,6 @@
 // Eine Ansicht fuer UI/API: Provider, Modell, Base und Key-Zahlen.
 import { activeProvider, providerStatus, allKeyNames } from './providers.mjs'
+import { poolView } from './model-router.mjs'
 import { dataKeyList, effectiveEnv, envSource, envStatus, envFileLabel } from './env.mjs'
 import { MAX_PROVIDER_KEYS } from './keys.mjs'
 import { modelConfig, rpmLimitFor } from './router.mjs'
@@ -32,6 +33,10 @@ export function configView() {
     ...entry,
     overlayCount: dataKeyList(entry.name).length,
   }))
+  // Eine Zahl, eine Quelle: der Modelle-Drawer und `/api/pool` lesen denselben
+  // Zaehler. Vorher holte die UI `/api/pool` einmal beim Oeffnen und malte die
+  // Zeile nie neu; nach "+ Pool" stand "1 im Pool" neben "Pool gesamt: 0 / 0".
+  const pool = poolView()
   return {
     provider: {
       id: p.id,
@@ -63,6 +68,11 @@ export function configView() {
     envFile: envFileLabel(),
     keys,
     providers: providerViews,
+    poolTotals: {
+      ...pool.totals,
+      activeProvider: p.id,
+      activeProviderPool: pool.models.filter((entry) => entry.provider === p.id).length,
+    },
     effective: p.keyCount,
   }
 }
