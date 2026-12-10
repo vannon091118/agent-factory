@@ -974,6 +974,10 @@ export function buildTeamMeetingJob({
   const pinCheck = validatePins(pins)
   if (!pinCheck.ok) throw invalid('pins', pinCheck.errors[0])
   const questions = battleQuestions(catalog)
+  // Nie ein leerer Auftrag: der Job traegt die Abnahme aus dem Katalog. Ein
+  // direkter Aufruf ohne Text bekommt die pruefbare Battle-Abnahme, nicht ''.
+  const jobAcceptance = String(acceptance || '').trim()
+    || `Battle-Protokoll mit ${questions.length} Fragen, fuenf Antworten und fuenf Stimmen; Nutzer-Freigabe offen.`
   const task = [
     'Team-Meeting als Missionsstart.',
     `Freigegebener Fragenkatalog ${catalog.id} mit ${questions.length} Fragen; fuenf Modelle gepinnt.`,
@@ -1002,7 +1006,7 @@ export function buildTeamMeetingJob({
     sessionId,
     workspace,
     parentId,
-    acceptance,
+    acceptance: jobAcceptance,
     createdAt: now || nowIso(),
   }
 }

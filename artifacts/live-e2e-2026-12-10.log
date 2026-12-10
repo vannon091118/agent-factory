@@ -1,0 +1,797 @@
+{"phase":"intake","lane":"mission","catalogId":"cat_d6e9780d99","requiresApproval":true}
+{"phase":"catalog","status":"approved","acceptance":"Abnahme: Tests und Build."}
+{"phase":"start","missionId":"mission-mxgtowuw-602443","jobId":"job-mxgtowxm-fcbd26","kind":"team_meeting","acceptance":"Abnahme: Tests und Build.","pins":["nvidia:nvidia/nemotron-3.5-lightning-30b-a3b","nvidia:nvidia/nemotron-3.5-super-vl-120b-a12b","nvidia:nvidia/nemotron-3-nano-omni-30b-a3b-reasoning","nvidia:nvidia/nemotron-3-ultra-550b-a55b","nvidia:stepfun-ai/step-5-preview"]}
+{
+  "phase": "battle",
+  "db": "/tmp/factory-live-e2e-p1KCB0/live.db",
+  "job": {
+    "id": "job-mxgtowxm-fcbd26",
+    "state": "complete",
+    "status": "complete",
+    "exit": 0,
+    "error": null
+  },
+  "mission": {
+    "id": "mission-mxgtowuw-602443",
+    "state": "blocked",
+    "stage": "team-meeting",
+    "acceptance": "Abnahme: Tests und Build."
+  },
+  "stage": {
+    "state": "awaiting_approval",
+    "jobId": "job-mxgtowxm-fcbd26",
+    "error": null
+  },
+  "battle": {
+    "id": "battle_33a9e2a71973",
+    "status": "awaiting_approval",
+    "catalogId": "cat_d6e9780d99",
+    "participants": [
+      "thinker",
+      "evil-twin",
+      "red-team",
+      "static-analyst",
+      "crosscheck"
+    ],
+    "pins": [
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "fingerprint": "a69251bde0030b8d2a2a2a0d6ba93905b8ef8787ee5c845aa1c13a3003aa18e1"
+      },
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+        "fingerprint": "6fff7b4970b6ad97bbedc741397a77c473046dc06efd6ce079a616e7f48ed39d"
+      },
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+        "fingerprint": "776e8ab28398874006c9cfcdf255afca15c7ca2ccc1dbdade604e2f45a1b0632"
+      },
+      {
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3-ultra-550b-a55b",
+        "fingerprint": "68aa9435ad8b5c0b30623d3bd7aa4fb15d090a20d8ad87043a6ed8a91b09e639"
+      },
+      {
+        "provider": "nvidia",
+        "model": "stepfun-ai/step-5-preview",
+        "fingerprint": "ef074f28a2e5ee89992ae93cd7dccd3fa649e4b1ae82be6cebfa034889c675dd"
+      }
+    ],
+    "protocol": {
+      "of": 5,
+      "questions": [
+        {
+          "key": "goal",
+          "text": "Was soll am Ende vorliegen?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_wie-beschrieben-umsetzen",
+              "label": "Wie beschrieben umsetzen",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_nur-analysieren",
+              "label": "Nur analysieren",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_entscheidung-vorbereiten",
+              "label": "Entscheidung vorbereiten",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_nur-analysieren",
+              "label": "Nur analysieren",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "scope",
+          "text": "Welcher Bereich ist im Scope?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_docs-architektur-md",
+              "label": "docs/ARCHITEKTUR.md",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_gesamtes-repo",
+              "label": "Gesamtes Repo",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_docs-architektur-md",
+              "label": "docs/ARCHITEKTUR.md",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "acceptance",
+          "text": "Woran wird die Abnahme gemessen?",
+          "n": 3,
+          "of": 5,
+          "status": "difference",
+          "options": [
+            {
+              "optionId": "o_tests-und-build",
+              "label": "Tests und Build",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_review-durch-crosscheck",
+              "label": "Review durch Crosscheck",
+              "n": 2,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "red-team"
+              ]
+            },
+            {
+              "optionId": "o_manuelle-abnahme",
+              "label": "Manuelle Abnahme",
+              "n": 3,
+              "of": 5,
+              "roles": [
+                "evil-twin",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_review-durch-crosscheck",
+              "label": "Review durch Crosscheck",
+              "n": 2,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "red-team"
+              ]
+            },
+            {
+              "optionId": "o_manuelle-abnahme",
+              "label": "Manuelle Abnahme",
+              "n": 3,
+              "of": 5,
+              "roles": [
+                "evil-twin",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "permission",
+          "text": "Was darf die Runtime ohne Rueckfrage tun?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_nur-lesen",
+              "label": "Nur lesen",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_im-workspace-schreiben",
+              "label": "Im Workspace schreiben",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_release-oder-push",
+              "label": "Release oder Push",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_nur-lesen",
+              "label": "Nur lesen",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "constraints",
+          "text": "Welche Grenze gilt zusaetzlich?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_keine-zusaetzliche-grenze",
+              "label": "Keine zusaetzliche Grenze",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_keine-neuen-abhaengigkeiten",
+              "label": "Keine neuen Abhaengigkeiten",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_bestehende-apis-nicht-brechen",
+              "label": "Bestehende APIs nicht brechen",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_keine-zusaetzliche-grenze",
+              "label": "Keine zusaetzliche Grenze",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "priority",
+          "text": "Wie dringend ist der Auftrag?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_sofort",
+              "label": "Sofort",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_normal",
+              "label": "Normal",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_spaeter",
+              "label": "Spaeter",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_normal",
+              "label": "Normal",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        }
+      ],
+      "agreement": [
+        {
+          "key": "goal",
+          "text": "Was soll am Ende vorliegen?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_wie-beschrieben-umsetzen",
+              "label": "Wie beschrieben umsetzen",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_nur-analysieren",
+              "label": "Nur analysieren",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_entscheidung-vorbereiten",
+              "label": "Entscheidung vorbereiten",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_nur-analysieren",
+              "label": "Nur analysieren",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "scope",
+          "text": "Welcher Bereich ist im Scope?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_docs-architektur-md",
+              "label": "docs/ARCHITEKTUR.md",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_gesamtes-repo",
+              "label": "Gesamtes Repo",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_docs-architektur-md",
+              "label": "docs/ARCHITEKTUR.md",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "permission",
+          "text": "Was darf die Runtime ohne Rueckfrage tun?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_nur-lesen",
+              "label": "Nur lesen",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_im-workspace-schreiben",
+              "label": "Im Workspace schreiben",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_release-oder-push",
+              "label": "Release oder Push",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_nur-lesen",
+              "label": "Nur lesen",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "constraints",
+          "text": "Welche Grenze gilt zusaetzlich?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_keine-zusaetzliche-grenze",
+              "label": "Keine zusaetzliche Grenze",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_keine-neuen-abhaengigkeiten",
+              "label": "Keine neuen Abhaengigkeiten",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_bestehende-apis-nicht-brechen",
+              "label": "Bestehende APIs nicht brechen",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_keine-zusaetzliche-grenze",
+              "label": "Keine zusaetzliche Grenze",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        },
+        {
+          "key": "priority",
+          "text": "Wie dringend ist der Auftrag?",
+          "n": 5,
+          "of": 5,
+          "status": "agreement",
+          "options": [
+            {
+              "optionId": "o_sofort",
+              "label": "Sofort",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_normal",
+              "label": "Normal",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            },
+            {
+              "optionId": "o_spaeter",
+              "label": "Spaeter",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_normal",
+              "label": "Normal",
+              "n": 5,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "evil-twin",
+                "red-team",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        }
+      ],
+      "differences": [
+        {
+          "key": "acceptance",
+          "text": "Woran wird die Abnahme gemessen?",
+          "n": 3,
+          "of": 5,
+          "status": "difference",
+          "options": [
+            {
+              "optionId": "o_tests-und-build",
+              "label": "Tests und Build",
+              "n": 0,
+              "of": 5,
+              "roles": []
+            },
+            {
+              "optionId": "o_review-durch-crosscheck",
+              "label": "Review durch Crosscheck",
+              "n": 2,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "red-team"
+              ]
+            },
+            {
+              "optionId": "o_manuelle-abnahme",
+              "label": "Manuelle Abnahme",
+              "n": 3,
+              "of": 5,
+              "roles": [
+                "evil-twin",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ],
+          "sides": [
+            {
+              "optionId": "o_review-durch-crosscheck",
+              "label": "Review durch Crosscheck",
+              "n": 2,
+              "of": 5,
+              "roles": [
+                "thinker",
+                "red-team"
+              ]
+            },
+            {
+              "optionId": "o_manuelle-abnahme",
+              "label": "Manuelle Abnahme",
+              "n": 3,
+              "of": 5,
+              "roles": [
+                "evil-twin",
+                "static-analyst",
+                "crosscheck"
+              ]
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "questions": 6,
+        "agreement": 5,
+        "differences": 1
+      }
+    },
+    "vote": {
+      "of": 5,
+      "ballots": [
+        {
+          "role": "thinker",
+          "lens": "Strategie und Zielbild",
+          "vote": "approve",
+          "reason": "The protocol achieves near-universal consensus on all core strategic parameters (goal, scope, permissions, constraints, priority) with 5/5 agreement each. The only divergence concerns acceptance methodology (3 votes for manual acceptance vs 2 for crosscheck review), which is a procedural detail that does not compromise the mission's defined goals, operational boundaries, or strategic intent. As thinker, I recommend proceeding with this protocol; the acceptance criterion can be finalized and alig",
+          "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+          "provider": "nvidia",
+          "fingerprint": "a69251bde0030b8d2a2a2a0d6ba93905b8ef8787ee5c845aa1c13a3003aa18e1"
+        },
+        {
+          "role": "evil-twin",
+          "lens": "Falsifikation und unbelegte Annahmen",
+          "vote": "approve",
+          "reason": "Einziger Dissens ist das Abnahmekriterium; dort ist evil-twin mit der Mehrheit (3/5 fur manuelle Abnahme) vertreten. Alle anderen Punkte sind einstimmig, inklusive Read-only-Berechtigung, Scope auf docs/ARCHITEKTUR.md, Ziel Nur analysieren und normale Prioritaet. Keine unbelegten Annahmen blockieren den Start.",
+          "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+          "provider": "nvidia",
+          "fingerprint": "6fff7b4970b6ad97bbedc741397a77c473046dc06efd6ce079a616e7f48ed39d"
+        },
+        {
+          "role": "red-team",
+          "lens": "Risiko, Missbrauch und Nebenwirkungen",
+          "vote": "approve",
+          "reason": "Das Protokoll ist für die Mission weitgehend konsensuell. Alle wesentlichen Aspekte (Ziel, Scope, Permission, Constraints, Priority) sind abgestimmt. Die einzige Differenz bei der Abnahmemessung (Review durch Crosscheck vs. manuelle Abnahme) ist kein kritischer Widerspruch, sondern ein klärungsbedürftiger Unterschied, der im weiteren Verlauf des Projekts geregelt werden kann. Somit spricht das Protokoll für den Start der Mission.",
+          "model": "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+          "provider": "nvidia",
+          "fingerprint": "776e8ab28398874006c9cfcdf255afca15c7ca2ccc1dbdade604e2f45a1b0632"
+        },
+        {
+          "role": "static-analyst",
+          "lens": "Evidenz, Belege und Konsistenz",
+          "vote": "approve",
+          "reason": "Starke Evidenz für Konsens: 5 von 6 Fragen einstimmig (5/5), nur eine Differenz bei Akzeptanzkriterien mit klarer Mehrheit (3/5) für 'Manuelle Abnahme' – meine Rolle inklusive. Scope, Permissions, Constraints und Priority sind unambiguous definiert. Protokoll ist startklar.",
+          "model": "nvidia/nemotron-3-ultra-550b-a55b",
+          "provider": "nvidia",
+          "fingerprint": "68aa9435ad8b5c0b30623d3bd7aa4fb15d090a20d8ad87043a6ed8a91b09e639"
+        },
+        {
+          "role": "crosscheck",
+          "lens": "Gegenpruefung und Widersprueche",
+          "vote": "approve",
+          "reason": "Fünf von sechs Fragen sind einstimmig; die einzige Differenz (Abnahmemethode) ist mit 3:2 entschieden und nicht blockierend. Ziel, Scope, Permission und Constraints sind widerspruchsfrei und risikoarm (nur Lesen/Analysieren einer definierten Datei).",
+          "model": "stepfun-ai/step-5-preview",
+          "provider": "nvidia",
+          "fingerprint": "ef074f28a2e5ee89992ae93cd7dccd3fa649e4b1ae82be6cebfa034889c675dd"
+        }
+      ],
+      "approve": 5,
+      "reject": 0,
+      "abstain": 0,
+      "outcome": "approved",
+      "tie": false
+    }
+  },
+  "traces": [
+    {
+      "type": "battle.job.start",
+      "data": {
+        "jobId": "job-mxgtowxm-fcbd26",
+        "missionId": "mission-mxgtowuw-602443"
+      }
+    },
+    {
+      "type": "battle.complete",
+      "data": {
+        "battleId": "battle_33a9e2a71973",
+        "catalogId": "cat_d6e9780d99",
+        "missionId": "mission-mxgtowuw-602443",
+        "answers": 5,
+        "votes": 5,
+        "outcome": "approved",
+        "fingerprints": [
+          "a69251bde0030b8d2a2a2a0d6ba93905b8ef8787ee5c845aa1c13a3003aa18e1",
+          "6fff7b4970b6ad97bbedc741397a77c473046dc06efd6ce079a616e7f48ed39d",
+          "776e8ab28398874006c9cfcdf255afca15c7ca2ccc1dbdade604e2f45a1b0632",
+          "68aa9435ad8b5c0b30623d3bd7aa4fb15d090a20d8ad87043a6ed8a91b09e639",
+          "ef074f28a2e5ee89992ae93cd7dccd3fa649e4b1ae82be6cebfa034889c675dd"
+        ]
+      }
+    },
+    {
+      "type": "battle.job.end",
+      "data": {
+        "jobId": "job-mxgtowxm-fcbd26",
+        "battleId": "battle_33a9e2a71973",
+        "missionId": "mission-mxgtowuw-602443",
+        "outcome": "approved",
+        "status": "awaiting_approval"
+      }
+    },
+    {
+      "type": "job.end",
+      "data": {
+        "jobId": "job-mxgtowxm-fcbd26",
+        "role": "thinker",
+        "status": "complete",
+        "exit": 0
+      }
+    }
+  ]
+}
+{"phase":"release","battle":{"id":"battle_33a9e2a71973","status":"approved","approval":{"decision":"approve","by":"user","at":"2026-12-10T00:34:45.612Z","note":"Live-E2E Freigabe","override":false}},"mission":{"state":"running","stage":"plan"},"planJob":{"id":"job-mxgtrny9-6d932a","state":"queued","job_kind":"work","role":"orchestrator","stage_state":"running"},"teamStage":"awaiting_approval"}
+{"phase":"done","dir":"/tmp/factory-live-e2e-p1KCB0"}

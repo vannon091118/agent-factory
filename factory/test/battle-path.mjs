@@ -23,6 +23,7 @@ const STUB_PORT = 7810
 const STUB_BASE = `http://127.0.0.1:${STUB_PORT}/v1`
 process.env.AGNES_API_KEY = 'battle-path-stub-only-key'
 process.env.AGNES_BASE_URL = STUB_BASE
+process.env.LMSTUDIO_BASE_URL = STUB_BASE
 process.env.NVIDIA_BASE_URL = STUB_BASE
 process.env.FACTORY_BASE_URL = STUB_BASE
 process.env.STUB_DELAY_MS = '10'
@@ -265,7 +266,8 @@ await check('startMission startet den Battle-Job und blockiert die Mission', asy
   // F1/F7: der Job traegt einen JSON-String, die Rolle thinker und keinen Parent.
   assert.equal(started.job.role, 'thinker')
   assert.equal(started.job.parentId, null)
-  assert.equal(started.job.acceptance, '')
+  assert.match(started.job.acceptance, /Abnahme:/)
+  assert.match(started.mission.acceptance, /Abnahme:/)
   assert.equal(typeof started.job.context, 'string')
   assert.equal(JSON.parse(started.job.context).battle.catalog.id, catalog.id)
   // F2: fuenf gueltige Pins; ein doppeltes Modell wird abgewiesen.
@@ -341,6 +343,9 @@ await check('approveBattleForMission startet genau den Plan-Job', async () => {
   const approved = await mission.approveBattleForMission(stored.id, { by: 'user', note: 'freigegeben' })
   assert.equal(approved.battle.status, 'approved')
   assert.ok(approved.job?.id)
+  // Die Antwort traegt den Stand nach dem Stage-Update, nicht den Snapshot
+  // von vor `enqueueStage` (`awaiting_approval`).
+  assert.equal(approved.mission.stages.find((entry) => entry.stage === 'team-meeting').state, 'complete')
   const after = mission.getMission(started.mission.id)
   assert.equal(after.state, 'running')
   assert.equal(after.stage, 'plan')
@@ -562,9 +567,11 @@ await check('Echter 5-Rollen-Battle: Stub 7810, Job-Exit 0, Trace ohne Fehler', 
         outputReservation: 8000,
       },
     }))
+    // Der Stub-Pfad braucht synthetische IDs; `lmstudio` erlaubt sie (lokaler
+    // Provider). Agnes bleibt Flash-only und ist hier kein Test-Fixture.
     const chooseStubRoute = () => ({
       scope: 'battle',
-      routes: stubModels.map((model) => ({ providerId: 'agnes', model, score: 1 })),
+      routes: stubModels.map((model) => ({ providerId: 'lmstudio', model, score: 1 })),
     })
     const { pins: stubPins } = await battle.planBattlePins({
       catalog,
@@ -605,8 +612,22 @@ await check('Echter 5-Rollen-Battle: Stub 7810, Job-Exit 0, Trace ohne Fehler', 
     assert.ok(stored)
     assert.equal(stored.answers.length, 5)
     assert.equal(stored.vote.ballots.length, 5)
+    assert.equal(stored.protocol.of, 5)
+    assert.ok(stored.protocol.questions.length > 0 && stored.protocol.questions.every((question) => question.of === 5))
+    assert.equal(stored.vote.of, 5)
     assert.equal(stored.status, 'awaiting_approval')
     assert.equal(battle.validateBattle(stored).ok, true)
+
+    // Die Freigabe ist die einzige Tuer zum Plan-Job. Der echte Stub-Lauf
+    // geht durch `approveBattleForMission` -> `releaseBattleJobs`.
+    const released = await mission.approveBattleForMission(stored.id, { by: 'user', note: 'Stub-Freigabe' })
+    assert.equal(released.battle.status, 'approved')
+    assert.ok(released.job?.id)
+    const afterRelease = mission.getMission(started.mission.id)
+    assert.equal(afterRelease.state, 'running')
+    assert.equal(afterRelease.stage, 'plan')
+    assert.equal(afterRelease.stages.find((entry) => entry.stage === 'team-meeting').state, 'complete')
+    assert.equal(afterRelease.stages.find((entry) => entry.stage === 'plan').jobId, released.job.id)
 
     // Die Trace-Reihenfolge des echten Jobs. Ein battle.job.error oder
     // llm.fehler in diesem Filter ist ein Fehlschlag, kein Detail.
