@@ -5,8 +5,8 @@
   "pass": 548,
   "fail": 0,
   "notRun": 0,
-  "gate": "gate pass (548/548, Exit 0); Docker, Browser und Provider-Tiefenlauf sind nicht Teil des Gates; Rotation bei Fall 2 (hierarchy-dedupe-second-level) blockiert, 1 von 9 Faellen gruen",
-  "rotation": "1/9",
+  "gate": "gate pass (548/548, Exit 0); Docker, Browser und Provider-Tiefenlauf sind nicht Teil des Gates; Rotation 9/9 im Tiefenlauf der Abnahme #98",
+  "rotation": "9/9",
   "baselineMs": 214000,
   "sourceLog": "docs/metrics/testrun-2026-12-10.log",
   "sourceTime": "docs/metrics/testrun-2026-12-10.time"

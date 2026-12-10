@@ -23,12 +23,48 @@ Jenova-Cast (`0.0.12c`) dann `0.0.10o`, mit der Werkstatt-Palette (`0.0.12e`) sc
 `0.0.10p`. Mit der Integration Phase 1 (`0.0.13`) ist dann `0.0.11`
 hierher gewandert. Mit dem Doku-Schnitt (`0.0.13b`) ist `0.0.12` gefolgt,
 mit den Testzahlen (`0.0.13c`) dann `0.0.12g`, `0.0.12e` und `0.0.12d`, weil
-jeder neue Eintrag den Changelog wieder über 300 Zeilen gehoben hätte. Die
-Einträge sind unverändert übernommen.
+jeder neue Eintrag den Changelog wieder über 300 Zeilen gehoben hätte. Mit dem
+Tiefenabnahme-Eintrag (`0.0.13d`) ist `0.0.12b` gefolgt. Die Einträge sind
+unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.12b — 2026-12-09 — Die Bühne: README als Auftritt, Screenshots mit Version
+
+**Der Anlass**
+
+Das README erklärte das Produkt, zeigte es aber nicht. Wer neu ankam, las eine
+Betriebsanleitung für etwas, das er noch nie gesehen hatte — und die einzigen
+Bilder waren Illustrationen. Ein Leitstand, den niemand sieht, sieht aus wie
+jeder andere Leitstand.
+
+**Was jetzt im Baum liegt**
+
+- Das README ist eine Bühne: Heldeneröffnung, sieben Auftritte mit
+  Regieanweisung, Hausordnung mit Pointen, Besetzung, Zwischenberichte und
+  Git-QA als Szene. Die technische Tiefe bleibt verlinkt, nicht abgeschrieben.
+- `docs/screenshots/v0.0.12/` hält fünf echte Aufnahmen aus dem laufenden
+  Leitstand (Vorgänge, Akte, Routing, Strom), aufgenommen mit Playwright gegen
+einen laufenden Daemon.
+- `docs/screenshots/README.md` ist der Versionierungsvertrag: Ordner ist die
+  Version aus der `package.json`, Datei ist `<nn>-<slug>.png`, Nummern sind
+  lückenlos, eine neue Version bekommt einen neuen Ordner, nichts wird nach dem
+  Commit umbenannt.
+- `factory/test/screenshot-manifest.mjs` prüft den Vertrag ohne Server: Ordner,
+  Namensmuster, PNG-Signatur, lückenlose Nummern und jeden README-Verweis. Der
+  Lauf hängt in `test:docs` und damit im Gate.
+- `docs-kanon.mjs` prüft zusätzlich, dass die Review-Matrix existiert, den Kopf
+  und den Einstiegsblock trägt und die zehn Vektoren nennt.
+- Das Repository-Ruleset bleibt bei PR-Pflicht, verliert aber die Regel
+  `update`: sie blockierte jeden Merge, auch den eigenen.
+
+**Was offen bleibt**
+
+Bei 1440 Pixel Breite kollidiert die KPI-Kopfzeile des Leitstands; die Aufnahmen
+entstehen deshalb bei 1600. Das ist ein Layout-Befund, kein Bildfehler, und
+gehört in einen eigenen Auftrag.
 
 ## 0.0.12e — 2026-12-09 — Jenova steht in derselben Werkstatt
 

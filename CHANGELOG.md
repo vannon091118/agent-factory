@@ -19,13 +19,45 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 548 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 548 · Rotation 1/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 548 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 548 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13d — 2026-12-10 — Tiefenabnahme als Wahrheit übernommen
+
+**Der Anlass**
+
+Dieser Doku-Schnitt entstand vor der Tiefenabnahme (#98) und beschrieb
+deren roten Stand als aktuellen: `test:deep` Exit 1 mit
+`native_expected=2053 PASS=1971 FAIL=20 not_run=62`, Rotation bei Fall 2
+blockiert. Nach dem Merge gilt der gemessene Stand der Abnahme.
+
+**Was jetzt gilt**
+
+- `npm run test:deep` endet mit Exit 0: `native_expected=2059 PASS=2054
+  FAIL=0 not_run=5`, `GATE pass_with_environment_gaps: patchCrash`. Die fünf
+  nicht gelaufenen Prüfungen sind die SIGKILL-Fälle von `patchCrash`; Windows
+  kann kein POSIX-Signal senden, die Suite meldet das selbst per `SKIP`.
+- Die Rotation ist nicht mehr blockiert. Der Fall `hierarchy-dedupe-second-level` war rot,
+  weil der Stub `acceptance` nicht mitschickte; die Abnahme hat die Ursache
+  behoben, nicht den Zähler.
+- `metrics.json` führt den Rotationsstand auf dem Wert des Tiefenlaufs und nennt die Quelle im
+  `gate`-Feld. Wandzeit und PASS-Zahl bleiben der Gate-Lauf vom 10.12.2026,
+  der in `docs/metrics/testrun-2026-12-10.log` getrackt ist.
+- Drei P0-Punkte sind aus [`todo.md`](todo.md) entfernt, weil der Lauf sie
+  widerlegt: die rote `prompt.baseline_sha256` (`prompt-plan` 11/11, Exit 0
+  auf diesem Baum), die fehlende Trennung von Umgebung und Befund (kein
+  FAIL mehr im Tiefenlauf) und die blockierte Rotation.
+
+**Grenzen**
+
+- Der Tiefenlauf lief auf Windows. `patchCrash` bleibt dort ungeprüft; auf
+  POSIX muss er seine fünf Prüfungen liefern.
+- `e2e`, `docker` und `empty` sind nicht Teil des Tiefenlaufs und haben
+  eigene Kommandos.
 ## 0.0.13c — 2026-12-10 — Testzahlen: eine Quelle, ein echter Lauf
 
 **Der Anlass**
@@ -249,38 +281,3 @@ passt, ist ein Widerspruch, den jedes Porträt sichtbar macht.
 - `factory/test/.routing-metrics/` ist als Laufzeit-Ordner ignoriert.
 
 Gemessen: `npm test` 437/437 PASS, `node factory/test/portraits.mjs` 23/23.
-
-## 0.0.12b — 2026-12-09 — Die Bühne: README als Auftritt, Screenshots mit Version
-
-**Der Anlass**
-
-Das README erklärte das Produkt, zeigte es aber nicht. Wer neu ankam, las eine
-Betriebsanleitung für etwas, das er noch nie gesehen hatte — und die einzigen
-Bilder waren Illustrationen. Ein Leitstand, den niemand sieht, sieht aus wie
-jeder andere Leitstand.
-
-**Was jetzt im Baum liegt**
-
-- Das README ist eine Bühne: Heldeneröffnung, sieben Auftritte mit
-  Regieanweisung, Hausordnung mit Pointen, Besetzung, Zwischenberichte und
-  Git-QA als Szene. Die technische Tiefe bleibt verlinkt, nicht abgeschrieben.
-- `docs/screenshots/v0.0.12/` hält fünf echte Aufnahmen aus dem laufenden
-  Leitstand (Vorgänge, Akte, Routing, Strom), aufgenommen mit Playwright gegen
-einen laufenden Daemon.
-- `docs/screenshots/README.md` ist der Versionierungsvertrag: Ordner ist die
-  Version aus der `package.json`, Datei ist `<nn>-<slug>.png`, Nummern sind
-  lückenlos, eine neue Version bekommt einen neuen Ordner, nichts wird nach dem
-  Commit umbenannt.
-- `factory/test/screenshot-manifest.mjs` prüft den Vertrag ohne Server: Ordner,
-  Namensmuster, PNG-Signatur, lückenlose Nummern und jeden README-Verweis. Der
-  Lauf hängt in `test:docs` und damit im Gate.
-- `docs-kanon.mjs` prüft zusätzlich, dass die Review-Matrix existiert, den Kopf
-  und den Einstiegsblock trägt und die zehn Vektoren nennt.
-- Das Repository-Ruleset bleibt bei PR-Pflicht, verliert aber die Regel
-  `update`: sie blockierte jeden Merge, auch den eigenen.
-
-**Was offen bleibt**
-
-Bei 1440 Pixel Breite kollidiert die KPI-Kopfzeile des Leitstands; die Aufnahmen
-entstehen deshalb bei 1600. Das ist ein Layout-Befund, kein Bildfehler, und
-gehört in einen eigenen Auftrag.

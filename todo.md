@@ -13,23 +13,9 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 
 ## P0 — Gate und Integration
 
-- [ ] **`prompt.baseline_sha256` ist rot.** `npm run test:deep` (10.12.2026)
-  meldet `FAIL prompt.baseline_sha256 — 7a6c4bd5aa11…`; die Baseline in
-  `factory/test/prompt-plan.mjs` steht auf 28 Rollen, der Baum hält 39
-  (`ls factory/roles/*.txt | wc -l`). Abnahme: Baseline mit einem begründeten,
-  datierten Messlauf nachziehen, `prompt-plan` grün, Hash im Changelog nennen.
-- [ ] **`test:deep` trennt Umgebung von Befund.** Am 10.12.2026 endet
-  `npm run test:deep` mit Exit 1 und `native_expected=2053 PASS=1971 FAIL=20
-  not_run=62`; 14 der 20 FAILs kommen ohne Provider, ohne `gh` oder ohne
-  Chromium zustande (`loop.e2e`, `rpm.lauf`, `live.lauf`, `approve.setup`,
-  `session.api.*`, `delegation` 13/39, `edit.approval_from_db`, `rotation`
-  (Fall 2, eigener Punkt unten),
-  `release.branch_binding`, `release.api.lauf`, `responsive.lauf`,
-  `workspaces.browse_rejects_protected_path`). Abnahme: fehlende Umgebung wird
-  als `SKIP` mit Grund gemeldet, nicht als `FAIL`; ein rotes Gate bedeutet dann
-  wieder einen Befund.
 - [ ] **Voller Tiefenlauf mit Provider, `gh` und Chromium fehlt.** Ohne diese
-  drei ist `test:deep` nicht grün zu bekommen. Chromium: `npm run test:ui:install`
+  drei ist der Tiefenlauf nicht vollständig; `test:deep` selbst endet am
+  10.12.2026 mit Exit 0. Chromium: `npm run test:ui:install`
   (Pfad `…/.cache/ms-playwright/chromium-1248/chrome-linux64/chrome` fehlt am
   10.12.2026). Abnahme: Exit 0 dokumentiert, Sollwerte = Ist.
 - [ ] **S3-Vorbedingungen ungeprüft.** Keyless-Health, Slot-Zählung ohne Key und
@@ -37,12 +23,6 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   (`UNVERIFIED`); der frühere Zeilenanker `providers.mjs:247` ist falsch und
   wurde entfernt. Abnahme: je Vorbedingung ein benannter Test mit Exit-Code,
   dann S3.
-- [ ] **Rotation bleibt bei Fall 2 stehen.** Neun Läufe von
-  `node factory/test/rotation.mjs` hintereinander scheitern am 10.12.2026 an
-  `rotation.hierarchy-dedupe-second-level`
-  (`dispatch_jobs: acceptance fehlt bei Eintrag 1`); der Zähler rückt nur nach
-  Erfolg weiter, deshalb liefen sieben der neun Fälle nie. Abnahme: Fall oder
-  Fixture korrigieren, danach neun Läufe hintereinander grün.
 - [ ] **Skill-Injektion, Budget, Veto.** A2 (Injekt wird hinten angehängt und
   zuerst gekürzt), A3 (Prompt-Budget default 0, belegt in
   `orchestrator.mjs:643`) und A6 (`verdict:block` stoppt nichts) sind
