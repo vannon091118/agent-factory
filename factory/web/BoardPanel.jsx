@@ -1,9 +1,17 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { nameFor } from '/ui/cast.js'
 import { Avatar } from './Avatar.jsx'
 import { useStoreSelector } from './useStoreSelector.js'
 import { matchesAllTokensLower, tokenizeQuery } from './panel-logic.js'
 import { VirtualList } from './VirtualList.jsx'
+
+// Der Listen-Index rechnet mit einer festen Zeilenhoehe. Die Karten sind
+// unterschiedlich hoch (mit/ohne letzte Antwort); die Werte sind die
+// gemessene Obergrenze bei 1440 bzw. 900 px, kein Wunschwert. 156 war zu
+// klein: ab 30 Threads haetten sich die Zeilen ueberlappt.
+function threadRowHeight(width) {
+  return width <= 1000 ? 288 : 252
+}
 
 function displayActor(role) {
   const clean = String(role || '').trim()
@@ -17,6 +25,14 @@ export function BoardPanel({ store }) {
   const [filterMode, setFilterMode] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusesOpen, setStatusesOpen] = useState(false)
+  const [itemHeight, setItemHeight] = useState(() =>
+    threadRowHeight(typeof window === 'undefined' ? 1440 : window.innerWidth))
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined
+    const sync = () => setItemHeight(threadRowHeight(window.innerWidth))
+    window.addEventListener('resize', sync)
+    return () => window.removeEventListener('resize', sync)
+  }, [])
 
   const ordered = useMemo(() => threads.slice().reverse(), [threads])
 
@@ -155,7 +171,7 @@ export function BoardPanel({ store }) {
       <VirtualList
         id="threads"
         items={visibleThreads}
-        itemHeight={156}
+        itemHeight={itemHeight}
         threshold={30}
         header={headerBlock}
         getKey={(t) => t.id}
