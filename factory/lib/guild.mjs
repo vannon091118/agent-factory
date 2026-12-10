@@ -24,7 +24,7 @@ import { isVisionModel } from './model-capabilities.mjs'
 import { syncProgression, levelForXp, LEVEL_THRESHOLDS_BASE } from './progression.mjs'
 import { composeStage, composeStatus, identityFor, parseIdentityOutjobResponse } from './identities.mjs'
 import { emitEvent } from './events/emit.mjs'
-import { refreshRivalries, rivalryDirective, rivalryFor } from './relation.mjs'
+import { refreshRivalries, rivalryDirective } from './relation.mjs'
 
 // GUILD_CAP ist die harte Decke, GUILD_TARGET die Groesse, mit der eine neue
 // Installation startet: 30 Personen, damit fuer jeden Scope geschultes

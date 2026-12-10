@@ -4,7 +4,7 @@
 // Ein Schreiber (der Daemon), kein JSON-Dateizoo, keine halben Zustände.
 import path from 'node:path'
 import { existsSync, mkdirSync } from 'node:fs'
-import { ROOT, nowIso, newId } from '../store.mjs'
+import { ROOT } from '../store.mjs'
 
 // node:sqlite ist ab Node 22.13 ohne Flag verfuegbar, bleibt dort aber
 // Active Development. Node 24.15+ fuehrt die API als Release Candidate.

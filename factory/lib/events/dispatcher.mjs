@@ -35,10 +35,6 @@ export function registerHandler(type, fn) {
   return fn
 }
 
-export function registeredTypes() {
-  return [...handlers.keys()]
-}
-
 export function resetHandlers() {
   handlers.clear()
 }

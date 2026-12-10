@@ -58,9 +58,3 @@ export function createUiRegistry() {
     },
   }
 }
-
-// Zaehlende Beschriftung: der Zaehler ist Teil der Beschriftung, nicht ein
-// zweites Element. `null`/`0` haengen nichts an.
-export function withCount(label, count) {
-  return count ? `${label} · ${count}` : label
-}

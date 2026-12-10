@@ -54,7 +54,3 @@ export async function ghStatus() {
   cached = { at: Date.now(), value }
   return value
 }
-
-export function resetGhStatusCache() {
-  cached = null
-}

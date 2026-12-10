@@ -2,8 +2,6 @@
 // Dateinamen, kein JSX kennt ein Verzeichnis: wer ein Bild braucht, fragt hier.
 // Die Dateien liegen flach in factory/ui/, weil die Asset-Route des Daemons
 // keine Unterordner ausliefert (`server/static.mjs`).
-import { poolIdFor, portraitById } from '/ui/cast.js'
-
 export const UI_ROOT = '/ui'
 
 // Die Buehne rechnet in einem festen viewBox; die PNGs werden darauf
@@ -82,10 +80,6 @@ export function cutForPool(poolId) {
   return `${UI_ROOT}/agent-${poolId}-cut.png`
 }
 
-export function cutForRole(role) {
-  return cutForPool(poolIdFor(role))
-}
-
 export function stateCutForPool(poolId, state = 'idle') {
   if (!CORE_STATE_AGENTS.includes(String(poolId || ''))) return null
   const id = STAGE_STATES.includes(String(state)) ? String(state) : 'idle'
@@ -124,18 +118,6 @@ export function guildFigureSrc(id, pose = 'a') {
 // der Akte neben dem Schattenriss, nicht an der Wand.
 export function guildPhotoSrc(id) {
   return `${UI_ROOT}/${guildFile(id, 'photo')}?v=${GUILD_ASSET_VERSION}`
-}
-
-// Ein Gesicht samt austauschbaren Fassungen. Panel und Buehne fragen dieselbe
-// Funktion, damit Ring, Name und Bild nie auseinanderlaufen.
-export function faceFor(role, { poolId = null, state = 'idle' } = {}) {
-  const pool = poolId || poolIdFor(role)
-  return {
-    poolId: pool,
-    portrait: portraitById(pool),
-    cut: cutForPool(pool),
-    stateCut: stateCutForPool(pool, state),
-  }
 }
 
 // Jede Datei, die die Buehne anfordern kann. `factory/test/ui-modules.mjs`

@@ -44,10 +44,6 @@ export const GIT_QA_TEAM = Object.freeze([
   { key: 'git-qa-integrator', role: 'git-integrator', name: 'Git-Integrator' },
 ])
 
-export function isGitQaRole(role) {
-  return GIT_QA_TEAM.some((entry) => entry.role === String(role || '').trim().toLowerCase())
-}
-
 function gitQaAgent(spec) {
   let row = get('SELECT * FROM agents WHERE agent_key = ?', spec.key)
   if (!row) {

@@ -2,7 +2,7 @@
 // Funktionen brauchen nur den Orchestrator-Zustand; er kommt als Referenz
 // herein, damit dieses Modul nicht zurueckimportieren muss.
 import { all, get, run, tx } from '../db.mjs'
-import { nowIso, newId } from '../store.mjs'
+import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { emitEvent } from '../events/emit.mjs'
 import { agentFromRow, jobFromRow } from '../records.mjs'

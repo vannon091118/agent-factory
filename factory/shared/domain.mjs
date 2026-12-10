@@ -23,6 +23,7 @@ export function eventKind(type) {
   return 'system'
 }
 
+
 export function sessionTurnState(job) {
   return jobState(job)
 }
@@ -57,42 +58,6 @@ export function buildFlatSwarmTasks(goal, policy) {
     tasks.push({ role: 'crosscheck', task: `Review ${i}/${policy.reviewers}: ${goal}. Pruefe den aktuellen Stand adversarial, markiere offene Edits als findings.` })
   }
   return tasks
-}
-
-const INFRA_ERROR_RE = /daemon abgebrochen|daemon neu gestartet|vorheriger lauf abgebrochen|worker abgebrochen|process.*killed|sigterm|sigkill|\b429\b|rate[_ -]?limit|rpm[_ -]?limit|\brpm\b.*limit|too many requests|cooldown|all_keys_busy|alle schluessel|alle schlüssel|route_exhausted|route_stability|pfad-\/antwortabbruch|provider.*(timeout|error|unavailable|busy|limit|429)|upstream.*(timeout|error)|kapazitaet|kapazität|econnreset|etimedout|econnrefused|socket hang up|network error|fetch failed/i
-const CONTRACT_INFRA_RE = /daemon abgebrochen|all_keys_busy|alle schluessel|alle schlüssel|rate[_ -]?limit|rpm[_ -]?limit|\b429\b|too many requests|route_exhausted/i
-
-// Trennt echte Modell-/Arbeitsweise-Fehler von Infrastruktur-, Daemon- und RPM-Abbruechen.
-export function isInfraOrExternalFailure(job = {}) {
-  if (!job || typeof job !== 'object') return { infra: false, reasonCode: '', label: '' }
-  const state = String(job.state || '').toLowerCase()
-  const status = String(job.status || '').toLowerCase()
-  const exit = job.exit !== null && job.exit !== undefined && job.exit !== '' ? Number(job.exit) : null
-  const err = String(job.error || '')
-  const preview = String(job.result_preview || job.resultPreview || '')
-  const contractErr = String(job.contract_error || job.contractError || '')
-
-  if (/daemon abgebrochen|daemon neu gestartet|vorheriger lauf abgebrochen|worker abgebrochen/i.test(`${err} ${status} ${preview}`)) {
-    return { infra: true, reasonCode: 'daemon_abort', label: 'Daemon abgebrochen' }
-  }
-  if (state === 'cancelled' || status === 'cancelled' || exit === 98) {
-    return { infra: true, reasonCode: 'cancelled', label: 'Auftrag abgebrochen' }
-  }
-  const errStatusText = `${err} ${status}`
-  if (
-    exit === 3 ||
-    exit === 94 ||
-    INFRA_ERROR_RE.test(errStatusText) ||
-    CONTRACT_INFRA_RE.test(contractErr)
-  ) {
-    const isRate = /\b429\b|rate[_ -]?limit|rpm|too many requests|cooldown|all_keys_busy|alle schluessel|alle schlüssel|kapazitaet|kapazität/i.test(`${errStatusText} ${contractErr}`)
-    return {
-      infra: true,
-      reasonCode: isRate ? 'rate_limit' : 'infra_route',
-      label: isRate ? 'RPM-/Rate-Limit (extern)' : 'Provider-/Pfadabbruch (extern)',
-    }
-  }
-  return { infra: false, reasonCode: '', label: '' }
 }
 
 // Deterministisch-variante Textgenerierung fuer Laufzeit-Events, XP-Dialoge,

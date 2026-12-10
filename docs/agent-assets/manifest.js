@@ -156,10 +156,6 @@ export function stateById(id) {
   return AGENT_STATES.find((state) => state.id === id) || AGENT_STATES[0]
 }
 
-export function agentById(id) {
-  return AGENT_ASSETS.agents.find((agent) => agent.id === id) || AGENT_ASSETS.agents[0]
-}
-
 export function stateSrc(agentId, stateId) {
   return `states/${agentId}-${stateId}.png`
 }
