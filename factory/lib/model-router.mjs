@@ -1,7 +1,7 @@
 // Modell-Routing: verteilt Agenten auf Provider und lernt aus jedem Turn.
 // Die Entscheidung ist provider-neutral; Key-Werte bleiben in router.mjs.
 // Score-Ledger und Gewichte liegen in ./scoring/ und werden hier re-exportiert.
-import { all } from './db.mjs'
+import { all, get } from './db.mjs'
 import { effectiveEnv } from './env.mjs'
 // `config as storeConfig`: in chooseRoute heisst der Parameter `config` — dort
 // gewinnt bewusst der Aufrufer. Die Datei selbst liest die Projektdatei.
@@ -13,6 +13,7 @@ import { capabilityInputBytes, isVisionModel } from './model-capabilities.mjs'
 import { classifyTask, rankCandidates, scoreKey } from './routing-policy.mjs'
 import { loadScoresCached } from './scoring/ledger.mjs'
 import { weightsFor } from './scoring/weights.mjs'
+import { isReviewRole, pickIndependentRoute, submissionRoutesFor } from './review-independence.mjs'
 
 const assigned = new Map()
 
@@ -49,6 +50,7 @@ export function chooseRoute({
   preferredProvider = '',
   reserve = false,
   exclude = [],
+  jobId = '',
   now = Date.now(),
 } = {}) {
   const active = providerId || activeProviderId()
@@ -162,7 +164,13 @@ export function chooseRoute({
 
   const ranked = rankCandidates(candidates, { scope, scores, assigned: assignedNow, weights: weightsFor(scope) })
   if (!ranked.length) return null
-  const winner = ranked[0]
+  // Fremdpruefung: wer prueft, darf nicht derselbe sein, der eingereicht hat.
+  // Die Zuweisung ist eine Runtime-Entscheidung; der Prompt bittet nicht darum
+  // und der Rollentext behauptet sie nicht. Ohne unabhaengige Route laeuft der
+  // Job weiter — mit Vermerk, nicht mit stillem Durchlauf und nicht mit Abbruch.
+  const submission = isReviewRole(role) ? reviewSubmission(jobId) : []
+  const assignment = pickIndependentRoute(ranked, submission)
+  const winner = assignment.route
   let release = null
   if (reserve) {
     const routeKey = `${winner.providerId}:${winner.model.id}`
@@ -177,20 +185,29 @@ export function chooseRoute({
     ...winner,
     scope,
     // S1: Die vollstaendige Rangfolge ist das Ergebnis, nicht nur der Sieger.
-    // Der Executor konsumiert genau diese Liste und sortiert nicht nach.
-    routes: ranked.map((candidate) => ({
+    // Der Executor konsumiert genau diese Liste und sortiert nicht nach. Bei
+    // einer Pruefung enthaelt sie nur unabhaengige Kandidaten; sonst faellt der
+    // Job im Fehlerfall still auf das Modell der Einreichung zurueck.
+    routes: assignment.routes.map((candidate) => ({
       providerId: candidate.providerId,
       model: candidate.model,
       score: candidate.score,
     })),
-    alternatives: ranked.slice(1, 5).map((candidate) => ({
+    alternatives: ranked.filter((candidate) => candidate !== winner).slice(0, 4).map((candidate) => ({
       providerId: candidate.providerId,
       model: candidate.model.id,
       score: candidate.score,
     })),
+    independence: { independent: assignment.independent, reason: assignment.reason },
     release,
     at: now,
   }
+}
+
+// Der Router liest die Einreichung ueber dieselbe DB-Fassade wie alle anderen.
+// Die Regel selbst bleibt in `review-independence.mjs` ohne DB.
+export function reviewSubmission(jobId) {
+  return submissionRoutesFor(jobId, { get, all })
 }
 
 export function releaseRoute(selection) {

@@ -612,6 +612,10 @@ const nativeExpected = dockerOnly ? allNativeExpected : [...units, ...separatedU
 // existierte (eine Suite, die abbricht, schreibt weniger PASS-Zeilen).
 const notRun = Math.max(0, nativeExpected - (counts.pass + counts.fail))
 console.log(`SUMMARY  native_expected=${nativeExpected} PASS=${counts.pass} FAIL=${counts.fail} not_run=${notRun}`)
+// Rotationsstand als eigene Zeile: der Wert existiert nur im Tiefenlauf und
+// gehoert in denselben Messblock wie die native Summe. Im Gate ist er `skip`
+// und keine Zahl — eine erfundene 0 waere schlimmer als kein Wert.
+if (deep) console.log(`SUMMARY  rotation=${counts.rotation}/${ROTATION_CASES.length}`)
 
 // Registry-Waechter: Eine Suite darf nicht dadurch verschwinden, dass sie aus
 // `suites.mjs` entfernt wird. PR #60 hat 21 Tiefen-Suiten gestrichen und blieb
@@ -644,5 +648,8 @@ const decision = decideGate({
   hardExit: [...hardExit], expectedMisses: [...expectedMisses], budgetBreaches,
   envGaps,
 })
-if (decision.line) console.log(decision.line)
+// Jeder Lauf endet mit genau einer GATE-Zeile, auch der gruene. Ohne sie kann
+// `docs-metrics.mjs --from-log` keinen Lauf einlesen und die Messkette bricht
+// still: die Quelle stand dann in keinem Log, das ein Werkzeug liest.
+console.log(decision.line || 'GATE    pass')
 process.exitCode = decision.failed ? 1 : 0

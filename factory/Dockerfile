@@ -1,7 +1,13 @@
 # Code, Rollen, Vertraege und Skills. Secrets und Laufzeit bleiben draussen.
 FROM node:24-alpine
 
+# Modus und NODE_ENV sind hier beide gesetzt: `NODE_ENV` steuert Vite-Builds,
+# `FACTORY_MODE` steuert den Daemon (Datenort, Fehlerform, CORS, Testhaken).
+# Ohne `FACTORY_DATA_DIR` verweigert der Start im Produktionsmodus: das Image
+# legt keine Datenbank im Programmbaum an. Compose setzt /data, ein nacktes
+# `docker run` muss es selbst tun und erfaehrt den Grund im Log.
 ENV NODE_ENV=production
+ENV FACTORY_MODE=production
 WORKDIR /app
 
 COPY package.json ./

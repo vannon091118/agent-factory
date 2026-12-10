@@ -17,6 +17,7 @@ import { all, get, run } from './db.mjs'
 import { newId, nowIso } from './store.mjs'
 import { capabilityInputBytes } from './model-capabilities.mjs'
 import { trace } from './trace.mjs'
+import { assessCompressionSubstance } from './report-substance.mjs'
 
 export const COMPRESSION_LEVELS = Object.freeze({
   agent: { ratio: 0.82, keepRecent: 4, minBytes: 1200, method: 'evidence-sieve', label: 'Agent (mid-turn)' },
@@ -233,6 +234,13 @@ export async function compressMessages(messages, {
     messages.splice(0, messages.length, ...fitted)
   }
   const resultText = fitted.map((message) => `[${message.role}] ${messageText(message)}`).join('\n')
+  // Substanzprüfung im Code: Ohne Entscheidung, Befund, Hindernis, gekippte
+  // Prüfung oder Abnahme im Verdichteten gibt es keinen Zwischenbericht.
+  const substance = assessCompressionSubstance({
+    evidence: evidenceFrom(compacted.old),
+    digest: compacted.digest || '',
+    messages: compacted.old,
+  })
   const row = recordCompression({
     sessionId, jobId, agentId, level,
     method: compacted.method || spec.method,
@@ -249,6 +257,9 @@ export async function compressMessages(messages, {
       // Der Zwischenbericht ist der Verdichtungs-Digest plus die Belege, die
       // im Kontext bleiben. Er wird nicht aus dem Modell neu erzeugt: genau
       // diese Zeilen sind der Stand, den der naechste Schritt sieht.
+      hasSubstance: substance.ok,
+      substanceReasons: substance.reasons,
+      substanceLines: substance.lines,
       digest: compacted.digest || '',
       evidence: evidenceFrom(compacted.old),
       status: 1,
@@ -262,6 +273,7 @@ export async function compressMessages(messages, {
     reason: String(reason || '').slice(0, 200),
     beforeBytes, afterBytes, savedBytes: Math.max(0, beforeBytes - afterBytes),
     budgetBytes, keptRecent: compacted.recent.length, droppedMessages: compacted.old.length,
+    hasSubstance: substance.ok, substanceReasons: substance.reasons,
   })
   return {
     compressed: true, status: 1, level,
@@ -271,6 +283,8 @@ export async function compressMessages(messages, {
     budgetBytes,
     id: row?.id || null,
     resultText,
+    hasSubstance: substance.ok,
+    substanceReasons: substance.reasons,
   }
 }
 
@@ -354,10 +368,11 @@ export function compressionReport(id) {
   const evidence = Array.isArray(detail.evidence)
     ? detail.evidence.map((line) => clipped(line, 260)).filter(Boolean).slice(0, 8)
     : digestLines.filter((line) => line.startsWith('- ')).map((line) => clipped(line.slice(2), 260)).slice(0, 8)
+  const hasSubstance = detail.hasSubstance === true
+  const substanceReasons = Array.isArray(detail.substanceReasons) ? detail.substanceReasons : []
+  const substanceLines = Array.isArray(detail.substanceLines) ? detail.substanceLines : []
   const summary = clipped(
-    digestSummary || (droppedMessages
-      ? `${droppedMessages} ältere Nachricht(en) wurden für die nächste Runde zusammengeführt.`
-      : `${Number(row.before_bytes) || 0} B Kontext wurden auf ${Number(row.after_bytes) || 0} B verdichtet.`),
+    digestSummary || 'Der Lauf geht weiter. Was zusammengeführt wurde, steht unten, ohne neue Behauptung.',
     520,
   )
   const role = job?.role || agent?.role || 'agent'
@@ -391,6 +406,9 @@ export function compressionReport(id) {
       evidence,
       summary,
       createdAt: row.created_at,
+      hasSubstance,
+      substanceReasons,
+      substanceLines,
     },
   }
 }
