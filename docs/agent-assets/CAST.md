@@ -13,6 +13,35 @@ Eigenname ist keine Referenz.
 Geprüft von `node factory/test/portraits.mjs`: `marks_cover`, `marks_three`,
 `marks_archetype`, `marks_archetype_unique`, `marks_unique`, `marks_pairwise`.
 
+## Rollen und Namen
+
+Eine Quelle für alle: `factory/ui/cast.js` (`roleIdentity()`). Name, Ton,
+Akzent, Porträt und Perspektive stehen dort; Identitätstabelle, UI, Werkbericht,
+Asset-Manifest, CSV und diese Datei leiten ab. `legacy-*` ist ein Alias derselben
+Person: gleicher Name, gleicher Ton, gleiches Porträt, gleiche Perspektive, nur
+eine eigene Laufzeitzeile für Skills, Jobs und Evidenz. Geprüft von
+`node factory/test/cast-consistency.mjs`.
+
+| Rolle | Name | Ton | Perspektive |
+|---|---|---|---|
+| `orchestrator` | Shinon | trocken | Die Orchestratorin |
+| `main` | Vannon | handwerklich | Der Solo Developer |
+| `editor` | Lhytaria | bestimmt | Die Edit-Expertin |
+| `evil-twin` | Lillith | spoettisch | The Evil Rein |
+| `crosscheck` | Jenova | trocken | Die Zeugin mit zwei Blicken |
+| `department-manager` | Aoi | bestimmt | — |
+| `team-lead` | Ren | knapp | — |
+| `thinker` | Sora | neugierig | — |
+| `atomizer` | Mio | schnell | — |
+| `static-analyst` | Hana | ruhig | — |
+| `test-agent` | Rin | spielerisch | — |
+| `art-director` | Mira | neugierig | — |
+| `legacy-shinon` | Shinon | trocken | Die Orchestratorin |
+| `legacy-vannon` | Vannon | handwerklich | Der Solo Developer |
+| `legacy-lhytaria` | Lhytaria | bestimmt | Die Edit-Expertin |
+| `legacy-lillith` | Lillith | spoettisch | The Evil Rein |
+| `legacy-jenova` | Jenova | trocken | Die Zeugin mit zwei Blicken |
+
 ## Kern-Cast
 
 | ID | Rolle | Gattung | Merkmal 1 | Merkmal 2 | Merkmal 3 |

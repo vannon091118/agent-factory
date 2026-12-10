@@ -144,11 +144,11 @@ const ROLE_PROFILES = Object.freeze({
     ],
   },
   'evil-twin': {
-    label: 'Porsa',
+    label: 'Die Gegenprobe',
     skills: [
-      { key: 'invers', name: 'Inverser Dialog', icon: 'quill', domain: 'porsa' },
-      { key: 'tonmetrik', name: 'Ton-zu-Metrik', icon: 'lens', domain: 'porsa' },
-      { key: 'gegenprobe', name: 'Gegenprobe', icon: 'flask', domain: 'porsa' },
+      { key: 'invers', name: 'Inverser Dialog', icon: 'quill', domain: 'gegenprobe' },
+      { key: 'tonmetrik', name: 'Ton-zu-Metrik', icon: 'lens', domain: 'gegenprobe' },
+      { key: 'gegenprobe', name: 'Gegenprobe', icon: 'flask', domain: 'gegenprobe' },
     ],
   },
   // Der Art-Director ist die feste Vision-Rolle der Buehne. Sein Modell kommt
@@ -169,7 +169,6 @@ const ROLE_PROFILES = Object.freeze({
 // Delegierer. Das war falsch, nicht bloss unscharf.
 const ROLE_LABELS = Object.freeze({
   main: 'System-Maintainer',
-  'evil-twin': 'Porsa',
   'art-director': 'Art-Director',
   basher: 'Ausführer',
   'code-researcher': 'Code-Recherche',

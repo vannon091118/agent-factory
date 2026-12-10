@@ -24,7 +24,7 @@ import { capabilityInputBytes } from './model-capabilities.mjs'
 import { chooseRoute, recordJobOutcome, releaseRoute, modelScores } from './model-router.mjs'
 import { jobFromRow, agentFromRow, agentStatusFromRow, threadFromRow } from './records.mjs'
 import { agentStatuses, saveAgentStatus, statusForContract, statusForJobError } from './agent-state.mjs'
-import { ensureIdentity, recordTurnIdentity } from './identities.mjs'
+import { ensureIdentity, recordTurnIdentity, syncCastIdentities } from './identities.mjs'
 import { bindJobIdentity, guildRivalryDirective, recordGuildTurn, selectGuildIdentityForRole } from './guild.mjs'
 import { contextDirective, finalizeTurn } from './relation.mjs'
 import { boardDigest, routeUserPrompt, routeUserPromptParts, freshBoardNotes, freshApprovalNote } from './board-context.mjs'
@@ -171,6 +171,9 @@ export async function init() {
 
   const lead = ensureAgent('orchestrator')
   await trace('orchestrator.persistent', { agentId: lead.id, role: lead.role, entry: 'B' })
+  // Ein bestehender Datenbestand traegt noch den alten Namen (Kuro, Yui, Nao).
+  // Die Reparatur zieht ihn auf die Cast-Quelle, bevor die Buehne liest.
+  syncCastIdentities()
   // Die Vision-Rolle steht ab dem Start auf der Buehne. Ohne Vision-Modell im
   // Pool bleibt `model` null; die UI zeigt dann eine sichtbare Luecke statt
   // eines stillen Textmodells.

@@ -18,8 +18,9 @@ export function primaryActionLabel({ lane, live = false } = {}) {
   return INTAKE_ACTION_LABELS[String(lane || '')] || 'Mission starten'
 }
 
-export function intakeActionHint(lane) {
-  if (lane === 'chat') return 'Kuro antwortet direkt'
+// Der Name kommt vom Aufrufer (aus cast.js); die reine Logik kennt keinen Cast.
+export function intakeActionHint(lane, name = '') {
+  if (lane === 'chat') return name ? `${name} antwortet direkt` : 'Der Orchestrator antwortet direkt'
   if (lane === 'quick') return 'Ein einzelner Job'
   if (lane === 'mission') return 'Startet eine Mission'
   return ''

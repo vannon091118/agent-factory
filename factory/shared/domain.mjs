@@ -23,23 +23,6 @@ export function eventKind(type) {
   return 'system'
 }
 
-export const CAST_ROLE_NAMES = Object.freeze({
-  orchestrator: 'Kuro',
-  'department-manager': 'Aoi',
-  'team-lead': 'Ren',
-  thinker: 'Sora',
-  atomizer: 'Mio',
-  editor: 'Yui',
-  crosscheck: 'Nao',
-  'static-analyst': 'Hana',
-  'test-agent': 'Rin',
-})
-
-export function castNameForRole(role) {
-  const key = String(role || '')
-  return CAST_ROLE_NAMES[key] || key || 'Gefährte'
-}
-
 export function sessionTurnState(job) {
   return jobState(job)
 }

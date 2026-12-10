@@ -370,9 +370,11 @@ Ereignis entsteht kein Text.
 
 Jeder abgeschlossene Turn bekommt eine Identitätszeile. Der Contract trägt
 optional `stageText` (höchstens 280 Zeichen); der Orchestrator schreibt sie
-zusammen mit Status-Dialog und Idle-Satz in SQLite. `factory/identities.csv` ist
-der getrackte Seed für neun Rollen, `factory/data/agent-identities.csv` der
-Laufzeit-Export. Pro Rolle sammelt sich ein Pool aus maximal 100 Bausteinen;
+zusammen mit Status-Dialog und Idle-Satz in SQLite. `factory/ui/cast.js` ist die
+einzige Cast-Quelle (Name, Ton, Akzent, Porträt, Perspektive); `factory/identities.csv`
+ist der getrackte Spiegel für 17 Rollen, `factory/data/agent-identities.csv` der
+Laufzeit-Export. `legacy-*` ist dieselbe Person unter einem Laufzeit-Alias, kein
+zweiter Name. Pro Rolle sammelt sich ein Pool aus maximal 100 Bausteinen;
 `POST /api/identities/compress` und `POST /api/identities/outjob` verdichten ihn
 in einem LLM-Aufruf — Redundanz runter, Variation rauf, Nutzerton bleibt.
 

@@ -187,7 +187,7 @@ ok('ui.report_has_five_agent_profiles',
 const canonical = { orchestrator: 'Shinon', main: 'Vannon', editor: 'Lhytaria', 'evil-twin': 'Lillith', crosscheck: 'Jenova' }
 ok('ui.report_profiles_are_canonical',
   MAIN_REPORT_PROFILES.every((profile) => canonical[profile.id] === profile.name) &&
-  MAIN_REPORT_PROFILES.every((profile) => profile.roleTitle && profile.perspective && String(profile.portraitRole || '').startsWith('legacy-')) &&
+  MAIN_REPORT_PROFILES.every((profile) => profile.roleTitle && profile.perspective && profile.portraitRole === profile.role) &&
   MAIN_REPORT_PROFILES.every((profile) => Array.isArray(profile.outputs) && profile.outputs.length >= 3 && Array.isArray(profile.neverSay) && profile.neverSay.length >= 1) &&
   AGENT_REPORT_PROFILES['legacy-shinon'] === undefined && agentProfileFor('legacy-lhytaria').id === 'editor',
   MAIN_REPORT_PROFILES.map((profile) => `${profile.name}:${profile.roleTitle}:${profile.portraitRole}`).join(' · '))

@@ -20,7 +20,7 @@ const LEGACY_SPECIALIZATION = Object.freeze({
   shinon: 'Orchestration · Ranking · Error-Detection',
   vannon: 'System-Maintainer · Contract · Issue-Reporting',
   lhytaria: 'Offjobs · Hintergrund-Edit',
-  lillith: 'Porsa · Inverse Dialoge · Ton-zu-Metrik',
+  lillith: 'Gegenprobe · Inverse Dialoge · Ton-zu-Metrik',
   jenova: 'Skill-Fusion · Kausalitaet · Musterchecks',
 })
 

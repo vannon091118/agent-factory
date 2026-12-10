@@ -9,10 +9,11 @@ zwei echte Animations-Sheets.
 > `assignPortraits`. Die Bühne liest die sechs Freisteller über
 > `stateCutForPool`; die Sheets bleiben Vorschau im Asset-Labor.
 >
-> Die fünf Figuren sind laut [`README.md`](../../README.md) Erzählperspektiven,
-> keine Runtime-Identitäten. Die Laufzeit führt neun Seed-Identitäten (Kuro, Aoi,
-> Ren, Sora, Mio, Yui, Nao, Hana, Rin); die fünf stiften das Gesicht, nicht einen
-> zweiten Namen im Chat.
+> Die fünf Figuren sind die Kernrollen aus `factory/ui/cast.js` — dieselbe
+> Quelle für Name, Ton, Akzent, Porträt und Perspektive. `legacy-*` ist ein
+> Laufzeit-Alias derselben Person, kein zweiter Name im Chat. Der getrackte
+> Seed `factory/identities.csv` hat 17 Zeilen und wird aus der Quelle erzeugt
+> (`npm run cast:csv`).
 >
 > **Die Zustandsbilder sind im neuen Cast gezogen.** `states/` zeigt dieselben
 > Gesichter wie der Pool; Idle ist die ruhige Fassung, die anderen fünf Zustände
