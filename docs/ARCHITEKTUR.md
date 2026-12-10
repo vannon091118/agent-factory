@@ -63,7 +63,7 @@ war leer.
 | `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
 | `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
 
-Stand 09.12.2026 hat `factory/ui/store.js` 1736 Zeilen. Die 1135 in der Tabelle
+Stand 10.12.2026 hat `factory/ui/store.js` 1745 Zeilen. Die 1135 in der Tabelle
 sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
 kommt aus Session-Chat, Intake-Vorschau, Scope-Filter und der lokalen
 Werkbericht-Ablage.

@@ -11,8 +11,14 @@ function activeJobsFrom(status = {}) {
   return [...running, ...waiting]
 }
 
+// Eine Kennzahl ohne Antwort ist nicht null, sondern unbekannt.
+function Value({ booted, children }) {
+  if (!booted) return <span className="skel" role="status" aria-label="wird geladen" />
+  return children
+}
+
 export function Topbar({ store }) {
-  const { status, routing, rpmHist, connection } = useStoreSelector(store, store.selectors.topbar)
+  const { status, routing, rpmHist, connection, booted } = useStoreSelector(store, store.selectors.topbar)
   const [nowText, setNowText] = useState(() => clock())
 
   useEffect(() => {
@@ -41,29 +47,31 @@ export function Topbar({ store }) {
       <div className="kpistrip">
         <div className="metric">
           <span className="k">Warteschlange</span>
-          <span className="v" id="m-queue">{status?.queue || 0}</span>
+          <span className="v" id="m-queue"><Value booted={booted}>{status?.queue || 0}</Value></span>
         </div>
-        <div className="metric" title={`${status?.blockedJobs || 0} blockierte Jobs`}>
+        <div className="metric" title={booted ? `${status?.blockedJobs || 0} blockierte Jobs` : 'wird geladen'}>
           <span className="k">Blockiert</span>
-          <span className="v sm" id="m-blocked">{status?.blockedMissions || 0}</span>
+          <span className="v sm" id="m-blocked"><Value booted={booted}>{status?.blockedMissions || 0}</Value></span>
         </div>
         <div className="metric" title="Offene Entscheidungen und Eskalationen">
           <span className="k">Entscheidung</span>
-          <span className="v sm" id="m-escalation">{status?.openEscalations || 0}</span>
+          <span className="v sm" id="m-escalation"><Value booted={booted}>{status?.openEscalations || 0}</Value></span>
         </div>
         <div className="metric wide">
           <span className="k">Im Werk</span>
           <span className="v sm" id="m-running">
-            {connection?.state === 'offline'
-              ? 'stille'
-              : liveAll.length
-                ? liveAll.map((j) => `${j.role} · ${String(j.id || '—').slice(-6)}`).join(' · ')
-                : '—'}
+            {!booted
+              ? <span className="skel" role="status" aria-label="wird geladen" />
+              : connection?.state === 'offline'
+                ? 'stille'
+                : liveAll.length
+                  ? liveAll.map((j) => `${j.role} · ${String(j.id || '—').slice(-6)}`).join(' · ')
+                  : '—'}
           </span>
         </div>
         <div className="metric">
           <span className="k">Board-Pings</span>
-          <span className="v" id="m-pings">{status?.board?.pings || 0}</span>
+          <span className="v" id="m-pings"><Value booted={booted}>{status?.board?.pings || 0}</Value></span>
         </div>
         <div className="metric rpm">
           <span className="k" title={routing?.endpoint ? `Endpoint ${routing.endpoint}` : 'Schmiede-Atem'}>
@@ -78,8 +86,8 @@ export function Topbar({ store }) {
                 return <span key={k.key} className={`bar ${cls}`} style={{ height: `${h}px` }} title={k.key} />
               }) : <span className="k">keine Schlüssel</span>}
             </div>
-            <span className="v sm num" id="m-rpm" title={`live ${totalRpm} / erwartet ${expectedLimit}`}>
-              {totalRpm}/{expectedLimit}
+            <span className="v sm num" id="m-rpm" title={booted ? `live ${totalRpm} / erwartet ${expectedLimit}` : 'wird geladen'}>
+              <Value booted={booted}>{totalRpm}/{expectedLimit}</Value>
             </span>
             <div className="spark">
               <svg id="spark" viewBox="0 0 128 28" preserveAspectRatio="none" aria-hidden="true">
@@ -88,9 +96,9 @@ export function Topbar({ store }) {
             </div>
           </div>
         </div>
-        <div className="metric model">
+        <div className="metric model" title={status?.modell || 'kein Modell gewählt'}>
           <span className="k" title="Stimme">Modell</span>
-          <span className="v sm" id="m-model">{status?.modell || '—'}</span>
+          <span className="v sm" id="m-model"><Value booted={booted}>{status?.modell || '—'}</Value></span>
         </div>
       </div>
 

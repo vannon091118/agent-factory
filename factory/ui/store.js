@@ -133,6 +133,10 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     stageView: 'swarm',
     recentRoutingEvents: [],
     boardLoaded: false,
+    // `false` heisst: noch keine Antwort war da. Die Oberflaeche zeigt dann
+    // eine Ladeflaeche, nicht die Zahl 0 — eine 0 ist eine Aussage ueber die
+    // Lage, "noch nicht gelesen" ist eine andere.
+    booted: false,
   }
 
   const listeners = new Set()
@@ -304,6 +308,10 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     boardFetched = false,
   } = {}) => {
     const previousSessionId = state.selectedSessionId
+    // Eine beantwortete Statusabfrage, egal ob leer oder voll, beendet den
+    // Ladezustand. Ein Fehler kommt hier nicht an: `Promise.all` in
+    // `refreshAll` bricht vorher ab, der Ladezustand bleibt stehen.
+    const booted = true
     const sessions = sessionData ? (sessionData.sessions || []) : state.sessions
     const workspaces = workspaceData ? (workspaceData.workspaces || []) : state.workspaces
     const roles = roleData ? (roleData.roles || []) : state.roles
@@ -393,6 +401,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       projectionHints,
       projectionBatchKey,
       rpmHist,
+      booted,
       boardLoaded: state.boardLoaded || boardFetched,
       drawer: nextDrawer,
     })

@@ -50,7 +50,11 @@
   /* Typo-Skala. Sechs Textstufen plus eine SVG-Mikrostufe; jede Groesse im
      Blatt kommt von hier, damit die Hierarchie an einer Stelle steht. */
   --fs-micro: 9.5px;   /* nur SVG: Rollenzeile, Sprechblasen-Kopf */
-  --fs-label: 10px;    /* kleinste HTML-Information: Etikett, Badge, Hinweis */
+  /* Kleinste HTML-Information. 10 px waren gemessen zu klein: bei 390, 900
+     und 1440 px lagen 65-74 sichtbare Textknoten darunter, kleinster Wert
+     8 px (Buehnen- und Gildenplaketten). Die Untergrenze fuer echtes HTML ist
+     jetzt 11 px; darunter bleibt nur SVG-Mikro. */
+  --fs-label: 11px;
   --fs-data: 11px;     /* Datenzeilen, Metadaten, Strom */
   --fs-body: 12.5px;   /* Fliesstext, Eingaben */
   --fs-lead: 15px;     /* Serif-Zwischenschritt, Panel-Untertitel */
@@ -267,6 +271,33 @@ button.primary {
 }
 button.primary:hover { background: #e4ff6d; color: #14180a; }
 button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+/* Ladezustand. Null ist eine Aussage ("es ist nichts da"), Skeleton ist die
+   Wahrheit ("es ist noch nicht gelesen"). Bis der erste Status da ist, tragen
+   Kennzahlen und Missionskopf diese Flaeche statt einer 0. */
+.skel {
+  display: inline-block;
+  width: 1.7em;
+  height: 0.82em;
+  border-radius: 4px;
+  vertical-align: -0.06em;
+  background: linear-gradient(90deg, rgba(246, 240, 231, 0.06), rgba(246, 240, 231, 0.18), rgba(246, 240, 231, 0.06));
+  background-size: 200% 100%;
+  animation: skel-sweep 1.4s linear infinite;
+}
+.skel.is-wide { width: 6.5em; }
+@keyframes skel-sweep {
+  0% { background-position: 120% 0; }
+  100% { background-position: -20% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skel { animation: none; }
+}
+
+/* WCAG 2.2 (2.5.8): kein Ziel unter 24 x 24. Die Zeilenknoepfe der Sidebar
+   lagen bei 17 x 14 und 22 x 22 — mit der Maus egal, mit dem Finger nicht. */
+.sb-plus, .sb-act, .stage-view-btn, .sh-filter-reset, .sh-chip, .chip { min-width: 24px; min-height: 24px; }
+.sb-main, summary { min-height: 24px; }
 
 input, select, textarea {
   background: rgba(8, 6, 4, 0.55);
@@ -826,7 +857,7 @@ main {
 }
 .sh-filter-reset {
   padding: 2px 7px;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   border-radius: 5px;
   border: 1px solid var(--hair);
   background: rgba(246, 232, 210, 0.08);
@@ -939,6 +970,16 @@ main {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+/* Die Live-Aktivitaet ist ein Satz, kein Etikett: die Karte ist 236 px breit
+   und der Satz 292 px lang (gemessen bei 1440 px). Zwei Zeilen statt
+   Abschneiden, der Tooltip bleibt unveraendert. */
+.la-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 .la-bars {
   display: flex;
@@ -1450,7 +1491,21 @@ main {
   text-decoration: none;
 }
 .phead .hint { margin-left: auto; display: flex; gap: 10px; align-items: center; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Der Missionshinweis ist ein Satz, kein Etikett. Bei 900 px ist er 259 px
+   breit und stand in 207 px: "Revision 1 · Stufe 2/4" war abgeschnitten. Ab
+   900 px darf ein Panelkopf deshalb umbrechen. Die Buehnenleiste bleibt eine
+   Zeile — sie ist ein Werkzeugkasten, kein Fliesstext. */
+@media (min-width: 900px) {
+  .phead { flex-wrap: wrap; row-gap: 4px; }
+  .phead .hint { white-space: normal; overflow-wrap: anywhere; }
+}
 .pact { display: flex; gap: 6px; }
+/* Fuenf Knoepfe sind bei 900 px breiter als die Buehnenspalte. Ohne Umbruch
+   lief "Leistung" unter den Panelrand (gemessen: #p-net 346 px Inhalt in
+   334 px Kasten). */
+@media (max-width: 1240px) {
+  .pact { flex-wrap: wrap; }
+}
 .chips { display: flex; gap: 5px; margin-left: auto; flex-wrap: wrap; justify-content: flex-end; }
 .chip { border: 1px solid transparent; background: none; color: var(--dim); padding: 4px 9px; border-radius: 7px; transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease; }
 .chip:hover { color: var(--paper); background: rgba(246, 240, 231, 0.06); border-color: rgba(246, 232, 210, 0.2); }
@@ -1771,7 +1826,7 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
 .board-chip-n {
   font-variant-numeric: var(--num-tabular);
   opacity: 0.72;
-  font-size: 10px;
+  font-size: var(--fs-label);
 }
 .board-search-wrap {
   position: relative;
@@ -1858,7 +1913,7 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   border-radius: 4px;
   border: 1px solid var(--hair2);
   background: rgba(239, 233, 222, 0.04);
-  font-size: 10px;
+  font-size: var(--fs-label);
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1874,7 +1929,7 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
 }
 .board-status-chevron {
   margin-left: auto;
-  font-size: 9px;
+  font-size: var(--fs-label);
   color: var(--faint);
 }
 .board-status-list {
@@ -1900,7 +1955,7 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   padding: 1px 5px;
   border-radius: 4px;
   border: 1px solid var(--hair);
-  font-size: 10px;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   color: var(--muted);
 }
@@ -1992,7 +2047,7 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
   line-height: 1.42;
 }
 .thread-more-replies {
-  font-size: 10px;
+  font-size: var(--fs-label);
   color: var(--faint);
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3251,7 +3306,7 @@ pre {
   gap: 2px;
 }
 .skill-telem-cell span {
-  font-size: 10px;
+  font-size: var(--fs-label);
   text-transform: uppercase;
   letter-spacing: 0.08em;
   color: var(--dim);
@@ -3271,7 +3326,7 @@ pre {
   border: 1px solid rgba(255, 184, 77, 0.42);
   background: rgba(255, 184, 77, 0.12);
   color: var(--warn);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   font-weight: var(--fw-2);
   flex: none;
 }
@@ -3449,7 +3504,7 @@ pre {
   background: rgba(56, 189, 248, 0.16);
   color: #7dd3fc;
   font-family: var(--sans);
-  font-size: 10px;
+  font-size: var(--fs-label);
 }
 .skill-trigger-row {
   display: flex;
@@ -3463,7 +3518,7 @@ pre {
   border: 1px solid rgba(239, 233, 222, 0.14);
   background: rgba(255, 255, 255, 0.04);
   color: var(--dim);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
 }
 .skill-card.is-activated {
@@ -3514,7 +3569,7 @@ pre {
   border-radius: 4px;
   background: rgba(168, 85, 247, 0.18);
   color: #e9d5ff;
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
 }
 .ledger-act-tag {
@@ -3523,7 +3578,7 @@ pre {
   border-radius: 4px;
   background: rgba(56, 189, 248, 0.16);
   color: #bae6fd;
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
 }
 .ledger-step-tag {
@@ -3533,7 +3588,7 @@ pre {
   border: 1px solid rgba(239, 233, 222, 0.16);
   background: rgba(239, 233, 222, 0.05);
   color: var(--muted);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
 }
 .ledger-learn-line {
@@ -3571,7 +3626,7 @@ pre {
   border: 1px solid rgba(215, 255, 63, 0.28);
   background: rgba(215, 255, 63, 0.08);
   color: var(--signal);
-  font-size: 10px;
+  font-size: var(--fs-label);
   font-family: var(--sans);
   letter-spacing: 0.04em;
   white-space: nowrap;
@@ -3741,7 +3796,7 @@ pre {
   white-space: nowrap;
 }
 .aht-role {
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--dim);
@@ -3751,7 +3806,7 @@ pre {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  font-size: 10px;
+  font-size: var(--fs-label);
   color: var(--muted);
 }
 .aht-health i {
@@ -3768,12 +3823,12 @@ pre {
   border: 1px solid rgba(255, 227, 145, 0.34);
   background: rgba(255, 227, 145, 0.1);
   color: var(--butter);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   font-variant-numeric: var(--num-tabular);
   white-space: nowrap;
 }
 .aht-section-label {
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--signal);
@@ -3815,7 +3870,7 @@ pre {
 }
 .aht-task-item.is-waiting .aht-task-dot { background: var(--warn); }
 .aht-task-phase {
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   color: var(--muted);
   font-variant-numeric: var(--num-tabular);
 }
@@ -3840,10 +3895,10 @@ pre {
   border: 1px solid rgba(121, 204, 255, 0.38);
   background: rgba(121, 204, 255, 0.12);
   color: #bae6fd;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
 }
 .aht-more {
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   color: var(--dim);
   padding-left: 2px;
 }
@@ -3857,14 +3912,14 @@ pre {
   gap: 4px;
 }
 .aht-standby-badge {
-  font-size: 10px;
+  font-size: var(--fs-label);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--mint);
   font-weight: var(--fw-2);
 }
 .aht-recent {
-  font-size: 10.5px;
+  font-size: var(--fs-label);
   line-height: 1.35;
   color: var(--muted);
   overflow-wrap: anywhere;
@@ -3884,7 +3939,7 @@ pre {
   border: 1px solid var(--hair);
   background: rgba(14, 9, 6, 0.6);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
 }
 .aht-pill.is-ping {
   border-color: rgba(255, 190, 85, 0.45);
@@ -3892,7 +3947,7 @@ pre {
 }
 .aht-cta {
   margin-left: auto;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--dim);
@@ -3906,7 +3961,7 @@ pre {
   border: 1px solid rgba(121, 204, 255, 0.35);
   background: rgba(121, 204, 255, 0.11);
   color: var(--sky);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
   letter-spacing: 0.06em;
   text-transform: uppercase;
   margin-left: 6px;
@@ -4117,6 +4172,16 @@ pre {
   .kpistrip::-webkit-scrollbar { display: none; }
   .kpistrip .metric { flex: none; }
 }
+
+/* Der Kennzahlenstreifen scrollt, aber ohne Balken sieht ein halbes Wort wie
+   ein Layoutfehler aus ("IN W…" bei 390 px). Der weiche Rand sagt: hier geht
+   es weiter. Nur als Hinweis, kein Inhalt verschwindet still. */
+@media (max-width: 1100px) {
+  .kpistrip {
+    mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 34px), transparent 100%);
+    -webkit-mask-image: linear-gradient(90deg, #000 0, #000 calc(100% - 34px), transparent 100%);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .sr-edge.is-flow, .sr-edge.is-idle, .studio-cat.breathing, .agent.expr-sleeping, .stage-pane, .rail-pane, .monitor-pane { animation: none !important; }
   .agent, .agent-xp-arc, .plate-ctx-fill, .skill-xp-mini-fill, .agent-hover-tooltip, .live-activity-card, .sh-chip, .sb-item, .rail-tab { transition: none !important; }
@@ -4258,7 +4323,7 @@ code {
   gap: 3px;
 }
 .aht-bias-item {
-  font-size: 10px;
+  font-size: var(--fs-label);
   color: #ffd5d2;
 }
 .aht-meta {
@@ -4267,7 +4332,7 @@ code {
   border: 1px solid var(--hair);
   background: rgba(14, 9, 6, 0.6);
   color: var(--muted);
-  font-size: 9.5px;
+  font-size: var(--fs-label);
 }
 .aht-skill-tag {
   padding: 1px 6px;
@@ -4275,7 +4340,7 @@ code {
   border: 1px solid rgba(121, 204, 255, 0.34);
   background: rgba(121, 204, 255, 0.12);
   color: #bae6fd;
-  font-size: 9.5px;
+  font-size: var(--fs-label);
 }
 
 .orch-bubble.is-xp-penalty {

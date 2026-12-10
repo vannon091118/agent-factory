@@ -767,6 +767,40 @@ export function DrawerHost({ store, stageBridge }) {
     prevOpenRef.current = drawer.open
   }, [drawer.open, drawer.returnToId])
 
+  // Fokusfalle: offen ist die Akte ein Dialog, kein Regal. Ohne Falle lief
+  // Tab nach dem letzten Knopf in die Seite dahinter, waehrend der Dialog
+  // sichtbar blieb. Escape schliesst weiterhin zentral in App.jsx.
+  useEffect(() => {
+    if (!drawer.open) return undefined
+    const root = drawerRef.current
+    if (!root) return undefined
+    const onKey = (event) => {
+      if (event.key !== 'Tab') return
+      const items = [...root.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+        .filter((node) => !node.disabled && node.offsetParent !== null)
+      if (!items.length) {
+        event.preventDefault()
+        return
+      }
+      const first = items[0]
+      const last = items[items.length - 1]
+      const active = document.activeElement
+      const inside = root.contains(active)
+      if (!inside) {
+        event.preventDefault()
+        first.focus()
+      } else if (event.shiftKey && active === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [drawer.open])
+
   const handleClose = () => {
     if (document.activeElement && drawerRef.current?.contains(document.activeElement)) {
       document.activeElement.blur()
@@ -780,8 +814,10 @@ export function DrawerHost({ store, stageBridge }) {
       className={'drawer' + (drawer.open ? ' open' : '')}
       id="drawer"
       data-kind={drawer.open ? (drawer.kind || undefined) : undefined}
+      role={drawer.open ? 'dialog' : undefined}
+      aria-modal={drawer.open ? 'true' : undefined}
       aria-hidden={drawer.open ? 'false' : 'true'}
-      aria-label="Akte"
+      aria-label={drawer.title || 'Akte'}
     >
       <header>
         <h2 id="drawer-title">{drawer.title || 'Akte'}</h2>
