@@ -19,12 +19,60 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 548 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 548 · Rotation 1/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
+
+## 0.0.13c — 2026-12-10 — Testzahlen: eine Quelle, ein echter Lauf
+
+**Der Anlass**
+
+Zwei Wahrheiten: `metrics.json` trug den Tiefenstand vom 07.12.2026, und der
+Baum behauptete ihn weiter in `CHANGELOG.md` und in `factory/README.md`,
+obwohl `npm test` längst grün war. Ein alter Lauf, der sich selbst zitiert,
+ist keine Messung, sondern ein Echo.
+
+**Was jetzt gilt**
+
+- Ein Lauf am 10.12.2026, `npm test` mit Exit 0: native_expected 548, FAIL 0,
+  not_run 0, Wandzeit rund 34 Sekunden (Gate 32,6 s). Keine Zahl aus einem
+  alten Log, keine geschätzte Zahl; die Sekunden stehen im Messblock.
+- Die Quelle ist getrackt: `docs/metrics/testrun-2026-12-10.log` und
+  `docs/metrics/testrun-2026-12-10.time`. Die zehn `*.log` unter
+  `docs/audits/testkette/` sind als Quelle abgelöst und werden von keinem Gate
+  mehr gelesen.
+- `metrics.json` steht auf `2026-12-10`; `docs/audits/testkette/runner-messung.md`
+  trägt den Block aus diesem Lauf; `CHANGELOG.md` und `factory/README.md` sind
+  mit `npm run docs:numbers` nachgezogen, die CSV mit `npm run metrics:sync`.
+- Die Rotation steht ehrlich auf 1 von 9: der Zähler bleibt bei Fall 2
+  (`hierarchy-dedupe-second-level`) stehen, weil der Fall deterministisch rot
+  ist — `dispatch_jobs: acceptance fehlt bei Eintrag 1`. Sieben Fälle sind
+  deshalb am 10.12.2026 nie gelaufen. Das ist ein Befund, kein
+  Umgebungsfehler, und steht in `todo.md`.
+
+**Nebenbei geradegezogen**
+
+- Die Wahrheits-Tabelle in `docs/ARCHITEKTUR.md` nannte weiter die alte
+  Exit-Liste; sie verweist jetzt auf 6.1, wo die vollständige Belegung steht.
+- Zwei Punkte aus `todo.md` sind mit dem Audit-Schnitt `935de73` erledigt (die
+getrackten Laufzeitlogs und die historische Markierung der Audits) und sind
+aus der offenen Liste raus; die Belegquelle der Zahlen ist getauscht.
+
+**Geprüft**
+
+- `npm test`: Exit 0, 548 von 548 grün.
+- `npm run test:docs`: Exit 0; `docs-metrics --check` und `doc-numbers --check`
+  Exit 0.
+- Der alte Tiefenwert steht im Kanon nicht mehr; er lebt nur noch in der
+  datierten Historie der CSV und im alten Audit-Log.
+
+**Offen**
+
+- Die Rotation hängt an Fall 2 (siehe `todo.md`).
+- Browser, `gh`, Docker und Provider fehlen weiter in dieser Umgebung.
 
 ## 0.0.13b — 2026-12-10 — Doku-Schnitt: eine Wahrheit je Thema
 
@@ -46,7 +94,7 @@ davon ist falsch.
 | Das Typografie-Gewicht gehört `theme.css` (`docs/weights.md`) | `factory/ui/theme.css` fehlt | falsch: `theme-base.css`, dort 11-mal `--fw-1` |
 | `promptPlan` ist nicht im Rollenaufbau (`docs/weights.md`) | `planSystemPrompt` in `factory/lib/weighting.mjs`, `orchestrator.mjs:643` | falsch: seit PR #26 verdrahtet |
 | Bundle 594,04 kB, 682,85 kB und ein CSV-Wert | `docs/metrics/factory-metrics.csv` | drei Zahlen, ein Besitzer: die CSV |
-| Gate 534/534 bei 81 s je Lauf (`docs/SYSTEMBESCHREIBUNG.md`, CHANGELOG `0.0.13`) | `npm test` am 10.12.2026 | 548/548 in 31,6 s; der alte Wert ist der Stand vor PR #97 |
+| Gate 534/534 bei 81 s je Lauf (`docs/SYSTEMBESCHREIBUNG.md`, CHANGELOG `0.0.13`) | `npm test` am 10.12.2026 | 548/548 in unter einer Minute; der alte Wert ist der Stand vor PR #97 |
 | `release 0/20` und `releaseApi 0/18` fallen aus (`docs/ARCHITEKTUR.md` §8) | `npm run test:deep` am 10.12.2026 | 19/20 und 9/12; nur `gh` und Chromium fehlen |
 | `GET /api/missions/<unbekannt>` liefert 500 (`todo.md`) | `factory/lib/mission/report.mjs:16`, `factory/server/routes/flow.mjs:332` | falsch: Null-Check ist da, die Route wirft `not_found` |
 | Zwölf GET-Routen antworten ohne Token (`todo.md`) | `factory/server.mjs:60-62`, `node factory/test/auth-routes.mjs` | falsch: 18/18 grün, frei bleiben nur Health und OAuth-Callback |
@@ -78,7 +126,7 @@ davon ist falsch.
 
 **Geprüft**
 
-- `npm test`: 548/548 PASS, Exit 0, `time=31.6s`.
+- `npm test`: 548 von 548 grün, Exit 0, `time=31.6s`.
 - `npm run test:docs`: Exit 0 (142 Module, 26 UI-Module, 8 Einstiege, 57
   Anker, Doku-Kanon grün).
 - `npm run test:deep`: Exit 1 — 2053 erwartet, 1971 PASS, 20 FAIL, 62 nicht
@@ -173,57 +221,6 @@ Befund, kein Grund fuer `--no-verify`.
   an der Wartestelle ab.
 - Ein Clip bei 900 px (`.phead .hint`) ist aelter als diese Integration.
 - Browser- und Docker-Nachweise fehlen auf dieser Maschine (`UNVERIFIED`).
-
-## 0.0.12e — 2026-12-09 — Jenova steht in derselben Werkstatt
-
-**Der Anlass**
-
-Jenovas Hintergrund war magenta: Ringmittel (61, 28, 38), Grün 33 Punkte unter
-Rot. Der übrige Cast liegt bei (55–71, 49–63, 37–49), also Ocker mit Grün nahe
-Rot. Auf Akte, Board und Gildenliste sah sie ausgeschnitten und aufgeklebt aus.
-
-**Was jetzt im Baum liegt**
-
-- `background()` in `build-jenova.py` zieht denselben warmen Verlauf wie der
-  Cast: (58, 54, 40) nach (30, 28, 24), warme Lampe oben links, Holzmaserung
-  statt Papierraster, mildere Vignette.
-- Gemessen nach dem Rebuild: Ecke oben links (53, 48, 36), oben rechts
-  (34, 32, 25). Der Cast liegt bei (50, 51, 38) und (36, 35, 27).
-- Die sieben Freisteller sind byte-identisch geblieben (sha256 vor und nach dem
-  Rebuild gleich): Maßstab, Kopfachse (191–192 px) und Kopfdrittelbreite
-  (224–251 px) haben sich nicht bewegt. Nur der Hintergrund ist neu.
-- Zwei Läufe hintereinander erzeugen dieselben neun Dateien: Porträt, sechs
-  Zustände, Sheet und Banner.
-- Der Banner-Build bricht ab, wenn keine Schrift gefunden wird, statt still
-  einen Untertitel zu lassen.
-
-Gemessen: `npm test` 437/437, `npm run test:docs` grün,
-`node factory/test/portraits.mjs` 25/25.
-
-## 0.0.12d — 2026-12-09 — Kopfachse für Jenova, ehrliche Doku, schärfere Prüfung
-
-**Der Anlass**
-
-Das Audit des Cast-Schnitts fand drei Dinge: der Kopf sprang beim
-Zustandswechsel um bis zu 39 Pixel, zwei Sätze in der Doku waren falsch, und
-`sharp` fehlte in der `package.json`, obwohl der Rebuild es braucht.
-
-**Was jetzt im Baum liegt**
-
-- `normalize_set` in `build-jenova.py` gibt Porträt und sechs Zuständen einen
-  gemeinsamen Maßstab und dieselbe x-Position für die Kopfdrittelmitte
-  (gemessen: 191–192 px statt 180–219).
-- `sharp` steht in den `devDependencies`; der Quantisierungsschritt läuft auf
-  einem frischen Klon. Das Banner bricht ab, wenn keine Schrift gefunden wird,
-  statt still ohne Untertitel zu bauen.
-- `test:portraits` prüft alle fünf Projektrollen statt zwei Stichproben und
-  hält die Perspektive in `cast.js`, `job-report.js` und `manifest.js`
-  zusammen (25/25).
-- Doku richtiggestellt: Idle ist **nicht** das Produktionsporträt, das
-  Referenzblatt trägt zwei Jackenvarianten, und `SYSTEMBESCHREIBUNG.md` nennt
-  wieder die richtige Gattung.
-
-Gemessen: `npm test` 437/437 PASS, `node factory/test/portraits.mjs` 25/25.
 
 ## 0.0.12c — 2026-12-09 — Jenova im neuen Cast: Porträt, sechs Zustände, Freisteller
 

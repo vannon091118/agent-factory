@@ -21,13 +21,65 @@ GitHub-/Kontext-Schnitt (`0.0.11`) dann `0.0.10l`, mit den Werkberichten
 (`0.0.12`) dann `0.0.10m`, mit der Bühne (`0.0.12b`) dann `0.0.10n`, mit dem
 Jenova-Cast (`0.0.12c`) dann `0.0.10o`, mit der Werkstatt-Palette (`0.0.12e`) schließlich
 `0.0.10p`. Mit der Integration Phase 1 (`0.0.13`) ist dann `0.0.11`
-hierher gewandert, mit dem Doku-Schnitt (`0.0.13b`) schließlich `0.0.12`, weil
-der neue Eintrag den Changelog wieder über 300 Zeilen gehoben hätte. Die
+hierher gewandert. Mit dem Doku-Schnitt (`0.0.13b`) ist `0.0.12` gefolgt,
+mit den Testzahlen (`0.0.13c`) dann `0.0.12g`, `0.0.12e` und `0.0.12d`, weil
+jeder neue Eintrag den Changelog wieder über 300 Zeilen gehoben hätte. Die
 Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.12e — 2026-12-09 — Jenova steht in derselben Werkstatt
+
+**Der Anlass**
+
+Jenovas Hintergrund war magenta: Ringmittel (61, 28, 38), Grün 33 Punkte unter
+Rot. Der übrige Cast liegt bei (55–71, 49–63, 37–49), also Ocker mit Grün nahe
+Rot. Auf Akte, Board und Gildenliste sah sie ausgeschnitten und aufgeklebt aus.
+
+**Was jetzt im Baum liegt**
+
+- `background()` in `build-jenova.py` zieht denselben warmen Verlauf wie der
+  Cast: (58, 54, 40) nach (30, 28, 24), warme Lampe oben links, Holzmaserung
+  statt Papierraster, mildere Vignette.
+- Gemessen nach dem Rebuild: Ecke oben links (53, 48, 36), oben rechts
+  (34, 32, 25). Der Cast liegt bei (50, 51, 38) und (36, 35, 27).
+- Die sieben Freisteller sind byte-identisch geblieben (sha256 vor und nach dem
+  Rebuild gleich): Maßstab, Kopfachse (191–192 px) und Kopfdrittelbreite
+  (224–251 px) haben sich nicht bewegt. Nur der Hintergrund ist neu.
+- Zwei Läufe hintereinander erzeugen dieselben neun Dateien: Porträt, sechs
+  Zustände, Sheet und Banner.
+- Der Banner-Build bricht ab, wenn keine Schrift gefunden wird, statt still
+  einen Untertitel zu lassen.
+
+Gemessen: `npm test` 437/437, `npm run test:docs` grün,
+`node factory/test/portraits.mjs` 25/25.
+
+## 0.0.12d — 2026-12-09 — Kopfachse für Jenova, ehrliche Doku, schärfere Prüfung
+
+**Der Anlass**
+
+Das Audit des Cast-Schnitts fand drei Dinge: der Kopf sprang beim
+Zustandswechsel um bis zu 39 Pixel, zwei Sätze in der Doku waren falsch, und
+`sharp` fehlte in der `package.json`, obwohl der Rebuild es braucht.
+
+**Was jetzt im Baum liegt**
+
+- `normalize_set` in `build-jenova.py` gibt Porträt und sechs Zuständen einen
+  gemeinsamen Maßstab und dieselbe x-Position für die Kopfdrittelmitte
+  (gemessen: 191–192 px statt 180–219).
+- `sharp` steht in den `devDependencies`; der Quantisierungsschritt läuft auf
+  einem frischen Klon. Das Banner bricht ab, wenn keine Schrift gefunden wird,
+  statt still ohne Untertitel zu bauen.
+- `test:portraits` prüft alle fünf Projektrollen statt zwei Stichproben und
+  hält die Perspektive in `cast.js`, `job-report.js` und `manifest.js`
+  zusammen (25/25).
+- Doku richtiggestellt: Idle ist **nicht** das Produktionsporträt, das
+  Referenzblatt trägt zwei Jackenvarianten, und `SYSTEMBESCHREIBUNG.md` nennt
+  wieder die richtige Gattung.
+
+Gemessen: `npm test` 437/437 PASS, `node factory/test/portraits.mjs` 25/25.
 
 ## 0.0.12g — 2026-12-10 — Forum-Chronik: Ereignis zu Post
 

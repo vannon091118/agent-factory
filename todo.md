@@ -22,7 +22,8 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   `npm run test:deep` mit Exit 1 und `native_expected=2053 PASS=1971 FAIL=20
   not_run=62`; 14 der 20 FAILs kommen ohne Provider, ohne `gh` oder ohne
   Chromium zustande (`loop.e2e`, `rpm.lauf`, `live.lauf`, `approve.setup`,
-  `session.api.*`, `delegation` 13/39, `edit.approval_from_db`, `rotation` 7/9,
+  `session.api.*`, `delegation` 13/39, `edit.approval_from_db`, `rotation`
+  (Fall 2, eigener Punkt unten),
   `release.branch_binding`, `release.api.lauf`, `responsive.lauf`,
   `workspaces.browse_rejects_protected_path`). Abnahme: fehlende Umgebung wird
   als `SKIP` mit Grund gemeldet, nicht als `FAIL`; ein rotes Gate bedeutet dann
@@ -36,6 +37,12 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   (`UNVERIFIED`); der frühere Zeilenanker `providers.mjs:247` ist falsch und
   wurde entfernt. Abnahme: je Vorbedingung ein benannter Test mit Exit-Code,
   dann S3.
+- [ ] **Rotation bleibt bei Fall 2 stehen.** Neun Läufe von
+  `node factory/test/rotation.mjs` hintereinander scheitern am 10.12.2026 an
+  `rotation.hierarchy-dedupe-second-level`
+  (`dispatch_jobs: acceptance fehlt bei Eintrag 1`); der Zähler rückt nur nach
+  Erfolg weiter, deshalb liefen sieben der neun Fälle nie. Abnahme: Fall oder
+  Fixture korrigieren, danach neun Läufe hintereinander grün.
 - [ ] **Skill-Injektion, Budget, Veto.** A2 (Injekt wird hinten angehängt und
   zuerst gekürzt), A3 (Prompt-Budget default 0, belegt in
   `orchestrator.mjs:643`) und A6 (`verdict:block` stoppt nichts) sind
@@ -159,22 +166,15 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 
 ## Doku-Schulden (offen)
 
-- [ ] **Zehn Laufzeitlogs sind getrackt, obwohl `.gitignore` sie als Laufzeit
-  führt.** `docs/audits/testkette/*.log` steht dort als „kein Quellstand“, zehn
-  Dateien liegen aber im Baum (`git ls-files 'docs/audits/testkette/*.log' | wc -l`
-  = 10), und `factory/test/docs-metrics.mjs` liest `runner-final.log` als
-  Quelle. Abnahme: Metrik-Quelle auf eine getrackte, geprüfte Datei legen,
-  danach die Logs aus dem Baum nehmen und `docs-metrics` grün halten.
 - [ ] **`MILESTONES.md` bleibt eine zweite Chronik.** Der Changelog ist
   kanonisch; das Tiefenarchiv ist eingefroren und verlinkt, aber nicht migriert.
   Eine Migration berührt historische Abschnitte und Prüfsummen — eigener
   Auftrag, nicht nebenbei.
-- [ ] **Historische Audits markieren.** `docs/audits/**` ist Beleg mit Datum,
-  keine Pflichtwahrheit; einzelne Dateien beschreiben gelöschte Pfade (etwa
-  `docs/audits/weights/04-typography-ui.md` zu `theme.css` und `index.html`,
-  `docs/audits/testkette/ci-blocker.md` zu einer gestrichenen CI). Abnahme:
-  Kopfzeile „historisch, Stand <Datum>“ je Datei oder Überführung nach
-  `docs/audits/status/`. Revier: Audit-Schnitt, nicht der Doku-Kanon.
+- [ ] **Testzahlen jenseits des Kanons.** Der Kommentar in
+  `factory/test/suites.mjs` nennt weiter die alte native Summe aus der Zeit vor
+  `0.0.13`; das Gate fährt heute 548 Prüfungen. Revier: Testkette, nicht der
+  Doku-Kanon — hier nur notiert, damit die Zahl nicht wieder zwei Wahrheiten
+  bekommt.
 
 ## Arbeitsregeln für diesen Stand
 

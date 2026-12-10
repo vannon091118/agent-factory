@@ -47,8 +47,8 @@ keine Etappen-Abnahme verlangt einen Containerlauf.
 
 Gemessen, nicht behauptet:
 
-- `npm test` — Exit 0, 548 von 548 Prüfungen grün, `time=31.6s`. Das schnelle
-  Gate steht.
+- `npm test` — Exit 0, 548 von 548 Prüfungen grün. Das schnelle Gate steht;
+  Messtand, Quelle und Wandzeit stehen im Messblock und in der CSV, nicht hier.
 - `npm run test:docs` — Exit 0 (142 Module, 26 UI-Module, 8 Einstiege, 57
   Anker, Doku-Kanon grün). E0 ist damit abgenommen.
 - `npm run test:deep` — Exit 1: 2053 erwartet, 1971 grün, 20 rot, 62 nicht
@@ -124,6 +124,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.13c` | Zahlen | Testzahlen aus einem echten Lauf vom 10.12.2026 (548 im Gate), getrackte Quelle unter `docs/metrics/`, Rotation ehrlich bei Fall 2 blockiert |
 | `0.0.13b` | Doku-Schnitt | Eine Wahrheit je Thema: Exit-Codes vollständig, gelöschte Module aus der Prosa, falsche npm-Skripte und Dateien korrigiert, `todo.md` nur mit Belegen, Lockfile auf `0.0.13` |
 | `0.0.13` | Integration Phase 1 | Battle-Route und Stage-Zustand, Forum-Chronik (ein Schreiber, `event_seq`/`fact_key` unique), eine Cast-Quelle mit abgeleitetem Alias, Optik-Phase 1, 24 Exporte Deadcode entfernt, ein Browser-Helfer mit Zielbeweis; Zaehlwerke am Integrationsstand gemessen (141 Module, 2081 Checks); Zeitgrenze auf 240 s |
 | `0.0.12g` | Forum-Chronik | Ereignis zu Post in der Stimme der Figur; ein Schreiber in `lib/forum/scribe.mjs`, Bauformen in `lib/forum/voice.mjs`; Handler-Liste je Ereignistyp in der Outbox; `progression.level_up` als echter Schreiber; `GET /api/forum`; Suite `forum` 13/13 |
@@ -139,7 +140,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12g`, `0.0.13`, `0.0.13b`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12g`, `0.0.13`, `0.0.13b`, `0.0.13c`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt
