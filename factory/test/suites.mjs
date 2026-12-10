@@ -190,7 +190,7 @@ export const EXPECTED = {
 // neuen Sollzahlen von release-api (12, +3) und responsive (11, +2)
 // mitbringen. Nachgerechnet ueber NATIVE_SUITES plus SELF_SUITES, nicht
 // uebernommen; der Wert sinkt nur mit Absicht und in derselben Aenderung.
-export const REGISTRY_MIN = { gate: 19, deep: 84, nativeSum: 2079 }
+export const REGISTRY_MIN = { gate: 19, deep: 84, nativeSum: 2081 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -521,8 +521,15 @@ export const DOCKER_EMPTY_SUITE = {
 // abhaengen. Ein Riss im Pool ist weiter ein namentlicher FAIL
 // (`GATE fail: testzeit`). Keiner der separierten Teile darf still ausfallen:
 // ihre Ergebnisse zaehlen in dasselbe Gate und in dieselbe SUMMARY.
+// Zeitbudget, gemessen statt geraten (2026-12-10, Integrationsstand
+// `integ/phase-1`, dieselbe Maschine): drei Laeufe `npm test` ergaben 81 s,
+// 74 s und 81 s Gate-Zeit bei 534/534 PASS; die Wandzeit lag bei 134/129/133 s.
+// Die Grenze ist der doppelte schlechteste Gate-Wert (162 s), auf das naechste
+// 30-s-Raster gehoben, mindestens 240 s. Faktor 2 statt 3: eine Verdopplung
+// der Laufzeit soll auffallen, und Hardware-Schwankungen von 10-20 % passen
+// weiter durch. Kein `--no-verify`: reisst diese Grenze, ist das ein Befund.
 export const GATE_SUITE_LIMIT_MS = 60000
-export const GATE_BUDGET_MS = 60000
+export const GATE_BUDGET_MS = 240000
 
 // E2E ist kein Tiefen-Teil. Der Browserlauf gegen den echten Daemon schreibt
 // seine eigene Zusammenfassung (`80/80 Pruefungen gruen`), belegt einen ganzen

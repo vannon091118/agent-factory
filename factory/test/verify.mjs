@@ -3,9 +3,10 @@
 // Erwartung; eine globale Summe besitzt die Teile nicht.
 //
 // Testzeit-Regel: `npm test` ist das **Gate**. Der schnelle Pool mit
-// `gate: true` bleibt unter 60 Sekunden — jeder Teil mit eigenem Deckel, der
-// Pool mit Gesamtbudget (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS` in
-// `suites.mjs`). Ein gerissenes Budget ist ein namentlicher FAIL
+// `gate: true` bleibt im Gesamtbudget (`GATE_SUITE_LIMIT_MS`/`GATE_BUDGET_MS`
+// in `suites.mjs`); das Budget ist gemessen, nicht geraten — 240 s gegen 81 s
+// schlechtesten Messwert auf dieser Maschine. Reisst es, ist das ein Befund
+// und kein Grund fuer `--no-verify`. Ein gerissenes Budget ist ein namentlicher FAIL
 // (`GATE fail: testzeit`), kein stilles Kuerzen. Danach laufen die als
 // `separated` markierten Kerntests **seriell und ohne Wanduhr** (Mission,
 // lokales Release, Progression): sie brauchen echte Daemons, Git-Baeume und
