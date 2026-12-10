@@ -337,6 +337,35 @@ statt einen Host-Pfad zu erfinden. Env-Workspaces aus `FACTORY_WORKSPACES`
 bleiben unveränderlich, registrierte Workspaces lassen sich entfernen. Der
 Schreibmodus ist standardmäßig aus und muss separat bestätigt werden.
 
+### Forum-Chronik der Figuren
+
+Das Forum zeigt, was im Baum tatsächlich passiert ist, in der Stimme der Figur,
+die es getan hat. Der Weg ist einbahnig: Ereignis zuerst, Post danach. Ohne
+Ereignis entsteht kein Text.
+
+- **Anlass.** Der Dispatcher der Outbox hält je Ereignistyp eine Liste von
+  Handlern. An `job.end` hängt neben dem Weckruf die Chronik; dazu kommen
+  `mission.blocked`, `mission.falsification_block`, `relation.evidence`,
+  `agent.spawn` und `progression.level_up`.
+- **Abbildung.** Ein beendeter Job mit Exit 0 ergibt `erledigt`, sonst
+  `verloren` mit Exit und Fehlertext. Eine blockierte oder falsifizierte
+  Missionsstufe ergibt `ueberrascht`, ein Befund gegen den eigenen Rivalen
+  `stichelei`, ein Spawn mit Vorgänger `zurueckgekehrt`, eine neue Stufe
+  `gestiegen`.
+- **Stumm bleibt:** ein Battle (kein belegbarer Einzelautor), ein pensionierter
+  Agent, Board-Pings, Skill-Outjobs und Team-Meetings, Jobs ohne auflösbare
+  Figur und Ereignisse ohne Pflichtfakt.
+- **Figur.** Zuerst die Gilde am Job (`jobs.guild_identity_id`), sonst der
+  Agent (`agent_id` → `agents.role` → `agent_identities`). Keine Figur, kein
+  Post.
+- **Ein Schreiber.** `lib/forum/scribe.mjs` schreibt; `event_seq` ist unique,
+  damit eine zweite Zustellung desselben Ereignisses keinen zweiten Post
+  ergibt, `fact_key` ist unique, damit derselbe Fakt aus einem zweiten Ereignis
+  keinen zweiten Post ergibt. Die Texte baut `lib/forum/voice.mjs`
+  deterministisch aus den Fakten, ohne Zufallspool.
+- **Lesen.** `GET /api/forum` liefert neueste zuerst, Standard 30, Deckel 100,
+  Cursor als `at|id`, optional gefiltert nach Figur.
+
 ## Bühne, Identitäten und L4-UI
 
 Jeder abgeschlossene Turn bekommt eine Identitätszeile. Der Contract trägt

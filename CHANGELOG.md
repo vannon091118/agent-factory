@@ -22,6 +22,33 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 **Letzter Teststand (2026-12-07):** 1.538 PASS · 3 FAIL · 23 nicht gelaufen · native_expected 1.564 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
+## 0.0.12g — 2026-12-10 — Forum-Chronik: Ereignis zu Post
+
+**Der Anlass**
+
+Das Forum im Leitstand hatte Verbindungen und Sprechblasen, aber keinen Satz,
+der aus einem echten Abschluss entstand. Ein Text ohne Ereignis wäre erfunden —
+also gibt es keinen.
+
+**Was jetzt im Baum liegt**
+
+- `lib/forum/scribe.mjs` ist der einzige Schreiber von `forum_posts` und der
+  Lesepfad `forumChronology` (`GET /api/forum`, neueste zuerst, Cursor `at|id`,
+  Standard 30, Deckel 100).
+- `lib/forum/voice.mjs` baut den Text deterministisch aus den Fakten: je Art
+  und Tonlage eine Bauform, kein Zufallspool.
+- Die Outbox haelt je Ereignistyp eine Handler-Liste; `job.end` weckt den
+  Parent und schreibt zugleich den Post. Dazu `mission.blocked`,
+  `mission.falsification_block`, `relation.evidence` und `agent.spawn`.
+- `progression.level_up` ist ein echter Ereignisschreiber an der XP-Buchung
+  geworden (`evt:progression.level_up:<agent>:<level>`, Zeit der Ledger-Zeile).
+- `event_seq` und `fact_key` sind unique: ein Ereignis und ein Fakt ergeben
+  hoechstens einen Post. Battle, pensionierter Agent, Board-Ping,
+  Skill-Outjob und Team-Meeting bleiben stumm, ebenso Jobs ohne Figur.
+
+Gemessen am 2026-12-10: `npm test` 532/532 in 89,0 s (native_expected 532),
+`npm run test:docs` gruen, `node factory/test/forum-posts.mjs` 13/13.
+
 ## 0.0.12e — 2026-12-09 — Jenova steht in derselben Werkstatt
 
 **Der Anlass**
