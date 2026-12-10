@@ -544,12 +544,17 @@ ausdrücklich nicht als Fakt geführt:
   Drawers ist mit dem Klassiker entfallen.
 - **Container-Betrieb.** Docker-Fälle laufen nicht: `docker=skip`,
   `empty=skip`, acht Fälle ohne Artefakt.
-- **Release gegen GitHub.** `release 0/20` und `releaseApi 0/18` sind
-  **ausgefallen**, nicht bestanden: `gh` fehlt. Chromium liegt nicht im Repo —
-  es ist nur vorhanden, wo `npm run test:ui:install` gelaufen ist. Auf der
-  Messmaschine lief der Responsive-Test deshalb; in einem nackten Checkout
-  fällt er als Umgebungslücke aus. Ein bestandener Release-API-Lauf ist
-  trotzdem nicht belegt.
+- **Release gegen GitHub.** Auf Basis `cef247d` laufen `release 20/20`,
+  `releaseApi 12/12` und `responsive 11/11` gegen die L4-Bühne; kein Overflow
+  bei 1440, 900 und 390 px, Bühne 746 × 442, Dock 90 px bei 810, Raum-PNG
+  geladen (368 px), Cinzel vorhanden. Die Chromium-Bibliotheken liegen entpackt
+  in `factory/test/.browser-libs` (gitignoriert), `gh` 2.106.1 in
+  `~/.local/bin` — beides von `npm run test:ui:libs` ohne root eingerichtet,
+  nicht im System.
+- **Release gegen GitHub (Wahrheitsgehalt).** Die Release-Teile prüfen die
+  Sperren, den lokalen Push und den PR-Pfad gegen ein temporäres Repo, nicht
+  einen echten PR gegen GitHub: es gibt keinen Push auf ein fremdes Repository
+  und keinen Check-Run.
 - **GitHub-Checks.** Auf dem gemergten Stand existieren keine Check-Runs
   (`total_count = 0`). Ein grüner Haken ist damit nicht belegt.
 

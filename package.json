@@ -47,6 +47,7 @@
     "test:docker": "node factory/test/docker-user-e2e.mjs",
     "test:docker:empty": "node factory/test/docker-empty-workspace-e2e.mjs",
     "test:ui:install": "playwright install chromium",
+    "test:ui:libs": "node factory/tools/browser-libs.mjs",
     "test:routing": "node factory/test/routing-policy.mjs && node factory/test/routing-matrix.mjs && node factory/test/routing-db.mjs && node factory/test/routing-live.mjs",
     "test:fallback": "node factory/test/routing-fallback.mjs",
     "test:keyless": "node factory/test/routing-keyless.mjs",
