@@ -6,7 +6,7 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 154 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 159 Module unter `factory/lib/**` (DFS über alle relativen
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -129,7 +129,7 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 154 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 159 Knoten.
 
 Nach oben geht es ausschließlich zur Laufzeit: **31 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
@@ -184,6 +184,22 @@ ist zeilengleich aus der alten Datei gezogen.
 | `factory/lib/db/ddl/github.mjs` | 64 | GitHub-Verbindung, Repos, Integration-Runs, Branches |
 | `factory/lib/db/ddl/guild.mjs` | 164 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
 
+### Wo die Relation liegt (Schnitt vom 10.12.2026)
+
+`lib/relation.mjs` behält die Lese-Fassade (`relationComboForAgent`,
+`relationSnapshot`) und re-exportiert den Rest aus `lib/relation/*`. Jeder
+Block ist zeilengleich verschoben; die Reihenfolge der Kanten läuft nur nach
+unten (base → focus → evidence → turn).
+
+| Modul | Zeilen | Inhalt |
+|---|---|---|
+| `factory/lib/relation.mjs` | 140 | Fassade: Combo, Snapshot, Re-Exporte |
+| `factory/lib/relation/base.mjs` | 230 | Rollen, Fehlerklassen, Befundklassifikation, Akteure, Erinnerungstext |
+| `factory/lib/relation/focus.mjs` | 165 | Kontextzustand, Fokus, Eskalation, `contextDirective` |
+| `factory/lib/relation/evidence.mjs` | 151 | `agent_relation_stats`, `recordRelationEvidence`, `relationStatsFor` |
+| `factory/lib/relation/rivalry.mjs` | 317 | Rivalität aus gepaarten Telemetrieläufen, Bias-Puffer mit Decay |
+| `factory/lib/relation/turn.mjs` | 76 | `lessonFromContract`, `finalizeTurn` |
+
 ## 3. Wer besitzt welche Wahrheit
 
 | Wahrheit | Datei | Beleg |
@@ -228,7 +244,7 @@ ist zeilengleich aus der alten Datei gezogen.
 | Kind-Pfad/Delegation | `lib/dispatch.mjs` + `lib/self-repair.mjs` | `dispatchJobs` ist der einzige Pfad für Kind-Jobs: `acceptance`, `dedupe_key`, `parent_id`, max. 12 Kinder, atomarer Batch; blockierte Reviews laufen als Reparatur über denselben Pfad; `enqueueBatch` weist direkte `parentId`-Inserts ab; `test:jobContract` 22/22 |
 | Skill-Telemetrie | `lib/skill-telemetry.mjs` | bewertet terminale Jobs, aggregiert Skill-Qualität und verfolgt bewährte Kombinationen; ändert weder XP-Ledger noch Skill-Bestand |
 | Gilde (adaptiv) | `factory/lib/guild.mjs` | 30 Sitze als Startgröße (hart gedeckelt bei 100), bis zu 12 Personen je Room, Persona-Bindung je Job (`jobs.guild_identity_id`); Rangfolge aus XP, Router-Score, Verläßlichkeit, gemessener Kompetenz, Kosten je Job und bestätigten Fremdbefunden |
-| Relation Combo | `lib/relation.mjs` | belegte Agent-zu-Agent-Erfahrung (`relation_evidence`), Maker/Ticker/Marker, Fokus-Schwelle und Eskalation 0–3; persistenter Kontext je Persona; Rivalität je Rolle aus gepaarten Telemetrieläufen, Bias-Puffer je Rolle/Frage mit Decay, im Battle-Input gelesen; ersetzt keine Skill-Slots und kein XP-Ledger |
+| Relation Combo | `lib/relation.mjs` + `lib/relation/*` | belegte Agent-zu-Agent-Erfahrung (`relation_evidence`), Maker/Ticker/Marker, Fokus-Schwelle und Eskalation 0–3; persistenter Kontext je Persona; Rivalität je Rolle aus gepaarten Telemetrieläufen, Bias-Puffer je Rolle/Frage mit Decay, im Battle-Input gelesen; ersetzt keine Skill-Slots und kein XP-Ledger |
 | Progression (XP) | `lib/progression.mjs` | `progression_ledger` ist append-only, `source_key` macht den Replay-Sync idempotent. Zwei Zahlen mit zwei Rechenwegen: `swarm.totalXp` summiert **alle** Ledger-Zeilen (`:400`), `xp` je Agent summiert nur dessen Zeilen plus die rollenweiten Buchungen ohne `agent_id` (`:382–386`). Mehrere Agenten einer Rolle zählen die gemeinsamen Rollenbuchungen je Spalte mit, die Agentensumme ist also **keine** Partition von `swarm.totalXp`; maßgeblich ist die Ledger-Summe. `test:progression` prüft die API gegen die SQL-Summe des Ledgers |
 | UI-Zustand | `factory/ui/store.js` | Ein Store, eine Wahrheit; die Projektion (`l4-projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab. Die Shell `factory/web/App.jsx` kennt keine Panels, nur Registry-Bereiche (`factory/web/ui/registry.js`, `panels.jsx`); die Bühne (`factory/web/ui/stage/`) zeichnet PNG-Raum, Requisiten und Figuren |
 
