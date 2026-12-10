@@ -137,6 +137,9 @@ export const EXPECTED = {
   runSummary: 13,
   // RPM-Fenster gegen injizierte Zeit: Freigabe, Wartezeit, Deckel, 20 Laeufe.
   rpmClock: 21,
+  // Der Waechter, der einen fremden Daemon erkennt, prueft sich selbst: Port
+  // frei, Port belegt, eigener Daemon, fremder Daemon, kein Daemon.
+  daemonIdentity: 6,
   // Tail gegen Median ueber 40 gebuchte Zeilen durch den echten Pfad: CVaR
   // deutlich unter dem Median, Wilson unter der rohen Quote, Tail gemischt.
   analyticsTail: 10,
@@ -311,9 +314,11 @@ export const EXPECTED = {
 // `releaseApi`, `releaseLock` und `poolUi` laufen mit eingerichteter Umgebung
 // (Chromium und `gh` im Nutzerbereich, kein root) echt; die Sollzahlen 12, 11,
 // 10 und 3 standen schon in `EXPECTED`. Kein Sollwert aendert sich, deshalb
-// bleibt `REGISTRY_MIN` stehen. Die Port-/PID-Sonde fuer feste Testports steht
-// in `lib/daemon-identity.mjs` und ist kein eigener Testfall.
-export const REGISTRY_MIN = { gate: 33, deep: 86, nativeSum: 2398 }
+// bleibt `REGISTRY_MIN` stehen.
+// 10.12.2026, der Waechter prueft sich selbst: `daemonIdentity` (6) ist die
+// 34. Gate-Suite. Gate 33 -> 34, nativeSum 2398 -> 2404. `deep` bleibt 86: eine
+// Gate-Suite ist kein eigener Tiefen-Teil, sie laeuft dort mit.
+export const REGISTRY_MIN = { gate: 34, deep: 86, nativeSum: 2404 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -453,6 +458,10 @@ export const NATIVE_SUITES = [
   { key: 'runSummary', script: 'run-summary.mjs', expected: EXPECTED.runSummary, timeoutMs: 60000, estMs: 60, gate: true },
   // RPM-Fenster gegen injizierte Zeit statt gegen die Uhr des Hosts.
   { key: 'rpmClock', script: 'rpm-clock.mjs', expected: EXPECTED.rpmClock, timeoutMs: 60000, estMs: 60, gate: true },
+  // Der Waechter fuer feste Testports (`lib/daemon-identity.mjs`) muss selbst
+  // beweisbar sein: ohne diese sechs Pruefungen ist "fremder Daemon erkannt"
+  // eine Behauptung. Kein Daemon, kein Netz; zwei lokale HTTP-Server.
+  { key: 'daemonIdentity', script: 'daemon-identity.mjs', expected: EXPECTED.daemonIdentity, timeoutMs: 60000, estMs: 80, gate: true },
   // Kontextguete Gamma: Abschnitte, Position, Formatflags, Spalten, Ablage.
   { key: 'contextGamma', script: 'context-gamma.mjs', expected: EXPECTED.contextGamma, timeoutMs: 60000, estMs: 250, gate: true },
   // P7: Autonomie in drei Stufen. Default 1 = manuell; Stufe 2 startet den
