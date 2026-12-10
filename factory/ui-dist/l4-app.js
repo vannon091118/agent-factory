@@ -16886,7 +16886,7 @@ function _i(e) {
 function vi(e, t, n, r) {
 	let i = String(e.role || ""), a = pt(i), o = di(r, i, e.name), s = pi(t, n), c = s ? di(r, s.role, s.name) : null, l = s?.role || (e.to && e.to !== i ? e.to : ""), u = l ? di(r, l)?.name || pt(l).name || l : "", d = o?.name || a.name || e.name || "Bühne";
 	return {
-		id: e.key + ":" + n,
+		id: "line:" + $r(i + "|" + e.text),
 		at: e.at,
 		role: i,
 		speaker: d,

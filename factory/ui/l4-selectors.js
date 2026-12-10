@@ -201,7 +201,10 @@ function turnFor(line, group, index, guild) {
     : ''
   const speaker = member?.name || cast.name || line.name || 'Bühne'
   return {
-    id: line.key + ':' + index,
+    // Der Schluessel haengt an Sprecher und Satz, nicht an der Quelle. Board
+    // und Board-Event tragen denselben Satz; mit der Event-Id wuerde er
+    // zweimal in die Schlange gehen und doppelt sprechen.
+    id: 'line:' + hashOf(role + '|' + line.text),
     at: line.at,
     role,
     speaker,

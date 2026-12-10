@@ -155,6 +155,23 @@ ok('dialog.event_text_used',
   eventTurns.length === 1 && eventTurns[0].text === 'Antwort aus dem Ereignis.' && eventTurns[0].role === 'crosscheck',
   eventTurns[0]?.text)
 
+// Derselbe Satz kommt einmal aus dem Board und einmal aus dem Event. Der
+// Schluessel darf nicht an der Quelle haengen, sonst spricht die Buehne ihn
+// zweimal: erst als Event-Turn, dann als Board-Turn.
+const sameLine = 'Ein Satz aus zwei Quellen.'
+const fromBoardOnly = deriveDialogues({
+  board: { threads: [{ id: 't-8', role: 'crosscheck', comments: [{ author: 'editor', body: sameLine, at: '2026-12-10T11:59:00.000Z' }] }] },
+  now,
+})
+const fromEventOnly = deriveDialogues({
+  board: { threads: [] },
+  recentEvents: [{ id: 77, t: '2026-12-10T11:59:00.000Z', type: 'board.comment', data: { role: 'editor', body: sameLine } }],
+  now,
+})
+ok('dialog.id_independent_of_source',
+  fromBoardOnly.length === 1 && fromEventOnly.length === 1 && fromBoardOnly[0].id === fromEventOnly[0].id,
+  `${fromBoardOnly[0]?.id} == ${fromEventOnly[0]?.id}`)
+
 const idle = deriveDialogues({ board: { threads: [] }, recentEvents: [], idleDialog: { speaker: 'Vannon', text: 'Ein ruhiger Satz.' }, now })
 ok('dialog.idle_sentence_preserved',
   idle.length === 1 && idle[0].text === 'Ein ruhiger Satz.' && idle[0].speaker === 'Vannon',

@@ -165,7 +165,7 @@ export const EXPECTED = {
   l4Selectors: 12,
   // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
   // Board-/Event-Zeilen, Deckel, TTL und zwei Namensebenen. Kein Browser.
-  stageDialog: 30,
+  stageDialog: 31,
   // 08.12.2026: ersetzt die ID-Pruefungen des entfernten Klassikers. Prueft
   // Einstieg, PNG-Manifest, Registry-Vertrag und Shell ohne Panel-Kenntnis.
   uiModules: 35,
@@ -211,7 +211,7 @@ export const EXPECTED = {
 // Checks. Die Forum-Chronik aus dem Leitstand ist die 20. Gate-Suite, und die
 // P9-Persona-Pruefungen heben die Summe. Beides nachgerechnet ueber EXPECTED
 // ohne docker und empty, nicht uebernommen.
-export const REGISTRY_MIN = { gate: 21, deep: 84, nativeSum: 2156 }
+export const REGISTRY_MIN = { gate: 21, deep: 84, nativeSum: 2157 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
