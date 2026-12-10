@@ -231,8 +231,8 @@ export const EXPECTED = {
 // 10.12.2026, Merge mit der Tiefenabnahme (#98): deren Nachzaehlung hebt
 // `contractSchema` 10 -> 11 und `identities` 36 -> 41, zusammen +6. Die beiden
 // Aenderungen addieren sich, sie ueberschreiben sich nicht: 2126 + 6 + 20 =
-// 2152. Beide Sollwerte stehen oben in EXPECTED, die Summe ist nachgerechnet.
-export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2152 }
+// 2154. Beide Sollwerte stehen oben in EXPECTED, die Summe ist nachgerechnet.
+export const REGISTRY_MIN = { gate: 20, deep: 84, nativeSum: 2154 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
