@@ -599,8 +599,8 @@ console.log(`SUMMARY  native_expected=${nativeExpected} PASS=${counts.pass} FAIL
 // Registry-Waechter: Eine Suite darf nicht dadurch verschwinden, dass sie aus
 // `suites.mjs` entfernt wird. PR #60 hat 21 Tiefen-Suiten gestrichen und blieb
 // gruen, weil das Gate nur `gate: true`-Teile faehrt. Der Sollwert ist der
-// gemessene Ist-Stand (07.12.2026: 80 native Suiten, davon 13 mit `gate: true`,
-// 67 Tiefen-Suiten + 9 Rotationsfaelle + 1), keine Schaetzung. Er sinkt nur mit
+// gemessene Ist-Stand (10.12.2026: 95 native Suiten, davon 22 mit `gate: true`,
+// 73 Nicht-Gate-Teile + 9 Rotationsfaelle + 1), keine Schaetzung. Er sinkt nur mit
 // Absicht und dann in derselben Aenderung wie diese Zahl.
 const REGISTRY_FLOOR = REGISTRY_MIN
 // Eine Suite kann auch bestehen bleiben und nur weniger pruefen (`reasoning: 12`

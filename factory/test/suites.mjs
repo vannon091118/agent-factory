@@ -16,7 +16,10 @@ export const EXPECTED = {
   domain: 14,
   release: 20,
   releaseApi: 9,
-  responsive: 9,
+  // 2026-12-10 von 9 auf 8: die Suite schreibt acht `ok()`-Zeilen (drei
+  // Desktop, zwei 900 px, zwei 390 px, Fonts). Die 9 stammte aus der entfernten
+  // Klassiker-Fassung und wurde beim Umbau nicht nachgezogen.
+  responsive: 8,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
@@ -37,6 +40,9 @@ export const EXPECTED = {
   routeProvenance: 8,
   releaseLock: 10,
   auth: 18,
+  // Leserecht als Standard: jede der 44 GET-Routen ohne Token zu, mit Token
+  // auf; dazu Health/OAuth als benannte Ausnahmen und die Wand vor dem Routing.
+  authReadDefault: 9,
   routingMetrics: 12,
   rpmWindow: 12,
   missionMarkers: 16,
@@ -85,6 +91,9 @@ export const EXPECTED = {
   contractPlan: 36,
   weightsDecay: 16,
   pathsGuard: 17,
+  // safeEnv ist eine Whitelist: exakte Namensliste, kein DATABASE_URL, kein
+  // FACTORY_*, kein Proxy, und der echte Kindprozess erbt nichts davon.
+  safeEnv: 11,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -171,10 +180,16 @@ export const EXPECTED = {
 // `performance` nicht mehr die geloeschten Browser-Module, sondern `l4-scene`,
 // `l4-projection` und `l4-performance` pruefen (40 -> 13, 13 -> 10, 17 -> 9).
 // `scene` ist als eigene Suite entfallen; ihre Szenenpruefungen stehen in `graph`.
-  // 09.12.2026: 19 Gate-Suiten, 84 Tiefen-Teile, 2087 native Checks (ohne Docker
+  // 10.12.2026: 22 Gate-Suiten, 83 Tiefen-Teile, 2106 native Checks (ohne Docker
   // und Leer-Katalog). Der Sollwert ist der gemessene Ist-Stand, keine Schaetzung.
-  // Der Agnes-Flash-Test ist die 19. Gate-Suite; seine 14 Checks plus der
-  // F3-Scope-Check im Intake heben den vorherigen Sollwert 2072 auf 2087.
+  // Drei Suiten sind neu im Gate (`promptPlan`, `authReadDefault`, `safeEnv`);
+  // sie standen im Baum, aber in keiner Registry, und `promptPlan` trug deshalb
+  // einen Hash, der nie zum 39-Rollen-Stand passte. `responsive` faellt von 9
+  // auf 8: der alte Sollwert stammte aus der entfernten Klassiker-Fassung.
+  // `deep` sinkt von 84 auf 83, weil `verify.mjs` die NICHT-Gate-Teile zaehlt:
+  // drei Suiten wechseln ins Gate, zwei kommen neu dazu — 74 - 3 + 2 = 73,
+  // plus neun Rotationsfaelle plus eins = 83. Kein Teil ist verschwunden; die
+  // Tiefenabnahme faehrt die Gate-Teile weiter mit.
   // B3: fuenf Eskalationspruefungen in `mission` (Job-Idempotenz, leerer
   // Auftrag, leerer Bestand, einziger INSERT, kein Altname). B2: drei
   // Crash-/Dedupe-Pruefungen in `events` (Restart, zweiter Lauf, Replay). B4:
@@ -186,7 +201,7 @@ export const EXPECTED = {
 // `ui/panels.js`, die es nicht mehr gibt. Sie starben am Import, bevor eine
 // Assertion lief; 25 Checks (18 + 7) waren eine Sollzahl fuer Leichen. Die
 // Abdeckung der React-Panels liegt bei `routing-metrics` und `ui-modules`.
-export const REGISTRY_MIN = { gate: 19, deep: 84, nativeSum: 2087 }
+export const REGISTRY_MIN = { gate: 22, deep: 83, nativeSum: 2106 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -243,6 +258,9 @@ export const NATIVE_SUITES = [
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
   { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, estMs: 200, gate: true },
+  // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
+  // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
+  { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },
   // Workspace-Registry: Env/Registry, Duplikate, Symlinks, Browse-Autorisierung.
   { key: 'workspaceRegistry', script: 'workspace-registry.mjs', expected: EXPECTED.workspaceRegistry, timeoutMs: 60000, estMs: 500 },
   // 1b. Atomare Patch-Engine: Plan, Apply, Rollback, Pfadgrenzen.
@@ -384,6 +402,11 @@ export const NATIVE_SUITES = [
   { key: 'releaseLock', script: 'release-lock.mjs', expected: EXPECTED.releaseLock, timeoutMs: 240000, estMs: 10670 },
   // 3m. Auth-Pflicht: exponierte Bindung ohne Token startet nicht.
   { key: 'auth', script: 'auth-routes.mjs', expected: EXPECTED.auth, timeoutMs: 180000, estMs: 6031 },
+  // 3m2. Leserecht als Standard. Die Suite stand seit dem Umbau im Baum, aber
+  // in keiner Registry: sie lief weder im Gate noch im Tiefenlauf. Sie startet
+  // einen eigenen Daemon auf freiem Port, braucht keinen Provider und keinen
+  // Key und haelt damit die Umkehrung der zwoelf offenen GET-Routen fest.
+  { key: 'authReadDefault', script: 'auth-read-default.mjs', expected: EXPECTED.authReadDefault, timeoutMs: 120000, estMs: 3000, gate: true },
   // 3n. Kennzahlen in /api/routing.
   { key: 'routingMetrics', script: 'routing-metrics.mjs', expected: EXPECTED.routingMetrics, timeoutMs: 180000, estMs: 8560 },
   // 3o. RPM-Fenster: die Wartezeit kommt aus dem gleitenden Fenster.
@@ -460,7 +483,10 @@ export const NATIVE_SUITES = [
   //     Modularisierungs-Fix inklusive echtem createStore()-Boot).
   { key: 'uiModules', script: 'ui-modules.mjs', expected: EXPECTED.uiModules, timeoutMs: 60000, estMs: 120 },
   // Plan-Karten: Scope, Abnahme und Resume-Prompt vor dem Bericht.
-  { key: 'promptPlan', script: 'prompt-plan.mjs', expected: EXPECTED.promptPlan, timeoutMs: 60000, estMs: 51 },
+  // Prompt-Plan: Byte-Gleichheit ohne Budget, P3 faellt zuerst, P0 nie. Seit
+  // 2026-12-10 Gate-Teil; vorher lief die Suite nur im Tiefenlauf und trug
+  // deshalb einen Baseline-Hash, der schon vor dem Merge nicht stimmte.
+  { key: 'promptPlan', script: 'prompt-plan.mjs', expected: EXPECTED.promptPlan, timeoutMs: 60000, estMs: 51, gate: true },
   // S1: eine Rangfolge, Pins, Gewicht und Ausschlussgruende.
   { key: 'routingPolicy', script: 'routing-policy.mjs', expected: EXPECTED.routingPolicy, timeoutMs: 60000, estMs: 29 },
   // Matrix: derselbe Fall durch alle Schichten (Policy, DB, Router).
