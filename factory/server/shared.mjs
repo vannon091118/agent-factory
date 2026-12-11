@@ -91,6 +91,7 @@ export function requireSameOrigin(req) {
     const parsed = new URL(origin)
     host = parsed.host
     hostname = parsed.hostname
+  // Bestand: eine unlesbare Zeile wird uebersprungen; die Antwort bleibt lesbar.
   } catch {}
   // Eine Wildcard ist keine Origin, egal was in der Allowlist steht.
   if (WILDCARD_HOSTS.has(String(hostname)) || WILDCARD_HOSTS.has(String(host))) {

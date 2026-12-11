@@ -105,6 +105,7 @@ export function treeState(jobId, stage = null, root = null) {
     if (supersededBranch(r)) return false
     if (r.state !== 'complete' || (r.exit !== null && Number(r.exit) !== 0)) return false
     let contract = null
+    // Bestand: ein kaputter Contract faellt auf null; das Gate wertet ihn danach als fehlend.
     try { contract = JSON.parse(r.contract || 'null') } catch {}
     if (!contract || !['complete', 'complete_with_warnings'].includes(contract.status)) return true
     if (contract.role !== r.role) return true
@@ -130,6 +131,7 @@ export function treeState(jobId, stage = null, root = null) {
 
 export function stageGate(job, stage, root = null) {
   let contract = null
+  // Bestand: ein kaputter Contract faellt auf null; das Gate wertet ihn danach als fehlend.
   try { contract = JSON.parse(job.contract || 'null') } catch {}
   if (!contract) return 'Contract fehlt'
   if (!['complete', 'complete_with_warnings'].includes(contract.status)) return `Contract-Status ${contract.status} ist keine Abnahme`

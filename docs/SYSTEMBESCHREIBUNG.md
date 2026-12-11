@@ -525,7 +525,17 @@ Probe ist `gh --version`; zweiter Lauf geht nicht ins Netz). Ohne `gh` kommt
 `release.branch_binding` nie an seine Prüfung: die Suite scheitert vorher am
 fehlenden Werkzeug, und das Ergebnis sieht wie eine Umgebungslücke aus, obwohl
 eine Prüfung fehlt. Das Schreiben von `fonts.conf` passiert nur in der
-Einrichtung; der Testpfad liest und schreibt nie.
+Einrichtung; der Testpfad liest und schreibt nie. Fehlt `apt-get` oder
+`dpkg-deb`, bleibt `npx playwright install --with-deps chromium` der Ausweg —
+der braucht root.
+
+**Ein fehlender Browser ist rot, kein Skip.** `skipVerdict` in
+`factory/test/runner-gate.mjs` gibt `chromium` kein Skip-Recht: fehlt das
+Binary, wird die UI-Suite als Fehler mit Namen gewertet. `browser.mjs` beendet
+sich bei fehlenden Systembibliotheken ebenfalls mit Exit 1 und `FAIL`.
+`npm run test:deep` muss `skip=0` und `run=complete` melden; die vier früheren
+Skips (`responsive`, `releaseLock`, `poolUi`, `releaseApi`) sind geschlossen,
+`releaseLock` hatte nie einen Browser und trug nur die falsche Registrierung.
 Provider-Keys gehören in lokale Konfiguration oder Secret-Dateien, nicht in
 Git.
 
@@ -577,17 +587,24 @@ Messung, und findet deshalb nicht statt.
 
 **Risiko** (`factory/lib/analytics/risk.mjs`). Zwei Kennzahlen, zwei Fragen:
 CVaR zum Niveau 0.10 über `quality_score` je Agent (wie schlecht sind die
-schlechtesten zehn Prozent?) und Wilson-Untergrenze mit z = 1.96 aus
+schlechtesten zehn Prozent?) und Wilson-Untergrenze mit z = 1,96 aus
 `completed`/`failed` (welche Quote ist bei dieser Stichprobe noch plausibel?).
+1,96 ist die 97,5-%-einseitige Schranke; 95 % einseitig wären 1,645. Der
+konservative Wert bleibt, die Beschriftung war falsch.
 Unter `CVAR_MIN_SAMPLES = 36` Messläufen liefert CVaR `null` plus Grund statt
-einer Zahl. Die 36 sind gemessen, nicht gerundet: `factory/tools/cvar-sample-size.mjs`
-bucht 40 gemischte Läufe durch den echten Pfad und misst je n, wie weit sich der
-Tail beim nächsten Lauf bewegt; stabil wird er ab n = 36 bei einer Schwelle von
-`CVAR_STABILITY_EPSILON = 0.01`. Die Tabelle mit dem erzeugenden Lauf steht in
-[`docs/audits/analytics/cvar-stichprobe.md`](audits/analytics/cvar-stichprobe.md).
-Die früheren 20 waren eine Setzung und für diese Mischung zu klein. Beide Werte
-stehen als `risk` in Rangliste und Snapshot; die gewichtete Summe in
-`guild/ranking.mjs` liest sie nicht und bleibt unverändert.
+einer Zahl. Die 36 sind eine Empfehlung für die Verwendung, nicht die Bedingung
+der Messung: `cvarStability` rechnet mit einem eigenen Mindest-n
+(`CVAR_STABILITY_MIN_SAMPLES = 1`) und meldet `stableFrom` als Ergebnis.
+`factory/tools/cvar-sample-size.mjs` bucht 40 gemischte Läufe durch den echten
+Pfad und misst je n, wie weit sich der Tail beim nächsten Lauf bewegt; der Lauf
+vom 11.12.2026 wird ab n = 37 stabil, bei `CVAR_STABILITY_EPSILON = 0.01`.
+Die frühere Aussage „stabil ab 36“ war zirkulär: die Reihe begann erst bei 36
+und konnte deshalb nur 36 bestätigen. Die Tabelle mit dem erzeugenden Lauf steht
+in [`docs/audits/analytics/cvar-stichprobe.md`](audits/analytics/cvar-stichprobe.md);
+die Empfehlung 36 liegt damit einen Lauf unter der Messung und bleibt als
+Empfehlung stehen. Die früheren 20 waren eine Setzung. Beide Werte stehen als
+`risk` in Rangliste und Snapshot; die gewichtete Summe in `guild/ranking.mjs`
+liest sie nicht und bleibt unverändert.
 
 **Risiko in der Oberfläche.** Wo eine Persona mit Rang und Score steht (Teamliste
 im Gilden-Panel, `factory/web/TeamGrowth.jsx`), steht eine Zeile darunter:
@@ -781,6 +798,7 @@ npm run test:release                  # Release-Gate mit temporärem Git-Repo
 npm run test:release:api              # Daemon und Chromium
 npm run test:ui:responsive            # responsive UI-Prüfung
 npm run test:ui:libs                  # Browser-Bibliotheken und gh ohne root bereitstellen
+npm run test:e2e:live                 # echter Job gegen den echten Provider (eigene Abnahme)
 npm run test:docker                   # rotierender Docker-Fall
 npm run test:docker:all               # alle Docker-Fälle
 npm run pipeline:docker               # Container bauen, starten, Pipeline fahren
@@ -804,6 +822,12 @@ Tiefen-Teile (`prompt-plan`, `responsive`, `hooks`, `auth`, Registry, Rotation
 und die Selbsttests). Die als `separated` markierten Kerntests stecken dort bereits
 im Pool; der 60-Sekunden-Deckel des Alltagsgates gilt nicht. Browser-E2E läuft
 nur mit `--e2e` mit (`npm run test:deep:e2e`), Docker nie.
+
+Der echte Provider-Lauf ist eine eigene Abnahme: `npm run test:e2e:live` startet
+einen echten Daemon, seeded den Modell-Pool und fährt einen echten Job gegen den
+Provider (Secrets `Nvidia`/`Agnes`, Netz nötig). Der Lauf schreibt seinen Beleg
+mit maskierten Key-Referenzen nach `docs/evidence/e2e-live/`. Ein fehlender
+Key oder ein HTTP 401 ist rot, kein Skip.
 
 Das Tiefen-Gate ist die **Abnahme für einen Release**, nicht der Befehl für
 jeden Zwischenstand: Es dauert länger, braucht Chromium für die UI-Teile und

@@ -3,7 +3,7 @@
 // - CVaR zum Niveau 0.10 ueber `agent_work_telemetry.quality_score` je Agent:
 //   "Wie schlecht sind die schlechtesten zehn Prozent?" Der Mittelwert einer
 //   Verteilung ist dafuer blind.
-// - Wilson-Untergrenze (z = 1.96) aus `completed`/`failed`: "Welche
+// - Wilson-Untergrenze (z = 1.96, 97,5 % einseitig) aus `completed`/`failed`: "Welche
 //   Erfolgsquote ist bei dieser Stichprobe noch plausibel?" Eine Quote von
 //   8/10 ist keine 80-%-Aussage.
 //
@@ -17,19 +17,25 @@ import { all } from '../db.mjs'
 export const CVAR_ALPHA = 0.10
 
 /**
- * Mindeststichprobe fuer CVaR. Der Wert kommt aus einer Messung, nicht aus
- * einem Gefuehl: `factory/tools/cvar-sample-size.mjs` bucht eine gemischte
- * Reihe durch den echten Pfad und misst, ab welchem n der Tail sich um weniger
- * als `CVAR_STABILITY_EPSILON` bewegt. Ergebnis 36 bei 40 Zeilen (Tabelle in
- * `docs/audits/analytics/cvar-stichprobe.md`). Die frueheren 20 waren eine
- * Setzung und fuer diese Mischung zu klein: der Tail besteht bei 10 % aus vier
- * Zeilen, und ein einzelner schlechter Lauf verschiebt ihn um mehr als einen
- * Prozentpunkt. Aendert sich die Mischung, laeuft das Werkzeug neu und diese
- * Zahl folgt ihm; sie ist eine Messung mit Datum, keine Wahrheit.
+ * Empfehlung fuer die Mindeststichprobe, ab der CVaR angezeigt wird. Das ist
+ * NICHT die Bedingung der Messung, die die Zahl begruendet: `cvarStability`
+ * rechnet mit `CVAR_STABILITY_MIN_SAMPLES` und meldet `stableFrom` als
+ * Ergebnis. Der Lauf vom 11.12.2026 bucht 40 gemischte Zeilen durch den echten
+ * Pfad (`factory/tools/cvar-sample-size.mjs`, Tabelle in
+ * `docs/audits/analytics/cvar-stichprobe.md`) und misst stabil ab n=37 bei
+ * `CVAR_STABILITY_EPSILON = 0.01`. Die frueheren 36 stammten aus einem
+ * zirkulaeren Lauf: er begann erst bei 36 und konnte deshalb nur 36
+ * bestaetigen. 36 bleibt als Empfehlung stehen und liegt damit einen Lauf
+ * unter der Messung. Aendert sich die Mischung, laeuft das Werkzeug neu.
+ *
+ * ENTSCHEIDUNG OFFEN: Code sagt 36, der Lauf vom 11.12.2026 sagt 37
+ * (`docs/audits/analytics/cvar-stichprobe.md`, Abschnitt "Kennzahlen des
+ * Laufs"). 36 oder 37 entscheidet der Eigentuemer; bis dahin bleibt 36 stehen,
+ * damit die Anzeige nicht ohne Beschluss umspringt.
  */
 export const CVAR_MIN_SAMPLES = 36
 
-/** z der Wilson-Untergrenze (95 % einseitig). */
+/** z der Wilson-Untergrenze (97,5 % einseitig). 1,96, nicht 1,645: konservativ. */
 export const WILSON_Z = 1.96
 
 /**
@@ -90,19 +96,29 @@ export function wilsonLower(completed, failed, { z = WILSON_Z } = {}) {
 }
 
 /**
- * Tail-Streuung ueber die wachsende Stichprobe: fuer jedes n der CVaR der
- * ersten n Zeilen und die Aenderung zum vorherigen n. `stableFrom` ist das
- * kleinste n, ab dem jede weitere Aenderung unter `epsilon` bleibt; null,
- * solange die Reihe bis zum Ende schwankt.
+ * Eigenes Mindest-n der Stabilitaetsmessung. Bewusst 1 und nicht
+ * `CVAR_MIN_SAMPLES`: eine Messung, die erst ab der Schwelle anfaengt, kann nur
+ * die Schwelle bestaetigen. `CVAR_MIN_SAMPLES` ist die Empfehlung fuer die
+ * Verwendung der Zahl, nicht die Bedingung, die sie begruendet.
  */
-export function cvarStability(scores, { epsilon = CVAR_STABILITY_EPSILON, minSamples = CVAR_MIN_SAMPLES } = {}) {
+export const CVAR_STABILITY_MIN_SAMPLES = 1
+
+/**
+ * Tail-Streuung ueber die wachsende Stichprobe: fuer jedes n der CVaR der
+ * ersten n Zeilen und die Aenderung zum vorherigen n. Gemessen wird mit einem
+ * eigenen, kleinen Mindest-n (`CVAR_STABILITY_MIN_SAMPLES`), damit `stableFrom`
+ * ein Ergebnis ist und keine Voraussetzung. `stableFrom` ist das kleinste n,
+ * ab dem jede weitere Aenderung unter `epsilon` bleibt; null, solange die
+ * Reihe bis zum Ende schwankt.
+ */
+export function cvarStability(scores, { epsilon = CVAR_STABILITY_EPSILON, minSamples = CVAR_STABILITY_MIN_SAMPLES } = {}) {
   const list = Array.isArray(scores) ? scores : []
   const limit = Math.max(0, Number(epsilon) || CVAR_STABILITY_EPSILON)
   const rows = []
   let previous = null
   for (let index = 1; index <= list.length; index += 1) {
     const cvar = cvarLowerTail(list.slice(0, index), { minSamples })
-    const delta = previous === null || cvar.value === null || previous === null
+    const delta = previous === null || cvar.value === null
       ? null
       : Math.abs(cvar.value - previous)
     if (cvar.value !== null) previous = cvar.value
@@ -110,9 +126,10 @@ export function cvarStability(scores, { epsilon = CVAR_STABILITY_EPSILON, minSam
   }
   const measured = rows.filter((row) => row.enough)
   let stableFrom = null
-  for (let index = 0; index < measured.length; index += 1) {
-    const rest = measured.slice(index + 1)
-    if (rest.length && rest.every((row) => row.delta !== null && row.delta < limit)) {
+  for (let index = 0; index < measured.length - 1; index += 1) {
+    const rest = measured.slice(index)
+    // Die Aenderung in das n selbst zaehlt: wer bei n springt, ist nicht ab n stabil.
+    if (rest.every((row) => row.delta === null || row.delta < limit)) {
       stableFrom = measured[index].n
       break
     }

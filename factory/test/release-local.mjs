@@ -182,6 +182,7 @@ try {
   // Background-Worker joinen, dann schliessen, dann mit kurzem Nachlauf
   // entfernen; sonst bleibt der Testrest nach einem gruenen Lauf im Baum.
   try { await settleBackground?.() } catch {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { closeDb?.() } catch {}
   for (let i = 0; i < 30; i++) {
     try { await rm(TMP, { recursive: true, force: true }); break } catch { await new Promise((resolve) => setTimeout(resolve, 100)) }

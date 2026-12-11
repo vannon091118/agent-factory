@@ -213,6 +213,7 @@ export function reviewSubmission(jobId) {
 export function releaseRoute(selection) {
   try {
     selection?.release?.()
+  // Aufraeumen: die Freigabe eines Routen-Kandidaten ist best-effort; der Aufruf ist schon entschieden.
   } catch {}
 }
 

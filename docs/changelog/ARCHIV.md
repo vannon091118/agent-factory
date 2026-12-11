@@ -10,7 +10,8 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-10: `0.0.13k` ist hier, weil `0.0.13p` (Fehlerklassen) den
+Stand 2026-12-11: `0.0.13m` ist hier, weil `0.0.13t` den Changelog ueber
+300 Zeilen schob. Stand 2026-12-10: `0.0.13k` ist hier, weil `0.0.13p` (Fehlerklassen) den
 Changelog über 300 Zeilen schob. `0.0.13j` ist hier, weil `0.0.13n` (Merge der
 Basis) den Changelog auf 301 Zeilen schob. `0.0.13e`, `0.0.13d` und `0.0.13c` sind hier archiviert, weil
 `0.0.13h` und `0.0.13i` den Changelog über die 300-Zeilen-Grenze schoben. Vorher, Stand 2026-12-08: `0.0.1` bis `0.0.9`
@@ -39,11 +40,267 @@ Mit der messbaren Qualitaet (`0.0.13g`) ist `0.0.13b` gefolgt.
 Mit der einen Quelle fuer Rollen (`0.0.13k`) ist `0.0.13h` gefolgt.
 Mit dem geprueften Vertrag und dem typisierten Netzfehler (`0.0.13l`) ist
 `0.0.13i` gefolgt.
+Mit den Schlagworten und der unabhaengigen CVaR-Messung (`0.0.13r`) ist
+`0.0.13l` selbst hierher gewandert. Mit Chromium im Testbaum und dem echten
+Live-E2E (`0.0.13t`) ist `0.0.13m` gefolgt.
 Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+Stand 2026-12-11: `0.0.13p` ist hier, weil `0.0.13w` den Changelog
+über 300 Zeilen schob. `0.0.13t` (Rechte) steht hier, weil #129 dieselbe
+Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
+Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
+Archiv); die Fassung im Archiv bleibt.
+
+## 0.0.13t — 2026-12-11 — Rechte sind jetzt eine Grenze, nicht eine Ermahnung (Stand 10.12.)
+
+**Der Preflight wirkte nur im Prompt**
+
+- **Der Rechteblock stand im Prompt und in `mission_rights`, aber kein
+  Werkzeug wurde daran gemessen.** Ein Modell, das seinen Rechteblock
+  ignorierte, schrieb weiter: die Guards prueften Rolle, Pfad, Freigabe — nie
+  die Rechte des Auftrags. Jetzt entscheidet `rechte-preflight`
+  (`lib/hooks.mjs`) je Aufruf anhand der Mission des Jobs: erlaubt, gesperrt,
+  offen und widerrufen sind Deny mit Grund; `write`, `test` und `artifact`
+  brauchen zusaetzlich einen Pfad im erlaubten Bereich.
+- **Der Widerruf war eine Pause.** Neu galt im Prompt die freundlichste Zeile,
+  und ein neuer Preflight (resume, Scope-Revision) gab ein widerrufenes Recht
+  zurueck. Rangfolge und Pfadpruefung stehen jetzt einmal in
+  `lib/mission/tool-rights.mjs`; `revoked` schlaegt `granted`, und
+  `applyPreflight` laesst einen Widerruf stehen. Der Guard liest die Zeilen bei
+  jedem Aufruf — kein Neuaufbau des Laufs noetig.
+- **Altbestand bleibt, ist aber sichtbar.** Ein Job ohne Mission oder eine
+  Mission ohne Rechteblock behaelt das bisherige Verhalten; der Trace schreibt
+  einmal je Auftrag `hook.rights_absent`. Ein Job mit Mission-ID ohne
+  Missionszeile ist eine unklare Bindung und wird verweigert.
+- **Ein Recht hebt keine andere Grenze auf.** Rolle, Pfadgrenze und
+  `edit`-Freigabe kommen zuerst; das Deny nennt deren Grund. Lesen traegt
+  bewusst keinen Pfadbereich: der Lesezaun bleibt `PROTECTED_PATHS`.
+- Nachweis: `factory/test/rights-guard.mjs` (20 Pruefungen, 21 PASS-Zeilen,
+  Exit 0; Tiefenlauf, nicht Gate), `hooks` 71 PASS, `preflight` 42 PASS,
+  `paths-guard`, `edit-approval` 8 PASS, `tool-calls` 39 PASS,
+  `docs-architektur` gruen.
+
+**Drei rote Stellen am Gate, die nicht von dieser Arbeit kamen — aber den
+Push blockierten** (jeweils auf e46106b nachgestellt):
+
+- `promptPlan`: der Sollwert `878dab4b…` stimmte an keiner Stelle der
+  Geschichte. Nachgemessen an 1210358 (dem Commit, der ihn setzte), e33b22a und
+  e46106b: alle drei `3af3cc50…`. Kein Drift, ein falsch eingetragener Wert;
+  neu gemessen, nicht abgesenkt.
+- Registry: `nativeSum` stand auf 2438, die Summe ueber `EXPECTED` ohne
+  `docker`/`empty` war am Integrationsstand 2460. `verify.mjs` verlangt
+  Gleichheit. Jetzt 2481 (2460 + 21 fuer `rightsGuard`).
+- `externalRoles`: neun gruene Pruefungen, dann EPERM im Aufraeumen. Ursache
+  war die eigene offene DB-Verbindung des Tests (`dispatch.mjs` → `db.mjs`),
+  nicht der Daemon; `closeDb()` vor dem Loeschen behebt es. Auf POSIX faellt
+  das nicht auf.
+
+## 0.0.13p — 2026-12-10 — Fehlerklassen: der Verlauf bleibt, der Sitz stimmt
+
+**Zweig `fix/fehlerklassen`** (PR #124), abgezweigt von `main` @ `59917a7`
+(#122); #123 ist als Merge nachgezogen, kein Rebase, kein Force-Push.
+Repariert sind die Funde aus dem Suchlauf „Fehlerklassen von heute“.
+
+- **Sitz statt ID, auch beim Aufrufer.** `TeamGrowth.jsx` reicht `slot` als
+  `seat` durch, `assignPortraits` liest `seat ?? slot`; `portraits` 33 → 36
+  (zwei `team-lead`-Instanzen, gedrehte IDs, Zeilen mit `slot`).
+- **`session-api` 39 bleibt 39.** Der Capability-Refresh am offenen Stub ist
+  strikt 200; der 502-Fall bleibt der eigene Fall nach geschlossenem Stub. Kein
+  Oder mehr, kein echtes Netz (`NVIDIA_BASE_URL` zeigt auf den Stub).
+- **`deleteSession` löscht keine Historie mehr.** `agent_work_telemetry.job_id`
+  und `progression_ledger.ref_id` werden auf NULL gesetzt, die Zeilen bleiben.
+  `job_id` ist in der DDL nullable; `migrate.mjs` baut Bestands-DBs per
+  Tabellen-Rebuild um (ALTER TABLE kann NOT NULL nicht entfernen).
+  `session-lifecycle` 29 → 30.
+- **`agents_delete_skills` löscht nur noch `agent_skills`.** `skill_impulses`
+  bleibt als Lernbeleg stehen.
+- **`rebuildModelScores()` löscht keine `model_scores`-Zeile mehr.** `stale = 1`
+  markiert eine Zeile ohne Ledger-Basis, `writeLedgerScore()` setzt `stale = 0`;
+  `loadScores()` filtert `stale = 0` — dieselbe Rangfolge wie vorher.
+- **Eine Ableitung für die Tiefenmenge.** `metrics/sync.mjs` las 112 (alle
+  Tiefen-Suiten), der Wächter 86 (Nicht-Gate + Rotation + 1). Nach dem Merge
+  von #123 gibt es genau eine Formel: `measureRegistry` in `runner-gate.mjs`,
+  gelesen von Wächter, `registry:record` und `metrics/sync.mjs`.
+- **`noteDropHigh` hat einen Leser.** Gezählt werden die echten verworfenen
+  Hochgewichts-Notizen aus `session.digest` (`droppedHigh`) statt eines
+  Literals `null`; `weights` 41 → 43.
+- **Leere Kommazeile** in `suites.mjs` entfernt; `nativeSum` 2461 → 2464.
+- **`portraits` ist Gate-Teil.** `EXPECTED.portraits = 36` (im Lauf gemessen),
+  38. Gate-Suite, `nativeSum` 2464 → 2500; `npm test` läuft **890/890**. Vorher
+  lief die Suite nur per npm-Skript und war in keinem Lauf.
+- **`skill_impulses` bleiben beim Session-Delete** stehen und verlieren nur
+  `job_id` — derselbe Weg wie Telemetrie und Ledger; `session-lifecycle` prüft
+  die Zeile mit `job_id = NULL`.
+- **Doku berichtigt:** README (intake 96 aus `EXPECTED.intake`, Gate-Zahl als
+  Verweis statt Handzahl), `MILESTONES.md` (Anker `orchestrator.mjs:700`),
+  `docs/audits/weights/01-routing.md` (kein Löschpfad mehr, `stale`),
+  `docs/ROADMAP.md` (Registry-Zahlen historisch datiert), `docs/ARCHITEKTUR.md`
+  (Zeilenzahlen).
+
+**Belege:** `npm test` → `GATE pass`, 890/890, `test:docs` grün. `test:deep`:
+2391/2391 PASS, 0 FAIL, `not_run` 0, Rotation vollständig — Exit 1 nur wegen vier
+Chromium-Suiten (`responsive`, `releaseLock`, `poolUi`, `releaseApi`), denen in
+dieser Umgebung Systembibliotheken fehlen (`libX11`, `libXcomposite`, `libXdamage`
+u. a.). Das ist ein Umgebungs-Skip, kein Fehlschlag.
+## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
+
+**Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
+`nativeSum !== REGISTRY_MIN.nativeSum`. Wuchs der Baum um Pruefungen, war die
+Pruefung rot und der Text sagte „eine Suite oder ihre Pruefungen sind
+verschwunden" — obwohl nichts verschwunden war. Auf `main` nach #121 gemessen:
+**2460** gegen Soll 2438, also `FAIL registry.shrunk` und `GATE fail` in einem
+Lauf, der 851/851 gruen war.
+
+**Die neue Regel** (`factory/test/runner-gate.mjs`, `checkRegistry`):
+
+| Richtung | Antwort |
+|---|---|
+| unter dem Soll | echter Verlust: Gate rot, `FAIL registry.shrunk` mit der Differenz in Pruefungen (bzw. Suiten bei `gate`/`deep`) |
+| ueber dem Soll | kein Fehler: Lauf gruen, `WARN registry.stale` mit alter und neuer Zahl und dem Hinweis `npm run registry:record` |
+
+Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Der Fehlertext nennt
+deshalb den Hinweis, der ohne Einzelzahl traegt: faellt nur die Summe, prueft
+eine vorhandene Suite weniger; faellt auch `gate` oder `deep`, fehlt ein
+Registry-Eintrag.
+
+**Ein Werkzeug statt Handarbeit:** `npm run registry:record`
+(`factory/tools/registry-record.mjs`) rechnet den Stand mit `measureRegistry`
+und schreibt ihn nach `REGISTRY_MIN` in `factory/test/suites.mjs`, dazu eine
+Kommentarzeile mit Datum, alter und neuer Zahl. Die Kommentarhistorie bleibt
+stehen und wird nur ergaenzt. Ohne Unterschied schreibt das Werkzeug nichts.
+
+**Zwei Faelle in der Registry-Suite** (`gate-probe.mjs`, jetzt 18 statt 16):
+`gate.registry_shortfall_is_red` (2455 gegen 2461 -> rot, `registry.shrunk`,
+„6 Pruefungen" genannt; 36 Gate-Suiten -> „fehlt ein Registry-Eintrag") und
+`gate.registry_growth_warns_only` (2470 gegen 2461 -> gruen, eine
+`registry.stale`-Zeile mit beiden Zahlen). Die Probe laeuft vor jedem Gate- und
+Tiefenlauf und zaehlt nicht in `EXPECTED`; die Summe bleibt bei 2461.
+
+## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
+
+**Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)
+war nicht drin. Jetzt ist `main` gemergt (kein Rebase, kein Force-Push):
+`factory/test/suites.mjs` fuehrt `EXPECTED.hooks` mit **71** aus #121 (22 neue
+Shell-Faelle), nicht mit den alten 49.
+
+**Zwei Kollisionen, beide von Hand aufgeloest.** Git hat `suites.mjs`
+textlich sauber zusammengefuehrt; kollidiert hat der Inhalt:
+
+| Stelle | vorher (Zweig) | #121 / `main` | jetzt |
+|---|---|---|---|
+| `EXPECTED.hooks` | 49 | 71 | **71** (von `main`) |
+| `REGISTRY_MIN.nativeSum` | 2439 | 2438 (stale) | **2461** (gemessen) |
+
+`main` hat `EXPECTED.hooks` auf 71 gezogen, `nativeSum` aber bei 2438 gelassen.
+Der Waechter meldet dort 2460 gemessen gegen 2438 erwartet. Hier steht die
+Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
+(Shell-Faelle) = 2461. Kein Deckel, keine Senkung.
+
+**Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
+2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
+`factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
+## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
+
+**Vier Auflagen aus dem Audit, vier Belege**
+
+- **Das Gilden-Panel ist mit echtem Daemon angesehen.** Wegwerf-DB, ein
+  Pool-Modell: 30 Sitze, 17 Rollen. Jeder Sitz traegt Rolle und Portraet, kein
+  Sitz ist leer, und 30 Sitze haben 30 verschiedene Namen und 30 verschiedene
+  Bilder. `runner` sitzt auf Sitz 19 (`Zephiel`, `/ui/agent-runner.png`).
+  Belege: `docs/audits/ui/2026-12-10-d520338-guild-panel.png`,
+  `…-guild-full.png`, `…-runner-seat.png`.
+- **Zwei Sitze trugen das falsche Gesicht — in der Datenschicht.**
+  `assignPortraits` sortierte nach Identitaets-ID. Damit bekam eine zweite
+  Instanz derselben Rolle das Rollengesicht, und der niedrigste Sitz bekam ein
+  fremdes. Jetzt sortiert die Zuweisung nach Sitz. Die Rolle `runner` hatte
+  ausserdem kein Profil und zeigte den nackten Rollennamen; sie hat jetzt das
+  Profil `Reserve`.
+- **`prompt-plan` rechnet den Sollwert aus dem Baum.** Anzahl und Hash standen
+  als Handwert im Test (zuletzt 40 Rollen, `878dab4b…`). Jetzt liegt der
+  Sollwert je Rolle in `factory/test/prompt-baseline.json`, berechnet von
+  `factory/tools/prompt-baseline.mjs` (`npm run prompt:baseline`); ein
+  Fehlschlag nennt die Rolle statt einer Zahl.
+- **Der 502-Test nimmt keinen fremden Port mehr.** Er lief gegen `lmstudio`
+  (127.0.0.1:1234). Bei geschlossenem Port holte er in Wahrheit die echten
+  `/models` von `api.nvidia.com` — der Endpunkt ist oeffentlich, der Test
+  bewies also nichts. Jetzt zeigt `NVIDIA_BASE_URL` auf den Stub der Suite;
+  die Suite schliesst den Stub, kappt alle Verbindungen, und die Route
+  antwortet `502 capabilities.unreachable` mit `ECONNREFUSED` auf einem Port,
+  den die Suite selbst hielt.
+- **`planStepFields` ist im Prozess invalidierbar.** Der Katalog-Cache hing an
+  nichts; jetzt an Pfad, Groesse und mtime (Nanosekunden).
+  `plan.catalog_cache_invalidates` schreibt den Katalog um und liest die neue
+  Feldliste im selben Lauf.
+- **Die Pool-Zeile nennt jetzt die Rolle.** Vorher stand dort nur Provider und
+  Modell; die Rolle lag im Tooltip, „jeder Sitz mit Rolle“ war im Bild also
+  nicht belegt. `portraits` prueft zusaetzlich, dass der niedrigste Sitz je
+  Rolle das Rollengesicht traegt und kein Sitz ein Gesicht teilt (33).
+
+Gate 37 Suiten, 852/852, `GATE pass`; `test:deep` 2366/2366, `run=complete`.
+`factory/lib/hooks.mjs` und `factory-tool.mjs` bleiben unberuehrt (fremde
+Arbeit auf `fix/git-filter-tokens`).
+
+## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
+
+**Drei Behauptungen, drei Belege**
+
+- **`purpose` war im Vertrag Pflicht und im Pruefer unbekannt.**
+  `contracts/output.json` fuehrt `plan.step.purpose`; `planProblem` prueft
+  `id`, `title`, `depends_on`, `expected_result`, `acceptance`. Ein
+  Plan-Schritt ohne Zweck bestand jede Abnahme. Jetzt liest der Pruefer die
+  Feldliste aus dem Katalog: `planStepFields()`. Ein neues Feld im Vertrag ist
+  damit sofort Pflicht — belegt mit einem erfundenen Feld `rollback`.
+- **Der Test rief echt nach draussen.** `refreshCapabilityMetadata` nimmt den
+  Transport als Parameter (`fetchImpl`), die Route gab ihn aber nicht her und
+  der Fehler kam als nacktes 500 `fetch failed` an. Reproduziert: ALT
+  `message="fetch failed"`, `code` leer; NEU `code=capabilities.unreachable`,
+  `message="NVIDIA NIM: /models nicht erreichbar (ENETUNREACH)"`. Die Route
+  uebersetzt: 502 fuer `capabilities.unreachable` und `provider_error`, 409
+  `no_key`, 404 `not_found`, 400 `bad_request`. Unbekannte Fehler bleiben 500.
+  In `session-api` haengen 36 Pruefungen an diesem Aufruf (`post()` brach ab).
+- **`runner` stand nur in Listen.** Die Cast-Tabelle war gestrichen, in der UI
+  war `runner` aber Reserveplatz, Portraet und Rueckfall. Jetzt ist `runner`
+  eine Rolle: `factory/roles/runner.txt`, Manager `team-lead`, Gilden-Sitz,
+  Identitaet `Fenn`, Zeile in `identities.csv` und `CAST.md`.
+
+**Weitere Vertragsluecken, gleicher Weg**
+
+- `findingFields` war Vokabular, niemand prueft es. Neu: `findingRequired:
+  ["problem"]` im Katalog, geprueft in `validateContract` (`findings[i].problem
+  fehlt`).
+- `required` wird generisch gelesen: ein neues Pflichtfeld im Katalog ist
+  sofort Pflicht, statt bis zum naechsten Handgriff Dekoration zu sein.
+- `planStages` und `stagePlan[].id` sind zwei Listen derselben Stufen; die
+  Suite vergleicht beide.
+- Die Zeilenzahlen in `prompt-plan.mjs` und `identities.mjs` fuehrten 39 bzw.
+  17 als Zahl. Jetzt: 40 Rollen (neuer Rollentext) und `DEFAULT_IDENTITIES.length`
+  statt einer Kopie.
+
+**Neue Gate-Suiten**
+
+- `contract-fields` (11): `purpose` fehlt/leer/gesetzt, jedes Katalogfeld
+  geprueft, neues Feld geprueft, Befund ohne Problem, zwei Stufenlisten.
+- `external-roles` (9): alle vier externen Rollen haben Dateien und keinen
+  Manager, `dispatch_job` weist sie ab, `factory_enqueue` (MCP) und
+  `POST /api/jobs` nehmen sie oben an, eine Rolle ohne Datei wird mit 400
+  `feld: role` abgewiesen. Gate 35 -> 37, nativeSum 2415 -> 2435.
+
+**Geprueft**
+
+- `npm test`: Exit 0, `pass=851 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass`.
+- `npm run test:docs`: Exit 0. `npm run test:deep`: Exit 0, `run=complete`,
+  `GATE pass`, kein Skip; `metrics.json` aus diesem Lauf adoptiert.
+- Zur Entscheidung Sonde: **keine**. Der Stub-Transport deckt den Store
+  (`capabilities.mjs`, ENETUNREACH), der geschlossene Port deckt die Route
+  (`session-api`, `lmstudio` -> 502 `capabilities.unreachable`).
+
+**Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
+keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.
 
 ## 0.0.13j — 2026-12-10 — Ein fremder Daemon ist kein Umgebungsfall
 
@@ -624,34 +881,6 @@ Prompt-Baseline-Hash, der schon vor dem Merge nicht zum 39-Rollen-Stand passte.
 - Keine Zuweisung ruft `assertPersonaCanWork`; die Arbeitserlaubnis der Persona
   ist Datenmodell ohne Türe (siehe `todo.md`).
 - Ein voller `test:deep`-Lauf fehlt weiter.
-
-## 0.0.12c — 2026-12-09 — Jenova im neuen Cast: Porträt, sechs Zustände, Freisteller
-
-**Der Anlass**
-
-Jenova war die letzte Dunkelelfe im Register. Das Referenzblatt zeigt eine
-andere Figur: Silberhaar mit rosafarbenem Schimmer, Heterochromie aus Rot und
-Grau, rot-schwarze Reißverschlussjacke. Ein Gesicht im Cast, das nicht zum Bild
-passt, ist ein Widerspruch, den jedes Porträt sichtbar macht.
-
-**Was jetzt im Baum liegt**
-
-- `jenova` ist eine **Spiegelzeugin**. Die drei Merkmale in `PORTRAIT_MARKS`,
-  in `docs/agent-assets/CAST.md` und in `factory/identities.csv` sind
-  nachgezogen, ebenso Perspektive und Stimme in `factory/ui/cast.js` und
-  `factory/ui/job-report.js`.
-- Porträt, sechs Zustände, sechs Freisteller, Sheet und Banner sind neu gezogen
-  und auf denselben Cast gebracht. Die Bühne liest die Freisteller über
-  `stateCutForPool` — die Zustände sind verdrahtet, nicht mehr Vorschau.
-- Quelle und Ableitung liegen im Baum: `docs/agent-assets/raw/jenova-*.webp`,
-  `build-jenova.py`, `quantize-jenova.mjs`. Der Rebuild ist wiederholbar.
-- Die männliche Figur aus dem Referenzblatt ist bewusst nicht übernommen und in
-  `CAST.md` abgegrenzt.
-- `test:portraits` prüft die Grenze neu: Projektrollen leihen keine
-  Legacy-Gesichter. Vorher stand dort die alte Zuordnung und war rot.
-- `factory/test/.routing-metrics/` ist als Laufzeit-Ordner ignoriert.
-
-Gemessen: `npm test` 437/437 PASS, `node factory/test/portraits.mjs` 23/23.
 
 ## 0.0.11 — 2026-12-09 — GitHub-Branches, PRs und optionale Git-QA; Kontextkompression
 
@@ -1440,6 +1669,7 @@ Position eines kritischen Abschnitts noch eine Formatveränderung.
 - Die Mindeststichprobe 20 für CVaR ist gesetzt, nicht gemessen.
 - Der volle Tiefenlauf mit `gh` und Chromium fehlt weiter (siehe `todo.md`).
 
+
 ## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
 
 **Der Anlass**
@@ -1517,60 +1747,4 @@ Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht
   gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
 - Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
 
-## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
 
-**Drei Behauptungen, drei Belege**
-
-- **`purpose` war im Vertrag Pflicht und im Pruefer unbekannt.**
-  `contracts/output.json` fuehrt `plan.step.purpose`; `planProblem` prueft
-  `id`, `title`, `depends_on`, `expected_result`, `acceptance`. Ein
-  Plan-Schritt ohne Zweck bestand jede Abnahme. Jetzt liest der Pruefer die
-  Feldliste aus dem Katalog: `planStepFields()`. Ein neues Feld im Vertrag ist
-  damit sofort Pflicht — belegt mit einem erfundenen Feld `rollback`.
-- **Der Test rief echt nach draussen.** `refreshCapabilityMetadata` nimmt den
-  Transport als Parameter (`fetchImpl`), die Route gab ihn aber nicht her und
-  der Fehler kam als nacktes 500 `fetch failed` an. Reproduziert: ALT
-  `message="fetch failed"`, `code` leer; NEU `code=capabilities.unreachable`,
-  `message="NVIDIA NIM: /models nicht erreichbar (ENETUNREACH)"`. Die Route
-  uebersetzt: 502 fuer `capabilities.unreachable` und `provider_error`, 409
-  `no_key`, 404 `not_found`, 400 `bad_request`. Unbekannte Fehler bleiben 500.
-  In `session-api` haengen 36 Pruefungen an diesem Aufruf (`post()` brach ab).
-- **`runner` stand nur in Listen.** Die Cast-Tabelle war gestrichen, in der UI
-  war `runner` aber Reserveplatz, Portraet und Rueckfall. Jetzt ist `runner`
-  eine Rolle: `factory/roles/runner.txt`, Manager `team-lead`, Gilden-Sitz,
-  Identitaet `Fenn`, Zeile in `identities.csv` und `CAST.md`.
-
-**Weitere Vertragsluecken, gleicher Weg**
-
-- `findingFields` war Vokabular, niemand prueft es. Neu: `findingRequired:
-  ["problem"]` im Katalog, geprueft in `validateContract` (`findings[i].problem
-  fehlt`).
-- `required` wird generisch gelesen: ein neues Pflichtfeld im Katalog ist
-  sofort Pflicht, statt bis zum naechsten Handgriff Dekoration zu sein.
-- `planStages` und `stagePlan[].id` sind zwei Listen derselben Stufen; die
-  Suite vergleicht beide.
-- Die Zeilenzahlen in `prompt-plan.mjs` und `identities.mjs` fuehrten 39 bzw.
-  17 als Zahl. Jetzt: 40 Rollen (neuer Rollentext) und `DEFAULT_IDENTITIES.length`
-  statt einer Kopie.
-
-**Neue Gate-Suiten**
-
-- `contract-fields` (11): `purpose` fehlt/leer/gesetzt, jedes Katalogfeld
-  geprueft, neues Feld geprueft, Befund ohne Problem, zwei Stufenlisten.
-- `external-roles` (9): alle vier externen Rollen haben Dateien und keinen
-  Manager, `dispatch_job` weist sie ab, `factory_enqueue` (MCP) und
-  `POST /api/jobs` nehmen sie oben an, eine Rolle ohne Datei wird mit 400
-  `feld: role` abgewiesen. Gate 35 -> 37, nativeSum 2415 -> 2435.
-
-**Geprueft**
-
-- `npm test`: Exit 0, `pass=851 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass`.
-- `npm run test:docs`: Exit 0. `npm run test:deep`: Exit 0, `run=complete`,
-  `GATE pass`, kein Skip; `metrics.json` aus diesem Lauf adoptiert.
-- Zur Entscheidung Sonde: **keine**. Der Stub-Transport deckt den Store
-  (`capabilities.mjs`, ENETUNREACH), der geschlossene Port deckt die Route
-  (`session-api`, `lmstudio` -> 502 `capabilities.unreachable`).
-
-**Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
-keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.

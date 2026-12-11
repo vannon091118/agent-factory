@@ -37,6 +37,26 @@ export function clearWait(jobId) {
   run('DELETE FROM job_waits WHERE job_id = ?', jobId)
 }
 
+// Schreibaufrufe dieses Jobs, die ein Guard blockiert hat. Der Contract darf
+// "complete" nicht behaupten, wenn die Datei nie geschrieben wurde.
+export function blockedWritesOf(jobId) {
+  const id = String(jobId || '')
+  if (!id) return []
+  const rows = all(
+    `SELECT data FROM events WHERE type = 'tool.call' AND data LIKE ?`,
+    `%"jobId":"${id}"%`,
+  )
+  const out = []
+  for (const row of rows) {
+    let payload
+    try { payload = JSON.parse(String(row.data || '{}')) } catch { continue }
+    if (payload.jobId !== id || payload.ok !== false) continue
+    if (payload.werkzeug !== 'write_file' && payload.werkzeug !== 'replace_in_file') continue
+    out.push({ werkzeug: payload.werkzeug, ziel: payload.ziel || '', fehler: payload.fehler || '' })
+  }
+  return out
+}
+
 export function directChildren(jobId) {
   return all(
     `SELECT rowid, id, role, state, status, exit, contract, result_preview, replaces_job_id

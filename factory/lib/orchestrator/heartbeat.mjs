@@ -20,6 +20,7 @@ export async function dispatchOutbox(ctx = {}) {
 export async function managerHeartbeat(lead, hooks = {}) {
   // Die Archivfrist ist eine Lebenszyklus-Aufgabe, kein UI-Aufraeumen. Der
   // Heartbeat laeuft auch dann, wenn niemand die Session-Liste oeffnet.
+  // Aufraeumen: ein Fehler in der Frist-Bereinigung darf den Tick nicht anhalten.
   try { purgeExpiredSessions() } catch {}
   // Outbox zuerst: ein liegengelassenes job.end oder ein Neustart-Report wird
   // zugestellt, bevor der Tick den Zustand liest. Der Dispatcher ist bounded,

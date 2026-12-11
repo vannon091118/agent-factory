@@ -322,6 +322,7 @@ if (!hasColumn('provider_models', 'pool')) {
     db.exec('UPDATE provider_models SET enabled = CASE WHEN pool = 1 AND stale = 0 AND weight > 0 THEN 1 ELSE 0 END')
     db.exec('COMMIT')
   } catch (error) {
+    // Aufraeumen: ein Rollback im Fehlerpfad darf den Originalfehler nicht ersetzen.
     try { db.exec('ROLLBACK') } catch {}
     throw error
   }
@@ -411,6 +412,7 @@ if (hasColumn('agent_work_telemetry', 'job_id')) {
       `)
       db.exec('COMMIT')
     } catch (error) {
+      // Aufraeumen: ein Rollback im Fehlerpfad darf den Originalfehler nicht ersetzen.
       try { db.exec('ROLLBACK') } catch {}
       throw error
     }

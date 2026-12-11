@@ -12,7 +12,7 @@ import { reviewSubmission } from '../../model-router.mjs'
 import { normalizeContract, validateContract, extractContractResult } from '../../domain/contract.mjs'
 import { maybeCompressOnModelSwitch } from '../../context-compression.mjs'
 import { consumeInbox } from '../manager.mjs'
-import { directChildren } from '../prompt.mjs'
+import { blockedWritesOf, directChildren } from '../prompt.mjs'
 import { makeStepHook } from './step-hook.mjs'
 import { releaseTurnRoute } from './route.mjs'
 
@@ -141,7 +141,16 @@ async function checkTurnContract(turn, response) {
   // meldet die unbekannte checked-Rolle zuerst und der Retry bekommt den
   // falschen Auftrag.
   const noChild = MANAGER_ROLES.has(job.role) && ['complete', 'complete_with_warnings'].includes(turn.contract?.status) && !childRoles.length
-  turn.contractError = parseProblem || contractContext.error || (noChild ? `${job.role} hat keinen Kind-Job delegiert` : validateContract(contractContext.catalog, job.role, turn.contract, agentStatuses(), childRoles))
+  // Ein blockierter Schreibaufruf ist kein Ergebnis. Im echten Lauf
+  // (mission-mxi9xbcy-13236b) meldete der Editor "complete", nachdem
+  // `write_file` von der Schreibfreigabe gesperrt worden war — die Datei
+  // existierte nicht, die Stufe haette sie aber abgenommen. Der Contract muss
+  // die Wirklichkeit dieses Jobs abbilden; der Retry bekommt den Grund.
+  const blockedWrites = ['complete', 'complete_with_warnings'].includes(turn.contract?.status) ? blockedWritesOf(job.id) : []
+  const phantomWrite = blockedWrites.length
+    ? `${job.role} meldet ${turn.contract.status}, aber ${blockedWrites.length} Schreibaufruf(e) wurden blockiert (${blockedWrites[0].ziel || 'ohne Pfad'}: ${String(blockedWrites[0].fehler || '').slice(0, 160)}) — eine Datei, die nicht geschrieben wurde, ist kein Ergebnis`
+    : null
+  turn.contractError = parseProblem || contractContext.error || (noChild ? `${job.role} hat keinen Kind-Job delegiert` : phantomWrite || validateContract(contractContext.catalog, job.role, turn.contract, agentStatuses(), childRoles))
   emitStage('validation', performance.now() - validateStarted, {
     jobId: job.id, sessionId: job.sessionId || null, role: job.role,
     extra: { ok: !turn.contractError, problem: turn.contractError || null },

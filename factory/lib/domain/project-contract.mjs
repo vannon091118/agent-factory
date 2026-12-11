@@ -204,6 +204,7 @@ function findContractFile(root) {
     const file = path.join(root, relative)
     try {
       if (existsSync(file) && statSync(file).isFile()) return file
+    // Bestand: eine fehlende oder unlesbare Datei ist ein Negativtreffer, kein Fehler.
     } catch {}
   }
   return null

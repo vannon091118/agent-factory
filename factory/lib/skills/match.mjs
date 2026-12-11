@@ -4,7 +4,7 @@ import { all, get, run, tx } from '../db.mjs'
 import { nowIso, newId } from '../store.mjs'
 import { listAgentComboStats } from '../skill-telemetry.mjs'
 import { DOMAIN_META, DOMAIN_KEYWORDS } from './catalog.mjs'
-import { cleanPlainText } from './shared.mjs'
+import { cleanPlainText, matchesKeyword } from './shared.mjs'
 import { hydrateSkillRow } from './fusion.mjs'
 import { resolvePoolCapacity, classifyWorkDomain } from './classify.mjs'
 import { detectWorkSpecialization } from './specializations.mjs'
@@ -78,7 +78,7 @@ export function matchAndInjectSkillsForJob(job, agentId) {
   }
 
   const skills = rows.map(hydrateSkillRow)
-  const haystack = `${job.task || ''}\n${job.context || ''}`.toLowerCase()
+  const text = `${job.task || ''}\n${job.context || ''}`
   const taskDomain = classifyWorkDomain({ task: job.task, context: job.context, role: job.role })
   const specialization = detectWorkSpecialization({
     role: job.role, task: job.task, context: job.context,
@@ -93,17 +93,17 @@ export function matchAndInjectSkillsForJob(job, agentId) {
     const matchedTriggers = []
     let signalScore = 0
     for (const trig of sk.triggers) {
-      if (trig && haystack.includes(trig)) {
+      if (trig && matchesKeyword(text, trig)) {
         matchedTriggers.push(trig)
         signalScore += 6
       }
     }
-    if (sk.name && haystack.includes(sk.name.toLowerCase())) {
+    if (sk.name && matchesKeyword(text, sk.name.toLowerCase())) {
       matchedTriggers.push(sk.name.toLowerCase())
       signalScore += 5
     }
     for (const kw of (DOMAIN_KEYWORDS[sk.domain] || [])) {
-      if (haystack.includes(kw)) {
+      if (matchesKeyword(text, kw)) {
         if (!matchedTriggers.includes(kw) && matchedTriggers.length < 4) matchedTriggers.push(kw)
         signalScore += 2
       }

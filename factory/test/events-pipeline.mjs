@@ -92,12 +92,14 @@ const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')
 const stopServer = async () => {
   server.kill()
   await new Promise((r) => { server.once('exit', r); setTimeout(r, 2000) })
+  // Testaufbau: Fehler absichtlich ignoriert
   if (server.exitCode === null) { try { server.kill('SIGKILL') } catch {} }
   await rm(TMP, { recursive: true, force: true })
 }
 
 let up = false
 for (let i = 0; i < 60 && !up; i += 1) {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { up = (await fetch(`${BASE}/api/health`)).ok } catch {}
   if (!up) await new Promise((r) => setTimeout(r, 150))
 }

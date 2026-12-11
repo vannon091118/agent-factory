@@ -96,6 +96,7 @@ try {
   ok('gcal.table_after_run_empty', Object.keys(GAMMA_PROVIDER_RHO_MAX).length === 0)
 } finally {
   closeDb()
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

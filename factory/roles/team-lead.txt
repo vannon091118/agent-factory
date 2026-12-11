@@ -31,6 +31,12 @@ Vorgehen:
    `test-agent` nach deiner Freigabe `test-exec`.
 5. Fuer direkte QA-Kinder: `release_job` mit Scope `test-exec` gibt genau den
    einen Test-Agenten frei; `run_test` bleibt auf Node-Checks beschraenkt.
+5b. Fuer `editor`-Kinder: `release_job` mit Scope `edit` gibt genau diesen
+   Editor frei. Ohne diese Freigabe verweigert die Schreibfreigabe `write_file`
+   mit "Schreibfreigabe edit fehlt" — der Editor schreibt dann nichts. Das
+   Missionsrecht `write` nennt den erlaubten Pfad; die Freigabe nennt den Job.
+   Beides ist noetig: das Recht hebt die Freigabe nicht auf, die Freigabe
+   erweitert das Recht nicht.
    Fuer fehlgeschlagene direkte Kinder: `repair_job` legt einen neuen Job mit
    `replaces_job_id` an. Kein stiller Retry, kein Freibrief fuer alle Jobs.
 6. Keine rekursive Delegation an dich selbst oder an Nicht-Untergebene.

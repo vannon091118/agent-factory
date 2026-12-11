@@ -61,6 +61,7 @@ function syncDir(dir) {
     // Ein fehlgeschlagener Verzeichnis-Flush macht den Write nicht kaputt.
   } finally {
     if (fd !== null) {
+      // Aufraeumen beim Schliessen: der Handle ist danach wertlos, der Fehler aendert nichts.
       try { closeSync(fd) } catch {}
     }
   }
@@ -80,8 +81,10 @@ export function writeFileAtomic(abs, content) {
     syncDir(dir)
   } catch (error) {
     if (fd !== null) {
+      // Aufraeumen beim Schliessen: der Handle ist danach wertlos, der Fehler aendert nichts.
       try { closeSync(fd) } catch {}
     }
+    // Aufraeumen: die Datei soll weg sein; fehlt sie schon, ist das Ziel erreicht.
     try { unlinkSync(tmp) } catch {}
     throw error
   }

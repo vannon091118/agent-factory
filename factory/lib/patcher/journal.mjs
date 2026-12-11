@@ -44,6 +44,7 @@ export function acquireLock(journalDir, bundleId, now = Date.now()) {
         stale = true
       }
       if (!stale) throw fail('patch_locked', 'Patch-Lock aktiv')
+      // Aufraeumen: die Datei soll weg sein; fehlt sie schon, ist das Ziel erreicht.
       try { unlinkSync(file) } catch {}
     }
   }
@@ -51,6 +52,7 @@ export function acquireLock(journalDir, bundleId, now = Date.now()) {
 }
 
 export function releaseLock(lock) {
+  // Aufraeumen: die Datei soll weg sein; fehlt sie schon, ist das Ziel erreicht.
   try { unlinkSync(lock.file) } catch {}
 }
 

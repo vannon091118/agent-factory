@@ -145,6 +145,7 @@ export function applyBundle(root, bundleInput, opts = {}) {
     journal.rolledBack = rollback.restored
     journal.rollbackErrors = rollback.errors
     if (journalFile) {
+      // Aufraeumen: ein Journal-Schreibfehler darf den bereits ermittelten Rollback-Fehler nicht ersetzen.
       try { writeFileAtomic(journalFile, JSON.stringify(journal, null, 2)) } catch {}
     }
     if (error.code) throw error

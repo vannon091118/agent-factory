@@ -391,6 +391,7 @@ const waitFor = async (url, tries = 120) => {
     try {
       const response = await fetch(url)
       if (response.ok) return true
+    // Sonde: ein noch nicht erreichbarer Dienst ist der Normalfall bis zum Timeout.
     } catch {}
     await sleep(100)
   }

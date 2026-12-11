@@ -43,6 +43,7 @@ const call = async (url, headers = {}, ms = 8000) => {
     const response = await fetch(url, { headers, signal: AbortSignal.timeout(ms) })
     const body = await response.text().catch(() => '')
     let code = null
+    // Testaufbau: Fehler absichtlich ignoriert
     try { code = JSON.parse(body)?.code || null } catch {}
     return { status: response.status, body, code }
   } catch (error) {

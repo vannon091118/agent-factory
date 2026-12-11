@@ -45,6 +45,7 @@ async function waitHealthy(base, timeoutMs = 10000) {
   while (Date.now() < until) {
     try {
       if ((await fetch(`${base}/api/health`)).ok) return true
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     await sleep(100)
   }

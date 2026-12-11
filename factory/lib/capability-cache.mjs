@@ -8,7 +8,9 @@ export function capabilityFromRow(row) {
   if (!row) return null
   let freeTier = {}
   let unknownFields = []
+  // Bestand: ein kaputter free_tier-Wert faellt auf {}; die Faehigkeit bleibt lesbar.
   try { freeTier = JSON.parse(row.free_tier || '{}') } catch {}
+  // Bestand: ein kaputtes unknown_fields faellt auf []; die Faehigkeit bleibt lesbar.
   try { unknownFields = JSON.parse(row.unknown_fields || '[]') } catch {}
   return {
     provider: row.provider,

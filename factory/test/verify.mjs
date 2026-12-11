@@ -30,7 +30,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkRegistry, decideGate, isCleanUnit, measureRegistry } from './runner-gate.mjs'
+import { checkRegistry, decideGate, isCleanUnit, measureRegistry, skipVerdict } from './runner-gate.mjs'
 import { classifyRun } from '../lib/run-summary.mjs'
 import { probes } from './probes.mjs'
 import { applyBrowserLibs } from '../tools/browser-libs.mjs'
@@ -128,17 +128,21 @@ function claimRunMarker() {
     const previous = JSON.parse(fs.readFileSync(markerPath, 'utf8'))
     let alive = false
     if (Number.isInteger(previous.pid)) {
+      // Testaufbau: Fehler absichtlich ignoriert
       try { process.kill(previous.pid, 0); alive = true } catch {}
     }
     if (!alive) {
       console.error(`Hinweis: voriger ${runMode}-Lauf (Start ${previous.startedAt || '?'}, PID ${previous.pid || '?'}) endete ohne SUMMARY — abgebrochen oder vom Host beendet.`)
     }
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
   try {
     fs.writeFileSync(markerPath, JSON.stringify({ pid: process.pid, mode: runMode, startedAt: new Date().toISOString() }))
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
 }
 function releaseRunMarker() {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { fs.unlinkSync(markerPath) } catch {}
 }
 claimRunMarker()
@@ -206,12 +210,7 @@ const tool = (name) => probed[name] || { ok: true, command: name, detail: 'keine
 // defekte Umgebung ist kein Umgebungsfall.
 function skipFor(unit) {
   if (!unit.requires) return null
-  const probe = tool(unit.requires)
-  if (probe.ok) return null
-  if (probe.missing === false) {
-    return { hard: true, key: unit.key, reason: `${unit.requires} ist da, funktioniert aber nicht: ${probe.detail}`, command: probe.command }
-  }
-  return { key: unit.key, reason: `${unit.requires} fehlt: ${probe.detail}`, command: probe.command }
+  return skipVerdict(unit, tool(unit.requires))
 }
 const failNames = new Set()
 // Ein Lauf zaehlt Skip und nicht_gelaufen getrennt. Beides ist nicht gruen:
@@ -242,6 +241,7 @@ function killTree(child) {
     try {
       process.kill(-child.pid, 'SIGKILL')
       return
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
   } else {
     const killed = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })

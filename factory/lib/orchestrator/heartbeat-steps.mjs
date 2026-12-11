@@ -132,6 +132,7 @@ async function enqueueWakeJob(item, payload, session, lead, hooks) {
 // andere bleibt in der Pending-Liste des Aufrufers.
 export async function deliverBoardWake(item, lead, hooks) {
   let payload = {}
+  // Bestand: eine Event-Zeile ohne JSON faellt auf leere Daten; die Zeile selbst bleibt sichtbar.
   try { payload = JSON.parse(item.data || '{}') } catch {}
   const activeLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state IN ('queued', 'running') LIMIT 1`)
   const waitingLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state = 'waiting' ORDER BY created_at ASC LIMIT 1`)

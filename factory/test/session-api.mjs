@@ -34,6 +34,7 @@ const stub = http.createServer(async (req, res) => {
   let raw = ''
   for await (const chunk of req) raw += chunk
   let parsed = {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { parsed = JSON.parse(raw) } catch {}
   const messages = parsed.messages || []
   const text = messages.map((message) => typeof message.content === 'string' ? message.content : '').join('\n')
@@ -130,6 +131,7 @@ const postRaw = async (url, body) => {
 }
 const waitFor = async (url) => {
   for (let i = 0; i < 300; i++) {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { if ((await fetch(url)).ok) return true } catch {}
     await sleep(100)
   }

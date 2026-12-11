@@ -347,6 +347,7 @@ try {
   try {
     const { closeDb } = await import('../lib/db.mjs')
     closeDb()
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
 } finally {
   await rm(TMP, { recursive: true, force: true })

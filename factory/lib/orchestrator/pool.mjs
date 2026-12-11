@@ -167,6 +167,7 @@ async function failRunningJob(job, error) {
   try {
     // Skill-Outjobs sind Produktions-Metadaten, keine Agenten- oder Modellleistung.
     if (job.jobKind !== 'skill_outjob') recordJobOutcome(job.id)
+  // GEPRUEFT: ein Fehler hier kostet eine Scoring-Probe, nicht den Job; der Fehler selbst steht schon im Trace (job.end).
   } catch {}
   await trace('job.end', {
     jobId: job.id,

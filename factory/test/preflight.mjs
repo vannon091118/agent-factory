@@ -83,6 +83,24 @@ check(
   (readOrder.allowed || []).some((entry) => entry.tool === 'write') ? ['write faelschlich erlaubt'] : [],
 )
 
+// Eine Datei im Wurzelverzeichnis hat kein Verzeichnis — und war damit kein
+// Schreibziel: der echte Lauf "Schreibe eine Notiz in notiz.md" bekam keine
+// Schreibflaeche, der Editor wurde von der Schreibfreigabe gesperrt. Die Datei
+// hinter dem Schreibverb ist das Ziel; eine Datei, die der Satz nur
+// beschreibt (hallo.mjs), ist es nicht.
+const fileOrder = buildPreflight({ goal: 'Schreibe eine kurze Notiz in notiz.md, die den Zweck von hallo.mjs beschreibt' })
+const fileWrite = (fileOrder.allowed || []).find((entry) => entry.tool === 'write')
+check(
+  'preflight.write_file_target',
+  (fileWrite?.paths || []).includes('notiz.md') ? [] : ['notiz.md fehlt als Schreibziel'],
+  JSON.stringify(fileWrite || null),
+)
+check(
+  'preflight.write_file_not_description',
+  (fileWrite?.paths || []).includes('hallo.mjs') ? ['beschriebene Datei faelschlich als Ziel'] : [],
+  JSON.stringify(fileWrite?.paths || []),
+)
+
 const catalog = buildQuestionCatalog({ task: 'Implementiere in factory/lib/x.mjs die Freigabe', mode: 'mission' })
 const permissionQuestion = catalog.questions.find((question) => question.key === 'permission')
 const writeOption = permissionQuestion.options.find((option) => /schreiben/i.test(option.label))

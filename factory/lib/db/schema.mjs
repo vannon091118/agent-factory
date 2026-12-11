@@ -37,6 +37,7 @@ try {
 }
 db.exec('COMMIT')
 } catch (error) {
+  // Aufraeumen: ein Rollback im Fehlerpfad darf den Originalfehler nicht ersetzen.
   try { db.exec('ROLLBACK') } catch {}
   throw error
 }

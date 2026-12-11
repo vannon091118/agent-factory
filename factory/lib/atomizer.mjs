@@ -214,6 +214,7 @@ function parseJson(text) {
   const candidate = fenced ? fenced[1].trim() : raw
   try {
     return JSON.parse(candidate)
+  // Bestand: ein Kandidat ohne JSON wird verworfen; der naechste Kandidat zaehlt.
   } catch {}
   const objectStart = candidate.indexOf('{')
   const objectEnd = candidate.lastIndexOf('}')

@@ -26,6 +26,7 @@ const server = http.createServer(async (req, res) => {
   let messages = []
   try {
     messages = JSON.parse(raw).messages || []
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
 
   // Die letzte Rollenangabe gewinnt: der Contract-Hinweis steht am Ende des Auftrags.
@@ -40,6 +41,7 @@ const server = http.createServer(async (req, res) => {
   const afterTool = messages.some((m) => m.role === 'tool')
   const lastUser = [...messages].reverse().find((m) => m.role === 'user')?.content || ''
   let battleInput = null
+  // Testaufbau: Fehler absichtlich ignoriert
   try { battleInput = JSON.parse(lastUser) } catch {}
   const battleVote = Boolean(battleInput && battleInput.summary && String(system).includes('stimmst unabhaengig ab'))
   const battleAnswer = Boolean(battleInput && !battleVote && Array.isArray(battleInput.questions) &&

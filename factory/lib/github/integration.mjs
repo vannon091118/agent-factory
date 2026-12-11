@@ -283,6 +283,7 @@ export async function createIntegrationRun(repoId, { maxParallel = 3, token, fet
 function mapRun(row) {
   if (!row) return null
   let plan = {}
+  // Bestand: ein kaputter Plan faellt auf {}; die Zeile bleibt lesbar.
   try { plan = JSON.parse(row.plan || '{}') } catch {}
   return {
     id: row.id,

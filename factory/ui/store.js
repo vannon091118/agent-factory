@@ -142,6 +142,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   const listeners = new Set()
   const notify = () => {
     for (const fn of [...listeners]) {
+      // GEPRUEFT: ein werfender Abonnent darf die uebrigen nicht mitreissen; der Fehler ist ohne Konsole nicht sichtbar.
       try { fn(state) } catch {}
     }
   }
@@ -1108,6 +1109,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
             body: JSON.stringify({ task: clean }),
           })
           filtered = preview?.task || clean
+        // Bestand: ein Preview, das nicht parsebar ist, faellt auf den Rohtext; die Mission geht trotzdem raus.
         } catch {}
         res = await sendMissionMessage(liveOrch.id, filtered)
       } else {
@@ -1203,6 +1205,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   }
 
   const persistReportArchive = (entries) => {
+    // Persistenz ist Komfort: ein voller oder gesperrter Speicher darf die Oberflaeche nicht reissen.
     try { reportStorage?.setItem?.('factory.jobReports.v1', JSON.stringify(entries)) } catch {}
   }
 
@@ -1364,6 +1367,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
 
   const setReportSettings = (patch = {}) => {
     const settings = normalizeReportSettings({ ...state.report.settings, ...patch })
+    // Persistenz ist Komfort: ein voller oder gesperrter Speicher darf die Oberflaeche nicht reissen.
     try { reportStorage?.setItem?.('factory.jobReportSettings.v1', JSON.stringify(settings)) } catch {}
     setState({ report: { ...state.report, settings } })
     return settings

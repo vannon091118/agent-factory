@@ -81,6 +81,7 @@ const call = async (url, options = {}) => {
   const response = await fetch(base + url, options)
   const text = await response.text()
   let body = {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { body = JSON.parse(text) } catch {}
   return { status: response.status, body, text }
 }
@@ -93,6 +94,7 @@ const post = (url, body) => call(url, {
 try {
   let up = false
   for (let i = 0; i < 100; i += 1) {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { if ((await fetch(`${base}/api/health`)).ok) { up = true; break } } catch {}
     await sleep(100)
   }

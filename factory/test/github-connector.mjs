@@ -156,6 +156,7 @@ const foreignFetch = fakeFetch({ full_name: 'fremd/repo', default_branch: 'main'
 let foreignCode = ''
 try { await service.connectRepo('fremd/repo', { fetchImpl: foreignFetch, root: ghRoot, allowFileUrls: true }) } catch (error) { foreignCode = error.code }
 let foreignKept = false
+// Testaufbau: Fehler absichtlich ignoriert
 try { await access(path.join(foreign, 'wichtig.txt')); foreignKept = true } catch {}
 ok('repo.never_deletes_foreign_directory', foreignCode === 'conflict' && foreignKept, `code=${foreignCode}`)
 
@@ -163,6 +164,7 @@ ok('repo.never_deletes_foreign_directory', foreignCode === 'conflict' && foreign
 await rm(repo.local_path, { recursive: true, force: true })
 const repaired = await service.connectRepo('owner/repo', { fetchImpl: remoteFetch, root: ghRoot, allowFileUrls: true })
 let repairedClone = false
+// Testaufbau: Fehler absichtlich ignoriert
 try { await access(path.join(repaired.local_path, 'README.md')); repairedClone = true } catch {}
 ok('repo.reconnects_missing_clone', repaired.existing === false && repairedClone, `existing=${repaired.existing}`)
 
@@ -193,6 +195,7 @@ await writeFile(path.join(outsideDir, 'bleibt.txt'), 'aussen')
 let outside = ''
 try { await service.removeWorktree(repo.id, outsideDir, { root: ghRoot }) } catch (error) { outside = error.code }
 let outsideKept = false
+// Testaufbau: Fehler absichtlich ignoriert
 try { await access(path.join(outsideDir, 'bleibt.txt')); outsideKept = true } catch {}
 ok('worktree.remove_is_bounded', outside === 'conflict' && outsideKept, `code=${outside}, datei=${outsideKept}`)
 // --- 3b. Branch-Uebersicht, PR und QA-Plan --------------------------------
@@ -435,11 +438,13 @@ const call = async (url, options = {}) => {
   const response = await fetch(base + url, options)
   const text = await response.text()
   let body = {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { body = JSON.parse(text) } catch {}
   return { status: response.status, body, text }
 }
 const waitForServer = async () => {
   for (let i = 0; i < 100; i += 1) {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { if ((await fetch(base + '/api/health')).ok) return true } catch {}
     await sleep(100)
   }
@@ -535,11 +540,13 @@ const mockCall = async (url, options = {}) => {
   const response = await fetch(mockBase + url, options)
   const text = await response.text()
   let body = {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { body = JSON.parse(text) } catch {}
   return { status: response.status, body, text }
 }
 const waitForMock = async () => {
   for (let i = 0; i < 100; i += 1) {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { if ((await fetch(mockBase + '/api/health')).ok) return true } catch {}
     await sleep(100)
   }

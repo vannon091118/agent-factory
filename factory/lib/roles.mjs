@@ -20,6 +20,7 @@ export async function listRoles(extra = {}) {
   try {
     const files = await readdir(ROLE_DIR)
     fromDisk = files.filter((f) => f.endsWith('.txt')).map((f) => f.replace(/\.txt$/, ''))
+  // Bestand: fehlt das Rollenverzeichnis, zaehlen die eingebauten Rollen; der Betrieb startet weiter.
   } catch {}
   return [...new Set([...fromDisk, ...Object.keys(extra)])].sort()
 }
@@ -47,6 +48,7 @@ async function skillFile(ref) {
     if (!full.startsWith(ROOT)) continue
     try {
       return { rel, text: (await readFile(full, 'utf8')).trim() }
+    // Bestand: eine unlesbare Rollendatei wird uebersprungen; die naechste Datei zaehlt.
     } catch {}
   }
   return null

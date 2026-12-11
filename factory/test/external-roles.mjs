@@ -24,6 +24,11 @@ const { readdirSync } = await import('node:fs')
 const { EXTERNAL_ROLES, HIERARCHY } = await import('../lib/domain/hierarchy.mjs')
 const { dispatchJobs } = await import('../lib/dispatch.mjs')
 const { startDaemon } = await import('./daemon-fixture.mjs')
+// `dispatch.mjs` zieht `lib/db.mjs` und damit die eigene Verbindung auf
+// `FACTORY_DB` in diesem Temp-Baum. Windows laesst ein Verzeichnis mit offener
+// Datei nicht loeschen; ohne `closeDb()` endet die Suite nach 9 gruenen
+// Pruefungen mit EPERM im Aufraeumen (auf POSIX faellt das nicht auf).
+const { closeDb } = await import('../lib/db.mjs')
 
 let failed = 0
 const ok = (name, condition, detail = '') => {
@@ -104,6 +109,7 @@ async function mcpCall(name, args) {
   const reply = out.map((line) => { try { return JSON.parse(line) } catch { return null } }).find((msg) => msg?.id === 2)
   const text = reply?.result?.content?.[0]?.text
   let parsed = null
+  // Testaufbau: Fehler absichtlich ignoriert
   try { parsed = JSON.parse(text) } catch {}
   return { raw: text || '', parsed, isError: Boolean(reply?.result?.isError) }
 }
@@ -129,7 +135,10 @@ try {
     `HTTP ${ghost.status} · ${JSON.stringify(ghost.body).slice(0, 160)}`)
 } finally {
   await daemon.stop()
-  rmSync(DATA, { recursive: true, force: true })
+  closeDb()
+  // Restliche Griffe des beendeten Daemons gibt Windows verzoegert frei; die
+  // Wiederholung ist derselbe Griff wie in `session-lifecycle.mjs`.
+  rmSync(DATA, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
 }
 
 if (failed) {

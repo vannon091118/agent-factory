@@ -52,6 +52,7 @@ export async function startDaemon({ root, dataDir, name = 'daemon', env = {}, at
       try {
         const response = await fetch(`${base}/api/health`, { signal: AbortSignal.timeout(2000) })
         if (response.ok) return true
+      // Testaufbau: Fehler absichtlich ignoriert
       } catch {}
       if (Date.now() >= deadline) break
       await sleep(100)

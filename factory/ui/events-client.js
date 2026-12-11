@@ -208,6 +208,7 @@ export function createEventsClient({
       return
     }
     if (source) {
+      // Aufraeumen: ein bereits geschlossener Stream ist kein Fehler.
       try { source.close() } catch {}
       source = null
     }
@@ -222,6 +223,7 @@ export function createEventsClient({
       let version = EVENT_SCHEMA_VERSION
       try {
         version = Number(JSON.parse(msg?.data || '{}').schemaVersion || EVENT_SCHEMA_VERSION)
+      // Bestand: ein kaputter ready-Frame faellt auf die aktuelle Schema-Version.
       } catch {}
       if (version > EVENT_SCHEMA_VERSION) {
         // Der Server spricht einen neueren Vertrag. Raten waere schlimmer als
@@ -247,6 +249,7 @@ export function createEventsClient({
       if (stopped || source !== es) return
       try {
         handleStreamEvent(JSON.parse(msg.data))
+      // GEPRUEFT: ein unlesbares Event wird verworfen; der Client holt den Rueckstand ueber `since` nach. Ob das sichtbar sein muss, entscheidet der Eigentuemer.
       } catch {}
     }
     // Der Server schickt alle 15 s einen benannten Herzschlag. Er ist der
@@ -267,12 +270,14 @@ export function createEventsClient({
       // einer Replay-Meldung ueberschrieben werden.
       if (stopped || source !== es || contractMismatch) return
       let info = {}
+      // Bestand: ein kaputter truncated-Frame faellt auf die letzten bekannten Grenzen.
       try { info = JSON.parse(msg?.data || '{}') } catch {}
       replayGap = { limit: Number(info.limit) || 0, lastId: Number(info.lastId) || lastEventId }
       setConnection('stale', gapMessage(replayGap))
     })
     es.onerror = () => {
       if (source === es) {
+        // Aufraeumen: der Stream wird nach einem Fehler geschlossen und neu verbunden.
         try { es.close() } catch {}
         source = null
       }
@@ -286,6 +291,7 @@ export function createEventsClient({
     armStaleWatch()
     try {
       await recoverSince(0, 120)
+    // Aufraeumen: der Rueckstand wird best-effort geholt; der Stream startet danach ohnehin.
     } catch {}
     connectStream()
   }
@@ -295,6 +301,7 @@ export function createEventsClient({
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
     if (staleTimer) { clearInterval(staleTimer); staleTimer = null }
     if (source) {
+      // Aufraeumen: ein bereits geschlossener Stream ist kein Fehler.
       try { source.close() } catch {}
       source = null
     }

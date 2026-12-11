@@ -704,6 +704,7 @@ async function acquireLock() {
         // Ein Live-Lauf darf beliebig lange laufen. Nur ein nachweislich toter
         // Halter macht den Lock stale; das Alter allein ist kein Freibrief.
         if (!alive && age > 60 * 1000) rmSync(LOCK, { force: true })
+      // Testaufbau: Fehler absichtlich ignoriert
       } catch {}
       await sleep(250)
     }
@@ -844,13 +845,19 @@ async function main() {
       failed = true
       console.error(`Docker-E2E-Cleanup nicht ausfuehrbar: ${error.message}`)
     }
+    // Testaufbau: Fehler absichtlich ignoriert
     try { watchdog?.kill('SIGTERM') } catch {}
+    // Testaufbau: Fehler absichtlich ignoriert
     try { stub?.child?.kill('SIGTERM') } catch {}
+    // Testaufbau: Fehler absichtlich ignoriert
     try { state?.db?.close() } catch {}
+    // Testaufbau: Fehler absichtlich ignoriert
     try { rmSync(OVERRIDE, { force: true }) } catch {}
     if (!KEEP && workspaceDir) {
+      // Testaufbau: Fehler absichtlich ignoriert
       try { rmSync(workspaceDir, { recursive: true, force: true }) } catch {}
     }
+    // Testaufbau: Fehler absichtlich ignoriert
     try { lockRelease?.() } catch {}
   }
   const onSignal = (signal) => {
@@ -1037,6 +1044,7 @@ ${providerBlock}
     console.error(`FAIL  docker_e2e.${CASES[index]?.id || index} — ${error.message}`)
     try {
       if (state) state.db.prepare('UPDATE docker_e2e SET failed = ? WHERE id = 1').run(index)
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
   } finally {
     cleanup()

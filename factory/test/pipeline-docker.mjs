@@ -162,6 +162,7 @@ async function main() {
       // Nur Jobs dieses Laufs zaehlen; fremde Prozesse im selben Daemon zaehlen nicht.
       const active = (status.runningJobs || []).filter((job) => tracked.has(job.id)).length
       seen.maxRunning = Math.max(seen.maxRunning, active)
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
   }, 100)
 

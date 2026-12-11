@@ -1,6 +1,8 @@
 # FACTORY — offene Arbeit
 
-Stand: **11.12.2026**, Basis `main` @ `b0749ab` (#123), Zweig `fix/fokus-schwelle` (ab `fix/fehlerklassen` @ `96203a1`, PR #124), Doku-Schnitt `0.0.13q`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **11.12.2026**, Basis `main` @ `1c3677f` (#126), Zweig
+`fix/schlagwort-und-cvar` (ab `fix/fokus-schwelle` @ `e891a57`; Stapel auf
+#124 und #125, `main` per Merge nachgezogen, PR #127), Doku-Schnitt `0.0.13t`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -43,13 +45,20 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Provider mindestens 30 gebuchte Fälle mit `context_atoms`, dann ein
   Schätzwert mit Fallzahl und RMSE im Kommentar der Tabelle.
 
-- [ ] **Tiefenabnahme hier unvollständig: vier Chromium-Skips.** `responsive`,
-  `releaseLock`, `poolUi` und `releaseApi` brauchen ein Chromium-Binary. Ohne
-  `npm run test:ui:install` meldet der Lauf am 11.12.2026 `pass=2396 fail=0
-  not_run=0 skip=4` und damit `run=incomplete`. Das ist Umgebung, kein
-  Fehlschlag — und deshalb nicht als grün gezählt. Abnahme:
-  `npm run test:ui:install` plus `npm run test:ui:libs`, dann
-  `npm run test:deep` mit `run=complete`.
+- [ ] **Agnes-Secret wird abgelehnt (HTTP 401).** Das Projekt-Secret `Agnes`
+  liegt vor (`sk-…`, 73 Zeichen), aber `agnes-2.5-flash` und
+  `agnes-3.0-flash` antworten am 11.12.2026 mit `Invalid token`. Beleg:
+  `docs/evidence/e2e-live/2026-12-11-live.json`. Der Live-E2E läuft deshalb
+  mit dem tragenden Secret `Nvidia` (`nemotron-3.5-lightning-30b-a3b`, Job
+  `job-mxid2tac-e33ae5`, 23.933 ms, 6.880 Tokens). Abnahme: gültiger
+  Agnes-Key im Secret, `npm run test:e2e:live` fährt den Job mit
+  `agnes-2.5-flash` und endet mit HTTP 200.
+
+- [ ] **Live-E2E ist eigene Abnahme, nicht Teil von `npm test`/`test:deep`.**
+  `npm run test:e2e:live` startet einen echten Daemon, seeded den Modell-Pool
+  und fährt einen echten Job gegen den Provider. Der Lauf braucht Netz und
+  Secrets und bleibt deshalb außerhalb der Registry; ein fehlender Key ist
+  rot, kein Skip. Beleg: `docs/evidence/e2e-live/` (maskierte Keys).
 
 - [ ] **S3-Vorbedingungen ungeprüft.** Keyless-Health, Slot-Zählung ohne Key und
   Score-Rebuild außerhalb des Tests sind am 10.12.2026 **nicht** geprüft
@@ -119,6 +128,17 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 - [ ] **Relation Combo ohne Live-Provider belegt.** Formel, Evidenz und
   Injektion sind gegen Fixtures geprüft; ein echter Review-Lauf mit Provider,
   Fokus-Eskalation und messbaren Kosten fehlt.
+- [ ] **Entscheidung offen: `CVAR_MIN_SAMPLES` 36 oder 37.** Der Code führt 36
+  als Empfehlung, der Lauf vom 11.12.2026 misst stabil ab n = 37
+  (`docs/audits/analytics/cvar-stichprobe.md`, `factory/lib/analytics/risk.mjs`).
+  Abnahme: der Eigentümer entscheidet, danach Konstante, Anzeige und Audit in
+  einem Commit nachziehen.
+- [ ] **Gamma-Kopplung an `skill-quality.mjs` ist eine Eigentümer-Entscheidung.**
+  Formular, Belege und Wortabgleich fließen in den Qualitätswert ein
+  (Bürokratie statt Wirkung). Das ist eine Designentscheidung, kein Fehler in
+  dieser Baustelle, und bleibt hier offen; `GAMMA_PROVIDER_RHO_MAX` bleibt bis
+  zur Kalibrierung bei 30 echten Fällen leer. Abnahme: dokumentierte
+  Entscheidung, danach entweder entkoppelt oder die Kopplung begründet.
 - [ ] **Fokus-Schwelle ohne Live-Provider belegt.** Der Anker
   (`agent_context_state.threshold_base`), der Pool ohne den Gemessenen und die
   Schrumpfung (`k = 13`) sind gegen echte Zeilen geprüft (`relation` 43, fünf

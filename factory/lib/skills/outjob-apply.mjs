@@ -28,6 +28,7 @@ export function parseSkillOutjobResponse(rawContent = '') {
       if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
         return parsed
       }
+    // Bestand: eine unlesbare Outjob-Zeile wird uebersprungen; der naechste Lauf beginnt sauber.
     } catch {}
   }
   return null

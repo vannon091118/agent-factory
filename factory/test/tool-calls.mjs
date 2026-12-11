@@ -252,6 +252,7 @@ const stageRows = []
 for (let i = 1; i <= 20; i += 1) {
   const row = get("SELECT data FROM events WHERE type = 'stage.timing' ORDER BY seq DESC LIMIT 1 OFFSET ?", i - 1)
   if (!row) break
+  // Testaufbau: Fehler absichtlich ignoriert
   try { stageRows.push(JSON.parse(row.data)) } catch {}
 }
 const stageData = stageRows.find((row) => row.jobId === 'job-stage-test') || null

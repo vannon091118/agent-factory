@@ -48,6 +48,7 @@ export function buildHandoff(jobId, rows = [], budget = 8000) {
   let total = 0
   for (const row of rows) {
     let contract = null
+    // Bestand: ein kaputter Contract faellt auf null; der Handoff wertet ihn danach als fehlend.
     try { contract = JSON.parse(row.contract || 'null') } catch {}
     const summary = String(contract?.summary || '').trim()
     const body = String(row.result_preview || summary || '').trim()

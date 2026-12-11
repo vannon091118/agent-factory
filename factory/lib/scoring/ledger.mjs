@@ -22,6 +22,7 @@ export function loadScores(scope) {
     let vector = {}
     try {
       vector = JSON.parse(row.vector || '{}')
+    // Bestand: ein kaputter Vektor faellt auf {}; die uebrigen Zaehler bleiben lesbar.
     } catch {}
     out[scoreKey(scope, row.provider, row.model)] = {
       provider: row.provider,
@@ -265,6 +266,7 @@ export function modelScores(scope = null) {
     let vector = DEFAULT_VECTOR
     try {
       vector = normalizeVector(JSON.parse(row.vector || '{}'))
+    // Bestand: ein kaputter Vektor faellt auf den Default-Vektor.
     } catch {}
     return {
       scope: row.scope,

@@ -72,7 +72,12 @@ export const EXPECTED = {
   mission: 52,
   // Rechte-Preflight vor Stufe 1: Ableitung je Werkzeug und Pfadbereich,
   // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
-  preflight: 43,
+  preflight: 45,
+  // Rechte als Grenze: der Guard `rechte-preflight` je Werkzeugklasse —
+  // erlaubt, gesperrt, widerrufen, ohne Rechteblock. Die Freigabe kommt aus dem
+  // Missionsrecht (pfadgedeckt), nicht mehr nur aus `release_job`. 21 Pruefungen
+  // plus Fusszeile.
+  rightsGuard: 23,
   jobContract: 22,
   outbox: 15,
   transitions: 15,
@@ -126,7 +131,12 @@ export const EXPECTED = {
   orchestratorModule: 8,
   // Delegations-Luecke: Stufe 1 muss delegieren koennen, ein Manager ohne Kind
   // ist nicht fertig. 12 Pruefungen, gegen `1c3677f` gezaehlt.
-  gapsOrchestrator: 12,
+  gapsOrchestrator: 14,
+  // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
+  // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
+  // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
+  // Catch entfernt.
+  catchHygiene: 2,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -141,13 +151,19 @@ export const EXPECTED = {
   // 401/403 sind Key-Ablehnungen mit Providertext, 429 bleibt Limitpfad,
   // Key-Rotation und Folgeroute muessen weiter funktionieren.
   llmAuth: 18,
-  skills: 39,
+  // 39 + 5: Schlagwortsuche trifft ein Wort, keine Buchstabenfolge (vier
+  // deutsche Saetze ohne backend/release, zwei echte Treffer, Wortanfang bei
+  // Stammform, Wortgrenze und Grossschreibung des Kuerzels). 44 gezaehlte
+  // `^PASS `-Zeilen im Lauf (43 Pruefungen plus Fusszeile).
+  skills: 44,
   // Abgestufte Qualitaet: Konstanten, Monotonie ueber 16 Reihen, Evidence-Art,
   // Nachweis zum Auftrag, echte Telemetrie-Zeile, kein Rewrite von Bestand.
   skillQuality: 22,
   // CVaR und Wilson aus echten Zeilen, Mindeststichprobe, Rangfolge liest die
   // Werte nicht in die gewichtete Summe.
-  analyticsRisk: 17,
+  // 17 + 4: Stabilitaet wird ohne die Schwelle gemessen (eigener Mindestwert,
+  // `stableFrom = 12`, `null` bei Schwankung, CVaR unter 36 mit eigenem n).
+  analyticsRisk: 21,
   // Lauf-Wahrheit: pass/fail/skip/not_run, adoptierbar nur ohne Skip.
   runSummary: 13,
   // RPM-Fenster gegen injizierte Zeit: Freigabe, Wartezeit, Deckel, 20 Laeufe.
@@ -352,6 +368,7 @@ export const EXPECTED = {
 // sind die 36. und 37. Gate-Suite. Gate 35 -> 37, nativeSum 2415 -> 2435.
 // Dazu `capabilities` 38 -> 40 (typisierter Fehler, HTTP-Status) und
 // `sessionApi` 38 -> 39 (geschlossener Port antwortet 502): nativeSum 2438.
+
 // 10.12.2026, Nachtrag: `contractFields` 11 -> 12 (Cache-Invalidierung des
 // Katalogs) und `portraits` 31 -> 33 (Sitzordnung traegt das Rollengesicht,
 // kein Sitz teilt ein Gesicht). nativeSum 2439.
@@ -372,9 +389,21 @@ export const EXPECTED = {
 // und war damit in keinem Lauf.
 // 11.12.2026, registry:record: deep 112 -> 86 (gemessen, nicht geschaetzt).
 // 11.12.2026, registry:record: nativeSum 2500 -> 2505 (gemessen, nicht geschaetzt).
-// 11.12.2026, Delegations-Luecke: `gapsOrchestrator` (12) ist die 39. Gate-Suite.
-// Gate 38 -> 39, nativeSum 2505 -> 2517 (2505 + 12).
-export const REGISTRY_MIN = { gate: 39, deep: 86, nativeSum: 2517 }
+// 11.12.2026, registry:record: nativeSum 2505 -> 2513 (gemessen, nicht geschaetzt).
+// 11.12.2026, registry:record: nativeSum 2513 -> 2514 (gemessen, nicht geschaetzt).
+// 11.12.2026, registry:record: gate 38 -> 39, nativeSum 2514 -> 2522 (gemessen, nicht geschaetzt).
+// 11.12.2026, registry:record: gate 39 -> 40, nativeSum 2522 -> 2524 (gemessen, nicht geschaetzt).
+// 10.12.2026, Rechte durchsetzen: `rightsGuard` (21) laeuft im Tiefenlauf,
+// nicht im Gate. `deep` 86 -> 87. Die Gate-Zahl bleibt 37: der Guard ist kein
+// 60-Sekunden-Teil, und die Suite oeffnet ihre eigene Temp-DB wie `preflight`.
+// 10.12.2026, Schreibfreigabe aus dem Missionsrecht: `rightsGuard` 21 -> 22,
+// dann 22 -> 23 (gedeckter Pfad, ungedeckter Pfad, absoluter Pfad).
+// 11.12.2026, Merge von origin/main (40090ae, #126/#127): die Sollwerte unten
+// stehen auf dem Stand von main (gate 40, deep 86, nativeSum 2524). Dieser
+// Zweig setzt REGISTRY_MIN nicht im Merge; er wird einmal auf dem endgueltigen
+// Kopf gemessen.
+export const REGISTRY_MIN = { gate: 40, deep: 86, nativeSum: 2524 }
+
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -442,6 +471,9 @@ export const NATIVE_SUITES = [
   // zustand, Ablehnungen und der Abbruch zwischen Setup und Exchange. Gate,
   // weil hier der Fehler sitzt, der eine Mission auf `partial` festhaelt.
   { key: 'gapsOrchestrator', script: 'gaps-orchestrator.mjs', expected: EXPECTED.gapsOrchestrator, timeoutMs: 120000, estMs: 9000, gate: true },
+  // Still ist erlaubt, unbegruendet nicht: jeder leere Catch braucht einen
+  // Kommentar mit Grund. Reine Textpruefung ueber den Baum, kein Daemon.
+  { key: 'catchHygiene', script: 'catch-hygiene.mjs', expected: EXPECTED.catchHygiene, timeoutMs: 60000, estMs: 250, gate: true },
   // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
   // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
   { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },
@@ -488,7 +520,10 @@ export const NATIVE_SUITES = [
   // Mission, laesst den team_meeting-Job durch runJob/pump laufen und prueft,
   // dass executeTeamMeetingJob das Battle persistiert. Gate, weil der Pfad
   // nicht nur in einem npm-Skript leben darf.
-  { key: 'battlePath', script: 'battle-path.mjs', expected: EXPECTED.battlePath, timeoutMs: 60000, estMs: 0, gate: true },
+  // 120 s statt 60: auf diesem Host gemessen 48,7 s allein (11.12.2026). Ein
+  // Deckel 11 s ueber der Messung ist eine Wette, kein Test; er kippt, sobald
+  // ein zweiter Lauf CPU nimmt. Die Pruefungen sind unveraendert.
+  { key: 'battlePath', script: 'battle-path.mjs', expected: EXPECTED.battlePath, timeoutMs: 120000, estMs: 0, gate: true },
   // Agnes-Politik: Non-Flash-IDs werden an Katalog, Pool und Pin abgelehnt;
   // der Test braucht keine echten Modelle und keinen Key.
   { key: 'agnesFlash', script: 'agnes-flash.mjs', expected: EXPECTED.agnesFlash, timeoutMs: 60000, estMs: 80, gate: true },
@@ -627,7 +662,11 @@ export const NATIVE_SUITES = [
   // 3k. Provenienz: der Trace nennt den echten Grund.
   { key: 'routeProvenance', script: 'route-provenance.mjs', expected: EXPECTED.routeProvenance, timeoutMs: 180000, estMs: 3902 },
   // 3l. Release-Snapshot ohne spawnSync: Health antwortet, Budget bricht ab.
-  { key: 'releaseLock', script: 'release-lock.mjs', expected: EXPECTED.releaseLock, timeoutMs: 240000, estMs: 10670, requires: 'chromium' },
+  // Kein `requires: 'chromium'`: die Suite spricht HTTP mit einem echten
+  // Daemon und einem git-Shim, sie startet nie einen Browser. Der Eintrag war
+  // die falsche Registrierung hinter einem der vier Skips; ein Test, der ohne
+  // Browser gruen laeuft, darf nicht wegen Chromium springen.
+  { key: 'releaseLock', script: 'release-lock.mjs', expected: EXPECTED.releaseLock, timeoutMs: 240000, estMs: 10670 },
   // 3m. Auth-Pflicht: exponierte Bindung ohne Token startet nicht.
   { key: 'auth', script: 'auth-routes.mjs', expected: EXPECTED.auth, timeoutMs: 180000, estMs: 6031 },
   // 3m2. Leserecht als Standard. Die Suite stand seit dem Umbau im Baum, aber
@@ -727,6 +766,10 @@ export const NATIVE_SUITES = [
   // bleibt ein Nachweis-Werkzeug und keine Suite, weil er Prompt und Ablauf
   // vergleicht und nichts am Lauf behauptet.
   { key: 'preflight', script: 'preflight.mjs', expected: EXPECTED.preflight, timeoutMs: 60000, gate: true },
+  // Dieselben Rechte, aber als Grenze: der Guard entscheidet je Werkzeugklasse,
+  // ein Widerruf greift im laufenden Lauf, Altbestand bleibt erlaubt und wird
+  // als `rights_absent` markiert.
+  { key: 'rightsGuard', script: 'rights-guard.mjs', expected: EXPECTED.rightsGuard, timeoutMs: 60000, estMs: 400 },
   // Matrix: derselbe Fall durch alle Schichten (Policy, DB, Router).
   { key: 'routingMatrix', script: 'routing-matrix.mjs', expected: EXPECTED.routingMatrix, timeoutMs: 60000, estMs: 47 },
   // Persistenz der Router-Entscheidung, inklusive Fallback-Spur.
