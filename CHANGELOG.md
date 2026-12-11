@@ -73,12 +73,12 @@ Eigener Arbeitsbaum.
   ist eine Abhaengigkeit, keine Zusicherung; der Punkt steht offen in
   `todo.md`.
 - **Registry nicht angefasst.** `REGISTRY_MIN` bleibt auf dem Stand von `main`
-  (40/86/2524); auf dem endgueltigen Kopf gemessen: gate 41, deep 87,
-  nativeSum 2563. Der Sollwert bleibt stehen, registry:record ist nicht gelaufen.
+  (40/87/2551, Stand von `main` @ `ed72fe0`); auf dem endgueltigen Kopf
+  gemessen: gate 41, deep 87, nativeSum 2567. Der Sollwert bleibt stehen, registry:record ist nicht gelaufen.
 
 **Belege:** `gaps-orchestrator` 14/14 PASS, Exit 0. Probe 13 Mutanten,
 `survived 0`, `skipped 0`, Bericht `docs/audits/testkette/gaps-mutation.json`.
-Gate `npm test`: 925/925 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:46:20Z);
+Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
 `npm run test:docs` Exit 0.
 
 ## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
