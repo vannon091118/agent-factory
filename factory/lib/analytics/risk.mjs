@@ -27,6 +27,11 @@ export const CVAR_ALPHA = 0.10
  * zirkulaeren Lauf: er begann erst bei 36 und konnte deshalb nur 36
  * bestaetigen. 36 bleibt als Empfehlung stehen und liegt damit einen Lauf
  * unter der Messung. Aendert sich die Mischung, laeuft das Werkzeug neu.
+ *
+ * ENTSCHEIDUNG OFFEN: Code sagt 36, der Lauf vom 11.12.2026 sagt 37
+ * (`docs/audits/analytics/cvar-stichprobe.md`, Abschnitt "Kennzahlen des
+ * Laufs"). 36 oder 37 entscheidet der Eigentuemer; bis dahin bleibt 36 stehen,
+ * damit die Anzeige nicht ohne Beschluss umspringt.
  */
 export const CVAR_MIN_SAMPLES = 36
 

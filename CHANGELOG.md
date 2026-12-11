@@ -41,8 +41,12 @@ von Hand.
   benanntem Grund; 0 geloggt; 2 als `// GEPRUEFT:` markiert und offen gemeldet
   (`factory/ui/store.js:145` Abonnent, `factory/lib/orchestrator/pool.mjs:170`
   Scoring-Probe). Testcode: `// Testaufbau: Fehler absichtlich ignoriert`.
-- **Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
+- **  Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
   `throw`, kein neuer Logger, keine neue Abhängigkeit.
+- **CVaR-Entscheidung sichtbar gemacht.** `analytics/risk.mjs` nennt beide
+  Zahlen (Code 36 als Empfehlung, Lauf vom 11.12.2026: stabil ab 37,
+  `docs/audits/analytics/cvar-stichprobe.md`), `todo.md` führt die offene
+  Entscheidung. Kein Code geändert.
 **Belege:** `npm test` → `GATE pass`, 909/909, Exit 0. `npm run test:docs`
 Exit 0. `npm run test:deep`: 2415/2415 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
 `run=incomplete`, Exit 1. `registry:record`: gate 40 · deep 86 · nativeSum 2524.

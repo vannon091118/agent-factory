@@ -2,7 +2,7 @@
 
 Stand: **11.12.2026**, Basis `main` @ `1c3677f` (#126), Zweig
 `fix/schlagwort-und-cvar` (ab `fix/fokus-schwelle` @ `e891a57`; Stapel auf
-#124 und #125, `main` per Merge nachgezogen, PR #127), Doku-Schnitt `0.0.13r`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+#124 und #125, `main` per Merge nachgezogen, PR #127), Doku-Schnitt `0.0.13s`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -100,6 +100,11 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 - [ ] **Relation Combo ohne Live-Provider belegt.** Formel, Evidenz und
   Injektion sind gegen Fixtures geprüft; ein echter Review-Lauf mit Provider,
   Fokus-Eskalation und messbaren Kosten fehlt.
+- [ ] **Entscheidung offen: `CVAR_MIN_SAMPLES` 36 oder 37.** Der Code führt 36
+  als Empfehlung, der Lauf vom 11.12.2026 misst stabil ab n = 37
+  (`docs/audits/analytics/cvar-stichprobe.md`, `factory/lib/analytics/risk.mjs`).
+  Abnahme: der Eigentümer entscheidet, danach Konstante, Anzeige und Audit in
+  einem Commit nachziehen.
 - [ ] **Gamma-Kopplung an `skill-quality.mjs` ist eine Eigentümer-Entscheidung.**
   Formular, Belege und Wortabgleich fließen in den Qualitätswert ein
   (Bürokratie statt Wirkung). Das ist eine Designentscheidung, kein Fehler in
