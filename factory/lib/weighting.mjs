@@ -191,6 +191,9 @@ export const ESCALATION = Object.freeze({
   errorPressure: { warn: 0.35, escalate: 0.6, fail: 0.8, consumer: null, meaning: 'Fehlversuche / Versuche eines Modells' },
   contractRetries: { warn: 1, escalate: 2, fail: 3, consumer: null, meaning: 'Format-Korrekturversuche pro Job' },
   promptBudgetUse: { warn: 0.8, escalate: 0.95, fail: 1.01, consumer: 'report-weights', meaning: 'Benutzte Tokens / Budget' },
+  // CUSUM-Stand S geteilt durch die Alarmgrenze h. 1.0 ist der Alarm selbst;
+  // `fail` liegt darueber, weil ein einzelner Alarm noch kein Totalausfall ist.
+  qualityDrop: { warn: 0.5, escalate: 0.9, fail: 1.5, consumer: 'analytics/cusum.mjs -> guild/ranking.mjs (qualityControl)', meaning: 'CUSUM S/h nach Qualitaetsabfall' },
 })
 
 export function escalationLevel(metric, value) {

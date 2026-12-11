@@ -4,6 +4,7 @@
 import { all, get } from '../db.mjs'
 import { CVAR_MIN_SAMPLES, cvarLowerTail, qualityRisk, wilsonLower } from '../analytics/risk.mjs'
 import { COST_CV_LAMBDA_K, COST_MIN_SAMPLES, costScoreFrom, spreadAdjustedCost } from '../analytics/cost-risk.mjs'
+import { CUSUM_H, CUSUM_K, CUSUM_MU0, cusumQuality, qualityEscalationLevel } from '../analytics/cusum.mjs'
 import { modelScores } from '../model-router.mjs'
 import { LEVEL_THRESHOLDS_BASE, levelForXp } from '../progression.mjs'
 import { TEAM_SIZE, parseJson } from './base.mjs'
@@ -42,6 +43,14 @@ function blankMetric() {
       qualitySamples: 0,
       wilsonLower: null, wilsonReason: 'keine abgeschlossenen oder fehlgeschlagenen Jobs',
       wilsonSamples: 0, successRate: null,
+    },
+    // CUSUM ueber dieselbe Qualitaetsreihe. Der Level kommt aus derselben
+    // `ESCALATION`-Skala wie Contract- und Budgetmetriken; er straf den Score
+    // noch nicht, er macht den Abfall sichtbar und benannt.
+    qualityControl: {
+      level: 'unknown', state: 'no_data', s: 0, peakS: 0, h: CUSUM_H,
+      mu0: CUSUM_MU0, k: CUSUM_K, alarms: 0, alarmAt: null,
+      deescalationAt: null, samples: 0, reason: 'keine Messläufe',
     },
   }
 }
@@ -192,6 +201,7 @@ function metricsForIdentities(rows = []) {
     const qrisk = qualityRisk(qualities.get(id) || [])
     const cvar = cvarLowerTail(qualities.get(id) || [])
     const wilson = wilsonLower(metric.completed, metric.failed)
+    const control = cusumQuality(qualities.get(id) || [])
     metric.risk = {
       cvar: cvar.value,
       cvarReason: cvar.reason,
@@ -210,6 +220,20 @@ function metricsForIdentities(rows = []) {
       wilsonReason: wilson.reason,
       wilsonSamples: wilson.n,
       successRate: wilson.rate,
+    }
+    metric.qualityControl = {
+      level: qualityEscalationLevel(control),
+      state: control.state,
+      s: control.s,
+      peakS: control.peakS,
+      h: control.h,
+      mu0: control.mu0,
+      k: control.k,
+      alarms: control.alarms,
+      alarmAt: control.alarmAt,
+      deescalationAt: control.deescalationAt,
+      samples: control.n,
+      reason: control.reason,
     }
   }
   return out
@@ -448,6 +472,7 @@ function measureIdentities(rows, metrics) {
       relation: metric.relation,
       cost: metric.cost,
       risk: metric.risk,
+      qualityControl: metric.qualityControl,
       reason: '',
       active: true,
     }
