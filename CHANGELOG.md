@@ -26,6 +26,54 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13r — 2026-12-11 — Delegationslücke gemessen statt behauptet
+
+**Zweig `test/anti-happy-path-r2`**, abgezweigt von `main` @ `1c3677f` (#126).
+Kein Rebase, kein Push, kein Merge. Eigener Arbeitsbaum.
+
+- **Die Probe war für den Delegationspfad blind.** `closure(start, graph, 3)`
+  endete an `orchestrator/turn/run.mjs`; `turn/route.mjs`, `turn/exchange.mjs`,
+  `turn/finish.mjs` und `turn/budget.mjs` liegen eine Kante tiefer und hatten
+  damit keinen zuständigen Zeugen. Tiefe 6, benannt im Code als Grund. Der
+  Bereichsfilter (`--scope`, `GAPS_SCOPE`) zieht die Probe auf einen Teilbaum,
+  ohne die Kandidatenwahl zu ändern; der Bericht trägt den Bereich mit (`scope`).
+  Die Abdeckungsmessung bekommt 45 s statt 20 s: eine Suite, die unter
+  `NODE_V8_COVERAGE` länger braucht, lieferte vorher `0 %` und damit einen
+  Hotzone-Wert, der aus einem Timeout entstand.
+- **Neue Gate-Suite `gapsOrchestrator` (12 Prüfungen).** Die Frage ist nicht,
+  ob `runJob` läuft, sondern ob die Stufe 1 delegieren kann und ob ein Manager
+  ohne Kind als Fehler gilt. Erwartung jeweils vor dem Lauf notiert: Werkzeuge
+  der Phase `plan` (Delegieren, kein Schreiben), ein `complete` ohne Kind ist
+  keine Abnahme (95, Grund „keinen Kind-Job delegiert"), ein erlaubter
+  Rollenname legt genau ein Kind an, die Stufe steht danach auf `waiting`,
+  fremde Rolle und fehlende Abnahme werden abgelehnt, derselbe Auftrag zweimal
+  ergibt ein Kind, und ein Setup-Fehler endet als 97 ohne halben Zustand.
+- **Befund zum offenen Delegationsfehler: so nicht reproduzierbar.** Anfrage
+  und Werkzeugliste der Stufe 1 wurden abgefangen (`1c3677f`): der Request
+  trägt 11 Werkzeuge, darunter `dispatch_job` und `dispatch_jobs`; ein Aufruf
+  legt ein Kind an, die Stufe parkt in `waiting`. Die Werkzeugliste wird auf
+  diesem Stand nicht leer. `partial` mit Exit 96 kommt aus
+  `statusToExit("partial")` — das ist die Aussage des Modells im Contract,
+  nicht ein fehlendes Werkzeug. Was bleibt, ist ein stiller Pfad: ein Modell
+  mit `supportsTools: false` verliert die Werkzeugliste ohne Trace
+  (`llm/request.mjs`), und keine Route prüft das vor dem Aufruf.
+- **Registry nachgerechnet, nicht fortgeschrieben:** `gapsOrchestrator` ist die
+  39. Gate-Suite, `REGISTRY_MIN` 38 → 39 und 2505 → 2517 (2505 + 12).
+- **Mutationsprobe auf `factory/lib/orchestrator/**`:** 13 Mutanten in fünf
+  Dateien, 0 überlebt, 0 übersprungen. Repro: `node
+  factory/test/gaps-mutation.mjs --scope factory/lib/orchestrator/` (Bereichslauf);
+  der beigelegte Bericht ist der gezielte Lauf auf die fünf neuen Module.
+  `setup.mjs` 3/3 direkt durch `gapsOrchestrator`; `route.mjs` (4),
+  `exchange.mjs` (2), `finish.mjs` (2) und `budget.mjs` (2) nur mittelbar —
+  die schnelle Suite blieb grün, erst `workspace-registry.mjs` starb. Das ist
+  ein Beleg für eine Abhängigkeit, keine Zusicherung über das Verhalten; die
+  Stelle steht deshalb als offener Punkt in `todo.md`, nicht als erledigt.
+
+**Belege:** `gaps-orchestrator` 12/12 PASS, Exit 0. Probe 13 Mutanten,
+`survived 0`, `skipped 0`, 93 s, Bericht
+`docs/audits/testkette/gaps-mutation.json`. `node --check` auf alle drei
+geänderten Testdateien. **Nicht gelaufen:** `npm test`, `test:deep`, Browser.
+
 ## 0.0.13q — 2026-12-11 — Fokus-Schwelle hört auf, sich selbst zu bestätigen
 
 **Zweig `fix/fokus-schwelle`** (PR gegen `main`), abgezweigt von
@@ -212,62 +260,3 @@ Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
 Gate 37 Suiten, 852/852, `GATE pass`; `test:deep` 2366/2366, `run=complete`.
 `factory/lib/hooks.mjs` und `factory-tool.mjs` bleiben unberuehrt (fremde
 Arbeit auf `fix/git-filter-tokens`).
-
-## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
-
-**Drei Behauptungen, drei Belege**
-
-- **`purpose` war im Vertrag Pflicht und im Pruefer unbekannt.**
-  `contracts/output.json` fuehrt `plan.step.purpose`; `planProblem` prueft
-  `id`, `title`, `depends_on`, `expected_result`, `acceptance`. Ein
-  Plan-Schritt ohne Zweck bestand jede Abnahme. Jetzt liest der Pruefer die
-  Feldliste aus dem Katalog: `planStepFields()`. Ein neues Feld im Vertrag ist
-  damit sofort Pflicht — belegt mit einem erfundenen Feld `rollback`.
-- **Der Test rief echt nach draussen.** `refreshCapabilityMetadata` nimmt den
-  Transport als Parameter (`fetchImpl`), die Route gab ihn aber nicht her und
-  der Fehler kam als nacktes 500 `fetch failed` an. Reproduziert: ALT
-  `message="fetch failed"`, `code` leer; NEU `code=capabilities.unreachable`,
-  `message="NVIDIA NIM: /models nicht erreichbar (ENETUNREACH)"`. Die Route
-  uebersetzt: 502 fuer `capabilities.unreachable` und `provider_error`, 409
-  `no_key`, 404 `not_found`, 400 `bad_request`. Unbekannte Fehler bleiben 500.
-  In `session-api` haengen 36 Pruefungen an diesem Aufruf (`post()` brach ab).
-- **`runner` stand nur in Listen.** Die Cast-Tabelle war gestrichen, in der UI
-  war `runner` aber Reserveplatz, Portraet und Rueckfall. Jetzt ist `runner`
-  eine Rolle: `factory/roles/runner.txt`, Manager `team-lead`, Gilden-Sitz,
-  Identitaet `Fenn`, Zeile in `identities.csv` und `CAST.md`.
-
-**Weitere Vertragsluecken, gleicher Weg**
-
-- `findingFields` war Vokabular, niemand prueft es. Neu: `findingRequired:
-  ["problem"]` im Katalog, geprueft in `validateContract` (`findings[i].problem
-  fehlt`).
-- `required` wird generisch gelesen: ein neues Pflichtfeld im Katalog ist
-  sofort Pflicht, statt bis zum naechsten Handgriff Dekoration zu sein.
-- `planStages` und `stagePlan[].id` sind zwei Listen derselben Stufen; die
-  Suite vergleicht beide.
-- Die Zeilenzahlen in `prompt-plan.mjs` und `identities.mjs` fuehrten 39 bzw.
-  17 als Zahl. Jetzt: 40 Rollen (neuer Rollentext) und `DEFAULT_IDENTITIES.length`
-  statt einer Kopie.
-
-**Neue Gate-Suiten**
-
-- `contract-fields` (11): `purpose` fehlt/leer/gesetzt, jedes Katalogfeld
-  geprueft, neues Feld geprueft, Befund ohne Problem, zwei Stufenlisten.
-- `external-roles` (9): alle vier externen Rollen haben Dateien und keinen
-  Manager, `dispatch_job` weist sie ab, `factory_enqueue` (MCP) und
-  `POST /api/jobs` nehmen sie oben an, eine Rolle ohne Datei wird mit 400
-  `feld: role` abgewiesen. Gate 35 -> 37, nativeSum 2415 -> 2435.
-
-**Geprueft**
-
-- `npm test`: Exit 0, `pass=851 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass`.
-- `npm run test:docs`: Exit 0. `npm run test:deep`: Exit 0, `run=complete`,
-  `GATE pass`, kein Skip; `metrics.json` aus diesem Lauf adoptiert.
-- Zur Entscheidung Sonde: **keine**. Der Stub-Transport deckt den Store
-  (`capabilities.mjs`, ENETUNREACH), der geschlossene Port deckt die Route
-  (`session-api`, `lmstudio` -> 502 `capabilities.unreachable`).
-
-**Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
-keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.
-

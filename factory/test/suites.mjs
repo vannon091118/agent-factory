@@ -124,6 +124,9 @@ export const EXPECTED = {
   // Orchestrator-Schnitt: Exportliste der Fassade, Zyklusfreiheit,
   // Datei- und Funktionsgrenze, kein `export *`, Fassade ohne Koerper.
   orchestratorModule: 8,
+  // Delegations-Luecke: Stufe 1 muss delegieren koennen, ein Manager ohne Kind
+  // ist nicht fertig. 12 Pruefungen, gegen `1c3677f` gezaehlt.
+  gapsOrchestrator: 12,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -369,7 +372,9 @@ export const EXPECTED = {
 // und war damit in keinem Lauf.
 // 11.12.2026, registry:record: deep 112 -> 86 (gemessen, nicht geschaetzt).
 // 11.12.2026, registry:record: nativeSum 2500 -> 2505 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 38, deep: 86, nativeSum: 2505 }
+// 11.12.2026, Delegations-Luecke: `gapsOrchestrator` (12) ist die 39. Gate-Suite.
+// Gate 38 -> 39, nativeSum 2505 -> 2517 (2505 + 12).
+export const REGISTRY_MIN = { gate: 39, deep: 86, nativeSum: 2517 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -433,6 +438,10 @@ export const NATIVE_SUITES = [
   // Datei ueber 300 Zeilen, keine Funktion ueber 60. Gate, weil ein Refactor
   // ohne Waechter beim naechsten Edit wieder zum Monolithen wird.
   { key: 'orchestratorModule', script: 'orchestrator-module.mjs', expected: EXPECTED.orchestratorModule, timeoutMs: 60000, estMs: 150, gate: true },
+  // Der Delegationspfad selbst: Werkzeugliste der Stufe 1, Kind-Anlage, Warte-
+  // zustand, Ablehnungen und der Abbruch zwischen Setup und Exchange. Gate,
+  // weil hier der Fehler sitzt, der eine Mission auf `partial` festhaelt.
+  { key: 'gapsOrchestrator', script: 'gaps-orchestrator.mjs', expected: EXPECTED.gapsOrchestrator, timeoutMs: 120000, estMs: 9000, gate: true },
   // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
   // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
   { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },

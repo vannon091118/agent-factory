@@ -10,6 +10,27 @@ am 10.12.2026 nicht geprüft wurde, steht als `UNVERIFIED` — weder als falsch
 noch als grün. Punkte, deren Behauptung der Code widerlegt hat, sind aus dieser
 Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 
+## P0 — Delegationspfad und Lückenprobe
+
+- [ ] **`turn/*` wird nur mittelbar bewiesen.** `gapsOrchestrator` fängt
+  `setup.mjs` direkt (3/3 Mutanten). Für `turn/route.mjs`, `turn/exchange.mjs`,
+  `turn/finish.mjs` und `turn/budget.mjs` sind die 10 Mutanten getötet, aber
+  nicht von der schnellen zuständigen Suite: `loop-characterization` blieb grün,
+  erst `workspace-registry.mjs` starb (`pass=21 fail=0`, Exit ungleich 0). Das
+  belegt eine Abhängigkeit, keine Zusicherung über das Verhalten der Stelle.
+  Abnahme: je Modul ein Fall, der den Mutanten in der eigenen Suite rot macht —
+  dann steht `killed` statt `killed_by_other`. Beleg:
+  `docs/audits/testkette/gaps-mutation.json`.
+- [ ] **Stiller Werkzeugverlust bei `supportsTools: false`.**
+  `llm/request.mjs` lässt `tools` weg, ohne Trace und ohne Prüfung der Route.
+  Kein Modell im Katalog setzt das Feld heute auf `false`, deshalb ist der Pfad
+  latent, nicht akut. Erwartung: eine Manager-Rolle darf nicht auf eine Route
+  ohne Werkzeugfähigkeit fallen; ein Wechsel gehört in den Trace. Beleg:
+  `factory/test/gaps-orchestrator.mjs` prüft die Werkzeugliste, nicht die Route.
+- [ ] **`npm test` und `test:deep` auf diesem Zweig nicht gefahren.** Die
+  Registerzahlen sind nachgerechnet (`gapsOrchestrator` 12, Gate 39,
+  `nativeSum` 2517), nicht in einem Gesamtlauf bestätigt. `UNVERIFIED`.
+
 ## P0 — Gate und Integration
 
 - [ ] **Echte Provider-Kalibrierung fehlt weiter.** Das Werkzeug ist da
