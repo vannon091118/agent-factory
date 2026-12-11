@@ -102,6 +102,6 @@ ok('loopDecide.wired_in_loop',
   /step\.action === 'block_rounds'/.test(orchestrator) &&
   /decideStep\(\{ kind: 'wake'/.test(manager) &&
   /step\.action !== 'resume'/.test(manager),
-  'orchestrator.mjs und manager.mjs entscheiden ueber decideStep')
+  'turn/finish.mjs und manager/wake.mjs entscheiden ueber decideStep')
 
 process.exit(done('loopDecide') ? 0 : 1)

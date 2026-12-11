@@ -1,6 +1,6 @@
 # Architektur — Ist-Zustand
 
-Stand: `refactor/orchestrator-module` @ `0.0.13` (Basis `96203a1`), gemessen am 11.12.2026. Dieses Dokument
+Stand: `main` @ `c9d8756` (`0.0.13y`), geprüft am 11.12.2026. Dieses Dokument
 beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
 trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
@@ -243,7 +243,7 @@ unten (base → focus → evidence → turn).
 | Pruefrollen (eine Quelle) | `lib/role-truth.mjs` | `REVIEW_ROLES` (9, jede mit Rollendatei), `isReviewRole`; gelesen von `relation/base.mjs`, `review-independence.mjs`, `model-router.mjs`, `orchestrator/turn/exchange.mjs`; `contracts/output.json` fuehrt die Liste leer |
 | Job-Queue/Enqueue | `lib/job-queue.mjs` | `enqueue`, `enqueueBatch`, `configureJobQueue:24`; Job-Arten `work`, `skill_outjob`, `legacy_system`, `team_meeting` |
 | Job-Zustand (Transition-Guard) | `lib/domain/transitions.mjs` | `transition` ist der einzige Schreiber: CAS auf `(state, state_version)`; terminale Zustände werden nicht wiederbelebt; Suite `transitions` 15/15 |
-| Delegations-Loop | `lib/loop.mjs` | `createLoopContext` + `decideStep`: reine Decision Table für Wake-Guard, Manager-Wait und Rundenlimit; Orchestrator und Manager liefern nur Daten; Suite `loopDecide` 18/18 |
+| Delegations-Loop | `lib/loop.mjs` | `createLoopContext` + `decideStep`: reine Decision Table für Wake-Guard, Manager-Wait und Rundenlimit; zwei Entscheidungsstellen lesen sie: `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und `orchestrator/heartbeat-steps.mjs`); Suite `loopDecide` 18/18 |
 | Mission-Gate + Stufen | `lib/mission.mjs` + `lib/mission/{stages,gate}.mjs` | `MISSION_STAGES`, `treeState`, `stageGate` |
 | Team-Meeting/Battle (optional) | `lib/intake/question-catalog.mjs` + `lib/intake/catalog-store.mjs` + `lib/mission/battle.mjs` + `lib/mission/battle-store.mjs` + `lib/mission/stages.mjs` | Katalogentwurf mit Pflichtfragen wird persistiert; `catalogView` liefert nur `id`, `goal`, `missionId`, `status`, `catalog` und Zeitstempel, keinen Session-, Workspace- oder Rohkontext; `POST /api/catalogs/:id/approve` startet erst nach Antworten und Freigabe eine blockierte Mission und den Job `team_meeting`; `runJob` führt das Battle aus und speichert es in `battles`; fünf unabhängige Antworten auf den freigegebenen Fragenkatalog, je eigenes gepinntes Modell mit SHA-256-Fingerprint aus Modell, Provider, deklarierter Capability und gelerntem Vektor; Overlay mit n/5 und Differenzen, fünf Stimmen, Nutzer-Veto und -Freigabe; `approveBattleForMission` ruft `releaseBattleJobs` als einzigen Folgepfad auf und ordnet den Plan-Job ein; Veto/Reopen bleiben vor dem Plan-Job; ein fehlgeschlagenes Team-Meeting ist ueber `POST /api/missions/:id/team-meeting/retry` wiederholbar, ein Claim ohne Mission wird mit derselben Missions-ID fortgesetzt; eigener `job_kind = 'team_meeting'`; die Mission uebernimmt die Abnahme aus der Katalog-Pflichtfrage `acceptance`, ein Battle ohne Abnahme startet nicht; ein Fehler vor oder im Battle-Executor setzt die Stage `failed` und den Job terminal `failed`, statt `blocked` + `running` zu hinterlassen; ein Providerfehler im Battle behaelt seinen Exit (91), eine ungueltige Modellantwort endet als Contract-Fehler 95 |
 | Atomizer-Split | `lib/atomizer.mjs` + `lib/guild.mjs` (`atomizeGoal`) + `lib/mission/stages.mjs` (Plan) | mechanisch deterministisch (Listen, Dateien, Sätze) ohne Modell; semantisch nur mit Budget und nur wenn mechanisch nicht reicht; der Plan-Prompt trägt den mechanischen Split |
@@ -819,7 +819,10 @@ Bereinigung. Von 24 Basis-Versuchen waren 23 `complete`; die ersten 20
 gueltigen Laeufe stehen in `base.jsonl`, der `waiting`-Versuch in
 `base-attempts.jsonl`. Neu: 20/20 `complete`, alle sieben `stage.timing`-
 Stufen, SSE/Replay bis `job.end`; die Rohlogs liegen in
-`factory/benchmarks/live-2026-12-08-final/`.
+`factory/benchmarks/live-2026-12-08-final/`. Die Messung ist vom 08.12.2026 und
+damit älter als der Orchestrator-Schnitt vom 11.12.2026 (#126,
+`orchestrator.mjs` 1739 → 40 Zeilen Fassade): sie belegt keinen Lauf gegen den
+heutigen Orchestrator.
 
 | Metrik | Neu Median (IQR, min–max) | Basis Median (IQR, min–max) | Median-Differenz | 95%-CI der Differenz | Ausserhalb der Streuung? |
 | --- | ---: | ---: | ---: | ---: | --- |
