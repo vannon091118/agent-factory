@@ -26,6 +26,40 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
+
+**Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
+`nativeSum !== REGISTRY_MIN.nativeSum`. Wuchs der Baum um Pruefungen, war die
+Pruefung rot und der Text sagte „eine Suite oder ihre Pruefungen sind
+verschwunden" — obwohl nichts verschwunden war. Auf `main` nach #121 gemessen:
+**2460** gegen Soll 2438, also `FAIL registry.shrunk` und `GATE fail` in einem
+Lauf, der 851/851 gruen war.
+
+**Die neue Regel** (`factory/test/runner-gate.mjs`, `checkRegistry`):
+
+| Richtung | Antwort |
+|---|---|
+| unter dem Soll | echter Verlust: Gate rot, `FAIL registry.shrunk` mit der Differenz in Pruefungen (bzw. Suiten bei `gate`/`deep`) |
+| ueber dem Soll | kein Fehler: Lauf gruen, `WARN registry.stale` mit alter und neuer Zahl und dem Hinweis `npm run registry:record` |
+
+Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Der Fehlertext nennt
+deshalb den Hinweis, der ohne Einzelzahl traegt: faellt nur die Summe, prueft
+eine vorhandene Suite weniger; faellt auch `gate` oder `deep`, fehlt ein
+Registry-Eintrag.
+
+**Ein Werkzeug statt Handarbeit:** `npm run registry:record`
+(`factory/tools/registry-record.mjs`) rechnet den Stand mit `measureRegistry`
+und schreibt ihn nach `REGISTRY_MIN` in `factory/test/suites.mjs`, dazu eine
+Kommentarzeile mit Datum, alter und neuer Zahl. Die Kommentarhistorie bleibt
+stehen und wird nur ergaenzt. Ohne Unterschied schreibt das Werkzeug nichts.
+
+**Zwei Faelle in der Registry-Suite** (`gate-probe.mjs`, jetzt 18 statt 16):
+`gate.registry_shortfall_is_red` (2455 gegen 2461 -> rot, `registry.shrunk`,
+„6 Pruefungen" genannt; 36 Gate-Suiten -> „fehlt ein Registry-Eintrag") und
+`gate.registry_growth_warns_only` (2470 gegen 2461 -> gruen, eine
+`registry.stale`-Zeile mit beiden Zahlen). Die Probe laeuft vor jedem Gate- und
+Tiefenlauf und zaehlt nicht in `EXPECTED`; die Summe bleibt bei 2461.
+
 ## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
 
 **Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)

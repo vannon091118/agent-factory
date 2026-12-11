@@ -26,6 +26,7 @@
     "docs:metrics": "node factory/test/docs-metrics.mjs --from-log && node factory/metrics/doc-numbers.mjs --write",
     "metrics:record": "node factory/tools/metrics-record.mjs",
     "prompt:baseline": "node factory/tools/prompt-baseline.mjs",
+    "registry:record": "node factory/tools/registry-record.mjs",
     "docs:numbers": "node factory/metrics/doc-numbers.mjs --write",
     "verify:clean": "npm ci && npm test",
     "metrics:sync": "node factory/metrics/sync.mjs",
