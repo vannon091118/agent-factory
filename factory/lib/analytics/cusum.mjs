@@ -79,6 +79,8 @@ export function cusumQuality(values, {
         deescalationAt = deescalationAt === null ? position + 1 : deescalationAt
         recovered = 0
         s = 0
+        // Die alte Spitze darf den Level nach der Erholung nicht oben halten.
+        peakS = 0
       }
     } else {
       // Rundung je Schritt: 5 * 0.1 ist in Gleitkomma 0.4999999999999999 und
@@ -105,9 +107,11 @@ export function cusumQuality(values, {
   }
 
   const state = deescalationAt !== null && !latched ? 'recovered' : latched ? 'alarm' : 'ok'
-  const ratio = deescalationAt !== null && !latched
-    ? round4(s / limit)
-    : round4(Math.max(s, peakS) / limit)
+  // Nach der Erholung zaehlt der aktuelle Stand, nicht die alte Spitze. Sonst
+  // bliebe eine einmal alarmierte Persona fuer immer auf `escalate` stehen.
+  const ratio = state === 'alarm'
+    ? round4(Math.max(s, peakS) / limit)
+    : round4(s / limit)
   return {
     state, n: list.length, points, s: round4(s), peakS: round4(peakS), h: limit,
     mu0: target, k: drift, recoverySamples: recoveryLimit, alarms,

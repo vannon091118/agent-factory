@@ -45,7 +45,7 @@ function blankMetric() {
       wilsonSamples: 0, successRate: null,
     },
     // CUSUM ueber dieselbe Qualitaetsreihe. Der Level kommt aus derselben
-    // `ESCALATION`-Skala wie Contract- und Budgetmetriken; er straf den Score
+    // `ESCALATION`-Skala wie Contract- und Budgetmetriken; er straft den Score
     // noch nicht, er macht den Abfall sichtbar und benannt.
     qualityControl: {
       level: 'unknown', state: 'no_data', s: 0, peakS: 0, h: CUSUM_H,

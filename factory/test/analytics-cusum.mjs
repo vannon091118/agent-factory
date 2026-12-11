@@ -44,6 +44,8 @@ try {
     `alarmAt=${run.alarmAt}, alarms=${run.alarms}`)
   ok('cusum.deescalation_after_m', run.deescalationAt === 9 && run.state === 'recovered',
     `deescalationAt=${run.deescalationAt}, state=${run.state}`)
+  ok('cusum.recovered_level_ok', qualityEscalationLevel(run) === 'ok',
+    `level=${qualityEscalationLevel(run)}, s=${run.s}, peak=${run.peakS}`)
   ok('cusum.no_endless_loop', run.points.length === SERIES.length && Number.isFinite(run.s) && Number.isFinite(run.peakS),
     `punkte=${run.points.length}`)
   ok('cusum.reset_after_alarm', run.points[5].alarm === true && run.points[5].s === 0,

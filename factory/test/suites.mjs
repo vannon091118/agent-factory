@@ -143,7 +143,7 @@ export const EXPECTED = {
   // Streuung je Versuch: gleiches Mittel, kippende Rangfolge, Fallback.
   rankingCostRisk: 11,
   // CUSUM: Alarm nach n, Deeskalation nach m, kein Lauf ohne Ende.
-  analyticsCusum: 10,
+  analyticsCusum: 11,
   // Atome nur vollstaendig, Gamma null statt 0, Ranking ignoriert Gamma.
   contextGammaGuard: 8,
   // Lauf-Wahrheit: pass/fail/skip/not_run, adoptierbar nur ohne Skip.
@@ -354,7 +354,7 @@ export const EXPECTED = {
 // 2438 gelassen — auf `main` meldet der Waechter damit 2460 gemessen gegen
 // 2438 erwartet. Hier steht die gemessene Summe: 2439 + 22 = 2461. Kein
 // Deckel, keine Senkung; die Zahl kommt aus dem Gate-Lauf nach dem Merge.
-export const REGISTRY_MIN = { gate: 41, deep: 86, nativeSum: 2500 }
+export const REGISTRY_MIN = { gate: 41, deep: 86, nativeSum: 2501 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
