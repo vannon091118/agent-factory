@@ -146,7 +146,7 @@ try {
   // Hartes Loeschen nimmt Gespraech und Jobs mit. XP, Ledger und Telemetrie
   // bleiben: ein Ledger darf nur anhaengen, und eine geloeschte Session darf
   // die Kennzahlen nicht rueckwirkend verschieben. Nur die Verbindung faellt
-  // (ref_id/job_id auf NULL). Skill-Impulse haengen am Job und gehen mit ihm.
+  // (ref_id/job_id auf NULL) — fuer Telemetrie, Ledger und Skill-Impulse.
   const doomed = repo.createSession({ name: 'Doomed', project: 'probe' })
   repo.appendSessionMessage({ sessionId: doomed.id, role: 'user', body: 'verschwindet' })
   const at = new Date().toISOString()
@@ -174,7 +174,8 @@ try {
   const keptLedger = get("SELECT ref_id, xp_delta FROM progression_ledger WHERE source_key = 'doomed-1'")
   ok('delete.keeps_ledger', Boolean(keptLedger) && keptLedger.ref_id === null && Number(keptLedger.xp_delta) === 7, JSON.stringify(keptLedger || null))
   ok('delete.xp_not_shrunk', xpBefore === 10 && xpSum() === xpBefore, `vorher=${xpBefore} nachher=${xpSum()}`)
-  ok('delete.skill_impulse', !get("SELECT id FROM skill_impulses WHERE job_id = 'job-doomed'"))
+  const keptImpulse = get("SELECT job_id FROM skill_impulses WHERE source_key = 'doomed-2'")
+  ok('delete.keeps_skill_impulse', Boolean(keptImpulse) && keptImpulse.job_id === null, JSON.stringify(keptImpulse || null))
   ok('delete.keeps_other_session_job', Boolean(get("SELECT id FROM jobs WHERE id = 'job-keep'")))
   ok('delete.keeps_other_telemetry', Boolean(get("SELECT id FROM agent_work_telemetry WHERE job_id = 'job-keep'")))
   ok('delete.keeps_other_ledger', Boolean(get("SELECT id FROM progression_ledger WHERE ref_id = 'job-keep'")))

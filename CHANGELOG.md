@@ -55,16 +55,23 @@ dem Suchlauf „Fehlerklassen von heute“.
   Hochgewichts-Notizen aus `session.digest` (`droppedHigh`) statt eines
   Literals `null`; `weights` 41 → 43.
 - **Leere Kommazeile** in `suites.mjs` entfernt; `nativeSum` 2461 → 2464.
+- **`portraits` ist Gate-Teil.** `EXPECTED.portraits = 36` (im Lauf gemessen),
+  38. Gate-Suite, `nativeSum` 2464 → 2500; `npm test` läuft **890/890**. Vorher
+  lief die Suite nur per npm-Skript und war in keinem Lauf.
+- **`skill_impulses` bleiben beim Session-Delete** stehen und verlieren nur
+  `job_id` — derselbe Weg wie Telemetrie und Ledger; `session-lifecycle` prüft
+  die Zeile mit `job_id = NULL`.
 - **Doku berichtigt:** README (intake 96 aus `EXPECTED.intake`, Gate-Zahl als
   Verweis statt Handzahl), `MILESTONES.md` (Anker `orchestrator.mjs:700`),
   `docs/audits/weights/01-routing.md` (kein Löschpfad mehr, `stale`),
   `docs/ROADMAP.md` (Registry-Zahlen historisch datiert), `docs/ARCHITEKTUR.md`
   (Zeilenzahlen).
 
-**Belege:** `npm test` → `GATE pass`, 854/854, `test:docs` grün. `test:deep`:
-2355/2355 PASS, 0 FAIL, `not_run` 0, Rotation vollständig — Exit 1 nur wegen vier
+**Belege:** `npm test` → `GATE pass`, 890/890, `test:docs` grün. `test:deep`:
+2391/2391 PASS, 0 FAIL, `not_run` 0, Rotation vollständig — Exit 1 nur wegen vier
 Chromium-Suiten (`responsive`, `releaseLock`, `poolUi`, `releaseApi`), denen in
-dieser Umgebung `libglib` fehlt. Das ist ein Umgebungs-Skip, kein Fehlschlag.
+dieser Umgebung Systembibliotheken fehlen (`libX11`, `libXcomposite`, `libXdamage`
+u. a.). Das ist ein Umgebungs-Skip, kein Fehlschlag.
 
 ## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
 

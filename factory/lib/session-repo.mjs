@@ -225,10 +225,10 @@ export function restoreSession(id) {
 // Hartes Loeschen von Gespraech und Arbeit einer Session. Der Workspace wird
 // ausschliesslich aus der Registry gelesen; hier wird kein Pfad angefasst und
 // keine Projektdatei entfernt. Releases und Events bleiben als Projekt- bzw.
-// Betriebs-Audit bestehen. Telemetrie und Progressions-Ledger bleiben ebenfalls:
-// ein Ledger darf nur anhaengen, und eine geloeschte Session darf XP nicht
-// rueckwirkend senken. Ihre Zeilen verlieren nur die Verbindung zum Job
-// (`ref_id`/`job_id` auf NULL). Skill-Impulse haengen am Job und gehen mit ihm.
+// Betriebs-Audit bestehen. Telemetrie, Progressions-Ledger und Skill-Impulse
+// bleiben ebenfalls: ein Ledger darf nur anhaengen, und eine geloeschte Session
+// darf XP und Kennzahlen nicht rueckwirkend verschieben. Ihre Zeilen verlieren
+// nur die Verbindung zum Job (`ref_id`/`job_id` auf NULL).
 export function deleteSession(id, { force = false } = {}) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
@@ -258,7 +258,9 @@ export function deleteSession(id, { force = false } = {}) {
     // nichts mehr — genau wie nach einem echten Loeschen des Jobs.
     run('UPDATE agent_work_telemetry SET job_id = NULL WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
     run('UPDATE progression_ledger SET ref_id = NULL WHERE ref_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
-    run('DELETE FROM skill_impulses WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
+    // Gleiche Regel fuer den Lernimpuls: die Zeile ist ein Beleg, der Job ist
+    // der Bezug. Der Bezug faellt, der Beleg bleibt.
+    run('UPDATE skill_impulses SET job_id = NULL WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
     run('DELETE FROM jobs WHERE session_id = ?', id)
     run('DELETE FROM mission_reports WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)
     run('DELETE FROM mission_stages WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)

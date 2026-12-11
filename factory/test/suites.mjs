@@ -39,6 +39,10 @@ export const EXPECTED = {
   // melden dieselbe Zahl.
   models: 75,
   weights: 43,
+  // Seit 10.12.2026 Gate-Teil: die Sitzzuweisung ist eine Fachregel, kein
+  // Nebenschauplatz. 36 statt 33 (zwei Instanzen derselben Rolle, gedrehte
+  // IDs, `slot`-Zeilen), gemessen im Lauf, nicht geschaetzt.
+  portraits: 36,
   fallback: 6,
   keyless: 7,
   // 4 Cooldown-Faelle + 4 Sperr-Faelle (401 blockt, 401 meldet key_rejected,
@@ -353,7 +357,10 @@ export const EXPECTED = {
 // Rotation + 1), in `metrics/sync.mjs` 112 (alle Tiefen-Suiten). Beide lesen
 // jetzt `deepSuiteCount()`; die Zahl ist die gemessene Tiefenmenge, nicht eine
 // zweite Schaetzung.
-export const REGISTRY_MIN = { gate: 37, deep: 112, nativeSum: 2464 }
+// 10.12.2026, Portraet-Gate: `portraits` (36) ist die 38. Gate-Suite; Gate
+// 37 -> 38, nativeSum 2464 -> 2500. Die Suite lief vorher nur per npm-Skript
+// und war damit in keinem Lauf.
+export const REGISTRY_MIN = { gate: 38, deep: 112, nativeSum: 2500 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -432,6 +439,10 @@ export const NATIVE_SUITES = [
   // Buehnen-Dialog: reine Ableitung, kein DOM und kein Timer. Gate, weil die
   // Dauerformel und die Farbzuordnung sonst nur in einem npm-Skript leben.
   { key: 'stageDialog', script: 'stage-dialog.mjs', expected: EXPECTED.stageDialog, timeoutMs: 60000, estMs: 80, gate: true },
+  // Cast-Zuweisung: Rolle, Sitz, Eindeutigkeit, Legacy-Grenze. Gate, weil der
+  // Sitzfehler zuletzt nur in einer Suite ausserhalb des Runners sichtbar war.
+  //     10.12.2026 nachgemessen: 50 ms.
+  { key: 'portraits', script: 'portraits.mjs', expected: EXPECTED.portraits, timeoutMs: 60000, estMs: 50, gate: true },
   // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
   { key: 'projection', script: 'projection.mjs', expected: EXPECTED.projection, timeoutMs: 60000, estMs: 300, gate: true },
   // Performance: Profilentscheidung, reduzierte Dauer, Mal-Guard.
