@@ -82,6 +82,7 @@ export function memory(limit, providerId) {
     for (const row of all('SELECT key_id, state FROM routing')) {
       try {
         cache.keys[row.key_id] = JSON.parse(row.state)
+      // Bestand: ein kaputter Key-Zustand faellt auf den leeren Zustand.
       } catch {}
     }
     // Inflight ist prozessgebunden: nach einem Neustart ist nichts mehr unterwegs.

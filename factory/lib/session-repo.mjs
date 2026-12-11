@@ -599,6 +599,7 @@ export function listSessionMessages(sessionId, limit = 200) {
     sessionId, Math.max(1, Math.min(1000, Number(limit) || 200)),
   ).map((row) => {
     let meta = {}
+    // Bestand: eine kaputte meta-Spalte faellt auf {}; die Sitzung bleibt lesbar.
     try { meta = JSON.parse(row.meta || '{}') } catch {}
     return {
       id: row.id,

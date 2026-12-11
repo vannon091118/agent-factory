@@ -96,6 +96,7 @@ const post = (url, body) => json(url, {
 })
 const waitFor = async (url) => {
   for (let i = 0; i < 80; i++) {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { if ((await fetch(url)).ok) return true } catch {}
     await sleep(150)
   }

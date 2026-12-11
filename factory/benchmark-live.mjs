@@ -31,8 +31,10 @@ const base = `http://127.0.0.1:${PORT}`
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 const env = { ...process.env, FACTORY_PORT: String(PORT), FACTORY_DB: DB, FACTORY_DATA_DIR: TMP, FACTORY_WORKERS: '1', FACTORY_WORKSPACES: `live=${ROOT}|rw`, FACTORY_MODEL: MODEL }
 const daemon = (suffix) => spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')], { cwd: ROOT, env, stdio: ['ignore', openSync(path.join(TMP, 'daemon-' + suffix + '.log'), 'w'), openSync(path.join(TMP, 'daemon-' + suffix + '.err'), 'w')] })
+// Sonde: der Daemon antwortet erst spaeter; ein Netzfehler ist bis zum Timeout normal.
 const up = async () => { for (let i = 0; i < 100; i += 1) { try { if ((await fetch(base + '/api/health')).ok) return true } catch {}; await sleep(100) } return false }
 let child = daemon('init')
+// Aufraeumen beim Beenden: SIGKILL auf einen toten Prozess ist kein Fehler.
 try { if (!(await up())) throw new Error('init daemon not up') } finally { child.kill('SIGTERM'); await sleep(400); try { child.kill('SIGKILL') } catch {} }
 process.env.FACTORY_DB = DB; process.env.FACTORY_DATA_DIR = TMP; process.env.FACTORY_WORKSPACES = `live=${ROOT}|rw`
 const { run } = await import(pathToFileURL(path.join(ROOT, 'factory', 'lib', 'db.mjs')).href)
@@ -85,5 +87,6 @@ try {
   out.tools = ev.filter((e) => e.type === 'tool.call').map((e) => e.werkzeug)
   out.delegations = ev.filter((e) => e.type === 'job.dispatch' || e.type === 'job.queued').map((e) => e.type)
   out.types = Object.fromEntries([...new Set(ev.map((e) => e.type))].map((t) => [t, ev.filter((e) => e.type === t).length]))
+// Aufraeumen beim Beenden: SIGKILL auf einen toten Prozess ist kein Fehler.
 } catch (e) { out.err = e.message } finally { child.kill('SIGTERM'); await sleep(500); try { child.kill('SIGKILL') } catch {} }
 console.log(JSON.stringify(out))

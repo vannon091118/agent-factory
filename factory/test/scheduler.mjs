@@ -111,6 +111,7 @@ try {
   ok('scheduler.no_second_queue',
     all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%queue%'`).length === 0)
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { (await import('../lib/db.mjs')).closeDb() } catch {}
   await rm(TMP, { recursive: true, force: true })
 }

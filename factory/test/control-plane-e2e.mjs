@@ -146,6 +146,7 @@ try {
   const queueTables = all(`SELECT name FROM sqlite_master WHERE type = 'table' AND name LIKE '%queue%'`)
   ok('control-plane.single_queue', queueTables.length === 0, queueTables.map((row) => row.name).join(','))
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { (await import('../lib/db.mjs')).closeDb() } catch {}
   await rm(TMP, { recursive: true, force: true })
 }

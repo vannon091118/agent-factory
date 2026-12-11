@@ -48,6 +48,7 @@ const {
   defaultAnimationSpecForDomain,
   parseSkillOutjobResponse,
 } = await import('../lib/skills.mjs')
+const { matchesKeyword } = await import('../lib/skills/shared.mjs')
 
 try {
   // --- 1. Dateninvarianten ------------------------------------------------
@@ -94,6 +95,39 @@ try {
   ok('skills.classify_contract_text', classifyWorkDomain({ task: '', contract: { summary: 'review der findings' } }) === 'review', 'Contract-Text zaehlt mit')
   ok('skills.classify_stage_fallback', classifyWorkDomain({ task: 'unbekannt', stage: 'final-gate' }) === 'testing', 'Stufe greift nur ohne Inhalt')
   ok('skills.classify_role_fallback', classifyWorkDomain({ task: '', role: 'editor' }) === 'frontend', 'Rollen-Default als letzte Instanz')
+
+  // --- 3b. Schlagwortsuche trifft Woerter, keine Buchstabenfolgen ----------
+  // `haystack.includes('sse')` traf "Ergebnisse" und "Prozessen", `pr` traf
+  // "Projekt", `git` traf "digitale". Das war keine Klassifikation, das war
+  // ein Teilstring-Zufall.
+  const noise = [
+    'Fasse die Ergebnisse der letzten Woche kurz zusammen.',
+    'Schreib eine Projektbeschreibung für die digitale Ausstellung.',
+    'Erkläre den Unterschied zwischen zwei Prozessen.',
+    'Bitte überarbeite den Text für die Pressemitteilung.',
+  ]
+  const noiseDomains = noise.map((task) => classifyWorkDomain({ task, role: 'editor' }))
+  ok('skills.keyword_no_partial_match',
+    noiseDomains.every((domain) => domain !== 'backend' && domain !== 'release'),
+    noiseDomains.join(' | '))
+  const sseHit = classifyWorkDomain({ task: 'Baue die Route für die SSE-Schicht', role: 'editor' })
+  const prHit = classifyWorkDomain({ task: 'Pushe den Commit und öffne den PR', role: 'editor' })
+  ok('skills.keyword_short_acronym_still_hits', sseHit === 'backend' && prHit === 'release',
+    `sse=${sseHit}, pr=${prHit}`)
+  ok('skills.keyword_word_start_stem_hits',
+    classifyWorkDomain({ task: 'Prüfe die Abnahme', role: 'editor' }) === 'testing',
+    classifyWorkDomain({ task: 'Prüfe die Abnahme', role: 'editor' }))
+  ok('skills.keyword_word_boundary',
+    matchesKeyword('Fasse die Ergebnisse zusammen.', 'sse') === false &&
+    matchesKeyword('Die SSE-Schicht läuft.', 'sse') === true &&
+    matchesKeyword('Projekt', 'pr') === false &&
+    matchesKeyword('öffne den PR', 'pr') === true,
+    'kurze Kuerzel nur als eigenes Wort')
+  ok('skills.keyword_stem_word_start',
+    matchesKeyword('Prüfe die Abnahme', 'prüf') === true &&
+    matchesKeyword('Hauptprüfung', 'prüf') === false &&
+    matchesKeyword('Geprüftes', 'prüf') === false,
+    'Wortanfang ja, Wortmitte nein')
 
   // --- 4. Katalogwahl -----------------------------------------------------
   const pick = selectSkillSpec('frontend', { task: 'layout grid' })
@@ -168,6 +202,7 @@ try {
   const secret = defaultAnimationSpecForDomain('frontend', true)
   ok('skills.animation_secret_power', secret.intensity === 3 && secret.particleCount >= base.particleCount && secret.label.endsWith('⚡') && secret.primaryColor === '#fbbf24', `${secret.label}/${secret.intensity}`)
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

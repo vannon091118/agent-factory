@@ -24,6 +24,7 @@ export function extractContractResult(text) {
         if (parsed && typeof parsed === 'object' && parsed.role && parsed.status && parsed.board) {
           return { contract: parsed, problem: null }
         }
+      // Bestand: ein Kandidat ohne JSON wird verworfen; der naechste Kandidat zaehlt.
       } catch {}
     }
     return { contract: null, problem: 'CONTRACT-Block fehlt: weder "CONTRACT:" noch ein JSON-Block mit role/status/board' }

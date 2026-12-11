@@ -102,6 +102,7 @@ const post = (url, body) => json(url, {
 const waitFor = async (url, ms = 20000) => {
   const until = Date.now() + ms
   while (Date.now() < until) {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { if ((await fetch(url)).ok) return true } catch {}
     await sleep(100)
   }

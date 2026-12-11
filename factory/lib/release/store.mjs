@@ -8,6 +8,7 @@ import { CONFIG_KEY, SNAPSHOT_BUDGET_MS, jsonArray, jsonObject } from './common.
 
 export function releaseConfig() {
   let saved = {}
+  // Bestand: eine kaputte Meta-Zeile faellt auf die Datei-Defaults.
   try { saved = JSON.parse(get(`SELECT value FROM meta WHERE key = ?`, CONFIG_KEY)?.value || '{}') } catch {}
   const fileDefaults = config.release && typeof config.release === 'object' ? config.release : {}
   const merged = { ...DEFAULT_RELEASE_CONFIG, ...fileDefaults, ...saved }

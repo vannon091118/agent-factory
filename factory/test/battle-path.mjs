@@ -746,5 +746,6 @@ await check('Pump: Fehler im Team-Meeting-Handler laesst die Stage nicht running
 })
 
 console.log(failed ? `Battle-Pfad: ${failed} Pruefung(en) fehlgeschlagen.` : `Battle-Pfad: ${passed}/${passed} Pruefungen bestanden.`)
+// Testaufbau: Fehler absichtlich ignoriert
 try { rmSync(dir, { recursive: true, force: true }) } catch {}
 if (failed) process.exit(1)

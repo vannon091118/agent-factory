@@ -32,6 +32,7 @@ if (keep !== '1' && workspaceDir && /(?:^|[\\/])workspace-W-[^\\/]+$/.test(works
   rmSync(workspaceDir, { recursive: true, force: true })
 }
 if (keep !== '1' && stubPid) {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { process.kill(Number(stubPid), 'SIGTERM') } catch {}
 }
 // Nur den Lock des verstorbenen Elternprozesses entfernen; ein neuer Lauf
@@ -39,5 +40,6 @@ if (keep !== '1' && stubPid) {
 if (keep !== '1' && lockPath && existsSync(lockPath)) {
   try {
     if (readFileSync(lockPath, 'utf8').trim() === String(parentPid)) rmSync(lockPath, { force: true })
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
 }

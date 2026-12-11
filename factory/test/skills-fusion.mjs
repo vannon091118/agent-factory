@@ -188,6 +188,7 @@ try {
     `view=${view.used} db=${dbRows.length}`)
   ok('skillsFusion.pool_view_capacity_reported', view.capacity >= 4 && view.isFull === false, `cap=${view.capacity} full=${view.isFull}`)
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

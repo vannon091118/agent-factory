@@ -71,6 +71,7 @@ export async function serveStatic({ req, res, route }) {
         res.writeHead(200, { 'Content-Type': type, 'Cache-Control': ['js', 'css', 'html'].includes(asset[2]) ? 'no-store' : 'public, max-age=3600' })
         res.end(source)
         return true
+      // Bestand: eine fehlende Datei ist der 404-Pfad, kein Ausnahmefall.
       } catch {}
     }
   }
@@ -87,6 +88,7 @@ export async function serveStatic({ req, res, route }) {
         res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' })
         res.end(req.method === 'HEAD' ? undefined : source)
         return true
+      // Bestand: eine unlesbare Datei ist der 404-Pfad, kein Ausnahmefall.
       } catch {}
     }
   }

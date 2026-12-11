@@ -58,6 +58,7 @@ async function discoverLocalModel(provider) {
   }
   if (!response.ok) throw bad(`${provider.name}: /models antwortet HTTP ${response.status}`)
   let parsed = null
+  // Sonde: eine nicht-JSON-Antwort wird als leere Modellliste gefuehrt, nicht als Absturz.
   try { parsed = await response.json() } catch {}
   const first = Array.isArray(parsed?.data) ? parsed.data[0] : null
   const id = first?.id || first?.name
@@ -148,6 +149,7 @@ export async function fetchProviderModels(body = {}) {
     throw bad(`${provider.name}: /models antwortet HTTP ${response.status}`)
   }
   let payload = null
+  // Sonde: eine nicht-JSON-Antwort wird als leere Modellliste gefuehrt, nicht als Absturz.
   try { payload = await response.json() } catch {}
   const discovered = parseModelPayload(payload, { providerId: provider.id })
   if (!discovered.length) {

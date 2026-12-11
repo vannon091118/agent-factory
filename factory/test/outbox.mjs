@@ -264,5 +264,6 @@ for (const result of results) {
 }
 console.log(`\nOutbox: ${results.length - failed}/${results.length} PASS`)
 closeDb()
+// Testaufbau: Fehler absichtlich ignoriert
 try { rmSync(dir, { recursive: true, force: true }) } catch {}
 process.exit(failed === 0 ? 0 : 1)

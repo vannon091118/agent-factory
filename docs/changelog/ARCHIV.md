@@ -39,11 +39,71 @@ Mit der messbaren Qualitaet (`0.0.13g`) ist `0.0.13b` gefolgt.
 Mit der einen Quelle fuer Rollen (`0.0.13k`) ist `0.0.13h` gefolgt.
 Mit dem geprueften Vertrag und dem typisierten Netzfehler (`0.0.13l`) ist
 `0.0.13i` gefolgt.
+Mit den Schlagworten und der unabhaengigen CVaR-Messung (`0.0.13r`) ist
+`0.0.13l` selbst hierher gewandert.
 Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
+
+**Drei Behauptungen, drei Belege**
+
+- **`purpose` war im Vertrag Pflicht und im Pruefer unbekannt.**
+  `contracts/output.json` fuehrt `plan.step.purpose`; `planProblem` prueft
+  `id`, `title`, `depends_on`, `expected_result`, `acceptance`. Ein
+  Plan-Schritt ohne Zweck bestand jede Abnahme. Jetzt liest der Pruefer die
+  Feldliste aus dem Katalog: `planStepFields()`. Ein neues Feld im Vertrag ist
+  damit sofort Pflicht — belegt mit einem erfundenen Feld `rollback`.
+- **Der Test rief echt nach draussen.** `refreshCapabilityMetadata` nimmt den
+  Transport als Parameter (`fetchImpl`), die Route gab ihn aber nicht her und
+  der Fehler kam als nacktes 500 `fetch failed` an. Reproduziert: ALT
+  `message="fetch failed"`, `code` leer; NEU `code=capabilities.unreachable`,
+  `message="NVIDIA NIM: /models nicht erreichbar (ENETUNREACH)"`. Die Route
+  uebersetzt: 502 fuer `capabilities.unreachable` und `provider_error`, 409
+  `no_key`, 404 `not_found`, 400 `bad_request`. Unbekannte Fehler bleiben 500.
+  In `session-api` haengen 36 Pruefungen an diesem Aufruf (`post()` brach ab).
+- **`runner` stand nur in Listen.** Die Cast-Tabelle war gestrichen, in der UI
+  war `runner` aber Reserveplatz, Portraet und Rueckfall. Jetzt ist `runner`
+  eine Rolle: `factory/roles/runner.txt`, Manager `team-lead`, Gilden-Sitz,
+  Identitaet `Fenn`, Zeile in `identities.csv` und `CAST.md`.
+
+**Weitere Vertragsluecken, gleicher Weg**
+
+- `findingFields` war Vokabular, niemand prueft es. Neu: `findingRequired:
+  ["problem"]` im Katalog, geprueft in `validateContract` (`findings[i].problem
+  fehlt`).
+- `required` wird generisch gelesen: ein neues Pflichtfeld im Katalog ist
+  sofort Pflicht, statt bis zum naechsten Handgriff Dekoration zu sein.
+- `planStages` und `stagePlan[].id` sind zwei Listen derselben Stufen; die
+  Suite vergleicht beide.
+- Die Zeilenzahlen in `prompt-plan.mjs` und `identities.mjs` fuehrten 39 bzw.
+  17 als Zahl. Jetzt: 40 Rollen (neuer Rollentext) und `DEFAULT_IDENTITIES.length`
+  statt einer Kopie.
+
+**Neue Gate-Suiten**
+
+- `contract-fields` (11): `purpose` fehlt/leer/gesetzt, jedes Katalogfeld
+  geprueft, neues Feld geprueft, Befund ohne Problem, zwei Stufenlisten.
+- `external-roles` (9): alle vier externen Rollen haben Dateien und keinen
+  Manager, `dispatch_job` weist sie ab, `factory_enqueue` (MCP) und
+  `POST /api/jobs` nehmen sie oben an, eine Rolle ohne Datei wird mit 400
+  `feld: role` abgewiesen. Gate 35 -> 37, nativeSum 2415 -> 2435.
+
+**Geprueft**
+
+- `npm test`: Exit 0, `pass=851 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass`.
+- `npm run test:docs`: Exit 0. `npm run test:deep`: Exit 0, `run=complete`,
+  `GATE pass`, kein Skip; `metrics.json` aus diesem Lauf adoptiert.
+- Zur Entscheidung Sonde: **keine**. Der Stub-Transport deckt den Store
+  (`capabilities.mjs`, ENETUNREACH), der geschlossene Port deckt die Route
+  (`session-api`, `lmstudio` -> 502 `capabilities.unreachable`).
+
+**Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
+keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.
 
 ## 0.0.13j — 2026-12-10 — Ein fremder Daemon ist kein Umgebungsfall
 

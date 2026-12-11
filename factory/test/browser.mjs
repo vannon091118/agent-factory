@@ -277,6 +277,7 @@ export async function resolveTarget({ suite = 'browser', dataDir = null, daemonE
     // Der Daemonlog ist der einzige Zeuge, warum ein gerade gestarteter Daemon
     // nicht mehr antwortet. Ohne ihn raet der naechste Leser.
     const log = typeof daemon.log === 'function' ? daemon.log().slice(-800) : ''
+    // Testaufbau: Fehler absichtlich ignoriert
     try { await daemon.stop() } catch {}
     throw new TargetError(`${error.message}${log ? ` · Daemonlog: ${log}` : ''}`)
   }
@@ -331,6 +332,7 @@ export async function openBrowser({ uiUrl, apiUrl = uiUrl, token = '', headed = 
       if (browser.isConnected()) {
         // Zweiter Versuch; bleibt er haengen, ist es eine Waise und der Test rot.
         stats.forced += 1
+        // Testaufbau: Fehler absichtlich ignoriert
         try { await browser.close() } catch {}
       }
       if (browser.isConnected()) {

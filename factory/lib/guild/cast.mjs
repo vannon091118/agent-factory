@@ -307,6 +307,7 @@ function skillsForRow(row, xp) {
   try {
     const parsed = JSON.parse(row.skills || '[]')
     if (Array.isArray(parsed)) defs = parsed.filter((entry) => entry && entry.key && entry.name)
+  // Bestand: eine kaputte skills-Spalte faellt auf die Katalogdefinition der Rolle.
   } catch {}
   if (!defs.length) defs = skillDefsFor(row.role, row.provider, { id: row.model })
   const share = Math.max(0, Math.round((Number(xp) || 0) / Math.max(1, defs.length)))

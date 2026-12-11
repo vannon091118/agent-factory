@@ -121,6 +121,7 @@ try {
   let restarted = null
   try {
     restarted = JSON.parse(String(child.stdout || '').trim().split('\n').pop())
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
   ok('plan.restart_reconstructs', child.status === 0 && restarted?.ids?.join(',') === 'plan:scope,implement:api,implement:ui', `${child.status} ${(child.stderr || '').slice(0, 120)}`)
 
@@ -203,6 +204,7 @@ try {
   let restartedKinds = null
   try {
     restartedKinds = JSON.parse(String(kindChild.stdout || '').trim().split('\n').pop())
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
   ok('plan.restart_stage_kind',
     kindChild.status === 0 && restartedKinds?.count === 5
@@ -228,6 +230,7 @@ try {
   let columnKind = null
   try {
     columnKind = JSON.parse(String(columnChild.stdout || '').trim().split('\n').pop())
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
   ok('plan.restart_stage_kind_is_column',
     columnChild.status === 0 && columnKind === 'adversarial-review',

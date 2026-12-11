@@ -49,6 +49,7 @@ export async function testKey({ name, value, providerId, model: wantedModel }) {
     try {
       const parsed = JSON.parse(text)
       if (Array.isArray(parsed.data)) count = parsed.data.length
+    // Sonde: eine nicht-JSON-Antwort ist ein Probenbefund; die Form wird danach als unbekannt gefuehrt.
     } catch {}
     const shape = count !== null
     checks.push({

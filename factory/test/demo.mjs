@@ -25,6 +25,7 @@ let stubLaeuft = false
 try {
   const res = await fetch(`http://127.0.0.1:${STUB_PORT}/v1/models`)
   stubLaeuft = res.status < 500
+// Testaufbau: Fehler absichtlich ignoriert
 } catch {}
 if (!stubLaeuft) {
   const stub = spawn(process.execPath, [path.join(ROOT, 'factory', 'test', 'stub.mjs')], {
@@ -37,6 +38,7 @@ if (!stubLaeuft) {
     try {
       await fetch(`http://127.0.0.1:${STUB_PORT}/v1/models`)
       break
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     await sleep(150)
   }
@@ -67,6 +69,7 @@ for (let i = 0; i < 60; i++) {
   try {
     const health = await api('/api/health')
     if (health.ok) break
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
   await sleep(200)
 }

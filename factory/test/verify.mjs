@@ -128,17 +128,21 @@ function claimRunMarker() {
     const previous = JSON.parse(fs.readFileSync(markerPath, 'utf8'))
     let alive = false
     if (Number.isInteger(previous.pid)) {
+      // Testaufbau: Fehler absichtlich ignoriert
       try { process.kill(previous.pid, 0); alive = true } catch {}
     }
     if (!alive) {
       console.error(`Hinweis: voriger ${runMode}-Lauf (Start ${previous.startedAt || '?'}, PID ${previous.pid || '?'}) endete ohne SUMMARY — abgebrochen oder vom Host beendet.`)
     }
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
   try {
     fs.writeFileSync(markerPath, JSON.stringify({ pid: process.pid, mode: runMode, startedAt: new Date().toISOString() }))
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
 }
 function releaseRunMarker() {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { fs.unlinkSync(markerPath) } catch {}
 }
 claimRunMarker()
@@ -242,6 +246,7 @@ function killTree(child) {
     try {
       process.kill(-child.pid, 'SIGKILL')
       return
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
   } else {
     const killed = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })

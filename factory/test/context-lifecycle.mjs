@@ -143,6 +143,7 @@ try {
     toolDefsFor('editor').some((def) => def.function.name === 'read_session_note')
       && toolDefsFor('test-agent').some((def) => def.function.name === 'read_session_note'))
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { (await import('../lib/db.mjs')).closeDb() } catch {}
   await rm(TMP, { recursive: true, force: true })
 }

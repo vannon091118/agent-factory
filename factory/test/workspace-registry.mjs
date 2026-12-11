@@ -188,6 +188,7 @@ run('DELETE FROM jobs WHERE id = ?', 'job-workspace-guard')
 // Ordner sperren.
 const { closeDb } = await import('../lib/db.mjs')
 closeDb()
+// Testaufbau: Fehler absichtlich ignoriert
 try { fs.rmSync(work, { recursive: true, force: true }) } catch {}
 
 if (failed) {

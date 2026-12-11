@@ -128,6 +128,7 @@ export function guildLinesFor(idOrKey) {
   try {
     const parsed = JSON.parse(identity.skills || '[]')
     if (Array.isArray(parsed)) skills = parsed
+  // Bestand: eine kaputte skills-Spalte faellt auf die leere Liste.
   } catch {}
   return {
     identity: { ...identity, skills },

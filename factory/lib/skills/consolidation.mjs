@@ -35,6 +35,7 @@ export function consolidateSelfImprovementSkills(sessionId = null) {
           fusedNames: res.fusedNames,
           summary: res.summary,
         })
+      // Bestand: eine Zeile ohne lesbare Metadaten zaehlt nicht als Kandidat.
       } catch {}
     } else if (pool.fusionReady) {
       fusionReady.push({
