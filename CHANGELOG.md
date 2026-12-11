@@ -26,24 +26,24 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
-## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
+## 0.0.13w — 2026-12-11 — Der Prompt haengt nicht mehr am Checkout
 
-- **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,
-  `npm run test:ui:libs` legt die fehlenden Systembibliotheken ohne root in
-  `factory/test/.browser-libs` ab. `responsive`, `poolUi` und `releaseApi`
-  laufen danach im echten Browser; `releaseLock` hatte nie einen Browser und
-  trug nur die falsche Registrierung `requires: 'chromium'` — der Eintrag ist
-  entfernt, die Suite spricht weiterhin HTTP mit einem echten Daemon.
-- **Ein fehlender Browser ist rot, kein Skip.** `skipVerdict` in
-  `factory/test/runner-gate.mjs` gibt `chromium` kein Skip-Recht; `browser.mjs`
-  beendet sich bei fehlenden Bibliotheken mit Exit 1 und `FAIL`.
-- **Echter Live-E2E.** `npm run test:e2e:live` faehrt einen echten Job gegen den
-  echten Provider (NVIDIA `nemotron-3.5-lightning-30b-a3b`): 23.933 ms, 6.880
-  Tokens, Job `job-mxid2tac-e33ae5`, Beleg mit maskierten Keys unter
-  `docs/evidence/e2e-live/2026-12-11-live.json`. Das Projekt-Secret `Agnes`
-  liegt vor, wird aber mit HTTP 401 `Invalid token` abgelehnt — offen, nicht
-  gruen geredet.
+**Der Befund:** `factory/lib/roles.mjs` reichte den Skilltext roh aus
+`readFile(..., 'utf8')` weiter. `skill/*.md` liegt in einem Windows-Checkout
+(`core.autocrlf=true`) als CRLF, und jedes CRLF kostet ein Byte im
+Systemprompt. Auf `main` (`40090ae`) in einem frischen Baum auf Windows
+gemessen: 35 von 40 Rollen sind 92 bis 163 Byte zu lang,
+`prompt.baseline_sha256` ist rot, obwohl sich kein Wort geaendert hat. Die
+Rollendatei war nicht betroffen, ihre Zerlegung prueft schon auf CRLF.
 
+**Die Aenderung:** `normalizeEol()` entfernt CR an der einen Lesestelle. Der
+Sollwert `factory/test/prompt-baseline.json` bleibt **unveraendert** — er
+haelt LF und stimmt nach dem Fix wieder: 40 Rollen byte-gleich.
+
+**Die Pruefungen:** `prompt.no_crlf_in_prompt` (kein CR in einem der 40
+Prompts) und `prompt.normalize_eol` (CRLF und CR werden zu LF). Mit dem rohen
+Lesevorgang meldet der Lauf 2 Fehler, mit dem Fix 13/13 PASS.
+`EXPECTED.promptPlan` folgt 12 -> 14; `REGISTRY_MIN` ist nicht angefasst.
 ## 0.0.13v — 2026-12-11 — Der Daemon lauscht vor dem Warmlauf, Schreiben im Auftrag
 
 **Merge von main (40090ae, #126/#127): eigene Aenderungen liegen in Modulen**
@@ -88,49 +88,23 @@ von Hand.
   getrennte Baustelle und steht im Bericht, nicht in diesem Eintrag.
 - `job-contract` 22/22, `contract-plan` 36/36, `contract-fields` gruen.
 
-## 0.0.13t — 2026-12-11 — Rechte sind jetzt eine Grenze, nicht eine Ermahnung (Stand 10.12.)
+## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
-**Der Preflight wirkte nur im Prompt**
-
-- **Der Rechteblock stand im Prompt und in `mission_rights`, aber kein
-  Werkzeug wurde daran gemessen.** Ein Modell, das seinen Rechteblock
-  ignorierte, schrieb weiter: die Guards prueften Rolle, Pfad, Freigabe — nie
-  die Rechte des Auftrags. Jetzt entscheidet `rechte-preflight`
-  (`lib/hooks.mjs`) je Aufruf anhand der Mission des Jobs: erlaubt, gesperrt,
-  offen und widerrufen sind Deny mit Grund; `write`, `test` und `artifact`
-  brauchen zusaetzlich einen Pfad im erlaubten Bereich.
-- **Der Widerruf war eine Pause.** Neu galt im Prompt die freundlichste Zeile,
-  und ein neuer Preflight (resume, Scope-Revision) gab ein widerrufenes Recht
-  zurueck. Rangfolge und Pfadpruefung stehen jetzt einmal in
-  `lib/mission/tool-rights.mjs`; `revoked` schlaegt `granted`, und
-  `applyPreflight` laesst einen Widerruf stehen. Der Guard liest die Zeilen bei
-  jedem Aufruf — kein Neuaufbau des Laufs noetig.
-- **Altbestand bleibt, ist aber sichtbar.** Ein Job ohne Mission oder eine
-  Mission ohne Rechteblock behaelt das bisherige Verhalten; der Trace schreibt
-  einmal je Auftrag `hook.rights_absent`. Ein Job mit Mission-ID ohne
-  Missionszeile ist eine unklare Bindung und wird verweigert.
-- **Ein Recht hebt keine andere Grenze auf.** Rolle, Pfadgrenze und
-  `edit`-Freigabe kommen zuerst; das Deny nennt deren Grund. Lesen traegt
-  bewusst keinen Pfadbereich: der Lesezaun bleibt `PROTECTED_PATHS`.
-- Nachweis: `factory/test/rights-guard.mjs` (20 Pruefungen, 21 PASS-Zeilen,
-  Exit 0; Tiefenlauf, nicht Gate), `hooks` 71 PASS, `preflight` 42 PASS,
-  `paths-guard`, `edit-approval` 8 PASS, `tool-calls` 39 PASS,
-  `docs-architektur` gruen.
-
-**Drei rote Stellen am Gate, die nicht von dieser Arbeit kamen — aber den
-Push blockierten** (jeweils auf e46106b nachgestellt):
-
-- `promptPlan`: der Sollwert `878dab4b…` stimmte an keiner Stelle der
-  Geschichte. Nachgemessen an 1210358 (dem Commit, der ihn setzte), e33b22a und
-  e46106b: alle drei `3af3cc50…`. Kein Drift, ein falsch eingetragener Wert;
-  neu gemessen, nicht abgesenkt.
-- Registry: `nativeSum` stand auf 2438, die Summe ueber `EXPECTED` ohne
-  `docker`/`empty` war am Integrationsstand 2460. `verify.mjs` verlangt
-  Gleichheit. Jetzt 2481 (2460 + 21 fuer `rightsGuard`).
-- `externalRoles`: neun gruene Pruefungen, dann EPERM im Aufraeumen. Ursache
-  war die eigene offene DB-Verbindung des Tests (`dispatch.mjs` → `db.mjs`),
-  nicht der Daemon; `closeDb()` vor dem Loeschen behebt es. Auf POSIX faellt
-  das nicht auf.
+- **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,
+  `npm run test:ui:libs` legt die fehlenden Systembibliotheken ohne root in
+  `factory/test/.browser-libs` ab. `responsive`, `poolUi` und `releaseApi`
+  laufen danach im echten Browser; `releaseLock` hatte nie einen Browser und
+  trug nur die falsche Registrierung `requires: 'chromium'` — der Eintrag ist
+  entfernt, die Suite spricht weiterhin HTTP mit einem echten Daemon.
+- **Ein fehlender Browser ist rot, kein Skip.** `skipVerdict` in
+  `factory/test/runner-gate.mjs` gibt `chromium` kein Skip-Recht; `browser.mjs`
+  beendet sich bei fehlenden Bibliotheken mit Exit 1 und `FAIL`.
+- **Echter Live-E2E.** `npm run test:e2e:live` faehrt einen echten Job gegen den
+  echten Provider (NVIDIA `nemotron-3.5-lightning-30b-a3b`): 23.933 ms, 6.880
+  Tokens, Job `job-mxid2tac-e33ae5`, Beleg mit maskierten Keys unter
+  `docs/evidence/e2e-live/2026-12-11-live.json`. Das Projekt-Secret `Agnes`
+  liegt vor, wird aber mit HTTP 401 `Invalid token` abgelehnt — offen, nicht
+  gruen geredet.
 
 ## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
 
@@ -250,107 +224,3 @@ Repariert sind die Funde aus der Fremdprüfung der Relation-Schwelle.
 Prüfergebnis. Die vier Teile (`responsive`, `releaseLock`, `poolUi`,
 `releaseApi`) sind deshalb als offen geführt, nicht als grün.
 
-## 0.0.13p — 2026-12-10 — Fehlerklassen: der Verlauf bleibt, der Sitz stimmt
-
-**Zweig `fix/fehlerklassen`** (PR #124), abgezweigt von `main` @ `59917a7`
-(#122); #123 ist als Merge nachgezogen, kein Rebase, kein Force-Push.
-Repariert sind die Funde aus dem Suchlauf „Fehlerklassen von heute“.
-
-- **Sitz statt ID, auch beim Aufrufer.** `TeamGrowth.jsx` reicht `slot` als
-  `seat` durch, `assignPortraits` liest `seat ?? slot`; `portraits` 33 → 36
-  (zwei `team-lead`-Instanzen, gedrehte IDs, Zeilen mit `slot`).
-- **`session-api` 39 bleibt 39.** Der Capability-Refresh am offenen Stub ist
-  strikt 200; der 502-Fall bleibt der eigene Fall nach geschlossenem Stub. Kein
-  Oder mehr, kein echtes Netz (`NVIDIA_BASE_URL` zeigt auf den Stub).
-- **`deleteSession` löscht keine Historie mehr.** `agent_work_telemetry.job_id`
-  und `progression_ledger.ref_id` werden auf NULL gesetzt, die Zeilen bleiben.
-  `job_id` ist in der DDL nullable; `migrate.mjs` baut Bestands-DBs per
-  Tabellen-Rebuild um (ALTER TABLE kann NOT NULL nicht entfernen).
-  `session-lifecycle` 29 → 30.
-- **`agents_delete_skills` löscht nur noch `agent_skills`.** `skill_impulses`
-  bleibt als Lernbeleg stehen.
-- **`rebuildModelScores()` löscht keine `model_scores`-Zeile mehr.** `stale = 1`
-  markiert eine Zeile ohne Ledger-Basis, `writeLedgerScore()` setzt `stale = 0`;
-  `loadScores()` filtert `stale = 0` — dieselbe Rangfolge wie vorher.
-- **Eine Ableitung für die Tiefenmenge.** `metrics/sync.mjs` las 112 (alle
-  Tiefen-Suiten), der Wächter 86 (Nicht-Gate + Rotation + 1). Nach dem Merge
-  von #123 gibt es genau eine Formel: `measureRegistry` in `runner-gate.mjs`,
-  gelesen von Wächter, `registry:record` und `metrics/sync.mjs`.
-- **`noteDropHigh` hat einen Leser.** Gezählt werden die echten verworfenen
-  Hochgewichts-Notizen aus `session.digest` (`droppedHigh`) statt eines
-  Literals `null`; `weights` 41 → 43.
-- **Leere Kommazeile** in `suites.mjs` entfernt; `nativeSum` 2461 → 2464.
-- **`portraits` ist Gate-Teil.** `EXPECTED.portraits = 36` (im Lauf gemessen),
-  38. Gate-Suite, `nativeSum` 2464 → 2500; `npm test` läuft **890/890**. Vorher
-  lief die Suite nur per npm-Skript und war in keinem Lauf.
-- **`skill_impulses` bleiben beim Session-Delete** stehen und verlieren nur
-  `job_id` — derselbe Weg wie Telemetrie und Ledger; `session-lifecycle` prüft
-  die Zeile mit `job_id = NULL`.
-- **Doku berichtigt:** README (intake 96 aus `EXPECTED.intake`, Gate-Zahl als
-  Verweis statt Handzahl), `MILESTONES.md` (Anker `orchestrator.mjs:700`),
-  `docs/audits/weights/01-routing.md` (kein Löschpfad mehr, `stale`),
-  `docs/ROADMAP.md` (Registry-Zahlen historisch datiert), `docs/ARCHITEKTUR.md`
-  (Zeilenzahlen).
-
-**Belege:** `npm test` → `GATE pass`, 890/890, `test:docs` grün. `test:deep`:
-2391/2391 PASS, 0 FAIL, `not_run` 0, Rotation vollständig — Exit 1 nur wegen vier
-Chromium-Suiten (`responsive`, `releaseLock`, `poolUi`, `releaseApi`), denen in
-dieser Umgebung Systembibliotheken fehlen (`libX11`, `libXcomposite`, `libXdamage`
-u. a.). Das ist ein Umgebungs-Skip, kein Fehlschlag.
-## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
-
-**Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
-`nativeSum !== REGISTRY_MIN.nativeSum`. Wuchs der Baum um Pruefungen, war die
-Pruefung rot und der Text sagte „eine Suite oder ihre Pruefungen sind
-verschwunden" — obwohl nichts verschwunden war. Auf `main` nach #121 gemessen:
-**2460** gegen Soll 2438, also `FAIL registry.shrunk` und `GATE fail` in einem
-Lauf, der 851/851 gruen war.
-
-**Die neue Regel** (`factory/test/runner-gate.mjs`, `checkRegistry`):
-
-| Richtung | Antwort |
-|---|---|
-| unter dem Soll | echter Verlust: Gate rot, `FAIL registry.shrunk` mit der Differenz in Pruefungen (bzw. Suiten bei `gate`/`deep`) |
-| ueber dem Soll | kein Fehler: Lauf gruen, `WARN registry.stale` mit alter und neuer Zahl und dem Hinweis `npm run registry:record` |
-
-Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Der Fehlertext nennt
-deshalb den Hinweis, der ohne Einzelzahl traegt: faellt nur die Summe, prueft
-eine vorhandene Suite weniger; faellt auch `gate` oder `deep`, fehlt ein
-Registry-Eintrag.
-
-**Ein Werkzeug statt Handarbeit:** `npm run registry:record`
-(`factory/tools/registry-record.mjs`) rechnet den Stand mit `measureRegistry`
-und schreibt ihn nach `REGISTRY_MIN` in `factory/test/suites.mjs`, dazu eine
-Kommentarzeile mit Datum, alter und neuer Zahl. Die Kommentarhistorie bleibt
-stehen und wird nur ergaenzt. Ohne Unterschied schreibt das Werkzeug nichts.
-
-**Zwei Faelle in der Registry-Suite** (`gate-probe.mjs`, jetzt 18 statt 16):
-`gate.registry_shortfall_is_red` (2455 gegen 2461 -> rot, `registry.shrunk`,
-„6 Pruefungen" genannt; 36 Gate-Suiten -> „fehlt ein Registry-Eintrag") und
-`gate.registry_growth_warns_only` (2470 gegen 2461 -> gruen, eine
-`registry.stale`-Zeile mit beiden Zahlen). Die Probe laeuft vor jedem Gate- und
-Tiefenlauf und zaehlt nicht in `EXPECTED`; die Summe bleibt bei 2461.
-
-## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
-
-**Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)
-war nicht drin. Jetzt ist `main` gemergt (kein Rebase, kein Force-Push):
-`factory/test/suites.mjs` fuehrt `EXPECTED.hooks` mit **71** aus #121 (22 neue
-Shell-Faelle), nicht mit den alten 49.
-
-**Zwei Kollisionen, beide von Hand aufgeloest.** Git hat `suites.mjs`
-textlich sauber zusammengefuehrt; kollidiert hat der Inhalt:
-
-| Stelle | vorher (Zweig) | #121 / `main` | jetzt |
-|---|---|---|---|
-| `EXPECTED.hooks` | 49 | 71 | **71** (von `main`) |
-| `REGISTRY_MIN.nativeSum` | 2439 | 2438 (stale) | **2461** (gemessen) |
-
-`main` hat `EXPECTED.hooks` auf 71 gezogen, `nativeSum` aber bei 2438 gelassen.
-Der Waechter meldet dort 2460 gemessen gegen 2438 erwartet. Hier steht die
-Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
-(Shell-Faelle) = 2461. Kein Deckel, keine Senkung.
-
-**Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
-2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
-`factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
