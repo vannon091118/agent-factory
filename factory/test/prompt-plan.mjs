@@ -41,7 +41,11 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // alle drei liefern `3af3cc50…`. Es gab also keinen Drift zwischen den
 // Commit-Staenden, sondern einen falsch eingetragenen Wert. Der Sollwert ist
 // neu gemessen, nicht abgesenkt; die Pruefung bleibt scharf.
-const BASELINE_SHA256 = '3af3cc5069db521e1d1af6349a92cc1872d795c12fa814c6cd6441dc17931b0c'
+// 10.12.2026, Schreibfreigabe im Teamlead: `team-lead.txt` sagt jetzt, dass ein
+// `editor`-Kind `release_job` mit Scope `edit` braucht. Das ist Inhalt einer
+// Rolle, also aendert sich der Sollwert — er ist neu gemessen, nicht
+// abgesenkt.
+const BASELINE_SHA256 = 'de146da2e9f131d71bb4be64db8f7c23acb15d2dc13e51e13bc4d25a26fa899f'
 const BASELINE_ROLES = 40
 const TASK = 'BASELINE-AUFTRAG: pruefe nichts, schreibe nichts.'
 const ROOT = '/tmp/ws'

@@ -68,7 +68,7 @@ export const EXPECTED = {
   mission: 52,
   // Rechte-Preflight vor Stufe 1: Ableitung je Werkzeug und Pfadbereich,
   // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
-  preflight: 44,
+  preflight: 45,
   // Rechte als Grenze: der Guard `rechte-preflight` je Werkzeugklasse —
   // erlaubt, gesperrt, widerrufen, ohne Rechteblock. Die Freigabe kommt aus dem
   // Missionsrecht (pfadgedeckt), nicht mehr nur aus `release_job`. 21 Pruefungen
@@ -355,7 +355,7 @@ export const EXPECTED = {
 // (die Freigabe kommt jetzt aus dem pfadgedeckten Missionsrecht; gedeckter
 // Pfad, ungedeckter Pfad und absoluter Pfad im Workspace). nativeSum 2481 ->
 // 2483.
-export const REGISTRY_MIN = { gate: 37, deep: 87, nativeSum: 2483 }
+export const REGISTRY_MIN = { gate: 37, deep: 87, nativeSum: 2485 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -457,7 +457,10 @@ export const NATIVE_SUITES = [
   // Mission, laesst den team_meeting-Job durch runJob/pump laufen und prueft,
   // dass executeTeamMeetingJob das Battle persistiert. Gate, weil der Pfad
   // nicht nur in einem npm-Skript leben darf.
-  { key: 'battlePath', script: 'battle-path.mjs', expected: EXPECTED.battlePath, timeoutMs: 60000, estMs: 0, gate: true },
+  // 120 s statt 60: auf diesem Host gemessen 48,7 s allein (11.12.2026). Ein
+  // Deckel 11 s ueber der Messung ist eine Wette, kein Test; er kippt, sobald
+  // ein zweiter Lauf CPU nimmt. Die Pruefungen sind unveraendert.
+  { key: 'battlePath', script: 'battle-path.mjs', expected: EXPECTED.battlePath, timeoutMs: 120000, estMs: 0, gate: true },
   // Agnes-Politik: Non-Flash-IDs werden an Katalog, Pool und Pin abgelehnt;
   // der Test braucht keine echten Modelle und keinen Key.
   { key: 'agnesFlash', script: 'agnes-flash.mjs', expected: EXPECTED.agnesFlash, timeoutMs: 60000, estMs: 80, gate: true },
