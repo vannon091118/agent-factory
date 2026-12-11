@@ -261,6 +261,7 @@ async function waitFor(url, attempts = 60) {
     try {
       const res = await fetch(url)
       if (res.ok) return true
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     await sleep(250)
   }

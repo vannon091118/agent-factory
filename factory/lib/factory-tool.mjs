@@ -227,6 +227,7 @@ function runTerminal(command, cwd) {
       resolve({ durationMs: Date.now() - started, ...result })
     }
     const timer = setTimeout(() => {
+      // Aufraeumen beim Timeout: SIGKILL auf einen toten Prozess ist kein Fehler.
       try { child?.kill('SIGKILL') } catch {}
       finish({ ok: false, exit: null, timeout: true, stdout, stderr: `${stderr}\n[Timeout ${TIMEOUT_MS} ms]`.trim() })
     }, TIMEOUT_MS)
@@ -297,6 +298,7 @@ export function listContractRequests({ sessionId = '', status = '' } = {}) {
   return all(`SELECT * FROM contract_requests ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY created_at DESC LIMIT 100`, ...params)
     .map((row) => {
       let impact = {}
+      // Bestand: ein kaputter impact-Wert faellt auf {}; der Befund bleibt lesbar.
       try { impact = JSON.parse(row.impact || '{}') } catch {}
       return { id: row.id, missionId: row.mission_id, sessionId: row.session_id, jobId: row.job_id, reason: row.reason,
         scope: row.scope, acceptance: row.acceptance, impact, status: row.status, decision: row.decision, decidedAt: row.decided_at, createdAt: row.created_at }

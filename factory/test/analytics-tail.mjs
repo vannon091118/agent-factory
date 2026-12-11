@@ -118,6 +118,7 @@ try {
   console.log(`TAIL  cvar=${overall.value} median=${median} wilson=${wilson.value} roh=${rawRate} stabil=${stability.stableFrom}`)
 } finally {
   closeDb()
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

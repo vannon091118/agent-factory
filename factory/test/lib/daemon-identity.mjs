@@ -56,6 +56,7 @@ export async function assureOwnDaemon(base, pid, { attempts = 1, waitMs = 100 } 
           reason: `Port ${port} gehoert einem fremden Daemon (${describeHealth(health)}), der eigene Kindprozess hat PID ${pid}`,
         }
       }
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     if (i + 1 < attempts) await new Promise((resolve) => setTimeout(resolve, waitMs))
   }

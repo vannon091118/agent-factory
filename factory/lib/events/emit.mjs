@@ -120,6 +120,7 @@ export function emitEvent(type, data = {}, options = {}) {
   if (written % 200 === 0) {
     try {
       pruneEvents(id - KEEP)
+    // Aufraeumen: die Retention ist best-effort; ein Prune-Fehler darf das Event nicht verlieren.
     } catch {}
   }
   // Jedes persistierte Event ist auch ein Live-Event. Ein Bus-Listener darf
@@ -127,6 +128,7 @@ export function emitEvent(type, data = {}, options = {}) {
   // der Broadcast best-effort und die Schreibnaht liefert weiter die Row.
   try {
     bus.emit('event', eventEnvelope({ id, t: at, type, data }))
+  // Aufraeumen: der Broadcast ist best-effort; die Zeile ist bereits geschrieben.
   } catch {}
   return { id, at, type, data, dedupeKey, correlationId }
 }

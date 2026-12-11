@@ -321,5 +321,6 @@ seedJob({ id: 'job-bbb2222', guildId: 'g-b', startedAt: started, finishedAt: fin
 
 const green = done('Forum-Chronik')
 closeDb()
+// Testaufbau: Fehler absichtlich ignoriert
 try { rmSync(dir, { recursive: true, force: true }) } catch {}
 process.exit(green ? 0 : 1)

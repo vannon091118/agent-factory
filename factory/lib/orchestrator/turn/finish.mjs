@@ -179,6 +179,7 @@ async function recordTurnStatus(turn, outcome) {
       stageText: contract.stageText || '',
       jobId: job.id,
     })
+  // Bestand: ein fehlender Kontext-Frame ist kein Abschlussfehler; der Job-Zustand ist bereits geschrieben.
   } catch {}
 }
 

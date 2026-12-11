@@ -43,6 +43,7 @@ const stub = http.createServer((req, res) => {
   req.on('data', (chunk) => { body += chunk })
   req.on('end', () => {
     let payload = {}
+    // Testaufbau: Fehler absichtlich ignoriert
     try { payload = JSON.parse(body || '{}') } catch {}
     calls.push(String(payload.model || ''))
     callTimes.push(Date.now())
@@ -89,6 +90,7 @@ const waitHealth = async (base, tries = 150) => {
     try {
       const health = await fetch(`${base}/api/health`)
       if (health.ok) return true
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     await sleep(120)
   }

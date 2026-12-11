@@ -79,6 +79,7 @@ try {
   failed = true
   console.log(`FAIL  rotation.state — ${error.message}`)
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(dir, { recursive: true, force: true }) } catch {}
 }
 process.exitCode = failed ? 1 : 0

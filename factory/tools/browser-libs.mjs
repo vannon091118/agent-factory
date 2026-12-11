@@ -205,10 +205,12 @@ function findBinaries() {
     const subdirs = ['']
     try {
       for (const sub of fs.readdirSync(base, { withFileTypes: true })) if (sub.isDirectory()) subdirs.push(sub.name)
+    // Sonde: ein optionales Verzeichnis darf fehlen; die Suche geht weiter.
     } catch {}
     for (const sub of subdirs) {
       for (const name of BINARIES) {
         const candidate = path.join(base, sub, name)
+        // Sonde: ein Kandidat ohne Datei wird uebersprungen; der naechste Pfad zaehlt.
         try { if (fs.statSync(candidate).isFile()) found.push(candidate) } catch {}
       }
     }
@@ -286,6 +288,7 @@ function downloadPackages(names) {
 
 function extractDebs() {
   let debs = []
+  // Sonde: fehlt das .deb-Verzeichnis, bleibt die Liste leer und meldet den Grund.
   try { debs = fs.readdirSync(DEB_DIR).filter((name) => name.endsWith('.deb')) } catch {}
   if (debs.length === 0) return { ok: false, detail: `keine .deb in ${DEB_DIR}` }
   fs.mkdirSync(LIB_ROOT, { recursive: true })

@@ -202,6 +202,7 @@ try {
   const secret = defaultAnimationSpecForDomain('frontend', true)
   ok('skills.animation_secret_power', secret.intensity === 3 && secret.particleCount >= base.particleCount && secret.label.endsWith('⚡') && secret.primaryColor === '#fbbf24', `${secret.label}/${secret.intensity}`)
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

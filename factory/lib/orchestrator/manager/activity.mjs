@@ -57,6 +57,7 @@ export function wakesManager(row) {
       if (String(thread.role || '') === 'orchestrator') return true
       try {
         if (JSON.parse(thread.mentions || '[]').includes('orchestrator')) return true
+      // Bestand: eine kaputte mentions-Liste faellt auf "keine"; der Thread bleibt lesbar.
       } catch {}
     }
   }

@@ -124,6 +124,11 @@ export const EXPECTED = {
   // Orchestrator-Schnitt: Exportliste der Fassade, Zyklusfreiheit,
   // Datei- und Funktionsgrenze, kein `export *`, Fassade ohne Koerper.
   orchestratorModule: 8,
+  // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
+  // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
+  // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
+  // Catch entfernt.
+  catchHygiene: 2,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -378,7 +383,8 @@ export const EXPECTED = {
 // 11.12.2026, registry:record: nativeSum 2505 -> 2513 (gemessen, nicht geschaetzt).
 // 11.12.2026, registry:record: nativeSum 2513 -> 2514 (gemessen, nicht geschaetzt).
 // 11.12.2026, registry:record: gate 38 -> 39, nativeSum 2514 -> 2522 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 39, deep: 86, nativeSum: 2522 }
+// 11.12.2026, registry:record: gate 39 -> 40, nativeSum 2522 -> 2524 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 40, deep: 86, nativeSum: 2524 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -442,6 +448,9 @@ export const NATIVE_SUITES = [
   // Datei ueber 300 Zeilen, keine Funktion ueber 60. Gate, weil ein Refactor
   // ohne Waechter beim naechsten Edit wieder zum Monolithen wird.
   { key: 'orchestratorModule', script: 'orchestrator-module.mjs', expected: EXPECTED.orchestratorModule, timeoutMs: 60000, estMs: 150, gate: true },
+  // Still ist erlaubt, unbegruendet nicht: jeder leere Catch braucht einen
+  // Kommentar mit Grund. Reine Textpruefung ueber den Baum, kein Daemon.
+  { key: 'catchHygiene', script: 'catch-hygiene.mjs', expected: EXPECTED.catchHygiene, timeoutMs: 60000, estMs: 250, gate: true },
   // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
   // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
   { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },

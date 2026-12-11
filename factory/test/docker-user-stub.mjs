@@ -86,6 +86,7 @@ const server = http.createServer(async (req, res) => {
   let raw = ''
   for await (const chunk of req) raw += chunk
   let body = {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { body = JSON.parse(raw) } catch {}
   const messages = body.messages || []
   const role = roleFrom(messages)

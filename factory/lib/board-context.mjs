@@ -103,6 +103,7 @@ export function freshApprovalNote(job, seen) {
   let approvals = []
   try {
     approvals = JSON.parse(row?.approvals || '[]')
+  // Bestand: eine kaputte approvals-Spalte faellt auf die leere Liste.
   } catch {}
   const fresh = approvals.filter((entry) => !seen.has(entry))
   for (const entry of fresh) seen.add(entry)
@@ -123,6 +124,7 @@ export function freshBoardNotes(job, seen) {
     if (seen.has(row.id)) continue
     seen.add(row.id)
     let mentions = []
+    // Bestand: eine kaputte mentions-Spalte faellt auf die leere Liste.
     try { mentions = JSON.parse(row.mentions || '[]') } catch {}
     const relevant = row.thread_role === job.role || mentions.includes(job.role)
     if (!relevant) continue

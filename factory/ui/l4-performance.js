@@ -120,6 +120,7 @@ export function createPerformanceGuard({ env = globalThis, onChange } = {}) {
           })
           observer.observe({ entryTypes: ['longtask'] })
         }
+      // Messung ist optional: fehlt die Browser-API, bleibt der Betrieb ohne Long-Task-Werte.
       } catch {}
     }
 
@@ -153,6 +154,7 @@ export function createPerformanceGuard({ env = globalThis, onChange } = {}) {
   }
 
   const stop = () => {
+    // Aufraeumen: ein bereits getrennter Beobachter ist kein Fehler.
     if (observer) { try { observer.disconnect() } catch {} observer = null }
     if (rafId && typeof env.cancelAnimationFrame === 'function') { env.cancelAnimationFrame(rafId); rafId = null }
     for (const fn of cleanupFns) fn()

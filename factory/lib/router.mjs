@@ -290,6 +290,7 @@ function routingMeta(providerId, keyCount, limit) {
   const provider = getProvider(providerId)
   const model = modelConfig(undefined, providerId)
   let endpoint = String(model.baseUrl || '')
+  // Bestand: ein unbrauchbarer Endpoint/URL faellt auf den Rohwert; die Anzeige bleibt lesbar.
   try { endpoint = new URL(endpoint).origin } catch {}
   const capacity = providerCapacity(providerId, limit)
   const visionPool = []

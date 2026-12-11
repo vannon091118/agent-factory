@@ -187,6 +187,7 @@ export async function runIntake(input = {}, deps = {}) {
     try {
       return await run(session.id)
     } catch (error) {
+      // Aufraeumen: die Session wird bei einem Fehler geschlossen; ein Close-Fehler darf den Originalfehler nicht ersetzen.
       try { (deps.closeSession || closeSession)(session.id) } catch {}
       throw error
     }
@@ -197,6 +198,7 @@ export async function runIntake(input = {}, deps = {}) {
   // eigenen Auftrag.
   let runtimeContext = ''
   if (decision.lane === 'quick' && decision.role === 'code-searcher' && /\b(main|master|branch|git|pull|push|commit|repo|repository)\b/i.test(task)) {
+    // Bestand: ohne Git-Kontext laeuft der Auftrag ohne Repo-Hinweis weiter; das ist eine Zutat, keine Pflicht.
     try { runtimeContext = await (deps.gitContext || gitContext)() } catch {}
   }
 

@@ -245,6 +245,8 @@ for (const result of results) {
   }
 }
 console.log(`\nInbox: ${results.length - failed}/${results.length} PASS`)
+// Testaufbau: Fehler absichtlich ignoriert
 try { closeDb() } catch {}
+// Testaufbau: Fehler absichtlich ignoriert
 try { rmSync(dir, { recursive: true, force: true }) } catch {}
 process.exit(failed === 0 ? 0 : 1)

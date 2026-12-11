@@ -37,6 +37,7 @@ async function ready() {
   for (let i = 0; i < 100; i += 1) {
     try {
       if ((await fetch(`${base}/api/status`)).ok) return
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     await new Promise((resolve) => setTimeout(resolve, 100))
   }

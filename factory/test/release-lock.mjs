@@ -179,6 +179,7 @@ async function waitFor(url, timeoutMs = 20000) {
     try {
       const response = await fetch(url)
       if (response.ok) return true
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     await sleep(150)
   }

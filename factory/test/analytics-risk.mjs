@@ -127,6 +127,7 @@ try {
   ok('risk.agent_unknown_null', empty.cvar.value === null && empty.wilson.value === null)
 } finally {
   closeDb()
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

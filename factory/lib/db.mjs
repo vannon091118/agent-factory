@@ -24,6 +24,7 @@ export function tx(fn) {
   } catch (error) {
     try {
       db.exec('ROLLBACK')
+    // Aufraeumen: ein Rollback im Fehlerpfad darf den Originalfehler nicht ersetzen.
     } catch {}
     throw error
   } finally {
@@ -62,9 +63,11 @@ export function endRun(id, outcome = 'ok') {
 export function closeDb() {
   try {
     db.exec('PRAGMA wal_checkpoint(TRUNCATE)')
+  // Aufraeumen beim Schliessen: ein Checkpoint-Fehler aendert den Zustand nicht mehr.
   } catch {}
   try {
     db.close()
+  // Aufraeumen beim Schliessen: der Handle ist danach wertlos, der Fehler aendert nichts.
   } catch {}
 }
 

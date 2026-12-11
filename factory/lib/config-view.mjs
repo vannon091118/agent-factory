@@ -15,6 +15,7 @@ export function configView() {
   let host = model.baseUrl
   try {
     host = new URL(model.baseUrl).host
+  // Bestand: ein unbrauchbarer baseUrl faellt auf den Rohwert; die Anzeige bleibt lesbar.
   } catch {}
   // total ist die Overlay-Summe ueber alle Key-Slots eines Providers. Sie ist
   // die Zahl, gegen die add/save pruefen; effective bleibt die tatsaechliche

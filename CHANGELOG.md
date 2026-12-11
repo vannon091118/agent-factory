@@ -26,6 +26,27 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
+
+**Zweig `fix/schlagwort-und-cvar`** (PR #127), aufbauend auf `03c0e25`.
+
+- **Neuer Gate-Test `catch-hygiene.mjs`.** Scannt `.mjs`/`.js`/`.jsx` ohne
+  `factory/ui-dist/` (Build-Ausgabe), findet 215 leere `catch {}` und
+  `catch (e) {}` und verlangt in derselben Zeile oder der Zeile darüber einen
+  Kommentar mit Grund. Rot nennt Datei und Zeile. Suite `catchHygiene`,
+  `EXPECTED` 2, Gate 39 → 40.
+- **Triage.** 89 Fundstellen im Produktivcode, 117 in `factory/test/`, 9 hatten
+  schon einen Grund. Produktiv: Aufräumen (Rollback, `close`, `kill`, `unlink`),
+  tolerierte Bestands-/Sondenfehler (JSON, URL, optionale Verzeichnisse) mit
+  benanntem Grund; 0 geloggt; 2 als `// GEPRUEFT:` markiert und offen gemeldet
+  (`factory/ui/store.js:145` Abonnent, `factory/lib/orchestrator/pool.mjs:170`
+  Scoring-Probe). Testcode: `// Testaufbau: Fehler absichtlich ignoriert`.
+- **Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
+  `throw`, kein neuer Logger, keine neue Abhängigkeit.
+**Belege:** `npm test` → `GATE pass`, 909/909, Exit 0. `npm run test:docs`
+Exit 0. `npm run test:deep`: 2415/2415 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
+`run=incomplete`, Exit 1. `registry:record`: gate 40 · deep 86 · nativeSum 2524.
+
 ## 0.0.13r — 2026-12-11 — Schlagworte treffen Wörter, CVaR misst ohne Voraussetzung
 
 **Zweig `fix/schlagwort-und-cvar`** (PR gegen `main`), abgezweigt von

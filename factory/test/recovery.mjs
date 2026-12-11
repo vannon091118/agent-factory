@@ -110,6 +110,7 @@ try {
     encoding: 'utf8',
   })
   let persisted = null
+  // Testaufbau: Fehler absichtlich ignoriert
   try { persisted = JSON.parse(String(restarted.stdout || '').trim().split('\n').pop()) } catch {}
   ok('recovery.release_attempt_persisted',
     restarted.status === 0 && Number(persisted?.release_attempts) === 2,
@@ -143,6 +144,7 @@ try {
   ok('recovery.recoveries_have_cause',
     all('SELECT cause, action, result FROM recoveries').every((row) => row.cause && row.action && row.result))
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { (await import('../lib/db.mjs')).closeDb() } catch {}
   await rm(TMP, { recursive: true, force: true })
 }

@@ -35,6 +35,7 @@ function evidenceFromJobs(jobs, tone, fileCount = 0) {
   const proof = []
   for (const job of jobs) {
     let contract = null
+    // Bestand: ein kaputter Contract faellt auf null; die Evidence-Liste bleibt leer.
     try { contract = JSON.parse(job.contract || 'null') } catch {}
     const evidence = Array.isArray(contract?.evidence) ? contract.evidence : []
     for (const entry of evidence) {

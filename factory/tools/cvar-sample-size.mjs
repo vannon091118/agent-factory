@@ -173,5 +173,6 @@ try {
   }
 } finally {
   closeDb()
+  // Aufraeumen: das Temp-Verzeichnis soll weg sein; ein Fehler aendert das Ergebnis nicht.
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }

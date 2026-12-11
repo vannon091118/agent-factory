@@ -125,6 +125,7 @@ async function request(label, method, route, body, save = true) {
   })
   const text = await response.text()
   let parsed = text
+  // Testaufbau: Fehler absichtlich ignoriert
   try { parsed = JSON.parse(text) } catch {}
   if (save) {
     await writeFile(
@@ -145,6 +146,7 @@ try {
   for (let i = 0; i < 80 && !up; i += 1) {
     try {
       up = (await fetch(`${base}/api/health`)).ok
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     if (!up) await sleep(200)
   }
@@ -211,6 +213,7 @@ try {
   console.error(`FAIL  evidence.exception — ${(error.stack || error.message).split('\n')[0]}`)
   await writeFile(path.join(OUT, '00-error.log'), `${error.stack || error.message}\nDaemon-Log:\n${daemonLog.slice(-4000)}\n`)
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { daemon.kill('SIGKILL') } catch {}
   await new Promise((resolve) => stub.close(resolve))
   await rm(TMP, { recursive: true, force: true })

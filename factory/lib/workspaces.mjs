@@ -340,6 +340,7 @@ export async function browseWorkspaceDirectories(inputPath = '') {
   // Verzeichnis", und die Schutzgrenze war an ihrer Antwort nicht erkennbar.
   if (isAbsoluteProtectedPath(real)) throw badRequest('Ordner ist ein geschuetzter interner Pfad', 'path')
   let directory = false
+  // Bestand: ein unloesbarer Pfad ist ein Negativtreffer, kein Fehler.
   try { directory = (await fsp.stat(real)).isDirectory() } catch {}
   if (!directory) throw badRequest('Pfad ist kein Verzeichnis', 'path')
   let dirents = []
