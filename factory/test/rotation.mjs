@@ -322,10 +322,13 @@ function openState() {
       chosen: failed ?? idx,
       succeed(next) { finish(next, null) },
       fail(bad) { finish(idx, bad) },
+      // Testaufbau: Fehler absichtlich ignoriert
       close() { if (!closed) { try { db.exec('ROLLBACK') } catch {} closed = true; db.close() } },
     }
   } catch (error) {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { db.exec('ROLLBACK') } catch {}
+    // Testaufbau: Fehler absichtlich ignoriert
     try { db.close() } catch {}
     throw new Error(`Rotation-State unlesbar (${TEST_STATE}): ${error.message}`)
   }
@@ -379,8 +382,11 @@ try {
   console.log(`FAIL  rotation.${testCase.id} — ${error.message}`)
   try { state?.fail(index) } catch (stateError) { console.error(`Rotation-State-Fehler: ${stateError.message}`) }
 } finally {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { const { shutdown } = await import('../lib/orchestrator.mjs'); await shutdown() } catch {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(dir, { recursive: true, force: true }) } catch {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { state?.close() } catch {}
 }
 process.exitCode = failed ? 1 : 0

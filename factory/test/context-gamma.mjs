@@ -140,6 +140,7 @@ try {
 
 } finally {
   closeDb()
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

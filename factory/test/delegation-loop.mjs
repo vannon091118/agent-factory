@@ -184,6 +184,7 @@ const stub = http.createServer(async (req, res) => {
   let raw = ''
   for await (const chunk of req) raw += chunk
   let parsed = {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { parsed = JSON.parse(raw) } catch {}
   const messages = parsed.messages || []
   const system = String(messages.find((message) => message.role === 'system')?.content || '')
@@ -443,6 +444,7 @@ const post = (url, body) => json(url, {
 })
 const waitFor = async (url) => {
   for (let i = 0; i < 120; i++) {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { if ((await fetch(url)).ok) return true } catch {}
     await sleep(100)
   }

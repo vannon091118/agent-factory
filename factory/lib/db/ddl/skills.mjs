@@ -108,9 +108,13 @@ export const SKILLS_SQL = `
   CREATE INDEX IF NOT EXISTS skill_impulses_role ON skill_impulses(role, created_at);
 
   -- Terminale Arbeit wird getrennt von XP bewertet. job_id ist der Replay-Schluessel.
+  -- job_id ist bewusst nullable: verschwindet eine Session mit ihren Jobs, bleibt
+  -- die Messung als Zeile stehen und verliert nur die Verbindung. SQLite erlaubt
+  -- mehrere NULL in einem UNIQUE-Index; Bestands-DBs entschaerft migrate.mjs
+  -- per Tabellen-Rebuild (ALTER TABLE kann NOT NULL nicht entfernen).
   CREATE TABLE IF NOT EXISTS agent_work_telemetry (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
-    job_id TEXT NOT NULL UNIQUE,
+    job_id TEXT UNIQUE,
     agent_id TEXT NOT NULL,
     role TEXT NOT NULL,
     -- Spezialisierung ist die fachliche Achse (Design/Engine/QA/...), nicht

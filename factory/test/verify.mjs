@@ -30,7 +30,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { decideGate, isCleanUnit } from './runner-gate.mjs'
+import { checkRegistry, decideGate, isCleanUnit, measureRegistry } from './runner-gate.mjs'
 import { classifyRun } from '../lib/run-summary.mjs'
 import { probes } from './probes.mjs'
 import { applyBrowserLibs } from '../tools/browser-libs.mjs'
@@ -128,17 +128,21 @@ function claimRunMarker() {
     const previous = JSON.parse(fs.readFileSync(markerPath, 'utf8'))
     let alive = false
     if (Number.isInteger(previous.pid)) {
+      // Testaufbau: Fehler absichtlich ignoriert
       try { process.kill(previous.pid, 0); alive = true } catch {}
     }
     if (!alive) {
       console.error(`Hinweis: voriger ${runMode}-Lauf (Start ${previous.startedAt || '?'}, PID ${previous.pid || '?'}) endete ohne SUMMARY — abgebrochen oder vom Host beendet.`)
     }
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
   try {
     fs.writeFileSync(markerPath, JSON.stringify({ pid: process.pid, mode: runMode, startedAt: new Date().toISOString() }))
+  // Testaufbau: Fehler absichtlich ignoriert
   } catch {}
 }
 function releaseRunMarker() {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { fs.unlinkSync(markerPath) } catch {}
 }
 claimRunMarker()
@@ -242,6 +246,7 @@ function killTree(child) {
     try {
       process.kill(-child.pid, 'SIGKILL')
       return
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
   } else {
     const killed = spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore' })
@@ -599,7 +604,7 @@ console.log(`SUMMARY  ${SUMMARY_COLUMNS.map(column).join(' ')}`)
 console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
 // Eine Formel, zwei Leser (SUMMARY und Registry-Waechter). Zwei Kopien laufen
 // auseinander, sobald jemand eine Suite umhaengt.
-const deepParts = NATIVE_SUITES.filter((suite) => !suite.gate).length + ROTATION_CASES.length + 1
+
 if (!deep && !dockerOnly) {
   const separatedGreen = SEPARATED_SUITES.filter((suite) => unitClean.get(suite.key) === true).length
   if (separatedOnly) {
@@ -648,19 +653,20 @@ if (deep) console.log(`SUMMARY  rotation=${counts.rotation}/${ROTATION_CASES.len
 // Registry-Waechter: Eine Suite darf nicht dadurch verschwinden, dass sie aus
 // `suites.mjs` entfernt wird. PR #60 hat 21 Tiefen-Suiten gestrichen und blieb
 // gruen, weil das Gate nur `gate: true`-Teile faehrt. Der Sollwert ist der
-// gemessene Ist-Stand (10.12.2026: 95 native Suiten, davon 22 mit `gate: true`,
-// 73 Nicht-Gate-Teile + 9 Rotationsfaelle + 1), keine Schaetzung. Er sinkt nur mit
-// Absicht und dann in derselben Aenderung wie diese Zahl.
+// gemessene Ist-Stand, keine Schaetzung. Er sinkt nur mit Absicht und dann in
+// derselben Aenderung wie diese Zahl — `npm run registry:record` schreibt ihn.
+//
+// Zwei Richtungen, zwei Antworten (seit 10.12.2026): unter dem Soll ist ein
+// Verlust und rot (`registry.shrunk`). Ueber dem Soll ist nichts verschwunden,
+// sondern der Sollwert veraltet; der Lauf bleibt gruen und schreibt eine
+// `registry.stale`-Warnzeile. Die alte Regel `nativeSum !== floor` machte jeden
+// Zuwachs rot — auf `main` mit 2460 gegen 2438 Pruefungen passiert.
 const REGISTRY_FLOOR = REGISTRY_MIN
-// Eine Suite kann auch bestehen bleiben und nur weniger pruefen (`reasoning: 12`
-// auf `1` gesenkt waere sonst gruen). Deshalb der Sollwert der Summe, ohne Docker
-// und Leer-Katalog.
-const nativeSum = Object.entries(EXPECTED)
-  .filter(([key]) => key !== 'docker' && key !== 'empty')
-  .reduce((sum, [, value]) => sum + value, 0)
-const gateSuites = NATIVE_SUITES.filter((suite) => suite.gate).length
-if (gateSuites < REGISTRY_FLOOR.gate || deepParts < REGISTRY_FLOOR.deep || nativeSum !== REGISTRY_FLOOR.nativeSum) {
-  console.error(`FAIL  registry.shrunk — gate=${gateSuites}/${REGISTRY_FLOOR.gate} deep=${deepParts}/${REGISTRY_FLOOR.deep} erwartet=${nativeSum}/${REGISTRY_FLOOR.nativeSum}: eine Suite oder ihre Pruefungen sind verschwunden`)
+const measuredRegistry = measureRegistry({ EXPECTED, NATIVE_SUITES, ROTATION_CASES })
+const registryVerdict = checkRegistry(measuredRegistry, REGISTRY_FLOOR)
+for (const line of registryVerdict.warnLines) console.log(line)
+if (registryVerdict.failed) {
+  console.error(`FAIL  ${registryVerdict.failLine}`)
   failed = true
 }
 

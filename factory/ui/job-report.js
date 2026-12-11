@@ -606,6 +606,7 @@ export function playReportChime(enabled = true) {
       oscillator.stop(start + 0.6)
     })
     if (ctx.state === 'suspended') void ctx.resume().catch(() => {})
+    // Aufraeumen beim Schliessen: der Handle ist danach wertlos, der Fehler aendert nichts.
     globalThis.setTimeout?.(() => { try { void ctx.close() } catch {} }, 1600)
     return true
   } catch {

@@ -8,6 +8,39 @@ export function cleanPlainText(value, maxLen = 64) {
     .slice(0, maxLen)
 }
 
+// Ein Schlagwort trifft nur ein ganzes Wort. `includes` traf Buchstabenfolgen
+// mitten im Wort: "Ergebnisse" enthielt `sse`, "Projekt" enthielt `pr`,
+// "digitale" enthielt `git`. Kurze Kuerzel (bis drei Zeichen) treffen deshalb
+// nur als eigenes Wort oder in Grossschreibung im Originaltext. Ab vier Zeichen
+// ist ein Treffer am Wortanfang erlaubt, weil deutsche Stammformen sonst nicht
+// greifen ("pruef" muss "Pruefung" treffen); mitten im Wort trifft nichts.
+const KEYWORD_BOUNDARY = '\\p{L}\\p{N}_'
+const KEYWORD_PATTERNS = new Map()
+
+function keywordPattern(keyword, { exact = false, ignoreCase = true } = {}) {
+  const cacheKey = `${ignoreCase ? 'i' : 's'}:${exact ? 'exact' : 'start'}:${keyword}`
+  const cached = KEYWORD_PATTERNS.get(cacheKey)
+  if (cached) return cached
+  const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const source = exact
+    ? `(?<![${KEYWORD_BOUNDARY}])${escaped}(?![${KEYWORD_BOUNDARY}])`
+    : `(?<![${KEYWORD_BOUNDARY}])${escaped}`
+  const pattern = new RegExp(source, ignoreCase ? 'iu' : 'u')
+  KEYWORD_PATTERNS.set(cacheKey, pattern)
+  return pattern
+}
+
+/** Trifft `keyword` als Wort (kurz: nur als eigenes Wort) in `text`? */
+export function matchesKeyword(text, keyword) {
+  const haystack = String(text ?? '')
+  const key = String(keyword ?? '').trim()
+  if (!haystack.trim() || !key) return false
+  const short = key.length < 4
+  if (keywordPattern(key, { exact: short }).test(haystack)) return true
+  // Kurze Kuerzel zusaetzlich in Grossschreibung im Originaltext (SSE, PR).
+  return short && keywordPattern(key.toUpperCase(), { exact: true, ignoreCase: false }).test(haystack)
+}
+
 export function safeParse(raw, fallback = {}) {
   try {
     const parsed = JSON.parse(raw)

@@ -109,6 +109,7 @@ async function mcpCall(name, args) {
   const reply = out.map((line) => { try { return JSON.parse(line) } catch { return null } }).find((msg) => msg?.id === 2)
   const text = reply?.result?.content?.[0]?.text
   let parsed = null
+  // Testaufbau: Fehler absichtlich ignoriert
   try { parsed = JSON.parse(text) } catch {}
   return { raw: text || '', parsed, isError: Boolean(reply?.result?.isError) }
 }

@@ -1,6 +1,8 @@
 # FACTORY — offene Arbeit
 
-Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13l`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **11.12.2026**, Basis `main` @ `1c3677f` (#126), Zweig
+`fix/schlagwort-und-cvar` (ab `fix/fokus-schwelle` @ `e891a57`; Stapel auf
+#124 und #125, `main` per Merge nachgezogen, PR #127), Doku-Schnitt `0.0.13s`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -12,13 +14,6 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 
 ## P0 — Gate und Integration
 
-- [ ] **`prompt-plan` fuehrt einen Sollwert-Hash, den ein neuer Rollentext
-  aendert.** Der Hash ist keine Schwelle, sondern eine Momentaufnahme; er wird
-  bei jeder neuen Rolle von Hand nachgezogen (zuletzt 39 -> 40 in `0.0.13l`).
-  Abnahme: eine Regel, die den Hash aus dem Baum berechnet und nur bei
-  ausdruecklicher Freigabe (z. B. eigener Commit mit Grund) fortschreibt —
-  heute ist der Sollwert eine Zahl, die man versehentlich mitziehen kann.
-
 - [ ] **Echte Provider-Kalibrierung fehlt weiter.** Das Werkzeug ist da
   (`factory/tools/gamma-calibration.mjs`, Mindestfallzahl
   `GAMMA_CALIBRATION_MIN_CASES = 30`), die Override-Tabelle
@@ -29,6 +24,14 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Provider mindestens 30 gebuchte Fälle mit `context_atoms`, dann ein
   Schätzwert mit Fallzahl und RMSE im Kommentar der Tabelle.
 
+- [ ] **Tiefenabnahme hier unvollständig: vier Chromium-Skips.** `responsive`,
+  `releaseLock`, `poolUi` und `releaseApi` brauchen ein Chromium-Binary. Ohne
+  `npm run test:ui:install` meldet der Lauf am 11.12.2026 `pass=2396 fail=0
+  not_run=0 skip=4` und damit `run=incomplete`. Das ist Umgebung, kein
+  Fehlschlag — und deshalb nicht als grün gezählt. Abnahme:
+  `npm run test:ui:install` plus `npm run test:ui:libs`, dann
+  `npm run test:deep` mit `run=complete`.
+
 - [ ] **S3-Vorbedingungen ungeprüft.** Keyless-Health, Slot-Zählung ohne Key und
   Score-Rebuild außerhalb des Tests sind am 10.12.2026 **nicht** geprüft
   (`UNVERIFIED`); der frühere Zeilenanker `providers.mjs:247` ist falsch und
@@ -36,7 +39,8 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   dann S3.
 - [ ] **Skill-Injektion, Budget, Veto.** A2 (Injekt wird hinten angehängt und
   zuerst gekürzt), A3 (Prompt-Budget default 0, belegt in
-  `orchestrator.mjs:643`) und A6 (`verdict:block` stoppt nichts) sind
+  `factory/lib/orchestrator/turn/context.mjs`, `budgetTokens`) und A6
+  (`verdict:block` stoppt nichts) sind
   `UNVERIFIED`; A1/A5 (Wirkungsnachweis) fehlen. Abnahme: je Punkt ein Test,
   der ohne die Änderung rot ist.
 - [ ] **Skill-Eskalation.** `is_workstyle` und `agent_pattern_bias` fehlen;
@@ -53,6 +57,12 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Waisen im Windows-Lauf.
 
 ## P1 — Produkt offen
+
+- [ ] **Vier Chromium-Skips im Tiefenlauf.** Am 11.12.2026 meldet
+  `npm run test:deep` vier `SKIP` in den Browser-Suiten; Ursache ist die
+  Umgebung (kein Chromium im Lauf), nicht der Code. Abnahme:
+  `npm run test:ui:install` und ein Tiefenlauf mit 0 Skips; sonst bleibt der
+  Punkt offen.
 
 - [ ] **S3: benannte Pools mit eigenem Gewicht je `(Pool, Modell)`.** Heute gibt
   es keine benannten Pools mit eigenem Modellgewicht (`factory/lib/routing-policy.mjs`
@@ -90,6 +100,23 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 - [ ] **Relation Combo ohne Live-Provider belegt.** Formel, Evidenz und
   Injektion sind gegen Fixtures geprüft; ein echter Review-Lauf mit Provider,
   Fokus-Eskalation und messbaren Kosten fehlt.
+- [ ] **Entscheidung offen: `CVAR_MIN_SAMPLES` 36 oder 37.** Der Code führt 36
+  als Empfehlung, der Lauf vom 11.12.2026 misst stabil ab n = 37
+  (`docs/audits/analytics/cvar-stichprobe.md`, `factory/lib/analytics/risk.mjs`).
+  Abnahme: der Eigentümer entscheidet, danach Konstante, Anzeige und Audit in
+  einem Commit nachziehen.
+- [ ] **Gamma-Kopplung an `skill-quality.mjs` ist eine Eigentümer-Entscheidung.**
+  Formular, Belege und Wortabgleich fließen in den Qualitätswert ein
+  (Bürokratie statt Wirkung). Das ist eine Designentscheidung, kein Fehler in
+  dieser Baustelle, und bleibt hier offen; `GAMMA_PROVIDER_RHO_MAX` bleibt bis
+  zur Kalibrierung bei 30 echten Fällen leer. Abnahme: dokumentierte
+  Entscheidung, danach entweder entkoppelt oder die Kopplung begründet.
+- [ ] **Fokus-Schwelle ohne Live-Provider belegt.** Der Anker
+  (`agent_context_state.threshold_base`), der Pool ohne den Gemessenen und die
+  Schrumpfung (`k = 13`) sind gegen echte Zeilen geprüft (`relation` 43, fünf
+  eigene Fälle); ein Review-Lauf mit Provider, der die Eskalationsstufe
+  tatsächlich auslöst, fehlt. Abnahme: ein Lauf, in dem eine belegte
+  Fehlerserie Stufe 1 erreicht und ein einzelner Befund Stufe 0 bleibt.
 
 ## UI, Bühne und Optik (offen)
 

@@ -34,6 +34,7 @@ const stub = http.createServer(async (req, res) => {
   let raw = ''
   for await (const chunk of req) raw += chunk
   let parsed = {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { parsed = JSON.parse(raw) } catch {}
   const messages = parsed.messages || []
   const text = messages.map((message) => typeof message.content === 'string' ? message.content : '').join('\n')
@@ -101,6 +102,7 @@ const stub = http.createServer(async (req, res) => {
   }))
 })
 
+let stubClosed = false
 const listen = () => new Promise((resolve) => stub.listen(0, '127.0.0.1', resolve))
 await listen()
 const stubBase = `http://127.0.0.1:${stub.address().port}/v1`
@@ -129,6 +131,7 @@ const postRaw = async (url, body) => {
 }
 const waitFor = async (url) => {
   for (let i = 0; i < 300; i++) {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { if ((await fetch(url)).ok) return true } catch {}
     await sleep(100)
   }
@@ -156,6 +159,11 @@ const env = {
   FACTORY_WORKERS: '3',
   FACTORY_RPM_LIMIT: '100',
   FACTORY_BASE_URL: stubBase,
+  // Der Metadata-Abruf ignorieren FACTORY_BASE_URL bewusst (offizielle Quelle),
+  // also muss die Provider-eigene Base zeigen, wohin der Test will: auf den
+  // Stub. Sonst holt der Test die echten /models von api.nvidia.com — dort ist
+  // der Endpunkt oeffentlich, und ein geschlossener Stub beweist dann nichts.
+  NVIDIA_BASE_URL: stubBase,
   NVIDIA_API_KEY: 'nvapi-session-api-123456',
   NVIDIA_NIM_API_KEY: '',
   NVIDIA_API_KEYS: '',
@@ -197,27 +205,20 @@ try {
   const capabilityApi = await json(`${BASE}/api/capabilities`)
   const nvidiaCapability = capabilityApi.capabilities?.find((entry) => entry.provider === 'nvidia')
   ok('session.api.capabilities', capabilityApi.capabilities?.length >= 12 && nvidiaCapability?.trust === 'declared' && nvidiaCapability?.maxInputTokens > 0, `${capabilityApi.capabilities?.length} Rows · ${nvidiaCapability?.trust}`)
-  // Der Abruf geht echt zu einem Provider nach draussen. In einer Umgebung ohne
-  // Ausgang war die Antwort ein 500 `fetch failed` — und `post()` brach ab, 36
-  // Pruefungen liefen nie. Beide definierten Antworten sind zulaessig: 200 mit
-  // Ergebnis oder 502 mit `capabilities.unreachable`. Ein nacktes 500 ist es
-  // nicht, und genau das prueft die Bedingung.
+  // Der offene Fall: `NVIDIA_BASE_URL` zeigt auf den Stub dieser Suite
+  // (`capability-store.mjs:195` liest `providerModel().baseUrl`, nicht
+  // FACTORY_BASE_URL). Der Stub ist offen, also MUSS die Route 200 liefern.
+  // Ein 502 hier ist ein Fehlschlag, kein zulaessiger zweiter Ausgang: sonst
+  // beweist die Pruefung nur, dass irgendwer geantwortet hat. Der 502-Fall
+  // steht am Ende der Suite als eigener Fall `capabilities_unreachable_typed`,
+  // nachdem der Stub geschlossen wurde.
   const capabilityRefresh = await postRaw(`${BASE}/api/capabilities/refresh`, { provider: 'nvidia' })
   const refreshOk = capabilityRefresh.body || {}
   ok('session.api.capabilities_refresh',
-    (capabilityRefresh.status === 200 && refreshOk.provider === 'nvidia' && Array.isArray(refreshOk.updated) && Array.isArray(refreshOk.skipped))
-    || (capabilityRefresh.status === 502 && refreshOk.code === 'capabilities.unreachable'),
+    capabilityRefresh.status === 200 && refreshOk.provider === 'nvidia' &&
+      Array.isArray(refreshOk.updated) && Array.isArray(refreshOk.skipped),
     `HTTP ${capabilityRefresh.status} · ${refreshOk.code || `updated=${refreshOk.updated?.length} skipped=${refreshOk.skipped?.length}`}`)
 
-  // Und der Fehlerpfad selbst: ein Provider, dessen Port niemand bedient
-  // (lmstudio, 127.0.0.1:1234), antwortet definiert statt mit 500.
-  const closedProvider = await postRaw(`${BASE}/api/capabilities/refresh`, { provider: 'lmstudio' })
-  ok('session.api.capabilities_unreachable_typed',
-    closedProvider.status === 502 &&
-    closedProvider.body?.code === 'capabilities.unreachable' &&
-    closedProvider.body?.error !== 'fetch failed' &&
-    /nicht erreichbar/.test(String(closedProvider.body?.error || '')),
-    `HTTP ${closedProvider.status} · ${closedProvider.body?.code || 'kein Code'} · ${closedProvider.body?.error || ''}`)
 
   const session = await post(`${BASE}/api/sessions`, { name: 'API-Beweis', project: 'factory' })
   ok('session.api.create', session.id?.startsWith('session-') && session.project === 'factory', session.id)
@@ -392,6 +393,24 @@ try {
   ok('session.api.delete',
     deletedResponse.status === 200 && deletedBody.deleted === true && goneResponse.status === 404,
     `DELETE ${deletedResponse.status}, GET ${goneResponse.status}, deleted=${deletedBody.deleted}`)
+
+  // Der Fehlerpfad des Capability-Abrufs, ohne fremden Port: Der Stub hielt
+  // diesen Port, jetzt schliessen wir ihn. Der Port ist danach garantiert zu
+  // und gehoert keiner fremden Anwendung — anders als 1234 oder 11434, wo bei
+  // einem Entwickler ein lokales Modell laufen kann.
+  // `close()` allein reicht nicht: eine offene Keep-Alive-Verbindung des
+  // Daemons beantwortet die Anfrage weiter, obwohl der Port zu ist. Erst alle
+  // Verbindungen kappen, dann den Listener schliessen.
+  stub.closeAllConnections?.()
+  await new Promise((resolve) => stub.close(resolve))
+  stubClosed = true
+  const closedProvider = await postRaw(`${BASE}/api/capabilities/refresh`, { provider: 'nvidia' })
+  ok('session.api.capabilities_unreachable_typed',
+    closedProvider.status === 502 &&
+    closedProvider.body?.code === 'capabilities.unreachable' &&
+    closedProvider.body?.error !== 'fetch failed' &&
+    /nicht erreichbar/.test(String(closedProvider.body?.error || '')),
+    `HTTP ${closedProvider.status} · ${closedProvider.body?.code || 'kein Code'} · ${closedProvider.body?.error || ''}`)
 } catch (error) {
   failed += 1
   console.error(`FAIL  session.api.lauf — ${error.message}`)
@@ -412,7 +431,7 @@ try {
       await sleep(100)
     } catch { break }
   }
-  await new Promise((resolve) => stub.close(resolve))
+  if (!stubClosed) await new Promise((resolve) => stub.close(resolve))
   for (let i = 0; i < 40; i++) {
     try { await rm(TMP, { recursive: true, force: true }); break } catch { await sleep(250) }
   }

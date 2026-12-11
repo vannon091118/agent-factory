@@ -19,6 +19,7 @@ function droppedFolderPath(event) {
       if (/^\/[A-Za-z]:\//.test(value)) value = value.slice(1)
       if (url.host) value = `//${url.host}${value}`
       return value
+    // Bestand: ein unbrauchbarer URL-Wert faellt auf den Rohwert; die Anzeige bleibt lesbar.
     } catch {}
   }
   const plain = String(transfer.getData?.('text/plain') || '').trim()

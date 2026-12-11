@@ -1,0 +1,171 @@
+// Schritte des Manager-Heartbeats: Warte-Timeout, Idle-Refresh, Board-Zustellung
+// und der Meta-Eintrag. Getrennt von `heartbeat.mjs`, damit der Takt dort eine
+// lesbare Reihenfolge bleibt und nicht in einem 150-Zeilen-Block verschwindet.
+// Keine eigene Wahrheit: jede Regel steht hier genau einmal.
+import { all, get, run } from '../db.mjs'
+import { nowIso } from '../store.mjs'
+import { trace } from '../trace.mjs'
+import { saveAgentStatus } from '../agent-state.mjs'
+import { activeChildren } from './prompt.mjs'
+import { transition } from '../domain/transitions.mjs'
+import {
+  boardWakeText, delegationWaitTimeoutMs, markManagerIdle, wakeParent,
+} from './manager.mjs'
+
+// Wartende Manager in der Reihenfolge ihres Enqueue. Das ist dieselbe Liste,
+// die der Heartbeat fuer Timeout, Idle-Status und die Zahl im Meta-Eintrag
+// liest.
+export function waitingManagers() {
+  return all(
+    `SELECT j.id, j.role, j.agent_id, j.parent_id, w.rounds, w.waiting_at FROM jobs j
+       JOIN job_waits w ON w.job_id = j.id
+      WHERE j.state = 'waiting' ORDER BY j.created_at ASC`,
+  )
+}
+
+// Ein Warte-Timeout ist ein Fehlschlag des Baums, kein stiller Skip. Der Write
+// laeuft ueber den Guard; zwischen Snapshot und Write kann der Manager geweckt
+// worden sein — dann ist der Timeout gegenstandslos.
+export async function expireWaitTimeout(job, active, waitAge, waitTimeout) {
+  const at = nowIso()
+  const reason = `Delegations-Wartezeit von ${Math.round(waitTimeout / 1000)}s ueberschritten; ${active.length} Kind-Job(s) noch aktiv`
+  const blockedNow = transition(job.id, 'block', {
+    status: 'blocked', exit: 96, error: reason,
+    contract_error: reason, finished_at: at,
+  }, { expectState: 'waiting' })
+  if (!blockedNow.changed) return false
+  run('DELETE FROM job_waits WHERE job_id = ?', job.id)
+  const agent = job.agent_id ? get('SELECT * FROM agents WHERE id = ?', job.agent_id) : null
+  if (agent && agent.state === 'active') {
+    saveAgentStatus(agent, {
+      state: 'blocked',
+      summary: reason,
+      openTasks: JSON.stringify(active.map((child) => `${child.role}:${child.id}`)),
+      knownIssues: JSON.stringify([reason]),
+      checked: '[]',
+      handoff: 'Manager wurde nach Warte-Timeout blockiert; Kinder laufen weiter, der Baum bleibt sichtbar.',
+    }, job.id)
+  }
+  await trace('manager.wait_timeout', { jobId: job.id, role: job.role, aktiv: active.map((child) => child.id), waitAgeMs: waitAge })
+  await wakeParent(job.parent_id, 'timeout')
+  return true
+}
+
+// Ein wartender Manager steht idle und mit "Wartet" im Status. Weicht das ab,
+// wird der Status neu gesetzt — aber nur, wenn der Job noch wartet.
+export function refreshIdleManager(job) {
+  const agent = job.agent_id ? get('SELECT * FROM agents WHERE id = ?', job.agent_id) : null
+  const status = job.agent_id ? get('SELECT state, summary FROM agent_status WHERE agent_id = ?', job.agent_id) : null
+  if (agent && agent.state === 'active' && (status?.state !== 'idle' || !/wartet/i.test(status?.summary || ''))) {
+    if (get('SELECT state FROM jobs WHERE id = ?', job.id)?.state === 'waiting') {
+      markManagerIdle(agent, job.id, job.rounds)
+    }
+  }
+}
+
+// Timeout und Idle-Refresh in einem Durchlauf. `timedOut` zaehlt nur die
+// Wechsel, die der Guard wirklich geschrieben hat.
+export async function sweepWaits() {
+  const waiting = waitingManagers()
+  let timedOut = 0
+  for (const job of waiting) {
+    const active = activeChildren(job.id)
+    const waitAge = job.waiting_at ? Date.now() - new Date(job.waiting_at).getTime() : 0
+    const waitTimeout = delegationWaitTimeoutMs()
+    if (active.length && waitTimeout > 0 && waitAge > waitTimeout) {
+      if (await expireWaitTimeout(job, active, waitAge, waitTimeout)) timedOut += 1
+      continue
+    }
+    refreshIdleManager(job)
+  }
+  return { waiting, timedOut }
+}
+
+// Ein *laufender* Manager bekommt die Nachricht ueber den stepHook. Ein
+// *wartender* hat keinen Loop: er braucht sie in der Inbox plus Wake.
+async function deliverToWaitingManager(item, payload, waitingLead, hooks) {
+  try {
+    const delivered = await (hooks.messageJob || (async () => { throw new Error('heartbeat: messageJob fehlt') }))(waitingLead.id, {
+      body: boardWakeText({ type: item.type }, payload),
+      source: 'board',
+    })
+    await trace('manager.activity_delivered', {
+      jobId: waitingLead.id,
+      quelle: item.type,
+      threadId: payload.threadId || null,
+      woken: delivered.woken,
+      eventSeq: item.seq,
+    })
+    return { delivered: true, activityWake: { id: waitingLead.id, woken: delivered.woken } }
+  } catch (error) {
+    await trace('manager.activity_wake_error', { type: item.type, fehler: error.message, eventSeq: item.seq })
+    return { delivered: false, activityWake: null }
+  }
+}
+
+// Keine aktive Manager-Kette: die Board-Aktivitaet wird ein eigener Job.
+async function enqueueWakeJob(item, payload, session, lead, hooks) {
+  try {
+    const wakeJob = await (hooks.enqueue || (async () => { throw new Error('heartbeat: enqueue fehlt') }))({
+      role: 'orchestrator',
+      sessionId: session.id,
+      task: `HEARTBEAT-WAKE: Board-Aktivitaet (${item.type}). Pruefe Thread ${payload.threadId || 'unbekannt'} und den offenen Punkt. Delegiere die Arbeit oder melde blocked mit Grund; kein blosser Statusbericht.`,
+      context: 'Heartbeat hat eine an den Orchestrator adressierte Board-Aktivitaet erkannt und keine aktive Manager-Kette gefunden.',
+    })
+    if (lead) saveAgentStatus(lead, {
+      state: 'working',
+      summary: `Heartbeat-Wake aus Board-Aktivitaet (${item.type}).`,
+      openTasks: JSON.stringify([`board:${payload.threadId || 'unbekannt'}`]),
+      knownIssues: '[]',
+      checked: '[]',
+      handoff: 'Wake-Job wurde aus dem Heartbeat enqueued.',
+    }, wakeJob.id)
+    await trace('manager.activity_wake', { jobId: wakeJob.id, quelle: item.type, threadId: payload.threadId || null, sessionId: session.id, eventSeq: item.seq })
+    return { delivered: true, activityWake: wakeJob }
+  } catch (error) {
+    await trace('manager.activity_wake_error', { type: item.type, fehler: error.message, eventSeq: item.seq })
+    return { delivered: false, activityWake: null }
+  }
+}
+
+// Eine Board-Zustellung. `delivered` sagt, ob der Ping erledigt ist; alles
+// andere bleibt in der Pending-Liste des Aufrufers.
+export async function deliverBoardWake(item, lead, hooks) {
+  let payload = {}
+  // Bestand: eine Event-Zeile ohne JSON faellt auf leere Daten; die Zeile selbst bleibt sichtbar.
+  try { payload = JSON.parse(item.data || '{}') } catch {}
+  const activeLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state IN ('queued', 'running') LIMIT 1`)
+  const waitingLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state = 'waiting' ORDER BY created_at ASC LIMIT 1`)
+  const session = get(`SELECT id FROM sessions WHERE state = 'active' ORDER BY updated_at DESC LIMIT 1`)
+
+  if (!activeLead && waitingLead && session) {
+    return deliverToWaitingManager(item, payload, waitingLead, hooks)
+  }
+  if (!activeLead && session) {
+    return enqueueWakeJob(item, payload, session, lead, hooks)
+  }
+  // Parken: aktive Kette oder keine Session. Nur einmal pro Ping tracen,
+  // sonst schreibt jeder Tick dieselbe Zeile erneut.
+  if (!item.pending) {
+    await trace('manager.activity_pending', {
+      type: item.type,
+      grund: activeLead ? 'aktive Manager-Kette' : 'keine aktive Session',
+      eventSeq: item.seq,
+    })
+  }
+  return { delivered: false, activityWake: null }
+}
+
+export function activeManagerCount() {
+  return Number(get(
+    `SELECT COUNT(*) AS n FROM jobs WHERE role IN ('orchestrator', 'department-manager', 'team-lead') AND state IN ('queued', 'running')`,
+  )?.n || 0)
+}
+
+export function writeHeartbeatInfo(info) {
+  run(
+    `INSERT INTO meta(key, value) VALUES ('manager_heartbeat', ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    JSON.stringify(info),
+  )
+}

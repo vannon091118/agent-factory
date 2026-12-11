@@ -60,6 +60,7 @@ const scheduler = createAnimationScheduler({
       } else if (step.stepType === 'pulse') {
         pulseDomClass(document.querySelector('#graph'), 'scheduler-stage-pulse', step.durationMs)
       }
+    // Bestand: ein UI-Schritt ohne DOM-Ziel wird uebersprungen; der Rest der Sequenz laeuft.
     } catch {}
   },
 })

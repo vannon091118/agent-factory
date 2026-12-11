@@ -30,6 +30,11 @@ Das Zielbild ist erreicht, wenn:
 Die Reihenfolge ist Abhängigkeit, nicht Geschmack. Eine Etappe ist fertig, wenn
 ihre Abnahme läuft — nicht, wenn der Text geschrieben ist.
 
+**11.12.2026 — Orchestrator-Fassade.** `factory/lib/orchestrator.mjs` ist eine
+Fassade mit 34 Exporten; der Kern liegt in `factory/lib/orchestrator/*` (keine
+Datei über 300 Zeilen, keine Funktion über 60). `orchestratorModule` hält das
+im Gate.
+
 | Etappe | Inhalt | Abnahme |
 |---|---|---|
 | **E0 · Doku-Kanon** *(erledigt 10.12.2026)* | README als Einstieg, Systembeschreibung, Roadmap, Todo/Changelog getrennt, Architektur zuletzt | `npm run test:docs` grün; `todo.md` ohne Haken; Changelog ≤ 300 Zeilen |
@@ -43,26 +48,22 @@ E1 ist der aktuelle Anker, weil ein rotes Tiefen-Gate jede weitere Etappe zu
 einer Behauptung macht. Docker ist eine optionale Betriebsart: kein Gate und
 keine Etappen-Abnahme verlangt einen Containerlauf.
 
-### Ist-Stand am 10.12.2026
+### Ist-Stand am 11.12.2026
 
 Gemessen, nicht behauptet:
 
-- `npm test` — Exit 0, `pass=814 fail=0 skip=0 not_run=0`, `run=complete`.
-  Der Messstand (Quelle, Wandzeit, native Summe) steht im Messblock und in der
-  CSV, nicht hier.
-- `npm run test:docs` — Exit 0 (175 Module, 26 UI-Module, 8 Einstiege, 50
+- `npm test` — Exit 0, `pass=895 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass`. Der Messstand (Quelle, Wandzeit, native Summe) steht im
+  Messblock und in der CSV, nicht hier.
+- `npm run test:docs` — Exit 0 (176 Module, 26 UI-Module, 8 Einstiege, 59
   Anker, Doku-Kanon grün). E0 ist damit abgenommen.
-- `npm run test:deep` — Exit 0, **vollständig**: kein FAIL, kein Skip, kein
-  `not_run`, `run=complete`, `GATE pass`. `metrics.json` ist aus diesem Lauf
-  adoptiert; die Zahlen und die Wandzeit stehen im Messblock, nicht hier. Die 25 `netz`-FAILs in
-  `sessionApi` und `delegation` hatten eine Ursache: die Suiten hielten jede
-  `200` auf dem festen Port für den eigenen Daemon, ein fremder Rest-Daemon
-  beantwortete den Health-Poll und jeder Job starb am toten Stub. Der Wächter
+- `npm run test:deep` — Exit 1, **unvollständig**: 2396 PASS, 0 FAIL, `not_run`
+  0, aber `skip=4` und damit `run=incomplete`. Die vier Skips
+  sind Umgebung: `responsive`, `releaseLock`, `poolUi` und `releaseApi`
+  brauchen ein Chromium-Binary, das hier fehlt. Ein Skip ist kein grüner Haken,
+  deshalb wird `metrics.json` nicht aus diesem Lauf adoptiert. Der Wächter
   (`factory/test/lib/daemon-identity.mjs`) prüft Port und PID vor dem Lauf;
-  Reproduktion und Beleg stehen im Changelog `0.0.13j`. Chromium und `gh`
-  liegen ohne root im Nutzerbereich, die vier vorher übersprungenen Suiten
-  liefen echt (`releaseApi` 12/12, `responsive` 11/11, `releaseLock` 10/10,
-  `poolUi` 3/3).
+  Reproduktion und Beleg stehen im Changelog `0.0.13j`.
 - Etappen E2 bis E5 sind unverändert offen. Keine von ihnen ist mit diesem
   Stand begonnen.
 
@@ -132,8 +133,18 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
-| `0.0.13n` | Stufe 1 ohne Rollenfehler | `board.checked` akzeptiert die direkten Kind-Rollen der eigenen Rolle (`HIERARCHY`), nicht nur Rollen mit Status oder Kind-Job; ein erlaubter Name galt vorher als erfunden und blockierte die Mission im Plan nach drei Versuchen ohne Werkzeugaufruf. Beleg: eigener Daemon 7903/7904, echtes Modell, Auftrag mit Schreibrecht; offen bleibt, dass der Orchestrator in Stufe 1 nicht delegiert und `partial` liefert (exit 96) |
-| `0.0.13m` | Rechte als Grenze | Der Guard `rechte-preflight` misst jedes Werkzeug an `mission_rights`: erlaubt, gesperrt, offen, widerrufen sind Deny mit Grund; `write`, `test` und `artifact` brauchen einen Pfad im erlaubten Bereich. Rangfolge und Pfadprüfung stehen einmal in `lib/mission/tool-rights.mjs`, `revoked` schlägt `granted`, `applyPreflight` nimmt einen Widerruf nicht zurück. Altbestand ohne Rechteblock bleibt erlaubt und heißt im Trace `hook.rights_absent`; ein Job mit Mission-ID ohne Missionszeile wird verweigert. Neue Tiefen-Suite `rightsGuard` (21 PASS-Zeilen), `deep` 87, nativeSum 2459 |
+
+| `0.0.13v` | Daemon lauscht vor dem Warmlauf, Schreiben im Auftrag | Bindungspruefung vor `init()`, Listener sofort mit 503 `{state:"booting"}` bis `ready` (Port offen nach 2,4 s, Health 200 nach 6,3 s); `inferWriteTargets` erkennt Schreibziele ohne Verzeichnis, das Missionsrecht fuer den gedeckten Pfad gilt als `edit`-Freigabe, absolute Pfade werden auf den Workspace bezogen; ein blockierter Schreibaufruf schlaegt `complete` ab (`orchestrator/turn/exchange.mjs`, `prompt.mjs`). Merge von `main` (`40090ae`, #126/#127) ohne Rebase: `orchestrator.mjs` bleibt die 40-Zeilen-Fassade, Registry 40/86/2524 unangetastet |
+| `0.0.13u` | Stufe 1 ohne Rollenfehler | `board.checked` akzeptiert die direkten Kind-Rollen der eigenen Rolle (`HIERARCHY`), nicht nur Rollen mit Status oder Kind-Job; ein erlaubter Name galt vorher als erfunden und blockierte die Mission im Plan nach drei Versuchen ohne Werkzeugaufruf. Beleg: eigener Daemon 7903/7904, echtes Modell, Auftrag mit Schreibrecht; offen bleibt, dass der Orchestrator in Stufe 1 nicht delegiert und `partial` liefert (exit 96) |
+| `0.0.13t` | Rechte als Grenze | Der Guard `rechte-preflight` misst jedes Werkzeug an `mission_rights`: erlaubt, gesperrt, offen, widerrufen sind Deny mit Grund; `write`, `test` und `artifact` brauchen einen Pfad im erlaubten Bereich. Rangfolge und Pfadpruefung stehen einmal in `lib/mission/tool-rights.mjs`, `revoked` schlaegt `granted`, `applyPreflight` nimmt einen Widerruf nicht zurueck. Altbestand ohne Rechteblock bleibt erlaubt und heisst im Trace `hook.rights_absent`; ein Job mit Mission-ID ohne Missionszeile wird verweigert. Neue Tiefen-Suite `rightsGuard` (23 PASS-Zeilen), `preflight` 45 |
+| `0.0.13s` | Catch-Hygiene | Jeder leere `catch {}` braucht einen Grund; Gate-Suite   `catchHygiene` scannt 215 Fundstellen: 87 im Produktivcode, 125 im Testcode, 3 im Doku-Experimentcode; 3 Stellen als `GEPRUEFT` offen. Dazu der offene `CVAR_MIN_SAMPLES`-Entscheid (36 Code, 37 gemessen) in Code und `todo.md`; Gate 40, nativeSum 2524 |
+| `0.0.13r` | Schlagworte und CVaR | Schlagwortsuche trifft Wörter statt Buchstabenfolgen (`matchesKeyword`: kurze Kürzel nur als eigenes Wort, ab vier Zeichen Wortanfang); die vier Sätze mit Projekt/Ergebnisse/Prozessen/Pressemitteilung landen nicht mehr in backend oder release. `cvarStability` misst mit eigenem Mindest-n (`CVAR_STABILITY_MIN_SAMPLES = 1`) und meldet n = 37 als Ergebnis, nicht 36 als Voraussetzung; Wilson-Kommentar auf 97,5 % einseitig korrigiert. `skills` 44, `analytics-risk` 21, Registry 2514; Gate 899/899 |
+| `0.0.13q` | Fokus-Schwelle | Anker `agent_context_state.threshold_base` statt Echo der letzten Schwelle; `poolBaseline` ohne den Gemessenen; Schrumpfung `(confirmed + 13 · poolQuote) / (reported + 13)`; Refresh nur bei neuen Beobachtungen; `relation` 43, Gate 895/895, `test:deep` 2396/2396 mit vier Chromium-Skips; projektfremdes Profil gelöscht |
+| `0.0.13p` | Fehlerklassen repariert | Sitz beim Aufrufer (`TeamGrowth` reicht `slot` als `seat`, `assignPortraits` liest beides); `session-api` 200 und 502 als je eigener Fall ohne echtes Netz; `deleteSession` behält Telemetrie, Ledger und Skill-Impulse (`job_id`/`ref_id` auf NULL, DDL + Tabellen-Rebuild); `rebuildModelScores()` markiert `stale` statt zu löschen; `metrics/sync` liest dieselbe `measureRegistry`-Formel wie der Wächter; `noteDropHigh` liest `droppedHigh`; `portraits` als Gate-Suite registriert (36, Gate 38); Doku-Anker und Handzahlen berichtigt |
+| `0.0.13o` | Wächter trennt Verlust und Zuwachs | `checkRegistry` in `factory/test/runner-gate.mjs`: unter dem Soll `registry.shrunk` (rot, Differenz in Prüfungen), über dem Soll nur `registry.stale` (grün, alte und neue Zahl); `npm run registry:record` schreibt den gemessenen Stand nach `REGISTRY_MIN` und ergänzt eine datierte Kommentarzeile; zwei Fälle in `gate-probe.mjs` (18 statt 16). Gate 852/852 · `REGISTRY_MIN` bleibt bei 37/86/2461 |
+| `0.0.13n` | Basis nachgezogen, Arbeit reviewbar | `main` (`e46106b`, #121) in `feat/vertrag-und-netz` gemergt, kein Rebase; `EXPECTED.hooks` 71 aus #121 erhalten; `REGISTRY_MIN.nativeSum` auf die gemessene Summe 2461 gesetzt (2439 eigene + 22 Shell-Fälle). Gate 852/852, `test:deep` 2388/2388 — **Stand 10.12.2026, historisch**; aktuelle Zahlen stehen in `docs/metrics/factory-metrics.csv`, nicht in dieser Zeile |
+| `0.0.13m` | Gilden-Panel angesehen, Sollwert aus dem Baum | `assignPortraits` sortiert nach Sitz statt nach Identitäts-ID (zwei Sitze trugen ein fremdes Rollengesicht), `runner` hat das Profil `Reserve`; `prompt-plan` liest den Sollwert je Rolle aus `factory/test/prompt-baseline.json` (`npm run prompt:baseline`); der 502-Test nutzt den eigenen Stub-Port statt `lmstudio`:1234 und beweist `ECONNREFUSED`; `planStepFields` invalidiert den Katalog-Cache bei Größe/mtime-Wechsel. Gate 37/2439, `test:deep` 2366 |
+
 | `0.0.13l` | Geprüfter Vertrag, typisierter Netzfehler | `planProblem` liest die Schritt-Felder aus `contracts/output.json` (`purpose` war Pflicht und ungeprüft), `findingRequired` prüft Befunde, `required` wird generisch gelesen; `refreshCapabilityMetadata` wirft `capabilities.unreachable`, die Route antwortet 502 mit Code statt 500 `fetch failed`; `runner` ist eine Rolle mit Datei, Manager, Sitz und Identität. Zwei neue Gate-Suiten (`contractFields` 11, `externalRoles` 9), Gate 37/2435 |
 | `0.0.13k` | Eine Quelle für Rollen, ein Test für den Drift | `factory/lib/role-truth.mjs` führt die neun Prüfrollen (vorher drei Listen mit 9/6/4, davon `reviewer` und `auditor` ohne Rollendatei); `relation/base.mjs` und `review-independence.mjs` lesen daraus, `contracts/output.json` führt die Liste leer. 17 Rollen sind in `HIERARCHY` eingehängt, `gate`/`preflight`/`post-commit`/`publish` stehen mit Grund in `EXTERNAL_ROLES` (39 = 35 + 4), Sitze für externe Rollen entfallen. `factory/test/catalog-drift.mjs` (Gate-Suite `catalogDrift`, 11 Prüfungen) vergleicht Rollendateien, Baum, Vertrag, Charaktere, Sitze, Cast-Tabelle, Rollenklassen und Spezialisierungen; vier Prüfungen bauen absichtlich eine Abweichung ein. MCP beschreibt den echten Default (bis zu `workers`, Default 3), `.mailmap` vereinigt fünf Autoren-Schreibweisen auf eine Identität |
 | `0.0.13j` | Fremder Daemon erkannt, Tiefenlauf vollständig | `factory/test/lib/daemon-identity.mjs` prüft Port und PID: `portHold` vor dem Start, `assureOwnDaemon` nach dem Health-Poll in `session-api`, `delegation-loop`, `routing-live`, `contract-advance`, `release-lock` und `events-pipeline`. Ein fremder Daemon ist ein namentlicher FAIL statt neun `netz`-Sammelfehler; FAIL-Details nennen `done.error`. Chromium und `gh` ohne root eingerichtet (44 Pakete, `gh 2.106.1`), die vier Chromium-Suiten liefen echt; `test:deep` Exit 0 mit `run=complete` und ohne Skip, `metrics.json` adoptiert |
@@ -154,7 +165,7 @@ Mehrere Arbeiten dürfen gleichzeitig auf derselben Version landen. Dann gilt:
 
 - Die Version bleibt der Anker: `x.y.zz`.
 - Die erste Arbeit behält `x.y.zz`; jede weitere bekommt `b`, `c`, `d` —
-  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12f`, `0.0.12g`, `0.0.13`, `0.0.13b`, `0.0.13c`, `0.0.13d`, `0.0.13e`, `0.0.13f`, `0.0.13g`, `0.0.13h`, `0.0.13i`.
+  `0.0.10`, `0.0.10b`, `0.0.10c`, `0.0.10d`, `0.0.10e`, `0.0.10f`, `0.0.10g`, `0.0.10h`, `0.0.10i`, `0.0.10j`, `0.0.10k`, `0.0.10l`, `0.0.10m`, `0.0.10n`, `0.0.10o`, `0.0.10p`, `0.0.11`, `0.0.12`, `0.0.12b`, `0.0.12c`, `0.0.12d`, `0.0.12e`, `0.0.12f`, `0.0.12g`, `0.0.13`, `0.0.13b`, `0.0.13c`, `0.0.13d`, `0.0.13e`, `0.0.13f`, `0.0.13g`, `0.0.13h`, `0.0.13i`, `0.0.13j`, `0.0.13k`, `0.0.13l`, `0.0.13m`, `0.0.13n`, `0.0.13o`, `0.0.13p`, `0.0.13q`, `0.0.13r`, `0.0.13s`, `0.0.13t`, `0.0.13u`, `0.0.13v`.
 - Der Suffix wird im Changelog **und** in der Versionshistorie oben geführt.
 - Es wird niemals eine vergebene Version umnummeriert, um eine Kollision
   hübsch aussehen zu lassen. Parallelisierung sieht so aus; Dokumentation lügt

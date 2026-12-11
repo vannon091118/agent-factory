@@ -79,6 +79,7 @@ const waitHealth = async (base) => {
     try {
       const { status } = await call(`${base}/api/health`)
       if (status === 200) return true
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     await sleep(100)
   }

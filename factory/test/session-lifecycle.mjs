@@ -143,27 +143,39 @@ try {
     .then(() => 'allowed').catch((error) => error.message)
   ok('permission.publish_blocked', /Release-Service/.test(publish), publish)
 
-  // Hartes Loeschen nimmt auch die abgeleitete Arbeit mit: Telemetrie, Ledger
-  // und Skill-Impulse duerfen nicht als verwaiste Personenbezuege stehen bleiben.
+  // Hartes Loeschen nimmt Gespraech und Jobs mit. XP, Ledger und Telemetrie
+  // bleiben: ein Ledger darf nur anhaengen, und eine geloeschte Session darf
+  // die Kennzahlen nicht rueckwirkend verschieben. Nur die Verbindung faellt
+  // (ref_id/job_id auf NULL) — fuer Telemetrie, Ledger und Skill-Impulse.
   const doomed = repo.createSession({ name: 'Doomed', project: 'probe' })
   repo.appendSessionMessage({ sessionId: doomed.id, role: 'user', body: 'verschwindet' })
   const at = new Date().toISOString()
   run(`INSERT INTO jobs(id, role, task, state, session_id, created_at)
        VALUES ('job-doomed', 'editor', 'x', 'complete', ?, ?)`, doomed.id, at)
-  run("INSERT INTO agent_work_telemetry(job_id, agent_id, role, created_at) VALUES ('job-doomed', 'agent-1', 'editor', ?)", at)
-  run("INSERT INTO progression_ledger(source_key, role, category, outcome, reason, ref_id, created_at) VALUES ('doomed-1', 'editor', 'job', 'complete', 'probe', 'job-doomed', ?)", at)
+  run("INSERT INTO agent_work_telemetry(job_id, agent_id, role, quality_score, composite_score, created_at) VALUES ('job-doomed', 'agent-1', 'editor', 0.3, 0.25, ?)", at)
+  run("INSERT INTO progression_ledger(source_key, role, category, outcome, reason, ref_id, xp_delta, created_at) VALUES ('doomed-1', 'editor', 'job', 'complete', 'probe', 'job-doomed', 7, ?)", at)
   run("INSERT INTO skill_impulses(source_key, job_id, role, domain, skill_key, skill_name, action, summary, created_at) VALUES ('doomed-2', 'job-doomed', 'editor', 'planning', 'probe', 'Probe', 'learned', 'probe', ?)", at)
   run(`INSERT INTO jobs(id, role, task, state, session_id, created_at)
        VALUES ('job-keep', 'editor', 'bleibt', 'complete', ?, ?)`, live.id, at)
   run("INSERT INTO agent_work_telemetry(job_id, agent_id, role, created_at) VALUES ('job-keep', 'agent-2', 'editor', ?)", at)
-  run("INSERT INTO progression_ledger(source_key, role, category, outcome, reason, ref_id, created_at) VALUES ('keep-1', 'editor', 'job', 'complete', 'probe', 'job-keep', ?)", at)
+  run("INSERT INTO progression_ledger(source_key, role, category, outcome, reason, ref_id, xp_delta, created_at) VALUES ('keep-1', 'editor', 'job', 'complete', 'probe', 'job-keep', 3, ?)", at)
   run("INSERT INTO skill_impulses(source_key, job_id, role, domain, skill_key, skill_name, action, summary, created_at) VALUES ('keep-2', 'job-keep', 'editor', 'planning', 'probe', 'Probe', 'learned', 'probe', ?)", at)
+  // Vor dem Delete festhalten, was nicht sinken darf.
+  const xpSum = () => Number(get("SELECT COALESCE(SUM(xp_delta), 0) AS xp FROM progression_ledger WHERE role = 'editor'")?.xp || 0)
+  const xpBefore = xpSum()
   const removed = repo.deleteSession(doomed.id)
   ok('delete.returns', removed.deleted === true && removed.workspaceUntouched === null, JSON.stringify(removed))
   ok('delete.messages', !get('SELECT id FROM session_messages WHERE session_id = ?', doomed.id))
-  ok('delete.telemetry', !get("SELECT id FROM agent_work_telemetry WHERE job_id = 'job-doomed'"))
-  ok('delete.ledger', !get("SELECT id FROM progression_ledger WHERE ref_id = 'job-doomed'"))
-  ok('delete.skill_impulse', !get("SELECT id FROM skill_impulses WHERE job_id = 'job-doomed'"))
+  const keptTelemetry = get("SELECT job_id, agent_id, quality_score, composite_score FROM agent_work_telemetry WHERE agent_id = 'agent-1'")
+  ok('delete.keeps_telemetry',
+    Boolean(keptTelemetry) && keptTelemetry.job_id === null &&
+    Number(keptTelemetry.quality_score) === 0.3 && Number(keptTelemetry.composite_score) === 0.25,
+    JSON.stringify(keptTelemetry || null))
+  const keptLedger = get("SELECT ref_id, xp_delta FROM progression_ledger WHERE source_key = 'doomed-1'")
+  ok('delete.keeps_ledger', Boolean(keptLedger) && keptLedger.ref_id === null && Number(keptLedger.xp_delta) === 7, JSON.stringify(keptLedger || null))
+  ok('delete.xp_not_shrunk', xpBefore === 10 && xpSum() === xpBefore, `vorher=${xpBefore} nachher=${xpSum()}`)
+  const keptImpulse = get("SELECT job_id FROM skill_impulses WHERE source_key = 'doomed-2'")
+  ok('delete.keeps_skill_impulse', Boolean(keptImpulse) && keptImpulse.job_id === null, JSON.stringify(keptImpulse || null))
   ok('delete.keeps_other_session_job', Boolean(get("SELECT id FROM jobs WHERE id = 'job-keep'")))
   ok('delete.keeps_other_telemetry', Boolean(get("SELECT id FROM agent_work_telemetry WHERE job_id = 'job-keep'")))
   ok('delete.keeps_other_ledger', Boolean(get("SELECT id FROM progression_ledger WHERE ref_id = 'job-keep'")))

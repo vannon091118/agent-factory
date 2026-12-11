@@ -155,6 +155,7 @@ try {
   ok('quality.for_job_api', forJob.score > QUALITY_STATE_BASE.clean && forJob.signals.proof === true, `${forJob.score}`)
 } finally {
   closeDb()
+  // Testaufbau: Fehler absichtlich ignoriert
   try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 }
 

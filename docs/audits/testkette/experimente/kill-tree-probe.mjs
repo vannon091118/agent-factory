@@ -24,9 +24,11 @@ while (!buffer.includes('\n') && Date.now() < deadline) await sleep(25)
 
 const line = buffer.split('\n')[0]
 let pids = null
+// Bestand: ein kaputter Wert faellt auf den Default; die Zeile bleibt lesbar statt den Aufruf zu reissen.
 try { pids = JSON.parse(line) } catch {}
 if (!pids || !pids.grandchild) {
   console.log('FAIL  kill_tree.pids — Kind/Enkel nicht gestartet:', JSON.stringify(buffer.slice(0, 200)))
+  // Aufraeumen beim Beenden: der Prozess ist schon beendet oder nicht startbar.
   try { process.kill(-child.pid, 'SIGKILL') } catch {}
   process.exit(1)
 }
@@ -44,5 +46,6 @@ const after = alive(pids.grandchild)
 console.log(`${before ? 'PASS' : 'FAIL'}  kill_tree.grandchild_alive_before — pid ${pids.grandchild}`)
 console.log(`${!after ? 'PASS' : 'FAIL'}  kill_tree.grandchild_dead_after_group_kill — pid ${pids.grandchild}`)
 console.log(`      Gruppe ${pids.child} -> Enkel ${before ? 'lebte' : 'war tot'}, danach ${after ? 'lebt noch' : 'tot'}`)
+// Aufraeumen beim Beenden: der Prozess ist schon beendet oder nicht startbar.
 try { if (after) process.kill(pids.grandchild, 'SIGKILL') } catch {}
 process.exit(before && !after ? 0 : 1)

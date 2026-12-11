@@ -126,7 +126,13 @@ export const GUILD_SQL = `
     lessons TEXT NOT NULL DEFAULT '[]',
     context_state TEXT NOT NULL DEFAULT '{}',
     focus REAL NOT NULL DEFAULT 0,
+    -- threshold = gelernte Schwelle fuer Anzeige und Leser. Sie ist eine
+    -- Ableitung und wird nie als Vorlage fuer den naechsten Lauf gelesen.
     threshold REAL NOT NULL DEFAULT 0.15,
+    -- Anker: einmal gesetzt, nie vom Ergebnis ueberschrieben. Ohne ihn hoerte
+    -- die Schwelle ihr eigenes Echo. Bestandszeilen bekommen den Wert einmalig
+    -- aus threshold (migrate.mjs).
+    threshold_base REAL NOT NULL DEFAULT 0.15,
     markers INTEGER NOT NULL DEFAULT 0,
     maker_ticks INTEGER NOT NULL DEFAULT 0,
     ticker_ticks INTEGER NOT NULL DEFAULT 0,
@@ -222,8 +228,10 @@ export const GUILD_SQL = `
   CREATE INDEX IF NOT EXISTS persona_work_permits_live ON persona_work_permits(revoked_at, expires_at);
   -- Kein Orphan-Skill: ein Skill ohne Agent ist kein Lernen, sondern eine
   -- Zeile ohne Besitzer. Der Guard sitzt in der DB, damit auch ein direkter
-  -- Insert ihn nicht umgehen kann. Beim Entfernen eines Agenten gehen seine
-  -- Lernartefakte mit; die Persona bleibt, verliert aber die Bindung.
+  -- Insert ihn nicht umgehen kann. Beim Entfernen eines Agenten geht nur der
+  -- Besitz des Skill-Pools mit (agent_skills); der Lernverlauf in
+  -- skill_impulses bleibt als Beleg stehen. Die Persona bleibt und verliert
+  -- nur die Bindung.
   CREATE TRIGGER IF NOT EXISTS agent_skills_require_agent
   BEFORE INSERT ON agent_skills
   FOR EACH ROW
@@ -236,7 +244,6 @@ export const GUILD_SQL = `
   FOR EACH ROW
   BEGIN
     DELETE FROM agent_skills WHERE agent_id = OLD.id;
-    DELETE FROM skill_impulses WHERE agent_id = OLD.id;
     UPDATE personas SET agent_id = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      WHERE agent_id = OLD.id;
   END;

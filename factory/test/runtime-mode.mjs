@@ -81,6 +81,7 @@ const waitHealth = async (base, timeoutMs = 120000) => {
     try {
       const { status } = await call(`${base}/api/health`)
       if (status === 200) return true
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     await sleep(100)
   }
@@ -104,18 +105,21 @@ await mkdir(TMP, { recursive: true })
 const modeProbe = "const m = await import('./factory/shared/runtime-mode.mjs');process.stdout.write(JSON.stringify({ mode: m.MODE, prod: m.isProduction, paths: m.resolveDataPaths(process.env, m.MODE), hooks: m.testHooksEnabled(), bind: m.insecureBindAllowed() }))"
 const devMode = probe(modeProbe, baseEnv())
 let devOut = {}
+// Testaufbau: Fehler absichtlich ignoriert
 try { devOut = JSON.parse(devMode.stdout) } catch {}
 ok('mode.default_is_development', devMode.status === 0 && devOut.mode === 'development',
   `${devOut.mode || devMode.stderr.slice(0, 80)}`)
 
 const prodByNodeEnv = probe(modeProbe, { ...baseEnv(), NODE_ENV: 'production', FACTORY_DATA_DIR: TMP })
 let prodEnvOut = {}
+// Testaufbau: Fehler absichtlich ignoriert
 try { prodEnvOut = JSON.parse(prodByNodeEnv.stdout) } catch {}
 ok('mode.node_env_selects_production', prodByNodeEnv.status === 0 && prodEnvOut.mode === 'production',
   `${prodEnvOut.mode || prodByNodeEnv.stderr.slice(0, 80)}`)
 
 const explicitWins = probe(modeProbe, { ...baseEnv(), NODE_ENV: 'production', FACTORY_MODE: 'development' })
 let explicitOut = {}
+// Testaufbau: Fehler absichtlich ignoriert
 try { explicitOut = JSON.parse(explicitWins.stdout) } catch {}
 ok('mode.explicit_flag_wins', explicitWins.status === 0 && explicitOut.mode === 'development',
   `${explicitOut.mode || 'kein Modus'}`)
@@ -138,6 +142,7 @@ ok('paths.production_requires_explicit_dir', prodNoPath.status !== 0 && /FACTORY
 const prodPath = path.join(TMP, 'prod-data')
 const prodWithPath = probe(modeProbe, { ...baseEnv(), FACTORY_MODE: 'production', FACTORY_DATA_DIR: prodPath })
 let prodPathOut = {}
+// Testaufbau: Fehler absichtlich ignoriert
 try { prodPathOut = JSON.parse(prodWithPath.stdout) } catch {}
 ok('paths.production_uses_given_dir',
   prodWithPath.status === 0 && prodPathOut.paths?.dbFile === path.join(prodPath, 'factory.db'),

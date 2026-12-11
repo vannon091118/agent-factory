@@ -45,10 +45,12 @@ das ausdrücklich als „existiert nicht".
 | Vektor `quality,reliability,speed,efficiency,availability` | `model_scores.vector` (JSON) | je 0.00–1.00 | 0.5 je Dimension (`routing-policy.mjs:7-13`) | `recordModelOutcome()` (`model-router.mjs:247-270`) | `loadScores()` (`:51-75`), `modelScores()` (`:281-301`) |
 
 `model_scores` selbst hat **keine Historie**: pro `(scope, provider, model)` genau eine
-Zeile mit EWMA-Vektor plus Lebenszeit-Zählern (`db.mjs:155-168`). Es gibt kein
-`DELETE FROM model_scores` und keinen Foreign Key auf `provider_models`; entfernte
-Modelle hinterlassen Geisterzeilen (grep über `factory/**/*.mjs` liefert keinen
-Löschpfad).
+Zeile mit EWMA-Vektor plus Lebenszeit-Zählern (`db.mjs:155-168`). Es gibt keinen
+Foreign Key auf `provider_models`. Gelöscht wird keine Zeile mehr: der
+Reparaturlauf `rebuildModelScores()` (`scoring/ledger.mjs:236-246`) markiert eine
+Zeile ohne Ledger-Basis mit `stale = 1` und behält ihren gelernten Vektor;
+`writeLedgerScore()` setzt `stale = 0` bei jeder neuen Messung. Rankende Leser
+(`loadScores()`) filtern `stale = 0`, der Wert bleibt über `modelScores()` lesbar.
 
 ### 1.2 Die Dimensionsgewichte des Vektors
 

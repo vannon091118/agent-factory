@@ -92,6 +92,7 @@ const waitFor = async (url, ms = 20000) => {
     try {
       const response = await fetch(url)
       if (response.ok) return true
+    // Testaufbau: Fehler absichtlich ignoriert
     } catch {}
     await sleep(100)
   }
@@ -230,6 +231,7 @@ try {
   child.stderr.on('data', (chunk) => (childOut += chunk))
   const childExit = await new Promise((resolve) => child.on('exit', resolve))
   let internal = []
+  // Testaufbau: Fehler absichtlich ignoriert
   try { internal = JSON.parse(childOut.trim().split('\n').pop()) } catch {}
   const internalCase = (name) => internal.find((entry) => entry.name === name) || {}
   const internalAfter = await jobCount()

@@ -251,50 +251,20 @@ report('docs.orchestrator_size',
     : [],
   `${lineCount('factory/lib/orchestrator.mjs')} Zeilen orchestrator.mjs`)
 
-// (e) Blocktabelle: "init() | 77–152" ist eine Behauptung ueber Code, kein
-// Gedaechtnisprotokoll. Geprueft wird die Startzeile (Deklaration), die
-// Endzeile (schliessende Klammer) und die Zeilenzahl der Blocktabelle gegen die
-// Anzahl, die der Satz darueber nennt.
-const blockFaults = []
-let blocksChecked = 0
-for (const row of doc.split('\n')) {
-  const match = /^\|\s*`([A-Za-z]+)\([^)]*\)`\s*\|\s*(\d+)[–-](\d+)\s*\|/.exec(row)
-  if (!match) continue
-  const [, name, startRaw, endRaw] = match
-  const start = Number(startRaw)
-  const end = Number(endRaw)
-  const rel = 'factory/lib/orchestrator.mjs'
-  const startLine = lineAt(rel, start)
-  const endLine = lineAt(rel, end)
-  if (!new RegExp(`function ${name}\\s*\\(`).test(startLine)) {
-    blockFaults.push(`${rel}:${start}: erwartet Deklaration von ${name}(), dort steht "${startLine.slice(0, 50)}"`)
-  }
-  if (endLine !== '}') {
-    blockFaults.push(`${rel}:${end}: Blockende erwartet "}", dort steht "${endLine.slice(0, 50)}"`)
-  }
-  // Ein "}" irgendwo reicht nicht: die Endzeile muss die erste schliessende
-  // Klammer nach der Deklaration sein. Vorher landete die Tabelle auf dem
-  // Ende einer spaeteren Funktion und war trotzdem gruen.
-  // Unbeschnitten vergleichen: eingerueckte "}" schliessen innere Bloecke und
-  // sind kein Funktionsende.
-  // CRLF abschneiden, aber nicht einruecken: ein `\r` am Zeilenende ist kein
-  // Inhalt. Ohne das meldet jeder Block auf einem Windows-Checkout
-  // (`core.autocrlf=true`) "kein `}`", obwohl das Dokument stimmt.
-  const rawLines = source(rel).split('\n')
-  let firstClose = null
-  for (let probe = start; probe <= rawLines.length; probe += 1) {
-    if (rawLines[probe - 1].replace(/\r$/, '') === '}') { firstClose = probe; break }
-  }
-  if (firstClose !== end) {
-    blockFaults.push(`${rel}:${end}: erstes "}" nach ${start} ist Zeile ${firstClose}, nicht ${end}`)
-  }
-  blocksChecked += 1
+// (e) Modulbaum: Seit dem Schnitt vom 11.12.2026 gibt es keinen Monolithen mit
+// Blocktabelle mehr. An ihre Stelle tritt die Modultabelle des Orchestrators.
+// Geprueft wird, dass das Dokument den Baum wirklich nennt (mindestens 20
+// Dateien) und dass keine genannte Datei die Grenze von 300 Zeilen reisst —
+// die Zeilenzahl selbst prueft `docs.sizes`.
+const treeFaults = []
+const treeRows = [...doc.matchAll(/^\|\s*`(factory\/lib\/orchestrator(?:\/[^`]+)?\.mjs)`\s*\|\s*(\d+)\s*\|/gm)]
+for (const [, rel, raw] of treeRows) {
+  if (!fs.existsSync(abs(rel))) { treeFaults.push(`${rel}: Datei fehlt`); continue }
+  if (Number(raw) > 300) treeFaults.push(`${rel}: ${raw} Zeilen > 300`)
 }
-const blockCountClaim = claim(/(\d+)\s+Blöcke/)
-if (!blockCountClaim || Number(blockCountClaim[0]) !== blocksChecked) {
-  blockFaults.push(`Dokument ${blockCountClaim ? blockCountClaim[0] : 'ohne Angabe'} Bloecke, Tabelle hat ${blocksChecked}`)
-}
-report('docs.orchestrator_blocks', blocksChecked >= 4 ? blockFaults : [...blockFaults, 'Blocktabelle nicht gefunden'], `${blocksChecked} Bloecke mit Start, Ende und Anzahl`)
+if (treeRows.length < 20) treeFaults.push(`Modultabelle nennt nur ${treeRows.length} Dateien (mindestens 20 erwartet)`)
+if (!treeRows.some(([, rel]) => rel === 'factory/lib/orchestrator.mjs')) treeFaults.push('Modultabelle nennt die Fassade nicht')
+report('docs.orchestrator_tree', treeFaults, `${treeRows.length} Module im Baum genannt`)
 
 // --- 4. Anker mit Sollinhalt --------------------------------------------
 // Die tragenden Anker des Dokuments. Der Sollinhalt ist die halbe Miete: eine
@@ -345,40 +315,45 @@ const ANKER = [
   [ROUTER, 99, 'export function providerCapacity'],
   [ROUTER, 153, 'export async function pickKey'],
   [ROUTER, 230, 'export async function observe'],
-  [ORCH, 55, 'configureJobQueue({'],
-  [ORCH, 57, 'const state = {'],
-  [ORCH, 58, 'contractSchema:'],
-  [ORCH, 60, 'dynamicRoles:'],
-  [ORCH, 61, 'roleModes:'],
-  [ORCH, 89, 'configureManager({'],
-  [ORCH, 92, 'configureRoleMode(state)'],
-  [ORCH, 93, 'configureApi(state)'],
-  [ORCH, 95, 'export async function init()'],
-  [ORCH, 100, 'state.contractSchema'],
-  [ORCH, 102, 'state.roleModes'],
-  [ORCH, 103, 'state.dynamicRoles'],
-  [ORCH, 216, 'Denker/Atomizer'],
-  [ORCH, 217, 'function heartbeat()'],
-  [ORCH, 54, 'Zyklus'],
-  [ORCH, 267, 'async function runJob(job)'],
-  [ORCH, 102, 'state.roleModes'],
-  [ORCH, 103, 'state.dynamicRoles'],
-  [ORCH, 9, '} from \'./store.mjs\''],
-  // +9 Zeilen: der Contract prueft seit dem 10.12. blockierte Schreibaufrufe
-  // (`blockedWritesOf`), damit ein Job nicht "complete" meldet, was nie
-  // geschrieben wurde.
-  [ORCH, 1538, 'async function pump()'],
-  [ORCH, 1729, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
-  [ORCH, 1731, "export function status(sessionId = '')"],
-  [ORCH, 1735, 'export async function shutdown()'],
+
+  // Seit dem Schnitt vom 11.12.2026 ist `orchestrator.mjs` eine Fassade mit
+  // 40 Zeilen. Die Anker zeigen auf die Datei, die die Aussage traegt.
+  [ORCH, 23, 'configureJobQueue({'],
+  [ORCH, 27, 'configureManager({'],
+  [ORCH, 28, 'configureRoleMode(state)'],
+  [ORCH, 29, 'configureApi(state)'],
+  [ORCH, 31, 'export { extractContract, normalizeCheckedRoles }'],
+  [ORCH, 34, 'export { inboxRows, inboxNote, wakesManager }'],
+  [ORCH, 40, 'export { init, heartbeatNow, runTeamMeetingJob'],
+  ['factory/lib/orchestrator/state.mjs', 7, 'export const state = {'],
+  ['factory/lib/orchestrator/state.mjs', 8, 'contractSchema:'],
+  ['factory/lib/orchestrator/state.mjs', 10, 'dynamicRoles:'],
+  ['factory/lib/orchestrator/state.mjs', 11, 'roleModes:'],
+  ['factory/lib/orchestrator/init.mjs', 22, 'export async function init()'],
+  ['factory/lib/orchestrator/init.mjs', 68, 'function recoverCrashedRun()'],
+  ['factory/lib/orchestrator/tick.mjs', 20, 'function heartbeat()'],
+  ['factory/lib/orchestrator/lifecycle.mjs', 11, "export function status(sessionId = '')"],
+  ['factory/lib/orchestrator/lifecycle.mjs', 15, 'export async function shutdown()'],
+  ['factory/lib/orchestrator/pool.mjs', 27, 'export async function pump()'],
+  ['factory/lib/orchestrator/pool.mjs', 103, 'function startJob(row)'],
+  ['factory/lib/orchestrator/queue-guard.mjs', 16, 'export function jobRunnableProblem(job = {})'],
+  ['factory/lib/orchestrator/turn/run.mjs', 15, 'export async function runJob(job)'],
+  ['factory/lib/orchestrator/turn/run.mjs', 39, 'function beginTurn(job, jobKind, startedMs)'],
+  ['factory/lib/orchestrator/turn/setup.mjs', 21, 'export async function prepareTurn(turn)'],
+  ['factory/lib/orchestrator/turn/route.mjs', 12, 'export async function selectTurnRoute(turn)'],
+  ['factory/lib/orchestrator/turn/exchange.mjs', 19, 'export async function exchangeTurn(turn)'],
+  ['factory/lib/orchestrator/turn/finish.mjs', 24, 'export async function finishTurn(turn)'],
+  ['factory/lib/orchestrator/turn/settle.mjs', 71, 'export async function queueFollowUpOutjob(turn, outcome)'],
+  ['factory/lib/orchestrator/turn/meeting.mjs', 11, 'export async function runTeamMeetingJob(job, deps = {})'],
+
   ['factory/lib/orchestrator/status.mjs', 15, 'Nichts hier umsortieren'],
   ['factory/lib/orchestrator/status.mjs', 16, "export function statusFor(state, sessionId = '')"],
   ['factory/lib/orchestrator/status.mjs', 17, 'modelConfig()'],
   ['factory/lib/trace.mjs', 31, 'export async function trace('],
   ['factory/lib/job-queue.mjs', 24, 'export function configureJobQueue('],
-  ['factory/lib/orchestrator/api.mjs', 27, 'export function configureApi('],
+  ['factory/lib/orchestrator/api/state.mjs', 5, 'export function configureApi('],
   ['factory/lib/patcher/apply.mjs', 14, 'export function applyBundle('],
-  ['factory/lib/patcher/apply.mjs', 160, 'export function verifyBundle('],
+  ['factory/lib/patcher/apply.mjs', 161, 'export function verifyBundle('],
   // suites.mjs wird ueber Inhaltsmarker verankert, nicht ueber Zeilennummern:
   // ein Marker muss genau einmal vorkommen. Umsortieren, Einruecken oder ein
   // mehrzeiliger Eintrag darf die Doku damit nicht mehr rot machen; ein
@@ -456,23 +431,16 @@ for (const row of doc.split('\n')) {
 }
 report('docs.anchor_sweep', swept >= 20 ? sweepFaults : [...sweepFaults, 'zu wenige Anker gefunden'], `${swept} Anker im Text loesen auf`)
 
-// --- 6. Trace-Dichte im runJob-Block ------------------------------------
-// Die Grenzen kommen aus der Blocktabelle im Dokument, nicht aus einer
-// zweiten Konstanten im Check. Eine Grenze an zwei Stellen ist genau der
-// Fehler, den dieses Skript verhindern soll.
-const runJobRow = /^\|\s*`runJob\([^)]*\)`\s*\|\s*(\d+)[–-](\d+)\s*\|/m.exec(doc)
-const runJobStart = runJobRow ? Number(runJobRow[1]) : 0
-const runJobEnd = runJobRow ? Number(runJobRow[2]) : 0
-const runJob = runJobRow ? source(ORCH).split('\n').slice(runJobStart - 1, runJobEnd) : []
-const traceCalls = runJob.filter((line) => /await trace\(/.test(line)).length
-const traceClaim = claim(/(\d+)\s+`await trace/)
-report('docs.runjob_traces',
-  !runJobRow
-    ? ['Blocktabelle ohne runJob-Zeile']
-    : !traceClaim || Number(traceClaim[0]) !== traceCalls
-      ? [`Dokument ${traceClaim ? traceClaim[0] : 'ohne Angabe'}, runJob ${runJobStart}–${runJobEnd}: ${traceCalls}`]
-      : [],
-  `${traceCalls} Trace-Aufrufe in runJob ${runJobStart}–${runJobEnd}`)
+// --- 6. Der Turn ist geschnitten ---------------------------------------
+// Frueher pruefte dieser Block die Trace-Dichte in `runJob`. Der Block existiert
+// nicht mehr; die Namen, die Grenzen und der Zyklus stehen in
+// `factory/test/orchestrator-module.mjs` (Gate). Hier bleibt eine Aussage ueber
+// die Fassade selbst: sie darf keinen Koerper enthalten.
+report('docs.orchestrator_facade',
+  /^(?:export\s+)?(?:async\s+)?function\s/m.test(source(ORCH))
+    ? ['orchestrator.mjs enthaelt wieder eine Funktionsdeklaration — der Schnitt ist rueckgaengig']
+    : [],
+  'orchestrator.mjs ist eine Fassade ohne Koerper')
 
 if (failed) {
   console.error(`Doku-Anker rot: ${failed} Pruefung(en). ${DOC} passt nicht mehr zum Baum.`)

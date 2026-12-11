@@ -124,7 +124,9 @@ async function main() {
     } catch (error) {
       cleanupFailure(error.message)
     }
+    // Testaufbau: Fehler absichtlich ignoriert
     try { watchdog?.kill('SIGTERM') } catch {}
+    // Testaufbau: Fehler absichtlich ignoriert
     try { browser?.close() } catch {}
     try { rmSync(OVERRIDE, { force: true }) } catch (error) { cleanupFailure(error.message) }
   }
@@ -192,6 +194,7 @@ async function main() {
     browser = null
     console.log(`PASS  docker_e2e.docker-user-workspace-empty — workspaces=[] configured=false reason=${workspaces.reasonCode} tag=${ui.tag} optionen=${ui.options.length} disabled=${ui.options[0].disabled} value=${ui.value || '<leer>'} wOption=${ui.options.some((option) => option.value === 'W')} freitext=${ui.tag !== 'SELECT'}`)
   } finally {
+    // Testaufbau: Fehler absichtlich ignoriert
     try { await browser?.close() } catch {}
     browser = null
     cleanup()

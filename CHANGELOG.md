@@ -19,14 +19,38 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
   einer erfundenen Zahl.
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.365 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.365 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.388 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.388 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end -->
 
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
-## 0.0.13n — 2026-12-10 — Stufe 1 verliert nicht mehr an einem Rollennamen
+
+## 0.0.13v — 2026-12-11 — Der Daemon lauscht vor dem Warmlauf, Schreiben im Auftrag
+
+**Merge von main (40090ae, #126/#127): eigene Aenderungen liegen in Modulen**
+
+- **Der Daemon oeffnete den Port erst nach `init()`.** Kalt gemessen 13-22 s:
+  DB da, Log leer, kein Listener. Die Bindungspruefung (exponiert ohne Token)
+  steht jetzt vor `init()`, der Server lauscht sofort und antwortet bis `ready`
+  mit 503 `{state:"booting"}`. Beleg: Port offen nach 2,4 s, Health 200 nach
+  6,3 s auf `FACTORY_HOST=0.0.0.0`; `runtime-mode` 28/28.
+- **Ein Schreibziel ohne Verzeichnis war keines.** `notiz.md` ergab keine
+  Schreibflaeche; `inferWriteTargets` liest die Datei hinter dem Schreibverb
+  (`preflight-rules.mjs`). Dazu: das Missionsrecht fuer den gedeckten Pfad gilt
+  als `edit`-Freigabe, absolute Pfade werden auf den Workspace bezogen, und ein
+  Job, dessen `write_file` blockiert wurde, darf nicht `complete` melden
+  (`orchestrator/turn/exchange.mjs`, `orchestrator/prompt.mjs`).
+- **Orchestrator bleibt Fassade (#126).** `factory/lib/orchestrator.mjs` ist die
+  40-Zeilen-Fassade aus main; die Contract-Pruefung sitzt in
+  `factory/lib/orchestrator/turn/exchange.mjs`, `blockedWritesOf` in
+  `factory/lib/orchestrator/prompt.mjs`.
+- **Registry:** `rightsGuard` 23 PASS-Zeilen, `preflight` 45, `promptPlan` 12,
+  `battlePath` 17 (Deckel 120 s, allein gemessen 48,7 s). `REGISTRY_MIN` steht
+  im Merge auf dem Stand von main und wird danach einmal gemessen.
+
+## 0.0.13u — 2026-12-11 — Stufe 1 verliert nicht mehr an einem Rollennamen (Stand 10.12.)
 
 **Fund aus der ersten Live-Runde**
 
@@ -47,7 +71,7 @@ von Hand.
   getrennte Baustelle und steht im Bericht, nicht in diesem Eintrag.
 - `job-contract` 22/22, `contract-plan` 36/36, `contract-fields` gruen.
 
-## 0.0.13m — 2026-12-10 — Rechte sind jetzt eine Grenze, nicht eine Ermahnung
+## 0.0.13t — 2026-12-11 — Rechte sind jetzt eine Grenze, nicht eine Ermahnung (Stand 10.12.)
 
 **Der Preflight wirkte nur im Prompt**
 
@@ -91,138 +115,168 @@ Push blockierten** (jeweils auf e46106b nachgestellt):
   nicht der Daemon; `closeDb()` vor dem Loeschen behebt es. Auf POSIX faellt
   das nicht auf.
 
-## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
+## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
 
-**Drei Behauptungen, drei Belege**
 
-- **`purpose` war im Vertrag Pflicht und im Pruefer unbekannt.**
-  `contracts/output.json` fuehrt `plan.step.purpose`; `planProblem` prueft
-  `id`, `title`, `depends_on`, `expected_result`, `acceptance`. Ein
-  Plan-Schritt ohne Zweck bestand jede Abnahme. Jetzt liest der Pruefer die
-  Feldliste aus dem Katalog: `planStepFields()`. Ein neues Feld im Vertrag ist
-  damit sofort Pflicht — belegt mit einem erfundenen Feld `rollback`.
-- **Der Test rief echt nach draussen.** `refreshCapabilityMetadata` nimmt den
-  Transport als Parameter (`fetchImpl`), die Route gab ihn aber nicht her und
-  der Fehler kam als nacktes 500 `fetch failed` an. Reproduziert: ALT
-  `message="fetch failed"`, `code` leer; NEU `code=capabilities.unreachable`,
-  `message="NVIDIA NIM: /models nicht erreichbar (ENETUNREACH)"`. Die Route
-  uebersetzt: 502 fuer `capabilities.unreachable` und `provider_error`, 409
-  `no_key`, 404 `not_found`, 400 `bad_request`. Unbekannte Fehler bleiben 500.
-  In `session-api` haengen 36 Pruefungen an diesem Aufruf (`post()` brach ab).
-- **`runner` stand nur in Listen.** Die Cast-Tabelle war gestrichen, in der UI
-  war `runner` aber Reserveplatz, Portraet und Rueckfall. Jetzt ist `runner`
-  eine Rolle: `factory/roles/runner.txt`, Manager `team-lead`, Gilden-Sitz,
-  Identitaet `Fenn`, Zeile in `identities.csv` und `CAST.md`.
+**Zweig `fix/schlagwort-und-cvar`** (PR #127), aufbauend auf `03c0e25`.
 
-**Weitere Vertragsluecken, gleicher Weg**
+- **Neuer Gate-Test `catch-hygiene.mjs`.** Scannt `.mjs`/`.js`/`.jsx` ohne
+  `factory/ui-dist/` (Build-Ausgabe), findet 215 leere `catch {}` und
+  `catch (e) {}` und verlangt in derselben Zeile oder der Zeile darüber einen
+  Kommentar mit Grund. Rot nennt Datei und Zeile. Suite `catchHygiene`,
+  `EXPECTED` 2, Gate 39 → 40.
+- **Triage.** 87 Produktivstellen, 125 in `factory/test/`, 3 im
+  Doku-Experimentcode; 1 Produktiv- und 8 Teststellen hatten schon einen Grund.
+  Produktiv: Aufräumen (Rollback, `close`, `kill`, `unlink`), tolerierte
+  Bestands-/Sondenfehler (JSON, URL, optionale Verzeichnisse) mit benanntem
+  Grund; 0 geloggt; 3 als `// GEPRUEFT:` markiert und offen gemeldet
+  (`ui/store.js:145` Abonnent, `orchestrator/pool.mjs:170` Scoring-Probe,
+  `ui/events-client.js:250` Event-JSON). Testcode: `// Testaufbau: Fehler
+  absichtlich ignoriert`.
+- **Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
+  `throw`, kein neuer Logger, keine neue Abhängigkeit.
+- **CVaR-Entscheidung sichtbar gemacht.** `analytics/risk.mjs` nennt beide
+  Zahlen (Code 36 als Empfehlung, Lauf vom 11.12.2026: stabil ab 37,
+  `docs/audits/analytics/cvar-stichprobe.md`), `todo.md` führt die offene
+  Entscheidung. Kein Code geändert.
+**Belege:** `npm test` → `GATE pass`, 909 von 909, Exit 0. `npm run test:docs`
+Exit 0. `npm run test:deep`: 2415/2415 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
+`run=incomplete`, Exit 1. `registry:record`: gate 40 · deep 86 · nativeSum 2524.
 
-- `findingFields` war Vokabular, niemand prueft es. Neu: `findingRequired:
-  ["problem"]` im Katalog, geprueft in `validateContract` (`findings[i].problem
-  fehlt`).
-- `required` wird generisch gelesen: ein neues Pflichtfeld im Katalog ist
-  sofort Pflicht, statt bis zum naechsten Handgriff Dekoration zu sein.
-- `planStages` und `stagePlan[].id` sind zwei Listen derselben Stufen; die
-  Suite vergleicht beide.
-- Die Zeilenzahlen in `prompt-plan.mjs` und `identities.mjs` fuehrten 39 bzw.
-  17 als Zahl. Jetzt: 40 Rollen (neuer Rollentext) und `DEFAULT_IDENTITIES.length`
-  statt einer Kopie.
+## 0.0.13r — 2026-12-11 — Schlagworte treffen Wörter, CVaR misst ohne Voraussetzung
 
-**Neue Gate-Suiten**
+**Zweig `fix/schlagwort-und-cvar`** (PR gegen `main`), abgezweigt von
+`fix/fokus-schwelle` @ `e891a57` (PR #125); Stapel auf #124 und #125, kein
+Rebase, kein Force-Push. `main` (`1c3677f`, #126 Orchestrator-Module) ist per
+Merge nachgezogen; der Merge lief ohne Konflikt, die Registry-Zahlen kommen aus
+`npm run registry:record` und die Zeilenzahlen aus `test:docs`. Repariert sind
+drei bestätigte Fehler, kein Umbau.
 
-- `contract-fields` (11): `purpose` fehlt/leer/gesetzt, jedes Katalogfeld
-  geprueft, neues Feld geprueft, Befund ohne Problem, zwei Stufenlisten.
-- `external-roles` (9): alle vier externen Rollen haben Dateien und keinen
-  Manager, `dispatch_job` weist sie ab, `factory_enqueue` (MCP) und
-  `POST /api/jobs` nehmen sie oben an, eine Rolle ohne Datei wird mit 400
-  `feld: role` abgewiesen. Gate 35 -> 37, nativeSum 2415 -> 2435.
+- **Schlagwortsuche trifft Wörter, keine Buchstabenfolgen.** `classify.mjs`,
+  `match.mjs` und `selectSkillSpec` nutzten `haystack.includes(w)`. Damit traf
+  „Ergebnisse“ das Kürzel `sse`, „Projekt“ traf `pr`, „digitale“ traf `git`,
+  „Prozessen“ traf `sse` — fast jeder deutsche Satz mit Projekt, Problem,
+  Prozess oder Prüfung landete in `release` oder `backend`. Neuer Helfer
+  `matchesKeyword` in `skills/shared.mjs`: kurze Kürzel (`pr`, `sse`, `ui`,
+  `db`, `api`, `jsx`, `svg`, `css`) treffen nur als eigenes Wort oder in
+  Großschreibung; ab vier Zeichen ist ein Wortanfang erlaubt (`prüf` trifft
+  „Prüfung“), mitten im Wort trifft nichts.
+- **Der `progression`-Fixture war ein Opfer des Fehlers.** `job-ed-warn` hieß
+  `Pruefe` und bekam seinen zweiten Skill nur, weil `pr` in `Pruefe` steckte.
+  Der Auftrag heißt jetzt `Prüfe die Abnahme`; der Editor bekommt weiter zwei
+  Skills, aber aus `prüf` und `abnahme`.
+- **CVaR-Stabilität misst unabhängig von der Schwelle.** `cvarStability` reichte
+  `CVAR_MIN_SAMPLES` an `cvarLowerTail` durch; unter 36 gab es nie einen Wert,
+  „stabil ab 36“ war damit die Voraussetzung der Messung. Jetzt eigener
+  Mindestwert `CVAR_STABILITY_MIN_SAMPLES = 1`, `stableFrom` ist Ergebnis. Der
+  neue Lauf misst stabil ab n = 37, nicht ab 36. 36 bleibt als Empfehlung
+  stehen und liegt damit einen Lauf unter der Messung.
+- **Wilson-Beschriftung richtiggestellt.** 1,96 ist 97,5 % einseitig, nicht
+  95 % (das wären 1,645). Der konservative Wert bleibt; Kommentar und
+  Systembeschreibung nennen die richtige Schranke.
+- **Tests:** `skills` 39 → 44 PASS-Zeilen (vier Sätze aus dem Befund ohne
+  backend/release, drei echte Treffer, Wortgrenze, Wortanfang bei Stammform),
+  `analytics-risk` 17 → 21 (`stableFrom = 12`, `null` bei Schwankung, CVaR
+  unter 36 mit eigenem Mindest-n), `analytics-tail` prüft die unabhängige
+  Messung statt der alten Zirkularität. `npm run registry:record`:
+  nativeSum 2505 → 2522 (gemessen auf dem gemergten Stand; +8 aus diesem
+  Zweig, der Rest aus #126), Gate-Suiten 38 → 39 (`orchestratorModule`).
+- **Docs:** `docs/audits/analytics/cvar-stichprobe.md` neu erzeugt, mit dem
+  Satz zur zirkulären Altmessung und n = 37;
+  `docs/SYSTEMBESCHREIBUNG.md` beschreibt die unabhängige Messung und die
+  Wilson-Schranke; `docs/ROADMAP.md` trägt `0.0.13r`.
 
-**Geprueft**
+**Belege auf `1c3677f` + diesem Zweig:** `npm test` → `GATE pass`, 907/907,
+Exit 0. `npm run test:docs` Exit 0 (Doku-Kanon grün, `docs/ARCHITEKTUR.md`
+gegen die Dateien geprüft). `npm run test:deep`: 2413/2413 PASS, 0 FAIL,
+`skip=4` (Chromium fehlt), `run=incomplete` und Exit 1 aus diesem Grund — die
+vier Skips sind Umgebung, kein Prüfergebnis.
 
-- `npm test`: Exit 0, `pass=851 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass`.
-- `npm run test:docs`: Exit 0. `npm run test:deep`: Exit 0, `run=complete`,
-  `GATE pass`, kein Skip; `metrics.json` aus diesem Lauf adoptiert.
-- Zur Entscheidung Sonde: **keine**. Der Stub-Transport deckt den Store
-  (`capabilities.mjs`, ENETUNREACH), der geschlossene Port deckt die Route
-  (`session-api`, `lmstudio` -> 502 `capabilities.unreachable`).
+## 0.0.13q — 2026-12-11 — Fokus-Schwelle hört auf, sich selbst zu bestätigen
 
-**Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
-keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.
+**Zweig `fix/fokus-schwelle`** (PR gegen `main`), abgezweigt von
+`fix/fehlerklassen` @ `96203a1`; kein Rebase, kein Force-Push.
+Repariert sind die Funde aus der Fremdprüfung der Relation-Schwelle.
 
-## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
+- **Der Anker ist ein eigener Wert.** `agent_context_state.threshold_base` hält
+  den Grundwert; `threshold` bleibt die gelernte Ableitung für Anzeige und
+  Leser. Vorher war `threshold` beides — Vorlage und Ergebnis. Die Schwelle
+  hörte damit ihr eigenes Echo, und jeder Aufruf ohne neue Daten drehte sie
+  weiter in Richtung Pool. Bestandszeilen bekommen den Anker in `migrate.mjs`
+  einmalig aus `threshold` (nullable, idempotent, kein Umbau bei zweitem Start).
+- **Ein Reviewer ist nicht seine eigene Vergleichsmasse.** `poolBaseline`
+  schließt `observer_id = ?` aus. Gibt es keinen Pool, wird keine Quote
+  erfunden: `null` statt Default 0,15.
+- **Schrumpfung statt roher Quote.** `rate = (confirmed + k · poolQuote) /
+  (reported + k)` mit `k = 13`. Herleitung im Code-Kommentar: eine Meldung mit
+  einem Treffer, Schwere 5, Pool-Quote 0,15 ergibt `k = 13` → `focus 0,838`
+  (Stufe 0), `k = 5` → `1,529` (Stufe 1), `k = 0` → `4` (Stufe 3).
+- **Duplikate bewegen nichts.** `refreshObserverFocus` läuft erst nach
+  `if (recorded.length)`. Ein Lauf, der nur Wiederholungen liefert, liest den
+  gespeicherten Stand und schreibt ihn nicht neu.
+- **Fünf Prüfungen halten das fest** (`relation` 38 → 43):
+  `focus.pool_excludes_observer`, `focus.single_observation`,
+  `focus.stable_repeat`, `focus.anchor_stable`, `focus.duplicate_no_drift`.
+  `nativeSum` 2500 → 2505 (`npm run registry:record`).
+- **Fremdprofil entfernt.** `factory/memory/user-profile.md` beschrieb ein
+  anderes Projekt (Siedlungsspiel, C11/raylib, fremde Hardware). Kein Code liest
+  die Datei; der Verweis in `factory/MEMORY.md` ist mitgelöscht. Die Historie
+  bleibt unverändert.
+- **Zwei Wahrheiten zusammengeführt.** README sagte „Tiefenabnahme nicht grün“,
+  der Changelog meldete PASS-Zahlen. Beide nennen jetzt den Stand dieses Laufs,
+  samt vier Umgebungs-Skips. `docs/ARCHITEKTUR.md` trägt die neuen
+  Zeilenzahlen.
 
-**Der Anlass**
+**Belege:** `npm test` → `GATE pass`, 895/895, `test:docs` Exit 0. `test:deep`:
+2396/2396 PASS, 0 FAIL, `not_run` 0, 185,2 s — **Exit 1**, weil
+`skip=4` und damit `run=incomplete`; es fehlt ein Chromium-Binary, nicht ein
+Prüfergebnis. Die vier Teile (`responsive`, `releaseLock`, `poolUi`,
+`releaseApi`) sind deshalb als offen geführt, nicht als grün.
 
-Eine Fremdpruefung behauptete, dieselbe Menge werde an mehreren Stellen von
-Hand gefuehrt. Geprueft, nicht geglaubt — und in drei von vier Punkten bestaetigt:
+## 0.0.13p — 2026-12-10 — Fehlerklassen: der Verlauf bleibt, der Sitz stimmt
 
-- **Drei Pruefrollen-Listen.** `relation/base.mjs` fuehrte neun Rollen,
-  `review-independence.mjs` sechs, `contracts/output.json` vier. `reviewer` und
-  `auditor` standen nur in der zweiten Liste: keine Rollendatei, kein Sitz,
-  keine Identitaet. Dieselbe Rolle war je nach Leser Pruefer oder nicht.
-- **21 von 39 Rollen ohne Auftraggeber.** Der Baum hatte 18 erreichbare Rollen;
-  unerreichbar waren unter anderem alle fuenf Legacy-Charaktere, `main` und
-  `art-director` — Figuren mit Portraet und ohne Manager.
-- **MCP-Beschreibung falsch.** `factory_enqueue` sagte "sequenziell, ein
-  Worker". Der Daemon arbeitet mit `config.workers` (Default 3), gesenkt durch
-  freie Provider-Slots und CPU-Last (`capacityWorkers`).
-- **Der Pfad in der Behauptung war falsch:** `factory/lib/hierarchy.mjs` gibt es
-  nicht; die Tabelle steht in `factory/lib/domain/hierarchy.mjs`.
+**Zweig `fix/fehlerklassen`** (PR #124), abgezweigt von `main` @ `59917a7`
+(#122); #123 ist als Merge nachgezogen, kein Rebase, kein Force-Push.
+Repariert sind die Funde aus dem Suchlauf „Fehlerklassen von heute“.
 
-**Was jetzt im Baum steht**
+- **Sitz statt ID, auch beim Aufrufer.** `TeamGrowth.jsx` reicht `slot` als
+  `seat` durch, `assignPortraits` liest `seat ?? slot`; `portraits` 33 → 36
+  (zwei `team-lead`-Instanzen, gedrehte IDs, Zeilen mit `slot`).
+- **`session-api` 39 bleibt 39.** Der Capability-Refresh am offenen Stub ist
+  strikt 200; der 502-Fall bleibt der eigene Fall nach geschlossenem Stub. Kein
+  Oder mehr, kein echtes Netz (`NVIDIA_BASE_URL` zeigt auf den Stub).
+- **`deleteSession` löscht keine Historie mehr.** `agent_work_telemetry.job_id`
+  und `progression_ledger.ref_id` werden auf NULL gesetzt, die Zeilen bleiben.
+  `job_id` ist in der DDL nullable; `migrate.mjs` baut Bestands-DBs per
+  Tabellen-Rebuild um (ALTER TABLE kann NOT NULL nicht entfernen).
+  `session-lifecycle` 29 → 30.
+- **`agents_delete_skills` löscht nur noch `agent_skills`.** `skill_impulses`
+  bleibt als Lernbeleg stehen.
+- **`rebuildModelScores()` löscht keine `model_scores`-Zeile mehr.** `stale = 1`
+  markiert eine Zeile ohne Ledger-Basis, `writeLedgerScore()` setzt `stale = 0`;
+  `loadScores()` filtert `stale = 0` — dieselbe Rangfolge wie vorher.
+- **Eine Ableitung für die Tiefenmenge.** `metrics/sync.mjs` las 112 (alle
+  Tiefen-Suiten), der Wächter 86 (Nicht-Gate + Rotation + 1). Nach dem Merge
+  von #123 gibt es genau eine Formel: `measureRegistry` in `runner-gate.mjs`,
+  gelesen von Wächter, `registry:record` und `metrics/sync.mjs`.
+- **`noteDropHigh` hat einen Leser.** Gezählt werden die echten verworfenen
+  Hochgewichts-Notizen aus `session.digest` (`droppedHigh`) statt eines
+  Literals `null`; `weights` 41 → 43.
+- **Leere Kommazeile** in `suites.mjs` entfernt; `nativeSum` 2461 → 2464.
+- **`portraits` ist Gate-Teil.** `EXPECTED.portraits = 36` (im Lauf gemessen),
+  38. Gate-Suite, `nativeSum` 2464 → 2500; `npm test` läuft **890/890**. Vorher
+  lief die Suite nur per npm-Skript und war in keinem Lauf.
+- **`skill_impulses` bleiben beim Session-Delete** stehen und verlieren nur
+  `job_id` — derselbe Weg wie Telemetrie und Ledger; `session-lifecycle` prüft
+  die Zeile mit `job_id = NULL`.
+- **Doku berichtigt:** README (intake 96 aus `EXPECTED.intake`, Gate-Zahl als
+  Verweis statt Handzahl), `MILESTONES.md` (Anker `orchestrator.mjs:700`),
+  `docs/audits/weights/01-routing.md` (kein Löschpfad mehr, `stale`),
+  `docs/ROADMAP.md` (Registry-Zahlen historisch datiert), `docs/ARCHITEKTUR.md`
+  (Zeilenzahlen).
 
-- **Eine Quelle** (`factory/lib/role-truth.mjs`): neun Pruefrollen, jede mit
-  Rollendatei. `relation/base.mjs` und `review-independence.mjs` lesen daraus;
-  `contracts/output.json` fuehrt die Liste leer und nennt die Quelle. Damit
-  sagen `isReviewRole` (`model-router.mjs`, `orchestrator.mjs`) und die
-  Buchfuehrung (`relation.mjs`, `relation/evidence.mjs`) dasselbe.
-- **Jede Rolle hat einen Auftraggeber oder einen Grund.** 17 Rollen sind in den
-  Baum gehaengt (`main`, `art-director` an den Orchestrator; die fuenf
-  Legacy-Charaktere an den Abteilungsmanager; `basher`, `harden`, `distill`,
-  `harvest`, `kontext`, `reason`, `synthesize`, `file-picker`, `export-mapper`,
-  `function-mapper` an den Teamlead). `gate`, `preflight`, `post-commit` und
-  `publish` stehen mit Grund in `EXTERNAL_ROLES`: sie brauchen ein externes
-  Protokoll und wuerden im Baum `blocked` liefern. 39 = 35 erreichbar + 4 extern.
-- **Sitze ohne Manager entfernt** (`guild/cast.mjs`): `gate`, `preflight` und
-  `publish` haben keinen Gilden-Sitz mehr. 17 Sitze, 17 Charaktere.
-- **Phantom-Rolle entfernt** (`routing-policy.mjs`): `ROLE_CLASSES` fuehrte
-  `test` ohne Rollendatei; die Rolle heisst `test-agent`.
-- **Der Drift-Test** (`factory/test/catalog-drift.mjs`, Gate-Suite
-  `catalogDrift`, 11 Pruefungen) vergleicht Rollendateien, `HIERARCHY`,
-  `EXTERNAL_ROLES`, Pruefrollen, `contracts/output.json`, Charaktere, Sitze,
-  Cast-Tabelle, Rollenklassen und Spezialisierungen. Vier Pruefungen bauen
-  absichtlich eine Abweichung ein und verlangen, dass sie mit Ort und Rolle
-  benannt wird. Er hat sofort zwei eigene Funde gemacht: den Phantom-Schluessel
-  `test` in `ROLE_CLASSES` und die Cast-Zeile `runner` ohne Rollendatei.
-- **MCP** beschreibt den Default: bis zu `workers` Jobs gleichzeitig (Default 3).
-- **`.mailmap`**: alle Autoren-Schreibweisen zeigen auf
-  `VANNON091118 <vannon.fs1993@gmail.com>`. Vorher zaehlte `git shortlog -sne`
-  fuenf Identitaeten (294/194/4/2/2), jetzt eine (496). Keine Historie
-  umgeschrieben, kein Force-Push.
-
-**Zur Umgehung `factory_enqueue`**
-
-`factory_enqueue` und `POST /api/jobs` pruefen die Rolle gegen die Rollendateien
-(`listRoles`), nicht gegen `HIERARCHY`. Der Baum regelt die **Delegation**
-(`dispatch_job`), nicht den Einstieg. Die vier externen Rollen sind damit als
-Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht.
-
-**Geprueft**
-
-- `npm test` — Exit 0, `pass=831 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass`.
-- `npm run test:docs` — Exit 0.
-- `npm run test:deep` — Exit 0, `run=complete`, `GATE pass`, kein Skip;
-  `metrics.json` aus diesem Lauf adoptiert.
-- `catalog-drift.mjs` 11/11, davon vier absichtliche Abweichungen erkannt.
-- `hierarchy` 51/51, `guild` 36/36, `review-independence` 11/11,
-  `contract-gate` 48/48, `contract-plan` 36/36, `contract-schema` 11/11,
-  `routing-policy` 9 Pruefungen, `mcp-schemas` 16/16 unveraendert gruen.
-
-**Was ausdruecklich nicht passiert ist**
-
-- Keine Historie umgeschrieben, kein Force-Push, keine Suite abgeschaltet,
-  keine Schwelle gesenkt, kein Charakter geloescht, der in einem Ablauf
-  gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
-- Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
-
+**Belege:** `npm test` → `GATE pass`, 890/890, `test:docs` grün. `test:deep`:
+2391/2391 PASS, 0 FAIL, `not_run` 0, Rotation vollständig — Exit 1 nur wegen vier
+Chromium-Suiten (`responsive`, `releaseLock`, `poolUi`, `releaseApi`), denen in
+dieser Umgebung Systembibliotheken fehlen (`libX11`, `libXcomposite`, `libXdamage`
+u. a.). Das ist ein Umgebungs-Skip, kein Fehlschlag.

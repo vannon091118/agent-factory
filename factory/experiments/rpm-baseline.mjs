@@ -78,6 +78,7 @@ async function call(pid, index) {
       try {
         const parsed = JSON.parse(text)
         detail = parsed?.error?.message || parsed?.message || text
+      // Sonde: ein Fehler-Body ohne JSON faellt auf den Rohtext; die Antwort selbst ist der Befund.
       } catch {}
       record.err = mask(detail, key)
     }

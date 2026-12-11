@@ -113,6 +113,7 @@ export function stream(res, { since = 0 } = {}) {
       if (sent >= REPLAY_MAX && readEvents(1, cursor).length > 0) {
         truncated = { limit: REPLAY_MAX, lastId: cursor }
       }
+    // Aufraeumen: ein Replay-Fehler beendet den Stream; der Client holt Luecken ueber `since` nach.
     } catch {}
   }
   if (truncated && !closed) {

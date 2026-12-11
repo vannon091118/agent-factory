@@ -451,7 +451,7 @@ nicht: belegt ist die Struktur (ein Job ohne Stufen, kein `missionId`), nicht
 eine Stopwatch. Die Lane steht im Trace (`intake.lane`), nicht als Spalte in
 `jobs` — nachträglich nach Lane auswerten lässt sich also noch nicht.
 
-Belege: `npm run test:intake` (39 Prüfungen: Leiter inklusive Imperativ/Nomen
+Belege: `npm run test:intake` (`EXPECTED.intake` = 96 Prüfungen: Leiter inklusive Imperativ/Nomen
 und starkem/schwachem Wort, Grenze 600/601, Badge/Submit-Parität, Verzweigung,
 Session-Aufräumen, Preview, Quick-Job ohne `missionId`, Mission, Direktantwort
 gegen den lokalen Provider-Stub).
@@ -644,7 +644,8 @@ Prozessende auf. Ein gesetztes `COMPOSE_PROJECT_NAME` wird nicht uebernommen. `n
 fuehrt alle **neun** Rotationsfaelle, alle **acht** Docker-Faelle und danach den echten
 Leer-Katalog-Fall aus; ein direkter Einzellauf bleibt ueber `FACTORY_DOCKER_E2E_CASE=0..7`
 oder eine Fall-ID moeglich. `npm test` laeuft nativ: ohne Docker druckt der Lauf
-`SKIP docker_e2e`; gruen ist er ohne offenen echten Fehlschlag (313/313 im Gate,
+`SKIP docker_e2e`; gruen ist er ohne offenen echten Fehlschlag (der Gate-Stand
+steht im `SUMMARY` des Laufs und in `docs/metrics/`, nicht als Handzahl hier;
 `mission` eingeschlossen: ohne Git-Remote wird lokal committet und der Push als
 `skipped` vermerkt; ein Lauf mit echtem GitHub-Remote bleibt unbelegt). `release` /
 `release-api` / `responsive` brauchen `gh`/Chromium und bleiben Umgebungsluecken. `FACTORY_DOCKER_E2E=0` laesst die Docker-Abnahme aus
@@ -795,7 +796,7 @@ beide Port 7814). Der Volllauf-Messstand steht im
 [`metrics.json`](../docs/audits/testkette/metrics.json).
 
 <!-- testnumbers:start -->
-**Letzter Teststand (2026-12-10):** 2.365 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.365 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
+**Letzter Teststand (2026-12-10):** 2.388 PASS · 0 FAIL · 0 nicht gelaufen · native_expected 2.388 · Rotation 9/9. Quelle: `docs/audits/testkette/metrics.json`.
 <!-- testnumbers:end --> Nur der separierte
 Block, die Tiefenabnahme, die Containerabnahme und der Gewichts-Benchmark
 dürfen länger als 60 s laufen. Die Docker-Fälle laufen nur mit

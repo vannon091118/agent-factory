@@ -67,6 +67,7 @@ export function OrchestratorChatPanel({ store }) {
         grants: perm.grants || [],
         contracts: (contract.requests || []).filter((entry) => entry.status === 'pending'),
       })
+    // Bestand: eine unbrauchbare Antwort faellt auf die leere Liste; das Panel bleibt bedienbar.
     } catch {}
   }
 

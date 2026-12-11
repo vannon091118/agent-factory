@@ -577,17 +577,24 @@ Messung, und findet deshalb nicht statt.
 
 **Risiko** (`factory/lib/analytics/risk.mjs`). Zwei Kennzahlen, zwei Fragen:
 CVaR zum Niveau 0.10 über `quality_score` je Agent (wie schlecht sind die
-schlechtesten zehn Prozent?) und Wilson-Untergrenze mit z = 1.96 aus
+schlechtesten zehn Prozent?) und Wilson-Untergrenze mit z = 1,96 aus
 `completed`/`failed` (welche Quote ist bei dieser Stichprobe noch plausibel?).
+1,96 ist die 97,5-%-einseitige Schranke; 95 % einseitig wären 1,645. Der
+konservative Wert bleibt, die Beschriftung war falsch.
 Unter `CVAR_MIN_SAMPLES = 36` Messläufen liefert CVaR `null` plus Grund statt
-einer Zahl. Die 36 sind gemessen, nicht gerundet: `factory/tools/cvar-sample-size.mjs`
-bucht 40 gemischte Läufe durch den echten Pfad und misst je n, wie weit sich der
-Tail beim nächsten Lauf bewegt; stabil wird er ab n = 36 bei einer Schwelle von
-`CVAR_STABILITY_EPSILON = 0.01`. Die Tabelle mit dem erzeugenden Lauf steht in
-[`docs/audits/analytics/cvar-stichprobe.md`](audits/analytics/cvar-stichprobe.md).
-Die früheren 20 waren eine Setzung und für diese Mischung zu klein. Beide Werte
-stehen als `risk` in Rangliste und Snapshot; die gewichtete Summe in
-`guild/ranking.mjs` liest sie nicht und bleibt unverändert.
+einer Zahl. Die 36 sind eine Empfehlung für die Verwendung, nicht die Bedingung
+der Messung: `cvarStability` rechnet mit einem eigenen Mindest-n
+(`CVAR_STABILITY_MIN_SAMPLES = 1`) und meldet `stableFrom` als Ergebnis.
+`factory/tools/cvar-sample-size.mjs` bucht 40 gemischte Läufe durch den echten
+Pfad und misst je n, wie weit sich der Tail beim nächsten Lauf bewegt; der Lauf
+vom 11.12.2026 wird ab n = 37 stabil, bei `CVAR_STABILITY_EPSILON = 0.01`.
+Die frühere Aussage „stabil ab 36“ war zirkulär: die Reihe begann erst bei 36
+und konnte deshalb nur 36 bestätigen. Die Tabelle mit dem erzeugenden Lauf steht
+in [`docs/audits/analytics/cvar-stichprobe.md`](audits/analytics/cvar-stichprobe.md);
+die Empfehlung 36 liegt damit einen Lauf unter der Messung und bleibt als
+Empfehlung stehen. Die früheren 20 waren eine Setzung. Beide Werte stehen als
+`risk` in Rangliste und Snapshot; die gewichtete Summe in `guild/ranking.mjs`
+liest sie nicht und bleibt unverändert.
 
 **Risiko in der Oberfläche.** Wo eine Persona mit Rang und Score steht (Teamliste
 im Gilden-Panel, `factory/web/TeamGrowth.jsx`), steht eine Zeile darunter:

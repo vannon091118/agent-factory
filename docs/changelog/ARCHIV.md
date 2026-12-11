@@ -10,8 +10,9 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-10: `0.0.13j` ist hier archiviert, weil `0.0.13m` und `0.0.13n`
-den Changelog ueber die 300-Zeilen-Grenze schoben. Davor: `0.0.13e`, `0.0.13d` und `0.0.13c` sind hier archiviert, weil
+Stand 2026-12-10: `0.0.13k` ist hier, weil `0.0.13p` (Fehlerklassen) den
+Changelog über 300 Zeilen schob. `0.0.13j` ist hier, weil `0.0.13n` (Merge der
+Basis) den Changelog auf 301 Zeilen schob. `0.0.13e`, `0.0.13d` und `0.0.13c` sind hier archiviert, weil
 `0.0.13h` und `0.0.13i` den Changelog über die 300-Zeilen-Grenze schoben. Vorher, Stand 2026-12-08: `0.0.1` bis `0.0.9`
 sind hier archiviert, weil der
 Changelog nach dem Merge die 300-Zeilen-Grenze überschritt. Beim UI-Overhaul
@@ -38,11 +39,245 @@ Mit der messbaren Qualitaet (`0.0.13g`) ist `0.0.13b` gefolgt.
 Mit der einen Quelle fuer Rollen (`0.0.13k`) ist `0.0.13h` gefolgt.
 Mit dem geprueften Vertrag und dem typisierten Netzfehler (`0.0.13l`) ist
 `0.0.13i` gefolgt.
+Mit den Schlagworten und der unabhaengigen CVaR-Messung (`0.0.13r`) ist
+`0.0.13l` selbst hierher gewandert.
 Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
+
+**Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
+`nativeSum !== REGISTRY_MIN.nativeSum`. Wuchs der Baum um Pruefungen, war die
+Pruefung rot und der Text sagte „eine Suite oder ihre Pruefungen sind
+verschwunden" — obwohl nichts verschwunden war. Auf `main` nach #121 gemessen:
+**2460** gegen Soll 2438, also `FAIL registry.shrunk` und `GATE fail` in einem
+Lauf, der 851/851 gruen war.
+
+**Die neue Regel** (`factory/test/runner-gate.mjs`, `checkRegistry`):
+
+| Richtung | Antwort |
+|---|---|
+| unter dem Soll | echter Verlust: Gate rot, `FAIL registry.shrunk` mit der Differenz in Pruefungen (bzw. Suiten bei `gate`/`deep`) |
+| ueber dem Soll | kein Fehler: Lauf gruen, `WARN registry.stale` mit alter und neuer Zahl und dem Hinweis `npm run registry:record` |
+
+Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Der Fehlertext nennt
+deshalb den Hinweis, der ohne Einzelzahl traegt: faellt nur die Summe, prueft
+eine vorhandene Suite weniger; faellt auch `gate` oder `deep`, fehlt ein
+Registry-Eintrag.
+
+**Ein Werkzeug statt Handarbeit:** `npm run registry:record`
+(`factory/tools/registry-record.mjs`) rechnet den Stand mit `measureRegistry`
+und schreibt ihn nach `REGISTRY_MIN` in `factory/test/suites.mjs`, dazu eine
+Kommentarzeile mit Datum, alter und neuer Zahl. Die Kommentarhistorie bleibt
+stehen und wird nur ergaenzt. Ohne Unterschied schreibt das Werkzeug nichts.
+
+**Zwei Faelle in der Registry-Suite** (`gate-probe.mjs`, jetzt 18 statt 16):
+`gate.registry_shortfall_is_red` (2455 gegen 2461 -> rot, `registry.shrunk`,
+„6 Pruefungen" genannt; 36 Gate-Suiten -> „fehlt ein Registry-Eintrag") und
+`gate.registry_growth_warns_only` (2470 gegen 2461 -> gruen, eine
+`registry.stale`-Zeile mit beiden Zahlen). Die Probe laeuft vor jedem Gate- und
+Tiefenlauf und zaehlt nicht in `EXPECTED`; die Summe bleibt bei 2461.
+
+## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
+
+
+**Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)
+war nicht drin. Jetzt ist `main` gemergt (kein Rebase, kein Force-Push):
+`factory/test/suites.mjs` fuehrt `EXPECTED.hooks` mit **71** aus #121 (22 neue
+Shell-Faelle), nicht mit den alten 49.
+
+**Zwei Kollisionen, beide von Hand aufgeloest.** Git hat `suites.mjs`
+textlich sauber zusammengefuehrt; kollidiert hat der Inhalt:
+
+| Stelle | vorher (Zweig) | #121 / `main` | jetzt |
+|---|---|---|---|
+| `EXPECTED.hooks` | 49 | 71 | **71** (von `main`) |
+| `REGISTRY_MIN.nativeSum` | 2439 | 2438 (stale) | **2461** (gemessen) |
+
+`main` hat `EXPECTED.hooks` auf 71 gezogen, `nativeSum` aber bei 2438 gelassen.
+Der Waechter meldet dort 2460 gemessen gegen 2438 erwartet. Hier steht die
+Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
+(Shell-Faelle) = 2461. Kein Deckel, keine Senkung.
+
+**Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
+2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
+`factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
+
+## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
+
+**Vier Auflagen aus dem Audit, vier Belege**
+
+- **Das Gilden-Panel ist mit echtem Daemon angesehen.** Wegwerf-DB, ein
+  Pool-Modell: 30 Sitze, 17 Rollen. Jeder Sitz traegt Rolle und Portraet, kein
+  Sitz ist leer, und 30 Sitze haben 30 verschiedene Namen und 30 verschiedene
+  Bilder. `runner` sitzt auf Sitz 19 (`Zephiel`, `/ui/agent-runner.png`).
+  Belege: `docs/audits/ui/2026-12-10-1210358-guild-panel.png`,
+  `…-guild-full.png`, `…-runner-seat.png`.
+- **Zwei Sitze trugen das falsche Gesicht — in der Datenschicht.**
+  `assignPortraits` sortierte nach Identitaets-ID. Damit bekam eine zweite
+  Instanz derselben Rolle das Rollengesicht, und der niedrigste Sitz bekam ein
+  fremdes. Jetzt sortiert die Zuweisung nach Sitz. Die Rolle `runner` hatte
+  ausserdem kein Profil und zeigte den nackten Rollennamen; sie hat jetzt das
+  Profil `Reserve`.
+- **`prompt-plan` rechnet den Sollwert aus dem Baum.** Anzahl und Hash standen
+  als Handwert im Test (zuletzt 40 Rollen, `878dab4b…`). Jetzt liegt der
+  Sollwert je Rolle in `factory/test/prompt-baseline.json`, berechnet von
+  `factory/tools/prompt-baseline.mjs` (`npm run prompt:baseline`); ein
+  Fehlschlag nennt die Rolle statt einer Zahl.
+- **Der 502-Test nimmt keinen fremden Port mehr.** Er lief gegen `lmstudio`
+  (127.0.0.1:1234). Bei geschlossenem Port holte er in Wahrheit die echten
+  `/models` von `api.nvidia.com` — der Endpunkt ist oeffentlich, der Test
+  bewies also nichts. Jetzt zeigt `NVIDIA_BASE_URL` auf den Stub der Suite;
+  die Suite schliesst den Stub, kappt alle Verbindungen, und die Route
+  antwortet `502 capabilities.unreachable` mit `ECONNREFUSED` auf einem Port,
+  den die Suite selbst hielt.
+- **`planStepFields` ist im Prozess invalidierbar.** Der Katalog-Cache hing an
+  nichts; jetzt an Pfad, Groesse und mtime (Nanosekunden).
+  `plan.catalog_cache_invalidates` schreibt den Katalog um und liest die neue
+  Feldliste im selben Lauf.
+- **Die Pool-Zeile nennt jetzt die Rolle.** Vorher stand dort nur Provider und
+  Modell; die Rolle lag im Tooltip, „jeder Sitz mit Rolle“ war im Bild also
+  nicht belegt. `portraits` prueft zusaetzlich, dass der niedrigste Sitz je
+  Rolle das Rollengesicht traegt und kein Sitz ein Gesicht teilt (33).
+
+Gate 37 Suiten, 852/852, `GATE pass`; `test:deep` 2366/2366, `run=complete`.
+`factory/lib/hooks.mjs` und `factory-tool.mjs` bleiben unberuehrt (fremde
+Arbeit auf `fix/git-filter-tokens`).
+
+## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
+
+**Drei Behauptungen, drei Belege**
+
+- **`purpose` war im Vertrag Pflicht und im Pruefer unbekannt.**
+  `contracts/output.json` fuehrt `plan.step.purpose`; `planProblem` prueft
+  `id`, `title`, `depends_on`, `expected_result`, `acceptance`. Ein
+  Plan-Schritt ohne Zweck bestand jede Abnahme. Jetzt liest der Pruefer die
+  Feldliste aus dem Katalog: `planStepFields()`. Ein neues Feld im Vertrag ist
+  damit sofort Pflicht — belegt mit einem erfundenen Feld `rollback`.
+- **Der Test rief echt nach draussen.** `refreshCapabilityMetadata` nimmt den
+  Transport als Parameter (`fetchImpl`), die Route gab ihn aber nicht her und
+  der Fehler kam als nacktes 500 `fetch failed` an. Reproduziert: ALT
+  `message="fetch failed"`, `code` leer; NEU `code=capabilities.unreachable`,
+  `message="NVIDIA NIM: /models nicht erreichbar (ENETUNREACH)"`. Die Route
+  uebersetzt: 502 fuer `capabilities.unreachable` und `provider_error`, 409
+  `no_key`, 404 `not_found`, 400 `bad_request`. Unbekannte Fehler bleiben 500.
+  In `session-api` haengen 36 Pruefungen an diesem Aufruf (`post()` brach ab).
+- **`runner` stand nur in Listen.** Die Cast-Tabelle war gestrichen, in der UI
+  war `runner` aber Reserveplatz, Portraet und Rueckfall. Jetzt ist `runner`
+  eine Rolle: `factory/roles/runner.txt`, Manager `team-lead`, Gilden-Sitz,
+  Identitaet `Fenn`, Zeile in `identities.csv` und `CAST.md`.
+
+**Weitere Vertragsluecken, gleicher Weg**
+
+- `findingFields` war Vokabular, niemand prueft es. Neu: `findingRequired:
+  ["problem"]` im Katalog, geprueft in `validateContract` (`findings[i].problem
+  fehlt`).
+- `required` wird generisch gelesen: ein neues Pflichtfeld im Katalog ist
+  sofort Pflicht, statt bis zum naechsten Handgriff Dekoration zu sein.
+- `planStages` und `stagePlan[].id` sind zwei Listen derselben Stufen; die
+  Suite vergleicht beide.
+- Die Zeilenzahlen in `prompt-plan.mjs` und `identities.mjs` fuehrten 39 bzw.
+  17 als Zahl. Jetzt: 40 Rollen (neuer Rollentext) und `DEFAULT_IDENTITIES.length`
+  statt einer Kopie.
+
+**Neue Gate-Suiten**
+
+- `contract-fields` (11): `purpose` fehlt/leer/gesetzt, jedes Katalogfeld
+  geprueft, neues Feld geprueft, Befund ohne Problem, zwei Stufenlisten.
+- `external-roles` (9): alle vier externen Rollen haben Dateien und keinen
+  Manager, `dispatch_job` weist sie ab, `factory_enqueue` (MCP) und
+  `POST /api/jobs` nehmen sie oben an, eine Rolle ohne Datei wird mit 400
+  `feld: role` abgewiesen. Gate 35 -> 37, nativeSum 2415 -> 2435.
+
+**Geprueft**
+
+- `npm test`: Exit 0, `pass=851 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass`.
+- `npm run test:docs`: Exit 0. `npm run test:deep`: Exit 0, `run=complete`,
+  `GATE pass`, kein Skip; `metrics.json` aus diesem Lauf adoptiert.
+- Zur Entscheidung Sonde: **keine**. Der Stub-Transport deckt den Store
+  (`capabilities.mjs`, ENETUNREACH), der geschlossene Port deckt die Route
+  (`session-api`, `lmstudio` -> 502 `capabilities.unreachable`).
+
+**Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
+keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.
+
+## 0.0.13j — 2026-12-10 — Ein fremder Daemon ist kein Umgebungsfall
+
+**Der Anlass**
+
+Der Tiefenlauf meldete 29 rote Prüfungen: 20 in `delegation`, 9 in
+`sessionApi` — alle als `Provider nicht erreichbar (netz)` gegen einen lokalen
+Stub. `loop.stub_used` zählte dabei **null** Modellaufrufe: der Stub war da und
+erreichbar, nur sprach niemand mit ihm. Ursache: `session-api.mjs` und
+`delegation-loop.mjs` binden feste Ports (7806, 7814) und die Suiten hielten
+jede `200` auf `/api/health` für ihren eigenen Daemon. Stand dort der Rest eines
+abgebrochenen Laufs mit totem Stub, antwortete die API mit 200 und jeder Job
+starb an `netz` — ein Fehler, der niemandem gehörte und deshalb allen gehörte.
+
+**Die Praemisse im Auftrag war falsch.** Es waren nicht "25 `netz`-FAILs plus 4
+andere": der Lauf schrieb 29 rote Zeilen, 9 in `sessionApi` und 20 in
+`delegation`, und alle haengen an derselben Ursache. Eine eigene Klasse "4"
+gab es nicht.
+
+**Was jetzt im Baum steht**
+
+- **Der eigene Daemon ist der eigene** (`factory/test/lib/daemon-identity.mjs`):
+  `portHold(port)` belegt den Port vor dem Start, `assureOwnDaemon(base, pid)`
+  vergleicht die `pid` aus `/api/health` mit dem gestarteten Kind. Ein fremder
+  Daemon wird mit Port, fremder PID und DB benannt; aus einem fremden Prozess
+  werden nicht neun Sammelfehler aus `netz`.
+- **Wächter statt Vermutung**: Port-Sonde vor dem Start und PID-Abgleich danach
+  in `session-api` und `delegation-loop`; PID-Abgleich nach dem Health-Poll in
+  `routing-live`, `contract-advance`, `release-lock` und `events-pipeline`.
+  `release-api` hatte den `ownOnly`-Zaun bereits.
+- **Der echte Fehler steht im Detail**: `job_complete` und `root_terminal`
+  nennen `done.error` statt nur `failed/90`.
+- **Der Waechter prueft sich selbst** (`factory/test/daemon-identity.mjs`, 6
+  Pruefungen, Gate-Suite `daemonIdentity`): Port frei, Port belegt, eigener
+  Daemon, fremder Daemon, kein Daemon. Ohne diese Faelle waere "fremder Daemon
+  erkannt" eine Behauptung.
+- **Ein Wurf ist eine Zeile, kein Stacktrace** (`events-pipeline.mjs`): der
+  Waechter steht im `try`, ein neuer `catch` schreibt `FAIL events.lauf`, das
+  `finally` raeumt den Server ab. Vorher lief ein Wurf am Cleanup vorbei.
+- **Chromium und `gh` ohne root**: `npx playwright install chromium` und
+  `node factory/tools/browser-libs.mjs --deep` holen 44 Pakete nach
+  `factory/test/.browser-libs` und `gh 2.106.1` nach `~/.local/bin`; die
+  Startprobe meldet `Google Chrome for Testing 156.0.8078.4`. Kein `apt`,
+  kein root, kein Systemverzeichnis beschrieben.
+
+**Geprüft**
+
+- Reproduktion vor dem Fix: fremder Daemon auf 7806 gegen `session-api` →
+  24 PASS/9 FAIL, Zeilen identisch mit dem Tiefenlauf; Port frei → 38/38.
+  Fremder Daemon auf 7814 gegen `delegation-loop` → `FAIL loop.port`; Port frei
+  → 39/39. `routing-live` 13/13, `contract-advance` 8/8, `events-pipeline`
+  29/29 unverändert grün.
+- Die vier vorher übersprungenen Suiten liefen echt: `releaseApi` 12/12,
+  `responsive` 11/11, `releaseLock` 10/10, `poolUi` 3/3.
+- `npm run test:deep` — Exit 0, `run=complete`, `GATE pass`, kein Skip und
+  kein `not_run`. Die Zahlen und die Wandzeit stehen im Messblock und in
+  `docs/audits/testkette/metrics.json`; der Lauf hat `metrics.json` adoptiert.
+- **Ein Befund bleibt offen und wird nicht weggerechnet:** `routingLive`
+  scheiterte in einem Pool-Lauf an `live.fallback` (12/13, Job blieb auf der
+  gedrosselten Nvidia-Route), in drei Einzellaeufen danach 13/13 und im zweiten
+  vollstaendigen Tiefenlauf gruen. Der Fall ist nicht behoben, sondern beobachtet:
+  die Assertion haengt am 429-Pfad des Stubs, nicht an dieser Aenderung.
+
+**Was ausdrücklich nicht passiert ist**
+
+- Keine Suite abgeschaltet, keine Schwelle gesenkt, kein Test gelöscht, kein
+  `try/catch` um einen echten Fehler.
+- Keine Änderung an Levelkurve, XP, Preisen oder Gewichtung.
+
+**Was offen bleibt**
+
+- Echte Provider-Kalibrierung `rho_max` (mindestens 30 gebuchte Fälle je
+  Provider). Steht mit Beleg in `todo.md`.
+- Docker-Fälle (`docker=skip`, `empty=skip`) bleiben eigene Abnahme.
 
 ## 0.0.13i — 2026-12-10 — Der Tiefenlauf sagt jetzt die Wahrheit
 
@@ -1365,76 +1600,82 @@ Position eines kritischen Abschnitts noch eine Formatveränderung.
 - Die Mindeststichprobe 20 für CVaR ist gesetzt, nicht gemessen.
 - Der volle Tiefenlauf mit `gh` und Chromium fehlt weiter (siehe `todo.md`).
 
-## 0.0.13j — 2026-12-10 — Ein fremder Daemon ist kein Umgebungsfall
+
+## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
 
 **Der Anlass**
 
-Der Tiefenlauf meldete 29 rote Prüfungen: 20 in `delegation`, 9 in
-`sessionApi` — alle als `Provider nicht erreichbar (netz)` gegen einen lokalen
-Stub. `loop.stub_used` zählte dabei **null** Modellaufrufe: der Stub war da und
-erreichbar, nur sprach niemand mit ihm. Ursache: `session-api.mjs` und
-`delegation-loop.mjs` binden feste Ports (7806, 7814) und die Suiten hielten
-jede `200` auf `/api/health` für ihren eigenen Daemon. Stand dort der Rest eines
-abgebrochenen Laufs mit totem Stub, antwortete die API mit 200 und jeder Job
-starb an `netz` — ein Fehler, der niemandem gehörte und deshalb allen gehörte.
+Eine Fremdpruefung behauptete, dieselbe Menge werde an mehreren Stellen von
+Hand gefuehrt. Geprueft, nicht geglaubt — und in drei von vier Punkten bestaetigt:
 
-**Die Praemisse im Auftrag war falsch.** Es waren nicht "25 `netz`-FAILs plus 4
-andere": der Lauf schrieb 29 rote Zeilen, 9 in `sessionApi` und 20 in
-`delegation`, und alle haengen an derselben Ursache. Eine eigene Klasse "4"
-gab es nicht.
+- **Drei Pruefrollen-Listen.** `relation/base.mjs` fuehrte neun Rollen,
+  `review-independence.mjs` sechs, `contracts/output.json` vier. `reviewer` und
+  `auditor` standen nur in der zweiten Liste: keine Rollendatei, kein Sitz,
+  keine Identitaet. Dieselbe Rolle war je nach Leser Pruefer oder nicht.
+- **21 von 39 Rollen ohne Auftraggeber.** Der Baum hatte 18 erreichbare Rollen;
+  unerreichbar waren unter anderem alle fuenf Legacy-Charaktere, `main` und
+  `art-director` — Figuren mit Portraet und ohne Manager.
+- **MCP-Beschreibung falsch.** `factory_enqueue` sagte "sequenziell, ein
+  Worker". Der Daemon arbeitet mit `config.workers` (Default 3), gesenkt durch
+  freie Provider-Slots und CPU-Last (`capacityWorkers`).
+- **Der Pfad in der Behauptung war falsch:** `factory/lib/hierarchy.mjs` gibt es
+  nicht; die Tabelle steht in `factory/lib/domain/hierarchy.mjs`.
 
 **Was jetzt im Baum steht**
 
-- **Der eigene Daemon ist der eigene** (`factory/test/lib/daemon-identity.mjs`):
-  `portHold(port)` belegt den Port vor dem Start, `assureOwnDaemon(base, pid)`
-  vergleicht die `pid` aus `/api/health` mit dem gestarteten Kind. Ein fremder
-  Daemon wird mit Port, fremder PID und DB benannt; aus einem fremden Prozess
-  werden nicht neun Sammelfehler aus `netz`.
-- **Wächter statt Vermutung**: Port-Sonde vor dem Start und PID-Abgleich danach
-  in `session-api` und `delegation-loop`; PID-Abgleich nach dem Health-Poll in
-  `routing-live`, `contract-advance`, `release-lock` und `events-pipeline`.
-  `release-api` hatte den `ownOnly`-Zaun bereits.
-- **Der echte Fehler steht im Detail**: `job_complete` und `root_terminal`
-  nennen `done.error` statt nur `failed/90`.
-- **Der Waechter prueft sich selbst** (`factory/test/daemon-identity.mjs`, 6
-  Pruefungen, Gate-Suite `daemonIdentity`): Port frei, Port belegt, eigener
-  Daemon, fremder Daemon, kein Daemon. Ohne diese Faelle waere "fremder Daemon
-  erkannt" eine Behauptung.
-- **Ein Wurf ist eine Zeile, kein Stacktrace** (`events-pipeline.mjs`): der
-  Waechter steht im `try`, ein neuer `catch` schreibt `FAIL events.lauf`, das
-  `finally` raeumt den Server ab. Vorher lief ein Wurf am Cleanup vorbei.
-- **Chromium und `gh` ohne root**: `npx playwright install chromium` und
-  `node factory/tools/browser-libs.mjs --deep` holen 44 Pakete nach
-  `factory/test/.browser-libs` und `gh 2.106.1` nach `~/.local/bin`; die
-  Startprobe meldet `Google Chrome for Testing 156.0.8078.4`. Kein `apt`,
-  kein root, kein Systemverzeichnis beschrieben.
+- **Eine Quelle** (`factory/lib/role-truth.mjs`): neun Pruefrollen, jede mit
+  Rollendatei. `relation/base.mjs` und `review-independence.mjs` lesen daraus;
+  `contracts/output.json` fuehrt die Liste leer und nennt die Quelle. Damit
+  sagen `isReviewRole` (`model-router.mjs`, `orchestrator.mjs`) und die
+  Buchfuehrung (`relation.mjs`, `relation/evidence.mjs`) dasselbe.
+- **Jede Rolle hat einen Auftraggeber oder einen Grund.** 17 Rollen sind in den
+  Baum gehaengt (`main`, `art-director` an den Orchestrator; die fuenf
+  Legacy-Charaktere an den Abteilungsmanager; `basher`, `harden`, `distill`,
+  `harvest`, `kontext`, `reason`, `synthesize`, `file-picker`, `export-mapper`,
+  `function-mapper` an den Teamlead). `gate`, `preflight`, `post-commit` und
+  `publish` stehen mit Grund in `EXTERNAL_ROLES`: sie brauchen ein externes
+  Protokoll und wuerden im Baum `blocked` liefern. 39 = 35 erreichbar + 4 extern.
+- **Sitze ohne Manager entfernt** (`guild/cast.mjs`): `gate`, `preflight` und
+  `publish` haben keinen Gilden-Sitz mehr. 17 Sitze, 17 Charaktere.
+- **Phantom-Rolle entfernt** (`routing-policy.mjs`): `ROLE_CLASSES` fuehrte
+  `test` ohne Rollendatei; die Rolle heisst `test-agent`.
+- **Der Drift-Test** (`factory/test/catalog-drift.mjs`, Gate-Suite
+  `catalogDrift`, 11 Pruefungen) vergleicht Rollendateien, `HIERARCHY`,
+  `EXTERNAL_ROLES`, Pruefrollen, `contracts/output.json`, Charaktere, Sitze,
+  Cast-Tabelle, Rollenklassen und Spezialisierungen. Vier Pruefungen bauen
+  absichtlich eine Abweichung ein und verlangen, dass sie mit Ort und Rolle
+  benannt wird. Er hat sofort zwei eigene Funde gemacht: den Phantom-Schluessel
+  `test` in `ROLE_CLASSES` und die Cast-Zeile `runner` ohne Rollendatei.
+- **MCP** beschreibt den Default: bis zu `workers` Jobs gleichzeitig (Default 3).
+- **`.mailmap`**: alle Autoren-Schreibweisen zeigen auf
+  `VANNON091118 <vannon.fs1993@gmail.com>`. Vorher zaehlte `git shortlog -sne`
+  fuenf Identitaeten (294/194/4/2/2), jetzt eine (496). Keine Historie
+  umgeschrieben, kein Force-Push.
 
-**Geprüft**
+**Zur Umgehung `factory_enqueue`**
 
-- Reproduktion vor dem Fix: fremder Daemon auf 7806 gegen `session-api` →
-  24 PASS/9 FAIL, Zeilen identisch mit dem Tiefenlauf; Port frei → 38/38.
-  Fremder Daemon auf 7814 gegen `delegation-loop` → `FAIL loop.port`; Port frei
-  → 39/39. `routing-live` 13/13, `contract-advance` 8/8, `events-pipeline`
-  29/29 unverändert grün.
-- Die vier vorher übersprungenen Suiten liefen echt: `releaseApi` 12/12,
-  `responsive` 11/11, `releaseLock` 10/10, `poolUi` 3/3.
-- `npm run test:deep` — Exit 0, `run=complete`, `GATE pass`, kein Skip und
-  kein `not_run`. Die Zahlen und die Wandzeit stehen im Messblock und in
-  `docs/audits/testkette/metrics.json`; der Lauf hat `metrics.json` adoptiert.
-- **Ein Befund bleibt offen und wird nicht weggerechnet:** `routingLive`
-  scheiterte in einem Pool-Lauf an `live.fallback` (12/13, Job blieb auf der
-  gedrosselten Nvidia-Route), in drei Einzellaeufen danach 13/13 und im zweiten
-  vollstaendigen Tiefenlauf gruen. Der Fall ist nicht behoben, sondern beobachtet:
-  die Assertion haengt am 429-Pfad des Stubs, nicht an dieser Aenderung.
+`factory_enqueue` und `POST /api/jobs` pruefen die Rolle gegen die Rollendateien
+(`listRoles`), nicht gegen `HIERARCHY`. Der Baum regelt die **Delegation**
+(`dispatch_job`), nicht den Einstieg. Die vier externen Rollen sind damit als
+Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht.
 
-**Was ausdrücklich nicht passiert ist**
+**Geprueft**
 
-- Keine Suite abgeschaltet, keine Schwelle gesenkt, kein Test gelöscht, kein
-  `try/catch` um einen echten Fehler.
-- Keine Änderung an Levelkurve, XP, Preisen oder Gewichtung.
+- `npm test` — Exit 0, `pass=831 fail=0 skip=0 not_run=0`, `run=complete`,
+  `GATE pass`.
+- `npm run test:docs` — Exit 0.
+- `npm run test:deep` — Exit 0, `run=complete`, `GATE pass`, kein Skip;
+  `metrics.json` aus diesem Lauf adoptiert.
+- `catalog-drift.mjs` 11/11, davon vier absichtliche Abweichungen erkannt.
+- `hierarchy` 51/51, `guild` 36/36, `review-independence` 11/11,
+  `contract-gate` 48/48, `contract-plan` 36/36, `contract-schema` 11/11,
+  `routing-policy` 9 Pruefungen, `mcp-schemas` 16/16 unveraendert gruen.
 
-**Was offen bleibt**
+**Was ausdruecklich nicht passiert ist**
 
-- Echte Provider-Kalibrierung `rho_max` (mindestens 30 gebuchte Fälle je
-  Provider). Steht mit Beleg in `todo.md`.
-- Docker-Fälle (`docker=skip`, `empty=skip`) bleiben eigene Abnahme.
+- Keine Historie umgeschrieben, kein Force-Push, keine Suite abgeschaltet,
+  keine Schwelle gesenkt, kein Charakter geloescht, der in einem Ablauf
+  gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
+- Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
+
+

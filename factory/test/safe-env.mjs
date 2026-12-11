@@ -94,6 +94,7 @@ try {
     windowsHide: true,
   })
   let gesehen = {}
+  // Testaufbau: Fehler absichtlich ignoriert
   try { gesehen = JSON.parse(kind.stdout || '{}') } catch {}
   ok('safeenv.child_runs', kind.status === 0, `status=${kind.status} ${String(kind.stderr || '').slice(0, 120)}`)
   ok('safeenv.child_has_path', Boolean(gesehen.PATH), String(gesehen.PATH || '').slice(0, 60))
@@ -122,6 +123,7 @@ ok('safeenv.default_source', typeof safeEnv() === 'object' && Boolean(safeEnv().
 // Erst die DB schliessen, dann raeumen: ein offenes SQLite-Handle haelt die
 // Datei auf Windows fest (EPERM).
 try { closeDb() } catch {}
+// Testaufbau: Fehler absichtlich ignoriert
 try { rmSync(TMP, { recursive: true, force: true }) } catch {}
 
 if (failed) {

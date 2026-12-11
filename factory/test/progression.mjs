@@ -95,7 +95,7 @@ run(`INSERT INTO jobs (id, role, task, context, agent_id, parent_id, state, stat
 
 run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, contract, usage, created_at, finished_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  'job-ed-warn', 'editor', 'Pruefe', '{}', 'ag-ed-1', 'complete', 'complete_with_errors', 0, '{"ok":true}',
+  'job-ed-warn', 'editor', 'Prüfe die Abnahme', '{}', 'ag-ed-1', 'complete', 'complete_with_errors', 0, '{"ok":true}',
   JSON.stringify({ prompt_tokens: 200, completion_tokens: 50 }), now, '2026-12-06T15:03:00.000Z')
 
 run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, contract, usage, created_at, finished_at)
@@ -504,6 +504,7 @@ const server = spawn(process.execPath, [path.join(ROOT, 'factory', 'server.mjs')
 
 let up = false
 for (let i = 0; i < 120 && !up; i += 1) {
+  // Testaufbau: Fehler absichtlich ignoriert
   try { up = (await fetch(`${BASE}/api/health`)).ok } catch {}
   if (!up) await new Promise((r) => setTimeout(r, 250))
 }
@@ -617,6 +618,7 @@ try {
 } finally {
   server.kill()
   await new Promise((r) => { server.once('exit', r); setTimeout(r, 2000) })
+  // Testaufbau: Fehler absichtlich ignoriert
   if (server.exitCode === null) { try { server.kill('SIGKILL') } catch {} }
   await rm(TMP, { recursive: true, force: true })
 }

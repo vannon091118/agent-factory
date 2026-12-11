@@ -97,8 +97,9 @@ Belege:
 - `factory/lib/job-ledger.mjs:30-50`: genau ein Outcome pro terminalem Job.
 - `factory/lib/scoring/ledger.mjs:172-180`: `recordJobOutcome` liest den Job
   und bildet den Score neu.
-- Produktionsaufrufe: `factory/lib/orchestrator.mjs:971`,
-  `factory/lib/orchestrator.mjs:1266`, `factory/lib/orchestrator/api.mjs:172`.
+- Produktionsaufrufe: `factory/lib/orchestrator/turn/settle.mjs:65`,
+  `factory/lib/orchestrator/pool.mjs:169`,
+  `factory/lib/orchestrator/api/jobs.mjs:154`.
 - `recordModelOutcome` wird nur noch von Tests (`routing-fallback.mjs`,
   `routing-db.mjs`, `rotation.mjs`) und als Export benutzt.
 - `node factory/test/job-ledger.mjs` → **11/11 grün**; Ausgabe:

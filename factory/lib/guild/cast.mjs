@@ -59,6 +59,16 @@ const ROLE_PROFILES = Object.freeze({
       { key: 'fokus', name: 'Fokus', icon: 'lens', domain: 'führung' },
     ],
   },
+  // Reserveplatz: vorher hatte die Rolle nur ein Bild und keine Beschriftung,
+  // im Panel stand der nackte Rollenname `runner`.
+  runner: {
+    label: 'Reserve',
+    skills: [
+      { key: 'reserve', name: 'Reserve', icon: 'compass', domain: 'handwerk' },
+      { key: 'einzelauftrag', name: 'Einzelauftrag', icon: 'quill', domain: 'handwerk' },
+      { key: 'aushilfe', name: 'Aushilfe', icon: 'bolt', domain: 'handwerk' },
+    ],
+  },
   thinker: {
     label: 'Denker',
     skills: [
@@ -297,6 +307,7 @@ function skillsForRow(row, xp) {
   try {
     const parsed = JSON.parse(row.skills || '[]')
     if (Array.isArray(parsed)) defs = parsed.filter((entry) => entry && entry.key && entry.name)
+  // Bestand: eine kaputte skills-Spalte faellt auf die Katalogdefinition der Rolle.
   } catch {}
   if (!defs.length) defs = skillDefsFor(row.role, row.provider, { id: row.model })
   const share = Math.max(0, Math.round((Number(xp) || 0) / Math.max(1, defs.length)))

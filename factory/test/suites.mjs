@@ -38,7 +38,11 @@ export const EXPECTED = {
   // 73 + 2: leerer und gefuellter Pool — `/api/config` und `/api/pool`
   // melden dieselbe Zahl.
   models: 75,
-  weights: 41,
+  weights: 43,
+  // Seit 10.12.2026 Gate-Teil: die Sitzzuweisung ist eine Fachregel, kein
+  // Nebenschauplatz. 36 statt 33 (zwei Instanzen derselben Rolle, gedrehte
+  // IDs, `slot`-Zeilen), gemessen im Lauf, nicht geschaetzt.
+  portraits: 36,
   fallback: 6,
   keyless: 7,
   // 4 Cooldown-Faelle + 4 Sperr-Faelle (401 blockt, 401 meldet key_rejected,
@@ -122,6 +126,14 @@ export const EXPECTED = {
   contractPlan: 36,
   weightsDecay: 16,
   pathsGuard: 21,
+  // Orchestrator-Schnitt: Exportliste der Fassade, Zyklusfreiheit,
+  // Datei- und Funktionsgrenze, kein `export *`, Fassade ohne Koerper.
+  orchestratorModule: 8,
+  // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
+  // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
+  // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
+  // Catch entfernt.
+  catchHygiene: 2,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -136,13 +148,19 @@ export const EXPECTED = {
   // 401/403 sind Key-Ablehnungen mit Providertext, 429 bleibt Limitpfad,
   // Key-Rotation und Folgeroute muessen weiter funktionieren.
   llmAuth: 18,
-  skills: 39,
+  // 39 + 5: Schlagwortsuche trifft ein Wort, keine Buchstabenfolge (vier
+  // deutsche Saetze ohne backend/release, zwei echte Treffer, Wortanfang bei
+  // Stammform, Wortgrenze und Grossschreibung des Kuerzels). 44 gezaehlte
+  // `^PASS `-Zeilen im Lauf (43 Pruefungen plus Fusszeile).
+  skills: 44,
   // Abgestufte Qualitaet: Konstanten, Monotonie ueber 16 Reihen, Evidence-Art,
   // Nachweis zum Auftrag, echte Telemetrie-Zeile, kein Rewrite von Bestand.
   skillQuality: 22,
   // CVaR und Wilson aus echten Zeilen, Mindeststichprobe, Rangfolge liest die
   // Werte nicht in die gewichtete Summe.
-  analyticsRisk: 17,
+  // 17 + 4: Stabilitaet wird ohne die Schwelle gemessen (eigener Mindestwert,
+  // `stableFrom = 12`, `null` bei Schwankung, CVaR unter 36 mit eigenem n).
+  analyticsRisk: 21,
   // Lauf-Wahrheit: pass/fail/skip/not_run, adoptierbar nur ohne Skip.
   runSummary: 13,
   // RPM-Fenster gegen injizierte Zeit: Freigabe, Wartezeit, Deckel, 20 Laeufe.
@@ -156,7 +174,7 @@ export const EXPECTED = {
   catalogDrift: 11,
   // Vertrag gegen Pruefer: jedes Pflichtfeld aus `contracts/output.json` hat
   // eine Pruefung. `purpose` fehlte; die Regel gilt auch fuer neue Felder.
-  contractFields: 11,
+  contractFields: 12,
   // Externe Rollen: als Auftrag erreichbar, als Kind-Job abgewiesen.
   externalRoles: 9,
   // Tail gegen Median ueber 40 gebuchte Zeilen durch den echten Pfad: CVaR
@@ -196,8 +214,12 @@ export const EXPECTED = {
   guild: 36,
   // Adaptive Gilde: Sitzplan, Pin/Auto, Relation Combo, Fokus, Rivalitaet.
   // 0,5 s gemessen: schnell genug fuer das Gate, Pflicht im Tiefenlauf.
-  relation: 38,
-  sessionLifecycle: 29,
+  // 38 + 5: die Fokus-Schwelle haelt ihren eigenen Anker fest (Pool ohne den
+  // Gemessenen, ein Treffer bleibt Stufe 0, zwei Aufrufe ohne neues Datum
+  // ergeben dasselbe, Duplikat-Lauf bewegt nichts, Anker nach zehn Aufrufen
+  // unveraendert). Jede Zahl ist die gezaehlte `^PASS `-Zeile des Laufs.
+  relation: 43,
+  sessionLifecycle: 30,
   skillsSpecialization: 3,
   patchesApi: 22,
   rotation: 9,
@@ -343,19 +365,42 @@ export const EXPECTED = {
 // sind die 36. und 37. Gate-Suite. Gate 35 -> 37, nativeSum 2415 -> 2435.
 // Dazu `capabilities` 38 -> 40 (typisierter Fehler, HTTP-Status) und
 // `sessionApi` 38 -> 39 (geschlossener Port antwortet 502): nativeSum 2438.
+
+// 10.12.2026, Nachtrag: `contractFields` 11 -> 12 (Cache-Invalidierung des
+// Katalogs) und `portraits` 31 -> 33 (Sitzordnung traegt das Rollengesicht,
+// kein Sitz teilt ein Gesicht). nativeSum 2439.
+// 10.12.2026, Merge von #121 (`e46106b`): `hooks` 49 -> 71 (+22 Shell-Faelle).
+// #121 hat den Durchsatz in `EXPECTED.hooks` nachgezogen, `nativeSum` aber bei
+// 2438 gelassen — auf `main` meldet der Waechter damit 2460 gemessen gegen
+// 2438 erwartet. Hier steht die gemessene Summe: 2439 + 22 = 2461. Kein
+// Deckel, keine Senkung; die Zahl kommt aus dem Gate-Lauf nach dem Merge.
+// 10.12.2026, Fehlerklassen: `weights` 41 -> 43 (`noteDropHigh` liest die echten
+// verworfenen Hochgewichts-Notizen, drei Stufenfaelle) und `sessionLifecycle`
+// 29 -> 30 (Loeschen behaelt Ledger und Telemetrie). nativeSum 2461 -> 2464.
+// `deep` war an zwei Stellen verschieden gezaehlt: hier 86 (Nicht-Gate-Teile +
+// Rotation + 1), in `metrics/sync.mjs` 112 (alle Tiefen-Suiten). Seit dem Merge
+// von #123 gibt es genau eine Formel: `measureRegistry` in `runner-gate.mjs`,
+// gelesen von Waechter, `registry:record` und `metrics/sync.mjs`.
+// 10.12.2026, Portraet-Gate: `portraits` (36) ist die 38. Gate-Suite; Gate
+// 37 -> 38, nativeSum 2464 -> 2500. Die Suite lief vorher nur per npm-Skript
+// und war damit in keinem Lauf.
+// 11.12.2026, registry:record: deep 112 -> 86 (gemessen, nicht geschaetzt).
+// 11.12.2026, registry:record: nativeSum 2500 -> 2505 (gemessen, nicht geschaetzt).
+// 11.12.2026, registry:record: nativeSum 2505 -> 2513 (gemessen, nicht geschaetzt).
+// 11.12.2026, registry:record: nativeSum 2513 -> 2514 (gemessen, nicht geschaetzt).
+// 11.12.2026, registry:record: gate 38 -> 39, nativeSum 2514 -> 2522 (gemessen, nicht geschaetzt).
+// 11.12.2026, registry:record: gate 39 -> 40, nativeSum 2522 -> 2524 (gemessen, nicht geschaetzt).
 // 10.12.2026, Rechte durchsetzen: `rightsGuard` (21) laeuft im Tiefenlauf,
 // nicht im Gate. `deep` 86 -> 87. Die Gate-Zahl bleibt 37: der Guard ist kein
 // 60-Sekunden-Teil, und die Suite oeffnet ihre eigene Temp-DB wie `preflight`.
-// Der Sollwert `nativeSum` stand auf 2438 und war schon vor dieser Arbeit um 22
-// zu niedrig: die Summe ueber EXPECTED ohne `docker`/`empty` war am
-// Integrationsstand e46106b 2460 (gemessen, nicht geschaetzt). `verify.mjs`
-// verlangt Gleichheit, nicht eine Untergrenze — deshalb ist der Wert jetzt
-// 2460 + 21 = 2481.
-// 10.12.2026, Schreibfreigabe aus dem Missionsrecht: `rightsGuard` 21 -> 22
-// (die Freigabe kommt jetzt aus dem pfadgedeckten Missionsrecht; gedeckter
-// Pfad, ungedeckter Pfad und absoluter Pfad im Workspace). nativeSum 2481 ->
-// 2483.
-export const REGISTRY_MIN = { gate: 37, deep: 87, nativeSum: 2485 }
+// 10.12.2026, Schreibfreigabe aus dem Missionsrecht: `rightsGuard` 21 -> 22,
+// dann 22 -> 23 (gedeckter Pfad, ungedeckter Pfad, absoluter Pfad).
+// 11.12.2026, Merge von origin/main (40090ae, #126/#127): die Sollwerte unten
+// stehen auf dem Stand von main (gate 40, deep 86, nativeSum 2524). Dieser
+// Zweig setzt REGISTRY_MIN nicht im Merge; er wird einmal auf dem endgueltigen
+// Kopf gemessen.
+export const REGISTRY_MIN = { gate: 40, deep: 86, nativeSum: 2524 }
+
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -415,6 +460,13 @@ export const NATIVE_SUITES = [
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
   { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, gate: true },
+  // Der Schnitt haelt sich selbst: kein Name verschwindet, kein Zyklus, keine
+  // Datei ueber 300 Zeilen, keine Funktion ueber 60. Gate, weil ein Refactor
+  // ohne Waechter beim naechsten Edit wieder zum Monolithen wird.
+  { key: 'orchestratorModule', script: 'orchestrator-module.mjs', expected: EXPECTED.orchestratorModule, timeoutMs: 60000, estMs: 150, gate: true },
+  // Still ist erlaubt, unbegruendet nicht: jeder leere Catch braucht einen
+  // Kommentar mit Grund. Reine Textpruefung ueber den Baum, kein Daemon.
+  { key: 'catchHygiene', script: 'catch-hygiene.mjs', expected: EXPECTED.catchHygiene, timeoutMs: 60000, estMs: 250, gate: true },
   // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
   // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
   { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },
@@ -434,6 +486,10 @@ export const NATIVE_SUITES = [
   // Buehnen-Dialog: reine Ableitung, kein DOM und kein Timer. Gate, weil die
   // Dauerformel und die Farbzuordnung sonst nur in einem npm-Skript leben.
   { key: 'stageDialog', script: 'stage-dialog.mjs', expected: EXPECTED.stageDialog, timeoutMs: 60000, estMs: 80, gate: true },
+  // Cast-Zuweisung: Rolle, Sitz, Eindeutigkeit, Legacy-Grenze. Gate, weil der
+  // Sitzfehler zuletzt nur in einer Suite ausserhalb des Runners sichtbar war.
+  //     10.12.2026 nachgemessen: 50 ms.
+  { key: 'portraits', script: 'portraits.mjs', expected: EXPECTED.portraits, timeoutMs: 60000, estMs: 50, gate: true },
   // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
   { key: 'projection', script: 'projection.mjs', expected: EXPECTED.projection, timeoutMs: 60000, estMs: 300, gate: true },
   // Performance: Profilentscheidung, reduzierte Dauer, Mal-Guard.
@@ -658,7 +714,6 @@ export const NATIVE_SUITES = [
   { key: 'scheduler', script: 'scheduler.mjs', expected: EXPECTED.scheduler, timeoutMs: 120000, estMs: 1200 },
   // 4e. Schema-Freeze und UI-Fehlerpfad ohne Browser.
   { key: 'schema', script: 'schema-freeze.mjs', expected: EXPECTED.schema, timeoutMs: 120000, estMs: 800 },
-  ,
   // 4f. Control Plane Ende-zu-Ende auf der echten DB: Klassifikation, Replan,
   //     parallele Zweige, Eskalation, Recovery, verifizierter Abschluss.
   { key: 'controlPlaneE2e', script: 'control-plane-e2e.mjs', expected: EXPECTED.controlPlaneE2e, timeoutMs: 120000, estMs: 1600 },
@@ -794,3 +849,4 @@ export function selectSuites({ deep = false, e2e = false } = {}) {
   if (!deep) return NATIVE_SUITES.filter((suite) => suite.gate)
   return NATIVE_SUITES.filter((suite) => suite.key !== E2E_KEY || e2e)
 }
+

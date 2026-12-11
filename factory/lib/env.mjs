@@ -142,6 +142,7 @@ function atomicWrite(file, text) {
   } catch {
     try {
       unlinkSync(file)
+    // Aufraeumen: eine fehlende Temp-Datei ist kein Fehler; das Ziel ist der atomare Rename.
     } catch {}
     renameSync(tmp, file)
   }

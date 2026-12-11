@@ -56,6 +56,7 @@ function latestTag() {
     const body = JSON.parse(response.stdout || '{}')
     const tag = String(body.tag_name || '').replace(/^v/, '')
     if (/^\d+\.\d+\.\d+/.test(tag)) return { tag, detail: 'API' }
+  // Sonde: eine API-Antwort ohne tag_name ist ein Befund, kein Absturz.
   } catch {}
   return { tag: null, detail: 'API-Antwort ohne tag_name' }
 }

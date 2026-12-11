@@ -149,6 +149,50 @@ const guildFaces = assignPortraits(guild.map(([id, role]) => ({ id, role })))
 ok('guild_thirty_unique', new Set(guildFaces.values()).size === 30
   ? [] : [`${new Set(guildFaces.values()).size}/30`], '30/30')
 
+// Seit 10.12.: die Zuweisung folgt dem Sitz, nicht der ID. Vorher bekam eine
+// zweite Instanz derselben Rolle das Rollengesicht, und der niedrigste Sitz
+// trug ein fremdes — im Gilden-Panel gesehen (Sitz 1 `team-lead` mit
+// `post-commit`, Sitz 2 `code-researcher` mit `gate`). Die ID-Reihenfolge hier
+// ist absichtlich gegen den Sitz gedreht.
+const seated = [
+  { id: 'gld_zz', role: 'team-lead', seat: 1 },
+  { id: 'gld_mm', role: 'editor', seat: 2 },
+  { id: 'gld_aa', role: 'team-lead', seat: 10 },
+  { id: 'gld_nn', role: 'runner', seat: 19 },
+]
+const seatFaces = assignPortraits(seated)
+const lowestWrong = seated
+  .filter((entry, index) => seated.findIndex((other) => other.role === entry.role) === index)
+  .filter((entry) => seatFaces.get(entry.id) !== (ROLE_PORTRAIT[entry.role] || entry.role))
+  .map((entry) => `${entry.role}@${entry.seat}`)
+ok('seat_lowest_gets_role_face', lowestWrong.length === 0
+  ? [] : lowestWrong, 'niedrigster Sitz je Rolle traegt das Rollengesicht')
+ok('seat_faces_unique', new Set(seatFaces.values()).size === seated.length
+  ? [] : [`${new Set(seatFaces.values()).size}/${seated.length}`], 'kein Sitz teilt ein Gesicht')
+
+// Der Sitz hat nicht ueberall denselben Feldnamen: das Gilden-Team kommt aus
+// `guild/snapshot.mjs` mit `slot`, die Pool-Zeilen mit `seat`. Wer nur `seat`
+// liest, sortiert bei den Team-Zeilen wieder nach ID — genau die Luecke, die
+// `TeamGrowth.jsx` offen hatte (Sitz mit fremdem Gesicht). Die IDs laufen hier
+// absichtlich gegen den Sitz.
+const slotted = [
+  { id: 'gld_zz', role: 'team-lead', slot: 1 },
+  { id: 'gld_mm', role: 'editor', slot: 2 },
+  { id: 'gld_aa', role: 'team-lead', slot: 10 },
+]
+const slotFaces = assignPortraits(slotted)
+const slotWrong = slotted
+  .filter((entry, index) => slotted.findIndex((other) => other.role === entry.role) === index)
+  .filter((entry) => slotFaces.get(entry.id) !== (ROLE_PORTRAIT[entry.role] || entry.role))
+  .map((entry) => `${entry.role}@${entry.slot}`)
+ok('seat_from_slot_lowest_gets_role_face', slotWrong, 'slot zaehlt als Sitz, nicht die ID')
+ok('seat_from_slot_faces_unique', new Set(slotFaces.values()).size === slotted.length
+  ? [] : [`${new Set(slotFaces.values()).size}/${slotted.length}`], 'kein Sitz teilt ein Gesicht')
+// Der Aufrufer selbst: der Fehler war die Zeile, nicht die Funktion.
+const teamGrowthSource = readFileSync(path.join(UI_DIR, '..', 'web', 'TeamGrowth.jsx'), 'utf8')
+ok('team_growth_passes_seat', /seat:\s*member\.slot/.test(teamGrowthSource)
+  ? [] : ['TeamGrowth reicht den Sitz (`slot`) nicht als `seat` durch'])
+
 // 6. Determinismus und Overflow -------------------------------------------
 const again = assignPortraits(board.map(([id, role]) => ({ id, role })))
 ok('deterministic', board.every(([id]) => again.get(id) === faces.get(id))
