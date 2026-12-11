@@ -40,7 +40,8 @@ Mit der einen Quelle fuer Rollen (`0.0.13k`) ist `0.0.13h` gefolgt.
 Mit dem geprueften Vertrag und dem typisierten Netzfehler (`0.0.13l`) ist
 `0.0.13i` gefolgt.
 Mit den Schlagworten und der unabhaengigen CVaR-Messung (`0.0.13r`) ist
-`0.0.13l` selbst hierher gewandert.
+`0.0.13l` selbst hierher gewandert. Mit Chromium im Testbaum und dem echten
+Live-E2E (`0.0.13t`) ist `0.0.13m` gefolgt.
 Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen

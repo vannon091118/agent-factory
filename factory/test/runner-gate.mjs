@@ -90,6 +90,27 @@ export function checkRegistry(measured, floor) {
   }
 }
 
+/**
+ * Eine fehlende Umgebung ist nur dann ein Skip, wenn sie keine Testaussage
+ * verhindert. Fuer UI-Suiten ist ein fehlender Browser ein roter Fehler: ein
+ * Test, der springt, weil Chromium fehlt, verschweigt die Wahrheit. Deshalb
+ * traegt `chromium` kein Skip-Recht — die Suite wird rot und nennt den Grund.
+ *
+ * Rueckgabe `null` heisst: starten. `{hard: false}` heisst: Skip mit Sonde.
+ * `{hard: true}` heisst: Fehler, kein Skip.
+ */
+export function skipVerdict(unit, probe) {
+  if (!unit?.requires) return null
+  if (probe.ok) return null
+  if (probe.missing === false) {
+    return { hard: true, key: unit.key, reason: `${unit.requires} ist da, funktioniert aber nicht: ${probe.detail}`, command: probe.command }
+  }
+  if (unit.requires === 'chromium') {
+    return { hard: true, key: unit.key, reason: `Chromium fehlt: ${probe.detail} — ein UI-Test ohne Browser ist ein Fehler, kein Skip`, command: probe.command }
+  }
+  return { key: unit.key, reason: `${unit.requires} fehlt: ${probe.detail}`, command: probe.command }
+}
+
 /** Die Skip-Liste als ein Satz, damit die GATE-Zeile lesbar bleibt. */
 export function describeSkips(skips = []) {
   return skips.map((entry) => (entry.reason ? `${entry.key} (${entry.reason})` : entry.key)).join(', ')

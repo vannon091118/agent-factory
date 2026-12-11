@@ -292,14 +292,13 @@ export async function openBrowser({ uiUrl, apiUrl = uiUrl, token = '', headed = 
   try {
     browser = await chromium.launch({ headless: !headed })
   } catch (error) {
-    // Fehlen nur Systembibliotheken, ist das kein Testergebnis, sondern eine
-    // Umgebungsluecke mit einem konkreten Befehl. Der Lauf endet sauber mit
-    // einer `SKIP`-Zeile; `verify.mjs` entscheidet ueber `GAPS`, ob das zaehlt.
-    // Ein fehlendes Binary oder ein anderer Startfehler bleibt ein Fehler.
+    // Fehlen Systembibliotheken, ist das ein roter Fehler mit Namen und
+    // Befehl — kein Skip. Ein UI-Test, der wegen fehlender Umgebung mit 0
+    // endet, behauptet eine Pruefung, die nie stattfand.
     const missing = missingLibs([chromium.executablePath()])
     if (missing.length > 0) {
-      console.log(`SKIP  ${suite}.chromium — Chromium startet nicht: Systembibliotheken fehlen (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ', …' : ''}). Einmalig \`npm run test:ui:libs\` ausfuehren.`)
-      process.exit(0)
+      console.log(`FAIL  ${suite}.chromium — Chromium startet nicht: Systembibliotheken fehlen (${missing.slice(0, 3).join(', ')}${missing.length > 3 ? ', …' : ''}). Einmalig \`npm run test:ui:libs\` ausfuehren.`)
+      process.exit(1)
     }
     throw new TargetError(`[${suite}] Chromium startet nicht: ${error.message.split('\n')[0]}. Fehlt der Browser: \`npm run test:ui:install\`; fehlen Bibliotheken: \`npm run test:ui:libs\`.`)
   }
