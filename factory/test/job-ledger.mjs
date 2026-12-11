@@ -28,6 +28,7 @@ const ok = (name, condition, detail = '') => {
 try {
   const { run, closeDb, get } = await import('../lib/db.mjs')
   const { rebuildModelScores, recordJobOutcome, modelScores } = await import('../lib/model-router.mjs')
+  const { loadScores } = await import('../lib/scoring/ledger.mjs')
   const { rankCandidates, SCOPE_WEIGHTS } = await import('../lib/routing-policy.mjs')
 
   const at = (seconds) => new Date(Date.UTC(2026, 11, 6, 9, 0, seconds)).toISOString()
@@ -73,7 +74,13 @@ try {
   ok('ledger.contract_dimension', agnes?.vector?.contractValidity === 0.6667, JSON.stringify(agnes?.vector))
   ok('ledger.quality_from_jobs', agnes?.vector?.quality === 1 && agnes?.vector?.reliability === 0.6667, JSON.stringify({ quality: agnes?.vector?.quality, reliability: agnes?.vector?.reliability }))
   ok('ledger.failed_job_quality_zero', nvidia?.vector?.quality === 0 && nvidia?.vector?.availability === 0 && nvidia?.contractRejectRate === 0, JSON.stringify(nvidia?.vector))
-  ok('ledger.no_orphan_rows', !written.some((row) => row.provider === 'fake') && !get(`SELECT 1 AS x FROM model_scores WHERE provider = 'fake'`), `${written.length} Zeilen aus dem Ledger`)
+  // Repair markiert, statt zu loeschen: die Zeile ohne Job-Basis bleibt lesbar,
+  // ihr Wert bleibt stehen, und sie rankt nicht mehr mit (loadScores).
+  const orphan = modelScores('orchestration').find((row) => row.provider === 'fake')
+  ok('ledger.stale_kept',
+    !written.some((row) => row.provider === 'fake') && orphan?.stale === true &&
+    orphan?.attempts === 9 && !loadScores('orchestration')['orchestration|fake|fake-model'],
+    JSON.stringify({ written: written.length, orphan: orphan ? { stale: orphan.stale, attempts: orphan.attempts } : null }))
 
   const derived = () => JSON.stringify(modelScores('orchestration').map((row) => ({ provider: row.provider, attempts: row.attempts, vector: row.vector, rejects: row.contractRejects })))
   const before = derived()

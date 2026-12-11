@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **10.12.2026**, Basis `main` @ `0.0.13`, Doku-Schnitt `0.0.13m`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **10.12.2026**, Basis `main` @ `59917a7` (#122), Zweig `fix/fehlerklassen`, Doku-Schnitt `0.0.13o`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).

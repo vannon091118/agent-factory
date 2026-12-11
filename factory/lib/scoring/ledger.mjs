@@ -15,7 +15,10 @@ import {
 
 export function loadScores(scope) {
   const out = {}
-  for (const row of all('SELECT * FROM model_scores WHERE scope = ?', scope)) {
+  // Veraltete Zeilen bleiben lesbar (`modelScores`), ranken aber nicht mit:
+  // vor der Markierung waren sie geloescht, und ein Rebuild soll die Rangfolge
+  // nicht allein durch ein neues Flag veraendern.
+  for (const row of all('SELECT * FROM model_scores WHERE scope = ? AND stale = 0', scope)) {
     let vector = {}
     try {
       vector = JSON.parse(row.vector || '{}')
@@ -52,7 +55,7 @@ export function learnedVectorFor({ scope, provider, model } = {}) {
     }
   }
   const row = get(
-    'SELECT vector, attempts, valid, failures FROM model_scores WHERE scope = ? AND provider = ? AND model = ?',
+    'SELECT vector, attempts, valid, failures FROM model_scores WHERE scope = ? AND provider = ? AND model = ? AND stale = 0',
     scope, provider, model,
   )
   let vector = fallback
@@ -136,6 +139,7 @@ export function recordModelOutcome({
          total_tokens = model_scores.total_tokens + excluded.total_tokens,
          peak_tokens = MAX(model_scores.peak_tokens, excluded.peak_tokens),
          contract_rejects = model_scores.contract_rejects + excluded.contract_rejects,
+         stale = 0,
          vector = excluded.vector,
          updated_at = excluded.updated_at`,
       scope,
@@ -172,8 +176,8 @@ function writeLedgerScore({ scope, provider, model, aggregate }) {
   const at = nowIso()
   tx(() => {
     run(
-      `INSERT INTO model_scores(scope, provider, model, attempts, valid, failures, total_ms, total_tokens, peak_tokens, contract_rejects, vector, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO model_scores(scope, provider, model, attempts, valid, failures, total_ms, total_tokens, peak_tokens, contract_rejects, stale, vector, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
        ON CONFLICT(scope, provider, model) DO UPDATE SET
          attempts = excluded.attempts,
          valid = excluded.valid,
@@ -182,6 +186,7 @@ function writeLedgerScore({ scope, provider, model, aggregate }) {
          total_tokens = excluded.total_tokens,
          peak_tokens = excluded.peak_tokens,
          contract_rejects = excluded.contract_rejects,
+         stale = 0,
          vector = excluded.vector,
          updated_at = excluded.updated_at`,
       scope,
@@ -222,7 +227,9 @@ export function refreshModelScore({ scope, provider, model }) {
 }
 
 // Rebuild fuer Reparatur und Beweis: alle Zeilen aus dem Job-Ledger. Zeilen ohne
-// Ledger-Basis verschwinden - sie sind keine gelernte Wahrheit mehr.
+// Ledger-Basis verschwinden nicht mehr; ein Reparaturlauf darf den gelernten
+// Stand nicht auf null setzen. Sie bekommen `stale = 1` und ranken danach nicht
+// mehr mit (loadScores), bleiben aber als Wert lesbar.
 export function rebuildModelScores() {
   const groups = new Map()
   for (const outcome of jobOutcomes()) {
@@ -238,9 +245,10 @@ export function rebuildModelScores() {
     written.push(writeLedgerScore({ scope: first.scope, provider: first.provider, model: first.model, aggregate }))
   }
   const keys = new Set(written.map((entry) => scoreKey(entry.scope, entry.provider, entry.model)))
-  for (const row of all('SELECT scope, provider, model FROM model_scores')) {
+  for (const row of all('SELECT scope, provider, model, stale FROM model_scores')) {
     if (keys.has(scoreKey(row.scope, row.provider, row.model))) continue
-    run('DELETE FROM model_scores WHERE scope = ? AND provider = ? AND model = ?', row.scope, row.provider, row.model)
+    if (Number(row.stale) === 1) continue
+    run('UPDATE model_scores SET stale = 1 WHERE scope = ? AND provider = ? AND model = ?', row.scope, row.provider, row.model)
     scoreCache.delete(row.scope)
   }
   return written
@@ -274,6 +282,8 @@ export function modelScores(scope = null) {
       // werden - die hat einen anderen Nenner (nur angekommene Contracts).
       contractRejects: Number(row.contract_rejects) || 0,
       contractRejectRate: Number(((Number(row.contract_rejects) || 0) / Math.max(1, Number(row.attempts) || 0)).toFixed(4)),
+      // Veraltet heisst: der Wert steht, aber kein Job im Ledger traegt ihn mehr.
+      stale: Number(row.stale) === 1,
       score: Number(vectorScore(vector).toFixed(6)),
       updatedAt: row.updated_at,
     }

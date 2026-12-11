@@ -115,7 +115,9 @@ function collect() {
     set('registry_gate_floor', suites.REGISTRY_MIN?.gate)
     set('registry_gate_actual', gateSuites.length)
     set('registry_deep_floor', suites.REGISTRY_MIN?.deep)
-    set('registry_deep_actual', deepSuites.length)
+    // Dieselbe Ableitung wie der Registry-Waechter in `test/verify.mjs`; eine
+    // zweite Formel machte aus derselben Frage zwei Zahlen (112 gegen 86).
+    set('registry_deep_actual', suites.deepSuiteCount ? suites.deepSuiteCount() : deepSuites.length)
     set('registry_native_sum', suites.REGISTRY_MIN?.nativeSum)
     set('registry_expected_keys', Object.keys(expected).length)
     set('registry_expected_checks', sum(Object.values(expected)))

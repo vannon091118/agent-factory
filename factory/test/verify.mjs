@@ -52,6 +52,7 @@ import {
   GATE_BUDGET_MS,
   GATE_SUITE_LIMIT_MS,
   selectSuites,
+  deepSuiteCount,
 } from './suites.mjs'
 
 const here = path.dirname(fileURLToPath(import.meta.url))
@@ -599,7 +600,10 @@ console.log(`SUMMARY  ${SUMMARY_COLUMNS.map(column).join(' ')}`)
 console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
 // Eine Formel, zwei Leser (SUMMARY und Registry-Waechter). Zwei Kopien laufen
 // auseinander, sobald jemand eine Suite umhaengt.
-const deepParts = NATIVE_SUITES.filter((suite) => !suite.gate).length + ROTATION_CASES.length + 1
+// Dieselbe Ableitung wie `registry_deep_actual` in `metrics/sync.mjs`: eine
+// Formel, zwei Leser. Vorher zaehlte diese Zeile Nicht-Gate-Teile + Rotation + 1
+// (86) und verglich sie mit einem Floor, der in einer anderen Einheit stand.
+const deepParts = deepSuiteCount()
 if (!deep && !dockerOnly) {
   const separatedGreen = SEPARATED_SUITES.filter((suite) => unitClean.get(suite.key) === true).length
   if (separatedOnly) {

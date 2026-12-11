@@ -15,7 +15,10 @@ export function TeamGrowth({ store }) {
   const loading = useStoreSelector(store, (state) => Boolean(state.guildLoading))
   const error = useStoreSelector(store, (state) => state.guildError || '')
   const team = guild?.team || []
-  const faces = useMemo(() => assignPortraits(team.map((member) => ({ id: member.id, role: member.role }))), [team])
+  // Der Sitz heisst in dieser Zeile `slot` (guild/snapshot.mjs). Ohne ihn
+  // sortiert `assignPortraits` wieder nach ID und der niedrigste Sitz traegt
+  // ein fremdes Gesicht.
+  const faces = useMemo(() => assignPortraits(team.map((member) => ({ id: member.id, role: member.role, seat: member.slot }))), [team])
   const total = Number(guild?.pool?.total || guild?.identities?.length || 0)
   if (!guild) {
     if (!error && !loading) return null

@@ -172,6 +172,10 @@ export const CORE_SQL = `
     total_ms INTEGER NOT NULL DEFAULT 0,
     total_tokens INTEGER NOT NULL DEFAULT 0,
     peak_tokens INTEGER NOT NULL DEFAULT 0,
+    -- stale = 1 heisst: kein Job im Ledger traegt diese Zeile mehr. Ein Rebuild
+    -- loescht sie nicht, er markiert sie. Loeschen setzte den gelernten Stand
+    -- auf null; markieren sagt, dass der Wert alt ist, und nennt ihn weiter.
+    stale INTEGER NOT NULL DEFAULT 0,
     vector TEXT NOT NULL DEFAULT '{}',
     updated_at TEXT NOT NULL,
     PRIMARY KEY (scope, provider, model)

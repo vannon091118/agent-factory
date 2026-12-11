@@ -38,7 +38,7 @@ export const EXPECTED = {
   // 73 + 2: leerer und gefuellter Pool — `/api/config` und `/api/pool`
   // melden dieselbe Zahl.
   models: 75,
-  weights: 41,
+  weights: 43,
   fallback: 6,
   keyless: 7,
   // 4 Cooldown-Faelle + 4 Sperr-Faelle (401 blockt, 401 meldet key_rejected,
@@ -192,7 +192,7 @@ export const EXPECTED = {
   // Adaptive Gilde: Sitzplan, Pin/Auto, Relation Combo, Fokus, Rivalitaet.
   // 0,5 s gemessen: schnell genug fuer das Gate, Pflicht im Tiefenlauf.
   relation: 38,
-  sessionLifecycle: 29,
+  sessionLifecycle: 30,
   skillsSpecialization: 3,
   patchesApi: 22,
   rotation: 9,
@@ -346,7 +346,14 @@ export const EXPECTED = {
 // 2438 gelassen — auf `main` meldet der Waechter damit 2460 gemessen gegen
 // 2438 erwartet. Hier steht die gemessene Summe: 2439 + 22 = 2461. Kein
 // Deckel, keine Senkung; die Zahl kommt aus dem Gate-Lauf nach dem Merge.
-export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2461 }
+// 10.12.2026, Fehlerklassen: `weights` 41 -> 43 (`noteDropHigh` liest die echten
+// verworfenen Hochgewichts-Notizen, drei Stufenfaelle) und `sessionLifecycle`
+// 29 -> 30 (Loeschen behaelt Ledger und Telemetrie). nativeSum 2461 -> 2464.
+// `deep` war an zwei Stellen verschieden gezaehlt: hier 86 (Nicht-Gate-Teile +
+// Rotation + 1), in `metrics/sync.mjs` 112 (alle Tiefen-Suiten). Beide lesen
+// jetzt `deepSuiteCount()`; die Zahl ist die gemessene Tiefenmenge, nicht eine
+// zweite Schaetzung.
+export const REGISTRY_MIN = { gate: 37, deep: 112, nativeSum: 2464 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -646,7 +653,6 @@ export const NATIVE_SUITES = [
   { key: 'scheduler', script: 'scheduler.mjs', expected: EXPECTED.scheduler, timeoutMs: 120000, estMs: 1200 },
   // 4e. Schema-Freeze und UI-Fehlerpfad ohne Browser.
   { key: 'schema', script: 'schema-freeze.mjs', expected: EXPECTED.schema, timeoutMs: 120000, estMs: 800 },
-  ,
   // 4f. Control Plane Ende-zu-Ende auf der echten DB: Klassifikation, Replan,
   //     parallele Zweige, Eskalation, Recovery, verifizierter Abschluss.
   { key: 'controlPlaneE2e', script: 'control-plane-e2e.mjs', expected: EXPECTED.controlPlaneE2e, timeoutMs: 120000, estMs: 1600 },
@@ -777,4 +783,13 @@ export const E2E_KEY = 'e2e'
 export function selectSuites({ deep = false, e2e = false } = {}) {
   if (!deep) return NATIVE_SUITES.filter((suite) => suite.gate)
   return NATIVE_SUITES.filter((suite) => suite.key !== E2E_KEY || e2e)
+}
+
+// Eine Ableitung fuer die Tiefenmenge, zwei Leser: der Registry-Waechter in
+// `verify.mjs` und `registry_deep_actual` in `metrics/sync.mjs`. Zwei eigene
+// Formeln liefen auseinander (86 gegen 112) und verglichen dann Floor und Ist
+// in verschiedenen Einheiten. Rotation und Docker sind eigene Bloecke und
+// zaehlen hier nicht mit.
+export function deepSuiteCount() {
+  return selectSuites({ deep: true }).length
 }

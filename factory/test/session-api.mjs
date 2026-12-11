@@ -203,18 +203,19 @@ try {
   const capabilityApi = await json(`${BASE}/api/capabilities`)
   const nvidiaCapability = capabilityApi.capabilities?.find((entry) => entry.provider === 'nvidia')
   ok('session.api.capabilities', capabilityApi.capabilities?.length >= 12 && nvidiaCapability?.trust === 'declared' && nvidiaCapability?.maxInputTokens > 0, `${capabilityApi.capabilities?.length} Rows · ${nvidiaCapability?.trust}`)
-  // Der Abruf geht echt zu einem Provider nach draussen. In einer Umgebung ohne
-  // Ausgang war die Antwort ein 500 `fetch failed` — und `post()` brach ab, 36
-  // Pruefungen liefen nie. Beide definierten Antworten sind zulaessig: 200 mit
-  // Ergebnis oder 502 mit `capabilities.unreachable`. Ein nacktes 500 ist es
-  // nicht, und genau das prueft die Bedingung.
+  // Der offene Fall: `NVIDIA_BASE_URL` zeigt auf den Stub dieser Suite
+  // (`capability-store.mjs:195` liest `providerModel().baseUrl`, nicht
+  // FACTORY_BASE_URL). Der Stub ist offen, also MUSS die Route 200 liefern.
+  // Ein 502 hier ist ein Fehlschlag, kein zulaessiger zweiter Ausgang: sonst
+  // beweist die Pruefung nur, dass irgendwer geantwortet hat. Der 502-Fall
+  // steht am Ende der Suite als eigener Fall `capabilities_unreachable_typed`,
+  // nachdem der Stub geschlossen wurde.
   const capabilityRefresh = await postRaw(`${BASE}/api/capabilities/refresh`, { provider: 'nvidia' })
   const refreshOk = capabilityRefresh.body || {}
   ok('session.api.capabilities_refresh',
-    (capabilityRefresh.status === 200 && refreshOk.provider === 'nvidia' && Array.isArray(refreshOk.updated) && Array.isArray(refreshOk.skipped))
-    || (capabilityRefresh.status === 502 && refreshOk.code === 'capabilities.unreachable'),
+    capabilityRefresh.status === 200 && refreshOk.provider === 'nvidia' &&
+      Array.isArray(refreshOk.updated) && Array.isArray(refreshOk.skipped),
     `HTTP ${capabilityRefresh.status} · ${refreshOk.code || `updated=${refreshOk.updated?.length} skipped=${refreshOk.skipped?.length}`}`)
-
 
 
   const session = await post(`${BASE}/api/sessions`, { name: 'API-Beweis', project: 'factory' })
