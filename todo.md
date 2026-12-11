@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **11.12.2026**, Basis `main` @ `0abc459` (#131, gemergt), Zweig
-`fix/cvar-schwelle-37`, Doku-Schnitt `0.0.13x`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **11.12.2026**, Basis `main` @ `c9d8756` (#132, gemergt), kein
+Arbeitszweig, Doku-Schnitt `0.0.13y`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -22,9 +22,14 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Abnahme: je Modul ein Fall, der den Mutanten in der eigenen Suite rot macht —
   dann steht `killed` statt `killed_by_other`. Beleg:
   `docs/audits/testkette/gaps-mutation.json`.
-- [ ] **`npm test` und `test:deep` auf diesem Zweig nicht gefahren.** Die
-  Registerzahlen sind nachgerechnet (`gapsOrchestrator` 12, Gate 39,
-  `nativeSum` 2517), nicht in einem Gesamtlauf bestätigt. `UNVERIFIED`.
+- [ ] **`npm test` ist auf dem gemergten Kopf gemessen, `test:deep` ist rot.**
+  Am 11.12.2026 auf `c9d8756`: Gate 929 von 929 PASS, 0 FAIL, `skip=0`,
+  `run=complete`, Exit 0. Der Tiefenlauf meldet 2467 PASS, 1 FAIL, 26
+  `not_run`, `run=incomplete`: `dispatch.stage_waits` in `gapsOrchestrator`
+  erwartet `waiting` und sieht `complete_with_errors` (Exit 95); reproduzierbar
+  in zwei Einzelläufen auf `main`. Drei weitere Teile scheitern am fehlenden
+  Chromium-Binary. Abnahme: `gapsOrchestrator` 14/14 und ein Tiefenlauf mit
+  0 FAIL. Das ist rot, nicht `UNVERIFIED`.
 
 ## P0 — Gate und Integration
 
@@ -79,11 +84,12 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 
 ## P1 — Produkt offen
 
-- [ ] **Vier Chromium-Skips im Tiefenlauf.** Am 11.12.2026 meldet
-  `npm run test:deep` vier `SKIP` in den Browser-Suiten; Ursache ist die
-  Umgebung (kein Chromium im Lauf), nicht der Code. Abnahme:
-  `npm run test:ui:install` und ein Tiefenlauf mit 0 Skips; sonst bleibt der
-  Punkt offen.
+- [ ] **Drei Chromium-Teile im Tiefenlauf rot.** Am 11.12.2026 meldet
+  `npm run test:deep` `FAIL` für `responsive`, `poolUi` und `releaseApi`:
+  `skipVerdict` gibt `chromium` kein Skip-Recht, das Binary fehlt (kein
+  `npm run test:ui:install` in diesem Lauf). Die frühere Formulierung „vier
+  SKIP“ war falsch. Abnahme: `npm run test:ui:install` und ein Tiefenlauf mit
+  0 FAIL in diesen drei Teilen; sonst bleibt der Punkt offen.
 
 - [ ] **S3: benannte Pools mit eigenem Gewicht je `(Pool, Modell)`.** Heute gibt
   es keine benannten Pools mit eigenem Modellgewicht (`factory/lib/routing-policy.mjs`
@@ -102,6 +108,13 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Fixtures geprüft; `collectAgentSkillOutjobContext`, `buildSkillOutjobMessages`
   und `applyOutjobSkillResult` mit echtem Provider und echten Kosten fehlen als
   Live-Abnahme.
+- [ ] **`runGuildOutjob` hat keinen Aufrufer.** Die Funktion steht in
+  `factory/lib/guild/outjob.mjs:97` und wird in `factory/lib/guild.mjs:27`
+  re-exportiert; keine Route, kein Job und kein Test ruft sie. Der Live-Pfad ist
+  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`). Abnahme:
+  Eigentümer-Entscheid — Aufrufer bauen, entfernen oder ausdrücklich als
+  ungenutzt dokumentiert lassen; bis dahin bleibt der Export stehen und die
+  Systembeschreibung nennt ihn „ohne Aufrufer“.
 - [ ] **Gilden-UI für Handwahl und Fokus.** API und DB sind da
   (`POST /api/guild/select`, `GET /api/relation`), das Panel zeigt weder Pins
   noch Fokus/Marker/Rivalität. Abnahme: Pin setzen/lösen im Leitstand, Fokus
@@ -205,6 +218,16 @@ Test und Audit sind nachgezogen; der Code steht in
   Contract und Kosten fehlt.
 
 ## Doku-Schulden (offen)
+
+- [ ] **Benchmark-Beleg ist älter als der Orchestrator-Schnitt.** Die Rohlogs in
+  `factory/benchmarks/live-2026-12-08-final/` (`base.jsonl` 20 Zeilen,
+  `new.jsonl` 20, `base-attempts.jsonl` 24, echter NVIDIA-Lauf) sind vom
+  08.12.2026 und damit älter als der Schnitt vom 11.12. (`orchestrator.mjs`
+  1739 → 40 Zeilen Fassade, #126). Sie belegen keinen Lauf gegen den heutigen
+  Orchestrator. Abnahme: neuer Live-Lauf auf dem heutigen Kopf oder ein
+  ausdrücklicher Satz „nicht gegen den heutigen Stand gemessen“ an jeder Stelle,
+  die die Zahlen zitiert; keine Doku-Stelle gibt den heutigen Stand als
+  gemessen aus.
 
 - [ ] **`MILESTONES.md` bleibt eine zweite Chronik.** Der Changelog ist
   kanonisch; das Tiefenarchiv ist eingefroren und verlinkt, aber nicht migriert.

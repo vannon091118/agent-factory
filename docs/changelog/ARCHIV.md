@@ -10,7 +10,8 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-11: `0.0.13m` ist hier, weil `0.0.13t` den Changelog ueber
+Stand 2026-12-11: `0.0.13r` ist hier, weil `0.0.13z` (Doku am gemergten Kopf)
+den Changelog ueber 300 Zeilen schob. `0.0.13m` ist hier, weil `0.0.13t` den Changelog ueber
 300 Zeilen schob. Stand 2026-12-10: `0.0.13k` ist hier, weil `0.0.13p` (Fehlerklassen) den
 Changelog über 300 Zeilen schob. `0.0.13j` ist hier, weil `0.0.13n` (Merge der
 Basis) den Changelog auf 301 Zeilen schob. `0.0.13e`, `0.0.13d` und `0.0.13c` sind hier archiviert, weil
@@ -54,6 +55,97 @@ Stand 2026-12-11: `0.0.13p` ist hier, weil `0.0.13w` den Changelog
 Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
 Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
+
+## 0.0.13r — 2026-12-11 — Schlagworte treffen Wörter, CVaR misst ohne Voraussetzung
+
+**Zweig `fix/schlagwort-und-cvar`** (PR gegen `main`), abgezweigt von
+`fix/fokus-schwelle` @ `e891a57` (PR #125); Stapel auf #124 und #125, kein
+Rebase, kein Force-Push. `main` (`1c3677f`, #126 Orchestrator-Module) ist per
+Merge nachgezogen; der Merge lief ohne Konflikt, die Registry-Zahlen kommen aus
+`npm run registry:record` und die Zeilenzahlen aus `test:docs`. Repariert sind
+drei bestätigte Fehler, kein Umbau.
+
+- **Schlagwortsuche trifft Wörter, keine Buchstabenfolgen.** `classify.mjs`,
+  `match.mjs` und `selectSkillSpec` nutzten `haystack.includes(w)`. Damit traf
+  „Ergebnisse“ das Kürzel `sse`, „Projekt“ traf `pr`, „digitale“ traf `git`,
+  „Prozessen“ traf `sse` — fast jeder deutsche Satz mit Projekt, Problem,
+  Prozess oder Prüfung landete in `release` oder `backend`. Neuer Helfer
+  `matchesKeyword` in `skills/shared.mjs`: kurze Kürzel (`pr`, `sse`, `ui`,
+  `db`, `api`, `jsx`, `svg`, `css`) treffen nur als eigenes Wort oder in
+  Großschreibung; ab vier Zeichen ist ein Wortanfang erlaubt (`prüf` trifft
+  „Prüfung“), mitten im Wort trifft nichts.
+- **Der `progression`-Fixture war ein Opfer des Fehlers.** `job-ed-warn` hieß
+  `Pruefe` und bekam seinen zweiten Skill nur, weil `pr` in `Pruefe` steckte.
+  Der Auftrag heißt jetzt `Prüfe die Abnahme`; der Editor bekommt weiter zwei
+  Skills, aber aus `prüf` und `abnahme`.
+- **CVaR-Stabilität misst unabhängig von der Schwelle.** `cvarStability` reichte
+  `CVAR_MIN_SAMPLES` an `cvarLowerTail` durch; unter 36 gab es nie einen Wert,
+  „stabil ab 36“ war damit die Voraussetzung der Messung. Jetzt eigener
+  Mindestwert `CVAR_STABILITY_MIN_SAMPLES = 1`, `stableFrom` ist Ergebnis. Der
+  neue Lauf misst stabil ab n = 37, nicht ab 36. 36 bleibt als Empfehlung
+  stehen und liegt damit einen Lauf unter der Messung.
+- **Wilson-Beschriftung richtiggestellt.** 1,96 ist 97,5 % einseitig, nicht
+  95 % (das wären 1,645). Der konservative Wert bleibt; Kommentar und
+  Systembeschreibung nennen die richtige Schranke.
+- **Tests:** `skills` 39 → 44 PASS-Zeilen (vier Sätze aus dem Befund ohne
+  backend/release, drei echte Treffer, Wortgrenze, Wortanfang bei Stammform),
+  `analytics-risk` 17 → 21 (`stableFrom = 12`, `null` bei Schwankung, CVaR
+  unter 36 mit eigenem Mindest-n), `analytics-tail` prüft die unabhängige
+  Messung statt der alten Zirkularität. `npm run registry:record`:
+  nativeSum 2505 → 2522 (gemessen auf dem gemergten Stand; +8 aus diesem
+  Zweig, der Rest aus #126), Gate-Suiten 38 → 39 (`orchestratorModule`).
+- **Docs:** `docs/audits/analytics/cvar-stichprobe.md` neu erzeugt, mit dem
+  Satz zur zirkulären Altmessung und n = 37;
+  `docs/SYSTEMBESCHREIBUNG.md` beschreibt die unabhängige Messung und die
+  Wilson-Schranke; `docs/ROADMAP.md` trägt `0.0.13r`.
+
+**Belege auf `1c3677f` + diesem Zweig:** `npm test` → `GATE pass`, 907/907,
+Exit 0. `npm run test:docs` Exit 0 (Doku-Kanon grün, `docs/ARCHITEKTUR.md`
+gegen die Dateien geprüft). `npm run test:deep`: 2413/2413 PASS, 0 FAIL,
+`skip=4` (Chromium fehlt), `run=incomplete` und Exit 1 aus diesem Grund — die
+vier Skips sind Umgebung, kein Prüfergebnis.
+
+## 0.0.13q — 2026-12-11 — Fokus-Schwelle hört auf, sich selbst zu bestätigen
+
+**Zweig `fix/fokus-schwelle`** (PR gegen `main`), abgezweigt von
+`fix/fehlerklassen` @ `96203a1`; kein Rebase, kein Force-Push.
+Repariert sind die Funde aus der Fremdprüfung der Relation-Schwelle.
+
+- **Der Anker ist ein eigener Wert.** `agent_context_state.threshold_base` hält
+  den Grundwert; `threshold` bleibt die gelernte Ableitung für Anzeige und
+  Leser. Vorher war `threshold` beides — Vorlage und Ergebnis. Die Schwelle
+  hörte damit ihr eigenes Echo, und jeder Aufruf ohne neue Daten drehte sie
+  weiter in Richtung Pool. Bestandszeilen bekommen den Anker in `migrate.mjs`
+  einmalig aus `threshold` (nullable, idempotent, kein Umbau bei zweitem Start).
+- **Ein Reviewer ist nicht seine eigene Vergleichsmasse.** `poolBaseline`
+  schließt `observer_id = ?` aus. Gibt es keinen Pool, wird keine Quote
+  erfunden: `null` statt Default 0,15.
+- **Schrumpfung statt roher Quote.** `rate = (confirmed + k · poolQuote) /
+  (reported + k)` mit `k = 13`. Herleitung im Code-Kommentar: eine Meldung mit
+  einem Treffer, Schwere 5, Pool-Quote 0,15 ergibt `k = 13` → `focus 0,838`
+  (Stufe 0), `k = 5` → `1,529` (Stufe 1), `k = 0` → `4` (Stufe 3).
+- **Duplikate bewegen nichts.** `refreshObserverFocus` läuft erst nach
+  `if (recorded.length)`. Ein Lauf, der nur Wiederholungen liefert, liest den
+  gespeicherten Stand und schreibt ihn nicht neu.
+- **Fünf Prüfungen halten das fest** (`relation` 38 → 43):
+  `focus.pool_excludes_observer`, `focus.single_observation`,
+  `focus.stable_repeat`, `focus.anchor_stable`, `focus.duplicate_no_drift`.
+  `nativeSum` 2500 → 2505 (`npm run registry:record`).
+- **Fremdprofil entfernt.** `factory/memory/user-profile.md` beschrieb ein
+  anderes Projekt (Siedlungsspiel, C11/raylib, fremde Hardware). Kein Code liest
+  die Datei; der Verweis in `factory/MEMORY.md` ist mitgelöscht. Die Historie
+  bleibt unverändert.
+- **Zwei Wahrheiten zusammengeführt.** README sagte „Tiefenabnahme nicht grün“,
+  der Changelog meldete PASS-Zahlen. Beide nennen jetzt den Stand dieses Laufs,
+  samt vier Umgebungs-Skips. `docs/ARCHITEKTUR.md` trägt die neuen
+  Zeilenzahlen.
+
+**Belege:** `npm test` → `GATE pass`, 895/895, `test:docs` Exit 0. `test:deep`:
+2396/2396 PASS, 0 FAIL, `not_run` 0, 185,2 s — **Exit 1**, weil
+`skip=4` und damit `run=incomplete`; es fehlt ein Chromium-Binary, nicht ein
+Prüfergebnis. Die vier Teile (`responsive`, `releaseLock`, `poolUi`,
+`releaseApi`) sind deshalb als offen geführt, nicht als grün.
+
 
 ## 0.0.13t — 2026-12-11 — Rechte sind jetzt eine Grenze, nicht eine Ermahnung (Stand 10.12.)
 

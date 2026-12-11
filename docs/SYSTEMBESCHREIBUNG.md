@@ -405,8 +405,14 @@ Rolle, ohne eine zweite Modell-Wahrheit zu erfinden. Eine neue Installation
 startet mit 30 Sitzen (Decke 100), der Room führt bis zu 12 davon. XP bleiben
 aus `progression_ledger` abgeleitet, der Router-Score aus `model_scores` — keine
 zweite Wahrheit. Pro Identität liegen höchstens 100 Bausteine;
-`compressGuildPool` verdichtet deterministisch, `runGuildOutjob` ist der eine
-optionale LLM-Aufruf.
+`compressGuildPool` verdichtet deterministisch. `runGuildOutjob`
+(`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
+ist ein optionaler LLM-Aufruf ohne Aufrufer: keine Route, kein Job und kein
+Test ruft ihn. Der Live-Pfad ist `scheduleSkillOutjob`
+(`factory/lib/orchestrator/api/board.mjs:87`); er reiht einen normalen Job mit
+`job_kind = 'skill_outjob'` über `enqueue` ein und ist über
+`orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
+`POST /api/jobs/:jobId/skill-outjob` erreichbar.
 
 Die Rangfolge verbindet XP, Router-Treue, saubere Jobs und Frische mit
 gemessener Kompetenz (`agent_work_telemetry`), Kosten je Job und bestätigten
