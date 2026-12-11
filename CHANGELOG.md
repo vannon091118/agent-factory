@@ -26,6 +26,60 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13x — 2026-12-11 — Werkzeuge sind keine Zutat
+
+**Zweig `test/anti-happy-path-r2`**, abgezweigt von `main` @ `1c3677f`,
+gemergt mit `main` @ `808a142` (#128, #129); kein Rebase, kein Force-Push.
+Eigener Arbeitsbaum.
+
+- **Der stille Werkzeugverlust ist zu.** `llm/request.mjs` liess `tools` und
+  `tool_choice` weg, wenn `route.model.supportsTools === false` — ohne Trace,
+  ohne Pruefung. Ein Manager-Turn ging als Text-Prompt raus, das Modell
+  antwortete ohne Werkzeugaufruf, im Contract stand `partial` (Exit 96).
+  Jetzt sitzt `llm/tool-guard.mjs` vor dem ersten Request: braucht der Turn
+  Werkzeuge und kann keine Route sie aufrufen, endet er benannt mit
+  `tools_unsupported` (Exit 94, kein neuer Code) und `routing.tools_required`
+  im Trace. Gibt es brauchbare Routen, werden die anderen mit
+  `routing.tools_filtered` verworfen statt still benutzt. `maxSteps: 0`
+  bleibt unberuehrt: ohne Werkzeugbedarf ist jedes Modell zulaessig.
+- **Zwei Faelle dafuer, Erwartung vor dem Lauf notiert** (`gapsOrchestrator`
+  12 -> 14): Rolle braucht Werkzeuge, Modell kann keine -> benannter Abbruch,
+  null Requests, ein Trace-Event; gemischte Routen -> der Request geht an das
+  Modell mit Werkzeugen, das andere steht im Trace.
+- **Die Probe war fuer den Delegationspfad blind.** `closure(start, graph, 3)`
+  endete an `orchestrator/turn/run.mjs`; `turn/route.mjs`, `turn/exchange.mjs`,
+  `turn/finish.mjs` und `turn/budget.mjs` liegen eine Kante tiefer und hatten
+  keinen zustaendigen Zeugen. Tiefe 6, Bereichsfilter `--scope`/`GAPS_SCOPE`,
+  Bereich im Bericht. Die Abdeckungsmessung bekommt 45 s statt 20 s: die 20 s
+  lieferten `0 %` aus einem Timeout, und der Hotzone-Wert war damit aus einem
+  Abbruch gerechnet, nicht aus einer Messung.
+- **Neue Gate-Suite `gapsOrchestrator` (14 Pruefungen).** Werkzeuge der Phase
+  `plan` (delegieren, nicht schreiben), `complete` ohne Kind ist keine Abnahme
+  (95), erlaubter Rollenname legt genau ein Kind an, die Stufe wartet, fremde
+  Rolle und fehlende Abnahme werden abgelehnt, derselbe Auftrag zweimal ergibt
+  ein Kind, Setup-Abbruch endet als 97 ohne halben Zustand, Werkzeugbedarf
+  gegen Modelle ohne Werkzeuge.
+- **Befund zum offenen Delegationsfehler.** Auf `1c3677f` nicht reproduzierbar:
+  der abgefangene Request der Stufe 1 traegt elf Werkzeuge, darunter
+  `dispatch_job` und `dispatch_jobs`; ein Aufruf legt ein Kind an, die Stufe
+  parkt in `waiting`. `partial` mit Exit 96 kommt aus
+  `statusToExit("partial")` — das ist die Aussage des Modells im Contract,
+  nicht ein fehlendes Werkzeug.
+- **Mutationsprobe auf `factory/lib/orchestrator/**`:** 13 Mutanten in fuenf
+  Dateien, 0 ueberlebt, 0 uebersprungen. `setup.mjs` 3/3 direkt; `route.mjs`
+  (4), `exchange.mjs` (2), `finish.mjs` (2) und `budget.mjs` (2) nur mittelbar
+  — die schnelle Suite blieb gruen, erst `workspace-registry.mjs` starb. Das
+  ist eine Abhaengigkeit, keine Zusicherung; der Punkt steht offen in
+  `todo.md`.
+- **Registry nicht angefasst.** `REGISTRY_MIN` bleibt auf dem Stand von `main`
+  (40/86/2524); auf dem endgueltigen Kopf gemessen: gate 41, deep 87,
+  nativeSum 2563. Der Sollwert bleibt stehen, registry:record ist nicht gelaufen.
+
+**Belege:** `gaps-orchestrator` 14/14 PASS, Exit 0. Probe 13 Mutanten,
+`survived 0`, `skipped 0`, Bericht `docs/audits/testkette/gaps-mutation.json`.
+Gate `npm test`: 925/925 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:46:20Z);
+`npm run test:docs` Exit 0.
+
 ## 0.0.13w — 2026-12-11 — Der Prompt haengt nicht mehr am Checkout
 
 **Der Befund:** `factory/lib/roles.mjs` reichte den Skilltext roh aus

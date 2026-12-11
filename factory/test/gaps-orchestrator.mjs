@@ -206,12 +206,41 @@ try {
       all('SELECT id FROM jobs WHERE parent_id = ?', fixtureId).length === beforeAbort,
     JSON.stringify({ state: afterAbort?.state, exit: afterAbort?.exit, fehler: String(afterAbort?.error || '').slice(0, 60) }))
 
+  // --- 10./11. Werkzeugbedarf gegen Modelle ohne Werkzeuge -----------------
+  // Erwartung: ein Manager-Turn braucht Werkzeuge. Kann keine Route sie
+  // aufrufen, endet der Aufruf benannt (`tools_unsupported`) — kein Request
+  // ohne `tools`, kein stilles `partial` (Exit 96).
+  const { chat } = await import('../lib/llm.mjs')
+  const stubRoute = (id, canUseTools) => ({
+    providerId: 'stub',
+    model: { id, baseUrl: 'http://stub.invalid/v1', auth: 'none', supportsTools: canUseTools, maxTokens: 512, contextWindow: 100000 },
+  })
+  const baseCall = {
+    config: { maxSteps: 6, rpmLimit: 40, requestTimeoutMs: 5000 },
+    messages: [{ role: 'user', content: 'AUFTRAG: delegiere.' }],
+    model: 'stub', providerId: 'stub',
+    maxSteps: 6, limitRpm: 40, role: 'orchestrator', jobId: null,
+  }
+  const beforeBlind = requests.length
+  const blind = await caught(() => chat({ ...baseCall, routes: [stubRoute('stumm', false)] }))
+  const blindEvents = all(`SELECT data FROM events WHERE type = 'routing.tools_required'`)
+  ok('tools.route_without_tools_rejected',
+    blind?.code === 'tools_unsupported' && requests.length === beforeBlind && blindEvents.length >= 1,
+    JSON.stringify({ code: blind?.code || null, requests: requests.length - beforeBlind, events: blindEvents.length }))
+  // Erwartung: mit einer brauchbaren Route laeuft der Turn dort, die
+  // verworfene steht im Trace. Kein stiller Wechsel, keine stille Auslassung.
+  const mixed = await caught(() => chat({ ...baseCall, routes: [stubRoute('stumm', false), stubRoute('sprachig', true)] }))
+  const sentTo = requests.slice(beforeBlind).map((body) => body.model)
+  const filtered = all(`SELECT data FROM events WHERE type = 'routing.tools_filtered'`)
+  ok('tools.mixed_routes_skip_tool_less',
+    !mixed && sentTo.includes('sprachig') && !sentTo.includes('stumm') && filtered.length >= 1,
+    JSON.stringify({ modelle: sentTo, filtern: filtered.length }))
   await shutdown?.()
 } catch (error) {
   failed += 1
   console.log(`FAIL  gaps.orchestrator_crash — ${error?.stack || error}`)
 } finally {
-  try { fs.rmSync(DIR, { recursive: true, force: true }) } catch {}
+  try { fs.rmSync(DIR, { recursive: true, force: true }) } catch {} // Aufraeumen: Temp-Baum ist Wegwerfware
 }
 
 console.log(failed ? `${failed} Delegations-Luecke(n) rot` : 'Delegations-Luecken gruen')

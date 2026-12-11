@@ -23,12 +23,6 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Abnahme: je Modul ein Fall, der den Mutanten in der eigenen Suite rot macht —
   dann steht `killed` statt `killed_by_other`. Beleg:
   `docs/audits/testkette/gaps-mutation.json`.
-- [ ] **Stiller Werkzeugverlust bei `supportsTools: false`.**
-  `llm/request.mjs` lässt `tools` weg, ohne Trace und ohne Prüfung der Route.
-  Kein Modell im Katalog setzt das Feld heute auf `false`, deshalb ist der Pfad
-  latent, nicht akut. Erwartung: eine Manager-Rolle darf nicht auf eine Route
-  ohne Werkzeugfähigkeit fallen; ein Wechsel gehört in den Trace. Beleg:
-  `factory/test/gaps-orchestrator.mjs` prüft die Werkzeugliste, nicht die Route.
 - [ ] **`npm test` und `test:deep` auf diesem Zweig nicht gefahren.** Die
   Registerzahlen sind nachgerechnet (`gapsOrchestrator` 12, Gate 39,
   `nativeSum` 2517), nicht in einem Gesamtlauf bestätigt. `UNVERIFIED`.

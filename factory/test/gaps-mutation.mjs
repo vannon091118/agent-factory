@@ -234,7 +234,7 @@ function killTree(child) {
   // wenn es selbst haengt (genau das ist hier passiert).
   try { child.kill('SIGKILL') } catch {}
   if (POSIX) {
-    try { process.kill(-child.pid, 'SIGKILL') } catch {}
+    try { process.kill(-child.pid, 'SIGKILL') } catch {} // Aufraeumen: Gruppe ist mit dem Kind weg
     return
   }
   spawnSync('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 10000 })
@@ -263,8 +263,8 @@ function runWith(script, extraEnv = {}, timeoutMs = TEST_TIMEOUT_MS) {
       settled = true
       clearTimeout(timer)
       clearTimeout(bell)
-      try { child.stdout?.destroy() } catch {}
-      try { child.stderr?.destroy() } catch {}
+      try { child.stdout?.destroy() } catch {} // Aufraeumen: Stream schon zu
+      try { child.stderr?.destroy() } catch {} // Aufraeumen: Stream schon zu
       resolve({
         status,
         timedOut,
@@ -388,11 +388,11 @@ function recoverBackup() {
       console.error(`# Abbruch erkannt: ${backup.file} aus dem Sidecar wiederhergestellt`)
     }
     fs.unlinkSync(BACKUP_FILE)
-  } catch {}
+  } catch {} // Aufraeumen: kein Sidecar da, nichts einzuspielen
 }
 
 function dropBackup() {
-  try { fs.unlinkSync(BACKUP_FILE) } catch {}
+  try { fs.unlinkSync(BACKUP_FILE) } catch {} // Aufraeumen: Sidecar ist schon weg
 }
 
 function acquireLock() {
@@ -410,7 +410,7 @@ function acquireLock() {
   fs.writeFileSync(LOCK_FILE, JSON.stringify({ pid: process.pid, startedAt: new Date().toISOString() }))
   const cleanup = () => {
     recoverBackup()
-    try { fs.unlinkSync(LOCK_FILE) } catch {}
+    try { fs.unlinkSync(LOCK_FILE) } catch {} // Aufraeumen: Lock weg, auch wenn er fehlt
   }
   process.on('exit', cleanup)
   for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
