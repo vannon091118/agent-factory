@@ -59,15 +59,23 @@ function recordRecovery(kind, refId, cause, action, result) {
 
 const TERMINAL_PARENTS = [...TERMINAL_JOB_STATES]
 
-// Ein Sweep, drei Regeln. Jede Aktion ist bounded und idempotent: derselbe
+// Ein Sweep, vier Regeln. Jede Aktion ist bounded und idempotent: derselbe
 // Befund erzeugt keine zweite Protokollzeile, aber die Reparatur laeuft weiter.
 export async function reconcile({ limit = 20 } = {}) {
   const budget = Math.max(0, Number(limit) || 0)
   const now = Date.now()
   const out = { leases: 0, requeued: 0, blocked: 0, orphaned: 0, waits: 0, locks: 0, actions: 0 }
   if (!budget) return out
+  await sweepExpiredLeases(out, now, budget)
+  await sweepOrphanChildren(out, budget)
+  await sweepStaleWaits(out, budget)
+  await sweepStaleLocks(out, now, budget)
+  if (out.actions) await trace('recovery.sweep', out)
+  return out
+}
 
-  // 1. Abgelaufene Lease: erst neu einordnen, beim zweiten Mal sichtbar blocken.
+// 1. Abgelaufene Lease: erst neu einordnen, beim zweiten Mal sichtbar blocken.
+function sweepExpiredLeases(out, now, budget) {
   const expired = all(
     `SELECT id FROM jobs
       WHERE state = 'running' AND lease_until IS NOT NULL AND lease_until < ?
@@ -98,11 +106,13 @@ export async function reconcile({ limit = 20 } = {}) {
     out.leases += 1
     out.actions += 1
   }
+}
 
-  // 2. Verwaistes Kind: der Parent ist terminal, das Kind laeuft weiter. Das ist
-  // kein Fortschritt, sondern ein Baum, der seinen Auftrag verloren hat.
-  // `queued` bleibt Sache des Pump-Guards: der schreibt Trace und Eskalation,
-  // ein zweiter Blocker hier waere eine zweite Wahrheit fuer denselben Befund.
+// 2. Verwaistes Kind: der Parent ist terminal, das Kind laeuft weiter. Das ist
+// kein Fortschritt, sondern ein Baum, der seinen Auftrag verloren hat.
+// `queued` bleibt Sache des Pump-Guards: der schreibt Trace und Eskalation,
+// ein zweiter Blocker hier waere eine zweite Wahrheit fuer denselben Befund.
+function sweepOrphanChildren(out, budget) {
   const orphans = all(
     `SELECT j.id, j.parent_id, p.state AS parent_state
        FROM jobs j JOIN jobs p ON p.id = j.parent_id
@@ -125,9 +135,11 @@ export async function reconcile({ limit = 20 } = {}) {
     out.orphaned += 1
     out.actions += 1
   }
+}
 
-  // 3. Stale Wait: eine Wartemarke auf einem Job, der nicht mehr wartet, ist
-  // eine Zeile, die den naechsten Wake falsch adressiert.
+// 3. Stale Wait: eine Wartemarke auf einem Job, der nicht mehr wartet, ist
+// eine Zeile, die den naechsten Wake falsch adressiert.
+function sweepStaleWaits(out, budget) {
   const staleWaits = all(
     `SELECT w.job_id FROM job_waits w JOIN jobs j ON j.id = w.job_id
       WHERE j.state <> 'waiting' LIMIT ?`,
@@ -140,9 +152,11 @@ export async function reconcile({ limit = 20 } = {}) {
     out.waits += 1
     out.actions += 1
   }
+}
 
-  // 4. Stale Workspace-Lock: der Halter ist tot oder nicht mehr running. Ein
-  // Lock ohne lebenden Halter sperrt sonst einen Workspace fuer immer.
+// 4. Stale Workspace-Lock: der Halter ist tot oder nicht mehr running. Ein
+// Lock ohne lebenden Halter sperrt sonst einen Workspace fuer immer.
+function sweepStaleLocks(out, now, budget) {
   const staleLocks = all(
     `SELECT w.workspace, w.job_id, j.state AS job_state
        FROM workspace_locks w LEFT JOIN jobs j ON j.id = w.job_id
@@ -164,7 +178,4 @@ export async function reconcile({ limit = 20 } = {}) {
     out.locks += 1
     out.actions += 1
   }
-
-  if (out.actions) await trace('recovery.sweep', out)
-  return out
 }

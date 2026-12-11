@@ -151,7 +151,9 @@ ok('prompt.budget_keeps_role_and_contract', dropped
 // Die Coverage-Aussage zu prompt.budget muss aus dem Code folgen, nicht aus
 // dem Wunsch: verdrahtet ist der Plan, wenn der Orchestrator ihn aufruft;
 // vollstaendig ueber den Digest-Budgetpfad (P3 existiert bewusst nicht mehr).
-const orchestratorSource = readFileSync(new URL('../lib/orchestrator.mjs', import.meta.url), 'utf8')
+// Seit dem Schnitt vom 11.12.2026 baut `turn/context.mjs` den Systemprompt;
+// die Fassade enthaelt keine Prompt-Logik mehr.
+const orchestratorSource = readFileSync(new URL('../lib/orchestrator/turn/context.mjs', import.meta.url), 'utf8')
 const weightingSource = readFileSync(new URL('../lib/weighting.mjs', import.meta.url), 'utf8')
 const planningBody = weightingSource.slice(weightingSource.indexOf('export function planSystemPrompt'))
 const budgetSpot = weightCoverage().find((spot) => spot.id === 'prompt.budget')

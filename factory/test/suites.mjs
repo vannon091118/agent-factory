@@ -121,6 +121,9 @@ export const EXPECTED = {
   contractPlan: 36,
   weightsDecay: 16,
   pathsGuard: 21,
+  // Orchestrator-Schnitt: Exportliste der Fassade, Zyklusfreiheit,
+  // Datei- und Funktionsgrenze, kein `export *`, Fassade ohne Koerper.
+  orchestratorModule: 8,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -361,7 +364,8 @@ export const EXPECTED = {
 // 37 -> 38, nativeSum 2464 -> 2500. Die Suite lief vorher nur per npm-Skript
 // und war damit in keinem Lauf.
 // 11.12.2026, registry:record: deep 112 -> 86 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 38, deep: 86, nativeSum: 2500 }
+// 11.12.2026, registry:record: gate 38 -> 39, nativeSum 2500 -> 2508 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 39, deep: 86, nativeSum: 2508 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -421,6 +425,10 @@ export const NATIVE_SUITES = [
   // Dieselbe Pfadquelle fuer beide Guards: jeder Listeneintrag blockt, ein
   // normaler Pfad nicht, und der Grund nennt den Pfad.
   { key: 'pathsGuard', script: 'paths-guard.mjs', expected: EXPECTED.pathsGuard, timeoutMs: 60000, gate: true },
+  // Der Schnitt haelt sich selbst: kein Name verschwindet, kein Zyklus, keine
+  // Datei ueber 300 Zeilen, keine Funktion ueber 60. Gate, weil ein Refactor
+  // ohne Waechter beim naechsten Edit wieder zum Monolithen wird.
+  { key: 'orchestratorModule', script: 'orchestrator-module.mjs', expected: EXPECTED.orchestratorModule, timeoutMs: 60000, estMs: 150, gate: true },
   // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
   // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
   { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },

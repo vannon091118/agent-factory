@@ -90,8 +90,10 @@ ok('loopDecide.decision_is_pure',
   `${first.action}/${second.action}`)
 
 const loopSource = readFileSync(path.join(ROOT, 'factory', 'lib', 'loop.mjs'), 'utf8')
-const orchestrator = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator.mjs'), 'utf8')
-const manager = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'manager.mjs'), 'utf8')
+// Seit dem Schnitt vom 11.12.2026 entscheidet der Turn-Abschluss ueber
+// `decideStep`, der Wake-Pfad liegt in `manager/wake.mjs`.
+const orchestrator = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'turn', 'finish.mjs'), 'utf8')
+const manager = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'manager', 'wake.mjs'), 'utf8')
 ok('loopDecide.module_has_no_imports',
   !/^import\s/m.test(loopSource) && !/\bfrom\s+'/m.test(loopSource),
   'loop.mjs ist reine Funktion')

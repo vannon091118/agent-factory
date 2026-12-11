@@ -26,6 +26,33 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13q — 2026-12-11 — Orchestrator geschnitten: Fassade, Modulbaum, Waechter
+
+**Zweig `refactor/orchestrator-module`**, abgezweigt von `fix/fehlerklassen` @
+`96203a1` (PR #124), damit der Schnitt nicht gegen den offenen PR baut. Reines
+Refactoring: kein Verhalten, keine Zahl, keine Schwelle geaendert.
+
+- **`factory/lib/orchestrator.mjs` 1739 → 40 Zeilen.** Die Fassade setzt vier
+  Hooks und exportiert dieselben 34 Namen wie vorher; kein Aufrufer musste
+  angefasst werden.
+- **Kern nach Verantwortung.** `orchestrator/{state,init,tick,lifecycle,pool,queue-guard}`,
+  `orchestrator/turn/*` (Start, Route, Prompt/Budget, Modellschleife, Abschluss,
+  Outjob, Team-Meeting), `manager/*` und `api/*` als Barrel ueber je eigenen
+  Dateien. Keine Datei ueber 300 Zeilen, keine Funktion ueber 60, kein
+  `export *`. Ein Turn-Objekt traegt Job, Agent, Route und Prompt durch die
+  Schritte; die Reihenfolge der Traces ist unveraendert.
+- **Waechter im Gate.** `factory/test/orchestrator-module.mjs` friert die 34
+  Exportnamen ein und prueft Zyklusfreiheit, Datei- und Funktionsgrenze, das
+  `export *`-Verbot und dass die Fassade keinen Koerper hat. Suite
+  `orchestratorModule` (8 PASS), Gate 38 → 39, `nativeSum` 2500 → 2508.
+- **Anker nachgezogen.** `docs/ARCHITEKTUR.md` (207 Module, 33 dynamische
+  Kanten, 14 Ziele der Fassade, Modultabelle statt Blocktabelle), `todo.md`,
+  `docs/ROADMAP.md`. Fuenf Suiten lesen jetzt die Datei, die die Aussage
+  traegt (`turn/context.mjs`, `turn/finish.mjs`, `turn/settle.mjs`, `init.mjs`,
+  `pool.mjs`, `manager/wake.mjs`) statt der Fassade.
+- **Offen.** Der Tiefenlauf meldet vier Chromium-Skips (Umgebung, kein Code);
+  die stehen in `todo.md`, nicht hier als erledigt.
+
 ## 0.0.13p — 2026-12-10 — Fehlerklassen: der Verlauf bleibt, der Sitz stimmt
 
 **Zweig `fix/fehlerklassen`** (PR #124), abgezweigt von `main` @ `59917a7`

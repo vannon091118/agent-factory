@@ -30,6 +30,11 @@ Das Zielbild ist erreicht, wenn:
 Die Reihenfolge ist Abhängigkeit, nicht Geschmack. Eine Etappe ist fertig, wenn
 ihre Abnahme läuft — nicht, wenn der Text geschrieben ist.
 
+**11.12.2026 — Orchestrator-Fassade.** `factory/lib/orchestrator.mjs` ist eine
+Fassade mit 34 Exporten; der Kern liegt in `factory/lib/orchestrator/*` (keine
+Datei über 300 Zeilen, keine Funktion über 60). `orchestratorModule` hält das
+im Gate.
+
 | Etappe | Inhalt | Abnahme |
 |---|---|---|
 | **E0 · Doku-Kanon** *(erledigt 10.12.2026)* | README als Einstieg, Systembeschreibung, Roadmap, Todo/Changelog getrennt, Architektur zuletzt | `npm run test:docs` grün; `todo.md` ohne Haken; Changelog ≤ 300 Zeilen |
@@ -132,6 +137,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10o` | Werkzeug-Vorfilter | Rohe Kommandos werden runtime-seitig in Aufträge übersetzt; Analyse läuft als Job, Git-Eingriffe als Mission, Chat fragt nie nach Job oder Kommando |
 | `0.0.10p` | Key-Wahrheit und Vision | Key-Pool vereinigt alle Schichten, RPM aus Capability, Endpoint/erwartetes Limit live; Art-Director fest auf ein Vision-Modell aus dem Pool |
 | `0.0.11` | GitHub, Legacy und Kontext | gh-Import, Branch-/Diff-Übersicht, PR-Erzeugung, optionale Git-QA mit Trust-Gate, Modellprüfung vor Stufe 3 und vier Git-QA-Agenten; fünf Legacy-Agenten mit stabiler Identität; Warmstart-Ranking und dreistufige Kontextkompression mit Session-Bericht |
+| `0.0.13q` | Orchestrator geschnitten | `factory/lib/orchestrator.mjs` ist eine Fassade (40 Zeilen, 34 Exporte, kein Aufrufer geaendert); der Kern liegt in `orchestrator/{state,init,tick,lifecycle,pool,queue-guard}`, `orchestrator/turn/*`, `manager/*` und `api/*`, keine Datei ueber 300 Zeilen, keine Funktion ueber 60; Gate-Suite `orchestratorModule` (8 Pruefungen) haelt Exportliste, Zyklusfreiheit und beide Grenzen |
 | `0.0.13p` | Fehlerklassen repariert | Sitz beim Aufrufer (`TeamGrowth` reicht `slot` als `seat`, `assignPortraits` liest beides); `session-api` 200 und 502 als je eigener Fall ohne echtes Netz; `deleteSession` behält Telemetrie, Ledger und Skill-Impulse (`job_id`/`ref_id` auf NULL, DDL + Tabellen-Rebuild); `rebuildModelScores()` markiert `stale` statt zu löschen; `metrics/sync` liest dieselbe `measureRegistry`-Formel wie der Wächter; `noteDropHigh` liest `droppedHigh`; `portraits` als Gate-Suite registriert (36, Gate 38); Doku-Anker und Handzahlen berichtigt |
 | `0.0.13o` | Wächter trennt Verlust und Zuwachs | `checkRegistry` in `factory/test/runner-gate.mjs`: unter dem Soll `registry.shrunk` (rot, Differenz in Prüfungen), über dem Soll nur `registry.stale` (grün, alte und neue Zahl); `npm run registry:record` schreibt den gemessenen Stand nach `REGISTRY_MIN` und ergänzt eine datierte Kommentarzeile; zwei Fälle in `gate-probe.mjs` (18 statt 16). Gate 852/852 · `REGISTRY_MIN` bleibt bei 37/86/2461 |
 | `0.0.13n` | Basis nachgezogen, Arbeit reviewbar | `main` (`e46106b`, #121) in `feat/vertrag-und-netz` gemergt, kein Rebase; `EXPECTED.hooks` 71 aus #121 erhalten; `REGISTRY_MIN.nativeSum` auf die gemessene Summe 2461 gesetzt (2439 eigene + 22 Shell-Fälle). Gate 852/852, `test:deep` 2388/2388 — **Stand 10.12.2026, historisch**; aktuelle Zahlen stehen in `docs/metrics/factory-metrics.csv`, nicht in dieser Zeile |
