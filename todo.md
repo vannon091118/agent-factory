@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **11.12.2026**, Basis `main` @ `808a142` (#129, gemergt), Zweig
+Stand: **11.12.2026**, Basis `main` @ `0abc459` (#131, gemergt), Zweig
 `fix/cvar-schwelle-37`, Doku-Schnitt `0.0.13x`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen

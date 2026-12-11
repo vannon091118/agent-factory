@@ -1,6 +1,6 @@
 {
   "note": "Sollwert der Rollen-Prompts, berechnet von factory/tools/prompt-baseline.mjs. Kein Handwert.",
-  "grund": "main 808a142 (#128/#129): Rollentexte aus Rechte-, Daemon- und Schreibpfad-Auftrag",
+  "grund": "Merge main 0abc459 (#131, Prompt in LF) in fix/cvar-schwelle-37: Rollen-Prompts auf dem gemergten Kopf neu gemessen",
   "roleCount": 40,
   "roles": {
     "art-director": {

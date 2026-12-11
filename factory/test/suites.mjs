@@ -250,7 +250,9 @@ export const EXPECTED = {
   // schreiben je eine PASS-Zeile. Die Suite ist keine Gate-Suite, der Sollwert
   // faellt deshalb nur im Tiefenlauf auf.
   uiModules: 38,
-  promptPlan: 12,
+  // 12 -> 14: `prompt.no_crlf_in_prompt` und `prompt.normalize_eol` sind eigene
+  // Pruefungen gegen den rohen Skilltext-Lesevorgang (CRLF aus dem Checkout).
+  promptPlan: 14,
   routingPolicy: 9,
   // Fremdpruefung: Zuweisung (unabhaengige Route), Nachweis im Contract,
   // fehlender Nachweis abgelehnt, gefaelschter Nachweis abgelehnt, und der

@@ -10,7 +10,8 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-10: `0.0.13k` ist hier, weil `0.0.13p` (Fehlerklassen) den
+Stand 2026-12-11: `0.0.13m` ist hier, weil `0.0.13t` den Changelog ueber
+300 Zeilen schob. Stand 2026-12-10: `0.0.13k` ist hier, weil `0.0.13p` (Fehlerklassen) den
 Changelog über 300 Zeilen schob. `0.0.13j` ist hier, weil `0.0.13n` (Merge der
 Basis) den Changelog auf 301 Zeilen schob. `0.0.13e`, `0.0.13d` und `0.0.13c` sind hier archiviert, weil
 `0.0.13h` und `0.0.13i` den Changelog über die 300-Zeilen-Grenze schoben. Vorher, Stand 2026-12-08: `0.0.1` bis `0.0.9`
@@ -41,14 +42,62 @@ Mit dem geprueften Vertrag und dem typisierten Netzfehler (`0.0.13l`) ist
 `0.0.13i` gefolgt.
 Mit den Schlagworten und der unabhaengigen CVaR-Messung (`0.0.13r`) ist
 `0.0.13l` selbst hierher gewandert. Mit Chromium im Testbaum und dem echten
-Live-E2E (`0.0.13t`) ist `0.0.13m` gefolgt. Mit der festen CVaR-Schwelle 37
-(`0.0.13w`) sind `0.0.13q` und `0.0.13p` gefolgt; `0.0.13o` stand zusaetzlich
-noch im Changelog und ist nur hier.
+Live-E2E (`0.0.13t`) ist `0.0.13m` gefolgt.
 Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+Stand 2026-12-11: `0.0.13p` ist hier, weil `0.0.13w` den Changelog
+über 300 Zeilen schob. `0.0.13t` (Rechte) steht hier, weil #129 dieselbe
+Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
+Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
+Archiv); die Fassung im Archiv bleibt.
+
+## 0.0.13t — 2026-12-11 — Rechte sind jetzt eine Grenze, nicht eine Ermahnung (Stand 10.12.)
+
+**Der Preflight wirkte nur im Prompt**
+
+- **Der Rechteblock stand im Prompt und in `mission_rights`, aber kein
+  Werkzeug wurde daran gemessen.** Ein Modell, das seinen Rechteblock
+  ignorierte, schrieb weiter: die Guards prueften Rolle, Pfad, Freigabe — nie
+  die Rechte des Auftrags. Jetzt entscheidet `rechte-preflight`
+  (`lib/hooks.mjs`) je Aufruf anhand der Mission des Jobs: erlaubt, gesperrt,
+  offen und widerrufen sind Deny mit Grund; `write`, `test` und `artifact`
+  brauchen zusaetzlich einen Pfad im erlaubten Bereich.
+- **Der Widerruf war eine Pause.** Neu galt im Prompt die freundlichste Zeile,
+  und ein neuer Preflight (resume, Scope-Revision) gab ein widerrufenes Recht
+  zurueck. Rangfolge und Pfadpruefung stehen jetzt einmal in
+  `lib/mission/tool-rights.mjs`; `revoked` schlaegt `granted`, und
+  `applyPreflight` laesst einen Widerruf stehen. Der Guard liest die Zeilen bei
+  jedem Aufruf — kein Neuaufbau des Laufs noetig.
+- **Altbestand bleibt, ist aber sichtbar.** Ein Job ohne Mission oder eine
+  Mission ohne Rechteblock behaelt das bisherige Verhalten; der Trace schreibt
+  einmal je Auftrag `hook.rights_absent`. Ein Job mit Mission-ID ohne
+  Missionszeile ist eine unklare Bindung und wird verweigert.
+- **Ein Recht hebt keine andere Grenze auf.** Rolle, Pfadgrenze und
+  `edit`-Freigabe kommen zuerst; das Deny nennt deren Grund. Lesen traegt
+  bewusst keinen Pfadbereich: der Lesezaun bleibt `PROTECTED_PATHS`.
+- Nachweis: `factory/test/rights-guard.mjs` (20 Pruefungen, 21 PASS-Zeilen,
+  Exit 0; Tiefenlauf, nicht Gate), `hooks` 71 PASS, `preflight` 42 PASS,
+  `paths-guard`, `edit-approval` 8 PASS, `tool-calls` 39 PASS,
+  `docs-architektur` gruen.
+
+**Drei rote Stellen am Gate, die nicht von dieser Arbeit kamen — aber den
+Push blockierten** (jeweils auf e46106b nachgestellt):
+
+- `promptPlan`: der Sollwert `878dab4b…` stimmte an keiner Stelle der
+  Geschichte. Nachgemessen an 1210358 (dem Commit, der ihn setzte), e33b22a und
+  e46106b: alle drei `3af3cc50…`. Kein Drift, ein falsch eingetragener Wert;
+  neu gemessen, nicht abgesenkt.
+- Registry: `nativeSum` stand auf 2438, die Summe ueber `EXPECTED` ohne
+  `docker`/`empty` war am Integrationsstand 2460. `verify.mjs` verlangt
+  Gleichheit. Jetzt 2481 (2460 + 21 fuer `rightsGuard`).
+- `externalRoles`: neun gruene Pruefungen, dann EPERM im Aufraeumen. Ursache
+  war die eigene offene DB-Verbindung des Tests (`dispatch.mjs` → `db.mjs`),
+  nicht der Daemon; `closeDb()` vor dem Loeschen behebt es. Auf POSIX faellt
+  das nicht auf.
 
 ## 0.0.13q — 2026-12-11 — Fokus-Schwelle hört auf, sich selbst zu bestätigen
 
@@ -138,7 +187,6 @@ Repariert sind die Funde aus dem Suchlauf „Fehlerklassen von heute“.
 Chromium-Suiten (`responsive`, `releaseLock`, `poolUi`, `releaseApi`), denen in
 dieser Umgebung Systembibliotheken fehlen (`libX11`, `libXcomposite`, `libXdamage`
 u. a.). Das ist ein Umgebungs-Skip, kein Fehlschlag.
-
 ## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
 
 **Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
@@ -175,7 +223,6 @@ Tiefenlauf und zaehlt nicht in `EXPECTED`; die Summe bleibt bei 2461.
 
 ## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
 
-
 **Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)
 war nicht drin. Jetzt ist `main` gemergt (kein Rebase, kein Force-Push):
 `factory/test/suites.mjs` fuehrt `EXPECTED.hooks` mit **71** aus #121 (22 neue
@@ -197,7 +244,6 @@ Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
 **Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
 2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
 `factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
-
 ## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
 
 **Vier Auflagen aus dem Audit, vier Belege**
@@ -206,7 +252,7 @@ Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
   Pool-Modell: 30 Sitze, 17 Rollen. Jeder Sitz traegt Rolle und Portraet, kein
   Sitz ist leer, und 30 Sitze haben 30 verschiedene Namen und 30 verschiedene
   Bilder. `runner` sitzt auf Sitz 19 (`Zephiel`, `/ui/agent-runner.png`).
-  Belege: `docs/audits/ui/2026-12-10-1210358-guild-panel.png`,
+  Belege: `docs/audits/ui/2026-12-10-d520338-guild-panel.png`,
   `…-guild-full.png`, `…-runner-seat.png`.
 - **Zwei Sitze trugen das falsche Gesicht — in der Datenschicht.**
   `assignPortraits` sortierte nach Identitaets-ID. Damit bekam eine zweite
@@ -876,34 +922,6 @@ Prompt-Baseline-Hash, der schon vor dem Merge nicht zum 39-Rollen-Stand passte.
 - Keine Zuweisung ruft `assertPersonaCanWork`; die Arbeitserlaubnis der Persona
   ist Datenmodell ohne Türe (siehe `todo.md`).
 - Ein voller `test:deep`-Lauf fehlt weiter.
-
-## 0.0.12c — 2026-12-09 — Jenova im neuen Cast: Porträt, sechs Zustände, Freisteller
-
-**Der Anlass**
-
-Jenova war die letzte Dunkelelfe im Register. Das Referenzblatt zeigt eine
-andere Figur: Silberhaar mit rosafarbenem Schimmer, Heterochromie aus Rot und
-Grau, rot-schwarze Reißverschlussjacke. Ein Gesicht im Cast, das nicht zum Bild
-passt, ist ein Widerspruch, den jedes Porträt sichtbar macht.
-
-**Was jetzt im Baum liegt**
-
-- `jenova` ist eine **Spiegelzeugin**. Die drei Merkmale in `PORTRAIT_MARKS`,
-  in `docs/agent-assets/CAST.md` und in `factory/identities.csv` sind
-  nachgezogen, ebenso Perspektive und Stimme in `factory/ui/cast.js` und
-  `factory/ui/job-report.js`.
-- Porträt, sechs Zustände, sechs Freisteller, Sheet und Banner sind neu gezogen
-  und auf denselben Cast gebracht. Die Bühne liest die Freisteller über
-  `stateCutForPool` — die Zustände sind verdrahtet, nicht mehr Vorschau.
-- Quelle und Ableitung liegen im Baum: `docs/agent-assets/raw/jenova-*.webp`,
-  `build-jenova.py`, `quantize-jenova.mjs`. Der Rebuild ist wiederholbar.
-- Die männliche Figur aus dem Referenzblatt ist bewusst nicht übernommen und in
-  `CAST.md` abgegrenzt.
-- `test:portraits` prüft die Grenze neu: Projektrollen leihen keine
-  Legacy-Gesichter. Vorher stand dort die alte Zuordnung und war rot.
-- `factory/test/.routing-metrics/` ist als Laufzeit-Ordner ignoriert.
-
-Gemessen: `npm test` 437/437 PASS, `node factory/test/portraits.mjs` 23/23.
 
 ## 0.0.11 — 2026-12-09 — GitHub-Branches, PRs und optionale Git-QA; Kontextkompression
 

@@ -7,6 +7,13 @@ import { ROOT, WAREHOUSE } from './store.mjs'
 const ROLE_DIR = path.join(WAREHOUSE, 'roles')
 const SKILL_DIR = path.join(ROOT, 'skill')
 
+// CRLF und einzelne CR gehoeren nicht in einen Prompt. Eine Funktion, damit
+// Rollendatei und Skilltext dieselbe Regel benutzen. Zeichen als Codes statt
+// als Regex: ein Escape ueberlebt den Weg durch zwei Werkzeuge nicht sicher.
+export function normalizeEol(text) {
+  return String(text).split(String.fromCharCode(13)).join('')
+}
+
 export const MODE_SUFFIX = {
   strict:
     'VERSCHAERFT: Halte exakt das vorgegebene Ausgabeformat ein. Keine Prosa ausserhalb des Reports, keine Wiederholung des Auftrags, keine Ausschmueckung. Schliesse mit genau einem CONTRACT-Block ab.',
@@ -47,7 +54,13 @@ async function skillFile(ref) {
   for (const full of candidates) {
     if (!full.startsWith(ROOT)) continue
     try {
-      return { rel, text: (await readFile(full, 'utf8')).trim() }
+      // Zeilenenden sind kein Prompt-Inhalt. `skill/*.md` liegt im
+      // Arbeitsbaum eines Windows-Checkouts (core.autocrlf=true) als CRLF, und
+      // jedes CRLF kostet ein Byte im Systemprompt: dieselbe Rolle war 92 bis
+      // 163 Byte laenger als der Sollwert mit LF, das Gate damit rot, obwohl
+      // sich kein Wort geaendert hatte. Die Rollendatei war nicht betroffen,
+      // ihre Zerlegung prueft schon auf CRLF; der Skilltext war es.
+      return { rel, text: normalizeEol((await readFile(full, 'utf8')).trim()) }
     // Bestand: eine unlesbare Rollendatei wird uebersprungen; die naechste Datei zaehlt.
     } catch {}
   }
