@@ -23,6 +23,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { measureRegistry } from '../test/runner-gate.mjs'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '../..')
@@ -107,17 +108,19 @@ function collect() {
   // Direkt aus der Registry, nicht aus dem Doku-Text. Die Differenz zwischen
   // Floor und Ist ist Absicht: sie ist die Zahl, die man beim Integrieren sehen
   // will, wenn eine Suite verschwindet.
+  // Eine Formel, zwei Leser: hier wird nichts nachgezaehlt. `measureRegistry`
+  // ist dieselbe Ableitung, die `verify.mjs` prueft und `registry:record`
+  // schreibt. Vorher standen hier 112 (alle Tiefen-Suiten) gegen 86 (Nicht-Gate
+  // + Rotation + 1) — zwei Einheiten fuer eine Frage.
   return import(pathToFileURL(abs('factory/test/suites.mjs')).href).then((suites) => {
     const expected = suites.EXPECTED || {}
     const gateSuites = suites.selectSuites ? suites.selectSuites({ deep: false }) : []
-    const deepSuites = suites.selectSuites ? suites.selectSuites({ deep: true }) : []
     const sum = (values) => values.reduce((total, value) => total + (Number(value) || 0), 0)
     set('registry_gate_floor', suites.REGISTRY_MIN?.gate)
     set('registry_gate_actual', gateSuites.length)
     set('registry_deep_floor', suites.REGISTRY_MIN?.deep)
-    // Dieselbe Ableitung wie der Registry-Waechter in `test/verify.mjs`; eine
-    // zweite Formel machte aus derselben Frage zwei Zahlen (112 gegen 86).
-    set('registry_deep_actual', suites.deepSuiteCount ? suites.deepSuiteCount() : deepSuites.length)
+    const registry = measureRegistry({ EXPECTED: expected, NATIVE_SUITES: suites.NATIVE_SUITES, ROTATION_CASES: suites.ROTATION_CASES })
+    set('registry_deep_actual', registry.deep)
     set('registry_native_sum', suites.REGISTRY_MIN?.nativeSum)
     set('registry_expected_keys', Object.keys(expected).length)
     set('registry_expected_checks', sum(Object.values(expected)))

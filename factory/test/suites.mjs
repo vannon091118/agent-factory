@@ -354,13 +354,14 @@ export const EXPECTED = {
 // verworfenen Hochgewichts-Notizen, drei Stufenfaelle) und `sessionLifecycle`
 // 29 -> 30 (Loeschen behaelt Ledger und Telemetrie). nativeSum 2461 -> 2464.
 // `deep` war an zwei Stellen verschieden gezaehlt: hier 86 (Nicht-Gate-Teile +
-// Rotation + 1), in `metrics/sync.mjs` 112 (alle Tiefen-Suiten). Beide lesen
-// jetzt `deepSuiteCount()`; die Zahl ist die gemessene Tiefenmenge, nicht eine
-// zweite Schaetzung.
+// Rotation + 1), in `metrics/sync.mjs` 112 (alle Tiefen-Suiten). Seit dem Merge
+// von #123 gibt es genau eine Formel: `measureRegistry` in `runner-gate.mjs`,
+// gelesen von Waechter, `registry:record` und `metrics/sync.mjs`.
 // 10.12.2026, Portraet-Gate: `portraits` (36) ist die 38. Gate-Suite; Gate
 // 37 -> 38, nativeSum 2464 -> 2500. Die Suite lief vorher nur per npm-Skript
 // und war damit in keinem Lauf.
-export const REGISTRY_MIN = { gate: 38, deep: 112, nativeSum: 2500 }
+// 11.12.2026, registry:record: deep 112 -> 86 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 38, deep: 86, nativeSum: 2500 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -796,11 +797,3 @@ export function selectSuites({ deep = false, e2e = false } = {}) {
   return NATIVE_SUITES.filter((suite) => suite.key !== E2E_KEY || e2e)
 }
 
-// Eine Ableitung fuer die Tiefenmenge, zwei Leser: der Registry-Waechter in
-// `verify.mjs` und `registry_deep_actual` in `metrics/sync.mjs`. Zwei eigene
-// Formeln liefen auseinander (86 gegen 112) und verglichen dann Floor und Ist
-// in verschiedenen Einheiten. Rotation und Docker sind eigene Bloecke und
-// zaehlen hier nicht mit.
-export function deepSuiteCount() {
-  return selectSuites({ deep: true }).length
-}
