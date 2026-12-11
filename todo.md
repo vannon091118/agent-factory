@@ -76,6 +76,14 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   konkreten Elternjob bleibt `maker_id` leer; der Befund ist gespeichert, zählt
   aber in keiner Beziehung. Abnahme: optionales `agent`-Feld im Befund plus
   belegbarer Datei-Bezug, mit Test, der einen fremden Maker nicht belastet.
+- [ ] **Risikomaße sind gesetzt, nicht kalibriert.** `COST_CV_LAMBDA_K = 0.5`,
+  `CUSUM_MU0 = 0.75`, `CUSUM_K = 0.05`, `CUSUM_H = 0.5` und die drei
+  Erholungs-Episoden sind Setzungen. `qualityControl.level` wird angezeigt,
+  bestraft aber den Score nicht. Abnahme: echte Läufe je Provider, ein
+  gemessener `lambda_K` und CUSUM-Grenzen aus der Verteilung; danach ein
+  benannter Verbraucher für die Stufe (Drosselung oder Sperre), kein Alarm ins
+  Leere.
+
 - [ ] **Kompetenz ist nicht je Aufgabendomane gelernt.** `rankGuild` zählt
   Domänenproben als kleinen Bonus, die Kompetenz selbst ist ein Median über
   alle Läufe. Abnahme: getrennter Score je `task_domain` mit Mindeststichprobe

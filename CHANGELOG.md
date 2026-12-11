@@ -26,6 +26,52 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13p — 2026-12-11 — Risikomaße im Ranking, keine erfundene Kalibrierung
+
+**CVaR statt Composite-Median.** `rankGuild` liest für die Qualitätskomponente
+jetzt den unteren Tail der `quality_score`-Reihe (`alpha = 0.10`), nicht mehr
+den Median aus `composite_score`. Über `CVAR_MIN_SAMPLES = 36` gilt CVaR;
+darunter der benannte Fallback `mean_all` (Mittel über alle Episoden). Der
+Wilson-Wert bleibt sichtbar, wird aber nicht gewichtet. `risk` kommt jetzt in
+`projectIdentities` an; die Teamzeile zeigte vorher den leeren Fallback.
+
+Drei Baselines auf demselben Datensatz (A: 28 saubere, 12 schlechte Läufe;
+B: 40 gleichmäßige Läufe):
+
+| Basis | A | B | Rangfolge |
+|---|---:|---:|---|
+| Mittel alle Episoden | 0.683 | 0.720 | B vor A |
+| Mittel nur Erfolge | 0.950 | 0.720 | A vor B |
+| CVaR (Tail 10 %) | 0.060 | 0.720 | B vor A |
+
+Der scheinbare CVaR-Effekt der Vorlage kam aus dem Weglassen der Fehlschläge.
+Mit derselben Baseline liefern CVaR und Mittel dieselbe Rangfolge; der Score
+selbst bewegt sich (A 0.6492 gegen B 0.7504, Mittel-Baseline 0.7448 gegen
+0.7504).
+
+**Kostenrisiko.** `costScore` rechnet `K_mittel * (1 + lambda_K * CV)` aus den
+Tokens je Job. `COST_CV_LAMBDA_K = 0.5` ist eine Setzung. Bei gleichem Mittel
+(6000) und CV 0.8333 steigen die adjustierten Kosten auf 8499.9; die alte
+Formel ergab für stabil und spiky denselben Score 0.7404, die neue dreht die
+Rangfolge auf stabil 0.7404 vor spiky 0.7279. Unter zwei Messungen bleibt der
+alte `perJob`-Wert mit benanntem Grund.
+
+**CUSUM.** `factory/lib/analytics/cusum.mjs` führt `S_t = max(0, S_{t-1} +
+(mu0 - k - Q_t))` als reine Funktion. `mu0 = 0.75`, `k = 0.05`, `h = 0.5` und
+drei Erholungs-Episoden sind Setzungen. Die Stufe kommt aus
+`ESCALATION.qualityDrop` und steht als `qualityControl` an der Identität; sie
+bestraft den Score noch nicht. Testreihe: Alarm nach fünf schlechten Episoden,
+Deeskalation nach drei erholten, kein zweiter Alarm ohne neue Drift.
+
+**Atome und Gamma.** Die drei Felder `atom_id`, `position_x`, `format_flags`
+standen bereits je Atom in `context_atoms`; eine neue Tabelle wäre eine zweite
+Wahrheit. Ergänzt wurde die Prüfung: halbe Atome werden mit Grund verworfen,
+ein Gamma von `null` wird nicht mehr als `0` gebucht. `rankGuild` liest Gamma
+nicht; `GAMMA_RHO_MAX = 0.03` bleibt eine Setzung, die Kalibrierung offen.
+
+Vier neue Gate-Suiten: `rankingQualityRisk` (10), `rankingCostRisk` (11),
+`analyticsCusum` (10), `contextGammaGuard` (8).
+
 ## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
 
 **Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
@@ -182,81 +228,4 @@ Arbeit auf `fix/git-filter-tokens`).
 
 **Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
 keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.
-
-## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
-
-**Der Anlass**
-
-Eine Fremdpruefung behauptete, dieselbe Menge werde an mehreren Stellen von
-Hand gefuehrt. Geprueft, nicht geglaubt — und in drei von vier Punkten bestaetigt:
-
-- **Drei Pruefrollen-Listen.** `relation/base.mjs` fuehrte neun Rollen,
-  `review-independence.mjs` sechs, `contracts/output.json` vier. `reviewer` und
-  `auditor` standen nur in der zweiten Liste: keine Rollendatei, kein Sitz,
-  keine Identitaet. Dieselbe Rolle war je nach Leser Pruefer oder nicht.
-- **21 von 39 Rollen ohne Auftraggeber.** Der Baum hatte 18 erreichbare Rollen;
-  unerreichbar waren unter anderem alle fuenf Legacy-Charaktere, `main` und
-  `art-director` — Figuren mit Portraet und ohne Manager.
-- **MCP-Beschreibung falsch.** `factory_enqueue` sagte "sequenziell, ein
-  Worker". Der Daemon arbeitet mit `config.workers` (Default 3), gesenkt durch
-  freie Provider-Slots und CPU-Last (`capacityWorkers`).
-- **Der Pfad in der Behauptung war falsch:** `factory/lib/hierarchy.mjs` gibt es
-  nicht; die Tabelle steht in `factory/lib/domain/hierarchy.mjs`.
-
-**Was jetzt im Baum steht**
-
-- **Eine Quelle** (`factory/lib/role-truth.mjs`): neun Pruefrollen, jede mit
-  Rollendatei. `relation/base.mjs` und `review-independence.mjs` lesen daraus;
-  `contracts/output.json` fuehrt die Liste leer und nennt die Quelle. Damit
-  sagen `isReviewRole` (`model-router.mjs`, `orchestrator.mjs`) und die
-  Buchfuehrung (`relation.mjs`, `relation/evidence.mjs`) dasselbe.
-- **Jede Rolle hat einen Auftraggeber oder einen Grund.** 17 Rollen sind in den
-  Baum gehaengt (`main`, `art-director` an den Orchestrator; die fuenf
-  Legacy-Charaktere an den Abteilungsmanager; `basher`, `harden`, `distill`,
-  `harvest`, `kontext`, `reason`, `synthesize`, `file-picker`, `export-mapper`,
-  `function-mapper` an den Teamlead). `gate`, `preflight`, `post-commit` und
-  `publish` stehen mit Grund in `EXTERNAL_ROLES`: sie brauchen ein externes
-  Protokoll und wuerden im Baum `blocked` liefern. 39 = 35 erreichbar + 4 extern.
-- **Sitze ohne Manager entfernt** (`guild/cast.mjs`): `gate`, `preflight` und
-  `publish` haben keinen Gilden-Sitz mehr. 17 Sitze, 17 Charaktere.
-- **Phantom-Rolle entfernt** (`routing-policy.mjs`): `ROLE_CLASSES` fuehrte
-  `test` ohne Rollendatei; die Rolle heisst `test-agent`.
-- **Der Drift-Test** (`factory/test/catalog-drift.mjs`, Gate-Suite
-  `catalogDrift`, 11 Pruefungen) vergleicht Rollendateien, `HIERARCHY`,
-  `EXTERNAL_ROLES`, Pruefrollen, `contracts/output.json`, Charaktere, Sitze,
-  Cast-Tabelle, Rollenklassen und Spezialisierungen. Vier Pruefungen bauen
-  absichtlich eine Abweichung ein und verlangen, dass sie mit Ort und Rolle
-  benannt wird. Er hat sofort zwei eigene Funde gemacht: den Phantom-Schluessel
-  `test` in `ROLE_CLASSES` und die Cast-Zeile `runner` ohne Rollendatei.
-- **MCP** beschreibt den Default: bis zu `workers` Jobs gleichzeitig (Default 3).
-- **`.mailmap`**: alle Autoren-Schreibweisen zeigen auf
-  `VANNON091118 <vannon.fs1993@gmail.com>`. Vorher zaehlte `git shortlog -sne`
-  fuenf Identitaeten (294/194/4/2/2), jetzt eine (496). Keine Historie
-  umgeschrieben, kein Force-Push.
-
-**Zur Umgehung `factory_enqueue`**
-
-`factory_enqueue` und `POST /api/jobs` pruefen die Rolle gegen die Rollendateien
-(`listRoles`), nicht gegen `HIERARCHY`. Der Baum regelt die **Delegation**
-(`dispatch_job`), nicht den Einstieg. Die vier externen Rollen sind damit als
-Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht.
-
-**Geprueft**
-
-- `npm test` — Exit 0, `pass=831 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass`.
-- `npm run test:docs` — Exit 0.
-- `npm run test:deep` — Exit 0, `run=complete`, `GATE pass`, kein Skip;
-  `metrics.json` aus diesem Lauf adoptiert.
-- `catalog-drift.mjs` 11/11, davon vier absichtliche Abweichungen erkannt.
-- `hierarchy` 51/51, `guild` 36/36, `review-independence` 11/11,
-  `contract-gate` 48/48, `contract-plan` 36/36, `contract-schema` 11/11,
-  `routing-policy` 9 Pruefungen, `mcp-schemas` 16/16 unveraendert gruen.
-
-**Was ausdruecklich nicht passiert ist**
-
-- Keine Historie umgeschrieben, kein Force-Push, keine Suite abgeschaltet,
-  keine Schwelle gesenkt, kein Charakter geloescht, der in einem Ablauf
-  gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
-- Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
 

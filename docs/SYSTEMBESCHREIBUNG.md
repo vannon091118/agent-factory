@@ -586,8 +586,45 @@ Tail beim nächsten Lauf bewegt; stabil wird er ab n = 36 bei einer Schwelle von
 `CVAR_STABILITY_EPSILON = 0.01`. Die Tabelle mit dem erzeugenden Lauf steht in
 [`docs/audits/analytics/cvar-stichprobe.md`](audits/analytics/cvar-stichprobe.md).
 Die früheren 20 waren eine Setzung und für diese Mischung zu klein. Beide Werte
-stehen als `risk` in Rangliste und Snapshot; die gewichtete Summe in
-`guild/ranking.mjs` liest sie nicht und bleibt unverändert.
+stehen als `risk` in Rangliste und Snapshot.
+
+Die gewichtete Summe in `guild/ranking.mjs` liest die **Qualitätskomponente**:
+über `CVAR_MIN_SAMPLES = 36` den CVaR, darunter den benannten Fallback
+`mean_all` (Mittel über alle Episoden, nicht über die Erfolge). `qualityBasis`
+sagt, welche der beiden Rechnungen gilt; `risk.mean` bleibt daneben lesbar. Der
+Wilson-Wert wird angezeigt, aber nicht gewichtet. Das ist die Korrektur an der
+alten Beweisführung: ein Mittel nur über die Erfolge ist keine Vergleichsbasis,
+sondern eine Auswahl, die genau die Fehlschläge wegwirft, die das Risiko
+ausmachen.
+
+**Kostenrisiko** (`factory/lib/analytics/cost-risk.mjs`). Der Kostenscore liest
+nicht mehr nur `perJob` aus Gesamttokens geteilt durch Jobzahl, sondern die
+Tokens je Job aus `agent_work_telemetry`:
+
+```
+K_adj = K_mittel * (1 + lambda_K * CV)
+```
+
+`CV` ist die Streuung der Tokens je Job geteilt durch ihren Mittelwert,
+`lambda_K = 0.5` ist eine Setzung, kein Messwert. Unter zwei Messungen bleibt
+es beim alten `perJob`-Wert; `source = perJob` und `reason` nennen den Fallback.
+Ein stabiler Lauf und ein Lauf mit demselben Mittel, aber einem Ausreißer,
+sind damit nicht mehr gleich.
+
+**CUSUM** (`factory/lib/analytics/cusum.mjs`). Ein anhaltender Qualitätsabfall
+wird als Zustand geführt:
+
+```
+S_t = max(0, S_{t-1} + (mu0 - k - Q_t))
+```
+
+`mu0 = 0.75`, `k = 0.05`, `h = 0.5` und drei erholte Episoden für die
+Deeskalation sind Setzungen. Nach einem Alarm wird S auf 0 gesetzt; sonst würde
+ein langer schlechter Lauf jede Episode erneut alarmieren. Die Stufe kommt aus
+`ESCALATION.qualityDrop` und damit aus derselben Skala wie Contract- und
+Budgetmetriken (`ok` → `warn` → `escalate` → `fail`). Sie steht als
+`qualityControl` an der Identität und im Snapshot; sie bestraft den Score noch
+nicht.
 
 **Risiko in der Oberfläche.** Wo eine Persona mit Rang und Score steht (Teamliste
 im Gilden-Panel, `factory/web/TeamGrowth.jsx`), steht eine Zeile darunter:
@@ -599,7 +636,8 @@ behandelt und nicht als Messwert gerendert. Der Titel der Zeile nennt Tail-Nivea
 Mindestmenge und den vollen Grund.
 
 **Kosten bleiben Token, nicht Geld.** Es gibt keine Preistabelle und keinen
-Euro-Wert, weder in der Rangliste noch in der Doku.
+Euro-Wert, weder in der Rangliste noch in der Doku. Die Streuung wird in Tokens
+gerechnet, nicht in einer erfundenen Währung.
 
 **Kontextgüte Gamma** (`factory/lib/analytics/context-gamma.mjs`). Der
 Prompt-Bauer verortet je kritischem Abschnitt (Auftrag, Ziel, Abnahme) den
@@ -631,7 +669,11 @@ ein gemessener Wert wird von Hand eingetragen, mit Fallzahl im Kommentar.
 
 Ein Abschnitt, der nicht im Prompt steht, bekommt keine Wunschposition; er
 zählt als fehlend, und ohne einen gefundenen Abschnitt ist Gamma `null` mit
-Grund.
+Grund. `normalizeMeasuredAtoms` bucht nur Atome mit `atom_id`, endlicher
+`position_x` in 0..1 und `format_flags`-Objekt; halbe Atome werden mit Grund
+verworfen. Ein Gamma von `null` wird nicht als `0` gespeichert. **Gamma wird
+nicht gewichtet**: `GAMMA_RHO_MAX = 0.03` ist eine Setzung, und eine Strafe
+nach einer Setzung wäre keine Messung. Die Kalibrierung bleibt offen.
 
 ## Tests und Nachweise
 

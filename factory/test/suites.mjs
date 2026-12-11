@@ -135,9 +135,17 @@ export const EXPECTED = {
   // Abgestufte Qualitaet: Konstanten, Monotonie ueber 16 Reihen, Evidence-Art,
   // Nachweis zum Auftrag, echte Telemetrie-Zeile, kein Rewrite von Bestand.
   skillQuality: 22,
-  // CVaR und Wilson aus echten Zeilen, Mindeststichprobe, Rangfolge liest die
-  // Werte nicht in die gewichtete Summe.
+  // CVaR und Wilson aus echten Zeilen, Mindeststichprobe; das Ranking liest
+  // die Qualitaetskomponente, nicht den Wilson-Wert.
   analyticsRisk: 17,
+  // CVaR gegen zwei Baselines: Mittel alle Episoden, Mittel nur Erfolge, CVaR.
+  rankingQualityRisk: 10,
+  // Streuung je Versuch: gleiches Mittel, kippende Rangfolge, Fallback.
+  rankingCostRisk: 11,
+  // CUSUM: Alarm nach n, Deeskalation nach m, kein Lauf ohne Ende.
+  analyticsCusum: 10,
+  // Atome nur vollstaendig, Gamma null statt 0, Ranking ignoriert Gamma.
+  contextGammaGuard: 8,
   // Lauf-Wahrheit: pass/fail/skip/not_run, adoptierbar nur ohne Skip.
   runSummary: 13,
   // RPM-Fenster gegen injizierte Zeit: Freigabe, Wartezeit, Deckel, 20 Laeufe.
@@ -346,7 +354,7 @@ export const EXPECTED = {
 // 2438 gelassen — auf `main` meldet der Waechter damit 2460 gemessen gegen
 // 2438 erwartet. Hier steht die gemessene Summe: 2439 + 22 = 2461. Kein
 // Deckel, keine Senkung; die Zahl kommt aus dem Gate-Lauf nach dem Merge.
-export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2461 }
+export const REGISTRY_MIN = { gate: 41, deep: 86, nativeSum: 2500 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -479,6 +487,15 @@ export const NATIVE_SUITES = [
   { key: 'analyticsRisk', script: 'analytics-risk.mjs', expected: EXPECTED.analyticsRisk, timeoutMs: 60000, estMs: 200, gate: true },
   // Tail-Beweis: CVaR gegen Median, Wilson gegen rohe Quote, gemischter Tail.
   { key: 'analyticsTail', script: 'analytics-tail.mjs', expected: EXPECTED.analyticsTail, timeoutMs: 60000, estMs: 250, gate: true },
+  // Drei Baselines auf demselben Datensatz; CVaR und Mittel duerfen dieselbe
+  // Rangfolge ergeben, die Erfolgs-Baseline darf sie nicht heimlich drehen.
+  { key: 'rankingQualityRisk', script: 'ranking-quality-risk.mjs', expected: EXPECTED.rankingQualityRisk, timeoutMs: 60000, estMs: 200, gate: true },
+  // Kostenrisiko: gleiches Mittel, verschiedene Streuung, kippende Rangfolge.
+  { key: 'rankingCostRisk', script: 'ranking-cost-risk.mjs', expected: EXPECTED.rankingCostRisk, timeoutMs: 60000, estMs: 200, gate: true },
+  // CUSUM als reine Funktion, verdrahtet an ESCALATION.qualityDrop.
+  { key: 'analyticsCusum', script: 'analytics-cusum.mjs', expected: EXPECTED.analyticsCusum, timeoutMs: 60000, estMs: 200, gate: true },
+  // Atome: vollstaendig oder verworfen; Gamma bleibt aus der gewichteten Summe.
+  { key: 'contextGammaGuard', script: 'context-gamma-guard.mjs', expected: EXPECTED.contextGammaGuard, timeoutMs: 60000, estMs: 200, gate: true },
   // Kalibrierwerkzeug fuer rho_max: misst, verweigert unter der Fallzahl,
   // schreibt keine Overrides.
   { key: 'gammaCalibration', script: 'gamma-calibration.mjs', expected: EXPECTED.gammaCalibration, timeoutMs: 60000, estMs: 300, gate: true },
