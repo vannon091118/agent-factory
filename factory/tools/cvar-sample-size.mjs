@@ -18,22 +18,11 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { CVAR_SAMPLE_CASES, cvarSampleJob } from '../lib/analytics/cvar-sample.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 const DOC = 'docs/audits/analytics/cvar-stichprobe.md'
-const CASES = 40
-const BAD_EVERY = 4
-
-// Drei schlechte Sorten und zwei gute, damit der Tail nicht aus identischen
-// Werten besteht: ein konstanter Tail kann per Konstruktion nicht schwanken und
-// waere als Stabilitaetsbeweis wertlos.
-// Die drei Sorten liegen laut Signalformel auf verschiedenen Grundwerten:
-// gesperrt 0.20, Warnung 0.34 + Contract 0.08, fehlgeschlagen 0.06.
-const BAD_VARIANTS = [
-  { state: 'blocked', status: 'blocked', exit: 96, contract: '' },
-  { state: 'complete', status: 'complete_with_errors', exit: 0, contract: { role: 'editor', status: 'complete_with_errors' } },
-  { state: 'failed', status: 'failed', exit: 1, contract: '' },
-]
+const CASES = CVAR_SAMPLE_CASES
 
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'factory-cvar-'))
 process.env.FACTORY_DATA_DIR = TMP
@@ -51,30 +40,7 @@ try {
   run("INSERT INTO agents (id, role, owner, state, jobs, tokens, created_at) VALUES ('ag-cvar', 'editor', 'messwerkzeug', 'active', 0, 0, ?)", now)
   const scores = []
   for (let index = 1; index <= CASES; index += 1) {
-    const bad = index % BAD_EVERY === 0
-    const variant = BAD_VARIANTS[(index / BAD_EVERY - 1) % BAD_VARIANTS.length]
-    const thinGood = index % 7 === 0
-    const job = bad
-      ? {
-          id: `cvar-job-${index}`, agent_id: 'ag-cvar', role: 'editor', job_kind: 'work',
-          ...variant,
-          task: 'Synthetischer Sperrfall fuer die Tail-Messung.',
-          started_at: now, finished_at: now, created_at: now,
-          contract: JSON.stringify(variant.contract),
-        }
-      : {
-          id: `cvar-job-${index}`, agent_id: 'ag-cvar', role: 'editor', job_kind: 'work',
-          state: 'complete', status: 'complete', exit: 0,
-          task: 'Synthetischer Erfolgsfall fuer die Tail-Messung in factory/lib/analytics/risk.mjs.',
-          started_at: now, finished_at: now, created_at: now,
-          contract: JSON.stringify({
-            role: 'editor', status: 'complete', summary: 'Synthetischer Lauf.',
-            evidence: thinGood
-              ? ['factory/lib/analytics/risk.mjs:1']
-              : ['factory/lib/analytics/risk.mjs:1', 'npm run test', 'suite gruen', 'log sauber'],
-          }),
-        }
-    const booked = recordAgentWorkTelemetry(job, { agentId: 'ag-cvar' })
+    const booked = recordAgentWorkTelemetry(cvarSampleJob(index, now), { agentId: 'ag-cvar' })
     scores.push(Number(booked.quality_score))
   }
   const stability = cvarStability(scores)
@@ -122,8 +88,8 @@ try {
     '"Stabil ab 36" war deshalb die Voraussetzung der Messung und nicht ihr',
     'Ergebnis; der Commit hat den Wert nicht belegt, sondern wiederholt. Die',
     `Messung laeuft jetzt mit einem eigenen Mindest-n (hier ${stability.minSamples}) und meldet`,
-    '`stableFrom` als Ergebnis. `CVAR_MIN_SAMPLES` bleibt die Empfehlung fuer die',
-    'Verwendung der Zahl.',
+    '`stableFrom` als Ergebnis. `CVAR_MIN_SAMPLES` ist die Mindeststichprobe der',
+    'Anzeige, nicht die Bedingung der Messung.',
     '',
     '## Tabelle',
     '',
@@ -144,19 +110,19 @@ try {
       ? [
           `Die Reihe wird erst am Rand der Stichprobe stabil (${stable} von ${CASES}); mehr`,
           'Zeilen koennten sie weiter verschieben. Die Zahl ist eine Messung mit',
-          'Datum und keine Wahrheit. `CVAR_MIN_SAMPLES` ist die Empfehlung fuer die',
-          'Verwendung, nicht die Bedingung der Messung.',
+          'Datum und keine Wahrheit. `CVAR_MIN_SAMPLES` ist die Mindeststichprobe der',
+          'Anzeige, nicht die Bedingung der Messung.',
         ].join('\n')
       : stable > CVAR_MIN_SAMPLES
       ? [
           `Ab n=${stable} bleibt jede weitere Aenderung unter ${CVAR_STABILITY_EPSILON}. Die`,
-          `Empfehlung \`CVAR_MIN_SAMPLES = ${CVAR_MIN_SAMPLES}\` liegt **darunter** und ist fuer diese`,
+          `Schwelle \`CVAR_MIN_SAMPLES = ${CVAR_MIN_SAMPLES}\` liegt **darunter** und ist fuer diese`,
           `Mischung zu klein; der Wert steht hier als offener Punkt, nicht als`,
           'stiller Deckel.',
         ].join('\n')
       : [
           `Ab n=${stable} bleibt jede weitere Aenderung unter ${CVAR_STABILITY_EPSILON}. Die`,
-          `Empfehlung \`CVAR_MIN_SAMPLES = ${CVAR_MIN_SAMPLES}\` liegt ${stable === CVAR_MIN_SAMPLES ? 'genau darauf' : 'darueber'}`,
+          `Schwelle \`CVAR_MIN_SAMPLES = ${CVAR_MIN_SAMPLES}\` liegt ${stable === CVAR_MIN_SAMPLES ? 'genau darauf' : 'darueber'}`,
           `und ist fuer diese Mischung ${stable === CVAR_MIN_SAMPLES ? 'damit belegt' : 'konservativ, aber gedeckt'}.`,
         ].join('\n'),
     '',
