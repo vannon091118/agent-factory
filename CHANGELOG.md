@@ -26,6 +26,50 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13r — 2026-12-11 — Schlagworte treffen Wörter, CVaR misst ohne Voraussetzung
+
+**Zweig `fix/schlagwort-und-cvar`** (PR gegen `main`), abgezweigt von
+`fix/fokus-schwelle` @ `e891a57` (PR #125); Stapel auf #124 und #125, kein
+Rebase, kein Force-Push. Repariert sind drei bestätigte Fehler, kein Umbau.
+
+- **Schlagwortsuche trifft Wörter, keine Buchstabenfolgen.** `classify.mjs`,
+  `match.mjs` und `selectSkillSpec` nutzten `haystack.includes(w)`. Damit traf
+  „Ergebnisse“ das Kürzel `sse`, „Projekt“ traf `pr`, „digitale“ traf `git`,
+  „Prozessen“ traf `sse` — fast jeder deutsche Satz mit Projekt, Problem,
+  Prozess oder Prüfung landete in `release` oder `backend`. Neuer Helfer
+  `matchesKeyword` in `skills/shared.mjs`: kurze Kürzel (`pr`, `sse`, `ui`,
+  `db`, `api`, `jsx`, `svg`, `css`) treffen nur als eigenes Wort oder in
+  Großschreibung; ab vier Zeichen ist ein Wortanfang erlaubt (`prüf` trifft
+  „Prüfung“), mitten im Wort trifft nichts.
+- **Der `progression`-Fixture war ein Opfer des Fehlers.** `job-ed-warn` hieß
+  `Pruefe` und bekam seinen zweiten Skill nur, weil `pr` in `Pruefe` steckte.
+  Der Auftrag heißt jetzt `Prüfe die Abnahme`; der Editor bekommt weiter zwei
+  Skills, aber aus `prüf` und `abnahme`.
+- **CVaR-Stabilität misst unabhängig von der Schwelle.** `cvarStability` reichte
+  `CVAR_MIN_SAMPLES` an `cvarLowerTail` durch; unter 36 gab es nie einen Wert,
+  „stabil ab 36“ war damit die Voraussetzung der Messung. Jetzt eigener
+  Mindestwert `CVAR_STABILITY_MIN_SAMPLES = 1`, `stableFrom` ist Ergebnis. Der
+  neue Lauf misst stabil ab n = 37, nicht ab 36. 36 bleibt als Empfehlung
+  stehen und liegt damit einen Lauf unter der Messung.
+- **Wilson-Beschriftung richtiggestellt.** 1,96 ist 97,5 % einseitig, nicht
+  95 % (das wären 1,645). Der konservative Wert bleibt; Kommentar und
+  Systembeschreibung nennen die richtige Schranke.
+- **Tests:** `skills` 39 → 44 PASS-Zeilen (vier Sätze aus dem Befund ohne
+  backend/release, drei echte Treffer, Wortgrenze, Wortanfang bei Stammform),
+  `analytics-risk` 17 → 21 (`stableFrom = 12`, `null` bei Schwankung, CVaR
+  unter 36 mit eigenem Mindest-n), `analytics-tail` prüft die unabhängige
+  Messung statt der alten Zirkularität. `npm run registry:record`: nativeSum
+  2505 → 2514.
+- **Docs:** `docs/audits/analytics/cvar-stichprobe.md` neu erzeugt, mit dem
+  Satz zur zirkulären Altmessung und n = 37;
+  `docs/SYSTEMBESCHREIBUNG.md` beschreibt die unabhängige Messung und die
+  Wilson-Schranke; `docs/ROADMAP.md` trägt `0.0.13r`.
+
+**Belege:** `npm test` → `GATE pass`, 899/899, Exit 0. `npm run test:docs`
+Exit 0. `npm run test:deep`: 2405/2405 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
+`run=incomplete` und Exit 1 aus diesem Grund — die vier Skips sind Umgebung,
+kein Prüfergebnis.
+
 ## 0.0.13q — 2026-12-11 — Fokus-Schwelle hört auf, sich selbst zu bestätigen
 
 **Zweig `fix/fokus-schwelle`** (PR gegen `main`), abgezweigt von
@@ -212,62 +256,3 @@ Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
 Gate 37 Suiten, 852/852, `GATE pass`; `test:deep` 2366/2366, `run=complete`.
 `factory/lib/hooks.mjs` und `factory-tool.mjs` bleiben unberuehrt (fremde
 Arbeit auf `fix/git-filter-tokens`).
-
-## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
-
-**Drei Behauptungen, drei Belege**
-
-- **`purpose` war im Vertrag Pflicht und im Pruefer unbekannt.**
-  `contracts/output.json` fuehrt `plan.step.purpose`; `planProblem` prueft
-  `id`, `title`, `depends_on`, `expected_result`, `acceptance`. Ein
-  Plan-Schritt ohne Zweck bestand jede Abnahme. Jetzt liest der Pruefer die
-  Feldliste aus dem Katalog: `planStepFields()`. Ein neues Feld im Vertrag ist
-  damit sofort Pflicht — belegt mit einem erfundenen Feld `rollback`.
-- **Der Test rief echt nach draussen.** `refreshCapabilityMetadata` nimmt den
-  Transport als Parameter (`fetchImpl`), die Route gab ihn aber nicht her und
-  der Fehler kam als nacktes 500 `fetch failed` an. Reproduziert: ALT
-  `message="fetch failed"`, `code` leer; NEU `code=capabilities.unreachable`,
-  `message="NVIDIA NIM: /models nicht erreichbar (ENETUNREACH)"`. Die Route
-  uebersetzt: 502 fuer `capabilities.unreachable` und `provider_error`, 409
-  `no_key`, 404 `not_found`, 400 `bad_request`. Unbekannte Fehler bleiben 500.
-  In `session-api` haengen 36 Pruefungen an diesem Aufruf (`post()` brach ab).
-- **`runner` stand nur in Listen.** Die Cast-Tabelle war gestrichen, in der UI
-  war `runner` aber Reserveplatz, Portraet und Rueckfall. Jetzt ist `runner`
-  eine Rolle: `factory/roles/runner.txt`, Manager `team-lead`, Gilden-Sitz,
-  Identitaet `Fenn`, Zeile in `identities.csv` und `CAST.md`.
-
-**Weitere Vertragsluecken, gleicher Weg**
-
-- `findingFields` war Vokabular, niemand prueft es. Neu: `findingRequired:
-  ["problem"]` im Katalog, geprueft in `validateContract` (`findings[i].problem
-  fehlt`).
-- `required` wird generisch gelesen: ein neues Pflichtfeld im Katalog ist
-  sofort Pflicht, statt bis zum naechsten Handgriff Dekoration zu sein.
-- `planStages` und `stagePlan[].id` sind zwei Listen derselben Stufen; die
-  Suite vergleicht beide.
-- Die Zeilenzahlen in `prompt-plan.mjs` und `identities.mjs` fuehrten 39 bzw.
-  17 als Zahl. Jetzt: 40 Rollen (neuer Rollentext) und `DEFAULT_IDENTITIES.length`
-  statt einer Kopie.
-
-**Neue Gate-Suiten**
-
-- `contract-fields` (11): `purpose` fehlt/leer/gesetzt, jedes Katalogfeld
-  geprueft, neues Feld geprueft, Befund ohne Problem, zwei Stufenlisten.
-- `external-roles` (9): alle vier externen Rollen haben Dateien und keinen
-  Manager, `dispatch_job` weist sie ab, `factory_enqueue` (MCP) und
-  `POST /api/jobs` nehmen sie oben an, eine Rolle ohne Datei wird mit 400
-  `feld: role` abgewiesen. Gate 35 -> 37, nativeSum 2415 -> 2435.
-
-**Geprueft**
-
-- `npm test`: Exit 0, `pass=851 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass`.
-- `npm run test:docs`: Exit 0. `npm run test:deep`: Exit 0, `run=complete`,
-  `GATE pass`, kein Skip; `metrics.json` aus diesem Lauf adoptiert.
-- Zur Entscheidung Sonde: **keine**. Der Stub-Transport deckt den Store
-  (`capabilities.mjs`, ENETUNREACH), der geschlossene Port deckt die Route
-  (`session-api`, `lmstudio` -> 502 `capabilities.unreachable`).
-
-**Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
-keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.
-

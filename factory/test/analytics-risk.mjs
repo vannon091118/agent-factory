@@ -24,7 +24,9 @@ const {
   CVAR_ALPHA,
   CVAR_MIN_SAMPLES,
   WILSON_Z,
+  CVAR_STABILITY_MIN_SAMPLES,
   cvarLowerTail,
+  cvarStability,
   wilsonLower,
   riskFromScores,
   agentRisk,
@@ -57,6 +59,25 @@ try {
   const dirty = cvarLowerTail([...mixed, null, 'x', Number.NaN])
   ok('risk.cvar_ignores_noise', dirty.value === expectedCvar && dirty.n === mixed.length, `n=${dirty.n}`)
   ok('risk.cvar_empty', cvarLowerTail([]).value === null && cvarLowerTail([]).reason === 'n=0 < 36')
+
+  // --- 1b. Stabilitaet wird ohne die Schwelle gemessen --------------------
+  // Zehn fallende Werte, dann der zweite kleine Wert, danach nur grosse: die
+  // Aenderung in n=11 betraegt 0.025, ab n=12 steht der Tail still.
+  const settle = [...Array.from({ length: 10 }, (_, i) => 0.90 - 0.05 * i), 0.40, ...Array(9).fill(0.99)]
+  const settleStability = cvarStability(settle)
+  ok('risk.stability_measures_independently',
+    settleStability.minSamples === CVAR_STABILITY_MIN_SAMPLES &&
+    settleStability.minSamples < CVAR_MIN_SAMPLES &&
+    settleStability.measured.length === settle.length,
+    `min=${settleStability.minSamples}, gemessen=${settleStability.measured.length}/${settle.length}`)
+  ok('risk.stability_reports_12', settleStability.stableFrom === 12, `stabil ab ${settleStability.stableFrom}`)
+  const swinging = Array.from({ length: 20 }, (_, i) => 1.00 - 0.03 * i)
+  ok('risk.stability_null_when_swinging', cvarStability(swinging).stableFrom === null,
+    `stabil ab ${cvarStability(swinging).stableFrom}`)
+  const twelve = cvarLowerTail(mixed.slice(0, 12), { minSamples: 12 })
+  ok('risk.cvar_below_min_with_own_minimum',
+    twelve.value !== null && twelve.n === 12 && cvarLowerTail(mixed.slice(0, 12)).value === null,
+    `minSamples=12 -> ${twelve.value}, Standard -> null`)
 
   // --- 2. Wilson ---------------------------------------------------------
   const solid = wilsonLower(10, 0)

@@ -33,6 +33,7 @@ const { recordAgentWorkTelemetry } = await import('../lib/skill-telemetry.mjs')
 const {
   CVAR_MIN_SAMPLES,
   CVAR_STABILITY_EPSILON,
+  CVAR_STABILITY_MIN_SAMPLES,
   cvarLowerTail,
   wilsonLower,
   cvarStability,
@@ -98,9 +99,15 @@ try {
     'keine Zeile ohne Signale')
 
   const stability = cvarStability(scores)
-  ok('tail.stability_rows', stability.rows.length === CASES && stability.measured[0]?.n === CVAR_MIN_SAMPLES,
+  ok('tail.stability_rows', stability.rows.length === CASES && stability.measured[0]?.n === CVAR_STABILITY_MIN_SAMPLES,
     `${stability.rows.length} Zeilen, erster Wert bei n=${stability.measured[0]?.n}`)
-  ok('tail.stability_null_before_min', stability.rows.slice(0, CVAR_MIN_SAMPLES - 1).every((row) => row.cvar === null && /n=/.test(row.reason || '')))
+  // Die Messung darf nicht erst ab der Empfehlung anfangen, sonst bestaetigt
+  // sie nur sich selbst. Ab dem eigenen Mindest-n hat jede Zeile einen Wert.
+  ok('tail.stability_independent_of_recommendation',
+    stability.minSamples === CVAR_STABILITY_MIN_SAMPLES &&
+    stability.minSamples < CVAR_MIN_SAMPLES &&
+    stability.rows.every((row) => row.cvar !== null),
+    `min=${stability.minSamples}, Empfehlung=${CVAR_MIN_SAMPLES}`)
   ok('tail.stability_epsilon_named', CVAR_STABILITY_EPSILON > 0 && CVAR_STABILITY_EPSILON <= 0.05, `epsilon=${CVAR_STABILITY_EPSILON}`)
   ok('tail.stability_property',
     stability.stableFrom === null || (Number.isInteger(stability.stableFrom) && stability.measured

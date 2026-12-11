@@ -95,7 +95,7 @@ run(`INSERT INTO jobs (id, role, task, context, agent_id, parent_id, state, stat
 
 run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, contract, usage, created_at, finished_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-  'job-ed-warn', 'editor', 'Pruefe', '{}', 'ag-ed-1', 'complete', 'complete_with_errors', 0, '{"ok":true}',
+  'job-ed-warn', 'editor', 'Prüfe die Abnahme', '{}', 'ag-ed-1', 'complete', 'complete_with_errors', 0, '{"ok":true}',
   JSON.stringify({ prompt_tokens: 200, completion_tokens: 50 }), now, '2026-12-06T15:03:00.000Z')
 
 run(`INSERT INTO jobs (id, role, task, context, agent_id, state, status, exit, contract, usage, created_at, finished_at)

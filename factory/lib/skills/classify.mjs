@@ -3,7 +3,7 @@
 import { ROLE_AFFINITIES, DOMAIN_KEYWORDS, SKILL_CATALOG, DOMAIN_META } from './catalog.mjs'
 import { detectWorkSpecialization } from './specializations.mjs'
 import { sanitizeSkillTrigger } from './sanitize.mjs'
-import { safeParse } from './shared.mjs'
+import { matchesKeyword, safeParse } from './shared.mjs'
 export function roleAffinity(role) {
   const key = String(role || '').toLowerCase()
   return ROLE_AFFINITIES[key] || { preferred: ['planning', 'debugging', 'testing'], defaultDomain: 'planning', bonusMult: 1.25 }
@@ -46,14 +46,14 @@ export function classifyWorkDomain({ task = '', context = '', contract = null, r
   const contractText = contract && typeof contract === 'object'
     ? [contract.summary, ...(Array.isArray(contract.evidence) ? contract.evidence : [])].filter(Boolean).join(' ')
     : ''
-  const haystack = `${task} ${context} ${contractText}`.toLowerCase()
+  const text = `${task} ${context} ${contractText}`
 
   let bestDomain = null
   let bestScore = 0
   for (const [domain, words] of Object.entries(DOMAIN_KEYWORDS)) {
     let score = 0
     for (const w of words) {
-      if (haystack.includes(w)) score += 1
+      if (matchesKeyword(text, w)) score += 1
     }
     if (score > bestScore) {
       bestScore = score
@@ -66,7 +66,8 @@ export function classifyWorkDomain({ task = '', context = '', contract = null, r
 }
 
 export function selectSkillSpec(domain, { task = '', context = '', contract = null, role = '' } = {}) {
-  const haystack = `${task} ${context} ${contract?.summary || ''}`.toLowerCase()
+  const text = `${task} ${context} ${contract?.summary || ''}`
+  const haystack = text.toLowerCase()
   const specialization = detectWorkSpecialization({ role, task, context, contract })
   if (specialization?.coreSkills?.length) {
     let specialized = null
@@ -74,7 +75,7 @@ export function selectSkillSpec(domain, { task = '', context = '', contract = nu
     for (const item of specialization.coreSkills) {
       let score = item.domain === domain ? 2 : 0
       for (const keyword of item.keywords || []) {
-        if (haystack.includes(keyword)) score += 1
+        if (matchesKeyword(text, keyword)) score += 1
       }
       if (score > specializedScore) {
         specializedScore = score
@@ -91,7 +92,7 @@ export function selectSkillSpec(domain, { task = '', context = '', contract = nu
   for (const item of list) {
     let score = 0
     for (const kw of item.keywords) {
-      if (haystack.includes(kw)) score += 1
+      if (matchesKeyword(text, kw)) score += 1
     }
     if (score > bestScore) {
       bestScore = score

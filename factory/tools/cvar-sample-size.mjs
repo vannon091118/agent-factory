@@ -6,6 +6,12 @@
 // Provider-Keys sind das synthetische Laeufe durch den echten Pfad; der Bericht
 // nennt das ausdruecklich, damit niemand sie fuer Betriebsmessungen haelt.
 //
+// Die Messung reicht NICHT `CVAR_MIN_SAMPLES` an `cvarLowerTail` durch. Wer die
+// Reihe erst ab der Zahl anfangen laesst, die sie belegen soll, misst nur die
+// eigene Voraussetzung: unter der Schwelle gibt es `null`, also ist "stabil ab
+// der Schwelle" zwangslaeufig. `cvarStability` rechnet deshalb mit einem
+// eigenen Mindest-n und meldet `stableFrom` als Ergebnis.
+//
 // Aufruf: node factory/tools/cvar-sample-size.mjs [--write]
 // Writes: docs/audits/analytics/cvar-stichprobe.md (mit --write)
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
@@ -105,9 +111,19 @@ try {
     '',
     `- median: ${median.toFixed(4)}`,
     `- CVaR (Tail ${Math.round(overall.alpha * 100)} %, ${overall.tail} Zeilen): ${overall.value}`,
-    `- Messungen mit Wert: ${withValue.length} von ${CASES}; davor \`null\` wegen Mindeststichprobe ${CVAR_MIN_SAMPLES}`,
+    `- Messungen mit Wert: ${withValue.length} von ${CASES}; gemessen ab n=${stability.minSamples} (eigener Mindestwert, nicht \`CVAR_MIN_SAMPLES\`)`,
     `- letzte Aenderung bei n=${last?.n}: ${last?.delta === null ? '—' : last.delta}`,
     `- stabil ab n: ${stable === null ? '**nicht erreicht** (jede weitere Zeile bewegt den Tail noch)' : stable}`,
+    '',
+    '## Nachtrag: die alte Messung war zirkulaer',
+    '',
+    'Der fruehere Lauf reichte `CVAR_MIN_SAMPLES = 36` an `cvarLowerTail` durch.',
+    'Unter 36 gab es damit nie einen Wert, und die Reihe begann erst bei n=36.',
+    '"Stabil ab 36" war deshalb die Voraussetzung der Messung und nicht ihr',
+    'Ergebnis; der Commit hat den Wert nicht belegt, sondern wiederholt. Die',
+    `Messung laeuft jetzt mit einem eigenen Mindest-n (hier ${stability.minSamples}) und meldet`,
+    '`stableFrom` als Ergebnis. `CVAR_MIN_SAMPLES` bleibt die Empfehlung fuer die',
+    'Verwendung der Zahl.',
     '',
     '## Tabelle',
     '',
@@ -117,26 +133,31 @@ try {
     '',
     '## Was daraus fuer die Mindeststichprobe folgt',
     '',
-    stable !== null && stable >= CASES
+    stable === null
       ? [
-          `Die Schwelle liegt am Rand der Stichprobe (${stable} von ${CASES}). Mehr Zeilen`,
-          'koennten sie weiter verschieben; die Zahl ist eine Messung mit Datum und',
-          'keine Wahrheit. Sie steht als `CVAR_MIN_SAMPLES` in `analytics/risk.mjs`,',
-          'und nur diese Konstante folgt dem Werkzeug — die Formel bleibt unberuehrt.',
+          `Bei dieser Mischung bleibt die Reihe bis n=${CASES} in Bewegung; ein stabiles n`,
+          'ist nicht belegt. Damit ist auch `CVAR_MIN_SAMPLES` nicht als Messung',
+          'belegt, sondern eine Setzung. Wer die Zahl belegen will, braucht einen',
+          'Lauf mit echten Modell-Ergebnissen (siehe `todo.md`).',
         ].join('\n')
-      : stable === null
+      : stable >= CASES
       ? [
-          `Ein einzelner gesperrter Lauf unter vier verschiebt den Tail weiter um`,
-          `mehr als ${CVAR_STABILITY_EPSILON}. Bei dieser Mischung ist kein n unter ${CASES} stabil;`,
-          'die Zahl schwankt also auch oberhalb der Mindeststichprobe mit jeder',
-          'weiteren Zeile. **Die Mindeststichprobe 20 bleibt deshalb eine Setzung**',
-          'und ist hier nicht als gemessen belegt. Wer sie erhoehen will, braucht',
-          'einen Lauf mit echten Modell-Ergebnissen (siehe `todo.md`).',
+          `Die Reihe wird erst am Rand der Stichprobe stabil (${stable} von ${CASES}); mehr`,
+          'Zeilen koennten sie weiter verschieben. Die Zahl ist eine Messung mit',
+          'Datum und keine Wahrheit. `CVAR_MIN_SAMPLES` ist die Empfehlung fuer die',
+          'Verwendung, nicht die Bedingung der Messung.',
+        ].join('\n')
+      : stable > CVAR_MIN_SAMPLES
+      ? [
+          `Ab n=${stable} bleibt jede weitere Aenderung unter ${CVAR_STABILITY_EPSILON}. Die`,
+          `Empfehlung \`CVAR_MIN_SAMPLES = ${CVAR_MIN_SAMPLES}\` liegt **darunter** und ist fuer diese`,
+          `Mischung zu klein; der Wert steht hier als offener Punkt, nicht als`,
+          'stiller Deckel.',
         ].join('\n')
       : [
           `Ab n=${stable} bleibt jede weitere Aenderung unter ${CVAR_STABILITY_EPSILON}. Die`,
-          `Mindeststichprobe ${CVAR_MIN_SAMPLES} liegt ${stable <= CVAR_MIN_SAMPLES ? 'damit auf der sicheren Seite' : '**darunter**'}`,
-          `und ist für diese Mischung ${stable <= CVAR_MIN_SAMPLES ? 'ausreichend' : 'zu klein'}.`,
+          `Empfehlung \`CVAR_MIN_SAMPLES = ${CVAR_MIN_SAMPLES}\` liegt ${stable === CVAR_MIN_SAMPLES ? 'genau darauf' : 'darueber'}`,
+          `und ist fuer diese Mischung ${stable === CVAR_MIN_SAMPLES ? 'damit belegt' : 'konservativ, aber gedeckt'}.`,
         ].join('\n'),
     '',
   ]

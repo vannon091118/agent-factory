@@ -135,13 +135,19 @@ export const EXPECTED = {
   // 401/403 sind Key-Ablehnungen mit Providertext, 429 bleibt Limitpfad,
   // Key-Rotation und Folgeroute muessen weiter funktionieren.
   llmAuth: 18,
-  skills: 39,
+  // 39 + 5: Schlagwortsuche trifft ein Wort, keine Buchstabenfolge (vier
+  // deutsche Saetze ohne backend/release, zwei echte Treffer, Wortanfang bei
+  // Stammform, Wortgrenze und Grossschreibung des Kuerzels). 44 gezaehlte
+  // `^PASS `-Zeilen im Lauf (43 Pruefungen plus Fusszeile).
+  skills: 44,
   // Abgestufte Qualitaet: Konstanten, Monotonie ueber 16 Reihen, Evidence-Art,
   // Nachweis zum Auftrag, echte Telemetrie-Zeile, kein Rewrite von Bestand.
   skillQuality: 22,
   // CVaR und Wilson aus echten Zeilen, Mindeststichprobe, Rangfolge liest die
   // Werte nicht in die gewichtete Summe.
-  analyticsRisk: 17,
+  // 17 + 4: Stabilitaet wird ohne die Schwelle gemessen (eigener Mindestwert,
+  // `stableFrom = 12`, `null` bei Schwankung, CVaR unter 36 mit eigenem n).
+  analyticsRisk: 21,
   // Lauf-Wahrheit: pass/fail/skip/not_run, adoptierbar nur ohne Skip.
   runSummary: 13,
   // RPM-Fenster gegen injizierte Zeit: Freigabe, Wartezeit, Deckel, 20 Laeufe.
@@ -366,7 +372,9 @@ export const EXPECTED = {
 // und war damit in keinem Lauf.
 // 11.12.2026, registry:record: deep 112 -> 86 (gemessen, nicht geschaetzt).
 // 11.12.2026, registry:record: nativeSum 2500 -> 2505 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 38, deep: 86, nativeSum: 2505 }
+// 11.12.2026, registry:record: nativeSum 2505 -> 2513 (gemessen, nicht geschaetzt).
+// 11.12.2026, registry:record: nativeSum 2513 -> 2514 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 38, deep: 86, nativeSum: 2514 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
