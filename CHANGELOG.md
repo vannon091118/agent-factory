@@ -70,7 +70,7 @@ ein Gamma von `null` wird nicht mehr als `0` gebucht. `rankGuild` liest Gamma
 nicht; `GAMMA_RHO_MAX = 0.03` bleibt eine Setzung, die Kalibrierung offen.
 
 Vier neue Gate-Suiten: `rankingQualityRisk` (10), `rankingCostRisk` (11),
-`analyticsCusum` (10), `contextGammaGuard` (8).
+`analyticsCusum` (11), `contextGammaGuard` (8).
 
 ## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
 
