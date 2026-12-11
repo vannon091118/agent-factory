@@ -35,19 +35,21 @@ von Hand.
   `catch (e) {}` und verlangt in derselben Zeile oder der Zeile darüber einen
   Kommentar mit Grund. Rot nennt Datei und Zeile. Suite `catchHygiene`,
   `EXPECTED` 2, Gate 39 → 40.
-- **Triage.** 89 Fundstellen im Produktivcode, 117 in `factory/test/`, 9 hatten
-  schon einen Grund. Produktiv: Aufräumen (Rollback, `close`, `kill`, `unlink`),
-  tolerierte Bestands-/Sondenfehler (JSON, URL, optionale Verzeichnisse) mit
-  benanntem Grund; 0 geloggt; 2 als `// GEPRUEFT:` markiert und offen gemeldet
-  (`factory/ui/store.js:145` Abonnent, `factory/lib/orchestrator/pool.mjs:170`
-  Scoring-Probe). Testcode: `// Testaufbau: Fehler absichtlich ignoriert`.
-- **  Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
+- **Triage.** 87 Produktivstellen, 125 in `factory/test/`, 3 im
+  Doku-Experimentcode; 1 Produktiv- und 8 Teststellen hatten schon einen Grund.
+  Produktiv: Aufräumen (Rollback, `close`, `kill`, `unlink`), tolerierte
+  Bestands-/Sondenfehler (JSON, URL, optionale Verzeichnisse) mit benanntem
+  Grund; 0 geloggt; 3 als `// GEPRUEFT:` markiert und offen gemeldet
+  (`ui/store.js:145` Abonnent, `orchestrator/pool.mjs:170` Scoring-Probe,
+  `ui/events-client.js:250` Event-JSON). Testcode: `// Testaufbau: Fehler
+  absichtlich ignoriert`.
+- **Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
   `throw`, kein neuer Logger, keine neue Abhängigkeit.
 - **CVaR-Entscheidung sichtbar gemacht.** `analytics/risk.mjs` nennt beide
   Zahlen (Code 36 als Empfehlung, Lauf vom 11.12.2026: stabil ab 37,
   `docs/audits/analytics/cvar-stichprobe.md`), `todo.md` führt die offene
   Entscheidung. Kein Code geändert.
-**Belege:** `npm test` → `GATE pass`, 909/909, Exit 0. `npm run test:docs`
+**Belege:** `npm test` → `GATE pass`, 909 von 909, Exit 0. `npm run test:docs`
 Exit 0. `npm run test:deep`: 2415/2415 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
 `run=incomplete`, Exit 1. `registry:record`: gate 40 · deep 86 · nativeSum 2524.
 
