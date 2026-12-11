@@ -19,7 +19,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 184 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
+| `factory/server.mjs` | 213 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
 | `factory/mcp.mjs` | 415 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -417,30 +417,30 @@ importieren — sonst entstünde ein Zyklus:
 | `configureManager` | `lib/orchestrator/manager.mjs` (erster von 25 Exporten) | `lib/orchestrator.mjs:88` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:91` |
 | `configureApi` | `lib/orchestrator/api.mjs:27` | `lib/orchestrator.mjs:92` |
-| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1708` |
+| `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator.mjs:1717` |
 
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der verbleibende Monolith: `orchestrator.mjs`
 
-1739 Zeilen, aufgeteilt in 6 Blöcke:
+1748 Zeilen, aufgeteilt in 6 Blöcke:
 
 | Block | Zeilen | Umfang |
 |---|---|---|
 | `init()` | 95–212 | Bootstrap: Vertrag, Rollen, Wiederaufnahme |
 | `heartbeat()` | 217–242 | Manager-Heartbeat, Missions-/Release-Advance, Reconciler |
-| `runJob()` | 267–1335 | 1069 Zeilen Job-Lebenszyklus |
-| `pump()` | 1529–1717 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
-| `status()` | 1722–1724 | Wrapper auf `statusFor(state)` |
-| `shutdown()` | 1726–1739 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
+| `runJob()` | 267–1344 | 1078 Zeilen Job-Lebenszyklus |
+| `pump()` | 1538–1726 | Worker-Pool, Scheduler-Regeln und Workspace-Locks |
+| `status()` | 1731–1733 | Wrapper auf `statusFor(state)` |
+| `shutdown()` | 1735–1748 | Prozessteardown: wartet auf laufende Jobs, Trace, `flushRouting`, `closeDb` |
 
 **Warum `runJob` nicht geschnitten ist** (belegt, keine Meinung): der Block
 teilt den Modulzustand `state.contractSchema` / `state.roleModes` /
 `state.dynamicRoles` (`orchestrator.mjs:54–58`, gesetzt `:99/:101/:102`, gelesen
 `:106/:281/:302`) und ruft Modul-Helfer direkt (`trace`, `chooseRoute`,
 `releaseRoute`, `fitPromptText`, `recordJobOutcome`, `markManagerIdle`,
-`consumeInbox` u. a.), darunter **46 `await trace(…)`** innerhalb von 267–1335. Eine Extraktion bräuchte ein Kontextobjekt mit >15
+`consumeInbox` u. a.), darunter **46 `await trace(…)`** innerhalb von 267–1344. Eine Extraktion bräuchte ein Kontextobjekt mit >15
 Feldern **und** würde die Reihenfolge dieser Aufrufe anfassen. Das ist ein
 Umbau mit eigener Baseline, kein Refactor.
 

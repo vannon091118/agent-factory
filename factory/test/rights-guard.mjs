@@ -173,12 +173,33 @@ check(
   roleFirst.reason || '',
 )
 
+// Das Missionsrecht ist die Schreibfreigabe fuer den gedeckten Pfad: es wurde
+// vor dem Lauf mit Pfad entschieden, ohne Modell. Der Umweg ueber einen Manager
+// war im echten Lauf der Flaschenhals (Teamlead rief `factory_tool`, der Editor
+// wurde gesperrt und meldete trotzdem "complete").
 job('job-nofreigabe', { missionId: 'mission-role', role: 'editor', approvals: [] })
-const noEdit = await call('write_file', { path: 'src/y.txt', content: 'x' }, toolCtx('job-nofreigabe', 'editor', []))
+const rightCovers = await call('write_file', { path: 'src/y.txt', content: 'x' }, toolCtx('job-nofreigabe', 'editor', []))
 check(
-  'guard.edit_approval_still_required',
-  !noEdit.allow && noEdit.guard === 'schreibfreigabe' ? [] : [JSON.stringify(noEdit)],
-  noEdit.reason || '',
+  'guard.edit_from_mission_right',
+  rightCovers.allow ? [] : [JSON.stringify(rightCovers)],
+  rightCovers.reason || '',
+)
+// Derselbe Pfad in absoluter Form. Im echten Lauf schrieb der Editor
+// `c:\windows\temp\af-live-work\notiz.md`, das Recht nennt `notiz.md` — und
+// derselbe Pfad galt als fremd.
+const absolutePath = path.resolve(work, 'src/y.txt')
+const rightAbsolute = await call('write_file', { path: absolutePath, content: 'x' }, toolCtx('job-nofreigabe', 'editor', []))
+check(
+  'guard.edit_absolute_path',
+  rightAbsolute.allow ? [] : [JSON.stringify(rightAbsolute)],
+  rightAbsolute.reason || absolutePath,
+)
+const rightMisses = await call('write_file', { path: 'docs/notiz.md', content: 'x' }, toolCtx('job-nofreigabe', 'editor', []))
+check(
+  'guard.edit_right_is_path_scoped',
+  !rightMisses.allow && rightMisses.guard === 'schreibfreigabe' && /ausserhalb|gesperrt|offen/.test(rightMisses.reason || '')
+    ? [] : [JSON.stringify(rightMisses)],
+  rightMisses.reason || '',
 )
 
 mission('mission-state', { goal: 'Schreibe den Zustand nach factory/state/report.json' })

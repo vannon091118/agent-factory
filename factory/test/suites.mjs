@@ -70,9 +70,10 @@ export const EXPECTED = {
   // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
   preflight: 44,
   // Rechte als Grenze: der Guard `rechte-preflight` je Werkzeugklasse —
-  // erlaubt, gesperrt, widerrufen, ohne Rechteblock. 20 Pruefungen plus
-  // Fusszeile.
-  rightsGuard: 21,
+  // erlaubt, gesperrt, widerrufen, ohne Rechteblock. Die Freigabe kommt aus dem
+  // Missionsrecht (pfadgedeckt), nicht mehr nur aus `release_job`. 21 Pruefungen
+  // plus Fusszeile.
+  rightsGuard: 23,
   jobContract: 22,
   outbox: 15,
   transitions: 15,
@@ -350,7 +351,11 @@ export const EXPECTED = {
 // Integrationsstand e46106b 2460 (gemessen, nicht geschaetzt). `verify.mjs`
 // verlangt Gleichheit, nicht eine Untergrenze — deshalb ist der Wert jetzt
 // 2460 + 21 = 2481.
-export const REGISTRY_MIN = { gate: 37, deep: 87, nativeSum: 2481 }
+// 10.12.2026, Schreibfreigabe aus dem Missionsrecht: `rightsGuard` 21 -> 22
+// (die Freigabe kommt jetzt aus dem pfadgedeckten Missionsrecht; gedeckter
+// Pfad, ungedeckter Pfad und absoluter Pfad im Workspace). nativeSum 2481 ->
+// 2483.
+export const REGISTRY_MIN = { gate: 37, deep: 87, nativeSum: 2483 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

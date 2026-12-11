@@ -150,7 +150,14 @@ async function rightsVerdict({ tool, args = {}, context = {} } = {}) {
   }
   if (entry.status === 'granted') {
     if (PATH_SCOPED_RIGHTS.has(right)) {
-      const rel = toolPath(args)
+      // Das Recht nennt einen Pfad relativ zum Workspace. Ein Modell darf auch
+      // absolut schreiben — im echten Lauf schrieb der Editor
+      // `c:\windows\temp\af-live-work\notiz.md`, das Recht nennt `notiz.md`, und
+      // derselbe Pfad galt als fremd. Beide Formen werden hier auf denselben
+      // relativen Pfad gebracht; was ausserhalb liegt, bleibt ausserhalb.
+      const rawRel = toolPath(args)
+      const root = path.resolve(context.workspaceRoot || process.cwd())
+      const rel = rawRel ? path.relative(root, path.resolve(root, rawRel)).split(path.sep).join('/') : ''
       if (!entry.paths.length) {
         return {
           state: 'deny',
@@ -245,7 +252,8 @@ const PRE_GUARDS = [
   },
   {
     name: 'schreibfreigabe',
-    check({ tool, context = {} }) {
+    async check(event = {}) {
+      const { tool, context = {} } = event
       if (!WRITE_TOOLS.has(tool)) return allow()
       // Der Host-Adapter ist keine Daemon-Rolle und hat keinen Job-Kontext.
       const role = String(context.role || '').toLowerCase()
@@ -253,6 +261,18 @@ const PRE_GUARDS = [
       if (!WRITE_ROLES.has(role)) return allow() // Rolle selbst sperrt bereits
       const approvals = Array.isArray(context.approvals) ? context.approvals : []
       if (approvals.includes('edit')) return allow()
+      // Die Mission hat die Schreibentscheidung vor dem Lauf getroffen: mit Pfad,
+      // ohne Modell. Dieses Recht fuer genau diesen Pfad ist die Freigabe. Ein
+      // Manager, der sie erst weiterreichen muss, ist ein Flaschenhals: im echten
+      // Lauf (mission-mxi9xbcy-13236b) rief der Teamlead stattdessen
+      // `factory_tool`, der Editor wurde gesperrt und meldete trotzdem
+      // "complete". Rolle, Pfadgrenze und Lesesperren bleiben unberuehrt — sie
+      // stehen vor diesem Guard.
+      const verdict = await rightsVerdict(event)
+      if (verdict.state === 'allow' && verdict.right === 'write') return allow()
+      // Ein Recht, das den Pfad nicht deckt, nennt den Grund — nicht die
+      // allgemeine Erinnerung an `release_job`.
+      if (verdict.state === 'deny' && verdict.right === 'write') return deny(verdict.reason)
       return deny('Schreibfreigabe edit fehlt: erst release_job mit scope "edit" (nur editor), dann schreiben')
     },
   },
@@ -266,8 +286,11 @@ const PRE_GUARDS = [
     },
   },
   // Zuletzt: bestehende Deny-Gruende dieser Datei bleiben die ersten und damit
-  // die erklaerenden. Ein Recht ist eine Freigabe, keine Aufhebung von Rolle,
-  // Pfadgrenze oder `edit`-Freigabe — es kommt nach ihnen.
+  // die erklaerenden. Ein Recht ist eine Freigabe, keine Aufhebung von Rolle
+  // oder Pfadgrenze — es kommt nach ihnen. Die `edit`-Freigabe ist die eine
+  // Ausnahme: sie ist dieselbe Entscheidung wie das Missionsrecht (welche Datei
+  // darf dieser Lauf schreiben) und wird fuer den gedeckten Pfad dort getroffen,
+  // vor dem Lauf, ohne Modell.
   {
     name: 'rechte-preflight',
     async check(event = {}) {

@@ -68,7 +68,7 @@ const state = {
 
 const work = { active: 0 }
 
-import { setJob, waitRowFor, clearWait, directChildren, activeChildren, trimContext, fitPromptText } from './orchestrator/prompt.mjs'
+import { setJob, waitRowFor, clearWait, directChildren, activeChildren, blockedWritesOf, trimContext, fitPromptText } from './orchestrator/prompt.mjs'
 import { planSystemPrompt } from './weighting.mjs'
 import { contextSectionsForPrompt, recordContextSections } from './analytics/context-gamma.mjs'
 import { JOB_EXIT, exitForError } from './job-exit.mjs'
@@ -970,7 +970,16 @@ async function runJob(job) {
     // meldet die unbekannte checked-Rolle zuerst und der Retry bekommt den
     // falschen Auftrag.
     const noChild = MANAGER_ROLES.has(job.role) && ['complete', 'complete_with_warnings'].includes(contract?.status) && !childRoles.length
-    contractError = parseProblem || contractContext.error || (noChild ? `${job.role} hat keinen Kind-Job delegiert` : validateContract(contractContext.catalog, job.role, contract, agentStatuses(), childRoles))
+    // Ein blockierter Schreibaufruf ist kein Ergebnis. Im echten Lauf
+    // (mission-mxi9xbcy-13236b) meldete der Editor "complete", nachdem
+    // `write_file` von der Schreibfreigabe gesperrt worden war — die Datei
+    // existierte nicht, die Stufe haette sie aber abgenommen. Der Contract muss
+    // die Wirklichkeit dieses Jobs abbilden; der Retry bekommt den Grund.
+    const blockedWrites = ['complete', 'complete_with_warnings'].includes(contract?.status) ? blockedWritesOf(job.id) : []
+    const phantomWrite = blockedWrites.length
+      ? `${job.role} meldet ${contract.status}, aber ${blockedWrites.length} Schreibaufruf(e) wurden blockiert (${blockedWrites[0].ziel || 'ohne Pfad'}: ${String(blockedWrites[0].fehler || '').slice(0, 160)}) — eine Datei, die nicht geschrieben wurde, ist kein Ergebnis`
+      : null
+    contractError = parseProblem || contractContext.error || (noChild ? `${job.role} hat keinen Kind-Job delegiert` : phantomWrite || validateContract(contractContext.catalog, job.role, contract, agentStatuses(), childRoles))
     emitStage('validation', performance.now() - validateStarted, {
       jobId: job.id, sessionId: job.sessionId || null, role: job.role,
       extra: { ok: !contractError, problem: contractError || null },
