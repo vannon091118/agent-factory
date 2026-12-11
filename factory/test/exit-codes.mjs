@@ -35,7 +35,10 @@ ok('exit.95_is_contract', JOB_EXIT.contractInvalid === 95 && /exit === 95/.test(
 // derselbe Code wie `JOB_EXIT.unexpected` — nur so sieht ein abgebrochener Lauf
 // nicht wie ein stiller Erfolg aus. Eine umformatierte Zuweisung darf den
 // Nachweis nicht mehr falsch-negativ machen.
-const orchestrator = readFileSync(new URL('../lib/orchestrator.mjs', import.meta.url), 'utf8')
+// Seit dem Schnitt vom 11.12.2026 liegt der Crash-Sweep in `orchestrator/init.mjs`,
+// die Fehlerklassifikation des Pumps in `orchestrator/pool.mjs`.
+const orchestrator = readFileSync(new URL('../lib/orchestrator/init.mjs', import.meta.url), 'utf8')
+const poolSource = readFileSync(new URL('../lib/orchestrator/pool.mjs', import.meta.url), 'utf8')
 const crashIndex = orchestrator.search(/transition\(row\.id, 'crash', \{/)
 const crashBlock = crashIndex === -1 ? '' : orchestrator.slice(crashIndex, crashIndex + 240)
 ok(
@@ -43,6 +46,6 @@ ok(
   JOB_EXIT.unexpected === 99 && crashIndex !== -1 && /exit:\s*99\b/.test(crashBlock),
   crashIndex === -1 ? 'kein transition(..., crash) im Crash-Sweep gefunden' : 'JOB_EXIT.unexpected=99 + transition(crash, exit:99)',
 )
-ok('exit.pump_uses_classifier', /const exit = exitForError\(error\)/.test(orchestrator))
+ok('exit.pump_uses_classifier', /const exit = exitForError\(error\)/.test(poolSource))
 
 process.exit(done('exit-codes') ? 0 : 1)

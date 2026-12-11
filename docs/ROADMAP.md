@@ -30,6 +30,11 @@ Das Zielbild ist erreicht, wenn:
 Die Reihenfolge ist Abhängigkeit, nicht Geschmack. Eine Etappe ist fertig, wenn
 ihre Abnahme läuft — nicht, wenn der Text geschrieben ist.
 
+**11.12.2026 — Orchestrator-Fassade.** `factory/lib/orchestrator.mjs` ist eine
+Fassade mit 34 Exporten; der Kern liegt in `factory/lib/orchestrator/*` (keine
+Datei über 300 Zeilen, keine Funktion über 60). `orchestratorModule` hält das
+im Gate.
+
 | Etappe | Inhalt | Abnahme |
 |---|---|---|
 | **E0 · Doku-Kanon** *(erledigt 10.12.2026)* | README als Einstieg, Systembeschreibung, Roadmap, Todo/Changelog getrennt, Architektur zuletzt | `npm run test:docs` grün; `todo.md` ohne Haken; Changelog ≤ 300 Zeilen |

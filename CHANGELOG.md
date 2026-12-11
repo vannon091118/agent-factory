@@ -30,7 +30,10 @@ von Hand.
 
 **Zweig `fix/schlagwort-und-cvar`** (PR gegen `main`), abgezweigt von
 `fix/fokus-schwelle` @ `e891a57` (PR #125); Stapel auf #124 und #125, kein
-Rebase, kein Force-Push. Repariert sind drei bestätigte Fehler, kein Umbau.
+Rebase, kein Force-Push. `main` (`1c3677f`, #126 Orchestrator-Module) ist per
+Merge nachgezogen; der Merge lief ohne Konflikt, die Registry-Zahlen kommen aus
+`npm run registry:record` und die Zeilenzahlen aus `test:docs`. Repariert sind
+drei bestätigte Fehler, kein Umbau.
 
 - **Schlagwortsuche trifft Wörter, keine Buchstabenfolgen.** `classify.mjs`,
   `match.mjs` und `selectSkillSpec` nutzten `haystack.includes(w)`. Damit traf
@@ -58,17 +61,19 @@ Rebase, kein Force-Push. Repariert sind drei bestätigte Fehler, kein Umbau.
   backend/release, drei echte Treffer, Wortgrenze, Wortanfang bei Stammform),
   `analytics-risk` 17 → 21 (`stableFrom = 12`, `null` bei Schwankung, CVaR
   unter 36 mit eigenem Mindest-n), `analytics-tail` prüft die unabhängige
-  Messung statt der alten Zirkularität. `npm run registry:record`: nativeSum
-  2505 → 2514.
+  Messung statt der alten Zirkularität. `npm run registry:record`:
+  nativeSum 2505 → 2522 (gemessen auf dem gemergten Stand; +8 aus diesem
+  Zweig, der Rest aus #126), Gate-Suiten 38 → 39 (`orchestratorModule`).
 - **Docs:** `docs/audits/analytics/cvar-stichprobe.md` neu erzeugt, mit dem
   Satz zur zirkulären Altmessung und n = 37;
   `docs/SYSTEMBESCHREIBUNG.md` beschreibt die unabhängige Messung und die
   Wilson-Schranke; `docs/ROADMAP.md` trägt `0.0.13r`.
 
-**Belege:** `npm test` → `GATE pass`, 899/899, Exit 0. `npm run test:docs`
-Exit 0. `npm run test:deep`: 2405/2405 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
-`run=incomplete` und Exit 1 aus diesem Grund — die vier Skips sind Umgebung,
-kein Prüfergebnis.
+**Belege auf `1c3677f` + diesem Zweig:** `npm test` → `GATE pass`, 907/907,
+Exit 0. `npm run test:docs` Exit 0 (Doku-Kanon grün, `docs/ARCHITEKTUR.md`
+gegen die Dateien geprüft). `npm run test:deep`: 2413/2413 PASS, 0 FAIL,
+`skip=4` (Chromium fehlt), `run=incomplete` und Exit 1 aus diesem Grund — die
+vier Skips sind Umgebung, kein Prüfergebnis.
 
 ## 0.0.13q — 2026-12-11 — Fokus-Schwelle hört auf, sich selbst zu bestätigen
 

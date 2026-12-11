@@ -1,8 +1,8 @@
 # FACTORY — offene Arbeit
 
-Stand: **11.12.2026**, Basis `main` @ `b0749ab` (#123), Zweig
-`fix/schlagwort-und-cvar` (ab `fix/fokus-schwelle` @ `e891a57`, PR #125;
-Stapel auf #124 und #125), Doku-Schnitt `0.0.13r`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **11.12.2026**, Basis `main` @ `1c3677f` (#126), Zweig
+`fix/schlagwort-und-cvar` (ab `fix/fokus-schwelle` @ `e891a57`; Stapel auf
+#124 und #125, `main` per Merge nachgezogen, PR #127), Doku-Schnitt `0.0.13r`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -39,7 +39,8 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   dann S3.
 - [ ] **Skill-Injektion, Budget, Veto.** A2 (Injekt wird hinten angehängt und
   zuerst gekürzt), A3 (Prompt-Budget default 0, belegt in
-  `orchestrator.mjs:643`) und A6 (`verdict:block` stoppt nichts) sind
+  `factory/lib/orchestrator/turn/context.mjs`, `budgetTokens`) und A6
+  (`verdict:block` stoppt nichts) sind
   `UNVERIFIED`; A1/A5 (Wirkungsnachweis) fehlen. Abnahme: je Punkt ein Test,
   der ohne die Änderung rot ist.
 - [ ] **Skill-Eskalation.** `is_workstyle` und `agent_pattern_bias` fehlen;
@@ -56,6 +57,12 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Waisen im Windows-Lauf.
 
 ## P1 — Produkt offen
+
+- [ ] **Vier Chromium-Skips im Tiefenlauf.** Am 11.12.2026 meldet
+  `npm run test:deep` vier `SKIP` in den Browser-Suiten; Ursache ist die
+  Umgebung (kein Chromium im Lauf), nicht der Code. Abnahme:
+  `npm run test:ui:install` und ein Tiefenlauf mit 0 Skips; sonst bleibt der
+  Punkt offen.
 
 - [ ] **S3: benannte Pools mit eigenem Gewicht je `(Pool, Modell)`.** Heute gibt
   es keine benannten Pools mit eigenem Modellgewicht (`factory/lib/routing-policy.mjs`
