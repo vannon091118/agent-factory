@@ -26,7 +26,97 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+
+## 0.0.13v — 2026-12-11 — Der Daemon lauscht vor dem Warmlauf, Schreiben im Auftrag
+
+**Merge von main (40090ae, #126/#127): eigene Aenderungen liegen in Modulen**
+
+- **Der Daemon oeffnete den Port erst nach `init()`.** Kalt gemessen 13-22 s:
+  DB da, Log leer, kein Listener. Die Bindungspruefung (exponiert ohne Token)
+  steht jetzt vor `init()`, der Server lauscht sofort und antwortet bis `ready`
+  mit 503 `{state:"booting"}`. Beleg: Port offen nach 2,4 s, Health 200 nach
+  6,3 s auf `FACTORY_HOST=0.0.0.0`; `runtime-mode` 28/28.
+- **Ein Schreibziel ohne Verzeichnis war keines.** `notiz.md` ergab keine
+  Schreibflaeche; `inferWriteTargets` liest die Datei hinter dem Schreibverb
+  (`preflight-rules.mjs`). Dazu: das Missionsrecht fuer den gedeckten Pfad gilt
+  als `edit`-Freigabe, absolute Pfade werden auf den Workspace bezogen, und ein
+  Job, dessen `write_file` blockiert wurde, darf nicht `complete` melden
+  (`orchestrator/turn/exchange.mjs`, `orchestrator/prompt.mjs`).
+- **Orchestrator bleibt Fassade (#126).** `factory/lib/orchestrator.mjs` ist die
+  40-Zeilen-Fassade aus main; die Contract-Pruefung sitzt in
+  `factory/lib/orchestrator/turn/exchange.mjs`, `blockedWritesOf` in
+  `factory/lib/orchestrator/prompt.mjs`.
+- **Registry:** `rightsGuard` 23 PASS-Zeilen, `preflight` 45, `promptPlan` 12,
+  `battlePath` 17 (Deckel 120 s, allein gemessen 48,7 s). `REGISTRY_MIN` steht
+  im Merge auf dem Stand von main und wird danach einmal gemessen.
+
+## 0.0.13u — 2026-12-11 — Stufe 1 verliert nicht mehr an einem Rollennamen (Stand 10.12.)
+
+**Fund aus der ersten Live-Runde**
+
+- **Ein erlaubter Rollenname galt als erfunden.** `board.checked` akzeptierte
+  nur Rollen, die schon einen Status oder einen Kind-Job hatten. Der
+  Orchestrator in Stufe 1 schrieb `checked: ["atomizer"]` — `atomizer` ist eine
+  direkte Kind-Rolle aus `HIERARCHY` — und bekam `board.checked nennt
+  unbekannte Rolle: atomizer`. Zwei Wiederholungen spaeter blockierte die
+  Mission im Plan, ohne ein einziges Werkzeug zu rufen. Jetzt zaehlen die
+  direkten Kinder der eigenen Rolle mit; Namen ausserhalb von Baum und
+  Statusliste fallen weiter durch.
+- Beleg: eigene DB, echter Daemon auf 7903, echtes Modell
+  (`nvidia/nemotron-3.5-lightning-30b-a3b`), Auftrag "hallo() in
+  factory/lib/hallo.mjs und Bericht nach factory/state/hallo.md". Vorher:
+  Job `complete_with_errors`, exit 95, `board.checked nennt unbekannte Rolle:
+  atomizer`. Nachher (7904): kein Rollenfehler mehr, aber der Orchestrator
+  delegiert nicht und liefert `partial` — exit 96. Das ist die zweite,
+  getrennte Baustelle und steht im Bericht, nicht in diesem Eintrag.
+- `job-contract` 22/22, `contract-plan` 36/36, `contract-fields` gruen.
+
+## 0.0.13t — 2026-12-11 — Rechte sind jetzt eine Grenze, nicht eine Ermahnung (Stand 10.12.)
+
+**Der Preflight wirkte nur im Prompt**
+
+- **Der Rechteblock stand im Prompt und in `mission_rights`, aber kein
+  Werkzeug wurde daran gemessen.** Ein Modell, das seinen Rechteblock
+  ignorierte, schrieb weiter: die Guards prueften Rolle, Pfad, Freigabe — nie
+  die Rechte des Auftrags. Jetzt entscheidet `rechte-preflight`
+  (`lib/hooks.mjs`) je Aufruf anhand der Mission des Jobs: erlaubt, gesperrt,
+  offen und widerrufen sind Deny mit Grund; `write`, `test` und `artifact`
+  brauchen zusaetzlich einen Pfad im erlaubten Bereich.
+- **Der Widerruf war eine Pause.** Neu galt im Prompt die freundlichste Zeile,
+  und ein neuer Preflight (resume, Scope-Revision) gab ein widerrufenes Recht
+  zurueck. Rangfolge und Pfadpruefung stehen jetzt einmal in
+  `lib/mission/tool-rights.mjs`; `revoked` schlaegt `granted`, und
+  `applyPreflight` laesst einen Widerruf stehen. Der Guard liest die Zeilen bei
+  jedem Aufruf — kein Neuaufbau des Laufs noetig.
+- **Altbestand bleibt, ist aber sichtbar.** Ein Job ohne Mission oder eine
+  Mission ohne Rechteblock behaelt das bisherige Verhalten; der Trace schreibt
+  einmal je Auftrag `hook.rights_absent`. Ein Job mit Mission-ID ohne
+  Missionszeile ist eine unklare Bindung und wird verweigert.
+- **Ein Recht hebt keine andere Grenze auf.** Rolle, Pfadgrenze und
+  `edit`-Freigabe kommen zuerst; das Deny nennt deren Grund. Lesen traegt
+  bewusst keinen Pfadbereich: der Lesezaun bleibt `PROTECTED_PATHS`.
+- Nachweis: `factory/test/rights-guard.mjs` (20 Pruefungen, 21 PASS-Zeilen,
+  Exit 0; Tiefenlauf, nicht Gate), `hooks` 71 PASS, `preflight` 42 PASS,
+  `paths-guard`, `edit-approval` 8 PASS, `tool-calls` 39 PASS,
+  `docs-architektur` gruen.
+
+**Drei rote Stellen am Gate, die nicht von dieser Arbeit kamen — aber den
+Push blockierten** (jeweils auf e46106b nachgestellt):
+
+- `promptPlan`: der Sollwert `878dab4b…` stimmte an keiner Stelle der
+  Geschichte. Nachgemessen an 1210358 (dem Commit, der ihn setzte), e33b22a und
+  e46106b: alle drei `3af3cc50…`. Kein Drift, ein falsch eingetragener Wert;
+  neu gemessen, nicht abgesenkt.
+- Registry: `nativeSum` stand auf 2438, die Summe ueber `EXPECTED` ohne
+  `docker`/`empty` war am Integrationsstand 2460. `verify.mjs` verlangt
+  Gleichheit. Jetzt 2481 (2460 + 21 fuer `rightsGuard`).
+- `externalRoles`: neun gruene Pruefungen, dann EPERM im Aufraeumen. Ursache
+  war die eigene offene DB-Verbindung des Tests (`dispatch.mjs` → `db.mjs`),
+  nicht der Daemon; `closeDb()` vor dem Loeschen behebt es. Auf POSIX faellt
+  das nicht auf.
+
 ## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
+
 
 **Zweig `fix/schlagwort-und-cvar`** (PR #127), aufbauend auf `03c0e25`.
 
@@ -190,101 +280,3 @@ Repariert sind die Funde aus dem Suchlauf „Fehlerklassen von heute“.
 Chromium-Suiten (`responsive`, `releaseLock`, `poolUi`, `releaseApi`), denen in
 dieser Umgebung Systembibliotheken fehlen (`libX11`, `libXcomposite`, `libXdamage`
 u. a.). Das ist ein Umgebungs-Skip, kein Fehlschlag.
-## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
-
-**Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
-`nativeSum !== REGISTRY_MIN.nativeSum`. Wuchs der Baum um Pruefungen, war die
-Pruefung rot und der Text sagte „eine Suite oder ihre Pruefungen sind
-verschwunden" — obwohl nichts verschwunden war. Auf `main` nach #121 gemessen:
-**2460** gegen Soll 2438, also `FAIL registry.shrunk` und `GATE fail` in einem
-Lauf, der 851/851 gruen war.
-
-**Die neue Regel** (`factory/test/runner-gate.mjs`, `checkRegistry`):
-
-| Richtung | Antwort |
-|---|---|
-| unter dem Soll | echter Verlust: Gate rot, `FAIL registry.shrunk` mit der Differenz in Pruefungen (bzw. Suiten bei `gate`/`deep`) |
-| ueber dem Soll | kein Fehler: Lauf gruen, `WARN registry.stale` mit alter und neuer Zahl und dem Hinweis `npm run registry:record` |
-
-Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Der Fehlertext nennt
-deshalb den Hinweis, der ohne Einzelzahl traegt: faellt nur die Summe, prueft
-eine vorhandene Suite weniger; faellt auch `gate` oder `deep`, fehlt ein
-Registry-Eintrag.
-
-**Ein Werkzeug statt Handarbeit:** `npm run registry:record`
-(`factory/tools/registry-record.mjs`) rechnet den Stand mit `measureRegistry`
-und schreibt ihn nach `REGISTRY_MIN` in `factory/test/suites.mjs`, dazu eine
-Kommentarzeile mit Datum, alter und neuer Zahl. Die Kommentarhistorie bleibt
-stehen und wird nur ergaenzt. Ohne Unterschied schreibt das Werkzeug nichts.
-
-**Zwei Faelle in der Registry-Suite** (`gate-probe.mjs`, jetzt 18 statt 16):
-`gate.registry_shortfall_is_red` (2455 gegen 2461 -> rot, `registry.shrunk`,
-„6 Pruefungen" genannt; 36 Gate-Suiten -> „fehlt ein Registry-Eintrag") und
-`gate.registry_growth_warns_only` (2470 gegen 2461 -> gruen, eine
-`registry.stale`-Zeile mit beiden Zahlen). Die Probe laeuft vor jedem Gate- und
-Tiefenlauf und zaehlt nicht in `EXPECTED`; die Summe bleibt bei 2461.
-
-## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
-
-**Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)
-war nicht drin. Jetzt ist `main` gemergt (kein Rebase, kein Force-Push):
-`factory/test/suites.mjs` fuehrt `EXPECTED.hooks` mit **71** aus #121 (22 neue
-Shell-Faelle), nicht mit den alten 49.
-
-**Zwei Kollisionen, beide von Hand aufgeloest.** Git hat `suites.mjs`
-textlich sauber zusammengefuehrt; kollidiert hat der Inhalt:
-
-| Stelle | vorher (Zweig) | #121 / `main` | jetzt |
-|---|---|---|---|
-| `EXPECTED.hooks` | 49 | 71 | **71** (von `main`) |
-| `REGISTRY_MIN.nativeSum` | 2439 | 2438 (stale) | **2461** (gemessen) |
-
-`main` hat `EXPECTED.hooks` auf 71 gezogen, `nativeSum` aber bei 2438 gelassen.
-Der Waechter meldet dort 2460 gemessen gegen 2438 erwartet. Hier steht die
-Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
-(Shell-Faelle) = 2461. Kein Deckel, keine Senkung.
-
-**Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
-2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
-`factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
-
-## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
-
-**Vier Auflagen aus dem Audit, vier Belege**
-
-- **Das Gilden-Panel ist mit echtem Daemon angesehen.** Wegwerf-DB, ein
-  Pool-Modell: 30 Sitze, 17 Rollen. Jeder Sitz traegt Rolle und Portraet, kein
-  Sitz ist leer, und 30 Sitze haben 30 verschiedene Namen und 30 verschiedene
-  Bilder. `runner` sitzt auf Sitz 19 (`Zephiel`, `/ui/agent-runner.png`).
-  Belege: `docs/audits/ui/2026-12-10-1210358-guild-panel.png`,
-  `…-guild-full.png`, `…-runner-seat.png`.
-- **Zwei Sitze trugen das falsche Gesicht — in der Datenschicht.**
-  `assignPortraits` sortierte nach Identitaets-ID. Damit bekam eine zweite
-  Instanz derselben Rolle das Rollengesicht, und der niedrigste Sitz bekam ein
-  fremdes. Jetzt sortiert die Zuweisung nach Sitz. Die Rolle `runner` hatte
-  ausserdem kein Profil und zeigte den nackten Rollennamen; sie hat jetzt das
-  Profil `Reserve`.
-- **`prompt-plan` rechnet den Sollwert aus dem Baum.** Anzahl und Hash standen
-  als Handwert im Test (zuletzt 40 Rollen, `878dab4b…`). Jetzt liegt der
-  Sollwert je Rolle in `factory/test/prompt-baseline.json`, berechnet von
-  `factory/tools/prompt-baseline.mjs` (`npm run prompt:baseline`); ein
-  Fehlschlag nennt die Rolle statt einer Zahl.
-- **Der 502-Test nimmt keinen fremden Port mehr.** Er lief gegen `lmstudio`
-  (127.0.0.1:1234). Bei geschlossenem Port holte er in Wahrheit die echten
-  `/models` von `api.nvidia.com` — der Endpunkt ist oeffentlich, der Test
-  bewies also nichts. Jetzt zeigt `NVIDIA_BASE_URL` auf den Stub der Suite;
-  die Suite schliesst den Stub, kappt alle Verbindungen, und die Route
-  antwortet `502 capabilities.unreachable` mit `ECONNREFUSED` auf einem Port,
-  den die Suite selbst hielt.
-- **`planStepFields` ist im Prozess invalidierbar.** Der Katalog-Cache hing an
-  nichts; jetzt an Pfad, Groesse und mtime (Nanosekunden).
-  `plan.catalog_cache_invalidates` schreibt den Katalog um und liest die neue
-  Feldliste im selben Lauf.
-- **Die Pool-Zeile nennt jetzt die Rolle.** Vorher stand dort nur Provider und
-  Modell; die Rolle lag im Tooltip, „jeder Sitz mit Rolle“ war im Bild also
-  nicht belegt. `portraits` prueft zusaetzlich, dass der niedrigste Sitz je
-  Rolle das Rollengesicht traegt und kein Sitz ein Gesicht teilt (33).
-
-Gate 37 Suiten, 852/852, `GATE pass`; `test:deep` 2366/2366, `run=complete`.
-`factory/lib/hooks.mjs` und `factory-tool.mjs` bleiben unberuehrt (fremde
-Arbeit auf `fix/git-filter-tokens`).

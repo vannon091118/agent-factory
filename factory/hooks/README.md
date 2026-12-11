@@ -35,8 +35,17 @@ Geprueft wird:
   reserviert und kann nicht schreiben.
 - **Freigaben:** nur `test` und `test-exec`; `test-exec` ausschliesslich fuer
   `test-agent`. Der Enqueue filtert fremde Scopes, `releaseJob()` weist sie ab.
+- **Rechte des Auftrags:** der Guard `rechte-preflight` liest bei jedem Aufruf
+  `mission_rights` der Mission des Jobs (Job → `jobs.mission_id`). Ein
+  Werkzeug braucht eine erlaubte Zeile fuer seine Klasse; `write`, `test` und
+  `artifact` brauchen zusaetzlich einen Pfad im erlaubten Bereich. Offen,
+  gesperrt und widerrufen sind Deny. Ohne Rechteblock bleibt das bisherige
+  Verhalten, und der Trace schreibt einmal je Auftrag `hook.rights_absent`.
+  Ein Recht hebt keine andere Grenze auf: Rolle, Pfadgrenze und `edit` kommen
+  vorher. Die Rangfolge (`revoked` vor `granted`) steht in
+  `lib/mission/tool-rights.mjs` und gilt fuer Guard und Prompt gleich.
 
-Evidenz: `hook.deny` und `hook.violation` stehen im normalen Trace
+Evidenz: `hook.deny`, `hook.violation` und `hook.rights_absent` stehen im normalen Trace
 (`GET /api/trace`). Der Adapter schreibt zusaetzlich
 `factory/state/hooks.jsonl`; der Ordner ist Laufzeitdaten und gitignored.
 

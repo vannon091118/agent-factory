@@ -5,6 +5,7 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { reviewIndependenceProblem } from '../review-independence.mjs'
+import { HIERARCHY } from './hierarchy.mjs'
 
 export function statusToExit(status) {
   if (status === 'complete' || status === 'complete_with_warnings') return 0
@@ -157,7 +158,19 @@ export function validateContract(schema, role, contract, statuses = [], childRol
   // Direkte Kind-Rollen sind bekannt, auch wenn ihr Status noch nicht
   // geschrieben wurde. Sonst verliert ein Manager den Contract-Check gegen den
   // Start seines Kindes — ein Rennen, kein inhaltlicher Fehler.
-  const knownRoles = new Set(['orchestrator', ...statuses.map((s) => s.role), ...childRoles])
+  // Ein Manager darf eine direkte Kind-Rolle nennen, die er in diesem Lauf
+  // befragt hat, auch wenn fuer sie noch kein Kind-Job existiert. Vorher galt
+  // nur, wer schon einen Job hatte: ein Lauf in Stufe 1 schrieb
+  // `checked: ["atomizer"]` (eine erlaubte Rolle), bekam "unbekannte Rolle"
+  // zurueck und blockierte die Mission im dritten Versuch, ohne je ein
+  // Werkzeug zu rufen. Die Sperre gegen erfundene Namen bleibt: alles, was
+  // ausserhalb des Baums und der Statusliste liegt, faellt weiter durch.
+  const knownRoles = new Set([
+    'orchestrator',
+    ...statuses.map((s) => s.role),
+    ...childRoles,
+    ...(HIERARCHY[role] || []),
+  ])
   knownRoles.add(role)
   const unknownCheck = board.checked.find((entry) => typeof entry !== 'string' || !knownRoles.has(entry))
   if (unknownCheck !== undefined) return `board.checked nennt unbekannte Rolle: ${unknownCheck}`

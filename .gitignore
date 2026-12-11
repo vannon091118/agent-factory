@@ -113,3 +113,6 @@ docs/audits/testkette/*.log
 !docs/audits/testkette/runner-gate2-parallel.log
 !docs/audits/testkette/runner-hardened-parallel.log
 !docs/audits/testkette/test-docs-nach-gate.log
+
+# Laufzeitdaten der Suite runtime-mode (Probelauf, nicht Quelle)
+factory/test/.runtime-mode/

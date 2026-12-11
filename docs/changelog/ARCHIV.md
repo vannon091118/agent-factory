@@ -47,6 +47,106 @@ Die Einträge sind unverändert übernommen.
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
 
+## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
+
+**Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
+`nativeSum !== REGISTRY_MIN.nativeSum`. Wuchs der Baum um Pruefungen, war die
+Pruefung rot und der Text sagte „eine Suite oder ihre Pruefungen sind
+verschwunden" — obwohl nichts verschwunden war. Auf `main` nach #121 gemessen:
+**2460** gegen Soll 2438, also `FAIL registry.shrunk` und `GATE fail` in einem
+Lauf, der 851/851 gruen war.
+
+**Die neue Regel** (`factory/test/runner-gate.mjs`, `checkRegistry`):
+
+| Richtung | Antwort |
+|---|---|
+| unter dem Soll | echter Verlust: Gate rot, `FAIL registry.shrunk` mit der Differenz in Pruefungen (bzw. Suiten bei `gate`/`deep`) |
+| ueber dem Soll | kein Fehler: Lauf gruen, `WARN registry.stale` mit alter und neuer Zahl und dem Hinweis `npm run registry:record` |
+
+Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Der Fehlertext nennt
+deshalb den Hinweis, der ohne Einzelzahl traegt: faellt nur die Summe, prueft
+eine vorhandene Suite weniger; faellt auch `gate` oder `deep`, fehlt ein
+Registry-Eintrag.
+
+**Ein Werkzeug statt Handarbeit:** `npm run registry:record`
+(`factory/tools/registry-record.mjs`) rechnet den Stand mit `measureRegistry`
+und schreibt ihn nach `REGISTRY_MIN` in `factory/test/suites.mjs`, dazu eine
+Kommentarzeile mit Datum, alter und neuer Zahl. Die Kommentarhistorie bleibt
+stehen und wird nur ergaenzt. Ohne Unterschied schreibt das Werkzeug nichts.
+
+**Zwei Faelle in der Registry-Suite** (`gate-probe.mjs`, jetzt 18 statt 16):
+`gate.registry_shortfall_is_red` (2455 gegen 2461 -> rot, `registry.shrunk`,
+„6 Pruefungen" genannt; 36 Gate-Suiten -> „fehlt ein Registry-Eintrag") und
+`gate.registry_growth_warns_only` (2470 gegen 2461 -> gruen, eine
+`registry.stale`-Zeile mit beiden Zahlen). Die Probe laeuft vor jedem Gate- und
+Tiefenlauf und zaehlt nicht in `EXPECTED`; die Summe bleibt bei 2461.
+
+## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
+
+
+**Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)
+war nicht drin. Jetzt ist `main` gemergt (kein Rebase, kein Force-Push):
+`factory/test/suites.mjs` fuehrt `EXPECTED.hooks` mit **71** aus #121 (22 neue
+Shell-Faelle), nicht mit den alten 49.
+
+**Zwei Kollisionen, beide von Hand aufgeloest.** Git hat `suites.mjs`
+textlich sauber zusammengefuehrt; kollidiert hat der Inhalt:
+
+| Stelle | vorher (Zweig) | #121 / `main` | jetzt |
+|---|---|---|---|
+| `EXPECTED.hooks` | 49 | 71 | **71** (von `main`) |
+| `REGISTRY_MIN.nativeSum` | 2439 | 2438 (stale) | **2461** (gemessen) |
+
+`main` hat `EXPECTED.hooks` auf 71 gezogen, `nativeSum` aber bei 2438 gelassen.
+Der Waechter meldet dort 2460 gemessen gegen 2438 erwartet. Hier steht die
+Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
+(Shell-Faelle) = 2461. Kein Deckel, keine Senkung.
+
+**Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
+2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
+`factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
+
+## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
+
+**Vier Auflagen aus dem Audit, vier Belege**
+
+- **Das Gilden-Panel ist mit echtem Daemon angesehen.** Wegwerf-DB, ein
+  Pool-Modell: 30 Sitze, 17 Rollen. Jeder Sitz traegt Rolle und Portraet, kein
+  Sitz ist leer, und 30 Sitze haben 30 verschiedene Namen und 30 verschiedene
+  Bilder. `runner` sitzt auf Sitz 19 (`Zephiel`, `/ui/agent-runner.png`).
+  Belege: `docs/audits/ui/2026-12-10-1210358-guild-panel.png`,
+  `…-guild-full.png`, `…-runner-seat.png`.
+- **Zwei Sitze trugen das falsche Gesicht — in der Datenschicht.**
+  `assignPortraits` sortierte nach Identitaets-ID. Damit bekam eine zweite
+  Instanz derselben Rolle das Rollengesicht, und der niedrigste Sitz bekam ein
+  fremdes. Jetzt sortiert die Zuweisung nach Sitz. Die Rolle `runner` hatte
+  ausserdem kein Profil und zeigte den nackten Rollennamen; sie hat jetzt das
+  Profil `Reserve`.
+- **`prompt-plan` rechnet den Sollwert aus dem Baum.** Anzahl und Hash standen
+  als Handwert im Test (zuletzt 40 Rollen, `878dab4b…`). Jetzt liegt der
+  Sollwert je Rolle in `factory/test/prompt-baseline.json`, berechnet von
+  `factory/tools/prompt-baseline.mjs` (`npm run prompt:baseline`); ein
+  Fehlschlag nennt die Rolle statt einer Zahl.
+- **Der 502-Test nimmt keinen fremden Port mehr.** Er lief gegen `lmstudio`
+  (127.0.0.1:1234). Bei geschlossenem Port holte er in Wahrheit die echten
+  `/models` von `api.nvidia.com` — der Endpunkt ist oeffentlich, der Test
+  bewies also nichts. Jetzt zeigt `NVIDIA_BASE_URL` auf den Stub der Suite;
+  die Suite schliesst den Stub, kappt alle Verbindungen, und die Route
+  antwortet `502 capabilities.unreachable` mit `ECONNREFUSED` auf einem Port,
+  den die Suite selbst hielt.
+- **`planStepFields` ist im Prozess invalidierbar.** Der Katalog-Cache hing an
+  nichts; jetzt an Pfad, Groesse und mtime (Nanosekunden).
+  `plan.catalog_cache_invalidates` schreibt den Katalog um und liest die neue
+  Feldliste im selben Lauf.
+- **Die Pool-Zeile nennt jetzt die Rolle.** Vorher stand dort nur Provider und
+  Modell; die Rolle lag im Tooltip, „jeder Sitz mit Rolle“ war im Bild also
+  nicht belegt. `portraits` prueft zusaetzlich, dass der niedrigste Sitz je
+  Rolle das Rollengesicht traegt und kein Sitz ein Gesicht teilt (33).
+
+Gate 37 Suiten, 852/852, `GATE pass`; `test:deep` 2366/2366, `run=complete`.
+`factory/lib/hooks.mjs` und `factory-tool.mjs` bleiben unberuehrt (fremde
+Arbeit auf `fix/git-filter-tokens`).
+
 ## 0.0.13l — 2026-12-10 — Der Vertrag wird geprueft, das Netz ist eine Zutat
 
 **Drei Behauptungen, drei Belege**
@@ -1500,6 +1600,7 @@ Position eines kritischen Abschnitts noch eine Formatveränderung.
 - Die Mindeststichprobe 20 für CVaR ist gesetzt, nicht gemessen.
 - Der volle Tiefenlauf mit `gh` und Chromium fehlt weiter (siehe `todo.md`).
 
+
 ## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
 
 **Der Anlass**
@@ -1576,4 +1677,5 @@ Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht
   keine Schwelle gesenkt, kein Charakter geloescht, der in einem Ablauf
   gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
 - Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
+
 
