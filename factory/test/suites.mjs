@@ -636,7 +636,11 @@ export const NATIVE_SUITES = [
   // 3k. Provenienz: der Trace nennt den echten Grund.
   { key: 'routeProvenance', script: 'route-provenance.mjs', expected: EXPECTED.routeProvenance, timeoutMs: 180000, estMs: 3902 },
   // 3l. Release-Snapshot ohne spawnSync: Health antwortet, Budget bricht ab.
-  { key: 'releaseLock', script: 'release-lock.mjs', expected: EXPECTED.releaseLock, timeoutMs: 240000, estMs: 10670, requires: 'chromium' },
+  // Kein `requires: 'chromium'`: die Suite spricht HTTP mit einem echten
+  // Daemon und einem git-Shim, sie startet nie einen Browser. Der Eintrag war
+  // die falsche Registrierung hinter einem der vier Skips; ein Test, der ohne
+  // Browser gruen laeuft, darf nicht wegen Chromium springen.
+  { key: 'releaseLock', script: 'release-lock.mjs', expected: EXPECTED.releaseLock, timeoutMs: 240000, estMs: 10670 },
   // 3m. Auth-Pflicht: exponierte Bindung ohne Token startet nicht.
   { key: 'auth', script: 'auth-routes.mjs', expected: EXPECTED.auth, timeoutMs: 180000, estMs: 6031 },
   // 3m2. Leserecht als Standard. Die Suite stand seit dem Umbau im Baum, aber
