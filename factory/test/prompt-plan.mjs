@@ -3,7 +3,7 @@
 // zuerst, P2 als naechstes, P0 nie.
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { listRoles, loadRole, contractReminder } from '../lib/roles.mjs'
+import { listRoles, loadRole, contractReminder, normalizeEol } from '../lib/roles.mjs'
 import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weighting.mjs'
 
 // Vor dem Umbau gemessen (orchestrator.mjs, `roleText + '\n' + contractReminder`),
@@ -74,6 +74,7 @@ ok('prompt.baseline_scope',
 
 const rows = []
 const changed = []
+const crlfRoles = []
 for (const role of roles) {
   const def = await loadRole(role, 'normal', {})
   const contractText = contractReminder(role)
@@ -88,6 +89,7 @@ for (const role of roles) {
   const bytes = Buffer.byteLength(planned.text, 'utf8')
   const digest = sha(planned.text)
   rows.push(`${role}\u0000${bytes}\u0000${digest}`)
+  if (planned.text.includes(String.fromCharCode(13))) crlfRoles.push(role)
   const entry = baselineRoles[role]
   if (!entry || entry.bytes !== bytes || entry.sha256 !== digest) {
     changed.push(`${role} (${bytes} B statt ${entry?.bytes ?? '—'} B)`)
@@ -99,6 +101,20 @@ for (const role of roles) {
 ok('prompt.unbudgeted_identical', rows.length === roles.length, `${rows.length} Rollen verglichen`)
 ok('prompt.baseline_sha256', changed.length === 0,
   changed.length ? `geaendert: ${changed.join(', ')}` : `${rows.length} Rollen byte-gleich zum Sollwert`)
+
+// Zeilenenden sind kein Prompt-Inhalt. Auf einem Windows-Checkout liefert
+// `skill/*.md` CRLF; ohne Normalisierung waechst jeder Prompt um ein Byte je
+// Zeile und der LF-Sollwert wird rot, obwohl sich kein Wort geaendert hat.
+// Diese Pruefung ist ohne den Fix auf einem CRLF-Baum rot und mit ihm auf
+// beiden Plattformen gruen.
+const CR = String.fromCharCode(13)
+const LF = String.fromCharCode(10)
+ok('prompt.no_crlf_in_prompt', crlfRoles.length === 0,
+  crlfRoles.length ? 'CRLF in: ' + crlfRoles.join(', ') : roles.length + ' Rollen ohne CR')
+ok('prompt.normalize_eol',
+  normalizeEol('a' + CR + LF + 'b' + CR + 'c') === 'a' + LF + 'b' + 'c' &&
+  normalizeEol('a' + LF + 'b') === 'a' + LF + 'b',
+  'CRLF und einzelnes CR werden zu LF, LF bleibt LF')
 
 // Tier-Reihenfolge: 400 Tokens Budget, vier Bloecke mit je 100 Tokens.
 // P0 (30 %) und P1 (30 %) passen, P2 (25 %) passt auf 100, P3 (15 % = 60) nicht.
