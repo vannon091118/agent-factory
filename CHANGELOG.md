@@ -26,6 +26,53 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13p — 2026-12-10 — Fehlerklassen: der Verlauf bleibt, der Sitz stimmt
+
+**Zweig `fix/fehlerklassen`** (PR #124), abgezweigt von `main` @ `59917a7`
+(#122); #123 ist als Merge nachgezogen, kein Rebase, kein Force-Push.
+Repariert sind die Funde aus dem Suchlauf „Fehlerklassen von heute“.
+
+- **Sitz statt ID, auch beim Aufrufer.** `TeamGrowth.jsx` reicht `slot` als
+  `seat` durch, `assignPortraits` liest `seat ?? slot`; `portraits` 33 → 36
+  (zwei `team-lead`-Instanzen, gedrehte IDs, Zeilen mit `slot`).
+- **`session-api` 39 bleibt 39.** Der Capability-Refresh am offenen Stub ist
+  strikt 200; der 502-Fall bleibt der eigene Fall nach geschlossenem Stub. Kein
+  Oder mehr, kein echtes Netz (`NVIDIA_BASE_URL` zeigt auf den Stub).
+- **`deleteSession` löscht keine Historie mehr.** `agent_work_telemetry.job_id`
+  und `progression_ledger.ref_id` werden auf NULL gesetzt, die Zeilen bleiben.
+  `job_id` ist in der DDL nullable; `migrate.mjs` baut Bestands-DBs per
+  Tabellen-Rebuild um (ALTER TABLE kann NOT NULL nicht entfernen).
+  `session-lifecycle` 29 → 30.
+- **`agents_delete_skills` löscht nur noch `agent_skills`.** `skill_impulses`
+  bleibt als Lernbeleg stehen.
+- **`rebuildModelScores()` löscht keine `model_scores`-Zeile mehr.** `stale = 1`
+  markiert eine Zeile ohne Ledger-Basis, `writeLedgerScore()` setzt `stale = 0`;
+  `loadScores()` filtert `stale = 0` — dieselbe Rangfolge wie vorher.
+- **Eine Ableitung für die Tiefenmenge.** `metrics/sync.mjs` las 112 (alle
+  Tiefen-Suiten), der Wächter 86 (Nicht-Gate + Rotation + 1). Nach dem Merge
+  von #123 gibt es genau eine Formel: `measureRegistry` in `runner-gate.mjs`,
+  gelesen von Wächter, `registry:record` und `metrics/sync.mjs`.
+- **`noteDropHigh` hat einen Leser.** Gezählt werden die echten verworfenen
+  Hochgewichts-Notizen aus `session.digest` (`droppedHigh`) statt eines
+  Literals `null`; `weights` 41 → 43.
+- **Leere Kommazeile** in `suites.mjs` entfernt; `nativeSum` 2461 → 2464.
+- **`portraits` ist Gate-Teil.** `EXPECTED.portraits = 36` (im Lauf gemessen),
+  38. Gate-Suite, `nativeSum` 2464 → 2500; `npm test` läuft **890/890**. Vorher
+  lief die Suite nur per npm-Skript und war in keinem Lauf.
+- **`skill_impulses` bleiben beim Session-Delete** stehen und verlieren nur
+  `job_id` — derselbe Weg wie Telemetrie und Ledger; `session-lifecycle` prüft
+  die Zeile mit `job_id = NULL`.
+- **Doku berichtigt:** README (intake 96 aus `EXPECTED.intake`, Gate-Zahl als
+  Verweis statt Handzahl), `MILESTONES.md` (Anker `orchestrator.mjs:700`),
+  `docs/audits/weights/01-routing.md` (kein Löschpfad mehr, `stale`),
+  `docs/ROADMAP.md` (Registry-Zahlen historisch datiert), `docs/ARCHITEKTUR.md`
+  (Zeilenzahlen).
+
+**Belege:** `npm test` → `GATE pass`, 890/890, `test:docs` grün. `test:deep`:
+2391/2391 PASS, 0 FAIL, `not_run` 0, Rotation vollständig — Exit 1 nur wegen vier
+Chromium-Suiten (`responsive`, `releaseLock`, `poolUi`, `releaseApi`), denen in
+dieser Umgebung Systembibliotheken fehlen (`libX11`, `libXcomposite`, `libXdamage`
+u. a.). Das ist ein Umgebungs-Skip, kein Fehlschlag.
 ## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
 
 **Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
@@ -182,81 +229,4 @@ Arbeit auf `fix/git-filter-tokens`).
 
 **Nicht angefasst:** Level, XP, Preise, Gewichtung; keine Suite abgeschaltet,
 keine Schwelle gesenkt, kein `try/catch` um einen echten Fehler.
-
-## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
-
-**Der Anlass**
-
-Eine Fremdpruefung behauptete, dieselbe Menge werde an mehreren Stellen von
-Hand gefuehrt. Geprueft, nicht geglaubt — und in drei von vier Punkten bestaetigt:
-
-- **Drei Pruefrollen-Listen.** `relation/base.mjs` fuehrte neun Rollen,
-  `review-independence.mjs` sechs, `contracts/output.json` vier. `reviewer` und
-  `auditor` standen nur in der zweiten Liste: keine Rollendatei, kein Sitz,
-  keine Identitaet. Dieselbe Rolle war je nach Leser Pruefer oder nicht.
-- **21 von 39 Rollen ohne Auftraggeber.** Der Baum hatte 18 erreichbare Rollen;
-  unerreichbar waren unter anderem alle fuenf Legacy-Charaktere, `main` und
-  `art-director` — Figuren mit Portraet und ohne Manager.
-- **MCP-Beschreibung falsch.** `factory_enqueue` sagte "sequenziell, ein
-  Worker". Der Daemon arbeitet mit `config.workers` (Default 3), gesenkt durch
-  freie Provider-Slots und CPU-Last (`capacityWorkers`).
-- **Der Pfad in der Behauptung war falsch:** `factory/lib/hierarchy.mjs` gibt es
-  nicht; die Tabelle steht in `factory/lib/domain/hierarchy.mjs`.
-
-**Was jetzt im Baum steht**
-
-- **Eine Quelle** (`factory/lib/role-truth.mjs`): neun Pruefrollen, jede mit
-  Rollendatei. `relation/base.mjs` und `review-independence.mjs` lesen daraus;
-  `contracts/output.json` fuehrt die Liste leer und nennt die Quelle. Damit
-  sagen `isReviewRole` (`model-router.mjs`, `orchestrator.mjs`) und die
-  Buchfuehrung (`relation.mjs`, `relation/evidence.mjs`) dasselbe.
-- **Jede Rolle hat einen Auftraggeber oder einen Grund.** 17 Rollen sind in den
-  Baum gehaengt (`main`, `art-director` an den Orchestrator; die fuenf
-  Legacy-Charaktere an den Abteilungsmanager; `basher`, `harden`, `distill`,
-  `harvest`, `kontext`, `reason`, `synthesize`, `file-picker`, `export-mapper`,
-  `function-mapper` an den Teamlead). `gate`, `preflight`, `post-commit` und
-  `publish` stehen mit Grund in `EXTERNAL_ROLES`: sie brauchen ein externes
-  Protokoll und wuerden im Baum `blocked` liefern. 39 = 35 erreichbar + 4 extern.
-- **Sitze ohne Manager entfernt** (`guild/cast.mjs`): `gate`, `preflight` und
-  `publish` haben keinen Gilden-Sitz mehr. 17 Sitze, 17 Charaktere.
-- **Phantom-Rolle entfernt** (`routing-policy.mjs`): `ROLE_CLASSES` fuehrte
-  `test` ohne Rollendatei; die Rolle heisst `test-agent`.
-- **Der Drift-Test** (`factory/test/catalog-drift.mjs`, Gate-Suite
-  `catalogDrift`, 11 Pruefungen) vergleicht Rollendateien, `HIERARCHY`,
-  `EXTERNAL_ROLES`, Pruefrollen, `contracts/output.json`, Charaktere, Sitze,
-  Cast-Tabelle, Rollenklassen und Spezialisierungen. Vier Pruefungen bauen
-  absichtlich eine Abweichung ein und verlangen, dass sie mit Ort und Rolle
-  benannt wird. Er hat sofort zwei eigene Funde gemacht: den Phantom-Schluessel
-  `test` in `ROLE_CLASSES` und die Cast-Zeile `runner` ohne Rollendatei.
-- **MCP** beschreibt den Default: bis zu `workers` Jobs gleichzeitig (Default 3).
-- **`.mailmap`**: alle Autoren-Schreibweisen zeigen auf
-  `VANNON091118 <vannon.fs1993@gmail.com>`. Vorher zaehlte `git shortlog -sne`
-  fuenf Identitaeten (294/194/4/2/2), jetzt eine (496). Keine Historie
-  umgeschrieben, kein Force-Push.
-
-**Zur Umgehung `factory_enqueue`**
-
-`factory_enqueue` und `POST /api/jobs` pruefen die Rolle gegen die Rollendateien
-(`listRoles`), nicht gegen `HIERARCHY`. Der Baum regelt die **Delegation**
-(`dispatch_job`), nicht den Einstieg. Die vier externen Rollen sind damit als
-Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht.
-
-**Geprueft**
-
-- `npm test` — Exit 0, `pass=831 fail=0 skip=0 not_run=0`, `run=complete`,
-  `GATE pass`.
-- `npm run test:docs` — Exit 0.
-- `npm run test:deep` — Exit 0, `run=complete`, `GATE pass`, kein Skip;
-  `metrics.json` aus diesem Lauf adoptiert.
-- `catalog-drift.mjs` 11/11, davon vier absichtliche Abweichungen erkannt.
-- `hierarchy` 51/51, `guild` 36/36, `review-independence` 11/11,
-  `contract-gate` 48/48, `contract-plan` 36/36, `contract-schema` 11/11,
-  `routing-policy` 9 Pruefungen, `mcp-schemas` 16/16 unveraendert gruen.
-
-**Was ausdruecklich nicht passiert ist**
-
-- Keine Historie umgeschrieben, kein Force-Push, keine Suite abgeschaltet,
-  keine Schwelle gesenkt, kein Charakter geloescht, der in einem Ablauf
-  gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
-- Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
 

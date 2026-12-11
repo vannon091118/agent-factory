@@ -599,6 +599,7 @@ console.log(`SUMMARY  ${SUMMARY_COLUMNS.map(column).join(' ')}`)
 console.log(`SUMMARY  ${SUMMARY_TAIL.map(column).join(' ')}`)
 // Eine Formel, zwei Leser (SUMMARY und Registry-Waechter). Zwei Kopien laufen
 // auseinander, sobald jemand eine Suite umhaengt.
+
 if (!deep && !dockerOnly) {
   const separatedGreen = SEPARATED_SUITES.filter((suite) => unitClean.get(suite.key) === true).length
   if (separatedOnly) {

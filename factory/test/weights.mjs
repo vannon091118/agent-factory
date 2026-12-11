@@ -68,6 +68,21 @@ ok('weights.escalation_warn', escalationLevel('routeRegret', 0.06) === 'warn')
 ok('weights.escalation_escalate', escalationLevel('routeRegret', 0.2) === 'escalate')
 ok('weights.escalation_fail', escalationLevel('routeRegret', 0.5) === 'fail')
 ok('weights.escalation_unknown', escalationLevel('gibtsnicht', 1) === 'unknown' && Object.keys(ESCALATION).length >= 6)
+// noteDropHigh hatte keinen echten Leser: der Report uebergab ein Literal
+// `null` und meldete damit immer `unknown`. Die Schwelle warn 1 / escalate 3 /
+// fail 10 gilt fuer verworfene Notizen mit Gewicht >= 0.8 aus dem Digest.
+ok('weights.escalation_note_drop',
+  escalationLevel('noteDropHigh', 0) === 'ok'
+  && escalationLevel('noteDropHigh', 4) === 'escalate'
+  && escalationLevel('noteDropHigh', 12) === 'fail',
+  [0, 4, 12].map((value) => `${value}:${escalationLevel('noteDropHigh', value)}`).join(' '))
+const reportSource = readFileSync(new URL('../report-weights.mjs', import.meta.url), 'utf8')
+ok('weights.note_drop_has_reader',
+  reportSource.includes("escalationLevel('noteDropHigh', noteDropHigh)")
+  && reportSource.includes("noteDropHigh === null ? 'unknown'")
+  && !reportSource.includes("escalationLevel('noteDropHigh', null)")
+  && reportSource.includes('droppedHigh'),
+  'report-weights zaehlt droppedHigh und meldet ohne Messung unknown')
 
 const coverage = weightCoverage()
 ok('weights.coverage_ids', coverage.length >= 9 && coverage.some((spot) => spot.area === 'measurement') && coverage.every((spot) => spot.state), `${coverage.length} Punkte`)

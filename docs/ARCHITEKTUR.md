@@ -178,12 +178,12 @@ ist zeilengleich aus der alten Datei gezogen.
 
 | Modul | Zeilen | Inhalt |
 |---|---|---|
-| `factory/lib/db/ddl/core.mjs` | 382 | meta, runs, agents, jobs, sessions, Permissionen, Routing |
+| `factory/lib/db/ddl/core.mjs` | 386 | meta, runs, agents, jobs, sessions, Permissionen, Routing |
 | `factory/lib/db/ddl/events.mjs` | 33 | `events`, `agent_status` |
 | `factory/lib/db/ddl/mission.mjs` | 220 | Missions, Stages, Releases, Steps, Batches, Locks, Recoveries |
-| `factory/lib/db/ddl/skills.mjs` | 161 | `progression_ledger`, Skills, Telemetrie, Combos |
+| `factory/lib/db/ddl/skills.mjs` | 165 | `progression_ledger`, Skills, Telemetrie, Combos |
 | `factory/lib/db/ddl/github.mjs` | 64 | GitHub-Verbindung, Repos, Integration-Runs, Branches |
-| `factory/lib/db/ddl/guild.mjs` | 243 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
+| `factory/lib/db/ddl/guild.mjs` | 244 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
 
 ### Wo die Relation liegt (Schnitt vom 10.12.2026)
 
@@ -213,7 +213,7 @@ unten (base → focus → evidence → turn).
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert, über `input.unclassified` sichtbar und in `messageJob` (`orchestrator/api.mjs`) als Eskalation mit Owner und nächster Aktion angelegt, ein Fall je Nachricht (`cause` = `input_unclassified:<inboxId>`); Suite `inbox` 14/14 |
 | Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | `escalate` ist der einzige Schreiber: ein offener Fall pro Mission oder Job und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion. Lesen per `GET /api/escalations`, schließen per `POST /api/escalations/:id/resolve` (CAS auf `open`, doppeltes Schließen idempotent, fremde Origin abgewiesen); belegt in Suite `mission` 52/52, Control-Plane-E2E 14/14 und `escalation-close` mit 9 Pruefungen |
-| Migration/Backfill | `lib/db/migrate.mjs` | 354 Zeilen, `hasColumn`/`ensureColumn` |
+| Migration/Backfill | `lib/db/migrate.mjs` | 414 Zeilen, `hasColumn`/`ensureColumn`, Tabellen-Rebuild für `agent_work_telemetry.job_id` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |

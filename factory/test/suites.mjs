@@ -38,7 +38,11 @@ export const EXPECTED = {
   // 73 + 2: leerer und gefuellter Pool — `/api/config` und `/api/pool`
   // melden dieselbe Zahl.
   models: 75,
-  weights: 41,
+  weights: 43,
+  // Seit 10.12.2026 Gate-Teil: die Sitzzuweisung ist eine Fachregel, kein
+  // Nebenschauplatz. 36 statt 33 (zwei Instanzen derselben Rolle, gedrehte
+  // IDs, `slot`-Zeilen), gemessen im Lauf, nicht geschaetzt.
+  portraits: 36,
   fallback: 6,
   keyless: 7,
   // 4 Cooldown-Faelle + 4 Sperr-Faelle (401 blockt, 401 meldet key_rejected,
@@ -192,7 +196,7 @@ export const EXPECTED = {
   // Adaptive Gilde: Sitzplan, Pin/Auto, Relation Combo, Fokus, Rivalitaet.
   // 0,5 s gemessen: schnell genug fuer das Gate, Pflicht im Tiefenlauf.
   relation: 38,
-  sessionLifecycle: 29,
+  sessionLifecycle: 30,
   skillsSpecialization: 3,
   patchesApi: 22,
   rotation: 9,
@@ -346,7 +350,18 @@ export const EXPECTED = {
 // 2438 gelassen — auf `main` meldet der Waechter damit 2460 gemessen gegen
 // 2438 erwartet. Hier steht die gemessene Summe: 2439 + 22 = 2461. Kein
 // Deckel, keine Senkung; die Zahl kommt aus dem Gate-Lauf nach dem Merge.
-export const REGISTRY_MIN = { gate: 37, deep: 86, nativeSum: 2461 }
+// 10.12.2026, Fehlerklassen: `weights` 41 -> 43 (`noteDropHigh` liest die echten
+// verworfenen Hochgewichts-Notizen, drei Stufenfaelle) und `sessionLifecycle`
+// 29 -> 30 (Loeschen behaelt Ledger und Telemetrie). nativeSum 2461 -> 2464.
+// `deep` war an zwei Stellen verschieden gezaehlt: hier 86 (Nicht-Gate-Teile +
+// Rotation + 1), in `metrics/sync.mjs` 112 (alle Tiefen-Suiten). Seit dem Merge
+// von #123 gibt es genau eine Formel: `measureRegistry` in `runner-gate.mjs`,
+// gelesen von Waechter, `registry:record` und `metrics/sync.mjs`.
+// 10.12.2026, Portraet-Gate: `portraits` (36) ist die 38. Gate-Suite; Gate
+// 37 -> 38, nativeSum 2464 -> 2500. Die Suite lief vorher nur per npm-Skript
+// und war damit in keinem Lauf.
+// 11.12.2026, registry:record: deep 112 -> 86 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 38, deep: 86, nativeSum: 2500 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 
@@ -425,6 +440,10 @@ export const NATIVE_SUITES = [
   // Buehnen-Dialog: reine Ableitung, kein DOM und kein Timer. Gate, weil die
   // Dauerformel und die Farbzuordnung sonst nur in einem npm-Skript leben.
   { key: 'stageDialog', script: 'stage-dialog.mjs', expected: EXPECTED.stageDialog, timeoutMs: 60000, estMs: 80, gate: true },
+  // Cast-Zuweisung: Rolle, Sitz, Eindeutigkeit, Legacy-Grenze. Gate, weil der
+  // Sitzfehler zuletzt nur in einer Suite ausserhalb des Runners sichtbar war.
+  //     10.12.2026 nachgemessen: 50 ms.
+  { key: 'portraits', script: 'portraits.mjs', expected: EXPECTED.portraits, timeoutMs: 60000, estMs: 50, gate: true },
   // Projektion: Status-Snapshots zu Events, Stufenwechsel, Burst-Sortierung.
   { key: 'projection', script: 'projection.mjs', expected: EXPECTED.projection, timeoutMs: 60000, estMs: 300, gate: true },
   // Performance: Profilentscheidung, reduzierte Dauer, Mal-Guard.
@@ -646,7 +665,6 @@ export const NATIVE_SUITES = [
   { key: 'scheduler', script: 'scheduler.mjs', expected: EXPECTED.scheduler, timeoutMs: 120000, estMs: 1200 },
   // 4e. Schema-Freeze und UI-Fehlerpfad ohne Browser.
   { key: 'schema', script: 'schema-freeze.mjs', expected: EXPECTED.schema, timeoutMs: 120000, estMs: 800 },
-  ,
   // 4f. Control Plane Ende-zu-Ende auf der echten DB: Klassifikation, Replan,
   //     parallele Zweige, Eskalation, Recovery, verifizierter Abschluss.
   { key: 'controlPlaneE2e', script: 'control-plane-e2e.mjs', expected: EXPECTED.controlPlaneE2e, timeoutMs: 120000, estMs: 1600 },
@@ -778,3 +796,4 @@ export function selectSuites({ deep = false, e2e = false } = {}) {
   if (!deep) return NATIVE_SUITES.filter((suite) => suite.gate)
   return NATIVE_SUITES.filter((suite) => suite.key !== E2E_KEY || e2e)
 }
+

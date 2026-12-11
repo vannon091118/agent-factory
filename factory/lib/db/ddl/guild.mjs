@@ -222,8 +222,10 @@ export const GUILD_SQL = `
   CREATE INDEX IF NOT EXISTS persona_work_permits_live ON persona_work_permits(revoked_at, expires_at);
   -- Kein Orphan-Skill: ein Skill ohne Agent ist kein Lernen, sondern eine
   -- Zeile ohne Besitzer. Der Guard sitzt in der DB, damit auch ein direkter
-  -- Insert ihn nicht umgehen kann. Beim Entfernen eines Agenten gehen seine
-  -- Lernartefakte mit; die Persona bleibt, verliert aber die Bindung.
+  -- Insert ihn nicht umgehen kann. Beim Entfernen eines Agenten geht nur der
+  -- Besitz des Skill-Pools mit (agent_skills); der Lernverlauf in
+  -- skill_impulses bleibt als Beleg stehen. Die Persona bleibt und verliert
+  -- nur die Bindung.
   CREATE TRIGGER IF NOT EXISTS agent_skills_require_agent
   BEFORE INSERT ON agent_skills
   FOR EACH ROW
@@ -236,7 +238,6 @@ export const GUILD_SQL = `
   FOR EACH ROW
   BEGIN
     DELETE FROM agent_skills WHERE agent_id = OLD.id;
-    DELETE FROM skill_impulses WHERE agent_id = OLD.id;
     UPDATE personas SET agent_id = NULL, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
      WHERE agent_id = OLD.id;
   END;

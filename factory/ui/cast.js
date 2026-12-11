@@ -368,6 +368,9 @@ export function castEntry(role) {
 // Reihenfolge ist der Sitz, nicht der Hash der Identitaets-ID: sortiert man nach
 // `gld_…`, bekam eine zweite Instanz derselben Rolle das Rollengesicht und der
 // niedrigste Sitz ein fremdes. Sichtbar war das ein Sitz mit falschem Portraet.
+// Der Sitz heisst je nach Quelle `seat` (Pool-Zeilen) oder `slot` (Team-Zeilen
+// aus `guild/snapshot.mjs`); beide werden gelesen, damit ein Aufrufer ohne
+// `seat` nicht still wieder nach ID sortiert.
 export function assignPortraits(agents = []) {
   const taken = new Set()
   const assignment = new Map()
@@ -376,7 +379,7 @@ export function assignPortraits(agents = []) {
   for (const entry of agents) {
     const id = typeof entry === 'string' ? entry : String(entry?.id ?? '')
     const role = typeof entry === 'string' ? '' : String(entry?.role ?? '')
-    const seat = typeof entry === 'string' ? 0 : Number(entry?.seat) || 0
+    const seat = typeof entry === 'string' ? 0 : Number(entry?.seat ?? entry?.slot) || 0
     if (!id || seen.has(id)) continue
     seen.add(id)
     ordered.push({ id, role, seat })

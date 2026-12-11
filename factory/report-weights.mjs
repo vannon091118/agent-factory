@@ -65,6 +65,15 @@ const routingEvents = all("SELECT data FROM events WHERE type = 'routing.model' 
 const digestEvents = parseDigestEvents(
   all("SELECT data FROM events WHERE type = 'session.digest' ORDER BY seq DESC LIMIT 500"),
 )
+// Verworfene Notizen mit Gewicht >= 0.8 stehen im Digest-Payload als
+// `droppedHigh`. Ein Literal 0 waere keine Messung: ohne Digest mit diesem
+// Feld bleibt der Wert null und die Stufe `unknown`. Payloads aus der Zeit vor
+// dem Feld zaehlen nicht als Nullmessung.
+const highDropDigests = digestEvents.filter((entry) => entry?.droppedHigh !== null
+  && entry?.droppedHigh !== undefined && Number.isFinite(Number(entry.droppedHigh)))
+const noteDropHigh = highDropDigests.length
+  ? highDropDigests.reduce((sum, entry) => sum + Math.max(0, Number(entry.droppedHigh)), 0)
+  : null
 
 const regrets = routingEvents.map((event) => routeRegret({
   chosen: event.score ?? event.chosen,
@@ -142,12 +151,17 @@ const payload = {
     contextLossRate: contextLoss,
     digests: digestEvents.length,
     noteBuckets: buckets,
+    noteDropHigh,
   },
   levels: {
     contractRejectRate: escalationLevel('contractRejectRate', rejects),
     routeRegret: escalationLevel('routeRegret', regretAvg),
     contextLossRate: escalationLevel('contextLossRate', contextLoss),
-    noteDropHigh: escalationLevel('noteDropHigh', null),
+    // Ohne Digest mit `droppedHigh` gibt es keine Messung. `escalationLevel`
+    // liest `Number(null)` als 0 und meldete dann `ok`; die Stufe wird deshalb
+    // hier ausdruecklich auf `unknown` gesetzt, statt eine Nullmessung zu
+    // erfinden.
+    noteDropHigh: noteDropHigh === null ? 'unknown' : escalationLevel('noteDropHigh', noteDropHigh),
     promptBudgetUse: escalationLevel('promptBudgetUse', prompt.used / Math.max(1, prompt.budget)),
   },
   pool: models,
@@ -203,6 +217,7 @@ console.log(`| Tokens je erfolgreichem Job | ${tokenAvg === null ? 'n/a' : token
 console.log(`| Kontext gekürzt | ${pct(trimmedRate)} | — |`)
 console.log(`| Kontextverlust im Digest | ${pct(contextLoss)} (${digestEvents.length} Digests) | warn ${pct(ESCALATION.contextLossRate.warn)} · eskalieren ${pct(ESCALATION.contextLossRate.escalate)} |`)
 console.log(`| Notizen niedrig/mittel/hoch | ${buckets.niedrig}/${buckets.mittel}/${buckets.hoch} | — |`)
+console.log(`| Verworfen mit Gewicht >= 0.8 | ${noteDropHigh === null ? 'n/a' : noteDropHigh} (${highDropDigests.length} Digests) | warn ${ESCALATION.noteDropHigh.warn} · eskalieren ${ESCALATION.noteDropHigh.escalate} · fail ${ESCALATION.noteDropHigh.fail} |`)
 console.log('')
 console.log('## 4. Gewichtsänderungen und Wirkung')
 console.log('')

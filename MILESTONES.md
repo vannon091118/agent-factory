@@ -1528,8 +1528,8 @@ Offen, blockierend für Merge:
   `routing.contract_retry`; `route-provenance` **8/8**.
 - [x] `contractValidity` mit `contractsSeen` als Nenner, `contractRejectRate` aus Zählern;
   `job-ledger` 9/9.
-- [x] `session.digest` je Job (`orchestrator.mjs:889`), Report rechnet `contextLossRate`
-  daraus; `weights` 40/40.
+- [x] `session.digest` je Job (`orchestrator.mjs:700`), Report rechnet `contextLossRate`
+  daraus; `weights` 40/40 (Stand der Etappe; heute 43, siehe `factory/test/suites.mjs`).
 
 Offen, nicht blockierend: Kennzahlen in der UI; Auth ohne Origin-Pflicht;
 `/api/board/:id/close` ohne Test; Release-Pfad unter Lock; RPM-Fenster.
