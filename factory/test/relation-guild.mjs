@@ -18,9 +18,10 @@ const {
 } = await import('../lib/guild.mjs')
 const {
   classifyFindingError, computeFocus, contextDirective, escalationForFocus,
-  recordRelationEvidence, refreshEditorRivalry, refreshRivalry, relationComboForAgent,
-  relationStatsFor, rivalryBiasFor, rivalryDirective, rivalryFor, selfVoteBlocked,
-  setRivalryBias, updateAgentContextState,
+  poolBaseline, recordRelationEvidence, refreshEditorRivalry, refreshObserverFocus,
+  refreshRivalry, relationComboForAgent, relationStatsFor, rivalryBiasFor,
+  rivalryDirective, rivalryFor, selfVoteBlocked, setRivalryBias,
+  updateAgentContextState,
 } = await import('../lib/relation.mjs')
 
 const results = []
@@ -206,6 +207,62 @@ check('relation.unattributed_no_blame', unattributedRow?.maker_id === null &&
 
 const freshCombo = relationComboForAgent({ actorId: fresh.id, role: 'static-analyst', jobId: 'fresh-job' })
 check('relation.no_phantom', freshCombo === null ? [] : [JSON.stringify(freshCombo)])
+
+// --- Fokus-Schwelle: Anker, Pool ohne den Gemessenen, Schrumpfung ----------
+// Zwei Beobachter derselben Fehlerklasse. Der Pool des einen darf den anderen
+// enthalten, sich selbst aber nicht: sonst ist der Reviewer seine eigene
+// Vergleichsmasse und misst sich gegen einen Durchschnitt, den er mitbestimmt.
+const focusAt = new Date().toISOString()
+const focusStat = (observerId, reported, confirmed, severitySum) => run(
+  `INSERT INTO agent_relation_stats
+   (observer_id, target_id, error_class, role, reported, confirmed, false_alarms, severity_sum, updated_at)
+   VALUES (?, 'focus-target', 'docs', 'crosscheck', ?, ?, 0, ?, ?)`,
+  observerId, reported, confirmed, severitySum, focusAt,
+)
+focusStat('focus-pool', 40, 4, 160) // Quote 0,10
+focusStat('focus-single', 1, 1, 5) // ein Treffer, Schwere 5
+const poolForSingle = poolBaseline('docs', 'focus-single')
+const poolWithSelf = poolBaseline('docs', '')
+check('focus.pool_excludes_observer', poolForSingle === 0.1 &&
+  poolWithSelf === 5 / 41 && poolForSingle !== poolWithSelf
+  ? [] : [JSON.stringify({ poolForSingle, poolWithSelf })])
+
+const single = refreshObserverFocus('focus-single', 'crosscheck')
+check('focus.single_observation', single.escalation === 0 && single.focus > 0 && single.focus < 1
+  ? [] : [JSON.stringify(single)])
+const singleAgain = refreshObserverFocus('focus-single', 'crosscheck')
+check('focus.stable_repeat', singleAgain.focus === single.focus &&
+  singleAgain.threshold === single.threshold &&
+  singleAgain.escalation === single.escalation
+  ? [] : [JSON.stringify({ single, singleAgain })])
+
+// Der Anker ist der einzige gespeicherte Grundwert. Zehn Aufrufe ohne neues
+// Datum duerfen ihn nicht verschieben; `threshold` ist die Ableitung und steht
+// deshalb nicht auf dem Anker.
+const anchorBefore = Number(get('SELECT threshold_base FROM agent_context_state WHERE actor_id = ?', 'focus-single')?.threshold_base)
+for (let index = 0; index < 10; index += 1) refreshObserverFocus('focus-single', 'crosscheck')
+const anchored = get('SELECT threshold, threshold_base FROM agent_context_state WHERE actor_id = ?', 'focus-single')
+check('focus.anchor_stable', anchorBefore === 0.15 &&
+  Number(anchored?.threshold_base) === 0.15 &&
+  Number(anchored?.threshold) !== Number(anchored?.threshold_base) &&
+  Number(anchored?.threshold) === single.threshold
+  ? [] : [JSON.stringify({ anchorBefore, anchored, learned: single.threshold })])
+
+// Ein Lauf, der nur Duplikate liefert, hat nichts gemessen. Der Fokus darf sich
+// nicht bewegen — auch nicht, wenn derselbe Befund zehnmal ankommt.
+const beforeDedupe = get('SELECT focus, threshold FROM agent_context_state WHERE actor_id = ?', reviewer.id)
+const dedupe = recordRelationEvidence({
+  job: reviewerJob,
+  agent: { id: reviewer.id, role: 'crosscheck' },
+  contract: { findings },
+})
+const afterDedupe = get('SELECT focus, threshold FROM agent_context_state WHERE actor_id = ?', reviewer.id)
+check('focus.duplicate_no_drift', dedupe.recorded.length === 0 &&
+  Number(afterDedupe?.focus) === Number(beforeDedupe?.focus) &&
+  Number(afterDedupe?.threshold) === Number(beforeDedupe?.threshold) &&
+  dedupe.focus === Number(beforeDedupe?.focus)
+  ? [] : [JSON.stringify({ beforeDedupe, afterDedupe, dedupe })])
+
 
 // --- Persistenter Kontext -------------------------------------------------
 updateAgentContextState(reviewer.id, {

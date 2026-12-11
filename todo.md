@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **10.12.2026**, Basis `main` @ `59917a7` (#122), Zweig `fix/fehlerklassen` (PR #124), Doku-Schnitt `0.0.13p`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **11.12.2026**, Basis `main` @ `b0749ab` (#123), Zweig `fix/fokus-schwelle` (ab `fix/fehlerklassen` @ `96203a1`, PR #124), Doku-Schnitt `0.0.13q`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -21,6 +21,14 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   simulierte Jobs, und ein simulierter Fall ist keine Messung. Abnahme: je
   Provider mindestens 30 gebuchte Fälle mit `context_atoms`, dann ein
   Schätzwert mit Fallzahl und RMSE im Kommentar der Tabelle.
+
+- [ ] **Tiefenabnahme hier unvollständig: vier Chromium-Skips.** `responsive`,
+  `releaseLock`, `poolUi` und `releaseApi` brauchen ein Chromium-Binary. Ohne
+  `npm run test:ui:install` meldet der Lauf am 11.12.2026 `pass=2396 fail=0
+  not_run=0 skip=4` und damit `run=incomplete`. Das ist Umgebung, kein
+  Fehlschlag — und deshalb nicht als grün gezählt. Abnahme:
+  `npm run test:ui:install` plus `npm run test:ui:libs`, dann
+  `npm run test:deep` mit `run=complete`.
 
 - [ ] **S3-Vorbedingungen ungeprüft.** Keyless-Health, Slot-Zählung ohne Key und
   Score-Rebuild außerhalb des Tests sind am 10.12.2026 **nicht** geprüft
@@ -83,6 +91,12 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 - [ ] **Relation Combo ohne Live-Provider belegt.** Formel, Evidenz und
   Injektion sind gegen Fixtures geprüft; ein echter Review-Lauf mit Provider,
   Fokus-Eskalation und messbaren Kosten fehlt.
+- [ ] **Fokus-Schwelle ohne Live-Provider belegt.** Der Anker
+  (`agent_context_state.threshold_base`), der Pool ohne den Gemessenen und die
+  Schrumpfung (`k = 13`) sind gegen echte Zeilen geprüft (`relation` 43, fünf
+  eigene Fälle); ein Review-Lauf mit Provider, der die Eskalationsstufe
+  tatsächlich auslöst, fehlt. Abnahme: ein Lauf, in dem eine belegte
+  Fehlerserie Stufe 1 erreicht und ein einzelner Befund Stufe 0 bleibt.
 
 ## UI, Bühne und Optik (offen)
 

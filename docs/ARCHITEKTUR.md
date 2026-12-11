@@ -183,7 +183,7 @@ ist zeilengleich aus der alten Datei gezogen.
 | `factory/lib/db/ddl/mission.mjs` | 220 | Missions, Stages, Releases, Steps, Batches, Locks, Recoveries |
 | `factory/lib/db/ddl/skills.mjs` | 165 | `progression_ledger`, Skills, Telemetrie, Combos |
 | `factory/lib/db/ddl/github.mjs` | 64 | GitHub-Verbindung, Repos, Integration-Runs, Branches |
-| `factory/lib/db/ddl/guild.mjs` | 244 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
+| `factory/lib/db/ddl/guild.mjs` | 250 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
 
 ### Wo die Relation liegt (Schnitt vom 10.12.2026)
 
@@ -196,8 +196,8 @@ unten (base → focus → evidence → turn).
 |---|---|---|
 | `factory/lib/relation.mjs` | 140 | Fassade: Combo, Snapshot, Re-Exporte |
 | `factory/lib/relation/base.mjs` | 230 | Rollen, Fehlerklassen, Befundklassifikation, Akteure, Erinnerungstext |
-| `factory/lib/relation/focus.mjs` | 165 | Kontextzustand, Fokus, Eskalation, `contextDirective` |
-| `factory/lib/relation/evidence.mjs` | 151 | `agent_relation_stats`, `recordRelationEvidence`, `relationStatsFor` |
+| `factory/lib/relation/focus.mjs` | 242 | Kontextzustand, Fokus, Eskalation, `contextDirective`, Fokus-Schwelle |
+| `factory/lib/relation/evidence.mjs` | 164 | `agent_relation_stats`, `recordRelationEvidence`, `relationStatsFor` |
 | `factory/lib/relation/rivalry.mjs` | 317 | Rivalität aus gepaarten Telemetrieläufen, Bias-Puffer mit Decay |
 | `factory/lib/relation/turn.mjs` | 76 | `lessonFromContract`, `finalizeTurn` |
 
@@ -213,7 +213,7 @@ unten (base → focus → evidence → turn).
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert, über `input.unclassified` sichtbar und in `messageJob` (`orchestrator/api.mjs`) als Eskalation mit Owner und nächster Aktion angelegt, ein Fall je Nachricht (`cause` = `input_unclassified:<inboxId>`); Suite `inbox` 14/14 |
 | Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | `escalate` ist der einzige Schreiber: ein offener Fall pro Mission oder Job und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion. Lesen per `GET /api/escalations`, schließen per `POST /api/escalations/:id/resolve` (CAS auf `open`, doppeltes Schließen idempotent, fremde Origin abgewiesen); belegt in Suite `mission` 52/52, Control-Plane-E2E 14/14 und `escalation-close` mit 9 Pruefungen |
-| Migration/Backfill | `lib/db/migrate.mjs` | 414 Zeilen, `hasColumn`/`ensureColumn`, Tabellen-Rebuild für `agent_work_telemetry.job_id` |
+| Migration/Backfill | `lib/db/migrate.mjs` | 423 Zeilen, `hasColumn`/`ensureColumn`, Tabellen-Rebuild für `agent_work_telemetry.job_id` |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 73 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |

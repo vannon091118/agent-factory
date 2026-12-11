@@ -126,7 +126,13 @@ export const GUILD_SQL = `
     lessons TEXT NOT NULL DEFAULT '[]',
     context_state TEXT NOT NULL DEFAULT '{}',
     focus REAL NOT NULL DEFAULT 0,
+    -- threshold = gelernte Schwelle fuer Anzeige und Leser. Sie ist eine
+    -- Ableitung und wird nie als Vorlage fuer den naechsten Lauf gelesen.
     threshold REAL NOT NULL DEFAULT 0.15,
+    -- Anker: einmal gesetzt, nie vom Ergebnis ueberschrieben. Ohne ihn hoerte
+    -- die Schwelle ihr eigenes Echo. Bestandszeilen bekommen den Wert einmalig
+    -- aus threshold (migrate.mjs).
+    threshold_base REAL NOT NULL DEFAULT 0.15,
     markers INTEGER NOT NULL DEFAULT 0,
     maker_ticks INTEGER NOT NULL DEFAULT 0,
     ticker_ticks INTEGER NOT NULL DEFAULT 0,
