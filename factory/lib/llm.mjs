@@ -8,6 +8,7 @@ import { trace } from './trace.mjs'
 import { createAdvance, keyWaitCapMs, resolveRoutes } from './llm/keys.mjs'
 import { buildRequest, usageTokens } from './llm/request.mjs'
 import { runToolCalls } from './llm/tool-calls.mjs'
+import { guardRouteTools } from './llm/tool-guard.mjs'
 import { chatResult } from './llm/result.mjs'
 import { chooseReasoningEffort, recordReasoningChoice } from './reasoning.mjs'
 import { compressTurnMessages, maybeCompressOnModelSwitch } from './context-compression.mjs'
@@ -71,12 +72,16 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   }
   // Die Router-Rangfolge ist die Wahrheit. Nur ein direkter Aufruf ohne Liste
   // bekommt den gepinnten Einzelfall.
-  const routes = resolveRoutes(routed, pinnedProvider, wantedModel, allowGlobalBase)
+  let routes = resolveRoutes(routed, pinnedProvider, wantedModel, allowGlobalBase)
   if (!routes.length) {
     const error = new Error('keine Schluessel konfiguriert')
     error.code = 'no_key'
     throw error
   }
+  // Ein Turn mit Werkzeugen braucht eine Route, die sie aufrufen kann. Die
+  // Pruefung sitzt vor dem ersten Request: danach waere sie eine Erklaerung,
+  // kein Schutz. Ohne Werkzeugbedarf bleibt die Rangfolge unveraendert.
+  routes = await guardRouteTools({ routes, needsTools: toolDefs.length > 0, role, jobId })
 
   if (routes[0].providerId !== pinnedProvider) {
     // Der Grund kommt vom Aufrufer: nach einem Contract-Advance ist die Route

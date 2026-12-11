@@ -65,6 +65,9 @@ export const CODE_EXITS = Object.freeze({
   provider_unavailable: 90,
   context_overflow: 93,
   no_pool_model: 94,
+  // Eine Route, die die angeforderten Werkzeuge nicht ausfuehren kann, ist
+  // kein routbarer Kandidat. Kein neuer Exit, dieselbe Bedeutung.
+  tools_unsupported: 94,
 })
 
 export function exitForCode(code) {

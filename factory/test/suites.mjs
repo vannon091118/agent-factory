@@ -129,6 +129,9 @@ export const EXPECTED = {
   // Orchestrator-Schnitt: Exportliste der Fassade, Zyklusfreiheit,
   // Datei- und Funktionsgrenze, kein `export *`, Fassade ohne Koerper.
   orchestratorModule: 8,
+  // Delegations-Luecke: Stufe 1 muss delegieren koennen, ein Manager ohne Kind
+  // ist nicht fertig. 12 Pruefungen, gegen `1c3677f` gezaehlt.
+  gapsOrchestrator: 14,
   // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
   // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
   // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
@@ -468,6 +471,10 @@ export const NATIVE_SUITES = [
   // Datei ueber 300 Zeilen, keine Funktion ueber 60. Gate, weil ein Refactor
   // ohne Waechter beim naechsten Edit wieder zum Monolithen wird.
   { key: 'orchestratorModule', script: 'orchestrator-module.mjs', expected: EXPECTED.orchestratorModule, timeoutMs: 60000, estMs: 150, gate: true },
+  // Der Delegationspfad selbst: Werkzeugliste der Stufe 1, Kind-Anlage, Warte-
+  // zustand, Ablehnungen und der Abbruch zwischen Setup und Exchange. Gate,
+  // weil hier der Fehler sitzt, der eine Mission auf `partial` festhaelt.
+  { key: 'gapsOrchestrator', script: 'gaps-orchestrator.mjs', expected: EXPECTED.gapsOrchestrator, timeoutMs: 120000, estMs: 9000, gate: true },
   // Still ist erlaubt, unbegruendet nicht: jeder leere Catch braucht einen
   // Kommentar mit Grund. Reine Textpruefung ueber den Baum, kein Daemon.
   { key: 'catchHygiene', script: 'catch-hygiene.mjs', expected: EXPECTED.catchHygiene, timeoutMs: 60000, estMs: 250, gate: true },

@@ -15,6 +15,11 @@ export function buildRequest({ route, keyIndex, messages, toolDefs, finalOnly, c
       body: JSON.stringify({
         model: route.model.id,
         messages,
+        // Ein Turn mit Werkzeugbedarf erreicht diesen Zweig nicht mehr mit einem
+        // Modell ohne Werkzeuge: `llm/tool-guard.mjs` lehnt die Route vorher
+        // benannt ab (`tools_unsupported`, Exit 94) oder filtert sie mit Trace
+        // (`routing.tools_filtered`). Die Auslassung gilt nur noch fuer
+        // `finalOnly` und fuer Aufrufe ohne Werkzeugbedarf.
         ...(finalOnly || route.model.supportsTools === false ? {} : { tools: toolDefs, tool_choice: 'auto' }),
         // Die Registry reserviert Output innerhalb des Kontextfensters;
         // maxOutputTokens allein kann bei kleinen lokalen Fenstern zu gross
