@@ -37,7 +37,8 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   dann S3.
 - [ ] **Skill-Injektion, Budget, Veto.** A2 (Injekt wird hinten angehängt und
   zuerst gekürzt), A3 (Prompt-Budget default 0, belegt in
-  `orchestrator.mjs:643`) und A6 (`verdict:block` stoppt nichts) sind
+  `factory/lib/orchestrator/turn/context.mjs`, `budgetTokens`) und A6
+  (`verdict:block` stoppt nichts) sind
   `UNVERIFIED`; A1/A5 (Wirkungsnachweis) fehlen. Abnahme: je Punkt ein Test,
   der ohne die Änderung rot ist.
 - [ ] **Skill-Eskalation.** `is_workstyle` und `agent_pattern_bias` fehlen;
@@ -54,6 +55,12 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Waisen im Windows-Lauf.
 
 ## P1 — Produkt offen
+
+- [ ] **Vier Chromium-Skips im Tiefenlauf.** Am 11.12.2026 meldet
+  `npm run test:deep` vier `SKIP` in den Browser-Suiten; Ursache ist die
+  Umgebung (kein Chromium im Lauf), nicht der Code. Abnahme:
+  `npm run test:ui:install` und ein Tiefenlauf mit 0 Skips; sonst bleibt der
+  Punkt offen.
 
 - [ ] **S3: benannte Pools mit eigenem Gewicht je `(Pool, Modell)`.** Heute gibt
   es keine benannten Pools mit eigenem Modellgewicht (`factory/lib/routing-policy.mjs`

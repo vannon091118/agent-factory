@@ -26,7 +26,9 @@ ok('recovery.reset_allows_again', Boolean(planContextRecovery('job-rec-1', big))
 
 ok('recovery.exit_unchanged', exitForError(Object.assign(new Error('x'), { code: 'context_overflow' })) === JOB_EXIT.contextOverflow && JOB_EXIT.contextOverflow === 93)
 
-const orchestrator = readFileSync(new URL('../lib/orchestrator.mjs', import.meta.url), 'utf8')
+// Seit dem Schnitt vom 11.12.2026 wired der Pump die Recovery;
+// `orchestrator.mjs` ist nur noch die Fassade.
+const orchestrator = readFileSync(new URL('../lib/orchestrator/pool.mjs', import.meta.url), 'utf8')
 // Die Verdrahtung ist eine Reihenfolge, keine Zeilenform: nach der Halbierung
 // muss der Pump den Job per `transition(..., 'requeue', { context })`
 // zuruecksetzen und ihn danach wieder als `queued` fuehren. Die frueher

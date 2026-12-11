@@ -184,15 +184,20 @@ ok('autonomy.release_stays_manual',
 const queueSource = readFileSync(path.join(ROOT, 'factory', 'lib', 'job-queue.mjs'), 'utf8')
 const kindMatch = queueSource.match(/const JOB_KINDS = new Set\(\[([^\]]*)\]\)/)
 const kinds = kindMatch ? kindMatch[1].split(',').map((item) => item.trim().replace(/^'|'$/g, '')) : []
+// Seit dem Schnitt vom 11.12.2026 liegt der Folgejob-Pfad in `turn/finish.mjs`
+// und die Fusion-Grenze im Outjob-Turn. Die Anker zeigen auf die Datei, die
+// die Aussage traegt, nicht auf die Fassade.
 const orchestratorSource = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator.mjs'), 'utf8')
+const turnFinishSource = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'turn', 'settle.mjs'), 'utf8')
+const outjobTurnSource = readFileSync(path.join(ROOT, 'factory', 'lib', 'orchestrator', 'turn', 'outjob.mjs'), 'utf8')
 ok('autonomy.no_second_backjob',
   kinds.length === 4 && kinds.includes('skill_outjob') && !kinds.some((kind) => /autonom/i.test(kind)) &&
-  !/jobKind:\s*'autonom/i.test(orchestratorSource) &&
-  /scheduleSkillOutjob\(job\.id\)/.test(orchestratorSource),
+  !/jobKind:\s*'autonom/i.test(orchestratorSource + turnFinishSource + outjobTurnSource) &&
+  /scheduleSkillOutjob\(job\.id\)/.test(turnFinishSource),
   `kinds=${kinds.join(',')}`)
 
 ok('autonomy.orchestrator_passes_level',
-  /allowFusion:\s*autonomyPolicy\.fusion/.test(orchestratorSource) &&
+  /allowFusion:\s*autonomyPolicy\.fusion/.test(outjobTurnSource) &&
   /allowFusion\s*=\s*true/.test(readFileSync(path.join(ROOT, 'factory', 'lib', 'skills', 'outjob-apply.mjs'), 'utf8')),
   'Laufzeit setzt die Grenze; der Bibliotheks-Default bleibt der manuelle Aufruf')
 
