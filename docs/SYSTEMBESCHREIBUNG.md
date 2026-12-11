@@ -525,7 +525,17 @@ Probe ist `gh --version`; zweiter Lauf geht nicht ins Netz). Ohne `gh` kommt
 `release.branch_binding` nie an seine Prüfung: die Suite scheitert vorher am
 fehlenden Werkzeug, und das Ergebnis sieht wie eine Umgebungslücke aus, obwohl
 eine Prüfung fehlt. Das Schreiben von `fonts.conf` passiert nur in der
-Einrichtung; der Testpfad liest und schreibt nie.
+Einrichtung; der Testpfad liest und schreibt nie. Fehlt `apt-get` oder
+`dpkg-deb`, bleibt `npx playwright install --with-deps chromium` der Ausweg —
+der braucht root.
+
+**Ein fehlender Browser ist rot, kein Skip.** `skipVerdict` in
+`factory/test/runner-gate.mjs` gibt `chromium` kein Skip-Recht: fehlt das
+Binary, wird die UI-Suite als Fehler mit Namen gewertet. `browser.mjs` beendet
+sich bei fehlenden Systembibliotheken ebenfalls mit Exit 1 und `FAIL`.
+`npm run test:deep` muss `skip=0` und `run=complete` melden; die vier früheren
+Skips (`responsive`, `releaseLock`, `poolUi`, `releaseApi`) sind geschlossen,
+`releaseLock` hatte nie einen Browser und trug nur die falsche Registrierung.
 Provider-Keys gehören in lokale Konfiguration oder Secret-Dateien, nicht in
 Git.
 
@@ -789,6 +799,7 @@ npm run test:release                  # Release-Gate mit temporärem Git-Repo
 npm run test:release:api              # Daemon und Chromium
 npm run test:ui:responsive            # responsive UI-Prüfung
 npm run test:ui:libs                  # Browser-Bibliotheken und gh ohne root bereitstellen
+npm run test:e2e:live                 # echter Job gegen den echten Provider (eigene Abnahme)
 npm run test:docker                   # rotierender Docker-Fall
 npm run test:docker:all               # alle Docker-Fälle
 npm run pipeline:docker               # Container bauen, starten, Pipeline fahren
@@ -812,6 +823,12 @@ Tiefen-Teile (`prompt-plan`, `responsive`, `hooks`, `auth`, Registry, Rotation
 und die Selbsttests). Die als `separated` markierten Kerntests stecken dort bereits
 im Pool; der 60-Sekunden-Deckel des Alltagsgates gilt nicht. Browser-E2E läuft
 nur mit `--e2e` mit (`npm run test:deep:e2e`), Docker nie.
+
+Der echte Provider-Lauf ist eine eigene Abnahme: `npm run test:e2e:live` startet
+einen echten Daemon, seeded den Modell-Pool und fährt einen echten Job gegen den
+Provider (Secrets `Nvidia`/`Agnes`, Netz nötig). Der Lauf schreibt seinen Beleg
+mit maskierten Key-Referenzen nach `docs/evidence/e2e-live/`. Ein fehlender
+Key oder ein HTTP 401 ist rot, kein Skip.
 
 Das Tiefen-Gate ist die **Abnahme für einen Release**, nicht der Befehl für
 jeden Zwischenstand: Es dauert länger, braucht Chromium für die UI-Teile und

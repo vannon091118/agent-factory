@@ -40,13 +40,163 @@ Mit der einen Quelle fuer Rollen (`0.0.13k`) ist `0.0.13h` gefolgt.
 Mit dem geprueften Vertrag und dem typisierten Netzfehler (`0.0.13l`) ist
 `0.0.13i` gefolgt.
 Mit den Schlagworten und der unabhaengigen CVaR-Messung (`0.0.13r`) ist
-`0.0.13l` selbst hierher gewandert. Mit der festen CVaR-Schwelle 37
-(`0.0.13u`) ist `0.0.13m` gefolgt.
+`0.0.13l` selbst hierher gewandert. Mit Chromium im Testbaum und dem echten
+Live-E2E (`0.0.13t`) ist `0.0.13m` gefolgt. Mit der festen CVaR-Schwelle 37
+(`0.0.13w`) sind `0.0.13q` und `0.0.13p` gefolgt; `0.0.13o` stand zusaetzlich
+noch im Changelog und ist nur hier.
 Die Einträge sind unverändert übernommen.
 
 Ältere Historie vor `0.0.1` und die ausführlichen Auftragsberichte stehen
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
+
+## 0.0.13q — 2026-12-11 — Fokus-Schwelle hört auf, sich selbst zu bestätigen
+
+**Zweig `fix/fokus-schwelle`** (PR gegen `main`), abgezweigt von
+`fix/fehlerklassen` @ `96203a1`; kein Rebase, kein Force-Push.
+Repariert sind die Funde aus der Fremdprüfung der Relation-Schwelle.
+
+- **Der Anker ist ein eigener Wert.** `agent_context_state.threshold_base` hält
+  den Grundwert; `threshold` bleibt die gelernte Ableitung für Anzeige und
+  Leser. Vorher war `threshold` beides — Vorlage und Ergebnis. Die Schwelle
+  hörte damit ihr eigenes Echo, und jeder Aufruf ohne neue Daten drehte sie
+  weiter in Richtung Pool. Bestandszeilen bekommen den Anker in `migrate.mjs`
+  einmalig aus `threshold` (nullable, idempotent, kein Umbau bei zweitem Start).
+- **Ein Reviewer ist nicht seine eigene Vergleichsmasse.** `poolBaseline`
+  schließt `observer_id = ?` aus. Gibt es keinen Pool, wird keine Quote
+  erfunden: `null` statt Default 0,15.
+- **Schrumpfung statt roher Quote.** `rate = (confirmed + k · poolQuote) /
+  (reported + k)` mit `k = 13`. Herleitung im Code-Kommentar: eine Meldung mit
+  einem Treffer, Schwere 5, Pool-Quote 0,15 ergibt `k = 13` → `focus 0,838`
+  (Stufe 0), `k = 5` → `1,529` (Stufe 1), `k = 0` → `4` (Stufe 3).
+- **Duplikate bewegen nichts.** `refreshObserverFocus` läuft erst nach
+  `if (recorded.length)`. Ein Lauf, der nur Wiederholungen liefert, liest den
+  gespeicherten Stand und schreibt ihn nicht neu.
+- **Fünf Prüfungen halten das fest** (`relation` 38 → 43):
+  `focus.pool_excludes_observer`, `focus.single_observation`,
+  `focus.stable_repeat`, `focus.anchor_stable`, `focus.duplicate_no_drift`.
+  `nativeSum` 2500 → 2505 (`npm run registry:record`).
+- **Fremdprofil entfernt.** `factory/memory/user-profile.md` beschrieb ein
+  anderes Projekt (Siedlungsspiel, C11/raylib, fremde Hardware). Kein Code liest
+  die Datei; der Verweis in `factory/MEMORY.md` ist mitgelöscht. Die Historie
+  bleibt unverändert.
+- **Zwei Wahrheiten zusammengeführt.** README sagte „Tiefenabnahme nicht grün“,
+  der Changelog meldete PASS-Zahlen. Beide nennen jetzt den Stand dieses Laufs,
+  samt vier Umgebungs-Skips. `docs/ARCHITEKTUR.md` trägt die neuen
+  Zeilenzahlen.
+
+**Belege:** `npm test` → `GATE pass`, 895/895, `test:docs` Exit 0. `test:deep`:
+2396/2396 PASS, 0 FAIL, `not_run` 0, 185,2 s — **Exit 1**, weil
+`skip=4` und damit `run=incomplete`; es fehlt ein Chromium-Binary, nicht ein
+Prüfergebnis. Die vier Teile (`responsive`, `releaseLock`, `poolUi`,
+`releaseApi`) sind deshalb als offen geführt, nicht als grün.
+
+## 0.0.13p — 2026-12-10 — Fehlerklassen: der Verlauf bleibt, der Sitz stimmt
+
+**Zweig `fix/fehlerklassen`** (PR #124), abgezweigt von `main` @ `59917a7`
+(#122); #123 ist als Merge nachgezogen, kein Rebase, kein Force-Push.
+Repariert sind die Funde aus dem Suchlauf „Fehlerklassen von heute“.
+
+- **Sitz statt ID, auch beim Aufrufer.** `TeamGrowth.jsx` reicht `slot` als
+  `seat` durch, `assignPortraits` liest `seat ?? slot`; `portraits` 33 → 36
+  (zwei `team-lead`-Instanzen, gedrehte IDs, Zeilen mit `slot`).
+- **`session-api` 39 bleibt 39.** Der Capability-Refresh am offenen Stub ist
+  strikt 200; der 502-Fall bleibt der eigene Fall nach geschlossenem Stub. Kein
+  Oder mehr, kein echtes Netz (`NVIDIA_BASE_URL` zeigt auf den Stub).
+- **`deleteSession` löscht keine Historie mehr.** `agent_work_telemetry.job_id`
+  und `progression_ledger.ref_id` werden auf NULL gesetzt, die Zeilen bleiben.
+  `job_id` ist in der DDL nullable; `migrate.mjs` baut Bestands-DBs per
+  Tabellen-Rebuild um (ALTER TABLE kann NOT NULL nicht entfernen).
+  `session-lifecycle` 29 → 30.
+- **`agents_delete_skills` löscht nur noch `agent_skills`.** `skill_impulses`
+  bleibt als Lernbeleg stehen.
+- **`rebuildModelScores()` löscht keine `model_scores`-Zeile mehr.** `stale = 1`
+  markiert eine Zeile ohne Ledger-Basis, `writeLedgerScore()` setzt `stale = 0`;
+  `loadScores()` filtert `stale = 0` — dieselbe Rangfolge wie vorher.
+- **Eine Ableitung für die Tiefenmenge.** `metrics/sync.mjs` las 112 (alle
+  Tiefen-Suiten), der Wächter 86 (Nicht-Gate + Rotation + 1). Nach dem Merge
+  von #123 gibt es genau eine Formel: `measureRegistry` in `runner-gate.mjs`,
+  gelesen von Wächter, `registry:record` und `metrics/sync.mjs`.
+- **`noteDropHigh` hat einen Leser.** Gezählt werden die echten verworfenen
+  Hochgewichts-Notizen aus `session.digest` (`droppedHigh`) statt eines
+  Literals `null`; `weights` 41 → 43.
+- **Leere Kommazeile** in `suites.mjs` entfernt; `nativeSum` 2461 → 2464.
+- **`portraits` ist Gate-Teil.** `EXPECTED.portraits = 36` (im Lauf gemessen),
+  38. Gate-Suite, `nativeSum` 2464 → 2500; `npm test` läuft **890/890**. Vorher
+  lief die Suite nur per npm-Skript und war in keinem Lauf.
+- **`skill_impulses` bleiben beim Session-Delete** stehen und verlieren nur
+  `job_id` — derselbe Weg wie Telemetrie und Ledger; `session-lifecycle` prüft
+  die Zeile mit `job_id = NULL`.
+- **Doku berichtigt:** README (intake 96 aus `EXPECTED.intake`, Gate-Zahl als
+  Verweis statt Handzahl), `MILESTONES.md` (Anker `orchestrator.mjs:700`),
+  `docs/audits/weights/01-routing.md` (kein Löschpfad mehr, `stale`),
+  `docs/ROADMAP.md` (Registry-Zahlen historisch datiert), `docs/ARCHITEKTUR.md`
+  (Zeilenzahlen).
+
+**Belege:** `npm test` → `GATE pass`, 890/890, `test:docs` grün. `test:deep`:
+2391/2391 PASS, 0 FAIL, `not_run` 0, Rotation vollständig — Exit 1 nur wegen vier
+Chromium-Suiten (`responsive`, `releaseLock`, `poolUi`, `releaseApi`), denen in
+dieser Umgebung Systembibliotheken fehlen (`libX11`, `libXcomposite`, `libXdamage`
+u. a.). Das ist ein Umgebungs-Skip, kein Fehlschlag.
+
+## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
+
+**Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
+`nativeSum !== REGISTRY_MIN.nativeSum`. Wuchs der Baum um Pruefungen, war die
+Pruefung rot und der Text sagte „eine Suite oder ihre Pruefungen sind
+verschwunden" — obwohl nichts verschwunden war. Auf `main` nach #121 gemessen:
+**2460** gegen Soll 2438, also `FAIL registry.shrunk` und `GATE fail` in einem
+Lauf, der 851/851 gruen war.
+
+**Die neue Regel** (`factory/test/runner-gate.mjs`, `checkRegistry`):
+
+| Richtung | Antwort |
+|---|---|
+| unter dem Soll | echter Verlust: Gate rot, `FAIL registry.shrunk` mit der Differenz in Pruefungen (bzw. Suiten bei `gate`/`deep`) |
+| ueber dem Soll | kein Fehler: Lauf gruen, `WARN registry.stale` mit alter und neuer Zahl und dem Hinweis `npm run registry:record` |
+
+Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Der Fehlertext nennt
+deshalb den Hinweis, der ohne Einzelzahl traegt: faellt nur die Summe, prueft
+eine vorhandene Suite weniger; faellt auch `gate` oder `deep`, fehlt ein
+Registry-Eintrag.
+
+**Ein Werkzeug statt Handarbeit:** `npm run registry:record`
+(`factory/tools/registry-record.mjs`) rechnet den Stand mit `measureRegistry`
+und schreibt ihn nach `REGISTRY_MIN` in `factory/test/suites.mjs`, dazu eine
+Kommentarzeile mit Datum, alter und neuer Zahl. Die Kommentarhistorie bleibt
+stehen und wird nur ergaenzt. Ohne Unterschied schreibt das Werkzeug nichts.
+
+**Zwei Faelle in der Registry-Suite** (`gate-probe.mjs`, jetzt 18 statt 16):
+`gate.registry_shortfall_is_red` (2455 gegen 2461 -> rot, `registry.shrunk`,
+„6 Pruefungen" genannt; 36 Gate-Suiten -> „fehlt ein Registry-Eintrag") und
+`gate.registry_growth_warns_only` (2470 gegen 2461 -> gruen, eine
+`registry.stale`-Zeile mit beiden Zahlen). Die Probe laeuft vor jedem Gate- und
+Tiefenlauf und zaehlt nicht in `EXPECTED`; die Summe bleibt bei 2461.
+
+## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
+
+
+**Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)
+war nicht drin. Jetzt ist `main` gemergt (kein Rebase, kein Force-Push):
+`factory/test/suites.mjs` fuehrt `EXPECTED.hooks` mit **71** aus #121 (22 neue
+Shell-Faelle), nicht mit den alten 49.
+
+**Zwei Kollisionen, beide von Hand aufgeloest.** Git hat `suites.mjs`
+textlich sauber zusammengefuehrt; kollidiert hat der Inhalt:
+
+| Stelle | vorher (Zweig) | #121 / `main` | jetzt |
+|---|---|---|---|
+| `EXPECTED.hooks` | 49 | 71 | **71** (von `main`) |
+| `REGISTRY_MIN.nativeSum` | 2439 | 2438 (stale) | **2461** (gemessen) |
+
+`main` hat `EXPECTED.hooks` auf 71 gezogen, `nativeSum` aber bei 2438 gelassen.
+Der Waechter meldet dort 2460 gemessen gegen 2438 erwartet. Hier steht die
+Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
+(Shell-Faelle) = 2461. Kein Deckel, keine Senkung.
+
+**Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
+2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
+`factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
 
 ## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
 
@@ -1542,6 +1692,7 @@ Position eines kritischen Abschnitts noch eine Formatveränderung.
 - Die Mindeststichprobe 20 für CVaR ist gesetzt, nicht gemessen.
 - Der volle Tiefenlauf mit `gh` und Chromium fehlt weiter (siehe `todo.md`).
 
+
 ## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
 
 **Der Anlass**
@@ -1618,4 +1769,5 @@ Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht
   keine Schwelle gesenkt, kein Charakter geloescht, der in einem Ablauf
   gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
 - Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
+
 
