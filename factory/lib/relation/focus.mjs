@@ -12,14 +12,24 @@ export function ensureContextState(actorId, role = '') {
   if (!row) {
     run(
       `INSERT OR IGNORE INTO agent_context_state
-       (actor_id, role, summary, lessons, context_state, focus, threshold, markers, maker_ticks, ticker_ticks, turns, updated_at)
-       VALUES (?, ?, '', '[]', '{}', 0, ?, 0, 0, 0, 0, ?)`,
-      id, clean(role, 60), DEFAULT_THRESHOLD, nowIso(),
+       (actor_id, role, summary, lessons, context_state, focus, threshold, threshold_base, markers, maker_ticks, ticker_ticks, turns, updated_at)
+       VALUES (?, ?, '', '[]', '{}', 0, ?, ?, 0, 0, 0, 0, ?)`,
+      id, clean(role, 60), DEFAULT_THRESHOLD, DEFAULT_THRESHOLD, nowIso(),
     )
     row = get('SELECT * FROM agent_context_state WHERE actor_id = ?', id)
   } else if (role && row.role !== role) {
     run('UPDATE agent_context_state SET role = ?, updated_at = ? WHERE actor_id = ?', clean(role, 60), nowIso(), id)
     row = { ...row, role: clean(role, 60) }
+  }
+  // Der Anker wird genau einmal gesetzt. Fehlt er (Zeile ohne Migration), wird
+  // der gespeicherte Wert uebernommen; danach schreibt ihn niemand mehr.
+  if (row && row.threshold_base === null) {
+    const anchor = Number(row.threshold) || DEFAULT_THRESHOLD
+    run(
+      'UPDATE agent_context_state SET threshold_base = ?, updated_at = ? WHERE actor_id = ? AND threshold_base IS NULL',
+      anchor, nowIso(), id,
+    )
+    row = { ...row, threshold_base: anchor }
   }
   return row
 }
@@ -66,15 +76,52 @@ export function updateAgentContextState(actorId, {
 }
 
 /**
- * Fokus-Formel, absichtlich ohne DB: Fehlerquote gegen die gelernte Schwelle,
- * gewichtet mit Schwere und Stichprobe. 0 = keine Auffaelligkeit; ab 1 wird
- * die Relation Combo geladen, ab 2 statische Export-Analyse angefordert, ab 3
- * zwei Researcher plus Crosschecker.
+ * Pseudo-Zaehler der Schrumpfung. Herleitung, nicht gewaehlt:
+ *
+ * Eine einzige Meldung mit einem Treffer darf die Eskalationsstufe 0 nicht
+ * verlassen, auch im unguenstigsten Fall. Unguenstigster Fall sind Schwere 5
+ * (severityFactor 1,6), eine Meldung (sampleFactor 0,4 + 1/10 = 0,5) und eine
+ * Pool-Quote auf der Hoehe des Defaults (0,15).
+ *
+ *   focus < 1  <=>  pressure * 1,6 * 0,5 - 0,6 < 1 / 1,6
+ *              <=>  pressure < 1,53125
+ *   threshold  =  clamp(Anker 0,15 * 0,7 + Pool 0,15 * 0,3; 0,05; 0,3) = 0,15
+ *              =>  rate < 0,2297
+ *   (1 + 0,15k) / (1 + k) < 0,2297  =>  k > 9,66
+ *
+ * k = 10 reicht rechnerisch (rate 0,2273, focus 0,98) und liegt damit 2 % unter
+ * der Grenze — eine zweite Meldung derselben Person kippt das. k = 5 ist zu
+ * klein: rate 0,2917, focus 1,53, also Stufe 1 fuer einen einzelnen Befund.
+ * k = 13 ist die naechste ungerade Zahl mit echtem Abstand: rate 0,2107,
+ * pressure 1,40, focus 0,84 — Stufe 0, 16 % unter der Grenze.
+ *
+ * Ein k = 0 schaltet die Schrumpfung ab und liefert wieder die rohe Quote.
  */
-export function computeFocus({ reported = 0, confirmed = 0, severityAvg = 3, threshold = DEFAULT_THRESHOLD } = {}) {
+export const FOCUS_SHRINK_K = 13
+
+/**
+ * Fokus-Formel, absichtlich ohne DB: geschrumpfte Fehlerquote gegen die
+ * gelernte Schwelle, gewichtet mit Schwere und Stichprobe. 0 = keine
+ * Auffaelligkeit; ab 1 wird die Relation Combo geladen, ab 2 statische
+ * Export-Analyse angefordert, ab 3 zwei Researcher plus Crosschecker.
+ *
+ * Die Quote wird geschrumpft, nicht roh geteilt: `(confirmed + k * poolQuote) /
+ * (reported + k)`. Eine Stichprobe von eins trifft damit nicht den Deckel, und
+ * ein Beobachter, der genau so oft daneben liegt wie der Pool, bleibt bei der
+ * Pool-Quote statt bei 100 %.
+ */
+export function computeFocus({
+  reported = 0,
+  confirmed = 0,
+  severityAvg = 3,
+  threshold = DEFAULT_THRESHOLD,
+  poolQuote = 0,
+  k = FOCUS_SHRINK_K,
+} = {}) {
   const total = Math.max(0, Number(reported) || 0)
   if (!total) return 0
-  const rate = Math.max(0, Number(confirmed) || 0) / total
+  const prior = Math.max(0, Number(k) || 0)
+  const rate = (Math.max(0, Number(confirmed) || 0) + prior * clamp(poolQuote, 0, 1)) / (total + prior)
   const pressure = rate / Math.max(0.01, Number(threshold) || DEFAULT_THRESHOLD)
   const severityFactor = 0.6 + 0.2 * clamp(severityAvg || 1, 1, 5)
   const sampleFactor = Math.min(1, 0.4 + total / 10)
@@ -96,13 +143,31 @@ export function requestedChecksFor(escalation) {
   return []
 }
 
-function poolBaseline(errorClass) {
+/**
+ * Pool-Quote einer Fehlerklasse ohne den Gemessenen. Ein Reviewer ist nicht
+ * seine eigene Vergleichsmasse: steht er selbst im Pool, misst er sich gegen
+ * einen Durchschnitt, den er mitbestimmt. `null` heisst: es gibt keinen Pool,
+ * und dann wird auch keine Quote erfunden.
+ */
+function poolBaseline(errorClass, excludeObserverId = '') {
   const row = get(
-    'SELECT SUM(confirmed) AS confirmed, SUM(reported) AS reported FROM agent_relation_stats WHERE error_class = ?',
-    errorClass,
+    `SELECT SUM(confirmed) AS confirmed, SUM(reported) AS reported
+       FROM agent_relation_stats
+      WHERE error_class = ? AND observer_id <> ?`,
+    errorClass, String(excludeObserverId || ''),
   )
   const reported = Number(row?.reported || 0)
-  return reported ? Number(row.confirmed || 0) / reported : DEFAULT_THRESHOLD
+  return reported ? Number(row.confirmed || 0) / reported : null
+}
+
+/**
+ * Die gelernte Schwelle kommt aus Anker und Pool, nie aus dem letzten Ergebnis.
+ * Der Anker ist der einzige gespeicherte Grundwert und wird hier nie
+ * zurueckgeschrieben; 70/30 haelt den eigenen Grundwert in der Mehrheit und
+ * laesst den Pool nur korrigieren.
+ */
+function learnedThreshold(anchor, pool) {
+  return clamp(anchor * 0.7 + pool * 0.3, 0.05, 0.3)
 }
 
 function refreshObserverFocus(observerId, role = '') {
@@ -112,9 +177,16 @@ function refreshObserverFocus(observerId, role = '') {
     observerId,
   )
   const state = ensureContextState(observerId, role)
+  const anchor = Number(state?.threshold_base) || Number(state?.threshold) || DEFAULT_THRESHOLD
   if (!rows.length) {
     updateAgentContextState(observerId, { role, focus: 0 })
-    return { focus: 0, threshold: Number(state.threshold) || DEFAULT_THRESHOLD, escalation: 0 }
+    return {
+      focus: 0,
+      threshold: learnedThreshold(anchor, DEFAULT_THRESHOLD),
+      escalation: 0,
+      reported: 0,
+      confirmed: 0,
+    }
   }
   let reported = 0
   let confirmed = 0
@@ -126,16 +198,21 @@ function refreshObserverFocus(observerId, role = '') {
     reported += n
     confirmed += Number(row.confirmed || 0)
     severitySum += Number(row.severity_sum || 0)
-    baseline += poolBaseline(row.error_class) * n
+    const quote = poolBaseline(row.error_class, observerId)
+    // Ohne Pool gibt es keine Gewichtung; ein erfundenes 0,15 als Pool-Quote
+    // waere eine Behauptung ueber fremde Beobachter.
+    if (quote === null) continue
+    baseline += quote * n
     baselineMass += n
   }
   const pool = baselineMass ? baseline / baselineMass : DEFAULT_THRESHOLD
-  const threshold = clamp((Number(state.threshold) || DEFAULT_THRESHOLD) * 0.7 + pool * 0.3, 0.05, 0.3)
+  const threshold = learnedThreshold(anchor, pool)
   const focus = computeFocus({
     reported,
     confirmed,
     severityAvg: reported ? severitySum / reported : 3,
     threshold,
+    poolQuote: pool,
   })
   updateAgentContextState(observerId, { role, focus, threshold })
   return { focus, threshold, escalation: escalationForFocus(focus), reported, confirmed }
@@ -162,4 +239,4 @@ export function contextDirective(actorId, maxChars = 520) {
     .join('\n').slice(0, maxChars)
 }
 
-export { refreshObserverFocus }
+export { refreshObserverFocus, poolBaseline, learnedThreshold }

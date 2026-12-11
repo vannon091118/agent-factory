@@ -17,7 +17,7 @@ import { rivalryFor } from './relation/rivalry.mjs'
 // Die Namen bleiben hier; die Koerper liegen in ./relation/*. Kein Aufrufer aendert sich.
 export { REVIEW_ROLES, MAKER_ROLES, ERROR_CLASSES, classifyFindingError, severityOf, actorRole, actorName, resolveMakerActor } from './relation/base.mjs'
 export { recordRelationEvidence, relationStatsFor } from './relation/evidence.mjs'
-export { ensureContextState, updateAgentContextState, computeFocus, escalationForFocus, requestedChecksFor, contextDirective } from './relation/focus.mjs'
+export { ensureContextState, updateAgentContextState, computeFocus, escalationForFocus, requestedChecksFor, contextDirective, refreshObserverFocus, poolBaseline, learnedThreshold, FOCUS_SHRINK_K } from './relation/focus.mjs'
 export { refreshRivalry, refreshEditorRivalry, refreshRivalries, selfVoteBlocked, rivalryActorForPin, rivalryBiasFor, setRivalryBias, rivalryFor, rivalryDirective } from './relation/rivalry.mjs'
 export { finalizeTurn } from './relation/turn.mjs'
 
