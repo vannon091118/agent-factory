@@ -68,7 +68,7 @@ export const EXPECTED = {
   mission: 52,
   // Rechte-Preflight vor Stufe 1: Ableitung je Werkzeug und Pfadbereich,
   // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
-  preflight: 43,
+  preflight: 44,
   // Rechte als Grenze: der Guard `rechte-preflight` je Werkzeugklasse —
   // erlaubt, gesperrt, widerrufen, ohne Rechteblock. 20 Pruefungen plus
   // Fusszeile.
