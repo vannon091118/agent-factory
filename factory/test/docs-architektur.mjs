@@ -364,10 +364,13 @@ const ANKER = [
   [ORCH, 102, 'state.roleModes'],
   [ORCH, 103, 'state.dynamicRoles'],
   [ORCH, 9, '} from \'./store.mjs\''],
-  [ORCH, 1529, 'async function pump()'],
-  [ORCH, 1720, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
-  [ORCH, 1722, "export function status(sessionId = '')"],
-  [ORCH, 1726, 'export async function shutdown()'],
+  // +9 Zeilen: der Contract prueft seit dem 10.12. blockierte Schreibaufrufe
+  // (`blockedWritesOf`), damit ein Job nicht "complete" meldet, was nie
+  // geschrieben wurde.
+  [ORCH, 1538, 'async function pump()'],
+  [ORCH, 1729, '// Die Lese-Fassade liegt in orchestrator/status.mjs'],
+  [ORCH, 1731, "export function status(sessionId = '')"],
+  [ORCH, 1735, 'export async function shutdown()'],
   ['factory/lib/orchestrator/status.mjs', 15, 'Nichts hier umsortieren'],
   ['factory/lib/orchestrator/status.mjs', 16, "export function statusFor(state, sessionId = '')"],
   ['factory/lib/orchestrator/status.mjs', 17, 'modelConfig()'],
