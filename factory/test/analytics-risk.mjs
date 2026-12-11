@@ -79,12 +79,21 @@ try {
     { key: 'a', id: 'a', xp: 100, stats: { completed: 10, jobs: 10 }, router: { score: 0.8, attempts: 10, reliability: 0.9 }, competence: { samples: 20, composite: 0.8, efficiency: 0.7 }, relation: { confirmed: 0 }, cost: { perJob: 1000 }, role: 'editor' },
     { key: 'b', id: 'b', xp: 100, stats: { completed: 10, jobs: 10 }, router: { score: 0.8, attempts: 10, reliability: 0.9 }, competence: { samples: 20, composite: 0.8, efficiency: 0.7 }, relation: { confirmed: 0 }, cost: { perJob: 1000 }, role: 'editor' },
   ]
-  const withRisk = rankGuild(entries.map((entry) => ({ ...entry, risk: { cvar: 0.1, wilsonLower: 0.9 } })))
+  const withRisk = rankGuild(entries.map((entry) => ({
+    ...entry,
+    risk: { cvar: 0.1, quality: 0.1, qualitySamples: 40, qualityBasis: 'cvar', mean: 0.8, wilsonLower: 0.9 },
+  })))
   const withoutRisk = rankGuild(entries)
   ok('risk.rank_exposes', withRisk.every((entry) => entry.risk && entry.risk.cvar === 0.1))
-  ok('risk.weighted_sum_untouched',
-    withRisk.every((entry, index) => entry.score === withoutRisk[index].score),
-    `${withRisk.map((entry) => entry.score).join(',')}`)
+  // Die gewichtete Summe liest die Qualitaetskomponente. Ein CVaR von 0.1 muss
+  // den Score senken; der alte Composite-Median (0.8) ist nicht mehr die Basis.
+  ok('risk.ranking_reads_quality',
+    withRisk.every((entry, index) =>
+      entry.score < withoutRisk[index].score &&
+      entry.scoreParts.competence === 0.1 &&
+      entry.scoreParts.qualityBasis === 'cvar' &&
+      withoutRisk[index].scoreParts.qualityBasis === 'composite_fallback'),
+    `mit=${withRisk.map((entry) => entry.score).join(',')} ohne=${withoutRisk.map((entry) => entry.score).join(',')}`)
 
   // --- 4. Echte Zeilen je agent_id ---------------------------------------
   const now = new Date().toISOString()

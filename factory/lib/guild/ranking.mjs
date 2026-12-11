@@ -2,7 +2,7 @@
 // Bloecke sind zeilengleich verschoben; nur Importe und Exportliste sind neu.
 
 import { all, get } from '../db.mjs'
-import { CVAR_MIN_SAMPLES, cvarLowerTail, wilsonLower } from '../analytics/risk.mjs'
+import { CVAR_MIN_SAMPLES, cvarLowerTail, qualityRisk, wilsonLower } from '../analytics/risk.mjs'
 import { modelScores } from '../model-router.mjs'
 import { LEVEL_THRESHOLDS_BASE, levelForXp } from '../progression.mjs'
 import { TEAM_SIZE, parseJson } from './base.mjs'
@@ -24,11 +24,14 @@ function blankMetric() {
     relation: { reported: 0, confirmed: 0, unconfirmed: 0, falseAlarms: 0, lastAt: null },
     cost: { tokens: 0, perJob: 0 },
     // Risiko aus echten Zeilen: schlechtester Tail der Qualitaet (CVaR) und
-    // Wilson-Untergrenze der Erfolgsquote. Null plus Grund, solange die
-    // Stichprobe fehlt. Beide Werte werden nur gelesen, nicht gewichtet.
+    // Wilson-Untergrenze der Erfolgsquote. `quality` ist die Komponente, die
+    // das Ranking liest; unter der Mindeststichprobe ist sie der Mittelwert
+    // ueber alle Episoden (`qualityBasis = mean_all`).
     risk: {
       cvar: null, cvarReason: 'keine Messläufe', cvarSamples: 0, cvarTail: 0,
       cvarAlpha: 0.10, cvarMinSamples: CVAR_MIN_SAMPLES,
+      mean: null, quality: null, qualityBasis: 'none', qualityReason: 'keine Messläufe',
+      qualitySamples: 0,
       wilsonLower: null, wilsonReason: 'keine abgeschlossenen oder fehlgeschlagenen Jobs',
       wilsonSamples: 0, successRate: null,
     },
@@ -155,10 +158,10 @@ function metricsForIdentities(rows = []) {
     metric.competence.efficiency = Number(medianOf(efficiencies.get(id) || []).toFixed(4))
     metric.cost.tokens = metric.tokens
     metric.cost.perJob = metric.jobs ? Math.round(metric.tokens / metric.jobs) : 0
-    // CVaR ueber die Qualitaetszeilen dieses Sitzplatzes (eine Identitaet traegt
-    // genau einen Agenten, also ist das dieselbe Bezugsgroesse wie agent_id),
-    // Wilson aus den gezaehlten completed/failed. Die gewichtete Summe in
-    // `rankGuild` liest diese Felder nicht.
+    // Qualitaet: unterer Tail ueber der Mindeststichprobe, darunter der
+    // Mittelwert ueber alle Episoden. Der Composite-Median bleibt daneben
+    // stehen, ist aber nicht mehr die Komponente der gewichteten Summe.
+    const qrisk = qualityRisk(qualities.get(id) || [])
     const cvar = cvarLowerTail(qualities.get(id) || [])
     const wilson = wilsonLower(metric.completed, metric.failed)
     metric.risk = {
@@ -168,8 +171,13 @@ function metricsForIdentities(rows = []) {
       cvarTail: cvar.tail,
       cvarAlpha: cvar.alpha,
       // Die Mindeststichprobe steht in der Antwort, damit die Oberflaeche
-      // "n/20" schreiben kann, ohne die Zahl aus einem Grundtext zu raten.
+      // "n/36" schreiben kann, ohne die Zahl aus einem Grundtext zu raten.
       cvarMinSamples: CVAR_MIN_SAMPLES,
+      mean: qrisk.mean,
+      quality: qrisk.value,
+      qualityBasis: qrisk.basis,
+      qualityReason: qrisk.reason,
+      qualitySamples: qrisk.n,
       wilsonLower: wilson.value,
       wilsonReason: wilson.reason,
       wilsonSamples: wilson.n,
@@ -261,7 +269,31 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
     const last = Date.parse(entry.stats?.lastAt || '')
     const fresh = Number.isFinite(last) && last >= freshCut ? 1 : 0
     const samples = Number(entry.competence?.samples) || 0
-    const competence = samples ? scorePart(entry.competence?.composite) : 0
+    // Qualitaetskomponente: unterer Tail, nicht der Median des Composites.
+    // `qualityBasis` sagt, ob CVaR oder der benannte Mittelwert-Fallback gilt.
+    const qualitySamples = Number(entry.risk?.qualitySamples ?? entry.risk?.cvarSamples ?? samples) || 0
+    const qualityFromRisk = entry.risk?.quality === null || entry.risk?.quality === undefined
+      ? Number.NaN : Number(entry.risk.quality)
+    const qualityFromMean = entry.risk?.mean === null || entry.risk?.mean === undefined
+      ? Number.NaN : Number(entry.risk.mean)
+    let qualityValue = 0
+    let qualityBasis = 'none'
+    if (qualitySamples > 0) {
+      if (Number.isFinite(qualityFromRisk) && qualityFromRisk >= 0) {
+        qualityValue = qualityFromRisk
+        qualityBasis = String(entry.risk?.qualityBasis || (entry.risk?.cvar !== null ? 'cvar' : 'mean_all'))
+      } else if (Number.isFinite(qualityFromMean) && qualityFromMean >= 0) {
+        qualityValue = qualityFromMean
+        qualityBasis = 'mean_all'
+      } else if (Number.isFinite(Number(entry.competence?.quality))) {
+        qualityValue = Number(entry.competence.quality)
+        qualityBasis = 'mean_all'
+      } else if (Number.isFinite(Number(entry.competence?.composite))) {
+        qualityValue = Number(entry.competence.composite)
+        qualityBasis = 'composite_fallback'
+      }
+    }
+    const competence = samples ? scorePart(qualityValue) : 0
     const efficiency = samples ? scorePart(entry.competence?.efficiency) : 0
     const perJob = Number(entry.cost?.perJob) || 0
     const costScore = Number(entry.stats?.jobs) ? scorePart(1 - Math.min(1, perJob / 12000)) : 0.5
@@ -286,7 +318,7 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
     if (entry.xp > 0) parts.push(`XP ${entry.xp}`)
     if (entry.router?.attempts > 0) parts.push(`Router ${entry.router.valid}/${entry.router.attempts} (${Math.round(reliability * 100)}%)`)
     if (entry.stats?.completed > 0) parts.push(`${entry.stats.completed} sauber`)
-    if (samples > 0) parts.push(`${samples} Messläufe · ${Math.round(competence * 100)}%`)
+    if (samples > 0) parts.push(`${samples} Messläufe · ${Math.round(competence * 100)}% ${qualityBasis === 'cvar' ? 'CVaR' : 'Mittel'}`)
     if (entry.relation?.confirmed > 0) parts.push(`${entry.relation.confirmed} bestätigte Befunde`)
     if (role && entry.role === role) parts.push(`Rolle ${role}`)
     if (!parts.length) parts.push('Noch keine Messdaten · Rolle als Tie-Break')
@@ -300,6 +332,8 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
         jobs: Number(jobsNorm.toFixed(4)),
         fresh,
         competence: Number(competence.toFixed(4)),
+        qualityValue: Number(scorePart(qualityValue).toFixed(4)),
+        qualityBasis,
         efficiency: Number(efficiency.toFixed(4)),
         cost: Number(costScore.toFixed(4)),
         relationRisk: Number(relationRisk.toFixed(4)),
@@ -378,6 +412,7 @@ function measureIdentities(rows, metrics) {
       competence: metric.competence,
       relation: metric.relation,
       cost: metric.cost,
+      risk: metric.risk,
       reason: '',
       active: true,
     }
