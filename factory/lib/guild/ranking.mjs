@@ -3,6 +3,7 @@
 
 import { all, get } from '../db.mjs'
 import { CVAR_MIN_SAMPLES, cvarLowerTail, qualityRisk, wilsonLower } from '../analytics/risk.mjs'
+import { COST_CV_LAMBDA_K, COST_MIN_SAMPLES, costScoreFrom, spreadAdjustedCost } from '../analytics/cost-risk.mjs'
 import { modelScores } from '../model-router.mjs'
 import { LEVEL_THRESHOLDS_BASE, levelForXp } from '../progression.mjs'
 import { TEAM_SIZE, parseJson } from './base.mjs'
@@ -22,7 +23,14 @@ function blankMetric() {
     router: { attempts: 0, valid: 0, failures: 0, contractRejects: 0, score: 0, reliability: 0 },
     competence: { samples: 0, quality: 0, efficiency: 0, composite: 0, domains: {} },
     relation: { reported: 0, confirmed: 0, unconfirmed: 0, falseAlarms: 0, lastAt: null },
-    cost: { tokens: 0, perJob: 0 },
+    // Kosten je Job und je Versuch. `perJob` bleibt der alte Quotient aus
+    // Gesamttokens und Jobzahl; `adjustedPerJob` traegt die Streuung der
+    // Telemetrie-Tokens, wenn mindestens zwei Messungen vorliegen.
+    cost: {
+      tokens: 0, perJob: 0, samples: 0, meanPerJob: 0, cv: 0,
+      lambdaK: COST_CV_LAMBDA_K, adjustedPerJob: 0, score: 0.5,
+      source: 'none', reason: 'keine Messläufe',
+    },
     // Risiko aus echten Zeilen: schlechtester Tail der Qualitaet (CVaR) und
     // Wilson-Untergrenze der Erfolgsquote. `quality` ist die Komponente, die
     // das Ranking liest; unter der Mindeststichprobe ist sie der Mittelwert
@@ -65,6 +73,7 @@ function metricsForIdentities(rows = []) {
   const composites = new Map()
   const qualities = new Map()
   const efficiencies = new Map()
+  const tokenCosts = new Map()
   const push = (map, key, value) => {
     if (!map.has(key)) map.set(key, [])
     map.get(key).push(value)
@@ -105,7 +114,7 @@ function metricsForIdentities(rows = []) {
   }
 
   const telemetry = all(
-    `SELECT t.composite_score, t.quality_score, t.efficiency_score, t.task_domain,
+    `SELECT t.composite_score, t.quality_score, t.efficiency_score, t.task_domain, t.tokens,
             j.provider, j.model, j.guild_identity_id
      FROM agent_work_telemetry t
      JOIN jobs j ON j.id = t.job_id`,
@@ -118,6 +127,11 @@ function metricsForIdentities(rows = []) {
     push(composites, key, row.composite_score)
     push(qualities, key, row.quality_score)
     push(efficiencies, key, row.efficiency_score)
+    // 0 Tokens ist keine gemessene Null, sondern eine fehlende Messung. Eine
+    // 0 in die Streuung zu nehmen wuerde einen kuenstlichen Ausreisser bauen.
+    if (row.tokens !== null && row.tokens !== undefined && Number(row.tokens) > 0) {
+      push(tokenCosts, key, Number(row.tokens))
+    }
     if (row.task_domain) metric.competence.domains[row.task_domain] = (metric.competence.domains[row.task_domain] || 0) + 1
   }
 
@@ -158,6 +172,20 @@ function metricsForIdentities(rows = []) {
     metric.competence.efficiency = Number(medianOf(efficiencies.get(id) || []).toFixed(4))
     metric.cost.tokens = metric.tokens
     metric.cost.perJob = metric.jobs ? Math.round(metric.tokens / metric.jobs) : 0
+    // Kosten je Versuch aus der Telemetrie (tokens je Job), nicht nur der
+    // Quotient aus Gesamttokens und Jobzahl. Ohne mindestens zwei Messungen
+    // bleibt der alte perJob-Wert; `source` und `reason` nennen den Fallback.
+    const costSpread = spreadAdjustedCost(tokenCosts.get(id) || [])
+    const useSpread = costSpread.samples >= COST_MIN_SAMPLES
+    const adjustedCost = useSpread ? costSpread.adjusted : metric.cost.perJob
+    metric.cost.samples = costSpread.samples
+    metric.cost.meanPerJob = metric.jobs ? Math.round(costSpread.mean) : 0
+    metric.cost.cv = useSpread ? costSpread.cv : 0
+    metric.cost.lambdaK = COST_CV_LAMBDA_K
+    metric.cost.adjustedPerJob = Math.round(adjustedCost)
+    metric.cost.score = metric.jobs ? costScoreFrom(adjustedCost) : 0.5
+    metric.cost.source = useSpread ? 'telemetry' : (metric.jobs ? 'perJob' : 'none')
+    metric.cost.reason = useSpread ? null : (costSpread.reason || 'keine Telemetrie je Versuch')
     // Qualitaet: unterer Tail ueber der Mindeststichprobe, darunter der
     // Mittelwert ueber alle Episoden. Der Composite-Median bleibt daneben
     // stehen, ist aber nicht mehr die Komponente der gewichteten Summe.
@@ -295,8 +323,11 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
     }
     const competence = samples ? scorePart(qualityValue) : 0
     const efficiency = samples ? scorePart(entry.competence?.efficiency) : 0
-    const perJob = Number(entry.cost?.perJob) || 0
-    const costScore = Number(entry.stats?.jobs) ? scorePart(1 - Math.min(1, perJob / 12000)) : 0.5
+    // Kosten: adjustierter Wert aus der Telemetrie, sonst der alte Quotient.
+    const costAdjusted = Number(entry.cost?.adjustedPerJob)
+    const costHasSpread = Number(entry.cost?.samples) >= COST_MIN_SAMPLES && Number.isFinite(costAdjusted)
+    const costValue = costHasSpread ? costAdjusted : (Number(entry.cost?.perJob) || 0)
+    const costScore = Number(entry.stats?.jobs) ? costScoreFrom(costValue) : 0.5
     const relationRisk = decayedRelationRisk(entry.relation?.confirmed, entry.relation?.lastAt)
     const roleFit = role ? (entry.role === role ? 1 : 0.35) : 0
     const domainSamples = taskDomain ? Number(entry.competence?.domains?.[taskDomain] || 0) : 0
@@ -319,6 +350,7 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
     if (entry.router?.attempts > 0) parts.push(`Router ${entry.router.valid}/${entry.router.attempts} (${Math.round(reliability * 100)}%)`)
     if (entry.stats?.completed > 0) parts.push(`${entry.stats.completed} sauber`)
     if (samples > 0) parts.push(`${samples} Messläufe · ${Math.round(competence * 100)}% ${qualityBasis === 'cvar' ? 'CVaR' : 'Mittel'}`)
+    if (costHasSpread) parts.push(`Kosten ${Math.round(costValue)} · CV ${Math.round((Number(entry.cost?.cv) || 0) * 100)} %`)
     if (entry.relation?.confirmed > 0) parts.push(`${entry.relation.confirmed} bestätigte Befunde`)
     if (role && entry.role === role) parts.push(`Rolle ${role}`)
     if (!parts.length) parts.push('Noch keine Messdaten · Rolle als Tie-Break')
@@ -336,6 +368,9 @@ export function rankGuild(identities, { weights = null, role = '', taskDomain = 
         qualityBasis,
         efficiency: Number(efficiency.toFixed(4)),
         cost: Number(costScore.toFixed(4)),
+        costAdjusted: Number(costValue.toFixed(4)),
+        costCV: Number(Number(entry.cost?.cv) || 0),
+        costSource: String(entry.cost?.source || (costHasSpread ? 'telemetry' : 'perJob')),
         relationRisk: Number(relationRisk.toFixed(4)),
         roleFit: Number(roleFit.toFixed(4)),
         taskBonus: Number(taskBonus.toFixed(4)),
