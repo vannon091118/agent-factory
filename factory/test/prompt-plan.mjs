@@ -32,6 +32,7 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // zusammengefuehrten Baum ist der gemessene Hash `38761ba9…` — der Wert aus der
 // Integrationsreihe, nicht der des Zweigs. Die Suite liegt jetzt im Gate,
 // deshalb faellt ein veralteter Sollwert sofort auf.
+
 // 10.12.2026: Anzahl und Hash standen hier als Handwert und wurden bei jeder
 // neuen Rolle nachgetragen. Jetzt liegt der Sollwert als Tabelle je Rolle in
 // `prompt-baseline.json`; berechnet wird sie von
@@ -39,6 +40,7 @@ import { planSystemPrompt, selectPromptParts, weightCoverage } from '../lib/weig
 // Ein Fehlschlag nennt die Rolle, nicht nur eine Zahl.
 import { BASELINE_TASK, readBaseline } from '../tools/prompt-baseline.mjs'
 const TASK = BASELINE_TASK
+
 const ROOT = '/tmp/ws'
 
 let failed = 0

@@ -357,6 +357,10 @@ async function runTool(name, args = {}, context = {}) {
   throw new Error(`Unbekanntes Werkzeug: ${name}`)
 }
 
+// Einmal je Auftrag reicht: der Altbestand ohne Rechteblock bleibt erlaubt,
+// aber der Trace soll zeigen, dass hier keine Rechte entschieden haben.
+const RIGHTS_ABSENT_TRACED = new Set()
+
 export async function execTool(name, args = {}, context = {}) {
   const pre = await preToolUse({ tool: name, args, context })
   if (!pre.allow) {
@@ -365,10 +369,26 @@ export async function execTool(name, args = {}, context = {}) {
       werkzeug: name,
       role: context.role || null,
       jobId: context.jobId || null,
+      missionId: pre.evidence?.missionId || null,
+      recht: pre.evidence?.rightsRight || null,
       ziel: args?.path || args?.job_id || '',
       grund: pre.reason,
     })
     throw Object.assign(new Error(`Werkzeug ${name} blockiert (${pre.guard}): ${pre.reason}`), { code: 'hook_denied' })
+  }
+  if (pre.evidence?.rights === 'absent' && pre.evidence.rightsNote !== 'keine-rechteklasse') {
+    const key = `${context.jobId || context.sessionId || 'host'}:${pre.evidence.missionId || '-'}`
+    if (!RIGHTS_ABSENT_TRACED.has(key) && RIGHTS_ABSENT_TRACED.size < 500) {
+      RIGHTS_ABSENT_TRACED.add(key)
+      await trace('hook.rights_absent', {
+        werkzeug: name,
+        role: context.role || null,
+        jobId: context.jobId || null,
+        sessionId: context.sessionId || null,
+        missionId: pre.evidence.missionId || null,
+        grund: pre.evidence.rightsNote || 'ohne-rechteblock',
+      })
+    }
   }
   // Serverseitige Capability-Pruefung nach den Rollen-Guards: die Guards
   // liefern die spezifischeren Meldungen, diese Schicht prueft die Phase.

@@ -68,8 +68,16 @@ const startDaemon = (name, env) => {
   return state
 }
 
-const waitHealth = async (base) => {
-  for (let i = 0; i < 150; i++) {
+// Warten nach Zeit, nicht nach Versuchen. Die 150 x 100 ms waren eine Annahme
+// ueber die Startgeschwindigkeit; auf diesem Host braucht ein kalter Start
+// 13–22 s (gemessen 10.12.2026, OneDrive-Baum: Import+Schema 6,1 s, `init()`
+// 12,6 s), also fiel der Test auf einem gesunden Daemon um. Der Daemon lauscht
+// seit dem Fix sofort und antwortet bis `ready` mit 503; `200` heisst weiter
+// "arbeitet", nur wartet der Test jetzt ehrlich lange genug. Dieselbe Grenze
+// nutzt `daemon-fixture.mjs`.
+const waitHealth = async (base, timeoutMs = 120000) => {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
     try {
       const { status } = await call(`${base}/api/health`)
       if (status === 200) return true

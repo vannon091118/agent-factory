@@ -30,7 +30,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { checkRegistry, decideGate, isCleanUnit, measureRegistry } from './runner-gate.mjs'
+import { checkRegistry, decideGate, isCleanUnit, measureRegistry, skipVerdict } from './runner-gate.mjs'
 import { classifyRun } from '../lib/run-summary.mjs'
 import { probes } from './probes.mjs'
 import { applyBrowserLibs } from '../tools/browser-libs.mjs'
@@ -210,12 +210,7 @@ const tool = (name) => probed[name] || { ok: true, command: name, detail: 'keine
 // defekte Umgebung ist kein Umgebungsfall.
 function skipFor(unit) {
   if (!unit.requires) return null
-  const probe = tool(unit.requires)
-  if (probe.ok) return null
-  if (probe.missing === false) {
-    return { hard: true, key: unit.key, reason: `${unit.requires} ist da, funktioniert aber nicht: ${probe.detail}`, command: probe.command }
-  }
-  return { key: unit.key, reason: `${unit.requires} fehlt: ${probe.detail}`, command: probe.command }
+  return skipVerdict(unit, tool(unit.requires))
 }
 const failNames = new Set()
 // Ein Lauf zaehlt Skip und nicht_gelaufen getrennt. Beides ist nicht gruen:

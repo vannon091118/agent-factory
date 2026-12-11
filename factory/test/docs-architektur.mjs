@@ -315,6 +315,7 @@ const ANKER = [
   [ROUTER, 99, 'export function providerCapacity'],
   [ROUTER, 153, 'export async function pickKey'],
   [ROUTER, 230, 'export async function observe'],
+
   // Seit dem Schnitt vom 11.12.2026 ist `orchestrator.mjs` eine Fassade mit
   // 40 Zeilen. Die Anker zeigen auf die Datei, die die Aussage traegt.
   [ORCH, 23, 'configureJobQueue({'],
@@ -344,6 +345,7 @@ const ANKER = [
   ['factory/lib/orchestrator/turn/finish.mjs', 24, 'export async function finishTurn(turn)'],
   ['factory/lib/orchestrator/turn/settle.mjs', 71, 'export async function queueFollowUpOutjob(turn, outcome)'],
   ['factory/lib/orchestrator/turn/meeting.mjs', 11, 'export async function runTeamMeetingJob(job, deps = {})'],
+
   ['factory/lib/orchestrator/status.mjs', 15, 'Nichts hier umsortieren'],
   ['factory/lib/orchestrator/status.mjs', 16, "export function statusFor(state, sessionId = '')"],
   ['factory/lib/orchestrator/status.mjs', 17, 'modelConfig()'],
