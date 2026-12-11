@@ -581,8 +581,8 @@ schlechtesten zehn Prozent?) und Wilson-Untergrenze mit z = 1,96 aus
 `completed`/`failed` (welche Quote ist bei dieser Stichprobe noch plausibel?).
 1,96 ist die 97,5-%-einseitige Schranke; 95 % einseitig wären 1,645. Der
 konservative Wert bleibt, die Beschriftung war falsch.
-Unter `CVAR_MIN_SAMPLES = 36` Messläufen liefert CVaR `null` plus Grund statt
-einer Zahl. Die 36 sind eine Empfehlung für die Verwendung, nicht die Bedingung
+Unter `CVAR_MIN_SAMPLES = 37` Messläufen liefert CVaR `null` plus Grund statt
+einer Zahl. Die 37 sind die Mindeststichprobe der Anzeige, nicht die Bedingung
 der Messung: `cvarStability` rechnet mit einem eigenen Mindest-n
 (`CVAR_STABILITY_MIN_SAMPLES = 1`) und meldet `stableFrom` als Ergebnis.
 `factory/tools/cvar-sample-size.mjs` bucht 40 gemischte Läufe durch den echten
@@ -591,15 +591,16 @@ vom 11.12.2026 wird ab n = 37 stabil, bei `CVAR_STABILITY_EPSILON = 0.01`.
 Die frühere Aussage „stabil ab 36“ war zirkulär: die Reihe begann erst bei 36
 und konnte deshalb nur 36 bestätigen. Die Tabelle mit dem erzeugenden Lauf steht
 in [`docs/audits/analytics/cvar-stichprobe.md`](audits/analytics/cvar-stichprobe.md);
-die Empfehlung 36 liegt damit einen Lauf unter der Messung und bleibt als
-Empfehlung stehen. Die früheren 20 waren eine Setzung. Beide Werte stehen als
+die Schwelle 37 ist der kleinste Wert, den dieser Lauf deckt. 36 wäre eine
+Schwelle, die sich selbst bestätigt; eine 32 aus einem Fremdlauf ohne Beleg im
+Repo ist verworfen. Die früheren 20 waren eine Setzung. Beide Werte stehen als
 `risk` in Rangliste und Snapshot; die gewichtete Summe in `guild/ranking.mjs`
 liest sie nicht und bleibt unverändert.
 
 **Risiko in der Oberfläche.** Wo eine Persona mit Rang und Score steht (Teamliste
 im Gilden-Panel, `factory/web/TeamGrowth.jsx`), steht eine Zeile darunter:
 `CVaR 15 % · Wilson 49 % · n 24`. Fehlt die Stichprobe, steht dort der Grund statt
-einer Zahl: `CVaR zu wenig Messungen (5/36)`. Prozente sind ganzzahlig, damit
+einer Zahl: `CVaR zu wenig Messungen (5/37)`. Prozente sind ganzzahlig, damit
 keine Nachkommastelle eine Genauigkeit vortäuscht, die die Stichprobe nicht hat;
 `Number(null)` ist 0, deshalb wird ein fehlender Wert ausdrücklich als fehlend
 behandelt und nicht als Messwert gerendert. Der Titel der Zeile nennt Tail-Niveau,

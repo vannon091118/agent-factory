@@ -26,6 +26,20 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13u — 2026-12-11 — CVaR-Schwelle ist 37
+
+- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37`, weil der Lauf vom
+  11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
+  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
+  Fremdlauf ohne Datei im Repo ist verworfen.
+- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
+  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
+  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
+  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
+- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
+  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
+  aus `node factory/tools/cvar-sample-size.mjs --write`.
+
 ## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
 
 **Zweig `fix/schlagwort-und-cvar`** (PR #127), aufbauend auf `03c0e25`.
@@ -247,44 +261,3 @@ Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
 **Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
 2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
 `factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
-
-## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
-
-**Vier Auflagen aus dem Audit, vier Belege**
-
-- **Das Gilden-Panel ist mit echtem Daemon angesehen.** Wegwerf-DB, ein
-  Pool-Modell: 30 Sitze, 17 Rollen. Jeder Sitz traegt Rolle und Portraet, kein
-  Sitz ist leer, und 30 Sitze haben 30 verschiedene Namen und 30 verschiedene
-  Bilder. `runner` sitzt auf Sitz 19 (`Zephiel`, `/ui/agent-runner.png`).
-  Belege: `docs/audits/ui/2026-12-10-1210358-guild-panel.png`,
-  `…-guild-full.png`, `…-runner-seat.png`.
-- **Zwei Sitze trugen das falsche Gesicht — in der Datenschicht.**
-  `assignPortraits` sortierte nach Identitaets-ID. Damit bekam eine zweite
-  Instanz derselben Rolle das Rollengesicht, und der niedrigste Sitz bekam ein
-  fremdes. Jetzt sortiert die Zuweisung nach Sitz. Die Rolle `runner` hatte
-  ausserdem kein Profil und zeigte den nackten Rollennamen; sie hat jetzt das
-  Profil `Reserve`.
-- **`prompt-plan` rechnet den Sollwert aus dem Baum.** Anzahl und Hash standen
-  als Handwert im Test (zuletzt 40 Rollen, `878dab4b…`). Jetzt liegt der
-  Sollwert je Rolle in `factory/test/prompt-baseline.json`, berechnet von
-  `factory/tools/prompt-baseline.mjs` (`npm run prompt:baseline`); ein
-  Fehlschlag nennt die Rolle statt einer Zahl.
-- **Der 502-Test nimmt keinen fremden Port mehr.** Er lief gegen `lmstudio`
-  (127.0.0.1:1234). Bei geschlossenem Port holte er in Wahrheit die echten
-  `/models` von `api.nvidia.com` — der Endpunkt ist oeffentlich, der Test
-  bewies also nichts. Jetzt zeigt `NVIDIA_BASE_URL` auf den Stub der Suite;
-  die Suite schliesst den Stub, kappt alle Verbindungen, und die Route
-  antwortet `502 capabilities.unreachable` mit `ECONNREFUSED` auf einem Port,
-  den die Suite selbst hielt.
-- **`planStepFields` ist im Prozess invalidierbar.** Der Katalog-Cache hing an
-  nichts; jetzt an Pfad, Groesse und mtime (Nanosekunden).
-  `plan.catalog_cache_invalidates` schreibt den Katalog um und liest die neue
-  Feldliste im selben Lauf.
-- **Die Pool-Zeile nennt jetzt die Rolle.** Vorher stand dort nur Provider und
-  Modell; die Rolle lag im Tooltip, „jeder Sitz mit Rolle“ war im Bild also
-  nicht belegt. `portraits` prueft zusaetzlich, dass der niedrigste Sitz je
-  Rolle das Rollengesicht traegt und kein Sitz ein Gesicht teilt (33).
-
-Gate 37 Suiten, 852/852, `GATE pass`; `test:deep` 2366/2366, `run=complete`.
-`factory/lib/hooks.mjs` und `factory-tool.mjs` bleiben unberuehrt (fremde
-Arbeit auf `fix/git-filter-tokens`).

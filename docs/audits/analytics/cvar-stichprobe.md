@@ -32,8 +32,8 @@ Unter 36 gab es damit nie einen Wert, und die Reihe begann erst bei n=36.
 "Stabil ab 36" war deshalb die Voraussetzung der Messung und nicht ihr
 Ergebnis; der Commit hat den Wert nicht belegt, sondern wiederholt. Die
 Messung laeuft jetzt mit einem eigenen Mindest-n (hier 1) und meldet
-`stableFrom` als Ergebnis. `CVAR_MIN_SAMPLES` bleibt die Empfehlung fuer die
-Verwendung der Zahl.
+`stableFrom` als Ergebnis. `CVAR_MIN_SAMPLES` ist die Mindeststichprobe der
+Anzeige, nicht die Bedingung der Messung.
 
 ## Tabelle
 
@@ -83,7 +83,6 @@ Verwendung der Zahl.
 ## Was daraus fuer die Mindeststichprobe folgt
 
 Ab n=37 bleibt jede weitere Aenderung unter 0.01. Die
-Empfehlung `CVAR_MIN_SAMPLES = 36` liegt **darunter** und ist fuer diese
-Mischung zu klein; der Wert steht hier als offener Punkt, nicht als
-stiller Deckel.
+Schwelle `CVAR_MIN_SAMPLES = 37` liegt genau darauf
+und ist fuer diese Mischung damit belegt.
 
