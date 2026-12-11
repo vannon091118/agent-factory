@@ -2,7 +2,8 @@
 // Wilson-Untergrenze (plausible Erfolgsquote) aus echten Zeilen. Dazu der
 // Nachweis, dass die gewichtete Summe in `rankGuild` beide Werte nicht liest.
 import path from 'node:path'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import os from 'node:os'
 
 const TMP = mkdtempSync(path.join(os.tmpdir(), 'factory-risk-'))
@@ -33,6 +34,8 @@ const {
 } = await import('../lib/analytics/risk.mjs')
 const { run, closeDb } = await import('../lib/db.mjs')
 const { blankMetric, rankGuild } = await import('../lib/guild/ranking.mjs')
+const { CVAR_SAMPLE_CASES, cvarSampleJob } = await import('../lib/analytics/cvar-sample.mjs')
+const { recordAgentWorkTelemetry } = await import('../lib/skill-telemetry.mjs')
 
 const mixed = [
   0.06, 0.10, 0.12, 0.18, 0.20, 0.22, 0.28, 0.30, 0.34, 0.40,
@@ -47,7 +50,7 @@ const median = (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2
 
 try {
   // --- 1. CVaR ------------------------------------------------------------
-  ok('risk.cvar_constants', CVAR_ALPHA === 0.10 && CVAR_MIN_SAMPLES === 36 && WILSON_Z === 1.96,
+  ok('risk.cvar_constants', CVAR_ALPHA === 0.10 && CVAR_MIN_SAMPLES === 37 && WILSON_Z === 1.96,
     `alpha=${CVAR_ALPHA}, min=${CVAR_MIN_SAMPLES}`)
   const cvar = cvarLowerTail(mixed)
   ok('risk.cvar_lower_tail', cvar.value === expectedCvar && cvar.tail === tailCount && cvar.n === mixed.length && cvar.reason === null,
@@ -55,10 +58,18 @@ try {
   ok('risk.cvar_below_median', cvar.value < median - 0.2, `${cvar.value} < Median ${median}`)
   const small = cvarLowerTail(mixed.slice(0, 5))
   ok('risk.cvar_min_samples_null', small.value === null && /n=5/.test(small.reason || ''), small.reason || 'ohne Grund')
-  ok('risk.cvar_reason_names_min', /36/.test(small.reason || ''), small.reason || 'ohne Grund')
+  ok('risk.cvar_reason_names_min', /37/.test(small.reason || ''), small.reason || 'ohne Grund')
   const dirty = cvarLowerTail([...mixed, null, 'x', Number.NaN])
   ok('risk.cvar_ignores_noise', dirty.value === expectedCvar && dirty.n === mixed.length, `n=${dirty.n}`)
-  ok('risk.cvar_empty', cvarLowerTail([]).value === null && cvarLowerTail([]).reason === 'n=0 < 36')
+  ok('risk.cvar_empty', cvarLowerTail([]).value === null && cvarLowerTail([]).reason === 'n=0 < 37')
+  // Die Schwelle prueft ihren Grund, nicht nur die Zahl: bei n=36 gibt es
+  // keinen Wert, bei n=37 einen. Waere 36 die Schwelle, lieferten beide n
+  // einen Wert; waere 38 die Schwelle, beide null.
+  const at36 = cvarLowerTail(mixed.slice(0, 36))
+  const at37 = cvarLowerTail(mixed.slice(0, 37))
+  ok('risk.cvar_threshold_36_vs_37',
+    CVAR_MIN_SAMPLES >= 37 && at36.value === null && at37.value !== null && at36.value !== at37.value,
+    `min=${CVAR_MIN_SAMPLES}, n=36 -> ${at36.value}, n=37 -> ${at37.value}`)
 
   // --- 1b. Stabilitaet wird ohne die Schwelle gemessen --------------------
   // Zehn fallende Werte, dann der zweite kleine Wert, danach nur grosse: die
@@ -71,6 +82,22 @@ try {
     settleStability.measured.length === settle.length,
     `min=${settleStability.minSamples}, gemessen=${settleStability.measured.length}/${settle.length}`)
   ok('risk.stability_reports_12', settleStability.stableFrom === 12, `stabil ab ${settleStability.stableFrom}`)
+  // Code und Beleg muessen dieselbe Zahl nennen. Die 40 Zeilen entstehen mit
+  // derselben Fixture wie im Werkzeug; der Sollwert kommt aus der Audit-Datei,
+  // nicht aus einer zweiten getippten Zahl.
+  run("INSERT INTO agents (id, role, owner, state, jobs, tokens, created_at) VALUES ('ag-cvar', 'editor', 'abnahme', 'active', 0, 0, ?)", new Date().toISOString())
+  const sampleNow = new Date().toISOString()
+  const sampleScores = []
+  for (let index = 1; index <= CVAR_SAMPLE_CASES; index += 1) {
+    const booked = recordAgentWorkTelemetry(cvarSampleJob(index, sampleNow), { agentId: 'ag-cvar' })
+    sampleScores.push(Number(booked.quality_score))
+  }
+  const sampleStability = cvarStability(sampleScores)
+  const auditPath = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'docs', 'audits', 'analytics', 'cvar-stichprobe.md')
+  const auditStable = Number((readFileSync(auditPath, 'utf8').match(/stabil ab n: (\d+)/) || [])[1])
+  ok('risk.stability_matches_audit',
+    sampleStability.stableFrom === 37 && auditStable === 37 && sampleStability.stableFrom === auditStable,
+    `${sampleScores.length} Zeilen, stabil ab ${sampleStability.stableFrom}, Audit ${auditStable}`)
   const swinging = Array.from({ length: 20 }, (_, i) => 1.00 - 0.03 * i)
   ok('risk.stability_null_when_swinging', cvarStability(swinging).stableFrom === null,
     `stabil ab ${cvarStability(swinging).stableFrom}`)

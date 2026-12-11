@@ -162,8 +162,9 @@ export const EXPECTED = {
   // CVaR und Wilson aus echten Zeilen, Mindeststichprobe, Rangfolge liest die
   // Werte nicht in die gewichtete Summe.
   // 17 + 4: Stabilitaet wird ohne die Schwelle gemessen (eigener Mindestwert,
-  // `stableFrom = 12`, `null` bei Schwankung, CVaR unter 36 mit eigenem n).
-  analyticsRisk: 21,
+  // `stableFrom = 12`, `null` bei Schwankung, CVaR unter 37 mit eigenem n).
+  // 11.12.2026: +2 — n=36 gegen n=37 und `stableFrom` gegen die Audit-Datei.
+  analyticsRisk: 23,
   // Lauf-Wahrheit: pass/fail/skip/not_run, adoptierbar nur ohne Skip.
   runSummary: 13,
   // RPM-Fenster gegen injizierte Zeit: Freigabe, Wartezeit, Deckel, 20 Laeufe.
@@ -252,7 +253,9 @@ export const EXPECTED = {
   // schreiben je eine PASS-Zeile. Die Suite ist keine Gate-Suite, der Sollwert
   // faellt deshalb nur im Tiefenlauf auf.
   uiModules: 38,
-  promptPlan: 12,
+  // 12 -> 14: `prompt.no_crlf_in_prompt` und `prompt.normalize_eol` sind eigene
+  // Pruefungen gegen den rohen Skilltext-Lesevorgang (CRLF aus dem Checkout).
+  promptPlan: 14,
   routingPolicy: 9,
   // Fremdpruefung: Zuweisung (unabhaengige Route), Nachweis im Contract,
   // fehlender Nachweis abgelehnt, gefaelschter Nachweis abgelehnt, und der
@@ -402,7 +405,8 @@ export const EXPECTED = {
 // stehen auf dem Stand von main (gate 40, deep 86, nativeSum 2524). Dieser
 // Zweig setzt REGISTRY_MIN nicht im Merge; er wird einmal auf dem endgueltigen
 // Kopf gemessen.
-export const REGISTRY_MIN = { gate: 40, deep: 86, nativeSum: 2524 }
+// 11.12.2026, registry:record: deep 86 -> 87, nativeSum 2524 -> 2551 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 40, deep: 87, nativeSum: 2551 }
 
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }

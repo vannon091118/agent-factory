@@ -26,10 +26,11 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
-## 0.0.13x — 2026-12-11 — Werkzeuge sind keine Zutat
+## 0.0.13y — 2026-12-11 — Werkzeuge sind keine Zutat
 
 **Zweig `test/anti-happy-path-r2`**, abgezweigt von `main` @ `1c3677f`,
-gemergt mit `main` @ `808a142` (#128, #129); kein Rebase, kein Force-Push.
+gemergt mit `main` @ `808a142` (#128, #129) und `ed72fe0` (#130, #131);
+kein Rebase, kein Force-Push. `main` hat `0.0.13x` an #130 vergeben, dieser Zweig nimmt `0.0.13y`.
 Eigener Arbeitsbaum.
 
 - **Der stille Werkzeugverlust ist zu.** `llm/request.mjs` liess `tools` und
@@ -80,6 +81,19 @@ Eigener Arbeitsbaum.
 Gate `npm test`: 925/925 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:46:20Z);
 `npm run test:docs` Exit 0.
 
+## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
+
+- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37`, weil der Lauf vom
+  11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
+  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
+  Fremdlauf ohne Datei im Repo ist verworfen.
+- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
+  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
+  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
+  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
+- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
+  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
+  aus `node factory/tools/cvar-sample-size.mjs --write`.
 ## 0.0.13w — 2026-12-11 — Der Prompt haengt nicht mehr am Checkout
 
 **Der Befund:** `factory/lib/roles.mjs` reichte den Skilltext roh aus
