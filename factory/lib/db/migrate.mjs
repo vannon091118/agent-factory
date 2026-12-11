@@ -199,6 +199,15 @@ db.exec(`
   );
 `)
 
+// Der Anker der Fokus-Schwelle ist ein eigener Wert. Vorher war `threshold`
+// zugleich gelernte Schwelle und Vorlage fuer den naechsten Lauf — die Schwelle
+// hoerte damit ihr eigenes Echo, und jeder Aufruf ohne neue Daten drehte sie
+// weiter in Richtung Pool. Bestandszeilen bekommen den Anker einmalig aus dem
+// gespeicherten Wert (`threshold`). Die Spalte ist nullable, damit ein zweiter
+// Start nichts mehr setzt: das UPDATE greift nur bei NULL.
+ensureColumn('agent_context_state', 'threshold_base REAL')
+db.exec('UPDATE agent_context_state SET threshold_base = threshold WHERE threshold_base IS NULL')
+
 db.exec(`
   CREATE TABLE IF NOT EXISTS agent_identities (
     role TEXT PRIMARY KEY,

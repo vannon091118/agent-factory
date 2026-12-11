@@ -4,8 +4,8 @@
 import { all, get, run, tx } from '../db.mjs'
 import { emitEvent } from '../events/emit.mjs'
 import { newId, nowIso } from '../store.mjs'
-import { ERROR_CLASSES, REVIEW_ROLES, actorName, actorRole, classifyFindingError, clean, digest, findingLocation, hasEvidenceLocation, isRejectedFinding, resolveMakerActor, severityOf } from './base.mjs'
-import { ensureContextState, refreshObserverFocus, updateAgentContextState } from './focus.mjs'
+import { DEFAULT_THRESHOLD, ERROR_CLASSES, REVIEW_ROLES, actorName, actorRole, classifyFindingError, clean, digest, findingLocation, hasEvidenceLocation, isRejectedFinding, resolveMakerActor, severityOf } from './base.mjs'
+import { ensureContextState, escalationForFocus, refreshObserverFocus, updateAgentContextState } from './focus.mjs'
 
 function statsRow(observerId, targetId, errorClass) {
   return get(
@@ -100,26 +100,39 @@ export function recordRelationEvidence({ job = {}, agent = null, contract = null
     recorded.push(outcome)
   }
 
-  const focus = refreshObserverFocus(reviewerId, role)
-  if (recorded.length) {
-    const state = get('SELECT * FROM agent_context_state WHERE actor_id = ?', reviewerId)
-    updateAgentContextState(reviewerId, {
-      role,
-      tickerTicks: Number(state?.ticker_ticks || 0) + 1,
-    })
-    emitEvent('relation.evidence', {
-      jobId: String(job.id),
-      reviewerId,
-      reviewerRole: role,
-      findings: recorded.length,
-      confirmed: recorded.filter((entry) => entry.confirmed).length,
-      focus: focus.focus,
-      escalation: focus.escalation,
-    }, {
-      dedupeKey: `evt:relation.evidence:${String(job.id)}`,
-      correlationId: `relation:${reviewerId}`,
-    })
+  // Nur neue Beobachtungen bewegen den Fokus. Ein Lauf, der ausschliesslich
+  // Duplikate liefert, hat nichts gemessen — er darf die Schwelle nicht
+  // nachziehen. Vorher lief der Refresh vor dieser Pruefung, und ein reiner
+  // Wiederholungslauf drehte den Fokus nach oben.
+  if (!recorded.length) {
+    const stored = get('SELECT focus, threshold FROM agent_context_state WHERE actor_id = ?', reviewerId)
+    const storedFocus = Number(stored?.focus) || 0
+    return {
+      recorded,
+      focus: storedFocus,
+      threshold: Number(stored?.threshold) || DEFAULT_THRESHOLD,
+      escalation: escalationForFocus(storedFocus),
+    }
   }
+
+  const focus = refreshObserverFocus(reviewerId, role)
+  const state = get('SELECT * FROM agent_context_state WHERE actor_id = ?', reviewerId)
+  updateAgentContextState(reviewerId, {
+    role,
+    tickerTicks: Number(state?.ticker_ticks || 0) + 1,
+  })
+  emitEvent('relation.evidence', {
+    jobId: String(job.id),
+    reviewerId,
+    reviewerRole: role,
+    findings: recorded.length,
+    confirmed: recorded.filter((entry) => entry.confirmed).length,
+    focus: focus.focus,
+    escalation: focus.escalation,
+  }, {
+    dedupeKey: `evt:relation.evidence:${String(job.id)}`,
+    correlationId: `relation:${reviewerId}`,
+  })
   return { recorded, ...focus }
 }
 

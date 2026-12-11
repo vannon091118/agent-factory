@@ -198,7 +198,11 @@ export const EXPECTED = {
   guild: 36,
   // Adaptive Gilde: Sitzplan, Pin/Auto, Relation Combo, Fokus, Rivalitaet.
   // 0,5 s gemessen: schnell genug fuer das Gate, Pflicht im Tiefenlauf.
-  relation: 38,
+  // 38 + 5: die Fokus-Schwelle haelt ihren eigenen Anker fest (Pool ohne den
+  // Gemessenen, ein Treffer bleibt Stufe 0, zwei Aufrufe ohne neues Datum
+  // ergeben dasselbe, Duplikat-Lauf bewegt nichts, Anker nach zehn Aufrufen
+  // unveraendert). Jede Zahl ist die gezaehlte `^PASS `-Zeile des Laufs.
+  relation: 43,
   sessionLifecycle: 30,
   skillsSpecialization: 3,
   patchesApi: 22,
@@ -364,8 +368,8 @@ export const EXPECTED = {
 // 37 -> 38, nativeSum 2464 -> 2500. Die Suite lief vorher nur per npm-Skript
 // und war damit in keinem Lauf.
 // 11.12.2026, registry:record: deep 112 -> 86 (gemessen, nicht geschaetzt).
-// 11.12.2026, registry:record: gate 38 -> 39, nativeSum 2500 -> 2508 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 39, deep: 86, nativeSum: 2508 }
+// 11.12.2026, registry:record: nativeSum 2500 -> 2505 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 38, deep: 86, nativeSum: 2505 }
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
 

@@ -137,7 +137,7 @@ Weil ein Chat mit einer Rollenbeschreibung noch keine Runtime ist. Er vergisst, 
 
 ### Und woher weiß ich, dass das stimmt?
 
-Aus diesem Text gar nicht, denn Prosa ist kein Beleg. Der Beleg ist der lokale Lauf, die geprüften Architektur-Anker und die Evidenz unter `docs/audits/`. Die Tiefenabnahme ist derzeit nicht grün; was fehlt, steht mit Beleg in [todo.md](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot. „Fertig“ bleibt ein Status, der Beweis ist eine andere Datei.
+Aus diesem Text gar nicht, denn Prosa ist kein Beleg. Der Beleg ist der lokale Lauf, die geprüften Architektur-Anker und die Evidenz unter `docs/audits/`. Der gemessene Stand vom 11.12.2026: das Gate meldet `GATE pass` mit 895 von 895 Prüfungen, die Tiefenabnahme 2396 von 2396 mit null Fehlschlägen — aber vier übersprungenen Teilen, denen hier ein Chromium-Binary fehlt. Ein Skip ist kein grüner Haken, deshalb steht die Tiefenabnahme auf `run=incomplete`; was offen ist, steht mit Beleg in [todo.md](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot. „Fertig“ bleibt ein Status, der Beweis ist eine andere Datei.
 
 <p align="center"><img src="docs/banners/beweis.jpg" alt="Ein Roboter-Inspektor prüft gestempelte Papiere mit der Lupe; Beleg statt Behauptung" width="100%"></p>
 
