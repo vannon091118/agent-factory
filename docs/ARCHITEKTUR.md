@@ -7,7 +7,7 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 
-Zählbasis: 208 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 209 Module unter `factory/lib/**` (DFS über alle relativen
 
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
@@ -135,7 +135,7 @@ und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
 
-`import './…'`, `export … from './…'`): **0 Zyklen** über 208 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 209 Knoten.
 
 
 Nach oben geht es ausschließlich zur Laufzeit: **34 dynamische

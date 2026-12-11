@@ -99,6 +99,47 @@ Push blockierten** (jeweils auf e46106b nachgestellt):
   nicht der Daemon; `closeDb()` vor dem Loeschen behebt es. Auf POSIX faellt
   das nicht auf.
 
+## 0.0.13q — 2026-12-11 — Fokus-Schwelle hört auf, sich selbst zu bestätigen
+
+**Zweig `fix/fokus-schwelle`** (PR gegen `main`), abgezweigt von
+`fix/fehlerklassen` @ `96203a1`; kein Rebase, kein Force-Push.
+Repariert sind die Funde aus der Fremdprüfung der Relation-Schwelle.
+
+- **Der Anker ist ein eigener Wert.** `agent_context_state.threshold_base` hält
+  den Grundwert; `threshold` bleibt die gelernte Ableitung für Anzeige und
+  Leser. Vorher war `threshold` beides — Vorlage und Ergebnis. Die Schwelle
+  hörte damit ihr eigenes Echo, und jeder Aufruf ohne neue Daten drehte sie
+  weiter in Richtung Pool. Bestandszeilen bekommen den Anker in `migrate.mjs`
+  einmalig aus `threshold` (nullable, idempotent, kein Umbau bei zweitem Start).
+- **Ein Reviewer ist nicht seine eigene Vergleichsmasse.** `poolBaseline`
+  schließt `observer_id = ?` aus. Gibt es keinen Pool, wird keine Quote
+  erfunden: `null` statt Default 0,15.
+- **Schrumpfung statt roher Quote.** `rate = (confirmed + k · poolQuote) /
+  (reported + k)` mit `k = 13`. Herleitung im Code-Kommentar: eine Meldung mit
+  einem Treffer, Schwere 5, Pool-Quote 0,15 ergibt `k = 13` → `focus 0,838`
+  (Stufe 0), `k = 5` → `1,529` (Stufe 1), `k = 0` → `4` (Stufe 3).
+- **Duplikate bewegen nichts.** `refreshObserverFocus` läuft erst nach
+  `if (recorded.length)`. Ein Lauf, der nur Wiederholungen liefert, liest den
+  gespeicherten Stand und schreibt ihn nicht neu.
+- **Fünf Prüfungen halten das fest** (`relation` 38 → 43):
+  `focus.pool_excludes_observer`, `focus.single_observation`,
+  `focus.stable_repeat`, `focus.anchor_stable`, `focus.duplicate_no_drift`.
+  `nativeSum` 2500 → 2505 (`npm run registry:record`).
+- **Fremdprofil entfernt.** `factory/memory/user-profile.md` beschrieb ein
+  anderes Projekt (Siedlungsspiel, C11/raylib, fremde Hardware). Kein Code liest
+  die Datei; der Verweis in `factory/MEMORY.md` ist mitgelöscht. Die Historie
+  bleibt unverändert.
+- **Zwei Wahrheiten zusammengeführt.** README sagte „Tiefenabnahme nicht grün“,
+  der Changelog meldete PASS-Zahlen. Beide nennen jetzt den Stand dieses Laufs,
+  samt vier Umgebungs-Skips. `docs/ARCHITEKTUR.md` trägt die neuen
+  Zeilenzahlen.
+
+**Belege:** `npm test` → `GATE pass`, 895/895, `test:docs` Exit 0. `test:deep`:
+2396/2396 PASS, 0 FAIL, `not_run` 0, 185,2 s — **Exit 1**, weil
+`skip=4` und damit `run=incomplete`; es fehlt ein Chromium-Binary, nicht ein
+Prüfergebnis. Die vier Teile (`responsive`, `releaseLock`, `poolUi`,
+`releaseApi`) sind deshalb als offen geführt, nicht als grün.
+
 ## 0.0.13p — 2026-12-10 — Fehlerklassen: der Verlauf bleibt, der Sitz stimmt
 
 **Zweig `fix/fehlerklassen`** (PR #124), abgezweigt von `main` @ `59917a7`

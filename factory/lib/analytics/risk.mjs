@@ -17,23 +17,22 @@ import { all } from '../db.mjs'
 export const CVAR_ALPHA = 0.10
 
 /**
- * Empfehlung fuer die Mindeststichprobe, ab der CVaR angezeigt wird. Das ist
- * NICHT die Bedingung der Messung, die die Zahl begruendet: `cvarStability`
- * rechnet mit `CVAR_STABILITY_MIN_SAMPLES` und meldet `stableFrom` als
- * Ergebnis. Der Lauf vom 11.12.2026 bucht 40 gemischte Zeilen durch den echten
- * Pfad (`factory/tools/cvar-sample-size.mjs`, Tabelle in
- * `docs/audits/analytics/cvar-stichprobe.md`) und misst stabil ab n=37 bei
- * `CVAR_STABILITY_EPSILON = 0.01`. Die frueheren 36 stammten aus einem
- * zirkulaeren Lauf: er begann erst bei 36 und konnte deshalb nur 36
- * bestaetigen. 36 bleibt als Empfehlung stehen und liegt damit einen Lauf
- * unter der Messung. Aendert sich die Mischung, laeuft das Werkzeug neu.
+ * Mindeststichprobe, ab der CVaR angezeigt wird: 37. Entscheidung des
+ * Eigentuemers vom 11.12.2026 auf Grund des Laufs, der 40 gemischte Zeilen
+ * durch den echten Pfad bucht (`factory/tools/cvar-sample-size.mjs`, Tabelle in
+ * `docs/audits/analytics/cvar-stichprobe.md`). Ab n=37 bleibt jede weitere
+ * Aenderung unter `CVAR_STABILITY_EPSILON = 0.01`.
  *
- * ENTSCHEIDUNG OFFEN: Code sagt 36, der Lauf vom 11.12.2026 sagt 37
- * (`docs/audits/analytics/cvar-stichprobe.md`, Abschnitt "Kennzahlen des
- * Laufs"). 36 oder 37 entscheidet der Eigentuemer; bis dahin bleibt 36 stehen,
- * damit die Anzeige nicht ohne Beschluss umspringt.
+ * Die frueheren 36 waren zirkulaer: der Lauf reichte `CVAR_MIN_SAMPLES` selbst
+ * an `cvarLowerTail` durch, begann also erst bei 36 und konnte nur 36
+ * bestaetigen. Eine Schwelle, die sich selbst bestaetigt, ist keine Messung.
+ * Deshalb misst `cvarStability` mit `CVAR_STABILITY_MIN_SAMPLES` und liefert
+ * `stableFrom` als Ergebnis; 37 ist der kleinste Wert, den dieser Lauf deckt.
+ * Eine 32 aus einem Fremdlauf ohne Datei im Repo ist kein Beleg und bleibt es.
+ * Aendert sich die Mischung, laeuft das Werkzeug neu — dann gilt die neue Zahl,
+ * nicht diese.
  */
-export const CVAR_MIN_SAMPLES = 36
+export const CVAR_MIN_SAMPLES = 37
 
 /** z der Wilson-Untergrenze (97,5 % einseitig). 1,96, nicht 1,645: konservativ. */
 export const WILSON_Z = 1.96
@@ -98,8 +97,8 @@ export function wilsonLower(completed, failed, { z = WILSON_Z } = {}) {
 /**
  * Eigenes Mindest-n der Stabilitaetsmessung. Bewusst 1 und nicht
  * `CVAR_MIN_SAMPLES`: eine Messung, die erst ab der Schwelle anfaengt, kann nur
- * die Schwelle bestaetigen. `CVAR_MIN_SAMPLES` ist die Empfehlung fuer die
- * Verwendung der Zahl, nicht die Bedingung, die sie begruendet.
+ * die Schwelle bestaetigen. `CVAR_MIN_SAMPLES` ist die Mindeststichprobe der
+ * Anzeige, nicht die Bedingung, die sie begruendet.
  */
 export const CVAR_STABILITY_MIN_SAMPLES = 1
 
