@@ -219,14 +219,57 @@ export function locateSections(promptText, atoms = []) {
 }
 
 /**
+ * Nur vollstaendig vermessene Atome behalten. Ein Atom ohne `atom_id`, ohne
+ * endliche `position_x` in 0..1 oder ohne `format_flags`-Objekt ist keine
+ * Messung und wird verworfen, nicht mit Defaults aufgefuellt. `dropped` nennt
+ * den Grund je Atom, damit die Telemetrie ihn buchen kann.
+ */
+export function normalizeMeasuredAtoms(atoms = []) {
+  const list = Array.isArray(atoms) ? atoms : []
+  const kept = []
+  const dropped = []
+  for (const atom of list) {
+    const atomId = String(atom?.atom_id ?? atom?.atomId ?? '').trim()
+    const rawPosition = atom?.position_x
+    // `Number(null)` ist 0. Eine fehlende Position darf nicht als Randposition
+    // durchgehen, deshalb wird null/undefined/'' vorher ausgeschlossen.
+    const position = rawPosition === null || rawPosition === undefined || rawPosition === ''
+      ? Number.NaN
+      : Number(rawPosition)
+    const flags = atom?.format_flags
+    const validFlags = flags && typeof flags === 'object' && !Array.isArray(flags)
+    const inRange = Number.isFinite(position) && position >= 0 && position <= 1
+    if (!atomId || !inRange || !validFlags) {
+      dropped.push({
+        atomId,
+        reason: !atomId ? 'atom_id' : !Number.isFinite(position) ? 'position_x' : !inRange ? 'position_range' : 'format_flags',
+      })
+      continue
+    }
+    kept.push({
+      atom_id: atomId,
+      position_x: Number(position.toFixed(6)),
+      format_flags: {
+        whitespace: String(flags.whitespace || 'none'),
+        casing: String(flags.casing || 'none'),
+      },
+      priority: Number.isFinite(Number(atom.priority)) ? Number(atom.priority) : 1,
+      found: atom.found !== false,
+    })
+  }
+  return { atoms: kept, dropped }
+}
+
+/**
  * Ein Schritt fuer den Prompt-Bauer: Abschnitte aus dem Auftrag ableiten, im
  * fertigen Prompt verorten, Gamma rechnen. Nichts wird gespeichert.
  */
 export function contextSectionsForPrompt({ task = '', goal = '', acceptance = '', promptText = '', provider = '' } = {}) {
   const atoms = extractCriticalSections({ task, goal, acceptance })
-  const sections = locateSections(promptText, atoms)
-  const gamma = gammaForSections(sections, { provider })
-  return { sections, gamma }
+  const located = locateSections(promptText, atoms)
+  const measured = normalizeMeasuredAtoms(located)
+  const gamma = gammaForSections(measured.atoms, { provider })
+  return { sections: measured.atoms, gamma, dropped: measured.dropped.length }
 }
 
 // Der Prompt-Bauer und die Telemetrie sind zwei Aufrufe im selben Prozess, aber

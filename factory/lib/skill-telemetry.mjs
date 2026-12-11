@@ -4,7 +4,7 @@
 // existing progression ledger: telemetry is evidence, not a second reward system.
 import { all, get, run, tx } from './db.mjs'
 import { qualityForJob } from './skill-quality.mjs'
-import { takeContextSections } from './analytics/context-gamma.mjs'
+import { gammaForSections, normalizeMeasuredAtoms, takeContextSections } from './analytics/context-gamma.mjs'
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, Number(value) || 0))
 const asNumber = (value, fallback = 0) => {
@@ -160,13 +160,25 @@ export function recordAgentWorkTelemetry(job, { agentId = null, taskDomain = '',
     // Ablage, bleibt Gamma leer und der Grund nennt warum — keine 1.0 als
     // Ersatz fuer eine Messung, die nie stattfand.
     const contextPayload = job.contextSections || takeContextSections(String(job.id))
-    const contextAtoms = Array.isArray(contextPayload?.sections) ? contextPayload.sections : []
-    const contextGamma = Number.isFinite(Number(contextPayload?.gamma?.value))
-      ? Number(contextPayload.gamma.value)
+    const rawAtoms = Array.isArray(contextPayload?.sections) ? contextPayload.sections : []
+    // Nur Atome mit atom_id, position_x (0..1) und format_flags werden gebucht.
+    // Ein halber Datensatz ist keine Messung; er wird verworfen und gezaehlt.
+    const measured = normalizeMeasuredAtoms(rawAtoms)
+    const contextAtoms = measured.atoms
+    const recomputedGamma = measured.dropped.length
+      ? gammaForSections(contextAtoms, { provider: job.provider })
       : null
-    const contextGammaReason = contextGamma === null
-      ? String(contextPayload?.gamma?.reason || 'kein Prompt-Bau fuer diesen Job')
+    const gammaValue = recomputedGamma ? recomputedGamma.value : contextPayload?.gamma?.value
+    const contextGamma = gammaValue === null || gammaValue === undefined || !Number.isFinite(Number(gammaValue))
+      ? null
+      : Number(gammaValue)
+    const baseReason = String((recomputedGamma || contextPayload?.gamma)?.reason || 'kein Prompt-Bau fuer diesen Job')
+    const droppedReason = measured.dropped.length
+      ? `; ${measured.dropped.length} Atom(e) ohne atom_id/position_x/format_flags verworfen`
       : ''
+    const contextGammaReason = contextGamma === null
+      ? `${baseReason}${droppedReason}`
+      : droppedReason.slice(2)
 
     const insert = run(
       `INSERT OR IGNORE INTO agent_work_telemetry

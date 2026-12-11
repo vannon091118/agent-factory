@@ -52,6 +52,10 @@ function blankMetric() {
       mu0: CUSUM_MU0, k: CUSUM_K, alarms: 0, alarmAt: null,
       deescalationAt: null, samples: 0, reason: 'keine Messläufe',
     },
+    // Gemessene Kontextguete. Sie wird gelesen und angezeigt, aber nicht
+    // gewichtet: ohne echte Atomdaten und providerfeste Kalibrierung waere
+    // eine Gewichtung eine Strafe nach einer erfundenen Konstante.
+    context: { gamma: null, samples: 0, atoms: 0 },
   }
 }
 
@@ -83,6 +87,8 @@ function metricsForIdentities(rows = []) {
   const qualities = new Map()
   const efficiencies = new Map()
   const tokenCosts = new Map()
+  const gammaValues = new Map()
+  const atomTotals = new Map()
   const push = (map, key, value) => {
     if (!map.has(key)) map.set(key, [])
     map.get(key).push(value)
@@ -124,6 +130,7 @@ function metricsForIdentities(rows = []) {
 
   const telemetry = all(
     `SELECT t.composite_score, t.quality_score, t.efficiency_score, t.task_domain, t.tokens,
+            t.context_atoms, t.context_gamma,
             j.provider, j.model, j.guild_identity_id
      FROM agent_work_telemetry t
      JOIN jobs j ON j.id = t.job_id`,
@@ -141,6 +148,11 @@ function metricsForIdentities(rows = []) {
     if (row.tokens !== null && row.tokens !== undefined && Number(row.tokens) > 0) {
       push(tokenCosts, key, Number(row.tokens))
     }
+    if (row.context_gamma !== null && row.context_gamma !== undefined && Number.isFinite(Number(row.context_gamma))) {
+      push(gammaValues, key, Number(row.context_gamma))
+    }
+    const atomCount = Array.isArray(parseJson(row.context_atoms, [])) ? parseJson(row.context_atoms, []).length : 0
+    if (atomCount) atomTotals.set(key, (atomTotals.get(key) || 0) + atomCount)
     if (row.task_domain) metric.competence.domains[row.task_domain] = (metric.competence.domains[row.task_domain] || 0) + 1
   }
 
@@ -220,6 +232,12 @@ function metricsForIdentities(rows = []) {
       wilsonReason: wilson.reason,
       wilsonSamples: wilson.n,
       successRate: wilson.rate,
+    }
+    const gammas = gammaValues.get(id) || []
+    metric.context = {
+      gamma: gammas.length ? Number(medianOf(gammas).toFixed(4)) : null,
+      samples: gammas.length,
+      atoms: atomTotals.get(id) || 0,
     }
     metric.qualityControl = {
       level: qualityEscalationLevel(control),
@@ -473,6 +491,7 @@ function measureIdentities(rows, metrics) {
       cost: metric.cost,
       risk: metric.risk,
       qualityControl: metric.qualityControl,
+      context: metric.context,
       reason: '',
       active: true,
     }
