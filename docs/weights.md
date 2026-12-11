@@ -199,7 +199,8 @@ Code. Nachweis: `docs/benchmarks/weights-benchmark.md` und `.json`.
   kann sie aber nicht nachladen.
 - **`promptPlan` ist im Rollenaufbau** — seit PR #26: `planSystemPrompt()`
   (`factory/lib/weighting.mjs`) gibt den Plan an den Rollenaufbau,
-  `orchestrator.mjs:643` reicht `config.promptBudgetTokens || 0` hinein. Ohne
+  `orchestrator/turn/context.mjs:60` reicht `config.promptBudgetTokens || 0`
+  hinein. Ohne
   gesetztes Budget kürzt der Plan nichts; die Auswahl greift erst mit
   `FACTORY_PROMPT_BUDGET_TOKENS`.
 - **Keine Embeddings/Vektorsuche.** `embeddingDimensions` ist deklariert,

@@ -58,37 +58,62 @@ ok('orchestrator.facade_exports',
     ? `fehlt: ${missing.join(',') || 'keine'} · neu: ${extra.join(',') || 'keine'}`
     : `${actual.length} Namen`)
 
-// (b) Kein Zyklus und keine tote Kante im Modulbaum. Dynamische Importe sind
-// der ausdrueckliche Lazy-Bruch und zaehlen hier nicht als Kante.
+// (b) Kein Zyklus und keine tote Kante. Der Graph reicht ueber den Baum
+// hinaus: die Fassade wird auch von fremden Modulen importiert, und genau so
+// entsteht der Zyklus, den eine Fassade einlaedt (Fassade -> lib/x ->
+// Fassade). Darum wird der transitive Abschluss der relativen Importe ab
+// Fassade und Baum gelesen. Gemeldet wird nur ein Zyklus, der Fassade oder
+// Baum beruehrt; Zyklen zwischen Fremdmodulen sind nicht Sache dieses Waechters.
+// Dynamische Importe sind der ausdrueckliche Lazy-Bruch und zaehlen nicht.
 const edges = new Map()
 const dangling = []
-for (const rel of [FACADE, ...moduleFiles]) {
-  const text = source(rel)
+const readEdges = (rel) => {
   const targets = new Set()
+  const text = source(rel)
   for (const match of text.matchAll(/\bfrom\s*['"]([^'"]+)['"]|\bimport\s*['"]([^'"]+)['"]/g)) {
     const spec = match[1] || match[2]
     if (!spec.startsWith('.')) continue
     const target = path.resolve(path.dirname(abs(rel)), spec)
-    if (fs.existsSync(target)) targets.add(path.relative(root, target))
-    else dangling.push(`${rel} → ${spec}`)
+    // Fremde Module nur als Knoten mitlesen; ihr eigener Importzustand ist
+    // nicht Sache dieses Waechters (dort liegen auch Quelltext-Strings mit
+    // relativen Pfaden, die nie aufgeloest werden muessen).
+    if (!fs.existsSync(target)) {
+      if (rel === FACADE || rel.startsWith(`${DIR}/`)) dangling.push(`${rel} → ${spec}`)
+      continue
+    }
+    targets.add(path.relative(root, target))
   }
   edges.set(rel, [...targets])
+  return [...targets]
 }
+const pending = [FACADE, ...moduleFiles]
+while (pending.length) {
+  const rel = pending.shift()
+  if (edges.has(rel)) continue
+  for (const next of readEdges(rel)) if (!edges.has(next)) pending.push(next)
+}
+const inScope = (node) => node === FACADE || node.startsWith(`${DIR}/`)
 const colour = new Map()
+const seenCycles = new Set()
 const cycles = []
 const visit = (node, trail) => {
   colour.set(node, 1)
   for (const next of edges.get(node) || []) {
-    if (!edges.has(next)) continue
     const state = colour.get(next) || 0
-    if (state === 1) cycles.push([...trail, node, next].join(' → '))
-    else if (state === 0) visit(next, [...trail, node])
+    if (state === 1) {
+      const ring = [...trail, node, next]
+      if (!ring.some(inScope)) continue
+      const key = [...new Set(ring)].sort().join(',')
+      if (seenCycles.has(key)) continue
+      seenCycles.add(key)
+      cycles.push(ring.join(' → '))
+    } else if (state === 0) visit(next, [...trail, node])
   }
   colour.set(node, 2)
 }
 for (const node of edges.keys()) if (!colour.get(node)) visit(node, [])
 ok('orchestrator.imports_resolve', !dangling.length, dangling.join(' · ') || `${edges.size} Knoten`)
-ok('orchestrator.no_cycles', !cycles.length, cycles.join(' · ') || '0 statische Zyklen')
+ok('orchestrator.no_cycles', !cycles.length, cycles.join(' · ') || `0 statische Zyklen (${edges.size} Knoten inkl. Fremdmodule)`)
 
 // (c) Die Grenze je Datei haelt das Modul klein. Die Fassade hat einen
 // eigenen Deckel, weil sie sonst wieder zum Monolithen wird.
@@ -101,18 +126,43 @@ ok('orchestrator.file_limit', !overFile.length,
 // (d) Keine Funktion ueber 60 Zeilen. Gemessen wird von der Deklaration am
 // Zeilenanfang bis zur ersten schliessenden Klammer ohne Einrueckung — das ist
 // in diesen Dateien das Funktionsende, und es ist dieselbe Regel wie in der
-// Architektur-Doku.
+// Architektur-Doku. Auch `const name = (...) => {` zaehlt: sonst waere die
+// Grenze mit einer Arrow-Funktion umgehbar, ohne dass ein Test rot wird.
+// Gezaehlt wird der Blockkoerper ueber die Klammerbilanz, nicht bis zur ersten
+// Zeile `}`: eine Arrow-Funktion endet auf `})`, ein frueheres `}` waere sonst
+// ein falsches Ende. Strings und Kommentare zaehlen nicht mit.
+const braceDelta = (line) => {
+  const stripped = line
+    .replace(/'(?:\\.|[^'\\])*'/g, "''")
+    .replace(/"(?:\\.|[^"\\])*"/g, '""')
+    .replace(/`(?:\\.|[^`\\])*`/g, '``')
+    .replace(/\/\/.*$/, '')
+  let delta = 0
+  for (const char of stripped) {
+    if (char === '{') delta += 1
+    else if (char === '}') delta -= 1
+  }
+  return delta
+}
 const longFunctions = []
 for (const rel of [FACADE, ...moduleFiles]) {
   const lines = source(rel).split('\n')
   for (let index = 0; index < lines.length; index += 1) {
-    const match = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/.exec(lines[index])
+    const decl = /^(?:export\s+)?(?:async\s+)?function\s+([A-Za-z0-9_$]+)\s*\(/.exec(lines[index])
+    const arrow = decl ? null : /^(?:export\s+)?const\s+([A-Za-z0-9_$]+)\s*=\s*(?:async\s*)?\(/.exec(lines[index])
+    const match = decl || arrow
     if (!match) continue
+    if (arrow && braceDelta(lines[index]) === 0 && !/\{\s*$/.test(lines[index])) continue
+    let depth = 0
     let end = -1
-    for (let probe = index + 1; probe < lines.length; probe += 1) {
-      if (lines[probe].replace(/\r$/, '') === '}') { end = probe; break }
+    for (let probe = index; probe < lines.length; probe += 1) {
+      depth += braceDelta(lines[probe])
+      if (probe > index && depth === 0 && /^[})];?$/.test(lines[probe].trim())) { end = probe; break }
     }
-    if (end === -1) { longFunctions.push(`${rel}:${index + 1} ${match[1]} ohne Blockende`); continue }
+    if (end === -1) {
+      longFunctions.push(`${rel}:${index + 1} ${match[1]} ohne Blockende`)
+      continue
+    }
     const size = end - index + 1
     if (size > FUNCTION_LIMIT) longFunctions.push(`${rel}:${index + 1} ${match[1]}=${size}`)
   }

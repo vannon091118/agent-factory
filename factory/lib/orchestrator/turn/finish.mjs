@@ -37,7 +37,7 @@ export async function finishTurn(turn) {
     exit: outcome.exit,
     contractOk: !turn.contractError,
   })
-  recordOutcomeScore(turn)
+  await recordOutcomeScore(turn)
   await queueFollowUpOutjob(turn, outcome)
   await syncTurnSkills(turn)
   await adjustRole(job.role, !turn.contractError)

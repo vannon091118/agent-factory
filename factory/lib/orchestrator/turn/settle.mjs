@@ -60,11 +60,11 @@ export async function recordTurnTelemetry(turn, outcome) {
 // S4: Ein Score pro Job aus dem Ledger. Route-Versuche (429, Fallback) sind
 // Trace, nicht Lernergebnis; nur der fertige Job zaehlt fuer das Modell, das
 // ihn geliefert hat.
-export function recordOutcomeScore(turn) {
+export async function recordOutcomeScore(turn) {
   try {
     recordJobOutcome(turn.job.id)
   } catch (error) {
-    void trace('routing.score_error', { jobId: turn.job.id, role: turn.job.role, fehler: error.message })
+    await trace('routing.score_error', { jobId: turn.job.id, role: turn.job.role, fehler: error.message })
   }
 }
 
