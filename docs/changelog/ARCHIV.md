@@ -48,6 +48,65 @@ Die Einträge sind unverändert übernommen.
 weiterhin in [`MILESTONES.md`](../../MILESTONES.md). Dieses Archiv nimmt nur
 den Changelog-Überlauf auf.
 
+## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
+
+**Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
+`nativeSum !== REGISTRY_MIN.nativeSum`. Wuchs der Baum um Pruefungen, war die
+Pruefung rot und der Text sagte „eine Suite oder ihre Pruefungen sind
+verschwunden" — obwohl nichts verschwunden war. Auf `main` nach #121 gemessen:
+**2460** gegen Soll 2438, also `FAIL registry.shrunk` und `GATE fail` in einem
+Lauf, der 851/851 gruen war.
+
+**Die neue Regel** (`factory/test/runner-gate.mjs`, `checkRegistry`):
+
+| Richtung | Antwort |
+|---|---|
+| unter dem Soll | echter Verlust: Gate rot, `FAIL registry.shrunk` mit der Differenz in Pruefungen (bzw. Suiten bei `gate`/`deep`) |
+| ueber dem Soll | kein Fehler: Lauf gruen, `WARN registry.stale` mit alter und neuer Zahl und dem Hinweis `npm run registry:record` |
+
+Die Registry fuehrt nur Summen, keine Pruefzahl je Suite. Der Fehlertext nennt
+deshalb den Hinweis, der ohne Einzelzahl traegt: faellt nur die Summe, prueft
+eine vorhandene Suite weniger; faellt auch `gate` oder `deep`, fehlt ein
+Registry-Eintrag.
+
+**Ein Werkzeug statt Handarbeit:** `npm run registry:record`
+(`factory/tools/registry-record.mjs`) rechnet den Stand mit `measureRegistry`
+und schreibt ihn nach `REGISTRY_MIN` in `factory/test/suites.mjs`, dazu eine
+Kommentarzeile mit Datum, alter und neuer Zahl. Die Kommentarhistorie bleibt
+stehen und wird nur ergaenzt. Ohne Unterschied schreibt das Werkzeug nichts.
+
+**Zwei Faelle in der Registry-Suite** (`gate-probe.mjs`, jetzt 18 statt 16):
+`gate.registry_shortfall_is_red` (2455 gegen 2461 -> rot, `registry.shrunk`,
+„6 Pruefungen" genannt; 36 Gate-Suiten -> „fehlt ein Registry-Eintrag") und
+`gate.registry_growth_warns_only` (2470 gegen 2461 -> gruen, eine
+`registry.stale`-Zeile mit beiden Zahlen). Die Probe laeuft vor jedem Gate- und
+Tiefenlauf und zaehlt nicht in `EXPECTED`; die Summe bleibt bei 2461.
+
+## 0.0.13n — 2026-12-10 — Die Basis ist nachgezogen, die Arbeit ist reviewbar
+
+
+**Der Zweig stand seit dem Merge von #119 auf `c613131`.** #121 (`e46106b`)
+war nicht drin. Jetzt ist `main` gemergt (kein Rebase, kein Force-Push):
+`factory/test/suites.mjs` fuehrt `EXPECTED.hooks` mit **71** aus #121 (22 neue
+Shell-Faelle), nicht mit den alten 49.
+
+**Zwei Kollisionen, beide von Hand aufgeloest.** Git hat `suites.mjs`
+textlich sauber zusammengefuehrt; kollidiert hat der Inhalt:
+
+| Stelle | vorher (Zweig) | #121 / `main` | jetzt |
+|---|---|---|---|
+| `EXPECTED.hooks` | 49 | 71 | **71** (von `main`) |
+| `REGISTRY_MIN.nativeSum` | 2439 | 2438 (stale) | **2461** (gemessen) |
+
+`main` hat `EXPECTED.hooks` auf 71 gezogen, `nativeSum` aber bei 2438 gelassen.
+Der Waechter meldet dort 2460 gemessen gegen 2438 erwartet. Hier steht die
+Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
+(Shell-Faelle) = 2461. Kein Deckel, keine Senkung.
+
+**Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
+2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
+`factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
+
 ## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
 
 **Vier Auflagen aus dem Audit, vier Belege**
@@ -1542,6 +1601,7 @@ Position eines kritischen Abschnitts noch eine Formatveränderung.
 - Die Mindeststichprobe 20 für CVaR ist gesetzt, nicht gemessen.
 - Der volle Tiefenlauf mit `gh` und Chromium fehlt weiter (siehe `todo.md`).
 
+
 ## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
 
 **Der Anlass**
@@ -1618,4 +1678,5 @@ Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht
   keine Schwelle gesenkt, kein Charakter geloescht, der in einem Ablauf
   gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
 - Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
+
 

@@ -6,6 +6,8 @@
 import path from 'node:path'
 import { isProtectedPath, isWriteProtectedPath, normalizeRelative } from './paths.mjs'
 import { MANAGER_ROLES, RELEASE_SCOPES, WRITE_ROLES } from './domain/hierarchy.mjs'
+import { RIGHT_PRIORITY, PATH_SCOPED_RIGHTS, decisiveRight, parseRightPaths, pathInAreas, rightClassOf } from './mission/tool-rights.mjs'
+import { parsePreflight } from './mission/preflight.mjs'
 
 export const READ_TOOLS = new Set(['read_file', 'list_dir', 'search_code'])
 export const WRITE_TOOLS = new Set(['write_file', 'replace_in_file'])
@@ -56,6 +58,154 @@ function toolPath(args = {}) {
   return normalizeRelative(args.path ?? args.file_path ?? args.notebook_path ?? '')
 }
 
+// --- Rechte-Preflight als Grenze -----------------------------------------
+// Der Preflight schreibt die Rechte als Fakt in den Prompt und als Zeile in
+// `mission_rights`. Bis hierher war das eine Ermahnung: ein Modell, das seinen
+// Rechteblock ignorierte, lief weiter. Dieser Guard liest dieselben Zeilen bei
+// jedem Aufruf neu und entscheidet.
+//
+// Fail-closed heisst hier: existiert ein Rechteblock, dann braucht das Werkzeug
+// eine erlaubte Zeile fuer seine Klasse und — bei schreibenden Klassen — einen
+// Pfad im erlaubten Bereich. Altbestand ohne Rechteblock bleibt beim heutigen
+// Verhalten und wird als `rights_absent` markiert, statt still erlaubt oder
+// pauschal gesperrt zu werden.
+//
+// Die DB wird erst beim ersten Bedarf geladen: der IDE-Adapter (Rolle `host`)
+// hat keinen Auftrag und darf fuer eine Dateipruefung kein Schema anlegen.
+let rightsDbModule = null
+async function rightsDb() {
+  if (!rightsDbModule) rightsDbModule = await import('./db.mjs')
+  return rightsDbModule
+}
+
+/**
+ * Entscheidet ein Werkzeug gegen den Rechteblock seines Auftrags.
+ * Rueckgabe: { state: 'allow' | 'absent' | 'deny', ... }.
+ */
+async function rightsVerdict({ tool, args = {}, context = {} } = {}) {
+  const right = rightClassOf(tool)
+  if (!right) return { state: 'absent', note: 'keine-rechteklasse' }
+  const role = String(context.role || '').toLowerCase()
+  if (role === 'host' && context.hostAdapter === true) return { state: 'absent', note: 'host-adapter' }
+  let missionId = String(context.missionId || '').trim()
+  const jobId = String(context.jobId || '').trim()
+  if (!missionId && !jobId) return { state: 'absent', note: 'kein-auftrag' }
+  let db
+  try {
+    db = await rightsDb()
+  } catch (error) {
+    return { state: 'absent', note: 'db-nicht-lesbar', error: String(error?.message || error) }
+  }
+  if (!missionId) {
+    const job = db.get('SELECT mission_id FROM jobs WHERE id = ?', jobId)
+    if (!job) return { state: 'absent', note: 'job-unbekannt', jobId }
+    missionId = String(job.mission_id || '').trim()
+    if (!missionId) return { state: 'absent', note: 'job-ohne-mission', jobId }
+  }
+  const mission = db.get('SELECT rights FROM missions WHERE id = ?', missionId)
+  if (!mission) {
+    // Ein Job zeigt auf eine Mission, die es nicht gibt: die Bindung ist
+    // unklar, und eine unklare Bindung ist keine Erlaubnis.
+    return { state: 'deny', reason: `Rechte unklar: Mission ${missionId} fehlt (Job ${jobId || '-'})`, missionId, jobId }
+  }
+  const rows = db.all(
+    'SELECT tool, paths, status, reason, source, updated_at, created_at FROM mission_rights WHERE mission_id = ? ORDER BY rowid ASC',
+    missionId,
+  )
+  const block = parsePreflight(mission.rights)
+  const blockEntries = block
+    ? [
+        ...(Array.isArray(block.allowed) ? block.allowed : []).map((entry) => ({ ...entry, status: 'granted' })),
+        ...(Array.isArray(block.pending) ? block.pending : []).map((entry) => ({ ...entry, status: 'pending' })),
+        ...(Array.isArray(block.denied) ? block.denied : []).map((entry) => ({ ...entry, status: 'denied' })),
+      ]
+    : []
+  if (!rows.length && !blockEntries.length) {
+    // Altbestand: kein Rechteblock, heutiges Verhalten. Sichtbar als
+    // `rights_absent`, nicht als stilles Ja.
+    return { state: 'absent', note: 'ohne-rechteblock', missionId, jobId }
+  }
+  const decided = decisiveRight(rows, right)
+  let entry
+  if (decided) {
+    entry = {
+      status: decided.status,
+      paths: parseRightPaths(decided.paths),
+      reason: String(decided.reason || ''),
+      source: 'ablage',
+    }
+  } else {
+    const fromBlock = blockEntries
+      .filter((item) => item.tool === right)
+      .sort((a, b) => (RIGHT_PRIORITY[b.status] || 0) - (RIGHT_PRIORITY[a.status] || 0))[0]
+    if (!fromBlock) {
+      return { state: 'deny', reason: `Recht ${right} fehlt im Rechteblock der Mission ${missionId}`, right, missionId, jobId }
+    }
+    entry = {
+      status: fromBlock.status,
+      paths: Array.isArray(fromBlock.paths) ? fromBlock.paths : [],
+      reason: String(fromBlock.reason || ''),
+      source: 'prompt-block',
+    }
+  }
+  if (entry.status === 'granted') {
+    if (PATH_SCOPED_RIGHTS.has(right)) {
+      // Das Recht nennt einen Pfad relativ zum Workspace. Ein Modell darf auch
+      // absolut schreiben — im echten Lauf schrieb der Editor
+      // `c:\windows\temp\af-live-work\notiz.md`, das Recht nennt `notiz.md`, und
+      // derselbe Pfad galt als fremd. Beide Formen werden hier auf denselben
+      // relativen Pfad gebracht; was ausserhalb liegt, bleibt ausserhalb.
+      const rawRel = toolPath(args)
+      const root = path.resolve(context.workspaceRoot || process.cwd())
+      const rel = rawRel ? path.relative(root, path.resolve(root, rawRel)).split(path.sep).join('/') : ''
+      if (!entry.paths.length) {
+        return {
+          state: 'deny',
+          right,
+          missionId,
+          jobId,
+          reason: `Recht ${right} ohne Pfadbereich: ${tool} braucht einen erlaubten Pfad (Quelle: ${entry.source})`,
+        }
+      }
+      if (rel && !pathInAreas(rel, entry.paths)) {
+        return {
+          state: 'deny',
+          right,
+          missionId,
+          jobId,
+          reason: `${rel} liegt ausserhalb des Rechts ${right} (${entry.paths.join(', ')})`,
+        }
+      }
+    }
+    return { state: 'allow', right, paths: entry.paths, source: entry.source, missionId, jobId }
+  }
+  if (entry.status === 'pending') {
+    return {
+      state: 'deny',
+      right,
+      missionId,
+      jobId,
+      reason: `Recht ${right} ist offen und gilt im Lauf als nicht erlaubt: ${entry.reason || 'Freigabe fehlt'}`,
+    }
+  }
+  if (entry.status === 'revoked') {
+    return {
+      state: 'deny',
+      right,
+      missionId,
+      jobId,
+      reason: `Recht ${right} wurde widerrufen${entry.reason ? `: ${entry.reason}` : ''}`,
+    }
+  }
+  return {
+    state: 'deny',
+    right,
+    missionId,
+    jobId,
+    reason: `Recht ${right} ist gesperrt: ${entry.reason || 'ohne Grund'}`,
+  }
+}
+
 const PRE_GUARDS = [
   {
     name: 'rolle-werkzeug',
@@ -102,7 +252,8 @@ const PRE_GUARDS = [
   },
   {
     name: 'schreibfreigabe',
-    check({ tool, context = {} }) {
+    async check(event = {}) {
+      const { tool, context = {} } = event
       if (!WRITE_TOOLS.has(tool)) return allow()
       // Der Host-Adapter ist keine Daemon-Rolle und hat keinen Job-Kontext.
       const role = String(context.role || '').toLowerCase()
@@ -110,6 +261,18 @@ const PRE_GUARDS = [
       if (!WRITE_ROLES.has(role)) return allow() // Rolle selbst sperrt bereits
       const approvals = Array.isArray(context.approvals) ? context.approvals : []
       if (approvals.includes('edit')) return allow()
+      // Die Mission hat die Schreibentscheidung vor dem Lauf getroffen: mit Pfad,
+      // ohne Modell. Dieses Recht fuer genau diesen Pfad ist die Freigabe. Ein
+      // Manager, der sie erst weiterreichen muss, ist ein Flaschenhals: im echten
+      // Lauf (mission-mxi9xbcy-13236b) rief der Teamlead stattdessen
+      // `factory_tool`, der Editor wurde gesperrt und meldete trotzdem
+      // "complete". Rolle, Pfadgrenze und Lesesperren bleiben unberuehrt — sie
+      // stehen vor diesem Guard.
+      const verdict = await rightsVerdict(event)
+      if (verdict.state === 'allow' && verdict.right === 'write') return allow()
+      // Ein Recht, das den Pfad nicht deckt, nennt den Grund — nicht die
+      // allgemeine Erinnerung an `release_job`.
+      if (verdict.state === 'deny' && verdict.right === 'write') return deny(verdict.reason)
       return deny('Schreibfreigabe edit fehlt: erst release_job mit scope "edit" (nur editor), dann schreiben')
     },
   },
@@ -120,6 +283,36 @@ const PRE_GUARDS = [
       const scope = String(args.scope || 'test-exec').trim()
       if (!RELEASE_SCOPES.has(scope)) return deny(`Freigabe-Scope nicht erlaubt: ${scope}`)
       return allow()
+    },
+  },
+  // Zuletzt: bestehende Deny-Gruende dieser Datei bleiben die ersten und damit
+  // die erklaerenden. Ein Recht ist eine Freigabe, keine Aufhebung von Rolle
+  // oder Pfadgrenze — es kommt nach ihnen. Die `edit`-Freigabe ist die eine
+  // Ausnahme: sie ist dieselbe Entscheidung wie das Missionsrecht (welche Datei
+  // darf dieser Lauf schreiben) und wird fuer den gedeckten Pfad dort getroffen,
+  // vor dem Lauf, ohne Modell.
+  {
+    name: 'rechte-preflight',
+    async check(event = {}) {
+      const verdict = await rightsVerdict(event)
+      if (verdict.state === 'allow') {
+        return { allow: true, rights: 'granted', rightsRight: verdict.right, missionId: verdict.missionId || null }
+      }
+      if (verdict.state === 'absent') {
+        return {
+          allow: true,
+          rights: 'absent',
+          rightsNote: verdict.note || 'ohne-rechteblock',
+          missionId: verdict.missionId || null,
+        }
+      }
+      return {
+        allow: false,
+        reason: verdict.reason,
+        rights: 'deny',
+        rightsRight: verdict.right || '',
+        missionId: verdict.missionId || null,
+      }
     },
   },
 ]
@@ -146,6 +339,10 @@ const POST_GUARDS = [
 
 async function runGuards(guards, event) {
   const decisions = []
+  // Evidenz der Rechte-Schicht bis zum ersten Deny. `rights: 'absent'` ist die
+  // Marke fuer Altbestand ohne Preflight; `execTool` protokolliert sie einmal
+  // je Auftrag als `hook.rights_absent`.
+  const evidence = {}
   for (const guard of guards) {
     let result
     try {
@@ -154,12 +351,18 @@ async function runGuards(guards, event) {
       // Fail-closed: ein werfender Guard darf kein Werkzeug durchlassen.
       result = deny(`Guard ${guard.name} fehler: ${error.message}`)
     }
+    if (result.rights) {
+      evidence.rights = result.rights
+      if (result.rightsNote) evidence.rightsNote = result.rightsNote
+      if (result.rightsRight) evidence.rightsRight = result.rightsRight
+    }
+    if (result.missionId) evidence.missionId = result.missionId
     decisions.push({ guard: guard.name, allow: result.allow, reason: result.reason || null })
     if (!result.allow) {
-      return { allow: false, guard: guard.name, reason: result.reason, decisions }
+      return { allow: false, guard: guard.name, reason: result.reason, decisions, evidence }
     }
   }
-  return { allow: true, decisions }
+  return { allow: true, decisions, evidence }
 }
 
 export async function preToolUse(event = {}) {

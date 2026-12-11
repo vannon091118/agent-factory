@@ -12,6 +12,31 @@ const ARTIFACT_INTENT = /\b(falsifizier\w*|widerleg\w*|gegenbeleg\w*|review)\b/
 
 const FILE_HINT = /(?:[\w.-]+\/)+[\w.-]+\.[a-z0-9]{1,8}\b/g
 const AREA_HINT = /\b((?:factory|docs|ui|test|tools|server|lib|web|src|scripts)\/[\w./-]*[\w])\b/g
+// Eine Datei ohne Verzeichnis ist ein Schreibziel wie jede andere. `FILE_HINT`
+// verlangt mindestens einen Schraegstrich, `dirOf` verwirft den letzten Teil —
+// damit hatte "Schreibe eine Notiz in notiz.md" keine Schreibflaeche und der
+// Lauf war lesend, obwohl der Auftrag schreibt. Die Endung entscheidet: eine
+// Versionsnummer (3.5) und ein Satzende (z.B.) sind keine Datei.
+const FILE_PLAIN = /\b[A-Za-z0-9][\w-]*\.(?:md|mjs|cjs|js|jsx|ts|tsx|json|jsonc|csv|txt|yml|yaml|toml|ini|conf|html|css|scss|py|sh|ps1|bat|sql|svg|png|log)\b/g
+// Das Schreibziel steht hinter dem Verb, in derselben Klausel. Die Klausel
+// endet am Komma, am Semikolon oder am Satzende: was danach kommt, beschreibt
+// den Auftrag oft nur ("... die den Zweck von hallo.mjs beschreibt"). Ein
+// Satzende ist ". " — ein Punkt ohne Leerzeichen gehoert zur Datei (notiz.md).
+const WRITE_CLAUSE = /\b(?:schreib\w*|schreibe|erstelle\w*|erstell\w*|erzeug\w*|anlegen?|lege|create|write|add|touch)\b([^;\n]*)/gi
+
+/** Dateien, die hinter einem Schreibverb in derselben Klausel stehen. */
+export function inferWriteTargets(text) {
+  const raw = String(text || '')
+  const targets = []
+  for (const match of raw.matchAll(WRITE_CLAUSE)) {
+    const clause = String(match[1] || '').split(/[;\n]/)[0].split(/\.\s/)[0].split(',')[0]
+    for (const file of clause.match(FILE_PLAIN) || []) targets.push(file)
+    // Auch ein Pfad mit Verzeichnis ist ein Ziel; `inferAreas` nimmt davon nur
+    // das Verzeichnis, hier zaehlt die Datei selbst.
+    for (const file of clause.match(FILE_HINT) || []) targets.push(file.replace(/[.,;:]+$/, ''))
+  }
+  return unique(targets)
+}
 
 function dirOf(entry) {
   const text = String(entry || '').trim().replace(/\\/g, '/')
@@ -73,7 +98,10 @@ export function scoreRights({ goal = '', scope = '', approvals = [], catalog = n
   const writeAnswer = permission.write
   const write = writeIntent && (writeAnswer || !permission.explicit)
   const areas = inferAreas(raw)
-  const writeAreas = write ? areas : []
+  // Schreiberechte bekommen auch die konkret genannte Datei, nicht nur ihr
+  // Verzeichnis. Eine Datei im Wurzelverzeichnis hat kein Verzeichnis; ohne
+  // diesen Zusatz blieb sie "Schreibziel unklar" und damit gesperrt.
+  const writeAreas = write ? unique([...inferWriteTargets(raw), ...areas]) : []
   const writeSource = writeAnswer ? 'fragenkatalog' : 'runtime'
 
   const test = TEST_INTENT.test(text)

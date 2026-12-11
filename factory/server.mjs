@@ -110,26 +110,68 @@ if (process.argv.includes('--ensure')) {
   process.exit(await ensure())
 }
 
-await init()
-// Die Archivfrist ist persistiert; dieser Lauf setzt sie beim Start durch, nicht
-// erst beim Oeffnen der Liste. Ein Fehler blockiert den Daemon nicht.
-await sweepArchives('startup')
-archiveSweep = setInterval(() => { void sweepArchives('interval') }, ARCHIVE_SWEEP_MS)
-archiveSweep.unref?.()
-// Der persistente Capability-Snapshot wird beim Start aus den versionierten
-// Provider-Profilen aktualisiert. Fehler blockieren den Daemon nicht: die
-// Laufzeitaufloesung in providers.mjs hat ohnehin konservative Defaults.
-try {
-  const capabilities = syncCapabilityRegistry()
-  await trace('capabilities.sync', { rows: capabilities.length })
-} catch (error) {
-  await trace('capabilities.sync_error', { error: error.message })
+// Fail-closed, und zwar vor der Arbeit: die Bindungsentscheidung haengt an
+// zwei Umgebungsvariablen, nicht an der Datenbank. Vorher stand sie nach
+// `init()` — ein falsch exponiertes System legte erst die DB an, las Rollen und
+// setzte Agenten, bevor es sich verweigerte (kalt gemessen: 13–22 s auf einem
+// OneDrive-Baum). Ein Guard, der spaeter greift als die Arbeit, die er
+// verhindern soll, ist keiner.
+if (EXPOSED_BIND && !TOKEN && !ALLOW_INSECURE_BIND) {
+  console.error(
+    `factory: Bindung ${HOST}:${PORT} ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. `
+    + `Setze FACTORY_TOKEN (Bearer/x-factory-token) ${bindHint()}`,
+  )
+  process.exit(1)
 }
+if (EXPOSED_BIND && !TOKEN && ALLOW_INSECURE_BIND) {
+  console.warn(`factory: WARNUNG ${HOST}:${PORT} ohne Token (FACTORY_ALLOW_INSECURE_BIND=1) — nur fuer Tests.`)
+}
+
+// Der Daemon lauscht, bevor er warm wird. Vorher war der Port 13–22 s lang
+// geschlossen (Modulimport, Schema, Migration, `init()` auf langsamem
+// Dateisystem) — von aussen sah das aus wie "legt die DB an und lauscht nicht".
+// Bis `ready` gilt: `/api/health` antwortet 503 mit `state: booting`, jede
+// andere Route 503 `booting`. Erst danach laeuft `handle()` unveraendert.
+let ready = false
+const boot = (async () => {
+  await init()
+  // Die Archivfrist ist persistiert; dieser Lauf setzt sie beim Start durch, nicht
+  // erst beim Oeffnen der Liste. Ein Fehler blockiert den Daemon nicht.
+  await sweepArchives('startup')
+  archiveSweep = setInterval(() => { void sweepArchives('interval') }, ARCHIVE_SWEEP_MS)
+  archiveSweep.unref?.()
+  // Der persistente Capability-Snapshot wird beim Start aus den versionierten
+  // Provider-Profilen aktualisiert. Fehler blockieren den Daemon nicht: die
+  // Laufzeitaufloesung in providers.mjs hat ohnehin konservative Defaults.
+  try {
+    const capabilities = syncCapabilityRegistry()
+    await trace('capabilities.sync', { rows: capabilities.length })
+  } catch (error) {
+    await trace('capabilities.sync_error', { error: error.message })
+  }
+  ready = true
+})()
+boot.catch(async (error) => {
+  // Ein gescheiterter Start ist ein Exit, kein halber Daemon: sonst bleibt der
+  // Port offen, jede Anfrage antwortet 503, und niemand sieht die Ursache.
+  await trace('daemon.boot_error', { error: error.message }).catch(() => {})
+  console.error(`factory: Start fehlgeschlagen: ${error.message}`)
+  process.exit(1)
+})
+
 const server = http.createServer((req, res) => {
   // CORS nur in Entwicklung (runtime-mode.mjs); Produktion antwortet hier nicht.
   const cors = corsFor(req.headers.origin)
   if (cors) for (const [name, value] of Object.entries(cors)) res.setHeader(name, value)
   if (cors && req.method === 'OPTIONS') { res.writeHead(204).end(); return }
+  if (!ready) {
+    // Der Port ist offen, die Arbeit nicht. Der Statuscode sagt genau das:
+    // 503 heisst "noch nicht", nicht "kaputt" — jeder Wartende fragt weiter.
+    const bootingRoute = new URL(req.url, 'http://localhost').pathname
+    if (bootingRoute === '/api/health') { json(res, 503, { ok: false, state: 'booting' }); return }
+    json(res, 503, { error: 'Daemon startet noch', code: 'booting', route: bootingRoute })
+    return
+  }
   handle(req, res).catch((error) => {
     const code = statusFor(error)
     // 4xx ist Vertrag und bleibt lesbar; 5xx verliert in Produktion den Text.
@@ -143,19 +185,6 @@ const server = http.createServer((req, res) => {
     json(res, code, payload)
   })
 })
-
-// Fail-closed: ein exponierter Bind ohne Token ist ein offenes Schreibrecht fuer
-// jeden im Netz. Die Test-Ausnahme gilt nur in Entwicklung, nicht in Produktion.
-if (EXPOSED_BIND && !TOKEN && !ALLOW_INSECURE_BIND) {
-  console.error(
-    `factory: Bindung ${HOST}:${PORT} ist nicht Loopback und FACTORY_TOKEN fehlt — Start verweigert. `
-    + `Setze FACTORY_TOKEN (Bearer/x-factory-token) ${bindHint()}`,
-  )
-  process.exit(1)
-}
-if (EXPOSED_BIND && !TOKEN && ALLOW_INSECURE_BIND) {
-  console.warn(`factory: WARNUNG ${HOST}:${PORT} ohne Token (FACTORY_ALLOW_INSECURE_BIND=1) — nur fuer Tests.`)
-}
 
 // Node schliesst eine ungenutzte Keep-Alive-Verbindung nach 5 s. Jeder Client,
 // der laenger als 5 s zwischen zwei Aufrufen wartet (langsamer Host, langer

@@ -6,7 +6,9 @@ trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
-Zählbasis: 207 Module unter `factory/lib/**` (DFS über alle relativen
+
+Zählbasis: 208 Module unter `factory/lib/**` (DFS über alle relativen
+
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
@@ -19,7 +21,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 184 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
+| `factory/server.mjs` | 213 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
 | `factory/mcp.mjs` | 415 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -132,9 +134,11 @@ Das ist eine Nahtstelle, kein Rückimport der Domäne in ihren Aufrufer; `trace`
 und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
-`import './…'`, `export … from './…'`): **0 Zyklen** über 207 Knoten.
 
-Nach oben geht es ausschließlich zur Laufzeit: **33 dynamische
+`import './…'`, `export … from './…'`): **0 Zyklen** über 208 Knoten.
+
+
+Nach oben geht es ausschließlich zur Laufzeit: **34 dynamische
 `import('./…')`**-Kanten stehen im Funktionsrumpf — `dispatch.mjs`,
 `mission.mjs`, `self-repair.mjs` und `mission/schedule.mjs` holen den
 Orchestrator, `tools.mjs` die Mission und `session-repo.mjs`,
@@ -416,16 +420,19 @@ importieren — sonst entstünde ein Zyklus:
 
 | Hook | definiert | gesetzt |
 |---|---|---|
+
 | `configureJobQueue` | `lib/job-queue.mjs:24` | `lib/orchestrator.mjs:23` |
 | `configureManager` | `lib/orchestrator/manager/hooks.mjs` (Fassade `manager.mjs`, 25 Exporte) | `lib/orchestrator.mjs:27` |
 | `configureRoleMode` | `lib/orchestrator/role-mode.mjs` | `lib/orchestrator.mjs:28` |
 | `configureApi` | `lib/orchestrator/api/state.mjs:5` | `lib/orchestrator.mjs:29` |
 | `statusFor` | `lib/orchestrator/status.mjs:16` | Wrapper `lib/orchestrator/lifecycle.mjs:11` |
 
+
 Diese fünf Aufrufe sind **Ladereihenfolge-abhängig**. Wer sie verschiebt,
 verschiebt Verhalten, nicht Struktur.
 
 ## 5. Der Orchestrator: Fassade und Modulbaum (Schnitt 11.12.2026)
+
 
 Die Fassade hat 40 Zeilen, aufgeteilt in Importe, vier Hook-Aufrufe und
 explizite Re-Exporte. Sie haelt **34 Exportnamen** (vorher und nachher
@@ -434,8 +441,10 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 `factory/lib/orchestrator/`; keine Datei ueber 300 Zeilen, keine Funktion ueber
 60, kein statischer Zyklus, kein `export *`.
 
+
 | Modul | Zeilen | Inhalt |
 |---|---|---|
+
 | `factory/lib/orchestrator.mjs` | 40 | Fassade: Hooks setzen, 34 Namen halten |
 | `factory/lib/orchestrator/state.mjs` | 19 | geteilter Zustand (`state`, `work`) |
 | `factory/lib/orchestrator/init.mjs` | 158 | Start: Integritaet, Katalog, Rollen, Crash-Sweep, Wiederaufnahme |
@@ -447,7 +456,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/recovery.mjs` | 181 | Lease und Reconciler (vier Sweep-Regeln) |
 | `factory/lib/orchestrator/heartbeat.mjs` | 69 | Manager-Heartbeat und Outbox-Zustellung |
 | `factory/lib/orchestrator/heartbeat-steps.mjs` | 171 | Warte-Timeout, idle-Refresh, Board-Wake-Zustellung |
-| `factory/lib/orchestrator/prompt.mjs` | 88 | Job-Zeilen-Helfer, Kontextkuerzung, Prompt-Fit |
+| `factory/lib/orchestrator/prompt.mjs` | 108 | Job-Zeilen-Helfer, Kontextkuerzung, Prompt-Fit, blockierte Schreibaufrufe |
 | `factory/lib/orchestrator/role-mode.mjs` | 49 | Rollen-Modus und Rollen-Anpassung |
 | `factory/lib/orchestrator/status.mjs` | 195 | Status-Payload (`statusFor`) |
 | `factory/lib/orchestrator/manager.mjs` | 14 | Manager-Fassade, 25 Exporte |
@@ -471,7 +480,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/turn/context.mjs` | 156 | Systemprompt (P0/P1/P2), Session-Digest, Skill-Injekt |
 | `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
-| `factory/lib/orchestrator/turn/exchange.mjs` | 219 | Modellschleife, Contract-Pruefung, Contract-Advance |
+| `factory/lib/orchestrator/turn/exchange.mjs` | 228 | Modellschleife, Contract-Pruefung, Contract-Advance |
 | `factory/lib/orchestrator/turn/finish.mjs` | 205 | Manager-Entscheid, terminaler Zustand |
 | `factory/lib/orchestrator/turn/settle.mjs` | 149 | Score, Folgejob, Progression, Session-Bericht |
 | `factory/lib/orchestrator/turn/outjob.mjs` | 121 | Skill-Outjob-Turn |
@@ -486,6 +495,7 @@ Ergebnis durch die Schritte. Die Reihenfolge der Schritte und der Traces ist
 unveraendert; die Fassade liest den Zustand aus `orchestrator/state.mjs`,
 statt ihn zu besitzen. Frueher war hier "kein Refactor"; das ist mit diesem
 Schnitt erledigt und durch `orchestratorModule` im Gate abgesichert.
+
 
 ### Baseline vor dem Prompt-Umbau (gemessen, nicht behauptet)
 
@@ -627,6 +637,14 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 Erteilt wird ueber `releaseJob` (`orchestrator/api.mjs`): Whitelist aus `RELEASE_SCOPES`, Rollenpruefung pro Scope, `UPDATE jobs SET approvals`, Trace `job.release`. Beim Einreihen filtert `job-queue.mjs` dieselben Scopes — ein Client kann sich Schreib- oder Testfreigabe nicht selbst mitgeben.
 
 **`edit` ist Pflicht, nicht Kuer.** `write_file` und `replace_in_file` verlangen den Scope `edit` im Job-Datensatz; der Guard `schreibfreigabe` (`lib/hooks.mjs`) liest ihn aus `jobs.approvals` ueber `lib/llm/tool-calls.mjs` — ein Modellaufruf kann sich seine Freigabe nicht selbst mitbringen. Rolle (`WRITE_ROLES`) und `workspaceReadOnly` bleiben vorgelagert: `edit` hebt keine der beiden Grenzen auf. Ausgenommen ist allein der IDE-Host (`role: 'host'` mit `hostAdapter: true`), der keinen Job-Kontext hat. Nachweis: `npm run test:edit-required` (12 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 in `factory/test/suites.mjs` (`editRequired`, erwartet 13 PASS-Zeilen inklusive Fusszeile) und laeuft damit im Tiefenlauf — nicht im 60-Sekunden-Gate.
+
+### 6.2a Rechte des Auftrags als Grenze
+
+Der Preflight (#107) schreibt die Rechte eines Laufs als Fakt in den Prompt und als Zeile in `mission_rights`. Erzwungen werden sie seit dem 10.12.2026 im Guard `rechte-preflight` (`lib/hooks.mjs`, letzter Pre-Guard): je Aufruf liest er die Mission des Jobs (`jobs.mission_id`, sonst `context.missionId`), die Zeilen aus `mission_rights` und — falls keine Zeilen existieren — den Prompt-Block aus `missions.rights`. Das Werkzeug braucht eine `granted`-Zeile seiner Klasse; `write`, `test` und `artifact` brauchen zusaetzlich einen Pfad im erlaubten Bereich (`lib/mission/tool-rights.mjs`, Verzeichnis, `*`/`**`-Muster oder konkrete Datei). `pending`, `denied` und `revoked` sind Deny mit Grund im Trace `hook.deny`.
+
+Die Rangfolge der Entscheidung steht genau einmal: `revoked` vor `granted` vor `pending` vor `denied` (`RIGHT_PRIORITY`). Prompt-Renderer und Guard lesen dieselbe Funktion; vorher galt im Prompt die freundlichste Zeile, und ein Widerruf verschwand, sobald ein neuer Preflight eine `granted`-Zeile nachlegte. `applyPreflight` gibt ein widerrufenes Recht deshalb nicht zurueck — `resume` und Scope-Revision sind keine verdeckte Wiedereinschaltung.
+
+Fail-closed, aber ohne Bestand zu brechen: ein Job ohne Mission oder eine Mission ohne Rechteblock behaelt das bisherige Verhalten und wird einmal je Auftrag als `hook.rights_absent` markiert. Ein Job mit Mission-ID ohne Missionszeile ist eine unklare Bindung und wird verweigert. Ein Recht hebt keine andere Grenze auf: Rolle, Pfadgrenze und `edit`-Freigabe kommen vorher, das Deny nennt also weiterhin deren Grund. Lesen traegt bewusst keinen Pfadbereich — der Bereich im Leserecht beschreibt die Arbeitsflaeche, nicht den Lesezaun; der bleibt `PROTECTED_PATHS`. Nachweis: `factory/test/rights-guard.mjs` (`rightsGuard`, 21 PASS-Zeilen inklusive Fusszeile, Tiefenlauf).
 
 ### 6.3 Kontext-Recovery vor Exit 93
 
