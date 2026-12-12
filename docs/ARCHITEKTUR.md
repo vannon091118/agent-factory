@@ -26,7 +26,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
-nur flache Dateinamen — `factory/server/static.mjs:52`:
+nur flache Dateinamen — `factory/server/static.mjs:61`:
 `/^([a-z0-9-]+)\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/`. **Deshalb liegen alle
 UI-Module flach in `factory/ui/`** (`store.js`, `l4-scene.js`, `cast.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
@@ -616,7 +616,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    enthalten und dürfen nicht als „mehr nicht geprüft" gelesen werden.
    `skills` bleibt Tiefenlauf, weil dort der
    Live-Outjob-Pfad mit echtem Modellaufruf bewusst nicht geprüft wird.
-5. **Flache UI-Dateinamen.** `factory/server/static.mjs:52`; jede neue UI-Datei muss dem
+5. **Flache UI-Dateinamen.** `factory/server/static.mjs:61`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
 6. **429-/P2-Doktrin.** `router.mjs:29/38/77/99/153/230` und `routing/window.mjs:19/41/56/65`:
    Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,

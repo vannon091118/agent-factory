@@ -1,12 +1,7 @@
 # FACTORY — offene Arbeit
 
-<<<<<<< HEAD
-Stand: **12.12.2026**, Basis `main` @ `0ddcf95`, `0.0.17b`,
+Stand: **12.12.2026**, Basis `main` @ `051e48a` (#146, gemergt), `0.0.17c`,
 Zweig `fix/ui-klick-ehrlich`.
-=======
-Stand: **12.12.2026**, Basis `main` @ `6df5a83` (#142, gemergt), `0.0.17`,
-Zweig `audit/gate-drei`.
->>>>>>> origin/main
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
 --reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen
@@ -17,7 +12,6 @@ stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 `beauftragt`, 6 `Eigentümer`, 44 mit Datum, zwei mit `Datum unbelegt` und
 Quelle; geprüft mit `grep -c '^- \[ \]'`.
 
-## 2026-12-12
 
 - [ ] `Eigentümer` **Farbvariante abnehmen** (2026-12-12). Fünf Token-Sätze in
   `factory/ui/theme-variants.css`, Beleg in `artifacts/farbvarianten/`. Empfehlung
@@ -47,12 +41,9 @@ Quelle; geprüft mit `grep -c '^- \[ \]'`.
 - [ ] `beauftragt` **Gilden-UI für Handwahl und Fokus** (2026-12-07). API und DB
   sind da, das Panel zeigt weder Pins noch Fokus oder Rivalität. Abnahme: Pin
   setzen und lösen, Fokus sichtbar, Automatik intakt.
-- [ ] `beauftragt` **Klick-Reste ohne Daten** (2026-12-12). `npm run
-  test:ui:klick` deckt 38 Faelle; Level-Popup, Gilden-Pins, Handwahl,
-  Skriptorium, Release-Aktionen (`push`/`pr`/`merge`), Schliessen des
-  Werkberichts und Annehmen einer Freigabe brauchen Zustand, den der
-  Wegwerf-Daemon nicht erzeugt. Abnahme: je Element ein Fall in
-  `factory/test/ui-klick.mjs` mit Seed, der ohne Handler rot ist.
+- [ ] `beauftragt` **Klick-Durchlauf der Bühne** (2026-12-07). Drawer,
+  Release-Fenster, Level-Popup und Handwahl sind nie geklickt worden. Abnahme:
+  Protokoll, das jede besuchte Ansicht nennt.
 
 ## 2026-12-08
 
@@ -223,3 +214,22 @@ Quelle; geprüft mit `grep -c '^- \[ \]'`.
   Quelle `docs/agent-assets/AUDIT-5.md`). `object-fit: cover` beschneidet bei
   930 × 292 und 376 × 485 stark; offen ist, ob der Ausschnitt je Breakpoint
   anders sitzt oder das Bild eine eigene Fassung bekommt.
+
+## Klick-Reste, nachgetragen am 2026-12-12
+
+- [ ] `beauftragt` **Klick-Reste ohne Daten** (2026-12-12). `npm run test:ui:klick`
+  deckt 39 Faelle; Level-Popup, Gilden-Pins, Handwahl und Skriptorium brauchen
+  Zustand, den der Wegwerf-Daemon nicht erzeugt. Abnahme: je Element ein Fall
+  mit Seed, der ohne Handler rot ist.
+- [ ] `beauftragt` **Release-Fenster ungeklickt** (2026-12-12). Push, PR, Merge,
+  geschlossener Zweig sind nie gegen ein lokales Bare-Repo geklickt worden.
+  Abnahme: vier Faelle in `factory/test/ui-klick.mjs`.
+- [ ] `beauftragt` **Werkbericht und Freigabe-Annahme ungeklickt** (2026-12-12).
+  Ohne echten Jobbericht gibt es nichts zu oeffnen und nichts anzunehmen.
+  Abnahme: Seed mit Bericht, Schliessen und Annehmen je ein Fall.
+- [ ] `beauftragt` **Klick-Lauf nicht in der Registry** (2026-12-12). Der Lauf
+  steht als eigenes Skript, nicht in `factory/test/suites.mjs`; der Gate-Lauf
+  nennt ihn deshalb nicht. Abnahme: registriert oder begruendet.
+- [ ] `beauftragt` **Docker-E2E bleibt ungeprueft** (2026-12-12). Die Container-
+  abnahme ist in dieser Umgebung nicht fahrbar. Abnahme: ein gruener Lauf mit
+  Log.
