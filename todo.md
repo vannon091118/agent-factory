@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `main` @ `77c6567` (#139, gemergt), Version
-`0.0.16`, Arbeitszweig `docs/governance-findings`. Belegt mit
+Stand: **12.12.2026**, Basis `main` @ `d454fbe` (#140, gemergt), Version
+`0.0.16`, Arbeitszweig `docs/governance-p0-entschieden`. Belegt mit
 `git ls-remote origin main`; der lokale Tracking-Ref wird vom Sandbox-Fetch
 nicht nachgezogen und stand auf `d61e332` (#136) — er ist keine Quelle. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die
 ausführliche Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument
@@ -15,6 +15,10 @@ tun) oder `behoben` (nachgezogen, mit Beleg). `UNVERIFIED` steht zusätzlich im
 Text, wo eine Behauptung weder belegt noch widerlegt ist — es ersetzt keinen
 Status. Kein Punkt bleibt ohne Status.
 
+**Zählung.** 53 Punkte: 40 `beauftragt`, 6 `Eigentümer`, 4 `entschieden`,
+3 `behoben` — Summe 53. Genau ein Status je Zeile; die vier Statuswörter in
+dieser Regel zählen nicht mit.
+
 **Belegregel.** Jeder Punkt nennt den Lauf oder die Datei, die ihn belegt. Was
 am 10.12.2026 nicht geprüft wurde, steht als `UNVERIFIED` — weder als falsch
 noch als grün. Punkte, deren Behauptung der Code widerlegt hat, sind aus dieser
@@ -25,12 +29,18 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
 Analyse mit allen Belegen:
 [`docs/audits/governance/2026-12-12.md`](docs/audits/governance/2026-12-12.md).
 
-- [ ] `Eigentümer` **Benutzerprofil liegt in der öffentlichen Historie.**
+- [ ] `entschieden` **Benutzerprofil liegt in der öffentlichen Historie — akzeptiert.**
   `factory/memory/user-profile.md` (42 Zeilen) kam mit `703b826` (05.12.) und
   ging mit `5f76e81` (11.12.); im Baum ist es weg, in jedem Klon bleibt es
   abrufbar, und das Repository ist öffentlich (GitHub-Seite ohne Anmeldung).
-  Inhalt wurde nicht gelesen. Abnahme: Entscheid — Historie umschreiben oder
-  ausdrücklich akzeptieren; bis dahin kein Weiterspiegeln des Repos.
+  Inhalt wurde nicht gelesen. **Entschieden am 12.12.2026 durch den
+  Eigentümer:** die Historie wird **nicht** umgeschrieben (`git filter-repo`
+  findet nicht statt), das Repository bleibt öffentlich lesbar, die
+  Veröffentlichung erfolgt später unter einem anderen Account. Wortlaut:
+  „Die ist egal, die Repo wird wenn sie fertig ist eh auf einem anderen
+  Account veröffentlicht, und da steht nichts Schlimmes drin.“ **Akzeptiert
+  ist nicht behoben:** die Datei bleibt in jedem Klon abrufbar, und kein
+  Lauf und kein Gate ändert daran etwas.
 
 - [ ] `beauftragt` **`npm ci` allein macht das Gate nicht fahrbar.** Repro auf
   einem nackten Host: `npm ci && npm run test:ui:install && npm test` →
@@ -66,9 +76,9 @@ Analyse mit allen Belegen:
 - [ ] `beauftragt` **Zeilengrenze hat einen blinden Fleck.** `loc-limit.mjs:34-37`
   scannt nur `factory/lib`, `factory/ui`, `factory/web`; `factory/test/**` ist
   ausgenommen, `factory/server/**` und `factory/mcp.mjs` in keiner Gruppe.
-  20 Dateien über 400 Zeilen, Produktionscode darunter `factory/mcp.mjs` (415)
-  und `factory/server/routes/flow.mjs` (525). Abnahme: `server` und `mcp.mjs`
-  in den Scan, Bestand in die Baseline.
+  22 Quelldateien außerhalb des Scans über 400 Zeilen, darunter `mcp.mjs` (415)
+  und `server/routes/flow.mjs` (525). Abnahme: `server` und `mcp.mjs` in den
+  Scan, Bestand in die Baseline.
 
 - [ ] `beauftragt` **74 leere Catches, einer fail-open.** Gezählt mit dem Muster
   aus `catch-hygiene.mjs:21` über `lib`, `server`, `ui`, `web` (74 von 312).
