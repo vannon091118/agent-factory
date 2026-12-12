@@ -33,8 +33,8 @@ von Hand.
 
 ## 0.0.17j — 2026-12-12 — Zwei Waechter, die existierten und nicht griffen
 
-**Zweig `fix/waechter-ratchet-und-hook`** von `origin/main` @ `dae5a0d` (#162).
-Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit.
+**Zweig `fix/waechter-ratchet-und-hook`**, von `origin/main` @ `dae5a0d` (#162),
+Commit `ccc462d`. Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit.
 
 - **Der Zeilen-Ratchet zieht nach.** `factory/test/loc-limit.mjs` pruefte nur
   `lines > baseline`. Eine gelistete Datei durfte damit zurueck auf ihre alte
