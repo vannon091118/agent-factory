@@ -31,6 +31,51 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17h — 2026-12-12 — Der Replan liest das Urteil, das Gate gibt den Plan frei
+
+Zweig `fix/mission-replan`, gestapelt auf `fix/status-und-gate` (#159) von
+`origin/main` @ `7f11947`.
+
+Sieben Befunde in der Falsifizierung, alle am Code mit Zeile geprueft. Der
+Kern: zwei Stellen lasen `verdict: block` — das Gate zaehlte es, der Replan
+nicht. Jetzt liest der Replan dieselbe Sammlung wie das Gate.
+
+- **Replan liest den Baum, nicht nur den Stufenjob.**
+  `gate.blockingSweep(job)` sammelt blockierende Befunde aus dem Stufenjob UND
+  aus den Kind-Contracts; `treeState` zaehlt ueber dieselbe Regel (`blockedBy`).
+  Ein `evil-twin`-Kind mit `verdict: block` oeffnet jetzt eine Planrunde statt
+  die Mission zu blocken. Ein ersetzter Zweig zaehlt nicht.
+- **Plan erst nach gruenem Gate.** `planCandidate` prueft und schreibt nicht
+  mehr vor `stageGate`; er faellt mit dem Stufenabschluss in dieselbe
+  Transaktion. Vorher stand der Plan in `mission_steps`, waehrend die Mission
+  `blocked` war.
+- **Der Pruefer sieht seine Quelle.** `promptFor` traegt den maschinenlesbaren
+  Plan als JSON (`renderPlanBlock`) aus dem Contract der Planstufe, mit Marker
+  an jeder Feldkuerzung. Die widerspruechliche Zeile zu "fehlender Plan" ist
+  auf einen Fall festgelegt: Befund, `pass_with_notes`, kein Block.
+- **Rundenzaehlung.** `MAX_FALSIFICATION_ROUNDS = 2` heisst jetzt zwei Replans
+  (`runde > max` blockt); gezaehlt wird je `missions.revision` ueber
+  `json_extract`, nicht per `LIKE` auf `events.data`.
+- **Tote Prompt-Stufe entfernt.** `push` ist `gate: true` ohne `instruction`;
+  `promptFor` liefert fuer eine Gate-Stufe eine Wahrheit statt einer Anweisung.
+  `loop-characterization` prueft die Eigenschaft, nicht die Prosa.
+- **Fuenf Exporte ohne Leser entfernt:** `VOTE_OUTCOMES`, `BATTLE_SCHEMA`,
+  `serializeBattle`, `RIGHT_STATUSES`, `optionalStartStages`. Das Battle
+  erreicht die Oberflaeche ueber `getBattle`/`battleForMission` (Objekt, kein
+  String) — der Weg ist belegt, es fehlt nur die Serialisierung ohne Leser.
+- **Gilden-Panel ist fertig** (`9005f71`): Fokus, Rivale und Pin stehen in
+  `factory/web/GuildPanel.jsx:32-64`, `store.setGuildPin` ruft
+  `POST /api/guild/select` (`system.mjs:139-149`). Der Punkt wandert aus
+  `todo.md` hierher.
+- **`todo.md`-Kopf nachgerechnet:** 57 Punkte, 50 `beauftragt`, P0/P1/P2 0/15/42.
+  Vier Anker nachgezogen (`DockComposer.jsx:183`, `ui/store.js:941`,
+  `verify.mjs:301-331`, `llm/keys.mjs:12-13`, `test/loc-limit.mjs:34-37`).
+
+Neuer Fall in `factory/test/mission.mjs`: Orchestrator -> Abteilungsmanager ->
+`evil-twin` in der DB, dann `advanceMissions()`. Mission laeuft in den Replan,
+kein `mission.blocked`, und `mission_steps` traegt danach den Plan der zweiten
+Runde. 56/56 Missionspruefungen gruen.
+
 ## 0.0.17g — 2026-12-12 — Der Agent meldet nicht mehr "done", waehrend der Job blockiert
 
 Zweig `fix/status-und-gate` von `origin/main` @ `7f11947`, Commit `47f9408`.

@@ -158,9 +158,13 @@ check('separated_marked_not_gate', () => {
 })
 
 // o) Die Erwartungen der separierten Teile bleiben unveraendert.
+// Die Summe ist eine Sperre gegen stilles Verschieben: wer eine Zahl aendert,
+// aendert sie hier mit Grund. `mission` 52 -> 56 (0.0.17h): vier Faelle fuer
+// Replan aus dem Kindbaum, Plan im Pruefer-Prompt, fehlenden Plan und die
+// Uebernahme des zweiten Plans. Summe 101 -> 105.
 check('separated_expectations_unchanged', () => {
   assert.equal(SEPARATED_SUITES.every((suite) => suite.expected === EXPECTED[suite.key]), true)
-  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 101)
+  assert.equal(SEPARATED_SUITES.reduce((sum, suite) => sum + suite.expected, 0), 105)
 })
 
 // p) Die Anti-Falschgruen-Regel der separierten Summary.

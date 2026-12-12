@@ -149,9 +149,12 @@ ok('stages.count_and_order',
 ok('stages.plan_review_is_evil_twin',
   /evil-twin/.test(String(MISSION_STAGES[1]?.instruction || '')),
   'plan-review nennt evil-twin')
-ok('stages.push_requires_release',
-  /Freigabe/.test(String(MISSION_STAGES[6]?.instruction || '')),
-  'push nennt Freigabe')
+// Die Push-Stufe ist ein Release-Gate, kein Modelljob: kein Prompt, ein Gate.
+// Der fruehere Prompt wurde nie gestartet; ein Text ohne Leser ist keine
+// Anweisung, sondern Dekoration.
+ok('stages.push_is_gate',
+  MISSION_STAGES[6]?.gate === true && !MISSION_STAGES[6]?.instruction,
+  'push ist Gate-Stufe ohne Modellprompt')
 
 // --- Ausgabe ---------------------------------------------------------------
 closeDb()

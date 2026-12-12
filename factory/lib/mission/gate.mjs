@@ -14,6 +14,27 @@ const WARNING_STRICT_STAGES = new Set(['harden', 'final-gate'])
 // `pass_with_notes` heisst "Hinweise", nicht "erledigt". `block` wirkt schon
 // vorher ueber `blockingFindings`; diese Regel deckt den Rest ab.
 const FINDINGS_STRICT_STAGES = new Set(['harden', 'final-gate'])
+const EVIDENCE_STAGES = new Set(['implement', 'adversarial-review', 'harden', 'final-gate'])
+// Wer delegiert, muss delegieren. Der Stufenjob (orchestrator) plant und
+// prueft selbst und ist ausgenommen; Abteilungs- und Teamleitung ohne ein
+// einziges Kind haben ihren Auftrag nicht erfuellt — der Satz "der Manager
+// muss echte Kindjobs anlegen" war vorher nur Prompt.
+const DELEGATING_ROLES = new Set(['department-manager', 'team-lead'])
+
+function contractOf(row) {
+  if (!row) return null
+  if (row.contract && typeof row.contract === 'object') return row.contract
+  // Bestand: ein kaputter Contract faellt auf null; das Gate wertet ihn danach als fehlend.
+  try { return JSON.parse(row.contract || 'null') } catch { return null }
+}
+
+// Ein `block` ist ein Urteil, kein Status: der Job ist `complete`, die Abnahme
+// nicht. Diese Funktion ist die eine Regel fuer "diese Zeile blockiert".
+// `treeState` zaehlt damit, `blockingSweep` sammelt damit fuer den Replan —
+// zwei Leser, eine Wahrheit.
+function blockedBy(row) {
+  return blockingFindings(contractOf(row))
+}
 
 function openFindings(contract) {
   return (Array.isArray(contract?.findings) ? contract.findings : [])
@@ -24,12 +45,6 @@ function openFindings(contract) {
     }))
     .filter((finding) => finding.problem || finding.required_correction)
 }
-const EVIDENCE_STAGES = new Set(['implement', 'adversarial-review', 'harden', 'final-gate'])
-// Wer delegiert, muss delegieren. Der Stufenjob (orchestrator) plant und
-// prueft selbst und ist ausgenommen; Abteilungs- und Teamleitung ohne ein
-// einziges Kind haben ihren Auftrag nicht erfuellt — der Satz "der Manager
-// muss echte Kindjobs anlegen" war vorher nur Prompt.
-const DELEGATING_ROLES = new Set(['department-manager', 'team-lead'])
 
 // Belege werden gegen den Arbeitsbaum der Session geprueft. Ohne gebundenen
 // Workspace gibt es keinen Root; evidenceProblem lehnt dann ab, statt zu winken.
@@ -43,7 +58,10 @@ export function evidenceRoot(mission) {
   }
 }
 
-export function treeState(jobId, stage = null, root = null) {
+// Der Delegationsbaum einer Stufe, einmal gelesen: Zeilen, Kindzahl und der
+// Begriff von "ersetzt". Zaehlung und Befundsammlung teilen damit dieselbe
+// Entscheidung darueber, welcher Zweig noch zaehlt.
+function scanTree(jobId) {
   const rows = all(
     `WITH RECURSIVE tree(id) AS (
        SELECT id FROM jobs WHERE parent_id = ?
@@ -53,15 +71,11 @@ export function treeState(jobId, stage = null, root = null) {
      SELECT rowid, id, parent_id, role, state, exit, contract, replaces_job_id, mission_id FROM jobs WHERE id IN (SELECT id FROM tree)`,
     jobId,
   )
-  // waiting ist kein terminaler Zustand: der Manager lebt, hat aber seinen
-  // Worker freigegeben. Die Stufe darf erst weiterziehen, wenn er nach dem
-  // Kind-Ende wieder aufgenommen und final abgenommen wurde.
-  const active = rows.filter((r) => r.state === 'queued' || r.state === 'running' || r.state === 'waiting').length
-  const failedRows = rows.filter((r) => ['failed', 'blocked', 'retired', 'complete_with_errors', 'cancelled'].includes(r.state) || (r.exit !== null && Number(r.exit) !== 0))
   // Ein spaeterer erfolgreicher Job derselben Rolle unter demselben Parent ist
   // die Reparatur des Fehlversuchs. Der alte Job bleibt sichtbar, blockiert
   // die Mission aber nicht mehr. Sonst waere "bis erfuellt" nach einem Fehler
   // unerreichbar.
+  const failedRows = rows.filter((r) => ['failed', 'blocked', 'retired', 'complete_with_errors', 'cancelled'].includes(r.state) || (r.exit !== null && Number(r.exit) !== 0))
   const superseded = new Set(failedRows.filter((row) => rows.some((later) =>
     later.parent_id === row.parent_id &&
     Number(later.rowid) > Number(row.rowid) &&
@@ -84,19 +98,21 @@ export function treeState(jobId, stage = null, root = null) {
     }
     return false
   }
+  return { rows, failedRows, supersededBranch, childCount }
+}
+
+export function treeState(jobId, stage = null, root = null) {
+  const { rows, failedRows, supersededBranch, childCount } = scanTree(jobId)
+  // waiting ist kein terminaler Zustand: der Manager lebt, hat aber seinen
+  // Worker freigegeben. Die Stufe darf erst weiterziehen, wenn er nach dem
+  // Kind-Ende wieder aufgenommen und final abgenommen wurde.
+  const active = rows.filter((r) => r.state === 'queued' || r.state === 'running' || r.state === 'waiting').length
   const failed = failedRows.filter((row) => !supersededBranch(row)).length
-  // Ein `block` ist ein Urteil, kein Status: der Job ist `complete`, die
-  // Abnahme nicht. Vorher zaehlte nur Zustand und Exit, und 16 blockierende
-  // Crosschecks von 32 waren folgenlos.
-  const verdictOf = (row) => {
-    let contract = null
-    try { contract = JSON.parse(row.contract || 'null') } catch { contract = null }
-    return String(contract?.verdict || '').toLowerCase()
-  }
   // `pass_with_notes` ist kein Pass ohne Notiz. Es blockt nicht (dafuer gibt es
   // `block`), ist aber gezaehlt und damit sichtbar statt still.
   const warned = rows.filter((row) => !supersededBranch(row) &&
-    row.state === 'complete' && verdictOf(row) === 'pass_with_notes').length
+    row.state === 'complete' &&
+    String(contractOf(row)?.verdict || '').toLowerCase() === 'pass_with_notes').length
   // Wer delegiert, muss Scope und Abnahme definieren — nicht nur die
   // SCOPE_ROLES. Ein Blatt (developer, qa) braucht beides laut Schema nicht;
   // das ist Absicht und in mission.child_role_gate festgehalten.
@@ -104,12 +120,10 @@ export function treeState(jobId, stage = null, root = null) {
   const gateFailed = rows.filter((r) => {
     if (supersededBranch(r)) return false
     if (r.state !== 'complete' || (r.exit !== null && Number(r.exit) !== 0)) return false
-    let contract = null
-    // Bestand: ein kaputter Contract faellt auf null; das Gate wertet ihn danach als fehlend.
-    try { contract = JSON.parse(r.contract || 'null') } catch {}
+    const contract = contractOf(r)
     if (!contract || !['complete', 'complete_with_warnings'].includes(contract.status)) return true
     if (contract.role !== r.role) return true
-    if (blockingFindings(contract).length) return true
+    if (blockedBy(r).length) return true
     if (FINDINGS_STRICT_STAGES.has(stage) && openFindings(contract).length) return true
     if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') return true
     // Kinder belegen ihre Arbeit genauso: eine Phantasie-Evidenz im Kind ist
@@ -129,10 +143,30 @@ export function treeState(jobId, stage = null, root = null) {
   return { active, failed, gateFailed, warned, total: rows.length }
 }
 
+// Die eine Sammlung, die der Replan und das Gate lesen: blockierende Befunde
+// aus dem Stufenjob UND aus den Kind-Contracts des Baums. Vorher las der
+// Replan nur den Stufenjob; das Urteil des `evil-twin`-Kindes stand im Gate
+// und war fuer die Planrunde unsichtbar. Ein ersetzter Zweig zaehlt nicht.
+export function blockingSweep(job) {
+  const out = []
+  const push = (row) => {
+    for (const finding of blockedBy(row)) {
+      out.push({ ...finding, jobId: row?.id || null, role: String(row?.role || '') })
+    }
+  }
+  push(job)
+  if (!job?.id) return out
+  const { rows, supersededBranch } = scanTree(job.id)
+  for (const row of rows) {
+    if (supersededBranch(row)) continue
+    if (row.state !== 'complete' || (row.exit !== null && Number(row.exit) !== 0)) continue
+    push(row)
+  }
+  return out
+}
+
 export function stageGate(job, stage, root = null) {
-  let contract = null
-  // Bestand: ein kaputter Contract faellt auf null; das Gate wertet ihn danach als fehlend.
-  try { contract = JSON.parse(job.contract || 'null') } catch {}
+  const contract = contractOf(job)
   if (!contract) return 'Contract fehlt'
   if (!['complete', 'complete_with_warnings'].includes(contract.status)) return `Contract-Status ${contract.status} ist keine Abnahme`
   if (contract.role !== job.role) return `Contract-Rolle ${contract.role} passt nicht zu ${job.role}`

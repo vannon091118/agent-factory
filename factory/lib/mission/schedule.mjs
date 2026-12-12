@@ -5,7 +5,7 @@ import { run, tx } from '../db.mjs'
 import { nowIso, newId } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { MISSION_STAGES, promptFor, stageRows, stageOutputs } from './stages.mjs'
-import { planSteps } from './plan.mjs'
+import { planFromContract, planStageJob, planSteps } from './plan.mjs'
 import { getMission } from './report.mjs'
 import { assertSessionActive } from '../session-repo.mjs'
 
@@ -38,6 +38,10 @@ export async function enqueueStage(mission, stageId, stepId = null) {
   const step = stepId
     ? (planSteps(mission)?.steps || []).find((entry) => entry.id === stepId) || null
     : null
+  // Die Pruefstufe bekommt ihre Quelle vor ihrem Urteil: den Plan aus dem
+  // Contract der Planstufe, nicht den gekuerzten Verlaufstext. Fehlt er, steht
+  // das als Befund im Prompt und nicht als Stufenfehler im Gate.
+  const planSource = stage.id === 'plan-review' ? planStageJob(mission) : null
   const at = nowIso()
   // Die Job-ID entsteht VOR dem Insert. Damit steht sie im selben Commit wie
   // state='starting'; ein Crash zwischen beiden Schritten hinterlaesst eine
@@ -56,7 +60,8 @@ export async function enqueueStage(mission, stageId, stepId = null) {
   const job = await enqueue({
     id: jobId,
     role: 'orchestrator',
-    task: promptFor(mission, index, previous, step),
+    task: promptFor(mission, index, previous, step,
+      stage.id === 'plan-review' ? { plan: planFromContract(planSource) } : {}),
     context: `Mission ${mission.id}; Stufe ${index + 1}/${MISSION_STAGES.length}.`,
     sessionId: mission.session_id,
     // Die Stufe traegt die Revision, unter der sie abgenommen wird. Ohne diese

@@ -18,7 +18,10 @@ export const MISSION_STAGES = [
   {
     id: 'plan-review',
     title: 'Falsifizierung des Plans (Lillith)',
-    instruction: 'Bevor der Plan angenommen wird, falsifiziert `evil-twin` ihn gegen die Vision: Welche Annahme ist unbelegt? Welcher Schritt hat keine pruefbare Abnahme? Welcher Punkt ist nicht konkret genug, um ihn zu delegieren? Delegiere an einen Abteilungsmanager und dieser an `evil-twin`; red-team und static-analyst pruefen zusaetzlich. Das Urteil gehoert in den Contract als `verdict` mit `findings` (severity, problem, required_correction). `verdict: block` haelt den Plan auf: die offenen Punkte gehen als neue Planungsrunde zurueck. Kein Code in dieser Stufe. Liegt kein maschinenlesbarer Plan (`plan.steps[]`) vor, falsifiziere Ziel und Scope gegen die Abnahme; ein fehlender Plan ist ein Befund, kein Blocker.',
+    // Die Quelle steht unten im Prompt: der Plan aus dem Contract der
+    // Planstufe. Vorher bekam der Pruefer nur den gekuerzten Verlaufstext,
+    // also genau das, was er falsifizieren sollte, nicht.
+    instruction: 'Bevor der Plan angenommen wird, falsifiziert `evil-twin` ihn gegen die Vision: Welche Annahme ist unbelegt? Welcher Schritt hat keine pruefbare Abnahme? Welcher Punkt ist nicht konkret genug, um ihn zu delegieren? Delegiere an einen Abteilungsmanager und dieser an `evil-twin`; red-team und static-analyst pruefen zusaetzlich. Der maschinenlesbare Plan (`plan.steps[]`) steht unten im Prompt, gelesen aus dem Contract der Planstufe — er ist die Quelle, nicht der Verlaufstext. Das Urteil gehoert in den Contract als `verdict` mit `findings` (severity, problem, required_correction). `verdict: block` haelt den Plan auf: die offenen Punkte gehen als neue Planungsrunde zurueck. Kein Code in dieser Stufe. Fehlt der Plan im Prompt, meldest du das als `finding` mit `verdict: pass_with_notes`: ein fehlender Plan ist ein Befund, kein Block und kein Stufenfehler — dann traegt die feste Stufenfolge den Lauf allein. Verdict `block` ist genau fuer Falsifikationen da, nicht fuer eine fehlende Quelle.',
   },
   {
     id: 'implement',
@@ -41,21 +44,23 @@ export const MISSION_STAGES = [
     instruction: 'Lass die Endabnahme mit Evidenz, Tests und offenen Grenzen durchführen. Delegiere an einen Abteilungsmanager. Melde complete nur mit belegter Abnahme.',
   },
   {
+    // Gate-Stufe, kein Modelljob: `advance.mjs` reicht hier nur einen
+    // Release-Intent weiter. Ein Prompt waere eine Anweisung an niemanden.
     id: 'push',
     title: 'Push',
-    instruction: 'Veröffentliche nur nach ausdrücklicher Freigabe und nur mit konfiguriertem Git-Remote. In diesem Workspace ist kein Push freigegeben.',
+    gate: true,
   },
 ]
+
+// Der Push ist ein Release-Gate mit konfiguriertem Remote, kein Modellschritt.
+// Diese Zeile ist der Text, den die Stufe als Gate traegt.
+export const PUSH_GATE_TEXT = 'Release-Gate: Push nur mit konfiguriertem Git-Remote und ausdruecklicher Freigabe. Kein Modelljob.'
 
 // Das Team-Meeting ist ein optionaler Vorlauf, kein achter Pflichtschritt.
 // Die sieben Stufen und ihre Indizes bleiben stabil; ein Aufrufer, der den
 // Battle will, startet ihn ueber `missionStartStage({ battle: true })` und
 // `buildTeamMeetingJob` aus `battle.mjs`. `promptFor` bleibt fuer die
 // Pflichtstufen zustaendig.
-export function optionalStartStages({ battle = false } = {}) {
-  return battle ? [BATTLE_STAGE] : []
-}
-
 export function missionStartStage({ battle = false } = {}) {
   return battle ? BATTLE_STAGE : MISSION_STAGES[0]
 }
@@ -83,13 +88,62 @@ export function cutMarked(text, limit) {
   return `${text.slice(0, limit)}\n[… ${text.length - limit} Zeichen gekuerzt; vollstaendig in jobs.result]`
 }
 
+// Der Pruefer braucht die Quelle, nicht ihren Auszug. Deshalb steht der Plan
+// als JSON im Prompt: jeder Schritt, jedes Feld, ungekuerzt in der Struktur.
+// Gekuerzt wird nur ein einzelnes Feld, und jede Kuerzung traegt ihren Marker
+// mit der Herkunft (Contract des Plan-Jobs), nicht mit einem anderen Ort.
+const PLAN_FIELD_LIMIT = 600
+const markPlanField = (value) => {
+  const text = String(value ?? '')
+  if (text.length <= PLAN_FIELD_LIMIT) return text
+  return `${text.slice(0, PLAN_FIELD_LIMIT)} [… ${text.length - PLAN_FIELD_LIMIT} Zeichen gekuerzt; vollstaendig im Contract des Plan-Jobs]`
+}
+
+export function renderPlanBlock(plan, { revision = null } = {}) {
+  const steps = Array.isArray(plan?.steps) ? plan.steps : []
+  if (!steps.length) {
+    return [
+      'MASCHINENLESBARER PLAN: keiner im Contract der Planstufe.',
+      'Das ist ein Befund (`findings`), kein Block und kein Stufenfehler: melde es mit `verdict: pass_with_notes`, dann traegt die feste Stufenfolge den Lauf.',
+    ].join('\n')
+  }
+  const data = {
+    revision,
+    steps: steps.map((step) => ({
+      id: markPlanField(step?.id),
+      title: markPlanField(step?.title),
+      purpose: markPlanField(step?.purpose),
+      depends_on: Array.isArray(step?.depends_on) ? step.depends_on.map((dep) => markPlanField(dep)) : [],
+      expected_result: markPlanField(step?.expected_result),
+      acceptance: markPlanField(step?.acceptance),
+    })),
+  }
+  return [
+    `MASCHINENLESBARER PLAN (Revision ${revision ?? '?'}, ${steps.length} Schritte, Struktur vollstaendig):`,
+    JSON.stringify(data, null, 2),
+  ].join('\n')
+}
+
 // `step` ist der Plandatensatz dieser Stufe (mission_steps). Bis Phase 2 wurde
 // er nach dem Plan geschrieben und nie gelesen: `expected_result` und
 // `acceptance` standen 18/18 in der Tabelle und in keinem Prompt. Der Schritt
 // gewinnt gegen die Mission — er ist die konkrete Abnahme dieser Stufe; die
 // Mission ist der Fallback, wenn der Plan keinen Schritt nennt.
-export function promptFor(mission, index, previous = [], step = null) {
+// `plan` ist die Quelle der Pruefstufe: der maschinenlesbare Plan aus dem
+// Contract des Plan-Jobs. `undefined` heisst "kein Plan erwartet", `null`
+// heisst "erwartet, aber keiner da" — der Unterschied steht im Prompt.
+export function promptFor(mission, index, previous = [], step = null, { plan = undefined } = {}) {
   const stage = MISSION_STAGES[index]
+  // Eine Gate-Stufe ist kein Modelljob. Wer sie hier einordnet, bekommt die
+  // Wahrheit statt einer Anweisung an niemanden.
+  if (stage.gate) {
+    return [
+      `AUTONOME MISSION ${mission.id} · GATE-STUFE: ${stage.title}`,
+      '',
+      PUSH_GATE_TEXT,
+      'Diese Stufe wird von der Runtime geprueft; es gibt keinen Modellprompt.',
+    ].join('\n')
+  }
   const roles = STAGE_ROLES[stage.id] || []
   const shape = mission.work_shape || mission.workShape || 'standard'
   const acceptance = String(step?.acceptance || mission.acceptance || '').trim()
@@ -134,6 +188,7 @@ export function promptFor(mission, index, previous = [], step = null) {
     '',
     `AUFTRAG DIESER STUFE: ${stage.instruction}`,
     '',
+    ...(plan === undefined ? [] : [renderPlanBlock(plan, { revision: Number(mission.revision) || 1 }), '']),
     ...splitLines,
     'Du bist der Lead Developer und Projektmanager. Du löst nichts selbst: du delegierst per dispatch_job (einzeln) oder dispatch_jobs (1–12 Jobs atomar) an einen Abteilungsmanager; dieser delegiert an Teamleads; Teamleads an Entwickler/QA.',
     `Rollen fuer diese Stufe (ueber die Ebenen): ${roles.length ? roles.join(', ') : 'keine (Gate-Stufe)'}.`,

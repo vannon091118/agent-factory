@@ -85,7 +85,7 @@ export const EXPECTED = {
   hierarchy: 51,
   sessions: 16,
   idleChannel: 44,
-  mission: 52,
+  mission: 56,
   // Rechte-Preflight vor Stufe 1: Ableitung je Werkzeug und Pfadbereich,
   // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
   // 47 statt 45: Greenfield-Schreibrecht je Workspace-Flag (offen/gesperrt).
@@ -470,7 +470,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 51 -> 52, nativeSum 2676 -> 2697 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2697 -> 2699 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 52 -> 53, deep 88 -> 87, nativeSum 2699 -> 2708 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2708 }
+// 12.12.2026, registry:record: nativeSum 2708 -> 2712 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2712 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 
