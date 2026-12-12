@@ -1,25 +1,31 @@
 // Abnahme: keine Datei waechst ueber 400 physische Zeilen — ausser der Bestand
-// steht in `loc-baseline.json` und waechst nicht weiter.
+// steht in `loc-baseline.json` und bleibt dort auf dem gemessenen Stand.
 //
 // Warum mechanisch: "bitte klein halten" ist kein Gate. Eine Grenze, die nur in
 // einer Doku-Zeile steht, wird beim naechsten Feature gebrochen, und niemand
 // merkt es, weil niemand 200 Dateien zaehlt. Dieser Lauf zaehlt.
 //
-// Regeln (genau drei, absichtlich nicht mehr):
+// Regeln (genau vier, absichtlich nicht mehr):
 //   1. Jede Datei im Scan ueber `LIMIT` Zeilen, die NICHT in der Baseline
 //      steht, ist rot. Neue Monster sind damit verboten.
-//   2. Eine Datei, die in der Baseline steht, darf nicht ueber ihre Zahl
-//      wachsen. Stillstand ist erlaubt, Wachstum nicht.
-//   3. Eine gelistete Datei, die unter `LIMIT` faellt, ist gruen — egal ob der
-//      Eintrag bleibt oder entfernt wird. Ein erledigter Eintrag ist kein
-//      Fehler; er ist der Beweis, dass die Teilung passiert ist.
+//   2. Eine gelistete Datei darf nicht ueber ihre Zahl wachsen.
+//   3. Eine gelistete Datei darf auch nicht unter ihre Zahl fallen. Die
+//      Baseline ist ein Ratchet: sie zieht nach. Eine Datei, die kleiner wird,
+//      ist rot, bis der Eintrag nachgezogen (oder entfernt) ist — sonst darf
+//      dieselbe Datei spaeter wieder auf die alte Groesse wachsen, und niemand
+//      sieht es. Vorher war das gruen, und genau darum standen elf Eintraege
+//      ueber dem echten Wert.
+//   4. Jeder Baseline-Pfad muss im Scan liegen.
+//
+// Die Zahl der Eintraege schrumpft nur. `--write` verweigert einen Zuwachs.
 //
 // Nicht gescannt: `factory/ui-dist/**` (Vite-Build-Ausgabe) und
 // `factory/test/**` (Tests duerfen lang sein — sie sind die Belege) und
 // `node_modules`.
 //
-// Baseline erneuern: `node factory/test/loc-limit.mjs --write`. Das Werkzeug
-// misst, es schaetzt nicht.
+// Baseline nachziehen: `node factory/test/loc-limit.mjs --write`. Das Werkzeug
+// misst, es schaetzt nicht. Es traegt nur ein, was heute ueber `LIMIT` liegt;
+// eine Datei unter der Grenze verliert ihren Eintrag.
 import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -48,6 +54,22 @@ const lineCount = (abs) => {
   return text.endsWith('\n') ? parts - 1 : parts
 }
 
+// Die Regeln als reine Funktion: Messung rein, Verstoesse raus. Der Selbsttest
+// unten faehrt dieselbe Funktion mit erfundenen Zahlen — eine Regel, die nie
+// rot werden kann, ist keine Regel.
+const judge = (measuredMap, baselineMap) => {
+  const unlisted = [...measuredMap.entries()]
+    .filter(([rel, lines]) => lines > LIMIT && !(rel in baselineMap))
+    .map(([rel, lines]) => `${rel}: ${lines} Zeilen, nicht in der Baseline`)
+  const grown = [...measuredMap.entries()]
+    .filter(([rel, lines]) => rel in baselineMap && lines > Number(baselineMap[rel]))
+    .map(([rel, lines]) => `${rel}: Baseline ${baselineMap[rel]}, jetzt ${lines}`)
+  const stale = [...measuredMap.entries()]
+    .filter(([rel, lines]) => rel in baselineMap && lines < Number(baselineMap[rel]))
+    .map(([rel, lines]) => `${rel}: Baseline ${baselineMap[rel]}, jetzt ${lines} — kleiner als die Baseline; \`node factory/test/loc-limit.mjs --write\` zieht nach`)
+  return { unlisted, grown, stale }
+}
+
 const files = []
 const walk = (rel) => {
   const abs = path.join(ROOT, rel)
@@ -70,13 +92,26 @@ if (write) {
   const listed = [...measured.entries()]
     .filter(([, lines]) => lines > LIMIT)
     .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+  // Die Liste ist ein Ratchet, keine Sammelstelle: sie schrumpft. Ein neuer
+  // Eintrag wuerde einen gewachsenen Monolithen nachtragen, statt ihn zu teilen.
+  let previous = null
+  try {
+    const old = JSON.parse(fs.readFileSync(BASELINE, 'utf8'))
+    previous = old.files && typeof old.files === 'object' ? Object.keys(old.files).length : null
+  } catch {
+    previous = null
+  }
+  if (previous !== null && listed.length > previous) {
+    console.error(`WRITE verweigert — ${listed.length} Eintraege waeren mehr als die ${previous} im Bestand. Die Liste schrumpft nur: eine Datei ueber ${LIMIT} ohne Eintrag ist rot und wird geteilt, nicht eingetragen.`)
+    process.exit(1)
+  }
   const payload = {
     limit: LIMIT,
-    note: 'Bestand bei Einfuehrung des Gates. Eine gelistete Datei darf nicht wachsen; wer sie unter die Grenze teilt, darf den Eintrag loeschen.',
+    note: 'Bestand bei Einfuehrung des Gates. Der Stand ist ein Ratchet: jede gelistete Datei muss auf ihrer Zahl stehen, Wachstum und Rueckgang sind beide rot; wer sie unter die Grenze teilt, loescht den Eintrag. Die Zahl der Eintraege schrumpft nur.',
     files: Object.fromEntries(listed),
   }
   fs.writeFileSync(BASELINE, `${JSON.stringify(payload, null, 2)}\n`)
-  console.log(`WRITE factory/test/loc-baseline.json — ${listed.length} Dateien ueber ${LIMIT} Zeilen von ${measured.size} gemessenen`)
+  console.log(`WRITE factory/test/loc-baseline.json — ${listed.length} Dateien ueber ${LIMIT} Zeilen von ${measured.size} gemessenen${previous === null ? '' : ` (vorher ${previous})`}`)
   process.exit(0)
 }
 
@@ -103,13 +138,11 @@ try {
   baselineFaults.push(`Baseline nicht lesbar: ${error.message}`)
 }
 
-// Eine Sonde, die nichts findet, ist nicht gruen. Gemessen sind heute 286
+// Eine Sonde, die nichts findet, ist nicht gruen. Gemessen sind heute 304
 // Dateien; 200 ist die Untergrenze, ab der ein kaputter Scan auffaellt.
 ok('loc.scan', measured.size < 200 ? [`nur ${measured.size} Dateien gemessen`] : [], `${measured.size} Dateien, Grenze ${LIMIT}`)
 
-const unlisted = [...measured.entries()]
-  .filter(([rel, lines]) => lines > LIMIT && !(rel in baseline))
-  .map(([rel, lines]) => `${rel}: ${lines} Zeilen, nicht in der Baseline`)
+const { unlisted, grown, stale } = judge(measured, baseline)
 
 ok('loc.unlisted', unlisted, unlisted.length
   ? `${unlisted.length} Datei(en) ueber ${LIMIT} ohne Baseline-Eintrag`
@@ -117,13 +150,16 @@ ok('loc.unlisted', unlisted, unlisted.length
 
 // Wachstum zaehlt gegen die Zahl in der Baseline, nicht gegen die Grenze: eine
 // Datei mit 900 Zeilen darf nicht wachsen, nur weil sie schon ueber 400 liegt.
-const grown = [...measured.entries()]
-  .filter(([rel, lines]) => rel in baseline && lines > Number(baseline[rel]))
-  .map(([rel, lines]) => `${rel}: Baseline ${baseline[rel]}, jetzt ${lines}`)
-
 ok('loc.no_growth', grown, grown.length
   ? `${grown.length} gelistete Datei(en) gewachsen`
   : `${Object.keys(baseline).length} gelistete Datei(en) nicht gewachsen`)
+
+// Rueckgang ist genauso ein Befund: die Baseline behauptet eine Groesse, die
+// nicht mehr stimmt. Bleibt sie stehen, ist der Puffer fuer die naechste
+// Aenderung geschenkt und der Waechter still.
+ok('loc.baseline_ratchet', stale, stale.length
+  ? `${stale.length} gelistete Datei(en) unter ihrer Baseline — Eintrag nachziehen`
+  : `${Object.keys(baseline).length} gelistete Datei(en) auf dem gemessenen Stand`)
 
 const missing = Object.keys(baseline)
   .filter((rel) => !measured.has(rel))
@@ -133,5 +169,22 @@ ok('loc.baseline_paths', [...baselineFaults, ...missing], baselineFaults.length 
   ? `${baselineFaults.length + missing.length} Baseline-Eintrag(e) unbrauchbar`
   : `alle ${Object.keys(baseline).length} Baseline-Pfade existieren`)
 
-console.log(`loc-limit: 4 Pruefungen, ${failed} Fehler, ${measured.size} Dateien, Grenze ${LIMIT}, ${Object.keys(baseline).length} in der Baseline`)
+// Der Waechter prueft sich selbst. Erfundene Messung, echter Bestand: gleiche
+// Zahl ist gruen, ein Eintrag um eins zu hoch (die Datei ist geschrumpft) und
+// ein Eintrag um eins zu niedrig (die Datei ist gewachsen) sind beide rot, und
+// eine Datei ueber der Grenze ohne Eintrag ebenso. Faellt eine dieser
+// Richtungen aus, war der Ratchet nur Prosa.
+const PROBE = 'factory/lib/probe.mjs'
+const probeFaults = []
+const clean = judge(new Map([[PROBE, 500]]), { [PROBE]: 500 })
+if (clean.unlisted.length || clean.grown.length || clean.stale.length) probeFaults.push('gleiche Zahl im Bestand ist rot')
+const raised = judge(new Map([[PROBE, 500]]), { [PROBE]: 501 })
+if (!raised.stale.length) probeFaults.push('Baseline um 1 zu hoch bleibt gruen — der Rueckgang faellt nicht auf')
+const lowered = judge(new Map([[PROBE, 500]]), { [PROBE]: 499 })
+if (!lowered.grown.length) probeFaults.push('Baseline um 1 zu niedrig bleibt gruen — das Wachstum faellt nicht auf')
+const caught = judge(new Map([[PROBE, 500]]), {})
+if (!caught.unlisted.length) probeFaults.push(`Datei ueber ${LIMIT} ohne Eintrag bleibt gruen`)
+ok('loc.ratchet_selftest', probeFaults, 'vier Faelle im Speicher: gleich, +1, -1, ohne Eintrag')
+
+console.log(`loc-limit: 6 Pruefungen, ${failed} Fehler, ${measured.size} Dateien, Grenze ${LIMIT}, ${Object.keys(baseline).length} in der Baseline`)
 process.exitCode = failed ? 1 : 0

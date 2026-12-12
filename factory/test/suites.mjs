@@ -164,8 +164,10 @@ export const EXPECTED = {
   // Catch entfernt.
   catchHygiene: 2,
   // Zeilenobergrenze: Scan, unbekannte Datei ueber 400, Wachstum gegen die
-  // Baseline, Baseline-Pfade loesen auf. Vier Pruefungen, keine Prosa.
-  locLimit: 4,
+  // Baseline, Rueckgang gegen die Baseline (Ratchet zieht nach), Baseline-Pfade
+  // loesen auf, und der Selbsttest des Ratchets (+1/-1 im Speicher). Sechs
+  // Pruefungen, keine Prosa.
+  locLimit: 6,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -476,8 +478,12 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 52 -> 53, deep 88 -> 87, nativeSum 2699 -> 2708 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2708 -> 2712 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2712 -> 2723 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2723 }
+// 12.12.2026, registry:record: nativeSum 2723 -> 2725 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2725 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
+// 12.12.2026, Ratchet: `locLimit` 4 -> 6 (Rueckgang gegen die Baseline plus
+// Selbsttest), nativeSum 2723 -> 2725 (nachgerechnet ueber EXPECTED, dann im
+// Gate-Lauf gezaehlt).
 
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }

@@ -31,6 +31,43 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17j — 2026-12-12 — Zwei Waechter, die existierten und nicht griffen
+
+**Zweig `fix/waechter-ratchet-und-hook`** von `origin/main` @ `dae5a0d` (#162).
+Kein Feature, keine Umstrukturierung, keine neue Abhaengigkeit.
+
+- **Der Zeilen-Ratchet zieht nach.** `factory/test/loc-limit.mjs` pruefte nur
+  `lines > baseline`. Eine gelistete Datei durfte damit zurueck auf ihre alte
+  Groesse wachsen, und niemand sah es: elf Eintraege standen ueber dem echten
+  Wert, der Lauf war trotzdem gruen. Neu ist `loc.baseline_ratchet`: eine
+  gelistete Datei, die **kleiner** ist als ihre Baseline, ist rot und nennt den
+  Befehl zum Nachziehen.
+- **Der Rueckfall faellt auf.** `loc.ratchet_selftest` faehrt dieselbe
+  Regelfunktion mit erfundenen Zahlen: gleiche Zahl gruen, Baseline um eins zu
+  hoch rot, um eins zu niedrig rot, Datei ueber der Grenze ohne Eintrag rot.
+  Vier Faelle in einer PASS-Zeile; Sollwert `locLimit` 4 -> 6. Am echten Bestand
+  geprueft: ein Eintrag um eins erhoeht ist rot, zurueck ist gruen.
+- **Die Liste schrumpft nur.** `--write` verweigert einen Zuwachs; ein neuer
+  Eintrag waere ein nachgetragener Monolith. Bestand 22 -> 18, alle 18 auf dem
+  gemessenen Stand. Davon sind drei Fassaden aus dem Schnitt vom 12.12.2026:
+  `factory/lib/session-repo.mjs` (623 -> 39, Koerper in `lib/session/*`),
+  `factory/lib/progression.mjs` (510 -> 16, `lib/progression/*`) und
+  `factory/lib/db/migrate.mjs` (436 -> 43, `lib/db/migrations/*`). Kein
+  geloeschter Code, keine stille Zahlenkorrektur. Die uebrigen acht Eintraege
+  waren nur zu hoch gezaehlt und sind nachgezogen.
+- **Das Pflichtgate installiert sich selbst.** Der Installer hing an
+  `postinstall`; vorgesehen war `prepare`. Beides laeuft bei `npm ci`, aber nur
+  `prepare` deckt auch `npm install` ohne Argumente. `install-hooks.mjs` ist
+  jetzt robust: kein Git-Binary, kein `.git`, fremder `core.hooksPath` — je eine
+  Zeile Grund und Exit 0, `npm ci` bricht nicht ab. Ein fremder Wert wird
+  benannt, nicht ueberschrieben; `--global` wird nie angefasst.
+- **`todo.md` bleibt unveraendert.** Kein offener Punkt beschreibt diesen
+  Defekt; der naechste dort (`Zeilengrenze hat einen blinden Fleck`) meint den
+  Scanumfang (`server/**`, `mcp.mjs`), nicht den Ratchet, und ist nicht erledigt.
+- **Belege.** `npm ci` Exit 0, Hook danach aktiv (`core.hooksPath = .githooks`),
+  `npm run test:docs` Exit 0, `npm test` mit `GATE pass` und `not_run=0`,
+  `loc-limit` 6 Pruefungen ohne Fehler, `registry:record` nativeSum 2725.
+
 ## 0.0.17i — 2026-12-12 — Sieben Fehlerklassen ausserhalb der Missionskette
 
 **Zweig `fix/fehlerklassen-flaeche`**, gestapelt auf `fix/mission-replan` (#160,
