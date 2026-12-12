@@ -194,6 +194,12 @@ Quelle; geprüft mit `grep -c '^- \[ \]'`.
   312 in `lib`, `server`, `ui`, `web`; der Test verlangt nur einen Kommentar.
   `routing/keystore.mjs:83-85` gibt einen gesperrten Key nach kaputtem Zustand
   frei. Abnahme: Fall, der kaputt als gesperrt behandelt oder protokolliert.
+- [ ] `beauftragt` **Der Strom nennt den Ereignistyp als Rohwert** (2026-12-12).
+  Die Detailspalte ist seit `8edeb44` Sprache (`shared/ereignis-sprache.mjs`),
+  die Typenspalte zeigt weiter `job.end`, `routing.pick`, `stage.timing`.
+  `docker-user-e2e.mjs:227` und `:389` warten auf genau diesen Text im Strom;
+  eine Uebersetzung bricht den Lauf ohne Ersatz. Abnahme: Typ als Wort in der
+  Spalte, Docker-E2E auf `data-kind` umgestellt, Lauf mit Protokoll.
 - [ ] `beauftragt` **`worker.parallel` und `job.no_key_not_executed` ohne Lauf**
   (2026-12-12). Beide stehen in `e2e.mjs:1091` und `:1341`, also im Browserlauf
   außerhalb des Gates. `job.no_key_not_executed` widerspricht `keys.mjs:13`

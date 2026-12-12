@@ -252,6 +252,21 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
 2513 PASS, 0 FAIL, `not_run` 0, `GATE pass` — mit Chromium auch `releaseApi`
 (12/12), `responsive` (11/11), `poolUi` (3/3).
 
+- **Ereignisse sprechen.** `8edeb44`, 2026-12-12: `shared/ereignis-sprache.mjs`
+  gibt jedem der 199 Ereignistypen aus dem Baum einen Satz — Akteur aus der
+  Besetzung (`ui/cast.js`), Aussage, bei Bedarf Grund und naechster Schritt.
+  Keine Kennung, kein Feldname, kein Exit-Code, keine Aufzaehlung; ein
+  unbekannter Typ wird als Luecke benannt statt leer gerendert.
+  `narrateTraceEvent` in `shared/domain.mjs` ist nur noch Re-Export.
+- **Gemessen, nicht behauptet.** Echter Lauf `node factory/test/demo.mjs` (28
+  Ereignisse, 17 Typen), Messwerkzeug
+  `docs/audits/ereignis-sprache/messung.mjs` gegen Basis `0ddcf95`: vorher 0/28
+  in Sprachform und 7 leere Zeilen, nachher 28/28 und keine leere.
+- **Gate.** Suite `ereignisSprache` (15): Typen aus den Produzenten gelesen,
+  Sprachform je Typ, acht echte Zeilen wortgleich, Namensparitaet zur
+  Besetzung. `npm test`: 981 PASS, 2 FAIL ausschliesslich `browserPin`
+  (Chromium fehlt, offener Punkt in `todo.md`); `npm run test:docs` Exit 0.
+
 ## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
 
 **Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
@@ -292,6 +307,61 @@ widerlegt, plus zwei neue offene Punkte.
 gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
 Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
 `todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
+
+## 0.0.13y — 2026-12-11 — Werkzeuge sind keine Zutat
+
+**Zweig `test/anti-happy-path-r2`**, abgezweigt von `main` @ `1c3677f`,
+gemergt mit `main` @ `808a142` (#128, #129) und `ed72fe0` (#130, #131);
+kein Rebase, kein Force-Push. `main` hat `0.0.13x` an #130 vergeben, dieser Zweig nimmt `0.0.13y`.
+Eigener Arbeitsbaum.
+
+- **Der stille Werkzeugverlust ist zu.** `llm/request.mjs` liess `tools` und
+  `tool_choice` weg, wenn `route.model.supportsTools === false` — ohne Trace,
+  ohne Pruefung. Ein Manager-Turn ging als Text-Prompt raus, das Modell
+  antwortete ohne Werkzeugaufruf, im Contract stand `partial` (Exit 96).
+  Jetzt sitzt `llm/tool-guard.mjs` vor dem ersten Request: braucht der Turn
+  Werkzeuge und kann keine Route sie aufrufen, endet er benannt mit
+  `tools_unsupported` (Exit 94, kein neuer Code) und `routing.tools_required`
+  im Trace. Gibt es brauchbare Routen, werden die anderen mit
+  `routing.tools_filtered` verworfen statt still benutzt. `maxSteps: 0`
+  bleibt unberuehrt: ohne Werkzeugbedarf ist jedes Modell zulaessig.
+- **Zwei Faelle dafuer, Erwartung vor dem Lauf notiert** (`gapsOrchestrator`
+  12 -> 14): Rolle braucht Werkzeuge, Modell kann keine -> benannter Abbruch,
+  null Requests, ein Trace-Event; gemischte Routen -> der Request geht an das
+  Modell mit Werkzeugen, das andere steht im Trace.
+- **Die Probe war fuer den Delegationspfad blind.** `closure(start, graph, 3)`
+  endete an `orchestrator/turn/run.mjs`; `turn/route.mjs`, `turn/exchange.mjs`,
+  `turn/finish.mjs` und `turn/budget.mjs` liegen eine Kante tiefer und hatten
+  keinen zustaendigen Zeugen. Tiefe 6, Bereichsfilter `--scope`/`GAPS_SCOPE`,
+  Bereich im Bericht. Die Abdeckungsmessung bekommt 45 s statt 20 s: die 20 s
+  lieferten `0 %` aus einem Timeout, und der Hotzone-Wert war damit aus einem
+  Abbruch gerechnet, nicht aus einer Messung.
+- **Neue Gate-Suite `gapsOrchestrator` (14 Pruefungen).** Werkzeuge der Phase
+  `plan` (delegieren, nicht schreiben), `complete` ohne Kind ist keine Abnahme
+  (95), erlaubter Rollenname legt genau ein Kind an, die Stufe wartet, fremde
+  Rolle und fehlende Abnahme werden abgelehnt, derselbe Auftrag zweimal ergibt
+  ein Kind, Setup-Abbruch endet als 97 ohne halben Zustand, Werkzeugbedarf
+  gegen Modelle ohne Werkzeuge.
+- **Befund zum offenen Delegationsfehler.** Auf `1c3677f` nicht reproduzierbar:
+  der abgefangene Request der Stufe 1 traegt elf Werkzeuge, darunter
+  `dispatch_job` und `dispatch_jobs`; ein Aufruf legt ein Kind an, die Stufe
+  parkt in `waiting`. `partial` mit Exit 96 kommt aus
+  `statusToExit("partial")` — das ist die Aussage des Modells im Contract,
+  nicht ein fehlendes Werkzeug.
+- **Mutationsprobe auf `factory/lib/orchestrator/**`:** 13 Mutanten in fuenf
+  Dateien, 0 ueberlebt, 0 uebersprungen. `setup.mjs` 3/3 direkt; `route.mjs`
+  (4), `exchange.mjs` (2), `finish.mjs` (2) und `budget.mjs` (2) nur mittelbar
+  — die schnelle Suite blieb gruen, erst `workspace-registry.mjs` starb. Das
+  ist eine Abhaengigkeit, keine Zusicherung; der Punkt steht offen in
+  `todo.md`.
+- **Registry nicht angefasst.** `REGISTRY_MIN` bleibt auf dem Stand von `main`
+  (40/87/2551, Stand von `main` @ `ed72fe0`); auf dem endgueltigen Kopf
+  gemessen: gate 41, deep 87, nativeSum 2567. Der Sollwert bleibt stehen, registry:record ist nicht gelaufen.
+
+**Belege:** `gaps-orchestrator` 14/14 PASS, Exit 0. Probe 13 Mutanten,
+`survived 0`, `skipped 0`, Bericht `docs/audits/testkette/gaps-mutation.json`.
+Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
+`npm run test:docs` Exit 0.
 
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
