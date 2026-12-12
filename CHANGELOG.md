@@ -31,6 +31,36 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17g — 2026-12-12 — Der Agent meldet nicht mehr "done", waehrend der Job blockiert
+
+Zweig `fix/status-und-gate` von `origin/main` @ `7f11947`, Commit `47f9408`.
+
+Vier Befunde, die zusammen ein Bild ergeben: der Status log, wenn die Arbeit
+nicht fertig war, und die Delegation hatte keinen Pflichtlauf.
+
+- **Kind-Fehler blockt den Agenten.** `recordTurnStatus` las nur
+  `turn.contractError`. `turn.childFailure` (gesetzt in
+  `decideManagerOutcome`, ausgewertet in `outcomeFor`) rutschte daran vorbei:
+  Job `blocked`/96, Agent `done`. Jetzt zaehlt beides gleich; der Grund des
+  Kindes steht am Agenten.
+- **Zwei Delegationsfaelle nachgezogen.** Seit #157 endet ein gescheitertes Kind
+  als `blocked`/96, nicht `invalid_contract`/95. `loop.failed_child_blocked`
+  und `loop.no_silent_supersede_blocked` pruefen den neuen Ausgang, der
+  Agentenfall zusaetzlich den Grund im Status.
+- **`delegation` im Pflicht-Gate.** Gemessen: 90,7 s im Gate, Gesamtlauf 104,3 s
+  von 240 s. `GATE_SUITE_LIMIT_MS` (60 s) ist eine Referenz, keine Sperre; die
+  Suite traegt ihr eigenes Zeitlimit.
+- **Hilfe zum fehlenden UI-Build geradegezogen.** `static.mjs` riet zu
+  `npm run ui:build`; das Skript heisst `build:ui`.
+- **`skills`-Sollwert war falsch gezaehlt.** 49 Pruefungen, 50 `^PASS `-Zeilen,
+  weil `verify.mjs` die Fusszeile mitzaehlt (`contextGamma` 29+1,
+  `skillQuality` 21+1). Sollwert 50, Ursache im Kommentar.
+- **`todo.md`-Kopf nachgerechnet.** 58 Punkte, 51 `beauftragt`, P0/P1/P2
+  0/15/43.
+
+Nachweis: `npm test` PASS=1083 FAIL=0 not_run=0, `GATE pass`, Exit 0;
+`npm run test:docs` Exit 0.
+
 ## 0.0.17f — 2026-12-12 — Die Mission zieht keine Arbeit nach, die es noch nicht gibt
 
 Zweig `feat/dice-mission` von `origin/main` @ `516a8fc`, Commit `ef9b68e`.
@@ -223,67 +253,3 @@ bleibt Fassade und unberuehrt.
 - **Bereichspruefung gruen:** `ui-modules` 38/38, `panel-logic` 32/32,
   `l4-selectors` gruen, `docs-kanon` gruen; `factory/ui-dist/l4-app.js` stammt
   aus diesem Quellstand (`vite build`, 66 Module).
-
-## 0.0.17 — 2026-12-12 — Drei Gate-Befunde, und die Grenze aus der Messung
-
-**Zweig `audit/gate-drei`**, abgezweigt von `main` @ `77c6567` (#139,
-`0.0.16`), rebased auf `main` @ `6df5a83` (#142). Keine neue Abhaengigkeit,
-kein Kit. Kein Release-Tag.
-
-- **`dispatch.stage_waits_after_child_end` misst kein Tempo mehr.** Die Suite
-  wartete 5 s auf ein Kind, das seine Contract-Versuche aus
-  `config.contractRetries` (2) mit Backoff durchlaeuft; das Kind endete
-  korrekt als `invalid_contract`/95, nur nach dem Fenster. Der Fall wartet
-  jetzt auf die belegten Ereignisse `job.end` (Kind) und
-  `manager.wake_deferred` (Parent) und prueft dann den Zustand; die Frist ist
-  ein Haenger-Waechter, keine Behauptung. Zahl der Pruefungen unveraendert:
-  `gapsOrchestrator` 15, `REGISTRY_MIN` unangetastet.
-- **`uiBundleFresh` vergleicht wieder am Windows-Checkout.** `.gitattributes`
-  setzt `factory/ui-dist/** -text`. Mit `core.autocrlf=true` legte Git sonst
-  CRLF (716.766 Byte) in den Arbeitsbaum, waehrend der Build LF schreibt
-  (696.434 Byte); der Blob war schon LF. Die Byte-Gleichheit bleibt scharf
-  und schliesst Zeilenenden ein. Belegt: Windows-Checkout mit CRLF und
-  sauberer LF-Klon, beide gruen.
-- **Die Docker-Diagnose ist korrigiert.** Die fuenf Selektoren (`#jobform`,
-  `#chats`, `#drawer`, `#drawer-body`, `#filters`) existieren im React-Shell.
-  Der Status ist „nie gruen belegt“, nicht „klickt ins Leere“. Ohne laufenden
-  Docker-Daemon bleibt der Nachweis `UNVERIFIED`; der Nachtrag steht in
-  `docs/archiv/audits-phasen.md` (die Einzeldatei ist mit #142 ins Archiv
-  gezogen).
-- **Die Zeitgrenze kommt aus der Messung, nicht aus einer Konstante.**
-  `factory/test/budgets.mjs`: Limit je Suite = 3x `estMs`, Untergrenze 60 s,
-  Deckel 300 s, 120 s fuer eine nie gemessene Suite; Gesamtbudget 2x der letzte
-  vollstaendige Gate-Lauf dieser Maschine, mindestens 240 s. Anlass war
-  `battlePath`: 68,8 s gemessen, 60 s Deckel, Code gruen. Ein Timeout nennt
-  jetzt Messung und Grenze und heisst „Grenze falsch bemessen“; er ist kein
-  Code-Fehler.
-- **Bereichslauf statt Vollauf bei jeder Zwischenstufe.**
-  `factory/test/scope.mjs` bildet Pfad -> Bereich und Import-Graph -> abhaengige
-  Module und daraus Bereich -> Suiten. `npm run test:scope -- ui` prueft genau
-  die angefachten Bereiche; `--scope auto` leitet sie aus `git diff --base`
-  ab. Eine Datei ohne Bereich bricht mit ihrem Namen ab, zwei Bereichslaeufe
-  auf einem Arbeitsbaum sind per Lock ausgeschlossen. Der volle Lauf bleibt
-  Pflicht fuer `main`.
-- **Last ist kein Code-Fehler.** `factory/test/run-load.mjs` meldet jeden Lauf
-  mit PID und zaehlt bei einem Timeout zusaetzlich fremde Node-Testprozesse
-  (aeltere Staende schreiben keinen Marker). Ein Timeout bei fremden Laeufen
-  wird als „unter Last“ gemeldet, der Lauf endet mit Exit 2 und nennt die
-  Suite; kein stiller roter Lauf und keine stille Freigabe.
-- **Neue Gate-Suite `gateBudgetScope` (22 Pruefungen).** Messung -> Limit,
-  Pfad -> Bereich, eine Datei in zwei Bereichen, Datei ohne Bereich,
-  Import-Graph, Lock, toter Marker, Timeout-Klassifikation, jede Gate-Suite
-  zugeordnet. `REGISTRY_MIN` bleibt unangetastet: gate 49 statt 48,
-  `nativeSum` 2650 statt 2628 — der Sollwert ist damit veraltet und mit
-  `registry:record` nachzuziehen (Warnung, kein Fehler).
-
-**Belege (2026-12-12).** Voller Lauf `npm test` auf dem Rebase-Kopf: `GATE
-pass`, 988 von 988 PASS, 0 FAIL, `run=complete`, 256,7 s, Ende 07:00Z. Vorher:
-385,6 s mit `battlePath` als einzigem Rot (60-s-Deckel, 68,8 s gemessen).
-Der erste Push-Lauf riss danach 264 s gegen 240 s Gesamtbudget, weil das
-Budget nur aus `estMs` (Startwert 06.12.) kam. Seither gilt der letzte
-vollstaendige Gate-Lauf dieser Maschine als Grundlage (2x, in
-`factory/test/.tmp/gate-budget.json`), und ein Riss bei fremden Laeufen zaehlt
-als Last, nicht als Code-Fehler.
-Bereichslauf `node factory/test/verify.mjs --scope auto --base origin/main`:
-7,0 s, 4 Suiten, 27 PASS, Bereiche `docs,tests`. `npm run test:docs` Exit 0.
-

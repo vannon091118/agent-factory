@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `origin/main` @ `7f11947` (#153, gemergt), `0.0.17e`,
-Zweig `fix/gate-frischer-baum`.
+Stand: **12.12.2026**, Basis `origin/main` @ `da87839` (#158, gemergt), `0.0.17g`,
+Zweig `fix/status-und-gate`.
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
 --reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen

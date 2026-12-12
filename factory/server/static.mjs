@@ -36,7 +36,7 @@ export async function serveStatic({ req, res, route }) {
     if (missing.length) {
       // 503 statt leerer Seite: der Fehler ist der fehlende Build, nicht der Nutzer.
       res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
-      res.end(`<!DOCTYPE html><meta charset="utf-8"><title>UI nicht gebaut</title><h1>UI nicht gebaut</h1><p>Diese Dateien fehlen: ${missing.join(', ')}.</p><p>Bauen mit <code>npm run ui:build</code>, dann neu laden.</p>`)
+      res.end(`<!DOCTYPE html><meta charset="utf-8"><title>UI nicht gebaut</title><h1>UI nicht gebaut</h1><p>Diese Dateien fehlen: ${missing.join(', ')}.</p><p>Bauen mit <code>npm run build:ui</code>, dann neu laden.</p>`)
       return true
     }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })

@@ -166,12 +166,15 @@ function computeOutcome(turn) {
 async function recordTurnStatus(turn, outcome) {
   const { job, agent, contract } = turn
   if (!agent) return
+  // Bei einem Fehler darf board.state nicht den Fehler uebermalen. Sonst steht
+  // der Agent auf "done", waehrend der Job invalid ist. Ein Kind-Fehler zaehlt
+  // wie ein Vertragsfehler: der Manager meldet `done`, der Job ist `blocked`.
+  // Genau dieser Zustand war der Defekt, gegen den der Kommentar warnte.
+  const failed = turn.contractError || turn.childFailure
   saveAgentStatus(agent, statusForContract(
-    // Bei einem Contract-Fehler darf board.state nicht den Fehler uebermalen.
-    // Sonst steht der Agent auf "done", waehrend der Job invalid ist.
-    turn.contractError ? null : contract,
-    turn.contractError ? 'blocked' : outcome.jobState === 'complete' ? 'idle' : 'blocked',
-    turn.contractError || contract?.summary || outcome.status,
+    failed ? null : contract,
+    failed ? 'blocked' : outcome.jobState === 'complete' ? 'idle' : 'blocked',
+    failed || contract?.summary || outcome.status,
   ), job.id)
   // Der Turn ist durch: Status-Dialog, Idle-Satz und Buehnen-Text landen im
   // Identitaets-Pool. Ein Fehler hier darf den Job nicht kippen — die
