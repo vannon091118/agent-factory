@@ -52,6 +52,20 @@ export const MISSION_STAGES = [
   },
 ]
 
+// Eine Stelle beantwortet "kennt die Runtime diese Stufe". Pflichtstufen
+// behalten ihren Index; der Vorlauf (Team-Meeting) ist bekannt, steht aber vor
+// Index 0 und meldet `prelude: true` mit `index: -1`. Vorher lasen drei Stellen
+// ihre eigene Wahrheit: `missions.stage` traegt 'team-meeting', `MISSION_STAGES`
+// kennt die ID nicht, und `stageIndexOf` lieferte -1 — aus einem Zustand, den
+// `startMission` selbst schreibt, wurde "Stufe unbekannt" und ein 400.
+export function stageDefinition(stageId) {
+  const id = String(stageId || '')
+  const index = MISSION_STAGES.findIndex((entry) => entry.id === id)
+  if (index >= 0) return { ...MISSION_STAGES[index], index, prelude: false }
+  if (id === BATTLE_STAGE.id) return { ...BATTLE_STAGE, index: -1, prelude: true }
+  return null
+}
+
 // Der Push ist ein Release-Gate mit konfiguriertem Remote, kein Modellschritt.
 // Diese Zeile ist der Text, den die Stufe als Gate traegt.
 export const PUSH_GATE_TEXT = 'Release-Gate: Push nur mit konfiguriertem Git-Remote und ausdruecklicher Freigabe. Kein Modelljob.'

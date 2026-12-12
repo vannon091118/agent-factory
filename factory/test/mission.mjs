@@ -40,7 +40,7 @@ const releaseExpectation = !gitWorkspace
 
 const { init, shutdown } = await import('../lib/orchestrator.mjs')
 const { createSession, closeSession } = await import('../lib/session-repo.mjs')
-const { startMission, advanceMissions, getMission, MISSION_STAGES } = await import('../lib/mission.mjs')
+const { startMission, advanceMissions, getMission, MISSION_STAGES, resumeMission, updateMissionScope } = await import('../lib/mission.mjs')
 const { all, get, run } = await import('../lib/db.mjs')
 const { statusFor } = await import('../lib/http.mjs')
 const { escalate } = await import('../lib/escalations.mjs')
@@ -49,7 +49,8 @@ const { jobDetail } = await import('../lib/orchestrator/api.mjs')
 const { status } = await import('../lib/orchestrator.mjs')
 const { getRelease } = await import('../lib/release-service.mjs')
 const { resumeNote, buildHandoff, renderHandoff, HANDOFF_VERSION } = await import('../lib/orchestrator/manager.mjs')
-const { promptFor } = await import('../lib/mission/stages.mjs')
+const { promptFor, stageDefinition } = await import('../lib/mission/stages.mjs')
+const { enqueueStage } = await import('../lib/mission/schedule.mjs')
 const { routeUserPromptParts } = await import('../lib/board-context.mjs')
 const { config } = await import('../lib/store.mjs')
 
@@ -507,6 +508,68 @@ try {
   } finally {
     config.planFalsification = true
   }
+  // Stufen-Wahrheit: `startMission({ battle: true })` schreibt
+  // `missions.stage = 'team-meeting'`, und `MISSION_STAGES` kennt die ID nicht.
+  // Ein Battle, der am Meeting haengt, war damit "Stufe unbekannt" — ein 400
+  // fuer einen Zustand, den die Runtime selbst erzeugt.
+  const prelude = stageDefinition('team-meeting')
+  ok('mission.prelude_known', prelude?.prelude === true && prelude?.index === -1 && prelude?.gate !== true,
+    `prelude=${prelude?.prelude} index=${prelude?.index}`)
+  ok('mission.prelude_keeps_mandatory_indexes',
+    MISSION_STAGES.length === 7 && stageDefinition('push')?.index === 6 && stageDefinition('plan')?.index === 0,
+    `${MISSION_STAGES.length} Pflichtstufen, push=6`)
+  ok('mission.prelude_unknown_still_unknown', stageDefinition('gibt-es-nicht') === null && stageDefinition('') === null,
+    'unbekannt bleibt unbekannt')
+
+  // Die Zeilen, die ein Battle-Start schreibt: state blocked, Stufe
+  // team-meeting, Stufenzeile wartet auf Nutzer-Freigabe.
+  const battleAt = new Date().toISOString()
+  const battleMissionId = 'mission-battle-prelude'
+  run(`INSERT INTO missions(id, session_id, goal, scope, acceptance, work_shape, revision, state, stage, stage_index, created_at, updated_at)
+       VALUES (?, ?, 'Battle-Vorlauf', 'Battle-Vorlauf', 'Freigabe durch den Nutzer', 'standard', 1, 'blocked', 'team-meeting', 0, ?, ?)`,
+    battleMissionId, session.id, battleAt, battleAt)
+  for (const entry of MISSION_STAGES) {
+    run("INSERT INTO mission_stages(mission_id, stage, state, updated_at) VALUES (?, ?, 'pending', ?)", battleMissionId, entry.id, battleAt)
+  }
+  run("INSERT INTO mission_stages(mission_id, stage, state, updated_at) VALUES (?, 'team-meeting', 'awaiting_approval', ?)", battleMissionId, battleAt)
+
+  // Schreiben vor Pruefen: die Einordnung scheitert mit einem eigenen Grund und
+  // die Mission bleibt unberuehrt — kein neuer Job, keine neue Revision.
+  let preludeError = null
+  try {
+    await enqueueStage(get('SELECT * FROM missions WHERE id = ?', battleMissionId), 'team-meeting')
+  } catch (error) { preludeError = error }
+  const afterEnqueue = get('SELECT revision, state, stage FROM missions WHERE id = ?', battleMissionId)
+  ok('mission.prelude_not_a_stage_job',
+    preludeError?.code === 'stage_prelude' && /Vorlauf/.test(String(preludeError?.message || '')),
+    `${preludeError?.code || 'kein Fehler'}: ${String(preludeError?.message || '').slice(0, 70)}`)
+  ok('mission.prelude_enqueue_writes_nothing',
+    Number(afterEnqueue?.revision) === 1 && afterEnqueue?.state === 'blocked' && afterEnqueue?.stage === 'team-meeting'
+      && Number(get('SELECT COUNT(*) AS n FROM jobs WHERE mission_id = ?', battleMissionId)?.n || 0) === 0,
+    `${afterEnqueue?.state}/${afterEnqueue?.stage}/rev=${afterEnqueue?.revision}`)
+
+  // Ein Scope-PATCH auf ein Battle hat einen definierten Ausgang: keine halbe
+  // Revision, kein Rechteblock, kein Stufenbericht fuer eine Stufe, die gar
+  // nicht eingeordnet werden kann.
+  let scopeError = null
+  try {
+    await updateMissionScope(battleMissionId, { scope: 'Neuer Scope fuer den Battle.' })
+  } catch (error) { scopeError = error }
+  const afterScope = get('SELECT revision, scope FROM missions WHERE id = ?', battleMissionId)
+  ok('mission.prelude_scope_rejected_before_write',
+    Number(afterScope?.revision) === 1 && afterScope?.scope === 'Battle-Vorlauf'
+      && Number(get('SELECT COUNT(*) AS n FROM mission_revisions WHERE mission_id = ?', battleMissionId)?.n || 0) === 0,
+    `rev=${afterScope?.revision} grund=${scopeError?.code || 'kein Fehler'}`)
+
+  // Resume ordnet den Vorlauf ueber den Battle-Pfad ein, statt "Stufe
+  // unbekannt" zu werfen.
+  let resumeError = null
+  try {
+    await resumeMission(battleMissionId)
+  } catch (error) { resumeError = error }
+  ok('mission.prelude_resume_uses_battle_path',
+    Boolean(resumeError) && !/Stufe unbekannt/.test(String(resumeError?.message || '')),
+    `${resumeError?.code || 'kein Fehler'}: ${String(resumeError?.message || '').slice(0, 70)}`)
 } finally {
   await shutdown()
   rmSync(evidenceFile, { force: true })

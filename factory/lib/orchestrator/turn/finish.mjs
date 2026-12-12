@@ -12,6 +12,7 @@ import { modelConfig } from '../../router.mjs'
 import { MANAGER_ROLES } from '../../domain/hierarchy.mjs'
 import { decideStep } from '../../loop.mjs'
 import { statusToExit } from '../../domain/contract.mjs'
+import { jobSucceeded } from '../../job-ledger.mjs'
 import { transition } from '../../domain/transitions.mjs'
 import { activeChildren, clearWait } from '../prompt.mjs'
 import { childFailureReason, markManagerIdle, maxDelegationRounds } from '../manager.mjs'
@@ -40,7 +41,14 @@ export async function finishTurn(turn) {
   await recordOutcomeScore(turn)
   await queueFollowUpOutjob(turn, outcome)
   await syncTurnSkills(turn)
-  await adjustRole(job.role, !turn.contractError)
+  // Der Rollenmodus lernt aus Erfolg, nicht aus Exit 0. Ein `verdict: block`
+  // ist ein Befund am Turn; die Regel steht in `domain/contract.mjs`.
+  await adjustRole(job.role, jobSucceeded({
+    exit: outcome.exit,
+    status: outcome.status,
+    contract: turn.contract,
+    contract_error: turn.contractError,
+  }))
   await writeSessionNotes(turn, outcome)
   if (job.threadId) {
     await commentOnThread(job.threadId, job.role, (turn.result?.content || '').slice(0, 4000) || '(leer)')

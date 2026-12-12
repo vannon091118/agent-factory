@@ -62,7 +62,9 @@ export const EXPECTED = {
   keystoreCorrupt: 7,
   ledger: 11,
   contractAdvance: 8,
-  gate: 54,
+  // 58 statt 54: Warnungsregel im Baum und am Stufenjob (ein Leser, eine
+  // Regel), zwei Faelle fuer `jobSucceeded` (Exit UND Urteil).
+  gate: 58,
   exhausted: 8,
   missionOrphan: 10,
   cancelLedger: 8,
@@ -85,7 +87,9 @@ export const EXPECTED = {
   hierarchy: 51,
   sessions: 16,
   idleChannel: 44,
-  mission: 56,
+  // 63 statt 56: der Vorlauf team-meeting ist eine bekannte Stufe (Definition,
+  // Indizes, Einordnung, Scope-Patch, Resume ueber den Battle-Pfad).
+  mission: 63,
   // Rechte-Preflight vor Stufe 1: Ableitung je Werkzeug und Pfadbereich,
   // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
   // 47 statt 45: Greenfield-Schreibrecht je Workspace-Flag (offen/gesperrt).
@@ -471,7 +475,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: nativeSum 2697 -> 2699 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 52 -> 53, deep 88 -> 87, nativeSum 2699 -> 2708 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2708 -> 2712 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2712 }
+// 12.12.2026, registry:record: nativeSum 2712 -> 2723 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2723 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 

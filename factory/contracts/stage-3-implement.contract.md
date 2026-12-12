@@ -7,11 +7,11 @@ Diese Stufe deckt die Implementierung der Arbeitspakete ab. Die Umsetzung wird a
 Die Implementierung ist abgeschlossen, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist und ein gültiger Contract mit belegter Evidence vorliegt.
 
 ## evidence
-- factory/lib/mission.mjs:43–47 — Stage-Definition `implement` mit Instruction für delegierte Implementierung ohne eigenen Edit
+- factory/lib/mission/stages.mjs:26–30 — Stage-Definition `implement` mit Instruction für delegierte Implementierung ohne eigenen Edit
 - factory/lib/domain/contract.mjs:1 — Contract-Domaene für Validierung von scope, acceptance und evidence
-- factory/lib/mission.mjs:492–505 — `stageGate` verlangt für `implement` auflösbare Evidenz (`datei:zeile`, Datei muss im Arbeitsbaum liegen)
-- README.md:79 — Release-Gate Kontext: Mission steht nach erfolgreichem Baum auf `awaiting_release`
-- todo.md:413 — Release-Gate: Push-Freigabe als persistente Runtime-Mechanik, kein Modelljob
+- factory/lib/mission/gate.mjs:178 — `stageGate` verlangt für `implement` auflösbare Evidenz (`datei:zeile`, Datei muss im Arbeitsbaum liegen)
+- factory/lib/mission/stages.mjs:46–52 — Release-Gate: die Push-Stufe traegt `gate: true` und keinen Modellprompt
+- factory/lib/mission/advance.mjs:354 — bei der Gate-Stufe gibt der Heartbeat einen Release-Intent ab, statt einen Stufenjob einzuordnen
 
 ## board
 {

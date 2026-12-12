@@ -7,7 +7,8 @@ import { isTerminalState } from '../domain/hierarchy.mjs'
 
 import { evidenceRoot, stageGate, treeState } from './gate.mjs'
 import { reportStall } from './report.mjs'
-import { enqueueStage, stageIndexOf } from './schedule.mjs'
+import { stageDefinition } from './stages.mjs'
+import { enqueueStage } from './schedule.mjs'
 import { blockMission, completeMission } from './markers.mjs'
 import { withMissionLock } from './lock.mjs'
 import {
@@ -136,9 +137,23 @@ async function advanceMissionsInner() {
     // Nutzer muss nicht hoffen, dass das Modell von selbst neu delegiert.
     if (Number(mission.replan_pending) === 1) {
       const replanStage = mission.stage
-      const replanIndex = stageIndexOf(replanStage)
-      if (replanIndex < 0) {
-        await blockMission(mission, String(replanStage || ''), 'Stufe ausserhalb des Plans')
+      // Dieselbe Definition wie Resume und Einordnung: "bekannt" heisst hier
+      // nicht "Pflichtstufe". Vorher warf `stageIndexOf('team-meeting')` -1 und
+      // ein Battle ohne Plan galt als "Stufe ausserhalb des Plans".
+      const replanDefinition = stageDefinition(replanStage)
+      if (!replanDefinition) {
+        await blockMission(mission, String(replanStage || ''), 'Stufe unbekannt: keine Pflichtstufe und kein Vorlauf')
+        continue
+      }
+      if (replanDefinition.prelude) {
+        // Der Vorlauf hat keinen Stufenprompt; eine Neuordnung kann ihn nicht
+        // einordnen. Der Grund steht da, statt dass der Heartbeat ihn zweimal
+        // pro Takt gegen dieselbe Wand laufen laesst.
+        await blockMission(
+          mission,
+          replanStage,
+          'Neuordnung am Vorlauf team-meeting nicht moeglich: Battle wieder oeffnen und neu freigeben, dann resume',
+        )
         continue
       }
       const replanCurrent = get(
@@ -329,7 +344,10 @@ async function advanceMissionsInner() {
         steps: candidate.plan.steps.length,
       })
     }
-    if (next.stage === 'push') {
+    if (stageDefinition(next.stage)?.gate === true) {
+      // Die Gate-Marke der Stufe entscheidet, nicht ihr Name. Vorher stand hier
+      // `next.stage === 'push'`; die `gate: true` in `stages.mjs` war Deko und
+      // eine zweite Gate-Stufe waere als Modelljob eingeordnet worden.
       // Die Push-Stufe ist kein Modelljob mehr: Sie wird ein persistentes
       // Release-Gate. Ohne Repo/Remote bleibt der ehrliche Blocked-Pfad.
       // Der Snapshot selbst laeuft ausserhalb des Locks (runPendingRelease).

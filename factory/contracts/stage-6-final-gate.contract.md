@@ -7,11 +7,11 @@ Diese Stufe deckt die Endabnahme mit Evidenz, Tests und offenen Grenzen ab. Die 
 Die Endabnahme ist abgeschlossen, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist, der Contract-Status `complete` (nicht `complete_with_warnings`) ist und scope sowie acceptance belegt sind.
 
 ## evidence
-- factory/lib/mission.mjs:58–62 — Stage-Definition `final-gate` mit Instruction für Endabnahme mit belegter Abnahme
+- factory/lib/mission/stages.mjs:41–45 — Stage-Definition `final-gate` mit Instruction für Endabnahme mit belegter Abnahme
 - factory/lib/domain/contract.mjs:1 — Contract-Domaene für Validierung von scope, acceptance und evidence
-- factory/lib/mission.mjs:492–505 — `stageGate` lehnt `final-gate` mit `complete_with_warnings` ab und verlangt auflösbare Evidenz
-- README.md:79 — Release-Gate Kontext: Mission steht nach erfolgreichem Baum auf `awaiting_release`
-- todo.md:413 — Release-Gate: Push-Freigabe als persistente Runtime-Mechanik, kein Modelljob
+- factory/lib/mission/gate.mjs:178 — `stageGate` lehnt `final-gate` mit Warnung (`complete_with_warnings` oder `pass_with_notes`) ab und verlangt auflösbare Evidenz
+- factory/lib/mission/stages.mjs:46–52 — Release-Gate: die Push-Stufe traegt `gate: true` und keinen Modellprompt
+- factory/lib/mission/advance.mjs:354 — bei der Gate-Stufe gibt der Heartbeat einen Release-Intent ab, statt einen Stufenjob einzuordnen
 
 ## board
 {

@@ -14,6 +14,16 @@ const WARNING_STRICT_STAGES = new Set(['harden', 'final-gate'])
 // `pass_with_notes` heisst "Hinweise", nicht "erledigt". `block` wirkt schon
 // vorher ueber `blockingFindings`; diese Regel deckt den Rest ab.
 const FINDINGS_STRICT_STAGES = new Set(['harden', 'final-gate'])
+// Eine Warnung ist das Urteil, nicht eine Feldkombination. Vorher zaehlte der
+// `warned`-Zaehler `verdict: pass_with_notes` und das Gate pruefte nur
+// `status: complete_with_warnings`: ein Kind mit Status `complete`,
+// `pass_with_notes` und leerer Befundliste stand in der Warnliste und blockte
+// `final-gate` nicht. Eine Regel, zwei Leser, kein Widerspruch mehr.
+function isWarning(contract) {
+  if (!contract) return false
+  if (contract.status === 'complete_with_warnings') return true
+  return String(contract.verdict || '').toLowerCase() === 'pass_with_notes'
+}
 const EVIDENCE_STAGES = new Set(['implement', 'adversarial-review', 'harden', 'final-gate'])
 // Wer delegiert, muss delegieren. Der Stufenjob (orchestrator) plant und
 // prueft selbst und ist ausgenommen; Abteilungs- und Teamleitung ohne ein
@@ -112,7 +122,7 @@ export function treeState(jobId, stage = null, root = null) {
   // `block`), ist aber gezaehlt und damit sichtbar statt still.
   const warned = rows.filter((row) => !supersededBranch(row) &&
     row.state === 'complete' &&
-    String(contractOf(row)?.verdict || '').toLowerCase() === 'pass_with_notes').length
+    isWarning(contractOf(row))).length
   // Wer delegiert, muss Scope und Abnahme definieren — nicht nur die
   // SCOPE_ROLES. Ein Blatt (developer, qa) braucht beides laut Schema nicht;
   // das ist Absicht und in mission.child_role_gate festgehalten.
@@ -125,7 +135,7 @@ export function treeState(jobId, stage = null, root = null) {
     if (contract.role !== r.role) return true
     if (blockedBy(r).length) return true
     if (FINDINGS_STRICT_STAGES.has(stage) && openFindings(contract).length) return true
-    if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') return true
+    if (WARNING_STRICT_STAGES.has(stage) && isWarning(contract)) return true
     // Kinder belegen ihre Arbeit genauso: eine Phantasie-Evidenz im Kind ist
     // kein gruener Baum. Ab denselben Stufen wie beim Stufenjob.
     if (EVIDENCE_STAGES.has(stage)) {
@@ -192,7 +202,7 @@ export function stageGate(job, stage, root = null) {
   }
   // Dieselbe Warnungssperre wie im Baum (`treeState`): ab `harden` ist eine
   // Warnung keine Abnahme mehr, egal ob Stufenjob oder Kind.
-  if (WARNING_STRICT_STAGES.has(stage) && contract.status === 'complete_with_warnings') {
+  if (WARNING_STRICT_STAGES.has(stage) && isWarning(contract)) {
     return stage === 'final-gate'
       ? 'Endabnahme darf keine Warnungen als Pass verkaufen'
       : `Warnungen sind ab ${stage} keine Abnahme`

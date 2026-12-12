@@ -36,16 +36,16 @@ Route-Tabelle: `/api/health` `factory/server/routes/system.mjs:27`, `/api/runs`
 `factory/server/routes/system.mjs:43`, `/api/workspaces` (GET) und die
 Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
 `DELETE /api/workspaces/:id` `factory/server/routes/system.mjs:52`,
-`/api/agents` `factory/server/routes/agents.mjs:19`/`:24`, `/api/patches`
-`factory/server/routes/flow.mjs:410`, `/api/routing`
+`/api/agents` `factory/server/routes/agents.mjs:21`/`:26`, `/api/patches`
+`factory/server/routes/flow.mjs:460`, `/api/routing`
 `factory/server/routes/system.mjs:65`, `/api/model-scores`
-`factory/server/routes/system.mjs:104`, `/api/capabilities`
-`factory/server/routes/system.mjs:117`, `/api/sessions`
-`factory/server/routes/system.mjs:131`, `/api/guild`
-`factory/server/routes/system.mjs:145`; Intake (Lane-Wahl)
-`factory/server/routes/agents.mjs:181`; GitHub-Konnektor ab
-`factory/server/routes/github.mjs:31`; L4-Build unter `/ui-dist/*` ab
-`factory/server/static.mjs:81`. Jede `/api/*`-Route inklusive Session-Digest und
+`factory/server/routes/system.mjs:70`, `/api/capabilities`
+`factory/server/routes/system.mjs:104`, `/api/sessions`
+`factory/server/routes/system.mjs:117`, `/api/guild`
+`factory/server/routes/system.mjs:131`; Intake (Lane-Wahl)
+`factory/server/routes/agents.mjs:189`; GitHub-Konnektor ab
+`factory/server/routes/github.mjs:37`; L4-Build unter `/ui-dist/*` ab
+`factory/server/static.mjs:116`. Jede `/api/*`-Route inklusive Session-Digest und
 Chatverlauf verlangt den Token: `factory/server.mjs:66`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
@@ -210,7 +210,7 @@ Reihenfolge, `jobs_active` entsteht weiter nach den Job-Spalten.
 | `factory/lib/session/messages.mjs` | 37 | Direktkanal: Nachricht anhaengen und lesen |
 | `factory/lib/progression.mjs` | 16 | Fassade: 8 Exporte, keine Koerper |
 | `factory/lib/progression/rules.mjs` | 89 | `XP_RULES`, Levelschwellen, Meilensteine, Kalibrierung |
-| `factory/lib/progression/ledger.mjs` | 257 | `syncProgression` und Levelaufstiege (einziger Ledger-Schreiber) |
+| `factory/lib/progression/ledger.mjs` | 261 | `syncProgression` und Levelaufstiege (einziger Ledger-Schreiber) |
 | `factory/lib/progression/snapshot.mjs` | 176 | Sicht je Rolle und Agent, `agentProgression` |
 | `factory/lib/db/migrate.mjs` | 43 | Fassade: `hasColumn`/`ensureColumn` plus Schrittfolge, Schema-Anker |
 | `factory/lib/db/migrations/jobs-and-sessions.mjs` | 65 | Rechte-Tabelle, Job-Spalten, Sicht `jobs_active`, Session-Spalten |
@@ -482,7 +482,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/tick.mjs` | 71 | Heartbeat: Keepalive, Missions-/Release-Advance, Reconciler |
 | `factory/lib/orchestrator/lifecycle.mjs` | 28 | `status()`-Wrapper und `shutdown()` |
 | `factory/lib/orchestrator/pool.mjs` | 206 | Worker-Pool: Kapazitaet, Claim, Recovery nach Fehler |
-| `factory/lib/orchestrator/queue-guard.mjs` | 100 | Start-Gate: `jobRunnableProblem`, Block, Eskalation, Whitelist |
+| `factory/lib/orchestrator/queue-guard.mjs` | 99 | Start-Gate: `jobRunnableProblem`, Block, Eskalation, Whitelist |
 | `factory/lib/orchestrator/scheduler.mjs` | 108 | Kandidaten, Abhaengigkeiten, Workspace-Lock, Kapazitaetsformel |
 | `factory/lib/orchestrator/recovery.mjs` | 181 | Lease und Reconciler (vier Sweep-Regeln) |
 | `factory/lib/orchestrator/heartbeat.mjs` | 69 | Manager-Heartbeat und Outbox-Zustellung |
@@ -512,7 +512,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
 | `factory/lib/orchestrator/turn/exchange.mjs` | 245 | Modellschleife, Contract-Pruefung, Contract-Advance |
-| `factory/lib/orchestrator/turn/finish.mjs` | 226 | Manager-Entscheid, terminaler Zustand |
+| `factory/lib/orchestrator/turn/finish.mjs` | 234 | Manager-Entscheid, terminaler Zustand |
 | `factory/lib/orchestrator/turn/settle.mjs` | 149 | Score, Folgejob, Progression, Session-Bericht |
 | `factory/lib/orchestrator/turn/outjob.mjs` | 121 | Skill-Outjob-Turn |
 | `factory/lib/orchestrator/turn/meeting.mjs` | 143 | Team-Meeting/Battle als Job |
@@ -579,7 +579,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    der Fassade.
 3. **Status-Payload.** Feldnamen und -reihenfolge sind HTTP-Vertrag — steht als
    Kommentar in `lib/orchestrator/status.mjs:15–17`; gelesen von
-   `factory/server/routes/system.mjs:40` und der UI.
+   `factory/server/routes/system.mjs:48` und der UI.
 4. **Katalog-Drift.** `factory/test/catalog-drift.mjs`. Eine Menge, vier
    Buecher: Rollendateien, `HIERARCHY`/`EXTERNAL_ROLES`, Pruefrollen, Vertrag,
    Charaktere, Gilden-Sitze, Cast-Tabelle, Rollenklassen und Spezialisierungen.
@@ -645,19 +645,19 @@ Bis PR #35 fiel alles, was nicht Kapazität war, auf **99** zusammen: Route-Ersc
 | 92 | nicht gestartet: Guard/Queue (stale Revision, terminaler Parent, Rollen-Whitelist) | `job-exit.mjs` `blockedBeforeStart` |
 | 93 | Kontextbudget gesprengt | `orchestrator/turn/budget.mjs` `context_overflow` |
 | 94 | Route erschöpft, kein routbarer Kandidat | `orchestrator/turn/route.mjs` `no_pool_model` |
-| 95 | Contract ungültig | `orchestrator/turn/finish.mjs` `contractError`; gezählt von `job-ledger.mjs:30`, `metrics.mjs:20` |
+| 95 | Contract ungültig | `orchestrator/turn/finish.mjs` `contractError`; gezählt von `factory/lib/job-ledger.mjs:30`, `metrics.mjs:20` |
 | 96 | Delegationslimit/Rundenlimit (blocked) | `orchestrator/turn/finish.mjs` Rundenlimit, `orchestrator/heartbeat-steps.mjs` Warte-Timeout |
 | 97 | Fehler im Job-Körper | `orchestrator/turn/setup.mjs` `JOB_EXIT.jobError` |
 | 98 | vom Nutzer abgebrochen | `orchestrator/turn/finish.mjs`, `orchestrator/api/jobs.mjs` |
 | 99 | unbehandelter Fehler **und** Crash-Recovery beim Daemon-Start | `exitForError()` Default, `orchestrator/init.mjs` Stale-Update |
 
-**95 ist belegt und wird nicht recycelt**, auch nicht für das Budget: `job-ledger.mjs:30` und `metrics.mjs:20` zählen 95 als Contract-Reject; ein Budget-Overflow auf 95 würde die Reject-Rate verfälschen. Deshalb 93. Neue Codes kommen hinten dazu, bestehende werden nie umgedeutet.
+**95 ist belegt und wird nicht recycelt**, auch nicht für das Budget: `factory/lib/job-ledger.mjs:30` und `metrics.mjs:20` zählen 95 als Contract-Reject; ein Budget-Overflow auf 95 würde die Reject-Rate verfälschen. Deshalb 93. Neue Codes kommen hinten dazu, bestehende werden nie umgedeutet.
 
 **Korrektur (10.12.2026):** Hier stand, `provider_unavailable` sei nicht gemappt, `grep -c provider` liefere 0 und der Fall ende auf 99. Das war falsch: `factory/lib/job-exit.mjs:33` mappt `providerUnavailable`, `factory/lib/llm/status.mjs:65` liefert dafür **90**. Ebenso fehlten 89, 91 und 92 in der alten Tabelle. Beleg: `node -e "import('./factory/lib/job-exit.mjs').then(m=>console.log(m.JOB_EXIT))"`.
 
 ### 6.2 Freigabe-Scopes — erteilbar heisst nicht beliebig
 
-`RELEASE_SCOPES` (`lib/domain/hierarchy.mjs:31`) kennt drei Scopes, jeder an eine Rolle gebunden:
+`RELEASE_SCOPES` (`lib/domain/hierarchy.mjs:68`) kennt drei Scopes, jeder an eine Rolle gebunden:
 
 | Scope | Rolle | Wirkung |
 |---|---|---|
@@ -679,7 +679,7 @@ Fail-closed, aber ohne Bestand zu brechen: ein Job ohne Mission oder eine Missio
 
 ### 6.3 Kontext-Recovery vor Exit 93
 
-Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator/turn/budget.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis: `npm run test:context-recovery` (9 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 als `contextRecovery` in `factory/test/suites.mjs` (erwartet 10 PASS-Zeilen inklusive Fusszeile) und laeuft im Tiefenlauf, nicht im Gate. Der Anker `recovery.pump_wired` prueft die echte Kette statt einer Zeilenform: `planContextRecovery`, den Trace `context.recovery`, `transition(job.id, 'requeue', { context: recovery.context })` (`orchestrator/pool.mjs:157`) und das darauffolgende `job.state = 'queued'` (`:163`) — in dieser Reihenfolge, damit der Nachweis nicht still falsch-negativ wird.
+Exit 93 ist keine Sackgasse mehr. Scheitert ein Prompt am Kontextbudget (`context_overflow`, `orchestrator/turn/budget.mjs`), halbiert `lib/context-recovery.mjs` den Job-Kontext einmal, setzt den Job auf `queued` zurueck und schreibt `context.recovery` mit Vorher-/Nachher-Bytes in den Trace; der naechste Pump-Lauf versucht es erneut. Erst wenn der Kontext unter 1500 Bytes liegt oder die eine Recovery verbraucht ist, endet der Job als `93`. Der Merker lebt im Prozess — nach einem Neustart ist genau ein weiterer Versuch moeglich, mehr nicht, weil die Untergrenze die Halbierung beendet. Nachweis: `npm run test:context-recovery` (9 Pruefungen, Stand 2026-12-07: Exit 0). Die Suite steht seit dem 07.12.2026 als `contextRecovery` in `factory/test/suites.mjs` (erwartet 10 PASS-Zeilen inklusive Fusszeile) und laeuft im Tiefenlauf, nicht im Gate. Der Anker `recovery.pump_wired` prueft die echte Kette statt einer Zeilenform: `planContextRecovery`, den Trace `context.recovery`, `transition(job.id, 'requeue', { context: recovery.context })` (`orchestrator/pool.mjs:144`) und das darauffolgende `job.state = 'queued'` (`:152`) — in dieser Reihenfolge, damit der Nachweis nicht still falsch-negativ wird.
 
 ## 7. Änderungsregeln für den nächsten Umbau
 
@@ -774,7 +774,7 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   `POST /api/identities/compress`, `POST /api/identities/outjob`,
   `POST /api/identities/update`. Eine Regel statt einer Leseliste: jede
   `/api/*`-Route verlangt den Token, frei bleiben nur `/api/health` und der
-  OAuth-Callback (`factory/server.mjs:61`).
+  OAuth-Callback (`factory/server.mjs:60`).
 - **Ein Einstieg.** Seit dem 08.12.2026 gibt es nur noch `/`. `factory/server/static.mjs`
   liefert dort `factory/ui/l4.html`; `/klassik` und `/index.html` sind ein 302 auf `/`.
   Der zweite (Vanilla-)Leitstand samt `app.js`, `studio.js`, `graph.js` und

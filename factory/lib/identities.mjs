@@ -392,9 +392,8 @@ export function personaById(id) {
   return personaRow(get('SELECT * FROM personas WHERE id = ?', String(id || '')))
 }
 
-export function personasForRole(role) {
-  return all('SELECT * FROM personas WHERE role = ? ORDER BY id', String(role || '')).map(personaRow)
-}
+// `personasForRole` stand hier ohne Aufrufer. Die Rollensicht liefert
+// `personasList()` plus Filter im Leser; eine zweite Abfrage war keine.
 
 // Idempotent und ohne Erlaubnis: der Seed legt die Figur an, nicht ihren
 // Arbeitsplatz. Eine bestehende Agentenbindung wird nicht ueberschrieben.
@@ -528,12 +527,8 @@ export function bindPersonaAgent(personaId, agentId) {
   return personaById(persona.id)
 }
 
-export function unbindPersonaAgent(personaId) {
-  const persona = personaById(personaId)
-  if (!persona) throw personaError('persona_unknown', `Persona unbekannt: ${personaId}`, 'personaId')
-  run('UPDATE personas SET agent_id = NULL, updated_at = ? WHERE id = ?', nowIso(), persona.id)
-  return personaById(persona.id)
-}
+// `unbindPersonaAgent` stand hier ohne Route, ohne Test, ohne Aufrufer. Loesen
+// ist keine Fähigkeit, solange niemand sie anbietet.
 
 // Lernen bleibt am Agenten und damit an genau einer Persona. Kein Rollen-
 // Query, kein gemeinsamer Skill-Pool: zwei Personas mit zwei Agenten sehen

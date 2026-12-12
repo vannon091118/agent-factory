@@ -9,6 +9,8 @@ stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
 `UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 58 Punkte, 51
+`beauftragt`, 7 `Eigentümer`, jeder Punkt mit Datum, zwei mit `Datum unbelegt`
+und Quelle; `P0` 0, `P1` 15, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
 `beauftragt`, 7 `Eigentümer`, 48 mit Datum, zwei mit `Datum unbelegt` und
 Quelle; `P0` 0, `P1` 15, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
@@ -18,12 +20,20 @@ Zahlen nach und macht eine Abweichung rot.
 Sicherheitslücke ist offen. Die Release-Regel „keine offenen P0" meint genau
 diese Zeilen. `P1` ist die nächste Arbeit: ein Nachweis, der heute fehlt, oder
 eine Grenze, die nicht greift. `P2` ist bekannt und wartet. Kein Punkt ist P0,
-solange niemand einen Ausfall oder ein offenes Loch benennen kann — alle 58 auf
-P0 zu setzen wäre eine Zahl ohne Aussage. Ein P0, der dazukommt, steht mit
+solange niemand einen Ausfall oder ein offenes Loch benennen kann — jeden Punkt
+auf P0 zu setzen wäre eine Zahl ohne Aussage. Ein P0, der dazukommt, steht mit
 Grund und Datum hier und macht den Release-Kandidaten rot.
 
 ## 2026-12-12
 
+- [ ] `beauftragt` `P2` **Katalog-Bearbeitung ohne API** (2026-12-12). Die Kette
+  `proposeMissingQuestions` → `applyThinkerQuestions`/`buildThinkerMessages` und
+  die Bearbeitung (`editQuestion`, `addQuestion`, `setQuestionStatus`,
+  `serializeCatalog`) sind eine Fähigkeit ohne Route: `factory/server/routes/agents.mjs:220-249`
+  bietet nur GET, answer und approve. Die Fähigkeit bleibt im Baum (nicht
+  stillschweigend entfernt), offen ist ihr Eingang. Abnahme: eine Route je
+  Bearbeitungsschritt mit Test, oder die Kette wird als ungenutzt benannt und
+  entfernt.
 - [ ] `beauftragt` `P1` **Missionskette endet in `plan-review`** (2026-12-12).
   Lauf `mission-mxkahx2u-65fedc`: `plan` complete, danach Falsifizierer mit Exit
   95/96 (`job-mxkappcn-329ba5`, `job-mxkavhc6-a1d110`, `job-mxkay6dq-7892a3`),
@@ -51,8 +61,8 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 - [ ] `Eigentümer` `P1` **Docker-E2E ist nie grün belegt** (2026-12-05). Die Suiten
   warten auf `#jobform`, `#drawer`, `#filters`; die IDs existieren in der
-  React-Shell (`DockComposer.jsx:183`, `DrawerHost.jsx:809`,
-  `TracePanel.jsx:83`). Abnahme: grüner Docker-Lauf mit Provider und Log — hier
+  React-Shell (`factory/web/DockComposer.jsx:183`, `factory/web/DrawerHost.jsx:809`,
+  `factory/web/TracePanel.jsx:83`). Abnahme: grüner Docker-Lauf mit Provider und Log — hier
   nicht fahrbar.
 
 ## 2026-12-06
@@ -77,7 +87,7 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
   `UNVERIFIED`; A1/A5 fehlen. Abnahme: je Punkt ein Test, der ohne die
   Änderung rot ist.
 - [ ] `beauftragt` `P2` **Skill-Eskalation** (2026-12-08). `is_workstyle` und
-  `agent_pattern_bias` fehlen; der alte Beleg `DrawerHost.jsx:268` ist falsch.
+  `agent_pattern_bias` fehlen; der alte Beleg `factory/web/DrawerHost.jsx:268` ist falsch.
   Abnahme: Feld geschrieben, gelesen, in `ui-modules` geprüft.
 - [ ] `beauftragt` `P2` **Pointer-Beleg Restore/Delete fehlt** (2026-12-08).
   `deleteArchivedSession` hängt an `globalThis.confirm` (`ui/store.js:941`).

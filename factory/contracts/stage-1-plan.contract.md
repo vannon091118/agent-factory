@@ -14,10 +14,10 @@ Evidenz ist in dieser Stufe nicht Pflicht: Stufe 1 liest und plant, sie belegt k
 Dateiänderung. Ein Beleg, der mitgeliefert wird, muss aber auflösbar sein.
 
 ## evidence
-- factory/lib/mission.mjs:33–37 — Stage-Definition `plan` mit Instruction für Zerlegung ohne Code
-- factory/lib/mission.mjs:419 — `startMission` reiht Stufe 1 als echten Orchestrator-Job ein (`enqueueStage(mission, 0)`)
-- factory/lib/mission.mjs:492–505 — `stageGate` prüft Contract-Status, Rolle, Evidenzauflösung und scope/acceptance vor Weitergabe
-- factory/lib/domain/contract.mjs:101 — `evidenceProblem`: Evidenz ist `datei` oder `datei:zeile`, Datei muss im Arbeitsbaum liegen
+- factory/lib/mission/stages.mjs:13–17 — Stage-Definition `plan` mit Instruction für Zerlegung ohne Code
+- factory/lib/mission.mjs:169 — `startMission` reiht Stufe 1 als echten Orchestrator-Job ein (`enqueueStage` mit `MISSION_STAGES[0].id`)
+- factory/lib/mission/gate.mjs:178 — `stageGate` prüft Contract-Status, Rolle, Evidenzauflösung und scope/acceptance vor Weitergabe
+- factory/lib/domain/contract.mjs:283 — `evidenceProblem`: Evidenz ist `datei` oder `datei:zeile`, Datei muss im Arbeitsbaum liegen
 - factory/contracts/output.json:39 — Evidenz ist ein Array mit `minItems: 0`; Pflicht wird erst ab Implementierung erzwungen
 - docs/audits/routing/up-down.md — Befund: Stufe 1 hatte keinen Contract, obwohl sie ein echter Modelljob ist
 

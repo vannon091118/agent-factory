@@ -175,6 +175,12 @@ export async function reportStall(mission, stage, job) {
     ? Number(all(`SELECT COUNT(*) AS n FROM jobs_active WHERE parent_id = ? AND state IN ('queued','running','waiting')`, job.id)[0]?.n || 0)
     : 0
   const body = `Stufe ${stage.stage} laeuft seit ${Math.round(age / 60000)} Minuten. Job ${stage.job_id} im Zustand ${job?.state || 'unbekannt'}, ${aktive} aktive Kind-Jobs.`
+  // Die Reihenfolge ist Absicht: `stall_at` und der Bericht entstehen VOR dem
+  // Gate, weil der Stillstand ein Zustand ist und keine Abnahme. Wuerde erst
+  // das Gate lesen, bliebe eine seit 40 Minuten haengende Stufe stumm, sobald
+  // sie im selben Takt zufaellig durchfaellt — der Bericht ist die einzige
+  // Spur, die der Nutzer dann hat. Der Zaehler `stall_at` ist zugleich die
+  // Dedupe-Marke: ohne ihn schriebe jeder Heartbeat denselben Satz neu.
   run('UPDATE missions SET stall_at = ? WHERE id = ?', nowIso(), mission.id)
   await reportStage(mission.id, stage.stage, body, 'watchdog', stage.job_id)
   await trace('mission.stall', {
