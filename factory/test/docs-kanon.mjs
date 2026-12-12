@@ -134,6 +134,13 @@ if (!prioClaim) {
 } else if (Number(prioClaim[1]) !== prio.P0 || Number(prioClaim[2]) !== prio.P1 || Number(prioClaim[3]) !== prio.P2) {
   todoFaults.push(`todo.md: Kopf sagt P0/P1/P2 ${prioClaim[1]}/${prioClaim[2]}/${prioClaim[3]}, gezaehlt sind ${prio.P0}/${prio.P1}/${prio.P2}`)
 }
+// Genau ein Zaehl-Block. Ein zweiter entsteht beim Merge, wenn der Kopf
+// doppelt hineinlaeuft; `match` liest nur den ersten, der Rest bliebe
+// unsichtbar und die Zahlen waeren zwei Wahrheiten.
+const claimBlocks = todo.match(/\*\*Zählung:\*\*/g) || []
+const prioBlocks = todo.match(/`P0` \d+, `P1` \d+, `P2` \d+/g) || []
+if (claimBlocks.length !== 1) todoFaults.push(`todo.md: ${claimBlocks.length} Zähl-Blöcke statt einem`)
+if (prioBlocks.length !== 1) todoFaults.push(`todo.md: ${prioBlocks.length} Prioritäts-Verteilungen statt einer`)
 report('kanon.todo_offen', todoFaults, `keine Haken, ${counted.punkte} offene Punkte (${counted.beauftragt} beauftragt, ${counted.eigentuemer} Eigentümer; P0 ${prio.P0}, P1 ${prio.P1}, P2 ${prio.P2})`)
 
 // --- 7. Changelog: Cut, Reihenfolge, Inhalt, sichtbare Koepfe -----------

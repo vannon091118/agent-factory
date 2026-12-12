@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
 // Unter Windows liefert `new URL(...).pathname` einen Pfad mit fuehrendem
@@ -19,6 +20,23 @@ process.env.FACTORY_WORKERS = '0'
 // echten, schreibbaren Workspace auf das Repo statt die Regel zu umgehen.
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..')
 process.env.FACTORY_WORKSPACES = `missiontest=${repoRoot}|rw`
+// Ein Zip-Baum hat kein `.git`. Der Release-Pfad liest den echten Zustand:
+// ohne Repo blockt das Gate, ohne Remote schliesst es lokal ab, mit Remote
+// wartet die Mission auf die Freigabe. Der Test erwartet genau diese Lage,
+// statt eine Historie anzunehmen, die im ausgelieferten Baum nicht existiert.
+const topLevel = spawnSync('git', ['rev-parse', '--show-toplevel'], { cwd: repoRoot, encoding: 'utf8' })
+const topPath = topLevel.status === 0 ? realpathSync.native(String(topLevel.stdout).trim()) : ''
+const gitWorkspace = Boolean(topPath) && topPath === realpathSync.native(repoRoot)
+const remoteProbe = gitWorkspace
+  ? spawnSync('git', ['remote', 'get-url', 'origin'], { cwd: repoRoot, encoding: 'utf8' })
+  : null
+const gitRemote = Boolean(remoteProbe && remoteProbe.status === 0 && String(remoteProbe.stdout || '').trim())
+const gitLabel = !gitWorkspace ? 'kein .git' : gitRemote ? 'Repo mit Remote' : 'Repo ohne Remote'
+const releaseExpectation = !gitWorkspace
+  ? { mission: 'blocked', push: 'blocked', release: 'blocked' }
+  : gitRemote
+    ? { mission: 'awaiting_release', push: 'awaiting_release', release: 'ready' }
+    : { mission: 'complete', push: 'complete', release: 'complete' }
 
 const { init, shutdown } = await import('../lib/orchestrator.mjs')
 const { createSession, closeSession } = await import('../lib/session-repo.mjs')
@@ -135,8 +153,14 @@ try {
   const awaiting = getMission(started.mission.id)
   const push = awaiting.stages.find((stage) => stage.stage === 'push')
   const release = get('SELECT * FROM releases WHERE mission_id = ? ORDER BY created_at DESC LIMIT 1', started.mission.id)
-  ok('mission.release_ready', awaiting.state === 'awaiting_release' && push?.state === 'awaiting_release' && release?.state === 'ready', `${awaiting.state}/${push?.state}/${release?.state}`)
-  ok('mission.release_evidence', String(release?.evidence || '').includes('Fertig:') && String(release?.diff || '').length > 0, String(release?.evidence || '').slice(0, 90))
+  ok('mission.release_ready',
+    awaiting.state === releaseExpectation.mission && push?.state === releaseExpectation.push && release?.state === releaseExpectation.release,
+    `${awaiting.state}/${push?.state}/${release?.state} (${gitLabel})`)
+  ok('mission.release_evidence',
+    gitWorkspace
+      ? String(release?.evidence || '').includes('Fertig:') && String(release?.diff || '').length > 0
+      : /Kein Git-Repository/.test(String(release?.error || '')),
+    gitWorkspace ? String(release?.evidence || '').slice(0, 90) : String(release?.error || ''))
   rmSync(evidenceFile, { force: true })
   ok('mission.no_fake_push', !get(`SELECT id FROM jobs WHERE role = 'publish' AND created_at >= ?`, started.mission.createdAt), 'kein publish-Job')
 
