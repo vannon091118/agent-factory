@@ -51,7 +51,7 @@ Analyse mit allen Belegen:
   (gemergt) oder als Zweck benennen; bis dahin bleibt `main` nicht der einzige
   Zweig, wie der Auftrag ihn wollte.
 
-- [ ] `beauftragt` **Doku-Anker zeigen ins Leere.** 936 Anker `Datei:Zeile` in
+- [ ] `beauftragt` **Doku-Anker zeigen ins Leere.** 945 Anker `Datei:Zeile` in
   Markdown, 144 hinter dem Dateiende, 85 auf `orchestrator.mjs`, davon 81 hinter
   dem Ende der 40-Zeilen-Fassade (#126). Kein Gate prüft Anker. Repro:
   Messskript in `docs/audits/governance/2026-12-12.md`. Abnahme: ein Wächter in
@@ -71,18 +71,19 @@ Analyse mit allen Belegen:
   in den Scan, Bestand in die Baseline.
 
 - [ ] `beauftragt` **74 leere Catches, einer fail-open.** Gezählt mit dem Muster
-  aus `catch-hygiene.mjs:21` über `lib`, `server`, `ui`, `web` (74 von 362).
+  aus `catch-hygiene.mjs:21` über `lib`, `server`, `ui`, `web` (74 von 312).
   `test/catch-hygiene.mjs` verlangt nur einen Kommentar, keine Begründung.
   `routing/keystore.mjs:83-85` macht aus einem kaputten Key-Zustand „kein
   Zustand“ und gibt einen gesperrten Key wieder frei. Abnahme: Fall, der einen
   kaputten Zustand als gesperrt behandelt oder den Fehler protokolliert.
 
 - [ ] `beauftragt` **`worker.parallel` und `job.no_key_not_executed` ohne Lauf.**
-  Beide stehen in `factory/test/e2e.mjs:1081` und `:1331`, also im Browserlauf,
-  der nicht Teil des Gates ist. `job.no_key_not_executed` widerspricht
-  `lib/llm/keys.mjs:13` **nicht** — der S2-Kommentar `e2e.mjs:1074-1079` nennt
+  Beide stehen in `factory/test/e2e.mjs:1091` und `:1341` (auf `b1419849`
+  `:1081`/`:1331`; `#138` verschiebt um zehn Zeilen), also im Browserlauf, der
+  nicht Teil des Gates ist. `job.no_key_not_executed` widerspricht
+  `lib/llm/keys.mjs:13` **nicht** — der S2-Kommentar `e2e.mjs:1080-1084` nennt
   dieselbe Regel. Für `worker.parallel` ist kein Zusammenhang mit den
-  Warte-/RPM-Commits belegbar. Beide `UNVERIFIED`. Abnahme: ein Lauf mit
+  Warte-/RPM-Commits belegbar. Beide ohne eigenen Lauf. Abnahme: ein Lauf mit
   gelesenem Log, dann Status. Repro: `npm run test:e2e`.
 
 - [ ] `behoben` **Sanitizer prüft Stämme.** Behoben in `9579cc7` (#138).
@@ -100,7 +101,7 @@ Analyse mit allen Belegen:
   nicht nachgefahren.
 
 - [ ] `behoben` **`ui.modules` verlangte `export` vom Boot.** Behoben in
-  `9579cc7` (#138). Auf `b1419849` prüfte `factory/test/e2e.mjs:427` `export`
+  `9579cc7` (#138). Auf `b1419849` prüfte `factory/test/e2e.mjs:429` `export`
   für `/ui/core.js`, `/ui/l4-boot.js` und `/ui/store.js`; `l4-boot.js` hat 150
   Zeilen und null Exporte, der Test war dort rot. Jetzt trennt
   `e2e.mjs:434-441`: Module liefern `export`, der Boot importiert `core` und
