@@ -53,6 +53,14 @@ von Hand.
   (`manager.wake_deferred`); `orchestrator/heartbeat-steps.mjs:84` holt ihn
   beim naechsten Takt nach, statt ihn zu verlieren. Der Wartezustand aus
   `0.0.13y` ist damit belegbar.
+- **Kontextverlust hat eine Ampel.** `factory/ui/smart-router-scene.js` liest
+  die Schwellen aus `lib/weighting.mjs` (`ESCALATION.contextLossRate`: warn
+  0.2, escalate 0.4, fail 0.6) ueber `/ui/weights.js` und nennt die Stufe im
+  Text (`warn`, `eskaliert`, `fehlgeschlagen`); das Gate faerbt nach dem
+  schlimmsten Wert. Ein Wert ohne Stichprobe (`n/a`) bleibt neutral und
+  behauptet nichts. Beleg: `factory/test/smart-router-metrics.mjs` (6),
+  `ui-modules` 38 und `l4-selectors` 12 unveraendert gruen; `ui-dist` neu
+  gebaut (696,43 kB).
 - **Doku nachgezogen.** `docs/ARCHITEKTUR.md` nennt exchange 245, wake 133 und
   heartbeat-steps 179 Zeilen; der Anker `exchangeTurn` steht auf Zeile 20.
   `todo.md` fuehrt `main` @ `9bfcdf6` und Version `0.0.14`; der P0-Punkt

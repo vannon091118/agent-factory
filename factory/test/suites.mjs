@@ -243,6 +243,9 @@ export const EXPECTED = {
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
   compression: 18, // +2 Substanzpruefungen (failed_check hat Substanz, ruhige Verdichtung nicht)
   l4Selectors: 12,
+  // Kontextverlust-Ampel: Stufe aus weighting.mjs, Text nennt sie, `n/a` bleibt
+  // neutral, das Gate folgt dem schlimmsten Wert, keine kopierte Schwelle.
+  smartRouterMetrics: 6,
   // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
   // Board-/Event-Zeilen, Deckel, TTL und zwei Namensebenen. Kein Browser.
   stageDialog: 31,
@@ -749,6 +752,9 @@ export const NATIVE_SUITES = [
   { key: 'compression', script: 'context-compression.mjs', expected: EXPECTED.compression, timeoutMs: 60000, estMs: 250, gate: true },
   // L4-Buehne: Selektoren, Level-Popup und Briefe gegen den DOM-Shim.
   { key: 'l4Selectors', script: 'l4-selectors.mjs', expected: EXPECTED.l4Selectors, timeoutMs: 60000, estMs: 63 },
+  // Kontextverlust als Ampel: reine Szene, kein DOM. Gate, weil die Farbe sonst
+  // nur in der gebauten Oberflaeche lebt und niemand sie prueft.
+  { key: 'smartRouterMetrics', script: 'smart-router-metrics.mjs', expected: EXPECTED.smartRouterMetrics, timeoutMs: 60000, estMs: 60, gate: true },
   // Stabile IDs: Klassik-Leitstand und L4 duerfen sich nicht doppeln.
   //     07.12.2026 nachgemessen: 98/108 ms (21 Pruefungen, DOM-Stub; seit dem
   //     Modularisierungs-Fix inklusive echtem createStore()-Boot).

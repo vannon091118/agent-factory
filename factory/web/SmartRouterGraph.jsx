@@ -379,7 +379,8 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
             <span>Erwartet</span><span>{sr.expectedLimit} RPM · {sr.keysCount} Keys × {sr.rpmLimit}</span>
             <span>Endpoint</span><span title={sr.endpoint}>{sr.endpoint}</span>
             <span>Vision</span><span>{sr.artDirector ? `${sr.artDirector.model} · ${sr.artDirector.providerName || sr.artDirector.provider}` : 'kein Vision-Modell im Pool'}</span>
-            <span>Routing-Werte</span><span>Umweg {sr.metrics.regret} · Abwehr {sr.metrics.rejects} · Verlust {sr.metrics.loss}</span>
+            <span>Routing-Werte</span><span>Umweg {sr.metrics.regret} · Abwehr {sr.metrics.rejects}</span>
+            <span>Kontextverlust</span><span className={`sr-metric is-${sr.metrics.lossLevel}`} style={{ color: sr.metrics.lossColor }}>{sr.metrics.loss}{sr.metrics.lossLabel ? ` · ${sr.metrics.lossLabel}` : ''}</span>
           </div>
         </div>
       </div>
