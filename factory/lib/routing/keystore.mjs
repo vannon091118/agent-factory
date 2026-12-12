@@ -39,6 +39,10 @@ export function resetKeyStates(providerId) {
     for (const id of Object.keys(cache.keys)) if (id.startsWith(`${providerId}#`)) delete cache.keys[id]
   }
   for (const id of [...persistPending.keys()]) if (id.startsWith(`${providerId}#`)) persistPending.delete(id)
+  // Ein bewusst verworfener Zustand ist auch kein Defekt mehr: sonst wuerde der
+  // naechste Aufbau den Schluessel erneut sperren und `reloadKeys()` waere ein
+  // Befehl ohne Wirkung.
+  for (const id of [...corrupt]) if (id.startsWith(`${providerId}#`)) corrupt.delete(id)
   tx(() => run('DELETE FROM routing WHERE key_id LIKE ?', `${providerId}#%`))
 }
 
@@ -76,14 +80,33 @@ export const fresh = (limit) => ({
 
 let cache = null
 
+// Ein gespeicherter Zustand ist nur brauchbar, wenn er ein Objekt ist. Alles
+// andere ist Defekt, keine Freigabe.
+function storedState(text) {
+  const value = JSON.parse(text)
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Zustand ist kein Objekt')
+  return value
+}
+
+// Ein Zustand, der nicht lesbar ist, ist keine Freigabe. Vorher fiel er auf
+// `fresh()` zurueck, und ein per 401 gesperrter Key war nach einem kaputten
+// Eintrag wieder waehlbar — ein Schloss, das bei Defekt aufgeht. Jetzt bleibt
+// genau dieser Key gesperrt; `reloadKeys()` ist weiter der benannte Weg heraus.
+const corrupt = new Set()
+const locked = (limit, reason) => ({ ...fresh(limit), authRejected: { at: Date.now(), status: 0, reason } })
+
 export function memory(limit, providerId) {
   if (!cache) {
     cache = { keys: {} }
+    corrupt.clear()
     for (const row of all('SELECT key_id, state FROM routing')) {
       try {
-        cache.keys[row.key_id] = JSON.parse(row.state)
-      // Bestand: ein kaputter Key-Zustand faellt auf den leeren Zustand.
-      } catch {}
+        cache.keys[row.key_id] = storedState(row.state)
+      } catch {
+        // Nicht still verwerfen: der Schluessel bleibt blockiert, bis jemand
+        // den Zustand ueber `reloadKeys()` bewusst verwirft.
+        corrupt.add(row.key_id)
+      }
     }
     // Inflight ist prozessgebunden: nach einem Neustart ist nichts mehr unterwegs.
     for (const entry of Object.values(cache.keys)) entry.inflight = 0
@@ -91,15 +114,17 @@ export function memory(limit, providerId) {
   const keys = poolFor(providerId)
   for (let i = 0; i < keys.length; i++) {
     const id = keyId(providerId, i)
-    if (!cache.keys[id]) cache.keys[id] = fresh(limit)
+    if (!cache.keys[id]) cache.keys[id] = corrupt.has(id) ? locked(limit, 'gespeicherter Zustand nicht lesbar') : fresh(limit)
     const entry = cache.keys[id]
     if (!Array.isArray(entry.tokens)) entry.tokens = []
     if (!Number.isFinite(entry.inflight)) entry.inflight = 0
     if (!Number.isFinite(entry.learnedLimit) || entry.learnedLimit <= 0) entry.learnedLimit = limit
-    // Alte Zeilen kennen das Feld nicht. Nur ein Objekt mit Zeitstempel ist
-    // eine Ablehnung; alles andere (fehlt, null, kaputt) blockt keinen Key.
-    if (!entry.authRejected || typeof entry.authRejected !== 'object' || !Number.isFinite(Number(entry.authRejected.at))) {
-      entry.authRejected = null
+    // Alte Zeilen kennen das Feld gar nicht: fehlt es, war der Key nie
+    // abgelehnt. Steht es da und ist unlesbar, ist das ein Defekt und keine
+    // Entwarnung — dann bleibt der Key gesperrt, mit Grund.
+    if (entry.authRejected === null || entry.authRejected === undefined) entry.authRejected = null
+    else if (typeof entry.authRejected !== 'object' || !Number.isFinite(Number(entry.authRejected.at))) {
+      entry.authRejected = { at: Date.now(), status: 0, reason: 'Ablehnung nicht lesbar' }
     }
   }
   return cache

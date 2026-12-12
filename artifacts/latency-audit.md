@@ -1,7 +1,7 @@
 # Latenz-Audit
 
 Generated: 2026-12-09T04:46:04.298Z
-DB: C:\Users\vanno\OneDrive\Desktop\Agent factory\factory\data\factory.db (nur gelesen)
+DB: factory/data/factory.db (nur gelesen)
 
 ## 1. Latenz je Provider|Modell
 

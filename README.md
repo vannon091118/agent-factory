@@ -193,6 +193,14 @@ Die vollständige Liste und die Begründung stehen in der [Systembeschreibung](d
 
 <p align="center"><img src="docs/banners/07-grenzen.webp" alt="Kapitel 07: Grenzen — Lillith steht im Regen hinter einer rot glühenden Grenzlinie vor dem verschlossenen Tor, magentafarbenes Gegenlicht" width="100%"></p>
 
+## Lizenz
+
+Der Code steht unter der **GNU Affero General Public License v3.0 oder später** (`AGPL-3.0-or-later`), Copyright 2026 Vannon091118; der volle Text liegt in [LICENSE](LICENSE). Zusätzliche Bedingungen nach Abschnitt 7: Urheberangaben bleiben erhalten. Nur **Namen und Logos** (Vannon, Shinon, Lillith, Lhytaria, Jenova, das FACTORY-Logo) sind nicht Teil der Lizenz — kein Markenversprechen, nur diese Ausnahme.
+
+Bilder und Figuren — `factory/ui/`, `docs/banners/`, `docs/screenshots/`, `docs/story/`, `docs/agent-assets/`, `artifacts/` — stehen unter **CC BY 4.0**: auch kommerziell nutzbar, solange die Quelle genannt wird.
+
+Dieses Repository wurde mit KI erzeugt. Das steht hier als Transparenz, nicht als Pflicht: Art. 50 Abs. 2 des AI Act nimmt Quellcode ausdrücklich aus. Fremde Bestandteile im Bundle — React und drei Schriften — haben eigene Lizenzen, Text und Zuordnung in [THIRD-PARTY.md](THIRD-PARTY.md).
+
 ## Wo liegt was
 
 - [Doku-Kanon](docs/DOKU.md) — welches Dokument welche Wahrheit besitzt und wann es geändert wird.

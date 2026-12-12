@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { BUDGET_FLOOR_MS, BUDGET_MAX_MS, BUDGET_UNMEASURED_MS, TOTAL_MIN_MS, budgetNote, readGateMs, suiteBudget, totalBudget, writeGateMs } from './budgets.mjs'
-import { AREAS, areasForFile, areasForFiles, dependentsOf, planScope, suitesForAreas } from './scope.mjs'
+import { AREAS, FULL_RUN_ONLY, areasForFile, areasForFiles, dependentsOf, planScope, suitesForAreas } from './scope.mjs'
 import { NATIVE_SUITES } from './suites.mjs'
 import { acquireScopeLock, liveRuns, registerRun, releaseScopeLock, timeoutIsLoad, unregisterRun } from './run-load.mjs'
 
@@ -94,10 +94,18 @@ try {
 }
 ok('load.timeout_is_load_only_with_foreign', timeoutIsLoad(2) === true && timeoutIsLoad(0) === false)
 
-// --- 8. Jede Gate-Suite gehoert einem Bereich -------------------------------
+// --- 8. Jede Suite gehoert einem Bereich ------------------------------------
+// Gate-Suiten sind Pflicht: sie laufen bei jeder Zwischenstufe. Tiefen-Suiten
+// duerfen fehlen, aber nicht stillschweigend: entweder sie haben einen
+// Bereich oder sie stehen als Vollauf-Suite in `FULL_RUN_ONLY`. Vorher pruefte
+// nur das Gate, und eine neue Gate-Suite ohne Bereich war ein Zufallsfund.
 const mapped = new Set(Object.values(AREAS).flatMap((area) => area.suites))
-const unmapped = NATIVE_SUITES.filter((suite) => suite.gate && !mapped.has(suite.key)).map((suite) => suite.key)
-ok('scope.every_gate_suite_mapped', unmapped.length === 0, unmapped.join(',') || 'alle 48')
+const unmappedGate = NATIVE_SUITES.filter((suite) => suite.gate && !mapped.has(suite.key)).map((suite) => suite.key)
+ok('scope.every_gate_suite_mapped', unmappedGate.length === 0, unmappedGate.join(',') || `${NATIVE_SUITES.filter((suite) => suite.gate).length} Gate-Suiten zugeordnet`)
+const unmappedAll = NATIVE_SUITES
+  .filter((suite) => !suite.gate && !mapped.has(suite.key) && !FULL_RUN_ONLY.includes(suite.key))
+  .map((suite) => suite.key)
+ok('scope.every_suite_mapped_or_full_run', unmappedAll.length === 0, unmappedAll.join(',') || `${NATIVE_SUITES.length - FULL_RUN_ONLY.length} Suiten zugeordnet, ${FULL_RUN_ONLY.length} als Vollauf markiert`)
 // Und keine Suite im Plan ist unbekannt (Tippfehler in der Tabelle).
 const known = new Set(NATIVE_SUITES.map((suite) => suite.key))
 const ghosts = [...mapped].filter((key) => !known.has(key))
