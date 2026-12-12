@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `origin/main` @ `da87839` (#158, gemergt), `0.0.17g`,
-Zweig `fix/status-und-gate`.
+Stand: **12.12.2026**, Basis `origin/main` @ `3abe3a8` (#161, gemergt), `0.0.17i`,
+Zweig `main`.
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
 --reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen
@@ -9,9 +9,7 @@ stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
 `UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 58 Punkte, 51
-`beauftragt`, 7 `Eigentümer`, jeder Punkt mit Datum, zwei mit `Datum unbelegt`
-und Quelle; `P0` 0, `P1` 15, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
-`beauftragt`, 7 `Eigentümer`, 48 mit Datum, zwei mit `Datum unbelegt` und
+`beauftragt`, 7 `Eigentümer`, 56 mit Datum, zwei mit `Datum unbelegt` und
 Quelle; `P0` 0, `P1` 15, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
