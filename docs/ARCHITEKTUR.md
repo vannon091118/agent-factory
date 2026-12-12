@@ -21,7 +21,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 
 | Datei | Zeilen | Rolle |
 |---|---|---|
-| `factory/server.mjs` | 213 | Bootstrap, Auth-Gate, Dispatch — Routen in `factory/server/routes/*.mjs` |
+| `factory/server.mjs` | 217 | Bootstrap, Auth-Gate (Host + Token + Origin), Dispatch — Routen in `factory/server/routes/*.mjs` |
 | `factory/mcp.mjs` | 415 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
@@ -46,7 +46,7 @@ Registry-Routen `POST /api/workspaces`, `GET /api/workspaces/browse`,
 `factory/server/routes/agents.mjs:181`; GitHub-Konnektor ab
 `factory/server/routes/github.mjs:31`; L4-Build unter `/ui-dist/*` ab
 `factory/server/static.mjs:81`. Jede `/api/*`-Route inklusive Session-Digest und
-Chatverlauf verlangt den Token: `factory/server.mjs:62`.
+Chatverlauf verlangt den Token: `factory/server.mjs:66`.
 
 `mcp.mjs` importiert aus `lib/` ausschließlich `./lib/store.mjs` und erreicht die
 Domäne über den Orchestrator, nicht über eigene SQL-Zugriffe.

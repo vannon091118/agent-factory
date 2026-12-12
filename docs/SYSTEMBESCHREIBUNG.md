@@ -564,7 +564,12 @@ vererbt.
 
 Docker begrenzt den Containerprozess, nicht den Host vor Prozessen, denen der
 Betreiber selbst Schreibrechte gibt. Standardbindung ist Loopback; exponierte
-Bindings verlangen einen Token, Wildcard-Bindings werden abgewiesen.
+Bindings verlangen einen Token, Wildcard-Bindings werden abgewiesen. Jede
+`/api`-Route prüft zusätzlich den `Host`-Header gegen die gebundene Adresse,
+`localhost`, `127.0.0.1`, `[::1]` und `FACTORY_EXTRA_ORIGINS`; ein fremder Name
+endet mit 403. Der Grund: ein GET trägt keinen `Origin`, und Lesen ist nicht
+harmlos (Missionsziele, Release-Evidenz, Workspace-Wurzeln). Hinter einem Proxy
+gehört dessen Host in `FACTORY_EXTRA_ORIGINS`.
 
 ## Qualität, Risiko und Kontextgüte
 

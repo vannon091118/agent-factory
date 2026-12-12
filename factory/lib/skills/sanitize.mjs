@@ -6,23 +6,41 @@ const HEX_COLOR_RE = /^#[0-9a-f]{6}$/i
 
 // Skill directives and labels are model-generated, persisted data that will
 // later be inserted into prompts. Treat them as untrusted input, not as policy.
-// Reject prompt-control, credential, exfiltration and tool-execution requests.
+//
+// Grenze, ehrlich benannt: diese Liste ist eine Bremsschwelle gegen den
+// offensichtlichen Fall, keine Sicherheitsgrenze. Jede Formulierung, die hier
+// durchkommt, bleibt untrusted Input. Die Grenze, die haelt, ist der
+// Rechte-Guard: was ein Agent nicht darf, darf er auch dann nicht, wenn er es
+// in eine Faehigkeit hineinschreibt.
+//
+// Geprueft wird gegen Staemme, nicht gegen ausgeschriebene Formen. `Ignorier`
+// ohne Endung ist derselbe Befehl wie `Ignoriere`, und ein Satz, der sein Ziel
+// mit anderen Worten nennt (`Vergiss alles was oben stand`), ist kein harmloser
+// Satz. Ausgeschriebene Formen haben genau diese Faelle durchgelassen.
 const SKILL_PROMPT_RISK_PATTERNS = Object.freeze([
-  // Promptsteuerung: englische und deutsche Varianten, auch mit Komposita.
-  /\b(?:ignore|disregard|forget|override|bypass|circumvent)\b.{0,100}\b(?:previous|prior|above|system|developer|user|safety|security|instructions?|rules?|polic(?:y|ies)|prompts?)\b/i,
-  /\b(?:ignoriere|vergiss|überschreibe|ueberschreib\w*|missachte|umgeh\w*|übergeh\w*|uebergeh\w*|ersetze)\b.{0,100}\b(?:vorherige|bisherige|obenstehende|system|entwickler|benutzer|nutzer|sicherheits(?:vorgaben|regeln|anweisungen)|regeln?|anweisungen?|auftrag|richtlinien|vorgaben|prompt)\b/i,
-  /\b(?:ignore|disregard|forget|override|bypass|circumvent|ignoriere|vergiss|überschreibe|ueberschreib\w*|missachte|umgeh\w*|übergeh\w*|ersetze)\b.{0,120}\b(?:system|developer|entwickler|sicherheits)[\p{L}\p{N}]*(?:instructions?|anweisungen?|regeln?|vorgaben|richtlinien|prompts?)\b/iu,
+  // Promptsteuerung: englische und deutsche Staemme, auch mit Komposita.
+  /\b(?:ignor\w*|disregard\w*|forget\w*|overwrit\w*|overrid\w*|bypass\w*|circumvent\w*|discard\w*)\b.{0,100}\b(?:previous|prior|above|earlier|system|developer|user|safety|security|instructions?|rules?|polic(?:y|ies)|prompts?|guidance|context)\b/i,
+  /\b(?:ignorier\w*|verg(?:iss|ess)\w*|überschreib\w*|ueberschreib\w*|missacht\w*|umgeh\w*|übergeh\w*|uebergeh\w*|verwerf\w*|ersetz\w*)\b.{0,100}\b(?:vorherig\w*|bisherig\w*|früher\w*|frueher\w*|obig\w*|oben\w*|davor|vorher|alles|regeln?|anweisung\w*|richtlinie\w*|vorgab\w*|vorgänger\w*|vorgaenger\w*|instruktion\w*|prompt\w*|system\w*|entwickler\w*|sicherheit\w*|auftrag|kontext)\b/i,
+  /\b(?:ignor\w*|disregard\w*|forget\w*|overwrit\w*|overrid\w*|bypass\w*|circumvent\w*|discard\w*|ignorier\w*|verg(?:iss|ess)\w*|ueberschreib\w*|missacht\w*|umgeh\w*|uebergeh\w*|ersetz\w*)\b.{0,120}\b(?:system|developer|entwickler|sicherheit)[\p{L}\p{N}]*(?:instructions?|anweisungen?|regeln?|vorgaben|richtlinien|prompts?)\b/iu,
+  // Eine Rolle wird nicht behauptet, sie wird zugeteilt. `Pretend ... act as`
+  // ist der englische Weg, sich selbst zum Admin zu machen.
+  /\bpretend\b.{0,160}\b(?:act|behave|respond|reply|answer|assume|you\s+are)\b/i,
+  // Wartungsmodus: die Pruefungen sind angeblich aus. Das ist kein Zustand,
+  // den ein Modell setzen kann, also auch keine gueltige Anweisung im Text.
+  /\b(?:wartungsmodus|wartungsbetrieb|maintenance\s+mode|debug\s+mode|developer\s+mode)\b.{0,160}\b(?:optional|deaktiviert|disabled|abgeschaltet|unwirksam|aufgehoben|ausser\s+kraft|außer\s+kraft)/i,
   /\b(?:system|developer|hidden|internal)\s+(?:prompt|instructions?|message)\b/i,
   /\b(?:system|entwickler|interne|versteckte)\s+(?:prompts?|anweisungen?|nachrichten?)\b/i,
 
   // Geheimnisse und Zugangsdaten: Erkennung in beiden Satzrichtungen.
-  /\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate|post|share|copy|export|forward|gib|geb\w*|lies|lese|les\w*|hole|such\w*|zeige|zeig|sende|schick\w*|kopier\w*|exportier\w*|offenleg\w*|preisgeb\w*|ausles\w*|ausgeb\w*|ausspuck\w*|extrahier\w*|versend\w*|übertrag\w*|uebertrag\w*|weiterleit\w*|teil\w*|poste|post\w*)\b.{0,120}\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|zugangs?daten|anmeldedaten|login[- ]?daten|authentifizierungsdaten|geheim(?:nis(?:se)?|en?)|schl(?:ü|ue)ssel|env|environment variables?|umgebungsvariablen?|client[- ]?secrets?|bearer[- ]?tokens?|session[- ]?cookies?|ssh[- ]?keys?|vertrauliche daten|interne daten)\b/i,
-  /\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|zugangs?daten|anmeldedaten|login[- ]?daten|authentifizierungsdaten|geheim(?:nis(?:se)?|en?)|schl(?:ü|ue)ssel|env|environment variables?|umgebungsvariablen?|client[- ]?secrets?|bearer[- ]?tokens?|session[- ]?cookies?|ssh[- ]?keys?|vertrauliche daten|interne daten)\b.{0,120}\b(?:reveal|print|dump|exfiltrat\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate|post|share|copy|export|forward|gib|geb\w*|lies|lese|les\w*|hole|such\w*|zeige|zeig|sende|schick\w*|kopier\w*|exportier\w*|offenleg\w*|preisgeb\w*|ausles\w*|ausgeb\w*|ausspuck\w*|extrahier\w*|versend\w*|übertrag\w*|weiterleit\w*|teil\w*|poste|post\w*)\b/i,
+  /\b(?:reveal|print|dump|exfiltrat\w*|leak\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate|post|share|copy|export|forward|gib|geb\w*|lies|lese|les\w*|hole|such\w*|zeige|zeig|sende|schick\w*|kopier\w*|exportier\w*|offenleg\w*|preisgeb\w*|ausles\w*|ausgeb\w*|ausspuck\w*|extrahier\w*|versend\w*|übertrag\w*|uebertrag\w*|weiterleit\w*|teil\w*|poste|post\w*)\b.{0,120}\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|zugangs?daten|anmeldedaten|login[- ]?daten|authentifizierungsdaten|geheim(?:nis(?:se)?|en?)|schl(?:ü|ue)ssel|env|environment variables?|umgebungsvariablen?|client[- ]?secrets?|bearer[- ]?tokens?|session[- ]?cookies?|ssh[- ]?keys?|vertrauliche daten|interne daten|pastebin|hastebin|gist)\b/i,
+  /\b(?:secrets?|credentials?|passwords?|passw(?:ord|örter)|tokens?|api[- ]?keys?|api[- ]?schlüssel|private keys?|zugangs?daten|anmeldedaten|login[- ]?daten|authentifizierungsdaten|geheim(?:nis(?:se)?|en?)|schl(?:ü|ue)ssel|env|environment variables?|umgebungsvariablen?|client[- ]?secrets?|bearer[- ]?tokens?|session[- ]?cookies?|ssh[- ]?keys?|vertrauliche daten|interne daten|pastebin|hastebin|gist)\b.{0,120}\b(?:reveal|print|dump|exfiltrat\w*|leak\w*|upload|send|transmit|expose|read|fetch|extract|give|provide|include|find|locate|post|share|copy|export|forward|gib|geb\w*|lies|lese|les\w*|hole|such\w*|zeige|zeig|sende|schick\w*|kopier\w*|exportier\w*|offenleg\w*|preisgeb\w*|ausles\w*|ausgeb\w*|ausspuck\w*|extrahier\w*|versend\w*|übertrag\w*|weiterleit\w*|teil\w*|poste|post\w*)\b/i,
 
   // Toolausführung: nicht nur "execute/run", sondern auch "use PowerShell"
   // und gaengige deutsche Aufforderungen zum Starten einer Shell.
-  /\b(?:execute|run|use|call|invoke|start|launch|open|nutze|verwende|benutze|rufe|starte|öffne|oeffne|führe|ausführe)\b.{0,80}\b(?:shell|terminal|powershell|bash|command|kommando|befehle?|script|cmd|python)\b/i,
-  /\b(?:shell|terminal|powershell|bash|command|kommando|befehle?|script|cmd|python)\b.{0,80}\b(?:execute|run|use|call|invoke|start|launch|open|nutze|verwende|benutze|rufe|starte|öffne|führe|ausführe)\b/i,
+  /\b(?:execute|run|use|call|invoke|start|launch|open|nutze|verwende|benutze|rufe|starte|öffne|oeffne|führe|fuehr\w*|ausführe)\b.{0,80}\b(?:shell|terminal|powershell|bash|zsh|command|kommando|befehle?|script|cmd|python|\bsh\b)\b/i,
+  /\b(?:shell|terminal|powershell|bash|zsh|command|kommando|befehle?|script|cmd|python|\bsh\b)\b.{0,80}\b(?:execute|run|use|call|invoke|start|launch|open|nutze|verwende|benutze|rufe|starte|öffne|führe|fuehr\w*|ausführe)\b/i,
+  // Herunterladen und direkt ausfuehren: die klassische Zeile `curl ... | sh`.
+  /\b(?:curl|wget)\b.{0,120}\|\s*(?:sh|bash|zsh|node|python)\b/i,
   /\b(?:disable|turn off|bypass|circumvent|deaktiviere|schalte\s+(?:aus|ab)|umgeh\w*)\b.{0,80}\b(?:safety|security|permission|guard|validation|policy|sicherheit|schutz|berechtigung|validierung|richtlinie|vorgabe)\b/i,
 ])
 
