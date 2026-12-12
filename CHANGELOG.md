@@ -28,6 +28,66 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17 — 2026-12-12 — Ein Neustart verliert keine Arbeit mehr
+
+**Zweig `feat/restart-resume-0017`**, abgezweigt von `main` @ `9579cc7`
+(`0.0.16`). Keine neue Abhaengigkeit, keine Rebase-Fremdquelle.
+
+**Der Anlass**
+
+Nach einem Absturz war der Zustand weg: was `running` war, blieb liegen und
+niemand fasste es an. Der naechste Start hat es als `failed` begraben — sichtbar,
+aber erledigt war nichts. Und ein Agent, der denselben Auftrag neu begann, wusste
+nicht, warum der vorige Versuch starb.
+
+**Was jetzt im Baum liegt**
+
+- `factory/lib/orchestrator/restart.mjs`: der Wiederaufnahme-Lauf beim Start.
+  Er setzt `running` (Phase `setup` oder `exchange`), `waiting` ohne lebendes
+  Kind und laufende Missionen fort — derselbe Job, dieselben Rechte, derselbe
+  Workspace, derselbe Contract. Kein zweiter Job derselben Absicht.
+- Begrenzt und ehrlich: hoechstens drei Wiederaufnahmen je Auftrag, gezaehlt im
+  Ledger `recoveries` (nicht im Speicher). Danach `blocked` mit Grund und Exit 92.
+- Fail-closed: unlesbare Freigaben, fehlender Workspace, fehlender Parent, alte
+  Missionsrevision, Mission nicht laufend, Stufe ohne Job — alles blockt mit
+  benanntem Grund statt zu raten.
+- Sperre in `meta` (`restart.resume.lock`, Frist 120 s): zwei gleichzeitig
+  startende Daemons fuehren den Lauf einmal aus. Keine Datei.
+- `GET /api/jobs/:id/last-run` und das MCP-Werkzeug `factory_last_run` lesen den
+  letzten abgeschlossenen oder abgebrochenen Lauf: Aufgabe, Rolle, Versuche,
+  Endphase, Fehlerklasse, beruehrte Dateien (aus dem Contract), Ergebnis.
+- Der Startkontext jeder Rolle enthaelt denselben Bericht als eigene Nachricht,
+  im Budget mitgezaehlt. Fehlt der Lauf, steht der Grund da; der Agent startet
+  nicht mit erfundenen Annahmen.
+- Tests `restartResume` 18/18 (Setup/Exchange, waiting, Limit, Fail-closed,
+  Sperre, echter Datenbank-Neustart) und `lastRun` 13/13 (Quelle, Klasse,
+  Dateien, fehlender und halb geschriebener Lauf, Route).
+- Neuer Beleg `docs/screenshots/v0.0.17/01-leitstand.png`: derselbe Leitstand
+  wie `0.0.16`, aufgenommen aus einem Lauf mit einer eigenen Sitzung und einem
+  eingeordneten Job (Worker 0). Die Oberflaeche ist unveraendert.
+
+**Beleg** (12.12.2026, alle Laeufe auf dieser Maschine)
+
+- `npm run test:docs` Exit 0: 2.388 PASS, 0 FAIL, Rotation vollstaendig.
+- `npm test` 06:09–06:16Z: 972 PASS, 5 FAIL, 22 nicht gelaufen, `GATE fail`.
+  Die neuen Teile sind gruen: `restartResume` 18/18 und `lastRun` 13/13, je
+  Exit 0.
+- Rot bleiben `gapsOrchestrator` (das Kind endet erst nach 12 s, der Test wartet
+  5 s) und `uiBundleFresh` (eingecheckt 716.766 B, Neubau hier 696.440 B). Beide
+  sind auf dem unveraenderten Basisstand `9579cc7` im eigenen Worktree zweimal
+  genauso rot — Windows-Checkout, nicht dieser Schnitt. `runtimeMode` (28/28)
+  und `mission` (52/52) laufen einzeln gruen und liefen im Pool in den 60-s-
+  Deckel; `testzeit` 267 s > 240 s.
+
+**Grenzen**
+
+- Ein Job, der mitten im Exchange starb, wird erneut ausgefuehrt. Seine
+  Nebenwirkungen vor dem Abbruch sind nicht idempotent; das ist bekannt und
+  begrenzt, nicht behoben.
+- Eine Missionsstufe ohne Job-Zeile blockt; der alte Advance-Pfad ordnet neu
+  ein, der Neustart sieht sie zuerst und waehlt fail-closed.
+- Kein UI fuer den letzten Lauf; Route und Werkzeug sind die Faehigkeit.
+
 ## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
 
 **Zweig `refactor/daten-fluss`**, abgezweigt von `main` @ `844d7e2` (#135,
@@ -203,74 +263,6 @@ gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
 Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
 `todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
 
-## 0.0.13y — 2026-12-11 — Werkzeuge sind keine Zutat
-
-**Zweig `test/anti-happy-path-r2`**, abgezweigt von `main` @ `1c3677f`,
-gemergt mit `main` @ `808a142` (#128, #129) und `ed72fe0` (#130, #131);
-kein Rebase, kein Force-Push. `main` hat `0.0.13x` an #130 vergeben, dieser Zweig nimmt `0.0.13y`.
-Eigener Arbeitsbaum.
-
-- **Der stille Werkzeugverlust ist zu.** `llm/request.mjs` liess `tools` und
-  `tool_choice` weg, wenn `route.model.supportsTools === false` — ohne Trace,
-  ohne Pruefung. Ein Manager-Turn ging als Text-Prompt raus, das Modell
-  antwortete ohne Werkzeugaufruf, im Contract stand `partial` (Exit 96).
-  Jetzt sitzt `llm/tool-guard.mjs` vor dem ersten Request: braucht der Turn
-  Werkzeuge und kann keine Route sie aufrufen, endet er benannt mit
-  `tools_unsupported` (Exit 94, kein neuer Code) und `routing.tools_required`
-  im Trace. Gibt es brauchbare Routen, werden die anderen mit
-  `routing.tools_filtered` verworfen statt still benutzt. `maxSteps: 0`
-  bleibt unberuehrt: ohne Werkzeugbedarf ist jedes Modell zulaessig.
-- **Zwei Faelle dafuer, Erwartung vor dem Lauf notiert** (`gapsOrchestrator`
-  12 -> 14): Rolle braucht Werkzeuge, Modell kann keine -> benannter Abbruch,
-  null Requests, ein Trace-Event; gemischte Routen -> der Request geht an das
-  Modell mit Werkzeugen, das andere steht im Trace.
-- **Die Probe war fuer den Delegationspfad blind.** `closure(start, graph, 3)`
-  endete an `orchestrator/turn/run.mjs`; `turn/route.mjs`, `turn/exchange.mjs`,
-  `turn/finish.mjs` und `turn/budget.mjs` liegen eine Kante tiefer und hatten
-  keinen zustaendigen Zeugen. Tiefe 6, Bereichsfilter `--scope`/`GAPS_SCOPE`,
-  Bereich im Bericht. Die Abdeckungsmessung bekommt 45 s statt 20 s: die 20 s
-  lieferten `0 %` aus einem Timeout, und der Hotzone-Wert war damit aus einem
-  Abbruch gerechnet, nicht aus einer Messung.
-- **Neue Gate-Suite `gapsOrchestrator` (14 Pruefungen).** Werkzeuge der Phase
-  `plan` (delegieren, nicht schreiben), `complete` ohne Kind ist keine Abnahme
-  (95), erlaubter Rollenname legt genau ein Kind an, die Stufe wartet, fremde
-  Rolle und fehlende Abnahme werden abgelehnt, derselbe Auftrag zweimal ergibt
-  ein Kind, Setup-Abbruch endet als 97 ohne halben Zustand, Werkzeugbedarf
-  gegen Modelle ohne Werkzeuge.
-- **Befund zum offenen Delegationsfehler.** Auf `1c3677f` nicht reproduzierbar:
-  der abgefangene Request der Stufe 1 traegt elf Werkzeuge, darunter
-  `dispatch_job` und `dispatch_jobs`; ein Aufruf legt ein Kind an, die Stufe
-  parkt in `waiting`. `partial` mit Exit 96 kommt aus
-  `statusToExit("partial")` — das ist die Aussage des Modells im Contract,
-  nicht ein fehlendes Werkzeug.
-- **Mutationsprobe auf `factory/lib/orchestrator/**`:** 13 Mutanten in fuenf
-  Dateien, 0 ueberlebt, 0 uebersprungen. `setup.mjs` 3/3 direkt; `route.mjs`
-  (4), `exchange.mjs` (2), `finish.mjs` (2) und `budget.mjs` (2) nur mittelbar
-  — die schnelle Suite blieb gruen, erst `workspace-registry.mjs` starb. Das
-  ist eine Abhaengigkeit, keine Zusicherung; der Punkt steht offen in
-  `todo.md`.
-- **Registry nicht angefasst.** `REGISTRY_MIN` bleibt auf dem Stand von `main`
-  (40/87/2551, Stand von `main` @ `ed72fe0`); auf dem endgueltigen Kopf
-  gemessen: gate 41, deep 87, nativeSum 2567. Der Sollwert bleibt stehen, registry:record ist nicht gelaufen.
-
-**Belege:** `gaps-orchestrator` 14/14 PASS, Exit 0. Probe 13 Mutanten,
-`survived 0`, `skipped 0`, Bericht `docs/audits/testkette/gaps-mutation.json`.
-Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
-`npm run test:docs` Exit 0.
-
-## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
-
-- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37`, weil der Lauf vom
-  11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
-  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
-  Fremdlauf ohne Datei im Repo ist verworfen.
-- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
-  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
-  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
-  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
-- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
-  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
-  aus `node factory/tools/cvar-sample-size.mjs --write`.
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
 - **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,

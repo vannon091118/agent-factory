@@ -294,7 +294,7 @@ const ANKER = [
   [SRV_AGENTS, 21, "route === '/api/agents' && req.method === 'GET'"],
   [SRV_AGENTS, 26, "route === '/api/agents' && req.method === 'POST'"],
   // 460 statt 426: die Eskalations-Routen (GET/Schliessen) stehen davor.
-  [SRV_FLOW, 460, "route === '/api/patches'"],
+  [SRV_FLOW, 471, "route === '/api/patches'"],
   [SRV_SYSTEM, 65, "route === '/api/routing'"],
   [SRV_SYSTEM, 70, "route === '/api/model-scores'"],
   // +19 Zeilen: die Capability-Route uebersetzt typisierte Fehler (502/409/400)
@@ -329,8 +329,10 @@ const ANKER = [
   ['factory/lib/orchestrator/state.mjs', 8, 'contractSchema:'],
   ['factory/lib/orchestrator/state.mjs', 10, 'dynamicRoles:'],
   ['factory/lib/orchestrator/state.mjs', 11, 'roleModes:'],
-  ['factory/lib/orchestrator/init.mjs', 22, 'export async function init()'],
-  ['factory/lib/orchestrator/init.mjs', 68, 'function recoverCrashedRun()'],
+  ['factory/lib/orchestrator/init.mjs', 20, 'export async function init()'],
+  // Seit 0.0.17 liegt der Wiederaufnahme-Lauf im eigenen Modul; der alte
+  // `recoverCrashedRun` in `init.mjs` ist ersetzt, nicht umbenannt.
+  ['factory/lib/orchestrator/restart.mjs', 267, 'export async function resumeAfterRestart'],
   ['factory/lib/orchestrator/tick.mjs', 20, 'function heartbeat()'],
   ['factory/lib/orchestrator/lifecycle.mjs', 11, "export function status(sessionId = '')"],
   ['factory/lib/orchestrator/lifecycle.mjs', 15, 'export async function shutdown()'],

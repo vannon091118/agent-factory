@@ -29,22 +29,19 @@ const ledger = readFileSync(new URL('../lib/job-ledger.mjs', import.meta.url), '
 const metrics = readFileSync(new URL('../lib/metrics.mjs', import.meta.url), 'utf8')
 ok('exit.95_is_contract', JOB_EXIT.contractInvalid === 95 && /exit === 95/.test(ledger) && /Number\(job\?\.exit\) === 95/.test(metrics))
 
-// Die Crash-Recovery schreibt weiter 99, und der Pump benutzt die Klassifikation.
-// Der Anker prueft die echte Kette statt einer Zeilenform: der Sweep laeuft
-// durch den Guard (`transition(<id>, 'crash', { exit: 99, ... })`), und 99 ist
-// derselbe Code wie `JOB_EXIT.unexpected` — nur so sieht ein abgebrochener Lauf
-// nicht wie ein stiller Erfolg aus. Eine umformatierte Zuweisung darf den
-// Nachweis nicht mehr falsch-negativ machen.
-// Seit dem Schnitt vom 11.12.2026 liegt der Crash-Sweep in `orchestrator/init.mjs`,
-// die Fehlerklassifikation des Pumps in `orchestrator/pool.mjs`.
-const orchestrator = readFileSync(new URL('../lib/orchestrator/init.mjs', import.meta.url), 'utf8')
+// Die Wiederaufnahme nach einem Neustart: ein unterbrochener `runs`-Eintrag
+// wird `crash` (99 bleibt der Code fuer Unbehandeltes), ein unterbrochener Job
+// laeuft per Guard zurueck in die Queue und blockt nach dem Limit mit 92. Der
+// Pump klassifiziert weiter ueber `exitForError`; beide Anker lesen die echte
+// Kette in `orchestrator/restart.mjs`, nicht eine Zeilenform.
+const restart = readFileSync(new URL('../lib/orchestrator/restart.mjs', import.meta.url), 'utf8')
 const poolSource = readFileSync(new URL('../lib/orchestrator/pool.mjs', import.meta.url), 'utf8')
-const crashIndex = orchestrator.search(/transition\(row\.id, 'crash', \{/)
-const crashBlock = crashIndex === -1 ? '' : orchestrator.slice(crashIndex, crashIndex + 240)
 ok(
-  'exit.crash_recovery_99',
-  JOB_EXIT.unexpected === 99 && crashIndex !== -1 && /exit:\s*99\b/.test(crashBlock),
-  crashIndex === -1 ? 'kein transition(..., crash) im Crash-Sweep gefunden' : 'JOB_EXIT.unexpected=99 + transition(crash, exit:99)',
+  'exit.restart_resume_chain',
+  JOB_EXIT.unexpected === 99 && JOB_EXIT.blockedBeforeStart === 92 &&
+    /outcome = 'crash'/.test(restart) && /transition\(row\.id, 'requeue'/.test(restart) &&
+    /resume_limit_reached/.test(restart),
+  'Run crash + Job requeue + Limit 92',
 )
 ok('exit.pump_uses_classifier', /const exit = exitForError\(error\)/.test(poolSource))
 

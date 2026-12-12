@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `main` @ `9bfcdf6` (#133, gemergt), Arbeitszweig
-`fix/dispatch-stage-waits`, Version `0.0.14`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **12.12.2026**, Basis `main` @ `9579cc7` (#138, gemergt), Arbeitszweig
+`feat/restart-resume-0017`, Version `0.0.17`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -87,6 +87,20 @@ Waisen, aktive Sicht blind, Altjob ohne Marke sichtbar) und
 Session-Zeile hart).
 
 ## P1 — Produkt offen
+
+- [ ] **Wiederaufnahme mitten im Exchange ist nicht idempotent.** Ein Job, der
+  vor dem Abbruch schon Dateien geschrieben hat, wird erneut ausgeführt;
+  `restart-resume.mjs` begrenzt das (drei Versuche, dann `blocked`), verhindert
+  aber keine doppelte Nebenwirkung. Abnahme: ein Beleg, der einen
+  Exchange-Abbruch mit bereits geschriebener Datei fährt und zeigt, wie der
+  zweite Lauf sie erkennt oder sauber zurückrollt.
+- [ ] **Der letzte Lauf zeigt Dateien nur aus dem Contract.** Berührte Dateien
+  kommen aus `contract.evidence`; tatsächliche Tool-Schreibzugriffe ohne
+  Contract-Evidenz fehlen im Bericht. Abnahme: Quelle aus `tool.call`-Events
+  mit derselben Dedupe-Regel, plus eine Suite, die beide Quellen mischt.
+- [ ] **Kein UI-Pfad für den letzten Lauf.** `GET /api/jobs/:id/last-run` und
+  `factory_last_run` sind da; der Job-Drawer zeigt den Bericht noch nicht.
+  Abnahme: Panel-Zeile mit Versuchen, Klasse und Dateien, DOM-Shim-Test.
 
 - [ ] **Drei Chromium-Teile im Tiefenlauf rot.** Am 11.12.2026 meldet
   `npm run test:deep` `FAIL` für `responsive`, `poolUi` und `releaseApi`:

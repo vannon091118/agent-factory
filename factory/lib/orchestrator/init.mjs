@@ -4,15 +4,13 @@
 // erst danach angestossen.
 import path from 'node:path'
 import { config, ROOT, nowIso } from '../store.mjs'
-import { all, get, run, tx, DB_FILE, startRun, integrity } from '../db.mjs'
+import { all, DB_FILE, startRun, integrity } from '../db.mjs'
 import { trace } from '../trace.mjs'
-import { emitEvent } from '../events/emit.mjs'
 import { listRoles } from '../roles.mjs'
 import { ensureIdentity, syncCastIdentities } from '../identities.mjs'
 import { ensureAgent, ensureLegacyTeam, ensureGitQaTeam, LEGACY_TEAM } from '../agent-repo.mjs'
 import { loadContractCatalog } from '../domain/project-contract.mjs'
-import { transition } from '../domain/transitions.mjs'
-import { activeChildren, clearWait } from './prompt.mjs'
+import { resumeAfterRestart } from './restart.mjs'
 import { dispatchOutbox } from './heartbeat.mjs'
 import { recoverInterruptedReleases, resumeReleaseBackground } from '../release-service.mjs'
 import { state } from './state.mjs'
@@ -28,10 +26,10 @@ export async function init() {
   state.roleModes = Object.fromEntries(all('SELECT role, mode FROM role_modes').map((r) => [r.role, r.mode]))
   state.dynamicRoles = Object.fromEntries(all('SELECT role, prompt FROM role_extra').map((r) => [r.role, r.prompt]))
   await assertWorkerRoles()
-  // Was beim letzten Absturz lief, laeuft nicht mehr. Wartende Jobs bleiben wartend
-  // und werden vom Worker wieder aufgenommen — nur der halb gelaufene Job ist verloren.
-  tx(recoverCrashedRun)
-  await resumeWaitingManagers()
+  // Der Wiederaufnahme-Lauf liegt in `restart.mjs`: er liest die Zustaende aus
+  // SQLite, setzt sie begrenzt fort und blockt, was sich nicht sicher deuten
+  // laesst. Die Sperre sitzt in der Datenbank, nicht in einer Datei.
+  await resumeRestart()
   await dispatchOutbox()
   await installBootstrapAgents()
   await resumeReleases()
@@ -61,65 +59,13 @@ async function assertWorkerRoles() {
   if (unknownWorkerRoles.length) throw new Error(`config.workerRoles nennt unbekannte Rollen: ${unknownWorkerRoles.join(', ')}`)
 }
 
-// Der Lauf, der nie beendet wurde, ist beim naechsten Start kein laufender
-// mehr. Der Exit-Code 99 ist hier Absicht und bleibt: er ist derselbe wie bei
-// einem unbehandelten Fehler (`lib/job-exit.mjs`), damit "abgebrochen" nicht
-// als stiller Erfolg durchgeht.
-function recoverCrashedRun() {
-  run(`UPDATE runs SET ended_at = ?, outcome = 'crash' WHERE ended_at IS NULL`, nowIso())
-  // Auch der Crash-Sweep laeuft durch den Guard: kein zweiter Schreiber fuer
-  // jobs.state, und ein parallel geclaimter Job kann nicht ueberschrieben
-  // werden (CAS auf state + state_version).
-  const stale = { changes: 0 }
-  for (const row of all(`SELECT id FROM jobs_active WHERE state = 'running'`)) {
-    const crashed = transition(row.id, 'crash', {
-      exit: 99,
-      error: 'Daemon abgebrochen',
-      finished_at: nowIso(),
-    })
-    if (crashed.changed) stale.changes += 1
-  }
-  // Ein abgebrochener Lauf darf keine "working"-Zeile auf dem Board hinterlassen.
-  const staleStatuses = run(
-    `UPDATE agent_status SET state = 'idle', summary = ?, updated_at = ?
-     WHERE state = 'working'`,
-    'Daemon neu gestartet; vorheriger Lauf abgebrochen.',
-    nowIso(),
-  )
+// Der Lauf beginnt nach der Wiederaufnahme: ein neuer `runs`-Eintrag ist die
+// neue Sitzung, nicht die Fortsetzung der alten. Was nicht fortgesetzt werden
+// konnte, steht danach als `blocked` mit Grund in der Datenbank.
+async function resumeRestart() {
+  const restart = await resumeAfterRestart({ owner: `pid:${process.pid}` })
   state.runId = startRun(process.env.FACTORY_RUN_SOURCE || 'host')
-  // Systemereignisse ohne Entitaet: jeder Abbruch ist ein eigener Vorgang,
-  // deshalb expliziter Schluessel mit Zeitstempel statt Daten-Hash. Sonst
-  // wuerde die Outbox den zweiten Recovery-Lauf als Duplikat schlucken.
-  if (stale.changes) {
-    emitEvent('daemon.recover', { jobs: stale.changes }, {
-      dedupeKey: `evt:daemon.recover:${nowIso()}`,
-      correlationId: 'system',
-    })
-  }
-  if (staleStatuses.changes) {
-    emitEvent('daemon.recover_status', { statuses: staleStatuses.changes }, {
-      dedupeKey: `evt:daemon.recover_status:${nowIso()}`,
-      correlationId: 'system',
-    })
-  }
-}
-
-// Wartende Manager aus einem harten Abbruch wieder aufnehmen. Der Worker hat
-// sie nie terminal gemacht; laufen ihre Kinder nicht mehr, muessen sie erneut
-// in die Queue, sonst haengt die Delegationskette fuer immer.
-async function resumeWaitingManagers() {
-  for (const wait of all('SELECT * FROM job_waits')) {
-    const parent = get('SELECT id, state FROM jobs WHERE id = ?', wait.job_id)
-    if (!parent || parent.state !== 'waiting') {
-      clearWait(wait.job_id)
-      continue
-    }
-    if (!activeChildren(wait.job_id).length) {
-      // Recovery ueber die Outbox, kein zweiter direkter Weckpfad. Der
-      // Zeitstempel macht den Neustart zu einem eigenen Vorgang.
-      await trace('manager.wait', { jobId: wait.job_id, step: `restart:${nowIso()}` })
-    }
-  }
+  if (restart.locked) await trace('recovery.restart_locked', { owner: restart.owner })
 }
 
 async function installBootstrapAgents() {

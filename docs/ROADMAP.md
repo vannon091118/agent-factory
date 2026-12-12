@@ -122,6 +122,7 @@ Detail-Einträge stehen im [`CHANGELOG.md`](../CHANGELOG.md).
 | `0.0.10d` | Doku | Kapitel-Banner illustriert, Banner-Check prüft Format und Maße |
 | `0.0.10e` | Doku | Kapitel-Banner zeigen die Besetzung statt des Roboters |
 | `0.0.10f` | Aufraeumen | Toter Ton, Zustandstafeln und doppelte Review-Belege entfernt (9,57 MB) |
+| `0.0.17` | Neustart ohne Verlust | `factory/lib/orchestrator/restart.mjs` setzt `running` (Setup/Exchange), `waiting` ohne Kind und laufende Missionen fort: derselbe Job mit gleichen Rechten, Workspace und Contract, hoechstens drei Versuche im Ledger `recoveries`, danach `blocked` mit Grund; fail-closed fuer unlesbare Zustaende; Sperre `restart.resume.lock` in `meta`. `GET /api/jobs/:id/last-run`, MCP `factory_last_run` und der Startkontext lesen denselben Bericht des vorigen Laufs |
 | `0.0.10g` | Aufraeumen | Review-Belege als Paletten-PNG, getrackter Baum unter 25 MB |
 | `0.0.10h` | Doku | Architektur-Anker fuer `verifyBundle` nach der Patcher-Haertung |
 | `0.0.10i` | Gate | Beweiskette gegen Baseline, Registry entdoppelt, Floor 1906/87 |

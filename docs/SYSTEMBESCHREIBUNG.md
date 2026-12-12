@@ -120,6 +120,24 @@ oder ein Agenten-Schalter bleibt eine bewusste Einzelentscheidung. Das Release
 ist davon getrennt: `release.mode` bleibt standardmäßig `manual`, die Stufe
 pusht nichts.
 
+### 7. Ein Neustart setzt fort, statt zu begraben
+
+Beim Start liest die Runtime die Zustaende aus SQLite, nicht aus dem Log. Was
+`running` war, ohne lebenden Prozess, wird als derselbe Job wieder eingeordnet:
+gleiche Rolle, gleiche Freigaben, gleicher Workspace, gleicher Contract. Ein
+wartender Manager ohne lebendes Kind kommt ebenfalls zurueck in die Queue; ein
+wartender Manager mit laufenden Kindern bleibt wartend. Eine laufende Mission
+wird nur fortgesetzt, wenn ihre Stufe einen deutbaren Job hat.
+
+Drei Regeln halten den Lauf im Zaun. Erstens das Limit: hoechstens drei
+Wiederaufnahmen je Auftrag, gezaehlt in `recoveries`; danach `blocked` mit Grund
+und Exit 92. Zweitens fail-closed: unlesbare Freigaben, ein fehlender Workspace,
+ein fehlender Parent, eine alte Missionsrevision oder eine Stufe ohne Job-Zeile
+werden blockiert, nicht geraten. Drittens die Sperre: `restart.resume.lock` in
+`meta` mit Frist; zwei gleichzeitig startende Daemons fuehren den Lauf nur
+einmal aus. Jede Wiederaufnahme steht als Zeile in `recoveries`
+(`kind = restart_resume`), nicht nur im Trace.
+
 ## Model Router und Provider
 
 FACTORY verwaltet mehrere Provider parallel. Jeder Provider besitzt seinen
@@ -465,6 +483,10 @@ API: `GET /api/identities`, `GET /api/identities/:role/pool`,
   Routing und Provider-Einstellungen.
 - **HTTP API:** Jobs und Sessions steuern sowie Status, Events, Missionen,
   Freigaben und Ergebnisse abfragen.
+- **Letzter Lauf:** `GET /api/jobs/:jobId/last-run` und das MCP-Werkzeug
+  `factory_last_run` liefern Aufgabe, Rolle, Versuche, Endphase, Fehlerklasse,
+  beruehrte Dateien und Ergebnis des vorigen Laufs. Derselbe Bericht steht beim
+  Start im Kontext der Rolle; fehlt er, nennt der Bericht den Grund.
 - **MCP/stdio:** FACTORY an MCP-kompatible Clients anbinden.
 - **Optionale IDE-Hooks:** Freebuff-/Claude-artige Tool-Aufrufe auf dieselben
   Guard-Regeln abbilden.

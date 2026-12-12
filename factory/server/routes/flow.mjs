@@ -8,6 +8,7 @@ import {
   enqueue, enqueueBatch, job, releaseJob, messageJob, cancelJob,
 } from '../../lib/orchestrator.mjs'
 import { trace } from '../../lib/trace.mjs'
+import { lastRunForJob } from '../../lib/last-run.mjs'
 import {
   ARCHIVE_RETENTION_DAYS, archiveSession, assertSessionActive, closeSession, deleteSession, getSession,
   listSessionMessages, restoreSession, sessionDigest,
@@ -250,6 +251,16 @@ export async function flowRoutes({ req, res, url, route }) {
     }
     const created = await enqueue(body)
     json(res, 202, created)
+    return true
+  }
+
+  // Der letzte Lauf zu einem Auftrag. Steht vor dem generischen Job-Anker,
+  // sonst liest der den Pfad als Job-ID und antwortet mit 404.
+  const lastRun = route.match(/^\/api\/jobs\/([^/]+)\/last-run$/)
+  if (lastRun && req.method === 'GET') {
+    const id = decodeURIComponent(lastRun[1])
+    if (!job(id)) throw Object.assign(new Error('Job unbekannt'), { code: 'not_found', feld: 'jobId' })
+    json(res, 200, lastRunForJob(id))
     return true
   }
 

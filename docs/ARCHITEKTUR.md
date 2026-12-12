@@ -1,13 +1,13 @@
 # Architektur — Ist-Zustand
 
-Stand: `main` @ `844d7e2` (`0.0.16`), geprüft am 12.12.2026. Dieses Dokument
+Stand: `main` @ `9579cc7` (`0.0.17`), geprüft am 12.12.2026. Dieses Dokument
 beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
 trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 
-Zählbasis: 243 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 245 Module unter `factory/lib/**` (DFS über alle relativen
 
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
@@ -22,7 +22,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 | Datei | Zeilen | Rolle |
 |---|---|---|
 | `factory/server.mjs` | 217 | Bootstrap, Auth-Gate (Host + Token + Origin), Dispatch — Routen in `factory/server/routes/*.mjs` |
-| `factory/mcp.mjs` | 415 | MCP-Werkzeuge über stdio |
+| `factory/mcp.mjs` | 426 | MCP-Werkzeuge über stdio |
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
@@ -135,7 +135,7 @@ und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
 
-`import './…'`, `export … from './…'`): **0 Zyklen** über 243 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 245 Knoten.
 
 
 Nach oben geht es ausschließlich zur Laufzeit: **34 dynamische
@@ -478,7 +478,8 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 
 | `factory/lib/orchestrator.mjs` | 40 | Fassade: Hooks setzen, 34 Namen halten |
 | `factory/lib/orchestrator/state.mjs` | 19 | geteilter Zustand (`state`, `work`) |
-| `factory/lib/orchestrator/init.mjs` | 158 | Start: Integritaet, Katalog, Rollen, Crash-Sweep, Wiederaufnahme |
+| `factory/lib/orchestrator/init.mjs` | 104 | Start: Integritaet, Katalog, Rollen, Aufruf der Wiederaufnahme |
+| `factory/lib/orchestrator/restart.mjs` | 299 | Wiederaufnahme nach Neustart: Sperre, Plan, Ledger, Fail-closed |
 | `factory/lib/orchestrator/tick.mjs` | 71 | Heartbeat: Keepalive, Missions-/Release-Advance, Reconciler |
 | `factory/lib/orchestrator/lifecycle.mjs` | 28 | `status()`-Wrapper und `shutdown()` |
 | `factory/lib/orchestrator/pool.mjs` | 206 | Worker-Pool: Kapazitaet, Claim, Recovery nach Fehler |
@@ -509,7 +510,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/turn/setup.mjs` | 179 | Workspace, Vertrag, Rolle, Agent, Start-Traces |
 | `factory/lib/orchestrator/turn/route.mjs` | 150 | Routenwahl, Route-Kette, harter Kontextdeckel |
 | `factory/lib/orchestrator/turn/context.mjs` | 156 | Systemprompt (P0/P1/P2), Session-Digest, Skill-Injekt |
-| `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
+| `factory/lib/orchestrator/turn/budget.mjs` | 204 | Inbox, Handoff, Resume, letzter Lauf, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
 | `factory/lib/orchestrator/turn/exchange.mjs` | 245 | Modellschleife, Contract-Pruefung, Contract-Advance |
 | `factory/lib/orchestrator/turn/finish.mjs` | 205 | Manager-Entscheid, terminaler Zustand |
