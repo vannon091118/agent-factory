@@ -36,8 +36,11 @@ export const AREAS = Object.freeze({
     suites: ['weights', 'fallback', 'keyless', 'cooldown', 'ledger', 'routingMetrics', 'rpmWindow', 'rpmWave', 'exhausted', 'routeProvenance', 'llmAuth', 'models', 'llmBudget', 'catalogDrift', 'agnesFlash', 'smartRouterMetrics', 'reasoning', 'routingPolicy', 'routingMatrix', 'routingDb', 'routingLive', 'capabilities', 'statusTable', 'keystoreCorrupt'],
   },
   ui: {
-    prefixes: ['factory/web/', 'factory/ui/', 'factory/ui-dist/', 'vite.config.js'],
-    suites: ['graph', 'uiModules', 'l4Selectors', 'projection', 'performance', 'uiBundleFresh', 'browserPin', 'poolUi', 'responsive', 'stageDialog', 'portraits', 'uiScheduler'],
+    // `factory/shared/` steht hier, weil die Ereignis-Sprache den sichtbaren
+    // Satz der Oberflaeche liefert; ein Fehler dort ist ein UI-Fehler. Der
+    // Daemon liefert die Datei unter /ui/ aus, also ist sie UI-Flaeche.
+    prefixes: ['factory/web/', 'factory/ui/', 'factory/ui-dist/', 'factory/shared/', 'vite.config.js'],
+    suites: ['graph', 'uiModules', 'l4Selectors', 'projection', 'performance', 'uiBundleFresh', 'browserPin', 'poolUi', 'responsive', 'stageDialog', 'portraits', 'uiScheduler', 'ereignisSprache'],
   },
   mission: {
     prefixes: ['factory/lib/contract', 'factory/lib/domain/contract.mjs', 'factory/lib/review-independence.mjs', 'factory/contracts/'],

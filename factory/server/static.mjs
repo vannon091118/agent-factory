@@ -7,7 +7,7 @@
 // derselben Oberflaeche mit anderem Verhalten.
 import { readFile } from 'node:fs/promises'
 import {
-  UI_L4, RELEASE_DOMAIN_JS, WEIGHTING_JS, SHARED_DOMAIN_JS,
+  UI_L4, RELEASE_DOMAIN_JS, WEIGHTING_JS, SHARED_DOMAIN_JS, SHARED_EREIGNIS_SPRACHE_JS,
 } from './shared.mjs'
 
 export async function serveStatic({ req, res, route }) {
@@ -28,6 +28,15 @@ export async function serveStatic({ req, res, route }) {
   if (route === '/ui/domain.js') {
     res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
     res.end(await readFile(SHARED_DOMAIN_JS, 'utf8'))
+    return true
+  }
+
+  // Die Ereignis-Sprache steht in einer eigenen Datei, weil `domain.mjs` sie
+  // relativ importiert. Der Browser fragt sie deshalb unter demselben Pfad an;
+  // fehlt die Route, bricht der Boot mit 404 ab, bevor die Shell rendert.
+  if (route === '/ui/ereignis-sprache.mjs') {
+    res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8', 'Cache-Control': 'no-store' })
+    res.end(await readFile(SHARED_EREIGNIS_SPRACHE_JS, 'utf8'))
     return true
   }
 

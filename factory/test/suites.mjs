@@ -33,7 +33,10 @@ export const EXPECTED = {
   releaseApi: 12,
   // 11 statt 9: derselbe Zielbeweis plus Aufraeum-Nachweis; die 8
   // Layoutpruefungen bleiben unveraendert.
-  responsive: 11,
+  // 13 statt 11: je Breite ein Nachweis, dass der Daemon wirklich rendert
+  // (Zeichen, Knoepfe, Bilder, pageerror). Ein Statuscode 200 mit leerer
+  // Huelle war gruen, weil nichts gezaehlt wurde.
+  responsive: 13,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
@@ -453,7 +456,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 47 -> 48, nativeSum 2615 -> 2619 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2619 -> 2628 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 48 -> 49, nativeSum 2628 -> 2643 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 49, deep: 88, nativeSum: 2643 }
+// 12.12.2026, registry:record: gate 49 -> 51, nativeSum 2643 -> 2676 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 51, deep: 88, nativeSum: 2676 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 

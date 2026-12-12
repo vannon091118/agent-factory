@@ -286,7 +286,7 @@ const ANKER = [
   // Seit dem 09.12. eine Regel statt einer Leseliste: jede /api/*-Route
   // verlangt den Token, frei sind nur Health und der OAuth-Callback.
   [SERVER, 66, 'requireToken'],
-  [SRV_STATIC, 52, '/^([a-z0-9-]+)\\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/'],
+  [SRV_STATIC, 61, '/^([a-z0-9-]+)\\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/'],
   [SRV_SYSTEM, 27, "route === '/api/health'"],
   [SRV_SYSTEM, 38, "route === '/api/runs'"],
   [SRV_SYSTEM, 43, "route === '/api/status'"],
