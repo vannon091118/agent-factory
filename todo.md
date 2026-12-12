@@ -1,19 +1,16 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `origin/main` @ `bcff274` (#154, gemergt), `0.0.17e`,
-Zweig `fix/ui-klick-ehrlich`.
+Stand: **12.12.2026**, Basis `origin/main` @ `7f11947` (#153, gemergt), `0.0.17e`,
+Zweig `fix/gate-frischer-baum`.
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
 --reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen
 stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 50 Punkte, 43
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 58 Punkte, 51
 `beauftragt`, 7 `Eigentümer`, 48 mit Datum, zwei mit `Datum unbelegt` und
-Quelle; `P0` 0, `P1` 13, `P2` 37. Gezählt werden nur die Checkbox-Zeilen
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 57 Punkte, 50
-`beauftragt`, 7 `Eigentümer`, 55 mit Datum, zwei mit `Datum unbelegt` und
-Quelle; `P0` 0, `P1` 15, `P2` 42. Gezählt werden nur die Checkbox-Zeilen
+Quelle; `P0` 0, `P1` 15, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -21,7 +18,7 @@ Zahlen nach und macht eine Abweichung rot.
 Sicherheitslücke ist offen. Die Release-Regel „keine offenen P0" meint genau
 diese Zeilen. `P1` ist die nächste Arbeit: ein Nachweis, der heute fehlt, oder
 eine Grenze, die nicht greift. `P2` ist bekannt und wartet. Kein Punkt ist P0,
-solange niemand einen Ausfall oder ein offenes Loch benennen kann — alle 49 auf
+solange niemand einen Ausfall oder ein offenes Loch benennen kann — alle 58 auf
 P0 zu setzen wäre eine Zahl ohne Aussage. Ein P0, der dazukommt, steht mit
 Grund und Datum hier und macht den Release-Kandidaten rot.
 
