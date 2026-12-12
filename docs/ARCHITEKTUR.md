@@ -7,7 +7,7 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 
-Zählbasis: 227 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 243 Module unter `factory/lib/**` (DFS über alle relativen
 
 Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
@@ -123,7 +123,7 @@ Domäne          lib/{router,model-router,tools,job-queue,job-ledger,routing-pol
                     env,config-view,keycheck,metrics,hooks,dispatch,loop,records,roles,
                     inbox,escalations} · lib/domain/{transitions,inbox,escalation}
                  │
-Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · lib/store.mjs · lib/trace.mjs · lib/events/{emit,dispatcher,handlers}.mjs
+Persistenz      lib/db.mjs ─ db/{connection,schema,migrate}.mjs · db/migrations/* · lib/store.mjs · lib/trace.mjs · lib/events/{emit,dispatcher,handlers}.mjs
 ```
 
 Statische Kanten laufen nach unten — mit einer bewussten Ausnahme: der
@@ -135,7 +135,7 @@ und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
 
-`import './…'`, `export … from './…'`): **0 Zyklen** über 227 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 243 Knoten.
 
 
 Nach oben geht es ausschließlich zur Laufzeit: **34 dynamische
@@ -192,6 +192,36 @@ ist zeilengleich aus der alten Datei gezogen.
 | `factory/lib/db/ddl/github.mjs` | 64 | GitHub-Verbindung, Repos, Integration-Runs, Branches |
 | `factory/lib/db/ddl/guild.mjs` | 250 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
 
+### Wo die Persistenz liegt (Schnitt vom 12.12.2026)
+
+`lib/session-repo.mjs`, `lib/progression.mjs` und `lib/db/migrate.mjs` sind
+Fassaden: gleiche Exportnamen wie vorher (21, 8 und 1), Koerper nach
+Verantwortung in `lib/session/*`, `lib/progression/*` und `lib/db/migrations/*`.
+Kein Block wurde umsortiert; die Migrationsschritte laufen in der bisherigen
+Reihenfolge, `jobs_active` entsteht weiter nach den Job-Spalten.
+
+| Modul | Zeilen | Inhalt |
+|---|---|---|
+| `factory/lib/session-repo.mjs` | 39 | Fassade: 21 Exporte, keine Koerper |
+| `factory/lib/session/model.mjs` | 78 | Grenzen, Fristrechnung, `sessionFromRow`, Audit-Helfer |
+| `factory/lib/session/lifecycle.mjs` | 250 | Anlegen, Lesen, Guard, Archiv, Restore, Delete, Purge |
+| `factory/lib/session/notes.mjs` | 117 | Notiz schreiben, per `noteScore` verdraengen, nachlesen |
+| `factory/lib/session/digest.mjs` | 164 | Digest mit Drop-Marker, Trace-Payload, Rebudgetierung |
+| `factory/lib/session/messages.mjs` | 37 | Direktkanal: Nachricht anhaengen und lesen |
+| `factory/lib/progression.mjs` | 16 | Fassade: 8 Exporte, keine Koerper |
+| `factory/lib/progression/rules.mjs` | 89 | `XP_RULES`, Levelschwellen, Meilensteine, Kalibrierung |
+| `factory/lib/progression/ledger.mjs` | 257 | `syncProgression` und Levelaufstiege (einziger Ledger-Schreiber) |
+| `factory/lib/progression/snapshot.mjs` | 176 | Sicht je Rolle und Agent, `agentProgression` |
+| `factory/lib/db/migrate.mjs` | 43 | Fassade: `hasColumn`/`ensureColumn` plus Schrittfolge, Schema-Anker |
+| `factory/lib/db/migrations/jobs-and-sessions.mjs` | 65 | Rechte-Tabelle, Job-Spalten, Sicht `jobs_active`, Session-Spalten |
+| `factory/lib/db/migrations/github-and-grants.mjs` | 59 | GitHub-Integrationstabellen, Grant-Schluessel, Skill-Spalten |
+| `factory/lib/db/migrations/missions-and-inbox.mjs` | 26 | Missions-Scope, Revision, Planfelder, Inbox-Klassifikation |
+| `factory/lib/db/migrations/guild-tables.mjs` | 102 | Gilden-, Relations- und Identitaetstabellen |
+| `factory/lib/db/migrations/columns-and-backfill.mjs` | 52 | Nachtragsspalten, Indizes, Archiv-Backfill |
+| `factory/lib/db/migrations/agents-and-models.mjs` | 60 | Releases, Agenten, Modellwerte, Pool-Startauswahl |
+| `factory/lib/db/migrations/control-plane.mjs` | 29 | Control-Plane-Spalten und Outbox-Indizes |
+| `factory/lib/db/migrations/telemetry-rebuild.mjs` | 57 | Rebuild von `agent_work_telemetry` ohne `NOT NULL` auf `job_id` |
+
 ### Wo die Relation liegt (Schnitt vom 10.12.2026)
 
 `lib/relation.mjs` behält die Lese-Fassade (`relationComboForAgent`,
@@ -220,7 +250,7 @@ unten (base → focus → evidence → turn).
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert, über `input.unclassified` sichtbar und in `messageJob` (`orchestrator/api/jobs.mjs`) als Eskalation mit Owner und nächster Aktion angelegt, ein Fall je Nachricht (`cause` = `input_unclassified:<inboxId>`); Suite `inbox` 14/14 |
 | Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | `escalate` ist der einzige Schreiber: ein offener Fall pro Mission oder Job und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion. Lesen per `GET /api/escalations`, schließen per `POST /api/escalations/:id/resolve` (CAS auf `open`, doppeltes Schließen idempotent, fremde Origin abgewiesen); belegt in Suite `mission` 52/52, Control-Plane-E2E 14/14 und `escalation-close` mit 9 Pruefungen |
-| Migration/Backfill | `lib/db/migrate.mjs` | 436 Zeilen, `hasColumn`/`ensureColumn`, Tabellen-Rebuild für `agent_work_telemetry.job_id`, Sicht `jobs_active` (aktive Jobs ohne `archived_at`) |
+| Migration/Backfill | `lib/db/migrate.mjs` | 43 Zeilen Fassade; die additiven Schritte liegen in `lib/db/migrations/*` in unveraenderter Reihenfolge (`hasColumn`/`ensureColumn`, Tabellen-Rebuild für `agent_work_telemetry.job_id`, Sicht `jobs_active` als erster Schritt) |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 76 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
@@ -233,7 +263,7 @@ unten (base → focus → evidence → turn).
 | Tool-Schemata | `lib/tools/defs.mjs` | `TOOL_DEFS`, `toolDefsFor` |
 | Tool-Ausführung + Pfad-Guards | `lib/tools.mjs` + `lib/paths.mjs` | `execTool`, `assertWritableReal`; `WRITE_PROTECTED_PATHS` sperrt den Werkzeug-/Freigabekern, die Missionslogik (`lib/mission.mjs`, `lib/mission/`, inklusive Plan, Gate und Abbruch) und die Gewichtung (`lib/weighting.mjs`) gegen Agenten-Schreibzugriff — wer die Grenze umschreibt, hebt die Grenze auf |
 | Werkzeugfreigaben (Factory_tool) | `lib/factory-tool.mjs` | `requestPermission`/`decidePermission`, dauerhafte Grants an Session + Workspace + `commandKey`, Contract-Anträge mit Nutzerentscheidung; Terminal nur nach Freigabe, Publish bleibt im Release-Service |
-| Session-Lebenszyklus | `lib/session-repo.mjs` | `archiveSession`/`restoreSession`/`deleteSession` mit `archived_at` und `purge_after` (`expiresAt`) für 30 Tage, Reparatur alter `closed`-Zeilen, `session_messages` für den Direktkanal, `purgeExpiredSessions` beim Start, im Heartbeat und im stündlichen Daemon-Sweep, auch bei hängendem Legacy-Job; ein `deleteSession` archiviert die Job-Zeilen (`jobs.archived_at`), die Sicht `jobs_active` ist die einzige aktive Lesemenge, Punktabfragen nach id sehen die Historie; Workspace-Dateien bleiben unberührt |
+| Session-Lebenszyklus | `lib/session-repo.mjs` (Fassade, Koerper in `lib/session/*`) | `archiveSession`/`restoreSession`/`deleteSession` mit `archived_at` und `purge_after` (`expiresAt`) für 30 Tage, Reparatur alter `closed`-Zeilen, `session_messages` für den Direktkanal, `purgeExpiredSessions` beim Start, im Heartbeat und im stündlichen Daemon-Sweep, auch bei hängendem Legacy-Job; ein `deleteSession` archiviert die Job-Zeilen (`jobs.archived_at`), die Sicht `jobs_active` ist die einzige aktive Lesemenge, Punktabfragen nach id sehen die Historie; Workspace-Dateien bleiben unberührt |
 | Workspace-Registry | `lib/workspaces.mjs` | Env-Einträge plus persistierte UI-Registry in `meta`; `registerWorkspace` validiert absoluten Pfad, `realpath`, Verzeichnis, Wurzel, geschützten Pfad und Schreibfreigabe und lehnt doppelte reale Roots ab; `browseWorkspaceDirectories` liest asynchron; `removeWorkspace` entfernt nur Registry-Einträge; die Listen-API liefert keinen Root |
 | Reasoning-Stufe | `lib/reasoning.mjs` | LEDGER aus terminalen Ergebnissen, adaptive Auswahl erst ab drei Stichproben je Stufe, Overthinking-Strafe bei gleicher Qualität und mehr Tokens; `reasoning_effort` nur bei Modellen mit Thinking-Capability |
 | Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY` (4 Manager, 35 erreichbare Rollen), `EXTERNAL_ROLES` (4 Rollen mit Grund), `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
@@ -258,7 +288,7 @@ unten (base → focus → evidence → turn).
 | Skill-Telemetrie | `lib/skill-telemetry.mjs` | bewertet terminale Jobs, aggregiert Skill-Qualität und verfolgt bewährte Kombinationen; ändert weder XP-Ledger noch Skill-Bestand |
 | Gilde (adaptiv) | `factory/lib/guild.mjs` | 30 Sitze als Startgröße (hart gedeckelt bei 100), bis zu 12 Personen je Room, Persona-Bindung je Job (`jobs.guild_identity_id`); Rangfolge aus XP, Router-Score, Verläßlichkeit, gemessener Kompetenz, Kosten je Job und bestätigten Fremdbefunden |
 | Relation Combo | `lib/relation.mjs` + `lib/relation/*` | belegte Agent-zu-Agent-Erfahrung (`relation_evidence`), Maker/Ticker/Marker, Fokus-Schwelle und Eskalation 0–3; persistenter Kontext je Persona; Rivalität je Rolle aus gepaarten Telemetrieläufen, Bias-Puffer je Rolle/Frage mit Decay, im Battle-Input gelesen; ersetzt keine Skill-Slots und kein XP-Ledger |
-| Progression (XP) | `lib/progression.mjs` | `progression_ledger` ist append-only, `source_key` macht den Replay-Sync idempotent. Zwei Zahlen mit zwei Rechenwegen: `swarm.totalXp` summiert **alle** Ledger-Zeilen (`:400`), `xp` je Agent summiert nur dessen Zeilen plus die rollenweiten Buchungen ohne `agent_id` (`:382–386`). Mehrere Agenten einer Rolle zählen die gemeinsamen Rollenbuchungen je Spalte mit, die Agentensumme ist also **keine** Partition von `swarm.totalXp`; maßgeblich ist die Ledger-Summe. `test:progression` prüft die API gegen die SQL-Summe des Ledgers |
+| Progression (XP) | `lib/progression.mjs` | `progression_ledger` ist append-only, `source_key` macht den Replay-Sync idempotent. Zwei Zahlen mit zwei Rechenwegen: `swarm.totalXp` summiert **alle** Ledger-Zeilen (`lib/progression/snapshot.mjs:121`), `xp` je Agent summiert nur dessen Zeilen plus die rollenweiten Buchungen ohne `agent_id` (`lib/progression/snapshot.mjs:107–108`). Mehrere Agenten einer Rolle zählen die gemeinsamen Rollenbuchungen je Spalte mit, die Agentensumme ist also **keine** Partition von `swarm.totalXp`; maßgeblich ist die Ledger-Summe. `test:progression` prüft die API gegen die SQL-Summe des Ledgers |
 | Persona (P9) | `lib/identities.mjs` + `lib/db/schema.mjs` | `CAST_PERSONAS` führt genau eine Figur (Shinon, Rolle `orchestrator`) und spiegelt sie idempotent in `personas`; `persona_work_permits` trägt Erlaubnis je `(persona, role)` mit Pflicht-Freigeber, Widerruf und Ablauf. Der Seed vergibt **keine** Arbeit. `canPersonaWork`/`assertPersonaCanWork` sind der vorgesehene Prüfpfad — heute ruft ihn keine Zuweisung, ein Job ohne Erlaubnis ist deshalb nicht abweisbar; Suite `identities` 36/36 prüft Seed, fehlende Erlaubnis, falsche Rolle, Widerruf, Ablauf und Agentenbindung |
 | Modell-Politik (Agnes) | `lib/model-policy.mjs` | `AGNES_FLASH_RE` ist die einzige Regel (`agnes-<version>-flash`); durchgesetzt in `model-catalog.mjs` (Katalog, `/models`, Altzeilen), `providers.mjs` (Provider-Load, `/models`-Normalisierung, Default), `model-router.mjs` (`chooseRoute`, `poolView`), `provider-settings.mjs` und `mission/battle.mjs` (`planBattlePins`, `makePin`, `validatePins`); Suite `agnesFlash` 14/14. Der Provider-Key selbst liefert live HTTP 401 — Lücke beim Schlüssel, nicht im Code |
 | UI-Zustand | `factory/ui/store.js` | Ein Store, eine Wahrheit; die Projektion (`l4-projection.js`) normalisiert die API-Antworten und leitet daraus im Sekundentakt die Ereignis-Diffs ab. Die Shell `factory/web/App.jsx` kennt keine Panels, nur Registry-Bereiche (`factory/web/ui/registry.js`, `panels.jsx`); die Bühne (`factory/web/ui/stage/`) zeichnet PNG-Raum, Requisiten und Figuren |
