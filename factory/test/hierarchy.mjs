@@ -327,6 +327,18 @@ try {
 } catch (error) {
   failed += 1
   console.error(`FAIL  hierarchy.lauf — ${error.stack || error.message}`)
+  // Eine Mission nennt ihre Rollen je Stufe. Der Dispatch-Guard liest diese
+  // Liste; sonst zieht der Planungsmanager Arbeit nach, die es noch nicht gibt.
+  const { stageRoleProblem } = await import('../lib/dispatch.mjs')
+  ok('hierarchy.stage_role_plan_blocks_editor',
+    /arbeitet nicht in Stufe plan/.test(String(stageRoleProblem('plan', 'editor'))),
+    String(stageRoleProblem('plan', 'editor')))
+  ok('hierarchy.stage_role_plan_allows_thinker', stageRoleProblem('plan', 'thinker') === null)
+  ok('hierarchy.stage_role_manager_without_worker_blocked',
+    /arbeitet nicht in Stufe plan/.test(String(stageRoleProblem('plan', 'department-manager'))),
+    'Manager ohne erreichbare Arbeitsrolle ist in der Planung nutzlos')
+  ok('hierarchy.stage_role_manager_with_worker_allowed', stageRoleProblem('implement', 'department-manager') === null)
+  ok('hierarchy.stage_role_only_inside_mission', stageRoleProblem('', 'editor') === null)
 } finally {
   // shutdown() schliesst die DB nur auf dem Erfolgspfad. Bricht der Lauf
   // vorher ab (etwa in der Sandbox-Kopie), haelt Windows die Datei gesperrt,

@@ -26,7 +26,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
-nur flache Dateinamen — `factory/server/static.mjs:61`:
+nur flache Dateinamen — `factory/server/static.mjs:87`:
 `/^([a-z0-9-]+)\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/`. **Deshalb liegen alle
 UI-Module flach in `factory/ui/`** (`store.js`, `l4-scene.js`, `cast.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
@@ -512,7 +512,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
 | `factory/lib/orchestrator/turn/exchange.mjs` | 245 | Modellschleife, Contract-Pruefung, Contract-Advance |
-| `factory/lib/orchestrator/turn/finish.mjs` | 205 | Manager-Entscheid, terminaler Zustand |
+| `factory/lib/orchestrator/turn/finish.mjs` | 223 | Manager-Entscheid, terminaler Zustand |
 | `factory/lib/orchestrator/turn/settle.mjs` | 149 | Score, Folgejob, Progression, Session-Bericht |
 | `factory/lib/orchestrator/turn/outjob.mjs` | 121 | Skill-Outjob-Turn |
 | `factory/lib/orchestrator/turn/meeting.mjs` | 143 | Team-Meeting/Battle als Job |
@@ -616,7 +616,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    enthalten und dürfen nicht als „mehr nicht geprüft" gelesen werden.
    `skills` bleibt Tiefenlauf, weil dort der
    Live-Outjob-Pfad mit echtem Modellaufruf bewusst nicht geprüft wird.
-5. **Flache UI-Dateinamen.** `factory/server/static.mjs:61`; jede neue UI-Datei muss dem
+5. **Flache UI-Dateinamen.** `factory/server/static.mjs:87`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
 6. **429-/P2-Doktrin.** `router.mjs:29/38/77/99/153/230` und `routing/window.mjs:19/41/56/65`:
    Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,

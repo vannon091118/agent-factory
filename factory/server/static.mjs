@@ -6,13 +6,39 @@
 // als Lesezeichen hat, landet per Redirect auf der Buehne statt auf einer Kopie
 // derselben Oberflaeche mit anderem Verhalten.
 import { readFile } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
 import {
   UI_L4, RELEASE_DOMAIN_JS, WEIGHTING_JS, SHARED_DOMAIN_JS, SHARED_EREIGNIS_SPRACHE_JS,
 } from './shared.mjs'
 
+// Eine Seite, deren Einstiegsdatei nicht ausgeliefert wird, ist keine Seite.
+// Vorher kam das HTML mit 200 und der Browser zeigte eine leere Flaeche, weil
+// das Bundle 404 war. Fehlende Referenzen werden deshalb vor dem Senden
+// geprueft; `exists` ist injizierbar, damit die Regel ohne Dateisystem pruefbar
+// bleibt.
+export function missingEntryAssets(html, exists = existsSync) {
+  const missing = new Set()
+  for (const pattern of [/<script[^>]+src="([^"]+)"/g, /<link[^>]+href="([^"]+)"/g]) {
+    for (const match of String(html || '').matchAll(pattern)) {
+      const ref = match[1]
+      const local = ref.startsWith('/ui-dist/') ? `../ui-dist/${ref.slice('/ui-dist/'.length)}`
+        : ref.startsWith('/ui/') ? `../ui/${ref.slice('/ui/'.length)}` : null
+      if (local && !exists(new URL(local, import.meta.url))) missing.add(ref)
+    }
+  }
+  return [...missing]
+}
+
 export async function serveStatic({ req, res, route }) {
   if (route === '/' || route === '/index.html') {
     const html = await readFile(UI_L4, 'utf8')
+    const missing = missingEntryAssets(html)
+    if (missing.length) {
+      // 503 statt leerer Seite: der Fehler ist der fehlende Build, nicht der Nutzer.
+      res.writeHead(503, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
+      res.end(`<!DOCTYPE html><meta charset="utf-8"><title>UI nicht gebaut</title><h1>UI nicht gebaut</h1><p>Diese Dateien fehlen: ${missing.join(', ')}.</p><p>Bauen mit <code>npm run ui:build</code>, dann neu laden.</p>`)
+      return true
+    }
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' })
     res.end(html)
     return true

@@ -8,9 +8,9 @@ Zweig `fix/ui-klick-ehrlich`.
 stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 55 Punkte, 48
-`beauftragt`, 7 `Eigentümer`, 53 mit Datum, zwei mit `Datum unbelegt` und
-Quelle; `P0` 0, `P1` 13, `P2` 42. Gezählt werden nur die Checkbox-Zeilen
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 57 Punkte, 50
+`beauftragt`, 7 `Eigentümer`, 55 mit Datum, zwei mit `Datum unbelegt` und
+Quelle; `P0` 0, `P1` 15, `P2` 42. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -24,6 +24,19 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 ## 2026-12-12
 
+- [ ] `beauftragt` `P1` **Missionskette endet in `plan-review`** (2026-12-12).
+  Lauf `mission-mxkahx2u-65fedc`: `plan` complete, danach Falsifizierer mit Exit
+  95/96 (`job-mxkappcn-329ba5`, `job-mxkavhc6-a1d110`, `job-mxkay6dq-7892a3`),
+  `mission_steps` = 0. Ohne maschinenlesbaren Plan hat der Prüfer keine Quelle;
+  der Plan der Stufe 1 wird nicht persistiert. Abnahme: Plan der Planungsstufe
+  liegt in `mission_steps`, `plan-review` liest ihn, und die Stufe endet ohne
+  Exit 95/96 bei leerem Workspace.
+- [ ] `beauftragt` `P1` **Schlüsselfenster 4–7 Anfragen** (2026-12-12). Derselbe
+  Lauf: `alle Schluessel gesperrt (nvidia#key#0=rpm:4,inflight:0,cap:4,
+  freiIn:49676)` beendet den Stufenjob mit Exit 3. Warten auf der letzten Route
+  ist jetzt erlaubt (`keyWaitAttempts`), das Fenster bleibt aber zu klein für
+  eine Stufe mit sechs Delegationen. Abnahme: messen, wie viele Aufrufe eine
+  Stufe braucht, und das Budget je Stufe begrenzen oder Schlüssel bündeln.
 - [ ] `Eigentümer` `P2` **Farbvariante abnehmen** (2026-12-12). Fünf Token-Sätze in
   `factory/ui/theme-variants.css`, Beleg in `artifacts/farbvarianten/`. Empfehlung
   `kante`; `warm` bleibt Standard, bis der Betreiber entscheidet. Abnahme:

@@ -36,7 +36,7 @@ export const EXPECTED = {
   // 13 statt 11: je Breite ein Nachweis, dass der Daemon wirklich rendert
   // (Zeichen, Knoepfe, Bilder, pageerror). Ein Statuscode 200 mit leerer
   // Huelle war gruen, weil nichts gezaehlt wurde.
-  responsive: 13,
+  responsive: 14,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
@@ -62,7 +62,7 @@ export const EXPECTED = {
   keystoreCorrupt: 7,
   ledger: 11,
   contractAdvance: 8,
-  gate: 48,
+  gate: 54,
   exhausted: 8,
   missionOrphan: 10,
   cancelLedger: 8,
@@ -76,13 +76,13 @@ export const EXPECTED = {
   routingMetrics: 12,
   rpmWindow: 12,
   // 4 Welle-Faelle + Budget: mehrere Warteversuche je Aufruf, Obergrenze bleibt.
-  rpmWave: 5,
+  rpmWave: 6,
   missionMarkers: 16,
   jobInput: 18,
   releaseApprove: 13,
   sessionApi: 39,
   capabilities: 40,
-  hierarchy: 51,
+  hierarchy: 56,
   sessions: 16,
   idleChannel: 44,
   mission: 52,
