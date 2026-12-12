@@ -10,26 +10,21 @@ import {
   isProtectedPath, isWriteProtectedPath, isWalkSkipped,
 } from './paths.mjs'
 import { WRITE_ROLES } from './domain/hierarchy.mjs'
-import { preToolUse, postToolUse } from './hooks.mjs'
+import { preToolUse, postToolUse, WRITE_TOOLS } from './hooks.mjs'
+import { guardWriteTarget, noteWriteDenial } from './write-guard.mjs'
 import { contractOrNull, resolveCapabilities } from './tools/defs.mjs'
 import { phaseForJob } from './tools/job-phase.mjs'
 import { trace } from './trace.mjs'
-
 export { HIERARCHY } from './dispatch.mjs'
-
 // Die Sperrliste lebt in ./paths.mjs und wird mit der Test-Kopie geteilt.
 // Eine eigene Kopie hier war der Grund, warum `factory/secrets` in der
 // Sandbox fehlte und im Alltagspfad offen blieb.
-
-
 // Schreiben ist keine allgemeine Modellfaehigkeit. Nur der Editor bekommt die
 // beiden mutierenden Werkzeuge; alle anderen Rollen sehen sie nicht einmal.
 // Die Menge liegt in domain/hierarchy.mjs, damit Guard und Tool-Definition
 // dieselbe Wahrheit lesen.
-
 // Die Definitionen liegen in tools/defs.mjs; hier bleibt die Ausfuehrung.
 export { toolDefsFor, TOOL_DEFS } from './tools/defs.mjs'
-
 function inside(root, full) {
   const rel = path.relative(root, full)
   return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
@@ -335,7 +330,10 @@ async function runTool(name, args = {}, context = {}) {
       throw new Error(`Schreibwerkzeug nur fuer editor, nicht fuer ${context.role || 'unbekannt'}`)
     }
     if (context.workspaceReadOnly) throw new Error('Workspace ist read-only; Schreiben ist gesperrt')
-    const { full, normalized } = await resolveWritable(args.path, context.workspaceRoot || ROOT)
+    // Der Arbeitsbaum kommt aus dem Auftrag, nicht aus dem CWD; `..`, absolute
+    // Pfade und Symlinks nach draussen enden hier.
+    const worktree = guardWriteTarget(context, name, args.path)
+    const { full, normalized } = await resolveWritable(args.path, worktree.root)
     if (name === 'write_file') {
       const content = String(args.content ?? '')
       if (Buffer.byteLength(content, 'utf8') > 1_000_000) throw new Error('Datei zu gross (max 1 MB)')
@@ -364,6 +362,7 @@ const RIGHTS_ABSENT_TRACED = new Set()
 export async function execTool(name, args = {}, context = {}) {
   const pre = await preToolUse({ tool: name, args, context })
   if (!pre.allow) {
+    if (WRITE_TOOLS.has(name)) noteWriteDenial(context, name, args?.path, pre.guard || 'hook_denied', pre.reason)
     await trace('hook.deny', {
       guard: pre.guard,
       werkzeug: name,
@@ -405,6 +404,7 @@ export async function execTool(name, args = {}, context = {}) {
   const actualPhase = jobRow ? phaseForJob(jobRow) : null
   const capability = resolveCapabilities({ role: context.role || '', phase: actualPhase || undefined, contract: jobContract })
   if (!capability.tools.includes(name)) {
+    if (WRITE_TOOLS.has(name)) noteWriteDenial(context, name, args?.path, 'capability_denied', `Phase ${capability.phase}: ${name} nicht freigegeben`)
     // Genau ein Event pro Ablehnung. Die fruehere Doppelung aus `trace` plus
     // `emitEvent` erzeugte zwei Zeilen fuer denselben blockierten Aufruf und
     // damit zwei UI-Animationen. `trace` schreibt und publiziert jetzt ueber

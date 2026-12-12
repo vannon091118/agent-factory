@@ -7,9 +7,9 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 „nicht belegt".
 
 
-Zählbasis: 243 Module unter `factory/lib/**` (DFS über alle relativen
+Zählbasis: 248 Module unter `factory/lib/**` (DFS über alle relativen
 
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 27 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -135,7 +135,7 @@ und `emit` liegen beide in der Persistenz.
 
 Belegt maschinell über alle relativen Import-Kanten (`from './…'`,
 
-`import './…'`, `export … from './…'`): **0 Zyklen** über 243 Knoten.
+`import './…'`, `export … from './…'`): **0 Zyklen** über 248 Knoten.
 
 
 Nach oben geht es ausschließlich zur Laufzeit: **34 dynamische
@@ -187,7 +187,7 @@ ist zeilengleich aus der alten Datei gezogen.
 |---|---|---|
 | `factory/lib/db/ddl/core.mjs` | 391 | meta, runs, agents, jobs, sessions, Permissionen, Routing |
 | `factory/lib/db/ddl/events.mjs` | 33 | `events`, `agent_status` |
-| `factory/lib/db/ddl/mission.mjs` | 220 | Missions, Stages, Releases, Steps, Batches, Locks, Recoveries |
+| `factory/lib/db/ddl/mission.mjs` | 237 | Missions, Stages, Releases, Steps, Batches, Locks, Recoveries, `write_denials` |
 | `factory/lib/db/ddl/skills.mjs` | 165 | `progression_ledger`, Skills, Telemetrie, Combos |
 | `factory/lib/db/ddl/github.mjs` | 64 | GitHub-Verbindung, Repos, Integration-Runs, Branches |
 | `factory/lib/db/ddl/guild.mjs` | 250 | Gilden-Pool, Relation, Kontextzustand, Rivalität |
@@ -215,12 +215,23 @@ Reihenfolge, `jobs_active` entsteht weiter nach den Job-Spalten.
 | `factory/lib/db/migrate.mjs` | 43 | Fassade: `hasColumn`/`ensureColumn` plus Schrittfolge, Schema-Anker |
 | `factory/lib/db/migrations/jobs-and-sessions.mjs` | 65 | Rechte-Tabelle, Job-Spalten, Sicht `jobs_active`, Session-Spalten |
 | `factory/lib/db/migrations/github-and-grants.mjs` | 59 | GitHub-Integrationstabellen, Grant-Schluessel, Skill-Spalten |
-| `factory/lib/db/migrations/missions-and-inbox.mjs` | 26 | Missions-Scope, Revision, Planfelder, Inbox-Klassifikation |
+| `factory/lib/db/migrations/missions-and-inbox.mjs` | 44 | Missions-Scope, Revision, Planfelder, Inbox-Klassifikation, `repo_id`, `write_denials` |
 | `factory/lib/db/migrations/guild-tables.mjs` | 102 | Gilden-, Relations- und Identitaetstabellen |
 | `factory/lib/db/migrations/columns-and-backfill.mjs` | 52 | Nachtragsspalten, Indizes, Archiv-Backfill |
 | `factory/lib/db/migrations/agents-and-models.mjs` | 60 | Releases, Agenten, Modellwerte, Pool-Startauswahl |
 | `factory/lib/db/migrations/control-plane.mjs` | 29 | Control-Plane-Spalten und Outbox-Indizes |
 | `factory/lib/db/migrations/telemetry-rebuild.mjs` | 57 | Rebuild von `agent_work_telemetry` ohne `NOT NULL` auf `job_id` |
+
+### Fremde Repos (Schnitt vom 12.12.2026)
+
+| Modul | Zeilen | Inhalt |
+|---|---|---|
+| `factory/lib/write-guard.mjs` | 129 | Schreibgrenze: nur im Fabrik-Arbeitsbaum, lexikalisch und real; `write_denials` als Rechtfertigungsprotokoll |
+| `factory/lib/mission/baseline.mjs` | 231 | Basis je Phase: `origin/main` vergleichen, Stand uebernehmen, benannt abbrechen, Ledger-Eintrag |
+| `factory/lib/mission/baseline-note.mjs` | 28 | Meta-Schluessel und die Basis-Zeile im Stufenprompt (ohne Marker-Import, damit kein Zyklus entsteht) |
+| `factory/lib/github/git.mjs` | 31 | Der eine git-Aufruf des Konnektors: execFile ohne Shell, festes Zeitbudget |
+| `factory/lib/github/push.mjs` | 86 | `Factory-Branch` anlegen/auschecken, Push-Ziel lesen und setzen, Push nur mit Bestaetigung |
+| `factory/ui/github-common.js` | 89 | Anzeige-Bausteine des Drawers und der Loeschdialog mit Arbeitsbaum-Haekchen |
 
 ### Wo die Relation liegt (Schnitt vom 10.12.2026)
 
@@ -506,15 +517,15 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/api/agents.mjs` | 10 | Agentenliste, Retirement, Spawn |
 | `factory/lib/orchestrator/api/board.mjs` | 123 | Board, Runs, Job-Akte, Skill-Outjob |
 | `factory/lib/orchestrator/turn/run.mjs` | 76 | Reihenfolge eines Turns |
-| `factory/lib/orchestrator/turn/setup.mjs` | 179 | Workspace, Vertrag, Rolle, Agent, Start-Traces |
+| `factory/lib/orchestrator/turn/setup.mjs` | 201 | Workspace, Vertrag, Rolle, Agent, Fabrik-Arbeitsbaum, Start-Traces |
 | `factory/lib/orchestrator/turn/route.mjs` | 150 | Routenwahl, Route-Kette, harter Kontextdeckel |
 | `factory/lib/orchestrator/turn/context.mjs` | 156 | Systemprompt (P0/P1/P2), Session-Digest, Skill-Injekt |
 | `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
-| `factory/lib/orchestrator/turn/exchange.mjs` | 245 | Modellschleife, Contract-Pruefung, Contract-Advance |
+| `factory/lib/orchestrator/turn/exchange.mjs` | 246 | Modellschleife, Contract-Pruefung, Contract-Advance |
 | `factory/lib/orchestrator/turn/finish.mjs` | 205 | Manager-Entscheid, terminaler Zustand |
 | `factory/lib/orchestrator/turn/settle.mjs` | 149 | Score, Folgejob, Progression, Session-Bericht |
-| `factory/lib/orchestrator/turn/outjob.mjs` | 121 | Skill-Outjob-Turn |
+| `factory/lib/orchestrator/turn/outjob.mjs` | 122 | Skill-Outjob-Turn |
 | `factory/lib/orchestrator/turn/meeting.mjs` | 143 | Team-Meeting/Battle als Job |
 
 **Warum `runJob` jetzt geschnitten ist** (belegt, keine Meinung): der Block

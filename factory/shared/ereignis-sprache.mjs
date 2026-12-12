@@ -168,6 +168,18 @@ const RULES = [
     },
   },
   {
+    test: (t) => t === 'job.worktree',
+    say: (d) => (d.worktree
+      ? {
+        was: `${actor(d.role)} arbeitet in einem eigenen Arbeitsbaum der Fabrik.`,
+        warum: 'Die Aenderungen bleiben dort getrennt vom Hauptstand.',
+      }
+      : {
+        was: `${actor(d.role)} arbeitet ohne eigenen Arbeitsbaum der Fabrik.`,
+        warum: 'Schreiben bleibt gesperrt, bis ein Repository an den Auftrag gebunden ist.',
+      }),
+  },
+  {
     test: (t) => t === 'job.contract',
     say: (d) => (d.ok || d.status === 'complete'
       ? { was: `${actor(d.role)} hat ein Ergebnis in der vereinbarten Form abgegeben.` }

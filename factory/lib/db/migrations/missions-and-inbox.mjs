@@ -17,6 +17,24 @@ export function missionsAndInbox({ db, ensureColumn }) {
   ensureColumn('missions', 'replan_pending INTEGER NOT NULL DEFAULT 0')
   // B6.3: Release-Versuche sind Zustand, kein Prozessgedaechtnis.
   ensureColumn('missions', 'release_attempts INTEGER NOT NULL DEFAULT 0')
+  // Ein Auftrag schreibt nur in einem Fabrik-Arbeitsbaum. Die Bindung an das
+  // Repository ist Zustand, kein Prompt-Hinweis.
+  ensureColumn('missions', 'repo_id TEXT')
+  // Rechtfertigungsprotokoll des Schreib-Guards. Bestands-DBs bekommen die
+  // Tabelle hier, frische ueber ddl/mission.mjs.
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS write_denials (
+      id TEXT PRIMARY KEY,
+      at TEXT NOT NULL,
+      job_id TEXT,
+      role TEXT,
+      tool TEXT NOT NULL DEFAULT '',
+      path TEXT NOT NULL DEFAULT '',
+      code TEXT NOT NULL DEFAULT '',
+      reason TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS write_denials_at ON write_denials(at);
+  `)
   // Eingabeklassifikation: Bestandszeilen sind Information, nicht Entscheidung.
   ensureColumn('job_inbox', 'kind TEXT NOT NULL DEFAULT \'info\'')
   ensureColumn('job_inbox', 'dedupe_key TEXT')

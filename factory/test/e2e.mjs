@@ -59,14 +59,14 @@ async function symlinkEscapeCheck() {
     let wError = ''
     try {
       await execTool('write_file', { path: 'escape/new-deep/file.txt', content: 'must not land' }, {
-        role: 'editor', workspaceRoot: writableRoot, workspaceReadOnly: false, approvals: ['edit'],
+        role: 'editor', workspaceRoot: writableRoot, factoryWorktree: writableRoot, workspaceReadOnly: false, approvals: ['edit'],
       })
     } catch (error) {
       writableError = error.message
     }
     try {
       await execTool('write_file', { path: 'escape/readonly-deep/file.txt', content: 'must not land' }, {
-        role: 'editor', workspaceRoot: readonlyRoot, workspaceReadOnly: true, approvals: ['edit'],
+        role: 'editor', workspaceRoot: readonlyRoot, factoryWorktree: readonlyRoot, workspaceReadOnly: true, approvals: ['edit'],
       })
     } catch (error) {
       readonlyError = error.message
@@ -75,7 +75,7 @@ async function symlinkEscapeCheck() {
     // Aufrufer mit falschem Read-only-Flag darf den Symlink nicht ausnutzen.
     try {
       await execTool('write_file', { path: 'escape/readonly-deep/file.txt', content: 'must not land' }, {
-        role: 'editor', workspaceRoot: readonlyRoot, workspaceReadOnly: false, approvals: ['edit'],
+        role: 'editor', workspaceRoot: readonlyRoot, factoryWorktree: readonlyRoot, workspaceReadOnly: false, approvals: ['edit'],
       })
     } catch (error) {
       readonlyResolverError = error.message
@@ -84,7 +84,7 @@ async function symlinkEscapeCheck() {
     // auch dort greifen; eine Testdatei darf nicht entstehen.
     try {
       await execTool('write_file', { path: wProbeName, content: 'must not land' }, {
-        role: 'editor', workspaceRoot: wRoot, workspaceReadOnly: true, approvals: ['edit'],
+        role: 'editor', workspaceRoot: wRoot, factoryWorktree: wRoot, workspaceReadOnly: true, approvals: ['edit'],
       })
     } catch (error) {
       wError = error.message

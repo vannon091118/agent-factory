@@ -6,6 +6,7 @@ import { shapeGuide } from '../intake/classify.mjs'
 import { splitMechanical } from '../atomizer.mjs'
 import { BATTLE_STAGE } from './battle.mjs'
 import { preflightBlock } from './preflight.mjs'
+import { baselineNote } from './baseline-note.mjs'
 
 export { BATTLE_STAGE } from './battle.mjs'
 
@@ -117,12 +118,16 @@ export function promptFor(mission, index, previous = [], step = null) {
   // Aufgaben nachdenkt, weiss er, womit er arbeiten darf. Fehlt der Preflight
   // (Altbestand), bleibt der Prompt wie vorher — keine erfundene Erlaubnis.
   const rights = preflightBlock(mission.rights)
+  // Die gepruefte Basis steht im Prompt. Ohne diesen Satz arbeitet das Modell
+  // auf einem Stand, den niemand genannt hat.
+  const baseline = baselineNote(mission.id)
   return [
     `AUTONOME MISSION ${mission.id} · STUFE ${index + 1}/${MISSION_STAGES.length}: ${stage.title}`,
     '',
     `CEO-ZIEL: ${mission.goal}`,
     `ARBEITSFORM: ${shape} — ${shapeGuide(shape)}`,
     ...(rights ? ['', rights] : []),
+    ...(baseline ? ['', baseline] : []),
     '',
     ...(mission.scope ? [`SCOPE (Revision ${mission.revision || 1}): ${mission.scope}`] : []),
     ...(step?.title ? [`PLAN-SCHRITT: ${step.title}`] : []),

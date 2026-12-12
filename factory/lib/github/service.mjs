@@ -4,40 +4,18 @@
 import path from 'node:path'
 import { existsSync } from 'node:fs'
 import { mkdir, rename, rm } from 'node:fs/promises'
-import { execFile } from 'node:child_process'
-import { promisify } from 'node:util'
 import {
   connectionToken, findRepo, listRepos, repoById, repoPaths, saveRepo,
   checkBranch, checkFullName, repoSlug, worktreeSlug, assertInside, REPOS_ROOT,
 } from './store.mjs'
 import { createPullRequest as githubCreatePullRequest, listPulls, repoInfo } from './api.mjs'
 import { conflict } from '../domain/errors.mjs'
+import { git } from './git.mjs'
+import { ensureFactoryBranch } from './push.mjs'
 
-const execFileAsync = promisify(execFile)
-
-async function git(args, cwd, { allowFailure = false, timeoutMs = 120000 } = {}) {
-  try {
-    const { stdout, stderr } = await execFileAsync('git', args, {
-      cwd,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', GIT_PAGER: 'cat' },
-      timeout: Math.max(1, timeoutMs),
-      windowsHide: true,
-      maxBuffer: 32 * 1024 * 1024,
-      encoding: 'utf8',
-    })
-    return { ok: true, stdout: String(stdout || '').trim(), stderr: String(stderr || '').trim() }
-  } catch (error) {
-    const output = {
-      ok: false,
-      stdout: String(error.stdout || '').trim(),
-      stderr: String(error.stderr || '').trim(),
-    }
-    if (!allowFailure) {
-      throw conflict(`git ${args[0]}: ${output.stderr || output.stdout || error.message}`)
-    }
-    return output
-  }
-}
+// Fabrik-Zweig und Push-Ziel liegen in `push.mjs`; hier bleiben sie sichtbar,
+// weil jeder bestehende Import aus `service.mjs` weiterlaeuft.
+export { ensureFactoryBranch, pushTargetFor, pushRepoBranch } from './push.mjs'
 
 // Authorization per Header, nicht in der URL: ein Token in der Clone-URL
 // landet in `.git/config` und in jeder Fehlermeldung. `http.extraheader` gilt
@@ -78,10 +56,9 @@ export async function connectRepo(fullName, { fetchImpl, root, token, allowFileU
     // Trotzdem nachfragen: ein Reconnect kann einen neuen Default-Branch
     // mitbringen, und die Anzeige soll nicht den alten nennen.
     const info = await repoInfo(existing.full_name, { token: auth, fetchImpl })
-    return {
-      ...saveRepo({ fullName: existing.full_name, defaultBranch: info.defaultBranch, localPath: existing.local_path }),
-      existing: true,
-    }
+    const repo = saveRepo({ fullName: existing.full_name, defaultBranch: info.defaultBranch, localPath: existing.local_path })
+    const workBranch = await ensureFactoryBranch(repo.local_path, { defaultBranch: repo.default_branch })
+    return { ...repo, workBranch, existing: true }
   }
   const info = await repoInfo(name, { token: auth, fetchImpl })
   const base = root ? path.join(root, 'repos') : REPOS_ROOT
@@ -105,8 +82,14 @@ export async function connectRepo(fullName, { fetchImpl, root, token, allowFileU
     await rm(staging, { recursive: true, force: true })
     throw conflict(`Zielverzeichnis wurde waehrend des Klons belegt: ${localPath} (${error.code || 'rename'})`)
   }
-  return { ...saveRepo({ fullName: name, defaultBranch: info.defaultBranch, localPath }), existing: false }
+  const repo = saveRepo({ fullName: name, defaultBranch: info.defaultBranch, localPath })
+  // Der Klon ist der Arbeitsbaum der Fabrik. Er steht sofort auf dem
+  // Fabrik-Zweig, damit kein spaeterer Push versehentlich den Basisbranch
+  // trifft.
+  const workBranch = await ensureFactoryBranch(repo.local_path, { defaultBranch: repo.default_branch })
+  return { ...repo, workBranch, existing: false }
 }
+
 
 // Keine Host-Pfade in der API: die UI braucht den Namen, nicht das
 // Dateisystem. Worktree-Pfade sind die Ausnahme, weil sie die ID zum
