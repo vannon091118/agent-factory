@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `main` @ `f8bda50` (#141, gemergt), `0.0.16`,
-Zweig `docs/todo-nur-offen`.
+Stand: **12.12.2026**, Basis `main` @ `6df5a83` (#142, gemergt), `0.0.17`,
+Zweig `audit/gate-drei`.
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
 --reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen

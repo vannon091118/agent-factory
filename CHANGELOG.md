@@ -31,6 +31,69 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17 — 2026-12-12 — Drei Gate-Befunde, und die Grenze aus der Messung
+
+**Zweig `audit/gate-drei`**, abgezweigt von `main` @ `77c6567` (#139,
+`0.0.16`), rebased auf `main` @ `6df5a83` (#142). Keine neue Abhaengigkeit,
+kein Kit. Kein Release-Tag.
+
+- **`dispatch.stage_waits_after_child_end` misst kein Tempo mehr.** Die Suite
+  wartete 5 s auf ein Kind, das seine Contract-Versuche aus
+  `config.contractRetries` (2) mit Backoff durchlaeuft; das Kind endete
+  korrekt als `invalid_contract`/95, nur nach dem Fenster. Der Fall wartet
+  jetzt auf die belegten Ereignisse `job.end` (Kind) und
+  `manager.wake_deferred` (Parent) und prueft dann den Zustand; die Frist ist
+  ein Haenger-Waechter, keine Behauptung. Zahl der Pruefungen unveraendert:
+  `gapsOrchestrator` 15, `REGISTRY_MIN` unangetastet.
+- **`uiBundleFresh` vergleicht wieder am Windows-Checkout.** `.gitattributes`
+  setzt `factory/ui-dist/** -text`. Mit `core.autocrlf=true` legte Git sonst
+  CRLF (716.766 Byte) in den Arbeitsbaum, waehrend der Build LF schreibt
+  (696.434 Byte); der Blob war schon LF. Die Byte-Gleichheit bleibt scharf
+  und schliesst Zeilenenden ein. Belegt: Windows-Checkout mit CRLF und
+  sauberer LF-Klon, beide gruen.
+- **Die Docker-Diagnose ist korrigiert.** Die fuenf Selektoren (`#jobform`,
+  `#chats`, `#drawer`, `#drawer-body`, `#filters`) existieren im React-Shell.
+  Der Status ist „nie gruen belegt“, nicht „klickt ins Leere“. Ohne laufenden
+  Docker-Daemon bleibt der Nachweis `UNVERIFIED`; der Nachtrag steht in
+  `docs/archiv/audits-phasen.md` (die Einzeldatei ist mit #142 ins Archiv
+  gezogen).
+- **Die Zeitgrenze kommt aus der Messung, nicht aus einer Konstante.**
+  `factory/test/budgets.mjs`: Limit je Suite = 3x `estMs`, Untergrenze 60 s,
+  Deckel 300 s, 120 s fuer eine nie gemessene Suite; Gesamtbudget 2x der letzte
+  vollstaendige Gate-Lauf dieser Maschine, mindestens 240 s. Anlass war
+  `battlePath`: 68,8 s gemessen, 60 s Deckel, Code gruen. Ein Timeout nennt
+  jetzt Messung und Grenze und heisst „Grenze falsch bemessen“; er ist kein
+  Code-Fehler.
+- **Bereichslauf statt Vollauf bei jeder Zwischenstufe.**
+  `factory/test/scope.mjs` bildet Pfad -> Bereich und Import-Graph -> abhaengige
+  Module und daraus Bereich -> Suiten. `npm run test:scope -- ui` prueft genau
+  die angefachten Bereiche; `--scope auto` leitet sie aus `git diff --base`
+  ab. Eine Datei ohne Bereich bricht mit ihrem Namen ab, zwei Bereichslaeufe
+  auf einem Arbeitsbaum sind per Lock ausgeschlossen. Der volle Lauf bleibt
+  Pflicht fuer `main`.
+- **Last ist kein Code-Fehler.** `factory/test/run-load.mjs` meldet jeden Lauf
+  mit PID und zaehlt bei einem Timeout zusaetzlich fremde Node-Testprozesse
+  (aeltere Staende schreiben keinen Marker). Ein Timeout bei fremden Laeufen
+  wird als „unter Last“ gemeldet, der Lauf endet mit Exit 2 und nennt die
+  Suite; kein stiller roter Lauf und keine stille Freigabe.
+- **Neue Gate-Suite `gateBudgetScope` (22 Pruefungen).** Messung -> Limit,
+  Pfad -> Bereich, eine Datei in zwei Bereichen, Datei ohne Bereich,
+  Import-Graph, Lock, toter Marker, Timeout-Klassifikation, jede Gate-Suite
+  zugeordnet. `REGISTRY_MIN` bleibt unangetastet: gate 49 statt 48,
+  `nativeSum` 2650 statt 2628 — der Sollwert ist damit veraltet und mit
+  `registry:record` nachzuziehen (Warnung, kein Fehler).
+
+**Belege (2026-12-12).** Voller Lauf `npm test` auf dem Rebase-Kopf: `GATE
+pass`, 988 von 988 PASS, 0 FAIL, `run=complete`, 256,7 s, Ende 07:00Z. Vorher:
+385,6 s mit `battlePath` als einzigem Rot (60-s-Deckel, 68,8 s gemessen).
+Der erste Push-Lauf riss danach 264 s gegen 240 s Gesamtbudget, weil das
+Budget nur aus `estMs` (Startwert 06.12.) kam. Seither gilt der letzte
+vollstaendige Gate-Lauf dieser Maschine als Grundlage (2x, in
+`factory/test/.tmp/gate-budget.json`), und ein Riss bei fremden Laeufen zaehlt
+als Last, nicht als Code-Fehler.
+Bereichslauf `node factory/test/verify.mjs --scope auto --base origin/main`:
+7,0 s, 4 Suiten, 27 PASS, Bereiche `docs,tests`. `npm run test:docs` Exit 0.
+
 ## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
 
 **Zweig `refactor/daten-fluss`**, abgezweigt von `main` @ `844d7e2` (#135,
@@ -208,74 +271,6 @@ gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
 Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
 `todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
 
-## 0.0.13y — 2026-12-11 — Werkzeuge sind keine Zutat
-
-**Zweig `test/anti-happy-path-r2`**, abgezweigt von `main` @ `1c3677f`,
-gemergt mit `main` @ `808a142` (#128, #129) und `ed72fe0` (#130, #131);
-kein Rebase, kein Force-Push. `main` hat `0.0.13x` an #130 vergeben, dieser Zweig nimmt `0.0.13y`.
-Eigener Arbeitsbaum.
-
-- **Der stille Werkzeugverlust ist zu.** `llm/request.mjs` liess `tools` und
-  `tool_choice` weg, wenn `route.model.supportsTools === false` — ohne Trace,
-  ohne Pruefung. Ein Manager-Turn ging als Text-Prompt raus, das Modell
-  antwortete ohne Werkzeugaufruf, im Contract stand `partial` (Exit 96).
-  Jetzt sitzt `llm/tool-guard.mjs` vor dem ersten Request: braucht der Turn
-  Werkzeuge und kann keine Route sie aufrufen, endet er benannt mit
-  `tools_unsupported` (Exit 94, kein neuer Code) und `routing.tools_required`
-  im Trace. Gibt es brauchbare Routen, werden die anderen mit
-  `routing.tools_filtered` verworfen statt still benutzt. `maxSteps: 0`
-  bleibt unberuehrt: ohne Werkzeugbedarf ist jedes Modell zulaessig.
-- **Zwei Faelle dafuer, Erwartung vor dem Lauf notiert** (`gapsOrchestrator`
-  12 -> 14): Rolle braucht Werkzeuge, Modell kann keine -> benannter Abbruch,
-  null Requests, ein Trace-Event; gemischte Routen -> der Request geht an das
-  Modell mit Werkzeugen, das andere steht im Trace.
-- **Die Probe war fuer den Delegationspfad blind.** `closure(start, graph, 3)`
-  endete an `orchestrator/turn/run.mjs`; `turn/route.mjs`, `turn/exchange.mjs`,
-  `turn/finish.mjs` und `turn/budget.mjs` liegen eine Kante tiefer und hatten
-  keinen zustaendigen Zeugen. Tiefe 6, Bereichsfilter `--scope`/`GAPS_SCOPE`,
-  Bereich im Bericht. Die Abdeckungsmessung bekommt 45 s statt 20 s: die 20 s
-  lieferten `0 %` aus einem Timeout, und der Hotzone-Wert war damit aus einem
-  Abbruch gerechnet, nicht aus einer Messung.
-- **Neue Gate-Suite `gapsOrchestrator` (14 Pruefungen).** Werkzeuge der Phase
-  `plan` (delegieren, nicht schreiben), `complete` ohne Kind ist keine Abnahme
-  (95), erlaubter Rollenname legt genau ein Kind an, die Stufe wartet, fremde
-  Rolle und fehlende Abnahme werden abgelehnt, derselbe Auftrag zweimal ergibt
-  ein Kind, Setup-Abbruch endet als 97 ohne halben Zustand, Werkzeugbedarf
-  gegen Modelle ohne Werkzeuge.
-- **Befund zum offenen Delegationsfehler.** Auf `1c3677f` nicht reproduzierbar:
-  der abgefangene Request der Stufe 1 traegt elf Werkzeuge, darunter
-  `dispatch_job` und `dispatch_jobs`; ein Aufruf legt ein Kind an, die Stufe
-  parkt in `waiting`. `partial` mit Exit 96 kommt aus
-  `statusToExit("partial")` — das ist die Aussage des Modells im Contract,
-  nicht ein fehlendes Werkzeug.
-- **Mutationsprobe auf `factory/lib/orchestrator/**`:** 13 Mutanten in fuenf
-  Dateien, 0 ueberlebt, 0 uebersprungen. `setup.mjs` 3/3 direkt; `route.mjs`
-  (4), `exchange.mjs` (2), `finish.mjs` (2) und `budget.mjs` (2) nur mittelbar
-  — die schnelle Suite blieb gruen, erst `workspace-registry.mjs` starb. Das
-  ist eine Abhaengigkeit, keine Zusicherung; der Punkt steht offen in
-  `todo.md`.
-- **Registry nicht angefasst.** `REGISTRY_MIN` bleibt auf dem Stand von `main`
-  (40/87/2551, Stand von `main` @ `ed72fe0`); auf dem endgueltigen Kopf
-  gemessen: gate 41, deep 87, nativeSum 2567. Der Sollwert bleibt stehen, registry:record ist nicht gelaufen.
-
-**Belege:** `gaps-orchestrator` 14/14 PASS, Exit 0. Probe 13 Mutanten,
-`survived 0`, `skipped 0`, Bericht `docs/audits/testkette/gaps-mutation.json`.
-Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
-`npm run test:docs` Exit 0.
-
-## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
-
-- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37` (`4ab1c16`,
-  kein PR, 2026-12-11), weil der Lauf vom 11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
-  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
-  Fremdlauf ohne Datei im Repo ist verworfen.
-- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
-  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
-  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
-  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
-- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
-  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
-  aus `node factory/tools/cvar-sample-size.mjs --write`.
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
 - **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,

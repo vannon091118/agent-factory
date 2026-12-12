@@ -1,3 +1,8 @@
 # Generierte Dateien: eine Zeile pro Stand, damit ein Windows-Checkout keine
 # CRLF-Version erzeugt und jeder Sync nur die echte Aenderung zeigt.
 docs/metrics/factory-metrics.csv text eol=lf
+# Der eingecheckte UI-Build wird ausgeliefert, nicht gelesen: keine
+# Zeilenenden-Umwandlung beim Checkout. `uiBundleFresh` vergleicht Bytes; mit
+# `core.autocrlf=true` schriebe Git sonst CRLF in den Arbeitsbaum und der
+# Vergleich faende den eigenen Checkout.
+factory/ui-dist/** -text

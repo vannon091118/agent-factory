@@ -44,7 +44,10 @@ try {
   const fresh = fs.existsSync(built) ? fs.readFileSync(built) : Buffer.alloc(0)
   // Byte-Gleichheit ist die einzige Aussage, die zaehlt. Sie deckt jeden
   // Quellunterschied ab, auch den Fix am Sitz ("seat"), ohne eine zweite
-  // Markerliste zu pflegen, die selbst veraltet.
+  // Markerliste zu pflegen, die selbst veraltet. Die Bytes schliessen die
+  // Zeilenenden ein: `factory/ui-dist/** -text` in `.gitattributes` haelt den
+  // Arbeitsbaum auf dem Blob, damit ein Windows-Checkout nicht CRLF gegen den
+  // LF-Build stellt und der Vergleich trotzdem echte Aenderungen sieht.
   ok('uiBundle.byte_equal', committed.length > 0 && committed.equals(fresh),
     `${committed.length} eingecheckt / ${fresh.length} gebaut`)
 } finally {
