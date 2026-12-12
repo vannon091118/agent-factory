@@ -40,6 +40,10 @@ export const UI_L4 = new URL('../ui/l4.html', import.meta.url)
 export const RELEASE_DOMAIN_JS = new URL('../lib/domain/release.mjs', import.meta.url)
 export const WEIGHTING_JS = new URL('../lib/weighting.mjs', import.meta.url)
 export const SHARED_DOMAIN_JS = new URL('../shared/domain.mjs', import.meta.url)
+// `domain.mjs` importiert die Ereignis-Sprache relativ (`./ereignis-sprache.mjs`).
+// Der Browser loest das gegen /ui/domain.js auf und fragt /ui/ereignis-sprache.mjs;
+// ohne eigene Route war das ein 404 und der Boot brach vor dem ersten Knoten ab.
+export const SHARED_EREIGNIS_SPRACHE_JS = new URL('../shared/ereignis-sprache.mjs', import.meta.url)
 
 // Die UI laeuft auf derselben Origin; ein fremder Browser-Tab soll keine Jobs,
 // Freigaben oder Keys schreiben. Verglichen wird gegen die gebundene Adresse,

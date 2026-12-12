@@ -35,8 +35,10 @@ export const AREAS = Object.freeze({
     suites: ['weights', 'fallback', 'keyless', 'cooldown', 'ledger', 'routingMetrics', 'rpmWindow', 'rpmWave', 'exhausted', 'routeProvenance', 'llmAuth', 'models', 'llmBudget', 'catalogDrift', 'agnesFlash', 'smartRouterMetrics'],
   },
   ui: {
-    prefixes: ['factory/web/', 'factory/ui/', 'factory/ui-dist/', 'vite.config.js'],
-    suites: ['graph', 'uiModules', 'l4Selectors', 'projection', 'performance', 'uiBundleFresh', 'browserPin', 'poolUi', 'responsive', 'stageDialog', 'portraits'],
+    // `factory/shared/` steht hier, weil die Ereignis-Sprache den sichtbaren
+    // Satz der Oberflaeche liefert; ein Fehler dort ist ein UI-Fehler.
+    prefixes: ['factory/web/', 'factory/ui/', 'factory/ui-dist/', 'factory/shared/', 'vite.config.js'],
+    suites: ['graph', 'uiModules', 'l4Selectors', 'projection', 'performance', 'uiBundleFresh', 'browserPin', 'poolUi', 'responsive', 'stageDialog', 'portraits', 'ereignisSprache'],
   },
   mission: {
     prefixes: ['factory/lib/contract', 'factory/lib/domain/contract.mjs', 'factory/lib/review-independence.mjs', 'factory/contracts/'],

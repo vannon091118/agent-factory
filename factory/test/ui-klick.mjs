@@ -316,6 +316,23 @@ const cases = [
     await page.locator('.tabs a', { hasText: 'Büro' }).click()
     must(await page.locator('.rail-tab', { hasText: 'Büro' }).getAttribute('aria-selected') === 'true', 'Telefon-Navigation fuehrt nicht ins Buero')
   }],
+  ['daemon.rendert', async (page) => {
+    // Der Daemon liefert den gebauten Leitstand selbst. Genau dieser Weg war
+    // tot: ein 404 auf ein relativ importiertes Modul brach den Boot ab,
+    // waehrend Modulzaehlung und Statuscodes gruen blieben.
+    const broken = []
+    page.on('response', (res) => { if (res.status() >= 400) broken.push(res.status() + ' ' + res.url()) })
+    for (const [width, height, tag] of [[1440, 900, '1440'], [390, 844, '390']]) {
+      await page.setViewportSize({ width, height })
+      await page.goto(HTTP.api + '/', { waitUntil: 'networkidle' })
+      must(await visible(page, '#l4-root'), `Leitstand am Daemon rendert nicht (${tag} px)`)
+      must(await count(page, 'button') > 10, `kein Knopf am Daemon gerendert (${tag} px)`)
+      must(await count(page, 'img') > 0, `kein Bild am Daemon gerendert (${tag} px)`)
+      must(includesCI(await textOf(page, '.rail-tab'), 'büro'), `Register fehlt am Daemon (${tag} px)`)
+      await page.screenshot({ path: path.join(ROOT, 'artifacts', 'ui-klick', `daemon-${tag}.png`) })
+    }
+    must(!broken.length, 'fehlende Datei im Daemon: ' + broken.slice(0, 3).join(' | '))
+  }],
   ['kein.doppelter.eingang', async (page) => {
     must(await count(page, '#orch-chat-input') === 0, 'zweites Auftragsfeld im Buero')
     must(await count(page, '.dock-nav-btn') === 0, 'zweite Navigation im Dock')

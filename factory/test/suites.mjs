@@ -445,7 +445,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 47 -> 48, nativeSum 2615 -> 2619 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2619 -> 2628 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 48 -> 49, nativeSum 2628 -> 2643 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 49, deep: 88, nativeSum: 2643 }
+// 12.12.2026, registry:record: gate 49 -> 50, nativeSum 2643 -> 2666 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 50, deep: 88, nativeSum: 2666 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 
