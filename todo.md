@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **11.12.2026**, Basis `main` @ `9bfcdf6` (#133, gemergt), Arbeitszweig
-`fix/dispatch-stage-waits`, Version `0.0.13zb`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **12.12.2026**, Basis `main` @ `9bfcdf6` (#133, gemergt), Arbeitszweig
+`fix/dispatch-stage-waits`, Version `0.0.14`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).

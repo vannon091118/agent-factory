@@ -1,6 +1,6 @@
 # Architektur — Ist-Zustand
 
-Stand: `main` @ `9bfcdf6` (`0.0.13zb`), geprüft am 11.12.2026. Dieses Dokument
+Stand: `main` @ `9bfcdf6` (`0.0.14`), geprüft am 12.12.2026. Dieses Dokument
 beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
 trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als

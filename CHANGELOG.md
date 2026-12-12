@@ -12,6 +12,8 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 - **Parallelität:** Kollidieren zwei Arbeiten auf derselben Version, behält die
   erste `x.y.zz`, die nächste bekommt `x.y.zzb`, dann `x.y.zzc`. Der Suffix ist
   Teil der Version und wird hier genannt. Niemand renumeriert im Nachhinein.
+  Nach `z` ist die Buchstabenreihe zu Ende: der nächste Schnitt ist die nächste
+  Patchstelle (`0.0.14`), kein Doppelbuchstabe, keine dritte Stelle.
 - **Kein GitHub Actions.** Prüfungen laufen lokal. Ein Workflow ist kein Beleg
   und wird hier nicht als Etappe geführt.
 - **Kein Datum raten.** Ein Eintrag nennt den Tag, an dem der Nachweis lief.
@@ -26,7 +28,7 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
-## 0.0.13zb — 2026-12-11 — Die Stufe wartet auf ein Ergebnis
+## 0.0.14 — 2026-12-12 — Die Stufe wartet auf ein Ergebnis
 
 **Zweig `fix/dispatch-stage-waits`**, abgezweigt von `main` @ `9bfcdf6` (#133,
 `0.0.13z`). Kein Kit, kein Rebase, keine neue Abhaengigkeit.
@@ -53,12 +55,12 @@ von Hand.
   `0.0.13y` ist damit belegbar.
 - **Doku nachgezogen.** `docs/ARCHITEKTUR.md` nennt exchange 245, wake 133 und
   heartbeat-steps 179 Zeilen; der Anker `exchangeTurn` steht auf Zeile 20.
-  `todo.md` fuehrt `main` @ `9bfcdf6` und Version `0.0.13zb`; der P0-Punkt
+  `todo.md` fuehrt `main` @ `9bfcdf6` und Version `0.0.14`; der P0-Punkt
   `dispatch.stage_waits` ist geschlossen.
-- **Der Versions-Parser folgt der eigenen Regel.** `docs-kanon.mjs` kannte
-  nur einen einstelligen Suffix (`[a-z]?`); die CHANGELOG-Regel nennt
-  ausdruecklich `x.y.zzb` als naechste Kollision nach `0.0.13z`. Das Muster
-  liest jetzt ein bis zwei Buchstaben, `baseVersion` bleibt `0.0.13`.
+- **Die Versionsreihe ist zu Ende.** Alle 26 Suffixe von `0.0.13` sind
+  verbraucht (a bis r im Archiv, s bis z hier). `docs-kanon.mjs` meldet jetzt
+  eine Version, die doppelt in CHANGELOG und ARCHIV steht; der naechste
+  Schnitt ist `0.0.14`, die Regel steht in `CHANGELOG.md` und `docs/DOKU.md`.
 - **Unberuehrt.** `CVAR_MIN_SAMPLES = 37`, Gewichtung (`cast.mjs`,
   `weighting.mjs`), Gamma-Kopplung (`skill-quality.mjs`), Manhwa-Kit.
 
