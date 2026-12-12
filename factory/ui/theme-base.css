@@ -4552,3 +4552,21 @@ code {
   font-size: var(--fs-label);
   text-align: center;
 }
+
+/* ---------- Telefon: Buehne in Fassung, nicht in Briefmarkengroesse ---------- */
+
+/* Auf 390 px schrumpfte der Raum auf 197 px Hoehe: Figuren, Ringe und Schilder
+   lagen uebereinander, die Grafik war nur noch Tapete. Die Buehne behaelt ihre
+   Fassung und wird im netwrap waagerecht gepannt — derselbe Zustand wie am
+   Desktop, nur groesser als das Geraet. Kein Loch, kein zweiter Renderer. */
+@media (max-width: 899px) {
+  .net .netwrap:has(.pn-stage) { min-height: 0; height: 412px; overflow-x: auto; }
+  .net .pn-stage { position: relative; width: 760px; height: 401px; }
+}
+
+/* Drei Kennzahlen statt sieben: was am Telefon ohnehin abgeschnitten war, wird
+   nicht als Scrollstreifen getarnt. Warteschlange, Blockiert, Meldungen bleiben. */
+@media (max-width: 560px) {
+  .kpistrip .metric:nth-child(3),
+  .kpistrip .metric:nth-child(4) { display: none; }
+}

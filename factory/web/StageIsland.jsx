@@ -15,12 +15,25 @@ import { TeamGrowth } from './TeamGrowth.jsx'
 
 function LegendCounters({ store }) {
   const board = useStoreSelector(store, (s) => s.status?.board || {})
+  const delivered = board.delivered || 0
+  const fetched = board.fetched || 0
+  const seen = board.seen || 0
+  const done = board.done || 0
+  // Vier Nullen in einer Zeile sind keine Aussage. Ohne Meldung steht ein Satz;
+  // mit Meldung bleibt die Staffel sichtbar, weil sie dann etwas erzaehlt.
+  if (!delivered && !fetched && !seen && !done) {
+    return (
+      <div className="legend" aria-label="Zustände der Zustellung">
+        <span><i className="open" />Noch keine Meldung unterwegs</span>
+      </div>
+    )
+  }
   return (
     <div className="legend" aria-label="Zustände der Zustellung">
-      <span><i className="open" />zugestellt <b id="lg-delivered">{board.delivered || 0}</b></span>
-      <span><i className="fetched" />abgerufen <b id="lg-fetched">{board.fetched || 0}</b></span>
-      <span><i className="seen" />gelesen <b id="lg-seen">{board.seen || 0}</b></span>
-      <span><i className="done" />geantwortet <b id="lg-done">{board.done || 0}</b></span>
+      {delivered ? <span><i className="open" />zugestellt <b id="lg-delivered">{delivered}</b></span> : null}
+      {fetched ? <span><i className="fetched" />abgerufen <b id="lg-fetched">{fetched}</b></span> : null}
+      {seen ? <span><i className="seen" />gelesen <b id="lg-seen">{seen}</b></span> : null}
+      {done ? <span><i className="done" />geantwortet <b id="lg-done">{done}</b></span> : null}
     </div>
   )
 }

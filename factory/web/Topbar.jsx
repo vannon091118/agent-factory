@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { clock } from '/ui/format.js'
+import { nameFor } from '/ui/cast.js'
 import { useStoreSelector } from './useStoreSelector.js'
 import { connectionLabel } from './panel-logic.js'
 
@@ -63,9 +64,9 @@ export function Topbar({ store }) {
             {!booted
               ? <span className="skel" role="status" aria-label="wird geladen" />
               : connection?.state === 'offline'
-                ? 'stille'
+                ? 'still'
                 : liveAll.length
-                  ? liveAll.map((j) => j.role).join(' · ')
+                  ? liveAll.map((j) => nameFor(j.role)).join(' · ')
                   : '—'}
           </span>
         </div>

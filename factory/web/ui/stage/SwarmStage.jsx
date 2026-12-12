@@ -158,6 +158,24 @@ export function SwarmStage({ store, stageBridge }) {
 
   const nodes = scene.nodes || []
   const known = nodes.every((node) => scene.posOf.get(node.id))
+  // Dieselbe Rolle darf mehrfach auftreten; zwei Instanzen tragen aber denselben
+  // Namen und waeren ohne Zusatz Klone. Die erste bleibt schlicht, jede weitere
+  // nennt ihren Sitz: `seat`/`slot` aus dem Szenenknoten, sonst die Reihenfolge
+  // der Knoten derselben Rolle in dieser Szene.
+  const seatTagOf = new Map()
+  const nodesByRole = new Map()
+  for (const node of nodes) {
+    const list = nodesByRole.get(node.role) || []
+    list.push(node)
+    nodesByRole.set(node.role, list)
+  }
+  for (const list of nodesByRole.values()) {
+    if (list.length < 2) continue
+    list.forEach((node, index) => {
+      if (!index) return
+      seatTagOf.set(node.id, 'Sitz ' + (Number(node.seat ?? node.slot) || index + 1))
+    })
+  }
 
   const openAgent = (agentId) => {
     if (!agentId) return
@@ -268,8 +286,8 @@ export function SwarmStage({ store, stageBridge }) {
             onPointerLeave={() => { setHovered(null); stageBridge?.setPointerTarget?.(null) }}
             onFocus={() => { setHovered(node.id); stageBridge?.setPointerTarget?.(node.id) }}
             onBlur={() => { setHovered(null); stageBridge?.setPointerTarget?.(null) }}
-            title={`${ident.name} · ${node.role} · ${stateMeta.label}`}
-            aria-label={`${ident.name}, ${node.role}, ${stateMeta.label}`}
+            title={`${ident.name}${seatTagOf.has(node.id) ? ' · ' + seatTagOf.get(node.id) : ''} · ${stateMeta.label}`}
+            aria-label={`${ident.name}${seatTagOf.has(node.id) ? ', ' + seatTagOf.get(node.id) : ''}, ${stateMeta.label}`}
           >
             <span className="pn-face">
               <img src={face} alt="" draggable="false" />
@@ -277,7 +295,9 @@ export function SwarmStage({ store, stageBridge }) {
             </span>
             <span className="pn-plate">
               <b>{ident.name}</b>
-              <em className={'pn-word is-' + state}>{stateMeta.label}</em>
+              <em className={'pn-word is-' + state}>
+                {stateMeta.label}{seatTagOf.has(node.id) ? ' · ' + seatTagOf.get(node.id) : ''}
+              </em>
             </span>
           </button>
         )
@@ -292,7 +312,7 @@ export function SwarmStage({ store, stageBridge }) {
         y={scene.dy}
         kind="daemon"
         label="Daemon"
-        detail={Number.isFinite(scene.ratio) ? Math.round(scene.ratio * 100) + '% Last' : '—'}
+        detail={!Number.isFinite(scene.ratio) || scene.ratio <= 0 ? 'ruht' : 'Auslastung ' + Math.round(scene.ratio * 100) + ' %'}
       />
       <ServicePlate
         x={scene.px}
@@ -301,7 +321,7 @@ export function SwarmStage({ store, stageBridge }) {
         label="Provider"
         // Der Modellname steht in der Kopfzeile und im Titel; auf der Buehne
         // wuerde er nur abgeschnitten. Hier zaehlt der Atem, nicht der Name.
-        detail={`${totalRpm}/${limit} RPM`}
+        detail={`${totalRpm} von ${limit} Anfragen`}
         title={scene.activeModel || 'kein Modell'}
       />
 

@@ -212,7 +212,7 @@ export function renderSkillPoolAkteMarkup(skillPool) {
       '<div class="skill-learning-metric"><span>Effizienzindikator</span><b>' + esc(String(efficiencyPct)) + '%</b></div>' +
       '<div class="skill-learning-metric"><span>Trend</span><b>' + esc(trendLabel) + '</b></div>' +
       '</div>' +
-      '<div class="skill-learning-note">Abgeleitete Heuristik aus Jobstatus, Contract, Evidenz, Laufzeit und Tokenverbrauch. Keine menschliche Qualitätsbewertung.</div>'
+      '<div class="skill-learning-note">Aus dem Verlauf abgeleitet: Ergebnis, Belege und Aufwand. Keine menschliche Qualitätsbewertung.</div>'
     : '<div class="skill-learning-empty">Leistungswerte entstehen aus abgeschlossenen Jobs. Vorher wird kein Skill künstlich bewertet.</div>'
   const provenCombos = combos.filter((combo) => Number(combo.samples || 0) >= 2).slice(0, 3)
   const comboHtml = provenCombos.length
@@ -324,10 +324,10 @@ export function renderProgressionAkteMarkup(progResponse) {
   return renderSkillPoolAkteMarkup(p.skillPool) +
     '<h2>Progression & Erfahrung</h2>' +
     '<div class="kv">' +
-      '<span>Level</span><span>Level ' + esc(String(p.level)) + ' / 4</span>' +
+      '<span>Rang</span><span>Stufe ' + esc(String(p.level)) + ' / 4</span>' +
       '<span>XP</span><span>' + esc(nextTxt) + '</span>' +
       '<span>Belegketten</span><span>' + esc(String(p.receiptSummary?.fullChains || 0)) + ' vollstaendig · ' + esc(String(p.receiptSummary?.pingsAnswered || 0)) + ' beantwortet</span>' +
-      '<span>Schwellen</span><span>' + esc((cal.thresholds || [0, 40, 140, 320]).join(' / ')) + ' (' + esc(cal.basis || 'baseline') + ')</span>' +
+      '<span>Schwellen</span><span>' + esc((cal.thresholds || [0, 40, 140, 320]).join(' / ')) + ' ' + (cal.basis === 'history_median_calibrated' ? 'aus dem Verlauf' : cal.basis === 'calibrated_baseline' ? 'aus der Basis' : 'Standard') + '</span>' +
     '</div>' +
     '<div class="xp-bar"><i style="width:' + Math.max(2, Math.min(100, Number(p.progressPct || 0))) + '%"></i></div>' +
     '<h2>Meilensteine</h2>' + milestonesHtml +

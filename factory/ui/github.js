@@ -268,7 +268,7 @@ const RUN_STATE_LABELS = {
 }
 
 function runStateLabel(state) {
-  return RUN_STATE_LABELS[state] || state || 'Unbekannt'
+  return RUN_STATE_LABELS[state] || 'Unbekannt'
 }
 
 function planState(state) {

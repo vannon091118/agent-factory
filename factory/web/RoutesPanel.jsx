@@ -23,7 +23,7 @@ export function RoutesPanel({ store }) {
       <div className="phead">
         <h2>Routing &amp; Grenzen</h2>
         <span className="hint" title={routing?.endpoint || ''}>
-          {routing?.strategy || 'verteilt'} · {keys.length} Keys · erwartet {routing?.expectedLimit || 0} RPM
+          {routing?.strategy || 'verteilt'} · {keys.length} Schlüssel · bis {routing?.expectedLimit || 0} Anfragen je Minute
           {routing?.endpoint ? ` · ${String(routing.endpoint).replace(/^https?:\/\//, '')}` : ''}
         </span>
       </div>
@@ -50,7 +50,7 @@ export function RoutesPanel({ store }) {
       <div id="keys">
         {keys.length ? keys.map((k) => {
           const ratio = Math.max(0, Math.min(1, k.rpm / Math.max(1, k.learnedLimit)))
-          const detail = `${k.rpm}/${k.learnedLimit} RPM · ${k.latency} ms · ok ${k.ok} · err ${k.err}${k.cooldownMs ? ` · Ruhezeit ${k.cooldownMs} ms` : ''}`
+          const detail = `${k.rpm} von ${k.learnedLimit} Anfragen · ${k.latency} ms · ${k.ok} gut · ${k.err} Fehler${k.cooldownMs ? ` · Ruhezeit ${k.cooldownMs} ms` : ''}`
           return (
             <div key={k.key} className="row" title={detail}>
               <span>
