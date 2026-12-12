@@ -9,7 +9,7 @@ nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
 
 Zählbasis: 243 Module unter `factory/lib/**` (DFS über alle relativen
 
-Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 26 UI-Module unter `factory/ui/*.js`
+Import-Kanten — `from './…'` wie `import './…'` —, maschinell gezogen), 27 UI-Module unter `factory/ui/*.js`
 (dazu `l4.html` sowie `fonts.css`, `theme-base.css`, `theme-l4.css` und `stage-room.css`, die keine Module
 sind) und 8 ausführbare
 Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
@@ -26,7 +26,7 @@ Einstiege unter `factory/*.mjs`. Von denen tragen drei die Architektur
 | `factory/patch.mjs` | 152 | CLI für die Patch-Bundles |
 
 `server.mjs` bedient die UI aus demselben Prozess; die Asset-Route akzeptiert
-nur flache Dateinamen — `factory/server/static.mjs:52`:
+nur flache Dateinamen — `factory/server/static.mjs:61`:
 `/^([a-z0-9-]+)\.(js|css|html|jpg|jpeg|png|webp|svg|woff2)$/`. **Deshalb liegen alle
 UI-Module flach in `factory/ui/`** (`store.js`, `l4-scene.js`, `cast.js`, …). Ein
 Unterordner wäre im Browser ein 404, nicht ein Stilfehler.
@@ -616,7 +616,7 @@ rot, sobald Behauptung und Code auseinanderlaufen.
    enthalten und dürfen nicht als „mehr nicht geprüft" gelesen werden.
    `skills` bleibt Tiefenlauf, weil dort der
    Live-Outjob-Pfad mit echtem Modellaufruf bewusst nicht geprüft wird.
-5. **Flache UI-Dateinamen.** `factory/server/static.mjs:52`; jede neue UI-Datei muss dem
+5. **Flache UI-Dateinamen.** `factory/server/static.mjs:61`; jede neue UI-Datei muss dem
    Muster `^[a-z0-9-]+\.js$` folgen.
 6. **429-/P2-Doktrin.** `router.mjs:29/38/77/99/153/230` und `routing/window.mjs:19/41/56/65`:
    Fenster, `keyFreeAt`, `tpmFreeAt`, `waitFrom`, `rpmLimitFor`,
@@ -812,8 +812,10 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   Die Bytes stehen in der CSV (`bytes_ui_bundle`), nicht hier — drei Zahlen für
 dieselbe Datei waren der Grund für diesen Schnitt. Der Build ist kein Browser-Nachweis; die neue
   Bühne wurde im Preview geöffnet und per Screenshot geprüft
-  (`artifacts/ui-review/42-rework-desktop.png`). Drawer, Release-Fenster und
-  Level-Popup wurden in dieser Runde nicht durchgeklickt.
+  (`artifacts/ui-review/42-rework-desktop.png`). Dev-Host und Klick-Durchlauf
+  stehen in `index.html`, `vite.config.js` und `factory/test/ui-klick.mjs`;
+  Belege unter `artifacts/ui-klick/`. Release-Fenster, Level-Popup und Handwahl
+  bleiben ungeklickt (kein Zustand im Wegwerf-Daemon), offen in `todo.md`.
 
 ### 9.1 Projekt-Contracts und Runtime-Envelope
 

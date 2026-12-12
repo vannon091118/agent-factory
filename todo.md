@@ -1,16 +1,16 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `origin/main` @ `ec14fbf` (#148), `0.0.17`,
-Zweig `fix/gate-changelog-keystore`.
+Stand: **12.12.2026**, Basis `origin/main` @ `bcff274` (#154, gemergt), `0.0.17e`,
+Zweig `fix/ui-klick-ehrlich`.
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
 --reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen
 stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 49 Punkte, 42
-`beauftragt`, 7 `Eigentümer`, 47 mit Datum, zwei mit `Datum unbelegt` und
-Quelle; `P0` 0, `P1` 13, `P2` 36. Gezählt werden nur die Checkbox-Zeilen
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 55 Punkte, 48
+`beauftragt`, 7 `Eigentümer`, 53 mit Datum, zwei mit `Datum unbelegt` und
+Quelle; `P0` 0, `P1` 13, `P2` 42. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -226,3 +226,33 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
   Quelle `docs/agent-assets/AUDIT-5.md`). `object-fit: cover` beschneidet bei
   930 × 292 und 376 × 485 stark; offen ist, ob der Ausschnitt je Breakpoint
   anders sitzt oder das Bild eine eigene Fassung bekommt.
+
+## Klick-Reste, nachgetragen am 2026-12-12
+
+- [ ] `beauftragt` `P2` **Klick-Reste ohne Daten** (2026-12-12). `npm run test:ui:klick`
+  deckt 40 Faelle; Level-Popup, Gilden-Pins, Handwahl und Skriptorium brauchen
+  Zustand, den der Wegwerf-Daemon nicht erzeugt. Abnahme: je Element ein Fall
+  mit Seed, der ohne Handler rot ist.
+- [ ] `beauftragt` `P2` **Release-Fenster ungeklickt** (2026-12-12). Push, PR, Merge,
+  geschlossener Zweig sind nie gegen ein lokales Bare-Repo geklickt worden.
+  Abnahme: vier Faelle in `factory/test/ui-klick.mjs`.
+- [ ] `beauftragt` `P2` **Werkbericht und Freigabe-Annahme ungeklickt** (2026-12-12).
+  Ohne echten Jobbericht gibt es nichts zu oeffnen und nichts anzunehmen.
+  Abnahme: Seed mit Bericht, Schliessen und Annehmen je ein Fall.
+- [ ] `beauftragt` `P2` **Klick-Lauf nicht in der Registry** (2026-12-12). Der Lauf
+  steht als eigenes Skript, nicht in `factory/test/suites.mjs`; der Gate-Lauf
+  nennt ihn deshalb nicht. Abnahme: registriert oder begruendet.
+- [ ] `beauftragt` `P2` **Drei Instanzen passen nicht auf die Buehne** (2026-12-12).
+  Die Buehne zeigt sechs Figuren, sortiert nach Arbeit; die fuenf Legacy-Agenten
+  sind nicht pensionierbar und belegen die Plaetze, drei Instanzen ohne Auftrag
+  fallen heraus. `buehne.instanzen` setzt deshalb die Agentenliste der
+  Statusantwort auf die drei echten Instanzen (Seed ueber `/api/agents`, Bild
+  definiert) — der Zustand „drei Instanzen auf der Buehne“ entsteht im Daemon
+  selbst noch nicht. Abnahme: Auswahlregel (Sitz, Rolle, Arbeit) so aendern,
+  dass mehrere Instanzen einer Rolle sichtbar werden, dann den Fall ohne
+  gesetzte Antwort fahren.
+- [ ] `beauftragt` `P2` **Zweite Namensschicht ohne Beleg** (2026-12-12). Die Buehne
+  zeigt Personenname und Sitz; Gildennamen (Galeiel, Yaraara …) stehen in der
+  Halle. Ob ein Gildenname je auf der Buehne erscheint, ist nicht gemessen.
+  Abnahme: Messung, dann entweder Etikett „Gildenname“ oder Entfernung der
+  zweiten Schicht.

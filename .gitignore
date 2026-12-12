@@ -37,6 +37,8 @@ factory/secrets/*
 
 # Entpackte Browser-Bibliotheken (`npm run test:ui:libs`): Laufzeit, kein Quellstand.
 factory/test/.browser-libs/
+factory/test/.ui-klick/
+factory/test/.ui-shots/
 
 # installierte Testabhaengigkeiten
 node_modules/

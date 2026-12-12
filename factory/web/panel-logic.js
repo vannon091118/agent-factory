@@ -85,6 +85,10 @@ export function truncationLabel(expanded, total) {
   return 'Weniger anzeigen'
 }
 
+
+
+
+
 // Risikokennzahlen als Text. Eine fehlende Zahl ist keine Null: bei zu kleiner
 // Stichprobe steht die Zahl der Messungen gegen die Mindestmenge da, und der
 // Prozentwert erscheint gar nicht. Prozente sind ganzzahlig, damit keine

@@ -148,6 +148,53 @@ Stand 2026-12-12: `0.0.13y` und `0.0.13x` sind hier, weil `0.0.17` den Changelog
   Besetzung. `npm test`: 981 PASS, 2 FAIL ausschliesslich `browserPin`
   (Chromium fehlt, offener Punkt in `todo.md`); `npm run test:docs` Exit 0.
 
+Stand 2026-12-12: `0.0.16` und der Nachtrag `0.0.16` sind hier, weil die
+Eintraege `0.0.17d` (Daemon-P0, Oberflaeche, Instanzen) und `0.0.17e` (fuenf
+Bedienfehler) den Changelog ueber 300 Zeilen schoben.
+
+## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
+
+**Zweig `refactor/daten-fluss`**, abgezweigt von `main` @ `844d7e2` (#135,
+`0.0.15`). Kein Kit, keine Rebase-Fremdquelle, keine neue Abhaengigkeit.
+
+- **400 Zeilen sind jetzt maschinell.** `factory/test/loc-limit.mjs` zaehlt
+  `lib/**/*.mjs`, `ui/**/*.js`, `web/**/*.jsx` (286 Dateien, Baseline
+  `loc-baseline.json`, darf nicht wachsen): Scan, unbekannte Datei ueber 400,
+  Wachstum, Baseline-Pfade. Gate-Suite `locLimit` (4), negativ belegt:
+  401 Zeilen rot, eine Zeile Wachstum rot, danach gruen.
+- **Der Datenfluss ist nach Verantwortung geteilt.** `llm.mjs` 606 -> 388,
+  `providers.mjs` 438 -> 37 (`provider-{catalog,keys,model}.mjs`),
+  `context-compression.mjs` 565 -> 155 (`compression/*`), `atomizer.mjs`
+  432 -> 25 (`atomizer/*`). Die Fassaden halten nur die Exportliste.
+- **Doku und Registry nachgezogen.** `docs/ARCHITEKTUR.md` nennt 227 Module, 0
+  Zyklen; `REGISTRY_MIN` steht auf dem gemessenen Stand.
+- **P0 Benutzerprofil: akzeptiert, nicht behoben.** `f8bda50`, #141,
+  2026-12-12: die Historie bleibt (`git filter-repo` findet nicht statt), das
+  Repo bleibt oeffentlich, die Veroeffentlichung laeuft spaeter unter einem
+  anderen Account. `factory/memory/user-profile.md` bleibt in `703b826`
+  abrufbar.
+- **Prompt-Bremse und Host-Pruefung.** `9579cc7`, #138, 2026-12-12:
+  `skills/sanitize.mjs` erkennt Staemme, `server/shared.mjs`
+  (`requireTrustedHost`) weist fremde Hosts vor der Token-Pruefung ab; Tests
+  `skills.mjs` und `auth-routes.mjs`.
+- **`ui.modules` trennt Modul und Boot.** `9579cc7`, #138, 2026-12-12:
+  `e2e.mjs:434-441` verlangt `export` nur von `core` und `store`, vom Boot die
+  Importe; Commit-Beleg `npm run test:e2e` 80/80.
+
+## Nachtrag 0.0.16 — Festlegungen ohne eigenen Versionsschnitt
+
+Zwei Punkte liefen ohne Versionsschnitt auf `main`; ihre Abschnitte liegen im
+Archiv oder sind gar nicht als Version gefuehrt. Datum und Hash sind belegt.
+Der Block steht am Kopf der Versionsliste, gehoert aber nicht in ihre
+Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
+
+- **„929 von 929" ist eine Gate-Zahl.** `0a7379f`, Version `0.0.13`,
+  2026-12-11, kein PR: das Ergebnis von `npm test` auf `23e8dcd`, ohne
+  `test:deep`, `test:e2e` und Docker. Wer sie zitiert, nennt den Ausschnitt.
+- **Kein CI, der Hook ist der Ersatz.** `875e545`, Version `0.0.10`,
+  2026-12-08, kein PR: zwei Workflow-Dateien entfernt, Grund im Body und in
+  der README-FAQ; `docs-kanon.mjs` macht einen neuen Workflow rot.
+
 ## 0.0.15 — 2026-12-12 — Browserstand im Baum, Live-Lauf in der Registry, Catches mit Zeile
 
 **Zweig `chore/betrieb-belege`**, abgezweigt von `main` @ `27ae916` (#134,

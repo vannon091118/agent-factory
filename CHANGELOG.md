@@ -31,6 +31,89 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17e — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
+
+Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
+(`64e6769`) enthalten, weil die Arbeit denselben Klick-Pfad traegt.
+
+- **Ein Klick oeffnet.** `button:active` setzte `transform: translateY(1px)` und
+  hob die Zentrierung von `.pn-node` auf; jetzt senkt `translate` den Knopf
+  additiv, und der Knoten faengt den Zeiger.
+- **Die Auswahl schliesst nur von aussen.** Der Backdrop hing an `click`; jetzt
+  entscheidet `onMouseDown` auf dem Hintergrund, Escape schliesst, Tab nie.
+- **Der Startpfad ist der zuletzt gewaehlte.** Er liegt unter
+  `factory.workspace.parentPath.v1`, ein toter Pfad faellt mit Hinweis zurueck.
+- **Zwei Saetze statt Absatz.** Missionsberichte sind verdichtet, Rohtext im
+  `title`.
+- **Jede Sitzung beginnt sauber.** Chat und Dock haengen am `key`, Filter
+  fallen beim Wechsel zurueck.
+
+## 0.0.17d — 2026-12-12 — Jeder Klick sagt, was er tut
+
+**Zweig `fix/ui-klick-ehrlich`**, auf `origin/main` @ `ec14fbf` (`#148`) per
+Merge nachgezogen, keine neue Abhaengigkeit.
+
+**P0: der Daemon lieferte eine leere Seite.** `factory/shared/domain.mjs` wird
+als `/ui/domain.js` ausgeliefert und importiert die Ereignis-Sprache relativ
+(`./ereignis-sprache.mjs`). Der Browser fragte `/ui/ereignis-sprache.mjs` an,
+die Allowlist in `factory/server/static.mjs` kannte die Datei nicht: 404, Boot
+brach ab, `#app-shell` blieb leer, 0 Knoepfe, 0 Bilder. `npm test` merkte es
+nicht, weil keine Suite die Seite im Browser bis zum Inhalt fuhr. Jetzt liefert
+der Daemon dieselbe Datei unter demselben Pfad; `daemon.rendert` in
+`factory/test/ui-klick.mjs` faehrt 1440 und 390 px bis zum gerenderten Inhalt
+und wird ohne die Route rot.
+
+**Entwicklerenglisch raus.** Akte: `Owner` und `Owner-History` heissen
+„Gefuehrt von“ und „Fruehere Fuehrungen“, `Instanz` samt Kennung, `Tokens`,
+`tok`, `ctx`, `X / Y XP (47 %)` und `(history_median_calibrated)` sind weg;
+sichtbar sind Zustand, Zeit, „Noch N EP bis zur naechsten Stufe“ und ein Satz
+zur Eichung. Uebergaben nennen Figuren statt Rollen. Skill-Pool: „Bündeln: an“,
+„Meisterkraefte bündeln“, „Stufe“ statt `Lv`, „EP“ statt Skill-XP, keine
+Gewichtszahl. `Contract ungueltig` wird „Regel verletzt“, ein unbekannter
+GitHub-Zustand heisst „Unbekannt“, nicht `failed`.
+
+**Namen und Klone.** Rollen ohne Personennamen zeigten ihren Schluessel
+(`code-searcher`, `compress`). `nameFor()` liefert jetzt die vorhandene Gattung
+(„Spurenleserin“, „Gargoyle“). Steht dieselbe Rolle mehrfach auf der Buehne,
+traegt jede weitere Instanz ihren Sitz („Ren · Sitz 2“), abgeleitet aus dem
+Szenenknoten — keine neue Identitaet, keine erfundene Ziffer.
+
+**Nullzeilen und Dichtezahlen.** Vier Nullen in der Kopfzeile sind ein Satz
+geworden („Noch keine Meldung unterwegs“), der Fokus steht als `8/10` ohne
+`Marker 0`, `0/40 RPM` heisst „0 von 40 Anfragen“, `% Last` heisst „ruht“ oder
+„Auslastung N %“, `Q/E` heisst „Qualitaet / sparsam“, Team sagt „Figuren“ und
+„Plaetze“ statt `17/12`.
+
+**Instanzen statt Klonarmee.** Drei Instanzen derselben Rolle hiessen dreimal
+„Hana“; die Plakette trennt jetzt Name, Rollenetikett (Gattung aus der
+Cast-Quelle) und Sitz: „Hana · Sitz 2“; die Gattung (Runenleserin) steht im Titel und im
+aria-Label, weil sie auf der 132-px-Plakette zu „Runen…“ abgeschnitten wurde.
+Auch die erste Instanz nennt ihren Sitz. `archetypeFor()` in `factory/ui/cast.js`
+liefert das Etikett,
+`BoardPanel` zaehlt „Figuren im Dienst“ statt Rollen und vergibt eindeutige
+Keys (drei gleiche Rollen warfen vorher eine React-Warnung ueber doppelte
+Keys). Neuer Klickfall `buehne.instanzen`: drei echte Instanzen im Daemon,
+Statusantwort auf diese drei gesetzt (die Buehne zeigt sechs, die Legacy-Team-
+Zeilen sind nicht pensionierbar), drei unterscheidbare Plaketten, Klick auf die
+zweite oeffnet ihre Akte, Beleg `artifacts/ui-klick/klone-1440.png`.
+
+**„Basis: unbekannt“ war nie erreichbar.** Gemessen: `calibrationBasis` kommt
+ausschliesslich als `calibrated_baseline` oder `default_baseline`
+(`factory/lib/progression/rules.mjs:44`, `factory/ui/progression.js:183`). Der
+Zweig lief nie und behauptete fuer jeden anderen Wert „unbekannt“. Er sagt
+jetzt „Basis: ohne Angabe“ mit dem Titel „Keine Basis gemeldet“; der Klickfall
+prueft zusaetzlich, dass das Etikett nicht „unbekannt“ lautet.
+
+**Telefon.** Der Raum schrumpfte auf 197 px Hoehe. Unter 899 px behaelt die
+Buehne ihre Fassung (760x401) und wird im `netwrap` gepannt; unter 560 px
+bleiben drei Kennzahlen statt sieben. Belege `artifacts/ui-klick/`.
+
+**Geprueft.** `npm run test:ui:klick`: 39/39 (neu `daemon.rendert`).
+`npm test`: GATE pass, 1006/1006, 0 skip. `npm run test:docs`: gruen.
+`ereignisSprache` steht jetzt im Bereich `ui` der Scope-Tabelle, damit das Gate
+die neue Suite nicht als ungemappt meldet; `registry:record` hat die
+Sollwerte aus dem gemessenen Lauf nachgezogen (gate 50, nativeSum 2666).
+
 ## 0.0.17c — 2026-12-12 — Gate, Zahlen und Lizenzen geradegezogen
 
 **Zweig `fix/gate-changelog-keystore`**, abgezweigt von `origin/main` @ `ec14fbf`
@@ -204,46 +287,3 @@ Keine neue Abhaengigkeit.
   Jenovas, `--peach` liegt 29 Grad neben `--warn`; auf Papier fallen die
   Cast-Akzente auf 1.13–2.42:1 (Literal in `factory/ui/cast.js`, eigener
   Auftrag). Empfehlung `kante`, Abnahme beim Eigentuemer.
-
-## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
-
-**Zweig `refactor/daten-fluss`**, abgezweigt von `main` @ `844d7e2` (#135,
-`0.0.15`). Kein Kit, keine Rebase-Fremdquelle, keine neue Abhaengigkeit.
-
-- **400 Zeilen sind jetzt maschinell.** `factory/test/loc-limit.mjs` zaehlt
-  `lib/**/*.mjs`, `ui/**/*.js`, `web/**/*.jsx` (286 Dateien, Baseline
-  `loc-baseline.json`, darf nicht wachsen): Scan, unbekannte Datei ueber 400,
-  Wachstum, Baseline-Pfade. Gate-Suite `locLimit` (4), negativ belegt:
-  401 Zeilen rot, eine Zeile Wachstum rot, danach gruen.
-- **Der Datenfluss ist nach Verantwortung geteilt.** `llm.mjs` 606 -> 388,
-  `providers.mjs` 438 -> 37 (`provider-{catalog,keys,model}.mjs`),
-  `context-compression.mjs` 565 -> 155 (`compression/*`), `atomizer.mjs`
-  432 -> 25 (`atomizer/*`). Die Fassaden halten nur die Exportliste.
-- **Doku und Registry nachgezogen.** `docs/ARCHITEKTUR.md` nennt 227 Module, 0
-  Zyklen; `REGISTRY_MIN` steht auf dem gemessenen Stand.
-- **P0 Benutzerprofil: akzeptiert, nicht behoben.** `f8bda50`, #141,
-  2026-12-12: die Historie bleibt (`git filter-repo` findet nicht statt), das
-  Repo bleibt oeffentlich, die Veroeffentlichung laeuft spaeter unter einem
-  anderen Account. `factory/memory/user-profile.md` bleibt in `703b826`
-  abrufbar.
-- **Prompt-Bremse und Host-Pruefung.** `9579cc7`, #138, 2026-12-12:
-  `skills/sanitize.mjs` erkennt Staemme, `server/shared.mjs`
-  (`requireTrustedHost`) weist fremde Hosts vor der Token-Pruefung ab; Tests
-  `skills.mjs` und `auth-routes.mjs`.
-- **`ui.modules` trennt Modul und Boot.** `9579cc7`, #138, 2026-12-12:
-  `e2e.mjs:434-441` verlangt `export` nur von `core` und `store`, vom Boot die
-  Importe; Commit-Beleg `npm run test:e2e` 80/80.
-
-## Nachtrag 0.0.16 — Festlegungen ohne eigenen Versionsschnitt
-
-Zwei Punkte liefen ohne Versionsschnitt auf `main`; ihre Abschnitte liegen im
-Archiv oder sind gar nicht als Version gefuehrt. Datum und Hash sind belegt.
-Der Block steht am Kopf der Versionsliste, gehoert aber nicht in ihre
-Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
-
-- **„929 von 929" ist eine Gate-Zahl.** `0a7379f`, Version `0.0.13`,
-  2026-12-11, kein PR: das Ergebnis von `npm test` auf `23e8dcd`, ohne
-  `test:deep`, `test:e2e` und Docker. Wer sie zitiert, nennt den Ausschnitt.
-- **Kein CI, der Hook ist der Ersatz.** `875e545`, Version `0.0.10`,
-  2026-12-08, kein PR: zwei Workflow-Dateien entfernt, Grund im Body und in
-  der README-FAQ; `docs-kanon.mjs` macht einen neuen Workflow rot.

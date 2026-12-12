@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { shallowEqual } from '/ui/store-selectors.js'
 import { buildScene } from '/ui/l4-scene.js'
-import { identity } from '/ui/characters.js'
-import { assignPortraits, canonicalRole } from '/ui/cast.js'
+import { archetypeFor, identity } from '/ui/characters.js'
+import { assignPortraits, canonicalRole, nameFor } from '/ui/cast.js'
 import { H, W } from '/ui/graph-geometry.js'
 import { HEALTH_STATES } from '/ui/swarm-health.js'
 import { SITUATION_META, roomSrc, situationFor, stateCutForPool } from '../assets.js'
@@ -158,6 +158,36 @@ export function SwarmStage({ store, stageBridge }) {
 
   const nodes = scene.nodes || []
   const known = nodes.every((node) => scene.posOf.get(node.id))
+  // Dieselbe Rolle darf mehrfach auftreten; zwei Instanzen tragen aber denselben
+  // Namen und waeren ohne Zusatz Klone. Die erste bleibt schlicht, jede weitere
+  // nennt ihren Sitz: `seat`/`slot` aus dem Szenenknoten, sonst die Reihenfolge
+  // der Knoten derselben Rolle in dieser Szene.
+  const seatTagOf = new Map()
+  const nodesByRole = new Map()
+  for (const node of nodes) {
+    const list = nodesByRole.get(node.role) || []
+    list.push(node)
+    nodesByRole.set(node.role, list)
+  }
+  for (const list of nodesByRole.values()) {
+    if (list.length < 2) continue
+    // Auch die erste Instanz nennt ihren Sitz: sonst steht sie ohne Etikett
+    // neben „Sitz 2“ und „Sitz 3“, und der Leser haelt sie fuer die Rolle
+    // selbst statt fuer eine von drei Figuren.
+    list.forEach((node, index) => {
+      // `seat`/`slot` sind 0-basiert; angezeigt wird der Sitz ab 1.
+      const raw = Number(node.seat ?? node.slot)
+      const seat = Number.isFinite(raw) ? (raw < 1 ? raw + 1 : raw) : index + 1
+      seatTagOf.set(node.id, 'Sitz ' + seat)
+    })
+  }
+
+  // Das Rollenetikett ist die Gattung, ausser die Figur heisst selbst so
+  // (dann stuende sie zweimal da).
+  const roleLabelOf = (role) => {
+    const archetype = archetypeFor(role)
+    return archetype && archetype !== nameFor(role) ? archetype : ''
+  }
 
   const openAgent = (agentId) => {
     if (!agentId) return
@@ -257,25 +287,35 @@ export function SwarmStage({ store, stageBridge }) {
             style={{ left: percent(scene.posOf.get(node.id).x, W), top: stageTop(scene.posOf.get(node.id).y, H), '--ring': ident.accent }}
             onClick={() => openAgent(node.id)}
             onPointerDown={(event) => {
-              // Die Aktion haengt am getroffenen Knoten, nicht an seiner Stelle.
-              // Waehrend die Buehne sortiert, wandert die Figur unter dem Zeiger;
-              // ohne Zeigerfang endet der Druck auf dem Hintergrund und `click`
-              // faellt aus. Der Fang endet mit dem Loslassen von selbst.
+              // Die Buehne sortiert ihre Figuren waehrend des Drucks neu (900 ms
+              // steps). Ohne Zeigerfang wandert die Figur unter dem Finger weg,
+              // der Klick landet auf der Flaeche und nichts oeffnet. Der Fang
+              // haelt den Zeiger bis zum Loslassen an dieser Figur — der erste
+              // Klick oeffnet, auch wenn die Figur danach ihre Lage aendert.
               try { event.currentTarget.setPointerCapture?.(event.pointerId) } catch {}
             }}
             onPointerEnter={() => { setHovered(node.id); stageBridge?.setPointerTarget?.(node.id) }}
             onPointerLeave={() => { setHovered(null); stageBridge?.setPointerTarget?.(null) }}
             onFocus={() => { setHovered(node.id); stageBridge?.setPointerTarget?.(node.id) }}
             onBlur={() => { setHovered(null); stageBridge?.setPointerTarget?.(null) }}
-            title={`${ident.name} · ${node.role} · ${stateMeta.label}`}
-            aria-label={`${ident.name}, ${node.role}, ${stateMeta.label}`}
+            title={[ident.name, roleLabelOf(node.role), seatTagOf.get(node.id), stateMeta.label].filter(Boolean).join(' · ')}
+            aria-label={[ident.name, roleLabelOf(node.role), seatTagOf.get(node.id), stateMeta.label].filter(Boolean).join(', ')}
           >
             <span className="pn-face">
               <img src={face} alt="" draggable="false" />
               <span className={'pn-state-dot is-' + state} aria-hidden="true" />
             </span>
+            {/* Zwei Schichten, klar getrennt: der Name gehoert der Figur, das
+                Etikett der Rolle (Gattung) und ihrem Sitz. Der Zustand steht
+                rechts. Die Gildenfigur mit eigenem Namen (Galeiel, Yaraara …)
+                erscheint in der Halle, nicht hier — sonst raet der Leser, welche
+                der beiden Zeilen die Person ist. */}
             <span className="pn-plate">
-              <b>{ident.name}</b>
+              {/* Sichtbar: Figur und Sitz. Die Gattung steht im Titel und im
+                  aria-Label, nicht auf der Plakette — „Runenleserin · Sitz 2“
+                  wurde bei 160 px zu „Runen…“ abgeschnitten, und eine halbe
+                  Zeile ist keine Auskunft. */}
+              <b>{ident.name}{seatTagOf.has(node.id) ? ' · ' + seatTagOf.get(node.id) : ''}</b>
               <em className={'pn-word is-' + state}>{stateMeta.label}</em>
             </span>
           </button>
@@ -291,7 +331,7 @@ export function SwarmStage({ store, stageBridge }) {
         y={scene.dy}
         kind="daemon"
         label="Daemon"
-        detail={Number.isFinite(scene.ratio) ? Math.round(scene.ratio * 100) + '% Last' : '—'}
+        detail={!Number.isFinite(scene.ratio) || scene.ratio <= 0 ? 'ruht' : 'Auslastung ' + Math.round(scene.ratio * 100) + ' %'}
       />
       <ServicePlate
         x={scene.px}
@@ -300,7 +340,7 @@ export function SwarmStage({ store, stageBridge }) {
         label="Provider"
         // Der Modellname steht in der Kopfzeile und im Titel; auf der Buehne
         // wuerde er nur abgeschnitten. Hier zaehlt der Atem, nicht der Name.
-        detail={`${totalRpm}/${limit} RPM`}
+        detail={`${totalRpm} von ${limit} Anfragen`}
         title={scene.activeModel || 'kein Modell'}
       />
 

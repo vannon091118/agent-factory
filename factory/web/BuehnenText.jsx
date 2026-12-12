@@ -4,7 +4,7 @@
 // Gilden-Status; hier wird kein Satz erfunden.
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { api } from '/ui/core.js'
-import { canonicalRole } from '/ui/cast.js'
+import { canonicalRole, nameFor } from '/ui/cast.js'
 import {
   DIALOGUE_MAX_TURNS,
   DIALOGUE_TTL_MS,
@@ -241,11 +241,10 @@ export function BuehnenText({ store }) {
 
   const meta = shown
     ? [
-        shown.roleLabel || shown.role,
-        shown.level ? 'Lv ' + shown.level : '',
-        // Die Gilden-Identitaet ist provider/model, nicht nur der Rollenname.
-        // Ohne diesen Zusatz saehen beide Namensebenen identisch aus.
-        shown.identityKey && shown.identityKey !== shown.role ? 'ID ' + shown.identityKey : '',
+        // Nur die Figur, kein Rollenschluessel und keine Kennung: die Blase
+        // erzaehlt eine Szene, sie fuehrt keine Tabelle.
+        nameFor(shown.role),
+        shown.level ? 'Stufe ' + shown.level : '',
         shown.toName ? 'an ' + shown.toName : '',
       ].filter(Boolean).join(' · ')
     : ''
@@ -275,7 +274,7 @@ export function BuehnenText({ store }) {
           </span>
           <span className="l4-bt-cast" aria-label="Figur auf der Bühne">
             <i style={{ background: active.castAccent }} aria-hidden="true" />
-            Figur <b>{active.castName}</b>
+            Figur <b>{nameFor(active.role)}</b>
             {active.toName ? <em>→ {active.toName}</em> : null}
           </span>
           <span className="l4-bt-line">{active.text}</span>

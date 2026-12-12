@@ -5,7 +5,7 @@ import { phaseOfJob } from '/ui/l4-phases.js'
 import { Avatar } from './Avatar.jsx'
 import { ReportShelf } from './ReportShelf.jsx'
 import { useStoreSelector } from './useStoreSelector.js'
-import { bumpUnread, composeIntakeText, intakeActionHint, isNearBottom, primaryActionLabel } from './panel-logic.js'
+import { bumpUnread, composeIntakeText, isNearBottom } from './panel-logic.js'
 import { nameFor } from '/ui/cast.js'
 
 const ORCHESTRATOR_NAME = nameFor('orchestrator')
@@ -32,13 +32,9 @@ export function OrchestratorChatPanel({ store }) {
     selectedSessionId,
     optimisticChat,
     progression,
-    intakePreview,
   } = useStoreSelector(store, store.selectors.orchestratorChat)
   const { activeRailTab } = useStoreSelector(store, store.selectors.layout)
 
-  const [draft, setDraft] = useState('')
-  const [contextNote, setContextNote] = useState('')
-  const [showContext, setShowContext] = useState(false)
   const [sending, setSending] = useState(false)
   const [scopeAll, setScopeAll] = useState(false)
   const [globalJobs, setGlobalJobs] = useState(null)
@@ -489,10 +485,6 @@ export function OrchestratorChatPanel({ store }) {
   }, [orchJobs, standaloneJobs, childrenByParent, outjobBySourceJob, activatedByJob, recentEvents, events, currentMission, optimisticChat, impulseByJob, progression, scopeSessionId, scopedJobIds, scopeAll])
 
   const readOnlyScope = scopeAll && Boolean(selectedSessionId)
-  const previewText = composeIntakeText(draft, contextNote)
-  const previewLane = intakePreview?.text === previewText ? intakePreview.lane : undefined
-  const actionLabel = primaryActionLabel({ lane: previewLane, live: Boolean(liveOrch) })
-  const laneHint = intakeActionHint(previewLane, ORCHESTRATOR_NAME)
 
   const scrollFeedToBottom = () => {
     const el = feedRef.current
@@ -538,10 +530,6 @@ export function OrchestratorChatPanel({ store }) {
     setUnread(0)
   }, [selectedSessionId])
 
-  useEffect(() => {
-    if (!scopeAll) store.previewIntake?.(previewText)
-  }, [previewText, scopeAll, store])
-
   // Echter globaler Status für die Gesamtansicht. Bewusst Polling statt SSE:
   // der Snapshot ist ein Lesebild und darf den Session-Status nicht ersetzen.
   useEffect(() => {
@@ -575,31 +563,17 @@ export function OrchestratorChatPanel({ store }) {
     scrollFeedToBottom()
   }, [activeRailTab])
 
+  // Eine Eingabe fuer den Direktkanal: das Auftragsfeld im Dock. Das Panel
+  // fuehrt das Gespraech; zwei Textfelder mit demselben Ziel waren zwei Wege
+  // zum selben Ort. Die Vorschlaege senden deshalb direkt.
   const submitMessage = async (textToSend) => {
     const clean = String(textToSend || '').trim()
     if (!clean || sending || readOnlyScope) return
-    const payload = composeIntakeText(clean, contextNote)
     setSending(true)
-    setDraft('')
-    setContextNote('')
-    setShowContext(false)
     try {
-      await store.sendOrchestratorChat(payload)
+      await store.sendOrchestratorChat(composeIntakeText(clean))
     } finally {
       setSending(false)
-    }
-  }
-
-  const handleSubmit = async (e) => {
-    e.preventDefault()
-    if (readOnlyScope) return
-    await submitMessage(draft)
-  }
-
-  const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault()
-      void submitMessage(draft)
     }
   }
 
@@ -646,16 +620,16 @@ export function OrchestratorChatPanel({ store }) {
               className={'orch-scope-btn' + (scopeAll ? ' is-all' : '')}
               onClick={() => setScopeAll((value) => !value)}
               title={scopeAll
-                ? 'Zurück auf die gewählte Session'
+                ? 'Zurück auf das gewählte Kapitel'
                 : 'Alle Sessions anzeigen — lesend, ohne Aufträge zu starten'}
             >
               {scopeAll
                 ? 'Gesamtansicht · alle Sessions'
-                : `Session · ${shortTask(selectedSession?.name || 'gewählt', 30)}`}
+                : `Kapitel · ${shortTask(selectedSession?.name || 'gewählt', 30)}`}
             </button>
           ) : (
             <>
-              <span className="orch-scope-static">Gesamtansicht · keine Session</span>
+              <span className="orch-scope-static">Gesamtansicht · kein Kapitel</span>
               <button
                 type="button"
                 className="ghost orch-scope-btn"
@@ -664,7 +638,7 @@ export function OrchestratorChatPanel({ store }) {
                   store.setMonitorTab('sessions')
                 }}
               >
-                Session wählen
+                Kapitel wählen
               </button>
             </>
           )}
@@ -706,7 +680,7 @@ export function OrchestratorChatPanel({ store }) {
         ) : !messages.length && scopeAll ? (
           <div className="orch-welcome">
             <p className="orch-welcome-lead">
-              Keine geladenen Läufe in der Gesamtansicht. Wähle eine Session, um direkt mit {ORCHESTRATOR_NAME} zu sprechen.
+              Keine geladenen Läufe in der Gesamtansicht. Wähle ein Kapitel, um direkt mit {ORCHESTRATOR_NAME} zu sprechen.
             </p>
           </div>
         ) : !messages.length ? (
@@ -720,7 +694,8 @@ export function OrchestratorChatPanel({ store }) {
                   key={prompt}
                   type="button"
                   className="ghost orch-starter"
-                  onClick={() => setDraft(prompt)}
+                  disabled={sending || readOnlyScope}
+                  onClick={() => { void submitMessage(prompt) }}
                 >
                   {prompt}
                 </button>
@@ -742,7 +717,9 @@ export function OrchestratorChatPanel({ store }) {
                   <span className="orch-msg-author">
                     {msg.who === 'user' ? 'Du' : msg.authorName}
                   </span>
-                  {msg.authorRole ? <span className="orch-msg-subrole">· {msg.authorRole}</span> : null}
+                  {msg.authorRole && !identity(msg.authorRole) ? (
+                    <span className="orch-msg-subrole">· {msg.authorRole}</span>
+                  ) : null}
                   {msg.tag ? <span className="orch-msg-tag">{msg.tag}</span> : null}
                   <span className="orch-msg-time">{msg.time}</span>
                 </div>
@@ -769,7 +746,7 @@ export function OrchestratorChatPanel({ store }) {
                     <button
                       type="button"
                       className="orch-dossier-link"
-                      onClick={() => store.openJobDossier(msg.jobId, 'orch-chat-input').catch(() => {})}
+                      onClick={() => store.openJobDossier(msg.jobId, 'task').catch(() => {})}
                     >
                       Akte öffnen
                     </button>
@@ -803,9 +780,8 @@ export function OrchestratorChatPanel({ store }) {
         </button>
       ) : null}
 
-      <form className="orch-compose" id="orch-chat-form" onSubmit={handleSubmit}>
-        {!scopeAll && (approvals.pending.length || approvals.contracts.length) ? (
-          <div className="orch-approvals">
+      {!scopeAll && (approvals.pending.length || approvals.contracts.length) ? (
+        <div className="orch-approvals">
             {approvals.pending.map((entry) => (
               <div key={entry.id} className="orch-approval">
                 <div className="orch-approval-head">
@@ -831,67 +807,8 @@ export function OrchestratorChatPanel({ store }) {
                 </div>
               </div>
             ))}
-          </div>
-        ) : null}
-        {showContext && !readOnlyScope ? (
-          <input
-            type="text"
-            className="orch-context-input"
-            placeholder="Optionaler Kontext / Datei-Hinweis …"
-            value={contextNote}
-            onChange={(e) => setContextNote(e.target.value)}
-          />
-        ) : null}
-        <textarea
-          id="orch-chat-input"
-          rows={2}
-          maxLength={4000}
-          placeholder={readOnlyScope
-            ? 'Gesamtansicht ist lesend — Session wählen …'
-            : liveOrch
-              ? `Direkt an ${ORCHESTRATOR_NAME} senden (Scope anpassen, nachfragen) …`
-              : selectedSessionId
-                ? 'Auftrag, Frage oder Mission …'
-                : 'Frage oder Auftrag ohne Session …'}
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={handleKeyDown}
-          disabled={readOnlyScope || (selectedSession?.state !== undefined && selectedSession.state !== 'active')}
-        />
-        <div className="orch-compose-bar">
-          {readOnlyScope ? null : (
-            <button
-              type="button"
-              className={'orch-ctx-btn' + (showContext ? ' on' : '')}
-              onClick={() => setShowContext((v) => !v)}
-            >
-              Kontext {showContext ? '▴' : '▾'}
-            </button>
-          )}
-          <span className="orch-compose-hint">
-            {readOnlyScope
-              ? 'Gesamtansicht ist lesend — wähle eine Session'
-              : liveOrch
-                ? 'Sendet direkt in die laufende Mission'
-                : laneHint
-                  ? `Erwartet: ${laneHint} · Enter sendet`
-                  : 'Enter sendet · Shift+Enter Umbruch'}
-          </span>
-          <button
-            className="primary orch-send-btn"
-            type="submit"
-            id="orch-chat-send"
-            disabled={sending || !draft.trim() || readOnlyScope}
-            aria-label={actionLabel}
-            title={actionLabel}
-          >
-            <svg width="16" height="16" viewBox="0 0 18 18" fill="none" aria-hidden="true">
-              <path d="M15.8 2.2 7.6 10.4M15.8 2.2l-4.6 13.6-3.6-5.4L2.2 6.8l13.6-4.6Z" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-            <span>{actionLabel}</span>
-          </button>
         </div>
-      </form>
+      ) : null}
     </section>
   )
 }
