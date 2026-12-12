@@ -1,6 +1,6 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `main` @ `051e48a` (#146, gemergt), `0.0.17c`,
+Stand: **12.12.2026**, Basis `main` @ `ec14fbf` (#148, gemergt), `0.0.17d`,
 Zweig `fix/ui-klick-ehrlich`.
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
