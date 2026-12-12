@@ -812,8 +812,10 @@ Turn schreibt eine Zeile, und der Leitstand zeigt sie.
   Die Bytes stehen in der CSV (`bytes_ui_bundle`), nicht hier — drei Zahlen für
 dieselbe Datei waren der Grund für diesen Schnitt. Der Build ist kein Browser-Nachweis; die neue
   Bühne wurde im Preview geöffnet und per Screenshot geprüft
-  (`artifacts/ui-review/42-rework-desktop.png`). Drawer, Release-Fenster und
-  Level-Popup wurden in dieser Runde nicht durchgeklickt.
+  (`artifacts/ui-review/42-rework-desktop.png`). Dev-Host und Klick-Durchlauf
+  stehen in `index.html`, `vite.config.js` und `factory/test/ui-klick.mjs`;
+  Belege unter `artifacts/ui-klick/`. Release-Fenster, Level-Popup und Handwahl
+  bleiben ungeklickt (kein Zustand im Wegwerf-Daemon), offen in `todo.md`.
 
 ### 9.1 Projekt-Contracts und Runtime-Envelope
 

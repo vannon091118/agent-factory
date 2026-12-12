@@ -31,6 +31,50 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17b — 2026-12-12 — Jeder Klick sagt, was er tut
+
+**Zweig `fix/ui-klick-ehrlich`**, auf `origin/main` @ `0ddcf95` (`0.0.16`) mit dem
+Cherry-Pick von `fix/ui-fuenf-bedienfehler` (`64e6769`), keine neue Abhängigkeit.
+
+**Der Host ist jetzt echt.** `npm run dev:ui` hatte keinen Einstieg (kein
+`index.html`, kein Proxy): der „Dev-Server“ war ein 404. `index.html` lädt
+den Quell-Boot, `vite.config.js` proxyt `/api` und `/ui` auf den Daemon und
+bleibt ohne `changeOrigin`, weil der Daemon Host **und** Origin gegen dieselbe
+Allowlist prüft. Den Dev-Port trägt der Test-Daemon in
+`FACTORY_EXTRA_ORIGINS` ein. Kleines Netz, ehrliche Kette.
+
+**37 Klickfälle, jeder mit echter Maus und harter Erwartung.** Vier Dinge waren
+nicht kaputt, sondern unsichtbar:
+
+- **Jede Rückmeldung war leer.** `ToastBar` las den Store einmal beim Mount und
+  abonnierte ihn nie. Jedes `showToast` schrieb Zustand, den niemand las. Jetzt
+  `useStoreSelector`; `freigaben.leer` und `kapitel.archiv` belegen es.
+- **Der Idle-Dialog war unklickbar.** Der Knopf hatte keine Regel in
+  `theme-base.css` und lag unter der Raumgrafik. Jetzt heißt er „Plaudern“,
+  steht im Bühnenkopf und tut dasselbe.
+- **Zwei Eingänge, ein Ziel.** Der Dock trug eine zweite Navigation (sieben
+  Knöpfe), das Büro ein zweites Textfeld mit demselben „Mission starten“. Die
+  Knopfreihe ist weg; das Büro führt das Gespräch, das Auftragsfeld sendet. Die
+  Startvorschläge senden jetzt direkt statt ein zweites Feld zu füllen.
+- **Die Akte sprach in Tabellen.** Vorgangsakte und Vollansicht zeigten
+  Contract-JSON, Agent-/Session-/Thread-Kennungen, Pfade, Schlüsselnamen und
+  Byte-Bilanzen. Sichtbar sind jetzt Zustand, Stimme, Zeiten, Arbeitsregel,
+  Auftrag und Ergebnis; Kennungen bleiben am `data-job-id`.
+
+**Texte gegen die Identitätsdateien.** Quelle sind `factory/identities.csv` und
+`docs/agent-assets/CAST.md`. Entfernt: `Board-Pings` → `Meldungen`,
+`Requests/Min · 1 Keys` → `Anfragen` (Rate im `title`), `Modell` → `Stimme`, `Sessions` →
+`Kapitel`, `Session wählen` → `Kapitel wählen`, `Lane` → „entscheidet, was
+daraus wird“, `RPM`/`Endpoint`/`Kind` im Router-Bild, rohe Zustände (`queued`,
+`running`, `invalid_contract`) in Liste und Missionsbadge. Ein Vorgang wird
+über seinen Auftrag erkannt, nicht über seine Kennung.
+
+**Geprüft**
+
+- `npm run test:ui:klick`: 38/38 gegen den Dev-Server mit eigenem
+  Wegwerf-Daemon; Belege `artifacts/ui-klick/`.
+- `npm test`: 968/968, `GATE pass`, 9,4 s. `npm run test:docs`: gruen, 7 Versionen, 299 Zeilen.
+
 ## 0.0.17 — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
 
 **Zweig `fix/ui-fuenf-bedienfehler`**, abgezweigt von `origin/main` @ `77c6567`
@@ -221,47 +265,6 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
 `npm test`: GATE pass, 948/948, 0 FAIL, `skip=0`, Exit 0. `npm run test:deep`:
 2513 PASS, 0 FAIL, `not_run` 0, `GATE pass` — mit Chromium auch `releaseApi`
 (12/12), `responsive` (11/11), `poolUi` (3/3).
-
-## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
-
-**Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
-`0.0.13y`). Kein Codeverhalten geändert; korrigiert sind Aussagen, die der Baum
-widerlegt, plus zwei neue offene Punkte.
-
-- **Der „eine optionale LLM-Aufruf“ ruft nichts auf.** `docs/SYSTEMBESCHREIBUNG.md`
-  nannte `runGuildOutjob` so. Die Funktion
-  (`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
-  hat keinen Aufrufer: keine Route, kein Job, kein Test. Der Live-Pfad ist
-  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`), erreichbar
-  über `orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
-  `POST /api/jobs/:jobId/skill-outjob`. Der Absatz nennt beide beim Namen.
-- **Die Decision Table entscheidet an zwei Stellen.** `docs/ARCHITEKTUR.md`
-  sagte „Orchestrator und Manager liefern nur Daten“. `decideStep` ist in
-  `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und
-  `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus
-  `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und
-  `orchestrator/heartbeat-steps.mjs`) verdrahtet. Die Meldung in
-  `factory/test/loop-decide.mjs` nannte `orchestrator.mjs` und `manager.mjs`,
-  gelesen wurden `turn/finish.mjs` und `manager/wake.mjs`; sie nennt jetzt die
-  gelesenen Dateien.
-- **Köpfe nachgezogen.** `todo.md` führt `main` @ `c9d8756` (#132), keinen
-  Arbeitszweig und den Doku-Schnitt `0.0.13y` statt `0abc459`,
-  `fix/cvar-schwelle-37` und `0.0.13x`. `docs/ARCHITEKTUR.md` nennt als Stand
-  `main` @ `c9d8756` statt des alten Zweigs `refactor/orchestrator-module`.
-- **Der Benchmark-Beleg bleibt datiert.** `docs/ARCHITEKTUR.md` sagt jetzt
-  ausdrücklich, dass die 20/20-Läufe vom 08.12.2026 älter sind als der
-  Orchestrator-Schnitt vom 11.12.2026 (#126) und keinen Lauf gegen den heutigen
-  Orchestrator belegen. Die Rohlogs sind unverändert.
-- **Zwei Punkte bleiben offen.** `runGuildOutjob` ohne Aufrufer ist eine
-  Eigentümer-Entscheidung; der Benchmark-Stand braucht einen neuen Live-Lauf auf
-  dem heutigen Kopf. Beide stehen in `todo.md`.
-
-**Belege.** `npm test` auf `c9d8756` mit diesen Änderungen: GATE pass, 929 von
-929 PASS, 0 FAIL, `skip=0`, `run=complete`, Exit 0. `npm run test:deep`: 2467 PASS,
-1 FAIL, `not_run` 26, `run=incomplete`, `GATE fail: releaseApi, responsive,
-gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
-Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
-`todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
 
 ## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
 

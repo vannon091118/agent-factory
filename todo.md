@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `main` @ `f8bda50` (#141, gemergt), `0.0.16`,
-Zweig `docs/todo-nur-offen`.
+Stand: **12.12.2026**, Basis `main` @ `0ddcf95`, `0.0.17b`,
+Zweig `fix/ui-klick-ehrlich`.
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
 --reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen
@@ -30,9 +30,12 @@ Quelle; geprüft mit `grep -c '^- \[ \]'`.
 - [ ] `beauftragt` **Gilden-UI für Handwahl und Fokus** (2026-12-07). API und DB
   sind da, das Panel zeigt weder Pins noch Fokus oder Rivalität. Abnahme: Pin
   setzen und lösen, Fokus sichtbar, Automatik intakt.
-- [ ] `beauftragt` **Klick-Durchlauf der Bühne** (2026-12-07). Drawer,
-  Release-Fenster, Level-Popup und Handwahl sind nie geklickt worden. Abnahme:
-  Protokoll, das jede besuchte Ansicht nennt.
+- [ ] `beauftragt` **Klick-Reste ohne Daten** (2026-12-12). `npm run
+  test:ui:klick` deckt 38 Faelle; Level-Popup, Gilden-Pins, Handwahl,
+  Skriptorium, Release-Aktionen (`push`/`pr`/`merge`), Schliessen des
+  Werkberichts und Annehmen einer Freigabe brauchen Zustand, den der
+  Wegwerf-Daemon nicht erzeugt. Abnahme: je Element ein Fall in
+  `factory/test/ui-klick.mjs` mit Seed, der ohne Handler rot ist.
 
 ## 2026-12-08
 
