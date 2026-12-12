@@ -47,8 +47,9 @@ function unique(values, limit = MAX_PATHS) {
  */
 export function buildPreflight({
   goal = '', scope = '', role = 'orchestrator', approvals = [], catalog = null, prior = [], now = null,
+  workspaceWritable = false,
 } = {}) {
-  const scored = scoreRights({ goal, scope, approvals, catalog })
+  const scored = scoreRights({ goal, scope, approvals, catalog, workspaceWritable })
   const priorRows = Array.isArray(prior) ? prior : []
   const priorGranted = priorRows.filter((row) => row?.status === 'granted' || row?.status === 'pending')
   const priorPaths = (tool) => {

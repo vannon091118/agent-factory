@@ -208,7 +208,7 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
               onBlur={() => setHoveredKeyId(null)}
               tabIndex={0}
               role="button"
-              aria-label={`Schlüssel ${kn.keyId}: ${kn.rpm}/${kn.learnedLimit} RPM, ${kn.latency} ms`}
+              aria-label={`Schlüssel ${kn.keyId}: ${kn.rpm} von ${kn.learnedLimit} Anfragen je Minute, ${kn.latency} Millisekunden`}
             >
               <rect
                 x={kn.x - kn.w / 2}
@@ -280,7 +280,7 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
             <rect width={hoveredKey.w} height="82" rx="10" fill="rgba(18, 12, 8, 0.98)" stroke={hoveredKey.color} strokeWidth="1.2" />
             <text className="sr-key-preview-kicker" x="12" y="17">SCHLÜSSEL · LIVE</text>
             <text className="sr-key-preview-title" x="12" y="35">{hoveredKey.keyId}</text>
-            <text className="sr-key-preview-sub" x="12" y="51">{`${hoveredKey.rpm}/${hoveredKey.learnedLimit} RPM · ${hoveredKey.latency} ms`}</text>
+            <text className="sr-key-preview-sub" x="12" y="51">{`${hoveredKey.rpm}/${hoveredKey.learnedLimit} Anfragen · ${hoveredKey.latency} ms`}</text>
             <text className="sr-key-preview-sub" x="12" y="66">{hoveredKey.cooldownMs ? `Ruhezeit ${Math.round(hoveredKey.cooldownMs / 1000)} s` : `Fluss · ${hoveredKey.inflight} im Flug`}</text>
           </g>
         ) : null}
@@ -294,10 +294,10 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
         <div className="sr-head-bar">
           <div className="sr-pill-strip">
             <span className={`sr-pill${sr.live ? ' is-live' : ''}`} title="Live / erwartet aus Key-Anzahl x Provider-RPM">
-              <b>{sr.strategy}</b> · {sr.totalRpm}/{sr.expectedLimit} RPM
+              <b>{sr.strategy}</b> · {sr.totalRpm}/{sr.expectedLimit} Anfragen
             </span>
             <span className="sr-pill">
-              {sr.keysCount} Keys · frei <b>{sr.freeSlots}</b>
+              {sr.keysCount} Schlüssel · frei <b>{sr.freeSlots}</b>
             </span>
             <span className="sr-pill">
               Stimme <b>{String(sr.activeModel || '—').split('/').pop().slice(0, 18)}</b>
@@ -327,14 +327,11 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
           <span className="sr-pill">
             Stimme <b>{sr.activeModel}</b>
           </span>
-          <span className={`sr-pill${sr.coolingCount > 0 ? ' is-warn' : ''}`} title={sr.endpoint}>
-            Schlüssel <b>{sr.keysCount}</b>{sr.keysShown < sr.keysCount ? ` (${sr.keysShown} im Bild)` : ''} · Im Flug <b>{sr.totalInflight}</b> · {sr.totalRpm}/{sr.expectedLimit} RPM
+          <span className={`sr-pill${sr.coolingCount > 0 ? ' is-warn' : ''}`}>
+            Schlüssel <b>{sr.keysCount}</b>{sr.keysShown < sr.keysCount ? ` (${sr.keysShown} im Bild)` : ''} · unterwegs <b>{sr.totalInflight}</b> · {sr.totalRpm}/{sr.expectedLimit} Anfragen
           </span>
-          <span className="sr-pill" title="Freie Slots fuer parallele Jobs und Offjobs">
-            Parallel <b>{sr.freeSlots}</b> frei
-          </span>
-          <span className="sr-pill" title={sr.endpoint}>
-            Endpunkt <b>{sr.endpoint.replace(/^https?:\/\//, '').slice(0, 24)}</b>
+          <span className="sr-pill" title="Freie Plaetze fuer gleichzeitige Auftraege">
+            Frei <b>{sr.freeSlots}</b>
           </span>
           <span className="sr-pill" title="Festes Vision-Modell fuer den Art-Director">
             Vision <b>{sr.artDirector ? String(sr.artDirector.model).split('/').pop().slice(0, 20) : 'kein Pool-Modell'}</b>
@@ -369,16 +366,15 @@ export function SmartRouterGraph({ store, compact = false, onOpenFull = null }) 
 
         <div className="sr-inspector">
           <div className="sr-box-head">
-            <span>Router-Inspektor</span>
-            <span>{selectedNode.kind}</span>
+            <span>Inspektor</span>
+            <span>{selectedNode.title}</span>
           </div>
           <div className="sr-kv">
             <span>Name</span><span>{selectedNode.title}</span>
             <span>Stand</span><span>{selectedNode.subtitle || '—'}</span>
-            <span>Auslastung</span><span>{selectedNode.meta || `${selectedNode.capacity || 0} RPM-Grenze`}</span>
-            <span>Erwartet</span><span>{sr.expectedLimit} RPM · {sr.keysCount} Keys × {sr.rpmLimit}</span>
-            <span>Endpoint</span><span title={sr.endpoint}>{sr.endpoint}</span>
-            <span>Vision</span><span>{sr.artDirector ? `${sr.artDirector.model} · ${sr.artDirector.providerName || sr.artDirector.provider}` : 'kein Vision-Modell im Pool'}</span>
+            <span>Auslastung</span><span>{selectedNode.meta || `${selectedNode.capacity || 0} Anfragen je Minute`}</span>
+            <span>Erwartet</span><span>{sr.expectedLimit} Anfragen · {sr.keysCount} Schlüssel × {sr.rpmLimit}</span>
+            <span>Bildstimme</span><span>{sr.artDirector ? `${sr.artDirector.model} · ${sr.artDirector.providerName || sr.artDirector.provider}` : 'kein Bildmodell im Pool'}</span>
             <span>Routing-Werte</span><span>Umweg {sr.metrics.regret} · Abwehr {sr.metrics.rejects}</span>
             <span>Kontextverlust</span><span className={`sr-metric is-${sr.metrics.lossLevel}`} style={{ color: sr.metrics.lossColor }}>{sr.metrics.loss}{sr.metrics.lossLabel ? ` · ${sr.metrics.lossLabel}` : ''}</span>
           </div>

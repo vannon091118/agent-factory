@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react'
 import { duration, fmtNum, fmtTime } from '/ui/format.js'
 import { nameFor } from '/ui/cast.js'
 import { phaseOfJob, phaseSummary } from '/ui/l4-phases.js'
+import { reportStatusLabel } from '/ui/job-report.js'
 import { openConfig } from '/ui/config.js'
 import { customFxShapePath, normalizeAnimSpec } from '/ui/progression.js'
 import { Avatar } from './Avatar.jsx'
@@ -30,15 +31,13 @@ function SkillAnimPreview({ spec, craftedBy }) {
   )
 }
 
-function DossierHead({ role, owner, state }) {
+function DossierHead({ role, owner }) {
   return (
     <div className="dossier">
       <Avatar role={role} size={46} />
       <div>
         <span className="dossier-name">{nameFor(role)}</span>
-        <span className="dossier-role">
-          {role}{owner ? ` · ${owner}` : ''}{state ? ` · ${state}` : ''}
-        </span>
+        {owner ? <span className="dossier-role">Geführt von {nameFor(owner)}</span> : null}
       </div>
     </div>
   )
@@ -62,27 +61,22 @@ function JobDossier({ job, store }) {
     }
   }
 
+  // Die Akte erzaehlt den Vorgang, nicht seine Innereien. Kennungen, Pfade,
+  // Kontingente und der rohe Contract standen hier als Tabelle und sagten
+  // dem Leser nichts, was er fuer die naechste Entscheidung braucht.
+  const phase = phaseOfJob(job)
   const rows = [
-    ['Status', `${job.status || job.state}${job.exit === undefined ? '' : ` · exit ${job.exit}`}`],
-    ...(isOutjob ? [['Typ', 'Skill-Schmiede Outjob']] : []),
-    ['Modell', job.model || '—'],
-    ['Erstellt', fmtTime(job.createdAt)],
+    ['Zustand', phase.label],
+    ...(isOutjob ? [['Art', 'Arbeit an einer Fähigkeit']] : []),
+    ['Stimme', job.model ? String(job.model).split('/').pop() : 'noch nicht gewählt'],
+    ['Begonnen', fmtTime(job.createdAt)],
     ['Beendet', fmtTime(job.finishedAt)],
-    ...(job.error ? [['Fehler', job.error]] : []),
-    ['Contract', job.contractError ? `ungültig: ${job.contractError}` : job.contract ? 'ok' : '—'],
-    ['Agent', job.agentId || '—'],
-    ...(job.targetAgentKey ? [['Legacy-Ziel', job.targetAgentKey]] : []),
-    ['Gildenbindung', job.guildIdentityId || 'nicht erfasst'],
-    ['Prompt-Version', job.promptVersionId || job.promptHash || 'nicht erfasst'],
-    ['Session', job.sessionId || '—'],
-    ['Workspace', job.workspace || '— (Standard /project)'],
-    ['Key', job.key || '—'],
-    ['Kontext', `${job.contextBytes || 0} B von ${job.contextWindow || 0} tok`],
-    ['Thread', job.threadId || '—'],
+    ...(job.error ? [['Was schiefging', String(job.error)]] : []),
+    ['Arbeitsregel', job.contractError ? 'verletzt' : job.contract ? 'eingehalten' : 'nicht vereinbart'],
   ]
   return (
     <>
-      <DossierHead role={job.role} owner="" state={String(job.status || job.state)} />
+      <DossierHead role={job.role} owner="" />
       {['complete', 'blocked', 'failed', 'cancelled'].includes(String(job.state || job.status)) ? (
         <div className="job-report-open-row">
           <button
@@ -141,9 +135,13 @@ function JobDossier({ job, store }) {
       ) : null}
       <h2>Auftrag</h2>
       <pre>{job.task || ''}</pre>
-      {job.context ? <><h2>Kontext</h2><pre>{String(job.context).slice(0, 4000)}</pre></> : null}
-      <h2>Contract</h2>
-      <pre>{JSON.stringify(job.contract, null, 2) || 'null'}</pre>
+      {job.context ? <><h2>Mitgegeben</h2><pre>{String(job.context).slice(0, 4000)}</pre></> : null}
+      {job.contractError ? (
+        <>
+          <h2>Arbeitsregel</h2>
+          <p className="meta" title={String(job.contractError)}>Die vereinbarte Arbeitsregel wurde nicht eingehalten.</p>
+        </>
+      ) : null}
       <h2>Ergebnis</h2>
       <pre>{job.resultPreview || '(kein Ergebnis)'}</pre>
     </>
@@ -217,7 +215,7 @@ function SkillPoolSection({ agent, skillPool, store }) {
           disabled={autoBusy}
           onClick={handleAutoToggle}
         >
-          {skillPool.autoFuse ? 'Auto-Fusion: AN' : 'Auto-Fusion: AUS'}
+          {skillPool.autoFuse ? 'Bündeln: an' : 'Bündeln: aus'}
         </button>
       </div>
       <div className="skill-telemetry-bar" aria-label="Arbeits-Telemetrie und Skill-Frequenz">
@@ -228,8 +226,8 @@ function SkillPoolSection({ agent, skillPool, store }) {
           </div>
         ) : null}
         <div className="skill-telem-cell">
-          <span>Median Q / E</span>
-          <b>{Math.round((workMetrics.medianQuality ?? 0.5) * 100)}% / {Math.round((workMetrics.medianEfficiency ?? 0.5) * 100)}%</b>
+          <span>Ausbeute</span>
+          <b>Qualität {Math.round((workMetrics.medianQuality ?? 0.5) * 100)} %, sparsam {Math.round((workMetrics.medianEfficiency ?? 0.5) * 100)} %</b>
         </div>
         <div className="skill-telem-cell">
           <span>Tendenz</span>
@@ -238,8 +236,8 @@ function SkillPoolSection({ agent, skillPool, store }) {
           </b>
         </div>
         <div className="skill-telem-cell">
-          <span>Skill-Frequenz</span>
-          <b className={freqBoost > 1.0 ? 'is-boost' : ''}>×{freqBoost.toFixed(2)}</b>
+          <span>Wirkung</span>
+          <b className={freqBoost > 1.0 ? 'is-boost' : ''}>{freqBoost > 1.0 ? 'wirkt häufiger' : 'wirkt wie gewohnt'}</b>
         </div>
       </div>
       {prefs.length ? (
@@ -281,10 +279,10 @@ function SkillPoolSection({ agent, skillPool, store }) {
                 <span className="skill-card-icon">{sk.icon || '◆'}</span>
                 <b title={sk.name}>{sk.name}</b>
                 {sk.isWorkstyle ? <span className="skill-workstyle-tag">Arbeitsweise</span> : null}
-                <span className="skill-lvl-tag">Lv.{sk.level}</span>
+                <span className="skill-lvl-tag">Stufe {sk.level}</span>
               </div>
               <div className="skill-card-meta">
-                {sk.originWork} · Gewicht {Number(sk.impactWeight ?? 1.0).toFixed(2)} · Nutzen {Math.round(Number(sk.utilityScore ?? 0.5) * 100)}% · {sk.activationCount || 0}× aktiv
+                {sk.originWork} · Nutzen {Math.round(Number(sk.utilityScore ?? 0.5) * 100)} % · {sk.activationCount || 0}× gewirkt
               </div>
               <SkillAnimPreview spec={anim} craftedBy={sk.craftedBy} />
               {triggers.length ? (
@@ -296,13 +294,13 @@ function SkillPoolSection({ agent, skillPool, store }) {
               ) : null}
               {sk.directive ? <div className="skill-card-directive">{sk.directive}</div> : null}
               {sk.isSecretPower && sk.fusedFrom?.length ? (
-                <div className="skill-secret-src">⚡ Bund: {sk.fusedFrom.join(' + ')}</div>
+                <div className="skill-secret-src">Bund: {sk.fusedFrom.join(' + ')}</div>
               ) : null}
               <div className="xp-bar skill-xp-bar" title={`${pct}% bis Lv.${sk.level + 1}`}>
                 <i style={{ width: `${pct}%` }} />
               </div>
               <div className="skill-card-foot">
-                <span>{sk.xp} / {sk.nextXp} Skill-XP</span>
+                <span>{sk.xp} von {sk.nextXp} EP</span>
                 <span>{sk.domainLabel || sk.domain}</span>
               </div>
             </div>
@@ -311,7 +309,7 @@ function SkillPoolSection({ agent, skillPool, store }) {
       </div>
       <div className={'skill-fusion-box' + (skillPool.fusionReady ? ' is-ready' : '')}>
         <div className="skill-fusion-head">
-          <b>⚡ Secret Power Fusion</b>
+          <b>Meisterkräfte bündeln</b>
           <span className="meta">
             {skillPool.fusionReady
               ? 'Redundanzen oder Synergien bereit'
@@ -324,7 +322,7 @@ function SkillPoolSection({ agent, skillPool, store }) {
           candidates.slice(0, 3).map((c) => (
             <div key={c.id} className="skill-fusion-row">
               <div className="skill-fusion-info">
-                <b>⚡ {c.targetName} (Lv.{c.resultingLevel})</b>
+                <b>{c.targetName} · Stufe {c.resultingLevel}</b>
                 <div className="meta">
                   {c.sourceNames.join(' + ')} · {c.reason} · +{c.freedSlots || 1} Slot frei
                 </div>
@@ -346,14 +344,13 @@ function SkillPoolSection({ agent, skillPool, store }) {
       {comboStats.length ? (
         <div className="skill-combo-box">
           <div className="skill-fusion-head">
-            <b>◈ Min-Max Skill-Kombinationen</b>
-            <span className="meta">Gewichtet nach Qualität &amp; Effizienz</span>
+            <b>Bewährte Kombinationen</b>
+            <span className="meta">nach Qualität und Sparsamkeit geordnet</span>
           </div>
           {comboStats.slice(0, 4).map((c) => (
             <div key={c.comboKey} className="skill-combo-row">
               <b>{Array.isArray(c.skillNames) && c.skillNames.length ? c.skillNames.join(' + ') : c.comboKey}</b>
-              <span>{c.samples}× · Q {Math.round((c.avgQuality ?? 0.5) * 100)}% / E {Math.round((c.avgEfficiency ?? 0.5) * 100)}%</span>
-              <span className="skill-combo-weight">Gewicht ×{Number(c.comboWeight ?? 1.0).toFixed(2)}</span>
+              <span>{c.samples}× gelaufen · Qualität {Math.round((c.avgQuality ?? 0.5) * 100)}%, Sparsamkeit {Math.round((c.avgEfficiency ?? 0.5) * 100)}%</span>
             </div>
           ))}
         </div>
@@ -361,6 +358,8 @@ function SkillPoolSection({ agent, skillPool, store }) {
     </>
   )
 }
+
+const AGENT_STATE = { active: 'im Dienst', retired: 'im Ruhestand', blocked: 'blockiert', failed: 'gescheitert' }
 
 function AgentDossier({ payload, jobs, store }) {
   const { agent, history, progData } = payload
@@ -377,23 +376,21 @@ function AgentDossier({ payload, jobs, store }) {
     : 0
   const nextTxt = profile
     ? (profile.nextThreshold !== null && profile.nextThreshold !== undefined
-      ? `${fmtNum(profile.xp)} / ${fmtNum(profile.nextThreshold)} XP (${profile.progressPct}%)`
-      : `${fmtNum(profile.xp)} XP (Maximalstufe)`)
+      ? `Noch ${fmtNum(Math.max(0, Number(profile.nextThreshold) - Number(profile.xp)))} EP bis zur nächsten Stufe`
+      : 'Höchste Stufe erreicht')
     : ''
+  // Der Zustand kommt als Maschinenwort aus der Datenbank. Sichtbar wird die
+  // Lage der Figur, nicht der Schluessel; den Namen traegt schon der Kopf.
   const rows = [
-    ['Rolle', agent.role],
-    ['Owner', agent.owner],
-    ['Status', agent.state],
-    ['Instanz', agent.id],
+    ['Zustand', AGENT_STATE[String(agent.state || '').toLowerCase()] || 'im Dienst'],
     ['Seit', fmtTime(agent.createdAt)],
     ['Ruhe seit', fmtTime(agent.retiredAt)],
     ['Aufträge', String(agent.jobs || 0)],
-    ['Tokens', fmtNum(agent.tokens || 0)],
   ]
 
   return (
     <>
-      <DossierHead role={agent.role} owner={agent.owner} state={agent.state} />
+      <DossierHead role={agent.role} owner={agent.owner} />
       <div className="kv">
         {rows.map(([k, v]) => <React.Fragment key={k}><span>{k}</span><span>{v}</span></React.Fragment>)}
       </div>
@@ -410,7 +407,7 @@ function AgentDossier({ payload, jobs, store }) {
             <span>Muster-Bias</span><span>{Number(profile.activeBiasScore || 0).toFixed(1)} ({(profile.biases || []).filter((b) => b.streak > 0).length} aktiv)</span>
             <span>Belegketten</span><span>{receiptSummary.fullChains || 0} vollständig · {receiptSummary.pingsAnswered || 0} beantwortet</span>
             <span>Delegation &amp; Stufen</span><span>{stats.delegations || 0} Delegationen · {stats.missionStages || 0} Mission-Stufen</span>
-            <span>Schwellen</span><span>{(calibration.thresholds || [0, 40, 140, 320]).join(' / ')} ({calibration.basis || 'baseline'})</span>
+            <span>Schwellen</span><span>{(calibration.thresholds || [0, 40, 140, 320]).join(' / ')} {calibration.basis === 'history_median_calibrated' ? 'aus dem Verlauf' : calibration.basis === 'calibrated_baseline' ? 'aus der Basis' : 'Standard'}</span>
           </div>
           <div className="xp-bar" title={`${pct}% im aktuellen Rang`}>
             <i style={{ width: `${pct}%` }} />
@@ -474,30 +471,27 @@ function AgentDossier({ payload, jobs, store }) {
         </>
       )}
       <h2>Übergaben</h2>
-      <div className="meta" style={{ marginBottom: '4px' }}>main → {agent.role} · letzte Aufträge</div>
+      <div className="meta" style={{ marginBottom: '4px' }}>{nameFor('main')} übergibt an {nameFor(agent.role)} · letzte Aufträge</div>
       <div className="hist">
         {jobs.filter((j) => j.agentId === agent.id).slice(0, 6).map((j) => (
           <div key={j.id} className="hist-row">
             <b title={j.task || ''}>{(j.task || '').slice(0, 22) || '—'}</b>
-            <span>{j.status || j.state}</span>
-            <span>{fmtNum(j.tokens || 0)} tok</span>
-            <span>{Math.round((j.contextWindow || 0) / 1024)}k · {Math.round((j.contextBytes || 0) / 1024)}k ctx</span>
+            <span>{reportStatusLabel(j)}</span>
+            <span>{j.finishedAt ? fmtTime(j.finishedAt) : 'offen'}</span>
           </div>
         ))}
       </div>
-      <h2>Owner-History</h2>
+      <h2>Frühere Führungen</h2>
       <div className="hist">
         {history.map((h) => (
           <div key={h.id} className="hist-row">
-            <b>{h.owner}</b>
+            <b>{nameFor(h.owner)}</b>
             <span>{fmtTime(h.createdAt)}</span>
-            <span>{h.retiredAt ? `bis ${fmtTime(h.retiredAt)}` : 'aktiv'}</span>
-            <span>{h.jobs || 0} jobs</span>
+            <span>{h.retiredAt ? `bis ${fmtTime(h.retiredAt)}` : 'heute'}</span>
+            <span>{Number(h.jobs) === 1 ? '1 Auftrag' : `${h.jobs || 0} Aufträge`}</span>
           </div>
         ))}
       </div>
-      <h2>Instanz</h2>
-      <pre>{agent.id}</pre>
     </>
   )
 }
@@ -690,14 +684,14 @@ function JobTableDossier({ store, status }) {
           <table className="jobtable">
             <thead>
               <tr>
-                <th>Rolle / ID</th><th>Phase</th><th>Delegation</th><th>Wartegrund</th><th>Dauer</th><th>Tokens</th>
+                <th>Wer</th><th>Auftrag</th><th>Stand</th><th>Wartet auf</th><th>Dauer</th><th>Aufwand</th>
               </tr>
             </thead>
             <tbody>
               {jobs.map((job) => {
                 const phase = phaseOfJob(job)
                 const parent = job.parentId ? byId.get(job.parentId) : null
-                const delegation = job.parentId ? (parent ? parent.role : 'anderer Auftrag') : '—'
+                const delegation = job.parentId ? (parent ? nameFor(parent.role) : 'anderer Auftrag') : '—'
                 const pTok = Number(job.tokens || 0)
                 const cTok = Number(job.completion || 0)
                 return (
@@ -705,14 +699,15 @@ function JobTableDossier({ store, status }) {
                     <td>
                       <span className="who">
                         <Avatar role={job.role} size={18} />
-                        <span><b>{job.role}</b></span>
+                        <span><b>{nameFor(job.role)}</b></span>
                       </span>
                     </td>
+                    <td className="meta">{String(job.task || '').replace(/\s+/g, ' ').trim().slice(0, 72) || 'ohne Auftrag'}</td>
                     <td><span className={`badge ${phase.outcome}`}>{phase.label}</span></td>
                     <td className="meta">{delegation}</td>
                     <td className="meta">{waitReasonFor(job)}</td>
                     <td className="meta">{duration(job)}</td>
-                    <td className="meta">{fmtNum(pTok + cTok)} ({fmtNum(pTok)}/{fmtNum(cTok)})</td>
+                    <td className="meta" title={job.id}>{fmtNum(pTok + cTok)} Zeichen gesendet, {fmtNum(cTok)} zurück</td>
                   </tr>
                 )
               })}

@@ -101,6 +101,27 @@ check(
   JSON.stringify(fileWrite?.paths || []),
 )
 
+// Greenfield: "baue ein Spiel" nennt keine Datei, weil es sie noch nicht gibt.
+// Vorher blieb write "Schreibziel unklar" und jedes Editor-Kind blockierte am
+// Rechte-Preflight. Die Grenze ist der Workspace: ist er ausdruecklich
+// beschreibbar registriert, gilt sein Wurzelbereich; ein read-only-Workspace
+// bleibt gesperrt. Fail-closed, kein stiller Freibrief.
+const greenfieldOpen = buildPreflight({ goal: 'baue ein Spiel', workspaceWritable: true })
+const greenfieldWrite = (greenfieldOpen.allowed || []).find((entry) => entry.tool === 'write')
+check(
+  'preflight.greenfield_write_workspace',
+  greenfieldWrite?.paths?.includes('**') && greenfieldWrite?.source === 'workspace'
+    ? [] : ['Workspace-Wurzel nicht als Schreibflaeche'],
+  JSON.stringify(greenfieldWrite || null),
+)
+const greenfieldLocked = buildPreflight({ goal: 'baue ein Spiel', workspaceWritable: false })
+check(
+  'preflight.greenfield_write_locked',
+  (greenfieldLocked.allowed || []).some((entry) => entry.tool === 'write')
+    ? ['write trotz read-only-Workspace erlaubt'] : [],
+  JSON.stringify((greenfieldLocked.denied || []).find((entry) => entry.tool === 'write') || null),
+)
+
 const catalog = buildQuestionCatalog({ task: 'Implementiere in factory/lib/x.mjs die Freigabe', mode: 'mission' })
 const permissionQuestion = catalog.questions.find((question) => question.key === 'permission')
 const writeOption = permissionQuestion.options.find((option) => /schreiben/i.test(option.label))

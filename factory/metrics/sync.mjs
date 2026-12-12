@@ -159,10 +159,104 @@ function collect() {
   })
 }
 
-// --- CSV lesen, zusammenfuehren, schreiben --------------------------------
+// --- Fortschreiben, nicht neu schreiben -----------------------------------
+// Ein Lauf darf eine Spalte anhaengen oder, in derselben Minute, auffrischen.
+// Er darf die Tabelle nicht ersetzen: Spalten- und Zeilenreihenfolge bleiben,
+// fremde Kennzahlen bleiben, die Kopfzeile bleibt genau eine.
+//
+// Der Grund ist gemessen: ein Hook-Lauf mit anderen Zahlen schrieb 181 von 180
+// Zeilen neu, weil `render` nach Spaltenname sortierte und jede Zelle neu
+// erzeugte. Eine lokal abweichende Zahl wurde damit zur ganzen Datei.
+const HEADER = /^metric(,|$)/
+const CONFLICT_MARK = /^(<{7}|={7}|>{7}|\|{7})/
+
+function parseTable(source) {
+  const rows = []
+  const seen = new Map()
+  let columns = null
+  for (const raw of source.split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line) continue
+    // Konfliktmarker sind hier kein Inhalt: sie werden nicht ueberschrieben,
+    // sondern die Datei wird als Ganzes abgelehnt (siehe main()).
+    if (CONFLICT_MARK.test(line)) throw new Error('Merge-Konflikt in der Datei')
+    if (HEADER.test(line)) {
+      if (columns) throw new Error('zweite Kopfzeile')
+      columns = line.split(',').slice(1).map((cell) => cell.trim())
+      continue
+    }
+    const cells = line.split(',')
+    const key = cells[0].trim()
+    if (!key) continue
+    const values = cells.slice(1).map((cell) => cell.trim())
+    if (values.length > (columns?.length ?? 0)) {
+      throw new Error(`Zeile ${key} hat ${values.length} Zellen, Kopf ${columns.length}`)
+    }
+    if (seen.has(key)) {
+      // Doppelte Zeile: nur leere Zellen fuellen, nichts ueberschreiben.
+      const target = seen.get(key)
+      for (let i = 0; i < values.length; i += 1) if (!target.cells[i] && values[i]) target.cells[i] = values[i]
+      continue
+    }
+    const row = { key, cells: values }
+    while (row.cells.length < columns.length) row.cells.push('')
+    seen.set(key, row)
+    rows.push(row)
+  }
+  if (!columns) throw new Error('Kopfzeile fehlt')
+  return { columns, rows }
+}
+
+const renderTable = (table) => `${[
+  ['metric', ...table.columns].join(','),
+  ...table.rows.map((row) => [row.key, ...row.cells].join(',')),
+].join('\n')}\n`
+
+// Liefert `null`, wenn sich nichts aendert: dann wird weder geschrieben noch
+// gestaged. Genau das fehlte vorher — der Hook staggte auch unveraendert.
+function putColumn(table, column, metrics) {
+  const index = table.columns.indexOf(column)
+  const known = new Set(table.rows.map((row) => row.key))
+  const fresh = [...metrics.keys()].filter((key) => !known.has(key)).sort((a, b) => a.localeCompare(b, 'en'))
+  let changed = false
+
+  if (index >= 0) {
+    for (const row of table.rows) {
+      const value = metrics.get(row.key)
+      // Kennzahl kennt dieser Lauf nicht: stehen lassen, nicht leeren.
+      if (value === undefined || row.cells[index] === value) continue
+      row.cells[index] = value
+      changed = true
+    }
+  } else {
+    table.columns.push(column)
+    for (const row of table.rows) row.cells.push(metrics.get(row.key) ?? '')
+    changed = true
+  }
+
+  // Neue Kennzahlen kommen unten dazu, in fester Reihenfolge. Bestehende
+  // Zeilen wandern nicht.
+  const position = table.columns.indexOf(column)
+  for (const key of fresh) {
+    const cells = new Array(table.columns.length).fill('')
+    cells[position] = metrics.get(key)
+    table.rows.push({ key, cells })
+    changed = true
+  }
+  return changed ? { table, mode: index >= 0 ? 'aufgefrischt' : 'angehaengt' } : null
+}
+
+function writeCsv(text) {
+  fs.mkdirSync(path.dirname(FILE), { recursive: true })
+  const temp = `${FILE}.tmp-${process.pid}`
+  fs.writeFileSync(temp, text)
+  fs.renameSync(temp, FILE)
+}
+
+// --- Nur fuer `--resolve` --------------------------------------------------
+// Manueller Befehl nach einem Merge-Konflikt: er darf umsortieren, weil ein
+// Mensch ihn aufruft und das Ergebnis liest. Der Hook benutzt ihn nie.
 // Werte sind Ganzzahlen oder kurze Strings ohne Komma; deshalb reicht split.
-// Konfliktmarker werden ignoriert: jede Seite bringt ihre eigene Kopfzeile mit,
-// und die Spalten werden ueber den Zeitstempel vereinigt, nicht ueber Position.
 function parseCsv(source) {
   const state = new Map()
   let columns = []
@@ -221,11 +315,8 @@ function putSnapshot(state, column, metrics) {
   for (const [key, value] of metrics) target.set(key, value)
 }
 
-function writeCsv(state) {
-  fs.mkdirSync(path.dirname(FILE), { recursive: true })
-  const temp = `${FILE}.tmp-${process.pid}`
-  fs.writeFileSync(temp, render(state))
-  fs.renameSync(temp, FILE)
+function resolveWrite(state) {
+  writeCsv(render(state))
 }
 
 function stageFile() {
@@ -240,7 +331,17 @@ function stageFile() {
 function stamp() {
   // Minute reicht: mehrere Commits in derselben Minute aktualisieren dieselbe
   // Spalte, statt eine Historie zu erfinden, die keine ist.
-  return `${new Date().toISOString().slice(0, 16)}Z`
+  // `FACTORY_METRICS_STAMP` setzt nur der Test; ohne ihn laeuft die Uhr.
+  const fixed = String(process.env.FACTORY_METRICS_STAMP || '').trim()
+  return fixed || `${new Date().toISOString().slice(0, 16)}Z`
+}
+
+// Ein Lauf, der die Datei nicht sicher fortschreiben kann, schreibt gar nichts
+// und sagt es. Kein stiller Fallback auf "dann eben alles neu".
+function refuse(reason) {
+  const message = `metrics: ${path.relative(ROOT, FILE)} bleibt unveraendert (${reason}).`
+  warn(HOOK ? `${message} Commit laeuft weiter.` : message)
+  if (!HOOK) process.exitCode = 1
 }
 
 async function main() {
@@ -248,61 +349,51 @@ async function main() {
   const conflicted = previous !== '' && isConflicted(previous)
 
   if (conflicted && !RESOLVE) {
-    const message = `metrics: ${path.relative(ROOT, FILE)} ist im Merge-Konflikt. ` +
-      'Aufloesen mit `npm run metrics:resolve` (fuegt eine neue Spalte ein).'
-    if (HOOK) {
-      warn(`${message} Commit laeuft weiter.`)
-      return
-    }
-    warn(message)
-    process.exitCode = 1
+    refuse('Merge-Konflikt; aufloesen mit `npm run metrics:resolve`')
     return
   }
 
-  const state = previous ? parseCsv(previous) : new Map()
   const metrics = await collect()
   const column = stamp()
-  const latest = latestColumn(state)
 
   if (conflicted) {
-    // Beide Seiten sind bereits in `state` vereinigt. Nur eintragen, wenn die
-    // Zahlen wirklich abweichen; sonst ist die Zusammenfuehrung schon fertig.
+    // Manueller Befehl: beide Seiten vereinigen, eine neue Spalte eintragen.
+    const state = parseCsv(previous)
+    const latest = latestColumn(state)
     if (latest && sameValues(state, latest, metrics)) {
-      writeCsv(state)
+      resolveWrite(state)
       say(`metrics: Konflikt zusammengefuehrt, keine neue Spalte (Werte wie ${latest})`)
     } else {
       putSnapshot(state, column, metrics)
-      writeCsv(state)
+      resolveWrite(state)
       say(`metrics: Konflikt zusammengefuehrt, neue Spalte ${column}`)
     }
     stageFile()
     return
   }
 
-  if (latest && latest === column) {
-    if (sameValues(state, column, metrics)) {
-      say(`metrics: unveraendert (${column})`)
-      stageFile()
+  let table = null
+  if (previous) {
+    try {
+      table = parseTable(previous)
+    } catch (error) {
+      refuse(error.message)
       return
     }
-    putSnapshot(state, column, metrics)
-    writeCsv(state)
-    say(`metrics: Spalte ${column} aktualisiert`)
-    stageFile()
-    return
+  } else {
+    // Erster Lauf: es gibt noch nichts, was verloren gehen koennte.
+    table = { columns: [], rows: [] }
   }
 
-  if (latest && sameValues(state, latest, metrics)) {
-    say(`metrics: unveraendert (Werte wie ${latest})`)
-    // Auch ohne neue Spalte stagen: beim ersten Lauf ist die Datei noch
-    // untracked, und der Hook soll sie in den Commit bringen.
-    stageFile()
+  const result = putColumn(table, column, metrics)
+  if (!result) {
+    say(`metrics: unveraendert (${column})`)
     return
   }
-
-  putSnapshot(state, column, metrics)
-  writeCsv(state)
-  say(`metrics: Spalte ${column} angelegt (${metrics.size} Kennzahlen)`)
+  writeCsv(renderTable(result.table))
+  say(`metrics: Spalte ${column} ${result.mode} (${result.table.rows.length} Kennzahlen)`)
+  // Staging nur, wenn wirklich geschrieben wurde. Vorher wurde auch eine
+  // unveraenderte Datei gestaged und nahm fremde Aenderungen mit in den Commit.
   stageFile()
 }
 

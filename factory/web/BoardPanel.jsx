@@ -25,6 +25,14 @@ export function BoardPanel({ store }) {
   const [filterMode, setFilterMode] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusesOpen, setStatusesOpen] = useState(false)
+  // Ein Filter aus der vorigen Session ist ein Rest, kein Zustand: beim
+  // Sessionbeginn steht das Forum wieder auf „alle“.
+  const selectedSessionId = useStoreSelector(store, (s) => s.selectedSessionId || '')
+  useEffect(() => {
+    setFilterMode('all')
+    setSearchQuery('')
+    setStatusesOpen(false)
+  }, [selectedSessionId])
   const [itemHeight, setItemHeight] = useState(() =>
     threadRowHeight(typeof window === 'undefined' ? 1440 : window.innerWidth))
   useEffect(() => {
@@ -84,11 +92,11 @@ export function BoardPanel({ store }) {
       >
         <span className="board-status-label">
           <b>Team-Status</b>
-          <span>{statuses.length ? `${statuses.length} Rollen aktiv` : 'noch kein Statusbericht'}</span>
+          <span>{statuses.length ? `${statuses.length} ${statuses.length === 1 ? 'Figur' : 'Figuren'} im Dienst` : 'noch kein Statusbericht'}</span>
         </span>
         <span className="board-status-dots" aria-hidden="true">
           {statuses.slice(0, 6).map((s, idx) => (
-            <span key={s.role || idx} className={`board-role-pill state-${String(s.state || 'idle').toLowerCase()}`}>
+            <span key={(s.id || s.role || 'rolle') + '-' + idx} className={`board-role-pill state-${String(s.state || 'idle').toLowerCase()}`}>
               {nameFor(s.role) || s.role}
             </span>
           ))}
@@ -99,7 +107,7 @@ export function BoardPanel({ store }) {
         <div className="board-status-list">
           {statuses.length ? (
             statuses.slice(0, 8).map((s, idx) => (
-              <div key={s.role || idx} className="statusline">
+              <div key={(s.id || s.role || 'rolle') + '-' + idx} className="statusline">
                 <Avatar role={s.role} size={18} />
                 <b>{displayActor(s.role)}</b>
                 <span className="status-state">{s.state}</span>
@@ -120,7 +128,7 @@ export function BoardPanel({ store }) {
       <div className="phead">
         <h2>Forum</h2>
         <span className="hint" id="board-count">
-          {ordered.length} Threads · {counts.open} offen
+          {ordered.length === 1 ? '1 Thread' : `${ordered.length} Threads`} · {counts.open} offen
           {searchTokens.length ? ` · ${visibleThreads.length} Treffer` : ''}
         </span>
       </div>
@@ -225,12 +233,12 @@ export function BoardPanel({ store }) {
               ) : null}
               {t.pings?.length ? (
                 <div className="receipt-strip" aria-label="Zustellung">
-                  {t.pings.map((p) => {
+                  {t.pings.map((p, pingIndex) => {
                     const r = (t.receipts || {})[p.role] || {}
                     const state = r.answeredAt ? 'done' : r.seenAt ? 'seen' : r.fetchedAt ? 'fetched' : 'open'
                     const label = { open: 'zugestellt', fetched: 'abgerufen', seen: 'gelesen', done: 'geantwortet' }[state]
                     return (
-                      <span key={p.role} className={`ping ${state}`}>
+                      <span key={(p.agentId || p.role || 'ping') + '-' + pingIndex} className={`ping ${state}`}>
                         <i aria-hidden="true" />
                         <span>{p.role}</span>
                         <span className="ping-state">{label}</span>

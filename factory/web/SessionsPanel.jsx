@@ -30,7 +30,7 @@ export function SessionsPanel({ store }) {
   return (
     <section className="panel chats" id="p-chats">
       <div className="phead">
-        <h2>Sessions</h2>
+        <h2>Kapitel</h2>
         <span className="hint" id="chat-count">{sessions.length} · {activeCount} aktiv · {archivedCount} Archiv</span>
       </div>
       <VirtualList
@@ -42,7 +42,7 @@ export function SessionsPanel({ store }) {
         getKey={(s) => s.id}
         empty={
           <div className="chat-empty">
-            Noch keine Session. Unten eine anlegen oder einfach einen Auftrag senden — die Session entsteht automatisch.
+            Noch kein Kapitel. Unten eins anlegen oder einfach einen Auftrag senden — das Kapitel entsteht automatisch.
           </div>
         }
         renderItem={(s) => {
@@ -109,7 +109,7 @@ export function SessionsPanel({ store }) {
       <form className="chatnew" id="chat-new" onSubmit={handleSubmit}>
         <input
           id="chat-name"
-          placeholder="neue Session — Name"
+          placeholder="neues Kapitel — Name"
           maxLength={80}
           autoComplete="off"
           required

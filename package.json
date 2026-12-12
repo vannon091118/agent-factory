@@ -55,6 +55,7 @@
     "test:run-all:self": "node factory/test/run-all-self.mjs",
     "test:docker": "node factory/test/docker-user-e2e.mjs",
     "test:docker:empty": "node factory/test/docker-empty-workspace-e2e.mjs",
+    "test:ui:klick": "node factory/test/ui-klick.mjs",
     "test:ui:install": "playwright install chromium",
     "browser:pin": "node factory/tools/browser-pin.mjs",
     "test:ui:libs": "node factory/tools/browser-libs.mjs",

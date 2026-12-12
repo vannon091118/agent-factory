@@ -27,9 +27,8 @@
 // Evidenz), aber dieselbe Person wie ihre Kernrolle. `roleIdentity()` loest
 // sie auf; Name, Ton, Akzent, Portraet und Perspektive sind identisch.
 //
-// Namensregel: Nur der Kern-Cast und die uebrigen benannten Rollen tragen einen
-// Personennamen. Unbekannte Rollen zeigen ihren Rollennamen — hier wird kein
-// Name erfunden.
+// Namensregel: benannte Rollen tragen ihren Personennamen, alle anderen ihre
+// Gattung aus PORTRAIT_MARKS. Kein Name wird erfunden.
 
 export const CORE = Object.freeze([
   {
@@ -317,8 +316,9 @@ export function accentFor(role) {
 }
 
 export function nameFor(role) {
-  const raw = String(role || '')
-  return ROLE_CAST[canonicalRole(raw)]?.name || raw
+  const key = canonicalRole(role)
+  // Ohne Personennamen traegt die Figur ihre Gattung, nicht die Rollen-Kennung.
+  return ROLE_CAST[key]?.name || PORTRAIT_MARKS[ROLE_PORTRAIT[key]]?.archetype || String(role || '')
 }
 
 export function toneFor(role) {
@@ -347,7 +347,7 @@ export function roleIdentity(role) {
   return {
     role: raw,
     canonicalRole: canonical,
-    name: entry?.name || raw,
+    name: nameFor(raw),
     tone: entry?.tone || 'trocken',
     accent: entry?.accent || accentFor(raw),
     portrait: poolIdFor(raw),

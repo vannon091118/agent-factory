@@ -35,8 +35,8 @@ export function TeamGrowth({ store }) {
   return (
     <details className="l4-team-growth">
       <summary>
-        Team · {team.length} aus {total}
-        <span> · XP + Router</span>
+        Team · {team.length} {team.length === 1 ? 'Figur' : 'Figuren'}{total ? `, ${total} Plätze` : ''}
+        <span> · Erfahrung und Wege</span>
       </summary>
       <div className="l4-tg-list">
         {team.length ? (

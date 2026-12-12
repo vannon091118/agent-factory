@@ -7,6 +7,7 @@ import { get } from './db.mjs'
 import { assertSessionActive } from './session-repo.mjs'
 import { HIERARCHY, MANAGER_ROLES, isFailedJob } from './domain/hierarchy.mjs'
 import { blockingFindings } from './domain/contract.mjs'
+import { STAGE_ROLES } from './mission/stages.mjs'
 
 // Eine Quelle fuer HIERARCHY/MANAGER_ROLES: dispatch.mjs, der Orchestrator und
 // die internen Hooks importieren dieselbe reine Tabelle.
@@ -53,12 +54,29 @@ function entriesFrom(args = {}) {
   })
 }
 
-function validateEntries(managerRole, entries) {
+// Die Stufe einer Mission schneidet die Rollen. Ohne diese Pruefung zog der
+// Planungsmanager Implementierungsschritte und Pruefer nach; beide blockierten
+// ueber einen Workspace, der erst in Stufe 3 existiert (lauf4). Manager bleiben
+// als Zwischenebene erlaubt, Arbeitsrollen nur aus ihrer Stufe.
+// Manager bleiben als Zwischenebene erlaubt; sie fuehren keine Arbeit aus,
+// sondern verteilen sie. Arbeitsrollen gelten nur in ihrer Stufe — ein Editor
+// in der Planung schreibt gegen einen Workspace, den es noch nicht gibt.
+export function stageRoleProblem(stage, role) {
+  const allowed = STAGE_ROLES[String(stage || '')]
+  if (!Array.isArray(allowed) || !allowed.length) return null
+  const wanted = String(role || '').toLowerCase()
+  if (MANAGER_ROLES.has(wanted) || allowed.includes(wanted)) return null
+  return `Rolle ${wanted} arbeitet nicht in Stufe ${stage}; erlaubt: ${allowed.join(', ')} (Manager als Zwischenebene)`
+}
+
+function validateEntries(managerRole, entries, missionStage = '') {
   entries.forEach((entry, index) => {
     if (!entry.role) throw new Error('dispatch_jobs: role fehlt')
     if (!HIERARCHY[managerRole].includes(entry.role)) {
       throw new Error(`Rolle ${managerRole} darf nicht an ${entry.role} delegieren`)
     }
+    const stageProblem = stageRoleProblem(missionStage, entry.role)
+    if (stageProblem) throw new Error(stageProblem)
     // Ein Kind ohne Abnahme ist kein Auftrag, sondern eine Hoffnung. Der Fehler
     // kommt vor dem ersten Insert, damit kein halber Batch entsteht.
     // Ausnahme ist die Reparatur: sie haengt ueber `replaces_job_id` an einem
@@ -228,7 +246,8 @@ export async function dispatchJobs(context = {}, args = {}) {
   }
   const entries = entriesFrom(args)
   inheritAcceptance(entries)
-  validateEntries(managerRole, entries)
+  const stage = get('SELECT m.stage FROM jobs j JOIN missions m ON m.id = j.mission_id WHERE j.id = ?', context.jobId)?.stage || ''
+  validateEntries(managerRole, entries, stage)
 
   const { enqueueBatch } = await import('./orchestrator.mjs')
   let planned = null

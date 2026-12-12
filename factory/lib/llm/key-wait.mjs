@@ -10,6 +10,14 @@ import { trace } from '../trace.mjs'
 import { keyWaitCapMs } from './keys.mjs'
 
 const KEY_WAIT_ATTEMPTS = 8
+
+// Ein 429 sagt: diese Route ist gedrosselt. Das ist ein Grund zur naechsten
+// Route zu gehen — solange es eine gibt. Ist sie die letzte, ist Warten die
+// einzige Option; nach einem Versuch aufzugeben war der Fehler, der eine
+// Mission mit einem einzigen Schluessel mit Exit 3 beendet hat.
+export function keyWaitAttempts({ limitSeen = false, lastRoute = false } = {}) {
+  return lastRoute || !limitSeen ? KEY_WAIT_ATTEMPTS : 1
+}
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
 
 export function createKeyWaiter({ config, jobId, role }) {
@@ -20,8 +28,8 @@ export function createKeyWaiter({ config, jobId, role }) {
   // nicht dadurch frei, dass man sie wiederholt anfragt. Dort bleibt es bei
   // einem Warteversuch und danach bei der naechsten Route. Mehrere Versuche
   // gelten fuer das volle Fenster vor dem Request (viele Wartende, ein Slot).
-  return async function waitForSlot({ error, route, limitSeen }) {
-    if (keyWaits >= (limitSeen ? 1 : KEY_WAIT_ATTEMPTS)) return false
+  return async function waitForSlot({ error, route, limitSeen, lastRoute = false }) {
+    if (keyWaits >= keyWaitAttempts({ limitSeen, lastRoute })) return false
     const retryAfterMs = Math.max(50, Number(error.waitMs) || 1000)
     // Der Rest des Budgets ist die Obergrenze fuer diesen Versuch. Ist er
     // aufgebraucht, entscheidet der Fehler wie bisher.

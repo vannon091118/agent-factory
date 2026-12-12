@@ -907,13 +907,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
 
   const archiveActiveSession = async (id = state.selectedSessionId) => {
     const sid = String(id || '')
-    if (!sid) { showToast('Keine Session ausgewaehlt'); return false }
+    if (!sid) { showToast('Kein Kapitel ausgewählt'); return false }
     const session = state.sessions.find((s) => s.id === sid)
     const retention = Number(session?.retentionDays) || 30
-    if (!globalThis.confirm?.(`Session „${session?.name || sid}“ archivieren? Sie bleibt ${retention} Tage wiederherstellbar; Projektdateien bleiben unberuehrt.`)) return false
+    if (!globalThis.confirm?.(`Kapitel „${session?.name || sid}“ archivieren? Es bleibt ${retention} Tage wiederherstellbar; Projektdateien bleiben unberuehrt.`)) return false
     try {
       await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/archive', { method: 'POST' })
-      showToast(`Session archiviert · ${retention} Tage wiederherstellbar`)
+      showToast(`Kapitel archiviert · ${retention} Tage wiederherstellbar`)
       await refreshAll()
       await loadChatHistory(sid)
       return true
@@ -928,7 +928,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     if (!sid) return false
     try {
       await apiFn('/api/sessions/' + encodeURIComponent(sid) + '/restore', { method: 'POST' })
-      showToast('Session wiederhergestellt')
+      showToast('Kapitel wiederhergestellt')
       await refreshAll()
       selectSession(sid)
       return true
@@ -942,10 +942,10 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     const sid = String(id || '')
     if (!sid) return false
     const session = state.sessions.find((s) => s.id === sid)
-    if (!globalThis.confirm?.(`Session „${session?.name || sid}“ endgueltig loeschen? Verlauf, Notizen und Auftraege werden entfernt. Workspace und Projektdateien bleiben unberuehrt.`)) return false
+    if (!globalThis.confirm?.(`Kapitel „${session?.name || sid}“ endgültig löschen? Verlauf, Notizen und Aufträge werden entfernt. Workspace und Projektdateien bleiben unberührt.`)) return false
     try {
       await apiFn('/api/sessions/' + encodeURIComponent(sid), { method: 'DELETE' })
-      showToast('Session endgueltig geloescht')
+      showToast('Kapitel endgültig gelöscht')
       if (state.selectedSessionId === sid) {
         setState({ selectedSessionId: '', optimisticChat: [] })
       }

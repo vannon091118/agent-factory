@@ -669,6 +669,15 @@ Prüfungen, Browser-E2E, Docker-Fälle und echte Gewichts-Benchmarks. Ein
 einzelnes grünes Kommando ist kein Beweis für alle Betriebsarten; welche
 Betriebsart gilt, steht in [`AGENTS.md`](../AGENTS.md#zwei-betriebsarten).
 
+**Der Dev-Server ist der Klick-Host.** `npm run dev:ui` liefert `index.html`
+(Quell-Boot) und proxyt `/api` und `/ui` auf den Daemon. `changeOrigin` bleibt
+aus, weil der Daemon `Host` und `Origin` gegen dieselbe Allowlist prueft; den
+Dev-Port traegt `FACTORY_EXTRA_ORIGINS` ein. `npm run test:ui:klick`
+(`factory/test/ui-klick.mjs`) startet einen eigenen Wegwerf-Daemon, klickt jeden
+Fall im echten Chromium und endet bei Abweichung mit `FAIL` und Screenshot. Die
+Abhakliste steht in
+[`docs/audits/ui-klick/2026-12-12-inventar.md`](audits/ui-klick/2026-12-12-inventar.md).
+
 **Zeitbudget.** `GATE_BUDGET_MS` steht auf **240 s**
 (`factory/test/suites.mjs:714`) und ist gemessen, nicht geraten: die Grenze ist
 der doppelte schlechteste Gate-Wert, auf das nächste 30-s-Raster gehoben,

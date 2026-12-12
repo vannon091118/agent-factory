@@ -1,4 +1,17 @@
 import React, { useEffect, useRef, useState } from 'react'
+import {
+  readRememberedParent,
+  rememberParent,
+  workspaceDialogAction,
+  workspaceStartFallback,
+  workspaceStartPath,
+} from '/ui/ui-state.js'
+
+// Der gemerkte Elternpfad liegt im Browser dieses Arbeitsplatzes, nicht in der
+// DB und nicht im Store: er ueberlebt einen Neustart der Oberflaeche.
+const parentStorage = () => {
+  try { return globalThis.localStorage } catch { return null }
+}
 
 function folderName(value) {
   const parts = String(value || '').split(/[\\/]/).filter(Boolean)
@@ -30,6 +43,7 @@ export function WorkspaceAdd({ store, open, initialPath = '', initialName = '', 
   const [writeAck, setWriteAck] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [staleNotice, setStaleNotice] = useState('')
   const pathRef = useRef(null)
   const nameRef = useRef(null)
   const windowRef = useRef(null)
@@ -44,12 +58,50 @@ export function WorkspaceAdd({ store, open, initialPath = '', initialName = '', 
       if (seq !== loadSeq.current) return
       setListing(next)
       setPath(next.path || '')
+      // Der zuletzt gewaehlte Ordner ist der Startpfad beim naechsten Mal.
+      rememberParent(parentStorage(), next.path || '')
     } catch (err) {
       if (seq !== loadSeq.current) return
       setError(err.message || 'Ordner konnte nicht gelesen werden')
       // Kein Baum unter falschem Pfad: der zuletzt gueltige Ordner bleibt die
       // sichtbare Wahrheit, der Fehler steht separat daneben.
       setPath(listing.path || '')
+    } finally {
+      if (seq === loadSeq.current) setBusy(false)
+    }
+  }
+
+  // Start des Dialogs: gezogener Ordner, sonst der zuletzt gewaehlte
+  // Elternpfad. Ist der gemerkte Pfad weg, gilt der Startwert und der Dialog
+  // sagt das — statt mit „Ordner ist nicht erreichbar“ stehen zu bleiben.
+  const openAt = async (start, { fromMemory = false } = {}) => {
+    const seq = ++loadSeq.current
+    setBusy(true)
+    setError('')
+    try {
+      const next = await store.browseWorkspace(start)
+      if (seq !== loadSeq.current) return
+      setListing(next)
+      setPath(next.path || '')
+      rememberParent(parentStorage(), next.path || '')
+    } catch (err) {
+      if (seq !== loadSeq.current) return
+      if (!fromMemory) {
+        setError(err.message || 'Ordner konnte nicht gelesen werden')
+        setPath(listing.path || '')
+        return
+      }
+      const fallback = workspaceStartFallback({ remembered: start, failed: true })
+      setStaleNotice(fallback.notice)
+      try {
+        const next = await store.browseWorkspace(fallback.path)
+        if (seq !== loadSeq.current) return
+        setListing(next)
+        setPath(next.path || '')
+      } catch (second) {
+        if (seq !== loadSeq.current) return
+        setError(second.message || 'Ordner konnte nicht gelesen werden')
+      }
     } finally {
       if (seq === loadSeq.current) setBusy(false)
     }
@@ -62,12 +114,15 @@ export function WorkspaceAdd({ store, open, initialPath = '', initialName = '', 
     setReadOnly(true)
     setWriteAck(false)
     setError('')
+    setStaleNotice('')
     setBusy(false)
     setName(cleanName(initialName) || '')
     setNameTouched(false)
-    setPath(initialPath || '')
+    const remembered = readRememberedParent(parentStorage())
+    const start = workspaceStartPath({ seed: initialPath, remembered })
+    setPath(start)
     const previousFocus = document.activeElement
-    void load(initialPath || '')
+    void openAt(start, { fromMemory: !initialPath && Boolean(remembered) })
     requestAnimationFrame(() => pathRef.current?.focus?.())
     // Der Dialog wird pro Oeffnen neu aufgesetzt; ein Wechsel des Startpfads
     // waehrend einer offenen Auswahl darf den Baum nicht unter dem Nutzer
@@ -84,6 +139,7 @@ export function WorkspaceAdd({ store, open, initialPath = '', initialName = '', 
   const chooseCurrent = () => {
     if (!listing.path) return
     setSelectedPath(listing.path)
+    rememberParent(parentStorage(), listing.path)
     // Ein automatisch vorgeschlagener Name folgt dem Ordner. Ein vom Nutzer
     // editierter Name bleibt stehen, auch wenn er spaeter den Ordner wechselt.
     setName((current) => (nameTouched && current.trim() ? current : cleanName(folderName(listing.path))))
@@ -92,7 +148,8 @@ export function WorkspaceAdd({ store, open, initialPath = '', initialName = '', 
   }
 
   const trapDialogKeys = (event) => {
-    if (event.key === 'Escape') { onClose?.(); return }
+    // Escape schliesst, Tab schliesst nie: es wandert im Dialog weiter.
+    if (workspaceDialogAction({ kind: 'key', key: event.key }) === 'close') { onClose?.(); return }
     if (event.key !== 'Tab') return
     const focusables = [...(windowRef.current?.querySelectorAll(
       'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href]',
@@ -138,6 +195,9 @@ export function WorkspaceAdd({ store, open, initialPath = '', initialName = '', 
     }
   }
 
+  // Nur ein Druck, der auf dem Hintergrund beginnt, schliesst. Vorher hing das
+  // an `click`: ein Ziehen aus dem Dialog heraus endete auf dem Overlay und
+  // nahm die Auswahl mit — Text markieren schloss den Dialog.
   return (
     <div
       className="workspace-overlay"
@@ -145,7 +205,9 @@ export function WorkspaceAdd({ store, open, initialPath = '', initialName = '', 
       role="dialog"
       aria-modal="true"
       aria-labelledby="workspace-add-title"
-      onClick={(event) => { if (event.target.id === 'workspace-add') onClose?.() }}
+      onMouseDown={(event) => {
+        if (workspaceDialogAction({ kind: 'press', onBackdrop: event.target.id === 'workspace-add' }) === 'close') onClose?.()
+      }}
       onKeyDown={trapDialogKeys}
     >
       <div className="workspace-window" ref={windowRef}>
@@ -163,7 +225,7 @@ export function WorkspaceAdd({ store, open, initialPath = '', initialName = '', 
               Wähle einen Ordner im serverseitigen Baum dieses Rechners. Der Pfad wird erst
               nach der Bestätigung registriert; bestehende Rechte und Schreibgrenzen bleiben unverändert.
             </p>
-            {notice ? <p className="workspace-notice" role="status">{notice}</p> : null}
+            {notice || staleNotice ? <p className="workspace-notice" role="status">{notice || staleNotice}</p> : null}
             <div className="workspace-pathrow">
               <input
                 ref={pathRef}

@@ -18,7 +18,6 @@ export function DockComposer({ store, onDockMeasure }) {
     jobs,
     intakePreview,
   } = useStoreSelector(store, store.selectors.composer)
-  const { activeRailTab, activeMonitorTab, stageView } = useStoreSelector(store, store.selectors.layout)
 
   const dockRef = useRef(null)
   const busyRef = useRef(false)
@@ -144,9 +143,9 @@ export function DockComposer({ store, onDockMeasure }) {
   }
 
   const handleCloseSession = async () => {
-    if (!selectedSessionId) { store.showToast('Keine Session ausgewaehlt'); return }
+    if (!selectedSessionId) { store.showToast('Kein Kapitel ausgewählt'); return }
     const retention = Number(selectedSession?.retentionDays) || 30
-    if (!globalThis.confirm?.(`Session archivieren? Sie bleibt ${retention} Tage wiederherstellbar; die Notizen bleiben erhalten.`)) return
+    if (!globalThis.confirm?.(`Kapitel archivieren? Es bleibt ${retention} Tage wiederherstellbar; die Notizen bleiben erhalten.`)) return
     try {
       await store.closeActiveSession()
     } catch (error) {
@@ -176,63 +175,10 @@ export function DockComposer({ store, onDockMeasure }) {
         <a href="#p-net" onClick={() => store.setStageView?.('router')}>Routing</a>
       </nav>
 
+      {/* Eine Navigation pro Ziel: die Register oben und der Buehnen-Wechsel
+          sind der eine Weg. Die zweite Knopfreihe hier war derselbe Weg ein
+          zweites Mal und kostete in jeder Ansicht Hoehe. */}
       <div className="dock-bar">
-        <nav className="dock-nav" aria-label="Werkzeuge">
-          <button
-            type="button"
-            className={'dock-nav-btn' + (stageView === 'swarm' ? ' on' : '')}
-            onClick={() => {
-              store.setStageView?.('swarm')
-              store.setState({ focusAgent: null })
-              document.getElementById('p-net')?.scrollIntoView({ block: 'nearest' })
-            }}
-          >
-            Bühne
-          </button>
-          <button
-            type="button"
-            className={'dock-nav-btn' + (activeRailTab === 'chat' ? ' on' : '')}
-            onClick={() => store.setRailTab('chat')}
-          >
-            Büro
-          </button>
-          <button
-            type="button"
-            className={'dock-nav-btn' + (activeRailTab === 'mission' ? ' on' : '')}
-            onClick={() => store.setRailTab('mission')}
-          >
-            Forum
-          </button>
-          <button
-            type="button"
-            className={'dock-nav-btn' + (activeRailTab === 'monitor' && activeMonitorTab === 'ledger' ? ' on' : '')}
-            onClick={() => store.setMonitorTab('ledger')}
-          >
-            Vorgänge
-          </button>
-          <button
-            type="button"
-            className={'dock-nav-btn' + (activeRailTab === 'monitor' && activeMonitorTab === 'trace' ? ' on' : '')}
-            onClick={() => store.setMonitorTab('trace')}
-          >
-            Strom
-          </button>
-          <button
-            type="button"
-            className={'dock-nav-btn' + (stageView === 'router' ? ' on' : '')}
-            onClick={() => store.setStageView?.('router')}
-          >
-            Routing
-          </button>
-          <button
-            type="button"
-            className={'dock-nav-btn' + (activeRailTab === 'monitor' && activeMonitorTab === 'sessions' ? ' on' : '')}
-            onClick={() => store.setMonitorTab('sessions')}
-          >
-            Sessions
-          </button>
-        </nav>
-
         <div className={'composer' + (expanded ? ' expanded' : '')}>
           <form id="jobform" className={expanded ? 'expanded' : ''} onSubmit={handleJobSubmit}>
             <div className="crow">
@@ -273,9 +219,9 @@ export function DockComposer({ store, onDockMeasure }) {
                 <span className="dock-mode">
                   {liveOrch
                     ? 'Laufende Mission · Sendet an den Orchestrator'
-                    : laneHint
+                                          : laneHint
                       ? `Nächster Schritt: ${laneHint}`
-                      : `Neuer Auftrag · ${ORCHESTRATOR_NAME} entscheidet über die Lane`}
+                      : `Neuer Auftrag · ${ORCHESTRATOR_NAME} entscheidet, was daraus wird`}
                 </span>
                 <button
                   className="ghost dock-second-mission"
@@ -300,11 +246,11 @@ export function DockComposer({ store, onDockMeasure }) {
               </select>
               <select
                 id="session"
-                aria-label="Session"
+                aria-label="Kapitel"
                 value={selectedSessionId}
                 onChange={(e) => store.selectSession(e.target.value)}
               >
-                <option value="">ohne Session</option>
+                <option value="">ohne Kapitel</option>
                 {sessions.map((s) => (
                   <option key={s.id} value={s.id}>
                     {`${s.name}${s.project ? ' · ' + s.project : ''}${s.workspace ? ' · ' + s.workspace : ''} (${s.bytes}/${s.budgetBytes} B)${s.state === 'active' ? '' : ` · Archiv (${s.daysLeft ?? 0} T)`}`}
@@ -368,7 +314,7 @@ export function DockComposer({ store, onDockMeasure }) {
                   })
                 }}
               >
-                Session
+                Kapitel
               </button>
               <button className="ghost" type="button" id="close-session" onClick={handleCloseSession}>Archivieren</button>
               <button className="ghost" type="button" id="swarm" disabled={busy} onClick={handleSwarm}>Schwarm</button>

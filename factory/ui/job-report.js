@@ -179,7 +179,7 @@ const STATUS_WORDS = Object.freeze({
   error: 'fehlgeschlagen',
   cancelled: 'abgebrochen',
   canceled: 'abgebrochen',
-  invalid_contract: 'Contract ungültig',
+  invalid_contract: 'Regel verletzt',
   complete_with_warnings: 'abgeschlossen, mit Hinweisen',
 })
 

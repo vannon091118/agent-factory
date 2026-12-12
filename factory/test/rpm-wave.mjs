@@ -138,6 +138,14 @@ try {
   ok('wave.waits_bounded',
     counts.every((count) => count <= 8),
     `max ${Math.max(0, ...counts)} von 8`)
+  // 429 auf der letzten Route: Aufgeben ist keine Option, es gibt keinen
+  // Nachfolger. Auf einer Route mit Alternative bleibt es bei einem Versuch.
+  const { keyWaitAttempts } = await import('../lib/llm/key-wait.mjs')
+  ok('wave.last_route_keeps_waiting',
+    keyWaitAttempts({ limitSeen: true, lastRoute: true }) === 8
+      && keyWaitAttempts({ limitSeen: true, lastRoute: false }) === 1
+      && keyWaitAttempts({ limitSeen: false, lastRoute: false }) === 8,
+    `letzte=${keyWaitAttempts({ limitSeen: true, lastRoute: true })} alternative=${keyWaitAttempts({ limitSeen: true })}`)
 } finally {
   const { closeDb } = await import('../lib/db.mjs')
   closeDb()

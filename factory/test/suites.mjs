@@ -33,7 +33,10 @@ export const EXPECTED = {
   releaseApi: 12,
   // 11 statt 9: derselbe Zielbeweis plus Aufraeum-Nachweis; die 8
   // Layoutpruefungen bleiben unveraendert.
-  responsive: 11,
+  // 13 statt 11: je Breite ein Nachweis, dass der Daemon wirklich rendert
+  // (Zeichen, Knoepfe, Bilder, pageerror). Ein Statuscode 200 mit leerer
+  // Huelle war gruen, weil nichts gezaehlt wurde.
+  responsive: 14,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
@@ -59,7 +62,7 @@ export const EXPECTED = {
   keystoreCorrupt: 7,
   ledger: 11,
   contractAdvance: 8,
-  gate: 48,
+  gate: 54,
   exhausted: 8,
   missionOrphan: 10,
   cancelLedger: 8,
@@ -73,7 +76,7 @@ export const EXPECTED = {
   routingMetrics: 12,
   rpmWindow: 12,
   // 4 Welle-Faelle + Budget: mehrere Warteversuche je Aufruf, Obergrenze bleibt.
-  rpmWave: 5,
+  rpmWave: 6,
   missionMarkers: 16,
   jobInput: 18,
   releaseApprove: 13,
@@ -85,7 +88,8 @@ export const EXPECTED = {
   mission: 52,
   // Rechte-Preflight vor Stufe 1: Ableitung je Werkzeug und Pfadbereich,
   // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
-  preflight: 45,
+  // 47 statt 45: Greenfield-Schreibrecht je Workspace-Flag (offen/gesperrt).
+  preflight: 47,
   // Rechte als Grenze: der Guard `rechte-preflight` je Werkzeugklasse —
   // erlaubt, gesperrt, widerrufen, ohne Rechteblock. Die Freigabe kommt aus dem
   // Missionsrecht (pfadgedeckt), nicht mehr nur aus `release_job`. 21 Pruefungen
@@ -270,6 +274,10 @@ export const EXPECTED = {
   // Kontextverlust-Ampel: Stufe aus weighting.mjs, Text nennt sie, `n/a` bleibt
   // neutral, das Gate folgt dem schlimmsten Wert, keine kopierte Schwelle.
   smartRouterMetrics: 6,
+  // Der Pre-Commit-Hook schreibt die Metrics-CSV fort. 21 Pruefungen: Erstlauf,
+  // Anhaengen mit fremder Spalte, Auffrischen in derselben Minute,
+  // unveraendert, nicht fortschreibbar. Ohne den Test war der Hook ungeprueft.
+  metricsSync: 21,
   // Frische des Builds: ein frisch gebautes Bundle muss byte-gleich sein.
   uiBundleFresh: 2,
   // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
@@ -453,7 +461,10 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 47 -> 48, nativeSum 2615 -> 2619 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2619 -> 2628 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 48 -> 49, nativeSum 2628 -> 2643 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 49, deep: 88, nativeSum: 2643 }
+// 12.12.2026, registry:record: gate 49 -> 51, nativeSum 2643 -> 2676 (gemessen, nicht geschaetzt).
+// 12.12.2026, registry:record: gate 51 -> 52, nativeSum 2676 -> 2697 (gemessen, nicht geschaetzt).
+// 12.12.2026, registry:record: nativeSum 2697 -> 2699 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 52, deep: 88, nativeSum: 2699 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 
@@ -833,6 +844,7 @@ export const NATIVE_SUITES = [
   // Der eingecheckte Build muss der Build des Quellstands sein. Ein Commit mit
   // altem `ui-dist` liefert sonst Code aus, den niemand getestet hat.
   { key: 'uiBundleFresh', script: 'ui-bundle-fresh.mjs', expected: EXPECTED.uiBundleFresh, timeoutMs: 120000, estMs: 1500, gate: true },
+  { key: 'metricsSync', script: 'metrics-sync.mjs', expected: EXPECTED.metricsSync, timeoutMs: 120000, estMs: 3000, gate: true },
   // Der benutzte Browserstand steht im Baum (`factory/test/browser-pin.json`),
   // geschrieben von `npm run browser:pin`. Abweichung oder fehlendes Binary
   // sind benannte FAILs; Gate, weil sonst zwei Rechner zwei Messungen sind.

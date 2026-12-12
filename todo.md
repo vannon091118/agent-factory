@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `origin/main` @ `ec14fbf` (#148), `0.0.17`,
-Zweig `fix/gate-changelog-keystore`.
+Stand: **12.12.2026**, Basis `origin/main` @ `bcff274` (#154, gemergt), `0.0.17e`,
+Zweig `fix/ui-klick-ehrlich`.
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
 --reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen
@@ -11,6 +11,9 @@ stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 `UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 50 Punkte, 43
 `beauftragt`, 7 `Eigentümer`, 48 mit Datum, zwei mit `Datum unbelegt` und
 Quelle; `P0` 0, `P1` 13, `P2` 37. Gezählt werden nur die Checkbox-Zeilen
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 57 Punkte, 50
+`beauftragt`, 7 `Eigentümer`, 55 mit Datum, zwei mit `Datum unbelegt` und
+Quelle; `P0` 0, `P1` 15, `P2` 42. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -24,6 +27,19 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 ## 2026-12-12
 
+- [ ] `beauftragt` `P1` **Missionskette endet in `plan-review`** (2026-12-12).
+  Lauf `mission-mxkahx2u-65fedc`: `plan` complete, danach Falsifizierer mit Exit
+  95/96 (`job-mxkappcn-329ba5`, `job-mxkavhc6-a1d110`, `job-mxkay6dq-7892a3`),
+  `mission_steps` = 0. Ohne maschinenlesbaren Plan hat der Prüfer keine Quelle;
+  der Plan der Stufe 1 wird nicht persistiert. Abnahme: Plan der Planungsstufe
+  liegt in `mission_steps`, `plan-review` liest ihn, und die Stufe endet ohne
+  Exit 95/96 bei leerem Workspace.
+- [ ] `beauftragt` `P1` **Schlüsselfenster 4–7 Anfragen** (2026-12-12). Derselbe
+  Lauf: `alle Schluessel gesperrt (nvidia#key#0=rpm:4,inflight:0,cap:4,
+  freiIn:49676)` beendet den Stufenjob mit Exit 3. Warten auf der letzten Route
+  ist jetzt erlaubt (`keyWaitAttempts`), das Fenster bleibt aber zu klein für
+  eine Stufe mit sechs Delegationen. Abnahme: messen, wie viele Aufrufe eine
+  Stufe braucht, und das Budget je Stufe begrenzen oder Schlüssel bündeln.
 - [ ] `Eigentümer` `P2` **Farbvariante abnehmen** (2026-12-12). Fünf Token-Sätze in
   `factory/ui/theme-variants.css`, Beleg in `artifacts/farbvarianten/`. Empfehlung
   `kante`; `warm` bleibt Standard, bis der Betreiber entscheidet. Abnahme:
@@ -234,3 +250,33 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
   Quelle `docs/agent-assets/AUDIT-5.md`). `object-fit: cover` beschneidet bei
   930 × 292 und 376 × 485 stark; offen ist, ob der Ausschnitt je Breakpoint
   anders sitzt oder das Bild eine eigene Fassung bekommt.
+
+## Klick-Reste, nachgetragen am 2026-12-12
+
+- [ ] `beauftragt` `P2` **Klick-Reste ohne Daten** (2026-12-12). `npm run test:ui:klick`
+  deckt 40 Faelle; Level-Popup, Gilden-Pins, Handwahl und Skriptorium brauchen
+  Zustand, den der Wegwerf-Daemon nicht erzeugt. Abnahme: je Element ein Fall
+  mit Seed, der ohne Handler rot ist.
+- [ ] `beauftragt` `P2` **Release-Fenster ungeklickt** (2026-12-12). Push, PR, Merge,
+  geschlossener Zweig sind nie gegen ein lokales Bare-Repo geklickt worden.
+  Abnahme: vier Faelle in `factory/test/ui-klick.mjs`.
+- [ ] `beauftragt` `P2` **Werkbericht und Freigabe-Annahme ungeklickt** (2026-12-12).
+  Ohne echten Jobbericht gibt es nichts zu oeffnen und nichts anzunehmen.
+  Abnahme: Seed mit Bericht, Schliessen und Annehmen je ein Fall.
+- [ ] `beauftragt` `P2` **Klick-Lauf nicht in der Registry** (2026-12-12). Der Lauf
+  steht als eigenes Skript, nicht in `factory/test/suites.mjs`; der Gate-Lauf
+  nennt ihn deshalb nicht. Abnahme: registriert oder begruendet.
+- [ ] `beauftragt` `P2` **Drei Instanzen passen nicht auf die Buehne** (2026-12-12).
+  Die Buehne zeigt sechs Figuren, sortiert nach Arbeit; die fuenf Legacy-Agenten
+  sind nicht pensionierbar und belegen die Plaetze, drei Instanzen ohne Auftrag
+  fallen heraus. `buehne.instanzen` setzt deshalb die Agentenliste der
+  Statusantwort auf die drei echten Instanzen (Seed ueber `/api/agents`, Bild
+  definiert) — der Zustand „drei Instanzen auf der Buehne“ entsteht im Daemon
+  selbst noch nicht. Abnahme: Auswahlregel (Sitz, Rolle, Arbeit) so aendern,
+  dass mehrere Instanzen einer Rolle sichtbar werden, dann den Fall ohne
+  gesetzte Antwort fahren.
+- [ ] `beauftragt` `P2` **Zweite Namensschicht ohne Beleg** (2026-12-12). Die Buehne
+  zeigt Personenname und Sitz; Gildennamen (Galeiel, Yaraara …) stehen in der
+  Halle. Ob ein Gildenname je auf der Buehne erscheint, ist nicht gemessen.
+  Abnahme: Messung, dann entweder Etikett „Gildenname“ oder Entfernung der
+  zweiten Schicht.

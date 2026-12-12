@@ -15,12 +15,25 @@ import { TeamGrowth } from './TeamGrowth.jsx'
 
 function LegendCounters({ store }) {
   const board = useStoreSelector(store, (s) => s.status?.board || {})
+  const delivered = board.delivered || 0
+  const fetched = board.fetched || 0
+  const seen = board.seen || 0
+  const done = board.done || 0
+  // Vier Nullen in einer Zeile sind keine Aussage. Ohne Meldung steht ein Satz;
+  // mit Meldung bleibt die Staffel sichtbar, weil sie dann etwas erzaehlt.
+  if (!delivered && !fetched && !seen && !done) {
+    return (
+      <div className="legend" aria-label="Zustände der Zustellung">
+        <span><i className="open" />Noch keine Meldung unterwegs</span>
+      </div>
+    )
+  }
   return (
     <div className="legend" aria-label="Zustände der Zustellung">
-      <span><i className="open" />zugestellt <b id="lg-delivered">{board.delivered || 0}</b></span>
-      <span><i className="fetched" />abgerufen <b id="lg-fetched">{board.fetched || 0}</b></span>
-      <span><i className="seen" />gelesen <b id="lg-seen">{board.seen || 0}</b></span>
-      <span><i className="done" />geantwortet <b id="lg-done">{board.done || 0}</b></span>
+      {delivered ? <span><i className="open" />zugestellt <b id="lg-delivered">{delivered}</b></span> : null}
+      {fetched ? <span><i className="fetched" />abgerufen <b id="lg-fetched">{fetched}</b></span> : null}
+      {seen ? <span><i className="seen" />gelesen <b id="lg-seen">{seen}</b></span> : null}
+      {done ? <span><i className="done" />geantwortet <b id="lg-done">{done}</b></span> : null}
     </div>
   )
 }
@@ -154,12 +167,15 @@ function SwarmSkillHud({ store }) {
     shallowEqual,
   )
   const sp = deriveSwarmProgress(progression, teamSlots)
-  // Nur bekannte Kalibrierungen bekommen ein Etikett; alles andere wird nicht
-  // als "Gilde P7" ausgegeben. Der title folgt demselben Wert.
+  // Nur bekannte Kalibrierungen bekommen ein Etikett. Gemessen (12.12.2026):
+  // `deriveSwarmProgress` setzt ausschliesslich `calibrated_baseline` oder
+  // `default_baseline` (`factory/lib/progression/rules.mjs:44`,
+  // `factory/ui/progression.js:183`), der Zweig "unbekannt" lief nie. Er bleibt
+  // als Schutz stehen, sagt aber die Wahrheit: keine Angabe, keine Eichung.
   const basis = {
     calibrated_baseline: { label: 'Basis: Geeicht', title: 'Geeichte Baseline aktiv' },
     default_baseline: { label: 'Basis: lokal', title: 'Lokale Baseline aktiv' },
-  }[sp.calibrationBasis] || { label: 'Basis: unbekannt', title: 'Baseline unbekannt' }
+  }[sp.calibrationBasis] || { label: 'Basis: ohne Angabe', title: 'Keine Basis gemeldet' }
   const basisLabel = basis.label
 
   return (
@@ -280,6 +296,18 @@ export function StageIsland({ store, stageBridge, stages = [], focus = false, on
             >
               Leistung
             </button>
+            {/* Der Idle-Dialog war ein Knopf ohne Stil mitten in der Buehne:
+                sichtbar nur im DOM, verdeckt von der Raumgrafik. Jetzt steht
+                er dort, wo man ihn liest, und tut dasselbe. */}
+            <button
+              className="ghost"
+              id="idle-dialog-open"
+              type="button"
+              title="Eine Figur ansprechen: sie antwortet aus ihrer Rolle"
+              onClick={() => store.triggerIdleDialog()}
+            >
+              Plaudern
+            </button>
           </div>
           <span className="hint"><span id="net-hint">bereit</span></span>
         </div>
@@ -288,7 +316,6 @@ export function StageIsland({ store, stageBridge, stages = [], focus = false, on
         {active ? active.mount({ store, stageBridge }) : null}
         <Letters store={store} />
         <BuehnenText store={store} />
-        <button type="button" className="l4-idle-dialog-trigger" onClick={() => store.triggerIdleDialog()}>Idle-Dialog</button>
       </div>
       {stageView === 'swarm' ? (
         <div className="stage-bottom-hud">

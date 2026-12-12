@@ -15,6 +15,10 @@ export function App({ store, stageBridge }) {
   const [focus, setFocus] = useState(false)
   const toggleFocus = useCallback(() => setFocus((on) => !on), [])
   const { activeRailTab, activeMonitorTab } = useStoreSelector(store, store.selectors.layout)
+  // Ein Sessionbeginn setzt die Panels mit eigenem Formularzustand neu auf.
+  // Der Schluessel ist der ehrliche Reset: die halb getippte Aufgabe der
+  // vorigen Session kann so nicht in die naechste wandern.
+  const sessionId = useStoreSelector(store, (s) => s.selectedSessionId || '')
   const counts = useStoreSelector(store, (s) => ({
     openPings: s.status?.board?.pings || 0,
     jobsTotal: (s.status?.jobs || []).length,
@@ -49,7 +53,7 @@ export function App({ store, stageBridge }) {
       } else if (e.key === 'c') {
         e.preventDefault()
         store.setRailTab('chat')
-        requestAnimationFrame(() => document.getElementById('orch-chat-input')?.focus())
+        requestAnimationFrame(() => document.getElementById('task')?.focus())
       } else if (e.key === 'Escape') {
         setFocus(false)
         store.closeDrawer()
@@ -148,7 +152,7 @@ export function App({ store, stageBridge }) {
           ))}
         </div>
       </main>
-      <DockComposer store={store} onDockMeasure={syncDockHeight} />
+      <DockComposer key={sessionId} store={store} onDockMeasure={syncDockHeight} />
       {ui.list('overlay').map((overlay) => (
         <React.Fragment key={overlay.id}>
           {overlay.mount({ store, stageBridge })}

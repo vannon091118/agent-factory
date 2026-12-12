@@ -28,17 +28,17 @@ function RelationBadges({ store, actorId }) {
   if (!relation) return loading ? <small className="sb-guild-relation">Fokus lädt…</small> : null
   const state = relation.state
   if (!state) return null
-  const parts = [
-    `Fokus ${Number(state.focus || 0).toFixed(1)}`,
-    `Marker ${Number(state.markers || 0)}`,
-  ]
+  // Ein Satz statt Kennzahlenkolonne: der Fokus auf zehn Stufen, Marker nur
+  // wenn es welche gibt, Rivale mit Bilanz. "Marker 0" ist keine Aussage.
+  const parts = [`Fokus ${Math.round(Number(state.focus || 0) * 10)}/10`]
+  if (Number(state.markers || 0) > 0) parts.push(`${Number(state.markers)} Marker`)
   const rival = relation.rivalry
   if (rival) parts.push(`Rivale ${rival.rivalName} ${rival.wins}:${rival.losses}`)
   return (
     <small
       className="sb-guild-relation"
       title={[
-        `Schwelle ${Math.round(Number(state.threshold || 0) * 100)}% · Eskalation ${state.escalation}`,
+        `Schwelle ${Math.round(Number(state.threshold || 0) * 100)}%`,
         rival ? `Rivalität: ${rival.rounds} Runden, ${rival.wins} Siege, ${rival.losses} Niederlagen` : '',
       ].filter(Boolean).join('\n')}
     >

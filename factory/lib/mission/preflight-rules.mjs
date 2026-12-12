@@ -85,9 +85,11 @@ export function catalogPermission(catalog) {
 /**
  * Bewertet den Auftrag. Ergebnis sind Absichten, keine Freigaben.
  *
- * @param {{goal?: string, scope?: string, approvals?: string[], catalog?: object|null}} input
+ * @param {{goal?: string, scope?: string, approvals?: string[], catalog?: object|null, workspaceWritable?: boolean}} input
  */
-export function scoreRights({ goal = '', scope = '', approvals = [], catalog = null } = {}) {
+export function scoreRights({
+  goal = '', scope = '', approvals = [], catalog = null, workspaceWritable = false,
+} = {}) {
   const text = normalizeIntentText(`${goal}\n${scope}`)
   const raw = `${goal}\n${scope}`
   const permission = catalogPermission(catalog)
@@ -98,11 +100,24 @@ export function scoreRights({ goal = '', scope = '', approvals = [], catalog = n
   const writeAnswer = permission.write
   const write = writeIntent && (writeAnswer || !permission.explicit)
   const areas = inferAreas(raw)
+  // Ein Greenfield-Auftrag nennt keine Datei, weil es sie noch nicht gibt:
+  // "baue ein Spiel" hat kein Ziel hinter einem Schreibverb. Vorher blieb
+  // genau das "Schreibziel unklar" und damit gesperrt — die Fabrik konnte
+  // bestehende Dateien aendern, aber kein neues Projekt anlegen. Die Grenze
+  // ist der Workspace: hat der Eigentuemer ihn ausdruecklich beschreibbar
+  // registriert, ist sein Wurzelbereich die Schreibflaeche des Laufs. Ein
+  // read-only-Workspace bleibt gesperrt, und ohne Workspace bleibt es bei der
+  // Rueckfrage. Der Zusatz ist eine Flaeche, keine Freigabe am Host.
+  const workspaceArea = write && workspaceWritable && !inferWriteTargets(raw).length && !areas.length
+    ? ['**']
+    : []
   // Schreiberechte bekommen auch die konkret genannte Datei, nicht nur ihr
   // Verzeichnis. Eine Datei im Wurzelverzeichnis hat kein Verzeichnis; ohne
   // diesen Zusatz blieb sie "Schreibziel unklar" und damit gesperrt.
-  const writeAreas = write ? unique([...inferWriteTargets(raw), ...areas]) : []
-  const writeSource = writeAnswer ? 'fragenkatalog' : 'runtime'
+  const writeAreas = write ? unique([...inferWriteTargets(raw), ...areas, ...workspaceArea]) : []
+  const writeSource = writeAnswer
+    ? 'fragenkatalog'
+    : workspaceArea.length ? 'workspace' : 'runtime'
 
   const test = TEST_INTENT.test(text)
   const acceptance = catalogAnswerText(catalog, 'acceptance').toLowerCase()
