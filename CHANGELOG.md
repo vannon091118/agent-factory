@@ -31,7 +31,7 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
-## 0.0.17b — 2026-12-12 — Fremde Repos: ein Auftrag, ein Zweig, ein Ziel
+## 0.0.17c — 2026-12-12 — Fremde Repos: ein Auftrag, ein Zweig, ein Ziel
 
 Suffix `b`: `0.0.17` traegt parallel der Gate-Schnitt; niemand renumeriert.
 Branch `feat/fremde-repos-klon`, Basis `main` @ `84cbc8b`.
@@ -61,6 +61,42 @@ Branch `feat/fremde-repos-klon`, Basis `main` @ `84cbc8b`.
 - **Tests.** `factory/test/foreign-repo-order.mjs` (`npm run test:fremd`)
   prueft die acht Betriebsfaelle; bestehende Guard-Suiten geben den Arbeitsbaum
   explizit mit.
+
+- **Nachzug auf `main` @ `ec14fbf`.** Merge statt Rebase, kein Force-Push: `main`
+  hat `0.0.17b` inzwischen an #148 vergeben, dieser Zweig nimmt `0.0.17c`.
+  Konflikt in `theme-base.css` (CRLF im Zweig gegen die Token-Zeilen von `main`):
+  `main` bleibt Byte-Quelle, die Dialogregeln des Zweigs stehen als Anhang am
+  Dateiende. `0.0.13z`/`0.0.13y` liegen nur im Archiv, nicht doppelt im Changelog.
+
+## 0.0.17b — 2026-12-12 — Der Druck senkt den Knopf, statt ihn zu verschieben
+
+**Zweig `fix/symbolklick-navigation`**, abgezweigt von `origin/main` @ `0ddcf95`
+(`0.0.16`). Eigenes Arbeitsverzeichnis, eigener Zweig. Kein Force, kein Merge,
+kein `--no-verify`, keine neue Abhaengigkeit; `factory/lib/orchestrator.mjs`
+bleibt Fassade und unberuehrt.
+
+- **Die Figur bleibt, wo sie ist.** Die globale Regel `button:active` setzte
+  `transform: translateY(1px)` und damit das ganze `transform` neu. Jeder Knopf,
+  der sich per `transform` selbst zentriert, verlor diese Zentrierung beim
+  Druecken: die Figur der Buehne sprang um die halbe Groesse weg (gemessen an
+  einem 90×75-Knoten: `[446,390]` → `[491,429]`), unter dem Zeiger lag danach
+  der Raum statt der Figur. `mouseup` traf ein anderes Element, `click` fiel
+  aus, die Akte blieb zu. Jetzt senkt `translate: 0 1px` den Knopf additiv; das
+  Layout-`transform` bleibt unangetastet.
+- **Der Klick haengt am Knoten, nicht an der Stelle.** Der Knoten faengt den
+  Zeiger beim Druecken (`setPointerCapture`). Wandert die Figur waehrend des
+  Drucks — Umsortierung, laufende Aktualisierung —, endet der Klick trotzdem auf
+  der angeklickten Figur statt auf der Flaeche.
+- **Beleg am laufenden Daemon** (`127.0.0.1:7717` vorher, eigener Daemon aus
+  diesem Zweig nachher, gleiche Datenbank als Kopie). Vorher: der erste Klick
+  auf Shinon oeffnet nichts, `#drawer` bleibt ohne `open`. Nachher: der erste
+  Klick oeffnet die Akte `Shinon`. Zusatzfaelle: Druck mit Positionswechsel,
+  Doppelklick auf dieselbe Figur, zwei Figuren tauschen die Plaetze — die Akte
+  zeigt in allen drei Faellen die angeklickte Figur; eine Figur, die waehrend
+  des Drucks verschwindet, oeffnet nichts und wirft keinen Fehler.
+- **Bereichspruefung gruen:** `ui-modules` 38/38, `panel-logic` 32/32,
+  `l4-selectors` gruen, `docs-kanon` gruen; `factory/ui-dist/l4-app.js` stammt
+  aus diesem Quellstand (`vite build`, 66 Module).
 
 ## 0.0.17 — 2026-12-12 — Drei Gate-Befunde, und die Grenze aus der Messung
 
@@ -124,6 +160,29 @@ vollstaendige Gate-Lauf dieser Maschine als Grundlage (2x, in
 als Last, nicht als Code-Fehler.
 Bereichslauf `node factory/test/verify.mjs --scope auto --base origin/main`:
 7,0 s, 4 Suiten, 27 PASS, Bereiche `docs,tests`. `npm run test:docs` Exit 0.
+
+## 0.0.16b — 2026-12-12 — Farbe als Token-Satz, fünf Richtungen
+
+**Zweig `design/farb-experimente`**, abgezweigt von `main` @ `0ddcf95` (#144).
+Keine neue Abhaengigkeit.
+
+- **Flaechen sind Tokens.** `theme-base.css` fuehrt `--panel-*`, `--sidebar-*`,
+  `--stage-*`, `--bg-*`, `--on-signal`, `--on-paper`, `--edge-w`,
+  `--shadow-card`, `--stage-surface`/`--stage-ink`; 256 Akzent- und
+  Warmweiss-Literale laufen ueber `color-mix` auf `--signal`, `--warn`,
+  `--bad`, `--mint`, `--sky`, `--ink-warm` (Rest 532, vorher 911).
+- **Fuenf Varianten, ein Schalter.** `theme-variants.css` setzt nur Tokens je
+  `html[data-variante]`, `l4.html` liest `?variante=`; `warm` bleibt
+  Standard. `tinte` (Papier), `kante` (2-px-Kante, Versatz, Radius 0),
+  `flach` (keine Schatten), `signal` (fast schwarz, ein Akzent).
+- **Kontrast gerechnet, Screenshots belegt.** 35 Textpaare je Variante, alle ab
+  4.5:1; schlechtester Wert 4.58 (`warm`, `faint`) bis 5.96 (`signal`).
+  `theme-shots.mjs` rendert alle fuenf bei 1440 × 900 nach
+  `artifacts/farbvarianten/` (WebP, 82–92 KB).
+- **Befund:** `--mint` (gesund) ist Shinons Akzent, `--sky` (prueft) ist
+  Jenovas, `--peach` liegt 29 Grad neben `--warn`; auf Papier fallen die
+  Cast-Akzente auf 1.13–2.42:1 (Literal in `factory/ui/cast.js`, eigener
+  Auftrag). Empfehlung `kante`, Abnahme beim Eigentuemer.
 
 ## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
 
@@ -201,66 +260,6 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
 - **Gate.** `npm test` 964/964 (skip=0, `run=complete`), `npm run test:deep`
   2542/2542 (0 FAIL, `not_run` 0), `test:docs` Exit 0. Registry 47/88/2615.
 
-## 0.0.14 — 2026-12-12 — Die Stufe wartet auf ein Ergebnis
-
-**Zweig `fix/dispatch-stage-waits`**, abgezweigt von `main` @ `9bfcdf6` (#133,
-`0.0.13z`). Kein Kit, kein Rebase, keine neue Abhaengigkeit.
-
-- **Der Manager-Contract scheiterte an Bootstrap-Zeilen.**
-  `exchange.mjs:154` reichte `agentStatuses()` an `validateContract`; der
-  Daemon schreibt beim Start je eine idle-Zeile fuer neun Agenten (fuenf
-  Legacy-, vier Git-QA)
-  (`agent-repo.mjs:71,126,187`), `domain/contract.mjs:177-179` zaehlte sie als
-  fremden Board-Status. Jetzt liest `exchange.mjs:228` (`boardStatusesOf`) nur
-  Status derselben Mission.
-- **Eine leere Runde ist kein Ergebnis.** Das Kind endet ohne Contract (95);
-  `manager/wake.mjs:27` stellt den Weckruf zurueck, solange alle Kinder ohne
-  Contract enden (`manager.wake_deferred`), `heartbeat-steps.mjs:84` holt ihn
-  nach. Der Wartezustand aus `0.0.13y` ist damit belegbar.
-- **Kontextverlust hat eine Ampel.** `ui/smart-router-scene.js` liest
-  `ESCALATION.contextLossRate` (warn 0.2, escalate 0.4, fail 0.6) ueber
-  `/ui/weights.js`, nennt die Stufe im Text und faerbt nach dem schlimmsten
-  Wert; `n/a` bleibt neutral. Beleg: `smart-router-metrics.mjs` (6),
-  `ui-modules` 38, `l4-selectors` 12; `ui-dist` neu gebaut (696,43 kB).
-- **Waisen im Ledger sind messbar.** `tools/ledger-orphans.mjs` zaehlt
-  `ref_id IS NULL` je Rolle und Agent samt `xp_delta`;
-  `test/ledger-orphans.mjs` (5) prueft Job-Verlust, Gruppierung, Summe.
-  Messung 12.12.2026: 0 Zeilen, 0 XP.
-- **Sessions archivieren ihre Jobs, statt sie zu loeschen.** `3d8165d`,
-  kein PR, 2026-12-12: `deleteSession` setzt `jobs.archived_at`
-  (`db/ddl/core.mjs:101`) und laesst `progression_ledger.ref_id`,
-  `agent_work_telemetry.job_id` und `skill_impulses.job_id` stehen; aktive
-  Menge ist die Sicht `jobs_active` (`db/migrate.mjs:60`, 36 Lesestellen in 20
-  Dateien). Beleg: `ledger-orphans` 13/13, `session-lifecycle`.
-- **Eine Welle ueber der RPM-Grenze wartet mehr als einmal.** Gesamtbudget
-  `keyWaitMaxMs` mit bis zu 8 Versuchen statt eines Versuchs; nach 429 bleibt
-  es bei einem, danach wechselt die Route. Neue Suite `rpmWave` (5): drei
-  Aufrufe, ein Slot, 1200-ms-Fenster -> alle `complete`.
-- **Das Gate misst den Wartezustand.** `dispatch.stage_waits_after_child_end`
-  wartet laenger als der alte Weckpfad und verlangt den Parent weiter
-  `waiting`; ohne die Defer-Zeile rot (95), mit ihr gruen. `gapsOrchestrator`
-  14 -> 15.
-- **Der eingecheckte Build ist der Build des Quellstands.**
-  `ui-bundle-fresh.mjs` (2) baut ins Temp-Verzeichnis und vergleicht Bytes.
-- **Der Panel-Fallback ist 37, nicht 36.** `web/panel-logic.js` nennt denselben
-  Mindestwert wie `analytics/risk.mjs`; geprueft ohne `cvarMinSamples`.
-- **Der Pre-Push-Hook installiert sich.** `postinstall` setzt
-  `core.hooksPath`; ohne Hook ist `gate.hooks` ein FAIL.
-- **Docker-Diagnose korrigiert.** `#jobform` und `#drawer-body` existieren in
-  der React-Shell (`DockComposer.jsx:237`, `DrawerHost.jsx:826`); Docker-E2E
-  ist nie gruen belegt, nicht am geloeschten Leitstand gescheitert.
-- **Doku nachgezogen.** `ARCHITEKTUR.md` nennt exchange 245, wake 133,
-  heartbeat-steps 179 Zeilen; `todo.md` fuehrt `main` @ `9bfcdf6`, `0.0.14`.
-- **Die Versionsreihe ist zu Ende.** Alle 26 Suffixe von `0.0.13` sind
-  verbraucht (a bis r im Archiv, s bis z hier); `docs-kanon.mjs` meldet eine
-  doppelte Version, der naechste Schnitt ist `0.0.14`.
-- **Unberuehrt.** `CVAR_MIN_SAMPLES = 37`, Gewichtung, Gamma-Kopplung, Kit.
-
-**Belege.** `gaps-orchestrator` 14/14 PASS, Exit 0, fuenf Laeufe in Folge.
-`npm test`: GATE pass, 948/948, 0 FAIL, `skip=0`, Exit 0. `npm run test:deep`:
-2513 PASS, 0 FAIL, `not_run` 0, `GATE pass` — mit Chromium auch `releaseApi`
-(12/12), `responsive` (11/11), `poolUi` (3/3).
-
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
 - **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,
@@ -278,4 +277,3 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
   `docs/evidence/e2e-live/2026-12-11-live.json`. Das Projekt-Secret `Agnes`
   liegt vor, wird aber mit HTTP 401 `Invalid token` abgelehnt — offen, nicht
   gruen geredet.
-

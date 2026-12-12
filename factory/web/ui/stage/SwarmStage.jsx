@@ -256,6 +256,13 @@ export function SwarmStage({ store, stageBridge }) {
             data-state={state}
             style={{ left: percent(scene.posOf.get(node.id).x, W), top: stageTop(scene.posOf.get(node.id).y, H), '--ring': ident.accent }}
             onClick={() => openAgent(node.id)}
+            onPointerDown={(event) => {
+              // Die Aktion haengt am getroffenen Knoten, nicht an seiner Stelle.
+              // Waehrend die Buehne sortiert, wandert die Figur unter dem Zeiger;
+              // ohne Zeigerfang endet der Druck auf dem Hintergrund und `click`
+              // faellt aus. Der Fang endet mit dem Loslassen von selbst.
+              try { event.currentTarget.setPointerCapture?.(event.pointerId) } catch {}
+            }}
             onPointerEnter={() => { setHovered(node.id); stageBridge?.setPointerTarget?.(node.id) }}
             onPointerLeave={() => { setHovered(null); stageBridge?.setPointerTarget?.(null) }}
             onFocus={() => { setHovered(node.id); stageBridge?.setPointerTarget?.(node.id) }}
