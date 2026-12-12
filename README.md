@@ -199,7 +199,7 @@ Der Code steht unter der **GNU Affero General Public License v3.0 oder später**
 
 Bilder und Figuren — `factory/ui/`, `docs/banners/`, `docs/screenshots/`, `docs/story/`, `docs/agent-assets/`, `artifacts/` — stehen unter **CC BY 4.0**: auch kommerziell nutzbar, solange die Quelle genannt wird.
 
-Dieses Repository wurde mit KI erzeugt. Das steht hier als Transparenz, nicht als Pflicht: Art. 50 Abs. 2 des AI Act nimmt Quellcode ausdrücklich aus. Fremde Bestandteile im Bundle — React und drei Schriften — haben eigene Lizenzen, Text und Zuordnung in [THIRD-PARTY.md](THIRD-PARTY.md).
+Dieses Repository wurde mit KI erzeugt. Das steht hier als Transparenz, nicht als Pflicht: laut Leitlinien der EU-Kommission nimmt Art. 50 Abs. 2 des AI Act Quellcode ausdrücklich aus. Fremde Bestandteile im Bundle — React und drei Schriften — haben eigene Lizenzen, Text und Zuordnung in [THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## Wo liegt was
 
