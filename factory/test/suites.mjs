@@ -33,7 +33,10 @@ export const EXPECTED = {
   releaseApi: 12,
   // 11 statt 9: derselbe Zielbeweis plus Aufraeum-Nachweis; die 8
   // Layoutpruefungen bleiben unveraendert.
-  responsive: 11,
+  // 13 statt 11: je Breite ein Nachweis, dass der Daemon wirklich rendert
+  // (Zeichen, Knoepfe, Bilder, pageerror). Ein Statuscode 200 mit leerer
+  // Huelle war gruen, weil nichts gezaehlt wurde.
+  responsive: 13,
   e2e: 80,
   // 62 + 8: Strategie aus config.json (2), Pool-Sicht ueber alle Provider (2),
   // Strategie-Endpunkt (3), /api/pool (1). P6: fuenf kommagetrennte Keys,
@@ -51,6 +54,12 @@ export const EXPECTED = {
   // 4 Cooldown-Faelle + 4 Sperr-Faelle (401 blockt, 401 meldet key_rejected,
   // reloadKeys gibt frei, 429 bleibt keys_busy).
   cooldown: 8,
+  // Ein gespeicherter Zustand, der nicht lesbar ist, ist keine Freigabe:
+  // abgeschnittenes JSON, `null`, eine Zahl, ein kaputter Ablehnungsvermerk und
+  // ein halb geschriebener Eintrag blocken den Key; eine Altzeile ohne
+  // `authRejected` blockt nicht, `reloadKeys` gibt bewusst frei, eine kaputte
+  // Datenbankdatei bricht den Start ab.
+  keystoreCorrupt: 7,
   ledger: 11,
   contractAdvance: 8,
   gate: 48,
@@ -140,8 +149,10 @@ export const EXPECTED = {
   // ist nicht fertig. 12 Pruefungen, gegen `1c3677f` gezaehlt.
   gapsOrchestrator: 15,
   // Zeitbudget, Bereichsplan und Lasterkennung: reine Rechnung plus zwei
-  // Temp-Fixtures (Import-Graph, Lock). Kein Daemon, kein Netz.
-  gateBudgetScope: 23,
+  // Temp-Fixtures (Import-Graph, Lock). Kein Daemon, kein Netz. 24 statt 23:
+  // jede Suite muss einem Bereich gehoeren oder als Vollauf markiert sein,
+  // nicht nur die Gate-Suiten.
+  gateBudgetScope: 24,
   // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
   // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
   // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
@@ -445,8 +456,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 47 -> 48, nativeSum 2615 -> 2619 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2619 -> 2628 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 48 -> 49, nativeSum 2628 -> 2643 (gemessen, nicht geschaetzt).
-// 12.12.2026, registry:record: gate 49 -> 50, nativeSum 2643 -> 2666 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 50, deep: 88, nativeSum: 2666 }
+// 12.12.2026, registry:record: gate 49 -> 51, nativeSum 2643 -> 2676 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 51, deep: 88, nativeSum: 2676 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 
@@ -707,6 +718,11 @@ export const NATIVE_SUITES = [
   // 3e. S2: keylose Provider; A2: Cooldown beendet den Versuch nicht.
   { key: 'keyless', script: 'routing-keyless.mjs', expected: EXPECTED.keyless, timeoutMs: 60000, estMs: 1382 },
   { key: 'cooldown', script: 'routing-cooldown.mjs', expected: EXPECTED.cooldown, timeoutMs: 90000, estMs: 2939 },
+  // Defekt ist keine Entwarnung: das Key-Gedaechtnis wird beim ersten Zugriff
+  // gebaut und liest die Zeile danach nicht neu, deshalb laeuft jeder Fall in
+  // einem eigenen Prozess. Gate, weil ein fail-open-Schloss eine Sperre ist,
+  // die nur behauptet wird.
+  { key: 'keystoreCorrupt', script: 'keystore-corrupt.mjs', expected: EXPECTED.keystoreCorrupt, timeoutMs: 60000, estMs: 3000, gate: true },
   // 3f. S4: Scores kommen aus dem Job-Ledger.
   { key: 'ledger', script: 'job-ledger.mjs', expected: EXPECTED.ledger, timeoutMs: 60000, estMs: 1748 },
   // 3g. Contract-Advance: die erste ungueltige Route verlaesst die Kette.

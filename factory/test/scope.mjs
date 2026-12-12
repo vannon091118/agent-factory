@@ -23,34 +23,36 @@ export const AREAS = Object.freeze({
       'factory/lib/orchestrator/', 'factory/lib/orchestrator.mjs', 'factory/lib/dispatch.mjs',
       'factory/lib/job-queue.mjs', 'factory/lib/mission.mjs', 'factory/lib/mission/',
       'factory/lib/self-repair.mjs', 'factory/lib/agent-state.mjs', 'factory/lib/domain/hierarchy.mjs',
+      'factory/lib/intake.mjs', 'factory/lib/job-exit.mjs',
     ],
-    suites: ['gapsOrchestrator', 'orchestratorModule', 'externalRoles', 'loopDecide', 'loopChar', 'stageRuntime', 'delegation', 'jobContract', 'outbox', 'transitions', 'inbox', 'pumpGuard'],
+    suites: ['gapsOrchestrator', 'orchestratorModule', 'externalRoles', 'loopDecide', 'loopChar', 'stageRuntime', 'delegation', 'jobContract', 'outbox', 'transitions', 'inbox', 'pumpGuard', 'hierarchy', 'scheduler', 'intake', 'exitCodes'],
   },
   router: {
     prefixes: [
       'factory/lib/router.mjs', 'factory/lib/llm.mjs', 'factory/lib/llm/', 'factory/lib/providers.mjs',
-      'factory/lib/provider-', 'factory/lib/model-router.mjs', 'factory/lib/weighting.mjs',
-      'factory/lib/capability-store.mjs', 'factory/lib/router/',
+      'factory/lib/provider-',       'factory/lib/model-router.mjs', 'factory/lib/weighting.mjs',
+      'factory/lib/capability-store.mjs', 'factory/lib/router/', 'factory/lib/routing-policy.mjs',
     ],
-    suites: ['weights', 'fallback', 'keyless', 'cooldown', 'ledger', 'routingMetrics', 'rpmWindow', 'rpmWave', 'exhausted', 'routeProvenance', 'llmAuth', 'models', 'llmBudget', 'catalogDrift', 'agnesFlash', 'smartRouterMetrics'],
+    suites: ['weights', 'fallback', 'keyless', 'cooldown', 'ledger', 'routingMetrics', 'rpmWindow', 'rpmWave', 'exhausted', 'routeProvenance', 'llmAuth', 'models', 'llmBudget', 'catalogDrift', 'agnesFlash', 'smartRouterMetrics', 'reasoning', 'routingPolicy', 'routingMatrix', 'routingDb', 'routingLive', 'capabilities', 'statusTable', 'keystoreCorrupt'],
   },
   ui: {
     // `factory/shared/` steht hier, weil die Ereignis-Sprache den sichtbaren
-    // Satz der Oberflaeche liefert; ein Fehler dort ist ein UI-Fehler.
+    // Satz der Oberflaeche liefert; ein Fehler dort ist ein UI-Fehler. Der
+    // Daemon liefert die Datei unter /ui/ aus, also ist sie UI-Flaeche.
     prefixes: ['factory/web/', 'factory/ui/', 'factory/ui-dist/', 'factory/shared/', 'vite.config.js'],
-    suites: ['graph', 'uiModules', 'l4Selectors', 'projection', 'performance', 'uiBundleFresh', 'browserPin', 'poolUi', 'responsive', 'stageDialog', 'portraits', 'ereignisSprache'],
+    suites: ['graph', 'uiModules', 'l4Selectors', 'projection', 'performance', 'uiBundleFresh', 'browserPin', 'poolUi', 'responsive', 'stageDialog', 'portraits', 'uiScheduler', 'ereignisSprache'],
   },
   mission: {
     prefixes: ['factory/lib/contract', 'factory/lib/domain/contract.mjs', 'factory/lib/review-independence.mjs', 'factory/contracts/'],
-    suites: ['mission', 'missionMarkers', 'missionOrphan', 'battlePath', 'contractPlan', 'contractAdvance', 'gate', 'contractSchema', 'contractFields'],
+    suites: ['mission', 'missionMarkers', 'missionOrphan', 'battlePath', 'contractPlan', 'contractAdvance', 'gate', 'contractSchema', 'contractFields', 'plan', 'rightsGuard', 'escalationClose'],
   },
   db: {
     prefixes: ['factory/lib/db.mjs', 'factory/lib/db/', 'factory/lib/records.mjs', 'factory/lib/trace.mjs', 'factory/lib/events/'],
-    suites: ['schema', 'events', 'recovery', 'contextRecovery', 'jobInput', 'ledgerOrphans'],
+    suites: ['schema', 'events', 'recovery', 'contextRecovery', 'jobInput', 'ledgerOrphans', 'cancelLedger'],
   },
   tools: {
     prefixes: ['factory/lib/tools.mjs', 'factory/lib/tools/', 'factory/lib/factory-tool.mjs', 'factory/lib/safe-env.mjs'],
-    suites: ['tools', 'toolCalls', 'safeEnv', 'pathsGuard'],
+    suites: ['tools', 'toolCalls', 'safeEnv', 'pathsGuard', 'editRequired', 'editApproval', 'mcpSchemas'],
   },
   patches: {
     prefixes: ['factory/lib/patch', 'factory/lib/patches/', 'factory/lib/paths-guard.mjs'],
@@ -58,7 +60,7 @@ export const AREAS = Object.freeze({
   },
   session: {
     prefixes: ['factory/lib/session-repo.mjs', 'factory/lib/session/', 'factory/lib/context-compression.mjs', 'factory/lib/compression/', 'factory/lib/context-recovery.mjs'],
-    suites: ['sessionApi', 'sessionLifecycle', 'idleChannel', 'contextLifecycle', 'compression', 'contextGamma'],
+    suites: ['sessionApi', 'sessionLifecycle', 'idleChannel', 'contextLifecycle', 'compression', 'contextGamma', 'sessions'],
   },
   release: {
     prefixes: ['factory/lib/release', 'factory/lib/domain/release.mjs'],
@@ -78,7 +80,7 @@ export const AREAS = Object.freeze({
   },
   config: {
     prefixes: ['factory/config.json', 'factory/server/', 'factory/server.mjs', 'factory/shared/', 'shared/'],
-    suites: ['runtimeMode', 'auth', 'authRead', 'controlPlaneE2e', 'hooks', 'daemonIdentity', 'rpmClock'],
+    suites: ['runtimeMode', 'auth', 'authRead', 'controlPlaneE2e', 'hooks', 'daemonIdentity', 'rpmClock', 'ereignisSprache', 'workspaceRegistry'],
   },
   identity: {
     prefixes: ['factory/lib/identities.mjs', 'factory/lib/roles.mjs', 'factory/lib/forum/', 'factory/lib/prompt', 'factory/lib/legacy-team.mjs', 'factory/lib/review-independence.mjs'],
@@ -101,6 +103,12 @@ export const AREAS = Object.freeze({
     suites: [],
   },
 })
+
+// Suiten, die keinem Bereich gehoeren duerfen, weil sie die ganze Runtime
+// brauchen: ein echter Browser und ein echter Provider-Key. Sie laufen im
+// vollen Lauf und im Tiefenlauf, nicht in einem Bereichslauf. Die Liste ist
+// explizit, damit die Luecke eine Entscheidung bleibt und kein Versehen wird.
+export const FULL_RUN_ONLY = Object.freeze(['e2e', 'e2eLive'])
 
 const AREA_KEYS = Object.keys(AREAS)
 

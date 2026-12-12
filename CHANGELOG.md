@@ -31,7 +31,7 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
-## 0.0.17d — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
+## 0.0.17e — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
 
 Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
 (`64e6769`) enthalten, weil die Arbeit denselben Klick-Pfad traegt.
@@ -48,8 +48,7 @@ Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
 - **Jede Sitzung beginnt sauber.** Chat und Dock haengen am `key`, Filter
   fallen beim Wechsel zurueck.
 
-
-## 0.0.17c — 2026-12-12 — Jeder Klick sagt, was er tut
+## 0.0.17d — 2026-12-12 — Jeder Klick sagt, was er tut
 
 **Zweig `fix/ui-klick-ehrlich`**, auf `origin/main` @ `ec14fbf` (`#148`) per
 Merge nachgezogen, keine neue Abhaengigkeit.
@@ -114,6 +113,64 @@ bleiben drei Kennzahlen statt sieben. Belege `artifacts/ui-klick/`.
 `ereignisSprache` steht jetzt im Bereich `ui` der Scope-Tabelle, damit das Gate
 die neue Suite nicht als ungemappt meldet; `registry:record` hat die
 Sollwerte aus dem gemessenen Lauf nachgezogen (gate 50, nativeSum 2666).
+
+## 0.0.17c — 2026-12-12 — Gate, Zahlen und Lizenzen geradegezogen
+
+**Zweig `fix/gate-changelog-keystore`**, abgezweigt von `origin/main` @ `ec14fbf`
+(#148). Eigener Arbeitsbaum. Kein `--no-verify`, kein Force, kein Merge;
+`REGISTRY_MIN` und `registry:record` nicht angefasst.
+
+- **Changelog 412 -> 247 Zeilen, neueste oben.** `0.0.16b` stand hinter
+  `0.0.17b`, `0.0.13z` und `0.0.13y` standen doppelt (hier und im Archiv), und
+  `0.0.13t` trug zwei Arbeiten. Jetzt: `0.0.17c`, `0.0.17b`, `0.0.17`, `0.0.16b`,
+  `0.0.16`; `0.0.15` und `0.0.14` zogen als aelteste Eintraege ins Archiv.
+  Nichts umnummeriert.
+- **Das Archiv war die zweite Dublette.** `0.0.13y` lag zweimal und `0.0.13x`
+  dreimal darin; je eine Fassung bleibt, bei `0.0.13x` die mit Commit-Angabe.
+  `0.0.13t` traegt zwei Arbeiten (Rechte, Chromium): beide stehen unter einem
+  Anker, die Chromium-Arbeit als eigener Abschnitt darunter. Damit braucht der
+  Waechter **keine** Ausnahme mehr; `LEGACY_DOUBLE` ist geloescht. Eine doppelte
+  Nummer ist jetzt in beiden Dateien rot.
+- **Jede Suite hat einen Bereich, oder sie ist als Vollauf markiert.**
+  `ereignisSprache` fehlte in `AREAS`; der Abgleich fand 24 Suiten ohne
+  Zuordnung (1 Gate, 23 Tiefe). 22 sind eingetragen, `e2e` und `e2eLive` stehen
+  in `FULL_RUN_ONLY` mit Grund (Browser, echter Provider-Schluessel). Der
+  Waechter prueft jetzt jede Suite, nicht nur die Gate-Teile: `gateBudgetScope`
+  23 -> 24 Pruefungen, `scope.every_suite_mapped_or_full_run`.
+- **`todo.md` zaehlt sich selbst.** Kopf sagt 49 Punkte, 42 `beauftragt`,
+  7 `Eigentümer` — gezaehlt aus den Checkbox-Zeilen, nicht geschaetzt
+  (`kanon.todo_offen` rechnet nach und wird bei Abweichung rot).
+- **Prioritaet ist Pflichtfeld.** Jeder der 49 Punkte traegt `P0`, `P1` oder
+  `P2`; Verteilung 0/13/36, im Kopf genannt und im Waechter nachgerechnet. Die
+  Release-Regel „keine offenen P0" prueft damit eine benannte Menge: P0 heisst
+  Betrieb steht oder Sicherheitsluecke offen, und keiner der 49 ist einer.
+- **Der Keystore geht bei Defekt nicht mehr auf.** `memory()` warf einen
+  unlesbaren `routing.state` still weg und baute den Schluessel als `fresh()`
+  neu — ein per 401 gesperrter Key war danach wieder waehlbar (fail-open, rot
+  belegt: 5 von 7 neuen Faellen scheitern auf `ec14fbf`). Jetzt bleibt genau
+  dieser Schluessel gesperrt; ein vorhandener, aber unlesbarer
+  `authRejected`-Vermerk blockt ebenfalls, eine Altzeile ohne das Feld nicht.
+  `reloadKeys()` bleibt der dokumentierte Weg heraus. Neue Gate-Suite
+  `keystoreCorrupt` (7): abgeschnittenes JSON, `null`, eine Zahl, kaputter
+  Vermerk, Altzeile, Reload, kaputte Datenbankdatei.
+- **Lizenz.** `LICENSE` mit der unveraenderten GNU AGPL v3, Copyright 2026
+  Vannon091118; `package.json` traegt `AGPL-3.0-or-later`. README-Abschnitt mit
+  Abschnitt-7-Zusatz (Urheberangaben bleiben), Ausnahme nur fuer Namen und
+  Logos, CC BY 4.0 fuer Bilder und Figuren (auch kommerziell, mit Nennung) und
+  dem KI-Hinweis als Transparenz, nicht als Pflicht.
+- **Fremde Bestandteile sind benannt.** `THIRD-PARTY.md` mit dem MIT-Text von
+  React und den drei OFL-Texten (Cinzel, JetBrains Mono, Plus Jakarta Sans)
+  neben den Schriftdateien in `factory/ui/`.
+- **Keine Rechnerpfade im Baum.** `artifacts/latency-audit.json`/-md nennen
+  `factory/data/factory.db`, das Werkzeug schreibt relativ; die MCP-Vorlage in
+  `skill/factory-daemon/SKILL.md` nutzt `/pfad/zu/factory/mcp.mjs`. Kein
+  absoluter Pfad mehr in `artifacts/` und `skill/`.
+- **Versionen gerade.** `package-lock.json` stand auf `0.0.13`, jetzt wie
+  `package.json` auf `0.0.17`.
+- **Belege.** `npm run test:docs` gruen bis auf `kanon.metrics_csv`: die CSV
+  traegt auf `main` zwei Kopfzeilen, der Fix liegt in #151 und wird hier nicht
+  angefasst. `gateBudgetScope` 24/24, `keystoreCorrupt` 7/7,
+  `docs-kanon` alle Pruefungen ausser der CSV.
 
 ## 0.0.17b — 2026-12-12 — Der Druck senkt den Knopf, statt ihn zu verschieben
 
@@ -208,7 +265,6 @@ als Last, nicht als Code-Fehler.
 Bereichslauf `node factory/test/verify.mjs --scope auto --base origin/main`:
 7,0 s, 4 Suiten, 27 PASS, Bereiche `docs,tests`. `npm run test:docs` Exit 0.
 
-
 ## 0.0.16b — 2026-12-12 — Farbe als Token-Satz, fünf Richtungen
 
 **Zweig `design/farb-experimente`**, abgezweigt von `main` @ `0ddcf95` (#144).
@@ -231,37 +287,3 @@ Keine neue Abhaengigkeit.
   Jenovas, `--peach` liegt 29 Grad neben `--warn`; auf Papier fallen die
   Cast-Akzente auf 1.13–2.42:1 (Literal in `factory/ui/cast.js`, eigener
   Auftrag). Empfehlung `kante`, Abnahme beim Eigentuemer.
-
-## 0.0.15 — 2026-12-12 — Browserstand im Baum, Live-Lauf in der Registry, Catches mit Zeile
-
-**Zweig `chore/betrieb-belege`**, abgezweigt von `main` @ `27ae916` (#134,
-`0.0.14`). Keine neue Abhaengigkeit, kein Kit.
-
-- **Der benutzte Browser ist jetzt gemessen, nicht behauptet.**
-  `factory/test/browser-pin.json` nennt Playwright 1.64.1, Chromium-Revision
-  1248 und 156.0.8078.4; geschrieben aus der Installation von
-  `npm run browser:pin` (`factory/tools/browser-pin.mjs`), inklusive
-  Startprobe. Die Gate-Suite `browserPin` (`factory/test/browser-pin.mjs`)
-  vergleicht Datei, installierte Playwright-Version, `browsers.json` und den
-  gestarteten Browser. Eine Abweichung nennt beide Zahlen und ist ein FAIL;
-  ein fehlendes Binary ebenso, kein Skip.
-- **Der Live-E2E ist eigene Abnahme, nicht Abfall des Gates.** `844d7e2`,
-  #135, 2026-12-12: `e2eLive` steht in `factory/test/suites.mjs` (10 Pruefungen, Tiefenlauf). Ohne echten Schluessel
-  meldet die Suite `NOT_RUN` mit Grund; `factory/test/verify.mjs` zaehlt daraus
-  `not_run` und der Lauf ist `incomplete` — nicht gruen, nicht skip, kein
-  Attrappen-Provider. `factory/test/runner-gate.mjs` nennt den Grund in der
-  GATE-Zeile. Beleg-Lauf 12.12.2026: NVIDIA
-  `nemotron-3.5-lightning-30b-a3b`, 27.594 ms, 7.737 Tokens, Job
-  `job-mxjvd6ah-88bcbc` (`docs/evidence/e2e-live/2026-12-12-live.json`); Agnes
-  antwortet weiter mit HTTP 401 `Invalid token` — Befund, nicht gefiltert.
-- **Drei stumme Catches loggen.** `factory/ui/store.js:145` nennt den
-  werfenden Abonnenten, `factory/ui/events-client.js:250` den unlesbaren Frame,
-  `factory/lib/orchestrator/pool.mjs` schreibt `job.outcome_error` als
-  Trace-Zeile. Keine Stelle wirft neu, keine aendert den Ablauf; der neue
-  Gate-Teil `catchLogs` loest je Stelle den Fehlerpfad aus.
-- **Screenshot ohne neue Aufnahme.** Die Oberflaeche ist unveraendert;
-  `docs/screenshots/v0.0.15/01-leitstand.png` ist byte-gleich aus `v0.0.14`
-  uebernommen, das README nennt den neuen Ordner.
-- **Gate.** `npm test` 964/964 (skip=0, `run=complete`), `npm run test:deep`
-  2542/2542 (0 FAIL, `not_run` 0), `test:docs` Exit 0. Registry 47/88/2615.
-

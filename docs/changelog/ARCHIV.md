@@ -9,6 +9,8 @@ Das Archiv ist keine Aufgabenliste und keine Roadmap. Es ist die Chronik
 dessen, was bereits abgeschlossen war.
 
 ## Inhalt
+Stand 2026-12-12: `0.0.13t` traegt zwei Arbeiten (Rechte, Chromium); beide stehen unter einem Anker und sind dort getrennt beschrieben, damit keine Versionsnummer doppelt im Archiv liegt. `0.0.13y` lag zweimal und `0.0.13x` dreimal hier; je eine Fassung bleibt, bei `0.0.13x` die mit der Commit-Angabe `4ab1c16`. `0.0.13z` und `0.0.13y` sind aus dem Changelog ausgezogen, weil ihre Fassung hier schon steht.
+Stand 2026-12-12: `0.0.15` und `0.0.14` sind nachgerueckt, weil `0.0.17c` den Changelog ueber 300 Zeilen schob.
 
 Stand 2026-12-12: `0.0.13z` ist hier, weil `0.0.17b` (der Druck auf eine Figur verschob die Figur, statt ihr Ziel zu oeffnen) den Changelog ueber 300 Zeilen schob.
 Stand 2026-12-12: `0.0.13x` ist hier, weil der Ereignis-Satz-Eintrag (`0.0.16`) den Changelog ueber 300 Zeilen schob. `0.0.13v` ist hier, weil `0.0.15` (Browser-Pin, Live-E2E
@@ -70,8 +72,6 @@ Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
 Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
 Stand 2026-12-12: `0.0.13y` und `0.0.13x` sind hier, weil `0.0.17` den Changelog ueber 300 Zeilen schob.
-
-Stand 2026-12-12: `0.0.14` ist hier, weil `0.0.17c` und `0.0.17d` den Changelog ueber 300 Zeilen schoben.
 
 ## 0.0.14 — 2026-12-12 — Die Stufe wartet auf ein Ergebnis
 
@@ -148,13 +148,9 @@ Stand 2026-12-12: `0.0.14` ist hier, weil `0.0.17c` und `0.0.17d` den Changelog 
   Besetzung. `npm test`: 981 PASS, 2 FAIL ausschliesslich `browserPin`
   (Chromium fehlt, offener Punkt in `todo.md`); `npm run test:docs` Exit 0.
 
-
-Stand 2026-12-12: die zweite Fassung von `0.0.13t` (Rechte-Grenze) ist hier entfallen, weil das Gate doppelte Versionsnummern im Archiv rot wertet; die Chromium-Fassung bleibt, der Rechte-Text steht im Changelog-Verlauf und im Commit `e19860d`.
-Stand 2026-12-12: `0.0.13z` ist hier, weil `0.0.17c` und `0.0.17d` den Changelog ueber 300 Zeilen schoben.
-
-Stand 2026-12-12: `0.0.16` und der Nachtrag `0.0.16` sind hier, weil die Eintraege
-`0.0.17c` (Daemon-P0, Oberflaeche) und `0.0.17d` (fuenf Bedienfehler) den
-Changelog ueber 300 Zeilen schoben.
+Stand 2026-12-12: `0.0.16` und der Nachtrag `0.0.16` sind hier, weil die
+Eintraege `0.0.17d` (Daemon-P0, Oberflaeche, Instanzen) und `0.0.17e` (fuenf
+Bedienfehler) den Changelog ueber 300 Zeilen schoben.
 
 ## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
 
@@ -199,49 +195,38 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
   2026-12-08, kein PR: zwei Workflow-Dateien entfernt, Grund im Body und in
   der README-FAQ; `docs-kanon.mjs` macht einen neuen Workflow rot.
 
-## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
+## 0.0.15 — 2026-12-12 — Browserstand im Baum, Live-Lauf in der Registry, Catches mit Zeile
 
-**Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
-`0.0.13y`). Kein Codeverhalten geändert; korrigiert sind Aussagen, die der Baum
-widerlegt, plus zwei neue offene Punkte.
+**Zweig `chore/betrieb-belege`**, abgezweigt von `main` @ `27ae916` (#134,
+`0.0.14`). Keine neue Abhaengigkeit, kein Kit.
 
-- **Der „eine optionale LLM-Aufruf“ ruft nichts auf.** `docs/SYSTEMBESCHREIBUNG.md`
-  nannte `runGuildOutjob` so. Die Funktion
-  (`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
-  hat keinen Aufrufer: keine Route, kein Job, kein Test. Der Live-Pfad ist
-  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`), erreichbar
-  über `orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
-  `POST /api/jobs/:jobId/skill-outjob`. Der Absatz nennt beide beim Namen.
-- **Die Decision Table entscheidet an zwei Stellen.** `docs/ARCHITEKTUR.md`
-  sagte „Orchestrator und Manager liefern nur Daten“. `decideStep` ist in
-  `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und
-  `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus
-  `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und
-  `orchestrator/heartbeat-steps.mjs`) verdrahtet. Die Meldung in
-  `factory/test/loop-decide.mjs` nannte `orchestrator.mjs` und `manager.mjs`,
-  gelesen wurden `turn/finish.mjs` und `manager/wake.mjs`; sie nennt jetzt die
-  gelesenen Dateien.
-- **Köpfe nachgezogen.** `todo.md` führt `main` @ `c9d8756` (#132), keinen
-  Arbeitszweig und den Doku-Schnitt `0.0.13y` statt `0abc459`,
-  `fix/cvar-schwelle-37` und `0.0.13x`. `docs/ARCHITEKTUR.md` nennt als Stand
-  `main` @ `c9d8756` statt des alten Zweigs `refactor/orchestrator-module`.
-- **Der Benchmark-Beleg bleibt datiert.** `docs/ARCHITEKTUR.md` sagt jetzt
-  ausdrücklich, dass die 20/20-Läufe vom 08.12.2026 älter sind als der
-  Orchestrator-Schnitt vom 11.12.2026 (#126) und keinen Lauf gegen den heutigen
-  Orchestrator belegen. Die Rohlogs sind unverändert.
-- **Zwei Punkte bleiben offen.** `runGuildOutjob` ohne Aufrufer ist eine
-  Eigentümer-Entscheidung; der Benchmark-Stand braucht einen neuen Live-Lauf auf
-  dem heutigen Kopf. Beide stehen in `todo.md`.
-
-**Belege.** `npm test` auf `c9d8756` mit diesen Änderungen: GATE pass, 929 von
-929 PASS, 0 FAIL, `skip=0`, `run=complete`, Exit 0. `npm run test:deep`: 2467 PASS,
-1 FAIL, `not_run` 26, `run=incomplete`, `GATE fail: releaseApi, responsive,
-gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
-Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
-`todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
-
-
-Stand 2026-12-12: `0.0.13y` ist hier, weil `0.0.17c` und `0.0.17d` den Changelog ueber 300 Zeilen schoben.
+- **Der benutzte Browser ist jetzt gemessen, nicht behauptet.**
+  `factory/test/browser-pin.json` nennt Playwright 1.64.1, Chromium-Revision
+  1248 und 156.0.8078.4; geschrieben aus der Installation von
+  `npm run browser:pin` (`factory/tools/browser-pin.mjs`), inklusive
+  Startprobe. Die Gate-Suite `browserPin` (`factory/test/browser-pin.mjs`)
+  vergleicht Datei, installierte Playwright-Version, `browsers.json` und den
+  gestarteten Browser. Eine Abweichung nennt beide Zahlen und ist ein FAIL;
+  ein fehlendes Binary ebenso, kein Skip.
+- **Der Live-E2E ist eigene Abnahme, nicht Abfall des Gates.** `844d7e2`,
+  #135, 2026-12-12: `e2eLive` steht in `factory/test/suites.mjs` (10 Pruefungen, Tiefenlauf). Ohne echten Schluessel
+  meldet die Suite `NOT_RUN` mit Grund; `factory/test/verify.mjs` zaehlt daraus
+  `not_run` und der Lauf ist `incomplete` — nicht gruen, nicht skip, kein
+  Attrappen-Provider. `factory/test/runner-gate.mjs` nennt den Grund in der
+  GATE-Zeile. Beleg-Lauf 12.12.2026: NVIDIA
+  `nemotron-3.5-lightning-30b-a3b`, 27.594 ms, 7.737 Tokens, Job
+  `job-mxjvd6ah-88bcbc` (`docs/evidence/e2e-live/2026-12-12-live.json`); Agnes
+  antwortet weiter mit HTTP 401 `Invalid token` — Befund, nicht gefiltert.
+- **Drei stumme Catches loggen.** `factory/ui/store.js:145` nennt den
+  werfenden Abonnenten, `factory/ui/events-client.js:250` den unlesbaren Frame,
+  `factory/lib/orchestrator/pool.mjs` schreibt `job.outcome_error` als
+  Trace-Zeile. Keine Stelle wirft neu, keine aendert den Ablauf; der neue
+  Gate-Teil `catchLogs` loest je Stelle den Fehlerpfad aus.
+- **Screenshot ohne neue Aufnahme.** Die Oberflaeche ist unveraendert;
+  `docs/screenshots/v0.0.15/01-leitstand.png` ist byte-gleich aus `v0.0.14`
+  uebernommen, das README nennt den neuen Ordner.
+- **Gate.** `npm test` 964/964 (skip=0, `run=complete`), `npm run test:deep`
+  2542/2542 (0 FAIL, `not_run` 0), `test:docs` Exit 0. Registry 47/88/2615.
 
 ## 0.0.13y — 2026-12-11 — Werkzeuge sind keine Zutat
 
@@ -298,33 +283,10 @@ Eigener Arbeitsbaum.
 Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
 `npm run test:docs` Exit 0.
 
-
-Stand 2026-12-12: `0.0.13t` ist hier, weil `0.0.17c` und `0.0.17d` den Changelog ueber 300 Zeilen schoben.
-
-## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
-
-- **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,
-  `npm run test:ui:libs` legt die fehlenden Systembibliotheken ohne root in
-  `factory/test/.browser-libs` ab. `responsive`, `poolUi` und `releaseApi`
-  laufen danach im echten Browser; `releaseLock` hatte nie einen Browser und
-  trug nur die falsche Registrierung `requires: 'chromium'` — der Eintrag ist
-  entfernt, die Suite spricht weiterhin HTTP mit einem echten Daemon.
-- **Ein fehlender Browser ist rot, kein Skip.** `skipVerdict` in
-  `factory/test/runner-gate.mjs` gibt `chromium` kein Skip-Recht; `browser.mjs`
-  beendet sich bei fehlenden Bibliotheken mit Exit 1 und `FAIL`.
-- **Echter Live-E2E.** `npm run test:e2e:live` faehrt einen echten Job gegen den
-  echten Provider (NVIDIA `nemotron-3.5-lightning-30b-a3b`): 23.933 ms, 6.880
-  Tokens, Job `job-mxid2tac-e33ae5`, Beleg mit maskierten Keys unter
-  `docs/evidence/e2e-live/2026-12-11-live.json`. Das Projekt-Secret `Agnes`
-  liegt vor, wird aber mit HTTP 401 `Invalid token` abgelehnt — offen, nicht
-  gruen geredet.
-
-
-
 ## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
 
-- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37`, weil der Lauf vom
-  11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
+- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37` (`4ab1c16`,
+  kein PR, 2026-12-11), weil der Lauf vom 11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
   ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
   Fremdlauf ohne Datei im Repo ist verworfen.
 - **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
@@ -334,6 +296,47 @@ Stand 2026-12-12: `0.0.13t` ist hier, weil `0.0.17c` und `0.0.17d` den Changelog
 - **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
   haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
   aus `node factory/tools/cvar-sample-size.mjs --write`.
+
+## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
+
+**Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
+`0.0.13y`). Kein Codeverhalten geändert; korrigiert sind Aussagen, die der Baum
+widerlegt, plus zwei neue offene Punkte.
+
+- **Der „eine optionale LLM-Aufruf“ ruft nichts auf.** `docs/SYSTEMBESCHREIBUNG.md`
+  nannte `runGuildOutjob` so. Die Funktion
+  (`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
+  hat keinen Aufrufer: keine Route, kein Job, kein Test. Der Live-Pfad ist
+  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`), erreichbar
+  über `orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
+  `POST /api/jobs/:jobId/skill-outjob`. Der Absatz nennt beide beim Namen.
+- **Die Decision Table entscheidet an zwei Stellen.** `docs/ARCHITEKTUR.md`
+  sagte „Orchestrator und Manager liefern nur Daten“. `decideStep` ist in
+  `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und
+  `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus
+  `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und
+  `orchestrator/heartbeat-steps.mjs`) verdrahtet. Die Meldung in
+  `factory/test/loop-decide.mjs` nannte `orchestrator.mjs` und `manager.mjs`,
+  gelesen wurden `turn/finish.mjs` und `manager/wake.mjs`; sie nennt jetzt die
+  gelesenen Dateien.
+- **Köpfe nachgezogen.** `todo.md` führt `main` @ `c9d8756` (#132), keinen
+  Arbeitszweig und den Doku-Schnitt `0.0.13y` statt `0abc459`,
+  `fix/cvar-schwelle-37` und `0.0.13x`. `docs/ARCHITEKTUR.md` nennt als Stand
+  `main` @ `c9d8756` statt des alten Zweigs `refactor/orchestrator-module`.
+- **Der Benchmark-Beleg bleibt datiert.** `docs/ARCHITEKTUR.md` sagt jetzt
+  ausdrücklich, dass die 20/20-Läufe vom 08.12.2026 älter sind als der
+  Orchestrator-Schnitt vom 11.12.2026 (#126) und keinen Lauf gegen den heutigen
+  Orchestrator belegen. Die Rohlogs sind unverändert.
+- **Zwei Punkte bleiben offen.** `runGuildOutjob` ohne Aufrufer ist eine
+  Eigentümer-Entscheidung; der Benchmark-Stand braucht einen neuen Live-Lauf auf
+  dem heutigen Kopf. Beide stehen in `todo.md`.
+
+**Belege.** `npm test` auf `c9d8756` mit diesen Änderungen: GATE pass, 929 von
+929 PASS, 0 FAIL, `skip=0`, `run=complete`, Exit 0. `npm run test:deep`: 2467 PASS,
+1 FAIL, `not_run` 26, `run=incomplete`, `GATE fail: releaseApi, responsive,
+gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
+Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
+`todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
 
 ## 0.0.13w — 2026-12-11 — Der Prompt haengt nicht mehr am Checkout
 
@@ -516,6 +519,72 @@ Repariert sind die Funde aus der Fremdprüfung der Relation-Schwelle.
 Prüfergebnis. Die vier Teile (`responsive`, `releaseLock`, `poolUi`,
 `releaseApi`) sind deshalb als offen geführt, nicht als grün.
 
+## 0.0.13t — 2026-12-11 — Rechte sind jetzt eine Grenze, nicht eine Ermahnung (Stand 10.12.)
+
+Zwei Arbeiten tragen diese Nummer. Sie stehen hier unter einem Anker und
+getrennt beschrieben: der doppelt vergebene Suffix ist ein Doku-Fehler, und
+der Waechter fuehrt dafuer keine Ausnahme. Umbenannt wird nichts.
+
+**Der Preflight wirkte nur im Prompt**
+
+- **Der Rechteblock stand im Prompt und in `mission_rights`, aber kein
+  Werkzeug wurde daran gemessen.** Ein Modell, das seinen Rechteblock
+  ignorierte, schrieb weiter: die Guards prueften Rolle, Pfad, Freigabe — nie
+  die Rechte des Auftrags. Jetzt entscheidet `rechte-preflight`
+  (`lib/hooks.mjs`) je Aufruf anhand der Mission des Jobs: erlaubt, gesperrt,
+  offen und widerrufen sind Deny mit Grund; `write`, `test` und `artifact`
+  brauchen zusaetzlich einen Pfad im erlaubten Bereich.
+- **Der Widerruf war eine Pause.** Neu galt im Prompt die freundlichste Zeile,
+  und ein neuer Preflight (resume, Scope-Revision) gab ein widerrufenes Recht
+  zurueck. Rangfolge und Pfadpruefung stehen jetzt einmal in
+  `lib/mission/tool-rights.mjs`; `revoked` schlaegt `granted`, und
+  `applyPreflight` laesst einen Widerruf stehen. Der Guard liest die Zeilen bei
+  jedem Aufruf — kein Neuaufbau des Laufs noetig.
+- **Altbestand bleibt, ist aber sichtbar.** Ein Job ohne Mission oder eine
+  Mission ohne Rechteblock behaelt das bisherige Verhalten; der Trace schreibt
+  einmal je Auftrag `hook.rights_absent`. Ein Job mit Mission-ID ohne
+  Missionszeile ist eine unklare Bindung und wird verweigert.
+- **Ein Recht hebt keine andere Grenze auf.** Rolle, Pfadgrenze und
+  `edit`-Freigabe kommen zuerst; das Deny nennt deren Grund. Lesen traegt
+  bewusst keinen Pfadbereich: der Lesezaun bleibt `PROTECTED_PATHS`.
+- Nachweis: `factory/test/rights-guard.mjs` (20 Pruefungen, 21 PASS-Zeilen,
+  Exit 0; Tiefenlauf, nicht Gate), `hooks` 71 PASS, `preflight` 42 PASS,
+  `paths-guard`, `edit-approval` 8 PASS, `tool-calls` 39 PASS,
+  `docs-architektur` gruen.
+
+**Drei rote Stellen am Gate, die nicht von dieser Arbeit kamen — aber den
+Push blockierten** (jeweils auf e46106b nachgestellt):
+
+- `promptPlan`: der Sollwert `878dab4b…` stimmte an keiner Stelle der
+  Geschichte. Nachgemessen an 1210358 (dem Commit, der ihn setzte), e33b22a und
+  e46106b: alle drei `3af3cc50…`. Kein Drift, ein falsch eingetragener Wert;
+  neu gemessen, nicht abgesenkt.
+- Registry: `nativeSum` stand auf 2438, die Summe ueber `EXPECTED` ohne
+  `docker`/`empty` war am Integrationsstand 2460. `verify.mjs` verlangt
+  Gleichheit. Jetzt 2481 (2460 + 21 fuer `rightsGuard`).
+- `externalRoles`: neun gruene Pruefungen, dann EPERM im Aufraeumen. Ursache
+  war die eigene offene DB-Verbindung des Tests (`dispatch.mjs` → `db.mjs`),
+  nicht der Daemon; `closeDb()` vor dem Loeschen behebt es. Auf POSIX faellt
+  das nicht auf.
+
+### Zweite Arbeit derselben Nummer — Chromium im Testbaum, vier Skips geschlossen
+
+
+- **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,
+  `npm run test:ui:libs` legt die fehlenden Systembibliotheken ohne root in
+  `factory/test/.browser-libs` ab. `responsive`, `poolUi` und `releaseApi`
+  laufen danach im echten Browser; `releaseLock` hatte nie einen Browser und
+  trug nur die falsche Registrierung `requires: 'chromium'` — der Eintrag ist
+  entfernt, die Suite spricht weiterhin HTTP mit einem echten Daemon.
+- **Ein fehlender Browser ist rot, kein Skip.** `skipVerdict` in
+  `factory/test/runner-gate.mjs` gibt `chromium` kein Skip-Recht; `browser.mjs`
+  beendet sich bei fehlenden Bibliotheken mit Exit 1 und `FAIL`.
+- **Echter Live-E2E.** `npm run test:e2e:live` faehrt einen echten Job gegen den
+  echten Provider (NVIDIA `nemotron-3.5-lightning-30b-a3b`): 23.933 ms, 6.880
+  Tokens, Job `job-mxid2tac-e33ae5`, Beleg mit maskierten Keys unter
+  `docs/evidence/e2e-live/2026-12-11-live.json`. Das Projekt-Secret `Agnes`
+  liegt vor, wird aber mit HTTP 401 `Invalid token` abgelehnt — offen, nicht
+  gruen geredet.
 
 ## 0.0.13p — 2026-12-10 — Fehlerklassen: der Verlauf bleibt, der Sitz stimmt
 
@@ -564,6 +633,7 @@ Repariert sind die Funde aus dem Suchlauf „Fehlerklassen von heute“.
 Chromium-Suiten (`responsive`, `releaseLock`, `poolUi`, `releaseApi`), denen in
 dieser Umgebung Systembibliotheken fehlen (`libX11`, `libXcomposite`, `libXdamage`
 u. a.). Das ist ein Umgebungs-Skip, kein Fehlschlag.
+
 ## 0.0.13o — 2026-12-10 — Der Waechter unterscheidet Verlust und Zuwachs
 
 **Der Befund:** `factory/test/verify.mjs:662` verglich die gemessene Summe mit
@@ -621,6 +691,7 @@ Summe aus dem Gate-Lauf nach dem Merge: 2439 (eigene Nachtraege) + 22
 **Gates auf dem neuen Stand:** `npm test` 852/852, `GATE pass`; `test:deep`
 2388/2388, `run=complete`; `test:docs` Exit 0. `factory/lib/hooks.mjs` und
 `factory-tool.mjs` sind aus #121 uebernommen, nicht angefasst.
+
 ## 0.0.13m — 2026-12-10 — Die Oberflaeche wird angesehen, der Sollwert kommt aus dem Baum
 
 **Vier Auflagen aus dem Audit, vier Belege**
@@ -869,7 +940,6 @@ an der Wanduhr hing: `rpm.cap_exit_3` scheiterte einmal mit 9049 ms statt
 - Echte Provider-Kalibrierung für `rho_max`; die Override-Tabelle bleibt leer.
 - Die Sichtprüfung der Risikozeile im Gilden-Panel macht der Auftraggeber.
 
-
 ## 0.0.13h — 2026-12-10 — Risiko sichtbar, Tail gemessen, Kalibrierung als Werkzeug
 
 **Der Anlass**
@@ -938,7 +1008,6 @@ leere Override-Tabelle, aber keinen Weg, sie zu füllen.
   Modell-Läufen; ohne API-Key gibt es sie hier nicht.
 - Die Schwelle 36 liegt am Rand der 40er-Messung. Mehr Zeilen können sie
   verschieben; dann läuft das Werkzeug neu und die Konstante folgt ihm.
-
 
 ## 0.0.13e — 2026-12-10 — Integration: alle offenen Zweige auf main
 
@@ -1620,6 +1689,7 @@ die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
   jetzt auf Existenz, Format und Maße geprüft, verwaiste Dateien fallen auf.
 - **Alte SVGs entfernt:** `05-start.svg`, `07-grenzen.svg` und
   `08-orientierung.svg` sind gelöscht — eine Bannerquelle, kein zweiter Stil.
+
 ## 0.0.10c — 2026-12-08 — Agenten-Assets und Raumbühne
 
 - **Cast auf 30 Gesichter:** fünf Kernfiguren und 25 Rollengesichter in
@@ -1730,7 +1800,6 @@ die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
   Erwartung in `suites.mjs` folgt dem (37 → 40, Registry-Summe 1870 → 1873);
   ohne das war das Gate nach dem Merge rot, obwohl kein Test fehlschlug.
 
-
 ## 0.0.10h — 2026-12-08 — Architektur-Anker nach der Patcher-Härtung
 
 - **Anker nachgezogen:** #73 hat `factory/lib/patcher/apply.mjs` um drei Zeilen
@@ -1770,7 +1839,6 @@ die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
 - **Gemessen:** 9,57 MB weniger im Arbeitsbaum, keine Abhängigkeit, kein Test
   gelockert. Die Prüfungen bleiben grün; der Banner- und Doku-Check sehen die
   Löschungen, weil sie auf Existenz und Verweise prüfen.
-
 
 ## 0.0.10i — 2026-12-08 — Beweiskette und Registry-Wahrheit
 
@@ -1851,7 +1919,6 @@ die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
 - **Doku:** Architektur-Anker, Testmatrix, Audit 01 und das neue Phasen-Audit
   02 sind nachgezogen.
 
-
 ## 0.0.10k — 2026-12-08 — Aufraeumen: tote Kanten statt zweiter Wahrheiten
 
 **Was raus ist**
@@ -1884,7 +1951,6 @@ die Figuren sprangen immer noch von A nach B, obwohl die 28 Stufen seit
   Test-Temp-Wurzeln (4,5 MB) entfernt; alte Patch-Journale aus
   `.factory-patch/` gelöscht. Diese Pfade sind ignoriert und waren nie Teil des
   getrackten Baums.
-
 
 ## 0.0.10l — 2026-12-08 — Ein Leitstand, eine Bühne, PNGs als Wahrheit
 
@@ -2087,7 +2153,6 @@ Position eines kritischen Abschnitts noch eine Formatveränderung.
 - Die Mindeststichprobe 20 für CVaR ist gesetzt, nicht gemessen.
 - Der volle Tiefenlauf mit `gh` und Chromium fehlt weiter (siehe `todo.md`).
 
-
 ## 0.0.13k — 2026-12-10 — Eine Quelle fuer Rollen, ein Test fuer den Drift
 
 **Der Anlass**
@@ -2164,5 +2229,3 @@ Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht
   keine Schwelle gesenkt, kein Charakter geloescht, der in einem Ablauf
   gebraucht wird (Legacy-Rollen sind zugeordnet, nicht entfernt).
 - Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
-
-

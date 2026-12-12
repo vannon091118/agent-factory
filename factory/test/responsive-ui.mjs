@@ -37,19 +37,29 @@ await mkdir(TMP, { recursive: true })
 
 const probe = async (width, height) => {
   const page = await browser.newPage({ width, height })
+  // Ein Fehler im Modulgraph ist kein Seitenfehler: der Browser meldet nichts,
+  // die Huelle bleibt leer. Deshalb wird gezaehlt, was wirklich gerendert ist.
+  const pageErrors = []
+  page.on('pageerror', (error) => pageErrors.push(error.message))
   try {
     await page.goto(`${target.uiUrl}/`, { waitUntil: 'domcontentloaded' })
-    await page.waitForSelector('.pn-stage', { timeout: 15000 })
+    // Kein harter Abbruch: fehlt die Buehne, sollen die Zahlen unten den Grund
+    // nennen (0 Zeichen, 0 Knoepfe) statt nur eine Zeitueberschreitung.
+    await page.waitForSelector('.pn-stage', { timeout: 15000 }).catch(() => {})
     await page.evaluate(() => document.fonts.ready).catch(() => {})
     await page.waitForTimeout(400)
-    return await page.evaluate(() => {
+    const measured = await page.evaluate(() => {
       const box = (selector) => {
         const node = document.querySelector(selector)
         if (!node) return null
         const rect = node.getBoundingClientRect()
         return { width: Math.round(rect.width), height: Math.round(rect.height), top: Math.round(rect.top) }
       }
+      const shell = document.querySelector('#app-shell')
       return {
+        chars: (shell?.textContent || '').trim().length,
+        buttons: shell ? shell.querySelectorAll('button').length : 0,
+        images: shell ? shell.querySelectorAll('img').length : 0,
         viewport: window.innerWidth,
         scrollWidth: document.documentElement.scrollWidth,
         clientWidth: document.documentElement.clientWidth,
@@ -64,6 +74,8 @@ const probe = async (width, height) => {
         fonts: document.fonts.check('600 17px "Cinzel"'),
       }
     })
+    // Seitefehler entstehen im Browser, nicht in der Messung: separat anhaengen.
+    return { ...measured, pageErrors }
   } finally {
     await page.close()
   }
@@ -75,6 +87,11 @@ try {
   browser = await openBrowser({ uiUrl: target.uiUrl, apiUrl: target.apiUrl, token: target.token, suite: 'responsive', proven: true })
 
   const desktop = await probe(1440, 900)
+  // Der Daemon muss die Oberflaeche wirklich rendern. Ein Statuscode 200 mit
+  // leerer Huelle war wochenlang gruen: 0 Knoepfe, 0 Zeichen, kein pageerror.
+  ok('responsive.desktop_rendert',
+    desktop.chars > 0 && desktop.buttons > 0 && desktop.images > 0 && desktop.pageErrors.length === 0,
+    `${desktop.chars} Zeichen, ${desktop.buttons} Knoepfe, ${desktop.images} Bilder, ${desktop.pageErrors.length} pageerror${desktop.pageErrors.length ? ` (${desktop.pageErrors[0]})` : ''}`)
   ok('responsive.desktop_no_overflow', desktop.scrollWidth <= desktop.clientWidth + 1,
     `${desktop.scrollWidth}/${desktop.clientWidth}`)
   ok('responsive.desktop_stage', Boolean(desktop.stage && desktop.stage.width > 500 && desktop.stage.height > 200),
@@ -89,6 +106,9 @@ try {
   ok('responsive.narrow_rails', narrow.tabs >= 3 && Boolean(narrow.rail && narrow.rail.width > 0), `${narrow.tabs} Register`)
 
   const mobile = await probe(390, 844)
+  ok('responsive.mobile_rendert',
+    mobile.chars > 0 && mobile.buttons > 0 && mobile.images > 0 && mobile.pageErrors.length === 0,
+    `${mobile.chars} Zeichen, ${mobile.buttons} Knoepfe, ${mobile.images} Bilder, ${mobile.pageErrors.length} pageerror${mobile.pageErrors.length ? ` (${mobile.pageErrors[0]})` : ''}`)
   ok('responsive.mobile_no_overflow', mobile.scrollWidth <= mobile.clientWidth + 1,
     `${mobile.scrollWidth}/${mobile.clientWidth}`)
   ok('responsive.mobile_stage_png', mobile.roomLoaded && Boolean(mobile.stage && mobile.stage.width > 200),

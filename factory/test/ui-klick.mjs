@@ -360,7 +360,9 @@ const cases = [
     // tot: ein 404 auf ein relativ importiertes Modul brach den Boot ab,
     // waehrend Modulzaehlung und Statuscodes gruen blieben.
     const broken = []
+    const pageErrors = []
     page.on('response', (res) => { if (res.status() >= 400) broken.push(res.status() + ' ' + res.url()) })
+    page.on('pageerror', (error) => pageErrors.push(String(error.message)))
     for (const [width, height, tag] of [[1440, 900, '1440'], [390, 844, '390']]) {
       await page.setViewportSize({ width, height })
       await page.goto(HTTP.api + '/', { waitUntil: 'networkidle' })
@@ -370,6 +372,7 @@ const cases = [
       must(includesCI(await textOf(page, '.rail-tab'), 'büro'), `Register fehlt am Daemon (${tag} px)`)
       await page.screenshot({ path: path.join(ROOT, 'artifacts', 'ui-klick', `daemon-${tag}.png`) })
     }
+    must(!pageErrors.length, 'pageerror am Daemon: ' + pageErrors.slice(0, 3).join(' | '))
     must(!broken.length, 'fehlende Datei im Daemon: ' + broken.slice(0, 3).join(' | '))
   }],
   ['kein.doppelter.eingang', async (page) => {
