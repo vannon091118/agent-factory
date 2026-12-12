@@ -61,6 +61,13 @@ von Hand.
   behauptet nichts. Beleg: `factory/test/smart-router-metrics.mjs` (6),
   `ui-modules` 38 und `l4-selectors` 12 unveraendert gruen; `ui-dist` neu
   gebaut (696,43 kB).
+- **Waisen im Ledger sind messbar.** `factory/tools/ledger-orphans.mjs` zaehlt
+  `progression_ledger`-Zeilen mit `ref_id IS NULL` je Rolle und Agent samt
+  `xp_delta`; `factory/test/ledger-orphans.mjs` (5) legt eine Session mit zwei
+  Zeilen an, loescht sie und prueft Job-Verlust, Gruppierung und Summe.
+  Messung 12.12.2026 auf der Arbeitskopie: 0 Zeilen, 0 XP. Die
+  Loeschsemantik bleibt unveraendert; beide Wege stehen in `todo.md` als
+  Eigentuemer-Entscheid mit Aufwand und Risiko.
 - **Doku nachgezogen.** `docs/ARCHITEKTUR.md` nennt exchange 245, wake 133 und
   heartbeat-steps 179 Zeilen; der Anker `exchangeTurn` steht auf Zeile 20.
   `todo.md` fuehrt `main` @ `9bfcdf6` und Version `0.0.14`; der P0-Punkt
@@ -73,10 +80,11 @@ von Hand.
   `weighting.mjs`), Gamma-Kopplung (`skill-quality.mjs`), Manhwa-Kit.
 
 **Belege.** `node factory/test/gaps-orchestrator.mjs`: 14/14 PASS, Exit 0,
-5 Laeufe in Folge. `npm test`: GATE pass, 929 von 929 PASS, 0 FAIL, `skip=0`,
-`run=complete`, Exit 0. `npm run test:deep`: 2468 PASS, 0 FAIL, `not_run` 26,
-`run=incomplete`, `GATE fail: releaseApi, responsive, poolUi` (kein
-Chromium-Binary); `gapsOrchestrator` 14/14 PASS, Exit 0.
+5 Laeufe in Folge. `npm test`: GATE pass, 940 von 940 PASS, 0 FAIL, `skip=0`,
+`run=complete`, Exit 0. `npm run test:deep`: 2505 PASS, 0 FAIL, `not_run` 0,
+`run=complete`, `GATE pass`, Exit 0 — mit installiertem Chromium laufen auch
+`releaseApi` (12/12), `responsive` (11/11) und `poolUi` (3/3);
+`gapsOrchestrator` 14/14 PASS, Exit 0.
 
 ## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
 
@@ -266,31 +274,3 @@ Lesevorgang meldet der Lauf 2 Fehler, mit dem Fix 13/13 PASS.
   `docs/evidence/e2e-live/2026-12-11-live.json`. Das Projekt-Secret `Agnes`
   liegt vor, wird aber mit HTTP 401 `Invalid token` abgelehnt — offen, nicht
   gruen geredet.
-
-## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
-
-
-**Zweig `fix/schlagwort-und-cvar`** (PR #127), aufbauend auf `03c0e25`.
-
-- **Neuer Gate-Test `catch-hygiene.mjs`.** Scannt `.mjs`/`.js`/`.jsx` ohne
-  `factory/ui-dist/` (Build-Ausgabe), findet 215 leere `catch {}` und
-  `catch (e) {}` und verlangt in derselben Zeile oder der Zeile darüber einen
-  Kommentar mit Grund. Rot nennt Datei und Zeile. Suite `catchHygiene`,
-  `EXPECTED` 2, Gate 39 → 40.
-- **Triage.** 87 Produktivstellen, 125 in `factory/test/`, 3 im
-  Doku-Experimentcode; 1 Produktiv- und 8 Teststellen hatten schon einen Grund.
-  Produktiv: Aufräumen (Rollback, `close`, `kill`, `unlink`), tolerierte
-  Bestands-/Sondenfehler (JSON, URL, optionale Verzeichnisse) mit benanntem
-  Grund; 0 geloggt; 3 als `// GEPRUEFT:` markiert und offen gemeldet
-  (`ui/store.js:145` Abonnent, `orchestrator/pool.mjs:170` Scoring-Probe,
-  `ui/events-client.js:250` Event-JSON). Testcode: `// Testaufbau: Fehler
-  absichtlich ignoriert`.
-- **Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
-  `throw`, kein neuer Logger, keine neue Abhängigkeit.
-- **CVaR-Entscheidung sichtbar gemacht.** `analytics/risk.mjs` nennt beide
-  Zahlen (Code 36 als Empfehlung, Lauf vom 11.12.2026: stabil ab 37,
-  `docs/audits/analytics/cvar-stichprobe.md`), `todo.md` führt die offene
-  Entscheidung. Kein Code geändert.
-**Belege:** `npm test` → `GATE pass`, 909 von 909, Exit 0. `npm run test:docs`
-Exit 0. `npm run test:deep`: 2415/2415 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
-`run=incomplete`, Exit 1. `registry:record`: gate 40 · deep 86 · nativeSum 2524.

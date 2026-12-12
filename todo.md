@@ -73,6 +73,31 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   aufgeräumt wird, ist `UNVERIFIED`, nicht widerlegt. Abnahme: Zählung der
   Waisen im Windows-Lauf.
 
+## Eigentümer-Entscheid — Löschkette der Sessions
+
+`factory/lib/session-repo.mjs:260` setzt `progression_ledger.ref_id` auf NULL,
+`:264` löscht danach die Job-Zeile. Die XP-Summe bleibt, der Beleg fehlt; einen
+Nachbuch-Pfad gibt es nicht. `node factory/tools/ledger-orphans.mjs` zählt die
+Waisen je Rolle und Agent. Messung am 12.12.2026 auf der Arbeitskopie: **0
+Zeilen, 0 XP** — der Baum trägt den Schaden nicht, die Mechanik erzeugt ihn.
+Die Semantik der Löschung bleibt unverändert, bis einer der zwei Wege
+entschieden ist.
+
+- [ ] **(a) Job-Zeilen archivieren statt löschen.** `jobs` bekommt
+  `archived_at` (oder eine `jobs_archive`-Tabelle); `deleteSession` verschiebt
+  statt zu löschen, `ref_id` bleibt auflösbar. Aufwand: 2–3 Tage inkl. DDL,
+  Migration und Tests. Risiko: jede Lesestelle auf `jobs` (Status, Board,
+  Ledger, Recovery, Scheduler) muss Archivzeilen filtern; ein vergessener
+  Filter zeigt gelöschte Jobs wieder an. Abnahme: `ledger-orphans` meldet 0,
+  und kein Status-/Board-Pfad sieht die archivierte Zeile.
+- [ ] **(b) Löschung verweigern, solange Ledger-Zeilen hängen.**
+  `deleteSession` bricht mit `conflict` ab, solange ein Job der Session
+  `progression_ledger`-Zeilen trägt; der Nutzer muss die XP vorher ausdrücklich
+  verwerfen. Aufwand: 1 Tag inkl. Freigabe-Route und Tests. Risiko: Sessions
+  lassen sich nicht mehr wegräumen, wenn niemand entscheidet; der
+  Purge-Sweep braucht dieselbe Ausnahme oder eine dokumentierte Härtefall-Regel.
+  Abnahme: Delete ohne Freigabe ist rot, mit Freigabe entstehen keine Waisen.
+
 ## P1 — Produkt offen
 
 - [ ] **Drei Chromium-Teile im Tiefenlauf rot.** Am 11.12.2026 meldet

@@ -10,7 +10,8 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-11: `0.0.13r` ist hier, weil `0.0.13z` (Doku am gemergten Kopf)
+Stand 2026-12-12: `0.0.13s` ist hier, weil `0.0.14` den Changelog
+über 300 Zeilen schob. `0.0.13r` ist hier, weil `0.0.13z` (Doku am gemergten Kopf)
 den Changelog ueber 300 Zeilen schob. `0.0.13m` ist hier, weil `0.0.13t` den Changelog ueber
 300 Zeilen schob. Stand 2026-12-10: `0.0.13k` ist hier, weil `0.0.13p` (Fehlerklassen) den
 Changelog über 300 Zeilen schob. `0.0.13j` ist hier, weil `0.0.13n` (Merge der
@@ -55,6 +56,34 @@ Stand 2026-12-11: `0.0.13p` ist hier, weil `0.0.13w` den Changelog
 Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
 Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
+
+## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
+
+
+**Zweig `fix/schlagwort-und-cvar`** (PR #127), aufbauend auf `03c0e25`.
+
+- **Neuer Gate-Test `catch-hygiene.mjs`.** Scannt `.mjs`/`.js`/`.jsx` ohne
+  `factory/ui-dist/` (Build-Ausgabe), findet 215 leere `catch {}` und
+  `catch (e) {}` und verlangt in derselben Zeile oder der Zeile darüber einen
+  Kommentar mit Grund. Rot nennt Datei und Zeile. Suite `catchHygiene`,
+  `EXPECTED` 2, Gate 39 → 40.
+- **Triage.** 87 Produktivstellen, 125 in `factory/test/`, 3 im
+  Doku-Experimentcode; 1 Produktiv- und 8 Teststellen hatten schon einen Grund.
+  Produktiv: Aufräumen (Rollback, `close`, `kill`, `unlink`), tolerierte
+  Bestands-/Sondenfehler (JSON, URL, optionale Verzeichnisse) mit benanntem
+  Grund; 0 geloggt; 3 als `// GEPRUEFT:` markiert und offen gemeldet
+  (`ui/store.js:145` Abonnent, `orchestrator/pool.mjs:170` Scoring-Probe,
+  `ui/events-client.js:250` Event-JSON). Testcode: `// Testaufbau: Fehler
+  absichtlich ignoriert`.
+- **Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
+  `throw`, kein neuer Logger, keine neue Abhängigkeit.
+- **CVaR-Entscheidung sichtbar gemacht.** `analytics/risk.mjs` nennt beide
+  Zahlen (Code 36 als Empfehlung, Lauf vom 11.12.2026: stabil ab 37,
+  `docs/audits/analytics/cvar-stichprobe.md`), `todo.md` führt die offene
+  Entscheidung. Kein Code geändert.
+**Belege:** `npm test` → `GATE pass`, 909 von 909, Exit 0. `npm run test:docs`
+Exit 0. `npm run test:deep`: 2415/2415 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
+`run=incomplete`, Exit 1. `registry:record`: gate 40 · deep 86 · nativeSum 2524.
 
 ## 0.0.13r — 2026-12-11 — Schlagworte treffen Wörter, CVaR misst ohne Voraussetzung
 

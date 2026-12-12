@@ -243,6 +243,8 @@ export const EXPECTED = {
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
   compression: 18, // +2 Substanzpruefungen (failed_check hat Substanz, ruhige Verdichtung nicht)
   l4Selectors: 12,
+  // Loeschkette der Sessions: Waisen zaehlen, gruppieren, Summe, Beleg weg.
+  ledgerOrphans: 5,
   // Kontextverlust-Ampel: Stufe aus weighting.mjs, Text nennt sie, `n/a` bleibt
   // neutral, das Gate folgt dem schlimmsten Wert, keine kopierte Schwelle.
   smartRouterMetrics: 6,
@@ -409,7 +411,8 @@ export const EXPECTED = {
 // Zweig setzt REGISTRY_MIN nicht im Merge; er wird einmal auf dem endgueltigen
 // Kopf gemessen.
 // 11.12.2026, registry:record: deep 86 -> 87, nativeSum 2524 -> 2551 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 40, deep: 87, nativeSum: 2551 }
+// 12.12.2026, registry:record: gate 40 -> 43, nativeSum 2551 -> 2578 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 43, deep: 87, nativeSum: 2578 }
 
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
@@ -755,6 +758,9 @@ export const NATIVE_SUITES = [
   // Kontextverlust als Ampel: reine Szene, kein DOM. Gate, weil die Farbe sonst
   // nur in der gebauten Oberflaeche lebt und niemand sie prueft.
   { key: 'smartRouterMetrics', script: 'smart-router-metrics.mjs', expected: EXPECTED.smartRouterMetrics, timeoutMs: 60000, estMs: 60, gate: true },
+  // Die Loeschkette der Sessions wird messbar: zwei Ledger-Zeilen, Session
+  // geloescht, Waisen gezaehlt. Eigene Temp-DB, kein Netz.
+  { key: 'ledgerOrphans', script: 'ledger-orphans.mjs', expected: EXPECTED.ledgerOrphans, timeoutMs: 60000, estMs: 200, gate: true },
   // Stabile IDs: Klassik-Leitstand und L4 duerfen sich nicht doppeln.
   //     07.12.2026 nachgemessen: 98/108 ms (21 Pruefungen, DOM-Stub; seit dem
   //     Modularisierungs-Fix inklusive echtem createStore()-Boot).
