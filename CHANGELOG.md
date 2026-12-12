@@ -31,6 +31,28 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17f — 2026-12-12 — Die Mission zieht keine Arbeit nach, die es noch nicht gibt
+
+Zweig `feat/dice-mission` von `origin/main` @ `516a8fc`, Commit `ef9b68e`.
+Echter Lauf ohne Stub: `mission-mxkahx2u-65fedc` blieb in `plan-review` stehen,
+weil der Planungsmanager Implementierungsschritte und Pruefer fuer einen leeren
+Workspace nachzog (`job-mxkabppx-1d5ecf`, Exit 96).
+
+- **Die Stufe schneidet die Rollen.** `dispatch.mjs` liest `STAGE_ROLES` der
+  Missionsstufe; ein Manager ist nur zulaessig, wenn sein Baum eine Rolle
+dieser Stufe erreicht (`canReachWorker`). Faelle in `hierarchy`.
+- **Die letzte Route wartet.** Ein 429 auf der einzigen Route beendete den Job
+  mit Exit 3 (`cap:4, freiIn:49676`); `keyWaitAttempts` laesst dort das volle
+  Wartebudget zu. Fall in `rpm-wave`.
+- **Fehlender UI-Build ist 503, keine leere Seite.** `missingEntryAssets`
+  prueft die Einstiegsdateien vor dem Senden; Fall in `responsive-ui`.
+- **Kindfehler ist kein ungueltiger Vertrag.** `outcomeFor` trennt Kindfehler
+  (Exit 96, `blocked`) von Contract-Fehler (Exit 95); Faelle in
+  `contract-gate`.
+- **Belege:** `artifacts/dice-mission/` mit Spiel, Screenshots in Chromium bei
+  1440 und 390 px und `dice-mission.zip` (25 KB). Offen bleibt die Missionskette
+  selbst; zwei Punkte in `todo.md` unter 2026-12-12.
+
 ## 0.0.17e — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
 
 Aus dem Zweig `fix/ui-fuenf-bedienfehler` (`e19860d`), hier als Cherry-Pick
@@ -265,25 +287,3 @@ als Last, nicht als Code-Fehler.
 Bereichslauf `node factory/test/verify.mjs --scope auto --base origin/main`:
 7,0 s, 4 Suiten, 27 PASS, Bereiche `docs,tests`. `npm run test:docs` Exit 0.
 
-## 0.0.16b — 2026-12-12 — Farbe als Token-Satz, fünf Richtungen
-
-**Zweig `design/farb-experimente`**, abgezweigt von `main` @ `0ddcf95` (#144).
-Keine neue Abhaengigkeit.
-
-- **Flaechen sind Tokens.** `theme-base.css` fuehrt `--panel-*`, `--sidebar-*`,
-  `--stage-*`, `--bg-*`, `--on-signal`, `--on-paper`, `--edge-w`,
-  `--shadow-card`, `--stage-surface`/`--stage-ink`; 256 Akzent- und
-  Warmweiss-Literale laufen ueber `color-mix` auf `--signal`, `--warn`,
-  `--bad`, `--mint`, `--sky`, `--ink-warm` (Rest 532, vorher 911).
-- **Fuenf Varianten, ein Schalter.** `theme-variants.css` setzt nur Tokens je
-  `html[data-variante]`, `l4.html` liest `?variante=`; `warm` bleibt
-  Standard. `tinte` (Papier), `kante` (2-px-Kante, Versatz, Radius 0),
-  `flach` (keine Schatten), `signal` (fast schwarz, ein Akzent).
-- **Kontrast gerechnet, Screenshots belegt.** 35 Textpaare je Variante, alle ab
-  4.5:1; schlechtester Wert 4.58 (`warm`, `faint`) bis 5.96 (`signal`).
-  `theme-shots.mjs` rendert alle fuenf bei 1440 × 900 nach
-  `artifacts/farbvarianten/` (WebP, 82–92 KB).
-- **Befund:** `--mint` (gesund) ist Shinons Akzent, `--sky` (prueft) ist
-  Jenovas, `--peach` liegt 29 Grad neben `--warn`; auf Papier fallen die
-  Cast-Akzente auf 1.13–2.42:1 (Literal in `factory/ui/cast.js`, eigener
-  Auftrag). Empfehlung `kante`, Abnahme beim Eigentuemer.
