@@ -8,9 +8,9 @@ Zweig `fix/gate-changelog-keystore`.
 stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 49 Punkte, 42
-`beauftragt`, 7 `Eigentümer`, 47 mit Datum, zwei mit `Datum unbelegt` und
-Quelle; `P0` 0, `P1` 13, `P2` 36. Gezählt werden nur die Checkbox-Zeilen
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 50 Punkte, 43
+`beauftragt`, 7 `Eigentümer`, 48 mit Datum, zwei mit `Datum unbelegt` und
+Quelle; `P0` 0, `P1` 13, `P2` 37. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -216,6 +216,14 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
   außerhalb des Gates. `job.no_key_not_executed` widerspricht `keys.mjs:13`
   nicht; für `worker.parallel` ist kein Zusammenhang belegbar. Abnahme: ein
   Lauf mit gelesenem Log. Repro: `npm run test:e2e`.
+- [ ] `beauftragt` `P2` **`catch-logs.mjs` räumt seine Temp-DB nicht auf**
+  (2026-12-12). Der Lauf legt `catch-logs-<pid>.db` in `os.tmpdir()` ab und
+  löscht die Datei nie. Am 12.12. lagen dort 254 alte Dateien; bei recycelter
+  PID fand der Test eine alte `job.outcome_error`-Zeile mit, sah zwei Treffer
+  statt einem, und `catchLogs` wurde rot — der Push-Hook blockierte. Abnahme:
+  beim Start rotieren (eigenes `mkdtemp`-Verzeichnis oder Dateien älter als
+  einen Tag löschen), dann zwei Läufe hintereinander grün. Repro: Datei mit
+  passender PID in `%TEMP%` liegen lassen, `node factory/test/catch-logs.mjs`.
 
 ## Datum unbelegt
 
