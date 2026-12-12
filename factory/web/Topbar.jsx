@@ -70,12 +70,12 @@ export function Topbar({ store }) {
           </span>
         </div>
         <div className="metric">
-          <span className="k">Board-Pings</span>
+          <span className="k">Meldungen</span>
           <span className="v" id="m-pings"><Value booted={booted}>{status?.board?.pings || 0}</Value></span>
         </div>
         <div className="metric rpm">
-          <span className="k" title={routing?.endpoint ? `Endpoint ${routing.endpoint}` : 'Schmiede-Atem'}>
-            Requests/Min · {keys.length} Keys
+          <span className="k" title={`Anfragen je Minute an die gewählten Stimmen (${keys.length} Schlüssel)`}>
+            Anfragen
           </span>
           <div className="rpmrow">
             <div className="bars" id="m-bars">
@@ -97,7 +97,7 @@ export function Topbar({ store }) {
           </div>
         </div>
         <div className="metric model" title={status?.modell || 'kein Modell gewählt'}>
-          <span className="k" title="Stimme">Modell</span>
+          <span className="k" title="Die Stimme, die gerade spricht">Stimme</span>
           <span className="v sm" id="m-model"><Value booted={booted}>{status?.modell || '—'}</Value></span>
         </div>
       </div>

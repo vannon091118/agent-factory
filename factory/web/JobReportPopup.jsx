@@ -73,24 +73,6 @@ function Section({ section }) {
   )
 }
 
-function focusBody(model) {
-  return model.sections.find((section) => section.id.startsWith('fokus-'))?.body || ''
-}
-
-function acceptanceOf(model) {
-  return model.facts.find((fact) => fact.label === 'Abnahme')?.value || ''
-}
-
-// Die Stimme steht im Bericht selbst. Das Panel wiederholt weder Zähler
-// noch Byte-Bilanzen; es zeigt nur die Haltung des Berichters, wenn sie
-// nicht schon im Text steht.
-function ProfilePanel({ model }) {
-  const focus = focusBody(model)
-  if (!focus) return null
-  // Der Fokus steht bereits als Abschnitt im Bericht. Kein zweites Gerippe.
-  return null
-}
-
 export function JobReportPopup({ store }) {
   const report = useStoreSelector(store, store.selectors.report)
   const [noteDraft, setNoteDraft] = useState('')
@@ -269,8 +251,6 @@ export function JobReportPopup({ store }) {
                 />
               </label>
 
-              <ProfilePanel model={model} />
-
               <div className="jr-role-profile">
                 <span>Rolle</span>
                 <b>{model.roleTitle || model.aspect}</b>
@@ -298,7 +278,7 @@ export function JobReportPopup({ store }) {
               </div>
 
               <footer className="jr-footer">
-                <span className="jr-shelf-note">Im Büro abgelegt · {isInterim ? 'bleibt als Aushang sichtbar' : 'bleibt als Aushang sichtbar'}</span>
+                <span className="jr-shelf-note">Im Büro abgelegt · bleibt als Aushang sichtbar</span>
                 <div className="jr-footer-actions">
                   <button type="button" className="ghost" onClick={copy}>{copied ? 'kopiert' : 'Text kopieren'}</button>
                   <button type="button" className="primary" onClick={close}>

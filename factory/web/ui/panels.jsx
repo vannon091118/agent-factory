@@ -32,7 +32,9 @@ function SessionScoped({ store, render }) {
 }
 
 function ToastBar({ store }) {
-  const toastState = store.selectors.toast(store.getState())
+  // Ohne Abo blieb der Text leer: der Store schrieb `toast`, die Leiste las
+  // ihn einmal beim Mount und nie wieder. Jede Rueckmeldung war unsichtbar.
+  const toastState = useStoreSelector(store, store.selectors.toast)
   return (
     <div className={'toast' + (toastState.visible ? ' show' : '')} id="toast" role="status" aria-live="polite">
       {toastState.message}
@@ -101,7 +103,7 @@ export function createUi() {
   })
   ui.add('monitor', {
     id: 'sessions',
-    label: 'Sessions',
+    label: 'Kapitel',
     order: 40,
     anchor: 'p-sessions',
     mount: ({ store }) => <SessionsPanel store={store} />,

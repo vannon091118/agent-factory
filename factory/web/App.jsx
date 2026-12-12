@@ -53,7 +53,7 @@ export function App({ store, stageBridge }) {
       } else if (e.key === 'c') {
         e.preventDefault()
         store.setRailTab('chat')
-        requestAnimationFrame(() => document.getElementById('orch-chat-input')?.focus())
+        requestAnimationFrame(() => document.getElementById('task')?.focus())
       } else if (e.key === 'Escape') {
         setFocus(false)
         store.closeDrawer()

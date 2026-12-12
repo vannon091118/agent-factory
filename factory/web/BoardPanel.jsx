@@ -128,7 +128,7 @@ export function BoardPanel({ store }) {
       <div className="phead">
         <h2>Forum</h2>
         <span className="hint" id="board-count">
-          {ordered.length} Threads · {counts.open} offen
+          {ordered.length === 1 ? '1 Thread' : `${ordered.length} Threads`} · {counts.open} offen
           {searchTokens.length ? ` · ${visibleThreads.length} Treffer` : ''}
         </span>
       </div>

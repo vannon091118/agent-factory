@@ -280,6 +280,18 @@ export function StageIsland({ store, stageBridge, stages = [], focus = false, on
             >
               Leistung
             </button>
+            {/* Der Idle-Dialog war ein Knopf ohne Stil mitten in der Buehne:
+                sichtbar nur im DOM, verdeckt von der Raumgrafik. Jetzt steht
+                er dort, wo man ihn liest, und tut dasselbe. */}
+            <button
+              className="ghost"
+              id="idle-dialog-open"
+              type="button"
+              title="Eine Figur ansprechen: sie antwortet aus ihrer Rolle"
+              onClick={() => store.triggerIdleDialog()}
+            >
+              Plaudern
+            </button>
           </div>
           <span className="hint"><span id="net-hint">bereit</span></span>
         </div>
@@ -288,7 +300,6 @@ export function StageIsland({ store, stageBridge, stages = [], focus = false, on
         {active ? active.mount({ store, stageBridge }) : null}
         <Letters store={store} />
         <BuehnenText store={store} />
-        <button type="button" className="l4-idle-dialog-trigger" onClick={() => store.triggerIdleDialog()}>Idle-Dialog</button>
       </div>
       {stageView === 'swarm' ? (
         <div className="stage-bottom-hud">

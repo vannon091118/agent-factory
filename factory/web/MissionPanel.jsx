@@ -4,6 +4,20 @@ import { useStoreSelector } from './useStoreSelector.js'
 
 const LIVE_STATES = ['queued', 'running', 'waiting']
 const BADGE_STATES = new Set(['complete', 'blocked', 'failed', 'invalid_contract', 'running', 'waiting'])
+// Der Zustand kommt als Maschinenwort aus der DB. Sichtbar wird die Handlung,
+// nicht der Schluessel — sonst liest der Nutzer `invalid_contract`.
+const STATE_LABELS = {
+  queued: 'eingereiht',
+  running: 'läuft',
+  waiting: 'wartet',
+  complete: 'fertig',
+  blocked: 'blockiert',
+  failed: 'gescheitert',
+  invalid_contract: 'Regel verletzt',
+  pending: 'steht aus',
+  complete_with_errors: 'fertig mit Fehlern',
+}
+const stateLabel = (state) => STATE_LABELS[String(state || '')] || 'steht aus'
 
 function fmtSpan(ms) {
   const n = Number(ms)
@@ -122,7 +136,7 @@ export function MissionPanel({ store }) {
                 <span
                   key={(stage.stage || 's') + '-' + idx}
                   className={`mission-step ${cls}${idx === index ? ' current' : ''}`}
-                  title={`${stage.stage || 'Stufe ' + (idx + 1)}: ${state}`}
+                  title={`${stage.stage || 'Stufe ' + (idx + 1)}: ${stateLabel(state)}`}
                 />
               )
             })}
@@ -149,7 +163,7 @@ export function MissionPanel({ store }) {
                     <div className="mission-stage">
                       <span className="name">{stage.stage || '—'}</span>
                       <span className="dur">{fmtSpan(stage.durationMs)}</span>
-                      <span className={`badge ${badgeCls}`}>{state}</span>
+                      <span className={`badge ${badgeCls}`}>{stateLabel(state)}</span>
                     </div>
                     {stage.error ? (
                       <div className="mission-error" title={stage.error}>{condenseStatusText(stage.error).text}</div>

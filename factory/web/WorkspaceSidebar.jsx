@@ -219,16 +219,10 @@ export function WorkspaceSidebar({ store }) {
     <aside className="sidebar" aria-label="Workspace und Sessions">
       <div className="sidebar-scroll">
         <div className="sb-section">
+          {/* Ein Weg zum selben Dialog: der Streifen unten oeffnet ihn und
+              nimmt gezogene Ordner. Der kleine Knopf daneben tat dasselbe. */}
           <div className="sb-head">
             <span>PROJEKTE<small>Werkstatt · {projectEntries.length}</small></span>
-            <button
-              type="button"
-              className="sb-plus"
-              title="Workspace hinzufügen"
-              onClick={() => openAdd()}
-            >
-              +
-            </button>
           </div>
           <div
             className={'sb-drop' + (dragOver ? ' is-over' : '')}
@@ -292,7 +286,7 @@ export function WorkspaceSidebar({ store }) {
 
         <div className="sb-section">
           <div className="sb-head">
-            <span>SESSIONS<small>Kapitel · {activeSessions.length}</small></span>
+            <span>KAPITEL<small>offen · {activeSessions.length}</small></span>
             <button
               type="button"
               className="sb-plus"

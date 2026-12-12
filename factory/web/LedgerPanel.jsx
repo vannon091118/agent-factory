@@ -68,20 +68,21 @@ export function LedgerPanel({ store }) {
                   <span className="ledger-act-tag">⚡ {j.activatedSkills.length} Fähigkeit aktiviert</span>
                 ) : null}
               </span>
+              {/* Der Vorgang wird ueber seinen Auftrag erkannt, nicht ueber
+                  eine Kennung. Die Kennung bleibt am Knoten fuer Tests und
+                  fuer die Akte; gelesen wird sie hier nicht. */}
               <span className="id" title={learn?.summary || j.task || j.id}>
-                {j.id}
+                {String(j.task || '').replace(/\s+/g, ' ').trim().slice(0, 84) || 'ohne Auftrag'}
                 {learn?.summary ? <span className="ledger-learn-line">✦ {learn.summary}</span> : null}
               </span>
               <span className="time">{duration(j)}</span>
-              <span className={`badge ${st}`}>
-                {st}{j.exit === null || j.exit === undefined ? '' : ` ${j.exit}`}
-              </span>
+              <span className={`badge ${st}`} title={phase.label}>{phase.label}</span>
             </div>
           )
         }}
       />
       <div className="hints">
-        <b>1</b> Netz · <b>c</b> Chat · <b>2</b> Vorgänge · <b>3</b> Forum · <b>4</b> Strom · <b>5</b> Routing · <b>/</b> Auftrag · <b>p</b> Pause · <b>r</b> Neu
+        <b>1</b> Gilde · <b>2</b> Vorgänge · <b>3</b> Forum · <b>4</b> Strom · <b>5</b> Routing · <b>/</b> Auftrag · <b>c</b> Büro · <b>f</b> Fokus · <b>p</b> Pause · <b>r</b> Neu
       </div>
     </section>
   )
