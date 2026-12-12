@@ -10,6 +10,7 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
+Stand 2026-12-12: `0.0.13z` ist hier, weil `0.0.17b` (der Druck auf eine Figur verschob die Figur, statt ihr Ziel zu oeffnen) den Changelog ueber 300 Zeilen schob.
 Stand 2026-12-12: `0.0.13x` ist hier, weil der Ereignis-Satz-Eintrag (`0.0.16`) den Changelog ueber 300 Zeilen schob. `0.0.13v` ist hier, weil `0.0.15` (Browser-Pin, Live-E2E
 Stand 2026-12-12: `0.0.13y` ist hier, weil `0.0.13x` allein den
 Changelog noch ueber 300 Zeilen liess und der Cut 8 Zeilen brauchte.
@@ -138,6 +139,47 @@ Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
 - **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
   haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
   aus `node factory/tools/cvar-sample-size.mjs --write`.
+
+## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
+
+**Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
+`0.0.13y`). Kein Codeverhalten geändert; korrigiert sind Aussagen, die der Baum
+widerlegt, plus zwei neue offene Punkte.
+
+- **Der „eine optionale LLM-Aufruf“ ruft nichts auf.** `docs/SYSTEMBESCHREIBUNG.md`
+  nannte `runGuildOutjob` so. Die Funktion
+  (`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
+  hat keinen Aufrufer: keine Route, kein Job, kein Test. Der Live-Pfad ist
+  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`), erreichbar
+  über `orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
+  `POST /api/jobs/:jobId/skill-outjob`. Der Absatz nennt beide beim Namen.
+- **Die Decision Table entscheidet an zwei Stellen.** `docs/ARCHITEKTUR.md`
+  sagte „Orchestrator und Manager liefern nur Daten“. `decideStep` ist in
+  `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und
+  `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus
+  `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und
+  `orchestrator/heartbeat-steps.mjs`) verdrahtet. Die Meldung in
+  `factory/test/loop-decide.mjs` nannte `orchestrator.mjs` und `manager.mjs`,
+  gelesen wurden `turn/finish.mjs` und `manager/wake.mjs`; sie nennt jetzt die
+  gelesenen Dateien.
+- **Köpfe nachgezogen.** `todo.md` führt `main` @ `c9d8756` (#132), keinen
+  Arbeitszweig und den Doku-Schnitt `0.0.13y` statt `0abc459`,
+  `fix/cvar-schwelle-37` und `0.0.13x`. `docs/ARCHITEKTUR.md` nennt als Stand
+  `main` @ `c9d8756` statt des alten Zweigs `refactor/orchestrator-module`.
+- **Der Benchmark-Beleg bleibt datiert.** `docs/ARCHITEKTUR.md` sagt jetzt
+  ausdrücklich, dass die 20/20-Läufe vom 08.12.2026 älter sind als der
+  Orchestrator-Schnitt vom 11.12.2026 (#126) und keinen Lauf gegen den heutigen
+  Orchestrator belegen. Die Rohlogs sind unverändert.
+- **Zwei Punkte bleiben offen.** `runGuildOutjob` ohne Aufrufer ist eine
+  Eigentümer-Entscheidung; der Benchmark-Stand braucht einen neuen Live-Lauf auf
+  dem heutigen Kopf. Beide stehen in `todo.md`.
+
+**Belege.** `npm test` auf `c9d8756` mit diesen Änderungen: GATE pass, 929 von
+929 PASS, 0 FAIL, `skip=0`, `run=complete`, Exit 0. `npm run test:deep`: 2467 PASS,
+1 FAIL, `not_run` 26, `run=incomplete`, `GATE fail: releaseApi, responsive,
+gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
+Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
+`todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
 
 ## 0.0.13w — 2026-12-11 — Der Prompt haengt nicht mehr am Checkout
 

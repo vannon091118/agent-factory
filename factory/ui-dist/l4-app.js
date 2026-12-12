@@ -19632,6 +19632,11 @@ function $a({ store: e, stageBridge: t }) {
 							"--ring": i.accent
 						},
 						onClick: () => D(e.id),
+						onPointerDown: (e) => {
+							try {
+								e.currentTarget.setPointerCapture?.(e.pointerId);
+							} catch {}
+						},
 						onPointerEnter: () => {
 							c(e.id), t?.setPointerTarget?.(e.id);
 						},

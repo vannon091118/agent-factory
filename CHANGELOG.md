@@ -31,6 +31,35 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17b — 2026-12-12 — Der Druck senkt den Knopf, statt ihn zu verschieben
+
+**Zweig `fix/symbolklick-navigation`**, abgezweigt von `origin/main` @ `0ddcf95`
+(`0.0.16`). Eigenes Arbeitsverzeichnis, eigener Zweig. Kein Force, kein Merge,
+kein `--no-verify`, keine neue Abhaengigkeit; `factory/lib/orchestrator.mjs`
+bleibt Fassade und unberuehrt.
+
+- **Die Figur bleibt, wo sie ist.** Die globale Regel `button:active` setzte
+  `transform: translateY(1px)` und damit das ganze `transform` neu. Jeder Knopf,
+  der sich per `transform` selbst zentriert, verlor diese Zentrierung beim
+  Druecken: die Figur der Buehne sprang um die halbe Groesse weg (gemessen an
+  einem 90×75-Knoten: `[446,390]` → `[491,429]`), unter dem Zeiger lag danach
+  der Raum statt der Figur. `mouseup` traf ein anderes Element, `click` fiel
+  aus, die Akte blieb zu. Jetzt senkt `translate: 0 1px` den Knopf additiv; das
+  Layout-`transform` bleibt unangetastet.
+- **Der Klick haengt am Knoten, nicht an der Stelle.** Der Knoten faengt den
+  Zeiger beim Druecken (`setPointerCapture`). Wandert die Figur waehrend des
+  Drucks — Umsortierung, laufende Aktualisierung —, endet der Klick trotzdem auf
+  der angeklickten Figur statt auf der Flaeche.
+- **Beleg am laufenden Daemon** (`127.0.0.1:7717` vorher, eigener Daemon aus
+  diesem Zweig nachher, gleiche Datenbank als Kopie). Vorher: der erste Klick
+  auf Shinon oeffnet nichts, `#drawer` bleibt ohne `open`. Nachher: der erste
+  Klick oeffnet die Akte `Shinon`. Zusatzfaelle: Druck mit Positionswechsel,
+  Doppelklick auf dieselbe Figur, zwei Figuren tauschen die Plaetze — die Akte
+  zeigt in allen drei Faellen die angeklickte Figur; eine Figur, die waehrend
+  des Drucks verschwindet, oeffnet nichts und wirft keinen Fehler.
+- **Bereichspruefung gruen:** `ui-modules` 38/38, `panel-logic` 32/32,
+  `l4-selectors` gruen, `docs-kanon` gruen; `factory/ui-dist/l4-app.js` stammt
+  aus diesem Quellstand (`vite build`, 66 Module).
 ## 0.0.16b — 2026-12-12 — Farbe als Token-Satz, fünf Richtungen
 
 **Zweig `design/farb-experimente`**, abgezweigt von `main` @ `0ddcf95` (#144).
