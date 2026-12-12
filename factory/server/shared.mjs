@@ -7,7 +7,35 @@ import { config, ROOT } from '../lib/store.mjs'
 import { dbInfo } from '../lib/db.mjs'
 import { insecureBindAllowed } from '../shared/runtime-mode.mjs'
 
-export const PORT = Number(process.env.FACTORY_PORT || process.env.PORT || config.port || 7717)
+// Ein Port ist eine ganze Zahl von 1 bis 65535. `0` ist KEIN gueltiger Wert: es
+// bedeutet bei Hosting-Plattformen "vergib irgendeinen Port", und ein Daemon
+// auf einem Zufallsport ist unter 7717 nicht erreichbar — `--ensure` wartet
+// dann auf 7717 und meldet "startet nicht", obwohl der Prozess laeuft. Genau
+// das passiert, wenn die Umgebung `PORT=0` setzt: `Number('0')` ist 0, der Wert
+// ist truthy, und die config wird nie gelesen. Deshalb gilt eine Quelle nur,
+// wenn sie einen benutzbaren Port nennt; sonst faellt die Aufloesung auf die
+// naechste zurueck. Die Quelle steht in `PORT_SOURCE`, damit ein stiller
+// Override im Trace sichtbar ist statt nur im Prozessbaum.
+export function resolvePort({ factoryPort, port, configPort } = {}) {
+  const sources = [
+    ['FACTORY_PORT', factoryPort],
+    ['PORT', port],
+    ['config.port', configPort],
+  ]
+  for (const [source, value] of sources) {
+    const number = Number(value)
+    if (Number.isInteger(number) && number > 0 && number <= 65535) return { port: number, source }
+  }
+  return { port: 7717, source: 'default' }
+}
+
+const portChoice = resolvePort({
+  factoryPort: process.env.FACTORY_PORT,
+  port: process.env.PORT,
+  configPort: config.port,
+})
+export const PORT = portChoice.port
+export const PORT_SOURCE = portChoice.source
 export const HOST = process.env.FACTORY_HOST || config.host || '127.0.0.1'
 // Auth fuer mutierende Routen. Bisher schuetzte nur der Same-Origin-Guard, und
 // der steigt ohne Origin-Header sofort aus: `curl` auf denselben Host schrieb

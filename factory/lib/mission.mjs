@@ -15,7 +15,8 @@
 //   mission/lock.mjs      das gemeinsame Lock-Singleton
 import { get, run, tx } from './db.mjs'
 import { config, nowIso, newId } from './store.mjs'
-import { assertSessionActive } from './session-repo.mjs'
+import { assertSessionActive, getSession } from './session-repo.mjs'
+import { getWorkspace } from './workspaces.mjs'
 import { trace } from './trace.mjs'
 import { armSessionRelease } from './release-service.mjs'
 import { isTerminalState } from './domain/hierarchy.mjs'
@@ -35,6 +36,21 @@ import { blockMission } from './mission/markers.mjs'
 import { withMissionLock } from './mission/lock.mjs'
 import { recordRevision } from './mission/plan.mjs'
 import { buildPreflight } from './mission/preflight.mjs'
+
+// Ist der Workspace der Session ausdruecklich beschreibbar? Der Preflight
+// braucht die Antwort, bevor er ein Schreibziel ableitet: ein Greenfield-
+// Auftrag nennt keine Datei, und ohne diese Grenze bleibt er gesperrt, obwohl
+// der Eigentuemer den Ordner als beschreibbar registriert hat. Lesefehler und
+// unbekannte Workspaces zaehlen als nicht beschreibbar — fail-closed.
+function workspaceWritableFor(sessionId) {
+  try {
+    const session = sessionId ? getSession(sessionId) : null
+    const workspace = session?.workspace ? getWorkspace(session.workspace) : null
+    return workspace ? workspace.readOnly === false : false
+  } catch {
+    return false
+  }
+}
 import { applyPreflight, listRights, refreshRightsPrompt } from './mission/rights.mjs'
 import { impactFor } from './inbox.mjs'
 import { classifyMissionShape } from './intake/classify.mjs'
@@ -101,6 +117,7 @@ async function updateMissionScopeInner(id, input = {}) {
       approvals: [],
       catalog: null,
       prior: listRights({ missionId: id }),
+      workspaceWritable: workspaceWritableFor(mission.sessionId),
     }),
   })
   refreshRightsPrompt(id)
@@ -243,6 +260,7 @@ export async function startMission({
       approvals: [],
       catalog,
       prior: [],
+      workspaceWritable: workspaceWritableFor(session.id),
     }),
   })
   if (battle) {
@@ -599,6 +617,7 @@ async function resumeMissionInner(id, input = {}) {
       approvals: [],
       catalog: null,
       prior: listRights({ missionId: row.id }),
+      workspaceWritable: workspaceWritableFor(row.session_id),
     }),
   })
   refreshRightsPrompt(row.id)
