@@ -139,6 +139,9 @@ export const EXPECTED = {
   // Delegations-Luecke: Stufe 1 muss delegieren koennen, ein Manager ohne Kind
   // ist nicht fertig. 12 Pruefungen, gegen `1c3677f` gezaehlt.
   gapsOrchestrator: 15,
+  // Zeitbudget, Bereichsplan und Lasterkennung: reine Rechnung plus zwei
+  // Temp-Fixtures (Import-Graph, Lock). Kein Daemon, kein Netz.
+  gateBudgetScope: 23,
   // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
   // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
   // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
@@ -512,6 +515,9 @@ export const NATIVE_SUITES = [
   // zustand, Ablehnungen und der Abbruch zwischen Setup und Exchange. Gate,
   // weil hier der Fehler sitzt, der eine Mission auf `partial` festhaelt.
   { key: 'gapsOrchestrator', script: 'gaps-orchestrator.mjs', expected: EXPECTED.gapsOrchestrator, timeoutMs: 120000, estMs: 9000, gate: true },
+  // Die Grenze selbst ist pruefbar: Messung -> Limit, Pfad -> Bereich,
+  // Bereich -> Suite, toter Marker -> keine Last. Reine Rechnung.
+  { key: 'gateBudgetScope', script: 'gate-budget-scope.mjs', expected: EXPECTED.gateBudgetScope, timeoutMs: 60000, estMs: 400, gate: true },
   // Still ist erlaubt, unbegruendet nicht: jeder leere Catch braucht einen
   // Kommentar mit Grund. Reine Textpruefung ueber den Baum, kein Daemon.
   { key: 'catchHygiene', script: 'catch-hygiene.mjs', expected: EXPECTED.catchHygiene, timeoutMs: 60000, estMs: 250, gate: true },

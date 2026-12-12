@@ -31,6 +31,91 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.16b — 2026-12-12 — Farbe als Token-Satz, fünf Richtungen
+
+**Zweig `design/farb-experimente`**, abgezweigt von `main` @ `0ddcf95` (#144).
+Keine neue Abhaengigkeit.
+
+- **Flaechen sind Tokens.** `theme-base.css` fuehrt `--panel-*`, `--sidebar-*`,
+  `--stage-*`, `--bg-*`, `--on-signal`, `--on-paper`, `--edge-w`,
+  `--shadow-card`, `--stage-surface`/`--stage-ink`; 256 Akzent- und
+  Warmweiss-Literale laufen ueber `color-mix` auf `--signal`, `--warn`,
+  `--bad`, `--mint`, `--sky`, `--ink-warm` (Rest 532, vorher 911).
+- **Fuenf Varianten, ein Schalter.** `theme-variants.css` setzt nur Tokens je
+  `html[data-variante]`, `l4.html` liest `?variante=`; `warm` bleibt
+  Standard. `tinte` (Papier), `kante` (2-px-Kante, Versatz, Radius 0),
+  `flach` (keine Schatten), `signal` (fast schwarz, ein Akzent).
+- **Kontrast gerechnet, Screenshots belegt.** 35 Textpaare je Variante, alle ab
+  4.5:1; schlechtester Wert 4.58 (`warm`, `faint`) bis 5.96 (`signal`).
+  `theme-shots.mjs` rendert alle fuenf bei 1440 × 900 nach
+  `artifacts/farbvarianten/` (WebP, 82–92 KB).
+- **Befund:** `--mint` (gesund) ist Shinons Akzent, `--sky` (prueft) ist
+  Jenovas, `--peach` liegt 29 Grad neben `--warn`; auf Papier fallen die
+  Cast-Akzente auf 1.13–2.42:1 (Literal in `factory/ui/cast.js`, eigener
+  Auftrag). Empfehlung `kante`, Abnahme beim Eigentuemer.
+## 0.0.17 — 2026-12-12 — Drei Gate-Befunde, und die Grenze aus der Messung
+
+**Zweig `audit/gate-drei`**, abgezweigt von `main` @ `77c6567` (#139,
+`0.0.16`), rebased auf `main` @ `6df5a83` (#142). Keine neue Abhaengigkeit,
+kein Kit. Kein Release-Tag.
+
+- **`dispatch.stage_waits_after_child_end` misst kein Tempo mehr.** Die Suite
+  wartete 5 s auf ein Kind, das seine Contract-Versuche aus
+  `config.contractRetries` (2) mit Backoff durchlaeuft; das Kind endete
+  korrekt als `invalid_contract`/95, nur nach dem Fenster. Der Fall wartet
+  jetzt auf die belegten Ereignisse `job.end` (Kind) und
+  `manager.wake_deferred` (Parent) und prueft dann den Zustand; die Frist ist
+  ein Haenger-Waechter, keine Behauptung. Zahl der Pruefungen unveraendert:
+  `gapsOrchestrator` 15, `REGISTRY_MIN` unangetastet.
+- **`uiBundleFresh` vergleicht wieder am Windows-Checkout.** `.gitattributes`
+  setzt `factory/ui-dist/** -text`. Mit `core.autocrlf=true` legte Git sonst
+  CRLF (716.766 Byte) in den Arbeitsbaum, waehrend der Build LF schreibt
+  (696.434 Byte); der Blob war schon LF. Die Byte-Gleichheit bleibt scharf
+  und schliesst Zeilenenden ein. Belegt: Windows-Checkout mit CRLF und
+  sauberer LF-Klon, beide gruen.
+- **Die Docker-Diagnose ist korrigiert.** Die fuenf Selektoren (`#jobform`,
+  `#chats`, `#drawer`, `#drawer-body`, `#filters`) existieren im React-Shell.
+  Der Status ist „nie gruen belegt“, nicht „klickt ins Leere“. Ohne laufenden
+  Docker-Daemon bleibt der Nachweis `UNVERIFIED`; der Nachtrag steht in
+  `docs/archiv/audits-phasen.md` (die Einzeldatei ist mit #142 ins Archiv
+  gezogen).
+- **Die Zeitgrenze kommt aus der Messung, nicht aus einer Konstante.**
+  `factory/test/budgets.mjs`: Limit je Suite = 3x `estMs`, Untergrenze 60 s,
+  Deckel 300 s, 120 s fuer eine nie gemessene Suite; Gesamtbudget 2x der letzte
+  vollstaendige Gate-Lauf dieser Maschine, mindestens 240 s. Anlass war
+  `battlePath`: 68,8 s gemessen, 60 s Deckel, Code gruen. Ein Timeout nennt
+  jetzt Messung und Grenze und heisst „Grenze falsch bemessen“; er ist kein
+  Code-Fehler.
+- **Bereichslauf statt Vollauf bei jeder Zwischenstufe.**
+  `factory/test/scope.mjs` bildet Pfad -> Bereich und Import-Graph -> abhaengige
+  Module und daraus Bereich -> Suiten. `npm run test:scope -- ui` prueft genau
+  die angefachten Bereiche; `--scope auto` leitet sie aus `git diff --base`
+  ab. Eine Datei ohne Bereich bricht mit ihrem Namen ab, zwei Bereichslaeufe
+  auf einem Arbeitsbaum sind per Lock ausgeschlossen. Der volle Lauf bleibt
+  Pflicht fuer `main`.
+- **Last ist kein Code-Fehler.** `factory/test/run-load.mjs` meldet jeden Lauf
+  mit PID und zaehlt bei einem Timeout zusaetzlich fremde Node-Testprozesse
+  (aeltere Staende schreiben keinen Marker). Ein Timeout bei fremden Laeufen
+  wird als „unter Last“ gemeldet, der Lauf endet mit Exit 2 und nennt die
+  Suite; kein stiller roter Lauf und keine stille Freigabe.
+- **Neue Gate-Suite `gateBudgetScope` (22 Pruefungen).** Messung -> Limit,
+  Pfad -> Bereich, eine Datei in zwei Bereichen, Datei ohne Bereich,
+  Import-Graph, Lock, toter Marker, Timeout-Klassifikation, jede Gate-Suite
+  zugeordnet. `REGISTRY_MIN` bleibt unangetastet: gate 49 statt 48,
+  `nativeSum` 2650 statt 2628 — der Sollwert ist damit veraltet und mit
+  `registry:record` nachzuziehen (Warnung, kein Fehler).
+
+**Belege (2026-12-12).** Voller Lauf `npm test` auf dem Rebase-Kopf: `GATE
+pass`, 988 von 988 PASS, 0 FAIL, `run=complete`, 256,7 s, Ende 07:00Z. Vorher:
+385,6 s mit `battlePath` als einzigem Rot (60-s-Deckel, 68,8 s gemessen).
+Der erste Push-Lauf riss danach 264 s gegen 240 s Gesamtbudget, weil das
+Budget nur aus `estMs` (Startwert 06.12.) kam. Seither gilt der letzte
+vollstaendige Gate-Lauf dieser Maschine als Grundlage (2x, in
+`factory/test/.tmp/gate-budget.json`), und ein Riss bei fremden Laeufen zaehlt
+als Last, nicht als Code-Fehler.
+Bereichslauf `node factory/test/verify.mjs --scope auto --base origin/main`:
+7,0 s, 4 Suiten, 27 PASS, Bereiche `docs,tests`. `npm run test:docs` Exit 0.
+
 ## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
 
 **Zweig `refactor/daten-fluss`**, abgezweigt von `main` @ `844d7e2` (#135,

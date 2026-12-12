@@ -1,6 +1,6 @@
 {
   "name": "agent-factory",
-  "version": "0.0.16",
+  "version": "0.0.17",
   "private": true,
   "type": "module",
   "description": "Lokaler Agenten-Daemon mit SQLite-Persistenz, MCP und read-only Containerbetrieb.",
@@ -36,6 +36,8 @@
     "test:native": "node factory/test/verify.mjs --docs-checked",
     "test:deep": "node docs/audits/testkette/experimente/gate-probe.mjs && node factory/test/verify.mjs --docs-checked --deep",
     "test:separated": "node factory/test/verify.mjs --separated",
+    "test:scope": "node factory/test/verify.mjs --scope",
+    "test:scope:auto": "node factory/test/verify.mjs --scope auto",
     "test:deep:e2e": "node factory/test/verify.mjs --docs-checked --deep --e2e",
     "test:e2e:live": "node factory/test/e2e-live.mjs",
     "test:e2e": "node factory/test/e2e.mjs",
