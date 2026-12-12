@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **11.12.2026**, Basis `main` @ `c9d8756` (#132, gemergt), kein
-Arbeitszweig, Doku-Schnitt `0.0.13y`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **11.12.2026**, Basis `main` @ `9bfcdf6` (#133, gemergt), Arbeitszweig
+`fix/dispatch-stage-waits`, Version `0.0.13zb`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -22,15 +22,6 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Abnahme: je Modul ein Fall, der den Mutanten in der eigenen Suite rot macht —
   dann steht `killed` statt `killed_by_other`. Beleg:
   `docs/audits/testkette/gaps-mutation.json`.
-- [ ] **`npm test` ist auf dem gemergten Kopf gemessen, `test:deep` ist rot.**
-  Am 11.12.2026 auf `c9d8756`: Gate 929 von 929 PASS, 0 FAIL, `skip=0`,
-  `run=complete`, Exit 0. Der Tiefenlauf meldet 2467 PASS, 1 FAIL, 26
-  `not_run`, `run=incomplete`: `dispatch.stage_waits` in `gapsOrchestrator`
-  erwartet `waiting` und sieht `complete_with_errors` (Exit 95); reproduzierbar
-  in zwei Einzelläufen auf `main`. Drei weitere Teile scheitern am fehlenden
-  Chromium-Binary. Abnahme: `gapsOrchestrator` 14/14 und ein Tiefenlauf mit
-  0 FAIL. Das ist rot, nicht `UNVERIFIED`.
-
 ## P0 — Gate und Integration
 
 - [ ] **Echte Provider-Kalibrierung fehlt weiter.** Das Werkzeug ist da

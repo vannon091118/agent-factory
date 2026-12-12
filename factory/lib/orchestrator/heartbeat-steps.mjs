@@ -76,6 +76,14 @@ export async function sweepWaits() {
       if (await expireWaitTimeout(job, active, waitAge, waitTimeout)) timedOut += 1
       continue
     }
+    // Kein aktives Kind mehr: der schnelle Weckruf ist hier sicher das
+    // Sicherheitsnetz. Er greift auch, wenn `wakeParent` ihn fuer ein Kind
+    // ohne Contract absichtlich zurueckgestellt hat (`manager.wake_deferred`).
+    // Ein leerer Warteplatz ohne Kind ist ein verpasster Resume, kein Warten.
+    if (!active.length) {
+      await wakeParent(job.id, 'heartbeat')
+      continue
+    }
     refreshIdleManager(job)
   }
   return { waiting, timedOut }

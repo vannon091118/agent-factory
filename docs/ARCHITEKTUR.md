@@ -1,6 +1,6 @@
 # Architektur — Ist-Zustand
 
-Stand: `main` @ `c9d8756` (`0.0.13y`), geprüft am 11.12.2026. Dieses Dokument
+Stand: `main` @ `9bfcdf6` (`0.0.13zb`), geprüft am 11.12.2026. Dieses Dokument
 beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
 trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
@@ -455,14 +455,14 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/scheduler.mjs` | 107 | Kandidaten, Abhaengigkeiten, Workspace-Lock, Kapazitaetsformel |
 | `factory/lib/orchestrator/recovery.mjs` | 181 | Lease und Reconciler (vier Sweep-Regeln) |
 | `factory/lib/orchestrator/heartbeat.mjs` | 69 | Manager-Heartbeat und Outbox-Zustellung |
-| `factory/lib/orchestrator/heartbeat-steps.mjs` | 171 | Warte-Timeout, idle-Refresh, Board-Wake-Zustellung |
+| `factory/lib/orchestrator/heartbeat-steps.mjs` | 179 | Warte-Timeout, idle-Refresh, Board-Wake-Zustellung |
 | `factory/lib/orchestrator/prompt.mjs` | 108 | Job-Zeilen-Helfer, Kontextkuerzung, Prompt-Fit, blockierte Schreibaufrufe |
 | `factory/lib/orchestrator/role-mode.mjs` | 49 | Rollen-Modus und Rollen-Anpassung |
 | `factory/lib/orchestrator/status.mjs` | 195 | Status-Payload (`statusFor`) |
 | `factory/lib/orchestrator/manager.mjs` | 14 | Manager-Fassade, 25 Exporte |
 | `factory/lib/orchestrator/manager/hooks.mjs` | 19 | `configureManager` und Hook-Zustand |
 | `factory/lib/orchestrator/manager/handoff.mjs` | 111 | Uebergabe-Envelope, `resumeNote` |
-| `factory/lib/orchestrator/manager/wake.mjs` | 99 | `wakeParent`, Runden-/Wartezeitgrenzen, `markManagerIdle` |
+| `factory/lib/orchestrator/manager/wake.mjs` | 133 | `wakeParent`, Runden-/Wartezeitgrenzen, `markManagerIdle` |
 | `factory/lib/orchestrator/manager/inbox.mjs` | 46 | Nutzerkanal in einen wartenden Job |
 | `factory/lib/orchestrator/manager/children.mjs` | 49 | Kind-Fehlschlag und blockierende Abnahme |
 | `factory/lib/orchestrator/manager/activity.mjs` | 82 | Board-Aktivitaet, Autorenpruefung, Weckregel |
@@ -480,7 +480,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/turn/context.mjs` | 156 | Systemprompt (P0/P1/P2), Session-Digest, Skill-Injekt |
 | `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
-| `factory/lib/orchestrator/turn/exchange.mjs` | 228 | Modellschleife, Contract-Pruefung, Contract-Advance |
+| `factory/lib/orchestrator/turn/exchange.mjs` | 245 | Modellschleife, Contract-Pruefung, Contract-Advance |
 | `factory/lib/orchestrator/turn/finish.mjs` | 205 | Manager-Entscheid, terminaler Zustand |
 | `factory/lib/orchestrator/turn/settle.mjs` | 149 | Score, Folgejob, Progression, Session-Bericht |
 | `factory/lib/orchestrator/turn/outjob.mjs` | 121 | Skill-Outjob-Turn |

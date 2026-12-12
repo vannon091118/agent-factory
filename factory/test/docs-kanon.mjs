@@ -43,12 +43,15 @@ const PFLICHT = [
 const KANON = ['README.md', 'docs/DOKU.md', 'docs/SYSTEMBESCHREIBUNG.md', 'docs/ROADMAP.md', 'todo.md', 'CHANGELOG.md', 'docs/changelog/ARCHIV.md']
 // Ein Versionskopf ist ein Anker. Bindestrich statt Em-Dash macht ihn
 // unsichtbar — und damit jede Dublette und jede Reihenfolge gruen.
-const VERSION_HEAD = /^## (\d+\.\d+\.\d+[a-z]?) — (\d{4}-\d{2}-\d{2}|ohne Datum) — /gm
-const VERSION_HEAD_TEST = /^## (\d+\.\d+\.\d+[a-z]?) — (\d{4}-\d{2}-\d{2}|ohne Datum) — /
-const VERSION_FORMAT = /^\d+\.\d+\.\d+[a-z]?$/
+// Der dokumentierte Kollisions-Suffix ist x.y.zzb (CHANGELOG-Regeln), nicht
+// nur ein einzelner Buchstabe. Nach 0.0.13z ist die naechste freie Version
+// 0.0.13zb; das Muster muss den eigenen Vertrag lesen koennen.
+const VERSION_HEAD = /^## (\d+\.\d+\.\d+[a-z]{0,2}) — (\d{4}-\d{2}-\d{2}|ohne Datum) — /gm
+const VERSION_HEAD_TEST = /^## (\d+\.\d+\.\d+[a-z]{0,2}) — (\d{4}-\d{2}-\d{2}|ohne Datum) — /
+const VERSION_FORMAT = /^\d+\.\d+\.\d+[a-z]{0,2}$/
 // `0.0.10b` ist ein gueltiger Doku-Anker, aber kein gueltiges Semver. Die
 // package.json traegt deshalb die Basis; der Suffix lebt im Changelog.
-const baseVersion = (version) => version.replace(/[a-z]$/, '')
+const baseVersion = (version) => version.replace(/[a-z]{1,2}$/, '')
 
 // --- 1. Pflichtdokumente existieren und sind nicht leer -------------------
 const missing = PFLICHT.filter((rel) => !exists(rel) || !read(rel).trim())
@@ -118,7 +121,7 @@ if (!changelog.includes('docs/changelog/ARCHIV.md')) changelogFaults.push('CHANG
 if (new Set(versions).size !== versions.length) changelogFaults.push('doppelte Versionsnummer im CHANGELOG')
 for (const row of changelog.split('\n')) {
   if (!/^## \d+\.\d+\.\d+/.test(row)) continue
-  if (/^## \d+\.\d+\.\d+[a-z]?\s+[-–]\s+/.test(row)) {
+  if (/^## \d+\.\d+\.\d+[a-z]{0,2}\s+[-–]\s+/.test(row)) {
     changelogFaults.push(`Versionskopf mit Bindestrich: "${row}" — der Parser (und der Leser) erwartet " — "`)
     continue
   }
@@ -141,7 +144,7 @@ for (const entry of emptyVersions) {
   if (!entry.body) changelogFaults.push(`Version ${entry.version} hat keinen Inhalt`)
 }
 const rank = (version) => {
-  const [, major, minor, patch, suffix] = /^(\d+)\.(\d+)\.(\d+)([a-z]?)$/.exec(version)
+  const [, major, minor, patch, suffix] = /^(\d+)\.(\d+)\.(\d+)([a-z]{0,2})$/.exec(version)
   return [Number(major), Number(minor), Number(patch), suffix]
 }
 const sorted = [...versions].sort((a, b) => {

@@ -26,6 +26,48 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.13zb — 2026-12-11 — Die Stufe wartet auf ein Ergebnis
+
+**Zweig `fix/dispatch-stage-waits`**, abgezweigt von `main` @ `9bfcdf6` (#133,
+`0.0.13z`). Kein Kit, kein Rebase, keine neue Abhaengigkeit.
+
+- **Der Manager-Contract scheiterte an Bootstrap-Zeilen.**
+  `orchestrator/turn/exchange.mjs:154` reichte `agentStatuses()` an
+  `validateContract` weiter. Der Daemon schreibt beim Start je eine idle-Zeile
+  fuer die fuenf Legacy- und vier Git-QA-Agenten
+  (`agent-repo.mjs:71,126,187`). `domain/contract.mjs:177-179` zaehlte sie als
+  "andere Board-Status" und verlangte einen Eintrag in `board.checked`; der
+  Contract der Stufe 1 nennt keinen. Der erste Contract galt als ungueltig,
+  der Retry lief ohne Modellantwort, der Job endete
+  `complete_with_errors`/95. Jetzt liest `exchange.mjs:228`
+  (`boardStatusesOf`) nur Status, deren Job zur selben Mission gehoert; ohne
+  Mission bleibt die bisherige Sicht.
+- **Eine leere Runde ist kein Ergebnis.** Nach dem Fix parkt die Stufe
+  (`job.waiting`, Runde 1). Das Kind endet ohne Contract (95), weil das Skript
+  nach dem Dispatch-Turn leer ist — dieselbe Ursache, kein zweiter Fehler.
+  `job.end` weckte den Parent danach mit einem Handoff ohne Ergebnis; der
+  Parent lief in denselben 95. `orchestrator/manager/wake.mjs:27` stellt diesen
+  Weckruf jetzt zurueck, solange alle terminalen Kinder ohne Contract enden
+  (`manager.wake_deferred`); `orchestrator/heartbeat-steps.mjs:84` holt ihn
+  beim naechsten Takt nach, statt ihn zu verlieren. Der Wartezustand aus
+  `0.0.13y` ist damit belegbar.
+- **Doku nachgezogen.** `docs/ARCHITEKTUR.md` nennt exchange 245, wake 133 und
+  heartbeat-steps 179 Zeilen; der Anker `exchangeTurn` steht auf Zeile 20.
+  `todo.md` fuehrt `main` @ `9bfcdf6` und Version `0.0.13zb`; der P0-Punkt
+  `dispatch.stage_waits` ist geschlossen.
+- **Der Versions-Parser folgt der eigenen Regel.** `docs-kanon.mjs` kannte
+  nur einen einstelligen Suffix (`[a-z]?`); die CHANGELOG-Regel nennt
+  ausdruecklich `x.y.zzb` als naechste Kollision nach `0.0.13z`. Das Muster
+  liest jetzt ein bis zwei Buchstaben, `baseVersion` bleibt `0.0.13`.
+- **Unberuehrt.** `CVAR_MIN_SAMPLES = 37`, Gewichtung (`cast.mjs`,
+  `weighting.mjs`), Gamma-Kopplung (`skill-quality.mjs`), Manhwa-Kit.
+
+**Belege.** `node factory/test/gaps-orchestrator.mjs`: 14/14 PASS, Exit 0,
+5 Laeufe in Folge. `npm test`: GATE pass, 929 von 929 PASS, 0 FAIL, `skip=0`,
+`run=complete`, Exit 0. `npm run test:deep`: 2468 PASS, 0 FAIL, `not_run` 26,
+`run=incomplete`, `GATE fail: releaseApi, responsive, poolUi` (kein
+Chromium-Binary); `gapsOrchestrator` 14/14 PASS, Exit 0.
+
 ## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
 
 **Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,

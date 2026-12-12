@@ -18,6 +18,7 @@ export async function wakeParent(parentId, source = 'child_end') {
   const active = parent?.state === 'waiting' ? activeChildren(parentId) : []
   const step = decideStep({ kind: 'wake', parentState: parent?.state || null, activeChildren: active.length })
   if (step.action !== 'resume') return false
+  if (await deferEmptyHandoff(parent, source)) return false
   // Ein blockierender Review ist kein Ergebnis, das man nur noch einmal liest.
   // Bevor der Manager aufwacht, geht genau eine Reparatur zurueck in die Queue.
   // Der Parent bleibt `waiting`; sein naechster Resume sieht das Ergebnis der
@@ -64,6 +65,39 @@ export async function wakeParent(parentId, source = 'child_end') {
   })
   setImmediate(managerHooks().pump)
   return true
+}
+
+// Ein Kind, das ohne Contract endet, hat keinen Handoff: kein Ergebnis,
+// keine Abnahme, nur einen Fehlversuch. Der schnelle Weckruf wuerde dem
+// Manager eine leere Runde geben; sein naechster Turn laeuft ohne Resultat
+// in denselben Contract-Fehler (Exit 95), waehrend der Auftrag unerledigt
+// bleibt. Der Wartezustand bleibt deshalb stehen; der Heartbeat ist das
+// Sicherheitsnetz und weckt ihn mit dem Fehlstand (heartbeat-steps.sweepWaits).
+async function deferEmptyHandoff(parent, source) {
+  if (!['event.job.end', 'event.manager.wait'].includes(source)) return false
+  const undelivered = onlyUndelivered(parent.id)
+  if (!undelivered.length) return false
+  await trace('manager.wake_deferred', {
+    jobId: parent.id,
+    role: parent.role,
+    quelle: source,
+    ohneContract: undelivered.map((child) => `${child.role}:${child.id}`),
+  })
+  return true
+}
+
+// Eine leere Runde ist eine Runde ohne Ergebnis: nur wenn ALLE terminalen
+// Kinder ohne Contract endeten, hat der Manager nichts zu lesen. Ein Kind mit
+// Contract (auch `blocked`) oder eine bereits laufende Reparatur ist ein
+// Handoff und muss den Weckruf nicht verzogern.
+function onlyUndelivered(parentId) {
+  const terminal = directChildren(parentId).filter((child) =>
+    !['queued', 'running', 'waiting'].includes(String(child.state || '')))
+  if (!terminal.length) return []
+  const undelivered = terminal.filter((child) =>
+    ['failed', 'blocked', 'complete_with_errors'].includes(String(child.state || '')) &&
+    !child.contract && !child.replaces_job_id)
+  return undelivered.length === terminal.length ? undelivered : []
 }
 
 export function maxDelegationRounds() {
