@@ -186,6 +186,18 @@ Anker wurden neu gemessen. Ein Messfehler flog auf: das Suchmuster fuer den
 Forum-Schreiber fand `INSERT OR IGNORE` nicht. Querschnitt: 141 Module,
 19 Gate-Suiten, `nativeSum` 2079. Browser und Docker blieben UNVERIFIED.
 
+Nachtrag 12.12.2026: Die damalige Begruendung „Docker klickt ins Leere“ ist
+falsch. `factory/test/docker-user-e2e.mjs` klickt `#jobform` (`:170`),
+`#chats` (`:171`), `#drawer.open` (`:220`), `#drawer-body` (`:221`) und
+`#filters` (`:226`); alle fuenf existieren im React-Shell
+(`DockComposer.jsx:237`, `SessionsPanel.jsx:37`, `DrawerHost.jsx:815` und
+`:826`, `TracePanel.jsx:83`). Der Status ist **nie gruen belegt**, nicht
+„klickt ins Leere“. Ohne antwortenden Docker-Daemon (`docker version`:
+`failed to connect to the docker API at npipe:...dockerDesktopLinuxEngine`)
+bleibt der Nachweis `UNVERIFIED` und wird nicht als bestanden gefuehrt;
+belegt ist nur, dass die Selektoren existieren, das Dockerfile die UI nicht
+baut und der Lauf `factory/ui-dist` aus dem Baum braucht.
+
 ## docs/audits/skills/01-echtheit-und-wirkung.md
 
 Datum 07./08.12.2026, HEAD `c2602d2`. Frage: wirkt der Skill-Layer oder sieht er

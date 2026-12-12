@@ -56,7 +56,7 @@
   max-height: 100%;
   overflow: hidden;
   border-radius: 12px;
-  box-shadow: 0 30px 70px -36px #000, inset 0 0 90px rgba(255, 178, 108, 0.05), 0 0 0 1px rgba(255, 232, 198, 0.05);
+  box-shadow: 0 30px 70px -36px #000, inset 0 0 90px rgba(255, 178, 108, 0.05), 0 0 0 1px color-mix(in srgb, var(--ink-warm) 5%, transparent);
   /* Die Figuren skalieren mit dem Schnitt, nicht mit dem Panel: sonst sind
      sie auf 500 px Buehnenbreite groesser als der Raum und ueberdecken sich. */
   container-type: inline-size;
@@ -99,7 +99,7 @@
 .pn-room-wipe {
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 0 22%, rgba(246, 240, 231, 0.10) 32%, rgba(246, 240, 231, 0.30) 46%, transparent 62%);
+  background: linear-gradient(105deg, transparent 0 22%, color-mix(in srgb, var(--ink-warm) 10%, transparent) 32%, color-mix(in srgb, var(--ink-warm) 30%, transparent) 46%, transparent 62%);
   transform: translateX(-120%);
   animation: pn-wipe 1150ms cubic-bezier(0.22, 0.7, 0.3, 1) forwards;
   pointer-events: none;
@@ -242,7 +242,7 @@
 .pn-state-dot.is-waiting { background: var(--warn); }
 .pn-state-dot.is-failed { background: var(--bad); }
 .pn-state-dot.is-healthy { background: var(--mint); }
-@keyframes pn-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(220, 255, 74, 0.45); } 50% { box-shadow: 0 0 0 6px rgba(220, 255, 74, 0); } }
+@keyframes pn-pulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--signal) 45%, transparent); } 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--signal) 0%, transparent); } }
 
 .pn-plate {
   display: flex;
@@ -252,15 +252,15 @@
   min-width: 0;
   max-width: 160px;
   white-space: nowrap;
-  background: rgba(18, 11, 7, 0.86);
+  background: var(--stage-surface);
   border: 1px solid var(--hair);
   border-radius: 9px;
   box-shadow: 0 8px 18px rgba(0, 0, 0, 0.4);
   backdrop-filter: blur(6px);
 }
-.pn-plate b { font-family: var(--sans); font-size: var(--fs-data); font-weight: var(--fw-3); color: var(--paper); line-height: 1.2; }
-.pn-plate i { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--dim); max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pn-word { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--dim); }
+.pn-plate b { font-family: var(--sans); font-size: var(--fs-data); font-weight: var(--fw-3); color: var(--stage-ink); line-height: 1.2; }
+.pn-plate i { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); letter-spacing: 0.06em; color: var(--stage-ink-dim); max-width: 74px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-word { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); letter-spacing: 0.08em; text-transform: uppercase; color: var(--stage-ink-dim); }
 .pn-word.is-running { color: var(--signal); }
 .pn-word.is-verifying { color: var(--sky); }
 .pn-word.is-waiting { color: var(--warn); }
@@ -278,7 +278,7 @@
   gap: 1px;
   padding: 7px 11px;
   text-align: center;
-  background: rgba(16, 10, 6, 0.82);
+  background: var(--stage-surface);
   border: 1px solid var(--hair);
   border-radius: 10px;
   max-width: 30%;
@@ -299,8 +299,8 @@
 .pn-service.is-y-top, .pn-service.is-y-bottom { transform: translateX(-50%); }
 .pn-service.is-x-left.is-y-top, .pn-service.is-x-left.is-y-bottom,
 .pn-service.is-x-right.is-y-top, .pn-service.is-x-right.is-y-bottom { transform: none; }
-.pn-service b { font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.1em; text-transform: uppercase; color: var(--paper); }
-.pn-service i { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); color: var(--dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pn-service b { font-family: var(--mono); font-size: var(--fs-label); letter-spacing: 0.1em; text-transform: uppercase; color: var(--stage-ink); }
+.pn-service i { font-family: var(--mono); font-style: normal; font-size: var(--fs-label); color: var(--stage-ink-dim); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pn-service-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); margin: 0 auto 2px; }
 .pn-service.is-provider .pn-service-dot { background: var(--sky); }
 

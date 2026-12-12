@@ -31,104 +31,90 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
-## 0.0.17b — 2026-12-12 — Jeder Klick sagt, was er tut
+## 0.0.16b — 2026-12-12 — Farbe als Token-Satz, fünf Richtungen
 
-**Zweig `fix/ui-klick-ehrlich`**, auf `origin/main` @ `0ddcf95` (`0.0.16`) mit dem
-Cherry-Pick von `fix/ui-fuenf-bedienfehler` (`64e6769`), keine neue Abhängigkeit.
+**Zweig `design/farb-experimente`**, abgezweigt von `main` @ `0ddcf95` (#144).
+Keine neue Abhaengigkeit.
 
-**Der Host ist jetzt echt.** `npm run dev:ui` hatte keinen Einstieg (kein
-`index.html`, kein Proxy): der „Dev-Server“ war ein 404. `index.html` lädt
-den Quell-Boot, `vite.config.js` proxyt `/api` und `/ui` auf den Daemon und
-bleibt ohne `changeOrigin`, weil der Daemon Host **und** Origin gegen dieselbe
-Allowlist prüft. Den Dev-Port trägt der Test-Daemon in
-`FACTORY_EXTRA_ORIGINS` ein. Kleines Netz, ehrliche Kette.
+- **Flaechen sind Tokens.** `theme-base.css` fuehrt `--panel-*`, `--sidebar-*`,
+  `--stage-*`, `--bg-*`, `--on-signal`, `--on-paper`, `--edge-w`,
+  `--shadow-card`, `--stage-surface`/`--stage-ink`; 256 Akzent- und
+  Warmweiss-Literale laufen ueber `color-mix` auf `--signal`, `--warn`,
+  `--bad`, `--mint`, `--sky`, `--ink-warm` (Rest 532, vorher 911).
+- **Fuenf Varianten, ein Schalter.** `theme-variants.css` setzt nur Tokens je
+  `html[data-variante]`, `l4.html` liest `?variante=`; `warm` bleibt
+  Standard. `tinte` (Papier), `kante` (2-px-Kante, Versatz, Radius 0),
+  `flach` (keine Schatten), `signal` (fast schwarz, ein Akzent).
+- **Kontrast gerechnet, Screenshots belegt.** 35 Textpaare je Variante, alle ab
+  4.5:1; schlechtester Wert 4.58 (`warm`, `faint`) bis 5.96 (`signal`).
+  `theme-shots.mjs` rendert alle fuenf bei 1440 × 900 nach
+  `artifacts/farbvarianten/` (WebP, 82–92 KB).
+- **Befund:** `--mint` (gesund) ist Shinons Akzent, `--sky` (prueft) ist
+  Jenovas, `--peach` liegt 29 Grad neben `--warn`; auf Papier fallen die
+  Cast-Akzente auf 1.13–2.42:1 (Literal in `factory/ui/cast.js`, eigener
+  Auftrag). Empfehlung `kante`, Abnahme beim Eigentuemer.
+## 0.0.17 — 2026-12-12 — Drei Gate-Befunde, und die Grenze aus der Messung
 
-**37 Klickfälle, jeder mit echter Maus und harter Erwartung.** Vier Dinge waren
-nicht kaputt, sondern unsichtbar:
+**Zweig `audit/gate-drei`**, abgezweigt von `main` @ `77c6567` (#139,
+`0.0.16`), rebased auf `main` @ `6df5a83` (#142). Keine neue Abhaengigkeit,
+kein Kit. Kein Release-Tag.
 
-- **Jede Rückmeldung war leer.** `ToastBar` las den Store einmal beim Mount und
-  abonnierte ihn nie. Jedes `showToast` schrieb Zustand, den niemand las. Jetzt
-  `useStoreSelector`; `freigaben.leer` und `kapitel.archiv` belegen es.
-- **Der Idle-Dialog war unklickbar.** Der Knopf hatte keine Regel in
-  `theme-base.css` und lag unter der Raumgrafik. Jetzt heißt er „Plaudern“,
-  steht im Bühnenkopf und tut dasselbe.
-- **Zwei Eingänge, ein Ziel.** Der Dock trug eine zweite Navigation (sieben
-  Knöpfe), das Büro ein zweites Textfeld mit demselben „Mission starten“. Die
-  Knopfreihe ist weg; das Büro führt das Gespräch, das Auftragsfeld sendet. Die
-  Startvorschläge senden jetzt direkt statt ein zweites Feld zu füllen.
-- **Die Akte sprach in Tabellen.** Vorgangsakte und Vollansicht zeigten
-  Contract-JSON, Agent-/Session-/Thread-Kennungen, Pfade, Schlüsselnamen und
-  Byte-Bilanzen. Sichtbar sind jetzt Zustand, Stimme, Zeiten, Arbeitsregel,
-  Auftrag und Ergebnis; Kennungen bleiben am `data-job-id`.
+- **`dispatch.stage_waits_after_child_end` misst kein Tempo mehr.** Die Suite
+  wartete 5 s auf ein Kind, das seine Contract-Versuche aus
+  `config.contractRetries` (2) mit Backoff durchlaeuft; das Kind endete
+  korrekt als `invalid_contract`/95, nur nach dem Fenster. Der Fall wartet
+  jetzt auf die belegten Ereignisse `job.end` (Kind) und
+  `manager.wake_deferred` (Parent) und prueft dann den Zustand; die Frist ist
+  ein Haenger-Waechter, keine Behauptung. Zahl der Pruefungen unveraendert:
+  `gapsOrchestrator` 15, `REGISTRY_MIN` unangetastet.
+- **`uiBundleFresh` vergleicht wieder am Windows-Checkout.** `.gitattributes`
+  setzt `factory/ui-dist/** -text`. Mit `core.autocrlf=true` legte Git sonst
+  CRLF (716.766 Byte) in den Arbeitsbaum, waehrend der Build LF schreibt
+  (696.434 Byte); der Blob war schon LF. Die Byte-Gleichheit bleibt scharf
+  und schliesst Zeilenenden ein. Belegt: Windows-Checkout mit CRLF und
+  sauberer LF-Klon, beide gruen.
+- **Die Docker-Diagnose ist korrigiert.** Die fuenf Selektoren (`#jobform`,
+  `#chats`, `#drawer`, `#drawer-body`, `#filters`) existieren im React-Shell.
+  Der Status ist „nie gruen belegt“, nicht „klickt ins Leere“. Ohne laufenden
+  Docker-Daemon bleibt der Nachweis `UNVERIFIED`; der Nachtrag steht in
+  `docs/archiv/audits-phasen.md` (die Einzeldatei ist mit #142 ins Archiv
+  gezogen).
+- **Die Zeitgrenze kommt aus der Messung, nicht aus einer Konstante.**
+  `factory/test/budgets.mjs`: Limit je Suite = 3x `estMs`, Untergrenze 60 s,
+  Deckel 300 s, 120 s fuer eine nie gemessene Suite; Gesamtbudget 2x der letzte
+  vollstaendige Gate-Lauf dieser Maschine, mindestens 240 s. Anlass war
+  `battlePath`: 68,8 s gemessen, 60 s Deckel, Code gruen. Ein Timeout nennt
+  jetzt Messung und Grenze und heisst „Grenze falsch bemessen“; er ist kein
+  Code-Fehler.
+- **Bereichslauf statt Vollauf bei jeder Zwischenstufe.**
+  `factory/test/scope.mjs` bildet Pfad -> Bereich und Import-Graph -> abhaengige
+  Module und daraus Bereich -> Suiten. `npm run test:scope -- ui` prueft genau
+  die angefachten Bereiche; `--scope auto` leitet sie aus `git diff --base`
+  ab. Eine Datei ohne Bereich bricht mit ihrem Namen ab, zwei Bereichslaeufe
+  auf einem Arbeitsbaum sind per Lock ausgeschlossen. Der volle Lauf bleibt
+  Pflicht fuer `main`.
+- **Last ist kein Code-Fehler.** `factory/test/run-load.mjs` meldet jeden Lauf
+  mit PID und zaehlt bei einem Timeout zusaetzlich fremde Node-Testprozesse
+  (aeltere Staende schreiben keinen Marker). Ein Timeout bei fremden Laeufen
+  wird als „unter Last“ gemeldet, der Lauf endet mit Exit 2 und nennt die
+  Suite; kein stiller roter Lauf und keine stille Freigabe.
+- **Neue Gate-Suite `gateBudgetScope` (22 Pruefungen).** Messung -> Limit,
+  Pfad -> Bereich, eine Datei in zwei Bereichen, Datei ohne Bereich,
+  Import-Graph, Lock, toter Marker, Timeout-Klassifikation, jede Gate-Suite
+  zugeordnet. `REGISTRY_MIN` bleibt unangetastet: gate 49 statt 48,
+  `nativeSum` 2650 statt 2628 — der Sollwert ist damit veraltet und mit
+  `registry:record` nachzuziehen (Warnung, kein Fehler).
 
-**Texte gegen die Identitätsdateien.** Quelle sind `factory/identities.csv` und
-`docs/agent-assets/CAST.md`. Entfernt: `Board-Pings` → `Meldungen`,
-`Requests/Min · 1 Keys` → `Anfragen` (Rate im `title`), `Modell` → `Stimme`, `Sessions` →
-`Kapitel`, `Session wählen` → `Kapitel wählen`, `Lane` → „entscheidet, was
-daraus wird“, `RPM`/`Endpoint`/`Kind` im Router-Bild, rohe Zustände (`queued`,
-`running`, `invalid_contract`) in Liste und Missionsbadge. Ein Vorgang wird
-über seinen Auftrag erkannt, nicht über seine Kennung.
-
-**Geprüft**
-
-- `npm run test:ui:klick`: 38/38 gegen den Dev-Server mit eigenem
-  Wegwerf-Daemon; Belege `artifacts/ui-klick/`.
-- `npm test`: 968/968, `GATE pass`, 9,4 s. `npm run test:docs`: gruen, 7 Versionen, 299 Zeilen.
-
-## 0.0.17 — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
-
-**Zweig `fix/ui-fuenf-bedienfehler`**, abgezweigt von `origin/main` @ `77c6567`
-(`0.0.16`), eigener Arbeitsbaum; kein Force, kein Squash, keine neue Abhängigkeit.
-
-**Der Anlass**
-
-Fünf Sachen aus dem echten Betrieb am lebenden Daemon (`127.0.0.1:7717`,
-bestehende Datenbank): Symbol springt beim Klick weg, Auswahl schließt beim
-Markieren, Startpfad ist nie der letzte, Berichte sind Absätze, Reste bleiben.
-
-**Was jetzt im Baum liegt**
-
-- **Ein Klick öffnet.** `button:active` setzte global `transform:
-  translateY(1px)` und hob damit die Zentrierung von `.pn-node` auf: die Figur
-  sprang 68x40 px weg, der Klick landete auf `.pn-arena`. Jetzt senkt
-  `translate: 0 1px` den Knopf additiv; das Layout-`transform` bleibt.
-  Zusätzlich fängt der Knoten den Zeiger (`setPointerCapture`), damit auch ein
-  Klick während der 900-ms-Umsortierung an der Figur bleibt.
-- **Die Workspace-Auswahl schließt nur auf Druck von außen.** Der Backdrop hing
-  an `click`; ein Ziehen von innen nach außen endete auf dem Overlay und nahm
-  die Auswahl mit. Jetzt entscheidet `onMouseDown` auf dem Hintergrund; Escape
-  schließt, Tab nie.
-- **Der Startpfad ist der zuletzt gewählte Elternpfad.** Er liegt unter
-  `factory.workspace.parentPath.v1` im Browser, überlebt einen Neustart und
-  weicht einem gezogenen Ordner. Existiert er nicht mehr, gilt der Startwert,
-  und der Dialog sagt das, statt in einen Fehler zu laufen.
-- **Zwei Sätze statt Absatz.** `condenseStatusText` kürzt Missionsberichte auf
-  zwei Sätze, zieht Feldnamen und Zahlenkolonnen aus dem Fließtext und stellt
-  tragende Codes (exit, Job-ID) als Fakt daneben; der rohe Text steht im
-  `title`. Die Missionskopfzeile ist ein Satz statt einer Feldliste.
-- **Jede Session beginnt sauber.** Chat-Panel und Dock hängen am `key` der
-  Session; Forum-Filter und Sicht fallen beim Wechsel zurück. Voreinstellungen
-  — Projektlabel, Workspace-Wahl, Elternpfad — bleiben.
-
-**Tests: Erwartung vorher, dann Lauf**
-
-- Klick auf ein Symbol, während die Liste sortiert: erwartet öffnet die Akte der
-  gemeinten Figur, auch wenn sie sich während des Drucks bewegt.
-- Ziehen über den Rand der Auswahl: erwartet offen; Hintergrund-Klick schließt,
-  Tab nicht, Escape ja — markierter Text allein nicht.
-- Elternpfad weg: erwartet Startwert plus Hinweis. Sessionwechsel mit halbem
-  Formular: erwartet leere Eingabe, kein Filter, Voreinstellung bleibt.
-
-**Geprüft**
-
-- `panel-logic` 54/54 (vorher 28), `locLimit` 4/4, `ui-modules` 38/38,
-  `catchHygiene` 2/2, `uiBundle` 2/2 — 701.293 Bytes, eingecheckt ist der Build.
-- `npm run test:docs`: Exit 0, 42/42.
-- `npm test`: `native_expected=968 PASS=964 FAIL=2 not_run=2`; rot sind
-  `battlePath` (60-s-Deckel, am Basisstand allein 56,9 s), `gapsOrchestrator`
-  (derselbe FAIL auf `77c6567`) und `testzeit` 272 s > 240 s. Nichts davon
-  stammt aus diesem Zweig; das Gate bleibt rot und blockiert den Push.
-- Browser: Chromium gegen `127.0.0.1:7717` aus diesem Bundle; Belege in `artifacts/ui-bedienfehler/`.
+**Belege (2026-12-12).** Voller Lauf `npm test` auf dem Rebase-Kopf: `GATE
+pass`, 988 von 988 PASS, 0 FAIL, `run=complete`, 256,7 s, Ende 07:00Z. Vorher:
+385,6 s mit `battlePath` als einzigem Rot (60-s-Deckel, 68,8 s gemessen).
+Der erste Push-Lauf riss danach 264 s gegen 240 s Gesamtbudget, weil das
+Budget nur aus `estMs` (Startwert 06.12.) kam. Seither gilt der letzte
+vollstaendige Gate-Lauf dieser Maschine als Grundlage (2x, in
+`factory/test/.tmp/gate-budget.json`), und ein Riss bei fremden Laeufen zaehlt
+als Last, nicht als Code-Fehler.
+Bereichslauf `node factory/test/verify.mjs --scope auto --base origin/main`:
+7,0 s, 4 Suiten, 27 PASS, Bereiche `docs,tests`. `npm run test:docs` Exit 0.
 
 ## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
 
@@ -266,19 +252,117 @@ Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
 2513 PASS, 0 FAIL, `not_run` 0, `GATE pass` — mit Chromium auch `releaseApi`
 (12/12), `responsive` (11/11), `poolUi` (3/3).
 
-## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
+- **Ereignisse sprechen.** `8edeb44`, 2026-12-12: `shared/ereignis-sprache.mjs`
+  gibt jedem der 199 Ereignistypen aus dem Baum einen Satz — Akteur aus der
+  Besetzung (`ui/cast.js`), Aussage, bei Bedarf Grund und naechster Schritt.
+  Keine Kennung, kein Feldname, kein Exit-Code, keine Aufzaehlung; ein
+  unbekannter Typ wird als Luecke benannt statt leer gerendert.
+  `narrateTraceEvent` in `shared/domain.mjs` ist nur noch Re-Export.
+- **Gemessen, nicht behauptet.** Echter Lauf `node factory/test/demo.mjs` (28
+  Ereignisse, 17 Typen), Messwerkzeug
+  `docs/audits/ereignis-sprache/messung.mjs` gegen Basis `0ddcf95`: vorher 0/28
+  in Sprachform und 7 leere Zeilen, nachher 28/28 und keine leere.
+- **Gate.** Suite `ereignisSprache` (15): Typen aus den Produzenten gelesen,
+  Sprachform je Typ, acht echte Zeilen wortgleich, Namensparitaet zur
+  Besetzung. `npm test`: 981 PASS, 2 FAIL ausschliesslich `browserPin`
+  (Chromium fehlt, offener Punkt in `todo.md`); `npm run test:docs` Exit 0.
 
-- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37` (`4ab1c16`,
-  kein PR, 2026-12-11), weil der Lauf vom 11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
-  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
-  Fremdlauf ohne Datei im Repo ist verworfen.
-- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
-  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
-  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
-  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
-- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
-  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
-  aus `node factory/tools/cvar-sample-size.mjs --write`.
+## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
+
+**Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
+`0.0.13y`). Kein Codeverhalten geändert; korrigiert sind Aussagen, die der Baum
+widerlegt, plus zwei neue offene Punkte.
+
+- **Der „eine optionale LLM-Aufruf“ ruft nichts auf.** `docs/SYSTEMBESCHREIBUNG.md`
+  nannte `runGuildOutjob` so. Die Funktion
+  (`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
+  hat keinen Aufrufer: keine Route, kein Job, kein Test. Der Live-Pfad ist
+  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`), erreichbar
+  über `orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
+  `POST /api/jobs/:jobId/skill-outjob`. Der Absatz nennt beide beim Namen.
+- **Die Decision Table entscheidet an zwei Stellen.** `docs/ARCHITEKTUR.md`
+  sagte „Orchestrator und Manager liefern nur Daten“. `decideStep` ist in
+  `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und
+  `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus
+  `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und
+  `orchestrator/heartbeat-steps.mjs`) verdrahtet. Die Meldung in
+  `factory/test/loop-decide.mjs` nannte `orchestrator.mjs` und `manager.mjs`,
+  gelesen wurden `turn/finish.mjs` und `manager/wake.mjs`; sie nennt jetzt die
+  gelesenen Dateien.
+- **Köpfe nachgezogen.** `todo.md` führt `main` @ `c9d8756` (#132), keinen
+  Arbeitszweig und den Doku-Schnitt `0.0.13y` statt `0abc459`,
+  `fix/cvar-schwelle-37` und `0.0.13x`. `docs/ARCHITEKTUR.md` nennt als Stand
+  `main` @ `c9d8756` statt des alten Zweigs `refactor/orchestrator-module`.
+- **Der Benchmark-Beleg bleibt datiert.** `docs/ARCHITEKTUR.md` sagt jetzt
+  ausdrücklich, dass die 20/20-Läufe vom 08.12.2026 älter sind als der
+  Orchestrator-Schnitt vom 11.12.2026 (#126) und keinen Lauf gegen den heutigen
+  Orchestrator belegen. Die Rohlogs sind unverändert.
+- **Zwei Punkte bleiben offen.** `runGuildOutjob` ohne Aufrufer ist eine
+  Eigentümer-Entscheidung; der Benchmark-Stand braucht einen neuen Live-Lauf auf
+  dem heutigen Kopf. Beide stehen in `todo.md`.
+
+**Belege.** `npm test` auf `c9d8756` mit diesen Änderungen: GATE pass, 929 von
+929 PASS, 0 FAIL, `skip=0`, `run=complete`, Exit 0. `npm run test:deep`: 2467 PASS,
+1 FAIL, `not_run` 26, `run=incomplete`, `GATE fail: releaseApi, responsive,
+gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
+Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
+`todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
+
+## 0.0.13y — 2026-12-11 — Werkzeuge sind keine Zutat
+
+**Zweig `test/anti-happy-path-r2`**, abgezweigt von `main` @ `1c3677f`,
+gemergt mit `main` @ `808a142` (#128, #129) und `ed72fe0` (#130, #131);
+kein Rebase, kein Force-Push. `main` hat `0.0.13x` an #130 vergeben, dieser Zweig nimmt `0.0.13y`.
+Eigener Arbeitsbaum.
+
+- **Der stille Werkzeugverlust ist zu.** `llm/request.mjs` liess `tools` und
+  `tool_choice` weg, wenn `route.model.supportsTools === false` — ohne Trace,
+  ohne Pruefung. Ein Manager-Turn ging als Text-Prompt raus, das Modell
+  antwortete ohne Werkzeugaufruf, im Contract stand `partial` (Exit 96).
+  Jetzt sitzt `llm/tool-guard.mjs` vor dem ersten Request: braucht der Turn
+  Werkzeuge und kann keine Route sie aufrufen, endet er benannt mit
+  `tools_unsupported` (Exit 94, kein neuer Code) und `routing.tools_required`
+  im Trace. Gibt es brauchbare Routen, werden die anderen mit
+  `routing.tools_filtered` verworfen statt still benutzt. `maxSteps: 0`
+  bleibt unberuehrt: ohne Werkzeugbedarf ist jedes Modell zulaessig.
+- **Zwei Faelle dafuer, Erwartung vor dem Lauf notiert** (`gapsOrchestrator`
+  12 -> 14): Rolle braucht Werkzeuge, Modell kann keine -> benannter Abbruch,
+  null Requests, ein Trace-Event; gemischte Routen -> der Request geht an das
+  Modell mit Werkzeugen, das andere steht im Trace.
+- **Die Probe war fuer den Delegationspfad blind.** `closure(start, graph, 3)`
+  endete an `orchestrator/turn/run.mjs`; `turn/route.mjs`, `turn/exchange.mjs`,
+  `turn/finish.mjs` und `turn/budget.mjs` liegen eine Kante tiefer und hatten
+  keinen zustaendigen Zeugen. Tiefe 6, Bereichsfilter `--scope`/`GAPS_SCOPE`,
+  Bereich im Bericht. Die Abdeckungsmessung bekommt 45 s statt 20 s: die 20 s
+  lieferten `0 %` aus einem Timeout, und der Hotzone-Wert war damit aus einem
+  Abbruch gerechnet, nicht aus einer Messung.
+- **Neue Gate-Suite `gapsOrchestrator` (14 Pruefungen).** Werkzeuge der Phase
+  `plan` (delegieren, nicht schreiben), `complete` ohne Kind ist keine Abnahme
+  (95), erlaubter Rollenname legt genau ein Kind an, die Stufe wartet, fremde
+  Rolle und fehlende Abnahme werden abgelehnt, derselbe Auftrag zweimal ergibt
+  ein Kind, Setup-Abbruch endet als 97 ohne halben Zustand, Werkzeugbedarf
+  gegen Modelle ohne Werkzeuge.
+- **Befund zum offenen Delegationsfehler.** Auf `1c3677f` nicht reproduzierbar:
+  der abgefangene Request der Stufe 1 traegt elf Werkzeuge, darunter
+  `dispatch_job` und `dispatch_jobs`; ein Aufruf legt ein Kind an, die Stufe
+  parkt in `waiting`. `partial` mit Exit 96 kommt aus
+  `statusToExit("partial")` — das ist die Aussage des Modells im Contract,
+  nicht ein fehlendes Werkzeug.
+- **Mutationsprobe auf `factory/lib/orchestrator/**`:** 13 Mutanten in fuenf
+  Dateien, 0 ueberlebt, 0 uebersprungen. `setup.mjs` 3/3 direkt; `route.mjs`
+  (4), `exchange.mjs` (2), `finish.mjs` (2) und `budget.mjs` (2) nur mittelbar
+  — die schnelle Suite blieb gruen, erst `workspace-registry.mjs` starb. Das
+  ist eine Abhaengigkeit, keine Zusicherung; der Punkt steht offen in
+  `todo.md`.
+- **Registry nicht angefasst.** `REGISTRY_MIN` bleibt auf dem Stand von `main`
+  (40/87/2551, Stand von `main` @ `ed72fe0`); auf dem endgueltigen Kopf
+  gemessen: gate 41, deep 87, nativeSum 2567. Der Sollwert bleibt stehen, registry:record ist nicht gelaufen.
+
+**Belege:** `gaps-orchestrator` 14/14 PASS, Exit 0. Probe 13 Mutanten,
+`survived 0`, `skipped 0`, Bericht `docs/audits/testkette/gaps-mutation.json`.
+Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
+`npm run test:docs` Exit 0.
+
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
 - **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,

@@ -29,11 +29,11 @@ main {
 /* Die Buehne bekommt im Fokus eine ruhige Kante statt eines Rahmens aus
    Bedienelementen; Signal bleibt dem Lebendigen vorbehalten. */
 #l4-root[data-focus="on"] .net {
-  border-color: rgba(220, 255, 74, 0.18);
-  box-shadow: 0 0 0 1px rgba(220, 255, 74, 0.08), 0 40px 90px -50px #000;
+  border-color: color-mix(in srgb, var(--signal) 18%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--signal) 8%, transparent), 0 40px 90px -50px #000;
 }
 #l4-root[data-focus="on"] .net .phead.stage-hud {
-  border-bottom-color: rgba(255, 232, 198, 0.08);
+  border-bottom-color: color-mix(in srgb, var(--ink-warm) 8%, transparent);
 }
 #l4-root[data-focus="on"] .legend,
 #l4-root[data-focus="on"] .net .hint {
@@ -55,8 +55,8 @@ main {
 
 .focus-toggle.on {
   color: var(--signal);
-  border-color: rgba(220, 255, 74, 0.55);
-  background: rgba(220, 255, 74, 0.08);
+  border-color: color-mix(in srgb, var(--signal) 55%, transparent);
+  background: color-mix(in srgb, var(--signal) 8%, transparent);
 }
 
 @media (prefers-reduced-motion: reduce) {

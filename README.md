@@ -40,8 +40,8 @@ eingefügten Zahlen — versioniert unter
 [docs/screenshots](docs/screenshots/README.md).
 
 ![Leitstand 0.0.15: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.15/01-leitstand.png)
-![Leitstand 0.0.17: Bühne mit Cast, offene Mission rechts, Dock unten](docs/screenshots/v0.0.17/01-leitstand.png)
-*Der Stand `0.0.17`: dieselbe Bühne, aber der Klick trifft. Die Aufnahme entsteht aus dem gebauten Bundle dieses Zweigs gegen den laufenden Daemon — die Datenbank ist die des Laufs, nicht geschmückt. Vorher/Nachher der fünf Bedienfehler liegen in [`artifacts/ui-bedienfehler/`](artifacts/ui-bedienfehler/).*
+![Leitstand 0.0.17: Bühne mit Cast, leere Warteschlange, Büro rechts](docs/screenshots/v0.0.17/01-leitstand.png)
+*Der Stand `0.0.17`: Bühne, Cast und Büro in einer Aufnahme. Die Warteschlange ist leer, weil in diesem Lauf kein Job lief — die Datenbank ist die des Laufs, nicht geschmückt. Der Schnitt dieser Version liegt im Gate: Wartepfad, Windows-Checkout und Docker-Status; die Oberfläche ist unverändert.*
 
 Der Stand `0.0.15` bleibt als Historie stehen:
 

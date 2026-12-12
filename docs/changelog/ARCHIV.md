@@ -10,8 +10,13 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-12: `0.0.13y` (Werkzeuge sind keine Zutat) ist hier, weil
-`0.0.17` (fuenf Bedienfehler) den Changelog ueber 300 Zeilen schob.
+Stand 2026-12-12: `0.0.13x` ist hier, weil der Ereignis-Satz-Eintrag (`0.0.16`) den Changelog ueber 300 Zeilen schob. `0.0.13v` ist hier, weil `0.0.15` (Browser-Pin, Live-E2E
+Stand 2026-12-12: `0.0.13y` ist hier, weil `0.0.13x` allein den
+Changelog noch ueber 300 Zeilen liess und der Cut 8 Zeilen brauchte.
+Stand 2026-12-12: `0.0.13x` ist hier, weil `0.0.16b` (Farbvarianten,
+Token-Satz `theme-variants.css`) den Changelog ueber 300 Zeilen schob.
+
+
 Stand 2026-12-12: `0.0.13v` ist hier, weil `0.0.15` (Browser-Pin, Live-E2E
 in der Registry, drei Catches mit Zeile) den Changelog ueber 300 Zeilen schob.
 Die aeltere `0.0.13t` im Changelog kann nicht wandern: ihre Nummer steht hier
@@ -63,49 +68,7 @@ Stand 2026-12-11: `0.0.13p` ist hier, weil `0.0.13w` den Changelog
 Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
 Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
-
-Stand 2026-12-12: `0.0.13z` ist hier, weil `0.0.17b` (jeder Klick sagt, was er tut) den Changelog ueber 300 Zeilen schob.
-
-## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
-
-**Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
-`0.0.13y`). Kein Codeverhalten geändert; korrigiert sind Aussagen, die der Baum
-widerlegt, plus zwei neue offene Punkte.
-
-- **Der „eine optionale LLM-Aufruf“ ruft nichts auf.** `docs/SYSTEMBESCHREIBUNG.md`
-  nannte `runGuildOutjob` so. Die Funktion
-  (`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
-  hat keinen Aufrufer: keine Route, kein Job, kein Test. Der Live-Pfad ist
-  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`), erreichbar
-  über `orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
-  `POST /api/jobs/:jobId/skill-outjob`. Der Absatz nennt beide beim Namen.
-- **Die Decision Table entscheidet an zwei Stellen.** `docs/ARCHITEKTUR.md`
-  sagte „Orchestrator und Manager liefern nur Daten“. `decideStep` ist in
-  `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und
-  `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus
-  `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und
-  `orchestrator/heartbeat-steps.mjs`) verdrahtet. Die Meldung in
-  `factory/test/loop-decide.mjs` nannte `orchestrator.mjs` und `manager.mjs`,
-  gelesen wurden `turn/finish.mjs` und `manager/wake.mjs`; sie nennt jetzt die
-  gelesenen Dateien.
-- **Köpfe nachgezogen.** `todo.md` führt `main` @ `c9d8756` (#132), keinen
-  Arbeitszweig und den Doku-Schnitt `0.0.13y` statt `0abc459`,
-  `fix/cvar-schwelle-37` und `0.0.13x`. `docs/ARCHITEKTUR.md` nennt als Stand
-  `main` @ `c9d8756` statt des alten Zweigs `refactor/orchestrator-module`.
-- **Der Benchmark-Beleg bleibt datiert.** `docs/ARCHITEKTUR.md` sagt jetzt
-  ausdrücklich, dass die 20/20-Läufe vom 08.12.2026 älter sind als der
-  Orchestrator-Schnitt vom 11.12.2026 (#126) und keinen Lauf gegen den heutigen
-  Orchestrator belegen. Die Rohlogs sind unverändert.
-- **Zwei Punkte bleiben offen.** `runGuildOutjob` ohne Aufrufer ist eine
-  Eigentümer-Entscheidung; der Benchmark-Stand braucht einen neuen Live-Lauf auf
-  dem heutigen Kopf. Beide stehen in `todo.md`.
-
-**Belege.** `npm test` auf `c9d8756` mit diesen Änderungen: GATE pass, 929 von
-929 PASS, 0 FAIL, `skip=0`, `run=complete`, Exit 0. `npm run test:deep`: 2467 PASS,
-1 FAIL, `not_run` 26, `run=incomplete`, `GATE fail: releaseApi, responsive,
-gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
-Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
-`todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
+Stand 2026-12-12: `0.0.13y` und `0.0.13x` sind hier, weil `0.0.17` den Changelog ueber 300 Zeilen schob.
 
 ## 0.0.13y — 2026-12-11 — Werkzeuge sind keine Zutat
 
@@ -161,6 +124,20 @@ Eigener Arbeitsbaum.
 `survived 0`, `skipped 0`, Bericht `docs/audits/testkette/gaps-mutation.json`.
 Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
 `npm run test:docs` Exit 0.
+
+## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
+
+- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37`, weil der Lauf vom
+  11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
+  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
+  Fremdlauf ohne Datei im Repo ist verworfen.
+- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
+  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
+  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
+  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
+- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
+  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
+  aus `node factory/tools/cvar-sample-size.mjs --write`.
 
 ## 0.0.13w — 2026-12-11 — Der Prompt haengt nicht mehr am Checkout
 
@@ -343,6 +320,75 @@ Repariert sind die Funde aus der Fremdprüfung der Relation-Schwelle.
 Prüfergebnis. Die vier Teile (`responsive`, `releaseLock`, `poolUi`,
 `releaseApi`) sind deshalb als offen geführt, nicht als grün.
 
+
+## 0.0.13y — 2026-12-11 — Werkzeuge sind keine Zutat
+
+**Zweig `test/anti-happy-path-r2`**, abgezweigt von `main` @ `1c3677f`,
+gemergt mit `main` @ `808a142` (#128, #129) und `ed72fe0` (#130, #131);
+kein Rebase, kein Force-Push. `main` hat `0.0.13x` an #130 vergeben, dieser Zweig nimmt `0.0.13y`.
+Eigener Arbeitsbaum.
+
+- **Der stille Werkzeugverlust ist zu.** `llm/request.mjs` liess `tools` und
+  `tool_choice` weg, wenn `route.model.supportsTools === false` — ohne Trace,
+  ohne Pruefung. Ein Manager-Turn ging als Text-Prompt raus, das Modell
+  antwortete ohne Werkzeugaufruf, im Contract stand `partial` (Exit 96).
+  Jetzt sitzt `llm/tool-guard.mjs` vor dem ersten Request: braucht der Turn
+  Werkzeuge und kann keine Route sie aufrufen, endet er benannt mit
+  `tools_unsupported` (Exit 94, kein neuer Code) und `routing.tools_required`
+  im Trace. Gibt es brauchbare Routen, werden die anderen mit
+  `routing.tools_filtered` verworfen statt still benutzt. `maxSteps: 0`
+  bleibt unberuehrt: ohne Werkzeugbedarf ist jedes Modell zulaessig.
+- **Zwei Faelle dafuer, Erwartung vor dem Lauf notiert** (`gapsOrchestrator`
+  12 -> 14): Rolle braucht Werkzeuge, Modell kann keine -> benannter Abbruch,
+  null Requests, ein Trace-Event; gemischte Routen -> der Request geht an das
+  Modell mit Werkzeugen, das andere steht im Trace.
+- **Die Probe war fuer den Delegationspfad blind.** `closure(start, graph, 3)`
+  endete an `orchestrator/turn/run.mjs`; `turn/route.mjs`, `turn/exchange.mjs`,
+  `turn/finish.mjs` und `turn/budget.mjs` liegen eine Kante tiefer und hatten
+  keinen zustaendigen Zeugen. Tiefe 6, Bereichsfilter `--scope`/`GAPS_SCOPE`,
+  Bereich im Bericht. Die Abdeckungsmessung bekommt 45 s statt 20 s: die 20 s
+  lieferten `0 %` aus einem Timeout, und der Hotzone-Wert war damit aus einem
+  Abbruch gerechnet, nicht aus einer Messung.
+- **Neue Gate-Suite `gapsOrchestrator` (14 Pruefungen).** Werkzeuge der Phase
+  `plan` (delegieren, nicht schreiben), `complete` ohne Kind ist keine Abnahme
+  (95), erlaubter Rollenname legt genau ein Kind an, die Stufe wartet, fremde
+  Rolle und fehlende Abnahme werden abgelehnt, derselbe Auftrag zweimal ergibt
+  ein Kind, Setup-Abbruch endet als 97 ohne halben Zustand, Werkzeugbedarf
+  gegen Modelle ohne Werkzeuge.
+- **Befund zum offenen Delegationsfehler.** Auf `1c3677f` nicht reproduzierbar:
+  der abgefangene Request der Stufe 1 traegt elf Werkzeuge, darunter
+  `dispatch_job` und `dispatch_jobs`; ein Aufruf legt ein Kind an, die Stufe
+  parkt in `waiting`. `partial` mit Exit 96 kommt aus
+  `statusToExit("partial")` — das ist die Aussage des Modells im Contract,
+  nicht ein fehlendes Werkzeug.
+- **Mutationsprobe auf `factory/lib/orchestrator/**`:** 13 Mutanten in fuenf
+  Dateien, 0 ueberlebt, 0 uebersprungen. `setup.mjs` 3/3 direkt; `route.mjs`
+  (4), `exchange.mjs` (2), `finish.mjs` (2) und `budget.mjs` (2) nur mittelbar
+  — die schnelle Suite blieb gruen, erst `workspace-registry.mjs` starb. Das
+  ist eine Abhaengigkeit, keine Zusicherung; der Punkt steht offen in
+  `todo.md`.
+- **Registry nicht angefasst.** `REGISTRY_MIN` bleibt auf dem Stand von `main`
+  (40/87/2551, Stand von `main` @ `ed72fe0`); auf dem endgueltigen Kopf
+  gemessen: gate 41, deep 87, nativeSum 2567. Der Sollwert bleibt stehen, registry:record ist nicht gelaufen.
+
+**Belege:** `gaps-orchestrator` 14/14 PASS, Exit 0. Probe 13 Mutanten,
+`survived 0`, `skipped 0`, Bericht `docs/audits/testkette/gaps-mutation.json`.
+Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
+`npm run test:docs` Exit 0.
+
+## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
+
+- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37` (`4ab1c16`,
+  kein PR, 2026-12-11), weil der Lauf vom 11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
+  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
+  Fremdlauf ohne Datei im Repo ist verworfen.
+- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
+  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
+  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
+  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
+- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
+  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
+  aus `node factory/tools/cvar-sample-size.mjs --write`.
 
 ## 0.0.13t — 2026-12-11 — Rechte sind jetzt eine Grenze, nicht eine Ermahnung (Stand 10.12.)
 
@@ -2037,3 +2083,17 @@ Top-Level-Job erreichbar — genau dafuer sind sie da — und als Kind-Job nicht
 - Keine Aenderung an Levelkurve, XP, Preisen oder Gewichtung.
 
 
+
+## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
+
+- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37` (`4ab1c16`,
+  kein PR, 2026-12-11), weil der Lauf vom 11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
+  ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
+  Fremdlauf ohne Datei im Repo ist verworfen.
+- **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
+  Pruefungen: `risk.cvar_threshold_36_vs_37` zeigt n=36 mit `null` und n=37 mit
+  Wert; `risk.stability_matches_audit` bucht dieselbe 40-Zeilen-Fixture wie das
+  Werkzeug und vergleicht `stableFrom` mit der Zahl aus der Audit-Datei.
+- **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
+  haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
+  aus `node factory/tools/cvar-sample-size.mjs --write`.
