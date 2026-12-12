@@ -69,7 +69,8 @@ niemand renumeriert. Branch `feat/fremde-repos-klon`, Basis `main` @ `84cbc8b`.
   10 MiB fuer `docs/` ohne `docs/archiv/`, geprueft von `kanon.archivgrenze`;
   27 MiB Bildbelege (`docs/audits/ui`, `docs/audits/status`,
   `docs/screenshots/v0.0.12`) liegen unveraendert in `docs/archiv/`. Der
-  PR-Body nennt Basis-Commit, Dateien und je Konflikt eine Zeile.
+  PR-Body nennt Basis-Commit, Dateien und je Konflikt eine Zeile. Commits:
+  `1b142b2` (Merge auf `ec14fbf`), `5b82ab8` (Norm, Archivgrenze, Mergeluecken).
 - **Nachzug auf `main` @ `ec14fbf`.** Merge statt Rebase, kein Force-Push: `main`
   hat `0.0.17b` inzwischen an #148 vergeben, dieser Zweig nimmt `0.0.17c`.
   Konflikt in `theme-base.css` (CRLF im Zweig gegen die Token-Zeilen von `main`):

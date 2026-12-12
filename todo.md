@@ -14,6 +14,10 @@ Quelle; geprüft mit `grep -c '^- \[ \]'`.
 
 ## 2026-12-12
 
+- [ ] `beauftragt` **`registry.stale` nach dem Nachzug** (2026-12-12). Der
+  Gate-Lauf auf `0.0.17c` meldet WARN, kein FAIL: gate 50 ueber Soll 49,
+  nativeSum 2666 ueber Soll 2643. Abnahme: `npm run registry:record` auf dem
+  gemergten Kopf, Werte im Messblock, WARN weg.
 - [ ] `Eigentümer` **Farbvariante abnehmen** (2026-12-12). Fünf Token-Sätze in
   `factory/ui/theme-variants.css`, Beleg in `artifacts/farbvarianten/`. Empfehlung
   `kante`; `warm` bleibt Standard, bis der Betreiber entscheidet. Abnahme:
