@@ -11,6 +11,20 @@ import { trace } from '../trace.mjs'
 import { matchIntent } from '../chat/intent.mjs'
 import { parsePreflight } from './preflight.mjs'
 import { decisiveRight } from './tool-rights.mjs'
+import { getSession } from '../session-repo.mjs'
+import { getWorkspace } from '../workspaces.mjs'
+
+// Ist der Workspace der Session ausdruecklich beschreibbar? Der Preflight
+// braucht die Antwort, bevor er ein Schreibziel ableitet: ein Greenfield-
+// Auftrag nennt keine Datei. Lesefehler und unbekannte Workspaces zaehlen als
+// nicht beschreibbar — fail-closed.
+export function workspaceWritableFor(sessionId) {
+  try {
+    const session = sessionId ? getSession(sessionId) : null
+    const workspace = session?.workspace ? getWorkspace(session.workspace) : null
+    return workspace ? workspace.readOnly === false : false
+  } catch { return false }
+}
 
 export const RIGHT_STATUSES = Object.freeze(['granted', 'pending', 'denied', 'revoked'])
 
