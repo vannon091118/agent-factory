@@ -40,6 +40,15 @@ export function fmtArchive(session = {}, { compact = false } = {}) {
 
 export const fmtNum = (n) => (n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n || 0))
 
+// Interne Kennungen bleiben intern. Eine Quelle, ein Prüfverdikt und ein
+// Freigabezustand werden hier einmal uebersetzt, damit keine Anzeige den
+// Rohwert aus der Datenbank zeigt. Unbekannte Werte bleiben lesbar statt leer.
+const SOURCE_WORDS = { data: 'gespeichert', process: 'Umgebung', secret: 'Geheimnis' }
+export const sourceLabel = (source) => SOURCE_WORDS[String(source || '')] || (source ? String(source) : '—')
+
+const VERDICT_WORDS = { valid: 'gültig', invalid: 'ungültig', unknown: 'unklar', error: 'nicht prüfbar' }
+export const verdictLabel = (verdict) => VERDICT_WORDS[String(verdict || '')] || 'unklar'
+
 export function elapsed(iso) {
   if (!iso) return ''
   const ms = Date.now() - new Date(iso).getTime()

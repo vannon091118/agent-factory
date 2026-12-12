@@ -798,7 +798,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ role, task: cleanTask, context, sessionId, workspace: state.selectedWorkspace || '', skillOutjob: true }),
     })
-    showToast('eingereiht · ' + created.id.slice(-10))
+    showToast('Auftrag eingereiht')
     await refreshAll()
     return created
   }
@@ -1203,7 +1203,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     setState({
       focusAgent: job.agentId || null,
       focusKey: job.key || null,
-      drawer: { open: true, kind: 'job', title: job.role + ' · ' + job.id.slice(-10), payload: job, returnToId },
+      drawer: { open: true, kind: 'job', title: nameFor(job.role) + ' · Akte', payload: job, returnToId }, // id-Rest nur im data-Attribut
     })
   }
 
@@ -1390,7 +1390,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       drawer: {
         open: true,
         kind: 'agent',
-        title: agent.role + ' · ' + agent.id.slice(-6),
+        title: nameFor(agent.role),
         payload: { agent, history, progData },
         returnToId,
       },
@@ -1477,7 +1477,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       idleDialog: res,
       idleDialogHistory: res.key ? [...(prev.idleDialogHistory || []), res.key].slice(-200) : (prev.idleDialogHistory || []),
     }))
-    if (res.outjobFlag) showToast('Idle-Dialog: Platzhalter — Outjob geplant')
+    if (res.outjobFlag) showToast('Pause-Gespräch geplant')
   }
 
   const openThreadDossier = async (id, returnToId = null) => {
@@ -1485,7 +1485,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     const thread = (board.threads || []).find((t) => t.id === id)
     if (!thread) { showToast('Thread unbekannt'); return }
     setState({
-      drawer: { open: true, kind: 'thread', title: 'Thread · ' + id.slice(-6), payload: thread, returnToId },
+      drawer: { open: true, kind: 'thread', title: 'Gespräch', payload: thread, returnToId },
     })
   }
 
@@ -1611,7 +1611,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       body: JSON.stringify({ mode }),
     })
     setState({ release: { ...state.release, config } })
-    showToast('Release-Modus: ' + config.mode)
+    showToast('Freigabe-Modus geändert')
   }
 
   const setReleaseTone = async (tone) => {
@@ -1664,7 +1664,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
         ? 'Push erledigt. Der PR-Button ist die letzte menschliche Freigabe.'
         : updated.state === 'complete'
           ? ''
-          : 'Release-Status: ' + updated.state
+          : 'Die Freigabe ist noch offen; der nächste Schritt steht im Fenster.'
       setState({
         release: {
           ...state.release,

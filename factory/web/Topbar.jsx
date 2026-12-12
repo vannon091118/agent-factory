@@ -65,7 +65,7 @@ export function Topbar({ store }) {
               : connection?.state === 'offline'
                 ? 'stille'
                 : liveAll.length
-                  ? liveAll.map((j) => `${j.role} · ${String(j.id || '—').slice(-6)}`).join(' · ')
+                  ? liveAll.map((j) => j.role).join(' · ')
                   : '—'}
           </span>
         </div>

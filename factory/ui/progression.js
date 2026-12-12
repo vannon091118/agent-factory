@@ -315,7 +315,7 @@ export function renderProgressionAkteMarkup(progResponse) {
         return '<div class="hist-row prog-row">' +
           '<b title="' + esc(h.sourceKey) + '">' + esc(h.reason) + '</b>' +
           '<span class="' + cls + '">' + esc(xpTag) + '</span>' +
-          '<span>' + esc(evRef) + (h.refId ? ' · ' + esc(String(h.refId).slice(-8)) : '') + '</span>' +
+          '<span title="' + esc(evRef + (h.refId ? ' · ' + h.refId : '')) + '">' + esc(h.eventId ? 'Ereignis' : 'Buchung') + '</span>' +
           '<span>' + fmtTime(h.createdAt) + '</span>' +
         '</div>'
       }).join('') + '</div>'

@@ -64,7 +64,7 @@ function JobDossier({ job, store }) {
 
   const rows = [
     ['Status', `${job.status || job.state}${job.exit === undefined ? '' : ` · exit ${job.exit}`}`],
-    ...(isOutjob ? [['Typ', `Skill-Schmiede Outjob${job.sourceJobId ? ` · Quelle ${String(job.sourceJobId).slice(-8)}` : ''}`]] : []),
+    ...(isOutjob ? [['Typ', 'Skill-Schmiede Outjob']] : []),
     ['Modell', job.model || '—'],
     ['Erstellt', fmtTime(job.createdAt)],
     ['Beendet', fmtTime(job.finishedAt)],
@@ -461,8 +461,7 @@ function AgentDossier({ payload, jobs, store }) {
                       {delta > 0 ? `+${delta} XP` : delta < 0 ? `${delta} XP` : '0 XP · Historie'}
                     </span>
                     <span>
-                      {entry.eventId ? `#${entry.eventId}` : 'DB'}
-                      {entry.refId ? ` · ${String(entry.refId).slice(-8)}` : ''}
+                      <span title={entry.refId ? String(entry.refId) : ''}>{entry.eventId ? 'Ereignis' : 'Buchung'}</span>
                     </span>
                     <span>{fmtTime(entry.createdAt)}</span>
                   </div>
@@ -698,7 +697,7 @@ function JobTableDossier({ store, status }) {
               {jobs.map((job) => {
                 const phase = phaseOfJob(job)
                 const parent = job.parentId ? byId.get(job.parentId) : null
-                const delegation = job.parentId ? (parent ? `${parent.role} (${String(job.parentId).slice(-6)})` : String(job.parentId).slice(-6)) : '—'
+                const delegation = job.parentId ? (parent ? parent.role : 'anderer Auftrag') : '—'
                 const pTok = Number(job.tokens || 0)
                 const cTok = Number(job.completion || 0)
                 return (
@@ -706,7 +705,7 @@ function JobTableDossier({ store, status }) {
                     <td>
                       <span className="who">
                         <Avatar role={job.role} size={18} />
-                        <span><b>{job.role}</b><br /><span className="meta">{String(job.id).slice(-10)}</span></span>
+                        <span><b>{job.role}</b></span>
                       </span>
                     </td>
                     <td><span className={`badge ${phase.outcome}`}>{phase.label}</span></td>
@@ -813,7 +812,7 @@ export function DrawerHost({ store, stageBridge }) {
       ref={drawerRef}
       className={'drawer' + (drawer.open ? ' open' : '')}
       id="drawer"
-      data-kind={drawer.open ? (drawer.kind || undefined) : undefined}
+      data-kind={drawer.open ? (drawer.kind || undefined) : undefined} data-job-id={drawer.open && drawer.kind === 'job' ? (drawer.payload?.id || undefined) : undefined}
       role={drawer.open ? 'dialog' : undefined}
       aria-modal={drawer.open ? 'true' : undefined}
       aria-hidden={drawer.open ? 'false' : 'true'}

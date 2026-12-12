@@ -498,14 +498,15 @@ const CASES = [
 
         await page.locator(`#jobs [data-job="${v1.id}"]`).click()
         await page.waitForSelector('#drawer.open', { timeout: 10000 })
-        await page.waitForFunction((id) => document.querySelector('#drawer-title')?.textContent.includes(id.slice(-10)), v1.id, { timeout: 10000 })
+        // Die id steht am Attribut, nicht mehr im sichtbaren Titel.
+        await page.waitForFunction((id) => document.querySelector('#drawer')?.getAttribute('data-job-id') === id, v1.id, { timeout: 10000 })
         const v1Drawer = await page.locator('#drawer-body').innerText()
         assert.match(v1Drawer, /Contract\s+ok/, 'v1-Drawer zeigt Contract nicht als ok')
         assert.match(v1Drawer, /complete/i, 'v1-Drawer zeigt keinen complete-Status')
 
         await page.locator(`#jobs [data-job="${v2.id}"]`).click()
         await page.waitForSelector('#drawer.open', { timeout: 10000 })
-        await page.waitForFunction((id) => document.querySelector('#drawer-title')?.textContent.includes(id.slice(-10)), v2.id, { timeout: 10000 })
+        await page.waitForFunction((id) => document.querySelector('#drawer')?.getAttribute('data-job-id') === id, v2.id, { timeout: 10000 })
         const v2Drawer = await page.locator('#drawer-body').innerText()
         assert.match(v2Drawer, /invalid_contract/, 'v2-Drawer zeigt keinen invalid_contract-Status')
         assert.match(v2Drawer, /Contract\s+ungültig: Contract-Version 2,\s+erwartet 1/, 'v2-Drawer zeigt den Versionsfehler nicht')

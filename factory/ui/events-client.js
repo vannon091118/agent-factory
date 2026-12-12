@@ -48,7 +48,9 @@ export function createEventsClient({
   // aber es fehlen Ereignisse; das bleibt sichtbar, bis das Nachladen das Ende
   // erreicht hat.
   let replayGap = null
-  const gapMessage = (gap) => `Replay gekappt bei ${gap.limit} Ereignissen (ab id ${gap.lastId}); Rest folgt per Trace-Recovery`
+  // Der Befund bleibt sichtbar, die Buchhaltung (Limit, letzte id) nicht: sie
+  // sagt dem Benutzer nichts und steht im Log des Servers.
+  const gapMessage = () => 'Der Verlauf ist noch unvollständig; ältere Ereignisse werden nachgeladen.'
 
   const setConnection = (nextState, error = null) => {
     if (connState === nextState && connError === error) return
@@ -119,7 +121,7 @@ export function createEventsClient({
       // Ein fehlgeschlagenes Nachladen ist kein Urteil ueber den Stream: steht
       // die Verbindung, bleibt sie live und der Fehler wird nur gemeldet.
       if (!source || connState !== 'live') {
-        setConnection(reconnectAttempts >= 2 ? 'offline' : 'stale', error?.message || 'Trace nicht erreichbar')
+        setConnection(reconnectAttempts >= 2 ? 'offline' : 'stale', error?.message || 'Verlauf nicht erreichbar')
       }
       throw error
     } finally {
@@ -194,7 +196,7 @@ export function createEventsClient({
     if (!Number.isFinite(id) || id <= 0) return
     if (id <= lastEventId || seenIds.has(id)) return
     if (pendingLive.size >= MAX_SEEN) {
-      setConnection('stale', 'Live-Puffer voll; Trace-Recovery erforderlich')
+      setConnection('stale', 'Zu viele Ereignisse auf einmal; der Rückstand wird nachgeladen.')
       return
     }
     pendingLive.set(id, raw)
@@ -204,7 +206,7 @@ export function createEventsClient({
   const connectStream = () => {
     if (stopped) return
     if (typeof EventSourceCtor !== 'function') {
-      setConnection('stale', 'EventSource im Client nicht verfuegbar (Polling-Fallback)')
+      setConnection('stale', 'Der Browser hält keine Live-Verbindung; die Ansicht lädt in Abständen.')
       return
     }
     if (source) {
@@ -229,7 +231,7 @@ export function createEventsClient({
         // Der Server spricht einen neueren Vertrag. Raten waere schlimmer als
         // es zu sagen: der Stream bleibt offen, die Anzeige nennt den Grund,
         // und spaetere Frames heben den Befund nicht auf.
-        contractMismatch = `Event-Vertrag v${version} ist neuer als v${EVENT_SCHEMA_VERSION}`
+        contractMismatch = `Diese Ansicht ist älter als der Ereignisstrom (v${version} statt v${EVENT_SCHEMA_VERSION}).`
         setConnection('stale', contractMismatch)
         return
       }
