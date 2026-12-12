@@ -1,45 +1,31 @@
 // Modellaufruf mit Werkzeugschleife, Key-Rotation, Provider-Fallback und harter Schrittgrenze.
+// Der Koerper ist nach Verantwortung getrennt; hier steht die Schleife:
+//   `llm/prompt.mjs`             — Prompt-Groesse und Abschlussfloskel.
+//   `llm/setup.mjs`              — Stufen, Capability, Werkzeuge, Rangfolge.
+//   `llm/attempts.mjs`           — Fehlversuche je Code, abgelehnte Schluessel.
+//   `llm/key-wait.mjs`           — endliches Warten auf einen freien Slot.
+//   `llm/compression-hooks.mjs`  — Verdichtung an Runde und Modellwechsel.
 import { pickKey, observe, contextFits, keyId, keyCount, rpmLimitFor } from './router.mjs'
-import { toolDefsFor } from './tools.mjs'
-import { contractOrNull, resolveCapabilities } from './tools/defs.mjs'
-import { phaseForJob } from './tools/job-phase.mjs'
-import { emitEvent } from './events/emit.mjs'
 import { trace } from './trace.mjs'
-import { createAdvance, keyWaitCapMs, resolveRoutes } from './llm/keys.mjs'
 import { buildRequest, usageTokens } from './llm/request.mjs'
 import { runToolCalls } from './llm/tool-calls.mjs'
-import { guardRouteTools } from './llm/tool-guard.mjs'
 import { chatResult } from './llm/result.mjs'
 import { chooseReasoningEffort, recordReasoningChoice } from './reasoning.mjs'
-import { compressTurnMessages, maybeCompressOnModelSwitch } from './context-compression.mjs'
-import { badRequest, keyRejected, keysBusy, providerDown } from './llm/errors.mjs'
+import { keysBusy } from './llm/errors.mjs'
 import { SERVER_RULE, attemptBudget, classifyStatus } from './llm/status.mjs'
+import { FINAL_PROMPT, promptBytesOf } from './llm/prompt.mjs'
+import { prepareChat } from './llm/setup.mjs'
+import { createAttemptBook } from './llm/attempts.mjs'
+import { createKeyWaiter } from './llm/key-wait.mjs'
+import { createOutcomeLog } from './llm/outcomes.mjs'
+import { handleHttpError } from './llm/http-error.mjs'
+import { compressBeforeSwitch, compressTurn } from './llm/compression-hooks.mjs'
+
+// Die oeffentliche Prompt-Groesse bleibt hier erreichbar: `chat` und die
+// Telemetrie lesen dieselbe Zahl, egal wer sie importiert.
+export { promptBytesOf }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms))
-
-// Eine Zeile, damit llm.mjs und die Provider-Schicht dieselbe Auflosung sehen.
-// `phase` kommt nicht vom Modell, sondern aus der Mission-Stage des Jobs;
-// ohne Mission entscheidet der gespeicherte Contract.
-function resolveCapabilitySet(role, contract, phase = null) {
-  return resolveCapabilities({ role, contract, phase: phase || undefined })
-}
-
-// Eine Quelle der Wahrheit fuer die Prompt-Groesse: UTF-8-Bytes des ganzen
-// Nachrichten-Arrays, nicht Zeichen. `content.length` oder ein einmal vor der
-// Schleife gemessener Wert sind eine Luege ueber den aktuellen Prompt: der
-// waechst durch FINAL_PROMPT, stepHook-Notizen, Assistant-Antworten und jedes
-// Tool-Ergebnis. Wer damit routet, schickt einen zu kleinen Kontext an das
-// naechste Modell und stirbt am Provider statt an einer sauberen Umleitung.
-export function promptBytesOf(messages) {
-  return Buffer.byteLength(JSON.stringify(Array.isArray(messages) ? messages : []), 'utf8')
-}
-
-const FINAL_PROMPT = [
-  'Das Werkzeugbudget ist erschoepft. Rufe keine Tools mehr auf.',
-  'Fasse jetzt die bereits gelesenen Befunde als vollstaendigen Report zusammen',
-  'und beende mit genau einem gueltigen CONTRACT-JSON-Block gemaess Vorgabe.',
-  'Fehlende Belege werden als offen markiert, nicht geraten.',
-].join(' ')
 
 // Transportfehler sind keine Modellschritte. Netzfehler, abgelehnte Schluessel,
 // Limits und Antworten, die kein JSON sind, sagen nichts ueber das Modell aus —
@@ -48,56 +34,13 @@ const FINAL_PROMPT = [
 // Auftrag: dann bricht der Aufruf mit `provider_unavailable` ab, statt ein
 // leeres Ergebnis mit „Budget erschoepft" zu liefern.
 export async function chat({ config, messages, model: wantedModel, providerId: pinnedProvider, allowGlobalBase = false, routes: routed = null, fallbackReason = null, maxSteps, limitRpm, role, jobId, agentId = null, contract = null, sessionId = null, workspaceRoot = null, workspaceName = null, workspaceReadOnly = false, stepHook }) {
-  // maxSteps: 0 ist ein gueltiger Auftrag — genau ein Completion ohne
-  // Werkzeuge. Vorher fiel die 0 auf den Config-Default zurueck, und die
-  // Direktantwort bekam sechs Tool-Runden plus Abschlussfloskel.
-  const steps = maxSteps === undefined || maxSteps === null
-    ? Number(config.maxSteps || 6)
-    : Math.max(0, Number(maxSteps) || 0)
-  // Capability-Aufloesung: Rolle, tatsaechliche Mission-Stage (Fallback:
-  // Contract) und Contract-Version. Dieselbe Funktion prueft execTool
-  // serverseitig; sie ist die einzige Quelle.
-  const jobContract = contractOrNull(contract)
-  const actualPhase = jobId ? phaseForJob(jobId) : null
-  const capability = resolveCapabilitySet(role, jobContract, actualPhase)
-  const toolDefs = steps > 0 ? toolDefsFor(role, { contract: jobContract, phase: actualPhase || undefined }) : []
-  if (steps > 0 && jobId) {
-    emitEvent('capability.resolved', {
-      jobId,
-      role: capability.role,
-      phase: capability.phase,
-      contractVersion: capability.contractVersion,
-      tools: capability.tools,
-    }, { correlationId: sessionId || jobId })
-  }
-  // Die Router-Rangfolge ist die Wahrheit. Nur ein direkter Aufruf ohne Liste
-  // bekommt den gepinnten Einzelfall.
-  let routes = resolveRoutes(routed, pinnedProvider, wantedModel, allowGlobalBase)
-  if (!routes.length) {
-    const error = new Error('keine Schluessel konfiguriert')
-    error.code = 'no_key'
-    throw error
-  }
-  // Ein Turn mit Werkzeugen braucht eine Route, die sie aufrufen kann. Die
-  // Pruefung sitzt vor dem ersten Request: danach waere sie eine Erklaerung,
-  // kein Schutz. Ohne Werkzeugbedarf bleibt die Rangfolge unveraendert.
-  routes = await guardRouteTools({ routes, needsTools: toolDefs.length > 0, role, jobId })
-
-  if (routes[0].providerId !== pinnedProvider) {
-    // Der Grund kommt vom Aufrufer: nach einem Contract-Advance ist die Route
-    // gewechselt, weil das Modell keinen gueltigen Contract geliefert hat, und
-    // nicht, weil ein Schluessel fehlt. Hartkodiertes 'no_key' war eine Luege
-    // im Trace, kein Detail.
-    await trace('routing.fallback', {
-      jobId,
-      role,
-      von: pinnedProvider,
-      nach: routes[0].providerId,
-      grund: fallbackReason || 'no_key',
-    })
-  }
-
-  const state = { routeIndex: 0, fallbacks: 0 }
+  // Stufen, Capability, Werkzeuge und Rangfolge kommen aus `llm/setup.mjs`;
+  // danach steht fest, wer gefragt wird und womit.
+  const { steps, toolDefs, routes, state, advance: rawAdvance } = await prepareChat({
+    config, messages, model: wantedModel, providerId: pinnedProvider,
+    allowGlobalBase, routes: routed, fallbackReason, maxSteps, role, jobId,
+    contract, sessionId,
+  })
   let content = ''
   let usage = null
   let usedKey = null
@@ -110,131 +53,38 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   // gemessen und dem letzten Modell zugeordnet.
   let lastRequestBytes = null
   let lastSuccess = null
-  const routeFailures = []
-  const routeRotations = new Map()
-  // A2/O9: Warten ist endlich, aber ein Versuch reicht fuer eine Welle nicht.
-  // Bei 100 Aufrufen je Minute treffen die ueberzaehligen Anfragen alle am
-  // Fensterrand auf, und wer dort den Slot verliert, braucht einen zweiten
-  // Versuch — kein neues Fenster. Deshalb ein Gesamtbudget (`keyWaitCapMs`)
-  // statt eines einzelnen Versuchs; Versuchsanzahl und Budget halten den
-  // Aufruf zusammen endlich.
-  const KEY_WAIT_ATTEMPTS = 8
-  let keyWaits = 0
-  let keyWaitSpentMs = 0
+  // Ergebnisbuch: Fehlversuche je Route und die `outcomes` der Antwort.
+  const { failedAttempt, outcomesFor } = createOutcomeLog()
   // Ein 429 ist eine Aussage des Providers: die Route ist gedrosselt und wird
   // nicht dadurch frei, dass man sie wiederholt anfragt. Dort bleibt es bei
   // einem Warteversuch und danach bei der naechsten Route. Mehrere Versuche
   // gelten fuer das volle Fenster vor dem Request (viele Wartende, ein Slot).
   let limitSeen = false
-  const keyWaitMaxMs = keyWaitCapMs(config)
-  const routeKey = (route) => `${route.providerId}/${route.model.id}`
+  // A2/O9: Warten ist endlich, aber ein Versuch reicht fuer eine Welle nicht.
+  // Versuchsanzahl und Gesamtbudget liegen in `llm/key-wait.mjs`.
+  const waitForSlot = createKeyWaiter({ config, jobId, role })
 
-  const failedAttempt = (route, status, started) => {
-    // Auch hier keine eigene Statusliste: Rotation ist eine Tabellenaktion.
-    const action = classifyStatus(status).action
-    const rotated = action === 'rotate' || action === 'limit'
-    routeFailures.push({
-      provider: route.providerId,
-      model: route.model.id,
-      ok: false,
-      status,
-      ms: Date.now() - started,
-      rotations: rotated ? 1 : 0,
-      tokens: 0,
-    })
-    if (rotated) routeRotations.set(routeKey(route), (routeRotations.get(routeKey(route)) || 0) + 1)
-  }
-
-  const outcomesFor = (route, ok) => [
-    ...routeFailures,
-    ...(ok && lastSuccess
-      ? [{
-          provider: route.providerId,
-          model: route.model.id,
-          ok: true,
-          status: 200,
-          ms: lastSuccess.ms,
-          tokens: lastSuccess.tokens,
-          rotations: routeRotations.get(routeKey(route)) || 0,
-        }]
-      : []),
-  ]
-
-  const rawAdvance = createAdvance({ routes, state, jobId, role })
   // Vor jedem Wechsel auf eine andere Route wird der Kompressionsstatus der
   // Session gelesen: 0 = nicht anfassen, 1 = Agentenkontext verdichten. Das
   // passiert nur, wenn tatsaechlich ein naechstes Modell existiert. Der
-  // Statuscheck und die Buchhaltung liegen in context-compression.mjs.
+  // Statuscheck und die Buchhaltung liegen in `llm/compression-hooks.mjs`.
   const advance = async (from, reason) => {
     const next = routes[state.routeIndex + 1]
     if (next) {
-      try {
-        await maybeCompressOnModelSwitch({
-          messages, sessionId, jobId, agentId, role,
-          model: next.model, reason: String(reason || 'model_switch'),
-        })
-      } catch (error) {
-        // Eine fehlgeschlagene Verdichtung darf den Wechsel nicht verhindern.
-        await trace('compression.error', {
-          jobId, role, sessionId: sessionId || null,
-          wechsel: reason || null, fehler: error.message,
-        })
-      }
+      await compressBeforeSwitch({
+        messages, sessionId, jobId, agentId, role,
+        nextModel: next.model, reason,
+      })
     }
     return rawAdvance(from, reason)
   }
 
   let step = 1
   let finalAsked = false
-  // Ein Zaehler je Fehlercode, Budget aus der Tabelle. Vorher lagen zwei
-  // getrennte Zaehler (`transportFailures`, `limitFailures`) und drei Zahlen
-  // (3 Versuche, 250 ms, 150 ms) hier — die Tabelle besitzt beides.
-  const attempts = {}
-  // Abgelehnte Schluessel dieses Aufrufs (Key-ID -> Status/Body). Kein Zustand
-  // ueber Aufrufe hinweg, keine zweite Wahrheit: 401/403 sagen etwas ueber den
-  // Schluessel, `keys_busy` sagt etwas ueber das Fenster.
-  const rejections = new Map()
-  const bump = (rule) => {
-    attempts[rule.code] = (attempts[rule.code] || 0) + 1
-    return attempts[rule.code]
-  }
-  const noteTransportFailure = async (route, reason, status, detail = {}, rule = classifyStatus(status)) => {
-    const versuch = bump(rule)
-    const max = attemptBudget(rule, keyCount(route.providerId))
-    await trace('llm.transport_fehler', {
-      jobId,
-      role,
-      provider: route.providerId,
-      modell: route.model.id,
-      grund: reason,
-      status,
-      versuch,
-      max,
-      ...detail,
-    })
-    if (versuch >= max) {
-      throw providerDown(reason, { status, versuche: versuch })
-    }
-  }
-  // Sobald jeder Schluessel des Providers abgelehnt wurde, ist der Cooldown die
-  // Folge und nicht die Ursache. Vorher endete ein 401 als `keys_busy (cool:<ms>)`
-  // — der Providertext lag nur im Trace, und ein toter Key sah aus wie ein
-  // volles RPM-Fenster. Live am 07.12.2026 genau so aufgetreten.
-  // `requireAll: false` fuer den Cooldown-Fall: wenn gar kein Key mehr greift,
-  // ist eine vorhandene Ablehnung die bessere Auskunft als "Fenster voll" —
-  // sonst verliert eine Mischung aus 429 und 401 die Auth-Aussage.
-  const rejectionFor = (route, { requireAll = true } = {}) => {
-    const total = keyCount(route.providerId)
-    if (!total) return null
-    let last = null
-    let found = 0
-    for (let i = 0; i < total; i += 1) {
-      const entry = rejections.get(keyId(route.providerId, i))
-      if (entry) { found += 1; last = entry } else if (requireAll) return null
-    }
-    if (!found) return null
-    return keyRejected(last.status, last.body, `${route.providerId}/${route.model.id}`)
-  }
+  // Zaehler je Fehlercode und abgelehnte Schluessel liegen in
+  // `llm/attempts.mjs`: ein Buch je Aufruf, kein Zustand ueber Aufrufe hinweg.
+  const attemptsBook = createAttemptBook({ jobId, role })
+  const { bump, noteTransportFailure, rejectionFor } = attemptsBook
   // Nach dem letzten Tool-Schritt bekommt das Modell genau eine Chance ohne
   // Tools. Sonst endet ein langer Rechercheauftrag mit leerem Content und
   // ohne CONTRACT, obwohl die Belege bereits im Kontext liegen.
@@ -259,17 +109,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     // Turn-Ebene: erst verdichten, dann messen. Die Turn-Schwelle liegt unter
     // der Agent-Schwelle; ein kurzer Prompt wird nicht angefasst. Der Status
     // der Session entscheidet, ob das ueberhaupt passieren darf.
-    try {
-      await compressTurnMessages({
-        messages, sessionId, jobId, agentId, role,
-        model: route.model, reason: 'turn_round',
-      })
-    } catch (error) {
-      await trace('compression.error', {
-        jobId, role, sessionId: sessionId || null,
-        ebene: 'turn', fehler: error.message,
-      })
-    }
+    await compressTurn({ messages, sessionId, jobId, agentId, role, model: route.model })
     // Frisch messen, nicht die Anfangshoehe: die Routing-Entscheidung gilt dem
     // Prompt, der jetzt rausgeht — mit allen Tool-Ergebnissen darin. Dieselbe
     // Zahl geht als `requestBytes` in den Request und in die Telemetrie.
@@ -306,35 +146,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       // Nach einem HTTP-Fehler ist Warten keine Diagnose: sonst zieht der
       // Wartepfad die Kette auf Route 0 zurueck, der Transportzaehler kommt nie
       // auf drei und ein toter Provider endet als "alle Schluessel gesperrt".
-      if (error.code === 'keys_busy' && keyWaits < (limitSeen ? 1 : KEY_WAIT_ATTEMPTS)) {
-        const retryAfterMs = Math.max(50, Number(error.waitMs) || 1000)
-        // Der Rest des Budgets ist die Obergrenze fuer diesen Versuch. Ist er
-        // aufgebraucht, entscheidet der Fehler wie bisher.
-        const waitMs = Math.min(retryAfterMs, keyWaitMaxMs - keyWaitSpentMs)
-        if (waitMs >= 50) {
-          keyWaits += 1
-          keyWaitSpentMs += waitMs
-          await trace('routing.key_wait', {
-            jobId,
-            role,
-            provider: route.providerId,
-            waitMs,
-            retryAfterMs,
-            capMs: keyWaitMaxMs,
-            verbrauchtMs: keyWaitSpentMs,
-            versuch: keyWaits,
-            maxVersuche: KEY_WAIT_ATTEMPTS,
-            grund: error.message,
-          })
-          await sleep(waitMs)
-          // Kein Ruecksprung auf Route 0: der Wechsel war eine Entscheidung,
-          // kein Zwischenstand. Ein Reset verwarf den Fortschritt und liess
-          // denselben Aufruf nach dem Warten wieder auf der gedrosselten
-          // ersten Route landen (belegt: 56,6 s Wartezeit auf ein 60-s-Fenster,
-          // das der Provider laengst mit 429 beantwortet hatte).
-          continue
-        }
-      }
+      if (error.code === 'keys_busy' && await waitForSlot({ error, route, limitSeen })) continue
       // `no_key` ist dauerhaft und wartet nicht: naechster Kandidat.
       if (await advance(route, error.code || 'no_key')) continue
       throw error
@@ -448,7 +260,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       // Vorher sammelten 401er Transportfehler, bis `provider_unavailable` kam —
       // ein toter Key sah aus wie ein kaputter Provider.
       if (rule.kind === 'auth') {
-        rejections.set(usedKey, { status, body: rejectedBody })
+        attemptsBook.noteRejection(usedKey, { status, body: rejectedBody })
         const rejected = rejectionFor(route)
         if (rejected) {
           if (state.routeIndex + 1 < routes.length && await advance(route, 'key_rejected')) continue
@@ -472,42 +284,12 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     }
 
     if (!response.ok) {
-      // `park: false`: ein 5xx gehoert dem Provider, nicht dem Schluessel. Ohne
-      // das parkte der Key 1500 ms, `pickKey` warf `keys_busy`, und der Job
-      // starb nach einem einzigen Request an einem transienten 503.
-      await observe(route.providerId, keyIndex, { status, ms: Date.now() - started, limit: limitRpm, park: rule.park })
-      failedAttempt(route, status, started)
-      const body = rawBody.slice(0, 300)
-      await trace('llm.fehler', {
-        jobId,
-        role,
-        key: usedKey,
-        provider: route.providerId,
-        status,
-        body,
+      // Klassifikation und Buchung liegen in `llm/http-error.mjs`; der Aufruf
+      // hier wiederholt die Schleife wie vorher.
+      await handleHttpError({
+        route, status, rawBody, rule, started, limitRpm, jobId, role,
+        routes, state, advance, failedAttempt, noteTransportFailure, sleep, keyIndex,
       })
-      // 400/404/422: der Request ist falsch, nicht der Provider. Wiederholen
-      // wiederholt nur den Fehler, und ein Cooldown macht daraus ein Limit —
-      // genau die Verwechslung, die fuer 401 behoben wurde, eine Klasse daneben.
-      if (rule.action === 'fail') {
-        // Nicht jede Ablehnung ist ein 4xx: was die Tabelle nicht kennt (3xx, 1xx),
-        // wirft `unexpected` mit Exit 99 — sonst behauptet der Aufruf
-        // `bad_request` (89), waehrend die Tabelle 99 sagt.
-        if (rule.code === 'bad_request') throw badRequest(status, body)
-        throw Object.assign(
-          new Error(`unerwarteter Status ${status}${body ? `: ${body}` : ''}`),
-          { code: rule.code, status, body },
-        )
-      }
-      // Ein 5xx ist kein Modellfehler, sondern ein kaputter Provider: mit einer
-      // Alternative wird sofort gewechselt, ohne Alternative bleibt es beim
-      // Retry — der zaehlt als Transportfehler, nicht als Modellschritt, und
-      // nach drei Versuchen ohne Modellantwort bricht der Aufruf mit
-      // `provider_unavailable` ab. Wichtig ist das `continue`: ein Fehlerbody
-      // ist keine Antwort, sonst gilt ein gescheiterter Job als fertig.
-      if (rule.action === 'retry' && state.routeIndex + 1 < routes.length && await advance(route, 'server_error')) continue
-      await sleep(rule.backoffMs)
-      await noteTransportFailure(route, `http_${status}`, status, {}, rule)
       continue
     }
 
@@ -561,7 +343,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         key: usedKey,
         rotations,
         fallbacks: state.fallbacks,
-        outcomes: outcomesFor(route, true),
+        outcomes: outcomesFor(route, true, lastSuccess),
       })
     }
 
@@ -577,7 +359,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
         abgeschnitten: true,
         rotations,
         fallbacks: state.fallbacks,
-        outcomes: outcomesFor(route, true),
+        outcomes: outcomesFor(route, true, lastSuccess),
       })
     }
 
@@ -596,7 +378,7 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     abgeschnitten: true,
     rotations,
     fallbacks: state.fallbacks,
-    outcomes: outcomesFor({ providerId: lastProvider, model: lastModel }, false),
+    outcomes: outcomesFor({ providerId: lastProvider, model: lastModel }, false, lastSuccess),
     // D2: die Antwortgroesse in UTF-16-Zeichen sagt nichts ueber den Prompt.
     // Gemeldet wird die Groesse des letzten tatsaechlichen Requests. Nur wenn
     // kein Request rausging (Abbruch direkt an der Budget-Pruefung), gibt es

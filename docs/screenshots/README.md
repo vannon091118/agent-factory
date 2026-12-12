@@ -8,7 +8,7 @@ den man nachträglich zurechtlegt, ist keiner.
 ## Der Vertrag in drei Zeilen
 
 1. **Ordner** ist `v<version>` — die Version aus `package.json`, nicht aus dem
-   Changelog. Aktuell also `docs/screenshots/v0.0.15/`.
+   Changelog. Aktuell also `docs/screenshots/v0.0.16/`.
 2. **Datei** ist `<nn>-<slug>.png`. `nn` ist zweistellig, beginnt bei `01` und
    ist lückenlos. Der Slug ist kleingeschrieben, ohne Leerzeichen, Kommas oder
    Umlaute, Wörter mit Bindestrich.

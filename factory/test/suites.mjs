@@ -139,6 +139,9 @@ export const EXPECTED = {
   // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
   // Catch entfernt.
   catchHygiene: 2,
+  // Zeilenobergrenze: Scan, unbekannte Datei ueber 400, Wachstum gegen die
+  // Baseline, Baseline-Pfade loesen auf. Vier Pruefungen, keine Prosa.
+  locLimit: 4,
   // Registry, Pfad-/Symlink-Grenzen, Browse-Route und die 31 PASS-Zeilen der
   // Workspace-Suite. Bewusst Deep-Suite: der Standardlauf bleibt bei seinen
   // gemessenen 1564 nativen Erwartungen, der Deep-Lauf nimmt sie mit.
@@ -430,7 +433,9 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: nativeSum 2586 -> 2594 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2594 -> 2597 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 45 -> 47, deep 87 -> 88, nativeSum 2597 -> 2615 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 47, deep: 88, nativeSum: 2615 }
+// 12.12.2026, registry:record: gate 47 -> 48, nativeSum 2615 -> 2619 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 48, deep: 88, nativeSum: 2619 }
+// 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
@@ -505,6 +510,10 @@ export const NATIVE_SUITES = [
   // Die drei Stellen, die vorher still fingen: Store-Abonnent, kaputter
   // Event-Frame, gescheiterte Scoring-Probe. Je Stelle ein geloggter Fehler.
   { key: 'catchLogs', script: 'catch-logs.mjs', expected: EXPECTED.catchLogs, timeoutMs: 60000, estMs: 500, gate: true },
+  // Kleine Dateien bleiben nur klein, wenn ein Lauf es prueft. Grenze 400,
+  // Bestand in `loc-baseline.json`, Wachstum eines Eintrags ist rot. Gate,
+  // weil eine Grenze ohne Gate beim naechsten Feature nur eine Bitte ist.
+  { key: 'locLimit', script: 'loc-limit.mjs', expected: EXPECTED.locLimit, timeoutMs: 60000, estMs: 120, gate: true },
   // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
   // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
   { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },

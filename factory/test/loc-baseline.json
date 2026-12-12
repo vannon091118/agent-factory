@@ -1,0 +1,28 @@
+{
+  "limit": 400,
+  "note": "Bestand bei Einfuehrung des Gates. Eine gelistete Datei darf nicht wachsen; wer sie unter die Grenze teilt, darf den Eintrag loeschen.",
+  "files": {
+    "factory/ui/store.js": 1762,
+    "factory/lib/mission/battle.mjs": 1054,
+    "factory/lib/identities.mjs": 961,
+    "factory/web/OrchestratorChatPanel.jsx": 897,
+    "factory/web/DrawerHost.jsx": 864,
+    "factory/lib/intake/question-catalog.mjs": 713,
+    "factory/lib/hooks.mjs": 636,
+    "factory/ui/job-report.js": 634,
+    "factory/ui/scheduler.js": 626,
+    "factory/lib/session-repo.mjs": 623,
+    "factory/lib/mission.mjs": 609,
+    "factory/ui/github.js": 577,
+    "factory/lib/github/integration.mjs": 524,
+    "factory/lib/progression.mjs": 510,
+    "factory/web/WorkspaceSidebar.jsx": 461,
+    "factory/lib/domain/contract.mjs": 459,
+    "factory/lib/tools.mjs": 442,
+    "factory/ui/cast.js": 439,
+    "factory/lib/db/migrate.mjs": 436,
+    "factory/lib/skills/impulse.mjs": 419,
+    "factory/ui/config.js": 411,
+    "factory/lib/mission/advance.mjs": 409
+  }
+}

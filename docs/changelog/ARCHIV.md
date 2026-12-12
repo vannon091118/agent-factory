@@ -62,6 +62,25 @@ Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
 Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
 
+## 0.0.13w — 2026-12-11 — Der Prompt haengt nicht mehr am Checkout
+
+**Der Befund:** `factory/lib/roles.mjs` reichte den Skilltext roh aus
+`readFile(..., 'utf8')` weiter. `skill/*.md` liegt in einem Windows-Checkout
+(`core.autocrlf=true`) als CRLF, und jedes CRLF kostet ein Byte im
+Systemprompt. Auf `main` (`40090ae`) in einem frischen Baum auf Windows
+gemessen: 35 von 40 Rollen sind 92 bis 163 Byte zu lang,
+`prompt.baseline_sha256` ist rot, obwohl sich kein Wort geaendert hat. Die
+Rollendatei war nicht betroffen, ihre Zerlegung prueft schon auf CRLF.
+
+**Die Aenderung:** `normalizeEol()` entfernt CR an der einen Lesestelle. Der
+Sollwert `factory/test/prompt-baseline.json` bleibt **unveraendert** — er
+haelt LF und stimmt nach dem Fix wieder: 40 Rollen byte-gleich.
+
+**Die Pruefungen:** `prompt.no_crlf_in_prompt` (kein CR in einem der 40
+Prompts) und `prompt.normalize_eol` (CRLF und CR werden zu LF). Mit dem rohen
+Lesevorgang meldet der Lauf 2 Fehler, mit dem Fix 13/13 PASS.
+`EXPECTED.promptPlan` folgt 12 -> 14; `REGISTRY_MIN` ist nicht angefasst.
+
 ## 0.0.13v — 2026-12-11 — Der Daemon lauscht vor dem Warmlauf, Schreiben im Auftrag
 
 **Merge von main (40090ae, #126/#127): eigene Aenderungen liegen in Modulen**
