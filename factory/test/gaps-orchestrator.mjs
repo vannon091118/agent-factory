@@ -162,6 +162,26 @@ try {
   const childrenB = all('SELECT id, role, state FROM jobs WHERE parent_id = ?', runB.job.id)
   ok('dispatch.creates_child', childrenB.length === 1 && childrenB[0].role === 'department-manager', JSON.stringify(childrenB))
   ok('dispatch.stage_waits', afterB?.state === 'waiting', JSON.stringify({ state: afterB?.state, exit: afterB?.exit }))
+  // Der Parent bleibt auch nach dem Kind-Ende parked. Das Kind endet ohne
+  // Contract, sein Handoff ist leer; ein Weckruf mit leerer Hand gibt dem
+  // Manager den naechsten 95. Deterministisch: auf das Kind-Ende warten, dann
+  // laenger als der alte Weckpfad (~8 ms) pausieren — der Heartbeat ist hier
+  // auf 10 Minuten gesetzt und greift nicht dazwischen.
+  const childB = childrenB[0]?.id || null
+  let childEnd = null
+  if (childB) {
+    const deadline = Date.now() + 5000
+    while (Date.now() < deadline) {
+      const row = get('SELECT state FROM jobs WHERE id = ?', childB)
+      if (row && !['queued', 'running', 'waiting'].includes(String(row.state))) { childEnd = row; break }
+      await sleep(50)
+    }
+  }
+  await sleep(300)
+  const parentAfterChild = get('SELECT state, exit FROM jobs WHERE id = ?', runB.job.id)
+  ok('dispatch.stage_waits_after_child_end',
+    Boolean(childEnd) && parentAfterChild?.state === 'waiting',
+    JSON.stringify({ kind: childEnd?.state || null, parent: parentAfterChild?.state || null, exit: parentAfterChild?.exit ?? null }))
 
   // --- 6./7./8./9. Einzelfaelle auf einem aktiven Parent --------------------
   // Fixture: die Stufe ist `running` (zwischen Setup und Exchange), damit die

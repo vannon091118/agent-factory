@@ -171,11 +171,14 @@ Test und Audit sind nachgezogen; der Code steht in
 
 ## UI, Bühne und Optik (offen)
 
-- [ ] **Docker-E2E klickt den gelöschten Vanilla-Leitstand.**
-  `factory/test/docker-user-e2e.mjs` (22 Treffer) und
+- [ ] **Docker-E2E ist nie grün belegt — nicht am gelöschten Leitstand
+  gescheitert.** `factory/test/docker-user-e2e.mjs` (22 Treffer) und
   `docker-empty-workspace-e2e.mjs` (1 Treffer) warten auf `#jobform`, `#drawer`,
-  `#filters`, `#chats`. Die Fälle brechen an der Wartestelle ab. Abnahme:
-  Selektoren der L4-Shell, grüner Lauf mit Docker und Provider.
+  `#drawer-body`, `#filters`, `#chats`. Diese IDs existieren in der React-Shell
+  (`factory/web/DockComposer.jsx:237`, `DrawerHost.jsx:826`); die frühere
+  Diagnose „klickt den gelöschten Vanilla-Leitstand“ war falsch. Der echte
+  Stand: mit Docker und Provider nie grün belegt, hier nicht fahrbar. Abnahme:
+  ein grüner Docker-Lauf mit Provider und gelesenem Log.
 - [ ] **Ein Clip bei 900 px.** `.phead .hint` (Missions-Hinweis) schneidet bei
   900×844 ab; der Befund ist älter als `0.0.13` und nicht nachgeprüft
   (`UNVERIFIED`). Abnahme: Messung je Breakpoint, kein Überlauf.

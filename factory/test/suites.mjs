@@ -131,7 +131,7 @@ export const EXPECTED = {
   orchestratorModule: 8,
   // Delegations-Luecke: Stufe 1 muss delegieren koennen, ein Manager ohne Kind
   // ist nicht fertig. 12 Pruefungen, gegen `1c3677f` gezaehlt.
-  gapsOrchestrator: 14,
+  gapsOrchestrator: 15,
   // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
   // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
   // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
@@ -248,6 +248,8 @@ export const EXPECTED = {
   // Kontextverlust-Ampel: Stufe aus weighting.mjs, Text nennt sie, `n/a` bleibt
   // neutral, das Gate folgt dem schlimmsten Wert, keine kopierte Schwelle.
   smartRouterMetrics: 6,
+  // Frische des Builds: ein frisch gebautes Bundle muss byte-gleich sein.
+  uiBundleFresh: 2,
   // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
   // Board-/Event-Zeilen, Deckel, TTL und zwei Namensebenen. Kein Browser.
   stageDialog: 31,
@@ -412,7 +414,8 @@ export const EXPECTED = {
 // Kopf gemessen.
 // 11.12.2026, registry:record: deep 86 -> 87, nativeSum 2524 -> 2551 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 40 -> 43, nativeSum 2551 -> 2578 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 43, deep: 87, nativeSum: 2578 }
+// 12.12.2026, registry:record: gate 43 -> 44, nativeSum 2578 -> 2581 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 44, deep: 87, nativeSum: 2581 }
 
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
@@ -761,6 +764,9 @@ export const NATIVE_SUITES = [
   // Die Loeschkette der Sessions wird messbar: zwei Ledger-Zeilen, Session
   // geloescht, Waisen gezaehlt. Eigene Temp-DB, kein Netz.
   { key: 'ledgerOrphans', script: 'ledger-orphans.mjs', expected: EXPECTED.ledgerOrphans, timeoutMs: 60000, estMs: 200, gate: true },
+  // Der eingecheckte Build muss der Build des Quellstands sein. Ein Commit mit
+  // altem `ui-dist` liefert sonst Code aus, den niemand getestet hat.
+  { key: 'uiBundleFresh', script: 'ui-bundle-fresh.mjs', expected: EXPECTED.uiBundleFresh, timeoutMs: 120000, estMs: 1500, gate: true },
   // Stabile IDs: Klassik-Leitstand und L4 duerfen sich nicht doppeln.
   //     07.12.2026 nachgemessen: 98/108 ms (21 Pruefungen, DOM-Stub; seit dem
   //     Modularisierungs-Fix inklusive echtem createStore()-Boot).

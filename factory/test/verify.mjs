@@ -96,14 +96,18 @@ function intInRange(value, fallback, min, max) {
 const defaultJobs = process.platform === 'win32' ? 2 : 4
 const jobs = intInRange(argValue('--jobs', process.env.FACTORY_TEST_JOBS || String(defaultJobs)), defaultJobs, 1, 16)
 
-// Das Gate haengt an einer Pro-Klon-Konfiguration. Ein Hinweis ist billiger
-// als ein stiller Ausfall: wer den Hook nicht installiert, erfaehrt es hier.
-const hookPath = spawnSync('git', ['config', 'core.hooksPath'], { encoding: 'utf8' }).stdout.trim()
-if (hookPath !== '.githooks') {
-  console.error('Hinweis: Pre-Push-Gate nicht aktiv — `npm run hooks:install` setzt es.')
-}
-
 let failed = false
+
+// Das Gate haengt an einer Pro-Klon-Konfiguration. `postinstall` setzt den Hook
+// bei `npm ci`; fehlt er trotzdem, ist das ein benannter FAIL und kein Hinweis,
+// den man ueberliest. Ausserhalb eines Git-Baums (Tarball, Container ohne .git)
+// gibt es nichts zu setzen.
+const inGit = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { encoding: 'utf8' }).stdout.trim() === 'true'
+const hookPath = spawnSync('git', ['config', 'core.hooksPath'], { encoding: 'utf8' }).stdout.trim()
+if (inGit && hookPath !== '.githooks') {
+  console.error('FAIL  gate.hooks — core.hooksPath ist nicht .githooks. `npm run hooks:install` setzt es; `postinstall` erledigt das bei `npm ci`.')
+  failed = true
+}
 // Tiefenabnahme: ausdruecklich angefordert, nie Teil des 60-s-Gates.
 const deep = argv.includes('--deep') || process.env.FACTORY_TEST_DEEP === '1'
 const separatedFlag = argv.includes('--separated')

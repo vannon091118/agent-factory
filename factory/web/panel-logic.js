@@ -110,9 +110,10 @@ export function formatRisk(risk) {
       samples: 0,
     }
   }
-  // Fallback 36: der gemessene Mindestwert aus `analytics/risk.mjs`. Ein alter
-  // Snapshot ohne das Feld soll nicht ploetzlich eine kleinere Schwelle zeigen.
-  const minSamples = Math.max(1, Number(risk.cvarMinSamples) || 36)
+  // Fallback 37: der gemessene Mindestwert aus `analytics/risk.mjs`
+  // (`CVAR_MIN_SAMPLES`). Ein alter Snapshot ohne das Feld soll nicht ploetzlich
+  // eine kleinere Schwelle zeigen als der Server.
+  const minSamples = Math.max(1, Number(risk.cvarMinSamples) || 37)
   const samples = Math.max(0, Number(risk.cvarSamples) || 0)
   const cvar = percentLabel(risk.cvar)
   const wilson = percentLabel(risk.wilsonLower)
