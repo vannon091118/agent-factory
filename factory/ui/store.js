@@ -798,7 +798,7 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ role, task: cleanTask, context, sessionId, workspace: state.selectedWorkspace || '', skillOutjob: true }),
     })
-    showToast('eingereiht · ' + created.id.slice(-10))
+    showToast('Auftrag eingereiht')
     await refreshAll()
     return created
   }

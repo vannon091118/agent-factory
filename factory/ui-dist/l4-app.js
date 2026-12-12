@@ -9967,7 +9967,7 @@ function it({ store: e }) {
 						}), /* @__PURE__ */ (0, V.jsx)("span", {
 							className: "v sm",
 							id: "m-running",
-							children: a ? i?.state === "offline" ? "stille" : c.length ? c.map((e) => `${e.role} · ${String(e.id || "—").slice(-6)}`).join(" · ") : "—" : /* @__PURE__ */ (0, V.jsx)("span", {
+							children: a ? i?.state === "offline" ? "stille" : c.length ? c.map((e) => e.role).join(" · ") : "—" : /* @__PURE__ */ (0, V.jsx)("span", {
 								className: "skel",
 								role: "status",
 								"aria-label": "wird geladen"
@@ -12617,11 +12617,11 @@ function Fn({ store: e }) {
 										className: "orch-msg-err",
 										children: t.error
 									}) : null,
-									t.jobId && t.who !== "user" ? /* @__PURE__ */ (0, V.jsxs)("button", {
+									t.jobId && t.who !== "user" ? /* @__PURE__ */ (0, V.jsx)("button", {
 										type: "button",
 										className: "orch-dossier-link",
 										onClick: () => e.openJobDossier(t.jobId, "orch-chat-input").catch(() => {}),
-										children: ["Akte öffnen · ", t.jobId.slice(-6)]
+										children: "Akte öffnen"
 									}) : null
 								]
 							})]
@@ -15429,7 +15429,7 @@ function ei({ job: e, store: t }) {
 		}
 	}, c = [
 		["Status", `${e.status || e.state}${e.exit === void 0 ? "" : ` · exit ${e.exit}`}`],
-		...i ? [["Typ", `Skill-Schmiede Outjob${e.sourceJobId ? ` · Quelle ${String(e.sourceJobId).slice(-8)}` : ""}`]] : [],
+		...i ? [["Typ", "Skill-Schmiede Outjob"]] : [],
 		["Modell", e.model || "—"],
 		["Erstellt", De(e.createdAt)],
 		["Beendet", De(e.finishedAt)],
@@ -15960,7 +15960,10 @@ function ni({ payload: e, jobs: t, store: n }) {
 								className: n > 0 ? "xp-pos" : n < 0 ? "xp-neg" : "xp-zero",
 								children: n > 0 ? `+${n} XP` : n < 0 ? `${n} XP` : "0 XP · Historie"
 							}),
-							/* @__PURE__ */ (0, V.jsxs)("span", { children: [e.eventId ? `#${e.eventId}` : "DB", e.refId ? ` · ${String(e.refId).slice(-8)}` : ""] }),
+							/* @__PURE__ */ (0, V.jsx)("span", { children: /* @__PURE__ */ (0, V.jsx)("span", {
+								title: e.refId ? String(e.refId) : "",
+								children: e.eventId ? "Ereignis" : "Buchung"
+							}) }),
 							/* @__PURE__ */ (0, V.jsx)("span", { children: De(e.createdAt) })
 						]
 					}, e.sourceKey || e.id || t);
@@ -16229,7 +16232,7 @@ function ai({ store: e, status: t }) {
 				/* @__PURE__ */ (0, V.jsx)("th", { children: "Dauer" }),
 				/* @__PURE__ */ (0, V.jsx)("th", { children: "Tokens" })
 			] }) }), /* @__PURE__ */ (0, V.jsx)("tbody", { children: n.map((t) => {
-				let n = Pt(t), i = t.parentId ? r.get(t.parentId) : null, o = t.parentId ? i ? `${i.role} (${String(t.parentId).slice(-6)})` : String(t.parentId).slice(-6) : "—", s = Number(t.tokens || 0), c = Number(t.completion || 0);
+				let n = Pt(t), i = t.parentId ? r.get(t.parentId) : null, o = t.parentId ? i ? i.role : "anderer Auftrag" : "—", s = Number(t.tokens || 0), c = Number(t.completion || 0);
 				return /* @__PURE__ */ (0, V.jsxs)("tr", {
 					"data-job": t.id,
 					style: { cursor: "pointer" },
@@ -16240,14 +16243,7 @@ function ai({ store: e, status: t }) {
 							children: [/* @__PURE__ */ (0, V.jsx)(Kt, {
 								role: t.role,
 								size: 18
-							}), /* @__PURE__ */ (0, V.jsxs)("span", { children: [
-								/* @__PURE__ */ (0, V.jsx)("b", { children: t.role }),
-								/* @__PURE__ */ (0, V.jsx)("br", {}),
-								/* @__PURE__ */ (0, V.jsx)("span", {
-									className: "meta",
-									children: String(t.id).slice(-10)
-								})
-							] })]
+							}), /* @__PURE__ */ (0, V.jsx)("span", { children: /* @__PURE__ */ (0, V.jsx)("b", { children: t.role }) })]
 						}) }),
 						/* @__PURE__ */ (0, V.jsx)("td", { children: /* @__PURE__ */ (0, V.jsx)("span", {
 							className: `badge ${n.outcome}`,

@@ -771,7 +771,7 @@ export function OrchestratorChatPanel({ store }) {
                       className="orch-dossier-link"
                       onClick={() => store.openJobDossier(msg.jobId, 'orch-chat-input').catch(() => {})}
                     >
-                      Akte öffnen · {msg.jobId.slice(-6)}
+                      Akte öffnen
                     </button>
                   ) : null}
                 </div>
