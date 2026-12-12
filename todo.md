@@ -73,30 +73,18 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   aufgeräumt wird, ist `UNVERIFIED`, nicht widerlegt. Abnahme: Zählung der
   Waisen im Windows-Lauf.
 
-## Eigentümer-Entscheid — Löschkette der Sessions
+## Eigentümer-Entscheid — Löschkette der Sessions (erledigt 12.12.2026)
 
-`factory/lib/session-repo.mjs:260` setzt `progression_ledger.ref_id` auf NULL,
-`:264` löscht danach die Job-Zeile. Die XP-Summe bleibt, der Beleg fehlt; einen
-Nachbuch-Pfad gibt es nicht. `node factory/tools/ledger-orphans.mjs` zählt die
-Waisen je Rolle und Agent. Messung am 12.12.2026 auf der Arbeitskopie: **0
-Zeilen, 0 XP** — der Baum trägt den Schaden nicht, die Mechanik erzeugt ihn.
-Die Semantik der Löschung bleibt unverändert, bis einer der zwei Wege
-entschieden ist.
-
-- [ ] **(a) Job-Zeilen archivieren statt löschen.** `jobs` bekommt
-  `archived_at` (oder eine `jobs_archive`-Tabelle); `deleteSession` verschiebt
-  statt zu löschen, `ref_id` bleibt auflösbar. Aufwand: 2–3 Tage inkl. DDL,
-  Migration und Tests. Risiko: jede Lesestelle auf `jobs` (Status, Board,
-  Ledger, Recovery, Scheduler) muss Archivzeilen filtern; ein vergessener
-  Filter zeigt gelöschte Jobs wieder an. Abnahme: `ledger-orphans` meldet 0,
-  und kein Status-/Board-Pfad sieht die archivierte Zeile.
-- [ ] **(b) Löschung verweigern, solange Ledger-Zeilen hängen.**
-  `deleteSession` bricht mit `conflict` ab, solange ein Job der Session
-  `progression_ledger`-Zeilen trägt; der Nutzer muss die XP vorher ausdrücklich
-  verwerfen. Aufwand: 1 Tag inkl. Freigabe-Route und Tests. Risiko: Sessions
-  lassen sich nicht mehr wegräumen, wenn niemand entscheidet; der
-  Purge-Sweep braucht dieselbe Ausnahme oder eine dokumentierte Härtefall-Regel.
-  Abnahme: Delete ohne Freigabe ist rot, mit Freigabe entstehen keine Waisen.
+Der Eigentümer hat Weg (a) entschieden; Weg (b) ist vom Tisch. `deleteSession`
+archiviert die Job-Zeilen (`jobs.archived_at`, `factory/lib/session-repo.mjs`)
+und laesst `progression_ledger.ref_id`, `agent_work_telemetry.job_id` und
+`skill_impulses.job_id` stehen. Die aktive Lesemenge ist die Sicht
+`jobs_active` (`factory/lib/db/migrate.mjs`), 36 Lesestellen in 20 Dateien
+laufen darauf; Punktabfragen nach id bleiben auf `jobs`. Beleg:
+`factory/test/ledger-orphans.mjs` (13/13: Job archiviert, `ref_id` steht, 0
+Waisen, aktive Sicht blind, Altjob ohne Marke sichtbar) und
+`factory/test/session-lifecycle.mjs` (Delete archiviert, Sweep raeumt die
+Session-Zeile hart).
 
 ## P1 — Produkt offen
 

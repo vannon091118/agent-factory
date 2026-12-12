@@ -260,27 +260,6 @@ Lesevorgang meldet der Lauf 2 Fehler, mit dem Fix 13/13 PASS.
   `battlePath` 17 (Deckel 120 s, allein gemessen 48,7 s). `REGISTRY_MIN` steht
   im Merge auf dem Stand von main und wird danach einmal gemessen.
 
-## 0.0.13u — 2026-12-11 — Stufe 1 verliert nicht mehr an einem Rollennamen (Stand 10.12.)
-
-**Fund aus der ersten Live-Runde**
-
-- **Ein erlaubter Rollenname galt als erfunden.** `board.checked` akzeptierte
-  nur Rollen, die schon einen Status oder einen Kind-Job hatten. Der
-  Orchestrator in Stufe 1 schrieb `checked: ["atomizer"]` — `atomizer` ist eine
-  direkte Kind-Rolle aus `HIERARCHY` — und bekam `board.checked nennt
-  unbekannte Rolle: atomizer`. Zwei Wiederholungen spaeter blockierte die
-  Mission im Plan, ohne ein einziges Werkzeug zu rufen. Jetzt zaehlen die
-  direkten Kinder der eigenen Rolle mit; Namen ausserhalb von Baum und
-  Statusliste fallen weiter durch.
-- Beleg: eigene DB, echter Daemon auf 7903, echtes Modell
-  (`nvidia/nemotron-3.5-lightning-30b-a3b`), Auftrag "hallo() in
-  factory/lib/hallo.mjs und Bericht nach factory/state/hallo.md". Vorher:
-  Job `complete_with_errors`, exit 95, `board.checked nennt unbekannte Rolle:
-  atomizer`. Nachher (7904): kein Rollenfehler mehr, aber der Orchestrator
-  delegiert nicht und liefert `partial` — exit 96. Das ist die zweite,
-  getrennte Baustelle und steht im Bericht, nicht in diesem Eintrag.
-- `job-contract` 22/22, `contract-plan` 36/36, `contract-fields` gruen.
-
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
 - **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,
@@ -298,3 +277,13 @@ Lesevorgang meldet der Lauf 2 Fehler, mit dem Fix 13/13 PASS.
   `docs/evidence/e2e-live/2026-12-11-live.json`. Das Projekt-Secret `Agnes`
   liegt vor, wird aber mit HTTP 401 `Invalid token` abgelehnt — offen, nicht
   gruen geredet.
+- **Sessions archivieren ihre Jobs statt sie zu loeschen.** `deleteSession`
+  setzt `jobs.archived_at` (`factory/lib/db/ddl/core.mjs:101`) und laesst
+  `progression_ledger.ref_id`, `agent_work_telemetry.job_id` und
+  `skill_impulses.job_id` stehen. Die aktive Menge ist genau eine Sicht,
+  `jobs_active` (`factory/lib/db/migrate.mjs:60`); 36 Lesestellen in 20 Dateien
+  lesen sie, Punktabfragen nach id bleiben auf `jobs` und sehen die Historie.
+  Beleg: `ledger-orphans` 13/13 (Job archiviert, `ref_id` steht, 0 Waisen),
+  `session-lifecycle` (Delete archiviert, Sweep raeumt die Session-Zeile hart
+  und laesst den Job als Beleg). Gate: 956/956 (skip=0, run=complete), deep
+  2524/2524 (not_run 0), docs Exit 0.

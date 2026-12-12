@@ -168,12 +168,12 @@ function planEntries(context, entries, parent = {}) {
       continue
     }
     const dedupeKey = dedupeKeyFor(context.jobId, entry)
-    const existing = get('SELECT id, role, state, parent_id FROM jobs WHERE dedupe_key = ? LIMIT 1', dedupeKey)
+    const existing = get('SELECT id, role, state, parent_id FROM jobs_active WHERE dedupe_key = ? LIMIT 1', dedupeKey)
       // Altbestand ohne Schluessel: gleiche Aufgabe unter demselben Parent.
       // Nur fuer Zeilen ohne `dedupe_key` — sonst wuerde dieser Fallback den
       // Kontext ignorieren und echte parallele Kinder verschlucken.
       || get(
-        `SELECT id, role, state, parent_id FROM jobs
+        `SELECT id, role, state, parent_id FROM jobs_active
           WHERE parent_id = ? AND role = ? AND task = ? AND COALESCE(replaces_job_id, '') = ?
             AND dedupe_key IS NULL
           LIMIT 1`,
@@ -241,7 +241,7 @@ export async function dispatchJobs(context = {}, args = {}) {
       const parent = checkParent(context)
       validateReplacements(context, entries)
       planned = planEntries(context, entries, parent)
-      const childCount = Number(get('SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ?', context.jobId)?.n || 0)
+      const childCount = Number(get('SELECT COUNT(*) AS n FROM jobs_active WHERE parent_id = ?', context.jobId)?.n || 0)
       if (childCount + planned.pending.length > MAX_CHILDREN) {
         throw new Error(`dispatch: maximal ${MAX_CHILDREN} Kinder pro Job`)
       }

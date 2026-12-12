@@ -229,7 +229,7 @@ function boardStatusesOf(job) {
   const statuses = agentStatuses()
   if (!job?.mission_id) return statuses
   const inMission = new Set(
-    all('SELECT id FROM jobs WHERE mission_id = ?', job.mission_id).map((row) => String(row.id)),
+    all('SELECT id FROM jobs_active WHERE mission_id = ?', job.mission_id).map((row) => String(row.id)),
   )
   return statuses.filter((status) => inMission.has(String(status.jobId || '')))
 }

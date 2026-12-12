@@ -13,7 +13,7 @@ const NEW_COLUMNS = {
     'mission_id', 'revision', 'trigger', 'acceptance', 'expected_result',
     'priority', 'depends_on', 'batch_id', 'lease_until', 'state_version',
     'dedupe_key', 'parent_id', 'session_id', 'workspace', 'approvals',
-    'cancel_requested',
+    'cancel_requested', 'archived_at',
   ],
   missions: ['scope', 'acceptance', 'revision', 'stall_at', 'replan_pending', 'release_attempts'],
   mission_stages: ['report', 'started_at'],

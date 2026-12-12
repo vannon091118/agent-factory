@@ -225,7 +225,7 @@ export const EXPECTED = {
   // ergeben dasselbe, Duplikat-Lauf bewegt nichts, Anker nach zehn Aufrufen
   // unveraendert). Jede Zahl ist die gezaehlte `^PASS `-Zeile des Laufs.
   relation: 43,
-  sessionLifecycle: 30,
+  sessionLifecycle: 33,
   skillsSpecialization: 3,
   patchesApi: 22,
   rotation: 9,
@@ -246,7 +246,7 @@ export const EXPECTED = {
   compression: 18, // +2 Substanzpruefungen (failed_check hat Substanz, ruhige Verdichtung nicht)
   l4Selectors: 12,
   // Loeschkette der Sessions: Waisen zaehlen, gruppieren, Summe, Beleg weg.
-  ledgerOrphans: 5,
+  ledgerOrphans: 13,
   // Kontextverlust-Ampel: Stufe aus weighting.mjs, Text nennt sie, `n/a` bleibt
   // neutral, das Gate folgt dem schlimmsten Wert, keine kopierte Schwelle.
   smartRouterMetrics: 6,
@@ -418,7 +418,9 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 40 -> 43, nativeSum 2551 -> 2578 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 43 -> 44, nativeSum 2578 -> 2581 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 44 -> 45, nativeSum 2581 -> 2586 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 45, deep: 87, nativeSum: 2586 }
+// 12.12.2026, registry:record: nativeSum 2586 -> 2594 (gemessen, nicht geschaetzt).
+// 12.12.2026, registry:record: nativeSum 2594 -> 2597 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 45, deep: 87, nativeSum: 2597 }
 
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }

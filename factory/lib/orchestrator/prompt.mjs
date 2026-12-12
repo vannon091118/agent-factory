@@ -67,13 +67,13 @@ export function directChildren(jobId) {
 
 export function activeChildren(jobId) {
   return all(
-    `SELECT id, role, state FROM jobs WHERE parent_id = ? AND state IN ${ACTIVE_CHILD_STATES} ORDER BY rowid ASC`,
+    `SELECT id, role, state FROM jobs_active WHERE parent_id = ? AND state IN ${ACTIVE_CHILD_STATES} ORDER BY row_id ASC`,
     jobId,
   )
 }
 
 export function hasAnyChild(jobId) {
-  return Boolean(get('SELECT 1 AS x FROM jobs WHERE parent_id = ? LIMIT 1', jobId))
+  return Boolean(get('SELECT 1 AS x FROM jobs_active WHERE parent_id = ? LIMIT 1', jobId))
 }
 
 export function trimContext(job, limitBytes) {

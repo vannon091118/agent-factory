@@ -17,7 +17,7 @@ import {
 // liest.
 export function waitingManagers() {
   return all(
-    `SELECT j.id, j.role, j.agent_id, j.parent_id, w.rounds, w.waiting_at FROM jobs j
+    `SELECT j.id, j.role, j.agent_id, j.parent_id, w.rounds, w.waiting_at FROM jobs_active j
        JOIN job_waits w ON w.job_id = j.id
       WHERE j.state = 'waiting' ORDER BY j.created_at ASC`,
   )
@@ -142,8 +142,8 @@ export async function deliverBoardWake(item, lead, hooks) {
   let payload = {}
   // Bestand: eine Event-Zeile ohne JSON faellt auf leere Daten; die Zeile selbst bleibt sichtbar.
   try { payload = JSON.parse(item.data || '{}') } catch {}
-  const activeLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state IN ('queued', 'running') LIMIT 1`)
-  const waitingLead = get(`SELECT id FROM jobs WHERE role = 'orchestrator' AND state = 'waiting' ORDER BY created_at ASC LIMIT 1`)
+  const activeLead = get(`SELECT id FROM jobs_active WHERE role = 'orchestrator' AND state IN ('queued', 'running') LIMIT 1`)
+  const waitingLead = get(`SELECT id FROM jobs_active WHERE role = 'orchestrator' AND state = 'waiting' ORDER BY created_at ASC LIMIT 1`)
   const session = get(`SELECT id FROM sessions WHERE state = 'active' ORDER BY updated_at DESC LIMIT 1`)
 
   if (!activeLead && waitingLead && session) {
@@ -166,7 +166,7 @@ export async function deliverBoardWake(item, lead, hooks) {
 
 export function activeManagerCount() {
   return Number(get(
-    `SELECT COUNT(*) AS n FROM jobs WHERE role IN ('orchestrator', 'department-manager', 'team-lead') AND state IN ('queued', 'running')`,
+    `SELECT COUNT(*) AS n FROM jobs_active WHERE role IN ('orchestrator', 'department-manager', 'team-lead') AND state IN ('queued', 'running')`,
   )?.n || 0)
 }
 

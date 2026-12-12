@@ -237,8 +237,11 @@ der API sind daraus abgeleitet, nicht separat gespeichert. `runs.source` untersc
   Notizen nicht dauerhaft löscht.
   `archiveSession()` setzt `archived_at` und die einzige Löschfrist `purge_after`
   (API-Alias `expiresAt`) auf 30 Tage. `close` ist nur noch ein Alias dafür;
-  `restoreSession()` macht das Archiv wieder aktiv, `deleteSession()` löscht es
-  hart, ohne Workspace- oder Projektdateien anzufassen. Fällige Archive werden
+  `restoreSession()` macht das Archiv wieder aktiv, `deleteSession()` entfernt
+  Gespräch und Session-Zeile hart, ohne Workspace- oder Projektdateien
+  anzufassen. Die Job-Zeilen bleiben als Archiv (`archived_at`): Ledger,
+  Telemetrie und Kosten behalten ihren Bezug, die aktive Sicht `jobs_active`
+  blendet sie aus. Fällige Archive werden
   beim Start, im Manager-Heartbeat und zusätzlich durch einen stündlichen
   Daemon-Sweep entfernt; ein nie terminal gewordener Legacy-Job hält den
   Sweep nicht auf.

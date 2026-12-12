@@ -222,13 +222,17 @@ export function restoreSession(id) {
   return getSession(id)
 }
 
-// Hartes Loeschen von Gespraech und Arbeit einer Session. Der Workspace wird
+// Loeschen von Gespraech und Arbeit einer Session. Der Workspace wird
 // ausschliesslich aus der Registry gelesen; hier wird kein Pfad angefasst und
 // keine Projektdatei entfernt. Releases und Events bleiben als Projekt- bzw.
 // Betriebs-Audit bestehen. Telemetrie, Progressions-Ledger und Skill-Impulse
 // bleiben ebenfalls: ein Ledger darf nur anhaengen, und eine geloeschte Session
-// darf XP und Kennzahlen nicht rueckwirkend verschieben. Ihre Zeilen verlieren
-// nur die Verbindung zum Job (`ref_id`/`job_id` auf NULL).
+// darf XP und Kennzahlen nicht rueckwirkend verschieben.
+//
+// Die Job-Zeilen werden ARCHIVIERT, nicht geloescht (Entscheid des Eigentuemers,
+// 12.12.2026). Damit bleiben `ref_id`, `job_id` und die Kosten-/Ergebnis-Historie
+// aufloesbar. Die aktive Lesemenge ist `jobs_active` (Sicht in migrate.mjs);
+// Punktabfragen nach id sehen die Archivzeile weiter.
 export function deleteSession(id, { force = false } = {}) {
   const row = get('SELECT * FROM sessions WHERE id = ?', id)
   if (!row) throw Object.assign(new Error('Session unbekannt'), { code: 'not_found' })
@@ -245,6 +249,11 @@ export function deleteSession(id, { force = false } = {}) {
       { code: 'conflict' },
     )
   }
+  const archivedAt = nowIso()
+  const archivedJobs = Number(get(
+    'SELECT COUNT(*) AS n FROM jobs WHERE session_id = ? AND archived_at IS NULL',
+    id,
+  )?.n || 0)
   const deleted = tx(() => {
     run('DELETE FROM session_messages WHERE session_id = ?', id)
     run('DELETE FROM session_notes WHERE session_id = ?', id)
@@ -252,16 +261,12 @@ export function deleteSession(id, { force = false } = {}) {
     run('DELETE FROM session_reports WHERE session_id = ?', id)
     run('DELETE FROM job_inbox WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
     run('DELETE FROM job_waits WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
-    // Verbindung loesen, Zeilen behalten: XP-Summen (progression.mjs) und
-    // Telemetrie-Kennzahlen (analytics/risk.mjs, guild/ranking.mjs) bleiben
-    // damit rueckwirkend unveraendert. Die Joins auf `jobs` finden danach
-    // nichts mehr — genau wie nach einem echten Loeschen des Jobs.
-    run('UPDATE agent_work_telemetry SET job_id = NULL WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
-    run('UPDATE progression_ledger SET ref_id = NULL WHERE ref_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
-    // Gleiche Regel fuer den Lernimpuls: die Zeile ist ein Beleg, der Job ist
-    // der Bezug. Der Bezug faellt, der Beleg bleibt.
-    run('UPDATE skill_impulses SET job_id = NULL WHERE job_id IN (SELECT id FROM jobs WHERE session_id = ?)', id)
-    run('DELETE FROM jobs WHERE session_id = ?', id)
+    // Job-Zeilen bleiben: XP-Summen (progression.mjs), Telemetrie-Kennzahlen
+    // (analytics/risk.mjs, guild/ranking.mjs) und die Kosten-/Ergebnis-Historie
+    // behalten ihren Bezug. `ref_id` und `job_id` werden NICHT mehr genullt —
+    // genau das erzeugte die Ledger-Waisen. Die Archivmarke nimmt die Zeilen
+    // aus der aktiven Menge.
+    run('UPDATE jobs SET archived_at = ? WHERE session_id = ? AND archived_at IS NULL', archivedAt, id)
     run('DELETE FROM mission_reports WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)
     run('DELETE FROM mission_stages WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)
     run('DELETE FROM mission_steps WHERE mission_id IN (SELECT id FROM missions WHERE session_id = ?)', id)
@@ -273,7 +278,12 @@ export function deleteSession(id, { force = false } = {}) {
     return true
   })
   if (!deleted) throw Object.assign(new Error('Session konnte nicht geloescht werden'), { code: 'not_found' })
-  auditSession('session.delete', { sessionId: id, workspace: row.workspace || null })
+  auditSession('session.delete', {
+    sessionId: id,
+    workspace: row.workspace || null,
+    archivedJobs,
+    reason: 'archiviert statt geloescht (Eigentuemer-Entscheid)',
+  })
   return { id, deleted: true, workspaceUntouched: row.workspace || null }
 }
 

@@ -49,9 +49,9 @@ export function statusFor(state, sessionId = '') {
     runningJobs,
     waitingJobs,
     managerHeartbeat: managerHeartbeatInfo,
-    queue: get(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'queued'`).n,
+    queue: get(`SELECT COUNT(*) AS n FROM jobs_active WHERE state = 'queued'`).n,
     blockedMissions: get(`SELECT COUNT(*) AS n FROM missions WHERE state = 'blocked'`).n,
-    blockedJobs: get(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'blocked'`).n,
+    blockedJobs: get(`SELECT COUNT(*) AS n FROM jobs_active WHERE state = 'blocked'`).n,
     openEscalations: get(`SELECT COUNT(*) AS n FROM escalations WHERE state != 'resolved'`).n,
     jobs: jobList.jobs.map((job) => jobEntry(job, jobList, model)),
     board,
@@ -77,8 +77,8 @@ function hostOf(model) {
 // war das Buero leer, obwohl die gewaehlte Session Arbeit hatte.
 function jobListFor(sessionId) {
   const jobRows = sessionId
-    ? all('SELECT * FROM jobs WHERE session_id = ? ORDER BY created_at DESC LIMIT 50', sessionId)
-    : all('SELECT * FROM jobs ORDER BY created_at DESC LIMIT 50')
+    ? all('SELECT * FROM jobs_active WHERE session_id = ? ORDER BY created_at DESC LIMIT 50', sessionId)
+    : all('SELECT * FROM jobs_active ORDER BY created_at DESC LIMIT 50')
   const jobs = jobRows.map(jobFromRow)
   const rawJob = new Map(jobRows.map((row) => [row.id, row]))
   // Veraltet ist abgeleitet: Job-Revision < Mission-Revision. Keine Spalte,
@@ -88,7 +88,7 @@ function jobListFor(sessionId) {
   )
   // Kinderzahl je Job: die Akte und der Graph sollen nicht raten muessen.
   const childCounts = new Map(
-    all('SELECT parent_id, COUNT(*) AS n FROM jobs WHERE parent_id IS NOT NULL GROUP BY parent_id')
+    all('SELECT parent_id, COUNT(*) AS n FROM jobs_active WHERE parent_id IS NOT NULL GROUP BY parent_id')
       .map((row) => [row.parent_id, row.n]),
   )
   return { jobs, rawJob, missionRevisions, childCounts }
@@ -138,7 +138,7 @@ function boardBlock() {
 // Manager sind sonst als Kante unsichtbar, obwohl der Baum sie kennt.
 function stateJobs(sessionId, state) {
   return all(
-    `SELECT id, role, parent_id, started_at FROM jobs WHERE state = '${state}'${sessionId ? ' AND session_id = ?' : ''} ORDER BY started_at ASC`,
+    `SELECT id, role, parent_id, started_at FROM jobs_active WHERE state = '${state}'${sessionId ? ' AND session_id = ?' : ''} ORDER BY started_at ASC`,
     ...(sessionId ? [sessionId] : []),
   ).map((row) => ({ id: row.id, role: row.role, parentId: row.parent_id || null, startedAt: row.started_at }))
 }

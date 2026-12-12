@@ -97,7 +97,12 @@ export const CORE_SQL = `
     reasoning_effort TEXT,
     created_at TEXT NOT NULL,
     started_at TEXT,
-    finished_at TEXT
+    finished_at TEXT,
+    -- Archiv statt Loeschen: dieser Zeitstempel markiert eine Job-Zeile, deren
+    -- Session geloescht wurde. Die Zeile bleibt als Beleg fuer Ledger,
+    -- Telemetrie und Kosten. Gelesen wird sie nur ueber die Sicht jobs_active
+    -- (aktive Menge) bzw. ueber Punktabfragen nach id (Historie).
+    archived_at TEXT
   );
   CREATE INDEX IF NOT EXISTS jobs_created ON jobs(created_at);
   CREATE INDEX IF NOT EXISTS jobs_state ON jobs(state);

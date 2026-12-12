@@ -77,7 +77,7 @@ export async function reconcile({ limit = 20 } = {}) {
 // 1. Abgelaufene Lease: erst neu einordnen, beim zweiten Mal sichtbar blocken.
 function sweepExpiredLeases(out, now, budget) {
   const expired = all(
-    `SELECT id FROM jobs
+    `SELECT id FROM jobs_active
       WHERE state = 'running' AND lease_until IS NOT NULL AND lease_until < ?
       ORDER BY lease_until ASC LIMIT ?`,
     now,
@@ -115,7 +115,7 @@ function sweepExpiredLeases(out, now, budget) {
 function sweepOrphanChildren(out, budget) {
   const orphans = all(
     `SELECT j.id, j.parent_id, p.state AS parent_state
-       FROM jobs j JOIN jobs p ON p.id = j.parent_id
+       FROM jobs_active j JOIN jobs p ON p.id = j.parent_id
       WHERE j.state = 'running'
         AND p.state IN (${TERMINAL_PARENTS.map(() => '?').join(',')})
       ORDER BY j.created_at ASC LIMIT ?`,
@@ -141,7 +141,7 @@ function sweepOrphanChildren(out, budget) {
 // eine Zeile, die den naechsten Wake falsch adressiert.
 function sweepStaleWaits(out, budget) {
   const staleWaits = all(
-    `SELECT w.job_id FROM job_waits w JOIN jobs j ON j.id = w.job_id
+    `SELECT w.job_id FROM job_waits w JOIN jobs_active j ON j.id = w.job_id
       WHERE j.state <> 'waiting' LIMIT ?`,
     Math.max(1, budget - out.actions),
   )
@@ -159,7 +159,7 @@ function sweepStaleWaits(out, budget) {
 function sweepStaleLocks(out, now, budget) {
   const staleLocks = all(
     `SELECT w.workspace, w.job_id, j.state AS job_state
-       FROM workspace_locks w LEFT JOIN jobs j ON j.id = w.job_id
+       FROM workspace_locks w LEFT JOIN jobs_active j ON j.id = w.job_id
       WHERE w.lease_until < ? OR j.id IS NULL OR j.state <> 'running'
       ORDER BY w.lease_until ASC LIMIT ?`,
     now,

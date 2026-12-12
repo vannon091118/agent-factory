@@ -15,7 +15,7 @@ export async function boardPost(input) {
 export const runsList = (limit = 20) =>
   all(
     `SELECT r.id, r.source, r.pid, r.started_at, r.ended_at, r.outcome,
-       (SELECT COUNT(*) FROM jobs j WHERE j.run_id = r.id) AS jobs
+       (SELECT COUNT(*) FROM jobs_active j WHERE j.run_id = r.id) AS jobs
      FROM runs r ORDER BY r.started_at DESC LIMIT ?`,
     Math.max(1, Math.min(Number(limit) || 20, 100)),
   ).map((r) => ({

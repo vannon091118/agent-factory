@@ -154,7 +154,7 @@ function projectIdentities(rows, metrics) {
 function progressionNeedsSync() {
   try {
     return Boolean(get(
-      `SELECT 1 AS pending FROM jobs j
+      `SELECT 1 AS pending FROM jobs_active j
        WHERE j.state IN ('complete', 'failed', 'cancelled', 'blocked')
          AND COALESCE(j.job_kind, 'work') != 'skill_outjob'
          AND NOT EXISTS (SELECT 1 FROM progression_ledger l WHERE l.source_key = 'job:' || j.id)

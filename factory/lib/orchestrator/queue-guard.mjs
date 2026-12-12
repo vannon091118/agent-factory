@@ -83,7 +83,7 @@ export async function raiseBlockedJob(row, reason) {
 export async function blockWhitelisted(whitelist) {
   if (!whitelist) return
   const blocked = all(
-    `SELECT id, role, parent_id FROM jobs WHERE state = 'queued' AND role NOT IN (${whitelist.map(() => '?').join(',')})`,
+    `SELECT id, role, parent_id FROM jobs_active WHERE state = 'queued' AND role NOT IN (${whitelist.map(() => '?').join(',')})`,
     ...whitelist,
   )
   for (const job of blocked) {

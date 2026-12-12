@@ -19,7 +19,7 @@ const assigned = new Map()
 
 function runningByRoute() {
   const counts = {}
-  for (const row of all(`SELECT provider, model, COUNT(*) AS n FROM jobs WHERE state = 'running' AND provider IS NOT NULL GROUP BY provider, model`)) {
+  for (const row of all(`SELECT provider, model, COUNT(*) AS n FROM jobs_active WHERE state = 'running' AND provider IS NOT NULL GROUP BY provider, model`)) {
     if (row.provider) counts[`${row.provider}:${row.model || ''}`] = Number(row.n) || 0
   }
   return counts

@@ -10,7 +10,8 @@ import { WRITE_ROLES, isTerminalState } from '../domain/hierarchy.mjs'
 const SUCCESS_STATES = new Set(['complete', 'complete_with_warnings'])
 
 // Kandidaten sind eingeordnete Jobs, sortiert nach der einzigen Prioritaet,
-// die der Nutzer setzt; `created_at`/`rowid` machen die Reihenfolge stabil.
+// die der Nutzer setzt; `created_at`/`row_id` machen die Reihenfolge stabil
+// (`row_id` = Einfuegereihenfolge aus der Sicht `jobs_active`).
 // Rueckgabe ist immer ein Array: der Pump iteriert und ueberspringt blockierte
 // Kandidaten, statt beim ersten Hindernis die ganze Welle stehen zu lassen.
 export function nextCandidate({ whitelist = null, limit = 50 } = {}) {
@@ -18,14 +19,14 @@ export function nextCandidate({ whitelist = null, limit = 50 } = {}) {
   const max = Math.max(1, Number(limit) || 50)
   return roles
     ? all(
-        `SELECT * FROM jobs WHERE state = 'queued' AND role IN (${roles.map(() => '?').join(',')})
-          ORDER BY priority DESC, created_at ASC, rowid ASC LIMIT ?`,
+        `SELECT * FROM jobs_active WHERE state = 'queued' AND role IN (${roles.map(() => '?').join(',')})
+          ORDER BY priority DESC, created_at ASC, row_id ASC LIMIT ?`,
         ...roles,
         max,
       )
     : all(
-        `SELECT * FROM jobs WHERE state = 'queued'
-          ORDER BY priority DESC, created_at ASC, rowid ASC LIMIT ?`,
+        `SELECT * FROM jobs_active WHERE state = 'queued'
+          ORDER BY priority DESC, created_at ASC, row_id ASC LIMIT ?`,
         max,
       )
 }

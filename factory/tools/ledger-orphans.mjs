@@ -1,10 +1,10 @@
-// Waisen im Ledger: XP-Zeilen ohne Job-Beleg.
+// Waisen im Ledger: XP-Zeilen ohne aufloesbaren Job-Beleg.
 //
-// `deleteSession` setzt `progression_ledger.ref_id` auf NULL und loescht danach
-// die Job-Zeile. Die XP-Summe bleibt, der Beleg nicht. Es gibt keinen
-// Nachbuch-Pfad. Dieses Werkzeug zaehlt den Schaden je Rolle und Agent — es
-// repariert nichts. Ob Jobs archiviert oder Loeschungen verweigert werden,
-// entscheidet der Eigentuemer (todo.md), nicht dieses Skript.
+// Seit der Archivierung (12.12.2026) setzt `deleteSession` den Verweis nicht
+// mehr auf NULL: der Job bleibt als Archivzeile stehen, `ref_id` loest auf. Eine
+// Waise ist deshalb nur noch eine Zeile ohne `ref_id` (Altbestand) oder mit
+// einem Verweis auf eine wirklich fehlende Zeile. Dieses Werkzeug zaehlt sie je
+// Rolle und Agent; es repariert nichts.
 //
 // Aufruf: `node factory/tools/ledger-orphans.mjs [--json]`.
 import { pathToFileURL } from 'node:url'
@@ -12,11 +12,12 @@ import { all } from '../lib/db.mjs'
 
 export function orphanLedgerRows() {
   return all(`
-    SELECT role, COALESCE(agent_id, '') AS agent_id, COUNT(*) AS rows, COALESCE(SUM(xp_delta), 0) AS xp
-    FROM progression_ledger
-    WHERE ref_id IS NULL
-    GROUP BY role, COALESCE(agent_id, '')
-    ORDER BY role, agent_id
+    SELECT l.role, COALESCE(l.agent_id, '') AS agent_id, COUNT(*) AS rows, COALESCE(SUM(l.xp_delta), 0) AS xp
+    FROM progression_ledger l
+    LEFT JOIN jobs j ON j.id = l.ref_id
+    WHERE l.ref_id IS NULL OR j.id IS NULL
+    GROUP BY l.role, COALESCE(l.agent_id, '')
+    ORDER BY l.role, agent_id
   `).map((row) => ({
     role: String(row.role),
     agentId: String(row.agent_id || ''),

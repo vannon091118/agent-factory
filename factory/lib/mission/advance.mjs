@@ -233,7 +233,7 @@ async function advanceMissionsInner() {
       // neu eingeordnet — jeweils mit Trace.
       if (current.state === 'starting') {
         const legacy = all(
-          `SELECT id FROM jobs WHERE role = 'orchestrator' AND mission_id = ?
+          `SELECT id FROM jobs_active WHERE role = 'orchestrator' AND mission_id = ?
              AND state IN ('queued', 'running') AND task LIKE ? ORDER BY created_at DESC LIMIT 2`,
           mission.id,
           `%AUTONOME MISSION ${mission.id}%`,

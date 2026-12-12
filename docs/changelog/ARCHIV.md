@@ -10,7 +10,8 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-12: `0.0.13s` ist hier, weil `0.0.14` den Changelog
+Stand 2026-12-12: `0.0.13u` ist hier, weil der Nachtrag zur Job-Archivierung
+(`0.0.14`) den Changelog ueber 300 Zeilen schob. `0.0.13s` ist hier, weil `0.0.14` den Changelog
 über 300 Zeilen schob. `0.0.13r` ist hier, weil `0.0.13z` (Doku am gemergten Kopf)
 den Changelog ueber 300 Zeilen schob. `0.0.13m` ist hier, weil `0.0.13t` den Changelog ueber
 300 Zeilen schob. Stand 2026-12-10: `0.0.13k` ist hier, weil `0.0.13p` (Fehlerklassen) den
@@ -56,6 +57,27 @@ Stand 2026-12-11: `0.0.13p` ist hier, weil `0.0.13w` den Changelog
 Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
 Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
+
+## 0.0.13u — 2026-12-11 — Stufe 1 verliert nicht mehr an einem Rollennamen (Stand 10.12.)
+
+**Fund aus der ersten Live-Runde**
+
+- **Ein erlaubter Rollenname galt als erfunden.** `board.checked` akzeptierte
+  nur Rollen, die schon einen Status oder einen Kind-Job hatten. Der
+  Orchestrator in Stufe 1 schrieb `checked: ["atomizer"]` — `atomizer` ist eine
+  direkte Kind-Rolle aus `HIERARCHY` — und bekam `board.checked nennt
+  unbekannte Rolle: atomizer`. Zwei Wiederholungen spaeter blockierte die
+  Mission im Plan, ohne ein einziges Werkzeug zu rufen. Jetzt zaehlen die
+  direkten Kinder der eigenen Rolle mit; Namen ausserhalb von Baum und
+  Statusliste fallen weiter durch.
+- Beleg: eigene DB, echter Daemon auf 7903, echtes Modell
+  (`nvidia/nemotron-3.5-lightning-30b-a3b`), Auftrag "hallo() in
+  factory/lib/hallo.mjs und Bericht nach factory/state/hallo.md". Vorher:
+  Job `complete_with_errors`, exit 95, `board.checked nennt unbekannte Rolle:
+  atomizer`. Nachher (7904): kein Rollenfehler mehr, aber der Orchestrator
+  delegiert nicht und liefert `partial` — exit 96. Das ist die zweite,
+  getrennte Baustelle und steht im Bericht, nicht in diesem Eintrag.
+- `job-contract` 22/22, `contract-plan` 36/36, `contract-fields` gruen.
 
 ## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
 
