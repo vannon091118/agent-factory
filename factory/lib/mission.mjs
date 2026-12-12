@@ -38,7 +38,7 @@ import { buildPreflight } from './mission/preflight.mjs'
 import { applyPreflight, listRights, refreshRightsPrompt } from './mission/rights.mjs'
 import { impactFor } from './inbox.mjs'
 import { classifyMissionShape } from './intake/classify.mjs'
-
+import { applyMissionBaseline, boundRepoId } from './mission/baseline.mjs'
 export { MISSION_STAGES } from './mission/stages.mjs'
 export { stageGate, treeState, evidenceRoot } from './mission/gate.mjs'
 export {
@@ -53,14 +53,12 @@ export {
 } from './mission/report.mjs'
 export { completeMission, blockMission } from './mission/markers.mjs'
 export { advanceMissions } from './mission/advance.mjs'
-
 // Scope-Neuausrichtung: Revision erhoehen, Arbeit unter der alten Revision
 // verwerfen, Stufe unter der neuen Revision neu einordnen. Eine Nachricht an
 // den Manager waere keine Umsteuerung.
 export function updateMissionScope(id, input = {}) {
   return withMissionLock(() => updateMissionScopeInner(id, input))
 }
-
 async function updateMissionScopeInner(id, input = {}) {
   const mission = getMission(id)
   if (!mission) throw Object.assign(new Error('Mission unbekannt'), { code: 'not_found' })
@@ -146,7 +144,6 @@ async function updateMissionScopeInner(id, input = {}) {
   })
   return getMission(id)
 }
-
 // Neue Mission: Planen, nicht selbst implementieren. Der erste Job gehört dem
 // persistenten Orchestrator; die weiteren Stufen startet der Heartbeat.
 // Die Abnahme steht im freigegebenen Katalog als Pflichtfrage. Sie ist damit
@@ -213,14 +210,15 @@ export async function startMission({
     state: battle ? 'blocked' : 'running',
     stage: battle ? 'team-meeting' : MISSION_STAGES[0].id,
     stage_index: 0,
+    repo_id: boundRepoId(session),
     created_at: at,
     updated_at: at,
   }
   tx(() => {
-    run(`INSERT INTO missions(id, session_id, goal, scope, acceptance, work_shape, revision, state, stage, stage_index, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    run(`INSERT INTO missions(id, session_id, goal, scope, acceptance, work_shape, revision, state, stage, stage_index, repo_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       mission.id, mission.session_id, mission.goal, mission.scope, mission.acceptance, mission.work_shape, mission.revision,
-      mission.state, mission.stage, mission.stage_index, mission.created_at, mission.updated_at)
+      mission.state, mission.stage, mission.stage_index, mission.repo_id, mission.created_at, mission.updated_at)
     for (const stage of MISSION_STAGES) {
       run(`INSERT INTO mission_stages(mission_id, stage, state, updated_at) VALUES (?, ?, 'pending', ?)`,
         mission.id, stage.id, at)
@@ -245,6 +243,8 @@ export async function startMission({
       prior: [],
     }),
   })
+  // Vor der ersten Phase steht die Basis fest: Commit, Zeitpunkt und Repo.
+  await applyMissionBaseline(mission)
   if (battle) {
     try {
       // Vor dem Enqueue auf running: der Pump kann den Job sofort starten und

@@ -76,7 +76,7 @@ export const AREAS = Object.freeze({
   },
   config: {
     prefixes: ['factory/config.json', 'factory/server/', 'factory/server.mjs', 'factory/shared/', 'shared/'],
-    suites: ['runtimeMode', 'auth', 'authRead', 'controlPlaneE2e', 'hooks', 'daemonIdentity', 'rpmClock'],
+    suites: ['runtimeMode', 'auth', 'authRead', 'controlPlaneE2e', 'hooks', 'daemonIdentity', 'rpmClock', 'ereignisSprache'],
   },
   identity: {
     prefixes: ['factory/lib/identities.mjs', 'factory/lib/roles.mjs', 'factory/lib/forum/', 'factory/lib/prompt', 'factory/lib/legacy-team.mjs', 'factory/lib/review-independence.mjs'],

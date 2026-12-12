@@ -12,6 +12,13 @@ const GITHUB_ROOT = path.join(DATA_DIR, 'github')
 export const REPOS_ROOT = path.join(GITHUB_ROOT, 'repos')
 export const WORKTREES_ROOT = path.join(GITHUB_ROOT, 'worktrees')
 
+// Der einzige Push-Ziel-Zweig, solange der Benutzer nichts anderes vorgibt.
+// Er wird beim Verbinden angelegt und ausgecheckt; ein Push auf den
+// Basisbranch ist damit kein Versehen mehr, sondern eine ausdrueckliche
+// Entscheidung.
+export const FACTORY_BRANCH = 'Factory-Branch'
+const PUSH_TARGET_KEY = (repoId) => `github.push.${repoId}`
+
 const FULL_NAME = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/
 // `..`, `//`, ein fuehrender Punkt oder Strich und ein `.lock`-Ende sind keine
 // Branch-Namen, sondern Pfad- und Ref-Tricks. Git wuerde sie teils annehmen;
@@ -95,6 +102,40 @@ export function listRepos() {
 
 export function findRepo(fullName) {
   return get('SELECT id, full_name, default_branch, local_path, factory_trusted, connected_at FROM github_repos WHERE lower(full_name) = lower(?)', String(fullName || '').trim()) || null
+}
+
+// Das Push-Ziel ist Zustand, nicht Ableitung: der Benutzer kann es setzen,
+// und die Anzeige muss denselben Wert nennen wie der Guard.
+export function pushTarget(repoId) {
+  const row = get('SELECT value FROM meta WHERE key = ?', PUSH_TARGET_KEY(String(repoId || '')))
+  if (!row?.value) return FACTORY_BRANCH
+  try {
+    return checkBranch(row.value)
+  } catch {
+    return FACTORY_BRANCH
+  }
+}
+
+export function setPushTarget(repoId, branch, { confirm = false } = {}) {
+  const repo = repoById(repoId)
+  if (confirm !== true) throw badRequest('Push-Ziel muss ausdruecklich bestaetigt werden')
+  const clean = checkBranch(branch)
+  run(
+    `INSERT INTO meta(key, value) VALUES (?, ?)
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+    PUSH_TARGET_KEY(repo.id), clean,
+  )
+  return { repoId: repo.id, branch: clean }
+}
+
+// Welcher Fabrik-Klon liegt an diesem Pfad? Der Schreib-Guard und die
+// Missionsbindung lesen dieselbe Antwort; ein zweiter Vergleich waere eine
+// zweite Wahrheit.
+export function repoForPath(dir) {
+  const wanted = path.resolve(String(dir || ''))
+  const fold = (value) => (process.platform === 'win32' ? value.toLowerCase() : value)
+  return all('SELECT id, full_name, default_branch, local_path FROM github_repos')
+    .find((repo) => fold(path.resolve(repo.local_path)) === fold(wanted)) || null
 }
 
 export function repoById(id) {

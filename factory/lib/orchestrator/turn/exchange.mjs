@@ -77,6 +77,7 @@ async function callModel(turn, attempt) {
       workspaceRoot: job.workspaceRoot || ROOT,
       workspaceName: job.workspace || null,
       workspaceReadOnly: job.workspaceReadOnly === true,
+      factoryWorktree: job.factoryWorktree || null,
       stepHook: makeStepHook(turn),
     })
     emitStage('provider_call', performance.now() - providerStarted, {

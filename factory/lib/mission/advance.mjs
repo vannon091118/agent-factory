@@ -5,19 +5,17 @@ import { config, nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { isTerminalState } from '../domain/hierarchy.mjs'
 import { blockingFindings } from '../domain/contract.mjs'
-
 import { evidenceRoot, stageGate, treeState } from './gate.mjs'
 import { reportStall } from './report.mjs'
 import { enqueueStage, stageIndexOf } from './schedule.mjs'
 import { blockMission, completeMission } from './markers.mjs'
+import { applyBaselineBeforeStage } from './baseline.mjs'
 import { withMissionLock } from './lock.mjs'
 import { completeStepsForStage, loadPlan, nextStage, writePlan } from './plan.mjs'
-
 // Eine Stufe wird nur weitergegeben, wenn ihr kompletter Delegationsbaum
 // terminal und fehlerfrei ist — kein "complete" des Managers darf eine noch
 // laufende Kinderkette überholen.
 let advancing = false
-
 // Ein fehlgeschlagener Release-Versuch darf nicht endlos wiederholen: der
 // Snapshot kostet Sekunden, und ein Heartbeat, der ihn ewig neu startet,
 // blockiert nichts, aber er kommt nie an. Nach drei Fehlversuchen blockt die
@@ -196,6 +194,7 @@ async function advanceMissionsInner() {
         await reportStall(mission, replanCurrent, previous)
         continue
       }
+      if (!(await applyBaselineBeforeStage(mission))) continue
       try {
         const { job } = await enqueueStage(mission, replanStage, mission.stage_step_id || null)
         await trace('mission.replanned', {
@@ -397,6 +396,7 @@ async function advanceMissionsInner() {
       advanced.push(mission.id)
       continue
     }
+    if (!(await applyBaselineBeforeStage(mission))) continue
     try {
       await enqueueStage(mission, next.stage, next.stepId || null)
       advanced.push(mission.id)

@@ -19,16 +19,13 @@ import {
   reportSummary,
   reportTitle,
 } from '/ui/job-report.js'
-
 // Re-Exporte binden lokal nichts. Die beiden Namen werden im Closure-Koerper
 // benutzt (uiMode-Zeile 25, pushEvent-Filter, Trace-Filter) und brauchen daher
 // eine echte Import-Bindung; der Re-Export bleibt fuer die oeffentliche Flaeche
 // zusaetzlich stehen. Ohne diesen Import wirft createStore() beim Aufruf
 // `ReferenceError: resolveUiMode is not defined` und der L4-Boot stirbt.
 import { resolveUiMode, visibleEvent, domainsForEvent as baseDomainsForEvent } from '/ui/store-mode.js'
-
 export { resolveUiMode, canBootReactL4, visibleEvent } from '/ui/store-mode.js'
-
 // Gilden-Ereignisse leben in derselben SSE-Wahrheit wie Progression, Status
 // und Sessions. Der Basis-Selektor bleibt modular; die Gilde wird hier
 // ergaenzt, damit ein Skill-/Job-Abschluss das Gilden-Panel mitzieht.
@@ -872,12 +869,15 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     return workspace
   }
 
-  const removeWorkspace = async (id) => {
+  // `confirm: true` heisst: der Dialog hat bereits zugestimmt. Der Server
+  // verlangt die Bestaetigung trotzdem im Request; die Oberflaeche ist keine
+  // Autorisierung.
+  const removeWorkspace = async (id, { confirm = false } = {}) => {
     const workspace = state.workspaces.find((item) => item.id === id)
     if (!workspace?.removable) { showToast('Env-Workspaces lassen sich hier nicht entfernen'); return false }
-    if (!globalThis.confirm?.(`Workspace „${workspace.label || id}“ aus der Registry entfernen? Der Ordner bleibt unberuehrt.`)) return false
+    if (!confirm && !globalThis.confirm?.(`Workspace „${workspace.label || id}“ aus der Registry entfernen? Der Ordner bleibt unberuehrt.`)) return false
     try {
-      await apiFn('/api/workspaces/' + encodeURIComponent(id), { method: 'DELETE' })
+      await apiFn('/api/workspaces/' + encodeURIComponent(id) + '?confirm=1', { method: 'DELETE' })
       if (state.selectedWorkspace === id) setState({ selectedWorkspace: '', projectLabel: '' })
       showToast('Workspace entfernt · Ordner bleibt unberuehrt')
       try { await refreshAll() } catch (error) {
@@ -938,13 +938,13 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
     }
   }
 
-  const deleteArchivedSession = async (id) => {
+  const deleteArchivedSession = async (id, { confirm = false } = {}) => {
     const sid = String(id || '')
     if (!sid) return false
     const session = state.sessions.find((s) => s.id === sid)
-    if (!globalThis.confirm?.(`Session „${session?.name || sid}“ endgueltig loeschen? Verlauf, Notizen und Auftraege werden entfernt. Workspace und Projektdateien bleiben unberuehrt.`)) return false
+    if (!confirm && !globalThis.confirm?.(`Session „${session?.name || sid}“ endgueltig loeschen? Verlauf, Notizen und Auftraege werden entfernt. Workspace und Projektdateien bleiben unberuehrt.`)) return false
     try {
-      await apiFn('/api/sessions/' + encodeURIComponent(sid), { method: 'DELETE' })
+      await apiFn('/api/sessions/' + encodeURIComponent(sid) + '?confirm=1', { method: 'DELETE' })
       showToast('Session endgueltig geloescht')
       if (state.selectedSessionId === sid) {
         setState({ selectedSessionId: '', optimisticChat: [] })
