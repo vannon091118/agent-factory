@@ -84,6 +84,13 @@ const contractBlock = (extra = {}) => {
 }
 
 try {
+  const { config } = await import('../lib/store.mjs')
+  // Eine Contract-Runde, nicht drei. Der Fall misst den Wartezustand des
+  // Parents, nicht die Geduld des Kindes: mit `contractRetries` aus der
+  // Betreiberkonfiguration haengt die Laufzeit des Falls an einer Zahl, die
+  // niemand fuer den Test setzt. Ein Versuch macht das Kind in Sekunden
+  // terminal, ohne die Aussage zu aendern (es endet weiter ohne Contract).
+  config.contractRetries = 0
   const { init, shutdown } = await import('../lib/orchestrator.mjs')
   const { createSession } = await import('../lib/session-repo.mjs')
   const { startMission } = await import('../lib/mission.mjs')
@@ -114,6 +121,20 @@ try {
     }
     return get('SELECT * FROM jobs WHERE id = ?', id) || null
   }
+  // Auf ein Ereignis warten, nicht auf eine Dauer. Die Frist ist nur ein
+  // Waechter gegen einen haengenden Lauf; sie behauptet nichts ueber Tempo.
+  const waitForEvent = async (predicate, timeoutMs = 30000) => {
+    const deadline = Date.now() + timeoutMs
+    while (Date.now() < deadline) {
+      for (const row of all('SELECT type, data FROM events ORDER BY seq DESC LIMIT 400')) {
+        let data = {}
+        try { data = JSON.parse(row.data || '{}') } catch { data = {} }
+        if (predicate({ type: row.type, data })) return { type: row.type, data }
+      }
+      await sleep(50)
+    }
+    return null
+  }
 
   // --- 1./2. Werkzeugliste der Stufe 1 -------------------------------------
   // Erwartung: Phase `plan` gibt Lesen und Delegieren. Wer delegieren soll,
@@ -137,8 +158,10 @@ try {
   const sessionA = createSession({ name: 'Gaps-Stufe-ohne-Kind', project: 'factory' })
   // Skript vor dem Enqueue: der Worker greift den Job sofort, ein spaeteres
   // Setzen kaeme zu spaet und der Fall pruefte den leeren Stub.
-  // Vier Antworten: `contractRetries` wiederholt den Contract, jeder Versuch
-  // braucht seine eigene Antwort. Zu wenige Eintraege pruefen den leeren Stub.
+  // Vier Antworten: der Missionsstart verbraucht mehr als einen
+  // Stage-Aufruf, bevor der Orchestrator-Turn den Contract bekommt. Diese
+  // Suite setzt `contractRetries = 0` (siehe oben), der Contract wird also
+  // genau einmal geprueft; der Vorrat deckt den Vorlauf, nicht Wiederholungen.
   script = Array.from({ length: 4 }, () => ({ content: contractBlock() }))
   const runA = await startMission({ goal: 'Gaps: Stufe 1 meldet complete ohne zu delegieren.', sessionId: sessionA.id })
   const afterA = await waitJob(runA.job.id)
@@ -164,24 +187,32 @@ try {
   ok('dispatch.stage_waits', afterB?.state === 'waiting', JSON.stringify({ state: afterB?.state, exit: afterB?.exit }))
   // Der Parent bleibt auch nach dem Kind-Ende parked. Das Kind endet ohne
   // Contract, sein Handoff ist leer; ein Weckruf mit leerer Hand gibt dem
-  // Manager den naechsten 95. Deterministisch: auf das Kind-Ende warten, dann
-  // laenger als der alte Weckpfad (~8 ms) pausieren — der Heartbeat ist hier
-  // auf 10 Minuten gesetzt und greift nicht dazwischen.
+  // Manager den naechsten 95. Der Fall wartet auf das belegte Ereignis
+  // (`job.end` des Kindes, dann `manager.wake_deferred` des Parents) statt auf
+  // eine Pause. Eine feste Frist war hier falsch: das Kind laeuft seine
+  // Contract-Versuche aus `config.contractRetries` mit Backoff durch, und das
+  // dauert laenger als jede kurze Wartezeit. Der Heartbeat steht im Test auf
+  // 10 Minuten und ist kein zweiter Weckpfad.
   const childB = childrenB[0]?.id || null
-  let childEnd = null
-  if (childB) {
-    const deadline = Date.now() + 5000
-    while (Date.now() < deadline) {
-      const row = get('SELECT state FROM jobs WHERE id = ?', childB)
-      if (row && !['queued', 'running', 'waiting'].includes(String(row.state))) { childEnd = row; break }
-      await sleep(50)
-    }
-  }
-  await sleep(300)
+  const childEnd = childB
+    ? await waitForEvent((event) => event.type === 'job.end' && event.data.jobId === childB)
+    : null
+  const deferred = childB
+    ? await waitForEvent((event) => event.type === 'manager.wake_deferred' && event.data.jobId === runB.job.id &&
+        (event.data.ohneContract || []).includes(`department-manager:${childB}`))
+    : null
+  const childRow = childB ? get('SELECT state, exit FROM jobs WHERE id = ?', childB) : null
   const parentAfterChild = get('SELECT state, exit FROM jobs WHERE id = ?', runB.job.id)
   ok('dispatch.stage_waits_after_child_end',
-    Boolean(childEnd) && parentAfterChild?.state === 'waiting',
-    JSON.stringify({ kind: childEnd?.state || null, parent: parentAfterChild?.state || null, exit: parentAfterChild?.exit ?? null }))
+    Boolean(childEnd) && Boolean(deferred) && Boolean(childRow) &&
+      !['queued', 'running', 'waiting'].includes(String(childRow.state)) &&
+      parentAfterChild?.state === 'waiting',
+    JSON.stringify({
+      kind: childRow?.state || null,
+      exit: childRow?.exit ?? null,
+      weckruf: deferred ? 'verzoegert' : 'nicht belegt',
+      parent: parentAfterChild?.state || null,
+    }))
 
   // --- 6./7./8./9. Einzelfaelle auf einem aktiven Parent --------------------
   // Fixture: die Stufe ist `running` (zwischen Setup und Exchange), damit die
