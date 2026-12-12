@@ -52,8 +52,9 @@ export const SAME_ORIGIN_HOSTS = new Set([
   `[::1]:${PORT}`,
   `::1:${PORT}`,
   // Preview-/LAN-Origins kommen ausschliesslich aus einer expliziten Liste.
-  // Der Host-Header bleibt unbenutzt: ein DNS-Rebinding darf sich hier nicht
-  // selbst erlauben, nur weil es den Host-Header faelscht.
+  // Den Host-Header liest `requireTrustedHost`, aber als Behauptung, die nur
+  // gilt, wenn sie in dieser Liste steht. Ein DNS-Rebinding erlaubt sich damit
+  // nichts selbst, nur weil es den Header faelscht.
   ...String(process.env.FACTORY_EXTRA_ORIGINS || '')
     .split(',')
     .map((value) => value.trim())
