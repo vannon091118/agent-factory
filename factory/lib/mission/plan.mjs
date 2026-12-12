@@ -125,6 +125,46 @@ export function planSteps(mission) {
   return loadPlan(mission.id, mission.revision)
 }
 
+// Der Plan-Job der Mission. Eine Adresse, zwei Leser: der Replan holt hier den
+// Plan zur Uebernahme, der Pruefer-Prompt dieselbe Quelle. Ein zweiter
+// SELECT mit anderem Filter waere eine zweite Wahrheit.
+export function planStageJob(mission) {
+  if (!mission?.id) return null
+  const row = get("SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = 'plan'", mission.id)
+  return row?.job_id ? get('SELECT * FROM jobs WHERE id = ?', row.job_id) : null
+}
+
+// Der maschinenlesbare Plan aus dem Contract eines Jobs. Validierung ist Sache
+// des Aufrufers — hier wird nur gelesen, was der Job behauptet.
+export function planFromContract(job) {
+  if (!job?.contract) return null
+  let contract = null
+  try {
+    contract = typeof job.contract === 'string' ? JSON.parse(job.contract) : job.contract
+  } catch {
+    return null
+  }
+  const plan = contract?.plan
+  return plan && typeof plan === 'object' && Array.isArray(plan.steps) ? plan : null
+}
+
+// Ein Plan aus dem Contract ist noch keine Tabellenzeile. Fuer die Wegewahl
+// braucht er dieselben Felder wie `loadPlan`: ordinal aus der Position,
+// depends_on als Array, kein Schritt erledigt.
+export function pendingPlanSteps(plan) {
+  const steps = Array.isArray(plan?.steps) ? plan.steps : []
+  return steps.map((step, index) => ({
+    id: String(step?.id ?? '').trim(),
+    ordinal: index,
+    title: String(step?.title ?? ''),
+    purpose: String(step?.purpose ?? ''),
+    depends_on: Array.isArray(step?.depends_on) ? step.depends_on.map((dep) => String(dep).trim()) : [],
+    expected_result: String(step?.expected_result ?? ''),
+    acceptance: String(step?.acceptance ?? ''),
+    state: 'pending',
+  }))
+}
+
 // Schreibt den Plan einer Revision. Dieselbe Revision wird ersetzt (Replanning
 // ist ein Update, keine zweite Wahrheit); aeltere Revisionen bleiben lesbar.
 export function writePlan(missionId, revision, plan, meta = {}) {
@@ -210,10 +250,13 @@ function dependenciesComplete(step, byId) {
 // Zeilenzahl verschiebt Indizes; `stage` und `stepId` bleiben gueltig.
 // Rueckgabe: null (Abhaengigkeit nicht erfuellt) | { done: true } |
 // { stage, stepId }.
-export function nextStage(missionId, revision, currentStageId, { completedStage = null } = {}) {
+export function nextStage(missionId, revision, currentStageId, { completedStage = null, plan: pending = null } = {}) {
   const start = STAGE_IDS.indexOf(String(currentStageId || ''))
   if (start === -1) return null
-  const plan = loadPlan(missionId, revision)
+  // `pending` ist der Plan aus dem Contract, der noch nicht in
+  // `mission_steps` steht. Er entscheidet die Wegewahl mit, damit die
+  // Uebernahme erst mit dem Stufenabschluss faellt (advance.mjs).
+  const plan = pending ? { steps: pendingPlanSteps(pending) } : loadPlan(missionId, revision)
   if (!plan) {
     // Alter Pfad ohne Plan: die feste Sieben-Stufen-Folge bleibt Default.
     const next = MISSION_STAGES[start + 1]

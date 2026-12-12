@@ -23,7 +23,7 @@ process.env.FACTORY_WORKSPACES = `missiontest=${repoRoot}|rw`
 const { init, shutdown } = await import('../lib/orchestrator.mjs')
 const { createSession, closeSession } = await import('../lib/session-repo.mjs')
 const { startMission, advanceMissions, getMission, MISSION_STAGES } = await import('../lib/mission.mjs')
-const { get, run } = await import('../lib/db.mjs')
+const { all, get, run } = await import('../lib/db.mjs')
 const { statusFor } = await import('../lib/http.mjs')
 const { escalate } = await import('../lib/escalations.mjs')
 const { escalationProblem } = await import('../lib/domain/escalation.mjs')
@@ -376,6 +376,91 @@ try {
     falsNow.stage === 'plan' && falsNow.state === 'running' && Number(falsRow?.replan_pending) === 1 &&
       Number(falsTrace?.n) === 1 && Number(falsSteps?.n) === 0 && planRow?.state !== 'complete',
     `${falsNow.stage}/${falsNow.state}/${falsRow?.replan_pending}/${falsTrace?.n}/${planRow?.state}/steps=${falsSteps?.n}`)
+
+  // Ein echter Kind-Baum statt eines handgeschriebenen Stufen-Contracts: das
+  // Urteil steht im `evil-twin`-Kind, nicht im Stufenjob. Vorher las der Replan
+  // nur den Stufenjob; das Gate zaehlte das Kind, der Replan nicht, und die
+  // Mission blockte ohne zweite Planrunde.
+  const treeSession = sessionFor('Falsifizierung im Kindbaum')
+  const treeStart = await startMission({ goal: 'Mission mit Urteil im Kindbaum.', sessionId: treeSession.id })
+  const planOf = (stepId) => ({
+    steps: [{
+      id: stepId,
+      title: `Schritt ${stepId}`,
+      purpose: 'Ein Schritt, der pruefbar ist.',
+      depends_on: [],
+      expected_result: 'Eine Datei mit Test.',
+      acceptance: 'Der Test deckt die Datei ab.',
+    }],
+  })
+  const planContract = (plan) => JSON.stringify({
+    role: 'orchestrator',
+    status: 'complete',
+    summary: 'Plan geliefert',
+    evidence: ['factory/test/mission.mjs:1'],
+    scope: 'Nur der Kindbaum-Test.',
+    acceptance: 'Der Plan ist maschinenlesbar und falsifizierbar.',
+    plan,
+  })
+  const stamp = () => new Date().toISOString()
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`,
+    planContract(planOf('implement:r1')), stamp(), treeStart.job.id)
+  await advanceMissions()
+  const treeReview = getMission(treeStart.mission.id).stages.find((stage) => stage.stage === 'plan-review')
+  // Die Pruefstufe selbst endet neutral; das Urteil kommt aus dem Kind.
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`,
+    contractFor(), stamp(), treeReview.jobId)
+  // Orchestrator -> Abteilungsmanager -> evil-twin, alle drei in der DB.
+  run(`INSERT INTO jobs(id, role, task, state, exit, contract, created_at, parent_id, session_id, finished_at)
+       VALUES ('job-tree-manager', 'department-manager', 'Planpruefung delegieren', 'complete', 0, ?, ?, ?, ?, ?)`,
+    JSON.stringify({ role: 'department-manager', status: 'complete', summary: 'an evil-twin delegiert', evidence: [], scope: 'Planpruefung', acceptance: 'evil-twin hat geurteilt' }),
+    stamp(), treeReview.jobId, treeSession.id, stamp())
+  run(`INSERT INTO jobs(id, role, task, state, exit, contract, created_at, parent_id, session_id, finished_at)
+       VALUES ('job-tree-twin', 'evil-twin', 'Plan falsifizieren', 'complete', 0, ?, ?, 'job-tree-manager', ?, ?)`,
+    JSON.stringify({
+      role: 'evil-twin',
+      status: 'complete',
+      summary: 'Plan blockiert',
+      evidence: [],
+      verdict: 'block',
+      findings: [{ id: 'k1', severity: 'high', problem: 'Schritt r1 nennt keine Abhaengigkeit', required_correction: 'Abhaengigkeit oder Begruendung nennen' }],
+    }),
+    stamp(), treeSession.id, stamp())
+  await advanceMissions()
+  const afterTree = getMission(treeStart.mission.id)
+  const treeFlag = get('SELECT replan_pending, state FROM missions WHERE id = ?', treeStart.mission.id)
+  const treeSteps = get('SELECT COUNT(*) AS n FROM mission_steps WHERE mission_id = ?', treeStart.mission.id)
+  const treeBlocked = get(
+    "SELECT COUNT(*) AS n FROM events WHERE type = 'mission.blocked' AND json_extract(data, '$.missionId') = ?",
+    treeStart.mission.id,
+  )
+  ok('falsification.child_tree_replans',
+    afterTree.stage === 'plan' && afterTree.state === 'running' && Number(treeFlag?.replan_pending) === 1 &&
+      Number(treeSteps?.n) === 0 && Number(treeBlocked?.n) === 0,
+    `${afterTree.stage}/${afterTree.state}/replan=${treeFlag?.replan_pending}/steps=${treeSteps?.n}/blocked=${treeBlocked?.n}`)
+  // Runde 2: der neue Plan liegt im Contract des neuen Plan-Jobs, das Gate ist
+  // gruen, und erst danach steht er in `mission_steps`.
+  await advanceMissions()
+  const round2 = getMission(treeStart.mission.id).stages.find((stage) => stage.stage === 'plan')
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`,
+    planContract(planOf('implement:r2')), stamp(), round2.jobId)
+  await advanceMissions()
+  const review2 = getMission(treeStart.mission.id).stages.find((stage) => stage.stage === 'plan-review')
+  const review2Task = String(get('SELECT task FROM jobs WHERE id = ?', review2.jobId)?.task || '')
+  ok('falsification.review_reads_plan_from_contract',
+    review2Task.includes('MASCHINENLESBARER PLAN') && review2Task.includes('implement:r2'),
+    review2Task.includes('MASCHINENLESBARER PLAN') ? 'Plan im Prompt' : 'Plan fehlt im Prompt')
+  const noPlanPrompt = promptFor({ id: 'mission-noplan', goal: 'Ziel' }, 1, [], null, { plan: null })
+  ok('falsification.missing_plan_is_finding',
+    noPlanPrompt.includes('MASCHINENLESBARER PLAN: keiner') && /kein Block/.test(noPlanPrompt),
+    'fehlender Plan ist ein Befund, kein Block')
+  run(`UPDATE jobs SET state = 'complete', exit = 0, contract = ?, finished_at = ? WHERE id = ?`,
+    contractFor(), stamp(), review2.jobId)
+  await advanceMissions()
+  const adopted = all('SELECT id FROM mission_steps WHERE mission_id = ? ORDER BY ordinal ASC', treeStart.mission.id)
+  ok('falsification.second_plan_adopted',
+    adopted.length === 1 && String(adopted[0].id).endsWith('implement:r2'),
+    adopted.map((row) => row.id).join(', ') || 'kein Plan')
 
   // Der Schalter schaltet das Gate ab, ohne dass Code neu geschrieben wird.
   config.planFalsification = false

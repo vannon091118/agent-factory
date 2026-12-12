@@ -22,7 +22,6 @@ export const BATTLE_VERSION = 1
 export const BATTLE_OF = 5
 export const BATTLE_STATUS = Object.freeze(['awaiting_approval', 'approved', 'vetoed'])
 export const VOTE_VALUES = Object.freeze(['approve', 'reject', 'abstain'])
-export const VOTE_OUTCOMES = Object.freeze(['approved', 'rejected', 'tie'])
 export const PIN_VERSION = 1
 
 // Ein optionaler Vorlauf vor den sieben Pflichtstufen. Die Stage-ID ist keine
@@ -47,23 +46,6 @@ export const BATTLE_PANEL = Object.freeze(BATTLE_STAGE.panel.map((role) => Objec
   role,
   lens: LENSES[role] || 'unabhaengige Pruefung',
 })))
-
-// Maschinenlesbare Kurzfassung. Die harte Pruefung steht in `validateBattle`,
-// `validateProtocol` und `validateVote`.
-export const BATTLE_SCHEMA = Object.freeze({
-  version: BATTLE_VERSION,
-  battle: Object.freeze(['version', 'id', 'catalogId', 'missionId', 'catalog', 'pins', 'answers', 'protocol', 'vote', 'status', 'approval', 'createdAt']),
-  answer: Object.freeze(['role', 'lens', 'selections', 'note', 'evidence', 'confidence', 'model', 'provider', 'fingerprint']),
-  selection: Object.freeze(['questionKey', 'optionId']),
-  protocol: Object.freeze(['of', 'questions', 'agreement', 'differences', 'summary']),
-  protocolQuestion: Object.freeze(['key', 'text', 'n', 'of', 'status', 'options', 'sides']),
-  protocolOption: Object.freeze(['optionId', 'label', 'n', 'of', 'roles']),
-  vote: Object.freeze(['of', 'ballots', 'approve', 'reject', 'abstain', 'outcome', 'tie']),
-  ballot: Object.freeze(['role', 'lens', 'vote', 'reason', 'model', 'provider', 'fingerprint']),
-  pin: Object.freeze(['role', 'lens', 'provider', 'model', 'capabilities', 'learned', 'fingerprint']),
-  learned: Object.freeze(['scope', 'vector', 'attempts', 'valid', 'failures', 'score']),
-  approval: Object.freeze(['decision', 'by', 'at', 'note', 'override']),
-})
 
 function nowIso() {
   return new Date().toISOString()
@@ -1040,12 +1022,10 @@ export async function releaseBattleJobs(battle, jobs, { enqueue: enqueueFn = nul
   return enqueueBatchFn(list)
 }
 
-export function serializeBattle(battle) {
-  const check = validateBattle(battle)
-  if (!check.ok) throw invalid('battle', check.errors[0])
-  return JSON.stringify(battle, null, 2)
-}
-
+// Das Battle erreicht die Oberflaeche als Objekt: `battle-store.mjs` liest die
+// gespeicherte Zeile und gibt `parseBattle` heraus, `getBattle` und
+// `battleForMission` sind die API. Eine Serialisierung mit eigener Validierung
+// daneben hatte keinen Leser und damit keine Aufgabe.
 export function parseBattle(raw) {
   const parsed = parseJson(raw, 'battle.json')
   const check = validateBattle(parsed)

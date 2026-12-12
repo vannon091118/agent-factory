@@ -26,8 +26,6 @@ export function workspaceWritableFor(sessionId) {
   } catch { return false }
 }
 
-export const RIGHT_STATUSES = Object.freeze(['granted', 'pending', 'denied', 'revoked'])
-
 // Muster dieses Werkzeugs. Ablehnung vor Aufschub vor Zustimmung; "widerruf"
 // ist eine eigene Absicht und keine Ablehnung einer offenen Frage.
 export const RIGHTS_CHAT_PATTERNS = Object.freeze({

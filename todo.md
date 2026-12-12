@@ -1,16 +1,16 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `origin/main` @ `7f11947` (#153), `0.0.17g`,
-Zweig `fix/status-und-gate`.
+Stand: **12.12.2026**, Basis `origin/main` @ `7f11947` (#153), `0.0.17h`,
+Zweig `fix/mission-replan` (gestapelt auf #159).
 
 **Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
 --reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen
 stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 58 Punkte, 51
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 57 Punkte, 50
 `beauftragt`, 7 `Eigentümer`, jeder Punkt mit Datum, zwei mit `Datum unbelegt`
-und Quelle; `P0` 0, `P1` 15, `P2` 43. Gezählt werden nur die Checkbox-Zeilen
+und Quelle; `P0` 0, `P1` 15, `P2` 42. Gezählt werden nur die Checkbox-Zeilen
 (`^- \[ \]`), nicht dieser Kopf. `factory/test/docs-kanon.mjs` rechnet beide
 Zahlen nach und macht eine Abweichung rot.
 
@@ -51,8 +51,9 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 - [ ] `Eigentümer` `P1` **Docker-E2E ist nie grün belegt** (2026-12-05). Die Suiten
   warten auf `#jobform`, `#drawer`, `#filters`; die IDs existieren in der
-  React-Shell (`DockComposer.jsx:237`). Abnahme: grüner Docker-Lauf mit
-  Provider und Log — hier nicht fahrbar.
+  React-Shell (`DockComposer.jsx:183`, `DrawerHost.jsx:809`,
+  `TracePanel.jsx:83`). Abnahme: grüner Docker-Lauf mit Provider und Log — hier
+  nicht fahrbar.
 
 ## 2026-12-06
 
@@ -62,9 +63,6 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
 
 ## 2026-12-07
 
-- [ ] `beauftragt` `P2` **Gilden-UI für Handwahl und Fokus** (2026-12-07). API und DB
-  sind da, das Panel zeigt weder Pins noch Fokus oder Rivalität. Abnahme: Pin
-  setzen und lösen, Fokus sichtbar, Automatik intakt.
 - [ ] `beauftragt` `P1` **Klick-Durchlauf der Bühne** (2026-12-07). Drawer,
   Release-Fenster, Level-Popup und Handwahl sind nie geklickt worden. Abnahme:
   Protokoll, das jede besuchte Ansicht nennt.
@@ -82,11 +80,12 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
   `agent_pattern_bias` fehlen; der alte Beleg `DrawerHost.jsx:268` ist falsch.
   Abnahme: Feld geschrieben, gelesen, in `ui-modules` geprüft.
 - [ ] `beauftragt` `P2` **Pointer-Beleg Restore/Delete fehlt** (2026-12-08).
-  `deleteArchivedSession` hängt an `globalThis.confirm` (`ui/store.js:929`).
+  `deleteArchivedSession` hängt an `globalThis.confirm` (`ui/store.js:941`).
   Abnahme: Klick-Durchlauf mit Screenshot und Protokoll.
-- [ ] `beauftragt` `P1` **Windows-Runner-Enkel** (2026-12-08). `verify.mjs:213-225`
-  räumt bei Timeout und Signal auf; das normale Ende ist `UNVERIFIED`. Abnahme:
-  Zählung der Waisen im Windows-Lauf.
+- [ ] `beauftragt` `P1` **Windows-Runner-Enkel** (2026-12-08). `verify.mjs:301-331`
+  räumt bei Signal auf (`killTree` ab `:312`), der Timeout-Kill steht in
+  `:350-353`; das normale Ende ist `UNVERIFIED`. Abnahme: Zählung der Waisen im
+  Windows-Lauf.
 - [ ] `beauftragt` `P2` **Skill-Live-Outjob nicht belegt** (2026-12-08). Parser und
   Anwendung sind gegen Fixtures geprüft, der echte Provider fehlt. Abnahme:
   Live-Lauf mit Beleg und Kosten.
@@ -209,7 +208,7 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
   (`b`–`z`), `s` liegt im Changelog. Abnahme: Satz im Eintrag `0.0.14`
   berichtigen, Zahl gegen `docs/changelog/ARCHIV.md` prüfen.
 - [ ] `beauftragt` `P2` **Zeilengrenze hat einen blinden Fleck** (2026-12-12).
-  `loc-limit.mjs:34-37` scannt nur `lib`, `ui`, `web`; `test/**` ist
+  `test/loc-limit.mjs:34-37` scannt nur `lib`, `ui`, `web`; `test/**` ist
   ausgenommen, `server/**` und `mcp.mjs` in keiner Gruppe. 22 Quelldateien
   außerhalb über 400 Zeilen, darunter `mcp.mjs` (415) und `flow.mjs` (525).
   Abnahme: `server` und `mcp.mjs` in den Scan, Bestand in die Baseline.
@@ -226,7 +225,7 @@ Grund und Datum hier und macht den Release-Kandidaten rot.
   Spalte, Docker-E2E auf `data-kind` umgestellt, Lauf mit Protokoll.
 - [ ] `beauftragt` `P2` **`worker.parallel` und `job.no_key_not_executed` ohne Lauf**
   (2026-12-12). Beide stehen in `e2e.mjs:1091` und `:1341`, also im Browserlauf
-  außerhalb des Gates. `job.no_key_not_executed` widerspricht `keys.mjs:13`
+  außerhalb des Gates. `job.no_key_not_executed` widerspricht `llm/keys.mjs:12-13`
   nicht; für `worker.parallel` ist kein Zusammenhang belegbar. Abnahme: ein
   Lauf mit gelesenem Log. Repro: `npm run test:e2e`.
 - [ ] `beauftragt` `P2` **`catch-logs.mjs` räumt seine Temp-DB nicht auf**

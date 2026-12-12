@@ -1,17 +1,19 @@
 // Der Heartbeat der Missionen: Stufen weiterschieben, verwaiste Jobs
 // einsammeln, nach einer Scope-Aenderung neu einordnen, Push-Intents abgeben.
 import { all, get, run, tx } from '../db.mjs'
-import { config, nowIso } from '../store.mjs'
+import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { isTerminalState } from '../domain/hierarchy.mjs'
-import { blockingFindings } from '../domain/contract.mjs'
 
 import { evidenceRoot, stageGate, treeState } from './gate.mjs'
 import { reportStall } from './report.mjs'
 import { enqueueStage, stageIndexOf } from './schedule.mjs'
 import { blockMission, completeMission } from './markers.mjs'
 import { withMissionLock } from './lock.mjs'
-import { completeStepsForStage, loadPlan, nextStage, writePlan } from './plan.mjs'
+import {
+  completeStepsForStage, loadPlan, nextStage, planFromContract, planStageJob, validatePlan, writePlan,
+} from './plan.mjs'
+import { falsificationDecision, falsificationEnabled, recordFalsification } from './falsification.mjs'
 
 // Eine Stufe wird nur weitergegeben, wenn ihr kompletter Delegationsbaum
 // terminal und fehlerfrei ist — kein "complete" des Managers darf eine noch
@@ -92,78 +94,35 @@ async function runPendingRelease({ missionId }) {
 }
 
 // Der Plan ist ein Vertrag, kein Versprechen: er wird erst uebernommen, wenn
-// die Planstufe ihn in ihrem Contract liefert, die Validierung ihn traegt und
-// der Plan-Review ihn nicht falsifiziert hat. Ein ungueltiger Plan blockt nicht
-// die Mission — er wird verworfen und im Trace benannt; dann laeuft der alte
-// Pfad weiter (kein stiller Fallback).
-//
-// Phase 3: Die Uebernahme wandert hinter die Falsifizierung. Der Aufrufer
-// entscheidet, wann; die Stufe steht nicht mehr im Funktionsnamen. Vorher wurde
-// der Plan am Ende von `plan` angenommen, `plan-review` lief danach, und sein
-// Urteil las niemand.
-async function adoptPlanFromJob(mission, job) {
-  if (!job?.contract) return
+// das Gate der Stufe gruen ist — nicht davor. Der Kandidat wird hier geprueft
+// und erst mit dem Stufenabschluss geschrieben (dieselbe Transaktion). Vorher
+// stand er schon in `mission_steps`, waehrend die Mission blockiert war.
+// Ein ungueltiger Plan blockt nicht die Mission — er wird verworfen und im
+// Trace benannt; dann laeuft der alte Pfad weiter (kein stiller Fallback).
+async function planCandidate(mission, stage, job) {
+  if (stage !== 'plan-review' && !(stage === 'plan' && !falsificationEnabled())) return null
   const revision = Number(mission.revision) || 1
-  if (loadPlan(mission.id, revision)) return
-  let contract = null
-  try {
-    contract = typeof job.contract === 'string' ? JSON.parse(job.contract) : job.contract
-  } catch {
-    return
-  }
-  if (!contract?.plan) return
-  try {
-    const plan = writePlan(mission.id, revision, contract.plan, {
-      scope: mission.scope,
-      acceptance: mission.acceptance,
-      author: job.role || 'orchestrator',
-    })
-    await trace('mission.plan', {
-      missionId: mission.id,
-      revision,
-      steps: plan?.steps?.length || 0,
-    })
-  } catch (error) {
+  if (loadPlan(mission.id, revision)) return null
+  const source = stage === 'plan' ? job : planStageJob(mission)
+  const plan = planFromContract(source)
+  if (!plan) return null
+  const issue = validatePlan(plan)
+  if (issue) {
     await trace('mission.plan_rejected', {
       missionId: mission.id,
       revision,
-      error: String(error?.message || '').slice(0, 200),
+      error: String(issue).slice(0, 200),
     })
-  }
-}
-
-// Falsifizierung vor der Abnahme. `evil-twin` (Lillith) liefert `verdict` und
-// `findings` im Contract; `blockingFindings` ist die eine Stelle, die "block"
-// als Sperre liest. Ohne Schalter laeuft alles wie vor Phase 3 — ein Gate, das
-// die Produktion lahmlegt, waere kein Fortschritt.
-const MAX_FALSIFICATION_ROUNDS = 2
-
-function falsificationEnabled() {
-  return config.planFalsification !== false
-}
-
-function contractOf(job) {
-  if (!job?.contract) return null
-  try {
-    return typeof job.contract === 'string' ? JSON.parse(job.contract) : job.contract
-  } catch {
     return null
   }
-}
-
-// Runden zaehlen ohne Schemawechsel: jede Falsifizierung schreibt genau einen
-// Trace-Eintrag. Der Deckel verhindert eine endlose Plan-Review-Schleife.
-function falsificationRounds(missionId) {
-  const row = get(
-    "SELECT COUNT(*) AS n FROM events WHERE type = 'mission.falsification_block' AND data LIKE ?",
-    `%${missionId}%`,
-  )
-  return Number(row?.n || 0)
-}
-
-function planStageJob(mission) {
-  const row = get("SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = 'plan'", mission.id)
-  return row?.job_id ? get('SELECT * FROM jobs WHERE id = ?', row.job_id) : null
+  return {
+    plan,
+    write: () => writePlan(mission.id, revision, plan, {
+      scope: mission.scope,
+      acceptance: mission.acceptance,
+      author: source?.role || 'orchestrator',
+    }),
+  }
 }
 
 async function advanceMissionsInner() {
@@ -306,55 +265,23 @@ async function advanceMissionsInner() {
     if (job.state === 'queued' || job.state === 'running' || job.state === 'waiting') continue
     const tree = treeState(job.id, current.stage, evidenceRoot(mission))
     if (tree.active > 0) continue
-    // Phase 3: Der Plan wird erst nach bestandener Falsifizierung angenommen.
-    // Vorher lief `plan-review` nach der Uebernahme, und ein `verdict: block`
-    // war Prosa. Jetzt gilt: block -> offene Punkte zurueck in die Planung,
-    // pass -> Plan annehmen und weiter.
-    //
-    // Der Block steht VOR dem Gate: `stageGate` liest ein blockierendes Urteil
-    // als Stufenfehler und wuerde die Mission beenden. Ein Falsifizierer ist
-    // aber kein Fehlschlag, sondern eine Rueckmeldung — sie braucht eine neue
-    // Runde, keinen Grabstein.
+    // Falsifizierung vor der Abnahme. Das Urteil kann im Stufenjob stehen oder
+    // in einem Kind (`evil-twin`); gelesen wird beides ueber dieselbe Sammlung,
+    // die das Gate zaehlt. Der Block steht VOR dem Gate: `stageGate` liest ein
+    // blockierendes Urteil als Stufenfehler und wuerde die Mission beenden. Ein
+    // Falsifizierer ist aber kein Fehlschlag, sondern eine Rueckmeldung — sie
+    // braucht eine neue Runde, keinen Grabstein.
     if (current.stage === 'plan-review' && falsificationEnabled()) {
-      const findings = blockingFindings(contractOf(job))
-      if (findings.length) {
-        const punkte = findings
-          .map((finding) => finding.required_correction || finding.problem)
-          .filter(Boolean)
-        const runde = falsificationRounds(mission.id) + 1
-        const abbrechen = runde >= MAX_FALSIFICATION_ROUNDS
-        await trace('mission.falsification_block', {
-          missionId: mission.id,
-          stage: current.stage,
-          jobId: job.id,
-          befunde: findings.length,
-          runde,
-          max: MAX_FALSIFICATION_ROUNDS,
-          weiter: abbrechen ? 'block' : 'replan',
-        })
-        if (abbrechen) {
-          await blockMission(
-            mission,
-            current.stage,
-            `Falsifizierung nach ${runde} Runden offen: ${punkte.join(' | ')}`.slice(0, 900),
-          )
+      const decision = falsificationDecision(mission, job)
+      if (decision) {
+        await recordFalsification(mission, current, job, decision)
+        if (decision.abort) {
+          await blockMission(mission, current.stage, decision.message)
           continue
         }
-        // Die offenen Punkte gehen als neue Planungsrunde zurueck. Der
-        // Review-Text steht bereits in `previous` und damit im naechsten
-        // Plan-Prompt; ein zweiter Uebergabekanal waere eine zweite Wahrheit.
-        run(
-          "UPDATE mission_stages SET state = 'pending', job_id = NULL, updated_at = ? WHERE mission_id = ? AND stage = 'plan'",
-          nowIso(), mission.id,
-        )
-        run(
-          "UPDATE missions SET stage = 'plan', replan_pending = 1, stall_at = NULL, updated_at = ? WHERE id = ? AND state = 'running'",
-          nowIso(), mission.id,
-        )
         advanced.push(mission.id)
         continue
       }
-      await adoptPlanFromJob(mission, planStageJob(mission))
     }
     const gate = stageGate(job, current.stage, evidenceRoot(mission))
     if (Number(job.exit) !== 0 || tree.failed > 0 || tree.gateFailed > 0 || gate) {
@@ -363,11 +290,14 @@ async function advanceMissionsInner() {
       continue
     }
     // Der Plan ersetzt die starre index+1-Folge, ohne die Stufenmechanik
-    // (Gate, Prompt, Job) zu verdoppeln. Ohne Plan bleibt der alte Pfad.
-    if (current.stage === 'plan' && !falsificationEnabled()) {
-      await adoptPlanFromJob(mission, job)
-    }
-    const next = nextStage(mission.id, mission.revision, current.stage, { completedStage: current.stage })
+    // (Gate, Prompt, Job) zu verdoppeln. Ohne Plan bleibt der alte Pfad. Der
+    // Kandidat entscheidet jetzt schon die Wegewahl mit; geschrieben wird er
+    // erst unten, zusammen mit dem Stufenabschluss.
+    const candidate = await planCandidate(mission, current.stage, job)
+    const next = nextStage(mission.id, mission.revision, current.stage, {
+      completedStage: current.stage,
+      plan: candidate?.plan || null,
+    })
     if (next === null) {
       await blockMission(
         mission,
@@ -384,11 +314,21 @@ async function advanceMissionsInner() {
       continue
     }
     tx(() => {
+      // Erst der Plan, dann der Abschluss: `completeStepsForStage` liest den
+      // Plan, den diese Stufe abgenommen hat. Beides faellt oder steht.
+      if (candidate) candidate.write()
       run(`UPDATE mission_stages SET state = 'complete', updated_at = ? WHERE mission_id = ? AND stage = ?`,
         nowIso(), mission.id, current.stage)
       run('UPDATE missions SET stall_at = NULL WHERE id = ?', mission.id)
       completeStepsForStage(mission.id, Number(mission.revision) || 1, current.stage, job.id)
     })
+    if (candidate) {
+      await trace('mission.plan', {
+        missionId: mission.id,
+        revision: Number(mission.revision) || 1,
+        steps: candidate.plan.steps.length,
+      })
+    }
     if (next.stage === 'push') {
       // Die Push-Stufe ist kein Modelljob mehr: Sie wird ein persistentes
       // Release-Gate. Ohne Repo/Remote bleibt der ehrliche Blocked-Pfad.
