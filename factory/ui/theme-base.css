@@ -249,7 +249,12 @@ button {
   transition: color 0.18s ease, border-color 0.18s ease, background 0.18s ease;
 }
 button:hover { color: var(--paper); border-color: var(--hair-strong); }
-button:active { transform: translateY(1px); }
+/* Der Druck senkt den Knopf, er verschiebt ihn nicht. `transform` gehoert
+   dem Layout: .pn-node & Co. zentrieren sich damit. Eine zweite
+   transform-Regel hier hat die Zentrierung fuer die Dauer des Klicks
+   aufgehoben — das Symbol sprang eine halbe Breite weg, und der Klick
+   landete im Leeren. `translate` ist additiv und kollidiert mit nichts. */
+button:active { translate: 0 1px; }
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
@@ -2165,6 +2170,10 @@ svg#graph.has-hover .deleg-task.is-hover-hot { opacity: 1; fill: var(--paper); }
 .mission-stage .dur { font-variant-numeric: var(--num-tabular); }
 .mission-error { color: var(--bad); font-size: var(--fs-data); padding: 3px 0; overflow-wrap: anywhere; }
 .mission-report { color: var(--dim); font-size: var(--fs-data); padding: 4px 0; border-bottom: 1px solid var(--hair2); overflow-wrap: anywhere; line-height: var(--lh-body); }
+/* Zwei Saetze Prosa, daneben der Fakt, der eine Entscheidung traegt. Der rohe
+   Bericht steht im title und in den Details, nicht im Fliesstext. */
+.mission-facts { font-family: var(--mono); font-size: 9px; letter-spacing: 0.04em; color: var(--muted); white-space: nowrap; }
+.mission-more { font-style: italic; color: var(--muted); }
 .mission-report b, .mission-report .who { color: var(--muted); font-weight: var(--fw-2); }
 .mission-empty { color: var(--faint); font-family: var(--serif); font-style: italic; font-size: var(--fs-data); line-height: var(--lh-body); padding: 4px 0; }
 .mission-control {
