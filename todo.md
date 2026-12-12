@@ -1,16 +1,16 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `main` @ `f8bda50` (#141, gemergt), `0.0.16`, Zweig `docs/todo-nur-offen`.
+Stand: **12.12.2026**, Basis `main` @ `f8bda50` (#141, gemergt), `0.0.16`,
+Zweig `docs/todo-nur-offen`.
 
-**Nur offene Punkte.** Jeder mit dem Datum, an dem er zuerst auftrat, vom
-ältesten zum jüngsten. Erledigtes und Entscheidungen stehen mit Commit-Hash im
-[`CHANGELOG.md`](CHANGELOG.md), nicht hier.
+**Nur offene Punkte.** Jeder mit dem Datum seiner ersten Nennung (`git log
+--reverse -S <Titel> -- '*.md'`), älteste zuerst. Erledigtes und Entscheidungen
+stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
-**Zwei Zustände.** `beauftragt` oder `Eigentümer` (Entscheid beim Betreiber).
-`UNVERIFIED` heißt: weder belegt noch widerlegt.
-
-**Zählung.** 46 Punkte: 40 `beauftragt`, 6 `Eigentümer`, alle datiert — zwei
-mit `Datum unbelegt` und Quelle. Geprüft mit `grep -c '^- \[ \]'`.
+**Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 46 Punkte, 40
+`beauftragt`, 6 `Eigentümer`, 44 mit Datum, zwei mit `Datum unbelegt` und
+Quelle; geprüft mit `grep -c '^- \[ \]'`.
 
 ## 2026-12-05
 

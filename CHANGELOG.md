@@ -61,6 +61,8 @@ von Hand.
 
 Zwei Punkte liefen ohne Versionsschnitt auf `main`; ihre Abschnitte liegen im
 Archiv oder sind gar nicht als Version gefuehrt. Datum und Hash sind belegt.
+Der Block steht am Kopf der Versionsliste, gehoert aber nicht in ihre
+Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
 
 - **„929 von 929" ist eine Gate-Zahl.** `0a7379f`, Version `0.0.13`,
   2026-12-11, kein PR: das Ergebnis von `npm test` auf `23e8dcd`, ohne
@@ -82,8 +84,8 @@ Archiv oder sind gar nicht als Version gefuehrt. Datum und Hash sind belegt.
   vergleicht Datei, installierte Playwright-Version, `browsers.json` und den
   gestarteten Browser. Eine Abweichung nennt beide Zahlen und ist ein FAIL;
   ein fehlendes Binary ebenso, kein Skip.
-- **Der Live-E2E zaehlt in der Registry.** `e2eLive` steht in
-  `factory/test/suites.mjs` (10 Pruefungen, Tiefenlauf). Ohne echten Schluessel
+- **Der Live-E2E ist eigene Abnahme, nicht Abfall des Gates.** `844d7e2`,
+  #135, 2026-12-12: `e2eLive` steht in `factory/test/suites.mjs` (10 Pruefungen, Tiefenlauf). Ohne echten Schluessel
   meldet die Suite `NOT_RUN` mit Grund; `factory/test/verify.mjs` zaehlt daraus
   `not_run` und der Lauf ist `incomplete` — nicht gruen, nicht skip, kein
   Attrappen-Provider. `factory/test/runner-gate.mjs` nennt den Grund in der
@@ -109,7 +111,8 @@ Archiv oder sind gar nicht als Version gefuehrt. Datum und Hash sind belegt.
 
 - **Der Manager-Contract scheiterte an Bootstrap-Zeilen.**
   `exchange.mjs:154` reichte `agentStatuses()` an `validateContract`; der
-  Daemon schreibt beim Start je eine idle-Zeile fuer neun Agenten
+  Daemon schreibt beim Start je eine idle-Zeile fuer neun Agenten (fuenf
+  Legacy-, vier Git-QA)
   (`agent-repo.mjs:71,126,187`), `domain/contract.mjs:177-179` zaehlte sie als
   fremden Board-Status. Jetzt liest `exchange.mjs:228` (`boardStatusesOf`) nur
   Status derselben Mission.
@@ -126,6 +129,12 @@ Archiv oder sind gar nicht als Version gefuehrt. Datum und Hash sind belegt.
   `ref_id IS NULL` je Rolle und Agent samt `xp_delta`;
   `test/ledger-orphans.mjs` (5) prueft Job-Verlust, Gruppierung, Summe.
   Messung 12.12.2026: 0 Zeilen, 0 XP.
+- **Sessions archivieren ihre Jobs, statt sie zu loeschen.** `3d8165d`,
+  kein PR, 2026-12-12: `deleteSession` setzt `jobs.archived_at`
+  (`db/ddl/core.mjs:101`) und laesst `progression_ledger.ref_id`,
+  `agent_work_telemetry.job_id` und `skill_impulses.job_id` stehen; aktive
+  Menge ist die Sicht `jobs_active` (`db/migrate.mjs:60`, 36 Lesestellen in 20
+  Dateien). Beleg: `ledger-orphans` 13/13, `session-lifecycle`.
 - **Eine Welle ueber der RPM-Grenze wartet mehr als einmal.** Gesamtbudget
   `keyWaitMaxMs` mit bis zu 8 Versuchen statt eines Versuchs; nach 429 bleibt
   es bei einem, danach wechselt die Route. Neue Suite `rpmWave` (5): drei
@@ -253,8 +262,8 @@ Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
 
 ## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
 
-- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37`, weil der Lauf vom
-  11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
+- **Entschieden, nicht mehr offen.** `CVAR_MIN_SAMPLES = 37` (`4ab1c16`,
+  kein PR, 2026-12-11), weil der Lauf vom 11.12.2026 (`docs/audits/analytics/cvar-stichprobe.md`) erst ab n = 37 stabil
   ist. 36 war zirkulaer: die Messung begann erst bei 36. Eine 32 aus einem
   Fremdlauf ohne Datei im Repo ist verworfen.
 - **Der Test prueft den Grund, nicht nur die Zahl.** `analytics-risk` hat 23
@@ -281,13 +290,4 @@ Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
   `docs/evidence/e2e-live/2026-12-11-live.json`. Das Projekt-Secret `Agnes`
   liegt vor, wird aber mit HTTP 401 `Invalid token` abgelehnt — offen, nicht
   gruen geredet.
-- **Sessions archivieren ihre Jobs statt sie zu loeschen.** `deleteSession`
-  setzt `jobs.archived_at` (`factory/lib/db/ddl/core.mjs:101`) und laesst
-  `progression_ledger.ref_id`, `agent_work_telemetry.job_id` und
-  `skill_impulses.job_id` stehen. Die aktive Menge ist genau eine Sicht,
-  `jobs_active` (`factory/lib/db/migrate.mjs:60`); 36 Lesestellen in 20 Dateien
-  lesen sie, Punktabfragen nach id bleiben auf `jobs` und sehen die Historie.
-  Beleg: `ledger-orphans` 13/13 (Job archiviert, `ref_id` steht, 0 Waisen),
-  `session-lifecycle` (Delete archiviert, Sweep raeumt die Session-Zeile hart
-  und laesst den Job als Beleg). Gate: 956/956 (skip=0, run=complete), deep
-  2524/2524 (not_run 0), docs Exit 0.
+
