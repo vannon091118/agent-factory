@@ -1,9 +1,9 @@
 # FACTORY — offene Arbeit
 
-Stand: **12.12.2026**, Basis `main` @ `b1419849` (#137, gemergt), Version
+Stand: **12.12.2026**, Basis `main` @ `77c6567` (#139, gemergt), Version
 `0.0.16`, Arbeitszweig `docs/governance-findings`. Belegt mit
-`git ls-remote origin main`; der lokale Tracking-Ref stand davor auf `d61e332`
-(#136) und war stale. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die
+`git ls-remote origin main`; der lokale Tracking-Ref wird vom Sandbox-Fetch
+nicht nachgezogen und stand auf `d61e332` (#136) — er ist keine Quelle. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die
 ausführliche Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument
 welche Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und
 Etappen stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -85,15 +85,26 @@ Analyse mit allen Belegen:
   Warte-/RPM-Commits belegbar. Beide `UNVERIFIED`. Abnahme: ein Lauf mit
   gelesenem Log, dann Status. Repro: `npm run test:e2e`.
 
-- [ ] `beauftragt` **Sanitizer lässt Prompts durch (anderer Chat).** Angeblich
-  passieren 8 von 9 Sätzen `isUnsafeSkillPromptText` in
-  `factory/lib/skills/sanitize.mjs`. Hier nicht geprüft, Datei gehört dem
-  Parallel-Chat. Abnahme: benannter Test mit neun Sätzen, acht davon rot.
+- [ ] `behoben` **Sanitizer prüft Stämme.** Behoben in `9579cc7` (#138).
+  `factory/lib/skills/sanitize.mjs` erkennt deutsche Imperative mit und ohne
+  Endung, `leak`, `pastebin`, `pretend … act as`, Wartungsmodus, `curl … | sh`.
+  Test: `factory/test/skills.mjs`, zehn Sätze, vier benannte Fälle, eine
+  Kontrolle geht durch. Vorher `skills (49 Pruefungen, 6 Fehler)`, danach 0.
+  Von mir nicht nachgefahren — Commit und Test gelesen.
 
-- [ ] `beauftragt` **Server prüft `Origin`, nie `Host` (anderer Chat).**
-  `factory/server/shared.mjs:83-92` und `factory/server.mjs:164` lesen nur
-  `req.headers.origin`; ein `Host`-Vergleich fehlt. Abnahme: `Host` gegen die
-  erlaubte Adresse prüfen, Fall mit fremdem `Origin` und passendem `Host`.
+- [ ] `behoben` **`/api` prüft den `Host`.** Behoben in `9579cc7` (#138).
+  `factory/server/shared.mjs` (`requireTrustedHost`) vergleicht gegen die
+  Bindungs-Allowlist, `factory/server.mjs` prüft vor der Token-Prüfung für
+  jede `/api`-Route. Test: `factory/test/auth-routes.mjs`, vier Fälle:
+  `127.0.0.1` 200, `localhost` 200, `evil.example` 403, `0.0.0.0` 403. Von mir
+  nicht nachgefahren.
+
+- [ ] `behoben` **`ui.modules` verlangte `export` vom Boot.** Behoben in
+  `9579cc7` (#138). Auf `b1419849` prüfte `factory/test/e2e.mjs:427` `export`
+  für `/ui/core.js`, `/ui/l4-boot.js` und `/ui/store.js`; `l4-boot.js` hat 150
+  Zeilen und null Exporte, der Test war dort rot. Jetzt trennt
+  `e2e.mjs:434-441`: Module liefern `export`, der Boot importiert `core` und
+  `store`. Beleg im Commit: `npm run test:e2e` 80/80.
 
 - [ ] `entschieden` **„929 von 929“ ist eine Gate-Zahl.** Herkunft `0a7379f`
   (`npm test` auf `23e8dcd`, GATE pass, 0 FAIL). Sie deckt weder `test:deep`
