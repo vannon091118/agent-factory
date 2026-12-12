@@ -12,6 +12,18 @@ stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 `beauftragt`, 6 `Eigentümer`, 44 mit Datum, zwei mit `Datum unbelegt` und
 Quelle; geprüft mit `grep -c '^- \[ \]'`.
 
+## 2026-12-12
+
+- [ ] `Eigentümer` **Farbvariante abnehmen** (2026-12-12). Fünf Token-Sätze in
+  `factory/ui/theme-variants.css`, Beleg in `artifacts/farbvarianten/`. Empfehlung
+  `kante`; `warm` bleibt Standard, bis der Betreiber entscheidet. Abnahme:
+  gewählte Variante als Standard, `?variante=` bleibt Vergleichsschalter.
+- [ ] `beauftragt` **Cast-Akzente als Tokens** (2026-12-12). Zehn Akzente stehen
+  als Hex in `factory/ui/cast.js`; auf heller Fläche (`tinte`) liegen sie bei
+  1.13–2.42:1, auf dunklen Flaechen bei 6.5–15:1. Abnahme: Akzent je Fläche als
+  Token (hell/dunkel), `theme-contrast.mjs` rechnet die Cast-Rollen mit, keine
+  Hex-Werte mehr in `cast.js`.
+
 ## 2026-12-05
 
 - [ ] `Eigentümer` **Docker-E2E ist nie grün belegt** (2026-12-05). Die Suiten

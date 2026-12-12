@@ -248,3 +248,24 @@ Phase 1 hat die Fläche beruhigt, nicht neu gebaut. Was jetzt gilt:
 
 Offen: `ui-dist` neu bauen, variable Kartenhöhen in `VirtualList`, mehr Platz
 für das Forum (Rail-Komposition). Beleg: `docs/audits/ui/04-phase-1-optik.md`.
+
+### Farbvarianten (Experiment, 12.12.2026)
+
+Die Fläche ist ab jetzt in Token-Sätzen gebaut, nicht in Einzelwerten. Fünf
+Richtungen stehen zur Abnahme: `warm` (Ist), `tinte`, `kante`, `flach`,
+`signal`. Geschaltet wird per `?variante=<name>`; das Attribut setzt
+`l4.html`, die Blöcke stehen in `theme-variants.css`, die Basis in
+`theme-base.css`. Kein Block kopiert einen Selektor, jeder setzt nur Tokens:
+Fläche, Kante, Schatten, Radius, Gewicht, Akzent.
+
+- **Neu:** `--panel-top/-bottom`, `--sidebar-*`, `--stage-*`, `--bg-*`,
+  `--on-signal`, `--on-paper`, `--edge-w`, `--shadow-card`, `--stage-surface`
+  und `--stage-ink` (Plaketten auf dem Bühnenbild bleiben dunkel, weil sie auf
+  einem Foto liegen).
+- **Akzente** laufen jetzt über `color-mix` auf `--signal`, `--warn`, `--bad`,
+  `--mint`, `--sky`, `--ink-warm` statt über 256 Literale.
+- **Grenze:** die zehn Cast-Akzente stehen weiter als Literale in
+  `cast.js`. Auf Papier (`tinte`) fallen sie unter 2.5:1; das ist ein eigener
+  Auftrag, keine Farbwahl.
+- **Standard bleibt `warm`**, bis der Eigentümer abnimmt. Beleg und Zahlen:
+  [`artifacts/farbvarianten/README.md`](../../artifacts/farbvarianten/README.md).
