@@ -79,6 +79,24 @@ export function requireToken(req) {
   }
 }
 
+// Der Origin-Guard schuetzt nur schreibende Browserpfade: ein GET traegt keinen
+// Origin, `curl` auch nicht. Geprueft wird deshalb zusaetzlich der `Host`
+// gegen dieselbe Allowlist. Das faengt den fremden Namen, der auf 127.0.0.1
+// zeigt (DNS-Rebinding), und den Proxy, der einen fremden Host durchreicht.
+// Der Vergleichswert ist die Bindung, nicht eine Behauptung des Clients; wer
+// hinter einem Proxy laeuft, traegt seinen Host in FACTORY_EXTRA_ORIGINS ein.
+const TRUSTED_HOSTS = new Set([...SAME_ORIGIN_HOSTS].map((value) => String(value).toLowerCase()))
+
+export function requireTrustedHost(req) {
+  const host = String(req.headers.host || '').trim().toLowerCase()
+  // HTTP/1.1 verlangt den Header. Fehlt er, ist die Anfrage keinem Namen
+  // zuzuordnen; ein Loopback-Client setzt ihn immer.
+  if (!host) throw Object.assign(new Error('Host fehlt'), { code: 'forbidden' })
+  if (WILDCARD_HOSTS.has(host) || !TRUSTED_HOSTS.has(host)) {
+    throw Object.assign(new Error('Host nicht erlaubt'), { code: 'forbidden' })
+  }
+}
+
 export function requireSameOrigin(req) {
   const origin = req.headers.origin
   if (!origin) return

@@ -56,7 +56,9 @@ export const EXPECTED = {
   cancelLedger: 8,
   routeProvenance: 8,
   releaseLock: 10,
-  auth: 18,
+  // 18 + 4: Host-Guard gegen den Host-Header (erlaubter Name, localhost,
+  // fremder Name, Wildcard). Der Origin-Header fehlt bei jedem GET.
+  auth: 22,
   // Leserecht als Standard: jede der 44 GET-Routen ohne Token zu, mit Token
   // auf; dazu Health/OAuth als benannte Ausnahmen und die Wand vor dem Routing.
   routingMetrics: 12,
@@ -158,9 +160,10 @@ export const EXPECTED = {
   llmAuth: 18,
   // 39 + 5: Schlagwortsuche trifft ein Wort, keine Buchstabenfolge (vier
   // deutsche Saetze ohne backend/release, zwei echte Treffer, Wortanfang bei
-  // Stammform, Wortgrenze und Grossschreibung des Kuerzels). 44 gezaehlte
-  // `^PASS `-Zeilen im Lauf (43 Pruefungen plus Fusszeile).
-  skills: 44,
+  // Stammform, Wortgrenze und Grossschreibung des Kuerzels). 49 statt 44: die
+  // Prompt-Bremse prueft Staemme, nicht ausgeschriebene Formen (fuenf Faelle,
+  // eine Matrix ueber zehn Saetze).
+  skills: 49,
   // Abgestufte Qualitaet: Konstanten, Monotonie ueber 16 Reihen, Evidence-Art,
   // Nachweis zum Auftrag, echte Telemetrie-Zeile, kein Rewrite von Bestand.
   skillQuality: 22,
@@ -434,7 +437,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: nativeSum 2594 -> 2597 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 45 -> 47, deep 87 -> 88, nativeSum 2597 -> 2615 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 47 -> 48, nativeSum 2615 -> 2619 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 48, deep: 88, nativeSum: 2619 }
+// 12.12.2026, registry:record: nativeSum 2619 -> 2628 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 48, deep: 88, nativeSum: 2628 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 

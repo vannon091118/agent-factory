@@ -4,6 +4,7 @@
 // wird beides: Token greift (exponierter Bind) und Loopback bleibt bedienbar.
 import path from 'node:path'
 import net from 'node:net'
+import http from 'node:http'
 import { spawn } from 'node:child_process'
 import { rm, mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
@@ -243,6 +244,28 @@ const strictAnon = strictUp ? await sessions(strictBase) : { status: 0 }
 const strictAuthed = strictUp ? await sessions(strictBase, { Authorization: `Bearer ${TOKEN}` }) : { status: 0 }
 ok('auth.token_required_switch', strictAnon.status === 403 && (strictAuthed.status === 200 || strictAuthed.status === 201),
   `anon=${strictAnon.status} authed=${strictAuthed.status}`)
+
+// 6. Host-Guard: ein GET traegt keinen Origin, ein curl auch nicht. Deshalb
+// wird der Host-Header gegen die Bindung geprueft. Erlaubte Namen bleiben
+// bedienbar (auch ohne Origin), fremde Namen und Wildcards fallen mit 403.
+const rawGet = (port, path, host) => new Promise((resolve, reject) => {
+  const req = http.request({ host: '127.0.0.1', port, path, method: 'GET', headers: { Host: host } }, (res) => {
+    let body = ''
+    res.on('data', (chunk) => (body += chunk))
+    res.on('end', () => resolve({ status: res.statusCode, body }))
+  })
+  req.on('error', reject)
+  req.end()
+})
+const ownHost = loopUp ? await rawGet(loopPort, '/api/sessions', `127.0.0.1:${loopPort}`) : { status: 0, body: '' }
+ok('host.allowed_accepted', ownHost.status === 200, `status=${ownHost.status} ohne Origin`)
+const localHost = loopUp ? await rawGet(loopPort, '/api/sessions', `localhost:${loopPort}`) : { status: 0, body: '' }
+ok('host.localhost_accepted', localHost.status === 200, `status=${localHost.status}`)
+const foreignHost = loopUp ? await rawGet(loopPort, '/api/sessions', `evil.example:${loopPort}`) : { status: 0, body: '' }
+ok('host.foreign_forbidden', foreignHost.status === 403 && /Host nicht erlaubt/.test(foreignHost.body),
+  `status=${foreignHost.status} · ${String(foreignHost.body).slice(0, 120)}`)
+const wildcardHost = loopUp ? await rawGet(loopPort, '/api/sessions', `0.0.0.0:${loopPort}`) : { status: 0, body: '' }
+ok('host.wildcard_forbidden', wildcardHost.status === 403, `status=${wildcardHost.status}`)
 
 stopAll()
 await sleep(200)

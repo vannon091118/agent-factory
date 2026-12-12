@@ -18,7 +18,7 @@ import {
 } from './shared/runtime-mode.mjs'
 import {
   PORT, HOST, TOKEN, EXPOSED_BIND, ALLOW_INSECURE_BIND,
-  pidFile, dbLabel, requireToken, requireSameOrigin,
+  pidFile, dbLabel, requireToken, requireSameOrigin, requireTrustedHost,
 } from './server/shared.mjs'
 import { serveStatic } from './server/static.mjs'
 import { systemRoutes } from './server/routes/system.mjs'
@@ -59,6 +59,10 @@ async function handle(req, res) {
   const mutating = req.method !== 'GET' && req.method !== 'HEAD' && req.method !== 'OPTIONS'
   const publicApi = route === '/api/health' || route === '/api/github/oauth/callback'
   if (route.startsWith('/api/') && !publicApi) {
+    // Zuerst der Name, dann der Ausweis: ein fremder Host-Header ist auch mit
+    // gueltigem Token kein Grund, Daten zu lesen (Missionsziele,
+    // Release-Diff, Workspace-Wurzeln).
+    requireTrustedHost(req)
     requireToken(req)
     // Der Origin-Guard bleibt als zweite Wand fuer alles, was schreibt.
     if (mutating) requireSameOrigin(req)
