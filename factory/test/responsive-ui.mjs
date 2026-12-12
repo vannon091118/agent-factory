@@ -140,6 +140,14 @@ try {
   } else {
     ok('responsive.daemon_clean', false, 'kein Ziel aufgeloest')
   }
+  // Eine Seite, deren Einstiegsdatei fehlt, ist keine Seite. Die Regel steht
+  // in `static.mjs` und wird hier ohne Dateisystem geprueft.
+  const { missingEntryAssets } = await import('../server/static.mjs')
+  const phantom = missingEntryAssets('<script src="/ui-dist/gibt-es-nicht.js"></script>')
+  const real = missingEntryAssets('<script src="/ui/l4-boot.js"></script><link href="/ui/theme-l4.css">')
+  ok('responsive.missing_entry_asset_detected',
+    phantom.length === 1 && real.length === 0,
+    `fehlend=${phantom.join(',') || '-'} echt=${real.join(',') || '-'}`)
   if (!(await clearTmp())) {
     console.log(`FAIL  responsive.tmp_clean — ${TMP} bleibt nach dem Lauf gesperrt`)
     failed += 1

@@ -83,7 +83,11 @@ async function decideManagerOutcome(turn) {
     return { parked: false }
   }
   if (step.action === 'wait') return { parked: true, result: await parkManagerTurn(turn, { round, limit, active }) }
-  if (step.action === 'reject_complete') turn.contractError = childFailure
+  // Ein gescheitertes Kind ist kein ungueltiger Vertrag. Der Unterschied ist
+  // nicht kosmetisch: `invalid_contract` (Exit 95) heisst "das Modell hat
+  // gelogen", `blocked` (Exit 96) heisst "die Arbeit ist nicht fertig". Wer
+  // beides gleich nennt, sucht den Fehler im Contract statt beim Kind.
+  if (step.action === 'reject_complete') turn.childFailure = childFailure
   return { parked: false }
 }
 
@@ -132,19 +136,31 @@ async function parkManagerTurn(turn, { round, limit, active }) {
   return { ...job, state: 'waiting', status: 'waiting', contract: turn.contract, contractError: turn.contractError, usage: waitUsage, finishedAt: null }
 }
 
+// Reine Abbildung Vertrag -> Ausgang, damit die Unterscheidung ohne Modell
+// und ohne Datenbank pruefbar ist.
+export function outcomeFor({ cancelled = false, contractError = null, childFailure = null, contractStatus = '' } = {}) {
+  const limitReached = /Delegationslimit/.test(contractError || '')
+  const failedChild = !contractError && Boolean(childFailure)
+  const status = cancelled ? 'cancelled'
+    : limitReached || failedChild ? 'blocked'
+      : contractError ? 'invalid_contract' : contractStatus || 'blocked'
+  const exit = cancelled ? 98
+    : limitReached || failedChild ? 96
+      : contractError ? 95 : statusToExit(contractStatus)
+  const jobState = cancelled ? 'cancelled' : exit === 0 ? 'complete' : status === 'blocked' ? 'blocked' : 'complete_with_errors'
+  return { status, exit, jobState, error: contractError || childFailure || null }
+}
+
 function computeOutcome(turn) {
   const { job } = turn
   const finishedAt = nowIso()
   // Ein Abbruchwunsch ist verbindlich: der Job endet als cancelled, nicht als
   // complete, nur weil das Modell noch geantwortet hat.
   const cancelled = Number(get('SELECT cancel_requested FROM jobs WHERE id = ?', job.id)?.cancel_requested || 0) === 1
-  const limitReached = /Delegationslimit/.test(turn.contractError || '')
-  const status = cancelled ? 'cancelled' : limitReached ? 'blocked' : turn.contractError ? 'invalid_contract' : turn.contract?.status || 'blocked'
-  const exit = cancelled ? 98 : limitReached ? 96 : turn.contractError ? 95 : statusToExit(turn.contract?.status)
-  const jobState = cancelled ? 'cancelled' : exit === 0 ? 'complete' : status === 'blocked' ? 'blocked' : 'complete_with_errors'
+  const mapped = outcomeFor({ cancelled, contractError: turn.contractError, childFailure: turn.childFailure, contractStatus: turn.contract?.status })
   const usage = turn.result?.usage || null
   const tokens = (usage?.prompt_tokens || 0) + (usage?.completion_tokens || 0)
-  return { finishedAt, cancelled, status, exit, jobState, usage, tokens }
+  return { finishedAt, cancelled, ...mapped, usage, tokens }
 }
 
 async function recordTurnStatus(turn, outcome) {
@@ -192,6 +208,8 @@ function writeTerminal(turn, outcome) {
     finished_at: outcome.finishedAt,
     contract: turn.contract ? JSON.stringify(turn.contract) : null,
     contract_error: turn.contractError,
+    // Der Grund des Kindfehlers muss am Job lesbar sein, nicht nur im Trace.
+    error: outcome.error,
     result: turn.result?.content || '',
     result_preview: (turn.result?.content || '').slice(0, 4000),
     model: turn.result?.model || turn.model.id,

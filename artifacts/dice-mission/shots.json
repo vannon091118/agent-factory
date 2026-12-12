@@ -1,0 +1,31 @@
+{
+  "file": "/workspace/chats/af8f4b486b471eeb48c773fc/factory/workspaces/tmp/dice/index.html",
+  "url": "file:///workspace/chats/af8f4b486b471eeb48c773fc/factory/workspaces/tmp/dice/index.html",
+  "views": [
+    {
+      "name": "desktop-1440",
+      "width": 1440,
+      "height": 900,
+      "shot": "artifacts/dice-mission/spiel-desktop-1440.png",
+      "text": "Würfelspiel ⚃ ⚃ Ergebnis: 4 + 4 = 8 Würfeln Neustart",
+      "buttons": [
+        "Würfeln",
+        "Neustart"
+      ],
+      "problems": []
+    },
+    {
+      "name": "mobil-390",
+      "width": 390,
+      "height": 844,
+      "shot": "artifacts/dice-mission/spiel-mobil-390.png",
+      "text": "Würfelspiel ⚃ ⚃ Ergebnis: 4 + 4 = 8 Würfeln Neustart",
+      "buttons": [
+        "Würfeln",
+        "Neustart"
+      ],
+      "problems": []
+    }
+  ],
+  "errors": []
+}

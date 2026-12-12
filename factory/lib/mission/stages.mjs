@@ -18,7 +18,7 @@ export const MISSION_STAGES = [
   {
     id: 'plan-review',
     title: 'Falsifizierung des Plans (Lillith)',
-    instruction: 'Bevor der Plan angenommen wird, falsifiziert `evil-twin` ihn gegen die Vision: Welche Annahme ist unbelegt? Welcher Schritt hat keine pruefbare Abnahme? Welcher Punkt ist nicht konkret genug, um ihn zu delegieren? Delegiere an einen Abteilungsmanager und dieser an `evil-twin`; red-team und static-analyst pruefen zusaetzlich. Das Urteil gehoert in den Contract als `verdict` mit `findings` (severity, problem, required_correction). `verdict: block` haelt den Plan auf: die offenen Punkte gehen als neue Planungsrunde zurueck. Kein Code in dieser Stufe.',
+    instruction: 'Bevor der Plan angenommen wird, falsifiziert `evil-twin` ihn gegen die Vision: Welche Annahme ist unbelegt? Welcher Schritt hat keine pruefbare Abnahme? Welcher Punkt ist nicht konkret genug, um ihn zu delegieren? Delegiere an einen Abteilungsmanager und dieser an `evil-twin`; red-team und static-analyst pruefen zusaetzlich. Das Urteil gehoert in den Contract als `verdict` mit `findings` (severity, problem, required_correction). `verdict: block` haelt den Plan auf: die offenen Punkte gehen als neue Planungsrunde zurueck. Kein Code in dieser Stufe. Liegt kein maschinenlesbarer Plan (`plan.steps[]`) vor, falsifiziere Ziel und Scope gegen die Abnahme; ein fehlender Plan ist ein Befund, kein Blocker.',
   },
   {
     id: 'implement',
@@ -63,7 +63,9 @@ export function missionStartStage({ battle = false } = {}) {
 // Welche Spezialisten eine Stufe tatsaechlich braucht. Vorher war das nur ein
 // Satz Prosa ("adversarial pruefen") bei identischer Rollenmenge fuer alle
 // Stufen; jetzt steht die Rollenabsicht im Prompt und der Graph kann sie tragen.
-const STAGE_ROLES = {
+// Die Stufe nennt ihre Rollen im Prompt. Damit sie auch als Pruefung gilt,
+// liest sie der Dispatch-Guard; sonst bleibt "kein Code" eine Bitte.
+export const STAGE_ROLES = {
   'team-meeting': BATTLE_STAGE.panel,
   plan: ['thinker', 'atomizer'],
   'plan-review': ['evil-twin', 'red-team', 'static-analyst'],
