@@ -325,7 +325,7 @@ Repariert sind die Funde aus dem Suchlauf „Fehlerklassen von heute“.
   `job_id` — derselbe Weg wie Telemetrie und Ledger; `session-lifecycle` prüft
   die Zeile mit `job_id = NULL`.
 - **Doku berichtigt:** README (intake 96 aus `EXPECTED.intake`, Gate-Zahl als
-  Verweis statt Handzahl), `MILESTONES.md` (Anker `orchestrator.mjs:700`),
+  Verweis statt Handzahl),   `MILESTONES.md` (Anker `orchestrator.mjs`, Stand des Commits),
   `docs/audits/weights/01-routing.md` (kein Löschpfad mehr, `stale`),
   `docs/ROADMAP.md` (Registry-Zahlen historisch datiert), `docs/ARCHITEKTUR.md`
   (Zeilenzahlen).
@@ -869,7 +869,7 @@ davon ist falsch.
 | Die Bühne hängt `studio.js` und `.studio-room` vor die SVG (`docs/SYSTEMBESCHREIBUNG.md`) | `factory/ui/studio.js` existiert nicht | falsch: der Vanilla-Leitstand ist gelöscht |
 | `npm run test:models:ui` prüft das Pool-Label (`docs/weights.md`, zwei Stellen) | `package.json` | Skript existiert nicht; richtig ist `test:pool-ui` |
 | Das Typografie-Gewicht gehört `theme.css` (`docs/weights.md`) | `factory/ui/theme.css` fehlt | falsch: `theme-base.css`, dort 11-mal `--fw-1` |
-| `promptPlan` ist nicht im Rollenaufbau (`docs/weights.md`) | `planSystemPrompt` in `factory/lib/weighting.mjs`, `orchestrator.mjs:643` | falsch: seit PR #26 verdrahtet |
+| `promptPlan` ist nicht im Rollenaufbau (`docs/weights.md`) | `planSystemPrompt` in `factory/lib/weighting.mjs`, `orchestrator.mjs` (Stand des Commits) | falsch: seit PR #26 verdrahtet |
 | Bundle 594,04 kB, 682,85 kB und ein CSV-Wert | `docs/metrics/factory-metrics.csv` | drei Zahlen, ein Besitzer: die CSV |
 | Gate 534/534 bei 81 s je Lauf (`docs/SYSTEMBESCHREIBUNG.md`, CHANGELOG `0.0.13`) | `npm test` am 10.12.2026 | 548/548 in unter einer Minute; der alte Wert ist der Stand vor PR #97 |
 | `release 0/20` und `releaseApi 0/18` fallen aus (`docs/ARCHITEKTUR.md` §8) | `npm run test:deep` am 10.12.2026 | 19/20 und 9/12; nur `gh` und Chromium fehlen |

@@ -87,7 +87,7 @@ davor.
 - **Zustand.** Ring und Statuswort tragen ihn. Nur die fünf Kernfiguren haben
   Zustandsbilder; alle anderen Rollen zeigen ihr Produktionsporträt — ein
   ehrliches Bild statt eines falschen Gesichts. Die Lücke steht im
-  [Phasenplan](../../docs/audits/ui/02-phasenplan-rework.md).
+  [Phasenplan](../../docs/archiv/audits-phasen.md).
 
 ### Bühne als Ort
 

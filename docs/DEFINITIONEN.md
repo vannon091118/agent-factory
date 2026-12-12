@@ -22,17 +22,19 @@ benutzt, benennt ihn hier um oder lässt es. Stand: 2026-12-12.
 ## Abweichungen, die dieser Schnitt vereinheitlicht hat
 
 Stand der Prüfung: Basis `d454fbe`. Jede Zeile nennt den Widerspruch, nicht die
-Meinung.
+Meinung. Die Zeilenangaben gelten für diesen Stand; `todo.md` wurde mit #143
+auf „nur offene Punkte“ umgestellt, deshalb nennt die Spalte dort den damaligen
+Abschnitt, nicht die heutige Zeile.
 
 | Pfad:Zeile | Abweichung | Aufgelöst durch |
 |---|---|---|
 | `AGENTS.md:1` | Keine der zehn Definitionen vorhanden; die Datei war nur ein Einstieg. | Verweis auf diese Datei, Abschnitt „Zwei Betriebsarten“. |
 | `CLAUDE.md:1` | Ebenso: nur Verweis auf die Matrix, kein Begriff festgelegt. | Verweis auf diese Datei. |
-| `docs/DOKU.md:34-36` vs. `todo.md:14` | DOKU sagt „Erledigt ist nicht offen, todo.md enthält keinen Haken“; `todo.md` führt `behoben` als Status, also erledigte Arbeit ohne Abnahme. | `behoben` gilt nur bis zur belegten Abnahme; DOKU-Regel 2 nennt die Ausnahme. |
-| `todo.md:14-16` vs. `0-REVIEW-VECTOR-MATRIX.md:209` | `todo.md` sagt „UNVERIFIED ersetzt keinen Status“; die Matrix nennt es „Status `UNVERIFIED`“. | Eine Definition: Evidenz-Vermerk, kein Status. Matrix-Wortlaut angepasst. |
-| `todo.md:18-20` vs. `docs/ARCHITEKTUR.md:7` und `:707` | Die Belegregel fordert „Lauf oder Datei“; die Architektur führt für denselben Zustand das dritte Wort „nicht belegt“. | `belegt` und `UNVERIFIED` sind die einzigen zwei Vokabeln; „nicht belegt“ ist Prosa, kein Vermerk. |
-| `todo.md:13-14` vs. `todo.md:110`, `:114`, `:152` | `entschieden` heißt „nichts zu tun“, drei so markierte Punkte tragen aber noch offene Umsetzung. | `entschieden` nur ohne offene Umsetzung; sonst `beauftragt`. |
-| `todo.md:12-13` vs. `docs/SYSTEMBESCHREIBUNG.md:289` | `Eigentümer` ist in `todo.md` ein Status und in der Systembeschreibung eine Rolle („Eigentümer des Laufs“). | Zwei Geltungsbereiche, ausdrücklich getrennt. |
+| `docs/DOKU.md:34-36` vs. `todo.md`, Status-Regel | DOKU sagt „Erledigt ist nicht offen, todo.md enthält keinen Haken“; `todo.md` führt `behoben` als Status, also erledigte Arbeit ohne Abnahme. | `behoben` gilt nur bis zur belegten Abnahme; DOKU-Regel 2 nennt die Ausnahme. |
+| `todo.md`, Status-Regel vs. `0-REVIEW-VECTOR-MATRIX.md:209` | `todo.md` sagt „UNVERIFIED ersetzt keinen Status“; die Matrix nennt es „Status `UNVERIFIED`“. | Eine Definition: Evidenz-Vermerk, kein Status. Matrix-Wortlaut angepasst. |
+| `todo.md`, Belegregel vs. `docs/ARCHITEKTUR.md:7` und `:707` | Die Belegregel fordert „Lauf oder Datei“; die Architektur führt für denselben Zustand das dritte Wort „nicht belegt“. | `belegt` und `UNVERIFIED` sind die einzigen zwei Vokabeln; „nicht belegt“ ist Prosa, kein Vermerk. |
+| `todo.md`, Status-Regel vs. die drei dort als `entschieden` geführten Punkte | `entschieden` heißt „nichts zu tun“, drei so markierte Punkte tragen aber noch offene Umsetzung. | `entschieden` nur ohne offene Umsetzung; sonst `beauftragt`. |
+| `todo.md`, Status-Regel vs. `docs/SYSTEMBESCHREIBUNG.md:289` | `Eigentümer` ist in `todo.md` ein Status und in der Systembeschreibung eine Rolle („Eigentümer des Laufs“). | Zwei Geltungsbereiche, ausdrücklich getrennt. |
 | `README.md:153` vs. `README.md:163` vs. `docs/DOKU.md:45-47` | Drei Namen für dieselbe Sache: „das Gate meldet“, „der lokale Lauf ist der Nachweis“, „der lokale Gate-Lauf“. | Eine Definition: Gate = Kommando mit Exit-Code; der Hook fährt es. |
-| `todo.md:33` vs. `0-REVIEW-VECTOR-MATRIX.md:301` | „ausdrücklich akzeptieren“ und „akzeptiertes Restrisiko“ ohne Form und ohne Eigentümer. | `akzeptiert` braucht Datum, Grund, Tragweite und den Betreiber. |
+| `todo.md`, P0 Benutzerprofil vs. `0-REVIEW-VECTOR-MATRIX.md:301` | „ausdrücklich akzeptieren“ und „akzeptiertes Restrisiko“ ohne Form und ohne Eigentümer. | `akzeptiert` braucht Datum, Grund, Tragweite und den Betreiber. |
 | `docs/SYSTEMBESCHREIBUNG.md:669` vs. `README.md:153` | „kein Beweis für alle Betriebsarten“ und „Prosa ist kein Beleg“ gebrauchen Beweis und Beleg austauschbar. | `belegt` stützt, `Beweis` ist der reproduzierbare Lauf; beides steht oben. |
