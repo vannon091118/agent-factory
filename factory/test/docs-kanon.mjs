@@ -104,7 +104,37 @@ const todoFaults = []
 const done = todo.split('\n').filter((line) => /^\s*[-*+] \[[xX]\]/.test(line))
 if (done.length) todoFaults.push(`${done.length} abgehakte(r) Punkt(e) in todo.md — erledigte Arbeit gehoert in CHANGELOG.md`)
 if (!/^\s*[-*+] \[ \]/m.test(todo)) todoFaults.push('todo.md enthaelt keinen offenen Punkt')
-report('kanon.todo_offen', todoFaults, 'keine Haken, offene Punkte vorhanden')
+// Die Zahl im Kopf ist eine Behauptung ueber den Bestand. Sie wird hier aus den
+// Checkbox-Zeilen gezaehlt, nicht geglaubt: eine handgeschriebene Summe ist die
+// erste Zahl, die veraltet.
+const todoEntries = todo.split('\n').filter((line) => /^- \[ \]/.test(line))
+const counted = {
+  punkte: todoEntries.length,
+  beauftragt: todoEntries.filter((line) => /^- \[ \] `beauftragt`/.test(line)).length,
+  eigentuemer: todoEntries.filter((line) => /^- \[ \] `Eigentümer`/.test(line)).length,
+}
+const todoClaim = todo.match(/\*\*Zählung:\*\*\s*(\d+)\s*Punkte,\s*(\d+)\s*`beauftragt`,\s*(\d+)\s*`Eigentümer`/)
+if (!todoClaim) {
+  todoFaults.push('todo.md: Kopf nennt keine Zählung "**Zählung:** N Punkte, N `beauftragt`, N `Eigentümer`"')
+} else if (Number(todoClaim[1]) !== counted.punkte || Number(todoClaim[2]) !== counted.beauftragt || Number(todoClaim[3]) !== counted.eigentuemer) {
+  todoFaults.push(`todo.md: Kopf sagt ${todoClaim[1]}/${todoClaim[2]}/${todoClaim[3]}, gezaehlt sind ${counted.punkte}/${counted.beauftragt}/${counted.eigentuemer}`)
+}
+// Prioritaet ist ein Pflichtfeld. Vorher trug kein Punkt eine, und eine
+// Release-Regel "keine offenen P0" war damit gegenstandslos: sie pruefte eine
+// Menge, die per Konstruktion leer war.
+const prio = { P0: 0, P1: 0, P2: 0 }
+for (const line of todoEntries) {
+  const match = /^- \[ \] `(?:beauftragt|Eigentümer)` `(P[0-2])` /.exec(line)
+  if (!match) todoFaults.push(`todo.md: offener Punkt ohne Prioritaet: "${line.slice(0, 70)}"`)
+  else prio[match[1]] += 1
+}
+const prioClaim = todo.match(/`P0` (\d+), `P1` (\d+), `P2` (\d+)/)
+if (!prioClaim) {
+  todoFaults.push('todo.md: Kopf nennt keine Verteilung "`P0` N, `P1` N, `P2` N"')
+} else if (Number(prioClaim[1]) !== prio.P0 || Number(prioClaim[2]) !== prio.P1 || Number(prioClaim[3]) !== prio.P2) {
+  todoFaults.push(`todo.md: Kopf sagt P0/P1/P2 ${prioClaim[1]}/${prioClaim[2]}/${prioClaim[3]}, gezaehlt sind ${prio.P0}/${prio.P1}/${prio.P2}`)
+}
+report('kanon.todo_offen', todoFaults, `keine Haken, ${counted.punkte} offene Punkte (${counted.beauftragt} beauftragt, ${counted.eigentuemer} Eigentümer; P0 ${prio.P0}, P1 ${prio.P1}, P2 ${prio.P2})`)
 
 // --- 7. Changelog: Cut, Reihenfolge, Inhalt, sichtbare Koepfe -----------
 const changelog = exists('CHANGELOG.md') ? read('CHANGELOG.md') : ''
@@ -120,14 +150,15 @@ if (new Set(versions).size !== versions.length) changelogFaults.push('doppelte V
 // Archiv, ist sie zweimal im Baum und jede Suche nach "welcher Stand gilt"
 // findet zwei Antworten. Der Cut verschiebt, er kopiert nicht.
 const archiveVersions = [...(exists('docs/changelog/ARCHIV.md') ? read('docs/changelog/ARCHIV.md') : '').matchAll(VERSION_HEAD)].map((match) => match[1])
+// Keine Ausnahme fuer eine doppelte Nummer: tragen zwei Arbeiten dieselbe
+// Version, werden sie unter einem Anker getrennt beschrieben. Ein zweiter
+// Anker mit derselben Zahl ist ein Doku-Fehler, kein Sonderfall.
 const archiveRepeats = archiveVersions.filter((version, index) => archiveVersions.indexOf(version) !== index)
 if (archiveRepeats.length) changelogFaults.push(`doppelte Versionsnummer im ARCHIV: ${[...new Set(archiveRepeats)].join(', ')}`)
-// Eine Kollision ist historisch und im Archiv selbst benannt: `0.0.13t`
-// tragen zwei Arbeiten (Rechte-Guard und Chromium), beide Fassungen bleiben
-// vollstaendig (Stand-Notiz in docs/changelog/ARCHIV.md). Sie ist die einzige
-// Ausnahme; jede neue Dublette ist rot.
-const LEGACY_DOUBLE = new Set(['0.0.13t'])
-const doubleBooked = archiveVersions.filter((version) => versions.includes(version) && !LEGACY_DOUBLE.has(version))
+// Eine Version lebt an genau einer Stelle. Steht dieselbe Nummer hier und im
+// Archiv, ist der Cut kopiert statt verschoben; eine doppelte Arbeit unter
+// derselben Nummer bekommt einen Anker mit zwei Absaetzen, nicht zwei Anker.
+const doubleBooked = archiveVersions.filter((version) => versions.includes(version))
 if (doubleBooked.length) changelogFaults.push(`Version in CHANGELOG und ARCHIV doppelt: ${[...new Set(doubleBooked)].join(', ')}`)
 for (const row of changelog.split('\n')) {
   if (!/^## \d+\.\d+\.\d+/.test(row)) continue

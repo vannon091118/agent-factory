@@ -4,7 +4,12 @@
 // Jede Abfrage ist einzeln gekapselt: eine fehlende Tabelle oder Spalte erzeugt
 // eine Notiz und die Zahl 0, keinen Stacktrace.
 import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { all, DB_FILE } from '../lib/db.mjs'
+
+// Der Bericht gehoert in den Baum, nicht auf einen Rechner: kein absoluter Pfad
+// mit Benutzername. Relativ zum Arbeitsverzeichnis, in dem das Werkzeug laeuft.
+const relativeDb = path.relative(process.cwd(), DB_FILE).split(path.sep).join('/')
 
 const OUT_DIR = 'artifacts'
 mkdirSync(OUT_DIR, { recursive: true })
@@ -256,7 +261,7 @@ const acceptance = {
 
 const report = {
   generatedAt: new Date().toISOString(),
-  database: DB_FILE,
+  database: relativeDb,
   mode: 'read-only',
   latency,
   rotation,

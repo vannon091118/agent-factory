@@ -1,6 +1,6 @@
 {
   "generatedAt": "2026-12-09T04:46:04.298Z",
-  "database": "C:\\Users\\vanno\\OneDrive\\Desktop\\Agent factory\\factory\\data\\factory.db",
+  "database": "factory/data/factory.db",
   "mode": "read-only",
   "latency": {
     "source": "events.type='routing.done' -> data.ms, data.provider, data.modell, data.tokens",

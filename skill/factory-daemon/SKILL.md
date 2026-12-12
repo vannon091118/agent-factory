@@ -30,7 +30,7 @@ COMPOSE_PROJECT_NAME=agentfactory docker compose -f factory/docker-compose.yml -
 **MCP** (bevorzugt): Server `factory` starten mit
 
 ```json
-{ "mcpServers": { "factory": { "command": "node", "args": ["C:/Users/vanno/OneDrive/Desktop/Agent factory/factory/mcp.mjs"] } } }
+{ "mcpServers": { "factory": { "command": "node", "args": ["/pfad/zu/factory/mcp.mjs"] } } }
 ```
 
 Verfügbar: `factory_status`, `factory_enqueue`, `factory_mission`, `factory_missions`, `factory_session`, `factory_job`, `factory_board_read`,
