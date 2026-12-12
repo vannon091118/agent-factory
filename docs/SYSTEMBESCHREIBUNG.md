@@ -666,7 +666,8 @@ Grund.
 
 Die Testkette trennt schnelle deterministische Gates, ausführliche native
 Prüfungen, Browser-E2E, Docker-Fälle und echte Gewichts-Benchmarks. Ein
-einzelnes grünes Kommando ist kein Beweis für alle Betriebsarten.
+einzelnes grünes Kommando ist kein Beweis für alle Betriebsarten; welche
+Betriebsart gilt, steht in [`AGENTS.md`](../AGENTS.md#zwei-betriebsarten).
 
 **Zeitbudget.** `GATE_BUDGET_MS` steht auf **240 s**
 (`factory/test/suites.mjs:714`) und ist gemessen, nicht geraten: die Grenze ist
@@ -944,31 +945,9 @@ nacheinander wiederholen.
 
 ## Technische Nachträge
 
-Belege für behobene Fehler und bewusst gezogene Grenzen. Die vollständigen
-Auftragsberichte stehen in [`MILESTONES.md`](../MILESTONES.md). Die
-Phasen-Audits unter `docs/audits/` sind historische Belege mit Datum, keine
-Pflichtwahrheit; was daraus offen bleibt, steht in `todo.md`.
-
-- **Merge-Fehler 2026-12-08:** fehlender `removeEnvValue`-Import und veraltete
-  `closed`-Erwartungen; beide behoben, betroffene Suiten erneut gelaufen.
-- **Archivdatum:** `fmtArchive()` in `factory/ui/format.js` ist die einzige
-  Formatter-Quelle für Chronik und Session-Zeile; der lokale Duplikatpfad ist
-  entfernt.
-- **Stale PASS-Text:** Der Doku-Gate-Text behauptete Release-Größen aus einem
-  älteren Lauf; die Zeile nennt jetzt die geprüften Zahlen.
-- **`model_scores`:** zählt terminale Job-Ergebnisse über `recordJobOutcome`;
-  die frühere Aussage „zählt Provider-Versuche“ war seit dem Ledger-Umbau
-  falsch.
-- **`prepareMissionRelease`:** blockiert den Event-Loop nicht mehr; Intent nach
-  Lock-Freigabe, Snapshot davor, Git asynchron. `release-lock` belegt Health
-  unter 500 ms bei etwa zwei Sekunden Snapshot.
-- **RPM-Fenster:** Wartezeit kommt aus dem 60-s-Fenster; der frühere
-  Fünf-Sekunden-Versuch ist im Code erledigt. Der Wellenfall über mehr als ein
-  Fenster bleibt offen und steht in `todo.md`.
-- **Offene technische Punkte:** Patch-Journal ohne Lock und Ist-Hash,
-  `safeEnv` als Blacklist, fehlende Keyless-Health, Skill-Injektion und
-  -Eskalation, fehlender Zwei-Prozess-Test. Sie stehen in `todo.md`, nicht hier
-  als erledigt.
-- **Kein CI:** `.github/workflows` ist entfernt. Auf dem Konto laufen keine
-  Actions; ein Workflow könnte ohnehin nur `startup_failure` liefern. Der
-  lokale Gate-Lauf ist der Nachweis.
+Behobene Fehler stehen mit Datum, Ursache und Lauf in
+[`CHANGELOG.md`](../CHANGELOG.md); vollständige Auftragsberichte im
+[`MILESTONES.md`](../MILESTONES.md); verdichtete Phasen-Audits in
+[`docs/archiv/`](archiv/README.md). Offene technische Punkte führt `todo.md`,
+nicht dieses Handbuch. Ein Satz, der einen Zustand behauptet, ohne Lauf, ist
+Prosa (`docs/DEFINITIONEN.md`).

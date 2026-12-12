@@ -521,7 +521,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 teilte den Modulzustand `state.contractSchema` / `state.roleModes` /
 `state.dynamicRoles` und rief Modul-Helfer direkt. Der Schnitt loest das nicht
 mit einem Kontextobjekt mit >15 Feldern, sondern mit einem **Turn-Objekt**: es
-wird in `turn/run.mjs:39` gebaut und traegt Job, Agent, Route, Prompt und
+wird in `factory/lib/orchestrator/turn/run.mjs:39` gebaut und traegt Job, Agent, Route, Prompt und
 Ergebnis durch die Schritte. Die Reihenfolge der Schritte und der Traces ist
 unveraendert; die Fassade liest den Zustand aus `orchestrator/state.mjs`,
 statt ihn zu besitzen. Frueher war hier "kein Refactor"; das ist mit diesem

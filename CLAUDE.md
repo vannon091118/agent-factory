@@ -7,4 +7,8 @@ nicht automatisch liest. Die Regeln stehen nicht hier, sondern in der Matrix:
 Analyse-Gate, zehn Bewertungsvektoren, Evidenzstufen, Priorisierung,
 Score-Obergrenzen und das Finding-Format.
 
-Der gemeinsame Einstieg für alle Agenten steht in [`AGENTS.md`](AGENTS.md).
+Der gemeinsame Einstieg für alle Agenten steht in [`AGENTS.md`](AGENTS.md):
+dort stehen die zwei Betriebsarten (Werkbank und Release) und die Regel, wann
+`--no-verify` erlaubt ist. Die Begriffe Gate, Probe, Beweis, `belegt`,
+`UNVERIFIED`, `behoben`, `entschieden`, `Eigentümer`, `akzeptiert` und
+Release-Score legt [`docs/DEFINITIONEN.md`](docs/DEFINITIONEN.md) fest.

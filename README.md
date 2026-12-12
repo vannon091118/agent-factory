@@ -150,7 +150,7 @@ Weil ein Chat mit einer Rollenbeschreibung noch keine Runtime ist. Er vergisst, 
 
 ### Und woher weiß ich, dass das stimmt?
 
-Aus diesem Text gar nicht, denn Prosa ist kein Beleg. Der Beleg ist der lokale Lauf, die geprüften Architektur-Anker und die Evidenz unter `docs/audits/`. Der gemessene Stand vom 11.12.2026: das Gate meldet `GATE pass` mit 895 von 895 Prüfungen, die Tiefenabnahme 2396 von 2396 mit null Fehlschlägen — aber vier übersprungenen Teilen, denen hier ein Chromium-Binary fehlt. Ein Skip ist kein grüner Haken, deshalb steht die Tiefenabnahme auf `run=incomplete`; was offen ist, steht mit Beleg in [todo.md](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot. „Fertig“ bleibt ein Status, der Beweis ist eine andere Datei.
+Aus diesem Text gar nicht, denn Prosa ist kein Beleg. Der Beleg ist der lokale Lauf, die geprüften Architektur-Anker und die verdichtete Evidenz unter `docs/archiv/`. Der gemessene Stand vom 11.12.2026: das Gate meldet `GATE pass` mit 895 von 895 Prüfungen, die Tiefenabnahme 2396 von 2396 mit null Fehlschlägen — aber vier übersprungenen Teilen, denen hier ein Chromium-Binary fehlt. Ein Skip ist kein grüner Haken, deshalb steht die Tiefenabnahme auf `run=incomplete`; was offen ist, steht mit Beleg in [todo.md](todo.md). Wenn ein Dokument etwas behauptet und der Baum widerspricht, ist das Dokument rot. „Fertig“ bleibt ein Status, der Beweis ist eine andere Datei.
 
 <p align="center"><img src="docs/banners/beweis.jpg" alt="Ein Roboter-Inspektor prüft gestempelte Papiere mit der Lupe; Beleg statt Behauptung" width="100%"></p>
 
@@ -160,7 +160,7 @@ Meistens eine der drei langweiligen Sachen: Node ist älter als 24.15, `npm inst
 
 ### Warum gibt es keinen CI-Lauf?
 
-Weil auf dem Konto keine Actions laufen. Ein Workflow, der beim Start scheitert, ist kein Qualitätsmerkmal, sondern eine rote Fläche ohne Aussage. Deshalb gibt es keine Workflow-Datei und keine Behauptung, die eine CI als Beleg ausgibt. Der lokale Lauf ist der Nachweis, und ein grüner Haken auf fremden Servern wäre auch nur ein weiterer Status.
+Weil auf dem Konto keine Actions laufen. Ein Workflow, der beim Start scheitert, ist kein Qualitätsmerkmal, sondern eine rote Fläche ohne Aussage. Deshalb gibt es keine Workflow-Datei und keine Behauptung, die eine CI als Beleg ausgibt. Der lokale Lauf ist der Nachweis, und ein grüner Haken auf fremden Servern wäre auch nur ein weiterer Status. Das ist Werkbank-Zustand und kein Release-Blocker; die zwei Betriebsarten stehen in [AGENTS.md](AGENTS.md).
 
 ### Kann ich das im Team betreiben?
 
@@ -196,6 +196,8 @@ Die vollständige Liste und die Begründung stehen in der [Systembeschreibung](d
 ## Wo liegt was
 
 - [Doku-Kanon](docs/DOKU.md) — welches Dokument welche Wahrheit besitzt und wann es geändert wird.
+- [Betriebsarten](AGENTS.md) — Werkbank und Release, was hier und dort gilt.
+- [Definitionen](docs/DEFINITIONEN.md) — Gate, Probe, Beweis, `belegt`, `UNVERIFIED` und die übrigen Begriffe.
 - [Systembeschreibung](docs/SYSTEMBESCHREIBUNG.md) — Mechanik, Router, Betrieb, Tests, technische Nachträge.
 - [Roadmap](docs/ROADMAP.md) — Zielbild, Etappen, Scope und Versionslinie.
 - [Offene Arbeit](todo.md) — ausschließlich offene Punkte, mit Beleg.

@@ -5,7 +5,7 @@ welche Wahrheit besitzt, wann es geändert wird und welches Gate es prüft. Wer
 eine Aussage an zwei Stellen pflegt, hat bald zwei Wahrheiten — und die
 streiten sich dann vor Publikum.
 
-Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md → todo.md → CHANGELOG.md → docs/changelog/ARCHIV.md → docs/ARCHITEKTUR.md
+Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → docs/DEFINITIONEN.md → README.md → docs/SYSTEMBESCHREIBUNG.md → docs/ROADMAP.md → todo.md → CHANGELOG.md → docs/changelog/ARCHIV.md → docs/ARCHITEKTUR.md
 
 ## Pflichtdokumente
 
@@ -14,6 +14,7 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → README.md → docs/SYSTEMBESCH
 | [`0-REVIEW-VECTOR-MATRIX.md`](../0-REVIEW-VECTOR-MATRIX.md) | Bewertungsmodell für jedes unabhängige Review: Analyse-Gate, Vektoren, Evidenz, Priorität | nur wenn sich die Bewertungsregel ändert | keins (Regelwerk, kein Messartefakt) |
 | [`README.md`](../README.md) | Einstieg, Geschichte, FAQ, erster Start | nur wenn sich der Einstieg ändert | `docs-kanon.mjs` (Budget, FAQ, keine Zahlen) |
 | [`docs/DOKU.md`](DOKU.md) | Pflichtreihenfolge, Besitz und Lebenszyklus | bei jeder neuen Doku | dieses Gate |
+| [`docs/DEFINITIONEN.md`](DEFINITIONEN.md) | Gate, Probe, Beweis, belegt, UNVERIFIED, behoben, entschieden, Eigentümer, akzeptiert, Release-Score | bei jeder Begriffsänderung | kein eigenes Gate; `docs-kanon.mjs` prüft die verlinkten Pflichtdokumente |
 | [`docs/SYSTEMBESCHREIBUNG.md`](SYSTEMBESCHREIBUNG.md) | Mechanik, Tests, Bugfixes, Betrieb | bei technischer Änderung | `docs-kanon.mjs` (Pflichtabschnitte) |
 | [`docs/ROADMAP.md`](ROADMAP.md) | Zielbild, Etappen, Scope, Versionslinie | bei Etappen- oder Scope-Änderung | `docs-kanon.mjs` (Abschnitte, Version) |
 | [`todo.md`](../todo.md) | ausschließlich offene Arbeit | jeder Turn | `docs-kanon.mjs` (kein `[x]`) |
@@ -22,7 +23,8 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → README.md → docs/SYSTEMBESCH
 | [`docs/ARCHITEKTUR.md`](ARCHITEKTUR.md) | Ist-Struktur mit geprüften Ankern | bei Strukturänderung | `docs-architektur.mjs` (Anker, Zahlen) |
 | [`MILESTONES.md`](../MILESTONES.md) | Tiefenarchiv vor dem Changelog | eingefroren, nur Nachtrag | kein Gate, nur verlinkt |
 | [`docs/metrics/factory-metrics.csv`](metrics/factory-metrics.csv) | datierte Kennzahlen | Pre-Commit-Sync | `metrics:sync` schreibt; `docs-kanon.mjs` prüft die Tabellenstruktur |
-| [`docs/audits/**`](audits/) | Phasen-Audits: Beleg mit Datum, keine Pflichtwahrheit | eingefroren, nur Nachtrag oder Markierung „historisch“ | kein Gate; offene Arbeit gehört nach `todo.md` |
+| [`docs/archiv/**`](archiv/README.md) | verdichtete Phasen-Audits: Beleg mit Datum, keine Pflichtwahrheit | beim Schnitt, wenn ein Audit abgeschlossen ist | kein Gate; offene Arbeit gehört nach `todo.md` |
+| `docs/audits/**` | nur noch Messquellen und laufende Audits: `runner-messung.md`, `metrics.json`, `cvar-stichprobe.md`, `governance/2026-12-12.md`, Pflichtziele aus Verträgen | eingefroren, nur Nachtrag | kein Gate außer den Quellen, die ein Gate liest |
 | [`docs/banners/README.md`](banners/README.md) | Rezept der Raster-Grafiken im README | bei jeder neuen oder ersetzten Grafik | `docs/banners/build.mjs` (Format, Maße, README-Verweise) |
 
 ## Regeln
@@ -33,6 +35,8 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → README.md → docs/SYSTEMBESCH
    anderes als Ersatz für einen Link.
 2. **Erledigt ist nicht offen.** Abgehakte Arbeit wandert im selben Turn aus
    `todo.md` in `CHANGELOG.md`. `todo.md` enthält keinen einzigen Haken.
+   Ausnahme ist der Status `behoben`: er bleibt stehen, bis die Abnahme belegt
+   ist, und verschwindet dann im selben Turn. Definition: `docs/DEFINITIONEN.md`.
 3. **Cut bei 300 Zeilen.** Wächst `CHANGELOG.md` darüber, ziehen die ältesten
    Versionen unverändert nach `docs/changelog/ARCHIV.md`. Das Archiv ist
    persistent und wird nie gekürzt; der Changelog bleibt lesbar.
@@ -44,7 +48,8 @@ Pflichtreihenfolge: 0-REVIEW-VECTOR-MATRIX.md → README.md → docs/SYSTEMBESCH
    keine dritte Stelle.
 5. **Kein GitHub Actions.** Auf dem Konto laufen keine Workflows; es gibt keine
    CI-Datei und keine Aussage, die eine CI als Beleg behauptet. Der lokale
-   Gate-Lauf ist der Nachweis.
+   Gate-Lauf ist der Nachweis. Das ist **Werkbank-Zustand**, kein Release-Blocker;
+   die zwei Betriebsarten stehen in `AGENTS.md`.
 6. **Die Architektur kommt zuletzt.** Sie beschreibt den Zustand, den alle
    anderen Dokumente zusammen ergeben. Kollidieren zwei Beschreibungen, gewinnt
    nicht die ältere und nicht die lautere, sondern die, die beide Zustände

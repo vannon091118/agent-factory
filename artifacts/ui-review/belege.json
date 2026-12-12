@@ -4,7 +4,7 @@
     {
       "datei": "31-prod-room.png",
       "zweck": "Raum-PNG in der laufenden Runtime, 1280x720, data-room=deepnight",
-      "belegt": ["docs/agent-assets/README.md", "docs/agent-assets/AUDIT-5.md"]
+      "belegt": ["docs/agent-assets/README.md"]
     },
     {
       "datei": "31-room-morning-final.png",
@@ -14,27 +14,27 @@
     {
       "datei": "32-prod-room-stage.png",
       "zweck": "Buehnenschnitt 1060x560, Ausschnitt wie im Browser",
-      "belegt": ["docs/agent-assets/README.md", "docs/agent-assets/AUDIT-5.md"]
+      "belegt": ["docs/agent-assets/README.md"]
     },
     {
       "datei": "33-prod-room-fallback.png",
       "zweck": "Rueckfall, wenn das Raum-PNG nicht laedt (data-room=fallback)",
-      "belegt": ["docs/agent-assets/README.md", "docs/agent-assets/AUDIT-5.md"]
+      "belegt": ["docs/agent-assets/README.md"]
     },
     {
       "datei": "34-prod-room-fallback-full.png",
-      "zweck": "Rueckfall ueber die volle Flaeche; AUDIT-5 nennt es als Kurzform 34-...-full.png, deshalb steht der volle Name hier",
+      "zweck": "Rueckfall ueber die volle Flaeche; der fruehere AUDIT-5 nannte nur die Kurzform 34-...-full.png, deshalb steht der volle Name hier",
       "belegt": ["artifacts/ui-review/README.md"]
     },
     {
       "datei": "40-rework-stage.png",
       "zweck": "Buehne nach dem UI-Rework, Telefonbreite",
-      "belegt": ["docs/audits/ui/01-bestandsaufnahme-2026-12-08.md"]
+      "belegt": ["artifacts/ui-review/README.md"]
     },
     {
       "datei": "42-rework-desktop.png",
       "zweck": "Buehne nach dem UI-Rework, 1440x900",
-      "belegt": ["docs/audits/ui/01-bestandsaufnahme-2026-12-08.md", "docs/ARCHITEKTUR.md"]
+      "belegt": ["artifacts/ui-review/README.md"]
     },
     {
       "datei": "54-plates-fixed.png",
