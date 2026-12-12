@@ -10,6 +10,10 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
+Stand 2026-12-12: `0.0.13v` ist hier, weil `0.0.15` (Browser-Pin, Live-E2E
+in der Registry, drei Catches mit Zeile) den Changelog ueber 300 Zeilen schob.
+Die aeltere `0.0.13t` im Changelog kann nicht wandern: ihre Nummer steht hier
+schon fuer die Rechte-Fassung, und eine dritte Dublette waere ein Gate-Fehler.
 Stand 2026-12-12: `0.0.13u` ist hier, weil der Nachtrag zur Job-Archivierung
 (`0.0.14`) den Changelog ueber 300 Zeilen schob. `0.0.13s` ist hier, weil `0.0.14` den Changelog
 über 300 Zeilen schob. `0.0.13r` ist hier, weil `0.0.13z` (Doku am gemergten Kopf)
@@ -57,6 +61,29 @@ Stand 2026-12-11: `0.0.13p` ist hier, weil `0.0.13w` den Changelog
 Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
 Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
+
+## 0.0.13v — 2026-12-11 — Der Daemon lauscht vor dem Warmlauf, Schreiben im Auftrag
+
+**Merge von main (40090ae, #126/#127): eigene Aenderungen liegen in Modulen**
+
+- **Der Daemon oeffnete den Port erst nach `init()`.** Kalt gemessen 13-22 s:
+  DB da, Log leer, kein Listener. Die Bindungspruefung (exponiert ohne Token)
+  steht jetzt vor `init()`, der Server lauscht sofort und antwortet bis `ready`
+  mit 503 `{state:"booting"}`. Beleg: Port offen nach 2,4 s, Health 200 nach
+  6,3 s auf `FACTORY_HOST=0.0.0.0`; `runtime-mode` 28/28.
+- **Ein Schreibziel ohne Verzeichnis war keines.** `notiz.md` ergab keine
+  Schreibflaeche; `inferWriteTargets` liest die Datei hinter dem Schreibverb
+  (`preflight-rules.mjs`). Dazu: das Missionsrecht fuer den gedeckten Pfad gilt
+  als `edit`-Freigabe, absolute Pfade werden auf den Workspace bezogen, und ein
+  Job, dessen `write_file` blockiert wurde, darf nicht `complete` melden
+  (`orchestrator/turn/exchange.mjs`, `orchestrator/prompt.mjs`).
+- **Orchestrator bleibt Fassade (#126).** `factory/lib/orchestrator.mjs` ist die
+  40-Zeilen-Fassade aus main; die Contract-Pruefung sitzt in
+  `factory/lib/orchestrator/turn/exchange.mjs`, `blockedWritesOf` in
+  `factory/lib/orchestrator/prompt.mjs`.
+- **Registry:** `rightsGuard` 23 PASS-Zeilen, `preflight` 45, `promptPlan` 12,
+  `battlePath` 17 (Deckel 120 s, allein gemessen 48,7 s). `REGISTRY_MIN` steht
+  im Merge auf dem Stand von main und wird danach einmal gemessen.
 
 ## 0.0.13u — 2026-12-11 — Stufe 1 verliert nicht mehr an einem Rollennamen (Stand 10.12.)
 

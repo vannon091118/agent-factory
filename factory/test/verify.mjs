@@ -221,6 +221,10 @@ const failNames = new Set()
 // die Frueher-Einordnung "Umgebungsluecke -> GATE pass_with_environment_gaps"
 // versteckte, dass vier Teile nie gelaufen sind.
 const skips = []
+// Ein Teil kann sich selbst als `not_run` melden (`NOT_RUN  key — Grund`).
+// Das ist ehrlicher als eine PASS-Luege und genauer als die rein arithmetische
+// Differenz: der Grund steht in der GATE-Zeile, nicht nur eine Zahl.
+const notRuns = new Map()
 // Ausfuehrungsfehler ohne belegte Umgebungsluecke. Getrennt von `failed`, weil
 // nur diese Menge darueber entscheidet, ob heruntergestuft werden darf.
 const hardExit = new Set()
@@ -327,6 +331,14 @@ function account(unit, result) {
   const pass = (result.stdout.match(/^PASS  /gm) || []).length
   const fail = (output.match(/^FAIL  /gm) || []).length
   const unitFails = [...output.matchAll(/^FAIL {2}(\S+)/gm)].map((match) => match[1])
+  // Selbst gemeldetes `not_run`: kein PASS, kein FAIL, kein Shortfall. Die
+  // Suite hat ihre Pruefungen nicht gefahren und sagt warum.
+  const declared = [...result.stdout.matchAll(/^NOT_RUN {2}(\S+) — (.+)$/gm)]
+  if (declared.length && result.status === 0 && fail === 0) {
+    for (const match of declared) notRuns.set(unit.key, match[2].trim())
+    counts[unit.key] = 0
+    return
+  }
   for (const name of unitFails) failNames.add(name)
   counts.pass += pass
   counts.fail += fail
@@ -632,12 +644,13 @@ const allNativeExpected = Object.entries(EXPECTED)
 // Uebersprungene Teile zaehlen nicht in die erwartete Summe: sie sind weder
 // gelaufen noch "nicht gelaufen", sie sind `skip` mit Grund.
 const skippedKeys = new Set(skips.map((entry) => entry.key))
+const declaredNotRun = new Set(notRuns.keys())
 const nativeExpected = dockerOnly ? allNativeExpected : [...units, ...separatedUnits]
-  .filter((unit) => !skippedKeys.has(unit.key))
+  .filter((unit) => !skippedKeys.has(unit.key) && !declaredNotRun.has(unit.key))
   .reduce((sum, unit) => sum + unit.expected, 0)
 // `not_run` macht die Luecke sichtbar, die vorher nur als Zahlenungleichheit
 // existierte (eine Suite, die abbricht, schreibt weniger PASS-Zeilen).
-const notRun = Math.max(0, nativeExpected - (counts.pass + counts.fail))
+const notRun = Math.max(0, nativeExpected - (counts.pass + counts.fail)) + notRuns.size
 console.log(`SUMMARY  native_expected=${nativeExpected} PASS=${counts.pass} FAIL=${counts.fail} not_run=${notRun}`)
 // Die Zeile, die den Unterschied traegt: ein Lauf mit Skip ist nicht gruen und
 // nicht vollstaendig. `run-summary.mjs` ist die einzige Ableitung.
@@ -675,6 +688,7 @@ const shortfalls = Object.keys(EXPECTED).filter((key) => key !== 'docker' && key
   ranKeys.has(key) && !skippedKeys.has(key) && Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
 const decision = decideGate({
   failed, ranDocker, skipCount: skips.length, notRun, skips,
+  notRuns: [...notRuns].map(([key, reason]) => ({ key, reason })),
   hardShortfalls: shortfalls,
   hardExit: [...hardExit], expectedMisses: [...expectedMisses], budgetBreaches,
 })

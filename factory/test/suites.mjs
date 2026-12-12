@@ -289,6 +289,15 @@ export const EXPECTED = {
   // authRead haelt 44 GET-Routen ohne Token zu und mit Token offen, dazu
   // Health und OAuth-Callback als benannte Ausnahme (9 Pruefungen).
   authRead: 9,
+  // Browser-Pin: Datei vollstaendig, Playwright-Version, Chromium-Revision,
+  // Binary vorhanden, gestartete Version. Abweichung und fehlendes Binary sind
+  // benannte FAILs, kein Skip.
+  browserPin: 5,
+  // Drei ehemals stumme Catches: je Stelle ein ausgeloester Fehlerpfad.
+  catchLogs: 3,
+  // Echter Lauf gegen einen echten Provider. Ohne Schluessel meldet die Suite
+  // `NOT_RUN` mit Grund; dann ist der Lauf `incomplete`, nicht gruen.
+  e2eLive: 10,
 }
 
 // Eigene Erwartungen der beiden Selbsttests. Stehen hier, damit die native
@@ -420,7 +429,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 44 -> 45, nativeSum 2581 -> 2586 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2586 -> 2594 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2594 -> 2597 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 45, deep: 87, nativeSum: 2597 }
+// 12.12.2026, registry:record: gate 45 -> 47, deep 87 -> 88, nativeSum 2597 -> 2615 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 47, deep: 88, nativeSum: 2615 }
 
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
@@ -492,6 +502,9 @@ export const NATIVE_SUITES = [
   // Still ist erlaubt, unbegruendet nicht: jeder leere Catch braucht einen
   // Kommentar mit Grund. Reine Textpruefung ueber den Baum, kein Daemon.
   { key: 'catchHygiene', script: 'catch-hygiene.mjs', expected: EXPECTED.catchHygiene, timeoutMs: 60000, estMs: 250, gate: true },
+  // Die drei Stellen, die vorher still fingen: Store-Abonnent, kaputter
+  // Event-Frame, gescheiterte Scoring-Probe. Je Stelle ein geloggter Fehler.
+  { key: 'catchLogs', script: 'catch-logs.mjs', expected: EXPECTED.catchLogs, timeoutMs: 60000, estMs: 500, gate: true },
   // Umgebungsvererbung: Whitelist statt Blacklist. Gleiche Geschichte wie
   // `authReadDefault` — die Suite existierte, die Registry kannte sie nicht.
   { key: 'safeEnv', script: 'safe-env.mjs', expected: EXPECTED.safeEnv, timeoutMs: 60000, estMs: 1200, gate: true },
@@ -651,6 +664,11 @@ export const NATIVE_SUITES = [
   { key: 'responsive', script: 'responsive-ui.mjs', expected: EXPECTED.responsive, timeoutMs: 180000, estMs: 12000, requires: 'chromium' },
   // 3. Der vollstaendige lokale E2E-Lauf gegen den echten lokalen Daemon.
   { key: 'e2e', script: 'e2e.mjs', expected: EXPECTED.e2e, timeoutMs: 120000, estMs: 23032, lock: 'tmp-root', summary: /(\d+)\/(\d+) Prüfungen grün/ },
+  // 3a2. Echter Lauf gegen einen echten Provider (NVIDIA/Agnes). Braucht einen
+  // Key und Netz, ist deshalb kein Gate-Teil, aber Teil des Tiefenlaufs: eine
+  // Suite, die in keiner Zahl steht, wird nie rot. Ohne Key meldet sie
+  // `NOT_RUN` mit Grund und der Lauf ist `incomplete`.
+  { key: 'e2eLive', script: 'e2e-live.mjs', expected: EXPECTED.e2eLive, timeoutMs: 600000, estMs: 60000 },
   // 3b. Modell-Pool: Server/Domaene. Der frueher hier gepruefte DOM-Shim des
   // klassischen Drawers ist mit der Datei entfallen.
   { key: 'models', script: 'model-pool.mjs', expected: EXPECTED.models, timeoutMs: 120000, estMs: 8911 },
@@ -777,6 +795,10 @@ export const NATIVE_SUITES = [
   // Der eingecheckte Build muss der Build des Quellstands sein. Ein Commit mit
   // altem `ui-dist` liefert sonst Code aus, den niemand getestet hat.
   { key: 'uiBundleFresh', script: 'ui-bundle-fresh.mjs', expected: EXPECTED.uiBundleFresh, timeoutMs: 120000, estMs: 1500, gate: true },
+  // Der benutzte Browserstand steht im Baum (`factory/test/browser-pin.json`),
+  // geschrieben von `npm run browser:pin`. Abweichung oder fehlendes Binary
+  // sind benannte FAILs; Gate, weil sonst zwei Rechner zwei Messungen sind.
+  { key: 'browserPin', script: 'browser-pin.mjs', expected: EXPECTED.browserPin, timeoutMs: 120000, estMs: 900, gate: true },
   // Stabile IDs: Klassik-Leitstand und L4 duerfen sich nicht doppeln.
   //     07.12.2026 nachgemessen: 98/108 ms (21 Pruefungen, DOM-Stub; seit dem
   //     Modularisierungs-Fix inklusive echtem createStore()-Boot).

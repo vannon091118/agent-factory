@@ -122,6 +122,7 @@ export function decideGate({
   skipCount = 0,
   notRun = 0,
   skips = [],
+  notRuns = [],
   hardShortfalls = [],
   hardExit = [],
   expectedMisses = [],
@@ -135,7 +136,13 @@ export function decideGate({
   if (skipCount > 0 || notRun > 0) {
     const parts = []
     if (skipCount > 0) parts.push(`skip=${skipCount} (${describeSkips(skips)})`)
-    if (notRun > 0) parts.push(`not_run=${notRun}`)
+    if (notRun > 0) {
+      const reasons = notRuns
+        .filter((entry) => entry.reason)
+        .map((entry) => `${entry.key}: ${entry.reason}`)
+        .join('; ')
+      parts.push(`not_run=${notRun}${reasons ? ` (${reasons})` : ''}`)
+    }
     return { failed: true, complete: false, line: `GATE    incomplete: ${parts.join(', ')}` }
   }
   // `ranDocker` ist in dieser Entscheidung nur noch Information: ohne Docker
