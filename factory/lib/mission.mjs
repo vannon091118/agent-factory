@@ -28,9 +28,9 @@ import { getBattle, saveBattle } from './mission/battle-store.mjs'
 import {
   claimCatalogStart, loadCatalog, markCatalogMission, releaseCatalogClaim,
 } from './intake/catalog-store.mjs'
-import { MISSION_STAGES } from './mission/stages.mjs'
+import { MISSION_STAGES, stageDefinition } from './mission/stages.mjs'
 import { getMission, reportStage } from './mission/report.mjs'
-import { enqueueStage } from './mission/schedule.mjs'
+import { assertStageOrderable, enqueueStage } from './mission/schedule.mjs'
 import { blockMission } from './mission/markers.mjs'
 import { withMissionLock } from './mission/lock.mjs'
 import { recordRevision } from './mission/plan.mjs'
@@ -55,8 +55,7 @@ export { completeMission, blockMission } from './mission/markers.mjs'
 export { advanceMissions } from './mission/advance.mjs'
 
 // Scope-Neuausrichtung: Revision erhoehen, Arbeit unter der alten Revision
-// verwerfen, Stufe unter der neuen Revision neu einordnen. Eine Nachricht an
-// den Manager waere keine Umsteuerung.
+// verwerfen, Stufe unter der neuen Revision neu einordnen — keine Nachricht.
 export function updateMissionScope(id, input = {}) {
   return withMissionLock(() => updateMissionScopeInner(id, input))
 }
@@ -73,6 +72,9 @@ async function updateMissionScopeInner(id, input = {}) {
   if (!['running', 'blocked'].includes(mission.state)) {
     throw Object.assign(new Error(`Mission ist ${mission.state}; Scope nur waehrend running oder blocked aenderbar`), { code: 'bad_request' })
   }
+  const raw = get('SELECT * FROM missions WHERE id = ?', id)
+  const currentStageId = raw?.stage || mission.stage
+  assertStageOrderable(raw || mission, currentStageId)
   const scope = input.scope === undefined ? mission.scope : String(input.scope || '').trim().slice(0, 8000)
   const acceptance = input.acceptance === undefined ? mission.acceptance : String(input.acceptance || '').trim().slice(0, 8000)
   const note = String(input.note || '').trim()
@@ -112,8 +114,6 @@ async function updateMissionScopeInner(id, input = {}) {
   // Die Stufe wird ueber die persistierte ID adressiert, nicht ueber den Index:
   // nach einem Replan mit anderer Zeilenzahl zeigt der Index auf einen fremden
   // Job, die Stage-ID nicht.
-  const raw = get('SELECT * FROM missions WHERE id = ?', id)
-  const currentStageId = raw?.stage || mission.stage
   const current = get('SELECT * FROM mission_stages WHERE mission_id = ? AND stage = ?', id, currentStageId)
   const activeJob = current?.job_id ? get('SELECT id, state FROM jobs WHERE id = ?', current.job_id) : null
   await reportStage(id, current?.stage || currentStageId, note || `Scope auf Revision ${revision} gesetzt.`, 'user', current?.job_id || null)
@@ -207,9 +207,8 @@ export async function startMission({
     // sichtbar und geht in jeden Stufenprompt.
     work_shape: classifyMissionShape(text),
     revision: 1,
-    // Ein Battle ist ein Vorlauf, keine Stufe der Sieben-Stufen-Folge. Die
-    // Mission wartet blockiert; `advanceMissions` fasst sie deshalb nicht an,
-    // bis die Nutzer-Freigabe den Plan-Job einordnet.
+    // Ein Battle ist ein Vorlauf, keine Stufe der Sieben-Stufen-Folge: die
+    // Mission wartet blockiert, bis die Nutzer-Freigabe den Plan-Job einordnet.
     state: battle ? 'blocked' : 'running',
     stage: battle ? 'team-meeting' : MISSION_STAGES[0].id,
     stage_index: 0,
@@ -248,9 +247,8 @@ export async function startMission({
   if (battle) {
     try {
       // Vor dem Enqueue auf running: der Pump kann den Job sofort starten und
-      // ihn noch vor dem Rueckweg scheitern lassen. Ein spaeteres "running"
-      // wuerde den failed-Marker ueberschreiben — der Zombie: Job failed,
-      // Stage running.
+      // scheitern lassen. Ein spaeteres "running" wuerde den failed-Marker
+      // ueberschreiben — der Zombie: Job failed, Stage running.
       run(
         `UPDATE mission_stages SET state = 'running', updated_at = ? WHERE mission_id = ? AND stage = 'team-meeting' AND state = 'starting'`,
         nowIso(), mission.id,
@@ -564,8 +562,9 @@ async function resumeMissionInner(id, input = {}) {
   if (row.state !== 'blocked') {
     throw Object.assign(new Error(`Mission ist ${row.state}; resume nur aus blocked`), { code: 'bad_request' })
   }
-  const stage = MISSION_STAGES.find((entry) => entry.id === row.stage)
+  const stage = stageDefinition(row.stage)
   if (!stage) throw Object.assign(new Error('Stufe unbekannt'), { code: 'bad_request' })
+  if (stage.prelude) return retryTeamMeetingInner(id, {}) // Vorlauf: Battle-Pfad
   // Sonst laufen zwei Stufenjobs mit demselben Scope um die Wette.
   const stageRow = get('SELECT job_id FROM mission_stages WHERE mission_id = ? AND stage = ?', row.id, stage.id)
   if (stageRow?.job_id) {

@@ -4,7 +4,7 @@
 import { run, tx } from '../db.mjs'
 import { nowIso, newId } from '../store.mjs'
 import { trace } from '../trace.mjs'
-import { MISSION_STAGES, promptFor, stageRows, stageOutputs } from './stages.mjs'
+import { MISSION_STAGES, promptFor, stageDefinition, stageRows, stageOutputs } from './stages.mjs'
 import { planFromContract, planStageJob, planSteps } from './plan.mjs'
 import { getMission } from './report.mjs'
 import { assertSessionActive } from '../session-repo.mjs'
@@ -16,7 +16,11 @@ export function stageIndexOf(stage) {
   return MISSION_STAGES.findIndex((entry) => entry.id === stage)
 }
 
-export async function enqueueStage(mission, stageId, stepId = null) {
+// Was das Einordnen voraussetzt, steht hier und nur hier: Session aktiv, Stufe
+// bekannt, Stufe einordbar. Der Scope-Patch ruft dieselbe Pruefung, bevor er
+// seine erste Zeile schreibt — sonst bleibt eine halbe Revision stehen und der
+// Nutzer sieht nur den Fehler der Einordnung.
+export function assertStageOrderable(mission, stageId) {
   // Letzte gemeinsame Sperre vor dem Job-Insert. Start, Resume, Scope-Patch
   // und Heartbeat laufen alle hier durch; ein archivierter Zustand darf in
   // keinem dieser Wege neue Arbeit erzeugen.
@@ -26,9 +30,23 @@ export async function enqueueStage(mission, stageId, stepId = null) {
     closedMessage: 'Session ist nicht aktiv; Stufe nicht eingeordnet',
     archivedMessage: 'Session ist nicht aktiv; Stufe nicht eingeordnet',
   })
-  const index = stageIndexOf(stageId)
-  if (index < 0) throw Object.assign(new Error(`Stufe unbekannt: ${stageId}`), { code: 'bad_request' })
-  const stage = MISSION_STAGES[index]
+  const definition = stageDefinition(stageId)
+  if (!definition) throw Object.assign(new Error(`Stufe unbekannt: ${stageId}`), { code: 'bad_request' })
+  // Der Vorlauf gehoert dem Battle-Pfad: sein Job ist ein Panel-Job mit
+  // eigenem Einordnungspfad, kein Modellschritt mit Stufenprompt. Wer ihn hier
+  // einreiht, bekommt einen definierten Grund statt eines Prompts an niemanden.
+  if (definition.prelude) {
+    throw Object.assign(
+      new Error(`Stufe ${stageId} ist ein Vorlauf, keine Pflichtstufe; das Team-Meeting ordnet der Battle-Pfad ein`),
+      { code: 'stage_prelude', stage: stageId },
+    )
+  }
+  return definition
+}
+
+export async function enqueueStage(mission, stageId, stepId = null) {
+  const stage = assertStageOrderable(mission, stageId)
+  const index = stage.index
   const previous = stageRows(mission.id)
     .filter((s) => s.state === 'complete' && s.job_id)
     .map((s) => ({ stage: s.stage, result: stageOutputs(s.job_id) }))

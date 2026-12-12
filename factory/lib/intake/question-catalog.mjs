@@ -22,16 +22,9 @@ export const MAX_QUESTIONS = 12
 export const MAX_OPTIONS = 6
 export const MAX_THINKER_QUESTIONS = 4
 
-// Maschinenlesbare Kurzfassung des Schemas. Die harte Pruefung steht in
-// `validateCatalog()`; diese Konstante ist fuer UI und Doku gedacht.
-export const CATALOG_SCHEMA = Object.freeze({
-  version: CATALOG_VERSION,
-  catalog: Object.freeze(['version', 'id', 'input', 'normalized', 'lane', 'shape', 'questions', 'status', 'approvedBy', 'approvedAt', 'createdAt', 'edits']),
-  question: Object.freeze(['id', 'key', 'text', 'kind', 'required', 'options', 'source', 'status', 'answer', 'reason', 'edited']),
-  option: Object.freeze(['id', 'label', 'description', 'source']),
-  source: QUESTION_SOURCES,
-  status: Object.freeze(['draft', 'approved', 'not_required']),
-})
+// Eine maschinenlesbare Schemakurzfassung (`CATALOG_SCHEMA`) stand hier "fuer
+// UI und Doku": die UI liest sie nicht, die Doku auch nicht. Die harte Pruefung
+// ist `validateCatalog()`, und die ist die Wahrheit.
 
 const FILE_HINT = /(?:[\w.-]+\/)+[\w.-]+\.(?:mjs|js|json|md|ts|tsx|css|html|yml|yaml|sh)|[\w.-]+\.(?:mjs|js|json|md|ts|tsx|css|html|yml|yaml|sh)/g
 const READ_INTENT = /\b(lies|lese|lesen|analys|recherch|status|zeig|erkl[äa]r|prüf|pruef|test|review|audit)\b/i

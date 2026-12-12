@@ -14,6 +14,7 @@ import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { registerHandler } from '../events/dispatcher.mjs'
 import { composePost } from './voice.mjs'
+import { jobSucceeded } from '../job-ledger.mjs'
 
 export const FORUM_EVENT_TYPES = Object.freeze([
   'job.end',
@@ -123,7 +124,9 @@ export function forumPostFor(event = {}) {
     const status = String(job.status || data.status || '')
     if (!Number.isFinite(exit)) return null
     const state = String(job.state || '')
-    const success = exit === 0 && ['complete', 'complete_with_errors'].includes(status)
+    // Exit und Urteil, ueber dieselbe Regel wie Ledger und Risiko: ein
+    // `verdict: block` ist keine Heldentat der Figur.
+    const success = jobSucceeded({ exit, status, contract: job.contract, contract_error: job.contract_error })
     // Ein vom Nutzer abgebrochener Job ist keine Niederlage der Figur.
     if (!success && (state === 'cancelled' || exit === 98)) return null
     const facts = success
@@ -315,10 +318,8 @@ export function registerForumHandlers() {
   return FORUM_EVENT_TYPES
 }
 
-// Nur fuer Tests: Registrierung zuruecksetzen, ohne den Dispatcher zu leeren.
-export function resetForumHandlerFlag() {
-  registered = false
-}
+// Ein Rücksetzer "nur fuer Tests" stand hier und wurde von keinem Test gerufen.
+// Eine Export-Zeile ohne Leser ist kein Testhaken, sondern Behauptung.
 
 function parseCursor(cursor) {
   const text = String(cursor || '')

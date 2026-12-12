@@ -4,6 +4,27 @@
 // wenn er intern drei Routen probiert hat.
 import { all } from './db.mjs'
 import { classifyTask, clamp01 } from './routing-policy.mjs'
+import { blockingFindings } from './domain/contract.mjs'
+
+// Erfolg ist Exit UND Urteil. Forum, Ledger, Risiko und Rollenmodus lasen
+// bisher nur Exit und Status; ein `verdict: block` bei Exit 0 zaehlte dort als
+// Erfolg, und ein blockierter Review verdiente XP wie ein sauberer. Diese
+// Funktion ist die eine Regel fuer "der Job hat geliefert"; jeder Leser behaelt
+// seine eigene Statusmenge, aber keiner eine vierte Meinung ueber das Urteil.
+export function jobSucceeded(row = {}) {
+  const exit = row.exit
+  if (exit === null || exit === undefined || Number(exit) !== 0) return false
+  if (row.contractError || row.contract_error) return false
+  const state = String(row.state || '')
+  if (state && state !== 'complete') return false
+  const status = String(row.status || '')
+  if (status && !['complete', 'complete_with_errors', 'complete_with_warnings'].includes(status)) return false
+  let contract = row.contract
+  if (typeof contract === 'string') {
+    try { contract = JSON.parse(contract) } catch { return false }
+  }
+  return blockingFindings(contract).length === 0
+}
 
 // Eine Quelle fuer "entschieden": Report, API-Rate und Ledger muessen dieselbe
 // Menge zaehlen, sonst zeigt die UI eine andere Zahl als der Report.

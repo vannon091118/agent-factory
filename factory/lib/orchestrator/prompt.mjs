@@ -72,9 +72,9 @@ export function activeChildren(jobId) {
   )
 }
 
-export function hasAnyChild(jobId) {
-  return Boolean(get('SELECT 1 AS x FROM jobs_active WHERE parent_id = ? LIMIT 1', jobId))
-}
+// `hasAnyChild` stand hier ohne Leser. Wer die Kinder braucht, liest
+// `activeChildren(jobId)` — Anzahl und Rollen in einem Zug, statt zwei Fragen
+// an dieselbe Tabelle.
 
 export function trimContext(job, limitBytes) {
   const taskBytes = Buffer.byteLength(job.task || '', 'utf8')

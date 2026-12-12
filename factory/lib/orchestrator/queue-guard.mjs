@@ -6,7 +6,7 @@ import { nowIso } from '../store.mjs'
 import { trace } from '../trace.mjs'
 import { escalate } from '../escalations.mjs'
 import { JOB_EXIT } from '../job-exit.mjs'
-import { MANAGER_ROLES, isFailedJob } from '../domain/hierarchy.mjs'
+import { isFailedJob } from '../domain/hierarchy.mjs'
 import { transition } from '../domain/transitions.mjs'
 
 // Ein Job kann in der Queue veralten: neue Mission-Revision oder ein Parent,
@@ -93,8 +93,7 @@ export async function blockWhitelisted(whitelist) {
   }
 }
 
-// Ein Manager ohne Kind-Job hat nicht orchestriert; die Regel steht hier, weil
-// der Guard sie zusammen mit den Queue-Regeln braucht.
-export function managerWithoutChild(role, contract, childRoles) {
-  return MANAGER_ROLES.has(role) && ['complete', 'complete_with_warnings'].includes(contract?.status) && !childRoles.length
-}
+// Die Regel "ein Manager ohne Kind-Job ist keine Abnahme" steht in
+// `mission/gate.mjs` (`DELEGATING_ROLES` plus Kindzahl im `treeState`). Eine
+// zweite Fassung stand hier und hatte keinen Aufrufer — ein Kommentar, der
+// behauptete, der Guard brauche sie, macht aus toter Kopie keine Regel.

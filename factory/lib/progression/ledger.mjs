@@ -6,6 +6,7 @@ import { nowIso } from '../store.mjs'
 import { syncSkillImpulses } from '../skills.mjs'
 import { emitEvent } from '../events/emit.mjs'
 import { XP_RULES, calibrateLevelThresholds, levelForXp, safeParse } from './rules.mjs'
+import { jobSucceeded } from '../job-ledger.mjs'
 
 function buildEventLookup() {
   const jobEndSeq = new Map()
@@ -106,7 +107,10 @@ export function syncProgression() {
       const hasTokens = Number(usage.prompt_tokens || 0) + Number(usage.completion_tokens || 0) > 0
       const createdAt = job.finished_at || job.created_at || nowIso()
 
-      if (state === 'complete' && Number(job.exit) === 0 && !job.contract_error) {
+      // Exit und Urteil: ein `verdict: block` bei Exit 0 verdient keinen
+      // Erfolgs-XP und keine clean_delegation. Die Regel steht in
+      // `domain/contract.mjs` (`jobSucceeded`), nicht hier.
+      if (jobSucceeded(job)) {
         if (job.status === 'complete_with_errors') {
           const res = run(
             `INSERT OR IGNORE INTO progression_ledger

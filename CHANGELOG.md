@@ -31,6 +31,53 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17i — 2026-12-12 — Sieben Fehlerklassen ausserhalb der Missionskette
+
+**Zweig `fix/fehlerklassen-flaeche`**, gestapelt auf `fix/mission-replan` (#160,
+`643fa18`); Basis `main` @ `7f11947`. Kein Force, kein Merge, keine neue
+Abhaengigkeit. Jeder Fund wurde vor der Reparatur am Code nachgestellt; was
+sich nicht reproduzieren liess, ist im PR als widerlegt benannt.
+
+- **Der Vorlauf ist eine bekannte Stufe, keine Pflichtstufe.**
+  `stageDefinition` ist die eine Antwort auf "kennt die Runtime diese Stufe":
+  die sieben Pflichtstufen behalten ihre Indizes, `team-meeting` meldet
+  `prelude: true` und `index: -1`. Vorher schrieb `startMission({ battle: true })`
+  die Stufe, `MISSION_STAGES` kannte die ID nicht, und `resumeMission`,
+  `enqueueStage` sowie der Replan-Pfad warfen "Stufe unbekannt" — 400 fuer einen
+  Zustand, den die Runtime selbst erzeugt.
+- **Erst pruefen, dann schreiben.** `assertStageOrderable` prueft Session und
+  Stufe vor dem ersten Schreibvorgang; der Scope-PATCH ruft dieselbe Pruefung.
+  Vorher stand nach einem 400 eine erhoehte Revision, ein neuer Preflight und
+  ein Stufenbericht in der Datenbank.
+- **Eine Regel "Warnung".** `pass_with_notes` und `complete_with_warnings` sind
+  ab `harden` dieselbe Aussage; Zaehler und Gate lesen dieselbe Funktion. Der
+  Test `stage.harden_without_findings_passes` hielt die Luecke als Erwartung
+  fest und ist durch `stage.harden_notes_without_findings_rejected` ersetzt.
+- **Erfolg ist Exit UND Urteil.** `jobSucceeded` in `domain/contract.mjs` ist
+  die eine Regel und wird von Forum, Ledger, Risiko und Rollenmodus benutzt.
+  Ein `verdict: block` bei Exit 0 verdient keinen Erfolgs-XP, keinen
+  `erledigt`-Post, keine `completed`-Zaehlung und keine Rollen-Verstaerkung.
+- **Die Gate-Marke entscheidet.** `advance.mjs` liest `stage.gate`, nicht den
+  Namen `push`.
+- **Tote Regel und tote Exporte entfernt.** `managerWithoutChild` in
+  `queue-guard.mjs` hatte keinen Aufrufer; die Regel steht im Gate. Neun Exporte
+  ohne Leser sind weg (`inputKind`, `resetForumHandlerFlag`, `POST_KINDS`,
+  `personasForRole`, `unbindPersonaAgent`, `CATALOG_SCHEMA`, `validateProtocol`,
+  `hasAnyChild`, `compressionHasSubstance`). Die Katalog-Bearbeitung bleibt als
+  offene Faehigkeit in `todo.md` stehen.
+- **Anker sind Belege.** Dreizehn falsche Anker in `docs/ARCHITEKTUR.md` (neun
+  in der Routen-Tabelle, vier im Rest) und 27 in den sieben Stufen-Contracts
+  nachgezogen (Stufen-Definition, `stageGate`, `startMission`, `evidenceProblem`,
+  README-/todo-Verweis); vier Pfadangaben in `todo.md` tragen jetzt den Ordner.
+  `factory/test/docs-kanon.mjs` prueft jeden Anker auf existierende Datei und
+  Zeile (97 Anker in `kanon.anker`). Changelog und Archiv sind ausgenommen: sie
+  beschreiben einen Stand von damals, ihre Zeilenzahlen sind nicht mehr pruefbar.
+- **todo.md:** die getippte Zahl im Prosasatz ist weg (jetzt "jeden Punkt"),
+  Zaehlung 58 offene Punkte (`P2` 43).
+- **Belege.** `contract-gate` 58/58, `mission` 63/63, `npm run test:docs` Exit 0,
+  `kanon.anker` gruen, `docs.sizes` nachgezogen (`ledger.mjs` 261,
+  `queue-guard.mjs` 99, `turn/finish.mjs` 233).
+
 ## 0.0.17h — 2026-12-12 — Der Replan liest das Urteil, das Gate gibt den Plan frei
 
 Zweig `fix/mission-replan`, gestapelt auf `fix/status-und-gate` (#159) von
@@ -210,91 +257,3 @@ bleiben drei Kennzahlen statt sieben. Belege `artifacts/ui-klick/`.
 `ereignisSprache` steht jetzt im Bereich `ui` der Scope-Tabelle, damit das Gate
 die neue Suite nicht als ungemappt meldet; `registry:record` hat die
 Sollwerte aus dem gemessenen Lauf nachgezogen (gate 50, nativeSum 2666).
-
-## 0.0.17c — 2026-12-12 — Gate, Zahlen und Lizenzen geradegezogen
-
-**Zweig `fix/gate-changelog-keystore`**, abgezweigt von `origin/main` @ `ec14fbf`
-(#148). Eigener Arbeitsbaum. Kein `--no-verify`, kein Force, kein Merge;
-`REGISTRY_MIN` und `registry:record` nicht angefasst.
-
-- **Changelog 412 -> 247 Zeilen, neueste oben.** `0.0.16b` stand hinter
-  `0.0.17b`, `0.0.13z` und `0.0.13y` standen doppelt (hier und im Archiv), und
-  `0.0.13t` trug zwei Arbeiten. Jetzt: `0.0.17c`, `0.0.17b`, `0.0.17`, `0.0.16b`,
-  `0.0.16`; `0.0.15` und `0.0.14` zogen als aelteste Eintraege ins Archiv.
-  Nichts umnummeriert.
-- **Das Archiv war die zweite Dublette.** `0.0.13y` lag zweimal und `0.0.13x`
-  dreimal darin; je eine Fassung bleibt, bei `0.0.13x` die mit Commit-Angabe.
-  `0.0.13t` traegt zwei Arbeiten (Rechte, Chromium): beide stehen unter einem
-  Anker, die Chromium-Arbeit als eigener Abschnitt darunter. Damit braucht der
-  Waechter **keine** Ausnahme mehr; `LEGACY_DOUBLE` ist geloescht. Eine doppelte
-  Nummer ist jetzt in beiden Dateien rot.
-- **Jede Suite hat einen Bereich, oder sie ist als Vollauf markiert.**
-  `ereignisSprache` fehlte in `AREAS`; der Abgleich fand 24 Suiten ohne
-  Zuordnung (1 Gate, 23 Tiefe). 22 sind eingetragen, `e2e` und `e2eLive` stehen
-  in `FULL_RUN_ONLY` mit Grund (Browser, echter Provider-Schluessel). Der
-  Waechter prueft jetzt jede Suite, nicht nur die Gate-Teile: `gateBudgetScope`
-  23 -> 24 Pruefungen, `scope.every_suite_mapped_or_full_run`.
-- **`todo.md` zaehlt sich selbst.** Kopf sagt 49 Punkte, 42 `beauftragt`,
-  7 `Eigentümer` — gezaehlt aus den Checkbox-Zeilen, nicht geschaetzt
-  (`kanon.todo_offen` rechnet nach und wird bei Abweichung rot).
-- **Prioritaet ist Pflichtfeld.** Jeder der 49 Punkte traegt `P0`, `P1` oder
-  `P2`; Verteilung 0/13/36, im Kopf genannt und im Waechter nachgerechnet. Die
-  Release-Regel „keine offenen P0" prueft damit eine benannte Menge: P0 heisst
-  Betrieb steht oder Sicherheitsluecke offen, und keiner der 49 ist einer.
-- **Der Keystore geht bei Defekt nicht mehr auf.** `memory()` warf einen
-  unlesbaren `routing.state` still weg und baute den Schluessel als `fresh()`
-  neu — ein per 401 gesperrter Key war danach wieder waehlbar (fail-open, rot
-  belegt: 5 von 7 neuen Faellen scheitern auf `ec14fbf`). Jetzt bleibt genau
-  dieser Schluessel gesperrt; ein vorhandener, aber unlesbarer
-  `authRejected`-Vermerk blockt ebenfalls, eine Altzeile ohne das Feld nicht.
-  `reloadKeys()` bleibt der dokumentierte Weg heraus. Neue Gate-Suite
-  `keystoreCorrupt` (7): abgeschnittenes JSON, `null`, eine Zahl, kaputter
-  Vermerk, Altzeile, Reload, kaputte Datenbankdatei.
-- **Lizenz.** `LICENSE` mit der unveraenderten GNU AGPL v3, Copyright 2026
-  Vannon091118; `package.json` traegt `AGPL-3.0-or-later`. README-Abschnitt mit
-  Abschnitt-7-Zusatz (Urheberangaben bleiben), Ausnahme nur fuer Namen und
-  Logos, CC BY 4.0 fuer Bilder und Figuren (auch kommerziell, mit Nennung) und
-  dem KI-Hinweis als Transparenz, nicht als Pflicht.
-- **Fremde Bestandteile sind benannt.** `THIRD-PARTY.md` mit dem MIT-Text von
-  React und den drei OFL-Texten (Cinzel, JetBrains Mono, Plus Jakarta Sans)
-  neben den Schriftdateien in `factory/ui/`.
-- **Keine Rechnerpfade im Baum.** `artifacts/latency-audit.json`/-md nennen
-  `factory/data/factory.db`, das Werkzeug schreibt relativ; die MCP-Vorlage in
-  `skill/factory-daemon/SKILL.md` nutzt `/pfad/zu/factory/mcp.mjs`. Kein
-  absoluter Pfad mehr in `artifacts/` und `skill/`.
-- **Versionen gerade.** `package-lock.json` stand auf `0.0.13`, jetzt wie
-  `package.json` auf `0.0.17`.
-- **Belege.** `npm run test:docs` gruen bis auf `kanon.metrics_csv`: die CSV
-  traegt auf `main` zwei Kopfzeilen, der Fix liegt in #151 und wird hier nicht
-  angefasst. `gateBudgetScope` 24/24, `keystoreCorrupt` 7/7,
-  `docs-kanon` alle Pruefungen ausser der CSV.
-
-## 0.0.17b — 2026-12-12 — Der Druck senkt den Knopf, statt ihn zu verschieben
-
-**Zweig `fix/symbolklick-navigation`**, abgezweigt von `origin/main` @ `0ddcf95`
-(`0.0.16`). Eigenes Arbeitsverzeichnis, eigener Zweig. Kein Force, kein Merge,
-kein `--no-verify`, keine neue Abhaengigkeit; `factory/lib/orchestrator.mjs`
-bleibt Fassade und unberuehrt.
-
-- **Die Figur bleibt, wo sie ist.** Die globale Regel `button:active` setzte
-  `transform: translateY(1px)` und damit das ganze `transform` neu. Jeder Knopf,
-  der sich per `transform` selbst zentriert, verlor diese Zentrierung beim
-  Druecken: die Figur der Buehne sprang um die halbe Groesse weg (gemessen an
-  einem 90×75-Knoten: `[446,390]` → `[491,429]`), unter dem Zeiger lag danach
-  der Raum statt der Figur. `mouseup` traf ein anderes Element, `click` fiel
-  aus, die Akte blieb zu. Jetzt senkt `translate: 0 1px` den Knopf additiv; das
-  Layout-`transform` bleibt unangetastet.
-- **Der Klick haengt am Knoten, nicht an der Stelle.** Der Knoten faengt den
-  Zeiger beim Druecken (`setPointerCapture`). Wandert die Figur waehrend des
-  Drucks — Umsortierung, laufende Aktualisierung —, endet der Klick trotzdem auf
-  der angeklickten Figur statt auf der Flaeche.
-- **Beleg am laufenden Daemon** (`127.0.0.1:7717` vorher, eigener Daemon aus
-  diesem Zweig nachher, gleiche Datenbank als Kopie). Vorher: der erste Klick
-  auf Shinon oeffnet nichts, `#drawer` bleibt ohne `open`. Nachher: der erste
-  Klick oeffnet die Akte `Shinon`. Zusatzfaelle: Druck mit Positionswechsel,
-  Doppelklick auf dieselbe Figur, zwei Figuren tauschen die Plaetze — die Akte
-  zeigt in allen drei Faellen die angeklickte Figur; eine Figur, die waehrend
-  des Drucks verschwindet, oeffnet nichts und wirft keinen Fehler.
-- **Bereichspruefung gruen:** `ui-modules` 38/38, `panel-logic` 32/32,
-  `l4-selectors` gruen, `docs-kanon` gruen; `factory/ui-dist/l4-app.js` stammt
-  aus diesem Quellstand (`vite build`, 66 Module).

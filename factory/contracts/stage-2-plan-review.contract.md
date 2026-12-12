@@ -7,11 +7,11 @@ Diese Stufe deckt den adversarialen Plan-Review ab. Der Plan wird auf Annahmen, 
 Der Plan-Review ist abgeschlossen, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist und ein gültiger Contract mit scope und acceptance vorliegt.
 
 ## evidence
-- factory/lib/mission.mjs:38–42 — Stage-Definition `plan-review` mit Instruction für adversarialen Prüfung ohne Code
+- factory/lib/mission/stages.mjs:18–25 — Stage-Definition `plan-review` mit Instruction für adversarialen Prüfung ohne Code
 - factory/lib/domain/contract.mjs:1 — Contract-Domaene für Parsen, Kanonisieren und Validieren des Modellvertrags
-- factory/lib/mission.mjs:492–505 — `stageGate` prüft Contract-Status, Rolle, Evidenzauflösung und scope/acceptance vor Weitergabe
-- README.md:79 — Release-Gate Kontext: Mission steht nach erfolgreichem Baum auf `awaiting_release` (Push-Stufe)
-- todo.md:413 — Release-Gate: Push-Freigabe als persistente Runtime-Mechanik, kein Modelljob
+- factory/lib/mission/gate.mjs:178 — `stageGate` prüft Contract-Status, Rolle, Evidenzauflösung und scope/acceptance vor Weitergabe
+- factory/lib/mission/stages.mjs:46–52 — Release-Gate: die Push-Stufe traegt `gate: true` und keinen Modellprompt
+- factory/lib/mission/advance.mjs:354 — bei der Gate-Stufe gibt der Heartbeat einen Release-Intent ab, statt einen Stufenjob einzuordnen
 
 ## board
 {

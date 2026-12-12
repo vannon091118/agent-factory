@@ -317,6 +317,49 @@ const missingVectors = VECTORS.filter((id) => !new RegExp(`\\|\\s*${id}\\s*\\|`)
 if (missingVectors.length) matrixFaults.push(`0-REVIEW-VECTOR-MATRIX.md: Vektoren fehlen: ${missingVectors.join(', ')}`)
 report('kanon.review_einstieg', matrixFaults, 'Kopf, Einstiegsblock und 10 Vektoren')
 
+// --- 15. Jeder Anker zeigt auf eine Datei und eine Zeile, die es gibt -----
+// Ein `datei:zeile` ist ein Beleg, keine Zierde. Geprueft wird, was ein Anker
+// braucht: die Datei existiert, und jede genannte Zeile existiert. Changelog
+// und Archiv sind ausgenommen — sie beschreiben einen Stand von damals, ihre
+// Zeilenzahlen lassen sich gegen den heutigen Baum nicht pruefen und sollen es
+// auch nicht. Die Auflösung ist fest geordnet (Dokumentverzeichnis, dann die
+// bekannten Quellordner); wer den Ordner nicht trifft, schreibt den Pfad aus.
+const ANCHOR_DOCS = [
+  ...KANON.filter((rel) => !['CHANGELOG.md', 'docs/changelog/ARCHIV.md'].includes(rel)),
+  'docs/ARCHITEKTUR.md',
+  ...(exists('factory/contracts')
+    ? fs.readdirSync(abs('factory/contracts')).filter((name) => name.endsWith('.md')).map((name) => `factory/contracts/${name}`)
+    : []),
+]
+const ANCHOR_DIRS = ['', 'factory', 'factory/lib', 'factory/server', 'factory/ui', 'factory/test', 'factory/contracts', 'docs', 'web']
+const ANCHOR = /([A-Za-z0-9_./-]+\.(?:mjs|jsx|js|md|css|csv|json)):(\d+)((?:[-,/]\d+)*)/g
+const anchorFaults = []
+let anchorsChecked = 0
+for (const rel of ANCHOR_DOCS) {
+  if (!exists(rel)) continue
+  lines(rel).forEach((line, index) => {
+    for (const match of line.matchAll(ANCHOR)) {
+      const found = [...new Set([
+        path.resolve(path.dirname(abs(rel)), match[1]),
+        ...ANCHOR_DIRS.map((dir) => path.resolve(path.join(root, dir), match[1])),
+      ])].find((candidate) => fs.existsSync(candidate) && fs.statSync(candidate).isFile())
+      if (!found) {
+        anchorFaults.push(`${rel}:${index + 1} Anker ${match[0]}: Datei fehlt`)
+        continue
+      }
+      anchorsChecked += 1
+      const total = fs.readFileSync(found, 'utf8').split('\n').length
+      const numbers = [match[2], ...match[3].split(/[-,/]/).filter(Boolean)].map(Number)
+      for (const number of numbers) {
+        if (number > total) {
+          anchorFaults.push(`${rel}:${index + 1} Anker ${match[0]}: ${path.relative(root, found)} hat ${total} Zeilen`)
+        }
+      }
+    }
+  })
+}
+report('kanon.anker', anchorFaults, `${anchorsChecked} Anker auf existierende Datei und Zeile geprueft`)
+
 if (failed) {
   console.error(`Doku-Kanon rot: ${failed} Pruefung(en). Die Dokumente widersprechen ihren Aufgaben.`)
   process.exit(1)

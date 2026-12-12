@@ -7,11 +7,11 @@ Diese Stufe deckt die Härtung gefundener Schwachstellen und offener Risiken ab.
 Die Härtung ist abgeschlossen, wenn der komplette delegierte Job-Baum terminal und fehlerfrei ist und ein gültiger Contract mit belegter Evidence vorliegt.
 
 ## evidence
-- factory/lib/mission.mjs:53–57 — Stage-Definition `harden` mit Instruction für Härtung und erneute Prüfung
+- factory/lib/mission/stages.mjs:36–40 — Stage-Definition `harden` mit Instruction für Härtung und erneute Prüfung
 - factory/lib/domain/contract.mjs:1 — Contract-Domaene für Validierung von scope, acceptance und evidence
-- factory/lib/mission.mjs:492–505 — `stageGate` verlangt für `harden` auflösbare Evidenz (`datei:zeile`, Datei muss im Arbeitsbaum liegen)
-- README.md:79 — Release-Gate Kontext: Mission steht nach erfolgreichem Baum auf `awaiting_release`
-- todo.md:413 — Release-Gate: Push-Freigabe als persistente Runtime-Mechanik, kein Modelljob
+- factory/lib/mission/gate.mjs:178 — `stageGate` verlangt für `harden` auflösbare Evidenz und lehnt ein `pass_with_notes` mit offenem Befund ab
+- factory/lib/mission/stages.mjs:46–52 — Release-Gate: die Push-Stufe traegt `gate: true` und keinen Modellprompt
+- factory/lib/mission/advance.mjs:354 — bei der Gate-Stufe gibt der Heartbeat einen Release-Intent ab, statt einen Stufenjob einzuordnen
 
 ## board
 {

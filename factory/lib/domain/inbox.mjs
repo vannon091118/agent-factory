@@ -35,7 +35,6 @@ export function classifyInput({ body = '', kind = '' } = {}) {
   return null
 }
 
-export function inputKind(value) {
-  const kind = String(value || '').trim()
-  return KINDS.has(kind) ? kind : 'info'
-}
+// Eine zweite Ableitung des Eingangs-Kinds stand hier (`inputKind`) und hatte
+// keinen Leser; `classifyInput` oben ist die Regel — sie heuristisch, wenn
+// nichts geliefert wird, statt still 'info' zu erfinden.

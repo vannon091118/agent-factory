@@ -90,16 +90,6 @@ export function assessCompressionSubstance({ evidence = [], digest = '', message
   }
 }
 
-// Für Server-Route und Store: darf dieser Bericht geöffnet werden?
-// Job-Berichte (Kind) sind ein anderer Strom und bleiben über den Drawer
-// erreichbar; hier geht es nur um den automatischen Zwischenbericht.
-export function compressionHasSubstance(reportLike = {}) {
-  const comp = reportLike.compression || {}
-  const detailEvidence = Array.isArray(comp.evidence) ? comp.evidence : []
-  const result = assessCompressionSubstance({
-    evidence: [...detailEvidence, ...(Array.isArray(reportLike.evidence) ? reportLike.evidence : [])],
-    digest: comp.digest || '',
-    job: reportLike,
-  })
-  return result
-}
+// `compressionHasSubstance` stand hier "für Server-Route und Store" und hatte
+// weder Route noch Store als Leser. Die Prüfung ist `assessCompressionSubstance`;
+// eine Hülle, die niemand ruft, macht daraus keine zweite Tür.

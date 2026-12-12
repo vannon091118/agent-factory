@@ -12,6 +12,7 @@
 // unveraendert. Unterhalb der Mindeststichprobe gibt es `null` plus Grund —
 // keine erfundene Zahl.
 import { all } from '../db.mjs'
+import { jobSucceeded } from '../job-ledger.mjs'
 
 /** Tail-Niveau des CVaR. 0.10 heisst: die schlechtesten zehn Prozent. */
 export const CVAR_ALPHA = 0.10
@@ -146,10 +147,19 @@ export function riskFromScores({ scores = [], completed = 0, failed = 0 } = {}) 
 
 /** Erfuellt eine Job-Zeile die Zaehlregel aus `ranking.mjs` (completed)? */
 export function countsAsCompleted(job = {}) {
-  return job.state === 'complete' && Number(job.exit) === 0 && !Number(job.contract_error || 0)
+  // Exit und Urteil, nicht nur Exit: ein `verdict: block` bei Exit 0 ist keine
+  // gelieferte Arbeit. Die Regel steht in `domain/contract.mjs` (`jobSucceeded`),
+  // damit Forum, Ledger, Rollenmodus und diese Zaehlung nicht vier Meinungen
+  // ueber denselben Job haben.
+  return jobSucceeded(job)
 }
 
-/** Erfuellt eine Job-Zeile die Zaehlregel aus `ranking.mjs` (failed)? */
+/**
+ * Erfuellt eine Job-Zeile die Zaehlregel aus `ranking.mjs` (failed)?
+ * Ein blockierendes Urteil bleibt hier draussen: es ist ein Befund, kein
+ * abgestuerzter Job. Die Zaehlung deckt damit nicht mehr jeden Job ab, und das
+ * ist die Aussage — nicht jede Zeile ist entweder Erfolg oder Fehler.
+ */
 export function countsAsFailed(job = {}) {
   if (job.state === 'failed' || job.state === 'cancelled' || job.state === 'blocked') return true
   return job.state === 'complete' && (Number(job.exit) !== 0 || Boolean(Number(job.contract_error || 0)))
@@ -169,7 +179,7 @@ export function agentRisk(agentId) {
     id,
   ).map((row) => Number(row.quality_score))
   const jobs = all(
-    `SELECT j.state, j.exit, j.contract_error
+    `SELECT j.state, j.exit, j.status, j.contract, j.contract_error
        FROM jobs j JOIN guild_identities g ON g.id = j.guild_identity_id
       WHERE g.agent_id = ?`,
     id,

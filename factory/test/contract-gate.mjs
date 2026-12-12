@@ -11,6 +11,7 @@ process.env.FACTORY_DB = path.join(dir, 'gate.db')
 process.env.FACTORY_WORKERS = '0'
 
 const { evidenceProblem, validateContract, extractContractResult } = await import('../lib/domain/contract.mjs')
+const { jobSucceeded } = await import('../lib/job-ledger.mjs')
 const { stageGate, treeState } = await import('../lib/mission.mjs')
 const { run, get, closeDb } = await import('../lib/db.mjs')
 
@@ -128,7 +129,18 @@ try {
   const hardenOpen = stageGate(job(notesWithFindings), 'harden', workspace)
   ok('stage.harden_open_findings_rejected', /offener Befund/.test(String(hardenOpen)), String(hardenOpen))
   ok('stage.review_open_findings_allowed', stageGate(job(notesWithFindings), 'adversarial-review', workspace) === null, String(stageGate(job(notesWithFindings), 'adversarial-review', workspace)))
-  ok('stage.harden_without_findings_passes', stageGate(job({ verdict: 'pass_with_notes' }), 'harden', workspace) === null, String(stageGate(job({ verdict: 'pass_with_notes' }), 'harden', workspace)))
+  // Eine Regel, zwei Leser: der Zaehler zaehlte `pass_with_notes`, das Gate nur
+  // `complete_with_warnings`. Ein Urteil "mit Hinweisen" ist ohne Hinweis nicht
+  // sauberer, sondern widerspruechlich — und ab `harden` keine Abnahme. Der Test
+  // hielt vorher die Luecke als Erwartung fest; er haelt jetzt die Regel fest.
+  const hardenNotesOnly = stageGate(job({ verdict: 'pass_with_notes' }), 'harden', workspace)
+  ok('stage.harden_notes_without_findings_rejected', /keine Abnahme/.test(String(hardenNotesOnly)), String(hardenNotesOnly))
+  ok('stage.review_notes_without_findings_allowed', stageGate(job({ verdict: 'pass_with_notes' }), 'adversarial-review', workspace) === null, String(stageGate(job({ verdict: 'pass_with_notes' }), 'adversarial-review', workspace)))
+
+  // Erfolg ist Exit UND Urteil. Vorher lasen Forum, Ledger, Risiko und
+  // Rollenmodus nur den Exit und zaehlten einen `verdict: block` als Erfolg.
+  ok('contract.job_succeeded_rejects_block', jobSucceeded({ exit: 0, state: 'complete', status: 'complete', contract: JSON.stringify(blockContract) }) === false, 'verdict block bei Exit 0')
+  ok('contract.job_succeeded_accepts_clean', jobSucceeded({ exit: 0, state: 'complete', status: 'complete', contract: JSON.stringify(contract()) }) === true, 'Exit 0 und kein Befund')
 
   const at = new Date().toISOString()
   const insert = (id, role, state, exit, extra = {}) => run(
@@ -152,6 +164,16 @@ try {
   })
   ok('tree.child_evidence_valid_accepted', treeState('gate-ok-root', 'implement', workspace).gateFailed === 0, `gateFailed=${treeState('gate-ok-root', 'implement', workspace).gateFailed}`)
   ok('tree.warning_ignored_before_acceptance', loose.gateFailed === 0, `gateFailed=${loose.gateFailed}`)
+  // Dieselbe Warnungsregel im Baum: Status `complete`, Urteil `pass_with_notes`,
+  // keine Befunde. Vorher stand das Kind in der Warnliste und blockte
+  // `final-gate` nicht — zwei Leser, zwei Meinungen.
+  insert('gate-verdictwarn-root', 'orchestrator', 'running', null)
+  insert('gate-verdictwarn-child', 'department-manager', 'complete', 0, {
+    parent: 'gate-verdictwarn-root',
+    contract: JSON.stringify({ ...contract({ role: 'department-manager' }), status: 'complete', verdict: 'pass_with_notes', findings: [] }),
+  })
+  const verdictWarnTree = treeState('gate-verdictwarn-root', 'final-gate', workspace)
+  ok('tree.notes_without_findings_block_final_gate', verdictWarnTree.gateFailed === 1 && verdictWarnTree.warned === 1, `gateFailed=${verdictWarnTree.gateFailed} warned=${verdictWarnTree.warned}`)
 
   insert('gate-leaf-root', 'orchestrator', 'running', null)
   insert('gate-leaf', 'code-researcher', 'complete', 0, {

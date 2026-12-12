@@ -4,9 +4,8 @@
 // Die Persoenlichkeit kommt aus Name und Ton der Figur, nicht aus einer
 // Floskelrotation. Fehlt ein Pflichtfakt, gibt es keinen Text — der Schreiber
 // legt dann keinen Post an.
-export const POST_KINDS = Object.freeze([
-  'erledigt', 'verloren', 'ueberrascht', 'stichelei', 'zurueckgekehrt', 'gestiegen',
-])
+// Eine Liste der Post-Arten stand hier (`POST_KINDS`) und hatte keinen Leser;
+// die Arten stehen in `MOOD_OF`, und dort werden sie gebraucht.
 
 // Die Tonlage der Figur entscheidet ueber den Schlusssatz, die Art ueber die
 // Stimmung. Vier Stimmungen reichen; mehr waeren nur mehr Varianten desselben.

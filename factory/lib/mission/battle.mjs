@@ -574,10 +574,9 @@ function protocolErrors(protocol, catalog) {
   return errors
 }
 
-export function validateProtocol(protocol, catalog) {
-  const errors = protocolErrors(protocol, catalog)
-  return { ok: errors.length === 0, errors }
-}
+// `validateProtocol` stand hier als oeffentliche Huelle um `protocolErrors` und
+// hatte keinen Leser. `validateBattle` prueft das Protokoll direkt; eine zweite
+// Signatur fuer dieselbe Regel ist keine Absicherung.
 
 /**
  * Prompt fuer eine Stimme. Jede Rolle sieht das Protokoll, aber keine andere

@@ -7,10 +7,9 @@ Diese Stufe deckt die Veröffentlichung ab. Die Push-Stufe ist ein manueller Fre
 Der Push ist abgeschlossen, wenn eine ausdrückliche menschliche Freigabe vorliegt, ein konfiguriertes Git-Remote existiert und kein automatischer Push auf main erfolgt. Ohne Repo, Remote oder bei geschützten Pfaden bleibt das Release ehrlich `blocked`.
 
 ## evidence
-- factory/lib/mission.mjs:63–67 — Stage-Definition `push`: Veröffentlichung nur nach ausdrücklicher Freigabe mit konfiguriertem Git-Remote; kein Push freigegeben in diesem Workspace
+- factory/lib/mission/stages.mjs:46–52 — Stage-Definition `push`: `gate: true`, kein Modellprompt; Veröffentlichung nur nach ausdrücklicher Freigabe mit konfiguriertem Git-Remote
 - factory/lib/domain/contract.mjs:1 — Contract-Domaene für Validierung des Modellvertrags
-- README.md:79 — Release-Gate: Push-Stufe ist kein Modelljob; menschlicher Klick approved commit/push optional PR/Merge; main bleibt menschlich, PR/Merge nie vom Modell
-- todo.md:413 — Release-Gate: Push-Freigabe als persistente Runtime-Mechanik, manuell (Default) vs autonomous (nur Arbeitsbranch ≠ main, dann awaiting_pr, main immer menschlich)
+- factory/lib/mission/advance.mjs:354 — Release-Gate: die Push-Stufe ist kein Modelljob; der Heartbeat gibt einen Release-Intent ab (kein `enqueueStage`)
 
 ## board
 {
