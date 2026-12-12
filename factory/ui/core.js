@@ -50,30 +50,31 @@ export function toast(message, { severity = 'info' } = {}) {
 
 // Ein Fehler ohne naechsten Schritt ist eine Diagnose, keine Bedienung. Die
 // Zuordnung steht hier genau einmal; die Aufrufer sollen nicht raten, ob 403
-// ein Token- oder ein Origin-Problem ist.
+// ein Token- oder ein Origin-Problem ist. Die Texte nennen keinen Variablennamen
+// und keine Route: der Benutzer liest eine Handlung, die Umgebung steht im Log.
 const NEXT_ACTION_BY_STATUS = {
   400: 'Eingabe prüfen',
-  401: 'Token setzen (FACTORY_TOKEN)',
-  403: 'Token oder erlaubte Origin prüfen (FACTORY_TOKEN, FACTORY_EXTRA_ORIGINS)',
-  404: 'ID oder Route prüfen',
+  401: 'Anmeldung prüfen',
+  403: 'Zugang prüfen',
+  404: 'Eintrag neu auswählen',
   409: 'Zustand neu laden, dann erneut versuchen',
   413: 'Eingabe verkleinern',
   429: 'kurz warten, dann erneut versuchen',
 }
 const NEXT_ACTION_BY_CODE = {
-  forbidden: 'Token oder erlaubte Origin prüfen (FACTORY_TOKEN, FACTORY_EXTRA_ORIGINS)',
-  not_found: 'ID oder Route prüfen',
-  unknown_role: 'Rolle aus /api/roles wählen',
+  forbidden: 'Zugang prüfen',
+  not_found: 'Eintrag neu auswählen',
+  unknown_role: 'Rolle neu auswählen',
   session_required: 'Session anlegen oder auswählen',
   session_closed: 'andere Session wählen',
   too_large: 'Eingabe verkleinern',
-  patch_disabled: 'Patch-Schnittstelle ist deaktiviert',
+  patch_disabled: 'diese Änderung ist gesperrt',
 }
 
 function nextActionFor(status, code, feld) {
   if (feld) return `Feld "${feld}" korrigieren`
   return NEXT_ACTION_BY_CODE[code] || NEXT_ACTION_BY_STATUS[status] ||
-    (status >= 500 ? 'erneut versuchen; sonst Log prüfen' : '')
+    (status >= 500 ? 'erneut versuchen' : '')
 }
 
 // Fehler mit Status, Code, Feld und naechster Aktion. `status` ist 0, wenn der

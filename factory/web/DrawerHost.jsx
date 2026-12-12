@@ -813,7 +813,7 @@ export function DrawerHost({ store, stageBridge }) {
       ref={drawerRef}
       className={'drawer' + (drawer.open ? ' open' : '')}
       id="drawer"
-      data-kind={drawer.open ? (drawer.kind || undefined) : undefined}
+      data-kind={drawer.open ? (drawer.kind || undefined) : undefined} data-job-id={drawer.open && drawer.kind === 'job' ? (drawer.payload?.id || undefined) : undefined}
       role={drawer.open ? 'dialog' : undefined}
       aria-modal={drawer.open ? 'true' : undefined}
       aria-hidden={drawer.open ? 'false' : 'true'}

@@ -1,6 +1,7 @@
 // Provider-/Key-Konfiguration: eigener UI-Baustein.
 import { $, esc, api, toast, showError } from './core.js'
 import { preferenceLabel } from '/ui/weights.js'
+import { sourceLabel, verdictLabel } from '/ui/format.js'
 import { githubSection, wireGithub } from './github.js'
 
 // Der zuletzt gewaehlte Key-Slot bleibt ueber das Neu-Rendern erhalten.
@@ -14,12 +15,12 @@ function money(value) {
 }
 
 // Preis nur anzeigen, wenn der Provider ihn wirklich gemeldet hat. Ein
-// fehlender Preis ist kein "$0" und free ist eine eigene Kategorie.
+// fehlender Preis ist kein "$0" und kostenlos ist eine eigene Kategorie.
 function priceLabel(model) {
-  if (model.free) return 'free'
+  if (model.free) return 'kostenlos'
   // Ein halber Preis ist kein Preis. Ohne beide Werte keine Zahl erfinden.
   if (model.priceIn === null || model.priceIn === undefined ||
-      model.priceOut === null || model.priceOut === undefined) return 'Preis n/a'
+      model.priceOut === null || model.priceOut === undefined) return 'Preis unbekannt'
   return money(model.priceIn) + ' / ' + money(model.priceOut) + ' · 1M'
 }
 
@@ -60,8 +61,8 @@ export async function openConfig(focusProvider) {
       const stale = model.stale === true
       const off = stale || weight <= 0
       const label = preferenceLabel(weight)
-      const stateLabel = !inPool ? '—' : stale ? 'stale' : label.off ? 'aus' : label.label
-      const context = model.contextWindow ? model.contextWindow + ' ctx' : 'ctx n/a'
+      const stateLabel = !inPool ? '—' : stale ? 'nicht gemeldet' : label.off ? 'aus' : label.label
+      const context = model.contextWindow ? model.contextWindow + ' Kontext' : 'Kontext unbekannt'
       return '<div class="pool-row' + (inPool && off ? ' is-off' : '') + '" data-id="' + esc(model.id) + '" data-pool="' + (inPool ? '1' : '0') + '">' +
         '<span class="pool-main"><b class="pool-id" title="' + esc(model.id) + '">' + esc(model.id) + '</b>' +
         '<span class="pool-meta">' + esc(priceLabel(model)) + ' · ' + esc(context) + '</span></span>' +
@@ -84,7 +85,7 @@ export async function openConfig(focusProvider) {
       return '<section class="pool-section" data-section="' + section + '">' +
         '<h3 class="pool-title">' + esc(title) + ' <span>' + list.length + '</span></h3>' +
         (list.length
-          ? poolGroup(section, 'free', free) + poolGroup(section, 'bezahlt / Preis unbekannt', paid)
+          ? poolGroup(section, 'kostenlos', free) + poolGroup(section, 'bezahlt / Preis unbekannt', paid)
           : '<div class="meta">nichts</div>') +
         '</section>'
     }
@@ -95,7 +96,7 @@ export async function openConfig(focusProvider) {
     const poolCrossLine = (totals, providerName) => {
       if (!totals) return 'Pool gesamt: nicht lesbar'
       const head = 'Pool gesamt: ' + totals.enabled + ' / ' + totals.models + ' Modelle routbar · ' +
-        totals.providers + ' Provider · ' + totals.free + ' free'
+        totals.providers + ' Provider · ' + totals.free + ' kostenlos'
       if (!totals.models) {
         return head + ' — kein Modell im Pool; geroutet wird nichts, bis ein Modell über + Pool aufgenommen ist.'
       }
@@ -107,7 +108,7 @@ export async function openConfig(focusProvider) {
       if (!query) return true
       return model.id.toLowerCase().includes(query) ||
         priceLabel(model).toLowerCase().includes(query) ||
-        (model.free && 'free'.includes(query))
+        (model.free && ('kostenlos'.includes(query) || 'free'.includes(query)))
     }
     const request = (path, payload) => api(path, {
       method: 'POST',
@@ -174,7 +175,7 @@ export async function openConfig(focusProvider) {
       const datalist = $('cfg-model-list')
       if (!datalist) return
       datalist.innerHTML = state.models.map((model) => {
-        const hint = [priceLabel(model), model.contextWindow ? model.contextWindow + ' ctx' : ''].filter(Boolean).join(' · ')
+        const hint = [priceLabel(model), model.contextWindow ? model.contextWindow + ' Kontext' : ''].filter(Boolean).join(' · ')
         return '<option value="' + esc(model.id) + '">' + esc(hint) + '</option>'
       }).join('')
     }
@@ -185,7 +186,7 @@ export async function openConfig(focusProvider) {
         poolSection('pool', 'im Pool', poolModels.filter(matchesFilter)) +
         poolSection('available', 'verfügbar', candidates.filter(matchesFilter))
       const freeCount = state.models.filter((model) => model.free).length
-      $('cfg-pool-count').textContent = poolModels.length + ' im Pool · ' + candidates.length + ' verfügbar · ' + freeCount + ' free'
+      $('cfg-pool-count').textContent = poolModels.length + ' im Pool · ' + candidates.length + ' verfügbar · ' + freeCount + ' kostenlos'
       // Dieselbe Frische wie die Liste: die Kopfzeile wird aus demselben
       // Antwortkoerper geschrieben wie die Zeile darunter.
       const cross = $('cfg-pool-cross')
@@ -196,23 +197,21 @@ export async function openConfig(focusProvider) {
     $('drawer-title').textContent = 'Modelle & Schlüssel'
     $('drawer-body').innerHTML =
       '<div class="kv">' +
-        '<span>Provider</span><span>' + esc(selected.name || '—') + (selected.free ? ' · free' : '') + '</span>' +
+        '<span>Provider</span><span>' + esc(selected.name || '—') + (selected.free ? ' · kostenlos' : '') + '</span>' +
         '<span>Modell</span><span>' + esc(selectedModel) + '</span>' +
-        '<span>Endpunkt</span><span>' + esc(cfg.baseUrlHost) + '</span>' +
         '<span>Keys aktiv</span><span>' + esc(String(cfg.effective)) + '</span>' +
-        '<span>Overlay</span><span>' + esc(cfg.envFile) + '</span>' +
       '</div>' +
       '<h2>Provider</h2>' +
       '<div class="cfgbox">' +
         '<select id="cfg-provider" aria-label="Provider">' + providers.map((p) =>
           '<option value="' + esc(p.id) + '"' + (p.id === selected.id ? ' selected' : '') + (p.retired ? ' disabled' : '') + '>' + esc(p.name) +
-          (p.retired ? ' · retired' : p.auth === 'none' ? ' · lokal' : p.available ? ' · Key' : ' · kein Key') + '</option>').join('') + '</select>' +
-        '<input id="cfg-model" list="cfg-model-list" value="' + esc(selectedModel) + '" placeholder="Modell-ID">' + modelList +
+          (p.retired ? ' · stillgelegt' : p.auth === 'none' ? ' · lokal' : p.available ? ' · Key' : ' · kein Key') + '</option>').join('') + '</select>' +
+        '<input id="cfg-model" list="cfg-model-list" value="' + esc(selectedModel) + '" placeholder="Modellname">' + modelList +
         '<input id="cfg-base" value="' + esc(selectedBase || '') + '" placeholder="Base-URL (nur custom)"' + (selected.id === 'custom' ? '' : ' readonly') + '>' +
         '<div class="cfgrow"><button class="primary" id="cfg-provider-save"' + (selected.retired ? ' disabled' : '') + '>aktivieren</button></div>' +
-        '<div class="meta">' + (selected.retired ? 'retired, nicht aktivierbar' : selected.auth === 'none' ? 'lokal, kein Key nötig · Erreichbarkeit ungeprüft' : selected.available ? 'Key vorhanden' : 'kein Key hinterlegt') +
-        ' · ' + (selected.free ? 'free tier' : 'kostenpflichtig') + ' · ' + esc(String(selectedModelCtx ?? selected.contextWindow ?? '?')) + ' ctx' +
-        (selected.source ? ' · Quelle ' + esc(selected.source) : '') + '</div>' +
+        '<div class="meta">' + (selected.retired ? 'stillgelegt, nicht aktivierbar' : selected.auth === 'none' ? 'lokal, kein Key nötig · Erreichbarkeit ungeprüft' : selected.available ? 'Key vorhanden' : 'kein Key hinterlegt') +
+        ' · ' + (selected.free ? 'kostenlos' : 'kostenpflichtig') + ' · ' + esc(String(selectedModelCtx ?? selected.contextWindow ?? '?')) + ' Kontext' +
+        (selected.source ? ' · Quelle ' + esc(sourceLabel(selected.source)) : '') + '</div>' +
         '<div class="meta">' + esc(selected.notes || '') + '</div>' +
         (cfg.modelValid === false && selected.id === cfg.provider?.id ? '<div class="meta">Modell nicht im Pool; aktiv ist ' + esc(cfg.model) + '</div>' : '') +
       '</div>' +
@@ -220,22 +219,22 @@ export async function openConfig(focusProvider) {
       '<div class="cfgbox">' +
         '<div class="cfgrow"><button class="primary" id="cfg-models-fetch"' + (selected.retired ? ' disabled' : '') + '>Modelle laden (live)</button>' +
         '<span class="meta" id="cfg-pool-count">' + esc(String(models.length)) + ' im Katalog</span></div>' +
-        '<p class="meta">Fetch fragt die echte <code>/models</code>-API ab und füllt nur „verfügbar“. In den Pool kommt ein Modell erst über <b>+ Pool</b>. Gewicht 0 pausiert, 1 ist neutral, 10 ist maximal <b>+0.27</b> Score — kein Faktor 10. Geroutet wird nur, was im Pool liegt und Gewicht &gt; 0 hat. Preise erscheinen, wenn der Provider sie liefert; free ist eine eigene Kategorie.</p>' +
+        '<p class="meta">„Modelle laden“ fragt den Anbieter. In den Pool kommt ein Modell erst über <b>+ Pool</b>. Gewicht 0 pausiert, 1 ist neutral, 10 ist das Maximum. Geroutet wird nur, was im Pool liegt und Gewicht &gt; 0 hat. Preise erscheinen, wenn der Anbieter sie liefert; kostenlos ist eine eigene Kategorie.</p>' +
         '<div class="cfgrow"><label class="meta" for="cfg-strategy">Router</label>' +
         '<select id="cfg-strategy" aria-label="Router-Strategie">' +
-          '<option value="spread"' + (strategy === 'spread' ? ' selected' : '') + '>spread — Pool aller Provider</option>' +
-          '<option value="pinned"' + (strategy === 'pinned' ? ' selected' : '') + '>pinned — FACTORY_MODEL im aktiven Provider</option>' +
+          '<option value="spread"' + (strategy === 'spread' ? ' selected' : '') + '>gestreut — Pool aller Provider</option>' +
+          '<option value="pinned"' + (strategy === 'pinned' ? ' selected' : '') + '>fest — Modell im aktiven Provider</option>' +
         '</select></div>' +
-        '<p class="meta">spread verteilt auf den Pool aller Provider. pinned hält das Modell oben. Ein Job-Modell pinnt weiterhin.</p>' +
+        '<p class="meta">gestreut verteilt auf den Pool aller Provider. fest hält das Modell oben. Ein festes Job-Modell gewinnt weiterhin.</p>' +
         '<p class="meta" id="cfg-pool-cross">' + esc(poolCrossLine(state.poolTotals, selected.name)) + '</p>' +
         '<div class="cfg-add">' +
           '<div class="pool-group-label">Modell manuell hinzufügen</div>' +
-          '<input id="cfg-new-model" placeholder="Modell-ID (vendor/model oder model:free)" autocomplete="off">' +
+          '<input id="cfg-new-model" placeholder="Modellname, z. B. anbieter/modell" autocomplete="off">' +
           '<input id="cfg-new-ctx" type="number" min="1" placeholder="Kontextfenster (optional)">' +
-          '<label class="meta"><input id="cfg-new-free" type="checkbox"> free</label>' +
+          '<label class="meta"><input id="cfg-new-free" type="checkbox"> kostenlos</label>' +
           '<div class="cfgrow"><button class="ghost" id="cfg-model-add">hinzufügen</button></div>' +
         '</div>' +
-        '<input id="cfg-model-filter" placeholder="Pool filtern (ID, Preis, free)" autocomplete="off">' +
+        '<input id="cfg-model-filter" placeholder="Pool filtern (Name, Preis, kostenlos)" autocomplete="off">' +
         '<div id="cfg-pool-list" class="pool-list"></div>' +
       '</div>' +
       githubSection() +
@@ -243,7 +242,7 @@ export async function openConfig(focusProvider) {
       '<p class="meta">Schlüssel gehören zum Modellbestand: hier setzen, testen und entfernen. Der Strom zeigt nur Key-Ereignisse als Miniatur; die Vorschau liegt in der Routing-Bühne.</p>' +
       '<div class="hist">' + cfg.keys.map((k) =>
         '<div class="hist-row"><b>' + esc(k.name) + '</b><span>' + (k.set ? 'gesetzt' : k.blocked ? 'blockiert' : 'leer') + '</span><span>' +
-        esc(k.source || '—') + '</span><span>' + esc(String(k.count)) + '</span></div>').join('') + '</div>' +
+        esc(sourceLabel(k.source)) + '</span><span>' + esc(String(k.count)) + '</span></div>').join('') + '</div>' +
       '<h2>Setzen</h2>' +
       '<div class="cfgbox">' +
         '<select id="cfg-name" aria-label="Schlüsselname">' + options + '</select>' +
@@ -251,11 +250,11 @@ export async function openConfig(focusProvider) {
         '<input id="cfg-value" type="password" autocomplete="off" placeholder="Ein Key pro Feld">' +
         '<div class="cfgrow"><button class="primary" id="cfg-add">+ ADD</button>' +
         '<button class="ghost" id="cfg-test">testen</button>' +
-        '<button class="ghost" id="cfg-del">Slot leeren</button></div>' +
+        '<button class="ghost" id="cfg-del">Feld leeren</button></div>' +
         '<div class="meta" id="cfg-key-hint"></div>' +
         '<pre id="cfg-out" class="meta"></pre>' +
       '</div>' +
-      '<div class="meta" style="margin-top:10px">Chips zeigen die Overlay-Liste, nicht fremde Prozess-/Projektwerte. Test ist ein echter Aufruf: Modelle + 1 Completion-Token, Prompt zaehlt mit; bei Listen der erste Key. Das Feld wird direkt geprueft und nicht gespeichert. Werte werden nie angezeigt.</div>'
+      '<div class="meta" style="margin-top:10px">Angezeigt werden nur die gespeicherten Schlüssel, keine fremden Umgebungswerte. „testen“ ist ein echter Aufruf: Modelle plus ein Token; ein eingetippter Wert wird geprüft und nicht gespeichert. Werte erscheinen nie.</div>'
     $('drawer').classList.add('open')
     $('drawer').setAttribute('aria-hidden', 'false')
     paintPool()
@@ -268,7 +267,7 @@ export async function openConfig(focusProvider) {
       try {
         const result = await api('/api/config/provider', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ provider, model, baseUrl: provider === 'custom' ? baseUrl : '' }) })
         toast(result.blocked
-          ? 'Overlay geschrieben, aber Prozesswert aktiv: ' + result.active
+          ? 'Gespeichert, aber die Umgebung überschreibt: ' + result.active
           : result.routable === false
             ? 'Provider aktiv, Modell aber pausiert (Gewicht 0): ' + result.active
             : 'Provider aktiv: ' + result.active)
@@ -289,7 +288,7 @@ export async function openConfig(focusProvider) {
           body: JSON.stringify({ strategy: wanted }),
         })
         toast(result.blocked
-          ? 'Overlay geschrieben, aber Prozesswert aktiv: ' + result.strategy
+          ? 'Gespeichert, aber die Umgebung überschreibt: ' + result.strategy
           : 'Router: ' + result.strategy)
         openConfig(selected.id)
       } catch (error) {
@@ -299,13 +298,13 @@ export async function openConfig(focusProvider) {
     $('cfg-models-fetch').addEventListener('click', async () => {
       const button = $('cfg-models-fetch')
       button.disabled = true
-      button.textContent = 'lade /models …'
+      button.textContent = 'lade Modelle …'
       try {
         const result = await request('/api/config/models/fetch')
         state.models = providerModels(result)
         paintPool()
         const fetched = result.fetched
-        const stale = fetched.stale ? ', ' + fetched.stale + ' stale' : ''
+        const stale = fetched.stale ? ', ' + fetched.stale + ' nicht mehr gemeldet' : ''
         toast('Live: ' + fetched.total + ' gemeldet (' + fetched.added + ' neu, ' + fetched.updated + ' aktualisiert' + stale + ') · ' + fetched.pool + ' im Pool')
       } catch (error) {
         showError(error, 'Fetch')
@@ -339,9 +338,9 @@ export async function openConfig(focusProvider) {
       const list = $('cfg-key-list')
       const chips = []
       for (let i = 0; i < count; i += 1) {
-        chips.push('<span class="key-chip">Key ' + (i + 1) + '<button type="button" data-key-remove="' + i + '" title="Key ' + (i + 1) + ' aus dem Overlay entfernen">×</button></span>')
+        chips.push('<span class="key-chip">Key ' + (i + 1) + '<button type="button" data-key-remove="' + i + '" title="Schlüssel ' + (i + 1) + ' entfernen">×</button></span>')
       }
-      if (!count) chips.push('<span class="key-chip empty">keine Overlay-Keys</span>')
+      if (!count) chips.push('<span class="key-chip empty">keine gespeicherten Schlüssel</span>')
       list.innerHTML = chips.join('')
       list.querySelectorAll('[data-key-remove]').forEach((button) => {
         button.addEventListener('click', async () => {
@@ -350,7 +349,7 @@ export async function openConfig(focusProvider) {
           try {
             await api('/api/config/key/remove', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, index }) })
             lastKeyName = name
-            toast('Key ' + (index + 1) + ' aus dem Overlay entfernt: ' + name)
+            toast('Schlüssel ' + (index + 1) + ' entfernt: ' + name)
             openConfig(selected.id)
           } catch (error) {
             showError(error, 'Key entfernen')
@@ -358,8 +357,8 @@ export async function openConfig(focusProvider) {
         })
       })
       $('cfg-key-hint').textContent = total >= 10
-        ? 'Maximal 10 Keys pro Provider (' + count + ' in diesem Slot). Entferne zuerst einen Key.'
-        : count + ' Overlay-Key(s) in diesem Slot · ' + total + ' / 10 pro Provider · ein Key pro Feld; gespeichert wird eine kommagetrennte Liste (z. B. fuenf Agnes-Keys in einem Slot).'
+        ? 'Mehr als 10 Schlüssel pro Provider gehen nicht (' + count + ' in diesem Feld). Entferne zuerst einen.'
+        : count + ' gespeicherte Schlüssel in diesem Feld · ' + total + ' / 10 pro Provider · ein Schlüssel pro Feld.'
       $('cfg-add').disabled = total >= 10
     }
     renderKeyList()
@@ -373,7 +372,7 @@ export async function openConfig(focusProvider) {
         await api('/api/config/key/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name, value }) })
         $('cfg-value').value = ''
         lastKeyName = name
-        toast('hinzugefuegt: ' + name)
+        toast('hinzugefügt: ' + name)
         openConfig(selected.id)
       } catch (error) {
         showError(error, 'Key hinzufuegen')
@@ -387,10 +386,11 @@ export async function openConfig(focusProvider) {
         const payload = { name, provider: selected.id, model: $('cfg-model').value.trim() }
         if (value) payload.value = value
         const result = await api('/api/config/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
-        out.textContent = 'Verdikt: ' + result.verdict + (result.source ? ' (' + result.source + ')' : '') + '\n' + result.checks.map((c) =>
-          c.check + '  ' + (c.status || '—') + '  ' + c.ms + 'ms  ' + (c.ok ? 'ok' : 'FEHLER') + '  ' + (c.detail || '')).join('\n')
+        out.textContent = 'Prüfung: ' + verdictLabel(result.verdict) + (result.source ? ' · ' + sourceLabel(result.source) : '')
+        // Einzelprüfungen (Check-Namen, Millisekunden, Rohdetails) sind Diagnose.
+        console.info('Key-Prüfung', name, result.checks)
       } catch (error) {
-        out.textContent = 'Test: ' + error.message
+        out.textContent = 'Prüfung nicht möglich'; showError(error, 'Schlüssel')
       }
     })
     $('cfg-del').addEventListener('click', async () => {
