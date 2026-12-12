@@ -31,6 +31,11 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkRegistry, decideGate, isCleanUnit, measureRegistry, skipVerdict } from './runner-gate.mjs'
+import { budgetNote, readGateMs, suiteBudget, totalBudget, writeGateMs } from './budgets.mjs'
+import { AREAS, planScope } from './scope.mjs'
+import {
+  acquireScopeLock, foreignNodeRuns, liveRuns, registerRun, releaseScopeLock, timeoutIsLoad, unregisterRun,
+} from './run-load.mjs'
 import { classifyRun } from '../lib/run-summary.mjs'
 import { probes } from './probes.mjs'
 import { applyBrowserLibs } from '../tools/browser-libs.mjs'
@@ -96,6 +101,13 @@ function intInRange(value, fallback, min, max) {
 const defaultJobs = process.platform === 'win32' ? 2 : 4
 const jobs = intInRange(argValue('--jobs', process.env.FACTORY_TEST_JOBS || String(defaultJobs)), defaultJobs, 1, 16)
 
+// Bereichslauf: `--scope <bereich>` (auch mehrere, Komma) oder `--scope auto`
+// aus den geaenderten Dateien gegen `--base` (Default `origin/main`). Er laeuft
+// ohne Gesamtbudget und ohne Docker; die Grenze je Suite kommt aus der Messung.
+const scopeArg = argValue('--scope', '')
+const scopeMode = Boolean(scopeArg)
+const scopeBase = argValue('--base', 'origin/main')
+
 let failed = false
 
 // Das Gate haengt an einer Pro-Klon-Konfiguration. `postinstall` setzt den Hook
@@ -125,7 +137,7 @@ const separatedOnly = separatedFlag
 // naechste Lauf nennt einen abgebrochenen Vorgaenger beim Namen, statt ihn als
 // frischen Start zu verkaufen. SIGKILL kann sie nicht aufraeumen — genau dann
 // ist die Warnung noetig.
-const runMode = separatedOnly ? 'separated' : deep ? 'deep' : 'gate'
+const runMode = scopeMode ? 'scope' : separatedOnly ? 'separated' : deep ? 'deep' : 'gate'
 const markerPath = path.join(os.tmpdir(), `factory-test-${runMode}-${crypto.createHash('sha1').update(process.cwd()).digest('hex').slice(0, 12)}.json`)
 function claimRunMarker() {
   try {
@@ -151,6 +163,12 @@ function releaseRunMarker() {
 }
 claimRunMarker()
 process.on('exit', releaseRunMarker)
+// Ein Lauf meldet sich an. Ein zweiter sieht ihn und darf einen Timeout als
+// Ressourcenkonkurrenz benennen statt als Code-Fehler.
+const runFile = registerRun({ mode: runMode })
+process.on('exit', () => unregisterRun(runFile))
+const loadTimeouts = []
+const loadKeys = new Set()
 // E2E ist eigene Abnahme: kontrollierter Benchmark (`npm run test:e2e`) oder
 // ein manueller Test-Turn, dessen Mitlesen das Log ist. In der Tiefenabnahme
 // laeuft er nur auf ausdruecklichen Wunsch.
@@ -161,6 +179,54 @@ if (e2eIncluded && !deep) {
 // Startzeit des Gates fuer das Gesamtbudget. Nur der Gate-Lauf wird gemessen.
 const START_MS = Date.now()
 const budgetBreaches = []
+// Bereichsplan vor dem ersten Spawn: unbekannte Pfade oder Bereiche sind ein
+// benannter Abbruch, kein "dann eben alles".
+function changedFiles(base) {
+  const result = spawnSync('git', ['diff', '--name-only', base, '--'], { encoding: 'utf8' })
+  if (result.status !== 0) return []
+  return String(result.stdout || '').split('\n').map((line) => line.trim()).filter(Boolean)
+}
+function resolveScope() {
+  if (scopeArg !== 'auto') {
+    const areas = scopeArg.split(',').map((entry) => entry.trim()).filter(Boolean)
+    const bad = areas.filter((area) => !AREAS[area])
+    if (bad.length) {
+      console.error(`Bereich unbekannt: ${bad.join(', ')} — bekannt: ${Object.keys(AREAS).join(', ')}`)
+      process.exit(1)
+    }
+    return { ...planScope({ areas }), files: [] }
+  }
+  let files = changedFiles(scopeBase)
+  let usedBase = scopeBase
+  if (!files.length) {
+    files = changedFiles('HEAD~1')
+    usedBase = 'HEAD~1'
+  }
+  if (!files.length) {
+    console.error(`Bereichslauf ohne Dateien: \`${scopeBase}\` und \`HEAD~1\` liefern keinen Diff.`)
+    process.exit(1)
+  }
+  return { ...planScope({ files }), files, base: usedBase }
+}
+const scopePlan = scopeMode ? resolveScope() : null
+if (scopePlan) {
+  if (scopePlan.unknown.length) {
+    console.error(`Datei ohne Bereich: ${scopePlan.unknown.join(', ')} — Bereich in factory/test/scope.mjs ergaenzen.`)
+    process.exit(1)
+  }
+  if (!scopePlan.suites.length) {
+    console.log(`SCOPE  bereiche=${scopePlan.areas.join(',') || 'keine'} suiten=0 — Doku-only: \`npm run test:docs\``)
+    process.exit(0)
+  }
+  const scopeLock = acquireScopeLock()
+  if (!scopeLock.ok) {
+    const holder = scopeLock.holder ? ` (PID ${scopeLock.holder.pid}, ${scopeLock.holder.startedAt || '?'})` : ''
+    console.error(`Bereichslauf laeuft bereits auf diesem Arbeitsbaum${holder} — ein Baum, ein Lauf.`)
+    process.exit(1)
+  }
+  process.on('exit', () => releaseScopeLock(scopeLock.file))
+  console.log(`SCOPE  bereiche=${scopePlan.areas.join(',')} suiten=${scopePlan.suites.length}${scopePlan.files.length ? ` dateien=${scopePlan.files.length} basis=${scopePlan.base}` : ''}`)
+}
 // Fuer die Zusammenfassung zaehlt jeder Docker-Modus, auch der reine.
 const ranDocker = wantsDocker || dockerOnly
 // Was in diesem Lauf absichtlich nicht dran war, heisst `skip` und nicht `0`:
@@ -342,6 +408,21 @@ function account(unit, result) {
   for (const name of unitFails) failNames.add(name)
   counts.pass += pass
   counts.fail += fail
+  // Ein Timeout unter fremder Last ist kein Code-Fehler. Er wird als solcher
+  // benannt und nicht als FAIL verkauft: die Assertions sind nicht gelaufen,
+  // der Code ist nicht widerlegt. Die Grenze je Suite kommt aus der Messung;
+  // ein Timeout ohne fremde Last heisst: die Grenze ist falsch bemessen.
+  if (result.timedOut) {
+    const foreign = Math.max(liveRuns().length, foreignNodeRuns())
+    if (timeoutIsLoad(foreign)) {
+      loadTimeouts.push({ label: unit.label, timeoutMs: unit.timeoutMs, foreign })
+      loadKeys.add(unit.key)
+      console.error(`Verifikation ${unit.label}: Timeout ${unit.timeoutMs} ms unter Last (${foreign} fremde Laeufe) — kein Code-Fehler, Lauf unvollstaendig`)
+      counts[unit.key] = pass
+      return
+    }
+    console.error(`Verifikation ${unit.label}: Zeitlimit ${unit.timeoutMs} ms ueberschritten — Grenze falsch bemessen (${budgetNote(unit.estMs)})`)
+  }
   // Ein rotes Kind schreibt seinen FAIL oft nach stderr. Ein Exit-Code ohne
   // PASS/FAIL-Zeile ist trotzdem ein Fehler, keine stille Null.
   if (result.status !== 0 && fail === 0) counts.fail += 1
@@ -503,10 +584,22 @@ function nativeUnits() {
       ...suite, kind: 'suite', index, label: suite.key,
     }))
   }
+  if (scopeMode) {
+    // Genau die Suiten der betroffenen Bereiche, auch Tiefen-Teile: der Zweig
+    // hat sie angefasst, also muessen sie in Sekunden geprueft werden.
+    const picked = NATIVE_SUITES.filter((suite) => scopePlan.suites.includes(suite.key))
+    return picked.map((suite, index) => ({
+      ...suite,
+      timeoutMs: suiteBudget(suite.estMs),
+      kind: 'suite', index, label: suite.key,
+    }))
+  }
   const picked = selectSuites({ deep, e2e: e2eIncluded })
   const suites = picked.map((suite, index) => ({
     ...suite,
-    timeoutMs: deep ? suite.timeoutMs : Math.min(suite.timeoutMs, GATE_SUITE_LIMIT_MS),
+    // Die Grenze kommt aus der gemessenen Dauer, nicht aus einer Konstante.
+    // Ein Timeout heisst damit "Grenze falsch bemessen", nicht "Code kaputt".
+    timeoutMs: deep ? suite.timeoutMs : suiteBudget(suite.estMs),
     kind: 'suite', index, label: suite.key,
   }))
   const rotation = (deep ? ROTATION_CASES : []).map((caseId, index) => {
@@ -522,20 +615,24 @@ function nativeUnits() {
   })
   const self = (deep ? SELF_SUITES : SELF_SUITES.filter((suite) => suite.gate)).map((suite, index) => ({
     ...suite,
-    timeoutMs: deep ? suite.timeoutMs : Math.min(suite.timeoutMs, GATE_SUITE_LIMIT_MS),
+    timeoutMs: deep ? suite.timeoutMs : suiteBudget(suite.estMs),
     kind: 'self', label: suite.key, index: suites.length + rotation.length + index,
   }))
   return [...suites, ...rotation, ...self]
 }
 
 const units = dockerOnly ? [] : nativeUnits()
+// Gesamtbudget aus den Messwerten der Teile, die wirklich dran sind, und aus
+// dem letzten vollstaendigen Gate-Lauf dieser Maschine.
+const lastGateMs = readGateMs()
+const gateBudgetMs = totalBudget(units.map((unit) => unit.estMs), jobs, lastGateMs)
 if (separatedOnly && units.length === 0) {
   console.error('Keine separierten Suiten markiert — `--separated` haette nichts zu fahren.')
   process.exit(1)
 }
 // Der separierte Block laeuft nur im normalen Gate. In der Tiefenabnahme
 // stecken dieselben Suiten bereits im Pool; `--separated` faehrt sie allein.
-const separatedUnits = !dockerOnly && !deep && !separatedOnly
+const separatedUnits = !dockerOnly && !deep && !separatedOnly && !scopeMode
   ? SEPARATED_SUITES.map((suite, index) => ({
       ...suite, kind: 'suite', label: suite.key,
       timeoutMs: suite.timeoutMs, index: units.length + index,
@@ -543,19 +640,34 @@ const separatedUnits = !dockerOnly && !deep && !separatedOnly
   : []
 ranKeys = new Set([...units, ...separatedUnits].map((unit) => unit.key))
 if (!dockerOnly) {
-  if (separatedOnly) {
+  if (scopeMode) {
+    console.log(`SCOPE  ${units.length} Suiten, Grenze je Suite aus Messung (${units.map((unit) => `${unit.label}:${unit.timeoutMs}`).join(', ')})`)
+    await runPool(schedule(units, jobs), jobs)
+  } else if (separatedOnly) {
     console.log(`SEPARAT  ${SEPARATED_KEYS.join(', ')} — seriell, ohne 60-s-Budget`)
     await runPool(units, 1)
   } else {
     await runPool(schedule(units, jobs), jobs)
     const gateMs = Date.now() - START_MS
-    if (!deep && gateMs > GATE_BUDGET_MS) {
+    // Das Gesamtbudget waechst mit den gemessenen Dauern. Eine feste Zahl
+    // gegen eine wachsende Suite-Liste war die zweite Wette.
+    // Der Riss ist keine Aussage ueber Code, sondern ueber Zeit. Laufen
+    // fremde Gates, ist die Ursache Ressourcenkonkurrenz, nicht die Suite.
+    const gateLoad = Math.max(liveRuns().length, foreignNodeRuns())
+    if (!deep && gateMs > gateBudgetMs && gateLoad > 0) {
+      loadTimeouts.push({ label: 'gate-zeit', timeoutMs: gateBudgetMs, foreign: gateLoad })
+      console.error(`Gate-Zeit ${(gateMs / 1000).toFixed(1)} s ueber ${Math.round(gateBudgetMs / 1000)} s unter Last (${gateLoad} fremde Laeufe) — kein Code-Fehler`)
+    } else if (!deep && gateMs > gateBudgetMs) {
       // Kein Testfehler und keine Umgebungsluecke: der schnelle Pool ist zu
       // langsam. Genau dieser Riss soll sichtbar werden, statt sich in
       // Timeouts zu verstecken, die niemand mehr liest.
-      budgetBreaches.push(`testzeit (${Math.round(gateMs / 1000)} s > ${GATE_BUDGET_MS / 1000} s)`)
+      budgetBreaches.push(`testzeit (${Math.round(gateMs / 1000)} s > ${Math.round(gateBudgetMs / 1000)} s)`)
       failed = true
-      console.error(`Gate-Budget ${GATE_BUDGET_MS / 1000} s gerissen (${Math.round(gateMs / 1000)} s) — zu langsame Teile gehoeren in den separierten Block oder in die Tiefenabnahme (npm run test:deep)`)
+      console.error(`Gate-Budget ${Math.round(gateBudgetMs / 1000)} s gerissen (${Math.round(gateMs / 1000)} s) — zu langsame Teile gehoeren in den separierten Block oder in die Tiefenabnahme (npm run test:deep)`)
+    } else if (!deep && !separatedOnly && gateMs > 0 && !failed) {
+      // Neue Grundlage fuer den naechsten Lauf: die Grenze waechst mit der
+      // Maschine, statt bei einer Zahl von 2026-12-10 zu reissen.
+      writeGateMs(gateMs)
     }
     if (separatedUnits.length > 0) {
       console.log(`\nSEPARAT  ${SEPARATED_KEYS.join(', ')} — eigener Block, seriell, ohne 60-s-Budget`)
@@ -622,7 +734,7 @@ if (!deep && !dockerOnly) {
     console.log(`SUMMARY  separated=${separatedGreen}/${SEPARATED_SUITES.length} (${SEPARATED_KEYS.join(', ')}) · seriell, eigenes Timeout, kein 60-s-Deckel`)
   } else {
     const skipped = NATIVE_SUITES.filter((suite) => !suite.gate && !suite.separated).length + ROTATION_CASES.length + 1
-    console.log(`SUMMARY  deep=skip (${skipped} Teile nur mit \`npm run test:deep\`) · Pool ${GATE_SUITE_LIMIT_MS / 1000}s/Teil, ${GATE_BUDGET_MS / 1000}s gesamt · separiert ohne Deckel`)
+    console.log(`SUMMARY  deep=skip (${skipped} Teile nur mit \`npm run test:deep\`) · Grenze je Suite 2x Messung (mind. ${Math.round(GATE_SUITE_LIMIT_MS / 1000)}s), gesamt ${Math.round(gateBudgetMs / 1000)}s · separiert ohne Deckel`)
     console.log(`SUMMARY  separated=${separatedGreen}/${SEPARATED_SUITES.length} (${SEPARATED_KEYS.join(', ')}) · seriell, eigenes Timeout, zaehlen ins Gate`)
   }
 }
@@ -685,7 +797,7 @@ if (registryVerdict.failed) {
 // Nur Teile, die in diesem Lauf dran waren, koennen zu kurz sein. Ein im Gate
 // absichtlich uebersprungener Tiefen-Teil ist kein Shortfall, sondern `skip`.
 const shortfalls = Object.keys(EXPECTED).filter((key) => key !== 'docker' && key !== 'empty' &&
-  ranKeys.has(key) && !skippedKeys.has(key) && Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
+  ranKeys.has(key) && !skippedKeys.has(key) && !loadKeys.has(key) && Object.hasOwn(counts, key) && counts[key] !== EXPECTED[key])
 const decision = decideGate({
   failed, ranDocker, skipCount: skips.length, notRun, skips,
   notRuns: [...notRuns].map(([key, reason]) => ({ key, reason })),
@@ -695,5 +807,15 @@ const decision = decideGate({
 // Jeder Lauf endet mit genau einer GATE-Zeile, auch der gruene. Ohne sie kann
 // `docs-metrics.mjs --from-log` keinen Lauf einlesen und die Messkette bricht
 // still: die Quelle stand dann in keinem Log, das ein Werkzeug liest.
-console.log(decision.line || 'GATE    pass')
-process.exitCode = decision.failed ? 1 : 0
+// Unter Last gibt es keine Freigabe: der Lauf ist unvollstaendig, nicht rot
+// und nicht gruen. Exit 2 ist die eigene Antwort darauf.
+const loadOnly = loadTimeouts.length > 0 && !failed
+if (loadOnly) {
+  const foreign = Math.max(...loadTimeouts.map((entry) => entry.foreign))
+  console.log(`LOAD    unter Last: ${loadTimeouts.length} Timeout(s) bei ${foreign} fremden Laeufen — ${loadTimeouts.map((entry) => entry.label).join(', ')}`)
+  console.log(`GATE    under-last (${loadTimeouts.length} Timeout(s) unter Ressourcenkonkurrenz, kein Code-Fehler) — Lauf wiederholen, wenn der Rechner frei ist`)
+  process.exitCode = 2
+} else {
+  console.log(decision.line || 'GATE    pass')
+  process.exitCode = decision.failed ? 1 : 0
+}

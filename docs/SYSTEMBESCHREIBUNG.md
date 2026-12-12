@@ -789,6 +789,8 @@ mit mehreren Warteversuchen), und ein kleines Budget endet weiterhin mit
 
 ```bash
 npm test                              # schnelles Gate inklusive Doku-Check
+npm run test:scope -- ui              # nur die Bereiche, die der Zweig anfasst (Sekunden)
+npm run test:scope:auto               # Bereiche aus `git diff --base origin/main` ableiten
 npm run test:deep                     # ausführliche native Tiefenabnahme ohne E2E
 npm run test:separated                # Mission, lokales Release, Progression seriell
 npm run test:e2e                      # kontrollierter Browser-E2E-Lauf
@@ -837,6 +839,25 @@ Wanduhr; ihre Ergebnisse zählen in dasselbe Gate. `npm run test:separated`
 fährt genau diesen Block allein. Zeitüberschreitungen und ein gerissenes
 Pool-Budget werden namentlich als Fehler benannt. Was nicht Teil des Gates ist,
 wird als nicht ausgeführt ausgewiesen und nicht als grüner Test gezählt.
+
+Die Zeitgrenze je Suite kommt aus der Messung: `factory/test/budgets.mjs` setzt
+sie auf 3x `estMs` (Untergrenze 60 s, Deckel 300 s, 120 s ohne Messung), das
+Gesamtbudget auf den letzten vollständigen Gate-Lauf dieser Maschine (2x, in
+`factory/test/.tmp/gate-budget.json`), mindestens 240 s. Ein Timeout nennt
+diese Messung und heißt „Grenze falsch bemessen“, nicht „Code kaputt“; ein
+Budgetriss bei fremden Läufen zählt als Last, nicht als Code-Fehler.
+
+`npm run test:scope -- <bereich>` fährt nur die Suiten der angefachten Bereiche
+(Pfad-Tabelle und Import-Graph in `factory/test/scope.mjs`); `--scope auto`
+leitet sie aus `git diff --base` ab. Eine Datei ohne Bereich bricht mit ihrem
+Namen ab, statt „dann eben alles“ zu fahren; zwei Bereichsläufe auf einem
+Arbeitsbaum schließt ein Lock aus. Der volle Lauf bleibt Pflicht vor `main`.
+
+Jeder Lauf meldet sich mit PID (`factory/test/run-load.mjs`). Läuft parallel ein
+fremder Gate-Lauf, gilt ein Timeout als Ressourcenkonkurrenz: der Lauf meldet
+`GATE under-last` und endet mit Exit 2, nicht als Code-Fehler. Marker allein
+reichen nicht — ein fremder Lauf aus älterem Stand schreibt keinen; deshalb
+zählt bei einem Timeout auch die Zahl fremder Node-Testprozesse auf der Maschine.
 
 ### Was ist das Tiefen-Gate?
 
