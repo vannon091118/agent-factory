@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import { shallowEqual } from '/ui/store-selectors.js'
 import { buildScene } from '/ui/l4-scene.js'
-import { identity } from '/ui/characters.js'
-import { assignPortraits, canonicalRole } from '/ui/cast.js'
+import { archetypeFor, identity } from '/ui/characters.js'
+import { assignPortraits, canonicalRole, nameFor } from '/ui/cast.js'
 import { H, W } from '/ui/graph-geometry.js'
 import { HEALTH_STATES } from '/ui/swarm-health.js'
 import { SITUATION_META, roomSrc, situationFor, stateCutForPool } from '../assets.js'
@@ -171,10 +171,22 @@ export function SwarmStage({ store, stageBridge }) {
   }
   for (const list of nodesByRole.values()) {
     if (list.length < 2) continue
+    // Auch die erste Instanz nennt ihren Sitz: sonst steht sie ohne Etikett
+    // neben „Sitz 2“ und „Sitz 3“, und der Leser haelt sie fuer die Rolle
+    // selbst statt fuer eine von drei Figuren.
     list.forEach((node, index) => {
-      if (!index) return
-      seatTagOf.set(node.id, 'Sitz ' + (Number(node.seat ?? node.slot) || index + 1))
+      // `seat`/`slot` sind 0-basiert; angezeigt wird der Sitz ab 1.
+      const raw = Number(node.seat ?? node.slot)
+      const seat = Number.isFinite(raw) ? (raw < 1 ? raw + 1 : raw) : index + 1
+      seatTagOf.set(node.id, 'Sitz ' + seat)
     })
+  }
+
+  // Das Rollenetikett ist die Gattung, ausser die Figur heisst selbst so
+  // (dann stuende sie zweimal da).
+  const roleLabelOf = (role) => {
+    const archetype = archetypeFor(role)
+    return archetype && archetype !== nameFor(role) ? archetype : ''
   }
 
   const openAgent = (agentId) => {
@@ -286,18 +298,25 @@ export function SwarmStage({ store, stageBridge }) {
             onPointerLeave={() => { setHovered(null); stageBridge?.setPointerTarget?.(null) }}
             onFocus={() => { setHovered(node.id); stageBridge?.setPointerTarget?.(node.id) }}
             onBlur={() => { setHovered(null); stageBridge?.setPointerTarget?.(null) }}
-            title={`${ident.name}${seatTagOf.has(node.id) ? ' · ' + seatTagOf.get(node.id) : ''} · ${stateMeta.label}`}
-            aria-label={`${ident.name}${seatTagOf.has(node.id) ? ', ' + seatTagOf.get(node.id) : ''}, ${stateMeta.label}`}
+            title={[ident.name, roleLabelOf(node.role), seatTagOf.get(node.id), stateMeta.label].filter(Boolean).join(' · ')}
+            aria-label={[ident.name, roleLabelOf(node.role), seatTagOf.get(node.id), stateMeta.label].filter(Boolean).join(', ')}
           >
             <span className="pn-face">
               <img src={face} alt="" draggable="false" />
               <span className={'pn-state-dot is-' + state} aria-hidden="true" />
             </span>
+            {/* Zwei Schichten, klar getrennt: der Name gehoert der Figur, das
+                Etikett der Rolle (Gattung) und ihrem Sitz. Der Zustand steht
+                rechts. Die Gildenfigur mit eigenem Namen (Galeiel, Yaraara …)
+                erscheint in der Halle, nicht hier — sonst raet der Leser, welche
+                der beiden Zeilen die Person ist. */}
             <span className="pn-plate">
-              <b>{ident.name}</b>
-              <em className={'pn-word is-' + state}>
-                {stateMeta.label}{seatTagOf.has(node.id) ? ' · ' + seatTagOf.get(node.id) : ''}
-              </em>
+              {/* Sichtbar: Figur und Sitz. Die Gattung steht im Titel und im
+                  aria-Label, nicht auf der Plakette — „Runenleserin · Sitz 2“
+                  wurde bei 160 px zu „Runen…“ abgeschnitten, und eine halbe
+                  Zeile ist keine Auskunft. */}
+              <b>{ident.name}{seatTagOf.has(node.id) ? ' · ' + seatTagOf.get(node.id) : ''}</b>
+              <em className={'pn-word is-' + state}>{stateMeta.label}</em>
             </span>
           </button>
         )

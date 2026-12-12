@@ -8,8 +8,8 @@ Zweig `fix/ui-klick-ehrlich`.
 stehen mit Commit-Hash im [`CHANGELOG.md`](CHANGELOG.md), nicht hier.
 
 **Zwei Zustände.** `beauftragt`, `Eigentümer` (Entscheid beim Betreiber);
-`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 46 Punkte, 40
-`beauftragt`, 6 `Eigentümer`, 44 mit Datum, zwei mit `Datum unbelegt` und
+`UNVERIFIED` heißt weder belegt noch widerlegt. **Zählung:** 56 Punkte, 49
+`beauftragt`, 7 `Eigentümer`, 54 mit Datum, zwei mit `Datum unbelegt` und
 Quelle; geprüft mit `grep -c '^- \[ \]'`.
 
 
@@ -218,7 +218,7 @@ Quelle; geprüft mit `grep -c '^- \[ \]'`.
 ## Klick-Reste, nachgetragen am 2026-12-12
 
 - [ ] `beauftragt` **Klick-Reste ohne Daten** (2026-12-12). `npm run test:ui:klick`
-  deckt 39 Faelle; Level-Popup, Gilden-Pins, Handwahl und Skriptorium brauchen
+  deckt 40 Faelle; Level-Popup, Gilden-Pins, Handwahl und Skriptorium brauchen
   Zustand, den der Wegwerf-Daemon nicht erzeugt. Abnahme: je Element ein Fall
   mit Seed, der ohne Handler rot ist.
 - [ ] `beauftragt` **Release-Fenster ungeklickt** (2026-12-12). Push, PR, Merge,
@@ -233,3 +233,17 @@ Quelle; geprüft mit `grep -c '^- \[ \]'`.
 - [ ] `beauftragt` **Docker-E2E bleibt ungeprueft** (2026-12-12). Die Container-
   abnahme ist in dieser Umgebung nicht fahrbar. Abnahme: ein gruener Lauf mit
   Log.
+- [ ] `beauftragt` **Drei Instanzen passen nicht auf die Buehne** (2026-12-12).
+  Die Buehne zeigt sechs Figuren, sortiert nach Arbeit; die fuenf Legacy-Agenten
+  sind nicht pensionierbar und belegen die Plaetze, drei Instanzen ohne Auftrag
+  fallen heraus. `buehne.instanzen` setzt deshalb die Agentenliste der
+  Statusantwort auf die drei echten Instanzen (Seed ueber `/api/agents`, Bild
+  definiert) — der Zustand „drei Instanzen auf der Buehne“ entsteht im Daemon
+  selbst noch nicht. Abnahme: Auswahlregel (Sitz, Rolle, Arbeit) so aendern,
+  dass mehrere Instanzen einer Rolle sichtbar werden, dann den Fall ohne
+  gesetzte Antwort fahren.
+- [ ] `beauftragt` **Zweite Namensschicht ohne Beleg** (2026-12-12). Die Buehne
+  zeigt Personenname und Gattung; Gildennamen (Galeiel, Yaraara …) stehen in
+  der Halle. Ob ein Gildenname je auf der Buehne erscheint, ist nicht gemessen.
+  Abnahme: Messung, dann entweder Etikett „Gildenname“ oder Entfernung der
+  zweiten Schicht.

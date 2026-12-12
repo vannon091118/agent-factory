@@ -152,6 +152,53 @@ Stand 2026-12-12: `0.0.14` ist hier, weil `0.0.17c` und `0.0.17d` den Changelog 
 Stand 2026-12-12: die zweite Fassung von `0.0.13t` (Rechte-Grenze) ist hier entfallen, weil das Gate doppelte Versionsnummern im Archiv rot wertet; die Chromium-Fassung bleibt, der Rechte-Text steht im Changelog-Verlauf und im Commit `e19860d`.
 Stand 2026-12-12: `0.0.13z` ist hier, weil `0.0.17c` und `0.0.17d` den Changelog ueber 300 Zeilen schoben.
 
+Stand 2026-12-12: `0.0.16` und der Nachtrag `0.0.16` sind hier, weil die Eintraege
+`0.0.17c` (Daemon-P0, Oberflaeche) und `0.0.17d` (fuenf Bedienfehler) den
+Changelog ueber 300 Zeilen schoben.
+
+## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
+
+**Zweig `refactor/daten-fluss`**, abgezweigt von `main` @ `844d7e2` (#135,
+`0.0.15`). Kein Kit, keine Rebase-Fremdquelle, keine neue Abhaengigkeit.
+
+- **400 Zeilen sind jetzt maschinell.** `factory/test/loc-limit.mjs` zaehlt
+  `lib/**/*.mjs`, `ui/**/*.js`, `web/**/*.jsx` (286 Dateien, Baseline
+  `loc-baseline.json`, darf nicht wachsen): Scan, unbekannte Datei ueber 400,
+  Wachstum, Baseline-Pfade. Gate-Suite `locLimit` (4), negativ belegt:
+  401 Zeilen rot, eine Zeile Wachstum rot, danach gruen.
+- **Der Datenfluss ist nach Verantwortung geteilt.** `llm.mjs` 606 -> 388,
+  `providers.mjs` 438 -> 37 (`provider-{catalog,keys,model}.mjs`),
+  `context-compression.mjs` 565 -> 155 (`compression/*`), `atomizer.mjs`
+  432 -> 25 (`atomizer/*`). Die Fassaden halten nur die Exportliste.
+- **Doku und Registry nachgezogen.** `docs/ARCHITEKTUR.md` nennt 227 Module, 0
+  Zyklen; `REGISTRY_MIN` steht auf dem gemessenen Stand.
+- **P0 Benutzerprofil: akzeptiert, nicht behoben.** `f8bda50`, #141,
+  2026-12-12: die Historie bleibt (`git filter-repo` findet nicht statt), das
+  Repo bleibt oeffentlich, die Veroeffentlichung laeuft spaeter unter einem
+  anderen Account. `factory/memory/user-profile.md` bleibt in `703b826`
+  abrufbar.
+- **Prompt-Bremse und Host-Pruefung.** `9579cc7`, #138, 2026-12-12:
+  `skills/sanitize.mjs` erkennt Staemme, `server/shared.mjs`
+  (`requireTrustedHost`) weist fremde Hosts vor der Token-Pruefung ab; Tests
+  `skills.mjs` und `auth-routes.mjs`.
+- **`ui.modules` trennt Modul und Boot.** `9579cc7`, #138, 2026-12-12:
+  `e2e.mjs:434-441` verlangt `export` nur von `core` und `store`, vom Boot die
+  Importe; Commit-Beleg `npm run test:e2e` 80/80.
+
+## Nachtrag 0.0.16 — Festlegungen ohne eigenen Versionsschnitt
+
+Zwei Punkte liefen ohne Versionsschnitt auf `main`; ihre Abschnitte liegen im
+Archiv oder sind gar nicht als Version gefuehrt. Datum und Hash sind belegt.
+Der Block steht am Kopf der Versionsliste, gehoert aber nicht in ihre
+Reihenfolge: `0.0.10` und `0.0.13` sind aelter als `0.0.16`.
+
+- **„929 von 929" ist eine Gate-Zahl.** `0a7379f`, Version `0.0.13`,
+  2026-12-11, kein PR: das Ergebnis von `npm test` auf `23e8dcd`, ohne
+  `test:deep`, `test:e2e` und Docker. Wer sie zitiert, nennt den Ausschnitt.
+- **Kein CI, der Hook ist der Ersatz.** `875e545`, Version `0.0.10`,
+  2026-12-08, kein PR: zwei Workflow-Dateien entfernt, Grund im Body und in
+  der README-FAQ; `docs-kanon.mjs` macht einen neuen Workflow rot.
+
 ## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
 
 **Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
@@ -287,47 +334,6 @@ Stand 2026-12-12: `0.0.13t` ist hier, weil `0.0.17c` und `0.0.17d` den Changelog
 - **Eine Fixture statt zwei Kopien.** `factory/lib/analytics/cvar-sample.mjs`
   haelt die 40 Buchungen; Werkzeug und Test lesen sie. Die Doku entsteht weiter
   aus `node factory/tools/cvar-sample-size.mjs --write`.
-
-## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
-
-**Zweig `doku/stand-c9d8756`**, abgezweigt von `main` @ `c9d8756` (#132,
-`0.0.13y`). Kein Codeverhalten geändert; korrigiert sind Aussagen, die der Baum
-widerlegt, plus zwei neue offene Punkte.
-
-- **Der „eine optionale LLM-Aufruf“ ruft nichts auf.** `docs/SYSTEMBESCHREIBUNG.md`
-  nannte `runGuildOutjob` so. Die Funktion
-  (`factory/lib/guild/outjob.mjs:97`, re-exportiert in `factory/lib/guild.mjs:27`)
-  hat keinen Aufrufer: keine Route, kein Job, kein Test. Der Live-Pfad ist
-  `scheduleSkillOutjob` (`factory/lib/orchestrator/api/board.mjs:87`), erreichbar
-  über `orchestrator/turn/settle.mjs:80`, `server/routes/agents.mjs:256` und
-  `POST /api/jobs/:jobId/skill-outjob`. Der Absatz nennt beide beim Namen.
-- **Die Decision Table entscheidet an zwei Stellen.** `docs/ARCHITEKTUR.md`
-  sagte „Orchestrator und Manager liefern nur Daten“. `decideStep` ist in
-  `orchestrator/turn/finish.mjs` (`decideManagerOutcome`) und
-  `orchestrator/manager/wake.mjs` (`wakeParent`, gerufen aus
-  `events/handlers.mjs`, `orchestrator/api/jobs.mjs` und
-  `orchestrator/heartbeat-steps.mjs`) verdrahtet. Die Meldung in
-  `factory/test/loop-decide.mjs` nannte `orchestrator.mjs` und `manager.mjs`,
-  gelesen wurden `turn/finish.mjs` und `manager/wake.mjs`; sie nennt jetzt die
-  gelesenen Dateien.
-- **Köpfe nachgezogen.** `todo.md` führt `main` @ `c9d8756` (#132), keinen
-  Arbeitszweig und den Doku-Schnitt `0.0.13y` statt `0abc459`,
-  `fix/cvar-schwelle-37` und `0.0.13x`. `docs/ARCHITEKTUR.md` nennt als Stand
-  `main` @ `c9d8756` statt des alten Zweigs `refactor/orchestrator-module`.
-- **Der Benchmark-Beleg bleibt datiert.** `docs/ARCHITEKTUR.md` sagt jetzt
-  ausdrücklich, dass die 20/20-Läufe vom 08.12.2026 älter sind als der
-  Orchestrator-Schnitt vom 11.12.2026 (#126) und keinen Lauf gegen den heutigen
-  Orchestrator belegen. Die Rohlogs sind unverändert.
-- **Zwei Punkte bleiben offen.** `runGuildOutjob` ohne Aufrufer ist eine
-  Eigentümer-Entscheidung; der Benchmark-Stand braucht einen neuen Live-Lauf auf
-  dem heutigen Kopf. Beide stehen in `todo.md`.
-
-**Belege.** `npm test` auf `c9d8756` mit diesen Änderungen: GATE pass, 929 von
-929 PASS, 0 FAIL, `skip=0`, `run=complete`, Exit 0. `npm run test:deep`: 2467 PASS,
-1 FAIL, `not_run` 26, `run=incomplete`, `GATE fail: releaseApi, responsive,
-gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
-Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
-`todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
 
 ## 0.0.13w — 2026-12-11 — Der Prompt haengt nicht mehr am Checkout
 

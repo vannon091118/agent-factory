@@ -92,11 +92,11 @@ export function BoardPanel({ store }) {
       >
         <span className="board-status-label">
           <b>Team-Status</b>
-          <span>{statuses.length ? `${statuses.length} Rollen aktiv` : 'noch kein Statusbericht'}</span>
+          <span>{statuses.length ? `${statuses.length} ${statuses.length === 1 ? 'Figur' : 'Figuren'} im Dienst` : 'noch kein Statusbericht'}</span>
         </span>
         <span className="board-status-dots" aria-hidden="true">
           {statuses.slice(0, 6).map((s, idx) => (
-            <span key={s.role || idx} className={`board-role-pill state-${String(s.state || 'idle').toLowerCase()}`}>
+            <span key={(s.id || s.role || 'rolle') + '-' + idx} className={`board-role-pill state-${String(s.state || 'idle').toLowerCase()}`}>
               {nameFor(s.role) || s.role}
             </span>
           ))}
@@ -107,7 +107,7 @@ export function BoardPanel({ store }) {
         <div className="board-status-list">
           {statuses.length ? (
             statuses.slice(0, 8).map((s, idx) => (
-              <div key={s.role || idx} className="statusline">
+              <div key={(s.id || s.role || 'rolle') + '-' + idx} className="statusline">
                 <Avatar role={s.role} size={18} />
                 <b>{displayActor(s.role)}</b>
                 <span className="status-state">{s.state}</span>
@@ -233,12 +233,12 @@ export function BoardPanel({ store }) {
               ) : null}
               {t.pings?.length ? (
                 <div className="receipt-strip" aria-label="Zustellung">
-                  {t.pings.map((p) => {
+                  {t.pings.map((p, pingIndex) => {
                     const r = (t.receipts || {})[p.role] || {}
                     const state = r.answeredAt ? 'done' : r.seenAt ? 'seen' : r.fetchedAt ? 'fetched' : 'open'
                     const label = { open: 'zugestellt', fetched: 'abgerufen', seen: 'gelesen', done: 'geantwortet' }[state]
                     return (
-                      <span key={p.role} className={`ping ${state}`}>
+                      <span key={(p.agentId || p.role || 'ping') + '-' + pingIndex} className={`ping ${state}`}>
                         <i aria-hidden="true" />
                         <span>{p.role}</span>
                         <span className="ping-state">{label}</span>

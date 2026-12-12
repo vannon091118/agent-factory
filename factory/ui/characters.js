@@ -1,7 +1,7 @@
 // Stabile Rollen-Identitaet, unabhaengig von der Agenten-Instanz. Zwei
 // Instanzen derselben Rolle teilen Gesicht und Glyph, bleiben aber getrennte
 // Knoten. Kein Math.random: derselbe Reload zeigt dieselbe Identitaet.
-import { accentFor, nameFor, portraitById, portraitSrc } from '/ui/cast.js'
+import { PORTRAIT_MARKS, ROLE_PORTRAIT, accentFor, canonicalRole, nameFor, portraitById, portraitSrc } from '/ui/cast.js'
 
 // Monogramme, die aus dem Charakterblatt stammen: Shinon und Aoi behalten ihre
 // zwei Buchstaben, alle anderen Rollen nehmen die ersten zwei Zeichen.
@@ -22,4 +22,11 @@ export function identity(role, portraitId = null) {
     accent: accentFor(key),
     portrait: portraitId ? portraitById(portraitId) : portraitSrc(key),
   }
+}
+
+// Die Gattung der Figur, unabhaengig vom Personennamen. Die Buehne zeigt sie
+// im Titel, weil eine Rolle mehrfach stehen darf: „Hana · Sitz 2, Runenleserin“
+// bleibt lesbar, drei gleiche „Hana“ nicht.
+export function archetypeFor(role) {
+  return PORTRAIT_MARKS[ROLE_PORTRAIT[canonicalRole(role)]]?.archetype || ''
 }

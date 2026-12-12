@@ -75,8 +75,15 @@ async function seed(apiBase) {
   // Der Vorgang haengt an der Session: der Status ist sessiongebunden, ein
   // Vorgang ohne Kapitel waere in der Liste unsichtbar.
   const job = await post('/api/jobs', { role: 'thinker', task: 'Klickprobe: Akte oeffnen', sessionId: session.id })
+  // Drei Instanzen derselben Rolle: genau der Fall, in dem die Buehne vorher
+  // dreimal dasselbe Etikett zeigte. `parallel` erlaubt die Wiederholung.
+  const twins = []
+  for (let i = 0; i < 3; i += 1) {
+    twins.push(await post('/api/agents', { role: 'static-analyst', owner: 'main', parallel: true }))
+  }
   if (!session?.id || !thread?.id || !job?.id) throw new Error('Seed unvollstaendig: Session, Thread und Vorgang muessen entstehen')
-  return { session, thread, job }
+  if (twins.some((a) => !a?.id) || new Set(twins.map((a) => a.id)).size !== 3) throw new Error('Seed unvollstaendig: drei Instanzen derselben Rolle muessen entstehen')
+  return { session, thread, job, twins }
 }
 
 const visible = (page, selector) => waitFor(async () => page.locator(selector).first().isVisible().catch(() => false))
@@ -129,6 +136,38 @@ const cases = [
     await page.locator('#stage-view-router').click()
     await page.locator('#stage-view-swarm').click()
     must(await visible(page, '.pn-node'), 'Gilden-Buehne zeigt keine Figur')
+  }],
+  ['buehne.instanzen', async (page) => {
+    // Die Buehne zeigt hoechstens sechs Figuren und sortiert nach Arbeit; die
+    // fuenf Legacy-Agenten sind nicht pensionierbar und nehmen die Plaetze.
+    // Fuer diesen Fall wird deshalb die Agentenliste der Statusantwort auf die
+    // drei echten Instanzen gesetzt — Seed ueber den Daemon, definierter
+    // Bildschirmzustand fuer die Beschriftung. Alles andere bleibt live.
+    const twins = seeded.twins.map(({ id, role, owner, state, jobs, tokens }) => ({ id, role, owner, state, jobs, tokens }))
+    // Der Store fragt `/api/status?sessionId=…`; das Muster muss den Query mitnehmen.
+    await page.route('**/api/status*', async (route) => {
+      const response = await route.fetch()
+      const payload = await response.json()
+      payload.agents = twins
+      await route.fulfill({ response, json: payload })
+    })
+    await page.reload({ waitUntil: 'networkidle' })
+    const nodes = page.locator('.pn-node[data-role="static-analyst"]')
+    must(await waitFor(async () => (await nodes.count()) === 3, { timeoutMs: 10000 }), `drei Instanzen erwartet, gesehen: ${await nodes.count()}`)
+    const plates = await nodes.evaluateAll((els) => els.map((el) => (el.innerText || '').replace(/\s+/g, ' ').trim()))
+    must(plates.every((plate) => includesCI(plate, 'Sitz')), 'Sitz fehlt auf der Plakette: ' + plates.join(' | '))
+    must(new Set(plates).size === 3, 'Plaketten sind nicht unterscheidbar: ' + plates.join(' | '))
+    const titles = await nodes.evaluateAll((els) => els.map((el) => el.getAttribute('title') || ''))
+    must(titles.every((title) => includesCI(title, 'Runenleserin')), 'Rollenetikett fehlt im Titel: ' + titles.join(' | '))
+    must(!plates.some((plate) => includesCI(plate, 'static-analyst')), 'Rollenschluessel auf der Plakette: ' + plates.join(' | '))
+    const basis = await textOf(page, '.baseline-pill')
+    must(includesCI(basis, 'Basis:'), 'Basis-Etikett fehlt: ' + basis)
+    must(!includesCI(basis, 'unbekannt'), 'Basis ist unbekannt: ' + basis)
+    await page.screenshot({ path: path.join(ROOT, 'artifacts', 'ui-klick', 'klone-1440.png') })
+    // Der Klick oeffnet die Akte genau dieser Figur, nicht die ihrer Doppelgaengerin.
+    await nodes.nth(1).click()
+    must(await visible(page, '#drawer.open'), 'Klick auf die zweite Instanz oeffnet keine Akte')
+    must(includesCI(await textIn(page, '#drawer'), 'Hana'), 'Akte nennt die Figur der Instanz nicht')
   }],
   ['buehne.routing', async (page) => {
     await page.locator('#stage-view-router').click()

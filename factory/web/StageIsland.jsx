@@ -167,12 +167,15 @@ function SwarmSkillHud({ store }) {
     shallowEqual,
   )
   const sp = deriveSwarmProgress(progression, teamSlots)
-  // Nur bekannte Kalibrierungen bekommen ein Etikett; alles andere wird nicht
-  // als "Gilde P7" ausgegeben. Der title folgt demselben Wert.
+  // Nur bekannte Kalibrierungen bekommen ein Etikett. Gemessen (12.12.2026):
+  // `deriveSwarmProgress` setzt ausschliesslich `calibrated_baseline` oder
+  // `default_baseline` (`factory/lib/progression/rules.mjs:44`,
+  // `factory/ui/progression.js:183`), der Zweig "unbekannt" lief nie. Er bleibt
+  // als Schutz stehen, sagt aber die Wahrheit: keine Angabe, keine Eichung.
   const basis = {
     calibrated_baseline: { label: 'Basis: Geeicht', title: 'Geeichte Baseline aktiv' },
     default_baseline: { label: 'Basis: lokal', title: 'Lokale Baseline aktiv' },
-  }[sp.calibrationBasis] || { label: 'Basis: unbekannt', title: 'Baseline unbekannt' }
+  }[sp.calibrationBasis] || { label: 'Basis: ohne Angabe', title: 'Keine Basis gemeldet' }
   const basisLabel = basis.label
 
   return (
