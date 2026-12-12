@@ -488,7 +488,16 @@ Leitstand: `http://127.0.0.1:7717`. Der Daemon lässt sich auch direkt starten:
 node factory/server.mjs --ensure   # detached, wartet auf Health
 node factory/server.mjs            # Vordergrund
 node factory/mcp.mjs               # MCP über stdio
+npm run daemon:restart             # Arbeitsbaum auf origin/main, Daemon auf 7717
 ```
+
+`npm run daemon:restart` ist der Neustart auf den geholten `origin/main`, ohne
+den Hauptbaum anzufassen: eigener Arbeitsbaum unter dem System-Temp, die
+bestehende `factory/data/factory.db`, Log unter `artifacts/daemon-<port>-<hash>.log`,
+losgelöster Prozess auf `127.0.0.1:<port>`. Der Befehl endet erst, wenn
+`/api/health` und `/api/status` geantwortet haben, und druckt PID, Commit und
+Missionen. Laufen Missionen, bricht er mit Exit 2 ab und beendet nichts; ein
+fremder Listener auf dem Port bleibt unangetastet (Ausnahme: `--force`).
 
 ### Von null bis laufender Leitstand
 
