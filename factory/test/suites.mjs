@@ -61,6 +61,8 @@ export const EXPECTED = {
   // auf; dazu Health/OAuth als benannte Ausnahmen und die Wand vor dem Routing.
   routingMetrics: 12,
   rpmWindow: 12,
+  // 4 Welle-Faelle + Budget: mehrere Warteversuche je Aufruf, Obergrenze bleibt.
+  rpmWave: 5,
   missionMarkers: 16,
   jobInput: 18,
   releaseApprove: 13,
@@ -415,7 +417,8 @@ export const EXPECTED = {
 // 11.12.2026, registry:record: deep 86 -> 87, nativeSum 2524 -> 2551 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 40 -> 43, nativeSum 2551 -> 2578 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 43 -> 44, nativeSum 2578 -> 2581 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 44, deep: 87, nativeSum: 2581 }
+// 12.12.2026, registry:record: gate 44 -> 45, nativeSum 2581 -> 2586 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 45, deep: 87, nativeSum: 2586 }
 
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
@@ -689,7 +692,12 @@ export const NATIVE_SUITES = [
   // 3n. Kennzahlen in /api/routing.
   { key: 'routingMetrics', script: 'routing-metrics.mjs', expected: EXPECTED.routingMetrics, timeoutMs: 180000, estMs: 8560 },
   // 3o. RPM-Fenster: die Wartezeit kommt aus dem gleitenden Fenster.
+  // Kein `gate: true`: der Daemon-Lauf bleibt in der Tiefenabnahme.
   { key: 'rpmWindow', script: 'rpm-window.mjs', expected: EXPECTED.rpmWindow, timeoutMs: 240000, estMs: 8474 },
+  // 3o2. Welle ueber der Grenze: mehrere Warteversuche im Gesamtbudget, der
+  // Aufruf bleibt endlich. Ohne diesen Teil war der Limitpfad nur mit einem
+  // Versuch belegt und eine Welle starb mit `keys_busy` (O9).
+  { key: 'rpmWave', script: 'rpm-wave.mjs', expected: EXPECTED.rpmWave, timeoutMs: 120000, estMs: 4000, gate: true },
   // 3p. Missions-Marker.
   { key: 'missionMarkers', script: 'mission-markers.mjs', expected: EXPECTED.missionMarkers, timeoutMs: 180000, estMs: 2463 },
   // 3q. Job-Eingabe: die Tuer validiert.

@@ -72,6 +72,7 @@
     "test:auth": "node factory/test/auth-routes.mjs",
     "test:routing-metrics": "node factory/test/routing-metrics.mjs",
     "test:rpm-window": "node factory/test/rpm-window.mjs",
+    "test:rpm-wave": "node factory/test/rpm-wave.mjs",
     "test:mission-markers": "node factory/test/mission-markers.mjs",
     "test:mission-artifact": "node factory/test/mission-artifact.mjs",
     "test:job-input": "node factory/test/job-input.mjs",

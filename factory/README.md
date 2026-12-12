@@ -838,8 +838,10 @@ sendet keinen `Authorization`-Header. Seit S2 sind keylose Provider
 Ausführung gleich (nicht retired und `auth: none` oder Key vorhanden), der keylose
 Provider konkurriert mit seiner Capability statt mit einer Key-Anzahl. Ein
 gesperrter Key beendet den Versuch nicht (A2): erst die nächste Route der
-Rangfolge, bei erschöpfter Kette ein begrenzter Warteversuch (`config.keyWaitMs`,
-Default 5000 ms), danach der Fehler. Auth ist `bearer`, `x-api-key` oder `none`.
+Rangfolge, bei erschöpfter Kette begrenzte Warteversuche innerhalb eines
+Gesamtbudgets (`config.keyWaitMs`, Default 60000 ms), danach der Fehler. Mehr
+als ein Versuch ist Absicht: eine Welle über der RPM-Grenze verliert am
+Fensterrand den Slot und braucht den nächsten, kein neues Fenster. Auth ist `bearer`, `x-api-key` oder `none`.
 Gelernt wird seit S4 aus dem Job-Ledger, nicht aus Provider-Versuchen: `jobs` ist
 die Quelle, `model_scores` die Ableitung (`factory/lib/job-ledger.mjs`,
 `recordJobOutcome()`, `rebuildModelScores()`). `quality` kommt aus dem

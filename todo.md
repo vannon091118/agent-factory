@@ -112,11 +112,6 @@ entschieden ist.
   kennt Scope-Gewichte, keine Pool-Gewichte). Abnahme: Schema, Router-Auswahl,
   API und ein deterministischer Test mit zwei Pools und unterschiedlichen
   Gewichten.
-- [ ] **RPM-Fenster bei legitimen Wellen über 100 Aufrufe/Minute.** Pro
-  `chat()` gibt es genau einen Warteversuch (`factory/lib/llm.mjs:111`,
-  `keyWaitUsed`); danach endet der Lauf mit `keys_busy`/Exit 3. Abnahme:
-  Gesamtbudget statt eines Versuchs; Test mit 6 Jobs, cap 2, Fenster 2 s → alle
-  `complete`.
 - [ ] **Embeddings und Vektorsuche fehlen.** Keine Embedding-Pipeline, keine
   Vektorsuche, kein Rerank. Nicht als erledigt markieren, solange nur Keyword-
   und Score-Routing existiert.

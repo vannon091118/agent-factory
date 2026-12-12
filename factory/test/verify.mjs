@@ -175,7 +175,7 @@ const counts = {
   hooks: 0, domain: 0, release: 0, releaseApi: 0, responsive: 0, e2e: 0, models: 0, weights: 0,
   fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0,
   exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0,
-  auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0,
+  auth: 0, routingMetrics: 0, rpmWindow: 0, rpmWave: 0, missionMarkers: 0, jobInput: 0,
   releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, preflight: 0, delegation: 0,
   jobContract: 0, outbox: 0, transitions: 0, plan: 0,
   schema: 0, contextLifecycle: 0, recovery: 0, scheduler: 0, pumpGuard: 0, inbox: 0,
@@ -587,7 +587,7 @@ const SUMMARY_COLUMNS = [
   ['keyless', 'keyless'], ['cooldown', 'cooldown'], ['ledger', 'ledger'], ['advance', 'contractAdvance'],
   ['gate', 'gate'], ['exhausted', 'exhausted'], ['orphan', 'missionOrphan'], ['cancel', 'cancelLedger'],
   ['provenance', 'routeProvenance'], ['releaseLock', 'releaseLock'], ['auth', 'auth'],
-  ['metrics', 'routingMetrics'], ['rpm', 'rpmWindow'], ['markers', 'missionMarkers'],
+  ['metrics', 'routingMetrics'], ['rpm', 'rpmWindow'], ['wave', 'rpmWave'], ['markers', 'missionMarkers'],
   ['jobInput', 'jobInput'], ['releaseApprove', 'releaseApprove'], ['patches', 'patches'],
   ['graph', 'graph'], ['events', 'events'], ['patchesApi', 'patchesApi'], ['rotation', 'rotation'],
 ]

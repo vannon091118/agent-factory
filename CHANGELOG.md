@@ -68,6 +68,13 @@ von Hand.
   Messung 12.12.2026 auf der Arbeitskopie: 0 Zeilen, 0 XP. Die
   Loeschsemantik bleibt unveraendert; beide Wege stehen in `todo.md` als
   Eigentuemer-Entscheid mit Aufwand und Risiko.
+- **Eine Welle ueber der RPM-Grenze wartet mehr als einmal.** Statt eines
+  Warteversuchs (`keyWaitUsed`) gilt ein Gesamtbudget (`keyWaitMaxMs`) mit bis
+  zu 8 Versuchen; nach einer 429 bleibt es bei einem, danach wechselt die
+  Route. Kein Ruecksprung auf Route 0 nach dem Warten (kostete 56,6 s), 429
+  geht mit mehreren Schluesseln sofort zur naechsten Route. Neue Gate-Suite
+  `rpmWave` (5): drei Aufrufe, ein Slot, 1200-ms-Fenster -> alle `complete`,
+  einer mit mehreren Warteversuchen; mit einem Versuch sind zwei rot (belegt).
 - **Das Gate misst den Wartezustand, nicht den Zufall.** Der neue Fall
   `dispatch.stage_waits_after_child_end` wartet auf das Kind-Ende, pausiert
   laenger als der alte Weckpfad und verlangt den Parent weiter `waiting`.
@@ -75,14 +82,12 @@ von Hand.
   nicht behauptet. `gapsOrchestrator` 14 -> 15.
 - **Der eingecheckte Build ist der Build des Quellstands.**
   `factory/test/ui-bundle-fresh.mjs` (2) baut in ein Temp-Verzeichnis und
-  vergleicht die Bytes mit `factory/ui-dist/l4-app.js`. Ein Commit mit altem
-  Bundle ist jetzt ein Gate-Fehler, kein Schoenheitsfehler.
+  vergleicht die Bytes; ein alter Bundle-Commit ist ein Gate-Fehler.
 - **Der Panel-Fallback ist 37, nicht 36.** `factory/web/panel-logic.js` nennt
   denselben Mindestwert wie `analytics/risk.mjs`; `panel-logic.mjs` prueft den
   Fallback ohne `cvarMinSamples`.
 - **Der Pre-Push-Hook installiert sich.** `postinstall` setzt
-  `core.hooksPath`; in einem Git-Baum ohne Hook ist `gate.hooks` ein FAIL
-  statt eines Hinweises.
+  `core.hooksPath`; ohne Hook ist `gate.hooks` in einem Git-Baum ein FAIL.
 - **Docker-Diagnose korrigiert.** `#jobform`, `#drawer-body` und die anderen
   IDs existieren in der React-Shell (`DockComposer.jsx:237`,
   `DrawerHost.jsx:826`). Der Punkt in `todo.md` sagt jetzt die Wahrheit:
@@ -99,8 +104,8 @@ von Hand.
   `weighting.mjs`), Gamma-Kopplung (`skill-quality.mjs`), Manhwa-Kit.
 
 **Belege.** `node factory/test/gaps-orchestrator.mjs`: 14/14 PASS, Exit 0,
-5 Laeufe in Folge. `npm test`: GATE pass, 943 von 943 PASS, 0 FAIL, `skip=0`,
-`run=complete`, Exit 0. `npm run test:deep`: 2508 PASS, 0 FAIL, `not_run` 0,
+5 Laeufe in Folge. `npm test`: GATE pass, 948 von 948 PASS, 0 FAIL, `skip=0`,
+`run=complete`, Exit 0. `npm run test:deep`: 2513 PASS, 0 FAIL, `not_run` 0,
 `run=complete`, `GATE pass`, Exit 0 — mit installiertem Chromium laufen auch
 `releaseApi` (12/12), `responsive` (11/11) und `poolUi` (3/3);
 `gapsOrchestrator` 14/14 PASS, Exit 0.
