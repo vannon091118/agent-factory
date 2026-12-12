@@ -76,9 +76,9 @@ Analyse mit allen Belegen:
 - [ ] `beauftragt` **Zeilengrenze hat einen blinden Fleck.** `loc-limit.mjs:34-37`
   scannt nur `factory/lib`, `factory/ui`, `factory/web`; `factory/test/**` ist
   ausgenommen, `factory/server/**` und `factory/mcp.mjs` in keiner Gruppe.
-  20 Dateien über 400 Zeilen, Produktionscode darunter `factory/mcp.mjs` (415)
-  und `factory/server/routes/flow.mjs` (525). Abnahme: `server` und `mcp.mjs`
-  in den Scan, Bestand in die Baseline.
+  22 Quelldateien außerhalb des Scans über 400 Zeilen, darunter `mcp.mjs` (415)
+  und `server/routes/flow.mjs` (525). Abnahme: `server` und `mcp.mjs` in den
+  Scan, Bestand in die Baseline.
 
 - [ ] `beauftragt` **74 leere Catches, einer fail-open.** Gezählt mit dem Muster
   aus `catch-hygiene.mjs:21` über `lib`, `server`, `ui`, `web` (74 von 312).
