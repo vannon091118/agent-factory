@@ -58,22 +58,15 @@ function entriesFrom(args = {}) {
 // Planungsmanager Implementierungsschritte und Pruefer nach; beide blockierten
 // ueber einen Workspace, der erst in Stufe 3 existiert (lauf4). Manager bleiben
 // als Zwischenebene erlaubt, Arbeitsrollen nur aus ihrer Stufe.
-// Ein Manager ist nur zulaessig, wenn sein Baum eine Rolle dieser Stufe
-// erreicht. Ein Teamlead in der Planung hat keine — seine Kinder schreiben erst
-// in `implement` — und blockierte deshalb als Leiche den Missionsbaum.
-export function canReachWorker(role, allowed, depth = 3) {
-  if (allowed.includes(role)) return true
-  if (depth <= 0) return false
-  return (HIERARCHY[role] || []).some((child) => canReachWorker(child, allowed, depth - 1))
-}
-
+// Manager bleiben als Zwischenebene erlaubt; sie fuehren keine Arbeit aus,
+// sondern verteilen sie. Arbeitsrollen gelten nur in ihrer Stufe — ein Editor
+// in der Planung schreibt gegen einen Workspace, den es noch nicht gibt.
 export function stageRoleProblem(stage, role) {
   const allowed = STAGE_ROLES[String(stage || '')]
   if (!Array.isArray(allowed) || !allowed.length) return null
   const wanted = String(role || '').toLowerCase()
-  if (MANAGER_ROLES.has(wanted) && canReachWorker(wanted, allowed)) return null
-  if (allowed.includes(wanted)) return null
-  return `Rolle ${wanted} arbeitet nicht in Stufe ${stage}; erlaubt: ${allowed.join(', ')}`
+  if (MANAGER_ROLES.has(wanted) || allowed.includes(wanted)) return null
+  return `Rolle ${wanted} arbeitet nicht in Stufe ${stage}; erlaubt: ${allowed.join(', ')} (Manager als Zwischenebene)`
 }
 
 function validateEntries(managerRole, entries, missionStage = '') {

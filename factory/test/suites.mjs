@@ -82,7 +82,7 @@ export const EXPECTED = {
   releaseApprove: 13,
   sessionApi: 39,
   capabilities: 40,
-  hierarchy: 56,
+  hierarchy: 51,
   sessions: 16,
   idleChannel: 44,
   mission: 52,

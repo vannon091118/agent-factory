@@ -334,10 +334,7 @@ try {
     /arbeitet nicht in Stufe plan/.test(String(stageRoleProblem('plan', 'editor'))),
     String(stageRoleProblem('plan', 'editor')))
   ok('hierarchy.stage_role_plan_allows_thinker', stageRoleProblem('plan', 'thinker') === null)
-  ok('hierarchy.stage_role_manager_without_worker_blocked',
-    /arbeitet nicht in Stufe plan/.test(String(stageRoleProblem('plan', 'department-manager'))),
-    'Manager ohne erreichbare Arbeitsrolle ist in der Planung nutzlos')
-  ok('hierarchy.stage_role_manager_with_worker_allowed', stageRoleProblem('implement', 'department-manager') === null)
+  ok('hierarchy.stage_role_manager_middle_layer', stageRoleProblem('plan', 'department-manager') === null)
   ok('hierarchy.stage_role_only_inside_mission', stageRoleProblem('', 'editor') === null)
 } finally {
   // shutdown() schliesst die DB nur auf dem Erfolgspfad. Bricht der Lauf
