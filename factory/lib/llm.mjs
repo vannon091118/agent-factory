@@ -146,7 +146,9 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       // Nach einem HTTP-Fehler ist Warten keine Diagnose: sonst zieht der
       // Wartepfad die Kette auf Route 0 zurueck, der Transportzaehler kommt nie
       // auf drei und ein toter Provider endet als "alle Schluessel gesperrt".
-      if (error.code === 'keys_busy' && await waitForSlot({ error, route, limitSeen })) continue
+      // Die letzte Route hat keinen Nachfolger; dort wird gewartet statt aufgegeben.
+      const lastRoute = state.routeIndex >= routes.length - 1
+      if (error.code === 'keys_busy' && await waitForSlot({ error, route, limitSeen, lastRoute })) continue
       // `no_key` ist dauerhaft und wartet nicht: naechster Kandidat.
       if (await advance(route, error.code || 'no_key')) continue
       throw error

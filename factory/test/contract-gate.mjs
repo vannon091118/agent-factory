@@ -20,6 +20,18 @@ const ok = (name, condition, detail = '') => {
   console.log(`${condition ? 'PASS' : 'FAIL'}  ${name}${detail ? ' — ' + detail : ''}`)
 }
 
+// Ein gescheitertes Kind ist kein ungueltiger Vertrag. Die Unterscheidung
+// entscheidet, wo jemand den Fehler sucht: beim Kind (Exit 96, blocked) oder
+// beim Modell (Exit 95, invalid_contract).
+const { outcomeFor } = await import('../lib/orchestrator/turn/finish.mjs')
+const childOutcome = outcomeFor({ contractError: null, childFailure: 'team-lead:job-x/complete_with_errors', contractStatus: 'complete' })
+ok('outcome.child_failure_blocks', childOutcome.status === 'blocked' && childOutcome.exit === 96 && childOutcome.jobState === 'blocked', JSON.stringify(childOutcome))
+ok('outcome.child_failure_keeps_reason', childOutcome.error === 'team-lead:job-x/complete_with_errors', String(childOutcome.error))
+ok('outcome.contract_error_is_invalid', outcomeFor({ contractError: 'board.checked nennt unbekannte Rolle', contractStatus: 'complete' }).exit === 95)
+ok('outcome.delegation_limit_blocks', outcomeFor({ contractError: 'Manager hat das Delegationslimit von 3 Runden erreicht', contractStatus: 'complete' }).exit === 96)
+ok('outcome.cancelled_wins', outcomeFor({ cancelled: true, contractError: 'egal', contractStatus: 'complete' }).status === 'cancelled')
+ok('outcome.clean_complete', outcomeFor({ contractStatus: 'complete' }).exit === 0 && outcomeFor({ contractStatus: 'complete' }).error === null)
+
 const workspace = path.join(dir, 'ws')
 mkdirSync(workspace, { recursive: true })
 writeFileSync(path.join(workspace, 'beleg.txt'), 'eins\nzwei\ndrei\n')

@@ -1,0 +1,102 @@
+{
+  "kind": "dice-mission",
+  "label": "lauf8",
+  "startedAt": "2026-12-12T11:03:27.995Z",
+  "goal": "Baue ein kleines Wuerfelspiel als einzelne HTML-Datei `index.html` im Workspace. Zwei Wuerfel werden gewuerfelt, das Ergebnis wird angezeigt, ein Knopf startet neu. Die Datei laeuft ohne Build und ohne Netzwerk direkt im Browser.",
+  "acceptance": "Im Workspace liegt eine einzelne Datei index.html. Sie zeigt zwei Wuerfel mit Augenzahl, einen Knopf zum Wuerfeln und einen Knopf zum Neustart. Nach dem Klick aendert sich das Ergebnis sichtbar; Neustart setzt es zurueck.",
+  "workspace": "dice",
+  "pool": [
+    {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "status": 200,
+      "saved": true
+    },
+    {
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "status": 200,
+      "saved": true
+    }
+  ],
+  "session": {
+    "id": "session-mxkb3w37-cd596f",
+    "status": 201,
+    "workspace": "dice"
+  },
+  "jobStart": {
+    "status": 202,
+    "id": "job-mxkb3w3e-163f34"
+  },
+  "jobRelease": {
+    "status": 200
+  },
+  "job": {
+    "id": "job-mxkb3w3e-163f34",
+    "state": "complete",
+    "exit": 0,
+    "error": ""
+  },
+  "mission": {
+    "id": null,
+    "state": "complete",
+    "stage": "direct",
+    "error": null,
+    "journal": []
+  },
+  "jobs": {
+    "total": 1,
+    "byRole": {
+      "editor": 1
+    },
+    "failed": []
+  },
+  "trace": {
+    "rows": 45,
+    "routingCalls": 4,
+    "tokens": 19538,
+    "providers": [
+      "nvidia"
+    ],
+    "models": [
+      "nvidia/nemotron-3.5-super-vl-120b-a12b"
+    ],
+    "byType": {
+      "orchestrator.persistent": 1,
+      "art_director.persistent": 1,
+      "legacy.team": 1,
+      "gitqa.team": 1,
+      "daemon.start": 1,
+      "capabilities.sync": 1,
+      "http.listen": 1,
+      "config.model_saved": 2,
+      "job.queued": 1,
+      "stage.timing": 8,
+      "job.release": 1,
+      "agent.run": 1,
+      "routing.model": 1,
+      "job.workspace": 1,
+      "job.start": 1,
+      "session.context": 1,
+      "session.digest": 1,
+      "context.prompt": 1,
+      "capability.resolved": 1,
+      "midturn.note": 1,
+      "board.midturn": 1,
+      "routing.pick": 4,
+      "routing.done": 4,
+      "hook.rights_absent": 1,
+      "tool.call": 3,
+      "guild.turn": 1,
+      "job.end": 1,
+      "skill.learned": 1,
+      "event.dispatch": 1
+    }
+  },
+  "game": {
+    "path": "factory/workspaces/tmp/dice/index.html",
+    "exists": true,
+    "bytes": 3016
+  },
+  "finishedAt": "2026-12-12T11:03:48.199Z",
+  "exit": 0,
+  "daemonLog": "factory daemon [development]: http://127.0.0.1:41249  db=factory/test/.tmp/dice/lauf8/factory.db  (Entwicklung)\n"
+}

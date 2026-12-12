@@ -73,6 +73,31 @@ Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
 Stand 2026-12-12: `0.0.13y` und `0.0.13x` sind hier, weil `0.0.17` den Changelog ueber 300 Zeilen schob.
 
+## 0.0.16b — 2026-12-12 — Farbe als Token-Satz, fünf Richtungen
+
+**Zweig `design/farb-experimente`**, abgezweigt von `main` @ `0ddcf95` (#144).
+Keine neue Abhaengigkeit.
+
+- **Flaechen sind Tokens.** `theme-base.css` fuehrt `--panel-*`, `--sidebar-*`,
+  `--stage-*`, `--bg-*`, `--on-signal`, `--on-paper`, `--edge-w`,
+  `--shadow-card`, `--stage-surface`/`--stage-ink`; 256 Akzent- und
+  Warmweiss-Literale laufen ueber `color-mix` auf `--signal`, `--warn`,
+  `--bad`, `--mint`, `--sky`, `--ink-warm` (Rest 532, vorher 911).
+- **Fuenf Varianten, ein Schalter.** `theme-variants.css` setzt nur Tokens je
+  `html[data-variante]`, `l4.html` liest `?variante=`; `warm` bleibt
+  Standard. `tinte` (Papier), `kante` (2-px-Kante, Versatz, Radius 0),
+  `flach` (keine Schatten), `signal` (fast schwarz, ein Akzent).
+- **Kontrast gerechnet, Screenshots belegt.** 35 Textpaare je Variante, alle ab
+  4.5:1; schlechtester Wert 4.58 (`warm`, `faint`) bis 5.96 (`signal`).
+  `theme-shots.mjs` rendert alle fuenf bei 1440 × 900 nach
+  `artifacts/farbvarianten/` (WebP, 82–92 KB).
+- **Befund:** `--mint` (gesund) ist Shinons Akzent, `--sky` (prueft) ist
+  Jenovas, `--peach` liegt 29 Grad neben `--warn`; auf Papier fallen die
+  Cast-Akzente auf 1.13–2.42:1 (Literal in `factory/ui/cast.js`, eigener
+  Auftrag). Empfehlung `kante`, Abnahme beim Eigentuemer.
+
+
+
 ## 0.0.14 — 2026-12-12 — Die Stufe wartet auf ein Ergebnis
 
 **Zweig `fix/dispatch-stage-waits`**, abgezweigt von `main` @ `9bfcdf6` (#133,
