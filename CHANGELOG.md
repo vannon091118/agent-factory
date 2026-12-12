@@ -34,18 +34,40 @@ von Hand.
 `0.0.15`). Kein Kit, keine Rebase-Fremdquelle, keine neue Abhaengigkeit.
 
 - **400 Zeilen sind jetzt maschinell.** `factory/test/loc-limit.mjs` zaehlt
-  `factory/lib/**/*.mjs`, `factory/ui/**/*.js` und `factory/web/**/*.jsx`
-  (286 Dateien). Vier Pruefungen: Scan, unbekannte Datei ueber 400, Wachstum
-  gegen die Baseline, Baseline-Pfade loesen auf. `loc-baseline.json` listet den
-  Bestand; er darf nicht wachsen. Gate-Suite `locLimit` (4), negativ belegt:
-  401-Zeilen-Datei rot, eine Zeile Wachstum rot, danach wieder gruen.
-- **Der Datenfluss ist nach Verantwortung geteilt.** `llm.mjs` 606 -> 388
-  (`llm/{prompt,setup,attempts,key-wait,outcomes,http-error,compression-hooks}.mjs`),
+  `lib/**/*.mjs`, `ui/**/*.js`, `web/**/*.jsx` (286 Dateien, Baseline
+  `loc-baseline.json`, darf nicht wachsen): Scan, unbekannte Datei ueber 400,
+  Wachstum, Baseline-Pfade. Gate-Suite `locLimit` (4), negativ belegt:
+  401 Zeilen rot, eine Zeile Wachstum rot, danach gruen.
+- **Der Datenfluss ist nach Verantwortung geteilt.** `llm.mjs` 606 -> 388,
   `providers.mjs` 438 -> 37 (`provider-{catalog,keys,model}.mjs`),
-  `context-compression.mjs` 565 -> 155 (`compression/{levels,messages,store,report}.mjs`),
-  `atomizer.mjs` 432 -> 25 (`atomizer/{config,mechanical,semantic}.mjs`). Die Fassaden halten nur die
-  Exportliste; `provider-keys.mjs` bleibt bei Schicht, dann Alias, dann Datei.
-- **Doku und Registry nachgezogen.** `docs/ARCHITEKTUR.md` nennt 227 Module und 0 Zyklen ueber 227 Knoten; `REGISTRY_MIN` steht auf dem gemessenen Stand.
+  `context-compression.mjs` 565 -> 155 (`compression/*`), `atomizer.mjs`
+  432 -> 25 (`atomizer/*`). Die Fassaden halten nur die Exportliste.
+- **Doku und Registry nachgezogen.** `docs/ARCHITEKTUR.md` nennt 227 Module, 0
+  Zyklen; `REGISTRY_MIN` steht auf dem gemessenen Stand.
+- **P0 Benutzerprofil: akzeptiert, nicht behoben.** `f8bda50`, #141,
+  2026-12-12: die Historie bleibt (`git filter-repo` findet nicht statt), das
+  Repo bleibt oeffentlich, die Veroeffentlichung laeuft spaeter unter einem
+  anderen Account. `factory/memory/user-profile.md` bleibt in `703b826`
+  abrufbar.
+- **Prompt-Bremse und Host-Pruefung.** `9579cc7`, #138, 2026-12-12:
+  `skills/sanitize.mjs` erkennt Staemme, `server/shared.mjs`
+  (`requireTrustedHost`) weist fremde Hosts vor der Token-Pruefung ab; Tests
+  `skills.mjs` und `auth-routes.mjs`.
+- **`ui.modules` trennt Modul und Boot.** `9579cc7`, #138, 2026-12-12:
+  `e2e.mjs:434-441` verlangt `export` nur von `core` und `store`, vom Boot die
+  Importe; Commit-Beleg `npm run test:e2e` 80/80.
+
+## Nachtrag 0.0.16 — Festlegungen ohne eigenen Versionsschnitt
+
+Zwei Punkte liefen ohne Versionsschnitt auf `main`; ihre Abschnitte liegen im
+Archiv oder sind gar nicht als Version gefuehrt. Datum und Hash sind belegt.
+
+- **„929 von 929" ist eine Gate-Zahl.** `0a7379f`, Version `0.0.13`,
+  2026-12-11, kein PR: das Ergebnis von `npm test` auf `23e8dcd`, ohne
+  `test:deep`, `test:e2e` und Docker. Wer sie zitiert, nennt den Ausschnitt.
+- **Kein CI, der Hook ist der Ersatz.** `875e545`, Version `0.0.10`,
+  2026-12-08, kein PR: zwei Workflow-Dateien entfernt, Grund im Body und in
+  der README-FAQ; `docs-kanon.mjs` macht einen neuen Workflow rot.
 
 ## 0.0.15 — 2026-12-12 — Browserstand im Baum, Live-Lauf in der Registry, Catches mit Zeile
 
@@ -86,81 +108,52 @@ von Hand.
 `0.0.13z`). Kein Kit, kein Rebase, keine neue Abhaengigkeit.
 
 - **Der Manager-Contract scheiterte an Bootstrap-Zeilen.**
-  `orchestrator/turn/exchange.mjs:154` reichte `agentStatuses()` an
-  `validateContract` weiter. Der Daemon schreibt beim Start je eine idle-Zeile
-  fuer die fuenf Legacy- und vier Git-QA-Agenten
-  (`agent-repo.mjs:71,126,187`). `domain/contract.mjs:177-179` zaehlte sie als
-  "andere Board-Status" und verlangte einen Eintrag in `board.checked`; der
-  Contract der Stufe 1 nennt keinen. Der erste Contract galt als ungueltig,
-  der Retry lief ohne Modellantwort, der Job endete
-  `complete_with_errors`/95. Jetzt liest `exchange.mjs:228`
-  (`boardStatusesOf`) nur Status, deren Job zur selben Mission gehoert; ohne
-  Mission bleibt die bisherige Sicht.
-- **Eine leere Runde ist kein Ergebnis.** Nach dem Fix parkt die Stufe
-  (`job.waiting`, Runde 1). Das Kind endet ohne Contract (95), weil das Skript
-  nach dem Dispatch-Turn leer ist — dieselbe Ursache, kein zweiter Fehler.
-  `job.end` weckte den Parent danach mit einem Handoff ohne Ergebnis; der
-  Parent lief in denselben 95. `orchestrator/manager/wake.mjs:27` stellt diesen
-  Weckruf jetzt zurueck, solange alle terminalen Kinder ohne Contract enden
-  (`manager.wake_deferred`); `orchestrator/heartbeat-steps.mjs:84` holt ihn
-  beim naechsten Takt nach, statt ihn zu verlieren. Der Wartezustand aus
-  `0.0.13y` ist damit belegbar.
-- **Kontextverlust hat eine Ampel.** `factory/ui/smart-router-scene.js` liest
-  die Schwellen aus `lib/weighting.mjs` (`ESCALATION.contextLossRate`: warn
-  0.2, escalate 0.4, fail 0.6) ueber `/ui/weights.js` und nennt die Stufe im
-  Text (`warn`, `eskaliert`, `fehlgeschlagen`); das Gate faerbt nach dem
-  schlimmsten Wert. Ein Wert ohne Stichprobe (`n/a`) bleibt neutral und
-  behauptet nichts. Beleg: `factory/test/smart-router-metrics.mjs` (6),
-  `ui-modules` 38 und `l4-selectors` 12 unveraendert gruen; `ui-dist` neu
-  gebaut (696,43 kB).
-- **Waisen im Ledger sind messbar.** `factory/tools/ledger-orphans.mjs` zaehlt
-  `progression_ledger`-Zeilen mit `ref_id IS NULL` je Rolle und Agent samt
-  `xp_delta`; `factory/test/ledger-orphans.mjs` (5) legt eine Session mit zwei
-  Zeilen an, loescht sie und prueft Job-Verlust, Gruppierung und Summe.
-  Messung 12.12.2026 auf der Arbeitskopie: 0 Zeilen, 0 XP. Die
-  Loeschsemantik bleibt unveraendert; beide Wege stehen in `todo.md` als
-  Eigentuemer-Entscheid mit Aufwand und Risiko.
-- **Eine Welle ueber der RPM-Grenze wartet mehr als einmal.** Statt eines
-  Warteversuchs (`keyWaitUsed`) gilt ein Gesamtbudget (`keyWaitMaxMs`) mit bis
-  zu 8 Versuchen; nach einer 429 bleibt es bei einem, danach wechselt die
-  Route. Kein Ruecksprung auf Route 0 nach dem Warten (kostete 56,6 s), 429
-  geht mit mehreren Schluesseln sofort zur naechsten Route. Neue Gate-Suite
-  `rpmWave` (5): drei Aufrufe, ein Slot, 1200-ms-Fenster -> alle `complete`,
-  einer mit mehreren Warteversuchen; mit einem Versuch sind zwei rot (belegt).
-- **Das Gate misst den Wartezustand, nicht den Zufall.** Der neue Fall
-  `dispatch.stage_waits_after_child_end` wartet auf das Kind-Ende, pausiert
-  laenger als der alte Weckpfad und verlangt den Parent weiter `waiting`.
-  Ohne die Defer-Zeile in `wake.mjs` ist er rot (95), mit ihr gruen — belegt,
-  nicht behauptet. `gapsOrchestrator` 14 -> 15.
+  `exchange.mjs:154` reichte `agentStatuses()` an `validateContract`; der
+  Daemon schreibt beim Start je eine idle-Zeile fuer neun Agenten
+  (`agent-repo.mjs:71,126,187`), `domain/contract.mjs:177-179` zaehlte sie als
+  fremden Board-Status. Jetzt liest `exchange.mjs:228` (`boardStatusesOf`) nur
+  Status derselben Mission.
+- **Eine leere Runde ist kein Ergebnis.** Das Kind endet ohne Contract (95);
+  `manager/wake.mjs:27` stellt den Weckruf zurueck, solange alle Kinder ohne
+  Contract enden (`manager.wake_deferred`), `heartbeat-steps.mjs:84` holt ihn
+  nach. Der Wartezustand aus `0.0.13y` ist damit belegbar.
+- **Kontextverlust hat eine Ampel.** `ui/smart-router-scene.js` liest
+  `ESCALATION.contextLossRate` (warn 0.2, escalate 0.4, fail 0.6) ueber
+  `/ui/weights.js`, nennt die Stufe im Text und faerbt nach dem schlimmsten
+  Wert; `n/a` bleibt neutral. Beleg: `smart-router-metrics.mjs` (6),
+  `ui-modules` 38, `l4-selectors` 12; `ui-dist` neu gebaut (696,43 kB).
+- **Waisen im Ledger sind messbar.** `tools/ledger-orphans.mjs` zaehlt
+  `ref_id IS NULL` je Rolle und Agent samt `xp_delta`;
+  `test/ledger-orphans.mjs` (5) prueft Job-Verlust, Gruppierung, Summe.
+  Messung 12.12.2026: 0 Zeilen, 0 XP.
+- **Eine Welle ueber der RPM-Grenze wartet mehr als einmal.** Gesamtbudget
+  `keyWaitMaxMs` mit bis zu 8 Versuchen statt eines Versuchs; nach 429 bleibt
+  es bei einem, danach wechselt die Route. Neue Suite `rpmWave` (5): drei
+  Aufrufe, ein Slot, 1200-ms-Fenster -> alle `complete`.
+- **Das Gate misst den Wartezustand.** `dispatch.stage_waits_after_child_end`
+  wartet laenger als der alte Weckpfad und verlangt den Parent weiter
+  `waiting`; ohne die Defer-Zeile rot (95), mit ihr gruen. `gapsOrchestrator`
+  14 -> 15.
 - **Der eingecheckte Build ist der Build des Quellstands.**
-  `factory/test/ui-bundle-fresh.mjs` (2) baut in ein Temp-Verzeichnis und
-  vergleicht die Bytes; ein alter Bundle-Commit ist ein Gate-Fehler.
-- **Der Panel-Fallback ist 37, nicht 36.** `factory/web/panel-logic.js` nennt
-  denselben Mindestwert wie `analytics/risk.mjs`; `panel-logic.mjs` prueft den
-  Fallback ohne `cvarMinSamples`.
+  `ui-bundle-fresh.mjs` (2) baut ins Temp-Verzeichnis und vergleicht Bytes.
+- **Der Panel-Fallback ist 37, nicht 36.** `web/panel-logic.js` nennt denselben
+  Mindestwert wie `analytics/risk.mjs`; geprueft ohne `cvarMinSamples`.
 - **Der Pre-Push-Hook installiert sich.** `postinstall` setzt
-  `core.hooksPath`; ohne Hook ist `gate.hooks` in einem Git-Baum ein FAIL.
-- **Docker-Diagnose korrigiert.** `#jobform`, `#drawer-body` und die anderen
-  IDs existieren in der React-Shell (`DockComposer.jsx:237`,
-  `DrawerHost.jsx:826`). Der Punkt in `todo.md` sagt jetzt die Wahrheit:
-  Docker-E2E ist nie gruen belegt, nicht am geloeschten Leitstand gescheitert.
-- **Doku nachgezogen.** `docs/ARCHITEKTUR.md` nennt exchange 245, wake 133 und
-  heartbeat-steps 179 Zeilen; der Anker `exchangeTurn` steht auf Zeile 20.
-  `todo.md` fuehrt `main` @ `9bfcdf6` und Version `0.0.14`; der P0-Punkt
-  `dispatch.stage_waits` ist geschlossen.
+  `core.hooksPath`; ohne Hook ist `gate.hooks` ein FAIL.
+- **Docker-Diagnose korrigiert.** `#jobform` und `#drawer-body` existieren in
+  der React-Shell (`DockComposer.jsx:237`, `DrawerHost.jsx:826`); Docker-E2E
+  ist nie gruen belegt, nicht am geloeschten Leitstand gescheitert.
+- **Doku nachgezogen.** `ARCHITEKTUR.md` nennt exchange 245, wake 133,
+  heartbeat-steps 179 Zeilen; `todo.md` fuehrt `main` @ `9bfcdf6`, `0.0.14`.
 - **Die Versionsreihe ist zu Ende.** Alle 26 Suffixe von `0.0.13` sind
-  verbraucht (a bis r im Archiv, s bis z hier). `docs-kanon.mjs` meldet jetzt
-  eine Version, die doppelt in CHANGELOG und ARCHIV steht; der naechste
-  Schnitt ist `0.0.14`, die Regel steht in `CHANGELOG.md` und `docs/DOKU.md`.
-- **Unberuehrt.** `CVAR_MIN_SAMPLES = 37`, Gewichtung (`cast.mjs`,
-  `weighting.mjs`), Gamma-Kopplung (`skill-quality.mjs`), Manhwa-Kit.
+  verbraucht (a bis r im Archiv, s bis z hier); `docs-kanon.mjs` meldet eine
+  doppelte Version, der naechste Schnitt ist `0.0.14`.
+- **Unberuehrt.** `CVAR_MIN_SAMPLES = 37`, Gewichtung, Gamma-Kopplung, Kit.
 
-**Belege.** `node factory/test/gaps-orchestrator.mjs`: 14/14 PASS, Exit 0,
-5 Laeufe in Folge. `npm test`: GATE pass, 948 von 948 PASS, 0 FAIL, `skip=0`,
-`run=complete`, Exit 0. `npm run test:deep`: 2513 PASS, 0 FAIL, `not_run` 0,
-`run=complete`, `GATE pass`, Exit 0 — mit installiertem Chromium laufen auch
-`releaseApi` (12/12), `responsive` (11/11) und `poolUi` (3/3);
-`gapsOrchestrator` 14/14 PASS, Exit 0.
+**Belege.** `gaps-orchestrator` 14/14 PASS, Exit 0, fuenf Laeufe in Folge.
+`npm test`: GATE pass, 948/948, 0 FAIL, `skip=0`, Exit 0. `npm run test:deep`:
+2513 PASS, 0 FAIL, `not_run` 0, `GATE pass` — mit Chromium auch `releaseApi`
+(12/12), `responsive` (11/11), `poolUi` (3/3).
 
 ## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
 
