@@ -53,7 +53,7 @@ sich nicht reproduzieren liess, ist im PR als widerlegt benannt.
   ab `harden` dieselbe Aussage; Zaehler und Gate lesen dieselbe Funktion. Der
   Test `stage.harden_without_findings_passes` hielt die Luecke als Erwartung
   fest und ist durch `stage.harden_notes_without_findings_rejected` ersetzt.
-- **Erfolg ist Exit UND Urteil.** `jobSucceeded` in `domain/contract.mjs` ist
+- **Erfolg ist Exit UND Urteil.** `jobSucceeded` in `job-ledger.mjs` ist
   die eine Regel und wird von Forum, Ledger, Risiko und Rollenmodus benutzt.
   Ein `verdict: block` bei Exit 0 verdient keinen Erfolgs-XP, keinen
   `erledigt`-Post, keine `completed`-Zaehlung und keine Rollen-Verstaerkung.
@@ -76,7 +76,7 @@ sich nicht reproduzieren liess, ist im PR als widerlegt benannt.
   Zaehlung 58 offene Punkte (`P2` 43).
 - **Belege.** `contract-gate` 58/58, `mission` 63/63, `npm run test:docs` Exit 0,
   `kanon.anker` gruen, `docs.sizes` nachgezogen (`ledger.mjs` 261,
-  `queue-guard.mjs` 99, `turn/finish.mjs` 233).
+  `queue-guard.mjs` 99, `turn/finish.mjs` 234).
 
 ## 0.0.17h — 2026-12-12 — Der Replan liest das Urteil, das Gate gibt den Plan frei
 

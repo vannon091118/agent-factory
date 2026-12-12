@@ -109,7 +109,7 @@ export function syncProgression() {
 
       // Exit und Urteil: ein `verdict: block` bei Exit 0 verdient keinen
       // Erfolgs-XP und keine clean_delegation. Die Regel steht in
-      // `domain/contract.mjs` (`jobSucceeded`), nicht hier.
+      // `job-ledger.mjs` (`jobSucceeded`), nicht hier.
       if (jobSucceeded(job)) {
         if (job.status === 'complete_with_errors') {
           const res = run(

@@ -148,7 +148,7 @@ export function riskFromScores({ scores = [], completed = 0, failed = 0 } = {}) 
 /** Erfuellt eine Job-Zeile die Zaehlregel aus `ranking.mjs` (completed)? */
 export function countsAsCompleted(job = {}) {
   // Exit und Urteil, nicht nur Exit: ein `verdict: block` bei Exit 0 ist keine
-  // gelieferte Arbeit. Die Regel steht in `domain/contract.mjs` (`jobSucceeded`),
+  // gelieferte Arbeit. Die Regel steht in `job-ledger.mjs` (`jobSucceeded`),
   // damit Forum, Ledger, Rollenmodus und diese Zaehlung nicht vier Meinungen
   // ueber denselben Job haben.
   return jobSucceeded(job)
