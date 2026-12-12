@@ -164,11 +164,8 @@ async function failRunningJob(job, error) {
   transition(job.id, 'finish', { state: 'failed', exit, error: error.message, finished_at: finished })
   clearWait(job.id)
   if (job.jobKind !== 'skill_outjob') statusForJobError(job, error)
-  try {
-    // Skill-Outjobs sind Produktions-Metadaten, keine Agenten- oder Modellleistung.
-    if (job.jobKind !== 'skill_outjob') recordJobOutcome(job.id)
-  // GEPRUEFT: ein Fehler hier kostet eine Scoring-Probe, nicht den Job; der Fehler selbst steht schon im Trace (job.end).
-  } catch {}
+  // Skill-Outjobs sind Produktions-Metadaten, keine Agenten- oder Modellleistung.
+  await recordOutcomeQuietly(job)
   await trace('job.end', {
     jobId: job.id,
     role: job.role,
@@ -187,6 +184,23 @@ async function failRunningJob(job, error) {
     }
   }
   // Der Weckruf laeuft ueber das `job.end`-Event; kein direkter Pfad.
+}
+
+// Eine Scoring-Probe ist kein Job-Ergebnis: ein Fehler hier darf den Job nicht
+// kippen. Verschwinden darf er trotzdem nicht — er bekommt eine eigene
+// Trace-Zeile mit Job, Rolle und Meldung. `record` ist injizierbar, damit der
+// Fehlerpfad ohne kaputte Datenbank pruefbar ist; im Betrieb ist es
+// `recordJobOutcome`.
+export async function recordOutcomeQuietly(job, record = recordJobOutcome) {
+  try {
+    if (job.jobKind !== 'skill_outjob') record(job.id)
+  } catch (error) {
+    await trace('job.outcome_error', {
+      jobId: job.id,
+      role: job.role,
+      fehler: error.message,
+    }).catch((traceError) => console.error('pool: job.outcome_error nicht schreibbar', traceError.message))
+  }
 }
 
 export { JOB_EXIT }

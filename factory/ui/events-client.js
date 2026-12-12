@@ -249,8 +249,11 @@ export function createEventsClient({
       if (stopped || source !== es) return
       try {
         handleStreamEvent(JSON.parse(msg.data))
-      // GEPRUEFT: ein unlesbares Event wird verworfen; der Client holt den Rueckstand ueber `since` nach. Ob das sichtbar sein muss, entscheidet der Eigentuemer.
-      } catch {}
+      } catch (error) {
+        // Ein unlesbares Event wird verworfen; den Rueckstand holt der Client
+        // ueber `since` nach. Der Grund bleibt lesbar, der Ablauf unveraendert.
+        console.warn('events-client: unlesbares Event verworfen', String(msg?.data ?? '').slice(0, 200), error)
+      }
     }
     // Der Server schickt alle 15 s einen benannten Herzschlag. Er ist der
     // einzige Beweis, dass ein ruhiger Stream noch lebt — die Abwesenheit von

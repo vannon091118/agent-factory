@@ -142,8 +142,11 @@ export function createStore({ apiFn = api, env = globalThis } = {}) {
   const listeners = new Set()
   const notify = () => {
     for (const fn of [...listeners]) {
-      // GEPRUEFT: ein werfender Abonnent darf die uebrigen nicht mitreissen; der Fehler ist ohne Konsole nicht sichtbar.
-      try { fn(state) } catch {}
+      // Ein werfender Abonnent darf die uebrigen nicht mitreissen. Sichtbar
+      // bleibt er trotzdem: die Zeile nennt Abonnent und Meldung.
+      try { fn(state) } catch (error) {
+        console.error('store.notify: Abonnent warf', error)
+      }
     }
   }
 

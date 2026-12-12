@@ -1,0 +1,374 @@
+{
+  "kind": "e2e-live",
+  "date": "2026-12-12T03:52:10.889Z",
+  "command": "npm run test:e2e:live",
+  "secrets": {
+    "Agnes": {
+      "present": true,
+      "source": "process"
+    },
+    "Nvidia": {
+      "present": true,
+      "source": "process"
+    }
+  },
+  "keyRefs": [
+    "nvidia#key#1",
+    "agnes#key#1"
+  ],
+  "providerProbes": [
+    {
+      "model": "agnes-2.5-flash",
+      "status": 401,
+      "ms": 368,
+      "answered": "",
+      "usage": null,
+      "error": "Invalid token (request id: 20261212035210283923304XFS08IzC)"
+    },
+    {
+      "model": "agnes-3.0-flash",
+      "status": 401,
+      "ms": 300,
+      "answered": "",
+      "usage": null,
+      "error": "Invalid token (request id: 20261212035210593483705KulS2foB)"
+    }
+  ],
+  "live": {
+    "provider": "nvidia",
+    "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "probe": {
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "status": 200,
+      "ms": 237,
+      "answered": "",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 24,
+        "total_tokens": 49,
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 24
+        }
+      },
+      "error": ""
+    },
+    "sessionId": "session-mxjvp9h2-dce396",
+    "jobId": "job-mxjvp9h8-ebbdff",
+    "latencyMs": 17690,
+    "state": "complete",
+    "exit": 0,
+    "error": "",
+    "tokens": 5649,
+    "routingCalls": 1,
+    "job": {
+      "id": "job-mxjvp9h8-ebbdff",
+      "runId": "run-mxjvp9by-eca7d9",
+      "role": "thinker",
+      "task": "Ein echter Lauf: Schreibe GENAU den Satz \"E2E-Live: der echte Provider hat geantwortet.\" und liefere danach den Contract der Rolle thinker mit summary, scope, acceptance, evidence (datei:zeile), board {state: done, summary, openTasks: [], knownIssues: [], checked: [orchestrator], handoff}. Keine weiteren Werkzeuge.",
+      "context": "",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "provider": "nvidia",
+      "approvals": [],
+      "sessionId": "session-mxjvp9h2-dce396",
+      "workspace": "",
+      "parentId": null,
+      "replacesJobId": null,
+      "missionId": null,
+      "mission_id": null,
+      "revision": null,
+      "acceptance": "Die Antwort enthaelt den Satz und einen gueltigen Contract.",
+      "jobKind": "work",
+      "targetAgentKey": null,
+      "guildIdentityId": null,
+      "sourceJobId": null,
+      "skillOutjob": false,
+      "activatedSkills": [],
+      "threadId": null,
+      "state": "complete",
+      "status": "complete",
+      "exit": 0,
+      "error": null,
+      "agentId": "agent-mxjvp9hu-86fac9",
+      "key": "nvidia#key#0",
+      "usage": {
+        "prompt_tokens": 3187,
+        "completion_tokens": 2462,
+        "total_tokens": 5649,
+        "prompt_tokens_details": {
+          "cached_tokens": 2112
+        },
+        "completion_tokens_details": {
+          "reasoning_tokens": 2184
+        }
+      },
+      "contract": {
+        "role": "thinker",
+        "status": "complete",
+        "summary": "Exakter Satz 'E2E-Live: der echte Provider hat geantwortet.' wurde ausgegeben und Thinker-Contract geliefert.",
+        "scope": "Erstellung eines E2E-Live-Outputs mit exaktem Satz und validem Contract-Block inklusive scope und acceptance.",
+        "acceptance": "Der Output enthält den exakten geforderten Satz und einen vollstaendigen Contract-Block mit allen Pflichtfeldern (role, status, summary, evidence, board, scope, acceptance).",
+        "evidence": [
+          {
+            "path": "output-contract.md",
+            "line": 1,
+            "note": "Vertragsspezifikation fuer Output-Bloecke als Referenz"
+          }
+        ],
+        "board": {
+          "state": "done",
+          "summary": "Thinkersauftrag erledigt: Satz ausgegeben und Contract geliefert.",
+          "openTasks": [],
+          "knownIssues": [],
+          "checked": [
+            "orchestrator"
+          ],
+          "handoff": "Der Contract steht; Orchestrator kann weitere Verarbeitungsschritte einleiten."
+        }
+      },
+      "contractError": null,
+      "result": "E2E-Live: der echte Provider hat geantwortet.\nCONTRACT:\n```json\n{\n  \"role\": \"thinker\",\n  \"status\": \"complete\",\n  \"summary\": \"Exakter Satz 'E2E-Live: der echte Provider hat geantwortet.' wurde ausgegeben und Thinker-Contract geliefert.\",\n  \"scope\": \"Erstellung eines E2E-Live-Outputs mit exaktem Satz und validem Contract-Block inklusive scope und acceptance.\",\n  \"acceptance\": \"Der Output enthält den exakten geforderten Satz und einen vollstaendigen Contract-Block mit allen Pflichtfeldern (role, status, summary, evidence, board, scope, acceptance).\",\n  \"evidence\": [\n    {\"path\": \"output-contract.md\", \"line\": 1, \"note\": \"Vertragsspezifikation fuer Output-Bloecke als Referenz\"}\n  ],\n  \"board\": {\n    \"state\": \"done\",\n    \"summary\": \"Thinkersauftrag erledigt: Satz ausgegeben und Contract geliefert.\",\n    \"openTasks\": [],\n    \"knownIssues\": [],\n    \"checked\": [\"orchestrator\"],\n    \"handoff\": \"Der Contract steht; Orchestrator kann weitere Verarbeitungsschritte einleiten.\"\n  }\n}\n```",
+      "resultPreview": "E2E-Live: der echte Provider hat geantwortet.\nCONTRACT:\n```json\n{\n  \"role\": \"thinker\",\n  \"status\": \"complete\",\n  \"summary\": \"Exakter Satz 'E2E-Live: der echte Provider hat geantwortet.' wurde ausgegeben und Thinker-Contract geliefert.\",\n  \"scope\": \"Erstellung eines E2E-Live-Outputs mit exaktem Satz und validem Contract-Block inklusive scope und acceptance.\",\n  \"acceptance\": \"Der Output enthält den exakten geforderten Satz und einen vollstaendigen Contract-Block mit allen Pflichtfeldern (role, status, summary, evidence, board, scope, acceptance).\",\n  \"evidence\": [\n    {\"path\": \"output-contract.md\", \"line\": 1, \"note\": \"Vertragsspezifikation fuer Output-Bloecke als Referenz\"}\n  ],\n  \"board\": {\n    \"state\": \"done\",\n    \"summary\": \"Thinkersauftrag erledigt: Satz ausgegeben und Contract geliefert.\",\n    \"openTasks\": [],\n    \"knownIssues\": [],\n    \"checked\": [\"orchestrator\"],\n    \"handoff\": \"Der Contract steht; Orchestrator kann weitere Verarbeitungsschritte einleiten.\"\n  }\n}\n```",
+      "trimmed": false,
+      "contextBytes": 0,
+      "contextWindow": 1048576,
+      "createdAt": "2026-12-12T03:52:11.324Z",
+      "startedAt": "2026-12-12T03:52:11.339Z",
+      "finishedAt": "2026-12-12T03:52:28.907Z",
+      "stale": false,
+      "superseded": false,
+      "supersededBy": null,
+      "leaseUntil": null,
+      "children": [],
+      "mission": null,
+      "escalation": null
+    },
+    "trace": [
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "role": "thinker",
+        "threadId": null,
+        "parentId": null,
+        "workspace": null,
+        "id": 9,
+        "t": "2026-12-12T03:52:11.325Z",
+        "type": "job.queued"
+      },
+      {
+        "stage": "queue_wait",
+        "ms": 3,
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "sessionId": "session-mxjvp9h2-dce396",
+        "role": "thinker",
+        "id": 10,
+        "t": "2026-12-12T03:52:11.327Z",
+        "type": "stage.timing"
+      },
+      {
+        "agentId": "agent-mxjvp9hu-86fac9",
+        "role": "thinker",
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "jobKind": "work",
+        "sourceJobId": null,
+        "id": 11,
+        "t": "2026-12-12T03:52:11.377Z",
+        "type": "agent.run"
+      },
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "role": "thinker",
+        "scope": "planning",
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "score": 0.658218,
+        "keys": 1,
+        "freeSlots": 100,
+        "alternatives": [],
+        "id": 12,
+        "t": "2026-12-12T03:52:11.382Z",
+        "type": "routing.model"
+      },
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "role": "thinker",
+        "workspace": null,
+        "root": "/workspace/chats/cc7a50c585448a09280ab4e9",
+        "readOnly": false,
+        "id": 13,
+        "t": "2026-12-12T03:52:11.383Z",
+        "type": "job.workspace"
+      },
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "role": "thinker",
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "mode": "normal",
+        "workspace": null,
+        "id": 14,
+        "t": "2026-12-12T03:52:11.384Z",
+        "type": "job.start"
+      },
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "sessionId": "session-mxjvp9h2-dce396",
+        "bytes": 45,
+        "budget": 16000,
+        "notes": 0,
+        "dropped": 0,
+        "id": 15,
+        "t": "2026-12-12T03:52:11.387Z",
+        "type": "session.context"
+      },
+      {
+        "sessionId": "session-mxjvp9h2-dce396",
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "notes": 0,
+        "dropped": 0,
+        "droppedHigh": 0,
+        "droppedIds": [],
+        "bytes": 45,
+        "budget": 16000,
+        "missing": false,
+        "id": 16,
+        "t": "2026-12-12T03:52:11.388Z",
+        "type": "session.digest"
+      },
+      {
+        "stage": "prompt_build",
+        "ms": 0.07,
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "sessionId": "session-mxjvp9h2-dce396",
+        "role": "thinker",
+        "bytes": 2230,
+        "limit": 3114513,
+        "id": 17,
+        "t": "2026-12-12T03:52:11.390Z",
+        "type": "stage.timing"
+      },
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "sessionId": "session-mxjvp9h2-dce396",
+        "bytes": 2230,
+        "systemBytes": 6639,
+        "totalBytes": 8869,
+        "limit": 3121152,
+        "trimmed": false,
+        "overflow": false,
+        "sessionBytes": 45,
+        "resumeBytes": 0,
+        "inboxBytes": 0,
+        "id": 18,
+        "t": "2026-12-12T03:52:11.396Z",
+        "type": "context.prompt"
+      },
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "role": "thinker",
+        "phase": "work",
+        "contractVersion": null,
+        "tools": [
+          "list_dir",
+          "read_file",
+          "read_job_result",
+          "read_session_note",
+          "search_code"
+        ],
+        "id": 19,
+        "t": "2026-12-12T03:52:11.399Z",
+        "type": "capability.resolved"
+      },
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "role": "thinker",
+        "key": "nvidia#key#0",
+        "modell": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "provider": "nvidia",
+        "schritt": 1,
+        "id": 20,
+        "t": "2026-12-12T03:52:11.404Z",
+        "type": "routing.pick"
+      },
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "role": "thinker",
+        "key": "nvidia#key#0",
+        "provider": "nvidia",
+        "modell": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "status": 200,
+        "ms": 17498,
+        "tokens": 5649,
+        "id": 21,
+        "t": "2026-12-12T03:52:28.902Z",
+        "type": "routing.done"
+      },
+      {
+        "stage": "provider_call",
+        "ms": 17505.61,
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "sessionId": "session-mxjvp9h2-dce396",
+        "role": "thinker",
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "id": 22,
+        "t": "2026-12-12T03:52:28.904Z",
+        "type": "stage.timing"
+      },
+      {
+        "stage": "contract_resolve",
+        "ms": 0.08,
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "sessionId": "session-mxjvp9h2-dce396",
+        "role": "thinker",
+        "felder": 0,
+        "contractVersion": null,
+        "source": "factory/contracts/output.json",
+        "schemaVersion": 1,
+        "fallback": true,
+        "resolveError": null,
+        "id": 23,
+        "t": "2026-12-12T03:52:28.905Z",
+        "type": "stage.timing"
+      },
+      {
+        "stage": "validation",
+        "ms": 0.69,
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "sessionId": "session-mxjvp9h2-dce396",
+        "role": "thinker",
+        "ok": true,
+        "problem": null,
+        "id": 24,
+        "t": "2026-12-12T03:52:28.906Z",
+        "type": "stage.timing"
+      },
+      {
+        "id": 25,
+        "key": "nvidia::nvidia/nemotron-3.5-lightning-30b-a3b",
+        "provider": "nvidia",
+        "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+        "role": "thinker",
+        "name": "Zephen",
+        "status": "Zephen hier. Exakter Satz 'E2E-Live: der echte Provider hat geantwortet.' wurde ausgegeben und Thinker-Contract geliefert. — kaum zu glauben. Übernimmst du Der Contract steht; Orchestrator kann weitere Verarbeitungsschritte einleiten.?",
+        "stage": "Zephen hebt eine Augenbraue: Exakter Satz 'E2E-Live: der echte Provider hat geantwortet.' wurde ausgegeben und Thinker-Contract geliefert.",
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "t": "2026-12-12T03:52:28.938Z",
+        "type": "guild.turn"
+      },
+      {
+        "jobId": "job-mxjvp9h8-ebbdff",
+        "role": "thinker",
+        "status": "complete",
+        "exit": 0,
+        "contractOk": true,
+        "id": 26,
+        "t": "2026-12-12T03:52:28.983Z",
+        "type": "job.end"
+      }
+    ]
+  },
+  "exit": 0,
+  "daemonLog": "factory daemon [development]: http://127.0.0.1:36741  db=factory/test/.e2e-live/live/factory.db  (Entwicklung)\n"
+}

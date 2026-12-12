@@ -115,6 +115,17 @@ const names = {
   Nvidia: resolveEnv('Nvidia'),
 }
 const present = Object.fromEntries(Object.entries(names).map(([name, entry]) => [name, entry.set]))
+
+// Ohne echten Schluessel laeuft kein echter Job. Das ist kein Skip (der sagt
+// "Umgebung fehlt, Testaussage bleibt offen") und kein PASS: die Zeile steht
+// als `NOT_RUN` mit Grund im Lauf, und `verify.mjs` zaehlt daraus
+// `not_run` + `run=incomplete`. Kein Stub, kein Attrappen-Provider.
+if (secrets.length === 0) {
+  const source = names.Nvidia.source || names.Agnes.source || 'keine'
+  console.log(`NOT_RUN  e2eLive — kein Provider-Key (Nvidia/Agnes nirgends gesetzt, Quelle ${source}); test:e2e:live braucht einen echten Schluessel`)
+  process.exit(0)
+}
+
 ok('e2e_live.secret_names', present.Agnes || present.Nvidia,
   `vorhanden: ${Object.entries(present).filter(([, set]) => set).map(([name]) => name).join(', ') || 'keiner'} · Quelle ${names.Nvidia.source || names.Agnes.source || 'keine'}`)
 

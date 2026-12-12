@@ -28,6 +28,39 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.15 — 2026-12-12 — Browserstand im Baum, Live-Lauf in der Registry, Catches mit Zeile
+
+**Zweig `chore/betrieb-belege`**, abgezweigt von `main` @ `27ae916` (#134,
+`0.0.14`). Keine neue Abhaengigkeit, kein Kit.
+
+- **Der benutzte Browser ist jetzt gemessen, nicht behauptet.**
+  `factory/test/browser-pin.json` nennt Playwright 1.64.1, Chromium-Revision
+  1248 und 156.0.8078.4; geschrieben aus der Installation von
+  `npm run browser:pin` (`factory/tools/browser-pin.mjs`), inklusive
+  Startprobe. Die Gate-Suite `browserPin` (`factory/test/browser-pin.mjs`)
+  vergleicht Datei, installierte Playwright-Version, `browsers.json` und den
+  gestarteten Browser. Eine Abweichung nennt beide Zahlen und ist ein FAIL;
+  ein fehlendes Binary ebenso, kein Skip.
+- **Der Live-E2E zaehlt in der Registry.** `e2eLive` steht in
+  `factory/test/suites.mjs` (10 Pruefungen, Tiefenlauf). Ohne echten Schluessel
+  meldet die Suite `NOT_RUN` mit Grund; `factory/test/verify.mjs` zaehlt daraus
+  `not_run` und der Lauf ist `incomplete` — nicht gruen, nicht skip, kein
+  Attrappen-Provider. `factory/test/runner-gate.mjs` nennt den Grund in der
+  GATE-Zeile. Beleg-Lauf 12.12.2026: NVIDIA
+  `nemotron-3.5-lightning-30b-a3b`, 27.594 ms, 7.737 Tokens, Job
+  `job-mxjvd6ah-88bcbc` (`docs/evidence/e2e-live/2026-12-12-live.json`); Agnes
+  antwortet weiter mit HTTP 401 `Invalid token` — Befund, nicht gefiltert.
+- **Drei stumme Catches loggen.** `factory/ui/store.js:145` nennt den
+  werfenden Abonnenten, `factory/ui/events-client.js:250` den unlesbaren Frame,
+  `factory/lib/orchestrator/pool.mjs` schreibt `job.outcome_error` als
+  Trace-Zeile. Keine Stelle wirft neu, keine aendert den Ablauf; der neue
+  Gate-Teil `catchLogs` loest je Stelle den Fehlerpfad aus.
+- **Screenshot ohne neue Aufnahme.** Die Oberflaeche ist unveraendert;
+  `docs/screenshots/v0.0.15/01-leitstand.png` ist byte-gleich aus `v0.0.14`
+  uebernommen, das README nennt den neuen Ordner.
+- **Gate.** `npm test` 964/964 (skip=0, `run=complete`), `npm run test:deep`
+  2542/2542 (0 FAIL, `not_run` 0), `test:docs` Exit 0. Registry 47/88/2615.
+
 ## 0.0.14 — 2026-12-12 — Die Stufe wartet auf ein Ergebnis
 
 **Zweig `fix/dispatch-stage-waits`**, abgezweigt von `main` @ `9bfcdf6` (#133,
@@ -237,29 +270,6 @@ haelt LF und stimmt nach dem Fix wieder: 40 Rollen byte-gleich.
 Prompts) und `prompt.normalize_eol` (CRLF und CR werden zu LF). Mit dem rohen
 Lesevorgang meldet der Lauf 2 Fehler, mit dem Fix 13/13 PASS.
 `EXPECTED.promptPlan` folgt 12 -> 14; `REGISTRY_MIN` ist nicht angefasst.
-## 0.0.13v — 2026-12-11 — Der Daemon lauscht vor dem Warmlauf, Schreiben im Auftrag
-
-**Merge von main (40090ae, #126/#127): eigene Aenderungen liegen in Modulen**
-
-- **Der Daemon oeffnete den Port erst nach `init()`.** Kalt gemessen 13-22 s:
-  DB da, Log leer, kein Listener. Die Bindungspruefung (exponiert ohne Token)
-  steht jetzt vor `init()`, der Server lauscht sofort und antwortet bis `ready`
-  mit 503 `{state:"booting"}`. Beleg: Port offen nach 2,4 s, Health 200 nach
-  6,3 s auf `FACTORY_HOST=0.0.0.0`; `runtime-mode` 28/28.
-- **Ein Schreibziel ohne Verzeichnis war keines.** `notiz.md` ergab keine
-  Schreibflaeche; `inferWriteTargets` liest die Datei hinter dem Schreibverb
-  (`preflight-rules.mjs`). Dazu: das Missionsrecht fuer den gedeckten Pfad gilt
-  als `edit`-Freigabe, absolute Pfade werden auf den Workspace bezogen, und ein
-  Job, dessen `write_file` blockiert wurde, darf nicht `complete` melden
-  (`orchestrator/turn/exchange.mjs`, `orchestrator/prompt.mjs`).
-- **Orchestrator bleibt Fassade (#126).** `factory/lib/orchestrator.mjs` ist die
-  40-Zeilen-Fassade aus main; die Contract-Pruefung sitzt in
-  `factory/lib/orchestrator/turn/exchange.mjs`, `blockedWritesOf` in
-  `factory/lib/orchestrator/prompt.mjs`.
-- **Registry:** `rightsGuard` 23 PASS-Zeilen, `preflight` 45, `promptPlan` 12,
-  `battlePath` 17 (Deckel 120 s, allein gemessen 48,7 s). `REGISTRY_MIN` steht
-  im Merge auf dem Stand von main und wird danach einmal gemessen.
-
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
 - **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,

@@ -1,6 +1,6 @@
 # Architektur — Ist-Zustand
 
-Stand: `main` @ `9bfcdf6` (`0.0.14`), geprüft am 12.12.2026. Dieses Dokument
+Stand: `main` @ `27ae916` (`0.0.15`), geprüft am 12.12.2026. Dieses Dokument
 beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
 trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
@@ -65,7 +65,7 @@ war leer.
 | `factory/server.mjs` | vorher: 1054 | Bootstrap, 152 | `server/{shared,static}.mjs` + `server/routes/{system,agents,flow,github}.mjs` — Auth-Gate und Dispatch bleiben im Einstieg, die Routen sind nach Gruppe getrennt |
 | `factory/ui/store.js` | vorher: 1265 | Barrel mit flachen Nachbarn, 1135 | `ui/store-mode.js` (Modus- und Event-Auflösung), `ui/store-selectors-map.js` (die reinen Selektoren-Projektionen) |
 
-Stand 11.12.2026 hat `factory/ui/store.js` 1759 Zeilen. Die 1135 in der Tabelle
+Stand 12.12.2026 hat `factory/ui/store.js` 1762 Zeilen. Die 1135 in der Tabelle
 sind der Stand direkt nach dem Schnitt, kein heutiger Messwert; das Wachstum
 kommt aus Session-Chat, Intake-Vorschau, Scope-Filter und der lokalen
 Werkbericht-Ablage.
@@ -450,7 +450,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/init.mjs` | 158 | Start: Integritaet, Katalog, Rollen, Crash-Sweep, Wiederaufnahme |
 | `factory/lib/orchestrator/tick.mjs` | 71 | Heartbeat: Keepalive, Missions-/Release-Advance, Reconciler |
 | `factory/lib/orchestrator/lifecycle.mjs` | 28 | `status()`-Wrapper und `shutdown()` |
-| `factory/lib/orchestrator/pool.mjs` | 192 | Worker-Pool: Kapazitaet, Claim, Recovery nach Fehler |
+| `factory/lib/orchestrator/pool.mjs` | 206 | Worker-Pool: Kapazitaet, Claim, Recovery nach Fehler |
 | `factory/lib/orchestrator/queue-guard.mjs` | 100 | Start-Gate: `jobRunnableProblem`, Block, Eskalation, Whitelist |
 | `factory/lib/orchestrator/scheduler.mjs` | 108 | Kandidaten, Abhaengigkeiten, Workspace-Lock, Kapazitaetsformel |
 | `factory/lib/orchestrator/recovery.mjs` | 181 | Lease und Reconciler (vier Sweep-Regeln) |
