@@ -602,10 +602,15 @@ try {
     sessionId: session.id,
   })
   const failedDone = await waitJob(failed.id)
-  ok('loop.failed_child_rejected', failedDone.state === 'complete_with_errors' && failedDone.status === 'invalid_contract' && failedDone.exit === 95 && /nicht erfolgreich/.test(failedDone.contractError || ''), `${failedDone.state}/${failedDone.status}/${failedDone.exit} ${failedDone.contractError || ''}`)
+  // Ein gescheitertes Kind ist kein ungueltiger Vertrag: `blocked`/96 mit dem
+  // Kind als Grund, keine `invalid_contract`/95. Die Zuordnung steht in
+  // `outcomeFor`; der Vertrag des Managers war in Ordnung.
+  ok('loop.failed_child_blocked', failedDone.state === 'blocked' && failedDone.status === 'blocked' && failedDone.exit === 96 && !failedDone.contractError && /nicht erfolgreich/.test(failedDone.error || ''), `${failedDone.state}/${failedDone.status}/${failedDone.exit} ${failedDone.error || failedDone.contractError || ''}`)
   const failedAgents = await json(`${BASE}/api/agents`)
   const failedAgent = (failedAgents.agents || []).find((agent) => agent.id === failedDone.agentId)
-  ok('loop.failed_child_agent_blocked', failedAgent?.status?.state === 'blocked', JSON.stringify({ state: failedAgent?.status?.state || null, summary: failedAgent?.status?.summary || null }))
+  // Der Grund muss auch am Agenten stehen. Vorher kam der Modelltext durch und
+  // der Agent stand auf `done`, obwohl der Job `blocked` war.
+  ok('loop.failed_child_agent_blocked', failedAgent?.status?.state === 'blocked' && /nicht erfolgreich/.test(failedAgent?.status?.summary || ''), JSON.stringify({ state: failedAgent?.status?.state || null, summary: failedAgent?.status?.summary || null }))
 
   // Ohne explizite Reparaturbindung darf ein erfolgreicher gleicher Rollen-Job
   // einen unabhaengigen Fehlversuch nicht verdecken.
@@ -615,7 +620,9 @@ try {
     sessionId: session.id,
   })
   const maskedDone = await waitJob(masked.id)
-  ok('loop.no_silent_supersede', maskedDone.state === 'complete_with_errors' && maskedDone.status === 'invalid_contract' && maskedDone.exit === 95, `${maskedDone.state}/${maskedDone.status}/${maskedDone.exit} ${maskedDone.contractError || ''}`)
+  // Derselbe Ausgang wie oben: der unabhaengige Fehlversuch bleibt blockierend,
+  // er heisst nur `blocked` mit Kind als Grund, nicht `invalid_contract`.
+  ok('loop.no_silent_supersede_blocked', maskedDone.state === 'blocked' && maskedDone.status === 'blocked' && maskedDone.exit === 96 && /nicht erfolgreich/.test(maskedDone.error || ''), `${maskedDone.state}/${maskedDone.status}/${maskedDone.exit} ${maskedDone.error || maskedDone.contractError || ''}`)
 
   // Ein spaeterer erfolgreicher Job derselben Rolle ist die Reparatur des
   // Fehlversuchs. Der Manager muss danach wieder complete erreichen koennen.

@@ -178,10 +178,15 @@ export const EXPECTED = {
   llmAuth: 18,
   // 39 + 5: Schlagwortsuche trifft ein Wort, keine Buchstabenfolge (vier
   // deutsche Saetze ohne backend/release, zwei echte Treffer, Wortanfang bei
-  // Stammform, Wortgrenze und Grossschreibung des Kuerzels). 49 statt 44: die
+  // Stammform, Wortgrenze und Grossschreibung des Kuerzels). 50 statt 44: die
   // Prompt-Bremse prueft Staemme, nicht ausgeschriebene Formen (fuenf Faelle,
   // eine Matrix ueber zehn Saetze).
-  skills: 49,
+  // 50, nicht 49: die 49 ausgeschriebenen Pruefungen plus die Fusszeile
+  // `PASS  skills (...)` — die zaehlt `verify.mjs` als `^PASS `-Zeile mit,
+  // wie bei jeder Suite mit dieser Fusszeile (`contextGamma` 29+1,
+  // `skillQuality` 21+1). Die alte 49 war die Zahl der Pruefungen, nicht die
+  // gezaehlte Zahl der Zeilen.
+  skills: 50,
   // Abgestufte Qualitaet: Konstanten, Monotonie ueber 16 Reihen, Evidence-Art,
   // Nachweis zum Auftrag, echte Telemetrie-Zeile, kein Rewrite von Bestand.
   skillQuality: 22,
@@ -464,7 +469,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 49 -> 51, nativeSum 2643 -> 2676 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 51 -> 52, nativeSum 2676 -> 2697 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2697 -> 2699 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 52, deep: 88, nativeSum: 2699 }
+// 12.12.2026, registry:record: gate 52 -> 53, deep 88 -> 87, nativeSum 2699 -> 2708 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 53, deep: 87, nativeSum: 2708 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 
@@ -796,7 +802,11 @@ export const NATIVE_SUITES = [
   // 3u. Delegationskette: Limit, Restart-Blocker, Idle-Wake.
   // 600 s statt 300 s: im Pool mit zwei Jobs lief der Teil in der Tiefenabnahme
   // ins Zeitlimit (37/39, kein FAIL) — die Suite war nicht rot, sie war nicht fertig.
-  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 36958, lock: 'port-7814' },
+  // Seit 12.12.2026 im Pflicht-Gate: der Kern des Systems ist die Delegation,
+  // und ein Kern, den nur die Tiefenabnahme faehrt, hat keinen Pflichtnachweis.
+  // Die ~37 s gemessene Wandzeit liegen unter `GATE_SUITE_LIMIT_MS` (60 s); das
+  // Gesamtbudget waechst mit `totalBudget` aus den `estMs` der Gate-Teile.
+  { key: 'delegation', script: 'delegation-loop.mjs', expected: EXPECTED.delegation, timeoutMs: 600000, estMs: 36958, lock: 'port-7814', gate: true },
   // 4. Control Plane: Vertrag, Outbox, Uebergaenge und Eingang.
   { key: 'jobContract', script: 'job-contract.mjs', expected: EXPECTED.jobContract, timeoutMs: 120000, estMs: 1600 },
   { key: 'outbox', script: 'outbox.mjs', expected: EXPECTED.outbox, timeoutMs: 120000, estMs: 1700 },
