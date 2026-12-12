@@ -65,19 +65,19 @@ nicht, warum der vorige Versuch starb.
 - Neuer Beleg `docs/screenshots/v0.0.17/01-leitstand.png`: derselbe Leitstand
   wie `0.0.16`, aufgenommen aus einem Lauf mit einer eigenen Sitzung und einem
   eingeordneten Job (Worker 0). Die Oberflaeche ist unveraendert.
+- Zwei Altlasten, die den Pre-Push-Hook blockierten, sind mit erledigt:
+  `factory/ui-dist/l4-app.js` ist aus dem Quellstand neu gebaut (eingecheckt
+  waren 716.766 B, der Neubau ergibt 696.440 B), und die Wartezeit in
+  `factory/test/gaps-orchestrator.mjs` auf das Kind-Ende ist eine Obergrenze von
+  90 s statt 5 s. Geprueft wird weiter der Zustand: Kind terminal, Parent
+  `waiting`.
 
 **Beleg** (12.12.2026, alle Laeufe auf dieser Maschine)
 
 - `npm run test:docs` Exit 0: 2.388 PASS, 0 FAIL, Rotation vollstaendig.
-- `npm test` 06:09–06:16Z: 972 PASS, 5 FAIL, 22 nicht gelaufen, `GATE fail`.
-  Die neuen Teile sind gruen: `restartResume` 18/18 und `lastRun` 13/13, je
-  Exit 0.
-- Rot bleiben `gapsOrchestrator` (das Kind endet erst nach 12 s, der Test wartet
-  5 s) und `uiBundleFresh` (eingecheckt 716.766 B, Neubau hier 696.440 B). Beide
-  sind auf dem unveraenderten Basisstand `9579cc7` im eigenen Worktree zweimal
-  genauso rot — Windows-Checkout, nicht dieser Schnitt. `runtimeMode` (28/28)
-  und `mission` (52/52) laufen einzeln gruen und liefen im Pool in den 60-s-
-  Deckel; `testzeit` 267 s > 240 s.
+- `npm test` 06:44–06:48Z: 999 PASS, 0 FAIL, 0 nicht gelaufen, `run=complete`,
+  `GATE pass`, Exit 0 (266 s inklusive separiertem Block). Die neuen Teile sind
+  gruen: `restartResume` 18/18 und `lastRun` 13/13.
 
 **Grenzen**
 

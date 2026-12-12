@@ -167,10 +167,13 @@ try {
   // Manager den naechsten 95. Deterministisch: auf das Kind-Ende warten, dann
   // laenger als der alte Weckpfad (~8 ms) pausieren — der Heartbeat ist hier
   // auf 10 Minuten gesetzt und greift nicht dazwischen.
+  // Die Frist ist eine Obergrenze, keine Behauptung ueber die Maschine: auf
+  // einem langsamen Datentraeger braucht der Contract-Pfad des Kindes ueber
+  // 5 s. Gewartet wird auf den Zustand, nicht auf die Uhr.
   const childB = childrenB[0]?.id || null
   let childEnd = null
   if (childB) {
-    const deadline = Date.now() + 5000
+    const deadline = Date.now() + 90000
     while (Date.now() < deadline) {
       const row = get('SELECT state FROM jobs WHERE id = ?', childB)
       if (row && !['queued', 'running', 'waiting'].includes(String(row.state))) { childEnd = row; break }
