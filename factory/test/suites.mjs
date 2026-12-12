@@ -88,7 +88,8 @@ export const EXPECTED = {
   mission: 52,
   // Rechte-Preflight vor Stufe 1: Ableitung je Werkzeug und Pfadbereich,
   // eine Rueckfrage je fehlendem Recht, Bestand ohne Preflight unveraendert.
-  preflight: 45,
+  // 47 statt 45: Greenfield-Schreibrecht je Workspace-Flag (offen/gesperrt).
+  preflight: 47,
   // Rechte als Grenze: der Guard `rechte-preflight` je Werkzeugklasse —
   // erlaubt, gesperrt, widerrufen, ohne Rechteblock. Die Freigabe kommt aus dem
   // Missionsrecht (pfadgedeckt), nicht mehr nur aus `release_job`. 21 Pruefungen
@@ -462,7 +463,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 48 -> 49, nativeSum 2628 -> 2643 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 49 -> 51, nativeSum 2643 -> 2676 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 51 -> 52, nativeSum 2676 -> 2697 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 52, deep: 88, nativeSum: 2697 }
+// 12.12.2026, registry:record: nativeSum 2697 -> 2699 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 52, deep: 88, nativeSum: 2699 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 
