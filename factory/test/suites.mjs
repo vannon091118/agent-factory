@@ -23,6 +23,9 @@ export const EXPECTED = {
   // zwei reine Ableitungen; kein Container, weil ohne Docker kein Beleg existiert.
   runtimeMode: 28,
   domain: 14,
+  // Ereignis -> Satz: Typen aus den Produzenten (199), Sprachform je Typ,
+  // acht echte Zeilen aus dem Demo-Lauf, Namensparitaet zur Besetzung.
+  ereignisSprache: 15,
   release: 20,
   // 12 statt 9: Zielbeweis (`target`), geschlossener Browser (`browser_clean`)
   // und beendeter Testdaemon (`daemon_clean`) sind eigene Pruefungen. Die alte
@@ -441,7 +444,8 @@ export const EXPECTED = {
 // 12.12.2026, registry:record: gate 45 -> 47, deep 87 -> 88, nativeSum 2597 -> 2615 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: gate 47 -> 48, nativeSum 2615 -> 2619 (gemessen, nicht geschaetzt).
 // 12.12.2026, registry:record: nativeSum 2619 -> 2628 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 48, deep: 88, nativeSum: 2628 }
+// 12.12.2026, registry:record: gate 48 -> 49, nativeSum 2628 -> 2643 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 49, deep: 88, nativeSum: 2643 }
 // 12.12.2026, registry:record: Sollwert nach dem Rebase auf 844d7e2 neu gemessen (siehe unten).
 
 
@@ -666,6 +670,8 @@ export const NATIVE_SUITES = [
   { key: 'patchesApi', script: 'patch-api.mjs', expected: EXPECTED.patchesApi, timeoutMs: 120000, estMs: 3540, lock: 'tmp-root' },
   // 2. Die reine Domaenenschicht vor allen Prozess-/Docker-Faellen.
   { key: 'domain', script: 'domain.mjs', expected: EXPECTED.domain, timeoutMs: 60000, estMs: 35, gate: true },
+  // 2b. Ereignis -> Satz: jeder Typ aus dem Baum, Sprachform, echte Zeilen.
+  { key: 'ereignisSprache', script: 'ereignis-sprache.mjs', expected: EXPECTED.ereignisSprache, timeoutMs: 60000, estMs: 40, gate: true },
   // 2. Release-Gate mit temporaerem Repo/Bare-Remote.
   // Braucht kein `gh`: die Branch-Bindung wird vor dem Werkzeug geprueft, die
   // PR-Pfade scheitern ohne `gh` mit `release_blocked` und genau das erwartet
