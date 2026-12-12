@@ -35,7 +35,7 @@ import { blockMission } from './mission/markers.mjs'
 import { withMissionLock } from './mission/lock.mjs'
 import { recordRevision } from './mission/plan.mjs'
 import { buildPreflight } from './mission/preflight.mjs'
-import { applyPreflight, listRights, refreshRightsPrompt } from './mission/rights.mjs'
+import { applyPreflight, listRights, refreshRightsPrompt, workspaceWritableFor } from './mission/rights.mjs'
 import { impactFor } from './inbox.mjs'
 import { classifyMissionShape } from './intake/classify.mjs'
 
@@ -100,7 +100,7 @@ async function updateMissionScopeInner(id, input = {}) {
       role: 'orchestrator',
       approvals: [],
       catalog: null,
-      prior: listRights({ missionId: id }),
+      prior: listRights({ missionId: id }), workspaceWritable: workspaceWritableFor(mission.sessionId),
     }),
   })
   refreshRightsPrompt(id)
@@ -242,7 +242,7 @@ export async function startMission({
       role: 'orchestrator',
       approvals: [],
       catalog,
-      prior: [],
+      prior: [], workspaceWritable: workspaceWritableFor(session.id),
     }),
   })
   if (battle) {
@@ -598,7 +598,7 @@ async function resumeMissionInner(id, input = {}) {
       role: 'orchestrator',
       approvals: [],
       catalog: null,
-      prior: listRights({ missionId: row.id }),
+      prior: listRights({ missionId: row.id }), workspaceWritable: workspaceWritableFor(row.session_id),
     }),
   })
   refreshRightsPrompt(row.id)

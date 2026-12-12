@@ -17,7 +17,7 @@ import {
   corsFor, errorPayload, isInternalPayload, isProduction, MODE, bindHint,
 } from './shared/runtime-mode.mjs'
 import {
-  PORT, HOST, TOKEN, EXPOSED_BIND, ALLOW_INSECURE_BIND,
+  PORT, PORT_SOURCE, HOST, TOKEN, EXPOSED_BIND, ALLOW_INSECURE_BIND,
   pidFile, dbLabel, requireToken, requireSameOrigin, requireTrustedHost,
 } from './server/shared.mjs'
 import { serveStatic } from './server/static.mjs'
@@ -200,7 +200,7 @@ server.keepAliveTimeout = 65000
 server.headersTimeout = 66000
 server.listen(PORT, HOST, async () => {
   await writeFile(pidFile(), `${JSON.stringify({ pid: process.pid, port: PORT, host: HOST, mode: MODE, seit: new Date().toISOString() })}\n`, 'utf8')
-  await trace('http.listen', { host: HOST, port: PORT, mode: MODE, db: dbLabel() })
+  await trace('http.listen', { host: HOST, port: PORT, portSource: PORT_SOURCE, mode: MODE, db: dbLabel() })
   console.log(`factory daemon [${MODE}]: http://${HOST}:${PORT}  db=${dbLabel()}${isProduction ? '' : '  (Entwicklung)'}`)
 })
 
