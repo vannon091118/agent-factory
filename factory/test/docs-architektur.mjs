@@ -341,7 +341,7 @@ const ANKER = [
   ['factory/lib/orchestrator/turn/run.mjs', 39, 'function beginTurn(job, jobKind, startedMs)'],
   ['factory/lib/orchestrator/turn/setup.mjs', 21, 'export async function prepareTurn(turn)'],
   ['factory/lib/orchestrator/turn/route.mjs', 12, 'export async function selectTurnRoute(turn)'],
-  ['factory/lib/orchestrator/turn/exchange.mjs', 19, 'export async function exchangeTurn(turn)'],
+  ['factory/lib/orchestrator/turn/exchange.mjs', 20, 'export async function exchangeTurn(turn)'],
   ['factory/lib/orchestrator/turn/finish.mjs', 24, 'export async function finishTurn(turn)'],
   ['factory/lib/orchestrator/turn/settle.mjs', 71, 'export async function queueFollowUpOutjob(turn, outcome)'],
   ['factory/lib/orchestrator/turn/meeting.mjs', 11, 'export async function runTeamMeetingJob(job, deps = {})'],

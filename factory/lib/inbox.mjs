@@ -78,7 +78,7 @@ export function classifyForJob({ jobId, body, kind = '', source = 'user' } = {})
 export function impactFor({ missionId, revision, kind = 'scope', at = nowIso() } = {}) {
   const rework = Number(revision) || 1
   const rows = all(
-    `SELECT id, revision, state FROM jobs
+    `SELECT id, revision, state FROM jobs_active
       WHERE mission_id = ? AND COALESCE(revision, 0) < ?
       ORDER BY created_at ASC`,
     missionId,

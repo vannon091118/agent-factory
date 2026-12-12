@@ -116,7 +116,7 @@ async function cancelSubtree(rootId, reason, at) {
     seen.add(currentId)
     const current = get('SELECT id, role, state FROM jobs WHERE id = ?', currentId)
     if (!current) continue
-    for (const child of all(`SELECT id FROM jobs WHERE parent_id = ? AND state IN ('queued','running','waiting')`, currentId)) {
+    for (const child of all(`SELECT id FROM jobs_active WHERE parent_id = ? AND state IN ('queued','running','waiting')`, currentId)) {
       queue.push(child.id)
     }
     if (isTerminalState(current.state)) continue

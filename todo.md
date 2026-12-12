@@ -1,7 +1,7 @@
 # FACTORY — offene Arbeit
 
-Stand: **11.12.2026**, Basis `main` @ `c9d8756` (#132, gemergt), kein
-Arbeitszweig, Doku-Schnitt `0.0.13y`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
+Stand: **12.12.2026**, Basis `main` @ `9bfcdf6` (#133, gemergt), Arbeitszweig
+`fix/dispatch-stage-waits`, Version `0.0.14`. Erledigtes steht im [`CHANGELOG.md`](CHANGELOG.md), die ausführliche
 Vorgeschichte im [`MILESTONES.md`](MILESTONES.md). Welches Dokument welche
 Wahrheit besitzt, sagt der [`docs/DOKU.md`](docs/DOKU.md). Zielbild und Etappen
 stehen in der [`docs/ROADMAP.md`](docs/ROADMAP.md).
@@ -22,15 +22,6 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   Abnahme: je Modul ein Fall, der den Mutanten in der eigenen Suite rot macht —
   dann steht `killed` statt `killed_by_other`. Beleg:
   `docs/audits/testkette/gaps-mutation.json`.
-- [ ] **`npm test` ist auf dem gemergten Kopf gemessen, `test:deep` ist rot.**
-  Am 11.12.2026 auf `c9d8756`: Gate 929 von 929 PASS, 0 FAIL, `skip=0`,
-  `run=complete`, Exit 0. Der Tiefenlauf meldet 2467 PASS, 1 FAIL, 26
-  `not_run`, `run=incomplete`: `dispatch.stage_waits` in `gapsOrchestrator`
-  erwartet `waiting` und sieht `complete_with_errors` (Exit 95); reproduzierbar
-  in zwei Einzelläufen auf `main`. Drei weitere Teile scheitern am fehlenden
-  Chromium-Binary. Abnahme: `gapsOrchestrator` 14/14 und ein Tiefenlauf mit
-  0 FAIL. Das ist rot, nicht `UNVERIFIED`.
-
 ## P0 — Gate und Integration
 
 - [ ] **Echte Provider-Kalibrierung fehlt weiter.** Das Werkzeug ist da
@@ -82,6 +73,19 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   aufgeräumt wird, ist `UNVERIFIED`, nicht widerlegt. Abnahme: Zählung der
   Waisen im Windows-Lauf.
 
+## Eigentümer-Entscheid — Löschkette der Sessions (erledigt 12.12.2026)
+
+Der Eigentümer hat Weg (a) entschieden; Weg (b) ist vom Tisch. `deleteSession`
+archiviert die Job-Zeilen (`jobs.archived_at`, `factory/lib/session-repo.mjs`)
+und laesst `progression_ledger.ref_id`, `agent_work_telemetry.job_id` und
+`skill_impulses.job_id` stehen. Die aktive Lesemenge ist die Sicht
+`jobs_active` (`factory/lib/db/migrate.mjs`), 36 Lesestellen in 20 Dateien
+laufen darauf; Punktabfragen nach id bleiben auf `jobs`. Beleg:
+`factory/test/ledger-orphans.mjs` (13/13: Job archiviert, `ref_id` steht, 0
+Waisen, aktive Sicht blind, Altjob ohne Marke sichtbar) und
+`factory/test/session-lifecycle.mjs` (Delete archiviert, Sweep raeumt die
+Session-Zeile hart).
+
 ## P1 — Produkt offen
 
 - [ ] **Drei Chromium-Teile im Tiefenlauf rot.** Am 11.12.2026 meldet
@@ -96,11 +100,6 @@ Liste entfernt und im Changelog-Eintrag `0.0.13b` mit Beleg genannt.
   kennt Scope-Gewichte, keine Pool-Gewichte). Abnahme: Schema, Router-Auswahl,
   API und ein deterministischer Test mit zwei Pools und unterschiedlichen
   Gewichten.
-- [ ] **RPM-Fenster bei legitimen Wellen über 100 Aufrufe/Minute.** Pro
-  `chat()` gibt es genau einen Warteversuch (`factory/lib/llm.mjs:111`,
-  `keyWaitUsed`); danach endet der Lauf mit `keys_busy`/Exit 3. Abnahme:
-  Gesamtbudget statt eines Versuchs; Test mit 6 Jobs, cap 2, Fenster 2 s → alle
-  `complete`.
 - [ ] **Embeddings und Vektorsuche fehlen.** Keine Embedding-Pipeline, keine
   Vektorsuche, kein Rerank. Nicht als erledigt markieren, solange nur Keyword-
   und Score-Routing existiert.
@@ -155,11 +154,14 @@ Test und Audit sind nachgezogen; der Code steht in
 
 ## UI, Bühne und Optik (offen)
 
-- [ ] **Docker-E2E klickt den gelöschten Vanilla-Leitstand.**
-  `factory/test/docker-user-e2e.mjs` (22 Treffer) und
+- [ ] **Docker-E2E ist nie grün belegt — nicht am gelöschten Leitstand
+  gescheitert.** `factory/test/docker-user-e2e.mjs` (22 Treffer) und
   `docker-empty-workspace-e2e.mjs` (1 Treffer) warten auf `#jobform`, `#drawer`,
-  `#filters`, `#chats`. Die Fälle brechen an der Wartestelle ab. Abnahme:
-  Selektoren der L4-Shell, grüner Lauf mit Docker und Provider.
+  `#drawer-body`, `#filters`, `#chats`. Diese IDs existieren in der React-Shell
+  (`factory/web/DockComposer.jsx:237`, `DrawerHost.jsx:826`); die frühere
+  Diagnose „klickt den gelöschten Vanilla-Leitstand“ war falsch. Der echte
+  Stand: mit Docker und Provider nie grün belegt, hier nicht fahrbar. Abnahme:
+  ein grüner Docker-Lauf mit Provider und gelesenem Log.
 - [ ] **Ein Clip bei 900 px.** `.phead .hint` (Missions-Hinweis) schneidet bei
   900×844 ab; der Befund ist älter als `0.0.13` und nicht nachgeprüft
   (`UNVERIFIED`). Abnahme: Messung je Breakpoint, kein Überlauf.

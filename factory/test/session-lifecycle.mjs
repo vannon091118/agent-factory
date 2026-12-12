@@ -106,9 +106,13 @@ try {
     new Date().toISOString(), stuck.id,
   )
   const purgedStuck = repo.purgeExpiredSessions()
+  // Der Sweep raeumt die Session-Zeile hart; der nie terminal gewordene Job
+  // bleibt als Archivbeleg stehen, nicht als aktiver Job.
+  const stuckJob = get("SELECT archived_at FROM jobs WHERE id = 'job-stuck-legacy'")
   ok('purge.expired_with_active_job',
-    purgedStuck.includes(stuck.id) && !get('SELECT id FROM sessions WHERE id = ?', stuck.id) && !get("SELECT id FROM jobs WHERE id = 'job-stuck-legacy'"),
-    JSON.stringify(purgedStuck))
+    purgedStuck.includes(stuck.id) && !get('SELECT id FROM sessions WHERE id = ?', stuck.id) &&
+    Boolean(stuckJob?.archived_at) && !get("SELECT id FROM jobs_active WHERE id = 'job-stuck-legacy'"),
+    JSON.stringify({ purged: purgedStuck, job: stuckJob || null }))
 
   repo.deleteSession(legacy.id)
 
@@ -143,10 +147,10 @@ try {
     .then(() => 'allowed').catch((error) => error.message)
   ok('permission.publish_blocked', /Release-Service/.test(publish), publish)
 
-  // Hartes Loeschen nimmt Gespraech und Jobs mit. XP, Ledger und Telemetrie
-  // bleiben: ein Ledger darf nur anhaengen, und eine geloeschte Session darf
-  // die Kennzahlen nicht rueckwirkend verschieben. Nur die Verbindung faellt
-  // (ref_id/job_id auf NULL) — fuer Telemetrie, Ledger und Skill-Impulse.
+  // Loeschen nimmt das Gespraech mit, die Job-Zeilen aber bleiben als Archiv.
+  // XP, Ledger und Telemetrie bleiben ohnehin: ein Ledger darf nur anhaengen.
+  // Der Beleg bleibt jetzt aufloesbar (ref_id/job_id zeigen weiter auf den
+  // archivierten Job); die aktive Lesemenge `jobs_active` blendet ihn aus.
   const doomed = repo.createSession({ name: 'Doomed', project: 'probe' })
   repo.appendSessionMessage({ sessionId: doomed.id, role: 'user', body: 'verschwindet' })
   const at = new Date().toISOString()
@@ -168,14 +172,19 @@ try {
   ok('delete.messages', !get('SELECT id FROM session_messages WHERE session_id = ?', doomed.id))
   const keptTelemetry = get("SELECT job_id, agent_id, quality_score, composite_score FROM agent_work_telemetry WHERE agent_id = 'agent-1'")
   ok('delete.keeps_telemetry',
-    Boolean(keptTelemetry) && keptTelemetry.job_id === null &&
+    Boolean(keptTelemetry) && keptTelemetry.job_id === 'job-doomed' &&
     Number(keptTelemetry.quality_score) === 0.3 && Number(keptTelemetry.composite_score) === 0.25,
     JSON.stringify(keptTelemetry || null))
   const keptLedger = get("SELECT ref_id, xp_delta FROM progression_ledger WHERE source_key = 'doomed-1'")
-  ok('delete.keeps_ledger', Boolean(keptLedger) && keptLedger.ref_id === null && Number(keptLedger.xp_delta) === 7, JSON.stringify(keptLedger || null))
+  ok('delete.keeps_ledger', Boolean(keptLedger) && keptLedger.ref_id === 'job-doomed' && Number(keptLedger.xp_delta) === 7, JSON.stringify(keptLedger || null))
   ok('delete.xp_not_shrunk', xpBefore === 10 && xpSum() === xpBefore, `vorher=${xpBefore} nachher=${xpSum()}`)
   const keptImpulse = get("SELECT job_id FROM skill_impulses WHERE source_key = 'doomed-2'")
-  ok('delete.keeps_skill_impulse', Boolean(keptImpulse) && keptImpulse.job_id === null, JSON.stringify(keptImpulse || null))
+  ok('delete.keeps_skill_impulse', Boolean(keptImpulse) && keptImpulse.job_id === 'job-doomed', JSON.stringify(keptImpulse || null))
+  const doomedJob = get("SELECT archived_at FROM jobs WHERE id = 'job-doomed'")
+  ok('delete.archives_job', Boolean(doomedJob?.archived_at), JSON.stringify(doomedJob || null))
+  ok('delete.hides_from_active', !get("SELECT id FROM jobs_active WHERE id = 'job-doomed'"))
+  ok('delete.ledger_resolves',
+    Number(get("SELECT COUNT(*) AS n FROM progression_ledger l JOIN jobs j ON j.id = l.ref_id WHERE l.source_key = 'doomed-1'")?.n) === 1)
   ok('delete.keeps_other_session_job', Boolean(get("SELECT id FROM jobs WHERE id = 'job-keep'")))
   ok('delete.keeps_other_telemetry', Boolean(get("SELECT id FROM agent_work_telemetry WHERE job_id = 'job-keep'")))
   ok('delete.keeps_other_ledger', Boolean(get("SELECT id FROM progression_ledger WHERE ref_id = 'job-keep'")))

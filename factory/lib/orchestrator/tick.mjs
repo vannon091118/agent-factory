@@ -22,9 +22,9 @@ function heartbeat() {
   // Default B: Der Orchestrator ist die persistente Instanz und wird auch nach
   // einem manuellen Retirement vom Heartbeat wieder als aktive Rolle gesichert.
   const lead = ensureAgent('orchestrator')
-  const queued = get(`SELECT COUNT(*) AS n FROM jobs WHERE state = 'queued'`).n
+  const queued = get(`SELECT COUNT(*) AS n FROM jobs_active WHERE state = 'queued'`).n
 
-  const running = get(`SELECT id FROM jobs WHERE state = 'running' LIMIT 1`)?.id || null
+  const running = get(`SELECT id FROM jobs_active WHERE state = 'running' LIMIT 1`)?.id || null
   // Management, nicht nur Monitoring: ein haengender/leerer Worker wird angestossen.
   if (queued && work.active === 0) pump()
   // Keepalive + Wake: der persistente Manager bleibt aktiv, wartende Manager

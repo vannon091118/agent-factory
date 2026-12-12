@@ -112,9 +112,20 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
   let lastSuccess = null
   const routeFailures = []
   const routeRotations = new Map()
-  // A2: Ein Cooldown ist endlich. Genau ein Warteversuch, danach entscheidet
-  // der Fehler; mehr waere ein haengender Job, kein geduldiger.
-  let keyWaitUsed = false
+  // A2/O9: Warten ist endlich, aber ein Versuch reicht fuer eine Welle nicht.
+  // Bei 100 Aufrufen je Minute treffen die ueberzaehligen Anfragen alle am
+  // Fensterrand auf, und wer dort den Slot verliert, braucht einen zweiten
+  // Versuch — kein neues Fenster. Deshalb ein Gesamtbudget (`keyWaitCapMs`)
+  // statt eines einzelnen Versuchs; Versuchsanzahl und Budget halten den
+  // Aufruf zusammen endlich.
+  const KEY_WAIT_ATTEMPTS = 8
+  let keyWaits = 0
+  let keyWaitSpentMs = 0
+  // Ein 429 ist eine Aussage des Providers: die Route ist gedrosselt und wird
+  // nicht dadurch frei, dass man sie wiederholt anfragt. Dort bleibt es bei
+  // einem Warteversuch und danach bei der naechsten Route. Mehrere Versuche
+  // gelten fuer das volle Fenster vor dem Request (viele Wartende, ein Slot).
+  let limitSeen = false
   const keyWaitMaxMs = keyWaitCapMs(config)
   const routeKey = (route) => `${route.providerId}/${route.model.id}`
 
@@ -295,22 +306,34 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       // Nach einem HTTP-Fehler ist Warten keine Diagnose: sonst zieht der
       // Wartepfad die Kette auf Route 0 zurueck, der Transportzaehler kommt nie
       // auf drei und ein toter Provider endet als "alle Schluessel gesperrt".
-      if (error.code === 'keys_busy' && !keyWaitUsed) {
-        keyWaitUsed = true
+      if (error.code === 'keys_busy' && keyWaits < (limitSeen ? 1 : KEY_WAIT_ATTEMPTS)) {
         const retryAfterMs = Math.max(50, Number(error.waitMs) || 1000)
-        const waitMs = Math.min(retryAfterMs, keyWaitMaxMs)
-        await trace('routing.key_wait', {
-          jobId,
-          role,
-          provider: route.providerId,
-          waitMs,
-          retryAfterMs,
-          capMs: keyWaitMaxMs,
-          grund: error.message,
-        })
-        await sleep(waitMs)
-        state.routeIndex = 0
-        continue
+        // Der Rest des Budgets ist die Obergrenze fuer diesen Versuch. Ist er
+        // aufgebraucht, entscheidet der Fehler wie bisher.
+        const waitMs = Math.min(retryAfterMs, keyWaitMaxMs - keyWaitSpentMs)
+        if (waitMs >= 50) {
+          keyWaits += 1
+          keyWaitSpentMs += waitMs
+          await trace('routing.key_wait', {
+            jobId,
+            role,
+            provider: route.providerId,
+            waitMs,
+            retryAfterMs,
+            capMs: keyWaitMaxMs,
+            verbrauchtMs: keyWaitSpentMs,
+            versuch: keyWaits,
+            maxVersuche: KEY_WAIT_ATTEMPTS,
+            grund: error.message,
+          })
+          await sleep(waitMs)
+          // Kein Ruecksprung auf Route 0: der Wechsel war eine Entscheidung,
+          // kein Zwischenstand. Ein Reset verwarf den Fortschritt und liess
+          // denselben Aufruf nach dem Warten wieder auf der gedrosselten
+          // ersten Route landen (belegt: 56,6 s Wartezeit auf ein 60-s-Fenster,
+          // das der Provider laengst mit 429 beantwortet hatte).
+          continue
+        }
       }
       // `no_key` ist dauerhaft und wartet nicht: naechster Kandidat.
       if (await advance(route, error.code || 'no_key')) continue
@@ -382,6 +405,10 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
     // Hier steht nur noch, was mit der Aktion zu tun ist — keine zweite
     // Klassifikation, kein zweites Exit-Mapping.
     const rule = classifyStatus(status)
+    // Ein 429 ist eine Aussage ueber die Route. Ab hier hoechstens ein
+    // Warteversuch, danach entscheidet die Rangfolge; der Cooldown des
+    // Schluessels ist kein Grund, dieselbe gedrosselte Route zu wiederholen.
+    if (rule.kind === 'limit') limitSeen = true
     if (rule.kind === 'auth' || rule.kind === 'limit') {
       // Der Providertext geht mit in den Key-Zustand: ohne ihn nennt `pickKey`
       // beim naechsten Mal nur "HTTP 401" und nicht "Invalid JWT". Ein Limit
@@ -408,11 +435,12 @@ export async function chat({ config, messages, model: wantedModel, providerId: p
       })
       rotations += 1
       await sleep(rule.backoffMs)
-      // Ein einzelner Key kann nicht rotieren: bei einem Limit ist die naechste
-      // Route der naechste sinnvolle Schritt, und der Grund im Trace bleibt
-      // `rpm_limit` statt `keys_busy` (der Wechsel wird nicht vom Cooldown
-      // ausgeloest, sondern von der 429-Antwort).
-      if (rule.kind === 'limit' && keyCount(route.providerId) <= 1 && state.routeIndex + 1 < routes.length && await advance(route, 'rpm_limit')) {
+      // Bei einem Limit ist die naechste Route der naechste sinnvolle Schritt,
+      // nicht das Warten auf den eigenen Cooldown: der Grund im Trace bleibt
+      // `rpm_limit`. Vorher galt das nur fuer einen einzelnen Schluessel; mit
+      // mehreren Schluesseln wartete der Aufruf 3 s auf denselben gedrosselten
+      // Provider, obwohl die Rangfolge bereits eine freie Route hatte.
+      if (rule.kind === 'limit' && state.routeIndex + 1 < routes.length && await advance(route, 'rpm_limit')) {
         continue
       }
       // Sind danach alle Schluessel dieses Providers abgelehnt, ist der Fehler

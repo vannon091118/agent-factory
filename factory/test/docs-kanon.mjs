@@ -116,6 +116,19 @@ if (changelogLines > 300) changelogFaults.push(`CHANGELOG.md hat ${changelogLine
 if (versions.length < 3) changelogFaults.push(`nur ${versions.length} Version(en) erkannt`)
 if (!changelog.includes('docs/changelog/ARCHIV.md')) changelogFaults.push('CHANGELOG.md verlinkt das Archiv nicht')
 if (new Set(versions).size !== versions.length) changelogFaults.push('doppelte Versionsnummer im CHANGELOG')
+// Ein Anker ist genau einmal vergeben. Steht dieselbe Version hier und im
+// Archiv, ist sie zweimal im Baum und jede Suche nach "welcher Stand gilt"
+// findet zwei Antworten. Der Cut verschiebt, er kopiert nicht.
+const archiveVersions = [...(exists('docs/changelog/ARCHIV.md') ? read('docs/changelog/ARCHIV.md') : '').matchAll(VERSION_HEAD)].map((match) => match[1])
+const archiveRepeats = archiveVersions.filter((version, index) => archiveVersions.indexOf(version) !== index)
+if (archiveRepeats.length) changelogFaults.push(`doppelte Versionsnummer im ARCHIV: ${[...new Set(archiveRepeats)].join(', ')}`)
+// Eine Kollision ist historisch und im Archiv selbst benannt: `0.0.13t`
+// tragen zwei Arbeiten (Rechte-Guard und Chromium), beide Fassungen bleiben
+// vollstaendig (Stand-Notiz in docs/changelog/ARCHIV.md). Sie ist die einzige
+// Ausnahme; jede neue Dublette ist rot.
+const LEGACY_DOUBLE = new Set(['0.0.13t'])
+const doubleBooked = archiveVersions.filter((version) => versions.includes(version) && !LEGACY_DOUBLE.has(version))
+if (doubleBooked.length) changelogFaults.push(`Version in CHANGELOG und ARCHIV doppelt: ${[...new Set(doubleBooked)].join(', ')}`)
 for (const row of changelog.split('\n')) {
   if (!/^## \d+\.\d+\.\d+/.test(row)) continue
   if (/^## \d+\.\d+\.\d+[a-z]?\s+[-–]\s+/.test(row)) {

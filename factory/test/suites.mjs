@@ -61,6 +61,8 @@ export const EXPECTED = {
   // auf; dazu Health/OAuth als benannte Ausnahmen und die Wand vor dem Routing.
   routingMetrics: 12,
   rpmWindow: 12,
+  // 4 Welle-Faelle + Budget: mehrere Warteversuche je Aufruf, Obergrenze bleibt.
+  rpmWave: 5,
   missionMarkers: 16,
   jobInput: 18,
   releaseApprove: 13,
@@ -131,7 +133,7 @@ export const EXPECTED = {
   orchestratorModule: 8,
   // Delegations-Luecke: Stufe 1 muss delegieren koennen, ein Manager ohne Kind
   // ist nicht fertig. 12 Pruefungen, gegen `1c3677f` gezaehlt.
-  gapsOrchestrator: 14,
+  gapsOrchestrator: 15,
   // Catch-Hygiene: zwei Pruefungen (Scanumfang, jede leere Fundstelle hat einen
   // Grund) und die Fusszeile. Die Zahl der Fundstellen steht in der Meldung,
   // nicht als Sollwert: der Waechter soll nicht rot werden, weil jemand einen
@@ -223,7 +225,7 @@ export const EXPECTED = {
   // ergeben dasselbe, Duplikat-Lauf bewegt nichts, Anker nach zehn Aufrufen
   // unveraendert). Jede Zahl ist die gezaehlte `^PASS `-Zeile des Laufs.
   relation: 43,
-  sessionLifecycle: 30,
+  sessionLifecycle: 33,
   skillsSpecialization: 3,
   patchesApi: 22,
   rotation: 9,
@@ -243,6 +245,13 @@ export const EXPECTED = {
   // Kontextkompression: 0/1-Schalter, drei Ebenen, Buchhaltung, Session-Bericht.
   compression: 18, // +2 Substanzpruefungen (failed_check hat Substanz, ruhige Verdichtung nicht)
   l4Selectors: 12,
+  // Loeschkette der Sessions: Waisen zaehlen, gruppieren, Summe, Beleg weg.
+  ledgerOrphans: 13,
+  // Kontextverlust-Ampel: Stufe aus weighting.mjs, Text nennt sie, `n/a` bleibt
+  // neutral, das Gate folgt dem schlimmsten Wert, keine kopierte Schwelle.
+  smartRouterMetrics: 6,
+  // Frische des Builds: ein frisch gebautes Bundle muss byte-gleich sein.
+  uiBundleFresh: 2,
   // Buehnen-Dialog: Dauerformel, Farbzuordnung je Identitaet, Wechsel aus
   // Board-/Event-Zeilen, Deckel, TTL und zwei Namensebenen. Kein Browser.
   stageDialog: 31,
@@ -406,7 +415,12 @@ export const EXPECTED = {
 // Zweig setzt REGISTRY_MIN nicht im Merge; er wird einmal auf dem endgueltigen
 // Kopf gemessen.
 // 11.12.2026, registry:record: deep 86 -> 87, nativeSum 2524 -> 2551 (gemessen, nicht geschaetzt).
-export const REGISTRY_MIN = { gate: 40, deep: 87, nativeSum: 2551 }
+// 12.12.2026, registry:record: gate 40 -> 43, nativeSum 2551 -> 2578 (gemessen, nicht geschaetzt).
+// 12.12.2026, registry:record: gate 43 -> 44, nativeSum 2578 -> 2581 (gemessen, nicht geschaetzt).
+// 12.12.2026, registry:record: gate 44 -> 45, nativeSum 2581 -> 2586 (gemessen, nicht geschaetzt).
+// 12.12.2026, registry:record: nativeSum 2586 -> 2594 (gemessen, nicht geschaetzt).
+// 12.12.2026, registry:record: nativeSum 2594 -> 2597 (gemessen, nicht geschaetzt).
+export const REGISTRY_MIN = { gate: 45, deep: 87, nativeSum: 2597 }
 
 
 export const SELF_EXPECTED = { 'rotation-state': 5, 'run-all-self': 2 }
@@ -680,7 +694,12 @@ export const NATIVE_SUITES = [
   // 3n. Kennzahlen in /api/routing.
   { key: 'routingMetrics', script: 'routing-metrics.mjs', expected: EXPECTED.routingMetrics, timeoutMs: 180000, estMs: 8560 },
   // 3o. RPM-Fenster: die Wartezeit kommt aus dem gleitenden Fenster.
+  // Kein `gate: true`: der Daemon-Lauf bleibt in der Tiefenabnahme.
   { key: 'rpmWindow', script: 'rpm-window.mjs', expected: EXPECTED.rpmWindow, timeoutMs: 240000, estMs: 8474 },
+  // 3o2. Welle ueber der Grenze: mehrere Warteversuche im Gesamtbudget, der
+  // Aufruf bleibt endlich. Ohne diesen Teil war der Limitpfad nur mit einem
+  // Versuch belegt und eine Welle starb mit `keys_busy` (O9).
+  { key: 'rpmWave', script: 'rpm-wave.mjs', expected: EXPECTED.rpmWave, timeoutMs: 120000, estMs: 4000, gate: true },
   // 3p. Missions-Marker.
   { key: 'missionMarkers', script: 'mission-markers.mjs', expected: EXPECTED.missionMarkers, timeoutMs: 180000, estMs: 2463 },
   // 3q. Job-Eingabe: die Tuer validiert.
@@ -749,6 +768,15 @@ export const NATIVE_SUITES = [
   { key: 'compression', script: 'context-compression.mjs', expected: EXPECTED.compression, timeoutMs: 60000, estMs: 250, gate: true },
   // L4-Buehne: Selektoren, Level-Popup und Briefe gegen den DOM-Shim.
   { key: 'l4Selectors', script: 'l4-selectors.mjs', expected: EXPECTED.l4Selectors, timeoutMs: 60000, estMs: 63 },
+  // Kontextverlust als Ampel: reine Szene, kein DOM. Gate, weil die Farbe sonst
+  // nur in der gebauten Oberflaeche lebt und niemand sie prueft.
+  { key: 'smartRouterMetrics', script: 'smart-router-metrics.mjs', expected: EXPECTED.smartRouterMetrics, timeoutMs: 60000, estMs: 60, gate: true },
+  // Die Loeschkette der Sessions wird messbar: zwei Ledger-Zeilen, Session
+  // geloescht, Waisen gezaehlt. Eigene Temp-DB, kein Netz.
+  { key: 'ledgerOrphans', script: 'ledger-orphans.mjs', expected: EXPECTED.ledgerOrphans, timeoutMs: 60000, estMs: 200, gate: true },
+  // Der eingecheckte Build muss der Build des Quellstands sein. Ein Commit mit
+  // altem `ui-dist` liefert sonst Code aus, den niemand getestet hat.
+  { key: 'uiBundleFresh', script: 'ui-bundle-fresh.mjs', expected: EXPECTED.uiBundleFresh, timeoutMs: 120000, estMs: 1500, gate: true },
   // Stabile IDs: Klassik-Leitstand und L4 duerfen sich nicht doppeln.
   //     07.12.2026 nachgemessen: 98/108 ms (21 Pruefungen, DOM-Stub; seit dem
   //     Modularisierungs-Fix inklusive echtem createStore()-Boot).

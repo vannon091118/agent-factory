@@ -96,14 +96,18 @@ function intInRange(value, fallback, min, max) {
 const defaultJobs = process.platform === 'win32' ? 2 : 4
 const jobs = intInRange(argValue('--jobs', process.env.FACTORY_TEST_JOBS || String(defaultJobs)), defaultJobs, 1, 16)
 
-// Das Gate haengt an einer Pro-Klon-Konfiguration. Ein Hinweis ist billiger
-// als ein stiller Ausfall: wer den Hook nicht installiert, erfaehrt es hier.
-const hookPath = spawnSync('git', ['config', 'core.hooksPath'], { encoding: 'utf8' }).stdout.trim()
-if (hookPath !== '.githooks') {
-  console.error('Hinweis: Pre-Push-Gate nicht aktiv — `npm run hooks:install` setzt es.')
-}
-
 let failed = false
+
+// Das Gate haengt an einer Pro-Klon-Konfiguration. `postinstall` setzt den Hook
+// bei `npm ci`; fehlt er trotzdem, ist das ein benannter FAIL und kein Hinweis,
+// den man ueberliest. Ausserhalb eines Git-Baums (Tarball, Container ohne .git)
+// gibt es nichts zu setzen.
+const inGit = spawnSync('git', ['rev-parse', '--is-inside-work-tree'], { encoding: 'utf8' }).stdout.trim() === 'true'
+const hookPath = spawnSync('git', ['config', 'core.hooksPath'], { encoding: 'utf8' }).stdout.trim()
+if (inGit && hookPath !== '.githooks') {
+  console.error('FAIL  gate.hooks — core.hooksPath ist nicht .githooks. `npm run hooks:install` setzt es; `postinstall` erledigt das bei `npm ci`.')
+  failed = true
+}
 // Tiefenabnahme: ausdruecklich angefordert, nie Teil des 60-s-Gates.
 const deep = argv.includes('--deep') || process.env.FACTORY_TEST_DEEP === '1'
 const separatedFlag = argv.includes('--separated')
@@ -171,7 +175,7 @@ const counts = {
   hooks: 0, domain: 0, release: 0, releaseApi: 0, responsive: 0, e2e: 0, models: 0, weights: 0,
   fallback: 0, keyless: 0, cooldown: 0, ledger: 0, contractAdvance: 0, gate: 0,
   exhausted: 0, missionOrphan: 0, cancelLedger: 0, routeProvenance: 0, releaseLock: 0,
-  auth: 0, routingMetrics: 0, rpmWindow: 0, missionMarkers: 0, jobInput: 0,
+  auth: 0, routingMetrics: 0, rpmWindow: 0, rpmWave: 0, missionMarkers: 0, jobInput: 0,
   releaseApprove: 0, sessionApi: 0, idleChannel: 0, mission: 0, preflight: 0, delegation: 0,
   jobContract: 0, outbox: 0, transitions: 0, plan: 0,
   schema: 0, contextLifecycle: 0, recovery: 0, scheduler: 0, pumpGuard: 0, inbox: 0,
@@ -583,7 +587,7 @@ const SUMMARY_COLUMNS = [
   ['keyless', 'keyless'], ['cooldown', 'cooldown'], ['ledger', 'ledger'], ['advance', 'contractAdvance'],
   ['gate', 'gate'], ['exhausted', 'exhausted'], ['orphan', 'missionOrphan'], ['cancel', 'cancelLedger'],
   ['provenance', 'routeProvenance'], ['releaseLock', 'releaseLock'], ['auth', 'auth'],
-  ['metrics', 'routingMetrics'], ['rpm', 'rpmWindow'], ['markers', 'missionMarkers'],
+  ['metrics', 'routingMetrics'], ['rpm', 'rpmWindow'], ['wave', 'rpmWave'], ['markers', 'missionMarkers'],
   ['jobInput', 'jobInput'], ['releaseApprove', 'releaseApprove'], ['patches', 'patches'],
   ['graph', 'graph'], ['events', 'events'], ['patchesApi', 'patchesApi'], ['rotation', 'rotation'],
 ]

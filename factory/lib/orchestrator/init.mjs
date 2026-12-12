@@ -71,7 +71,7 @@ function recoverCrashedRun() {
   // jobs.state, und ein parallel geclaimter Job kann nicht ueberschrieben
   // werden (CAS auf state + state_version).
   const stale = { changes: 0 }
-  for (const row of all(`SELECT id FROM jobs WHERE state = 'running'`)) {
+  for (const row of all(`SELECT id FROM jobs_active WHERE state = 'running'`)) {
     const crashed = transition(row.id, 'crash', {
       exit: 99,
       error: 'Daemon abgebrochen',

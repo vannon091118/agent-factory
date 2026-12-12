@@ -172,7 +172,7 @@ export async function reportStall(mission, stage, job) {
   const last = mission.stall_at ? new Date(mission.stall_at).getTime() : 0
   if (Number.isFinite(last) && last && Date.now() - last < stallMs) return
   const aktive = job
-    ? Number(all(`SELECT COUNT(*) AS n FROM jobs WHERE parent_id = ? AND state IN ('queued','running','waiting')`, job.id)[0]?.n || 0)
+    ? Number(all(`SELECT COUNT(*) AS n FROM jobs_active WHERE parent_id = ? AND state IN ('queued','running','waiting')`, job.id)[0]?.n || 0)
     : 0
   const body = `Stufe ${stage.stage} laeuft seit ${Math.round(age / 60000)} Minuten. Job ${stage.job_id} im Zustand ${job?.state || 'unbekannt'}, ${aktive} aktive Kind-Jobs.`
   run('UPDATE missions SET stall_at = ? WHERE id = ?', nowIso(), mission.id)

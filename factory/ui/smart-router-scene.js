@@ -1,9 +1,19 @@
 // Reine Szenen- und Topologiemodelle fuer die produktive Smart-Router-Buehne.
 // Kein DOM, keine UI-Abhaengigkeit; Panels und Tests teilen dieselbe Szenenlogik.
 import { shortTask } from './graph-geometry.js'
+// Der Server liefert `lib/weighting.mjs` als `/ui/weights.js` aus. Die
+// Schwellen fuer den Kontextverlust stehen dort (ESCALATION.contextLossRate)
+// und werden hier gelesen, nicht als zweite Tabelle kopiert.
+import { escalationLevel } from '/ui/weights.js'
 
 export const SR_W = 980
 export const SR_H = 390
+
+// Beschriftung und Farbe sind Anzeige, keine Schwelle. Die Grenze kommt aus
+// `escalationLevel`; hier steht nur, wie eine Stufe heisst und aussieht.
+const LOSS_LABEL = Object.freeze({ ok: 'ok', warn: 'warn', escalate: 'eskaliert', fail: 'fehlgeschlagen', unknown: '' })
+const LOSS_COLOR = Object.freeze({ ok: 'var(--mint)', warn: 'var(--sky)', escalate: 'var(--warn)', fail: 'var(--bad)', unknown: 'var(--dim)' })
+const LEVEL_RANK = Object.freeze({ unknown: 0, ok: 1, warn: 2, escalate: 3, fail: 4 })
 
 function keyStrokeFor(k) {
   if (!k) return 'var(--dim)'
@@ -16,24 +26,29 @@ function keyStrokeFor(k) {
 }
 
 function metricSummary(metrics) {
-  if (!metrics) return { regret: 'n/a', rejects: 'n/a', loss: 'n/a', worstLevel: 'unknown' }
+  const unknown = {
+    regret: 'n/a', rejects: 'n/a', loss: 'n/a',
+    lossLevel: 'unknown', lossLabel: '', lossColor: LOSS_COLOR.unknown,
+    worstLevel: 'unknown',
+  }
+  if (!metrics) return unknown
+  const hasValue = (m) => Number(m?.samples || 0) > 0 && m?.value !== null && m?.value !== undefined && Number.isFinite(Number(m.value))
   const fmt = (m) => {
-    const samples = Number(m?.samples || 0)
-    if (!samples || m?.value === null || m?.value === undefined) return 'n/a'
+    if (!hasValue(m)) return 'n/a'
     return `${(Number(m.value) * 100).toFixed(1)}%`
   }
-  const levels = [metrics.routeRegret?.level, metrics.contractRejectRate?.level, metrics.contextLossRate?.level]
-  const worstLevel = levels.includes('fail')
-    ? 'fail'
-    : levels.includes('escalate') || levels.includes('warn')
-      ? 'warn'
-      : levels.includes('ok')
-        ? 'ok'
-        : 'unknown'
+  // Ein unbekannter Wert ist keine Stufe: `n/a` bleibt neutral und behauptet
+  // nichts. Nur ein Wert mit Stichprobe bekommt eine Ampel.
+  const lossLevel = hasValue(metrics.contextLossRate) ? escalationLevel('contextLossRate', Number(metrics.contextLossRate.value)) : 'unknown'
+  const levels = [metrics.routeRegret?.level, metrics.contractRejectRate?.level, lossLevel]
+  const worstLevel = levels.reduce((worst, level) => (LEVEL_RANK[level] > LEVEL_RANK[worst] ? level : worst), 'unknown')
   return {
     regret: fmt(metrics.routeRegret),
     rejects: fmt(metrics.contractRejectRate),
     loss: fmt(metrics.contextLossRate),
+    lossLevel,
+    lossLabel: LOSS_LABEL[lossLevel] || '',
+    lossColor: LOSS_COLOR[lossLevel] || LOSS_COLOR.unknown,
     worstLevel,
   }
 }
@@ -115,11 +130,11 @@ export function buildSmartRouterScene(
     h: 126,
     title: strategy === 'pinned' ? 'Pfad: Gebunden' : strategy === 'spread' ? 'Pfad: Verteilt' : 'Policy-Gate',
     subtitle: `Reue ${metricInfo.regret} · Abwehr ${metricInfo.rejects}`,
-    meta: `Verlust ${metricInfo.loss} · ${providers.length} Hallen`,
+    meta: `Verlust ${metricInfo.loss}${metricInfo.lossLabel ? ` · ${metricInfo.lossLabel}` : ''} · ${providers.length} Hallen`,
     active: live,
     color: metricInfo.worstLevel === 'fail'
       ? 'var(--bad)'
-      : metricInfo.worstLevel === 'warn'
+      : metricInfo.worstLevel === 'escalate' || metricInfo.worstLevel === 'warn'
         ? 'var(--warn)'
         : live
           ? 'var(--signal)'

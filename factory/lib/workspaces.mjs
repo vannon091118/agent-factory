@@ -303,7 +303,7 @@ export function removeWorkspace(name) {
     throw conflict(`Workspace ${id} ist noch an Session ${boundSession.id} gebunden; erst Session loeschen`)
   }
   const activeJob = get(
-    "SELECT id FROM jobs WHERE workspace = ? AND state IN ('queued', 'running', 'waiting') LIMIT 1",
+    "SELECT id FROM jobs_active WHERE workspace = ? AND state IN ('queued', 'running', 'waiting') LIMIT 1",
     id,
   )
   if (activeJob) {

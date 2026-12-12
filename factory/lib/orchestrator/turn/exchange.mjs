@@ -2,6 +2,7 @@
 // Die Reihenfolge der Traces und der Abbruch nach `contractRetries` sind aus
 // `runJob` uebernommen; nur die Schleife ist in Schritte geteilt.
 import { config, ROOT } from '../../store.mjs'
+import { all } from '../../db.mjs'
 import { trace } from '../../trace.mjs'
 import { emitStage } from '../../events/emit.mjs'
 import { chat } from '../../llm.mjs'
@@ -150,7 +151,7 @@ async function checkTurnContract(turn, response) {
   const phantomWrite = blockedWrites.length
     ? `${job.role} meldet ${turn.contract.status}, aber ${blockedWrites.length} Schreibaufruf(e) wurden blockiert (${blockedWrites[0].ziel || 'ohne Pfad'}: ${String(blockedWrites[0].fehler || '').slice(0, 160)}) — eine Datei, die nicht geschrieben wurde, ist kein Ergebnis`
     : null
-  turn.contractError = parseProblem || contractContext.error || (noChild ? `${job.role} hat keinen Kind-Job delegiert` : phantomWrite || validateContract(contractContext.catalog, job.role, turn.contract, agentStatuses(), childRoles))
+  turn.contractError = parseProblem || contractContext.error || (noChild ? `${job.role} hat keinen Kind-Job delegiert` : phantomWrite || validateContract(contractContext.catalog, job.role, turn.contract, boardStatusesOf(job), childRoles))
   emitStage('validation', performance.now() - validateStarted, {
     jobId: job.id, sessionId: job.sessionId || null, role: job.role,
     extra: { ok: !turn.contractError, problem: turn.contractError || null },
@@ -215,6 +216,22 @@ async function compressOnSwitch(turn) {
       wechsel: 'contract_advance', fehler: compressionError.message,
     })
   }
+}
+
+// Das Board einer Stufe ist der Status ihrer Mission, nicht der Bootstrap des
+// Daemons. `ensureLegacyTeam`/`ensureGitQaTeam` schreiben beim Start je eine
+// idle-Zeile ohne `job_id` (`agent-repo.mjs:126,187`); zaehlten die als
+// "andere Board-Status", muesste jeder Manager einen Legacy-Agenten in
+// `board.checked` nennen, den er nie beauftragt hat — und der Contract scheitert
+// an einer Zeile, die mit dieser Stufe nichts zu tun hat. Ohne Mission bleibt
+// die bisherige Sicht: alle Status.
+function boardStatusesOf(job) {
+  const statuses = agentStatuses()
+  if (!job?.mission_id) return statuses
+  const inMission = new Set(
+    all('SELECT id FROM jobs_active WHERE mission_id = ?', job.mission_id).map((row) => String(row.id)),
+  )
+  return statuses.filter((status) => inMission.has(String(status.jobId || '')))
 }
 
 function pushRetryPrompt(turn, response) {

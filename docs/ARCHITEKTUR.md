@@ -1,6 +1,6 @@
 # Architektur — Ist-Zustand
 
-Stand: `main` @ `c9d8756` (`0.0.13y`), geprüft am 11.12.2026. Dieses Dokument
+Stand: `main` @ `9bfcdf6` (`0.0.14`), geprüft am 12.12.2026. Dieses Dokument
 beschreibt **was da ist**, nicht was sein sollte. Jede strukturelle Aussage
 trägt eine Referenz `pfad:zeile` oder einen Zeilenbereich; alles, was am Baum
 nicht geprüft werden konnte, steht in [Abschnitt 8](#8-nicht-belegt) als
@@ -185,7 +185,7 @@ ist zeilengleich aus der alten Datei gezogen.
 
 | Modul | Zeilen | Inhalt |
 |---|---|---|
-| `factory/lib/db/ddl/core.mjs` | 386 | meta, runs, agents, jobs, sessions, Permissionen, Routing |
+| `factory/lib/db/ddl/core.mjs` | 391 | meta, runs, agents, jobs, sessions, Permissionen, Routing |
 | `factory/lib/db/ddl/events.mjs` | 33 | `events`, `agent_status` |
 | `factory/lib/db/ddl/mission.mjs` | 220 | Missions, Stages, Releases, Steps, Batches, Locks, Recoveries |
 | `factory/lib/db/ddl/skills.mjs` | 165 | `progression_ledger`, Skills, Telemetrie, Combos |
@@ -220,7 +220,7 @@ unten (base → focus → evidence → turn).
 | Job-Vertrag (B0) | `lib/domain/contract.mjs` | `statusToExit`, `extractContract`, `validateContract`, `evidenceProblem`, `planProblem`, `normalizeContract`; von Mission, Plan und Orchestrator genutzt; `test:job-contract` 17/17 |
 | Nutzereingaben (Inbox) | `lib/inbox.mjs` + `lib/domain/inbox.mjs` | Klasse ist Zustand (`job_inbox.kind`); `dedupe_key` macht Doppelzustellung harmlos; unklare Eingabe wird als `info` persistiert, über `input.unclassified` sichtbar und in `messageJob` (`orchestrator/api/jobs.mjs`) als Eskalation mit Owner und nächster Aktion angelegt, ein Fall je Nachricht (`cause` = `input_unclassified:<inboxId>`); Suite `inbox` 14/14 |
 | Eskalationen | `lib/escalations.mjs` + `lib/domain/escalation.mjs` | `escalate` ist der einzige Schreiber: ein offener Fall pro Mission oder Job und Ursache; Pflicht: Ursache, Evidenz, Owner, nächste Aktion. Lesen per `GET /api/escalations`, schließen per `POST /api/escalations/:id/resolve` (CAS auf `open`, doppeltes Schließen idempotent, fremde Origin abgewiesen); belegt in Suite `mission` 52/52, Control-Plane-E2E 14/14 und `escalation-close` mit 9 Pruefungen |
-| Migration/Backfill | `lib/db/migrate.mjs` | 425 Zeilen, `hasColumn`/`ensureColumn`, Tabellen-Rebuild für `agent_work_telemetry.job_id` |
+| Migration/Backfill | `lib/db/migrate.mjs` | 436 Zeilen, `hasColumn`/`ensureColumn`, Tabellen-Rebuild für `agent_work_telemetry.job_id`, Sicht `jobs_active` (aktive Jobs ohne `archived_at`) |
 | Verbindung, PRAGMAs | `lib/db/connection.mjs` | 44 Zeilen |
 | DB-Fassade (`all/get/run/tx`) | `lib/db.mjs` | 76 Zeilen, 9 Exporte |
 | Key-Pool, RPM-Fenster-Zustand | `lib/routing/keystore.mjs` | 12 Exporte, u. a. `memory`, `persist`, `flushRouting` |
@@ -233,7 +233,7 @@ unten (base → focus → evidence → turn).
 | Tool-Schemata | `lib/tools/defs.mjs` | `TOOL_DEFS`, `toolDefsFor` |
 | Tool-Ausführung + Pfad-Guards | `lib/tools.mjs` + `lib/paths.mjs` | `execTool`, `assertWritableReal`; `WRITE_PROTECTED_PATHS` sperrt den Werkzeug-/Freigabekern, die Missionslogik (`lib/mission.mjs`, `lib/mission/`, inklusive Plan, Gate und Abbruch) und die Gewichtung (`lib/weighting.mjs`) gegen Agenten-Schreibzugriff — wer die Grenze umschreibt, hebt die Grenze auf |
 | Werkzeugfreigaben (Factory_tool) | `lib/factory-tool.mjs` | `requestPermission`/`decidePermission`, dauerhafte Grants an Session + Workspace + `commandKey`, Contract-Anträge mit Nutzerentscheidung; Terminal nur nach Freigabe, Publish bleibt im Release-Service |
-| Session-Lebenszyklus | `lib/session-repo.mjs` | `archiveSession`/`restoreSession`/`deleteSession` mit `archived_at` und `purge_after` (`expiresAt`) für 30 Tage, Reparatur alter `closed`-Zeilen, `session_messages` für den Direktkanal, `purgeExpiredSessions` beim Start, im Heartbeat und im stündlichen Daemon-Sweep, auch bei hängendem Legacy-Job; Workspace-Dateien bleiben unberührt |
+| Session-Lebenszyklus | `lib/session-repo.mjs` | `archiveSession`/`restoreSession`/`deleteSession` mit `archived_at` und `purge_after` (`expiresAt`) für 30 Tage, Reparatur alter `closed`-Zeilen, `session_messages` für den Direktkanal, `purgeExpiredSessions` beim Start, im Heartbeat und im stündlichen Daemon-Sweep, auch bei hängendem Legacy-Job; ein `deleteSession` archiviert die Job-Zeilen (`jobs.archived_at`), die Sicht `jobs_active` ist die einzige aktive Lesemenge, Punktabfragen nach id sehen die Historie; Workspace-Dateien bleiben unberührt |
 | Workspace-Registry | `lib/workspaces.mjs` | Env-Einträge plus persistierte UI-Registry in `meta`; `registerWorkspace` validiert absoluten Pfad, `realpath`, Verzeichnis, Wurzel, geschützten Pfad und Schreibfreigabe und lehnt doppelte reale Roots ab; `browseWorkspaceDirectories` liest asynchron; `removeWorkspace` entfernt nur Registry-Einträge; die Listen-API liefert keinen Root |
 | Reasoning-Stufe | `lib/reasoning.mjs` | LEDGER aus terminalen Ergebnissen, adaptive Auswahl erst ab drei Stichproben je Stufe, Overthinking-Strafe bei gleicher Qualität und mehr Tokens; `reasoning_effort` nur bei Modellen mit Thinking-Capability |
 | Hierarchie/Rollen/Status | `lib/domain/hierarchy.mjs` | `HIERARCHY` (4 Manager, 35 erreichbare Rollen), `EXTERNAL_ROLES` (4 Rollen mit Grund), `MANAGER_ROLES`, `WRITE_ROLES`, `TERMINAL_STATES` |
@@ -452,17 +452,17 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/lifecycle.mjs` | 28 | `status()`-Wrapper und `shutdown()` |
 | `factory/lib/orchestrator/pool.mjs` | 192 | Worker-Pool: Kapazitaet, Claim, Recovery nach Fehler |
 | `factory/lib/orchestrator/queue-guard.mjs` | 100 | Start-Gate: `jobRunnableProblem`, Block, Eskalation, Whitelist |
-| `factory/lib/orchestrator/scheduler.mjs` | 107 | Kandidaten, Abhaengigkeiten, Workspace-Lock, Kapazitaetsformel |
+| `factory/lib/orchestrator/scheduler.mjs` | 108 | Kandidaten, Abhaengigkeiten, Workspace-Lock, Kapazitaetsformel |
 | `factory/lib/orchestrator/recovery.mjs` | 181 | Lease und Reconciler (vier Sweep-Regeln) |
 | `factory/lib/orchestrator/heartbeat.mjs` | 69 | Manager-Heartbeat und Outbox-Zustellung |
-| `factory/lib/orchestrator/heartbeat-steps.mjs` | 171 | Warte-Timeout, idle-Refresh, Board-Wake-Zustellung |
+| `factory/lib/orchestrator/heartbeat-steps.mjs` | 179 | Warte-Timeout, idle-Refresh, Board-Wake-Zustellung |
 | `factory/lib/orchestrator/prompt.mjs` | 108 | Job-Zeilen-Helfer, Kontextkuerzung, Prompt-Fit, blockierte Schreibaufrufe |
 | `factory/lib/orchestrator/role-mode.mjs` | 49 | Rollen-Modus und Rollen-Anpassung |
 | `factory/lib/orchestrator/status.mjs` | 195 | Status-Payload (`statusFor`) |
 | `factory/lib/orchestrator/manager.mjs` | 14 | Manager-Fassade, 25 Exporte |
 | `factory/lib/orchestrator/manager/hooks.mjs` | 19 | `configureManager` und Hook-Zustand |
 | `factory/lib/orchestrator/manager/handoff.mjs` | 111 | Uebergabe-Envelope, `resumeNote` |
-| `factory/lib/orchestrator/manager/wake.mjs` | 99 | `wakeParent`, Runden-/Wartezeitgrenzen, `markManagerIdle` |
+| `factory/lib/orchestrator/manager/wake.mjs` | 133 | `wakeParent`, Runden-/Wartezeitgrenzen, `markManagerIdle` |
 | `factory/lib/orchestrator/manager/inbox.mjs` | 46 | Nutzerkanal in einen wartenden Job |
 | `factory/lib/orchestrator/manager/children.mjs` | 49 | Kind-Fehlschlag und blockierende Abnahme |
 | `factory/lib/orchestrator/manager/activity.mjs` | 82 | Board-Aktivitaet, Autorenpruefung, Weckregel |
@@ -480,7 +480,7 @@ schreibt selbst nichts. Der Kern liegt nach Verantwortung geschnitten in
 | `factory/lib/orchestrator/turn/context.mjs` | 156 | Systemprompt (P0/P1/P2), Session-Digest, Skill-Injekt |
 | `factory/lib/orchestrator/turn/budget.mjs` | 172 | Inbox, Handoff, Resume, Overflow-Abbruch, Messages |
 | `factory/lib/orchestrator/turn/step-hook.mjs` | 38 | Lebenszeichen, Board-Notiz, Abbruchwunsch mid-turn |
-| `factory/lib/orchestrator/turn/exchange.mjs` | 228 | Modellschleife, Contract-Pruefung, Contract-Advance |
+| `factory/lib/orchestrator/turn/exchange.mjs` | 245 | Modellschleife, Contract-Pruefung, Contract-Advance |
 | `factory/lib/orchestrator/turn/finish.mjs` | 205 | Manager-Entscheid, terminaler Zustand |
 | `factory/lib/orchestrator/turn/settle.mjs` | 149 | Score, Folgejob, Progression, Session-Bericht |
 | `factory/lib/orchestrator/turn/outjob.mjs` | 121 | Skill-Outjob-Turn |

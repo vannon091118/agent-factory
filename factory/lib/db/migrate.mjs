@@ -53,6 +53,17 @@ ensureColumn('jobs', 'activated_skills TEXT NOT NULL DEFAULT \'[]\'')
 ensureColumn('jobs', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
 // Gemessene Reasoning-Stufe je Job; leer = unbekannt/nicht unterstuetzt.
 ensureColumn('jobs', 'reasoning_effort TEXT')
+// Archiv statt Loeschen (Entscheid des Eigentuemers, 12.12.2026). Bestands-DBs
+// bekommen die Spalte additiv; kein Bestand wird nachtraeglich als archiviert
+// erfunden — nur `deleteSession` setzt den Zeitstempel.
+ensureColumn('jobs', 'archived_at TEXT')
+// Die aktive Lesemenge ist eine Sicht, keine handgeschriebene WHERE-Klausel je
+// Datei. Sie wird bei jedem Start neu gebaut, damit `SELECT *` nach spaeteren
+// Spalten nicht veraltet und die Definition genau eine Stelle bleibt.
+db.exec('DROP VIEW IF EXISTS jobs_active')
+// `row_id` traegt die Einfuegereihenfolge weiter: eine Sicht hat kein
+// implizites `rowid`, und Scheduler/Queue sortieren danach.
+db.exec('CREATE VIEW jobs_active AS SELECT rowid AS row_id, * FROM jobs WHERE archived_at IS NULL')
 ensureColumn('sessions', 'skill_outjob INTEGER NOT NULL DEFAULT 0')
 // Kontextkompression ist ein Session-Schalter (0/1) mit eigenem Budget.
 // Bestands-Sessions sind standardmaessig an; 0 bleibt eine bewusste Ausnahme.

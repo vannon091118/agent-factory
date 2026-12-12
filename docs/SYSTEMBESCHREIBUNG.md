@@ -770,6 +770,17 @@ injizierte Zeit; der Integrationstest `rpm-window.mjs` prueft danach nur noch,
 dass der Daemon die Rechnung benutzt, und benutzt fuer den Deckel-Fall ein
 Fenster, das den Test ueberdauert.
 
+**Warten ist begrenzt, aber nicht auf einen Versuch.** Ein volles Fenster
+beantwortet `pickKey` mit `keys_busy` und der Restzeit. `chat()` wartet diesen
+Rest und versucht es erneut; das wiederholt sich, solange Budget
+(`config.keyWaitMs`, Default 60000 ms) und Versuchsanzahl (8) es zulassen. Ein
+einzelner Versuch war zu wenig: bei einer Welle ueber der RPM-Grenze wachen
+mehrere Aufrufer am selben Fensterrand auf, nur einer bekommt den Slot, und die
+uebrigen brauchen den naechsten Versuch statt eines Exit 3. `rpm-wave.mjs`
+belegt beides: drei gleichzeitige Aufrufe bei einem Slot werden fertig (einer
+mit mehreren Warteversuchen), und ein kleines Budget endet weiterhin mit
+`keys_busy`.
+
 ```bash
 npm test                              # schnelles Gate inklusive Doku-Check
 npm run test:deep                     # ausführliche native Tiefenabnahme ohne E2E

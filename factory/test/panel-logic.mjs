@@ -79,6 +79,12 @@ check('risiko.wilson_leer', () => {
   assert.match(risk.text, /Wilson keine Jobs/)
 })
 check('risiko.ohne_wert', () => assert.equal(formatRisk(null).text, 'Risiko nicht gemessen'))
+// Ein alter Snapshot ohne `cvarMinSamples` faellt auf dieselbe Schwelle zurueck,
+// die der Server misst (37). 36 war die alte, zirkulaere Zahl.
+check('risiko.fallback_ist_serverwert', () => {
+  const risk = formatRisk({ cvar: null, cvarSamples: 0, wilsonLower: null })
+  assert.match(risk.text, /\(0\/37\)/)
+})
 check('risiko.keine_nachkommastellen', () => {
   const texts = [
     formatRisk({ cvar: null, cvarSamples: 5, cvarMinSamples: 20, wilsonLower: null }).text,

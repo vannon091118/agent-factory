@@ -216,17 +216,21 @@ try {
     task: '429-FALLBACK: pruefe den Wechsel auf einen freien Provider.',
   })
   const fallbackDone = await waitJob(fallbackQueued.id)
+  const trace = await json(`${BASE}/api/trace?limit=500`)
+  const fallbackEvents = trace.events.filter((event) => event.type === 'routing.fallback' && event.jobId === fallbackQueued.id)
+  const fallbackWaits = trace.events.filter((event) => event.type === 'routing.key_wait' && event.jobId === fallbackQueued.id)
   const leftThrottled = !(fallbackDone.provider === 'nvidia' && fallbackDone.model === throttledModel)
+  // Geprueft wird das Ziel, nicht ein Provider-Name: der Job darf nicht auf
+  // der gedrosselten Route kleben bleiben. `fallbackWaits` steht nur im
+  // Detail, damit ein Fehlschlag zeigt, ob gewartet wurde.
   ok(
     'live.fallback',
     fallbackDone.state === 'complete' && fallbackDone.exit === 0 && Boolean(fallbackDone.provider) && leftThrottled,
-    `${fallbackDone.provider}/${fallbackDone.model}`,
+    `${fallbackDone.state}/${fallbackDone.exit} ${fallbackDone.provider}/${fallbackDone.model} · Warteversuche ${fallbackWaits.length}`,
   )
 
-  const trace = await json(`${BASE}/api/trace?limit=500`)
   const routes = trace.events.filter((event) => event.type === 'routing.model')
   ok('live.trace_route', routes.length >= 4, `${routes.length} routing.model`)
-  const fallbackEvents = trace.events.filter((event) => event.type === 'routing.fallback' && event.jobId === fallbackQueued.id)
   const fallbackTrace = fallbackEvents.find((event) => event.von === 'nvidia' && event.grund === 'rpm_limit')
   // S1: Der Fallback ist der naechste gerankte Kandidat, kein fester Name. Die
   // Kette darf zuerst das zweite Nvidia-Modell nehmen und erst danach den

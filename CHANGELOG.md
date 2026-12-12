@@ -12,6 +12,8 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 - **Parallelität:** Kollidieren zwei Arbeiten auf derselben Version, behält die
   erste `x.y.zz`, die nächste bekommt `x.y.zzb`, dann `x.y.zzc`. Der Suffix ist
   Teil der Version und wird hier genannt. Niemand renumeriert im Nachhinein.
+  Nach `z` ist die Buchstabenreihe zu Ende: der nächste Schnitt ist die nächste
+  Patchstelle (`0.0.14`), kein Doppelbuchstabe, keine dritte Stelle.
 - **Kein GitHub Actions.** Prüfungen laufen lokal. Ein Workflow ist kein Beleg
   und wird hier nicht als Etappe geführt.
 - **Kein Datum raten.** Ein Eintrag nennt den Tag, an dem der Nachweis lief.
@@ -25,6 +27,88 @@ Anker für das, was tatsächlich im Baum liegt — kein Commit-Zähler.
 Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
+
+## 0.0.14 — 2026-12-12 — Die Stufe wartet auf ein Ergebnis
+
+**Zweig `fix/dispatch-stage-waits`**, abgezweigt von `main` @ `9bfcdf6` (#133,
+`0.0.13z`). Kein Kit, kein Rebase, keine neue Abhaengigkeit.
+
+- **Der Manager-Contract scheiterte an Bootstrap-Zeilen.**
+  `orchestrator/turn/exchange.mjs:154` reichte `agentStatuses()` an
+  `validateContract` weiter. Der Daemon schreibt beim Start je eine idle-Zeile
+  fuer die fuenf Legacy- und vier Git-QA-Agenten
+  (`agent-repo.mjs:71,126,187`). `domain/contract.mjs:177-179` zaehlte sie als
+  "andere Board-Status" und verlangte einen Eintrag in `board.checked`; der
+  Contract der Stufe 1 nennt keinen. Der erste Contract galt als ungueltig,
+  der Retry lief ohne Modellantwort, der Job endete
+  `complete_with_errors`/95. Jetzt liest `exchange.mjs:228`
+  (`boardStatusesOf`) nur Status, deren Job zur selben Mission gehoert; ohne
+  Mission bleibt die bisherige Sicht.
+- **Eine leere Runde ist kein Ergebnis.** Nach dem Fix parkt die Stufe
+  (`job.waiting`, Runde 1). Das Kind endet ohne Contract (95), weil das Skript
+  nach dem Dispatch-Turn leer ist — dieselbe Ursache, kein zweiter Fehler.
+  `job.end` weckte den Parent danach mit einem Handoff ohne Ergebnis; der
+  Parent lief in denselben 95. `orchestrator/manager/wake.mjs:27` stellt diesen
+  Weckruf jetzt zurueck, solange alle terminalen Kinder ohne Contract enden
+  (`manager.wake_deferred`); `orchestrator/heartbeat-steps.mjs:84` holt ihn
+  beim naechsten Takt nach, statt ihn zu verlieren. Der Wartezustand aus
+  `0.0.13y` ist damit belegbar.
+- **Kontextverlust hat eine Ampel.** `factory/ui/smart-router-scene.js` liest
+  die Schwellen aus `lib/weighting.mjs` (`ESCALATION.contextLossRate`: warn
+  0.2, escalate 0.4, fail 0.6) ueber `/ui/weights.js` und nennt die Stufe im
+  Text (`warn`, `eskaliert`, `fehlgeschlagen`); das Gate faerbt nach dem
+  schlimmsten Wert. Ein Wert ohne Stichprobe (`n/a`) bleibt neutral und
+  behauptet nichts. Beleg: `factory/test/smart-router-metrics.mjs` (6),
+  `ui-modules` 38 und `l4-selectors` 12 unveraendert gruen; `ui-dist` neu
+  gebaut (696,43 kB).
+- **Waisen im Ledger sind messbar.** `factory/tools/ledger-orphans.mjs` zaehlt
+  `progression_ledger`-Zeilen mit `ref_id IS NULL` je Rolle und Agent samt
+  `xp_delta`; `factory/test/ledger-orphans.mjs` (5) legt eine Session mit zwei
+  Zeilen an, loescht sie und prueft Job-Verlust, Gruppierung und Summe.
+  Messung 12.12.2026 auf der Arbeitskopie: 0 Zeilen, 0 XP. Die
+  Loeschsemantik bleibt unveraendert; beide Wege stehen in `todo.md` als
+  Eigentuemer-Entscheid mit Aufwand und Risiko.
+- **Eine Welle ueber der RPM-Grenze wartet mehr als einmal.** Statt eines
+  Warteversuchs (`keyWaitUsed`) gilt ein Gesamtbudget (`keyWaitMaxMs`) mit bis
+  zu 8 Versuchen; nach einer 429 bleibt es bei einem, danach wechselt die
+  Route. Kein Ruecksprung auf Route 0 nach dem Warten (kostete 56,6 s), 429
+  geht mit mehreren Schluesseln sofort zur naechsten Route. Neue Gate-Suite
+  `rpmWave` (5): drei Aufrufe, ein Slot, 1200-ms-Fenster -> alle `complete`,
+  einer mit mehreren Warteversuchen; mit einem Versuch sind zwei rot (belegt).
+- **Das Gate misst den Wartezustand, nicht den Zufall.** Der neue Fall
+  `dispatch.stage_waits_after_child_end` wartet auf das Kind-Ende, pausiert
+  laenger als der alte Weckpfad und verlangt den Parent weiter `waiting`.
+  Ohne die Defer-Zeile in `wake.mjs` ist er rot (95), mit ihr gruen — belegt,
+  nicht behauptet. `gapsOrchestrator` 14 -> 15.
+- **Der eingecheckte Build ist der Build des Quellstands.**
+  `factory/test/ui-bundle-fresh.mjs` (2) baut in ein Temp-Verzeichnis und
+  vergleicht die Bytes; ein alter Bundle-Commit ist ein Gate-Fehler.
+- **Der Panel-Fallback ist 37, nicht 36.** `factory/web/panel-logic.js` nennt
+  denselben Mindestwert wie `analytics/risk.mjs`; `panel-logic.mjs` prueft den
+  Fallback ohne `cvarMinSamples`.
+- **Der Pre-Push-Hook installiert sich.** `postinstall` setzt
+  `core.hooksPath`; ohne Hook ist `gate.hooks` in einem Git-Baum ein FAIL.
+- **Docker-Diagnose korrigiert.** `#jobform`, `#drawer-body` und die anderen
+  IDs existieren in der React-Shell (`DockComposer.jsx:237`,
+  `DrawerHost.jsx:826`). Der Punkt in `todo.md` sagt jetzt die Wahrheit:
+  Docker-E2E ist nie gruen belegt, nicht am geloeschten Leitstand gescheitert.
+- **Doku nachgezogen.** `docs/ARCHITEKTUR.md` nennt exchange 245, wake 133 und
+  heartbeat-steps 179 Zeilen; der Anker `exchangeTurn` steht auf Zeile 20.
+  `todo.md` fuehrt `main` @ `9bfcdf6` und Version `0.0.14`; der P0-Punkt
+  `dispatch.stage_waits` ist geschlossen.
+- **Die Versionsreihe ist zu Ende.** Alle 26 Suffixe von `0.0.13` sind
+  verbraucht (a bis r im Archiv, s bis z hier). `docs-kanon.mjs` meldet jetzt
+  eine Version, die doppelt in CHANGELOG und ARCHIV steht; der naechste
+  Schnitt ist `0.0.14`, die Regel steht in `CHANGELOG.md` und `docs/DOKU.md`.
+- **Unberuehrt.** `CVAR_MIN_SAMPLES = 37`, Gewichtung (`cast.mjs`,
+  `weighting.mjs`), Gamma-Kopplung (`skill-quality.mjs`), Manhwa-Kit.
+
+**Belege.** `node factory/test/gaps-orchestrator.mjs`: 14/14 PASS, Exit 0,
+5 Laeufe in Folge. `npm test`: GATE pass, 948 von 948 PASS, 0 FAIL, `skip=0`,
+`run=complete`, Exit 0. `npm run test:deep`: 2513 PASS, 0 FAIL, `not_run` 0,
+`run=complete`, `GATE pass`, Exit 0 — mit installiertem Chromium laufen auch
+`releaseApi` (12/12), `responsive` (11/11) und `poolUi` (3/3);
+`gapsOrchestrator` 14/14 PASS, Exit 0.
 
 ## 0.0.13z — 2026-12-11 — Doku folgt dem gemergten Kopf
 
@@ -176,27 +260,6 @@ Lesevorgang meldet der Lauf 2 Fehler, mit dem Fix 13/13 PASS.
   `battlePath` 17 (Deckel 120 s, allein gemessen 48,7 s). `REGISTRY_MIN` steht
   im Merge auf dem Stand von main und wird danach einmal gemessen.
 
-## 0.0.13u — 2026-12-11 — Stufe 1 verliert nicht mehr an einem Rollennamen (Stand 10.12.)
-
-**Fund aus der ersten Live-Runde**
-
-- **Ein erlaubter Rollenname galt als erfunden.** `board.checked` akzeptierte
-  nur Rollen, die schon einen Status oder einen Kind-Job hatten. Der
-  Orchestrator in Stufe 1 schrieb `checked: ["atomizer"]` — `atomizer` ist eine
-  direkte Kind-Rolle aus `HIERARCHY` — und bekam `board.checked nennt
-  unbekannte Rolle: atomizer`. Zwei Wiederholungen spaeter blockierte die
-  Mission im Plan, ohne ein einziges Werkzeug zu rufen. Jetzt zaehlen die
-  direkten Kinder der eigenen Rolle mit; Namen ausserhalb von Baum und
-  Statusliste fallen weiter durch.
-- Beleg: eigene DB, echter Daemon auf 7903, echtes Modell
-  (`nvidia/nemotron-3.5-lightning-30b-a3b`), Auftrag "hallo() in
-  factory/lib/hallo.mjs und Bericht nach factory/state/hallo.md". Vorher:
-  Job `complete_with_errors`, exit 95, `board.checked nennt unbekannte Rolle:
-  atomizer`. Nachher (7904): kein Rollenfehler mehr, aber der Orchestrator
-  delegiert nicht und liefert `partial` — exit 96. Das ist die zweite,
-  getrennte Baustelle und steht im Bericht, nicht in diesem Eintrag.
-- `job-contract` 22/22, `contract-plan` 36/36, `contract-fields` gruen.
-
 ## 0.0.13t — 2026-12-11 — Chromium im Testbaum, vier Skips geschlossen
 
 - **Kein Skip mehr in den UI-Suiten.** `npm run test:ui:install` holt Chromium,
@@ -214,31 +277,13 @@ Lesevorgang meldet der Lauf 2 Fehler, mit dem Fix 13/13 PASS.
   `docs/evidence/e2e-live/2026-12-11-live.json`. Das Projekt-Secret `Agnes`
   liegt vor, wird aber mit HTTP 401 `Invalid token` abgelehnt — offen, nicht
   gruen geredet.
-
-## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
-
-
-**Zweig `fix/schlagwort-und-cvar`** (PR #127), aufbauend auf `03c0e25`.
-
-- **Neuer Gate-Test `catch-hygiene.mjs`.** Scannt `.mjs`/`.js`/`.jsx` ohne
-  `factory/ui-dist/` (Build-Ausgabe), findet 215 leere `catch {}` und
-  `catch (e) {}` und verlangt in derselben Zeile oder der Zeile darüber einen
-  Kommentar mit Grund. Rot nennt Datei und Zeile. Suite `catchHygiene`,
-  `EXPECTED` 2, Gate 39 → 40.
-- **Triage.** 87 Produktivstellen, 125 in `factory/test/`, 3 im
-  Doku-Experimentcode; 1 Produktiv- und 8 Teststellen hatten schon einen Grund.
-  Produktiv: Aufräumen (Rollback, `close`, `kill`, `unlink`), tolerierte
-  Bestands-/Sondenfehler (JSON, URL, optionale Verzeichnisse) mit benanntem
-  Grund; 0 geloggt; 3 als `// GEPRUEFT:` markiert und offen gemeldet
-  (`ui/store.js:145` Abonnent, `orchestrator/pool.mjs:170` Scoring-Probe,
-  `ui/events-client.js:250` Event-JSON). Testcode: `// Testaufbau: Fehler
-  absichtlich ignoriert`.
-- **Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
-  `throw`, kein neuer Logger, keine neue Abhängigkeit.
-- **CVaR-Entscheidung sichtbar gemacht.** `analytics/risk.mjs` nennt beide
-  Zahlen (Code 36 als Empfehlung, Lauf vom 11.12.2026: stabil ab 37,
-  `docs/audits/analytics/cvar-stichprobe.md`), `todo.md` führt die offene
-  Entscheidung. Kein Code geändert.
-**Belege:** `npm test` → `GATE pass`, 909 von 909, Exit 0. `npm run test:docs`
-Exit 0. `npm run test:deep`: 2415/2415 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
-`run=incomplete`, Exit 1. `registry:record`: gate 40 · deep 86 · nativeSum 2524.
+- **Sessions archivieren ihre Jobs statt sie zu loeschen.** `deleteSession`
+  setzt `jobs.archived_at` (`factory/lib/db/ddl/core.mjs:101`) und laesst
+  `progression_ledger.ref_id`, `agent_work_telemetry.job_id` und
+  `skill_impulses.job_id` stehen. Die aktive Menge ist genau eine Sicht,
+  `jobs_active` (`factory/lib/db/migrate.mjs:60`); 36 Lesestellen in 20 Dateien
+  lesen sie, Punktabfragen nach id bleiben auf `jobs` und sehen die Historie.
+  Beleg: `ledger-orphans` 13/13 (Job archiviert, `ref_id` steht, 0 Waisen),
+  `session-lifecycle` (Delete archiviert, Sweep raeumt die Session-Zeile hart
+  und laesst den Job als Beleg). Gate: 956/956 (skip=0, run=complete), deep
+  2524/2524 (not_run 0), docs Exit 0.

@@ -129,7 +129,7 @@ function startJob(row) {
       // Der letzte Job eines Sessions-Loops soll die Freigabe sofort
       // vorbereiten, nicht erst beim naechsten 30s-Heartbeat.
       void advanceReleases().catch((error) => trace('release.advance_error', { error: error.message }).catch(() => {}))
-      if (!state.shuttingDown && get(`SELECT 1 AS x FROM jobs WHERE state = 'queued' LIMIT 1`)) setImmediate(pump)
+      if (!state.shuttingDown && get(`SELECT 1 AS x FROM jobs_active WHERE state = 'queued' LIMIT 1`)) setImmediate(pump)
     }
   })()
 }

@@ -10,7 +10,9 @@ dessen, was bereits abgeschlossen war.
 
 ## Inhalt
 
-Stand 2026-12-11: `0.0.13r` ist hier, weil `0.0.13z` (Doku am gemergten Kopf)
+Stand 2026-12-12: `0.0.13u` ist hier, weil der Nachtrag zur Job-Archivierung
+(`0.0.14`) den Changelog ueber 300 Zeilen schob. `0.0.13s` ist hier, weil `0.0.14` den Changelog
+über 300 Zeilen schob. `0.0.13r` ist hier, weil `0.0.13z` (Doku am gemergten Kopf)
 den Changelog ueber 300 Zeilen schob. `0.0.13m` ist hier, weil `0.0.13t` den Changelog ueber
 300 Zeilen schob. Stand 2026-12-10: `0.0.13k` ist hier, weil `0.0.13p` (Fehlerklassen) den
 Changelog über 300 Zeilen schob. `0.0.13j` ist hier, weil `0.0.13n` (Merge der
@@ -55,6 +57,55 @@ Stand 2026-12-11: `0.0.13p` ist hier, weil `0.0.13w` den Changelog
 Nummer für Chromium verwendet hat; beide Fassungen bleiben vollständig.
 Stand 2026-12-11: `0.0.13o` und `0.0.13n` standen doppelt (Changelog und
 Archiv); die Fassung im Archiv bleibt.
+
+## 0.0.13u — 2026-12-11 — Stufe 1 verliert nicht mehr an einem Rollennamen (Stand 10.12.)
+
+**Fund aus der ersten Live-Runde**
+
+- **Ein erlaubter Rollenname galt als erfunden.** `board.checked` akzeptierte
+  nur Rollen, die schon einen Status oder einen Kind-Job hatten. Der
+  Orchestrator in Stufe 1 schrieb `checked: ["atomizer"]` — `atomizer` ist eine
+  direkte Kind-Rolle aus `HIERARCHY` — und bekam `board.checked nennt
+  unbekannte Rolle: atomizer`. Zwei Wiederholungen spaeter blockierte die
+  Mission im Plan, ohne ein einziges Werkzeug zu rufen. Jetzt zaehlen die
+  direkten Kinder der eigenen Rolle mit; Namen ausserhalb von Baum und
+  Statusliste fallen weiter durch.
+- Beleg: eigene DB, echter Daemon auf 7903, echtes Modell
+  (`nvidia/nemotron-3.5-lightning-30b-a3b`), Auftrag "hallo() in
+  factory/lib/hallo.mjs und Bericht nach factory/state/hallo.md". Vorher:
+  Job `complete_with_errors`, exit 95, `board.checked nennt unbekannte Rolle:
+  atomizer`. Nachher (7904): kein Rollenfehler mehr, aber der Orchestrator
+  delegiert nicht und liefert `partial` — exit 96. Das ist die zweite,
+  getrennte Baustelle und steht im Bericht, nicht in diesem Eintrag.
+- `job-contract` 22/22, `contract-plan` 36/36, `contract-fields` gruen.
+
+## 0.0.13s — 2026-12-11 — Leere Catches brauchen einen Grund
+
+
+**Zweig `fix/schlagwort-und-cvar`** (PR #127), aufbauend auf `03c0e25`.
+
+- **Neuer Gate-Test `catch-hygiene.mjs`.** Scannt `.mjs`/`.js`/`.jsx` ohne
+  `factory/ui-dist/` (Build-Ausgabe), findet 215 leere `catch {}` und
+  `catch (e) {}` und verlangt in derselben Zeile oder der Zeile darüber einen
+  Kommentar mit Grund. Rot nennt Datei und Zeile. Suite `catchHygiene`,
+  `EXPECTED` 2, Gate 39 → 40.
+- **Triage.** 87 Produktivstellen, 125 in `factory/test/`, 3 im
+  Doku-Experimentcode; 1 Produktiv- und 8 Teststellen hatten schon einen Grund.
+  Produktiv: Aufräumen (Rollback, `close`, `kill`, `unlink`), tolerierte
+  Bestands-/Sondenfehler (JSON, URL, optionale Verzeichnisse) mit benanntem
+  Grund; 0 geloggt; 3 als `// GEPRUEFT:` markiert und offen gemeldet
+  (`ui/store.js:145` Abonnent, `orchestrator/pool.mjs:170` Scoring-Probe,
+  `ui/events-client.js:250` Event-JSON). Testcode: `// Testaufbau: Fehler
+  absichtlich ignoriert`.
+- **Keine Verhaltensänderung.** Nur Kommentare und ein neuer Test; kein
+  `throw`, kein neuer Logger, keine neue Abhängigkeit.
+- **CVaR-Entscheidung sichtbar gemacht.** `analytics/risk.mjs` nennt beide
+  Zahlen (Code 36 als Empfehlung, Lauf vom 11.12.2026: stabil ab 37,
+  `docs/audits/analytics/cvar-stichprobe.md`), `todo.md` führt die offene
+  Entscheidung. Kein Code geändert.
+**Belege:** `npm test` → `GATE pass`, 909 von 909, Exit 0. `npm run test:docs`
+Exit 0. `npm run test:deep`: 2415/2415 PASS, 0 FAIL, `skip=4` (Chromium fehlt),
+`run=incomplete`, Exit 1. `registry:record`: gate 40 · deep 86 · nativeSum 2524.
 
 ## 0.0.13r — 2026-12-11 — Schlagworte treffen Wörter, CVaR misst ohne Voraussetzung
 
@@ -190,47 +241,6 @@ Push blockierten** (jeweils auf e46106b nachgestellt):
   war die eigene offene DB-Verbindung des Tests (`dispatch.mjs` → `db.mjs`),
   nicht der Daemon; `closeDb()` vor dem Loeschen behebt es. Auf POSIX faellt
   das nicht auf.
-
-## 0.0.13q — 2026-12-11 — Fokus-Schwelle hört auf, sich selbst zu bestätigen
-
-**Zweig `fix/fokus-schwelle`** (PR gegen `main`), abgezweigt von
-`fix/fehlerklassen` @ `96203a1`; kein Rebase, kein Force-Push.
-Repariert sind die Funde aus der Fremdprüfung der Relation-Schwelle.
-
-- **Der Anker ist ein eigener Wert.** `agent_context_state.threshold_base` hält
-  den Grundwert; `threshold` bleibt die gelernte Ableitung für Anzeige und
-  Leser. Vorher war `threshold` beides — Vorlage und Ergebnis. Die Schwelle
-  hörte damit ihr eigenes Echo, und jeder Aufruf ohne neue Daten drehte sie
-  weiter in Richtung Pool. Bestandszeilen bekommen den Anker in `migrate.mjs`
-  einmalig aus `threshold` (nullable, idempotent, kein Umbau bei zweitem Start).
-- **Ein Reviewer ist nicht seine eigene Vergleichsmasse.** `poolBaseline`
-  schließt `observer_id = ?` aus. Gibt es keinen Pool, wird keine Quote
-  erfunden: `null` statt Default 0,15.
-- **Schrumpfung statt roher Quote.** `rate = (confirmed + k · poolQuote) /
-  (reported + k)` mit `k = 13`. Herleitung im Code-Kommentar: eine Meldung mit
-  einem Treffer, Schwere 5, Pool-Quote 0,15 ergibt `k = 13` → `focus 0,838`
-  (Stufe 0), `k = 5` → `1,529` (Stufe 1), `k = 0` → `4` (Stufe 3).
-- **Duplikate bewegen nichts.** `refreshObserverFocus` läuft erst nach
-  `if (recorded.length)`. Ein Lauf, der nur Wiederholungen liefert, liest den
-  gespeicherten Stand und schreibt ihn nicht neu.
-- **Fünf Prüfungen halten das fest** (`relation` 38 → 43):
-  `focus.pool_excludes_observer`, `focus.single_observation`,
-  `focus.stable_repeat`, `focus.anchor_stable`, `focus.duplicate_no_drift`.
-  `nativeSum` 2500 → 2505 (`npm run registry:record`).
-- **Fremdprofil entfernt.** `factory/memory/user-profile.md` beschrieb ein
-  anderes Projekt (Siedlungsspiel, C11/raylib, fremde Hardware). Kein Code liest
-  die Datei; der Verweis in `factory/MEMORY.md` ist mitgelöscht. Die Historie
-  bleibt unverändert.
-- **Zwei Wahrheiten zusammengeführt.** README sagte „Tiefenabnahme nicht grün“,
-  der Changelog meldete PASS-Zahlen. Beide nennen jetzt den Stand dieses Laufs,
-  samt vier Umgebungs-Skips. `docs/ARCHITEKTUR.md` trägt die neuen
-  Zeilenzahlen.
-
-**Belege:** `npm test` → `GATE pass`, 895/895, `test:docs` Exit 0. `test:deep`:
-2396/2396 PASS, 0 FAIL, `not_run` 0, 185,2 s — **Exit 1**, weil
-`skip=4` und damit `run=incomplete`; es fehlt ein Chromium-Binary, nicht ein
-Prüfergebnis. Die vier Teile (`responsive`, `releaseLock`, `poolUi`,
-`releaseApi`) sind deshalb als offen geführt, nicht als grün.
 
 ## 0.0.13p — 2026-12-10 — Fehlerklassen: der Verlauf bleibt, der Sitz stimmt
 
