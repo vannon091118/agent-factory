@@ -1,4 +1,5 @@
-import React from 'react'
+import React, { useEffect } from 'react'
+import { sessionViewReset } from '/ui/ui-state.js'
 import { createUiRegistry } from './registry.js'
 import { Topbar } from '../Topbar.jsx'
 import { WorkspaceSidebar } from '../WorkspaceSidebar.jsx'
@@ -16,6 +17,19 @@ import { JobReportPopup } from '../JobReportPopup.jsx'
 import { GuildLevelPopup } from '../GuildLevelPopup.jsx'
 import { SmartRouterGraph } from '../SmartRouterGraph.jsx'
 import { SwarmStage } from './stage/SwarmStage.jsx'
+import { useStoreSelector } from '../useStoreSelector.js'
+
+// Panels mit eigenem Formularzustand werden pro Session neu aufgesetzt. Der
+// `key` ist der ehrliche Reset: Entwurf, Ungelesen-Zaehler und offene Listen
+// der vorigen Session koennen so nicht stehen bleiben. Voreinstellungen im
+// Store (Workspace, Projektlabel) beruehrt das nicht.
+function SessionScoped({ store, render }) {
+  const sessionId = useStoreSelector(store, (s) => s.selectedSessionId || '')
+  // Was zur Sicht gehoert (Filter, Fokus, offene Akte), lebt im Store und wird
+  // hier beim Sessionbeginn zurueckgesetzt. Voreinstellungen bleiben.
+  useEffect(() => { store.setState(sessionViewReset()) }, [sessionId, store])
+  return render(sessionId)
+}
 
 function ToastBar({ store }) {
   const toastState = store.selectors.toast(store.getState())
@@ -42,7 +56,9 @@ export function createUi() {
     order: 10,
     pane: 'full',
     anchor: 'p-chats',
-    mount: ({ store }) => <OrchestratorChatPanel store={store} />,
+    mount: ({ store }) => (
+      <SessionScoped store={store} render={(sessionId) => <OrchestratorChatPanel key={sessionId} store={store} />} />
+    ),
   })
   ui.add('rail', {
     id: 'mission',

@@ -25,6 +25,14 @@ export function BoardPanel({ store }) {
   const [filterMode, setFilterMode] = useState('all')
   const [searchQuery, setSearchQuery] = useState('')
   const [statusesOpen, setStatusesOpen] = useState(false)
+  // Ein Filter aus der vorigen Session ist ein Rest, kein Zustand: beim
+  // Sessionbeginn steht das Forum wieder auf „alle“.
+  const selectedSessionId = useStoreSelector(store, (s) => s.selectedSessionId || '')
+  useEffect(() => {
+    setFilterMode('all')
+    setSearchQuery('')
+    setStatusesOpen(false)
+  }, [selectedSessionId])
   const [itemHeight, setItemHeight] = useState(() =>
     threadRowHeight(typeof window === 'undefined' ? 1440 : window.innerWidth))
   useEffect(() => {

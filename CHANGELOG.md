@@ -28,6 +28,61 @@ Der Block oben nennt den nativen Tiefenstand aus `metrics.json`, nicht den
 Gate-Stand von `npm test`. Er wird mit `npm run docs:metrics` erneuert, nicht
 von Hand.
 
+## 0.0.17 — 2026-12-12 — Fünf Bedienfehler, die man erst im Klick sieht
+
+**Zweig `fix/ui-fuenf-bedienfehler`**, abgezweigt von `origin/main` @ `77c6567`
+(`0.0.16`), eigener Arbeitsbaum; kein Force, kein Squash, keine neue Abhängigkeit.
+
+**Der Anlass**
+
+Fünf Sachen aus dem echten Betrieb am lebenden Daemon (`127.0.0.1:7717`,
+bestehende Datenbank): Symbol springt beim Klick weg, Auswahl schließt beim
+Markieren, Startpfad ist nie der letzte, Berichte sind Absätze, Reste bleiben.
+
+**Was jetzt im Baum liegt**
+
+- **Ein Klick öffnet.** `button:active` setzte global `transform:
+  translateY(1px)` und hob damit die Zentrierung von `.pn-node` auf: die Figur
+  sprang 68x40 px weg, der Klick landete auf `.pn-arena`. Jetzt senkt
+  `translate: 0 1px` den Knopf additiv; das Layout-`transform` bleibt.
+  Zusätzlich fängt der Knoten den Zeiger (`setPointerCapture`), damit auch ein
+  Klick während der 900-ms-Umsortierung an der Figur bleibt.
+- **Die Workspace-Auswahl schließt nur auf Druck von außen.** Der Backdrop hing
+  an `click`; ein Ziehen von innen nach außen endete auf dem Overlay und nahm
+  die Auswahl mit. Jetzt entscheidet `onMouseDown` auf dem Hintergrund; Escape
+  schließt, Tab nie.
+- **Der Startpfad ist der zuletzt gewählte Elternpfad.** Er liegt unter
+  `factory.workspace.parentPath.v1` im Browser, überlebt einen Neustart und
+  weicht einem gezogenen Ordner. Existiert er nicht mehr, gilt der Startwert,
+  und der Dialog sagt das, statt in einen Fehler zu laufen.
+- **Zwei Sätze statt Absatz.** `condenseStatusText` kürzt Missionsberichte auf
+  zwei Sätze, zieht Feldnamen und Zahlenkolonnen aus dem Fließtext und stellt
+  tragende Codes (exit, Job-ID) als Fakt daneben; der rohe Text steht im
+  `title`. Die Missionskopfzeile ist ein Satz statt einer Feldliste.
+- **Jede Session beginnt sauber.** Chat-Panel und Dock hängen am `key` der
+  Session; Forum-Filter und Sicht fallen beim Wechsel zurück. Voreinstellungen
+  — Projektlabel, Workspace-Wahl, Elternpfad — bleiben.
+
+**Tests: Erwartung vorher, dann Lauf**
+
+- Klick auf ein Symbol, während die Liste sortiert: erwartet öffnet die Akte der
+  gemeinten Figur, auch wenn sie sich während des Drucks bewegt.
+- Ziehen über den Rand der Auswahl: erwartet offen; Hintergrund-Klick schließt,
+  Tab nicht, Escape ja — markierter Text allein nicht.
+- Elternpfad weg: erwartet Startwert plus Hinweis. Sessionwechsel mit halbem
+  Formular: erwartet leere Eingabe, kein Filter, Voreinstellung bleibt.
+
+**Geprüft**
+
+- `panel-logic` 54/54 (vorher 28), `locLimit` 4/4, `ui-modules` 38/38,
+  `catchHygiene` 2/2, `uiBundle` 2/2 — 701.293 Bytes, eingecheckt ist der Build.
+- `npm run test:docs`: Exit 0, 42/42.
+- `npm test`: `native_expected=968 PASS=964 FAIL=2 not_run=2`; rot sind
+  `battlePath` (60-s-Deckel, am Basisstand allein 56,9 s), `gapsOrchestrator`
+  (derselbe FAIL auf `77c6567`) und `testzeit` 272 s > 240 s. Nichts davon
+  stammt aus diesem Zweig; das Gate bleibt rot und blockiert den Push.
+- Browser: Chromium gegen `127.0.0.1:7717` aus diesem Bundle; Belege in `artifacts/ui-bedienfehler/`.
+
 ## 0.0.16 — 2026-12-12 — Die Zeilengrenze ist ein Gate
 
 **Zweig `refactor/daten-fluss`**, abgezweigt von `main` @ `844d7e2` (#135,
@@ -202,61 +257,6 @@ widerlegt, plus zwei neue offene Punkte.
 gapsOrchestrator, poolUi`. Drei Teile scheitern an der Umgebung (kein
 Chromium-Binary); `dispatch.stage_waits` ist ein echter Fehler und steht in
 `todo.md`. Der Tiefenlauf ist rot, nicht „fast grün“.
-
-## 0.0.13y — 2026-12-11 — Werkzeuge sind keine Zutat
-
-**Zweig `test/anti-happy-path-r2`**, abgezweigt von `main` @ `1c3677f`,
-gemergt mit `main` @ `808a142` (#128, #129) und `ed72fe0` (#130, #131);
-kein Rebase, kein Force-Push. `main` hat `0.0.13x` an #130 vergeben, dieser Zweig nimmt `0.0.13y`.
-Eigener Arbeitsbaum.
-
-- **Der stille Werkzeugverlust ist zu.** `llm/request.mjs` liess `tools` und
-  `tool_choice` weg, wenn `route.model.supportsTools === false` — ohne Trace,
-  ohne Pruefung. Ein Manager-Turn ging als Text-Prompt raus, das Modell
-  antwortete ohne Werkzeugaufruf, im Contract stand `partial` (Exit 96).
-  Jetzt sitzt `llm/tool-guard.mjs` vor dem ersten Request: braucht der Turn
-  Werkzeuge und kann keine Route sie aufrufen, endet er benannt mit
-  `tools_unsupported` (Exit 94, kein neuer Code) und `routing.tools_required`
-  im Trace. Gibt es brauchbare Routen, werden die anderen mit
-  `routing.tools_filtered` verworfen statt still benutzt. `maxSteps: 0`
-  bleibt unberuehrt: ohne Werkzeugbedarf ist jedes Modell zulaessig.
-- **Zwei Faelle dafuer, Erwartung vor dem Lauf notiert** (`gapsOrchestrator`
-  12 -> 14): Rolle braucht Werkzeuge, Modell kann keine -> benannter Abbruch,
-  null Requests, ein Trace-Event; gemischte Routen -> der Request geht an das
-  Modell mit Werkzeugen, das andere steht im Trace.
-- **Die Probe war fuer den Delegationspfad blind.** `closure(start, graph, 3)`
-  endete an `orchestrator/turn/run.mjs`; `turn/route.mjs`, `turn/exchange.mjs`,
-  `turn/finish.mjs` und `turn/budget.mjs` liegen eine Kante tiefer und hatten
-  keinen zustaendigen Zeugen. Tiefe 6, Bereichsfilter `--scope`/`GAPS_SCOPE`,
-  Bereich im Bericht. Die Abdeckungsmessung bekommt 45 s statt 20 s: die 20 s
-  lieferten `0 %` aus einem Timeout, und der Hotzone-Wert war damit aus einem
-  Abbruch gerechnet, nicht aus einer Messung.
-- **Neue Gate-Suite `gapsOrchestrator` (14 Pruefungen).** Werkzeuge der Phase
-  `plan` (delegieren, nicht schreiben), `complete` ohne Kind ist keine Abnahme
-  (95), erlaubter Rollenname legt genau ein Kind an, die Stufe wartet, fremde
-  Rolle und fehlende Abnahme werden abgelehnt, derselbe Auftrag zweimal ergibt
-  ein Kind, Setup-Abbruch endet als 97 ohne halben Zustand, Werkzeugbedarf
-  gegen Modelle ohne Werkzeuge.
-- **Befund zum offenen Delegationsfehler.** Auf `1c3677f` nicht reproduzierbar:
-  der abgefangene Request der Stufe 1 traegt elf Werkzeuge, darunter
-  `dispatch_job` und `dispatch_jobs`; ein Aufruf legt ein Kind an, die Stufe
-  parkt in `waiting`. `partial` mit Exit 96 kommt aus
-  `statusToExit("partial")` — das ist die Aussage des Modells im Contract,
-  nicht ein fehlendes Werkzeug.
-- **Mutationsprobe auf `factory/lib/orchestrator/**`:** 13 Mutanten in fuenf
-  Dateien, 0 ueberlebt, 0 uebersprungen. `setup.mjs` 3/3 direkt; `route.mjs`
-  (4), `exchange.mjs` (2), `finish.mjs` (2) und `budget.mjs` (2) nur mittelbar
-  — die schnelle Suite blieb gruen, erst `workspace-registry.mjs` starb. Das
-  ist eine Abhaengigkeit, keine Zusicherung; der Punkt steht offen in
-  `todo.md`.
-- **Registry nicht angefasst.** `REGISTRY_MIN` bleibt auf dem Stand von `main`
-  (40/87/2551, Stand von `main` @ `ed72fe0`); auf dem endgueltigen Kopf
-  gemessen: gate 41, deep 87, nativeSum 2567. Der Sollwert bleibt stehen, registry:record ist nicht gelaufen.
-
-**Belege:** `gaps-orchestrator` 14/14 PASS, Exit 0. Probe 13 Mutanten,
-`survived 0`, `skipped 0`, Bericht `docs/audits/testkette/gaps-mutation.json`.
-Gate `npm test`: 929 PASS, 0 FAIL, Exit 0 (Ende 2026-12-11T19:56:02Z);
-`npm run test:docs` Exit 0.
 
 ## 0.0.13x — 2026-12-11 — CVaR-Schwelle ist 37
 

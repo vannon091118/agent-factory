@@ -1,4 +1,5 @@
 import React, { useState } from 'react'
+import { condenseStatusText, missionHeadline } from '/ui/ui-state.js'
 import { useStoreSelector } from './useStoreSelector.js'
 
 const LIVE_STATES = ['queued', 'running', 'waiting']
@@ -44,6 +45,17 @@ export function MissionPanel({ store }) {
   const reports = (current?.reports || []).slice(-10).reverse()
   const target = String(current?.goal || '').replace(/\s+/g, ' ').trim()
   const goalLine = current ? (current.scope ? `${current.scope} — ${target}` : target) : ''
+  // Kopfzeile in einem Satz statt einer Feldliste (state · shape · revision ·
+  // stage). Was zur Entscheidung zaehlt, steht weiter im Satz.
+  const headline = current
+    ? missionHeadline({
+      state: current.state,
+      index,
+      total,
+      replanPending: current.replanPending,
+      revision: current.revision,
+    })
+    : ''
 
   const handleSend = async (e) => {
     e.preventDefault()
@@ -84,9 +96,9 @@ export function MissionPanel({ store }) {
         <span className="hint" id="mission-meta">
           {!booted
             ? <span className="skel is-wide" role="status" aria-label="Mission wird geladen" />
-            : !current
-              ? `${missions?.running || 0} laufen · ${missions?.blocked || 0} blockiert`
-              : `${current.state || '—'} · ${current.workShape || 'standard'} · Revision ${current.revision || 1} · Stufe ${index + 1}/${total}${current.replanPending ? ' · Neuplanung läuft' : ''}`}
+                          : !current
+                ? `${missions?.running || 0} laufen · ${missions?.blocked || 0} blockiert`
+                : headline}
         </span>
       </div>
       <div className="mission-body">
@@ -139,8 +151,21 @@ export function MissionPanel({ store }) {
                       <span className="dur">{fmtSpan(stage.durationMs)}</span>
                       <span className={`badge ${badgeCls}`}>{state}</span>
                     </div>
-                    {stage.error ? <div className="mission-error">{stage.error}</div> : null}
-                    {stage.report ? <div className="mission-report">{String(stage.report).slice(0, 300)}</div> : null}
+                    {stage.error ? (
+                      <div className="mission-error" title={stage.error}>{condenseStatusText(stage.error).text}</div>
+                    ) : null}
+                    {stage.report ? (() => {
+                      const condensed = condenseStatusText(stage.report)
+                      return (
+                        <div className="mission-report" title={condensed.raw}>
+                          {condensed.text}
+                          {condensed.facts.length ? (
+                            <span className="mission-facts"> · {condensed.facts.join(' · ')}</span>
+                          ) : null}
+                          {condensed.truncated ? <span className="mission-more"> · mehr in den Details</span> : null}
+                        </div>
+                      )
+                    })() : null}
                     {stageActs.length ? (
                       <div
                         className="orch-skill-activated"
